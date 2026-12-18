@@ -146,7 +146,7 @@ private:
                     case Zigzag: y = bend(c, type, x * g * .8f); break;
                     default: y = bend(c, type, x * g);
                 }
-                if (type >= Tube) { dDc[c] += (y - dDc[c]) * dc; y -= dDc[c]; }
+                dDc[c] += (y - dDc[c]) * dc; y -= dDc[c]; // uneven curves and uneven waves leave an offset
                 if (toned) { dTone[c] += (y - dTone[c]) * ta; dTone2[c] += (dTone[c] - dTone2[c]) * ta; y = dTone2[c]; } else { dTone[c] = dTone2[c] = y; }
                 s[i] += (y * out - s[i]) * mix;
             }

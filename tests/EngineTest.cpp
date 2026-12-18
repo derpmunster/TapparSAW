@@ -11,6 +11,7 @@
 #include "../engine/Controllers.h"
 #include "../engine/Maker.h"
 #include "../engine/PresetFile.h"
+#include "../engine/Browse.h"
 using namespace engine;
 static int bad = 0;
 static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
@@ -183,6 +184,18 @@ int main(int argc, char** argv) {
           std::vector<uint8_t> old(st.begin(), st.begin() + 48); for (int p = 0; p < SeqMode; ++p) { float v = a->synth.get(p); if (p == FType) v = 6 / 10.f; if (p == DistType) v = 7 / 11.f; const uint8_t* b = (const uint8_t*)&v; old.insert(old.end(), b, b + 4); }
           old.insert(old.end(), st.begin() + 48 + 4 * NumParams, st.end()); const int32_t n = SeqMode; std::memcpy(old.data() + 8, &n, 4);
           auto b = std::make_unique<Instrument>(); const bool loaded = b->load(old.data(), old.size()); check(loaded && toReal(FType, b->synth.get(FType)) == 6 && toReal(DistType, b->synth.get(DistType)) == 7 && b->synth.get(FDriveType) == 0, "a project from 1.4 keeps its filter and distortion types"); } }
+    { // the preset browser's tags and filters
+      bool every = true; int seqs = 0; for (int i = 1; i < kNumPresets; ++i) { const Tags& t = builtInTags(i); every &= t.styles != 0 && t.like >= 0 && t.role == kPresets[i].category; seqs += t.sequence; if (!(t.styles && t.like >= 0)) printf("      untagged: %s\n", kPresets[i].name); }
+      check(every && seqs > 100, "every built-in preset has a role, a style and what it sounds like");
+      const Tags a = parseTags("Lead, Trance, Progressive, Supersaw, Sequence, Polka"); const Tags b = parseTags(tagsText(a));
+      check(a.role == 2 && a.styles == 3 && a.like == 0 && a.sequence && b.role == a.role && b.styles == a.styles && b.like == a.like && b.sequence, "tags read back as written, unknown words are skipped");
+      BrowseFilter f; f.roles = 1u << 0; f.styles = 1u << 2; int n = 0, wrong = 0; for (int i = 1; i < kNumPresets; ++i) if (browseMatch(kPresets[i].name, builtInTags(i), false, f)) { ++n; wrong += kPresets[i].category != 0; }
+      BrowseFilter q; q.query = "REESE bass"; int r = 0; for (int i = 1; i < kNumPresets; ++i) r += browseMatch(kPresets[i].name, builtInTags(i), false, q);
+      BrowseFilter fav; fav.favourites = true; printf("      Bass + Drum & Bass: %d presets; \"reese bass\": %d\n", n, r); check(n > 5 && !wrong && r >= 3 && !browseMatch("x", builtInTags(1), false, fav) && browseMatch("x", builtInTags(1), true, fav), "filters: tags across lists, words in any case, favourites");
+      std::vector<uint8_t> st(100, 7); PresetMeta m{"Pad", "me", "", "Pad, Ambient, Strings"}, back; const auto file = presetFile(st, m); const size_t k = splitPreset(file.data(), file.size(), back);
+      auto old = st; pf::putText(old, "Bass"); pf::putText(old, ""); pf::putText(old, ""); pf::put32(old, (uint32_t)(old.size() - 100)); pf::put32(old, kMetaMark); PresetMeta o; const size_t k2 = splitPreset(old.data(), old.size(), o); // written before tags
+      check(k == 100 && back.tags == m.tags && back.category == "Pad" && k2 == 100 && o.category == "Bass" && o.tags.empty(), "a preset file keeps its tags; files without them still open");
+    }
     { // preset files and preset text
       bool same = true; size_t longest = 0, text = 0; int cannot = 0;
       for (int p = 0; p < kNumPresets; ++p) { auto a = std::make_unique<Instrument>(); a->loadPreset(p); const auto st = a->save(); const std::string t = presetText(*a); if (t.empty()) { ++cannot; continue; }

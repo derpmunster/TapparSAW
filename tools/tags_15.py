@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Tags for the built-in presets (1.5): music styles and the instrument each one sounds most like, for the preset browser.
+Rules from the names, the Morph instrument and the oscillators, then a table of hand-made answers that win over the rules.
+Writes engine/PresetTags.h. Run again after adding presets; the table at the bottom (HAND) keeps the choices made by ear."""
+import re, sys
+
+STYLES = ["Trance", "Progressive", "Drum & Bass", "Jungle", "Dubstep", "House", "Techno", "Hardstyle",
+          "Synthwave", "New Wave", "Disco & Funk", "Chillout", "Ambient", "Cinematic", "Pop", "Hip Hop"]
+LIKES = ["Supersaw", "Brass", "Strings", "Piano & Keys", "Organ", "Bells & Mallets", "Voice & Choir", "Woodwind", "Plucked", "Pure Synth"]
+
+STYLE_WORDS = {
+    "Trance": r"trance|uplift|euro|anthem|hands up|sunrise|gate|gated|psy|stadium|festival|mainstage|big room|supersaw|hyper saw|colossus|skyline|aurora|peak time",
+    "Progressive": r"progressive|melodic|prog|deep chord|horizon|dream|prism|glass|ocean drive|harbor|seventh heaven|chord droplets|northern",
+    "Drum & Bass": r"reese|neuro|liquid|jump up|roller|talking|halftime|dnb|amen|steel girder|velvet hammer|broken sub",
+    "Jungle": r"jungle|dub siren|ragga|hoover|stab 91|rave|one finger|drifting dub",
+    "Dubstep": r"wobble|growl|dub stepper|metal drop|octave monster|massive|crushed|twin pulse grind|tribal growl",
+    "House": r"house|garage|slap|french|donk|piano house|filter house|log drum|afro|club|organ shuffle|offbeat|bounce|speed garage|round house|deep tech|chord gate|chord machine|future floor",
+    "Techno": r"techno|detroit|minimal|rumble|warehouse|acid|tech roller|dub chord|dub echoes|machine|engine|thud|metal comb|deep steps",
+    "Hardstyle": r"hard|raw style|screech|hardcore|kick bass|distorted|squeezed",
+    "Synthwave": r"synthwave|retro|1984|night drive|neon|arcade|ocean drive|midnight|sunset|night|motorway|italo|summer|tape|vintage|boulevard|pulse of the city",
+    "New Wave": r"new wave|polysynth|pwm|electro|robot|plastic|minor memory|square|sync|nasal|chip|laser|five against four|parallel",
+    "Disco & Funk": r"disco|funk|italo|wah|clav|chops|talk box|slap groove|guitar|fretless|neo soul",
+    "Chillout": r"chill|lo-fi|lofi|tropical|warm|vinyl|soft|velvet|mellow|neo soul|golden hour|kalimba|steel pan|water|bubble|nylon|paper planes|first snow|gentle|morning",
+    "Ambient": r"ambient|drone|cloud|mist|fog|breath|breathing|glacier|frozen|snow|nebula|satellite|halo|bloom|tide|frost|ocean|submerged|noise ocean|star map|drift|garden|polar|glitter|veil",
+    "Cinematic": r"cinema|cinematic|dark|epic|titan|colossus|giant|cathedral|choir|strings|horn|brass|parade|thunder|riser|sweep|gong|temple|hope|pressure|sunken|bowed",
+    "Pop": r"pop|hyper|future|happy|chip|bounce|tropical|whistle|music box|toybox|power grid",
+    "Hip Hop": r"808|trap|boom|knuckle|lo-fi chord|broken keys",
+}
+LIKE_WORDS = [  # first match wins
+    ("Piano & Keys", r"piano|keys|clav|rhodes|electric|harpsichord|wooden keys"),
+    ("Organ", r"organ|drawbar|harmonium|pipe"),
+    ("Brass", r"brass|horn|trumpet"),
+    ("Voice & Choir", r"choir|vocal|vox|voice|human|vowel|talk|angel|morse choir"),
+    ("Strings", r"string|violin|cello|bowed"),
+    ("Woodwind", r"flute|reed|clarinet|whistle|harmonica|breath|sax|tenor|didge"),
+    ("Bells & Mallets", r"bell|chime|mallet|marimba|glock|kalimba|gamelan|gong|steel pan|music box|vibes|wood bar|wood block|log drum|steel tongue|toybox|glass drop|struck glass|water drop"),
+    ("Plucked", r"harp|guitar|koto|zither|nylon|upright|finger|fretless|thumb piano|pizz"),
+]
+MORPH_LIKE = {  # built-in Morph instrument -> what it sounds like
+    "Grand Piano": "Piano & Keys", "Harpsichord": "Piano & Keys", "Concert Harp": "Plucked", "Zither Bend": "Plucked", "Pizzicato": "Strings",
+    "Upright Bass": "Plucked", "Thumb Piano": "Bells & Mallets", "Marimba": "Bells & Mallets", "Vibraphone": "Bells & Mallets", "Glockenspiel": "Bells & Mallets",
+    "Tubular Bell": "Bells & Mallets", "Hand Chime": "Bells & Mallets", "Wood Bars": "Bells & Mallets", "Log Drum": "Bells & Mallets", "Temple Gong": "Bells & Mallets",
+    "Wine Glass": "Bells & Mallets", "Violins": "Strings", "Cellos": "Strings", "Bowed Shiver": "Strings", "Bowed Vibes": "Bells & Mallets", "Flute": "Woodwind",
+    "Clarinet": "Woodwind", "Reed Breath": "Woodwind", "Hand Wah": "Woodwind", "French Horn": "Brass", "Trumpet": "Brass", "Muted Brass": "Brass", "Falling Brass": "Brass",
+    "Cathedral Pipe": "Organ",
+}
+DEFAULT_STYLE = {0: ["House"], 1: ["Synthwave"], 2: ["Trance"], 3: ["Ambient"], 4: ["Progressive"], 5: ["Cinematic"]}
+
+# Choices by ear: name -> "Style, Style; Sounds like". Wins over the rules.
+HAND = {
+    "Theremin": "Cinematic, Synthwave; Pure Synth",
+    "G Whistle": "Hip Hop, Disco & Funk; Pure Synth",
+    "Growl Morph": "Dubstep, Drum & Bass; Pure Synth",
+    "Neuro Growl": "Drum & Bass, Dubstep; Pure Synth",
+    "Tribal Growl": "Dubstep, Techno; Pure Synth",
+    "Didge Floor": "Techno, Ambient; Woodwind",
+    "Happy Hardcore": "Hardstyle, Pop; Piano & Keys",
+    "Talk Box": "Disco & Funk, Hip Hop; Voice & Choir",
+    "Donk": "House, Hardstyle; Pure Synth",
+}
+
+def presets(path):
+    s = open(path, encoding="utf-8").read()
+    morphs = re.findall(r'\{"([^"]+)", \d+, "', open("engine/Imprints.cpp", encoding="utf-8").read())
+    for m in re.finditer(r'^\s*\{(\d+), (\d), "([^"]+)", \{(.*?)\}, "([^"]*)", (\d+), (\d+), ', s, re.M):
+        cat, seq, name, sets, _, wave, morph = m.groups()
+        p = dict((k, float(v.rstrip("f"))) for k, v in re.findall(r"\{(\w+), (-?[\d.]+f?)\}", sets))
+        yield dict(cat=int(cat), seq=seq == "1", name=name, p=p, morph=morphs[int(morph) - 1] if int(morph) else None)
+
+def tag(x):
+    n = x["name"].lower(); p = x["p"]
+    if x["name"] in HAND:
+        st, like = HAND[x["name"]].split(";"); return [t.strip() for t in st.split(",") if t.strip()], like.strip()
+    styles = [k for k, w in STYLE_WORDS.items() if re.search(r"\b(" + w + r")", n)]
+    like = next((l for l, w in LIKE_WORDS if re.search(r"\b(" + w + r")", n)), None)
+    if not like and x["morph"] and p.get("MAmount", 0) >= .3: like = MORPH_LIKE.get(x["morph"])
+    if not like:
+        voices = p.get("O1Voices", 7); detune = p.get("O1Detune", .35); level = p.get("O1Level", .8); wave = p.get("O1Wave", 0)
+        like = "Supersaw" if wave == 0 and voices >= 5 and detune >= .12 and level >= .4 else "Pure Synth"
+    if not styles: styles = list(DEFAULT_STYLE[x["cat"]])
+    order = {s: i for i, s in enumerate(STYLES)}
+    return sorted(set(styles), key=order.get)[:3], like
+
+def main():
+    rows = [(x, *tag(x)) for x in presets("engine/Presets.h") if x["name"] != "Init"]
+    for s in STYLES: assert all(s in STYLES for s in s.split(","))
+    out = ["// Styles and what each built-in preset sounds like, for the preset browser. Written by tools/tags_15.py: edit HAND there, not here.",
+           "#pragma once", "namespace engine {",
+           "inline const char* const kStyles[] = {" + ", ".join('"%s"' % s for s in STYLES) + "};",
+           "inline const char* const kLikes[] = {" + ", ".join('"%s"' % s for s in LIKES) + "};",
+           "constexpr int kNumStyles = %d, kNumLikes = %d;" % (len(STYLES), len(LIKES)),
+           "struct PresetTagText { const char* name; const char* tags; }; // tags: names from kStyles and kLikes, \", \" between",
+           "inline const PresetTagText kPresetTags[] = {"]
+    for x, st, like in rows: out.append('    {"%s", "%s"},' % (x["name"], ", ".join(st + [like])))
+    out += ["};", "} // namespace engine", ""]
+    open("engine/PresetTags.h", "w", encoding="utf-8").write("\n".join(out))
+    if "-v" in sys.argv:
+        for x, st, like in rows: print("%-2d %d %-26s %-45s %s%s" % (x["cat"], x["seq"], x["name"], ", ".join(st), like, "  [" + x["morph"] + "]" if x["morph"] else ""))
+    from collections import Counter
+    print(Counter(s for _, st, _ in rows for s in st).most_common()); print(Counter(l for _, _, l in rows).most_common())
+
+main()

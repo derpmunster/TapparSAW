@@ -40,6 +40,20 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 - (void)cancelOperation:(id)sender { (void)sender; [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:NO] afterDelay:0]; }
 @end
 
+// the search box of the preset browser: stays open, hands the keys for moving to the panel
+@interface TAPPARSAW_SEARCH : NSTextField { @public PanelEvents* ev; }
+@end
+@implementation TAPPARSAW_SEARCH
+- (void)report:(NSNumber*)k { if (ev) ev->onSearchKey([k intValue]); }
+- (BOOL)control:(NSControl*)c textView:(NSTextView*)t doCommandBySelector:(SEL)s {
+    (void)c; (void)t; int k = 0;
+    if (s == @selector(moveUp:)) k = PanelEvents::Up; else if (s == @selector(moveDown:)) k = PanelEvents::Down; else if (s == @selector(insertNewline:)) k = PanelEvents::Enter;
+    else if (s == @selector(cancelOperation:)) k = PanelEvents::Escape; else if (s == @selector(pageUp:) || s == @selector(scrollPageUp:)) k = PanelEvents::PageUp; else if (s == @selector(pageDown:) || s == @selector(scrollPageDown:)) k = PanelEvents::PageDown;
+    if (!k) return NO;
+    [self performSelector:@selector(report:) withObject:[NSNumber numberWithInt:k] afterDelay:0]; return YES; // not from inside its own event
+}
+@end
+
 @implementation TAPPARSAW_VIEW
 - (BOOL)isFlipped { return YES; }
 - (BOOL)isOpaque { return YES; }
@@ -99,7 +113,7 @@ public:
         // "common modes" keeps meters moving while a menu is open or a knob is held
         view->timer = [NSTimer timerWithTimeInterval:1 / 30. target:view selector:@selector(tick:) userInfo:nil repeats:YES]; [[NSRunLoop currentRunLoop] addTimer:view->timer forMode:NSRunLoopCommonModes]; [view updateTrackingAreas];
     }
-    ~MacPanel() override { typeEnd(); [NSObject cancelPreviousPerformRequestsWithTarget:view]; [view quiet]; [view removeFromSuperview]; [view release]; }
+    ~MacPanel() override { typeEnd(); searchEnd(); [NSObject cancelPreviousPerformRequestsWithTarget:view]; [view quiet]; [view removeFromSuperview]; [view release]; }
     void* native() const override { return view; }
     void redraw() override { [view setNeedsDisplay:YES]; }
     void capture(bool) override {} // AppKit keeps sending drags to the view that was pressed
@@ -122,6 +136,16 @@ public:
     void typeStart(const std::wstring& t, int x, int y, int w, int h) override {
         typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; [box setFont:[NSFont systemFontOfSize:h * 12 / 22.]]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
     }
+    void searchStart(const std::wstring& t, int x, int y, int w, int h) override {
+        searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; [search setFont:[NSFont systemFontOfSize:h * 12 / 22.]];
+        [search setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:search]; [[view window] makeFirstResponder:search];
+    }
+    std::wstring searchText() const override { return search ? wideOf([search stringValue]) : L""; }
+    void searchFocus() override { if (search && [[view window] firstResponder] != [search currentEditor]) [[view window] makeFirstResponder:search]; }
+    void searchEnd() override {
+        if (!search) return; TAPPARSAW_SEARCH* s = search; search = nil; s->ev = nullptr; [NSObject cancelPreviousPerformRequestsWithTarget:s]; [s setDelegate:nil];
+        if ([[view window] firstResponder] == [s currentEditor]) [[view window] makeFirstResponder:nil]; [s removeFromSuperview]; [s release];
+    }
     std::wstring typeEnd() override {
         if (!box) return L"";
         TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; [[view window] makeFirstResponder:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b removeFromSuperview]; [b release]; return t;
@@ -137,7 +161,7 @@ public:
     }
     void message(const wchar_t* t) override { NSAlert* a = [[[NSAlert alloc] init] autorelease]; [a setMessageText:@"TapparSAW"]; [a setInformativeText:Gdiplus::nsText(t)]; [a addButtonWithTitle:@"OK"]; [a runModal]; }
 private:
-    TAPPARSAW_VIEW* view; TAPPARSAW_FIELD* box = nil;
+    TAPPARSAW_VIEW* view; TAPPARSAW_FIELD* box = nil; TAPPARSAW_SEARCH* search = nil;
 };
 std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<MacPanel>((NSView*)parent, w, h, e); }
 

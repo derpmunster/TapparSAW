@@ -14,7 +14,7 @@
 
 namespace engine {
 
-struct PresetMeta { std::string category, author, note; };
+struct PresetMeta { std::string category, author, note, tags; }; // tags since 1.5: see Browse.h
 
 // One sound: the state exactly as a project saves it, then the meta, its length and a mark. Version 1.4 and older read
 // the state and never look further, so they open these files too.
@@ -45,7 +45,7 @@ inline std::string cleanName(std::string s, size_t most = 40) {
 
 inline std::vector<uint8_t> presetFile(const std::vector<uint8_t>& state, const PresetMeta& m) {
     std::vector<uint8_t> o = state; const size_t from = o.size();
-    pf::putText(o, m.category); pf::putText(o, m.author); pf::putText(o, m.note);
+    pf::putText(o, m.category); pf::putText(o, m.author); pf::putText(o, m.note); pf::putText(o, m.tags);
     pf::put32(o, (uint32_t)(o.size() - from)); pf::put32(o, kMetaMark); return o;
 }
 // How much of a one-sound file is the state, and its meta. Files from 1.4 and older have no meta: all of it is state.
@@ -55,6 +55,7 @@ inline size_t splitPreset(const uint8_t* d, size_t size, PresetMeta& m) {
     const size_t n = pf::get32(d + size - 8); if (n > size - 8) return size;
     const size_t from = size - 8 - n; size_t at = from; PresetMeta k;
     if (!pf::getText(d, size - 8, at, k.category) || !pf::getText(d, size - 8, at, k.author) || !pf::getText(d, size - 8, at, k.note)) return size;
+    if (at < size - 8 && !pf::getText(d, size - 8, at, k.tags)) k.tags.clear(); // files written before tags end here
     m = k; return from;
 }
 inline bool isPack(const uint8_t* d, size_t size) { return size >= 8 && pf::get32(d) == kPackMark; }

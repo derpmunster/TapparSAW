@@ -39,7 +39,7 @@ public:
         hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, kClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, w, h, parent, nullptr, gInst, this);
         SetTimer(hwnd, 1, 33, nullptr);
     }
-    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); dropCanvas(); }
+    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); if (searchFont) DeleteObject(searchFont); dropCanvas(); }
     void* native() const override { return hwnd; }
     void redraw() override { InvalidateRect(hwnd, nullptr, FALSE); }
     void redrawArea(const Area& a) override { RECT r{a.x, a.y, a.x + a.w, a.y + a.h}; InvalidateRect(hwnd, &r, FALSE); }
@@ -56,6 +56,14 @@ public:
         font = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(box, WM_SETFONT, (WPARAM)font, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
     }
     std::wstring typeEnd() override { if (!box) return L""; HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); DestroyWindow(w); DeleteObject(font); return t; }
+    void searchStart(const std::wstring& text, int x, int y, int w, int h) override {
+        searchEnd(); search = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_LEFT | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
+        SetPropW(search, L"old", (HANDLE)SetWindowLongPtrW(search, GWLP_WNDPROC, (LONG_PTR)searchProc));
+        searchFont = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(search, WM_SETFONT, (WPARAM)searchFont, 0); SendMessageW(search, EM_SETSEL, 0, -1); SetFocus(search);
+    }
+    std::wstring searchText() const override { if (!search) return L""; wchar_t t[80]; GetWindowTextW(search, t, 80); return t; }
+    void searchFocus() override { if (search && GetFocus() != search) SetFocus(search); }
+    void searchEnd() override { if (!search) return; DestroyWindow(search); search = nullptr; DeleteObject(searchFont); searchFont = nullptr; }
     std::string askOpen(const std::vector<std::string>& ext) override {
         std::wstring pat, filter; for (auto& e : ext) pat += (pat.empty() ? L"*." : L";*.") + w16(e);
         filter = pat; filter.push_back(0); filter += pat; filter.push_back(0); filter.push_back(0);
@@ -94,6 +102,7 @@ private:
             case WM_ERASEBKGND: return 1;
             case WM_TIMER: ev.onTimer(); return 0;
             case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
+            case WM_APP + 1: if ((HWND)lp == search) ev.onSearchKey((int)wp); return 0;
             case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: ev.onDown(x, y, shift, ctrl, m == WM_LBUTTONDBLCLK); return 0;
             case WM_MOUSEMOVE: if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; } ev.onMove(x, y, shift); return 0;
             case WM_LBUTTONUP: case WM_CAPTURECHANGED: ev.onUp(); return 0;
@@ -114,6 +123,15 @@ private:
         }
         return m;
     }
+    static LRESULT CALLBACK searchProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+        auto old = (WNDPROC)GetPropW(w, L"old");
+        if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
+        if (m == WM_KEYDOWN) { const int k = wp == VK_UP ? PanelEvents::Up : wp == VK_DOWN ? PanelEvents::Down : wp == VK_RETURN ? PanelEvents::Enter : wp == VK_ESCAPE ? PanelEvents::Escape : wp == VK_PRIOR ? PanelEvents::PageUp : wp == VK_NEXT ? PanelEvents::PageDown : 0;
+            if (k) { PostMessageW(GetParent(w), WM_APP + 1, k, (LPARAM)w); return 0; } }
+        if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
+        if (m == WM_NCDESTROY) RemovePropW(w, L"old");
+        return CallWindowProcW(old, w, m, wp, lp);
+    }
     static LRESULT CALLBACK boxProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         auto old = (WNDPROC)GetPropW(w, L"old");
         if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
@@ -129,7 +147,7 @@ private:
         canvas.reset(new Gdiplus::Bitmap(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits)); cw = w; ch = h;
     }
     void dropCanvas() { canvas.reset(); if (mem) { SelectObject(mem, old); DeleteDC(mem); mem = nullptr; } if (dib) { DeleteObject(dib); dib = nullptr; } cw = ch = 0; }
-    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr; HFONT font = nullptr; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas; HDC mem = nullptr; HBITMAP dib = nullptr; HGDIOBJ old = nullptr; int cw = 0, ch = 0;
+    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr, search = nullptr; HFONT font = nullptr, searchFont = nullptr; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas; HDC mem = nullptr; HBITMAP dib = nullptr; HGDIOBJ old = nullptr; int cw = 0, ch = 0;
 };
 std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<WinPanel>((HWND)parent, w, h, e); }
 

@@ -60,6 +60,7 @@ static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL
 static const float kC5 = 6000;
 static void on(int i, float cents) { cents -= kC5; P[i] = {}; P[i].InitLevels = {0, .8f, cents, 0, 0}; P[i].FinalLevels = P[i].InitLevels; handles[i] = plug->TriggerVoice(&P[i], i); }
 
+static void rclick(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_RBUTTONDOWN, MK_RBUTTON, p); SendMessageA(w, WM_RBUTTONUP, 0, p); }
 static void click(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, p); SendMessageA(w, WM_LBUTTONUP, 0, p); }
 static void dragTo(HWND w, std::vector<POINT> p) { SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p[0].x, p[0].y)); for (auto& q : p) SendMessageA(w, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(q.x, q.y)); SendMessageA(w, WM_LBUTTONUP, 0, MAKELPARAM(p.back().x, p.back().y)); }
 static void pump(int ms) { MSG m; DWORD t = GetTickCount(); do { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); } Sleep(5); } while (GetTickCount() - t < (DWORD)ms); }
@@ -211,6 +212,17 @@ int main(int argc, char** argv) {
         float prev = 0, worst = 0; on(2, 4500); render(40); size_t o = out.size(); render(200, [](int i) { plug->ProcessParam(param("Filter Cutoff"), 10000 + (i & 1 ? 45000 : 0), REC_UpdateValue | REC_FromMIDI); }); for (size_t i = o; i < out.size(); ++i) { worst = std::max(worst, std::fabs(out[i] - prev)); prev = out[i]; } plug->Voice_Release(handles[2]); printf("      largest step under violent cutoff automation: %.2f\n", worst); check(worst < .8f, "fast automation does not crackle");
         char nm[256]; bool named = true; for (int i = 0; i < plug->Info->NumParams; ++i) { plug->GetName(FPN_Param, i, 0, nm); named &= nm[0] != 0; plug->GetName(FPN_ParamValue, i, 30000, nm); named &= nm[0] != 0; } check(named, "every parameter has a name and readable values in FL's event editor");
     }
+    { // the preset browser: search, try a sound, Esc puts the old one back; arrows and Enter keep one
+        auto all = [] { std::vector<int> v; for (int i = 0; i < plug->Info->NumParams; ++i) v.push_back(getp(i)); return v; }; const auto was = all();
+        click(e, 414, 36); pump(40); HWND find = GetWindow(e, GW_CHILD); char cls[16] = ""; if (find) GetClassNameA(find, cls, 16); check(find && !_stricmp(cls, "EDIT"), "clicking the preset name opens the browser with a search box");
+        shot(e, dir, "browser"); SetWindowTextA(find, "bass zither"); pump(40); shot(e, dir, "browser2"); click(e, 700, 176); pump(30); const auto tried = all(); check(tried != was, "a click on a preset in the list plays it");
+        PostMessageA(find, WM_KEYDOWN, VK_ESCAPE, 0); pump(40); check(all() == was && !GetWindow(e, GW_CHILD), "Esc closes the browser and brings back the sound from before");
+        click(e, 414, 36); pump(40); find = GetWindow(e, GW_CHILD); SetWindowTextA(find, ""); pump(20); click(e, 107, 242); pump(20); click(e, 380, 262); pump(30); shot(e, dir, "browser3"); // Pad, Ambient
+        PostMessageA(find, WM_KEYDOWN, VK_DOWN, 0); pump(30); const auto first = all(); PostMessageA(find, WM_KEYDOWN, VK_DOWN, 0); pump(30); check(first != was && all() != first, "the arrow keys step through the list");
+        PostMessageA(find, WM_KEYDOWN, VK_RETURN, 0); pump(40); const auto kept = all(); check(!GetWindow(e, GW_CHILD) && kept != was, "Enter keeps the sound and closes the browser");
+        click(e, 527, 36); pump(20); const auto next = all(); click(e, 302, 36); pump(20); check(next != kept && all() == kept, "the arrows beside the name step through the filtered list");
+        click(e, 414, 36); pump(40); click(e, 872, 114); pump(20); click(e, 1038, 114); pump(20); check(!GetWindow(e, GW_CHILD), "Show all clears the filters; Done closes the browser");
+    }
     { // Settings > Map controller knobs: off, then on again, which shows the controller page
         auto cc = [](int n, int v) { int m = 0xB0 | n << 8 | v << 16; plug->MIDIIn(m); plug->Idle_Public(); }; auto settings4 = [&] { for (int k = 0; k < 4; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1071, 36); pump(30); };
         settings4(); setp("Filter Cutoff", .5f); cc(74, 10); cc(74, 20); check(getp(cut) == 32768, "unmapped from Settings: the knobs leave TapparSAW alone");
@@ -257,10 +269,10 @@ int main(int argc, char** argv) {
           shot(e, dir, "saved"); }
         { // copy as text, change something, paste it back
           setp("Filter Cutoff", .3f); const int before = getp(cut);
-          for (int k = 0; k < 11; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 414, 36); // Init, 5 categories, My presets, Test Pads, Share, Share category, Copy
+          for (int k = 0; k < 11; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); rclick(e, 414, 36); // the quick menu: Init, 5 categories, My presets, Test Pads, Share, Share category, Copy
           std::string clip; if (OpenClipboard(nullptr)) { if (HANDLE hc = GetClipboardData(CF_UNICODETEXT)) { const wchar_t* p = (const wchar_t*)GlobalLock(hc); for (; p && *p; ++p) clip += (char)*p; GlobalUnlock(hc); } CloseClipboard(); }
           setp("Filter Cutoff", .8f);
-          for (int k = 0; k < 12; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 414, 36); // ... Paste
+          for (int k = 0; k < 12; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); rclick(e, 414, 36); // ... Paste
           printf("      preset text with two waves from files: %zu characters\n", clip.size()); check(clip.rfind("TapparSAW:", 0) == 0 && clip.size() < 4000 && getp(cut) == before, "a preset goes out as text and comes back from it"); }
         { // a whole category in one file, as a friend would send it
           IStream* t2; CreateStreamOnHGlobal(nullptr, TRUE, &t2); setp("Filter Cutoff", .25f); const int want = getp(cut); plug->SaveRestoreState(t2, TRUE); HGLOBAL g2; GetHGlobalFromStream(t2, &g2); const char* r2 = (const char*)GlobalLock(g2); int n2; memcpy(&n2, r2, 4); const std::string state(r2 + 4, n2); GlobalUnlock(g2); t2->Release();

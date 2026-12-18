@@ -4,7 +4,10 @@
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstnoteexpression.h"
+#include "pluginterfaces/vst/ivstphysicalui.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "pluginterfaces/vst/ivstcontextmenu.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "public.sdk/source/common/pluginview.h"
 #include "public.sdk/source/main/moduleinit.h"
@@ -40,22 +43,13 @@ public:
     }
     bool fromString(const TChar* s, ParamValue& v) const override { // "1.2 kHz", "450", "Saw"
         char t[128]; UString(const_cast<TChar*>(s), 128).toAscii(t, 128);
-        const int p = (int)info.id; const engine::ParamInfo& i = engine::kParams[p];
-        if (i.kind == engine::Kind::Choice) {
-            for (int k = 0; k <= (int)i.hi; ++k) if (!_stricmp(t, i.choices[k])) { v = engine::toNorm(p, (float)k); return true; }
-            return false;
-        }
-        char* end; float x = std::strtof(t, &end); if (end == t) return false;
-        while (*end == ' ') ++end;
-        if (i.kind == engine::Kind::Percent || i.kind == engine::Kind::Bipolar) x /= 100;
-        if (!_strnicmp(end, "khz", 3) || (i.unit[0] == 'm' && !_stricmp(end, "s"))) x *= 1000;
-        v = engine::toNorm(p, x);
-        return true;
+        float n; if (!engine::parseValue((int)info.id, t, n)) return false;
+        v = n; return true;
     }
     OBJ_METHODS(SynthParam, Parameter)
 };
 
-class Plugin : public SingleComponentEffect, public IMidiMapping, public PanelHost {
+class Plugin : public SingleComponentEffect, public IMidiMapping, public INoteExpressionController, public INoteExpressionPhysicalUIMapping, public PanelHost {
 public:
     static FUnknown* make(void*) { return (IAudioProcessor*)new Plugin; }
 
@@ -86,7 +80,7 @@ public:
             int32 at; ParamValue v; const int32 c = q->getPointCount(); if (c <= 0 || q->getPoint(c - 1, at, v) != kResultOk) continue;
             const ParamID id = q->getParameterId();
             if (id < (ParamID)engine::NumParams) ins.synth.set((int)id, (float)v);
-            else if (id == kBend) ins.synth.setBend((float)(v - .5) * 400); // two semitones each way
+            else if (id == kBend) ins.synth.setBend((float)(v - .5) * 2);
             else if (id == kWheel) ins.synth.setWheel((float)v);
             else if (id == kPedal) pedal(v >= .5);
         }
@@ -103,10 +97,11 @@ public:
             until(e.sampleOffset);
             if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) noteOn(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId, e.noteOn.velocity, e.noteOn.tuning);
             else if (e.type == Event::kNoteOnEvent) noteOff(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId);
+            else if (e.type == Event::kNoteExpressionValueEvent) express(e.noteExpressionValue);
             else if (e.type == Event::kNoteOffEvent) noteOff(e.noteOff.channel, e.noteOff.pitch, e.noteOff.noteId);
         }
         until(d.numSamples);
-        if (out) d.outputs[0].silenceFlags = 0;
+        if (out) d.outputs[0].silenceFlags = ins.synth.asleep() ? 3 : 0;
         return kResultOk;
     }
 
@@ -132,6 +127,27 @@ public:
             default: return kResultFalse;
         }
     }
+    // per-note pitch, brightness and pan (Cubase, Bitwig, MPE controllers)
+    int32 PLUGIN_API getNoteExpressionCount(int32 bus, int16) override { return bus == 0 ? 3 : 0; }
+    tresult PLUGIN_API getNoteExpressionInfo(int32 bus, int16, int32 index, NoteExpressionTypeInfo& i) override {
+        if (bus != 0 || index < 0 || index > 2) return kInvalidArgument;
+        static const struct { NoteExpressionTypeID id; const char *name, *unit; int32 flags; } k[3] = {{kTuningTypeID, "Tuning", "st", NoteExpressionTypeInfo::kIsBipolar}, {kBrightnessTypeID, "Brightness", "%", NoteExpressionTypeInfo::kIsBipolar}, {kPanTypeID, "Pan", "", NoteExpressionTypeInfo::kIsBipolar}};
+        i = {}; i.typeId = k[index].id; i.unitId = -1; i.associatedParameterId = kNoParamId; i.flags = k[index].flags; i.valueDesc.defaultValue = .5; i.valueDesc.maximum = 1;
+        UString(i.title, 128).fromAscii(k[index].name); UString(i.shortTitle, 128).fromAscii(k[index].name); UString(i.units, 128).fromAscii(k[index].unit); return kResultTrue;
+    }
+    tresult PLUGIN_API getNoteExpressionStringByValue(int32 bus, int16, NoteExpressionTypeID id, NoteExpressionValue v, String128 s) override {
+        if (bus != 0 || (id != kTuningTypeID && id != kBrightnessTypeID && id != kPanTypeID)) return kInvalidArgument;
+        char t[32]; std::snprintf(t, sizeof t, id == kTuningTypeID ? "%+.2f" : "%+.0f", (v - .5) * (id == kTuningTypeID ? 240 : 200)); UString(s, 128).fromAscii(t); return kResultTrue;
+    }
+    tresult PLUGIN_API getNoteExpressionValueByString(int32 bus, int16, NoteExpressionTypeID id, const TChar* s, NoteExpressionValue& v) override {
+        if (bus != 0 || (id != kTuningTypeID && id != kBrightnessTypeID && id != kPanTypeID)) return kInvalidArgument;
+        char t[128]; UString(const_cast<TChar*>(s), 128).toAscii(t, 128); char* e; const double x = std::strtod(t, &e); if (e == t) return kResultFalse; v = std::clamp(x / (id == kTuningTypeID ? 240 : 200) + .5, 0., 1.); return kResultTrue;
+    }
+    tresult PLUGIN_API getPhysicalUIMapping(int32 bus, int16, PhysicalUIMapList& l) override {
+        if (bus != 0) return kInvalidArgument;
+        for (uint32 i = 0; i < l.count; ++i) { auto& m = l.map[i]; m.noteExpressionTypeID = m.physicalUITypeID == kPUIXMovement ? (NoteExpressionTypeID)kTuningTypeID : m.physicalUITypeID == kPUIYMovement ? (NoteExpressionTypeID)kBrightnessTypeID : (NoteExpressionTypeID)kInvalidTypeID; }
+        return kResultTrue;
+    }
     IPlugView* PLUGIN_API createView(FIDString name) override;
 
     // --- window calls ---
@@ -142,22 +158,36 @@ public:
     void stateChanged() override { if (componentHandler2) componentHandler2->setDirty(true); }
     void setMulticore(bool on) override { Lock l(m); ins.synth.setMulticore(on); ++ins.revision; }
     void resized(int w, int h) override;
+    bool usesPitchWheel() const override { return true; }
+    bool paramMenu(int p, HWND w, POINT at) override;
     struct View; View* view = nullptr;
 
     DEFINE_INTERFACES
         DEF_INTERFACE(IMidiMapping)
+        DEF_INTERFACE(INoteExpressionController)
+        DEF_INTERFACE(INoteExpressionPhysicalUIMapping)
     END_DEFINE_INTERFACES(SingleComponentEffect)
     REFCOUNT_METHODS(SingleComponentEffect)
 
 private:
     using Lock = std::lock_guard<std::recursive_mutex>;
-    struct Note { int channel = -1, pitch = 0, id = 0; bool held = false, sustained = false; };
+    struct Note { int channel = -1, pitch = 0, id = 0; bool held = false, sustained = false; engine::VoiceInput base, now; };
     void clearNotes() { for (auto& n : notes) n = {}; pedalDown = false; }
     void noteOn(int ch, int pitch, int id, float vel, float cents) {
-        engine::VoiceInput in; in.pitchCents = 100.f * pitch + cents; in.gainL = in.gainR = .15f + .65f * vel * vel;
+        engine::VoiceInput in; in.pitchCents = 100.f * pitch + cents; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
         int v = ins.synth.noteOn(in);
         if (v < 0) { ins.synth.kill(ins.synth.oldest()); v = ins.synth.noteOn(in); }
-        if (v >= 0) notes[v] = {ch, pitch, id, true, false};
+        if (v >= 0) notes[v] = {ch, pitch, id, true, false, in, in};
+    }
+    void express(const NoteExpressionValueEvent& e) {
+        for (int i = 0; i < Synth::kVoices; ++i) {
+            Note& n = notes[i]; if (n.channel < 0 || n.id != e.noteId || n.id == -1 || !ins.synth.active(i)) continue;
+            const float x = (float)(e.value - .5) * 2;
+            if (e.typeId == kTuningTypeID) n.now.pitchCents = n.base.pitchCents + x * 12000;
+            else if (e.typeId == kBrightnessTypeID) n.now.modX = x;
+            else if (e.typeId == kPanTypeID) { n.now.gainL = n.base.gainL * std::min(1.f, 1 - x); n.now.gainR = n.base.gainR * std::min(1.f, 1 + x); }
+            ins.synth.setInput(i, n.now);
+        }
     }
     void noteOff(int ch, int pitch, int id) {
         for (int i = 0; i < Synth::kVoices; ++i) {
@@ -191,6 +221,12 @@ struct Plugin::View : CPluginView {
 };
 IPlugView* PLUGIN_API Plugin::createView(FIDString name) { return name && !std::strcmp(name, ViewType::kEditor) ? new View(this) : nullptr; }
 void Plugin::resized(int w, int h) { if (view && view->getFrame()) { ViewRect r(0, 0, w, h); view->getFrame()->resizeView(view, &r); } }
+
+bool Plugin::paramMenu(int p, HWND w, POINT at) { // the host's own menu, where it has one
+    FUnknownPtr<IComponentHandler3> h(componentHandler); if (!h || !view) return false;
+    const ParamID id = p; IContextMenu* m = h->createContextMenu(view, &id); if (!m) return false;
+    ScreenToClient(w, &at); const bool ok = m->popup(at.x, at.y) == kResultOk; m->release(); return ok;
+}
 
 BEGIN_FACTORY_DEF("TapparSAW", "", "")
     DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "TapparSAW", 0, PlugType::kInstrumentSynth, "1.0.0", kVstVersionString, Plugin::make)

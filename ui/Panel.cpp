@@ -8,11 +8,13 @@ namespace Gdiplus { using std::max; using std::min; }
 #include <commdlg.h>
 #include <mmsystem.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include "Hints.h"
 
 using namespace engine;
 using namespace Gdiplus;
 
-float Panel::scale = 1;
+float Panel::scale = 0;
 static HINSTANCE gInst;
 static const wchar_t* kClass = L"TapparSAWPanel";
 
@@ -20,7 +22,7 @@ static const wchar_t* kClass = L"TapparSAWPanel";
 static const Color kNight(255, 6, 17, 56), kNavy(255, 12, 37, 118), kBlue(255, 26, 62, 168), kIce(255, 150, 178, 240),
     kWhite(255, 255, 255, 255), kOrange(255, 245, 126, 32), kEmber(255, 190, 84, 10), kSteel(255, 196, 208, 228), kSteelDark(255, 92, 108, 142);
 
-static std::wstring wide(const char* s) { return std::wstring(s, s + std::strlen(s)); }
+static std::wstring wide(const char* s) { wchar_t t[256]; return MultiByteToWideChar(CP_UTF8, 0, s, -1, t, 256) > 0 ? t : L""; }
 
 struct Box { float x, y, w, h; bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
 
@@ -29,20 +31,21 @@ class PanelImpl : public Panel {
     struct Ctl { int p; Type t; Box b; int view = -1; }; // view: -1 main panel, else the overlay it belongs to
     enum View { VMain = -1, VOsc1, VOsc2, VSeq, VMorph };
     struct Section { const char* title; Box b; int lamp; }; // lamp: mix parameter that lights the title, or -1
-    enum Btn { BPrev, BName, BNext, BSeq, BMorph, BMulti, BSize, BEdit1, BEdit2, // main
+    enum Btn { BPrev, BName, BNext, BSave, BUndoAll, BRedo, BSeq, BMorph, BSettings, BEdit1, BEdit2, // main
                BOsc1, BOsc2, BShape, BHarm, BSine, BTri, BSaw, BSquare, BPulse, BSmooth, BNorm, BUndo, BClose,
-               BRun, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BCount };
+               BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BCount };
 
 public:
     PanelImpl(HWND parent, PanelHost& h) : host(h), ins(h.instrument()) {
         GdiplusStartupInput in; GdiplusStartup(&gdi, &in, nullptr);
-        pickFont(); layout();
+        if (scale <= 0) scale = firstScale();
+        hints = setting(L"Hints", 1) != 0; pickFont(); layout();
         hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, kClass, L"", WS_CHILD | WS_VISIBLE, 0, 0, px(W), px(H), parent, nullptr, gInst, this);
         SetTimer(hwnd, 1, 33, nullptr);
     }
     ~PanelImpl() override { back.reset(); canvas.reset(); heat.reset(); family.reset(); GdiplusShutdown(gdi); }
     HWND window() const override { return hwnd; }
-    void destroy() override { stopRecording(false); HWND w = hwnd; SetWindowLongPtrW(w, GWLP_USERDATA, 0); DestroyWindow(w); delete this; }
+    void destroy() override { stopRecording(false); endTyping(false); HWND w = hwnd; SetWindowLongPtrW(w, GWLP_USERDATA, 0); DestroyWindow(w); delete this; }
 
     LRESULT message(UINT m, WPARAM wp, LPARAM lp) {
         const float x = GET_X_LPARAM(lp) / scale, y = GET_Y_LPARAM(lp) / scale;
@@ -50,12 +53,13 @@ public:
             case WM_PAINT: { PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); paint(dc); EndPaint(hwnd, &ps); return 0; }
             case WM_ERASEBKGND: return 1;
             case WM_TIMER: if (changed()) InvalidateRect(hwnd, nullptr, FALSE); return 0;
-            case WM_LBUTTONDOWN: down(x, y, wp & MK_SHIFT); return 0;
+            case WM_APP: endTyping(wp != 0); return 0;
+            case WM_LBUTTONDOWN: if (wp & MK_CONTROL) { typeValue(x, y); return 0; } endTyping(false); down(x, y, wp & MK_SHIFT); return 0;
             case WM_LBUTTONDBLCLK: if (!dbl(x, y)) down(x, y, wp & MK_SHIFT); return 0;
             case WM_MOUSEMOVE: move(x, y, wp & MK_SHIFT); return 0;
             case WM_LBUTTONUP: up(); return 0;
             case MM_WIM_DATA: if (wave_in) stopRecording(true); return 0; // 12 seconds are full
-            case WM_DROPFILES: { wchar_t f[1024]; if (DragQueryFileW((HDROP)wp, 0, f, 1024)) loadFile(f); DragFinish((HDROP)wp); return 0; }
+            case WM_DROPFILES: { wchar_t f[1024]; if (DragQueryFileW((HDROP)wp, 0, f, 1024)) { const wchar_t* e = wcsrchr(f, L'.'); if (e && !lstrcmpiW(e, L".tapparsaw")) openPreset(f); else loadFile(f); } DragFinish((HDROP)wp); return 0; }
             case WM_CAPTURECHANGED: up(); return 0;
             case WM_MOUSELEAVE: hover = -1; tracking = false; dirty(); return 0;
             case WM_RBUTTONDOWN: right(x, y); return 0;
@@ -77,8 +81,8 @@ private:
         };
         osc("OSC 1", 14, O1Wave, {O1Oct, O1Detune, O1Mix, O1Width, O1Level}, 0);
         osc("OSC 2", 444, O2Wave, {O2Oct, O2Semi, O2Fine, O2PW, O2Level}, 1);
-        secs.push_back({"BLEND", {874, y1, 232, h1}, -1});
-        knob(SubLevel, 936, y1 + 30); knob(NoiseLevel, 1044, y1 + 30); knob(Drift, 936, y1 + 98); knob(Glide, 1044, y1 + 98);
+        secs.push_back({"VOICE", {874, y1, 232, h1}, -1});
+        knob(SubLevel, 916, y1 + 30); knob(NoiseLevel, 990, y1 + 30); knob(Drift, 1064, y1 + 30); knob(VMode, 916, y1 + 98, Select); knob(Glide, 990, y1 + 98); knob(VelFilter, 1064, y1 + 98);
 
         secs.push_back({"FILTER", {14, y2, 410, h2}, -1});
         ctls.push_back({FType, Select, {28, y2 + 36, 136, 24}});
@@ -87,7 +91,7 @@ private:
         auto env = [&](const char* t, float x, int first) { secs.push_back({t, {x, y2, 198, h2}, -1}); for (int i = 0; i < 4; ++i) ctls.push_back({first + i, Slider, {x + 13 + 43.f * i, y2 + 34, 43, 152}}); };
         env("FILTER ENVELOPE", 434, FAtt); env("AMP ENVELOPE", 642, AAtt);
         secs.push_back({"LFO", {850, y2, 256, h2}, -1});
-        ctls.push_back({LWave, Select, {868, y2 + 56, 100, 24}});
+        ctls.push_back({LWave, Select, {868, y2 + 36, 100, 24}}); ctls.push_back({LSync, Select, {868, y2 + 68, 100, 24}});
         knob(LRate, 1044, y2 + 38); knob(LPitch, 900, y2 + 116); knob(LFilter, 978, y2 + 116); knob(LPwm, 1056, y2 + 116);
 
         float x = 14; const float cell = 51;
@@ -101,10 +105,10 @@ private:
         fx("CHORUS", {ChRate, ChDepth, ChMix}, ChMix);
         fx("DELAY", {DlTime, DlFeed, DlTone, DlMix}, DlMix);
         fx("REVERB", {RvSize, RvDecay, RvDamp, RvMix}, RvMix);
-        fx("OUT", {Volume}, -1);
+        out = {x, y3, cell + 14, h3}; secs.push_back({"OUT", out, -1}); ctls.push_back({Volume, Knob, {x + 7, y3 + 42, cell, 64}}); ctls.push_back({BassMono, Select, {x + 7, y3 + 104, cell, 52}});
 
-        btn[BPrev] = {296, 20, 28, 32}; btn[BName] = {326, 20, 280, 32}; btn[BNext] = {608, 20, 28, 32};
-        btn[BSeq] = {654, 20, 116, 32}; btn[BMorph] = {776, 20, 96, 32}; btn[BMulti] = {892, 20, 116, 32}; btn[BSize] = {1014, 20, 74, 32};
+        btn[BPrev] = {290, 20, 26, 32}; btn[BName] = {318, 20, 258, 32}; btn[BNext] = {578, 20, 26, 32}; btn[BSave] = {610, 20, 56, 32};
+        btn[BUndoAll] = {682, 20, 56, 32}; btn[BRedo] = {741, 20, 56, 32}; btn[BSeq] = {813, 20, 114, 32}; btn[BMorph] = {931, 20, 80, 32}; btn[BSettings] = {1027, 20, 79, 32};
         btn[BEdit1] = waveBox[0]; btn[BEdit2] = waveBox[1];
         const float ey = ed.y + 12;
         btn[BOsc1] = {ed.x + 18, ey, 74, 28}; btn[BOsc2] = {ed.x + 94, ey, 74, 28};
@@ -112,7 +116,7 @@ private:
         btn[BUndo] = {ed.x + 884, ey, 84, 28}; btn[BClose] = {ed.x + 974, ey, 100, 28};
         const float by = ed.y + ed.h - 40; float bx = ed.x + 112;
         for (int b = BSine; b <= BPulse; ++b) { btn[b] = {bx, by, 78, 28}; bx += 82; }
-        btn[BRun] = {ed.x + 18, ey, 90, 28};
+        btn[BRun] = {ed.x + 18, ey, 90, 28}; btn[BSeqClear] = {ed.x + 884, ey, 84, 28};
         for (int i = 0; i < 3; ++i) btn[BMOff + i] = {ed.x + 18 + 80.f * i, ey, 76, 28};
         btn[BLibrary] = {ed.x + 18, ed.y + ed.h - 100, 190, 28}; btn[BLoad] = {ed.x + 216, ed.y + ed.h - 100, 100, 28}; btn[BRecord] = {ed.x + 324, ed.y + ed.h - 100, 100, 28};
         btn[BEarlier] = {ed.x + 18, ed.y + ed.h - 56, 76, 28}; btn[BLater] = {ed.x + 98, ed.y + ed.h - 56, 76, 28};
@@ -124,8 +128,8 @@ private:
     int px(float v) const { return (int)std::lround(v * scale); }
     void dirty() { InvalidateRect(hwnd, nullptr, FALSE); }
     bool visible(int b) const {
-        if (b <= BSize) return true;
-        switch (editing) { case VMain: return b <= BEdit2; case VSeq: return b == BClose || b == BRun; case VMorph: return b == BClose || (b >= BMOff && (b < BEarlier || longSource())); default: return b >= BOsc1 && b <= BClose; }
+        if (b <= BSettings) return true;
+        switch (editing) { case VMain: return b <= BEdit2; case VSeq: return b == BClose || b == BRun || b == BSeqClear; case VMorph: return b == BClose || (b >= BMOff && (b < BEarlier || longSource())); default: return b >= BOsc1 && b <= BClose; }
     }
     bool waveOpen() const { return editing == VOsc1 || editing == VOsc2; }
     int buttonAt(float x, float y) const { for (int b = 0; b < BCount; ++b) if (visible(b) && btn[b].has(x, y)) return b; return -1; }
@@ -136,23 +140,28 @@ private:
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; c = true; } }
         if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
         if (editing == VMorph && (wave_in || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
+        for (int k = 0; k < 2; ++k) { const float now = std::max(ins.synth.takePeak(k), meter[k] * .86f), v = now < .002f ? 0 : now; if (std::fabs(v - meter[k]) > .004f || (v == 0) != (meter[k] == 0)) c = true; meter[k] = v; }
         return c;
     }
 
     // ---------- mouse ----------
     void setParam(int p, float n) { host.edit(p, std::clamp(n, 0.f, 1.f)); dirty(); }
-    void once(int p, float n) { host.beginEdit(p); setParam(p, n); host.endEdit(p); }
+    void bare(int p, float n) { host.beginEdit(p); setParam(p, n); host.endEdit(p); }
+    void once(int p, float n) { // repeated nudges of one control count as a single step for Undo
+        const DWORD t = GetTickCount(); if (lastOnce != p || t - lastTime > 900) snapshot();
+        lastOnce = p; lastTime = t; bare(p, n);
+    }
 
     void down(float x, float y, bool shift) {
-        if (editing == VSeq && grid.has(x, y)) { SetCapture(hwnd); drawing = true; stepDown(x, y); return; }
-        if (waveOpen() && plot.has(x, y)) { pushUndo(); SetCapture(hwnd); drawing = true; lastX = x; lastY = y; anchorX = x; anchorY = y; base = wave; draw(x, y, shift); return; }
+        if (editing == VSeq && grid.has(x, y)) { snapshot(); SetCapture(hwnd); drawing = true; stepDown(x, y); return; }
+        if (waveOpen() && plot.has(x, y)) { snapshot(); SetCapture(hwnd); drawing = true; lastX = x; lastY = y; anchorX = x; anchorY = y; base = wave; draw(x, y, shift); return; }
         const int b = buttonAt(x, y);
         if (b >= 0) { press(b); return; }
         const int c = ctlAt(x, y);
         if (c < 0) return;
         if (ctls[c].t == Select) { choose(c); return; }
         drag = c; dragV = ins.synth.get(ctls[c].p); lastX = x; lastY = y;
-        SetCapture(hwnd); host.beginEdit(ctls[c].p); dirty();
+        snapshot(); SetCapture(hwnd); host.beginEdit(ctls[c].p); dirty();
     }
     void move(float x, float y, bool shift) {
         if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; }
@@ -182,6 +191,7 @@ private:
             case -1: break;
             case BSeq: case BRun: return SeqOn;
             case BMorph: case BMOff: case BMStab: case BMLoop: return MMode;
+            case BSettings: return -1;
             case BEdit1: return O1Wave;
             case BEdit2: return O2Wave;
             default: return -1;
@@ -216,10 +226,10 @@ private:
         if (r >= 0) once(p, toNorm(p, (float)r));
     }
     void preset(int i) {
-        i = (i + kNumPresets) % kNumPresets;
+        i = (i + kNumPresets) % kNumPresets; snapshot();
         ins.loadPresetExtras(i);
         // through the host, so automation recording and undo see it
-        applyPreset(i, [&](int p, float v) { if (v != ins.synth.get(p)) once(p, v); });
+        applyPreset(i, [&](int p, float v) { if (v != ins.synth.get(p)) bare(p, v); });
         host.stateChanged(); dirty();
     }
     int presetIndex() const { for (int i = 0; i < kNumPresets; ++i) if (!std::strcmp(ins.name, kPresets[i].name)) return i; return 0; }
@@ -235,10 +245,110 @@ private:
             }
             AppendMenuW(root, MF_POPUP | (now && kPresets[now].category == c ? MF_CHECKED : 0), (UINT_PTR)cat, wide(kCategories[c]).c_str());
         }
-        const int r = popup(root, btn[BName]); if (r > 0) preset(r - 1);
+        const auto own = ownPresets(); HMENU mine = CreatePopupMenu(); // the user's files
+        for (size_t i = 0; i < own.size(); ++i) { const std::string n = stem(own[i], 200); AppendMenuW(mine, MF_STRING | (!now && n == ins.name ? MF_CHECKED : 0) | (i && i % 32 == 0 ? MF_MENUBARBREAK : 0), 2000 + i, wide(n.c_str()).c_str()); }
+        if (own.empty()) AppendMenuW(mine, MF_STRING | MF_GRAYED, 0, L"Use Save to add one");
+        AppendMenuW(root, MF_SEPARATOR, 0, nullptr); AppendMenuW(root, MF_POPUP, (UINT_PTR)mine, L"My presets");
+        const int r = popup(root, btn[BName]); if (r >= 2000 && (size_t)(r - 2000) < own.size()) openPreset(presetFolder() + L"\\" + own[r - 2000]); else if (r > 0) preset(r - 1);
     }
     int popup(HMENU m, const Box& b) { POINT p{px(b.x), px(b.y + b.h)}; ClientToScreen(hwnd, &p); const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r; }
     void overlay(Graphics& g) { GraphicsPath p; plate(p, ed, 22); SolidBrush f(Color(252, 7, 20, 66)); g.FillPath(&f, &p); Pen o(kSteel, 1.6f); g.DrawPath(&o, &p); button(g, BClose, L"Done"); for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == editing) control(g, (int)i); }
+
+    // ---------- history and own presets ----------
+    // Every change starts with a snapshot of the whole sound, so one Undo covers knobs, presets, waves, steps and Morph.
+    void snapshot() { past.push_back(ins.save()); if (past.size() > 100) past.erase(past.begin()); future.clear(); lastOnce = -1; }
+    void travel(std::vector<std::vector<uint8_t>>& from, std::vector<std::vector<uint8_t>>& to) {
+        if (from.empty()) return;
+        to.push_back(ins.save()); const auto d = from.back(); from.pop_back(); apply(d); lastOnce = -1;
+    }
+    bool apply(const std::vector<uint8_t>& d) {
+        float was[NumParams]; for (int i = 0; i < NumParams; ++i) was[i] = ins.synth.get(i);
+        if (!ins.load(d.data(), d.size())) return false;
+        for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != was[i]) bare(i, v); } // tell the host
+        host.stateChanged(); dirty(); return true;
+    }
+    static std::wstring presetFolder() {
+        wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, p); std::wstring d = std::wstring(p) + L"\\TapparSAW"; CreateDirectoryW(d.c_str(), nullptr); d += L"\\Presets"; CreateDirectoryW(d.c_str(), nullptr); return d;
+    }
+    static std::vector<std::wstring> ownPresets() {
+        std::vector<std::wstring> v; WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW((presetFolder() + L"\\*.tapparsaw").c_str(), &f);
+        if (h != INVALID_HANDLE_VALUE) { do v.push_back(f.cFileName); while (v.size() < 1000 && FindNextFileW(h, &f)); FindClose(h); }
+        std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return lstrcmpiW(a.c_str(), b.c_str()) < 0; }); return v;
+    }
+    static std::string stem(const std::wstring& path, size_t max) {
+        size_t a = path.find_last_of(L"\\/"); a = a == std::wstring::npos ? 0 : a + 1; size_t b = path.find_last_of(L'.'); if (b == std::wstring::npos || b < a) b = path.size();
+        std::wstring n = path.substr(a, b - a); char t[256];
+        for (;;) { const int k = WideCharToMultiByte(CP_UTF8, 0, n.c_str(), -1, t, sizeof t, nullptr, nullptr); if (k > 0 && (size_t)k <= max) return t; if (n.empty()) return ""; n.pop_back(); }
+    }
+    void savePreset() {
+        wchar_t file[1024]; const std::wstring dir = presetFolder(); std::wstring n = wide(ins.name); for (wchar_t& c : n) if (wcschr(L"\\/:*?\"<>|", c)) c = L' '; lstrcpynW(file, n.c_str(), 1024);
+        OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = hwnd; o.lpstrFile = file; o.nMaxFile = 1024; o.lpstrInitialDir = dir.c_str(); o.lpstrFilter = L"TapparSAW preset\0*.tapparsaw\0"; o.lpstrDefExt = L"tapparsaw"; o.lpstrTitle = L"Save preset"; o.Flags = OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
+        if (GetSaveFileNameW(&o)) writePreset(file);
+    }
+    bool writePreset(const wchar_t* file) {
+        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); const auto d = ins.save(); DWORD w = 0;
+        HANDLE h = CreateFileW(file, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); const bool ok = h != INVALID_HANDLE_VALUE && WriteFile(h, d.data(), (DWORD)d.size(), &w, nullptr) && w == d.size(); if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        if (!ok) MessageBoxW(hwnd, L"The preset could not be saved there. Try another folder.", L"TapparSAW", MB_ICONWARNING);
+        host.stateChanged(); dirty(); return ok;
+    }
+    void openPreset(const std::wstring& file) {
+        HANDLE h = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr); std::vector<uint8_t> d(1 << 20); DWORD n = 0; if (h != INVALID_HANDLE_VALUE) { if (!ReadFile(h, d.data(), (DWORD)d.size(), &n, nullptr)) n = 0; CloseHandle(h); } d.resize(n);
+        snapshot(); if (!apply(d)) { past.pop_back(); MessageBoxW(hwnd, L"That file is not a TapparSAW preset.", L"TapparSAW", MB_ICONWARNING); return; }
+        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); dirty();
+    }
+
+    // ---------- settings, remembered for every window ----------
+    static DWORD setting(const wchar_t* n, DWORD def) { DWORD v = def, s = sizeof v; RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", n, RRF_RT_REG_DWORD, nullptr, &v, &s); return v; }
+    static void remember(const wchar_t* n, DWORD v) { RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", n, REG_DWORD, &v, sizeof v); }
+    static float firstScale() { // follows the Windows display scale until the user picks a size
+        UINT dpi = 96; if (auto f = (UINT(WINAPI*)())(void*)GetProcAddress(GetModuleHandleW(L"user32"), "GetDpiForSystem")) dpi = f();
+        const DWORD pc = setting(L"Scale", dpi >= 192 ? 200 : dpi >= 144 ? 150 : dpi >= 120 ? 125 : 100); return std::clamp((float)pc, 100.f, 200.f) / 100;
+    }
+    void resize(int percent) { scale = percent / 100.f; remember(L"Scale", percent); back.reset(); canvas.reset(); SetWindowPos(hwnd, nullptr, 0, 0, px(W), px(H), SWP_NOMOVE | SWP_NOZORDER); host.resized(px(W), px(H)); }
+    void settings() {
+        HMENU m = CreatePopupMenu(), size = CreatePopupMenu(); static const int pc[] = {100, 125, 150, 175, 200}, st[] = {1, 2, 3, 4, 5, 7, 12, 24};
+        for (int p : pc) AppendMenuW(size, MF_STRING | (px(100) == p ? MF_CHECKED : 0), p, (std::to_wstring(p) + L" %").c_str());
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)size, L"Window size");
+        if (host.usesPitchWheel()) { HMENU bend = CreatePopupMenu(); const int now = (int)std::lround(toReal(BendRange, ins.synth.get(BendRange))); for (int s : st) AppendMenuW(bend, MF_STRING | (s == now ? MF_CHECKED : 0), 500 + s, (std::to_wstring(s) + (s == 1 ? L" semitone" : L" semitones")).c_str()); AppendMenuW(m, MF_POPUP, (UINT_PTR)bend, L"Pitch bend range"); }
+        AppendMenuW(m, MF_STRING | (ins.synth.isMulticore() ? MF_CHECKED : 0), 1, L"Multicore"); AppendMenuW(m, MF_STRING | (hints ? MF_CHECKED : 0), 2, L"Show hints");
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, 3, L"Open preset folder"); AppendMenuW(m, MF_STRING, 4, L"About TapparSAW");
+        const int r = popup(m, btn[BSettings]);
+        if (r >= 500) once(BendRange, toNorm(BendRange, (float)(r - 500))); else if (r >= 100) resize(r);
+        else if (r == 1) { host.setMulticore(!ins.synth.isMulticore()); host.stateChanged(); }
+        else if (r == 2) { hints = !hints; remember(L"Hints", hints); }
+        else if (r == 3) ShellExecuteW(hwnd, L"open", presetFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        else if (r == 4) MessageBoxW(hwnd, L"TapparSAW 1.0\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios.", L"About TapparSAW", MB_OK);
+        dirty();
+    }
+
+    // ---------- typing a value (Ctrl+click) ----------
+    static LRESULT CALLBACK boxProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+        auto old = (WNDPROC)GetPropW(w, L"old");
+        if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
+        if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE)) { PostMessageW(GetParent(w), WM_APP, wp == VK_RETURN, 0); return 0; }
+        if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
+        if (m == WM_KILLFOCUS) PostMessageW(GetParent(w), WM_APP, 0, 0);
+        if (m == WM_NCDESTROY) RemovePropW(w, L"old");
+        return CallWindowProcW(old, w, m, wp, lp);
+    }
+    void typeValue(float x, float y) {
+        const int c = buttonAt(x, y) >= 0 ? -1 : ctlAt(x, y); if (c < 0 || ctls[c].t == Select) return;
+        endTyping(false); typing = ctls[c].p; char t[64]; formatValue(typing, ins.synth.get(typing), t, sizeof t); const Box& b = ctls[c].b;
+        box = CreateWindowExW(0, L"EDIT", wide(t).c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_CENTER | ES_AUTOHSCROLL, px(b.x + b.w / 2 - 36), px(b.y + b.h - 22), px(72), px(22), hwnd, nullptr, gInst, nullptr);
+        SetPropW(box, L"old", (HANDLE)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)boxProc)); boxFont = CreateFontW(-px(13), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(box, WM_SETFONT, (WPARAM)boxFont, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
+    }
+    void endTyping(bool keep) {
+        if (!box) return;
+        HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); DestroyWindow(w); DeleteObject(boxFont); if (!keep) return;
+        char a[64]; WideCharToMultiByte(CP_UTF8, 0, t, -1, a, sizeof a, nullptr, nullptr); a[63] = 0; float n; if (parseValue(typing, a, n)) once(typing, n); else MessageBeep(MB_ICONWARNING);
+    }
+    std::wstring hintText() const {
+        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSeq, L"Open the 16-step sequencer"}, {BMorph, L"Colour the sound with the tone of a recording"}, {BSettings, L"Window size, multicore, hints and more"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
+        const int h = drag >= 0 ? drag : hover;
+        if (h >= 1000) { for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }
+        if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); return wide(kParams[p].id) + L": " + wide(v) + L".  " + kHints[p]; }
+        return L"Drag to change. Shift for fine, double-click to reset, Ctrl+click to type a value, right-click to automate.";
+    }
 
     // ---------- sequencer ----------
     static constexpr float kPitchH = 160, kVelH = 44, kRowH = 22;
@@ -255,7 +365,7 @@ private:
         ins.synth.setStep(i, s); dirty();
     }
     void sequencer(Graphics& g) {
-        overlay(g); const bool run = shown[SeqOn] > .5f; button(g, BRun, run ? L"On" : L"Off", run);
+        overlay(g); const bool run = shown[SeqOn] > .5f; button(g, BRun, run ? L"On" : L"Off", run); button(g, BSeqClear, L"Clear");
         text(g, L"Hold a note or chord to play the pattern. Drag up or down to set the pitch of a step.", {ed.x + 124, btn[BRun].y, 640, 28}, 14, kIce, StringAlignmentNear);
         const int len = (int)std::lround(toReal(SeqSteps, shown[SeqSteps])); const float w = grid.w / kSeqSteps;
         SolidBrush cell(Color(255, 4, 11, 38)), cell4(Color(255, 11, 25, 76)), on(kOrange), off(Color(255, 34, 52, 110)), night(kNight); Pen zero(Color(150, 150, 178, 240), 1), oct(Color(50, 120, 150, 230), 1);
@@ -277,8 +387,8 @@ private:
 
     // ---------- morph ----------
     void useImprint(const Imprint& i, bool keepSource = false) {
-        if (!keepSource) { source.clear(); source.shrink_to_fit(); }
-        ins.synth.imprint.set(i); if (shown[MMode] < .25f) once(MMode, 1); heat.reset(); note.clear(); host.stateChanged(); dirty();
+        snapshot(); if (!keepSource) { source.clear(); source.shrink_to_fit(); }
+        ins.synth.imprint.set(i); if (ins.synth.get(MMode) < .25f) bare(MMode, 1); heat.reset(); note.clear(); host.stateChanged(); dirty();
     }
     void imprintMenu() {
         std::vector<std::wstring> v; int now = -1; const std::string cur = ins.synth.imprint.get().name;
@@ -360,6 +470,11 @@ private:
             case BPrev: preset(presetIndex() - 1); break;
             case BNext: preset(presetIndex() + 1); break;
             case BName: presetMenu(); break;
+            case BSave: savePreset(); break;
+            case BUndoAll: travel(past, future); break;
+            case BRedo: travel(future, past); break;
+            case BSettings: settings(); break;
+            case BSeqClear: snapshot(); for (int i = 0; i < kSeqSteps; ++i) ins.synth.setStep(i, Step{}); host.stateChanged(); break;
             case BSeq: if (editing == VSeq) close(); else { close(); editing = VSeq; if (shown[SeqOn] < .5f) once(SeqOn, 1); } break;
             case BMorph: if (editing == VMorph) close(); else { close(); editing = VMorph; note.clear(); } break;
             case BRun: once(SeqOn, ins.synth.get(SeqOn) > .5f ? 0.f : 1.f); break;
@@ -369,18 +484,15 @@ private:
             case BRecord: record(); break;
             case BEarlier: shiftSection(-1); break;
             case BLater: shiftSection(1); break;
-            case BMulti: host.setMulticore(!ins.synth.isMulticore()); host.stateChanged(); break;
-            case BSize: { const int r = menuAt(btn[BSize], {L"100 %", L"125 %", L"150 %", L"200 %"}, scale < 1.1f ? 0 : scale < 1.4f ? 1 : scale < 1.8f ? 2 : 3);
-                if (r >= 0) { static const float s[4] = {1, 1.25f, 1.5f, 2}; scale = s[r]; back.reset(); canvas.reset(); SetWindowPos(hwnd, nullptr, 0, 0, px(W), px(H), SWP_NOMOVE | SWP_NOZORDER); host.resized(px(W), px(H)); } break; }
             case BEdit1: case BEdit2: openEditor(b - BEdit1); break;
             case BOsc1: case BOsc2: openEditor(b - BOsc1); break;
             case BShape: harm = false; break;
             case BHarm: harm = true; spectrumOf(); break;
             case BClose: close(); break;
-            case BUndo: if (!undo[editing].empty()) { wave = undo[editing].back(); undo[editing].pop_back(); commit(); host.stateChanged(); } break;
-            case BSmooth: { pushUndo(); for (int k = 0; k < 4; ++k) { Wave w = wave; for (int i = 0; i < kPoints; ++i) wave[i] = .25f * w[(i + kPoints - 1) % kPoints] + .5f * w[i] + .25f * w[(i + 1) % kPoints]; } commit(); host.stateChanged(); break; }
-            case BNorm: { pushUndo(); float lo = 9, hi = -9; for (float v : wave) { lo = std::min(lo, v); hi = std::max(hi, v); } const float mid = (lo + hi) / 2, half = (hi - lo) / 2; if (half > 1e-4f) for (float& v : wave) v = (v - mid) / half; commit(); host.stateChanged(); break; }
-            default: if (b >= BSine && b <= BPulse) { pushUndo(); wave = makeShape((Shape)(b - BSine)); commit(); host.stateChanged(); }
+            case BUndo: travel(past, future); break;
+            case BSmooth: { snapshot(); for (int k = 0; k < 4; ++k) { Wave w = wave; for (int i = 0; i < kPoints; ++i) wave[i] = .25f * w[(i + kPoints - 1) % kPoints] + .5f * w[i] + .25f * w[(i + 1) % kPoints]; } commit(); host.stateChanged(); break; }
+            case BNorm: { snapshot(); float lo = 9, hi = -9; for (float v : wave) { lo = std::min(lo, v); hi = std::max(hi, v); } const float mid = (lo + hi) / 2, half = (hi - lo) / 2; if (half > 1e-4f) for (float& v : wave) v = (v - mid) / half; commit(); host.stateChanged(); break; }
+            default: if (b >= BSine && b <= BPulse) { snapshot(); wave = makeShape((Shape)(b - BSine)); commit(); host.stateChanged(); }
         }
         dirty();
     }
@@ -395,12 +507,12 @@ private:
     }
     void openEditor(int osc) {
         stopRecording(false); auto& slot = ins.synth.waves[osc];
+        if (!slot.edited || toReal(osc ? O2Wave : O1Wave, ins.synth.get(osc ? O2Wave : O1Wave)) != (osc ? kDrawn2 : kDrawn1)) snapshot();
         if (!slot.edited) slot.set(builtIn(ins.synth, osc)); // first visit: start from the sound they hear
         const int p = osc ? O2Wave : O1Wave;
-        if (toReal(p, ins.synth.get(p)) != (osc ? kDrawn2 : kDrawn1)) once(p, 1);
+        if (toReal(p, ins.synth.get(p)) != (osc ? kDrawn2 : kDrawn1)) bare(p, 1);
         editing = osc; wave = slot.get(); spectrumOf(); host.stateChanged();
     }
-    void pushUndo() { auto& u = undo[editing]; u.push_back(wave); if (u.size() > 64) u.erase(u.begin()); }
     void commit() { ins.synth.waves[editing].set(wave); spectrumOf(); dirty(); }
     void draw(float x, float y, bool shift) {
         if (harm) {
@@ -497,7 +609,7 @@ private:
         PointF w[3] = {PointF(cx + co * q * .97f, cy + si * q * .97f), PointF(cx + co * q * .28f - si * r * .12f, cy + si * q * .28f + co * r * .12f), PointF(cx + co * q * .28f + si * r * .12f, cy + si * q * .28f - co * r * .12f)};
         SolidBrush wb(kWhite); g.FillPolygon(&wb, w, 3);
     }
-    Box selectBox(const Ctl& c) const { return c.b.h < 30 ? c.b : Box{c.b.x + (c.b.w < 60 ? 1 : 8), c.b.y + (c.b.h > 70 ? 14 : 12), c.b.w - (c.b.w < 60 ? 3 : 16), 24}; }
+    Box selectBox(const Ctl& c) const { return c.b.h < 30 ? c.b : Box{c.b.x + (c.b.w < 60 ? 1 : 8), c.b.y + (c.b.h > 70 ? 14 : c.b.h < 60 ? 6 : 12), c.b.w - (c.b.w < 60 ? 3 : 16), 24}; }
     void selector(Graphics& g, const Ctl& c, bool hot) {
         char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); const bool narrow = b.w < 70;
         SolidBrush f(hot ? Color(255, 34, 70, 180) : Color(255, 18, 42, 120)); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(Color(150, 150, 178, 240), 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
@@ -507,7 +619,7 @@ private:
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b;
         char t[40]; formatValue(c.p, v, t, sizeof t);
-        const std::wstring label = hot && c.t != Select ? wide(t) : wide(kParams[c.p].label); const Color lc = hot ? kWhite : kIce;
+        const std::wstring label = c.p == LRate && shown[LSync] > 0 ? L"Synced" : hot && c.t != Select ? wide(t) : wide(kParams[c.p].label); const Color lc = hot ? kWhite : kIce;
         const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == PEnv || c.p == MShift;
         if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x, b.y + b.h - 20, b.w, 18}, 13, lc); }
         else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 50, 42, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, 15, lc); }
@@ -533,7 +645,7 @@ private:
     void editor(Graphics& g) {
         GraphicsPath p; plate(p, ed, 22); SolidBrush f(Color(252, 7, 20, 66)); g.FillPath(&f, &p); Pen o(kSteel, 1.6f); g.DrawPath(&o, &p);
         button(g, BOsc1, L"OSC 1", editing == 0); button(g, BOsc2, L"OSC 2", editing == 1); button(g, BShape, L"Shape", !harm); button(g, BHarm, L"Harmonics", harm);
-        button(g, BUndo, L"Undo", false, !undo[editing].empty()); button(g, BClose, L"Done");
+        button(g, BUndo, L"Undo", false, !past.empty()); button(g, BClose, L"Done");
         text(g, harm ? L"Drag across the bars to set each harmonic" : L"Drag to draw. Hold Shift for a straight line", {btn[BHarm].x + 120, btn[BHarm].y, 360, 28}, 14, kIce, StringAlignmentNear);
         text(g, L"Start from", {ed.x + 18, btn[BSine].y, 90, 28}, 14, kIce, StringAlignmentNear);
         static const wchar_t* n[] = {L"Sine", L"Triangle", L"Saw", L"Square", L"Pulse"}; for (int i = 0; i < 5; ++i) button(g, BSine + i, n[i]);
@@ -565,7 +677,11 @@ private:
             for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == VMain) control(g, (int)i);
             button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wide(ins.name); if (n) t = wide(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, t.c_str()); }
             button(g, BSeq, shown[SeqOn] > .5f ? L"Sequencer on" : L"Sequencer", shown[SeqOn] > .5f); button(g, BMorph, shown[MMode] > .25f ? L"Morph on" : L"Morph", shown[MMode] > .25f);
-            button(g, BMulti, ins.synth.isMulticore() ? L"Multicore on" : L"Multicore off", ins.synth.isMulticore()); wchar_t s[16]; swprintf(s, 16, L"%d %%", px(100)); button(g, BSize, s);
+            button(g, BSave, L"Save"); button(g, BUndoAll, L"Undo", false, !past.empty()); button(g, BRedo, L"Redo", false, !future.empty()); button(g, BSettings, L"Settings");
+            for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, orange once it works
+                const float db = meter[k] > 0 ? 20 * std::log10(meter[k]) : -60, f = std::clamp((db + 48) / 48, 0.f, 1.f); const float x = out.x + 9, y = out.y + 29 + 7.f * k, w = out.w - 18; SolidBrush tr(Color(255, 34, 52, 110)), lv(meter[k] >= 1 ? kOrange : kIce); g.FillRectangle(&tr, x, y, w, 5.f); g.FillRectangle(&lv, x, y, w * f, 5.f);
+            }
+            if (hints) text(g, hintText(), {16, H - 23, W - 32, 20}, 13, kIce, StringAlignmentNear);
             if (editing == VSeq) sequencer(g); else if (editing == VMorph) morph(g); else if (waveOpen()) editor(g);
         }
         Graphics out(dc); out.DrawImage(canvas.get(), 0, 0, w, h);
@@ -577,11 +693,13 @@ private:
     std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[2] = {};
     const Box ed{14, 92, 1092, 376}, plot{32, 144, 1056, 270}, grid{72, 140, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 144, 1012, 212};
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = -1; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
+    std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; DWORD lastTime = 0;
+    Box out{}; float meter[2] = {}; bool hints = true; HWND box = nullptr; HFONT boxFont = nullptr; int typing = 0;
     int row = 0; bool flag = false, tracking = false, drawing = false, harm = false;
     std::vector<float> source; double sourceRate = 44100; float sourceAt = 0; std::string sourceName;
     std::unique_ptr<Bitmap> heat; std::wstring note; float lastPos = 0;
     HWAVEIN wave_in = nullptr; WAVEHDR head{}; std::vector<int16_t> take; DWORD started = 0;
-    Wave wave{}, base{}; std::vector<std::complex<double>> spec = std::vector<std::complex<double>>(kPoints / 2); std::vector<Wave> undo[2];
+    Wave wave{}, base{}; std::vector<std::complex<double>> spec = std::vector<std::complex<double>>(kPoints / 2);
 };
 
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {

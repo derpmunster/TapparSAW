@@ -11,6 +11,7 @@ struct VoiceInput {          // per-note values from the host, re-read for every
     float modX = 0;          // -1..1, shifts cutoff by up to 4 octaves
     float modY = 0;          // -1..1, shifts resonance
     float gainL = 0, gainR = 0;
+    float velocity = .78f;   // 0..1, read at note start; .78 is FL Studio's default
 };
 
 // One sequencer step, packed so it can be swapped atomically.
@@ -138,10 +139,18 @@ public:
         for (float& d : drift) d = rng.bi();
         subPhase = 0; cur = in; glide = glideFromCents - in.pitchCents;
         amp.start(); env.start(); fl.reset(); fr.reset();
-        hpL = hpR = hp2L = hp2R = 0; active = true; first = true;
+        hpL = hpR = hp2L = hp2R = 0; active = true; first = true; parked = false;
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false;
         (void)p;
     }
+    // Mono and legato: this note continues from where another one is, without a click.
+    void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart) {
+        const float from = o.pitchNow(); const bool wasReleased = o.released, dead = o.amp.v < 1e-3f; const float g[2] = {o.cur.gainL, o.cur.gainR};
+        *this = o; age = newAge; released = false; parked = false; active = true;
+        cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = from - in.pitchCents; if (dead) first = true;
+        if (restart || wasReleased) { amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; }
+    }
+    bool parked = false; // still held by the player, silent because a newer note has taken over
     void release() { released = true; amp.stage = env.stage = 2; }
     bool releasing() const { return released; }
     float pitchNow() const { return cur.pitchCents + glide; }
@@ -179,7 +188,7 @@ public:
         // envelopes and filter
         const float fa = Adsr::coef(v[FAtt], p.sr, 1.6f), fd = Adsr::coef(v[FDec], p.sr, 3), frl = Adsr::coef(v[FRel], p.sr, 4);
         const float aa = Adsr::coef(v[AAtt], p.sr, 1.6f), ad = Adsr::coef(v[ADec], p.sr, 3), ar = Adsr::coef(v[ARel], p.sr, 5);
-        const float oct = v[FEnv] * accent * env.v * 8 + v[FKey] * (base - 100 * v[PEnv] * env.v - 6000) / 1200 + 4 * p.lfo * v[LFilter] + 4 * std::clamp(in.modX, -1.f, 1.f);
+        const float oct = v[FEnv] * accent * env.v * 8 + v[FKey] * (base - 100 * v[PEnv] * env.v - 6000) / 1200 + 4 * p.lfo * v[LFilter] + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (in.velocity - .78f);
         const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f));
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }

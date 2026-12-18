@@ -26,6 +26,7 @@ enum Param {
     PEnv,
     MMode, MAmount, MSpeed, MShift, MSmooth,
     Volume,
+    VMode, VelFilter, LSync, BassMono, BendRange, // 1.0
     NumParams
 };
 
@@ -51,6 +52,9 @@ inline const char* const kTimes[] = {"1/16", "1/8 T", "1/8", "1/8 D", "1/4 T", "
 
 inline const char* const kOffOn[] = {"Off", "On"};
 inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
+inline const char* const kModes[] = {"Poly", "Mono", "Legato"};
+inline const char* const kSync[] = {"Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4 D", "1/4", "1/4 T", "1/8", "1/8 T", "1/16"};
+inline const double kSyncBeats[] = {0, 16, 8, 4, 2, 1.5, 1, 2 / 3., .5, 1 / 3., .25};
 inline const char* const kRates[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
 
 inline const ParamInfo kParams[NumParams] = {
@@ -120,6 +124,11 @@ inline const ParamInfo kParams[NumParams] = {
     {"Morph Tone Shift", "Tone", Kind::Linear, -12, 12, 0, "st", nullptr},
     {"Morph Smooth", "Smooth", Kind::Log, 1, 400, 12, "ms", nullptr},
     {"Master Volume", "Volume", Kind::Linear, -36, 12, 0, "dB", nullptr},
+    {"Voice Mode", "Mode", Kind::Choice, 0, 2, 0, "", kModes},
+    {"Velocity to Filter", "Velocity", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"LFO Sync", "Sync", Kind::Choice, 0, 10, 0, "", kSync},
+    {"Mono Lows", "Mono low", Kind::Choice, 0, 1, 0, "", kOffOn},
+    {"Pitch Bend Range", "Bend", Kind::Linear, 1, 24, 2, "st", nullptr},
 };
 
 inline float toReal(int p, float n) {
@@ -149,6 +158,7 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     float v = toReal(p, n);
     if (i.kind == Kind::Choice) { std::snprintf(out, size, "%s", i.choices[(int)v]); return; }
     if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { std::snprintf(out, size, i.kind == Kind::Bipolar ? "%+.0f %%" : "%.0f %%", v * 100); return; }
+    if (p == BendRange) { std::snprintf(out, size, "%.0f st", v); return; }
     if (p == SeqSteps) { std::snprintf(out, size, "%.0f", v); return; }
     if (p == O2Semi) { std::snprintf(out, size, "%+.0f st", v); return; }
     const char* unit = i.unit;
@@ -156,6 +166,21 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     if (v >= 1000 && unit[0] == 'm') { v /= 1000; unit = "s"; }
     const float a = std::fabs(v);
     std::snprintf(out, size, a < 10 ? "%.2f %s" : a < 100 ? "%.1f %s" : "%.0f %s", v, unit);
+}
+
+// Reads "1.2 kHz", "450", "-3 dB", "Saw". Returns false when it makes no sense.
+inline bool parseValue(int p, const char* s, float& norm) {
+    const ParamInfo& i = kParams[p];
+    auto same = [](const char* a, const char* b) { for (; *a && *b; ++a, ++b) if ((*a | 32) != (*b | 32)) return false; return !*a && !*b; };
+    while (*s == ' ') ++s;
+    if (i.kind == Kind::Choice) { for (int k = 0; k <= (int)i.hi; ++k) if (same(s, i.choices[k])) { norm = toNorm(p, (float)k); return true; } return false; }
+    char t[32]; int n = 0; for (; s[n] && n < 31; ++n) t[n] = s[n] == ',' ? '.' : s[n];
+    t[n] = 0; char* end; float x = std::strtof(t, &end);
+    if (end == t || !std::isfinite(x)) return false;
+    while (*end == ' ') ++end;
+    if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) x /= 100;
+    if ((*end | 32) == 'k' || (i.unit[0] == 'm' && (*end | 32) == 's')) x *= 1000;
+    norm = toNorm(p, x); return true;
 }
 
 } // namespace engine

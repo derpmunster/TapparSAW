@@ -62,7 +62,7 @@ public:
             intptr_t dead[Synth::kVoices]; int deadCount = 0;
             {
                 Lock l(m);
-                for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params) ins.synth.setInput(i, input(v[i].params->FinalLevels));
+                for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params) ins.synth.setInput(i, input(v[i].params->FinalLevels, v[i].velocity));
                 ins.synth.render(L, R, n);
                 for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params && !ins.synth.active(i) && !v[i].dying) { v[i].dying = true; dead[deadCount++] = v[i].tag; }
             }
@@ -81,7 +81,7 @@ public:
                 // a slot is free only when the synth is done with it and FL has let go of it
                 for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params && ins.synth.active(i)) ins.synth.kill(i);
                 const int i = freeSlot();
-                if (i >= 0) { ins.synth.noteOnAt(i, input(p->FinalLevels)); v[i] = {p, tag, false}; return i + 1; }
+                if (i >= 0) { const float vel = std::clamp(p->InitLevels.Vol, 0.f, 1.f); ins.synth.noteOnAt(i, input(p->FinalLevels, vel)); v[i] = {p, tag, false, vel}; return i + 1; }
                 Slot& s = v[ins.synth.oldest()]; if (!s.dying) { s.dying = true; steal = s.tag; }
             }
             if (steal) fl->Voice_Kill(steal, TRUE);
@@ -128,13 +128,13 @@ public:
 
 private:
     using Lock = std::lock_guard<std::recursive_mutex>;
-    struct Slot { PVoiceParams params = nullptr; intptr_t tag = 0; bool dying = false; };
+    struct Slot { PVoiceParams params = nullptr; intptr_t tag = 0; bool dying = false; float velocity = .78f; };
     static constexpr int kChunk = 512;
 
     int freeSlot() const { for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params) return i; return -1; }
     bool valid(TVoiceHandle h) const { return h >= 1 && h <= Synth::kVoices && v[h - 1].params; }
     int toInt(int p) const { return (int)std::lround(ins.synth.get(p) * kScale); }
-    VoiceInput input(const TLevelParams& f) { VoiceInput i; i.pitchCents = f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }
+    VoiceInput input(const TLevelParams& f, float velocity) { VoiceInput i; i.velocity = velocity; i.pitchCents = f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }
     void hint(int p) { char val[48], s[128]; formatValue(p, ins.synth.get(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", kParams[p].id, val); fl->OnHint(HostTag, s); }
     void openEditor(HWND parent) { if (panel) { SetParent(panel->window(), parent); return; } panel = Panel::create(parent, *this); EditorHandle = panel->window(); }
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = nullptr; }

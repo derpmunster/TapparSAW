@@ -15,12 +15,13 @@ struct PanelHost {
     virtual void stateChanged() = 0;                 // something that is not a parameter changed
     virtual void setMulticore(bool on) = 0;
     virtual void resized(int w, int h) = 0;
+    virtual bool usesPitchWheel() const { return false; }
     virtual bool paramMenu(int, HWND, POINT) { return false; } // the host's own right-click menu
 };
 
 class Panel {
 public:
-    static constexpr int W = 1120, H = 650;
+    static constexpr int W = 1120, H = 672;
     static float scale; // shared by all windows in this process
     static Panel* create(HWND parent, PanelHost& host);
     virtual ~Panel() = default;

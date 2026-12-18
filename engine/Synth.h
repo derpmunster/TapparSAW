@@ -14,7 +14,7 @@ public:
 
     Synth() { for (auto& s : seq) s = Step{}.pack(); for (int i = 0; i < NumParams; ++i) { norm[i] = defaultNorm(i); smooth[i] = norm[i]; cached[i] = -1; } setSampleRate(44100); }
 
-    WaveSlot waves[2]; // the drawn wave of each oscillator
+    WaveSlot waves[kOscs]; // the drawn wave of each oscillator
 
     ImprintSlot imprint; // the recording's tone map for Morph
     float morphPosition() const { return bank.position(); }
@@ -51,7 +51,7 @@ public:
         if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); if (norm[LSync] > 0) lfoPos = 0; } // silent: jump straight to the new patch
         if (norm[MMode] < .75f || quiet) bank.trigger(); // a loop keeps rolling under legato chords
         ++counter; target[i] = in;
-        int prev = -1; const float lock = norm[UPhase]; if (quiet) { blend[0] = blend[1] = 0; keys[0] = keys[1] = 0; fresh = true; }
+        int prev = -1; const float lock = norm[UPhase]; if (quiet) { for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; } fresh = true; }
         if (mode) for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked && (prev < 0 || voices[k].age > voices[prev].age)) prev = k;
         if (prev >= 0) {
             voices[i].takeOver(voices[prev], in, counter, mode == 1, lock); carry(i, prev);
@@ -100,7 +100,7 @@ private:
     void block(float* L, float* R, int n, int remaining) {
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
-        for (int o = 0; o < 2; ++o) if (at[o]) { pool[o][0] = pool[o][at[o]]; patch.stack[o] = &pool[o][0]; at[o] = 0; }
+        for (int o = 0; o < kOscs; ++o) if (at[o]) { pool[o][0] = pool[o][at[o]]; patch.stack[o] = &pool[o][0]; at[o] = 0; }
         for (int s = 0; s < count; ++s) { control(std::min(kStep, n - s * kStep)); steps[s] = patch; struck[s].store(false, std::memory_order_relaxed); }
         // 2. voices are independent, so they can run side by side
         jobs = 0;
@@ -162,7 +162,7 @@ private:
         for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
             const float t = norm[i];
             if (kParams[i].kind == Kind::Choice || isCount(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (t - smooth[i]) * a; if (std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
-            if (smooth[i] != cached[i]) { if (i == O1Mix || i == O1Width || i == O1Level || (i >= O1Voices && i <= O2Stack) || i == O2Level) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = smooth[i]; patch.v[i] = toReal(i, smooth[i]); }
+            if (smooth[i] != cached[i]) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = smooth[i]; patch.v[i] = toReal(i, smooth[i]); }
         }
         for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);
         if (!shaped) {
@@ -170,8 +170,8 @@ private:
             patch.fa = Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(v[FDec], sr, 3); patch.fr = Adsr::coef(v[FRel], sr, 4); patch.aa = Adsr::coef(v[AAtt], sr, 1.6f); patch.ad = Adsr::coef(v[ADec], sr, 3); patch.ar = Adsr::coef(v[ARel], sr, 5);
             patch.hp = v[HiPass] <= 10.5f ? 0 : 1 - std::exp(-6.2832f * std::min(v[HiPass], 9000.f) / (float)sr);
         }
-        patch.bpm = bpm; if (fresh || blend[0] > 0 || blend[1] > 0) { restack(0, a, n); restack(1, a, n); } fresh = false;
-        for (int i = 0; i < 2; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
+        patch.bpm = bpm; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
+        for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
         lfoPos += (patch.v[LSync] > .5f ? bpm / 60 / kSyncBeats[(int)patch.v[LSync]] : patch.v[LRate]) * n / patch.sr;
         if (lfoPos >= 1) { lfoPos -= std::floor(lfoPos); held = rng.bi(); }
         const float p = (float)lfoPos;
@@ -188,10 +188,12 @@ private:
         patch.vibratoCents += (wheel * 50 - patch.vibratoCents) * a;
     }
 
-    // Places both unison stacks. Only runs when one of their settings moves, and notes share the result.
+    static bool stacked(int i) { for (auto& q : kOsc) if (i == q.mix || i == q.width || i == q.level || i == q.voices || i == q.shape || i == q.stack || i == q.pan) return true; return false; }
+    // Places the unison stacks. Only runs when one of their settings moves, and notes share the result.
     void restack(int o, float a, int n) {
-        const float* v = patch.v; const int count = (int)std::lround(v[o ? O2Voices : O1Voices]), shape = (int)v[o ? O2Shape : O1Shape], chord = (int)v[o ? O2Stack : O1Stack], key = count | shape << 8 | chord << 16;
-        const Stack& was = pool[o][at[o]]; Stack& s = scratch; layoutStack(s, count, (Spread)shape, chord, v[o ? O2Mix : O1Mix], v[o ? O2Width : O1Width], v[o ? O2Level : O1Level] * (o ? .55f : .42f), o == 1);
+        const float* v = patch.v; const OscParams& q = kOsc[o]; const int count = (int)std::lround(v[q.voices]), shape = (int)v[q.shape], chord = (int)v[q.stack], key = count | shape << 8 | chord << 16;
+        const Stack& was = pool[o][at[o]]; Stack& s = scratch; layoutStack(s, count, (Spread)shape, chord, v[q.mix], v[q.width], v[q.level] * (o ? .55f : .42f), o > 0);
+        if (const float pan = v[q.pan]; pan != 0) for (int i = 0; i < s.n; ++i) { s.gl[i] *= std::min(1.f, 1 - pan); s.gr[i] *= std::min(1.f, 1 + pan); }
         if (key != keys[o]) { blend[o] = keys[o] && anyActive() ? .04f : 0; keys[o] = key; } // voices fade in and out instead of clicking
         if (blend[o] > 0 && (blend[o] -= n / (float)patch.sr) > 0) {
             for (int i = 0; i < kMaxUnison; ++i) { if (i >= s.n && i < was.n) { s.ratio[i] = was.ratio[i]; s.spread[i] = was.spread[i]; } s.gl[i] = was.gl[i] + (s.gl[i] - was.gl[i]) * a; s.gr[i] = was.gr[i] + (s.gr[i] - was.gr[i]) * a; }
@@ -200,7 +202,7 @@ private:
         pool[o][++at[o]] = s; patch.stack[o] = &pool[o][at[o]];
     }
 
-    Stack pool[2][kSteps + 1], scratch; int at[2] = {}, keys[2] = {}; float blend[2] = {}; bool fresh = true, shaped = false;
+    Stack pool[kOscs][kSteps + 1], scratch; int at[kOscs] = {}, keys[kOscs] = {}; float blend[kOscs] = {}; bool fresh = true, shaped = false;
     std::atomic<uint32_t> seq[kSeqSteps];
     std::atomic<float> norm[NumParams];
     float smooth[NumParams] = {}, cached[NumParams];

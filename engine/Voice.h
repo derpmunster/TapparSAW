@@ -1,4 +1,4 @@
-// One note: two oscillators, sub, noise, filter, two envelopes.
+// One note: three oscillators, sub, noise, filter, two envelopes.
 #pragma once
 #include <cstdint>
 #include "Params.h"
@@ -28,8 +28,8 @@ struct Patch {               // real-unit values for the current control step
     float lfo = 0;           // -1..1
     float bendCents = 0, vibratoCents = 0;
     double sr = 44100;
-    WaveRef wave[2];
-    const Stack* stack[2] = {};
+    WaveRef wave[kOscs];
+    const Stack* stack[kOscs] = {};
     float fa = 0, fd = 0, fr = 0, aa = 0, ad = 0, ar = 0, hp = 0; // envelope and low-cut speeds, worked out once for all notes
     Step seq[kSeqSteps];
     double bpm = 120;
@@ -144,7 +144,7 @@ public:
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false;
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
-        scatter(lock); if (lock <= 0) for (int i = 0; i < 8; ++i) (i < 7 ? osc[0].phase[i] : osc[1].phase[0]) = (uint32_t)(int64_t)(ph[i] * 4294967296.);
+        scatter(lock); if (lock <= 0) for (int i = 0; i < 8; ++i) (i < 7 ? osc[0].phase[0][i] : osc[1].phase[0][0]) = (uint32_t)(int64_t)(ph[i] * 4294967296.);
     }
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
@@ -176,26 +176,33 @@ public:
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
         const float base = in.pitchCents + glide + seqCents + 100 * v[PEnv] * env.v + p.bendCents + p.lfo * (v[LPitch] + p.vibratoCents);
         const double f1 = freq(base + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
-        const double f2 = freq(base + 1200 * (v[O2Oct] - 2) + 100 * std::round(v[O2Semi]) + v[O2Fine] + drift[1] * v[Drift] * 12) / p.sr;
         const double incS = std::min(.45, f1 * .5);
-        const float pw = (float)std::clamp(v[O2PW] * .01 + .45 * p.lfo * v[LPwm], .03, .97);
         const float gs = v[SubLevel] * .6f, gn = v[NoiseLevel] * .35f;
 
         // unison stacks, rendered four voices at a time into l and r
-        if (v[UDrift] > 0) { Osc& o = osc[wander >> 4 & 1]; float& d = o.drift[wander & 15]; ++wander; d += (more.bi() * 13.7f - d) * (408.f / (float)p.sr); } // one voice per control step keeps this free
+        if (v[UDrift] > 0) { Osc& o = osc[wander / 16 % kOscs]; float& d = o.drift[wander & 15]; ++wander; d += (more.bi() * 13.7f - d) * (612.f / (float)p.sr); } // one voice per control step keeps this free
         const float focus = v[UFollow] > 0 ? std::exp2(std::clamp((base - 6000) * (1 / 2400.f), -2.f, .4f) * v[UFollow]) : 1.f;
         float *l = w.l, *r = w.r; std::fill(l, l + n, 0.f); std::fill(r, r + n, 0.f);
-        if (v[O1Level] > 0) {
-            const int w1 = (int)v[O1Wave]; const float det = detuneCurve(v[O1Detune]) * focus, k = v[UDrift] * .0081f;
-            render(osc[0], *p.stack[0], w1 == 0 ? Saw : w1 == 1 ? Pulse : w1 == 2 ? Tri : Table, w1 == 1 ? .8f : w1 == 2 ? 1.2f : 1.f, .5f, (float)f1, det, k, p.wave[0], l, r, n);
-            if (w1 != kDrawn1) { // drawn waves stay as drawn
+        for (int o = 0; o < kOscs; ++o) {
+            const OscParams& q = kOsc[o]; if (v[q.level] <= 0) continue;
+            const int w = (int)v[q.wave]; Form form; float gain, pw = .5f, f = (float)f1;
+            if (o == 0) { form = w == 0 ? Saw : w == 1 ? Pulse : w == 2 ? Tri : Table; gain = w == 1 ? .8f : w == 2 ? 1.2f : 1.f; }
+            else {
+                form = w == 0 ? Saw : w == 1 ? Pulse : w == 2 ? Tri : w == 3 ? Sine : Table; gain = w == 2 ? 1.3f : w == 3 ? 1.2f : 1.f;
+                f = (float)(freq(base + 1200 * (v[q.oct] - 2) + 100 * std::round(v[q.semi]) + v[q.fine] + drift[o - 1 ? 0 : 1] * v[Drift] * (o == 1 ? 12 : -10)) / p.sr);
+                pw = (float)std::clamp(v[q.pw] * .01 + .45 * p.lfo * v[LPwm], .03, .97);
+            }
+            const float det = detuneCurve(v[q.detune]) * focus, wobble = v[UDrift] * .0081f, sep = v[q.sep];
+            if (sep <= 0) render(osc[o], 0, *p.stack[o], form, gain, gain, pw, f, det, wobble, p.wave[o], l, r, n);
+            else { // separate: the left keeps its copy, the right turns towards a second one, a few cents apart
+                const float turn = sep * 1.5707963f, apart = .0046f * sep;
+                render(osc[o], 0, *p.stack[o], form, gain, gain * std::cos(turn), pw, f * (1 - apart), det, wobble, p.wave[o], l, r, n);
+                render(osc[o], 1, *p.stack[o], form, 0, gain * std::sin(turn), 1 - pw, f * (1 + apart), det, wobble, p.wave[o], l, r, n);
+            }
+            if (o == 0 && w != kDrawn1) { // drawn waves stay as drawn
                 const float hpStack = 1 - std::exp(-6.2832f * (float)std::min(.4, f1) * .7f);
                 for (int i = 0; i < n; ++i) { hpL += (l[i] - hpL) * hpStack; hpR += (r[i] - hpR) * hpStack; l[i] -= hpL; r[i] -= hpR; }
             }
-        }
-        if (v[O2Level] > 0) {
-            const int w2 = (int)v[O2Wave];
-            render(osc[1], *p.stack[1], w2 == 0 ? Saw : w2 == 1 ? Pulse : w2 == 2 ? Tri : w2 == 3 ? Sine : Table, w2 == 2 ? 1.3f : w2 == 3 ? 1.2f : 1.f, pw, (float)f2, detuneCurve(v[O2Detune]) * focus, v[UDrift] * .0081f, p.wave[1], l, r, n);
         }
 
         // filter
@@ -267,14 +274,14 @@ private:
         return (p < w ? 1.f : -1.f) + blep(p, dt) - blep(q, dt) - float(2 * w - 1); // centred, so width changes do not thump
     }
 
-    struct Osc { alignas(16) uint32_t phase[kMaxUnison]; float place[kMaxUnison], drift[kMaxUnison]; uint8_t level[kMaxUnison]; }; // phase: a full cycle is 2^32, so it wraps by itself
+    struct Osc { alignas(16) uint32_t phase[2][kMaxUnison]; float place[kMaxUnison], drift[kMaxUnison]; uint8_t level[kMaxUnison]; }; // phase: a full cycle is 2^32, so it wraps by itself; the second set is the right side of a separated oscillator
     enum Form { Saw, Pulse, Tri, Sine, Table };
 
     // Start phases: free at 0, the same on every note at 1.
-    void scatter(float lock) { if (lock > 0) subPhase = 0; for (auto& o : osc) for (uint32_t& ph : o.phase) ph = 0x80000000u + (uint32_t)(int32_t)(more.bi() * (1 - lock) * 2147483392.f); }
+    void scatter(float lock) { if (lock > 0) subPhase = 0; for (auto& o : osc) for (auto& side : o.phase) for (uint32_t& ph : side) ph = 0x80000000u + (uint32_t)(int32_t)(more.bi() * (1 - lock) * 2147483392.f); }
 
     // Adds n samples of a stack to l and r. Phases become -1..1, jumping at the ends; `soft` rounds the jump.
-    static void render(Osc& o, const Stack& s, Form form, float gain, float pw, float f, float det, float wobble, const WaveRef& w, float* l, float* r, int n) {
+    static void render(Osc& o, int copy, const Stack& s, Form form, float left, float right, float pw, float f, float det, float wobble, const WaveRef& w, float* l, float* r, int n) {
         const F4 one(1.f), zero(0.f), unit(1 / 2147483648.f); const I4 flip(0x80000000u);
         auto soft = [&](F4 x, F4 h) { const F4 a = max4(zero, one - (one + x) * h), b = max4(zero, one - (one - x) * h); return a * a - b * b; };
         alignas(16) F4 suml[kStep] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)}, sumr[kStep] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)};
@@ -284,7 +291,7 @@ private:
             if (scattered) { spread = F4::load(o.place + g) * F4(.11f); if (g == 0 && centre) { alignas(16) float t[4]; spread.store(t); t[0] = 0; spread = F4::load(t); } }
             F4 bend = one + spread * F4(det); if (wobble > 0) bend = bend + F4::load(o.drift + g) * F4(wobble);
             const F4 inc = min4(F4(f) * F4::load(s.ratio + g) * bend, F4(.45f)), h = F4(.5f) / inc; const I4 add = toInt(inc * F4(4294967296.f));
-            const F4 gl = F4::load(s.gl + g) * F4(gain), gr = F4::load(s.gr + g) * F4(gain); I4 ph = I4::load(o.phase + g);
+            const F4 gl = F4::load(s.gl + g) * F4(left), gr = F4::load(s.gr + g) * F4(right); I4 ph = I4::load(o.phase[copy] + g);
             auto run = [&](auto&& shape) { for (int i = 0; i < n; ++i) { const F4 y = shape(ph); suml[i] = suml[i] + y * gl; sumr[i] = sumr[i] + y * gr; ph = ph + add; } };
             auto at = [&](I4 p) { return toFloat(p + flip) * unit; }; // -1 at the start of the cycle, 1 at its end
             switch (form) {
@@ -302,12 +309,12 @@ private:
                         for (int k = 0; k < 4; ++k) { const uint32_t i = u[k] >> 21; x[k] = a[k][i]; y[k] = a[k][i + 1]; } const F4 q0 = F4::load(x), was = q0 + (F4::load(y) - q0) * t; return was + (now - was) * mix; }); // crossfades while the user is drawing
                 }
             }
-            ph.store(o.phase + g);
+            ph.store(o.phase[copy] + g);
         }
         for (int i = 0; i < n; ++i) { alignas(16) float a[4], b[4]; suml[i].store(a); sumr[i].store(b); l[i] += a[0] + a[1] + a[2] + a[3]; r[i] += b[0] + b[1] + b[2] + b[3]; }
     }
 
-    Osc osc[2]; double subPhase = 0; uint32_t wander = 0;
+    Osc osc[kOscs]; double subPhase = 0; uint32_t wander = 0;
     float drift[2] = {}, glide = 0, cutoffNow = 1000;
     float hpL = 0, hpR = 0, hp2L = 0, hp2R = 0;
     bool first = true, released = false, sliding = false, seqPlaying = false;

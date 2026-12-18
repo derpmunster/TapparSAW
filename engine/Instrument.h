@@ -21,9 +21,10 @@ struct Instrument {
         const Preset& p = kPresets[i];
         Step steps[kSeqSteps]; parsePattern(p.pattern, steps);
         for (int s = 0; s < kSeqSteps; ++s) synth.setStep(s, steps[s]);
-        synth.setFxOrder(kFxDefault);
+        static const char* kLetters = "DPCERX"; FxOrder fx = kFxDefault; if (p.order) for (int k = 0; k < kNumFx && p.order[k]; ++k) if (const char* at = std::strchr(kLetters, p.order[k])) fx[k] = (uint8_t)(at - kLetters);
+        synth.setFxOrder(fx);
         if (p.morph) synth.imprint.set(builtInImprint(p.morph - 1));
-        if (p.wave) for (auto& slot : synth.waves) slot.set(presetWave(p.wave));
+        if (p.wave) for (int o = 0; o < 2; ++o) synth.waves[o].set(presetWave(p.wave));
         std::snprintf(name, sizeof name, "%s", kPresets[i].name);
         ++revision;
     }
@@ -34,13 +35,14 @@ struct Instrument {
         const int32_t head[4] = {0x57415354, 1, NumParams, synth.isMulticore() ? 1 : 0}; // "TSAW", version
         put(head, sizeof head); put(name, sizeof name);
         for (int i = 0; i < NumParams; ++i) { const float v = synth.get(i); put(&v, 4); }
-        for (auto& slot : synth.waves) {
+        auto putWave = [&](const WaveSlot& slot) {
             const int32_t e = slot.edited; put(&e, 4);
             for (float x : slot.get()) { const int16_t q = (int16_t)std::lround(std::clamp(x, -1.f, 1.f) * 32767); put(&q, 2); }
-        }
+        };
+        putWave(synth.waves[0]); putWave(synth.waves[1]);
         for (int i = 0; i < kSeqSteps; ++i) { const uint32_t u = synth.step(i).pack(); put(&u, 4); }
         const Imprint im = synth.imprint.get(); const int32_t frames = im.frames; put(im.name, sizeof im.name); put(&frames, 4); put(im.level.data(), im.level.size());
-        const FxOrder fx = synth.fxOrder(); put(fx.data(), fx.size()); // since 1.3
+        const FxOrder fx = synth.fxOrder(); put(fx.data(), fx.size()); putWave(synth.waves[2]); // since 1.3
         return o;
     }
     // Accepts states from older versions with fewer parameters. Returns false and changes nothing if it is not ours.
@@ -53,15 +55,14 @@ struct Instrument {
         if (!get(v.data(), v.size() * 4)) return false;
         nm[31] = 0; std::memcpy(name, nm, 32);
         for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, std::isfinite(x) ? x : defaultNorm(i)); }
-        for (auto& slot : synth.waves) {
-            int32_t e; int16_t q[kPoints];
-            if (!get(&e, 4) || !get(q, sizeof q)) break;
-            if (e) { Wave w; for (int i = 0; i < kPoints; ++i) w[i] = q[i] / 32767.f; slot.set(w); } 
-            else slot.edited = false;
-        }
+        auto getWave = [&](WaveSlot& slot) {
+            int32_t e = 0; int16_t q[kPoints];
+            if (get(&e, 4) && get(q, sizeof q) && e) { Wave w; for (int i = 0; i < kPoints; ++i) w[i] = q[i] / 32767.f; slot.set(w); } else slot.edited = false;
+        };
+        getWave(synth.waves[0]); getWave(synth.waves[1]);
         for (int i = 0; i < kSeqSteps; ++i) { uint32_t u; if (!get(&u, 4)) break; synth.setStep(i, Step::unpack(u)); }
         { Imprint im; int32_t frames; if (get(im.name, sizeof im.name) && get(&frames, 4) && frames >= 0 && frames <= kMaxFrames) { im.name[sizeof im.name - 1] = 0; im.frames = frames; im.level.resize((size_t)frames * kBands); if (get(im.level.data(), im.level.size())) synth.imprint.set(im); } }
-        { FxOrder fx; synth.setFxOrder(get(fx.data(), fx.size()) && validOrder(fx) ? fx : kFxDefault); }
+        { FxOrder fx; synth.setFxOrder(get(fx.data(), fx.size()) && validOrder(fx) ? fx : kFxDefault); } getWave(synth.waves[2]);
         if (multicoreOut) *multicoreOut = head[3] & 1;
         ++revision;
         return true;

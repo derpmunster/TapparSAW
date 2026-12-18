@@ -29,7 +29,8 @@ enum Param {
     Volume,
     VMode, VelFilter, LSync, BassMono, BendRange, // 1.0
     O1Voices, O1Shape, O1Stack, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, UPhase, UDrift, UFollow, // 1.2
-    CPush, CMix, CLow, CHigh, CKnee, COut, C1Thr, C1Ratio, C1Att, C1Rel, C1Up, C1Gain, C2Thr, C2Ratio, C2Att, C2Rel, C2Up, C2Gain, C3Thr, C3Ratio, C3Att, C3Rel, C3Up, C3Gain, // 1.3
+    CPush, CMix, CLow, CHigh, CKnee, COut, C1Thr, C1Ratio, C1Att, C1Rel, C1Up, C1Gain, C2Thr, C2Ratio, C2Att, C2Rel, C2Up, C2Gain, C3Thr, C3Ratio, C3Att, C3Rel, C3Up, C3Gain,
+    O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O1Sep, O2Sep, O3Sep, O1Pan, O2Pan, O3Pan, // 1.3
     NumParams
 };
 
@@ -168,9 +169,33 @@ inline const ParamInfo kParams[NumParams] = {
     {"Comp High Release", "Release", Kind::Log, 10, 2000, 80, "ms", nullptr},
     {"Comp High Upward", "Upward", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Comp High Gain", "Gain", Kind::Linear, -24, 24, 0, "dB", nullptr},
+    {"Osc 3 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kOsc2Waves},
+    {"Osc 3 Octave", "Octave", Kind::Choice, 0, 4, 2, "", kOctaves},
+    {"Osc 3 Semitones", "Semi", Kind::Linear, -12, 12, 0, "st", nullptr},
+    {"Osc 3 Fine", "Fine", Kind::Linear, -50, 50, 0, "ct", nullptr},
+    {"Osc 3 Pulse Width", "Pulse W", Kind::Linear, 5, 95, 50, "%", nullptr},
+    {"Osc 3 Level", "Level", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Osc 3 Voices", "Voices", Kind::Linear, 1, 16, 1, "", nullptr},
+    {"Osc 3 Detune", "Detune", Kind::Percent, 0, 1, .35f, "%", nullptr},
+    {"Osc 3 Mix", "Mix", Kind::Percent, 0, 1, .7f, "%", nullptr},
+    {"Osc 3 Width", "Width", Kind::Percent, 0, 1, .7f, "%", nullptr},
+    {"Osc 3 Spread", "Spread", Kind::Choice, 0, 3, 0, "", kSpreads},
+    {"Osc 3 Stack", "Stack", Kind::Choice, 0, 8, 0, "", kStacks},
+    {"Osc 1 Separation", "Separate", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Osc 2 Separation", "Separate", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Osc 3 Separation", "Separate", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Osc 1 Pan", "Pan", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Osc 2 Pan", "Pan", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Osc 3 Pan", "Pan", Kind::Bipolar, -1, 1, 0, "%", nullptr},
 };
 
-inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices; } // whole numbers: they switch, never glide
+// Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
+struct OscParams { int wave, oct, semi, fine, pw, level, voices, detune, mix, width, shape, stack, sep, pan; };
+inline constexpr int kOscs = 3;
+inline constexpr OscParams kOsc[kOscs] = {{O1Wave, O1Oct, -1, -1, -1, O1Level, O1Voices, O1Detune, O1Mix, O1Width, O1Shape, O1Stack, O1Sep, O1Pan},
+                                          {O2Wave, O2Oct, O2Semi, O2Fine, O2PW, O2Level, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, O2Sep, O2Pan},
+                                          {O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O3Sep, O3Pan}};
+inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices || p == O3Voices; } // whole numbers: they switch, never glide
 inline float toReal(int p, float n) {
     const ParamInfo& i = kParams[p];
     n = std::clamp(n, 0.f, 1.f);
@@ -200,8 +225,8 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { std::snprintf(out, size, i.kind == Kind::Bipolar ? "%+.0f %%" : "%.0f %%", v * 100); return; }
     if (p == BendRange) { std::snprintf(out, size, "%.0f st", v); return; }
     if (p == SeqSteps) { std::snprintf(out, size, v < 1.5f ? "%.0f step" : "%.0f steps", v); return; }
-    if (p == O1Voices || p == O2Voices) { std::snprintf(out, size, v < 1.5f ? "%.0f voice" : "%.0f voices", v); return; }
-    if (p == O2Semi) { std::snprintf(out, size, "%+.0f st", v); return; }
+    if (isCount(p)) { std::snprintf(out, size, v < 1.5f ? "%.0f voice" : "%.0f voices", v); return; }
+    if (p == O2Semi || p == O3Semi) { std::snprintf(out, size, "%+.0f st", v); return; }
     const char* unit = i.unit;
     if (unit[0] == ':') { std::snprintf(out, size, "%.1f:1", v); return; }
     if (v >= 1000 && unit[0] == 'H') { v /= 1000; unit = "kHz"; }

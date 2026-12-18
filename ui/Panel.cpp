@@ -43,10 +43,10 @@ struct Box { float x, y, w, h; bool has(float px, float py) const { return px >=
 class PanelImpl : public Panel, public PanelEvents {
     enum Type { Knob, Big, Slider, Select, Ruler };
     struct Ctl { int p; Type t; Box b; int view = -1; }; // view: -1 main panel, else the overlay it belongs to
-    enum View { VMain = -1, VOsc1, VOsc2, VSeq, VMorph, VUnison, VComp };
+    enum View { VMain = -1, VOsc1, VOsc2, VOsc3, VSeq, VMorph, VUnison, VComp };
     struct Section { const char* title; Box b; int lamp; }; // lamp: mix parameter that lights the title, or -1
-    enum Btn { BPrev, BName, BNext, BSave, BUndoAll, BRedo, BSeq, BMorph, BComp, BSettings, BUni1, BUni2, BEdit1, BEdit2, // main
-               BOsc1, BOsc2, BShape, BHarm, BSine, BTri, BSaw, BSquare, BPulse, BSmooth, BNorm, BUndo, BClose,
+    enum Btn { BPrev, BName, BNext, BSave, BUndoAll, BRedo, BSeq, BMorph, BComp, BSettings, BUni1, BUni2, BUni3, BEdit1, BEdit2, BEdit3, // main
+               BOsc1, BOsc2, BOsc3, BShape, BHarm, BSine, BTri, BSaw, BSquare, BPulse, BSmooth, BNorm, BUndo, BClose,
                BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BStyles, BSolo1, BSolo2, BSolo3, BCount };
 
 public:
@@ -77,16 +77,15 @@ private:
         ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder();
         const float y1 = 92, h1 = 170, y2 = 272, h2 = 196, y3 = 478, h3 = 158;
         auto knob = [&](int p, float cx, float cy, Type t = Knob) { ctls.push_back({p, t, {cx - 36, cy, 72, 66}}); };
-        auto osc = [&](const char* t, float x, int wave, std::initializer_list<int> ps, int which) {
-            secs.push_back({t, {x, y1, 420, h1}, -1});
-            waveBox[which] = {x + 14, y1 + 34, 160, 92};
-            ctls.push_back({wave, Select, {x + 14, y1 + 132, 160, 24}});
-            int i = 0; for (int p : ps) { knob(p, x + 220 + 78 * (i % 3), y1 + 30 + 68 * (i / 3), kParams[p].kind == Kind::Choice ? Select : Knob); ++i; }
-        };
-        osc("OSC 1", 14, O1Wave, {O1Oct, O1Detune, O1Mix, O1Width, O1Level, O1Voices}, 0);
-        osc("OSC 2", 444, O2Wave, {O2Oct, O2Semi, O2Fine, O2PW, O2Level, O2Voices}, 1);
-        secs.push_back({"VOICE", {874, y1, 232, h1}, -1});
-        knob(SubLevel, 916, y1 + 30); knob(NoiseLevel, 990, y1 + 30); knob(Drift, 1064, y1 + 30); knob(VMode, 916, y1 + 98, Select); knob(Glide, 990, y1 + 98); knob(VelFilter, 1064, y1 + 98);
+        for (int o = 0; o < kOscs; ++o) {
+            static const char* titles[kOscs] = {"OSC 1", "OSC 2", "OSC 3"}; const OscParams& q = kOsc[o]; const float ox = 14 + 296.f * o;
+            secs.push_back({titles[o], {ox, y1, 286, h1}, -1}); waveBox[o] = {ox + 10, y1 + 34, 88, 92}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = {ox + 286 - 88, y1 + 6, 72, 22};
+            ctls.push_back({q.wave, Select, {ox + 10, y1 + 132, 88, 24}});
+            const int ps[2][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.sep, q.pan}, {q.oct, q.semi, q.fine, q.pw, q.level, q.voices, q.sep, q.pan}};
+            for (int i = 0; i < 8; ++i) { const int p = ps[o > 0][i]; ctls.push_back({p, kParams[p].kind == Kind::Choice ? Select : Knob, {ox + 101 + 45.5f * (i % 4), y1 + 30 + 68.f * (i / 4), 45, 66}}); }
+        }
+        secs.push_back({"VOICE", {902, y1, 204, h1}, -1});
+        { int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, VMode, Glide, VelFilter}) { ctls.push_back({p, p == VMode ? Select : Knob, {908 + 64.f * (i % 3), y1 + 30 + 68.f * (i / 3), 64, 66}}); ++i; } }
 
         secs.push_back({"FILTER", {14, y2, 410, h2}, -1});
         ctls.push_back({FType, Select, {28, y2 + 36, 136, 24}});
@@ -120,11 +119,9 @@ private:
 
         btn[BPrev] = {290, 20, 26, 32}; btn[BName] = {318, 20, 258, 32}; btn[BNext] = {578, 20, 26, 32}; btn[BSave] = {610, 20, 56, 32};
         btn[BUndoAll] = {682, 20, 56, 32}; btn[BRedo] = {741, 20, 56, 32}; btn[BSeq] = {813, 20, 114, 32}; btn[BMorph] = {931, 20, 80, 32}; btn[BSettings] = {1027, 20, 79, 32};
-        btn[BUni1] = {14 + 420 - 88, y1 + 6, 72, 22}; btn[BUni2] = {444 + 420 - 88, y1 + 6, 72, 22};
-        btn[BEdit1] = waveBox[0]; btn[BEdit2] = waveBox[1];
         const float ey = ed.y + 12;
-        btn[BOsc1] = {ed.x + 18, ey, 74, 28}; btn[BOsc2] = {ed.x + 94, ey, 74, 28};
-        btn[BShape] = {ed.x + 196, ey, 84, 28}; btn[BHarm] = {ed.x + 282, ey, 100, 28};
+        for (int o = 0; o < kOscs; ++o) btn[BOsc1 + o] = {ed.x + 18 + 68.f * o, ey, 66, 28};
+        btn[BShape] = {ed.x + 240, ey, 74, 28}; btn[BHarm] = {ed.x + 316, ey, 94, 28};
         btn[BUndo] = {ed.x + 884, ey, 84, 28}; btn[BClose] = {ed.x + 974, ey, 100, 28};
         const float by = ed.y + ed.h - 40; float bx = ed.x + 112;
         for (int b = BSine; b <= BPulse; ++b) { btn[b] = {bx, by, 78, 28}; bx += 82; }
@@ -134,11 +131,11 @@ private:
         btn[BEarlier] = {ed.x + 18, ed.y + ed.h - 56, 76, 28}; btn[BLater] = {ed.x + 98, ed.y + ed.h - 56, 76, 28};
         ctls.push_back({SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq});
         float kx = ed.x + 300; for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing}) { ctls.push_back({p, kParams[p].kind == Kind::Choice ? Select : Knob, {kx, ed.y + ed.h - 74, 72, 68}, VSeq}); kx += 130; }
-        for (int o = 0; o < 2; ++o) { // unison page: a row per oscillator, then what they share
-            const float y = unisonBox(o).y + 22; float x = 440; for (int p : {o ? O2Voices : O1Voices, o ? O2Detune : O1Detune, o ? O2Mix : O1Mix, o ? O2Width : O1Width, o ? O2Level : O1Level}) { ctls.push_back({p, Knob, {x, y, 72, 68}, VUnison}); x += 74; }
-            ctls.push_back({o ? O2Shape : O1Shape, Select, {812, y, 136, 59}, VUnison}); ctls.push_back({o ? O2Stack : O1Stack, Select, {952, y, 144, 59}, VUnison});
+        for (int o = 0; o < kOscs; ++o) { // unison page: a row per oscillator, then what they share
+            const OscParams& q = kOsc[o]; const float y = unisonBox(o).y + 6; float ux = 362; for (int p : {q.voices, q.detune, q.mix, q.width, q.sep, q.pan, q.level}) { ctls.push_back({p, Knob, {ux, y, 62, 68}, VUnison}); ux += 64; }
+            ctls.push_back({q.shape, Select, {816, y + 4, 136, 59}, VUnison}); ctls.push_back({q.stack, Select, {954, y + 4, 144, 59}, VUnison});
         }
-        kx = 440; for (int p : {UPhase, UDrift, UFollow}) { ctls.push_back({p, Knob, {kx, ed.y + ed.h - 74, 72, 68}, VUnison}); kx += 111; }
+        kx = 362; for (int p : {UPhase, UDrift, UFollow}) { ctls.push_back({p, Knob, {kx + 14, ed.y + ed.h - 72, 72, 68}, VUnison}); kx += 111; }
         for (int b = 0; b < 3; ++b) { const Box c = compBox(b); for (int i = 0; i < Compressor::kSettings; ++i) ctls.push_back({C1Thr + b * Compressor::kSettings + i, Knob, {c.x + 1 + 57.f * i, c.y + c.h + 2, 57, 74}, VComp}); btn[BSolo1 + b] = {c.x + c.w - 62, c.y + 6, 56, 22}; }
         btn[BStyles] = {ed.x + 18, ey, 90, 28}; kx = 224; for (int p : {CLow, CHigh, CPush, CKnee, COut, CMix}) { ctls.push_back({p, Knob, {kx, ed.y + ed.h - 78, 72, 70}, VComp}); kx += 120; }
         kx = ed.x + 560; for (int p : {MAmount, MSpeed, MShift, MSmooth}) { ctls.push_back({p, Knob, {kx, ed.y + ed.h - 92, 90, 78}, VMorph}); kx += 124; }
@@ -149,9 +146,9 @@ private:
     void dirty() { if (win) win->redraw(); }
     bool visible(int b) const {
         if (b <= BSettings) return true;
-        switch (editing) { case VMain: return b <= BEdit2; case VSeq: return b == BClose || b == BRun || b == BSeqClear; case VMorph: return b == BClose || (b >= BMOff && b <= BLater && (b < BEarlier || longSource())); case VComp: return b == BClose || b >= BStyles; case VUnison: return b == BClose; default: return b >= BOsc1 && b <= BClose; }
+        switch (editing) { case VMain: return b <= BEdit3; case VSeq: return b == BClose || b == BRun || b == BSeqClear; case VMorph: return b == BClose || (b >= BMOff && b <= BLater && (b < BEarlier || longSource())); case VComp: return b == BClose || b >= BStyles; case VUnison: return b == BClose; default: return b >= BOsc1 && b <= BClose; }
     }
-    bool waveOpen() const { return editing == VOsc1 || editing == VOsc2; }
+    bool waveOpen() const { return editing >= VOsc1 && editing <= VOsc3; }
     int buttonAt(float x, float y) const { for (int b = 0; b < BCount; ++b) if (visible(b) && btn[b].has(x, y)) return b; return -1; }
     int ctlAt(float x, float y) const { const int view = editing >= 0 && ed.has(x, y) ? editing : VMain; for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == view && ctls[i].b.has(x, y)) return (int)i; return -1; }
 
@@ -227,8 +224,7 @@ private:
             case BSeq: case BRun: return SeqOn;
             case BMorph: case BMOff: case BMStab: case BMLoop: return MMode;
             case BSettings: return -1;
-            case BEdit1: return O1Wave;
-            case BEdit2: return O2Wave;
+            case BEdit1: case BEdit2: case BEdit3: return kOsc[buttonAt(x, y) - BEdit1].wave;
             default: return -1;
         }
         const int c = ctlAt(x, y); if (c >= 0) return ctls[c].p;
@@ -244,7 +240,7 @@ private:
         if (drag >= 0 || drawing) return;
         const int c = ctlAt(x, y); if (c < 0) return;
         const int p = ctls[c].p; const ParamInfo& i = kParams[p];
-        const float step = i.kind == Kind::Choice ? 1 / i.hi : p == O2Semi ? 1 / 24.f : isCount(p) ? 1 / 15.f : fine ? .005f : .03f;
+        const float step = i.kind == Kind::Choice ? 1 / i.hi : p == O2Semi || p == O3Semi ? 1 / 24.f : isCount(p) ? 1 / 15.f : fine ? .005f : .03f;
         once(p, ins.synth.get(p) + d * (i.kind == Kind::Choice ? -step : step));
     }
     int menuAt(const Box& b, const std::vector<std::wstring>& items, int current) {
@@ -362,7 +358,7 @@ private:
         if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
     std::wstring hintText() const {
-        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSeq, L"Open the step sequencer. Patterns can be 1 to 16 steps long"}, {BMorph, L"Colour the sound with the tone of a recording"}, {BComp, L"Open the three-band compressor"}, {BStyles, L"Ready-made compressor settings"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
+        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSeq, L"Open the step sequencer. Patterns can be 1 to 16 steps long"}, {BMorph, L"Colour the sound with the tone of a recording"}, {BComp, L"Open the three-band compressor"}, {BStyles, L"Ready-made compressor settings"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
         const int h = drag >= 0 ? drag : hover;
         if (h >= 2000) return L"Drag a title left or right to change the order. Sound runs through the effects from left to right";
         if (h >= 1000) { for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }
@@ -424,23 +420,28 @@ private:
     }
 
     // ---------- unison ----------
-    Box unisonBox(int o) const { return {88, ed.y + 50 + 122.f * o, 336, 112}; }
+    Box unisonBox(int o) const { return {88, ed.y + 46 + 88.f * o, 266, 80}; }
     void unison(Graphics& g) {
         overlay(g); text(g, L"Each dot is one voice: pitch runs from bottom to top, stereo from left to right, and bigger dots are louder.", {ed.x + 18, btn[BClose].y, 800, 28}, 14, skin().soft, StringAlignmentNear);
-        for (int o = 0; o < 2; ++o) {
-            const Box b = unisonBox(o); SolidBrush well(skin().well); g.FillRectangle(&well, b.x, b.y, b.w, b.h); text(g, o ? L"OSC 2" : L"OSC 1", {ed.x + 8, b.y, 62, b.h}, 15, skin().text, StringAlignmentCenter, FontStyleBold);
-            auto real = [&](int p) { return toReal(p, shown[p]); }; const int chord = (int)real(o ? O2Stack : O1Stack); const bool silent = shown[o ? O2Level : O1Level] <= 0;
-            Stack s; layoutStack(s, (int)std::lround(real(o ? O2Voices : O1Voices)), (Spread)(int)real(o ? O2Shape : O1Shape), chord, shown[o ? O2Mix : O1Mix], shown[o ? O2Width : O1Width], 1, false);
+        static const wchar_t* names[kOscs] = {L"OSC 1", L"OSC 2", L"OSC 3"};
+        for (int o = 0; o < kOscs; ++o) {
+            const Box b = unisonBox(o); const OscParams& q = kOsc[o]; SolidBrush well(skin().well); g.FillRectangle(&well, b.x, b.y, b.w, b.h); text(g, names[o], {ed.x + 8, b.y, 62, b.h}, 15, skin().text, StringAlignmentCenter, FontStyleBold);
+            auto real = [&](int p) { return toReal(p, shown[p]); }; const int chord = (int)real(q.stack); const bool silent = shown[q.level] <= 0;
+            Stack s; layoutStack(s, (int)std::lround(real(q.voices)), (Spread)(int)real(q.shape), chord, shown[q.mix], shown[q.width], 1, false);
             const ChordNotes& c = kChords[chord]; int low = 0, high = 0; for (int i = 0; i < c.count; ++i) { low = std::min(low, c.semi[i]); high = std::max(high, c.semi[i]); }
-            const float per = c.count > 1 ? 68.f / (high - low) : 0, sway = (c.count > 1 ? 11.f : 46.f) * shown[o ? O2Detune : O1Detune] / .11f, cx = b.x + b.w / 2, cy = b.y + b.h / 2, mid = (low + high) * .5f; Pen line(skin().grid, 1);
+            const float per = c.count > 1 ? 48.f / (high - low) : 0, sway = (c.count > 1 ? 8.f : 31.f) * shown[q.detune] / .11f, cx = b.x + b.w / 2, cy = b.y + b.h / 2, mid = (low + high) * .5f; Pen line(skin().grid, 1);
             g.DrawLine(&line, cx, b.y, cx, b.y + b.h); for (int i = 0; i < c.count; ++i) { const float y = cy - (c.semi[i] - mid) * per; g.DrawLine(&line, b.x, y, b.x + b.w, y); }
             float most = 0; for (int i = 0; i < s.n; ++i) most = std::max(most, s.gl[i] * s.gl[i] + s.gr[i] * s.gr[i]);
-            SolidBrush dot(silent ? skin().track : skin().accent);
-            for (int i = s.n - 1; i >= 0; --i) { const float l = s.gl[i] * s.gl[i], r = s.gr[i] * s.gr[i], pan = (r - l) / std::max(1e-9f, l + r), size = 2.5f + 6 * std::sqrt((l + r) / most), x = cx + pan * (b.w / 2 - 14), y = cy - (s.semi[i] - mid) * per - s.spread[i] * sway; g.FillEllipse(&dot, x - size, y - size, 2 * size, 2 * size); }
+            SolidBrush dot(silent ? skin().track : skin().accent), twin(silent ? skin().track : skin().level); const float turn = shown[q.sep] * 1.5707963f, pan = real(q.pan);
+            for (int copy = shown[q.sep] > 0; copy >= 0; --copy) for (int i = s.n - 1; i >= 0; --i) { // a separated oscillator shows its second copy in blue
+                const float gl = copy ? 0 : s.gl[i] * std::min(1.f, 1 - pan), gr = (copy ? std::sin(turn) : std::cos(turn)) * s.gr[i] * std::min(1.f, 1 + pan), l = gl * gl, r = gr * gr; if (l + r <= 1e-6f) continue;
+                const float at = (r - l) / (l + r), in = at * .75f + .25f * (r - l) / most, size = 2 + 5 * std::sqrt((l + r) / most), px = cx + (copy || turn > 0 ? in : at) * (b.w / 2 - 14) + (copy ? -1 : turn > 0 ? 1 : 0) * (s.gr[i] - s.gl[i]) / std::sqrt(most) * -18, py = cy - (s.semi[i] - mid) * per - s.spread[i] * sway - (copy ? 2.5f : turn > 0 ? -2.5f : 0);
+                const float qx = std::clamp(px, b.x + size, b.x + b.w - size); g.FillEllipse(copy ? &twin : &dot, qx - size, py - size, 2 * size, 2 * size);
+            }
             text(g, L"L", {b.x + 4, b.y + b.h - 18, 14, 16}, 12, skin().soft); text(g, L"R", {b.x + b.w - 18, b.y + b.h - 18, 14, 16}, 12, skin().soft);
             if (silent) text(g, L"Silent: raise Level to hear it", {b.x, b.y + 4, b.w, 18}, 13, skin().text);
         }
-        text(g, L"Both oscillators", {ed.x + 18, ed.y + ed.h - 64, 380, 40}, 14, skin().soft, StringAlignmentFar);
+        text(g, L"All oscillators", {ed.x + 18, ed.y + ed.h - 64, 320, 40}, 14, skin().soft, StringAlignmentFar);
     }
 
     // ---------- compressor ----------
@@ -448,7 +449,7 @@ private:
     void styles() {
         std::vector<MenuItem> m; int i = 0; for (auto& s : kCompStyles) m.push_back({++i, wideText(s.name)}); m.push_back(MenuItem::line()); m.push_back({100, L"Reset compressor"});
         const int r = popup(m, btn[BStyles]); if (r <= 0) return;
-        snapshot(); for (int k = 0; k < NumParams - CPush; ++k) bare(CPush + k, r == 100 ? defaultNorm(CPush + k) : toNorm(CPush + k, kCompStyles[r - 1].v[k]));
+        snapshot(); for (int k = 0; k < 24; ++k) bare(CPush + k, r == 100 ? defaultNorm(CPush + k) : toNorm(CPush + k, kCompStyles[r - 1].v[k]));
         host.stateChanged();
     }
     void compressor(Graphics& g) {
@@ -549,7 +550,7 @@ private:
             case BSettings: settings(); break;
             case BSeqClear: snapshot(); for (int i = 0; i < kSeqSteps; ++i) ins.synth.setStep(i, Step{}); host.stateChanged(); break;
             case BSeq: if (editing == VSeq) close(); else { close(); editing = VSeq; if (shown[SeqOn] < .5f) once(SeqOn, 1); } break;
-            case BUni1: case BUni2: close(); editing = VUnison; break;
+            case BUni1: case BUni2: case BUni3: close(); editing = VUnison; break;
             case BComp: if (editing == VComp) close(); else { close(); editing = VComp; } break;
             case BStyles: styles(); break;
             case BSolo1: case BSolo2: case BSolo3: { auto& solo = ins.synth.compressor().solo; solo = solo == b - BSolo1 ? -1 : b - BSolo1; break; }
@@ -561,8 +562,8 @@ private:
             case BRecord: record(); break;
             case BEarlier: shiftSection(-1); break;
             case BLater: shiftSection(1); break;
-            case BEdit1: case BEdit2: openEditor(b - BEdit1); break;
-            case BOsc1: case BOsc2: openEditor(b - BOsc1); break;
+            case BEdit1: case BEdit2: case BEdit3: openEditor(b - BEdit1); break;
+            case BOsc1: case BOsc2: case BOsc3: openEditor(b - BOsc1); break;
             case BShape: harm = false; break;
             case BHarm: harm = true; spectrumOf(); break;
             case BClose: close(); break;
@@ -576,17 +577,17 @@ private:
 
     // ---------- waveform editor ----------
     static Wave builtIn(const Synth& s, int osc) {
-        const int w = (int)toReal(osc ? O2Wave : O1Wave, s.get(osc ? O2Wave : O1Wave));
+        const OscParams& q = kOsc[osc]; const int w = (int)toReal(q.wave, s.get(q.wave));
         if (w == (osc ? kDrawn2 : kDrawn1)) return s.waves[osc].get();
         if (w == 0) return makeShape(Shape::Saw);
-        if (w == 1) return makeShape(Shape::Square, osc ? toReal(O2PW, s.get(O2PW)) / 100 : .5f);
+        if (w == 1) return makeShape(Shape::Square, osc ? toReal(q.pw, s.get(q.pw)) / 100 : .5f);
         return makeShape(w == 2 ? Shape::Triangle : Shape::Sine);
     }
     void openEditor(int osc) {
         close(); auto& slot = ins.synth.waves[osc];
-        if (!slot.edited || toReal(osc ? O2Wave : O1Wave, ins.synth.get(osc ? O2Wave : O1Wave)) != (osc ? kDrawn2 : kDrawn1)) snapshot();
+        if (!slot.edited || toReal(kOsc[osc].wave, ins.synth.get(kOsc[osc].wave)) != (osc ? kDrawn2 : kDrawn1)) snapshot();
         if (!slot.edited) slot.set(builtIn(ins.synth, osc)); // first visit: start from the sound they hear
-        const int p = osc ? O2Wave : O1Wave;
+        const int p = kOsc[osc].wave;
         if (toReal(p, ins.synth.get(p)) != (osc ? kDrawn2 : kDrawn1)) bare(p, 1);
         editing = osc; wave = slot.get(); spectrumOf(); host.stateChanged();
     }
@@ -700,7 +701,7 @@ private:
     }
     Box selectBox(const Ctl& c) const { return c.b.h < 30 ? c.b : Box{c.b.x + (c.b.w < 60 ? 1 : 8), c.b.y + (c.b.h > 70 ? 14 : c.b.h < 60 ? 6 : 12), c.b.w - (c.b.w < 60 ? 3 : 16), 24}; }
     void selector(Graphics& g, const Ctl& c, bool hot) {
-        char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); const bool narrow = b.w < 70;
+        char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); const bool narrow = b.w < 70; if (c.p == O1Wave && !std::strncmp(t, "Super ", 6)) std::memmove(t, t + 6, std::strlen(t + 6) + 1); // short of room
         SolidBrush f(hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
         text(g, wideText(t), narrow ? b : Box{b.x + 9, b.y, b.w - 24, b.h}, 13, skin().text, narrow ? StringAlignmentCenter : StringAlignmentNear);
         if (!narrow) { PointF v[3] = {PointF(b.x + b.w - 15, b.y + 10), PointF(b.x + b.w - 7, b.y + 10), PointF(b.x + b.w - 11, b.y + 15)}; SolidBrush ob(skin().accent); g.FillPolygon(&ob, v, 3); }
@@ -710,10 +711,10 @@ private:
         char t[40]; formatValue(c.p, v, t, sizeof t);
         if (c.t == Ruler) return; // drawn with the steps
         const std::wstring label = c.p == LRate && shown[LSync] > 0 ? L"Synced" : hot && c.t != Select ? wideText(t) : wideText(kParams[c.p].label); const Color lc = hot ? skin().text : skin().soft;
-        const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == PEnv || c.p == MShift;
+        const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == O3Semi || c.p == O3Fine || c.p == PEnv || c.p == MShift;
         if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x - 7, b.y + b.h - 20, b.w + 14, 18}, c.p == BassMono ? 12.f : 13.f, lc); }
         else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 50, 42, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, 15, lc); }
-        else if (c.t == Knob) { const float r = b.w < 60 ? 18.f : 20.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 22 - r, r, v, bip, hot); text(g, label, {b.x - 4, b.y + b.h - 20, b.w + 8, 18}, 13, lc); }
+        else if (c.t == Knob) { const float r = b.w < 60 ? 18.f : 20.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 22 - r, r, v, bip, hot); { const bool tight = b.w < 50 && label.size() > 7; text(g, label, {b.x - (tight ? 8 : 4), b.y + b.h - 20, b.w + (tight ? 16 : 8), 18}, tight ? 11.5f : b.w < 50 ? 12.f : 13.f, lc); } }
         else {
             const float cx = b.x + b.w / 2, top = b.y + 10, len = 104; SolidBrush tr(skin().track), on(skin().accent); g.FillRectangle(&tr, cx - 2.5f, top, 5.f, len); const float y = top + len * (1 - v); g.FillRectangle(&on, cx - 2.5f, y, 5.f, top + len - y);
             PointF w[5] = {PointF(cx - 13, y - 7), PointF(cx + 8, y - 7), PointF(cx + 15, y), PointF(cx + 8, y + 7), PointF(cx - 13, y + 7)}; // cap with a ground edge
@@ -734,9 +735,9 @@ private:
     }
     void editor(Graphics& g) {
         GraphicsPath p; plate(p, ed, 22); SolidBrush f(skin().overlay); g.FillPath(&f, &p); Pen o(skin().edge, 1.6f); g.DrawPath(&o, &p);
-        button(g, BOsc1, L"OSC 1", editing == 0); button(g, BOsc2, L"OSC 2", editing == 1); button(g, BShape, L"Shape", !harm); button(g, BHarm, L"Harmonics", harm);
+        button(g, BOsc1, L"OSC 1", editing == 0); button(g, BOsc2, L"OSC 2", editing == 1); button(g, BOsc3, L"OSC 3", editing == 2); button(g, BShape, L"Shape", !harm); button(g, BHarm, L"Harmonics", harm);
         button(g, BUndo, L"Undo", false, !past.empty()); button(g, BClose, L"Done");
-        text(g, harm ? L"Drag across the bars to set each harmonic" : L"Drag to draw. Hold Shift for a straight line", {btn[BHarm].x + 120, btn[BHarm].y, 360, 28}, 14, skin().soft, StringAlignmentNear);
+        text(g, harm ? L"Drag across the bars to set each harmonic" : L"Drag to draw. Hold Shift for a straight line", {btn[BHarm].x + 112, btn[BHarm].y, 360, 28}, 14, skin().soft, StringAlignmentNear);
         text(g, L"Start from", {ed.x + 18, btn[BSine].y, 90, 28}, 14, skin().soft, StringAlignmentNear);
         static const wchar_t* n[] = {L"Sine", L"Triangle", L"Saw", L"Square", L"Pulse"}; for (int i = 0; i < 5; ++i) button(g, BSine + i, n[i]);
         button(g, BSmooth, L"Smooth"); button(g, BNorm, L"Normalise");
@@ -767,11 +768,11 @@ private:
                 const bool lit = s.lamp < 0 || shown[s.lamp] > 0; SolidBrush b(lit ? skin().accent : skin().off); PointF v[3] = {PointF(s.b.x + 9, s.b.y + 10), PointF(s.b.x + 18, s.b.y + 10), PointF(s.b.x + 16, s.b.y + 21)}; g.FillPolygon(&b, v, 3);
                 text(g, wideText(s.title), {s.b.x + 24, s.b.y + 5, s.b.w - 22, 20}, 15, lit ? skin().text : skin().soft, StringAlignmentNear, FontStyleBold);
             }
-            for (int o = 0; o < 2; ++o) { const Box& b = waveBox[o]; curve(g, builtIn(ins.synth, o), {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); text(g, L"Edit wave", {b.x + b.w - 70, b.y - 21, 70, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
+            for (int o = 0; o < kOscs; ++o) { const Box& b = waveBox[o]; curve(g, builtIn(ins.synth, o), {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); text(g, L"Edit", {b.x + b.w - 40, b.y - 21, 40, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
             for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == VMain) control(g, (int)i);
             button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wideText(ins.name); if (n) t = wideText(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, t.c_str()); }
             button(g, BComp, shown[CMix] > 0 ? L"Bands on" : L"Bands", shown[CMix] > 0); if (grab >= 0) { const Box& b = fxBox[grab]; Pen p(skin().accent, 2); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); }
-            button(g, BUni1, L"Unison"); button(g, BUni2, L"Unison");
+            for (int o = 0; o < kOscs; ++o) button(g, BUni1 + o, L"Unison");
             button(g, BSeq, shown[SeqOn] > .5f ? L"Sequencer on" : L"Sequencer", shown[SeqOn] > .5f); button(g, BMorph, shown[MMode] > .25f ? L"Morph on" : L"Morph", shown[MMode] > .25f);
             button(g, BSave, L"Save"); button(g, BUndoAll, L"Undo", false, !past.empty()); button(g, BRedo, L"Redo", false, !future.empty()); button(g, BSettings, L"Settings");
             for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, orange once it works
@@ -785,7 +786,7 @@ private:
     static constexpr int kBars = 32;
     PanelHost& host; Instrument& ins; std::unique_ptr<PanelWindow> win; std::unique_ptr<Microphone> mic;
     std::unique_ptr<FontFamily> family; std::unique_ptr<Bitmap> back;
-    std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[2] = {};
+    std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[kOscs] = {};
     const Box ed{14, 92, 1092, 376}, plot{32, 144, 1056, 270}, grid{72, 156, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 144, 1012, 212};
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = -1; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
     std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; uint32_t lastTime = 0;

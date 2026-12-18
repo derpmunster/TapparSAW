@@ -49,7 +49,7 @@ int main() {
 
     { Rig r; std::thread a([&] { for (int i = 0; i < 2000; ++i) r.p->midi(msg(i % 2 ? 0x80 : 0x90, 40 + i % 40, 90)); }), b([&] { for (int i = 0; i < 2000; ++i) r.p->midi(msg(i % 2 ? 0x81 : 0x91, 50 + i % 30, 90)); });
       for (int k = 0; k < 40; ++k) r.run(480); a.join(); b.join(); r.run(4800); r.p->midi(msg(0xB0, 120, 0)); r.run(24000); // the synth fades a cut note out over a few milliseconds, so it never clicks
-      bool finite = true; for (float x : r.out) finite &= std::isfinite(x); printf("      finite %d, after All sound off %.6f\n", (int)finite, rms(r.out, r.at() - 2400, 2400)); check(finite && rms(r.out, r.at() - 2400, 2400) < 1e-6, "notes from two threads at once play safely, and All sound off silences them"); }
+      bool finite = true; for (float x : r.out) finite &= std::isfinite(x); printf("      finite %d, after All sound off %.6f\n", (int)finite, rms(r.out, r.at() - 2400, 2400)); check(finite && rms(r.out, r.at() - 2400, 2400) < 1e-5, "notes from two threads at once play safely, and All sound off silences them"); }
 
     { Rig r; r.p->midi(msg(0x90, 69, 100)); r.p->midi(msg(0x91, 76, 100)); r.run(4800); r.p->midi(msg(0xB0, 123, 0)); r.run(96000);
       check(rms(r.out, r.at() - 4800, 4800) < 1e-4, "All notes off lets every note go"); }

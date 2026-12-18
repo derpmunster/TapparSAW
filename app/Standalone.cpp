@@ -179,15 +179,17 @@ private:
     // ---------- MIDI inputs: all of them, unless switched off in Settings. Checked every 2 s for ones plugged in or out ----------
     static void CALLBACK midiIn(HMIDIIN, UINT msg, DWORD_PTR me, DWORD_PTR data, DWORD_PTR) { if (msg == MIM_DATA) ((Player*)me)->midi((uint32_t)data); }
     void scanMidi() {
-        const auto now = platform::midiInputs(); if (now == midiNames && !inputs.empty()) return;
+        const auto now = platform::midiInputs();
+        if (now == midiNames && !inputs.empty()) { for (size_t i = 0; i < now.size(); ++i) if (midiOn[i] && !midiOpen[i]) openMidi(i); return; } // one another program had may be free now
         closeMidi(); midiNames = now; midiOn.assign(now.size(), 1); midiOpen.assign(now.size(), 0); inputs.assign(now.size(), nullptr);
         for (size_t i = 0; i < now.size(); ++i) {
             midiOn[i] = platform::setting(("App MIDI off " + std::to_string(hashOf(w16(now[i])))).c_str(), 0) == 0; if (!midiOn[i]) continue;
-            if (midiInOpen(&inputs[i], (UINT)i, (DWORD_PTR)&midiIn, (DWORD_PTR)&player, CALLBACK_FUNCTION) == MMSYSERR_NOERROR) { midiInStart(inputs[i]); midiOpen[i] = 1; } else inputs[i] = nullptr;
+            openMidi(i);
         }
         if (inputs.empty()) inputs.push_back(nullptr); // remembers that the list was read, even when it is empty
         controls::refresh(false); // a known controller may have come or gone
     }
+    void openMidi(size_t i) { if (midiInOpen(&inputs[i], (UINT)i, (DWORD_PTR)&midiIn, (DWORD_PTR)&player, CALLBACK_FUNCTION) == MMSYSERR_NOERROR) { midiInStart(inputs[i]); midiOpen[i] = 1; } else inputs[i] = nullptr; }
     void closeMidi() {
         for (auto& h : inputs) if (h) { midiInStop(h); midiInReset(h); midiInClose(h); }
         inputs.clear(); for (int c = 0; c < 16; ++c) player.midi(0xB0 | c | 123 << 8); // notes held on a keyboard that went away

@@ -49,15 +49,15 @@ struct Rng {
 };
 
 struct Adsr {
-    float v = 0; int stage = 0; // 0 attack, 1 decay/sustain, 2 release
+    double v = 0; int stage = 0; // 0 attack, 1 decay/sustain, 2 release. Double: a minute-long stage moves by less than a float can add
     void start() { v = 0; stage = 0; }
-    static float coef(float ms, double sr, float k) { return 1 - std::exp(-k * 1000.f / (ms * (float)sr)); }
+    static float coef(float ms, double sr, float k) { return (float)-std::expm1(-k * 1000. / (ms * sr)); }
     // The attack aims above 1 for the rounded, quick analogue shape.
     float next(float ca, float cd, float s, float cr) {
-        if (stage == 0) { v += (1.25f - v) * ca; if (v >= 1) { v = 1; stage = 1; } }
+        if (stage == 0) { v += (1.25 - v) * ca; if (v >= 1) { v = 1; stage = 1; } }
         else if (stage == 1) v += (s - v) * cd;
         else v -= v * cr;
-        return v;
+        return (float)v;
     }
 };
 
@@ -182,8 +182,9 @@ public:
         if (v[Glide] > .5f) glide *= std::exp(-3.f * dt / (v[Glide] * .001f)); else glide = 0;
         for (float& d : drift) { d += (rng.bi() * 1.2f - d) * std::min(1.f, dt * 1.5f); }
         if (struck && v[UPhase] > 0) scatter(v[UPhase]);
+        if (env.stage == 0 && p.fa >= 1) { env.v = 1; env.stage = 1; } // no attack: the filter is open from the first sample
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
-        const float base = in.pitchCents + glide + seqCents + 100 * v[PEnv] * env.v + p.bendCents + p.lfo * (v[LPitch] + p.vibratoCents);
+        const float ev = (float)env.v, base = in.pitchCents + glide + seqCents + 100 * v[PEnv] * ev + p.bendCents + p.lfo * (v[LPitch] + p.vibratoCents);
         const double f1 = freq(base + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
         const double incS = std::min(.45, f1 * .5);
         const float gs = v[SubLevel] * .6f, gn = v[NoiseLevel] * .35f;
@@ -215,7 +216,7 @@ public:
         }
 
         // filter
-        const float oct = v[FEnv] * accent * env.v * 8 + v[FKey] * (base - 100 * v[PEnv] * env.v - 6000) / 1200 + 4 * p.lfo * v[LFilter] + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (in.velocity - .78f);
+        const float oct = v[FEnv] * accent * ev * 8 + v[FKey] * (base - 100 * v[PEnv] * ev - 6000) / 1200 + 4 * p.lfo * v[LFilter] + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (in.velocity - .78f);
         const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f));
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }

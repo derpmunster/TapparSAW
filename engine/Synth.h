@@ -223,7 +223,8 @@ private:
         for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);
         if (!shaped) {
             const float* v = patch.v; const double sr = patch.sr; shaped = true;
-            patch.fa = Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(v[FDec], sr, 3); patch.fr = Adsr::coef(v[FRel], sr, 4); patch.aa = Adsr::coef(v[AAtt], sr, 1.6f); patch.ad = Adsr::coef(v[ADec], sr, 3); patch.ar = Adsr::coef(v[ARel], sr, 5);
+            patch.fa = v[FAtt] < .02f ? 1 : Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(std::max(v[FDec], .25f), sr, 3); patch.fr = Adsr::coef(std::max(v[FRel], .25f), sr, 4);
+            patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], 1.f), sr, 5); // at 0: instant to the ear, yet no tick
             patch.hp = v[HiPass] <= 10.5f ? 0 : 1 - std::exp(-6.2832f * std::min(v[HiPass], 9000.f) / (float)sr);
         }
         patch.bpm = bpm; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;

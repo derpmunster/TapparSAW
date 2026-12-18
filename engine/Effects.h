@@ -52,8 +52,12 @@ public:
         for (auto& l : diff) l.clear();
         for (auto& l : pre) l.clear();
         for (auto& s : apz) for (float& x : s) x = 0;
-        for (int i = 0; i < 2; ++i) { dx[i] = dF[i] = phFb[i] = dlLp[i] = dlHp[i] = 0; }
+        for (int i = 0; i < 2; ++i) { dx[i] = dF[i] = phFb[i] = dlLp[i] = dlHp[i] = dDc[i] = dHp[i] = dPre[i] = dPost[i] = dHold[i] = dNext[i] = dTone[i] = dTone2[i] = 0; }
+        for (float& x : chLp) x = 0;
+        for (float& x : chAt) x = -1;
+        for (auto& c : echo) for (Echo& e : c) e = Echo();
         for (float& x : lp) x = 0;
+        for (auto& q : rvShelf) q[0] = q[1] = 0;
         dlNow = -1; comp.reset();
     }
 
@@ -67,11 +71,11 @@ public:
             if (f == FxComp) { comp.process(L, R, n, v, v[CMix] > 0 || mx[f] > 0, mx[f]); continue; }
             if (mx[f] <= 0) continue;
             switch (f) {
-                case FxDistort: distort(L, R, n, (int)v[DistType], v[DistDrive], mx[f]); break;
+                case FxDistort: distort(L, R, n, (int)v[DistType], v[DistDrive], v[DistTone], mx[f]); break;
                 case FxPhaser: phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], mx[f]); break;
-                case FxChorus: chorus(L, R, n, v[ChRate], v[ChDepth], mx[f]); break;
-                case FxDelay: delay(L, R, n, (int)v[DlTime], v[DlFeed], v[DlTone], mx[f], bpm); break;
-                default: reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], mx[f]);
+                case FxChorus: chorus(L, R, n, (int)v[ChType], v[ChRate], v[ChDepth], mx[f]); break;
+                case FxDelay: delay(L, R, n, v, mx[f], bpm); break;
+                default: reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], v[RvLow], v[RvLowHz], mx[f]);
             }
         }
         if (change || dip < 1) { // a new order takes over in a 5 ms dip, so it never clicks
@@ -80,26 +84,73 @@ public:
     }
 
 private:
-    // Waveshaping through the antiderivative, which keeps aliasing down without oversampling.
-    static float shape(int t, float x) { return t == 0 ? std::tanh(x) : t == 1 ? std::clamp(x, -1.f, 1.f) : std::sin(x * 1.5f); }
+    // ---- distortion. Every curve is applied through its antiderivative, which keeps aliasing down without oversampling.
+    enum Dist { Warm, Hard, Fold, Tube, Tape, Diode, Over, Fuzz, Octave, Zigzag, Crush, LoFi };
+    static double lncosh(double x) { const double a = std::fabs(x); return a + std::log1p(std::exp(-2 * a)) - .69314718056; }
+    static constexpr float kBias = .6f, kBiasT = .53704957f;                         // tube: tanh around an off-centre point
+    static constexpr float kGap = .05f, kTop = .55f, kLow = .4f, kDeep = .62f;       // fuzz: a dead spot, then steep, clipping lower on one side
+    static float shape(int t, float x) {
+        switch (t) {
+            case Warm: case Over: return std::tanh(x);
+            case Hard: return std::clamp(x, -1.f, 1.f);
+            case Fold: return std::sin(x * 1.5f);
+            case Tube: return std::tanh(x + kBias) - kBiasT;
+            case Tape: return x / std::sqrt(1 + x * x);
+            case Diode: return x >= 0 ? -std::expm1(-x) : .5f * std::expm1(2 * x);
+            case Fuzz: return x > 0 ? std::clamp((x - kGap) / (kTop - kGap), 0.f, 1.f) : -kDeep * std::clamp((-x - kGap) / (kLow - kGap), 0.f, 1.f);
+            case Octave: { const float y = std::tanh(x); return .35f * y + 1.1f * std::fabs(y); }
+            default: { float r = (x + 1) * .25f; r = 4 * (r - std::floor(r)) - 1; return r <= 1 ? r : 2 - r; } // zigzag
+        }
+    }
     static double shapeF(int t, double x) {
         const double a = std::fabs(x);
-        if (t == 0) return a + std::log1p(std::exp(-2 * a)) - .69314718056;
-        if (t == 1) return a < 1 ? .5 * x * x : a - .5;
-        return -std::cos(x * 1.5) / 1.5;
+        switch (t) {
+            case Warm: case Over: return lncosh(x);
+            case Hard: return a < 1 ? .5 * x * x : a - .5;
+            case Fold: return -std::cos(x * 1.5) / 1.5;
+            case Tube: return lncosh(x + kBias) - x * kBiasT;
+            case Tape: return std::sqrt(1 + x * x);
+            case Diode: return x >= 0 ? x + std::expm1(-x) : -.5 * x + .25 * std::expm1(2 * x);
+            case Fuzz: { const double top = x > 0 ? kTop : kLow, w = top - kGap, u = std::clamp(a - kGap, 0., w), area = .5 * u * u / w + std::max(0., a - top); return x > 0 ? area : kDeep * area; }
+            case Octave: return .35 * lncosh(x) + (x > 0 ? 1.1 : -1.1) * lncosh(x);
+            default: { double r = (x + 1) * .25; r = 4 * (r - std::floor(r)) - 1; return r <= 1 ? .5 * r * r : 2 * r - .5 * r * r - 1; }
+        }
     }
-    void distort(float* L, float* R, int n, int type, float drive, float mix) {
-        const float g = 1.2f * std::exp2(drive * 6), out = type == 2 ? .5f : .75f / (.6f + .5f * drive);
-        if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) dF[c] = shapeF(type, dx[c]); }
+    float bend(int c, int type, float x) { // one sample through the curve
+        const float diffx = x - dx[c]; const double F = shapeF(type, x);
+        const float y = std::fabs(diffx) > 1e-3f ? float((F - dF[c]) / ((double)x - dx[c])) : shape(type, .5f * (x + dx[c]));
+        dx[c] = x; dF[c] = F; return y;
+    }
+    static float loudness(int type, float d) { // evens out the types, so trying them does not jump
+        static const float k[12][3] = {{}, {}, {}, {1.02f, -.36f, .05f}, {1.f, -.4f, .06f}, {1.15f, -.36f, .06f}, {1.22f, -.4f, .03f}, {.72f, -.1f, 0}, {1.22f, -.5f, .2f}, {.85f, 0, 0}, {1.45f, 0, 0}, {1.5f, 0, 0}};
+        return k[type][0] + d * (k[type][1] + d * k[type][2]);
+    }
+    void distort(float* L, float* R, int n, int type, float drive, float tone, float mix) {
+        const float g = 1.2f * std::exp2(drive * 6), out = type == Fold ? .5f : type <= Hard ? .75f / (.6f + .5f * drive) : loudness(type, drive);
+        if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { dF[c] = shapeF(type, dx[c]); dDc[c] = dHp[c] = dPre[c] = dPost[c] = dHold[c] = dNext[c] = 0; } dCount = 0; }
+        toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
+        const bool toned = toneNow < 1; const float ta = 1 - std::exp(-6.2832f * std::min(.45f * sr, 350 * std::exp2(toneNow * 5.8f)) / sr);
+        const float dc = 6.2832f * 12 / sr, hp = 1 - std::exp(-6.2832f * 620 / sr), em = 1 - std::exp(-6.2832f * 2600 / sr);
+        const double q = type == Crush ? std::exp2(6.5 - 6.2 * drive) : 1; const float hold = sr / std::min(sr, 18000.f * std::exp2(-4.2f * drive));
         for (int c = 0; c < 2; ++c) {
-            float* s = c ? R : L;
+            float* s = c ? R : L; float count = dCount;
             for (int i = 0; i < n; ++i) {
-                const float x = s[i] * g, diffx = x - dx[c];
-                const double F = shapeF(type, x);
-                const float y = std::fabs(diffx) > 1e-3f ? float((F - dF[c]) / ((double)x - dx[c])) : shape(type, .5f * (x + dx[c]));
-                dx[c] = x; dF[c] = F;
+                const float x = s[i]; float y;
+                switch (type) {
+                    case Warm: case Hard: case Fold: y = bend(c, type, x * g); break;
+                    case Over: { dHp[c] += (x - dHp[c]) * hp; y = .75f * bend(c, type, (x - dHp[c]) * g * 1.6f) + 1.1f * dHp[c] / (1 + .4f * std::fabs(dHp[c])); break; } // the lows stay clean
+                    case Tape: { dPre[c] += (x - dPre[c]) * em; y = bend(c, type, (x + 1.6f * (x - dPre[c])) * g * .8f); dPost[c] += (y - dPost[c]) * em * .3846f / (1 - em * .6154f); y = dPost[c] + (y - dPost[c]) * .3846f; break; } // the highs saturate first
+                    case Crush: { const double v = std::clamp(x, -1.5f, 1.5f), d = v - dx[c], k = std::floor(v * q + .5), F = (k * v - k * k / (2 * q)) / q; y = std::fabs(d) > 1e-6 ? (float)((F - dF[c]) / d) : (float)(k / q); dx[c] = (float)v; dF[c] = (k * (double)dx[c] - k * k / (2 * q)) / q; break; }
+                    case LoFi: { count += 1; if (count >= hold) { count -= hold; const float f = std::min(1.f, count); dHold[c] = dNext[c]; dNext[c] = x; y = dHold[c] + (x - dHold[c]) * f; dHold[c] = x; } else y = dHold[c]; y = std::tanh(y); break; }
+                    case Fuzz: y = bend(c, type, x * g * 1.5f); break;
+                    case Zigzag: y = bend(c, type, x * g * .8f); break;
+                    default: y = bend(c, type, x * g);
+                }
+                if (type >= Tube) { dDc[c] += (y - dDc[c]) * dc; y -= dDc[c]; }
+                if (toned) { dTone[c] += (y - dTone[c]) * ta; dTone2[c] += (dTone[c] - dTone2[c]) * ta; y = dTone2[c]; } else { dTone[c] = dTone2[c] = y; }
                 s[i] += (y * out - s[i]) * mix;
             }
+            if (c) dCount = count;
         }
     }
     void phase(float* L, float* R, int n, float rate, float depth, float feed, float mix) {
@@ -120,34 +171,92 @@ private:
             }
         }
     }
-    void chorus(float* L, float* R, int n, float rate, float depth, float mix) {
+    // ---- chorus. Wide is this synth's own. The others follow the circuits of classic synths: at the default Rate and
+    // Depth they run at the original's speed and sweep, and the two knobs stretch that.
+    struct ChorusKind {
+        int taps; float base, slow, slowHz, fast, fastHz; bool triangle; // times in ms around `base`
+        float phase[3], toL[3], toR[3], dry, wet, dark, sway;            // dark: the delay chips' top end in Hz. sway: loudness moving from side to side
+    };
+    static const ChorusKind& chorusKind(int t) {
+        static const ChorusKind k[9] = {{},
+            {2, 3.40f, 1.87f, .513f, 0, 0, true, {0, .5f}, {1, 0}, {0, 1}, .62f, .79f, 9000, 0},                  // June I: measured 1.5 to 5.3 ms, the sides in opposite directions
+            {2, 3.40f, 1.87f, .863f, 0, 0, true, {0, .5f}, {1, 0}, {0, 1}, .62f, .79f, 9000, 0},                  // June II: the same, faster
+            {2, 3.43f, .18f, 9.75f, 0, 0, false, {0, 0}, {1, 0}, {0, 1}, .62f, .79f, 9000, 0},                    // June I+II: a quick shimmer, the sides together
+            {2, 7.20f, 2.60f, .36f, .10f, 5.1f, true, {0, .5f}, {1, .25f}, {.25f, 1}, .60f, .74f, 4600, 0},       // Jove 4: slow, deep and dark
+            {3, 5.00f, 1.30f, .60f, .16f, 6.0f, false, {0, .3333f, .6667f}, {.85f, .55f, .15f}, {.15f, .55f, .85f}, 0, .95f, 6500, 0},   // Solana: string ensemble, three lines and no dry sound
+            {3, 8.50f, 2.30f, .42f, .22f, 4.3f, false, {0, .3333f, .6667f}, {.75f, .35f, .55f}, {.35f, .75f, .55f}, .30f, .88f, 8000, 0}, // Polyhex: longer lines, broader sweep
+            {2, 4.60f, 1.10f, .78f, .05f, 6.3f, false, {0, .25f}, {1, .2f}, {.2f, 1}, .55f, .78f, 7000, .16f},    // C-sharp 80: turning, a little like a rotating speaker
+            {2, 6.50f, .75f, .50f, 0, 0, true, {0, .5f}, {1, -.55f}, {-.55f, 1}, .80f, .62f, 10000, 0}};          // Space D: wide without wobble
+        return k[t];
+    }
+    static float swing(double p, bool triangle) { p -= std::floor(p); return triangle ? (float)(p < .5 ? 4 * p - 1 : 3 - 4 * p) : std::sin(6.2831853f * (float)p); }
+    void chorus(float* L, float* R, int n, int type, float rate, float depth, float mix) {
+        if (type != chType) { // another type takes over in a 4 ms dip
+            chDip -= n / (.004f * sr); if (chDip <= 0) { chDip = 0; chType = type; chFast = 0; for (float& t : chAt) t = -1; } } else chDip = std::min(1.f, chDip + n / (.004f * sr));
+        const float m1 = mix * chDip, m0 = chMix; chMix = m1;
+        if (chType == 0) {
+            for (int i = 0; i < n; ++i) {
+                chPos += rate / sr; if (chPos >= 1) chPos -= 1;
+                const float tri = chPos < .5f ? 4 * chPos - 1 : 3 - 4 * chPos;
+                const float sweep = tri * depth * .0035f * sr, mid = .0075f * sr;
+                ch[0].push(L[i]); ch[1].push(R[i]);
+                // left and right sweep in opposite directions, as in the classic string and poly choruses
+                const float l = ch[0].read(mid + sweep), r = ch[1].read(mid * 1.07f - sweep), mx1 = chDip < 1 || m0 != m1 ? m0 + (m1 - m0) * (i + 1) / n : mix;
+                L[i] += (l - .3f * L[i]) * mx1 * .8f; R[i] += (r - .3f * R[i]) * mx1 * .8f;
+            }
+            return;
+        }
+        const ChorusKind& k = chorusKind(chType); const float speed = rate * 2, reach = depth * 2, ms = .001f * sr, a = 1 - std::exp(-6.2832f * std::min(k.dark, .4f * sr) / sr);
+        chPos += k.slowHz * speed * n / sr; chPos -= std::floor(chPos); chFast += k.fastHz * std::sqrt(speed) * n / sr; chFast -= std::floor(chFast);
+        float to[4], add[4]; for (int t = 0; t < k.taps; ++t) {
+            const float sweep = std::min(k.slow * reach, k.base - .5f) * swing(chPos + k.phase[t], k.triangle) + k.fast * reach * swing(chFast + k.phase[t], false);
+            to[t] = std::max(.3f, k.base * (t == 1 && k.taps == 2 ? 1.03f : 1) + sweep) * ms; if (chAt[t] < 0) chAt[t] = to[t]; add[t] = (to[t] - chAt[t]) / n; }
+        to[3] = k.sway * std::min(1.5f, reach) * swing(chPos, false); if (chAt[3] < -.9f) chAt[3] = to[3]; add[3] = (to[3] - chAt[3]) / n;
         for (int i = 0; i < n; ++i) {
-            chPos += rate / sr; if (chPos >= 1) chPos -= 1;
-            const float tri = chPos < .5f ? 4 * chPos - 1 : 3 - 4 * chPos;
-            const float sweep = tri * depth * .0035f * sr, mid = .0075f * sr;
-            ch[0].push(L[i]); ch[1].push(R[i]);
-            // left and right sweep in opposite directions, as in the classic string and poly choruses
-            const float l = ch[0].read(mid + sweep), r = ch[1].read(mid * 1.07f - sweep);
-            L[i] += (l - .3f * L[i]) * mix * .8f; R[i] += (r - .3f * R[i]) * mix * .8f;
+            ch[0].push(L[i]); ch[1].push(R[i]); float l = 0, r = 0;
+            for (int t = 0; t < k.taps; ++t) { chAt[t] += add[t]; if (k.toL[t] != 0) l += k.toL[t] * ch[0].read(chAt[t]); if (k.toR[t] != 0) r += k.toR[t] * ch[1].read(chAt[t]); }
+            chLp[0] += (l - chLp[0]) * a; chLp[1] += (r - chLp[1]) * a; chLp[2] += (chLp[0] - chLp[2]) * a; chLp[3] += (chLp[1] - chLp[3]) * a; chAt[3] += add[3];
+            const float m = m0 + (m1 - m0) * (i + 1) / n;
+            L[i] = (L[i] * (1 - (1 - k.dry) * m) + chLp[2] * k.wet * m) * (1 + chAt[3] * m); R[i] = (R[i] * (1 - (1 - k.dry) * m) + chLp[3] * k.wet * m) * (1 - chAt[3] * m);
         }
     }
-    void delay(float* L, float* R, int n, int div, float feed, float tone, float mix, double bpm) {
+    // ---- delay. Every repeat passes through the filter again.
+    struct Echo { float ic[2] = {}; float run(float x, float g, float k, float a1, int out) { // one state-variable stage: 0 low, 1 high, 2 band, 3 notch
+        const float v3 = x - ic[1], v1 = a1 * (ic[0] + g * v3), v2 = ic[1] + g * v1; ic[0] = 2 * v1 - ic[0]; ic[1] = 2 * v2 - ic[1]; return out == 0 ? v2 : out == 1 ? x - k * v1 - v2 : out == 2 ? k * v1 : x - k * v1; } };
+    static float echoWidth(float res) { return 1.4142f * std::exp2(res * -2.237f); } // damping, 1.41 (flat) to 0.3 (a 10 dB peak)
+    void delay(float* L, float* R, int n, const float* v, float mix, double bpm) {
         static const double beats[8] = {.25, 1 / 3., .5, .75, 2 / 3., 1, 1.5, 2};
-        const float target = std::clamp((float)(beats[div] * 60 / std::max(20., bpm) * sr), 32.f, 4 * sr);
+        const int div = (int)v[DlTime], route = (int)v[DlRoute], filter = (int)v[DlFilter]; const float feed = v[DlFeed], tone = v[DlTone];
+        const float target = std::clamp((float)((div >= kFreeTime ? v[DlFree] * .001 : beats[div] * 60 / std::max(20., bpm)) * sr), 32.f, 4 * sr);
         if (dlNow < 0) dlNow = target;
-        const float a = 1 - std::exp(-6.2832f * (800 * std::exp2(tone * 4.2f)) / sr), h = 6.2832f * 120 / sr, slew = 1 - std::exp(-1 / (.08f * sr));
+        if (route != dlRoute || filter != dlFilter) { // another routing or filter takes over in a 4 ms dip
+            dlDip -= n / (.004f * sr); if (dlDip <= 0) { dlDip = 0; dlRoute = route; dlFilter = filter; for (auto& c : echo) for (Echo& e : c) e = Echo(); } } else dlDip = std::min(1.f, dlDip + n / (.004f * sr));
+        const float m1 = mix * dlDip, m0 = dlMix0; dlMix0 = m1;
+        const float a = 1 - std::exp(-6.2832f * (800 * std::exp2(tone * 4.2f)) / sr), h = 6.2832f * (dlFilter ? 18 : 120) / sr, slew = 1 - std::exp(-1 / (.08f * sr));
+        const float fg = std::tan(3.14159265f * std::min(v[DlCut], .45f * sr) / sr), k = echoWidth(v[DlRes]), a1 = 1 / (1 + fg * (fg + k)), b1 = 1 / (1 + fg * (fg + 1.8478f)), peak = dlFilter == 5 || dlFilter == 6 ? 1 : 1 / std::sqrt(std::max(1.f, 1 / k));
+        const bool steep = dlFilter == 2 || dlFilter == 4; const int out = dlFilter <= 2 ? 0 : dlFilter <= 4 ? 1 : dlFilter - 3; const float g = feed * .95f * (dlFilter ? peak : 1);
         for (int i = 0; i < n; ++i) {
             dlNow += (target - dlNow) * slew;
-            const float l = dl[0].read(dlNow), r = dl[1].read(dlNow);
-            dlLp[0] += (l - dlLp[0]) * a; dlLp[1] += (r - dlLp[1]) * a;
+            const float l = dl[0].read(dlNow), r = dlRoute == 2 ? l : dl[1].read(dlNow);
+            float wl, wr;
+            if (!dlFilter) { dlLp[0] += (l - dlLp[0]) * a; dlLp[1] += (r - dlLp[1]) * a; }
+            else {
+                float x = echo[0][0].run(l, fg, k, a1, out); if (steep) x = echo[0][1].run(x, fg, 1.8478f, b1, out); dlLp[0] = x;
+                if (dlRoute != 2) { x = echo[1][0].run(r, fg, k, a1, out); if (steep) x = echo[1][1].run(x, fg, 1.8478f, b1, out); } dlLp[1] = x;
+            }
             dlHp[0] += (dlLp[0] - dlHp[0]) * h; dlHp[1] += (dlLp[1] - dlHp[1]) * h;
-            const float wl = dlLp[0] - dlHp[0], wr = dlLp[1] - dlHp[1], g = feed * .95f;
-            dl[0].push(fastTanh((.5f * (L[i] + R[i]) + wr * g) * .5f) * 2); // ping-pong: the repeats cross sides
-            dl[1].push(fastTanh(wl * g * .5f + .0f) * 2);
-            L[i] += wl * mix; R[i] += wr * mix;
+            wl = dlLp[0] - dlHp[0]; wr = dlLp[1] - dlHp[1];
+            if (dlRoute == 0) { // ping-pong: the repeats cross sides
+                dl[0].push(fastTanh((.5f * (L[i] + R[i]) + wr * g) * .5f) * 2);
+                dl[1].push(fastTanh(wl * g * .5f + .0f) * 2);
+            } else if (dlRoute == 1) { dl[0].push(fastTanh((L[i] + wl * g) * .5f) * 2); dl[1].push(fastTanh((R[i] + wr * g) * .5f) * 2); }
+            else { const float x = fastTanh((.5f * (L[i] + R[i]) + wl * g) * .5f) * 2; dl[0].push(x); dl[1].push(x); }
+            const float m = dlDip < 1 || m0 != m1 ? m0 + (m1 - m0) * (i + 1) / n : mix;
+            L[i] += wl * m; R[i] += wr * m;
         }
     }
-    void reverb(float* L, float* R, int n, float size, float decay, float damp, float mix) {
+    void reverb(float* L, float* R, int n, float size, float decay, float damp, float low, float lowHz, float mix) {
+        const bool shelf = std::fabs(low) > .01f; const float A = std::pow(10.f, low / 40), sg = std::tan(3.14159265f * lowHz / sr) / std::sqrt(A), sa = 1 / (1 + sg * (sg + 1.4142f)), m1 = 1.4142f * (A - 1), m2 = A * A - 1; // low shelf, on the reverb only
         const float sc = .4f + 1.2f * size, a = 1 - std::exp(-6.2832f * (14000 * std::exp2(-damp * 3.6f)) / sr);
         float len[8], g[8];
         for (int i = 0; i < 8; ++i) { len[i] = base[i] * sc; g[i] = std::pow(10.f, -3 * len[i] / (decay * sr)); }
@@ -165,19 +274,20 @@ private:
             }
             float s[8];
             for (int j = 0; j < 8; ++j) { const float d = rv[j].read(len[j] + ((j & 1) ? mod : -mod)); lp[j] += (d - lp[j]) * a; s[j] = lp[j] * g[j]; }
-            const float wl = s[0] - s[2] + s[4] - s[6], wr = s[1] - s[3] + s[5] - s[7];
+            float w[2] = {s[0] - s[2] + s[4] - s[6], s[1] - s[3] + s[5] - s[7]};
+            if (shelf) for (int c = 0; c < 2; ++c) { float* q = rvShelf[c]; const float v3 = w[c] - q[1], v1 = sa * (q[0] + sg * v3), v2 = q[1] + sg * v1; q[0] = 2 * v1 - q[0]; q[1] = 2 * v2 - q[1]; w[c] += m1 * v1 + m2 * v2; }
             for (int h = 1; h < 8; h <<= 1) for (int j = 0; j < 8; ++j) if (!(j & h)) { const float p = s[j], q = s[j | h]; s[j] = p + q; s[j | h] = p - q; }
             for (int j = 0; j < 8; ++j) rv[j].push(s[j] * .35355339f + x[j & 1] * .5f);
-            L[i] += (wl * .9f - .35f * L[i]) * mix; R[i] += (wr * .9f - .35f * R[i]) * mix;
+            L[i] += (w[0] * .9f - .35f * L[i]) * mix; R[i] += (w[1] * .9f - .35f * R[i]) * mix;
         }
     }
 
     float sr = 44100, mx[kNumFx] = {}; FxOrder now = kFxDefault; float dip = 1;
-    int dType = 0; float dx[2] = {}; double dF[2] = {};
+    int dType = 0; float dx[2] = {}, dDc[2] = {}, dHp[2] = {}, dPre[2] = {}, dPost[2] = {}, dHold[2] = {}, dNext[2] = {}, dTone[2] = {}, dTone2[2] = {}, dCount = 0, toneNow = 1; double dF[2] = {};
     float phPos = 0, phA[2] = {}, phFb[2] = {}, apz[2][6] = {};
-    Line ch[2]; float chPos = 0;
-    Line dl[2]; float dlNow = -1, dlLp[2] = {}, dlHp[2] = {};
-    Line rv[8], diff[4], pre[2]; float base[8] = {}, lp[8] = {}, rvPos = 0, rvSize = 1; int apLen[4] = {};
+    Line ch[2]; float chPos = 0, chFast = 0, chAt[4] = {-1, -1, -1, -1}, chLp[4] = {}, chDip = 1, chMix = 0; int chType = 0;
+    Line dl[2]; float dlNow = -1, dlLp[2] = {}, dlHp[2] = {}, dlDip = 1, dlMix0 = 0; int dlRoute = 0, dlFilter = 0; Echo echo[2][2];
+    Line rv[8], diff[4], pre[2]; float base[8] = {}, lp[8] = {}, rvPos = 0, rvSize = 1, rvShelf[2][2] = {}; int apLen[4] = {};
 };
 
 } // namespace engine

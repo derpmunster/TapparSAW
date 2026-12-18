@@ -14,10 +14,12 @@ static double level(Instrument& i, int key, float velocity = .78f, double second
 static double unevenness(Instrument& i, int home) { double lo = 99, hi = -99; const bool slow = real(i, AAtt) > 60; for (int k : {-12, -5, 0, 7, 12}) { const double l = level(i, home + k, .78f, slow ? 1 : .4); lo = std::min(lo, l); hi = std::max(hi, l); } return hi - lo; }
 
 int main(int argc, char** argv) {
+    const bool levelOnly = argc > 1 && (!std::strcmp(argv[1], "--level") || !std::strcmp(argv[1], "--polish")), eq = levelOnly && argv[1][2] == 'p'; if (levelOnly) --argc, ++argv; // loudness and mono lows (and the equalizer), safe to run again
     const int lane = argc > 2 ? atoi(argv[1]) : 0, lanes = argc > 2 ? atoi(argv[2]) : 1; const char* only = argc == 2 ? argv[1] : nullptr;
     for (int p = 1; p < kNumPresets; ++p) {
         const Preset& q = kPresets[p]; if (p % lanes != lane || (only && std::strcmp(only, q.name))) continue;
         auto own = std::make_unique<Instrument>(); Instrument& i = *own; i.loadPreset(p); i.synth.setMulticore(false); float before[NumParams]; for (int k = 0; k < NumParams; ++k) before[k] = i.synth.get(k); const int kind = q.category, home = kind == KBass ? 36 : 60;
+        if (levelOnly) { const Heard h = polish(i, kind, eq); printf("%s|%.2f|%.1f|0", q.name, trouble(i, h, kind), h.loud); for (int o = 0; o < kOctaves9; ++o) printf("%c%.1f", o ? ' ' : '|', excess(h, kind, o)); for (int k = 0; k < NumParams; ++k) if (std::fabs(i.synth.get(k) - before[k]) >= 1e-5f && k != BendRange) printf("|%d=%.2f", k, real(i, k)); puts(""); fflush(stdout); continue; }
         auto soft = [&](int k, float cap, float bend) { const float v = real(i, k); if (v > cap) put(i, k, cap * std::pow(v / cap, bend)); }; // past the cap a setting still grows, only slower
 
         // room: the reverb stays out of the lows, tails end before they smear the next chord

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Runs tools/finish_14.cpp over the library and writes the result into engine/Presets.h. Arguments: preset names, or nothing for all."""
+"""Runs tools/finish_14.cpp over the library and writes the result into engine/Presets.h. Arguments: preset names, or nothing for all.
+--level first: only loudness and mono lows; --polish: those and the equalizer. Both are safe to repeat on any row."""
 import re, subprocess, sys
 src = open('engine/Params.h').read(); enum = re.sub(r'//.*', '', src[src.index('enum Param {') + 12:src.index('NumParams')]); ids = [x.strip() for x in enum.split(',') if x.strip()]
 subprocess.run('g++ -std=c++17 -O3 -march=native -w tools/finish_14.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/finish_14', shell=True, check=True)
-runs = [['/tmp/finish_14', n] for n in sys.argv[1:]] or [['/tmp/finish_14', '0', '2'], ['/tmp/finish_14', '1', '2']]
+args = sys.argv[1:]; flag = [args.pop(0)] if args[:1] in (['--level'], ['--polish']) else []
+runs = [['/tmp/finish_14'] + flag + [n] for n in args] or [['/tmp/finish_14'] + flag + ['0', '4'], ['/tmp/finish_14'] + flag + ['1', '4'], ['/tmp/finish_14'] + flag + ['2', '4'], ['/tmp/finish_14'] + flag + ['3', '4']]
 lines = []
-for k in range(0, len(runs), 2):
-    ps = [subprocess.Popen(r, stdout=subprocess.PIPE, text=True) for r in runs[k:k + 2]]
+for k in range(0, len(runs), 4):
+    ps = [subprocess.Popen(r, stdout=subprocess.PIPE, text=True) for r in runs[k:k + 4]]
     for p in ps: lines += p.communicate()[0].splitlines()
 P = 'engine/Presets.h'; t = open(P, encoding='utf-8').read(); report = []
 for l in lines:

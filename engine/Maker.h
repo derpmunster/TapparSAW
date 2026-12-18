@@ -63,7 +63,8 @@ inline Heard polish(Instrument& i, int kind, bool equalizer = true) {
         }
     }
     if (h.lowSide > -9) put(i, BassMono, 1);
-    for (int round = 0; round < 3; ++round) { h = listen(i, kind); { const Heard again = listen(i, kind); h.loud = 10 * std::log10(.5f * (std::pow(10.f, h.loud / 10) + std::pow(10.f, again.loud / 10))); h.peak = std::max(h.peak, again.peak); } float d = kLoudness[kind] - h.loud; const float room = 20 * std::log10(1.1f / std::max(h.peak, 1e-3f)); if (d > room) d = room; if (!std::isfinite(d) || std::fabs(d) < .25f) break; put(i, Volume, std::clamp(real(i, Volume) + d, -30.f, 12.f)); }
+    for (int round = 0; round < 3; ++round) { h = listen(i, kind); { float sum = std::pow(10.f, h.loud / 10), lo = h.loud, hi = h.loud; int n = 1; // slow free-running movement makes one take louder than the next: listen until two agree, four at most
+            while (n < 2 || (n < 4 && hi - lo > 1)) { const Heard again = listen(i, kind); sum += std::pow(10.f, again.loud / 10); lo = std::min(lo, again.loud); hi = std::max(hi, again.loud); h.peak = std::max(h.peak, again.peak); ++n; } h.loud = 10 * std::log10(sum / n); } float d = kLoudness[kind] - h.loud; const float room = 20 * std::log10(1.1f / std::max(h.peak, 1e-3f)); if (d > room) d = room; if (!std::isfinite(d) || std::fabs(d) < .25f) break; put(i, Volume, std::clamp(real(i, Volume) + d, -30.f, 12.f)); }
     return h;
 }
 

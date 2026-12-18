@@ -61,3 +61,22 @@ def put_rows(new, path='engine/Presets.h'):
         last = [x for x in re.finditer(r'^    \{(\d), \d, "[^"]+", .*$', t, re.M) if int(x[1]) <= int(cat)][-1]
         t = t[:last.end()] + '\n' + r + t[last.end():]
     open(path, 'w', encoding='utf-8').write(t)
+def read_rows(path='engine/Presets.h'):
+    """name -> (category, sequence, settings dict) for every row."""
+    t = open(path, encoding='utf-8').read(); out = {}
+    for m in re.finditer(r'^    \{(\d), (\d), "([^"]+)", \{(.*)\}, "([^"]*)", (\d+), (\d+), ', t, re.M):
+        out[m[3]] = (int(m[1]), m[2] == '1', {k: float(v.rstrip('f')) for k, v in re.findall(r'\{(\w+), (-?[\d.]+)f?\}', m[4])}, int(m[7]))
+    return out
+def tweak(changes, path='engine/Presets.h'):
+    """changes: name -> dict of settings to set (None removes one; '_im' sets the Morph instrument). Keeps everything else."""
+    t = open(path, encoding='utf-8').read()
+    for name, ch in changes.items():
+        m = re.search(r'^(    \{\d, \d, "' + re.escape(name) + r'", \{)(.*)(\}, "[^"]*", )(\d+), (\d+)(, .*)$', t, re.M); assert m, name; s = m[2]; im = m[5]
+        for k, v in ch.items():
+            if k == '_im': im = str(v); continue
+            assert k in KNOWN, (name, k)
+            if v is None: s = re.sub(r'(, )?\{%s, [-\d.]+f?\}' % k, '', s).lstrip(', '); continue
+            s, n = re.subn(r'\{%s, [-\d.]+f?\}' % k, '{%s, %s}' % (k, num(v)), s)
+            if not n: s += (', ' if s else '') + '{%s, %s}' % (k, num(v))
+        t = t[:m.start()] + m[1] + s + m[3] + m[4] + ', ' + im + m[6] + t[m.end():]
+    open(path, 'w', encoding='utf-8').write(t)

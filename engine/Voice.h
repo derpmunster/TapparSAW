@@ -114,7 +114,7 @@ private:
         // every setting slides to its new value over these samples, so fast sweeps leave no steps behind
         if (f.was.type != c.type) f.was = c; if (f2 && h.was.type != d.type) h.was = d; const Coef& u0 = f.was; const Coef& u1 = f2 ? h.was : f.was; const float per = 1.f / n;
         struct Ramp { F4 v, add; void next() { v = v + add; } }; auto ramp = [&](float Coef::*m, float k) { const float a = u0.*m * k, b = u1.*m * k, p = (c.*m * k - a) * per, q = (d.*m * k - b) * per; return Ramp{four(a + p, b + q), four(p, q)}; };
-        constexpr bool poles = T <= Ladder12 || T >= Regal24; Ramp rDrive = ramp(&Coef::drive, 1), rComp = ramp(&Coef::comp, 1), rK = ramp(&Coef::k, 1), rMake = ramp(&Coef::makeup, .5f), rA = ramp(poles ? &Coef::G : &Coef::a1, 1), rB = ramp(poles ? &Coef::fb : &Coef::a2, 1), rC = ramp(poles ? &Coef::b : &Coef::a3, 1);
+        static constexpr bool poles = T <= Ladder12 || T >= Regal24; Ramp rDrive = ramp(&Coef::drive, 1), rComp = ramp(&Coef::comp, 1), rK = ramp(&Coef::k, 1), rMake = ramp(&Coef::makeup, .5f), rA = ramp(poles ? &Coef::G : &Coef::a1, 1), rB = ramp(poles ? &Coef::fb : &Coef::a2, 1), rC = ramp(poles ? &Coef::b : &Coef::a3, 1);
         const F4 half(.5f), two(2.f), dcA(c.dcA), hiA(c.hiA); const int shape = c.shape;
         F4 z0 = get(f.z[0], h.z[0]), z1 = get(f.z[1], h.z[1]), z2 = get(f.z[2], h.z[2]), z3 = get(f.z[3], h.z[3]), z4 = get(f.z[4], h.z[4]), last = get(f.last, h.last);
         auto tick = [&](F4 x) {

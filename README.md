@@ -6,13 +6,15 @@ A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Stud
 - Four tabs: Synth, Sequencer, Morph and FX
 - New sound, Vary and Polish: a finished, levelled sound in one click, and eight Shape knobs
 - Drawable waveforms with a harmonics editor, saved and loaded as WAV
-- Eleven filters in four characters, with key tracking, velocity and a choice of LFO
-- Morph: one slider from the synth to 33 built-in instruments, or to your own WAV, MP3 or recording
+- Fifteen filters in four characters, four filter drive types, key tracking, velocity and a choice of LFO
+- Morph: one slider from the synth to 46 built-in instruments, or to your own WAV, MP3 or recording
 - Three oscillators with stereo separation and unison: 1 to 16 voices, four spacings, chord stacks, phase lock, voice drift
-- Seven effects in any order: twelve distortions, phaser, chorus types, delay with filters, reverb, an EQ with a live spectrum and a three-band compressor
-- Sequencer with patterns of 1 to 16 steps and chords in mono patterns, 480 presets, your own presets, undo for everything
+- Seven effects in any order: eighteen distortions, phaser, chorus types, delay with filters, reverb, an EQ with a live spectrum and a three-band compressor
+- Sequencer with patterns of 1 to 16 steps, an arpeggiator and chords in mono patterns
+- 661 presets in six categories with a browser (role, style, sounds like, search, favourites), your own categories, and sharing as one file or a short text
+- Undo for everything
 - Mono, legato and poly modes, three LFOs, envelopes up to 60 seconds, per-note expression in VST3
-- MIDI controllers found automatically, with a page that shows and teaches every knob
+- MIDI controllers found automatically, mapped per project when you choose, with a page that shows and teaches every knob
 - Classic, Dark and Light looks
 - Voices spread over several processor cores
 

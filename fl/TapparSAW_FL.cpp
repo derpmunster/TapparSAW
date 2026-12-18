@@ -16,11 +16,20 @@
 
 using namespace engine;
 static const int kScale = 65536; // same as FromMIDI_Max, so controller values need no conversion
-static TFruityPlugInfo gInfo = {CurrentSDKVersion, (char*)"TapparSAW", (char*)"TapparSAW", FPF_Type_FullGen, NumParams, 0, 0, 0, {0}};
+// The SDK packs this struct to 4 bytes, so its pointers are unaligned and Apple's linker
+// refuses to build it as constant data. Filling it in at run time keeps the layout FL expects.
+static TFruityPlugInfo gInfo;
+static TFruityPlugInfo* plugInfo() {
+    gInfo.SDKVersion = CurrentSDKVersion;
+    gInfo.LongName = gInfo.ShortName = (char*)"TapparSAW";
+    gInfo.Flags = FPF_Type_FullGen;
+    gInfo.NumParams = NumParams;
+    return &gInfo;
+}
 
 class FLPlugin : public TFruityPlug, public PanelHost {
 public:
-    FLPlugin(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = &gInfo; setMulticore(true); }
+    FLPlugin(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = plugInfo(); setMulticore(true); }
     ~FLPlugin() override { closeEditor(); }
 
     // --- FL calls ---

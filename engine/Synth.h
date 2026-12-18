@@ -2,7 +2,6 @@
 #pragma once
 #include <atomic>
 #include <cstring>
-#include <xmmintrin.h>
 #include "Effects.h"
 #include "Imprint.h"
 #include "Workers.h"
@@ -77,9 +76,8 @@ public:
     // Overwrites L and R. Host values in setInput() are reached at the end of the call.
     void render(float* L, float* R, int n) {
         if (quietFor > 5 * patch.sr && !anyActive()) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
-        const unsigned csr = _mm_getcsr(); _mm_setcsr(csr | 0x8040); // flush denormals
+        const FlushDenormals guard;
         for (int pos = 0; pos < n; pos += kBlock) block(L + pos, R + pos, std::min(kBlock, n - pos), n - pos);
-        _mm_setcsr(csr);
     }
 
 private:

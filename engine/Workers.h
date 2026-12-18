@@ -7,7 +7,11 @@
 #include <mutex>
 #include <thread>
 #include <vector>
-#include <emmintrin.h>
+#include "Simd.h"
+#ifdef __APPLE__
+#include <pthread.h>
+#include <pthread/qos.h>
+#endif
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -48,7 +52,7 @@ public:
         }
         cv.notify_all();
         take(j, c, count, generation, 0);
-        for (int spin = 0; done.load(std::memory_order_acquire) < count; ++spin) { if (spin < 2000) _mm_pause(); else std::this_thread::yield(); }
+        for (int spin = 0; done.load(std::memory_order_acquire) < count; ++spin) { if (spin < 2000) cpuRelax(); else std::this_thread::yield(); }
     }
 
 private:
@@ -65,7 +69,10 @@ private:
 #ifdef _WIN32
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
 #endif
-        _mm_setcsr(_mm_getcsr() | 0x8040); // flush denormals
+#ifdef __APPLE__
+        pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0); // performance cores, not efficiency cores
+#endif
+        const FlushDenormals guard;
         uint32_t seen = 0;
         for (;;) {
             Job j; void* c; int count;

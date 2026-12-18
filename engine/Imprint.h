@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
-#include <xmmintrin.h>
+#include "Simd.h"
 #include "WaveTable.h"
 
 namespace engine {
@@ -131,18 +131,18 @@ public:
         for (int ch = 0; ch < 2; ++ch) {
             float* s = ch ? R : L; float (*q)[kBands] = z[ch]; alignas(16) float gg[kBands]; std::copy(now, now + kBands, gg);
             for (int i = 0; i < n; ++i) {
-                const float x = s[i]; __m128 sum = _mm_setzero_ps(); const __m128 in = _mm_set1_ps(x), two = _mm_set1_ps(2);
+                const float x = s[i]; F4 sum(0.f); const F4 in(x), two(2.f);
                 for (int b = 0; b < kBands; b += 4) { // two band-pass stages in series, four bands at once
-                    const __m128 A1 = _mm_load_ps(a1 + b), A2 = _mm_load_ps(a2 + b), A3 = _mm_load_ps(a3 + b), K = _mm_load_ps(k + b); __m128 v = in;
+                    const F4 A1 = F4::load(a1 + b), A2 = F4::load(a2 + b), A3 = F4::load(a3 + b), K = F4::load(k + b); F4 v = in;
                     for (int st = 0; st < 4; st += 2) {
-                        const __m128 s1 = _mm_load_ps(q[st] + b), s2 = _mm_load_ps(q[st + 1] + b), v3 = _mm_sub_ps(v, s2);
-                        const __m128 v1 = _mm_add_ps(_mm_mul_ps(A1, s1), _mm_mul_ps(A2, v3)), v2 = _mm_add_ps(s2, _mm_add_ps(_mm_mul_ps(A2, s1), _mm_mul_ps(A3, v3)));
-                        _mm_store_ps(q[st] + b, _mm_sub_ps(_mm_mul_ps(two, v1), s1)); _mm_store_ps(q[st + 1] + b, _mm_sub_ps(_mm_mul_ps(two, v2), s2)); v = _mm_mul_ps(v1, K);
+                        const F4 s1 = F4::load(q[st] + b), s2 = F4::load(q[st + 1] + b), v3 = v - s2;
+                        const F4 v1 = A1 * s1 + A2 * v3, v2 = s2 + A2 * s1 + A3 * v3;
+                        (two * v1 - s1).store(q[st] + b); (two * v2 - s2).store(q[st + 1] + b); v = v1 * K;
                     }
-                    const __m128 G = _mm_add_ps(_mm_load_ps(gg + b), _mm_loadu_ps(step + b)); _mm_store_ps(gg + b, G);
-                    sum = _mm_add_ps(sum, _mm_mul_ps(_mm_mul_ps(v, G), _mm_load_ps(sign + b)));
+                    const F4 G = F4::load(gg + b) + F4::load(step + b); G.store(gg + b);
+                    sum = sum + v * G * F4::load(sign + b);
                 }
-                alignas(16) float t[4]; _mm_store_ps(t, sum); float y = (t[0] + t[1] + t[2] + t[3]) * 1.5f;
+                alignas(16) float t[4]; sum.store(t); float y = (t[0] + t[1] + t[2] + t[3]) * 1.5f;
                 y = y > 0 ? y / (1 + .16f * y) : y / (1 - .10f * y); // soft and slightly uneven, like a warm summing stage
                 s[i] = x + (y - x) * amt;
             }

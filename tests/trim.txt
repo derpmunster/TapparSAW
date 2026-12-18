@@ -1,0 +1,300 @@
+Night Drive|6.4
+Acid Wire|-1.4
+Warehouse Reese|-1.7
+House Organ|12.0
+Slap House|2.6
+Donk|5.9
+Pure Sub|1.3
+Digital Punch|6.1
+Hoover Low|-1.6
+Electro Square|2.0
+Growl Morph|1.7
+Round House|2.2
+Deep Tech|6.9
+Rubber Ball|10.5
+Offshore Sub|-2.7
+Tape Bass|2.1
+Fretless Night|4.5
+Club Slap|4.4
+Wobble Half|-0.7
+Wobble Eighth|-2.1
+Neuro Growl|1.9
+Liquid Reese|2.9
+Jump Up|-0.3
+Distorted 808|-2.4
+Clean 808|5.1
+Hard Kick Bass|-2.2
+Psy Pulse|12.0
+Dub Siren Low|1.5
+Plucked Upright|12.0
+Funk Finger|12.0
+Italo Runner|12.0
+Synthwave Low|6.2
+Talking Wah|0.8
+Gritty Pulse|-4.5
+Metal Drop|5.0
+Drone Floor|0.3
+Minimal Thud|12.0
+Speed Garage Warp|-5.2
+Wide Mono Safe|5.7
+Acid Soft|0.3
+Rolling Sixteenths|6.3
+Acid Line|-2.1
+Octave Disco|11.1
+Offbeat Bounce|2.8
+Garage Skip|10.4
+Techno Rumble|-0.5
+Talking Roller|2.5
+Psy Gallop|10.4
+Tech Roller|4.7
+Slap Groove|4.1
+Acid Two|-2.0
+Wobble Steps|2.0
+Garage Organ Two|11.3
+Italo Drive|12.0
+Broken Sub|7.1
+Electro Robot|6.0
+Reese Push|3.1
+Hard Offbeat|-2.3
+Dub Stepper|3.9
+Night Arp Bass|7.3
+Polysynth Brass|2.6
+Rave Stab|-1.1
+Hoover Classic|-0.6
+Filter House Chord|4.9
+Swirl Keys|8.8
+Club Organ|5.2
+Electro Comp|-3.0
+French Touch|-6.4
+Hyper Saw Chord|-0.8
+Vowel Machine|2.0
+Muted Brass Morph|4.9
+Vintage Strings|2.1
+Soft Brass|2.7
+Jump Brass|0.1
+Stab 91|5.7
+Minor Memory|-2.8
+Detroit Chord|9.7
+Dub Chord|3.6
+Glass Keys|6.9
+Digital Piano|7.3
+Warm Electric|5.3
+Clav Bite|12.0
+Gospel Drawbar|-0.4
+Percussive Organ|11.9
+Retro Arcade|-1.1
+Plastic Comp|1.3
+Nu Disco Wah|-3.8
+Hyper Pop Wall|-4.2
+Future Chord|-0.8
+Festival Stack|-4.0
+Robot Choir|-4.0
+Bowed Machine|-3.8
+Pipe Chamber|0.6
+Reed Section|0.6
+Metal Comb|3.8
+Lo-Fi Chord|0.0
+Fifth Stack|1.5
+Afro Chord|10.9
+Sweep Riser|-1.2
+Sync Comp|-1.7
+Chord Gate|2.0
+Piano House Rhythm|9.4
+Rave Pattern|-1.0
+Detroit Parallel|10.7
+Minimal Blips|4.6
+Trance Organ Run|3.6
+Gong Stabs|-0.2
+Disco Chops|-1.7
+Future Bounce|-0.5
+Organ Shuffle|9.8
+Dub Echoes|3.0
+Stab Pattern Two|3.0
+Robot Talk|-2.1
+Arcade Run|-2.2
+Trance Comp|-0.0
+Strings Pulse|2.5
+Afro Call|7.5
+Broken Keys|5.4
+Gong Garden|-2.0
+Hyper Chop|-2.7
+Stadium Lead|5.6
+Future Rave|-2.1
+Hard Screech|-7.0
+Euro Anthem|5.5
+Whistle Glide|0.6
+Square Hero|5.3
+Big Room Saw|-2.4
+Sync Style|3.1
+Afterhours Solo|10.9
+Happy Hardcore|4.0
+Hand Wah Lead|2.6
+Clean Super|5.3
+Classic Trance|5.6
+Hands Up|6.3
+Progressive Saw|7.5
+Mainstage Mono|-2.0
+Distorted Anthem|-7.3
+Portamento Hero|4.9
+Theremin|2.4
+G Whistle|4.3
+Flute Lead|1.5
+Nasal Pulse|2.6
+PWM Lead|2.7
+Ladder Solo|6.7
+Velvet Solo|10.8
+Sync Scream|-3.1
+Vocal Lead|5.6
+Talk Box|0.4
+Laser Edge|-8.1
+Raw Style|-0.7
+Bitter Square|-2.0
+Octave Lead|-0.2
+Fifth Lead|3.5
+Glass Lead|12.0
+Bell Lead|12.0
+Sad Saw|8.4
+Phase Runner|7.3
+Tape Lead|1.5
+Thin Cutter|5.0
+Night Solo|7.7
+Uplift Arp|7.5
+Euro Riff|5.0
+Hard Runner|-6.1
+Peak Time Pulse|2.4
+Glide Hook|8.2
+Chip Champion|5.2
+Siren Hook|12.0
+Uplift Two|5.6
+Acid Lead|-1.3
+Hard Melody|-5.5
+Pulse Runner|2.9
+Festival Riff|-0.3
+Melancholy Run|7.0
+Octave Jumper|-0.1
+Siren Alarm|12.0
+Glass Melody|12.0
+Rave Riff|4.2
+Wah Phrase|2.8
+Space Glider|3.6
+Triplet Anthem|3.8
+Summer 1984|0.9
+Hollow PWM Strings|-1.4
+Glass Horizon|3.5
+Sunrise Trance|0.6
+Deep House Haze|4.3
+Choir Circuit|2.0
+Dark Drone|2.3
+Melodic Techno Veil|6.6
+Frozen Lake|-0.3
+Warm Analogue|1.7
+Wine Glass Morph|0.5
+Wide Analogue|0.8
+Dusk|3.9
+Bright Sky|0.6
+Trance Wash|-0.6
+String Machine|2.1
+Slow Strings|1.1
+Cathedral|-0.6
+Gong Cloud|-1.5
+Drone Breath|4.3
+Reed Air|0.6
+Human Pad|3.4
+Male Choir|1.2
+Angel Choir|2.6
+Digital Frost|2.8
+Crystal|4.2
+Submerged|4.9
+Sweeping Phase|5.4
+Resonant Drift|7.1
+Notch Dream|2.5
+Noise Ocean|5.7
+Dark Cinema|-3.3
+Hope|-0.2
+Vinyl Pad|-1.6
+Quick Pad|1.5
+Fifth Horizon|5.7
+Octave Halo|1.4
+Metal Haze|5.3
+PWM Glow|-1.5
+Grit Bed|-4.6
+Trance Gate|2.0
+Slow Tide|0.7
+Breathing Chords|1.3
+Northern Pulse|7.4
+Glitter Field|3.7
+Sidechain Wash|1.7
+Bowed Motion|-3.4
+Gate Eighths|1.7
+Gate Triplet|1.4
+Gate Syncopated|3.4
+Pump Quarter|-0.2
+Pump Dark|5.7
+Choir Steps|2.1
+Tidal Fifths|4.3
+Frost Pulse|4.4
+Morph Breaths|-0.1
+Star Map|5.4
+Machine Tide|6.0
+Cinema Pulse|-2.5
+Ocean Gate|7.3
+Trance Pluck|4.6
+Melodic Techno|12.0
+Afro Marimba|10.0
+Tropical Flute Pluck|6.5
+Bell Digital|6.8
+Muted Guitar Synth|12.0
+Big Saw Pluck|7.6
+Deep Chord Pluck|12.0
+Zap|3.3
+Koto Wire|11.1
+Thumb Piano Morph|8.3
+Clean Pluck|5.3
+Short Pluck|5.6
+Long Pluck|2.9
+Progressive Pluck|11.2
+Future Pluck|6.9
+Square Pluck|12.0
+Acid Pluck|2.6
+House Pluck|11.6
+Guitar Mute Clean|9.0
+Nylon|4.4
+Harp|4.8
+Koto Bend|3.9
+Kalimba|7.9
+Wood Block|12.0
+Glass Drop|8.9
+Music Box|7.2
+Church Bell|5.2
+Steel Pan|9.8
+Water Drop|10.2
+Noise Tick|0.9
+Bubble|12.0
+Pizzicato|10.8
+Dream Pluck|11.2
+Dark Pluck|3.5
+Sync Pluck|6.2
+Organ Pluck|7.5
+Brass Pluck|9.5
+Metal Pluck|12.0
+Hard Pluck|1.4
+Melodic Run|7.5
+Trance Arp|2.5
+Afro Pattern|6.5
+Tropical Bounce|4.2
+Night Bus Echo|12.0
+Bell Cascade|3.0
+Wood Bar Run|5.5
+Clean Arp|2.6
+Dream Arp|6.4
+Harp Cascade|2.1
+Music Box Tune|3.4
+Kalimba Circle|2.6
+Bubble Bath|6.8
+Koto Garden|1.5
+Hard Arp|-5.1
+Deep Steps|1.8
+Tick Tock|-1.3
+Pizz Dance|9.7
+Future Skip|1.5
+Steel Sunset|6.3

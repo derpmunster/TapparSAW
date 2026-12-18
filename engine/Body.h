@@ -148,7 +148,7 @@ inline BodyModel analyseBody(const float* in, size_t count, double rate, bool bl
         const double bw = sr / W; double sum[kMostHarmonics + 1] = {}, all = 0; int last = 0;
         for (int h = 1; h <= kMostHarmonics && h * ref < 15000; ++h) { const double c = h * ref, w = std::max(3 * bw, std::min(.022 * c, .3 * ref)); double in = 0, floor2 = 0; int ni = 0, nf = 0; for (int k = std::max(1, (int)((c - .5 * ref) / bw)); k < (int)(W / 2) && k * bw < c + .5 * ref; ++k) { const double d = std::fabs(k * bw - c); if (d <= w) in += pw[k], ++ni; else if (d > std::max(w * 1.5, .3 * ref)) floor2 += pw[k], ++nf; } if (nf) in = std::max(0., in - floor2 / nf * ni); sum[h] = in; all += in; }
         int q = 0; for (int h = 1; h <= kMostHarmonics && all > 0; ++h) if (sum[h] > all * 2e-7 && q < BodyModel::kModes) { m.ratio[q] = (float)h; m.gain[q] = (float)std::sqrt(sum[h] / all); m.ring[q++] = .34f / std::sqrt((float)h); last = h; outline.push_back({std::log2(h * ref), 10 * std::log10(sum[h] / all)}); }
-        (void)last; if (q) { m.modes = q; for (int k = q; k < BodyModel::kModes; ++k) m.ratio[k] = m.gain[k] = m.ring[k] = 0; }
+        (void)last; if (q) { m.modes = q; for (int k = q; k < BodyModel::kModes; ++k) m.ratio[k] = m.gain[k] = m.ring[k] = 0; double kept = 0; for (int k = 0; k < q; ++k) kept += m.gain[k] * m.gain[k]; for (int k = 0; k < q; ++k) m.gain[k] /= (float)std::sqrt(kept); } // more harmonics than modes: the kept ones carry it all
     }
 
     m.ref = (float)ref;

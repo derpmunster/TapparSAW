@@ -76,7 +76,7 @@ int main(int argc, char** argv) {
     const char* dir = argc > 2 ? argv[2] : nullptr;
     if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
     { // what FL Studio writes when a controller is switched on in its MIDI settings
-        const char* on = "1"; const char* off = "0"; RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Controller");
+        const char* on = "1"; const char* off = "0"; RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Controller"); for (int k = 0; k < 8; ++k) RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", ("CC 3 " + std::to_string(k)).c_str());
         RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\nanoKONTROL2", "Enabled", REG_SZ, off, 2); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\A-PRO 1", "Enabled", REG_SZ, on, 2);
     }
     HMODULE dll = LoadLibraryA(argv[1]); if (!dll) { printf("load failed %lu\n", GetLastError()); return 2; }
@@ -104,8 +104,11 @@ int main(int argc, char** argv) {
     }
     { // knobs and faders: the A-PRO is the one switched on in FL's settings
         auto cc = [](int n, int v) { int m = 0xB0 | n << 8 | v << 16; plug->MIDIIn(m); plug->Idle_Public(); return m; }; auto near2 = [](int a, int b) { return std::abs(a - b) < 700; }; const int c0 = changes;
-        setp("Filter Cutoff", .5f); cc(74, 64); cc(74, 80); const int a = getp(param("Filter Cutoff")); cc(74, 127); check(near2(a, 80 * 65536 / 127) && getp(param("Filter Cutoff")) == 65536 && changes > c0, "FL Studio's controller is found, and its first knob moves the cutoff");
-        setp("Amp Release", .2f); cc(95, 100); const int b = getp(param("Amp Release")); cc(95, 110); const int d = getp(param("Amp Release")); cc(95, 127); check(near2(b, 13107) && d > b && d < 40000 && getp(param("Amp Release")) == 65536, "a fader picks a value up without a jump"); setp("Amp Release", .4f);
+        setp("Filter Cutoff", .5f); cc(74, 10); cc(74, 20); check(getp(param("Filter Cutoff")) == 32768 && changes == c0, "a new project leaves the controller alone until its knobs are mapped");
+        { IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); HGLOBAL hg; GetHGlobalFromStream(t, &hg); char* raw = (char*)GlobalLock(hg); int flags; memcpy(&flags, raw + 16, 4); flags |= 4; memcpy(raw + 16, &flags, 4); GlobalUnlock(hg); // a project saved with its knobs mapped
+          t->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(t, FALSE); t->Release(); }
+        setp("Filter Cutoff", .5f); cc(74, 64); cc(74, 80); const int a = getp(param("Filter Cutoff")); cc(74, 127); check(near2(a, 80 * 65536 / 127) && getp(param("Filter Cutoff")) == 65536 && changes > c0, "in a project with mapped knobs, FL Studio's controller is found and its first knob moves the cutoff");
+        setp("Amp Release", .2f); cc(95, 100); const int b = getp(param("Amp Release")); cc(95, 30); check(near2(b, 100 * 65536 / 127) && near2(getp(param("Amp Release")), 30 * 65536 / 127), "a fader sets its value at once"); setp("Amp Release", .4f);
         TFruityPlug* other = make(&h, 45); int m = 0xB0 | 71 << 8 | 90 << 16; setp("Filter Resonance", 0); plug->MIDIIn(m); other->MIDIIn(m); plug->MIDIIn(m); check(getp(param("Filter Resonance")) == 0, "only the channel in use follows the controller"); plug->Dispatcher(FPD_MIDIIn, 0, 0x90 | 60 << 8 | 90 << 16); cc(71, 1); cc(71, 60); check(near2(getp(param("Filter Resonance")), 60 * 65536 / 127), "and playing a key makes a channel the one in use"); other->DestroyObject();
         check(cc(20, 5) == (0xB0 | 20 << 8 | 5 << 16), "messages without a use are left alone"); setp("Filter Resonance", .15f); setp("Filter Cutoff", .5f);
     }
@@ -207,6 +210,18 @@ int main(int argc, char** argv) {
         const int v = plug->ProcessParam(cut, 20000, REC_UpdateValue | REC_FromMIDI | REC_UpdateControl); check(v == 20000 && std::abs(getp(cut) - 20000) < 2, "an automation clip moves the knob");
         float prev = 0, worst = 0; on(2, 4500); render(40); size_t o = out.size(); render(200, [](int i) { plug->ProcessParam(param("Filter Cutoff"), 10000 + (i & 1 ? 45000 : 0), REC_UpdateValue | REC_FromMIDI); }); for (size_t i = o; i < out.size(); ++i) { worst = std::max(worst, std::fabs(out[i] - prev)); prev = out[i]; } plug->Voice_Release(handles[2]); printf("      largest step under violent cutoff automation: %.2f\n", worst); check(worst < .8f, "fast automation does not crackle");
         char nm[256]; bool named = true; for (int i = 0; i < plug->Info->NumParams; ++i) { plug->GetName(FPN_Param, i, 0, nm); named &= nm[0] != 0; plug->GetName(FPN_ParamValue, i, 30000, nm); named &= nm[0] != 0; } check(named, "every parameter has a name and readable values in FL's event editor");
+    }
+    { // Settings > Map controller knobs: off, then on again, which shows the controller page
+        auto cc = [](int n, int v) { int m = 0xB0 | n << 8 | v << 16; plug->MIDIIn(m); plug->Idle_Public(); }; auto settings4 = [&] { for (int k = 0; k < 4; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1071, 36); pump(30); };
+        settings4(); setp("Filter Cutoff", .5f); cc(74, 10); cc(74, 20); check(getp(cut) == 32768, "unmapped from Settings: the knobs leave TapparSAW alone");
+        settings4(); cc(74, 100); check(std::abs(getp(cut) - 100 * 65536 / 127) < 900, "mapped again from Settings"); shot(e, dir, "mapped"); click(e, 1038, 114);
+        // a controller nobody knows: its knobs take the controls in order as they are turned on the controller page
+        RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\A-PRO 1", "Enabled", REG_SZ, "0", 2);
+        for (int k = 0; k < 3; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RIGHT, 0); PostMessageA(e, WM_KEYDOWN, VK_UP, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1071, 36); pump(60); shot(e, dir, "anycontroller");
+        setp("Filter Cutoff", .5f); setp("Filter Resonance", .5f); cc(1, 30); pump(40); cc(21, 10); pump(40); cc(21, 40); pump(40); cc(22, 10); pump(40); cc(22, 90); pump(40); shot(e, dir, "anycontroller2");
+        check(std::abs(getp(cut) - 40 * 65536 / 127) < 900 && std::abs(getp(param("Filter Resonance")) - 90 * 65536 / 127) < 900, "a controller without a profile: the first knob turned takes the cutoff, the next the resonance, the wheel is left alone");
+        RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\A-PRO 1", "Enabled", REG_SZ, "1", 2); click(e, 1038, 114); for (int k = 0; k < 8; ++k) RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", ("CC 3 " + std::to_string(k)).c_str());
+        setp("Filter Resonance", .15f);
     }
     { // the controller page: Settings, MIDI controller, last entry
         for (int k = 0; k < 2; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RIGHT, 0); PostMessageA(e, WM_KEYDOWN, VK_UP, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1071, 36); pump(60); shot(e, dir, "controller");

@@ -65,7 +65,7 @@ class PanelImpl : public Panel, public PanelEvents {
     enum Btn { BPrev, BName, BNext, BSave, BUndoAll, BRedo, BSynth, BSeq, BMorph, BFx, BSettings, BKind, BNature, BHeld, BNew, BVary, BPolish, // header and strip
                BUni1, BUni2, BUni3, BLfo1, BLfo2, BLfo3, BEdit1, BEdit2, BEdit3, // synth
                BOsc1, BOsc2, BOsc3, BShape, BHarm, BSine, BTri, BSaw, BSquare, BPulse, BSuper, BSmooth, BNorm, BFlip, BWLoad, BWSave, BUndo, BClose, // wave editor
-               BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BRole1, BRole6 = BRole1 + 5, BComp, BStyles, BEqReset, BSolo1, BSolo2, BSolo3, BPick, BModeSeq, BModeArp, BCount };
+               BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BRole1, BRole6 = BRole1 + 5, BComp, BStyles, BEqReset, BSolo1, BSolo2, BSolo3, BPick, BModeSeq, BModeArp, BMap, BCount };
 
 public:
     PanelImpl(void* parent, PanelHost& h) : host(h), ins(h.instrument()) {
@@ -108,7 +108,7 @@ private:
         for (int b : {BSine, BTri, BSaw, BSuper, BSquare, BPulse}) { const float w = b == BSuper ? 88.f : 74.f; btn[b] = {bx, by, w, 28}; bx += w + 4; }
         bx += 14; for (int b : {BSmooth, BNorm, BFlip}) { const float w = b == BNorm ? 92.f : 74.f; btn[b] = {bx, by, w, 28}; bx += w + 4; }
         bx += 14; for (int b : {BWLoad, BWSave}) { btn[b] = {bx, by, 84, 28}; bx += 88; }
-        btn[BPick] = {ed.x + 18, ey, 400, 28};
+        btn[BPick] = {ed.x + 18, ey, 400, 28}; btn[BMap] = {ed.x + 426, ey, 132, 28};
 
         btn[BRun] = {ed.x + 18, ey, 90, 28}; btn[BModeSeq] = {ed.x + 116, ey, 108, 28}; btn[BModeArp] = {ed.x + 226, ey, 124, 28}; btn[BSeqClear] = {ed.x + 990, ey, 84, 28}; // sequencer
         add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq); arpLaid = ins.synth.get(SeqMode) > .5f;
@@ -207,7 +207,7 @@ private:
         if (b <= BPolish) return true;
         switch (editing) {
             case VSynth: return b <= BEdit3; case VSeq: return b == BRun || b == BSeqClear || b == BModeSeq || b == BModeArp; case VMorph: return b >= BMOff && b <= BRole6 && ((b != BEarlier && b != BLater) || longSource());
-            case VFx: return b == BComp || b == BStyles || b == BEqReset; case VComp: return b == BClose || b == BStyles || (b >= BSolo1 && b <= BSolo3); case VCtl: return b == BClose || b == BPick; case VUnison: return b == BClose; default: return b >= BOsc1 && b <= BClose; }
+            case VFx: return b == BComp || b == BStyles || b == BEqReset; case VComp: return b == BClose || b == BStyles || (b >= BSolo1 && b <= BSolo3); case VCtl: return b == BClose || b == BPick || b == BMap; case VUnison: return b == BClose; default: return b >= BOsc1 && b <= BClose; }
     }
     bool waveOpen() const { return editing >= VOsc1 && editing <= VOsc3; }
     bool isTab(int v) const { return v >= VSynth && v <= VFx; }
@@ -226,7 +226,7 @@ private:
     void relayout() { layout(); back.reset(); hover = -1; dirty(); }
     bool changed() {
         bool c = made(); if (drag < 0 && moved()) { relayout(); c = true; }
-        if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
+        if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (const int u = k.unheard.exchange(-1); u >= 0 && ins.knobs && controls::learn(u)) c = true; if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
         if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; if (std::fabs(l - seen[b][0]) > .2f || std::fabs(m - seen[b][1]) > .1f) { seen[b][0] = l; seen[b][1] = m; if (editing == VFx) hurt(bandBar(VFx)); else { hurt(bandBar(VComp)); hurt(compBox(b)); } } }
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; if (editing != VSynth) c = true; } } // on the Synth page only what shows it is drawn again
@@ -590,14 +590,21 @@ private:
     void resize(int percent) { gScale = percent / 100.f; platform::remember("Scale", percent); back.reset(); win->resize(width(), height()); host.resized(width(), height()); }
     MenuItem controllerMenu() {
         controls::refresh(host.insideFL()); auto& k = controls::state(); MenuItem m{0, L"MIDI controller"};
-        std::wstring a = L"Automatic"; if (k.choice == controls::Automatic) a += L" (" + (k.profile < 0 ? L"none found" : controls::name(k, wideText)) + L")";
-        m.sub.push_back({2990, a, k.choice == controls::Automatic}); m.sub.push_back({2991, L"Off", k.choice == controls::Off}); m.sub.push_back(MenuItem::line());
+        std::wstring a = L"Automatic"; if (k.choice == controls::Automatic) a += L" (" + controls::name(k, wideText) + L")";
+        m.sub.push_back({2990, a, k.choice == controls::Automatic}); m.sub.push_back(MenuItem::line());
         for (int i = 0; i < kNumControllers; ++i) { const std::wstring maker = wideText(kControllers[i].maker); if (m.sub.back().text != maker) m.sub.push_back({0, maker}); const bool on = k.choice == controls::idOf(i); m.sub.back().sub.push_back({3000 + i, wideText(kControllers[i].name), on}); m.sub.back().checked |= on; }
         m.sub.push_back(MenuItem::line()); m.sub.push_back({2992, L"Any other: standard MIDI numbers", k.choice == controls::Standard}); m.sub.push_back({2993, L"Show what each knob does..."}); return m;
     }
     void pickController(int r) {
-        if (r == 2993) { close(); editing = VCtl; relayout(); } else if (r >= 2990 && r < 2993) controls::choose(r - 2990); else if (r >= 3000 && r < 3000 + kNumControllers) controls::choose(controls::idOf(r - 3000));
+        if (r == 2993) { close(); editing = VCtl; relayout(); } else if (r == 2990 || r == 2992) controls::choose(r - 2990); else if (r >= 3000 && r < 3000 + kNumControllers) controls::choose(controls::idOf(r - 3000));
         controls::state().teach = -1; dirty();
+    }
+    // Knobs act only in a project where they were mapped, so links made in the host are never overridden
+    void mapKnobs(bool on) {
+        ins.knobs = on; controls::state().teach = -1; host.stateChanged();
+        if (on) { toast.clear(); if (editing != VCtl) { close(); editing = VCtl; relayout(); } } // show what each knob does
+        else say(L"Your controller's knobs no longer change TapparSAW in this project.");
+        dirty();
     }
     // the controller as a picture: its knobs and faders with what they do, filling in as they move
     Box hardware(const ControllerLayout& l, int i) const { // knobs first, then faders
@@ -607,18 +614,19 @@ private:
     int hardwareAt(float x, float y) const { const ControllerLayout* l = controls::state().layout; if (!l) return -1; for (int i = 0; i < (int)(l->knobs.size() + l->faders.size()); ++i) if (hardware(*l, i).has(x, y)) return i; return -1; }
     void controllerPage(Graphics& g) {
         overlay(g); auto& k = controls::state(); const ControllerLayout* l = k.layout; drop(g, BPick, controls::name(k, wideText)); // long names get smaller letters, never run under the arrow
-        text(g, k.choice == controls::Automatic ? (k.profile < 0 ? L"Automatic: no known controller is connected" : k.fromFL ? L"Automatic: the controller FL Studio uses" : L"Automatic: the controller that is connected") : L"Chosen by you", {btn[BPick].x + 414, btn[BPick].y, 440, 28}, 14, skin().soft, StringAlignmentNear);
+        button(g, BMap, ins.knobs ? L"Unmap knobs" : L"Map knobs", !ins.knobs);
+        text(g, !ins.knobs ? L"Not mapped in this project" : k.choice == controls::Automatic ? (k.profile < 0 ? (controls::waiting(k) ? L"Mapped: turn your knobs to set them" : L"Mapped: any controller") : k.fromFL ? L"Mapped: the controller FL Studio uses" : L"Mapped: the controller that is connected") : L"Mapped: chosen by you", {btn[BMap].x + 144, btn[BMap].y, 400, 28}, 14, ins.knobs ? skin().soft : skin().text, StringAlignmentNear);
         const int cc = k.lastCC; const bool fresh = heardAt != 0; int i = 0;
-        if (!l) text(g, k.choice == controls::Off ? L"Knobs and faders are switched off." : L"Connect a controller, or pick yours from the list above.", {ed.x, ed.y + 150, ed.w, 30}, 16, skin().soft);
-        else for (auto* row : {&l->knobs, &l->faders}) for (auto& c : *row) {
+        int next = -1; if (l && controls::waiting(k)) for (int j = 0; j < (int)l->knobs.size() && next < 0; ++j) if (l->knobs[j].cc[0] < 0) next = j; // the control the next knob takes
+        if (l) for (auto* row : {&l->knobs, &l->faders}) for (auto& c : *row) {
             const Box b = hardware(*l, i); const bool live = fresh && (c.cc[0] == cc || c.cc[1] == cc), teach = k.teach == i; const float v = c.param >= 0 ? shown[c.param] : 0; const bool bip = c.param >= 0 && kParams[c.param].kind == Kind::Bipolar;
             if (live || teach) { SolidBrush w(skin().well); g.FillRectangle(&w, b.x + 3, b.y, b.w - 6, b.h - 2); Pen o(skin().accent, 1.4f); g.DrawRectangle(&o, b.x + 3, b.y, b.w - 6, b.h - 2); }
             if (row == &l->knobs) knobDraw(g, b.x + b.w / 2, b.y + 21, 15, v, bip, live);
             else { const float cx = b.x + b.w / 2, top = b.y + 8, len = 58, y = top + len * (1 - v); SolidBrush tr(skin().track), on(skin().accent), cap(live ? skin().rimHot : skin().rimA); g.FillRectangle(&tr, cx - 2.f, top, 4.f, len); g.FillRectangle(&on, cx - 2.f, y, 4.f, top + len - y); g.FillRectangle(&cap, cx - 11, y - 5, 22.f, 10.f); }
-            const float ty = row == &l->knobs ? b.y + 38 : b.y + 72; wchar_t t[24]; if (c.cc[1] >= 0) swprintf(t, 24, L"CC %d / %d", c.cc[0], c.cc[1]); else swprintf(t, 24, L"CC %d", c.cc[0]);
-            text(g, c.param >= 0 ? wideText(kParams[c.param].id) : L"Free", {b.x, ty, b.w, 16}, 12, live || teach ? skin().text : skin().soft); if (b.h > 60 || teach) text(g, teach ? L"Move it now" : t, {b.x, ty + 15, b.w, 15}, 11, teach ? skin().accent : skin().off); ++i;
+            const float ty = row == &l->knobs ? b.y + 38 : b.y + 72; wchar_t t[24]; if (c.cc[0] < 0) swprintf(t, 24, i == next && ins.knobs ? L"Turn a knob" : L"Not set"); else if (c.cc[1] >= 0) swprintf(t, 24, L"CC %d / %d", c.cc[0], c.cc[1]); else swprintf(t, 24, L"CC %d", c.cc[0]);
+            text(g, c.param >= 0 ? wideText(kParams[c.param].id) : L"Free", {b.x, ty, b.w, 16}, 12, live || teach ? skin().text : skin().soft); if (b.h > 60 || teach || c.cc[0] < 0) text(g, teach ? L"Move it now" : t, {b.x, ty + 15, b.w, 15}, 11, teach || (i == next && ins.knobs) ? skin().accent : skin().off); ++i;
         }
-        std::wstring line = L"A knob does something else? Click it here, then move it on the controller. Right-click to undo that."; if (cc >= 0) { wchar_t t[80]; swprintf(t, 80, L"   Last heard: CC %d, value %d", cc, (int)k.lastValue); line += t; }
+        std::wstring line = !ins.knobs ? L"Your controller's knobs do nothing in TapparSAW until you press Map knobs. Links you made in the host stay as they are." : next >= 0 ? L"Turn the knobs on your controller one at a time: each takes the next control. Click a control to give it another knob." : L"A knob does something else? Click it here, then move it on the controller. Right-click to undo that."; if (cc >= 0) { wchar_t t[80]; swprintf(t, 80, L"   Last heard: CC %d, value %d", cc, (int)k.lastValue); line += t; }
         text(g, line, {ed.x + 18, ed.y + ed.h - 30, ed.w - 36, 22}, 13, skin().soft, StringAlignmentNear);
     }
     void settings() {
@@ -626,7 +634,7 @@ private:
         for (int p : {100, 125, 150, 175, 200}) size.sub.push_back({p, std::to_wstring(p) + L" %", px(100) == p});
         const int now = (int)std::lround(toReal(BendRange, ins.synth.get(BendRange))); for (int s : {1, 2, 3, 4, 5, 7, 12, 24}) bend.sub.push_back({500 + s, std::to_wstring(s) + (s == 1 ? L" semitone" : L" semitones"), s == now});
         MenuItem looks{0, L"Look"}; for (int i = 0; i < kNumSkins; ++i) looks.sub.push_back({10 + i, kSkins[i].name, &skin() == &kSkins[i]});
-        std::vector<MenuItem> m{looks, size, controllerMenu()}; if (host.usesPitchWheel()) m.push_back(bend);
+        std::vector<MenuItem> m{looks, size, controllerMenu(), {6, L"Map controller knobs", ins.knobs}}; if (host.usesPitchWheel()) m.push_back(bend);
         m.push_back({1, L"Multicore", ins.synth.isMulticore()}); m.push_back({2, L"Show hints", hints}); m.push_back(MenuItem::line()); { MenuItem o{5, L"Reset effects order"}; o.grayed = ins.synth.fxOrder() == kFxDefault; m.push_back(o); } m.push_back({3, L"Open preset folder"}); m.push_back({4, L"About TapparSAW"});
         const int r = popup(m, btn[BSettings]);
         if (r >= 2990) pickController(r); else if (r >= 500) once(BendRange, toNorm(BendRange, (float)(r - 500))); else if (r >= 100) resize(r);
@@ -634,6 +642,7 @@ private:
         else if (r == 1) { host.setMulticore(!ins.synth.isMulticore()); host.stateChanged(); }
         else if (r == 2) { hints = !hints; platform::remember("Hints", hints); }
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
+        else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
         else if (r == 4) win->message(L"TapparSAW 1.4\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios.");
         changed(); dirty();
@@ -653,7 +662,7 @@ private:
         if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
     std::wstring hintText() const {
-        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, your own included. Sharing and pasting presets is here too"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
+        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, your own included. Sharing and pasting presets is here too"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BMap, L"Use your controller's knobs in this project, or stop using them. Links you made in the host are never changed"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
         if (naming) return naming == NameCategory ? L"Type a name for the new category and press Enter. Esc cancels" : L"Type a name for your preset and press Enter. It goes into " + wideText(saveTo.c_str()) + L". Esc cancels";
         if (noting()) return toast;
         const int h = drag >= 0 ? drag : hover;
@@ -845,7 +854,7 @@ private:
         ins.synth.imprint.set(i); told([&] { const float a = real(ins, MAmount); fitMorph(ins, ins.synth.get(MMode) < .25f || a < .2f ? .7f : a); }); heat.reset(); note.clear(); host.stateChanged(); dirty();
     }
     void imprintMenu() { // by the way they are played
-        static const struct { const wchar_t* name; std::vector<const char*> of; } groups[] = {{L"Strings and keys", {"Grand Piano", "Harpsichord", "Concert Harp", "Zither Bend", "Pizzicato", "Upright Bass"}}, {L"Mallets and bells", {"Marimba", "Vibraphone", "Glockenspiel", "Tubular Bell", "Hand Chime", "Wood Bars", "Thumb Piano", "Log Drum", "Temple Gong"}}, {L"Bowed and blown", {"Violins", "Cellos", "Bowed Shiver", "Bowed Vibes", "Wine Glass", "Flute", "Clarinet", "Reed Breath", "French Horn", "Trumpet", "Muted Brass", "Cathedral Pipe"}}, {L"Unusual", {"Deep Drone", "Growl", "Hand Wah", "Falling Brass", "Wobble Metal", "Hand Siren"}}};
+        static const struct { const wchar_t* name; std::vector<const char*> of; } groups[] = {{L"Strings and keys", {"Grand Piano", "Harpsichord", "Concert Harp", "Zither Bend", "Pizzicato", "Upright Bass"}}, {L"Mallets and bells", {"Marimba", "Vibraphone", "Glockenspiel", "Tubular Bell", "Hand Chime", "Wood Bars", "Thumb Piano", "Log Drum", "Temple Gong"}}, {L"Bowed and blown", {"Violins", "Cellos", "Bowed Shiver", "Bowed Vibes", "Wine Glass", "Flute", "Clarinet", "Reed Breath", "French Horn", "Trumpet", "Muted Brass", "Cathedral Pipe"}}, {L"Unusual", {"Deep Drone", "Growl", "Hand Wah", "Falling Brass", "Wobble Metal", "Hand Siren"}}, {L"Textures", {"Tape Warmth", "Vinyl Dust", "Grain Cloud", "Tube Glow", "Soft Air", "Analog Drift"}}, {L"Drum & Bass", {"Reese Tear", "Neuro Grind", "Hoover Rasp", "Talking Bass", "Metal Snarl", "Liquid Round", "Foghorn"}}};
         const std::string cur = ins.synth.imprint.get().name; std::vector<MenuItem> m; for (auto& q : groups) { MenuItem sub2{0, q.name}; for (const char* n : q.of) for (int i = 0; i < kNumBuiltIns; ++i) if (!std::strcmp(kBuiltIns[i].name, n)) { const bool on = cur == n; sub2.sub.push_back({i + 1, wideText(n), on}); sub2.checked |= on; } m.push_back(sub2); }
         const int r = popup(m, btn[BLibrary]); if (r > 0) useImprint(builtInImprint(r - 1));
     }
@@ -959,6 +968,7 @@ private:
             case BSmooth: { snapshot(); for (int k = 0; k < 4; ++k) { Wave w = wave; for (int i = 0; i < kPoints; ++i) wave[i] = .25f * w[(i + kPoints - 1) % kPoints] + .5f * w[i] + .25f * w[(i + 1) % kPoints]; } commit(); host.stateChanged(); break; }
             case BNorm: { snapshot(); float lo = 9, hi = -9; for (float v : wave) { lo = std::min(lo, v); hi = std::max(hi, v); } const float mid = (lo + hi) / 2, half = (hi - lo) / 2; if (half > 1e-4f) for (float& v : wave) v = (v - mid) / half; commit(); host.stateChanged(); break; }
             case BPick: pickController(popup(controllerMenu().sub, btn[BPick])); break;
+            case BMap: mapKnobs(!ins.knobs); break;
             case BFlip: { snapshot(); for (float& v : wave) v = -v; commit(); host.stateChanged(); break; }
             case BWLoad: waveFiles(); break;
             case BWSave: saveWave(); break;

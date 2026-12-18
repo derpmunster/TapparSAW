@@ -12,6 +12,7 @@ struct Instrument {
     Synth synth;
     char name[32] = "Init";          // window / host thread only
     std::atomic<int> revision{0};    // bumped when many things change at once, so the window redraws
+    std::atomic<bool> knobs{false};  // the controller's knobs are mapped in this project (since 1.5): off until the user maps them
 
     Instrument() { synth.imprint.set(builtInImprint(15)); } // the piano
 
@@ -32,7 +33,7 @@ struct Instrument {
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> o;
         auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
-        const int32_t head[4] = {0x57415354, 1, NumParams, (synth.isMulticore() ? 1 : 0) | (synth.leaning ? 2 : 0)}; // "TSAW", version
+        const int32_t head[4] = {0x57415354, 1, NumParams, (synth.isMulticore() ? 1 : 0) | (synth.leaning ? 2 : 0) | (knobs ? 4 : 0)}; // "TSAW", version
         put(head, sizeof head); put(name, sizeof name);
         for (int i = 0; i < NumParams; ++i) { const float v = synth.get(i); put(&v, 4); }
         auto putWave = [&](const WaveSlot& slot) {
@@ -48,7 +49,7 @@ struct Instrument {
         return o;
     }
     // Accepts states from older versions with fewer parameters. Returns false and changes nothing if it is not ours.
-    bool load(const uint8_t* d, size_t size, int* multicoreOut = nullptr) {
+    bool load(const uint8_t* d, size_t size, int* multicoreOut = nullptr, bool* knobsOut = nullptr) { // the last two belong to the project, not to a preset
         size_t at = 0;
         auto get = [&](void* p, size_t n) { if (size - at < n) return false; std::memcpy(p, d + at, n); at += n; return true; };
         int32_t head[4]; char nm[32];
@@ -75,6 +76,7 @@ struct Instrument {
         if (head[2] <= SeqKeys) for (int p : {MBody, MStrike, MGrain}) synth.set(p, 0); // Morph as it was
         synth.leaning = head[2] <= SeqKeys || (head[3] & 2);
         if (multicoreOut) *multicoreOut = head[3] & 1;
+        if (knobsOut) *knobsOut = (head[3] & 4) != 0;
         ++revision;
         return true;
     }

@@ -109,7 +109,8 @@ private:
         for (auto& i : items) {
             if (i.separator) { AppendMenuW(m, MF_SEPARATOR, 0, nullptr); continue; }
             const UINT f = MF_STRING | (i.checked ? MF_CHECKED : 0) | (i.grayed ? MF_GRAYED : 0) | (i.newColumn ? MF_MENUBARBREAK : 0);
-            if (i.sub.empty()) AppendMenuW(m, f, i.id, i.text.c_str()); else AppendMenuW(m, f | MF_POPUP, (UINT_PTR)build(i.sub), i.text.c_str());
+            std::wstring t; for (wchar_t c : i.text) { t += c; if (c == L'&') t += c; } // shown as written: an & would underline the next letter
+            if (i.sub.empty()) AppendMenuW(m, f, i.id, t.c_str()); else AppendMenuW(m, f | MF_POPUP, (UINT_PTR)build(i.sub), t.c_str());
         }
         return m;
     }

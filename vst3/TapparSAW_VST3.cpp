@@ -118,9 +118,9 @@ public:
     }
     tresult PLUGIN_API setState(IBStream* s) override {
         IBStreamer r(s, kLittleEndian); int32 size = 0; if (!r.readInt32(size) || size <= 0 || size > 1 << 20) return kResultFalse;
-        std::vector<uint8_t> d(size); const TSize got = r.readRaw(d.data(), size); int mc = 1;
-        if (got <= 0 || !ins.load(d.data(), (size_t)got, &mc)) return kResultFalse;
-        setMulticore(mc != 0);
+        std::vector<uint8_t> d(size); const TSize got = r.readRaw(d.data(), size); int mc = 1; bool knobs = false;
+        if (got <= 0 || !ins.load(d.data(), (size_t)got, &mc, &knobs)) return kResultFalse;
+        setMulticore(mc != 0); ins.knobs = knobs;
         for (int i = 0; i < engine::NumParams; ++i) setParamNormalized(i, ins.synth.get(i));
         if (componentHandler) componentHandler->restartComponent(kParamValuesChanged);
         return kResultOk;
@@ -200,9 +200,9 @@ private:
         for (int i = 0; i < Synth::kVoices; ++i) { Note& n = notes[i]; if (n.channel != ch || n.pitch != pitch || !(id == -1 || n.id == -1 || n.id == id) || !ins.synth.active(i)) continue; n.now.modX = amount; ins.synth.setInput(i, n.now); }
     }
     bool knob(int cc, float v, ProcessData& d) { // true if the controller's layout has a use for this number
-        const int p = controls::moved(ins.synth, pickup, cc, v); const auto* l = controls::state().layout.load();
+        const int p = controls::moved(ins.synth, pickup, cc, v, ins.knobs); const auto* l = controls::state().layout.load();
         if (p >= 0 && d.outputParameterChanges) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); } // the host shows and records it
-        return l && l->at(cc) >= 0;
+        return ins.knobs && l && l->at(cc) >= 0;
     }
     void noteOff(int ch, int pitch, int id) {
         for (int i = 0; i < Synth::kVoices; ++i) {

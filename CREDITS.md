@@ -38,6 +38,8 @@ TapparSAW includes short noise excerpts, partials and tone maps derived from CC0
 
 Sources: https://github.com/sgossner/VCSL and https://github.com/sgossner/VSCO-2-CE
 
+The 13 Morph instruments added in 1.5 (the Textures and Drum & Bass groups) use no recordings: they are made from sounds TapparSAW plays itself and from plain signal processing, by tools/renders_15.cpp and tools/bodies_15.sh.
+
 VST is a registered trademark of Steinberg Media Technologies GmbH. The VST 3 SDK is used under the MIT License.
 
 MP3 reading uses minimp3 by Martin Fiedler and lieff (CC0).

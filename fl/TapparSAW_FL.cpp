@@ -64,7 +64,7 @@ public:
         if (save) { const auto d = ins.save(); const int32_t size = (int32_t)d.size(); s->Write(&size, 4, &n); s->Write(d.data(), size, &n); return; }
         int32_t size = 0; if (s->Read(&size, 4, &n) != S_OK || n != 4 || size <= 0 || size > 1 << 20) return;
         std::vector<uint8_t> d(size); s->Read(d.data(), size, &n);
-        int mc = 1; if (ins.load(d.data(), n, &mc)) setMulticore(mc != 0);
+        int mc = 1; bool knobs = false; if (ins.load(d.data(), n, &mc, &knobs)) { setMulticore(mc != 0); ins.knobs = knobs; }
     }
     void _stdcall GetName(int section, int index, int value, char* name) override {
         if (!name) return;
@@ -127,7 +127,7 @@ public:
     void _stdcall MIDIIn(int& msg) override { // status, number, value, port
         if ((msg & 0xF0) != 0xB0) return;
         FLPlugin* none = nullptr; gActive.compare_exchange_strong(none, this); if (gActive != this) return;
-        const int p = controls::moved(ins.synth, pickup, msg >> 8 & 127, (msg >> 16 & 127) / 127.f); if (p >= 0) moved[p] = true;
+        const int p = controls::moved(ins.synth, pickup, msg >> 8 & 127, (msg >> 16 & 127) / 127.f, ins.knobs); if (p >= 0) moved[p] = true;
     }
     void _stdcall MsgIn(intptr_t) override {}
     int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }

@@ -87,6 +87,10 @@ inline ControllerLayout controllerLayout(int index) {
     else give(l.knobs, {Cutoff, Reso, O1Detune, RvMix});
     return l;
 }
+// For a controller without a profile: the same eight controls, each waiting for a knob. Turning the knobs one at a time fills them in order.
+inline ControllerLayout anyLayout() { ControllerLayout l; l.knobs.resize(8); l.perRow = 8; detail::give(l.knobs, {Cutoff, Reso, FEnv, O1Detune, AAtt, FDec, ARel, RvMix}); return l; }
+// Numbers a knob can take: not the wheel, pedals, bank and data entry, or the channel messages, which mean something else while playing.
+inline bool learnable(int cc) { return cc >= 2 && cc < 120 && cc != 6 && cc != 11 && cc != 32 && cc != 38 && !(cc >= 64 && cc <= 69) && !(cc >= 96 && cc <= 101); }
 inline ControllerLayout standardLayout() { ControllerLayout l; l.perRow = 6; for (auto& s : kStandardCCs) { ControllerLayout::Control c; c.param = s.param; c.cc[0] = s.cc; l.knobs.push_back(c); } return l; }
 
 // The profile for a device name, or -1. The longest match wins, so "Launchkey Mini" is not taken for a Launchkey.
@@ -117,25 +121,12 @@ inline std::vector<std::string> flInputs(const std::string& xml) {
     return found;
 }
 
-// Turns knob movements into values without jumps. After a preset change the knob stands somewhere else than the sound:
-// the value then moves in proportion, so both arrive at the end of the range together and go on in step.
+// Turns knob movements into values: a mapped knob sets its control at once, the way a knob in FL Studio does.
 class KnobPickup {
 public:
-    KnobPickup() { reset(); }
-    void reset() { for (float& l : last) l = -1; }
-    // `now` and the result are 0..1. False: nothing to change yet.
-    bool turn(int cc, float now, int param, float value, float& out) {
-        const float was = last[cc & 127]; last[cc & 127] = now;
-        if (kParams[param].kind == Kind::Choice) { out = now; return true; }
-        if (was < 0) { out = now; return std::fabs(now - value) < .02f; } // the first message only shows where the knob stands
-        if (std::fabs(was - value) < .012f) out = now;
-        else if (now > was) out = was >= 1 ? 1 : value + (1 - value) * (now - was) / (1 - was);
-        else if (now < was) out = value * now / was;
-        else return false;
-        return true;
-    }
-private:
-    float last[128];
+    void reset() {}
+    // `now` and the result are 0..1. False: nothing to change.
+    bool turn(int, float now, int, float value, float& out) { out = now; return now != value; }
 };
 
 } // namespace engine

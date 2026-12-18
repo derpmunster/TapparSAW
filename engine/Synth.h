@@ -49,15 +49,16 @@ public:
         if (asleep()) fx.settle();
         const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]);
         if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); if (norm[LSync] > 0) lfoPos = 0; } // silent: jump straight to the new patch
-        if (norm[MMode] < .75f || quiet) bank.trigger(); // a loop keeps rolling under legato chords
         ++counter; target[i] = in;
         int prev = -1; const float lock = norm[UPhase]; if (quiet) { for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; } fresh = true; }
         if (mode) for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked && (prev < 0 || voices[k].age > voices[prev].age)) prev = k;
+        if (prev >= 0 && !voices[prev].releasing() && chords()) { voices[i].wait(counter); lastPitch = in.pitchCents; return; } // joins the running pattern; settle() sorts out the rest
+        if (norm[MMode] < .75f || quiet) bank.trigger(); // a loop keeps rolling under legato chords
         if (prev >= 0) {
             voices[i].takeOver(voices[prev], in, counter, mode == 1, lock); carry(i, prev);
-            for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked) { if (voices[k].releasing()) voices[k].active = false; else voices[k].parked = true; }
+            for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked) { if (voices[k].releasing() || voices[k].orphan) voices[k].active = false; else voices[k].parked = true; }
         } else { voices[i].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock); voices[i].age = counter; }
-        lastPitch = in.pitchCents; haveLast = true;
+        own(i); lastPitch = in.pitchCents; haveLast = true;
     }
     int oldest() const { // prefers notes that are already fading
         int best = 0; uint64_t score = ~0ull;
@@ -66,10 +67,14 @@ public:
     }
     void noteOff(int i) {
         if (!voices[i].active) return;
-        if (voices[i].parked) { voices[i].active = false; return; }
+        if (voices[i].parked) { voices[i].active = false; alone(); return; }
+        if (chords() && waiting(i)) { voices[i].orphan = true; return; }
         if (!giveBack(i)) voices[i].release();
     }
-    void kill(int i) { if (voices[i].active && !voices[i].parked && !voices[i].releasing()) giveBack(i); voices[i].active = false; }
+    void kill(int i) {
+        if (voices[i].active && !voices[i].parked && !voices[i].releasing()) { if (chords() || voices[i].orphan) handOver(i); else giveBack(i); }
+        voices[i].active = false; alone();
+    }
     bool active(int i) const { return voices[i].active; }
     bool anyActive() const { for (auto& v : voices) if (v.active) return true; return false; }
     void setInput(int i, const VoiceInput& in) { target[i] = in; }
@@ -90,14 +95,61 @@ private:
     bool giveBack(int i) {
         int under = -1; for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && voices[k].parked && (under < 0 || voices[k].age > voices[under].age)) under = k;
         if (under < 0) return false;
-        voices[under].takeOver(voices[i], target[under], ++counter, (int)toReal(VMode, norm[VMode]) == 1, norm[UPhase]); carry(under, i);
+        voices[under].takeOver(voices[i], target[under], ++counter, (int)toReal(VMode, norm[VMode]) == 1, norm[UPhase]); carry(under, i); own(under);
         lastPitch = target[under].pitchCents; voices[i].active = false; return true;
     }
     void carry(int to, int was) { from[to] = target[to]; from[to].gainL = from[was].gainL; from[to].gainR = from[was].gainR; seen[to] = voices[to].age; }
 
+    // ---- Mono and Legato while the sequencer runs: one note sounds, and its pattern takes turns through every held key.
+    // The other keys wait as parked voices. A pattern keeps going as long as one key carries over to the next chord.
+    bool chords() const { return (int)toReal(VMode, norm[VMode]) != 0 && norm[SeqOn] > .5f && (int)toReal(SeqKeys, norm[SeqKeys]) != kLastKey; }
+    void own(int i) { voices[i].key = i; voices[i].keyAge = voices[i].age; voices[i].switched = false; }
+    bool waiting(int but) const { for (int k = 0; k < kVoices; ++k) if (k != but && voices[k].active && voices[k].parked) return true; return false; }
+    void alone() { for (int i = 0; i < kVoices; ++i) if (voices[i].active && voices[i].orphan && !waiting(i)) voices[i].release(); } // the last key has gone
+    // The key under the sound was let go: another held key takes the sound over.
+    int handOver(int h) {
+        int to = -1; bool kept = false; const int order = (int)toReal(SeqKeys, norm[SeqKeys]);
+        for (int k = 0; k < kVoices; ++k) if (k != h && voices[k].active && voices[k].parked) {
+            const bool old = voices[k].age <= rendered; if (kept && !old) continue;
+            const float d = to < 0 ? 0 : target[k].pitchCents - target[to].pitchCents; const bool first = order == 1 ? d > 0 : order >= 3 ? voices[k].age < voices[to < 0 ? k : to].age : d < 0;
+            if (to < 0 || (old && !kept) || first) to = k;
+            kept |= old;
+        }
+        if (to < 0) return -1;
+        const uint32_t age = voices[to].age;
+        if (kept) { voices[to] = voices[h]; voices[to].age = age; voices[to].parked = voices[to].orphan = false; from[to] = from[h]; seen[to] = age; } // the pattern never notices
+        else { // every key is new, so this is the next note of a line, not the same chord
+            voices[to].takeOver(voices[h], target[to], age, (int)toReal(VMode, norm[VMode]) == 1, norm[UPhase]); carry(to, h); own(to);
+            if (norm[MMode] < .75f) bank.trigger();
+        }
+        voices[h].active = false; return to;
+    }
+    // Before each block: who sounds, and which keys are held.
+    void settle() {
+        down.n = 0; host = -1; int sounding = 0;
+        for (int i = 0; i < kVoices; ++i) if (voices[i].active && !voices[i].parked) { ++sounding; if (host < 0 || voices[i].age > voices[host].age) host = i; }
+        if (host < 0) return;
+        for (int i = 0; i < kVoices; ++i) if (i != host && voices[i].active && voices[i].orphan) voices[i].release(); // left over from Poly
+        if (voices[host].orphan) { const int to = handOver(host); if (to < 0) voices[host].release(); else host = to; }
+        if (voices[host].releasing()) return;
+        if (!chords()) { // also right after the sequencer or this feature was switched off
+            int top = host; if ((int)toReal(VMode, norm[VMode]) != 0) for (int k = 0; k < kVoices; ++k) if (voices[k].active && voices[k].parked && voices[k].age > voices[top].age) top = k;
+            if (top != host) { const uint32_t age = voices[top].age; voices[top].takeOver(voices[host], target[top], age, false, 0); carry(top, host); own(top); voices[host].wait(voices[host].age); host = top; }
+            else if (voices[host].key != host) { const float g[2] = {from[host].gainL, from[host].gainR}; from[host] = target[host]; from[host].gainL = g[0]; from[host].gainR = g[1]; own(host); }
+            return;
+        }
+        if (sounding > 1) return;
+        for (int i = 0; i < kVoices; ++i) if (voices[i].active) { // lowest first
+            const HeldKeys::Key k{i, voices[i].age, target[i].pitchCents}; int j = down.n++;
+            for (; j > 0 && (down.k[j - 1].cents > k.cents || (down.k[j - 1].cents == k.cents && down.k[j - 1].age > k.age)); --j) down.k[j] = down.k[j - 1];
+            down.k[j] = k;
+        }
+    }
+
     static constexpr int kBlock = 512, kSteps = kBlock / kStep;
 
     void block(float* L, float* R, int n, int remaining) {
+        settle(); rendered = counter;
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
         for (int o = 0; o < kOscs; ++o) if (at[o]) { pool[o][0] = pool[o][at[o]]; patch.stack[o] = &pool[o][0]; at[o] = 0; }
@@ -143,9 +195,13 @@ private:
             for (int q = 0; q < count; ++q) if (voices[list[first + q]].active) on[k++] = q;
             if (!k) break;
             for (int j = 0; j < k; ++j) {
-                const int i = list[first + on[j]]; VoiceInput& a = now[on[j]]; const VoiceInput& to = target[i];
+                const int i = list[first + on[j]]; VoiceInput& a = now[on[j]]; Voice& v = voices[i]; const bool many = i == host && down.n > 1; float g = t;
+                v.advance(m, steps[s], i == host && down.n ? &down : nullptr);
+                if (v.switched) { const VoiceInput& k = target[v.key]; v.shifted(a.pitchCents - k.pitchCents); a.pitchCents = k.pitchCents; a.modX = k.modX; a.modY = k.modY; a.velocity = k.velocity; }
+                const VoiceInput& to = v.key == i || (voices[v.key].active && voices[v.key].parked && voices[v.key].age == v.keyAge) ? target[v.key] : a; // a key let go mid-step keeps its pitch until the next one
+                if (many) g = std::max(t, .35f); // each step has its own key's loudness from the start
                 a.pitchCents += (to.pitchCents - a.pitchCents) * t; a.modX += (to.modX - a.modX) * t; a.modY += (to.modY - a.modY) * t;
-                a.gainL += (to.gainL - a.gainL) * t; a.gainR += (to.gainR - a.gainR) * t;
+                a.gainL += (to.gainL - a.gainL) * g; a.gainR += (to.gainR - a.gainR) * g;
                 voices[i].begin(w[j], m, a, steps[s]); if (voices[i].struck) struck[s].store(true, std::memory_order_relaxed);
             }
             Voice& v0 = voices[list[first + on[0]]]; Voice* v1 = k > 1 ? &voices[list[first + on[1]]] : nullptr;
@@ -214,7 +270,7 @@ private:
     bool multicore = false;
     struct alignas(64) Input : VoiceInput { Input& operator=(const VoiceInput& v) { VoiceInput::operator=(v); return *this; } };
     Input from[kVoices], target[kVoices];
-    uint32_t seen[kVoices] = {}; alignas(64) uint32_t counter = 0;
+    uint32_t seen[kVoices] = {}; alignas(64) uint32_t counter = 0; uint32_t rendered = 0; HeldKeys down; int host = -1;
     Effects fx;
     MorphBank bank;
     std::atomic<bool> struck[kSteps] = {};

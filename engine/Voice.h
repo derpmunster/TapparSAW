@@ -127,11 +127,16 @@ private:
     float z[4][2] = {}, last[2] = {};
 };
 
+// Every key held in Mono or Legato while the sequencer runs, lowest first. The pattern takes its notes from all of them.
+struct HeldKeys { struct Key { int slot; uint32_t age; float cents; }; int n = 0; Key k[48]; };
+
 class alignas(128) Voice { // own cache lines, so cores rendering neighbouring voices do not slow each other
 public:
     bool active = false;
     uint32_t age = 0;
     bool struck = false; // the sequencer started a note in this control step
+    int key = 0; uint32_t keyAge = 0; bool switched = false; // the held key this note follows: its own, unless a pattern runs through a chord
+    bool orphan = false; // its own key was let go, but the pattern goes on with the others
 
     void start(const VoiceInput& in, uint32_t seed, float glideFromCents, float lock) {
         rng.s = seed * 2654435761u | 1;
@@ -140,7 +145,7 @@ public:
         for (float& d : drift) d = rng.bi();
         subPhase = 0; cur = in; glide = glideFromCents - in.pitchCents;
         amp.start(); env.start(); filter.reset();
-        hpL = hpR = hp2L = hp2R = 0; active = true; first = true; parked = false;
+        hpL = hpR = hp2L = hp2R = 0; active = true; first = true; parked = orphan = switched = false; turning = false; known = 0;
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false;
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
@@ -149,14 +154,20 @@ public:
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
         const float from = o.pitchNow(); const bool wasReleased = o.released, dead = o.amp.v < 1e-3f; const float g[2] = {o.cur.gainL, o.cur.gainR};
-        *this = o; age = newAge; released = false; parked = false; active = true;
+        *this = o; age = newAge; released = false; parked = orphan = switched = false; active = true; turning = false; known = 0;
         cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = from - in.pitchCents; if (dead) first = true;
         if (restart || wasReleased) { amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; if (lock > 0) scatter(lock); }
     }
     bool parked = false; // still held by the player, silent because a newer note has taken over
-    void release() { released = true; amp.stage = env.stage = 2; }
+    void wait(uint32_t newAge) { active = parked = true; released = orphan = false; age = newAge; } // held, for the pattern to use
+    void release() { released = true; orphan = false; amp.stage = env.stage = 2; }
     bool releasing() const { return released; }
     float pitchNow() const { return cur.pitchCents + glide; }
+
+    // Moves the pattern on by n samples. Call before begin(). `held` is null when only this note's own key counts.
+    void advance(int n, const Patch& p, const HeldKeys* held) { struck = false; if (!released) sequence(n, p, held); }
+    // The followed key changed: keeps the pitch where it was, so slides and glides start from there.
+    void shifted(float cents) { (seqAt == 0 ? glide : seqCents) += cents; switched = false; }
 
     // One control step of at most kStep stereo samples, in three stages so notes can share the filter.
     struct Work { alignas(16) float l[kStep], r[kStep]; Filter::Coef c; };
@@ -170,8 +181,6 @@ public:
         // pitch
         if (v[Glide] > .5f) glide *= std::exp(-3.f * dt / (v[Glide] * .001f)); else glide = 0;
         for (float& d : drift) { d += (rng.bi() * 1.2f - d) * std::min(1.f, dt * 1.5f); }
-        struck = false;
-        if (!released) sequence(n, p);
         if (struck && v[UPhase] > 0) scatter(v[UPhase]);
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
         const float base = in.pitchCents + glide + seqCents + 100 * v[PEnv] * env.v + p.bendCents + p.lfo * (v[LPitch] + p.vibratoCents);
@@ -239,7 +248,7 @@ public:
 private:
     // The pattern runs inside each held note, starting when the note starts, so chords play it
     // together and slides from the host still work on top.
-    void sequence(int n, const Patch& p) {
+    void sequence(int n, const Patch& p, const HeldKeys* held) {
         if (p.v[SeqOn] < .5f) {
             if (seqPlaying) { seqPlaying = false; seqTarget = 0; sliding = false; seqVel = accent = 1; if (amp.stage == 2) amp.stage = env.stage = 0; }
             return;
@@ -256,11 +265,50 @@ private:
             const bool tied = s.on && s.slide && seqAt >= 0 && amp.stage != 2;
             seqAt = at;
             if (s.on) {
-                seqTarget = 100.f * s.semi; sliding = tied; seqVel = .25f + .9375f * s.vel; accent = 1 + (s.vel - .8f) * 2;
+                seqTarget = held ? pick(*held, p, at % len, len) : 100.f * s.semi; sliding = tied; seqVel = .25f + .9375f * s.vel; accent = 1 + (s.vel - .8f) * 2;
                 if (!tied) { amp.stage = env.stage = 0; struck = true; }
             } else amp.stage = env.stage = 2;
+        } else if (held && at == 0 && s.on && (int)p.v[SeqKeys] < 3 && held->n > 1 && newest(*held) > known && seqPos < .03 * p.bpm / 60 * perBeat[(int)p.v[SeqRate]]) {
+            turning = false; sliding = false; seqTarget = pick(*held, p, 0, len); // fingers never land together: the chord's first note settles within 30 ms
         } else if (s.on && !(next.on && next.slide) && frac > length * p.v[SeqGate] * .01) amp.stage = env.stage = 2;
         seqPos += n * p.bpm / 60 * perBeat[(int)p.v[SeqRate]] / p.sr;
+    }
+    static uint32_t newest(const HeldKeys& h) { uint32_t a = 0; for (int i = 0; i < h.n; ++i) a = std::max(a, h.k[i].age); return a; }
+    void follow(const HeldKeys::Key& k) { if (key != k.slot || keyAge != k.age) { key = k.slot; keyAge = k.age; switched = true; } }
+    // Chooses the held key for step i and returns the distance to play from it, in cents.
+    // Steps at 0 or whole octaves take turns through the keys. Steps with a pitch of their own count from the
+    // lowest key and land on the chord's nearest note, so the pattern keeps its shape in any harmony.
+    float pick(const HeldKeys& h, const Patch& p, int i, int len) {
+        const float own = 100.f * p.seq[i].semi; const uint32_t last = known; known = newest(h);
+        if (h.n == 1) { follow(h.k[0]); turning = true; turn = h.k[0]; return own; }
+        const bool fit = p.v[SeqFit] > .5f;
+        if (fit && p.seq[i].semi % 12) {
+            bool chord = false; for (int j = 1; j < h.n; ++j) { const float d = (h.k[j].cents - h.k[0].cents) / 1200; chord |= (std::fabs(d - std::round(d)) > .025f); }
+            known = last; if (!chord) { follow(h.k[0]); return own; } // one note in several octaves: nothing to fit to
+            const float want = h.k[0].cents + own; float best = 1e9f, at = 0; int who = 0;
+            for (int j = 0; j < h.n; ++j) for (int up = -1; up <= 1; ++up) {
+                const float octaves = 1200 * (std::round((want - h.k[j].cents) / 1200) + up), off = h.k[j].cents + octaves - want, size = std::fabs(off);
+                if (size < best - 1 || (size < best + 1 && off * own > 0)) { best = size; at = octaves; who = j; } // in a draw, the one further along
+            }
+            follow(h.k[who]); return at;
+        }
+        if (i == 0) { // each pass starts with the same key, as long as the pattern has a turn for every key
+            int turns = 0; for (int j = 0; j < len; ++j) turns += p.seq[j].on && !(fit && p.seq[j].semi % 12); if (turns >= h.n && p.v[SeqKeys] < 4) turning = false;
+        }
+        int at = -1, n = h.n, fresh = 0, who = 0; for (int j = 0; j < n; ++j) { if (turning && h.k[j].age == turn.age) at = j; if (h.k[j].age > last) { ++fresh; who = j; } }
+        auto above = [&] { if (at >= 0) return at + 1; int j = 0; while (j < n && h.k[j].cents <= turn.cents) ++j; return j; }; // n when there is none
+        auto below = [&] { if (at >= 0) return at - 1; int j = n - 1; while (j >= 0 && h.k[j].cents >= turn.cents) --j; return j; }; // -1 when there is none
+        int next = 0; const int order = (int)p.v[SeqKeys];
+        if (n == 2 && fresh == 1 && last) next = who; // a line played with overlapping keys: the new one takes the next step
+        else if (order == 1) { next = turning ? below() : n - 1; if (next < 0) next = n - 1; }
+        else if (order == 2) {
+            if (!turning) way = 1; else if (way > 0) { next = above(); if (next >= n) { way = -1; next = std::max(0, below()); } } else { next = below(); if (next < 0) { way = 1; next = std::min(n - 1, above()); } }
+        } else if (order == 3) {
+            int oldest = 0; next = -1; for (int j = 0; j < n; ++j) { if (h.k[j].age < h.k[oldest].age) oldest = j; if (turning && h.k[j].age > turn.age && (next < 0 || h.k[j].age < h.k[next].age)) next = j; }
+            if (next < 0) next = oldest;
+        } else if (order == 4) { next = std::min(n - 1, (int)((.5f + .5f * more.bi()) * n)); if (turning && next == at) next = (next + 1) % n; }
+        else { next = turning ? above() : 0; if (next >= n) next = 0; }
+        turning = true; turn = h.k[next]; follow(h.k[next]); return own;
     }
     static double freq(float cents) { return 440.0 * std::exp2((cents - 6900) / 1200.0); }
     static void step(double& p, double inc) { p += inc; if (p >= 1) p -= 1; }
@@ -319,6 +367,7 @@ private:
     float hpL = 0, hpR = 0, hp2L = 0, hp2R = 0;
     bool first = true, released = false, sliding = false, seqPlaying = false;
     double seqPos = 0; long seqAt = -1; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
+    HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met
     Adsr amp, env;
     Filter filter;
     VoiceInput cur;

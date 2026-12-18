@@ -31,6 +31,7 @@ enum Param {
     O1Voices, O1Shape, O1Stack, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, UPhase, UDrift, UFollow, // 1.2
     CPush, CMix, CLow, CHigh, CKnee, COut, C1Thr, C1Ratio, C1Att, C1Rel, C1Up, C1Gain, C2Thr, C2Ratio, C2Att, C2Rel, C2Up, C2Gain, C3Thr, C3Ratio, C3Att, C3Rel, C3Up, C3Gain,
     O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O1Sep, O2Sep, O3Sep, O1Pan, O2Pan, O3Pan, // 1.3
+    SeqKeys, SeqFit, // 1.4
     NumParams
 };
 
@@ -59,6 +60,8 @@ inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
 inline const char* const kModes[] = {"Poly", "Mono", "Legato"};
 inline const char* const kSync[] = {"Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4 D", "1/4", "1/4 T", "1/8", "1/8 T", "1/16"};
 inline const double kSyncBeats[] = {0, 16, 8, 4, 2, 1.5, 1, 2 / 3., .5, 1 / 3., .25};
+inline const char* const kKeyOrders[] = {"Up", "Down", "Up + down", "As played", "Random", "Last key"};
+constexpr int kLastKey = 5; // only the newest key counts
 inline const char* const kRates[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
 
 inline const ParamInfo kParams[NumParams] = {
@@ -187,6 +190,8 @@ inline const ParamInfo kParams[NumParams] = {
     {"Osc 1 Pan", "Pan", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Osc 2 Pan", "Pan", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Osc 3 Pan", "Pan", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Sequencer Keys", "Keys", Kind::Choice, 0, 5, 0, "", kKeyOrders},
+    {"Sequencer Fit Chord", "Fit chord", Kind::Choice, 0, 1, 1, "", kOffOn},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.

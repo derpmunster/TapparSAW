@@ -26,7 +26,7 @@ int Panel::height() { return (int)std::lround(H * scale()); }
 
 #include "Skins.h"
 
-static std::wstring wide(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
+static std::wstring wideText(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
     std::wstring r; const auto* p = (const unsigned char*)s;
     while (*p) {
         uint32_t c = *p++; int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0; if (more) c &= 0x3F >> more;
@@ -220,7 +220,7 @@ private:
         return popup(m, b) - 1;
     }
     void choose(int c) {
-        const int p = ctls[c].p; std::vector<std::wstring> v; for (int i = 0; i <= (int)kParams[p].hi; ++i) v.push_back(wide(kParams[p].choices[i]));
+        const int p = ctls[c].p; std::vector<std::wstring> v; for (int i = 0; i <= (int)kParams[p].hi; ++i) v.push_back(wideText(kParams[p].choices[i]));
         const int r = menuAt(selectBox(ctls[c]), v, (int)toReal(p, ins.synth.get(p)));
         if (r >= 0) once(p, toNorm(p, (float)r));
     }
@@ -235,16 +235,16 @@ private:
     void presetMenu() { // category > sounds, then sequences
         const int now = presetIndex(); std::vector<MenuItem> root{{1, L"Init", now == 0 && !std::strcmp(ins.name, "Init")}, MenuItem::line()};
         for (int c = 0; c < 5; ++c) {
-            MenuItem cat{0, wide(kCategories[c]), now && kPresets[now].category == c};
+            MenuItem cat{0, wideText(kCategories[c]), now && kPresets[now].category == c};
             for (int seq = 0; seq < 2; ++seq) {
                 MenuItem sub{0, seq ? L"Sequences" : L"Sounds"};
-                for (int i = 1; i < kNumPresets; ++i) if (kPresets[i].category == c && kPresets[i].sequence == (seq == 1)) { MenuItem it{i + 1, wide(kPresets[i].name), i == now}; it.newColumn = !sub.sub.empty() && sub.sub.size() % 20 == 0; sub.checked |= i == now; sub.sub.push_back(it); }
+                for (int i = 1; i < kNumPresets; ++i) if (kPresets[i].category == c && kPresets[i].sequence == (seq == 1)) { MenuItem it{i + 1, wideText(kPresets[i].name), i == now}; it.newColumn = !sub.sub.empty() && sub.sub.size() % 20 == 0; sub.checked |= i == now; sub.sub.push_back(it); }
                 cat.sub.push_back(sub);
             }
             root.push_back(cat);
         }
         const auto own = ownPresets(); MenuItem mine{0, L"My presets"}; // the user's files
-        for (size_t i = 0; i < own.size(); ++i) { const std::string n = stem(own[i], 200); MenuItem it{2000 + (int)i, wide(n.c_str()), !now && n == ins.name}; it.newColumn = i && i % 25 == 0; mine.sub.push_back(it); }
+        for (size_t i = 0; i < own.size(); ++i) { const std::string n = stem(own[i], 200); MenuItem it{2000 + (int)i, wideText(n.c_str()), !now && n == ins.name}; it.newColumn = i && i % 25 == 0; mine.sub.push_back(it); }
         if (own.empty()) { MenuItem none{0, L"Use Save to add one"}; none.grayed = true; mine.sub.push_back(none); }
         root.push_back(MenuItem::line()); root.push_back(mine);
         const int r = popup(root, btn[BName]); if (r >= 2000 && (size_t)(r - 2000) < own.size()) openPreset(own[r - 2000]); else if (r > 0 && r <= kNumPresets) preset(r - 1);
@@ -320,7 +320,7 @@ private:
     void typeValue(float x, float y) {
         const int c = buttonAt(x, y) >= 0 ? -1 : ctlAt(x, y); if (c < 0 || ctls[c].t == Select) return;
         endTyping(false); typing = ctls[c].p; isTyping = true; char t[64]; formatValue(typing, ins.synth.get(typing), t, sizeof t); const Box& b = ctls[c].b;
-        win->typeStart(wide(t), px(b.x + b.w / 2 - 36), px(b.y + b.h - 22), px(72), px(22));
+        win->typeStart(wideText(t), px(b.x + b.w / 2 - 36), px(b.y + b.h - 22), px(72), px(22));
     }
     void endTyping(bool keep) {
         if (!isTyping) return;
@@ -331,7 +331,7 @@ private:
         static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSeq, L"Open the 16-step sequencer"}, {BMorph, L"Colour the sound with the tone of a recording"}, {BSettings, L"Window size, multicore, hints and more"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
         const int h = drag >= 0 ? drag : hover;
         if (h >= 1000) { for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }
-        if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); return wide(kParams[p].id) + L": " + wide(v) + L".  " + kHints[p]; }
+        if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); return wideText(kParams[p].id) + L": " + wideText(v) + L".  " + kHints[p]; }
         return 
 #ifdef __APPLE__
             L"Drag to change. Shift for fine, double-click to reset, Command+click to type a value, right-click to automate.";
@@ -382,7 +382,7 @@ private:
     }
     void imprintMenu() {
         std::vector<std::wstring> v; int now = -1; const std::string cur = ins.synth.imprint.get().name;
-        for (int i = 0; i < kNumBuiltIns; ++i) { v.push_back(wide(kBuiltIns[i].name)); if (cur == kBuiltIns[i].name) now = i; }
+        for (int i = 0; i < kNumBuiltIns; ++i) { v.push_back(wideText(kBuiltIns[i].name)); if (cur == kBuiltIns[i].name) now = i; }
         const int r = menuAt(btn[BLibrary], v, now); if (r >= 0) useImprint(builtInImprint(r));
     }
     void browse() {
@@ -417,7 +417,7 @@ private:
         for (int i = 0; i < 3; ++i) button(g, BMOff + i, names[i], mode == i);
         text(g, mode == 1 ? L"Every note plays the recording's tone once" : mode == 2 ? L"The recording's tone drifts back and forth" : L"Presses the changing tone of a recording onto the synth", {btn[BMLoop].x + 92, btn[BMOff].y, 420, 28}, 14, skin().soft, StringAlignmentNear);
         const Imprint im = ins.synth.imprint.get();
-        button(g, BLibrary, wide(im.name).c_str()); button(g, BLoad, L"Load file"); button(g, BRecord, mic ? L"Stop" : L"Record", mic != nullptr);
+        button(g, BLibrary, wideText(im.name).c_str()); button(g, BLoad, L"Load file"); button(g, BRecord, mic ? L"Stop" : L"Record", mic != nullptr);
         SolidBrush bk(skin().well); g.FillRectangle(&bk, map.x, map.y, map.w, map.h);
         if (mic) {
             const size_t at = mic->recorded(), all = 44100 * 12; const float sec = at / 44100.f; SolidBrush on(skin().accent);
@@ -603,13 +603,13 @@ private:
     void selector(Graphics& g, const Ctl& c, bool hot) {
         char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); const bool narrow = b.w < 70;
         SolidBrush f(hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-        text(g, wide(t), narrow ? b : Box{b.x + 9, b.y, b.w - 24, b.h}, 13, skin().text, narrow ? StringAlignmentCenter : StringAlignmentNear);
+        text(g, wideText(t), narrow ? b : Box{b.x + 9, b.y, b.w - 24, b.h}, 13, skin().text, narrow ? StringAlignmentCenter : StringAlignmentNear);
         if (!narrow) { PointF v[3] = {PointF(b.x + b.w - 15, b.y + 10), PointF(b.x + b.w - 7, b.y + 10), PointF(b.x + b.w - 11, b.y + 15)}; SolidBrush ob(skin().accent); g.FillPolygon(&ob, v, 3); }
     }
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b;
         char t[40]; formatValue(c.p, v, t, sizeof t);
-        const std::wstring label = c.p == LRate && shown[LSync] > 0 ? L"Synced" : hot && c.t != Select ? wide(t) : wide(kParams[c.p].label); const Color lc = hot ? skin().text : skin().soft;
+        const std::wstring label = c.p == LRate && shown[LSync] > 0 ? L"Synced" : hot && c.t != Select ? wideText(t) : wideText(kParams[c.p].label); const Color lc = hot ? skin().text : skin().soft;
         const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == PEnv || c.p == MShift;
         if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x - 7, b.y + b.h - 20, b.w + 14, 18}, c.p == BassMono ? 12.f : 13.f, lc); }
         else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 50, 42, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, 15, lc); }
@@ -665,11 +665,11 @@ private:
 #endif
             for (auto& s : secs) { // title with a lamp-coloured tooth in front
                 const bool lit = s.lamp < 0 || shown[s.lamp] > 0; SolidBrush b(lit ? skin().accent : skin().off); PointF v[3] = {PointF(s.b.x + 9, s.b.y + 10), PointF(s.b.x + 18, s.b.y + 10), PointF(s.b.x + 16, s.b.y + 21)}; g.FillPolygon(&b, v, 3);
-                text(g, wide(s.title), {s.b.x + 24, s.b.y + 5, s.b.w - 30, 20}, 15, lit ? skin().text : skin().soft, StringAlignmentNear, FontStyleBold);
+                text(g, wideText(s.title), {s.b.x + 24, s.b.y + 5, s.b.w - 30, 20}, 15, lit ? skin().text : skin().soft, StringAlignmentNear, FontStyleBold);
             }
             for (int o = 0; o < 2; ++o) { const Box& b = waveBox[o]; curve(g, builtIn(ins.synth, o), {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); text(g, L"Edit wave", {b.x + b.w - 70, b.y - 21, 70, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
             for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == VMain) control(g, (int)i);
-            button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wide(ins.name); if (n) t = wide(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, t.c_str()); }
+            button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wideText(ins.name); if (n) t = wideText(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, t.c_str()); }
             button(g, BSeq, shown[SeqOn] > .5f ? L"Sequencer on" : L"Sequencer", shown[SeqOn] > .5f); button(g, BMorph, shown[MMode] > .25f ? L"Morph on" : L"Morph", shown[MMode] > .25f);
             button(g, BSave, L"Save"); button(g, BUndoAll, L"Undo", false, !past.empty()); button(g, BRedo, L"Redo", false, !future.empty()); button(g, BSettings, L"Settings");
             for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, orange once it works

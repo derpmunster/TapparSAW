@@ -1,0 +1,60 @@
+# TapparSAW 1.4: where it stands and how to finish it
+
+Written 18 December 2026, 12:00 Helsinki time, when the work moved from a long chat into the TapparSAW project. The last finished version is **1.3** (commit `245b08d`). Everything after it on `main` is 1.4, unfinished: engine and window are complete, the presets are being reworked, then come tests, guide, version number, builds and the package.
+
+## What the owner asked for in 1.4
+In their words where it matters:
+1. "The presets need a bit of work still, many of them have too many rough edges to be mix ready. Also, in general generating a useful sound is still quite difficult"
+2. "The morph feature is especially hard to make useful"
+3. "users should be able to configure the ranges for the tri-band compressor"
+4. "let's add eq as an effect as well, and move the effects to a new tab with more room for controls"
+5. "the main tabs can be "Synth" "Sequencer" "morph" and "FX""
+6. "once all features are added and modified, let's rework the presets once again, with emphasis for ready to mix sounds that sound pleasant but have character and are unique. under synth we want a lot more supersaw heavy sounds, as well as for pads and bass, lets add 20 more supersaw sounding presets to those" (read as 20 each in Synth, Pad and Bass: 60)
+7. Earlier for 1.4: chords drive mono sequences; MIDI controller profiles incl. Roland/Cakewalk A-PRO in a drop-down, FL's own controller by default; velocity to cutoff; envelope times 0 to 60 s; save/load waves, Super Saw wave and Invert on all three oscillators; more distortion types; chorus types after classic synths, not named exactly after them; free delay time, delay feedback filters with cutoff and reso, stereo/mono/ping-pong; reverb "Air" (more air, less low end in the reverb); compressor presets; phaser pan; filter LFO choice and LFO 2 and 3; more Morph presets, more granular and natural, "almost like physical modeling is the target".
+
+They are often away: decide alone, ask nothing that can wait, finish, then send one short summary with the Windows zip. They answer "Tool loaded." sometimes: that is not a request.
+
+## Done (all on `main`)
+- Engine: cleaner oscillators (4-point BLEP), sliding filter coefficients, even note starts, new reverb, 12 dB low cut, clean limiter, Morph rebuilt (one slider from synth to instrument, 33 built-in instruments, bodies that ring), EQ, shape knobs, wider compressor splits, sound maker (`engine/Maker.h`: new sound, vary, polish, turn a recording into a sound).
+- Window: four tabs, strip under every tab (NEW SOUND, SHAPE, OUT), FX page with draggable tiles, EQ curve with spectrum, compressor with draggable borders, Morph page with roles.
+- **Pitch envelope** (new today): it always lands on the note now. Before, the filter envelope's sustain kept the note out of tune while held (Hoover Classic a fifth, Speed Garage Warp 2.7 semitones). Projects from before 1.4 keep the old behaviour through `Synth::leaning`, saved as bit 1 of the flags in the state.
+- Presets: 60 super saws (`tools/presets_14_saws.py`), 95 Morph presets on the rebuilt engine, 36 of them on the new instruments (`tools/presets_14_morph.py`), 144 alike, thin or dated sounds rewritten (`tools/presets_14_rework.py`, shorthand in `tools/recipes.py`), six new drawn waves, the whole library finished once by `tools/finish_14.py`. 480 presets + Init.
+
+## Next, in this order
+1. **Finish the presets.**
+   - Some rewritten sounds came out far too quiet: Sync Pluck −38 dB, Sync Style −32, Noise Tick −34, Afro Marimba −28, Tick Tock −28, House Organ, Club Organ, Percussive Organ, Dub Echoes, Psy Pulse (targets are `kLoudness` in `Maker.h`). Two causes: band-pass plucks whose envelope opens the filter away from the sound (use a State LP, less envelope), and **`polish()` ends on the wrong volume for several** (Sync Pluck was turned *down* to −3.7 dB, Club Organ to −8.1, Afro Marimba to −8.1, though they were too quiet and had peaks under 0.4). Find out why: it is the same function the shipped "New sound" button uses. `dev/bench/why.cpp` shows one preset with parts switched off.
+   - Other sounds with trouble left: Melodic Techno Veil, Dark Cinema, Bubble Bath, Muted Brass Morph, First Snow, Glitter Field, Thin Cutter, Metal Pluck, Muted Horn Solo. Metal Comb: lower `O2Level` to about .22.
+   - Pairs still too alike (`dev/bench/near.cpp`, 87 pairs under 5.5 dB, was 185): Distorted 808/Clean 808, Koto Bend/Silk Zither, Afro Marimba/Wood Block, Gritty Pulse/Velvet Hammer, Round House/Fretless Night, Trance Pluck/Square Pluck, Reed Section/Breathing Machine, Widescreen Low/Buzzing Hive.
+   - `finish_14.py` is **not** for running twice on the same row: its caps on reverb, release and attack would bite again. Run it with names, only for rows just written. To redo everything: take `engine/Presets.h` of `3f1ce98`, add the new waves, then run saws, morph, rework, finish.
+   - Then check with `dev/bench/rough.cpp` + `worst.py` (tuning, evenness, harshness, clicks; 1.3 is in `measured-1.3.csv`) and the engine test "every preset sounds, stays in range and fades out".
+2. **Window blemishes:** the controller list's text "Roland / Cakewalk A-300PRO, A-500PRO, A-800P…" runs under its arrow; "Edit" sits slightly lower than the OSC titles. The hint for the pitch envelope must say that it always lands on the note.
+3. **Tests:** write engine tests for the EQ (curve against measurement, transparent when flat), shape knobs (neutral at 0, effective), pitch envelope landing and `leaning` for old states, even note starts, reverb density, limiter, Morph level along the slider, sound maker and roles finite and levelled. Update `tests/MacPanelTest.mm` to the new layout (`tests/FakeHost.cpp` already is). Run all of them, all three skins.
+4. **Guide:** every new feature for Windows and Mac, new pictures, export to `docs/`.
+5. **README, CREDITS, version 1.4.0** (`CMakeLists.txt`, `vst3/Info.plist.in`, `vst3/TapparSAW_VST3.cpp`, README; About already says 1.4). CREDITS must say that short noise excerpts, partials and tone maps derived from CC0 recordings (VCSL and VSCO 2 CE by Versilian Studios) are included and list them all: `dev/recordings.txt`. `bowl` was fetched but is not used.
+6. **Push without `[skip ci]`**, wait for both real builds (`bash dev/ci.sh <run id>`), package `TapparSAW-1.4-Windows.zip` (FL Studio/TapparSAW/TapparSAW_x64.dll, VST3/TapparSAW.vst3/Contents/x86_64-win/TapparSAW.vst3, guide PDF, LICENSE, CREDITS.md), send it with a short summary.
+
+The summary must mention: reverb, limiter and oscillators are cleaner, so existing projects sound slightly different; Morph was rebuilt, so old Morph sounds change; chords or overlapping notes in mono sequences now play differently and "Last key" restores the old way; 1.3 automation of envelope times, distortion type, delay time and compressor splits maps differently; Key is pitch tracking, Velocity is how hard you play; note pan and cutoff need the FL version; A-PRO numbers come from its Live support script and can be taught; the Mac build is the GitHub Actions artifact `TapparSAW-macOS`; plugins are unsigned; presets were measured, not heard by ear.
+
+Open for the owner, not blocking: MIT licence or closed code; the Tappara club's permission for name and colours before a public release.
+
+## Building and testing on Linux
+`cmake -S . -B build` fetches both SDKs into `third_party/`. Real builds run on GitHub (MSVC, universal Mac). Here they are cross-compiled:
+```
+pip install ziglang --break-system-packages;  apt install wine xvfb imagemagick gnustep-devel   # names may differ
+bash dev/wintest.sh        # builds the FL and VST3 plugins into /tmp/b, runs both stand-in hosts and the validator under Wine
+bash dev/fltest.sh "0 1 2" # FL stand-in host in all skins, pictures /tmp/b/n<skin>_*.png
+bash dev/mactest.sh        # the Mac window through GNUstep
+bash dev/ci.sh <run id>    # waits for a GitHub build; id: gh api "repos/derpmunster/TapparSAW/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[0].id'
+```
+- `wintest.sh` expects `/tmp/val/*.o` and `/tmp/b/validator.exe`: the SDK's `public.sdk/samples/vst-hosting/validator` and hosting sources compiled with zig. `mactest.sh` expects the engine objects `Imprints/Bodies/AudioFile.cpp.o` in `/tmp/gs/`. `dev/pictures/pic.mm` made the guide pictures for the old layout.
+- Bench: `g++ -std=c++17 -O3 -march=native -w -I. dev/bench/<name>.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread`. `rough <lane> <lanes>` prints one CSV line per preset, `rep.py` percentiles, `near <dB> <lines>` pairs that sound alike, `mlev` Morph level along its slider, `mk` the sound maker, `b` CPU, `alias`, `zip`, `rev` engine quality.
+- Artifacts of GitHub builds cannot be downloaded from a cloud workspace, so the Windows zip is the cross-compiled build.
+- FL pitch is relative to C5 (`kC5 = 6000`). Do not name things `near` or `far` in code that meets Windows headers.
+
+## Measured so far
+Aliasing below 12 kHz −69…−81 dB (1.3: −47…−58). Same note eight times: spread about 0.5 dB (2.1). Eight notes cost 2.2 % of a core (1.9). Morph level within ±3 dB along the slider for all 33 instruments. Sound maker 100–560 ms per sound. FL stand-in host on the new layout, skin 0: 0 failed. Not yet run with the new code: VST3 host, validator, Mac window, skins 1 and 2, real builds.
+
+## The user's guide
+Online doc: https://claude.ai/artifact/F8DWBq2i3TLoTFJFtEtNR3 (private to the owner; read and edit it with the Claude Docs tools, starting with their guide `topic.index`). Pictures are uploaded as artifact assets. Export as A4 PDF to `docs/TapparSAW Users Guide.pdf`.
+
+To cover for 1.4: four tabs; New sound, Vary, Polish; Shape knobs; Morph slider, roles, 33 instruments, automatic setup, Strike, Grain, Body; EQ with spectrum; effect tiles (click for on/off, drag for order); compressor ranges; chords in sequences with Keys and Fit chord; LFO 2 and 3 and the filter LFO; Velocity against Key; envelopes 0 to 60 s; pitch envelope; waves: save, load, Super Saw, Invert; 12 distortions with Tone; chorus types; delay free time, filters, routing; reverb Air; phaser Pan; MIDI controllers (automatic, list, layout page, teaching, pick-up); note properties in VST hosts against FL.

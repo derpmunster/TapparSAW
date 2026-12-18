@@ -1,0 +1,34 @@
+didge1 | VCSL/Aerophones/Lip Aerophones/Didgeridoo/Didgeridoo1_BarkDown2_Main.wav | 44100,2,2.125442
+didge2 | VCSL/Aerophones/Lip Aerophones/Didgeridoo/Didgeridoo1_Phrase8_Main.wav | 44100,2,12.708254
+handwah | VCSL/Aerophones/Free Aerophones/Harmonica-Hohner-Special20-F/Sustains/HandVib/Hohner-Special20-F_HandVib_C4.wav | 44100,1,6.965057
+flexatone | VCSL/Idiophones/Struck Idiophones/Flexatone/flexatone_extralong.wav | 44100,2,12.490023
+mutetrumpet | VSCO-2-CE/Brass/Trumpet/harmonM-sus/Sum_SHTrumpet_harmonM-sus_A4_v3_rr1.wav | 44100,2,5.076576
+pipeorgan | VCSL/Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C4.wav | 44100,2,12.401746
+glass | VCSL/Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass2_F#4_Slow_1_Main.wav | 44100,2,15.678571
+gong | VCSL/Idiophones/Struck Idiophones/Gong 1/gong_fff.wav | 44100,2,27.339728
+mbira | VCSL/Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_C4_k19_vl2_rr1.wav | 48000,2,6.321021
+zither | VCSL/Chordophones/Zithers/Dan Tranh/Vibrato/C#3_vib_mf_1.wav | 44100,1,4.431429
+trombonefall | VSCO-2-CE/Brass/OldTrombone/Fall/Trombone_Fall_C#2_2.wav | 44100,2,0.953923
+balafon | VCSL/Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_C5_vl1_rr1_Mid.wav | 44100,2,0.830658
+sax | VCSL/Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato/BrettTenor_Vib_Main_C5_var2.wav | 48000,2,4.115583
+cellotrem | VSCO-2-CE/Strings/Cello Section/trem/trem_D2_v1_1.wav | 44100,2,6.942880
+siren | VCSL/Aerophones/Free Aerophones/Siren/Main_SirenWhistle-005.wav | 44100,2,2.087937
+piano | VCSL/Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C4_vl3_rr1.wav
+harp | VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_G3_mf1.wav
+harpsichord | VCSL/Chordophones/Zithers/Harpsichord, French/Sustains/Harpsi2_Normal_C4_rr1_Main.wav
+marimba | VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C4_med_01.wav
+vibes | VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v2_rr1_Main.wav
+glock | VCSL/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G5_01.wav
+tubular | VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_C4_ff_rr2.wav
+chime | VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_C4_r01_main.wav
+logdrum | VCSL/Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_v2_rr1_Sum.wav
+bowedvibes | VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_G3_rr1_Main.wav
+bowl | VCSL/Idiophones/Struck Idiophones/Hand Bells, Nepalese/HB_1.wav
+pizz | VSCO-2-CE/Strings/Cello Section/pizzT/pizzT_C3_v2_RR1.wav
+upright | VSCO-2-CE/Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v3_rr1.wav
+violins | VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav
+cellos | VSCO-2-CE/Strings/Cello Section/susvib/susvib_C3_v3_1.wav
+flute | VSCO-2-CE/Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav
+clarinet | VSCO-2-CE/Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v2_rr1_sum.wav
+horn | VSCO-2-CE/Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav
+trumpet | VSCO-2-CE/Brass/Trumpet/sus/Sum_SHTrumpet_sus_A#3_v3_rr1.wav

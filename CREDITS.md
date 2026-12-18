@@ -1,6 +1,6 @@
 # Credits
 
-The built-in Morph imprints are tone maps derived from CC0 (public domain) recordings by Versilian Studios and contributors:
+TapparSAW includes short noise excerpts, partials and tone maps derived from CC0 (public domain) recordings by Versilian Studios and contributors: the Versilian Community Sample Library (VCSL) and VSCO 2 Community Edition (VSCO 2 CE). They make up the 33 built-in Morph instruments. No recording is included whole. These are the recordings used:
 
 - VCSL/Aerophones/Lip Aerophones/Didgeridoo/Didgeridoo1_BarkDown2_Main.wav
 - VCSL/Aerophones/Lip Aerophones/Didgeridoo/Didgeridoo1_Phrase8_Main.wav
@@ -17,6 +17,24 @@ The built-in Morph imprints are tone maps derived from CC0 (public domain) recor
 - VCSL/Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato/BrettTenor_Vib_Main_C5_var2.wav
 - VSCO-2-CE/Strings/Cello Section/trem/trem_D2_v1_1.wav
 - VCSL/Aerophones/Free Aerophones/Siren/Main_SirenWhistle-005.wav
+- VCSL/Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C4_vl3_rr1.wav
+- VCSL/Chordophones/Composite Chordophones/Concert Harp/KSHarp_G3_mf1.wav
+- VCSL/Chordophones/Zithers/Harpsichord, French/Sustains/Harpsi2_Normal_C4_rr1_Main.wav
+- VCSL/Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C4_med_01.wav
+- VCSL/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v2_rr1_Main.wav
+- VCSL/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G5_01.wav
+- VCSL/Idiophones/Struck Idiophones/Tubular Bells 1/chimes_C4_ff_rr2.wav
+- VCSL/Idiophones/Struck Idiophones/Hand Chimes/sus_C4_r01_main.wav
+- VCSL/Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_v2_rr1_Sum.wav
+- VCSL/Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_G3_rr1_Main.wav
+- VSCO-2-CE/Strings/Cello Section/pizzT/pizzT_C3_v2_RR1.wav
+- VSCO-2-CE/Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v3_rr1.wav
+- VSCO-2-CE/Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav
+- VSCO-2-CE/Strings/Cello Section/susvib/susvib_C3_v3_1.wav
+- VSCO-2-CE/Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav
+- VSCO-2-CE/Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v2_rr1_sum.wav
+- VSCO-2-CE/Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav
+- VSCO-2-CE/Brass/Trumpet/sus/Sum_SHTrumpet_sus_A#3_v3_rr1.wav
 
 Sources: https://github.com/sgossner/VCSL and https://github.com/sgossner/VSCO-2-CE
 

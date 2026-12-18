@@ -2,19 +2,23 @@
 
 A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Studio plugin.
 
-- Super saw stacks on three oscillators, sub and noise
-- Drawable waveforms, with a harmonics editor
-- Eleven filters in four characters
-- Morph: presses the changing tone of a WAV, MP3 or recording onto the synth
+- Super saw stacks on all three oscillators, sub and noise
+- Four tabs: Synth, Sequencer, Morph and FX
+- New sound, Vary and Polish: a finished, levelled sound in one click, and eight Shape knobs
+- Drawable waveforms with a harmonics editor, saved and loaded as WAV
+- Eleven filters in four characters, with key tracking, velocity and a choice of LFO
+- Morph: one slider from the synth to 33 built-in instruments, or to your own WAV, MP3 or recording
 - Three oscillators with stereo separation and unison: 1 to 16 voices, four spacings, chord stacks, phase lock, voice drift
-- Six effects in any order, with a three-band compressor
-- Sequencer with patterns of 1 to 16 steps, 380 presets, your own presets, undo for everything
-- Mono, legato and poly modes, velocity, tempo-synced LFO, per-note expression in VST3
+- Seven effects in any order: twelve distortions, phaser, chorus types, delay with filters, reverb, an EQ with a live spectrum and a three-band compressor
+- Sequencer with patterns of 1 to 16 steps and chords in mono patterns, 480 presets, your own presets, undo for everything
+- Mono, legato and poly modes, three LFOs, envelopes up to 60 seconds, per-note expression in VST3
+- MIDI controllers found automatically, with a page that shows and teaches every knob
 - Classic, Dark and Light looks
-- Distortion, phaser, chorus, delay and reverb
 - Voices spread over several processor cores
 
-The FL Studio version adds slide notes, per-note pitch, and Mod X / Mod Y from the piano roll.
+The FL Studio version adds slide notes, and per-note pitch, pan, Mod X and Mod Y from the piano roll.
+
+The user's guide for Windows and Mac is `docs/TapparSAW Users Guide.pdf`.
 
 ## Layout
 
@@ -24,6 +28,8 @@ The FL Studio version adds slide notes, per-note pitch, and Mod X / Mod Y from t
 | `ui/` | The window: shared code plus a thin layer for each system |
 | `fl/`, `vst3/` | Thin wrappers for each format |
 | `tests/` | Engine measurements and small test hosts |
+| `tools/` | The scripts that made the presets and Morph instruments |
+| `dev/`, `docs/` | Working notes and build scripts, and the user's guide |
 
 ## Build
 

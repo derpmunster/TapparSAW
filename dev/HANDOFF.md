@@ -20,7 +20,14 @@ They are often away: decide alone, ask nothing that can wait, finish, then send 
 - **Pitch envelope** (new today): it always lands on the note now. Before, the filter envelope's sustain kept the note out of tune while held (Hoover Classic a fifth, Speed Garage Warp 2.7 semitones). Projects from before 1.4 keep the old behaviour through `Synth::leaning`, saved as bit 1 of the flags in the state.
 - Presets: 60 super saws (`tools/presets_14_saws.py`), 95 Morph presets on the rebuilt engine, 36 of them on the new instruments (`tools/presets_14_morph.py`), 144 alike, thin or dated sounds rewritten (`tools/presets_14_rework.py`, shorthand in `tools/recipes.py`), six new drawn waves, the whole library finished once by `tools/finish_14.py`. 480 presets + Init.
 
-## Next, in this order
+## Done on 18 December, in the project thread (branch `claude/project-thread-nd1dmq`)
+Steps 1 to 5 below are done; step 6 is the release push and the package.
+- Presets: `polish()` levelled wrong because the distortion kept its state over `flush()`/`setSampleRate` (Tube, Tape and Fold start with a curve integral that is not 0). Fixed in `Effects.h` (`dType = -1` in `flush`): this was also a real burst on the first note after FL Studio's transport stops. `polish()` now listens until two takes agree. Whole library re-levelled with `tools/finish_14.py --level`; 30 quiet, sharp or look-alike sounds reworked in `tools/presets_14_fix.py`. `--level` and `--polish` are safe to repeat; a plain run is not.
+- Window: blemishes fixed. The owner found 1.3 sluggish: the window now draws again only what changed (per-control looks, damage boxes, a DIB canvas on Windows); FakeHost checks it pixel-exact against a full redraw in all skins, on the FX page and at 125 %.
+- Tests: the 1.4 engine tests are in `tests/EngineTest.cpp`; `MacPanelTest.mm` follows the four tabs. All pass: engine, FL and VST3 stand-in hosts, validator 47/47, Mac window, skins 0 to 2.
+- Guide rewritten for 1.4 with ten new pictures (`dev/pictures/Shots.cpp`, at 150 % on a big Xvfb screen) and exported to `docs/`. README, CREDITS (33 recordings) and version 1.4.0 updated.
+
+## Next, in this order (as written at the handoff)
 1. **Finish the presets.**
    - Some rewritten sounds came out far too quiet: Sync Pluck −38 dB, Sync Style −32, Noise Tick −34, Afro Marimba −28, Tick Tock −28, House Organ, Club Organ, Percussive Organ, Dub Echoes, Psy Pulse (targets are `kLoudness` in `Maker.h`). Two causes: band-pass plucks whose envelope opens the filter away from the sound (use a State LP, less envelope), and **`polish()` ends on the wrong volume for several** (Sync Pluck was turned *down* to −3.7 dB, Club Organ to −8.1, Afro Marimba to −8.1, though they were too quiet and had peaks under 0.4). Find out why: it is the same function the shipped "New sound" button uses. `dev/bench/why.cpp` shows one preset with parts switched off.
    - Other sounds with trouble left: Melodic Techno Veil, Dark Cinema, Bubble Bath, Muted Brass Morph, First Snow, Glitter Field, Thin Cutter, Metal Pluck, Muted Horn Solo. Metal Comb: lower `O2Level` to about .22.
@@ -46,13 +53,13 @@ bash dev/fltest.sh "0 1 2" # FL stand-in host in all skins, pictures /tmp/b/n<sk
 bash dev/mactest.sh        # the Mac window through GNUstep
 bash dev/ci.sh <run id>    # waits for a GitHub build; id: gh api "repos/derpmunster/TapparSAW/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[0].id'
 ```
-- `wintest.sh` builds the validator first when it is missing (`dev/buildval.sh`, half a minute). `dev/pictures/pic.mm` made the guide pictures for the old layout.
+- `wintest.sh` builds the validator first when it is missing (`dev/buildval.sh`, half a minute). `dev/pictures/Shots.cpp` makes the guide pictures: build it like FakeHost, load a sound saved as a 4-byte length plus `Instrument::save()`, and run it on an Xvfb screen of 2400x1400 for 150 %.
 - Bench: `g++ -std=c++17 -O3 -march=native -w -I. dev/bench/<name>.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread`. `rough <lane> <lanes>` prints one CSV line per preset, `rep.py` percentiles, `near <dB> <lines>` pairs that sound alike, `mlev` Morph level along its slider, `mk` the sound maker, `b` CPU, `alias`, `zip`, `rev` engine quality.
 - Artifacts of GitHub builds cannot be downloaded from a cloud workspace, so the Windows zip is the cross-compiled build.
 - FL pitch is relative to C5 (`kC5 = 6000`). Do not name things `near` or `far` in code that meets Windows headers.
 
 ## Measured so far
-Aliasing below 12 kHz −69…−81 dB (1.3: −47…−58). Same note eight times: spread about 0.5 dB (2.1). Eight notes cost 2.2 % of a core (1.9). Morph level within ±3 dB along the slider for all 33 instruments. Sound maker 100–560 ms per sound. FL stand-in host on the new layout, skin 0: 0 failed. Not yet run with the new code: VST3 host, validator, Mac window, skins 1 and 2, real builds.
+Aliasing below 12 kHz −69…−81 dB (1.3: −47…−58). Same note eight times: spread about 0.5 dB (2.1). Eight notes cost 2.2 % of a core (1.9). Morph level within ±3 dB along the slider for all 33 instruments. Sound maker 100–560 ms per sound. FL stand-in host on the new layout, skin 0: 0 failed. All stand-in tests pass with the final code (see above).
 
 ## The user's guide
 Online doc: https://claude.ai/artifact/F8DWBq2i3TLoTFJFtEtNR3 (private to the owner; read and edit it with the Claude Docs tools, starting with their guide `topic.index`). Pictures are uploaded as artifact assets. Export as A4 PDF to `docs/TapparSAW Users Guide.pdf`.

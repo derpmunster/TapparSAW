@@ -56,7 +56,7 @@ struct Instrument {
         std::vector<float> v(head[2]);
         if (!get(v.data(), v.size() * 4)) return false;
         nm[31] = 0; std::memcpy(name, nm, 32);
-        for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, !std::isfinite(x) ? defaultNorm(i) : head[2] <= SeqKeys ? from13(i, x) : x); }
+        for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, !std::isfinite(x) ? defaultNorm(i) : head[2] <= SeqKeys ? from13(i, x) : head[2] <= SeqMode ? from14(i, x) : x); }
         auto getWave = [&](WaveSlot& slot) {
             int32_t e = 0; int16_t q[kPoints];
             if (get(&e, 4) && get(q, sizeof q) && e) { Wave w; for (int i = 0; i < kPoints; ++i) w[i] = q[i] / 32767.f; slot.set(w); } else slot.edited = false;

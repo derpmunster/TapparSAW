@@ -10,7 +10,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Filter envelope: time to open", L"Filter envelope: time to fall to the sustain level", L"Filter envelope: level while the note is held", L"Filter envelope: time to close after the note ends",
     L"Loudness: time to reach full level", L"Loudness: time to fall to the sustain level", L"Loudness while the note is held", L"Loudness: time to fade after the note ends",
     L"Shape of the repeating movement", L"Speed of the movement. Not used while the LFO is synced", L"Vibrato depth", L"How far the LFO moves the cutoff", L"How far the LFO moves the pulse width of oscillators 2 and 3",
-    L"Twelve kinds, from a warm tube to a crushed sampler", L"How hard the distortion is pushed", L"Blend of the distorted sound. Zero turns it off",
+    L"Eighteen kinds, from a gentle console to a crushed sampler", L"How hard the distortion is pushed", L"Blend of the distorted sound. Zero turns it off",
     L"Speed of the phaser sweep", L"Range of the phaser sweep", L"Sharper, more vocal phasing", L"Blend of the phaser. Zero turns it off",
     L"Speed of the chorus", L"Amount of stereo thickening", L"Blend of the chorus. Zero turns it off",
     L"Echo length, in time with the project", L"Number of echoes", L"Brightness of the echoes", L"Loudness of the echoes. Zero turns the delay off",
@@ -54,4 +54,5 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Sequence plays the steps as a pattern. Arpeggiator plays the keys you hold one at a time, with the steps as its rhythm",
     L"The order in which held keys take turns. Chord plays them all together", L"How many octaves the arpeggio climbs before it starts over",
     L"How many times each note plays before the next one", L"Keeps the arpeggio playing after you let go. The next chord replaces it",
+    L"How the filter's drive colours the sound: Soft rounds it, Warm adds body, Bite adds edge, Fuzz breaks it up",
 };

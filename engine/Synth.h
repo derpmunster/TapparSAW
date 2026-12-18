@@ -407,7 +407,7 @@ private:
         auto off = [&](float by) { return by < 0 ? s * (1 + by) : s; };                        // towards zero
         auto still = [&](float by) { return by < 0 ? .5f + (s - .5f) * (1 + by) : s; };        // the same for knobs that are off in the middle
         switch (i) {
-            case Cutoff: return filter == 3 || filter == 7 ? s : std::clamp(s + tone * (filter == 2 || filter >= 9 ? .08f : tone < 0 ? .2f : .13f), .1f, 1.f);
+            case Cutoff: return filter == 3 || filter == 7 ? s : std::clamp(s + tone * (filter == 2 || filter == 9 || filter == 10 ? .08f : tone < 0 ? .2f : .13f), .1f, 1.f);
             case SubLevel: return weight > 0 ? up(.45f, weight * .7f) : off(weight);
             case HiPass: return weight > 0 ? s * (1 - .8f * weight) : up(.654f, -weight); // 320 Hz
             case AAtt: case FAtt: return attack > 0 ? s * (1 - attack) : up(.513f, -attack); // 290 ms

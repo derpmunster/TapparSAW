@@ -139,7 +139,7 @@ private:
             for (int i = 0; i < 8; ++i) { const int p = ps[o > 0][i]; add(p, fits(p), Box{ox + 101 + 45.5f * (i % 4), y1 + 32 + 71.f * (i / 4), 45, 66}, VSynth, nullptr); }
         }
         secs.push_back({"VOICE", {902, y1, 204, h1}, -1}); { int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, VMode, Glide, PEnv}) { add(p, fits(p), Box{908 + 64.f * (i % 3), y1 + 32 + 71.f * (i / 3), 64, 66}, VSynth, nullptr); ++i; } }
-        secs.push_back({"FILTER", {14, y2, 410, h2}, -1}); add(FType, Select, Box{28, y2 + 38, 136, 24}, VSynth, nullptr); add(Cutoff, Big, Box{28, y2 + 72, 136, 146}, VSynth, nullptr);
+        secs.push_back({"FILTER", {14, y2, 410, h2}, -1}); add(FType, Select, Box{28, y2 + 38, 136, 24}, VSynth, nullptr); add(FDriveType, Select, Box{300, y2 + 7, 112, 22}, VSynth, nullptr); add(Cutoff, Big, Box{28, y2 + 72, 136, 146}, VSynth, nullptr);
         { int i = 0; for (int p : {Reso, FDrive, HiPass, FLfo, FEnv, FKey, VelFilter, LFilter}) { add(p, fits(p), Box{172 + 62.f * (i % 4), y2 + 42 + 92.f * (i / 4), 62, 68}, VSynth, p == LFilter ? L"LFO amt" : nullptr); ++i; } }
         auto env = [&](const char* t, float x, int first) { secs.push_back({t, {x, y2, 198, h2}, -1}); for (int i = 0; i < 4; ++i) add(first + i, Slider, Box{x + 13 + 43.f * i, y2 + 34, 43, h2 - 42}, VSynth, nullptr); };
         env("FILTER ENVELOPE", 434, FAtt); env("AMP ENVELOPE", 642, AAtt);
@@ -980,6 +980,7 @@ private:
         char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); const bool narrow = b.w < 70; std::wstring word = wideText(t);
         if (c.p == BassMono) { const bool on = shown[c.p] > .5f; SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h); text(g, c.label, b, 11.5f, on ? skin().onAccent : skin().text, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular); return; } // a switch that carries its own name
  for (int o = 0; o < kOscs; ++o) if (c.p == kOsc[o].wave) word = superSaw(o) ? L"Super Saw" : waveName(o, (int)toReal(c.p, shown[c.p]));
+        if (c.p == FDriveType) word += L" drive";
         SolidBrush f(hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
         text(g, word, narrow ? Box{b.x - 4, b.y, b.w + 8, b.h} : Box{b.x + 9, b.y, b.w - 22, b.h}, std::clamp((narrow ? b.w - 2 : b.w - 29) / (.52f * word.size()), 9.5f, 13.f), skin().text, narrow ? StringAlignmentCenter : StringAlignmentNear);
         if (!narrow) { PointF v[3] = {PointF(b.x + b.w - 15, b.y + 10), PointF(b.x + b.w - 7, b.y + 10), PointF(b.x + b.w - 11, b.y + 15)}; SolidBrush ob(skin().accent); g.FillPolygon(&ob, v, 3); }

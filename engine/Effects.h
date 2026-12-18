@@ -81,6 +81,9 @@ public:
     static float curveAt(int type, float drive, float x) { // what a distortion does to a level, for the picture: -1..1 in, about -1..1 out
         const float g = 1.2f * std::exp2(drive * 6); switch (type) {
             case Crush: { const float q = std::exp2(6.5f - 6.2f * drive); return std::floor(x * q + .5f) / q; } case LoFi: { const float q = std::exp2(5 - 4 * drive); return std::tanh(1.4f * (std::floor(x * q) + .5f) / q); }
+            case Console: return shape(Console, x * .8f * std::exp2(drive * 2.5f)) * loudness(Console, drive); case Transformer: return (1.3f * shape(Transformer, x * g * .6f)) * loudness(Transformer, drive);
+            case Exciter: return (x + (.2f + .6f * drive) * shape(Exciter, x * g * .35f)) * loudness(Exciter, drive); case Rectify: return shape(Rectify, x * g * .6f) * loudness(Rectify, drive);
+            case Bias: return shape(Bias, x * 3.2f * (1 - .6f * drive)) * loudness(Bias, drive); case Squash: return shape(Squash, x * g * .4f) * loudness(Squash, drive);
             case Over: return .75f * shape(Over, x * g * 1.6f); case Tape: return shape(Tape, x * g * 1.4f); case Fuzz: return shape(Fuzz, x * g * 1.5f); case Zigzag: return shape(Zigzag, x * g * .8f) * .8f; case Octave: return shape(Octave, x * g) * .7f; case Fold: return shape(Fold, x * g) * .9f; default: return shape(type, x * g); } }
     void settle() { now = unpackOrder(order); dip = 1; } // silent: take a new order at once
 
@@ -149,10 +152,11 @@ private:
     struct EqState { F4 p{0.f}, q{0.f}; } eqZ[kEqBands];
 
     // ---- distortion. Every curve is applied through its antiderivative, which keeps aliasing down without oversampling.
-    enum Dist { Warm, Hard, Fold, Tube, Tape, Diode, Over, Fuzz, Octave, Zigzag, Crush, LoFi };
+    enum Dist { Warm, Hard, Fold, Tube, Tape, Diode, Over, Fuzz, Octave, Zigzag, Crush, LoFi, Console, Transformer, Exciter, Rectify, Bias, Squash };
     static double lncosh(double x) { const double a = std::fabs(x); return a + std::log1p(std::exp(-2 * a)) - .69314718056; }
     static constexpr float kBias = .6f, kBiasT = .53704957f;                         // tube: tanh around an off-centre point
     static constexpr float kGap = .05f, kTop = .55f, kLow = .4f, kDeep = .62f;       // fuzz: a dead spot, then steep, clipping lower on one side
+    static constexpr float kHalf = 1.5707963f, kStarve = .85f, kCross = .3f, kBack = .15f; // console: a sine up to its top. bias: the middle starved. rectify: the lower half held back
     static float shape(int t, float x) {
         switch (t) {
             case Warm: case Over: return std::tanh(x);
@@ -163,6 +167,12 @@ private:
             case Diode: return x >= 0 ? -std::expm1(-x) : .5f * std::expm1(2 * x);
             case Fuzz: return x > 0 ? std::clamp((x - kGap) / (kTop - kGap), 0.f, 1.f) : -kDeep * std::clamp((-x - kGap) / (kLow - kGap), 0.f, 1.f);
             case Octave: { const float y = std::tanh(x); return .35f * y + 1.1f * std::fabs(y); }
+            case Console: return std::fabs(x) < kHalf ? std::sin(x) : x > 0 ? 1.f : -1.f;
+            case Transformer: return x / (1 + std::fabs(x));
+            case Exciter: { const float y = std::tanh(x); return y + .3f * y * y; }
+            case Rectify: return x > 0 ? std::tanh(x) : kBack * std::tanh(x);
+            case Bias: return std::tanh(x) - kStarve * x / (1 + x * x / (kCross * kCross));
+            case Squash: return .63661977f * std::atan(1.5707963f * x);
             default: { float r = (x + 1) * .25f; r = 4 * (r - std::floor(r)) - 1; return r <= 1 ? r : 2 - r; } // zigzag
         }
     }
@@ -177,6 +187,12 @@ private:
             case Diode: return x >= 0 ? x + std::expm1(-x) : -.5 * x + .25 * std::expm1(2 * x);
             case Fuzz: { const double top = x > 0 ? kTop : kLow, w = top - kGap, u = std::clamp(a - kGap, 0., w), area = .5 * u * u / w + std::max(0., a - top); return x > 0 ? area : kDeep * area; }
             case Octave: return .35 * lncosh(x) + (x > 0 ? 1.1 : -1.1) * lncosh(x);
+            case Console: return a < kHalf ? 1 - std::cos(x) : a - kHalf + 1;
+            case Transformer: return a - std::log1p(a);
+            case Exciter: return lncosh(x) + .3 * (x - std::tanh(x));
+            case Rectify: return (x > 0 ? 1 : kBack) * lncosh(x);
+            case Bias: return lncosh(x) - kStarve * .5 * kCross * kCross * std::log1p(x * x / (kCross * kCross));
+            case Squash: { const double k = 1.5707963267948966; return .6366197723675814 * (x * std::atan(k * x) - std::log1p(k * k * x * x) / (2 * k)); }
             default: { double r = (x + 1) * .25; r = 4 * (r - std::floor(r)) - 1; return r <= 1 ? .5 * r * r : 2 * r - .5 * r * r - 1; }
         }
     }
@@ -186,7 +202,8 @@ private:
         dx[c] = x; dF[c] = F; return y;
     }
     static float loudness(int type, float d) { // evens out the types, so trying them does not jump
-        static const float k[12][3] = {{}, {}, {}, {1.02f, -.36f, .05f}, {1.f, -.4f, .06f}, {1.15f, -.36f, .06f}, {1.22f, -.4f, .03f}, {.72f, -.1f, 0}, {1.22f, -.5f, .2f}, {.85f, 0, 0}, {1.45f, 0, 0}, {1.5f, 0, 0}};
+        static const float k[18][3] = {{}, {}, {}, {1.02f, -.36f, .05f}, {1.f, -.4f, .06f}, {1.15f, -.36f, .06f}, {1.22f, -.4f, .03f}, {.72f, -.1f, 0}, {1.22f, -.5f, .2f}, {.85f, 0, 0}, {1.45f, 0, 0}, {1.5f, 0, 0},
+                                       {1.26f, 2.15f, -2.26f}, {1.11f, .61f, -1.21f}, {.9f, 6.15f, -4.23f}, {3.32f, -4.59f, 2.23f}, {.53f, .81f, 5.88f}, {2.11f, -2.38f, .94f}};
         return k[type][0] + d * (k[type][1] + d * k[type][2]);
     }
     void distort(float* L, float* R, int n, int type, float drive, float tone, float mix) {
@@ -194,7 +211,8 @@ private:
         if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { dF[c] = shapeF(type, dx[c]); dDc[c] = dHp[c] = dPre[c] = dPost[c] = dHold[c] = dNext[c] = 0; } dCount = 0; }
         toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
         const bool toned = toneNow < 1; const float ta = 1 - std::exp(-6.2832f * std::min(.45f * sr, 350 * std::exp2(toneNow * 5.8f)) / sr);
-        const float dc = 6.2832f * 12 / sr, hp = 1 - std::exp(-6.2832f * 620 / sr), em = 1 - std::exp(-6.2832f * 2600 / sr);
+        const float dc = 6.2832f * 12 / sr, hp = 1 - std::exp(-6.2832f * 620 / sr), em = 1 - std::exp(-6.2832f * 2600 / sr), lo = 1 - std::exp(-6.2832f * 220 / sr);
+        const float soft = .8f * std::exp2(drive * 2.5f), starve = 3.2f * (1 - .6f * drive); // console stays gentle; bias starves more as drive rises
         const double q = type == Crush ? std::exp2(6.5 - 6.2 * drive) : 1; const float hold = sr / std::min(sr, 18000.f * std::exp2(-4.2f * drive));
         for (int c = 0; c < 2; ++c) {
             float* s = c ? R : L; float count = dCount;
@@ -208,6 +226,12 @@ private:
                     case LoFi: { count += 1; if (count >= hold) { count -= hold; const float f = std::min(1.f, count); dHold[c] = dNext[c]; dNext[c] = x; y = dHold[c] + (x - dHold[c]) * f; dHold[c] = x; } else y = dHold[c]; y = std::tanh(y); break; }
                     case Fuzz: y = bend(c, type, x * g * 1.5f); break;
                     case Zigzag: y = bend(c, type, x * g * .8f); break;
+                    case Console: y = bend(c, type, x * soft); break;
+                    case Transformer: { dPre[c] += (x - dPre[c]) * lo; y = 1.3f * bend(c, type, dPre[c] * g * .6f) + (x - dPre[c]); break; } // the lows saturate, the highs pass
+                    case Exciter: { dPre[c] += (x - dPre[c]) * em; y = x + (.2f + .6f * drive) * bend(c, type, (x - dPre[c]) * g * .35f); break; } // new harmonics from the highs, added to the sound
+                    case Rectify: y = bend(c, type, x * g * .6f); break;
+                    case Bias: y = bend(c, type, x * starve); break;
+                    case Squash: y = bend(c, type, x * g * .4f); break;
                     default: y = bend(c, type, x * g);
                 }
                 dDc[c] += (y - dDc[c]) * dc; y -= dDc[c]; // uneven curves and uneven waves leave an offset

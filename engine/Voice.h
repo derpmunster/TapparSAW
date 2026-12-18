@@ -63,21 +63,33 @@ struct Adsr {
 };
 
 // Non-linear filters, run at twice the sample rate. Two stereo notes go through side by side for the price of one.
+// 0-5 and 12-14 are four one-pole stages in a feedback loop, 6-11 are state-variable filters.
 class Filter {
 public:
-    struct Coef { int type; float G, b, k, fb, drive, makeup, a1, a2, a3; };
+    enum Type { Poly24, Poly12, PolyBP, PolyHP, Ladder24, Ladder12, GritLP, GritHP, StateLP, StateBP, StateNotch, Howl12, Regal24, Silk24, Thick24 };
+    enum Drive { Soft, Warm, Bite, Fuzz };
+    struct Coef { int type; float G, b, k, fb, drive, makeup, a1, a2, a3; int shape; float dcA, hiA, comp; };
     void reset() { *this = Filter(); }
 
-    static Coef prepare(int type, float hz, float reso, float drive, double sr) {
-        Coef c; c.type = type;
+    static Coef prepare(int type, float hz, float reso, float drive, double sr, int shape = Soft) {
+        Coef c; c.type = type; c.shape = shape;
         const float fs = 2 * (float)sr, g = std::tan(3.14159265f * std::clamp(hz, 16.f, std::min(21000.f, .45f * (float)sr * 1.0f)) / fs);
         c.G = g / (1 + g); c.b = 1 - c.G;
         c.drive = 0.5f * std::exp2(drive * 5);
         c.makeup = 2 / std::exp2(drive * 2.6f);
-        if (type <= 5) c.k = 4.25f * reso * (2 - reso) * (type <= 3 ? 1.f : .99f); // just self-oscillates at the top
-        else if (type <= 7) c.k = 2 - 2.04f * std::sqrt(reso);                     // negative damping at the top
+        if (type == Silk24) c.k = 4.12f * reso * std::sqrt(reso);                // resonance comes in gently and only just sings at the top
+        else if (type <= Ladder12 || type >= Regal24) c.k = 4.25f * reso * (2 - reso) * (type <= PolyHP || type == Regal24 ? 1.f : .99f); // just self-oscillates at the top
+        else if (type <= GritHP) c.k = 2 - 2.04f * std::sqrt(reso);                // negative damping at the top
+        else if (type == Howl12) c.k = 2 - 2.3f * std::sqrt(reso);                // further still: it howls from three quarters up, and its clipping holds it
         else c.k = 2 - 1.94f * std::sqrt(reso);                                    // always stable, stays clean
-        if (type <= 3) c.drive *= 1 + .45f * c.k; // OTA polysynths keep their bass as resonance rises
+        c.comp = type <= PolyHP ? 1 + .45f * c.k        // OTA polysynths keep their bass as resonance rises
+               : type == Regal24 ? 1 + .3f * c.k        // most of it
+               : type == Silk24 ? 1 + .18f * c.k        // some
+               : type == Howl12 ? .55f + .225f * std::max(c.k, 0.f) // a 12 dB howl loses some
+               : type == Thick24 ? 1.5f : 1.f;          // a hotter input stage
+        if (type == Thick24) c.makeup *= .6667f;
+        static const float lift[4][3] = {{1, 0, 0}, {1.02f, 0, .88f}, {.71f, .26f, 1}, {.28f, .19f, 1.56f}}; const float* m = lift[shape & 3]; c.makeup *= m[0] + drive * (m[1] + drive * m[2]); // the drive types about as loud as each other
+        c.dcA = 1 - std::exp(-6.2831853f * 7 / fs); c.hiA = 1 - std::exp(-6.2831853f * 900 / fs);
         c.fb = 1 / (1 + c.k * c.G * c.G * c.G * c.G); c.a1 = 1 / (1 + g * (g + c.k)); c.a2 = g * c.a1; c.a3 = g * c.a2;
         return c;
     }
@@ -86,7 +98,8 @@ public:
         switch (c.type) {
             case 0: return go<0>(f, c, l, r, f2, c2, l2, r2, n); case 1: return go<1>(f, c, l, r, f2, c2, l2, r2, n); case 2: return go<2>(f, c, l, r, f2, c2, l2, r2, n); case 3: return go<3>(f, c, l, r, f2, c2, l2, r2, n);
             case 4: return go<4>(f, c, l, r, f2, c2, l2, r2, n); case 5: return go<5>(f, c, l, r, f2, c2, l2, r2, n); case 6: return go<6>(f, c, l, r, f2, c2, l2, r2, n); case 7: return go<7>(f, c, l, r, f2, c2, l2, r2, n);
-            case 8: return go<8>(f, c, l, r, f2, c2, l2, r2, n); case 9: return go<9>(f, c, l, r, f2, c2, l2, r2, n); default: return go<10>(f, c, l, r, f2, c2, l2, r2, n);
+            case 8: return go<8>(f, c, l, r, f2, c2, l2, r2, n); case 9: return go<9>(f, c, l, r, f2, c2, l2, r2, n); case 10: return go<10>(f, c, l, r, f2, c2, l2, r2, n); case 11: return go<11>(f, c, l, r, f2, c2, l2, r2, n);
+            case 12: return go<12>(f, c, l, r, f2, c2, l2, r2, n); case 13: return go<13>(f, c, l, r, f2, c2, l2, r2, n); default: return go<14>(f, c, l, r, f2, c2, l2, r2, n);
         }
     }
     float process(const Coef& c, float x) { float r = x; run(*this, c, &x, &r, nullptr, nullptr, nullptr, nullptr, 1); return x; } // one sample, for tests
@@ -101,36 +114,51 @@ private:
         // every setting slides to its new value over these samples, so fast sweeps leave no steps behind
         if (f.was.type != c.type) f.was = c; if (f2 && h.was.type != d.type) h.was = d; const Coef& u0 = f.was; const Coef& u1 = f2 ? h.was : f.was; const float per = 1.f / n;
         struct Ramp { F4 v, add; void next() { v = v + add; } }; auto ramp = [&](float Coef::*m, float k) { const float a = u0.*m * k, b = u1.*m * k, p = (c.*m * k - a) * per, q = (d.*m * k - b) * per; return Ramp{four(a + p, b + q), four(p, q)}; };
-        constexpr bool poles = T <= 5; Ramp rDrive = ramp(&Coef::drive, 1), rK = ramp(&Coef::k, 1), rMake = ramp(&Coef::makeup, .5f), rA = ramp(poles ? &Coef::G : &Coef::a1, 1), rB = ramp(poles ? &Coef::fb : &Coef::a2, 1), rC = ramp(poles ? &Coef::b : &Coef::a3, 1);
-        const F4 half(.5f), two(2.f);
-        F4 z0 = get(f.z[0], h.z[0]), z1 = get(f.z[1], h.z[1]), z2 = get(f.z[2], h.z[2]), z3 = get(f.z[3], h.z[3]), last = get(f.last, h.last);
+        constexpr bool poles = T <= Ladder12 || T >= Regal24; Ramp rDrive = ramp(&Coef::drive, 1), rComp = ramp(&Coef::comp, 1), rK = ramp(&Coef::k, 1), rMake = ramp(&Coef::makeup, .5f), rA = ramp(poles ? &Coef::G : &Coef::a1, 1), rB = ramp(poles ? &Coef::fb : &Coef::a2, 1), rC = ramp(poles ? &Coef::b : &Coef::a3, 1);
+        const F4 half(.5f), two(2.f), dcA(c.dcA), hiA(c.hiA); const int shape = c.shape;
+        F4 z0 = get(f.z[0], h.z[0]), z1 = get(f.z[1], h.z[1]), z2 = get(f.z[2], h.z[2]), z3 = get(f.z[3], h.z[3]), z4 = get(f.z[4], h.z[4]), last = get(f.last, h.last);
         auto tick = [&](F4 x) {
             x = x * rDrive.v; const F4 k = rK.v;
-            if constexpr (T <= 5) { const F4 G = rA.v, fb = rB.v, b = rC.v; // four one-pole stages with a saturating feedback loop
+            if (shape == Warm) { x = pickPositive(x, F4(1.25f) * tanh4(x * F4(.8f)), F4(.75f) * tanh4(x * F4(1.3333f))); z4 = z4 + (x - z4) * dcA; x = x - z4; } // lopsided like a tube: even harmonics
+            else if (shape == Bite) { z4 = z4 + (x - z4) * hiA; x = tanh4(F4(1.3f) * x + F4(1.4f) * (x - z4)) * F4(.9f); } // the highs clip first: edge
+            else if (shape == Fuzz) { x = x * F4(3.5f); x = pickPositive(x, F4(.95f) * tanh4(x * F4(2.f)), F4(.6f) * tanh4(x * F4(3.f))); z4 = z4 + (x - z4) * dcA; x = x - z4; } // nearly square, one side lower
+            x = x * rComp.v;
+            if constexpr (poles) { const F4 G = rA.v, fb = rB.v, b = rC.v; // four one-pole stages with a saturating feedback loop
                 F4 u = (x - k * (b * (z3 + G * (z2 + G * (z1 + G * z0))))) * fb;
-                u = T <= 3 ? F4(1.6f) * tanh4(u * F4(.625f)) : tanh4(u + F4(.06f)) - F4(.0599f); // the ladder is softer and slightly lopsided
-                const F4 v1 = (u - z0) * G, y1 = v1 + z0; z0 = y1 + v1; const F4 v2 = (y1 - z1) * G, y2 = v2 + z1; z1 = y2 + v2;
-                const F4 v3 = (y2 - z2) * G, y3 = v3 + z2; z2 = y3 + v3; const F4 v4 = (y3 - z3) * G, y4 = v4 + z3; z3 = y4 + v4;
-                if constexpr (T == 0 || T == 4) return y4; else if constexpr (T == 1 || T == 5) return y2;
+                if constexpr (T <= PolyHP || T == Regal24) u = F4(1.6f) * tanh4(u * F4(.625f));
+                else if constexpr (T == Silk24) u = F4(2.6f) * tanh4(u * F4(.3846f)); // more headroom: clean, round resonance
+                else u = tanh4(u + F4(.06f)) - F4(.0599f); // the ladders are softer and slightly lopsided
+                F4 s0 = u;
+                if constexpr (T == Regal24) s0 = F4(1.8f) * tanh4(u * F4(.5556f)); else if constexpr (T == Thick24) s0 = F4(1.2f) * tanh4(u * F4(.8333f)); // every stage bends a little: warmth, then weight
+                const F4 v1 = (s0 - z0) * G, y1 = v1 + z0; z0 = y1 + v1;
+                F4 s1 = y1; if constexpr (T == Regal24) s1 = F4(1.8f) * tanh4(y1 * F4(.5556f)); else if constexpr (T == Thick24) s1 = F4(1.2f) * tanh4(y1 * F4(.8333f));
+                const F4 v2 = (s1 - z1) * G, y2 = v2 + z1; z1 = y2 + v2;
+                F4 s2 = y2; if constexpr (T == Thick24) s2 = F4(1.2f) * tanh4(y2 * F4(.8333f));
+                const F4 v3 = (s2 - z2) * G, y3 = v3 + z2; z2 = y3 + v3;
+                F4 s3 = y3; if constexpr (T == Thick24) s3 = F4(1.2f) * tanh4(y3 * F4(.8333f));
+                const F4 v4 = (s3 - z3) * G, y4 = v4 + z3; z3 = y4 + v4;
+                if constexpr (T == Regal24) return F4(.8f) * y4 + F4(.2f) * y3; // a softer knee: open and bright
+                else if constexpr (T == 0 || T == 4 || T >= Silk24) return y4; else if constexpr (T == 1 || T == 5) return y2;
                 else if constexpr (T == 2) return F4(4.f) * (y2 - two * y3 + y4); else return u - F4(4.f) * y1 + F4(6.f) * y2 - F4(4.f) * y3 + y4;
             } else { const F4 a1 = rA.v, a2 = rB.v, a3 = rC.v;
-                if constexpr (T <= 7) x = tanh4(x * F4(1.4f)) * F4(.9f);
+                if constexpr (T <= GritHP) x = tanh4(x * F4(1.4f)) * F4(.9f);
                 const F4 v3 = x - z1, v1 = a1 * z0 + a2 * v3, v2 = z1 + a2 * z0 + a3 * v3;
                 z0 = two * v1 - z0; z1 = two * v2 - z1;
-                if constexpr (T <= 7) { z0 = pickPositive(z0, tanh4(z0), F4(1.35f) * tanh4(z0 * F4(.74f))); z1 = F4(2.5f) * tanh4(z1 * F4(.4f)); } // diode-style clipping inside the loop: the scream
+                if constexpr (T <= GritHP) { z0 = pickPositive(z0, tanh4(z0), F4(1.35f) * tanh4(z0 * F4(.74f))); z1 = F4(2.5f) * tanh4(z1 * F4(.4f)); } // diode-style clipping inside the loop: the scream
+                else if constexpr (T == Howl12) { z0 = F4(1.1f) * tanh4(z0 * F4(.9091f)); z1 = F4(2.2f) * tanh4(z1 * F4(.4545f)); } // the resonance clips early and hard: it howls instead of whistling
                 else z0 = F4(4.f) * tanh4(z0 * F4(.25f));
-                if constexpr (T == 6 || T == 8) return v2; else if constexpr (T == 7) return x - k * v1 - v2;
+                if constexpr (T == 6 || T == 8 || T == Howl12) return v2; else if constexpr (T == 7) return x - k * v1 - v2;
                 else if constexpr (T == 9) return v1 * max4(half, k); else return x - k * v1;
             }
         };
         for (int i = 0; i < n; ++i) {
             const float in[4] = {l[i], r[i], f2 ? l2[i] : 0, f2 ? r2[i] : 0}; const F4 x = F4::load(in), p = tick(half * (last + x)), q = tick(x); last = x;
-            float o[4]; ((p + q) * rMake.v).store(o); rDrive.next(); rK.next(); rMake.next(); rA.next(); rB.next(); rC.next(); l[i] = o[0]; r[i] = o[1]; if (f2) { l2[i] = o[2]; r2[i] = o[3]; }
+            float o[4]; ((p + q) * rMake.v).store(o); rDrive.next(); rComp.next(); rK.next(); rMake.next(); rA.next(); rB.next(); rC.next(); l[i] = o[0]; r[i] = o[1]; if (f2) { l2[i] = o[2]; r2[i] = o[3]; }
         }
         f.was = c; if (f2) h.was = d;
-        set(z0, f.z[0], h.z[0]); set(z1, f.z[1], h.z[1]); set(z2, f.z[2], h.z[2]); set(z3, f.z[3], h.z[3]); set(last, f.last, h.last);
+        set(z0, f.z[0], h.z[0]); set(z1, f.z[1], h.z[1]); set(z2, f.z[2], h.z[2]); set(z3, f.z[3], h.z[3]); set(z4, f.z[4], h.z[4]); set(last, f.last, h.last);
     }
-    float z[4][2] = {}, last[2] = {}; Coef was{-1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    float z[5][2] = {}, last[2] = {}; Coef was{-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 };
 
 // Every key held in Mono or Legato while the sequencer runs, lowest first. The pattern takes its notes from all of them.
@@ -237,7 +265,7 @@ public:
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }
         cutoffNow = std::sqrt(cutoffNow * std::clamp(hz, 10.f, 30000.f)); // half-way each step, in octaves
-        w.c = Filter::prepare((int)v[FType], cutoffNow, res, v[FDrive], p.sr);
+        w.c = Filter::prepare((int)v[FType], cutoffNow, res, v[FDrive], p.sr, (int)v[FDriveType]);
         for (int i = 0; i < n; ++i) {
             float m = 0;
             if (gs > 0) m += gs * pulse(subPhase, incS, .5);

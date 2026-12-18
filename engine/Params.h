@@ -35,7 +35,7 @@ enum Param {
     FLfo, L2Wave, L2Sync, L2Rate, L2To, L2Amt, L2To2, L2Amt2, L3Wave, L3Sync, L3Rate, L3To, L3Amt, L3To2, L3Amt2,
     EOn, ELoCut, ELoF, ELoG, E1F, E1G, E1Q, E2F, E2G, E2Q, EHiF, EHiG, EHiCut,
     XTone, XWeight, XAttack, XLength, XWidth, XMotion, XGrit, XSpace, // 1.4
-    SeqMode, ArpOrder, ArpOctaves, ArpRepeat, ArpHold, // 1.5
+    SeqMode, ArpOrder, ArpOctaves, ArpRepeat, ArpHold, FDriveType, // 1.5
     NumParams
 };
 
@@ -54,7 +54,9 @@ inline const char* const kOsc1Waves[] = {"Super Saw", "Super Square", "Super Tri
 inline const char* const kOsc2Waves[] = {"Saw", "Pulse", "Triangle", "Sine", "Drawn"};
 inline const char* const kOctaves[] = {"-2", "-1", "0", "+1", "+2"};
 inline const char* const kFilters[] = {"Poly 24 LP", "Poly 12 LP", "Poly BP", "Poly 24 HP", "Ladder 24 LP", "Ladder 12 LP",
-                                       "Grit LP", "Grit HP", "State LP", "State BP", "State Notch"};
+                                       "Grit LP", "Grit HP", "State LP", "State BP", "State Notch", "Howl 12 LP", "Regal 24 LP", "Silk 24 LP", "Thick 24 LP"};
+constexpr int kFilters14 = 11; // 1.4 had the first 11
+inline const char* const kDriveTypes[] = {"Soft", "Warm", "Bite", "Fuzz"};
 inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random"};
 // What LFO 2 and 3 can move. `depth` is how far 100 % goes, in knob travel, for those that are plain knobs.
 enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, kNumTargets };
@@ -63,7 +65,8 @@ struct TargetKnobs { int param[3]; float depth; };
 inline constexpr TargetKnobs kTargets[kNumTargets] = {{{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{Reso, -1, -1}, .5f}, {{FDrive, -1, -1}, .5f}, {{HiPass, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{O1Detune, O2Detune, O3Detune}, .5f}, {{O1Mix, O2Mix, O3Mix}, .5f},
     {{O1Level, -1, -1}, .5f}, {{O2Level, -1, -1}, .5f}, {{O3Level, -1, -1}, .5f}, {{SubLevel, -1, -1}, .5f}, {{NoiseLevel, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{DistDrive, -1, -1}, .5f}, {{PhMix, -1, -1}, .5f}, {{ChMix, -1, -1}, .5f}, {{DlMix, -1, -1}, .5f}, {{RvMix, -1, -1}, .5f}, {{MShift, -1, -1}, .5f}, {{LRate, -1, -1}, .5f}};
 inline const char* const kLfoNames[] = {"LFO 1", "LFO 2", "LFO 3"};
-inline const char* const kDist[] = {"Warm", "Hard", "Fold", "Tube", "Tape", "Diode", "Overdrive", "Fuzz", "Octave", "Zigzag", "Bitcrush", "Lo-fi"};
+inline const char* const kDist[] = {"Warm", "Hard", "Fold", "Tube", "Tape", "Diode", "Overdrive", "Fuzz", "Octave", "Zigzag", "Bitcrush", "Lo-fi", "Console", "Transformer", "Exciter", "Rectify", "Bias", "Squash"};
+constexpr int kDist14 = 12; // 1.4 had the first 12
 inline const char* const kChorus[] = {"Wide", "June I", "June II", "June I+II", "Jove 4", "Solana", "Polyhex", "C-sharp 80", "Space D"}; // after classic synths, loosely
 inline const char* const kTimes[] = {"1/16", "1/8 T", "1/8", "1/8 D", "1/4 T", "1/4", "1/4 D", "1/2", "Free"};
 constexpr int kFreeTime = 8; // the delay runs on its own time in ms, not on the tempo
@@ -99,7 +102,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Noise Level", "Noise", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Drift", "Drift", Kind::Percent, 0, 1, .2f, "%", nullptr},
     {"Glide", "Glide", Kind::Square, 0, 2000, 0, "ms", nullptr},
-    {"Filter Type", "Type", Kind::Choice, 0, 10, 0, "", kFilters},
+    {"Filter Type", "Type", Kind::Choice, 0, 14, 0, "", kFilters},
     {"Filter Cutoff", "Cutoff", Kind::Log, 20, 20000, 6000, "Hz", nullptr},
     {"Filter Resonance", "Reso", Kind::Percent, 0, 1, .15f, "%", nullptr},
     {"Filter Drive", "Drive", Kind::Percent, 0, 1, .15f, "%", nullptr},
@@ -119,7 +122,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"LFO to Pitch", "Pitch", Kind::Square, 0, 1200, 0, "ct", nullptr},
     {"LFO to Filter", "Filter", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"LFO to Pulse Width", "PWM", Kind::Percent, 0, 1, 0, "%", nullptr},
-    {"Distortion Type", "Type", Kind::Choice, 0, 11, 0, "", kDist},
+    {"Distortion Type", "Type", Kind::Choice, 0, 17, 0, "", kDist},
     {"Distortion Drive", "Drive", Kind::Percent, 0, 1, .4f, "%", nullptr},
     {"Distortion Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Phaser Rate", "Rate", Kind::Log, .02f, 8, .3f, "Hz", nullptr},
@@ -266,6 +269,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Arp Octaves", "Octaves", Kind::Linear, 1, 4, 1, "", nullptr},
     {"Arp Repeat", "Repeat", Kind::Linear, 1, 4, 1, "", nullptr},
     {"Arp Hold", "Hold", Kind::Choice, 0, 1, 0, "", kOffOn},
+    {"Filter Drive Type", "Drive type", Kind::Choice, 0, 3, 0, "", kDriveTypes},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
@@ -298,10 +302,16 @@ inline float toNorm(int p, float r) {
         default: return (r - i.lo) / (i.hi - i.lo);
     }
 }
+// Turns a value saved by 1.4 or older into today's: 1.5 added filter and distortion types, which moves the old ones in the 0 to 1 range.
+inline float from14(int p, float n) {
+    if (p == FType || p == DistType) return toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (p == FType ? kFilters14 - 1 : kDist14 - 1)));
+    return n;
+}
 // Turns a value saved by 1.3 or older into today's. Envelope times ran from 1 or 2 ms to 10 s, the compressor's splits moved less, there were three distortions and no free delay time.
 inline float from13(int p, float n) {
     if (p == CLow) return toNorm(p, 40 * std::pow(20.f, std::clamp(n, 0.f, 1.f))); if (p == CHigh) return toNorm(p, 800 * std::pow(15.f, std::clamp(n, 0.f, 1.f)));
     if (p == DistType || p == DlTime) return toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (p == DistType ? 2 : 7)));
+    if (p == FType) return from14(p, n);
     if (p < FAtt || p > ARel || kParams[p].kind != Kind::Time) return n;
     const float lo = p == FAtt || p == AAtt ? 1.f : 2.f; return toNorm(p, lo * std::pow(10000 / lo, std::clamp(n, 0.f, 1.f)));
 }

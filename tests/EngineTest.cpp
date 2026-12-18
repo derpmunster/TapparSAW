@@ -9,7 +9,7 @@
 #include <thread>
 #include <vector>
 #include "../engine/Controllers.h"
-#include "../engine/Instrument.h"
+#include "../engine/Maker.h"
 using namespace engine;
 static int bad = 0;
 static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
@@ -189,9 +189,58 @@ int main(int argc, char** argv) {
       Rig r; r.plain(); r.s.set(O1Wave, 1); r.s.waves[0].set(makeShape(Shape::Sine)); r.s.noteOn(Rig::note(45)); r.run(9600); Rng g{5}; float big = 0; for (int k = 0; k < 100; ++k) { Wave w = makeShape(Shape::Sine, .5f); float a = .4f + .6f * fabsf(g.bi()); for (float& x : w) x *= a; r.s.waves[0].set(w); size_t o = r.L.size(); r.run(700, 64); for (size_t i = o; i < r.L.size(); ++i) big = std::max(big, fabsf(r.L[i] - r.L[i - 1])); } printf("      largest step while redrawing: %.4f\n", big); check(big < .02, "redrawing a sounding wave does not click"); }
     { // many rebuilds from another thread while rendering
       Rig r; r.s.set(O1Wave, 1); r.s.noteOn(Rig::note(50)); std::atomic<bool> stop{false}; int builds = 0; std::thread t([&] { Rng g{9}; while (!stop) { Wave w; for (float& x : w) x = g.bi(); r.s.waves[0].set(w); ++builds; } }); r.run(48000 * 8, 64); stop = true; t.join(); bool fin = true; for (float x : r.L) fin &= std::isfinite(x); printf("      %d redraws during playback\n", builds); check(fin && builds > 20, "drawing and playing at once is safe"); }
-    { // voices on several cores: same sound, less time
-      auto go = [](bool mc, int block, double& sec) { auto r = std::make_unique<Rig>(); applyPreset(find("Stadium Lead"), [&](int i, float v) { r->s.set(i, v); }); r->s.setMulticore(mc); for (int n = 0; n < 32; ++n) r->s.noteOn(Rig::note(36 + n, .2f)); auto t = std::chrono::steady_clock::now(); r->run(48000 * 5, block); sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count(); return r; };
+    { // voices on several cores: same sound, less time (the lead is legato: played poly here so all 32 notes sound)
+      auto go = [](bool mc, int block, double& sec) { auto r = std::make_unique<Rig>(); applyPreset(find("Stadium Lead"), [&](int i, float v) { r->s.set(i, v); }); r->s.set(VMode, 0); r->s.setMulticore(mc);  for (int n = 0; n < 32; ++n) r->s.noteOn(Rig::note(36 + n, .2f)); auto t = std::chrono::steady_clock::now(); r->run(48000 * 5, block); sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count(); return r; };
       for (int b : {128, 512}) { double t1, t2; auto a = go(false, b, t1), c = go(true, b, t2); double e = 0; for (size_t i = 0; i < a->L.size(); ++i) e = std::max(e, (double)fabsf(a->L[i] - c->L[i])); printf("      32 voices, %d-sample blocks, %u cores: %.1f %% -> %.1f %% of real time, difference %.0f dB\n", b, std::thread::hardware_concurrency(), t1 * 20, t2 * 20, db(e)); check(e < 2e-4, "multicore output matches single core"); if (b == 512) check(t2 < t1 * .85, "multicore is faster"); }
       Rig r; r.s.setMulticore(true); Rng g{3}; bool fin = true; for (int k = 0; k < 4000; ++k) { int v = r.s.noteOn(Rig::note(60 + 20 * g.bi())); if (v < 0) r.s.kill(r.s.oldest()); if (g.bi() > 0) r.s.noteOff(r.s.oldest()); if (k % 400 == 0) r.s.setMulticore(k % 800 != 0); r.run(1 + (k * 53) % 600, 600); } for (float x : r.L) fin &= std::isfinite(x); check(fin, "4000 random note events survive multicore"); }
+    // ---------------------------------------------------------------- 1.4
+    { // the equalizer does what its curve shows, and nothing at all when it is flat
+      auto tone = [](float st, std::vector<std::pair<int, float>> eq) { Rig r; r.plain(); r.set(O1Level, 0); r.set(O2Level, 1); r.set(O2Wave, 3); for (auto& s : eq) r.set(s.first, s.second); r.s.noteOn(Rig::note(st)); r.run(36000); return r.L; };
+      const std::vector<std::pair<int, float>> flat = {{EOn, 1}}, shaped = {{EOn, 1}, {ELoF, 200}, {ELoG, -6}, {E1F, 1000}, {E1G, 9}, {E1Q, 1}, {EHiCut, 8000}};
+      bool same = true; for (float st : {45.f, 69.f}) same &= tone(st, flat) == tone(st, {{EOn, 0}}); check(same, "a flat equalizer leaves the sound untouched");
+      float v[NumParams]; for (int p = 0; p < NumParams; ++p) v[p] = toReal(p, defaultNorm(p)); for (auto& s : shaped) v[s.first] = s.second; EqBand b[kEqBands]; int id[kEqBands]; const int n = eqStages(v, 48000, b, id); double worst = 0;
+      for (float st : {33.f, 45.f, 57.f, 69.f, 81.f, 93.f, 105.f}) { const double hz = 440 * exp2((st - 69) / 12.), want = [&] { double g = 1; for (int k = 0; k < n; ++k) g *= b[k].gainAt((float)hz, 48000); return db(g); }();
+        const double got = db(level(tone(st, shaped), hz, 48000, 24000, 8192) / level(tone(st, {{EOn, 0}}), hz, 48000, 24000, 8192)); worst = std::max(worst, fabs(got - want)); }
+      printf("      equalizer against its curve: worst %.2f dB\n", worst); check(worst < .5, "the equalizer does what its curve shows"); }
+    { // the shape knobs: nothing at 0, something each at either end
+      auto run = [](int knob, float x) { Rig r; applyPreset(find("Night Drive"), [&](int i, float v) { r.s.set(i, v); }); if (knob >= 0) r.set(knob, x); int v = r.s.noteOn(Rig::note(45)); r.run(36000); r.s.noteOff(v); r.run(24000); return r.L; };
+      const Buf a = run(-1, 0); bool zero = run(XTone, 0) == a, all = true; for (int k = XTone; k <= XSpace; ++k) for (float x : {-1.f, 1.f}) { const Buf b = run(k, x); double d = 0, e = 0; for (size_t i = 0; i < a.size(); ++i) { d += (a[i] - b[i]) * (a[i] - b[i]); e += a[i] * a[i]; } if (!(10 * log10(d / e) > -40)) printf("      shape knob %d at %+.0f: %.1f dB\n", k - XTone, x, 10 * log10(d / e)); all &= 10 * log10(d / e) > -40; }
+      check(zero, "a shape knob at 0 changes nothing"); check(all, "every shape knob changes the sound both ways"); }
+    { // the pitch envelope always comes back to the note; projects from before 1.4 keep the old way
+      auto pitch = [](bool lean) { Rig r; r.plain(); r.set(O1Level, 0); r.set(O2Level, 1); r.set(O2Wave, 3); r.set(PEnv, 12); r.set(FDec, 100); r.set(FSus, .5f); r.s.leaning = lean; r.s.noteOn(Rig::note(57)); r.run(48000); return r.L; };
+      const Buf a = pitch(false), b = pitch(true); const double off = 220 * exp2(6 / 12.);
+      check(level(a, 220, 48000, 36000, 8192) > 10 * level(a, off, 48000, 36000, 8192), "the pitch envelope lands on the note"); check(level(b, off, 48000, 36000, 8192) > 10 * level(b, 220, 48000, 36000, 8192), "a project from before 1.4 keeps the pitch where it was");
+      auto i = std::make_unique<Instrument>(), j = std::make_unique<Instrument>(); i->synth.leaning = true; auto d = i->save(); j->load(d.data(), d.size()); const bool kept = j->synth.leaning; j->loadPreset(3);
+      std::ifstream in("tests/state-13.bin", std::ios::binary); std::vector<uint8_t> old((std::istreambuf_iterator<char>(in)), {}); auto k = std::make_unique<Instrument>(); const bool was = old.empty() || (k->load(old.data(), old.size()) && k->synth.leaning);
+      check(kept && !j->synth.leaning && was, "the old way is saved with the project, and a preset or a 1.3 project sets it right"); }
+    { // the same note played again starts the same, whatever the unison voices were doing
+      Rig r; r.plain(); r.set(O1Voices, 7); r.s.set(O1Detune, .4f); r.s.set(O1Mix, .8f); r.set(ARel, 20); double lo = 99, hi = -99;
+      for (int k = 0; k < 8; ++k) { const size_t o = r.L.size(); int v = r.s.noteOn(Rig::note(57)); r.run(9600); r.s.noteOff(v); r.run(24000 + 997 * k); double l = -99; for (size_t i = o; i + 2400 < o + 12000; i += 240) l = std::max(l, db(rms(r.L, i, 2400))); lo = std::min(lo, l); hi = std::max(hi, l); }
+      printf("      the same note eight times: %.2f dB apart\n", hi - lo); check(hi - lo < 2, "the same note starts as loud every time"); }
+    { // the reverb is dense: no single echoes after the first moments
+      Rig r; r.plain(); r.set(ADec, 1); r.set(ASus, 0); r.set(ARel, 1); r.set(RvMix, 1); r.set(RvDecay, 3); r.set(RvSize, .8f); int v = r.s.noteOn(Rig::note(81)); r.run(240); r.s.noteOff(v); r.run(48000);
+      double m2 = 0, m4 = 0; const size_t a = 9600, n = 14400; for (size_t i = a; i < a + n; ++i) { const double x = r.L[i]; m2 += x * x; m4 += x * x * x * x; } const double kurt = m4 * n / (m2 * m2);
+      printf("      reverb tail kurtosis %.2f (3 is noise)\n", kurt); check(kurt < 4.5, "the reverb tail is dense"); }
+    { // the limiter: nothing below full scale, a ceiling above it
+      auto at = [](float vol) { Rig r; r.plain(); r.set(O1Level, 0); r.set(O2Level, 1); r.set(O2Wave, 3); r.set(Volume, vol); r.s.noteOn(Rig::note(57, .3f)); r.run(24000); return r.L; };
+      const Buf a = at(-12), b = at(-6); double worst = 0, pa = 0; for (size_t i = 12000; i < a.size(); ++i) { worst = std::max(worst, fabs(b[i] - a[i] * 1.99526)); pa = std::max(pa, (double)fabsf(b[i])); }
+      Rig r; for (int k = 0; k < 16; ++k) r.s.noteOn(Rig::note(36 + k * 3, 1)); r.set(Volume, 12); r.run(48000); float pk = 0; for (float x : r.L) pk = std::max(pk, fabsf(x));
+      printf("      quiet %.2f peak: error %.2g; sixteen loud notes peak %.2f\n", pa, worst, pk); check(pa < .95 && worst < 1e-4, "below full scale the limiter changes nothing"); check(pk <= 1.51f, "loud chords stay under the ceiling"); }
+    { // every distortion starts clean after the host flushes: no burst on the first note after the transport stops
+      bool ok = true; for (int t = 0; t < 12; ++t) { Rig r; applyPreset(find("Sync Pluck"), [&](int i, float v) { r.s.set(i, v); }); r.set(DistMix, .5f); r.set(DistType, (float)t); for (int k = 0; k < 2; ++k) { r.L.clear(); r.s.flush(); r.s.setSampleRate(48000); r.s.noteOn(Rig::note(60, .45f)); r.run(9600); }
+        float first = 0, rest = 0; for (int i = 0; i < 256; ++i) first = std::max(first, fabsf(r.L[i])); for (int i = 256; i < 9600; ++i) rest = std::max(rest, fabsf(r.L[i])); if (first > rest * 1.5f) printf("      distortion %d: first block %.3f, then %.3f\n", t, first, rest); ok &= first <= rest * 1.5f; }
+      check(ok, "every distortion starts clean after a flush"); }
+    { // Morph: the level stays put along the slider for every instrument, in the first moments and, for held ones, later on
+      auto loud = [](const Buf& L, const Buf& R, size_t win, size_t from, size_t to) { std::vector<double> w(L.size()); for (auto* b : {&L, &R}) { double h = 0, sl = 0; for (size_t k = 0; k < L.size(); ++k) { const double x = (*b)[k]; h += (x - h) * .0049; const double y = x - h; sl += (y - sl) * .18; const double z = y + .6 * (y - sl); w[k] += z * z * .5; } } double e = 0, best = 0; for (size_t k = from; k < to; ++k) { e += w[k]; if (k >= from + win) e -= w[k - win]; best = std::max(best, e); } return 10 * log10(best / win + 1e-12); };
+      double worst = 0; for (int src = 0; src < kNumBuiltIns; ++src) { double first0 = 0, late0 = 0; for (float m : {0.f, .25f, .5f, .75f, 1.f}) { auto i = std::make_unique<Instrument>(); Synth& s = i->synth; s.setSampleRate(48000); auto set = [&](int p, float r) { s.set(p, toNorm(p, r)); };
+          s.imprint.set(builtInImprint(src)); const bool held = s.imprint.get().body->held > .5f; set(MMode, held ? 2 : 1); set(MAmount, m); set(MBody, 1); set(MStrike, held ? .3f : .9f); set(MGrain, .3f); set(Cutoff, 9000); set(FEnv, 0); set(ASus, .85f);
+          Buf L(96000), R(96000); s.noteOn(Rig::note(60, .5f)); for (int k = 0; k < 96000; k += 256) s.render(&L[k], &R[k], 256); const double first = loud(L, R, 14400, 0, 24000), late = loud(L, R, 14400, 48000, 96000);
+          if (m == 0) { first0 = first; late0 = late; } else { worst = std::max(worst, fabs(first - first0)); if (held) worst = std::max(worst, fabs(late - late0)); } } }
+      printf("      Morph level along the slider: worst %.1f dB\n", worst); check(worst < 4, "Morph keeps its level from synth to instrument"); }
+    { // the sound maker: new sounds, variations, polish and sounds from a recording are finite and levelled
+      bool ok = true; double worst = 0; auto judge = [&](Instrument& i, int kind) { const Heard h = listen(i, kind); ok &= std::isfinite(h.loud) && h.peak < 2; worst = std::max(worst, (double)fabsf(h.loud - kLoudness[kind])); };
+      for (int kind = 0; kind < kNumKinds; ++kind) { auto i = std::make_unique<Instrument>(); breed(*i, kind, false, CAny, 11 + kind); judge(*i, kind); vary(*i, kind, 5); judge(*i, kind); polish(*i, kind); judge(*i, kind); }
+      for (int role = 0; role < kNumRoles; ++role) { auto i = std::make_unique<Instrument>(); i->synth.imprint.set(builtInImprint(role * 5)); turnInto(*i, role); judge(*i, kRoleKind[role]); }
+      printf("      sound maker: furthest from its loudness %.1f dB\n", worst); check(ok && worst < 6, "the sound maker's sounds are finite and levelled"); }
     printf("%d failed\n", bad); return bad;
 }

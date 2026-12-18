@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <objidl.h>
+#include <shlobj.h>
 #include <mmsystem.h>
 #include <mmreg.h>
 #include <algorithm>
@@ -53,7 +54,7 @@ static double level(double hz, size_t from, size_t n) { double re = 0, im = 0; f
 // Detuned saws beat against each other, so sum the energy around the pitch.
 static double band(double hz, size_t from, size_t n) { double e = 0; for (double c = -18; c <= 18; c += 3) { double l = level(hz * exp2(c / 1200), from, n); e += l * l; } return sqrt(e); }
 static TVoiceParams P[3]; static int bad = 0;
-static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
+static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
 static void on(int i, float cents) { P[i] = {}; P[i].InitLevels = {0, .8f, cents, 0, 0}; P[i].FinalLevels = P[i].InitLevels; handles[i] = plug->TriggerVoice(&P[i], i); }
 
 static void click(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, p); SendMessageA(w, WM_LBUTTONUP, 0, p); }
@@ -85,23 +86,30 @@ int main(int argc, char** argv) {
     render(20); check(kills >= 1 + 120 - 48, "120 notes at once: oldest are replaced"); for (int k = 0; k < 120; ++k) if (extra[k] > 0) plug->Voice_Release(extra[k]); render(400);
 
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
-    HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1120, 650, 0, 0, 0, 0);
+    HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1120, 672, 0, 0, 0, 0);
     plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); shot(e, dir, "main");
     const int cut = param("Filter Cutoff"), before = getp(cut); dragTo(e, {{96, 400}, {96, 380}, {96, 340}}); check(getp(cut) > before + 5000 && changes > 0, "dragging a knob changes the sound and tells FL");
     SendMessageA(e, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(96, 400)); SendMessageA(e, WM_LBUTTONUP, 0, 0); 
-    for (int i = 0; i < 20; ++i) click(e, 622, 36); shot(e, dir, "preset"); check(getp(param("Osc 1 Level")) >= 0 && changes > 20, "preset arrows work");
+    for (int i = 0; i < 20; ++i) click(e, 591, 36); shot(e, dir, "preset"); check(getp(param("Osc 1 Level")) >= 0 && changes > 20, "preset arrows work");
     click(e, 100, 170); std::vector<POINT> pts; for (int x = 40; x < 1080; x += 12) pts.push_back({x, (int)(279 - 100 * sin(x * .012) - 24 * sin(x * .05))}); dragTo(e, pts); shot(e, dir, "wave"); check(getp(param("Osc 1 Wave")) == 65536, "drawing switches the oscillator to the drawn wave");
     click(e, 340, 118); dragTo(e, {{48, 170}, {80, 230}, {115, 200}, {180, 320}, {280, 330}}); shot(e, dir, "harmonics"); click(e, 1038, 118);
-    click(e, 710, 36); dragTo(e, {{105, 225}, {170, 200}, {235, 180}, {300, 225}, {360, 160}}); click(e, 230, 375); shot(e, dir, "sequencer"); check(getp(param("Sequencer")) == 65536, "sequencer switches on"); click(e, 1038, 118);
-    click(e, 820, 36); click(e, 225, 118); on(1, 5700); render(150); shot(e, dir, "morph"); check(getp(param("Morph Mode")) == 65536, "Morph switches to loop"); plug->Voice_Release(handles[1]); click(e, 1038, 118); shot(e, dir, "after");
+    click(e, 870, 36); dragTo(e, {{105, 225}, {170, 200}, {235, 180}, {300, 225}, {360, 160}}); click(e, 230, 375); shot(e, dir, "sequencer"); check(getp(param("Sequencer")) == 65536, "sequencer switches on"); click(e, 1038, 118);
+    click(e, 971, 36); click(e, 225, 118); on(1, 5700); render(150); shot(e, dir, "morph"); check(getp(param("Morph Mode")) == 65536, "Morph switches to loop"); plug->Voice_Release(handles[1]); click(e, 1038, 118); shot(e, dir, "after");
 
     { // right-click, pick "Create automation clip" with the keyboard, see what FL is asked to automate
-        struct { int x, y; const char* p; const char* where; } t[] = {{96, 400, "Filter Cutoff", "knob"}, {520, 380, "Filter Decay", "slider"}, {96, 236, "Osc 1 Wave", "wave selector"}, {96, 170, "Osc 1 Wave", "wave display"}, {90, 320, "Filter Type", "filter selector"}, {710, 36, "Sequencer", "Sequencer button"}, {820, 36, "Morph Mode", "Morph button"}, {850, 494, "Reverb Mix", "effect title"}, {46, 552, "Distortion Type", "effect selector"}, {1075, 565, "Master Volume", "volume"}};
+        struct { int x, y; const char* p; const char* where; } t[] = {{96, 400, "Filter Cutoff", "knob"}, {520, 380, "Filter Decay", "slider"}, {96, 236, "Osc 1 Wave", "wave selector"}, {96, 170, "Osc 1 Wave", "wave display"}, {90, 320, "Filter Type", "filter selector"}, {870, 36, "Sequencer", "Sequencer button"}, {971, 36, "Morph Mode", "Morph button"}, {850, 494, "Reverb Mix", "effect title"}, {46, 552, "Distortion Type", "effect selector"}, {1075, 600, "Mono Lows", "mono lows"}, {916, 212, "Voice Mode", "voice mode"}, {1075, 540, "Master Volume", "volume"}};
         bool ok = true; for (auto& k : t) { menuParam = menuItem = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(k.x, k.y)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(k.x, k.y)); if (menuParam != param(k.p) || menuItem != 2) { ok = false; printf("      %s: got parameter %d item %d\n", k.where, menuParam, menuItem); } } check(ok, "right-click offers FL automation on knobs, sliders, selectors, buttons and titles");
-        menuParam = -1; SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(950, 36)); check(menuParam == -1, "no menu where nothing can be automated");
+        menuParam = -1; SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(1066, 36)); check(menuParam == -1, "no menu where nothing can be automated");
         const int v = plug->ProcessParam(cut, 20000, REC_UpdateValue | REC_FromMIDI | REC_UpdateControl); check(v == 20000 && std::abs(getp(cut) - 20000) < 2, "an automation clip moves the knob");
         float prev = 0, worst = 0; on(2, 4500); render(40); size_t o = out.size(); render(200, [](int i) { plug->ProcessParam(param("Filter Cutoff"), 10000 + (i & 1 ? 45000 : 0), REC_UpdateValue | REC_FromMIDI); }); for (size_t i = o; i < out.size(); ++i) { worst = std::max(worst, std::fabs(out[i] - prev)); prev = out[i]; } plug->Voice_Release(handles[2]); printf("      largest step under violent cutoff automation: %.2f\n", worst); check(worst < .8f, "fast automation does not crackle");
         char nm[256]; bool named = true; for (int i = 0; i < plug->Info->NumParams; ++i) { plug->GetName(FPN_Param, i, 0, nm); named &= nm[0] != 0; plug->GetName(FPN_ParamValue, i, 30000, nm); named &= nm[0] != 0; } check(named, "every parameter has a name and readable values in FL's event editor");
+    }
+    { // undo, redo, typed values, preset files
+        const int c0 = getp(cut); dragTo(e, {{96, 400}, {96, 390}, {96, 430}}); const int c1 = getp(cut); click(e, 710, 36); const int c2 = getp(cut); click(e, 769, 36); check(c1 != c0 && std::abs(c2 - c0) < 2 && std::abs(getp(cut) - c1) < 2, "undo and redo a knob");
+        char was[65], now[65]; const int dt = param("Osc 1 Detune"), d0 = getp(dt); click(e, 591, 36); click(e, 710, 36); check(std::abs(getp(dt) - d0) < 2, "one undo brings back the sound before a preset change"); (void)was; (void)now;
+        SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON | MK_CONTROL, MAKELPARAM(96, 400)); HWND box = GetWindow(e, GW_CHILD); check(box != nullptr, "Ctrl+click opens a value box"); if (box) { SetWindowTextA(box, "1.5 kHz"); shot(e, dir, "typing"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); char v[64]; plug->GetName(FPN_ParamValue, cut, getp(cut), v); check(!strcmp(v, "1.50 kHz") && !GetWindow(e, GW_CHILD), "a typed value is used"); }
+        IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); HGLOBAL hg; GetHGlobalFromStream(t, &hg); const char* raw = (const char*)GlobalLock(hg); int n; memcpy(&n, raw, 4); const wchar_t* file = L"C:\\\u00c4\u00e4ni testi.tapparsaw"; HANDLE f = CreateFileW(file, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD w2; WriteFile(f, raw + 4, n, &w2, nullptr); CloseHandle(f); GlobalUnlock(hg); t->Release();
+        setp("Filter Cutoff", .9f); const size_t bytes = sizeof(DROPFILES) + (wcslen(file) + 2) * 2; HGLOBAL dh = GlobalAlloc(GHND, bytes); auto* df = (DROPFILES*)GlobalLock(dh); df->pFiles = sizeof(DROPFILES); df->fWide = TRUE; wcscpy((wchar_t*)(df + 1), file); GlobalUnlock(dh); SendMessageA(e, WM_DROPFILES, (WPARAM)dh, 0); char v[64]; plug->GetName(FPN_ParamValue, cut, getp(cut), v); check(!strcmp(v, "1.50 kHz"), "dropping a preset file loads it, umlauts included"); shot(e, dir, "ownpreset");
     }
     IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); plug->SaveRestoreState(s, TRUE); std::vector<int> was; for (int i = 0; i < plug->Info->NumParams; ++i) was.push_back(getp(i));
     TFruityPlug* second = make(&h, 43); s->Seek({}, STREAM_SEEK_SET, nullptr); second->SaveRestoreState(s, FALSE); bool same = true; for (int i = 0; i < plug->Info->NumParams; ++i) same &= second->ProcessParam(i, 0, REC_GetValue) == was[i]; check(same, "project save and reload keeps every setting"); s->Release(); second->DestroyObject();

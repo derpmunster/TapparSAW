@@ -1,0 +1,139 @@
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <windowsx.h>
+#include <mmsystem.h>
+#include <objidl.h>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <commdlg.h>
+#include <algorithm>
+#include <cwchar>
+namespace Gdiplus { using std::max; using std::min; }
+#include <gdiplus.h>
+#include "Platform.h"
+
+static HINSTANCE gInst;
+static const wchar_t* kClass = L"TapparSAWPanel";
+static std::wstring w16(const std::string& s) { std::wstring r(s.size() + 1, 0); const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, &r[0], (int)r.size()); r.resize(n > 0 ? n - 1 : 0); return r; }
+static std::string u8(const std::wstring& s) { std::string r(s.size() * 3 + 1, 0); const int n = WideCharToMultiByte(CP_UTF8, 0, s.c_str(), -1, &r[0], (int)r.size(), nullptr, nullptr); r.resize(n > 0 ? n - 1 : 0); return r; }
+
+class WinPanel : public PanelWindow {
+public:
+    WinPanel(HWND parent, int w, int h, PanelEvents& e) : ev(e) {
+        Gdiplus::GdiplusStartupInput in; Gdiplus::GdiplusStartup(&gdi, &in, nullptr);
+        hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, kClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, w, h, parent, nullptr, gInst, this);
+        SetTimer(hwnd, 1, 33, nullptr);
+    }
+    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); canvas.reset(); Gdiplus::GdiplusShutdown(gdi); }
+    void* native() const override { return hwnd; }
+    void redraw() override { InvalidateRect(hwnd, nullptr, FALSE); }
+    void capture(bool on) override { if (on) SetCapture(hwnd); else if (GetCapture() == hwnd) ReleaseCapture(); }
+    void cursor(Cursor c) override { SetCursor(LoadCursor(nullptr, c == Hand ? IDC_HAND : c == Cross ? IDC_CROSS : IDC_ARROW)); }
+    void resize(int w, int h) override { canvas.reset(); SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER); }
+    int popup(const std::vector<MenuItem>& items, int x, int y) override {
+        HMENU m = build(items); POINT p{x, y}; ClientToScreen(hwnd, &p);
+        const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r;
+    }
+    void typeStart(const std::wstring& text, int x, int y, int w, int h) override {
+        typeEnd(); box = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_CENTER | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
+        SetPropW(box, L"old", (HANDLE)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)boxProc));
+        font = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(box, WM_SETFONT, (WPARAM)font, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
+    }
+    std::wstring typeEnd() override { if (!box) return L""; HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); DestroyWindow(w); DeleteObject(font); return t; }
+    std::string askOpen(const std::vector<std::string>& ext) override {
+        std::wstring pat, filter; for (auto& e : ext) pat += (pat.empty() ? L"*." : L";*.") + w16(e);
+        filter = pat; filter.push_back(0); filter += pat; filter.push_back(0); filter.push_back(0);
+        wchar_t file[1024] = L""; OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = hwnd; o.lpstrFile = file; o.nMaxFile = 1024; o.lpstrFilter = filter.c_str(); o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
+        return GetOpenFileNameW(&o) ? u8(file) : "";
+    }
+    std::string askSave(const std::string& folder, const std::string& name, const std::string& extension) override {
+        const std::wstring dir = w16(folder), ext = w16(extension); std::wstring filter = L"*." + ext; filter.push_back(0); filter += L"*." + ext; filter.push_back(0); filter.push_back(0);
+        wchar_t file[1024]; lstrcpynW(file, w16(name).c_str(), 1024); OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = hwnd; o.lpstrFile = file; o.nMaxFile = 1024; o.lpstrInitialDir = dir.c_str(); o.lpstrFilter = filter.c_str(); o.lpstrDefExt = ext.c_str(); o.Flags = OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
+        return GetSaveFileNameW(&o) ? u8(file) : "";
+    }
+    void message(const wchar_t* t) override { MessageBoxW(hwnd, t, L"TapparSAW", MB_OK); }
+
+    static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+        if (m == WM_NCCREATE) { auto* self = (WinPanel*)((CREATESTRUCTW*)lp)->lpCreateParams; self->hwnd = w; SetWindowLongPtrW(w, GWLP_USERDATA, (LONG_PTR)self); }
+        auto* p = (WinPanel*)GetWindowLongPtrW(w, GWLP_USERDATA);
+        return p ? p->handle(m, wp, lp) : DefWindowProcW(w, m, wp, lp);
+    }
+
+private:
+    LRESULT handle(UINT m, WPARAM wp, LPARAM lp) {
+        const float x = (float)GET_X_LPARAM(lp), y = (float)GET_Y_LPARAM(lp); const bool shift = wp & MK_SHIFT, ctrl = wp & MK_CONTROL;
+        switch (m) {
+            case WM_PAINT: {
+                PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); RECT r; GetClientRect(hwnd, &r);
+                if (r.right > 0 && r.bottom > 0) { if (!canvas) canvas.reset(new Gdiplus::Bitmap(r.right, r.bottom, PixelFormat32bppPARGB)); { Gdiplus::Graphics g(canvas.get()); ev.onPaint(g); } Gdiplus::Graphics out(dc); out.DrawImage(canvas.get(), 0, 0, (INT)r.right, (INT)r.bottom); }
+                EndPaint(hwnd, &ps); return 0;
+            }
+            case WM_ERASEBKGND: return 1;
+            case WM_TIMER: ev.onTimer(); return 0;
+            case WM_APP: ev.onTyped(wp != 0); return 0;
+            case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: ev.onDown(x, y, shift, ctrl, m == WM_LBUTTONDBLCLK); return 0;
+            case WM_MOUSEMOVE: if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; } ev.onMove(x, y, shift); return 0;
+            case WM_LBUTTONUP: case WM_CAPTURECHANGED: ev.onUp(); return 0;
+            case WM_MOUSELEAVE: tracking = false; ev.onLeave(); return 0;
+            case WM_RBUTTONDOWN: ev.onRight(x, y); return 0;
+            case WM_MOUSEWHEEL: { POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; ScreenToClient(hwnd, &p); ev.onWheel((float)p.x, (float)p.y, GET_WHEEL_DELTA_WPARAM(wp) / 120.f, GET_KEYSTATE_WPARAM(wp) & MK_SHIFT); return 0; }
+            case WM_DROPFILES: { wchar_t f[1024]; if (DragQueryFileW((HDROP)wp, 0, f, 1024)) ev.onDrop(u8(f)); DragFinish((HDROP)wp); return 0; }
+        }
+        return DefWindowProcW(hwnd, m, wp, lp);
+    }
+    static HMENU build(const std::vector<MenuItem>& items) {
+        HMENU m = CreatePopupMenu();
+        for (auto& i : items) {
+            if (i.separator) { AppendMenuW(m, MF_SEPARATOR, 0, nullptr); continue; }
+            const UINT f = MF_STRING | (i.checked ? MF_CHECKED : 0) | (i.grayed ? MF_GRAYED : 0) | (i.newColumn ? MF_MENUBARBREAK : 0);
+            if (i.sub.empty()) AppendMenuW(m, f, i.id, i.text.c_str()); else AppendMenuW(m, f | MF_POPUP, (UINT_PTR)build(i.sub), i.text.c_str());
+        }
+        return m;
+    }
+    static LRESULT CALLBACK boxProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+        auto old = (WNDPROC)GetPropW(w, L"old");
+        if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
+        if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE)) { PostMessageW(GetParent(w), WM_APP, wp == VK_RETURN, 0); return 0; }
+        if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
+        if (m == WM_KILLFOCUS) PostMessageW(GetParent(w), WM_APP, 0, 0);
+        if (m == WM_NCDESTROY) RemovePropW(w, L"old");
+        return CallWindowProcW(old, w, m, wp, lp);
+    }
+    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr; HFONT font = nullptr; ULONG_PTR gdi = 0; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas;
+};
+std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<WinPanel>((HWND)parent, w, h, e); }
+
+class WinMic : public Microphone {
+public:
+    bool begin() {
+        WAVEFORMATEX f{}; f.wFormatTag = WAVE_FORMAT_PCM; f.nChannels = 1; f.nSamplesPerSec = 44100; f.wBitsPerSample = 16; f.nBlockAlign = 2; f.nAvgBytesPerSec = 88200;
+        if (waveInOpen(&in, WAVE_MAPPER, &f, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) { in = nullptr; return false; }
+        head.lpData = (LPSTR)take.data(); head.dwBufferLength = (DWORD)(take.size() * 2); waveInPrepareHeader(in, &head, sizeof head); waveInAddBuffer(in, &head, sizeof head); waveInStart(in); started = GetTickCount(); return true;
+    }
+    ~WinMic() override { stop(); }
+    size_t recorded() const override { return in && !(head.dwFlags & WHDR_DONE) ? std::min(take.size(), (size_t)((GetTickCount() - started) * 44.1)) : head.dwBytesRecorded / 2; }
+    const int16_t* data() const override { return take.data(); }
+    bool full() const override { return head.dwFlags & WHDR_DONE; }
+    void stop() override { if (!in) return; waveInReset(in); waveInUnprepareHeader(in, &head, sizeof head); waveInClose(in); in = nullptr; }
+private:
+    HWAVEIN in = nullptr; WAVEHDR head{}; std::vector<int16_t> take = std::vector<int16_t>(44100 * 12); DWORD started = 0;
+};
+std::unique_ptr<Microphone> Microphone::start() { auto m = std::make_unique<WinMic>(); if (!m->begin()) return nullptr; return m; }
+
+namespace platform {
+int setting(const char* n, int def) { DWORD v = (DWORD)def, s = sizeof v; RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", w16(n).c_str(), RRF_RT_REG_DWORD, nullptr, &v, &s); return (int)v; }
+void remember(const char* n, int value) { DWORD v = (DWORD)value; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", w16(n).c_str(), REG_DWORD, &v, sizeof v); }
+int displayPercent() { UINT dpi = 96; if (auto f = (UINT(WINAPI*)())(void*)GetProcAddress(GetModuleHandleW(L"user32"), "GetDpiForSystem")) dpi = f(); return (int)(dpi * 100 / 96); }
+uint32_t ticks() { return GetTickCount(); }
+std::string documents() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, p); return u8(p); }
+void reveal(const std::string& f) { ShellExecuteW(nullptr, L"open", w16(f).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
+void beep() { MessageBeep(MB_ICONWARNING); }
+const wchar_t* const kFonts[] = {L"Bahnschrift SemiBold Condensed", L"Bahnschrift", L"Segoe UI", L"Arial", L"Liberation Sans", nullptr};
+}
+
+void panelModuleInit(void* i) { gInst = (HINSTANCE)i; WNDCLASSW c{}; c.style = CS_DBLCLKS; c.lpfnWndProc = WinPanel::proc; c.hInstance = gInst; c.lpszClassName = kClass; RegisterClassW(&c); }
+void panelModuleExit(void* i) { UnregisterClassW(kClass, (HINSTANCE)i); }
+#endif

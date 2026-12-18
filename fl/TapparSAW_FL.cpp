@@ -1,11 +1,17 @@
 // Native FL Studio version. Slides, per-note pitch and Mod X/Y arrive in FinalLevels,
 // which FL keeps updating while a note sounds.
+#ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
 #include <mmsystem.h>
 #include <mmreg.h>
+#endif
+#include <cstring>
 #include <mutex>
 #include "fp_plugclass.h"
+#ifndef _WIN32
+#define S_OK 0
+#endif
 #include "../ui/Panel.h"
 
 using namespace engine;
@@ -20,7 +26,7 @@ public:
     // --- FL calls ---
     intptr_t _stdcall Dispatcher(intptr_t id, intptr_t index, intptr_t value) override {
         switch (id) {
-            case FPD_ShowEditor: if (value) openEditor((HWND)value); else closeEditor(); break;
+            case FPD_ShowEditor: if (value) openEditor((void*)value); else closeEditor(); break;
             case FPD_SetSampleRate: if (value > 0) { Lock l(m); ins.synth.setSampleRate((double)value); } break;
             case FPD_Flush: { Lock l(m); ins.synth.flush(); break; }
             case FPD_UseVoiceLevels: return index == 0 || index == 1 ? 1 : 0;
@@ -111,19 +117,18 @@ public:
         ++ins.revision;
     }
     void resized(int, int) override { fl->Dispatcher(HostTag, FHD_EditorResized, 0, 0); }
-    bool paramMenu(int p, HWND w, POINT at) override { // FL's own entries: automation clip, link to controller, ...
-        HMENU menu = CreatePopupMenu(); int n = 0;
-        for (; n < 100; ++n) {
+    bool paramMenu(int p, PanelWindow& w, int x, int y) override { // FL's own entries: automation clip, link to controller, ...
+        std::vector<MenuItem> menu;
+        for (int n = 0; n < 100; ++n) {
             auto* e = (PParamMenuEntry)fl->Dispatcher(HostTag, FHD_GetParamMenuEntry, p, n);
             if (!e || !e->Name) break;
-            if (e->Name[0] == '-' && !e->Name[1]) AppendMenuA(menu, MF_SEPARATOR, 0, nullptr);
-            else AppendMenuA(menu, MF_STRING | (e->Flags & FHP_Disabled ? MF_GRAYED : 0) | (e->Flags & FHP_Checked ? MF_CHECKED : 0), n + 1, e->Name);
+            MenuItem i{n + 1, std::wstring(e->Name, e->Name + std::strlen(e->Name)), (e->Flags & FHP_Checked) != 0, (e->Flags & FHP_Disabled) != 0}; i.separator = i.text == L"-"; menu.push_back(i);
         }
-        if (n) { AppendMenuA(menu, MF_SEPARATOR, 0, nullptr); AppendMenuA(menu, MF_STRING, 1000, "Reset to default"); }
-        const int r = n ? TrackPopupMenu(menu, TPM_RETURNCMD, at.x, at.y, 0, w, nullptr) : 0;
-        DestroyMenu(menu);
+        if (menu.empty()) return false;
+        menu.push_back(MenuItem::line()); menu.push_back({1000, L"Reset to default"});
+        const int r = w.popup(menu, x, y);
         if (r == 1000) edit(p, defaultNorm(p)); else if (r > 0) fl->Dispatcher(HostTag, FHD_ParamMenu, p, r - 1);
-        return n > 0;
+        return true;
     }
 
 private:
@@ -136,8 +141,8 @@ private:
     int toInt(int p) const { return (int)std::lround(ins.synth.get(p) * kScale); }
     VoiceInput input(const TLevelParams& f, float velocity) { VoiceInput i; i.velocity = velocity; i.pitchCents = f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }
     void hint(int p) { char val[48], s[128]; formatValue(p, ins.synth.get(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", kParams[p].id, val); fl->OnHint(HostTag, s); }
-    void openEditor(HWND parent) { if (panel) { SetParent(panel->window(), parent); return; } panel = Panel::create(parent, *this); EditorHandle = panel->window(); }
-    void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = nullptr; }
+    void openEditor(void* parent) { if (panel) closeEditor(); panel = Panel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
+    void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
 
     TFruityPlugHost* fl; Panel* panel = nullptr;
     std::recursive_mutex m; std::atomic<bool> threadSafe{false};
@@ -145,5 +150,9 @@ private:
     Instrument ins;
 };
 
+#ifdef _WIN32
 extern "C" __declspec(dllexport) TFruityPlug* _stdcall CreatePlugInstance(TFruityPlugHost* host, TPluginTag tag) { return new FLPlugin(host, tag); }
 BOOL WINAPI DllMain(HINSTANCE i, DWORD why, LPVOID) { if (why == DLL_PROCESS_ATTACH) panelModuleInit(i); else if (why == DLL_PROCESS_DETACH) panelModuleExit(i); return TRUE; }
+#else
+extern "C" __attribute__((visibility("default"))) TFruityPlug* CreatePlugInstance(TFruityPlugHost* host, TPluginTag tag) { return new FLPlugin(host, tag); }
+#endif

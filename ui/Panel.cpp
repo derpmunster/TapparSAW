@@ -1,32 +1,48 @@
 #include "Panel.h"
+#include <cwchar>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#ifdef _WIN32
+#include <windows.h>
 #include <objidl.h>
-#include <windowsx.h>
-#include <string>
-#include <vector>
 namespace Gdiplus { using std::max; using std::min; }
 #include <gdiplus.h>
-#include <commdlg.h>
-#include <mmsystem.h>
-#include <shellapi.h>
-#include <shlobj.h>
+#else
+#include "MacGdi.h" // the same drawing calls, on top of AppKit
+#endif
 #include "Hints.h"
 
 using namespace engine;
 using namespace Gdiplus;
 
-float Panel::scale = 0;
-static HINSTANCE gInst;
-static const wchar_t* kClass = L"TapparSAWPanel";
+static float gScale = 0;
+float Panel::scale() { // follows the display until the user picks a size
+    if (gScale <= 0) { const int d = platform::displayPercent(); gScale = std::clamp(platform::setting("Scale", d >= 190 ? 200 : d >= 150 ? 150 : d >= 120 ? 125 : 100), 100, 200) / 100.f; }
+    return gScale;
+}
+int Panel::width() { return (int)std::lround(W * scale()); }
+int Panel::height() { return (int)std::lround(H * scale()); }
 
 // palette
 static const Color kNight(255, 6, 17, 56), kNavy(255, 12, 37, 118), kBlue(255, 26, 62, 168), kIce(255, 150, 178, 240),
     kWhite(255, 255, 255, 255), kOrange(255, 245, 126, 32), kEmber(255, 190, 84, 10), kSteel(255, 196, 208, 228), kSteelDark(255, 92, 108, 142);
 
-static std::wstring wide(const char* s) { wchar_t t[256]; return MultiByteToWideChar(CP_UTF8, 0, s, -1, t, 256) > 0 ? t : L""; }
+static std::wstring wide(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
+    std::wstring r; const auto* p = (const unsigned char*)s;
+    while (*p) {
+        uint32_t c = *p++; int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0; if (more) c &= 0x3F >> more;
+        for (; more && (*p & 0xC0) == 0x80; --more) c = c << 6 | (*p++ & 0x3F);
+        if (sizeof(wchar_t) == 2 && c > 0xFFFF) { c -= 0x10000; r += (wchar_t)(0xD800 + (c >> 10)); r += (wchar_t)(0xDC00 + (c & 0x3FF)); } else r += (wchar_t)c;
+    }
+    return r;
+}
+static std::string ascii(const std::wstring& s) { std::string r; for (wchar_t c : s) r += c < 128 ? (char)c : '?'; return r; }
+namespace fs = std::filesystem;
 
 struct Box { float x, y, w, h; bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
 
-class PanelImpl : public Panel {
+class PanelImpl : public Panel, public PanelEvents {
     enum Type { Knob, Big, Slider, Select };
     struct Ctl { int p; Type t; Box b; int view = -1; }; // view: -1 main panel, else the overlay it belongs to
     enum View { VMain = -1, VOsc1, VOsc2, VSeq, VMorph };
@@ -36,37 +52,26 @@ class PanelImpl : public Panel {
                BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BCount };
 
 public:
-    PanelImpl(HWND parent, PanelHost& h) : host(h), ins(h.instrument()) {
-        GdiplusStartupInput in; GdiplusStartup(&gdi, &in, nullptr);
-        if (scale <= 0) scale = firstScale();
-        hints = setting(L"Hints", 1) != 0; pickFont(); layout();
-        hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, kClass, L"", WS_CHILD | WS_VISIBLE, 0, 0, px(W), px(H), parent, nullptr, gInst, this);
-        SetTimer(hwnd, 1, 33, nullptr);
+    PanelImpl(void* parent, PanelHost& h) : host(h), ins(h.instrument()) {
+        hints = platform::setting("Hints", 1) != 0; layout();
+        win = PanelWindow::open(parent, width(), height(), *this);
     }
-    ~PanelImpl() override { back.reset(); canvas.reset(); heat.reset(); family.reset(); GdiplusShutdown(gdi); }
-    HWND window() const override { return hwnd; }
-    void destroy() override { stopRecording(false); endTyping(false); HWND w = hwnd; SetWindowLongPtrW(w, GWLP_USERDATA, 0); DestroyWindow(w); delete this; }
+    void* window() const override { return win->native(); }
+    void destroy() override { mic.reset(); endTyping(false); back.reset(); heat.reset(); family.reset(); win.reset(); delete this; }
 
-    LRESULT message(UINT m, WPARAM wp, LPARAM lp) {
-        const float x = GET_X_LPARAM(lp) / scale, y = GET_Y_LPARAM(lp) / scale;
-        switch (m) {
-            case WM_PAINT: { PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); paint(dc); EndPaint(hwnd, &ps); return 0; }
-            case WM_ERASEBKGND: return 1;
-            case WM_TIMER: if (changed()) InvalidateRect(hwnd, nullptr, FALSE); return 0;
-            case WM_APP: endTyping(wp != 0); return 0;
-            case WM_LBUTTONDOWN: if (wp & MK_CONTROL) { typeValue(x, y); return 0; } endTyping(false); down(x, y, wp & MK_SHIFT); return 0;
-            case WM_LBUTTONDBLCLK: if (!dbl(x, y)) down(x, y, wp & MK_SHIFT); return 0;
-            case WM_MOUSEMOVE: move(x, y, wp & MK_SHIFT); return 0;
-            case WM_LBUTTONUP: up(); return 0;
-            case MM_WIM_DATA: if (wave_in) stopRecording(true); return 0; // 12 seconds are full
-            case WM_DROPFILES: { wchar_t f[1024]; if (DragQueryFileW((HDROP)wp, 0, f, 1024)) { const wchar_t* e = wcsrchr(f, L'.'); if (e && !lstrcmpiW(e, L".tapparsaw")) openPreset(f); else loadFile(f); } DragFinish((HDROP)wp); return 0; }
-            case WM_CAPTURECHANGED: up(); return 0;
-            case WM_MOUSELEAVE: hover = -1; tracking = false; dirty(); return 0;
-            case WM_RBUTTONDOWN: right(x, y); return 0;
-            case WM_MOUSEWHEEL: { POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; ScreenToClient(hwnd, &p); wheel(p.x / scale, p.y / scale, GET_WHEEL_DELTA_WPARAM(wp) / 120.f, GET_KEYSTATE_WPARAM(wp) & MK_SHIFT); return 0; }
-        }
-        return DefWindowProcW(hwnd, m, wp, lp);
+    void onTimer() override { if (changed()) dirty(); if (mic && mic->full()) stopRecording(true); }
+    void onDown(float x, float y, bool shift, bool ctrl, bool twice) override {
+        x /= scale(); y /= scale(); if (ctrl) { typeValue(x, y); return; }
+        endTyping(false); if (!twice || !dbl(x, y)) down(x, y, shift);
     }
+    void onMove(float x, float y, bool shift) override { move(x / scale(), y / scale(), shift); }
+    void onUp() override { up(); }
+    void onLeave() override { hover = -1; dirty(); }
+    void onRight(float x, float y) override { right(x / scale(), y / scale()); }
+    void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); }
+    void onDrop(const std::string& f) override { if (fs::u8path(f).extension() == ".tapparsaw") openPreset(f); else loadFile(f); }
+    void onTyped(bool ok) override { endTyping(ok); }
+    void onPaint(Graphics& g) override { paint(g); }
 
 private:
     // ---------- layout ----------
@@ -125,8 +130,8 @@ private:
         bx += 24; btn[BSmooth] = {bx, by, 84, 28}; btn[BNorm] = {bx + 88, by, 96, 28};
     }
 
-    int px(float v) const { return (int)std::lround(v * scale); }
-    void dirty() { InvalidateRect(hwnd, nullptr, FALSE); }
+    int px(float v) const { return (int)std::lround(v * scale()); }
+    void dirty() { if (win) win->redraw(); }
     bool visible(int b) const {
         if (b <= BSettings) return true;
         switch (editing) { case VMain: return b <= BEdit2; case VSeq: return b == BClose || b == BRun || b == BSeqClear; case VMorph: return b == BClose || (b >= BMOff && (b < BEarlier || longSource())); default: return b >= BOsc1 && b <= BClose; }
@@ -139,7 +144,7 @@ private:
         bool c = false;
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; c = true; } }
         if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
-        if (editing == VMorph && (wave_in || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
+        if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
         for (int k = 0; k < 2; ++k) { const float now = std::max(ins.synth.takePeak(k), meter[k] * .86f), v = now < .002f ? 0 : now; if (std::fabs(v - meter[k]) > .004f || (v == 0) != (meter[k] == 0)) c = true; meter[k] = v; }
         return c;
     }
@@ -148,23 +153,22 @@ private:
     void setParam(int p, float n) { host.edit(p, std::clamp(n, 0.f, 1.f)); dirty(); }
     void bare(int p, float n) { host.beginEdit(p); setParam(p, n); host.endEdit(p); }
     void once(int p, float n) { // repeated nudges of one control count as a single step for Undo
-        const DWORD t = GetTickCount(); if (lastOnce != p || t - lastTime > 900) snapshot();
+        const uint32_t t = platform::ticks(); if (lastOnce != p || t - lastTime > 900) snapshot();
         lastOnce = p; lastTime = t; bare(p, n);
     }
 
     void down(float x, float y, bool shift) {
-        if (editing == VSeq && grid.has(x, y)) { snapshot(); SetCapture(hwnd); drawing = true; stepDown(x, y); return; }
-        if (waveOpen() && plot.has(x, y)) { snapshot(); SetCapture(hwnd); drawing = true; lastX = x; lastY = y; anchorX = x; anchorY = y; base = wave; draw(x, y, shift); return; }
+        if (editing == VSeq && grid.has(x, y)) { snapshot(); win->capture(true); drawing = true; stepDown(x, y); return; }
+        if (waveOpen() && plot.has(x, y)) { snapshot(); win->capture(true); drawing = true; lastX = x; lastY = y; anchorX = x; anchorY = y; base = wave; draw(x, y, shift); return; }
         const int b = buttonAt(x, y);
         if (b >= 0) { press(b); return; }
         const int c = ctlAt(x, y);
         if (c < 0) return;
         if (ctls[c].t == Select) { choose(c); return; }
         drag = c; dragV = ins.synth.get(ctls[c].p); lastX = x; lastY = y;
-        snapshot(); SetCapture(hwnd); host.beginEdit(ctls[c].p); dirty();
+        snapshot(); win->capture(true); host.beginEdit(ctls[c].p); dirty();
     }
     void move(float x, float y, bool shift) {
-        if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; }
         if (drawing) { if (editing == VSeq) stepPaint(x, y); else draw(x, y, shift); return; }
         if (drag >= 0) {
             const float range = ctls[drag].t == Slider ? 104.f : 170.f;
@@ -173,12 +177,12 @@ private:
         }
         const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), h = b >= 0 ? 1000 + b : c;
         if (h != hover) { hover = h; dirty(); }
-        SetCursor(LoadCursor(nullptr, waveOpen() && plot.has(x, y) ? IDC_CROSS : (editing == VSeq && grid.has(x, y)) || h >= 1000 || (c >= 0 && ctls[c].t == Select) ? IDC_HAND : IDC_ARROW));
+        win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : (editing == VSeq && grid.has(x, y)) || h >= 1000 || (c >= 0 && ctls[c].t == Select) ? PanelWindow::Hand : PanelWindow::Arrow);
     }
     void up() {
         if (drag >= 0) { const int p = ctls[drag].p; drag = -1; host.endEdit(p); dirty(); }
         if (drawing) { drawing = false; host.stateChanged(); dirty(); }
-        if (GetCapture() == hwnd) ReleaseCapture();
+        win->capture(false);
     }
     bool dbl(float x, float y) {
         if ((waveOpen() && plot.has(x, y)) || (editing == VSeq && grid.has(x, y)) || buttonAt(x, y) >= 0) return false;
@@ -202,11 +206,8 @@ private:
     }
     void right(float x, float y) {
         const int param = paramAt(x, y); if (param < 0 || drag >= 0 || drawing) return;
-        POINT p{px(x), px(y)}; ClientToScreen(hwnd, &p);
-        if (host.paramMenu(param, hwnd, p)) return;
-        HMENU m = CreatePopupMenu(); AppendMenuW(m, MF_STRING, 1, L"Reset to default");
-        if (TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr) == 1) once(param, defaultNorm(param));
-        DestroyMenu(m);
+        if (host.paramMenu(param, *win, px(x), px(y))) return;
+        if (win->popup({{1, L"Reset to default"}}, px(x), px(y)) == 1) once(param, defaultNorm(param));
     }
     void wheel(float x, float y, float d, bool fine) {
         if (drag >= 0 || drawing) return;
@@ -216,9 +217,8 @@ private:
         once(p, ins.synth.get(p) + d * (i.kind == Kind::Choice ? -step : step));
     }
     int menuAt(const Box& b, const std::vector<std::wstring>& items, int current) {
-        HMENU m = CreatePopupMenu(); for (size_t i = 0; i < items.size(); ++i) AppendMenuW(m, MF_STRING | ((int)i == current ? MF_CHECKED : 0), i + 1, items[i].c_str());
-        POINT p{px(b.x), px(b.y + b.h)}; ClientToScreen(hwnd, &p);
-        const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r - 1;
+        std::vector<MenuItem> m; for (size_t i = 0; i < items.size(); ++i) m.push_back({(int)i + 1, items[i], (int)i == current});
+        return popup(m, b) - 1;
     }
     void choose(int c) {
         const int p = ctls[c].p; std::vector<std::wstring> v; for (int i = 0; i <= (int)kParams[p].hi; ++i) v.push_back(wide(kParams[p].choices[i]));
@@ -234,24 +234,23 @@ private:
     }
     int presetIndex() const { for (int i = 0; i < kNumPresets; ++i) if (!std::strcmp(ins.name, kPresets[i].name)) return i; return 0; }
     void presetMenu() { // category > sounds, then sequences
-        HMENU root = CreatePopupMenu(); const int now = presetIndex();
-        AppendMenuW(root, MF_STRING, 1, L"Init"); AppendMenuW(root, MF_SEPARATOR, 0, nullptr);
+        const int now = presetIndex(); std::vector<MenuItem> root{{1, L"Init", now == 0 && !std::strcmp(ins.name, "Init")}, MenuItem::line()};
         for (int c = 0; c < 5; ++c) {
-            HMENU cat = CreatePopupMenu();
+            MenuItem cat{0, wide(kCategories[c]), now && kPresets[now].category == c};
             for (int seq = 0; seq < 2; ++seq) {
-                HMENU sub = CreatePopupMenu(); bool here = false;
-                for (int i = 1; i < kNumPresets; ++i) if (kPresets[i].category == c && kPresets[i].sequence == (seq == 1)) { AppendMenuA(sub, MF_STRING | (i == now ? MF_CHECKED : 0), i + 1, kPresets[i].name); here |= i == now; }
-                AppendMenuW(cat, MF_POPUP | (here ? MF_CHECKED : 0), (UINT_PTR)sub, seq ? L"Sequences" : L"Sounds");
+                MenuItem sub{0, seq ? L"Sequences" : L"Sounds"};
+                for (int i = 1; i < kNumPresets; ++i) if (kPresets[i].category == c && kPresets[i].sequence == (seq == 1)) { MenuItem it{i + 1, wide(kPresets[i].name), i == now}; it.newColumn = !sub.sub.empty() && sub.sub.size() % 20 == 0; sub.checked |= i == now; sub.sub.push_back(it); }
+                cat.sub.push_back(sub);
             }
-            AppendMenuW(root, MF_POPUP | (now && kPresets[now].category == c ? MF_CHECKED : 0), (UINT_PTR)cat, wide(kCategories[c]).c_str());
+            root.push_back(cat);
         }
-        const auto own = ownPresets(); HMENU mine = CreatePopupMenu(); // the user's files
-        for (size_t i = 0; i < own.size(); ++i) { const std::string n = stem(own[i], 200); AppendMenuW(mine, MF_STRING | (!now && n == ins.name ? MF_CHECKED : 0) | (i && i % 32 == 0 ? MF_MENUBARBREAK : 0), 2000 + i, wide(n.c_str()).c_str()); }
-        if (own.empty()) AppendMenuW(mine, MF_STRING | MF_GRAYED, 0, L"Use Save to add one");
-        AppendMenuW(root, MF_SEPARATOR, 0, nullptr); AppendMenuW(root, MF_POPUP, (UINT_PTR)mine, L"My presets");
-        const int r = popup(root, btn[BName]); if (r >= 2000 && (size_t)(r - 2000) < own.size()) openPreset(presetFolder() + L"\\" + own[r - 2000]); else if (r > 0) preset(r - 1);
+        const auto own = ownPresets(); MenuItem mine{0, L"My presets"}; // the user's files
+        for (size_t i = 0; i < own.size(); ++i) { const std::string n = stem(own[i], 200); MenuItem it{2000 + (int)i, wide(n.c_str()), !now && n == ins.name}; it.newColumn = i && i % 25 == 0; mine.sub.push_back(it); }
+        if (own.empty()) { MenuItem none{0, L"Use Save to add one"}; none.grayed = true; mine.sub.push_back(none); }
+        root.push_back(MenuItem::line()); root.push_back(mine);
+        const int r = popup(root, btn[BName]); if (r >= 2000 && (size_t)(r - 2000) < own.size()) openPreset(own[r - 2000]); else if (r > 0 && r <= kNumPresets) preset(r - 1);
     }
-    int popup(HMENU m, const Box& b) { POINT p{px(b.x), px(b.y + b.h)}; ClientToScreen(hwnd, &p); const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r; }
+    int popup(const std::vector<MenuItem>& m, const Box& b) { return win->popup(m, px(b.x), px(b.y + b.h)); }
     void overlay(Graphics& g) { GraphicsPath p; plate(p, ed, 22); SolidBrush f(Color(252, 7, 20, 66)); g.FillPath(&f, &p); Pen o(kSteel, 1.6f); g.DrawPath(&o, &p); button(g, BClose, L"Done"); for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == editing) control(g, (int)i); }
 
     // ---------- history and own presets ----------
@@ -267,80 +266,65 @@ private:
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != was[i]) bare(i, v); } // tell the host
         host.stateChanged(); dirty(); return true;
     }
-    static std::wstring presetFolder() {
-        wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, p); std::wstring d = std::wstring(p) + L"\\TapparSAW"; CreateDirectoryW(d.c_str(), nullptr); d += L"\\Presets"; CreateDirectoryW(d.c_str(), nullptr); return d;
+    static std::string presetFolder() { std::error_code e; const fs::path d = fs::u8path(platform::documents()) / "TapparSAW" / "Presets"; fs::create_directories(d, e); return d.u8string(); }
+    static std::vector<std::string> ownPresets() {
+        std::vector<std::string> v; std::error_code e;
+        for (fs::directory_iterator i(fs::u8path(presetFolder()), e), end; !e && i != end && v.size() < 1000; i.increment(e)) if (i->path().extension() == ".tapparsaw") v.push_back(i->path().u8string());
+        std::sort(v.begin(), v.end(), [](const std::string& a, const std::string& b) { return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(), [](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); }); }); return v;
     }
-    static std::vector<std::wstring> ownPresets() {
-        std::vector<std::wstring> v; WIN32_FIND_DATAW f; HANDLE h = FindFirstFileW((presetFolder() + L"\\*.tapparsaw").c_str(), &f);
-        if (h != INVALID_HANDLE_VALUE) { do v.push_back(f.cFileName); while (v.size() < 1000 && FindNextFileW(h, &f)); FindClose(h); }
-        std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return lstrcmpiW(a.c_str(), b.c_str()) < 0; }); return v;
+    static std::string stem(const std::string& path, size_t max) { // file name without extension, cut between characters
+        std::string n = fs::u8path(path).stem().u8string(); if (n.size() < max) return n;
+        size_t k = max - 1; while (k && ((unsigned char)n[k] & 0xC0) == 0x80) --k;
+        return n.substr(0, k);
     }
-    static std::string stem(const std::wstring& path, size_t max) {
-        size_t a = path.find_last_of(L"\\/"); a = a == std::wstring::npos ? 0 : a + 1; size_t b = path.find_last_of(L'.'); if (b == std::wstring::npos || b < a) b = path.size();
-        std::wstring n = path.substr(a, b - a); char t[256];
-        for (;;) { const int k = WideCharToMultiByte(CP_UTF8, 0, n.c_str(), -1, t, sizeof t, nullptr, nullptr); if (k > 0 && (size_t)k <= max) return t; if (n.empty()) return ""; n.pop_back(); }
+    static bool readFile(const std::string& path, std::vector<uint8_t>& d, size_t most) {
+        std::ifstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
+        f.seekg(0, std::ios::end); const auto size = f.tellg(); if (size < 0) return false;
+        f.seekg(0); d.resize((size_t)std::min<long long>((long long)size, (long long)most)); f.read((char*)d.data(), (std::streamsize)d.size()); d.resize((size_t)f.gcount()); return true;
     }
     void savePreset() {
-        wchar_t file[1024]; const std::wstring dir = presetFolder(); std::wstring n = wide(ins.name); for (wchar_t& c : n) if (wcschr(L"\\/:*?\"<>|", c)) c = L' '; lstrcpynW(file, n.c_str(), 1024);
-        OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = hwnd; o.lpstrFile = file; o.nMaxFile = 1024; o.lpstrInitialDir = dir.c_str(); o.lpstrFilter = L"TapparSAW preset\0*.tapparsaw\0"; o.lpstrDefExt = L"tapparsaw"; o.lpstrTitle = L"Save preset"; o.Flags = OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
-        if (GetSaveFileNameW(&o)) writePreset(file);
+        std::string n = ins.name; for (char& c : n) if (std::strchr("\\/:*?\"<>|", c)) c = ' ';
+        std::string f = win->askSave(presetFolder(), n, "tapparsaw"); if (!f.empty()) writePreset(f);
     }
-    bool writePreset(const wchar_t* file) {
-        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); const auto d = ins.save(); DWORD w = 0;
-        HANDLE h = CreateFileW(file, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); const bool ok = h != INVALID_HANDLE_VALUE && WriteFile(h, d.data(), (DWORD)d.size(), &w, nullptr) && w == d.size(); if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-        if (!ok) MessageBoxW(hwnd, L"The preset could not be saved there. Try another folder.", L"TapparSAW", MB_ICONWARNING);
-        host.stateChanged(); dirty(); return ok;
+    void writePreset(const std::string& file) {
+        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); const auto d = ins.save();
+        std::ofstream f(fs::u8path(file), std::ios::binary); f.write((const char*)d.data(), (std::streamsize)d.size()); f.close();
+        if (!f) win->message(L"The preset could not be saved there. Try another folder.");
+        host.stateChanged(); dirty();
     }
-    void openPreset(const std::wstring& file) {
-        HANDLE h = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr); std::vector<uint8_t> d(1 << 20); DWORD n = 0; if (h != INVALID_HANDLE_VALUE) { if (!ReadFile(h, d.data(), (DWORD)d.size(), &n, nullptr)) n = 0; CloseHandle(h); } d.resize(n);
-        snapshot(); if (!apply(d)) { past.pop_back(); MessageBoxW(hwnd, L"That file is not a TapparSAW preset.", L"TapparSAW", MB_ICONWARNING); return; }
+    void openPreset(const std::string& file) {
+        std::vector<uint8_t> d; readFile(file, d, 1 << 20); snapshot();
+        if (!apply(d)) { past.pop_back(); win->message(L"That file is not a TapparSAW preset."); return; }
         std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); dirty();
     }
 
     // ---------- settings, remembered for every window ----------
-    static DWORD setting(const wchar_t* n, DWORD def) { DWORD v = def, s = sizeof v; RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", n, RRF_RT_REG_DWORD, nullptr, &v, &s); return v; }
-    static void remember(const wchar_t* n, DWORD v) { RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", n, REG_DWORD, &v, sizeof v); }
-    static float firstScale() { // follows the Windows display scale until the user picks a size
-        UINT dpi = 96; if (auto f = (UINT(WINAPI*)())(void*)GetProcAddress(GetModuleHandleW(L"user32"), "GetDpiForSystem")) dpi = f();
-        const DWORD pc = setting(L"Scale", dpi >= 192 ? 200 : dpi >= 144 ? 150 : dpi >= 120 ? 125 : 100); return std::clamp((float)pc, 100.f, 200.f) / 100;
-    }
-    void resize(int percent) { scale = percent / 100.f; remember(L"Scale", percent); back.reset(); canvas.reset(); SetWindowPos(hwnd, nullptr, 0, 0, px(W), px(H), SWP_NOMOVE | SWP_NOZORDER); host.resized(px(W), px(H)); }
+    void resize(int percent) { gScale = percent / 100.f; platform::remember("Scale", percent); back.reset(); win->resize(width(), height()); host.resized(width(), height()); }
     void settings() {
-        HMENU m = CreatePopupMenu(), size = CreatePopupMenu(); static const int pc[] = {100, 125, 150, 175, 200}, st[] = {1, 2, 3, 4, 5, 7, 12, 24};
-        for (int p : pc) AppendMenuW(size, MF_STRING | (px(100) == p ? MF_CHECKED : 0), p, (std::to_wstring(p) + L" %").c_str());
-        AppendMenuW(m, MF_POPUP, (UINT_PTR)size, L"Window size");
-        if (host.usesPitchWheel()) { HMENU bend = CreatePopupMenu(); const int now = (int)std::lround(toReal(BendRange, ins.synth.get(BendRange))); for (int s : st) AppendMenuW(bend, MF_STRING | (s == now ? MF_CHECKED : 0), 500 + s, (std::to_wstring(s) + (s == 1 ? L" semitone" : L" semitones")).c_str()); AppendMenuW(m, MF_POPUP, (UINT_PTR)bend, L"Pitch bend range"); }
-        AppendMenuW(m, MF_STRING | (ins.synth.isMulticore() ? MF_CHECKED : 0), 1, L"Multicore"); AppendMenuW(m, MF_STRING | (hints ? MF_CHECKED : 0), 2, L"Show hints");
-        AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, 3, L"Open preset folder"); AppendMenuW(m, MF_STRING, 4, L"About TapparSAW");
+        MenuItem size{0, L"Window size"}, bend{0, L"Pitch bend range"};
+        for (int p : {100, 125, 150, 175, 200}) size.sub.push_back({p, std::to_wstring(p) + L" %", px(100) == p});
+        const int now = (int)std::lround(toReal(BendRange, ins.synth.get(BendRange))); for (int s : {1, 2, 3, 4, 5, 7, 12, 24}) bend.sub.push_back({500 + s, std::to_wstring(s) + (s == 1 ? L" semitone" : L" semitones"), s == now});
+        std::vector<MenuItem> m{size}; if (host.usesPitchWheel()) m.push_back(bend);
+        m.push_back({1, L"Multicore", ins.synth.isMulticore()}); m.push_back({2, L"Show hints", hints}); m.push_back(MenuItem::line()); m.push_back({3, L"Open preset folder"}); m.push_back({4, L"About TapparSAW"});
         const int r = popup(m, btn[BSettings]);
         if (r >= 500) once(BendRange, toNorm(BendRange, (float)(r - 500))); else if (r >= 100) resize(r);
         else if (r == 1) { host.setMulticore(!ins.synth.isMulticore()); host.stateChanged(); }
-        else if (r == 2) { hints = !hints; remember(L"Hints", hints); }
-        else if (r == 3) ShellExecuteW(hwnd, L"open", presetFolder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        else if (r == 4) MessageBoxW(hwnd, L"TapparSAW 1.0\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios.", L"About TapparSAW", MB_OK);
+        else if (r == 2) { hints = !hints; platform::remember("Hints", hints); }
+        else if (r == 3) platform::reveal(presetFolder());
+        else if (r == 4) win->message(L"TapparSAW 1.0\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios.");
         dirty();
     }
 
-    // ---------- typing a value (Ctrl+click) ----------
-    static LRESULT CALLBACK boxProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
-        auto old = (WNDPROC)GetPropW(w, L"old");
-        if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
-        if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE)) { PostMessageW(GetParent(w), WM_APP, wp == VK_RETURN, 0); return 0; }
-        if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
-        if (m == WM_KILLFOCUS) PostMessageW(GetParent(w), WM_APP, 0, 0);
-        if (m == WM_NCDESTROY) RemovePropW(w, L"old");
-        return CallWindowProcW(old, w, m, wp, lp);
-    }
+    // ---------- typing a value (Ctrl+click, Command+click on a Mac) ----------
     void typeValue(float x, float y) {
         const int c = buttonAt(x, y) >= 0 ? -1 : ctlAt(x, y); if (c < 0 || ctls[c].t == Select) return;
-        endTyping(false); typing = ctls[c].p; char t[64]; formatValue(typing, ins.synth.get(typing), t, sizeof t); const Box& b = ctls[c].b;
-        box = CreateWindowExW(0, L"EDIT", wide(t).c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_CENTER | ES_AUTOHSCROLL, px(b.x + b.w / 2 - 36), px(b.y + b.h - 22), px(72), px(22), hwnd, nullptr, gInst, nullptr);
-        SetPropW(box, L"old", (HANDLE)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)boxProc)); boxFont = CreateFontW(-px(13), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(box, WM_SETFONT, (WPARAM)boxFont, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
+        endTyping(false); typing = ctls[c].p; isTyping = true; char t[64]; formatValue(typing, ins.synth.get(typing), t, sizeof t); const Box& b = ctls[c].b;
+        win->typeStart(wide(t), px(b.x + b.w / 2 - 36), px(b.y + b.h - 22), px(72), px(22));
     }
     void endTyping(bool keep) {
-        if (!box) return;
-        HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); DestroyWindow(w); DeleteObject(boxFont); if (!keep) return;
-        char a[64]; WideCharToMultiByte(CP_UTF8, 0, t, -1, a, sizeof a, nullptr, nullptr); a[63] = 0; float n; if (parseValue(typing, a, n)) once(typing, n); else MessageBeep(MB_ICONWARNING);
+        if (!isTyping) return;
+        isTyping = false; const std::string t = ascii(win->typeEnd()); float n; if (!keep) return;
+        if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
     std::wstring hintText() const {
         static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSeq, L"Open the 16-step sequencer"}, {BMorph, L"Colour the sound with the tone of a recording"}, {BSettings, L"Window size, multicore, hints and more"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
@@ -396,24 +380,16 @@ private:
         const int r = menuAt(btn[BLibrary], v, now); if (r >= 0) useImprint(builtInImprint(r));
     }
     void browse() {
-        wchar_t file[1024] = L""; OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = hwnd; o.lpstrFile = file; o.nMaxFile = 1024; o.lpstrFilter = L"WAV or MP3\0*.wav;*.mp3\0"; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
-        if (GetOpenFileNameW(&o)) loadFile(file);
+        const std::string f = win->askOpen({"wav", "mp3"}); if (!f.empty()) loadFile(f);
     }
-    void loadFile(const wchar_t* path) {
-        editing = VMorph; dirty();
-        HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr); LARGE_INTEGER size{};
-        std::vector<uint8_t> d; bool ok = h != INVALID_HANDLE_VALUE && GetFileSizeEx(h, &size);
-        if (ok) { d.resize((size_t)std::min<long long>(size.QuadPart, 200 << 20)); DWORD got = 0; ok = ReadFile(h, d.data(), (DWORD)d.size(), &got, nullptr); d.resize(got); }
-        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-        std::vector<float> m; double rate;
-        if (!ok) { note = L"That file could not be opened."; return; }
+    void loadFile(const std::string& path) {
+        stopRecording(false); editing = VMorph; dirty(); std::vector<uint8_t> d; std::vector<float> m; double rate;
+        if (!readFile(path, d, 200 << 20)) { note = L"That file could not be opened."; return; }
         if (!readAudio(d.data(), d.size(), m, rate)) { note = L"That file could not be read. Use a WAV or MP3."; return; }
-        const wchar_t* base = path; for (const wchar_t* c = path; *c; ++c) if (*c == L'\\' || *c == L'/') base = c + 1;
-        char nm[40] = "";  WideCharToMultiByte(CP_UTF8, 0, std::wstring(base).substr(0, 24).c_str(), -1, nm, sizeof nm, nullptr, nullptr); nm[39] = 0; if (char* dot = std::strrchr(nm, '.')) *dot = 0;
-        source.swap(m); sourceRate = rate; sourceName = nm; sourceAt = 0; section();
+        source.swap(m); sourceRate = rate; sourceName = stem(path, 40); sourceAt = 0; section();
     }
     // Files longer than 12 seconds are used one section at a time.
-    bool longSource() const { return source.size() > sourceRate * 12.5 && !wave_in; }
+    bool longSource() const { return source.size() > sourceRate * 12.5 && !mic; }
     void section() {
         const size_t from = std::min(source.size(), (size_t)(sourceAt * sourceRate)), n = std::min(source.size() - from, (size_t)(sourceRate * 12)); Imprint im;
         if (analyse(source.data() + from, n, sourceRate, sourceName.c_str(), im)) { const bool keep = longSource(); useImprint(im, keep); }
@@ -421,29 +397,25 @@ private:
     }
     void shiftSection(int dir) { const float last = std::max(0.f, (float)(source.size() / sourceRate) - 3); sourceAt = std::clamp(sourceAt + dir * 6.f, 0.f, last); section(); }
     void record() {
-        if (wave_in) { stopRecording(true); return; }
-        WAVEFORMATEX f{}; f.wFormatTag = WAVE_FORMAT_PCM; f.nChannels = 1; f.nSamplesPerSec = 44100; f.wBitsPerSample = 16; f.nBlockAlign = 2; f.nAvgBytesPerSec = 88200;
-        if (waveInOpen(&wave_in, WAVE_MAPPER, &f, (DWORD_PTR)hwnd, 0, CALLBACK_WINDOW) != MMSYSERR_NOERROR) { wave_in = nullptr; note = L"No microphone available. Check that one is connected and that Windows allows apps to use it."; dirty(); return; }
-        take.assign(44100 * 12, 0); head = {}; head.lpData = (LPSTR)take.data(); head.dwBufferLength = (DWORD)(take.size() * 2);
-        waveInPrepareHeader(wave_in, &head, sizeof head); waveInAddBuffer(wave_in, &head, sizeof head); waveInStart(wave_in); started = GetTickCount(); note.clear(); dirty();
+        if (mic) { stopRecording(true); return; }
+        mic = Microphone::start(); note = mic ? L"" : L"No microphone available. Check that one is connected and that your computer lets this app use it."; dirty();
     }
     void stopRecording(bool keep) {
-        if (!wave_in) return;
-        HWAVEIN w = wave_in; wave_in = nullptr; waveInReset(w); waveInUnprepareHeader(w, &head, sizeof head); waveInClose(w);
-        if (!keep) return;
-        const size_t n = std::min(take.size(), (size_t)head.dwBytesRecorded / 2); std::vector<float> m(n); for (size_t i = 0; i < n; ++i) m[i] = take[i] / 32768.f;
-        Imprint im; if (analyse(m.data(), n, 44100, "My recording", im)) useImprint(im); else { note = L"Nothing was heard. Check the microphone level and try again."; dirty(); }
+        if (!mic) return;
+        mic->stop(); const size_t n = mic->recorded(); std::vector<float> m(n); for (size_t i = 0; i < n; ++i) m[i] = mic->data()[i] / 32768.f;
+        mic.reset(); dirty(); if (!keep) return;
+        Imprint im; if (analyse(m.data(), n, 44100, "My recording", im)) useImprint(im); else note = L"Nothing was heard. Check the microphone level and try again.";
     }
     void morph(Graphics& g) {
         overlay(g); const int mode = (int)toReal(MMode, shown[MMode]); static const wchar_t* names[] = {L"Off", L"Stab", L"Loop"};
         for (int i = 0; i < 3; ++i) button(g, BMOff + i, names[i], mode == i);
         text(g, mode == 1 ? L"Every note plays the recording's tone once" : mode == 2 ? L"The recording's tone drifts back and forth" : L"Presses the changing tone of a recording onto the synth", {btn[BMLoop].x + 92, btn[BMOff].y, 420, 28}, 14, kIce, StringAlignmentNear);
         const Imprint im = ins.synth.imprint.get();
-        button(g, BLibrary, wide(im.name).c_str()); button(g, BLoad, L"Load file"); button(g, BRecord, wave_in ? L"Stop" : L"Record", wave_in != nullptr);
+        button(g, BLibrary, wide(im.name).c_str()); button(g, BLoad, L"Load file"); button(g, BRecord, mic ? L"Stop" : L"Record", mic != nullptr);
         SolidBrush bk(Color(255, 4, 11, 38)); g.FillRectangle(&bk, map.x, map.y, map.w, map.h);
-        if (wave_in) {
-            const float sec = (GetTickCount() - started) / 1000.f; const size_t at = std::min(take.size(), (size_t)(sec * 44100)); SolidBrush on(kOrange);
-            for (int i = 0; i < 264; ++i) { const size_t c = (size_t)(i * take.size() / 264); if (c >= at) break; int pk = 0; for (size_t k = c; k < std::min(at, c + take.size() / 264); k += 8) pk = std::max(pk, std::abs((int)take[k])); const float h = std::max(2.f, map.h * pk / 32768.f); g.FillRectangle(&on, map.x + map.w * i / 264, map.y + (map.h - h) / 2, map.w / 264 - 1, h); }
+        if (mic) {
+            const size_t at = mic->recorded(), all = 44100 * 12; const float sec = at / 44100.f; SolidBrush on(kOrange);
+            for (int i = 0; i < 264; ++i) { const size_t c = (size_t)(i * all / 264); if (c >= at) break; int pk = 0; for (size_t k = c; k < std::min(at, c + all / 264); k += 8) pk = std::max(pk, std::abs((int)mic->data()[k])); const float h = std::max(2.f, map.h * pk / 32768.f); g.FillRectangle(&on, map.x + map.w * i / 264, map.y + (map.h - h) / 2, map.w / 264 - 1, h); }
             wchar_t t[48]; swprintf(t, 48, L"Recording %.1f s of 12 s", sec); text(g, t, {map.x + 10, map.y + 6, 240, 20}, 14, kWhite, StringAlignmentNear);
         } else if (im.frames > 1) {
             if (!heat) { // time runs right, low tones at the bottom
@@ -545,7 +517,7 @@ private:
 
     // ---------- drawing ----------
     void pickFont() {
-        for (const wchar_t* n : {L"Bahnschrift SemiBold Condensed", L"Bahnschrift", L"Segoe UI", L"Arial", L"Liberation Sans"}) { family.reset(new FontFamily(n)); if (family->IsAvailable()) { fontName = n; return; } }
+        for (int i = 0; platform::kFonts[i]; ++i) { family.reset(new FontFamily(platform::kFonts[i])); if (family->IsAvailable()) return; }
         family.reset(FontFamily::GenericSansSerif()->Clone());
     }
     void text(Graphics& g, const std::wstring& s, const Box& b, float size, Color c, StringAlignment al = StringAlignmentCenter, int style = FontStyleRegular) {
@@ -621,7 +593,7 @@ private:
         char t[40]; formatValue(c.p, v, t, sizeof t);
         const std::wstring label = c.p == LRate && shown[LSync] > 0 ? L"Synced" : hot && c.t != Select ? wide(t) : wide(kParams[c.p].label); const Color lc = hot ? kWhite : kIce;
         const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == PEnv || c.p == MShift;
-        if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x, b.y + b.h - 20, b.w, 18}, 13, lc); }
+        if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x - 7, b.y + b.h - 20, b.w + 14, 18}, b.w < 60 ? 12.f : 13.f, lc); }
         else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 50, 42, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, 15, lc); }
         else if (c.t == Knob) { const float r = b.w < 60 ? 18.f : 20.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 22 - r, r, v, bip, hot); text(g, label, {b.x - 4, b.y + b.h - 20, b.w + 8, 18}, 13, lc); }
         else {
@@ -663,12 +635,16 @@ private:
             for (int k = 0; k < kBars; ++k) { const float a = std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)), h = a * (plot.h - 22); g.FillRectangle(&slot, plot.x + bw * k + 3, plot.y, bw - 6, plot.h); g.FillRectangle(&br, plot.x + bw * k + 3, plot.y + plot.h - h, bw - 6, h); if (k < 9 || k % 4 == 3) text(g, std::to_wstring(k + 1), {plot.x + bw * k, plot.y + 2, bw, 16}, 11, kIce); }
         }
     }
-    void paint(HDC dc) {
-        changed(); const int w = px(W), h = px(H);
-        auto setup = [&](Graphics& g) { g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetPixelOffsetMode(PixelOffsetModeHalf); g.SetTextRenderingHint(TextRenderingHintAntiAlias); g.ScaleTransform(scale, scale); };
-        if (!back) { back.reset(new Bitmap(w, h, PixelFormat32bppPARGB)); canvas.reset(new Bitmap(w, h, PixelFormat32bppPARGB)); Graphics g(back.get()); setup(g); background(g); }
+    void paint(Graphics& g) {
+        if (!family) pickFont();
+        changed(); auto setup = [&](Graphics& t) { t.SetSmoothingMode(SmoothingModeAntiAlias); t.SetPixelOffsetMode(PixelOffsetModeHalf); t.SetTextRenderingHint(TextRenderingHintAntiAlias); t.ScaleTransform(scale(), scale()); };
         {
-            Graphics g(canvas.get()); g.DrawImage(back.get(), 0, 0, w, h); setup(g);
+#ifdef _WIN32 // GDI+ is slow enough that the still parts are worth keeping
+            if (!back) { back.reset(new Bitmap(width(), height(), PixelFormat32bppPARGB)); Graphics b(back.get()); setup(b); background(b); }
+            g.DrawImage(back.get(), 0, 0, width(), height()); setup(g);
+#else
+            setup(g); background(g);
+#endif
             for (auto& s : secs) { // title with a lamp-coloured tooth in front
                 const bool lit = s.lamp < 0 || shown[s.lamp] > 0; SolidBrush b(lit ? kOrange : kSteelDark); PointF v[3] = {PointF(s.b.x + 9, s.b.y + 10), PointF(s.b.x + 18, s.b.y + 10), PointF(s.b.x + 16, s.b.y + 21)}; g.FillPolygon(&b, v, 3);
                 text(g, wide(s.title), {s.b.x + 24, s.b.y + 5, s.b.w - 30, 20}, 15, lit ? kWhite : kIce, StringAlignmentNear, FontStyleBold);
@@ -684,29 +660,20 @@ private:
             if (hints) text(g, hintText(), {16, H - 23, W - 32, 20}, 13, kIce, StringAlignmentNear);
             if (editing == VSeq) sequencer(g); else if (editing == VMorph) morph(g); else if (waveOpen()) editor(g);
         }
-        Graphics out(dc); out.DrawImage(canvas.get(), 0, 0, w, h);
     }
 
     static constexpr int kBars = 32;
-    PanelHost& host; Instrument& ins; HWND hwnd = nullptr; ULONG_PTR gdi = 0;
-    std::unique_ptr<FontFamily> family; const wchar_t* fontName = L""; std::unique_ptr<Bitmap> back, canvas;
+    PanelHost& host; Instrument& ins; std::unique_ptr<PanelWindow> win; std::unique_ptr<Microphone> mic;
+    std::unique_ptr<FontFamily> family; std::unique_ptr<Bitmap> back;
     std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[2] = {};
     const Box ed{14, 92, 1092, 376}, plot{32, 144, 1056, 270}, grid{72, 140, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 144, 1012, 212};
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = -1; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
-    std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; DWORD lastTime = 0;
-    Box out{}; float meter[2] = {}; bool hints = true; HWND box = nullptr; HFONT boxFont = nullptr; int typing = 0;
-    int row = 0; bool flag = false, tracking = false, drawing = false, harm = false;
+    std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; uint32_t lastTime = 0;
+    Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false;
+    int row = 0; bool flag = false, drawing = false, harm = false;
     std::vector<float> source; double sourceRate = 44100; float sourceAt = 0; std::string sourceName;
     std::unique_ptr<Bitmap> heat; std::wstring note; float lastPos = 0;
-    HWAVEIN wave_in = nullptr; WAVEHDR head{}; std::vector<int16_t> take; DWORD started = 0;
     Wave wave{}, base{}; std::vector<std::complex<double>> spec = std::vector<std::complex<double>>(kPoints / 2);
 };
 
-static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
-    if (m == WM_NCCREATE) SetWindowLongPtrW(w, GWLP_USERDATA, (LONG_PTR)((CREATESTRUCTW*)lp)->lpCreateParams);
-    auto* p = (PanelImpl*)GetWindowLongPtrW(w, GWLP_USERDATA);
-    return p && p->window() == w ? p->message(m, wp, lp) : DefWindowProcW(w, m, wp, lp);
-}
-Panel* Panel::create(HWND parent, PanelHost& host) { return new PanelImpl(parent, host); }
-void panelModuleInit(HINSTANCE i) { gInst = i; WNDCLASSW c{}; c.style = CS_DBLCLKS; c.lpfnWndProc = proc; c.hInstance = i; c.lpszClassName = kClass; RegisterClassW(&c); }
-void panelModuleExit(HINSTANCE i) { UnregisterClassW(kClass, i); }
+Panel* Panel::create(void* parent, PanelHost& host) { return new PanelImpl(parent, host); }

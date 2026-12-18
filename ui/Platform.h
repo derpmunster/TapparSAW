@@ -1,0 +1,66 @@
+// What the panel needs from the operating system. PlatformWin.cpp and PlatformMac.mm provide it.
+#pragma once
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace Gdiplus { class Graphics; }
+
+struct MenuItem {
+    int id = 0; std::wstring text; bool checked = false, grayed = false, separator = false, newColumn = false; std::vector<MenuItem> sub;
+    static MenuItem line() { MenuItem m; m.separator = true; return m; }
+};
+
+// The panel, as the window sees it. Coordinates are window pixels (points on a Mac).
+struct PanelEvents {
+    virtual ~PanelEvents() = default;
+    virtual void onPaint(Gdiplus::Graphics&) = 0;
+    virtual void onTimer() = 0;
+    virtual void onDown(float x, float y, bool shift, bool ctrl, bool twice) = 0;
+    virtual void onMove(float x, float y, bool shift) = 0;
+    virtual void onUp() = 0;
+    virtual void onLeave() = 0;
+    virtual void onRight(float x, float y) = 0;
+    virtual void onWheel(float x, float y, float steps, bool shift) = 0;
+    virtual void onDrop(const std::string& path) = 0;
+    virtual void onTyped(bool accepted) = 0;
+};
+
+struct PanelWindow {
+    enum Cursor { Arrow, Hand, Cross };
+    virtual ~PanelWindow() = default; // closes it
+    virtual void* native() const = 0; // HWND or NSView*
+    virtual void redraw() = 0;
+    virtual void capture(bool on) = 0;
+    virtual void cursor(Cursor) = 0;
+    virtual void resize(int w, int h) = 0;
+    virtual int popup(const std::vector<MenuItem>&, int x, int y) = 0; // the chosen id, or 0
+    virtual void typeStart(const std::wstring& text, int x, int y, int w, int h) = 0;
+    virtual std::wstring typeEnd() = 0;                                // closes the box
+    virtual std::string askOpen(const std::vector<std::string>& extensions) = 0; // "" when cancelled
+    virtual std::string askSave(const std::string& folder, const std::string& name, const std::string& extension) = 0;
+    virtual void message(const wchar_t* text) = 0;
+
+    static std::unique_ptr<PanelWindow> open(void* parent, int w, int h, PanelEvents&);
+};
+
+struct Microphone { // 44.1 kHz mono, up to 12 seconds
+    virtual ~Microphone() = default;
+    virtual size_t recorded() const = 0;
+    virtual const int16_t* data() const = 0;
+    virtual bool full() const = 0;
+    virtual void stop() = 0;
+    static std::unique_ptr<Microphone> start(); // null when there is none
+};
+
+namespace platform {
+int setting(const char* name, int otherwise);
+void remember(const char* name, int value);
+int displayPercent();
+uint32_t ticks(); // ms
+std::string documents();
+void reveal(const std::string& folder);
+void beep();
+extern const wchar_t* const kFonts[]; // in order of preference, null-terminated
+}

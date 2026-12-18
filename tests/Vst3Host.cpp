@@ -8,6 +8,7 @@
 #include "pluginterfaces/gui/iplugview.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/vst/ivstnoteexpression.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include <windows.h>
@@ -34,8 +35,12 @@ int main(int, char** argv) {
         bool silent = true; for (int i = 0; i < 100; ++i) silent &= out[i] == 0; check(silent && out[160] != 0, "note starts on the exact sample"); check(level(440, 12000, 9600) > 20 * level(466.2, 12000, 9600), "A4 plays at 440 Hz");
         FUnknownPtr<IMidiMapping> mm(ctl); ParamID bend = 0; check(mm && mm->getMidiControllerAssignment(0, 0, kPitchBend, bend) == kResultTrue, "pitch bend is mapped"); param(bend, 1); run(50); check(level(493.88, out.size() - 9600, 9600) > 20 * level(440, out.size() - 9600, 9600), "full bend raises the note by two semitones"); param(bend, .5);
         Event f{}; f.type = Event::kNoteOffEvent; f.noteOff.pitch = 69; f.noteOff.noteId = 5; ev.addEvent(f); run(200); check(std::fabs(out.back()) < 1e-4, "released note ends");
+        // per-note bend on one note of two, as an MPE controller or Cubase sends it
+        FUnknownPtr<INoteExpressionController> ne(ctl); check(ne && ne->getNoteExpressionCount(0, 0) == 3, "per-note expression offered");
+        Event n1 = e, n2 = e; n1.sampleOffset = n2.sampleOffset = 0; n1.noteOn.pitch = 57; n1.noteOn.noteId = 11; n2.noteOn.pitch = 69; n2.noteOn.noteId = 12; ev.addEvent(n1); ev.addEvent(n2); run(5); Event x{}; x.type = Event::kNoteExpressionValueEvent; x.noteExpressionValue.typeId = kTuningTypeID; x.noteExpressionValue.noteId = 12; x.noteExpressionValue.value = .5 + 3 / 240.; ev.addEvent(x); run(60);
+        check(level(523.25, out.size() - 9600, 9600) > 8 * level(1318.5, out.size() - 9600, 9600) / 8 && level(523.25, out.size() - 9600, 9600) > .004 && level(220, out.size() - 9600, 9600) > .01 && level(261.6, out.size() - 9600, 9600) < .1 * level(220, out.size() - 9600, 9600), "one note bends, the other stays"); for (int id : {11, 12}) { f.noteOff.pitch = id == 11 ? 57 : 69; f.noteOff.noteId = id; ev.addEvent(f); } run(700); check(ob.silenceFlags == 3, "reports silence when idle");
         MemoryStream st; comp->getState(&st); st.seek(0, IBStream::kIBSeekSet, nullptr); param(find("Filter Cutoff"), .1); run(1); check(comp->setState(&st) == kResultOk && std::fabs(ctl->getParamNormalized(find("Filter Cutoff")) - .8257) < .01, "state reloads");
-        WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "V"; RegisterClassA(&wc); HWND w = CreateWindowA("V", "", WS_POPUP | WS_VISIBLE, 0, 0, 1120, 650, 0, 0, 0, 0);
+        WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "V"; RegisterClassA(&wc); HWND w = CreateWindowA("V", "", WS_POPUP | WS_VISIBLE, 0, 0, 1120, 672, 0, 0, 0, 0);
         for (int k = 0; k < 5; ++k) { IPlugView* v = ctl->createView(ViewType::kEditor); ViewRect r; bool ok = v && v->getSize(&r) == kResultTrue && r.getWidth() == 1120 && v->attached(w, kPlatformTypeHWND) == kResultTrue && GetWindow(w, GW_CHILD); MSG m; for (int i = 0; i < 20; ++i) { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageA(&m); run(1); Sleep(5); } HWND c = GetWindow(w, GW_CHILD); ok &= IsWindow(c) != 0; if (v) { v->removed(); v->release(); } ok &= !IsWindow(c); if (!k || !ok) check(ok, "window opens and closes"); }
         au->setProcessing(false); comp->setActive(false);
     }

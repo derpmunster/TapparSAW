@@ -22,9 +22,11 @@ using engine::Synth;
 static const FUID kUID(0x5A1D7C3E, 0x94B24F60, 0xA7E3518C, 0x2F6D09B1); // never change: projects find the plugin by it
 enum : ParamID { kBend = 1000, kWheel, kPedal };
 
+#if SMTG_OS_WINDOWS
 extern void* moduleHandle;
-static ModuleInitializer gInit([] { panelModuleInit((HINSTANCE)moduleHandle); });
-static ModuleTerminator gExit([] { panelModuleExit((HINSTANCE)moduleHandle); });
+static ModuleInitializer gInit([] { panelModuleInit(moduleHandle); });
+static ModuleTerminator gExit([] { panelModuleExit(moduleHandle); });
+#endif
 
 class SynthParam : public Parameter {
 public:
@@ -159,7 +161,7 @@ public:
     void setMulticore(bool on) override { Lock l(m); ins.synth.setMulticore(on); ++ins.revision; }
     void resized(int w, int h) override;
     bool usesPitchWheel() const override { return true; }
-    bool paramMenu(int p, HWND w, POINT at) override;
+    bool paramMenu(int p, PanelWindow& w, int x, int y) override;
     struct View; View* view = nullptr;
 
     DEFINE_INTERFACES
@@ -204,15 +206,21 @@ private:
     std::recursive_mutex m; engine::Instrument ins; Note notes[Synth::kVoices]; bool pedalDown = false;
 };
 
+#if SMTG_OS_WINDOWS
+static const FIDString kWindowType = kPlatformTypeHWND;
+#else
+static const FIDString kWindowType = kPlatformTypeNSView;
+#endif
+
 struct Plugin::View : CPluginView {
     explicit View(Plugin* o) : owner(o) { owner->addRef(); owner->view = this; rect = ViewRect(0, 0, w(), h()); }
     ~View() override { if (panel) panel->destroy(); if (owner->view == this) owner->view = nullptr; owner->release(); }
-    static int w() { return (int)std::lround(Panel::W * Panel::scale); }
-    static int h() { return (int)std::lround(Panel::H * Panel::scale); }
-    tresult PLUGIN_API isPlatformTypeSupported(FIDString t) override { return t && !std::strcmp(t, kPlatformTypeHWND) ? kResultTrue : kResultFalse; }
+    static int w() { return Panel::width(); }
+    static int h() { return Panel::height(); }
+    tresult PLUGIN_API isPlatformTypeSupported(FIDString t) override { return t && !std::strcmp(t, kWindowType) ? kResultTrue : kResultFalse; }
     tresult PLUGIN_API attached(void* parent, FIDString t) override {
         if (isPlatformTypeSupported(t) != kResultTrue || panel) return kResultFalse;
-        panel = Panel::create((HWND)parent, *owner); return CPluginView::attached(parent, t);
+        panel = Panel::create(parent, *owner); return CPluginView::attached(parent, t);
     }
     tresult PLUGIN_API removed() override { if (panel) panel->destroy(); panel = nullptr; return CPluginView::removed(); }
     tresult PLUGIN_API getSize(ViewRect* s) override { if (!s) return kInvalidArgument; *s = ViewRect(0, 0, w(), h()); return kResultTrue; }
@@ -222,10 +230,10 @@ struct Plugin::View : CPluginView {
 IPlugView* PLUGIN_API Plugin::createView(FIDString name) { return name && !std::strcmp(name, ViewType::kEditor) ? new View(this) : nullptr; }
 void Plugin::resized(int w, int h) { if (view && view->getFrame()) { ViewRect r(0, 0, w, h); view->getFrame()->resizeView(view, &r); } }
 
-bool Plugin::paramMenu(int p, HWND w, POINT at) { // the host's own menu, where it has one
+bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own menu, where it has one
     FUnknownPtr<IComponentHandler3> h(componentHandler); if (!h || !view) return false;
     const ParamID id = p; IContextMenu* m = h->createContextMenu(view, &id); if (!m) return false;
-    ScreenToClient(w, &at); const bool ok = m->popup(at.x, at.y) == kResultOk; m->release(); return ok;
+    const bool ok = m->popup(x, y) == kResultOk; m->release(); return ok;
 }
 
 BEGIN_FACTORY_DEF("TapparSAW", "", "")

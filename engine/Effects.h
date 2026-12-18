@@ -78,6 +78,10 @@ class Effects {
 public:
     std::atomic<uint32_t> order{packOrder(kFxDefault)};
     Compressor comp;
+    static float curveAt(int type, float drive, float x) { // what a distortion does to a level, for the picture: -1..1 in, about -1..1 out
+        const float g = 1.2f * std::exp2(drive * 6); switch (type) {
+            case Crush: { const float q = std::exp2(6.5f - 6.2f * drive); return std::floor(x * q + .5f) / q; } case LoFi: { const float q = std::exp2(5 - 4 * drive); return std::tanh(1.4f * (std::floor(x * q) + .5f) / q); }
+            case Over: return .75f * shape(Over, x * g * 1.6f); case Tape: return shape(Tape, x * g * 1.4f); case Fuzz: return shape(Fuzz, x * g * 1.5f); case Zigzag: return shape(Zigzag, x * g * .8f) * .8f; case Octave: return shape(Octave, x * g) * .7f; case Fold: return shape(Fold, x * g) * .9f; default: return shape(type, x * g); } }
     void settle() { now = unpackOrder(order); dip = 1; } // silent: take a new order at once
 
     void prepare(double rate) {
@@ -330,7 +334,7 @@ private:
         rvSize += (sc - rvSize) * .02f;
         // where every echo of the spreading rounds falls: one per eighth of the span. While Size moves they walk there sample by sample.
         static const float place[kRounds][8] = {{.052f, .187f, .334f, .441f, .588f, .672f, .851f, .964f}, {.031f, .214f, .289f, .467f, .541f, .738f, .806f, .991f}, {.083f, .146f, .371f, .402f, .617f, .693f, .874f, .942f}};
-        for (int k = 0; k < kRounds; ++k) for (int j = 0; j < 8; ++j) { const int to = std::max(1, (int)(place[k][(j * 5 + 3 * k) & 7] * kSpan[k] * sc * .001f * sr)); int& d = far[k][j]; d = rvFresh ? to : d + (to > d) - (to < d); }
+        for (int k = 0; k < kRounds; ++k) for (int j = 0; j < 8; ++j) { const int to = std::max(1, (int)(place[k][(j * 5 + 3 * k) & 7] * kSpan[k] * sc * .001f * sr)); int& d = reach[k][j]; d = rvFresh ? to : d + (to > d) - (to < d); }
         { const int to = (int)((3 + 9 * size) * .001f * sr) + 1; rvPre = rvFresh ? to : rvPre + (to > rvPre) - (to < rvPre); }
         float len[8], g[8], add[8]; rvPos += .41f * n / sr; rvPos -= std::floor(rvPos); rvPos2 += .67f * n / sr; rvPos2 -= std::floor(rvPos2);
         const float s1 = std::sin(6.2832f * rvPos), c1 = std::cos(6.2832f * rvPos), s2 = std::sin(6.2832f * rvPos2), c2 = std::cos(6.2832f * rvPos2), sway[8] = {s1, c2, -c1, -s2, c1, s2, -s1, -c2};
@@ -341,7 +345,7 @@ private:
             for (int c = 0; c < 2; ++c) { rvIn[c] += (x[c] - rvIn[c]) * soft; rvCut[c] += (rvIn[c] - rvCut[c]) * rumble; x[c] = rvIn[c] - rvCut[c]; }
             alignas(16) const float in[4] = {x[0], x[1], x[0], x[1]}; F4 p = F4::load(in), q = p * t1;
             for (int k = 0; k < kRounds; ++k) {
-                diff[k].push(p, q); const int* d = far[k]; const Lanes& b = diff[k];
+                diff[k].push(p, q); const int* d = reach[k]; const Lanes& b = diff[k];
                 alignas(16) const float u[8] = {b.at(0, d[0]), b.at(1, d[1]), b.at(2, d[2]), b.at(3, d[3]), b.at(4, d[4]), b.at(5, d[5]), b.at(6, d[6]), b.at(7, d[7])};
                 p = F4::load(u); q = F4::load(u + 4); mix8(p, q); if (k & 1) p = p * t2, q = q * t1; else p = p * t1, q = q * t2;
             }
@@ -361,7 +365,7 @@ private:
     float phPos = 0, phA[2] = {}, phFb[2] = {}, apz[2][6] = {};
     Line ch[2]; float chPos = 0, chFast = 0, chAt[4] = {-1, -1, -1, -1}, chLp[4] = {}, chDip = 1, chMix = 0; int chType = 0;
     Line dl[2]; float dlNow = -1, dlLp[2] = {}, dlHp[2] = {}, dlDip = 1, dlMix0 = 0; int dlRoute = 0, dlFilter = 0; Echo echo[2][2];
-    Line rv[8], pre[2]; Lanes diff[kRounds]; float base[8] = {}, lp[8] = {}, rvPos = 0, rvPos2 = .3f, rvSize = 1, rvShelf[2][2] = {}, rvLen[8] = {}, rvIn[2] = {}, rvCut[2] = {}; int far[kRounds][8] = {}, rvPre = 1; bool rvFresh = true;
+    Line rv[8], pre[2]; Lanes diff[kRounds]; float base[8] = {}, lp[8] = {}, rvPos = 0, rvPos2 = .3f, rvSize = 1, rvShelf[2][2] = {}, rvLen[8] = {}, rvIn[2] = {}, rvCut[2] = {}; int reach[kRounds][8] = {}, rvPre = 1; bool rvFresh = true;
 };
 
 } // namespace engine

@@ -13,7 +13,7 @@ struct Instrument {
     char name[32] = "Init";          // window / host thread only
     std::atomic<int> revision{0};    // bumped when many things change at once, so the window redraws
 
-    Instrument() { synth.imprint.set(builtInImprint(2)); }
+    Instrument() { synth.imprint.set(builtInImprint(15)); } // the piano
 
     void loadPreset(int i) { applyPreset(i, [&](int p, float v) { synth.set(p, v); }); loadPresetExtras(i); }
     // everything in a preset that is not a parameter

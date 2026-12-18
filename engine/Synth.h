@@ -38,6 +38,8 @@ public:
     void setWheel(float w) { wheel = w; } // 0..1, adds vibrato
     bool asleep() const { return quietFor > 5 * patch.sr && !anyActive(); }
     float takePeak(int c) { return peak[c].exchange(0); } // loudest sample since the last call, for the meter
+    static constexpr int kScope = 4096; uint32_t scopeAt() const { return scopeW.load(std::memory_order_acquire); } // the last samples that left the synth, for the picture behind the equalizer
+    void readScope(float* to) const { const uint32_t w = scopeAt(); for (int i = 0; i < kScope; ++i) to[i] = scope[(w + (uint32_t)i) & (kScope - 1)].load(std::memory_order_relaxed); }
     void flush() { fx.flush(); bank.reset(); }
 
     // Returns a voice index. When all are busy, returns -1: ask quietest() and free one.
@@ -194,6 +196,7 @@ private:
             for (int c = 0; c < 2; ++c) { float& x = c ? R[i] : L[i]; rest[c] += (x - rest[c]) * dcK; x -= rest[c]; } // nothing below hearing leaves the plugin
             hold(L[i], R[i], back); pk[0] = std::max(pk[0], std::fabs(L[i])); pk[1] = std::max(pk[1], std::fabs(R[i]));
         }
+        { uint32_t w = scopeW.load(std::memory_order_relaxed); for (int i = 0; i < n; ++i) scope[w++ & (kScope - 1)].store(.5f * (L[i] + R[i]), std::memory_order_relaxed); scopeW.store(w, std::memory_order_release); }
         for (int c = 0; c < 2; ++c) { loud = std::max(loud, pk[c]); if (pk[c] > peak[c].load(std::memory_order_relaxed)) peak[c].store(pk[c], std::memory_order_relaxed); }
         quietFor = jobs == 0 && loud < 3e-6f ? quietFor + n : 0;
     }
@@ -359,7 +362,7 @@ private:
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};
     float held = 0, bend = 0, wheel = 0, lastPitch = 6000, gain = 0;
     bool haveLast = false;
-    std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0, rest[2] = {}, over = 1; double quietFor = 0;
+    std::atomic<float> scope[kScope] = {}; std::atomic<uint32_t> scopeW{0}; std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0, rest[2] = {}, over = 1; double quietFor = 0;
     Workers workers; // last member: stops before anything it uses is destroyed
 };
 

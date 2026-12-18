@@ -204,10 +204,11 @@ public:
     bool ringing() const { return alive > 2e-5f; }
 
     // A strike: harder is shorter and brighter, and no two are the same.
+    static float strikeMs(const BodyModel& m, float hard) { return 1.7f * std::exp2(-4.2f * std::clamp(hard, 0.f, 1.f)) * (1 + 1.5f * m.held); }
     void strike(const BodyModel& m, float hard, Rng& r, double sr) {
-        const float ms = 1.7f * std::exp2(-4.2f * std::clamp(hard, 0.f, 1.f)) * (1 + 1.5f * m.held); hitLen = std::max(2, (int)(ms * .001f * (float)sr)); hit = hitLen;
+        const float ms = strikeMs(m, hard); hitLen = std::max(2, (int)(ms * .001f * (float)sr)); hit = hitLen;
         knockAt = m.modes ? 0 : kEnd; knockRate = BodyModel::kRate / (float)sr * (1 + .05f * r.bi()); knockDark = 1 - std::exp(-6.2832f * std::min(900 * std::exp2(4.6f * hard), .45f * (float)sr) / (float)sr); knockLp = 0;
-        for (int k = 0; k < kModes; ++k) { touch[k] = 1 + .22f * r.bi(); }
+        for (int k = 0; k < kModes; ++k) touch[k] = 1 + .22f * r.bi() * (1 - m.gain[k] * m.gain[k]); // the tone varies, the loudness does not
         since = 0; fresh = true;
     }
 
@@ -216,7 +217,7 @@ public:
     void process(const BodyModel& m, const float* drive, float* L, float* R, int n, float hz, double sr, float body, float strikes, float grain, float loud, float damp, float shift, Rng& r) {
         if (!m.modes) return;
         if (&m != from) { from = &m; fresh = true; for (float& t : touch) if (t == 0) t = 1; } // another recording was chosen
-        if (hz != pitch || damp != damped || shift != shifted || fresh) tune(m, hz, sr, damp, shift);
+        if (hz != pitch || damp != damped || shift != shifted || strikes != struckBy || fresh) tune(m, hz, sr, damp, shift, strikes);
         const float strikeAmt = std::sin(1.5707963f * strikes) * m.hit, push = std::cos(1.5707963f * strikes) * m.sing;
         alignas(16) float in[kStepMax2], hitIn[kStepMax2], direct[2][kStepMax2]; float most = 0;
         const float hitGain = strikeAmt * (1 - .5f * m.held) * 2.f / std::max(2, hitLen) * .95f, knockGain = strikeAmt * m.knock * .9f;
@@ -235,8 +236,8 @@ public:
         }
         alignas(16) float sl[kStepMax2 * 4] = {}, sr2[kStepMax2 * 4] = {};
         for (int k = 0; k < m.modes; k += 4) {
-            F4 a = F4::load(re + k), b = F4::load(im + k); const F4 c = F4::load(cr + k), s = F4::load(ci + k), d = F4::load(gDrive + k), q = F4::load(gHit + k), pl = F4::load(panL + k), pr = F4::load(panR + k);
-            for (int i = 0; i < n; ++i) { const F4 na = a * c - b * s + F4(in[i]) * d, nb = a * s + b * c + F4(hitIn[i]) * q; a = na; b = nb; const F4 y = a + b; (F4::load(sl + 4 * i) + y * pl).store(sl + 4 * i); (F4::load(sr2 + 4 * i) + y * pr).store(sr2 + 4 * i); }
+            F4 a = F4::load(re + k), b = F4::load(im + k); const F4 c = F4::load(cr + k), s = F4::load(ci + k), d = F4::load(gDrive + k), q = F4::load(gHit + k), q2 = F4::load(gHit2 + k), pl = F4::load(panL + k), pr = F4::load(panR + k);
+            for (int i = 0; i < n; ++i) { const F4 na = a * c - b * s + F4(in[i]) * d + F4(hitIn[i]) * q2, nb = a * s + b * c + F4(hitIn[i]) * q; a = na; b = nb; const F4 y = a + b; (F4::load(sl + 4 * i) + y * pl).store(sl + 4 * i); (F4::load(sr2 + 4 * i) + y * pr).store(sr2 + 4 * i); }
             a.store(re + k); b.store(im + k);
         }
         for (int i = 0; i < n; ++i) { const float l = sl[4 * i] + sl[4 * i + 1] + sl[4 * i + 2] + sl[4 * i + 3] + direct[0][i], q = sr2[4 * i] + sr2[4 * i + 1] + sr2[4 * i + 2] + sr2[4 * i + 3] + direct[1][i]; L[i] += l * body; R[i] += q * body; most = std::max(most, std::fabs(l) + std::fabs(q)); }
@@ -254,24 +255,26 @@ private:
         for (int k = 0; k < m.modes; ++k) { const float d = on ? std::clamp(.8f * (toneAt(m, hz * m.ratio[k] * s) - toneAt(m, m.ref * m.ratio[k])), -24.f, 24.f) : 0; form[k] = std::exp2(d / 6.0206f); was += m.gain[k] * m.gain[k]; now += m.gain[k] * m.gain[k] * form[k] * form[k]; }
         if (on && now > 0) { const float g = std::sqrt(was / now); for (int k = 0; k < m.modes; ++k) form[k] *= g; }
     }
-    void tune(const BodyModel& m, float hz, double sr, float damp, float shift) {
+    void tune(const BodyModel& m, float hz, double sr, float damp, float shift, float strikes) {
         if (fresh || shift != colourShift || std::fabs(hz / coloured - 1) > .01f) colour(m, hz, shift);
-        pitch = hz; damped = damp; shifted = shift;
+        pitch = hz; damped = damp; shifted = shift; struckBy = strikes;
         for (int k = 0; k < m.modes; ++k) {
             const float f = hz * m.ratio[k], w = 6.2831853f * f / (float)sr, ok = f < .42f * (float)sr ? 1.f : f < .47f * (float)sr ? (.47f * (float)sr - f) / (.05f * (float)sr) : 0.f;
             // smaller bodies ring shorter, higher ones more so; a let-go key lays a hand on it
-            const float ring = std::min(m.ring[k] * std::clamp(std::sqrt(261.6f / std::max(hz, 20.f)), .35f, 2.5f), damp), z = std::exp(-6.9078f / (std::max(ring, .012f) * (float)sr));
+            // a long ringing mode is so narrow that a detuned synth would hit or miss it by chance: the more the synth drives it, the more it gives
+            const float own = m.ring[k], soft = .34f / std::sqrt(std::max(m.ratio[k], .25f)), gives = own > soft ? own * std::pow(soft / own, 1 - strikes) : own;
+            const float ring = std::min(gives * std::clamp(std::sqrt(261.6f / std::max(hz, 20.f)), .35f, 2.5f), damp), z = std::exp(-6.9078f / (std::max(ring, .012f) * (float)sr));
             cr[k] = z * std::cos(w); ci[k] = z * std::sin(w);
             if (fresh) { const float side = k < 2 ? 0 : (k & 1 ? 1.f : -1.f) * std::min(.62f, .1f * k); panL[k] = std::sqrt(.5f * (1 - side)) * 1.15f; panR[k] = std::sqrt(.5f * (1 + side)) * 1.15f; }
             gDrive[k] = ok * m.gain[k] * form[k] * touch[k] * std::clamp(m.ratio[k], .5f, 14.f) * 2.1f * (1 - z) * (m.held > .5f ? 1.f : 1.6f); // the recording's balance, whatever the synth's
-            gHit[k] = ok * m.gain[k] * form[k] * touch[k];
+            const float hits = ok * m.gain[k] * form[k] * touch[k], turn = std::fabs(m.ratio[k] - 1) < .02f ? 0.f : 2.39996f * k * k; gHit[k] = hits * std::cos(turn); gHit2[k] = hits * std::sin(turn); // partials set off out of step, or a strike would be one big spike
         }
-        for (int k = m.modes; k < (m.modes + 3) / 4 * 4; ++k) cr[k] = ci[k] = gDrive[k] = gHit[k] = panL[k] = panR[k] = re[k] = im[k] = 0;
+        for (int k = m.modes; k < (m.modes + 3) / 4 * 4; ++k) cr[k] = ci[k] = gDrive[k] = gHit[k] = gHit2[k] = panL[k] = panR[k] = re[k] = im[k] = 0;
         fresh = false;
     }
     struct Grain { float at = 0, rate = 1, pan = .5f, gain = 1; int left = 0, len = 1, wait = 0; };
-    alignas(16) float re[kModes] = {}, im[kModes] = {}, cr[kModes] = {}, ci[kModes] = {}, gDrive[kModes] = {}, gHit[kModes] = {}, panL[kModes] = {}, panR[kModes] = {};
-    float form[kModes] = {}, coloured = 1, colourShift = 99, shifted = 0;
+    alignas(16) float re[kModes] = {}, im[kModes] = {}, cr[kModes] = {}, ci[kModes] = {}, gDrive[kModes] = {}, gHit[kModes] = {}, gHit2[kModes] = {}, panL[kModes] = {}, panR[kModes] = {};
+    float form[kModes] = {}, coloured = 1, colourShift = 99, shifted = 0, struckBy = -1;
     float touch[kModes] = {}, pitch = -1, damped = 0, alive = 0, knockAt = kEnd, knockRate = .5f, knockDark = 1, knockLp = 0, since = 99, wash = 0; int hit = 0, hitLen = 0, grainIn = 0; bool fresh = true; Grain grains[4]; const BodyModel* from = nullptr;
 };
 
@@ -285,7 +288,7 @@ inline void calibrate(BodyModel& m) {
         if (!struck) { for (int i = N / 2; i < N; ++i) e += w[i]; return e / se; }
         const int win = (int)(.2 * sr); for (int i = 0; i < N; ++i) { e += w[i]; if (i >= win) e -= w[i - win]; best = std::max(best, e); } return best / win; };
     float peak; const double held = run(false, peak), hit = run(true, peak); // a strike aims at the loudness of the default super saw, with its peaks kept in bounds
-    m.sing = (float)std::clamp(1 / std::sqrt(std::max(held, 1e-9)), .05, 12.); m.hit = (float)std::clamp(std::min(std::sqrt(.105 / std::max(hit, 1e-12)), 1.7 / std::max(peak, 1e-6f)), .02, 30.);
+    m.sing = (float)std::clamp(1 / std::sqrt(std::max(held, 1e-9)), .05, 12.); m.hit = (float)std::clamp(std::min(std::sqrt(.105 / std::max(hit, 1e-12)), 1.3 / std::max(peak, 1e-6f)), .02, 30.);
 }
 
 } // namespace engine

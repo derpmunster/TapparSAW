@@ -63,7 +63,7 @@ inline Heard polish(Instrument& i, int kind, bool equalizer = true) {
         }
     }
     if (h.lowSide > -9) put(i, BassMono, 1);
-    for (int round = 0; round < 3; ++round) { h = listen(i, kind); float d = kLoudness[kind] - h.loud; const float room = 20 * std::log10(1.1f / std::max(h.peak, 1e-3f)); if (d > room) d = room; if (!std::isfinite(d) || std::fabs(d) < .25f) break; put(i, Volume, std::clamp(real(i, Volume) + d, -30.f, 12.f)); }
+    for (int round = 0; round < 3; ++round) { h = listen(i, kind); { const Heard again = listen(i, kind); h.loud = 10 * std::log10(.5f * (std::pow(10.f, h.loud / 10) + std::pow(10.f, again.loud / 10))); h.peak = std::max(h.peak, again.peak); } float d = kLoudness[kind] - h.loud; const float room = 20 * std::log10(1.1f / std::max(h.peak, 1e-3f)); if (d > room) d = room; if (!std::isfinite(d) || std::fabs(d) < .25f) break; put(i, Volume, std::clamp(real(i, Volume) + d, -30.f, 12.f)); }
     return h;
 }
 
@@ -156,16 +156,16 @@ inline constexpr int kRoleKind[kNumRoles] = {KBass, KSynth, KPluck, KLead, KPad,
 // Builds a whole sound of the wanted role around the recording in use.
 inline void turnInto(Instrument& i, int role) {
     struct Set { int p; float v; }; static const std::vector<Set> base[kNumRoles] = {
-        {{O1Voices, 3}, {O1Detune, .12f}, {O1Mix, .35f}, {O1Width, .2f}, {O1Level, .7f}, {SubLevel, .35f}, {FType, 4}, {Cutoff, 1500}, {FDrive, .3f}, {FEnv, .22f}, {FDec, 260}, {FSus, .15f}, {VelFilter, .35f}, {AAtt, 2}, {ADec, 700}, {ASus, .75f}, {ARel, 130}, {VMode, 2}, {Glide, 30}, {BassMono, 1}, {DistMix, .25f}, {DistDrive, .3f}, {DistType, 4}},
+        {{O1Voices, 3}, {O1Detune, .1f}, {O1Mix, .22f}, {O1Width, .2f}, {O1Level, .7f}, {SubLevel, .35f}, {FType, 4}, {Cutoff, 1500}, {FDrive, .3f}, {FEnv, .22f}, {FDec, 260}, {FSus, .15f}, {VelFilter, .35f}, {AAtt, 2}, {ADec, 700}, {ASus, .75f}, {ARel, 130}, {VMode, 2}, {Glide, 30}, {BassMono, 1}, {DistMix, .25f}, {DistDrive, .3f}, {DistType, 4}},
         {{O1Voices, 5}, {O1Detune, .16f}, {O1Mix, .5f}, {O1Level, .6f}, {Cutoff, 6500}, {FEnv, .12f}, {VelFilter, .45f}, {AAtt, 1}, {ADec, 1400}, {ASus, .45f}, {ARel, 260}, {HiPass, 90}, {ChMix, .3f}, {ChType, 1}, {RvMix, .16f}, {RvDecay, 1.8f}, {RvAir, .5f}},
-        {{O1Voices, 3}, {O1Detune, .12f}, {O1Mix, .45f}, {O1Level, .55f}, {Cutoff, 5000}, {FEnv, .25f}, {FDec, 160}, {FSus, 0}, {VelFilter, .45f}, {AAtt, 0}, {ADec, 260}, {ASus, 0}, {ARel, 380}, {HiPass, 110}, {DlMix, .18f}, {DlFeed, .35f}, {RvMix, .2f}, {RvDecay, 2.2f}, {RvAir, .5f}},
+        {{O1Voices, 3}, {O1Detune, .12f}, {O1Mix, .45f}, {O1Level, .55f}, {Cutoff, 5000}, {FEnv, .25f}, {FDec, 160}, {FSus, 0}, {VelFilter, .45f}, {AAtt, 0}, {ADec, 420}, {ASus, .06f}, {ARel, 420}, {HiPass, 110}, {DlMix, .18f}, {DlFeed, .35f}, {RvMix, .2f}, {RvDecay, 2.2f}, {RvAir, .5f}},
         {{O1Voices, 5}, {O1Detune, .2f}, {O1Mix, .6f}, {O1Width, .5f}, {Cutoff, 9000}, {FEnv, .05f}, {VelFilter, .35f}, {AAtt, 6}, {ASus, .9f}, {ARel, 160}, {VMode, 2}, {Glide, 45}, {HiPass, 140}, {DlMix, .2f}, {RvMix, .16f}, {RvAir, .5f}},
         {{O1Voices, 9}, {O1Detune, .3f}, {O1Mix, .8f}, {O1Width, 1}, {O2Wave, 0}, {O2Oct, 1}, {O2Level, .25f}, {O2Voices, 3}, {O2Detune, .25f}, {Cutoff, 5500}, {FEnv, 0}, {VelFilter, .2f}, {AAtt, 420}, {ADec, 1200}, {ASus, .9f}, {ARel, 1100}, {HiPass, 140}, {ChMix, .4f}, {ChType, 5}, {RvMix, .32f}, {RvDecay, 4}, {RvAir, .55f}, {UDrift, .35f}, {L2To, TCutoff}, {L2Amt, .2f}, {L2Rate, .12f}},
         {{O1Oct, 1}, {O1Voices, 7}, {O1Detune, .35f}, {O1Width, 1}, {O2Wave, 0}, {O2Semi, 7}, {O2Level, .3f}, {O2Voices, 3}, {SubLevel, .2f}, {Cutoff, 2400}, {Reso, .25f}, {FEnv, 0}, {AAtt, 1600}, {ASus, 1}, {ARel, 2800}, {HiPass, 60}, {PhMix, .3f}, {PhRate, .07f}, {RvMix, .42f}, {RvDecay, 8}, {RvSize, .9f}, {RvAir, .4f}, {L2To, TMorph}, {L2Amt, .25f}, {L2Rate, .07f}, {L3To, TCutoff}, {L3Amt, .3f}, {L3Rate, .05f}}};
     static const float amount[kNumRoles] = {.6f, .85f, .95f, .75f, .75f, .85f}; const float bend = i.synth.get(BendRange); const Nature n = natureOf(i.synth.imprint.get());
     for (int p = 0; p < NumParams; ++p) i.synth.set(p, defaultNorm(p)); i.synth.set(BendRange, bend); for (int k = 0; k < kSeqSteps; ++k) i.synth.setStep(k, Step{}); i.synth.setFxOrder(kFxDefault);
     for (auto& s : base[role]) put(i, s.p, s.v); fitMorph(i, amount[role]);
-    if (!n.held && role == RBass) put(i, ASus, .4f); if (role == RPluck) put(i, MStrike, n.held ? .75f : 1.f); if (role == RLead && !n.held) put(i, MStrike, .45f);
+    if (!n.held && role == RBass) put(i, ASus, .4f); if (role == RPluck) put(i, MStrike, n.held ? .6f : 1.f); if (role == RLead && !n.held) put(i, MStrike, .45f);
     if (role == RPad) { put(i, MMode, 2); put(i, MStrike, n.held ? .08f : .3f); put(i, MGrain, .5f); put(i, MSpeed, .35f); put(i, MSmooth, 90); } if (role == RDrone) { put(i, MMode, 2); put(i, MStrike, .1f); put(i, MGrain, .85f); put(i, MSpeed, .15f); put(i, MSmooth, 160); }
     polish(i, kRoleKind[role]); const Imprint im = i.synth.imprint.get(); std::snprintf(i.name, sizeof i.name, "%.22s %s", im.name, kRoles[role]);
 }

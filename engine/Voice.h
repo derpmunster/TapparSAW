@@ -197,7 +197,7 @@ public:
         // unison stacks, rendered four voices at a time into l and r
         if (v[UDrift] > 0) { Osc& o = osc[wander / 16 % kOscs]; float& d = o.drift[wander & 15]; ++wander; d += (more.bi() * 13.7f - d) * (612.f / (float)p.sr); } // one voice per control step keeps this free
         const float focus = v[UFollow] > 0 ? std::exp2(std::clamp((base - 6000) * (1 / 2400.f), -2.f, .4f) * v[UFollow]) : 1.f;
-        if (loose) { evenStart(p, base, f1, focus); loose = false; }
+        if (loose) { const bool struckBody = p.body && p.body->modes && v[MMode] > .5f && v[MAmount] * v[MBody] > 0 && v[MStrike] > 0; evenStart(p, base, f1, focus, struckBody ? std::clamp(in.velocity * velNow, .05f, 1.f) : -1); loose = false; }
         float *l = w.l, *r = w.r, *outL = l, *outR = r; std::fill(l, l + n, 0.f); std::fill(r, r + n, 0.f); alignas(16) float sharpL[kStep] = {}, sharpR[kStep] = {}; bool sharp = false;
         for (int o = 0; o < kOscs; ++o) {
             const OscParams& q = kOsc[o]; if (v[q.level] <= 0) continue;
@@ -359,7 +359,9 @@ private:
     // thin and the next one loud. Here the phases follow a curve over the detuned voices, which spreads them out evenly, and of
     // six such spreads the one is taken whose low harmonics start, and stay for a tenth of a second, closest to their normal
     // loudness, all three oscillators together. Notes of the same pitch in different octaves meet at shared harmonics.
-    void evenStart(const Patch& p, float base, double f1, float focus) {
+    // `hard` is how hard a Morph body is struck with this note, or -1: the synth's fundamental then starts a fifth of a cycle beside
+    // the body's, so the two never cancel either.
+    void evenStart(const Patch& p, float base, double f1, float focus, float hard) {
         const float* v = p.v; constexpr int kH = 5, kT = 3, kM = 8, kClasses = 5, kTries = 6; static const float when[kT] = {0, .05f, .12f}; constexpr float tau = 6.2831853f;
         struct Cf { float r = 0, i = 0; }; auto mul = [](Cf a, Cf b) { return Cf{a.r * b.r - a.i * b.i, a.r * b.i + a.i * b.r}; }; auto turn = [](float cycles) { const float a = tau * (cycles - std::floor(cycles)); return Cf{std::cos(a), std::sin(a)}; };
         struct Part { int o, copy, form, n; float left, right, det; double f; float pw; int semi; } part[kOscs * 2]; int parts = 0, low = 999;
@@ -373,6 +375,7 @@ private:
             if (sep > 0) { a.copy = 1; a.left = 0; a.right = g * std::sin(sep * 1.5707963f); a.pw = 1 - a.pw; a.f *= 1 + .0092 * sep; part[parts++] = a; }
         }
         Cf sum[kClasses][kT][kM + 1][2]; float normal[kClasses][kM + 1] = {}; int tone[kClasses], tones = 0; const double root = 440 * std::exp2((base - 6900) / 1200 + low / 12.);
+        float rel[kOscs * 2][kMaxUnison]; const double key = 440 * std::exp2((base - 6900) / 1200);
         for (int k = 0; k < parts; ++k) {
             const Part& a = part[k]; const Stack& s = *p.stack[a.o]; Osc& o = osc[a.o]; Cf drift_[kT][kMaxUnison], shape[kH + 1]; int cls[kMaxUnison], mult[kMaxUnison]; float gl[kMaxUnison], gr[kMaxUnison];
             for (int h = 1; h <= kH; ++h) { // what each wave's harmonics look like next to a saw's
@@ -381,7 +384,7 @@ private:
             for (int i = 0; i < a.n; ++i) {
                 const int semi = a.semi - low + (int)std::lround(s.semi[i]), oct = semi >= 0 ? semi / 12 : 0, note = ((semi % 12) + 12) % 12; int c = 0; while (c < tones && tone[c] != note) ++c; if (c == tones) { if (tones < kClasses) tone[tones++] = note; else c = 0; }
                 cls[i] = c; mult[i] = 1 << std::min(oct, 4); gl[i] = s.gl[i] * a.left; gr[i] = s.gr[i] * a.right;
-                const double sp = s.random ? (i == 0 && (a.n & 1) ? 0 : o.place[i] * .11) : s.spread[i], hz = a.f * s.ratio[i] * (1 + sp * a.det), want = root * std::exp2(semi / 12.); for (int t = 0; t < kT; ++t) drift_[t][i] = turn((float)((hz - want) * when[t]));
+                const double sp = s.random ? (i == 0 && (a.n & 1) ? 0 : o.place[i] * .11) : s.spread[i], hz = a.f * s.ratio[i] * (1 + sp * a.det), want = root * std::exp2(semi / 12.); rel[k][i] = (float)(want / key); for (int t = 0; t < kT; ++t) drift_[t][i] = turn((float)((hz - want) * when[t]));
                 for (int h = 1; h <= kH; ++h) if (h * mult[i] <= kM) normal[c][h * mult[i]] += (gl[i] * gl[i] + gr[i] * gr[i]) * (shape[h].r * shape[h].r + shape[h].i * shape[h].i);
             }
             float best = 1e30f; Cf keep[kClasses][kT][kM + 1][2]; uint32_t ph[kMaxUnison], bestPh[kMaxUnison] = {}; const int pairs = a.n / 2, odd = a.n & 1;
@@ -398,6 +401,10 @@ private:
             }
             std::memcpy(sum, keep, sizeof sum); std::memcpy(o.phase[a.copy], bestPh, a.n * sizeof(uint32_t));
         }
+        if (hard >= 0 && low <= 0 && -low / 12 < 4) for (int c = 0; c < tones; ++c) if (tone[c] == -low % 12) {
+            const Cf* q = sum[c][0][1 << (-low / 12)]; const float re = q[0].r + q[1].r, im = q[0].i + q[1].i; if (re * re + im * im < 1e-6f) break;
+            const double to = .125 - .2 - key * Body::strikeMs(*p.body, hard) * .0005, by = to - std::atan2(im, re) / tau; // in cycles of the key's pitch
+            for (int k = 0; k < parts; ++k) for (int i = 0; i < part[k].n; ++i) osc[part[k].o].phase[part[k].copy][i] += (uint32_t)(int64_t)(rel[k][i] * by * 4294967296.); break; }
     }
 
     // Adds n samples of a stack to l and r. Phases become -1..1, jumping at the ends; `soft` rounds the jump.

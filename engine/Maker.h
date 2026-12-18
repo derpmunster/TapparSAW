@@ -6,7 +6,7 @@
 
 namespace engine {
 
-enum Kind5 { KBass, KSynth, KLead, KPad, KPluck, kNumKinds }; // in the order of the preset categories
+enum Kind5 { KBass, KSynth, KLead, KPad, KPluck, KFx, kNumKinds }; // in the order of the preset categories
 
 // ---------- listening ----------
 constexpr int kOctaves9 = 9; // up to 90, 180, 360, 720, 1440, 2880, 5760, 11520 Hz, and above
@@ -17,13 +17,13 @@ struct Heard {
     float side = -60, lowSide = -60; // the stereo difference against the middle, in dB: everywhere, and under 150 Hz
 };
 // Loudness every kind is brought to, and how much of each octave a sound of that kind can have before it is hard to mix.
-inline constexpr float kLoudness[kNumKinds] = {-15.5f, -16.5f, -14.5f, -17.f, -16.5f};
+inline constexpr float kLoudness[kNumKinds] = {-15.5f, -16.5f, -14.5f, -17.f, -16.5f, -16.5f};
 inline constexpr float kCeiling[kNumKinds][kOctaves9] = {
-    {0, -4, -5, -9, -13, -18, -24.5f, -33, -46}, {-22, -12, -3, -3, -4, -7, -11.5f, -17.5f, -26}, {-26, -18, -3, -3, -4, -6.5f, -10.5f, -15.5f, -24}, {-28, -13, -3, -3, -4, -9, -14, -21, -31}, {-26, -17, -2.5f, -3, -4, -7, -11.5f, -17.5f, -26}}; // a bare super saw has -14, -17.5 and -26 in the top three
+    {0, -4, -5, -9, -13, -18, -24.5f, -33, -46}, {-22, -12, -3, -3, -4, -7, -11.5f, -17.5f, -26}, {-26, -18, -3, -3, -4, -6.5f, -10.5f, -15.5f, -24}, {-28, -13, -3, -3, -4, -9, -14, -21, -31}, {-26, -17, -2.5f, -3, -4, -7, -11.5f, -17.5f, -26}, {-22, -12, -4, -3, -3, -5, -8, -12, -18}}; // FX may be brighter. A bare super saw has -14, -17.5 and -26 in the top three
 
 inline Heard listen(Instrument& ins, int kind) { // plays what is usually played with that kind of sound
-    Synth& s = ins.synth; s.setMulticore(false); s.setSampleRate(48000); s.setTempo(124); const bool seq = s.get(SeqOn) > .5f, one = kind == KBass || kind == KLead;
-    const double hold = seq ? 2.2 : std::clamp(.9 + 1.5e-3 * toReal(AAtt, s.get(AAtt)), .9, 2.6); const size_t n = (size_t)(hold * 48000) / 256 * 256; std::vector<float> L(n), R(n); Heard h;
+    Synth& s = ins.synth; s.setMulticore(false); s.setSampleRate(48000); s.setTempo(124); const bool seq = s.get(SeqOn) > .5f, one = kind == KBass || kind == KLead || kind == KFx;
+    const double hold = seq ? 2.2 : kind == KFx ? 4.0 : std::clamp(.9 + 1.5e-3 * toReal(AAtt, s.get(AAtt)), .9, 2.6); const size_t n = (size_t)(hold * 48000) / 256 * 256; std::vector<float> L(n), R(n); Heard h;
     VoiceInput v; v.velocity = .78f; int held[3], notes = 0; for (int k : {0, 3, 7}) { if (k && one) break; v.pitchCents = 100.f * ((kind == KBass ? 36 : 60) + k); v.gainL = v.gainR = one ? .7f : .45f; held[notes++] = s.noteOn(v); }
     for (size_t p = 0; p < n; p += 256) { if (kind == KLead && p == n / 2 / 256 * 256) { s.noteOff(held[0]); v.pitchCents = 7200; held[0] = s.noteOn(v); } s.render(&L[p], &R[p], 256); } // a lead also has to behave high up
     const size_t win = std::min<size_t>(24000, n); std::vector<double> w(n); double e = 0, best = 0, mm = 0, ss = 0, lm = 0, ls = 0, zm = 0, zs = 0;

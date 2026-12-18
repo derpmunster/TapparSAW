@@ -35,8 +35,29 @@ def M(im, amount, **k):
     m.update(MAmount=amount); m.update(k); m['_im'] = im; return m
 def num(x): return ('%g' % x) + ('f' if isinstance(x, float) and x != int(x) else '')
 KNOWN = set(re.findall(r'\b\w+\b', re.sub(r'//.*', '', (lambda s: s[s.index('enum Param {'):s.index('NumParams')])(open('engine/Params.h').read()))))
-def row(cat, seq, name, s, pattern='', wave=0, order='', trim='0.0'):
+def row(cat, seq, name, s, pattern='', wave=0, order='', trim='0.0', sub=''):
     s = dict(s); im = s.pop('_im', 0)
     if cat == 0: s.setdefault('BassMono', 1)
     for k in s: assert k in KNOWN, (name, k)
-    return '    {%d, %d, "%s", {%s}, "%s", %d, %d, %sf%s},' % (cat, seq, name, ', '.join('{%s, %s}' % (k, num(v)) for k, v in s.items()), pattern, wave, im, trim, ', "%s"' % order if order else '')
+    tail = (', "%s"' % order if order or sub else '') + (', "%s"' % sub if sub else '')
+    return '    {%d, %d, "%s", {%s}, "%s", %d, %d, %sf%s},' % (cat, seq, name, ', '.join('{%s, %s}' % (k, num(v)) for k, v in s.items()), pattern, wave, im, trim, tail)
+# ---- 1.5
+HOWL12, REGAL24, SILK24, THICK24 = 11, 12, 13, 14                                   # filters
+DSOFT, DWARM, DBITE, DFUZZ = range(4)                                                # filter drive types (FDriveType)
+CONSOLE, TRANSFORMER, EXCITER, RECTIFY, BIAS, SQUASH = range(12, 18)                 # distortions
+(REESE, NEURO, HOOVER, TALKBASS, SNARL, LIQUID, FOGHORN, TAPEW, VINYL, GRAINS, TUBEG, AIR, DRIFT) = range(34, 47) # Morph instruments
+UP, DOWN, UPDOWN, DOWNUP, INWARD, OUTWARD, ASPLAYED, RANDOM, CHORD = range(9)        # arpeggiator orders
+def ARP(order=UP, octaves=1, repeat=1, hold=0, rate=3, steps=16, gate=70, swing=0): return S(SQ(rate, steps, gate, swing), dict(SeqMode=1, ArpOrder=order, ArpOctaves=octaves, ArpRepeat=repeat), dict(ArpHold=1) if hold else {})
+def FD(drive, kind): return dict(FDrive=drive, FDriveType=kind)
+STRUCK |= {SNARL}; RESTLESS |= {NEURO, TALKBASS}
+def put_rows(new, path='engine/Presets.h'):
+    """Writes rows (text from row()) into the preset table: a row with the same name is replaced, a new one goes after the last
+    row of its category. Safe to run again; the replaced rows lose their level, so finish them again."""
+    t = open(path, encoding='utf-8').read()
+    for r in new:
+        cat, name = re.match(r'    \{(\d), \d, "([^"]+)"', r).groups()
+        m = re.search(r'^    \{\d, \d, "' + re.escape(name) + r'", .*$', t, re.M)
+        if m: t = t[:m.start()] + r + t[m.end():]; continue
+        last = [x for x in re.finditer(r'^    \{(\d), \d, "[^"]+", .*$', t, re.M) if int(x[1]) <= int(cat)][-1]
+        t = t[:last.end()] + '\n' + r + t[last.end():]
+    open(path, 'w', encoding='utf-8').write(t)

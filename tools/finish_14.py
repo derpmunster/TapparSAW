@@ -20,6 +20,6 @@ for l in lines:
             s, n = re.subn(r'\{%s, [-\d.]+f?\}' % k, '{%s, %s}' % (k, lit(v)), s)
             if not n: s += (', ' if s else '') + '{%s, %s}' % (k, lit(v))
         return f'{m[1]}{s}{m[3]}{trim if trim else m[4]}f{m[5]}'
-    t, n = re.subn(r'(\{\d, \d, "' + re.escape(name) + r'", \{)(.*)(\}, "[^"]*", \d+, \d+, )(-?[\d.]+)f((?:, "\w+")?\},)', row, t); assert n == 1, (name, n)
+    t, n = re.subn(r'(\{\d, \d, "' + re.escape(name) + r'", \{)(.*)(\}, "[^"]*", \d+, \d+, )(-?[\d.]+)f((?:, "[^"]*")*\},)', row, t); assert n == 1, (name, n)
 open(P, 'w', encoding='utf-8').write(t); report.sort(reverse=True); print(len(lines), 'finished; most trouble left:')
 for r in report[:45]: print('%6.2f %-24s loud %.1f uneven %.1f  over %s' % r)

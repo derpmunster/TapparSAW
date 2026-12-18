@@ -57,6 +57,18 @@ HAND = {
     "Happy Hardcore": "Hardstyle, Pop; Piano & Keys",
     "Talk Box": "Disco & Funk, Hip Hop; Voice & Choir",
     "Donk": "House, Hardstyle; Pure Synth",
+    # FX & Risers (1.5)
+    "White Lift": "Trance, House; Pure Synth", "Saw Ascent": "Trance, Progressive; Supersaw", "Tension Spiral": "Trance, Cinematic; Supersaw",
+    "Gated Climb": "Trance, Hardstyle; Supersaw", "Reverse Swell": "Synthwave, Cinematic; Pure Synth", "Storm Front": "Drum & Bass, Cinematic; Pure Synth",
+    "Laser Climb": "Techno, New Wave; Pure Synth", "Air Uplifter": "Progressive, House; Pure Synth", "Down Shifter": "Trance, Cinematic; Supersaw",
+    "Noise Fall": "House, Techno; Pure Synth", "Sub Drop": "Dubstep, Hip Hop; Pure Synth", "Power Down": "Drum & Bass, Dubstep; Pure Synth",
+    "Dive Bomb": "Drum & Bass, Jungle; Pure Synth", "Falling Floor": "Dubstep, Cinematic; Supersaw", "Boom Hit": "Cinematic, Hip Hop; Pure Synth",
+    "Cinema Impact": "Trance, Cinematic; Supersaw", "Hall Slap": "Cinematic, Pop; Pure Synth", "Steel Strike": "Techno, Cinematic; Bells & Mallets",
+    "Shard Burst": "Ambient, Cinematic; Bells & Mallets", "Thunder Roll": "Ambient, Cinematic; Pure Synth", "Laser Zap": "Synthwave, New Wave; Pure Synth",
+    "Photon Shot": "Synthwave, Pop; Pure Synth", "Night Siren": "Drum & Bass, Jungle; Pure Synth", "Night Wind": "Ambient, Cinematic; Pure Synth",
+    "Orbit Hum": "Ambient, Cinematic; Pure Synth", "Shortwave": "Techno, Ambient; Pure Synth", "Tape Warp FX": "Chillout, Hip Hop; Supersaw",
+    "Gate Wash": "Trance, House; Supersaw", "Robot Chatter": "Techno, New Wave; Pure Synth", "Laser Burst": "Synthwave, Techno; Pure Synth",
+    "Alarm Pulse": "Jungle, Techno; Pure Synth",
 }
 
 def presets(path):

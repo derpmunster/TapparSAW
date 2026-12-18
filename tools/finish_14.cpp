@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
         auto soft = [&](int k, float cap, float bend) { const float v = real(i, k); if (v > cap) put(i, k, cap * std::pow(v / cap, bend)); }; // past the cap a setting still grows, only slower
 
         // room: the reverb stays out of the lows, tails end before they smear the next chord
-        static const float mix[] = {.15f, .3f, .26f, .36f, .3f}, decay[] = {1.6f, 3, 2.8f, 5, 3.2f}, release[] = {260, 600, 380, 1300, 1300}, air[] = {.7f, .5f, .5f, .5f, .5f}, touch[] = {.3f, .3f, .25f, .15f, .4f};
+        static const float mix[] = {.15f, .3f, .26f, .36f, .3f, .3f}, decay[] = {1.6f, 3, 2.8f, 5, 3.2f, 3.5f}, release[] = {260, 600, 380, 1300, 1300, 1300}, air[] = {.7f, .5f, .5f, .5f, .5f, .6f}, touch[] = {.3f, .3f, .25f, .15f, .4f, .2f};
         if (real(i, RvMix) > 0) { if (real(i, RvAir) < air[kind]) put(i, RvAir, air[kind]); soft(RvMix, mix[kind], .45f); soft(RvDecay, decay[kind], .45f); }
         soft(ARel, release[kind], .45f); soft(AAtt, 600, .5f);
         // touch: how hard a key is played opens the filter

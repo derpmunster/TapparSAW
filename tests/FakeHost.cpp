@@ -60,6 +60,7 @@ static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL
 static const float kC5 = 6000;
 static void on(int i, float cents) { cents -= kC5; P[i] = {}; P[i].InitLevels = {0, .8f, cents, 0, 0}; P[i].FinalLevels = P[i].InitLevels; handles[i] = plug->TriggerVoice(&P[i], i); }
 
+static const int kCats = 6; // built-in preset categories
 static void rclick(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_RBUTTONDOWN, MK_RBUTTON, p); SendMessageA(w, WM_RBUTTONUP, 0, p); }
 static void click(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, p); SendMessageA(w, WM_LBUTTONUP, 0, p); }
 static void dragTo(HWND w, std::vector<POINT> p) { SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p[0].x, p[0].y)); for (auto& q : p) SendMessageA(w, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(q.x, q.y)); SendMessageA(w, WM_LBUTTONUP, 0, MAKELPARAM(p.back().x, p.back().y)); }
@@ -261,7 +262,7 @@ int main(int argc, char** argv) {
         auto writeAll = [](const wchar_t* path, const std::string& d) { HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD k; WriteFile(h, d.data(), (DWORD)d.size(), &k, nullptr); CloseHandle(h); };
         check(exists(lib + L"\\\u00c4\u00e4ni testi.tapparsaw"), "a dropped preset is added to My presets");
         { // Save > New category..., then the name
-          for (int k = 0; k < 7; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 569, 36); // My presets, the five built-in categories, New category
+          for (int k = 0; k < kCats + 2; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 569, 36); // My presets, the built-in categories, New category
           HWND box = GetWindow(e, GW_CHILD); bool ok = box != nullptr; if (box) { SetWindowTextW(box, L"Test Pads"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); }
           box = GetWindow(e, GW_CHILD); ok &= box != nullptr; if (box) { SetWindowTextW(box, L"Glass Test"); shot(e, dir, "naming"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); }
           std::string saved; { HANDLE h = CreateFileW((lib + L"\\Test Pads\\Glass Test.tapparsaw").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr); char b[65536]; DWORD k = 0; if (h != INVALID_HANDLE_VALUE) { ReadFile(h, b, sizeof b, &k, nullptr); CloseHandle(h); } saved.assign(b, k); }
@@ -269,10 +270,10 @@ int main(int argc, char** argv) {
           shot(e, dir, "saved"); }
         { // copy as text, change something, paste it back
           setp("Filter Cutoff", .3f); const int before = getp(cut);
-          for (int k = 0; k < 11; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); rclick(e, 414, 36); // the quick menu: Init, 5 categories, My presets, Test Pads, Share, Share category, Copy
+          for (int k = 0; k < kCats + 6; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); rclick(e, 414, 36); // the quick menu: Init, the categories, My presets, Test Pads, Share, Share category, Copy
           std::string clip; if (OpenClipboard(nullptr)) { if (HANDLE hc = GetClipboardData(CF_UNICODETEXT)) { const wchar_t* p = (const wchar_t*)GlobalLock(hc); for (; p && *p; ++p) clip += (char)*p; GlobalUnlock(hc); } CloseClipboard(); }
           setp("Filter Cutoff", .8f);
-          for (int k = 0; k < 12; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); rclick(e, 414, 36); // ... Paste
+          for (int k = 0; k < kCats + 7; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 500, 36); // ... Paste, from the arrow beside the name
           printf("      preset text with two waves from files: %zu characters\n", clip.size()); check(clip.rfind("TapparSAW:", 0) == 0 && clip.size() < 4000 && getp(cut) == before, "a preset goes out as text and comes back from it"); }
         { // a whole category in one file, as a friend would send it
           IStream* t2; CreateStreamOnHGlobal(nullptr, TRUE, &t2); setp("Filter Cutoff", .25f); const int want = getp(cut); plug->SaveRestoreState(t2, TRUE); HGLOBAL g2; GetHGlobalFromStream(t2, &g2); const char* r2 = (const char*)GlobalLock(g2); int n2; memcpy(&n2, r2, 4); const std::string state(r2 + 4, n2); GlobalUnlock(g2); t2->Release();

@@ -13,9 +13,12 @@ struct MenuItem {
 };
 
 // The panel, as the window sees it. Coordinates are window pixels (points on a Mac).
+struct Area { int x = 0, y = 0, w = 0, h = 0; }; // window pixels
+
 struct PanelEvents {
     virtual ~PanelEvents() = default;
-    virtual void onPaint(Gdiplus::Graphics&) = 0;
+    // Draws what changed into a picture that is kept between calls. `fresh`: the picture is new, so all of it. Returns what it drew.
+    virtual Area onPaint(Gdiplus::Graphics&, bool fresh) = 0;
     virtual void onTimer() = 0;
     virtual void onDown(float x, float y, bool shift, bool ctrl, bool twice) = 0;
     virtual void onMove(float x, float y, bool shift) = 0;
@@ -32,6 +35,7 @@ struct PanelWindow {
     virtual ~PanelWindow() = default; // closes it
     virtual void* native() const = 0; // HWND or NSView*
     virtual void redraw() = 0;
+    virtual void redrawArea(const Area&) { redraw(); } // only this part changed
     virtual void capture(bool on) = 0;
     virtual void cursor(Cursor) = 0;
     virtual void resize(int w, int h) = 0;

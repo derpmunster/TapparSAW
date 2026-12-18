@@ -45,7 +45,7 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 - (BOOL)isOpaque { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { (void)e; return YES; }
 - (BOOL)mouseDownCanMoveWindow { return NO; }
-- (void)drawRect:(NSRect)r { (void)r; if (!ev) return; Gdiplus::Graphics g; [NSGraphicsContext saveGraphicsState]; ev->onPaint(g); [NSGraphicsContext restoreGraphicsState]; }
+- (void)drawRect:(NSRect)r { (void)r; if (!ev) return; Gdiplus::Graphics g; [NSGraphicsContext saveGraphicsState]; ev->onPaint(g, true); [NSGraphicsContext restoreGraphicsState]; }
 - (void)tick:(NSTimer*)t { (void)t; if (ev) ev->onTimer(); }
 - (void)pick:(id)sender { chosen = (int)[sender tag]; }
 - (void)quiet { ev = nullptr; [timer invalidate]; timer = nil; }

@@ -3,6 +3,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <cstring>
+#include <functional>
 #ifdef _WIN32
 #include <windows.h>
 #include <objidl.h>
@@ -59,21 +62,25 @@ public:
         win = PanelWindow::open(parent, width(), height(), *this);
     }
     void* window() const override { return win->native(); }
-    void destroy() override { ins.synth.compressor().solo = -1; mic.reset(); endTyping(false); back.reset(); heat.reset(); family.reset(); win.reset(); delete this; }
+    void destroy() override { ins.synth.compressor().solo = -1; mic.reset(); endTyping(false); back.reset(); heat.reset();
+#ifdef _WIN32
+        fonts.clear(); for (auto& f : formats) f.reset();
+#endif
+        family.reset(); win.reset(); delete this; }
 
-    void onTimer() override { if (changed()) dirty(); if (mic && mic->full()) stopRecording(true); }
+    void onTimer() override { show(); if (mic && mic->full()) stopRecording(true); }
     void onDown(float x, float y, bool shift, bool ctrl, bool twice) override {
         x /= scale(); y /= scale(); if (ctrl) { typeValue(x, y); return; }
         endTyping(false); if (!twice || !dbl(x, y)) down(x, y, shift);
     }
     void onMove(float x, float y, bool shift) override { move(x / scale(), y / scale(), shift); }
     void onUp() override { up(); }
-    void onLeave() override { hover = -1; overEq = false; dirty(); }
+    void onLeave() override { const bool plain = hover < 1000 && !overEq; hover = -1; overEq = false; if (plain) show(); else dirty(); }
     void onRight(float x, float y) override { right(x / scale(), y / scale()); }
     void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); }
     void onDrop(const std::string& f) override { if (fs::u8path(f).extension() == ".tapparsaw") openPreset(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); }
     void onTyped(bool ok) override { endTyping(ok); }
-    void onPaint(Graphics& g) override { paint(g); }
+    Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
 
 private:
     // ---------- layout ----------
@@ -166,7 +173,24 @@ private:
     bool fxLit(int f) const { static const int mixes[kNumFx13] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; if (f != FxEq) return shown[mixes[f]] > 0; float v[NumParams]; for (int p = EOn; p <= EHiCut; ++p) v[p] = toReal(p, shown[p]); return eqActive(v); }
 
     int px(float v) const { return (int)std::lround(v * scale()); }
-    void dirty() { if (win) win->redraw(); }
+    void dirty() { all = true; damage.clear(); if (win) win->redraw(); } // everything again
+    // Only what changed is drawn again: a knob that turned, the hint line, the level meter. Anything else that changes draws everything.
+    void show() { if (!win) return; if (changed()) { dirty(); return; } for (const Box& d : damage) win->redrawArea(device(d)); }
+    void hurt(const Box& b) { if (!all) damage.push_back({b.x - 3, b.y - 3, b.w + 6, b.h + 6}); }
+    bool inDamage(const Box& b) const { if (all) return true; for (const Box& d : damage) if (b.x - 4 < d.x + d.w && d.x < b.x + b.w + 4 && b.y - 4 < d.y + d.h && d.y < b.y + b.h + 4) return true; return false; }
+    Area device(const Box& b) const { const int x = std::max(0, (int)std::floor(b.x * scale())), y = std::max(0, (int)std::floor(b.y * scale())); return {x, y, std::min(width(), (int)std::ceil((b.x + b.w) * scale())) - x, std::min(height(), (int)std::ceil((b.y + b.h) * scale())) - y}; }
+    static uint32_t mix(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
+    static uint32_t bits(float v) { uint32_t u; std::memcpy(&u, &v, 4); return u; }
+    uint32_t lookOf(int i) const { // everything a control's picture depends on
+        const Ctl& c = ctls[i]; return mix(mix(2166136261u, bits(shown[c.p])), (drag == i) | (hover == i) << 1 | idle(c.p) << 2 | (shown[FLfo] > 0) << 3 | (shown[EOn] < .5f) << 4 | (shown[LSync] > 0) << 5 | (shown[L2Sync] > 0) << 6 | (shown[L3Sync] > 0) << 7);
+    }
+    uint32_t others() const { // the rest of the Synth page and the top row: wave pictures, lamps on the tabs, Undo and Redo
+        uint32_t h = 2166136261u; for (auto& q : kOsc) for (int p : {q.wave, q.pw, q.invert, q.voices}) if (p >= 0) h = mix(h, bits(shown[p]));
+        h = mix(h, bits(shown[SeqOn])); h = mix(h, bits(shown[MMode])); for (int f = 0; f < kNumFx; ++f) h = mix(h, fxLit(f)); return mix(h, past.empty() | future.empty() << 1);
+    }
+    uint32_t hintLook() const { return hints ? (uint32_t)std::hash<std::wstring>()(hintText()) : 0; }
+    Box hintBox() const { return {16, H - 23, W - 32, 20}; }
+    Box meterBox() const { return {out.x + 9, out.y + 27, out.w - 18, 10}; }
     bool visible(int b) const {
         if (b <= BPolish) return true;
         switch (editing) {
@@ -190,18 +214,23 @@ private:
     bool changed() {
         bool c = made(); if (drag < 0 && (ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft)) { relayout(); c = true; }
         if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
-        if (editing == VFx && scopeMoved()) c = true;
-        if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; if (std::fabs(l - seen[b][0]) > .2f || std::fabs(m - seen[b][1]) > .1f) { seen[b][0] = l; seen[b][1] = m; c = true; } }
-        for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; c = true; } }
+        if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
+        if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; if (std::fabs(l - seen[b][0]) > .2f || std::fabs(m - seen[b][1]) > .1f) { seen[b][0] = l; seen[b][1] = m; if (editing == VFx) hurt(bandBar(VFx)); else { hurt(bandBar(VComp)); hurt(compBox(b)); } } }
+        for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; if (editing != VSynth) c = true; } } // on the Synth page only what shows it is drawn again
         if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
         if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
         if (&skin() != look) { look = &skin(); back.reset(); heat.reset(); c = true; } // also when another window changed it
-        for (int k = 0; k < 2; ++k) { const float now = std::max(ins.synth.takePeak(k), meter[k] * .86f), v = now < .002f ? 0 : now; if (std::fabs(v - meter[k]) > .004f || (v == 0) != (meter[k] == 0)) c = true; meter[k] = v; }
+        for (int k = 0; k < 2; ++k) { const float now = std::max(ins.synth.takePeak(k), meter[k] * .86f), v = now < .002f ? 0 : now; if (std::fabs(v - meter[k]) > .004f || (v == 0) != (meter[k] == 0)) hurt(meterBox()); meter[k] = v; }
+        if (!c && !all) {
+            if (looked.size() != ctls.size() || others() != seenOthers) return true;
+            for (size_t i = 0; i < ctls.size(); ++i) if ((ctls[i].view == editing || ctls[i].view == VStrip) && lookOf((int)i) != looked[i]) { looked[i] = lookOf((int)i); hurt(ctls[i].b); }
+            if (const uint32_t h = hintLook(); h != seenHint) { seenHint = h; hurt(hintBox()); }
+        }
         return c;
     }
 
     // ---------- mouse ----------
-    void setParam(int p, float n) { host.edit(p, std::clamp(n, 0.f, 1.f)); dirty(); }
+    void setParam(int p, float n) { host.edit(p, std::clamp(n, 0.f, 1.f)); show(); }
     void bare(int p, float n) { host.beginEdit(p); setParam(p, n); host.endEdit(p); }
     void once(int p, float n) { // repeated nudges of one control count as a single step for Undo
         const uint32_t t = platform::ticks(); if (lastOnce != p || t - lastTime > 900) snapshot();
@@ -221,7 +250,7 @@ private:
         if (c < 0) return;
         if (ctls[c].t == Select) { choose(c); return; }
         drag = c; dragV = ins.synth.get(ctls[c].p); lastX = x; lastY = y;
-        snapshot(); win->capture(true); if (ctls[c].t == Fader) morphOn(); host.beginEdit(ctls[c].p); if (ctls[c].t == Ruler) endPattern(x); if (ctls[c].t == Fader) slideTo(ctls[c], x); dirty();
+        snapshot(); win->capture(true); if (ctls[c].t == Fader) morphOn(); host.beginEdit(ctls[c].p); if (ctls[c].t == Ruler) endPattern(x); if (ctls[c].t == Fader) slideTo(ctls[c], x); show();
     }
     void slideTo(const Ctl& c, float x) { setParam(c.p, (x - c.b.x - 14) / (c.b.w - 28)); }
     // Effects trade places by their tiles: once the mouse passes the middle of a neighbour, the two swap. A click alone switches the effect on or off.
@@ -258,13 +287,13 @@ private:
             lastX = x; lastY = y; if (ctls[drag].p == DlFree) freeTime(); setParam(ctls[drag].p, dragV); return;
         }
         const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : c;
-        const bool inEq = editing == VFx && h < 0 && eq.has(x, y); if (h != hover || inEq != overEq) { hover = h; overEq = inEq; dirty(); }
+        const bool inEq = editing == VFx && h < 0 && eq.has(x, y); if (h != hover || inEq != overEq) { const bool plain = h < 1000 && hover < 1000 && !inEq && !overEq; hover = h; overEq = inEq; if (plain) show(); else dirty(); }
         win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && grid.has(x, y)) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && ctls[c].t == Select) ? PanelWindow::Hand : PanelWindow::Arrow);
     }
     void up() {
         if (grab >= 0) { const int f = grab; grab = -1; if (grabbed) host.stateChanged(); else toggle(f); dirty(); }
         if (eqDrag) { eqDrag = false; const EqPoint& q = kEqPoints[eqPick]; host.endEdit(q.freq); if (q.gain >= 0) host.endEdit(q.gain); dirty(); }
-        if (drag >= 0) { const int p = ctls[drag].p; drag = -1; host.endEdit(p); dirty(); }
+        if (drag >= 0) { const int p = ctls[drag].p; drag = -1; host.endEdit(p); show(); }
         if (drawing) { drawing = false; host.stateChanged(); dirty(); }
         win->capture(false);
     }
@@ -849,9 +878,16 @@ private:
         family.reset(FontFamily::GenericSansSerif()->Clone());
     }
     void text(Graphics& g, const std::wstring& s, const Box& b, float size, Color c, StringAlignment al = StringAlignmentCenter, int style = FontStyleRegular) {
+        if (!inDamage(b)) return;
+#ifdef _WIN32 // making a GDI+ font costs more than drawing with it: the window keeps the few sizes it uses
+        const int key = (int)std::lround(size * 8) * 8 + style; auto& slot = fonts[key]; if (!slot) slot.reset(new Font(family.get(), size, family->IsStyleAvailable(style) ? style : FontStyleRegular, UnitPixel)); const Font& f = *slot;
+        auto& sf = formats[al]; if (!sf) { sf.reset(new StringFormat(StringFormat::GenericTypographic())); sf->SetAlignment(al); sf->SetLineAlignment(StringAlignmentCenter); sf->SetFormatFlags(StringFormatFlagsNoWrap); } SolidBrush br(c);
+        g.DrawString(s.c_str(), -1, &f, RectF(b.x, b.y, b.w, b.h), sf.get(), &br);
+#else
         Font f(family.get(), size, family->IsStyleAvailable(style) ? style : FontStyleRegular, UnitPixel); SolidBrush br(c);
         StringFormat sf(StringFormat::GenericTypographic()); sf.SetAlignment(al); sf.SetLineAlignment(StringAlignmentCenter); sf.SetFormatFlags(StringFormatFlagsNoWrap);
         g.DrawString(s.c_str(), -1, &f, RectF(b.x, b.y, b.w, b.h), &sf, &br);
+#endif
     }
     // a plate with one corner swept away by a blade curve
     static void plate(GraphicsPath& p, const Box& b, float cut) {
@@ -932,7 +968,7 @@ private:
     }
     bool idle(int p) const { return p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
     void control(Graphics& g, int i) {
-        const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b;
+        const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(b)) return;
         char t[40]; formatValue(c.p, v, t, sizeof t);
         if (c.t == Ruler) return; // drawn with the steps
         struct Veil { Graphics& g; const Box& b; bool on; ~Veil() { if (on) { const Color o = skin().overlay; SolidBrush dim(Color(140, o.GetR(), o.GetG(), o.GetB())); g.FillRectangle(&dim, b.x, b.y, b.w, b.h); } } } veil{g, b, (idle(c.p) || (c.p == LFilter && c.b.x > 850 && shown[FLfo] > 0) || (c.view == VFx && c.p >= ELoCut && c.p <= EHiCut && shown[EOn] < .5f)) && !hot}; // no use at the moment
@@ -956,7 +992,7 @@ private:
         SolidBrush fb(Color(50, 245, 126, 32)); g.FillPolygon(&fb, f.data(), (int)f.size()); Pen p(skin().accent, thick); p.SetLineJoin(LineJoinRound); g.DrawLines(&p, v.data(), (int)v.size());
     }
     void button(Graphics& g, int i, const wchar_t* t, bool on = false, bool enabled = true) {
-        const Box& b = btn[i]; const bool hot = hover == 1000 + i && enabled;
+        const Box& b = btn[i]; const bool hot = hover == 1000 + i && enabled; if (!inDamage(b)) return;
         SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(on ? skin().accent : skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
         text(g, t, b, 14, on ? skin().onAccent : enabled ? skin().text : skin().off, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
     }
@@ -981,13 +1017,18 @@ private:
             for (int k = 0; k < kBars; ++k) { const float a = std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)), h = a * (plot.h - 22); g.FillRectangle(&slot, plot.x + bw * k + 3, plot.y, bw - 6, plot.h); g.FillRectangle(&br, plot.x + bw * k + 3, plot.y + plot.h - h, bw - 6, h); if (k < 9 || k % 4 == 3) text(g, std::to_wstring(k + 1), {plot.x + bw * k, plot.y + 2, bw, 16}, 11, skin().soft); }
         }
     }
-    void paint(Graphics& g) {
+    Area paint(Graphics& g, bool fresh) {
         if (!family) pickFont();
-        changed(); auto setup = [&](Graphics& t) { t.SetSmoothingMode(SmoothingModeAntiAlias); t.SetPixelOffsetMode(PixelOffsetModeHalf); t.SetTextRenderingHint(TextRenderingHintAntiAlias); t.ScaleTransform(scale(), scale()); };
+        if (changed() || fresh) { all = true; damage.clear(); }
+        if (!all && damage.empty()) return {}; // only uncovered: the kept picture is enough
+        auto setup = [&](Graphics& t) { t.SetSmoothingMode(SmoothingModeAntiAlias); t.SetPixelOffsetMode(PixelOffsetModeHalf); t.SetTextRenderingHint(TextRenderingHintAntiAlias); t.ScaleTransform(scale(), scale()); };
         {
 #ifdef _WIN32 // GDI+ is slow enough that the still parts are worth keeping
             if (!back) { back.reset(new Bitmap(width(), height(), PixelFormat32bppPARGB)); Graphics b(back.get()); setup(b); background(b); }
-            g.DrawImage(back.get(), 0, 0, width(), height()); setup(g);
+            const InterpolationMode im = g.GetInterpolationMode(); g.SetCompositingMode(CompositingModeSourceCopy); g.SetInterpolationMode(InterpolationModeNearestNeighbor); // a plain copy
+            if (all) g.DrawImage(back.get(), 0, 0, width(), height()); else for (const Box& d : damage) { const Area a = device(d); g.DrawImage(back.get(), Rect(a.x, a.y, a.w, a.h), a.x, a.y, a.w, a.h, UnitPixel); }
+            g.SetCompositingMode(CompositingModeSourceOver); g.SetInterpolationMode(im); setup(g);
+            if (!all) { const float s = scale(); auto cell = [&](const Box& d) { const Area a = device(d); return RectF(a.x / s, a.y / s, a.w / s, a.h / s); }; Region r(cell(damage[0])); for (size_t i = 1; i < damage.size(); ++i) r.Union(cell(damage[i])); g.SetClip(&r); } // on whole pixels, the same ones the background was copied to
 #else
             setup(g); background(g);
 #endif
@@ -1010,12 +1051,19 @@ private:
             if (hints) text(g, hintText(), {16, H - 23, W - 32, 20}, 13, skin().soft, StringAlignmentNear);
             if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (waveOpen()) editor(g);
         }
+        looked.resize(ctls.size()); for (size_t i = 0; i < ctls.size(); ++i) looked[i] = lookOf((int)i); seenOthers = others(); seenHint = hintLook();
+        Area a{0, 0, width(), height()}; if (!all) { Box u = damage[0]; for (const Box& d : damage) { const float x1 = std::max(u.x + u.w, d.x + d.w), y1 = std::max(u.y + u.h, d.y + d.h); u.x = std::min(u.x, d.x); u.y = std::min(u.y, d.y); u.w = x1 - u.x; u.h = y1 - u.y; } a = device(u); }
+        all = false; damage.clear(); return a;
     }
+    bool all = true; std::vector<Box> damage; std::vector<uint32_t> looked; uint32_t seenOthers = 0, seenHint = 0;
 
     int lfoTab = 0; bool soft = true; int heardCount = 0; uint32_t heardAt = 0;
     static constexpr int kBars = 32;
     PanelHost& host; Instrument& ins; std::unique_ptr<PanelWindow> win; std::unique_ptr<Microphone> mic;
     std::unique_ptr<FontFamily> family; std::unique_ptr<Bitmap> back;
+#ifdef _WIN32
+    std::map<int, std::unique_ptr<Font>> fonts; std::unique_ptr<StringFormat> formats[3];
+#endif
     std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[kOscs] = {};
     const Box ed{14, 88, 1092, 412}, plot{32, 140, 1056, 306}, grid{72, 154, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 140, 1012, 154};
     int tab = VSynth, kind = KSynth, nature = 0, busy = -1; bool heldNotes = true; uint32_t made2 = 0; std::unique_ptr<Making> making;

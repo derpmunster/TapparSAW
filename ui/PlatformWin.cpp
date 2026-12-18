@@ -38,12 +38,13 @@ public:
         hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, kClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, w, h, parent, nullptr, gInst, this);
         SetTimer(hwnd, 1, 33, nullptr);
     }
-    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); }
+    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); dropCanvas(); }
     void* native() const override { return hwnd; }
     void redraw() override { InvalidateRect(hwnd, nullptr, FALSE); }
+    void redrawArea(const Area& a) override { RECT r{a.x, a.y, a.x + a.w, a.y + a.h}; InvalidateRect(hwnd, &r, FALSE); }
     void capture(bool on) override { if (on) SetCapture(hwnd); else if (GetCapture() == hwnd) ReleaseCapture(); }
     void cursor(Cursor c) override { SetCursor(LoadCursor(nullptr, c == Hand ? IDC_HAND : c == Cross ? IDC_CROSS : c == Sides ? IDC_SIZEWE : IDC_ARROW)); }
-    void resize(int w, int h) override { canvas.reset(); SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER); }
+    void resize(int w, int h) override { dropCanvas(); SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER); }
     int popup(const std::vector<MenuItem>& items, int x, int y) override {
         HMENU m = build(items); POINT p{x, y}; ClientToScreen(hwnd, &p);
         const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r;
@@ -78,9 +79,16 @@ private:
         const float x = (float)GET_X_LPARAM(lp), y = (float)GET_Y_LPARAM(lp); const bool shift = wp & MK_SHIFT, ctrl = wp & MK_CONTROL;
         switch (m) {
             case WM_PAINT: {
-                PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); RECT r; GetClientRect(hwnd, &r);
-                if (r.right > 0 && r.bottom > 0) { if (!canvas) canvas.reset(new Gdiplus::Bitmap(r.right, r.bottom, PixelFormat32bppPARGB)); { Gdiplus::Graphics g(canvas.get()); ev.onPaint(g); } Gdiplus::Graphics out(dc); out.DrawImage(canvas.get(), 0, 0, (INT)r.right, (INT)r.bottom); }
-                EndPaint(hwnd, &ps); return 0;
+                // The picture lives in a DIB that GDI+ draws into and GDI copies to the screen: only what changed is drawn, only what is uncovered is copied.
+                PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); RECT r; GetClientRect(hwnd, &r); Area drawn;
+                if (r.right > 0 && r.bottom > 0) {
+                    const bool fresh = !canvas || cw != r.right || ch != r.bottom; if (fresh) makeCanvas(dc, r.right, r.bottom);
+                    { Gdiplus::Graphics g(canvas.get()); drawn = ev.onPaint(g, fresh); }
+                    BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top, ps.rcPaint.right - ps.rcPaint.left, ps.rcPaint.bottom - ps.rcPaint.top, mem, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
+                }
+                EndPaint(hwnd, &ps);
+                if (drawn.w > 0 && (drawn.x < ps.rcPaint.left || drawn.y < ps.rcPaint.top || drawn.x + drawn.w > ps.rcPaint.right || drawn.y + drawn.h > ps.rcPaint.bottom)) redrawArea(drawn); // more changed than was asked for: copy that too
+                return 0;
             }
             case WM_ERASEBKGND: return 1;
             case WM_TIMER: ev.onTimer(); return 0;
@@ -113,7 +121,13 @@ private:
         if (m == WM_NCDESTROY) RemovePropW(w, L"old");
         return CallWindowProcW(old, w, m, wp, lp);
     }
-    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr; HFONT font = nullptr; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas;
+    void makeCanvas(HDC dc, int w, int h) {
+        dropCanvas(); BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+        void* bits = nullptr; dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0); mem = CreateCompatibleDC(dc); old = SelectObject(mem, dib);
+        canvas.reset(new Gdiplus::Bitmap(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits)); cw = w; ch = h;
+    }
+    void dropCanvas() { canvas.reset(); if (mem) { SelectObject(mem, old); DeleteDC(mem); mem = nullptr; } if (dib) { DeleteObject(dib); dib = nullptr; } cw = ch = 0; }
+    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr; HFONT font = nullptr; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas; HDC mem = nullptr; HBITMAP dib = nullptr; HGDIOBJ old = nullptr; int cw = 0, ch = 0;
 };
 std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<WinPanel>((HWND)parent, w, h, e); }
 

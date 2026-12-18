@@ -112,6 +112,34 @@ int main(int argc, char** argv) {
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
     HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1120, 672, 0, 0, 0, 0);
     plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); shot(e, dir, "main");
+    { // how long the window takes to answer: printed, to compare builds (Wine's GDI+ is not Windows', so only the change counts)
+        auto ms = [](auto f, int n) { LARGE_INTEGER a, b, q; QueryPerformanceFrequency(&q); QueryPerformanceCounter(&a); for (int i = 0; i < n; ++i) f(i); QueryPerformanceCounter(&b); return (b.QuadPart - a.QuadPart) * 1000. / q.QuadPart / n; };
+        const double whole = ms([&](int) { SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(757, 36)); SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(757, 36)); UpdateWindow(e); }, 20); // the Synth tab: everything again
+        const int c0 = getp(param("Filter Cutoff")); SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(96, 400)); const double knob = ms([&](int i) { SendMessageA(e, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(96, 400 - (i % 40))); UpdateWindow(e); }, 40); SendMessageA(e, WM_LBUTTONUP, 0, 0); setp("Filter Cutoff", c0 / 65536.f);
+        on(1, 6000); render(20); const double meter = ms([&](int) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); }, 30) - ms([&](int) { render(6); }, 30); plug->Voice_Release(handles[1]); render(200); pump(60);
+        printf("      window: whole redraw %.1f ms, knob drag %.1f ms a step, level meter while playing %.1f ms a frame\n", whole, knob, meter);
+    }
+    { // drawing only what changed leaves the same picture as drawing everything
+        auto grab = [](HWND w) { RECT r; GetClientRect(w, &r); HDC dc = GetDC(w), m = CreateCompatibleDC(dc); BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, r.right, -r.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0}; void* bits; HBITMAP b = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); HGDIOBJ o = SelectObject(m, b); BitBlt(m, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
+            std::vector<uint32_t> px((uint32_t*)bits, (uint32_t*)bits + r.right * r.bottom); SelectObject(m, o); DeleteDC(m); DeleteObject(b); ReleaseDC(w, dc); return px; };
+        const int c0 = getp(param("Filter Cutoff")), d0 = getp(param("Amp Decay")), t0 = getp(param("Shape Tone"));
+        for (int y : {170, 240, 330, 430}) for (int x = 20; x < 1100; x += 37) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(x, y)); UpdateWindow(e); } // hover over everything
+        dragTo(e, {{96, 400}, {96, 380}, {96, 350}}); dragTo(e, {{719, 380}, {719, 420}}); dragTo(e, {{387, 575}, {387, 560}}); for (int x : {200, 500, 900}) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(x, 600)); UpdateWindow(e); }
+        on(1, 6000); for (int i = 0; i < 10; ++i) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); } plug->Voice_Release(handles[1]); for (int i = 0; i < 300; ++i) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); }
+        SetCursorPos(1390, 890); pump(30); SendMessageA(e, WM_MOUSELEAVE, 0, 0); pump(60); UpdateWindow(e); const auto part = grab(e); if (dir) shot(e, dir, "part"); // Undo below remembers only for its own window, so its button is left out
+        plug->Dispatcher(FPD_ShowEditor, 0, 0); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); e = plug->EditorHandle; pump(60); UpdateWindow(e); const auto whole = grab(e);
+        RECT cr; GetClientRect(e, &cr); const size_t cw = (size_t)cr.right; size_t diff = 0; int x0 = 9999, y0 = 9999, x1 = -1, y1 = -1; for (size_t i = 0; i < std::min(part.size(), whole.size()); ++i) if ((part[i] & 0xFFFFFF) != (whole[i] & 0xFFFFFF) && !((i % cw) * 1120 >= 600 * cw && (i % cw) * 1120 < 660 * cw && (i / cw) * 1120 < 56 * cw)) { ++diff; const int x = (int)(i % cw), y = (int)(i / cw); x0 = std::min(x0, x); y0 = std::min(y0, y); x1 = std::max(x1, x); y1 = std::max(y1, y); }
+        if (diff) printf("      differences between %d,%d and %d,%d\n", x0, y0, x1, y1);
+        if (dir) shot(e, dir, "whole"); printf("      %zu pixels differ\n", diff); check(part.size() == whole.size() && diff == 0, "drawing only what changed leaves the same picture as drawing everything");
+        setp("Filter Cutoff", c0 / 65536.f); setp("Amp Decay", d0 / 65536.f); setp("Shape Tone", t0 / 65536.f); pump(60);
+        // the same on the FX page, where the spectrum and the compressor's meters move while a note plays
+        setp("Comp Mix", .6f); click(e, 997, 36); pump(60); SetCursorPos(1390, 890); on(1, 6000); render(20);
+        auto ms = [](auto f, int n) { LARGE_INTEGER a, b, q; QueryPerformanceFrequency(&q); QueryPerformanceCounter(&a); for (int i = 0; i < n; ++i) f(i); QueryPerformanceCounter(&b); return (b.QuadPart - a.QuadPart) * 1000. / q.QuadPart / n; };
+        const double moving = ms([&](int) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); }, 30) - ms([&](int) { render(6); }, 30); printf("      FX page while playing %.1f ms a frame\n", moving);
+        plug->Voice_Release(handles[1]); for (int i = 0; i < 60; ++i) { render(30); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); Sleep(70); } SendMessageA(e, WM_MOUSELEAVE, 0, 0); pump(60); UpdateWindow(e); // the spectrum falls in real time
+        const auto part2 = grab(e); if (dir) shot(e, dir, "part2"); click(e, 997, 36); pump(60); UpdateWindow(e); const auto whole2 = grab(e); if (dir) shot(e, dir, "whole2"); size_t diff2 = 0; for (size_t i = 0; i < std::min(part2.size(), whole2.size()); ++i) diff2 += (part2[i] & 0xFFFFFF) != (whole2[i] & 0xFFFFFF);
+        printf("      %zu pixels differ on the FX page\n", diff2); check(diff2 == 0, "and on the FX page, where the spectrum and meters move"); setp("Comp Mix", 0); click(e, 757, 36); pump(60);
+    }
     const int cut = param("Filter Cutoff"), before = getp(cut); dragTo(e, {{96, 400}, {96, 380}, {96, 340}}); check(getp(cut) > before + 5000 && changes > 0, "dragging a knob changes the sound and tells FL");
     SendMessageA(e, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(96, 400)); SendMessageA(e, WM_LBUTTONUP, 0, 0); 
     for (int i = 0; i < 20; ++i) click(e, 526, 36); shot(e, dir, "preset"); check(getp(param("Osc 1 Level")) >= 0 && changes > 20, "preset arrows work");

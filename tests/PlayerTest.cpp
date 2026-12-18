@@ -1,0 +1,74 @@
+// The standalone app's player, without Windows: MIDI in, sound out. Exit code = number of failed checks.
+#include <complex>
+#include <cstdio>
+#include <memory>
+#include <thread>
+#include <vector>
+#include "../app/Player.h"
+using namespace engine;
+
+// What the controller code asks of the operating system: nothing is connected and nothing is remembered
+namespace platform {
+int setting(const char*, int otherwise) { return otherwise; }
+void remember(const char*, int) {}
+std::vector<std::string> midiInputs() { return {}; }
+std::vector<std::string> flMidiInputs() { return {}; }
+}
+
+static int bad = 0;
+static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
+using Buf = std::vector<float>;
+static double level(const Buf& b, double hz, size_t from, size_t n, int step = 2) { // one channel of interleaved stereo at 48 kHz
+    std::complex<double> s = 0; for (size_t i = 0; i < n; ++i) { const double w = .5 - .5 * std::cos(2 * M_PI * i / n); s += (double)b[(from + i) * step] * w * std::polar(1., -2 * M_PI * hz * i / 48000); } return 4 * std::abs(s) / n; }
+static double rms(const Buf& b, size_t from, size_t n) { double e = 0; for (size_t i = from * 2; i < (from + n) * 2; ++i) e += b[i] * b[i]; return std::sqrt(e / (2 * n)); }
+static uint32_t msg(int status, int a, int b = 0) { return (uint32_t)(status | a << 8 | b << 16); }
+
+struct Rig {
+    std::unique_ptr<Player> p = std::make_unique<Player>(); Buf out;
+    Rig() { p->start(48000); for (int k : {O1Mix, O1Detune, O1Width, Drift, FEnv, FKey, Reso, FDrive}) p->ins.synth.set(k, k == FEnv ? .5f : 0); p->ins.synth.set(Cutoff, toNorm(Cutoff, 20000)); p->ins.synth.set(ASus, 1); }
+    void run(int frames, int block = 480) { const size_t o = out.size() / 2; out.resize(out.size() + (size_t)frames * 2); for (int i = 0; i < frames; i += block) p->render(&out[(o + i) * 2], std::min(block, frames - i), 2); }
+    size_t at() const { return out.size() / 2; }
+};
+
+int main() {
+    { Rig r; r.p->midi(msg(0x90, 69, 100)); r.run(24000); const size_t from = r.at() - 8192; const double a = level(r.out, 440, from, 8192), b = level(r.out, 466.16, from, 8192);
+      printf("      440 Hz %.3f, next semitone %.4f\n", a, b); check(a > .02 && a > 20 * b, "a MIDI note plays at its pitch");
+      r.p->midi(msg(0x80, 69, 0)); r.run(96000); check(rms(r.out, r.at() - 4800, 4800) < 1e-4, "and stops when the key is let go"); }
+
+    { Rig r; r.p->midi(msg(0x90, 60, 127)); r.run(9600); const double loud = rms(r.out, 4800, 4800); r.p->midi(msg(0x80, 60, 0)); r.run(96000);
+      r.p->midi(msg(0x90, 60, 30)); r.run(9600); const double soft = rms(r.out, r.at() - 4800, 4800);
+      printf("      velocity 127 %.3f, velocity 30 %.3f\n", loud, soft); check(loud > 2.5 * soft, "velocity sets how loud a note is, as in the VST3 version"); }
+
+    { Rig r; r.p->midi(msg(0x90, 69, 100)); r.p->midi(msg(0xB0, 64, 127)); r.p->midi(msg(0x80, 69, 0)); r.run(48000); const double held = rms(r.out, r.at() - 4800, 4800);
+      r.p->midi(msg(0xB0, 64, 0)); r.run(96000); const double after = rms(r.out, r.at() - 4800, 4800);
+      printf("      with the pedal down %.3f, after it is lifted %.5f\n", held, after); check(held > .02 && after < 1e-4, "the sustain pedal holds notes until it is lifted"); }
+
+    { Rig r; r.p->midi(msg(0xE0, 127, 127)); r.p->midi(msg(0x90, 69, 100)); r.run(24000); const size_t from = r.at() - 8192; const double up = level(r.out, 493.88, from, 8192), a = level(r.out, 440, from, 8192);
+      printf("      bent up: 494 Hz %.3f, 440 Hz %.4f\n", up, a); check(up > 10 * a, "pitch bend bends by the bend range");
+      r.p->midi(msg(0xE0, 0, 64)); r.run(24000); check(level(r.out, 440, r.at() - 8192, 8192) > 10 * level(r.out, 493.88, r.at() - 8192, 8192), "and the middle is no bend"); }
+
+    { Rig r; std::thread a([&] { for (int i = 0; i < 2000; ++i) r.p->midi(msg(i % 2 ? 0x80 : 0x90, 40 + i % 40, 90)); }), b([&] { for (int i = 0; i < 2000; ++i) r.p->midi(msg(i % 2 ? 0x81 : 0x91, 50 + i % 30, 90)); });
+      for (int k = 0; k < 40; ++k) r.run(480); a.join(); b.join(); r.run(4800); r.p->midi(msg(0xB0, 120, 0)); r.run(24000); // the synth fades a cut note out over a few milliseconds, so it never clicks
+      bool finite = true; for (float x : r.out) finite &= std::isfinite(x); printf("      finite %d, after All sound off %.6f\n", (int)finite, rms(r.out, r.at() - 2400, 2400)); check(finite && rms(r.out, r.at() - 2400, 2400) < 1e-6, "notes from two threads at once play safely, and All sound off silences them"); }
+
+    { Rig r; r.p->midi(msg(0x90, 69, 100)); r.p->midi(msg(0x91, 76, 100)); r.run(4800); r.p->midi(msg(0xB0, 123, 0)); r.run(96000);
+      check(rms(r.out, r.at() - 4800, 4800) < 1e-4, "All notes off lets every note go"); }
+
+    { Rig r; const double t0 = 1000; r.p->tempo = 100;
+      for (int i = 0; i < 96; ++i) r.p->midi(0xF8, t0 + i * 60. / 128 / 24);
+      const double heard = r.p->clockTempo(t0 + 96 * 60. / 128 / 24), later = r.p->tempoNow(t0 + 10);
+      printf("      clock at 128 BPM heard as %.1f; ten seconds after it stops %.1f\n", heard, later); check(heard == 128 && later == 100, "a MIDI clock sets the tempo while it runs");
+      for (int i = 0; i < 48; ++i) r.p->midi(0xF8, t0 + 20 + i * 60. / 174 / 24);
+      check(r.p->clockTempo(t0 + 20 + 48 * 60. / 174 / 24) == 174, "and a clock that starts again at another tempo is followed at once"); }
+
+    { Rig r; controls::choose(controls::Standard); const float before = r.p->ins.synth.get(Cutoff);
+      r.p->ins.knobs = false; r.p->midi(msg(0xB0, 74, 10)); r.run(480); const float unmapped = r.p->ins.synth.get(Cutoff);
+      r.p->ins.knobs = true; r.p->midi(msg(0xB0, 74, 10)); r.run(480); const float mapped = r.p->ins.synth.get(Cutoff);
+      check(unmapped == before && std::fabs(mapped - 10 / 127.f) < .01f, "a controller knob moves the cutoff only once the knobs are mapped");
+      r.p->midi(msg(0xB0, 1, 127)); r.p->midi(msg(0x90, 69, 100)); r.run(4800); check(r.p->ins.synth.get(Cutoff) == mapped, "the mod wheel stays the mod wheel"); }
+
+    { Rig r; r.p->midi(msg(0x90, 69, 100)); Buf four(4 * 4800), one(4800); r.p->render(four.data(), 4800, 4); r.p->render(one.data(), 4800, 1);
+      double extra = 0, front = 0, mono = 0; for (int i = 0; i < 4800; ++i) { extra += std::fabs(four[4 * i + 2]) + std::fabs(four[4 * i + 3]); front += std::fabs(four[4 * i]); mono += std::fabs(one[i]); }
+      check(extra == 0 && front > 1 && mono > 1, "on a device with more channels the synth uses the first two, and a one-channel device gets both sides"); }
+    return bad;
+}

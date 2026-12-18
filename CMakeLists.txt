@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(TapparSAW VERSION 1.5.0 LANGUAGES CXX)
+project(TapparSAW VERSION 1.5.1 LANGUAGES CXX)
 if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "")
   enable_language(OBJCXX)
@@ -72,12 +72,26 @@ else()
   set_target_properties(vst3 PROPERTIES PREFIX "" SUFFIX ".vst3" OUTPUT_NAME TapparSAW LIBRARY_OUTPUT_DIRECTORY "${OUT}/VST3/TapparSAW.vst3/Contents/x86_64-win$<0:>")
 endif()
 
+# --- the standalone app, Windows only (since 1.5.1) ---
+if(WIN32)
+  add_executable(app WIN32 app/Standalone.cpp app/TapparSAW.rc)
+  add_ui(app)
+  target_link_libraries(app PRIVATE avrt dwmapi)
+  set_target_properties(app PROPERTIES OUTPUT_NAME TapparSAW RUNTIME_OUTPUT_DIRECTORY "${OUT}/Standalone$<0:>")
+  if(MSVC)
+    target_link_options(app PRIVATE /MANIFEST:NO) # the manifest is in TapparSAW.rc
+  endif()
+endif()
+
 # --- tests ---
 enable_testing()
 find_package(Threads REQUIRED)
 add_executable(EngineTest tests/EngineTest.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp)
 target_link_libraries(EngineTest PRIVATE Threads::Threads)
 add_test(NAME engine COMMAND EngineTest WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+add_executable(PlayerTest tests/PlayerTest.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp)
+target_link_libraries(PlayerTest PRIVATE Threads::Threads)
+add_test(NAME player COMMAND PlayerTest)
 if(APPLE)
   add_executable(PanelTest tests/MacPanelTest.mm)
   add_ui(PanelTest)

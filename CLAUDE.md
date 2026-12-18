@@ -2,10 +2,10 @@
 
 A free super saw synth plugin: a native FL Studio plugin and a VST3, for Windows and macOS. The owner (GitHub `derpmunster`, timezone Europe/Helsinki) uses FL Studio 2026.2 on Windows with the native FL version.
 
-**Version 1.5.0 is done. Read `dev/HANDOFF.md` first**: it has how to build and test here, what 1.4 and 1.5 changed, and what is open.
+**Version 1.5.1 is done (1.5.0 plus the standalone Windows app). Read `dev/HANDOFF.md` first**: it has how to build and test here, what 1.4 and 1.5 changed, and what is open.
 
 ## Where things are
-- `engine/` the synth, C++17, no plugin types. `fl/` and `vst3/` are thin wrappers (FL SDK, Steinberg VST3 SDK, no JUCE). `ui/` is one window drawn in GDI+ calls: real GDI+ on Windows, an AppKit shim (`ui/MacGdi.h`) on the Mac.
+- `engine/` the synth, C++17, no plugin types. `fl/` and `vst3/` are thin wrappers (FL SDK, Steinberg VST3 SDK, no JUCE); `app/` is the standalone Windows app. `ui/` is one window drawn in GDI+ calls: real GDI+ on Windows, an AppKit shim (`ui/MacGdi.h`) on the Mac.
 - `tools/` the scripts that made the presets and Morph instruments, kept as a record. `tests/` run in CI. `dev/` working notes, measuring bench and build scripts.
 - `docs/TapparSAW Users Guide.pdf` is exported from the online guide, see the handoff.
 

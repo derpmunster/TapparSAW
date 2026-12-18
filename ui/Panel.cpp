@@ -647,7 +647,7 @@ private:
     }
 
     // Save: pick a category, or make one, then type the name over the preset name.
-    enum Naming { NotNaming, NameSound, NameCategory };
+    enum Naming { NotNaming, NameSound, NameCategory, NameTempo }; // NameTempo: the standalone app's tempo, typed over Settings
     void savePreset() {
         const auto shelves = library(); std::vector<std::string> cats{kMine}; for (int c = 0; c < kNumCategories; ++c) cats.push_back(kCategories[c]); for (const auto& s : shelves) if (s.category != kMine && builtIn(s.category) < 0) cats.push_back(s.category);
         const std::string here = categoryNow(); std::vector<MenuItem> m;
@@ -662,7 +662,12 @@ private:
         endTyping(false); naming = what; saveTo = category; isTyping = true; const Box& b = btn[BName];
         win->typeStart(what == NameCategory ? L"New category" : wideText(ins.name), px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
     }
+    void askTempo() {
+        endTyping(false); naming = NameTempo; isTyping = true; const Box& b = btn[BSettings]; wchar_t t[16]; std::swprintf(t, 16, L"%g", std::round(host.tempo() * 10) / 10);
+        win->typeStart(t, px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
+    }
     void named(const std::wstring& typed) {
+        if (naming == NameTempo) { naming = NotNaming; const double t = std::wcstod(typed.c_str(), nullptr); if (t >= 20 && t <= 300) host.setTempo(t); else platform::beep(); return; }
         const int what = naming; naming = NotNaming; const std::string n = cleanName(utf8(typed), what == NameCategory ? 40 : 31);
         if (n.empty()) { platform::beep(); return; }
         if (what == NameCategory) { const int b = builtIn(n); askName(NameSound, b >= 0 ? std::string(kCategories[b]) : n); return; }
@@ -783,17 +788,19 @@ private:
         for (int p : {100, 125, 150, 175, 200}) size.sub.push_back({p, std::to_wstring(p) + L" %", px(100) == p});
         const int now = (int)std::lround(toReal(BendRange, ins.synth.get(BendRange))); for (int s : {1, 2, 3, 4, 5, 7, 12, 24}) bend.sub.push_back({500 + s, std::to_wstring(s) + (s == 1 ? L" semitone" : L" semitones"), s == now});
         MenuItem looks{0, L"Look"}; for (int i = 0; i < kNumSkins; ++i) looks.sub.push_back({10 + i, kSkins[i].name, &skin() == &kSkins[i]});
-        std::vector<MenuItem> m{looks, size, controllerMenu(), {6, L"Map controller knobs", ins.knobs}}; if (host.usesPitchWheel()) m.push_back(bend);
+        std::vector<MenuItem> m;
+        if (host.standalone()) { host.appMenu(m); wchar_t t[48]; std::swprintf(t, 48, L"Tempo: %g BPM...", std::round(host.tempo() * 10) / 10); m.push_back({7, t}); m.push_back(MenuItem::line()); }
+        for (auto& i : {looks, size, controllerMenu(), MenuItem{6, L"Map controller knobs", ins.knobs}}) m.push_back(i); if (host.usesPitchWheel()) m.push_back(bend);
         m.push_back({1, L"Multicore", ins.synth.isMulticore()}); m.push_back({2, L"Show hints", hints}); m.push_back(MenuItem::line()); { MenuItem o{5, L"Reset effects order"}; o.grayed = ins.synth.fxOrder() == kFxDefault; m.push_back(o); } m.push_back({3, L"Open preset folder"}); m.push_back({4, L"About TapparSAW"});
         const int r = popup(m, btn[BSettings]);
-        if (r >= 2990) pickController(r); else if (r >= 500) once(BendRange, toNorm(BendRange, (float)(r - 500))); else if (r >= 100) resize(r);
+        if (r >= 20000) host.appPick(r); else if (r == 7) askTempo(); else if (r >= 2990) pickController(r); else if (r >= 500) once(BendRange, toNorm(BendRange, (float)(r - 500))); else if (r >= 100) resize(r);
         else if (r >= 10 && r < 10 + kNumSkins) { gSkin = r - 10; platform::remember("Skin", gSkin); }
         else if (r == 1) { host.setMulticore(!ins.synth.isMulticore()); host.stateChanged(); }
         else if (r == 2) { hints = !hints; platform::remember("Hints", hints); }
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.5\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
+        else if (r == 4) win->message(L"TapparSAW 1.5.1\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
         changed(); dirty();
     }
 
@@ -812,6 +819,7 @@ private:
     }
     std::wstring hintText() const {
         static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets: by role, style and sound, with a search and favourites. The arrow beside it is the quick menu"}, {BQuick, L"Quick menu: every preset by category, your own presets and sharing"}, {BColl, L"All presets, the factory ones, yours, or one of your categories and the ones others shared with you"}, {BPlayed, L"Sounds you play, sequences that play a pattern of their own, or both"}, {BFavs, L"Only your favourites. Click the star in front of a preset to make it one"}, {BShowAll, L"Clear every filter and the search"}, {BShareP, L"Save the sound you hear now as one file to send to anyone"}, {BShareC, L"Save one of your categories as one file"}, {BCopyT, L"Copy the sound as a line of text, for a chat or a forum"}, {BPasteT, L"Play a sound someone sent you as text"}, {BAddF, L"Add presets from a .tapparsaw file to your own"}, {BFolder, L"Open the folder where your presets are kept"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BMap, L"Use your controller's knobs in this project, or stop using them. Links you made in the host are never changed"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
+        if (naming == NameTempo) return L"Type the tempo in beats per minute, 20 to 300, and press Enter. Esc cancels. A MIDI clock from your keyboard or another program sets it too";
         if (naming) return naming == NameCategory ? L"Type a name for the new category and press Enter. Esc cancels" : L"Type a name for your preset and press Enter. It goes into " + wideText(saveTo.c_str()) + L". Esc cancels";
         if (noting()) return toast;
         const int h = drag >= 0 ? drag : hover;
@@ -824,9 +832,9 @@ private:
         if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); return wideText(kParams[p].id) + L": " + wideText(v) + L".  " + (ctls[h].t == Ruler ? L"Drag the marker or click a number to end the pattern there" : ctls[h].t == Split ? L"Drag to choose where the two bands meet" : kHints[p]); }
         return 
 #ifdef __APPLE__
-            L"Drag to change. Shift for fine, double-click to reset, Command+click to type a value, right-click to automate.";
+            std::wstring(L"Drag to change. Shift for fine, double-click to reset, Command+click to type a value, right-click to ") + (host.standalone() ? L"reset." : L"automate.");
 #else
-            L"Drag to change. Shift for fine, double-click to reset, Ctrl+click to type a value, right-click to automate.";
+            std::wstring(L"Drag to change. Shift for fine, double-click to reset, Ctrl+click to type a value, right-click to ") + (host.standalone() ? L"reset." : L"automate.");
 #endif
     }
 

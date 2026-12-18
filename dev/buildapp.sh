@@ -1,0 +1,3 @@
+# The standalone app, cross-compiled like the plugins: /tmp/b/TapparSAW.exe. See dev/HANDOFF.md
+cd "$(dirname "$0")/.." || exit
+python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -s -municode -Wl,--subsystem,windows app/Standalone.cpp app/TapparSAW.rc ui/Panel.cpp ui/PlatformWin.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lgdi32 -luser32 -lgdiplus -lole32 -lcomdlg32 -lshell32 -lwinmm -ladvapi32 -lavrt -ldwmapi -o /tmp/b/TapparSAW.exe 2>&1 | grep -E "error|warning" | grep -v third_party | head -20

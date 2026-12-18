@@ -1,6 +1,6 @@
 # TapparSAW
 
-A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Studio plugin.
+A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Studio plugin, and on Windows also as a standalone app.
 
 - Super saw stacks on all three oscillators, sub and noise
 - Four tabs: Synth, Sequencer, Morph and FX
@@ -20,6 +20,8 @@ A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Stud
 
 The FL Studio version adds slide notes, and per-note pitch, pan, Mod X and Mod Y from the piano roll.
 
+The standalone app (`TapparSAW.exe`, Windows) plays without a DAW: from any MIDI keyboard or the computer keyboard, through Windows audio, with its own tempo or a MIDI clock. It opens with the sound you played last.
+
 The user's guide for Windows and Mac is `docs/TapparSAW Users Guide.pdf`.
 
 ## Layout
@@ -29,6 +31,7 @@ The user's guide for Windows and Mac is `docs/TapparSAW Users Guide.pdf`.
 | `engine/` | All sound code. No plugin-format types |
 | `ui/` | The window: shared code plus a thin layer for each system |
 | `fl/`, `vst3/` | Thin wrappers for each format |
+| `app/` | The standalone app for Windows: audio, MIDI and the computer keyboard around the same window |
 | `tests/` | Engine measurements and small test hosts |
 | `tools/` | The scripts that made the presets and Morph instruments |
 | `dev/`, `docs/` | Working notes and build scripts, and the user's guide |
@@ -49,6 +52,6 @@ macOS needs Xcode and CMake:
     cmake --build build
     ctest --test-dir build
 
-The plugins land in `build/out`. The FL Studio and VST3 SDKs are downloaded on the first run.
+The plugins and the app land in `build/out`. The FL Studio and VST3 SDKs are downloaded on the first run.
 
 MIT licensed, see `LICENSE` and `CREDITS.md`. This project is not affiliated with or endorsed by Tappara, Image-Line or Steinberg.

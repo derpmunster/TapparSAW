@@ -19,6 +19,12 @@ struct PanelHost {
     virtual bool usesPitchWheel() const { return false; }
     virtual bool insideFL() const { return false; }  // then FL Studio's own MIDI settings say which controller is in use
     virtual bool paramMenu(int, PanelWindow&, int, int) { return false; } // the host's own right-click menu
+    // The standalone app (since 1.5.1) has no host, so it puts its audio, MIDI and tempo choices at the top of Settings.
+    virtual bool standalone() const { return false; }
+    virtual void appMenu(std::vector<MenuItem>&) {}  // ids from 20000
+    virtual void appPick(int) {}
+    virtual double tempo() const { return 0; }       // what Settings shows and lets you type
+    virtual void setTempo(double) {}
 };
 
 class Panel {

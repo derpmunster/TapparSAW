@@ -22,6 +22,10 @@ public:
     Step step(int i) const { return Step::unpack(seq[i]); }
     void setStep(int i, const Step& s) { seq[i] = s.pack(); }
 
+    FxOrder fxOrder() const { return unpackOrder(fx.order); }
+    void setFxOrder(const FxOrder& o) { if (validOrder(o)) fx.order = packOrder(o); }
+    Compressor& compressor() { return fx.comp; } // solo and meters
+
     // any thread
     void set(int p, float n) { if (p >= 0 && p < NumParams) norm[p] = std::clamp(n, 0.f, 1.f); }
     float get(int p) const { return norm[p]; }
@@ -42,6 +46,7 @@ public:
         return -1;
     }
     void noteOnAt(int i, const VoiceInput& in) {
+        if (asleep()) fx.settle();
         const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]);
         if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); if (norm[LSync] > 0) lfoPos = 0; } // silent: jump straight to the new patch
         if (norm[MMode] < .75f || quiet) bank.trigger(); // a loop keeps rolling under legato chords

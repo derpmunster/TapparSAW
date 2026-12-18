@@ -7,6 +7,7 @@ A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Stud
 - Eleven filters in four characters
 - Morph: presses the changing tone of a WAV, MP3 or recording onto the synth
 - Unison on both oscillators: 1 to 16 voices, four spacings, chord stacks, phase lock, voice drift
+- Six effects in any order, with a three-band compressor
 - Sequencer with patterns of 1 to 16 steps, 300 presets, your own presets, undo for everything
 - Mono, legato and poly modes, velocity, tempo-synced LFO, per-note expression in VST3
 - Classic, Dark and Light looks

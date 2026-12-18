@@ -1,9 +1,12 @@
-// Distortion > phaser > chorus > delay > reverb. Each one is skipped while its mix is at zero.
+// The effects, in an order the user chooses. Each one is skipped while its mix is at zero.
 #pragma once
+#include <array>
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <new>
+#include "Compressor.h"
 #include "Voice.h"
 
 namespace engine {
@@ -18,8 +21,19 @@ struct Line { // delay line with interpolated reads
     float read(float d) const { const int i = (int)d; const float f = d - i; return at(i) + (at(i + 1) - at(i)) * f; }
 };
 
+enum Fx { FxDistort, FxPhaser, FxChorus, FxDelay, FxReverb, FxComp, kNumFx };
+using FxOrder = std::array<uint8_t, kNumFx>;
+constexpr FxOrder kFxDefault = {FxDistort, FxPhaser, FxChorus, FxDelay, FxReverb, FxComp};
+inline bool validOrder(const FxOrder& o) { unsigned seen = 0; for (uint8_t f : o) { if (f >= kNumFx || seen >> f & 1) return false; seen |= 1u << f; } return true; }
+inline uint32_t packOrder(const FxOrder& o) { uint32_t u = 0; for (int i = 0; i < kNumFx; ++i) u |= (uint32_t)o[i] << (4 * i); return u; }
+inline FxOrder unpackOrder(uint32_t u) { FxOrder o; for (int i = 0; i < kNumFx; ++i) o[i] = u >> (4 * i) & 15; return o; }
+
 class Effects {
 public:
+    std::atomic<uint32_t> order{packOrder(kFxDefault)};
+    Compressor comp;
+    void settle() { now = unpackOrder(order); dip = 1; } // silent: take a new order at once
+
     void prepare(double rate) {
         sr = (float)rate;
         for (auto& l : ch) l.size((int)(.05f * sr));
@@ -28,7 +42,7 @@ public:
         for (int i = 0; i < 8; ++i) { base[i] = ms[i] * .001f * sr; rv[i].size((int)(base[i] * 1.7f) + 64); }
         static const float ap[4] = {4.7f, 7.9f, 5.3f, 8.7f};
         for (int i = 0; i < 4; ++i) { apLen[i] = (int)(ap[i] * .001f * sr); diff[i].size(apLen[i]); }
-        pre[0].size((int)(.03f * sr)); pre[1].size((int)(.03f * sr));
+        pre[0].size((int)(.03f * sr)); pre[1].size((int)(.03f * sr)); comp.prepare(rate);
         flush();
     }
     void flush() {
@@ -40,18 +54,29 @@ public:
         for (auto& s : apz) for (float& x : s) x = 0;
         for (int i = 0; i < 2; ++i) { dx[i] = dF[i] = phFb[i] = dlLp[i] = dlHp[i] = 0; }
         for (float& x : lp) x = 0;
-        dlNow = -1;
+        dlNow = -1; comp.reset();
     }
 
     void process(float* L, float* R, int n, const Patch& p, double bpm) {
         const float* v = p.v;
         // mixes glide, so automation and preset changes do not click
         auto ease = [&](float& m, float target) { m += (target - m) * (1 - std::exp(-n / (.01f * sr))); if (m < 1e-4f && target == 0) m = 0; return m; };
-        if (ease(mx[0], v[DistMix]) > 0) distort(L, R, n, (int)v[DistType], v[DistDrive], mx[0]);
-        if (ease(mx[1], v[PhMix]) > 0) phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], mx[1]);
-        if (ease(mx[2], v[ChMix]) > 0) chorus(L, R, n, v[ChRate], v[ChDepth], mx[2]);
-        if (ease(mx[3], v[DlMix]) > 0) delay(L, R, n, (int)v[DlTime], v[DlFeed], v[DlTone], mx[3], bpm);
-        if (ease(mx[4], v[RvMix]) > 0) reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], mx[4]);
+        static const int mixes[kNumFx] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; bool any = false; for (int f = 0; f < kNumFx; ++f) any |= ease(mx[f], v[mixes[f]]) > 0;
+        const uint32_t want = order; const bool change = want != packOrder(now); if (change && !any) settle();
+        for (uint8_t f : now) {
+            if (f == FxComp) { comp.process(L, R, n, v, v[CMix] > 0 || mx[f] > 0, mx[f]); continue; }
+            if (mx[f] <= 0) continue;
+            switch (f) {
+                case FxDistort: distort(L, R, n, (int)v[DistType], v[DistDrive], mx[f]); break;
+                case FxPhaser: phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], mx[f]); break;
+                case FxChorus: chorus(L, R, n, v[ChRate], v[ChDepth], mx[f]); break;
+                case FxDelay: delay(L, R, n, (int)v[DlTime], v[DlFeed], v[DlTone], mx[f], bpm); break;
+                default: reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], mx[f]);
+            }
+        }
+        if (change || dip < 1) { // a new order takes over in a 5 ms dip, so it never clicks
+            const float d = n / (.005f * sr), next = std::clamp(dip + (change ? -d : d), 0.f, 1.f); for (int i = 0; i < n; ++i) { const float g = dip + (next - dip) * (i + 1) / n; L[i] *= g; R[i] *= g; } dip = next; if (change && dip <= 0) now = unpackOrder(want);
+        }
     }
 
 private:
@@ -147,7 +172,7 @@ private:
         }
     }
 
-    float sr = 44100, mx[5] = {};
+    float sr = 44100, mx[kNumFx] = {}; FxOrder now = kFxDefault; float dip = 1;
     int dType = 0; float dx[2] = {}; double dF[2] = {};
     float phPos = 0, phA[2] = {}, phFb[2] = {}, apz[2][6] = {};
     Line ch[2]; float chPos = 0;

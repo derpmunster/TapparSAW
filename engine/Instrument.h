@@ -21,6 +21,7 @@ struct Instrument {
         const Preset& p = kPresets[i];
         Step steps[kSeqSteps]; parsePattern(p.pattern, steps);
         for (int s = 0; s < kSeqSteps; ++s) synth.setStep(s, steps[s]);
+        synth.setFxOrder(kFxDefault);
         if (p.morph) synth.imprint.set(builtInImprint(p.morph - 1));
         if (p.wave) for (auto& slot : synth.waves) slot.set(presetWave(p.wave));
         std::snprintf(name, sizeof name, "%s", kPresets[i].name);
@@ -39,6 +40,7 @@ struct Instrument {
         }
         for (int i = 0; i < kSeqSteps; ++i) { const uint32_t u = synth.step(i).pack(); put(&u, 4); }
         const Imprint im = synth.imprint.get(); const int32_t frames = im.frames; put(im.name, sizeof im.name); put(&frames, 4); put(im.level.data(), im.level.size());
+        const FxOrder fx = synth.fxOrder(); put(fx.data(), fx.size()); // since 1.3
         return o;
     }
     // Accepts states from older versions with fewer parameters. Returns false and changes nothing if it is not ours.
@@ -59,6 +61,7 @@ struct Instrument {
         }
         for (int i = 0; i < kSeqSteps; ++i) { uint32_t u; if (!get(&u, 4)) break; synth.setStep(i, Step::unpack(u)); }
         { Imprint im; int32_t frames; if (get(im.name, sizeof im.name) && get(&frames, 4) && frames >= 0 && frames <= kMaxFrames) { im.name[sizeof im.name - 1] = 0; im.frames = frames; im.level.resize((size_t)frames * kBands); if (get(im.level.data(), im.level.size())) synth.imprint.set(im); } }
+        { FxOrder fx; synth.setFxOrder(get(fx.data(), fx.size()) && validOrder(fx) ? fx : kFxDefault); }
         if (multicoreOut) *multicoreOut = head[3] & 1;
         ++revision;
         return true;

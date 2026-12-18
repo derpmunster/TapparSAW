@@ -29,6 +29,7 @@ enum Param {
     Volume,
     VMode, VelFilter, LSync, BassMono, BendRange, // 1.0
     O1Voices, O1Shape, O1Stack, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, UPhase, UDrift, UFollow, // 1.2
+    CPush, CMix, CLow, CHigh, CKnee, COut, C1Thr, C1Ratio, C1Att, C1Rel, C1Up, C1Gain, C2Thr, C2Ratio, C2Att, C2Rel, C2Up, C2Gain, C3Thr, C3Ratio, C3Att, C3Rel, C3Up, C3Gain, // 1.3
     NumParams
 };
 
@@ -143,6 +144,30 @@ inline const ParamInfo kParams[NumParams] = {
     {"Unison Phase Lock", "Phase lock", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Unison Drift", "Voice drift", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Unison Bass Focus", "Bass focus", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Comp Push", "Push", Kind::Linear, -12, 24, 0, "dB", nullptr},
+    {"Comp Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Comp Low Crossover", "Low split", Kind::Log, 40, 800, 120, "Hz", nullptr},
+    {"Comp High Crossover", "High split", Kind::Log, 800, 12000, 2500, "Hz", nullptr},
+    {"Comp Knee", "Knee", Kind::Linear, 0, 24, 6, "dB", nullptr},
+    {"Comp Output", "Output", Kind::Linear, -24, 24, 0, "dB", nullptr},
+    {"Comp Low Threshold", "Thresh", Kind::Linear, -60, 0, -18, "dB", nullptr},
+    {"Comp Low Ratio", "Ratio", Kind::Log, 1, 20, 4, ":1", nullptr},
+    {"Comp Low Attack", "Attack", Kind::Log, .3f, 200, 20, "ms", nullptr},
+    {"Comp Low Release", "Release", Kind::Log, 10, 2000, 200, "ms", nullptr},
+    {"Comp Low Upward", "Upward", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Comp Low Gain", "Gain", Kind::Linear, -24, 24, 0, "dB", nullptr},
+    {"Comp Mid Threshold", "Thresh", Kind::Linear, -60, 0, -18, "dB", nullptr},
+    {"Comp Mid Ratio", "Ratio", Kind::Log, 1, 20, 4, ":1", nullptr},
+    {"Comp Mid Attack", "Attack", Kind::Log, .3f, 200, 10, "ms", nullptr},
+    {"Comp Mid Release", "Release", Kind::Log, 10, 2000, 120, "ms", nullptr},
+    {"Comp Mid Upward", "Upward", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Comp Mid Gain", "Gain", Kind::Linear, -24, 24, 0, "dB", nullptr},
+    {"Comp High Threshold", "Thresh", Kind::Linear, -60, 0, -18, "dB", nullptr},
+    {"Comp High Ratio", "Ratio", Kind::Log, 1, 20, 4, ":1", nullptr},
+    {"Comp High Attack", "Attack", Kind::Log, .3f, 200, 3, "ms", nullptr},
+    {"Comp High Release", "Release", Kind::Log, 10, 2000, 80, "ms", nullptr},
+    {"Comp High Upward", "Upward", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Comp High Gain", "Gain", Kind::Linear, -24, 24, 0, "dB", nullptr},
 };
 
 inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices; } // whole numbers: they switch, never glide
@@ -178,6 +203,7 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     if (p == O1Voices || p == O2Voices) { std::snprintf(out, size, v < 1.5f ? "%.0f voice" : "%.0f voices", v); return; }
     if (p == O2Semi) { std::snprintf(out, size, "%+.0f st", v); return; }
     const char* unit = i.unit;
+    if (unit[0] == ':') { std::snprintf(out, size, "%.1f:1", v); return; }
     if (v >= 1000 && unit[0] == 'H') { v /= 1000; unit = "kHz"; }
     if (v >= 1000 && unit[0] == 'm') { v /= 1000; unit = "s"; }
     const float a = std::fabs(v);

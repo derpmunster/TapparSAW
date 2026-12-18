@@ -43,7 +43,7 @@ public:
     void redraw() override { InvalidateRect(hwnd, nullptr, FALSE); }
     void redrawArea(const Area& a) override { RECT r{a.x, a.y, a.x + a.w, a.y + a.h}; InvalidateRect(hwnd, &r, FALSE); }
     void capture(bool on) override { if (on) SetCapture(hwnd); else if (GetCapture() == hwnd) ReleaseCapture(); }
-    void cursor(Cursor c) override { SetCursor(LoadCursor(nullptr, c == Hand ? IDC_HAND : c == Cross ? IDC_CROSS : c == Sides ? IDC_SIZEWE : IDC_ARROW)); }
+    void cursor(Cursor c) override { SetCursor(LoadCursor(nullptr, c == Hand ? IDC_HAND : c == Cross ? IDC_CROSS : c == Sides ? IDC_SIZEWE : c == Move ? IDC_SIZEALL : IDC_ARROW)); }
     void resize(int w, int h) override { dropCanvas(); SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER); }
     int popup(const std::vector<MenuItem>& items, int x, int y) override {
         HMENU m = build(items); POINT p{x, y}; ClientToScreen(hwnd, &p);

@@ -183,6 +183,9 @@ int main(int argc, char** argv) {
         IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); click(e, 629, 36); shot(e, dir, "unmoved"); check(menu(167, 103) == param("Distortion Mix"), "one undo puts it back");
         t->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(t, FALSE); pump(100); check(menu(167, 103) == param("Comp Mix"), "a project remembers the order"); t->Release();
         dragTo(e, {{167, 103}, {600, 103}, {1090, 103}}); check(menu(1032, 103) == param("Comp Mix"), "and it can be dragged back to the end"); setp("Comp Mix", 0); click(e, 757, 36);
+        click(e, 998, 36); SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(60, 330)); for (POINT q : {POINT{80, 300}, POINT{120, 200}}) SendMessageA(e, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(q.x, q.y)); shot(e, dir, "paneldrag"); SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(120, 200));
+        check(menu(167, 103) == param("Reverb Mix") && menu(311, 103) == param("Distortion Mix"), "an effect dropped by its title on another takes that place"); click(e, 629, 36); check(menu(743, 103) == param("Reverb Mix"), "and one undo puts it back");
+        { const int mix = getp(param("Phaser Mix")); dragTo(e, {{300, 140}, {600, 200}, {300, 200}}); dragTo(e, {{300, 140}, {300, 140}}); check(menu(311, 103) == param("Phaser Mix") && getp(param("Phaser Mix")) == mix, "back over its own panel or only clicked, nothing changes"); } click(e, 757, 36);
     }
     { // unison page
         auto name = [&](const char* p) { char v[64]; plug->GetName(FPN_ParamValue, param(p), getp(param(p)), v); return std::string(v); };

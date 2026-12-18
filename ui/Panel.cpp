@@ -240,7 +240,8 @@ private:
 
     void down(float x, float y, bool shift) {
         if (editing == VSeq && grid.has(x, y)) { snapshot(); win->capture(true); drawing = true; stepDown(x, y); return; }
-        if ((grab = titleAt(x, y)) >= 0) { grabbed = false; grabX = x; win->capture(true); dirty(); return; }
+        if ((grab = titleAt(x, y)) >= 0) { byPanel = false; grabbed = false; grabX = x; win->capture(true); dirty(); return; }
+        if ((grab = panelAt(x, y)) >= 0) { byPanel = true; grabbed = false; over = grab; startOrder = ins.synth.fxOrder(); win->capture(true); dirty(); return; }
         if (editing == VFx && eq.has(x, y)) { const int k = pointAt(x, y); if (k < 0) return; if (k != eqPick) { eqPick = k; relayout(); } snapshot(); win->capture(true); eqDrag = true; lastX = x; lastY = y; const EqPoint& q = kEqPoints[k]; eqOff[0] = x - pointX(k); eqOff[1] = y - pointY(k); host.beginEdit(q.freq); if (q.gain >= 0) host.beginEdit(q.gain); dirty(); return; }
         if (waveOpen() && plot.has(x, y)) { snapshot(); win->capture(true); drawing = true; lastX = x; lastY = y; anchorX = x; anchorY = y; base = wave; draw(x, y, shift); return; }
         const int b = buttonAt(x, y);
@@ -255,6 +256,15 @@ private:
     void slideTo(const Ctl& c, float x) { setParam(c.p, (x - c.b.x - 14) / (c.b.w - 28)); }
     // Effects trade places by their tiles: once the mouse passes the middle of a neighbour, the two swap. A click alone switches the effect on or off.
     int titleAt(float x, float y) const { if (editing == VFx) for (int f = 0; f < kNumFx; ++f) if (fxTile[f].has(x, y)) return f; return -1; }
+    // An effect's panel title can be dragged too: dropped on another effect, it takes that effect's place in the signal path. The panels
+    // stay where they are and the tiles show the new order while the mouse moves; back over its own panel, nothing changes.
+    int panelAt(float x, float y) const { if (editing == VFx) for (int f = 0; f < kNumFx; ++f) if (Box{fxBox[f].x, fxBox[f].y, fxBox[f].w, 26}.has(x, y)) return f; return -1; }
+    void dropOn(float x, float y) {
+        int t = -1; for (int f = 0; f < kNumFx; ++f) if (fxBox[f].has(x, y)) t = f; if (t < 0 || t == over) return; over = t;
+        FxOrder o = startOrder; int from = 0, to = 0; while (o[from] != grab) ++from; while (o[to] != t) ++to; const uint8_t g = o[from];
+        for (; from < to; ++from) o[from] = o[from + 1]; for (; from > to; --from) o[from] = o[from - 1]; o[to] = g;
+        if (o == ins.synth.fxOrder()) { dirty(); return; } if (!grabbed) { snapshot(); grabbed = true; } ins.synth.setFxOrder(o); relayout();
+    }
     void slide(float x) {
         FxOrder o = ins.synth.fxOrder(); int at = 0; while (o[at] != grab) ++at; const int was = at; auto mid = [&](int i) { return tile(i).x + tile(i).w / 2; };
         while (at + 1 < kNumFx && x > mid(at + 1)) { std::swap(o[at], o[at + 1]); ++at; }
@@ -275,7 +285,7 @@ private:
     }
     void resetPoint(int k) { snapshot(); for (int p : {kEqPoints[k].freq, kEqPoints[k].gain, kEqPoints[k].q}) if (p >= 0) bare(p, defaultNorm(p)); }
     void move(float x, float y, bool shift) {
-        if (grab >= 0) { if (grabbed || std::fabs(x - grabX) > 5) slide(x); return; }
+        if (grab >= 0) { if (byPanel) dropOn(x, y); else if (grabbed || std::fabs(x - grabX) > 5) slide(x); return; }
         if (eqDrag) { pointTo(x, y); return; }
         if (drawing) { if (editing == VSeq) stepPaint(x, y); else draw(x, y, shift); return; }
         if (drag >= 0 && ctls[drag].t == Ruler) { endPattern(x); return; }
@@ -286,12 +296,12 @@ private:
             dragV = std::clamp(dragV + ((lastY - y) + (ctls[drag].t == Slider ? 0 : (x - lastX) * .5f)) / range * (shift ? .12f : 1.f), 0.f, 1.f);
             lastX = x; lastY = y; if (ctls[drag].p == DlFree) freeTime(); setParam(ctls[drag].p, dragV); return;
         }
-        const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : c;
+        const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), panel = b >= 0 || c >= 0 || title >= 0 ? -1 : panelAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : panel >= 0 ? 2100 + panel : c;
         const bool inEq = editing == VFx && h < 0 && eq.has(x, y); if (h != hover || inEq != overEq) { const bool plain = h < 1000 && hover < 1000 && !inEq && !overEq; hover = h; overEq = inEq; if (plain) show(); else dirty(); }
-        win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && grid.has(x, y)) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && ctls[c].t == Select) ? PanelWindow::Hand : PanelWindow::Arrow);
+        win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : panel >= 0 ? PanelWindow::Move : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && grid.has(x, y)) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && ctls[c].t == Select) ? PanelWindow::Hand : PanelWindow::Arrow);
     }
     void up() {
-        if (grab >= 0) { const int f = grab; grab = -1; if (grabbed) host.stateChanged(); else toggle(f); dirty(); }
+        if (grab >= 0) { const int f = grab; grab = over = -1; if (byPanel && grabbed && ins.synth.fxOrder() == startOrder) past.pop_back(); else if (grabbed) host.stateChanged(); else if (!byPanel) toggle(f); byPanel = false; dirty(); }
         if (eqDrag) { eqDrag = false; const EqPoint& q = kEqPoints[eqPick]; host.endEdit(q.freq); if (q.gain >= 0) host.endEdit(q.gain); dirty(); }
         if (drag >= 0) { const int p = ctls[drag].p; drag = -1; host.endEdit(p); show(); }
         if (drawing) { drawing = false; host.stateChanged(); dirty(); }
@@ -522,7 +532,9 @@ private:
         static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer. Patterns can be 1 to 16 steps long"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
         const int h = drag >= 0 ? drag : hover;
         if (eqDrag) { char f[32], v[32] = ""; const EqPoint& q = kEqPoints[eqPick]; formatValue(q.freq, shown[q.freq], f, sizeof f); if (q.gain >= 0) formatValue(q.gain, shown[q.gain], v, sizeof v); return std::wstring(q.name) + L": " + wideText(f) + (q.gain >= 0 ? L", " + wideText(v) : L""); }
-        if (h >= 2000) return L"Click to switch this effect on or off. Drag to change the order: sound runs from left to right";
+        if (grab >= 0 && byPanel) return L"Drop it on another effect to give it that place in the signal path. The tiles along the top show the order";
+        if (h >= 2100) return L"Drag this effect onto another one to change the order. Sound runs through the effects as the tiles along the top show";
+        if (h >= 2000) return L"Click to switch this effect on or off. Drag sideways to change the order: sound runs from left to right";
         if (h >= 1000) { for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }
         if (h < 0 && overEq) return L"Drag a point to lift or cut. The wheel makes a bell wider or narrower, and a double-click resets a point";
         if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); return wideText(kParams[p].id) + L": " + wideText(v) + L".  " + (ctls[h].t == Ruler ? L"Drag the marker or click a number to end the pattern there" : ctls[h].t == Split ? L"Drag to choose where the two bands meet" : kHints[p]); }
@@ -651,13 +663,15 @@ private:
     }
 
     // ---------- effects ----------
+    void grip(Graphics& g, float x, float y, bool hot) { SolidBrush d(hot ? skin().accent : skin().soft); for (int i = 0; i < 6; ++i) g.FillEllipse(&d, x + 4.f * (i % 2), y + 4.f * (i / 2), 2.4f, 2.4f); } // six dots: this can be dragged
     void effects(Graphics& g) {
         text(g, L"Signal path", {ed.x + 4, ed.y, 80, 30}, 13, skin().soft, StringAlignmentNear); static const wchar_t* names[kNumFx] = {L"Distortion", L"Phaser", L"Chorus", L"Delay", L"Reverb", L"Compressor", L"EQ"};
         for (int i = 0; i < kNumFx; ++i) {
             const int f = shownOrder[i]; const Box& b = fxTile[f]; const bool lit = fxLit(f), hot = hover == 2000 + f || grab == f; SolidBrush plate2(hot ? skin().buttonHot : skin().button), lamp(lit ? skin().accent : skin().off); g.FillRectangle(&plate2, b.x, b.y, b.w, b.h); Pen o(grab == f ? skin().accent : skin().line, grab == f ? 2.f : 1.f); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-            PointF v[3] = {PointF(b.x + 10, b.y + 9), PointF(b.x + 19, b.y + 9), PointF(b.x + 17, b.y + 20)}; g.FillPolygon(&lamp, v, 3); text(g, names[f], {b.x + 26, b.y, b.w - 30, b.h}, 14, lit ? skin().text : skin().soft, StringAlignmentNear, lit ? FontStyleBold : FontStyleRegular);
+            PointF v[3] = {PointF(b.x + 10, b.y + 9), PointF(b.x + 19, b.y + 9), PointF(b.x + 17, b.y + 20)}; g.FillPolygon(&lamp, v, 3); text(g, names[f], {b.x + 26, b.y, b.w - 42, b.h}, 14, lit ? skin().text : skin().soft, StringAlignmentNear, lit ? FontStyleBold : FontStyleRegular); grip(g, b.x + b.w - 14, b.y + 10, hot);
             if (i + 1 < kNumFx) { SolidBrush a(skin().soft); const float x = b.x + b.w + 2.5f, y = b.y + b.h / 2; PointF t[3] = {PointF(x, y - 4), PointF(x + 6, y), PointF(x, y + 4)}; g.FillPolygon(&a, t, 3); }
         }
+        if (grab >= 0 && byPanel) { Pen held(skin().accent, 2.f), aim(skin().accent, 1.f); GraphicsPath a; plate(a, fxBox[grab], 16); g.DrawPath(&held, &a); if (over >= 0 && over != grab) { GraphicsPath b; plate(b, fxBox[over], 16); g.DrawPath(&aim, &b); } }
         controls2(g); button(g, BStyles, L"Presets"); button(g, BComp, L"All settings"); button(g, BEqReset, L"Reset");
         { // what the distortion does to a wave
             const Box b{fxBox[FxDistort].x + 158, fxBox[FxDistort].y + 34, 62, 56}; SolidBrush w(skin().well); g.FillRectangle(&w, b.x, b.y, b.w, b.h); Pen ax(skin().grid, 1), l(shown[DistMix] > 0 ? skin().accent : skin().off, 1.8f); l.SetLineJoin(LineJoinRound); g.DrawLine(&ax, b.x, b.y + b.h / 2, b.x + b.w, b.y + b.h / 2); g.DrawLine(&ax, b.x + b.w / 2, b.y, b.x + b.w / 2, b.y + b.h);
@@ -1036,6 +1050,7 @@ private:
                 if (s.view != VStrip && s.view != tab) continue;
                 const bool lit = s.fx < 0 || fxLit(s.fx); SolidBrush b(lit ? skin().accent : skin().off); PointF v[3] = {PointF(s.b.x + 9, s.b.y + 10), PointF(s.b.x + 18, s.b.y + 10), PointF(s.b.x + 16, s.b.y + 21)}; g.FillPolygon(&b, v, 3);
                 text(g, wideText(s.title), {s.b.x + 24, s.b.y + 5, s.b.w - 22, 20}, 15, lit ? skin().text : skin().soft, StringAlignmentNear, FontStyleBold);
+                if (s.view == VFx && s.fx >= 0) grip(g, s.b.x + s.b.w - 26, s.b.y + 9, hover == 2100 + s.fx || grab == s.fx);
             }
             if (tab == VSynth && editing == VSynth) {
                 for (int o = 0; o < kOscs; ++o) { const Box& b = waveBox[o]; { Wave w = superSaw(o) ? makeShape(Shape::SuperSaw) : builtIn(ins.synth, o); if (ins.synth.get(kOsc[o].invert) > .5f) for (float& q : w) q = -q; curve(g, w, {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); } const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); text(g, L"Edit", {b.x + b.w - 40, b.y - 25, 40, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
@@ -1072,7 +1087,7 @@ private:
     std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; uint32_t lastTime = 0;
     Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false;
     const Skin* look = &skin();
-    FxOrder shownOrder = kFxDefault; Box fxBox[kNumFx] = {}; int grab = -1; bool grabbed = false; float seen[3][2] = {};
+    FxOrder shownOrder = kFxDefault, startOrder = kFxDefault; Box fxBox[kNumFx] = {}; int grab = -1, over = -1; bool grabbed = false, byPanel = false; float seen[3][2] = {};
     int row = 0; bool flag = false, drawing = false, harm = false;
     std::vector<float> source; double sourceRate = 44100; float sourceAt = 0; std::string sourceName;
     std::unique_ptr<Bitmap> heat; std::wstring note; float lastPos = 0;

@@ -178,11 +178,12 @@ private:
             gain = g;
         }
         // 4. lows in the middle: the stereo difference loses everything under 120 Hz
-        const float want = steps[count - 1].v[BassMono], hp = 1 - std::exp(-6.2832f * 120 / (float)patch.sr); float pk[2] = {0, 0}, loud = 0;
+        const float want = steps[count - 1].v[BassMono], hp = 1 - std::exp(-6.2832f * 120 / (float)patch.sr), dcK = 6.2832f * 3 / (float)patch.sr, back = std::exp(-1 / (.12f * (float)patch.sr)); float pk[2] = {0, 0}, loud = 0;
         for (int i = 0; i < n; ++i) {
             lowAmt += (want - lowAmt) * .002f;
             if (lowAmt > 1e-4f) { const float mid = .5f * (L[i] + R[i]), side = .5f * (L[i] - R[i]); lowS[0] += (side - lowS[0]) * hp; const float h = side - lowS[0]; lowS[1] += (h - lowS[1]) * hp; const float s2 = side + (h - lowS[1] - side) * lowAmt; L[i] = mid + s2; R[i] = mid - s2; }
-            L[i] = limit(L[i]); R[i] = limit(R[i]); pk[0] = std::max(pk[0], std::fabs(L[i])); pk[1] = std::max(pk[1], std::fabs(R[i]));
+            for (int c = 0; c < 2; ++c) { float& x = c ? R[i] : L[i]; rest[c] += (x - rest[c]) * dcK; x -= rest[c]; } // nothing below hearing leaves the plugin
+            hold(L[i], R[i], back); pk[0] = std::max(pk[0], std::fabs(L[i])); pk[1] = std::max(pk[1], std::fabs(R[i]));
         }
         for (int c = 0; c < 2; ++c) { loud = std::max(loud, pk[c]); if (pk[c] > peak[c].load(std::memory_order_relaxed)) peak[c].store(pk[c], std::memory_order_relaxed); }
         quietFor = jobs == 0 && loud < 3e-6f ? quietFor + n : 0;
@@ -211,8 +212,12 @@ private:
         for (int q = 0; q < count; ++q) from[list[first + q]] = now[q];
     }
 
-    // Untouched below 1.0, then bends towards a ceiling of 2.0 (+6 dB): protects ears from runaway settings.
-    static float limit(float x) { const float a = std::fabs(x); return a <= 1 ? x : std::copysign(1 + std::tanh(a - 1), x); }
+    // Untouched below 1.0. Louder moments are turned down as a whole, left and right together, and come back within
+    // an eighth of a second, so a full chord stays clean where bending the wave itself would roughen it. The ceiling is 1.5 (+3.5 dB).
+    void hold(float& l, float& r, float back) {
+        const float a = std::max(std::fabs(l), std::fabs(r)); over = std::max(a, 1 + (over - 1) * back); if (!(over < 1e6f)) over = 1; if (over <= 1.00001f) return;
+        const float g = (1 + .5f * std::tanh((over - 1) * 2)) / over; l *= g; r *= g;
+    }
     // LFO 2 and 3. Most targets are plain knobs: those are turned for this step only and fall back by themselves.
     void modulate(int n) {
         patch.modCents = patch.modOct = patch.modPw = 0; for (float& c : patch.modOsc) c = 0;
@@ -251,7 +256,7 @@ private:
             const float* v = patch.v; const double sr = patch.sr; shaped = true;
             patch.fa = v[FAtt] < .02f ? 1 : Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(std::max(v[FDec], .25f), sr, 3); patch.fr = Adsr::coef(std::max(v[FRel], .25f), sr, 4);
             patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], 1.f), sr, 5); // at 0: instant to the ear, yet no tick
-            patch.hp = v[HiPass] <= 10.5f ? 0 : 1 - std::exp(-6.2832f * std::min(v[HiPass], 9000.f) / (float)sr);
+            patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);
         }
         patch.bpm = bpm; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
         for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
@@ -299,7 +304,7 @@ private:
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};
     float held = 0, bend = 0, wheel = 0, lastPitch = 6000, gain = 0;
     bool haveLast = false;
-    std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0; double quietFor = 0;
+    std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0, rest[2] = {}, over = 1; double quietFor = 0;
     Workers workers; // last member: stops before anything it uses is destroyed
 };
 

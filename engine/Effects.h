@@ -21,6 +21,14 @@ struct Line { // delay line with interpolated reads
     float read(float d) const { const int i = (int)d; const float f = d - i; return at(i) + (at(i + 1) - at(i)) * f; }
 };
 
+struct Lanes { // eight channels side by side, read at eight different distances
+    static constexpr int kN = 8; std::unique_ptr<float[], Line::Free> b; int w = 0, mask = 0; bool used = false;
+    void size(int n) { int s = 1; while (s < n + 2) s <<= 1; if (b && mask == s - 1) { clear(); w = 0; return; } b.reset((float*)std::calloc((size_t)s * kN, sizeof(float))); if (!b) throw std::bad_alloc(); mask = s - 1; w = 0; used = false; }
+    void clear() { if (used) std::memset(b.get(), 0, (size_t)(mask + 1) * kN * sizeof(float)); used = false; }
+    void push(F4 x, F4 y) { used = true; float* at = b.get() + (size_t)w * kN; x.store(at); y.store(at + 4); w = (w + 1) & mask; }
+    float at(int lane, int d) const { return b[(size_t)((w - d) & mask) * kN + lane]; }
+};
+
 enum Fx { FxDistort, FxPhaser, FxChorus, FxDelay, FxReverb, FxComp, kNumFx };
 using FxOrder = std::array<uint8_t, kNumFx>;
 constexpr FxOrder kFxDefault = {FxDistort, FxPhaser, FxChorus, FxDelay, FxReverb, FxComp};
@@ -40,8 +48,7 @@ public:
         for (auto& l : dl) l.size((int)(4.1f * sr));
         static const float ms[8] = {31.7f, 37.3f, 41.9f, 47.1f, 53.9f, 59.3f, 67.1f, 73.7f};
         for (int i = 0; i < 8; ++i) { base[i] = ms[i] * .001f * sr; rv[i].size((int)(base[i] * 1.7f) + 64); }
-        static const float ap[4] = {4.7f, 7.9f, 5.3f, 8.7f};
-        for (int i = 0; i < 4; ++i) { apLen[i] = (int)(ap[i] * .001f * sr); diff[i].size(apLen[i]); }
+        for (int k = 0; k < kRounds; ++k) diff[k].size((int)(kSpan[k] * 1.65f * .001f * sr) + 2);
         pre[0].size((int)(.03f * sr)); pre[1].size((int)(.03f * sr)); comp.prepare(rate);
         flush();
     }
@@ -58,7 +65,7 @@ public:
         for (auto& c : echo) for (Echo& e : c) e = Echo();
         for (float& x : lp) x = 0;
         for (auto& q : rvShelf) q[0] = q[1] = 0;
-        dlNow = -1; comp.reset();
+        rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; dlNow = -1; comp.reset();
     }
 
     void process(float* L, float* R, int n, const Patch& p, double bpm) {
@@ -256,40 +263,53 @@ private:
             L[i] += wl * m; R[i] += wr * m;
         }
     }
+    // ---- reverb. Three rounds of "spread in time, then mix" turn a sound into hundreds of soft echoes within its first
+    // 50 ms, so even a click blends at once. A loop of eight slowly moving delays then carries the tail.
+    static constexpr int kRounds = 3; static constexpr float kSpan[kRounds] = {5, 13, 31}; // ms at medium size
+    static void mix8(F4& a, F4& b) { // every channel into every other, at equal power
+        auto four = [](F4 v) { alignas(16) float t[4]; v.store(t); const float p = t[0] + t[1], q = t[0] - t[1], r = t[2] + t[3], s = t[2] - t[3]; alignas(16) const float o[4] = {p + r, q + s, p - r, q - s}; return F4::load(o); };
+        a = four(a); b = four(b); const F4 k(.35355339f), s = (a + b) * k; b = (a - b) * k; a = s;
+    }
     void reverb(float* L, float* R, int n, float size, float decay, float damp, float air, float mix) {
         // Air: a low shelf on the reverb alone, down to -30 dB, its corner moving from 200 to 500 Hz
         const bool shelf = air > .001f; const float A = std::pow(10.f, -.75f * air), sg = std::tan(3.14159265f * 200 * std::exp2(1.32f * air) / sr) / std::sqrt(A), sa = 1 / (1 + sg * (sg + 1.4142f)), m1 = 1.4142f * (A - 1), m2 = A * A - 1;
-        const float sc = .4f + 1.2f * size, a = 1 - std::exp(-6.2832f * (14000 * std::exp2(-damp * 3.6f)) / sr);
-        float len[8], g[8];
-        for (int i = 0; i < 8; ++i) { len[i] = base[i] * sc; g[i] = std::pow(10.f, -3 * len[i] / (decay * sr)); }
+        const float sc = .4f + 1.2f * size, a = 1 - std::exp(-6.2832f * (14000 * std::exp2(-damp * 3.6f)) / sr), soft = 1 - std::exp(-6.2832f * std::min(9000 * std::exp2(-damp * 1.9f), .45f * sr) / sr), rumble = 6.2832f * 35 / sr;
+        if (rvFresh) rvSize = sc;
         rvSize += (sc - rvSize) * .02f;
-        for (int i = 0; i < 8; ++i) len[i] = base[i] * rvSize;
-        const int pd = (int)(.012f * sr);
+        // where every echo of the spreading rounds falls: one per eighth of the span. While Size moves they walk there sample by sample.
+        static const float place[kRounds][8] = {{.052f, .187f, .334f, .441f, .588f, .672f, .851f, .964f}, {.031f, .214f, .289f, .467f, .541f, .738f, .806f, .991f}, {.083f, .146f, .371f, .402f, .617f, .693f, .874f, .942f}};
+        for (int k = 0; k < kRounds; ++k) for (int j = 0; j < 8; ++j) { const int to = std::max(1, (int)(place[k][(j * 5 + 3 * k) & 7] * kSpan[k] * sc * .001f * sr)); int& d = far[k][j]; d = rvFresh ? to : d + (to > d) - (to < d); }
+        { const int to = (int)((3 + 9 * size) * .001f * sr) + 1; rvPre = rvFresh ? to : rvPre + (to > rvPre) - (to < rvPre); }
+        float len[8], g[8], add[8]; rvPos += .41f * n / sr; rvPos -= std::floor(rvPos); rvPos2 += .67f * n / sr; rvPos2 -= std::floor(rvPos2);
+        const float s1 = std::sin(6.2832f * rvPos), c1 = std::cos(6.2832f * rvPos), s2 = std::sin(6.2832f * rvPos2), c2 = std::cos(6.2832f * rvPos2), sway[8] = {s1, c2, -c1, -s2, c1, s2, -s1, -c2};
+        for (int i = 0; i < 8; ++i) { const float to = base[i] * rvSize + sway[i] * .00034f * sr; if (rvFresh) rvLen[i] = to; len[i] = rvLen[i]; add[i] = (to - rvLen[i]) / n; rvLen[i] = to; g[i] = std::pow(10.f, -3 * base[i] * rvSize / (decay * sr)); }
+        rvFresh = false; static const float turn1[4] = {1, -1, -1, 1}, turn2[4] = {-1, -1, 1, 1}; const F4 t1 = F4::load(turn1), t2 = F4::load(turn2);
         for (int i = 0; i < n; ++i) {
-            rvPos += .37f / sr; if (rvPos >= 1) rvPos -= 1;
-            const float tri = rvPos < .5f ? 4 * rvPos - 1 : 3 - 4 * rvPos, mod = tri * .00025f * sr;
-            pre[0].push(L[i]); pre[1].push(R[i]);
-            float x[2] = {pre[0].at(pd), pre[1].at(pd)};
-            for (int c = 0; c < 2; ++c) for (int j = 0; j < 2; ++j) {
-                const int q = c * 2 + j; const float z = diff[q].at(apLen[q]), y = x[c] + .6f * z;
-                diff[q].push(y); x[c] = z - .6f * y;
+            pre[0].push(L[i]); pre[1].push(R[i]); float x[2] = {pre[0].at(rvPre), pre[1].at(rvPre)};
+            for (int c = 0; c < 2; ++c) { rvIn[c] += (x[c] - rvIn[c]) * soft; rvCut[c] += (rvIn[c] - rvCut[c]) * rumble; x[c] = rvIn[c] - rvCut[c]; }
+            alignas(16) const float in[4] = {x[0], x[1], x[0], x[1]}; F4 p = F4::load(in), q = p * t1;
+            for (int k = 0; k < kRounds; ++k) {
+                diff[k].push(p, q); const int* d = far[k]; const Lanes& b = diff[k];
+                alignas(16) const float u[8] = {b.at(0, d[0]), b.at(1, d[1]), b.at(2, d[2]), b.at(3, d[3]), b.at(4, d[4]), b.at(5, d[5]), b.at(6, d[6]), b.at(7, d[7])};
+                p = F4::load(u); q = F4::load(u + 4); mix8(p, q); if (k & 1) p = p * t2, q = q * t1; else p = p * t1, q = q * t2;
             }
-            float s[8];
-            for (int j = 0; j < 8; ++j) { const float d = rv[j].read(len[j] + ((j & 1) ? mod : -mod)); lp[j] += (d - lp[j]) * a; s[j] = lp[j] * g[j]; }
-            float w[2] = {s[0] - s[2] + s[4] - s[6], s[1] - s[3] + s[5] - s[7]};
-            if (shelf) for (int c = 0; c < 2; ++c) { float* q = rvShelf[c]; const float v3 = w[c] - q[1], v1 = sa * (q[0] + sg * v3), v2 = q[1] + sg * v1; q[0] = 2 * v1 - q[0]; q[1] = 2 * v2 - q[1]; w[c] += m1 * v1 + m2 * v2; }
-            for (int h = 1; h < 8; h <<= 1) for (int j = 0; j < 8; ++j) if (!(j & h)) { const float p = s[j], q = s[j | h]; s[j] = p + q; s[j | h] = p - q; }
-            for (int j = 0; j < 8; ++j) rv[j].push(s[j] * .35355339f + x[j & 1] * .5f);
-            L[i] += (w[0] * .9f - .35f * L[i]) * mix; R[i] += (w[1] * .9f - .35f * R[i]) * mix;
+            alignas(16) float e[8], s[8]; p.store(e); q.store(e + 4);
+            for (int j = 0; j < 8; ++j) { const float d = rv[j].read(len[j]); len[j] += add[j]; lp[j] += (d - lp[j]) * a; s[j] = lp[j] * g[j]; }
+            float w[2] = {s[0] - s[2] + s[4] - s[6] + (e[0] + e[3] - e[4] + e[7]) * .4f, s[1] - s[3] + s[5] - s[7] + (e[1] - e[2] + e[5] + e[6]) * .4f};
+            if (shelf) for (int c = 0; c < 2; ++c) { float* z = rvShelf[c]; const float v3 = w[c] - z[1], v1 = sa * (z[0] + sg * v3), v2 = z[1] + sg * v1; z[0] = 2 * v1 - z[0]; z[1] = 2 * v2 - z[1]; w[c] += m1 * v1 + m2 * v2; }
+            p = F4::load(s); q = F4::load(s + 4); mix8(p, q); p.store(s); q.store(s + 4);
+            for (int j = 0; j < 8; ++j) rv[j].push(s[j] + e[j] * .5f);
+            L[i] += (w[0] * kRoom - .35f * L[i]) * mix; R[i] += (w[1] * kRoom - .35f * R[i]) * mix;
         }
     }
+    static constexpr float kRoom = .78f;
 
     float sr = 44100, mx[kNumFx] = {}; FxOrder now = kFxDefault; float dip = 1;
     int dType = 0; float dx[2] = {}, dDc[2] = {}, dHp[2] = {}, dPre[2] = {}, dPost[2] = {}, dHold[2] = {}, dNext[2] = {}, dTone[2] = {}, dTone2[2] = {}, dCount = 0, toneNow = 1; double dF[2] = {};
     float phPos = 0, phA[2] = {}, phFb[2] = {}, apz[2][6] = {};
     Line ch[2]; float chPos = 0, chFast = 0, chAt[4] = {-1, -1, -1, -1}, chLp[4] = {}, chDip = 1, chMix = 0; int chType = 0;
     Line dl[2]; float dlNow = -1, dlLp[2] = {}, dlHp[2] = {}, dlDip = 1, dlMix0 = 0; int dlRoute = 0, dlFilter = 0; Echo echo[2][2];
-    Line rv[8], diff[4], pre[2]; float base[8] = {}, lp[8] = {}, rvPos = 0, rvSize = 1, rvShelf[2][2] = {}; int apLen[4] = {};
+    Line rv[8], pre[2]; Lanes diff[kRounds]; float base[8] = {}, lp[8] = {}, rvPos = 0, rvPos2 = .3f, rvSize = 1, rvShelf[2][2] = {}, rvLen[8] = {}, rvIn[2] = {}, rvCut[2] = {}; int far[kRounds][8] = {}, rvPre = 1; bool rvFresh = true;
 };
 
 } // namespace engine

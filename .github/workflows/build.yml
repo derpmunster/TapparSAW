@@ -10,7 +10,7 @@ jobs:
       - run: ctest --test-dir build -C Release --output-on-failure
       - run: |
           Remove-Item build/out -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
-          copy LICENSE,CREDITS.md build/out
+          copy LICENSE,CREDITS.md,docs/*.pdf build/out
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with: { name: TapparSAW-Windows, path: build/out }
@@ -26,7 +26,7 @@ jobs:
           codesign --force --sign - "FL Studio/TapparSAW/TapparSAW_x64.dylib"
           codesign --force --deep --sign - VST3/TapparSAW.vst3
           lipo -info VST3/TapparSAW.vst3/Contents/MacOS/TapparSAW
-          cp ../../LICENSE ../../CREDITS.md .
+          cp ../../LICENSE ../../CREDITS.md ../../docs/*.pdf .
           mkdir ../TapparSAW-macOS && cp -R . ../TapparSAW-macOS/
           cd .. && ditto -c -k --keepParent TapparSAW-macOS TapparSAW-macOS.zip
       - uses: actions/upload-artifact@v4

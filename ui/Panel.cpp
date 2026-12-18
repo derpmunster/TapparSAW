@@ -90,7 +90,7 @@ private:
         for (int b : {BSine, BTri, BSaw, BSuper, BSquare, BPulse}) { const float w = b == BSuper ? 88.f : 74.f; btn[b] = {bx, by, w, 28}; bx += w + 4; }
         bx += 14; for (int b : {BSmooth, BNorm, BFlip}) { const float w = b == BNorm ? 92.f : 74.f; btn[b] = {bx, by, w, 28}; bx += w + 4; }
         bx += 14; for (int b : {BWLoad, BWSave}) { btn[b] = {bx, by, 84, 28}; bx += 88; }
-        btn[BPick] = {ed.x + 18, ey, 330, 28};
+        btn[BPick] = {ed.x + 18, ey, 400, 28};
 
         btn[BRun] = {ed.x + 18, ey, 90, 28}; btn[BSeqClear] = {ed.x + 990, ey, 84, 28}; // sequencer
         add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq);
@@ -444,8 +444,8 @@ private:
         const float w = std::min(118.f, (ed.w - 36) / std::max(f, 1)); return {ed.x + 18 + w * (i - k) + ((ed.w - 36) - w * f) / 2, top + tall * rows + 8, w, 112}; }
     int hardwareAt(float x, float y) const { const ControllerLayout* l = controls::state().layout; if (!l) return -1; for (int i = 0; i < (int)(l->knobs.size() + l->faders.size()); ++i) if (hardware(*l, i).has(x, y)) return i; return -1; }
     void controllerPage(Graphics& g) {
-        overlay(g); auto& k = controls::state(); const ControllerLayout* l = k.layout; button(g, BPick, controls::name(k, wideText).c_str()); { const Box& b = btn[BPick]; PointF v[3] = {PointF(b.x + b.w - 17, b.y + 11), PointF(b.x + b.w - 9, b.y + 11), PointF(b.x + b.w - 13, b.y + 16)}; SolidBrush ob(skin().accent); g.FillPolygon(&ob, v, 3); }
-        text(g, k.choice == controls::Automatic ? (k.profile < 0 ? L"Automatic: no known controller is connected" : k.fromFL ? L"Automatic: the controller FL Studio uses" : L"Automatic: the controller that is connected") : L"Chosen by you", {btn[BPick].x + 344, btn[BPick].y, 500, 28}, 14, skin().soft, StringAlignmentNear);
+        overlay(g); auto& k = controls::state(); const ControllerLayout* l = k.layout; drop(g, BPick, controls::name(k, wideText)); // long names get smaller letters, never run under the arrow
+        text(g, k.choice == controls::Automatic ? (k.profile < 0 ? L"Automatic: no known controller is connected" : k.fromFL ? L"Automatic: the controller FL Studio uses" : L"Automatic: the controller that is connected") : L"Chosen by you", {btn[BPick].x + 414, btn[BPick].y, 440, 28}, 14, skin().soft, StringAlignmentNear);
         const int cc = k.lastCC; const bool fresh = heardAt != 0; int i = 0;
         if (!l) text(g, k.choice == controls::Off ? L"Knobs and faders are switched off." : L"Connect a controller, or pick yours from the list above.", {ed.x, ed.y + 150, ed.w, 30}, 16, skin().soft);
         else for (auto* row : {&l->knobs, &l->faders}) for (auto& c : *row) {
@@ -997,7 +997,7 @@ private:
                 text(g, wideText(s.title), {s.b.x + 24, s.b.y + 5, s.b.w - 22, 20}, 15, lit ? skin().text : skin().soft, StringAlignmentNear, FontStyleBold);
             }
             if (tab == VSynth && editing == VSynth) {
-                for (int o = 0; o < kOscs; ++o) { const Box& b = waveBox[o]; { Wave w = superSaw(o) ? makeShape(Shape::SuperSaw) : builtIn(ins.synth, o); if (ins.synth.get(kOsc[o].invert) > .5f) for (float& q : w) q = -q; curve(g, w, {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); } const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); text(g, L"Edit", {b.x + b.w - 40, b.y - 21, 40, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
+                for (int o = 0; o < kOscs; ++o) { const Box& b = waveBox[o]; { Wave w = superSaw(o) ? makeShape(Shape::SuperSaw) : builtIn(ins.synth, o); if (ins.synth.get(kOsc[o].invert) > .5f) for (float& q : w) q = -q; curve(g, w, {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); } const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); text(g, L"Edit", {b.x + b.w - 40, b.y - 25, 40, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
                 controls2(g); for (int o = 0; o < kOscs; ++o) button(g, BUni1 + o, L"Unison"); { static const wchar_t* n[] = {L"1", L"2", L"3"}; for (int i = 0; i < 3; ++i) button(g, BLfo1 + i, n[i], lfoTab == i); }
             }
             button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wideText(ins.name); if (n) t = wideText(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, L""); text(g, t, btn[BName], std::clamp(190 / (.5f * t.size()), 11.f, 14.f), skin().text); }

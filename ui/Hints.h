@@ -16,7 +16,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Echo length, in time with the project", L"Number of echoes", L"Brightness of the echoes", L"Loudness of the echoes. Zero turns the delay off",
     L"From a small room to a large hall", L"Length of the reverb tail", L"Darkens the reverb tail", L"Loudness of the reverb. Zero turns it off",
     L"Plays the pattern while you hold notes", L"Speed of the steps, in time with the project", L"How many steps play before the pattern starts over", L"How long each step sounds", L"Delays every second step for a shuffled feel",
-    L"Sends the filter envelope to pitch, for zaps and donks",
+    L"Bends the pitch along the filter envelope, for zaps and donks. It always comes back to the note",
     L"Off, once per note, or looping", L"From the synth on the left to the recording on the right", L"How fast it moves through the recording", L"Shifts the colour lower or higher", L"Blurs the movement over time",
     L"Final loudness",
     L"Poly plays chords. Mono restarts each note, Legato joins them", L"Play harder for a brighter sound", L"Ties the LFO to the project tempo. Free uses the Rate knob", L"Keeps everything under 120 Hz in the centre, for clubs and vinyl", L"How far the pitch wheel bends",

@@ -107,6 +107,7 @@ public:
         for (auto& c : echo) for (Echo& e : c) e = Echo();
         for (float& x : lp) x = 0;
         for (auto& q : rvShelf) q[0] = q[1] = 0;
+        dType = -1; // the next block starts the distortion's memory afresh: its curve integral is not 0 at 0 for every type
         for (auto& z : eqZ) z = {}; rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; dlNow = -1; comp.reset();
     }
 
@@ -361,7 +362,7 @@ private:
     static constexpr float kRoom = .78f;
 
     float sr = 44100, mx[kNumFx] = {}; FxOrder now = kFxDefault; float dip = 1;
-    int dType = 0; float dx[2] = {}, dDc[2] = {}, dHp[2] = {}, dPre[2] = {}, dPost[2] = {}, dHold[2] = {}, dNext[2] = {}, dTone[2] = {}, dTone2[2] = {}, dCount = 0, toneNow = 1; double dF[2] = {};
+    int dType = -1; float dx[2] = {}, dDc[2] = {}, dHp[2] = {}, dPre[2] = {}, dPost[2] = {}, dHold[2] = {}, dNext[2] = {}, dTone[2] = {}, dTone2[2] = {}, dCount = 0, toneNow = 1; double dF[2] = {};
     float phPos = 0, phA[2] = {}, phFb[2] = {}, apz[2][6] = {};
     Line ch[2]; float chPos = 0, chFast = 0, chAt[4] = {-1, -1, -1, -1}, chLp[4] = {}, chDip = 1, chMix = 0; int chType = 0;
     Line dl[2]; float dlNow = -1, dlLp[2] = {}, dlHp[2] = {}, dlDip = 1, dlMix0 = 0; int dlRoute = 0, dlFilter = 0; Echo echo[2][2];

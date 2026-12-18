@@ -15,7 +15,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Speed of the chorus", L"Amount of stereo thickening", L"Blend of the chorus. Zero turns it off",
     L"Echo length, in time with the project", L"Number of echoes", L"Brightness of the echoes", L"Loudness of the echoes. Zero turns the delay off",
     L"From a small room to a large hall", L"Length of the reverb tail", L"Darkens the reverb tail", L"Loudness of the reverb. Zero turns it off",
-    L"Plays the pattern while you hold notes", L"Length of each step", L"Number of steps before the pattern repeats", L"How long each step sounds", L"Delays every second step for a shuffled feel",
+    L"Plays the pattern while you hold notes", L"Speed of the steps, in time with the project", L"How many steps play before the pattern starts over", L"How long each step sounds", L"Delays every second step for a shuffled feel",
     L"Sends the filter envelope to pitch, for zaps and donks",
     L"Off, once per note, or looping", L"How strongly the recording colours the synth", L"How fast it moves through the recording", L"Shifts the colour lower or higher", L"Blurs the movement over time",
     L"Final loudness",

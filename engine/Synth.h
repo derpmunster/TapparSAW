@@ -148,9 +148,9 @@ private:
     static float limit(float x) { const float a = std::fabs(x); return a <= 1 ? x : std::copysign(1 + std::tanh(a - 1), x); }
     void control(int n) {
         const float a = 1 - std::exp(-n / (.006f * (float)patch.sr));
-        for (int i = 0; i < NumParams; ++i) {
+        for (int i = 0; i < NumParams; ++i) { // switches and the pattern length jump, everything else glides
             const float t = norm[i];
-            if (kParams[i].kind == Kind::Choice) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (t - smooth[i]) * a; if (std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
+            if (kParams[i].kind == Kind::Choice || i == SeqSteps) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (t - smooth[i]) * a; if (std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
             if (smooth[i] != cached[i]) { cached[i] = smooth[i]; patch.v[i] = toReal(i, smooth[i]); }
         }
         for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);

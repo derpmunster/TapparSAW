@@ -114,7 +114,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Reverb Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Sequencer", "Seq", Kind::Choice, 0, 1, 0, "", kOffOn},
     {"Sequencer Rate", "Rate", Kind::Choice, 0, 5, 3, "", kRates},
-    {"Sequencer Steps", "Steps", Kind::Linear, 1, 16, 16, "", nullptr},
+    {"Sequencer Length", "Length", Kind::Linear, 1, 16, 16, "", nullptr},
     {"Sequencer Gate", "Gate", Kind::Linear, 5, 100, 60, "%", nullptr},
     {"Sequencer Swing", "Swing", Kind::Linear, 0, 60, 0, "%", nullptr},
     {"Envelope to Pitch", "To pitch", Kind::Linear, -24, 24, 0, "st", nullptr},
@@ -159,7 +159,7 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     if (i.kind == Kind::Choice) { std::snprintf(out, size, "%s", i.choices[(int)v]); return; }
     if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { std::snprintf(out, size, i.kind == Kind::Bipolar ? "%+.0f %%" : "%.0f %%", v * 100); return; }
     if (p == BendRange) { std::snprintf(out, size, "%.0f st", v); return; }
-    if (p == SeqSteps) { std::snprintf(out, size, "%.0f", v); return; }
+    if (p == SeqSteps) { std::snprintf(out, size, v < 1.5f ? "%.0f step" : "%.0f steps", v); return; }
     if (p == O2Semi) { std::snprintf(out, size, "%+.0f st", v); return; }
     const char* unit = i.unit;
     if (v >= 1000 && unit[0] == 'H') { v /= 1000; unit = "kHz"; }

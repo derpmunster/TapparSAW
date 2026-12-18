@@ -41,7 +41,7 @@ namespace fs = std::filesystem;
 struct Box { float x, y, w, h; bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
 
 class PanelImpl : public Panel, public PanelEvents {
-    enum Type { Knob, Big, Slider, Select };
+    enum Type { Knob, Big, Slider, Select, Ruler };
     struct Ctl { int p; Type t; Box b; int view = -1; }; // view: -1 main panel, else the overlay it belongs to
     enum View { VMain = -1, VOsc1, VOsc2, VSeq, VMorph };
     struct Section { const char* title; Box b; int lamp; }; // lamp: mix parameter that lights the title, or -1
@@ -123,6 +123,7 @@ private:
         for (int i = 0; i < 3; ++i) btn[BMOff + i] = {ed.x + 18 + 80.f * i, ey, 76, 28};
         btn[BLibrary] = {ed.x + 18, ed.y + ed.h - 100, 190, 28}; btn[BLoad] = {ed.x + 216, ed.y + ed.h - 100, 100, 28}; btn[BRecord] = {ed.x + 324, ed.y + ed.h - 100, 100, 28};
         btn[BEarlier] = {ed.x + 18, ed.y + ed.h - 56, 76, 28}; btn[BLater] = {ed.x + 98, ed.y + ed.h - 56, 76, 28};
+        ctls.push_back({SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq});
         float kx = ed.x + 300; for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing}) { ctls.push_back({p, kParams[p].kind == Kind::Choice ? Select : Knob, {kx, ed.y + ed.h - 74, 72, 68}, VSeq}); kx += 130; }
         kx = ed.x + 560; for (int p : {MAmount, MSpeed, MShift, MSmooth}) { ctls.push_back({p, Knob, {kx, ed.y + ed.h - 92, 90, 78}, VMorph}); kx += 124; }
         bx += 24; btn[BSmooth] = {bx, by, 84, 28}; btn[BNorm] = {bx + 88, by, 96, 28};
@@ -165,10 +166,11 @@ private:
         if (c < 0) return;
         if (ctls[c].t == Select) { choose(c); return; }
         drag = c; dragV = ins.synth.get(ctls[c].p); lastX = x; lastY = y;
-        snapshot(); win->capture(true); host.beginEdit(ctls[c].p); dirty();
+        snapshot(); win->capture(true); host.beginEdit(ctls[c].p); if (ctls[c].t == Ruler) endPattern(x); dirty();
     }
     void move(float x, float y, bool shift) {
         if (drawing) { if (editing == VSeq) stepPaint(x, y); else draw(x, y, shift); return; }
+        if (drag >= 0 && ctls[drag].t == Ruler) { endPattern(x); return; }
         if (drag >= 0) {
             const float range = ctls[drag].t == Slider ? 104.f : 170.f;
             dragV = std::clamp(dragV + ((lastY - y) + (ctls[drag].t == Slider ? 0 : (x - lastX) * .5f)) / range * (shift ? .12f : 1.f), 0.f, 1.f);
@@ -176,7 +178,7 @@ private:
         }
         const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), h = b >= 0 ? 1000 + b : c;
         if (h != hover) { hover = h; dirty(); }
-        win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : (editing == VSeq && grid.has(x, y)) || h >= 1000 || (c >= 0 && ctls[c].t == Select) ? PanelWindow::Hand : PanelWindow::Arrow);
+        win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : c >= 0 && ctls[c].t == Ruler ? PanelWindow::Sides : (editing == VSeq && grid.has(x, y)) || h >= 1000 || (c >= 0 && ctls[c].t == Select) ? PanelWindow::Hand : PanelWindow::Arrow);
     }
     void up() {
         if (drag >= 0) { const int p = ctls[drag].p; drag = -1; host.endEdit(p); dirty(); }
@@ -185,7 +187,7 @@ private:
     }
     bool dbl(float x, float y) {
         if ((waveOpen() && plot.has(x, y)) || (editing == VSeq && grid.has(x, y)) || buttonAt(x, y) >= 0) return false;
-        const int c = ctlAt(x, y); if (c < 0 || ctls[c].t == Select) return false;
+        const int c = ctlAt(x, y); if (c < 0 || ctls[c].t == Select || ctls[c].t == Ruler) return false;
         once(ctls[c].p, defaultNorm(ctls[c].p)); return true;
     }
     // The parameter behind whatever is under the mouse, or -1. Buttons that switch a parameter count too.
@@ -212,7 +214,7 @@ private:
         if (drag >= 0 || drawing) return;
         const int c = ctlAt(x, y); if (c < 0) return;
         const int p = ctls[c].p; const ParamInfo& i = kParams[p];
-        const float step = i.kind == Kind::Choice ? 1 / i.hi : p == O2Semi ? 1 / 24.f : fine ? .005f : .03f;
+        const float step = i.kind == Kind::Choice ? 1 / i.hi : p == O2Semi ? 1 / 24.f : p == SeqSteps ? 1 / 15.f : fine ? .005f : .03f;
         once(p, ins.synth.get(p) + d * (i.kind == Kind::Choice ? -step : step));
     }
     int menuAt(const Box& b, const std::vector<std::wstring>& items, int current) {
@@ -312,7 +314,7 @@ private:
         else if (r == 1) { host.setMulticore(!ins.synth.isMulticore()); host.stateChanged(); }
         else if (r == 2) { hints = !hints; platform::remember("Hints", hints); }
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.0.1\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios.");
+        else if (r == 4) win->message(L"TapparSAW 1.1\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios.");
         changed(); dirty();
     }
 
@@ -320,7 +322,8 @@ private:
     void typeValue(float x, float y) {
         const int c = buttonAt(x, y) >= 0 ? -1 : ctlAt(x, y); if (c < 0 || ctls[c].t == Select) return;
         endTyping(false); typing = ctls[c].p; isTyping = true; char t[64]; formatValue(typing, ins.synth.get(typing), t, sizeof t); const Box& b = ctls[c].b;
-        win->typeStart(wideText(t), px(b.x + b.w / 2 - 36), px(b.y + b.h - 22), px(72), px(22));
+        const float mid = ctls[c].t == Ruler ? std::clamp(x, b.x + 36, b.x + b.w - 36) : b.x + b.w / 2;
+        win->typeStart(wideText(t), px(mid - 36), px(b.y + b.h - 22), px(72), px(22));
     }
     void endTyping(bool keep) {
         if (!isTyping) return;
@@ -328,10 +331,10 @@ private:
         if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
     std::wstring hintText() const {
-        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSeq, L"Open the 16-step sequencer"}, {BMorph, L"Colour the sound with the tone of a recording"}, {BSettings, L"Window size, multicore, hints and more"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
+        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSeq, L"Open the step sequencer. Patterns can be 1 to 16 steps long"}, {BMorph, L"Colour the sound with the tone of a recording"}, {BSettings, L"Window size, multicore, hints and more"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
         const int h = drag >= 0 ? drag : hover;
         if (h >= 1000) { for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }
-        if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); return wideText(kParams[p].id) + L": " + wideText(v) + L".  " + kHints[p]; }
+        if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); return wideText(kParams[p].id) + L": " + wideText(v) + L".  " + (ctls[h].t == Ruler ? L"Drag the marker or click a number to end the pattern there" : kHints[p]); }
         return 
 #ifdef __APPLE__
             L"Drag to change. Shift for fine, double-click to reset, Command+click to type a value, right-click to automate.";
@@ -341,8 +344,9 @@ private:
     }
 
     // ---------- sequencer ----------
-    static constexpr float kPitchH = 160, kVelH = 44, kRowH = 22;
+    static constexpr float kPitchH = 148, kVelH = 40, kRowH = 22;
     int stepAt(float x) const { return std::clamp((int)((x - grid.x) / grid.w * kSeqSteps), 0, kSeqSteps - 1); }
+    void endPattern(float x) { const float n = toNorm(SeqSteps, (float)stepAt(x) + 1); if (n != ins.synth.get(SeqSteps)) setParam(SeqSteps, n); } // the step under the mouse is the last one
     void stepDown(float x, float y) {
         const float r = y - grid.y; row = r < kPitchH ? 0 : r < kPitchH + kVelH ? 1 : r < kPitchH + kVelH + kRowH ? 2 : 3;
         const Step s = ins.synth.step(stepAt(x)); flag = row == 2 ? !s.on : !s.slide; stepPaint(x, y);
@@ -356,7 +360,7 @@ private:
     }
     void sequencer(Graphics& g) {
         overlay(g); const bool run = shown[SeqOn] > .5f; button(g, BRun, run ? L"On" : L"Off", run); button(g, BSeqClear, L"Clear");
-        text(g, L"Hold a note or chord to play the pattern. Drag up or down to set the pitch of a step.", {ed.x + 124, btn[BRun].y, 640, 28}, 14, skin().soft, StringAlignmentNear);
+        text(g, L"Hold a note to play the pattern. Drag steps up or down for pitch, and the orange marker to set the length.", {ed.x + 124, btn[BRun].y, 750, 28}, 14, skin().soft, StringAlignmentNear);
         const int len = (int)std::lround(toReal(SeqSteps, shown[SeqSteps])); const float w = grid.w / kSeqSteps;
         SolidBrush cell(skin().well), cell4(skin().wellAlt), on(skin().accent), off(skin().track), night(skin().well); Pen zero(skin().line, 1), oct(skin().grid, 1);
         for (int i = 0; i < kSeqSteps; ++i) {
@@ -372,7 +376,19 @@ private:
             y = grid.y + kPitchH + kVelH;
             for (int k = 0; k < 2; ++k, y += kRowH) { const bool lit = k ? s.slide : s.on; g.FillRectangle(lit ? (live ? &on : &off) : &night, x + 5, y + 2, w - 10, kRowH - 4); text(g, k ? L"Slide" : s.on ? L"On" : L"Rest", {x, y, w, kRowH}, 12, lit && live ? skin().onAccent : skin().soft); }
         }
+        if (len < kSeqSteps) { const Color o = skin().overlay; SolidBrush dim(Color(150, o.GetR(), o.GetG(), o.GetB())); g.FillRectangle(&dim, grid.x + w * len + 1, grid.y, grid.w - w * len - 1, grid.h); }
+        ruler(g, len);
         text(g, L"Pitch", {ed.x + 8, grid.y, 48, kPitchH}, 13, skin().soft); text(g, L"Accent", {ed.x + 8, grid.y + kPitchH, 48, kVelH}, 13, skin().soft);
+    }
+
+    void ruler(Graphics& g, int len) { // step numbers, and the marker where the pattern starts over
+        const float w = grid.w / kSeqSteps, y = grid.y - 20, end = grid.x + w * len; bool hot = false; for (int i : {drag, hover}) hot |= i >= 0 && i < (int)ctls.size() && ctls[i].t == Ruler;
+        for (int i = 0; i < kSeqSteps; ++i) text(g, std::to_wstring(i + 1), {grid.x + w * i, y, w, 14}, 12, i < len ? skin().text : skin().off, StringAlignmentCenter, i == len - 1 ? FontStyleBold : FontStyleRegular);
+        SolidBrush on(skin().accent), off(skin().track); g.FillRectangle(&off, grid.x + 1, y + 15, grid.w - 2, 3.f); g.FillRectangle(&on, grid.x + 1, y + 15, end - grid.x - 1, 3.f);
+        g.FillRectangle(&on, end - 1, y, 2.f, 20 + grid.h); // runs down to the last row
+        PointF v[4] = {PointF(end - 17, y), PointF(end + 1, y), PointF(end + 1, y + 17), PointF(end - 8, y + 17)}; g.FillPolygon(&on, v, 4); // a saw tooth to grab
+        Pen grip(hot ? skin().text : skin().onAccent, 1.4f); g.DrawLine(&grip, end - 6, y + 4, end - 6, y + 13); g.DrawLine(&grip, end - 3, y + 4, end - 3, y + 13);
+        text(g, L"Length", {ed.x + 8, y, 48, 18}, 13, skin().soft);
     }
 
     // ---------- morph ----------
@@ -609,6 +625,7 @@ private:
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b;
         char t[40]; formatValue(c.p, v, t, sizeof t);
+        if (c.t == Ruler) return; // drawn with the steps
         const std::wstring label = c.p == LRate && shown[LSync] > 0 ? L"Synced" : hot && c.t != Select ? wideText(t) : wideText(kParams[c.p].label); const Color lc = hot ? skin().text : skin().soft;
         const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == PEnv || c.p == MShift;
         if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x - 7, b.y + b.h - 20, b.w + 14, 18}, c.p == BassMono ? 12.f : 13.f, lc); }
@@ -684,7 +701,7 @@ private:
     PanelHost& host; Instrument& ins; std::unique_ptr<PanelWindow> win; std::unique_ptr<Microphone> mic;
     std::unique_ptr<FontFamily> family; std::unique_ptr<Bitmap> back;
     std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[2] = {};
-    const Box ed{14, 92, 1092, 376}, plot{32, 144, 1056, 270}, grid{72, 140, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 144, 1012, 212};
+    const Box ed{14, 92, 1092, 376}, plot{32, 144, 1056, 270}, grid{72, 156, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 144, 1012, 212};
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = -1; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
     std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; uint32_t lastTime = 0;
     Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false;

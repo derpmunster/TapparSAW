@@ -9,6 +9,7 @@
 #define NSLeftMouseDown NSEventTypeLeftMouseDown
 #define NSLeftMouseUp NSEventTypeLeftMouseUp
 #define NSLeftMouseDragged NSEventTypeLeftMouseDragged
+#define NSMouseMoved NSEventTypeMouseMoved
 #define NSBorderlessWindowMask NSWindowStyleMaskBorderless
 #define NSOnState NSControlStateValueOn
 #define NSOffState NSControlStateValueOff

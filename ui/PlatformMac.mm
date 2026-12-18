@@ -101,7 +101,7 @@ public:
     void* native() const override { return view; }
     void redraw() override { [view setNeedsDisplay:YES]; }
     void capture(bool) override {} // AppKit keeps sending drags to the view that was pressed
-    void cursor(Cursor c) override { if (c == view->shape && c == Arrow) return; view->shape = c; [(c == Hand ? [NSCursor pointingHandCursor] : c == Cross ? [NSCursor crosshairCursor] : [NSCursor arrowCursor]) set]; }
+    void cursor(Cursor c) override { if (c == view->shape && c == Arrow) return; view->shape = c; [(c == Hand ? [NSCursor pointingHandCursor] : c == Cross ? [NSCursor crosshairCursor] : c == Sides ? [NSCursor resizeLeftRightCursor] : [NSCursor arrowCursor]) set]; }
     void resize(int w, int h) override { [view setFrameSize:NSMakeSize(w, h)]; redraw(); }
     int popup(const std::vector<MenuItem>& items, int x, int y) override {
         NSMenu* m = build(items); view->chosen = 0; [view retain];

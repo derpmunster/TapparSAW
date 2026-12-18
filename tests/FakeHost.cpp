@@ -96,7 +96,18 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 20; ++i) click(e, 591, 36); shot(e, dir, "preset"); check(getp(param("Osc 1 Level")) >= 0 && changes > 20, "preset arrows work");
     click(e, 100, 170); std::vector<POINT> pts; for (int x = 40; x < 1080; x += 12) pts.push_back({x, (int)(279 - 100 * sin(x * .012) - 24 * sin(x * .05))}); dragTo(e, pts); shot(e, dir, "wave"); check(getp(param("Osc 1 Wave")) == 65536, "drawing switches the oscillator to the drawn wave");
     click(e, 340, 118); dragTo(e, {{48, 170}, {80, 230}, {115, 200}, {180, 320}, {280, 330}}); shot(e, dir, "harmonics"); click(e, 1038, 118);
-    click(e, 870, 36); dragTo(e, {{105, 225}, {170, 200}, {235, 180}, {300, 225}, {360, 160}}); click(e, 230, 375); shot(e, dir, "sequencer"); check(getp(param("Sequencer")) == 65536, "sequencer switches on"); click(e, 1038, 118);
+    click(e, 870, 36); dragTo(e, {{105, 225}, {170, 200}, {235, 180}, {300, 225}, {360, 160}}); click(e, 230, 375); shot(e, dir, "sequencer"); check(getp(param("Sequencer")) == 65536, "sequencer switches on");
+    { // pattern length: the marker above the steps, and everything else that works on a control
+        const int ln = param("Sequencer Length"); auto steps = [&] { return (int)std::lround(getp(ln) * 15 / 65536.) + 1; }; auto at = [](int step) { return 72 + (int)(63.5 * step) - 30; }; const int c0 = changes;
+        dragTo(e, {{1080, 144}, {900, 144}, {620, 144}, {at(7), 144}}); check(steps() == 7 && changes > c0, "dragging the marker shortens the pattern and tells FL"); shot(e, dir, "short");
+        click(e, at(4), 144); check(steps() == 4, "clicking a step number ends the pattern there");
+        POINT m{at(9), 144}; ClientToScreen(e, &m); SendMessageA(e, WM_MOUSEWHEEL, MAKEWPARAM(0, 120), MAKELPARAM(m.x, m.y)); check(steps() == 5, "one notch of the wheel is one step");
+        click(e, 710, 36); const int u1 = steps(); click(e, 710, 36); const int u2 = steps(); click(e, 710, 36); const int u3 = steps(); check(u1 == 4 && u2 == 7 && u3 == 16, "undo takes length changes back one by one"); click(e, 769, 36);
+        dragTo(e, {{at(7), 144}, {-60, 144}}); const int lo = steps(); if (dir) shot(e, dir, "one"); dragTo(e, {{at(1), 144}, {3000, 400}}); check(lo == 1 && steps() == 16, "the length stays between 1 and 16 steps");
+        SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON | MK_CONTROL, MAKELPARAM(at(3), 144)); if (HWND box = GetWindow(e, GW_CHILD)) { SetWindowTextA(box, "12"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); } char v[64]; plug->GetName(FPN_ParamValue, ln, getp(ln), v); check(!strcmp(v, "12 steps"), "a typed length is used");
+        menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(at(5), 144)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(at(5), 144)); check(menuParam == ln && menuItem == 2, "the length can be automated from the marker");
+    }
+    click(e, 1038, 118);
     click(e, 971, 36); click(e, 225, 118); on(1, 5700); render(150); shot(e, dir, "morph"); check(getp(param("Morph Mode")) == 65536, "Morph switches to loop"); plug->Voice_Release(handles[1]); click(e, 1038, 118); shot(e, dir, "after");
 
     { // right-click, pick "Create automation clip" with the keyboard, see what FL is asked to automate

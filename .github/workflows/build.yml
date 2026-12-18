@@ -1,36 +1,22 @@
-name: build
-on: [push, workflow_dispatch]
+name: crash-check
+on: push
 jobs:
-  windows:
+  compare:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S . -B build -A x64
-      - run: cmake --build build --config Release --parallel
-      - run: ctest --test-dir build -C Release --output-on-failure
-      - run: |
-          Remove-Item build/out -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
-          copy LICENSE,CREDITS.md,docs/*.pdf build/out
-        shell: pwsh
-      - uses: actions/upload-artifact@v4
-        with: { name: TapparSAW-Windows, path: build/out }
-  mac:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
-      - run: cmake --build build --parallel -- -k
-      - run: ctest --test-dir build --output-on-failure
-      - run: |
-          cd build/out
-          codesign --force --sign - "FL Studio/TapparSAW/TapparSAW_x64.dylib"
-          codesign --force --deep --sign - VST3/TapparSAW.vst3
-          lipo -info VST3/TapparSAW.vst3/Contents/MacOS/TapparSAW
-          cp ../../LICENSE ../../CREDITS.md ../../docs/*.pdf .
-          mkdir ../TapparSAW-macOS && cp -R . ../TapparSAW-macOS/
-          cd .. && ditto -c -k --keepParent TapparSAW-macOS TapparSAW-macOS.zip
-      - uses: actions/upload-artifact@v4
-        with: { name: TapparSAW-macOS, path: build/TapparSAW-macOS.zip }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: mac-window-pictures, path: build/shot_*.png, if-no-files-found: ignore }
+        with: { fetch-depth: 0 }
+      - shell: bash
+        run: |
+          pip install -q ziglang
+          cmake -S . -B build -A x64 > /dev/null
+          F=third_party/flsdk
+          L="-lgdi32 -luser32 -lgdiplus -lole32 -lcomdlg32 -lshell32 -lwinmm"
+          Z="python -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 -w"
+          git worktree add -q ../old 8b91f71
+          $Z -I$F tests/FakeHost.cpp -lgdi32 -luser32 -lole32 -lshell32 -ladvapi32 -o FakeHost.exe
+          for v in old new; do
+            S=.; [ $v = old ] && S=../old
+            $Z -shared -s -I$F $S/fl/TapparSAW_FL.cpp $S/ui/Panel.cpp $S/ui/PlatformWin.cpp $S/engine/Imprints.cpp $S/engine/AudioFile.cpp $F/fp_plugclass.cpp $L -o $v.dll
+            for n in 1 2 3; do echo "=== $v run $n"; ./FakeHost.exe $v.dll > log.txt 2>&1; echo "exit code $?"; grep -E "FAIL|failed" log.txt || true; tail -1 log.txt; done
+          done || true

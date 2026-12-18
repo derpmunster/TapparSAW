@@ -22,6 +22,7 @@ public:
     Step step(int i) const { return Step::unpack(seq[i]); }
     void setStep(int i, const Step& s) { seq[i] = s.pack(); }
 
+    std::atomic<bool> leaning{false}; // see Patch: set for projects from before 1.4, saved with them
     FxOrder fxOrder() const { return unpackOrder(fx.order); }
     void setFxOrder(const FxOrder& o) { if (validOrder(o)) fx.order = packOrder(o); }
     Compressor& compressor() { return fx.comp; } // solo and meters
@@ -276,7 +277,7 @@ private:
             patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], 1.f), sr, 5); // at 0: instant to the ear, yet no tick
             patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);
         }
-        patch.bpm = bpm; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
+        patch.bpm = bpm; patch.leaning = leaning.load(std::memory_order_relaxed); if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
         for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
         auto turn = [&](double& pos, float& keep, int wave, int sync, float rate) {
             pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }

@@ -38,6 +38,7 @@ struct Patch {               // real-unit values for the current control step
     double bpm = 120;
     const BodyModel* body = nullptr; // what the Morph recording rings with
     float punch = 0;                 // how much louder a note starts, for a few hundredths of a second
+    bool leaning = false;            // projects from before 1.4: the pitch envelope stayed off the note by the filter's sustain
 };
 
 constexpr int kStep = 16;    // control rate, in samples
@@ -148,7 +149,7 @@ public:
         for (int i = 0; i < 8; ++i) rng.bi();
         for (float& d : drift) d = rng.bi();
         subPhase = 0; cur = in; glide = glideFromCents - in.pitchCents;
-        amp.start(); env.start(); filter.reset();
+        amp.start(); env.start(); land = 0; filter.reset();
         hpL = hpR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = cut[c][0] = cut[c][1] = 0; ring.reset(); strikeDue = true; active = true; first = true; parked = orphan = switched = false; turning = false; known = 0;
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false;
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
@@ -187,9 +188,9 @@ public:
         for (float& d : drift) { d += (rng.bi() * 1.2f - d) * std::min(1.f, dt * 1.5f); }
         bool fresh = false; if (struck) { if (v[UPhase] > 0) { scatter(v[UPhase]); fresh = true; } else if (amp.v < .5) loose = fresh = true; }
         if (v[SeqOn] > .5f) strikeDue = struck;
-        if (env.stage == 0 && p.fa >= 1) { env.v = 1; env.stage = 1; } // no attack: the filter is open from the first sample
+        if (env.stage == 0 && p.fa >= 1) { env.v = 1; env.stage = 1; land = 1; } // no attack: the filter is open from the first sample
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
-        const float ev = (float)env.v, base = in.pitchCents + glide + seqCents + 100 * v[PEnv] * ev + p.bendCents + p.modCents + p.lfo * (v[LPitch] + p.vibratoCents);
+        const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glide + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] + p.vibratoCents);
         noteHz = (float)freq(base); const double f1 = freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
         const double incS = std::min(.45, f1 * .5);
         const float gs = v[SubLevel] * .6f, gn = v[NoiseLevel] * .35f;
@@ -229,7 +230,7 @@ public:
         tailL = l[n - 1]; tailR = r[n - 1];
 
         // filter
-        const float oct = v[FEnv] * accent * ev * 8 + v[FKey] * (base - 100 * v[PEnv] * ev - 6000) / 1200 + 4 * p.filterLfo * v[LFilter] + p.modOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (in.velocity - .78f);
+        const float oct = v[FEnv] * accent * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * v[LFilter] + p.modOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (in.velocity - .78f);
         const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f));
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }
@@ -251,6 +252,7 @@ public:
         const float vel0 = velNow; velNow += (seqVel - velNow) * .5f;
         // Morph goes from the synth to the instrument: the synth steps back as the body comes forward, at equal power
         const float morph = v[MMode] > .5f ? v[MAmount] * v[MBody] : 0; const bool hasBody = p.body && p.body->modes && morph > 0; alignas(16) float drive[kStep]; if (strikeDue) snap = 1; const float s0 = snap * p.punch, s1 = (snap *= std::exp(-n / (.028f * (float)p.sr))) * p.punch, keep = hasBody ? std::cos(1.5707963f * morph) : 1;
+        const double rose = env.v; const bool rising = env.stage == 0;
         for (int i = 0; i < n; ++i) {
             float x = w.l[i], y = w.r[i];
             if (hp > 0) { x = lowCut(cut[0], x, hp, hpA); y = lowCut(cut[1], y, hp, hpA); }
@@ -260,6 +262,7 @@ public:
             L[i] += x * a * keep * (g0[0] + (g1[0] - g0[0]) * t);
             R[i] += y * a * keep * (g0[1] + (g1[1] - g0[1]) * t);
         }
+        if (v[PEnv] != 0) land = !rising ? land * std::pow(1 - p.fd, n) : env.stage ? 1 : land + (1 - land) * (env.v - rose) / (1 - rose); // the pitch leaves and comes back at the filter envelope's speed, but always lands on the note
         if (hasBody) { // the note plays a body: every attack strikes it, or its own sound drives it
             alignas(16) float bodyL[kStep] = {}, bodyR[kStep] = {}; if (strikeDue) ring.strike(*p.body, std::clamp(in.velocity * velNow, .05f, 1.f), more, p.sr);
             ring.process(*p.body, drive, bodyL, bodyR, n, noteHz, p.sr, std::sin(1.5707963f * morph), v[MStrike], v[MGrain], (float)amp.v * velNow, amp.stage == 2 ? std::max(.04f, v[ARel] * .0011f) : 99.f, v[MShift], more);
@@ -451,7 +454,7 @@ private:
     double seqPos = 0; long seqAt = -1; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
     HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met
     float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0;
-    Adsr amp, env;
+    Adsr amp, env; double land = 0; // and where the pitch envelope is
     Filter filter;
     VoiceInput cur;
     Rng rng, more; // `more` feeds what came after 1.1, so older sounds keep their noise

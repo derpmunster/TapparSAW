@@ -19,7 +19,7 @@ struct Heard {
 // Loudness every kind is brought to, and how much of each octave a sound of that kind can have before it is hard to mix.
 inline constexpr float kLoudness[kNumKinds] = {-15.5f, -16.5f, -14.5f, -17.f, -16.5f};
 inline constexpr float kCeiling[kNumKinds][kOctaves9] = {
-    {0, -4, -5, -9, -13, -19, -26, -36, -52}, {-22, -12, -3, -3, -4, -7, -11.5f, -19, -33}, {-26, -18, -3, -3, -4, -6.5f, -10.5f, -16, -26}, {-28, -13, -3, -3, -4, -9, -15, -25, -40}, {-26, -17, -2.5f, -3, -4, -7, -11.5f, -19, -32}};
+    {0, -4, -5, -9, -13, -18, -24.5f, -33, -46}, {-22, -12, -3, -3, -4, -7, -11.5f, -17.5f, -26}, {-26, -18, -3, -3, -4, -6.5f, -10.5f, -15.5f, -24}, {-28, -13, -3, -3, -4, -9, -14, -21, -31}, {-26, -17, -2.5f, -3, -4, -7, -11.5f, -17.5f, -26}}; // a bare super saw has -14, -17.5 and -26 in the top three
 
 inline Heard listen(Instrument& ins, int kind) { // plays what is usually played with that kind of sound
     Synth& s = ins.synth; s.setMulticore(false); s.setSampleRate(48000); s.setTempo(124); const bool seq = s.get(SeqOn) > .5f, one = kind == KBass || kind == KLead;
@@ -163,7 +163,7 @@ inline void turnInto(Instrument& i, int role) {
         {{O1Voices, 9}, {O1Detune, .3f}, {O1Mix, .8f}, {O1Width, 1}, {O2Wave, 0}, {O2Oct, 1}, {O2Level, .25f}, {O2Voices, 3}, {O2Detune, .25f}, {Cutoff, 5500}, {FEnv, 0}, {VelFilter, .2f}, {AAtt, 420}, {ADec, 1200}, {ASus, .9f}, {ARel, 1100}, {HiPass, 140}, {ChMix, .4f}, {ChType, 5}, {RvMix, .32f}, {RvDecay, 4}, {RvAir, .55f}, {UDrift, .35f}, {L2To, TCutoff}, {L2Amt, .2f}, {L2Rate, .12f}},
         {{O1Oct, 1}, {O1Voices, 7}, {O1Detune, .35f}, {O1Width, 1}, {O2Wave, 0}, {O2Semi, 7}, {O2Level, .3f}, {O2Voices, 3}, {SubLevel, .2f}, {Cutoff, 2400}, {Reso, .25f}, {FEnv, 0}, {AAtt, 1600}, {ASus, 1}, {ARel, 2800}, {HiPass, 60}, {PhMix, .3f}, {PhRate, .07f}, {RvMix, .42f}, {RvDecay, 8}, {RvSize, .9f}, {RvAir, .4f}, {L2To, TMorph}, {L2Amt, .25f}, {L2Rate, .07f}, {L3To, TCutoff}, {L3Amt, .3f}, {L3Rate, .05f}}};
     static const float amount[kNumRoles] = {.6f, .85f, .95f, .75f, .75f, .85f}; const float bend = i.synth.get(BendRange); const Nature n = natureOf(i.synth.imprint.get());
-    for (int p = 0; p < NumParams; ++p) i.synth.set(p, defaultNorm(p)); i.synth.set(BendRange, bend); for (int k = 0; k < kSeqSteps; ++k) i.synth.setStep(k, Step{}); i.synth.setFxOrder(kFxDefault);
+    for (int p = 0; p < NumParams; ++p) i.synth.set(p, defaultNorm(p)); i.synth.set(BendRange, bend); for (int k = 0; k < kSeqSteps; ++k) i.synth.setStep(k, Step{}); i.synth.setFxOrder(kFxDefault); i.synth.leaning = false;
     for (auto& s : base[role]) put(i, s.p, s.v); fitMorph(i, amount[role]);
     if (!n.held && role == RBass) put(i, ASus, .4f); if (role == RPluck) put(i, MStrike, n.held ? .6f : 1.f); if (role == RLead && !n.held) put(i, MStrike, .45f);
     if (role == RPad) { put(i, MMode, 2); put(i, MStrike, n.held ? .08f : .3f); put(i, MGrain, .5f); put(i, MSpeed, .35f); put(i, MSmooth, 90); } if (role == RDrone) { put(i, MMode, 2); put(i, MStrike, .1f); put(i, MGrain, .85f); put(i, MSpeed, .15f); put(i, MSmooth, 160); }

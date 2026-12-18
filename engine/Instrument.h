@@ -25,14 +25,14 @@ struct Instrument {
         synth.setFxOrder(n ? fillOrder(some, n) : kFxDefault);
         if (p.morph) synth.imprint.set(builtInImprint(p.morph - 1));
         if (p.wave) for (int o = 0; o < 2; ++o) synth.waves[o].set(presetWave(p.wave));
-        std::snprintf(name, sizeof name, "%s", kPresets[i].name);
+        std::snprintf(name, sizeof name, "%s", kPresets[i].name); synth.leaning = false;
         ++revision;
     }
 
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> o;
         auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
-        const int32_t head[4] = {0x57415354, 1, NumParams, synth.isMulticore() ? 1 : 0}; // "TSAW", version
+        const int32_t head[4] = {0x57415354, 1, NumParams, (synth.isMulticore() ? 1 : 0) | (synth.leaning ? 2 : 0)}; // "TSAW", version
         put(head, sizeof head); put(name, sizeof name);
         for (int i = 0; i < NumParams; ++i) { const float v = synth.get(i); put(&v, 4); }
         auto putWave = [&](const WaveSlot& slot) {
@@ -73,6 +73,7 @@ struct Instrument {
             synth.imprint.set(im);
         }
         if (head[2] <= SeqKeys) for (int p : {MBody, MStrike, MGrain}) synth.set(p, 0); // Morph as it was
+        synth.leaning = head[2] <= SeqKeys || (head[3] & 2);
         if (multicoreOut) *multicoreOut = head[3] & 1;
         ++revision;
         return true;

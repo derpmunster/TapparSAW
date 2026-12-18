@@ -365,7 +365,7 @@ private:
     // `hard` is how hard a Morph body is struck with this note, or -1: the synth's fundamental then starts a fifth of a cycle beside
     // the body's, so the two never cancel either.
     void evenStart(const Patch& p, float base, double f1, float focus, float hard) {
-        const float* v = p.v; constexpr int kH = 5, kT = 3, kM = 8, kClasses = 5, kTries = 6; static const float when[kT] = {0, .05f, .12f}; constexpr float tau = 6.2831853f;
+        const float* v = p.v; constexpr int kH = 5, kT = 3, kM = 8, kClasses = 5, kTries = 6; static const float when[kT] = {0, .05f, .12f}; static constexpr float tau = 6.2831853f;
         struct Cf { float r = 0, i = 0; }; auto mul = [](Cf a, Cf b) { return Cf{a.r * b.r - a.i * b.i, a.r * b.i + a.i * b.r}; }; auto turn = [](float cycles) { const float a = tau * (cycles - std::floor(cycles)); return Cf{std::cos(a), std::sin(a)}; };
         struct Part { int o, copy, form, n; float left, right, det; double f; float pw; int semi; } part[kOscs * 2]; int parts = 0, low = 999;
         for (int o = 0; o < kOscs; ++o) {

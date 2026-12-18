@@ -48,7 +48,7 @@ public:
     void noteOnAt(int i, const VoiceInput& in) {
         if (asleep()) fx.settle();
         const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]);
-        if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); if (norm[LSync] > 0) lfoPos = 0; } // silent: jump straight to the new patch
+        if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); if (norm[LSync] > 0) lfoPos = 0; if (norm[L2Sync] > 0) lfoPos2[0] = 0; if (norm[L3Sync] > 0) lfoPos2[1] = 0; } // silent: jump straight to the new patch
         ++counter; target[i] = in;
         int prev = -1; const float lock = norm[UPhase]; if (quiet) { for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; } fresh = true; }
         if (mode) for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked && (prev < 0 || voices[k].age > voices[prev].age)) prev = k;
@@ -150,6 +150,7 @@ private:
 
     void block(float* L, float* R, int n, int remaining) {
         settle(); rendered = counter;
+        const ImprintSlot::Play& map = imprint.use(); patch.body = map.body.get();
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
         for (int o = 0; o < kOscs; ++o) if (at[o]) { pool[o][0] = pool[o][at[o]]; patch.stack[o] = &pool[o][0]; at[o] = 0; }
@@ -167,11 +168,10 @@ private:
         for (int i = 0; i < n; ++i) { L[i] = mixBuf[0][0][i]; R[i] = mixBuf[0][1][i]; }
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
         // 3. effects and volume
-        const ImprintSlot::Play& map = imprint.use();
         for (int s = 0; s < count; ++s) {
             const int pos = s * kStep, m = std::min(kStep, n - pos); const float* v = steps[s].v;
             if (struck[s].load(std::memory_order_relaxed) && (int)v[MMode] == MorphBank::Stab) bank.trigger();
-            bank.process(L + pos, R + pos, m, map, (int)v[MMode], v[MAmount], v[MSpeed], v[MShift], v[MSmooth]);
+            bank.process(L + pos, R + pos, m, map, (int)v[MMode], v[MAmount], v[MSpeed], v[MShift], v[MSmooth], v[MGrain]);
             fx.process(L + pos, R + pos, m, steps[s], bpm);
             const float vol = steps[s].v[Volume], g = vol <= -35.9f ? 0 : .6f * std::pow(10.f, vol / 20);
             for (int i = 0; i < m; ++i) { const float a = gain + (g - gain) * (i + 1) / m; L[pos + i] *= a; R[pos + i] *= a; }
@@ -213,6 +213,31 @@ private:
 
     // Untouched below 1.0, then bends towards a ceiling of 2.0 (+6 dB): protects ears from runaway settings.
     static float limit(float x) { const float a = std::fabs(x); return a <= 1 ? x : std::copysign(1 + std::tanh(a - 1), x); }
+    // LFO 2 and 3. Most targets are plain knobs: those are turned for this step only and fall back by themselves.
+    void modulate(int n) {
+        patch.modCents = patch.modOct = patch.modPw = 0; for (float& c : patch.modOsc) c = 0;
+        const float* v = patch.v; float vol = 0, pan = 0; int used = 0, which[12]; float sum[12];
+        for (int k = 0; k < 2; ++k) {
+            const int at = k ? L3Wave : L2Wave; const bool on = (v[at + 3] > 0 && v[at + 4] != 0) || (v[at + 5] > 0 && v[at + 6] != 0) || (int)v[FLfo] == k + 1; float& out = k ? patch.lfo3 : patch.lfo2;
+            auto& pos = lfoPos2[k]; const int wave = (int)v[at], sync = (int)v[at + 1]; pos += (sync ? bpm / 60 / kSyncBeats[sync] : v[at + 2]) * n / patch.sr; if (pos >= 1) { pos -= std::floor(pos); held2[k] = dice.bi(); } if (!on) { out = 0; continue; }
+            const float p = (float)pos, x = wave == 0 ? std::sin(6.2831853f * p) : wave == 1 ? (p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4) : wave == 2 ? 1 - 2 * p : wave == 3 ? (p < .5f ? 1.f : -1.f) : held2[k];
+            out += (x - out) * std::min(1.f, n / (.001f * (float)patch.sr));
+            for (int slot = 0; slot < 2; ++slot) {
+                const int to = (int)v[at + 3 + 2 * slot]; const float m = v[at + 4 + 2 * slot] * out; if (!to || m == 0) continue;
+                switch (to) { // musical units where a knob's travel would be too coarse
+                    case TPitch: patch.modCents += 1200 * m * std::fabs(v[at + 4 + 2 * slot]); break; // squared: half an amount is three semitones
+                    case TPitch2: patch.modOsc[1] += 1200 * m * std::fabs(v[at + 4 + 2 * slot]); break;
+                    case TPitch3: patch.modOsc[2] += 1200 * m * std::fabs(v[at + 4 + 2 * slot]); break;
+                    case TCutoff: patch.modOct += 4 * m; break; case TPulse: patch.modPw += .45f * m; break;
+                    case TVolume: vol += m - std::fabs(v[at + 4 + 2 * slot]); break; case TPan: pan += m; break;
+                    default: for (int q : kTargets[to].param) if (q >= 0) { int i = 0; while (i < used && which[i] != q) ++i; if (i == used) { which[used] = q; sum[used++] = 0; } sum[i] += m * kTargets[to].depth; }
+                }
+            }
+        }
+        for (int i = 0; i < used; ++i) { const int q = which[i]; patch.v[q] = toReal(q, std::clamp(smooth[q] + sum[i], 0.f, 1.f)); cached[q] = -1; if (stacked(q)) fresh = true; if (q == HiPass) shaped = false; }
+        const float loud = std::max(0.f, 1 + .5f * vol); pan = std::clamp(pan, -1.f, 1.f);
+        patch.swell[0][0] = patch.swell[0][1]; patch.swell[1][0] = patch.swell[1][1]; patch.swell[0][1] = loud * (1 - std::max(0.f, pan)); patch.swell[1][1] = loud * (1 + std::min(0.f, pan));
+    }
     void control(int n) {
         const float a = 1 - std::exp(-n / (.006f * (float)patch.sr));
         for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
@@ -221,6 +246,7 @@ private:
             if (smooth[i] != cached[i]) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = smooth[i]; patch.v[i] = toReal(i, smooth[i]); }
         }
         for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);
+        modulate(n);
         if (!shaped) {
             const float* v = patch.v; const double sr = patch.sr; shaped = true;
             patch.fa = v[FAtt] < .02f ? 1 : Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(std::max(v[FDec], .25f), sr, 3); patch.fr = Adsr::coef(std::max(v[FRel], .25f), sr, 4);
@@ -229,18 +255,12 @@ private:
         }
         patch.bpm = bpm; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
         for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
-        lfoPos += (patch.v[LSync] > .5f ? bpm / 60 / kSyncBeats[(int)patch.v[LSync]] : patch.v[LRate]) * n / patch.sr;
-        if (lfoPos >= 1) { lfoPos -= std::floor(lfoPos); held = rng.bi(); }
-        const float p = (float)lfoPos;
-        float x = 0;
-        switch ((int)patch.v[LWave]) {
-            case 0: x = std::sin(6.2831853f * p); break;
-            case 1: x = p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4; break;
-            case 2: x = 1 - 2 * p; break;
-            case 3: x = p < .5f ? 1.f : -1.f; break;
-            default: x = held;
-        }
+        auto turn = [&](double& pos, float& keep, int wave, int sync, float rate) {
+            pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }
+            const float p = (float)pos; switch (wave) { case 0: return std::sin(6.2831853f * p); case 1: return p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4; case 2: return 1 - 2 * p; case 3: return p < .5f ? 1.f : -1.f; default: return keep; } };
+        const float x = turn(lfoPos, held, (int)patch.v[LWave], (int)patch.v[LSync], patch.v[LRate]);
         patch.lfo += (x - patch.lfo) * std::min(1.f, n / (.001f * (float)patch.sr)); // 1 ms: rounds hard edges
+        patch.filterLfo = patch.v[FLfo] < .5f ? patch.lfo : patch.v[FLfo] < 1.5f ? patch.lfo2 : patch.lfo3;
         patch.bendCents += (bend * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
         patch.vibratoCents += (wheel * 50 - patch.vibratoCents) * a;
     }
@@ -276,7 +296,7 @@ private:
     MorphBank bank;
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
-    double lfoPos = 0; std::atomic<double> bpm{120};
+    double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};
     float held = 0, bend = 0, wheel = 0, lastPitch = 6000, gain = 0;
     bool haveLast = false;
     std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0; double quietFor = 0;

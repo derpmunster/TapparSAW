@@ -47,9 +47,9 @@ struct Host : TFruityPlugHost {
     TOutVoiceHandle _stdcall TriggerOutputVoice(TVoiceParams*, intptr_t, intptr_t) override { return -1; } void _stdcall OutputVoice_Release(TOutVoiceHandle) override {}
     void _stdcall OutputVoice_Kill(TOutVoiceHandle) override {} int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, intptr_t, intptr_t, intptr_t) override { return 0; }
 };
-static std::vector<float> out;
+static std::vector<float> out, outR;
 static void render(int blocks, void (*each)(int) = nullptr) {
-    for (int b = 0; b < blocks; ++b) { if (each) each(b); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); for (auto& f : buf) out.push_back(f[0]); }
+    for (int b = 0; b < blocks; ++b) { if (each) each(b); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); } }
 }
 static double level(double hz, size_t from, size_t n) { double re = 0, im = 0; for (size_t i = 0; i < n; ++i) { double w = .5 - .5 * cos(2 * 3.14159265358979 * i / n), p = 2 * 3.14159265358979 * hz * i / 48000; re += out[from + i] * w * cos(p); im += out[from + i] * w * sin(p); } return 2 * hypot(re, im) / n; }
 // Detuned saws beat against each other, so sum the energy around the pitch.
@@ -75,6 +75,10 @@ static void setp(const char* n, float v) { plug->ProcessParam(param(n), (int)(v 
 int main(int argc, char** argv) {
     const char* dir = argc > 2 ? argv[2] : nullptr;
     if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
+    { // what FL Studio writes when a controller is switched on in its MIDI settings
+        const char* on = "1"; const char* off = "0"; RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Controller");
+        RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\nanoKONTROL2", "Enabled", REG_SZ, off, 2); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\A-PRO 1", "Enabled", REG_SZ, on, 2);
+    }
     HMODULE dll = LoadLibraryA(argv[1]); if (!dll) { printf("load failed %lu\n", GetLastError()); return 2; }
     auto make = (TFruityPlug * (_stdcall*)(TFruityPlugHost*, TPluginTag)) GetProcAddress(dll, "CreatePlugInstance");
     Host h{}; h.HostVersion = 26001007; plug = make(&h, 42);
@@ -89,6 +93,22 @@ int main(int argc, char** argv) {
     for (int k = 0; k < 120; ++k) { static TVoiceParams q[120]; q[k] = {}; q[k].FinalLevels = {0, .2f, -1200.f + 40 * k, 0, 0}; extra[k] = plug->TriggerVoice(&q[k], 1000 + k); if (extra[k] < 0) { check(false, "voice refused"); break; } if (k % 8 == 0) render(1); }
     render(20); check(kills >= 1 + 120 - 48, "120 notes at once: oldest are replaced"); for (int k = 0; k < 120; ++k) if (extra[k] > 0) plug->Voice_Release(extra[k]); render(400);
 
+    { // note properties from the piano roll: pan and Mod X, set before the note starts
+        auto play = [](float pan, float cut) { static TVoiceParams q; q = {}; q.InitLevels = {pan, .8f, -300, cut, 0}; q.FinalLevels = q.InitLevels; const size_t o = out.size(); extra[0] = plug->TriggerVoice(&q, 1000); render(60); double l = 0, r = 0, hi = level(2640, o + 4000, 8192) / level(440, o + 4000, 8192); for (size_t i = o; i < out.size(); ++i) { l += out[i] * out[i]; r += outR[i] * outR[i]; } plug->Voice_Release(extra[0]); render(200); struct R { double l, r, hi; }; return R{l, r, hi}; };
+        setp("Filter Cutoff", .6f); const auto left = play(-1, 0), right = play(1, 0), dark = play(0, -.5f), open = play(0, .5f); check(left.l > 1000 * left.r && right.r > 1000 * right.l, "note pan from the piano roll"); check(open.hi > 4 * dark.hi, "note cutoff from the piano roll");
+    }
+    { // a chord through a mono pattern: every key is heard, and every voice goes back to FL
+        setp("Filter Cutoff", 1); setp("Voice Mode", .5f); setp("Sequencer", 1); setp("Sequencer Gate", 1); setp("Osc 1 Voices", 0); const int k0 = kills; const size_t o = out.size(); on(0, 6900); on(1, 7300); on(2, 7600); for (auto& q : P) (void)q; render(24000 / 256 + 1);
+        auto at = [&](int step, double hz) { return level(hz, o + 6000 * step + 1200, 4096); }; bool ok = true; const double f[3] = {440, 554.37, 659.26}; for (int k = 0; k < 3; ++k) for (int j = 0; j < 3; ++j) if (j != k) ok &= at(k, f[k]) > 8 * at(k, f[j]); check(ok, "a chord plays through a mono pattern");
+        for (int i = 0; i < 3; ++i) { plug->Voice_Release(handles[i]); render(10); } render(300); check(kills == k0 + 3, "and all its notes go back to FL"); setp("Voice Mode", 0); setp("Sequencer", 0); setp("Osc 1 Voices", .4f);
+    }
+    { // knobs and faders: the A-PRO is the one switched on in FL's settings
+        auto cc = [](int n, int v) { int m = 0xB0 | n << 8 | v << 16; plug->MIDIIn(m); plug->Idle_Public(); return m; }; auto near2 = [](int a, int b) { return std::abs(a - b) < 700; }; const int c0 = changes;
+        setp("Filter Cutoff", .5f); cc(74, 64); cc(74, 80); const int a = getp(param("Filter Cutoff")); cc(74, 127); check(near2(a, 80 * 65536 / 127) && getp(param("Filter Cutoff")) == 65536 && changes > c0, "FL Studio's controller is found, and its first knob moves the cutoff");
+        setp("Amp Release", .2f); cc(95, 100); const int b = getp(param("Amp Release")); cc(95, 110); const int d = getp(param("Amp Release")); cc(95, 127); check(near2(b, 13107) && d > b && d < 40000 && getp(param("Amp Release")) == 65536, "a fader picks a value up without a jump"); setp("Amp Release", .4f);
+        TFruityPlug* other = make(&h, 45); int m = 0xB0 | 71 << 8 | 90 << 16; setp("Filter Resonance", 0); plug->MIDIIn(m); other->MIDIIn(m); plug->MIDIIn(m); check(getp(param("Filter Resonance")) == 0, "only the channel in use follows the controller"); plug->Dispatcher(FPD_MIDIIn, 0, 0x90 | 60 << 8 | 90 << 16); cc(71, 1); cc(71, 60); check(near2(getp(param("Filter Resonance")), 60 * 65536 / 127), "and playing a key makes a channel the one in use"); other->DestroyObject();
+        check(cc(20, 5) == (0xB0 | 20 << 8 | 5 << 16), "messages without a use are left alone"); setp("Filter Resonance", .15f); setp("Filter Cutoff", .5f);
+    }
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
     HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1120, 672, 0, 0, 0, 0);
     plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); shot(e, dir, "main");
@@ -113,7 +133,7 @@ int main(int argc, char** argv) {
 
     { // compressor page and the order of the effects
         auto name = [&](const char* p) { char v[64]; plug->GetName(FPN_ParamValue, param(p), getp(param(p)), v); return std::string(v); };
-        click(e, 985, 522); shot(e, dir, "compoff"); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 70, 118); check(name("Comp Mix") == "100 %" && name("Comp Low Ratio") == "10.0:1", "a compressor style sets all bands");
+        click(e, 967, 535); shot(e, dir, "compoff"); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 70, 118); check(name("Comp Mix") == "100 %" && name("Comp Low Ratio") == "10.0:1", "a compressor style sets all bands");
         render(400); on(1, 5700); render(120); const int t0 = getp(param("Comp Mid Threshold")); dragTo(e, {{420, 315}, {420, 290}}); check(getp(param("Comp Mid Threshold")) > t0, "band knobs"); render(20); shot(e, dir, "comp"); click(e, 338, 157); size_t o = out.size(); render(60); double lows = 0; for (size_t i = o + 8000; i < out.size(); ++i) lows += fabs(out[i]); click(e, 338, 157); o = out.size(); render(60); double all = 0; for (size_t i = o + 8000; i < out.size(); ++i) all += fabs(out[i]); check(lows < all, "solo"); plug->Voice_Release(handles[1]); click(e, 1038, 118);
         const int ch0 = changes; dragTo(e, {{985, 492}, {900, 492}, {600, 492}, {300, 492}, {30, 492}}); shot(e, dir, "order"); menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(60, 492)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(60, 492)); check(menuParam == param("Comp Mix"), "dragging a title moves the effect to the front"); (void)ch0;
         IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); click(e, 710, 36); shot(e, dir, "unmoved"); menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(60, 492)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(60, 492)); check(menuParam == param("Distortion Mix"), "one undo puts it back");
@@ -129,12 +149,26 @@ int main(int argc, char** argv) {
         const int u = getp(param("Osc 2 Voices")); for (int k = 0; k < 9; ++k) click(e, 710, 36); check(getp(param("Osc 2 Voices")) != u, "undo covers unison");
     }
     { // right-click, pick "Create automation clip" with the keyboard, see what FL is asked to automate
-        struct { int x, y; const char* p; const char* where; } t[] = {{96, 400, "Filter Cutoff", "knob"}, {520, 380, "Filter Decay", "slider"}, {96, 236, "Osc 1 Wave", "wave selector"}, {96, 170, "Osc 1 Wave", "wave display"}, {90, 320, "Filter Type", "filter selector"}, {870, 36, "Sequencer", "Sequencer button"}, {971, 36, "Morph Mode", "Morph button"}, {850, 494, "Reverb Mix", "effect title"}, {46, 552, "Distortion Type", "effect selector"}, {1075, 600, "Mono Lows", "mono lows"}, {940, 212, "Voice Mode", "voice mode"}, {433, 146, "Osc 2 Octave", "osc 2 octave"}, {900, 560, "Reverb Mix", "reverb mix"}, {1075, 540, "Master Volume", "volume"}};
+        struct { int x, y; const char* p; const char* where; } t[] = {{96, 400, "Filter Cutoff", "knob"}, {520, 380, "Filter Decay", "slider"}, {96, 236, "Osc 1 Wave", "wave selector"}, {96, 170, "Osc 1 Wave", "wave display"}, {90, 320, "Filter Type", "filter selector"}, {870, 36, "Sequencer", "Sequencer button"}, {971, 36, "Morph Mode", "Morph button"}, {850, 494, "Reverb Mix", "effect title"}, {48, 530, "Distortion Type", "effect selector"}, {1071, 598, "Mono Lows", "mono lows"}, {940, 212, "Voice Mode", "voice mode"}, {433, 146, "Osc 2 Octave", "osc 2 octave"}, {862, 594, "Reverb Mix", "reverb mix"}, {1071, 544, "Master Volume", "volume"}, {370, 530, "Chorus Type", "chorus type"}, {749, 594, "Reverb Air", "air"}, {181, 594, "Phaser Pan", "phaser pan"}, {503, 594, "Delay Filter", "delay filter"}, {327, 412, "Velocity to Filter", "velocity"}, {389, 412, "LFO to Filter", "filter LFO amount"}, {389, 333, "Filter LFO", "filter LFO"}};
         bool ok = true; for (auto& k : t) { menuParam = menuItem = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(k.x, k.y)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(k.x, k.y)); if (menuParam != param(k.p) || menuItem != 2) { ok = false; printf("      %s: got parameter %d item %d\n", k.where, menuParam, menuItem); } } check(ok, "right-click offers FL automation on knobs, sliders, selectors, buttons and titles");
         menuParam = -1; SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(1066, 36)); check(menuParam == -1, "no menu where nothing can be automated");
         const int v = plug->ProcessParam(cut, 20000, REC_UpdateValue | REC_FromMIDI | REC_UpdateControl); check(v == 20000 && std::abs(getp(cut) - 20000) < 2, "an automation clip moves the knob");
         float prev = 0, worst = 0; on(2, 4500); render(40); size_t o = out.size(); render(200, [](int i) { plug->ProcessParam(param("Filter Cutoff"), 10000 + (i & 1 ? 45000 : 0), REC_UpdateValue | REC_FromMIDI); }); for (size_t i = o; i < out.size(); ++i) { worst = std::max(worst, std::fabs(out[i] - prev)); prev = out[i]; } plug->Voice_Release(handles[2]); printf("      largest step under violent cutoff automation: %.2f\n", worst); check(worst < .8f, "fast automation does not crackle");
         char nm[256]; bool named = true; for (int i = 0; i < plug->Info->NumParams; ++i) { plug->GetName(FPN_Param, i, 0, nm); named &= nm[0] != 0; plug->GetName(FPN_ParamValue, i, 30000, nm); named &= nm[0] != 0; } check(named, "every parameter has a name and readable values in FL's event editor");
+    }
+    { // the controller page: Settings, MIDI controller, last entry
+        for (int k = 0; k < 2; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RIGHT, 0); PostMessageA(e, WM_KEYDOWN, VK_UP, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1066, 36); pump(60); shot(e, dir, "controller");
+        auto cc = [](int n, int v) { int m = 0xB0 | n << 8 | v << 16; plug->MIDIIn(m); plug->Idle_Public(); }; cc(74, 70); shot(e, dir, "controller2");
+        click(e, 96, 170); cc(50, 10); pump(120); setp("Filter Cutoff", 0); cc(50, 1); cc(50, 40); check(std::abs(getp(cut) - 40 * 65536 / 127) < 900, "a control can be taught another number"); const int c1 = getp(cut); cc(74, 100); cc(74, 110); check(getp(cut) == c1, "and no longer listens to the old one");
+        PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(96, 170)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(96, 170)); cc(74, 1); setp("Filter Cutoff", 0); cc(74, 2); cc(74, 90); check(getp(cut) > 40000, "right-click brings the factory number back"); click(e, 1038, 118);
+    }
+    { // a WAV dropped on the wave editor becomes the wave
+        const char* file = "C:\\cycle.wav"; std::vector<unsigned char> d; auto u32 = [&](unsigned v) { for (int i = 0; i < 4; ++i) d.push_back((unsigned char)(v >> (8 * i))); }; auto txt = [&](const char* t) { d.insert(d.end(), t, t + 4); }; txt("RIFF"); u32(36 + 1200); txt("WAVE"); txt("fmt "); u32(16); u32(1 | 1 << 16); u32(44100); u32(88200); u32(2 | 16 << 16); txt("data"); u32(1200); for (int i = 0; i < 600; ++i) { const int v = (int)(20000 * sin(2 * 3.14159265 * 3 * i / 600)); d.push_back((unsigned char)v); d.push_back((unsigned char)(v >> 8)); }
+        HANDLE f = CreateFileA(file, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD n; WriteFile(f, d.data(), (DWORD)d.size(), &n, nullptr); CloseHandle(f); click(e, 396, 170); setp("Osc 2 Wave", 0);
+        const size_t bytes = sizeof(DROPFILES) + strlen(file) + 2; HGLOBAL g = GlobalAlloc(GHND, bytes); auto* df = (DROPFILES*)GlobalLock(g); df->pFiles = sizeof(DROPFILES); strcpy((char*)(df + 1), file); GlobalUnlock(g); SendMessageA(e, WM_DROPFILES, (WPARAM)g, 0); pump(60); shot(e, dir, "wavefile"); check(getp(param("Osc 2 Wave")) == 65536, "a WAV dropped on the wave editor becomes the wave"); click(e, 1038, 118);
+    }
+    { // LFO 2 and 3 behind their tabs
+        click(e, 1043, 290); dragTo(e, {{917, 435}, {917, 400}}); check(getp(param("LFO 2 Amount A")) > 36000, "LFO 2 has its own page"); setp("LFO 2 Target A", 4 / 24.f); pump(60); shot(e, dir, "lfo2"); click(e, 1078, 290); dragTo(e, {{1038, 435}, {1038, 470}}); check(getp(param("LFO 3 Amount B")) < 28000, "and so has LFO 3"); click(e, 1008, 290); setp("LFO 2 Target A", 0); setp("LFO 2 Amount A", .5f); setp("LFO 3 Amount B", .5f);
     }
     { // undo, redo, typed values, preset files
         const int c0 = getp(cut); dragTo(e, {{96, 400}, {96, 390}, {96, 430}}); const int c1 = getp(cut); click(e, 710, 36); const int c2 = getp(cut); click(e, 769, 36); check(c1 != c0 && std::abs(c2 - c0) < 2 && std::abs(getp(cut) - c1) < 2, "undo and redo a knob");

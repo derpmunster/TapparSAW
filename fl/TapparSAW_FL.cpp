@@ -12,6 +12,7 @@
 #ifndef _WIN32
 #define S_OK 0
 #endif
+#include "../ui/Controls.h"
 #include "../ui/Panel.h"
 
 using namespace engine;
@@ -31,15 +32,23 @@ static TFruityPlugInfo* plugInfo() {
     return &gInfo;
 }
 
+class FLPlugin;
+static std::atomic<FLPlugin*> gActive{nullptr}; // FL may hand a knob's movement to every channel; only the one last opened, focused or played from the keys follows it
+
 class FLPlugin : public TFruityPlug, public PanelHost {
 public:
-    FLPlugin(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = plugInfo(); setMulticore(true); }
-    ~FLPlugin() override { closeEditor(); }
+    FLPlugin(TFruityPlugHost* h, TPluginTag tag) : fl(h) {
+        HostTag = tag; Info = plugInfo(); setMulticore(true);
+        controls::refresh(true); fl->Dispatcher(HostTag, FHD_WantMIDIInput, 0, 1); gActive = this;
+    }
+    ~FLPlugin() override { closeEditor(); FLPlugin* me = this; gActive.compare_exchange_strong(me, nullptr); }
 
     // --- FL calls ---
     intptr_t _stdcall Dispatcher(intptr_t id, intptr_t index, intptr_t value) override {
         switch (id) {
-            case FPD_ShowEditor: if (value) openEditor((void*)value); else closeEditor(); break;
+            case FPD_ShowEditor: if (value) { gActive = this; openEditor((void*)value); } else closeEditor(); break;
+            case FPD_SetFocus: if (value) gActive = this; break;
+            case FPD_MIDIIn: if ((value & 0xF0) == 0x90) gActive = this; return 0; // a key played live; FL goes on with it
             case FPD_SetSampleRate: if (value > 0) { Lock l(m); ins.synth.setSampleRate((double)value); } break;
             case FPD_Flush: { Lock l(m); ins.synth.flush(); break; }
             case FPD_UseVoiceLevels: return index == 0 || index == 1 ? 1 : 0;
@@ -47,7 +56,9 @@ public:
         }
         return 0;
     }
-    void _stdcall Idle_Public() override {}
+    void _stdcall Idle_Public() override { // tell FL what a controller has moved, from the thread it expects
+        for (int i = 0; i < NumParams; ++i) if (moved[i].exchange(false)) { fl->OnParamChanged(HostTag, i, toInt(i)); hint(i); }
+    }
     void _stdcall SaveRestoreState(IStream* s, BOOL save) override {
         ULONG n = 0;
         if (save) { const auto d = ins.save(); const int32_t size = (int32_t)d.size(); s->Write(&size, 4, &n); s->Write(d.data(), size, &n); return; }
@@ -113,7 +124,11 @@ public:
     int _stdcall Voice_Render(TVoiceHandle, PWAV32FS, int&) override { return FVR_NoMoreData; }
     void _stdcall NewTick() override {}
     void _stdcall MIDITick() override {}
-    void _stdcall MIDIIn(int&) override {}
+    void _stdcall MIDIIn(int& msg) override { // status, number, value, port
+        if ((msg & 0xF0) != 0xB0) return;
+        FLPlugin* none = nullptr; gActive.compare_exchange_strong(none, this); if (gActive != this) return;
+        const int p = controls::moved(ins.synth, pickup, msg >> 8 & 127, (msg >> 16 & 127) / 127.f); if (p >= 0) moved[p] = true;
+    }
     void _stdcall MsgIn(intptr_t) override {}
     int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }
     void _stdcall OutputVoice_Kill(TVoiceHandle) override {}
@@ -121,7 +136,8 @@ public:
     // --- window calls ---
     Instrument& instrument() override { return ins; }
     void beginEdit(int) override {}
-    void edit(int p, float n) override { ins.synth.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
+    bool insideFL() const override { return true; }
+    void edit(int p, float n) override { gActive = this; ins.synth.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
     void endEdit(int) override {}
     void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); }
     void setMulticore(bool on) override {
@@ -160,6 +176,7 @@ private:
     TFruityPlugHost* fl; Panel* panel = nullptr;
     std::recursive_mutex m; std::atomic<bool> threadSafe{false};
     Slot v[Synth::kVoices]; float L[kChunk], R[kChunk];
+    KnobPickup pickup; std::atomic<bool> moved[NumParams] = {};
     Instrument ins;
 };
 

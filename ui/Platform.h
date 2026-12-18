@@ -61,6 +61,8 @@ int displayPercent();
 uint32_t ticks(); // ms
 std::string documents();
 void reveal(const std::string& folder);
+std::vector<std::string> midiInputs();   // names of the connected MIDI devices
+std::vector<std::string> flMidiInputs(); // those switched on in FL Studio's MIDI settings; empty without FL Studio
 void beep();
 extern const wchar_t* const kFonts[]; // in order of preference, null-terminated
 }

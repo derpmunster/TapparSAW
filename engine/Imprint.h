@@ -1,9 +1,10 @@
 // Morph: the changing tone colour of a recording, pressed onto the synth.
-// A recording is reduced to 24 band levels every 10 ms. Only that map is kept, not the audio.
+// A recording is reduced to 24 band levels every 10 ms, plus its body (Body.h).
 #pragma once
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include "Body.h"
 #include "Simd.h"
 #include "WaveTable.h"
 
@@ -19,6 +20,7 @@ struct Imprint {
     char name[40] = "";
     int frames = 0;
     std::vector<uint8_t> level; // frames * kBands, 0 = -48 dB, 255 = +15.75 dB, 192 = unity
+    std::shared_ptr<const BodyModel> body; // what rings in it
     static float gain(uint8_t v) { return v ? std::pow(10.f, (v - 192) * .25f / 20) : 0; }
 };
 
@@ -60,7 +62,7 @@ inline bool analyse(const float* x, size_t n, double sr, const char* name, Impri
         const float norm = (float)(10 * std::log10(p / kBands + 1e-12)), shape = .45f * std::max(loud[t] - top, -60.f); // half the loudness contour survives
         for (int q = 0; q < kBands; ++q) out.level[t * kBands + q] = (uint8_t)std::clamp((int)std::lround((std::max(v[q] - norm, bandHz(q) < 260 ? -9.f : -34.f) + shape) * 4 + 192), 0, 255); // the floor keeps low end under high-pitched recordings
     }
-    return true;
+    out.body = std::make_shared<BodyModel>(analyseBody(x, n, sr)); return true;
 }
 
 // Minimal, defensive WAV reader: 8/16/24/32-bit and float, any channel count.
@@ -92,11 +94,11 @@ public:
     void set(const Imprint& i) {
         std::lock_guard<std::mutex> g(m); cur = i;
         int free = 0; for (int k = 0; k < 4; ++k) if (k != latest && k != hold) { free = k; break; }
-        auto& s = play[free]; s.frames = i.frames; s.gain.resize(i.level.size()); for (size_t k = 0; k < i.level.size(); ++k) s.gain[k] = Imprint::gain(i.level[k]);
+        auto& s = play[free]; s.body = i.body; s.frames = i.frames; s.gain.resize(i.level.size()); for (size_t k = 0; k < i.level.size(); ++k) s.gain[k] = Imprint::gain(i.level[k]);
         latest = free;
     }
     Imprint get() const { std::lock_guard<std::mutex> g(m); return cur; }
-    struct Play { int frames = 0; std::vector<float> gain; };
+    struct Play { int frames = 0; std::vector<float> gain; std::shared_ptr<const BodyModel> body; };
     const Play& use() { for (;;) { const int w = latest; hold = w; if (latest == w) return play[w]; } }
 private:
     mutable std::mutex m; Imprint cur; Play play[4]; std::atomic<int> latest{0}, hold{0};
@@ -111,7 +113,8 @@ public:
     void reset() { std::memset(z, 0, sizeof z); std::memset(g, 0, sizeof g); amt = 0; }
     void trigger() { pos = 0; fresh = true; }
 
-    void process(float* L, float* R, int n, const ImprintSlot::Play& p, int mode, float amount, float speed, float shift, float smoothMs) {
+    // `grain` breaks the map into small pieces: every band reads its own spot near the playhead and keeps jumping to new ones.
+    void process(float* L, float* R, int n, const ImprintSlot::Play& p, int mode, float amount, float speed, float shift, float smoothMs, float grain = 0) {
         const float want = mode == Off || p.frames < 2 ? 0 : amount;
         amt += (want - amt) * (1 - std::exp(-n / (.02f * sr))); if (want == 0 && amt < 1e-4f) { amt = 0; return; }
         if (shift != shiftNow) { shiftNow = shift; tune(shift); }
@@ -122,11 +125,16 @@ public:
             if (mode == Loop) { at = std::fmod(pos, 2 * last); if (at > last) at = 2 * last - at; } // there and back: never a seam
             const int i = std::min((int)std::min(at, last), p.frames - 2); const float f = (float)std::min(1., at - i);
             const float tail = mode == Stab && pos > last ? std::exp(-(float)(pos - last) / 12) : 1; // past the end, the colour falls away
-            for (int b = 0; b < kBands; ++b) { const float* a = &p.gain[(size_t)i * kBands]; target[b] = (a[b] + (a[b + kBands] - a[b]) * f) * tail; }
+            if (grain <= 0) for (int b = 0; b < kBands; ++b) { const float* a = &p.gain[(size_t)i * kBands]; target[b] = (a[b] + (a[b + kBands] - a[b]) * f) * tail; }
+            else for (int b = 0; b < kBands; ++b) { // two overlapping grains per band
+                float sum = 0; for (Piece& g : piece[b]) {
+                    g.left -= (float)n / sr; if (g.left <= 0) { g.len = .025f + .05f * (.5f + .5f * roll()); g.left = &g == &piece[b][0] ? g.len : std::min(g.len, piece[b][0].left * .5f + g.len * .5f); g.away = grain * 14 * roll(); g.gain = std::exp2(grain * .9f * roll()); }
+                    const double q = std::clamp(at + (double)g.away, 0., last); const int j = std::min((int)q, p.frames - 2); const float* a = &p.gain[(size_t)j * kBands]; const float u = g.left / g.len; sum += (a[b] + (a[b + kBands] - a[b]) * (float)(q - j)) * g.gain * 4 * u * (1 - u); }
+                target[b] = sum * .75f * tail; }
             shownPos = (float)(std::min(at, last) / last);
             pos += (double)n / sr * kFrameRate * speed;
         }
-        const float c = 1 - std::exp(-n / ((fresh ? 1.5f : .5f * smoothMs) * .001f * sr)); fresh = false;
+        const float c = 1 - std::exp(-n / ((fresh ? 1.5f : .5f * smoothMs * (1 - .7f * grain)) * .001f * sr)); fresh = false;
         float step[kBands], now[kBands]; for (int b = 0; b < kBands; ++b) { now[b] = g[b]; g[b] += (target[b] - g[b]) * c; step[b] = (g[b] - now[b]) / n; }
         for (int ch = 0; ch < 2; ++ch) {
             float* s = ch ? R : L; float (*q)[kBands] = z[ch]; alignas(16) float gg[kBands]; std::copy(now, now + kBands, gg);
@@ -156,6 +164,7 @@ private:
             a1[b] = 1 / (1 + gv * (gv + k[b])); a2[b] = gv * a1[b]; a3[b] = gv * a2[b]; sign[b] = b & 1 ? -1.f : 1.f; // alternating, so neighbours add instead of cancelling
         }
     }
+    struct Piece { float left = 0, len = .05f, away = 0, gain = 1; } piece[kBands][2]; uint32_t dice = 77; float roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return (int32_t)dice / 2147483648.f; }
     float sr = 44100, amt = 0, shiftNow = 99; std::atomic<float> shownPos{0}; double pos = 0; bool fresh = false;
     alignas(16) float a1[kBands], a2[kBands], a3[kBands], k[kBands], sign[kBands], z[2][4][kBands] = {}; float g[kBands] = {};
 };
@@ -163,11 +172,25 @@ private:
 struct BuiltIn { const char* name; int frames; const char* data; }; // one frame per 20 ms
 extern const BuiltIn kBuiltIns[]; extern const int kNumBuiltIns;
 
+std::shared_ptr<const BodyModel> builtInBody(int index); // unpacked once, shared by every plugin in the project
+
 inline Imprint builtInImprint(int index) {
     const BuiltIn& b = kBuiltIns[index]; Imprint i; std::snprintf(i.name, sizeof i.name, "%s", b.name); i.frames = b.frames * 2 - 1; i.level.resize((size_t)i.frames * kBands);
     auto val = [&](int f, int q) { int c = (unsigned char)b.data[f * kBands + q]; if (c > 92) --c; return (c - 33) * 255 / 93; };
     for (int f = 0; f < i.frames; ++f) for (int q = 0; q < kBands; ++q) i.level[(size_t)f * kBands + q] = (uint8_t)((val(f / 2, q) + val((f + 1) / 2, q)) / 2);
-    return i;
+    i.body = builtInBody(index); return i;
+}
+
+// For imprints saved before 1.4, which have no body: harmonics as loud as the map is on average, and a soft hiss.
+inline std::shared_ptr<const BodyModel> bodyFromMap(const Imprint& im) {
+    for (int i = 0; i < kNumBuiltIns; ++i) if (!std::strcmp(im.name, kBuiltIns[i].name)) return builtInBody(i);
+    auto m = std::make_shared<BodyModel>(); if (im.frames < 3) return m;
+    double mean[kBands] = {}, all = 0; for (int f = 0; f < im.frames; ++f) for (int b = 0; b < kBands; ++b) { const float g = Imprint::gain(im.level[(size_t)f * kBands + b]); mean[b] += (double)g * g / im.frames; }
+    for (int k = 0; k < 24; ++k) { const float hz = 220.f * (k + 1), at = std::log(hz / 90) / std::log(11000.f / 90) * (kBands - 1); const int b = std::clamp((int)at, 0, kBands - 2); const double g = (mean[b] + (mean[b + 1] - mean[b]) * (at - b)) / ((k + 1.) * (k + 1.)); m->ratio[k] = (float)(k + 1); m->gain[k] = (float)std::sqrt(g); m->ring[k] = .34f / std::sqrt(k + 1.f); all += g; }
+    if (all <= 0) return m;
+    for (float& g : m->gain) g /= (float)std::sqrt(all);
+    m->modes = 24; m->held = 1; m->knock = .1f; m->breath = .1f; uint32_t s = 7; float z = 0; for (int i = 0; i < BodyModel::kNoise; ++i) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; z += ((int32_t)s / 2147483648.f - z) * .4f; m->noise[i] = BodyModel::pack(z * (i < BodyModel::kStrike ? 1 - (float)i / BodyModel::kStrike : 1)); }
+    return m;
 }
 
 } // namespace engine

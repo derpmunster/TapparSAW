@@ -139,6 +139,19 @@ int setting(const char* n, int def) { DWORD v = (DWORD)def, s = sizeof v; RegGet
 void remember(const char* n, int value) { DWORD v = (DWORD)value; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", w16(n).c_str(), REG_DWORD, &v, sizeof v); }
 int displayPercent() { UINT dpi = 96; if (auto f = (UINT(WINAPI*)())(void*)GetProcAddress(GetModuleHandleW(L"user32"), "GetDpiForSystem")) dpi = f(); return (int)(dpi * 100 / 96); }
 uint32_t ticks() { return GetTickCount(); }
+std::vector<std::string> midiInputs() { std::vector<std::string> v; for (UINT i = 0, n = midiInGetNumDevs(); i < n; ++i) { MIDIINCAPSW c{}; if (midiInGetDevCapsW(i, &c, sizeof c) == MMSYSERR_NOERROR) v.push_back(u8(c.szPname)); } return v; }
+std::vector<std::string> flMidiInputs() { // Software\\Image-Line\\FL Studio <n>\\Devices\\MIDI input\\<device>, value Enabled. Of several versions, the one that saved last
+    std::vector<std::string> best; unsigned long long newest = 0; HKEY root; if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Image-Line", 0, KEY_READ, &root)) return best;
+    wchar_t name[256]; DWORD len; for (DWORD i = 0; len = 256, !RegEnumKeyExW(root, i, name, &len, nullptr, nullptr, nullptr, nullptr); ++i) {
+        if (wcsncmp(name, L"FL Studio ", 10)) continue;
+        HKEY in; if (RegOpenKeyExW(root, (std::wstring(name) + L"\\Devices\\MIDI input").c_str(), 0, KEY_READ, &in)) continue;
+        std::vector<std::string> on; unsigned long long when = 0; wchar_t dev[256]; FILETIME t; for (DWORD k = 0; len = 256, !RegEnumKeyExW(in, k, dev, &len, nullptr, nullptr, nullptr, &t); ++k) {
+            when = std::max(when, (unsigned long long)t.dwHighDateTime << 32 | t.dwLowDateTime); wchar_t val[16] = L""; DWORD num = 0, size = sizeof val; bool yes = !RegGetValueW(in, dev, L"Enabled", RRF_RT_REG_SZ, nullptr, val, &size) && val[0] == L'1'; size = sizeof num;
+            if (!yes) yes = !RegGetValueW(in, dev, L"Enabled", RRF_RT_REG_DWORD, nullptr, &num, &size) && num == 1; if (yes) on.push_back(u8(dev)); }
+        RegCloseKey(in); if (!on.empty() && when >= newest) { newest = when; best.swap(on); }
+    }
+    RegCloseKey(root); return best;
+}
 std::string documents() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, p); return u8(p); }
 void reveal(const std::string& f) { ShellExecuteW(nullptr, L"open", w16(f).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 void beep() { MessageBeep(MB_ICONWARNING); }

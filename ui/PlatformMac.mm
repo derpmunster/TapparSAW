@@ -3,9 +3,11 @@
 #import <AppKit/AppKit.h>
 #ifndef GNUSTEP
 #import <AudioToolbox/AudioToolbox.h>
+#import <CoreMIDI/CoreMIDI.h>
 #endif
 #include <atomic>
 #include <chrono>
+#include "../engine/Controllers.h"
 #include "MacGdi.h"
 #include "Platform.h"
 
@@ -170,6 +172,17 @@ int setting(const char* n, int def) { id v = [[NSUserDefaults standardUserDefaul
 void remember(const char* n, int v) { [[NSUserDefaults standardUserDefaults] setInteger:v forKey:key(n)]; }
 int displayPercent() { return 100; } // macOS scales windows for high-resolution screens itself
 uint32_t ticks() { return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+std::vector<std::string> midiInputs() {
+    std::vector<std::string> v;
+#ifndef GNUSTEP
+    for (ItemCount i = 0, n = MIDIGetNumberOfSources(); i < n; ++i) { CFStringRef s = nullptr; if (MIDIObjectGetStringProperty(MIDIGetSource(i), kMIDIPropertyDisplayName, &s) == 0 && s) { char t[256]; if (CFStringGetCString(s, t, sizeof t, kCFStringEncodingUTF8)) v.push_back(t); CFRelease(s); } }
+#endif
+    return v;
+}
+std::vector<std::string> flMidiInputs() { // FL Studio for Mac keeps a copy of its Windows registry in a file
+    NSString* f = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Preferences/Image-Line/reg.xml"]; NSData* d = [NSData dataWithContentsOfFile:f];
+    return d && [d length] < (64u << 20) ? engine::flInputs(std::string((const char*)[d bytes], [d length])) : std::vector<std::string>();
+}
 std::string documents() { NSArray* a = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES); return [a count] ? u8([a objectAtIndex:0]) : u8(NSHomeDirectory()); }
 void reveal(const std::string& f) { [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:f.c_str()]]]; }
 void beep() { NSBeep(); }

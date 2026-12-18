@@ -12,6 +12,7 @@
 #include "public.sdk/source/common/pluginview.h"
 #include "public.sdk/source/main/moduleinit.h"
 #include "public.sdk/source/main/pluginfactory.h"
+#include "../ui/Controls.h"
 #include "../ui/Panel.h"
 #include <mutex>
 
@@ -20,7 +21,7 @@ using namespace Steinberg::Vst;
 using engine::Synth;
 
 static const FUID kUID(0x5A1D7C3E, 0x94B24F60, 0xA7E3518C, 0x2F6D09B1); // never change: projects find the plugin by it
-enum : ParamID { kBend = 1000, kWheel, kPedal };
+enum : ParamID { kBend = 1000, kWheel, kPedal, kCC = 2000 }; // kCC + 0 to 127
 
 #if SMTG_OS_WINDOWS
 extern void* moduleHandle;
@@ -62,6 +63,8 @@ public:
         parameters.addParameter(STR16("Pitch Bend"), nullptr, 0, .5, ParameterInfo::kIsHidden, kBend);
         parameters.addParameter(STR16("Mod Wheel"), nullptr, 0, 0, ParameterInfo::kIsHidden, kWheel);
         parameters.addParameter(STR16("Sustain Pedal"), nullptr, 0, 0, ParameterInfo::kIsHidden, kPedal);
+        for (int i = 0; i < 128; ++i) { char t[16]; std::snprintf(t, sizeof t, "MIDI CC %d", i); String128 name; UString(name, 128).fromAscii(t); parameters.addParameter(name, nullptr, 0, 0, ParameterInfo::kIsHidden, kCC + i); } // knobs and faders of a controller come in through these
+        controls::refresh(false);
         setMulticore(true);
         return kResultOk;
     }
@@ -83,8 +86,9 @@ public:
             const ParamID id = q->getParameterId();
             if (id < (ParamID)engine::NumParams) ins.synth.set((int)id, (float)v);
             else if (id == kBend) ins.synth.setBend((float)(v - .5) * 2);
-            else if (id == kWheel) ins.synth.setWheel((float)v);
+            else if (id == kWheel) { if (!knob(1, (float)v, d)) ins.synth.setWheel((float)v); } // some small keyboards send the wheel's number from a knob
             else if (id == kPedal) pedal(v >= .5);
+            else if (id >= kCC && id < kCC + 128) knob((int)(id - kCC), (float)v, d);
         }
         if (d.processContext && (d.processContext->state & ProcessContext::kTempoValid)) ins.synth.setTempo(d.processContext->tempo);
         const bool out = d.numOutputs > 0 && d.outputs[0].numChannels >= 2 && d.outputs[0].channelBuffers32 && d.numSamples > 0;
@@ -100,6 +104,7 @@ public:
             if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) noteOn(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId, e.noteOn.velocity, e.noteOn.tuning);
             else if (e.type == Event::kNoteOnEvent) noteOff(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId);
             else if (e.type == Event::kNoteExpressionValueEvent) express(e.noteExpressionValue);
+            else if (e.type == Event::kPolyPressureEvent) press(e.polyPressure.channel, e.polyPressure.pitch, e.polyPressure.noteId, e.polyPressure.pressure);
             else if (e.type == Event::kNoteOffEvent) noteOff(e.noteOff.channel, e.noteOff.pitch, e.noteOff.noteId);
         }
         until(d.numSamples);
@@ -126,7 +131,7 @@ public:
             case kPitchBend: id = kBend; return kResultTrue;
             case kCtrlModWheel: id = kWheel; return kResultTrue;
             case kCtrlSustainOnOff: id = kPedal; return kResultTrue;
-            default: return kResultFalse;
+            default: if (c < 0 || c > 127) return kResultFalse; id = kCC + c; return kResultTrue;
         }
     }
     // per-note pitch, brightness and pan (Cubase, Bitwig, MPE controllers)
@@ -191,6 +196,14 @@ private:
             ins.synth.setInput(i, n.now);
         }
     }
+    void press(int ch, int pitch, int id, float amount) { // key pressure opens the filter. FL Studio can send a note's Mod X this way
+        for (int i = 0; i < Synth::kVoices; ++i) { Note& n = notes[i]; if (n.channel != ch || n.pitch != pitch || !(id == -1 || n.id == -1 || n.id == id) || !ins.synth.active(i)) continue; n.now.modX = amount; ins.synth.setInput(i, n.now); }
+    }
+    bool knob(int cc, float v, ProcessData& d) { // true if the controller's layout has a use for this number
+        const int p = controls::moved(ins.synth, pickup, cc, v); const auto* l = controls::state().layout.load();
+        if (p >= 0 && d.outputParameterChanges) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); } // the host shows and records it
+        return l && l->at(cc) >= 0;
+    }
     void noteOff(int ch, int pitch, int id) {
         for (int i = 0; i < Synth::kVoices; ++i) {
             Note& n = notes[i]; if (!n.held || n.channel != ch || n.pitch != pitch || !(id == -1 || n.id == -1 || n.id == id)) continue;
@@ -203,7 +216,7 @@ private:
         if (!down) for (int i = 0; i < Synth::kVoices; ++i) if (notes[i].sustained) { notes[i].sustained = false; ins.synth.noteOff(i); }
     }
 
-    std::recursive_mutex m; engine::Instrument ins; Note notes[Synth::kVoices]; bool pedalDown = false;
+    std::recursive_mutex m; engine::Instrument ins; Note notes[Synth::kVoices]; bool pedalDown = false; engine::KnobPickup pickup;
 };
 
 #if SMTG_OS_WINDOWS

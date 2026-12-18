@@ -72,10 +72,10 @@ public:
             if (mx[f] <= 0) continue;
             switch (f) {
                 case FxDistort: distort(L, R, n, (int)v[DistType], v[DistDrive], v[DistTone], mx[f]); break;
-                case FxPhaser: phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], mx[f]); break;
+                case FxPhaser: phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], v[PhPan], mx[f]); break;
                 case FxChorus: chorus(L, R, n, (int)v[ChType], v[ChRate], v[ChDepth], mx[f]); break;
                 case FxDelay: delay(L, R, n, v, mx[f], bpm); break;
-                default: reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], v[RvLow], v[RvLowHz], mx[f]);
+                default: reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], v[RvAir], mx[f]);
             }
         }
         if (change || dip < 1) { // a new order takes over in a 5 ms dip, so it never clicks
@@ -153,7 +153,8 @@ private:
             if (c) dCount = count;
         }
     }
-    void phase(float* L, float* R, int n, float rate, float depth, float feed, float mix) {
+    void phase(float* L, float* R, int n, float rate, float depth, float feed, float pan, float mix) {
+        const float side[2] = {mix * (1 - std::max(0.f, pan)), mix * (1 + std::min(0.f, pan))}; // panned, the other side stays dry
         for (int i = 0; i < n; ++i) {
             phPos += rate / sr; if (phPos >= 1) phPos -= 1;
             if ((i & 7) == 0) for (int c = 0; c < 2; ++c) {
@@ -167,7 +168,7 @@ private:
                 float x = s + phFb[c] * feed * .85f;
                 for (float& z : apz[c]) { const float y = phA[c] * x + z; z = x - phA[c] * y; x = y; }
                 phFb[c] = fastTanh(x);
-                s += (x - s) * mix * .5f;
+                s += (x - s) * side[c] * .5f;
             }
         }
     }
@@ -255,8 +256,9 @@ private:
             L[i] += wl * m; R[i] += wr * m;
         }
     }
-    void reverb(float* L, float* R, int n, float size, float decay, float damp, float low, float lowHz, float mix) {
-        const bool shelf = std::fabs(low) > .01f; const float A = std::pow(10.f, low / 40), sg = std::tan(3.14159265f * lowHz / sr) / std::sqrt(A), sa = 1 / (1 + sg * (sg + 1.4142f)), m1 = 1.4142f * (A - 1), m2 = A * A - 1; // low shelf, on the reverb only
+    void reverb(float* L, float* R, int n, float size, float decay, float damp, float air, float mix) {
+        // Air: a low shelf on the reverb alone, down to -30 dB, its corner moving from 200 to 500 Hz
+        const bool shelf = air > .001f; const float A = std::pow(10.f, -.75f * air), sg = std::tan(3.14159265f * 200 * std::exp2(1.32f * air) / sr) / std::sqrt(A), sa = 1 / (1 + sg * (sg + 1.4142f)), m1 = 1.4142f * (A - 1), m2 = A * A - 1;
         const float sc = .4f + 1.2f * size, a = 1 - std::exp(-6.2832f * (14000 * std::exp2(-damp * 3.6f)) / sr);
         float len[8], g[8];
         for (int i = 0; i < 8; ++i) { len[i] = base[i] * sc; g[i] = std::pow(10.f, -3 * len[i] / (decay * sr)); }

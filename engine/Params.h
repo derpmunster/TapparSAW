@@ -31,7 +31,8 @@ enum Param {
     O1Voices, O1Shape, O1Stack, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, UPhase, UDrift, UFollow, // 1.2
     CPush, CMix, CLow, CHigh, CKnee, COut, C1Thr, C1Ratio, C1Att, C1Rel, C1Up, C1Gain, C2Thr, C2Ratio, C2Att, C2Rel, C2Up, C2Gain, C3Thr, C3Ratio, C3Att, C3Rel, C3Up, C3Gain,
     O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O1Sep, O2Sep, O3Sep, O1Pan, O2Pan, O3Pan, // 1.3
-    SeqKeys, SeqFit, DistTone, ChType, DlFree, DlRoute, DlFilter, DlCut, DlRes, RvLow, RvLowHz, // 1.4
+    SeqKeys, SeqFit, DistTone, ChType, DlFree, DlRoute, DlFilter, DlCut, DlRes, RvAir, MBody, MStrike, MGrain, PhPan, O1Inv, O2Inv, O3Inv,
+    FLfo, L2Wave, L2Sync, L2Rate, L2To, L2Amt, L2To2, L2Amt2, L3Wave, L3Sync, L3Rate, L3To, L3Amt, L3To2, L3Amt2, // 1.4
     NumParams
 };
 
@@ -52,12 +53,19 @@ inline const char* const kOctaves[] = {"-2", "-1", "0", "+1", "+2"};
 inline const char* const kFilters[] = {"Poly 24 LP", "Poly 12 LP", "Poly BP", "Poly 24 HP", "Ladder 24 LP", "Ladder 12 LP",
                                        "Grit LP", "Grit HP", "State LP", "State BP", "State Notch"};
 inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random"};
+// What LFO 2 and 3 can move. `depth` is how far 100 % goes, in knob travel, for those that are plain knobs.
+enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, kNumTargets };
+inline const char* const kTargetNames[] = {"Off", "Pitch", "Osc 2 pitch", "Osc 3 pitch", "Cutoff", "Resonance", "Filter drive", "Hi-pass", "Pulse width", "Detune", "Stack mix", "Osc 1 level", "Osc 2 level", "Osc 3 level", "Sub", "Noise", "Volume", "Pan", "Distort drive", "Phaser mix", "Chorus mix", "Delay mix", "Reverb mix", "Morph tone", "LFO 1 rate"};
+struct TargetKnobs { int param[3]; float depth; };
+inline constexpr TargetKnobs kTargets[kNumTargets] = {{{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{Reso, -1, -1}, .5f}, {{FDrive, -1, -1}, .5f}, {{HiPass, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{O1Detune, O2Detune, O3Detune}, .5f}, {{O1Mix, O2Mix, O3Mix}, .5f},
+    {{O1Level, -1, -1}, .5f}, {{O2Level, -1, -1}, .5f}, {{O3Level, -1, -1}, .5f}, {{SubLevel, -1, -1}, .5f}, {{NoiseLevel, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{DistDrive, -1, -1}, .5f}, {{PhMix, -1, -1}, .5f}, {{ChMix, -1, -1}, .5f}, {{DlMix, -1, -1}, .5f}, {{RvMix, -1, -1}, .5f}, {{MShift, -1, -1}, .5f}, {{LRate, -1, -1}, .5f}};
+inline const char* const kLfoNames[] = {"LFO 1", "LFO 2", "LFO 3"};
 inline const char* const kDist[] = {"Warm", "Hard", "Fold", "Tube", "Tape", "Diode", "Overdrive", "Fuzz", "Octave", "Zigzag", "Bitcrush", "Lo-fi"};
 inline const char* const kChorus[] = {"Wide", "June I", "June II", "June I+II", "Jove 4", "Solana", "Polyhex", "C-sharp 80", "Space D"}; // after classic synths, loosely
 inline const char* const kTimes[] = {"1/16", "1/8 T", "1/8", "1/8 D", "1/4 T", "1/4", "1/4 D", "1/2", "Free"};
 constexpr int kFreeTime = 8; // the delay runs on its own time in ms, not on the tempo
 inline const char* const kRoutes[] = {"Ping-pong", "Stereo", "Mono"};
-inline const char* const kEchoFilters[] = {"Soft", "Low-pass 12", "Low-pass 24", "High-pass 12", "High-pass 24", "Band-pass", "Notch"}; // Soft is the Tone knob, the others use Cutoff and Reso
+inline const char* const kEchoFilters[] = {"Soft", "LP 12", "LP 24", "HP 12", "HP 24", "Band", "Notch"}; // Soft is the Tone knob, the others use Cutoff and Reso
 
 inline const char* const kOffOn[] = {"Off", "On"};
 inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
@@ -128,7 +136,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Sequencer Length", "Length", Kind::Linear, 1, 16, 16, "", nullptr},
     {"Sequencer Gate", "Gate", Kind::Linear, 5, 100, 60, "%", nullptr},
     {"Sequencer Swing", "Swing", Kind::Linear, 0, 60, 0, "%", nullptr},
-    {"Envelope to Pitch", "To pitch", Kind::Linear, -24, 24, 0, "st", nullptr},
+    {"Envelope to Pitch", "Pitch env", Kind::Linear, -24, 24, 0, "st", nullptr},
     {"Morph Mode", "Mode", Kind::Choice, 0, 2, 0, "", kMorph},
     {"Morph Amount", "Amount", Kind::Percent, 0, 1, .6f, "%", nullptr},
     {"Morph Speed", "Speed", Kind::Log, .1f, 4, 1, "x", nullptr},
@@ -198,21 +206,42 @@ inline const ParamInfo kParams[NumParams] = {
     {"Sequencer Fit Chord", "Fit chord", Kind::Choice, 0, 1, 1, "", kOffOn},
     {"Distortion Tone", "Tone", Kind::Percent, 0, 1, 1, "%", nullptr},
     {"Chorus Type", "Type", Kind::Choice, 0, 8, 0, "", kChorus},
-    {"Delay Free Time", "Time", Kind::Log, 1, 4000, 375, "ms", nullptr},
+    {"Delay Free Time", "Free time", Kind::Log, 1, 4000, 375, "ms", nullptr},
     {"Delay Routing", "Routing", Kind::Choice, 0, 2, 0, "", kRoutes},
     {"Delay Filter", "Filter", Kind::Choice, 0, 6, 0, "", kEchoFilters},
     {"Delay Filter Cutoff", "Cutoff", Kind::Log, 20, 20000, 2000, "Hz", nullptr},
     {"Delay Filter Resonance", "Reso", Kind::Percent, 0, 1, .2f, "%", nullptr},
-    {"Reverb Low Shelf", "Low shelf", Kind::Linear, -24, 12, 0, "dB", nullptr},
-    {"Reverb Low Shelf Frequency", "Shelf Hz", Kind::Log, 40, 1200, 250, "Hz", nullptr},
+    {"Reverb Air", "Air", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Morph Body", "Body", Kind::Percent, 0, 1, .5f, "%", nullptr},
+    {"Morph Strike", "Strike", Kind::Percent, 0, 1, .5f, "%", nullptr},
+    {"Morph Grain", "Grain", Kind::Percent, 0, 1, .3f, "%", nullptr},
+    {"Phaser Pan", "Pan", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Osc 1 Invert", "Invert", Kind::Choice, 0, 1, 0, "", kOffOn},
+    {"Osc 2 Invert", "Invert", Kind::Choice, 0, 1, 0, "", kOffOn},
+    {"Osc 3 Invert", "Invert", Kind::Choice, 0, 1, 0, "", kOffOn},
+    {"Filter LFO", "LFO", Kind::Choice, 0, 2, 0, "", kLfoNames},
+    {"LFO 2 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kLfoWaves},
+    {"LFO 2 Sync", "Sync", Kind::Choice, 0, 10, 0, "", kSync},
+    {"LFO 2 Rate", "Rate", Kind::Log, .05f, 20, .5f, "Hz", nullptr},
+    {"LFO 2 Target A", "Target", Kind::Choice, 0, kNumTargets - 1, 0, "", kTargetNames},
+    {"LFO 2 Amount A", "Amount", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"LFO 2 Target B", "Target", Kind::Choice, 0, kNumTargets - 1, 0, "", kTargetNames},
+    {"LFO 2 Amount B", "Amount", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"LFO 3 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kLfoWaves},
+    {"LFO 3 Sync", "Sync", Kind::Choice, 0, 10, 0, "", kSync},
+    {"LFO 3 Rate", "Rate", Kind::Log, .05f, 20, 3, "Hz", nullptr},
+    {"LFO 3 Target A", "Target", Kind::Choice, 0, kNumTargets - 1, 0, "", kTargetNames},
+    {"LFO 3 Amount A", "Amount", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"LFO 3 Target B", "Target", Kind::Choice, 0, kNumTargets - 1, 0, "", kTargetNames},
+    {"LFO 3 Amount B", "Amount", Kind::Bipolar, -1, 1, 0, "%", nullptr},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
-struct OscParams { int wave, oct, semi, fine, pw, level, voices, detune, mix, width, shape, stack, sep, pan; };
+struct OscParams { int wave, oct, semi, fine, pw, level, voices, detune, mix, width, shape, stack, sep, pan, invert; };
 inline constexpr int kOscs = 3;
-inline constexpr OscParams kOsc[kOscs] = {{O1Wave, O1Oct, -1, -1, -1, O1Level, O1Voices, O1Detune, O1Mix, O1Width, O1Shape, O1Stack, O1Sep, O1Pan},
-                                          {O2Wave, O2Oct, O2Semi, O2Fine, O2PW, O2Level, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, O2Sep, O2Pan},
-                                          {O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O3Sep, O3Pan}};
+inline constexpr OscParams kOsc[kOscs] = {{O1Wave, O1Oct, -1, -1, -1, O1Level, O1Voices, O1Detune, O1Mix, O1Width, O1Shape, O1Stack, O1Sep, O1Pan, O1Inv},
+                                          {O2Wave, O2Oct, O2Semi, O2Fine, O2PW, O2Level, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, O2Sep, O2Pan, O2Inv},
+                                          {O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O3Sep, O3Pan, O3Inv}};
 inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices || p == O3Voices; } // whole numbers: they switch, never glide
 inline constexpr float kTimeA = 1.0504f, kTimeB = 10.9529f; // kTimeA * (e^kTimeB - 1) = 60 s, and 250 ms at the half
 inline float toReal(int p, float n) {

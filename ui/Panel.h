@@ -17,6 +17,7 @@ struct PanelHost {
     virtual void setMulticore(bool on) = 0;
     virtual void resized(int w, int h) = 0;
     virtual bool usesPitchWheel() const { return false; }
+    virtual bool insideFL() const { return false; }  // then FL Studio's own MIDI settings say which controller is in use
     virtual bool paramMenu(int, PanelWindow&, int, int) { return false; } // the host's own right-click menu
 };
 

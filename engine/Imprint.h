@@ -10,11 +10,9 @@
 
 namespace engine {
 
-constexpr int kBands = 24;
 constexpr float kFrameRate = 100;
 constexpr int kMaxFrames = 1200; // 12 s
 constexpr int kMaxSourceSeconds = 300; // how much of a long file is read
-inline float bandHz(int b) { return 90 * std::pow(11000.f / 90, b / (kBands - 1.f)); }
 
 struct Imprint {
     char name[40] = "";
@@ -22,6 +20,7 @@ struct Imprint {
     std::vector<uint8_t> level; // frames * kBands, 0 = -48 dB, 255 = +15.75 dB, 192 = unity
     std::shared_ptr<const BodyModel> body; // what rings in it
     static float gain(uint8_t v) { return v ? std::pow(10.f, (v - 192) * .25f / 20) : 0; }
+    static float octaves(uint8_t v) { return v ? (v - 192) * .25f / 6.0206f : -8; } // the same as a power of two
 };
 
 // Mono samples to imprint. Returns false when there is nothing usable in them.
@@ -62,7 +61,7 @@ inline bool analyse(const float* x, size_t n, double sr, const char* name, Impri
         const float norm = (float)(10 * std::log10(p / kBands + 1e-12)), shape = .45f * std::max(loud[t] - top, -60.f); // half the loudness contour survives
         for (int q = 0; q < kBands; ++q) out.level[t * kBands + q] = (uint8_t)std::clamp((int)std::lround((std::max(v[q] - norm, bandHz(q) < 260 ? -9.f : -34.f) + shape) * 4 + 192), 0, 255); // the floor keeps low end under high-pitched recordings
     }
-    out.body = std::make_shared<BodyModel>(analyseBody(x, n, sr)); return true;
+    auto made = std::make_shared<BodyModel>(analyseBody(x, n, sr)); calibrate(*made); out.body = made; return true;
 }
 
 // Minimal, defensive WAV reader: 8/16/24/32-bit and float, any channel count.
@@ -94,79 +93,95 @@ public:
     void set(const Imprint& i) {
         std::lock_guard<std::mutex> g(m); cur = i;
         int free = 0; for (int k = 0; k < 4; ++k) if (k != latest && k != hold) { free = k; break; }
-        auto& s = play[free]; s.body = i.body; s.frames = i.frames; s.gain.resize(i.level.size()); for (size_t k = 0; k < i.level.size(); ++k) s.gain[k] = Imprint::gain(i.level[k]);
+        auto& s = play[free]; s.body = i.body; s.frames = i.frames; s.lift.resize(i.level.size()); for (size_t k = 0; k < i.level.size(); ++k) s.lift[k] = Imprint::octaves(i.level[k]);
+        s.loud.resize((size_t)i.frames); for (int f = 0; f < i.frames; ++f) { double e = 0; for (int b = 0; b < kBands; ++b) e += std::exp2(2. * s.lift[(size_t)f * kBands + b]); s.loud[f] = (float)(.5 * std::log2(e / kBands + 1e-9)); }
         latest = free;
     }
     Imprint get() const { std::lock_guard<std::mutex> g(m); return cur; }
-    struct Play { int frames = 0; std::vector<float> gain; std::shared_ptr<const BodyModel> body; };
+    struct Play { int frames = 0; std::vector<float> lift, loud; std::shared_ptr<const BodyModel> body; }; // per frame: every band, and the whole, in octaves of gain
     const Play& use() { for (;;) { const int w = latest; hold = w; if (latest == w) return play[w]; } }
 private:
     mutable std::mutex m; Imprint cur; Play play[4]; std::atomic<int> latest{0}, hold{0};
 };
 
-// 24 band-pass pairs per side with the imprint's levels as gains, plus a little valve-style rounding.
+// Gives the synth the recording's tone colour: 24 bells in series whose heights follow the recording. Series bells keep
+// attacks intact and leave the sound untouched at zero. Neighbouring bells overlap, so their settings are first worked out
+// with a matrix that makes the sum land where it should, within a decibel or two. The loudness stays that of the synth,
+// except for the recording's own rise and fall.
 class MorphBank {
 public:
     enum Mode { Off, Stab, Loop };
     float position() const { return shownPos; } // 0..1 for the display
-    void prepare(double rate) { sr = (float)rate; shiftNow = 99; reset(); }
-    void reset() { std::memset(z, 0, sizeof z); std::memset(g, 0, sizeof g); amt = 0; }
+    void prepare(double rate) { if (sr != (float)rate || !ready) { sr = (float)rate; solve(); } shiftNow = 99; reset(); }
+    void reset() { std::memset(z, 0, sizeof z); std::memset(lift, 0, sizeof lift); std::memset(put, 0, sizeof put); amt = wet = 0; carry[0] = carry[1] = 0; eIn = eOut = 0; even = evenNow = 0; for (auto& e : ear) e[0] = e[1] = 0; }
     void trigger() { pos = 0; fresh = true; }
 
     // `grain` breaks the map into small pieces: every band reads its own spot near the playhead and keeps jumping to new ones.
-    void process(float* L, float* R, int n, const ImprintSlot::Play& p, int mode, float amount, float speed, float shift, float smoothMs, float grain = 0) {
-        const float want = mode == Off || p.frames < 2 ? 0 : amount;
-        amt += (want - amt) * (1 - std::exp(-n / (.02f * sr))); if (want == 0 && amt < 1e-4f) { amt = 0; return; }
+    void process(float* L, float* R, int n, const ImprintSlot::Play& p, int mode, float amount, float speed, float shift, float smoothMs, float grain) {
+        const bool on = mode != Off && p.frames >= 2 && amount > 0; const float want = on ? amount : 0;
+        if (!on && wet <= 0) { amt = 0; return; }
+        if (wet <= 0) { const double keep = pos; const float keepShift = shiftNow; reset(); pos = keep; shiftNow = keepShift; amt = want; }
+        amt += (want - amt) * (1 - std::exp(-n / (.02f * sr)));
         if (shift != shiftNow) { shiftNow = shift; tune(shift); }
-        // where we are in the recording
-        float target[kBands] = {};
-        if (p.frames >= 2 && mode != Off) {
-            const double last = p.frames - 1; double at = pos;
-            if (mode == Loop) { at = std::fmod(pos, 2 * last); if (at > last) at = 2 * last - at; } // there and back: never a seam
-            const int i = std::min((int)std::min(at, last), p.frames - 2); const float f = (float)std::min(1., at - i);
-            const float tail = mode == Stab && pos > last ? std::exp(-(float)(pos - last) / 12) : 1; // past the end, the colour falls away
-            if (grain <= 0) for (int b = 0; b < kBands; ++b) { const float* a = &p.gain[(size_t)i * kBands]; target[b] = (a[b] + (a[b + kBands] - a[b]) * f) * tail; }
+        // 1. where we are in the recording, and what it asks for
+        float target[kBands] = {}, contour = 0;
+        if (on) {
+            const double last = p.frames - 1; double at = pos; if (mode == Loop) { at = std::fmod(pos, 2 * last); if (at > last) at = 2 * last - at; } // there and back: never a seam
+            auto look = [&](double q, int b) { q = std::clamp(q, 0., last); const int j = std::min((int)q, p.frames - 2); const float* a = &p.lift[(size_t)j * kBands + b]; return a[0] + (a[kBands] - a[0]) * (float)(q - j); };
+            const double here = std::min(at, last); const int i = std::min((int)here, p.frames - 2); contour = p.loud[i] + (p.loud[i + 1] - p.loud[i]) * (float)(here - i);
+            if (mode == Stab && pos > last - 2) { const double back = std::min(last * .5, 30.); at = last - back * .5 + back * .5 * std::sin((pos - last) * .05); } // past the end its last colour lives on, quietly moving
+            contour = std::max(contour, -2.f);
+            if (grain <= 0) for (int b = 0; b < kBands; ++b) target[b] = look(at, b);
             else for (int b = 0; b < kBands; ++b) { // two overlapping grains per band
-                float sum = 0; for (Piece& g : piece[b]) {
-                    g.left -= (float)n / sr; if (g.left <= 0) { g.len = .025f + .05f * (.5f + .5f * roll()); g.left = &g == &piece[b][0] ? g.len : std::min(g.len, piece[b][0].left * .5f + g.len * .5f); g.away = grain * 14 * roll(); g.gain = std::exp2(grain * .9f * roll()); }
-                    const double q = std::clamp(at + (double)g.away, 0., last); const int j = std::min((int)q, p.frames - 2); const float* a = &p.gain[(size_t)j * kBands]; const float u = g.left / g.len; sum += (a[b] + (a[b + kBands] - a[b]) * (float)(q - j)) * g.gain * 4 * u * (1 - u); }
-                target[b] = sum * .75f * tail; }
-            shownPos = (float)(std::min(at, last) / last);
-            pos += (double)n / sr * kFrameRate * speed;
+                float sum = 0, all = 1e-6f; for (Piece& g : piece[b]) {
+                    g.left -= (float)n / sr; if (g.left <= 0) { g.len = .025f + .05f * (.5f + .5f * roll()); g.left = &g == &piece[b][0] ? g.len : std::min(g.len, piece[b][0].left * .5f + g.len * .5f); g.away = grain * 14 * roll(); g.lift = grain * .9f * roll(); }
+                    const float u = g.left / g.len, w = u * (1 - u); sum += (look(at + g.away, b) + g.lift) * w; all += w; }
+                target[b] = sum / all; }
+            shownPos = (float)(here / last); pos += (double)n / sr * kFrameRate * speed;
         }
+        // 2. the bells
         const float c = 1 - std::exp(-n / ((fresh ? 1.5f : .5f * smoothMs * (1 - .7f * grain)) * .001f * sr)); fresh = false;
-        float step[kBands], now[kBands]; for (int b = 0; b < kBands; ++b) { now[b] = g[b]; g[b] += (target[b] - g[b]) * c; step[b] = (g[b] - now[b]) / n; }
-        for (int ch = 0; ch < 2; ++ch) {
-            float* s = ch ? R : L; float (*q)[kBands] = z[ch]; alignas(16) float gg[kBands]; std::copy(now, now + kBands, gg);
-            for (int i = 0; i < n; ++i) {
-                const float x = s[i]; F4 sum(0.f); const F4 in(x), two(2.f);
-                for (int b = 0; b < kBands; b += 4) { // two band-pass stages in series, four bands at once
-                    const F4 A1 = F4::load(a1 + b), A2 = F4::load(a2 + b), A3 = F4::load(a3 + b), K = F4::load(k + b); F4 v = in;
-                    for (int st = 0; st < 4; st += 2) {
-                        const F4 s1 = F4::load(q[st] + b), s2 = F4::load(q[st + 1] + b), v3 = v - s2;
-                        const F4 v1 = A1 * s1 + A2 * v3, v2 = s2 + A2 * s1 + A3 * v3;
-                        (two * v1 - s1).store(q[st] + b); (two * v2 - s2).store(q[st + 1] + b); v = v1 * K;
-                    }
-                    const F4 G = F4::load(gg + b) + F4::load(step + b); G.store(gg + b);
-                    sum = sum + v * G * F4::load(sign + b);
-                }
-                alignas(16) float t[4]; sum.store(t); float y = (t[0] + t[1] + t[2] + t[3]) * 1.5f;
-                y = y > 0 ? y / (1 + .16f * y) : y / (1 - .10f * y); // soft and slightly uneven, like a warm summing stage
-                s[i] = x + (y - x) * amt;
-            }
+        for (int b = 0; b < kBands; ++b) lift[b] += (target[b] - lift[b]) * c;
+        alignas(16) float set[kBands] = {}; for (int q = 0; q < kBands; ++q) { const F4 v(lift[q] * amt); for (int b = 0; b < kBands; b += 4) (F4::load(set + b) + F4::load(mend[q] + b) * v).store(set + b); }
+        alignas(16) float step[4][kBands]; const float per = 1.f / n;
+        for (int b = 0; b < kBands; ++b) {
+            const float s = std::clamp(set[b], -6.f, 4.f), A = std::exp2(.5f * s), k = kWidth / A, a1 = 1 / (1 + g[b] * (g[b] + k)), a2 = g[b] * a1, to[4] = {a1, a2, g[b] * a2, k * (A * A - 1)};
+            if (wet <= 0 && put[0][b] == 0) for (int j = 0; j < 3; ++j) put[j][b] = to[j];
+            for (int j = 0; j < 4; ++j) step[j][b] = (to[j] - put[j][b]) * per;
         }
+        // 3. the sound. The upper twelve bells run beside the lower twelve, one sample behind.
+        const float toWet = (on ? 1.f : -1.f) / (.004f * sr), ec = 1 - std::exp(-1 / (.06f * sr)), evenStep = (even - evenNow) * per; constexpr int kHalf = kBands / 2;
+        for (int i = 0; i < n; ++i) {
+            F4 x = [&] { const float t[4] = {L[i], R[i], carry[0], carry[1]}; return F4::load(t); }(); const F4 two(2.f);
+            for (int b = 0; b < kHalf; ++b) {
+                auto pick = [&](int j) { float& lo = put[j][b]; float& hi = put[j][b + kHalf]; lo += step[j][b]; hi += step[j][b + kHalf]; const float t[4] = {lo, lo, hi, hi}; return F4::load(t); };
+                const F4 a1 = pick(0), a2 = pick(1), a3 = pick(2), m1 = pick(3), s1 = F4::load(z[0][b]), s2 = F4::load(z[1][b]), v3 = x - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+                (two * v1 - s1).store(z[0][b]); (two * v2 - s2).store(z[1][b]); x = x + m1 * v1;
+            }
+            alignas(16) float o[4]; x.store(o); const float in = .5f * (carry[2] + carry[3]), out = .5f * (o[2] + o[3]); eIn += (hear(0, in) - eIn) * ec; eOut += (hear(1, out) - eOut) * ec;
+            carry[0] = o[0]; carry[1] = o[1]; carry[2] = L[i]; carry[3] = R[i]; evenNow += evenStep; wet = std::clamp(wet + toWet, 0.f, 1.f); const float gain = evenGain(evenNow);
+            L[i] += (o[2] * gain - L[i]) * wet; R[i] += (o[3] * gain - R[i]) * wet;
+        }
+        // 4. as loud as it came in, give or take the recording's own contour
+        if (eIn > 1e-9f) { const float off = std::clamp(.5f * std::log2(eIn / std::max(eOut, eIn * 1e-5f)) + contour * amt, -3.f, 3.f); even += (off - even) * (1 - std::exp(-n / (.03f * sr))); }
     }
 
 private:
-    void tune(float shift) {
-        for (int b = 0; b < kBands; ++b) {
-            const float hz = std::min(bandHz(b) * std::exp2(shift / 12), .44f * sr), gv = std::tan(3.14159265f * hz / sr); k[b] = .30f; // Q about 3
-            a1[b] = 1 / (1 + gv * (gv + k[b])); a2[b] = gv * a1[b]; a3[b] = gv * a2[b]; sign[b] = b & 1 ? -1.f : 1.f; // alternating, so neighbours add instead of cancelling
-        }
+    static constexpr float kWidth = 1 / 3.f;
+    static float evenGain(float octaves) { return std::exp2(octaves); }
+    float hear(int k, float x) { float* e = ear[k]; e[0] += (x - e[0]) * .0075f; const float y = x - e[0]; e[1] += (y - e[1]) * .18f; const float q = y + .6f * (y - e[1]); return q * q; } // about how the ear weighs it
+    void tune(float shift) { for (int b = 0; b < kBands; ++b) g[b] = std::tan(3.14159265f * std::min(bandHz(b) * std::exp2(shift / 12), .44f * sr) / sr); }
+    // How much each bell adds at every other bell's place, turned around: which settings give the wanted heights.
+    void solve() {
+        tune(0); double m[kBands][2 * kBands] = {}; const double A2 = 4, A = 2, k = kWidth / A; // told at +12 dB
+        for (int r = 0; r < kBands; ++r) { m[r][kBands + r] = 1; for (int q = 0; q < kBands; ++q) { const double w = g[r] / g[q]; const std::complex<double> s(0, w), h = 1. + k * (A2 - 1) * s / (s * s + k * s + 1.); m[r][q] = std::log2(std::abs(h)) / 2; } }
+        for (int q = 0; q < kBands; ++q) { int best = q; for (int r = q; r < kBands; ++r) if (std::fabs(m[r][q]) > std::fabs(m[best][q])) best = r; if (best != q) for (int c = 0; c < 2 * kBands; ++c) std::swap(m[q][c], m[best][c]);
+            const double d = 1 / m[q][q]; for (int c = 0; c < 2 * kBands; ++c) m[q][c] *= d; for (int r = 0; r < kBands; ++r) if (r != q) { const double f = m[r][q]; if (f != 0) for (int c = 0; c < 2 * kBands; ++c) m[r][c] -= f * m[q][c]; } }
+        for (int q = 0; q < kBands; ++q) for (int b = 0; b < kBands; ++b) mend[q][b] = (float)m[b][kBands + q]; ready = true;
     }
-    struct Piece { float left = 0, len = .05f, away = 0, gain = 1; } piece[kBands][2]; uint32_t dice = 77; float roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return (int32_t)dice / 2147483648.f; }
-    float sr = 44100, amt = 0, shiftNow = 99; std::atomic<float> shownPos{0}; double pos = 0; bool fresh = false;
-    alignas(16) float a1[kBands], a2[kBands], a3[kBands], k[kBands], sign[kBands], z[2][4][kBands] = {}; float g[kBands] = {};
+    struct Piece { float left = 0, len = .05f, away = 0, lift = 0; } piece[kBands][2]; uint32_t dice = 77; float roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return (int32_t)dice / 2147483648.f; }
+    float sr = 44100, amt = 0, wet = 0, shiftNow = 99; std::atomic<float> shownPos{0}; double pos = 0; bool fresh = false, ready = false;
+    alignas(16) float mend[kBands][kBands] = {}, z[2][kBands / 2][4] = {}, put[4][kBands] = {}; float g[kBands] = {}, lift[kBands] = {}, carry[4] = {}, ear[2][2] = {}, eIn = 0, eOut = 0, even = 0, evenNow = 0;
 };
 
 struct BuiltIn { const char* name; int frames; const char* data; }; // one frame per 20 ms
@@ -189,7 +204,8 @@ inline std::shared_ptr<const BodyModel> bodyFromMap(const Imprint& im) {
     for (int k = 0; k < 24; ++k) { const float hz = 220.f * (k + 1), at = std::log(hz / 90) / std::log(11000.f / 90) * (kBands - 1); const int b = std::clamp((int)at, 0, kBands - 2); const double g = (mean[b] + (mean[b + 1] - mean[b]) * (at - b)) / ((k + 1.) * (k + 1.)); m->ratio[k] = (float)(k + 1); m->gain[k] = (float)std::sqrt(g); m->ring[k] = .34f / std::sqrt(k + 1.f); all += g; }
     if (all <= 0) return m;
     for (float& g : m->gain) g /= (float)std::sqrt(all);
-    m->modes = 24; m->held = 1; m->knock = .1f; m->breath = .1f; uint32_t s = 7; float z = 0; for (int i = 0; i < BodyModel::kNoise; ++i) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; z += ((int32_t)s / 2147483648.f - z) * .4f; m->noise[i] = BodyModel::pack(z * (i < BodyModel::kStrike ? 1 - (float)i / BodyModel::kStrike : 1)); }
+    m->ref = 220; m->modes = 24; m->held = 1; m->knock = .1f; m->breath = .1f; uint32_t s = 7; float z = 0; for (int i = 0; i < BodyModel::kNoise; ++i) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; z += ((int32_t)s / 2147483648.f - z) * .4f; m->noise[i] = BodyModel::pack(z * (i < BodyModel::kStrike ? 1 - (float)i / BodyModel::kStrike : 1)); }
+    for (int b = 0; b < kBands; ++b) m->tone[b] = (float)std::max(-60., 10 * std::log10(mean[b] / all + 1e-6) - 3 * std::log2(bandHz(b) / 220)); calibrate(*m);
     return m;
 }
 

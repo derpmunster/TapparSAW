@@ -2,6 +2,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <complex>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -29,9 +30,46 @@ struct Lanes { // eight channels side by side, read at eight different distances
     float at(int lane, int d) const { return b[(size_t)((w - d) & mask) * kN + lane]; }
 };
 
-enum Fx { FxDistort, FxPhaser, FxChorus, FxDelay, FxReverb, FxComp, kNumFx };
+// ---- equalizer: low cut, low shelf, two bells, high shelf, high cut. The window draws its curve with the same numbers.
+struct EqBand { // one state-variable stage; out = x * m0 + band * m1 + low * m2
+    float a1 = 1, a2 = 0, a3 = 0, m0 = 1, m1 = 0, m2 = 0, g = 0, k = 1;
+    enum Type { LowCut, LowShelf, Bell, HighShelf, HighCut };
+    static EqBand make(int type, float hz, float db, float q, float sr) {
+        EqBand b; const float A = std::pow(10.f, db / 40); b.g = std::tan(3.14159265f * std::min(hz, .49f * sr) / sr); b.k = 1 / q;
+        switch (type) {
+            case LowCut: b.m1 = -b.k; b.m2 = -1; break; case HighCut: b.m0 = 0; b.m2 = 1; break;
+            case Bell: b.k = 1 / (q * A); b.m1 = b.k * (A * A - 1); break;
+            case LowShelf: b.g /= std::sqrt(A); b.m1 = b.k * (A - 1); b.m2 = A * A - 1; break;
+            default: b.g *= std::sqrt(A); b.m0 = A * A; b.m1 = b.k * (1 - A) * A; b.m2 = 1 - A * A; }
+        b.a1 = 1 / (1 + b.g * (b.g + b.k)); b.a2 = b.g * b.a1; b.a3 = b.g * b.a2; return b;
+    }
+    float gainAt(float hz, float sr) const { // how much it lifts or cuts a steady tone
+        const std::complex<float> s(0, std::tan(3.14159265f * std::min(hz, .4999f * sr) / sr) / g), d = s * s + k * s + 1.f; return std::abs(m0 + m1 * s / d + m2 / d); }
+};
+constexpr int kEqBands = 8; // the cuts are two stages each, 24 dB per octave
+inline bool eqActive(const float* v) { return v[EOn] > .5f && (v[ELoCut] > 10.5f || v[EHiCut] < 19900 || std::fabs(v[ELoG]) > .02f || std::fabs(v[E1G]) > .02f || std::fabs(v[E2G]) > .02f || std::fabs(v[EHiG]) > .02f); }
+// Fills the stages in use and returns how many there are.
+inline int eqStages(const float* v, float sr, EqBand* b, int* id) {
+    int n = 0; auto add = [&](int slot, int type, float hz, float db, float q) { id[n] = slot; b[n++] = EqBand::make(type, hz, db, q, sr); };
+    if (v[ELoCut] > 10.5f) { add(0, EqBand::LowCut, v[ELoCut], 0, .5412f); add(1, EqBand::LowCut, v[ELoCut], 0, 1.3066f); }
+    if (std::fabs(v[ELoG]) > .02f) add(2, EqBand::LowShelf, v[ELoF], v[ELoG], .7071f);
+    if (std::fabs(v[E1G]) > .02f) add(3, EqBand::Bell, v[E1F], v[E1G], v[E1Q]);
+    if (std::fabs(v[E2G]) > .02f) add(4, EqBand::Bell, v[E2F], v[E2G], v[E2Q]);
+    if (std::fabs(v[EHiG]) > .02f) add(5, EqBand::HighShelf, v[EHiF], v[EHiG], .7071f);
+    if (v[EHiCut] < 19900) { add(6, EqBand::HighCut, v[EHiCut], 0, .5412f); add(7, EqBand::HighCut, v[EHiCut], 0, 1.3066f); }
+    return n;
+}
+
+enum Fx { FxDistort, FxPhaser, FxChorus, FxDelay, FxReverb, FxComp, FxEq, kNumFx };
 using FxOrder = std::array<uint8_t, kNumFx>;
-constexpr FxOrder kFxDefault = {FxDistort, FxPhaser, FxChorus, FxDelay, FxReverb, FxComp};
+constexpr FxOrder kFxDefault = {FxDistort, FxPhaser, FxChorus, FxDelay, FxReverb, FxEq, FxComp};
+constexpr int kNumFx13 = 6; // there was no equalizer up to 1.3
+// Completes an order in which some effects are missing: the equalizer goes before a compressor at the end, else last.
+inline FxOrder fillOrder(const uint8_t* some, int n) {
+    FxOrder o{}; int at = 0; unsigned seen = 0; for (int i = 0; i < n && at < kNumFx; ++i) if (some[i] < kNumFx && !(seen >> some[i] & 1)) { o[at++] = some[i]; seen |= 1u << some[i]; }
+    for (int f = 0; f < kNumFx; ++f) if (!(seen >> f & 1)) { int to = at; if (f == FxEq && at && o[at - 1] == FxComp) --to; for (int j = at; j > to; --j) o[j] = o[j - 1]; o[to] = (uint8_t)f; ++at; }
+    return o;
+}
 inline bool validOrder(const FxOrder& o) { unsigned seen = 0; for (uint8_t f : o) { if (f >= kNumFx || seen >> f & 1) return false; seen |= 1u << f; } return true; }
 inline uint32_t packOrder(const FxOrder& o) { uint32_t u = 0; for (int i = 0; i < kNumFx; ++i) u |= (uint32_t)o[i] << (4 * i); return u; }
 inline FxOrder unpackOrder(uint32_t u) { FxOrder o; for (int i = 0; i < kNumFx; ++i) o[i] = u >> (4 * i) & 15; return o; }
@@ -65,14 +103,15 @@ public:
         for (auto& c : echo) for (Echo& e : c) e = Echo();
         for (float& x : lp) x = 0;
         for (auto& q : rvShelf) q[0] = q[1] = 0;
-        rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; dlNow = -1; comp.reset();
+        for (auto& z : eqZ) z = {}; rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; dlNow = -1; comp.reset();
     }
 
     void process(float* L, float* R, int n, const Patch& p, double bpm) {
         const float* v = p.v;
         // mixes glide, so automation and preset changes do not click
         auto ease = [&](float& m, float target) { m += (target - m) * (1 - std::exp(-n / (.01f * sr))); if (m < 1e-4f && target == 0) m = 0; return m; };
-        static const int mixes[kNumFx] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; bool any = false; for (int f = 0; f < kNumFx; ++f) any |= ease(mx[f], v[mixes[f]]) > 0;
+        static const int mixes[kNumFx13] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; bool any = false; for (int f = 0; f < kNumFx13; ++f) any |= ease(mx[f], v[mixes[f]]) > 0;
+        any |= ease(mx[FxEq], eqActive(v) ? 1.f : 0.f) > 0; if (mx[FxEq] > .9999f) mx[FxEq] = 1;
         const uint32_t want = order; const bool change = want != packOrder(now); if (change && !any) settle();
         for (uint8_t f : now) {
             if (f == FxComp) { comp.process(L, R, n, v, v[CMix] > 0 || mx[f] > 0, mx[f]); continue; }
@@ -82,6 +121,7 @@ public:
                 case FxPhaser: phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], v[PhPan], mx[f]); break;
                 case FxChorus: chorus(L, R, n, (int)v[ChType], v[ChRate], v[ChDepth], mx[f]); break;
                 case FxDelay: delay(L, R, n, v, mx[f], bpm); break;
+                case FxEq: equalize(L, R, n, v, mx[f]); break;
                 default: reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], v[RvAir], mx[f]);
             }
         }
@@ -91,6 +131,18 @@ public:
     }
 
 private:
+    void equalize(float* L, float* R, int n, const float* v, float mix) {
+        EqBand b[kEqBands]; int id[kEqBands]; const int stages = eqStages(v, sr, b, id); unsigned used = 0; alignas(16) float x[4] = {};
+        for (int s = 0; s < stages; ++s) used |= 1u << id[s];
+        for (int s = 0; s < kEqBands; ++s) if (!(used >> s & 1)) eqZ[s] = {}; // a stage that went flat starts clean next time
+        for (int i = 0; i < n; ++i) {
+            x[0] = L[i]; x[1] = R[i]; F4 y = F4::load(x); const F4 two(2.f);
+            for (int s = 0; s < stages; ++s) { const EqBand& c = b[s]; EqState& z = eqZ[id[s]]; const F4 v3 = y - z.q, v1 = F4(c.a1) * z.p + F4(c.a2) * v3, v2 = z.q + F4(c.a2) * z.p + F4(c.a3) * v3; z.p = two * v1 - z.p; z.q = two * v2 - z.q; y = F4(c.m0) * y + F4(c.m1) * v1 + F4(c.m2) * v2; }
+            alignas(16) float o[4]; y.store(o); L[i] += (o[0] - L[i]) * mix; R[i] += (o[1] - R[i]) * mix;
+        }
+    }
+    struct EqState { F4 p{0.f}, q{0.f}; } eqZ[kEqBands];
+
     // ---- distortion. Every curve is applied through its antiderivative, which keeps aliasing down without oversampling.
     enum Dist { Warm, Hard, Fold, Tube, Tape, Diode, Over, Fuzz, Octave, Zigzag, Crush, LoFi };
     static double lncosh(double x) { const double a = std::fabs(x); return a + std::log1p(std::exp(-2 * a)) - .69314718056; }

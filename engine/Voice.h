@@ -37,6 +37,7 @@ struct Patch {               // real-unit values for the current control step
     Step seq[kSeqSteps];
     double bpm = 120;
     const BodyModel* body = nullptr; // what the Morph recording rings with
+    float punch = 0;                 // how much louder a note starts, for a few hundredths of a second
 };
 
 constexpr int kStep = 16;    // control rate, in samples
@@ -242,28 +243,31 @@ public:
             l[i] += m; r[i] += m;
         }
     }
-    void finish(Work& w, float* L, float* R, int n, const VoiceInput& in, const Patch& p) { // low cut, loudness, envelopes
+    // Low cut, loudness, envelopes. The synth goes to L and R, the body it plays in Morph to BL and BR. Returns whether there was one.
+    bool finish(Work& w, float* L, float* R, float* BL, float* BR, int n, const VoiceInput& in, const Patch& p) {
         const float* v = p.v;
         const float hp = p.hp, hpA = 1 / (1 + hp * (hp + 1.4142f)), k = 1.f / n;
         const float g0[2] = {cur.gainL * p.swell[0][0], cur.gainR * p.swell[1][0]}, g1[2] = {in.gainL * p.swell[0][1], in.gainR * p.swell[1][1]};
         const float vel0 = velNow; velNow += (seqVel - velNow) * .5f;
-        const bool hasBody = p.body && p.body->modes && v[MMode] > .5f && v[MBody] > 0; alignas(16) float drive[kStep], bodyL[kStep] = {}, bodyR[kStep] = {}; const float keep = hasBody ? std::cos(1.5707963f * v[MBody]) : 1;
+        // Morph goes from the synth to the instrument: the synth steps back as the body comes forward, at equal power
+        const float morph = v[MMode] > .5f ? v[MAmount] * v[MBody] : 0; const bool hasBody = p.body && p.body->modes && morph > 0; alignas(16) float drive[kStep]; if (strikeDue) snap = 1; const float s0 = snap * p.punch, s1 = (snap *= std::exp(-n / (.028f * (float)p.sr))) * p.punch, keep = hasBody ? std::cos(1.5707963f * morph) : 1;
         for (int i = 0; i < n; ++i) {
             float x = w.l[i], y = w.r[i];
             if (hp > 0) { x = lowCut(cut[0], x, hp, hpA); y = lowCut(cut[1], y, hp, hpA); }
             env.next(p.fa, p.fd, v[FSus], p.fr);
-            const float t = (i + 1) * k, a = amp.next(p.aa, p.ad, v[ASus], p.ar) * (vel0 + (velNow - vel0) * t);
-            if (hasBody) { drive[i] = .5f * (x + y) * a; w.l[i] = x * a * keep; w.r[i] = y * a * keep; continue; }
-            L[i] += x * a * (g0[0] + (g1[0] - g0[0]) * t);
-            R[i] += y * a * (g0[1] + (g1[1] - g0[1]) * t);
+            const float t = (i + 1) * k, a = amp.next(p.aa, p.ad, v[ASus], p.ar) * (vel0 + (velNow - vel0) * t) * (1 + s0 + (s1 - s0) * t);
+            drive[i] = .5f * (x + y) * a;
+            L[i] += x * a * keep * (g0[0] + (g1[0] - g0[0]) * t);
+            R[i] += y * a * keep * (g0[1] + (g1[1] - g0[1]) * t);
         }
-        if (hasBody) { // the note plays a body: its own sound drives it, and every attack strikes it
-            if (strikeDue) ring.strike(*p.body, std::clamp(in.velocity * velNow, .05f, 1.f), more, p.sr);
-            ring.process(*p.body, drive, bodyL, bodyR, n, noteHz, p.sr, std::sin(1.5707963f * v[MBody]), v[MStrike], v[MGrain], (float)amp.v * velNow, amp.stage == 2 ? std::max(.04f, v[ARel] * .0011f) : 99.f, more);
-            for (int i = 0; i < n; ++i) { const float t = (i + 1) * k; L[i] += (w.l[i] + bodyL[i]) * (g0[0] + (g1[0] - g0[0]) * t); R[i] += (w.r[i] + bodyR[i]) * (g0[1] + (g1[1] - g0[1]) * t); }
+        if (hasBody) { // the note plays a body: every attack strikes it, or its own sound drives it
+            alignas(16) float bodyL[kStep] = {}, bodyR[kStep] = {}; if (strikeDue) ring.strike(*p.body, std::clamp(in.velocity * velNow, .05f, 1.f), more, p.sr);
+            ring.process(*p.body, drive, bodyL, bodyR, n, noteHz, p.sr, std::sin(1.5707963f * morph), v[MStrike], v[MGrain], (float)amp.v * velNow, amp.stage == 2 ? std::max(.04f, v[ARel] * .0011f) : 99.f, v[MShift], more);
+            for (int i = 0; i < n; ++i) { const float t = (i + 1) * k; BL[i] += bodyL[i] * (g0[0] + (g1[0] - g0[0]) * t); BR[i] += bodyR[i] * (g0[1] + (g1[1] - g0[1]) * t); }
         }
         strikeDue = false; cur = in;
         if (released && amp.v < 3e-5f && !(hasBody && ring.ringing())) active = false;
+        return hasBody;
     }
 
 private:
@@ -439,7 +443,7 @@ private:
     bool first = true, released = false, sliding = false, seqPlaying = false;
     double seqPos = 0; long seqAt = -1; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
     HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met
-    Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0;
+    float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0;
     Adsr amp, env;
     Filter filter;
     VoiceInput cur;

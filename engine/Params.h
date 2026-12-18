@@ -32,7 +32,9 @@ enum Param {
     CPush, CMix, CLow, CHigh, CKnee, COut, C1Thr, C1Ratio, C1Att, C1Rel, C1Up, C1Gain, C2Thr, C2Ratio, C2Att, C2Rel, C2Up, C2Gain, C3Thr, C3Ratio, C3Att, C3Rel, C3Up, C3Gain,
     O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O1Sep, O2Sep, O3Sep, O1Pan, O2Pan, O3Pan, // 1.3
     SeqKeys, SeqFit, DistTone, ChType, DlFree, DlRoute, DlFilter, DlCut, DlRes, RvAir, MBody, MStrike, MGrain, PhPan, O1Inv, O2Inv, O3Inv,
-    FLfo, L2Wave, L2Sync, L2Rate, L2To, L2Amt, L2To2, L2Amt2, L3Wave, L3Sync, L3Rate, L3To, L3Amt, L3To2, L3Amt2, // 1.4
+    FLfo, L2Wave, L2Sync, L2Rate, L2To, L2Amt, L2To2, L2Amt2, L3Wave, L3Sync, L3Rate, L3To, L3Amt, L3To2, L3Amt2,
+    EOn, ELoCut, ELoF, ELoG, E1F, E1G, E1Q, E2F, E2G, E2Q, EHiF, EHiG, EHiCut,
+    XTone, XWeight, XAttack, XLength, XWidth, XMotion, XGrit, XSpace, // 1.4
     NumParams
 };
 
@@ -162,8 +164,8 @@ inline const ParamInfo kParams[NumParams] = {
     {"Unison Bass Focus", "Bass focus", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Comp Push", "Push", Kind::Linear, -12, 24, 0, "dB", nullptr},
     {"Comp Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
-    {"Comp Low Crossover", "Low split", Kind::Log, 40, 800, 120, "Hz", nullptr},
-    {"Comp High Crossover", "High split", Kind::Log, 800, 12000, 2500, "Hz", nullptr},
+    {"Comp Low Crossover", "Low split", Kind::Log, 20, 2000, 120, "Hz", nullptr},
+    {"Comp High Crossover", "High split", Kind::Log, 200, 18000, 2500, "Hz", nullptr},
     {"Comp Knee", "Knee", Kind::Linear, 0, 24, 6, "dB", nullptr},
     {"Comp Output", "Output", Kind::Linear, -24, 24, 0, "dB", nullptr},
     {"Comp Low Threshold", "Thresh", Kind::Linear, -60, 0, -18, "dB", nullptr},
@@ -234,6 +236,27 @@ inline const ParamInfo kParams[NumParams] = {
     {"LFO 3 Amount A", "Amount", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"LFO 3 Target B", "Target", Kind::Choice, 0, kNumTargets - 1, 0, "", kTargetNames},
     {"LFO 3 Amount B", "Amount", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"EQ", "EQ", Kind::Choice, 0, 1, 1, "", kOffOn},
+    {"EQ Low Cut", "Low cut", Kind::Log, 10, 1000, 10, "Hz", nullptr},
+    {"EQ Low Shelf", "Low", Kind::Log, 30, 1000, 150, "Hz", nullptr},
+    {"EQ Low Gain", "Gain", Kind::Linear, -18, 18, 0, "dB", nullptr},
+    {"EQ Bell 1", "Bell 1", Kind::Log, 30, 18000, 400, "Hz", nullptr},
+    {"EQ Bell 1 Gain", "Gain", Kind::Linear, -18, 18, 0, "dB", nullptr},
+    {"EQ Bell 1 Width", "Q", Kind::Log, .3f, 12, 1, "", nullptr},
+    {"EQ Bell 2", "Bell 2", Kind::Log, 30, 18000, 3000, "Hz", nullptr},
+    {"EQ Bell 2 Gain", "Gain", Kind::Linear, -18, 18, 0, "dB", nullptr},
+    {"EQ Bell 2 Width", "Q", Kind::Log, .3f, 12, 1, "", nullptr},
+    {"EQ High Shelf", "High", Kind::Log, 1000, 18000, 8000, "Hz", nullptr},
+    {"EQ High Gain", "Gain", Kind::Linear, -18, 18, 0, "dB", nullptr},
+    {"EQ High Cut", "High cut", Kind::Log, 500, 20000, 20000, "Hz", nullptr},
+    {"Shape Tone", "Tone", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Shape Weight", "Weight", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Shape Attack", "Attack", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Shape Length", "Length", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Shape Width", "Width", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Shape Motion", "Motion", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Shape Grit", "Grit", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Shape Space", "Space", Kind::Bipolar, -1, 1, 0, "%", nullptr},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
@@ -266,8 +289,9 @@ inline float toNorm(int p, float r) {
         default: return (r - i.lo) / (i.hi - i.lo);
     }
 }
-// Turns a value saved by 1.3 or older into today's. Envelope times ran from 1 or 2 ms to 10 s, there were three distortions and no free delay time.
+// Turns a value saved by 1.3 or older into today's. Envelope times ran from 1 or 2 ms to 10 s, the compressor's splits moved less, there were three distortions and no free delay time.
 inline float from13(int p, float n) {
+    if (p == CLow) return toNorm(p, 40 * std::pow(20.f, std::clamp(n, 0.f, 1.f))); if (p == CHigh) return toNorm(p, 800 * std::pow(15.f, std::clamp(n, 0.f, 1.f)));
     if (p == DistType || p == DlTime) return toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (p == DistType ? 2 : 7)));
     if (p < FAtt || p > ARel || kParams[p].kind != Kind::Time) return n;
     const float lo = p == FAtt || p == AAtt ? 1.f : 2.f; return toNorm(p, lo * std::pow(10000 / lo, std::clamp(n, 0.f, 1.f)));

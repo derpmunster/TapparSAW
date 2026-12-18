@@ -47,10 +47,10 @@ public:
     }
     void noteOnAt(int i, const VoiceInput& in) {
         if (asleep()) fx.settle();
-        const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]);
+        const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]); bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * norm[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
         if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); if (norm[LSync] > 0) lfoPos = 0; if (norm[L2Sync] > 0) lfoPos2[0] = 0; if (norm[L3Sync] > 0) lfoPos2[1] = 0; } // silent: jump straight to the new patch
         ++counter; target[i] = in;
-        int prev = -1; const float lock = norm[UPhase]; if (quiet) { for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; } fresh = true; }
+        int prev = -1; const float lock = bent ? shapeKnob(UPhase, norm[UPhase], shape, 0) : norm[UPhase].load(); if (quiet) { for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; } fresh = true; }
         if (mode) for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked && (prev < 0 || voices[k].age > voices[prev].age)) prev = k;
         if (prev >= 0 && !voices[prev].releasing() && chords()) { voices[i].wait(counter); lastPitch = in.pitchCents; return; } // joins the running pattern; settle() sorts out the rest
         if (norm[MMode] < .75f || quiet) bank.trigger(); // a loop keeps rolling under legato chords
@@ -162,22 +162,31 @@ private:
         const int lanes = workers.lanes();
         const bool parallel = lanes > 1 && jobs >= 4 && jobs * n >= 1024; // below that, waking helpers costs more than it saves
         const int used = parallel ? lanes : 1;
-        for (int l = 0; l < used; ++l) std::memset(mixBuf[l], 0, sizeof mixBuf[l]);
+        for (int l = 0; l < used; ++l) { std::memset(mixBuf[l], 0, sizeof(float) * kBlock * (bodies[l] ? 4 : 2)); bodies[l] = false; } // synth left and right, then the bodies
         auto job = [](void* c, int index, int lane) { static_cast<Synth*>(c)->pair(index * 2, lane); };
         const int pairs = (jobs + 1) / 2; if (parallel) workers.run(job, this, pairs); else for (int j = 0; j < pairs; ++j) pair(j * 2, 0);
         for (int i = 0; i < n; ++i) { L[i] = mixBuf[0][0][i]; R[i] = mixBuf[0][1][i]; }
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
+        bool body = false; for (int l = 0; l < used; ++l) body |= bodies[l];
         // 3. effects and volume
         for (int s = 0; s < count; ++s) {
             const int pos = s * kStep, m = std::min(kStep, n - pos); const float* v = steps[s].v;
             if (struck[s].load(std::memory_order_relaxed) && (int)v[MMode] == MorphBank::Stab) bank.trigger();
             bank.process(L + pos, R + pos, m, map, (int)v[MMode], v[MAmount], v[MSpeed], v[MShift], v[MSmooth], v[MGrain]);
+            if (body) for (int l = 0; l < used; ++l) if (bodies[l]) for (int i = pos; i < pos + m; ++i) { L[i] += mixBuf[l][2][i]; R[i] += mixBuf[l][3][i]; }
             fx.process(L + pos, R + pos, m, steps[s], bpm);
             const float vol = steps[s].v[Volume], g = vol <= -35.9f ? 0 : .6f * std::pow(10.f, vol / 20);
             for (int i = 0; i < m; ++i) { const float a = gain + (g - gain) * (i + 1) / m; L[pos + i] *= a; R[pos + i] *= a; }
             gain = g;
         }
-        // 4. lows in the middle: the stereo difference loses everything under 120 Hz
+        // 4. the shape knobs' share in the finished sound: a tilt around 1 kHz, the lowest octaves, and the sides
+        const float goal[4] = {std::exp2(-.25f * shape[0]), std::exp2(.9f * shape[0]), std::exp2(.8f * shape[1]) - 1, shape[4] > 0 ? 1 + .35f * shape[4] : 1 + shape[4]};
+        if (bent || std::fabs(lean[0] - 1) + std::fabs(lean[1] - 1) + std::fabs(lean[2]) + std::fabs(lean[3] - 1) > 1e-4f) {
+            const float mid2 = 1 - std::exp(-6.2832f * 1000 / (float)patch.sr), low2 = 1 - std::exp(-6.2832f * 130 / (float)patch.sr), ease = std::min(1.f, n / (.02f * (float)patch.sr)); float add[4]; for (int k = 0; k < 4; ++k) add[k] = (goal[k] - lean[k]) * ease / n;
+            for (int i = 0; i < n; ++i) { for (int k = 0; k < 4; ++k) lean[k] += add[k]; for (int c = 0; c < 2; ++c) { float& x = c ? R[i] : L[i]; float* z = tilt[c]; z[0] += (x - z[0]) * mid2; z[1] += (x - z[1]) * low2; x = z[0] * lean[0] + (x - z[0]) * lean[1] + z[1] * lean[2]; }
+                const float m = .5f * (L[i] + R[i]), s = .5f * (L[i] - R[i]) * lean[3]; L[i] = m + s; R[i] = m - s; }
+        } else { lean[0] = lean[1] = lean[3] = 1; lean[2] = 0; }
+        // 5. lows in the middle: the stereo difference loses everything under 120 Hz
         const float want = steps[count - 1].v[BassMono], hp = 1 - std::exp(-6.2832f * 120 / (float)patch.sr), dcK = 6.2832f * 3 / (float)patch.sr, back = std::exp(-1 / (.12f * (float)patch.sr)); float pk[2] = {0, 0}, loud = 0;
         for (int i = 0; i < n; ++i) {
             lowAmt += (want - lowAmt) * .002f;
@@ -207,7 +216,7 @@ private:
             }
             Voice& v0 = voices[list[first + on[0]]]; Voice* v1 = k > 1 ? &voices[list[first + on[1]]] : nullptr;
             Voice::filterNotes(v0, w[0], v1, v1 ? &w[1] : nullptr, m);
-            for (int j = 0; j < k; ++j) voices[list[first + on[j]]].finish(w[j], mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, m, now[on[j]], steps[s]);
+            for (int j = 0; j < k; ++j) bodies[lane] |= voices[list[first + on[j]]].finish(w[j], mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, mixBuf[lane][2] + pos, mixBuf[lane][3] + pos, m, now[on[j]], steps[s]);
         }
         for (int q = 0; q < count; ++q) from[list[first + q]] = now[q];
     }
@@ -239,17 +248,23 @@ private:
                 }
             }
         }
-        for (int i = 0; i < used; ++i) { const int q = which[i]; patch.v[q] = toReal(q, std::clamp(smooth[q] + sum[i], 0.f, 1.f)); cached[q] = -1; if (stacked(q)) fresh = true; if (q == HiPass) shaped = false; }
+        for (int i = 0; i < used; ++i) { const int q = which[i]; patch.v[q] = toReal(q, std::clamp(knob[q] + sum[i], 0.f, 1.f)); cached[q] = -1; if (stacked(q)) fresh = true; if (q == HiPass) shaped = false; }
+        if (const float m = shape[5]; m > 0) { // Motion: two slow tides that never line up
+            tide[0] += .11 * n / patch.sr; tide[1] += .27 * n / patch.sr; for (double& t : tide) t -= std::floor(t); const float x = std::sin(6.2831853f * (float)tide[0]), y = std::sin(6.2831853f * (float)tide[1]);
+            patch.modOct += 1.1f * m * (.65f * x + .35f * y); patch.modPw += .12f * m * y; pan += .28f * m * (.4f * x - .6f * y); }
         const float loud = std::max(0.f, 1 + .5f * vol); pan = std::clamp(pan, -1.f, 1.f);
         patch.swell[0][0] = patch.swell[0][1]; patch.swell[1][0] = patch.swell[1][1]; patch.swell[0][1] = loud * (1 - std::max(0.f, pan)); patch.swell[1][1] = loud * (1 + std::min(0.f, pan));
     }
     void control(int n) {
         const float a = 1 - std::exp(-n / (.006f * (float)patch.sr));
+        bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * smooth[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
         for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
             const float t = norm[i];
             if (kParams[i].kind == Kind::Choice || isCount(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (t - smooth[i]) * a; if (std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
-            if (smooth[i] != cached[i]) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = smooth[i]; patch.v[i] = toReal(i, smooth[i]); }
+            const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType]) : smooth[i];
+            if (e != cached[i]) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); }
         }
+        patch.punch = std::max(0.f, shape[2]) * .75f;
         for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);
         modulate(n);
         if (!shaped) {
@@ -270,6 +285,45 @@ private:
         patch.vibratoCents += (wheel * 50 - patch.vibratoCents) * a;
     }
 
+    // The eight shape knobs each turn a group of settings together: s is a knob's own position, m the shapes from -1 to 1.
+    // Every move ends where things still sound good, and in the middle nothing changes.
+    static float shapeKnob(int i, float s, const float* m, int filter) {
+        const float tone = m[0], weight = m[1], attack = m[2], length = m[3], width = m[4], motion = m[5], grit = m[6], space = m[7];
+        auto up = [&](float to, float by) { return by > 0 && s < to ? s + (to - s) * by : s; }; // towards a place above, never down
+        auto off = [&](float by) { return by < 0 ? s * (1 + by) : s; };                        // towards zero
+        auto still = [&](float by) { return by < 0 ? .5f + (s - .5f) * (1 + by) : s; };        // the same for knobs that are off in the middle
+        switch (i) {
+            case Cutoff: return filter == 3 || filter == 7 ? s : std::clamp(s + tone * (filter == 2 || filter >= 9 ? .08f : tone < 0 ? .2f : .13f), .1f, 1.f);
+            case SubLevel: return weight > 0 ? up(.45f, weight * .7f) : off(weight);
+            case HiPass: return weight > 0 ? s * (1 - .8f * weight) : up(.654f, -weight); // 320 Hz
+            case AAtt: case FAtt: return attack > 0 ? s * (1 - attack) : up(.513f, -attack); // 290 ms
+            case UPhase: return attack > 0 ? s + (1 - s) * .8f * attack : s;
+            case FEnv: return attack > 0 && s >= .5f ? std::min(1.f, s + .05f * attack) : s;
+            case MStrike: return attack > 0 ? s + (1 - s) * .5f * attack : s * (1 + .7f * attack);
+            case ADec: return length > 0 ? std::min(1.f, s + .12f * length) : s * (1 + .33f * length);
+            case FDec: return length > 0 ? std::min(1.f, s + .1f * length) : s * (1 + .28f * length);
+            case ARel: case FRel: return length > 0 ? std::max(s, std::min(.82f, s + .16f * length)) : s * (1 + .42f * length);
+            case ASus: return length > 0 ? s + (1 - s) * .5f * length : s * (1 + .9f * length);
+            case SeqGate: return length > 0 ? s + (1 - s) * length : s * (1 + .6f * length);
+            case RvDecay: return std::clamp(s + (length > 0 ? .1f : .22f) * length + (space > 0 ? .06f * space : 0), 0.f, 1.f);
+            case O1Width: case O2Width: case O3Width: return width > 0 ? s + (1 - s) * width : off(width);
+            case O1Sep: case O2Sep: case O3Sep: return width > 0 ? up(.7f, width * .7f) : off(width);
+            case LFilter: case LPitch: case LPwm: return motion > 0 ? std::min(1.f, s * (1 + .5f * motion)) : off(motion);
+            case UDrift: return motion > 0 ? up(.6f, motion) : off(motion);
+            case Drift: case PhMix: return off(motion);
+            case L2Amt: case L2Amt2: case L3Amt: case L3Amt2: return still(motion);
+            case ChMix: return motion > 0 ? up(.35f, motion * .7f) : space < 0 ? s * (1 + .4f * space) : s;
+            case DistMix: return grit > 0 ? up(.8f, grit) : off(grit);
+            case DistDrive: return grit > 0 ? s + (1 - s) * .25f * grit : s * (1 + .4f * grit);
+            case FDrive: return grit > 0 ? s + (1 - s) * .35f * grit : off(grit);
+            case NoiseLevel: return off(grit);
+            case RvMix: return space > 0 ? up(.5f, space) : off(space);
+            case DlMix: return space > 0 ? up(.26f, space * .7f) : off(space);
+            case RvAir: return space > 0 ? up(.7f, space) : s;
+            default: return s;
+        }
+    }
+
     static bool stacked(int i) { for (auto& q : kOsc) if (i == q.mix || i == q.width || i == q.level || i == q.voices || i == q.shape || i == q.stack || i == q.pan) return true; return false; }
     // Places the unison stacks. Only runs when one of their settings moves, and notes share the result.
     void restack(int o, float a, int n) {
@@ -287,11 +341,12 @@ private:
     Stack pool[kOscs][kSteps + 1], scratch; int at[kOscs] = {}, keys[kOscs] = {}; float blend[kOscs] = {}; bool fresh = true, shaped = false;
     std::atomic<uint32_t> seq[kSeqSteps];
     std::atomic<float> norm[NumParams];
-    float smooth[NumParams] = {}, cached[NumParams];
+    static constexpr int kShapes = XSpace - XTone + 1; float shape[kShapes] = {}; bool bent = false; double tide[2] = {.2, .6}; float tilt[2][2] = {}, lean[4] = {1, 1, 0, 1}; // the shape knobs, and what they do to the finished sound: lows, highs, weight, sides
+    float smooth[NumParams] = {}, knob[NumParams] = {}, cached[NumParams];
     Patch patch{};
     Voice voices[kVoices];
     Patch steps[kSteps];
-    alignas(64) float mixBuf[Workers::kMax + 1][2][kBlock];
+    alignas(64) float mixBuf[Workers::kMax + 1][4][kBlock] = {}; bool bodies[Workers::kMax + 1] = {};
     int list[kVoices] = {}, jobs = 0, blockN = 0, blockRemaining = 0;
     bool multicore = false;
     struct alignas(64) Input : VoiceInput { Input& operator=(const VoiceInput& v) { VoiceInput::operator=(v); return *this; } };

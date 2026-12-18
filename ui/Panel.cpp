@@ -152,6 +152,7 @@ private:
     int buttonAt(float x, float y) const { for (int b = 0; b < BCount; ++b) if (visible(b) && btn[b].has(x, y)) return b; return -1; }
     int ctlAt(float x, float y) const { const int view = editing >= 0 && ed.has(x, y) ? editing : VMain; for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == view && ctls[i].b.has(x, y)) return (int)i; return -1; }
 
+    void reorder() { if (ins.synth.fxOrder() != shownOrder) relayout(); } // at once, so the next click lands where it looks
     void relayout() { layout(); back.reset(); hover = -1; dirty(); }
     bool changed() {
         bool c = false; if (drag < 0 && ins.synth.fxOrder() != shownOrder) { relayout(); c = true; }
@@ -257,7 +258,7 @@ private:
         ins.loadPresetExtras(i);
         // through the host, so automation recording and undo see it
         applyPreset(i, [&](int p, float v) { if (v != ins.synth.get(p)) bare(p, v); });
-        host.stateChanged(); dirty();
+        reorder(); host.stateChanged(); dirty();
     }
     int presetIndex() const { for (int i = 0; i < kNumPresets; ++i) if (!std::strcmp(ins.name, kPresets[i].name)) return i; return 0; }
     void presetMenu() { // category > sounds, then sequences
@@ -291,7 +292,7 @@ private:
         float was[NumParams]; for (int i = 0; i < NumParams; ++i) was[i] = ins.synth.get(i);
         if (!ins.load(d.data(), d.size())) return false;
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != was[i]) bare(i, v); } // tell the host
-        host.stateChanged(); dirty(); return true;
+        reorder(); host.stateChanged(); dirty(); return true;
     }
     static std::string presetFolder() { std::error_code e; const fs::path d = fs::u8path(platform::documents()) / "TapparSAW" / "Presets"; fs::create_directories(d, e); return d.u8string(); }
     static std::vector<std::string> ownPresets() {
@@ -339,7 +340,7 @@ private:
         else if (r >= 10 && r < 10 + kNumSkins) { gSkin = r - 10; platform::remember("Skin", gSkin); }
         else if (r == 1) { host.setMulticore(!ins.synth.isMulticore()); host.stateChanged(); }
         else if (r == 2) { hints = !hints; platform::remember("Hints", hints); }
-        else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); host.stateChanged(); }
+        else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 3) platform::reveal(presetFolder());
         else if (r == 4) win->message(L"TapparSAW 1.3\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios.");
         changed(); dirty();

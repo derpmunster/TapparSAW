@@ -20,14 +20,25 @@ static const wchar_t* kClass = L"TapparSAWPanel";
 static std::wstring w16(const std::string& s) { std::wstring r(s.size() + 1, 0); const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, &r[0], (int)r.size()); r.resize(n > 0 ? n - 1 : 0); return r; }
 static std::string u8(const std::wstring& s) { std::string r(s.size() * 3 + 1, 0); const int n = WideCharToMultiByte(CP_UTF8, 0, s.c_str(), -1, &r[0], (int)r.size(), nullptr, nullptr); r.resize(n > 0 ? n - 1 : 0); return r; }
 
+// GDI+ stays up once a window has been opened. Shutting it down with the window frees objects that
+// gdiplus.h caches for the whole process, and the next window then crashes on them.
+static void startGdiplus() {
+    static const bool once = [] {
+        ULONG_PTR token; Gdiplus::GdiplusStartupInput in; Gdiplus::GdiplusStartup(&token, &in, nullptr);
+        HMODULE keep; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"gdiplus.dll", &keep); // its thread must outlive us
+        return true;
+    }();
+    (void)once;
+}
+
 class WinPanel : public PanelWindow {
 public:
     WinPanel(HWND parent, int w, int h, PanelEvents& e) : ev(e) {
-        Gdiplus::GdiplusStartupInput in; Gdiplus::GdiplusStartup(&gdi, &in, nullptr);
+        startGdiplus();
         hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, kClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, w, h, parent, nullptr, gInst, this);
         SetTimer(hwnd, 1, 33, nullptr);
     }
-    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); canvas.reset(); Gdiplus::GdiplusShutdown(gdi); }
+    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); }
     void* native() const override { return hwnd; }
     void redraw() override { InvalidateRect(hwnd, nullptr, FALSE); }
     void capture(bool on) override { if (on) SetCapture(hwnd); else if (GetCapture() == hwnd) ReleaseCapture(); }
@@ -102,7 +113,7 @@ private:
         if (m == WM_NCDESTROY) RemovePropW(w, L"old");
         return CallWindowProcW(old, w, m, wp, lp);
     }
-    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr; HFONT font = nullptr; ULONG_PTR gdi = 0; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas;
+    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr; HFONT font = nullptr; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas;
 };
 std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<WinPanel>((HWND)parent, w, h, e); }
 

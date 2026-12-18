@@ -55,7 +55,9 @@ static double level(double hz, size_t from, size_t n) { double re = 0, im = 0; f
 static double band(double hz, size_t from, size_t n) { double e = 0; for (double c = -18; c <= 18; c += 3) { double l = level(hz * exp2(c / 1200), from, n); e += l * l; } return sqrt(e); }
 static TVoiceParams P[3]; static int bad = 0;
 static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
-static void on(int i, float cents) { P[i] = {}; P[i].InitLevels = {0, .8f, cents, 0, 0}; P[i].FinalLevels = P[i].InitLevels; handles[i] = plug->TriggerVoice(&P[i], i); }
+// cents is a note number x 100; FL hands plugins the distance from C5 (note 60)
+static const float kC5 = 6000;
+static void on(int i, float cents) { cents -= kC5; P[i] = {}; P[i].InitLevels = {0, .8f, cents, 0, 0}; P[i].FinalLevels = P[i].InitLevels; handles[i] = plug->TriggerVoice(&P[i], i); }
 
 static void click(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, p); SendMessageA(w, WM_LBUTTONUP, 0, p); }
 static void dragTo(HWND w, std::vector<POINT> p) { SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p[0].x, p[0].y)); for (auto& q : p) SendMessageA(w, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(q.x, q.y)); SendMessageA(w, WM_LBUTTONUP, 0, MAKELPARAM(p.back().x, p.back().y)); }
@@ -79,11 +81,11 @@ int main(int argc, char** argv) {
     plug->Dispatcher(FPD_SetSampleRate, 0, 48000); float bpm = 120; int tv; memcpy(&tv, &bpm, 4); plug->ProcessEvent(FPE_Tempo, tv, 0);
     setp("Osc 1 Detune", 0); setp("Osc 1 Mix", 0); setp("Drift", 0); setp("Filter Cutoff", 1); setp("Filter Envelope", .5f);
     on(0, 6900); render(100); double a = level(440, 8000, 16384); printf("      440 Hz %.3f, next semitone %.4f\n", a, level(466.2, 8000, 16384)); check(a > .02 && a > 20 * level(466.2, 8000, 16384), "A4 plays at 440 Hz");
-    render(100, [](int i) { P[0].FinalLevels.Pitch = 6900 + 1200.f * std::min(1.f, i / 50.f); }); size_t end = out.size();
+    render(100, [](int i) { P[0].FinalLevels.Pitch = 900 + 1200.f * std::min(1.f, i / 50.f); }); size_t end = out.size();
     check(level(880, end - 8192, 8192) > 20 * level(440, end - 8192, 8192), "FL slide lands an octave up");
     setp("Filter Cutoff", .5f); render(60); double dark = level(2640, out.size() - 8192, 8192); render(60, [](int) { P[0].FinalLevels.FCut = .8f; }); check(level(2640, out.size() - 8192, 8192) > 3 * dark, "Mod X opens the filter");
     plug->Voice_Release(handles[0]); render(300); check(kills == 1, "a released note is handed back to FL");
-    for (int k = 0; k < 120; ++k) { static TVoiceParams q[120]; q[k] = {}; q[k].FinalLevels = {0, .2f, 4800.f + 40 * k, 0, 0}; extra[k] = plug->TriggerVoice(&q[k], 1000 + k); if (extra[k] < 0) { check(false, "voice refused"); break; } if (k % 8 == 0) render(1); }
+    for (int k = 0; k < 120; ++k) { static TVoiceParams q[120]; q[k] = {}; q[k].FinalLevels = {0, .2f, -1200.f + 40 * k, 0, 0}; extra[k] = plug->TriggerVoice(&q[k], 1000 + k); if (extra[k] < 0) { check(false, "voice refused"); break; } if (k % 8 == 0) render(1); }
     render(20); check(kills >= 1 + 120 - 48, "120 notes at once: oldest are replaced"); for (int k = 0; k < 120; ++k) if (extra[k] > 0) plug->Voice_Release(extra[k]); render(400);
 
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
@@ -114,7 +116,14 @@ int main(int argc, char** argv) {
     }
     IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); plug->SaveRestoreState(s, TRUE); std::vector<int> was; for (int i = 0; i < plug->Info->NumParams; ++i) was.push_back(getp(i));
     TFruityPlug* second = make(&h, 43); s->Seek({}, STREAM_SEEK_SET, nullptr); second->SaveRestoreState(s, FALSE); bool same = true; for (int i = 0; i < plug->Info->NumParams; ++i) same &= second->ProcessParam(i, 0, REC_GetValue) == was[i]; check(same, "project save and reload keeps every setting"); s->Release(); second->DestroyObject();
-    plug->Dispatcher(FPD_ShowEditor, 0, 0); check(!plug->EditorHandle && !IsWindow(e), "window closes"); for (int i = 0; i < 30; ++i) { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(5); plug->Dispatcher(FPD_ShowEditor, 0, 0); } check(true, "window survives 30 reopenings");
+    plug->Dispatcher(FPD_ShowEditor, 0, 0); check(!plug->EditorHandle && !IsWindow(e), "window closes"); 
+    for (int i = 0; i < 30; ++i) { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(5); RedrawWindow(plug->EditorHandle, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); plug->Dispatcher(FPD_ShowEditor, 0, 0); } check(true, "window survives 30 reopenings");
+    { // two channels: closing one window, or removing its channel, must not disturb the other
+        TFruityPlug* other = make(&h, 44);
+        for (int i = 0; i < 10; ++i) { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); other->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); (i & 1 ? plug : other)->Dispatcher(FPD_ShowEditor, 0, 0); auto* left = i & 1 ? other : plug; RedrawWindow(left->EditorHandle, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); left->Dispatcher(FPD_ShowEditor, 0, 0); }
+        other->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); other->DestroyObject(); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); RedrawWindow(plug->EditorHandle, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); plug->Dispatcher(FPD_ShowEditor, 0, 0); check(true, "two channels open and close their windows independently");
+    }
+    
     bool fin = true; float pk = 0; for (float x : out) { fin &= std::isfinite(x); pk = std::max(pk, std::fabs(x)); } check(fin && pk <= 2.01f, "output stays finite and limited");
     plug->DestroyObject(); check(locks == 0, "shared mix lock always released"); FreeLibrary(dll); printf("%d failed\n", bad); return bad;
 }

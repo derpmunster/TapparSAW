@@ -16,6 +16,7 @@
 
 using namespace engine;
 static const int kScale = 65536; // same as FromMIDI_Max, so controller values need no conversion
+static const float kC5 = 6000; // FL sends pitch relative to C5 (MIDI note 60), not as a note number
 // The SDK packs this struct to 4 bytes, so its pointers are unaligned and Apple's linker
 // refuses to build it as constant data. Filling it in at run time keeps the layout FL expects.
 static TFruityPlugInfo gInfo;
@@ -23,6 +24,9 @@ static TFruityPlugInfo* plugInfo() {
     gInfo.SDKVersion = CurrentSDKVersion;
     gInfo.LongName = gInfo.ShortName = (char*)"TapparSAW";
     gInfo.Flags = FPF_Type_FullGen;
+#ifdef __APPLE__
+    gInfo.Flags |= 1 << 27; // FPF_MacNeedsNSView: newer than the public SDK header we build with
+#endif
     gInfo.NumParams = NumParams;
     return &gInfo;
 }
@@ -148,7 +152,7 @@ private:
     int freeSlot() const { for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params) return i; return -1; }
     bool valid(TVoiceHandle h) const { return h >= 1 && h <= Synth::kVoices && v[h - 1].params; }
     int toInt(int p) const { return (int)std::lround(ins.synth.get(p) * kScale); }
-    VoiceInput input(const TLevelParams& f, float velocity) { VoiceInput i; i.velocity = velocity; i.pitchCents = f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }
+    VoiceInput input(const TLevelParams& f, float velocity) { VoiceInput i; i.velocity = velocity; i.pitchCents = kC5 + f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }
     void hint(int p) { char val[48], s[128]; formatValue(p, ins.synth.get(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", kParams[p].id, val); fl->OnHint(HostTag, s); }
     void openEditor(void* parent) { if (panel) closeEditor(); panel = Panel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }

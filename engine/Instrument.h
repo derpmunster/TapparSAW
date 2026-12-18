@@ -1,0 +1,68 @@
+// The synth plus everything a project needs to save: settings, drawn waves, preset name.
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+#include "Presets.h"
+#include "Synth.h"
+
+namespace engine {
+
+struct Instrument {
+    Synth synth;
+    char name[32] = "Init";          // window / host thread only
+    std::atomic<int> revision{0};    // bumped when many things change at once, so the window redraws
+
+    Instrument() { synth.imprint.set(builtInImprint(2)); }
+
+    void loadPreset(int i) { applyPreset(i, [&](int p, float v) { synth.set(p, v); }); loadPresetExtras(i); }
+    // everything in a preset that is not a parameter
+    void loadPresetExtras(int i) {
+        const Preset& p = kPresets[i];
+        Step steps[kSeqSteps]; parsePattern(p.pattern, steps);
+        for (int s = 0; s < kSeqSteps; ++s) synth.setStep(s, steps[s]);
+        if (p.morph) synth.imprint.set(builtInImprint(p.morph - 1));
+        if (p.wave) for (auto& slot : synth.waves) slot.set(presetWave(p.wave));
+        std::snprintf(name, sizeof name, "%s", kPresets[i].name);
+        ++revision;
+    }
+
+    std::vector<uint8_t> save() const {
+        std::vector<uint8_t> o;
+        auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
+        const int32_t head[4] = {0x57415354, 1, NumParams, synth.isMulticore() ? 1 : 0}; // "TSAW", version
+        put(head, sizeof head); put(name, sizeof name);
+        for (int i = 0; i < NumParams; ++i) { const float v = synth.get(i); put(&v, 4); }
+        for (auto& slot : synth.waves) {
+            const int32_t e = slot.edited; put(&e, 4);
+            for (float x : slot.get()) { const int16_t q = (int16_t)std::lround(std::clamp(x, -1.f, 1.f) * 32767); put(&q, 2); }
+        }
+        for (int i = 0; i < kSeqSteps; ++i) { const uint32_t u = synth.step(i).pack(); put(&u, 4); }
+        const Imprint im = synth.imprint.get(); const int32_t frames = im.frames; put(im.name, sizeof im.name); put(&frames, 4); put(im.level.data(), im.level.size());
+        return o;
+    }
+    // Accepts states from older versions with fewer parameters. Returns false and changes nothing if it is not ours.
+    bool load(const uint8_t* d, size_t size, int* multicoreOut = nullptr) {
+        size_t at = 0;
+        auto get = [&](void* p, size_t n) { if (size - at < n) return false; std::memcpy(p, d + at, n); at += n; return true; };
+        int32_t head[4]; char nm[32];
+        if (!get(head, sizeof head) || head[0] != 0x57415354 || head[2] < 0 || head[2] > 10000 || !get(nm, sizeof nm)) return false;
+        std::vector<float> v(head[2]);
+        if (!get(v.data(), v.size() * 4)) return false;
+        nm[31] = 0; std::memcpy(name, nm, 32);
+        for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, std::isfinite(x) ? x : defaultNorm(i)); }
+        for (auto& slot : synth.waves) {
+            int32_t e; int16_t q[kPoints];
+            if (!get(&e, 4) || !get(q, sizeof q)) break;
+            if (e) { Wave w; for (int i = 0; i < kPoints; ++i) w[i] = q[i] / 32767.f; slot.set(w); } 
+            else slot.edited = false;
+        }
+        for (int i = 0; i < kSeqSteps; ++i) { uint32_t u; if (!get(&u, 4)) break; synth.setStep(i, Step::unpack(u)); }
+        { Imprint im; int32_t frames; if (get(im.name, sizeof im.name) && get(&frames, 4) && frames >= 0 && frames <= kMaxFrames) { im.name[sizeof im.name - 1] = 0; im.frames = frames; im.level.resize((size_t)frames * kBands); if (get(im.level.data(), im.level.size())) synth.imprint.set(im); } }
+        if (multicoreOut) *multicoreOut = head[3] & 1;
+        ++revision;
+        return true;
+    }
+};
+
+} // namespace engine

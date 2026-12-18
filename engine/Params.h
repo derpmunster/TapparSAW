@@ -1,0 +1,161 @@
+// Every sound parameter, in one table. All values are stored 0..1 and mapped here.
+// Saved projects refer to parameters by position: only ever ADD to the end.
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+namespace engine {
+
+constexpr int kDrawn1 = 3, kDrawn2 = 4; // choice index of the user-drawn wave
+
+enum Param {
+    O1Wave, O1Oct, O1Detune, O1Mix, O1Width, O1Level,
+    O2Wave, O2Oct, O2Semi, O2Fine, O2PW, O2Level,
+    SubLevel, NoiseLevel, Drift, Glide,
+    FType, Cutoff, Reso, FDrive, FEnv, FKey, HiPass,
+    FAtt, FDec, FSus, FRel, AAtt, ADec, ASus, ARel,
+    LWave, LRate, LPitch, LFilter, LPwm,
+    DistType, DistDrive, DistMix,
+    PhRate, PhDepth, PhFeed, PhMix,
+    ChRate, ChDepth, ChMix,
+    DlTime, DlFeed, DlTone, DlMix,
+    RvSize, RvDecay, RvDamp, RvMix,
+    SeqOn, SeqRate, SeqSteps, SeqGate, SeqSwing,
+    PEnv,
+    MMode, MAmount, MSpeed, MShift, MSmooth,
+    Volume,
+    NumParams
+};
+
+enum class Kind { Percent, Bipolar, Log, Square, Linear, Choice };
+
+struct ParamInfo {
+    const char* id;     // long name, shown by hosts
+    const char* label;  // short name, shown under the knob
+    Kind kind;
+    float lo, hi, def;  // in real units
+    const char* unit;
+    const char* const* choices; // Choice only; hi = count - 1
+};
+
+inline const char* const kOsc1Waves[] = {"Super Saw", "Super Square", "Super Triangle", "Drawn"};
+inline const char* const kOsc2Waves[] = {"Saw", "Pulse", "Triangle", "Sine", "Drawn"};
+inline const char* const kOctaves[] = {"-2", "-1", "0", "+1", "+2"};
+inline const char* const kFilters[] = {"Poly 24 LP", "Poly 12 LP", "Poly BP", "Poly 24 HP", "Ladder 24 LP", "Ladder 12 LP",
+                                       "Grit LP", "Grit HP", "State LP", "State BP", "State Notch"};
+inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random"};
+inline const char* const kDist[] = {"Warm", "Hard", "Fold"};
+inline const char* const kTimes[] = {"1/16", "1/8 T", "1/8", "1/8 D", "1/4 T", "1/4", "1/4 D", "1/2"};
+
+inline const char* const kOffOn[] = {"Off", "On"};
+inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
+inline const char* const kRates[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
+
+inline const ParamInfo kParams[NumParams] = {
+    {"Osc 1 Wave", "Wave", Kind::Choice, 0, 3, 0, "", kOsc1Waves},
+    {"Osc 1 Octave", "Octave", Kind::Choice, 0, 4, 2, "", kOctaves},
+    {"Osc 1 Detune", "Detune", Kind::Percent, 0, 1, .35f, "%", nullptr},
+    {"Osc 1 Mix", "Mix", Kind::Percent, 0, 1, .7f, "%", nullptr},
+    {"Osc 1 Width", "Width", Kind::Percent, 0, 1, .7f, "%", nullptr},
+    {"Osc 1 Level", "Level", Kind::Percent, 0, 1, .8f, "%", nullptr},
+    {"Osc 2 Wave", "Wave", Kind::Choice, 0, 4, 1, "", kOsc2Waves},
+    {"Osc 2 Octave", "Octave", Kind::Choice, 0, 4, 2, "", kOctaves},
+    {"Osc 2 Semitones", "Semi", Kind::Linear, -12, 12, 0, "st", nullptr},
+    {"Osc 2 Fine", "Fine", Kind::Linear, -50, 50, 0, "ct", nullptr},
+    {"Osc 2 Pulse Width", "Pulse W", Kind::Linear, 5, 95, 50, "%", nullptr},
+    {"Osc 2 Level", "Level", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Sub Level", "Sub", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Noise Level", "Noise", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Drift", "Drift", Kind::Percent, 0, 1, .2f, "%", nullptr},
+    {"Glide", "Glide", Kind::Square, 0, 2000, 0, "ms", nullptr},
+    {"Filter Type", "Type", Kind::Choice, 0, 10, 0, "", kFilters},
+    {"Filter Cutoff", "Cutoff", Kind::Log, 20, 20000, 6000, "Hz", nullptr},
+    {"Filter Resonance", "Reso", Kind::Percent, 0, 1, .15f, "%", nullptr},
+    {"Filter Drive", "Drive", Kind::Percent, 0, 1, .15f, "%", nullptr},
+    {"Filter Envelope", "Env", Kind::Bipolar, -1, 1, .2f, "%", nullptr},
+    {"Filter Key Track", "Key", Kind::Percent, 0, 1, .3f, "%", nullptr},
+    {"High Pass", "Hi-pass", Kind::Log, 10, 2000, 10, "Hz", nullptr},
+    {"Filter Attack", "A", Kind::Log, 1, 10000, 1, "ms", nullptr},
+    {"Filter Decay", "D", Kind::Log, 2, 10000, 500, "ms", nullptr},
+    {"Filter Sustain", "S", Kind::Percent, 0, 1, .3f, "%", nullptr},
+    {"Filter Release", "R", Kind::Log, 2, 10000, 300, "ms", nullptr},
+    {"Amp Attack", "A", Kind::Log, 1, 10000, 2, "ms", nullptr},
+    {"Amp Decay", "D", Kind::Log, 2, 10000, 600, "ms", nullptr},
+    {"Amp Sustain", "S", Kind::Percent, 0, 1, .85f, "%", nullptr},
+    {"Amp Release", "R", Kind::Log, 2, 10000, 250, "ms", nullptr},
+    {"LFO Wave", "Wave", Kind::Choice, 0, 4, 0, "", kLfoWaves},
+    {"LFO Rate", "Rate", Kind::Log, .05f, 20, 5, "Hz", nullptr},
+    {"LFO to Pitch", "Pitch", Kind::Square, 0, 1200, 0, "ct", nullptr},
+    {"LFO to Filter", "Filter", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"LFO to Pulse Width", "PWM", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Distortion Type", "Type", Kind::Choice, 0, 2, 0, "", kDist},
+    {"Distortion Drive", "Drive", Kind::Percent, 0, 1, .4f, "%", nullptr},
+    {"Distortion Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Phaser Rate", "Rate", Kind::Log, .02f, 8, .3f, "Hz", nullptr},
+    {"Phaser Depth", "Depth", Kind::Percent, 0, 1, .7f, "%", nullptr},
+    {"Phaser Feedback", "Feedbk", Kind::Percent, 0, 1, .4f, "%", nullptr},
+    {"Phaser Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Chorus Rate", "Rate", Kind::Log, .05f, 8, .5f, "Hz", nullptr},
+    {"Chorus Depth", "Depth", Kind::Percent, 0, 1, .5f, "%", nullptr},
+    {"Chorus Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Delay Time", "Time", Kind::Choice, 0, 7, 3, "", kTimes},
+    {"Delay Feedback", "Feedbk", Kind::Percent, 0, 1, .4f, "%", nullptr},
+    {"Delay Tone", "Tone", Kind::Percent, 0, 1, .6f, "%", nullptr},
+    {"Delay Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Reverb Size", "Size", Kind::Percent, 0, 1, .6f, "%", nullptr},
+    {"Reverb Decay", "Decay", Kind::Log, .2f, 20, 2.5f, "s", nullptr},
+    {"Reverb Damping", "Damp", Kind::Percent, 0, 1, .4f, "%", nullptr},
+    {"Reverb Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Sequencer", "Seq", Kind::Choice, 0, 1, 0, "", kOffOn},
+    {"Sequencer Rate", "Rate", Kind::Choice, 0, 5, 3, "", kRates},
+    {"Sequencer Steps", "Steps", Kind::Linear, 1, 16, 16, "", nullptr},
+    {"Sequencer Gate", "Gate", Kind::Linear, 5, 100, 60, "%", nullptr},
+    {"Sequencer Swing", "Swing", Kind::Linear, 0, 60, 0, "%", nullptr},
+    {"Envelope to Pitch", "To pitch", Kind::Linear, -24, 24, 0, "st", nullptr},
+    {"Morph Mode", "Mode", Kind::Choice, 0, 2, 0, "", kMorph},
+    {"Morph Amount", "Amount", Kind::Percent, 0, 1, .6f, "%", nullptr},
+    {"Morph Speed", "Speed", Kind::Log, .1f, 4, 1, "x", nullptr},
+    {"Morph Tone Shift", "Tone", Kind::Linear, -12, 12, 0, "st", nullptr},
+    {"Morph Smooth", "Smooth", Kind::Log, 1, 400, 12, "ms", nullptr},
+    {"Master Volume", "Volume", Kind::Linear, -36, 12, 0, "dB", nullptr},
+};
+
+inline float toReal(int p, float n) {
+    const ParamInfo& i = kParams[p];
+    n = std::clamp(n, 0.f, 1.f);
+    switch (i.kind) {
+        case Kind::Log: return i.lo * std::pow(i.hi / i.lo, n);
+        case Kind::Square: return i.lo + (i.hi - i.lo) * n * n;
+        case Kind::Choice: return std::round(n * i.hi);
+        default: return i.lo + (i.hi - i.lo) * n;
+    }
+}
+inline float toNorm(int p, float r) {
+    const ParamInfo& i = kParams[p];
+    r = std::clamp(r, i.lo, i.hi);
+    switch (i.kind) {
+        case Kind::Log: return std::log(r / i.lo) / std::log(i.hi / i.lo);
+        case Kind::Square: return std::sqrt((r - i.lo) / (i.hi - i.lo));
+        case Kind::Choice: return std::round(r) / i.hi;
+        default: return (r - i.lo) / (i.hi - i.lo);
+    }
+}
+inline float defaultNorm(int p) { return toNorm(p, kParams[p].def); }
+
+inline void formatValue(int p, float n, char* out, size_t size) {
+    const ParamInfo& i = kParams[p];
+    float v = toReal(p, n);
+    if (i.kind == Kind::Choice) { std::snprintf(out, size, "%s", i.choices[(int)v]); return; }
+    if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { std::snprintf(out, size, i.kind == Kind::Bipolar ? "%+.0f %%" : "%.0f %%", v * 100); return; }
+    if (p == SeqSteps) { std::snprintf(out, size, "%.0f", v); return; }
+    if (p == O2Semi) { std::snprintf(out, size, "%+.0f st", v); return; }
+    const char* unit = i.unit;
+    if (v >= 1000 && unit[0] == 'H') { v /= 1000; unit = "kHz"; }
+    if (v >= 1000 && unit[0] == 'm') { v /= 1000; unit = "s"; }
+    const float a = std::fabs(v);
+    std::snprintf(out, size, a < 10 ? "%.2f %s" : a < 100 ? "%.1f %s" : "%.0f %s", v, unit);
+}
+
+} // namespace engine

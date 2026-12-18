@@ -1,0 +1,149 @@
+// Native FL Studio version. Slides, per-note pitch and Mod X/Y arrive in FinalLevels,
+// which FL keeps updating while a note sounds.
+#define NOMINMAX
+#include <windows.h>
+#include <mmsystem.h>
+#include <mmreg.h>
+#include <mutex>
+#include "fp_plugclass.h"
+#include "../ui/Panel.h"
+
+using namespace engine;
+static const int kScale = 65536; // same as FromMIDI_Max, so controller values need no conversion
+static TFruityPlugInfo gInfo = {CurrentSDKVersion, (char*)"TapparSAW", (char*)"TapparSAW", FPF_Type_FullGen, NumParams, 0, 0, 0, {0}};
+
+class FLPlugin : public TFruityPlug, public PanelHost {
+public:
+    FLPlugin(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = &gInfo; setMulticore(true); }
+    ~FLPlugin() override { closeEditor(); }
+
+    // --- FL calls ---
+    intptr_t _stdcall Dispatcher(intptr_t id, intptr_t index, intptr_t value) override {
+        switch (id) {
+            case FPD_ShowEditor: if (value) openEditor((HWND)value); else closeEditor(); break;
+            case FPD_SetSampleRate: if (value > 0) { Lock l(m); ins.synth.setSampleRate((double)value); } break;
+            case FPD_Flush: { Lock l(m); ins.synth.flush(); break; }
+            case FPD_UseVoiceLevels: return index == 0 || index == 1 ? 1 : 0;
+            case FPD_GetParamInfo: if (index >= 0 && index < NumParams) return kParams[index].kind == Kind::Choice ? PI_CantInterpolate : kParams[index].kind == Kind::Bipolar ? PI_Centered : 0; break;
+        }
+        return 0;
+    }
+    void _stdcall Idle_Public() override {}
+    void _stdcall SaveRestoreState(IStream* s, BOOL save) override {
+        ULONG n = 0;
+        if (save) { const auto d = ins.save(); const int32_t size = (int32_t)d.size(); s->Write(&size, 4, &n); s->Write(d.data(), size, &n); return; }
+        int32_t size = 0; if (s->Read(&size, 4, &n) != S_OK || n != 4 || size <= 0 || size > 1 << 20) return;
+        std::vector<uint8_t> d(size); s->Read(d.data(), size, &n);
+        int mc = 1; if (ins.load(d.data(), n, &mc)) setMulticore(mc != 0);
+    }
+    void _stdcall GetName(int section, int index, int value, char* name) override {
+        if (!name) return;
+        name[0] = 0;
+        if (section == FPN_Param && index >= 0 && index < NumParams) std::strcpy(name, kParams[index].id);
+        else if (section == FPN_ParamValue && index >= 0 && index < NumParams) formatValue(index, value / (float)kScale, name, 64);
+        else if (section == FPN_VoiceLevel) std::strcpy(name, index == 0 ? "Mod X (cutoff)" : "Mod Y (resonance)");
+    }
+    int _stdcall ProcessEvent(int id, int value, int) override {
+        if (id == FPE_Tempo) { float bpm; std::memcpy(&bpm, &value, 4); ins.synth.setTempo(bpm); }
+        return 0;
+    }
+    int _stdcall ProcessParam(int p, int value, int flags) override {
+        if (p < 0 || p >= NumParams) return 0;
+        if (flags & REC_UpdateValue) ins.synth.set(p, value / (float)kScale);
+        else if (flags & REC_GetValue) value = toInt(p);
+        if (flags & REC_ShowHint) hint(p);
+        return value;
+    }
+    void _stdcall Eff_Render(PWAV32FS, PWAV32FS, int) override {}
+    void _stdcall Gen_Render(PWAV32FS dest, int& length) override {
+        auto* out = reinterpret_cast<float(*)[2]>(dest);
+        for (int pos = 0; pos < length;) {
+            const int n = std::min(kChunk, length - pos);
+            intptr_t dead[Synth::kVoices]; int deadCount = 0;
+            {
+                Lock l(m);
+                for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params) ins.synth.setInput(i, input(v[i].params->FinalLevels));
+                ins.synth.render(L, R, n);
+                for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params && !ins.synth.active(i) && !v[i].dying) { v[i].dying = true; dead[deadCount++] = v[i].tag; }
+            }
+            if (threadSafe) fl->LockMix_Shared_Old(); // other channels may be adding to the same buffer
+            for (int i = 0; i < n; ++i) { out[pos + i][0] += L[i]; out[pos + i][1] += R[i]; }
+            if (threadSafe) fl->UnlockMix_Shared_Old();
+            for (int i = 0; i < deadCount; ++i) fl->Voice_Kill(dead[i], TRUE); // outside our lock: FL calls Voice_Kill back
+            pos += n;
+        }
+    }
+    TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            intptr_t steal = 0;
+            {
+                Lock l(m);
+                // a slot is free only when the synth is done with it and FL has let go of it
+                for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params && ins.synth.active(i)) ins.synth.kill(i);
+                const int i = freeSlot();
+                if (i >= 0) { ins.synth.noteOnAt(i, input(p->FinalLevels)); v[i] = {p, tag, false}; return i + 1; }
+                Slot& s = v[ins.synth.oldest()]; if (!s.dying) { s.dying = true; steal = s.tag; }
+            }
+            if (steal) fl->Voice_Kill(steal, TRUE);
+        }
+        return FVH_Null;
+    }
+    void _stdcall Voice_Release(TVoiceHandle h) override { Lock l(m); if (valid(h)) ins.synth.noteOff((int)h - 1); }
+    void _stdcall Voice_Kill(TVoiceHandle h) override { Lock l(m); if (valid(h)) { ins.synth.kill((int)h - 1); v[h - 1] = {}; } }
+    int _stdcall Voice_ProcessEvent(TVoiceHandle, int, int, int) override { return 0; }
+    int _stdcall Voice_Render(TVoiceHandle, PWAV32FS, int&) override { return FVR_NoMoreData; }
+    void _stdcall NewTick() override {}
+    void _stdcall MIDITick() override {}
+    void _stdcall MIDIIn(int&) override {}
+    void _stdcall MsgIn(intptr_t) override {}
+    int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }
+    void _stdcall OutputVoice_Kill(TVoiceHandle) override {}
+
+    // --- window calls ---
+    Instrument& instrument() override { return ins; }
+    void beginEdit(int) override {}
+    void edit(int p, float n) override { ins.synth.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
+    void endEdit(int) override {}
+    void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); }
+    void setMulticore(bool on) override {
+        { Lock l(m); ins.synth.setMulticore(on); threadSafe = on; }
+        fl->Dispatcher(HostTag, FHD_SetThreadSafe, 0, on ? 1 : 0); // lets FL render this channel on its own core
+        ++ins.revision;
+    }
+    void resized(int, int) override { fl->Dispatcher(HostTag, FHD_EditorResized, 0, 0); }
+    bool paramMenu(int p, HWND w, POINT at) override { // FL's own entries: automation clip, link to controller, ...
+        HMENU menu = CreatePopupMenu(); int n = 0;
+        for (; n < 100; ++n) {
+            auto* e = (PParamMenuEntry)fl->Dispatcher(HostTag, FHD_GetParamMenuEntry, p, n);
+            if (!e || !e->Name) break;
+            if (e->Name[0] == '-' && !e->Name[1]) AppendMenuA(menu, MF_SEPARATOR, 0, nullptr);
+            else AppendMenuA(menu, MF_STRING | (e->Flags & FHP_Disabled ? MF_GRAYED : 0) | (e->Flags & FHP_Checked ? MF_CHECKED : 0), n + 1, e->Name);
+        }
+        if (n) { AppendMenuA(menu, MF_SEPARATOR, 0, nullptr); AppendMenuA(menu, MF_STRING, 1000, "Reset to default"); }
+        const int r = n ? TrackPopupMenu(menu, TPM_RETURNCMD, at.x, at.y, 0, w, nullptr) : 0;
+        DestroyMenu(menu);
+        if (r == 1000) edit(p, defaultNorm(p)); else if (r > 0) fl->Dispatcher(HostTag, FHD_ParamMenu, p, r - 1);
+        return n > 0;
+    }
+
+private:
+    using Lock = std::lock_guard<std::recursive_mutex>;
+    struct Slot { PVoiceParams params = nullptr; intptr_t tag = 0; bool dying = false; };
+    static constexpr int kChunk = 512;
+
+    int freeSlot() const { for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params) return i; return -1; }
+    bool valid(TVoiceHandle h) const { return h >= 1 && h <= Synth::kVoices && v[h - 1].params; }
+    int toInt(int p) const { return (int)std::lround(ins.synth.get(p) * kScale); }
+    VoiceInput input(const TLevelParams& f) { VoiceInput i; i.pitchCents = f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }
+    void hint(int p) { char val[48], s[128]; formatValue(p, ins.synth.get(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", kParams[p].id, val); fl->OnHint(HostTag, s); }
+    void openEditor(HWND parent) { if (panel) { SetParent(panel->window(), parent); return; } panel = Panel::create(parent, *this); EditorHandle = panel->window(); }
+    void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = nullptr; }
+
+    TFruityPlugHost* fl; Panel* panel = nullptr;
+    std::recursive_mutex m; std::atomic<bool> threadSafe{false};
+    Slot v[Synth::kVoices]; float L[kChunk], R[kChunk];
+    Instrument ins;
+};
+
+extern "C" __declspec(dllexport) TFruityPlug* _stdcall CreatePlugInstance(TFruityPlugHost* host, TPluginTag tag) { return new FLPlugin(host, tag); }
+BOOL WINAPI DllMain(HINSTANCE i, DWORD why, LPVOID) { if (why == DLL_PROCESS_ATTACH) panelModuleInit(i); else if (why == DLL_PROCESS_DETACH) panelModuleExit(i); return TRUE; }

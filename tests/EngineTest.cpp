@@ -10,6 +10,7 @@
 #include <vector>
 #include "../engine/Controllers.h"
 #include "../engine/Maker.h"
+#include "../engine/PresetFile.h"
 using namespace engine;
 static int bad = 0;
 static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
@@ -182,6 +183,23 @@ int main(int argc, char** argv) {
           std::vector<uint8_t> old(st.begin(), st.begin() + 48); for (int p = 0; p < SeqMode; ++p) { float v = a->synth.get(p); if (p == FType) v = 6 / 10.f; if (p == DistType) v = 7 / 11.f; const uint8_t* b = (const uint8_t*)&v; old.insert(old.end(), b, b + 4); }
           old.insert(old.end(), st.begin() + 48 + 4 * NumParams, st.end()); const int32_t n = SeqMode; std::memcpy(old.data() + 8, &n, 4);
           auto b = std::make_unique<Instrument>(); const bool loaded = b->load(old.data(), old.size()); check(loaded && toReal(FType, b->synth.get(FType)) == 6 && toReal(DistType, b->synth.get(DistType)) == 7 && b->synth.get(FDriveType) == 0, "a project from 1.4 keeps its filter and distortion types"); } }
+    { // preset files and preset text
+      bool same = true; size_t longest = 0, text = 0; int cannot = 0;
+      for (int p = 0; p < kNumPresets; ++p) { auto a = std::make_unique<Instrument>(); a->loadPreset(p); const auto st = a->save(); const std::string t = presetText(*a); if (t.empty()) { ++cannot; continue; }
+          longest = std::max(longest, t.size()); text += t.size(); std::vector<uint8_t> back; same &= fromPresetText(t, back) && back == st; }
+      printf("      preset text: %zu characters on average, %zu at most, %d sounds cannot go as text\n", text / std::max(1, kNumPresets - cannot), longest, cannot);
+      check(same && cannot == 0 && longest < 3000, "every preset goes to text and back unchanged");
+      auto a = std::make_unique<Instrument>(); a->loadPreset(find("Night Drive")); a->synth.set(Cutoff, .4321f); a->synth.set(FDriveType, toNorm(FDriveType, 2)); Wave w; for (int i = 0; i < kPoints; ++i) w[i] = (float)sin(6.2832 * i / kPoints) * .7f; a->synth.waves[1].set(w); Step st; st.semi = 7; st.slide = true; a->synth.setStep(5, st);
+      const std::string t = presetText(*a); std::vector<uint8_t> back; bool ok = fromPresetText("Try this one:\n> " + t.substr(0, 40) + "\n" + t.substr(40) + " \nso good", back) && back == a->save();
+      std::string bad = t; bad[t.size() / 2] = bad[t.size() / 2] == 'A' ? 'B' : 'A'; ok &= !fromPresetText(bad, back) && !fromPresetText(t.substr(0, t.size() - 6), back) && !fromPresetText("TapparSAW:", back) && !fromPresetText("nothing here", back);
+      check(ok, "preset text survives line breaks and quoting, and a damaged one is refused");
+      const auto state = a->save(); PresetMeta m{"Neon Things", "Eetu", "Mod wheel opens it"}, got; const auto file = presetFile(state, m); const size_t n = splitPreset(file.data(), file.size(), got);
+      auto b = std::make_unique<Instrument>(); ok = n == state.size() && got.category == m.category && got.author == m.author && got.note == m.note && b->load(file.data(), file.size()) && b->save() == state; // as 1.4 reads it: the state, then it stops
+      ok &= splitPreset(state.data(), state.size(), got) == state.size() && got.category.empty();
+      std::vector<PackEntry> three{{file}, {presetFile(state, {"Neon Things", "", ""})}, {state}}, read; PresetMeta pm; const auto pack = packFile(three, m);
+      ok &= readPack(pack.data(), pack.size(), read, pm) && read.size() == 3 && read[0].file == file && read[2].file == state && pm.category == m.category && !readPack(pack.data(), pack.size() - 3, read, pm) && !b->load(pack.data(), pack.size());
+      check(ok, "a preset file keeps its category, and a category file keeps all its sounds");
+      check(cleanName("Bass/Lead: *new*") == "Bass Lead   new" && cleanName(" ..hidden. ") == "hidden" && cleanName("..").empty() && cleanName(std::string(60, 'x')).size() == 40, "category and preset names are safe as file names"); }
     { // the effects' new sides, through the whole synth
       auto fx = [](std::initializer_list<std::pair<int, float>> set, float key = 57, int n = 72000) { auto r = std::make_unique<Rig>(); r->plain(); for (auto& p : set) r->set(p.first, p.second); r->s.noteOn(Rig::note(key)); r->run(n); return r; }; auto differs = [](Rig& a, Rig& b) { double d = 0, e = 1e-12; for (size_t i = 9600; i < a.L.size(); ++i) { d += pow(a.L[i] - b.L[i], 2) + pow(a.R[i] - b.R[i], 2); e += pow(a.L[i], 2) + pow(a.R[i], 2); } return 10 * log10(d / e + 1e-12); };
       double closest = -99, loud = -99, quiet = 99; std::vector<std::unique_ptr<Rig>> all; const int nd = (int)kParams[DistType].hi + 1; for (int t = 0; t < nd; ++t) { all.push_back(fx({{DistMix, 1}, {DistType, (float)t}, {DistDrive, .5f}})); const double l = db(rms(all.back()->L, 9600, 60000)); loud = std::max(loud, l); quiet = std::min(quiet, l); double dc = 0; for (size_t i = 9600; i < 72000; ++i) dc += all.back()->L[i] / 62400; if (fabs(dc) > .01) quiet = -99; } for (int a = 0; a < nd; ++a) for (int b = 0; b < a; ++b) closest = std::max(closest, -differs(*all[a], *all[b])); printf("      %d distortions: loudness within %.1f dB, the closest pair differs by %.0f dB\n", nd, loud - quiet, -closest); check(loud - quiet < 13 && closest < 24, "every distortion has its own sound and no offset");

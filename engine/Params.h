@@ -316,6 +316,8 @@ inline float from13(int p, float n) {
     const float lo = p == FAtt || p == AAtt ? 1.f : 2.f; return toNorm(p, lo * std::pow(10000 / lo, std::clamp(n, 0.f, 1.f)));
 }
 inline float defaultNorm(int p) { return toNorm(p, kParams[p].def); }
+// A value saved by a version that had `count` parameters, as today's.
+inline float upgrade(int count, int p, float n) { return count <= SeqKeys ? from13(p, n) : count <= SeqMode ? from14(p, n) : n; }
 
 inline void formatValue(int p, float n, char* out, size_t size) {
     const ParamInfo& i = kParams[p];

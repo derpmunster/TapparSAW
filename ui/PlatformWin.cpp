@@ -10,6 +10,7 @@
 #include <shlobj.h>
 #include <commdlg.h>
 #include <algorithm>
+#include <cstring>
 #include <cwchar>
 namespace Gdiplus { using std::max; using std::min; }
 #include <gdiplus.h>
@@ -92,7 +93,7 @@ private:
             }
             case WM_ERASEBKGND: return 1;
             case WM_TIMER: ev.onTimer(); return 0;
-            case WM_APP: ev.onTyped(wp != 0); return 0;
+            case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
             case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: ev.onDown(x, y, shift, ctrl, m == WM_LBUTTONDBLCLK); return 0;
             case WM_MOUSEMOVE: if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; } ev.onMove(x, y, shift); return 0;
             case WM_LBUTTONUP: case WM_CAPTURECHANGED: ev.onUp(); return 0;
@@ -115,9 +116,9 @@ private:
     static LRESULT CALLBACK boxProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         auto old = (WNDPROC)GetPropW(w, L"old");
         if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
-        if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE)) { PostMessageW(GetParent(w), WM_APP, wp == VK_RETURN, 0); return 0; }
+        if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE)) { PostMessageW(GetParent(w), WM_APP, wp == VK_RETURN, (LPARAM)w); return 0; }
         if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
-        if (m == WM_KILLFOCUS) PostMessageW(GetParent(w), WM_APP, 0, 0);
+        if (m == WM_KILLFOCUS) PostMessageW(GetParent(w), WM_APP, 0, (LPARAM)w);
         if (m == WM_NCDESTROY) RemovePropW(w, L"old");
         return CallWindowProcW(old, w, m, wp, lp);
     }
@@ -168,6 +169,18 @@ std::vector<std::string> flMidiInputs() { // Software\\Image-Line\\FL Studio <n>
 }
 std::string documents() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, p); return u8(p); }
 void reveal(const std::string& f) { ShellExecuteW(nullptr, L"open", w16(f).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
+void revealFile(const std::string& f) { const std::wstring a = L"/select,\"" + w16(f) + L"\""; ShellExecuteW(nullptr, L"open", L"explorer.exe", a.c_str(), nullptr, SW_SHOWNORMAL); }
+std::string desktop() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, p); return p[0] ? u8(p) : documents(); }
+std::string clipboardText() {
+    std::string r; if (!OpenClipboard(nullptr)) return r;
+    if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) if (const wchar_t* p = (const wchar_t*)GlobalLock(h)) { r = u8(p); GlobalUnlock(h); }
+    CloseClipboard(); return r;
+}
+bool copyText(const std::string& t) {
+    const std::wstring w = w16(t); if (!OpenClipboard(nullptr)) return false; EmptyClipboard(); bool ok = false;
+    if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, (w.size() + 1) * sizeof(wchar_t))) { std::memcpy(GlobalLock(h), w.c_str(), (w.size() + 1) * sizeof(wchar_t)); GlobalUnlock(h); ok = SetClipboardData(CF_UNICODETEXT, h) != nullptr; if (!ok) GlobalFree(h); }
+    CloseClipboard(); return ok;
+}
 void beep() { MessageBeep(MB_ICONWARNING); }
 const wchar_t* const kFonts[] = {L"Bahnschrift SemiBold Condensed", L"Bahnschrift", L"Segoe UI", L"Arial", L"Liberation Sans", nullptr};
 }

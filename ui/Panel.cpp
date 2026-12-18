@@ -16,6 +16,7 @@ namespace Gdiplus { using std::max; using std::min; }
 #endif
 #include <thread>
 #include "../engine/Maker.h"
+#include "../engine/PresetFile.h"
 #include "Controls.h"
 #include "Hints.h"
 
@@ -42,6 +43,16 @@ static std::wstring wideText(const char* s) { // UTF-8 in; wchar_t is 16 bits on
     return r;
 }
 static std::string ascii(const std::wstring& s) { std::string r; for (wchar_t c : s) r += c < 128 ? (char)c : '?'; return r; }
+static std::string utf8(const std::wstring& s) { // UTF-16 on Windows, UTF-32 on a Mac
+    std::string r;
+    for (size_t i = 0; i < s.size(); ++i) {
+        uint32_t c = (uint32_t)s[i]; if (sizeof(wchar_t) == 2 && c >= 0xD800 && c < 0xDC00 && i + 1 < s.size()) c = 0x10000 + ((c - 0xD800) << 10) + ((uint32_t)s[++i] - 0xDC00);
+        if (c < 0x80) r += (char)c; else if (c < 0x800) { r += (char)(0xC0 | c >> 6); r += (char)(0x80 | (c & 63)); }
+        else if (c < 0x10000) { r += (char)(0xE0 | c >> 12); r += (char)(0x80 | (c >> 6 & 63)); r += (char)(0x80 | (c & 63)); }
+        else { r += (char)(0xF0 | c >> 18); r += (char)(0x80 | (c >> 12 & 63)); r += (char)(0x80 | (c >> 6 & 63)); r += (char)(0x80 | (c & 63)); }
+    }
+    return r;
+}
 namespace fs = std::filesystem;
 
 struct Box { float x, y, w, h; bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
@@ -78,7 +89,7 @@ public:
     void onLeave() override { const bool plain = hover < 1000 && !overEq; hover = -1; overEq = false; if (plain) show(); else dirty(); }
     void onRight(float x, float y) override { right(x / scale(), y / scale()); }
     void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); }
-    void onDrop(const std::string& f) override { if (fs::u8path(f).extension() == ".tapparsaw") openPreset(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); }
+    void onDrop(const std::string& f) override { std::string x = fs::u8path(f).extension().u8string(); for (char& c : x) c = (char)std::tolower((unsigned char)c); if (x == ".tapparsaw") addFrom(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); }
     void onTyped(bool ok) override { endTyping(ok); }
     Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
 
@@ -189,7 +200,7 @@ private:
         uint32_t h = 2166136261u; for (auto& q : kOsc) for (int p : {q.wave, q.pw, q.invert, q.voices}) if (p >= 0) h = mix(h, bits(shown[p]));
         h = mix(h, bits(shown[SeqOn])); h = mix(h, bits(shown[MMode])); for (int f = 0; f < kNumFx; ++f) h = mix(h, fxLit(f)); return mix(h, past.empty() | future.empty() << 1);
     }
-    uint32_t hintLook() const { return hints ? (uint32_t)std::hash<std::wstring>()(hintText()) : 0; }
+    uint32_t hintLook() const { return hints || noting() || naming ? (uint32_t)std::hash<std::wstring>()(hintText()) : 0; }
     Box hintBox() const { return {16, H - 23, W - 32, 20}; }
     Box meterBox() const { return {out.x + 9, out.y + 27, out.w - 18, 10}; }
     bool visible(int b) const {
@@ -399,22 +410,40 @@ private:
         reorder(); host.stateChanged(); dirty();
     }
     int presetIndex() const { for (int i = 0; i < kNumPresets; ++i) if (!std::strcmp(ins.name, kPresets[i].name)) return i; return 0; }
-    void presetMenu() { // category > sounds, then sequences
-        const int now = presetIndex(); std::vector<MenuItem> root{{1, L"Init", now == 0 && !std::strcmp(ins.name, "Init")}, MenuItem::line()};
-        for (int c = 0; c < 5; ++c) {
+    // The preset menu: the built-in categories, each with your own sounds of that category at the bottom, then My presets and
+    // your own categories, then sharing.
+    enum { kFileIds = 10000, kShareIds = 8000, kSharePreset = 9001, kCopyText, kPasteText, kAddFile, kOpenFolder };
+    void presetMenu() {
+        const int now = presetIndex(); const auto shelves = library(); std::vector<std::string> files; std::vector<MenuItem> root{{1, L"Init", now == 0 && !std::strcmp(ins.name, "Init")}, MenuItem::line()};
+        auto own = [&](const Shelf& s, MenuItem& into) { for (const auto& f : s.files) { MenuItem it{kFileIds + (int)files.size(), wideText(stem(f, 200).c_str()), !now && f == ownFile}; it.newColumn = !into.sub.empty() && into.sub.size() % 25 == 0; into.checked |= it.checked; into.sub.push_back(it); files.push_back(f); } };
+        for (int c = 0; c < kNumCategories; ++c) {
             MenuItem cat{0, wideText(kCategories[c]), now && kPresets[now].category == c};
             for (int seq = 0; seq < 2; ++seq) {
                 MenuItem sub{0, seq ? L"Sequences" : L"Sounds"};
                 for (int i = 1; i < kNumPresets; ++i) if (kPresets[i].category == c && kPresets[i].sequence == (seq == 1)) { MenuItem it{i + 1, wideText(kPresets[i].name), i == now}; it.newColumn = !sub.sub.empty() && sub.sub.size() % 20 == 0; sub.checked |= i == now; sub.sub.push_back(it); }
                 cat.sub.push_back(sub);
             }
+            for (const auto& s : shelves) if (builtIn(s.category) == c && !s.files.empty()) { MenuItem mine{0, L"Your own"}; own(s, mine); cat.checked |= mine.checked; cat.sub.push_back(MenuItem::line()); cat.sub.push_back(mine); }
             root.push_back(cat);
         }
-        const auto own = ownPresets(); MenuItem mine{0, L"My presets"}; // the user's files
-        for (size_t i = 0; i < own.size(); ++i) { const std::string n = stem(own[i], 200); MenuItem it{2000 + (int)i, wideText(n.c_str()), !now && n == ins.name}; it.newColumn = i && i % 25 == 0; mine.sub.push_back(it); }
-        if (own.empty()) { MenuItem none{0, L"Use Save to add one"}; none.grayed = true; mine.sub.push_back(none); }
-        root.push_back(MenuItem::line()); root.push_back(mine);
-        const int r = popup(root, btn[BName]); if (r >= 2000 && (size_t)(r - 2000) < own.size()) openPreset(own[r - 2000]); else if (r > 0 && r <= kNumPresets) preset(r - 1);
+        root.push_back(MenuItem::line());
+        for (const auto& s : shelves) if (builtIn(s.category) < 0) {
+            MenuItem m{0, wideText(s.category.c_str())}; own(s, m);
+            if (m.sub.empty()) { MenuItem none{0, s.category == kMine ? L"Use Save to add one" : L"Empty"}; none.grayed = true; m.sub.push_back(none); }
+            root.push_back(m);
+        }
+        root.push_back(MenuItem::line()); root.push_back({kSharePreset, L"Share this preset as a file..."});
+        MenuItem share{0, L"Share a category as a file"}; for (size_t k = 0; k < shelves.size(); ++k) if (!shelves[k].files.empty()) share.sub.push_back({kShareIds + (int)k, wideText(shelves[k].category.c_str())});
+        if (share.sub.empty()) share.grayed = true; root.push_back(share);
+        root.push_back({kCopyText, L"Copy preset as text"}); root.push_back({kPasteText, L"Paste preset from text"});
+        root.push_back({kAddFile, L"Add presets from a file..."}); root.push_back({kOpenFolder, L"Open the presets folder"});
+        const int r = popup(root, btn[BName]);
+        if (r >= kFileIds && (size_t)(r - kFileIds) < files.size()) openPreset(files[r - kFileIds]);
+        else if (r >= kShareIds && (size_t)(r - kShareIds) < shelves.size()) shareCategory(shelves[r - kShareIds]);
+        else if (r == kSharePreset) sharePreset(); else if (r == kCopyText) copyText(); else if (r == kPasteText) pasteText();
+        else if (r == kAddFile) { const std::string f = win->askOpen({"tapparsaw"}); if (!f.empty()) addFrom(f); }
+        else if (r == kOpenFolder) platform::reveal(presetFolder());
+        else if (r > 0 && r <= kNumPresets) preset(r - 1);
     }
     int popup(const std::vector<MenuItem>& m, const Box& b) { return win->popup(m, px(b.x), px(b.y + b.h)); }
     void overlay(Graphics& g) { GraphicsPath p; plate(p, ed, 22); SolidBrush f(skin().overlay); g.FillPath(&f, &p); Pen o(skin().edge, 1.6f); g.DrawPath(&o, &p); if (!isTab(editing)) button(g, BClose, L"Done"); controls2(g); }
@@ -433,8 +462,19 @@ private:
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != was[i]) bare(i, v); } // tell the host
         reorder(); host.stateChanged(); dirty(); return true;
     }
+    // ---------- own presets: Documents/TapparSAW/Presets, a folder for each category, files at the top are My presets ----------
+    static constexpr const char* kMine = "My presets";
+    struct Shelf { std::string category; std::vector<std::string> files; };
     static std::string presetFolder() { std::error_code e; const fs::path d = fs::u8path(platform::documents()) / "TapparSAW" / "Presets"; fs::create_directories(d, e); return d.u8string(); }
-    static std::vector<std::string> ownPresets() { return filesIn(presetFolder(), ".tapparsaw"); }
+    static int builtIn(const std::string& c) { for (int i = 0; i < kNumCategories; ++i) { const char* k = kCategories[i]; if (c.size() == std::strlen(k) && std::equal(c.begin(), c.end(), k, [](char a, char b) { return std::tolower((unsigned char)a) == std::tolower((unsigned char)b); })) return i; } return -1; }
+    static fs::path folderOf(const std::string& category) { return category == kMine ? fs::u8path(presetFolder()) : fs::u8path(presetFolder()) / fs::u8path(category); }
+    static std::vector<Shelf> library() { // My presets first, then every category folder
+        std::vector<Shelf> v{{kMine, filesIn(presetFolder(), ".tapparsaw")}}; std::vector<std::string> cats; std::error_code e;
+        for (fs::directory_iterator i(fs::u8path(presetFolder()), e), end; !e && i != end && cats.size() < 200; i.increment(e)) { std::error_code f; if (i->is_directory(f)) cats.push_back(i->path().filename().u8string()); }
+        std::sort(cats.begin(), cats.end(), [](const std::string& a, const std::string& b) { return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(), [](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); }); });
+        for (const auto& c : cats) if (c != kMine) v.push_back({c, filesIn(folderOf(c).u8string(), ".tapparsaw")});
+        return v;
+    }
     static std::vector<std::string> filesIn(const std::string& folder, const char* extension) {
         std::vector<std::string> v; std::error_code e;
         for (fs::directory_iterator i(fs::u8path(folder), e), end; !e && i != end && v.size() < 1000; i.increment(e)) { std::string x = i->path().extension().u8string(); for (char& ch : x) ch = (char)std::tolower((unsigned char)ch); if (x == extension) v.push_back(i->path().u8string()); }
@@ -450,21 +490,101 @@ private:
         f.seekg(0, std::ios::end); const auto size = f.tellg(); if (size < 0) return false;
         f.seekg(0); d.resize((size_t)std::min<long long>((long long)size, (long long)most)); f.read((char*)d.data(), (std::streamsize)d.size()); d.resize((size_t)f.gcount()); return true;
     }
-    void savePreset() {
-        std::string n = ins.name; for (char& c : n) if (std::strchr("\\/:*?\"<>|", c)) c = ' ';
-        std::string f = win->askSave(presetFolder(), n, "tapparsaw"); if (!f.empty()) writePreset(f);
+    static bool writeFile(const std::string& path, const std::vector<uint8_t>& d) { std::ofstream f(fs::u8path(path), std::ios::binary); f.write((const char*)d.data(), (std::streamsize)d.size()); f.close(); return (bool)f; }
+    // The category the sound on screen belongs to: the folder of your own file, or the built-in preset's.
+    std::string categoryNow() const {
+        if (!ownFile.empty()) { const fs::path dir = fs::u8path(ownFile).parent_path(); if (dir == fs::u8path(presetFolder())) return kMine; if (dir.parent_path() == fs::u8path(presetFolder())) return dir.filename().u8string(); }
+        const int n = presetIndex(); return n ? kCategories[kPresets[n].category] : kMine;
     }
-    void writePreset(const std::string& file) {
-        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); const auto d = ins.save();
-        std::ofstream f(fs::u8path(file), std::ios::binary); f.write((const char*)d.data(), (std::streamsize)d.size()); f.close();
-        if (!f) win->message(L"The preset could not be saved there. Try another folder.");
-        host.stateChanged(); dirty();
+
+    // Save: pick a category, or make one, then type the name over the preset name.
+    enum Naming { NotNaming, NameSound, NameCategory };
+    void savePreset() {
+        const auto shelves = library(); std::vector<std::string> cats{kMine}; for (int c = 0; c < kNumCategories; ++c) cats.push_back(kCategories[c]); for (const auto& s : shelves) if (s.category != kMine && builtIn(s.category) < 0) cats.push_back(s.category);
+        const std::string here = categoryNow(); std::vector<MenuItem> m;
+        for (size_t k = 0; k < cats.size(); ++k) { m.push_back({100 + (int)k, wideText(cats[k].c_str()), cats[k] == here}); if (k == 0 || k == (size_t)kNumCategories) m.push_back(MenuItem::line()); }
+        if (m.back().separator) m.pop_back(); m.push_back(MenuItem::line()); m.push_back({1, L"New category..."}); m.push_back({2, L"Save as a file somewhere else..."});
+        const int r = popup(m, btn[BSave]);
+        if (r >= 100 && (size_t)(r - 100) < cats.size()) askName(NameSound, cats[r - 100]);
+        else if (r == 1) askName(NameCategory, "");
+        else if (r == 2) { std::string f = win->askSave(presetFolder(), cleanName(ins.name, 31), "tapparsaw"); if (!f.empty()) writePreset(f, categoryNow()); }
+    }
+    void askName(int what, const std::string& category) {
+        endTyping(false); naming = what; saveTo = category; isTyping = true; const Box& b = btn[BName];
+        win->typeStart(what == NameCategory ? L"New category" : wideText(ins.name), px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
+    }
+    void named(const std::wstring& typed) {
+        const int what = naming; naming = NotNaming; const std::string n = cleanName(utf8(typed), what == NameCategory ? 40 : 31);
+        if (n.empty()) { platform::beep(); return; }
+        if (what == NameCategory) { const int b = builtIn(n); askName(NameSound, b >= 0 ? std::string(kCategories[b]) : n); return; }
+        std::error_code e; const fs::path dir = folderOf(saveTo); fs::create_directories(dir, e); writePreset((dir / fs::u8path(n + ".tapparsaw")).u8string(), saveTo);
+        if (!ownFile.empty()) say(L"Saved in " + wideText(saveTo.c_str()) + L". Find it in the preset menu");
+    }
+    void writePreset(const std::string& file, const std::string& category) {
+        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str());
+        if (!writeFile(file, presetFile(ins.save(), {category, "", ""}))) { win->message(L"The preset could not be saved there. Try another folder."); return; }
+        ownFile = file; host.stateChanged(); dirty();
     }
     void openPreset(const std::string& file) {
-        std::vector<uint8_t> d; readFile(file, d, 1 << 20); snapshot();
+        std::vector<uint8_t> d; readFile(file, d, kMostFile); PresetMeta m; const size_t n = splitPreset(d.data(), d.size(), m); d.resize(n); snapshot();
         if (!apply(d)) { past.pop_back(); win->message(L"That file is not a TapparSAW preset."); return; }
-        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); dirty();
+        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); ownFile = file; dirty();
     }
+
+    // ---------- sharing ----------
+    void sharePreset() {
+        const std::string n = cleanName(ins.name, 31); const std::string f = win->askSave(platform::desktop(), n.empty() ? "Preset" : n, "tapparsaw"); if (f.empty()) return;
+        if (!writeFile(f, presetFile(ins.save(), {categoryNow(), "", ""}))) { win->message(L"The preset could not be saved there. Try another folder."); return; }
+        platform::revealFile(f); say(L"Send that file to anyone with TapparSAW: they drop it on the window and it is in their presets");
+    }
+    void shareCategory(const Shelf& s) {
+        const std::string f = win->askSave(platform::desktop(), cleanName(s.category), "tapparsaw"); if (f.empty()) return;
+        std::vector<PackEntry> sounds; for (const auto& file : s.files) { std::vector<uint8_t> d; PresetMeta m; if (!readFile(file, d, kMostFile)) continue; d.resize(splitPreset(d.data(), d.size(), m)); sounds.push_back({presetFile(d, {s.category, m.author, m.note})}); }
+        if (!writeFile(f, packFile(sounds, {s.category, "", ""}))) { win->message(L"The category could not be saved there. Try another folder."); return; }
+        platform::revealFile(f); say(wideText(std::to_string(sounds.size()).c_str()) + L" presets in one file: whoever drops it on TapparSAW gets the whole category");
+    }
+    // A dropped or opened file: its sounds go into your presets, under their category, and the first one plays.
+    void addFrom(const std::string& file) {
+        std::vector<uint8_t> d; if (!readFile(file, d, kMostFile)) { win->message(L"That file could not be read."); return; }
+        if (isPack(d.data(), d.size())) {
+            std::vector<PackEntry> sounds; PresetMeta m; if (!readPack(d.data(), d.size(), sounds, m) || sounds.empty()) { win->message(L"That file is not a TapparSAW preset."); return; }
+            const std::string cat = shelfName(m.category); std::string first; int added = 0;
+            for (const auto& s : sounds) { const std::string at = install(s.file, cat, ""); if (!at.empty()) { ++added; if (first.empty()) first = at; } }
+            if (!first.empty()) openPreset(first);
+            say(wideText(std::to_string(added).c_str()) + L" presets added to " + wideText(cat.c_str()) + L". They are in the preset menu"); return;
+        }
+        PresetMeta m; const size_t n = splitPreset(d.data(), d.size(), m); auto probe = std::make_unique<Instrument>();
+        if (!probe->load(d.data(), n)) { win->message(L"That file is not a TapparSAW preset."); return; }
+        const fs::path where = fs::u8path(file).parent_path(), lib = fs::u8path(presetFolder()); std::error_code e;
+        if (fs::equivalent(where, lib, e) || fs::equivalent(where.parent_path(), lib, e)) { openPreset(file); return; } // already yours
+        const std::string cat = shelfName(m.category), at = install(d, cat, stem(file, 200)); if (at.empty()) { openPreset(file); return; }
+        openPreset(at); say(L"Added to " + wideText(cat.c_str()) + L". It is in the preset menu");
+    }
+    static std::string shelfName(const std::string& c) { const std::string n = cleanName(c); const int b = builtIn(n); return n.empty() ? std::string(kMine) : b >= 0 ? std::string(kCategories[b]) : n; }
+    // Copies one sound into a category folder, under its file's name or else the name inside it. The same sound twice stays
+    // one file; another with the same name gets a number.
+    static std::string install(const std::vector<uint8_t>& file, const std::string& category, const std::string& called) {
+        if (file.size() < 48) return ""; std::string name = cleanName(called.empty() ? std::string((const char*)file.data() + 16, strnlen((const char*)file.data() + 16, 32)) : called, 31); if (name.empty()) name = "Preset";
+        std::error_code e; const fs::path dir = folderOf(category); fs::create_directories(dir, e);
+        for (int k = 1; k < 1000; ++k) {
+            const fs::path f = dir / fs::u8path((k == 1 ? name : name + " " + std::to_string(k)) + ".tapparsaw"); std::vector<uint8_t> there;
+            if (!fs::exists(f, e)) return writeFile(f.u8string(), file) ? f.u8string() : "";
+            if (readFile(f.u8string(), there, kMostFile) && there == file) return f.u8string();
+        }
+        return "";
+    }
+    void copyText() {
+        const std::string t = presetText(ins);
+        if (t.empty()) { win->message(L"This sound plays a Morph instrument made from your own recording, which is too big for text. Use Share this preset as a file instead."); return; }
+        if (platform::copyText(t)) say(L"Copied. Paste it into a chat or forum: anyone can load it with Paste preset from text"); else platform::beep();
+    }
+    void pasteText() {
+        const std::string c = platform::clipboardText(); std::vector<uint8_t> st;
+        if (!fromPresetText(c, st)) { win->message(c.find(kTextMark) == std::string::npos ? L"Copy some preset text first. It starts with TapparSAW:" : L"That preset text is incomplete, or it was made by a newer TapparSAW."); return; }
+        snapshot(); if (!apply(st)) { past.pop_back(); return; } ownFile.clear(); dirty(); say(L"Pasted. Use Save to keep it in your presets");
+    }
+    void say(const std::wstring& t) { toast = t; toastUntil = platform::ticks() + 6000; dirty(); }
+    bool noting() const { return !toast.empty() && (int32_t)(toastUntil - platform::ticks()) > 0; }
 
     // ---------- settings, remembered for every window ----------
     void resize(int percent) { gScale = percent / 100.f; platform::remember("Scale", percent); back.reset(); win->resize(width(), height()); host.resized(width(), height()); }
@@ -528,11 +648,14 @@ private:
     }
     void endTyping(bool keep) {
         if (!isTyping) return;
-        isTyping = false; const std::string t = ascii(win->typeEnd()); float n; if (!keep) return;
+        isTyping = false; const std::wstring w = win->typeEnd(); if (naming) { if (keep) named(w); else naming = NotNaming; dirty(); return; }
+        const std::string t = ascii(w); float n; if (!keep) return;
         if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
     std::wstring hintText() const {
-        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
+        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, your own included. Sharing and pasting presets is here too"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
+        if (naming) return naming == NameCategory ? L"Type a name for the new category and press Enter. Esc cancels" : L"Type a name for your preset and press Enter. It goes into " + wideText(saveTo.c_str()) + L". Esc cancels";
+        if (noting()) return toast;
         const int h = drag >= 0 ? drag : hover;
         if (eqDrag) { char f[32], v[32] = ""; const EqPoint& q = kEqPoints[eqPick]; formatValue(q.freq, shown[q.freq], f, sizeof f); if (q.gain >= 0) formatValue(q.gain, shown[q.gain], v, sizeof v); return std::wstring(q.name) + L": " + wideText(f) + (q.gain >= 0 ? L", " + wideText(v) : L""); }
         if (grab >= 0 && byPanel) return L"Drop it on another effect to give it that place in the signal path. The tiles along the top show the order";
@@ -1068,7 +1191,7 @@ private:
             for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, orange once it works
                 const float db = meter[k] > 0 ? 20 * std::log10(meter[k]) : -60, f = std::clamp((db + 48) / 48, 0.f, 1.f); const float x = out.x + 9, y = out.y + 27 + 6.f * k, w = out.w - 18; SolidBrush tr(skin().track), lv(meter[k] >= 1 ? skin().accent : skin().level); g.FillRectangle(&tr, x, y, w, 4.f); g.FillRectangle(&lv, x, y, w * f, 4.f);
             }
-            if (hints) text(g, hintText(), {16, H - 23, W - 32, 20}, 13, skin().soft, StringAlignmentNear);
+            if (hints || noting() || naming) text(g, hintText(), {16, H - 23, W - 32, 20}, 13, noting() || naming ? skin().text : skin().soft, StringAlignmentNear);
             if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (waveOpen()) editor(g);
         }
         looked.resize(ctls.size()); for (size_t i = 0; i < ctls.size(); ++i) looked[i] = lookOf((int)i); seenOthers = others(); seenHint = hintLook();
@@ -1090,7 +1213,7 @@ private:
     Box eq{}, fxTile[kNumFx] = {}; int eqPick = 2; bool eqDrag = false, overEq = false; float eqOff[2] = {}, grabX = 0, lastMix[kNumFx] = {}; static constexpr int kSpecBars = 75; float spectrum[kSpecBars] = {}; uint32_t scopeSeen = 0, scopeTime = 0; bool quiet = true;
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = VSynth; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
     std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; uint32_t lastTime = 0;
-    Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false;
+    Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false; int naming = NotNaming; std::string saveTo, ownFile; std::wstring toast; uint32_t toastUntil = 0;
     const Skin* look = &skin();
     bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls
     FxOrder shownOrder = kFxDefault, startOrder = kFxDefault; Box fxBox[kNumFx] = {}; int grab = -1, over = -1; bool grabbed = false, byPanel = false; float seen[3][2] = {};

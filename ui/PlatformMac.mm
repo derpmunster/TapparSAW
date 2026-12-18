@@ -185,6 +185,16 @@ std::vector<std::string> flMidiInputs() { // FL Studio for Mac keeps a copy of i
 }
 std::string documents() { NSArray* a = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES); return [a count] ? u8([a objectAtIndex:0]) : u8(NSHomeDirectory()); }
 void reveal(const std::string& f) { [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:f.c_str()]]]; }
+void revealFile(const std::string& f) {
+#ifdef GNUSTEP
+    reveal([[[NSString stringWithUTF8String:f.c_str()] stringByDeletingLastPathComponent] UTF8String]);
+#else
+    [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:[NSArray arrayWithObject:[NSURL fileURLWithPath:[NSString stringWithUTF8String:f.c_str()]]]];
+#endif
+}
+std::string desktop() { NSArray* a = NSSearchPathForDirectoriesInDomains(NSDesktopDirectory, NSUserDomainMask, YES); return [a count] ? u8([a objectAtIndex:0]) : documents(); }
+std::string clipboardText() { NSString* s = [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString]; return s ? u8(s) : ""; }
+bool copyText(const std::string& t) { NSPasteboard* p = [NSPasteboard generalPasteboard]; [p declareTypes:[NSArray arrayWithObject:NSPasteboardTypeString] owner:nil]; return [p setString:[NSString stringWithUTF8String:t.c_str()] forType:NSPasteboardTypeString]; }
 void beep() { NSBeep(); }
 const wchar_t* const kFonts[] = {L"Avenir Next Condensed", L"Helvetica Neue", L"Helvetica", L"DejaVu Sans Condensed", L"Liberation Sans", nullptr};
 }

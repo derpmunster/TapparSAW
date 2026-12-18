@@ -7,6 +7,7 @@
 
 namespace engine {
 inline const char* const kCategories[] = {"Bass", "Synth", "Lead", "Pad", "Plucks"};
+constexpr int kNumCategories = (int)(sizeof kCategories / sizeof kCategories[0]);
 
 struct Preset {
     int category; bool sequence; const char* name;

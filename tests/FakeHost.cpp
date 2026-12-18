@@ -228,6 +228,35 @@ int main(int argc, char** argv) {
         SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON | MK_CONTROL, MAKELPARAM(96, 400)); HWND box = GetWindow(e, GW_CHILD); check(box != nullptr, "Ctrl+click opens a value box"); if (box) { SetWindowTextA(box, "1.5 kHz"); shot(e, dir, "typing"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); char v[64]; plug->GetName(FPN_ParamValue, cut, getp(cut), v); check(!strcmp(v, "1.50 kHz") && !GetWindow(e, GW_CHILD), "a typed value is used"); }
         IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); HGLOBAL hg; GetHGlobalFromStream(t, &hg); const char* raw = (const char*)GlobalLock(hg); int n; memcpy(&n, raw, 4); const wchar_t* file = L"C:\\\u00c4\u00e4ni testi.tapparsaw"; HANDLE f = CreateFileW(file, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD w2; WriteFile(f, raw + 4, n, &w2, nullptr); CloseHandle(f); GlobalUnlock(hg); t->Release();
         setp("Filter Cutoff", .9f); const size_t bytes = sizeof(DROPFILES) + (wcslen(file) + 2) * 2; HGLOBAL dh = GlobalAlloc(GHND, bytes); auto* df = (DROPFILES*)GlobalLock(dh); df->pFiles = sizeof(DROPFILES); df->fWide = TRUE; wcscpy((wchar_t*)(df + 1), file); GlobalUnlock(dh); SendMessageA(e, WM_DROPFILES, (WPARAM)dh, 0); char v[64]; plug->GetName(FPN_ParamValue, cut, getp(cut), v); check(!strcmp(v, "1.50 kHz"), "dropping a preset file loads it, umlauts included"); shot(e, dir, "ownpreset");
+        wchar_t docs[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, docs); const std::wstring lib = std::wstring(docs) + L"\\TapparSAW\\Presets";
+        auto exists = [](const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; };
+        auto drop = [&](const wchar_t* path) { const size_t b = sizeof(DROPFILES) + (wcslen(path) + 2) * 2; HGLOBAL g = GlobalAlloc(GHND, b); auto* x = (DROPFILES*)GlobalLock(g); x->pFiles = sizeof(DROPFILES); x->fWide = TRUE; wcscpy((wchar_t*)(x + 1), path); GlobalUnlock(g); SendMessageA(e, WM_DROPFILES, (WPARAM)g, 0); pump(10); };
+        auto writeAll = [](const wchar_t* path, const std::string& d) { HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD k; WriteFile(h, d.data(), (DWORD)d.size(), &k, nullptr); CloseHandle(h); };
+        check(exists(lib + L"\\\u00c4\u00e4ni testi.tapparsaw"), "a dropped preset is added to My presets");
+        { // Save > New category..., then the name
+          for (int k = 0; k < 7; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 569, 36); // My presets, the five built-in categories, New category
+          HWND box = GetWindow(e, GW_CHILD); bool ok = box != nullptr; if (box) { SetWindowTextW(box, L"Test Pads"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); }
+          box = GetWindow(e, GW_CHILD); ok &= box != nullptr; if (box) { SetWindowTextW(box, L"Glass Test"); shot(e, dir, "naming"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); }
+          std::string saved; { HANDLE h = CreateFileW((lib + L"\\Test Pads\\Glass Test.tapparsaw").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr); char b[65536]; DWORD k = 0; if (h != INVALID_HANDLE_VALUE) { ReadFile(h, b, sizeof b, &k, nullptr); CloseHandle(h); } saved.assign(b, k); }
+          check(ok && !GetWindow(e, GW_CHILD) && saved.size() > 100 && saved.compare(saved.size() - 4, 4, "TSMT") == 0 && saved.find("Test Pads") != std::string::npos, "Save makes a new category and keeps the sound in it, category written inside");
+          shot(e, dir, "saved"); }
+        { // copy as text, change something, paste it back
+          setp("Filter Cutoff", .3f); const int before = getp(cut);
+          for (int k = 0; k < 11; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 414, 36); // Init, 5 categories, My presets, Test Pads, Share, Share category, Copy
+          std::string clip; if (OpenClipboard(nullptr)) { if (HANDLE hc = GetClipboardData(CF_UNICODETEXT)) { const wchar_t* p = (const wchar_t*)GlobalLock(hc); for (; p && *p; ++p) clip += (char)*p; GlobalUnlock(hc); } CloseClipboard(); }
+          setp("Filter Cutoff", .8f);
+          for (int k = 0; k < 12; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 414, 36); // ... Paste
+          printf("      preset text with two waves from files: %zu characters\n", clip.size()); check(clip.rfind("TapparSAW:", 0) == 0 && clip.size() < 4000 && getp(cut) == before, "a preset goes out as text and comes back from it"); }
+        { // a whole category in one file, as a friend would send it
+          IStream* t2; CreateStreamOnHGlobal(nullptr, TRUE, &t2); setp("Filter Cutoff", .25f); const int want = getp(cut); plug->SaveRestoreState(t2, TRUE); HGLOBAL g2; GetHGlobalFromStream(t2, &g2); const char* r2 = (const char*)GlobalLock(g2); int n2; memcpy(&n2, r2, 4); const std::string state(r2 + 4, n2); GlobalUnlock(g2); t2->Release();
+          auto u32 = [](uint32_t v) { return std::string((const char*)&v, 4); }; auto txt = [](const std::string& x) { const uint16_t n = (uint16_t)x.size(); return std::string((const char*)&n, 2) + x; };
+          auto named = [&](const char* n) { std::string s = state; std::memset(&s[16], 0, 32); std::memcpy(&s[16], n, strlen(n)); const std::string meta = txt("Neon Friends") + txt("") + txt(""); return s + meta + u32((uint32_t)meta.size()) + "TSMT"; };
+          const std::string one = named("Shared One"), two = named("Shared Two"); const std::string pack = "TSPK" + u32(1) + txt("Neon Friends") + txt("") + txt("") + u32(2) + u32((uint32_t)one.size()) + one + u32((uint32_t)two.size()) + two;
+          writeAll(L"C:\\Friends.tapparsaw", pack); setp("Filter Cutoff", .9f); drop(L"C:\\Friends.tapparsaw");
+          check(exists(lib + L"\\Neon Friends\\Shared One.tapparsaw") && exists(lib + L"\\Neon Friends\\Shared Two.tapparsaw") && getp(cut) == want, "dropping a category file adds all its sounds under their category and plays the first");
+          drop(L"C:\\Friends.tapparsaw"); check(!exists(lib + L"\\Neon Friends\\Shared One 2.tapparsaw"), "dropping it again adds nothing twice");
+          const std::string meta = txt("bass") + txt("") + txt(""); writeAll(L"C:\\Deep One.tapparsaw", state + meta + u32((uint32_t)meta.size()) + "TSMT"); drop(L"C:\\Deep One.tapparsaw");
+          check(exists(lib + L"\\Bass\\Deep One.tapparsaw"), "a shared Bass sound lands with your own Bass sounds"); shot(e, dir, "shared"); }
     }
     IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); plug->SaveRestoreState(s, TRUE); std::vector<int> was; for (int i = 0; i < plug->Info->NumParams; ++i) was.push_back(getp(i));
     TFruityPlug* second = make(&h, 43); s->Seek({}, STREAM_SEEK_SET, nullptr); second->SaveRestoreState(s, FALSE); bool same = true; for (int i = 0; i < plug->Info->NumParams; ++i) same &= second->ProcessParam(i, 0, REC_GetValue) == was[i]; check(same, "project save and reload keeps every setting"); s->Release(); second->DestroyObject();

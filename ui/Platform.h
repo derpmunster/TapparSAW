@@ -65,6 +65,10 @@ int displayPercent();
 uint32_t ticks(); // ms
 std::string documents();
 void reveal(const std::string& folder);
+void revealFile(const std::string& file); // shows the file, selected, in Explorer or the Finder
+std::string desktop();
+std::string clipboardText();             // UTF-8, "" when there is no text
+bool copyText(const std::string& text);
 std::vector<std::string> midiInputs();   // names of the connected MIDI devices
 std::vector<std::string> flMidiInputs(); // those switched on in FL Studio's MIDI settings; empty without FL Studio
 void beep();

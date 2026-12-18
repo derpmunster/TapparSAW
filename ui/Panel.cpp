@@ -683,8 +683,8 @@ private:
     // ---------- making sounds: works in the background, so nothing stops while it listens ----------
     struct Making { std::thread t; std::atomic<bool> done{false}; std::vector<uint8_t> out; ~Making() { if (t.joinable()) t.join(); } };
     template <class F> void make(F job, int from) {
-        if (making) return; busy = from; making = std::make_unique<Making>(); Making* m = making.get(); const uint32_t seed = platform::ticks() * 2654435761u + ++made2;
-        m->t = std::thread([m, job, seed, state = ins.save()] { auto i = std::make_unique<Instrument>(); i->load(state.data(), state.size()); job(*i, seed); m->out = i->save(); m->done = true; });
+        if (making) return; busy = from; making = std::make_unique<Making>(); Making* m = making.get(); const uint32_t seed = platform::ticks() * 2654435761u + ++made2; const auto state = ins.save(); // plain captures: GCC's Objective-C++ reads [x = ...] as a message
+        m->t = std::thread([m, job, seed, state] { auto i = std::make_unique<Instrument>(); i->load(state.data(), state.size()); job(*i, seed); m->out = i->save(); m->done = true; });
     }
     bool made() { // the window's timer brings the result in as one step for Undo
         if (!making || !making->done) return false; making->t.join(); const auto d = std::move(making->out); making.reset(); busy = -1; const bool multi = ins.synth.isMulticore(); snapshot(); apply(d); (void)multi; heat.reset(); return true;
@@ -792,7 +792,7 @@ private:
             case BKind: { std::vector<std::wstring> v; for (auto* c : kCategories) v.push_back(wideText(c)); const int r = menuAt(btn[b], v, kind); if (r >= 0) kind = r; break; }
             case BNature: { std::vector<std::wstring> v; for (auto* c : kCharacters) v.push_back(wideText(c)); const int r = menuAt(btn[b], v, nature); if (r >= 0) nature = r; break; }
             case BHeld: heldNotes = !heldNotes; break;
-            case BNew: make([k = kind, n = nature, seq = !heldNotes](Instrument& i, uint32_t seed) { breed(i, k, seq, n, seed); }, b); break;
+            case BNew: { const int k = kind, n = nature; const bool seq = !heldNotes; make([k, n, seq](Instrument& i, uint32_t seed) { breed(i, k, seq, n, seed); }, b); break; }
             case BVary: make([](Instrument& i, uint32_t seed) { vary(i, guessKind(i), seed); }, b); break;
             case BPolish: make([](Instrument& i, uint32_t) { polish(i, guessKind(i)); }, b); break;
             case BEqReset: resetPoint(eqPick); break;
@@ -803,7 +803,7 @@ private:
             case BSolo1: case BSolo2: case BSolo3: { auto& solo = ins.synth.compressor().solo; solo = solo == b - BSolo1 ? -1 : b - BSolo1; break; }
             case BRun: once(SeqOn, ins.synth.get(SeqOn) > .5f ? 0.f : 1.f); break;
             case BMOff: case BMStab: case BMLoop: once(MMode, (b - BMOff) / 2.f); break;
-            case BRole1: case BRole1 + 1: case BRole1 + 2: case BRole1 + 3: case BRole1 + 4: case BRole6: kind = kRoleKind[b - BRole1]; heldNotes = true; make([r = b - BRole1](Instrument& i, uint32_t) { turnInto(i, r); }, b); break;
+            case BRole1: case BRole1 + 1: case BRole1 + 2: case BRole1 + 3: case BRole1 + 4: case BRole6: { kind = kRoleKind[b - BRole1]; heldNotes = true; const int r = b - BRole1; make([r](Instrument& i, uint32_t) { turnInto(i, r); }, b); break; }
             case BLibrary: imprintMenu(); break;
             case BLoad: browse(); break;
             case BRecord: record(); break;

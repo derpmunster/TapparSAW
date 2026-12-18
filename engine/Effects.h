@@ -49,8 +49,8 @@ struct EqBand { // one state-variable stage; out = x * m0 + band * m1 + low * m2
 constexpr int kEqBands = 8; // the cuts are two stages each, 24 dB per octave
 inline bool eqActive(const float* v) { return v[EOn] > .5f && (v[ELoCut] > 10.5f || v[EHiCut] < 19900 || std::fabs(v[ELoG]) > .02f || std::fabs(v[E1G]) > .02f || std::fabs(v[E2G]) > .02f || std::fabs(v[EHiG]) > .02f); }
 // Fills the stages in use and returns how many there are.
-inline int eqStages(const float* v, float sr, EqBand* b, int* id) {
-    int n = 0; auto add = [&](int slot, int type, float hz, float db, float q) { id[n] = slot; b[n++] = EqBand::make(type, hz, db, q, sr); };
+inline int eqStages(const float* v, float sr, EqBand* b, int* slots) { // "slots", not "id": the Mac window compiles this as Objective-C++
+    int n = 0; auto add = [&](int slot, int type, float hz, float db, float q) { slots[n] = slot; b[n++] = EqBand::make(type, hz, db, q, sr); };
     if (v[ELoCut] > 10.5f) { add(0, EqBand::LowCut, v[ELoCut], 0, .5412f); add(1, EqBand::LowCut, v[ELoCut], 0, 1.3066f); }
     if (std::fabs(v[ELoG]) > .02f) add(2, EqBand::LowShelf, v[ELoF], v[ELoG], .7071f);
     if (std::fabs(v[E1G]) > .02f) add(3, EqBand::Bell, v[E1F], v[E1G], v[E1Q]);

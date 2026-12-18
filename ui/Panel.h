@@ -25,13 +25,17 @@ struct PanelHost {
     virtual void appPick(int) {}
     virtual double tempo() const { return 0; }       // what Settings shows and lets you type
     virtual void setTempo(double) {}
+    // The keyboard under the window (since 1.6). A note from it, velocity 0..1; 0 lets it go. Each version plays it its own way.
+    virtual void playNote(int note, float velocity) { (void)note; (void)velocity; }
+    virtual int typingKeys() const { return -1; } // the app: the lowest note the computer keyboard plays now, or -1
+    virtual bool midiClock() const { return false; } // the app: a MIDI clock sets the tempo now
 };
 
 class Panel {
 public:
-    static constexpr int W = 1120, H = 672;
+    static constexpr int W = 1120, H = 672, KB = 108; // KB: the keyboard strip under the window, when it is shown (since 1.6)
     static float scale(); // shared by all windows in this process
-    static int width(); static int height(); // in window pixels
+    static int width(); static int height(bool standalone = false); // in window pixels, with the keyboard when it is shown
     static Panel* create(void* parent, PanelHost& host);
     virtual ~Panel() = default;
     virtual void* window() const = 0;

@@ -167,6 +167,7 @@ public:
     void resized(int w, int h) override;
     bool usesPitchWheel() const override { return true; }
     bool paramMenu(int p, PanelWindow& w, int x, int y) override;
+    void playNote(int note, float vel) override { Lock l(m); if (vel > 0) noteOn(kPanelChannel, note, -1, vel, 0); else noteOff(kPanelChannel, note, -1); } // the window's keyboard
     struct View; View* view = nullptr;
 
     DEFINE_INTERFACES
@@ -179,12 +180,14 @@ public:
 private:
     using Lock = std::lock_guard<std::recursive_mutex>;
     struct Note { int channel = -1, pitch = 0, id = 0; bool held = false, sustained = false; engine::VoiceInput base, now; };
-    void clearNotes() { for (auto& n : notes) n = {}; pedalDown = false; }
+    static constexpr int kPanelChannel = 16; // past the host's 16 channels, so its notes and the window's never mix
+    void clearNotes() { for (auto& n : notes) n = {}; pedalDown = false; ins.unlight(); }
     void noteOn(int ch, int pitch, int id, float vel, float cents) {
         engine::VoiceInput in; in.pitchCents = 100.f * pitch + cents; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
         int v = ins.synth.noteOn(in);
         if (v < 0) { ins.synth.kill(ins.synth.oldest()); v = ins.synth.noteOn(in); }
         if (v >= 0) notes[v] = {ch, pitch, id, true, false, in, in};
+        ins.light(pitch, true); // for the window's keyboard
     }
     void express(const NoteExpressionValueEvent& e) {
         for (int i = 0; i < Synth::kVoices; ++i) {
@@ -205,6 +208,7 @@ private:
         return ins.knobs && l && l->at(cc) >= 0;
     }
     void noteOff(int ch, int pitch, int id) {
+        ins.light(pitch, false);
         for (int i = 0; i < Synth::kVoices; ++i) {
             Note& n = notes[i]; if (!n.held || n.channel != ch || n.pitch != pitch || !(id == -1 || n.id == -1 || n.id == id)) continue;
             n.held = false; if (pedalDown) n.sustained = true; else ins.synth.noteOff(i);
@@ -250,5 +254,5 @@ bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own me
 }
 
 BEGIN_FACTORY_DEF("TapparSAW", "", "")
-    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "TapparSAW", 0, PlugType::kInstrumentSynth, "1.5.1", kVstVersionString, Plugin::make)
+    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "TapparSAW", 0, PlugType::kInstrumentSynth, "1.6.0", kVstVersionString, Plugin::make)
 END_FACTORY

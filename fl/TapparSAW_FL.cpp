@@ -108,18 +108,19 @@ public:
             intptr_t steal = 0;
             {
                 Lock l(m);
-                // a slot is free only when the synth is done with it and FL has let go of it
-                for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params && ins.synth.active(i)) ins.synth.kill(i);
+                tidy();
                 const int i = freeSlot();
-                if (i >= 0) { const float vel = std::clamp(p->InitLevels.Vol, 0.f, 1.f); ins.synth.noteOnAt(i, input(p->FinalLevels, vel)); v[i] = {p, tag, false, vel}; return i + 1; }
-                Slot& s = v[ins.synth.oldest()]; if (!s.dying) { s.dying = true; steal = s.tag; }
+                if (i >= 0) { const float vel = std::clamp(p->InitLevels.Vol, 0.f, 1.f); const int note = (int)std::lround((kC5 + p->InitLevels.Pitch) / 100); ins.synth.noteOnAt(i, input(p->FinalLevels, vel)); v[i] = {p, tag, false, vel, note}; ins.light(note, true); return i + 1; }
+                const int o = ins.synth.oldest(); Slot& s = v[o];
+                if (s.panel) { ins.synth.kill(o); s = {}; continue; } // a note from the window's keyboard makes room at once
+                if (!s.dying) { s.dying = true; steal = s.tag; }
             }
             if (steal) fl->Voice_Kill(steal, 1);
         }
         return FVH_Null;
     }
-    void _stdcall Voice_Release(TVoiceHandle h) override { Lock l(m); if (valid(h)) ins.synth.noteOff((int)h - 1); }
-    void _stdcall Voice_Kill(TVoiceHandle h) override { Lock l(m); if (valid(h)) { ins.synth.kill((int)h - 1); v[h - 1] = {}; } }
+    void _stdcall Voice_Release(TVoiceHandle h) override { Lock l(m); if (valid(h)) { ins.synth.noteOff((int)h - 1); ins.light(v[h - 1].note, false); } }
+    void _stdcall Voice_Kill(TVoiceHandle h) override { Lock l(m); if (valid(h)) { ins.synth.kill((int)h - 1); ins.light(v[h - 1].note, false); v[h - 1] = {}; } }
     int _stdcall Voice_ProcessEvent(TVoiceHandle, int, int, int) override { return 0; }
     int _stdcall Voice_Render(TVoiceHandle, PWAV32FS, int&) override { return FVR_NoMoreData; }
     void _stdcall NewTick() override {}
@@ -127,7 +128,9 @@ public:
     void _stdcall MIDIIn(int& msg) override { // status, number, value, port
         if ((msg & 0xF0) != 0xB0) return;
         FLPlugin* none = nullptr; gActive.compare_exchange_strong(none, this); if (gActive != this) return;
-        const int p = controls::moved(ins.synth, pickup, msg >> 8 & 127, (msg >> 16 & 127) / 127.f, ins.knobs); if (p >= 0) moved[p] = true;
+        const int cc = msg >> 8 & 127; const float value = (msg >> 16 & 127) / 127.f;
+        const int p = controls::moved(ins.synth, pickup, cc, value, ins.knobs); if (p >= 0) moved[p] = true;
+        if (cc == 1) { const auto* l = controls::state().layout.load(); if (!(ins.knobs && l && l->at(1) >= 0)) ins.synth.setWheel(value); } // the mod wheel, unless the controller's map gives its number to a knob
     }
     void _stdcall MsgIn(intptr_t) override {}
     int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }
@@ -137,6 +140,14 @@ public:
     Instrument& instrument() override { return ins; }
     void beginEdit(int) override {}
     bool insideFL() const override { return true; }
+    void playNote(int note, float vel) override { // the window's keyboard: voices of our own that FL knows nothing about
+        Lock l(m);
+        if (vel <= 0) { for (int i = 0; i < Synth::kVoices; ++i) if (v[i].panel && v[i].note == note && !v[i].dying) { v[i].dying = true; ins.synth.noteOff(i); } ins.light(note, false); return; }
+        tidy(); int i = freeSlot();
+        for (int k = 0; k < Synth::kVoices && i < 0; ++k) if (v[k].panel) { ins.synth.kill(k); i = k; } if (i < 0) return; // every voice is playing FL's own notes
+        VoiceInput in; in.velocity = vel; in.pitchCents = 100.f * note; fl->ComputeLRVol(in.gainL, in.gainR, 0, vel);
+        ins.synth.noteOnAt(i, in); v[i] = {}; v[i].panel = true; v[i].note = note; v[i].velocity = vel; ins.light(note, true);
+    }
     void edit(int p, float n) override { gActive = this; ins.synth.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
     void endEdit(int) override {}
     void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); }
@@ -162,10 +173,11 @@ public:
 
 private:
     using Lock = std::lock_guard<std::recursive_mutex>;
-    struct Slot { PVoiceParams params = nullptr; intptr_t tag = 0; bool dying = false; float velocity = .78f; };
+    struct Slot { PVoiceParams params = nullptr; intptr_t tag = 0; bool dying = false; float velocity = .78f; int note = -1; bool panel = false; }; // panel: a note from the window's keyboard, `dying` once it is let go
     static constexpr int kChunk = 512;
 
-    int freeSlot() const { for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params) return i; return -1; }
+    int freeSlot() const { for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params && !(v[i].panel && ins.synth.active(i))) return i; return -1; }
+    void tidy() { for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params && !v[i].panel && ins.synth.active(i)) ins.synth.kill(i); } // a slot is free only when the synth is done with it and FL has let go of it
     bool valid(TVoiceHandle h) const { return h >= 1 && h <= Synth::kVoices && v[h - 1].params; }
     int toInt(int p) const { return (int)std::lround(ins.synth.get(p) * kScale); }
     VoiceInput input(const TLevelParams& f, float velocity) { VoiceInput i; i.velocity = velocity; i.pitchCents = kC5 + f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }

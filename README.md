@@ -12,6 +12,7 @@ A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Stud
 - Seven effects in any order: eighteen distortions, phaser, chorus types, delay with filters, reverb, an EQ with a live spectrum and a three-band compressor
 - Sequencer with patterns of 1 to 16 steps, an arpeggiator and chords in mono patterns
 - 661 presets in six categories with a browser (role, style, sounds like, search, favourites), your own categories, and sharing as one file or a short text
+- A keyboard under the window for the mouse, with pitch and mod wheels; the mod wheel opens the filter or adds vibrato
 - Undo for everything
 - Mono, legato and poly modes, three LFOs, envelopes up to 60 seconds, per-note expression in VST3
 - MIDI controllers found automatically, mapped per project when you choose, with a page that shows and teaches every knob
@@ -20,7 +21,7 @@ A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Stud
 
 The FL Studio version adds slide notes, and per-note pitch, pan, Mod X and Mod Y from the piano roll.
 
-The standalone app (`TapparSAW.exe`, Windows) plays without a DAW: from any MIDI keyboard or the computer keyboard, through Windows audio, with its own tempo or a MIDI clock. It opens with the sound you played last.
+The standalone app (`TapparSAW.exe`, Windows) plays without a DAW: from any MIDI keyboard or the computer keyboard, through Windows audio, with a tempo box and Tap button or a MIDI clock. It opens with the sound you played last.
 
 The user's guide for Windows and Mac is `docs/TapparSAW Users Guide.pdf`.
 

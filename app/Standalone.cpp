@@ -62,7 +62,7 @@ public:
         WNDCLASSW c{}; c.lpfnWndProc = proc; c.hInstance = inst; c.lpszClassName = kClass; c.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); c.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW); c.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
         RegisterClassW(&c);
         const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT r{0, 0, Panel::width(), Panel::height()}; AdjustWindowRect(&r, style, FALSE);
+        RECT r{0, 0, Panel::width(), Panel::height(true)}; AdjustWindowRect(&r, style, FALSE);
         int x = platform::setting("App x", INT_MIN), y = platform::setting("App y", INT_MIN); POINT corner{x + 40, y + 20};
         if (x == INT_MIN || !MonitorFromPoint(corner, MONITOR_DEFAULTTONULL)) x = y = CW_USEDEFAULT; // a screen that is gone: let Windows place it
         wnd = CreateWindowExW(0, kClass, L"TapparSAW", style, x, y, r.right - r.left, r.bottom - r.top, nullptr, nullptr, inst, this);
@@ -91,6 +91,9 @@ public:
     bool standalone() const override { return true; }
     double tempo() const override { return player.tempoNow(); }
     void setTempo(double t) override { player.tempo = t; platform::remember("App tempo", (int)std::lround(t * 10)); }
+    bool midiClock() const override { return player.clockTempo() > 0; }
+    void playNote(int note, float vel) override { player.midi(vel > 0 ? 0x9F | note << 8 | std::clamp((int)std::lround(vel * 127), 1, 127) << 16 : 0x8F | note << 8); } // the window's keyboard, on a channel of its own
+    int typingKeys() const override { return keysOn ? octave : -1; }
     void appMenu(std::vector<MenuItem>& m) override {
         std::wstring def; shown = outputs(&def);
         MenuItem out{0, L"Audio output"}; out.sub.push_back({ItemDefault, L"Windows default" + (def.empty() ? L"" : L": " + def), want == 0});

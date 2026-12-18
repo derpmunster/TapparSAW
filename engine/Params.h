@@ -36,6 +36,7 @@ enum Param {
     EOn, ELoCut, ELoF, ELoG, E1F, E1G, E1Q, E2F, E2G, E2Q, EHiF, EHiG, EHiCut,
     XTone, XWeight, XAttack, XLength, XWidth, XMotion, XGrit, XSpace, // 1.4
     SeqMode, ArpOrder, ArpOctaves, ArpRepeat, ArpHold, FDriveType, // 1.5
+    ModWheel, // 1.6
     NumParams
 };
 
@@ -57,6 +58,7 @@ inline const char* const kFilters[] = {"Poly 24 LP", "Poly 12 LP", "Poly BP", "P
                                        "Grit LP", "Grit HP", "State LP", "State BP", "State Notch", "Howl 12 LP", "Regal 24 LP", "Silk 24 LP", "Thick 24 LP"};
 constexpr int kFilters14 = 11; // 1.4 had the first 11
 inline const char* const kDriveTypes[] = {"Soft", "Warm", "Bite", "Fuzz"};
+inline const char* const kWheelTargets[] = {"Cutoff", "Vibrato"};
 inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random"};
 // What LFO 2 and 3 can move. `depth` is how far 100 % goes, in knob travel, for those that are plain knobs.
 enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, kNumTargets };
@@ -270,6 +272,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Arp Repeat", "Repeat", Kind::Linear, 1, 4, 1, "", nullptr},
     {"Arp Hold", "Hold", Kind::Choice, 0, 1, 0, "", kOffOn},
     {"Filter Drive Type", "Drive type", Kind::Choice, 0, 3, 0, "", kDriveTypes},
+    {"Mod Wheel Target", "Mod wheel", Kind::Choice, 0, 1, 0, "", kWheelTargets},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
@@ -317,7 +320,10 @@ inline float from13(int p, float n) {
 }
 inline float defaultNorm(int p) { return toNorm(p, kParams[p].def); }
 // A value saved by a version that had `count` parameters, as today's.
-inline float upgrade(int count, int p, float n) { return count <= SeqKeys ? from13(p, n) : count <= SeqMode ? from14(p, n) : n; }
+inline float upgrade(int count, int p, float n) {
+    if (p == ModWheel && count <= ModWheel) return 1; // saved before 1.6: the mod wheel keeps adding vibrato, as it did then
+    return count <= SeqKeys ? from13(p, n) : count <= SeqMode ? from14(p, n) : n;
+}
 
 inline void formatValue(int p, float n, char* out, size_t size) {
     const ParamInfo& i = kParams[p];

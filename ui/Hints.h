@@ -55,4 +55,5 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"The order in which held keys take turns. Chord plays them all together", L"How many octaves the arpeggio climbs before it starts over",
     L"How many times each note plays before the next one", L"Keeps the arpeggio playing after you let go. The next chord replaces it",
     L"How the filter's drive colours the sound: Soft rounds it, Warm adds body, Bite adds edge, Fuzz breaks it up",
+    L"What the mod wheel does: Cutoff opens the filter, up to four octaves. Vibrato adds vibrato from LFO 1",
 };

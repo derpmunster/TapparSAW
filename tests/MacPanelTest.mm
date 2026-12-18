@@ -5,12 +5,13 @@
 #include "../ui/Panel.h"
 using namespace engine;
 static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
-struct Host : PanelHost { Instrument ins; int edits = 0, dirty = 0; Instrument& instrument() override { return ins; } void beginEdit(int) override {} void edit(int p, float n) override { ins.synth.set(p, n); ++edits; } void endEdit(int) override {} void stateChanged() override { ++dirty; } void setMulticore(bool on) override { ins.synth.setMulticore(on); } void resized(int, int) override {} bool usesPitchWheel() const override { return true; } };
+struct Host : PanelHost { Instrument ins; int edits = 0, dirty = 0, played = -1; void playNote(int n, float vel) override { played = vel > 0 ? n : -1; } Instrument& instrument() override { return ins; } void beginEdit(int) override {} void edit(int p, float n) override { ins.synth.set(p, n); ++edits; } void endEdit(int) override {} void stateChanged() override { ++dirty; } void setMulticore(bool on) override { ins.synth.setMulticore(on); } void resized(int, int) override {} bool usesPitchWheel() const override { return true; } };
 static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
 int main(int argc, char** argv) {
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
     NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 20, 1120, 672) styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]; [w makeKeyAndOrderFront:nil];
     if (argc > 2) platform::remember("Skin", atoi(argv[2]));
+    platform::remember("Keyboard", 0); platform::remember("Keyboard octave", 36); // the plugins open without the keyboard until it is asked for
     Host h; Panel* p = Panel::create([w contentView], h); NSView* v = (NSView*)p->window(); check(v && [v superview], "view attached"); pump(.2);
     auto ev = [&](NSEventType t, float x, float y, NSUInteger mod, int clicks) { NSPoint q = [v convertPoint:NSMakePoint(x, y) toView:nil]; return [NSEvent mouseEventWithType:t location:q modifierFlags:mod timestamp:0 windowNumber:[w windowNumber] context:nil eventNumber:0 clickCount:clicks pressure:1]; };
     auto drag = [&](std::vector<NSPoint> pts, NSUInteger mod = 0) { [v mouseDown:ev(NSLeftMouseDown, pts[0].x, pts[0].y, mod, 1)]; for (auto& q : pts) [v mouseDragged:ev(NSLeftMouseDragged, q.x, q.y, mod, 1)]; [v mouseUp:ev(NSLeftMouseUp, pts.back().x, pts.back().y, mod, 1)]; };
@@ -40,6 +41,12 @@ int main(int argc, char** argv) {
     drag({{300, 140}, {600, 200}, {300, 200}}); check(s.fxOrder() == kFxDefault, "back over its own panel, nothing changes"); s.set(CMix, 0); click(757, 36);
     drag({{387, 575}, {387, 545}}); check(s.get(XTone) > .6f, "a shape knob turns"); [v mouseDown:ev(NSLeftMouseDown, 387, 575, 0, 2)]; [v mouseUp:ev(NSLeftMouseUp, 387, 575, 0, 2)]; check(std::fabs(s.get(XTone) - .5f) < 1e-3f, "and a double-click puts it back in the middle");
     [v mouseDown:ev(NSLeftMouseDown, 96, 400, NSCommandKeyMask, 1)]; NSTextField* box = nil; for (NSUInteger i = 0; i < [[v subviews] count]; ++i) { id q = [[v subviews] objectAtIndex:i]; if ([q isKindOfClass:[NSTextField class]]) box = q; } check(box != nil, "Command+click opens a value box"); if (box) { shot("typing"); click(700, 60); pump(.1); check([[v subviews] count] == 0, "clicking away closes it"); }
+    { // the keyboard under the window (since 1.6)
+        click(1060, 658); pump(.1); check(std::lround([v frame].size.height) == 780, "the Keyboard button opens the keyboard under the window"); shot("keyboard");
+        [v mouseDown:ev(NSLeftMouseDown, 637, 742, 0, 1)]; const int played = h.played; [v mouseUp:ev(NSLeftMouseUp, 637, 742, 0, 1)]; check(played == 60 && h.played == -1, "a click on a key plays it and lets it go");
+        drag({{65, 750}, {65, 720}, {65, 690}}); check(s.wheelNow() > .99f, "the mod wheel follows the mouse"); s.setWheel(0);
+        click(1060, 658); pump(.1); check(std::lround([v frame].size.height) == 672, "and the button hides it again");
+    }
     p->destroy(); check([[[w contentView] subviews] count] == 0, "closes"); for (int i = 0; i < 20; ++i) { Panel* q = Panel::create([w contentView], h); pump(.04); q->destroy(); } check(true, "20 reopenings"); pump(.2);
     printf("%d failed\n", bad); [w close]; [pool release]; return bad;
 }

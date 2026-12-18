@@ -1,7 +1,9 @@
 // Starts the standalone app as a user would and checks it from outside: one window of the panel's size, sound
-// from the computer keyboard (the output meter moves), one copy at a time, and the sound kept when it closes.
+// from the computer keyboard and the keyboard under the window (the output meter moves), the tempo box, one copy
+// at a time, and the sound kept when it closes.
 // Windows only; dev/apptest.sh runs it under Wine. Exit code = number of failed checks.
 #include <windows.h>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -27,10 +29,12 @@ static std::string savedName() { std::string n; if (FILE* f = _wfopen(stateFile(
 static void key(HWND panel, int code, bool down) { PostMessageW(panel, down ? WM_KEYDOWN : WM_KEYUP, 0, (LPARAM)(code << 16 | 1 | (down ? 0 : 3u << 30))); }
 static void press(WORD k) { INPUT i[2] = {}; i[0].type = i[1].type = INPUT_KEYBOARD; i[0].ki.wVk = i[1].ki.wVk = k; i[1].ki.dwFlags = KEYEVENTF_KEYUP; SendInput(2, i, sizeof(INPUT)); Sleep(250); }
 static DWORD tempoSetting() { DWORD v = 0, size = sizeof v; RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"App tempo", RRF_RT_REG_DWORD, nullptr, &v, &size); return v; }
-static void click(HWND panel, double scale, int x, int y) { const LPARAM at = MAKELPARAM((int)(x * scale), (int)(y * scale)); PostMessageW(panel, WM_LBUTTONDOWN, MK_LBUTTON, at); PostMessageW(panel, WM_LBUTTONUP, 0, at); }
+static LPARAM at(double scale, int x, int y) { return MAKELPARAM((int)(x * scale), (int)(y * scale)); }
+static void click(HWND panel, double scale, int x, int y) { PostMessageW(panel, WM_LBUTTONDOWN, MK_LBUTTON, at(scale, x, y)); PostMessageW(panel, WM_LBUTTONUP, 0, at(scale, x, y)); }
+static void forget(const wchar_t* name) { HKEY k; if (!RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\TapparSAW", 0, KEY_SET_VALUE, &k)) { RegDeleteValueW(k, name); RegCloseKey(k); } }
 
 int main() {
-    DeleteFileW(stateFile().c_str());
+    DeleteFileW(stateFile().c_str()); forget(L"App keyboard"); forget(L"App tempo"); forget(L"Keyboard octave"); // as on a new computer
     DWORD was = 0, size = sizeof was; const bool had = !RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"Scale", RRF_RT_REG_DWORD, nullptr, &was, &size);
     DWORD hundred = 100; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"Scale", REG_DWORD, &hundred, 4); // all of it on the test screen
     struct Back { bool had; DWORD was; ~Back() { if (had) RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"Scale", REG_DWORD, &was, 4); } } back{had, was};
@@ -41,8 +45,8 @@ int main() {
     check(!lstrcmpW(title, L"TapparSAW"), "and plays: the title shows no problem with the audio output");
     HWND panel = FindWindowExW(w, nullptr, L"TapparSAWPanel", nullptr); RECT c, p; GetClientRect(w, &c); if (panel) GetClientRect(panel, &p);
     printf("      window %ldx%ld, panel %ldx%ld\n", c.right, c.bottom, panel ? p.right : 0, panel ? p.bottom : 0);
-    check(panel && c.right == p.right && c.bottom == p.bottom && c.right * 3 == c.bottom * 5, "the window is the panel, at its own shape");
-    const double scale = c.right / 1120.;
+    const double scale = c.right / 1120.; const int H = 672; // the keyboard lies under that
+    check(panel && c.right == p.right && c.bottom == p.bottom && std::abs(c.bottom - (H + 108) * scale) < 1.5, "the window is the panel, at its own shape, with the keyboard under it");
 
     PROCESS_INFORMATION again = start(); const bool quit = WaitForSingleObject(again.hProcess, 10000) == WAIT_OBJECT_0;
     check(quit && count() == 1, "a second start brings the open window forward instead of opening another");
@@ -53,11 +57,24 @@ int main() {
     const int moved = differ(quiet, playing), left = differ(quiet, after); printf("      pixels changed while keys were held: %d, after letting go: %d\n", moved, left);
     check(moved > 20 && left < moved / 4, "keys A and T play notes: the output meter moves, and settles when they are let go");
 
+    { // the keyboard under the window: a click plays, the button hides it and brings it back, the tempo box follows the mouse
+        const auto still = picture(w); PostMessageW(panel, WM_LBUTTONDOWN, MK_LBUTTON, at(scale, 593, H + 70)); Sleep(700); const auto held = picture(w);
+        PostMessageW(panel, WM_LBUTTONUP, 0, at(scale, 593, H + 70)); Sleep(4000); const auto gone = picture(w); const int on = differ(still, held), off = differ(still, gone);
+        printf("      pixels changed while a key was held with the mouse: %d, after letting go: %d\n", on, off); check(on > 200 && off < on / 4, "a click on a key plays it: the key lights up and the meter moves, and both settle");
+        click(panel, scale, 1060, H - 14); Sleep(800); RECT a; GetClientRect(w, &a); click(panel, scale, 1060, H - 14); Sleep(800); RECT b; GetClientRect(w, &b);
+        printf("      height with the keyboard hidden %ld, shown again %ld\n", a.bottom, b.bottom); check(std::abs(a.bottom - H * scale) < 1.5 && b.bottom == c.bottom, "the Keyboard button hides the keyboard and brings it back");
+        const DWORD t0 = tempoSetting() ? tempoSetting() : 1200; PostMessageW(panel, WM_LBUTTONDOWN, MK_LBUTTON, at(scale, 1066, H + 43)); PostMessageW(panel, WM_MOUSEMOVE, MK_LBUTTON, at(scale, 1066, H + 33)); PostMessageW(panel, WM_MOUSEMOVE, MK_LBUTTON, at(scale, 1066, H + 23));
+        PostMessageW(panel, WM_LBUTTONUP, 0, at(scale, 1066, H + 23)); Sleep(500); printf("      tempo %.1f after dragging up 20 pixels\n", tempoSetting() / 10.); check(tempoSetting() == t0 + 100, "dragging the tempo box up raises the tempo");
+        SetForegroundWindow(w); PostMessageW(panel, WM_LBUTTONDOWN, MK_LBUTTON, at(scale, 1066, H + 43)); PostMessageW(panel, WM_LBUTTONUP, 0, at(scale, 1066, H + 43)); PostMessageW(panel, WM_LBUTTONDBLCLK, MK_LBUTTON, at(scale, 1066, H + 43)); PostMessageW(panel, WM_LBUTTONUP, 0, at(scale, 1066, H + 43)); Sleep(600);
+        for (WORD k : {(WORD)VK_BACK, (WORD)VK_BACK, (WORD)VK_BACK, (WORD)VK_BACK, (WORD)VK_BACK, (WORD)'9', (WORD)'6', (WORD)VK_RETURN}) press(k); Sleep(300);
+        printf("      tempo %.1f after typing 96\n", tempoSetting() / 10.); check(tempoSetting() == 960, "a double-click on it takes a typed tempo");
+    }
+
     click(panel, scale, 526, 36); Sleep(1500); // the next preset
     SetForegroundWindow(w); click(panel, scale, 1070, 36); Sleep(1500); for (int i = 0; i < 4; ++i) press(VK_DOWN); press(VK_RETURN); Sleep(500); // Settings > Tempo
     for (WORD k : {(WORD)'1', (WORD)'3', (WORD)'2', (WORD)VK_RETURN}) press(k); Sleep(500);
     printf("      tempo kept as %.1f BPM\n", tempoSetting() / 10.); check(tempoSetting() == 1320, "Settings > Tempo takes a typed tempo");
-    { HKEY k; if (!RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\TapparSAW", 0, KEY_SET_VALUE, &k)) { RegDeleteValueW(k, L"App tempo"); RegCloseKey(k); } }
+    forget(L"App tempo");
     PostMessageW(w, WM_CLOSE, 0, 0); const bool closed = WaitForSingleObject(app.hProcess, 10000) == WAIT_OBJECT_0;
     const std::string name = savedName(); printf("      kept: \"%s\"\n", name.c_str());
     check(closed && !name.empty() && name != "Init", "it closes and keeps the sound you were playing");

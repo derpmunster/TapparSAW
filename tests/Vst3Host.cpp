@@ -42,6 +42,15 @@ int main(int, char** argv) {
         MemoryStream st; comp->getState(&st); st.seek(0, IBStream::kIBSeekSet, nullptr); param(find("Filter Cutoff"), .1); run(1); check(comp->setState(&st) == kResultOk && std::fabs(ctl->getParamNormalized(find("Filter Cutoff")) - .8257) < .01, "state reloads");
         WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "V"; RegisterClassA(&wc); HWND w = CreateWindowA("V", "", WS_POPUP | WS_VISIBLE, 0, 0, 1120, 672, 0, 0, 0, 0);
         for (int k = 0; k < 5; ++k) { IPlugView* v = ctl->createView(ViewType::kEditor); ViewRect r; bool ok = v && v->getSize(&r) == kResultTrue && r.getWidth() >= 1120 && std::abs(r.getWidth() * 672 - r.getHeight() * 1120) < 2240 && v->attached(w, kPlatformTypeHWND) == kResultTrue && GetWindow(w, GW_CHILD); MSG m; for (int i = 0; i < 20; ++i) { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageA(&m); run(1); Sleep(5); } HWND c = GetWindow(w, GW_CHILD); ok &= IsWindow(c) != 0; if (v) { v->removed(); v->release(); } ok &= !IsWindow(c); if (!k || !ok) check(ok, "window opens and closes"); }
+        { // the keyboard under the window plays through the same voices as the host's notes, and says its new size
+            RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard"); RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard octave"); SetWindowPos(w, nullptr, 0, 0, 1120, 780, SWP_NOMOVE | SWP_NOZORDER);
+            IPlugView* v = ctl->createView(ViewType::kEditor); v->attached(w, kPlatformTypeHWND); HWND c = GetWindow(w, GW_CHILD); MSG m; auto pump = [&] { for (int i = 0; i < 10; ++i) { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageA(&m); Sleep(5); } };
+            auto click = [&](int x, int y) { SendMessageA(c, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y)); SendMessageA(c, WM_LBUTTONUP, 0, MAKELPARAM(x, y)); pump(); };
+            param(bend, .5); run(20); click(1060, 658); ViewRect r; v->getSize(&r); RECT cr; GetClientRect(c, &cr); printf("      with the keyboard: view %dx%d, window %ldx%ld\n", r.getWidth(), r.getHeight(), cr.right, cr.bottom); check(r.getHeight() == 780 && cr.bottom == 780, "the Keyboard button makes the window taller, and the view says so");
+            run(100); const size_t o = out.size(); SendMessageA(c, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(637, 742)); run(60); const double c4 = level(261.63, o + 9600, 9600);
+            SendMessageA(c, WM_LBUTTONUP, 0, MAKELPARAM(637, 742)); run(200); printf("      C4 from the window %.3f, after letting go %.6f\n", c4, std::fabs(out.back())); check(c4 > .01 && std::fabs(out.back()) < 1e-4, "a click on a key plays it and letting go ends it");
+            click(1060, 658); v->getSize(&r); check(r.getHeight() == 672, "and the button hides it again"); v->removed(); v->release(); SetWindowPos(w, nullptr, 0, 0, 1120, 672, SWP_NOMOVE | SWP_NOZORDER);
+        }
         au->setProcessing(false); comp->setActive(false);
     }
     printf("%d failed\n", bad); fflush(stdout); return bad;

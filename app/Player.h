@@ -28,7 +28,7 @@ public:
     double tempoNow(double at = now()) const { const double c = clockTempo(at); return c > 0 ? c : tempo.load(); }
 
     // Audio thread only, before the first block and whenever the device changes
-    void start(double sampleRate) { ins.synth.setSampleRate(sampleRate); for (auto& n : notes) n = {}; pedalDown = false; ins.synth.setBend(0); ins.synth.setWheel(0); }
+    void start(double sampleRate) { ins.synth.setSampleRate(sampleRate); for (auto& n : notes) n = {}; pedalDown = false; ins.synth.setBend(0); ins.synth.setWheel(0); ins.unlight(); }
     // Interleaved, `channels` wide: the synth goes to the first two, the rest stay silent. A one-channel device gets both sides mixed.
     void render(float* out, int frames, int channels, double at = now()) {
         drain();
@@ -64,8 +64,8 @@ private:
         else if (kind == 0xB0) {
             if (a == 64) pedal(b >= 64);
             else if (a == 1) { if (!knob(1, b / 127.f)) ins.synth.setWheel(b / 127.f); } // some small keyboards send the wheel's number from a knob
-            else if (a == 120) { for (int i = 0; i < engine::Synth::kVoices; ++i) ins.synth.kill(i); for (auto& n : notes) n = {}; ins.synth.flush(); } // all sound off, echoes too
-            else if (a == 123) { for (int i = 0; i < engine::Synth::kVoices; ++i) if (notes[i].held || notes[i].sustained) { notes[i] = {}; ins.synth.noteOff(i); } } // all notes off
+            else if (a == 120) { for (int i = 0; i < engine::Synth::kVoices; ++i) ins.synth.kill(i); for (auto& n : notes) n = {}; ins.synth.flush(); ins.unlight(); } // all sound off, echoes too
+            else if (a == 123) { for (int i = 0; i < engine::Synth::kVoices; ++i) if (notes[i].held || notes[i].sustained) { notes[i] = {}; ins.synth.noteOff(i); } ins.unlight(); } // all notes off
             else if (a == 121) { ins.synth.setBend(0); ins.synth.setWheel(0); pedal(false); } // reset controllers
             else knob(a, b / 127.f);
         }
@@ -75,8 +75,10 @@ private:
         int v = ins.synth.noteOn(in);
         if (v < 0) { ins.synth.kill(ins.synth.oldest()); v = ins.synth.noteOn(in); }
         if (v >= 0) notes[v] = {ch, pitch, true, false, in};
+        ins.light(pitch, true); // for the window's keyboard
     }
     void noteOff(int ch, int pitch) {
+        ins.light(pitch, false);
         for (int i = 0; i < engine::Synth::kVoices; ++i) {
             Note& n = notes[i]; if (!n.held || n.channel != ch || n.pitch != pitch) continue;
             n.held = false; if (pedalDown) n.sustained = true; else ins.synth.noteOff(i);

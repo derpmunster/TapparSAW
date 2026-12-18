@@ -77,6 +77,7 @@ static void setp(const char* n, float v) { plug->ProcessParam(param(n), (int)(v 
 int main(int argc, char** argv) {
     const char* dir = argc > 2 ? argv[2] : nullptr;
     if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
+    RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard"); // the plugins open without the keyboard until it is asked for
     { // what FL Studio writes when a controller is switched on in its MIDI settings
         const char* on = "1"; const char* off = "0"; RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Controller"); for (int k = 0; k < 8; ++k) RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", ("CC 3 " + std::to_string(k)).c_str());
         RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\nanoKONTROL2", "Enabled", REG_SZ, off, 2); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\A-PRO 1", "Enabled", REG_SZ, on, 2);
@@ -87,6 +88,7 @@ int main(int argc, char** argv) {
     check(plug && plug->HostTag == 42 && !strcmp(plug->Info->LongName, "TapparSAW") && (plug->Info->Flags & FPF_NewVoiceParams), "plugin created");
     plug->Dispatcher(FPD_SetSampleRate, 0, 48000); float bpm = 120; int tv; memcpy(&tv, &bpm, 4); plug->ProcessEvent(FPE_Tempo, tv, 0);
     setp("Osc 1 Detune", 0); setp("Osc 1 Mix", 0); setp("Drift", 0); setp("Filter Cutoff", 1); setp("Filter Envelope", .5f);
+    IStream* clean; CreateStreamOnHGlobal(nullptr, TRUE, &clean); plug->SaveRestoreState(clean, TRUE); // a plain saw, for checks that need to know the sound
     on(0, 6900); render(100); double a = level(440, 8000, 16384); printf("      440 Hz %.3f, next semitone %.4f\n", a, level(466.2, 8000, 16384)); check(a > .02 && a > 20 * level(466.2, 8000, 16384), "A4 plays at 440 Hz");
     render(100, [](int i) { P[0].FinalLevels.Pitch = 900 + 1200.f * std::min(1.f, i / 50.f); }); size_t end = out.size();
     check(level(880, end - 8192, 8192) > 20 * level(440, end - 8192, 8192), "FL slide lands an octave up");
@@ -232,7 +234,7 @@ int main(int argc, char** argv) {
         RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\A-PRO 1", "Enabled", REG_SZ, "0", 2);
         for (int k = 0; k < 3; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RIGHT, 0); PostMessageA(e, WM_KEYDOWN, VK_UP, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1071, 36); pump(60); shot(e, dir, "anycontroller");
         setp("Filter Cutoff", .5f); setp("Filter Resonance", .5f); cc(1, 30); pump(40); cc(21, 10); pump(40); cc(21, 40); pump(40); cc(22, 10); pump(40); cc(22, 90); pump(40); shot(e, dir, "anycontroller2");
-        check(std::abs(getp(cut) - 40 * 65536 / 127) < 900 && std::abs(getp(param("Filter Resonance")) - 90 * 65536 / 127) < 900, "a controller without a profile: the first knob turned takes the cutoff, the next the resonance, the wheel is left alone");
+        check(std::abs(getp(cut) - 40 * 65536 / 127) < 900 && std::abs(getp(param("Filter Resonance")) - 90 * 65536 / 127) < 900, "a controller without a profile: the first knob turned takes the cutoff, the next the resonance, the wheel is left alone"); cc(1, 0); // the wheel back down, for the sound checks after this
         RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\A-PRO 1", "Enabled", REG_SZ, "1", 2); click(e, 1038, 114); for (int k = 0; k < 8; ++k) RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", ("CC 3 " + std::to_string(k)).c_str());
         setp("Filter Resonance", .15f);
     }
@@ -285,6 +287,34 @@ int main(int argc, char** argv) {
           drop(L"C:\\Friends.tapparsaw"); check(!exists(lib + L"\\Neon Friends\\Shared One 2.tapparsaw"), "dropping it again adds nothing twice");
           const std::string meta = txt("bass") + txt("") + txt(""); writeAll(L"C:\\Deep One.tapparsaw", state + meta + u32((uint32_t)meta.size()) + "TSMT"); drop(L"C:\\Deep One.tapparsaw");
           check(exists(lib + L"\\Bass\\Deep One.tapparsaw"), "a shared Bass sound lands with your own Bass sounds"); shot(e, dir, "shared"); }
+    }
+    { // the keyboard under the window: its button, notes from the mouse, keys that light for FL's notes, the two wheels, and drawing in parts
+        RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard octave"); SetWindowPos(w, nullptr, 0, 0, 1120, 780, SWP_NOMOVE | SWP_NOZORDER);
+        RECT a; GetClientRect(e, &a); click(e, 1060, 658); pump(60); RECT b; GetClientRect(e, &b); printf("      window height %ld, with the keyboard %ld\n", a.bottom, b.bottom); check(a.bottom == 672 && b.bottom == 780, "the Keyboard button opens the keyboard under the window");
+        clean->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(clean, FALSE); clean->Release(); render(200); const int k0 = kills;
+        size_t o = out.size(); SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(637, 742)); render(60); const double c4 = band(261.63, o + 6000, 8192);
+        o = out.size(); SendMessageA(e, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(669, 742)); render(60); const double d4 = band(293.66, o + 6000, 8192), c4after = band(261.63, o + 6000, 8192);
+        SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(669, 742)); render(300); o = out.size(); render(40); double tail = 0; for (size_t i = o; i < out.size(); ++i) tail = std::max(tail, (double)std::fabs(out[i]));
+        printf("      C4 %.3f, then D4 %.3f with C4 at %.4f, after letting go %.5f\n", c4, d4, c4after, tail); check(c4 > .01 && d4 > .01 && c4after < d4 / 8 && tail < 1e-3 && kills == k0, "a click plays a key, sliding plays the next, letting go ends it, and FL's voices are left alone");
+        auto px = [&](int x, int y) { UpdateWindow(e); HDC dc = GetDC(e); const COLORREF c = GetPixel(dc, x, y); ReleaseDC(e, dc); return c; };
+        on(1, 6400); render(10); SendMessageA(e, WM_TIMER, 1, 0); pump(60); const COLORREF lit = px(701, 762); plug->Voice_Release(handles[1]); render(10); SendMessageA(e, WM_TIMER, 1, 0); pump(60); const COLORREF unlit = px(701, 762); render(300);
+        printf("      E4 key while FL plays it %06lx, after %06lx\n", lit, unlit); check(GetRValue(lit) > 200 && GetBValue(lit) < 120 && GetBValue(unlit) > 200, "a note FL plays lights its key");
+        setp("Filter Cutoff", .3f); on(1, 6900); render(60); o = out.size(); render(40); const double shut = level(2640, o, 8192); dragTo(e, {{65, 750}, {65, 720}, {65, 690}}); render(60); o = out.size(); render(40); const double open = level(2640, o, 8192);
+        SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(31, 748)); SendMessageA(e, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(31, 718)); render(60); o = out.size(); render(40); const double bent = level(493.88, o, 8192), straight = level(440, o, 8192);
+        SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(31, 718)); render(60); o = out.size(); render(40); const double back = level(440, o, 8192);
+        printf("      2640 Hz with the mod wheel down %.4f, up %.4f; bent: 494 Hz %.3f, 440 Hz %.4f; let go: 440 Hz %.3f\n", shut, open, bent, straight, back);
+        check(open > 3 * shut, "the mod wheel opens the filter"); check(bent > 10 * straight && back > .01, "the pitch wheel bends two semitones and springs back when let go");
+        SendMessageA(e, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(65, 750)); SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(65, 750)); render(60); o = out.size(); render(40); check(level(2640, o, 8192) < 1.5 * shut, "a double-click puts the mod wheel back to zero"); plug->Voice_Release(handles[1]); render(200);
+        click(e, 143, 728); pump(30); shot(e, dir, "keyboard"); // an octave up
+        auto grab = [](HWND w) { RECT r; GetClientRect(w, &r); HDC dc = GetDC(w), m = CreateCompatibleDC(dc); BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, r.right, -r.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0}; void* bits; HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); HGDIOBJ old = SelectObject(m, bm); BitBlt(m, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
+            std::vector<uint32_t> v((uint32_t*)bits, (uint32_t*)bits + r.right * r.bottom); SelectObject(m, old); DeleteDC(m); DeleteObject(bm); ReleaseDC(w, dc); return v; };
+        pump(6500); for (int x = 20; x < 1100; x += 41) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(x, 740)); UpdateWindow(e); } on(1, 6200); // after the last note on the hint line has gone for (int i = 0; i < 8; ++i) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); } plug->Voice_Release(handles[1]); for (int i = 0; i < 200; ++i) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); }
+        SendMessageA(e, WM_MOUSELEAVE, 0, 0); pump(60); UpdateWindow(e); const auto part = grab(e); shot(e, dir, "kbpart"); click(e, 104, 728); click(e, 143, 728); pump(60); UpdateWindow(e); const auto whole = grab(e); shot(e, dir, "kbwhole"); // octave down and up: all of it drawn again
+        size_t diff = 0; int x0 = 9999, y0 = 9999, x1 = -1, y1 = -1; for (size_t i = 0; i < std::min(part.size(), whole.size()); ++i) if ((part[i] & 0xFFFFFF) != (whole[i] & 0xFFFFFF) && !((i % 1120) >= 600 && (i % 1120) < 660 && i / 1120 < 56)) { ++diff; const int x = (int)(i % 1120), y = (int)(i / 1120); x0 = std::min(x0, x); y0 = std::min(y0, y); x1 = std::max(x1, x); y1 = std::max(y1, y); }
+        if (diff) printf("      differences between %d,%d and %d,%d\n", x0, y0, x1, y1); RECT c; GetClientRect(e, &c);
+        printf("      %zu pixels differ with the keyboard shown\n", diff); check(part.size() == whole.size() && diff == 0, "drawing the keyboard in parts leaves the same picture as drawing it all");
+        plug->Dispatcher(FPD_ShowEditor, 0, 0); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); e = plug->EditorHandle; pump(60); GetClientRect(e, &c); check(c.bottom == 780, "a window opened later has the keyboard too");
+        click(e, 1060, 658); pump(60); GetClientRect(e, &c); check(c.bottom == 672, "and the button hides it again"); SetWindowPos(w, nullptr, 0, 0, 1120, 672, SWP_NOMOVE | SWP_NOZORDER); RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard octave");
     }
     IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); plug->SaveRestoreState(s, TRUE); std::vector<int> was; for (int i = 0; i < plug->Info->NumParams; ++i) was.push_back(getp(i));
     TFruityPlug* second = make(&h, 43); s->Seek({}, STREAM_SEEK_SET, nullptr); second->SaveRestoreState(s, FALSE); bool same = true; for (int i = 0; i < plug->Info->NumParams; ++i) same &= second->ProcessParam(i, 0, REC_GetValue) == was[i]; check(same, "project save and reload keeps every setting"); s->Release(); second->DestroyObject();

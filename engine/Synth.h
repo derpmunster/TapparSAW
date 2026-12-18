@@ -35,8 +35,10 @@ public:
     void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; shaped = false; fx.prepare(s); bank.prepare(s); for (auto& v : voices) v.active = false; arp = Arp{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1) bpm = b; }
-    void setBend(float amount) { bend = amount; } // -1..1 of the bend range
+    void setBend(float amount) { bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
     void setWheel(float w) { wheel = w; } // 0..1, adds vibrato
+    float bendNow() const { return bend; }
+    float wheelNow() const { return wheel; }
     bool asleep() const { return quietFor > 5 * patch.sr && !anyActive(); }
     float takePeak(int c) { return peak[c].exchange(0); } // loudest sample since the last call, for the meter
     static constexpr int kScope = 4096; uint32_t scopeAt() const { return scopeW.load(std::memory_order_acquire); } // the last samples that left the synth, for the picture behind the equalizer
@@ -396,7 +398,8 @@ private:
         patch.lfo += (x - patch.lfo) * std::min(1.f, n / (.001f * (float)patch.sr)); // 1 ms: rounds hard edges
         patch.filterLfo = patch.v[FLfo] < .5f ? patch.lfo : patch.v[FLfo] < 1.5f ? patch.lfo2 : patch.lfo3;
         patch.bendCents += (bend * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
-        patch.vibratoCents += (wheel * 50 - patch.vibratoCents) * a;
+        const bool cutoff = patch.v[ModWheel] < .5f; // the mod wheel opens the filter (since 1.6), or adds vibrato as it did before
+        patch.vibratoCents += ((cutoff ? 0 : wheel * 50) - patch.vibratoCents) * a; patch.wheelOct += ((cutoff ? wheel * 4 : 0) - patch.wheelOct) * a;
     }
 
     // The eight shape knobs each turn a group of settings together: s is a knob's own position, m the shapes from -1 to 1.
@@ -471,7 +474,7 @@ private:
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};
-    float held = 0, bend = 0, wheel = 0, lastPitch = 6000, gain = 0;
+    float held = 0, lastPitch = 6000, gain = 0; std::atomic<float> bend{0}, wheel{0};
     bool haveLast = false;
     Arp arp; bool isKey[kVoices] = {}, keyDown[kVoices] = {}; uint32_t pressed[kVoices] = {}; float arpCents[kVoices] = {}, arpGain[kVoices], arpVel[kVoices];
     std::atomic<float> scope[kScope] = {}; std::atomic<uint32_t> scopeW{0}; std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0, rest[2] = {}, over = 1; double quietFor = 0;

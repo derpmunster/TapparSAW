@@ -13,6 +13,11 @@ struct Instrument {
     char name[32] = "Init";          // window / host thread only
     std::atomic<int> revision{0};    // bumped when many things change at once, so the window redraws
     std::atomic<bool> knobs{false};  // the controller's knobs are mapped in this project (since 1.5): off until the user maps them
+    std::atomic<uint32_t> lit[4] = {}; // the keys held now, for the window's keyboard (since 1.6). Each version sets them as notes come and go
+
+    void light(int note, bool on) { if (note < 0 || note > 127) return; const uint32_t b = 1u << (note & 31); if (on) lit[note >> 5] |= b; else lit[note >> 5] &= ~b; }
+    bool isLit(int note) const { return note >= 0 && note < 128 && (lit[note >> 5] >> (note & 31) & 1); }
+    void unlight() { for (auto& l : lit) l = 0; }
 
     Instrument() { synth.imprint.set(builtInImprint(15)); } // the piano
 

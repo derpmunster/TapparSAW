@@ -114,7 +114,7 @@ void fitMorph(Instrument& i, float amount);
 // A new sound: the bones of one factory preset, with the oscillators, movement or effects of others of its kind. The best of several is finished.
 inline void breed(Instrument& i, int kind, bool sequence, int nature, uint32_t seed) {
     Dice d(seed); std::vector<int> pool; for (int p = 1; p < kNumPresets; ++p) if (kPresets[p].category == kind && kPresets[p].sequence == sequence) pool.push_back(p); auto any = [&] { return pool[(size_t)d.pick((int)pool.size())]; };
-    const float bend = i.synth.get(BendRange); std::vector<uint8_t> best; float least = 1e9f;
+    const float bend = i.synth.get(BendRange), wheel = i.synth.get(ModWheel); std::vector<uint8_t> best; float least = 1e9f;
     for (int attempt = 0; attempt < 5; ++attempt) {
         const int a = any(), b = any(), c = any(), m = any(); const bool osc = d.chance(.65f), fx = d.chance(.6f), move = d.chance(.4f), amp = d.chance(.25f); i.loadPreset(a);
         auto take = [&](int from, Part what) { applyPreset(from, [&](int p, float v) { if (partOf(p) == what) i.synth.set(p, v); }); };
@@ -125,7 +125,7 @@ inline void breed(Instrument& i, int kind, bool sequence, int nature, uint32_t s
         nudge(i, d, 1); character(i, nature, d); const Heard h = listen(i, kind); const float t = trouble(i, h, kind) + (nature == CBright ? std::max(0.f, -18 - h.octave[6]) : nature == CDark || nature == CWarm ? std::max(0.f, h.octave[6] + 16) : 0);
         if (t < least) { least = t; best = i.save(); } if (t < .5f) break;
     }
-    i.load(best.data(), best.size()); polish(i, kind); i.synth.set(BendRange, bend); christen(i, d);
+    i.load(best.data(), best.size()); polish(i, kind); i.synth.set(BendRange, bend); i.synth.set(ModWheel, wheel); christen(i, d);
 }
 // A relative of the sound that is there now.
 inline void vary(Instrument& i, int kind, uint32_t seed) {
@@ -163,8 +163,8 @@ inline void turnInto(Instrument& i, int role) {
         {{O1Voices, 5}, {O1Detune, .2f}, {O1Mix, .6f}, {O1Width, .5f}, {Cutoff, 9000}, {FEnv, .05f}, {VelFilter, .35f}, {AAtt, 6}, {ASus, .9f}, {ARel, 160}, {VMode, 2}, {Glide, 45}, {HiPass, 140}, {DlMix, .2f}, {RvMix, .16f}, {RvAir, .5f}},
         {{O1Voices, 9}, {O1Detune, .3f}, {O1Mix, .8f}, {O1Width, 1}, {O2Wave, 0}, {O2Oct, 1}, {O2Level, .25f}, {O2Voices, 3}, {O2Detune, .25f}, {Cutoff, 5500}, {FEnv, 0}, {VelFilter, .2f}, {AAtt, 420}, {ADec, 1200}, {ASus, .9f}, {ARel, 1100}, {HiPass, 140}, {ChMix, .4f}, {ChType, 5}, {RvMix, .32f}, {RvDecay, 4}, {RvAir, .55f}, {UDrift, .35f}, {L2To, TCutoff}, {L2Amt, .2f}, {L2Rate, .12f}},
         {{O1Oct, 1}, {O1Voices, 7}, {O1Detune, .35f}, {O1Width, 1}, {O2Wave, 0}, {O2Semi, 7}, {O2Level, .3f}, {O2Voices, 3}, {SubLevel, .2f}, {Cutoff, 2400}, {Reso, .25f}, {FEnv, 0}, {AAtt, 1600}, {ASus, 1}, {ARel, 2800}, {HiPass, 60}, {PhMix, .3f}, {PhRate, .07f}, {RvMix, .42f}, {RvDecay, 8}, {RvSize, .9f}, {RvAir, .4f}, {L2To, TMorph}, {L2Amt, .25f}, {L2Rate, .07f}, {L3To, TCutoff}, {L3Amt, .3f}, {L3Rate, .05f}}};
-    static const float amount[kNumRoles] = {.6f, .85f, .95f, .75f, .75f, .85f}; const float bend = i.synth.get(BendRange); const Nature n = natureOf(i.synth.imprint.get());
-    for (int p = 0; p < NumParams; ++p) i.synth.set(p, defaultNorm(p)); i.synth.set(BendRange, bend); for (int k = 0; k < kSeqSteps; ++k) i.synth.setStep(k, Step{}); i.synth.setFxOrder(kFxDefault); i.synth.leaning = false;
+    static const float amount[kNumRoles] = {.6f, .85f, .95f, .75f, .75f, .85f}; const float bend = i.synth.get(BendRange), wheel = i.synth.get(ModWheel); const Nature n = natureOf(i.synth.imprint.get());
+    for (int p = 0; p < NumParams; ++p) i.synth.set(p, defaultNorm(p)); i.synth.set(BendRange, bend); i.synth.set(ModWheel, wheel); for (int k = 0; k < kSeqSteps; ++k) i.synth.setStep(k, Step{}); i.synth.setFxOrder(kFxDefault); i.synth.leaning = false;
     for (auto& s : base[role]) put(i, s.p, s.v); fitMorph(i, amount[role]);
     if (!n.held && role == RBass) put(i, ASus, .4f); if (role == RPluck) put(i, MStrike, n.held ? .6f : 1.f); if (role == RLead && !n.held) put(i, MStrike, .45f);
     if (role == RPad) { put(i, MMode, 2); put(i, MStrike, n.held ? .08f : .3f); put(i, MGrain, .5f); put(i, MSpeed, .35f); put(i, MSmooth, 90); } if (role == RDrone) { put(i, MMode, 2); put(i, MStrike, .1f); put(i, MGrain, .85f); put(i, MSpeed, .15f); put(i, MSmooth, 160); }

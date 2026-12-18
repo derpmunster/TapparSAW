@@ -29,7 +29,7 @@ struct Patch {               // real-unit values for the current control step
     float lfo = 0, lfo2 = 0, lfo3 = 0; // -1..1
     float filterLfo = 0;     // the one the filter listens to
     float modCents = 0, modOsc[3] = {}, modOct = 0, modPw = 0, swell[2][2] = {{1, 1}, {1, 1}}; // from LFO 2 and 3: pitch, cutoff, pulse width, and loudness left and right at the start and end of the step
-    float bendCents = 0, vibratoCents = 0;
+    float bendCents = 0, vibratoCents = 0, wheelOct = 0; // wheelOct: the mod wheel opening the filter (since 1.6)
     double sr = 44100;
     WaveRef wave[kOscs];
     const Stack* stack[kOscs] = {};
@@ -260,7 +260,7 @@ public:
         tailL = l[n - 1]; tailR = r[n - 1];
 
         // filter
-        const float oct = v[FEnv] * accent * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * v[LFilter] + p.modOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (in.velocity - .78f);
+        const float oct = v[FEnv] * accent * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * v[LFilter] + p.modOct + p.wheelOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (in.velocity - .78f);
         const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f));
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }

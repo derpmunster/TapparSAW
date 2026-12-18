@@ -54,7 +54,7 @@ class PanelImpl : public Panel, public PanelEvents {
     enum Btn { BPrev, BName, BNext, BSave, BUndoAll, BRedo, BSynth, BSeq, BMorph, BFx, BSettings, BKind, BNature, BHeld, BNew, BVary, BPolish, // header and strip
                BUni1, BUni2, BUni3, BLfo1, BLfo2, BLfo3, BEdit1, BEdit2, BEdit3, // synth
                BOsc1, BOsc2, BOsc3, BShape, BHarm, BSine, BTri, BSaw, BSquare, BPulse, BSuper, BSmooth, BNorm, BFlip, BWLoad, BWSave, BUndo, BClose, // wave editor
-               BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BRole1, BRole6 = BRole1 + 5, BComp, BStyles, BEqReset, BSolo1, BSolo2, BSolo3, BPick, BCount };
+               BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BRole1, BRole6 = BRole1 + 5, BComp, BStyles, BEqReset, BSolo1, BSolo2, BSolo3, BPick, BModeSeq, BModeArp, BCount };
 
 public:
     PanelImpl(void* parent, PanelHost& h) : host(h), ins(h.instrument()) {
@@ -99,9 +99,10 @@ private:
         bx += 14; for (int b : {BWLoad, BWSave}) { btn[b] = {bx, by, 84, 28}; bx += 88; }
         btn[BPick] = {ed.x + 18, ey, 400, 28};
 
-        btn[BRun] = {ed.x + 18, ey, 90, 28}; btn[BSeqClear] = {ed.x + 990, ey, 84, 28}; // sequencer
-        add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq);
-        float kx = ed.x + 168; for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, SeqKeys, SeqFit}) { const float w = p == SeqKeys ? 104.f : 78.f; add(p, fits(p), {kx, ed.y + ed.h - 74, w, 68}, VSeq); kx += w + 44; }
+        btn[BRun] = {ed.x + 18, ey, 90, 28}; btn[BModeSeq] = {ed.x + 116, ey, 108, 28}; btn[BModeArp] = {ed.x + 226, ey, 124, 28}; btn[BSeqClear] = {ed.x + 990, ey, 84, 28}; // sequencer
+        add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq); arpLaid = ins.synth.get(SeqMode) > .5f;
+        float kx = ed.x + 70; if (arpLaid) { for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, ArpOrder, ArpOctaves, ArpRepeat, ArpHold}) { const float w = p == ArpOrder ? 112.f : 78.f; add(p, fits(p), {kx, ed.y + ed.h - 74, w, 68}, VSeq); kx += w + 36; } }
+        else { kx = ed.x + 168; for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, SeqKeys, SeqFit}) { const float w = p == SeqKeys ? 104.f : 78.f; add(p, fits(p), {kx, ed.y + ed.h - 74, w, 68}, VSeq); kx += w + 44; } }
 
         btn[BLibrary] = {ed.x + 18, ey, 220, 30}; btn[BLoad] = {ed.x + 244, ey, 84, 30}; btn[BRecord] = {ed.x + 332, ey, 84, 30}; // Morph: choose, slide, or turn it into something
         for (int i = 0; i < 3; ++i) btn[BMOff + i] = {ed.x + 876 + 68.f * i, ey, 64, 30};
@@ -194,7 +195,7 @@ private:
     bool visible(int b) const {
         if (b <= BPolish) return true;
         switch (editing) {
-            case VSynth: return b <= BEdit3; case VSeq: return b == BRun || b == BSeqClear; case VMorph: return b >= BMOff && b <= BRole6 && ((b != BEarlier && b != BLater) || longSource());
+            case VSynth: return b <= BEdit3; case VSeq: return b == BRun || b == BSeqClear || b == BModeSeq || b == BModeArp; case VMorph: return b >= BMOff && b <= BRole6 && ((b != BEarlier && b != BLater) || longSource());
             case VFx: return b == BComp || b == BStyles || b == BEqReset; case VComp: return b == BClose || b == BStyles || (b >= BSolo1 && b <= BSolo3); case VCtl: return b == BClose || b == BPick; case VUnison: return b == BClose; default: return b >= BOsc1 && b <= BClose; }
     }
     bool waveOpen() const { return editing >= VOsc1 && editing <= VOsc3; }
@@ -209,10 +210,11 @@ private:
     }
 
     int shownFilter() const { return (int)toReal(DlFilter, ins.synth.get(DlFilter)); }
-    void reorder() { if (ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft) relayout(); } // at once, so the next click lands where it looks
+    bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid; } // the layout no longer fits the settings
+    void reorder() { if (moved()) relayout(); } // at once, so the next click lands where it looks
     void relayout() { layout(); back.reset(); hover = -1; dirty(); }
     bool changed() {
-        bool c = made(); if (drag < 0 && (ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft)) { relayout(); c = true; }
+        bool c = made(); if (drag < 0 && moved()) { relayout(); c = true; }
         if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
         if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; if (std::fabs(l - seen[b][0]) > .2f || std::fabs(m - seen[b][1]) > .1f) { seen[b][0] = l; seen[b][1] = m; if (editing == VFx) hurt(bandBar(VFx)); else { hurt(bandBar(VComp)); hurt(compBox(b)); } } }
@@ -318,6 +320,7 @@ private:
         switch (buttonAt(x, y)) {
             case -1: break;
             case BSeq: case BRun: return SeqOn;
+            case BModeSeq: case BModeArp: return SeqMode;
             case BMorph: case BMOff: case BMStab: case BMLoop: return MMode; case BFx: case BSynth: return -1;
             case BSettings: return -1;
             case BEdit1: case BEdit2: case BEdit3: return kOsc[buttonAt(x, y) - BEdit1].wave;
@@ -529,7 +532,7 @@ private:
         if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
     std::wstring hintText() const {
-        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer. Patterns can be 1 to 16 steps long"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
+        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BName, L"Browse presets by category, including your own"}, {BSave, L"Save this sound as your own preset"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"}};
         const int h = drag >= 0 ? drag : hover;
         if (eqDrag) { char f[32], v[32] = ""; const EqPoint& q = kEqPoints[eqPick]; formatValue(q.freq, shown[q.freq], f, sizeof f); if (q.gain >= 0) formatValue(q.gain, shown[q.gain], v, sizeof v); return std::wstring(q.name) + L": " + wideText(f) + (q.gain >= 0 ? L", " + wideText(v) : L""); }
         if (grab >= 0 && byPanel) return L"Drop it on another effect to give it that place in the signal path. The tiles along the top show the order";
@@ -563,8 +566,8 @@ private:
         ins.synth.setStep(i, s); dirty();
     }
     void sequencer(Graphics& g) {
-        overlay(g); const bool run = shown[SeqOn] > .5f; button(g, BRun, run ? L"On" : L"Off", run); button(g, BSeqClear, L"Clear");
-        text(g, shown[VMode] > .25f ? L"Hold a key or a chord: every held key feeds the steps. Drag steps for pitch, the orange marker for the length." : L"Hold a note to play the pattern. Drag steps up or down for pitch, and the orange marker to set the length.", {ed.x + 124, btn[BRun].y, 750, 28}, 14, skin().soft, StringAlignmentNear);
+        overlay(g); const bool run = shown[SeqOn] > .5f, arp = shown[SeqMode] > .5f; button(g, BRun, run ? L"On" : L"Off", run); button(g, BModeSeq, L"Sequence", !arp); button(g, BModeArp, L"Arpeggiator", arp); button(g, BSeqClear, L"Clear");
+        text(g, arp ? L"Hold a chord: its keys take turns. Steps that are off rest, accents and slides shape the rhythm." : shown[VMode] > .25f ? L"Hold a chord: every held key feeds the steps. Drag steps for pitch, the marker for the length." : L"Hold a note to play the pattern. Drag steps for pitch, and the orange marker for the length.", {ed.x + 362, btn[BRun].y, 620, 28}, 14, skin().soft, StringAlignmentNear);
         const int len = (int)std::lround(toReal(SeqSteps, shown[SeqSteps])); const float w = grid.w / kSeqSteps;
         SolidBrush cell(skin().well), cell4(skin().wellAlt), on(skin().accent), off(skin().track), night(skin().well); Pen zero(skin().line, 1), oct(skin().grid, 1);
         for (int i = 0; i < kSeqSteps; ++i) {
@@ -798,6 +801,7 @@ private:
             case BUndoAll: travel(past, future); break;
             case BRedo: travel(future, past); break;
             case BSettings: settings(); break;
+            case BModeSeq: case BModeArp: once(SeqMode, b == BModeArp ? 1.f : 0.f); reorder(); break;
             case BSeqClear: snapshot(); for (int i = 0; i < kSeqSteps; ++i) ins.synth.setStep(i, Step{}); host.stateChanged(); break;
             case BSynth: go(VSynth); break;
             case BSeq: go(VSeq); break;
@@ -1087,6 +1091,7 @@ private:
     std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; uint32_t lastTime = 0;
     Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false;
     const Skin* look = &skin();
+    bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls
     FxOrder shownOrder = kFxDefault, startOrder = kFxDefault; Box fxBox[kNumFx] = {}; int grab = -1, over = -1; bool grabbed = false, byPanel = false; float seen[3][2] = {};
     int row = 0; bool flag = false, drawing = false, harm = false;
     std::vector<float> source; double sourceRate = 44100; float sourceAt = 0; std::string sourceName;

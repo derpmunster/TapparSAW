@@ -173,6 +173,8 @@ public:
     void advance(int n, const Patch& p, const HeldKeys* held) { struck = false; if (!released) sequence(n, p, held); }
     // The followed key changed: keeps the pitch where it was, so slides and glides start from there.
     void shifted(float cents) { (seqAt == 0 ? glide : seqCents) += cents; switched = false; }
+    // The arpeggiator ties into this note: it slides from `cents` away in 22 ms, as a sequencer slide does, whatever the glide time.
+    void slideFrom(float cents) { glide = 0; seqCents = cents; seqTarget = 0; sliding = true; }
 
     // One control step of at most kStep stereo samples, in three stages so notes can share the filter.
     struct Work { alignas(16) float l[kStep], r[kStep]; Filter::Coef c; };

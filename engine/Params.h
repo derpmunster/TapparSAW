@@ -35,6 +35,7 @@ enum Param {
     FLfo, L2Wave, L2Sync, L2Rate, L2To, L2Amt, L2To2, L2Amt2, L3Wave, L3Sync, L3Rate, L3To, L3Amt, L3To2, L3Amt2,
     EOn, ELoCut, ELoF, ELoG, E1F, E1G, E1Q, E2F, E2G, E2Q, EHiF, EHiG, EHiCut,
     XTone, XWeight, XAttack, XLength, XWidth, XMotion, XGrit, XSpace, // 1.4
+    SeqMode, ArpOrder, ArpOctaves, ArpRepeat, ArpHold, // 1.5
     NumParams
 };
 
@@ -75,6 +76,9 @@ inline const char* const kModes[] = {"Poly", "Mono", "Legato"};
 inline const char* const kSync[] = {"Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4 D", "1/4", "1/4 T", "1/8", "1/8 T", "1/16"};
 inline const double kSyncBeats[] = {0, 16, 8, 4, 2, 1.5, 1, 2 / 3., .5, 1 / 3., .25};
 inline const char* const kKeyOrders[] = {"Up", "Down", "Up + down", "As played", "Random", "Last key"};
+inline const char* const kSeqModes[] = {"Sequence", "Arpeggiator"};
+inline const char* const kArpOrders[] = {"Up", "Down", "Up + down", "Down + up", "Inward", "Outward", "As played", "Random", "Chord"};
+enum ArpOrders { ArpUp, ArpDown, ArpUpDown, ArpDownUp, ArpIn, ArpOut, ArpPlayed, ArpRandom, ArpChord };
 constexpr int kLastKey = 5; // only the newest key counts
 inline const char* const kRates[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
 
@@ -257,6 +261,11 @@ inline const ParamInfo kParams[NumParams] = {
     {"Shape Motion", "Motion", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Shape Grit", "Grit", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Shape Space", "Space", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Sequencer Mode", "Mode", Kind::Choice, 0, 1, 0, "", kSeqModes},
+    {"Arp Order", "Order", Kind::Choice, 0, 8, 0, "", kArpOrders},
+    {"Arp Octaves", "Octaves", Kind::Linear, 1, 4, 1, "", nullptr},
+    {"Arp Repeat", "Repeat", Kind::Linear, 1, 4, 1, "", nullptr},
+    {"Arp Hold", "Hold", Kind::Choice, 0, 1, 0, "", kOffOn},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
@@ -265,7 +274,7 @@ inline constexpr int kOscs = 3;
 inline constexpr OscParams kOsc[kOscs] = {{O1Wave, O1Oct, -1, -1, -1, O1Level, O1Voices, O1Detune, O1Mix, O1Width, O1Shape, O1Stack, O1Sep, O1Pan, O1Inv},
                                           {O2Wave, O2Oct, O2Semi, O2Fine, O2PW, O2Level, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, O2Sep, O2Pan, O2Inv},
                                           {O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O3Sep, O3Pan, O3Inv}};
-inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices || p == O3Voices; } // whole numbers: they switch, never glide
+inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices || p == O3Voices || p == ArpOctaves || p == ArpRepeat; } // whole numbers: they switch, never glide
 inline constexpr float kTimeA = 1.0504f, kTimeB = 10.9529f; // kTimeA * (e^kTimeB - 1) = 60 s, and 250 ms at the half
 inline float toReal(int p, float n) {
     const ParamInfo& i = kParams[p];
@@ -305,6 +314,8 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { std::snprintf(out, size, i.kind == Kind::Bipolar ? "%+.0f %%" : "%.0f %%", v * 100); return; }
     if (p == BendRange) { std::snprintf(out, size, "%.0f st", v); return; }
     if (p == SeqSteps) { std::snprintf(out, size, v < 1.5f ? "%.0f step" : "%.0f steps", v); return; }
+    if (p == ArpOctaves) { std::snprintf(out, size, v < 1.5f ? "%.0f octave" : "%.0f octaves", v); return; }
+    if (p == ArpRepeat) { std::snprintf(out, size, v < 1.5f ? "%.0f time" : "%.0f times", v); return; }
     if (isCount(p)) { std::snprintf(out, size, v < 1.5f ? "%.0f voice" : "%.0f voices", v); return; }
     if (p == O2Semi || p == O3Semi) { std::snprintf(out, size, "%+.0f st", v); return; }
     const char* unit = i.unit;

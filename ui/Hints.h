@@ -51,4 +51,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"The high shelf lifts or lowers everything above this point", L"How much the highs are lifted or lowered", L"Everything above this point is cut away steeply. Fully right it is off",
     L"Darker to the left, brighter to the right", L"Thins out the lows to the left, fattens them to the right", L"Softer starts to the left, punchier ones to the right", L"Shorter and plucked to the left, longer and held to the right",
     L"Narrows to mono on the left, widens on the right", L"Holds still on the left, adds slow movement on the right", L"Cleans up to the left, roughens to the right", L"Dry to the left, more echo and room to the right",
+    L"Sequence plays the steps as a pattern. Arpeggiator plays the keys you hold one at a time, with the steps as its rhythm",
+    L"The order in which held keys take turns. Chord plays them all together", L"How many octaves the arpeggio climbs before it starts over",
+    L"How many times each note plays before the next one", L"Keeps the arpeggio playing after you let go. The next chord replaces it",
 };

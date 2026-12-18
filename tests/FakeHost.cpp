@@ -149,6 +149,9 @@ int main(int argc, char** argv) {
     click(e, 100, 170); std::vector<POINT> pts; for (int x = 40; x < 1080; x += 12) pts.push_back({x, (int)(279 - 100 * sin(x * .012) - 24 * sin(x * .05))}); dragTo(e, pts); shot(e, dir, "wave"); check(getp(param("Osc 1 Wave")) == 65536, "drawing switches the oscillator to the drawn wave");
     click(e, 380, 118); dragTo(e, {{48, 170}, {80, 230}, {115, 200}, {180, 320}, {280, 330}}); shot(e, dir, "harmonics"); click(e, 1038, 114);
     click(e, 845, 36); dragTo(e, {{105, 225}, {170, 200}, {235, 180}, {300, 225}, {360, 160}}); click(e, 230, 375); shot(e, dir, "sequencer"); check(getp(param("Sequencer")) == 65536, "sequencer switches on");
+    { const int md = param("Sequencer Mode"); auto under = [&](int x, int y) { menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(x, y)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(x, y)); return menuParam; };
+      click(e, 302, 114); pump(30); shot(e, dir, "arp"); check(getp(md) == 65536 && under(596, 450) == param("Arp Order") && under(727, 450) == param("Arp Octaves") && under(955, 450) == param("Arp Hold"), "the Sequencer tab switches to the arpeggiator and shows its controls");
+      click(e, 184, 114); pump(30); check(getp(md) == 0 && under(722, 450) == param("Sequencer Keys"), "and back to the sequence"); }
     { // pattern length: the marker above the steps, and everything else that works on a control
         const int ln = param("Sequencer Length"); auto steps = [&] { return (int)std::lround(getp(ln) * 15 / 65536.) + 1; }; auto at = [](int step) { return 72 + (int)(63.5 * step) - 30; }; const int c0 = changes;
         dragTo(e, {{1080, 144}, {900, 144}, {620, 144}, {at(7), 144}}); check(steps() == 7 && changes > c0, "dragging the marker shortens the pattern and tells FL"); shot(e, dir, "short");

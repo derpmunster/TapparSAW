@@ -1,5 +1,5 @@
 # see dev/HANDOFF.md
-cd "$(dirname "$0")/.." || exit; ROOT=$PWD
+cd "$(dirname "$0")/.." || exit; ROOT=$PWD; mkdir -p /tmp/b; [ -e /tmp/b/validator.exe ] || bash dev/buildval.sh
 bash dev/buildfl.sh; bash dev/buildvst.sh >/dev/null
 python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 -Ithird_party/flsdk tests/FakeHost.cpp -lgdi32 -luser32 -lole32 -lshell32 -ladvapi32 -o /tmp/b/FakeHost.exe 2>&1 | grep error
 python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O1 -DRELEASE=1 -DNDEBUG -w -Ithird_party/vst3sdk tests/Vst3Host.cpp $(ls /tmp/val/*.o | grep -v samples_vst-hosting) -lole32 -lshell32 -luser32 -lgdi32 -o /tmp/b/Vst3Host.exe 2>&1 | grep -E "error|undefined" | head -5

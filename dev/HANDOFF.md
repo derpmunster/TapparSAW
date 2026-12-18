@@ -46,7 +46,7 @@ bash dev/fltest.sh "0 1 2" # FL stand-in host in all skins, pictures /tmp/b/n<sk
 bash dev/mactest.sh        # the Mac window through GNUstep
 bash dev/ci.sh <run id>    # waits for a GitHub build; id: gh api "repos/derpmunster/TapparSAW/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[0].id'
 ```
-- `wintest.sh` expects `/tmp/val/*.o` and `/tmp/b/validator.exe`: the SDK's `public.sdk/samples/vst-hosting/validator` and hosting sources compiled with zig. `mactest.sh` expects the engine objects `Imprints/Bodies/AudioFile.cpp.o` in `/tmp/gs/`. `dev/pictures/pic.mm` made the guide pictures for the old layout.
+- `wintest.sh` builds the validator first when it is missing (`dev/buildval.sh`, half a minute). `dev/pictures/pic.mm` made the guide pictures for the old layout.
 - Bench: `g++ -std=c++17 -O3 -march=native -w -I. dev/bench/<name>.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread`. `rough <lane> <lanes>` prints one CSV line per preset, `rep.py` percentiles, `near <dB> <lines>` pairs that sound alike, `mlev` Morph level along its slider, `mk` the sound maker, `b` CPU, `alias`, `zip`, `rev` engine quality.
 - Artifacts of GitHub builds cannot be downloaded from a cloud workspace, so the Windows zip is the cross-compiled build.
 - FL pitch is relative to C5 (`kC5 = 6000`). Do not name things `near` or `far` in code that meets Windows headers.

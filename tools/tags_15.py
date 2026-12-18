@@ -20,7 +20,7 @@ STYLE_WORDS = {
     "Synthwave": r"synthwave|retro|1984|night drive|neon|arcade|ocean drive|midnight|sunset|night|motorway|italo|summer|tape|vintage|boulevard|pulse of the city",
     "New Wave": r"new wave|polysynth|pwm|electro|robot|plastic|minor memory|square|sync|nasal|chip|laser|five against four|parallel",
     "Disco & Funk": r"disco|funk|italo|wah|clav|chops|talk box|slap groove|guitar|fretless|neo soul",
-    "Chillout": r"chill|lo-fi|lofi|tropical|warm|vinyl|soft|velvet|mellow|neo soul|golden hour|kalimba|steel pan|water|bubble|nylon|paper planes|first snow|gentle|morning",
+    "Chillout": r"chill|liquid|calm|cloud sub|river|swim|moss|amber|honey|pool|lo-fi|lofi|tropical|warm|vinyl|soft|velvet|mellow|neo soul|golden hour|kalimba|steel pan|water|bubble|nylon|paper planes|first snow|gentle|morning",
     "Ambient": r"ambient|drone|cloud|mist|fog|breath|breathing|glacier|frozen|snow|nebula|satellite|halo|bloom|tide|frost|ocean|submerged|noise ocean|star map|drift|garden|polar|glitter|veil",
     "Cinematic": r"cinema|cinematic|dark|epic|titan|colossus|giant|cathedral|choir|strings|horn|brass|parade|thunder|riser|sweep|gong|temple|hope|pressure|sunken|bowed",
     "Pop": r"pop|hyper|future|happy|chip|bounce|tropical|whistle|music box|toybox|power grid",
@@ -44,6 +44,7 @@ MORPH_LIKE = {  # built-in Morph instrument -> what it sounds like
     "Clarinet": "Woodwind", "Reed Breath": "Woodwind", "Hand Wah": "Woodwind", "French Horn": "Brass", "Trumpet": "Brass", "Muted Brass": "Brass", "Falling Brass": "Brass",
     "Cathedral Pipe": "Organ",
 }
+SUB_STYLE = {"DNB": ["Drum & Bass"], "Trance": ["Trance", "Progressive"]}
 DEFAULT_STYLE = {0: ["House"], 1: ["Synthwave"], 2: ["Trance"], 3: ["Ambient"], 4: ["Progressive"], 5: ["Cinematic"]}
 
 # Choices by ear: name -> "Style, Style; Sounds like". Wins over the rules.
@@ -74,10 +75,10 @@ HAND = {
 def presets(path):
     s = open(path, encoding="utf-8").read()
     morphs = re.findall(r'\{"([^"]+)", \d+, "', open("engine/Imprints.cpp", encoding="utf-8").read())
-    for m in re.finditer(r'^\s*\{(\d+), (\d), "([^"]+)", \{(.*?)\}, "([^"]*)", (\d+), (\d+), ', s, re.M):
-        cat, seq, name, sets, _, wave, morph = m.groups()
+    for m in re.finditer(r'^\s*\{(\d+), (\d), "([^"]+)", \{(.*?)\}, "([^"]*)", (\d+), (\d+), [-\d.]+f(?:, "[^"]*")?(?:, "([^"]*)")?\},', s, re.M):
+        cat, seq, name, sets, _, wave, morph, sub = m.groups()
         p = dict((k, float(v.rstrip("f"))) for k, v in re.findall(r"\{(\w+), (-?[\d.]+f?)\}", sets))
-        yield dict(cat=int(cat), seq=seq == "1", name=name, p=p, morph=morphs[int(morph) - 1] if int(morph) else None)
+        yield dict(cat=int(cat), seq=seq == "1", name=name, p=p, morph=morphs[int(morph) - 1] if int(morph) else None, sub=sub)
 
 def tag(x):
     n = x["name"].lower(); p = x["p"]
@@ -89,6 +90,7 @@ def tag(x):
     if not like:
         voices = p.get("O1Voices", 7); detune = p.get("O1Detune", .35); level = p.get("O1Level", .8); wave = p.get("O1Wave", 0)
         like = "Supersaw" if wave == 0 and voices >= 5 and detune >= .12 and level >= .4 else "Pure Synth"
+    if x.get("sub") in SUB_STYLE: styles = SUB_STYLE[x["sub"]] + [s for s in styles if s not in SUB_STYLE[x["sub"]]][:1]  # a subcategory is its style
     if not styles: styles = list(DEFAULT_STYLE[x["cat"]])
     order = {s: i for i, s in enumerate(STYLES)}
     return sorted(set(styles), key=order.get)[:3], like

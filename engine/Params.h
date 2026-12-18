@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include "Unison.h"
 
 namespace engine {
 
@@ -27,6 +28,7 @@ enum Param {
     MMode, MAmount, MSpeed, MShift, MSmooth,
     Volume,
     VMode, VelFilter, LSync, BassMono, BendRange, // 1.0
+    O1Voices, O1Shape, O1Stack, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, UPhase, UDrift, UFollow, // 1.2
     NumParams
 };
 
@@ -129,8 +131,21 @@ inline const ParamInfo kParams[NumParams] = {
     {"LFO Sync", "Sync", Kind::Choice, 0, 10, 0, "", kSync},
     {"Mono Lows", "Mono low", Kind::Choice, 0, 1, 0, "", kOffOn},
     {"Pitch Bend Range", "Bend", Kind::Linear, 1, 24, 2, "st", nullptr},
+    {"Osc 1 Voices", "Voices", Kind::Linear, 1, 16, 7, "", nullptr},
+    {"Osc 1 Spread", "Spread", Kind::Choice, 0, 3, 0, "", kSpreads},
+    {"Osc 1 Stack", "Stack", Kind::Choice, 0, 8, 0, "", kStacks},
+    {"Osc 2 Voices", "Voices", Kind::Linear, 1, 16, 1, "", nullptr},
+    {"Osc 2 Detune", "Detune", Kind::Percent, 0, 1, .35f, "%", nullptr},
+    {"Osc 2 Mix", "Mix", Kind::Percent, 0, 1, .7f, "%", nullptr},
+    {"Osc 2 Width", "Width", Kind::Percent, 0, 1, .7f, "%", nullptr},
+    {"Osc 2 Spread", "Spread", Kind::Choice, 0, 3, 0, "", kSpreads},
+    {"Osc 2 Stack", "Stack", Kind::Choice, 0, 8, 0, "", kStacks},
+    {"Unison Phase Lock", "Phase lock", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Unison Drift", "Voice drift", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Unison Bass Focus", "Bass focus", Kind::Percent, 0, 1, 0, "%", nullptr},
 };
 
+inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices; } // whole numbers: they switch, never glide
 inline float toReal(int p, float n) {
     const ParamInfo& i = kParams[p];
     n = std::clamp(n, 0.f, 1.f);
@@ -160,6 +175,7 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { std::snprintf(out, size, i.kind == Kind::Bipolar ? "%+.0f %%" : "%.0f %%", v * 100); return; }
     if (p == BendRange) { std::snprintf(out, size, "%.0f st", v); return; }
     if (p == SeqSteps) { std::snprintf(out, size, v < 1.5f ? "%.0f step" : "%.0f steps", v); return; }
+    if (p == O1Voices || p == O2Voices) { std::snprintf(out, size, v < 1.5f ? "%.0f voice" : "%.0f voices", v); return; }
     if (p == O2Semi) { std::snprintf(out, size, "%+.0f st", v); return; }
     const char* unit = i.unit;
     if (v >= 1000 && unit[0] == 'H') { v /= 1000; unit = "kHz"; }

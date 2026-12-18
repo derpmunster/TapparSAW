@@ -1,15 +1,19 @@
 // Distortion > phaser > chorus > delay > reverb. Each one is skipped while its mix is at zero.
 #pragma once
-#include <vector>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <new>
 #include "Voice.h"
 
 namespace engine {
 
 struct Line { // delay line with interpolated reads
-    std::vector<float> b; int w = 0, mask = 0;
-    void size(int n) { int s = 1; while (s < n + 4) s <<= 1; b.assign(s, 0); mask = s - 1; w = 0; }
-    void clear() { std::fill(b.begin(), b.end(), 0.f); }
-    void push(float x) { b[w] = x; w = (w + 1) & mask; }
+    struct Free { void operator()(float* p) const { std::free(p); } };
+    std::unique_ptr<float[], Free> b; int w = 0, mask = 0; bool used = false; // the system hands out calloc's memory as it is touched, so an effect that is off costs almost none
+    void size(int n) { int s = 1; while (s < n + 4) s <<= 1; if (b && mask == s - 1) { clear(); w = 0; return; } b.reset((float*)std::calloc(s, sizeof(float))); if (!b) throw std::bad_alloc(); mask = s - 1; w = 0; used = false; }
+    void clear() { if (used) std::memset(b.get(), 0, (mask + 1) * sizeof(float)); used = false; }
+    void push(float x) { used = true; b[w] = x; w = (w + 1) & mask; }
     float at(int d) const { return b[(w - d) & mask]; } // d = 1 is the newest sample
     float read(float d) const { const int i = (int)d; const float f = d - i; return at(i) + (at(i + 1) - at(i)) * f; }
 };

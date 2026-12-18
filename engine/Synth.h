@@ -27,7 +27,7 @@ public:
     float get(int p) const { return norm[p]; }
 
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; fx.prepare(s); bank.prepare(s); for (auto& v : voices) v.active = false; }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; shaped = false; fx.prepare(s); bank.prepare(s); for (auto& v : voices) v.active = false; }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1) bpm = b; }
     void setBend(float amount) { bend = amount; } // -1..1 of the bend range
@@ -46,12 +46,12 @@ public:
         if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); if (norm[LSync] > 0) lfoPos = 0; } // silent: jump straight to the new patch
         if (norm[MMode] < .75f || quiet) bank.trigger(); // a loop keeps rolling under legato chords
         ++counter; target[i] = in;
-        int prev = -1;
+        int prev = -1; const float lock = norm[UPhase]; if (quiet) { blend[0] = blend[1] = 0; keys[0] = keys[1] = 0; fresh = true; }
         if (mode) for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked && (prev < 0 || voices[k].age > voices[prev].age)) prev = k;
         if (prev >= 0) {
-            voices[i].takeOver(voices[prev], in, counter, mode == 1); carry(i, prev);
+            voices[i].takeOver(voices[prev], in, counter, mode == 1, lock); carry(i, prev);
             for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked) { if (voices[k].releasing()) voices[k].active = false; else voices[k].parked = true; }
-        } else { voices[i].start(patch, in, counter, haveLast ? lastPitch : in.pitchCents); voices[i].age = counter; }
+        } else { voices[i].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock); voices[i].age = counter; }
         lastPitch = in.pitchCents; haveLast = true;
     }
     int oldest() const { // prefers notes that are already fading
@@ -85,7 +85,7 @@ private:
     bool giveBack(int i) {
         int under = -1; for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && voices[k].parked && (under < 0 || voices[k].age > voices[under].age)) under = k;
         if (under < 0) return false;
-        voices[under].takeOver(voices[i], target[under], ++counter, (int)toReal(VMode, norm[VMode]) == 1); carry(under, i);
+        voices[under].takeOver(voices[i], target[under], ++counter, (int)toReal(VMode, norm[VMode]) == 1, norm[UPhase]); carry(under, i);
         lastPitch = target[under].pitchCents; voices[i].active = false; return true;
     }
     void carry(int to, int was) { from[to] = target[to]; from[to].gainL = from[was].gainL; from[to].gainR = from[was].gainR; seen[to] = voices[to].age; }
@@ -95,6 +95,7 @@ private:
     void block(float* L, float* R, int n, int remaining) {
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
+        for (int o = 0; o < 2; ++o) if (at[o]) { pool[o][0] = pool[o][at[o]]; patch.stack[o] = &pool[o][0]; at[o] = 0; }
         for (int s = 0; s < count; ++s) { control(std::min(kStep, n - s * kStep)); steps[s] = patch; struck[s].store(false, std::memory_order_relaxed); }
         // 2. voices are independent, so they can run side by side
         jobs = 0;
@@ -104,8 +105,8 @@ private:
         const bool parallel = lanes > 1 && jobs >= 4 && jobs * n >= 1024; // below that, waking helpers costs more than it saves
         const int used = parallel ? lanes : 1;
         for (int l = 0; l < used; ++l) std::memset(mixBuf[l], 0, sizeof mixBuf[l]);
-        auto job = [](void* c, int index, int lane) { static_cast<Synth*>(c)->voice(index, lane); };
-        if (parallel) workers.run(job, this, jobs); else for (int j = 0; j < jobs; ++j) voice(j, 0);
+        auto job = [](void* c, int index, int lane) { static_cast<Synth*>(c)->pair(index * 2, lane); };
+        const int pairs = (jobs + 1) / 2; if (parallel) workers.run(job, this, pairs); else for (int j = 0; j < pairs; ++j) pair(j * 2, 0);
         for (int i = 0; i < n; ++i) { L[i] = mixBuf[0][0][i]; R[i] = mixBuf[0][1][i]; }
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
         // 3. effects and volume
@@ -129,32 +130,42 @@ private:
         for (int c = 0; c < 2; ++c) { loud = std::max(loud, pk[c]); if (pk[c] > peak[c].load(std::memory_order_relaxed)) peak[c].store(pk[c], std::memory_order_relaxed); }
         quietFor = jobs == 0 && loud < 3e-6f ? quietFor + n : 0;
     }
-    void voice(int index, int lane) {
-        const int i = list[index];
-        VoiceInput now = from[i]; const VoiceInput to = target[i];
-        if (seen[i] != voices[i].age) { now = to; seen[i] = voices[i].age; }
-        for (int s = 0, pos = 0; pos < blockN && voices[i].active; ++s, pos += kStep) {
-            const int m = std::min(kStep, blockN - pos);
-            const float t = (float)m / (blockRemaining - pos);
-            now.pitchCents += (to.pitchCents - now.pitchCents) * t; now.modX += (to.modX - now.modX) * t; now.modY += (to.modY - now.modY) * t;
-            now.gainL += (to.gainL - now.gainL) * t; now.gainR += (to.gainR - now.gainR) * t;
-            voices[i].render(mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, m, now, steps[s]);
-            if (voices[i].struck) struck[s].store(true, std::memory_order_relaxed);
+    void pair(int first, int lane) { // one or two notes
+        const int count = std::min(2, jobs - first); VoiceInput now[2]; Voice::Work w[2];
+        for (int q = 0; q < count; ++q) { const int i = list[first + q]; now[q] = from[i]; if (seen[i] != voices[i].age) { now[q] = target[i]; seen[i] = voices[i].age; } }
+        for (int s = 0, pos = 0; pos < blockN; ++s, pos += kStep) {
+            const int m = std::min(kStep, blockN - pos); const float t = (float)m / (blockRemaining - pos); int on[2], k = 0;
+            for (int q = 0; q < count; ++q) if (voices[list[first + q]].active) on[k++] = q;
+            if (!k) break;
+            for (int j = 0; j < k; ++j) {
+                const int i = list[first + on[j]]; VoiceInput& a = now[on[j]]; const VoiceInput& to = target[i];
+                a.pitchCents += (to.pitchCents - a.pitchCents) * t; a.modX += (to.modX - a.modX) * t; a.modY += (to.modY - a.modY) * t;
+                a.gainL += (to.gainL - a.gainL) * t; a.gainR += (to.gainR - a.gainR) * t;
+                voices[i].begin(w[j], m, a, steps[s]); if (voices[i].struck) struck[s].store(true, std::memory_order_relaxed);
+            }
+            Voice& v0 = voices[list[first + on[0]]]; Voice* v1 = k > 1 ? &voices[list[first + on[1]]] : nullptr;
+            Voice::filterNotes(v0, w[0], v1, v1 ? &w[1] : nullptr, m);
+            for (int j = 0; j < k; ++j) voices[list[first + on[j]]].finish(w[j], mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, m, now[on[j]], steps[s]);
         }
-        from[i] = now;
+        for (int q = 0; q < count; ++q) from[list[first + q]] = now[q];
     }
 
     // Untouched below 1.0, then bends towards a ceiling of 2.0 (+6 dB): protects ears from runaway settings.
     static float limit(float x) { const float a = std::fabs(x); return a <= 1 ? x : std::copysign(1 + std::tanh(a - 1), x); }
     void control(int n) {
         const float a = 1 - std::exp(-n / (.006f * (float)patch.sr));
-        for (int i = 0; i < NumParams; ++i) { // switches and the pattern length jump, everything else glides
+        for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
             const float t = norm[i];
-            if (kParams[i].kind == Kind::Choice || i == SeqSteps) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (t - smooth[i]) * a; if (std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
-            if (smooth[i] != cached[i]) { cached[i] = smooth[i]; patch.v[i] = toReal(i, smooth[i]); }
+            if (kParams[i].kind == Kind::Choice || isCount(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (t - smooth[i]) * a; if (std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
+            if (smooth[i] != cached[i]) { if (i == O1Mix || i == O1Width || i == O1Level || (i >= O1Voices && i <= O2Stack) || i == O2Level) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = smooth[i]; patch.v[i] = toReal(i, smooth[i]); }
         }
         for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);
-        patch.bpm = bpm;
+        if (!shaped) {
+            const float* v = patch.v; const double sr = patch.sr; shaped = true;
+            patch.fa = Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(v[FDec], sr, 3); patch.fr = Adsr::coef(v[FRel], sr, 4); patch.aa = Adsr::coef(v[AAtt], sr, 1.6f); patch.ad = Adsr::coef(v[ADec], sr, 3); patch.ar = Adsr::coef(v[ARel], sr, 5);
+            patch.hp = v[HiPass] <= 10.5f ? 0 : 1 - std::exp(-6.2832f * std::min(v[HiPass], 9000.f) / (float)sr);
+        }
+        patch.bpm = bpm; if (fresh || blend[0] > 0 || blend[1] > 0) { restack(0, a, n); restack(1, a, n); } fresh = false;
         for (int i = 0; i < 2; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
         lfoPos += (patch.v[LSync] > .5f ? bpm / 60 / kSyncBeats[(int)patch.v[LSync]] : patch.v[LRate]) * n / patch.sr;
         if (lfoPos >= 1) { lfoPos -= std::floor(lfoPos); held = rng.bi(); }
@@ -172,6 +183,19 @@ private:
         patch.vibratoCents += (wheel * 50 - patch.vibratoCents) * a;
     }
 
+    // Places both unison stacks. Only runs when one of their settings moves, and notes share the result.
+    void restack(int o, float a, int n) {
+        const float* v = patch.v; const int count = (int)std::lround(v[o ? O2Voices : O1Voices]), shape = (int)v[o ? O2Shape : O1Shape], chord = (int)v[o ? O2Stack : O1Stack], key = count | shape << 8 | chord << 16;
+        const Stack& was = pool[o][at[o]]; Stack& s = scratch; layoutStack(s, count, (Spread)shape, chord, v[o ? O2Mix : O1Mix], v[o ? O2Width : O1Width], v[o ? O2Level : O1Level] * (o ? .55f : .42f), o == 1);
+        if (key != keys[o]) { blend[o] = keys[o] && anyActive() ? .04f : 0; keys[o] = key; } // voices fade in and out instead of clicking
+        if (blend[o] > 0 && (blend[o] -= n / (float)patch.sr) > 0) {
+            for (int i = 0; i < kMaxUnison; ++i) { if (i >= s.n && i < was.n) { s.ratio[i] = was.ratio[i]; s.spread[i] = was.spread[i]; } s.gl[i] = was.gl[i] + (s.gl[i] - was.gl[i]) * a; s.gr[i] = was.gr[i] + (s.gr[i] - was.gr[i]) * a; }
+            s.n = std::max(s.n, was.n);
+        }
+        pool[o][++at[o]] = s; patch.stack[o] = &pool[o][at[o]];
+    }
+
+    Stack pool[2][kSteps + 1], scratch; int at[2] = {}, keys[2] = {}; float blend[2] = {}; bool fresh = true, shaped = false;
     std::atomic<uint32_t> seq[kSeqSteps];
     std::atomic<float> norm[NumParams];
     float smooth[NumParams] = {}, cached[NumParams];

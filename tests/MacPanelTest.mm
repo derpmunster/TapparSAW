@@ -33,6 +33,7 @@ int main(int argc, char** argv) {
     click(870, 36); drag({{105, 225}, {170, 200}, {235, 180}}); check(s.step(0).semi != 0 && s.get(SeqOn) == 1, "sequencer"); shot("sequencer");
     drag({{1080, 144}, {800, 144}, {485, 144}}); check(std::lround(toReal(SeqSteps, s.get(SeqSteps))) == 7, "dragging the marker shortens the pattern"); click(390, 144); check(std::lround(toReal(SeqSteps, s.get(SeqSteps))) == 6, "clicking a number ends it there"); [v mouseMoved:ev(NSMouseMoved, 390, 144, 0, 0)]; shot("short"); click(1038, 118);
     click(971, 36); click(225, 118); check(s.get(MMode) == 1, "morph loop"); shot("morph"); click(1038, 118);
+    click(380, 109); s.set(O2Level, .8f); drag({{476, 310}, {476, 230}}); s.set(O1Stack, toNorm(O1Stack, 5)); check(toReal(O2Voices, s.get(O2Voices)) > 5, "unison page"); shot("unison"); click(1038, 118);
     [v mouseDown:ev(NSLeftMouseDown, 96, 400, NSCommandKeyMask, 1)]; NSTextField* box = nil; for (NSUInteger i = 0; i < [[v subviews] count]; ++i) { id q = [[v subviews] objectAtIndex:i]; if ([q isKindOfClass:[NSTextField class]]) box = q; } check(box != nil, "Command+click opens a value box"); if (box) { shot("typing"); click(700, 60); pump(.1); check([[v subviews] count] == 0, "clicking away closes it"); }
     p->destroy(); check([[[w contentView] subviews] count] == 0, "closes"); for (int i = 0; i < 20; ++i) { Panel* q = Panel::create([w contentView], h); pump(.04); q->destroy(); } check(true, "20 reopenings"); pump(.2);
     printf("%d failed\n", bad); [w close]; [pool release]; return bad;

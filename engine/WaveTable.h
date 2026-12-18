@@ -47,6 +47,7 @@ struct WaveStack {
     float t[kLevels][kSize + 1];
 
     static int harmonics(int level) { return std::max(1, (int)(1023 * std::exp2(-.5 * level))); }
+    static float limit(int level) { static const struct T { float v[kLevels]; T() { for (int i = 0; i < kLevels; ++i) v[i] = (float)(std::exp2(i * .5) / 2046); } } t; return t.v[level]; } // fastest playback each level is clean at
     static int levelFor(double inc) { // highest level count that keeps every harmonic under Nyquist
         const double need = std::log2(1023 * inc / .5) * 2;
         return need <= 0 ? 0 : std::min(kLevels - 1, (int)std::ceil(need));
@@ -78,7 +79,7 @@ struct WaveRef { const WaveStack* a = nullptr; const WaveStack* b = nullptr; flo
 // Hands new waves from the window to the audio thread without locks on the audio side.
 class WaveSlot {
 public:
-    WaveSlot() : stacks(new WaveStack[4]) { wave = makeShape(Shape::Saw); for (int i = 0; i < 4; ++i) { if (i) stacks[i] = stacks[0]; else stacks[0].build(wave); } }
+    WaveSlot() { wave = makeShape(Shape::Saw); plain(); }
 
     // window or host thread
     void set(const Wave& w) {
@@ -87,6 +88,7 @@ public:
         int free = -1; // latest, plus up to two in use, leaves at least one of four
         for (int i = 0; i < 4; ++i) if (i != latest.load() && i != hold[0].load() && i != hold[1].load()) { free = i; break; }
         if (free < 0) return;
+        if (!stacks) stacks.reset(new WaveStack[4]);
         stacks[free].build(w);
         latest = free;
     }
@@ -104,15 +106,17 @@ public:
             }
         }
         fade = std::min(1.f, fade + fadeStep);
-        return {&stacks[prev], &stacks[cur], fade};
+        return {at(prev), at(cur), fade};
     }
 
 private:
-    std::unique_ptr<WaveStack[]> stacks;
+    static const WaveStack* plain() { static const std::unique_ptr<WaveStack> s = [] { std::unique_ptr<WaveStack> p(new WaveStack); p->build(makeShape(Shape::Saw)); return p; }(); return s.get(); } // one for every plugin in the project
+    const WaveStack* at(int i) const { return i < 0 ? plain() : &stacks[i]; }
+    std::unique_ptr<WaveStack[]> stacks; // 640 KB, only once a wave has been drawn
     mutable std::mutex m;
     Wave wave{};
-    std::atomic<int> latest{0}, hold[2] = {{0}, {0}};
-    int cur = 0, prev = 0; float fade = 1;
+    std::atomic<int> latest{-1}, hold[2] = {{-1}, {-1}};
+    int cur = -1, prev = -1; float fade = 1;
 };
 
 } // namespace engine

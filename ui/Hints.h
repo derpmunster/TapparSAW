@@ -20,4 +20,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Off, once per note, or looping", L"How strongly the recording colours the synth", L"How fast it moves through the recording", L"Shifts the colour lower or higher", L"Blurs the movement over time",
     L"Final loudness",
     L"Poly plays chords. Mono restarts each note, Legato joins them", L"Play harder for a brighter sound", L"Ties the LFO to the project tempo. Free uses the Rate knob", L"Keeps everything under 120 Hz in the centre, for clubs and vinyl", L"How far the pitch wheel bends",
+    L"How many copies of oscillator 1 play together. Few are punchy, many are smooth", L"How the copies are spaced. Tight keeps the centre in tune, Random differs on every note", L"Tunes the copies to a chord, so one key plays all of it",
+    L"How many copies of oscillator 2 play together", L"How far apart oscillator 2's copies are tuned", L"Balance between oscillator 2's centre and outer copies", L"Spreads oscillator 2's copies across left and right", L"How oscillator 2's copies are spaced", L"Tunes oscillator 2's copies to a chord",
+    L"At 0 % every note starts differently. At 100 % every note has the same hard attack", L"Lets each copy wander in pitch by itself, so long notes keep moving", L"Narrows the detune on low notes for a tighter bass",
 };

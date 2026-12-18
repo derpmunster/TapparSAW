@@ -1,47 +1,90 @@
 cmake_minimum_required(VERSION 3.20)
-project(TapparSAW CXX)
+project(TapparSAW VERSION 1.0.0 LANGUAGES CXX)
+if(APPLE)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "")
+  enable_language(OBJCXX)
+endif()
 set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_OBJCXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_OBJCXX_VISIBILITY_PRESET hidden)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>") # no redistributable needed
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 include(fetch_sdk.cmake)
-add_compile_definitions(_CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES NOMINMAX)
+if(MSVC)
+  add_compile_options(/utf-8 /bigobj)
+endif()
+if(WIN32)
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES NOMINMAX)
+endif()
 set(OUT ${CMAKE_BINARY_DIR}/out)
-set(WINLIBS gdi32 user32 gdiplus ole32 comdlg32 shell32 winmm)
 
-add_library(core STATIC engine/Imprints.cpp engine/AudioFile.cpp ui/Panel.cpp)
-target_link_libraries(core PUBLIC ${WINLIBS})
+# the window, once per plugin: Objective-C class names must differ when both are loaded together
+function(add_ui target)
+  target_sources(${target} PRIVATE ui/Panel.cpp engine/Imprints.cpp engine/AudioFile.cpp)
+  if(APPLE)
+    target_sources(${target} PRIVATE ui/PlatformMac.mm)
+    target_compile_definitions(${target} PRIVATE TAPPARSAW_VIEW=TapparSAWView_${target})
+    target_link_libraries(${target} PRIVATE "-framework Cocoa" "-framework AudioToolbox" "-framework CoreFoundation")
+  else()
+    target_sources(${target} PRIVATE ui/PlatformWin.cpp)
+    target_link_libraries(${target} PRIVATE gdi32 user32 gdiplus ole32 comdlg32 shell32 winmm advapi32)
+  endif()
+endfunction()
+if(APPLE)
+  set_source_files_properties(ui/Panel.cpp ui/PlatformMac.mm tests/MacPanelTest.mm PROPERTIES LANGUAGE OBJCXX COMPILE_OPTIONS "-fno-objc-arc;-Wno-deprecated-declarations")
+endif()
 
-# native FL Studio plugin
-add_library(fl MODULE fl/TapparSAW_FL.cpp third_party/flsdk/fp_plugclass.cpp)
+# --- native FL Studio plugin ---
+add_library(fl SHARED fl/TapparSAW_FL.cpp third_party/flsdk/fp_plugclass.cpp)
+add_ui(fl)
 target_include_directories(fl PRIVATE third_party/flsdk)
-target_link_libraries(fl PRIVATE core)
-set_target_properties(fl PROPERTIES PREFIX "" OUTPUT_NAME TapparSAW_x64 LIBRARY_OUTPUT_DIRECTORY "${OUT}/FL Studio/TapparSAW$<0:>")
+set_target_properties(fl PROPERTIES PREFIX "" OUTPUT_NAME TapparSAW_x64) # FL uses this name on Apple Silicon too
+foreach(kind LIBRARY RUNTIME)
+  set_target_properties(fl PROPERTIES ${kind}_OUTPUT_DIRECTORY "${OUT}/FL Studio/TapparSAW$<0:>")
+endforeach()
 if(MSVC) # the SDK source expects Windows types to be there already
   set_source_files_properties(third_party/flsdk/fp_plugclass.cpp PROPERTIES COMPILE_OPTIONS "/FIwindows.h;/FImmsystem.h;/FImmreg.h")
 endif()
 
-# VST3
+# --- VST3 ---
 set(S third_party/vst3sdk)
 add_library(vst3 MODULE vst3/TapparSAW_VST3.cpp
   ${S}/base/source/baseiids.cpp ${S}/base/source/fbuffer.cpp ${S}/base/source/fdebug.cpp ${S}/base/source/fobject.cpp ${S}/base/source/fstreamer.cpp
   ${S}/base/source/fstring.cpp ${S}/base/source/updatehandler.cpp ${S}/base/thread/source/flock.cpp ${S}/pluginterfaces/base/conststringtable.cpp
   ${S}/pluginterfaces/base/coreiids.cpp ${S}/pluginterfaces/base/funknown.cpp ${S}/pluginterfaces/base/ustring.cpp ${S}/public.sdk/source/common/commoniids.cpp
-  ${S}/public.sdk/source/common/pluginview.cpp ${S}/public.sdk/source/main/dllmain.cpp ${S}/public.sdk/source/main/pluginfactory.cpp ${S}/public.sdk/source/main/moduleinit.cpp
+  ${S}/public.sdk/source/common/pluginview.cpp ${S}/public.sdk/source/main/pluginfactory.cpp ${S}/public.sdk/source/main/moduleinit.cpp
   ${S}/public.sdk/source/vst/vstsinglecomponenteffect.cpp ${S}/public.sdk/source/vst/vstcomponentbase.cpp ${S}/public.sdk/source/vst/vstbus.cpp
   ${S}/public.sdk/source/vst/vstinitiids.cpp ${S}/public.sdk/source/vst/vstparameters.cpp)
+add_ui(vst3)
 target_include_directories(vst3 PRIVATE ${S})
 target_compile_definitions(vst3 PRIVATE $<IF:$<CONFIG:Debug>,DEVELOPMENT=1,RELEASE=1>)
-target_link_libraries(vst3 PRIVATE core)
-set_target_properties(vst3 PROPERTIES PREFIX "" SUFFIX ".vst3" OUTPUT_NAME TapparSAW LIBRARY_OUTPUT_DIRECTORY "${OUT}/VST3/TapparSAW.vst3/Contents/x86_64-win$<0:>")
+if(APPLE)
+  target_sources(vst3 PRIVATE ${S}/public.sdk/source/main/macmain.cpp)
+  set_target_properties(vst3 PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION vst3 OUTPUT_NAME TapparSAW LIBRARY_OUTPUT_DIRECTORY "${OUT}/VST3$<0:>"
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/vst3/Info.plist.in)
+  target_link_options(vst3 PRIVATE "-Wl,-exported_symbols_list,${CMAKE_CURRENT_SOURCE_DIR}/${S}/public.sdk/source/main/macexport.exp")
+else()
+  target_sources(vst3 PRIVATE ${S}/public.sdk/source/main/dllmain.cpp)
+  set_target_properties(vst3 PROPERTIES PREFIX "" SUFFIX ".vst3" OUTPUT_NAME TapparSAW LIBRARY_OUTPUT_DIRECTORY "${OUT}/VST3/TapparSAW.vst3/Contents/x86_64-win$<0:>")
+endif()
 
+# --- tests ---
 enable_testing()
 find_package(Threads REQUIRED)
 add_executable(EngineTest tests/EngineTest.cpp engine/Imprints.cpp engine/AudioFile.cpp)
 target_link_libraries(EngineTest PRIVATE Threads::Threads)
-add_test(NAME engine COMMAND EngineTest)
-add_executable(FakeHost tests/FakeHost.cpp)
-target_include_directories(FakeHost PRIVATE third_party/flsdk)
-target_link_libraries(FakeHost PRIVATE ${WINLIBS})
-add_test(NAME fl_plugin COMMAND FakeHost $<TARGET_FILE:fl>)
+add_test(NAME engine COMMAND EngineTest WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+if(APPLE)
+  add_executable(PanelTest tests/MacPanelTest.mm)
+  add_ui(PanelTest)
+  add_test(NAME window COMMAND PanelTest ${CMAKE_BINARY_DIR}/shot_)
+else()
+  add_executable(FakeHost tests/FakeHost.cpp)
+  target_include_directories(FakeHost PRIVATE third_party/flsdk)
+  target_link_libraries(FakeHost PRIVATE gdi32 user32 ole32 shell32 advapi32)
+  add_test(NAME fl_plugin COMMAND FakeHost $<TARGET_FILE:fl>)
+endif()

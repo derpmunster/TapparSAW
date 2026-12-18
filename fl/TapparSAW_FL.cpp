@@ -75,7 +75,7 @@ public:
             if (threadSafe) fl->LockMix_Shared_Old(); // other channels may be adding to the same buffer
             for (int i = 0; i < n; ++i) { out[pos + i][0] += L[i]; out[pos + i][1] += R[i]; }
             if (threadSafe) fl->UnlockMix_Shared_Old();
-            for (int i = 0; i < deadCount; ++i) fl->Voice_Kill(dead[i], TRUE); // outside our lock: FL calls Voice_Kill back
+            for (int i = 0; i < deadCount; ++i) fl->Voice_Kill(dead[i], 1); // outside our lock: FL calls Voice_Kill back
             pos += n;
         }
     }
@@ -90,7 +90,7 @@ public:
                 if (i >= 0) { const float vel = std::clamp(p->InitLevels.Vol, 0.f, 1.f); ins.synth.noteOnAt(i, input(p->FinalLevels, vel)); v[i] = {p, tag, false, vel}; return i + 1; }
                 Slot& s = v[ins.synth.oldest()]; if (!s.dying) { s.dying = true; steal = s.tag; }
             }
-            if (steal) fl->Voice_Kill(steal, TRUE);
+            if (steal) fl->Voice_Kill(steal, 1);
         }
         return FVH_Null;
     }

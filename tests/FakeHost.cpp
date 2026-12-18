@@ -71,6 +71,7 @@ static void setp(const char* n, float v) { plug->ProcessParam(param(n), (int)(v 
 
 int main(int argc, char** argv) {
     const char* dir = argc > 2 ? argv[2] : nullptr;
+    if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
     HMODULE dll = LoadLibraryA(argv[1]); if (!dll) { printf("load failed %lu\n", GetLastError()); return 2; }
     auto make = (TFruityPlug * (_stdcall*)(TFruityPlugHost*, TPluginTag)) GetProcAddress(dll, "CreatePlugInstance");
     Host h{}; h.HostVersion = 26001007; plug = make(&h, 42);

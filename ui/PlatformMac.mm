@@ -1,0 +1,180 @@
+// The macOS side of the window. Built without ARC. Also builds on GNUstep, which is how it is tested on Linux.
+#ifndef _WIN32
+#import <AppKit/AppKit.h>
+#ifndef GNUSTEP
+#import <AudioToolbox/AudioToolbox.h>
+#endif
+#include <atomic>
+#include <chrono>
+#include "MacGdi.h"
+#include "Platform.h"
+
+// Objective-C classes are global to the process, and the FL and VST3 versions may be loaded together.
+#ifndef TAPPARSAW_VIEW
+#define TAPPARSAW_VIEW TapparSAWView
+#endif
+#define JOIN2(a, b) a##b
+#define JOIN(a, b) JOIN2(a, b)
+#define TAPPARSAW_FIELD JOIN(TAPPARSAW_VIEW, Field)
+
+static std::string u8(NSString* s) { const char* c = [s UTF8String]; return c ? c : ""; }
+static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [s length]; for (NSUInteger i = 0; i < n; ++i) { uint32_t c = [s characterAtIndex:i]; if (c >= 0xD800 && c < 0xDC00 && i + 1 < n) c = 0x10000 + ((c - 0xD800) << 10) + ([s characterAtIndex:++i] - 0xDC00); r += (wchar_t)c; } return r; }
+
+@interface TAPPARSAW_VIEW : NSView { @public PanelEvents* ev; int chosen; PanelWindow::Cursor shape; NSTimer* timer; NSTrackingArea* area; }
+- (void)pick:(id)sender;
+- (void)tick:(NSTimer*)t;
+- (void)quiet;
+@end
+
+// the box for typing a value
+@interface TAPPARSAW_FIELD : NSTextField { @public PanelEvents* ev; }
+@end
+@implementation TAPPARSAW_FIELD
+- (void)report:(NSNumber*)ok { if (ev) ev->onTyped([ok boolValue]); }
+- (void)textDidEndEditing:(NSNotification*)n {
+    const int why = [[[n userInfo] objectForKey:@"NSTextMovement"] intValue]; [super textDidEndEditing:n];
+    [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:why == NSReturnTextMovement] afterDelay:0]; // not from inside its own event
+}
+- (void)cancelOperation:(id)sender { (void)sender; [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:NO] afterDelay:0]; }
+@end
+
+@implementation TAPPARSAW_VIEW
+- (BOOL)isFlipped { return YES; }
+- (BOOL)isOpaque { return YES; }
+- (BOOL)acceptsFirstMouse:(NSEvent*)e { (void)e; return YES; }
+- (BOOL)mouseDownCanMoveWindow { return NO; }
+- (void)drawRect:(NSRect)r { (void)r; if (!ev) return; Gdiplus::Graphics g; [NSGraphicsContext saveGraphicsState]; ev->onPaint(g); [NSGraphicsContext restoreGraphicsState]; }
+- (void)tick:(NSTimer*)t { (void)t; if (ev) ev->onTimer(); }
+- (void)pick:(id)sender { chosen = (int)[sender tag]; }
+- (void)quiet { ev = nullptr; [timer invalidate]; timer = nil; }
+#ifdef GNUSTEP // has no tracking areas; hovering is not part of the test
+- (void)updateTrackingAreas {}
+#else
+- (void)updateTrackingAreas {
+    if (area) { [self removeTrackingArea:area]; [area release]; }
+    area = [[NSTrackingArea alloc] initWithRect:[self bounds] options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect owner:self userInfo:nil]; [self addTrackingArea:area]; [super updateTrackingAreas];
+}
+#endif
+- (void)dealloc { [area release]; [super dealloc]; }
+- (NSPoint)at:(NSEvent*)e { return [self convertPoint:[e locationInWindow] fromView:nil]; }
+- (void)mouseDown:(NSEvent*)e {
+    const NSPoint p = [self at:e]; const NSUInteger f = [e modifierFlags]; if (!ev) return;
+    if (f & NSControlKeyMask) { ev->onRight(p.x, p.y); return; } // Control+click is a right-click on a Mac
+    ev->onDown(p.x, p.y, f & NSShiftKeyMask, f & NSCommandKeyMask, [e clickCount] == 2);
+}
+- (void)mouseDragged:(NSEvent*)e { const NSPoint p = [self at:e]; if (ev) ev->onMove(p.x, p.y, [e modifierFlags] & NSShiftKeyMask); }
+- (void)mouseMoved:(NSEvent*)e { [self mouseDragged:e]; }
+- (void)mouseUp:(NSEvent*)e { (void)e; if (ev) ev->onUp(); }
+- (void)mouseExited:(NSEvent*)e { (void)e; if (ev) ev->onLeave(); [[NSCursor arrowCursor] set]; }
+- (void)rightMouseDown:(NSEvent*)e { const NSPoint p = [self at:e]; if (ev) ev->onRight(p.x, p.y); }
+- (void)scrollWheel:(NSEvent*)e {
+    const NSPoint p = [self at:e]; float d = (float)[e deltaY]; if (!ev) return;
+#ifndef GNUSTEP
+    if ([e hasPreciseScrollingDeltas]) d = (float)[e scrollingDeltaY] * .08f; // trackpads send many small steps
+#endif
+    if ((d = std::clamp(d, -3.f, 3.f))) ev->onWheel(p.x, p.y, d, [e modifierFlags] & NSShiftKeyMask);
+}
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)s { (void)s; return NSDragOperationCopy; }
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)s {
+#ifdef GNUSTEP
+    NSArray* f = [[s draggingPasteboard] propertyListForType:NSFilenamesPboardType]; if (!ev || ![f count]) return NO; ev->onDrop(u8([f objectAtIndex:0])); return YES;
+#else
+    NSArray* f = [[s draggingPasteboard] readObjectsForClasses:@[[NSURL class]] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}]; if (!ev || ![f count]) return NO; ev->onDrop(u8([[f objectAtIndex:0] path])); return YES;
+#endif
+}
+@end
+
+class MacPanel : public PanelWindow {
+public:
+    MacPanel(NSView* parent, int w, int h, PanelEvents& e) {
+        view = [[TAPPARSAW_VIEW alloc] initWithFrame:NSMakeRect(0, 0, w, h)]; view->ev = &e;
+#ifdef GNUSTEP
+        [view registerForDraggedTypes:[NSArray arrayWithObject:NSFilenamesPboardType]];
+#else
+        [view registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
+#endif
+        if (parent) [parent addSubview:view];
+        // "common modes" keeps meters moving while a menu is open or a knob is held
+        view->timer = [NSTimer timerWithTimeInterval:1 / 30. target:view selector:@selector(tick:) userInfo:nil repeats:YES]; [[NSRunLoop currentRunLoop] addTimer:view->timer forMode:NSRunLoopCommonModes]; [view updateTrackingAreas];
+    }
+    ~MacPanel() override { typeEnd(); [NSObject cancelPreviousPerformRequestsWithTarget:view]; [view quiet]; [view removeFromSuperview]; [view release]; }
+    void* native() const override { return view; }
+    void redraw() override { [view setNeedsDisplay:YES]; }
+    void capture(bool) override {} // AppKit keeps sending drags to the view that was pressed
+    void cursor(Cursor c) override { if (c == view->shape && c == Arrow) return; view->shape = c; [(c == Hand ? [NSCursor pointingHandCursor] : c == Cross ? [NSCursor crosshairCursor] : [NSCursor arrowCursor]) set]; }
+    void resize(int w, int h) override { [view setFrameSize:NSMakeSize(w, h)]; redraw(); }
+    int popup(const std::vector<MenuItem>& items, int x, int y) override {
+        NSMenu* m = build(items); view->chosen = 0; [view retain];
+        [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(x, y) inView:view];
+        const int r = view->chosen; [view release]; return r;
+    }
+    NSMenu* build(const std::vector<MenuItem>& items) {
+        NSMenu* m = [[[NSMenu alloc] initWithTitle:@""] autorelease]; [m setAutoenablesItems:NO];
+        for (auto& i : items) {
+            if (i.separator) { [m addItem:[NSMenuItem separatorItem]]; continue; }
+            NSMenuItem* it = [[[NSMenuItem alloc] initWithTitle:Gdiplus::nsText(i.text.c_str()) action:i.sub.empty() ? @selector(pick:) : (SEL)0 keyEquivalent:@""] autorelease];
+            [it setTarget:view]; [it setTag:i.id]; [it setState:i.checked ? NSOnState : NSOffState]; [it setEnabled:!i.grayed]; [m addItem:it]; if (!i.sub.empty()) [m setSubmenu:build(i.sub) forItem:it];
+        }
+        return m;
+    }
+    void typeStart(const std::wstring& t, int x, int y, int w, int h) override {
+        typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; [box setFont:[NSFont systemFontOfSize:h * 12 / 22.]]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
+    }
+    std::wstring typeEnd() override {
+        if (!box) return L"";
+        TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; [[view window] makeFirstResponder:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b removeFromSuperview]; [b release]; return t;
+    }
+    static NSArray* types(const std::vector<std::string>& e) { NSMutableArray* a = [NSMutableArray array]; for (auto& s : e) [a addObject:[NSString stringWithUTF8String:s.c_str()]]; return a; }
+    std::string askOpen(const std::vector<std::string>& ext) override {
+        NSOpenPanel* p = [NSOpenPanel openPanel]; [p setAllowedFileTypes:types(ext)]; [p setAllowsMultipleSelection:NO]; [p setCanChooseDirectories:NO];
+        return [p runModal] == NSFileHandlingPanelOKButton && [p URL] ? u8([[p URL] path]) : "";
+    }
+    std::string askSave(const std::string& folder, const std::string& name, const std::string& ext) override {
+        NSSavePanel* p = [NSSavePanel savePanel]; [p setAllowedFileTypes:types({ext})]; [p setDirectoryURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:folder.c_str()]]]; [p setNameFieldStringValue:[NSString stringWithUTF8String:name.c_str()]];
+        return [p runModal] == NSFileHandlingPanelOKButton && [p URL] ? u8([[p URL] path]) : "";
+    }
+    void message(const wchar_t* t) override { NSAlert* a = [[[NSAlert alloc] init] autorelease]; [a setMessageText:@"TapparSAW"]; [a setInformativeText:Gdiplus::nsText(t)]; [a addButtonWithTitle:@"OK"]; [a runModal]; }
+private:
+    TAPPARSAW_VIEW* view; TAPPARSAW_FIELD* box = nil;
+};
+std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<MacPanel>((NSView*)parent, w, h, e); }
+
+#ifdef GNUSTEP
+std::unique_ptr<Microphone> Microphone::start() { return nullptr; }
+#else
+class MacMic : public Microphone {
+public:
+    bool begin() {
+        AudioStreamBasicDescription f{}; f.mSampleRate = 44100; f.mFormatID = kAudioFormatLinearPCM; f.mFormatFlags = kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked; f.mBitsPerChannel = 16; f.mChannelsPerFrame = 1; f.mFramesPerPacket = 1; f.mBytesPerFrame = f.mBytesPerPacket = 2;
+        if (AudioQueueNewInput(&f, got, this, nullptr, nullptr, 0, &q) != noErr) { q = nullptr; return false; }
+        for (int i = 0; i < 3; ++i) { AudioQueueBufferRef b; if (AudioQueueAllocateBuffer(q, 4410, &b) != noErr) return false; AudioQueueEnqueueBuffer(q, b, 0, nullptr); }
+        return AudioQueueStart(q, nullptr) == noErr;
+    }
+    ~MacMic() override { stop(); }
+    size_t recorded() const override { return count; }
+    const int16_t* data() const override { return take.data(); }
+    bool full() const override { return count >= take.size(); }
+    void stop() override { if (!q) return; done = true; AudioQueueStop(q, true); AudioQueueDispose(q, true); q = nullptr; }
+private:
+    static void got(void* me, AudioQueueRef q, AudioQueueBufferRef b, const AudioTimeStamp*, UInt32, const AudioStreamPacketDescription*) {
+        auto& m = *(MacMic*)me; const size_t at = m.count, n = std::min(m.take.size() - at, (size_t)b->mAudioDataByteSize / 2); std::copy_n((const int16_t*)b->mAudioData, n, m.take.data() + at); m.count = at + n; if (!m.done) AudioQueueEnqueueBuffer(q, b, 0, nullptr);
+    }
+    AudioQueueRef q = nullptr; std::vector<int16_t> take = std::vector<int16_t>(44100 * 12); std::atomic<size_t> count{0}; std::atomic<bool> done{false};
+};
+std::unique_ptr<Microphone> Microphone::start() { auto m = std::make_unique<MacMic>(); if (!m->begin()) return nullptr; return m; }
+#endif
+
+namespace platform {
+static NSString* key(const char* n) { return [@"TapparSAW." stringByAppendingString:[NSString stringWithUTF8String:n]]; }
+int setting(const char* n, int def) { id v = [[NSUserDefaults standardUserDefaults] objectForKey:key(n)]; return v ? [v intValue] : def; }
+void remember(const char* n, int v) { [[NSUserDefaults standardUserDefaults] setInteger:v forKey:key(n)]; }
+int displayPercent() { return 100; } // macOS scales windows for high-resolution screens itself
+uint32_t ticks() { return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+std::string documents() { NSArray* a = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES); return [a count] ? u8([a objectAtIndex:0]) : u8(NSHomeDirectory()); }
+void reveal(const std::string& f) { [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:f.c_str()]]]; }
+void beep() { NSBeep(); }
+const wchar_t* const kFonts[] = {L"Avenir Next Condensed", L"Helvetica Neue", L"Helvetica", L"DejaVu Sans Condensed", L"Liberation Sans", nullptr};
+}
+void panelModuleInit(void*) {}
+void panelModuleExit(void*) {}
+#endif

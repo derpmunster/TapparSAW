@@ -24,9 +24,7 @@ float Panel::scale() { // follows the display until the user picks a size
 int Panel::width() { return (int)std::lround(W * scale()); }
 int Panel::height() { return (int)std::lround(H * scale()); }
 
-// palette
-static const Color kNight(255, 6, 17, 56), kNavy(255, 12, 37, 118), kBlue(255, 26, 62, 168), kIce(255, 150, 178, 240),
-    kWhite(255, 255, 255, 255), kOrange(255, 245, 126, 32), kEmber(255, 190, 84, 10), kSteel(255, 196, 208, 228), kSteelDark(255, 92, 108, 142);
+#include "Skins.h"
 
 static std::wstring wide(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
     std::wstring r; const auto* p = (const unsigned char*)s;
@@ -145,6 +143,7 @@ private:
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; c = true; } }
         if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
         if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
+        if (&skin() != look) { look = &skin(); back.reset(); heat.reset(); c = true; } // also when another window changed it
         for (int k = 0; k < 2; ++k) { const float now = std::max(ins.synth.takePeak(k), meter[k] * .86f), v = now < .002f ? 0 : now; if (std::fabs(v - meter[k]) > .004f || (v == 0) != (meter[k] == 0)) c = true; meter[k] = v; }
         return c;
     }
@@ -251,7 +250,7 @@ private:
         const int r = popup(root, btn[BName]); if (r >= 2000 && (size_t)(r - 2000) < own.size()) openPreset(own[r - 2000]); else if (r > 0 && r <= kNumPresets) preset(r - 1);
     }
     int popup(const std::vector<MenuItem>& m, const Box& b) { return win->popup(m, px(b.x), px(b.y + b.h)); }
-    void overlay(Graphics& g) { GraphicsPath p; plate(p, ed, 22); SolidBrush f(Color(252, 7, 20, 66)); g.FillPath(&f, &p); Pen o(kSteel, 1.6f); g.DrawPath(&o, &p); button(g, BClose, L"Done"); for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == editing) control(g, (int)i); }
+    void overlay(Graphics& g) { GraphicsPath p; plate(p, ed, 22); SolidBrush f(skin().overlay); g.FillPath(&f, &p); Pen o(skin().edge, 1.6f); g.DrawPath(&o, &p); button(g, BClose, L"Done"); for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == editing) control(g, (int)i); }
 
     // ---------- history and own presets ----------
     // Every change starts with a snapshot of the whole sound, so one Undo covers knobs, presets, waves, steps and Morph.
@@ -304,15 +303,17 @@ private:
         MenuItem size{0, L"Window size"}, bend{0, L"Pitch bend range"};
         for (int p : {100, 125, 150, 175, 200}) size.sub.push_back({p, std::to_wstring(p) + L" %", px(100) == p});
         const int now = (int)std::lround(toReal(BendRange, ins.synth.get(BendRange))); for (int s : {1, 2, 3, 4, 5, 7, 12, 24}) bend.sub.push_back({500 + s, std::to_wstring(s) + (s == 1 ? L" semitone" : L" semitones"), s == now});
-        std::vector<MenuItem> m{size}; if (host.usesPitchWheel()) m.push_back(bend);
+        MenuItem looks{0, L"Look"}; for (int i = 0; i < kNumSkins; ++i) looks.sub.push_back({10 + i, kSkins[i].name, &skin() == &kSkins[i]});
+        std::vector<MenuItem> m{looks, size}; if (host.usesPitchWheel()) m.push_back(bend);
         m.push_back({1, L"Multicore", ins.synth.isMulticore()}); m.push_back({2, L"Show hints", hints}); m.push_back(MenuItem::line()); m.push_back({3, L"Open preset folder"}); m.push_back({4, L"About TapparSAW"});
         const int r = popup(m, btn[BSettings]);
         if (r >= 500) once(BendRange, toNorm(BendRange, (float)(r - 500))); else if (r >= 100) resize(r);
+        else if (r >= 10 && r < 10 + kNumSkins) { gSkin = r - 10; platform::remember("Skin", gSkin); }
         else if (r == 1) { host.setMulticore(!ins.synth.isMulticore()); host.stateChanged(); }
         else if (r == 2) { hints = !hints; platform::remember("Hints", hints); }
         else if (r == 3) platform::reveal(presetFolder());
         else if (r == 4) win->message(L"TapparSAW 1.0\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios.");
-        dirty();
+        changed(); dirty();
     }
 
     // ---------- typing a value (Ctrl+click, Command+click on a Mac) ----------
@@ -331,7 +332,12 @@ private:
         const int h = drag >= 0 ? drag : hover;
         if (h >= 1000) { for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }
         if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); return wide(kParams[p].id) + L": " + wide(v) + L".  " + kHints[p]; }
-        return L"Drag to change. Shift for fine, double-click to reset, Ctrl+click to type a value, right-click to automate.";
+        return 
+#ifdef __APPLE__
+            L"Drag to change. Shift for fine, double-click to reset, Command+click to type a value, right-click to automate.";
+#else
+            L"Drag to change. Shift for fine, double-click to reset, Ctrl+click to type a value, right-click to automate.";
+#endif
     }
 
     // ---------- sequencer ----------
@@ -350,9 +356,9 @@ private:
     }
     void sequencer(Graphics& g) {
         overlay(g); const bool run = shown[SeqOn] > .5f; button(g, BRun, run ? L"On" : L"Off", run); button(g, BSeqClear, L"Clear");
-        text(g, L"Hold a note or chord to play the pattern. Drag up or down to set the pitch of a step.", {ed.x + 124, btn[BRun].y, 640, 28}, 14, kIce, StringAlignmentNear);
+        text(g, L"Hold a note or chord to play the pattern. Drag up or down to set the pitch of a step.", {ed.x + 124, btn[BRun].y, 640, 28}, 14, skin().soft, StringAlignmentNear);
         const int len = (int)std::lround(toReal(SeqSteps, shown[SeqSteps])); const float w = grid.w / kSeqSteps;
-        SolidBrush cell(Color(255, 4, 11, 38)), cell4(Color(255, 11, 25, 76)), on(kOrange), off(Color(255, 34, 52, 110)), night(kNight); Pen zero(Color(150, 150, 178, 240), 1), oct(Color(50, 120, 150, 230), 1);
+        SolidBrush cell(skin().well), cell4(skin().wellAlt), on(skin().accent), off(skin().track), night(skin().well); Pen zero(skin().line, 1), oct(skin().grid, 1);
         for (int i = 0; i < kSeqSteps; ++i) {
             const Step s = ins.synth.step(i); const float x = grid.x + w * i; const bool live = i < len; float y = grid.y;
             g.FillRectangle(i / 4 % 2 ? &cell : &cell4, x + 1, y, w - 2, grid.h);
@@ -360,13 +366,13 @@ private:
             g.DrawLine(&zero, x + 1, y + kPitchH / 2, x + w - 1, y + kPitchH / 2);
             if (s.on) { // note block with one ground-off corner
                 const float ny = y + std::clamp(kPitchH * (24 - s.semi) / 48 - 9, 1.f, kPitchH - 19); PointF v[4] = {PointF(x + 5, ny), PointF(x + w - 13, ny), PointF(x + w - 5, ny + 18), PointF(x + 5, ny + 18)};
-                g.FillPolygon(live ? &on : &off, v, 4); wchar_t t[8]; swprintf(t, 8, s.semi ? L"%+d" : L"0", s.semi); text(g, t, {x + 5, ny, w - 14, 18}, 13, live ? kNight : kIce, StringAlignmentCenter, FontStyleBold);
+                g.FillPolygon(live ? &on : &off, v, 4); wchar_t t[8]; swprintf(t, 8, s.semi ? L"%+d" : L"0", s.semi); text(g, t, {x + 5, ny, w - 14, 18}, 13, live ? skin().onAccent : skin().soft, StringAlignmentCenter, FontStyleBold);
             }
             y += kPitchH + 4; const float h = (kVelH - 8) * s.vel; g.FillRectangle(live && s.on ? &on : &off, x + 9, y + (kVelH - 8) - h, w - 18, h);
             y = grid.y + kPitchH + kVelH;
-            for (int k = 0; k < 2; ++k, y += kRowH) { const bool lit = k ? s.slide : s.on; g.FillRectangle(lit ? (live ? &on : &off) : &night, x + 5, y + 2, w - 10, kRowH - 4); text(g, k ? L"Slide" : s.on ? L"On" : L"Rest", {x, y, w, kRowH}, 12, lit && live ? kNight : kIce); }
+            for (int k = 0; k < 2; ++k, y += kRowH) { const bool lit = k ? s.slide : s.on; g.FillRectangle(lit ? (live ? &on : &off) : &night, x + 5, y + 2, w - 10, kRowH - 4); text(g, k ? L"Slide" : s.on ? L"On" : L"Rest", {x, y, w, kRowH}, 12, lit && live ? skin().onAccent : skin().soft); }
         }
-        text(g, L"Pitch", {ed.x + 8, grid.y, 48, kPitchH}, 13, kIce); text(g, L"Accent", {ed.x + 8, grid.y + kPitchH, 48, kVelH}, 13, kIce);
+        text(g, L"Pitch", {ed.x + 8, grid.y, 48, kPitchH}, 13, skin().soft); text(g, L"Accent", {ed.x + 8, grid.y + kPitchH, 48, kVelH}, 13, skin().soft);
     }
 
     // ---------- morph ----------
@@ -409,31 +415,31 @@ private:
     void morph(Graphics& g) {
         overlay(g); const int mode = (int)toReal(MMode, shown[MMode]); static const wchar_t* names[] = {L"Off", L"Stab", L"Loop"};
         for (int i = 0; i < 3; ++i) button(g, BMOff + i, names[i], mode == i);
-        text(g, mode == 1 ? L"Every note plays the recording's tone once" : mode == 2 ? L"The recording's tone drifts back and forth" : L"Presses the changing tone of a recording onto the synth", {btn[BMLoop].x + 92, btn[BMOff].y, 420, 28}, 14, kIce, StringAlignmentNear);
+        text(g, mode == 1 ? L"Every note plays the recording's tone once" : mode == 2 ? L"The recording's tone drifts back and forth" : L"Presses the changing tone of a recording onto the synth", {btn[BMLoop].x + 92, btn[BMOff].y, 420, 28}, 14, skin().soft, StringAlignmentNear);
         const Imprint im = ins.synth.imprint.get();
         button(g, BLibrary, wide(im.name).c_str()); button(g, BLoad, L"Load file"); button(g, BRecord, mic ? L"Stop" : L"Record", mic != nullptr);
-        SolidBrush bk(Color(255, 4, 11, 38)); g.FillRectangle(&bk, map.x, map.y, map.w, map.h);
+        SolidBrush bk(skin().well); g.FillRectangle(&bk, map.x, map.y, map.w, map.h);
         if (mic) {
-            const size_t at = mic->recorded(), all = 44100 * 12; const float sec = at / 44100.f; SolidBrush on(kOrange);
+            const size_t at = mic->recorded(), all = 44100 * 12; const float sec = at / 44100.f; SolidBrush on(skin().accent);
             for (int i = 0; i < 264; ++i) { const size_t c = (size_t)(i * all / 264); if (c >= at) break; int pk = 0; for (size_t k = c; k < std::min(at, c + all / 264); k += 8) pk = std::max(pk, std::abs((int)mic->data()[k])); const float h = std::max(2.f, map.h * pk / 32768.f); g.FillRectangle(&on, map.x + map.w * i / 264, map.y + (map.h - h) / 2, map.w / 264 - 1, h); }
-            wchar_t t[48]; swprintf(t, 48, L"Recording %.1f s of 12 s", sec); text(g, t, {map.x + 10, map.y + 6, 240, 20}, 14, kWhite, StringAlignmentNear);
+            wchar_t t[48]; swprintf(t, 48, L"Recording %.1f s of 12 s", sec); text(g, t, {map.x + 10, map.y + 6, 240, 20}, 14, skin().text, StringAlignmentNear);
         } else if (im.frames > 1) {
             if (!heat) { // time runs right, low tones at the bottom
                 const int cols = std::min(im.frames, 528); heat.reset(new Bitmap(cols, kBands, PixelFormat32bppARGB));
                 for (int x = 0; x < cols; ++x) for (int b = 0; b < kBands; ++b) {
-                    const float v = std::clamp((im.level[(size_t)(x * (im.frames - 1) / std::max(1, cols - 1)) * kBands + b] - 70) / 160.f, 0.f, 1.f); auto mix = [&](int lo, int mid, int hi) { return (BYTE)(v < .55f ? lo + (mid - lo) * v / .55f : mid + (hi - mid) * (v - .55f) / .45f); };
-                    heat->SetPixel(x, kBands - 1 - b, Color(255, mix(4, 26, 255), mix(11, 62, 140), mix(38, 168, 40)));
+                    const float v = std::clamp((im.level[(size_t)(x * (im.frames - 1) / std::max(1, cols - 1)) * kBands + b] - 70) / 160.f, 0.f, 1.f); const Color* c = skin().heat; auto mix = [&](BYTE lo, BYTE mid, BYTE hi) { return (BYTE)(v < .55f ? lo + (mid - lo) * v / .55f : mid + (hi - mid) * (v - .55f) / .45f); };
+                    heat->SetPixel(x, kBands - 1 - b, Color(255, mix(c[0].GetR(), c[1].GetR(), c[2].GetR()), mix(c[0].GetG(), c[1].GetG(), c[2].GetG()), mix(c[0].GetB(), c[1].GetB(), c[2].GetB())));
                 }
             }
             g.SetInterpolationMode(InterpolationModeHighQualityBilinear); ImageAttributes ia; ia.SetWrapMode(WrapModeTileFlipXY);
             g.DrawImage(heat.get(), RectF(map.x, map.y, map.w, map.h), 0, 0, (REAL)heat->GetWidth(), (REAL)heat->GetHeight(), UnitPixel, &ia);
-            if (mode) { const float x = map.x + map.w * ins.synth.morphPosition(); SolidBrush w(kWhite); g.FillRectangle(&w, x - 1, map.y, 2.f, map.h); }
-            wchar_t t[32]; swprintf(t, 32, L"%.1f s", im.frames / kFrameRate); text(g, t, {map.x + map.w - 70, map.y + 4, 62, 18}, 12, kWhite, StringAlignmentFar);
+            if (mode) { const float x = map.x + map.w * ins.synth.morphPosition(); SolidBrush w(skin().text); g.FillRectangle(&w, x - 1, map.y, 2.f, map.h); }
+            wchar_t t[32]; swprintf(t, 32, L"%.1f s", im.frames / kFrameRate); text(g, t, {map.x + map.w - 70, map.y + 4, 62, 18}, 12, skin().text, StringAlignmentFar);
         }
-        text(g, L"High", {map.x - 46, map.y, 40, 18}, 12, kIce, StringAlignmentFar); text(g, L"Low", {map.x - 46, map.y + map.h - 18, 40, 18}, 12, kIce, StringAlignmentFar);
+        text(g, L"High", {map.x - 46, map.y, 40, 18}, 12, skin().soft, StringAlignmentFar); text(g, L"Low", {map.x - 46, map.y + map.h - 18, 40, 18}, 12, skin().soft, StringAlignmentFar);
         std::wstring line = note; float tx = ed.x + 18;
         if (longSource()) { button(g, BEarlier, L"Earlier"); button(g, BLater, L"Later"); tx += 172; const int a = (int)sourceAt, total = (int)(source.size() / sourceRate), b = std::min(total, a + 12); if (line.empty()) { wchar_t t[80]; swprintf(t, 80, L"Using %d:%02d to %d:%02d of %d:%02d", a / 60, a % 60, b / 60, b % 60, total / 60, total % 60); line = t; } }
-        text(g, line.empty() ? L"Drop a WAV or MP3 anywhere on the window, or record up to 12 seconds." : line, {tx, ed.y + ed.h - 56, 520, 28}, 13, note.empty() ? kIce : kOrange, StringAlignmentNear);
+        text(g, line.empty() ? L"Drop a WAV or MP3 anywhere on the window, or record up to 12 seconds." : line, {tx, ed.y + ed.h - 56, 520, 28}, 13, note.empty() ? skin().soft : skin().accent, StringAlignmentNear);
     }
 
     void close() { stopRecording(false); editing = VMain; }
@@ -538,27 +544,28 @@ private:
     }
 
     void background(Graphics& g) {
-        LinearGradientBrush bg(PointF(0, 0), PointF(0, H), kNavy, kNight); g.FillRectangle(&bg, 0, 0, W, H);
+        LinearGradientBrush bg(PointF(0, 0), PointF(0, H), skin().top, skin().bottom); g.FillRectangle(&bg, 0, 0, W, H);
         // two long cutting edges sweeping through the panel
         for (int i = 0; i < 2; ++i) {
             GraphicsPath p; const float o = i * 330.f;
             p.AddBezier(PointF(250 + o, H), PointF(420 + o, 470), PointF(650 + o, 250), PointF(1010 + o, 60));
             p.AddBezier(PointF(1010 + o, 60), PointF(740 + o, 290), PointF(560 + o, 480), PointF(470 + o, H)); p.CloseFigure();
-            LinearGradientBrush b(PointF(250 + o, H), PointF(1010 + o, 60), Color(8, 255, 255, 255), Color(46, 120, 160, 255)); g.FillPath(&b, &p);
+            LinearGradientBrush b(PointF(250 + o, H), PointF(1010 + o, 60), skin().beamA, skin().beamB); g.FillPath(&b, &p);
         }
         // header: steel-edged blade with orange teeth
         GraphicsPath head; head.AddLine(0, 0, W, 0); head.AddLine(W, 0, W, 58);
         head.AddBezier(PointF(W, 58), PointF(840, 82), PointF(330, 84), PointF(0, 72)); head.CloseFigure();
-        LinearGradientBrush hb(PointF(0, 0), PointF(0, 80), Color(255, 22, 54, 150), Color(255, 9, 26, 88)); g.FillPath(&hb, &head);
-        Pen edge(kSteel, 2.4f); g.DrawBezier(&edge, PointF(W, 58), PointF(840, 82), PointF(330, 84), PointF(0, 72));
+        LinearGradientBrush hb(PointF(0, 0), PointF(0, 80), skin().headA, skin().headB); g.FillPath(&hb, &head);
+        Pen edge(skin().edge, 2.4f); g.DrawBezier(&edge, PointF(W, 58), PointF(840, 82), PointF(330, 84), PointF(0, 72));
         Pen glint(Color(120, 245, 126, 32), 1.2f); g.DrawBezier(&glint, PointF(W, 61), PointF(840, 85), PointF(330, 87), PointF(0, 75));
         wordmark(g);
         for (auto& s : secs) {
-            GraphicsPath p; plate(p, s.b, 16); SolidBrush f(Color(150, 5, 14, 48)); g.FillPath(&f, &p);
-            Pen o(Color(90, 120, 150, 230), 1); g.DrawPath(&o, &p);
+            GraphicsPath p; plate(p, s.b, 16); SolidBrush f(skin().plate); g.FillPath(&f, &p);
+            Pen o(skin().plateLine, 1); g.DrawPath(&o, &p);
         }
-        SolidBrush w(Color(255, 4, 11, 38)); for (auto& b : waveBox) g.FillRectangle(&w, b.x, b.y, b.w, b.h);
+        SolidBrush w(skin().well); for (auto& b : waveBox) g.FillRectangle(&w, b.x, b.y, b.w, b.h);
     }
+#ifdef _WIN32
     void wordmark(Graphics& g) { // plain heavy lettering; the only ornament is a row of saw teeth under SAW
         GraphicsPath a, b; StringFormat sf(StringFormat::GenericTypographic());
         const int st = family->IsStyleAvailable(FontStyleBold) ? FontStyleBold : FontStyleRegular;
@@ -566,40 +573,51 @@ private:
         b.AddString(L"SAW", -1, family.get(), st, 42, PointF(0, 0), &sf); RectF rb; b.GetBounds(&rb);
         const float baseY = 14; float capA = rb.Height;
         Matrix ma(1, 0, -.16f, 1, 24 - ra.X + 8, baseY - rb.Y), mb(1, 0, -.16f, 1, 24 + ra.Width + 8 + 5 - rb.X, baseY - rb.Y);
-        a.Transform(&ma); b.Transform(&mb); SolidBrush wh(kWhite), orr(kOrange); g.FillPath(&wh, &a); g.FillPath(&orr, &b);
+        a.Transform(&ma); b.Transform(&mb); SolidBrush wh(skin().logo), orr(skin().accent); g.FillPath(&wh, &a); g.FillPath(&orr, &b);
         RectF r; b.GetBounds(&r); GraphicsPath t; teeth(t, r.X - 2, baseY + capA + 3, r.Width + 2, 9, 7); g.FillPath(&orr, &t);
     }
+#else
+    void wordmark(Graphics& g) { // leaning capitals through a sheared drawing state
+        NSFont* f = family->make(42, true); if (!f) f = [NSFont boldSystemFontOfSize:42];
+        NSString* a = @"Tappar"; NSString* b = @"SAW"; [NSGraphicsContext saveGraphicsState];
+        NSDictionary* white = [NSDictionary dictionaryWithObjectsAndKeys:f, NSFontAttributeName, skin().logo.ns(), NSForegroundColorAttributeName, nil]; NSDictionary* orange = [NSDictionary dictionaryWithObjectsAndKeys:f, NSFontAttributeName, skin().accent.ns(), NSForegroundColorAttributeName, nil];
+        const float w1 = [a sizeWithAttributes:white].width, w2 = [b sizeWithAttributes:orange].width, cap = [f capHeight] > 0 ? [f capHeight] : 30, top = 14 + cap - [f ascender], fit = std::min(1.f, 232 / (w1 + w2));
+        NSAffineTransform* t = [NSAffineTransform transform]; NSAffineTransformStruct m = {fit, 0, -.16, 1, 34, 0}; [t setTransformStruct:m]; [t concat];
+        [a drawAtPoint:NSMakePoint(0, top) withAttributes:white]; [b drawAtPoint:NSMakePoint(w1 + 3, top) withAttributes:orange]; [NSGraphicsContext restoreGraphicsState];
+        const float x = 34 + (w1 + 3) * fit - .16f * (14 + cap); GraphicsPath p; teeth(p, x, 14 + cap + 3, w2 * fit + 2, 9, 7); SolidBrush o(skin().accent); g.FillPath(&o, &p);
+    }
+#endif
 
     void knobDraw(Graphics& g, float cx, float cy, float r, float v, bool bipolar, bool hot) {
-        const float a0 = 135, sweep = 270; Pen track(Color(255, 34, 52, 110), r * .17f); g.DrawArc(&track, cx - r, cy - r, 2 * r, 2 * r, a0, sweep);
-        const float from = bipolar ? .5f : 0; Pen val(kOrange, r * .17f);
+        const float a0 = 135, sweep = 270; Pen track(skin().track, r * .17f); g.DrawArc(&track, cx - r, cy - r, 2 * r, 2 * r, a0, sweep);
+        const float from = bipolar ? .5f : 0; Pen val(skin().accent, r * .17f);
         if (std::fabs(v - from) > .003f) g.DrawArc(&val, cx - r, cy - r, 2 * r, 2 * r, a0 + sweep * std::min(v, from), sweep * std::fabs(v - from));
         const float q = r * .76f;
-        LinearGradientBrush rim(PointF(cx - q, cy - q - 1), PointF(cx + q, cy + q + 1), hot ? kWhite : kSteel, kSteelDark); g.FillEllipse(&rim, cx - q, cy - q, 2 * q, 2 * q);
-        const float c = q * .84f; LinearGradientBrush cap(PointF(cx, cy - c - 1), PointF(cx, cy + c + 1), Color(255, 30, 52, 122), Color(255, 10, 22, 66)); g.FillEllipse(&cap, cx - c, cy - c, 2 * c, 2 * c);
+        LinearGradientBrush rim(PointF(cx - q, cy - q - 1), PointF(cx + q, cy + q + 1), hot ? skin().rimHot : skin().rimA, skin().rimB); g.FillEllipse(&rim, cx - q, cy - q, 2 * q, 2 * q);
+        const float c = q * .84f; LinearGradientBrush cap(PointF(cx, cy - c - 1), PointF(cx, cy + c + 1), skin().capA, skin().capB); g.FillEllipse(&cap, cx - c, cy - c, 2 * c, 2 * c);
         const float an = (a0 + sweep * v) * 3.14159265f / 180, co = std::cos(an), si = std::sin(an); // wedge pointer, sharp end outwards
         PointF w[3] = {PointF(cx + co * q * .97f, cy + si * q * .97f), PointF(cx + co * q * .28f - si * r * .12f, cy + si * q * .28f + co * r * .12f), PointF(cx + co * q * .28f + si * r * .12f, cy + si * q * .28f - co * r * .12f)};
-        SolidBrush wb(kWhite); g.FillPolygon(&wb, w, 3);
+        SolidBrush wb(skin().pointer); g.FillPolygon(&wb, w, 3);
     }
     Box selectBox(const Ctl& c) const { return c.b.h < 30 ? c.b : Box{c.b.x + (c.b.w < 60 ? 1 : 8), c.b.y + (c.b.h > 70 ? 14 : c.b.h < 60 ? 6 : 12), c.b.w - (c.b.w < 60 ? 3 : 16), 24}; }
     void selector(Graphics& g, const Ctl& c, bool hot) {
         char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); const bool narrow = b.w < 70;
-        SolidBrush f(hot ? Color(255, 34, 70, 180) : Color(255, 18, 42, 120)); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(Color(150, 150, 178, 240), 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-        text(g, wide(t), narrow ? b : Box{b.x + 9, b.y, b.w - 24, b.h}, 13, kWhite, narrow ? StringAlignmentCenter : StringAlignmentNear);
-        if (!narrow) { PointF v[3] = {PointF(b.x + b.w - 15, b.y + 10), PointF(b.x + b.w - 7, b.y + 10), PointF(b.x + b.w - 11, b.y + 15)}; SolidBrush ob(kOrange); g.FillPolygon(&ob, v, 3); }
+        SolidBrush f(hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
+        text(g, wide(t), narrow ? b : Box{b.x + 9, b.y, b.w - 24, b.h}, 13, skin().text, narrow ? StringAlignmentCenter : StringAlignmentNear);
+        if (!narrow) { PointF v[3] = {PointF(b.x + b.w - 15, b.y + 10), PointF(b.x + b.w - 7, b.y + 10), PointF(b.x + b.w - 11, b.y + 15)}; SolidBrush ob(skin().accent); g.FillPolygon(&ob, v, 3); }
     }
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b;
         char t[40]; formatValue(c.p, v, t, sizeof t);
-        const std::wstring label = c.p == LRate && shown[LSync] > 0 ? L"Synced" : hot && c.t != Select ? wide(t) : wide(kParams[c.p].label); const Color lc = hot ? kWhite : kIce;
+        const std::wstring label = c.p == LRate && shown[LSync] > 0 ? L"Synced" : hot && c.t != Select ? wide(t) : wide(kParams[c.p].label); const Color lc = hot ? skin().text : skin().soft;
         const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == PEnv || c.p == MShift;
-        if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x - 7, b.y + b.h - 20, b.w + 14, 18}, b.w < 60 ? 12.f : 13.f, lc); }
+        if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x - 7, b.y + b.h - 20, b.w + 14, 18}, c.p == BassMono ? 12.f : 13.f, lc); }
         else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 50, 42, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, 15, lc); }
         else if (c.t == Knob) { const float r = b.w < 60 ? 18.f : 20.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 22 - r, r, v, bip, hot); text(g, label, {b.x - 4, b.y + b.h - 20, b.w + 8, 18}, 13, lc); }
         else {
-            const float cx = b.x + b.w / 2, top = b.y + 10, len = 104; SolidBrush tr(Color(255, 34, 52, 110)), on(kOrange); g.FillRectangle(&tr, cx - 2.5f, top, 5.f, len); const float y = top + len * (1 - v); g.FillRectangle(&on, cx - 2.5f, y, 5.f, top + len - y);
+            const float cx = b.x + b.w / 2, top = b.y + 10, len = 104; SolidBrush tr(skin().track), on(skin().accent); g.FillRectangle(&tr, cx - 2.5f, top, 5.f, len); const float y = top + len * (1 - v); g.FillRectangle(&on, cx - 2.5f, y, 5.f, top + len - y);
             PointF w[5] = {PointF(cx - 13, y - 7), PointF(cx + 8, y - 7), PointF(cx + 15, y), PointF(cx + 8, y + 7), PointF(cx - 13, y + 7)}; // cap with a ground edge
-            LinearGradientBrush cap(PointF(0, y - 8), PointF(0, y + 8), hot ? kWhite : kSteel, kSteelDark); g.FillPolygon(&cap, w, 5); Pen l(kNight, 1.6f); g.DrawLine(&l, cx - 10, y, cx + 7, y);
+            LinearGradientBrush cap(PointF(0, y - 8), PointF(0, y + 8), hot ? skin().rimHot : skin().rimA, skin().rimB); g.FillPolygon(&cap, w, 5); Pen l(skin().capB, 1.6f); g.DrawLine(&l, cx - 10, y, cx + 7, y);
             text(g, label, {b.x - 4, b.y + b.h - 20, b.w + 8, 18}, hot ? 12.f : 14.f, lc);
         }
     }
@@ -607,32 +625,32 @@ private:
         std::vector<PointF> v; const int step = b.w < 300 ? 4 : 1;
         for (int i = 0; i < kPoints; i += step) v.push_back(PointF(b.x + b.w * (i + .5f) / kPoints, b.y + b.h * (.5f - .5f * w[i] * .94f)));
         std::vector<PointF> f = v; f.push_back(PointF(b.x + b.w, b.y + b.h / 2)); f.push_back(PointF(b.x, b.y + b.h / 2));
-        SolidBrush fb(Color(50, 245, 126, 32)); g.FillPolygon(&fb, f.data(), (int)f.size()); Pen p(kOrange, thick); p.SetLineJoin(LineJoinRound); g.DrawLines(&p, v.data(), (int)v.size());
+        SolidBrush fb(Color(50, 245, 126, 32)); g.FillPolygon(&fb, f.data(), (int)f.size()); Pen p(skin().accent, thick); p.SetLineJoin(LineJoinRound); g.DrawLines(&p, v.data(), (int)v.size());
     }
     void button(Graphics& g, int i, const wchar_t* t, bool on = false, bool enabled = true) {
         const Box& b = btn[i]; const bool hot = hover == 1000 + i && enabled;
-        SolidBrush f(on ? kOrange : hot ? Color(255, 34, 70, 180) : Color(255, 18, 42, 120)); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(on ? kOrange : Color(130, 150, 178, 240), 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-        text(g, t, b, 14, on ? kNight : enabled ? kWhite : Color(255, 96, 116, 170), StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
+        SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(on ? skin().accent : skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
+        text(g, t, b, 14, on ? skin().onAccent : enabled ? skin().text : skin().off, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
     }
     void editor(Graphics& g) {
-        GraphicsPath p; plate(p, ed, 22); SolidBrush f(Color(252, 7, 20, 66)); g.FillPath(&f, &p); Pen o(kSteel, 1.6f); g.DrawPath(&o, &p);
+        GraphicsPath p; plate(p, ed, 22); SolidBrush f(skin().overlay); g.FillPath(&f, &p); Pen o(skin().edge, 1.6f); g.DrawPath(&o, &p);
         button(g, BOsc1, L"OSC 1", editing == 0); button(g, BOsc2, L"OSC 2", editing == 1); button(g, BShape, L"Shape", !harm); button(g, BHarm, L"Harmonics", harm);
         button(g, BUndo, L"Undo", false, !past.empty()); button(g, BClose, L"Done");
-        text(g, harm ? L"Drag across the bars to set each harmonic" : L"Drag to draw. Hold Shift for a straight line", {btn[BHarm].x + 120, btn[BHarm].y, 360, 28}, 14, kIce, StringAlignmentNear);
-        text(g, L"Start from", {ed.x + 18, btn[BSine].y, 90, 28}, 14, kIce, StringAlignmentNear);
+        text(g, harm ? L"Drag across the bars to set each harmonic" : L"Drag to draw. Hold Shift for a straight line", {btn[BHarm].x + 120, btn[BHarm].y, 360, 28}, 14, skin().soft, StringAlignmentNear);
+        text(g, L"Start from", {ed.x + 18, btn[BSine].y, 90, 28}, 14, skin().soft, StringAlignmentNear);
         static const wchar_t* n[] = {L"Sine", L"Triangle", L"Saw", L"Square", L"Pulse"}; for (int i = 0; i < 5; ++i) button(g, BSine + i, n[i]);
         button(g, BSmooth, L"Smooth"); button(g, BNorm, L"Normalise");
-        SolidBrush w(Color(255, 4, 11, 38)); g.FillRectangle(&w, plot.x, plot.y, plot.w, plot.h); Pen grid(Color(60, 120, 150, 230), 1);
+        SolidBrush w(skin().well); g.FillRectangle(&w, plot.x, plot.y, plot.w, plot.h); Pen grid(skin().grid, 1);
         if (!harm) {
             for (int i = 1; i < 8; ++i) g.DrawLine(&grid, plot.x + plot.w * i / 8, plot.y, plot.x + plot.w * i / 8, plot.y + plot.h);
             for (int i = 1; i < 4; ++i) g.DrawLine(&grid, plot.x, plot.y + plot.h * i / 4, plot.x + plot.w, plot.y + plot.h * i / 4);
             // full height here, so the line sits exactly under the cursor
             std::vector<PointF> v; for (int i = 0; i < kPoints; ++i) v.push_back(PointF(plot.x + plot.w * (i + .5f) / kPoints, plot.y + plot.h * (.5f - .5f * wave[i])));
             auto fl = v; fl.push_back(PointF(plot.x + plot.w, plot.y + plot.h / 2)); fl.push_back(PointF(plot.x, plot.y + plot.h / 2)); SolidBrush fb(Color(46, 245, 126, 32)); g.FillPolygon(&fb, fl.data(), (int)fl.size());
-            Pen pn(kOrange, 2.4f); pn.SetLineJoin(LineJoinRound); g.DrawLines(&pn, v.data(), (int)v.size());
+            Pen pn(skin().accent, 2.4f); pn.SetLineJoin(LineJoinRound); g.DrawLines(&pn, v.data(), (int)v.size());
         } else {
-            const float bw = plot.w / kBars; SolidBrush br(kOrange), slot(Color(255, 12, 26, 78));
-            for (int k = 0; k < kBars; ++k) { const float a = std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)), h = a * (plot.h - 22); g.FillRectangle(&slot, plot.x + bw * k + 3, plot.y, bw - 6, plot.h); g.FillRectangle(&br, plot.x + bw * k + 3, plot.y + plot.h - h, bw - 6, h); if (k < 9 || k % 4 == 3) text(g, std::to_wstring(k + 1), {plot.x + bw * k, plot.y + 2, bw, 16}, 11, kIce); }
+            const float bw = plot.w / kBars; SolidBrush br(skin().accent), slot(skin().wellAlt);
+            for (int k = 0; k < kBars; ++k) { const float a = std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)), h = a * (plot.h - 22); g.FillRectangle(&slot, plot.x + bw * k + 3, plot.y, bw - 6, plot.h); g.FillRectangle(&br, plot.x + bw * k + 3, plot.y + plot.h - h, bw - 6, h); if (k < 9 || k % 4 == 3) text(g, std::to_wstring(k + 1), {plot.x + bw * k, plot.y + 2, bw, 16}, 11, skin().soft); }
         }
     }
     void paint(Graphics& g) {
@@ -646,18 +664,18 @@ private:
             setup(g); background(g);
 #endif
             for (auto& s : secs) { // title with a lamp-coloured tooth in front
-                const bool lit = s.lamp < 0 || shown[s.lamp] > 0; SolidBrush b(lit ? kOrange : kSteelDark); PointF v[3] = {PointF(s.b.x + 9, s.b.y + 10), PointF(s.b.x + 18, s.b.y + 10), PointF(s.b.x + 16, s.b.y + 21)}; g.FillPolygon(&b, v, 3);
-                text(g, wide(s.title), {s.b.x + 24, s.b.y + 5, s.b.w - 30, 20}, 15, lit ? kWhite : kIce, StringAlignmentNear, FontStyleBold);
+                const bool lit = s.lamp < 0 || shown[s.lamp] > 0; SolidBrush b(lit ? skin().accent : skin().off); PointF v[3] = {PointF(s.b.x + 9, s.b.y + 10), PointF(s.b.x + 18, s.b.y + 10), PointF(s.b.x + 16, s.b.y + 21)}; g.FillPolygon(&b, v, 3);
+                text(g, wide(s.title), {s.b.x + 24, s.b.y + 5, s.b.w - 30, 20}, 15, lit ? skin().text : skin().soft, StringAlignmentNear, FontStyleBold);
             }
-            for (int o = 0; o < 2; ++o) { const Box& b = waveBox[o]; curve(g, builtIn(ins.synth, o), {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? kOrange : Color(120, 150, 178, 240), 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); text(g, L"Edit wave", {b.x + b.w - 70, b.y - 21, 70, 18}, 13, hot ? kOrange : kIce, StringAlignmentFar); }
+            for (int o = 0; o < 2; ++o) { const Box& b = waveBox[o]; curve(g, builtIn(ins.synth, o), {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); text(g, L"Edit wave", {b.x + b.w - 70, b.y - 21, 70, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
             for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == VMain) control(g, (int)i);
             button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wide(ins.name); if (n) t = wide(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, t.c_str()); }
             button(g, BSeq, shown[SeqOn] > .5f ? L"Sequencer on" : L"Sequencer", shown[SeqOn] > .5f); button(g, BMorph, shown[MMode] > .25f ? L"Morph on" : L"Morph", shown[MMode] > .25f);
             button(g, BSave, L"Save"); button(g, BUndoAll, L"Undo", false, !past.empty()); button(g, BRedo, L"Redo", false, !future.empty()); button(g, BSettings, L"Settings");
             for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, orange once it works
-                const float db = meter[k] > 0 ? 20 * std::log10(meter[k]) : -60, f = std::clamp((db + 48) / 48, 0.f, 1.f); const float x = out.x + 9, y = out.y + 29 + 7.f * k, w = out.w - 18; SolidBrush tr(Color(255, 34, 52, 110)), lv(meter[k] >= 1 ? kOrange : kIce); g.FillRectangle(&tr, x, y, w, 5.f); g.FillRectangle(&lv, x, y, w * f, 5.f);
+                const float db = meter[k] > 0 ? 20 * std::log10(meter[k]) : -60, f = std::clamp((db + 48) / 48, 0.f, 1.f); const float x = out.x + 9, y = out.y + 29 + 7.f * k, w = out.w - 18; SolidBrush tr(skin().track), lv(meter[k] >= 1 ? skin().accent : skin().level); g.FillRectangle(&tr, x, y, w, 5.f); g.FillRectangle(&lv, x, y, w * f, 5.f);
             }
-            if (hints) text(g, hintText(), {16, H - 23, W - 32, 20}, 13, kIce, StringAlignmentNear);
+            if (hints) text(g, hintText(), {16, H - 23, W - 32, 20}, 13, skin().soft, StringAlignmentNear);
             if (editing == VSeq) sequencer(g); else if (editing == VMorph) morph(g); else if (waveOpen()) editor(g);
         }
     }
@@ -670,6 +688,7 @@ private:
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = -1; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
     std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; uint32_t lastTime = 0;
     Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false;
+    const Skin* look = &skin();
     int row = 0; bool flag = false, drawing = false, harm = false;
     std::vector<float> source; double sourceRate = 44100; float sourceAt = 0; std::string sourceName;
     std::unique_ptr<Bitmap> heat; std::wstring note; float lastPos = 0;

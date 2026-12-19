@@ -15,13 +15,17 @@
 //   send <track or bus> <bus> <dB>                                             a copy after the fader into a bus with a higher id
 //   sendvol <track or bus> <bus> <beat from> <beat to> <dB from> <dB to>       rides that send (a delay throw)
 //   out <track or bus> <bus>                                                   its output goes to that bus instead of the master
-//   Bus 63, when there is one, is the master bus: the whole mix runs through it before the mastering below.
+//   width <times>   the side signal above 250 Hz times this (1 leaves the mix as it is)
+//   Bus 63, when there is one, is the master bus: the whole mix runs through it before the mastering below. A ramp on a bus moves that bus's knob (real values).
+//   balance <most dB> <nine dB values>                                         the tonal balance the master is brought towards: the level of the octaves at 63 Hz to 16 kHz
+//                                                                              against the average of 250 Hz to 2 kHz; no octave is moved by more than the first number
 // Usage: render_16 song.txt out.wav [stem folder]. With a stem folder each track is also written there as raw float L R pairs
 // (<id>.f32, after its fader and pan, before the master), for checking the balance.
 // The master: a slow 1.6:1 glue compressor, the loudness asked for (ITU BS.1770), a soft clip for the drum peaks and a look-ahead limiter to -1 dBFS.
 // Kept with the demo reel as a record.
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -59,7 +63,7 @@ static double loudness(const std::vector<float>& L, const std::vector<float>& R)
 
 int main(int argc, char** argv) {
     if (argc < 3) { std::fprintf(stderr, "usage: render_16 song.txt out.wav [stems]\n"); return 1; }
-    std::ifstream in(argv[1]); std::string line; double bpm = 120, beats = 0, target = -14; std::vector<Track> tracks(64);
+    std::ifstream in(argv[1]); std::string line; double bpm = 120, beats = 0, target = -14; std::vector<Track> tracks(64); float most = 0, aim[9] = {}, wide = 1; bool matching = false;
     while (std::getline(in, line)) {
         std::istringstream s(line); std::string what; s >> what;
         if (what == "song") s >> bpm >> beats >> target;
@@ -81,6 +85,8 @@ int main(int argc, char** argv) {
         }
         else if (what == "send") { int id; Send x; s >> id >> x.to >> x.db; if (x.to <= id || x.to < 40) { std::fprintf(stderr, "send %d to %d: a send goes to a bus with a higher id\n", id, x.to); return 1; } tracks[id].sends.push_back(x); }
         else if (what == "sendvol") { int id, to; Vol v; s >> id >> to >> v.b0 >> v.b1 >> v.d0 >> v.d1; for (Send& x : tracks[id].sends) if (x.to == to) x.vols.push_back(v); }
+        else if (what == "width") s >> wide;
+        else if (what == "balance") { s >> most; for (float& x : aim) s >> x; matching = true; }
         else if (what == "out") { int id, to; s >> id >> to; tracks[id].out = to; }
         else if (what == "duck") { int id; Duck d; s >> id >> d.beat >> d.depth >> d.len; tracks[id].ducks.push_back(d); }
     }
@@ -136,7 +142,11 @@ int main(int argc, char** argv) {
         float k = 0;
         if (t.wet) { Effects probe; probe.prepare(sr); std::vector<float> a(16), b(16); for (int w = 0; w < 640; ++w) { std::fill(a.begin(), a.end(), 0.f); std::fill(b.begin(), b.end(), 0.f); if (w == 639) a[0] = b[0] = 1; probe.process(a.data(), b.data(), 16, t.patch, bpm); if (w == 639) k = a[0]; } /* the effects section takes 16 samples at a time, as the synth feeds it */ }
         std::vector<float> dryL, dryR; if (t.wet) { dryL = l; dryR = r; }
-        for (size_t pos = 0; pos < N; pos += 16) t.fx->process(&l[pos], &r[pos], (int)std::min<size_t>(16, N - pos), t.patch, bpm);
+        for (size_t pos = 0; pos < N; pos += 16) {
+            const double beat = pos / spb; for (const Ramp& q : t.ramps) if (q.p >= 0 && beat >= q.b0 && beat <= q.b1 + .02) { double u = std::clamp((beat - q.b0) / std::max(1e-9, q.b1 - q.b0), 0., 1.); if (q.shape == 2) u = u * u * (3 - 2 * u);
+                t.patch.v[q.p] = q.shape == 1 && q.v0 > 0 && q.v1 > 0 ? (float)(q.v0 * std::pow((double)q.v1 / q.v0, u)) : (float)(q.v0 + (q.v1 - q.v0) * u); }
+            t.fx->process(&l[pos], &r[pos], (int)std::min<size_t>(16, N - pos), t.patch, bpm);
+        }
         if (t.wet) for (size_t i = 0; i < N; ++i) { l[i] -= k * dryL[i]; r[i] -= k * dryR[i]; }
     };
     std::vector<Track*> todo; for (int i = 0; i < 40; ++i) if (tracks[i].ins) todo.push_back(&tracks[i]);
@@ -148,6 +158,23 @@ int main(int argc, char** argv) {
     { // the bass in the middle: below 120 Hz the difference between left and right is taken out
         const float g = std::tan(3.14159265f * 120 / (float)sr), a1 = 1 / (1 + g * (g + 1.4142f)), a2 = g * a1, a3 = g * a2; float z1 = 0, z2 = 0;
         for (size_t i = 0; i < N; ++i) { const float side = .5f * (L[i] - R[i]), v3 = side - z2, v1 = a1 * z1 + a2 * v3, v2 = z2 + a2 * z1 + a3 * v3; z1 = 2 * v1 - z1; z2 = 2 * v2 - z2; L[i] -= v2; R[i] += v2; }
+    }
+    if (wide != 1) { // width: what differs between left and right above 250 Hz is turned up, the low end stays where it is
+        const float c = (float)std::exp(-2 * 3.14159265 * 250 / sr); float z = 0;
+        for (size_t i = 0; i < N; ++i) { const float side = .5f * (L[i] - R[i]); z = side + (z - side) * c; const float add = (wide - 1) * (side - z); L[i] += add; R[i] -= add; }
+    }
+    if (matching) { // tonal balance: measure the octaves of the whole song, then bend it towards the balance asked for with a smooth curve that leaves the timing alone
+        size_t M = 1; while (M < N) M <<= 1; typedef std::complex<float> C;
+        auto fft = [&](std::vector<C>& a, bool back) { const size_t n = a.size(); for (size_t i = 1, j = 0; i < n; ++i) { size_t bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) std::swap(a[i], a[j]); }
+            for (size_t len = 2; len <= n; len <<= 1) { const double ang = 2 * 3.14159265358979 / len * (back ? 1 : -1); const std::complex<double> wl(std::cos(ang), std::sin(ang)); std::vector<C> w(len / 2); std::complex<double> x(1, 0); for (size_t k = 0; k < len / 2; ++k) { w[k] = C((float)x.real(), (float)x.imag()); x *= wl; }
+                for (size_t i = 0; i < n; i += len) for (size_t k = 0; k < len / 2; ++k) { const C u = a[i + k], v = a[i + k + len / 2] * w[k]; a[i + k] = u + v; a[i + k + len / 2] = u - v; } } };
+        std::vector<C> A(M), B(M); for (size_t i = 0; i < N; ++i) { A[i] = L[i]; B[i] = R[i]; } fft(A, false); fft(B, false);
+        double e[9] = {}; const double hz = sr / M; for (size_t k = 1; k < M / 2; ++k) { const double f = k * hz; const int b = (int)std::floor(std::log2(f / 63) + .5); if (b >= 0 && b < 9) e[b] += std::norm(A[k]) + std::norm(B[k]); }
+        double db[9], mid = 0; for (int b = 0; b < 9; ++b) db[b] = 10 * std::log10(e[b] + 1e-30); for (int b = 2; b <= 5; ++b) mid += db[b] / 4;
+        float fix[9]; std::printf("balance, octaves 63 Hz to 16 kHz, was:"); for (int b = 0; b < 9; ++b) { std::printf(" %.1f", db[b] - mid); fix[b] = std::clamp(aim[b] - (float)(db[b] - mid), -most, most); } std::printf("\n         moved by:"); for (float x : fix) std::printf(" %+.1f", x); std::printf("\n");
+        for (size_t k = 0; k <= M / 2; ++k) { const double f = std::max(k * hz, 1.); double pos = std::log2(f / 63); float g; if (pos <= -1) g = 0; else if (pos < 0) g = fix[0] * (float)(pos + 1); else if (pos >= 8) g = fix[8]; else { const int b = (int)pos; const double u = pos - b, v = u * u * (3 - 2 * u); g = (float)(fix[b] + (fix[b + 1] - fix[b]) * v); }
+            const float m = std::pow(10.f, g / 20); A[k] *= m; B[k] *= m; if (k && k < M / 2) { A[M - k] *= m; B[M - k] *= m; } }
+        fft(A, true); fft(B, true); for (size_t i = 0; i < N; ++i) { L[i] = A[i].real() / M; R[i] = B[i].real() / M; }
     }
     // master. First to the loudness asked for, so that the settings below mean the same for every song
     auto lift = [&](double to) { const float k = (float)std::pow(10., (to - loudness(L, R)) / 20); for (size_t i = 0; i < N; ++i) { L[i] *= k; R[i] *= k; } };

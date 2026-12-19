@@ -32,6 +32,20 @@ class Song:
             return lo * (hi / lo) ** u if geo else lo + (hi - lo) * u
         for i in range(n):
             a, b = b0 + (b1 - b0) * i / n, b0 + (b1 - b0) * (i + 1) / n; s.ramp(t, a, b - (.01 if wave in ('saw', 'down') else 0), param, at(a), at(b - 1e-6), 0)
+    def wob(s, t, b0, b1, param, c0, c1, period, depth=1.6, phase=0, wave='sin'):  # an LFO in time with the song riding on a slow move: the centre goes from c0 to c1, the LFO swings it up and down by the ratio `depth` once every `period` beats
+        n = max(1, round((b1 - b0) / period * 8))
+        def at(b):
+            x = ((b - b0) / period + phase) % 1; u = {'sin': -math.cos(2 * math.pi * x), 'tri': 1 - 2 * abs(2 * x - 1), 'saw': 2 * x - 1, 'down': 1 - 2 * x}[wave]
+            return c0 * (c1 / c0) ** ((b - b0) / (b1 - b0)) * depth ** u
+        for i in range(n):
+            a, b = b0 + (b1 - b0) * i / n, b0 + (b1 - b0) * (i + 1) / n; s.ramp(t, a, b - (.01 if wave in ('saw', 'down') else 0), param, at(a), at(b - 1e-6), 0)
+    def hp(s, b0, b1, top=450, base=28):  # the whole mix thins out into a point (a rising low cut on the master bus), and is back in full on it
+        s.ramp(63, b0, b1, 'ELoCut', base, top, 1); s.ramp(63, b1, b1 + .01, 'ELoCut', base, base, 0)
+    def lp(s, b0, b1, f0, f1):  # the whole mix behind a closing or opening high cut on the master bus
+        s.ramp(63, b0, b1, 'EHiCut', f0, f1, 1)
+        if f1 > 15000: s.ramp(63, b1, b1 + .01, 'EHiCut', 20000, 20000, 0)
+    def wet(s, t, bus, plan):  # effect rides: (beat, dB) points, the send moves between them
+        for (b0, d0), (b1, d1) in zip(plan, plan[1:]): s.sendvol(t, bus, b0, b1, d0, d1)
     def bend(s, t, b0, b1, v0, v1): s.lines.append('ramp %d %.4f %.4f -1 %g %g 0' % (t, b0, b1, v0, v1))
     def wheel(s, t, b0, b1, v0, v1): s.lines.append('ramp %d %.4f %.4f -2 %g %g 0' % (t, b0, b1, v0, v1))
     def vol(s, t, b0, b1, d0, d1): s.lines.append('vol %d %.4f %.4f %g %g' % (t, b0, b1, d0, d1))
@@ -40,6 +54,7 @@ class Song:
     def send(s, t, bus, db): s.lines.append('send %d %d %g' % (t, bus, db))
     def sendvol(s, t, bus, b0, b1, d0, d1): s.lines.append('sendvol %d %d %.4f %.4f %g %g' % (t, bus, b0, b1, d0, d1))
     def out(s, t, bus): s.lines.append('out %d %d' % (t, bus))
+    def balance(s, most=5, curve=(7, 5, 2, .5, -.5, -2.5, -5.5, -9, -15), width=1.35): s.lines.append('balance %g %s' % (most, ' '.join('%g' % x for x in curve))); s.lines.append('width %g' % width)  # the master's tonal balance: octaves 63 Hz to 16 kHz against the middle
     def render(s, name):
         f = '/tmp/%s.txt' % name; open(f, 'w').write('song %g %g %g\n' % (s.bpm, s.bars * 4, s.lufs) + '\n'.join(s.lines) + '\n')
         stems = os.environ.get('STEMS')
@@ -276,7 +291,7 @@ def kv(s, k, what, b0, b1, d0, d1):  # a fader ride on every layer of a drum
 def trance():
     pl = Plan([('intro', 8), ('verse', 8), ('break', 8), ('build', 8), ('chorus', 16), ('verse2', 8), ('chorus2', 8), ('outro', 4)]); s = Song(134, pl.bars() + 1, -10.5); mixer(s, hall=3.2)
     k = kit(s, -1, 40, {'kick body': dict(ADec=200)}, kick=-1.5, hat=2)
-    bass = s.track('Night Drive', -8.5); sub = s.track('Pure Sub', -9); pad = s.track('Sunrise Trance', -12, RvMix=.15); saw = s.track('Arctic Supersaw', -9, RvMix=.08); saw2 = s.track('Aurora Supersaw', -15)
+    bass = s.track('Night Drive', -6); sub = s.track('Pure Sub', -8); pad = s.track('Sunrise Trance', -12, RvMix=.15); saw = s.track('Arctic Supersaw', -9, RvMix=.08); saw2 = s.track('Aurora Supersaw', -15)
     arp = s.track('Trance Pluck', -13, .3, DlMix=.1); pluck = s.track('Sky Pluck', -7.5, -.1, RvMix=.12, DlMix=.1); keys = s.track('Glass Sky', -7, .15)
     lead = s.track('Classic Trance', -6, 0, RvMix=.1, DlMix=.08); lead2 = s.track('Stadium Lead', -11, 0, RvMix=.1, DlMix=.05); soft = s.track('Progressive Saw', -8.5, 0, RvMix=.12, DlMix=.1); acid = s.track('Acid Soft', -13, -.3)
     rise = s.track('White Lift', -10); rise2 = s.track('Saw Ascent', -14); boom = s.track('Cinema Impact', -5); down = s.track('Down Shifter', -12); wind = s.track('Night Wind', -13)
@@ -318,7 +333,9 @@ def trance():
         elif sec == 'break' and i >= 2 or sec == 'build': s.note(sub, b, 3.9, lo + 12 if lo < 31 else lo, .7)
         # ---- harmony
         if sec != 'intro' or i >= 4: [s.note(pad, b, 3.98, x, .6) for x in [root - 12] + c]
-        if sec == 'build' or big: [s.note(saw, b, 3.95 if not (sec == 'build' and i == 7) else 1.9, x, .8) for x in [root - 12] + c + [root + 12, c[1] + 12]]
+        if sec == 'chorus2':  # the last chorus chops the saws into a gate rhythm
+            for t, l in ((0, .6), (.75, .6), (1.5, .4), (2, .6), (2.75, .6), (3.5, .4)): [s.note(saw, b + t, l, x, .8) for x in [root - 12] + c + [root + 12, c[1] + 12]]
+        elif sec == 'build' or big: [s.note(saw, b, 3.95 if not (sec == 'build' and i == 7) else 1.9, x, .8) for x in [root - 12] + c + [root + 12, c[1] + 12]]
         if second: [s.note(saw2, b, 3.95, x, .7) for x in c + [root + 12]]
         if sec in ('intro', 'verse', 'chorus', 'verse2', 'chorus2', 'outro') and not (sec == 'outro' and i >= 2):  # a sixteenth figure over the chord
             line = [c[0], c[2], c[1] + 12, c[2], c[0] + 12, c[2], c[1] + 12, c[2], c[0], c[2], c[2] + 12, c[2], c[0] + 12, c[1] + 12, c[2], c[0] + 12]
@@ -334,16 +351,22 @@ def trance():
         for off in (0, 8, 16): s.bend(lead, st + off - .02, st + off + .22, -1, 0)
         s.sendvol(lead, 45, st, st + 26, -12, -12); s.sendvol(lead, 45, st + 28, st + 31, -12, -3); s.sendvol(lead, 45, st + 31.5, st + 32, -3, -12)  # a delay throw on the last note of the hook
     # ---- the knobs move all the time
-    c0 = s.val(bass, 'Cutoff'); s.ramp(bass, 0, 32, 'Cutoff', c0 * .35, c0); s.lfo(bass, B('chorus'), B('chorus') + 64, 'Cutoff', c0 * .9, c0 * 1.5, 16); s.ramp(bass, B('verse2'), B('verse2') + 1, 'Cutoff', c0, c0); s.lfo(bass, B('chorus2'), B('chorus2') + 32, 'Cutoff', c0, c0 * 1.6, 8)
-    c0 = s.val(arp, 'Cutoff'); s.ramp(arp, 0, 32, 'Cutoff', c0 * .25, c0 * 1.2); s.lfo(arp, 32, 64, 'Cutoff', c0 * .6, c0 * 1.6, 16); s.lfo(arp, B('chorus'), B('chorus') + 64, 'Cutoff', c0 * .8, c0 * 2.6, 8); s.lfo(arp, B('verse2'), B('verse2') + 32, 'Cutoff', c0 * .5, c0 * 1.4, 16)
-    s.lfo(arp, B('chorus2'), B('chorus2') + 32, 'Cutoff', c0, c0 * 3, 4); s.ramp(arp, B('outro'), B('outro') + 8, 'Cutoff', c0 * 2, c0 * .2)
-    c0 = s.val(pluck, 'Cutoff'); s.ramp(pluck, B('verse'), B('verse') + 30, 'Cutoff', c0 * .7, c0 * 2.4); s.ramp(pluck, B('verse'), B('verse') + 30, 'FDec', 180, 420); s.ramp(pluck, B('build'), B('build') + 31, 'Cutoff', c0 * .6, c0 * 3); s.ramp(pluck, B('chorus2'), B('chorus2') + 1, 'Cutoff', c0 * 1.6, c0 * 1.6)
-    c0 = s.val(pad, 'Cutoff'); s.ramp(pad, 16, 64, 'Cutoff', c0 * .35, c0); s.ramp(pad, B('break'), B('break') + 32, 'Cutoff', c0 * .3, c0 * 1.5); s.lfo(pad, B('chorus'), B('chorus') + 64, 'Cutoff', c0 * .7, c0 * 1.3, 32)
-    s.ramp(saw, B('build'), B('build') + 1, 'Cutoff', 160, 160); s.ramp(saw, B('build') + 1, B('build') + 30, 'Cutoff', 160, 6500); s.ramp(saw, B('build'), B('build') + 30, 'O1Detune', .14, .38); s.ramp(saw, B('chorus'), B('chorus') + 1, 'Cutoff', 9000, 9000)
-    s.lfo(saw, B('chorus'), B('chorus') + 64, 'Cutoff', 4500, 11000, 8, .5); s.lfo(saw, B('chorus2'), B('chorus2') + 32, 'Cutoff', 5000, 12000, 4, .5); s.vol(saw, B('build'), B('build') + 1, -8, -8); s.vol(saw, B('build') + 1, B('build') + 30, -8, 0)
-    c0 = s.val(lead, 'Cutoff'); s.ramp(lead, B('chorus'), B('chorus') + 16, 'Cutoff', c0 * .6, c0 * 1.3); s.ramp(lead, B('chorus') + 32, B('chorus') + 62, 'Cutoff', c0 * 1.2, c0 * 2); s.lfo(lead, B('chorus2'), B('chorus2') + 32, 'Cutoff', c0 * 1.3, c0 * 2.2, 8)
-    c0 = s.val(soft, 'Cutoff'); s.lfo(soft, B('verse2'), B('verse2') + 32, 'Cutoff', c0 * .6, c0 * 1.4, 16)
-    s.lfo(acid, B('chorus') + 32, B('chorus') + 64, 'Cutoff', 500, 3500, 16); s.ramp(acid, B('chorus') + 32, B('chorus') + 64, 'Reso', .5, .8); s.lfo(acid, B('chorus2'), B('chorus2') + 32, 'Cutoff', 700, 4500, 8)
+    ch1, ch2, v2 = B('chorus'), B('chorus2'), B('verse2')
+    c0 = s.val(bass, 'Cutoff'); s.wob(bass, 0, 32, 'Cutoff', c0 * .35, c0 * .9, 4, 1.3); s.wob(bass, 32, 64, 'Cutoff', c0 * .8, c0 * 1.1, 2, 1.5); s.wob(bass, ch1, ch1 + 64, 'Cutoff', c0 * 1.05, c0 * 1.35, 1, 1.5, 0, 'saw')  # in the chorus every beat's three notes open one after the other
+    s.wob(bass, v2, v2 + 32, 'Cutoff', c0 * .8, c0, 4, 1.4); s.wob(bass, ch2, ch2 + 32, 'Cutoff', c0 * 1.2, c0 * 1.5, 1, 1.7, 0, 'saw')
+    c0 = s.val(arp, 'Cutoff'); s.wob(arp, 0, 32, 'Cutoff', c0 * .25, c0 * 1.1, 2, 1.5); s.wob(arp, 32, 64, 'Cutoff', c0 * .8, c0 * 1.3, 4, 1.8, 0, 'tri'); s.wob(arp, ch1, ch1 + 64, 'Cutoff', c0 * 1.2, c0 * 1.9, 3, 1.8)  # three beats against four
+    s.wob(arp, v2, v2 + 32, 'Cutoff', c0 * .6, c0 * 1.2, 8, 2); s.wob(arp, ch2, ch2 + 32, 'Cutoff', c0 * 1.5, c0 * 2, 1.5, 1.8); s.ramp(arp, B('outro'), B('outro') + 8, 'Cutoff', c0 * 2, c0 * .2)
+    c0 = s.val(pluck, 'Cutoff'); s.wob(pluck, B('verse'), B('verse') + 32, 'Cutoff', c0 * .7, c0 * 2, 8, 1.4); s.ramp(pluck, B('verse'), B('verse') + 30, 'FDec', 180, 420); s.ramp(pluck, B('build'), B('build') + 31, 'Cutoff', c0 * .6, c0 * 3); s.wob(pluck, ch2, ch2 + 32, 'Cutoff', c0 * 1.6, c0 * 1.6, 2, 1.4)
+    c0 = s.val(pad, 'Cutoff'); s.ramp(pad, 16, 64, 'Cutoff', c0 * .35, c0); s.wob(pad, B('break'), B('break') + 32, 'Cutoff', c0 * .3, c0 * 1.4, 4, 1.35); s.wob(pad, ch1, ch2 + 32, 'Cutoff', c0, c0, 8, 1.5)
+    s.ramp(saw, B('build'), B('build') + 1, 'Cutoff', 160, 160); s.ramp(saw, B('build') + 1, B('build') + 30, 'Cutoff', 160, 6500); s.ramp(saw, B('build'), B('build') + 30, 'O1Detune', .14, .38)
+    s.wob(saw, ch1, ch1 + 32, 'Cutoff', 6500, 7500, 4, 1.6, .25, 'tri'); s.wob(saw, ch1 + 32, ch1 + 64, 'Cutoff', 7000, 8500, 2, 1.6, .25, 'tri'); s.wob(saw, ch2, ch2 + 32, 'Cutoff', 6500, 8500, 1, 1.8, 0, 'down')  # last chorus: the filter snaps shut and open on every beat
+    s.vol(saw, B('build'), B('build') + 1, -8, -8); s.vol(saw, B('build') + 1, B('build') + 30, -8, 0); s.wob(saw2, ch1 + 32, ch2 + 32, 'Cutoff', 3000, 5000, 6, 1.6)
+    c0 = s.val(lead, 'Cutoff'); s.wob(lead, ch1, ch1 + 32, 'Cutoff', c0 * .7, c0 * 1.3, 8, 1.25); s.wob(lead, ch1 + 32, ch1 + 64, 'Cutoff', c0 * 1.2, c0 * 1.7, 4, 1.3); s.wob(lead, ch2, ch2 + 32, 'Cutoff', c0 * 1.4, c0 * 1.8, 2, 1.3)
+    c0 = s.val(soft, 'Cutoff'); s.wob(soft, v2, v2 + 32, 'Cutoff', c0 * .7, c0 * 1.2, 4, 1.5)
+    s.wob(acid, ch1 + 32, ch1 + 64, 'Cutoff', 900, 2200, 2, 2.2); s.ramp(acid, ch1 + 32, ch1 + 64, 'Reso', .5, .8); s.wob(acid, ch2, ch2 + 32, 'Cutoff', 1200, 2500, 1.5, 2.2)
+    # ---- the whole mix moves too: it opens out of the intro, thins before every big moment, dips going into the second verse, and the effects grow through the song
+    s.lp(0, 24, 700, 20000); s.hp(B('break') - 4, B('break'), 350); s.hp(B('build') + 16, B('build') + 32, 500); s.lp(v2 - 2, v2, 20000, 2200); s.lp(v2, v2 + 8, 2200, 20000); s.hp(ch2 - 8, ch2, 450); s.lp(B('outro'), B('outro') + 7.9, 20000, 1200); s.set(63, B('outro') + 8, 'EHiCut', 20000)
+    s.wet(pluck, 50, [(32, -16), (64, -7)]); s.wet(arp, 45, [(0, -16), (32, -8), (ch1, -8), (v2, -12), (ch2, -5)]); s.wet(saw, 50, [(B('build'), -6), (ch1, -14), (v2, -14), (ch2, -10)]); s.wet(lead, 50, [(ch1, -13), (ch1 + 64, -8), (ch2, -8)])
     s.ramp(keys, B('break'), B('break') + 32, 'MAmount', .1, .9); s.ramp(keys, B('break'), B('break') + 32, 'MStrike', .3, 1)
     # ---- build: riser, roll, the stop; impacts
     bu = B('build'); s.note(rise, bu + 8, 23.4, 60, .8); s.vol(rise, bu + 8, bu + 31.4, -10, 0); s.vol(rise, bu + 31.4, bu + 31.5, 0, -80); s.note(rise2, bu + 16, 15.4, 57, .8); s.vol(rise2, bu + 16, bu + 31.4, -8, 0); s.vol(rise2, bu + 31.4, bu + 31.5, 0, -80)
@@ -355,93 +378,95 @@ def trance():
     pump(s, [bass], kicks, .85, .3); pump(s, [pad, saw, saw2, wind, 50], kicks, .75, .95); pump(s, [arp, pluck, lead, lead2, soft, acid, keys, 45], kicks, .3, .7); pump(s, [saw, pad], [bu + q for q in range(16)], .35, .9)
     end = pl.at('outro') * 4 + 8; hit(s, k, 'kick', end, .95); hit(s, k, 'crash', end, .9); s.note(boom, end, 2, 33, .9); [s.note(saw, end, 4, x, .8) for x in [45] + ch(57, 'madd9') + [76]]; [s.note(pad, end, 4, x, .6) for x in ch(45, 'm')]; s.note(lead, end, 3, 81, .9)
     s.ramp(saw, end, end + 4, 'Cutoff', 6000, 300)
-    s.render('TapparSAW 1.6 - Trance')
+    s.balance(); s.render('TapparSAW 1.6 - Trance')
 
-# ============================================================== 2. jungle, 170 BPM, F sharp minor. The theme at half speed over the breaks, the way jungle carries a tune.
-# intro 8, verse 16 (bells, sub, the break), build 4, chorus 16 (the hook sung by a vocal lead, reese under it, rave stabs), breakdown 8, build 4, chorus 16 with chopped breaks, end
+# ============================================================== 2. jungle, 170 BPM, F sharp minor: the warm, rolling kind. The theme at half speed over the breaks, the way jungle carries a tune.
+# intro 8, verse 16 (bells over electric piano, sub, the break), build 4, chorus 16 (the hook on a breathing flute), breakdown 8, build 4, chorus 16 with harp, kalimba and a soft reese, end
 @song
 def jungle():
-    pl = Plan([('intro', 8), ('verse', 16), ('build', 4), ('chorus', 16), ('break', 8), ('build', 4), ('chorus2', 16), ('outro', 4)], key=-3, slow=2); s = Song(170, pl.bars() + 1, -10.5); mixer(s, hall=2.6, room=.5, delay=3, feed=.5, drive=.4)
-    k = kit(s, 0, 40, {'kick body': dict(ADec=170, PEnv=26), 'snare noise': dict(ADec=190, RvMix=.12), 'snare body': dict(ADec=130)}, kick=-1, snare=4, ghost=4, hat=3, ohat=4, ride=1)
-    sub = s.track('Deep Pool', -10.5); reese = s.track('Concrete Reese', -9.5); pad = s.track('Dusk', -8.5, RvMix=.15); pad2 = s.track('Deep Horizon', -12); keys = s.track('Glass Keys', -6.5, -.2)
-    vox = s.track('Vocal Lead', -5.5, 0, RvMix=.1, DlMix=.08); vox2 = s.track('Whistle Glide', -15, .2); stab = s.track('Stab 91', -8, .15, DlMix=.05); hoov = s.track('Hoover Dive', -9, .2)
-    siren = s.track('Night Siren', -15, -.35); wind = s.track('Night Wind', -13); zap = s.track('Laser Zap', -15, .4); warp = s.track('Tape Warp FX', -12); boom = s.track('Cinema Impact', -5); drop = s.track('Sub Drop', -7); rise = s.track('Storm Front', -10)
-    for t, hall, echo in ((keys, -9, -8), (vox, -9, -11), (vox2, -8, -10), (stab, -10, -7), (hoov, -12, -12), (pad, -10, None), (siren, -6, -8)):
+    seven = lambda kind: {'m': 'm9', 'M': 'M7'}[kind]
+    pl = Plan([('intro', 8), ('verse', 16), ('build', 4), ('chorus', 16), ('break', 8), ('build', 4), ('chorus2', 16), ('outro', 4)], key=-3, slow=2); s = Song(170, pl.bars() + 1, -11.5); mixer(s, hall=2.8, room=.5, delay=3, feed=.45, bright=1, glue=.3, drive=.25)
+    k = kit(s, 0, 40, {'kick body': dict(ADec=170, PEnv=24, DistMix=.5), 'snare noise': dict(ADec=170, RvMix=.1, Cutoff=1100), 'snare body': dict(ADec=110, DistMix=.2), 'hat': dict(Cutoff=7000), 'ride': dict(Cutoff=5500, ADec=260)},
+            kick=-1, snare=-1, ghost=3, hat=1, ohat=1, ride=-3, crash=-3, clap=-3)
+    sub = s.track('Deep Pool', -10.5); reese = s.track('Liquid Reese', -17, 0, DistMix=.1); pad = s.track('Dusk', -8, RvMix=.15); pad2 = s.track('Deep Horizon', -12.5); keys = s.track('Warm Electric', -7.5, -.15, PhRate=.12, PhDepth=.6)
+    bell = s.track('Glass Sky', -7, .3, RvMix=.15, DlMix=.1); flute = s.track('Flute Lead', -5, -.05, RvMix=.1, DlMix=.08); solo = s.track('Velvet Solo', -9.5, .1, RvMix=.1, DlMix=.08, DistMix=.2); harp = s.track('Drifting Harp', -10, .25); kal = s.track('Real Kalimba', -9, -.35)
+    wind = s.track('Night Wind', -15); swell = s.track('Reverse Swell', -11); boom = s.track('Boom Hit', -9); drop = s.track('Sub Drop', -9)
+    for t, hall, echo in ((keys, -11, -13), (bell, -8, -9), (flute, -8, -10), (solo, -9, -10), (harp, -8, -10), (kal, -10, -9), (pad, -10, None)):
         s.send(t, 50, hall)
         if echo is not None: s.send(t, 45, echo)
-    for what, d in (('snare', -14), ('crash', -8), ('ghost', -16)): [s.send(t, 50, d) for t, _ in k[what]]
-    A1 = 'K.K.S..g.gKKS..g'; A3 = 'K.K.S..g.gK...S.'; A4 = '.gKKS..g.gK...S.'; C1 = 'K.K.S..gS.gS..S.'; C2 = 'K..gS.K.gSK.S.gS'; C3 = 'K.gKS.g.KgS.gKS.'; RUSH = 'K.K.S.g.SgSgSSSS'; HALF = 'K.....g.S.....g.'; TWO = 'K.....K.S.......'
+    for what, d in (('snare', -13), ('crash', -8), ('ghost', -16)): [s.send(t, 50, d) for t, _ in k[what]]
+    A1 = 'K.K.S..g.gKKS..g'; A3 = 'K.K.S..g.gK...S.'; A4 = '.gKKS..g.gK...S.'; C1 = 'K.K.S..gS.gS..S.'; C2 = 'K..gS.K.gSK.S.gS'; C3 = 'K.gKS.g.KgS.gKS.'; FILL = 'K.K.S..g.gK.SgSg'; HALF = 'K.....g.S.....g.'; TWO = 'K.....K.S.......'
     kicks = []; B = lambda name, nth=0: pl.at(name, nth) * 4
     for bar in range(pl.bars()):
-        b = bar * 4; sec, i, n, (root, kind) = pl.bar(bar); lo = low(root); c = ch(root, kind); minor = kind == 'm'; drop2 = sec == 'chorus2'
+        b = bar * 4; sec, i, n, (root, kind) = pl.bar(bar); lo = low(root); minor = kind == 'm'; kind = '7' if (sec == 'build' or sec == 'verse' and i >= 14) else seven(kind); c = ch(root, kind); drop2 = sec == 'chorus2'
         pat = None
-        if sec == 'verse': pat = (TWO if i < 4 else RUSH if i == 15 else C1 if i % 8 == 7 else [A1, A1, A3, A4][i % 4])
-        elif sec == 'chorus': pat = RUSH if i == 15 else C1 if i % 8 == 7 else [A1, A1, A3, A4][i % 4]
-        elif drop2: pat = RUSH if i in (7, 15) else [A1, C2, A3, C3, A1, C1, C3, A4][i % 8]
+        if sec == 'verse': pat = (TWO if i < 4 else FILL if i == 15 else C1 if i % 8 == 7 else [A1, A1, A3, A4][i % 4])
+        elif sec == 'chorus': pat = FILL if i == 15 else C1 if i % 8 == 7 else [A1, A1, A3, A4][i % 4]
+        elif drop2: pat = FILL if i in (7, 15) else [A1, C2, A3, C3, A1, C1, A3, A4][i % 8]
         elif sec == 'break' and i >= 2: pat = HALF
         elif sec == 'outro' and i < 2: pat = A1
         if pat:
             for q, x in enumerate(pat):
                 t = b + q * .25 + (.018 if q % 2 else 0)  # a little swing
-                if x == 'K': hit(s, k, 'kick', t, .95 if q % 4 == 0 else .8, None, .4); kicks.append(t)
-                elif x == 'S':
-                    late = pat is RUSH and q >= 8
-                    hit(s, k, 'snare', t, (.6 + .05 * (q - 8)) if late else .92, (q - 8 if late and q >= 12 else 0) + (-2 if pat in (C2, C3) and q % 4 == 1 else 0)); hit(s, k, 'clap', t, .3)
-                    if late and q >= 12: hit(s, k, 'snare', t + .125, .6, q - 8)
-                elif x == 'g': hit(s, k, 'ghost', t, .45 + .15 * (q % 3 == 0))
+                if x == 'K': hit(s, k, 'kick', t, .9 if q % 4 == 0 else .72, None, .4); kicks.append(t)
+                elif x == 'S': hit(s, k, 'snare', t, .85 if q % 8 == 4 else .6); hit(s, k, 'clap', t, .3)
+                elif x == 'g': hit(s, k, 'ghost', t, .4 + .15 * (q % 3 == 0))
             if pat not in (HALF, TWO):
-                for q in range(8): hit(s, k, 'ride', b + q * .5 + (.01 if q % 2 else 0), .6 if q % 2 == 0 else .42)
+                for q in range(8): hit(s, k, 'ride', b + q * .5 + (.01 if q % 2 else 0), .5 if q % 2 == 0 else .35)
                 for q in range(16):
                     if pat[q] == '.': hit(s, k, 'hat', b + q * .25 + (.018 if q % 2 else 0), .3 + .2 * (q % 4 == 2))
-                if i % 4 == 1: hit(s, k, 'ohat', b + 3.5, .65)
+                if i % 4 == 1: hit(s, k, 'ohat', b + 3.5, .55)
         if pat in (None, HALF, TWO) and sec != 'outro' and bar >= 2:
             for q in range(16): hit(s, k, 'shaker', b + q * .25 + (.018 if q % 2 else 0), .3 + .25 * (q % 4 == 2) + .1 * (q % 4 == 0))
-            if sec == 'intro' and i >= 4 or pat is TWO:
-                for q in range(8): hit(s, k, 'ride', b + q * .5, .5 if q % 2 == 0 else .35)
-        if i == 0 and sec in ('verse', 'chorus', 'break', 'chorus2') or (sec in ('chorus', 'chorus2') and i == 8) or (sec == 'verse' and i == 4): hit(s, k, 'crash', b, .9); sweep(s, k, b, b + 5, False, -7)
+        if i == 0 and sec in ('verse', 'chorus', 'break', 'chorus2') or (sec in ('chorus', 'chorus2') and i == 8) or (sec == 'verse' and i == 4): hit(s, k, 'crash', b, .8); sweep(s, k, b, b + 5, False, -9)
         # ---- sub: a two bar figure that slides between its notes
         if pat and pat is not HALF and i % 2 == 0:
             for t, l, x in ((0, 2.4, 0), (3, .6, 0), (3.5, 1.1, 12), (4.5, 1.4, 0), (6, .55, 7), (6.5, .55, 3 if minor else 4), (7, .9, 0)): s.note(sub, b + t, l, lo + x, .85)
         if sec == 'break' and i % 2 == 0 and i >= 2: s.note(sub, b, 7.5, lo, .7)
-        # ---- pads, stabs, reese
-        if i % 2 == 0 and sec in ('intro', 'verse', 'break', 'build', 'outro'): [s.note(pad, b, 7.95, x, .6) for x in c + [root + 12, c[1] + 12]]
-        if i % 2 == 0 and sec in ('chorus', 'chorus2', 'build'): [s.note(pad2, b, 7.95, x, .55) for x in c + [root + 12]]
-        if (sec == 'chorus' and i >= 8 or drop2 or sec == 'verse' and i >= 8) and i % 2 == 0:
-            for t in (1.5, 3.25, 6.5): [s.note(stab, b + t, .3, x, .85) for x in ch(root + 12, kind)]
-        if sec == 'chorus' and i % 4 == 3: s.note(reese, b, 3.9, lo + 12, .9); s.ramp(reese, b, b + 3, 'Cutoff', 250, 2600); s.ramp(reese, b + 3, b + 4, 'Cutoff', 2600, 400)
-        if drop2:  # the reese under the hook: long notes, its cutoff drawn as an LFO that changes speed every bar; the hoover answers
-            r = lo + 12
-            if i % 4 != 3:
-                if i % 2 == 0: s.note(reese, b, 2.9, r, .9); s.note(reese, b + 3, .9, r + (3 if minor else 4), .9)
-                else: s.note(reese, b, 1.9, r, .9); s.note(reese, b + 2, .9, r + 7, .9); s.note(reese, b + 3, .9, r + 12, .9)
-                s.lfo(reese, b, b + 4, 'Cutoff', 220, 1500 + 80 * i, [1, .5, 1 / 3, .25, 2, .5, .25, 1 / 6][i % 8], .5)
-            else:
-                for t, x in ((0, 0), (.75, 0), (1.5, 3 if minor else 4), (2.5, -2 if minor else -1), (3, 0)): s.note(hoov, b + t, .6, lo + 24 + x, .9)
-                s.bend(hoov, b + 3, b + 3.9, 0, -1); s.bend(hoov, b + 3.95, b + 4, 0, 0)
-        if sec in ('chorus', 'chorus2') and i % 8 == 4: s.note(zap, b + 2.5, .4, 72, .7); s.note(zap, b + 3.25, .4, 79, .6)
+        if drop2 and i % 2 == 0: s.note(reese, b, 7.8, lo + 12, .8)  # a soft reese an octave over the sub, only its filter moving slowly
+        # ---- chords: electric piano in a lazy syncopated figure, pads under it
+        if sec != 'intro' or i >= 4:
+            for t, l, v in ((0, 1.4, .66), (1.5, .45, .5), (2.5, 1.2, .58)) if i % 2 == 0 else ((.5, .9, .55), (2, 1.4, .6)): [s.note(keys, b + t + .01 * j, l, x + 12, v) for j, x in enumerate(c)]
+        if i % 2 == 0 and sec in ('intro', 'verse', 'break', 'build', 'outro'): [s.note(pad, b, 7.95, x, .6) for x in c[:4] + [root + 12]]
+        if i % 2 == 0 and sec in ('chorus', 'chorus2', 'build'): [s.note(pad2, b, 7.95, x, .55) for x in c[:4]]
+        if drop2 or (sec == 'chorus' and i >= 8):
+            cc = [x + 24 for x in c]
+            for q, j in ((1, 0), (3, 2), (6, 1), (7, 3), (9, 2), (11, 0), (14, 3)): s.note(kal, b + q * .25 + (.018 if q % 2 else 0), .4, cc[j % len(cc)], .55)
+        if drop2 and i % 2 == 1:
+            cc = c + [x + 12 for x in c] + [x + 24 for x in c]; up = list(range(len(cc))); order = up + up[-2:0:-1]
+            for j in range(16): s.note(harp, b + j * .25, .5, cc[order[j % len(order)]], .4 + .02 * j)
     # ---- the theme, at half speed
     V = theme(VERSE, -3, 0, 2); C = theme(CHORUS, -3, -1, 2)
-    phrase(s, keys, B('verse'), V, .78, .9); phrase(s, keys, 0, theme(CHORUS[:9], -3, -1, 2), .6, .9)
-    phrase(s, vox, B('chorus'), C, .85, .97); phrase(s, keys, B('break'), theme(CHORUS[:17], -3, 0, 2), .7, .9)
-    phrase(s, vox, B('chorus2'), C, .9, .97); phrase(s, vox2, B('chorus2'), theme(CHORUS, -3, 0, 2), .7, .95); phrase(s, keys, B('chorus2') + 32, theme(CHORUS[17:], -3, 0, 2), .6, .9)
-    for st in (B('chorus'), B('chorus2')):
-        s.lfo(vox, st, st + 64, 'MAmount', .35, .95, 16); s.lfo(vox, st, st + 64, 'Cutoff', 2200, 6000, 32); s.sendvol(vox, 45, st, st + 56, -11, -11); s.sendvol(vox, 45, st + 58, st + 62, -11, -3); s.sendvol(vox, 45, st + 63.5, st + 64, -3, -11)
+    phrase(s, bell, B('verse'), V, .72, .85); phrase(s, bell, 0, theme(CHORUS[:9], -3, 0, 2), .5, .85)
+    phrase(s, flute, B('chorus'), C, .8, .97); phrase(s, solo, B('break'), theme(VERSE[:14], -3, -1, 2), .7, .97)
+    phrase(s, flute, B('chorus2'), C, .85, .97); phrase(s, bell, B('chorus2'), theme(CHORUS, -3, 0, 2), .5, .85)
+    for st in (B('chorus'), B('chorus2')):  # the flute breathes: Morph swells, the filter follows, the last note is thrown into the echo
+        s.lfo(flute, st, st + 64, 'MAmount', .35, .95, 16); s.wob(flute, st, st + 64, 'Cutoff', 3000, 3800, 8, 1.5); s.sendvol(flute, 45, st, st + 56, -10, -10); s.sendvol(flute, 45, st + 58, st + 62, -10, -3); s.sendvol(flute, 45, st + 63.5, st + 64, -3, -10)
     # ---- the knobs
-    s.ramp(pad, 0, 1, 'MAmount', .1, .1); s.ramp(pad, 0, 32, 'MAmount', .1, .8); s.ramp(pad, 0, 30, 'Cutoff', 350, 1800); s.lfo(pad, B('verse'), B('verse') + 64, 'Cutoff', 900, 2400, 32); s.ramp(pad, B('break'), B('break') + 44, 'Cutoff', 500, 3500); s.ramp(pad, B('break'), B('break') + 44, 'MAmount', .3, 1)
-    s.ramp(keys, 0, 1, 'MAmount', .2, .2); s.ramp(keys, B('verse'), B('verse') + 64, 'MAmount', .2, .8); s.lfo(keys, B('verse'), B('verse') + 64, 'PhMix', .05, .4, 16); s.ramp(keys, B('break'), B('break') + 32, 'MStrike', .4, 1)
-    c0 = s.val(stab, 'Cutoff'); s.lfo(stab, B('verse'), B('chorus') + 64, 'Cutoff', c0 * .5, c0 * 2, 16); s.lfo(stab, B('chorus2'), B('chorus2') + 64, 'Cutoff', c0 * .7, c0 * 2.6, 8)
-    s.ramp(reese, B('chorus2'), B('chorus2') + 64, 'DistMix', .3, .6); s.ramp(reese, B('chorus2'), B('chorus2') + 64, 'PhMix', .3, .5); s.lfo(pad2, B('chorus'), B('chorus') + 64, 'Cutoff', 800, 2600, 16); s.lfo(pad2, B('chorus2'), B('chorus2') + 64, 'Cutoff', 900, 3200, 8)
-    s.note(siren, 16, 14, 69, .8); s.note(siren, B('break') + 12, 18, 72, .8); s.note(wind, 0, 36, 60, .7); s.note(wind, B('break'), 48, 60, .7)
-    # ---- into the drops: rush, riser, stop; the tape slows down before the second one
+    v, c1, br, c2 = B('verse'), B('chorus'), B('break'), B('chorus2')
+    s.wob(keys, 0, v, 'Cutoff', 500, 1800, 4, 1.3); s.wob(keys, v, c1 - 16, 'Cutoff', 1700, 2300, 3, 1.5); s.wob(keys, c1, br, 'Cutoff', 2000, 2600, 2, 1.5, 0, 'tri'); s.wob(keys, br, c2 - 16, 'Cutoff', 900, 2600, 8, 1.4); s.wob(keys, c2, B('outro'), 'Cutoff', 2200, 2800, 1.5, 1.6)  # the electric piano's filter never stands still
+    s.ramp(keys, 0, 1, 'PhMix', 0, 0); s.lfo(keys, c1, c1 + 64, 'PhMix', .1, .45, 32); s.ramp(keys, br, br + 2, 'PhMix', .2, 0); s.lfo(keys, c2, c2 + 64, 'PhMix', .15, .5, 16)
+    s.ramp(pad, 0, 1, 'MAmount', .1, .1); s.ramp(pad, 0, 32, 'MAmount', .1, .8); s.wob(pad, 0, 32, 'Cutoff', 350, 1600, 8, 1.3); s.wob(pad, v, v + 64, 'Cutoff', 1400, 1700, 8, 1.6); s.wob(pad, br, br + 44, 'Cutoff', 500, 3000, 4, 1.4); s.ramp(pad, br, br + 44, 'MAmount', .3, 1)
+    s.wob(pad2, c1, c1 + 64, 'Cutoff', 1300, 1600, 8, 1.7); s.wob(pad2, c2, c2 + 64, 'Cutoff', 1500, 1900, 4, 1.7)
+    s.ramp(bell, 0, 1, 'MStrike', .5, .5); s.ramp(bell, v, v + 64, 'MAmount', .15, .7); s.ramp(bell, c2, c2 + 64, 'MStrike', .5, 1); c0 = s.val(bell, 'Cutoff'); s.wob(bell, v, v + 64, 'Cutoff', c0 * .6, c0 * 1.3, 16, 1.4)
+    s.lfo(solo, br, br + 32, 'MAmount', .3, .9, 16); s.wob(solo, br, br + 32, 'Cutoff', 2600, 3600, 8, 1.5)
+    c0 = s.val(sub, 'Cutoff'); s.wob(sub, v, br, 'Cutoff', c0 * .8, c0 * 1.2, 8, 1.35); s.wob(sub, c2, B('outro'), 'Cutoff', c0, c0 * 1.3, 4, 1.4)
+    c0 = s.val(reese, 'Cutoff'); s.wob(reese, c2, c2 + 32, 'Cutoff', c0 * .7, c0, 4, 1.7); s.wob(reese, c2 + 32, c2 + 64, 'Cutoff', c0, c0 * 1.3, 2, 1.8); s.ramp(kal, c1 + 32, c1 + 64, 'MAmount', .1, 1); s.ramp(kal, c2, c2 + 64, 'MGrain', .35, .8)
+    c0 = s.val(kal, 'Cutoff'); s.wob(kal, c1 + 32, B('outro'), 'Cutoff', c0 * .8, c0 * 1.2, 6, 1.5); s.wob(harp, c2, c2 + 64, 'Cutoff', 1500, 4500, 4, 1.4); s.note(wind, 0, 36, 60, .7); s.note(wind, br, 48, 60, .7)
+    # ---- the whole mix: opens out of the intro, thins before both drops, goes under water for the breakdown; the echoes grow through the song
+    s.lp(0, 28, 600, 20000); s.lp(br - 1, br, 20000, 1800); s.lp(br, br + 30, 1800, 20000); s.lp(B('outro'), B('outro') + 7.9, 20000, 1000); s.set(63, B('outro') + 8, 'EHiCut', 20000)
+    for nth in (0, 1): s.hp(B('build', nth) + 8, B('build', nth) + 16, 420)
+    s.wet(keys, 45, [(0, -18), (v, -13), (c1, -13), (br, -7), (c2, -11), (c2 + 64, -8)]); s.wet(bell, 50, [(0, -5), (v, -9), (c2, -6)]); s.wet(flute, 50, [(c1, -10), (c1 + 64, -6), (c2, -9), (c2 + 64, -5)])
+    # ---- into the drops: a swell, a short roll, a breath of silence
     for nth in (0, 1):
-        bu = B('build', nth); roll(s, k, bu + 8, bu + 15, 'snare', -2, 8, .3, 1); sweep(s, k, bu, bu + 15, True, -1, 400, 12000); s.note(rise, bu, 15, 60, .8); s.vol(rise, bu, bu + 15, -8, 0); s.vol(rise, bu + 15, bu + 15.1, 0, -80)
-        for t in (pad, pad2, keys, sub, wind): s.vol(t, bu + 15, bu + 15.1, 0, -80); s.vol(t, bu + 15.9, bu + 16, -80, 0)
-        s.note(boom, bu + 16, 2, 30, 1); s.note(drop, bu + 16, 4, 42, .9)
-        if nth: s.note(warp, bu + 8, 7, 54, .9); s.bend(warp, bu + 12, bu + 15, 0, -1)
-    s.note(boom, B('verse'), 2, 30, .8); s.note(boom, B('break'), 2, 30, .9)
-    pump(s, [pad, pad2, wind, siren, 50], kicks, .45, .6); pump(s, [sub, reese], kicks, .5, .22); pump(s, [vox, keys, stab], kicks, .15, .3)
-    end = pl.at('outro') * 4 + 8; hit(s, k, 'kick', end, .95); hit(s, k, 'crash', end, .9); s.note(sub, end, 3, 30, .85); [s.note(pad, end, 6, x, .6) for x in ch(54, 'm9')]; s.note(keys, end, 3, 78, .8)
-    s.render('TapparSAW 1.6 - Jungle')
+        bu = B('build', nth); sweep(s, k, bu, bu + 15, True, -5, 400, 9000); s.note(swell, bu + 8, 7.5, 61, .85)
+        for q in range(8): hit(s, k, 'snare', bu + 12 + q * .5, .3 + .05 * q)
+        for t in (pad, pad2, keys, sub, wind): s.vol(t, bu + 15.5, bu + 15.6, 0, -80); s.vol(t, bu + 15.9, bu + 16, -80, 0)
+        s.note(boom, bu + 16, 2, 30, .9); s.note(drop, bu + 16, 4, 42, .8)
+    [s.note(swell, B(x) - 4, 4, 61, .8) for x in ('verse', 'break')]
+    pump(s, [pad, pad2, wind, 50], kicks, .4, .6); pump(s, [sub, reese], kicks, .45, .22); pump(s, [keys], kicks, .15, .3)
+    end = pl.at('outro') * 4 + 8; hit(s, k, 'kick', end, .9); hit(s, k, 'crash', end, .8); s.note(sub, end, 3, 30, .85); [s.note(pad, end, 6, x, .6) for x in ch(54, 'm9')]; [s.note(keys, end + .03 * j, 6, x + 12, .6) for j, x in enumerate(ch(54, 'm9'))]; s.note(bell, end + .5, 4, 78, .6)
+    s.balance(5, (7, 5, 2, .5, -.5, -2.5, -6, -9.5, -15.5)); s.render('TapparSAW 1.6 - Jungle')
 
 # ============================================================== 3. chillout, 88 BPM, G minor with sevenths
 # intro 4, verse 8 (the theme on bells over electric piano), chorus 8 (a flute that Morph makes breathe), verse 8 on a soft solo voice with kalimba, chorus 8 with harp and bells, end
@@ -490,17 +515,22 @@ def chill():
     phrase(s, flute, B('chorus2'), C, .85, .97); phrase(s, bell, B('chorus2'), theme(CHORUS, -2, 0), .55, .85); phrase(s, bell, 0, theme(CHORUS[:9], -2, 0), .5, .85)
     # ---- the knobs
     s.ramp(keys, 0, 16, 'Cutoff', 500, 2200); s.ramp(keys, 0, 1, 'PhMix', 0, 0); s.lfo(keys, B('chorus'), B('chorus') + 32, 'PhMix', .1, .45, 16); s.ramp(keys, B('verse2'), B('verse2') + 2, 'PhMix', .2, 0); s.lfo(keys, B('chorus2'), B('chorus2') + 32, 'PhMix', .15, .5, 8)
-    s.lfo(keys, B('verse'), B('outro'), 'Cutoff', 1500, 3200, 32); s.ramp(keys, B('outro'), B('outro') + 16, 'Cutoff', 2400, 600)
-    s.ramp(pad, 0, 1, 'MAmount', .15, .15); s.ramp(pad, 0, 48, 'MAmount', .15, .6); s.lfo(pad, B('chorus'), B('outro'), 'MAmount', .4, 1, 32); s.lfo(pad, B('verse'), B('outro'), 'Cutoff', 600, 2400, 24); s.lfo(pad, B('chorus'), B('outro'), 'MSpeed', .25, 1, 32)
+    v, c1, v2, c2, ou = B('verse'), B('chorus'), B('verse2'), B('chorus2'), B('outro'); s.wob(keys, v, c1, 'Cutoff', 1800, 2200, 4, 1.4); s.wob(keys, c1, v2, 'Cutoff', 2200, 2600, 2, 1.5, 0, 'tri'); s.wob(keys, v2, c2, 'Cutoff', 1600, 2400, 8, 1.5); s.wob(keys, c2, ou, 'Cutoff', 2300, 2800, 3, 1.5); s.ramp(keys, ou, ou + 16, 'Cutoff', 2400, 600)
+    s.ramp(pad, 0, 1, 'MAmount', .15, .15); s.ramp(pad, 0, 48, 'MAmount', .15, .6); s.lfo(pad, B('chorus'), B('outro'), 'MAmount', .4, 1, 32); s.wob(pad, v, ou, 'Cutoff', 1100, 1400, 8, 1.8); s.lfo(pad, B('chorus'), B('outro'), 'MSpeed', .25, 1, 32)
     for st in (B('chorus'), B('chorus2')):  # the flute breathes: Morph swells into the long notes, the filter follows the phrase
-        s.lfo(flute, st, st + 32, 'MAmount', .35, .95, 8); s.lfo(flute, st, st + 32, 'Cutoff', 2200, 5200, 16); s.sendvol(flute, 45, st, st + 26, -10, -10); s.sendvol(flute, 45, st + 28, st + 31, -10, -2); s.sendvol(flute, 45, st + 31.5, st + 32, -2, -10)
-    s.lfo(solo, B('verse2'), B('verse2') + 32, 'MAmount', .3, .9, 8); s.lfo(solo, B('verse2'), B('verse2') + 32, 'Cutoff', 2500, 6000, 16)
+        s.lfo(flute, st, st + 32, 'MAmount', .35, .95, 8); s.wob(flute, st, st + 32, 'Cutoff', 3000, 3800, 4, 1.5); s.sendvol(flute, 45, st, st + 26, -10, -10); s.sendvol(flute, 45, st + 28, st + 31, -10, -2); s.sendvol(flute, 45, st + 31.5, st + 32, -2, -10)
+    s.lfo(solo, B('verse2'), B('verse2') + 32, 'MAmount', .3, .9, 8); s.wob(solo, v2, v2 + 32, 'Cutoff', 3200, 4200, 4, 1.5)
     s.ramp(bell, 0, 1, 'MStrike', .5, .5); s.ramp(bell, B('verse'), B('verse') + 32, 'MAmount', .15, .7); s.ramp(bell, B('chorus2'), B('chorus2') + 32, 'MStrike', .5, 1); s.ramp(kal, B('verse2'), B('verse2') + 32, 'MAmount', .1, 1); s.ramp(kal, B('chorus2'), B('chorus2') + 32, 'MGrain', .35, .8)
     s.ramp(bass, 0, 1, 'MAmount', .2, .2); s.ramp(bass, B('chorus2'), B('chorus2') + 32, 'MAmount', .2, .7); s.ramp(harp, B('verse2') + 24, B('chorus2') + 32, 'Cutoff', 1200, 6000)
+    c0 = s.val(bass, 'Cutoff'); s.wob(bass, v, c1, 'Cutoff', c0 * .8, c0, 4, 1.3); s.wob(bass, c1, v2, 'Cutoff', c0, c0 * 1.3, 2, 1.4); s.wob(bass, v2, c2, 'Cutoff', c0 * .8, c0 * 1.1, 4, 1.3); s.wob(bass, c2, ou, 'Cutoff', c0 * 1.1, c0 * 1.4, 2, 1.5)
+    c0 = s.val(tape, 'Cutoff'); s.wob(tape, v, ou, 'Cutoff', c0 * .7, c0 * 1.2, 2, 1.6, 0, 'tri'); c0 = s.val(kal, 'Cutoff'); s.wob(kal, v2, ou, 'Cutoff', c0 * .8, c0 * 1.2, 6, 1.5); c0 = s.val(bell, 'Cutoff'); s.wob(bell, v, c1, 'Cutoff', c0 * .6, c0 * 1.3, 8, 1.4)
+    # ---- the whole mix: out of a muffled start, a dip under water going into the second verse, thinner just before the last chorus; more echo and hall as the song goes on
+    s.lp(0, 14, 600, 20000); s.lp(v2 - 1, v2, 20000, 1500); s.lp(v2, v2 + 8, 1500, 20000); s.hp(c2 - 4, c2, 380); s.lp(ou, ou + 7.9, 20000, 900); s.set(63, ou + 8, 'EHiCut', 20000)
+    s.wet(keys, 45, [(0, -20), (c1, -14), (v2, -9), (c2, -12), (ou, -7)]); s.wet(bell, 50, [(0, -5), (v, -9), (c2, -6)]); s.wet(flute, 50, [(c1, -10), (c1 + 32, -6), (c2, -9), (c2 + 32, -5)]); s.wet(kal, 45, [(v2, -13), (c2, -7)])
     s.note(wind, 0, 20, 60, .6); s.note(wind, B('verse2') - 4, 24, 60, .7); [s.note(swell, B(x) - 4, 4, 62, .8) for x in ('verse', 'chorus', 'verse2', 'chorus2')]; sweep(s, k, B('chorus2') - 8, B('chorus2'), True, -8, 400, 7000)
     pump(s, [pad, tape, wind, 50, hiss], kicks, .4, .8); pump(s, [keys, bass], kicks, .22, .35)
     end = pl.at('outro') * 4 + 8; [s.note(keys, end + .03 * j, 6, x + 12, .6) for j, x in enumerate(ch(55, 'm9'))]; s.note(bass, end, 5, 31, .7); [s.note(pad, end, 6, x, .5) for x in (55, 62, 70)]; s.note(bell, end + .5, 4, 79, .6)
-    s.render('TapparSAW 1.6 - Chillout')
+    s.balance(3, (6, 4.5, 2, .5, -.5, -3, -6.5, -10.5, -17), 1.3); s.render('TapparSAW 1.6 - Chillout')
 
 # ============================================================== 4. new wave, 112 BPM, E minor
 # intro 8, verse 8 (the theme on a bell lead), lift 4, chorus 8 (the hook on a square lead over brass stabs, big gated snare), verse 8, lift 4, chorus 16 with the hook doubled, end
@@ -509,8 +539,8 @@ def newwave():
     pl = Plan([('intro', 8), ('verse', 8), ('build', 4), ('chorus', 8), ('verse2', 8), ('build', 4), ('chorus2', 16), ('outro', 4)], key=-5); s = Song(112, pl.bars() + 1, -11); mixer(s, hall=2.2, room=.7, delay=2, feed=.4, bright=1, drive=.25)
     k = kit(s, -1, 40, {'kick body': dict(ADec=240, PEnv=24), 'snare noise': dict(ADec=260, RvMix=.5, RvDecay=1.6, RvSize=.7), 'snare body': dict(ADec=150), 'tom': dict(RvMix=.35, RvDecay=1.4)}, snare=3, tom=1, clap=-2, hat=4, ohat=4)
     bass = s.track('Italo Runner', -11.5); strings = s.track('Hollow PWM Strings', -10); brass = s.track('Polysynth Brass', -8.5, -.2); arp = s.track('Plastic Comp', -9, .3, DlMix=.08); lead = s.track('Square Hero', -6.5, 0, DlMix=.1, RvMix=.08)
-    lead2 = s.track('PWM Lead', -12, .25, DlMix=.05); bell = s.track('Bell Lead', -7.5, -.2, DlMix=.1, RvMix=.1); summer = s.track('Summer 1984', -11.5); glass = s.track('Neon Boulevard', -11, .2); zap = s.track('Laser Zap', -15, -.4); swell = s.track('Reverse Swell', -9); boom = s.track('Boom Hit', -7)
-    for t, hall, echo in ((lead, -10, -9), (lead2, -11, -12), (bell, -9, -8), (brass, -13, None), (arp, -14, -10), (strings, -11, None), (glass, -10, -10)):
+    lead2 = s.track('PWM Lead', -12, .25, DlMix=.05); bell = s.track('Bell Lead', -7.5, -.2, DlMix=.1, RvMix=.1); summer = s.track('Summer 1984', -11.5); glass = s.track('Neon Boulevard', -11, .2); zap = s.track('Laser Zap', -15, -.4); swell = s.track('Reverse Swell', -9); boom = s.track('Boom Hit', -7); vl = s.track('Glass Lead', -9, -.2, DlMix=.1, RvMix=.1)
+    for t, hall, echo in ((lead, -10, -9), (lead2, -11, -12), (bell, -9, -8), (vl, -9, -8), (brass, -13, None), (arp, -14, -10), (strings, -11, None), (glass, -10, -10)):
         s.send(t, 50, hall)
         if echo is not None: s.send(t, 45, echo)
     for what, d in (('clap', -8), ('crash', -8), ('tom', -10)): [s.send(t, 50, d) for t, _ in k[what]]
@@ -555,25 +585,30 @@ def newwave():
         s.vol(t, 0, .01, 0, 0)
         for x in snares: s.vol(t, x - .02, x, -80, 0); s.vol(t, x + .55, x + .68, 0, -80)
     V = theme(VERSE, -5, 0); C = theme(CHORUS, -5, 0)
-    phrase(s, bell, B('verse'), V, .78, .9); phrase(s, lead, B('chorus'), C, .88, .94); phrase(s, bell, B('verse2'), V, .75, .9); phrase(s, lead2, B('verse2') + 16, theme(VERSE[14:], -5, -1), .6, .9)
+    phrase(s, bell, B('verse'), V, .78, .9); phrase(s, lead, B('chorus'), C, .88, .94); phrase(s, vl, B('verse2'), V, .78, .9); phrase(s, lead2, B('verse2') + 16, theme(VERSE[14:], -5, -1), .6, .9)
     phrase(s, lead, B('chorus2'), C, .9, .94); phrase(s, lead, B('chorus2') + 32, C, .95, .94); phrase(s, lead2, B('chorus2') + 32, theme(CHORUS, -5, -1), .75, .92); phrase(s, bell, B('chorus2') + 32, theme(CHORUS, -5, 1), .5, .8)
     s.note(lead, B('outro') + 8, 5, 76, .85)
     for st in (B('chorus'), B('chorus2'), B('chorus2') + 32):
         for off in (0, 8, 16): s.bend(lead, st + off - .02, st + off + .2, -1, 0)
         s.sendvol(lead, 45, st, st + 26, -9, -9); s.sendvol(lead, 45, st + 28, st + 31, -9, -2); s.sendvol(lead, 45, st + 31.5, st + 32, -2, -9)
     # ---- the knobs
-    c0 = s.val(arp, 'Cutoff'); s.ramp(arp, 0, 32, 'Cutoff', c0 * .3, c0 * 1.2); s.lfo(arp, 32, B('chorus'), 'Cutoff', c0 * .7, c0 * 1.8, 16); s.lfo(arp, B('chorus'), B('verse2'), 'Cutoff', c0 * 1.2, c0 * 3, 8); s.lfo(arp, B('verse2'), B('chorus2'), 'Cutoff', c0 * .8, c0 * 2.2, 16)
-    s.lfo(arp, B('chorus2'), B('outro'), 'Cutoff', c0 * 1.5, c0 * 3.5, 8); s.ramp(arp, B('outro'), B('outro') + 8, 'Cutoff', c0 * 2.5, c0 * .25)
-    c0 = s.val(bass, 'Cutoff'); s.ramp(bass, 0, 32, 'Cutoff', c0 * .6, c0); s.lfo(bass, B('chorus'), B('verse2'), 'Cutoff', c0 * 1.1, c0 * 1.8, 8); s.ramp(bass, B('verse2'), B('verse2') + 1, 'Cutoff', c0, c0); s.lfo(bass, B('chorus2'), B('outro'), 'Cutoff', c0 * 1.1, c0 * 2, 8)
+    v, bu1, c1, v2, bu2, c2, ou = B('verse'), B('build'), B('chorus'), B('verse2'), B('build', 1), B('chorus2'), B('outro')
+    c0 = s.val(arp, 'Cutoff'); s.wob(arp, 0, v, 'Cutoff', c0 * .3, c0 * 1.1, 4, 1.5); s.wob(arp, v, c1, 'Cutoff', c0 * .9, c0 * 1.4, 2, 1.7, 0, 'tri'); s.wob(arp, c1, v2, 'Cutoff', c0 * 1.6, c0 * 2.1, 4, 1.8); s.wob(arp, v2, c2, 'Cutoff', c0 * 1.1, c0 * 1.6, 1, 1.6, 0, 'down')
+    s.wob(arp, c2, ou, 'Cutoff', c0 * 1.8, c0 * 2.4, 2, 1.7); s.ramp(arp, ou, ou + 8, 'Cutoff', c0 * 2.5, c0 * .25)
+    c0 = s.val(bass, 'Cutoff'); s.wob(bass, 0, v, 'Cutoff', c0 * .6, c0, 8, 1.3); s.wob(bass, v, bu1, 'Cutoff', c0 * .9, c0 * 1.1, 4, 1.4); s.wob(bass, c1, v2, 'Cutoff', c0 * 1.3, c0 * 1.5, 2, 1.5); s.wob(bass, v2, bu2, 'Cutoff', c0 * .9, c0 * 1.1, 8, 1.5); s.wob(bass, c2, ou, 'Cutoff', c0 * 1.3, c0 * 1.7, 1, 1.5, 0, 'saw')
     c0 = s.val(brass, 'Cutoff')
-    for nth in (0, 1): st = B('build', nth); s.ramp(brass, st, st + 15.5, 'Cutoff', c0 * .15, c0 * 1.6); s.ramp(brass, st + 15.9, st + 16, 'Cutoff', c0 * 1.15, c0 * 1.15); s.vol(brass, st, st + 15, -7, 0); sweep(s, k, st + 8, st + 16, True, -3, 500, 9000); s.note(swell, st + 12, 4, 64, .85)
-    s.lfo(brass, B('chorus2'), B('outro'), 'Cutoff', c0, c0 * 1.7, 16)
-    c0 = s.val(strings, 'Cutoff'); s.ramp(strings, 16, 48, 'Cutoff', c0 * .4, c0); s.lfo(strings, B('verse'), B('outro'), 'Cutoff', c0 * .6, c0 * 1.3, 32)
-    c0 = s.val(lead, 'Cutoff'); s.ramp(lead, B('chorus'), B('chorus') + 16, 'Cutoff', c0 * .6, c0 * 1.3); s.lfo(lead, B('chorus2'), B('outro'), 'Cutoff', c0, c0 * 1.8, 16)
-    c0 = s.val(bell, 'Cutoff'); s.lfo(bell, B('verse'), B('verse') + 32, 'Cutoff', c0 * .5, c0 * 1.2, 16); s.lfo(bell, B('verse2'), B('verse2') + 32, 'Cutoff', c0 * .6, c0 * 1.4, 8); s.lfo(bell, B('verse2'), B('verse2') + 32, 'ChMix', .1, .5, 16)
+    for st in (bu1, bu2): s.ramp(brass, st, st + 15.5, 'Cutoff', c0 * .15, c0 * 1.6); s.ramp(brass, st + 15.9, st + 16, 'Cutoff', c0 * 1.15, c0 * 1.15); s.vol(brass, st, st + 15, -7, 0); sweep(s, k, st + 8, st + 16, True, -3, 500, 9000); s.note(swell, st + 12, 4, 64, .85)
+    s.wob(brass, c1, v2, 'Cutoff', c0 * .9, c0 * 1.3, 8, 1.4); s.wob(brass, c2, ou, 'Cutoff', c0 * 1.1, c0 * 1.4, 4, 1.5)
+    c0 = s.val(strings, 'Cutoff'); s.ramp(strings, 16, 32, 'Cutoff', c0 * .4, c0 * .8); s.wob(strings, v, ou, 'Cutoff', c0 * .8, c0, 8, 1.6); c0 = s.val(summer, 'Cutoff'); s.wob(summer, c1, ou, 'Cutoff', c0 * .8, c0 * 1.1, 4, 1.5, .5)
+    c0 = s.val(lead, 'Cutoff'); s.wob(lead, c1, c1 + 32, 'Cutoff', c0 * .7, c0 * 1.3, 4, 1.25); s.wob(lead, c2, c2 + 32, 'Cutoff', c0, c0 * 1.4, 4, 1.3); s.wob(lead, c2 + 32, ou, 'Cutoff', c0 * 1.3, c0 * 1.6, 2, 1.3)
+    c0 = s.val(bell, 'Cutoff'); s.wob(bell, v, v + 32, 'Cutoff', c0 * .6, c0 * 1.1, 4, 1.4); c0 = s.val(vl, 'Cutoff'); s.wob(vl, v2, v2 + 32, 'Cutoff', c0 * .6, c0 * 1.2, 2, 1.4); s.lfo(vl, v2, v2 + 32, 'ChMix', .1, .5, 16)
+    c0 = s.val(lead2, 'Cutoff'); s.wob(lead2, v2, ou, 'Cutoff', c0 * .8, c0 * 1.3, 3, 1.4)
+    # ---- the whole mix: opens out of the intro, thins in the last bars of both lifts, dips going into the second verse; more echo and hall each time round
+    s.lp(0, 16, 800, 20000); s.hp(bu1 + 8, bu1 + 16, 420); s.lp(v2 - 1, v2, 20000, 2000); s.lp(v2, v2 + 6, 2000, 20000); s.hp(bu2 + 8, bu2 + 16, 480); s.lp(ou, ou + 7.9, 20000, 1200); s.set(63, ou + 8, 'EHiCut', 20000)
+    s.wet(arp, 45, [(0, -16), (v, -10), (c1, -10), (v2, -6), (c2, -9), (ou, -5)]); s.wet(bell, 50, [(v, -12), (v + 32, -7)]); s.wet(lead, 50, [(c1, -12), (c1 + 32, -8), (c2, -11), (ou, -6)]); s.wet(strings, 50, [(0, -8), (v, -11), (c1, -13), (v2, -9), (c2, -12)])
     pump(s, [strings, summer, 50], [bar * 4 + q for bar in range(4, pl.bars() - 2) for q in (0, 2)], .25, .6)
     end = pl.at('outro') * 4 + 8; hit(s, k, 'kick', end, .95); hit(s, k, 'crash', end, .9); s.note(bass, end, 2, 40, .9); [s.note(brass, end, 3.5, x, .85) for x in [40] + ch(52, 'm') + [64]]; [s.note(strings, end, 3.5, x, .5) for x in ch(52, 'm')]
-    s.render('TapparSAW 1.6 - New Wave')
+    s.balance(); s.render('TapparSAW 1.6 - New Wave')
 
 if __name__ == '__main__':
     what = sys.argv[2:] or ['demos'] + list(SONGS)

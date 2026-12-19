@@ -1,10 +1,12 @@
 // One hit of one layer. Analog models are oscillators with a falling pitch (Analog, FM, Metal, Pair); the rest are
-// physical models: banks of modes struck once (Membrane, Plate, Bar, Bell), a blown tube and a plucked string.
+// physical models: banks of modes struck once (Membrane, Plate, Bar, Bell), a blown tube, a plucked string, and
+// a cymbal made of several hundred modes.
 // Every voice also has a noise part with its own filter and decay, and a click for the attack.
 #pragma once
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <vector>
 #include "Kit.h"
 
 namespace nb {
@@ -36,10 +38,97 @@ inline const float kRatios[4][kModes] = {
     {.5f, 1, 1.183f, 1.506f, 2, 2.514f, 2.662f, 3.011f, 4.166f, 5.433f, 6.796f, 8.215f}};
 inline const float kMetal[6] = {1, 1.4827f, 1.8003f, 2.5461f, 2.6303f, 3.8968f}; // the six square waves of a classic analog cymbal
 
+// An inverse FFT of 1024, 2048 or 4096 points, for the cymbal
+struct Fft {
+    int n; std::vector<int> rev; std::vector<float> c, s;
+    explicit Fft(int size) : n(size), rev(size), c(size / 2), s(size / 2) {
+        int bits = 0; while ((1 << bits) < n) ++bits;
+        for (int i = 0; i < n; ++i) { int r = 0; for (int b = 0; b < bits; ++b) if (i >> b & 1) r |= 1 << (bits - 1 - b); rev[i] = r; }
+        for (int i = 0; i < n / 2; ++i) { c[i] = std::cos(kTau * i / n); s[i] = std::sin(kTau * i / n); }
+    }
+    void inverse(float* re, float* im) const { // in place, not scaled
+        for (int i = 0; i < n; ++i) if (rev[i] > i) { std::swap(re[i], re[rev[i]]); std::swap(im[i], im[rev[i]]); }
+        for (int len = 2; len <= n; len <<= 1) {
+            const int half = len / 2, step = n / len;
+            for (int i = 0; i < n; i += len) for (int j = 0, k = 0; j < half; ++j, k += step) {
+                const int a = i + j, b = a + half; const float xr = re[b] * c[k] - im[b] * s[k], xi = re[b] * s[k] + im[b] * c[k];
+                re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+            }
+        }
+    }
+    static const Fft& of(int size) { static const Fft a(1024), b(2048), c(4096); return size <= 1024 ? a : size <= 2048 ? b : c; }
+};
+
+// A cymbal rings in hundreds of narrow modes at once: far too many for a filter each, and noise through a filter
+// only hisses. Here the modes are added up in the frequency domain: every 10 ms each one puts its few bins into
+// a spectrum, one inverse FFT turns that into sound, and the Hann-shaped frames overlap by half.
+// Measured on recordings of a real cymbal (see dev/measure.py): the modes above 2 kHz stay distinct however long
+// one listens, the highs bloom some tens of milliseconds after the stick lands, and die away first.
+class CymbalBank {
+public:
+    static constexpr int kPartials = 384, kLobe = 4, kFine = 32;
+    void prepare(float rate) { sr = rate; n = rate > 100000 ? 4096 : rate > 50000 ? 2048 : 1024; hop = n / 2; fft = &Fft::of(n); re.assign(n, 0.f); im.assign(n, 0.f); acc.assign(n, 0.f); part.resize(kPartials); pos = 0; }
+    // tune: where the body begins. fixed: the same number for every hit of one cymbal, so its modes stay where they are.
+    void start(float tune, float decay, float tone, float wash, float edge, float hard, float velocity, float vary, uint32_t fixed, Rng& hit) {
+        Rng mode; mode.s = fixed * 2654435761u + 977u; if (!mode.s) mode.s = 1;
+        const float lo = .5f * tune, hi = std::min(18000.f, .46f * sr), frame = hop / sr;
+        // one mode every 16 Hz at the bottom, further apart higher up, where the ear takes them together anyway
+        const float warp = 3000, c0 = warp * std::log(1 + lo / warp), c1 = warp * std::log(1 + hi / warp);
+        const float fc = 2000 * std::exp2(3.2f * tone) * (.55f + .45f * edge), fc0 = 700 * std::exp2(3.6f * hard); // where the highs fall away, when ringing and under the stick (the very top answers the stick at once)
+        const float bloom = std::clamp(wash * (.35f + .65f * velocity), 0.f, .97f), scatter = .9f + 1.1f * (1 - edge);
+        double total = 0;
+        for (int k = 0; k < kPartials; ++k) {
+            P& p = part[k];
+            const float c = c0 + (c1 - c0) * (k + .5f + .4f * mode.next()) / kPartials, f = warp * (std::exp(c / warp) - 1), width = (c1 - c0) / kPartials * (1 + f / warp);
+            float power = width / (1 + std::pow(f / fc, 4.f)); if (f < tune) power *= std::pow(f / tune, 4.f);
+            power *= 1 + .8f * (1 - edge) * std::exp(-std::pow(std::log2(f / (tune * 2.2f)), 2.f)); // towards the bell: the middle modes stand out
+            const float amp = std::sqrt(power) * std::exp(scatter * mode.next()) * std::exp(.3f * vary * hit.next()); // some modes take the hit far better than their neighbours
+            const float small = 1000 * std::max(1.f, tune / 400); // a small cymbal keeps its highs for longer
+            float ring = std::min(1.f, std::pow(f / 700, 1.3f)) * std::pow(std::max(f, small) / small, -.45f) / (1 + std::pow(f / 16000, 4.f)); // lows and highs die first
+            ring = std::max(.004f, decay * ring * std::exp(.35f * mode.next()));
+            const float under = 1 / (1 + (f / fc0) * (f / fc0)), tau = (.012f + .03f * std::pow(f / 1000, .65f)) * (.5f + wash);
+            p.amp = amp; p.dk = std::exp(-6.908f * frame / ring); p.bl = bloom * (1 - under) / (1 + (f / 6000) * (f / 6000)); p.kb = std::exp(-frame / tau);
+            const float ph = 3.14159265f * hit.next(), turn = kTau * f * hop / sr, bin = f * n / sr;
+            p.pr = std::cos(ph); p.pi = std::sin(ph); p.rr = std::cos(turn); p.ri = std::sin(turn); p.bin = (int)bin; p.fine = (int)((bin - p.bin) * kFine + .5f);
+            total += (double)amp * amp;
+        }
+        const float scale = .32f / (float)std::sqrt(std::max(total * .5, 1e-12)); for (auto& p : part) p.amp *= scale;
+        swing = .18f * velocity * wash; for (int g = 0; g < 8; ++g) { swPh[g] = 3.14159265f * hit.next(); swRate[g] = kTau * (1.6f + 1.3f * hit.next()) * frame; } // a hard-hit cymbal sways on its stand
+        std::fill(acc.begin(), acc.end(), 0.f); next(); next(); pos = 0; // the frame centred on the hit, and the one after it
+    }
+    float sample() { if (pos == hop) { next(); pos = 0; } return acc[pos++]; }
+
+private:
+    struct P { float amp, dk, bl, kb, pr, pi, rr, ri; int bin, fine; };
+    static const float* lobe() { // the Hann window seen in the frequency domain, kFine points to a bin
+        static const std::vector<float> t = [] { std::vector<float> v(2 * kLobe * kFine + 1); auto sinc = [](double x) { return std::fabs(x) < 1e-9 ? 1. : std::sin(3.14159265358979 * x) / (3.14159265358979 * x); };
+            for (size_t i = 0; i < v.size(); ++i) { const double x = (double)i / kFine - kLobe; v[i] = (float)(.5 * sinc(x) + .25 * sinc(x - 1) + .25 * sinc(x + 1)); } return v; }();
+        return t.data();
+    }
+    void next() {
+        std::copy(acc.begin() + hop, acc.end(), acc.begin()); std::fill(acc.begin() + hop, acc.end(), 0.f);
+        std::fill(re.begin(), re.end(), 0.f); std::fill(im.begin(), im.end(), 0.f);
+        float sw[8]; for (int g = 0; g < 8; ++g) { sw[g] = 1 + swing * std::sin(swPh[g]); swPh[g] += swRate[g]; }
+        const float* table = lobe(); const int top = n / 2;
+        for (int k = 0; k < kPartials; ++k) {
+            P& p = part[k]; const float a = p.amp * (1 - p.bl) * sw[(k * 5) & 7]; p.amp *= p.dk; p.bl *= p.kb;
+            if (a > 2e-6f) {
+                const float c = a * p.pr, s = a * p.pi; const float* h = table + kFine - p.fine; int bin = p.bin - kLobe + 1; float sign = bin & 1 ? -1.f : 1.f;
+                for (int j = 0; j < 2 * kLobe; ++j, ++bin, h += kFine, sign = -sign) if (bin > 0 && bin < top) { const float v = *h * sign; re[bin] += c * v; im[bin] += s * v; }
+            }
+            const float pr = p.pr * p.rr - p.pi * p.ri; p.pi = p.pr * p.ri + p.pi * p.rr; p.pr = pr;
+        }
+        fft->inverse(re.data(), im.data());
+        for (int i = 0; i < n; ++i) acc[i] += re[i];
+    }
+    float sr = 44100, swing = 0, swPh[8] = {}, swRate[8] = {}; int n = 1024, hop = 512, pos = 0; const Fft* fft = nullptr;
+    std::vector<float> re, im, acc; std::vector<P> part;
+};
+
 class Voice {
 public:
     int pad = -1, layer = 0, note = -1; bool on = false; uint64_t born = 0; float loud = 0; // loud: recent peak, for stealing
-    void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); }
+    void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); }
 
     // s: the layer with the pad's tune and decay already applied
     void start(const Sound& s, float velocity, int padIndex, int layerIndex, uint32_t seed, uint64_t when) {
@@ -66,8 +155,10 @@ public:
         if (model == String) setString();
         if (model == Metal) { bp[0].tune(3000 * std::exp2(p.tone * 2), 1.2f, sr); bp[1].tune(6000 * std::exp2(p.tone * 1.3f), 1.5f, sr); }
         if (model == Pair) bp[0].tune(p.tune * (1.5f + .5f * p.spread), .8f + 2 * (1 - p.tone), sr);
+        if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng); // pads tuned alike are the same cymbal
         retune = 0;
     }
+    void leave(float seconds) { if (on && fading == 0) fading = 1 / (seconds * sr); } bool leaving() const { return fading > 0; }
     void choke() { if (on && fading == 0) fading = 1 / (.004f * sr); } // a choke group or a new hit on a cutting pad: out in 4 ms
 
     // Adds n samples to out. Returns false when the voice has ended.
@@ -99,6 +190,7 @@ public:
                              x = bp[0].bandpass(.5f * (wave(ph[0]) + wave(ph[1]))) * two * (1.1f + .5f * p.chr); break; }
                 case Tube: { const float breath = rng.next() * nenv * att; float sum = 0; for (int k = 0; k < nModes; ++k) sum += runMode(mode[k], breath * mode[k].in * mode[k].norm); x = sum + breath * p.chr * .15f; break; }
                 case String: x = runString(); break;
+                case Cymbal: x = cym.sample() * att; break;
                 default: { float sum = 0; const float kick = t == 0 ? 1.f : 0.f; for (int k = 0; k < nModes; ++k) sum += runMode(mode[k], kick * mode[k].in); x = sum; }
             }
             x *= p.body;
@@ -183,7 +275,7 @@ private:
     Sound p; int model = 0, noiseMode = 0, nModes = 0, retune = 0, w = 0; uint64_t t = 0;
     float sr = 44100, gain = 1, hard = .5f, env = 1, nenv = 1, cenv = 1, bend = 1, fade = 1, fading = 0, peak = 0, hp = 0, lp = 0, len = 100, z = 0; int quiet = 0;
     float ph[2] = {}, mph[6] = {};
-    Mode mode[kModes]; Svf nf, cf, bp[2]; Rng rng; std::unique_ptr<float[]> buf;
+    Mode mode[kModes]; Svf nf, cf, bp[2]; Rng rng; std::unique_ptr<float[]> buf; CymbalBank cym;
 };
 
 } // namespace nb

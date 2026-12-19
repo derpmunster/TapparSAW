@@ -164,6 +164,11 @@ public:
         for (int l = 0; l < kLayers; ++l) {
             const Sound& s = pd.layer[l]; if (s.on < .5f || vel < s.velLo - 1e-4f || vel > s.velHi + 1e-4f) continue;
             if (choke) for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.choke(); // a choked pad also cuts itself, like a hi-hat
+            if ((int)s.model == Cymbal) { // a cymbal rings for seconds: four hits of it sound at once, the oldest bows out under the new one
+                Voice* old = nullptr; int ringing = 0;
+                for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l && !v.leaving()) { ++ringing; if (!old || v.born < old->born) old = &v; }
+                if (ringing >= 4) old->leave(.08f);
+            }
             Sound t = s; t.tune *= std::exp2(pd.fx.tune / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
             free().start(t, vel, padIndex, l, ++seed, ++clock);
         }
@@ -258,12 +263,4 @@ inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity
     const int fade = std::min(128, (int)out.size() / 2); for (int i = 0; i < fade; ++i) { const float g = (float)i / fade; out[out.size() - 2 - 2 * i] *= g; out[out.size() - 1 - 2 * i] *= g; }
     return out;
 }
-inline bool writeWav(const std::string& path, const std::vector<float>& stereo, int rate) { // 24 bit
-    FILE* f = std::fopen(path.c_str(), "wb"); if (!f) return false;
-    const uint32_t frames = (uint32_t)stereo.size() / 2, bytes = frames * 6; auto u32 = [&](uint32_t v) { std::fwrite(&v, 4, 1, f); }; auto u16 = [&](uint16_t v) { std::fwrite(&v, 2, 1, f); };
-    std::fwrite("RIFF", 1, 4, f); u32(36 + bytes); std::fwrite("WAVEfmt ", 1, 8, f); u32(16); u16(1); u16(2); u32((uint32_t)rate); u32((uint32_t)rate * 6); u16(6); u16(24); std::fwrite("data", 1, 4, f); u32(bytes);
-    for (float x : stereo) { const int32_t v = (int32_t)std::lround(std::clamp(x, -1.f, 1.f) * 8388607); const uint8_t b[3] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16)}; std::fwrite(b, 1, 3, f); }
-    return std::fclose(f) == 0;
-}
-
 } // namespace nb

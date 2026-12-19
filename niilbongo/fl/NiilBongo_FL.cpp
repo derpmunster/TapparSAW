@@ -124,7 +124,7 @@ public:
         if (menu.empty()) return false;
         menu.push_back(MenuItem::line()); menu.push_back({1000, L"Reset to default"});
         const int r = w.popup(menu, x, y);
-        if (r == 1000) edit(p, toNorm(paramField(p), p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]])); else if (r > 0) fl->Dispatcher(HostTag, FHD_ParamMenu, p, r - 1);
+        if (r == 1000) edit(p, toNorm(paramField(p), paramDefault(p))); else if (r > 0) fl->Dispatcher(HostTag, FHD_ParamMenu, p, r - 1);
         return true;
     }
 

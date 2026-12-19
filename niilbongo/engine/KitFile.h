@@ -37,6 +37,16 @@ inline bool kitFromText(const std::string& text, Kit& out) {
     return loadKit(out, d.data(), d.size());
 }
 
+// Interleaved stereo as a 24-bit WAV
+inline bool writeWav(const std::string& path, const std::vector<float>& stereo, int rate) {
+    std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
+    const uint32_t frames = (uint32_t)stereo.size() / 2, bytes = frames * 6; std::vector<uint8_t> o; o.reserve(44 + bytes);
+    auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); }; auto u32 = [&](uint32_t v) { put(&v, 4); }; auto u16 = [&](uint16_t v) { put(&v, 2); };
+    put("RIFF", 4); u32(36 + bytes); put("WAVEfmt ", 8); u32(16); u16(1); u16(2); u32((uint32_t)rate); u32((uint32_t)rate * 6); u16(6); u16(24); put("data", 4); u32(bytes);
+    for (float x : stereo) { const int32_t v = (int32_t)std::lround(std::clamp(x, -1.f, 1.f) * 8388607); const uint8_t b[3] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16)}; put(b, 3); }
+    f.write((const char*)o.data(), (std::streamsize)o.size()); return f.good();
+}
+
 inline bool loadKitFile(const std::string& path, Kit& out) {
     std::ifstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
     std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());

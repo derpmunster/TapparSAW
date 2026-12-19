@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -17,11 +18,11 @@ constexpr int kChokes = 8;
 constexpr int kFirstNote = 36; // bank A starts at C1 in the General MIDI drum map: Kick 36, Snare 38, Closed hat 42 ...
 
 // The tonal part of a sound. Analog ones are oscillators, the rest are physical models struck by a mallet.
-enum Model { Sine, FM, Metal, Pair, Membrane, Plate, Bar, Bell, Tube, String, kNumModels };
-inline const char* const kModelNames[kNumModels] = {"Analog", "FM", "Metal", "Pair", "Membrane", "Plate", "Bar", "Bell", "Tube", "String"};
+enum Model { Sine, FM, Metal, Pair, Membrane, Plate, Bar, Bell, Tube, String, Cymbal, kNumModels }; // saved by number: add new ones at the end
+inline const char* const kModelNames[kNumModels] = {"Analog", "FM", "Metal", "Pair", "Membrane", "Plate", "Bar", "Bell", "Tube", "String", "Cymbal"};
 // What Char and Spread mean for each model, for the window
-inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", "Shape", "Material", "Material", "Material", "Material", "Breath", "Damping"};
-inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick"};
+inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", "Shape", "Material", "Material", "Material", "Material", "Breath", "Damping", "Wash"};
+inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick", "Edge"};
 enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, kNumNoiseModes };
 inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap"};
 
@@ -132,6 +133,7 @@ enum PadParam { PLevel, PPan, PTune, PDecay, PCutoff, PReverb, kPadParams };
 constexpr int kNumParams = kNumMaster + kPads * kPadParams;
 inline const int kPadParamField[kPadParams] = {0, 1, 2, 3, 5, 15}; // into PadFx
 inline const SoundField& paramField(int p) { return p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float paramDefault(int p) { return p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]]; }
 inline float* paramPtr(Kit& k, int p) { if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
 
 inline float toNorm(const SoundField& f, float v) {
@@ -158,6 +160,14 @@ inline void formatField(const SoundField& f, float v, char* out, int size) {
     else if (u == "st") std::snprintf(out, size, "%+.1f st", v);
     else if (u == "x") std::snprintf(out, size, "x%.2f", v);
     else std::snprintf(out, size, "%.2f", v);
+}
+// A typed value in real units: "1.2 kHz", "450", "-3 dB", "35 %", "80 ms". False if there is no number in it.
+inline bool parseField(const SoundField& f, const char* text, float& out) {
+    char* e; float v = std::strtof(text, &e); if (e == text) return false;
+    const std::string rest = e, unit = f.unit;
+    if (rest.find('k') != std::string::npos) v *= 1000;
+    if (rest.find("ms") != std::string::npos) v /= 1000; else if (unit == "%") v /= 100;
+    out = std::clamp(v, f.lo, f.hi); return true;
 }
 inline void formatParam(int p, float v, char* out, int size) {
     if (p == MDlyTime) { std::snprintf(out, size, "%s", kDelayTimes[std::clamp((int)std::lround(v), 0, 7)]); return; }

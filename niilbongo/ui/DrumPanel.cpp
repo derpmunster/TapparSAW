@@ -88,7 +88,7 @@ static float capsWidth(const std::wstring& s) {
 
 // What each control does, for the line at the bottom left
 static const wchar_t* const kSoundHints[Sound::kCount] = {
-    L"How the body is made: analog style, FM, metal, or a modelled skin, plate, bar, bell, tube or string.", L"The pitch the body settles on.", L"How long the body rings.",
+    L"How the body is made: analog style, FM, metal, or a modelled skin, plate, bar, bell, tube, string or cymbal.", L"The pitch the body settles on. For a cymbal: its size, smaller to the right.", L"How long the body rings.",
     L"Brightness: more overtones and a harder strike to the right.", L"The click at the very start of the hit.", L"Level of the body, the pitched part.",
     L"Level of the noise: snare wires, hat sizzle, claps, breath.", L"Warm overdrive inside the sound.", L"How far above its tune the hit starts before it falls.", L"How fast the pitch falls.", L"", L"",
     L"How long the noise lasts.", L"Low, band or high noise, or the bursts of a clap.", L"Sharpness of the noise filter.", L"Fade-in time: zero for drums, longer for swells and risers.",
@@ -97,11 +97,11 @@ static const wchar_t* const kSoundHints[Sound::kCount] = {
 static const wchar_t* const kCharHints[kNumModels] = {
     L"From a round sine to a triangle with more edge.", L"How much the second oscillator bends the first: clean to clangy.", L"Adds ring modulation between the six oscillators: more clang.", L"From square waves to softer triangles.",
     L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.",
-    L"More breath noise and a shorter ring.", L"How fast the string loses its brightness."};
+    L"More breath noise and a shorter ring.", L"How fast the string loses its brightness.", L"How much the highs swell in after the stick lands: a ride's ping to the left, a crash's wash to the right."};
 static const wchar_t* const kSpreadHints[kNumModels] = {
     L"The curve of the pitch fall: lingering to the left, dropping at once to the right.", L"The pitch of the second oscillator against the first, from half to eight times.", L"Pulls the six oscillators together or apart.", L"The distance between the two oscillators, from unison to an octave.",
     L"Where the mallet strikes: the edge to the left, the middle to the right.", L"Where the mallet strikes: the edge to the left, the middle to the right.", L"Where the mallet strikes: the end to the left, the middle to the right.", L"Where the mallet strikes: the rim to the left, the waist to the right.",
-    L"Moves the breath to higher harmonics, like blowing harder.", L"Where the string is plucked: near its end to the left, the middle to the right."};
+    L"Moves the breath to higher harmonics, like blowing harder.", L"Where the string is plucked: near its end to the left, the middle to the right.", L"Where the stick lands: the bell to the left, the edge to the right."};
 static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"The pad's volume.", L"Left or right.", L"Tunes the whole pad, in semitones.", L"Makes the whole pad shorter or longer.", L"The pad's filter: off, low pass, band pass or high pass.", L"Where the filter works.", L"Emphasis at the cutoff.",
     L"Drive warms, Crush lowers the bit depth and sample rate, Fold wraps the wave over itself.", L"How much grit.", L"Transient shaper: more or less of the hit's start.", L"Transient shaper: more or less of its tail.",
@@ -373,9 +373,9 @@ private:
         if (what == PadName) { if (pad().empty() && !t.empty()) { pad().layer[0] = Sound(); } std::snprintf(pad().name, sizeof pad().name, "%s", t.c_str()); changed(); }
         else if (what == KitName && !t.empty()) { std::snprintf(d.kit.name, sizeof d.kit.name, "%s", t.c_str()); d.kit.kind = UserKit; if (install(d.kit).empty()) win->message(L"The kit could not be saved in Documents/NiilBongo/Kits."); changed(); }
         else if (what == Value && typeCtl >= 0 && typeCtl < (int)ctls.size()) { // "1.2 kHz", "450", "-3"
-            char* e; float v = std::strtof(t.c_str(), &e); if (e != t.c_str()) { std::string u = e; const SoundField& f = field(typeCtl); const std::string unit = f.unit;
-                if (u.find('k') != std::string::npos) v *= 1000; if (u.find("ms") != std::string::npos) v /= 1000; else if (unit == "%") v /= 100; else if (ctls[typeCtl].of == OfSound && (ctls[typeCtl].field == 20 || ctls[typeCtl].field == 21)) v /= 127;
-                setReal(typeCtl, v); } dirty(); }
+            const bool range = ctls[typeCtl].of == OfSound && (ctls[typeCtl].field == 20 || ctls[typeCtl].field == 21); float v; // a velocity range is typed as 0 to 127
+            if (range) { char* e; v = std::strtof(t.c_str(), &e) / 127; if (e != t.c_str()) setReal(typeCtl, v); } else if (parseField(field(typeCtl), t.c_str(), v)) setReal(typeCtl, v);
+            dirty(); }
     }
 
     // ---------- what to draw again ----------

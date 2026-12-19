@@ -282,7 +282,7 @@ private:
         if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
         if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
         { // AGGRO changes the sound, not the loudness (Eetu): a trim measured over every kit's grooves (see dev notes, /tmp/nbd/loud.cpp in HANDOFF)
-            static const float trim[11] = {0.52f, -0.26f, -0.27f, -0.30f, -0.18f, 0, -4.15f, -6.07f, -7.63f, -7.96f, -6.88f};
+            static const float trim[11] = {0.59f, -0.22f, -0.26f, -0.30f, -0.16f, 0, -4.12f, -6.04f, -7.61f, -7.94f, -6.88f};
             const float x = std::clamp(kit.aggro, 0.f, 1.f) * 10; const int i = std::min(9, (int)x); const float db = trim[i] + (trim[i + 1] - trim[i]) * (x - i);
             if (db != 0) { const float g = std::pow(10.f, db / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
         }

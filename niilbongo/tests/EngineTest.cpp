@@ -3,6 +3,7 @@
 #include "../engine/Drums.h"
 #include "../engine/Factory.h"
 #include "../engine/KitFile.h"
+#include "../engine/KitSwitch.h"
 using namespace nb;
 static int failed = 0;
 static void check(bool ok, const char* what) { std::printf("%s  %s\n", ok ? "PASS" : "FAIL", what); failed += !ok; }
@@ -28,6 +29,27 @@ int main() {
         check(all, "every factory kit is inside the ranges a saved kit is held to");
         check(loadKit(b, bytes.data(), bytes.size()) && saveKit(b) == bytes, "a saved kit loads back the same");
         check(kitFromText(kitToText(a), c) && saveKit(c) == bytes, "a kit as text loads back the same");
+        { // 1.0.3: routing and notes stay when another kit comes in
+            auto d = std::make_unique<Drums>(); d->setSampleRate(48000); switchKit(*d, factoryKit(0)); switchKit(*d, factoryKit(1));
+            check(d->kit.pad[0].fx.output == 0 && (int)d->kit.pad[3].fx.note == kFirstNote + 3 && !std::strcmp(d->kit.name, "Techno"), "a kit that was never routed comes in as it is");
+            d->kit.pad[0].fx.output = 5; d->kit.pad[2].fx.note = 38; switchKit(*d, factoryKit(5));
+            check(d->kit.pad[0].fx.output == 5 && (int)d->kit.pad[2].fx.note == 38 && !std::strcmp(d->kit.name, "Hip-Hop") && !std::strcmp(d->kit.pad[0].name, factoryKit(5).pad[0].name), "outputs and notes stay when the kit changes");
+        }
+        { // 1.0.3: the library: categories, a category as one file, a pad's sound as a file and as text
+            std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "nb-library-test"; fs::remove_all(dir, ec); const std::string root = dir.u8string();
+            const Kit house = factoryKit(0), jazz = factoryKit(21); std::string cat, name; splitCategory(" Live sets / My kit ", cat, name);
+            check(cat == "Live sets" && name == "My kit", "Category/Name splits");
+            check(saveKitFile(root + "/Kits/Loose.niilbongo", house) && saveKitFile(root + "/Kits/Live sets/A.niilbongo", house) && saveKitFile(root + "/Kits/Live sets/B.niilbongo", jazz), "kits save into a category");
+            const auto files = libraryFiles(root + "/Kits", ".niilbongo"); const auto cats = libraryCategories(root + "/Kits");
+            check(files.size() == 3 && files[0].name == "Loose" && files[0].category.empty() && files[2].name == "B" && files[2].category == "Live sets" && cats.size() == 1 && cats[0] == "Live sets", "the library lists loose kits, then categories");
+            std::vector<std::string> in = {files[1].path, files[2].path}; std::vector<Kit> back; std::string got;
+            check(savePackFile(root + "/Shared/Live sets.niilbongo", "Live sets", in) && loadPackFile(root + "/Shared/Live sets.niilbongo", got, back) && got == "Live sets" && back.size() == 2 && saveKit(back[1]) == saveKit(jazz), "a category travels as one file");
+            Kit no; check(!loadPackFile(root + "/Kits/Loose.niilbongo", got, back) && !loadKitFile(root + "/Shared/Live sets.niilbongo", no), "a kit is not a category, a category is not a kit");
+            Pad snare = house.pad[2], p1, p2; check(savePadFile(root + "/Sounds/Snare.niilpad", snare) && loadPadFile(root + "/Sounds/Snare.niilpad", p1) && !std::memcmp(p1.layer, snare.layer, sizeof snare.layer) && !std::strcmp(p1.name, snare.name), "a pad's sound saves and loads");
+            check(padFromText("look: " + padToText(snare) + "\n", p2) && !std::memcmp(p2.layer, snare.layer, sizeof snare.layer) && !padFromText(kitToText(house), p2), "a sound as text loads back the same");
+            Pad to = house.pad[40]; to.fx.note = 77; to.fx.output = 3; putSound(to, snare); check(to.fx.note == 77 && to.fx.output == 3 && !std::memcmp(to.layer, snare.layer, sizeof snare.layer), "a sound keeps the pad's note and output");
+            fs::remove_all(dir, ec);
+        }
         std::vector<uint8_t> junk(5000, 0x5A); check(!loadKit(b, junk.data(), junk.size()) && !loadKit(b, bytes.data(), 40) && !kitFromText("NIILBONGO:!!!!", b), "junk is not a kit");
     }
     { // the same cymbal hit twice is the same cymbal; a fifth hit lets the first one go

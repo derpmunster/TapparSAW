@@ -54,4 +54,62 @@ inline bool loadKitFile(const std::string& path, Kit& out) {
     return loadKit(out, d.data(), d.size());
 }
 
+// ---- the library (1.0.3, Eetu: file-based presets, easy to collect and share) --------------------------------
+// A library folder holds files and one level of folders, its categories. Kits live in Documents/NiilBongo/Kits as
+// .niilbongo, pad sounds in Documents/NiilBongo/Sounds as .niilpad.
+struct LibraryFile { std::string path, name, category; };
+inline std::vector<LibraryFile> libraryFiles(const std::string& folder, const char* extension) { // loose files first, then category by category
+    std::vector<LibraryFile> v; std::error_code ec; std::vector<fs::path> dirs;
+    auto scan = [&](const fs::path& dir, const std::string& category) {
+        std::vector<LibraryFile> f; std::error_code e;
+        for (fs::directory_iterator it(dir, e), end; !e && it != end; it.increment(e)) { if (it->path().extension() == extension) f.push_back({it->path().u8string(), it->path().stem().u8string(), category}); else if (category.empty() && it->is_directory(e)) dirs.push_back(it->path()); }
+        std::sort(f.begin(), f.end(), [](const LibraryFile& a, const LibraryFile& b) { return a.name < b.name; }); v.insert(v.end(), f.begin(), f.end()); };
+    scan(fs::u8path(folder), ""); std::sort(dirs.begin(), dirs.end()); const auto found = dirs;
+    for (const fs::path& d : found) scan(d, d.filename().u8string());
+    return v;
+}
+inline std::vector<std::string> libraryCategories(const std::string& folder) {
+    std::vector<std::string> v; std::error_code ec;
+    for (fs::directory_iterator it(fs::u8path(folder), ec), end; !ec && it != end; it.increment(ec)) if (it->is_directory(ec)) v.push_back(it->path().filename().u8string());
+    std::sort(v.begin(), v.end()); return v;
+}
+// "Category/Name" as typed: the part before the last slash is the category
+inline void splitCategory(const std::string& typed, std::string& category, std::string& name) {
+    const size_t at = typed.find_last_of("/\\"); category = at == std::string::npos ? "" : typed.substr(0, at); name = at == std::string::npos ? typed : typed.substr(at + 1);
+    auto trim = [](std::string& t) { while (!t.empty() && t.back() == ' ') t.pop_back(); while (!t.empty() && t.front() == ' ') t.erase(t.begin()); }; trim(category); trim(name);
+    for (char& c : category) if (c == '/' || c == '\\') c = ' ';
+}
+
+// A pad's sound as a file: a kit whose first pad is the sound, so it is saved and versioned exactly as kits are
+inline Kit padAsKit(const Pad& p) { Kit k; k.pad[0] = p; k.pad[0].fx.note = (float)kFirstNote; std::snprintf(k.name, sizeof k.name, "%s", p.name[0] ? p.name : "Sound"); return k; }
+inline bool savePadFile(const std::string& path, const Pad& p) { return saveKitFile(path, padAsKit(p)); }
+inline bool loadPadFile(const std::string& path, Pad& out) { Kit k; if (!loadKitFile(path, k) || k.pad[0].layers() == 0) return false; out = k.pad[0]; return true; }
+inline std::string padToText(const Pad& p) { return "NIILPAD:" + kitToText(padAsKit(p)).substr(10); }
+inline bool padFromText(const std::string& text, Pad& out) {
+    const size_t at = text.find("NIILPAD:"); if (at == std::string::npos) return false;
+    Kit k; if (!kitFromText("NIILBONGO:" + text.substr(at + 8), k) || k.pad[0].layers() == 0) return false; out = k.pad[0]; return true;
+}
+// A sound goes onto a pad: the pad keeps its own note and output, which belong to the kit
+inline void putSound(Pad& to, const Pad& sound) { const float note = to.fx.note, output = to.fx.output; to = sound; to.fx.note = note; to.fx.output = output; }
+
+// A whole category in one file: "NBPACK1", the category's name, then each kit as its length and its bytes
+inline bool savePackFile(const std::string& path, const std::string& category, const std::vector<std::string>& kitPaths) {
+    std::vector<uint8_t> o = {'N', 'B', 'P', 'A', 'C', 'K', '1', '\n'}; auto u32 = [&](uint32_t v) { for (int i = 0; i < 4; ++i) o.push_back((uint8_t)(v >> (8 * i))); };
+    u32((uint32_t)category.size()); o.insert(o.end(), category.begin(), category.end()); uint32_t n = 0; const size_t count = o.size(); u32(0);
+    for (const std::string& f : kitPaths) { Kit k; if (!loadKitFile(f, k)) continue; const auto d = saveKit(k); u32((uint32_t)d.size()); o.insert(o.end(), d.begin(), d.end()); ++n; }
+    if (!n) return false; for (int i = 0; i < 4; ++i) o[count + i] = (uint8_t)(n >> (8 * i));
+    std::error_code ec; fs::create_directories(fs::u8path(path).parent_path(), ec);
+    std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false; f.write((const char*)o.data(), (std::streamsize)o.size()); return f.good();
+}
+inline bool loadPackFile(const std::string& path, std::string& category, std::vector<Kit>& kits) {
+    std::ifstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
+    std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()); size_t at = 8;
+    if (d.size() < 16 || std::memcmp(d.data(), "NBPACK1\n", 8)) return false;
+    auto u32 = [&](uint32_t& v) { if (at + 4 > d.size()) return false; v = d[at] | d[at + 1] << 8 | d[at + 2] << 16 | (uint32_t)d[at + 3] << 24; at += 4; return true; };
+    uint32_t len, n; if (!u32(len) || len > 200 || at + len > d.size()) return false; category.assign((const char*)d.data() + at, len); at += len; if (!u32(n) || n > 2000) return false;
+    category = safeName(category.c_str());
+    for (uint32_t i = 0; i < n; ++i) { if (!u32(len) || at + len > d.size()) return false; Kit k; if (loadKit(k, d.data() + at, len)) kits.push_back(k); at += len; }
+    return !kits.empty();
+}
+
 } // namespace nb

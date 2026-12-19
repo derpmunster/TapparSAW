@@ -61,17 +61,20 @@ def hat(decay=.06, tune=320, tone=.75, **k):
     return [S("metal", tune=tune * 1.35, decay=decay, pitch=0, tone=tone - .17, chr=.25, spread=.5, snap=.15, noise=.25, noiseMode=HIGH, noiseDecay=decay * .9, velTone=.6, vary=.3).o(k)]
 # The cymbal model, set by measuring real cymbals (dev/measure.py). decay here is the time to silence; callers give the
 # short figures the older recipes took, so the kits read as before.
-def hatAcoustic(decay=.07, tone=.85, tune=3600, **k): # 1.0.2: body tune x1.12 (was x.83), Eetu found the hats too low in every kit
+def hatAcoustic(decay=.07, tone=.85, tune=3600, **k): # 1.0.2: body tune x1.12 (was x.83), Eetu found the hats too low in every kit.
+    # 1.0.3: measured (a spectrum of every kit's hats, crash and ride), 1.0.2 had moved the hats' peak only from 5.2 to 5.2-6 kHz and left 2-6 % above
+    # 10 kHz, where the bright 808-style Trap hats he did not fault peak near 8 kHz. Now x1.62 and a brighter tone: peak near 8 kHz, centre 7.4 kHz,
+    # 8-14 % above 10 kHz (open hats a little darker, as he found bright open hats harsh). Crash x7 (cap 3700) and ride x1.3 likewise.
     # Eetu found the open hats harsh (2026-12-19): darker body (tone .6 at the default, was 1), a lower body and
     # less wash, so the energy sits around 5-6 kHz instead of 8-9 kHz with a hiss above 10 kHz.
-    return [S("cymbal", tune=tune * 1.12, decay=decay * 3.2, pitch=0, tone=max(.3, min(.8, .6 - (.85 - tone) * .8)), chr=min(.3, .05 + decay * .4), spread=.9, snap=.2, noise=.25 if decay < .1 else .1, noiseMode=HIGH,
+    return [S("cymbal", tune=min(8000, tune * 1.62), decay=decay * 3.2, pitch=0, tone=max(.3, min(.95, .6 - (.85 - tone) * .8 + (.3 if decay < .1 else .2))), chr=min(.3, .05 + decay * .4), spread=.9, snap=.2, noise=.25 if decay < .1 else .1, noiseMode=HIGH,
               noiseDecay=min(.2, .02 + decay * .4), velTone=.6, vary=.4).o(k)]
 def hatReal(decay=.06, tune=360, tone=.85, **k): return hatAcoustic(decay, min(1, tone), tune * 10, **k) # for the kits whose hats were recordings of real ones
 def cymbal(decay=1.6, tune=360, tone=.8, **k):
     # 1.0.1 (Eetu: lighter, airier, no midrange drone, tuned higher): a smaller cymbal (tune x3.4), brighter, more wash
-    return [S("cymbal", tune=min(2300, tune * 4.4), decay=decay * 2.1, pitch=0, tone=.85 + (tone - .8) * .5, chr=.85, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)] + ([] if k.get("attack", 0) > .05 else [S(body=0, snap=.35, tone=.85, noise=1, noiseMode=HIGH, noiseDecay=.09 + .03 * decay, noiseRes=.1, level=.4, velTone=.6, vary=.3)]) # 1.0.1: a splash at the start (Eetu)
+    return [S("cymbal", tune=min(3700, tune * 7), decay=decay * 2.1, pitch=0, tone=min(1, 1 + (tone - .8) * .5), chr=.85, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)] + ([] if k.get("attack", 0) > .05 else [S(body=0, snap=.35, tone=.85, noise=1, noiseMode=HIGH, noiseDecay=.09 + .03 * decay, noiseRes=.1, level=.4, velTone=.6, vary=.3)]) # 1.0.1: a splash at the start (Eetu)
 def ride(decay=1.8, tone=.85, tune=1550, **k): # 1.0.1: a smaller, brighter ride (tune 500, then 1550; electronic kits 1600), as Eetu found it too low kit after kit
-    return [S("cymbal", tune=tune, decay=decay * 1.5, pitch=0, tone=.72 + (tone - .85) * .8, chr=.25, spread=.45, snap=.6, noise=.1, noiseMode=HIGH, noiseDecay=.02, velTone=.5, vary=.25).o(k)]
+    return [S("cymbal", tune=tune * 1.3, decay=decay * 1.5, pitch=0, tone=min(1, .97 + (tone - .85) * .8), chr=.25, spread=.45, snap=.6, noise=.1, noiseMode=HIGH, noiseDecay=.02, velTone=.5, vary=.25).o(k)]
 def rideBell(tune=1550, **k): # 1.0.1: higher (820 to 1250), as Eetu found it too low; its ride's wash follows it
     return [S("bell", tune=tune, decay=1.5, pitch=0, chr=.95, spread=.2, snap=.5, tone=.85).o(k),
             S("cymbal", tune=tune * 1.1, decay=3, pitch=0, tone=.65, chr=.2, spread=.3, snap=.4, level=.3)]
@@ -203,11 +206,11 @@ drumKit("Synthwave", dict(comp=.35, compPunch=.55, glue=.4, tape=.3, revSize=.85
 # 9 Electro: 808 machine, zappy toms, cowbell
 drumKit("Electro", dict(comp=.3, compPunch=.6, glue=.3, tape=.15, revSize=.4, revDecay=1.1, dlyTime=1, dlyFeed=.35),
         kick808(50, .6, pitch=20, drive=.2, snap=.3), snare808(180), clap(.6, .25), snare808(220, noiseDecay=.1),
-        toms(tomAnalog, 90, pitch=18, decay=.3), hat(.04, 300, tone=.72), hat(.025, 300, tone=.7), hat(.3, 300, tone=.72), cymbal(1.5, 300), ride(1.5, tune=1600), rim808(),
+        toms(tomAnalog, 90, pitch=18, decay=.3), hat(.04, 400, tone=.8), hat(.025, 400, tone=.78), hat(.3, 400, tone=.8), cymbal(1.5, 300), ride(1.5, tune=1600), rim808(),
         [P("Cowbell 808", "perc", cowbell(540)), P("Clave", "perc", clave(2500)), P("Conga Hi", "perc", tomAnalog(330, decay=.2, pitch=6)), P("Conga Lo", "perc", tomAnalog(240, decay=.22, pitch=6)),
          P("Maracas", "hat", shaker(.035, .92, attack=.003)), P("Zap", "fx", zap(250)), P("Zap Hi", "fx", zap(700, decay=.12)), P("Blip", "perc", blip(1500)), P("Kick Short", "kick", kick808(52, .3, pitch=24)),
          P("Laser Tom", "tom", tomAnalog(180, pitch=36, decay=.3), delay=.3), P("Clap Echo", "clap", clap(.6, .25), delay=.5), P("Snare Noise", "snare", snare808(190, body=.2)),
-         P("Robot Click", "perc", [S("fm", tune=2200, decay=.03, chr=.7, spread=.75, pitch=0, snap=.5)]), P("Sub Bomb", "kick", subDrop(40)), P("Ride Bell", "cym", rideBell(1650)), P("Hat Open 2", "ohat", hat(.5, 300), choke=HATS)])
+         P("Robot Click", "perc", [S("fm", tune=2200, decay=.03, chr=.7, spread=.75, pitch=0, snap=.5)]), P("Sub Bomb", "kick", subDrop(40)), P("Ride Bell", "cym", rideBell(1650)), P("Hat Open 2", "ohat", hat(.5, 400), choke=HATS)])
 
 # 10 Breakbeat: funky acoustic kit with room
 drumKit("Breakbeat", dict(comp=.45, compPunch=.5, glue=.4, tape=.35, revSize=.35, revDecay=.8, revTone=.45),

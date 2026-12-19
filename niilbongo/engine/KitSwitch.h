@@ -23,7 +23,13 @@ inline void switchKit(Drums& d, const Kit& k) {
         groove = groove < 4096 ? same : groove < 16384 ? 4096 + same * 8 + (groove - 4096) % 8 : 16384 + same * 16 + (groove - 16384) % 16;
         if (grooveIndex(groove) < 0) groove = grooveIndex(same) >= 0 ? same : kFactoryGrooves[firstGrooveOf(to)].number;
     }
-    d.kit = k; if (groove != d.groove.number) d.setGroove(groove);
+    // 1.0.3: the pads' notes and outputs belong to the project, not to the kit: once any pad has been sent to a mixer
+    // track or output, or given another note, they stay as they are when another kit comes in, so a kit can be swapped
+    // under a finished mix. A kit that has never been routed takes the new kit's own.
+    bool routed = false; for (int i = 0; i < kPads; ++i) routed |= d.kit.pad[i].fx.output != 0 || (int)d.kit.pad[i].fx.note != (int)d.kit.pad[0].fx.note + i;
+    routed |= (int)d.kit.pad[0].fx.note != kFirstNote;
+    Kit in = k; if (routed) for (int i = 0; i < kPads; ++i) { in.pad[i].fx.output = d.kit.pad[i].fx.output; in.pad[i].fx.note = d.kit.pad[i].fx.note; }
+    d.kit = in; if (groove != d.groove.number) d.setGroove(groove);
     ++d.revision;
 }
 

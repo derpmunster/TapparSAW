@@ -43,11 +43,11 @@ struct Skin {
 };
 static const Skin kSkins[] = {
     {L"Classic", {255, 62, 66, 69}, {255, 38, 41, 43}, {255, 0, 104, 56}, {255, 255, 255, 255}, {255, 28, 31, 32}, {255, 84, 90, 92},
-     {255, 244, 246, 244}, {255, 168, 176, 172}, {255, 255, 208, 0}, {255, 16, 18, 17}, {255, 72, 78, 80}, {255, 46, 50, 52}, {255, 250, 250, 246}, 0, {150, 28, 31, 32}},
+     {255, 244, 246, 244}, {255, 168, 176, 172}, {255, 255, 208, 0}, {255, 16, 18, 17}, {255, 72, 78, 80}, {255, 46, 50, 52}, {255, 250, 250, 246}, 0, {104, 28, 31, 32}},
     {L"Light", {255, 244, 243, 236}, {255, 226, 225, 215}, {255, 255, 255, 255}, {255, 0, 104, 56}, {255, 255, 255, 252}, {255, 196, 198, 188},
-     {255, 22, 28, 24}, {255, 96, 106, 100}, {255, 0, 122, 64}, {255, 255, 255, 255}, {255, 208, 210, 200}, {255, 248, 248, 244}, {255, 255, 255, 255}, 0, {255, 200, 203, 192}},
+     {255, 22, 28, 24}, {255, 96, 106, 100}, {255, 0, 122, 64}, {255, 255, 255, 255}, {255, 208, 210, 200}, {255, 248, 248, 244}, {255, 255, 255, 255}, 0, {120, 200, 203, 192}},
     {L"Dark", {255, 18, 19, 20}, {255, 8, 9, 9}, {255, 24, 27, 26}, {255, 255, 208, 0}, {255, 24, 26, 26}, {255, 58, 64, 62},
-     {255, 230, 234, 230}, {255, 132, 142, 137}, {255, 255, 208, 0}, {255, 16, 18, 17}, {255, 54, 60, 58}, {255, 36, 40, 39}, {255, 214, 216, 210}, 46, {150, 24, 26, 26}},
+     {255, 230, 234, 230}, {255, 132, 142, 137}, {255, 255, 208, 0}, {255, 16, 18, 17}, {255, 54, 60, 58}, {255, 36, 40, 39}, {255, 214, 216, 210}, 46, {110, 24, 26, 26}},
 };
 static constexpr int kNumSkins = 3;
 static const Sticker kStickers[] = {
@@ -121,8 +121,8 @@ class DrumPanelImpl : public DrumPanel, public PanelEvents {
     enum Target { OfSound, OfPad, OfMaster, OfEvery, OfAggro }; // OfEvery: a Sound field on every layer of the pad at once (the Quick tab)
     enum Kind { Knob, Switch, Number };
     struct Ctl { Target of; int field; Box b; const wchar_t* label; Kind kind = Knob; Box cell{}; }; // b: where the mouse takes it, cell: everything it draws
-    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, BGRoll, BQuick, kNumBtns };
-    enum Typing { NoTyping, PadName, KitName, Value };
+    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, BGRoll, BQuick, BUndo, BRedo, kNumBtns };
+    enum Typing { NoTyping, PadName, KitName, Value, CategoryName, SoundName };
 
 public:
     DrumPanelImpl(void* parent, DrumHost& h) : host(h), d(h.drums()) { layout(); win = PanelWindow::open(parent, width(), height(), *this); }
@@ -143,6 +143,10 @@ public:
         const float m = std::max(d.outMeter[0].load(), d.outMeter[1].load()), lim = d.limiting.load(); if (std::fabs(m - seenMeter) > .003f || lim != seenLimit) { seenMeter = m; seenLimit = lim; hurt(meterBox); }
         if (d.revision != seenRevision) { seenRevision = d.revision; waveDirty = true; waveAt = 0; dirty(); }
         if (waveDirty && platform::ticks() - waveAt > 140) drawWave();
+        watchUndo();
+        // 1.0.3: a knob the host moves (automation, a controller, another window) follows on the screen
+        if (seenValue.size() != ctls.size()) seenValue.assign(ctls.size(), 0.f);
+        for (size_t c = 0; c < ctls.size(); ++c) { const float v = *value((int)c); if (v != seenValue[c]) { seenValue[c] = v; if ((int)c != grab) { hurt(ctls[c].cell); if (ctls[c].of != OfAggro && ctls[c].of != OfMaster) waveDirty = true; } } }
         { const float at = d.grooveAt.load(); const int step = at < 0 ? -1 : (int)(at * 2); if (step != seenStep) { if ((step < 0) != (seenStep < 0)) hurt(btn[BGPlay]); seenStep = step; hurt(grooveBox); } }
         show();
     }
@@ -193,7 +197,16 @@ public:
         const SoundField& f = field(c); const int p = param(c); if (p >= 0) host.beginEdit(p);
         set(c, std::clamp(toNorm(f, *value(c)) + steps * (f.steps ? 1.f / f.steps : fine ? .004f : .02f), 0.f, 1.f)); if (p >= 0) host.endEdit(p);
     }
-    void onDrop(const std::string& path) override { Kit k; if (loadKitFile(path, k)) { install(k); useKit(k); } else win->message(L"This file is not a NiilBongo kit."); }
+    void onDrop(const std::string& path) override { openFile(path, true); }
+    // A kit, a whole category of kits or a pad's sound, from a file dropped on the window or picked in the menu (1.0.3)
+    void openFile(const std::string& path, bool keep) {
+        std::string category; std::vector<Kit> pack; Kit k; Pad snd;
+        if (loadPackFile(path, category, pack)) { int n = 0; for (const Kit& one : pack) n += !install(one, category).empty(); useKit(pack[0]); win->message((std::to_wstring(n) + L" kits are now under My kits > " + toWide(category) + L".").c_str()); }
+        else if (fs::u8path(path).extension() == ".niilpad") { if (loadPadFile(path, snd)) { if (keep) savePadFile(soundsFolder() + "/" + safeName(snd.name) + ".niilpad", snd); useSound(snd); } else win->message(L"This file is not a NiilBongo sound."); }
+        else if (loadKitFile(path, k)) { if (keep) install(k); useKit(k); }
+        else win->message(L"This file is not a NiilBongo kit, category or sound.");
+    }
+    void useSound(const Pad& snd) { { std::lock_guard<std::mutex> g(d.edit); putSound(pad(), snd); } host.kitChanged(); changed(); }
     void onTyped(bool accepted) override { endTyping(accepted); }
     Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
 
@@ -213,7 +226,7 @@ private:
         for (int l = 0; l < kLayers; ++l) btn[BLayer + l] = {kPageX + 12 + l * 44, kPageY + 42, 40, 28};
         btn[BLayerOn] = {kPageX + 12 + 4 * 44 + 6, kPageY + 42, 70, 28};
         btn[BMute] = {kPageX + 12, kPageY + 42, 70, 28}; btn[BSolo] = {kPageX + 88, kPageY + 42, 70, 28};
-        meterBox = {700, 14, W - 62.f - 712, 34}; hintBox = {kPadX, 636, 456, 56}; waveBox = {kPageX, 636, kPageW, 56};
+        btn[BUndo] = {W - 62.f - 76, 14, 34, 34}; btn[BRedo] = {W - 62.f - 38, 14, 34, 34}; meterBox = {700, 14, W - 62.f - 712 - 80, 34}; // 1.0.3: Undo and Redo beside the menu hintBox = {kPadX, 636, 456, 56}; waveBox = {kPageX, 636, kPageW, 56};
         btn[BGPlay] = {kPadX, kGrooveY, 44, 36}; btn[BGPrev] = {kPadX + 50, kGrooveY, 28, 36}; btn[BGroove] = {kPadX + 82, kGrooveY, 246, 36}; btn[BGNext] = {kPadX + 332, kGrooveY, 28, 36}; btn[BGSong] = {kPadX + 366, kGrooveY, 90, 36};
         grooveBox = {kPageX, kGrooveY, host.insideFL() ? kPageW - 120 : kPageW, 36}; btn[BGRoll] = {kPageX + kPageW - 114, kGrooveY, 114, 36}; // FL: the groove straight into the piano roll
         auto grid = [&](Target of, float y0, float pitch, std::initializer_list<std::pair<int, const wchar_t*>> items) { // seven to a row; -1 leaves a gap
@@ -299,6 +312,8 @@ private:
         else if (b == BPrev || b == BNext) useKit(factoryKit(stepKit(factoryIndex(), b == BNext ? 1 : -1))); // in the kit menu's order
         else if (b == BKit) kitMenu();
         else if (b == BMenu) mainMenu();
+        else if (b == BUndo) step(undo, redo);
+        else if (b == BRedo) step(redo, undo);
         else if (b == BSendAll) sendMenu();
         else if (b == BGPlay) { // starts the groove on its own; stops it however it was started
             if (!d.groove.count) useGroove(ownGroove());
@@ -310,6 +325,30 @@ private:
         else if (b == BGSong) { d.follow = !d.follow.load(); host.stateChanged(); hurt(btn[BGSong]); show(); }
     }
     void changed() { host.stateChanged(); waveDirty = true; waveAt = 0; dirty(); }
+    // ---------- undo (1.0.3) ----------
+    // Every change to the kit, whatever made it, becomes one step once the kit has stood still for a moment: a knob's
+    // whole drag is one step, so is a kit picked from the menu or a pad pasted. Fifty steps, for this window only.
+    static std::vector<uint8_t> image(const Kit& k) { std::vector<uint8_t> v = saveKit(k); const auto* a = (const uint8_t*)&k.aggro; v.insert(v.end(), a, a + sizeof k.aggro); return v; }
+    void watchUndo() {
+        if (++undoTick % 6 || grab >= 0 || typing != NoTyping) return;
+        std::vector<uint8_t> now; { std::lock_guard<std::mutex> g(d.edit); now = image(d.kit); }
+        if (heldImage.empty()) { heldImage = now; held = d.kit; return; }
+        if (now == heldImage) { pendingImage.clear(); return; }
+        if (now != pendingImage) { pendingImage = now; return; } // still moving: wait until two looks agree
+        undo.push_back(held); if (undo.size() > 50) undo.erase(undo.begin()); redo.clear(); heldImage = now; { std::lock_guard<std::mutex> g(d.edit); held = d.kit; } pendingImage.clear(); hurt(btn[BUndo]); hurt(btn[BRedo]);
+    }
+    void step(std::vector<Kit>& from, std::vector<Kit>& to) {
+        if (from.empty()) return; watchFlush();
+        { std::lock_guard<std::mutex> g(d.edit); to.push_back(d.kit); d.kit = from.back(); from.pop_back(); held = d.kit; heldImage = image(d.kit); ++d.revision; } pendingImage.clear();
+        host.kitChanged(); changed();
+    }
+    void watchFlush() { std::vector<uint8_t> now; { std::lock_guard<std::mutex> g(d.edit); now = image(d.kit); } if (!heldImage.empty() && now != heldImage) { undo.push_back(held); redo.clear(); heldImage = now; held = d.kit; } } // a change not yet taken as a step
+    void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
+    void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>
+        Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const std::string dir = platform::documents() + "/NiilBongo/Exports/" + safeName(k.name); std::error_code ec; fs::create_directories(fs::u8path(dir), ec); int n = 0;
+        for (int i = 0; i < kPads; ++i) { if (k.pad[i].layers() == 0) continue; char name[96]; std::snprintf(name, sizeof name, "%c%02d %s.wav", 'A' + i / kPadsPerBank, i % kPadsPerBank + 1, safeName(k.pad[i].name).c_str()); n += writeWav(dir + "/" + name, renderPad(k, i, 1, 48000), 48000); }
+        if (n) platform::reveal(dir); else win->message(L"The sounds could not be written to Documents/NiilBongo/Exports.");
+    }
     int factoryIndex() const { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, d.kit.name) && d.kit.kind == kFactoryKits[i].kind) return i; return -1; }
     void useKit(const Kit& k) { switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; }
     // ---------- grooves ----------
@@ -338,34 +377,51 @@ private:
         win->dragFile(f.u8string());
     }
     std::string folder() const { return platform::documents() + "/NiilBongo/Kits"; }
-    std::string install(const Kit& k) { const std::string f = folder() + "/" + safeName(k.name) + ".niilbongo"; return saveKitFile(f, k) ? f : ""; }
+    std::string soundsFolder() const { return platform::documents() + "/NiilBongo/Sounds"; }
+    std::string install(const Kit& k, const std::string& category = "") { const std::string f = folder() + (category.empty() ? "" : "/" + safeName(category.c_str())) + "/" + safeName(k.name) + ".niilbongo"; return saveKitFile(f, k) ? f : ""; }
+    std::string kitCategory; // where the kit in use was saved or opened from, for Share
     void kitMenu() {
         std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, mine{0, L"My kits"}; const int now = factoryIndex();
         for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : perc).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now}); }
-        const auto files = kitFiles(folder());
-        for (size_t i = 0; i < files.size() && i < 500; ++i) mine.sub.push_back({1000 + (int)i, toWide(fs::u8path(files[i]).stem().u8string()), now < 0 && fs::u8path(files[i]).stem().u8string() == d.kit.name});
+        // 1.0.3: My kits has categories (folders in Documents/NiilBongo/Kits); a category is saved to and shared as one file
+        const auto files = libraryFiles(folder(), ".niilbongo"); const auto cats = libraryCategories(folder());
+        for (size_t c = 0; c <= cats.size(); ++c) { // the loose kits, then each category as a submenu
+            MenuItem sub{0, c ? toWide(cats[c - 1]) : L""}; std::vector<MenuItem>& to = c ? sub.sub : mine.sub;
+            for (size_t i = 0; i < files.size() && i < 2000; ++i) if (files[i].category == (c ? cats[c - 1] : "")) { const bool on = now < 0 && files[i].name == d.kit.name && files[i].category == kitCategory; to.push_back({1000 + (int)i, toWide(files[i].name), on}); sub.checked |= on; }
+            if (c) { if (!sub.sub.empty()) sub.sub.push_back(MenuItem::line()); sub.sub.push_back({5000 + (int)(c - 1) * 2, L"Save this kit here"}); MenuItem share{5001 + (int)(c - 1) * 2, L"Share this category (one file)"}; share.grayed = sub.sub.size() < 3; sub.sub.push_back(share); mine.sub.push_back(sub); }
+        }
         if (mine.sub.empty()) { mine.sub.push_back({0, L"Save a kit and it appears here"}); mine.sub[0].grayed = true; }
+        mine.sub.push_back(MenuItem::line()); mine.sub.push_back({8, L"New category..."});
         m = {drum, perc, mine, MenuItem::line(), {1, L"Save kit as..."}, {2, L"Open a kit file..."}, {7, L"Share this kit (shows its file)"}, MenuItem::line(), {4, L"Copy kit as text"}, {5, L"Paste kit from text"}, MenuItem::line(), {3, L"Open the kits folder"}, {6, L"New empty kit"}};
         const Box& b = btn[BKit]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
-        if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; if (loadKitFile(files[r - 1000], k)) useKit(k); }
+        if (r >= 5000 && (r - 5000) / 2 < (int)cats.size()) { const std::string& c = cats[(r - 5000) / 2];
+            if ((r - 5000) % 2 == 0) { Kit k = d.kit; k.kind = UserKit; if (install(k, c).empty()) win->message(L"The kit could not be saved there."); else { std::lock_guard<std::mutex> g(d.edit); d.kit.kind = UserKit; kitCategory = c; } changed(); }
+            else { std::vector<std::string> in; for (const auto& f : files) if (f.category == c) in.push_back(f.path); const std::string f = platform::documents() + "/NiilBongo/Shared/" + safeName(c.c_str()) + ".niilbongo"; if (savePackFile(f, c, in)) platform::revealFile(f); else win->message(L"The category could not be written to Documents/NiilBongo/Shared."); } }
+        else if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; if (loadKitFile(files[r - 1000].path, k)) { useKit(k); kitCategory = files[r - 1000].category; } }
+        else if (r == 8) startTyping(CategoryName, L"New category", btn[BKit]);
         else if (r >= 100 && r < 100 + kNumFactoryKits) useKit(factoryKit(r - 100));
         else if (r == 1) startTyping(KitName, toWide(d.kit.name), btn[BKit]);
-        else if (r == 2) { const std::string f = win->askOpen({"niilbongo", "txt"}); Kit k; if (!f.empty()) { if (loadKitFile(f, k)) useKit(k); else win->message(L"This file is not a NiilBongo kit."); } }
+        else if (r == 2) { const std::string f = win->askOpen({"niilbongo", "niilpad", "txt"}); if (!f.empty()) openFile(f, false); }
         else if (r == 3) { std::error_code ec; fs::create_directories(fs::u8path(folder()), ec); platform::reveal(folder()); }
         else if (r == 4) platform::copyText(kitToText(d.kit));
         else if (r == 5) { Kit k; if (kitFromText(platform::clipboardText(), k)) useKit(k); else win->message(L"The clipboard does not hold a NiilBongo kit. Copy the whole text that starts with NIILBONGO: and try again."); }
         else if (r == 6) { Kit k; std::snprintf(k.name, sizeof k.name, "New kit"); useKit(k); }
-        else if (r == 7) { Kit k = d.kit; if (k.kind != UserKit && factoryIndex() >= 0) k.kind = UserKit; const std::string f = install(k); if (!f.empty()) platform::revealFile(f); }
+        else if (r == 7) { Kit k = d.kit; if (k.kind != UserKit && factoryIndex() >= 0) k.kind = UserKit; const std::string f = install(k, kitCategory); if (!f.empty()) platform::revealFile(f); }
     }
     void mainMenu() {
         std::vector<MenuItem> m; if (host.standalone()) { host.appMenu(m); m.push_back(MenuItem::line()); }
         MenuItem look{0, L"Look"}, size{0, L"Window size"}; for (int i = 0; i < kNumSkins; ++i) look.sub.push_back({10 + i, kSkins[i].name, &skin() == &kSkins[i]});
         for (int s : {100, 125, 150, 200}) size.sub.push_back({s, std::to_wstring(s) + L" %", (int)std::lround(scale() * 100) == s});
-        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.2"}; about.grayed = true; m.push_back(about);
+        { MenuItem un{1, L"Undo"}, re{2, L"Redo"}; un.grayed = undo.empty(); re.grayed = redo.empty(); m.push_back(un); m.push_back(re); m.push_back(MenuItem::line()); }
+        { const int first = (int)d.kit.pad[0].fx.note; bool row = true; for (int i = 0; i < kPads; ++i) row &= (int)d.kit.pad[i].fx.note == std::min(127, first + i);
+          MenuItem notes{0, L"Pad notes"}; notes.sub = {{3, L"From C5, where FL Studio's piano roll starts (MIDI 60)", row && first == kFirstNote}, {4, L"General MIDI drums: kick on C1 (MIDI 36)", row && first == 36}}; m.push_back(notes); }
+        m.push_back({5, L"Export every pad as a WAV file"}); m.push_back(MenuItem::line());
+        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.3"}; about.grayed = true; m.push_back(about);
         const Box& b = btn[BMenu]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 20000) { host.appPick(r); dirty(); }
         else if (r >= 100) { gScale = r / 100.f; platform::remember("Scale", r); win->resize(width(), height()); host.resized(width(), height()); dirty(); }
         else if (r >= 10) { gSkin = r - 10; platform::remember("Skin", gSkin); dirty(); }
+        else if (r == 1) step(undo, redo); else if (r == 2) step(redo, undo); else if (r == 3) setNotes(kFirstNote); else if (r == 4) setNotes(36); else if (r == 5) exportWavs();
     }
     void sendMenu() { // FPC's way: every pad on its own mixer track, with one click
         const bool fl = host.insideFL(); const int outs = host.outputs() - 1;
@@ -380,11 +436,27 @@ private:
     void padMenu(int x, int y) {
         const bool some = !pad().empty();
         std::vector<MenuItem> m = {{1, L"Rename"}, {2, L"Copy pad"}, {3, L"Paste pad"}, {4, L"Clear pad"}}; m[0].grayed = m[1].grayed = m[3].grayed = !some; m[2].grayed = !haveClip;
+        // 1.0.3 (Eetu: file-based presets, an easy library to build and share): a pad's sound is a .niilpad file in Documents/NiilBongo/Sounds
+        const auto files = libraryFiles(soundsFolder(), ".niilpad"); MenuItem mine{0, L"My sounds"}, from{0, L"Sound from a kit"}; std::string last;
+        for (size_t i = 0; i < files.size() && i < 2000; ++i) { if (files[i].category.empty()) { mine.sub.push_back({1000 + (int)i, toWide(files[i].name)}); continue; }
+            if (files[i].category != last) { last = files[i].category; mine.sub.push_back({0, toWide(last)}); } mine.sub.back().sub.push_back({1000 + (int)i, toWide(files[i].name)}); }
+        if (mine.sub.empty()) { mine.sub.push_back({0, L"Save a sound and it appears here"}); mine.sub[0].grayed = true; }
+        for (int p = 0; p < kNumFactoryKits; ++p) { const int k = kitAt(p); const Kit kit = factoryKit(k); MenuItem sub{0, toWide(kFactoryKits[k].name)}; if (p && kFactoryKits[k].kind != kFactoryKits[kitAt(p - 1)].kind) from.sub.push_back(MenuItem::line());
+            for (int i = 0; i < kPads; ++i) if (!kit.pad[i].empty()) { MenuItem it{10000 + k * kPads + i, toWide(kit.pad[i].name)}; it.newColumn = i == kPadsPerBank; sub.sub.push_back(it); } from.sub.push_back(sub); }
+        MenuItem save{5, L"Save sound as..."}, share{6, L"Share this sound (shows its file)"}, copy{7, L"Copy sound as text"}; save.grayed = share.grayed = copy.grayed = !some;
+        m.push_back(MenuItem::line()); m.push_back(mine); m.push_back(from); m.push_back(save); m.push_back(share); m.push_back(copy); m.push_back({8, L"Paste sound from text"}); m.push_back({9, L"Open the sounds folder"});
         const int r = win->popup(m, x, y);
         if (r == 1) { tab = TabPad; layout(); dirty(); startTyping(PadName, toWide(pad().name), btn[BName]); }
         else if (r == 2) { clip = pad(); haveClip = true; }
         else if (r == 3) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = clip; pad().fx.note = note; } host.kitChanged(); changed(); }
         else if (r == 4) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = Pad(); for (auto& l : pad().layer) l.on = 0; pad().fx.note = note; } host.kitChanged(); changed(); }
+        else if (r == 5) { tab = TabPad; layout(); dirty(); startTyping(SoundName, toWide(pad().name), btn[BName]); }
+        else if (r == 6) { const std::string f = soundsFolder() + "/" + safeName(pad().name) + ".niilpad"; if (savePadFile(f, pad())) platform::revealFile(f); }
+        else if (r == 7) platform::copyText(padToText(pad()));
+        else if (r == 8) { Pad p; if (padFromText(platform::clipboardText(), p)) useSound(p); else win->message(L"The clipboard does not hold a NiilBongo sound. Copy the whole text that starts with NIILPAD: and try again."); }
+        else if (r == 9) { std::error_code ec; fs::create_directories(fs::u8path(soundsFolder()), ec); platform::reveal(soundsFolder()); }
+        else if (r >= 10000 && r < 10000 + kNumFactoryKits * kPads) { const Kit kit = factoryKit((r - 10000) / kPads); useSound(kit.pad[(r - 10000) % kPads]); }
+        else if (r >= 1000 && r - 1000 < (int)files.size()) { Pad p; if (loadPadFile(files[r - 1000].path, p)) useSound(p); else win->message(L"This file is not a NiilBongo sound."); }
     }
     void layerMenu(int x, int y) {
         std::vector<MenuItem> m = {{1, L"Copy layer"}, {2, L"Paste layer"}, {3, L"Split velocity evenly between the layers"}}; m[1].grayed = !haveLayer;
@@ -420,7 +492,12 @@ private:
         if (typing == NoTyping) return; const Typing what = typing; typing = NoTyping; const std::wstring w = win->typeEnd(); if (!accepted) { dirty(); return; }
         std::string t = utf8(w); while (!t.empty() && t.back() == ' ') t.pop_back();
         if (what == PadName) { if (pad().empty() && !t.empty()) { pad().layer[0] = Sound(); } std::snprintf(pad().name, sizeof pad().name, "%s", t.c_str()); changed(); }
-        else if (what == KitName && !t.empty()) { std::snprintf(d.kit.name, sizeof d.kit.name, "%s", t.c_str()); d.kit.kind = UserKit; if (install(d.kit).empty()) win->message(L"The kit could not be saved in Documents/NiilBongo/Kits."); changed(); }
+        else if (what == KitName && !t.empty()) { // "Category/Name" saves into a category
+            std::string c, name; splitCategory(t, c, name); if (name.empty()) { dirty(); return; }
+            std::snprintf(d.kit.name, sizeof d.kit.name, "%s", name.c_str()); d.kit.kind = UserKit; kitCategory = c; if (install(d.kit, c).empty()) win->message(L"The kit could not be saved in Documents/NiilBongo/Kits."); changed(); }
+        else if (what == CategoryName && !t.empty()) { std::string c, name; splitCategory(t + "/x", c, name); Kit k = d.kit; k.kind = UserKit; if (c.empty() || install(k, c).empty()) win->message(L"The category could not be made in Documents/NiilBongo/Kits."); else { d.kit.kind = UserKit; kitCategory = c; } changed(); }
+        else if (what == SoundName && !t.empty()) { std::string c, name; splitCategory(t, c, name); if (name.empty()) { dirty(); return; }
+            Pad p = pad(); std::snprintf(p.name, sizeof p.name, "%s", name.c_str()); if (!savePadFile(soundsFolder() + (c.empty() ? "" : "/" + safeName(c.c_str())) + "/" + safeName(p.name) + ".niilpad", p)) win->message(L"The sound could not be saved in Documents/NiilBongo/Sounds."); dirty(); }
         else if (what == Value && typeCtl >= 0 && typeCtl < (int)ctls.size()) { // "1.2 kHz", "450", "-3"
             const bool range = ctls[typeCtl].of == OfSound && (ctls[typeCtl].field == 20 || ctls[typeCtl].field == 21); float v; // a velocity range is typed as 0 to 127
             if (range) { char* e; v = std::strtof(t.c_str(), &e) / 127; if (e != t.c_str()) setReal(typeCtl, v); } else if (parseField(field(typeCtl), t.c_str(), v)) setReal(typeCtl, v);
@@ -456,6 +533,22 @@ private:
         p.AddLine(x0 + r, y0, x1 - r, y0); p.AddBezier(x1 - r, y0, x1 - k, y0, x1, y0 + k, x1, y0 + r); p.AddLine(x1, y0 + r, x1, y1 - r); p.AddBezier(x1, y1 - r, x1, y1 - k, x1 - k, y1, x1 - r, y1);
         p.AddLine(x1 - r, y1, x0 + r, y1); p.AddBezier(x0 + r, y1, x0 + k, y1, x0, y1 - k, x0, y1 - r); p.AddLine(x0, y1 - r, x0, y0 + r); p.AddBezier(x0, y0 + r, x0, y0 + k, x0 + k, y0, x0 + r, y0); p.CloseFigure();
     }
+    // 1.0.3 (Eetu: more hockey): the pads lie on a sheet of ice seen from above: skate marks, the red centre line through
+    // its circle, a blue line either side with the face-off dots. Plain rink markings, nobody's logo. Drawn under everything.
+    void rink(Graphics& g) {
+        const bool light = gSkin == 1; const int a = light ? 150 : 96; const Color red(a, 214, 44, 48), blue(a, 46, 118, 214), ice(light ? 110 : 16, 255, 255, 255);
+        const float x0 = kPadX - 7, x1 = kPadX + 4 * (kPadSize + kPadGap) - 1, y0 = kPadY - 6, y1 = kPadY + 4 * (kPadSize + kPadGap) - 2, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        if (!inDamage({x0, y0, x1 - x0, y1 - y0})) return;
+        { GraphicsPath sheet; rounded(sheet, {x0, y0, x1 - x0, y1 - y0}, 30); SolidBrush water(gSkin == 1 ? Color(255, 238, 246, 250) : Color(gSkin == 2 ? 30 : 44, 190, 220, 240)); g.FillPath(&water, &sheet); Pen boards(Color(gSkin == 1 ? 255 : 120, 250, 250, 246), 2.5f); g.DrawPath(&boards, &sheet); } // the sheet of ice inside its boards
+        { Pen cut(ice, 1); uint32_t r = 0x1F2E3D4Cu; auto rnd = [&] { r = r * 1664525u + 1013904223u; return (r >> 8 & 0xFFFF) / 65535.f; }; // skate marks: long shallow curves, the same every time
+          for (int i = 0; i < 16; ++i) { const float ax = x0 + rnd() * (x1 - x0), ay = y0 + rnd() * (y1 - y0), len = 90 + rnd() * 190, dir = rnd() * kTau, bend = (rnd() - .5f) * 70;
+              const float bx = std::clamp(ax + std::cos(dir) * len, x0, x1), by = std::clamp(ay + std::sin(dir) * len, y0, y1), mx = (ax + bx) / 2 - std::sin(dir) * bend, my = (ay + by) / 2 + std::cos(dir) * bend;
+              g.DrawBezier(&cut, PointF(ax, ay), PointF(mx, my), PointF(mx, my), PointF(bx, by)); } }
+        Pen centre(red, 5), line(blue, 5), ring(blue, 2.5f), spot(red, 2); SolidBrush dot(red), mid(blue);
+        g.DrawLine(&centre, cx, y0, cx, y1); g.DrawArc(&ring, cx - 54, cy - 54, 108.f, 108.f, 0.f, 360.f); g.FillEllipse(&mid, cx - 5, cy - 5, 10.f, 10.f);
+        for (int side = -1; side <= 1; side += 2) { const float bx = cx + side * (kPadSize + kPadGap); g.DrawLine(&line, bx, y0, bx, y1);
+            for (int v = -1; v <= 1; v += 2) { const float fx = cx + side * 1.5f * (kPadSize + kPadGap), fy = cy + v * (kPadSize + kPadGap); g.DrawArc(&spot, fx - 30, fy - 30, 60.f, 60.f, 0.f, 360.f); g.FillEllipse(&dot, fx - 5, fy - 5, 10.f, 10.f); } }
+    }
     void plate(Graphics& g, const Box& b, Color fill, Color edge, float r = 6) { GraphicsPath p; rounded(p, b, r); SolidBrush br(fill); g.FillPath(&br, &p); if (edge.GetA()) { Pen pn(edge, 1); g.DrawPath(&pn, &p); } }
     void button(Graphics& g, int i, const std::wstring& label, bool on = false, float size = 14) {
         const Box& b = btn[i]; if (!inDamage(b)) return; const bool hot = hover == 2000 + i;
@@ -469,7 +562,9 @@ private:
             case 1: for (int i = 0; i < 32; ++i) { const float a = kTau * i / 32; put(std::cos(a) * .98f, std::sin(a) * .98f); } break;                               // round
             case 2: for (int i = 0; i < 8; ++i) { const float a = kTau * (i + .5f) / 8; put(std::cos(a) * 1.06f, std::sin(a) * 1.06f); } break;                            // octagon
             case 3: put(-.82f, -.78f); put(1, -.78f); put(.82f, .78f); put(-1, .78f); break;                                                                             // slanted tag
-            default: put(-1, -.5f); put(-.62f, -.84f); put(.62f, -.84f); put(1, -.5f); put(1, .5f); put(.62f, .84f); put(-.62f, .84f); put(-1, .5f);                       // ticket
+            case 4: put(-1, -.5f); put(-.62f, -.84f); put(.62f, -.84f); put(1, -.5f); put(1, .5f); put(.62f, .84f); put(-.62f, .84f); put(-1, .5f); break;                // ticket
+            case 5: for (int i = 0; i < 40; ++i) { const float a = kTau * i / 40; put(std::cos(a), std::sin(a) * .96f); } break;                                         // puck (1.0.3)
+            default: put(-.94f, -.84f); put(.94f, -.84f); put(.94f, .1f); put(.6f, .66f); put(0, .98f); put(-.6f, .66f); put(-.94f, .1f);                                // crest patch (1.0.3): a plain shield, nobody's badge
         }
     }
     void drawPad(Graphics& g, int i) {
@@ -480,20 +575,22 @@ private:
         if (chosen) { GraphicsPath q; rounded(q, {b.x + 2, b.y + 2, b.w - 4, b.h - 4}, 10); Pen pn(skin().accent, 2.5f); g.DrawPath(&pn, &q); }
         text(g, std::wstring(1, L'A' + bank) + std::to_wstring(i + 1), {b.x + 8, b.y + 5, 30, 14}, 11, skin().soft, StringAlignmentNear);
         if (p.empty()) { text(g, L"+", {b.x, b.y, b.w, b.h}, 26, hot ? skin().soft : fade(skin().soft, 90)); return; }
-        const uint32_t h = hashOf(p.name); const Sticker& st = kStickers[h % 7]; const int shape = (h >> 8) % 5; const float tilt = ((int)(h >> 16 & 255) - 128) / 128.f * .09f, l = lit[index];
+        const uint32_t h = hashOf(p.name); const int shape = (h >> 8) % 7; const bool puck = shape == 5; static const Sticker kPuck[2] = {{{255, 26, 28, 30}, {255, 255, 208, 0}}, {{255, 26, 28, 30}, {255, 250, 250, 246}}};
+        const Sticker& st = puck ? kPuck[h & 1] : kStickers[h % 7]; const float tilt = ((int)(h >> 16 & 255) - 128) / 128.f * .09f, l = lit[index];
         const float r = 44 * (1 + .05f * l) + (hot ? 1 : 0); std::vector<PointF> v;
         stickerShape(v, shape, cx + 2, cy + 6, r, tilt, 1); { SolidBrush sh(Color(90, 0, 0, 0)); g.FillPolygon(&sh, v.data(), (int)v.size()); }
         stickerShape(v, shape, cx, cy + 3, r, tilt, 1); { SolidBrush rim(shade(skin().rim, skin().dim)); g.FillPolygon(&rim, v.data(), (int)v.size()); }
         stickerShape(v, shape, cx, cy + 3, r, tilt, .9f); { SolidBrush fill(shade(st.fill, skin().dim)); g.FillPolygon(&fill, v.data(), (int)v.size()); }
         const Color ink = shade(st.ink, skin().dim);
-        if (shape != 3) { stickerShape(v, shape, cx, cy + 3, r, tilt, .8f); v.push_back(v[0]); Pen in(fade(ink, 110), 1.2f); g.DrawLines(&in, v.data(), (int)v.size()); }
+        if (puck) { Pen grip(fade(ink, 120), 1.4f); for (int k = 0; k < 36; ++k) { const float a = kTau * k / 36 + tilt, ca = std::cos(a), sa = std::sin(a) * .96f; g.DrawLine(&grip, cx + ca * r * .79f, cy + 3 + sa * r * .79f, cx + ca * r * .87f, cy + 3 + sa * r * .87f); } } // the grip around a puck's edge
+        else if (shape != 3) { stickerShape(v, shape, cx, cy + 3, r, tilt, .8f); v.push_back(v[0]); Pen in(fade(ink, 110), 1.2f); g.DrawLines(&in, v.data(), (int)v.size()); }
         // the name, in capitals, on one or two lines
         std::wstring name = toWide(p.name); for (auto& ch : name) ch = (wchar_t)std::towupper(ch);
-        static const float kRoom[5] = {72, 70, 70, 61, 72}; const float room = kRoom[shape]; // how wide the lettering may be on each shape
+        static const float kRoom[7] = {72, 70, 70, 61, 72, 62, 66}; const float room = kRoom[shape]; // how wide the lettering may be on each shape
         std::wstring a = name, c2; float size = std::min(21.f, room / std::max(capsWidth(name), 1.f));
         if (const size_t sp = name.find(L' '); sp != std::wstring::npos) { // two lines when that lets the letters be clearly bigger
             size_t best = sp; float bestW = 1e9f; for (size_t k = sp; k != std::wstring::npos; k = name.find(L' ', k + 1)) { const float w = std::max(capsWidth(name.substr(0, k)), capsWidth(name.substr(k + 1))); if (w < bestW) { bestW = w; best = k; } }
-            const float two = std::min(20.f, (shape == 1 ? room - 6 : room) / std::max(bestW, 1.f)); if (two > size * 1.15f) { size = two; a = name.substr(0, best); c2 = name.substr(best + 1); }
+            const float two = std::min(20.f, (shape == 1 || shape == 5 ? room - 6 : room) / std::max(bestW, 1.f)); if (two > size * 1.15f) { size = two; a = name.substr(0, best); c2 = name.substr(best + 1); }
         }
         size = std::max(size, 8.f);
         if (c2.empty()) text(g, a, {b.x, cy - 12, b.w, 30}, size, ink, StringAlignmentCenter, FontStyleBold);
@@ -514,8 +611,13 @@ private:
             const float cx = k.b.x + k.b.w / 2, cy = k.b.y + 68, r = 40; const float hotN = n, amt = std::min(1.f, std::fabs(hotN - .5f) * 2);
             auto mix = [](Color a, Color b, float t) { return Color(255, (BYTE)(a.GetR() + (b.GetR() - a.GetR()) * t), (BYTE)(a.GetG() + (b.GetG() - a.GetG()) * t), (BYTE)(a.GetB() + (b.GetB() - a.GetB()) * t)); };
             const Color mood = hotN >= .5f ? Color(255, 226, 28, 36) : Color(255, 120, 205, 255), glow = mix(skin().accent, mood, amt), body = mix(hot ? skin().track : skin().knob, mood, amt * amt);
+            { const Color paint(gSkin == 1 ? 150 : 110, 214, 44, 48); Pen circle(paint, 2); const float R = 66; // the knob is the puck on a face-off spot: the circle around it, open where the lettering is, and its hash marks
+              g.DrawArc(&circle, cx - R, cy - R, 2 * R, 2 * R, -52.f, 104.f); g.DrawArc(&circle, cx - R, cy - R, 2 * R, 2 * R, 128.f, 104.f);
+              for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) { const float hx = cx + sx * (R + 3), hy = cy + sy * 9; g.DrawLine(&circle, hx, hy, hx + sx * 11, hy); } }
+            if (hotN > .9f) { for (int k = 3; k >= 1; --k) { SolidBrush halo(Color((int)((hotN - .9f) * 10 * 34), 255, 40, 40)); const float R = r + 9 + k * 6; g.FillEllipse(&halo, cx - R, cy - R, 2 * R, 2 * R); } } // the goal light comes on at the top
             Pen track(skin().track, 8), lit(glow, 8); g.DrawArc(&track, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, 270); g.DrawArc(&lit, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, hotN * 270);
             SolidBrush cap(body); g.FillEllipse(&cap, cx - r, cy - r, 2 * r, 2 * r); Pen edge(amt > .02f ? glow : skin().line, 2); g.DrawArc(&edge, cx - r, cy - r, 2 * r, 2 * r, 0, 360);
+            { Pen grip(Color(70, 0, 0, 0), 1.5f), shine(Color(40, 255, 255, 255), 1.5f); for (int k = 0; k < 40; ++k) { const float t = kTau * k / 40, ct = std::cos(t), st = std::sin(t); g.DrawLine(k & 1 ? &grip : &shine, cx + ct * r * .86f, cy + st * r * .86f, cx + ct * r * .97f, cy + st * r * .97f); } } // a puck's grip
             const Color ink = amt > .6f ? (hotN >= .5f ? Color(255, 255, 255, 255) : Color(255, 16, 40, 64)) : skin().text;
             const float a = (135 + hotN * 270) * 3.14159265f / 180; Pen hand(ink, 3.5f); g.DrawLine(&hand, cx + std::cos(a) * r * .3f, cy + std::sin(a) * r * .3f, cx + std::cos(a) * r * .9f, cy + std::sin(a) * r * .9f);
             text(g, valueText(c), {cx - 30, cy - 9, 60, 18}, 13, amt > .6f ? ink : skin().soft);
@@ -563,7 +665,9 @@ private:
         if (hover == 2000 + BGRoll) return L"Puts the groove into the piano roll of this channel, with this kit's notes.\nWith song switches off, so the groove does not play twice.";
         if (hover == 2000 + BGSong) return L"On: the groove starts and stops with the song and keeps to its bars.\nOff: it plays only from its own Play button.";
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";
-        if (hover == 2000 + BKit) return L"Kits: 12 drum kits, 8 percussion kits and your own.\nDrop a .niilbongo file on the window to add one.";
+        if (hover == 2000 + BUndo) return L"Undo: takes back the last change to the kit, fifty steps deep.";
+        if (hover == 2000 + BRedo) return L"Redo: brings back what Undo took away.";
+        if (hover == 2000 + BKit) return L"Kits: 15 drum kits, 8 percussion kits and your own, in categories.\nDrop a kit, category or sound file on the window to add it.";
         if (hover == 2000 + BName) return L"The selected pad. Click to rename it.";
         if (hover >= 2000 + BLayer && hover < 2000 + BLayer + kLayers) return L"Up to four layers for each pad, each with its own sound and velocity range.\nRight-click to copy, paste or split the velocity evenly.";
         if (hover >= 2000 + BBank && hover < 2000 + BBank + kBanks) return L"Four banks of 16 pads. Bank A plays notes " + noteName(kFirstNote) + L" to " + noteName(kFirstNote + 15) + L",\nB, C and D the next 16 notes each.";
@@ -583,6 +687,7 @@ private:
 #endif
         const Skin& s = skin();
         { LinearGradientBrush wall(PointF(0, 0), PointF(0, (float)H), s.top, s.bottom); g.FillRectangle(&wall, 0.f, 0.f, (float)W, (float)H); }
+        rink(g);
         // the band along the top, and the name on a sticker of its own
         if (inDamage({0, 0, (float)W, 62})) {
             SolidBrush head(s.head); g.FillRectangle(&head, 0.f, 0.f, (float)W, 60.f); SolidBrush edge(s.accent); g.FillRectangle(&edge, 0.f, 60.f, (float)W, 3.f);
@@ -590,14 +695,24 @@ private:
             SolidBrush rim(Color(255, 250, 250, 246)); g.FillPolygon(&rim, v.data(), 4);
             stickerShape(v, 3, 152, 33, 122, -.035f, 1); for (auto& p : v) p.Y = 33 + (p.Y - 33) * .24f; SolidBrush fill(Color(255, 255, 208, 0)); g.FillPolygon(&fill, v.data(), 4);
             text(g, L"NIILBONGO", {30, 14, 244, 36}, 30, Color(255, 18, 20, 19), StringAlignmentCenter, FontStyleBold);
+            // 1.0.3: the band is the boards of a rink: seams between its panels, and two crossed sticks over a puck beside the name
+            { Pen seam(Color(34, 0, 0, 0), 1); for (float x = 430; x < W; x += 152) g.DrawLine(&seam, x, 0.f, x, 60.f); }
+            { const float cx = 294, cy = 30; const Color wood = s.headText; Pen shaft(wood, 3.2f), dark(Color(90, 0, 0, 0), 3.2f);
+              for (int side = -1; side <= 1; side += 2) { const float x0 = cx + side * 13, y0 = cy - 19, x1 = cx - side * 9, y1 = cy + 12, x2 = cx - side * 19, y2 = cy + 15; // handle top, heel, toe of the blade
+                  g.DrawLine(&dark, x0 + 1, y0 + 2, x1 + 1, y1 + 2); g.DrawLine(&shaft, x0, y0, x1, y1); g.DrawLine(&shaft, x1, y1, x2, y2); }
+              SolidBrush rubber(Color(255, 18, 20, 19)), top(Color(255, 58, 62, 64)); g.FillEllipse(&rubber, cx - 8, cy + 11, 16.f, 8.f); g.FillEllipse(&top, cx - 8, cy + 9, 16.f, 7.f); }
         }
         button(g, BPrev, L"\x2039", false, 20); button(g, BNext, L"\x203A", false, 20); button(g, BMenu, L"\x2261", false, 22);
+        for (int u = 0; u < 2; ++u) { const int id = u ? BRedo : BUndo; const Box& q = btn[id]; if (!inDamage(q)) continue; const bool can = !(u ? redo : undo).empty(); button(g, id, L""); // a curved arrow each, drawn so that no font is needed
+            const float cx = q.x + q.w / 2, cy = q.y + q.h / 2 + 2, dir = u ? 1.f : -1.f; Pen arc(can ? s.text : fade(s.soft, 110), 2.2f); g.DrawArc(&arc, cx - 8, cy - 8, 16.f, 16.f, u ? 180.f : 250.f, 110.f);
+            PointF t[3] = {PointF(cx + dir * 12, cy - 1), PointF(cx + dir * 4, cy - 3), PointF(cx + dir * 9, cy - 9)}; SolidBrush tip(can ? s.text : fade(s.soft, 110)); g.FillPolygon(&tip, t, 3); }
         if (inDamage(btn[BKit])) { button(g, BKit, L""); const int f = factoryIndex(); const std::wstring kind = f >= 0 ? (d.kit.kind == DrumKit ? L"Drum kit" : L"Percussion kit") : L"My kit";
             text(g, toWide(d.kit.name), {btn[BKit].x + 12, btn[BKit].y, btn[BKit].w - 120, btn[BKit].h}, 17, s.text, StringAlignmentNear, FontStyleBold); text(g, kind, {btn[BKit].x + btn[BKit].w - 130, btn[BKit].y, 104, btn[BKit].h}, 12.5f, s.soft, StringAlignmentFar);
             const Box& q = btn[BKit]; PointF t[3] = {PointF(q.x + q.w - 19, q.y + q.h / 2 - 3), PointF(q.x + q.w - 9, q.y + q.h / 2 - 3), PointF(q.x + q.w - 14, q.y + q.h / 2 + 3)}; SolidBrush o(s.accent); g.FillPolygon(&o, t, 3); }
         if (inDamage(meterBox)) { // level: full width is the limiter's ceiling; the right end lights up while the limiter works
             const Box& m = meterBox; const float db = seenMeter > 0 ? 20 * std::log10(seenMeter) : -60, f = std::clamp((db + 48) / 47, 0.f, 1.f); SolidBrush tr(fade(s.track, 255)), lv(s.accent), hot(Color(255, 232, 72, 40));
-            g.FillRectangle(&tr, m.x, m.y + 13, m.w, 8.f); g.FillRectangle(&lv, m.x, m.y + 13, m.w * f, 8.f); if (seenLimit < .97f) g.FillRectangle(&hot, m.x + m.w - 10, m.y + 13, 10.f, 8.f);
+            const int segs = 32; const float sw = m.w / segs; // 1.0.3: lamps in a row, as on a scoreboard; the last ones red, the very last the limiter's
+            for (int i = 0; i < segs; ++i) { const bool on = (i + .5f) / segs <= f, last = i == segs - 1; g.FillRectangle(last ? (seenLimit < .97f ? &hot : &tr) : on ? (i >= segs - 4 ? &hot : &lv) : &tr, m.x + i * sw, m.y + 12, sw - 2, 10.f); }
         }
         for (int i = 0; i < kPadsPerBank; ++i) drawPad(g, i);
         for (int b = 0; b < kBanks; ++b) { bool some = false, hit = false; for (int i = 0; i < kPadsPerBank; ++i) { some |= !d.kit.pad[b * kPadsPerBank + i].empty(); hit |= lit[b * kPadsPerBank + i] > 0; }
@@ -664,6 +779,7 @@ private:
 #endif
     std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1; bool grabGroove = false;
     int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping;
+    std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0;
     float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
     std::vector<float> wave; Pad clip; Sound layerClip;
     bool all = true; std::vector<Box> damage;

@@ -15,7 +15,7 @@ namespace nb {
 
 constexpr int kBanks = 4, kPadsPerBank = 16, kPads = kBanks * kPadsPerBank, kLayers = 4, kOutputs = 17; // output 0 is the main pair
 constexpr int kChokes = 8;
-constexpr int kFirstNote = 36; // bank A starts at C1 in the General MIDI drum map: Kick 36, Snare 38, Closed hat 42 ...
+constexpr int kFirstNote = 60; // bank A starts at C5 in FL Studio (MIDI 60), where its piano roll draws notes; 1.0 had 36, the General MIDI drum map, which kits saved by 1.0 keep
 
 // The tonal part of a sound. Analog ones are oscillators, the rest are physical models struck by a mallet.
 enum Model { Sine, FM, Metal, Pair, Membrane, Plate, Bar, Bell, Tube, String, Cymbal, kNumModels }; // saved by number: add new ones at the end
@@ -125,16 +125,19 @@ struct Kit {
     int kind = UserKit;
     Pad pad[kPads];
     float master[kNumMaster];
+    float aggro = .5f; // 1.0.1: the AGGRO knob, 0 mellow, .5 the kit as made, 1 everything pushed. Not in kit files: every kit starts at 50
     Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } }
 };
 
 // ---- host parameters: the master section, then six per pad. Saved by position: only ever add at the end.
 enum PadParam { PLevel, PPan, PTune, PDecay, PCutoff, PReverb, kPadParams };
-constexpr int kNumParams = kNumMaster + kPads * kPadParams;
+constexpr int kAggroParam = kNumMaster + kPads * kPadParams; // 1.0.1, after every pad
+constexpr int kNumParams = kAggroParam + 1;
+inline const SoundField kAggroField = {"Aggro", 0, 1, false, 0, "%"};
 inline const int kPadParamField[kPadParams] = {0, 1, 2, 3, 5, 15}; // into PadFx
-inline const SoundField& paramField(int p) { return p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
-inline float paramDefault(int p) { return p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]]; }
-inline float* paramPtr(Kit& k, int p) { if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
+inline const SoundField& paramField(int p) { return p == kAggroParam ? kAggroField : p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float paramDefault(int p) { return p == kAggroParam ? .5f : p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float* paramPtr(Kit& k, int p) { if (p == kAggroParam) return &k.aggro; if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
 
 inline float toNorm(const SoundField& f, float v) {
     v = std::clamp(v, f.lo, f.hi);
@@ -148,6 +151,7 @@ inline float fromNorm(const SoundField& f, float n) {
 }
 inline std::string paramName(int p) {
     if (p < kNumMaster) return kMasterFields[p].name;
+    if (p == kAggroParam) return "Aggro";
     const int i = p - kNumMaster; char t[48]; std::snprintf(t, sizeof t, "Pad %c%d %s", 'A' + i / kPadParams / kPadsPerBank, i / kPadParams % kPadsPerBank + 1, kPadFields[kPadParamField[i % kPadParams]].name);
     return t;
 }
@@ -172,7 +176,8 @@ inline bool parseField(const SoundField& f, const char* text, float& out) {
 inline void formatParam(int p, float v, char* out, int size) {
     if (p == MDlyTime) { std::snprintf(out, size, "%s", kDelayTimes[std::clamp((int)std::lround(v), 0, 7)]); return; }
     if (p == MLimit || p == MDlyPing) { std::snprintf(out, size, "%s", v > .5f ? "On" : "Off"); return; }
-    if (p >= kNumMaster && (p - kNumMaster) % kPadParams == PPan) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Centre"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
+    if (p == kAggroParam) { std::snprintf(out, size, "%d", (int)std::lround(v * 100)); return; }
+    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Centre"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
     formatField(paramField(p), v, out, size);
 }
 
@@ -181,9 +186,10 @@ inline bool parseParam(int p, const char* text, float& v) {
     const SoundField& f = paramField(p); while (*text == ' ') ++text;
     if (f.steps > 0) for (int i = 0; i <= f.steps; ++i) { char t[64]; const float x = f.lo + (f.hi - f.lo) * i / f.steps; formatParam(p, x, t, sizeof t); if (!std::strcmp(t, text)) { v = x; return true; } }
     if (!std::strcmp(text, "Centre")) { v = 0; return true; }
-    if (p >= kNumMaster && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "left")) { v = std::clamp(-(float)std::atof(text) / 100, -1.f, 0.f); return true; }
-    if (p >= kNumMaster && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "right")) { v = std::clamp((float)std::atof(text) / 100, 0.f, 1.f); return true; }
+    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "left")) { v = std::clamp(-(float)std::atof(text) / 100, -1.f, 0.f); return true; }
+    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "right")) { v = std::clamp((float)std::atof(text) / 100, 0.f, 1.f); return true; }
     if (*text == 'x') ++text;
+    if (p == kAggroParam) { char* e; const float a = std::strtof(text, &e); if (e == text) return false; v = std::clamp(a / 100, 0.f, 1.f); return true; }
     return parseField(f, text, v);
 }
 

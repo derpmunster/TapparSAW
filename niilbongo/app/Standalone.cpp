@@ -21,6 +21,7 @@
 #include <thread>
 #include "../ui/DrumPanel.h"
 #include "../engine/Factory.h"
+#include "../engine/KitSwitch.h"
 #include "../engine/Groove.h"
 
 // Written out here so the program needs nothing beyond the Windows headers that every compiler has
@@ -174,8 +175,10 @@ private:
     }
 
     // ---------- MIDI inputs: all of them, unless switched off in Settings. Checked every 2 s for ones plugged in or out ----------
-    static void CALLBACK midiIn(HMIDIIN, UINT msg, DWORD_PTR me, DWORD_PTR data, DWORD_PTR) { // a note on is a hit, on any channel; the rest is not for a drum
-        if (msg == MIM_DATA && (data & 0xF0) == 0x90 && (data >> 16 & 127) > 0) ((nb::Drums*)me)->tapNote((int)(data >> 8 & 127), (float)(data >> 16 & 127) / 127); }
+    static void CALLBACK midiIn(HMIDIIN, UINT msg, DWORD_PTR me, DWORD_PTR data, DWORD_PTR) { // a note on is a hit, on any channel; its note off lets a long sound fade sooner
+        if (msg == MIM_DATA && (data & 0xF0) == 0x90 && (data >> 16 & 127) > 0) ((nb::Drums*)me)->tapNote((int)(data >> 8 & 127), (float)(data >> 16 & 127) / 127);
+        if (msg == MIM_DATA && ((data & 0xF0) == 0x80 || ((data & 0xF0) == 0x90 && (data >> 16 & 127) == 0))) ((nb::Drums*)me)->releaseNote((int)(data >> 8 & 127));
+        if (msg == MIM_DATA && (data & 0xF0) == 0xC0) nb::switchKit(*(nb::Drums*)me, nb::factoryKit(nb::kitAt((int)(data >> 8 & 127) % nb::kNumFactoryKits))); } // a program change (a controller's program buttons): a kit in the menu's order
     void scanMidi() {
         const auto now = platform::midiInputs();
         if (now == midiNames && !inputs.empty()) { for (size_t i = 0; i < now.size(); ++i) if (midiOn[i] && !midiOpen[i]) openMidi(i); return; } // one another program had may be free now

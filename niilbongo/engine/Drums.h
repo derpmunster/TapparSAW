@@ -151,13 +151,15 @@ public:
     float real(int p) const { return *paramPtr(const_cast<Kit&>(kit), p); }
 
     // A hit from any thread: played at the start of the next render call. velocity 0..1
-    void tap(int padIndex, float velocity) { if (padIndex >= 0 && padIndex < kPads) queue[w.fetch_add(1) & (kQueue - 1)] = 0x80000000u | (uint32_t)padIndex << 16 | (uint32_t)std::lround(std::clamp(velocity, 0.f, 1.f) * 65535); }
-    void tapNote(int note, float velocity) { for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) tap(i, velocity); }
+    // held: a note that will be let go with release(), so the sound rings while it is held (see Voice::release)
+    void tap(int padIndex, float velocity, bool held = false) { if (padIndex >= 0 && padIndex < kPads) queue[w.fetch_add(1) & (kQueue - 1)] = 0x80000000u | (held ? 1u << 30 : 0u) | (uint32_t)padIndex << 16 | (uint32_t)std::lround(std::clamp(velocity, 0.f, 1.f) * 65535); }
+    void tapNote(int note, float velocity) { for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) tap(i, velocity, true); }
+    void releaseNote(int note) { queue[w.fetch_add(1) & (kQueue - 1)] = 1u << 30 | (uint32_t)(note & 127); } // the note was let go
     // On the audio thread, inside the host's own lock: a note from MIDI
     void noteOn(int note, float velocity) {
         for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) trigger(i, velocity);
     }
-    void trigger(int padIndex, float velocity) {
+    void trigger(int padIndex, float velocity, int gate = 0) { // gate: samples until the hit lets go by itself (0: a held note's release, or never)
         const Pad& pd = kit.pad[padIndex]; if (pd.fx.mute > .5f) return;
         const float vel = 1 - kit.master[MVelocity] * (1 - velocity); // Velocity at 0: every hit full
         const int choke = (int)pd.fx.choke;
@@ -171,11 +173,23 @@ public:
                 if (ringing >= 4) old->leave(.08f);
             }
             Sound t = s; t.tune *= std::exp2(pd.fx.tune / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
-            free().start(t, vel, padIndex, l, ++seed, ++clock);
+            aggroSound(t);
+            Voice& v = free(); v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
         }
         ++played;
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
         chain[padIndex].tail = (int)(sr * .3f);
+    }
+    // AGGRO (1.0.1, Eetu): 50 is the kit as made. Up from there every hit is driven harder, clickier, brighter and
+    // shorter, with a deeper pitch drop; the master squeezes, saturates and clips. Down from there the drive and the
+    // click go, the sounds darken and ring a little longer, and the master opens up and rolls off the top.
+    void aggroSound(Sound& t) const {
+        const float a = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), m = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); if (a == 0 && m == 0) return;
+        t.drive = std::clamp(t.drive * (1 - .8f * m) + a * (.2f + .3f * a), 0.f, 1.f);
+        t.snap = std::clamp(t.snap * (1 - .5f * m) + .35f * a, 0.f, 1.f);
+        t.tone = std::clamp(t.tone - .22f * m + .12f * a, 0.f, 1.f);
+        t.pitch *= 1 + .6f * a - .3f * m;
+        const float len = 1 - .25f * a + .15f * m; t.decay *= len; t.noiseDecay *= len;
     }
     void allOff() { for (auto& v : voices) v.choke(); }
 
@@ -183,7 +197,9 @@ public:
     void render(float* const* outs, int pairs, int n) {
         for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c], outs[c] + n, 0.f);
         std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
-        for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r; trigger(e >> 16 & 0x7FFF, (e & 0xFFFF) / 65535.f); }
+        for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r;
+            if (e & 0x80000000u) { const int pd = e >> 16 & 0x3FFF; trigger(pd, (e & 0xFFFF) / 65535.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && v.born > clock - kLayers) v.held = true; }
+            else for (auto& v : voices) if (v.on && v.held && (int)kit.pad[v.pad].fx.note == (int)(e & 127)) { v.held = false; v.release(); } }
         // the groove: with the song when the host plays and "With song" is on, otherwise on its own Play button
         const bool led = follow.load() && hostPlaying, run = groove.count > 0 && (led || grooveOn.load());
         const double len = groove.steps, inc = bpm / 15 / sr; double rate = inc; // sixteenths a sample
@@ -198,7 +214,7 @@ public:
             int m = std::min(kBlock, n - at);
             if (run) {
                 const double wait = (glap + groove.hit[gnext].at - gpos) / rate;
-                if (wait < .5) { const GrooveHit& h = groove.hit[gnext]; if (h.pad < kPads) trigger(h.pad, h.vel); if (++gnext == groove.count) { gnext = 0; glap += len; } continue; }
+                if (wait < .5) { const GrooveHit& h = groove.hit[gnext]; if (h.pad < kPads) trigger(h.pad, h.vel, std::max(1, (int)(h.len / rate))); /* held as long as in its MIDI file */ if (++gnext == groove.count) { gnext = 0; glap += len; } continue; }
                 m = std::min(m, (int)std::ceil(wait - .5));
             }
             block(outs, pairs, at, m); at += m;
@@ -253,12 +269,16 @@ private:
             for (int s = 0; s < n; ++s) { L[s] += (wl[s] - .65f * sendL[s]) * m[MRevLevel]; R[s] += (wr[s] - .65f * sendR[s]) * m[MRevLevel]; }
         }
         if (m[MDlyLevel] > 0) echo.process(dsL, dsR, L, R, n, m, bpm);
-        comp.process(L, R, n, m[MComp], 4, .0005f + .025f * m[MCompPunch], .12f, 1, sr);
-        glue.process(L, R, n, m[MGlue] * .7f, 2, .01f, .3f, .9f, sr);
-        if (m[MTape] > .001f) { // tape: soft, a little uneven, and the highest highs rounded off
-            const float d = m[MTape], gIn = 1 + 2.5f * d, cut = 1 - std::exp(-kTau * (19000 - 9000 * d) / sr);
+        const float ag = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), mel = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO, see aggroSound
+        comp.process(L, R, n, std::min(1.f, m[MComp] * (1 - .6f * mel) + .5f * ag), 4, .0005f + .025f * m[MCompPunch], .12f, 1, sr);
+        glue.process(L, R, n, std::min(1.f, m[MGlue] * (1 - .6f * mel) + .3f * ag) * .7f, 2, .01f, .3f, .9f, sr);
+        const float tapeAmt = std::min(1.f, m[MTape] * (1 - .7f * mel) + .5f * ag);
+        if (tapeAmt > .001f) { // tape: soft, a little uneven, and the highest highs rounded off
+            const float d = tapeAmt, gIn = 1 + 2.5f * d, cut = 1 - std::exp(-kTau * (19000 - 9000 * d) / sr);
             for (int s = 0; s < n; ++s) for (int c = 0; c < 2; ++c) { float& x = c ? R[s] : L[s]; const float y = std::tanh(gIn * x + .08f * d) - std::tanh(.08f * d); tape[c] += (y / std::sqrt(gIn) * (1 + .4f * d) - tape[c]) * cut; x = x + (tape[c] - x) * d * 1.f; }
         }
+        if (ag > .001f) { const float g = 1 + 3 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
+        if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 13000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
         const float vol = m[MVolume] <= -59.9f ? 0 : std::pow(10.f, m[MVolume] / 20);
         for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
         if (m[MLimit] > .5f) { lim.process(L, R, n); limiting = lim.reduction(); } else limiting = 1;
@@ -270,18 +290,20 @@ private:
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
     std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain;
-    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; float tape[2] = {};
+    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; float tape[2] = {}, mlp[2] = {};
 };
 
 // What a project keeps: the kit, then the groove and whether it goes with the song. Older projects end after the kit.
 inline std::vector<uint8_t> saveState(Drums& d) {
     auto k = std::make_unique<Kit>(); int32_t tail[3] = {0x31565247, -1, 1}; // "GRV1"
     { std::lock_guard<std::mutex> g(d.edit); *k = d.kit; tail[1] = d.groove.number; tail[2] = d.follow.load(); }
-    auto o = saveKit(*k); const auto* b = (const uint8_t*)tail; o.insert(o.end(), b, b + sizeof tail); return o;
+    auto o = saveKit(*k); const auto* b = (const uint8_t*)tail; o.insert(o.end(), b, b + sizeof tail);
+    const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); return o; // "AGR1", 1.0.1
 }
 inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;
     int32_t tail[3] = {0, -1, 1}; if (size - used >= sizeof tail) { std::memcpy(tail, data + used, sizeof tail); if (tail[0] != 0x31565247) { tail[1] = -1; tail[2] = 1; } }
+    if (size - used >= sizeof tail + 8) { int32_t tag; float a; std::memcpy(&tag, data + used + sizeof tail, 4); std::memcpy(&a, data + used + sizeof tail + 4, 4); if (tag == 0x31524741 && a >= 0 && a <= 1) k->aggro = a; }
     { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     ++d.revision; return true;
 }

@@ -1,0 +1,29 @@
+// Changing kits, from the window or from the host (a controller's Next and Previous buttons, a program change).
+#pragma once
+#include <mutex>
+#include "Drums.h"
+#include "Factory.h"
+
+namespace nb {
+
+// The factory kits in the kit menu's order: drum kits, then percussion kits. Kits added later keep their numbers
+// (grooves and projects use them), so the order is worked out rather than the numbers changed.
+inline int kitAt(int place) { int n = 0; for (int kind : {(int)DrumKit, (int)PercKit}) for (int i = 0; i < kNumFactoryKits; ++i) if (kFactoryKits[i].kind == kind && n++ == place) return i; return 0; }
+inline int placeOfKit(int kit) { for (int p = 0; p < kNumFactoryKits; ++p) if (kitAt(p) == kit) return p; return -1; }
+inline int stepKit(int kit, int by) { const int p = placeOfKit(kit); return kitAt(p < 0 ? 0 : ((p + by) % kNumFactoryKits + kNumFactoryKits) % kNumFactoryKits); }
+
+// Puts a kit in. A kit's own groove makes way for the new kit's groove in the same place (a variation keeps its place
+// in the family); a groove picked from another kit stays.
+inline void switchKit(Drums& d, const Kit& k) {
+    std::lock_guard<std::mutex> g(d.edit);
+    const int was = factoryIndexOf(d.kit), to = factoryIndexOf(k); int groove = d.groove.number;
+    if (groove >= 0 && was >= 0 && to >= 0 && d.groove.kit == was) {
+        const int base = groove < 4096 ? groove : (groove - 4096) / 8, same = to * 16 + base % 16;
+        groove = groove < 4096 ? same : 4096 + same * 8 + (groove - 4096) % 8;
+        if (grooveIndex(groove) < 0) groove = grooveIndex(same) >= 0 ? same : kFactoryGrooves[firstGrooveOf(to)].number;
+    }
+    d.kit = k; if (groove != d.groove.number) d.setGroove(groove);
+    ++d.revision;
+}
+
+} // namespace nb

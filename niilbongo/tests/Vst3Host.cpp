@@ -32,7 +32,7 @@ int main(int, char** argv) {
         IPtr<IComponent> comp = owned(prov->getComponent()); IPtr<IEditController> ctl = owned(prov->getController()); FUnknownPtr<IAudioProcessor> au(comp); check(comp && ctl && au, "instance created");
         check(comp->getBusCount(kAudio, kOutput) == kBuses && comp->getBusCount(kEvent, kInput) == 1 && comp->getBusCount(kAudio, kInput) == 0, "one note input, the main output and 16 more");
         { BusInfo a{}, b{}; comp->getBusInfo(kAudio, kOutput, 0, a); comp->getBusInfo(kAudio, kOutput, 5, b); check((a.flags & BusInfo::kDefaultActive) && !(b.flags & BusInfo::kDefaultActive) && a.channelCount == 2 && b.channelCount == 2, "only the main output is on to begin with"); }
-        check(ctl->getParameterCount() == nb::kNumParams, "the master section and six values per pad");
+        check(ctl->getParameterCount() == nb::kNumParams + 1, "the master section, six values per pad, Aggro and the kit list");
         { FUnknownPtr<IUnitInfo> units(ctl); check(units && units->getUnitCount() == 6, "parameters are grouped: master and four banks"); }
         ProcessSetup ps{kRealtime, kSample32, kLen, 48000}; au->setupProcessing(ps); comp->activateBus(kAudio, kOutput, 0, true); comp->activateBus(kEvent, kInput, 0, true); comp->setActive(true); au->setProcessing(true);
         float* ptr[kBuses][2]; AudioBusBuffers ob[kBuses]; for (int b = 0; b < kBuses; ++b) { ptr[b][0] = chan[b][0]; ptr[b][1] = chan[b][1]; ob[b].numChannels = 2; ob[b].channelBuffers32 = ptr[b]; }
@@ -45,19 +45,19 @@ int main(int, char** argv) {
         auto load = [&](const nb::Kit& k) { const auto data = nb::saveKit(k); MemoryStream st; int32 n = (int32)data.size(), w; st.write(&n, 4, &w); st.write((void*)data.data(), n, &w); st.seek(0, IBStream::kIBSeekSet, nullptr); return comp->setState(&st); };
         auto reactivate = [&](int bus, bool on) { au->setProcessing(false); comp->setActive(false); comp->activateBus(kAudio, kOutput, bus, on); comp->setActive(true); au->setProcessing(true); };
 
-        hit(36, .8f, 100); run(50);
+        hit(nb::kFirstNote, .8f, 100); run(50);
         { bool silent = true, clean = true; for (int i = 0; i < 100; ++i) silent &= heard[0][i] == 0; for (int b = 1; b < kBuses; ++b) for (float x : heard[b]) clean &= x == 0; int first = 0; while (first < (int)heard[0].size() && heard[0][first] == 0) ++first; check(silent && first >= 100 && first < 180, "a hit starts on its sample, after the limiter's 1.5 ms look-ahead"); check(clean, "the other outputs are silent and written"); }
         run(400); check(std::fabs(heard[0].back()) < 1e-4f && ob[0].silenceFlags == 3 && ob[4].silenceFlags == 3, "the hit ends and the outputs are flagged silent");
-        { size_t at = heard[0].size(); hit(36, .2f); run(60); const float soft = sum(0, at); at = heard[0].size(); hit(36, 1); run(60); check(sum(0, at) > soft * 2, "a harder hit is louder"); run(300); }
+        { size_t at = heard[0].size(); hit(nb::kFirstNote, .2f); run(60); const float soft = sum(0, at); at = heard[0].size(); hit(nb::kFirstNote, 1); run(60); check(sum(0, at) > soft * 2, "a harder hit is louder"); run(300); }
         { const ParamID lvl = find("Pad A1 Level"); check(lvl != (ParamID)-1 && find("Pad D16 Reverb") != (ParamID)-1 && find("Volume") == 0, "parameters are named by bank and pad"); const double was = ctl->getParamNormalized(lvl);
-          param(lvl, 0); run(1); size_t at = heard[0].size(); hit(36); run(60); check(sum(0, at) < 1e-3f, "Pad A1 Level at zero silences the kick"); param(lvl, was); run(200);
+          param(lvl, 0); run(1); size_t at = heard[0].size(); hit(nb::kFirstNote); run(60); check(sum(0, at) < 1e-3f, "Pad A1 Level at zero silences the kick"); param(lvl, was); run(200);
           String128 t; ctl->getParamStringByValue(nb::MDlyTime, nb::toNorm(nb::kMasterFields[nb::MDlyTime], 3), t); std::string s; for (auto* c = t; *c; ++c) s += (char)*c; check(s == "1/8 D", "values read in words"); }
         // a pad on its own output: the main one until the host switches that output on
         { nb::Kit k = nb::factoryKit(0); k.pad[0].fx.output = 3; check(load(k) == kResultOk, "a kit loads as the state"); run(2);
-          size_t at = heard[0].size(); hit(36); run(60); check(sum(0, at) > 5 && sum(3, at) == 0, "a pad sent to an output that is off plays on the main one"); run(300);
-          reactivate(3, true); at = heard[0].size(); hit(36); run(60); check(sum(3, at) > 5 && sum(0, at) < 1e-3f, "once the host switches output 3 on, it plays there alone"); run(300);
+          size_t at = heard[0].size(); hit(nb::kFirstNote); run(60); check(sum(0, at) > 5 && sum(3, at) == 0, "a pad sent to an output that is off plays on the main one"); run(300);
+          reactivate(3, true); at = heard[0].size(); hit(nb::kFirstNote); run(60); check(sum(3, at) > 5 && sum(0, at) < 1e-3f, "once the host switches output 3 on, it plays there alone"); run(300);
           MemoryStream st; comp->getState(&st); st.seek(0, IBStream::kIBSeekSet, nullptr); check(load(nb::factoryKit(12)) == kResultOk && comp->setState(&st) == kResultOk, "state saves and reloads");
-          at = heard[0].size(); hit(36); run(60); check(sum(3, at) > 5, "with the kit and its routing"); run(300); reactivate(3, false);
+          at = heard[0].size(); hit(nb::kFirstNote); run(60); check(sum(3, at) > 5, "with the kit and its routing"); run(300); reactivate(3, false);
           uint8_t junk[64] = {9, 9, 9}; MemoryStream js; int32 n = 60, w; js.write(&n, 4, &w); js.write(junk, 60, &w); js.seek(0, IBStream::kIBSeekSet, nullptr); check(comp->setState(&js) != kResultOk, "a state that is not ours is refused"); load(nb::factoryKit(0)); run(2); }
         // the window
         WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "V"; RegisterClassA(&wc); HWND w = CreateWindowA("V", "", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 708, 0, 0, 0, 0);

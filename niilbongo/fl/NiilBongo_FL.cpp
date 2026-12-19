@@ -8,11 +8,13 @@
 #endif
 #include <cstring>
 #include <mutex>
+#include <vector>
 #include "fp_plugclass.h"
 #ifndef _WIN32
 #define S_OK 0
 #endif
 #include "../engine/Factory.h"
+#include "../engine/KitSwitch.h"
 #include "../ui/DrumPanel.h"
 
 using namespace nb;
@@ -30,18 +32,27 @@ static TFruityPlugInfo* plugInfo() {
     return &gInfo;
 }
 
+class FLDrums;
+static std::atomic<FLDrums*> gActive{nullptr}; // FL hands MIDI to every channel; a program change goes to the one last opened, focused or played
+
 class FLDrums : public TFruityPlug, public DrumHost {
 public:
-    FLDrums(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = plugInfo(); { std::lock_guard<std::mutex> g(d.edit); d.kit = factoryKitOrEmpty(); } }
-    ~FLDrums() override { closeEditor(); }
+    FLDrums(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = plugInfo(); { std::lock_guard<std::mutex> g(d.edit); d.kit = factoryKitOrEmpty(); }
+        fl->Dispatcher(HostTag, FHD_SetNumPresets, 0, kNumFactoryKits); // the factory kits as FL's presets: its arrows and a controller's Next and Previous buttons step through them
+        fl->Dispatcher(HostTag, FHD_WantMIDIInput, 0, 1); gActive = this; }
+    ~FLDrums() override { closeEditor(); FLDrums* me = this; gActive.compare_exchange_strong(me, nullptr); }
 
     // --- FL calls ---
     intptr_t _stdcall Dispatcher(intptr_t id, intptr_t index, intptr_t value) override {
         switch (id) {
-            case FPD_ShowEditor: if (value) openEditor((void*)value); else closeEditor(); break;
+            case FPD_ShowEditor: if (value) { gActive = this; openEditor((void*)value); } else closeEditor(); break;
+            case FPD_SetFocus: if (value) gActive = this; break;
+            case FPD_MIDIIn: if ((value & 0xF0) == 0x90) gActive = this; return 0; // a key played live; FL goes on with it
+            case FPD_SetPreset: if (index >= 0 && index < kNumFactoryKits) usePreset((int)index); break;
             case FPD_SetSampleRate: if (value > 0) { Lock l(m); d.setSampleRate((double)value); } break;
             case FPD_Flush: { Lock l(m); d.flush(); break; }
             case FPD_SetPlaying: playing = value != 0; break; // may come from the mixing thread
+            case FPD_SetTimeSig: if (value && ((PTimeSigInfo)value)->PPQ > 0) ppq = ((PTimeSigInfo)value)->PPQ; break;
             case FPD_GetParamInfo: if (index >= 0 && index < kNumParams) { const SoundField& f = paramField((int)index); return f.steps ? PI_CantInterpolate : f.lo < 0 && !f.log ? PI_Centered : 0; } break;
         }
         return 0;
@@ -57,7 +68,8 @@ public:
     void _stdcall GetName(int section, int index, int value, char* name) override {
         if (!name) return;
         name[0] = 0;
-        if (section == FPN_Param && index >= 0 && index < kNumParams) std::strcpy(name, paramName(index).c_str());
+        if (section == FPN_Preset && index >= 0 && index < kNumFactoryKits) std::snprintf(name, 64, "%s", kFactoryKits[kitAt(index)].name);
+        else if (section == FPN_Param && index >= 0 && index < kNumParams) std::strcpy(name, paramName(index).c_str());
         else if (section == FPN_ParamValue && index >= 0 && index < kNumParams) formatParam(index, fromNorm(paramField(index), value / (float)kScale), name, 64);
         else if (section == FPN_Semitone && index >= 0 && index < 128) { for (const Pad& p : d.kit.pad) if ((int)p.fx.note == index && !p.empty()) { std::snprintf(name, 24, "%s", p.name); break; } } // pad names in the piano roll
     }
@@ -88,23 +100,28 @@ public:
             fl->UnlockMix_Shared_Old();
             pos += n;
         }
-        // drum hits are one-shots: FL's voices are let go as soon as they have started theirs
-        intptr_t dead[kLive]; int count = 0; { Lock l(m); for (auto& v : live) if (v.handle) { dead[count++] = v.tag; v = {}; } }
+        // FL's voices last as long as their notes (1.0.1: a long sound rings while its note is held); once FL lets one go, it ends here
+        intptr_t dead[kLive]; int count = 0; { Lock l(m); for (auto& v : live) if (v.handle && v.released) { dead[count++] = v.tag; v = {}; } }
         for (int i = 0; i < count; ++i) fl->Voice_Kill(dead[i], 1); // outside our lock: FL calls Voice_Kill back
     }
     TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
         Lock l(m);
         const int note = (int)std::lround((kC5 + p->InitLevels.Pitch) / 100); d.tapNote(note, std::clamp(p->InitLevels.Vol, 0.f, 1.f)); // played at the start of the render that follows
-        for (int i = 0; i < kLive; ++i) if (!live[i].handle) { live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1)}; return live[i].handle; } // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
+        for (int i = 0; i < kLive; ++i) if (!live[i].handle) { live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false}; return live[i].handle; } // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
         return FVH_Null;
     }
-    void _stdcall Voice_Release(TVoiceHandle) override {}
+    void _stdcall Voice_Release(TVoiceHandle h) override { Lock l(m); if (h > 0) { const Live& v = live[(h - 1) % kLive]; if (v.handle == h && !v.released) { d.releaseNote(v.note); live[(h - 1) % kLive].released = true; } } } // the note let go: a long sound fades out sooner
     void _stdcall Voice_Kill(TVoiceHandle h) override { Lock l(m); if (h > 0) { Live& v = live[(h - 1) % kLive]; if (v.handle == h) v = {}; } } // FL let go of it first: its tag must not be used again
     int _stdcall Voice_ProcessEvent(TVoiceHandle, int, int, int) override { return 0; }
     int _stdcall Voice_Render(TVoiceHandle, PWAV32FS, int&) override { return FVR_NoMoreData; }
     void _stdcall NewTick() override {}
     void _stdcall MIDITick() override {}
-    void _stdcall MIDIIn(int&) override {}
+    void _stdcall MIDIIn(int& msg) override { // status, number, value, port. A program change (a controller's program buttons) picks a kit in the menu's order
+        if ((msg & 0xF0) != 0xC0) return;
+        FLDrums* none = nullptr; gActive.compare_exchange_strong(none, this); if (gActive != this) return;
+        usePreset((msg >> 8 & 127) % kNumFactoryKits);
+    }
+    void usePreset(int place) { switchKit(d, factoryKit(kitAt(place))); kitChanged(); stateChanged(); }
     void _stdcall MsgIn(intptr_t) override {}
     int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }
     void _stdcall OutputVoice_Kill(TVoiceHandle) override {}
@@ -112,6 +129,17 @@ public:
     // --- window calls ---
     Drums& drums() override { return d; }
     bool insideFL() const override { return true; }
+    bool toPianoRoll() override { // the groove into this channel's piano roll, at the start of the current pattern, once through
+        Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; }
+        if (!p.count) return false;
+        const int q = ppq.load(), step = q / 4;
+        std::vector<char> mem(sizeof(TNotesParams) + sizeof(TNoteParams) * (size_t)p.count); auto* np = reinterpret_cast<PNotesParams>(mem.data());
+        np->Target = 1; np->Flags = 0; np->PatNum = -1; np->ChanNum = -1; np->Count = p.count; // Flags 0: added to what is there, nothing deleted
+        for (int i = 0; i < p.count; ++i) { TNoteParams& n = np->NoteParams[i]; const GrooveHit& h = p.hit[i];
+            n = {}; n.Position = (int)std::lround(h.at * step); n.Length = std::max(1, (int)std::lround(h.len * step)); n.Vol = std::clamp((int)std::lround(h.vel * 128), 1, 128); n.Note = (short)notes[h.pad]; }
+        fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np);
+        return true;
+    }
     void edit(int p, float n) override { d.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
     void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); }
     void kitChanged() override { for (int p = 0; p < kNumParams; ++p) fl->OnParamChanged(HostTag, p, toInt(p)); fl->Dispatcher(HostTag, FHD_NamesChanged, 0, FPN_Semitone); }
@@ -139,9 +167,9 @@ private:
     void openEditor(void* parent) { if (panel) closeEditor(); panel = DrumPanel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
 
-    TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<int> moved{0}; std::atomic<bool> playing{false};
+    TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<int> moved{0}; std::atomic<bool> playing{false}; std::atomic<int> ppq{96};
     float buf[kOutputs * 2][kChunk]; float* outs[kOutputs * 2];
-    struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
+    struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; int note = -1; bool released = false; }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
     Drums d;
     struct Init { Init(FLDrums& f) { for (int i = 0; i < kOutputs * 2; ++i) f.outs[i] = f.buf[i]; } } init{*this};
 };

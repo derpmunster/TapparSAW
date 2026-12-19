@@ -14,6 +14,7 @@ namespace Gdiplus { using std::max; using std::min; }
 #include "../../ui/MacGdi.h" // the same drawing calls, on top of AppKit
 #endif
 #include "../engine/Factory.h"
+#include "../engine/KitSwitch.h"
 #include "../engine/KitFile.h"
 
 using namespace nb;
@@ -116,11 +117,11 @@ static const wchar_t* const kMasterHints[kNumMaster] = {
 struct Box { float x, y, w, h; bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
 
 class DrumPanelImpl : public DrumPanel, public PanelEvents {
-    enum Tab { TabSound, TabPad, TabMaster };
-    enum Target { OfSound, OfPad, OfMaster };
+    enum Tab { TabSound, TabPad, TabMaster, TabQuick };
+    enum Target { OfSound, OfPad, OfMaster, OfEvery, OfAggro }; // OfEvery: a Sound field on every layer of the pad at once (the Quick tab)
     enum Kind { Knob, Switch, Number };
     struct Ctl { Target of; int field; Box b; const wchar_t* label; Kind kind = Knob; Box cell{}; }; // b: where the mouse takes it, cell: everything it draws
-    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, kNumBtns };
+    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, BGRoll, BQuick, kNumBtns };
     enum Typing { NoTyping, PadName, KitName, Value };
 
 public:
@@ -207,14 +208,14 @@ private:
         btn[BKit] = {352, 14, 300, 34}; btn[BPrev] = {316, 14, 32, 34}; btn[BNext] = {656, 14, 32, 34}; btn[BMenu] = {W - 62.f, 14, 42, 34};
         for (int b = 0; b < kBanks; ++b) btn[BBank + b] = {kPadX + b * 46, 540, 40, 32};
         btn[BSendAll] = {kPadX + 4 * 46 + 8, 540, 456 - 4 * 46 - 8, 32};
-        btn[BSound] = {kPageX, kPageY, 110, 30}; btn[BPadTab] = {kPageX + 114, kPageY, 110, 30}; btn[BMaster] = {kPageX + 228, kPageY, 110, 30};
+        btn[BQuick] = {kPageX, kPageY, 84, 30}; btn[BSound] = {kPageX + 88, kPageY, 84, 30}; btn[BPadTab] = {kPageX + 176, kPageY, 84, 30}; btn[BMaster] = {kPageX + 264, kPageY, 84, 30};
         btn[BName] = {kPageX + 348, kPageY, kPageW - 348, 30};
         for (int l = 0; l < kLayers; ++l) btn[BLayer + l] = {kPageX + 12 + l * 44, kPageY + 42, 40, 28};
         btn[BLayerOn] = {kPageX + 12 + 4 * 44 + 6, kPageY + 42, 70, 28};
         btn[BMute] = {kPageX + 12, kPageY + 42, 70, 28}; btn[BSolo] = {kPageX + 88, kPageY + 42, 70, 28};
         meterBox = {700, 14, W - 62.f - 712, 34}; hintBox = {kPadX, 636, 456, 56}; waveBox = {kPageX, 636, kPageW, 56};
         btn[BGPlay] = {kPadX, kGrooveY, 44, 36}; btn[BGPrev] = {kPadX + 50, kGrooveY, 28, 36}; btn[BGroove] = {kPadX + 82, kGrooveY, 246, 36}; btn[BGNext] = {kPadX + 332, kGrooveY, 28, 36}; btn[BGSong] = {kPadX + 366, kGrooveY, 90, 36};
-        grooveBox = {kPageX, kGrooveY, kPageW, 36};
+        grooveBox = {kPageX, kGrooveY, host.insideFL() ? kPageW - 120 : kPageW, 36}; btn[BGRoll] = {kPageX + kPageW - 114, kGrooveY, 114, 36}; // FL: the groove straight into the piano roll
         auto grid = [&](Target of, float y0, float pitch, std::initializer_list<std::pair<int, const wchar_t*>> items) { // seven to a row; -1 leaves a gap
             int i = 0;
             for (auto& it : items) {
@@ -222,7 +223,12 @@ private:
                 ++i;
             }
         };
-        if (tab == TabSound) grid(OfSound, kPageY + 82, 136, {{0, L"Model"}, {1, L"Tune"}, {8, L"Pitch"}, {9, L"Pitch time"}, {2, L"Decay"}, {10, nullptr}, {11, nullptr},
+        if (tab == TabQuick) { // 1.0.1 (Eetu: simpler, each sound easy to tweak with knobs that say what they do): the pad's character on a few knobs
+            grid(OfPad, kPageY + 82, 136, {{2, L"Pitch"}, {3, L"Length"}, {9, L"Punch"}, {10, L"Tail"}, {15, L"Room"}, {16, L"Echo"}, {0, L"Volume"}});
+            Ctl ag{OfAggro, 0, {kPageX + kPageW / 2 - 80, kPageY + 352, 160, 140}, L"AGGRO"}; ag.cell = ag.b; ctls.push_back(ag); // the whole kit, from mellow to max
+            grid(OfEvery, kPageY + 218, 136, {{5, L"Body"}, {3, L"Bright"}, {4, L"Snap"}, {6, L"Rattle"}, {7, L"Dirt"}, {15, L"Swell"}, {18, L"Vary"}});
+        }
+        else if (tab == TabSound) grid(OfSound, kPageY + 82, 136, {{0, L"Model"}, {1, L"Tune"}, {8, L"Pitch"}, {9, L"Pitch time"}, {2, L"Decay"}, {10, nullptr}, {11, nullptr},
                                             {5, L"Body"}, {4, L"Snap"}, {3, L"Tone"}, {7, L"Drive"}, {15, L"Attack"}, {19, L"Level"}, {18, L"Vary"},
                                             {6, L"Noise"}, {12, L"Noise decay"}, {13, L"Noise type"}, {14, L"Noise reso"}, {16, L"Vel level"}, {17, L"Vel tone"}, {20, L"Vel range"}});
         else if (tab == TabPad) grid(OfPad, kPageY + 82, 136, {{0, L"Level"}, {1, L"Pan"}, {2, L"Tune"}, {3, L"Decay"}, {15, L"Reverb"}, {16, L"Delay"}, {17, L"Output"},
@@ -234,26 +240,32 @@ private:
         // Vel range is two numbers sharing a cell: where the layer's velocity range starts and ends
         for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].of == OfSound && ctls[i].field == 20) { Ctl& lo = ctls[i]; lo.kind = Number; lo.b = {lo.cell.x + 4, lo.cell.y + 34, 64, 26}; Ctl hi = lo; hi.field = 21; hi.label = nullptr; hi.b.y += 32; ctls.push_back(hi); break; }
     }
-    bool shown(int b) const { if (b >= BLayer && b <= BLayerOn) return tab == TabSound; if (b == BMute || b == BSolo) return tab == TabPad; if (b == BGSong) return !host.standalone(); return true; } // the app has no song to follow
+    bool shown(int b) const { if (b >= BLayer && b <= BLayerOn) return tab == TabSound; if (b == BMute || b == BSolo) return tab == TabPad || tab == TabQuick; if (b == BGSong) return !host.standalone(); if (b == BGRoll) return host.insideFL(); return true; } // the app has no song to follow
     int ctlAt(float x, float y) const { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].b.has(x, y)) return (int)i; return -1; }
     int padAt(float x, float y) const { for (int i = 0; i < kPadsPerBank; ++i) if (padBox(i).has(x, y)) return i; return -1; }
 
     // ---------- values ----------
     Pad& pad() { return d.kit.pad[sel]; }
     Sound& sound() { return pad().layer[layer]; }
-    const SoundField& field(int c) const { const Ctl& k = ctls[c]; return k.of == OfSound ? kSoundFields[k.field] : k.of == OfPad ? kPadFields[k.field] : kMasterFields[k.field]; }
-    float* value(int c) { const Ctl& k = ctls[c]; return k.of == OfSound ? &sound().f()[k.field] : k.of == OfPad ? &pad().fx.f()[k.field] : &d.kit.master[k.field]; }
+    const SoundField& field(int c) const { const Ctl& k = ctls[c]; if (k.of == OfAggro) return kAggroField; return k.of == OfSound || k.of == OfEvery ? kSoundFields[k.field] : k.of == OfPad ? kPadFields[k.field] : kMasterFields[k.field]; }
+    int firstLayer() { for (int l = 0; l < kLayers; ++l) if (pad().layer[l].on > .5f) return l; return 0; } // the layer the Quick tab's knobs show
+    float* value(int c) { const Ctl& k = ctls[c]; if (k.of == OfAggro) return &d.kit.aggro; return k.of == OfEvery ? &pad().layer[firstLayer()].f()[k.field] : k.of == OfSound ? &sound().f()[k.field] : k.of == OfPad ? &pad().fx.f()[k.field] : &d.kit.master[k.field]; }
     int param(int c) const { // the host parameter behind a control, or -1
-        const Ctl& k = ctls[c]; if (k.of == OfMaster) return k.field; if (k.of == OfSound) return -1;
+        const Ctl& k = ctls[c]; if (k.of == OfAggro) return kAggroParam; if (k.of == OfMaster) return k.field; if (k.of == OfSound || k.of == OfEvery) return -1;
         for (int i = 0; i < kPadParams; ++i) if (kPadParamField[i] == k.field) return kNumMaster + sel * kPadParams + i;
         return -1;
     }
-    float defaultOf(int c) const { const Ctl& k = ctls[c]; if (k.of == OfSound) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
+    float defaultOf(int c) const { const Ctl& k = ctls[c]; if (k.of == OfAggro) return .5f; if (k.of == OfSound || k.of == OfEvery) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
     void set(int c, float norm) { setReal(c, fromNorm(field(c), norm)); }
     void setReal(int c, float real) {
         const SoundField& f = field(c); real = std::clamp(real, f.lo, f.hi);
         if (ctls[c].of == OfSound) { if (ctls[c].field == 20) real = std::min(real, sound().velHi); if (ctls[c].field == 21) real = std::max(real, sound().velLo); }
-        if (const int p = param(c); p >= 0) host.edit(p, toNorm(f, real)); else { *value(c) = real; host.stateChanged(); }
+        if (ctls[c].of == OfEvery) { // every layer moves by as much as the first, so the layers keep their balance
+            std::lock_guard<std::mutex> g(d.edit); const float by = real - *value(c);
+            for (auto& l : pad().layer) if (l.on > .5f) l.f()[ctls[c].field] = std::clamp(l.f()[ctls[c].field] + by, f.lo, f.hi);
+            host.stateChanged();
+        }
+        else if (const int p = param(c); p >= 0) host.edit(p, toNorm(f, real)); else { *value(c) = real; host.stateChanged(); }
         if (ctls[c].of == OfSound && ctls[c].field == 0) hurt({kPageX, kPageY + 76, kPageW, 140}); // another model: Char and Spread change their names
         waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();
     }
@@ -267,7 +279,7 @@ private:
             if (k.field == 18) return n == 0 ? L"Off" : L"Group " + std::to_wstring(n); if (k.field == 19) return noteName(n);
             if (k.field == 1) { formatParam(kNumMaster + PPan, v, t, sizeof t); return toWide(t); }
         }
-        if (k.of == OfMaster) { formatParam(k.field, v, t, sizeof t); return toWide(t); }
+        if (k.of == OfMaster || k.of == OfAggro) { formatParam(k.of == OfAggro ? kAggroParam : k.field, v, t, sizeof t); return toWide(t); }
         formatField(field(c), v, t, sizeof t); return toWide(t);
     }
     std::wstring labelOf(int c) { const Ctl& k = ctls[c]; if (k.label) return k.label; const int m = std::clamp((int)std::lround(sound().model), 0, kNumModels - 1); return k.field == 10 ? toWide(kCharNames[m]) : k.field == 11 ? toWide(kSpreadNames[m]) : L""; }
@@ -278,13 +290,13 @@ private:
     }
     void press(int b) {
         if (b >= BBank && b < BBank + kBanks) { bank = b - BBank; sel = bank * kPadsPerBank + sel % kPadsPerBank; layer = 0; waveDirty = true; waveAt = 0; dirty(); }
-        else if (b == BSound || b == BPadTab || b == BMaster) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : TabMaster; layout(); dirty(); }
+        else if (b == BSound || b == BPadTab || b == BMaster || b == BQuick) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : b == BMaster ? TabMaster : TabQuick; layout(); dirty(); }
         else if (b >= BLayer && b < BLayer + kLayers) { layer = b - BLayer; dirty(); }
         else if (b == BLayerOn) { Sound& s = sound(); const bool on = s.on < .5f; if (on && pad().empty()) { s = Sound(); std::snprintf(pad().name, sizeof pad().name, "Pad %d", sel % kPadsPerBank + 1); } s.on = on ? 1.f : 0.f; changed(); }
         else if (b == BMute) { pad().fx.mute = pad().fx.mute > .5f ? 0.f : 1.f; changed(); }
         else if (b == BSolo) { pad().fx.solo = pad().fx.solo > .5f ? 0.f : 1.f; changed(); }
         else if (b == BName) startTyping(PadName, toWide(pad().name), btn[BName]);
-        else if (b == BPrev || b == BNext) { int k = factoryIndex(); k = k < 0 ? 0 : (k + (b == BNext ? 1 : kNumFactoryKits - 1)) % kNumFactoryKits; useKit(factoryKit(k)); }
+        else if (b == BPrev || b == BNext) useKit(factoryKit(stepKit(factoryIndex(), b == BNext ? 1 : -1))); // in the kit menu's order
         else if (b == BKit) kitMenu();
         else if (b == BMenu) mainMenu();
         else if (b == BSendAll) sendMenu();
@@ -294,24 +306,28 @@ private:
             hurt(btn[BGPlay]); show(); }
         else if (b == BGPrev || b == BGNext) { const int at = grooveIndex(d.groove.number); useGroove(at < 0 ? ownGroove() : kFactoryGrooves[(at + (b == BGNext ? 1 : kNumFactoryGrooves - 1)) % kNumFactoryGrooves].number); }
         else if (b == BGroove) grooveMenu();
+        else if (b == BGRoll) { if (!d.groove.count) { grooveMenu(); return; } if (host.toPianoRoll()) { d.follow = false; d.grooveOn = false; host.stateChanged(); hurt(btn[BGSong]); hurt(btn[BGPlay]); show(); } }
         else if (b == BGSong) { d.follow = !d.follow.load(); host.stateChanged(); hurt(btn[BGSong]); show(); }
     }
     void changed() { host.stateChanged(); waveDirty = true; waveAt = 0; dirty(); }
     int factoryIndex() const { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, d.kit.name) && d.kit.kind == kFactoryKits[i].kind) return i; return -1; }
-    void useKit(const Kit& k) {
-        const int was = factoryIndex(); int to = -1; for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, k.name) && k.kind == kFactoryKits[i].kind) to = i;
-        int groove = d.groove.number; // a kit's own groove makes way for the new kit's groove in the same place; one picked from elsewhere stays
-        if (groove >= 0 && was >= 0 && to >= 0 && d.groove.kit == was) { groove = to * 16 + groove % 16; if (grooveIndex(groove) < 0) groove = kFactoryGrooves[firstGrooveOf(to)].number; }
-        { std::lock_guard<std::mutex> g(d.edit); d.kit = k; if (groove != d.groove.number) d.setGroove(groove); }
-        host.kitChanged(); host.stateChanged(); layer = 0; ++d.revision;
-    }
+    void useKit(const Kit& k) { switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; }
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
     void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); show(); }
-    void grooveMenu() {
+    void grooveMenu() { // the kit's own grooves first, each with its family of variations, then every other kit's
         std::vector<MenuItem> m; const int kit = factoryIndex(), now = d.groove.number; m.push_back({1, L"No groove", now < 0}); m.push_back(MenuItem::line());
-        if (kit >= 0) { for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == kit) m.push_back({100 + i, toWide(kFactoryGrooves[i].name), kFactoryGrooves[i].number == now}); m.push_back(MenuItem::line()); }
-        for (int k = 0; k < kNumFactoryKits; ++k) { if (k == kit) continue; MenuItem sub{0, toWide(kFactoryKits[k].name)}; for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == k) { sub.sub.push_back({100 + i, toWide(kFactoryGrooves[i].name), kFactoryGrooves[i].number == now}); sub.checked |= kFactoryGrooves[i].number == now; } m.push_back(sub); }
+        auto kitGrooves = [&](int k) {
+            std::vector<MenuItem> items;
+            for (int i = 0; i < kNumFactoryGrooves; ++i) { const FactoryGroove& g = kFactoryGrooves[i]; if (g.kit != k) continue;
+                if (g.family < 0) { items.push_back({100 + i, toWide(g.name), g.number == now}); continue; }
+                if (g.family != g.number) continue; // a variation: listed under its groove
+                MenuItem fam{0, toWide(g.name)};
+                for (int j = i; j < kNumFactoryGrooves; ++j) if (kFactoryGrooves[j].family == g.number) { fam.sub.push_back({100 + j, toWide(kFactoryGrooves[j].label), kFactoryGrooves[j].number == now}); fam.checked |= kFactoryGrooves[j].number == now; }
+                items.push_back(fam); }
+            return items; };
+        if (kit >= 0) { for (auto& it : kitGrooves(kit)) m.push_back(it); m.push_back(MenuItem::line()); }
+        for (int p = 0; p < kNumFactoryKits; ++p) { const int k = kitAt(p); if (p && kFactoryKits[k].kind != kFactoryKits[kitAt(p - 1)].kind) m.push_back(MenuItem::line()); if (k == kit) continue; MenuItem sub{0, toWide(kFactoryKits[k].name)}; sub.sub = kitGrooves(k); for (auto& s : sub.sub) sub.checked |= s.checked; m.push_back(sub); }
         const Box& b = btn[BGroove]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r == 1) useGroove(-1); else if (r >= 100 && r < 100 + kNumFactoryGrooves) useGroove(kFactoryGrooves[r - 100].number);
     }
@@ -325,7 +341,7 @@ private:
     std::string install(const Kit& k) { const std::string f = folder() + "/" + safeName(k.name) + ".niilbongo"; return saveKitFile(f, k) ? f : ""; }
     void kitMenu() {
         std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, mine{0, L"My kits"}; const int now = factoryIndex();
-        for (int i = 0; i < kNumFactoryKits; ++i) (kFactoryKits[i].kind == DrumKit ? drum : perc).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now});
+        for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : perc).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now}); }
         const auto files = kitFiles(folder());
         for (size_t i = 0; i < files.size() && i < 500; ++i) mine.sub.push_back({1000 + (int)i, toWide(fs::u8path(files[i]).stem().u8string()), now < 0 && fs::u8path(files[i]).stem().u8string() == d.kit.name});
         if (mine.sub.empty()) { mine.sub.push_back({0, L"Save a kit and it appears here"}); mine.sub[0].grayed = true; }
@@ -345,7 +361,7 @@ private:
         std::vector<MenuItem> m; if (host.standalone()) { host.appMenu(m); m.push_back(MenuItem::line()); }
         MenuItem look{0, L"Look"}, size{0, L"Window size"}; for (int i = 0; i < kNumSkins; ++i) look.sub.push_back({10 + i, kSkins[i].name, &skin() == &kSkins[i]});
         for (int s : {100, 125, 150, 200}) size.sub.push_back({s, std::to_wstring(s) + L" %", (int)std::lround(scale() * 100) == s});
-        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0"}; about.grayed = true; m.push_back(about);
+        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.1"}; about.grayed = true; m.push_back(about);
         const Box& b = btn[BMenu]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 20000) { host.appPick(r); dirty(); }
         else if (r >= 100) { gScale = r / 100.f; platform::remember("Scale", r); win->resize(width(), height()); host.resized(width(), height()); dirty(); }
@@ -488,10 +504,19 @@ private:
     }
     void knob(Graphics& g, int c) {
         const Ctl& k = ctls[c]; if (!inDamage(k.cell)) return; const SoundField& f = field(c); const float n = toNorm(f, *value(c)); const bool hot = hover == c || grab == c;
-        const std::wstring label = labelOf(c); if (!label.empty()) text(g, label, {k.cell.x - 6, k.cell.y + 6, k.cell.w + 12, 18}, 12.5f, hot && k.kind != Number ? skin().text : skin().soft);
+        const std::wstring label = labelOf(c); if (k.of == OfAggro) text(g, label, {k.cell.x - 6, k.cell.y, k.cell.w + 12, 22}, 17, skin().accent, StringAlignmentCenter, FontStyleBold); else if (!label.empty()) text(g, label, {k.cell.x - 6, k.cell.y + 6, k.cell.w + 12, 18}, 12.5f, hot && k.kind != Number ? skin().text : skin().soft);
         if (k.kind == Number) { // a number to drag
             plate(g, k.b, hot ? skin().track : skin().knob, hot ? skin().accent : skin().line, 5);
             text(g, k.field == 20 ? L"from" : L"to", {k.b.x + 7, k.b.y, 30, k.b.h}, 11, skin().soft, StringAlignmentNear); text(g, valueText(c), {k.b.x, k.b.y, k.b.w - 8, k.b.h}, 13, skin().text, StringAlignmentFar, FontStyleBold);
+            return;
+        }
+        if (k.of == OfAggro) { // the big one
+            const float cx = k.b.x + k.b.w / 2, cy = k.b.y + 68, r = 40; const float hotN = n;
+            Pen track(skin().track, 8), lit(skin().accent, 8); g.DrawArc(&track, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, 270); g.DrawArc(&lit, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, hotN * 270);
+            SolidBrush cap(hot ? skin().track : skin().knob); g.FillEllipse(&cap, cx - r, cy - r, 2 * r, 2 * r); Pen edge(hotN > .5f ? skin().accent : skin().line, 2); g.DrawArc(&edge, cx - r, cy - r, 2 * r, 2 * r, 0, 360);
+            const float a = (135 + hotN * 270) * 3.14159265f / 180; Pen hand(skin().text, 3.5f); g.DrawLine(&hand, cx + std::cos(a) * r * .3f, cy + std::sin(a) * r * .3f, cx + std::cos(a) * r * .9f, cy + std::sin(a) * r * .9f);
+            text(g, valueText(c), {cx - 30, cy - 9, 60, 18}, 13, skin().soft);
+            text(g, L"mellow", {k.b.x - 34, cy + r - 2, 60, 16}, 11, skin().soft); text(g, L"max", {k.b.x + k.b.w - 26, cy + r - 2, 60, 16}, 11, skin().soft);
             return;
         }
         const float cx = k.b.x + k.b.w / 2, cy = k.b.y + 58, r = 21;
@@ -510,18 +535,29 @@ private:
     }
     std::wstring hintOf(int c) { // one line on what the control under the mouse does
         const Ctl& k = ctls[c]; const int m = std::clamp((int)std::lround(sound().model), 0, kNumModels - 1);
+        if (k.of == OfAggro) return L"The whole kit: 50 as made, down mellow, up driven and clipped.";
+        if (k.of == OfEvery) switch (k.field) {
+            case 5: return L"The drum's own tone: the boom of a kick, the ring of a tom.";
+            case 3: return L"Darker and softer to the left, brighter and harder to the right.";
+            case 4: return L"The stick or beater: more click at the start of each hit.";
+            case 6: return L"The noise in it: snare wires, a cymbal's wash, a clap's air.";
+            case 7: return L"Drives the sound into saturation, from warm to broken.";
+            case 15: return L"A slower start: the hit fades in instead of striking.";
+            case 18: return L"Each hit a little different, as a player's are.";
+        }
         if (k.of == OfSound) return k.field == 10 ? kCharHints[m] : k.field == 11 ? kSpreadHints[m] : kSoundHints[k.field];
         if (k.of == OfMaster) return kMasterHints[k.field];
         if (k.field == 17) return host.insideFL() ? L"The mixer track this pad plays on, counted from the channel's own track." : host.outputs() > 1 ? L"The output this pad plays on." : L"The app has one output: pads play on Main.";
         return kPadHints[k.field];
     }
     std::wstring hintText() {
-        if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfMaster ? toWide(kMasterFields[k.field].name) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
+        if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfAggro ? L"Aggro" : k.of == OfMaster ? toWide(kMasterFields[k.field].name) : k.of == OfEvery || tab == TabQuick ? std::wstring(k.label) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
         if (hover >= 1000 && hover < 2000) return L"Click a pad to hear and select it: higher up is harder.\nDrag it onto another pad to swap them. Right-click for more.";
         if (hover == 3000) return L"The selected pad's hit.\nDrag it out of the window to get it as a WAV file.";
         if (hover == 3001) return d.groove.count ? L"The groove, one row for each pad it plays.\nDrag it out of the window to get it as a MIDI file with this kit's notes." : L"Grooves are drum patterns for every kit.\nClick to pick one.";
         if (hover == 2000 + BGPlay) return L"Plays the groove on its own, at the song's tempo.\nClick again to stop.";
-        if (hover == 2000 + BGroove || hover == 2000 + BGPrev || hover == 2000 + BGNext) return L"Grooves: patterns in the style of each kit. This kit's own come first.\nA kit's own groove changes with the kit; one picked from another kit stays.";
+        if (hover == 2000 + BGroove || hover == 2000 + BGPrev || hover == 2000 + BGNext) return L"Grooves: patterns in the style of each kit, each with variations (Intro, Break, Fill...). This kit's own come first.\nA kit's own groove changes with the kit; one picked from another kit stays.";
+        if (hover == 2000 + BGRoll) return L"Puts the groove into the piano roll of this channel, with this kit's notes.\nWith song switches off, so the groove does not play twice.";
         if (hover == 2000 + BGSong) return L"On: the groove starts and stops with the song and keeps to its bars.\nOff: it plays only from its own Play button.";
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";
         if (hover == 2000 + BKit) return L"Kits: 12 drum kits, 8 percussion kits and your own.\nDrop a .niilbongo file on the window to add one.";
@@ -568,7 +604,7 @@ private:
         { const bool going = d.grooveAt.load() >= 0 || d.grooveOn.load(); const Box& q = btn[BGPlay];
           if (inDamage(q)) { button(g, BGPlay, L"", going); SolidBrush ink(going ? s.onAccent : s.text); const float cx = q.x + q.w / 2, cy = q.y + q.h / 2;
               if (going) g.FillRectangle(&ink, cx - 6, cy - 6, 12.f, 12.f); else { PointF t[3] = {PointF(cx - 5, cy - 8), PointF(cx + 8, cy), PointF(cx - 5, cy + 8)}; g.FillPolygon(&ink, t, 3); } } }
-        button(g, BGPrev, L"\x2039", false, 18); button(g, BGNext, L"\x203A", false, 18); if (shown(BGSong)) button(g, BGSong, L"With song", d.follow.load(), 12.5f); else if (inDamage(btn[BGSong])) text(g, L"Space plays", btn[BGSong], 12, s.soft);
+        button(g, BGPrev, L"\x2039", false, 18); button(g, BGNext, L"\x203A", false, 18); if (shown(BGRoll)) button(g, BGRoll, L"To piano roll", false, 12.5f); if (shown(BGSong)) button(g, BGSong, L"With song", d.follow.load(), 12.5f); else if (inDamage(btn[BGSong])) text(g, L"Space plays", btn[BGSong], 12, s.soft);
         if (inDamage(btn[BGroove])) { const Box& q = btn[BGroove]; button(g, BGroove, L""); const bool some = d.groove.count > 0; char t[24]; std::snprintf(t, sizeof t, "%d bpm", (int)std::lround(d.groove.bpm));
             text(g, some ? toWide(d.groove.name) : L"No groove", {q.x + 10, q.y, q.w - 84, q.h}, 14.5f, some ? s.text : s.soft, StringAlignmentNear, FontStyleBold); if (some) text(g, toWide(t), {q.x + q.w - 86, q.y, 62, q.h}, 12, s.soft, StringAlignmentFar);
             PointF a[3] = {PointF(q.x + q.w - 18, q.y + q.h / 2 - 3), PointF(q.x + q.w - 8, q.y + q.h / 2 - 3), PointF(q.x + q.w - 13, q.y + q.h / 2 + 3)}; SolidBrush o(s.accent); g.FillPolygon(&o, a, 3); }
@@ -584,12 +620,15 @@ private:
         // the page
         const Box page{kPageX, kPageY + 34, kPageW, kPageH - 34};
         if (inDamage(page)) plate(g, page, s.panel, s.line, 8);
-        button(g, BSound, L"SOUND", tab == TabSound); button(g, BPadTab, L"PAD", tab == TabPad); button(g, BMaster, L"MASTER", tab == TabMaster);
+        button(g, BQuick, L"QUICK", tab == TabQuick); button(g, BSound, L"SOUND", tab == TabSound); button(g, BPadTab, L"PAD", tab == TabPad); button(g, BMaster, L"MASTER", tab == TabMaster);
         if (inDamage(btn[BName])) { button(g, BName, L""); const std::wstring nm = pad().empty() ? L"Empty pad" : toWide(pad().name); text(g, std::wstring(1, L'A' + sel / kPadsPerBank) + std::to_wstring(sel % kPadsPerBank + 1) + L"   " + nm, {btn[BName].x + 10, btn[BName].y, btn[BName].w - 20, btn[BName].h}, 14, s.text, StringAlignmentNear, FontStyleBold); }
         if (tab == TabSound) {
             for (int l = 0; l < kLayers; ++l) { button(g, BLayer + l, std::to_wstring(l + 1), l == layer); if (inDamage(btn[BLayer + l]) && pad().layer[l].on > .5f && l != layer) { SolidBrush dot(s.accent); g.FillEllipse(&dot, btn[BLayer + l].x + btn[BLayer + l].w - 11, btn[BLayer + l].y + 5, 6.f, 6.f); } }
             button(g, BLayerOn, sound().on > .5f ? L"Layer on" : L"Layer off", sound().on > .5f, 12.5f);
             if (inDamage({kPageX + 276, kPageY + 42, 244, 28})) text(g, L"Layers: each plays in its own Vel range", {kPageX + 276, kPageY + 42, 242, 28}, 12, s.soft, StringAlignmentFar);
+        } else if (tab == TabQuick) {
+            button(g, BMute, L"Mute", pad().fx.mute > .5f, 13); button(g, BSolo, L"Solo", pad().fx.solo > .5f, 13);
+            if (inDamage({kPageX + 170, kPageY + 42, 350, 28})) text(g, L"The pad's character. Every detail is on SOUND and PAD", {kPageX + 170, kPageY + 42, 350, 28}, 12, s.soft, StringAlignmentFar);
         } else if (tab == TabPad) {
             button(g, BMute, L"Mute", pad().fx.mute > .5f, 13); button(g, BSolo, L"Solo", pad().fx.solo > .5f, 13);
             if (inDamage({kPageX + 170, kPageY + 42, 350, 28})) text(g, L"The pad's own effects and where it goes", {kPageX + 170, kPageY + 42, 350, 28}, 12, s.soft, StringAlignmentFar);
@@ -621,7 +660,7 @@ private:
     std::map<int, std::unique_ptr<Font>> fonts; std::unique_ptr<StringFormat> formats[3];
 #endif
     std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1; bool grabGroove = false;
-    int tab = TabSound, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping;
+    int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping;
     float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
     std::vector<float> wave; Pad clip; Sound layerClip;
     bool all = true; std::vector<Box> damage;

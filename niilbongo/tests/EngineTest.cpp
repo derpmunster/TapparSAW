@@ -20,7 +20,7 @@ int main() {
             for (int i = 0; i < 32; ++i) { if (d->kit.pad[i].empty()) continue; ++pads; d->tap(i, 1); const float pk = run(*d, sr / 2, &finite); sounds &= pk > .003f; under &= pk <= .8915f; }
             run(*d, sr * 14, &finite); ends &= d->activeVoices() == 0;
         }
-        check(kNumFactoryKits == 20 && pads > 500, "20 factory kits with their pads"); check(sounds, "every pad sounds"); check(finite, "every sample finite"); check(under, "the limiter keeps the output under -1 dB"); check(ends, "every voice ends");
+        check(kNumFactoryKits == 23 && pads > 600, "23 factory kits with their pads"); check(sounds, "every pad sounds"); check(finite, "every sample finite"); check(under, "the limiter keeps the output under -1 dB"); check(ends, "every voice ends");
     }
     { // a kit survives saving, as a file's bytes and as text; junk is refused
         Kit a = factoryKit(11), b, c; const auto bytes = saveKit(a);

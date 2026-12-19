@@ -12,6 +12,7 @@
 #include "public.sdk/source/main/moduleinit.h"
 #include "public.sdk/source/main/pluginfactory.h"
 #include "../engine/Factory.h"
+#include "../engine/KitSwitch.h"
 #include "../ui/DrumPanel.h"
 #include <mutex>
 
@@ -20,6 +21,7 @@ using namespace Steinberg::Vst;
 
 static const FUID kUID(0xFDD78CC9, 0xD999436C, 0xAACBF327, 0x4BAAEF2D); // NiilBongo's own. Never change: projects find the plugin by it
 enum : UnitID { kMasterUnit = 1, kBankUnit = 2 }; // kBankUnit + 0 to 3
+constexpr ParamID kKitParam = nb::kNumParams; // the factory kits as a program list, after the saved parameters: a controller's Next and Previous (program) buttons step through them
 
 #if SMTG_OS_WINDOWS
 extern void* moduleHandle;
@@ -33,7 +35,7 @@ public:
         const nb::SoundField& f = nb::paramField(p);
         UString(info.title, str16BufferSize(String128)).fromAscii(nb::paramName(p).c_str());
         info.id = p; info.flags = ParameterInfo::kCanAutomate; info.stepCount = f.steps;
-        info.unitId = p < nb::kNumMaster ? kMasterUnit : kBankUnit + (p - nb::kNumMaster) / nb::kPadParams / nb::kPadsPerBank; // hosts that show units list the pads bank by bank
+        info.unitId = p < nb::kNumMaster || p == nb::kAggroParam ? kMasterUnit : kBankUnit + (p - nb::kNumMaster) / nb::kPadParams / nb::kPadsPerBank; // hosts that show units list the pads bank by bank
         info.defaultNormalizedValue = nb::toNorm(f, nb::paramDefault(p));
         setNormalized(info.defaultNormalizedValue);
     }
@@ -58,7 +60,9 @@ public:
         addEventInput(STR16("Notes"), 16);
         addAudioOutput(STR16("Main"), SpeakerArr::kStereo);
         for (int o = 1; o < nb::kOutputs; ++o) { String128 name; title(name, "Out %d", o); addAudioOutput(name, SpeakerArr::kStereo, kMain, 0); } // off until the host switches them on
-        addUnit(new Unit(STR16("Root"), kRootUnitId, kNoParentUnitId)); addUnit(new Unit(STR16("Master"), kMasterUnit, kRootUnitId));
+        addUnit(new Unit(STR16("Root"), kRootUnitId, kNoParentUnitId, kKitParam));
+        { auto* list = new ProgramList(STR16("Kit"), kKitParam, kRootUnitId); for (int p = 0; p < nb::kNumFactoryKits; ++p) { String128 name; UString(name, str16BufferSize(String128)).fromAscii(nb::kFactoryKits[nb::kitAt(p)].name); list->addProgram(name); }
+          addProgramList(list); parameters.addParameter(list->getParameter()); } addUnit(new Unit(STR16("Master"), kMasterUnit, kRootUnitId));
         for (int b = 0; b < nb::kBanks; ++b) { String128 name; title(name, "Bank %c", 'A' + b); addUnit(new Unit(name, kBankUnit + b, kRootUnitId)); }
         for (int i = 0; i < nb::kNumParams; ++i) parameters.addParameter(new DrumParam(i));
         for (int i = 0; i < nb::kOutputs * 2; ++i) outs[i] = buf[i];
@@ -85,6 +89,7 @@ public:
         if (data.inputParameterChanges) for (int32 i = 0, n = data.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = data.inputParameterChanges->getParameterData(i)) {
             int32 at; ParamValue v; const int32 c = q->getPointCount(); if (c <= 0 || q->getPoint(c - 1, at, v) != kResultOk) continue;
             if (q->getParameterId() < (ParamID)nb::kNumParams) d.set((int)q->getParameterId(), (float)v);
+            else if (q->getParameterId() == kKitParam) { const int k = kitOf(v); if (k != nb::factoryIndexOf(d.kit)) nb::switchKit(d, nb::factoryKit(k)); } // the window redraws by itself
         }
         if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid)) d.setTempo(data.processContext->tempo);
         if (auto* c = data.processContext) d.transport((c->state & ProcessContext::kPlaying) && (c->state & ProcessContext::kProjectTimeMusicValid), c->projectTimeMusic); else d.transport(false, 0); // where the song is, for the groove
@@ -115,7 +120,8 @@ public:
         for (int32 i = 0; i < count; ++i) { // render up to each note, so hits start on the exact sample
             Event e; if (data.inputEvents->getEvent(i, e) != kResultOk) continue;
             until(e.sampleOffset);
-            if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) d.tapNote(e.noteOn.pitch, e.noteOn.velocity); // played at the start of the next render call. Hits are one-shots: note-offs do nothing
+            if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) d.tapNote(e.noteOn.pitch, e.noteOn.velocity); // played at the start of the next render call
+            else if (e.type == Event::kNoteOffEvent || e.type == Event::kNoteOnEvent) d.releaseNote(e.type == Event::kNoteOffEvent ? e.noteOff.pitch : e.noteOn.pitch); // let go: a long sound fades out sooner
         }
         until(total);
         for (int o = 0; o < data.numOutputs; ++o) { const int32 c = data.outputs[o].numChannels; data.outputs[o].silenceFlags = o < nb::kOutputs && loud[o] ? 0 : c >= 64 ? ~0ull : (1ull << c) - 1; }
@@ -133,6 +139,10 @@ public:
         sync();
         if (componentHandler) componentHandler->restartComponent(kParamValuesChanged);
         return kResultOk;
+    }
+    tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override { // the host picked a kit (program) on the controller side
+        if (id == kKitParam) { const int k = kitOf(v); bool other; { std::lock_guard<std::mutex> g(d.edit); other = k != nb::factoryIndexOf(d.kit); } if (other) { nb::switchKit(d, nb::factoryKit(k)); kitChanged(); } }
+        return SingleComponentEffect::setParamNormalized(id, v);
     }
     IPlugView* PLUGIN_API createView(FIDString name) override;
 
@@ -153,7 +163,11 @@ private:
     using Lock = std::lock_guard<std::recursive_mutex>;
     static constexpr int kChunk = 512;
     static void title(String128 name, const char* format, int n) { char t[32]; std::snprintf(t, sizeof t, format, n); UString(name, str16BufferSize(String128)).fromAscii(t); }
-    void sync() { for (int i = 0; i < nb::kNumParams; ++i) setParamNormalized(i, d.get(i)); } // the host's copy of every value
+    void sync() { // the host's copy of every value, and which kit is in
+        for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(i, d.get(i));
+        const int f = nb::factoryIndexOf(d.kit); if (f >= 0) SingleComponentEffect::setParamNormalized(kKitParam, nb::placeOfKit(f) / double(nb::kNumFactoryKits - 1));
+    }
+    static int kitOf(ParamValue v) { return nb::kitAt(std::clamp((int)std::lround(v * (nb::kNumFactoryKits - 1)), 0, nb::kNumFactoryKits - 1)); }
 
     std::recursive_mutex m; nb::Drums d; double rate = 44100; bool active[nb::kOutputs] = {true};
     float buf[nb::kOutputs * 2][kChunk]; float* outs[nb::kOutputs * 2];
@@ -190,5 +204,5 @@ bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own me
 }
 
 BEGIN_FACTORY_DEF("NiilBongo", "", "")
-    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "NiilBongo", 0, PlugType::kInstrumentDrum, "1.0.0", kVstVersionString, Plugin::make)
+    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "NiilBongo", 0, PlugType::kInstrumentDrum, "1.0.1", kVstVersionString, Plugin::make)
 END_FACTORY

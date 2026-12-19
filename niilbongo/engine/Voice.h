@@ -133,12 +133,12 @@ private:
 
 class Voice {
 public:
-    int pad = -1, layer = 0, note = -1; bool on = false; uint64_t born = 0; float loud = 0; // loud: recent peak, for stealing
+    int pad = -1, layer = 0, note = -1; bool on = false, held = false; uint64_t born = 0; float loud = 0; // loud: recent peak, for stealing; held: its note is down
     void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); }
 
     // s: the layer with the pad's tune and decay already applied
     void start(const Sound& s, float velocity, int padIndex, int layerIndex, uint32_t seed, uint64_t when) {
-        p = s; pad = padIndex; layer = layerIndex; on = true; born = when; t = 0; fade = 1; fading = 0; quiet = 0; peak = 0; loud = 1;
+        p = s; pad = padIndex; layer = layerIndex; on = true; born = when; t = 0; fade = 1; fading = 0; quiet = 0; peak = 0; loud = 1; rel = 1; relK = 1; gate = 0; held = false;
         rng.s = seed * 2654435761u + 12345u; if (!rng.s) rng.s = 1;
         model = std::clamp((int)std::lround(p.model), 0, kNumModels - 1);
         // round robin: each hit a little different
@@ -164,12 +164,22 @@ public:
         if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng); // pads tuned alike are the same cymbal
         retune = 0;
     }
+    // 1.0.1 (Eetu: simpler and punchier, but long sounds play out when the note is held): a hit that comes with a note
+    // rings as long as the note is held; when it is let go, a long sound fades out faster than it would have alone.
+    // gate: samples until the hit lets go by itself (a groove's hits), 0: when release() comes, or never (a tap on a pad).
+    void hold(int samples) { gate = samples; }
+    void release() {
+        if (!on || relK < 1 || p.attack > .1f) return; // risers and swells play out whole
+        const float sec = std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
+        relK = std::exp(-6.9f / (sec * sr));
+    }
     void leave(float seconds) { if (on && fading == 0) fading = 1 / (seconds * sr); } bool leaving() const { return fading > 0; }
     void choke() { if (on && fading == 0) fading = 1 / (.004f * sr); } // a choke group or a new hit on a cutting pad: out in 4 ms
 
     // Adds n samples to out. Returns false when the voice has ended.
     bool render(float* out, int n) {
         if (!on) return false;
+        if (gate > 0 && (gate -= n) <= 0) release();
         const float dt = 1 / sr;
         const float curve = std::exp2((p.spread - .5f) * 3);
         const float ampK = std::exp(-6.9f * dt / std::max(p.decay, .005f)), noiseK = std::exp(-6.9f * dt / std::max(p.noiseDecay, .003f));
@@ -211,6 +221,7 @@ public:
             if (p.drive > 0) { const float g = 1 + p.drive * p.drive * 14; x = std::tanh(g * x) / std::tanh(g) * (1 + .5f * p.drive); }
             x *= gain * (model <= Pair ? att : 1.f);
             if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } x *= fade; }
+            if (relK < 1) { x *= rel; rel *= relK; if (rel < 1e-4f) { on = false; return false; } }
             out[i] += x;
             if (time >= p.attack) { env *= ampK; nenv *= noiseK; } // the fade starts once the attack is over
             const float a = std::fabs(x); if (a > peak) peak = a;
@@ -221,6 +232,7 @@ public:
         return on;
     }
 
+    float rel = 1, relK = 1; int gate = 0; // the note's release (see release())
 private:
     struct Mode { float a1 = 0, a2 = 0, y1 = 0, y2 = 0, in = 0, ratio = 1, r = 0, w = 0, norm = 1; };
     static float runMode(Mode& m, float x) { const float y = m.a1 * m.y1 - m.a2 * m.y2 + x; m.y2 = m.y1; m.y1 = y; return y; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NiilBongo's factory kits: 12 genre drum kits and 8 percussion kits, all synthesized.
+"""NiilBongo's factory kits: 12 genre drum kits, 8 percussion kits and (1.0.1) 3 acoustic kits, all synthesized.
 
 Writes niilbongo/engine/FactoryKits.h. Pad levels come from niilbongo/tools/levels.txt, which the bench
 niilbongo/tools/level.cpp writes by measuring every pad (run it after changing a sound, then run this again):
@@ -68,9 +68,10 @@ def hatAcoustic(decay=.07, tone=.85, tune=3600, **k):
               noiseDecay=min(.2, .02 + decay * .4), velTone=.6, vary=.4).o(k)]
 def hatReal(decay=.06, tune=360, tone=.85, **k): return hatAcoustic(decay, min(1, tone), tune * 10, **k) # for the kits whose hats were recordings of real ones
 def cymbal(decay=1.6, tune=360, tone=.8, **k):
-    return [S("cymbal", tune=tune, decay=decay * 2.1, pitch=0, tone=.72 + (tone - .8) * .5, chr=.75, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)]
-def ride(decay=1.8, tone=.85, **k):
-    return [S("cymbal", tune=500, decay=decay * 2.6, pitch=0, tone=.62 + (tone - .85) * .8, chr=.25, spread=.45, snap=.6, noise=.1, noiseMode=HIGH, noiseDecay=.02, velTone=.5, vary=.25).o(k)]
+    # 1.0.1 (Eetu: lighter, airier, no midrange drone): a smaller cymbal (tune x2.7), brighter, more wash
+    return [S("cymbal", tune=min(1400, tune * 2.7), decay=decay * 2.1, pitch=0, tone=.85 + (tone - .8) * .5, chr=.85, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)]
+def ride(decay=1.8, tone=.85, **k): # 1.0.1: a smaller ride (tune 500 to 950) a little brighter, as Eetu found it too low
+    return [S("cymbal", tune=950, decay=decay * 1.5, pitch=0, tone=.72 + (tone - .85) * .8, chr=.25, spread=.45, snap=.6, noise=.1, noiseMode=HIGH, noiseDecay=.02, velTone=.5, vary=.25).o(k)]
 def rideBell(**k): return [S("bell", tune=820, decay=1.6, pitch=0, chr=.95, spread=.2, snap=.5, tone=.85).o(k),
                            S("cymbal", tune=500, decay=3.5, pitch=0, tone=.6, chr=.2, spread=.3, snap=.4, level=.3)]
 def tom(tune=110, decay=.45, **k): return [S("membrane", tune=tune, decay=decay * 1.2, pitch=5, pitchTime=.05, chr=.5, spread=.25, snap=.5, tone=.55, noise=.08, noiseMode=LOW, noiseDecay=.05).o(k)]
@@ -337,8 +338,48 @@ percKit("Synthetic", dict(revSize=.55, revDecay=1.5, dlyTime=3, dlyFeed=.45, com
     P("Open Hat Synth", "ohat", [S("fm", tune=6000, decay=.35, chr=1, spread=.85, pitch=0, snap=.3, noise=.3, noiseMode=HIGH, noiseDecay=.3)], choke=HATS), P("Wobble Hit", "fx", [S("fm", tune=70, decay=.8, chr=.8, spread=.03, pitch=12, pitchTime=.2, snap=.2, drive=.5)]),
     P("Downlifter", "fx", [S(tune=900, decay=2, pitch=40, pitchTime=.7, snap=0, chr=.3)], reverb=.4)])
 
+# ---------------------------------------------------------------- acoustic kits (1.0.1)
+# Eetu: three acoustic-style drum kits with their own grooves. Added after the percussion kits so that no kit or
+# groove number moves; the kit menu still lists them with the drum kits.
+def brush(decay=.16, attack=.004, **k): # a brush on the snare: the wires and a soft head, no stick crack
+    return [S("membrane", tune=220, decay=.1, chr=.4, snap=.15, body=.45, noise=.9, noiseMode=BAND, tone=.48, noiseDecay=decay, attack=attack, noiseRes=.05, vary=.5).o(k)]
+def vibraslap(**k): return [S("metal", tune=1900, decay=.9, pitch=0, tone=.6, chr=.6, spread=.9, snap=.3, noise=.5, noiseMode=BAND, noiseRes=.5, noiseDecay=.8, vary=1).o(k)]
+
+# 21 GM Acoustic: a plain studio kit, and bank B carries on with the General MIDI drum map (Chinese cymbal to agogo)
+drumKit("GM Acoustic", dict(comp=.25, compPunch=.5, glue=.25, tape=.1, revSize=.45, revDecay=1.2, revTone=.55),
+        kickAcoustic(57, .34), snareAcoustic(195, .22, .26), clap(.55, .3), snareAcoustic(222, .18, .22, chr=.5),
+        toms(tom, 82, decay=.65), hatAcoustic(.065), hatAcoustic(.03), hatAcoustic(.42), cymbal(2, 340), ride(2), stick(),
+        [P("Chinese Cymbal", "cym", cymbal(1.4, 280, chr=.9, tone=.7)), P("Ride Bell", "cym", rideBell()), P("Tambourine", "hat", tambourine(.22)), P("Splash", "cym", cymbal(.8, 480)),
+         P("Cowbell", "perc", cowbellReal(480)), P("Crash 2", "cym", cymbal(2.4, 300)), P("Vibraslap", "perc", vibraslap()), P("Ride 2", "cym", ride(2.3, tone=.8)),
+         P("Hi Bongo", "perc", bongo(480)), P("Low Bongo", "perc", bongo(360)), P("Mute Hi Conga", "perc", conga(330, decay=.1, spread=.6)), P("Open Hi Conga", "perc", conga(330)),
+         P("Low Conga", "perc", conga(240)), P("Hi Timbale", "perc", timbale(560)), P("Low Timbale", "perc", timbale(400)), P("High Agogo", "perc", agogo(1000))])
+
+# 22 Jazz: a small bop kit tuned high, a singing snare, brushes, and the ride carrying the time
+JT = toms(tom, 108, decay=.6, chr=.7, snap=.35, tone=.5)
+kit("Jazz", 0, dict(comp=.1, compPunch=.4, glue=.2, tape=.15, revSize=.5, revDecay=1.3, revTone=.5), [
+    P("Kick", "kick", kickAcoustic(66, .4, snap=.4, tone=.4)), P("Cross Stick", "perc", stick(tune=1000, tone=.6)), P("Snare", "snare", snareAcoustic(235, .3, .2, chr=.85)),
+    P("Brush Slap", "snare", brush()), P("Brush Swish", "snare", brush(.45, .18, snap=0, body=.2, vary=.7)), P("Low Tom 2", "tom", JT[0]),
+    P("Closed Hat", "hat", hatAcoustic(.06, tone=.72), choke=HATS), P("Low Tom", "tom", JT[1]), P("Foot Hat", "hat", hatAcoustic(.03, tone=.65), choke=HATS), P("Mid Tom 2", "tom", JT[2]),
+    P("Open Hat", "ohat", hatAcoustic(.35, tone=.72), choke=HATS), P("Mid Tom", "tom", JT[3]), P("Hi Tom 2", "tom", JT[4]), P("Crash", "cym", cymbal(2.2, 320, tone=.75)), P("Hi Tom", "tom", JT[5]),
+    P("Ride", "cym", ride(2.4, tone=.8), level=2)], [
+    P("Ride Sizzle", "cym", ride(3, tone=.85, noise=.3, noiseDecay=.5)), P("Ride Bell", "cym", rideBell()), P("Brush Tap", "snare", brush(.08, snap=.3)), P("Brush Swirl", "snare", brush(.8, .3, snap=0, body=.1, vary=.9)),
+    P("Snare Ghost", "snare", snareAcoustic(235, .2, .15, snap=.2), level=-10), P("Rim Shot", "perc", rim(1250, decay=.09)), P("Splash", "cym", cymbal(.7, 500, tone=.8)), P("Crash Dark", "cym", cymbal(2.6, 290, tone=.65)),
+    P("Kick Feather", "kick", kickAcoustic(66, .3, snap=.2, tone=.3), level=-8), P("Mallet Tom", "tom", tom(95, .9, snap=.1, tone=.3)), P("Hat Half Open", "ohat", hatAcoustic(.16, tone=.7), choke=HATS),
+    P("Finger Snap", "clap", snap(tone=.6)), P("Shaker", "hat", shaker(.08, .75)), P("Cowbell", "perc", cowbellReal(520, tone=.7))])
+
+# 23 Metal: a tight clicky kick for double bass, a cracking snare, big toms, chinas and stacks
+drumKit("Metal", dict(comp=.45, compPunch=.7, glue=.35, tape=.2, revSize=.45, revDecay=1.2, revTone=.5),
+        kickAcoustic(62, .24, snap=.95, tone=.7) + [S("bar", tune=3000, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.35, pitch=0)],
+        snareAcoustic(205, .24, .22, snap=.9, drive=.25), clap(.55, .3), snareAcoustic(228, .2, .2, snap=.95, chr=.6),
+        toms(tom, 72, decay=.9, snap=.75, tone=.6), hatAcoustic(.06, tone=.8), hatAcoustic(.03), hatAcoustic(.4, tone=.8), cymbal(2, 330), ride(2), stick(),
+        [P("Kick 2", "kick", kickAcoustic(61, .24, snap=.92, tone=.68, vary=.3) + [S("bar", tune=2900, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.33, pitch=0)]),
+         P("Kick Tight", "kick", kickPunch(60, .18, snap=.9)), P("China", "cym", cymbal(1.5, 270, chr=.9, tone=.75)), P("Crash 2", "cym", cymbal(2.4, 300)), P("Splash", "cym", cymbal(.7, 500)),
+         P("Stack", "cym", cymbal(.35, 300, chr=.9, tone=.7)), P("Crash Choked", "cym", cymbal(.25, 330)), P("Ride Bell", "cym", rideBell()), P("Snare Ghost", "snare", snareAcoustic(205, .15, .15, snap=.2), level=-10),
+         P("Snare Crack", "snare", snareAcoustic(215, .22, .2, snap=1, drive=.45)), P("Floor Tom", "tom", tom(60, 1.1, snap=.75, tone=.6)), P("Floor Tom Lo", "tom", tom(52, 1.2, snap=.75, tone=.6)),
+         P("Hat Half Open", "ohat", hatAcoustic(.16, tone=.8), choke=HATS), P("Cowbell", "perc", cowbellReal(470)), P("Tambourine", "hat", tambourine(.2))])
+
 # ---------------------------------------------------------------- writing
-ROLE_TARGET = {"kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -18.5, "ohat": -18, "cym": -19, "perc": -12, "fx": -13}
+ROLE_TARGET = {"riser": -24, "ride": -24, "kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -18.5, "ohat": -18, "cym": -19, "perc": -12, "fx": -13}
 
 def num(v):
     s = ("%.4f" % v).rstrip("0").rstrip(".")
@@ -351,6 +392,22 @@ def encode(fields, defaults, values):
     unknown = set(values) - set(fields)
     assert not unknown, unknown
     return " ".join(out)
+
+# 1.0.1 (Eetu): risers and swells must not play in grooves, and any groove plays on any kit. So every kit keeps
+# its effect pads in the last two slots (B15, B16), which grooves.py never uses; and risers and rides are quieter.
+def swap(kit, a, b):
+    pads = next(k[3] for k in KITS if k[0] == kit)
+    pads += [None] * (32 - len(pads)); pads[a], pads[b] = pads[b], pads[a]
+for kit, a, b in [("House", 29, 31), ("Techno", 29, 30), ("Trance", 21, 31), ("Trance", 30, 21), ("Trap", 28, 30), ("Trap", 29, 31),
+                  ("Lo-fi Chill", 30, 29), ("Synthetic", 12, 31)]:
+    swap(kit, a, b)
+for _, _, _, pads in KITS:
+    for i, pad in enumerate(pads):
+        if pad and re.search("Riser|Sweep|Swell", pad[0]): pads[i] = (pad[0], "riser") + pad[2:]
+        elif pad and pad[0].startswith("Ride") and "Bell" not in pad[0]: pads[i] = (pad[0], "ride") + pad[2:]
+for _, _, _, pads in KITS:
+    for i, pad in enumerate(pads):
+        assert not (pad and (pad[1] == "riser" or "Reverse" in pad[0])) or i >= 30, (pad[0], i)
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))

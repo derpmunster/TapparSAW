@@ -111,6 +111,12 @@ int main() {
         Flair all; all.on = 1; Pattern x = with(all), y = with(all); bool eq = x.count == y.count; for (int i = 0; i < x.count && eq; ++i) eq &= x.hit[i].at == y.hit[i].at && x.hit[i].pad == y.hit[i].pad;
         Flair roll = all; roll.seed = 77; Pattern z = with(roll); bool diff = z.count != x.count; for (int i = 0; i < std::min(x.count, z.count) && !diff; ++i) diff |= x.hit[i].at != z.hit[i].at || x.hit[i].pad != z.hit[i].pad;
         check(eq && diff, "the same roll gives the same groove, a new roll another");
+        { bool kept = true; for (uint32_t sd = 1; sd <= 40; ++sd) { Flair w; w.on = 1; w.seed = sd; w.part[FFill].every = 0; w.part[FVary] = {1, 16, 0, 1.f}; w.part[FHits] = {1, 16, 0, 1.f}; w.part[FPause] = {2, 8, 1, .5f}; Pattern q = with(w);
+              for (int i = 0; i < plain.count; ++i) if (plain.hit[i].pad == 0) { bool found = false, other = false; for (int j = 0; j < q.count; ++j) if (q.hit[j].step == plain.hit[i].step) { if (q.hit[j].pad == 0) found = q.hit[j].vel == plain.hit[i].vel; } kept &= found && !other; } }
+          check(kept, "variations, hits and part pauses never take a kick away or soften it"); }
+        { Pattern dr; readGroove(6 * 16 + 3, dr, 1, kAsWritten, 0.f); int n = 0, half = 0; float last = -1; bool grows = true; /* 1.0.7: Trap Drill ends on a snare roll in thirty-second notes */
+          for (int i = 0; i < dr.count; ++i) if (dr.hit[i].pad == 2 && dr.hit[i].at >= 28) { ++n; if (dr.hit[i].at - std::floor(dr.hit[i].at) == .5f) ++half; if (last >= 0) grows &= dr.hit[i].at - last == .5f; last = dr.hit[i].at; }
+          check(n == 8 && half == 4 && grows && dr.steps == 32, "a roll row plays two thirty-second notes a step"); }
         bool sane = true; for (int i = 0; i < kNumFactoryGrooves; i += 7) { Flair w; w.on = 1; w.seed = i; w.part[FPause].every = 2; w.part[FHits].amount = 1; w.part[FFill].amount = 1; Kit kit = factoryKit(kFactoryGrooves[i].kit); uint64_t mask = 0; for (int q = 0; q < 64; ++q) if (!kit.pad[q].empty()) mask |= 1ull << q;
             for (int sp = 0; sp < 3; ++sp) { Pattern p; readGroove(kFactoryGrooves[i].number, p, sp, kAsWritten, kAsWritten, &w, mask); sane &= p.count > 0 && p.count <= kMaxHits && p.steps % 8 == 0; for (int h = 0; h < p.count; ++h) sane &= (mask >> p.hit[h].pad & 1) && p.hit[h].at >= 0 && p.hit[h].at < p.steps && p.hit[h].vel > 0 && (h == 0 || p.hit[h].at >= p.hit[h - 1].at); } }
         check(sane, "with every part at full, every groove still plays only pads its kit has, in order and inside its bars");

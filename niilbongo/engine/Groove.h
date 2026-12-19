@@ -49,10 +49,10 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
             const int w0 = b * 16 + (q.pos == 0 ? 0 : q.pos == 1 ? (16 - len) / 2 : 16 - len), w1 = w0 + len; const float a = q.amount;
             auto in = [&](const GrooveHit& h) { return stepOf(h) >= w0 && stepOf(h) < w1; };
             if (part == FVary) { const size_t n = v.size();
-                for (size_t i = 0; i < n; ++i) { if (!in(v[i]) || (v[i].pad == 0 && v[i].step % 16 == 0)) continue; const float r = rnd(), k = rnd();
+                for (size_t i = 0; i < n; ++i) { if (!in(v[i]) || (v[i].pad == 0 && (drums || v[i].step % 16 == 0)) || (drums && (v[i].pad == 2 || v[i].pad == 3) && v[i].step % 8 == 4)) continue; /* 1.0.7 (Eetu: a side stick where the kick should be): the kick and the backbeat are the groove, a variation leaves them alone */ const float r = rnd(), k = rnd();
                     if (r < a * .45f) { if (k < .4f) v[i].vel = 0; /* dropped */ else if (k < .8f) { const int to = stepOf(v[i]) + (k < .6f ? 1 : -1); if (to >= w0 && to < w1) { v[i].at += to - stepOf(v[i]); v[i].step = (uint8_t)to; } } else v[i].vel = v[i].vel > .7f ? .45f : 1.f; }
                     else if (r > 1 - a * .2f && stepOf(v[i]) + 1 < w1) put(stepOf(v[i]) + 1, v[i].pad, .4f); } }
-            else if (part == FHits) { if (!extra.empty()) for (int s = w0; s < w1; ++s) { const float r = rnd(), k = rnd(), l = rnd(); if (r < a * .35f) put(s, extra[std::min(extra.size() - 1, (size_t)(k * extra.size()))], .3f + .25f * l); } }
+            else if (part == FHits) { if (!extra.empty()) for (int s = w0; s < w1; ++s) { const float r = rnd(), k = rnd(), l = rnd(); if (r < a * .35f) { bool kick = false; for (auto& h : v) kick |= drums && h.pad == 0 && stepOf(h) == s; if (!kick) put(s, extra[std::min(extra.size() - 1, (size_t)(k * extra.size()))], .3f + .25f * l); } } } /* never on top of a kick */
             else if (part == FFill) {
                 bool first = true; for (auto& h : v) if (in(h)) { const float r = rnd(); if (h.pad == 0 ? (a > .8f && !first) : r < .4f + .6f * a) h.vel = 0; if (h.pad == 0) first = false; }
                 const int stride = a < .34f && len >= 4 ? 2 : 1; int at = 0;
@@ -60,7 +60,7 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
                     if (drums) at = std::min((int)run.size() - 1, (int)(t * run.size() + (a > .5f ? k * 1.2f - .2f : 0))); else at = std::clamp(at + (k < .35f ? -1 : k < .7f ? 0 : 1), 0, (int)run.size() - 1);
                     put(s, run[std::max(0, at)], s + stride >= w1 ? 1.f : .55f + .4f * t); }
                 if (drums && q.pos == 2 && a >= .5f) { const int next = w1 % total; if (mask >> 13 & 1) put(next, 13, .9f); if (mask & 1) put(next, 0, 1.f); } } // out of a big fill: crash and kick on the one
-            else for (auto& h : v) if (in(h)) { const float r = rnd(); if (a >= 1 || r > (1 - a) * .5f) h.vel = 0; }
+            else for (auto& h : v) if (in(h)) { const float r = rnd(); if (a >= 1 || (drums ? h.pad != 0 : r > (1 - a) * .5f)) h.vel = 0; } /* 1.0.7: below 100 % a drum groove's pause keeps the kick going and drops the rest */
             v.erase(std::remove_if(v.begin(), v.end(), [](const GrooveHit& h) { return h.vel <= 0; }), v.end());
         } }
     std::sort(v.begin(), v.end(), [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });
@@ -74,10 +74,12 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
     FactoryGroove g = kFactoryGrooves[at]; if (swingAs != kAsWritten) g.swing = std::clamp(swingAs, 0.f, .45f); if (feelAs != kAsWritten) g.feel = std::clamp(feelAs, 0.f, 1.6f);
     p.number = g.number; p.kit = g.kit; p.steps = g.steps; p.bpm = g.bpm; p.swing = g.swing; p.feel = g.feel; std::snprintf(p.name, sizeof p.name, "%s", g.name);
     for (const char* s = g.hits; *s;) {
-        char* e; const int pad = (int)std::strtol(s, &e, 10); if (*e != ':') break; s = e + 1;
+        char* e; int pad = (int)std::strtol(s, &e, 10); if (*e != ':') break; s = e + 1;
+        const bool roll = pad >= 100; pad %= 100; /* 1.0.7: a row numbered pad + 100 is a roll, two thirty-second notes a step */
         for (int i = 0; *s && *s != ';'; ++s, ++i) {
             const float v = *s == 'X' ? 1.f : *s == 'x' ? .8f : *s == 'o' ? .6f : *s == '.' ? .35f : 0.f;
-            if (v > 0 && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {i + (i & 1 ? g.swing : 0.f), (uint8_t)pad, (uint8_t)i, v};
+            if (v > 0 && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {roll ? (float)i : i + (i & 1 ? g.swing : 0.f), (uint8_t)pad, (uint8_t)i, v};
+            if (v > 0 && roll && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {i + .5f, (uint8_t)pad, (uint8_t)i, v * .88f};
         }
         if (*s == ';') ++s;
     }

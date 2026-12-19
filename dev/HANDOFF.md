@@ -99,6 +99,15 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
 - Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h); `small` is a macro in MSVC's Windows headers.
 - Not checked by ear (levels and tone are set by measurement against CC0 recordings that are not shipped), and song sync was only run in the stand-in host, not in real FL Studio.
 
+### NiilBongo 1.0.7 (2026-12-19): listening fixes
+Eetu went through the kits by ear (about 45 notes in half an hour). All of them are marked `1.0.7` in `tools/kits.py` and `tools/grooves.py`.
+- **Levels:** `kits.py` has `TRIM` (kit, pad: dB on top of the role's level), `NAME_TRIM` (by pad name, every kit) and `trimOf()`, which also turns down every high ringing bell/bar/plate/fm sound (tune 1200 Hz up, decay .3 s up) that has no trim of its own: the loudness bench hears those as quieter than he does. `python3 niilbongo/tools/kits.py -v` lists the automatic ones.
+- **Rides:** `ride()` raises every ride (`up=1.2`) and adds an `air()` layer; Jungle sets its own.
+- **Roll rows:** in `grooves.py` a row keyed `ROLL(pad)` (pad + 100) plays two thirty-second notes a step; `readGroove` decodes it (`pad >= 100`). Used for the trap and drill snare rolls and the orchestral snare rolls.
+- **Flair:** variations, hits and part pauses leave drum kicks and the backbeat alone (`applyFlair`).
+- Orchestral: 25 pads now (Castanets Flair is a stack of clicks with growing attack times: a rattle, not separate hits; a real one would need a per-layer start delay in the engine). 3,710 grooves. AGGRO trim table re-measured.
+- Open: Eetu's "notes are still on C0 in FL" (could not reproduce, asked where he sees it).
+
 ### NiilBongo 1.0.6 (2026-12-19): speed
 - Engine: `FlushDenormals` in `Drums::render` (fading tails made some kits 3 times slower, worst while idle); the reverb rests once its input and tail are below -120 dB for a quarter second (`verbQuiet`), and the whole master chain rests after half a second of silence with no pad alive (`asleep`). Bench (scratch, 23 kits, own groove, 44.1 kHz): mean 1.79% of a core to 1.25%, idle about 0.6% (up to 3.4%) to about zero.
 - Window: the wall, rink and band are drawn once into a Bitmap (`back`, Windows only; rebuilt on look or size change) and copied back under each change; `tidyDamage()` merges many small changes into one box or a whole redraw; a change inside the page fills only its own patch; tabs hurt only the page; a clicked pad lights at once; `knob()` updates `seenValue` so the timer does not draw a knob twice. Under Wine: a one-box redraw 17-20 ms to about 5 ms, a 32-box redraw 108 ms to 21 ms. Real Windows is faster in absolute terms; not measured there.

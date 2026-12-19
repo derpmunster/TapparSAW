@@ -62,7 +62,9 @@ def hat(decay=.06, tune=320, tone=.75, **k):
 # The cymbal model, set by measuring real cymbals (dev/measure.py). decay here is the time to silence; callers give the
 # short figures the older recipes took, so the kits read as before.
 def hatAcoustic(decay=.07, tone=.85, tune=3600, **k):
-    return [S("cymbal", tune=tune, decay=decay * 3.2, pitch=0, tone=min(1, 1 - (.85 - tone) * 1.1), chr=min(.5, .1 + decay), spread=.9, snap=.2, noise=.4 if decay < .1 else .3, noiseMode=HIGH,
+    # Eetu found the open hats harsh (2026-12-19): darker body (tone .6 at the default, was 1), a lower body and
+    # less wash, so the energy sits around 5-6 kHz instead of 8-9 kHz with a hiss above 10 kHz.
+    return [S("cymbal", tune=tune * .83, decay=decay * 3.2, pitch=0, tone=max(.3, min(.8, .6 - (.85 - tone) * .8)), chr=min(.3, .05 + decay * .4), spread=.9, snap=.2, noise=.25 if decay < .1 else .1, noiseMode=HIGH,
               noiseDecay=min(.2, .02 + decay * .4), velTone=.6, vary=.4).o(k)]
 def hatReal(decay=.06, tune=360, tone=.85, **k): return hatAcoustic(decay, min(1, tone), tune * 10, **k) # for the kits whose hats were recordings of real ones
 def cymbal(decay=1.6, tune=360, tone=.8, **k):

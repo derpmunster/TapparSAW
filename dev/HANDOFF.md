@@ -98,3 +98,10 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
 - Guide: https://claude.ai/artifact/QUoyrFLQDM8yE4xniiVEw3 , exported to `docs/NiilBongo Users Guide.pdf`.
 - Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h); `small` is a macro in MSVC's Windows headers.
 - Not checked by ear (levels and tone are set by measurement against CC0 recordings that are not shipped), and song sync was only run in the stand-in host, not in real FL Studio.
+
+### NiilBongo 1.0.1 (2026-12-19, commit 21ce684)
+- 23 kits: GM Acoustic (20), Jazz (21), Metal (22) appended so no kit or groove number moves; `engine/KitSwitch.h` gives the menu order (drum kits, then percussion) for the arrows, FL presets (FHD_SetNumPresets, FPN_Preset, FPD_SetPreset), MIDI program change (FL MIDIIn, app) and the VST3 program list (ParamID kNumParams + 1).
+- AGGRO: `Kit::aggro` (.5 = as made), host parameter 400 (`kAggroParam`), saved in the project state as an "AGR1" tail after "GRV1", not in kit files. `Drums::aggroSound` + master section in `Drums::block`.
+- Held notes: `Voice::release()` fades a long sound sooner when its note ends; FL voices now live until FL's Voice_Release; grooves hold `GrooveHit::len` sixteenths.
+- Grooves: families (4096 + groove * 8 + place), `feel` per groove (grooves.py `KIT_FEEL`), triplet swing = swing -1/3. 712 grooves.
+- Window: QUICK tab (OfEvery moves every layer; OfAggro the big knob), tabs 84 px wide.

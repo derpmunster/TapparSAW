@@ -196,6 +196,7 @@ public:
 
     // outs: pairs of channels, outs[0] and outs[1] the main pair. A pad whose output is missing plays on the main pair.
     void render(float* const* outs, int pairs, int n) {
+        const engine::FlushDenormals guard; /* 1.0.6: fading tails made numbers so small the processor crawled; they are zero now */
         for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c], outs[c] + n, 0.f);
         std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
         for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r;
@@ -243,14 +244,16 @@ private:
     }
     void flushLocked() {
         for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; }
-        if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); for (auto& b : late) std::fill(b, b + kLate, 0.f); // the limiter's look-ahead too: nothing of the old sound comes out after a flush
+        if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
         bool solo = false; for (auto& p : kit.pad) solo |= p.fx.solo > .5f;
         const float mellow = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO below 50
+        bool live = false;
         for (int i = 0; i < kPads; ++i) {
             PadChain& c = chain[i]; if (c.tail <= 0) continue;
+            live = true;
             std::fill(pad, pad + n, 0.f); bool any = false;
             for (auto& v : voices) if (v.on && v.pad == i) any |= v.render(pad, n);
             if (!any) c.tail -= n; else c.tail = (int)(sr * .3f);
@@ -267,12 +270,15 @@ private:
             if (f.delay > 0) for (int s = 0; s < n; ++s) { dsL[s] += pad[s] * gl * f.delay; dsR[s] += pad[s] * gr * f.delay; }
             meter[i] = std::max(pk, meter[i].load() * .97f);
         }
+        if (!live && asleep) { outMeter[0] = outMeter[1] = 0; limiting = 1; for (auto& mt : meter) if (mt.load() != 0) mt = 0; return; } /* 1.0.6: nothing rings any more: no work at all until the next hit */
         float* L = outs[0] + at; float* R = outs[1] + at; const float* m = kit.master;
         // the reverb bus: TapparSAW's reverb, fully wet
-        if (m[MRevLevel] > 0) {
+        bool feed = false; if (live) for (int s = 0; s < n && !feed; ++s) feed = std::fabs(sendL[s]) + std::fabs(sendR[s]) > 1e-7f;
+        if (m[MRevLevel] > 0 && (feed || verbQuiet < (int)(sr * .25f))) { // 1.0.6: the reverb rests once its tail has died away
             float wl[kBlock], wr[kBlock]; std::copy(sendL, sendL + n, wl); std::copy(sendR, sendR + n, wr);
             float* v = reverbPatch->v; v[engine::RvSize] = std::min(1.f, m[MRevSize] + .2f * mellow); v[engine::RvDecay] = m[MRevDecay]; v[engine::RvDamp] = .1f + .8f * (1 - m[MRevTone]); v[engine::RvAir] = .35f; v[engine::RvMix] = 1;
             verb->process(wl, wr, n, *reverbPatch, bpm);
+            { float wp = 0; for (int s = 0; s < n; ++s) wp = std::max(wp, std::fabs(wl[s]) + std::fabs(wr[s])); verbQuiet = feed || wp > 1e-6f ? 0 : verbQuiet + n; }
             for (int s = 0; s < n; ++s) { L[s] += (wl[s] - .65f * sendL[s]) * m[MRevLevel]; R[s] += (wr[s] - .65f * sendR[s]) * m[MRevLevel]; }
         }
         if (m[MDlyLevel] > 0) echo.process(dsL, dsR, L, R, n, m, bpm);
@@ -299,6 +305,7 @@ private:
           lw = (lw + n) & mask; }
         float pl = 0, pr = 0; for (int s = 0; s < n; ++s) { pl = std::max(pl, std::fabs(L[s])); pr = std::max(pr, std::fabs(R[s])); }
         outMeter[0] = std::max(pl, outMeter[0].load() * .97f); outMeter[1] = std::max(pr, outMeter[1].load() * .97f);
+        quiet = live || std::max(pl, pr) > 1e-6f ? 0 : quiet + n; asleep = quiet > (int)(sr * .5f);
     }
 
     static constexpr int kQueue = 64; std::atomic<uint32_t> queue[kQueue] = {}; std::atomic<uint32_t> w{0}; uint32_t r = 0;
@@ -306,6 +313,7 @@ private:
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
     std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain;
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; float tape[2] = {}, mlp[2] = {};
+    int verbQuiet = 0, quiet = 0; bool asleep = false;
     static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;
 };
 

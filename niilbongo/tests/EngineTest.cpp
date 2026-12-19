@@ -126,5 +126,12 @@ int main() {
         const int a = first(0, true), b = first(0, false), c = first(1, true);
         check(std::abs(a - b) <= 2 && std::abs(a - c) <= 2 && a >= 0 && a < 64, "a hit comes out at the same time on the main pair, on its own output, and with the limiter off");
     }
+    { // 1.0.6: the engine rests when nothing rings; the next hit must come out as from a fresh engine
+        auto hitAfter = [&](int silence) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(1); }
+            std::vector<float> L(256), R(256), out; float* o[2] = {L.data(), R.data()}; for (int at = 0; at < silence; at += 256) d->render(o, 1, 256);
+            d->tap(2, 1); for (int at = 0; at < sr; at += 256) { d->render(o, 1, 256); out.insert(out.end(), L.begin(), L.end()); } return out; };
+        const auto a = hitAfter(0), b = hitAfter(sr * 4); double diff = 0, sum = 0; bool finite = true; for (size_t i = 0; i < a.size(); ++i) { diff += std::fabs(a[i] - b[i]); sum += std::fabs(a[i]); finite &= std::isfinite(b[i]); }
+        check(finite && sum > 10 && diff < sum * 1e-3, "a hit after a long silence sounds as it does on a fresh engine");
+    }
     std::printf("%d failed\n", failed); return failed != 0;
 }

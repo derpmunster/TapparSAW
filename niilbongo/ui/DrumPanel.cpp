@@ -162,7 +162,8 @@ public:
         }
         if (const int p = padAt(x, y); p >= 0) {
             const Box b = padBox(p); const int index = bank * kPadsPerBank + p;
-            select(index); grabPad = index; win->capture(true);
+            if (!d.kit.pad[index].empty()) { lit[index] = 1; hurt(b); } /* 1.0.6: the pad lights the moment it is clicked, not a frame later */
+            select(index); show(); grabPad = index; win->capture(true);
             if (!d.kit.pad[index].empty()) d.tap(index, std::clamp(1.15f - (y - b.y) / b.h, .25f, 1.f)); // higher on the pad is harder, as on FPC
             return;
         }
@@ -306,11 +307,11 @@ private:
     }
     void press(int b) {
         if (b >= BBank && b < BBank + kBanks) { bank = b - BBank; sel = bank * kPadsPerBank + sel % kPadsPerBank; layer = 0; waveDirty = true; waveAt = 0; dirty(); }
-        else if (b == BFlairTab) { tab = TabFlair; layout(); dirty(); }
+        else if (b == BFlairTab) { tab = TabFlair; layout(); hurt({kPageX, kPageY, kPageW, kPageH}); hurt(hintBox); show(); }
         else if (b == BFlairOn) flairEdit([](Flair& f) { f.on = !f.on; });
         else if (b == BFlairRoll) flairEdit([](Flair& f) { f.seed = f.seed * 1664525u + 1013904223u; f.on = 1; });
         else if (b >= BFlairCell && b <= BFlairLast) flairStep(b - BFlairCell, 1);
-        else if (b == BSound || b == BPadTab || b == BMaster || b == BQuick) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : b == BMaster ? TabMaster : TabQuick; layout(); dirty(); }
+        else if (b == BSound || b == BPadTab || b == BMaster || b == BQuick) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : b == BMaster ? TabMaster : TabQuick; layout(); hurt({kPageX, kPageY, kPageW, kPageH}); hurt(hintBox); show(); } /* 1.0.6: a tab only redraws its page */
         else if (b >= BLayer && b < BLayer + kLayers) { layer = b - BLayer; dirty(); }
         else if (b == BLayerOn) { Sound& s = sound(); const bool on = s.on < .5f; if (on && pad().empty()) { s = Sound(); std::snprintf(pad().name, sizeof pad().name, "Pad %d", sel % kPadsPerBank + 1); } s.on = on ? 1.f : 0.f; changed(); }
         else if (b == BMute) { pad().fx.mute = pad().fx.mute > .5f ? 0.f : 1.f; changed(); }
@@ -446,7 +447,7 @@ private:
         { const int first = (int)d.kit.pad[0].fx.note; bool row = true; for (int i = 0; i < kPads; ++i) row &= (int)d.kit.pad[i].fx.note == std::min(127, first + i);
           MenuItem notes{0, L"Pad notes"}; notes.sub = {{3, L"From C5, where FL Studio's piano roll starts (MIDI 60)", row && first == kFirstNote}, {4, L"General MIDI drums: kick on C1 (MIDI 36)", row && first == 36}}; m.push_back(notes); }
         m.push_back({5, L"Export every pad as a WAV file"}); m.push_back(MenuItem::line());
-        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.5"}; about.grayed = true; m.push_back(about);
+        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.6"}; about.grayed = true; m.push_back(about);
         const Box& b = btn[BMenu]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 20000) { host.appPick(r); dirty(); }
         else if (r >= 100) { gScale = r / 100.f; platform::remember("Scale", r); win->resize(width(), height()); host.resized(width(), height()); dirty(); }
@@ -630,7 +631,7 @@ private:
         text(g, foot, {b.x + 6, b.y + b.h - 19, b.w - 12, 14}, 11, p.fx.mute > .5f ? skin().accent : skin().soft, StringAlignmentFar);
     }
     void knob(Graphics& g, int c) {
-        const Ctl& k = ctls[c]; if (!inDamage(k.cell)) return; const SoundField& f = field(c); const float n = toNorm(f, *value(c)); const bool hot = hover == c || grab == c;
+        const Ctl& k = ctls[c]; if (!inDamage(k.cell)) return; const SoundField& f = field(c); if ((size_t)c < seenValue.size()) seenValue[c] = *value(c); /* 1.0.6: drawn now, so the timer need not draw it again */ const float n = toNorm(f, *value(c)); const bool hot = hover == c || grab == c;
         const std::wstring label = labelOf(c); if (k.of == OfAggro) text(g, label, {k.cell.x - 6, k.cell.y, k.cell.w + 12, 22}, 17, skin().accent, StringAlignmentCenter, FontStyleBold); else if (!label.empty()) text(g, label, {k.cell.x - 6, k.cell.y + 6, k.cell.w + 12, 18}, 12.5f, hot && k.kind != Number ? skin().text : skin().soft);
         if (k.kind == Number) { // a number to drag
             plate(g, k.b, hot ? skin().track : skin().knob, hot ? skin().accent : skin().line, 5);
@@ -711,15 +712,9 @@ private:
         return L"Drag a knob up or down. Shift is finer, a double-click resets.\nCtrl+click types a value. Bank A plays the notes from " + noteName(kFirstNote) + L" up.";
 #endif
     }
-    Area paint(Graphics& g, bool fresh) {
-        if (!family) pickFont();
-        if (fresh) { all = true; damage.clear(); }
-        if (!all && damage.empty()) return {};
-        g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetPixelOffsetMode(PixelOffsetModeHalf); g.SetTextRenderingHint(TextRenderingHintAntiAlias); g.ScaleTransform(scale(), scale());
-#ifdef _WIN32
-        if (!all) { const float s = scale(); auto cell = [&](const Box& k) { const Area a = device(k); return RectF(a.x / s, a.y / s, a.w / s, a.h / s); }; Region r(cell(damage[0])); for (size_t i = 1; i < damage.size(); ++i) r.Union(cell(damage[i])); g.SetClip(&r); }
-#endif
-        const Skin& s = skin();
+    // 1.0.6: what never changes (the wall, the ice, the band with the name) is drawn once and kept; a redraw copies it back
+    // under whatever changed, instead of drawing the whole rink again for one glowing pad.
+    void backdrop(Graphics& g, const Skin& s) {
         { LinearGradientBrush wall(PointF(0, 0), PointF(0, (float)H), s.top, s.bottom); g.FillRectangle(&wall, 0.f, 0.f, (float)W, (float)H); }
         rink(g);
         // the band along the top, and the name on a sticker of its own
@@ -736,6 +731,33 @@ private:
                   g.DrawLine(&dark, x0 + 1, y0 + 2, x1 + 1, y1 + 2); g.DrawLine(&shaft, x0, y0, x1, y1); g.DrawLine(&shaft, x1, y1, x2, y2); }
               SolidBrush rubber(Color(255, 18, 20, 19)), top(Color(255, 58, 62, 64)); g.FillEllipse(&rubber, cx - 8, cy + 11, 16.f, 8.f); g.FillEllipse(&top, cx - 8, cy + 9, 16.f, 7.f); }
         }
+    }
+    void tidyDamage() { // many small changes at once cost more than one larger one
+        if (all || damage.size() < 2) return;
+        Box u = damage[0]; float sum = 0; for (const Box& k : damage) { const float x1 = std::max(u.x + u.w, k.x + k.w), y1 = std::max(u.y + u.h, k.y + k.h); u.x = std::min(u.x, k.x); u.y = std::min(u.y, k.y); u.w = x1 - u.x; u.h = y1 - u.y; sum += k.w * k.h; }
+        const float ua = u.w * u.h, whole = (float)W * H;
+        if (ua < 1.5f * sum || damage.size() > 6) { if (ua > (damage.size() > 6 ? .6f : .85f) * whole) { all = true; damage.clear(); } else damage = {u}; }
+    }
+    Area paint(Graphics& g, bool fresh) {
+        if (!family) pickFont();
+        if (fresh) { all = true; damage.clear(); }
+        if (!all && damage.empty()) return {};
+        tidyDamage(); const Skin& s = skin();
+#ifdef _WIN32
+        { const int bw = width(), bh = height();
+          if (!back || backSkin != gSkin || backW != bw || backH != bh) { back = std::make_unique<Bitmap>(bw, bh, PixelFormat32bppPARGB); backSkin = gSkin; backW = bw; backH = bh; Graphics bg(back.get());
+              bg.SetSmoothingMode(SmoothingModeAntiAlias); bg.SetPixelOffsetMode(PixelOffsetModeHalf); bg.SetTextRenderingHint(TextRenderingHintAntiAlias); bg.ScaleTransform(scale(), scale());
+              const bool was = all; all = true; backdrop(bg, s); all = was; }
+          g.SetCompositingMode(CompositingModeSourceCopy); g.SetInterpolationMode(InterpolationModeNearestNeighbor); g.SetPixelOffsetMode(PixelOffsetModeNone);
+          if (all) g.DrawImage(back.get(), Rect(0, 0, bw, bh), 0, 0, bw, bh, UnitPixel); else for (const Box& k : damage) { const Area a = device(k); if (a.w > 0 && a.h > 0) g.DrawImage(back.get(), Rect(a.x, a.y, a.w, a.h), a.x, a.y, a.w, a.h, UnitPixel); }
+          g.SetCompositingMode(CompositingModeSourceOver); }
+#endif
+        g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetPixelOffsetMode(PixelOffsetModeHalf); g.SetTextRenderingHint(TextRenderingHintAntiAlias); g.ScaleTransform(scale(), scale());
+#ifdef _WIN32
+        if (!all) { const float sc = scale(); auto cell = [&](const Box& k) { const Area a = device(k); return RectF(a.x / sc, a.y / sc, a.w / sc, a.h / sc); }; Region r(cell(damage[0])); for (size_t i = 1; i < damage.size(); ++i) r.Union(cell(damage[i])); g.SetClip(&r); }
+#else
+        backdrop(g, s);
+#endif
         button(g, BPrev, L"\x2039", false, 20); button(g, BNext, L"\x203A", false, 20); button(g, BMenu, L"\x2261", false, 22);
         for (int u = 0; u < 2; ++u) { const int id = u ? BRedo : BUndo; const Box& q = btn[id]; if (!inDamage(q)) continue; const bool can = !(u ? redo : undo).empty(); button(g, id, L""); // a curved arrow each, drawn so that no font is needed
             const float cx = q.x + q.w / 2, cy = q.y + q.h / 2 + 2, dir = u ? 1.f : -1.f; Pen arc(can ? s.text : fade(s.soft, 110), 2.2f); g.DrawArc(&arc, cx - 8, cy - 8, 16.f, 16.f, u ? 180.f : 250.f, 110.f);
@@ -771,7 +793,11 @@ private:
         }
         // the page
         const Box page{kPageX, kPageY + 34, kPageW, kPageH - 34};
-        if (inDamage(page)) plate(g, page, s.panel, s.line, 8);
+        if (all) plate(g, page, s.panel, s.line, 8);
+        else { bool edge = false; SolidBrush flat(s.panel); /* 1.0.6: a change well inside the page only needs its own patch of the page's colour */
+            for (const Box& k : damage) { if (!(page.x < k.x + k.w && k.x < page.x + page.w && page.y < k.y + k.h && k.y < page.y + page.h)) continue;
+                if (s.panel.GetA() == 255 && k.x > page.x + 12 && k.y > page.y + 12 && k.x + k.w < page.x + page.w - 12 && k.y + k.h < page.y + page.h - 12) g.FillRectangle(&flat, k.x - 2, k.y - 2, k.w + 4, k.h + 4); else edge = true; }
+            if (edge) plate(g, page, s.panel, s.line, 8); }
         button(g, BQuick, L"QUICK", tab == TabQuick, 13); button(g, BSound, L"SOUND", tab == TabSound, 13); button(g, BPadTab, L"PAD", tab == TabPad, 13); button(g, BMaster, L"MASTER", tab == TabMaster, 13); button(g, BFlairTab, L"FLAIR", tab == TabFlair, 13);
         if (inDamage(btn[BFlairTab]) && d.flair.on && tab != TabFlair) { SolidBrush dot(s.accent); g.FillEllipse(&dot, btn[BFlairTab].x + btn[BFlairTab].w - 10, btn[BFlairTab].y + 4, 6.f, 6.f); }
         if (inDamage(btn[BName])) { button(g, BName, L""); const std::wstring nm = pad().empty() ? L"Empty pad" : toWide(pad().name); text(g, std::wstring(1, L'A' + sel / kPadsPerBank) + std::to_wstring(sel % kPadsPerBank + 1) + L"   " + nm, {btn[BName].x + 10, btn[BName].y, btn[BName].w - 20, btn[BName].h}, 14, s.text, StringAlignmentNear, FontStyleBold); }
@@ -828,6 +854,9 @@ private:
     float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
     std::vector<float> wave; Pad clip; Sound layerClip;
     bool all = true; std::vector<Box> damage;
+#ifdef _WIN32
+    std::unique_ptr<Bitmap> back; int backSkin = -1, backW = 0, backH = 0;
+#endif
 };
 
 DrumPanel* DrumPanel::create(void* parent, DrumHost& host) { return new DrumPanelImpl(parent, host); }

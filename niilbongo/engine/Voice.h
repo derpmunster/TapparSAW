@@ -83,8 +83,8 @@ public:
             float power = width / (1 + std::pow(f / fc, 4.f)); if (f < tune) power *= std::pow(f / tune, 4.f);
             power *= 1 + .8f * (1 - edge) * std::exp(-std::pow(std::log2(f / (tune * 2.2f)), 2.f)); // towards the bell: the middle modes stand out
             const float amp = std::sqrt(power) * std::exp(scatter * mode.next()) * std::exp(.3f * vary * hit.next()); // some modes take the hit far better than their neighbours
-            const float small = 1000 * std::max(1.f, tune / 400); // a small cymbal keeps its highs for longer
-            float ring = std::min(1.f, std::pow(f / 700, 1.3f)) * std::pow(std::max(f, small) / small, -.45f) / (1 + std::pow(f / 16000, 4.f)); // lows and highs die first
+            const float sizeHz = 1000 * std::max(1.f, tune / 400); // a sizeHz cymbal keeps its highs for longer
+            float ring = std::min(1.f, std::pow(f / 700, 1.3f)) * std::pow(std::max(f, sizeHz) / sizeHz, -.45f) / (1 + std::pow(f / 16000, 4.f)); // lows and highs die first
             ring = std::max(.004f, decay * ring * std::exp(.35f * mode.next()));
             const float under = 1 / (1 + (f / fc0) * (f / fc0)), tau = (.012f + .03f * std::pow(f / 1000, .65f)) * (.5f + wash);
             p.amp = amp; p.dk = std::exp(-6.908f * frame / ring); p.bl = bloom * (1 - under) / (1 + (f / 6000) * (f / 6000)); p.kb = std::exp(-frame / tau);

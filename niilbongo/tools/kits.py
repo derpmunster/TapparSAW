@@ -332,17 +332,23 @@ percKit("Foley", dict(revSize=.3, revDecay=.7, comp=.2, glue=.2), [
     P("Rubber Band", "perc", [S("string", tune=110, decay=.5, chr=.1, spread=.15, pitch=5, pitchTime=.08, snap=.2)]), P("Body Slap", "clap", [S("membrane", tune=180, decay=.06, chr=.2, spread=.5, snap=.7, noise=.6, noiseMode=BAND, tone=.5, noiseDecay=.04)]),
     P("Window Tap", "perc", [S("plate", tune=900, decay=.2, chr=.6, spread=.3, pitch=0, snap=.6, tone=.75)])])
 
-percKit("Metal and Bells", dict(revSize=.7, revDecay=2.4, revTone=.6, comp=.1, glue=.15), [
-    P("Anvil", "perc", [S("plate", tune=1050, decay=1.2, chr=.92, spread=.4, pitch=0, snap=1, tone=.85)]), P("Church Bell", "perc", [S("bell", tune=196, decay=7, chr=.98, spread=.3, pitch=0, snap=.6, tone=.7)], reverb=.3),
-    P("Hand Bell", "perc", [S("bell", tune=880, decay=3, chr=.97, spread=.25, pitch=0, snap=.5, tone=.75)]), P("Cowbell", "perc", cowbellReal(459)), P("Cowbell Hi", "perc", cowbellReal(656)), P("Agogo Hi", "perc", agogo(1000)), P("Agogo Lo", "perc", agogo(740)),
-    P("Gong", "cym", [S("plate", tune=70, decay=7, pitch=1, pitchTime=.5, chr=.97, spread=.2, snap=.4, tone=.5)], reverb=.3), P("Singing Bowl", "perc", [S("bell", tune=262, decay=8, chr=1, spread=.12, pitch=0, snap=0, tone=.3, attack=.04)], reverb=.3),
-    P("Pipe Hit", "perc", [S("bar", tune=330, decay=1.6, chr=.9, spread=.35, pitch=0, snap=.85, tone=.7)]), P("Steel Pan", "perc", [S("fm", tune=523, decay=1.3, chr=.18, spread=.25, pitch=0, snap=.35, attack=.002)]),
+# 1.0.8 (Eetu: the kit "bad": wants low end, lower metal, quieter, less chromatic): big low hits to carry a groove, the metal an octave
+# or so down and inharmonic (plates and bars with wide spread, no clean bell notes in a scale), everything 3 dB under the other kits' percussion
+percKit("Metal and Bells", dict(revSize=.75, revDecay=2.2, revTone=.4, comp=.25, compPunch=.5, glue=.3, tape=.15), [
+    P("Anvil", "perc", [S("plate", tune=520, decay=.9, chr=.9, spread=.55, pitch=0, snap=1, tone=.7, vary=.4)]), P("Great Bell", "perc", [S("bell", tune=98, decay=7, chr=.98, spread=.42, pitch=0, snap=.6, tone=.55, vary=.3)], reverb=.3),
+    P("Iron Bell", "perc", [S("plate", tune=330, decay=2.2, chr=.95, spread=.5, pitch=0, snap=.6, tone=.6, vary=.4)]), P("Cowbell Lo", "perc", cowbellReal(330, tone=.7, vary=.4)), P("Cowbell", "perc", cowbellReal(459, tone=.8, vary=.4)),
+    P("Low Boom", "kick", [S("membrane", tune=40, decay=1.4, pitch=4, pitchTime=.06, chr=.2, spread=.2, snap=.45, tone=.3, noise=.2, noiseMode=LOW, noiseDecay=.4), S(tune=36, decay=.9, pitch=10, pitchTime=.04, snap=.1, chr=0, level=.7)], reverb=.2),
+    P("Metal Thud", "kick", [S("plate", tune=82, decay=.5, chr=.7, spread=.5, pitch=2, pitchTime=.05, snap=.8, tone=.45, drive=.3), S(tune=55, decay=.3, pitch=8, pitchTime=.03, snap=.2, chr=0, level=.6)]),
+    P("Gong", "cym", [S("plate", tune=55, decay=7, pitch=1, pitchTime=.5, chr=.97, spread=.3, snap=.4, tone=.45)], reverb=.3), P("Singing Bowl", "perc", [S("bell", tune=196, decay=8, chr=1, spread=.12, pitch=0, snap=0, tone=.3, attack=.04)], reverb=.3),
+    P("Pipe Hit", "perc", [S("bar", tune=165, decay=1.4, chr=.9, spread=.5, pitch=0, snap=.85, tone=.6, vary=.5, velTone=.6)]), P("Oil Drum", "perc", [S("plate", tune=110, decay=1.1, chr=.85, spread=.6, pitch=1, pitchTime=.08, snap=.8, tone=.55, drive=.2, vary=.5, velTone=.6)]),
     P("Triangle", "perc", triangle(3)), P("Triangle Muted", "hat", triangle(.12)), P("Wind Chimes", "perc", [S("bar", tune=2400, decay=2.5, chr=.98, spread=.1, pitch=0, snap=.15, noise=.2, noiseMode=HIGH, tone=.95, noiseDecay=1.2, attack=.1, vary=1)], reverb=.3),
-    P("Spring Hit", "fx", [S("string", tune=90, decay=1.4, chr=.9, spread=.05, pitch=12, pitchTime=.15, snap=.6, tone=.8)], reverb=.3), P("Brake Drum", "perc", [S("plate", tune=760, decay=.6, chr=.85, spread=.35, pitch=0, snap=.95, tone=.8)]),
-    P("Sheet Metal", "cym", [S("plate", tune=160, decay=2.5, chr=.95, spread=.45, pitch=.5, pitchTime=.3, snap=.6, tone=.6, noise=.3, noiseMode=HIGH, noiseDecay=.8)]), P("Glockenspiel", "perc", [S("bar", tune=1760, decay=1.6, chr=.95, spread=.22, pitch=0, snap=.45, tone=.8)]),
-    P("Crotale", "perc", [S("bell", tune=2349, decay=4, chr=1, spread=.15, pitch=0, snap=.4, tone=.85)]), P("Tubular Bell", "perc", [S("bell", tune=330, decay=5, chr=.97, spread=.3, pitch=0, snap=.4, tone=.7)]),
-    P("Sleigh Bells", "hat", [S("metal", tune=1500, decay=.35, pitch=0, tone=.95, chr=.8, spread=1, snap=.2, noise=.5, noiseMode=HIGH, noiseDecay=.3, attack=.02, vary=1)]), P("Bell Tree", "perc", [S("bar", tune=3000, decay=1.5, chr=.97, spread=.1, pitch=0, snap=.1, attack=.15, noise=.2, noiseMode=HIGH, tone=.95, noiseDecay=.8, vary=1)]),
-    P("Ride Bell", "cym", rideBell()), P("Chain Rattle", "hat", [S("metal", tune=1100, decay=.25, pitch=0, tone=.85, chr=.9, spread=1, snap=.4, noise=.5, noiseMode=HIGH, noiseDecay=.2, attack=.01, vary=1)])])
+    P("Spring Hit", "fx", [S("string", tune=70, decay=1.4, chr=.9, spread=.05, pitch=12, pitchTime=.15, snap=.6, tone=.7)], reverb=.3), P("Brake Drum", "perc", [S("plate", tune=380, decay=.5, chr=.85, spread=.5, pitch=0, snap=.95, tone=.7, vary=.4)]),
+    P("Sheet Metal", "cym", [S("plate", tune=95, decay=2.8, chr=.95, spread=.6, pitch=.5, pitchTime=.3, snap=.6, tone=.5, noise=.3, noiseMode=LOW, noiseDecay=1)]), P("Rail Hit", "perc", [S("bar", tune=520, decay=1.1, chr=.9, spread=.55, pitch=0, snap=.8, tone=.65, vary=.5)]),
+    P("Tank Hit", "perc", [S("plate", tune=140, decay=2, chr=.92, spread=.65, pitch=1, pitchTime=.1, snap=.9, tone=.5, drive=.3), S(tune=48, decay=.5, pitch=6, pitchTime=.04, snap=.1, chr=0, level=.5)], reverb=.3),
+    P("Tubular Bell", "perc", [S("bell", tune=196, decay=5, chr=.97, spread=.36, pitch=0, snap=.4, tone=.6)]),
+    P("Sleigh Bells", "hat", [S("metal", tune=1500, decay=.35, pitch=0, tone=.95, chr=.8, spread=1, snap=.2, noise=.5, noiseMode=HIGH, noiseDecay=.3, attack=.02, vary=1)]),
+    P("Chain Drop", "perc", [S("metal", tune=420, decay=.5, pitch=0, tone=.6, chr=.9, spread=1, snap=.6, noise=.6, noiseMode=LOW, noiseDecay=.35, vary=1)]),
+    P("Dark Bell", "perc", [S("bell", tune=147, decay=5, chr=.97, spread=.45, pitch=0, snap=.3, tone=.4, vary=.3)], reverb=.3), P("Chain Rattle", "hat", [S("metal", tune=700, decay=.25, pitch=0, tone=.75, chr=.9, spread=1, snap=.4, noise=.5, noiseMode=HIGH, noiseDecay=.2, attack=.01, vary=1)])])
 
 percKit("Synthetic", dict(revSize=.55, revDecay=1.5, dlyTime=3, dlyFeed=.45, comp=.25, glue=.25, tape=.15), [
     P("Zap Lo", "fx", zap(120)), P("Zap Mid", "fx", zap(300)), P("Zap Hi", "fx", zap(800, decay=.15)), P("Laser", "fx", zap(1500, decay=.3, pitch=36, pitchTime=.1), delay=.35),
@@ -413,14 +419,15 @@ def encode(fields, defaults, values):
 
 # 1.0.1 (Eetu): risers and swells must not play in grooves, and any groove plays on any kit. So every kit keeps
 # its effect pads in the last two slots (B15, B16), which grooves.py never uses; and risers and rides are quieter.
-TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "Cowbell 808"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2} # 1.0.7 (Eetu: too loud): decibels on top of the role's level
+TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "Cowbell 808"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7} # 1.0.7 (Eetu: too loud): decibels on top of the role's level
 NAME_TRIM = [("Agogo", -6), ("Cuica", -6), ("^Triangle$", -7), ("Chimes", -8), ("Zill", -6)] # 1.0.7 (Eetu: way too loud), in every kit that has them
 # 1.0.7: Eetu found one high ringing sound after another "way too loud" (triangle, chimes, zills, crotale, coin drop, glass clink,
 # spoon tap): the loudness bench hears a thin high ring as quieter than an ear does. So every such sound without a trim of its own gets one.
 def trimOf(kit, pname, role, layers):
     t = TRIM.get((kit, pname), 0) + sum(d for n, d in NAME_TRIM if re.search(n, pname))
+    if kit == "Metal and Bells" and role != "kick": t -= 3
     l = layers[0]
-    if not t and "Ride" not in pname and role in ("perc", "cym", "hat", "fx") and l.get("model") in (MODELS["bell"], MODELS["bar"], MODELS["plate"], MODELS["fm"]) and l.get("tune", 0) >= 1200 and l.get("decay", 0) >= .3:
+    if t in (0, -3) and kit + pname != "Metal and BellsTriangle" and "Ride" not in pname and role in ("perc", "cym", "hat", "fx") and l.get("model") in (MODELS["bell"], MODELS["bar"], MODELS["plate"], MODELS["fm"]) and l.get("tune", 0) >= 1200 and l.get("decay", 0) >= .3:
         t = -7 if l.get("tune", 0) >= 2000 else -5
         AUTO.append(kit + " " + pname)
     return t

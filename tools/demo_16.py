@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The 1.6 demo reel, a showcase: thirteen sound demos where one preset plays alone while its knobs move (cutoff, Morph,
+"""The 1.6 demo reel, a showcase: a sound reel of 34 presets, eight seconds each, one alone at a time while its knobs move (cutoff, Morph,
 envelopes, effects), and four produced songs (progressive trance, jungle, chillout, new wave) with builds, breakdowns,
 side-chain pumping, risers, fills and effect rides. Every sound is TapparSAW, the drums too (built here from Init: no samples,
 no recorded breaks), and every effect on a track is the synth's own. tools/render_16.cpp plays the song files and masters them.
@@ -63,6 +63,29 @@ class Song:
         if stems: os.makedirs('%s/%s' % (stems, name), exist_ok=True); open('%s/%s/tracks.txt' % (stems, name), 'w').write('%g\n' % s.bpm + '\n'.join('%d %s' % (i, s.names[i] if s.names[i] != 'Init' else s.sets[i].get('_', 'Init')) for i in sorted(s.names)))
         subprocess.run(['/tmp/render_16', f, '%s/%s.wav' % (OUT, name)] + (['%s/%s' % (stems, name)] if stems else []), check=True)
 
+class Short(Song):
+    """A demo written long plays here as a short one: the notes before `keep` beats stay, the ending (everything from `last` on) follows straight after,
+    and the long knob moves (8 beats or more, written for `total` beats) are squeezed into the kept part. Quick moves stay where they are, in time with their notes."""
+    def __init__(s, bpm, bars, lufs, keep, total, last): super().__init__(bpm, bars, lufs); s.keep, s.total, s.last, s.inner = keep, total, last, False
+    def place(s, b0, b1):
+        if b0 >= s.last: return b0 - s.last + s.keep, b1 - s.last + s.keep
+        if b1 - b0 >= 8: k = s.keep / s.total; return b0 * k, b1 * k
+        return (b0, b1) if b0 < s.keep else None
+    def note(s, t, beat, length, key, vel=.8):
+        if beat >= s.last: Song.note(s, t, beat - s.last + s.keep, length, key, vel)
+        elif beat < s.keep - .01: Song.note(s, t, beat, min(length, s.keep - beat + .3), key, vel)
+    def ramp(s, t, b0, b1, param, v0, v1, shape=None):
+        p = (b0, b1) if s.inner else s.place(b0, b1)
+        if p: Song.ramp(s, t, p[0], p[1], param, v0, v1, shape)
+    def lfo(s, t, b0, b1, *a, **k):
+        p = s.place(b0, b1)
+        if p: s.inner = True; Song.lfo(s, t, p[0], p[1], *a, **k); s.inner = False
+    def wob(s, t, b0, b1, *a, **k):
+        p = s.place(b0, b1)
+        if p: s.inner = True; Song.wob(s, t, p[0], p[1], *a, **k); s.inner = False
+    def bend(s, t, b0, b1, v0, v1):
+        p = s.place(b0, b1)
+        if p: Song.bend(s, t, p[0], p[1], v0, v1)
 def ch(root, kind): return [root + x for x in {'m': (0, 3, 7), 'M': (0, 4, 7), 'm7': (0, 3, 7, 10), 'M7': (0, 4, 7, 11), '7': (0, 4, 7, 10), '6': (0, 4, 7, 9), 'sus': (0, 5, 7), 'sus2': (0, 2, 7),
                                                'm9': (0, 3, 7, 10, 14), 'M9': (0, 4, 7, 11, 14), 'add9': (0, 4, 7, 14), 'madd9': (0, 3, 7, 14), '5': (0, 7, 12)}[kind]]
 def phrase(s, t, start, notes, vel=.8, gate=.9):  # notes: (key or None, beats[, velocity])
@@ -75,11 +98,33 @@ def phrase(s, t, start, notes, vel=.8, gate=.9):  # notes: (key or None, beats[,
 # ============================================================== sound demos: one preset alone, its knobs moving
 def demos():
     parts = []
-    def demo(name, bpm, bars, build, **set):
-        s = Song(bpm, bars, -15); t = s.track(name, 0, 0, **set); build(s, t); s.lines.append('width 1.2')
-        if not any(l.startswith('ramp %d ' % t) and l.split()[4] == str(P['Reso']) for l in s.lines): r0 = s.val(t, 'Reso'); s.lfo(t, 0, bars * 4, 'Reso', max(.04, r0 - .08), min(.6, r0 + .38), 12, .1)  # resonance breathes under every demo that does not draw its own
-        if name not in ('Mouth Bass', 'Halftime Wobble', 'Acid Wire') and s.val(t, 'O1Voices') > 1 and not any(l.startswith('ramp %d ' % t) and l.split()[4] == str(P['O1Detune']) for l in s.lines): v0 = s.val(t, 'O1Detune'); s.lfo(t, 0, bars * 4, 'O1Detune', max(.05, v0 * .5), min(.6, v0 * 1.7), 10, .5)
-        f = 'demo %02d - %s' % (len(parts) + 1, name); s.render(f); parts.append(f)
+    def finish(s, t, name, n):  # resonance and detune breathe under every sound that does not draw its own
+        s.lines.append('width 1.2')
+        if not any(l.startswith('ramp %d ' % t) and l.split()[4] == str(P['Reso']) for l in s.lines): r0 = s.val(t, 'Reso'); s.lfo(t, 0, n, 'Reso', max(.04, r0 - .08), min(.6, r0 + .38), max(4, n / 1.5), .1)
+        if name not in ('Mouth Bass', 'Halftime Wobble', 'Acid Wire', 'Concrete Reese') and s.val(t, 'O1Voices') > 1 and not any(l.startswith('ramp %d ' % t) and l.split()[4] == str(P['O1Detune']) for l in s.lines): v0 = s.val(t, 'O1Detune'); s.lfo(t, 0, n, 'O1Detune', max(.05, v0 * .5), min(.6, v0 * 1.7), max(4, n / 1.3), .5)
+        f = 'demo %02d - %s' % (len(parts) + 1, name); s.render(f); parts.append((f, n * 60 / s.bpm))
+    def tail(bpm, n): return int(math.ceil((n + 4.5 * bpm / 60) / 4))  # bars: the sound, then four and a half seconds for it to ring out under the next one
+    OLD = {}
+    def old(name, keep, total, last, ring):  # one of the long demos, cut short
+        bpm, build, set = OLD[name]; s = Short(bpm, tail(bpm, keep + ring), -15, keep, total, last); t = s.track(name, 0, 0, **set); build(s, t); finish(s, t, name, keep + ring)
+    def seg(name, bpm, n, ring, play, role='chord', key=60, shape='open', **set):
+        """A new short one: `play` writes the notes, the moves come from what was measured for this preset (its reacting cutoff range, whether Morph does something)."""
+        s = Song(bpm, tail(bpm, n + ring), -15); t = s.track(name, 0, 0, **set); play(s, t); x0, x1, _ = span(name, key); lo = min(max(x0, 160), 700); hi = min(max(x1 * 1.3, lo * 8), 10000)
+        if role == 'bass': hi = min(hi, 3500)
+        if role == 'lead': lo = max(lo, 450)
+        if shape == 'open': s.wob(t, 0, n * .85, 'Cutoff', lo * 1.3, hi / 1.4, 2, 1.5); s.ramp(t, n, n + ring + 2, 'Cutoff', hi / 1.4, lo * 2)
+        elif shape == 'close': s.wob(t, 0, n * .9, 'Cutoff', hi / 1.4, lo * 1.5, 2, 1.5); s.ramp(t, n, n + ring, 'Cutoff', lo * 1.5, hi / 2)
+        elif shape == 'wave': s.lfo(t, 0, n + ring, 'Cutoff', lo, hi, n / 1.5); s.ramp(t, n + ring, n + ring + 3, 'Cutoff', lo * 3, lo)
+        elif shape == 'fast': s.wob(t, 0, n, 'Cutoff', lo * 2.2, hi / 2.4, 1, 2.2, 0, 'tri'); s.ramp(t, n, n + ring + 1, 'Cutoff', hi / 2, lo)
+        elif shape == 'steps':
+            prev = None
+            for i in range(int(n)): v = lo * (hi / lo) ** STEPS[i % len(STEPS)]; s.ramp(t, i, i + .06, 'Cutoff', prev or v, v, 1); prev = v
+            s.ramp(t, n, n + ring + 1, 'Cutoff', prev, lo * 1.5)
+        if morphs(name, key): s.ramp(t, 0, .1, 'MAmount', .1, .1); s.ramp(t, .1, n * .6, 'MAmount', .1, 1, 2); s.ramp(t, 0, n, 'MStrike', .3, 1); s.lfo(t, 0, n + ring, 'MBody', .3, 1, n / 2, .25)
+        if role in ('arp', 'bass'): d0 = s.val(t, 'FDec'); s.ramp(t, 0, n, 'FDec', max(40, d0 * .5), min(1500, d0 * 2.2)); e0 = s.val(t, 'FEnv'); s.lfo(t, 0, n, 'FEnv', max(.1, e0 - .15), min(.9, e0 + .35), n / 2, .5)
+        if role in ('arp', 'lead'): v0 = s.val(t, 'DlMix'); s.ramp(t, 0, n * .7, 'DlMix', v0, v0); s.ramp(t, n * .7, n, 'DlMix', v0, min(.5, v0 + .3))
+        if role in ('pad', 'chord'): s.lfo(t, 0, n + ring, 'PhMix', s.val(t, 'PhMix'), min(.6, s.val(t, 'PhMix') + .4), n, .0)
+        finish(s, t, name, n + ring)
     AM = [(57, 'm'), (53, 'M'), (48, 'M'), (55, 'M')]
 
     def supersaw(s, t):  # a closed filter opens over a syncopated chord figure; the saws spread; the last chord rings and closes
@@ -90,7 +135,7 @@ def demos():
         [s.note(t, 32, 7, n, .9) for n in [45] + ch(57, 'madd9') + [76]]
         s.wob(t, 0, 28, 'Cutoff', 220, 6000, 4, 2.4); s.ramp(t, 0, 28, 'O1Detune', .12, .42); s.ramp(t, 0, 24, 'Reso', .3, .08); s.ramp(t, 28, 32, 'Cutoff', 6000, 12000)
         s.ramp(t, 32, 39, 'Cutoff', 12000, 300); s.ramp(t, 28, 34, 'RvMix', .18, .4)
-    demo('Arctic Supersaw', 128, 10, supersaw)
+    OLD['Arctic Supersaw'] = (128, supersaw, dict())
 
     def pluck(s, t):  # a tight dark pluck grows long and bright, then the echoes take over
         for bar in range(8):
@@ -99,7 +144,7 @@ def demos():
         s.note(t, 32, .5, 69, .9); s.note(t, 32, .5, 81, .9)
         s.wob(t, 0, 24, 'Cutoff', 280, 3600, 2, 2.4); s.ramp(t, 0, 24, 'FDec', 90, 520); s.ramp(t, 0, 24, 'ADec', 140, 900); s.ramp(t, 8, 28, 'FEnv', .3, .7); s.ramp(t, 24, 32, 'Cutoff', 3600, 900)
         s.ramp(t, 0, 4, 'DlMix', .05, .05); s.ramp(t, 16, 32, 'DlMix', .05, .45); s.ramp(t, 24, 32, 'DlFeed', .42, .65); s.ramp(t, 0, 28, 'RvMix', .12, .4)
-    demo('Sky Pluck', 134, 10, pluck)
+    OLD['Sky Pluck'] = (134, pluck, dict())
 
     def acid(s, t):  # the classic: slides and accents while cutoff, resonance, envelope and distortion climb
         A = [(45, 0, 0), (45, 0, 0), (57, 1, 0), (45, 0, 1), (48, 0, 0), (45, 1, 0), (57, 0, 1), (55, 0, 0), (45, 0, 0), (60, 1, 1), (57, 0, 0), (45, 0, 0), (52, 1, 0), (45, 0, 1), (55, 0, 0), (56, 1, 1)]
@@ -109,7 +154,7 @@ def demos():
         s.note(t, 32, 2, 45, 1)
         s.wob(t, 0, 28, 'Cutoff', 220, 4500, 4, 2.6); s.lfo(t, 0, 32, 'FEnv', .25, .7, 8); s.ramp(t, 0, 28, 'Reso', .7, .9); s.ramp(t, 8, 30, 'DistMix', .3, .85); s.ramp(t, 16, 32, 'FDec', 230, 420)
         s.ramp(t, 28, 32, 'Cutoff', 4500, 500); s.ramp(t, 32, 34, 'Cutoff', 500, 3000); s.ramp(t, 24, 32, 'DlMix', .14, .4)
-    demo('Acid Wire', 128, 9, acid)
+    OLD['Acid Wire'] = (128, acid, dict())
 
     def mouth(s, t):  # a talking drum and bass riff: Morph tone and amount make the vowels, the cutoff bites on the off beats
         riff = [(41, 0, 1.5), (41, 1.5, .5), (44, 2, 1), (39, 3, 1), (41, 4, 1), (53, 5, .5), (41, 5.5, .5), (36, 6, 1), (39, 7, 1)]
@@ -119,7 +164,7 @@ def demos():
         for i in range(32): s.ramp(t, i, i + .7, 'MShift', tones[i % 8], tones[(i + 3) % 8], 2)
         s.ramp(t, 0, 24, 'MAmount', .3, .95); s.lfo(t, 0, 16, 'Cutoff', 350, 1500, 1, .5); s.lfo(t, 16, 24, 'Cutoff', 400, 2400, .5, .5); s.lfo(t, 24, 32, 'Cutoff', 400, 3200, 1 / 3, .5)
         s.note(t, 32, 3, 41, 1); s.ramp(t, 32, 35, 'Cutoff', 3000, 200); s.ramp(t, 32, 35, 'MShift', 9, -9)
-    demo('Mouth Bass', 174, 10, mouth, L2Amt=0, SubLevel=.85)
+    OLD['Mouth Bass'] = (174, mouth, dict(L2Amt=0, SubLevel=.85))
 
     def wobble(s, t):  # one bass, the wobble drawn on the cutoff at changing speeds while Morph adds the growl
         keys = [38, 38, 41, 36, 38, 38, 43, 45]; rates = [1, .5, 1 / 3, .25, 1, .5, .25, 1 / 6]
@@ -129,14 +174,14 @@ def demos():
             if half == 2: s.lfo(t, bar * 4 + 2, bar * 4 + 4, 'Cutoff', 140, 3200, rates[bar] / 2 if bar == 3 else .125, .5)
         s.ramp(t, 0, 28, 'MAmount', .15, .9); s.ramp(t, 16, 32, 'MShift', 0, 7); s.ramp(t, 0, 32, 'DistMix', .25, .6)
         s.note(t, 32, 4, 38, 1); s.ramp(t, 32, 36, 'Cutoff', 2600, 120); s.ramp(t, 32, 36, 'MShift', 7, -12)
-    demo('Halftime Wobble', 140, 10, wobble, L2Amt=0)
+    OLD['Halftime Wobble'] = (140, wobble, dict(L2Amt=0))
 
     def dusk(s, t):  # a pad that starts as plain warm saws and turns organic: Morph fades in and speeds up, the filter breathes
         for i, (root, kind) in enumerate([(50, 'M9'), (47, 'm9'), (43, 'M9'), (45, 'sus'), (50, 'M9')]):
             [s.note(t, i * 4, 4.4, n, .7) for n in [root - 12] + ch(root, kind)[1:] + ([root + 16] if i in (2, 4) else [])]
         s.ramp(t, 0, 2, 'MAmount', 0, 0); s.ramp(t, 2, 12, 'MAmount', 0, .95, 2); s.ramp(t, 0, 16, 'MSpeed', .15, 1.2); s.ramp(t, 0, 10, 'Cutoff', 380, 2600); s.ramp(t, 10, 16, 'Cutoff', 2600, 900)
         s.ramp(t, 16, 21, 'Cutoff', 900, 4500); s.ramp(t, 16, 20, 'MShift', 0, 5, 2); s.ramp(t, 8, 16, 'MBody', .4, 1)
-    demo('Dusk', 66, 6, dusk)
+    OLD['Dusk'] = (66, dusk, dict())
 
     def vowel(s, t):  # chord stabs that speak: Morph tone jumps per stab, the filter opens through the phrase
         prog = [(50, 'm7'), (50, 'm7'), (46, 'M7'), (48, '7'), (50, 'm7'), (53, 'M7'), (46, 'M7'), (45, '7')]; tones = [-6, 4, -2, 8, 0, 6, -8, 3]; i = 0
@@ -145,7 +190,7 @@ def demos():
                 [s.note(t, bar * 4 + b, l, n, .85) for n in [root - 12] + ch(root + 12, kind)]; s.ramp(t, bar * 4 + b - .05, bar * 4 + b + l, 'MShift', tones[i % 8], tones[(i + 1) % 8], 2); i += 1
         s.wob(t, 0, 28, 'Cutoff', 600, 3800, 2, 2.2); s.ramp(t, 0, 24, 'MAmount', .35, 1); s.ramp(t, 0, 32, 'Reso', .3, .55)
         [s.note(t, 32, 3, n, .9) for n in [38] + ch(62, 'm9')]; s.ramp(t, 32, 35, 'MShift', -9, 9); s.ramp(t, 32, 35, 'Cutoff', 3800, 700)
-    demo('Vowel Machine', 108, 9, vowel)
+    OLD['Vowel Machine'] = (108, vowel, dict())
 
     def lead(s, t):  # an anthem line: scoops on the pitch wheel, the filter opens, the last note is thrown into the delay
         mel = [(69, 1.5), (72, .5), (76, 1), (74, .5), (72, .5), (76, 1.5), (79, .5), (77, 1), (76, 1), (72, 1.5), (74, .5), (76, 1), (72, 1), (71, 2), (None, 2),
@@ -154,7 +199,7 @@ def demos():
         for b in (0, 4, 16, 20, 28): s.bend(t, b - .02, b + .3, -1, 0)
         s.wob(t, 0, 16, 'Cutoff', 900, 3500, 4, 2); s.wob(t, 16, 28, 'Cutoff', 3500, 6000, 2, 2); s.ramp(t, 16, 28, 'O1Detune', .32, .45); s.ramp(t, 0, 2, 'DlMix', .12, .12); s.ramp(t, 26, 30, 'DlMix', .12, .6); s.ramp(t, 26, 30, 'DlFeed', .45, .72)
         s.ramp(t, 29, 31.5, 'Cutoff', 11000, 2000); s.bend(t, 30.5, 31.5, 0, -1); s.bend(t, 33, 33.1, 0, 0)
-    demo('Classic Trance', 138, 10, lead)
+    OLD['Classic Trance'] = (138, lead, dict())
 
     def glass(s, t):  # from a soft tone to struck glass: Morph strike, body and amount rise through the melody
         mel = [(76, .5), (79, .5), (83, 1), (81, .5), (79, .5), (76, 1), (74, .5), (76, .5), (79, 1), (83, .5), (86, .5), (88, 1), (86, .5), (83, .5), (79, 1), (81, 1), (79, .5), (76, .5), (74, 1),
@@ -163,7 +208,7 @@ def demos():
         for bar in range(7): s.note(t, bar * 4, 3.5, low[bar] + 12, .6)
         [s.note(t, e + i * .12, 4, n, .7 + .04 * i) for i, n in enumerate([52, 59, 64, 67, 71, 76, 83, 88])]
         s.ramp(t, 0, 20, 'MStrike', .05, 1); s.ramp(t, 0, 24, 'MAmount', .05, .9); s.ramp(t, 4, 24, 'MBody', .2, 1); s.wob(t, 0, 24, 'Cutoff', 700, 4200, 4, 2.2); s.ramp(t, 20, 30, 'MGrain', .35, .8); s.ramp(t, 16, 30, 'DlMix', .22, .4)
-    demo('Glass Sky', 104, 9, glass)
+    OLD['Glass Sky'] = (104, glass, dict())
 
     def kalimba(s, t):  # a synth pluck becomes a real kalimba as Morph comes in, then drifts up in tone
         pat = [62, 69, 74, 78, 69, 74, 81, 78, 62, 69, 76, 78, 69, 73, 78, 74]; roots = [0, 0, -3, -3, -7, -7, -5, -5]
@@ -172,7 +217,7 @@ def demos():
                 if not (bar % 2 and q in (11, 15)): s.note(t, bar * 4 + q * .25 + (.03 if q % 2 else 0), .4, pat[(q * (3 if bar % 4 == 3 else 1)) % 16] + (roots[bar] if q % 4 == 0 else 0) - (12 if q % 8 == 0 else 0), .55 + .3 * (q % 4 == 0) + .15 * (q % 8 == 6))
         [s.note(t, 32 + i * .1, 3, n, .8) for i, n in enumerate([50, 62, 69, 74, 78, 81])]
         s.ramp(t, 0, 4, 'MAmount', 0, 0); s.ramp(t, 4, 20, 'MAmount', 0, 1); s.ramp(t, 0, 20, 'MStrike', .2, 1); s.ramp(t, 16, 28, 'MGrain', .35, .9); s.wob(t, 0, 24, 'Cutoff', 1200, 6000, 3, 2.2); s.ramp(t, 24, 32, 'MShift', 0, 7, 2); s.ramp(t, 32, 33, 'MShift', 7, 0); s.ramp(t, 8, 30, 'RvMix', .15, .4)
-    demo('Real Kalimba', 100, 9, kalimba)
+    OLD['Real Kalimba'] = (100, kalimba, dict())
 
     def arp(s, t):  # held chords, the sequencer runs: the filter sweeps up and down, the gate opens, resonance sings
         prog = [(57, 'm'), (53, 'M'), (48, 'M'), (55, 'M'), (57, 'm'), (53, 'M'), (60, 'M'), (55, 'M')]
@@ -180,7 +225,7 @@ def demos():
         c = s.val(t, 'Cutoff'); s.wob(t, 0, 14, 'Cutoff', c * .18, c * 2.2, 2, 2.12); s.ramp(t, 14, 16, 'Cutoff', c * 2.2, c * .4); s.wob(t, 16, 30, 'Cutoff', c * .4, c * 3.2, 1, 2.12, 0, 'tri'); s.lfo(t, 16, 32, 'Reso', .15, .5, 4)
         s.ramp(t, 0, 28, 'SeqGate', .25, .95); s.ramp(t, 16, 32, 'DlMix', s.val(t, 'DlMix'), .45); s.ramp(t, 30, 32, 'Cutoff', c * 3.5, c * .3)
         [s.note(t, 32, .25, n, .9) for n in ch(57, 'm')]
-    demo('Endless Arp', 136, 9, arp)
+    OLD['Endless Arp'] = (136, arp, dict())
 
     def strings(s, t):  # cinematic strings: Morph makes the bow, the filter and Morph swell with every chord
         prog = [(50, 'm'), (46, 'M'), (53, 'M'), (48, 'M'), (50, 'm')]
@@ -188,7 +233,7 @@ def demos():
             [s.note(t, i * 4, 4.2 if i < 4 else 6, n, .75) for n in [root - 12, root] + ch(root + 12, kind) + [root + 24 + (7 if i % 2 == 0 else 4)]]
             if i < 4: s.ramp(t, i * 4, i * 4 + 2.5, 'Cutoff', 900 + 500 * i, 5000 + 2500 * i, 2); s.ramp(t, i * 4 + 2.5, i * 4 + 4, 'Cutoff', 5000 + 2500 * i, 1400 + 500 * i, 2)
         s.ramp(t, 0, 16, 'MAmount', .1, 1); s.ramp(t, 0, 16, 'MSpeed', .2, .9); s.ramp(t, 16, 21, 'Cutoff', 2500, 14000); s.ramp(t, 16, 22, 'MShift', 0, 4, 2)
-    demo('Living Strings', 72, 7, strings)
+    OLD['Living Strings'] = (72, strings, dict())
 
     def brass(s, t):  # eighties stabs: the filter envelope digs deeper every phrase, then one big held chord opens up
         prog = [(52, 'm'), (48, 'M'), (55, 'M'), (50, 'sus'), (52, 'm'), (48, 'M'), (55, 'M'), (59, 'M')]
@@ -197,7 +242,113 @@ def demos():
         [s.note(t, 32, 5, n, .95) for n in [40, 52] + ch(64, 'm') + [76]]
         c = s.val(t, 'Cutoff'); s.wob(t, 0, 16, 'Cutoff', c * .25, c * .8, 4, 1.84); s.wob(t, 16, 30, 'Cutoff', c * .8, c * 1.7, 2, 1.98); s.ramp(t, 0, 28, 'FEnv', .2, .8); s.ramp(t, 0, 28, 'FDec', 120, 420)
         s.ramp(t, 32, 33, 'Cutoff', c * .2, c * .2); s.ramp(t, 33, 36.5, 'Cutoff', c * .2, c * 2.5, 2); s.ramp(t, 16, 34, 'ChMix', s.val(t, 'ChMix'), .6)
-    demo('Polysynth Brass', 118, 10, brass)
+    OLD['Polysynth Brass'] = (118, brass, dict())
+    # ---- the short ones: notes only, the moves come from seg(). The melodic ones play pieces of the TapparSAW theme.
+    def hold(s, t, prog, per, extra=()): [[s.note(t, i * per, per + .2, x, .7) for x in [root - 12] + ch(root, kind) + [root + e for e in extra]] for i, (root, kind) in enumerate(prog)]
+    def end(s, t, at, notes, length, strum=0, vel=.85): [s.note(t, at + i * strum, length, x, vel) for i, x in enumerate(notes)]
+    def tune(s, t, mel, key=0, octave=0, vel=.85, gate=.95, scoop=()):
+        phrase(s, t, 0, theme(mel, key, octave), vel, gate)
+        for b in scoop: s.bend(t, b - .02, b + .25, -1, 0)
+    def night(s, t):  # the trance bass: three sixteenths after every beat
+        for bar, lo in enumerate([45, 45, 41, 43]):
+            for q in range(4):
+                for x in (.25, .5, .75): s.note(t, bar * 4 + q + x, .2, lo + (12 if x == .5 and q % 2 else 0), .8 if x == .5 else .68)
+        s.note(t, 16, 1.5, 45, .9)
+    def electric(s, t):
+        for bar, (root, kind) in enumerate([(55, 'm9'), (51, 'M7')]):
+            for b, l, v in ((0, 1.4, .68), (1.5, .45, .5), (2.5, 1.35, .6)): [s.note(t, bar * 4 + b + .012 * j, l, x + 12, v) for j, x in enumerate(ch(root, kind))]
+        [s.note(t, 8 + .04 * j, 3, x + 12, .65) for j, x in enumerate(ch(55, 'm9'))]
+    def flute(s, t): tune(s, t, VERSE[:10], -2, 0, .8, .97)
+    def italo(s, t):
+        for bar, lo in enumerate([40, 36, 38]):
+            for q in range(8): s.note(t, bar * 4 + q * .5, .4, lo + 12 + (12 if q % 4 == 3 else 0), .8 + .15 * (q % 2 == 0))
+        s.note(t, 12, 1.5, 52, .95)
+    def bell(s, t): tune(s, t, VERSE[14:], -5, 0, .8, .9)
+    def pwm(s, t): hold(s, t, [(52, 'm'), (48, 'M'), (50, 'M')], 4, (19,)); end(s, t, 12, [40, 52, 59, 64, 67, 71, 78], 4, 0, .7)
+    def harp(s, t):
+        for bar, (root, kind) in enumerate([(50, 'm9'), (46, 'M7'), (48, '6')]):
+            c = ch(root, kind); cc = c + [x + 12 for x in c] + [x + 24 for x in c]; up = list(range(len(cc))); order = up + up[-2:0:-1]
+            for j in range(16): s.note(t, bar * 4 + j * .25, .6, cc[order[j % len(order)]], .5 + .02 * j)
+        end(s, t, 12, [38, 50, 57, 62, 65, 69, 76, 81], 4, .07, .7)
+    def choir(s, t): hold(s, t, [(57, 'm9'), (53, 'M7')], 4); end(s, t, 8, [36, 48, 55, 60, 64, 67, 74], 5, 0, .7)
+    def reese(s, t):
+        for rep in range(2):
+            for key, b, l in ((41, 0, 2.9), (41, 3, .9), (44, 4, 1.9), (39, 6, 1.4), (40, 7.5, .5)): s.note(t, rep * 8 + b, l, key + (12 if rep == 1 and b == 3 else 0), .9)
+        s.note(t, 16, 3, 41, 1)
+    def anthem(s, t): tune(s, t, CHORUS[:17], 0, 0, .9, .96, (0, 8)); s.note(t, 16, 3, 76, .95)
+    def stadium(s, t): tune(s, t, CHORUS[17:], 0, 0, .9, .96, (0, 8))
+    def detroit(s, t):  # one key is a whole chord in this preset: dub techno stabs into its own echo
+        for bar, root in enumerate([50, 53, 48]):
+            for b, l in ((.75, .3), (1.5, .2), (2.5, .4), (3.25, .2)): s.note(t, bar * 4 + b, l, root, .8)
+        s.note(t, 12.75, .4, 50, .9)
+    def upright(s, t):
+        for bar, r in enumerate([38, 38, 36]):
+            phrase(s, t, bar * 4, [(r, 1), (None, .5), (r, .5), (r + 3, .5), (r + 5, .5), (r + 7, .5), (r + 10, .5)] if bar % 2 == 0 else [(r, 1), (r + 12, .5), (None, .5), (r + 7, .5), (r + 5, .5), (r + 3, .5), (r + 2, .5)], .85, .85)
+        s.note(t, 12, 2, 38, .9)
+    def velvet(s, t): tune(s, t, VERSE[14:26], -2, -1, .8, .97)
+    def box(s, t):
+        tune(s, t, CHORUS[:17], 0, 0, .75, .9)
+        for bar, root in enumerate([57, 53, 60, 55]): s.note(t, bar * 4, 2, root, .5); s.note(t, bar * 4 + 2, 2, root + 7, .4)
+        end(s, t, 16, [57, 64, 69, 72, 76, 81], 3, .09, .6)
+    def tenor(s, t):
+        phrase(s, t, 0, [(62, 1), (65, .5), (67, .5), (69, 1.5), (67, .5), (65, .5), (67, .5), (65, .5), (62, .5), (60, 1), (62, 1), (57, .5), (60, .5), (62, 3)], .85, .97)
+        for b in (0, 4, 9): s.bend(t, b - .02, b + .3, -1, 0)
+    def marimba(s, t):
+        pat = [57, 64, 69, 72, 64, 69, 76, 72, 57, 64, 71, 72, 64, 67, 72, 69]; roots = [0, -4, 3]
+        for bar in range(3):
+            for q in range(16):
+                if q not in (3, 10) or bar % 2: s.note(t, bar * 4 + q * .25 + (.02 if q % 2 else 0), .35, pat[q] + (roots[bar] if q % 4 == 0 else 0) - (12 if q % 8 == 0 else 0), .55 + .3 * (q % 4 == 0) + .15 * (q % 8 == 6))
+        end(s, t, 12, [45, 57, 64, 69, 72], 2, .06, .8)
+    def engine(s, t):  # held chords, the preset's own sequence runs
+        for i, (root, kind) in enumerate(AM): [s.note(t, i * 4, 3.95, x, .8) for x in ch(root, kind)]
+        [s.note(t, 16, .25, x, .9) for x in ch(57, 'm')]
+    def talk(s, t):  # a riff that speaks: Morph tone jumps with every note
+        riff = [(50, 0, .4), (50, .75, .2), (53, 1, .4), (55, 1.5, .9), (57, 2.75, .2), (55, 3, .4), (53, 3.5, .4), (50, 4, .4), (48, 4.75, .2), (50, 5, .9), (57, 6, .4), (60, 6.5, .4), (62, 7, .9)]; tones = [-6, 4, -2, 8, 0, 6, -8, 3]
+        for rep in range(2):
+            for i, (key, b, l) in enumerate(riff): s.note(t, rep * 8 + b, l, key, .9); s.ramp(t, rep * 8 + b - .03, rep * 8 + b + l, 'MShift', tones[i % 8], tones[(i + 3) % 8], 2)
+        s.note(t, 16, 2, 50, 1); s.ramp(t, 16, 18, 'MShift', -8, 8)
+    def hero(s, t): tune(s, t, VERSE[:14], -5, 0, .88, .94, (0, 8)); s.note(t, 16, 2.5, 64, .9)
+    def lift(s, t): s.note(t, 0, 7.6, 60, .8)
+    def festival(s, t):  # the last word: the big stack, then one chord that closes slowly
+        for bar, (root, kind) in enumerate(AM):
+            c = ch(root, kind); ns = [root - 12, root, c[2], c[1] + 12]
+            for b, l in ((0, .7), (.75, .7), (1.5, .45), (2, .7), (2.75, .7), (3.5, .45)): [s.note(t, bar * 4 + b, l, x, .8 + .1 * (b in (0, 2))) for x in ns]
+        [s.note(t, 16, 6, x, .95) for x in (45, 57, 64, 72, 76)]
+    # ---- the running order: no two neighbours of a kind, the tempo and the register keep changing
+    old('Arctic Supersaw', 16, 32, 32, 2)
+    seg('Night Drive', 128, 16, 2, night, 'bass', 45, 'open')
+    old('Sky Pluck', 16, 32, 32, 2)
+    seg('Classic Trance', 138, 16, 2, anthem, 'lead', 76, 'open')
+    old('Dusk', 8, 16, 16, 2)
+    old('Glass Sky', 12, 23, 22.9, 2)
+    old('Mouth Bass', 16, 32, 32, 2)
+    seg('Warm Electric', 88, 8, 1.5, electric, 'chord', 67, 'wave')
+    seg('Flute Lead', 88, 12, 2, flute, 'lead', 67, 'wave')
+    old('Polysynth Brass', 12, 32, 32, 2)
+    seg('Italo Runner', 118, 12, 2, italo, 'bass', 40, 'fast')
+    seg('Bell Lead', 112, 16, 2, bell, 'lead', 71, 'open')
+    seg('Hollow PWM Strings', 112, 12, 2, pwm, 'pad', 64, 'wave')
+    old('Acid Wire', 16, 32, 32, 2)
+    old('Endless Arp', 16, 32, 32, 1)
+    old('Living Strings', 8, 16, 16, 2)
+    old('Halftime Wobble', 16, 28, 32, 2)
+    old('Vowel Machine', 12, 32, 32, 2)
+    old('Real Kalimba', 12, 32, 32, 1.5)
+    seg('Drifting Harp', 92, 12, 1.5, harp, 'arp', 62, 'open')
+    seg('Angel Choir', 76, 8, 2, choir, 'pad', 60, 'open')
+    seg('Concrete Reese', 174, 16, 2, reese, 'bass', 41, 'fast')
+    seg('Stadium Lead', 132, 16, 2, stadium, 'lead', 76, 'wave')
+    seg('Detroit Chord', 122, 12, 2, detroit, 'chord', 50, 'open')
+    seg('Plucked Upright', 96, 12, 2, upright, 'bass', 38, 'wave')
+    seg('Velvet Solo', 88, 12, 2, velvet, 'lead', 55, 'open')
+    seg('Music Box', 100, 16, 1.5, box, 'arp', 72, 'wave')
+    seg('Tenor Breath', 92, 12, 2, tenor, 'lead', 62, 'wave')
+    seg('Afro Marimba', 112, 12, 2, marimba, 'arp', 64, 'open')
+    seg('Trance Engine', 138, 16, 2, engine, 'arp', 57, 'open')
+    seg('Talk Box', 104, 16, 1, talk, 'lead', 55, 'steps')
+    seg('Square Hero', 120, 16, 2, hero, 'lead', 71, 'open')
+    seg('White Lift', 128, 8, 0, lift, 'fx', 60, 'none')
+    seg('Festival Stack', 128, 16, 6, festival, 'chord', 57, 'open')
     return parts
 
 # ============================================================== every sound moves, all the time
@@ -674,12 +825,17 @@ def newwave():
 
 if __name__ == '__main__':
     what = sys.argv[2:] or ['demos'] + list(SONGS)
-    if 'demos' in what:  # the demos in one file, a short pause between them
-        parts = demos(); frames = b''; gap = b'\0' * (48000 * 4 * 5 // 10)
-        for p in parts:
-            w = wave.open('%s/%s.wav' % (OUT, p)); frames += w.readframes(w.getnframes()) + gap; w.close()
+    if 'demos' in what:  # the reel in one file: every sound starts as the one before lets go, which rings out under it
+        import numpy as np
+        parts = demos(); at = 0; mix = np.zeros((0, 2), np.float32)
+        for p, secs in parts:
+            w = wave.open('%s/%s.wav' % (OUT, p)); x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32).reshape(-1, 2) / 32768; w.close(); i = int(at * 48000)
+            if len(mix) < i + len(x): mix = np.vstack([mix, np.zeros((i + len(x) - len(mix), 2), np.float32)])
+            mix[i:i + len(x)] += x; at += secs
             if not os.environ.get('KEEP'): os.remove('%s/%s.wav' % (OUT, p))
-        w = wave.open('%s/TapparSAW 1.6 - Sound Demos.wav' % OUT, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); w.writeframes(frames); w.close()
+        mix = mix[:int((at + 4) * 48000)]; fade = np.linspace(1, 0, 48000)[:, None]; mix[-48000:] *= fade; peak = np.abs(mix).max(); mix *= min(1, .891 / peak)
+        w = wave.open('%s/TapparSAW 1.6 - Sound Demos.wav' % OUT, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); w.writeframes((mix * 32767).astype(np.int16).tobytes()); w.close()
+        print('%d sounds, %.0f s, peak before trim %.2f' % (len(parts), len(mix) / 48000, peak))
     for k in what:
         if k in SONGS: SONGS[k]()
     for f in sorted(os.listdir(OUT)):

@@ -5,6 +5,7 @@
 #include "Params.h"
 #include "Simd.h"
 #include "WaveTable.h"
+#include "Vowels.h"
 
 namespace engine {
 
@@ -63,15 +64,16 @@ struct Adsr {
 };
 
 // Non-linear filters, run at twice the sample rate. Two stereo notes go through side by side for the price of one.
-// 0-5 and 12-14 are four one-pole stages in a feedback loop, 6-11 are state-variable filters.
+// 0-5 and 12-14 are four one-pole stages in a feedback loop, 6-11 are state-variable filters, 15-18 the Vowel filters:
+// five formants side by side, as a bass, tenor, alto or soprano sings them, with Cutoff choosing the vowel.
 class Filter {
 public:
-    enum Type { Poly24, Poly12, PolyBP, PolyHP, Ladder24, Ladder12, GritLP, GritHP, StateLP, StateBP, StateNotch, Howl12, Regal24, Silk24, Thick24 };
+    enum Type { Poly24, Poly12, PolyBP, PolyHP, Ladder24, Ladder12, GritLP, GritHP, StateLP, StateBP, StateNotch, Howl12, Regal24, Silk24, Thick24, VowelBass, VowelTenor, VowelAlto, VowelSoprano };
     enum Drive { Soft, Warm, Bite, Fuzz };
-    struct Coef { int type; float G, b, k, fb, drive, makeup, a1, a2, a3; int shape; float dcA, hiA, comp; };
+    struct Coef { int type; float G, b, k, fb, drive, makeup, a1, a2, a3; int shape; float dcA, hiA, comp; float va1[kFormants], va2[kFormants], va3[kFormants], vg[kFormants]; };
     void reset() { *this = Filter(); }
 
-    static Coef prepare(int type, float hz, float reso, float drive, double sr, int shape = Soft) {
+    static Coef prepare(int type, float hz, float reso, float drive, double sr, int shape = Soft, float noteHz = 0) {
         Coef c; c.type = type; c.shape = shape;
         const float fs = 2 * (float)sr, g = std::tan(3.14159265f * std::clamp(hz, 16.f, std::min(21000.f, .45f * (float)sr * 1.0f)) / fs);
         c.G = g / (1 + g); c.b = 1 - c.G;
@@ -91,15 +93,39 @@ public:
         static const float lift[4][3] = {{1, 0, 0}, {1.02f, 0, .88f}, {.71f, .26f, 1}, {.28f, .19f, 1.56f}}; const float* m = lift[shape & 3]; c.makeup *= m[0] + drive * (m[1] + drive * m[2]); // the drive types about as loud as each other
         c.dcA = 1 - std::exp(-6.2831853f * 7 / fs); c.hiA = 1 - std::exp(-6.2831853f * 900 / fs);
         c.fb = 1 / (1 + c.k * c.G * c.G * c.G * c.G); c.a1 = 1 / (1 + g * (g + c.k)); c.a2 = g * c.a1; c.a3 = g * c.a2;
+        if (type >= VowelBass) vowel(c, std::min(type - VowelBass, 3), hz, reso, sr, noteHz);
         return c;
     }
+    // Where each vowel lies on the Cutoff: U at 200 Hz, then O, A, E and I an octave apart, so opening the filter brightens the vowel.
+    static float vowelAt(float hz) { return std::log2(std::max(hz, 1.f) / 200.f) * .25f; } // 0 = U, 1 = I
+    // The vowel's five formants (Vowels.h), as Cutoff and Reso place and widen them.
+    static void vowel(Coef& c, int voice, float hz, float reso, double sr, float noteHz) {
+        const auto& t = kVowelFormants[voice];
+        const float u = vowelAt(hz), at = std::clamp(u, 0.f, 1.f) * 4, w = at - std::min(3.f, std::floor(at)); const int i0 = std::min(3, (int)at);
+        const float close = std::clamp(-2 * u, 0.f, 1.f), open = std::clamp(2 * (u - 1), 0.f, 1.f); // below U the mouth closes to a hum by 50 Hz; above I the upper formants come forward by 12.8 kHz
+        const float width = 2.2f * std::pow(.25f / 2.2f, reso); // soft and breathy at no resonance, about as sung near a third, ringing at the top
+        const float fs = 2 * (float)sr, f0 = noteHz > 0 ? std::clamp(noteHz, 20.f, 4000.f) : 130.81f; float f[kFormants], db[kFormants], bw[kFormants];
+        for (int k = 0; k < kFormants; ++k) { const float* a = t[i0][k]; const float* b = t[i0 + 1][k]; f[k] = a[0] * std::pow(b[0] / a[0], w); db[k] = a[1] + (b[1] - a[1]) * w; bw[k] = a[2] * std::pow(b[2] / a[2], w); }
+        f[0] *= 1 - .25f * close; for (int k = 1; k < kFormants; ++k) db[k] += (k >= 2 ? 9 * open : 0) - 30 * close;
+        float energy = 0, level[kFormants];
+        for (int k = 0; k < kFormants; ++k) {
+            const float hzk = std::min(f[k], .45f * (float)sr), bk = bw[k] * width, b = std::sqrt(bk * bk + kSpread * kSpread * f0 * f0), g = std::tan(3.14159265f * hzk / fs), kk = std::min(b / hzk, 2.f); // never much narrower than the gap between the note's harmonics, or a vowel's loudness would hang on where they fall
+            c.va1[k] = 1 / (1 + g * (g + kk)); c.va2[k] = g * c.va1[k]; c.va3[k] = g * c.va2[k];
+            level[k] = std::pow(10.f, db[k] / 20); energy += level[k] * level[k] * b;
+            c.vg[k] = level[k] * hzk / f[0] * kk; // the formant's level with the saw's own fall of 6 dB an octave taken out; kk makes the band's peak one
+        }
+        const float norm = kVowelLevel * f[0] / std::sqrt(energy * f0 / 130.81f) * (1 - .3f * close); // a saw comes out about as loud whatever the vowel, width, voice or key
+        for (int k = 0; k < kFormants; ++k) c.vg[k] *= norm;
+    }
+    static constexpr float kVowelLevel = .06f, kSpread = .7f;
     // Filters n samples of one or two notes in place. Both use the same filter type.
     static void run(Filter& f, const Coef& c, float* l, float* r, Filter* f2, const Coef* c2, float* l2, float* r2, int n) {
         switch (c.type) {
             case 0: return go<0>(f, c, l, r, f2, c2, l2, r2, n); case 1: return go<1>(f, c, l, r, f2, c2, l2, r2, n); case 2: return go<2>(f, c, l, r, f2, c2, l2, r2, n); case 3: return go<3>(f, c, l, r, f2, c2, l2, r2, n);
             case 4: return go<4>(f, c, l, r, f2, c2, l2, r2, n); case 5: return go<5>(f, c, l, r, f2, c2, l2, r2, n); case 6: return go<6>(f, c, l, r, f2, c2, l2, r2, n); case 7: return go<7>(f, c, l, r, f2, c2, l2, r2, n);
             case 8: return go<8>(f, c, l, r, f2, c2, l2, r2, n); case 9: return go<9>(f, c, l, r, f2, c2, l2, r2, n); case 10: return go<10>(f, c, l, r, f2, c2, l2, r2, n); case 11: return go<11>(f, c, l, r, f2, c2, l2, r2, n);
-            case 12: return go<12>(f, c, l, r, f2, c2, l2, r2, n); case 13: return go<13>(f, c, l, r, f2, c2, l2, r2, n); default: return go<14>(f, c, l, r, f2, c2, l2, r2, n);
+            case 12: return go<12>(f, c, l, r, f2, c2, l2, r2, n); case 13: return go<13>(f, c, l, r, f2, c2, l2, r2, n);
+            case 15: case 16: case 17: case 18: return goVowel(f, c, l, r, f2, c2, l2, r2, n); default: return go<14>(f, c, l, r, f2, c2, l2, r2, n);
         }
     }
     float process(const Coef& c, float x) { float r = x; run(*this, c, &x, &r, nullptr, nullptr, nullptr, nullptr, 1); return x; } // one sample, for tests
@@ -158,7 +184,39 @@ private:
         f.was = c; if (f2) h.was = d;
         set(z0, f.z[0], h.z[0]); set(z1, f.z[1], h.z[1]); set(z2, f.z[2], h.z[2]); set(z3, f.z[3], h.z[3]); set(z4, f.z[4], h.z[4]); set(last, f.last, h.last);
     }
-    float z[5][2] = {}, last[2] = {}; Coef was{-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    // The Vowel filters: the same drive as the others, then five band-pass state-variable filters side by side, one per formant.
+    static void goVowel(Filter& f, const Coef& c, float* l, float* r, Filter* f2, const Coef* c2, float* l2, float* r2, int n) {
+        const Coef& d = f2 ? *c2 : c; Filter idle; Filter& h = f2 ? *f2 : idle;
+        auto four = [](float a, float b) { const float t[4] = {a, a, b, b}; return F4::load(t); };
+        auto get = [](const float* a, const float* b) { const float t[4] = {a[0], a[1], b[0], b[1]}; return F4::load(t); };
+        auto set = [](F4 x, float* a, float* b) { float t[4]; x.store(t); a[0] = t[0]; a[1] = t[1]; b[0] = t[2]; b[1] = t[3]; };
+        if (f.was.type != c.type) f.was = c; if (f2 && h.was.type != d.type) h.was = d; const Coef& u0 = f.was; const Coef& u1 = f2 ? h.was : f.was; const float per = 1.f / n;
+        struct Ramp { F4 v{0.f}, add{0.f}; void next() { v = v + add; } };
+        auto ramp = [&](float a, float b, float x, float y) { const float p = (x - a) * per, q = (y - b) * per; return Ramp{four(a + p, b + q), four(p, q)}; };
+        Ramp rDrive = ramp(u0.drive, u1.drive, c.drive, d.drive), rMake = ramp(.5f * u0.makeup, .5f * u1.makeup, .5f * c.makeup, .5f * d.makeup), a1[kFormants], a2[kFormants], a3[kFormants], gain[kFormants];
+        for (int k = 0; k < kFormants; ++k) { a1[k] = ramp(u0.va1[k], u1.va1[k], c.va1[k], d.va1[k]); a2[k] = ramp(u0.va2[k], u1.va2[k], c.va2[k], d.va2[k]); a3[k] = ramp(u0.va3[k], u1.va3[k], c.va3[k], d.va3[k]); gain[k] = ramp(u0.vg[k], u1.vg[k], c.vg[k], d.vg[k]); }
+        const F4 half(.5f), two(2.f), dcA(c.dcA), hiA(c.hiA); const int shape = c.shape;
+        F4 z4 = get(f.z[4], h.z[4]), last = get(f.last, h.last), s0[kFormants] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)}, s1[kFormants] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)};
+        for (int k = 0; k < kFormants; ++k) { s0[k] = get(f.vz[2 * k], h.vz[2 * k]); s1[k] = get(f.vz[2 * k + 1], h.vz[2 * k + 1]); }
+        auto tick = [&](F4 x) {
+            x = x * rDrive.v;
+            if (shape == Warm) { x = pickPositive(x, F4(1.25f) * tanh4(x * F4(.8f)), F4(.75f) * tanh4(x * F4(1.3333f))); z4 = z4 + (x - z4) * dcA; x = x - z4; }
+            else if (shape == Bite) { z4 = z4 + (x - z4) * hiA; x = tanh4(F4(1.3f) * x + F4(1.4f) * (x - z4)) * F4(.9f); }
+            else if (shape == Fuzz) { x = x * F4(3.5f); x = pickPositive(x, F4(.95f) * tanh4(x * F4(2.f)), F4(.6f) * tanh4(x * F4(3.f))); z4 = z4 + (x - z4) * dcA; x = x - z4; }
+            F4 y(0.f);
+            for (int k = 0; k < kFormants; ++k) { const F4 v3 = x - s1[k], v1 = a1[k].v * s0[k] + a2[k].v * v3, v2 = s1[k] + a2[k].v * s0[k] + a3[k].v * v3; s0[k] = two * v1 - s0[k]; s1[k] = two * v2 - s1[k]; y = y + gain[k].v * v1; }
+            return y;
+        };
+        for (int i = 0; i < n; ++i) {
+            const float in[4] = {l[i], r[i], f2 ? l2[i] : 0, f2 ? r2[i] : 0}; const F4 x = F4::load(in), p = tick(half * (last + x)), q = tick(x); last = x;
+            float o[4]; ((p + q) * rMake.v).store(o); rDrive.next(); rMake.next(); for (int k = 0; k < kFormants; ++k) { a1[k].next(); a2[k].next(); a3[k].next(); gain[k].next(); }
+            l[i] = o[0]; r[i] = o[1]; if (f2) { l2[i] = o[2]; r2[i] = o[3]; }
+        }
+        f.was = c; if (f2) h.was = d;
+        for (int k = 0; k < kFormants; ++k) { set(s0[k], f.vz[2 * k], h.vz[2 * k]); set(s1[k], f.vz[2 * k + 1], h.vz[2 * k + 1]); }
+        set(z4, f.z[4], h.z[4]); set(last, f.last, h.last);
+    }
+    float z[5][2] = {}, last[2] = {}, vz[2 * kFormants][2] = {}; Coef was{-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 };
 
 // Every key held in Mono or Legato while the sequencer runs, lowest first. The pattern takes its notes from all of them.
@@ -265,7 +323,7 @@ public:
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }
         cutoffNow = std::sqrt(cutoffNow * std::clamp(hz, 10.f, 30000.f)); // half-way each step, in octaves
-        w.c = Filter::prepare((int)v[FType], cutoffNow, res, v[FDrive], p.sr, (int)v[FDriveType]);
+        w.c = Filter::prepare((int)v[FType], cutoffNow, res, v[FDrive], p.sr, (int)v[FDriveType], noteHz);
         for (int i = 0; i < n; ++i) {
             float m = 0;
             if (gs > 0) m += gs * pulse(subPhase, incS, .5);

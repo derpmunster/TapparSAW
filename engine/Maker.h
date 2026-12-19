@@ -6,7 +6,7 @@
 
 namespace engine {
 
-enum Kind5 { KBass, KSynth, KLead, KPad, KPluck, KFx, kNumKinds }; // in the order of the preset categories
+enum Kind5 { KBass, KSynth, KLead, KPad, KPluck, KFx, KVoice, kNumKinds }; // in the order of the preset categories
 
 // ---------- listening ----------
 constexpr int kOctaves9 = 9; // up to 90, 180, 360, 720, 1440, 2880, 5760, 11520 Hz, and above
@@ -17,9 +17,9 @@ struct Heard {
     float side = -60, lowSide = -60; // the stereo difference against the middle, in dB: everywhere, and under 150 Hz
 };
 // Loudness every kind is brought to, and how much of each octave a sound of that kind can have before it is hard to mix.
-inline constexpr float kLoudness[kNumKinds] = {-15.5f, -16.5f, -14.5f, -17.f, -16.5f, -16.5f};
+inline constexpr float kLoudness[kNumKinds] = {-15.5f, -16.5f, -14.5f, -17.f, -16.5f, -16.5f, -16.5f};
 inline constexpr float kCeiling[kNumKinds][kOctaves9] = {
-    {0, -4, -5, -9, -13, -18, -24.5f, -33, -46}, {-22, -12, -3, -3, -4, -7, -11.5f, -17.5f, -26}, {-26, -18, -3, -3, -4, -6.5f, -10.5f, -15.5f, -24}, {-28, -13, -3, -3, -4, -9, -14, -21, -31}, {-26, -17, -2.5f, -3, -4, -7, -11.5f, -17.5f, -26}, {-22, -12, -4, -3, -3, -5, -8, -12, -18}}; // FX may be brighter. A bare super saw has -14, -17.5 and -26 in the top three
+    {0, -4, -5, -9, -13, -18, -24.5f, -33, -46}, {-22, -12, -3, -3, -4, -7, -11.5f, -17.5f, -26}, {-26, -18, -3, -3, -4, -6.5f, -10.5f, -15.5f, -24}, {-28, -13, -3, -3, -4, -9, -14, -21, -31}, {-26, -17, -2.5f, -3, -4, -7, -11.5f, -17.5f, -26}, {-22, -12, -4, -3, -3, -5, -8, -12, -18}, {-28, -13, -3, -3, -4, -8, -12, -19, -29}}; // FX may be brighter, voices keep a singer's ring near 3 kHz. A bare super saw has -14, -17.5 and -26 in the top three
 
 inline Heard listen(Instrument& ins, int kind) { // plays what is usually played with that kind of sound
     Synth& s = ins.synth; s.setMulticore(false); s.setSampleRate(48000); s.setTempo(124); const bool seq = s.get(SeqOn) > .5f, one = kind == KBass || kind == KLead || kind == KFx;
@@ -113,7 +113,9 @@ void fitMorph(Instrument& i, float amount);
 
 // A new sound: the bones of one factory preset, with the oscillators, movement or effects of others of its kind. The best of several is finished.
 inline void breed(Instrument& i, int kind, bool sequence, int nature, uint32_t seed) {
-    Dice d(seed); std::vector<int> pool; for (int p = 1; p < kNumPresets; ++p) if (kPresets[p].category == kind && kPresets[p].sequence == sequence) pool.push_back(p); auto any = [&] { return pool[(size_t)d.pick((int)pool.size())]; };
+    Dice d(seed); std::vector<int> pool; for (int p = 1; p < kNumPresets; ++p) if (kPresets[p].category == kind && kPresets[p].sequence == sequence) pool.push_back(p);
+    if (pool.empty()) for (int p = 1; p < kNumPresets; ++p) if (kPresets[p].category == kind) pool.push_back(p); // no sequences of that kind: its played sounds
+    auto any = [&] { return pool[(size_t)d.pick((int)pool.size())]; };
     const float bend = i.synth.get(BendRange), wheel = i.synth.get(ModWheel); std::vector<uint8_t> best; float least = 1e9f;
     for (int attempt = 0; attempt < 5; ++attempt) {
         const int a = any(), b = any(), c = any(), m = any(); const bool osc = d.chance(.65f), fx = d.chance(.6f), move = d.chance(.4f), amp = d.chance(.25f); i.loadPreset(a);

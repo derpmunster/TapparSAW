@@ -43,9 +43,10 @@ MORPH_LIKE = {  # built-in Morph instrument -> what it sounds like
     "Wine Glass": "Bells & Mallets", "Violins": "Strings", "Cellos": "Strings", "Bowed Shiver": "Strings", "Bowed Vibes": "Bells & Mallets", "Flute": "Woodwind",
     "Clarinet": "Woodwind", "Reed Breath": "Woodwind", "Hand Wah": "Woodwind", "French Horn": "Brass", "Trumpet": "Brass", "Muted Brass": "Brass", "Falling Brass": "Brass",
     "Cathedral Pipe": "Organ",
+    "Choir Aah": "Voice & Choir", "Choir Ooh": "Voice & Choir", "Angel Eeh": "Voice & Choir", "Solo Aah": "Voice & Choir", "Vowel Walk": "Voice & Choir", "Breathy Aah": "Voice & Choir", "Hum": "Voice & Choir", "Bass Ooh": "Voice & Choir", # 1.10
 }
 SUB_STYLE = {"DNB": ["Drum & Bass"], "Trance": ["Trance", "Progressive"]}
-DEFAULT_STYLE = {0: ["House"], 1: ["Synthwave"], 2: ["Trance"], 3: ["Ambient"], 4: ["Progressive"], 5: ["Cinematic"]}
+DEFAULT_STYLE = {0: ["House"], 1: ["Synthwave"], 2: ["Trance"], 3: ["Ambient"], 4: ["Progressive"], 5: ["Cinematic"], 6: ["Cinematic"]}
 
 # Choices by ear: name -> "Style, Style; Sounds like". Wins over the rules.
 HAND = {
@@ -70,6 +71,21 @@ HAND = {
     "Orbit Hum": "Ambient, Cinematic; Pure Synth", "Shortwave": "Techno, Ambient; Pure Synth", "Tape Warp FX": "Chillout, Hip Hop; Supersaw",
     "Gate Wash": "Trance, House; Supersaw", "Robot Chatter": "Techno, New Wave; Pure Synth", "Laser Burst": "Synthwave, Techno; Pure Synth",
     "Alarm Pulse": "Jungle, Techno; Pure Synth",
+    # Voices (1.10): every one sounds like a voice
+    "Cathedral Aahs": "Cinematic, Ambient; Voice & Choir", "Midnight Choir": "Cinematic, Synthwave; Voice & Choir", "Velvet Oohs": "Chillout, Ambient; Voice & Choir", "Heaven Gate": "Trance, Cinematic; Voice & Choir",
+    "Chamber Voices": "Cinematic, Pop; Voice & Choir", "Gospel Swell": "House, Pop; Voice & Choir", "Frozen Choir": "Ambient, Cinematic; Voice & Choir", "Requiem": "Cinematic, Ambient; Voice & Choir",
+    "Dark Hymn": "Cinematic, Drum & Bass; Voice & Choir", "Boys Choir": "Cinematic, Pop; Voice & Choir", "Ghost Choir": "Ambient, Cinematic; Voice & Choir", "Saw Choir": "Trance, Progressive; Voice & Choir",
+    "Evensong": "Cinematic, Chillout; Voice & Choir", "Monastery": "Cinematic, Ambient; Voice & Choir", "Space Choir": "Trance, Ambient; Voice & Choir", "Mmm Pad": "Chillout, Ambient; Voice & Choir",
+    "Vowel Pad": "Progressive, Chillout; Voice & Choir", "Diva Lead": "Trance, Pop; Voice & Choir", "Tenor Lead": "Cinematic, Pop; Voice & Choir", "Aria": "Cinematic, Trance; Voice & Choir",
+    "Ooh Lead": "Chillout, Synthwave; Voice & Choir", "Euphoria Vox": "Trance, Progressive; Voice & Choir", "Soul Hum": "Chillout, Hip Hop; Voice & Choir", "Siren Song": "Ambient, Cinematic; Voice & Choir",
+    "Falsetto": "Disco & Funk, Pop; Voice & Choir", "Vocal Hook": "House, Pop; Voice & Choir", "Vowel Sweep": "Progressive, Techno; Voice & Choir", "Yoi Bass": "Drum & Bass, Dubstep; Voice & Choir",
+    "Talking Synth": "Disco & Funk, New Wave; Voice & Choir", "Wah Wah Voice": "Disco & Funk, House; Voice & Choir", "Jaw Harp": "Hip Hop, Disco & Funk; Voice & Choir", "Formant Wobble": "Dubstep, Drum & Bass; Voice & Choir",
+    "Overtone Chant": "Ambient, Cinematic; Voice & Choir", "Yeah Stab": "House, Hip Hop; Voice & Choir", "Vox Chop": "House, Pop; Voice & Choir", "Oh Chop": "House, Techno; Voice & Choir",
+    "Hey Pluck": "Pop, House; Voice & Choir", "Vocal Keys": "Chillout, Pop; Voice & Choir", "Scat Pluck": "Disco & Funk, Hip Hop; Voice & Choir", "House Vox": "House; Voice & Choir",
+    "Choir Hit": "Cinematic, Hardstyle; Voice & Choir", "Bass Choir": "Cinematic, Techno; Voice & Choir", "Ooh Bass": "Disco & Funk, Synthwave; Voice & Choir", "Deep Chant": "Cinematic, Techno; Voice & Choir",
+    "Breath Pad": "Ambient, Chillout; Voice & Choir", "Whisper Wind": "Ambient, Cinematic; Voice & Choir", "Choir Riser": "Trance, Cinematic; Voice & Choir", "Ghost Voices": "Ambient, Cinematic; Voice & Choir",
+    "Angel Rise": "Trance, Cinematic; Voice & Choir", "Hum Drone": "Ambient, Techno; Voice & Choir", "Vocal Steps": "House, Pop; Voice & Choir", "Chop Sequence": "House, Techno; Voice & Choir",
+    "Choir Gate": "Trance, Hardstyle; Voice & Choir", "Ooh Pulse": "Progressive, Synthwave; Voice & Choir", "Vowel Run": "Techno, Progressive; Voice & Choir", "Ah Arp": "Trance, Progressive; Voice & Choir",
 }
 
 def presets(path):
@@ -86,6 +102,7 @@ def tag(x):
         st, like = HAND[x["name"]].split(";"); return [t.strip() for t in st.split(",") if t.strip()], like.strip()
     styles = [k for k, w in STYLE_WORDS.items() if re.search(r"\b(" + w + r")", n)]
     like = next((l for l, w in LIKE_WORDS if re.search(r"\b(" + w + r")", n)), None)
+    if x["cat"] == 6: like = "Voice & Choir"  # the Voices category (1.10)
     if not like and x["morph"] and p.get("MAmount", 0) >= .3: like = MORPH_LIKE.get(x["morph"])
     if not like:
         voices = p.get("O1Voices", 7); detune = p.get("O1Detune", .35); level = p.get("O1Level", .8); wave = p.get("O1Wave", 0)

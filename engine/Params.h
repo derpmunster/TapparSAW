@@ -55,8 +55,10 @@ inline const char* const kOsc1Waves[] = {"Super Saw", "Super Square", "Super Tri
 inline const char* const kOsc2Waves[] = {"Saw", "Pulse", "Triangle", "Sine", "Drawn"};
 inline const char* const kOctaves[] = {"-2", "-1", "0", "+1", "+2"};
 inline const char* const kFilters[] = {"Poly 24 LP", "Poly 12 LP", "Poly BP", "Poly 24 HP", "Ladder 24 LP", "Ladder 12 LP",
-                                       "Grit LP", "Grit HP", "State LP", "State BP", "State Notch", "Howl 12 LP", "Regal 24 LP", "Silk 24 LP", "Thick 24 LP"};
+                                       "Grit LP", "Grit HP", "State LP", "State BP", "State Notch", "Howl 12 LP", "Regal 24 LP", "Silk 24 LP", "Thick 24 LP",
+                                       "Vowel Bass", "Vowel Tenor", "Vowel Alto", "Vowel Soprano"}; // the Vowel filters since 1.10
 constexpr int kFilters14 = 11; // 1.4 had the first 11
+constexpr int kFilters19 = 15; // 1.5 to 1.9 had the first 15
 inline const char* const kDriveTypes[] = {"Soft", "Warm", "Bite", "Fuzz"};
 inline const char* const kWheelTargets[] = {"Cutoff", "Vibrato"};
 inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random"};
@@ -104,7 +106,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Noise Level", "Noise", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Drift", "Drift", Kind::Percent, 0, 1, .2f, "%", nullptr},
     {"Glide", "Glide", Kind::Square, 0, 2000, 0, "ms", nullptr},
-    {"Filter Type", "Type", Kind::Choice, 0, 14, 0, "", kFilters},
+    {"Filter Type", "Type", Kind::Choice, 0, 18, 0, "", kFilters},
     {"Filter Cutoff", "Cutoff", Kind::Log, 20, 20000, 6000, "Hz", nullptr},
     {"Filter Resonance", "Reso", Kind::Percent, 0, 1, .15f, "%", nullptr},
     {"Filter Drive", "Drive", Kind::Percent, 0, 1, .15f, "%", nullptr},
@@ -310,6 +312,9 @@ inline float from14(int p, float n) {
     if (p == FType || p == DistType) return toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (p == FType ? kFilters14 - 1 : kDist14 - 1)));
     return n;
 }
+// A filter type saved by 1.5 to 1.9 as today's: 1.10 added the four Vowel filters at the end of the list, which moves the old
+// ones in the 0 to 1 range. A project knows it is from before 1.10 by a flag in its header (Instrument::load).
+inline float from19(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters19 - 1))) : n; }
 // Turns a value saved by 1.3 or older into today's. Envelope times ran from 1 or 2 ms to 10 s, the compressor's splits moved less, there were three distortions and no free delay time.
 inline float from13(int p, float n) {
     if (p == CLow) return toNorm(p, 40 * std::pow(20.f, std::clamp(n, 0.f, 1.f))); if (p == CHigh) return toNorm(p, 800 * std::pow(15.f, std::clamp(n, 0.f, 1.f)));

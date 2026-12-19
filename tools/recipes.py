@@ -80,3 +80,10 @@ def tweak(changes, path='engine/Presets.h'):
             if not n: s += (', ' if s else '') + '{%s, %s}' % (k, num(v))
         t = t[:m.start()] + m[1] + s + m[3] + m[4] + ', ' + im + m[6] + t[m.end():]
     open(path, 'w', encoding='utf-8').write(t)
+# ---- 1.10
+VBASS, VTENOR, VALTO, VSOP = 15, 16, 17, 18                                          # the Vowel filters
+VU, VO, VA, VE, VI = 200, 400, 800, 1600, 3200                                      # where each vowel sits on their Cutoff
+LOA, LOE, LOI, LOO, LOU, HIA, HIE, HII, HIO, HIU = range(17, 27)                    # vowel waves (presetWave): low voice A E I O U, then high
+(CHOIRAAH, CHOIROOH, ANGELEEH, SOLOAAH, VOWELWALK, BREATHY, HUM, BASSOOH) = range(47, 55) # Morph voices
+RESTLESS |= {VOWELWALK}
+def VF(voice, hz, q=.35, e=0, d=500, s=.3, a=0, drive=.1): return F(voice, hz, q, e, d, s, a, drive, key=0) # a Vowel filter: the Cutoff is the vowel, so it never follows the key

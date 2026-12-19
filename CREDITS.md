@@ -42,6 +42,8 @@ The 13 Morph instruments added in 1.5 (the Textures and Drum & Bass groups) use 
 
 The 900 Axechops phrases added in 1.9 are written for TapparSAW by tools/chops_19.py, after no song in particular, and come under the same MIT License. The phrases and the MIDI files in the zip are free to use in your music.
 
+The voices added in 1.10 use no recordings either. The four Vowel filters, the ten vowel waves and the eight Morph voices of the Voices group all come from one table of singers' formants (the frequency, level and width of five formants for each vowel as a bass, tenor, alto and soprano sing it: the classic measured table that formant synthesis has used for decades, as printed in the appendix of the Csound manual). tools/voices_110.cpp sings the Morph voices from it and tools/voices_110.sh makes them into instruments.
+
 VST is a registered trademark of Steinberg Media Technologies GmbH. The VST 3 SDK is used under the MIT License.
 
 MP3 reading uses minimp3 by Martin Fiedler and lieff (CC0).

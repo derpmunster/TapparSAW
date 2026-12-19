@@ -52,9 +52,59 @@ int main(int argc, char** argv) {
       closest = 99; double worstLevel = 0; for (int t : {0, 4, 8, 12}) { const auto soft = spectrum(t, .3f, .6f, 0); for (int sh = 1; sh < 4; ++sh) closest = std::min(closest, apart(soft, spectrum(t, .3f, .6f, sh))); }
       for (int t : {0, 4, 6, 8, 11, 12, 13, 14}) for (float dr : {.2f, .5f, .8f}) { double l[4]; for (int sh = 0; sh < 4; ++sh) { Rig r; r.plain(); r.set(FType, (float)t); r.set(Cutoff, 2000); r.set(Reso, .3f); r.set(FDrive, dr); r.set(FDriveType, (float)sh); r.s.noteOn(Rig::note(45)); r.run(48000); l[sh] = db(rms(r.L, 9600, 38000)); } for (int sh = 1; sh < 4; ++sh) worstLevel = std::max(worstLevel, fabs(l[sh] - l[0])); }
       printf("      drive types: closest to Soft by %.1f dB a harmonic, loudness within %.1f dB of it\n", closest, worstLevel); check(closest > 1 && worstLevel < 6, "every drive type has its own colour at about the same loudness");
-      bool ok = true; float most = 0; for (int t = 0; t <= Filter::Thick24; ++t) for (int sh = 0; sh < 4; ++sh) { Rig r; r.plain(); r.set(FType, (float)t); r.set(Reso, 1); r.set(FDrive, 1); r.set(FDriveType, (float)sh); r.set(O1Detune, .5f); r.s.set(O1Mix, .8f);
+      bool ok = true; float most = 0; for (int t = 0; t <= Filter::VowelSoprano; ++t) for (int sh = 0; sh < 4; ++sh) { Rig r; r.plain(); r.set(FType, (float)t); r.set(Reso, 1); r.set(FDrive, 1); r.set(FDriveType, (float)sh); r.set(O1Detune, .5f); r.s.set(O1Mix, .8f);
           for (int st : {24, 60, 96}) { int v = r.s.noteOn(Rig::note((float)st)); for (int k = 0; k < 40; ++k) { r.set(Cutoff, 20 * std::pow(1000.f, (k % 20) / 19.f)); r.run(480); } r.s.noteOff(v); r.run(4800); } for (float x : r.L) { ok &= std::isfinite(x); most = std::max(most, fabsf(x)); } }
       printf("      every type and drive at full resonance, swept: loudest sample %.2f\n", most); check(ok && most < 4, "no filter runs away, whatever the settings"); }
+    { // the Vowel filters (1.10): five formants as sung, the vowel chosen by Cutoff, about as loud as the other filters
+      // F1 is the strongest harmonic of a low note below 1.1 kHz; F2 a peak of the harmonics near where the singers' table puts it
+      static const float table[4][5][2] = {{{350, 600}, {400, 750}, {600, 1040}, {400, 1620}, {250, 1750}}, {{350, 600}, {400, 800}, {650, 1080}, {400, 1700}, {290, 1870}},
+                                           {{325, 700}, {450, 800}, {800, 1150}, {400, 1600}, {350, 1700}}, {{325, 700}, {450, 800}, {800, 1150}, {350, 2000}, {270, 2140}}}; // U O A E I
+      bool found = true; double worst = 0;
+      for (int v = 0; v < 4; ++v) for (int w = 0; w < 5; ++w) {
+          const float note = v < 2 ? 36.f : 45.f; const double f0 = 440 * exp2((note - 69) / 12.);
+          Rig r; r.plain(); r.set(FType, (float)(Filter::VowelBass + v)); r.set(Cutoff, 200 * std::pow(2.f, (float)w)); r.set(Reso, .35f); r.s.noteOn(Rig::note(note)); r.run(48000);
+          std::vector<double> h; for (int k = 1; k * f0 < 3200; ++k) h.push_back(db(level(r.L, k * f0, 48000, 9600, 32768)));
+          int f1 = 0; for (int k = 0; k < (int)h.size(); ++k) if ((k + 1) * f0 < 1100 && h[k] > h[f1]) f1 = k;
+          const double want1 = table[v][w][0], want2 = table[v][w][1], miss1 = fabs((f1 + 1) * f0 - want1) / std::max(1.05 * f0, .15 * want1); double miss2 = 9;
+          for (int k = 1; k + 1 < (int)h.size(); ++k) if (h[k] >= h[k - 1] && h[k] >= h[k + 1] && h[k] > h[f1] - 32) miss2 = std::min(miss2, fabs((k + 1) * f0 - want2) / std::max(1.5 * f0, .15 * want2));
+          worst = std::max(worst, std::max(miss1, miss2)); found &= miss1 <= 1 && miss2 <= 1;
+      }
+      printf("      the formants of 4 voices x 5 vowels: worst %.0f %% of the way to the tolerance\n", 100 * worst); check(found, "each Vowel filter sings U, O, A, E and I where the singers' table puts their formants");
+      auto loud = [](int t, float cutoff, float note) { Rig r; r.plain(); r.set(FType, (float)t); r.set(Cutoff, cutoff); r.set(Reso, .35f); r.s.noteOn(Rig::note(note)); r.run(48000); return db(rms(r.L, 9600, 38000)); };
+      double others = 0; for (int t : {0, 4, 8, 12, 13, 14}) others += loud(t, 2000, 48) / 6; double spread = 0, mean = 0;
+      for (int v = 0; v < 4; ++v) { double lo = 99, hi = -99; for (float hz = 200; hz < 13000; hz *= 1.4142f) { const double l = loud(Filter::VowelBass + v, hz, v < 2 ? 48.f : 60.f); lo = std::min(lo, l); hi = std::max(hi, l); mean += l / 52; } spread = std::max(spread, hi - lo); }
+      double keys = 0; { double lo = 99, hi = -99; for (float note : {36.f, 48.f, 60.f, 72.f}) { const double l = loud(Filter::VowelTenor, 800, note); lo = std::min(lo, l); hi = std::max(hi, l); } keys = hi - lo; }
+      printf("      Vowel filters %.1f dB against the low-passes at 2 kHz; across the Cutoff within %.1f dB, across four octaves of keys %.1f dB\n", mean - others, spread, keys);
+      check(fabs(mean - others) < 4 && spread < 5 && keys < 4, "the Vowel filters are about as loud as the others, whatever the vowel or key"); }
+    { // projects saved before the Vowel filters keep their filter type: 1.10 put four more at the end of the list
+      bool ok = true; std::ifstream in("tests/state-19.bin", std::ios::binary); std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), {}); auto i = std::make_unique<Instrument>();
+      ok &= !d.empty() && i->load(d.data(), d.size()) && (int)toReal(FType, i->synth.get(FType)) == Filter::Thick24 && fabsf(toReal(Cutoff, i->synth.get(Cutoff)) - 777) < 1 && (int)toReal(DistType, i->synth.get(DistType)) == 5;
+      for (int t = 0; t < 15; ++t) { auto a = std::make_unique<Instrument>(); auto s = a->save(); int32_t flags; std::memcpy(&flags, &s[12], 4); flags &= ~8; std::memcpy(&s[12], &flags, 4); const float n = t / 14.f; std::memcpy(&s[48 + 4 * FType], &n, 4);
+          auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)toReal(FType, b->synth.get(FType)) == t; } // as 1.5 to 1.9 stored each type
+      for (int t = 0; t <= Filter::VowelSoprano; ++t) { auto a = std::make_unique<Instrument>(); a->synth.set(FType, toNorm(FType, (float)t)); auto s = a->save(); auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)toReal(FType, b->synth.get(FType)) == t; }
+      check(ok, "projects from 1.5 to 1.9 keep their filter type, and every type saved now comes back as saved"); }
+    { // the vowel waves (1.10): clean single cycles, each with its strongest low harmonic on its vowel's first formant
+      bool ok = true; double worst = 0; static const int order[5] = {kA, kE, kI, kO, kU};
+      for (int i = 0; i < kVowelWaves; ++i) {
+          const Wave w = vowelWaveAt(i); const bool high = i >= 5; const double hz = high ? 261.63 : 130.81; float peak = 0; bool fin = true; for (float x : w) { fin &= std::isfinite(x); peak = std::max(peak, std::fabs(x)); }
+          int at = 1; double most = 0; for (int h = 1; h * hz < 1100; ++h) { std::complex<double> c = 0; for (int k = 0; k < kPoints; ++k) c += (double)w[k] * std::polar(1., -2 * M_PI * h * k / kPoints); if (std::abs(c) > most) most = std::abs(c), at = h; }
+          const double f1 = kVowelFormants[high ? kSoprano : kTenor][order[i % 5]][0][0], miss = fabs(at * hz - f1) / std::max(1.05 * hz, .15 * f1); worst = std::max(worst, miss); ok &= fin && fabsf(peak - 1) < 1e-3f && miss <= 1;
+      }
+      ok &= presetWave(17) == vowelWaveAt(0) && presetWave(26) == vowelWaveAt(9);
+      printf("      vowel waves: first formants worst %.0f %% of the way to the tolerance\n", 100 * worst); check(ok, "the ten vowel waves are clean, sit on their first formants, and presets reach them as waves 17 to 26"); }
+    { // the Morph voices (1.10) are told apart by the first formant: ah opens widest, oo less, ee least, and the hum is lowest
+      auto first = [](const char* n) { int at = -1; for (int i = 0; i < kNumBuiltIns; ++i) if (!std::strcmp(kBuiltIns[i].name, n)) at = i; if (at < 0) return 0.f; const Imprint im = builtInImprint(at); int best = 0; double top = -1;
+          for (int b = 0; b < kBands && bandHz(b) < 1000; ++b) { double s = 0; for (int f = 0; f < im.frames; ++f) s += im.level[(size_t)f * kBands + b]; if (s > top) top = s, best = b; } return im.body && im.body->modes >= 2 ? bandHz(best) : 0.f; };
+      const float aah = first("Choir Aah"), solo = first("Solo Aah"), breathy = first("Breathy Aah"), ooh = first("Choir Ooh"), low = first("Bass Ooh"), eeh = first("Angel Eeh"), hum = first("Hum"), walk = first("Vowel Walk");
+      printf("      Morph voices peak below 1 kHz: aah %.0f, %.0f and %.0f Hz, ooh %.0f and %.0f, ee %.0f, hum %.0f\n", aah, solo, breathy, ooh, low, eeh, hum);
+      check(walk > 0 && std::min({aah, solo, breathy}) > std::max(ooh, low) && std::min(ooh, low) > eeh && hum > 0 && hum <= eeh, "the eight Morph voices are there, each with a body, and sing ah, oo, ee and a hum where a singer would"); }
+    { // the Voices category (1.10): fifty sounds or more, sequences among them, a Vowel filter never follows the key, and each sings without Morph
+      int n = 0, seq = 0, keyed = 0, vowels = 0; double worst = 0; const char* who = "";
+      for (int p = 1; p < kNumPresets; ++p) { const Preset& q = kPresets[p]; if (q.category != KVoice) continue; ++n; seq += q.sequence;
+          auto i = std::make_unique<Instrument>(); i->loadPreset(p); if ((int)toReal(FType, i->synth.get(FType)) >= Filter::VowelBass) { ++vowels; keyed += toReal(FKey, i->synth.get(FKey)) > .01f; }
+          if (q.morph) { const float with = listen(*i, KVoice).loud; i->loadPreset(p); i->synth.set(MMode, 0); const float without = listen(*i, KVoice).loud; if (!(with - without < worst)) worst = with - without, who = q.name; } }
+      printf("      %d Voices sounds, %d sequences, %d on a Vowel filter; without Morph at most %.1f dB quieter (%s)\n", n, seq, vowels, worst, who);
+      check(n >= 50 && seq >= 4 && vowels >= n * 3 / 4 && keyed == 0 && worst < 6, "the Voices sounds: enough of them, the vowel stays put on every key, and each still sings with Morph off"); }
     { // aliasing: energy between harmonics of a high note
       Rig r; r.plain(); r.s.noteOn(Rig::note(96)); r.run(96000); const double f = 440 * exp2(27 / 12.); double h = level(r.L, f, 48000, 40000, 32768), a = 0; for (double x = 300; x < 12000; x += 37) { double m = fmod(x, f); if (m > 60 && m < f - 60) a = std::max(a, level(r.L, x, 48000, 40000, 32768)); } printf("      C7 saw: worst alias below 12 kHz %.0f dB\n", db(a / h)); check(db(a / h) < -38, "aliasing stays low on high notes"); }
     { Rig r; r.s.noteOn(Rig::note(60)); r.run(24000); int v = 0; (void)v; VoiceInput in = Rig::note(60); float held = 0, slide = 0; for (size_t i = 4001; i < r.L.size(); ++i) held = std::max(held, fabsf(r.L[i] - r.L[i - 1])); size_t o = r.L.size(); for (int b = 0; b < 100; ++b) { in.pitchCents += 12; in.modX = b * .002f; r.s.setInput(0, in); r.run(256); } for (size_t i = o; i < r.L.size(); ++i) slide = std::max(slide, fabsf(r.L[i] - r.L[i - 1])); printf("      largest step held %.3f, sliding %.3f\n", held, slide); check(slide < held * 2, "an octave slide is click-free"); }
@@ -179,10 +229,11 @@ int main(int argc, char** argv) {
       printf("      %d phrases: Trance %d, House %d, Hip-Hop %d, Jazzy %d\n", kNumChops, count[0], count[1], count[2], count[3]);
       check(kNumChops == 900 && count[0] == 200 && count[1] == 300 && count[2] == 300 && count[3] == 100 && (int)names.size() == kNumChops && fits, "900 phrases with names of their own, each inside its bars");
       bool same = true, differ = 0, firstKept = true, written = true; int changed = 0;
+      auto alike = [](const ChopNote* p, const ChopNote* q, int n) { for (int k = 0; k < n; ++k) if (p[k].at != q[k].at || p[k].len != q[k].len || p[k].deg != q[k].deg || p[k].alt != q[k].alt || p[k].vel != q[k].vel) return false; return true; }; // field by field: memcmp also compared the padding
       for (int i = 0; i < kNumChops; ++i) { ChopSettings a; a.chop = i; ChopNote x[kChopMost], y[kChopMost], z[kChopMost]; const int plain = buildChopPass(a, 3, x, kChopMost), raw = decodeChop(i, z, kChopMost);
           written &= plain == raw || chopLine(kChops[i].role); // lines lose only notes that started together
-          a.flair = 1; a.part[0] = {1, 16, 0, 100}; a.part[1] = {1, 16, 0, 100}; const int n = buildChopPass(a, 3, x, kChopMost), m = buildChopPass(a, 3, y, kChopMost); same &= n == m && !std::memcmp(x, y, sizeof(ChopNote) * n);
-          a.seed = 2; const int o = buildChopPass(a, 3, y, kChopMost); if (o != n || std::memcmp(x, y, sizeof(ChopNote) * n)) ++changed;
+          a.flair = 1; a.part[0] = {1, 16, 0, 100}; a.part[1] = {1, 16, 0, 100}; const int n = buildChopPass(a, 3, x, kChopMost), m = buildChopPass(a, 3, y, kChopMost); same &= n == m && alike(x, y, n);
+          a.seed = 2; const int o = buildChopPass(a, 3, y, kChopMost); if (o != n || !alike(x, y, n)) ++changed;
           for (int k = 0; k < raw; ++k) if (z[k].at == 0) { bool found = false; for (int j = 0; j < n; ++j) found |= x[j].at == 0 && x[j].deg == z[k].deg && x[j].alt == z[k].alt; firstKept &= found || chopLine(kChops[i].role); } }
       (void)differ; printf("      Roll again changes %d of %d phrases\n", changed, kNumChops);
       check(same && changed > kNumChops * 9 / 10 && firstKept && written, "Flair is the same for the same seed, new with a new one, and the first note stays");

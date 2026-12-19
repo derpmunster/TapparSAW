@@ -115,7 +115,7 @@ private:
         bx += 14; for (int b : {BWLoad, BWSave}) { btn[b] = {bx, by, 84, 28}; bx += 88; }
         btn[BPick] = {ed.x + 18, ey, 400, 28}; btn[BMap] = {ed.x + 426, ey, 132, 28}; btn[BCPrev] = {ed.x + ed.w - 18 - 2 * 236 - 8, ed.y + ed.h - 68, 236, 28}; btn[BCNext] = {ed.x + ed.w - 18 - 236, ed.y + ed.h - 68, 236, 28};
         btn[BColl] = {32, 100, 190, 28}; btn[BPlayed] = {502, 100, 176, 28}; btn[BFavs] = {686, 100, 128, 28}; btn[BShowAll] = {822, 100, 100, 28}; // the preset browser
-        for (int b = BShareP; b <= BFolder; ++b) btn[b] = {32, 318 + 28.f * (b - BShareP), 150, 24};
+        for (int b = BShareP; b <= BFolder; ++b) btn[b] = {32, 340 + 26.f * (b - BShareP), 150, 24}; // under the seven roles
 
         { const float sy = ed.y + 10; btn[BRun] = {ed.x + 18, sy, 80, 40}; for (int k = 0; k < 3; ++k) btn[kModes[k]] = {ed.x + 106 + 176.f * k, sy, 172, 40}; btn[BSeqClear] = {ed.x + 990, sy + 4, 84, 32}; } // sequencer: the modes as big cards (1.9.3)
         chopLayout(); arpLaid = ins.synth.get(SeqMode) > .5f;
@@ -483,26 +483,32 @@ private:
         for (size_t i = 0; i < files.size(); ++i) { MenuItem it{100 + (int)i, wideText(stem(files[i], 200).c_str())}; it.newColumn = i && i % 25 == 0; m.sub.push_back(it); }
         if (files.empty()) { MenuItem none{0, L"Use Save in the wave editor to add one"}; none.grayed = true; m.sub.push_back(none); } return m;
     }
+    // The vowel waves (1.10), ids 60 to 69: a sung A, E, I, O and U, for a low voice and a high voice.
+    static MenuItem vowelWaves(bool high) { MenuItem m{0, high ? L"Vowels, high voice" : L"Vowels, low voice"}; for (int i = 0; i < 5; ++i) m.sub.push_back({60 + 5 * high + i, kVowelNames[i]}); return m; }
     void waveMenu(int osc, const Box& b) {
         const OscParams& q = kOsc[osc]; const int now = (int)toReal(q.wave, ins.synth.get(q.wave)), drawn = osc ? kDrawn2 : kDrawn1; const bool flipped = ins.synth.get(q.invert) > .5f;
         std::vector<MenuItem> m{{1, L"Super Saw", superSaw(osc)}, {2, L"Saw", now == 0 && !superSaw(osc)}}; for (int i = 1; i <= drawn; ++i) m.push_back({2 + i, waveName(osc, i), now == i});
-        std::vector<std::string> files; m.push_back(MenuItem::line()); m.push_back(ownWaves(files)); m.push_back(MenuItem::line()); m.push_back({50, L"Invert", flipped});
+        std::vector<std::string> files; m.push_back(MenuItem::line()); m.push_back(ownWaves(files)); m.push_back(vowelWaves(false)); m.push_back(vowelWaves(true)); m.push_back(MenuItem::line()); m.push_back({50, L"Invert", flipped});
         const int r = popup(m, b);
         if (r == 1) { snapshot(); auto least = [&](int p, float v) { if (ins.synth.get(p) < .05f) bare(p, v); }; bare(q.wave, 0); bare(q.voices, toNorm(q.voices, 7)); bare(q.shape, 0); bare(q.stack, 0); least(q.detune, .35f); least(q.mix, .7f); least(q.width, .7f); } // seven voices around the note, as on the original
         else if (r == 2) { snapshot(); bare(q.wave, 0); bare(q.voices, 0); }
         else if (r > 2 && r < 50) once(q.wave, toNorm(q.wave, (float)(r - 2)));
         else if (r == 50) once(q.invert, flipped ? 0.f : 1.f);
+        else if (r >= 60 && r < 60 + kVowelWaves) useWave(vowelWaveAt(r - 60), osc);
         else if (r >= 100 && (size_t)(r - 100) < files.size()) loadWave(files[r - 100], osc);
     }
     void loadWave(const std::string& path, int osc) {
         std::vector<uint8_t> d; std::vector<float> m; double rate = 44100; Wave w;
         if (!readFile(path, d, 64 << 20) || !(wavePoints(d.data(), d.size(), w) || (readAudio(d.data(), d.size(), m, rate) && waveFromAudio(m, rate, w)))) { win->message(L"That file could not be read as a wave. Use a WAV or MP3."); return; }
+        useWave(w, osc);
+    }
+    void useWave(const Wave& w, int osc) { // the oscillator plays it as its drawn wave
         snapshot(); const OscParams& q = kOsc[osc]; ins.synth.waves[osc].set(w); if (toReal(q.wave, ins.synth.get(q.wave)) != (osc ? kDrawn2 : kDrawn1)) bare(q.wave, 1);
         if (editing == osc) { wave = w; spectrumOf(); } host.stateChanged(); dirty();
     }
     void waveFiles() {
-        std::vector<std::string> files; std::vector<MenuItem> m{ownWaves(files), MenuItem::line(), {1, L"Open a file..."}, {2, L"Open wave folder"}}; const int r = popup(m, btn[BWLoad]);
-        if (r == 1) { const std::string f = win->askOpen({"wav", "mp3"}); if (!f.empty()) loadWave(f, editing); } else if (r == 2) platform::reveal(waveFolder()); else if (r >= 100 && (size_t)(r - 100) < files.size()) loadWave(files[r - 100], editing);
+        std::vector<std::string> files; std::vector<MenuItem> m{ownWaves(files), vowelWaves(false), vowelWaves(true), MenuItem::line(), {1, L"Open a file..."}, {2, L"Open wave folder"}}; const int r = popup(m, btn[BWLoad]);
+        if (r == 1) { const std::string f = win->askOpen({"wav", "mp3"}); if (!f.empty()) loadWave(f, editing); } else if (r == 2) platform::reveal(waveFolder()); else if (r >= 60 && r < 60 + kVowelWaves) useWave(vowelWaveAt(r - 60), editing); else if (r >= 100 && (size_t)(r - 100) < files.size()) loadWave(files[r - 100], editing);
     }
     void saveWave() {
         const std::string f = win->askSave(waveFolder(), "My wave", "wav"); if (f.empty()) return;
@@ -1126,7 +1132,7 @@ private:
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.9.3\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
+        else if (r == 4) win->message(L"TapparSAW 1.10.0\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
         changed(); dirty();
     }
 
@@ -1344,7 +1350,7 @@ private:
         ins.synth.imprint.set(i); told([&] { const float a = real(ins, MAmount); fitMorph(ins, ins.synth.get(MMode) < .25f || a < .2f ? .7f : a); }); heat.reset(); note.clear(); host.stateChanged(); dirty();
     }
     void imprintMenu() { // by the way they are played
-        static const struct { const wchar_t* name; std::vector<const char*> of; } groups[] = {{L"Strings and keys", {"Grand Piano", "Harpsichord", "Concert Harp", "Zither Bend", "Pizzicato", "Upright Bass"}}, {L"Mallets and bells", {"Marimba", "Vibraphone", "Glockenspiel", "Tubular Bell", "Hand Chime", "Wood Bars", "Thumb Piano", "Log Drum", "Temple Gong"}}, {L"Bowed and blown", {"Violins", "Cellos", "Bowed Shiver", "Bowed Vibes", "Wine Glass", "Flute", "Clarinet", "Reed Breath", "French Horn", "Trumpet", "Muted Brass", "Cathedral Pipe"}}, {L"Unusual", {"Deep Drone", "Growl", "Hand Wah", "Falling Brass", "Wobble Metal", "Hand Siren"}}, {L"Textures", {"Tape Warmth", "Vinyl Dust", "Grain Cloud", "Tube Glow", "Soft Air", "Analog Drift"}}, {L"Drum & Bass", {"Reese Tear", "Neuro Grind", "Hoover Rasp", "Talking Bass", "Metal Snarl", "Liquid Round", "Foghorn"}}};
+        static const struct { const wchar_t* name; std::vector<const char*> of; } groups[] = {{L"Strings and keys", {"Grand Piano", "Harpsichord", "Concert Harp", "Zither Bend", "Pizzicato", "Upright Bass"}}, {L"Mallets and bells", {"Marimba", "Vibraphone", "Glockenspiel", "Tubular Bell", "Hand Chime", "Wood Bars", "Thumb Piano", "Log Drum", "Temple Gong"}}, {L"Bowed and blown", {"Violins", "Cellos", "Bowed Shiver", "Bowed Vibes", "Wine Glass", "Flute", "Clarinet", "Reed Breath", "French Horn", "Trumpet", "Muted Brass", "Cathedral Pipe"}}, {L"Unusual", {"Deep Drone", "Growl", "Hand Wah", "Falling Brass", "Wobble Metal", "Hand Siren"}}, {L"Textures", {"Tape Warmth", "Vinyl Dust", "Grain Cloud", "Tube Glow", "Soft Air", "Analog Drift"}}, {L"Drum & Bass", {"Reese Tear", "Neuro Grind", "Hoover Rasp", "Talking Bass", "Metal Snarl", "Liquid Round", "Foghorn"}}, {L"Voices", {"Choir Aah", "Choir Ooh", "Angel Eeh", "Solo Aah", "Bass Ooh", "Vowel Walk", "Hum", "Breathy Aah"}}};
         const std::string cur = ins.synth.imprint.get().name; std::vector<MenuItem> m; for (auto& q : groups) { MenuItem sub2{0, q.name}; for (const char* n : q.of) for (int i = 0; i < kNumBuiltIns; ++i) if (!std::strcmp(kBuiltIns[i].name, n)) { const bool on = cur == n; sub2.sub.push_back({i + 1, wideText(n), on}); sub2.checked |= on; } m.push_back(sub2); }
         const int r = popup(m, btn[BLibrary]); if (r > 0) useImprint(builtInImprint(r - 1));
     }

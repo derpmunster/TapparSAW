@@ -23,13 +23,13 @@ int main(int argc, char** argv) {
         auto soft = [&](int k, float cap, float bend) { const float v = real(i, k); if (v > cap) put(i, k, cap * std::pow(v / cap, bend)); }; // past the cap a setting still grows, only slower
 
         // room: the reverb stays out of the lows, tails end before they smear the next chord
-        static const float mix[] = {.15f, .3f, .26f, .36f, .3f, .3f}, decay[] = {1.6f, 3, 2.8f, 5, 3.2f, 3.5f}, release[] = {260, 600, 380, 1300, 1300, 1300}, air[] = {.7f, .5f, .5f, .5f, .5f, .6f}, touch[] = {.3f, .3f, .25f, .15f, .4f, .2f};
+        static const float mix[] = {.15f, .3f, .26f, .36f, .3f, .3f, .34f}, decay[] = {1.6f, 3, 2.8f, 5, 3.2f, 3.5f, 4}, release[] = {260, 600, 380, 1300, 1300, 1300, 1100}, air[] = {.7f, .5f, .5f, .5f, .5f, .6f, .55f}, touch[] = {.3f, .3f, .25f, .15f, .4f, .2f, .15f}; // the last for Voices (1.10)
         if (real(i, RvMix) > 0) { if (real(i, RvAir) < air[kind]) put(i, RvAir, air[kind]); soft(RvMix, mix[kind], .45f); soft(RvDecay, decay[kind], .45f); }
         soft(ARel, release[kind], .45f); soft(AAtt, 600, .5f);
         // touch: how hard a key is played opens the filter
         const int type = (int)real(i, FType); const bool low = type == 0 || type == 1 || type == 4 || type == 5 || type == 6 || type == 8; if (real(i, VelFilter) == 0 && low && real(i, Cutoff) < 16000) put(i, VelFilter, touch[kind]);
         // even from key to key: the filter follows the keyboard more where that helps, with the same tone at the home key
-        double least = unevenness(i, home); if (least > 3.5) { const float key = real(i, FKey), cut = real(i, Cutoff); float best = key; for (float k : {.45f, .6f, .8f, 1.f}) { if (k <= key + .05f) continue; put(i, FKey, k); put(i, Cutoff, cut * std::exp2((key - k) * (home - 60) / 12.f)); const double u = unevenness(i, home); if (u < least - .7) least = u, best = k; } put(i, FKey, best); put(i, Cutoff, cut * std::exp2((key - best) * (home - 60) / 12.f)); }
+        double least = unevenness(i, home); if (least > 3.5 && type < Filter::VowelBass) { /* a Vowel filter keeps its vowel on every key */ const float key = real(i, FKey), cut = real(i, Cutoff); float best = key; for (float k : {.45f, .6f, .8f, 1.f}) { if (k <= key + .05f) continue; put(i, FKey, k); put(i, Cutoff, cut * std::exp2((key - k) * (home - 60) / 12.f)); const double u = unevenness(i, home); if (u < least - .7) least = u, best = k; } put(i, FKey, best); put(i, Cutoff, cut * std::exp2((key - best) * (home - 60) / 12.f)); }
         const Heard h = polish(i, kind);
 
         printf("%s|%.2f|%.1f|%.1f", q.name, trouble(i, h, kind), h.loud, least); for (int o = 0; o < kOctaves9; ++o) printf("%c%.1f", o ? ' ' : '|', excess(h, kind, o));

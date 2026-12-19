@@ -81,7 +81,7 @@ public:
             P& p = part[k];
             const float c = c0 + (c1 - c0) * (k + .5f + .4f * mode.next()) / kPartials, f = warp * (std::exp(c / warp) - 1), width = (c1 - c0) / kPartials * (1 + f / warp);
             float power = width / (1 + std::pow(f / fc, 4.f)); if (f < tune) power *= std::pow(f / tune, 4.f);
-            power *= std::pow(std::clamp(f, 300.f, 7000.f) / 7000, 1.2f * wash); // a washy cymbal is mostly highs: its low modes are far quieter
+            power *= std::pow(std::clamp(f, 300.f, 7000.f) / 7000, 1.0f * wash); // a washy cymbal is mostly highs: its low modes are far quieter
             power *= 1 + .8f * (1 - edge) * std::exp(-std::pow(std::log2(f / (tune * 2.2f)), 2.f)); // towards the bell: the middle modes stand out
             const float amp = std::sqrt(power) * std::exp(scatter * mode.next()) * std::exp(.3f * vary * hit.next()); // some modes take the hit far better than their neighbours
             const float sizeHz = 1000 * std::max(1.f, tune / 400); // a sizeHz cymbal keeps its highs for longer

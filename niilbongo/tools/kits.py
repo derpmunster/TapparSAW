@@ -58,7 +58,7 @@ def rim(tune=1650, **k): return [S("bar", tune=tune, decay=.05, chr=.55, spread=
 def rim808(**k): return [S("pair", tune=460, spread=.9, decay=.045, chr=.2, tone=.8, pitch=0, snap=.6).o(k)]
 def stick(**k): return [S("bar", tune=1100, decay=.07, chr=.35, spread=.2, pitch=0, snap=.9, tone=.75).o(k)]
 def hat(decay=.06, tune=320, tone=.75, **k):
-    return [S("metal", tune=tune, decay=decay, pitch=0, tone=tone, chr=.25, spread=.5, snap=.15, noise=.35, noiseMode=HIGH, noiseDecay=decay * .9, velTone=.6, vary=.3).o(k)]
+    return [S("metal", tune=tune, decay=decay, pitch=0, tone=tone - .17, chr=.25, spread=.5, snap=.15, noise=.25, noiseMode=HIGH, noiseDecay=decay * .9, velTone=.6, vary=.3).o(k)]
 # The cymbal model, set by measuring real cymbals (dev/measure.py). decay here is the time to silence; callers give the
 # short figures the older recipes took, so the kits read as before.
 def hatAcoustic(decay=.07, tone=.85, tune=3600, **k):
@@ -66,7 +66,7 @@ def hatAcoustic(decay=.07, tone=.85, tune=3600, **k):
               noiseDecay=min(.2, .02 + decay * .4), velTone=.6, vary=.4).o(k)]
 def hatReal(decay=.06, tune=360, tone=.85, **k): return hatAcoustic(decay, min(1, tone), tune * 10, **k) # for the kits whose hats were recordings of real ones
 def cymbal(decay=1.6, tune=360, tone=.8, **k):
-    return [S("cymbal", tune=tune, decay=decay * 2.1, pitch=0, tone=.82 + (tone - .8) * .5, chr=.75, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)]
+    return [S("cymbal", tune=tune, decay=decay * 2.1, pitch=0, tone=.72 + (tone - .8) * .5, chr=.75, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)]
 def ride(decay=1.8, tone=.85, **k):
     return [S("cymbal", tune=500, decay=decay * 2.6, pitch=0, tone=.62 + (tone - .85) * .8, chr=.25, spread=.45, snap=.6, noise=.1, noiseMode=HIGH, noiseDecay=.02, velTone=.5, vary=.25).o(k)]
 def rideBell(**k): return [S("bell", tune=820, decay=1.6, pitch=0, chr=.95, spread=.2, snap=.5, tone=.85).o(k),
@@ -76,7 +76,7 @@ def tomAnalog(tune=110, decay=.35, **k): return [S(tune=tune, decay=decay, pitch
 def cowbell(tune=540, **k): return [S("pair", tune=tune, spread=.48, decay=.32, chr=0, tone=.55, pitch=0, snap=.2).o(k)]
 def cowbellReal(tune=470, **k): return [S("plate", tune=tune, decay=.5, pitch=0, chr=.8, spread=.35, snap=.7, tone=1, velTone=.5).o(k)]
 def clave(tune=2400, **k): return [S("bar", tune=tune, decay=.07, chr=.6, spread=.25, pitch=0, snap=.6, tone=.8).o(k)]
-def shaker(decay=.07, tone=.86, attack=.012, **k): return [S(body=0, snap=0, noise=1, noiseMode=HIGH, tone=tone, noiseDecay=decay, attack=attack, noiseRes=.15, vary=.6).o(k)]
+def shaker(decay=.07, tone=.86, attack=.012, **k): return [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.72 + (tone - .86) * .5, noiseDecay=decay, attack=attack, noiseRes=.1, vary=.6).o(k)]
 def tambourine(decay=.22, tone=.95, **k):
     return [S("cymbal", tune=5200, decay=decay * 3.4, pitch=0, tone=1 - (.95 - tone), chr=.7, spread=.9, snap=.2, noise=.3, noiseMode=HIGH, noiseDecay=.05, attack=.002, vary=.5).o(k)]
 def conga(tune=220, slap=False, **k):
@@ -336,7 +336,7 @@ percKit("Synthetic", dict(revSize=.55, revDecay=1.5, dlyTime=3, dlyFeed=.45, com
     P("Downlifter", "fx", [S(tune=900, decay=2, pitch=40, pitchTime=.7, snap=0, chr=.3)], reverb=.4)])
 
 # ---------------------------------------------------------------- writing
-ROLE_TARGET = {"kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -17, "ohat": -16, "cym": -16, "perc": -12, "fx": -13}
+ROLE_TARGET = {"kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -18.5, "ohat": -18, "cym": -19, "perc": -12, "fx": -13}
 
 def num(v):
     s = ("%.4f" % v).rstrip("0").rstrip(".")

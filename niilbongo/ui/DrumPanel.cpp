@@ -119,7 +119,7 @@ class DrumPanelImpl : public DrumPanel, public PanelEvents {
     enum Target { OfSound, OfPad, OfMaster };
     enum Kind { Knob, Switch, Number };
     struct Ctl { Target of; int field; Box b; const wchar_t* label; Kind kind = Knob; Box cell{}; }; // b: where the mouse takes it, cell: everything it draws
-    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, kNumBtns };
+    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, kNumBtns };
     enum Typing { NoTyping, PadName, KitName, Value };
 
 public:
@@ -141,6 +141,7 @@ public:
         const float m = std::max(d.outMeter[0].load(), d.outMeter[1].load()), lim = d.limiting.load(); if (std::fabs(m - seenMeter) > .003f || lim != seenLimit) { seenMeter = m; seenLimit = lim; hurt(meterBox); }
         if (d.revision != seenRevision) { seenRevision = d.revision; waveDirty = true; waveAt = 0; dirty(); }
         if (waveDirty && platform::ticks() - waveAt > 140) drawWave();
+        { const float at = d.grooveAt.load(); const int step = at < 0 ? -1 : (int)(at * 2); if (step != seenStep) { if ((step < 0) != (seenStep < 0)) hurt(btn[BGPlay]); seenStep = step; hurt(grooveBox); } }
         show();
     }
     void onDown(float x, float y, bool shift, bool ctrl, bool twice) override {
@@ -160,6 +161,7 @@ public:
             return;
         }
         if (waveBox.has(x, y) && !d.kit.pad[sel].empty()) { grabWave = true; win->capture(true); return; }
+        if (grooveBox.has(x, y)) { if (d.groove.count) { grabGroove = true; win->capture(true); } else grooveMenu(); return; }
         for (int i = 0; i < kNumBtns; ++i) if (shown(i) && btn[i].has(x, y)) { press(i); return; }
     }
     void onMove(float x, float y, bool shift) override {
@@ -167,14 +169,15 @@ public:
         if (grab >= 0) { const SoundField& f = field(grab); const float per = f.steps ? 3.2f / std::max(1, f.steps) * 60 : 170; set(grab, std::clamp(grabStart + (downY - y) / (shift ? per * 6 : per), 0.f, 1.f)); return; }
         if (grabPad >= 0) { if (std::fabs(x - downX) + std::fabs(y - downY) > 10) { moved = true; win->cursor(PanelWindow::Move); const int over = padAt(x, y); const int to = over >= 0 ? bank * kPadsPerBank + over : -1; if (to != dropPad) { if (dropPad >= 0) hurt(padBox(dropPad % kPadsPerBank)); dropPad = to; if (to >= 0) hurt(padBox(over)); show(); } } return; }
         if (grabWave) { if (std::fabs(x - downX) + std::fabs(y - downY) > 6) { grabWave = false; win->capture(false); dragOut(); } return; }
-        int h = -1; if (const int c = ctlAt(x, y); c >= 0) h = c; else if (const int p = padAt(x, y); p >= 0) h = 1000 + p; else if (waveBox.has(x, y)) h = 3000; else for (int i = 0; i < kNumBtns; ++i) if (shown(i) && btn[i].has(x, y)) h = 2000 + i;
-        if (h != hover) { hurtHover(); hover = h; hurtHover(); hurt(hintBox); win->cursor(h >= 0 && h < 1000 ? PanelWindow::Hand : h == 3000 ? PanelWindow::Move : PanelWindow::Arrow); show(); }
+        if (grabGroove) { if (std::fabs(x - downX) + std::fabs(y - downY) > 6) { grabGroove = false; win->capture(false); dragGroove(); } return; }
+        int h = -1; if (const int c = ctlAt(x, y); c >= 0) h = c; else if (const int p = padAt(x, y); p >= 0) h = 1000 + p; else if (waveBox.has(x, y)) h = 3000; else if (grooveBox.has(x, y)) h = 3001; else for (int i = 0; i < kNumBtns; ++i) if (shown(i) && btn[i].has(x, y)) h = 2000 + i;
+        if (h != hover) { hurtHover(); hover = h; hurtHover(); hurt(hintBox); win->cursor(h >= 0 && h < 1000 ? PanelWindow::Hand : h == 3000 || (h == 3001 && d.groove.count) ? PanelWindow::Move : PanelWindow::Arrow); show(); }
     }
     void onUp() override {
         win->capture(false);
         if (grab >= 0) { if (const int p = param(grab); p >= 0) host.endEdit(p); grab = -1; }
         if (grabPad >= 0) { if (moved && dropPad >= 0 && dropPad != grabPad) swapPads(grabPad, dropPad); if (dropPad >= 0) hurt(padBox(dropPad % kPadsPerBank)); grabPad = dropPad = -1; win->cursor(PanelWindow::Arrow); show(); }
-        grabWave = false;
+        grabWave = grabGroove = false;
     }
     void onLeave() override { if (hover >= 0) { hurtHover(); hover = -1; hurt(hintBox); show(); } }
     void onRight(float x, float y) override {
@@ -195,6 +198,7 @@ public:
 private:
     // ---------- layout ----------
     static constexpr float kPadX = 20, kPadY = 76, kPadSize = 108, kPadGap = 8, kPageX = 492, kPageY = 76, kPageW = 528, kPageH = 496;
+    static constexpr float kGrooveY = 584; // the groove strip, between the pads and the foot
     static constexpr float kMasterY = kPageY + 64, kMasterPitch = 150; // the master page has a caption above each of its three rows
     Box padBox(int i) const { return {kPadX + (i % 4) * (kPadSize + kPadGap), kPadY + (3 - i / 4) * (kPadSize + kPadGap), kPadSize, kPadSize}; } // pad 1 bottom left, like a drum machine
     void layout() {
@@ -207,7 +211,9 @@ private:
         for (int l = 0; l < kLayers; ++l) btn[BLayer + l] = {kPageX + 12 + l * 44, kPageY + 42, 40, 28};
         btn[BLayerOn] = {kPageX + 12 + 4 * 44 + 6, kPageY + 42, 70, 28};
         btn[BMute] = {kPageX + 12, kPageY + 42, 70, 28}; btn[BSolo] = {kPageX + 88, kPageY + 42, 70, 28};
-        meterBox = {700, 14, W - 62.f - 712, 34}; hintBox = {kPadX, 588, 456, 56}; waveBox = {kPageX, 588, kPageW, 56};
+        meterBox = {700, 14, W - 62.f - 712, 34}; hintBox = {kPadX, 636, 456, 56}; waveBox = {kPageX, 636, kPageW, 56};
+        btn[BGPlay] = {kPadX, kGrooveY, 44, 36}; btn[BGPrev] = {kPadX + 50, kGrooveY, 28, 36}; btn[BGroove] = {kPadX + 82, kGrooveY, 246, 36}; btn[BGNext] = {kPadX + 332, kGrooveY, 28, 36}; btn[BGSong] = {kPadX + 366, kGrooveY, 90, 36};
+        grooveBox = {kPageX, kGrooveY, kPageW, 36};
         auto grid = [&](Target of, float y0, float pitch, std::initializer_list<std::pair<int, const wchar_t*>> items) { // seven to a row; -1 leaves a gap
             int i = 0;
             for (auto& it : items) {
@@ -281,12 +287,38 @@ private:
         else if (b == BKit) kitMenu();
         else if (b == BMenu) mainMenu();
         else if (b == BSendAll) sendMenu();
+        else if (b == BGPlay) { // starts the groove on its own; stops it however it was started
+            if (!d.groove.count) useGroove(ownGroove());
+            if (d.grooveOn.load()) d.grooveOn = false; else if (d.grooveAt.load() >= 0) { d.follow = false; host.stateChanged(); hurt(btn[BGSong]); } else d.grooveOn = true;
+            hurt(btn[BGPlay]); show(); }
+        else if (b == BGPrev || b == BGNext) { const int at = grooveIndex(d.groove.number); useGroove(at < 0 ? ownGroove() : kFactoryGrooves[(at + (b == BGNext ? 1 : kNumFactoryGrooves - 1)) % kNumFactoryGrooves].number); }
+        else if (b == BGroove) grooveMenu();
+        else if (b == BGSong) { d.follow = !d.follow.load(); host.stateChanged(); hurt(btn[BGSong]); show(); }
     }
     void changed() { host.stateChanged(); waveDirty = true; waveAt = 0; dirty(); }
     int factoryIndex() const { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, d.kit.name) && d.kit.kind == kFactoryKits[i].kind) return i; return -1; }
     void useKit(const Kit& k) {
-        { std::lock_guard<std::mutex> g(d.edit); d.kit = k; }
+        const int was = factoryIndex(); int to = -1; for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, k.name) && k.kind == kFactoryKits[i].kind) to = i;
+        int groove = d.groove.number; // a kit's own groove makes way for the new kit's groove in the same place; one picked from elsewhere stays
+        if (groove >= 0 && was >= 0 && to >= 0 && d.groove.kit == was) { groove = to * 16 + groove % 16; if (grooveIndex(groove) < 0) groove = kFactoryGrooves[firstGrooveOf(to)].number; }
+        { std::lock_guard<std::mutex> g(d.edit); d.kit = k; if (groove != d.groove.number) d.setGroove(groove); }
         host.kitChanged(); host.stateChanged(); layer = 0; ++d.revision;
+    }
+    // ---------- grooves ----------
+    int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
+    void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); show(); }
+    void grooveMenu() {
+        std::vector<MenuItem> m; const int kit = factoryIndex(), now = d.groove.number; m.push_back({1, L"No groove", now < 0}); m.push_back(MenuItem::line());
+        if (kit >= 0) { for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == kit) m.push_back({100 + i, wide(kFactoryGrooves[i].name), kFactoryGrooves[i].number == now}); m.push_back(MenuItem::line()); }
+        for (int k = 0; k < kNumFactoryKits; ++k) { if (k == kit) continue; MenuItem sub{0, wide(kFactoryKits[k].name)}; for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == k) { sub.sub.push_back({100 + i, wide(kFactoryGrooves[i].name), kFactoryGrooves[i].number == now}); sub.checked |= kFactoryGrooves[i].number == now; } m.push_back(sub); }
+        const Box& b = btn[BGroove]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
+        if (r == 1) useGroove(-1); else if (r >= 100 && r < 100 + kNumFactoryGrooves) useGroove(kFactoryGrooves[r - 100].number);
+    }
+    void dragGroove() { // the groove as a MIDI file with this kit's notes, handed to whatever it is dropped on
+        Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; } if (!p.count) return;
+        const auto data = grooveMidi(p, notes, d.tempo()); std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "NiilBongo"; fs::create_directories(dir, ec);
+        const fs::path f = dir / fs::u8path(safeName(p.name) + ".mid"); { std::ofstream o(f, std::ios::binary); o.write((const char*)data.data(), (std::streamsize)data.size()); if (!o.good()) return; }
+        win->dragFile(f.u8string());
     }
     std::string folder() const { return platform::documents() + "/NiilBongo/Kits"; }
     std::string install(const Kit& k) { const std::string f = folder() + "/" + safeName(k.name) + ".niilbongo"; return saveKitFile(f, k) ? f : ""; }
@@ -381,7 +413,7 @@ private:
     // ---------- what to draw again ----------
     void dirty() { all = true; damage.clear(); if (win) win->redraw(); }
     void hurt(const Box& b) { if (!all) damage.push_back({b.x - 3, b.y - 3, b.w + 6, b.h + 6}); }
-    void hurtHover() { if (hover < 0) return; if (hover < 1000) { if (hover < (int)ctls.size()) hurt(ctls[hover].cell); } else if (hover < 2000) hurt(padBox(hover - 1000)); else if (hover < 3000) hurt(btn[hover - 2000]); else hurt(waveBox); }
+    void hurtHover() { if (hover < 0) return; if (hover < 1000) { if (hover < (int)ctls.size()) hurt(ctls[hover].cell); } else if (hover < 2000) hurt(padBox(hover - 1000)); else if (hover < 3000) hurt(btn[hover - 2000]); else hurt(hover == 3001 ? grooveBox : waveBox); }
     bool inDamage(const Box& b) const { if (all) return true; for (const Box& k : damage) if (b.x < k.x + k.w && k.x < b.x + b.w && b.y < k.y + k.h && k.y < b.y + b.h) return true; return false; }
     Area device(const Box& b) const { const int x = std::max(0, (int)std::floor(b.x * scale())), y = std::max(0, (int)std::floor(b.y * scale())); return {x, y, std::min(width(), (int)std::ceil((b.x + b.w) * scale())) - x, std::min(height(), (int)std::ceil((b.y + b.h) * scale())) - y}; }
     void show() { if (!win || all) return; for (const Box& k : damage) win->redrawArea(device(k)); }
@@ -486,6 +518,10 @@ private:
         if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfMaster ? wide(kMasterFields[k.field].name) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
         if (hover >= 1000 && hover < 2000) return L"Click a pad to hear and select it: higher up is harder.\nDrag it onto another pad to swap them. Right-click for more.";
         if (hover == 3000) return L"The selected pad's hit.\nDrag it out of the window to get it as a WAV file.";
+        if (hover == 3001) return d.groove.count ? L"The groove, one row for each pad it plays.\nDrag it out of the window to get it as a MIDI file with this kit's notes." : L"Grooves are drum patterns for every kit.\nClick to pick one.";
+        if (hover == 2000 + BGPlay) return L"Plays the groove on its own, at the song's tempo.\nClick again to stop.";
+        if (hover == 2000 + BGroove || hover == 2000 + BGPrev || hover == 2000 + BGNext) return L"Grooves: patterns in the style of each kit. This kit's own come first.\nA kit's own groove changes with the kit; one picked from another kit stays.";
+        if (hover == 2000 + BGSong) return L"On: the groove starts and stops with the song and keeps to its bars.\nOff: it plays only from its own Play button.";
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";
         if (hover == 2000 + BKit) return L"Kits: 12 drum kits, 8 percussion kits and your own.\nDrop a .niilbongo file on the window to add one.";
         if (hover == 2000 + BName) return L"The selected pad. Click to rename it.";
@@ -527,6 +563,23 @@ private:
         for (int b = 0; b < kBanks; ++b) { bool some = false, hit = false; for (int i = 0; i < kPadsPerBank; ++i) { some |= !d.kit.pad[b * kPadsPerBank + i].empty(); hit |= lit[b * kPadsPerBank + i] > 0; }
             button(g, BBank + b, std::wstring(1, L'A' + b), b == bank, 16); if (inDamage(btn[BBank + b]) && some && b != bank) { SolidBrush dot(hit ? s.text : s.accent); g.FillEllipse(&dot, btn[BBank + b].x + btn[BBank + b].w - 11, btn[BBank + b].y + 5, 6.f, 6.f); } }
         button(g, BSendAll, host.insideFL() ? L"Pads to mixer tracks" : L"Pads to outputs");
+        // the groove strip
+        { const bool going = d.grooveAt.load() >= 0 || d.grooveOn.load(); const Box& q = btn[BGPlay];
+          if (inDamage(q)) { button(g, BGPlay, L"", going); SolidBrush ink(going ? s.onAccent : s.text); const float cx = q.x + q.w / 2, cy = q.y + q.h / 2;
+              if (going) g.FillRectangle(&ink, cx - 6, cy - 6, 12.f, 12.f); else { PointF t[3] = {PointF(cx - 5, cy - 8), PointF(cx + 8, cy), PointF(cx - 5, cy + 8)}; g.FillPolygon(&ink, t, 3); } } }
+        button(g, BGPrev, L"\x2039", false, 18); button(g, BGNext, L"\x203A", false, 18); button(g, BGSong, L"With song", d.follow.load(), 12.5f);
+        if (inDamage(btn[BGroove])) { const Box& q = btn[BGroove]; button(g, BGroove, L""); const bool some = d.groove.count > 0; char t[24]; std::snprintf(t, sizeof t, "%d bpm", (int)std::lround(d.groove.bpm));
+            text(g, some ? wide(d.groove.name) : L"No groove", {q.x + 10, q.y, q.w - 84, q.h}, 14.5f, some ? s.text : s.soft, StringAlignmentNear, FontStyleBold); if (some) text(g, wide(t), {q.x + q.w - 86, q.y, 62, q.h}, 12, s.soft, StringAlignmentFar);
+            PointF a[3] = {PointF(q.x + q.w - 18, q.y + q.h / 2 - 3), PointF(q.x + q.w - 8, q.y + q.h / 2 - 3), PointF(q.x + q.w - 13, q.y + q.h / 2 + 3)}; SolidBrush o(s.accent); g.FillPolygon(&o, a, 3); }
+        if (inDamage(grooveBox)) { // the pattern: a row for each pad it plays, a column for each sixteenth
+            const Box& q = grooveBox; plate(g, q, s.panel, hover == 3001 ? s.accent : s.line, 8); const Pattern& p = d.groove;
+            if (!p.count) text(g, L"Grooves: patterns for every kit, played here in time with the song or dragged out as MIDI", q, 12.5f, s.soft);
+            else { int rows[kPads], n = 0; bool used[kPads] = {}; for (int i = 0; i < p.count; ++i) used[p.hit[i].pad % kPads] = true; for (int i = 0; i < kPads; ++i) if (used[i]) rows[i] = n++; else rows[i] = -1;
+                const float x0 = q.x + 8, w = q.w - 16, cw = w / p.steps, y0 = q.y + 5, rh = (q.h - 10) / std::max(n, 4), at = d.grooveAt.load();
+                SolidBrush bar(fade(s.line, 150)); for (int b = 4; b < p.steps; b += 4) g.FillRectangle(&bar, x0 + b * cw - .5f, b % 16 ? q.y + q.h - 8 : q.y + 4, 1.f, b % 16 ? 4.f : q.h - 8);
+                for (int i = 0; i < p.count; ++i) { const GrooveHit& h = p.hit[i]; SolidBrush dot(fade(at >= 0 && (int)at == h.step ? s.text : s.accent, (int)(90 + 165 * h.vel))); g.FillRectangle(&dot, x0 + h.at * cw + 1, y0 + (n - 1 - rows[h.pad % kPads]) * rh, std::max(2.f, cw - 2), std::max(1.5f, rh - 1)); }
+                if (at >= 0) { SolidBrush head(s.text); g.FillRectangle(&head, x0 + at * cw, q.y + 3, 1.5f, q.h - 6); } }
+        }
         // the page
         const Box page{kPageX, kPageY + 34, kPageW, kPageH - 34};
         if (inDamage(page)) plate(g, page, s.panel, s.line, 8);
@@ -566,7 +619,7 @@ private:
 #ifdef _WIN32
     std::map<int, std::unique_ptr<Font>> fonts; std::unique_ptr<StringFormat> formats[3];
 #endif
-    std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{};
+    std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1; bool grabGroove = false;
     int tab = TabSound, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping;
     float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
     std::vector<float> wave; Pad clip; Sound layerClip;

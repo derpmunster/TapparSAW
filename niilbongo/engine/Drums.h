@@ -6,6 +6,7 @@
 #include <mutex>
 #include "../../engine/Effects.h" // TapparSAW's reverb drives the reverb bus
 #include "Voice.h"
+#include "Groove.h"
 
 namespace nb {
 
@@ -172,6 +173,7 @@ public:
             Sound t = s; t.tune *= std::exp2(pd.fx.tune / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
             free().start(t, vel, padIndex, l, ++seed, ++clock);
         }
+        ++played;
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
         chain[padIndex].tail = (int)(sr * .3f);
     }
@@ -182,11 +184,34 @@ public:
         for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c], outs[c] + n, 0.f);
         std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
         for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r; trigger(e >> 16 & 0x7FFF, (e & 0xFFFF) / 65535.f); }
-        for (int at = 0; at < n; at += kBlock) {
-            const int m = std::min(kBlock, n - at);
-            block(outs, pairs, at, m);
+        // the groove: with the song when the host plays and "With song" is on, otherwise on its own Play button
+        const bool led = follow.load() && hostPlaying, run = groove.count > 0 && (led || grooveOn.load());
+        const double len = groove.steps, inc = bpm / 15 / sr; double rate = inc; // sixteenths a sample
+        if (run) {
+            double want = led ? std::fmod(hostBeats * 4, len) : 0; if (want < 0) want += len;
+            double off = want - std::fmod(gpos, len); if (off > len / 2) off -= len; else if (off < -len / 2) off += len;
+            if (!running || led != wasLed || (led && std::fabs(off) > .25)) { gpos = want; gnext = 0; glap = 0; while (gnext < groove.count && groove.hit[gnext].at < want - 1e-6) ++gnext; if (gnext == groove.count) { gnext = 0; glap = len; } }
+            else if (led) rate = std::max(inc * .5, inc + off / (sr * .25)); // a small error is steered away, never jumped: no hit twice, none lost
         }
+        running = run; wasLed = led;
+        for (int at = 0; at < n;) {
+            int m = std::min(kBlock, n - at);
+            if (run) {
+                const double wait = (glap + groove.hit[gnext].at - gpos) / rate;
+                if (wait < .5) { const GrooveHit& h = groove.hit[gnext]; if (h.pad < kPads) trigger(h.pad, h.vel); if (++gnext == groove.count) { gnext = 0; glap += len; } continue; }
+                m = std::min(m, (int)std::ceil(wait - .5));
+            }
+            block(outs, pairs, at, m); at += m;
+            if (run) { gpos += m * rate; if (gpos >= len && glap >= len) { gpos -= len; glap -= len; } }
+        }
+        grooveAt = run ? (float)std::fmod(gpos, len) : -1.f; hostBeats += n * bpm / 60 / sr; // until the host says otherwise
     }
+    // ---- grooves. setGroove: inside the edit lock. transport: on the audio thread before render, when the host tells where the song is.
+    uint32_t played = 0; // hits so far, for the tests
+    Pattern groove; std::atomic<bool> grooveOn{false}, follow{true}; std::atomic<float> grooveAt{-1};
+    void setGroove(int number) { readGroove(number, groove); running = false; }
+    double tempo() const { return bpm; }
+    void transport(bool playing, double beats) { hostPlaying = playing; hostBeats = beats; }
     int activeVoices() const { int c = 0; for (auto& v : voices) c += v.on; return c; }
 
 private:
@@ -197,7 +222,7 @@ private:
     }
     void flushLocked() {
         for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; }
-        if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0;
+        if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
@@ -243,9 +268,23 @@ private:
 
     static constexpr int kQueue = 64; std::atomic<uint32_t> queue[kQueue] = {}; std::atomic<uint32_t> w{0}; uint32_t r = 0;
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
+    bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
     std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain;
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; float tape[2] = {};
 };
+
+// What a project keeps: the kit, then the groove and whether it goes with the song. Older projects end after the kit.
+inline std::vector<uint8_t> saveState(Drums& d) {
+    auto k = std::make_unique<Kit>(); int32_t tail[3] = {0x31565247, -1, 1}; // "GRV1"
+    { std::lock_guard<std::mutex> g(d.edit); *k = d.kit; tail[1] = d.groove.number; tail[2] = d.follow.load(); }
+    auto o = saveKit(*k); const auto* b = (const uint8_t*)tail; o.insert(o.end(), b, b + sizeof tail); return o;
+}
+inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
+    auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;
+    int32_t tail[3] = {0, -1, 1}; if (size - used >= sizeof tail) { std::memcpy(tail, data + used, sizeof tail); if (tail[0] != 0x31565247) { tail[1] = -1; tail[2] = 1; } }
+    { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
+    ++d.revision; return true;
+}
 
 // One pad, played once and rendered until it has faded, as the kit plays it (its effects, sends and the master chain).
 // Interleaved stereo. For the window's picture and for dragging a hit out as a WAV.

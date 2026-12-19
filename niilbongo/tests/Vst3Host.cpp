@@ -60,9 +60,9 @@ int main(int, char** argv) {
           at = heard[0].size(); hit(36); run(60); check(sum(3, at) > 5, "with the kit and its routing"); run(300); reactivate(3, false);
           uint8_t junk[64] = {9, 9, 9}; MemoryStream js; int32 n = 60, w; js.write(&n, 4, &w); js.write(junk, 60, &w); js.seek(0, IBStream::kIBSeekSet, nullptr); check(comp->setState(&js) != kResultOk, "a state that is not ours is refused"); load(nb::factoryKit(0)); run(2); }
         // the window
-        WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "V"; RegisterClassA(&wc); HWND w = CreateWindowA("V", "", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 660, 0, 0, 0, 0);
+        WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "V"; RegisterClassA(&wc); HWND w = CreateWindowA("V", "", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 708, 0, 0, 0, 0);
         for (int k = 0; k < 5; ++k) {
-            IPlugView* v = ctl->createView(ViewType::kEditor); ViewRect r; const bool ok = v && v->getSize(&r) == kResultTrue && r.getWidth() == 1040 && r.getHeight() == 660 && v->attached(w, kPlatformTypeHWND) == kResultTrue && GetWindow(w, GW_CHILD);
+            IPlugView* v = ctl->createView(ViewType::kEditor); ViewRect r; const bool ok = v && v->getSize(&r) == kResultTrue && r.getWidth() == 1040 && r.getHeight() == 708 && v->attached(w, kPlatformTypeHWND) == kResultTrue && GetWindow(w, GW_CHILD);
             MSG m; for (int i = 0; i < 10; ++i) { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageA(&m); Sleep(5); }
             if (k == 0) { check(ok, "the window opens at its own size"); HWND c = GetWindow(w, GW_CHILD); size_t at = heard[0].size(); const LPARAM p = MAKELPARAM(20 + 2 * 116 + 54, 76 + 3 * 116 + 30); SendMessageA(c, WM_LBUTTONDOWN, MK_LBUTTON, p); SendMessageA(c, WM_LBUTTONUP, 0, p); run(60); check(sum(0, at) > 5, "clicking a pad in the window plays it"); }
             if (v) { v->removed(); v->release(); } if (k == 4) check(ok && !GetWindow(w, GW_CHILD), "the window survives reopening");

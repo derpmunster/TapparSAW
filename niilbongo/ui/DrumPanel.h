@@ -27,7 +27,7 @@ struct DrumHost {
 
 class DrumPanel {
 public:
-    static constexpr int W = 1040, H = 660;
+    static constexpr int W = 1040, H = 708;
     static float scale();
     static int width(); static int height();
     static DrumPanel* create(void* parent, DrumHost& host);

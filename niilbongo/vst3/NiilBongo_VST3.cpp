@@ -87,6 +87,7 @@ public:
             if (q->getParameterId() < (ParamID)nb::kNumParams) d.set((int)q->getParameterId(), (float)v);
         }
         if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid)) d.setTempo(data.processContext->tempo);
+        if (auto* c = data.processContext) d.transport((c->state & ProcessContext::kPlaying) && (c->state & ProcessContext::kProjectTimeMusicValid), c->projectTimeMusic); else d.transport(false, 0); // where the song is, for the groove
         const int total = data.numSamples > 0 ? (int)data.numSamples : 0;
         // the outputs the host listens to: every buffer it hands over starts out silent
         float* out[nb::kOutputs][2] = {}; bool loud[nb::kOutputs] = {};
@@ -122,16 +123,14 @@ public:
     }
 
     tresult PLUGIN_API getState(IBStream* s) override {
-        auto k = std::make_unique<nb::Kit>(); { std::lock_guard<std::mutex> g(d.edit); *k = d.kit; }
-        const auto data = nb::saveKit(*k); IBStreamer w(s, kLittleEndian);
+        const auto data = nb::saveState(d); IBStreamer w(s, kLittleEndian);
         return w.writeInt32((int32)data.size()) && w.writeRaw(data.data(), (TSize)data.size()) == (TSize)data.size() ? kResultOk : kResultFalse;
     }
     tresult PLUGIN_API setState(IBStream* s) override {
         IBStreamer r(s, kLittleEndian); int32 size = 0; if (!r.readInt32(size) || size <= 0 || size > 1 << 22) return kResultFalse;
-        std::vector<uint8_t> data(size); const TSize got = r.readRaw(data.data(), size); auto k = std::make_unique<nb::Kit>();
-        if (got <= 0 || !nb::loadKit(*k, data.data(), (size_t)got)) return kResultFalse;
-        { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; }
-        ++d.revision; sync();
+        std::vector<uint8_t> data(size); const TSize got = r.readRaw(data.data(), size);
+        if (got <= 0 || !nb::loadState(d, data.data(), (size_t)got)) return kResultFalse;
+        sync();
         if (componentHandler) componentHandler->restartComponent(kParamValuesChanged);
         return kResultOk;
     }

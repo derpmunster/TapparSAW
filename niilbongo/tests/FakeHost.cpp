@@ -17,11 +17,13 @@
 
 static float track[17][256][2]; static int asked = 0; // the mixer tracks after the channel's own
 static TFruityPlug* plug; static TVoiceHandle handles[16], extra[120]; static int kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
+static double songBeats = 0; static bool songOn = false; // the song's place, as FL tells it
 struct Host : TFruityPlugHost {
     intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override { // offers the same kind of right-click menu as FL
         static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Create automation clip", 0}, {(char*)"Link to controller...", 0}};
         if (id == FHD_GetParamMenuEntry) return value < 4 ? (intptr_t)&e[value] : 0;
         if (id == FHD_ParamMenu) { menuParam = (int)index; menuItem = (int)value; }
+        if (id == FHD_GetMixingTime && index == 0) { ((TFPTime*)value)->t = songBeats; ((TFPTime*)value)->t2 = songBeats; }
         return 0;
     }
     void _stdcall OnParamChanged(TPluginTag, int, int) override { ++changes; }
@@ -52,7 +54,7 @@ struct Host : TFruityPlugHost {
 };
 static std::vector<float> out, outR;
 static void render(int blocks, void (*each)(int) = nullptr) {
-    for (int b = 0; b < blocks; ++b) { if (each) each(b); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); } }
+    for (int b = 0; b < blocks; ++b) { if (each) each(b); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); if (songOn) songBeats += 256 * 2. / 48000; for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); } }
 }
 static double level(double hz, size_t from, size_t n) { double re = 0, im = 0; for (size_t i = 0; i < n; ++i) { double w = .5 - .5 * cos(2 * 3.14159265358979 * i / n), p = 2 * 3.14159265358979 * hz * i / 48000; re += out[from + i] * w * cos(p); im += out[from + i] * w * sin(p); } return 2 * hypot(re, im) / n; }
 // Detuned saws beat against each other, so sum the energy around the pitch.
@@ -78,7 +80,7 @@ static void setp(const char* n, float v) { plug->ProcessParam(param(n), (int)(v 
 using namespace nb;
 static std::vector<float> trackSum(17);
 static void play(int blocks) { // renders, and adds up what reached each mixer track
-    for (int b = 0; b < blocks; ++b) { memset(track, 0, sizeof track); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n);
+    for (int b = 0; b < blocks; ++b) { memset(track, 0, sizeof track); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); if (songOn) songBeats += 256 * 2. / 48000;
         for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); trackSum[0] += fabsf(f[0]) + fabsf(f[1]); } for (int t = 1; t <= 16; ++t) for (auto& f : track[t]) trackSum[t] += fabsf(f[0]) + fabsf(f[1]); }
 }
 static void load(const Kit& k) { const auto d = saveKit(k); IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); const int32_t n = (int32_t)d.size(); ULONG w; s->Write(&n, 4, &w); s->Write(d.data(), n, &w); LARGE_INTEGER z{}; s->Seek(z, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(s, FALSE); s->Release(); }
@@ -122,8 +124,8 @@ int main(int argc, char** argv) {
 
     // the window
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
-    HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 660, 0, 0, 0, 0);
-    plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); RECT c; GetClientRect(e, &c); check(c.right == 1040 && c.bottom == 660, "at its own size"); shot(e, dir, "sound");
+    HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 708, 0, 0, 0, 0);
+    plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); RECT c; GetClientRect(e, &c); check(c.right == 1040 && c.bottom == 708, "at its own size"); shot(e, dir, "sound");
     { size_t at = out.size(); const POINT p = padAt(2); click(e, p.x, p.y); play(60); check(sumOf(at) > 20, "clicking a pad plays it"); pump(80); shot(e, dir, "hit"); play(300); }
     click(e, 492 + 114 + 50, 90); shot(e, dir, "pad"); click(e, 492 + 228 + 50, 90); shot(e, dir, "master");
     { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {{(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 58}, {(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 20}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);
@@ -131,6 +133,17 @@ int main(int argc, char** argv) {
     click(e, 492 + 50, 90); // back to Sound
     { const Kit a = saved(); dragTo(e, {padAt(0), {padAt(0).x + 20, padAt(0).y}, padAt(5)}); const Kit b = saved(); check(!strcmp(b.pad[5].name, a.pad[0].name) && !strcmp(b.pad[0].name, a.pad[5].name) && b.pad[5].fx.note == a.pad[5].fx.note, "dragging a pad onto another swaps their sounds, not their notes"); shot(e, dir, "swapped"); load(a); }
     click(e, 20 + 46 + 20, 556); shot(e, dir, "bank_b"); click(e, 20 + 20, 556);
+    // grooves
+    { play(40); plug->Dispatcher(FPD_Flush, 0, 0); size_t at = out.size(); play(100); check(sumOf(at) < 1e-3f, "no groove plays until one is asked for");
+      at = out.size(); click(e, 20 + 22, 584 + 18); play(400); check(sumOf(at) > 100, "Play starts the kit's own groove"); pump(60); shot(e, dir, "groove");
+      click(e, 20 + 22, 584 + 18); play(900); at = out.size(); play(100); check(sumOf(at) < 1e-3f, "Play again stops it");
+      songBeats = 0; songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(400); check(sumOf(at) > 100, "the groove starts with the song");
+      songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(900); at = out.size(); play(100); check(sumOf(at) < 1e-3f, "and stops with it");
+      IStream* st; CreateStreamOnHGlobal(nullptr, TRUE, &st); plug->SaveRestoreState(st, TRUE); HGLOBAL hg; GetHGlobalFromStream(st, &hg); const uint8_t* raw = (const uint8_t*)GlobalLock(hg); int32_t n, tail[3]; memcpy(&n, raw, 4); memcpy(tail, raw + 4 + n - 12, 12); GlobalUnlock(hg);
+      check(tail[0] == 0x31565247 && tail[1] == 0 && tail[2] == 1, "the project keeps the groove and With song");
+      click(e, 20 + 366 + 45, 584 + 18); songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(200); check(sumOf(at) < 1e-3f, "With song off: the song does not start the groove"); songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0);
+      LARGE_INTEGER z{}; st->Seek(z, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(st, FALSE); st->Release(); songBeats = 8; songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(200); check(sumOf(at) > 50, "a loaded project plays its groove again");
+      songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(900); }
     plug->Dispatcher(FPD_ShowEditor, 0, 0); check(!plug->EditorHandle && !IsWindow(e), "window closes");
     for (int i = 0; i < 20; ++i) { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(5); RedrawWindow(plug->EditorHandle, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); plug->Dispatcher(FPD_ShowEditor, 0, 0); } check(true, "window survives 20 reopenings");
     plug->DestroyObject(); printf("%d failed\n", bad); return bad ? 1 : 0;

@@ -41,6 +41,7 @@ public:
             case FPD_ShowEditor: if (value) openEditor((void*)value); else closeEditor(); break;
             case FPD_SetSampleRate: if (value > 0) { Lock l(m); d.setSampleRate((double)value); } break;
             case FPD_Flush: { Lock l(m); d.flush(); break; }
+            case FPD_SetPlaying: playing = value != 0; break; // may come from the mixing thread
             case FPD_GetParamInfo: if (index >= 0 && index < kNumParams) { const SoundField& f = paramField((int)index); return f.steps ? PI_CantInterpolate : f.lo < 0 && !f.log ? PI_Centered : 0; } break;
         }
         return 0;
@@ -48,10 +49,10 @@ public:
     void _stdcall Idle_Public() override {}
     void _stdcall SaveRestoreState(IStream* s, BOOL save) override {
         ULONG n = 0;
-        if (save) { Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const auto data = saveKit(k); const int32_t size = (int32_t)data.size(); s->Write(&size, 4, &n); s->Write(data.data(), size, &n); return; }
+        if (save) { const auto data = saveState(d); const int32_t size = (int32_t)data.size(); s->Write(&size, 4, &n); s->Write(data.data(), size, &n); return; }
         int32_t size = 0; if (s->Read(&size, 4, &n) != S_OK || n != 4 || size <= 0 || size > 1 << 22) return;
         std::vector<uint8_t> data(size); s->Read(data.data(), size, &n);
-        Kit k; if (loadKit(k, data.data(), n)) { { std::lock_guard<std::mutex> g(d.edit); d.kit = k; } ++d.revision; }
+        loadState(d, data.data(), n);
     }
     void _stdcall GetName(int section, int index, int value, char* name) override {
         if (!name) return;
@@ -73,6 +74,7 @@ public:
     }
     void _stdcall Eff_Render(PWAV32FS, PWAV32FS, int) override {}
     void _stdcall Gen_Render(PWAV32FS dest, int& length) override {
+        { TFPTime now = {0, 0}; const bool on = playing.load(); if (on) fl->Dispatcher(HostTag, FHD_GetMixingTime, 0, (intptr_t)&now); Lock l(m); d.transport(on, now.t); } // where the song is, in beats, for the groove
         for (int pos = 0; pos < length;) {
             const int n = std::min(kChunk, length - pos);
             { Lock l(m); d.render(outs, kOutputs, n); }
@@ -137,7 +139,7 @@ private:
     void openEditor(void* parent) { if (panel) closeEditor(); panel = DrumPanel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
 
-    TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<int> moved{0};
+    TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<int> moved{0}; std::atomic<bool> playing{false};
     float buf[kOutputs * 2][kChunk]; float* outs[kOutputs * 2];
     struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
     Drums d;

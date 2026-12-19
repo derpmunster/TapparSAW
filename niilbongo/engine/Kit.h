@@ -59,10 +59,10 @@ static_assert(sizeof(Sound) == Sound::kCount * sizeof(float), "Sound is a list o
 
 struct SoundField { const char* name; float lo, hi; bool log; int steps; const char* unit; };
 inline const SoundField kSoundFields[Sound::kCount] = {
-    {"Model", 0, kNumModels - 1, false, kNumModels - 1, ""}, {"Tune", 20, 5000, true, 0, "Hz"}, {"Decay", .01f, 8, true, 0, "s"}, {"Tone", 0, 1, false, 0, "%"},
+    {"Model", 0, kNumModels - 1, false, kNumModels - 1, ""}, {"Tune", 20, 8000, true, 0, "Hz"}, {"Decay", .01f, 12, true, 0, "s"}, {"Tone", 0, 1, false, 0, "%"},
     {"Snap", 0, 1, false, 0, "%"}, {"Body", 0, 1, false, 0, "%"}, {"Noise", 0, 1, false, 0, "%"}, {"Drive", 0, 1, false, 0, "%"},
     {"Pitch", 0, 48, false, 0, "st"}, {"Pitch time", .002f, 1, true, 0, "s"}, {"Char", 0, 1, false, 0, "%"}, {"Spread", 0, 1, false, 0, "%"},
-    {"Noise decay", .005f, 4, true, 0, "s"}, {"Noise type", 0, kNumNoiseModes - 1, false, kNumNoiseModes - 1, ""}, {"Noise reso", 0, 1, false, 0, "%"}, {"Attack", 0, 1, false, 0, "s"},
+    {"Noise decay", .005f, 4, true, 0, "s"}, {"Noise type", 0, kNumNoiseModes - 1, false, kNumNoiseModes - 1, ""}, {"Noise reso", 0, 1, false, 0, "%"}, {"Attack", 0, 4, false, 0, "s"},
     {"Vel level", 0, 1, false, 0, "%"}, {"Vel tone", 0, 1, false, 0, "%"}, {"Vary", 0, 1, false, 0, "%"}, {"Level", 0, 2, false, 0, ""},
     {"Vel low", 0, 1, false, 0, ""}, {"Vel high", 0, 1, false, 0, ""}, {"Pan", -1, 1, false, 0, ""}, {"On", 0, 1, false, 1, ""}};
 

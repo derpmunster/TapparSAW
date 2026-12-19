@@ -91,7 +91,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); d->shapeGroove(0, .22f, 1.3f); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, state.data(), state.size()) && e->gSpeed == 0 && e->gSwing == .22f && e->gFeel == 1.3f && e->groove.steps == a.steps * 2, "a project keeps them");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - 16 - 76) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - kFxChunk - 16 - 76) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
     }
     { // 1.0.5 Flair: fills, variations, hits and pauses on any groove
         Pattern a; readGroove(0, a); Flair f; f.on = 1; for (auto& q : f.part) q.every = 0;
@@ -123,7 +123,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->flair = fi; d->flair.seed = 9; d->setGroove(0); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, state.data(), state.size()) && e->flair.on == 1 && e->flair.seed == 9 && e->flair.part[FFill].every == 4 && e->groove.steps == 128 && e->groove.count == d->groove.count, "a project keeps the flair");
-        auto o = std::make_unique<Drums>(); o->setSampleRate(sr); check(loadState(*o, state.data(), state.size() - 76) && o->flair.on == 0 && o->groove.steps == a.steps, "a project from before 1.0.5 has none");
+        auto o = std::make_unique<Drums>(); o->setSampleRate(sr); check(loadState(*o, state.data(), state.size() - kFxChunk - 76) && o->flair.on == 0 && o->groove.steps == a.steps, "a project from before 1.0.5 has none");
     }
     { // 1.0.4: the limiter's look-ahead is told to the host, and every output waits the same time
         auto first = [&](int out, bool limit) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.pad[0].fx.output = (float)out; d->kit.master[MLimit] = limit; }
@@ -138,6 +138,29 @@ int main() {
             d->tap(2, 1); for (int at = 0; at < sr; at += 256) { d->render(o, 1, 256); out.insert(out.end(), L.begin(), L.end()); } return out; };
         const auto a = hitAfter(0), b = hitAfter(sr * 4); double diff = 0, sum = 0; bool finite = true; for (size_t i = 0; i < a.size(); ++i) { diff += std::fabs(a[i] - b[i]); sum += std::fabs(a[i]); finite &= std::isfinite(b[i]); }
         check(finite && sum > 10 && diff < sum * 1e-3, "a hit after a long silence sounds as it does on a fresh engine");
+    }
+    { // 1.0.8: FX states. Every kit starts Dry; Room, Mix and Big bring their effects in; a project keeps them; AGGRO adds no room in Dry
+        bool dry = true, distinct = true; for (int k = 0; k < kNumFactoryKits; ++k) { const Kit f = factoryKit(k); dry &= f.fxIndex() == 0 && f.master[MRevLevel] == 0 && f.master[MDlyLevel] == 0 && f.master[MComp] == 0 && f.master[MTape] == 0 && f.master[MGlue] == 0;
+            for (const Pad& p : f.pad) dry &= p.fx.reverb == 0 && p.fx.delay == 0; distinct &= f.fxs[1].master[MRevSize - kFxFirst] != f.fxs[3].master[MRevSize - kFxFirst]; }
+        check(dry, "every factory kit starts Dry: no reverb, echo, compressor, tape, glue or sends"); check(distinct, "and every kit has a Room and a Big of its own");
+        auto tail = [&](int state, float aggro) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.aggro = aggro; d->set(kFxParam, toNorm(kFxField, (float)state)); }
+            d->tap(2, 1); run(*d, sr); return run(*d, sr / 2); }; // what is left a second after a snare
+        check(tail(0, .5f) < 1e-3f && tail(3, .5f) > 3e-3f, "Dry leaves no tail after the snare; Big does");
+        check(tail(0, 0) < 1e-3f, "AGGRO at mellow adds no room to a Dry kit");
+        Kit k = factoryKit(4); k.applyFx(1); const float room = k.master[MRevSize]; k.master[MRevSize] = .12f; k.applyFx(2); const bool mixIn = k.master[MRevSize] == k.fxs[2].master[MRevSize - kFxFirst]; k.applyFx(1);
+        check(room > 0 && mixIn && k.master[MRevSize] == .12f, "a tweak made in one state is still there on the way back");
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = k; d->kit.applyFx(3); d->kit.master[MDlyFeed] = .61f; }
+        auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
+        check(loadState(*e, st.data(), st.size()) && e->kit.fxIndex() == 3 && e->kit.master[MDlyFeed] == .61f && e->kit.fxs[1].master[MRevSize - kFxFirst] == .12f && e->kit.fxs[0].trim == d->kit.fxs[0].trim, "a project keeps its FX state and all four");
+        auto o = std::make_unique<Drums>(); o->setSampleRate(sr);
+        check(loadState(*o, st.data(), st.size() - kFxChunk) && o->kit.fxIndex() == 2 && o->kit.master[MDlyFeed] == .61f && o->kit.fxs[2].trim == 0 && o->kit.fxs[0].master[MRevLevel - kFxFirst] == 0, "a project from before 1.0.8 keeps its effects as they were, as its Mix");
+        Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.fxIndex() == 3 && back.fxs[1].master[MRevSize - kFxFirst] == .12f, "a kit file keeps its four states");
+        auto u = std::make_unique<Drums>(); u->setSampleRate(sr); { std::lock_guard<std::mutex> g(u->edit); u->kit = factoryKit(0); } u->set(kFxParam, toNorm(kFxField, 2)); const bool viaHost = u->kit.fxIndex() == 2 && u->kit.master[MRevLevel] > 0;
+        char t[32]; formatParam(kFxParam, 3, t, sizeof t); float back3 = -1; check(viaHost && !std::strcmp(t, "Big") && parseParam(kFxParam, "Room", back3) && back3 == 1, "the host's FX parameter picks a state by name");
+        auto loud = [&](int state) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.applyFx(state); d->setGroove(0); } d->grooveOn = true;
+            std::vector<float> L(512), R(512); float* o2[2] = {L.data(), R.data()}; double e2 = 0; for (int at = 0; at < sr * 8; at += 512) { d->render(o2, 1, 512); for (int i = 0; i < 512; ++i) e2 += L[i] * L[i] + R[i] * R[i]; } return 10 * std::log10(e2 + 1e-12); };
+        const double l0 = loud(0), l1 = loud(1), l2 = loud(2), l3 = loud(3);
+        check(std::fabs(l1 - l0) < 2.5 && std::fabs(l2 - l0) < 2.5 && std::fabs(l3 - l0) < 2.5, "a groove is about as loud in every state");
     }
     std::printf("%d failed\n", failed); return failed != 0;
 }

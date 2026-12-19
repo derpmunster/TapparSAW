@@ -147,7 +147,8 @@ public:
     void flush() { std::lock_guard<std::mutex> g(edit); flushLocked(); }
 
     // Host parameters, 0..1
-    void set(int p, float norm) { if (p >= 0 && p < kNumParams) *paramPtr(kit, p) = fromNorm(paramField(p), norm); }
+    void set(int p, float norm) { if (p == kFxParam) { const int to = (int)std::lround(fromNorm(kFxField, norm)); if (to != kit.fxIndex()) { kit.applyFx(to); ++revision; } return; } /* 1.0.8: a state brings its effects in */
+                                 if (p >= 0 && p < kNumParams) *paramPtr(kit, p) = fromNorm(paramField(p), norm); }
     float get(int p) const { return p >= 0 && p < kNumParams ? toNorm(paramField(p), *paramPtr(const_cast<Kit&>(kit), p)) : 0; }
     float real(int p) const { return *paramPtr(const_cast<Kit&>(kit), p); }
 
@@ -265,7 +266,7 @@ private:
             float* L = outs[pair * 2] + at; float* R = outs[pair * 2 + 1] + at;
             float pk = 0;
             for (int s = 0; s < n; ++s) { const float x = pad[s]; L[s] += x * gl; R[s] += x * gr; pk = std::max(pk, std::fabs(x * g)); }
-            const float rv = std::min(1.f, f.reverb + .4f * mellow); // AGGRO down: more room
+            const float rv = std::min(1.f, f.reverb + (kit.fxIndex() ? .4f * mellow : 0.f)); // AGGRO down: more room (1.0.8: but Dry stays dry)
             if (rv > 0) for (int s = 0; s < n; ++s) { sendL[s] += pad[s] * gl * rv; sendR[s] += pad[s] * gr * rv; }
             if (f.delay > 0) for (int s = 0; s < n; ++s) { dsL[s] += pad[s] * gl * f.delay; dsR[s] += pad[s] * gr * f.delay; }
             meter[i] = std::max(pk, meter[i].load() * .97f);
@@ -292,12 +293,12 @@ private:
         }
         if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
         if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
-        { // AGGRO changes the sound, not the loudness (Eetu): a trim measured over every kit's grooves (see dev notes, /tmp/nbd/loud.cpp in HANDOFF)
-            static const float trim[11] = {0.40f, -0.32f, -0.40f, -0.38f, -0.20f, 0, -4.16f, -6.24f, -8.01f, -8.53f, -7.57f};
-            const float x = std::clamp(kit.aggro, 0.f, 1.f) * 10; const int i = std::min(9, (int)x); const float db = trim[i] + (trim[i + 1] - trim[i]) * (x - i);
+        { // AGGRO changes the sound, not the loudness (Eetu): a trim measured over every kit's grooves (tools/aggrotrim.py)
+            static const float trims[2][11] = {{0.04f, -0.83f, -0.85f, -0.75f, -0.37f, 0, -7.98f, -9.93f, -12.04f, -12.75f, -11.83f}, {0.21f, -0.82f, -0.92f, -0.83f, -0.45f, 0, -4.87f, -6.38f, -8.17f, -8.75f, -7.85f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
+            const float* trim = trims[kit.fxIndex() == 0 ? 0 : 1]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * 10; const int i = std::min(9, (int)x); const float db = trim[i] + (trim[i + 1] - trim[i]) * (x - i);
             if (db != 0) { const float g = std::pow(10.f, db / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
         }
-        const float vol = m[MVolume] <= -59.9f ? 0 : std::pow(10.f, m[MVolume] / 20);
+        const float vol = m[MVolume] <= -59.9f ? 0 : std::pow(10.f, (m[MVolume] + kit.fxs[kit.fxIndex()].trim) / 20); // 1.0.8: each FX state as loud as the others
         for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
         lim.process(L, R, n, m[MLimit] > .5f); limiting = lim.reduction();
         { const int dl = lim.latency(), mask = kLate - 1; /* 1.0.4: the other outputs wait as long as the main pair's limiter, so every pad stays in line */
@@ -324,7 +325,8 @@ inline std::vector<uint8_t> saveState(Drums& d) {
     auto o = saveKit(*k); const auto* b = (const uint8_t*)tail; o.insert(o.end(), b, b + sizeof tail);
     const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); // "AGR1", 1.0.1
     const struct { int32_t tag, speed; float swing, feel; } gs{0x31435247, d.gSpeed, d.gSwing, d.gFeel}; b = (const uint8_t*)&gs; o.insert(o.end(), b, b + sizeof gs); // "GRC1", 1.0.4
-    const struct { int32_t tag; Flair f; } fl{0x31524C46, d.flair}; b = (const uint8_t*)&fl; o.insert(o.end(), b, b + sizeof fl); return o; // "FLR1", 1.0.5
+    const struct { int32_t tag; Flair f; } fl{0x31524C46, d.flair}; b = (const uint8_t*)&fl; o.insert(o.end(), b, b + sizeof fl); // "FLR1", 1.0.5
+    putFx(o, *k); return o; // "FXS1", 1.0.8
 }
 inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;
@@ -333,6 +335,7 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     struct { int32_t tag, speed; float swing, feel; } gs{0, 1, kAsWritten, kAsWritten}; // older projects: every groove as written
     if (size - used >= sizeof tail + 8 + sizeof gs) { std::memcpy(&gs, data + used + sizeof tail + 8, sizeof gs); if (gs.tag != 0x31435247 || gs.speed < 0 || gs.speed > 2 || !(gs.swing >= 0) || !(gs.feel >= 0)) gs = {0, 1, kAsWritten, kAsWritten}; }
     struct { int32_t tag; Flair f; } fl{}; if (size - used >= sizeof tail + 8 + sizeof gs + sizeof fl) { std::memcpy(&fl, data + used + sizeof tail + 8 + sizeof gs, sizeof fl); if (fl.tag != 0x31524C46 || !flairOk(fl.f)) fl.f = Flair(); } // older projects: no flair
+    { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at) getFx(*k, data + at, size - at); } // 1.0.8; older projects: their effects as saved are Mix
     { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     ++d.revision; return true;
 }

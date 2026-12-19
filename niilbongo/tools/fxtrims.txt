@@ -1,0 +1,24 @@
+# FX state trims in dB (Dry Room Mix Big), written by fxlevel.py; kits.py puts them into FactoryKits.h
+House|2.04 0.10 0.00 0.24
+Techno|2.44 0.75 0.00 0.54
+Trance|0.51 -0.50 0.00 0.29
+DnB|5.87 1.53 0.00 -0.20
+Jungle|6.73 2.03 0.00 -0.20
+Hip-Hop|5.79 1.43 0.00 0.10
+Trap|0.59 -0.58 0.00 0.64
+Synthwave|3.85 1.25 0.00 -0.12
+Electro|2.66 0.23 0.00 0.44
+Breakbeat|7.08 1.70 0.00 -0.23
+Lo-fi Chill|5.73 1.23 0.00 -0.05
+Pop Rock|6.54 1.75 0.00 -0.35
+Latin|3.00 0.03 0.00 -1.31
+Afro|3.85 0.26 0.00 -0.65
+Middle Eastern|4.24 0.48 0.00 -0.55
+Indian|4.24 0.38 0.00 -0.90
+Orchestral|4.88 0.61 0.00 -0.58
+Foley|4.75 0.58 0.00 -0.63
+Metal and Bells|4.43 0.75 0.00 -0.12
+Synthetic|0.65 -0.40 0.00 0.79
+GM Acoustic|4.74 0.88 0.00 -0.33
+Jazz|4.40 0.58 0.00 -0.59
+Metal|4.71 1.63 0.00 0.25

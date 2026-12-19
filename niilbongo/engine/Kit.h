@@ -119,6 +119,13 @@ inline const float kMasterDefaults[kNumMaster] = {0, .45f, 1.6f, .5f, 1, 2, .35f
 inline const char* const kDelayTimes[8] = {"1/16", "1/8 T", "1/8", "1/8 D", "1/4 T", "1/4", "1/4 D", "1/2"};
 inline const double kDelayBeats[8] = {.25, 1 / 3., .5, .75, 2 / 3., 1, 1.5, 2};
 
+// 1.0.8 (Eetu: every kit dry by default, with effect settings to pick from): an FX state is the master's effects (reverb,
+// delay, compressor, tape, glue) and every pad's reverb and delay sends, plus a level trim so that switching never jumps the
+// volume. A kit carries four: Dry, Room, Mix (the kit as made) and Big.
+constexpr int kFxStates = 4, kFxFirst = MRevSize, kFxFields = MGlue - MRevSize + 1; // master fields 1..13
+inline const char* const kFxNames[kFxStates] = {"Dry", "Room", "Mix", "Big"};
+struct FxState { float master[kFxFields]; float send[kPads][2]; float trim = 0; };
+
 enum KitKind { DrumKit, PercKit, UserKit };
 struct Kit {
     char name[32] = "Empty";
@@ -126,18 +133,56 @@ struct Kit {
     Pad pad[kPads];
     float master[kNumMaster];
     float aggro = .5f; // 1.0.1: the AGGRO knob, 0 mellow, .5 the kit as made, 1 everything pushed. Not in kit files: every kit starts at 50
-    Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } }
+    FxState fxs[kFxStates]; // 1.0.8
+    float fx = 2;           // which of them is in; a kit from before 1.0.8 is its own Mix
+    Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } deriveFx(); }
+    int fxIndex() const { return std::clamp((int)std::lround(fx), 0, kFxStates - 1); }
+    // the effects as they stand now, into a state
+    void captureFx(FxState& s) const { std::memcpy(s.master, master + kFxFirst, sizeof s.master); for (int i = 0; i < kPads; ++i) { s.send[i][0] = pad[i].fx.reverb; s.send[i][1] = pad[i].fx.delay; } }
+    // a state in: what was set in the state being left stays with it, so a tweak is still there on the way back
+    void applyFx(int to, bool keep = true) {
+        to = std::clamp(to, 0, kFxStates - 1); if (keep) captureFx(fxs[fxIndex()]);
+        const FxState& s = fxs[to]; std::memcpy(master + kFxFirst, s.master, sizeof s.master);
+        for (int i = 0; i < kPads; ++i) { pad[i].fx.reverb = s.send[i][0]; pad[i].fx.delay = s.send[i][1]; } fx = (float)to;
+    }
+    // For a kit that has no states of its own (made before 1.0.8): its effects as they are become Mix, Dry is them off,
+    // and Room and Big are made from Mix. Trims stay 0, so the kit sounds exactly as it did.
+    void deriveFx() {
+        FxState mix; captureFx(mix); mix.trim = 0; fxs[2] = mix;
+        FxState dry = mix; dry.master[MRevLevel - kFxFirst] = dry.master[MDlyLevel - kFxFirst] = 0; dry.master[MComp - kFxFirst] = dry.master[MTape - kFxFirst] = dry.master[MGlue - kFxFirst] = 0;
+        for (auto& sd : dry.send) sd[0] = sd[1] = 0; fxs[0] = dry;
+        FxState room = mix; float* m = room.master - kFxFirst; m[MRevSize] = .3f; m[MRevDecay] = .7f; m[MRevLevel] = 1; m[MDlyLevel] = 0; m[MTape] = 0; m[MGlue] = std::max(m[MGlue], .15f);
+        for (int i = 0; i < kPads; ++i) { room.send[i][0] = std::max(mix.send[i][0] * .6f, pad[i].empty() ? 0.f : .12f); room.send[i][1] = 0; } fxs[1] = room;
+        FxState big = mix; m = big.master - kFxFirst; m[MRevSize] = std::max(m[MRevSize], .8f); m[MRevDecay] = std::max(m[MRevDecay], 2.4f); m[MRevLevel] = 1; m[MDlyLevel] = std::max(m[MDlyLevel], .7f); m[MGlue] = std::min(1.f, m[MGlue] + .15f);
+        for (int i = 0; i < kPads; ++i) { big.send[i][0] = std::max(mix.send[i][0], pad[i].empty() ? 0.f : .28f); big.send[i][1] = std::max(mix.send[i][1], pad[i].empty() ? 0.f : .06f); } fxs[3] = big;
+        fx = 2;
+    }
 };
+// The states in a file or a project, after the kit: "FXS1", which is in, then the four. The current one is taken from the kit as it stands.
+inline void putFx(std::vector<uint8_t>& o, const Kit& k) {
+    struct { int32_t tag, in; FxState s[kFxStates]; } c; c.tag = 0x31535846; c.in = k.fxIndex(); std::memcpy(c.s, k.fxs, sizeof c.s); k.captureFx(c.s[c.in]);
+    const auto* b = (const uint8_t*)&c; o.insert(o.end(), b, b + sizeof c);
+}
+constexpr size_t kFxChunk = 8 + sizeof(FxState) * kFxStates;
+inline bool getFx(Kit& k, const uint8_t* d, size_t size) { // false (and the kit derives its own) if there is no chunk here
+    int32_t tag = 0, in = 0; if (size < kFxChunk) return false; std::memcpy(&tag, d, 4); std::memcpy(&in, d + 4, 4); if (tag != 0x31535846 || in < 0 || in >= kFxStates) return false;
+    FxState s[kFxStates]; std::memcpy(s, d + 8, sizeof s);
+    for (auto& f : s) { for (int i = 0; i < kFxFields; ++i) { const SoundField& m = kMasterFields[kFxFirst + i]; if (!std::isfinite(f.master[i])) return false; f.master[i] = std::clamp(f.master[i], m.lo, m.hi); }
+                       for (auto& sd : f.send) for (float& v : sd) v = std::isfinite(v) ? std::clamp(v, 0.f, 1.f) : 0; f.trim = std::isfinite(f.trim) ? std::clamp(f.trim, -12.f, 12.f) : 0; }
+    std::memcpy(k.fxs, s, sizeof s); k.fx = (float)in; return true;
+}
 
 // ---- host parameters: the master section, then six per pad. Saved by position: only ever add at the end.
 enum PadParam { PLevel, PPan, PTune, PDecay, PCutoff, PReverb, kPadParams };
 constexpr int kAggroParam = kNumMaster + kPads * kPadParams; // 1.0.1, after every pad
-constexpr int kNumParams = kAggroParam + 1;
+constexpr int kFxParam = kAggroParam + 1; // 1.0.8: Dry, Room, Mix, Big
+constexpr int kNumParams = kFxParam + 1;
 inline const SoundField kAggroField = {"Aggro", 0, 1, false, 0, "%"};
+inline const SoundField kFxField = {"FX", 0, kFxStates - 1, false, kFxStates - 1, ""};
 inline const int kPadParamField[kPadParams] = {0, 1, 2, 3, 5, 15}; // into PadFx
-inline const SoundField& paramField(int p) { return p == kAggroParam ? kAggroField : p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
-inline float paramDefault(int p) { return p == kAggroParam ? .5f : p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]]; }
-inline float* paramPtr(Kit& k, int p) { if (p == kAggroParam) return &k.aggro; if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
+inline const SoundField& paramField(int p) { return p == kFxParam ? kFxField : p == kAggroParam ? kAggroField : p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float paramDefault(int p) { return p == kFxParam ? 0.f : p == kAggroParam ? .5f : p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float* paramPtr(Kit& k, int p) { if (p == kFxParam) return &k.fx; if (p == kAggroParam) return &k.aggro; if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
 
 inline float toNorm(const SoundField& f, float v) {
     v = std::clamp(v, f.lo, f.hi);
@@ -152,6 +197,7 @@ inline float fromNorm(const SoundField& f, float n) {
 inline std::string paramName(int p) {
     if (p < kNumMaster) return kMasterFields[p].name;
     if (p == kAggroParam) return "Aggro";
+    if (p == kFxParam) return "FX";
     const int i = p - kNumMaster; char t[48]; std::snprintf(t, sizeof t, "Pad %c%d %s", 'A' + i / kPadParams / kPadsPerBank, i / kPadParams % kPadsPerBank + 1, kPadFields[kPadParamField[i % kPadParams]].name);
     return t;
 }
@@ -177,6 +223,7 @@ inline void formatParam(int p, float v, char* out, int size) {
     if (p == MDlyTime) { std::snprintf(out, size, "%s", kDelayTimes[std::clamp((int)std::lround(v), 0, 7)]); return; }
     if (p == MLimit || p == MDlyPing) { std::snprintf(out, size, "%s", v > .5f ? "On" : "Off"); return; }
     if (p == kAggroParam) { std::snprintf(out, size, "%d", (int)std::lround(v * 100)); return; }
+    if (p == kFxParam) { std::snprintf(out, size, "%s", kFxNames[std::clamp((int)std::lround(v), 0, kFxStates - 1)]); return; }
     if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Centre"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
     formatField(paramField(p), v, out, size);
 }
@@ -223,6 +270,7 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
         for (int f = 0; f < PadFx::kCount; ++f) p.fx.f()[f] = std::clamp(p.fx.f()[f], kPadFields[f].lo, kPadFields[f].hi);
         for (Sound& s : p.layer) for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = std::clamp(s.f()[f], kSoundFields[f].lo, kSoundFields[f].hi);
     }
+    k.deriveFx(); /* 1.0.8: the effects as saved are its Mix; a chunk after the kit (getFx) brings its own four */
     out = k; if (used) *used = at;
     return true;
 }

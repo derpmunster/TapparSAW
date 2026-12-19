@@ -21,7 +21,10 @@ using namespace Steinberg::Vst;
 
 static const FUID kUID(0xFDD78CC9, 0xD999436C, 0xAACBF327, 0x4BAAEF2D); // NiilBongo's own. Never change: projects find the plugin by it
 enum : UnitID { kMasterUnit = 1, kBankUnit = 2 }; // kBankUnit + 0 to 3
-constexpr ParamID kKitParam = nb::kNumParams; // the factory kits as a program list, after the saved parameters: a controller's Next and Previous (program) buttons step through them
+constexpr ParamID kKitParam = nb::kAggroParam + 1; // the factory kits as a program list, after the saved parameters: a controller's Next and Previous (program) buttons step through them
+constexpr ParamID kFxId = kKitParam + 1; // 1.0.8: the FX state came after the kit list, so its id is one past the engine's number
+static ParamID vid(int p) { return p == nb::kFxParam ? kFxId : (ParamID)p; }
+static int pid(ParamID id) { return id == kFxId ? nb::kFxParam : id < (ParamID)nb::kAggroParam + 1 ? (int)id : -1; }
 
 #if SMTG_OS_WINDOWS
 extern void* moduleHandle;
@@ -34,19 +37,19 @@ public:
     explicit DrumParam(int p) {
         const nb::SoundField& f = nb::paramField(p);
         UString(info.title, str16BufferSize(String128)).fromAscii(nb::paramName(p).c_str());
-        info.id = p; info.flags = ParameterInfo::kCanAutomate; info.stepCount = f.steps;
-        info.unitId = p < nb::kNumMaster || p == nb::kAggroParam ? kMasterUnit : kBankUnit + (p - nb::kNumMaster) / nb::kPadParams / nb::kPadsPerBank; // hosts that show units list the pads bank by bank
+        info.id = vid(p); info.flags = ParameterInfo::kCanAutomate; info.stepCount = f.steps;
+        info.unitId = p < nb::kNumMaster || p >= nb::kAggroParam ? kMasterUnit : kBankUnit + (p - nb::kNumMaster) / nb::kPadParams / nb::kPadsPerBank; // hosts that show units list the pads bank by bank
         info.defaultNormalizedValue = nb::toNorm(f, nb::paramDefault(p));
         setNormalized(info.defaultNormalizedValue);
     }
     void toString(ParamValue v, String128 s) const override {
-        char t[64]; nb::formatParam((int)info.id, nb::fromNorm(nb::paramField((int)info.id), (float)v), t, sizeof t);
+        char t[64]; const int p = pid(info.id); nb::formatParam(p, nb::fromNorm(nb::paramField(p), (float)v), t, sizeof t);
         UString(s, str16BufferSize(String128)).fromAscii(t);
     }
     bool fromString(const TChar* s, ParamValue& v) const override { // "1.2 kHz", "-3", "35 %"
         char t[128]; UString(const_cast<TChar*>(s), 128).toAscii(t, 128);
-        float real; if (!nb::parseParam((int)info.id, t, real)) return false;
-        v = nb::toNorm(nb::paramField((int)info.id), real); return true;
+        const int p = pid(info.id); float real; if (!nb::parseParam(p, t, real)) return false;
+        v = nb::toNorm(nb::paramField(p), real); return true;
     }
     OBJ_METHODS(DrumParam, Parameter)
 };
@@ -89,7 +92,7 @@ public:
         Lock l(m);
         if (data.inputParameterChanges) for (int32 i = 0, n = data.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = data.inputParameterChanges->getParameterData(i)) {
             int32 at; ParamValue v; const int32 c = q->getPointCount(); if (c <= 0 || q->getPoint(c - 1, at, v) != kResultOk) continue;
-            if (q->getParameterId() < (ParamID)nb::kNumParams) d.set((int)q->getParameterId(), (float)v);
+            if (pid(q->getParameterId()) >= 0) d.set(pid(q->getParameterId()), (float)v);
             else if (q->getParameterId() == kKitParam) { const int k = kitOf(v); if (k != nb::factoryIndexOf(d.kit)) nb::switchKit(d, nb::factoryKit(k)); } // the window redraws by itself
         }
         if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid)) d.setTempo(data.processContext->tempo);
@@ -149,9 +152,9 @@ public:
 
     // --- window calls ---
     nb::Drums& drums() override { return d; }
-    void beginEdit(int p) override { SingleComponentEffect::beginEdit(p); }
-    void edit(int p, float n) override { d.set(p, n); setParamNormalized(p, n); performEdit(p, n); }
-    void endEdit(int p) override { SingleComponentEffect::endEdit(p); }
+    void beginEdit(int p) override { SingleComponentEffect::beginEdit(vid(p)); }
+    void edit(int p, float n) override { d.set(p, n); setParamNormalized(vid(p), n); performEdit(vid(p), n); if (p == nb::kFxParam) kitChanged(); }
+    void endEdit(int p) override { SingleComponentEffect::endEdit(vid(p)); }
     void stateChanged() override { if (componentHandler2) componentHandler2->setDirty(true); }
     void kitChanged() override { sync(); if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); }
     void resized(int w, int h) override;
@@ -165,7 +168,7 @@ private:
     static constexpr int kChunk = 512;
     static void title(String128 name, const char* format, int n) { char t[32]; std::snprintf(t, sizeof t, format, n); UString(name, str16BufferSize(String128)).fromAscii(t); }
     void sync() { // the host's copy of every value, and which kit is in
-        for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(i, d.get(i));
+        for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(vid(i), d.get(i));
         const int f = nb::factoryIndexOf(d.kit); if (f >= 0) SingleComponentEffect::setParamNormalized(kKitParam, nb::placeOfKit(f) / double(nb::kNumFactoryKits - 1));
     }
     static int kitOf(ParamValue v) { return nb::kitAt(std::clamp((int)std::lround(v * (nb::kNumFactoryKits - 1)), 0, nb::kNumFactoryKits - 1)); }

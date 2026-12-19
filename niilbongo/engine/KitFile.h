@@ -8,10 +8,13 @@
 namespace nb {
 namespace fs = std::filesystem;
 
+// 1.0.8: a kit with its four FX states after it. Versions before 1.0.8 read the kit and leave the rest.
+inline std::vector<uint8_t> saveKitAll(const Kit& k) { auto o = saveKit(k); putFx(o, k); return o; }
+inline bool loadKitAll(Kit& out, const uint8_t* d, size_t size) { size_t used = 0; Kit k; if (!loadKit(k, d, size, &used)) return false; if (size > used) getFx(k, d + used, size - used); out = k; return true; }
 inline bool saveKitFile(const std::string& path, const Kit& k) {
     std::error_code ec; fs::create_directories(fs::u8path(path).parent_path(), ec);
     std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
-    const auto d = saveKit(k); f.write((const char*)d.data(), (std::streamsize)d.size()); return f.good();
+    const auto d = saveKitAll(k); f.write((const char*)d.data(), (std::streamsize)d.size()); return f.good();
 }
 inline std::string safeName(const char* s) { std::string r; for (; *s; ++s) r += std::strchr("\\/:*?\"<>|", *s) || (unsigned char)*s < 32 ? '_' : *s; while (!r.empty() && (r.back() == ' ' || r.back() == '.')) r.pop_back(); return r.empty() ? "Kit" : r; }
 inline std::vector<std::string> kitFiles(const std::string& folder) { // sorted by name
@@ -22,7 +25,7 @@ inline std::vector<std::string> kitFiles(const std::string& folder) { // sorted 
 
 // "NIILBONGO:" and the kit in base64, runs of zero bytes packed first so the text stays short
 inline std::string kitToText(const Kit& k) {
-    const auto d = saveKit(k); std::vector<uint8_t> z;
+    const auto d = saveKitAll(k); std::vector<uint8_t> z;
     for (size_t i = 0; i < d.size();) { if (d[i] == 0) { size_t n = 0; while (i + n < d.size() && d[i + n] == 0 && n < 255) ++n; z.push_back(0); z.push_back((uint8_t)n); i += n; } else z.push_back(d[i++]); }
     static const char* t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; std::string s = "NIILBONGO:";
     for (size_t i = 0; i < z.size(); i += 3) { const uint32_t v = z[i] << 16 | (i + 1 < z.size() ? z[i + 1] << 8 : 0) | (i + 2 < z.size() ? z[i + 2] : 0); s += t[v >> 18]; s += t[v >> 12 & 63]; s += i + 1 < z.size() ? t[v >> 6 & 63] : '='; s += i + 2 < z.size() ? t[v & 63] : '='; }
@@ -34,7 +37,7 @@ inline bool kitFromText(const std::string& text, Kit& out) {
     for (size_t i = at + 10; i < text.size(); ++i) { const char c = text[i]; int x; if (c >= 'A' && c <= 'Z') x = c - 'A'; else if (c >= 'a' && c <= 'z') x = c - 'a' + 26; else if (c >= '0' && c <= '9') x = c - '0' + 52; else if (c == '+') x = 62; else if (c == '/') x = 63; else if (c == '=' ) break; else continue;
         v = v << 6 | (uint32_t)x; bits += 6; if (bits >= 8) { bits -= 8; z.push_back((uint8_t)(v >> bits)); } }
     std::vector<uint8_t> d; for (size_t i = 0; i < z.size(); ++i) { if (z[i] == 0) { if (++i >= z.size()) return false; d.insert(d.end(), z[i], (uint8_t)0); } else d.push_back(z[i]); if (d.size() > (1u << 22)) return false; }
-    return loadKit(out, d.data(), d.size());
+    return loadKitAll(out, d.data(), d.size());
 }
 
 // Interleaved stereo as a 24-bit WAV
@@ -51,7 +54,7 @@ inline bool loadKitFile(const std::string& path, Kit& out) {
     std::ifstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
     std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     if (d.size() > 10 && !std::memcmp(d.data(), "NIILBONGO:", 10)) { return kitFromText(std::string(d.begin(), d.end()), out); }
-    return loadKit(out, d.data(), d.size());
+    return loadKitAll(out, d.data(), d.size());
 }
 
 // ---- the library (1.0.3, Eetu: file-based presets, easy to collect and share) --------------------------------
@@ -96,7 +99,7 @@ inline void putSound(Pad& to, const Pad& sound) { const float note = to.fx.note,
 inline bool savePackFile(const std::string& path, const std::string& category, const std::vector<std::string>& kitPaths) {
     std::vector<uint8_t> o = {'N', 'B', 'P', 'A', 'C', 'K', '1', '\n'}; auto u32 = [&](uint32_t v) { for (int i = 0; i < 4; ++i) o.push_back((uint8_t)(v >> (8 * i))); };
     u32((uint32_t)category.size()); o.insert(o.end(), category.begin(), category.end()); uint32_t n = 0; const size_t count = o.size(); u32(0);
-    for (const std::string& f : kitPaths) { Kit k; if (!loadKitFile(f, k)) continue; const auto d = saveKit(k); u32((uint32_t)d.size()); o.insert(o.end(), d.begin(), d.end()); ++n; }
+    for (const std::string& f : kitPaths) { Kit k; if (!loadKitFile(f, k)) continue; const auto d = saveKitAll(k); u32((uint32_t)d.size()); o.insert(o.end(), d.begin(), d.end()); ++n; }
     if (!n) return false; for (int i = 0; i < 4; ++i) o[count + i] = (uint8_t)(n >> (8 * i));
     std::error_code ec; fs::create_directories(fs::u8path(path).parent_path(), ec);
     std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false; f.write((const char*)o.data(), (std::streamsize)o.size()); return f.good();
@@ -108,7 +111,7 @@ inline bool loadPackFile(const std::string& path, std::string& category, std::ve
     auto u32 = [&](uint32_t& v) { if (at + 4 > d.size()) return false; v = d[at] | d[at + 1] << 8 | d[at + 2] << 16 | (uint32_t)d[at + 3] << 24; at += 4; return true; };
     uint32_t len, n; if (!u32(len) || len > 200 || at + len > d.size()) return false; category.assign((const char*)d.data() + at, len); at += len; if (!u32(n) || n > 2000) return false;
     category = safeName(category.c_str());
-    for (uint32_t i = 0; i < n; ++i) { if (!u32(len) || at + len > d.size()) return false; Kit k; if (loadKit(k, d.data() + at, len)) kits.push_back(k); at += len; }
+    for (uint32_t i = 0; i < n; ++i) { if (!u32(len) || at + len > d.size()) return false; Kit k; if (loadKitAll(k, d.data() + at, len)) kits.push_back(k); at += len; }
     return !kits.empty();
 }
 

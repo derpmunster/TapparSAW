@@ -140,7 +140,7 @@ public:
         fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np);
         return true;
     }
-    void edit(int p, float n) override { d.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
+    void edit(int p, float n) override { d.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); if (p == kFxParam) kitChanged(); } // 1.0.8: a state moves the master's and the pads' knobs too
     void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); }
     void kitChanged() override { for (int p = 0; p < kNumParams; ++p) fl->OnParamChanged(HostTag, p, toInt(p)); fl->Dispatcher(HostTag, FHD_NamesChanged, 0, FPN_Semitone); }
     void resized(int, int) override { fl->Dispatcher(HostTag, FHD_EditorResized, 0, 0); }

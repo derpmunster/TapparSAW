@@ -28,7 +28,8 @@ inline void switchKit(Drums& d, const Kit& k) {
     // under a finished mix. A kit that has never been routed takes the new kit's own.
     bool routed = false; for (int i = 0; i < kPads; ++i) routed |= d.kit.pad[i].fx.output != 0 || (int)d.kit.pad[i].fx.note != (int)d.kit.pad[0].fx.note + i;
     routed |= (int)d.kit.pad[0].fx.note != kFirstNote;
-    Kit in = k; if (routed) for (int i = 0; i < kPads; ++i) { in.pad[i].fx.output = d.kit.pad[i].fx.output; in.pad[i].fx.note = d.kit.pad[i].fx.note; }
+    Kit in = k; if (in.fxIndex() != d.kit.fxIndex() && factoryIndexOf(k) >= 0) in.applyFx(d.kit.fxIndex(), false); // 1.0.8: a factory kit comes in with the FX state picked
+    if (routed) for (int i = 0; i < kPads; ++i) { in.pad[i].fx.output = d.kit.pad[i].fx.output; in.pad[i].fx.note = d.kit.pad[i].fx.note; }
     d.kit = in; if (groove != d.groove.number) d.setGroove(groove);
     ++d.revision;
 }

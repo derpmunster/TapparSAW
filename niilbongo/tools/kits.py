@@ -452,6 +452,37 @@ for _, _, _, pads in KITS:
     for i, pad in enumerate(pads):
         assert not (pad and (pad[1] == "riser" or "Reverse" in pad[0])) or i >= 30, (pad[0], i)
 
+# ---------------------------------------------------------------- FX states (1.0.8)
+# Eetu: every kit dry by default, with four effect states to pick from that work with AGGRO. Dry and Mix come from the kit
+# itself (Mix is the kit as made above, Dry is it with the reverb, echo, compressor, tape and glue off and no sends); Room
+# and Big are written here: a short room for every kit, and a big space and echo in each genre's own idiom.
+# sends by role: (reverb, delay)
+ROOM_SEND = dict(kick=(.04, 0), snare=(.2, 0), clap=(.24, 0), tom=(.16, 0), hat=(.06, 0), ohat=(.1, 0), cym=(.12, 0), ride=(.08, 0), perc=(.18, 0), fx=(.2, 0), riser=(.2, 0))
+BIG_SEND = dict(kick=(.05, 0), snare=(.34, .14), clap=(.4, .16), tom=(.3, .06), hat=(.08, .06), ohat=(.16, .08), cym=(.24, .04), ride=(.12, .04), perc=(.3, .14), fx=(.36, .2), riser=(.3, .2))
+# Big per kit: reverb size, decay, tone; delay time (0 1/16, 1 1/8T, 2 1/8, 3 1/8D, 4 1/4T, 5 1/4, 6 1/4D, 7 1/2), feedback, level (0: no echo)
+BIG = {"House": (.7, 2.2, .55, 3, .35, .8), "Techno": (.85, 2.8, .4, 3, .45, .9), "Trance": (.9, 3.2, .65, 3, .4, 1), "DnB": (.7, 2, .55, 2, .3, .7),
+       "Jungle": (.75, 2.2, .45, 6, .55, 1), "Hip-Hop": (.6, 1.8, .45, 2, .3, .6), "Trap": (.7, 2.4, .55, 1, .35, .7), "Synthwave": (.9, 3, .6, 3, .4, .9),
+       "Electro": (.7, 2, .6, 0, .35, .7), "Breakbeat": (.65, 2, .5, 3, .35, .7), "Lo-fi Chill": (.7, 2.4, .3, 5, .45, .8), "Pop Rock": (.55, 1.8, .7, 2, .2, .4),
+       "Latin": (.6, 1.8, .55, 2, .25, .5), "Afro": (.6, 1.8, .5, 2, .25, .5), "Middle Eastern": (.7, 2.2, .5, 2, .25, .5), "Indian": (.7, 2.2, .5, 2, .25, .5),
+       "Orchestral": (.95, 3.5, .5, 2, 0, 0), "Foley": (.5, 1.4, .55, 2, .25, .4), "Metal and Bells": (.95, 4, .4, 6, .4, .6), "Synthetic": (.8, 2.5, .6, 3, .5, .9),
+       "GM Acoustic": (.6, 1.8, .6, 2, .2, .4), "Jazz": (.55, 1.6, .55, 2, 0, 0), "Metal": (.6, 1.8, .6, 2, 0, 0)}
+def fxStates(name, mvals, pads):
+    mix = {m: mvals[m] for m in ("revSize", "revDecay", "revTone", "revLevel", "dlyTime", "dlyFeed", "dlyTone", "dlyLevel", "dlyPing", "comp", "compPunch", "tape", "glue")}
+    def sends(table, scale, keep):
+        out = []
+        for i, pad in enumerate(pads):
+            if not pad: continue
+            r, d = table[pad[1]]; own = pad[3]
+            r = max(r * scale, own.get("reverb", 0) * keep); d = max(d, own.get("delay", 0) * keep)
+            if r or d: out.append("%d:%s:%s" % (i, num(min(1, r)), num(min(1, d))))
+        return " ".join(out)
+    room = dict(mix, revSize=.3, revDecay=.7, revLevel=1, dlyLevel=0, tape=0, comp=mix["comp"] * .6, glue=max(mix["glue"], .15))
+    sz, dc, tn, dt, fb, dl = BIG[name]
+    big = dict(mix, revSize=sz, revDecay=dc, revTone=tn, revLevel=1, dlyTime=dt, dlyFeed=fb, dlyLevel=dl, glue=min(1, mix["glue"] + .15))
+    bigT = BIG_SEND if dl else {k: (v[0], 0) for k, v in BIG_SEND.items()}
+    enc = lambda st: " ".join("%d=%s" % (MASTER.index(k), num(v)) for k, v in st.items())
+    return enc(room) + "|" + sends(ROOM_SEND, 1, .6), enc(big) + "|" + sends(bigT, 1, 1)
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     levels = {}
@@ -460,7 +491,11 @@ def main():
         for line in open(lf):
             m = re.match(r"(\d+) (\d+) (-?[\d.]+) (-?[\d.]+)", line)
             if m: levels[(int(m[1]), int(m[2]))] = (float(m[3]), float(m[4]))
-    rows = []
+    rows, fxrows, trims = [], [], {}
+    tf = os.path.join(here, "fxtrims.txt") # written by fxlevel.cpp: each state's trim, so that switching keeps the loudness
+    if os.path.exists(tf):
+        for line in open(tf):
+            if "|" in line and not line.startswith("#"): n, v = line.rstrip("\n").split("|"); trims[n] = [float(x) for x in v.split()]
     for k, (name, kind, master, pads) in enumerate(KITS):
         assert len(pads) <= 32, name
         mvals = dict(zip(MASTER, MASTER_DEF)); mvals.update(master)
@@ -477,12 +512,17 @@ def main():
             for l in layers: s += "|s " + encode(SOUND, SOUND_DEF, l)
             enc.append('"%s"' % s)
         rows.append('    {"%s", %d, "%s", {\n        %s}},' % (name, kind, encode(MASTER, MASTER_DEF, mvals), ",\n        ".join(enc)))
+        room, big = fxStates(name, mvals, pads); t = trims.get(name, [0, 0, 0, 0])
+        fxrows.append('    {"%s", "%s", {%s}},' % (room, big, ", ".join("%.2ff" % x for x in t)))
     out = ["// Written by niilbongo/tools/kits.py. Do not edit: change the script and run it again.", "#pragma once", "", "namespace nb {",
            "struct FactoryKit { const char* name; int kind; const char* master; const char* pads[32]; };",
            "// Each pad: name|role|f <pad fields>|s <layer fields>|s ... Fields are index=value, defaults left out.",
-           "inline const FactoryKit kFactoryKits[] = {"] + rows + ["};", "constexpr int kNumFactoryKits = %d;" % len(KITS), "} // namespace nb", ""]
+           "inline const FactoryKit kFactoryKits[] = {"] + rows + ["};", "constexpr int kNumFactoryKits = %d;" % len(KITS),
+           "// 1.0.8: each kit's Room and Big (master fields index=value|pad:reverb:delay ...), and every state's trim in dB (Dry, Room, Mix, Big)",
+           "struct FactoryFx { const char* room; const char* big; float trim[4]; };",
+           "inline const FactoryFx kFactoryFx[] = {"] + fxrows + ["};", "} // namespace nb", ""]
     open(os.path.join(here, "..", "engine", "FactoryKits.h"), "w").write("\n".join(out))
     if "-v" in __import__("sys").argv: print("ringing sounds turned down:", ", ".join(AUTO))
     print("%d kits, %d pads" % (len(KITS), sum(1 for _, _, _, p in KITS for x in p if x)))
 
-main()
+if __name__ == "__main__": main()

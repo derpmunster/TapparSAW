@@ -31,6 +31,17 @@ inline Kit factoryKit(int index, std::string* roles = nullptr) {
         }
         p.fx.note = (float)(kFirstNote + i);
     }
+    // 1.0.8: the four FX states. Mix is the kit as made, Dry it with no effects; a factory kit starts Dry.
+    k.deriveFx(); const FactoryFx& ff = kFactoryFx[std::clamp(index, 0, kNumFactoryKits - 1)];
+    for (int st : {1, 3}) {
+        const char* s = st == 1 ? ff.room : ff.big; const char* bar = std::strchr(s, '|'); FxState& f = k.fxs[st]; f = k.fxs[2];
+        float m[kNumMaster]; std::memcpy(m, k.master, sizeof m); readFields(s, bar ? bar : s + std::strlen(s), m, kNumMaster); std::memcpy(f.master, m + kFxFirst, sizeof f.master);
+        for (auto& sd : f.send) sd[0] = sd[1] = 0;
+        for (const char* a = bar ? bar + 1 : ""; *a;) { char* e; const long i = std::strtol(a, &e, 10); if (e == a || *e != ':') break; const float r = std::strtof(e + 1, &e); if (*e != ':') break; const float dl = std::strtof(e + 1, &e);
+            if (i >= 0 && i < kPads) { f.send[i][0] = r; f.send[i][1] = dl; } a = e; while (*a == ' ') ++a; }
+    }
+    for (int st = 0; st < kFxStates; ++st) k.fxs[st].trim = ff.trim[st];
+    k.applyFx(0, false);
     return k;
 }
 

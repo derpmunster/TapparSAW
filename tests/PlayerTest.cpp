@@ -70,5 +70,16 @@ int main() {
     { Rig r; r.p->midi(msg(0x90, 69, 100)); Buf four(4 * 4800), one(4800); r.p->render(four.data(), 4800, 4); r.p->render(one.data(), 4800, 1);
       double extra = 0, front = 0, mono = 0; for (int i = 0; i < 4800; ++i) { extra += std::fabs(four[4 * i + 2]) + std::fabs(four[4 * i + 3]); front += std::fabs(four[4 * i]); mono += std::fabs(one[i]); }
       check(extra == 0 && front > 1 && mono > 1, "on a device with more channels the synth uses the first two, and a one-channel device gets both sides"); }
+    { Rig r; const auto order = engine::Instrument::presetOrder(); r.run(480); auto cur = [&] { for (int i = 1; i < engine::kNumPresets; ++i) if (!std::strcmp(r.p->ins.name, engine::kPresets[i].name)) return i; return 0; }; r.p->midi(msg(0xC0, 9, 0)); r.run(480); /* from Init: the first preset of the menu */ const int at0 = cur(); int pos = -1; for (int i = 0; i < (int)order.size(); ++i) if (order[i] == at0) pos = i;
+      const int n = (int)order.size(); r.p->midi(msg(0xC0, 10, 0)); r.run(480); const int up = cur(); r.p->midi(msg(0xC0, 11, 0)); r.run(480); const int up2 = cur();
+      r.p->midi(msg(0xC0, 10, 0)); r.run(480); const int down = cur(); r.p->midi(msg(0xC0, 10, 0)); r.run(480);
+      printf("      presets %d: from %d to %d, %d, back to %d\n", n, at0, up, up2, down);
+      check(n > 600 && pos == 0 && up == order[(pos + 1) % n] && up2 == order[(pos + 2) % n] && down == up && cur() == up, "program change up and down steps to the next and the previous preset of the menu");
+      controls::button(1, 22); controls::button(0, 21); r.p->midi(msg(0xB0, 22, 127)); r.run(480); const int next = cur(); r.p->midi(msg(0xB0, 22, 0)); r.run(480); const int let = cur();
+      r.p->midi(msg(0xB0, 21, 127)); r.p->midi(msg(0xB0, 21, 0)); r.run(480);
+      check(next == up2 && let == up2 && cur() == up, "a button taught as Next or Previous preset steps once for each press");
+      controls::button(0, 22); r.p->midi(msg(0xB0, 21, 127)); r.run(480); check(cur() == up && controls::state().jump[1] == -1, "and a button taught again for the other direction leaves only that one");
+      controls::button(0, -1); controls::button(1, -1); }
+
     return bad;
 }

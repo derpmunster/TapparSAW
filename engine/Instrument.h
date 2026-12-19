@@ -1,6 +1,9 @@
 // The synth plus everything a project needs to save: settings, drawn waves, preset name.
 #pragma once
+#include <algorithm>
+#include <atomic>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 #include "Presets.h"
@@ -15,12 +18,31 @@ struct Instrument {
     std::atomic<bool> knobs{false};  // the controller's knobs are mapped in this project (since 1.5): off until the user maps them
     std::atomic<uint32_t> lit[4] = {}; // the keys held now, for the window's keyboard (since 1.6). Each version sets them as notes come and go
 
+    std::atomic<int> steps{0};       // preset steps asked for by a controller's Next and Previous buttons (since 1.8): the window takes them, or the plugin itself while no window is open
+    std::atomic<bool> window{false}; // a window is open and looks after `steps`
+
     void light(int note, bool on) { if (note < 0 || note > 127) return; const uint32_t b = 1u << (note & 31); if (on) lit[note >> 5] |= b; else lit[note >> 5] &= ~b; }
     bool isLit(int note) const { return note >= 0 && note < 128 && (lit[note >> 5] >> (note & 31) & 1); }
     void unlight() { for (auto& l : lit) l = 0; }
 
     Instrument() { synth.imprint.set(builtInImprint(15)); } // the piano
 
+    // The built-in presets in the order of the window's quick menu: a category's sounds, its sequences, then each subcategory, and on into the next category.
+    static std::vector<int> presetOrder() {
+        std::vector<int> order;
+        for (int c = 0; c < kNumCategories; ++c) {
+            std::vector<const char*> subs{nullptr}; for (int i = 1; i < kNumPresets; ++i) if (kPresets[i].category == c && kPresets[i].sub && std::find_if(subs.begin(), subs.end(), [&](const char* t) { return t && !std::strcmp(t, kPresets[i].sub); }) == subs.end()) subs.push_back(kPresets[i].sub);
+            for (const char* sc : subs) for (int seq = 0; seq < 2; ++seq) for (int i = 1; i < kNumPresets; ++i) if (kPresets[i].category == c && kPresets[i].sequence == (seq == 1) && (sc ? kPresets[i].sub && !std::strcmp(kPresets[i].sub, sc) : !kPresets[i].sub)) order.push_back(i);
+        }
+        return order;
+    }
+    // One step along that order with no window open. What the mod wheel does stays the player's choice, as in the window. Returns the preset.
+    int step(int d) {
+        int now = 0; for (int i = 1; i < kNumPresets; ++i) if (!std::strcmp(name, kPresets[i].name)) now = i;
+        const std::vector<int> order = presetOrder(); const int n = (int)order.size(); if (!n) return 0;
+        const auto at = std::find(order.begin(), order.end(), now); const int to = at == order.end() ? order[d > 0 ? 0 : (size_t)n - 1] : order[(size_t)((((int)(at - order.begin()) + d) % n + n) % n)];
+        const float wheel = synth.get(ModWheel); loadPreset(to); synth.set(ModWheel, wheel); return to;
+    }
     void loadPreset(int i) { applyPreset(i, [&](int p, float v) { synth.set(p, v); }); loadPresetExtras(i); }
     // everything in a preset that is not a parameter
     void loadPresetExtras(int i) {

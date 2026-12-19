@@ -121,6 +121,13 @@ inline std::vector<std::string> flInputs(const std::string& xml) {
     return found;
 }
 
+// MIDI program change as Next and Previous: keyboards send the next higher or lower number from their up and down buttons, so a higher number
+// than the last one is a step forward and a lower one a step back (127 to 0 and 0 to 127 wrap around). The number itself picks nothing.
+struct ProgramSteps {
+    int last = 0;
+    int turn(int n) { const int was = last; last = n; if (n == was) return 0; if (was == 127 && n == 0) return 1; if (was == 0 && n == 127) return -1; return n > was ? 1 : -1; }
+};
+
 // Turns knob movements into values: a mapped knob sets its control at once, the way a knob in FL Studio does.
 class KnobPickup {
 public:

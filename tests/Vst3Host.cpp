@@ -51,6 +51,11 @@ int main(int, char** argv) {
             SendMessageA(c, WM_LBUTTONUP, 0, MAKELPARAM(637, 742)); run(200); printf("      C4 from the window %.3f, after letting go %.6f\n", c4, std::fabs(out.back())); check(c4 > .01 && std::fabs(out.back()) < 1e-4, "a click on a key plays it and letting go ends it");
             click(1060, 658); v->getSize(&r); check(r.getHeight() == 672, "and the button hides it again"); v->removed(); v->release(); SetWindowPos(w, nullptr, 0, 0, 1120, 672, SWP_NOMOVE | SWP_NOZORDER);
         }
+        { // the keyboard's program change, which a host hands over as a parameter: up is the next preset, down the previous, and the host hears every value
+          ParamID prog = 0; check(mm->getMidiControllerAssignment(0, 0, kCtrlProgramChange, prog) == kResultTrue, "program change is mapped"); ParameterChanges told; d.outputParameterChanges = &told;
+          auto first = [&](int p) { double v = -1; if (auto* q = told.getParameterData(p)) { int32 o; q->getPoint(0, o, v); } return v; }; // parameters come out in order, so index = number
+          param(prog, 5 / 127.); run(1); const int n1 = told.getParameterCount(); const double a = first(5), a2 = first(40); told.clearQueue(); param(prog, 6 / 127.); run(1); const double b = first(5), b2 = first(40); told.clearQueue(); param(prog, 5 / 127.); run(1); const double c = first(5), c2 = first(40); told.clearQueue(); param(prog, 5 / 127.); run(1);
+          printf("      program change: the host is told %d values\n", n1); check(n1 > 100 && a == c && a2 == c2 && (a != b || a2 != b2) && told.getParameterCount() == 0, "program change up and down steps through the presets with the window closed"); d.outputParameterChanges = nullptr; }
         au->setProcessing(false); comp->setActive(false);
     }
     printf("%d failed\n", bad); fflush(stdout); return bad;

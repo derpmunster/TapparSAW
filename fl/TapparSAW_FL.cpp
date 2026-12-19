@@ -92,6 +92,7 @@ public:
             intptr_t dead[Synth::kVoices]; int deadCount = 0;
             {
                 Lock l(m);
+                if (!ins.window) for (int d = ins.steps.exchange(0); d; d += d > 0 ? -1 : 1) { ins.step(d > 0 ? 1 : -1); for (auto& x : moved) x = true; } // with the window closed the presets step here; FL hears of the new values in Idle
                 for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params) ins.synth.setInput(i, input(v[i].params->FinalLevels, v[i].velocity));
                 ins.synth.render(L, R, n);
                 for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params && !ins.synth.active(i) && !v[i].dying) { v[i].dying = true; dead[deadCount++] = v[i].tag; }
@@ -126,9 +127,11 @@ public:
     void _stdcall NewTick() override {}
     void _stdcall MIDITick() override {}
     void _stdcall MIDIIn(int& msg) override { // status, number, value, port
-        if ((msg & 0xF0) != 0xB0) return;
+        if ((msg & 0xF0) != 0xB0 && (msg & 0xF0) != 0xC0) return;
         FLPlugin* none = nullptr; gActive.compare_exchange_strong(none, this); if (gActive != this) return;
+        if ((msg & 0xF0) == 0xC0) { ins.steps += programs.turn(msg >> 8 & 127); return; } // program change up or down: the next or the previous preset
         const int cc = msg >> 8 & 127; const float value = (msg >> 16 & 127) / 127.f;
+        if (const int d = controls::pressed(cc, value)) { ins.steps += d; return; } // a button taught as Next or Previous preset
         const int p = controls::moved(ins.synth, pickup, cc, value, ins.knobs); if (p >= 0) moved[p] = true;
         if (cc == 1) { const auto* l = controls::state().layout.load(); if (!(ins.knobs && l && l->at(1) >= 0)) ins.synth.setWheel(value); } // the mod wheel, unless the controller's map gives its number to a knob
     }
@@ -188,7 +191,7 @@ private:
     TFruityPlugHost* fl; Panel* panel = nullptr;
     std::recursive_mutex m; std::atomic<bool> threadSafe{false};
     Slot v[Synth::kVoices]; float L[kChunk], R[kChunk];
-    KnobPickup pickup; std::atomic<bool> moved[NumParams] = {};
+    KnobPickup pickup; ProgramSteps programs; std::atomic<bool> moved[NumParams] = {};
     Instrument ins;
 };
 

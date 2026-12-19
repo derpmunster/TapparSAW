@@ -32,6 +32,7 @@ public:
     // Interleaved, `channels` wide: the synth goes to the first two, the rest stay silent. A one-channel device gets both sides mixed.
     void render(float* out, int frames, int channels, double at = now()) {
         drain();
+        if (!ins.window) for (int s = ins.steps.exchange(0); s; s += s > 0 ? -1 : 1) ins.step(s > 0 ? 1 : -1); // no window (a test, or the app closing): the presets step here
         ins.synth.setTempo(tempoNow(at));
         for (int pos = 0; pos < frames;) {
             const int n = std::min(kChunk, frames - pos);
@@ -61,6 +62,7 @@ private:
         else if (kind == 0x80 || kind == 0x90) noteOff(ch, a);
         else if (kind == 0xE0) ins.synth.setBend(std::clamp(((b << 7 | a) - 8192) / 8191.f, -1.f, 1.f));
         else if (kind == 0xA0) press(ch, a, b / 127.f);
+        else if (kind == 0xC0) ins.steps += programs.turn(a); // program change up or down: the next or the previous preset
         else if (kind == 0xB0) {
             if (a == 64) pedal(b >= 64);
             else if (a == 1) { if (!knob(1, b / 127.f)) ins.synth.setWheel(b / 127.f); } // some small keyboards send the wheel's number from a knob
@@ -93,6 +95,7 @@ private:
         for (int i = 0; i < engine::Synth::kVoices; ++i) { Note& n = notes[i]; if (n.channel != ch || n.pitch != pitch || !ins.synth.active(i)) continue; n.in.modX = amount; ins.synth.setInput(i, n.in); }
     }
     bool knob(int cc, float v) { // true if the controller's layout has a use for this number
+        if (const int step = controls::pressed(cc, v)) { ins.steps += step; return true; } // a button taught as Next or Previous preset
         controls::moved(ins.synth, pickup, cc, v, ins.knobs); const auto* l = controls::state().layout.load();
         return ins.knobs && l && l->at(cc) >= 0;
     }
@@ -105,7 +108,7 @@ private:
 
     std::atomic_flag lock = ATOMIC_FLAG_INIT;
     uint32_t q[kQueue] = {}; std::atomic<uint32_t> wr{0}, rd{0};
-    Note notes[engine::Synth::kVoices]; bool pedalDown = false; engine::KnobPickup pickup;
+    Note notes[engine::Synth::kVoices]; bool pedalDown = false; engine::KnobPickup pickup; engine::ProgramSteps programs;
     double ticks[25] = {}; int nTicks = 0; std::atomic<double> lastTick{-100}, clockBpm{0};
     float L[kChunk], R[kChunk];
 };

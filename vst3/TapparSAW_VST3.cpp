@@ -21,7 +21,7 @@ using namespace Steinberg::Vst;
 using engine::Synth;
 
 static const FUID kUID(0x5A1D7C3E, 0x94B24F60, 0xA7E3518C, 0x2F6D09B1); // never change: projects find the plugin by it
-enum : ParamID { kBend = 1000, kWheel, kPedal, kCC = 2000 }; // kCC + 0 to 127
+enum : ParamID { kBend = 1000, kWheel, kPedal, kProgram, kCC = 2000 }; // kCC + 0 to 127
 
 #if SMTG_OS_WINDOWS
 extern void* moduleHandle;
@@ -63,6 +63,7 @@ public:
         parameters.addParameter(STR16("Pitch Bend"), nullptr, 0, .5, ParameterInfo::kIsHidden, kBend);
         parameters.addParameter(STR16("Mod Wheel"), nullptr, 0, 0, ParameterInfo::kIsHidden, kWheel);
         parameters.addParameter(STR16("Sustain Pedal"), nullptr, 0, 0, ParameterInfo::kIsHidden, kPedal);
+        parameters.addParameter(STR16("MIDI Program"), nullptr, 127, 0, ParameterInfo::kIsHidden, kProgram); // program change up or down steps through the presets
         for (int i = 0; i < 128; ++i) { char t[16]; std::snprintf(t, sizeof t, "MIDI CC %d", i); String128 name; UString(name, 128).fromAscii(t); parameters.addParameter(name, nullptr, 0, 0, ParameterInfo::kIsHidden, kCC + i); } // knobs and faders of a controller come in through these
         controls::refresh(false);
         setMulticore(true);
@@ -88,7 +89,12 @@ public:
             else if (id == kBend) ins.synth.setBend((float)(v - .5) * 2);
             else if (id == kWheel) { if (!knob(1, (float)v, d)) ins.synth.setWheel((float)v); } // some small keyboards send the wheel's number from a knob
             else if (id == kPedal) pedal(v >= .5);
+            else if (id == kProgram) ins.steps += programs.turn((int)std::lround(v * 127));
             else if (id >= kCC && id < kCC + 128) knob((int)(id - kCC), (float)v, d);
+        }
+        if (!ins.window) for (int s = ins.steps.exchange(0); s; s += s > 0 ? -1 : 1) { // with the window closed the presets step here, and the host is told every value
+            ins.step(s > 0 ? 1 : -1);
+            if (d.outputParameterChanges) for (int p = 0; p < engine::NumParams; ++p) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); }
         }
         if (d.processContext && (d.processContext->state & ProcessContext::kTempoValid)) ins.synth.setTempo(d.processContext->tempo);
         const bool out = d.numOutputs > 0 && d.outputs[0].numChannels >= 2 && d.outputs[0].channelBuffers32 && d.numSamples > 0;
@@ -131,6 +137,7 @@ public:
             case kPitchBend: id = kBend; return kResultTrue;
             case kCtrlModWheel: id = kWheel; return kResultTrue;
             case kCtrlSustainOnOff: id = kPedal; return kResultTrue;
+            case kCtrlProgramChange: id = kProgram; return kResultTrue;
             default: if (c < 0 || c > 127) return kResultFalse; id = kCC + c; return kResultTrue;
         }
     }
@@ -203,6 +210,7 @@ private:
         for (int i = 0; i < Synth::kVoices; ++i) { Note& n = notes[i]; if (n.channel != ch || n.pitch != pitch || !(id == -1 || n.id == -1 || n.id == id) || !ins.synth.active(i)) continue; n.now.modX = amount; ins.synth.setInput(i, n.now); }
     }
     bool knob(int cc, float v, ProcessData& d) { // true if the controller's layout has a use for this number
+        if (const int step = controls::pressed(cc, v)) { ins.steps += step; return true; } // a button taught as Next or Previous preset
         const int p = controls::moved(ins.synth, pickup, cc, v, ins.knobs); const auto* l = controls::state().layout.load();
         if (p >= 0 && d.outputParameterChanges) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); } // the host shows and records it
         return ins.knobs && l && l->at(cc) >= 0;
@@ -220,7 +228,7 @@ private:
         if (!down) for (int i = 0; i < Synth::kVoices; ++i) if (notes[i].sustained) { notes[i].sustained = false; ins.synth.noteOff(i); }
     }
 
-    std::recursive_mutex m; engine::Instrument ins; Note notes[Synth::kVoices]; bool pedalDown = false; engine::KnobPickup pickup;
+    std::recursive_mutex m; engine::Instrument ins; Note notes[Synth::kVoices]; bool pedalDown = false; engine::KnobPickup pickup; engine::ProgramSteps programs;
 };
 
 #if SMTG_OS_WINDOWS
@@ -254,5 +262,5 @@ bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own me
 }
 
 BEGIN_FACTORY_DEF("TapparSAW", "", "")
-    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "TapparSAW", 0, PlugType::kInstrumentSynth, "1.7.0", kVstVersionString, Plugin::make)
+    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "TapparSAW", 0, PlugType::kInstrumentSynth, "1.8.0", kVstVersionString, Plugin::make)
 END_FACTORY

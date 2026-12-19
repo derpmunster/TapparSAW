@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The 1.6 demo reel, a showcase: a sound reel of 34 presets, eight seconds each, one alone at a time while its knobs move (cutoff, Morph,
+"""The 1.6 demo reel, a showcase: a sound reel of 33 presets, eight seconds each, one alone at a time while its knobs move (cutoff, Morph,
 envelopes, effects), and four produced songs (progressive trance, jungle, chillout, new wave) with builds, breakdowns,
 side-chain pumping, risers, fills and effect rides. Every sound is TapparSAW, the drums too (built here from Init: no samples,
 no recorded breaks), and every effect on a track is the synth's own. tools/render_16.cpp plays the song files and masters them.
@@ -345,7 +345,7 @@ def demos():
     seg('Tenor Breath', 92, 12, 2, tenor, 'lead', 62, 'wave')
     seg('Afro Marimba', 112, 12, 2, marimba, 'arp', 64, 'open')
     seg('Trance Engine', 138, 16, 2, engine, 'arp', 57, 'open')
-    seg('Talk Box', 104, 16, 1, talk, 'lead', 55, 'steps')
+    # Talk Box was here; the owner found the sound horrible (2026-12-19). It stays out until the preset is reworked for the next version.
     seg('Square Hero', 120, 16, 2, hero, 'lead', 71, 'open')
     seg('White Lift', 128, 8, 0, lift, 'fx', 60, 'none')
     seg('Festival Stack', 128, 16, 6, festival, 'chord', 57, 'open')

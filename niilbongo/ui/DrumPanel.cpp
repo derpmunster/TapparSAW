@@ -361,7 +361,7 @@ private:
         std::vector<MenuItem> m; if (host.standalone()) { host.appMenu(m); m.push_back(MenuItem::line()); }
         MenuItem look{0, L"Look"}, size{0, L"Window size"}; for (int i = 0; i < kNumSkins; ++i) look.sub.push_back({10 + i, kSkins[i].name, &skin() == &kSkins[i]});
         for (int s : {100, 125, 150, 200}) size.sub.push_back({s, std::to_wstring(s) + L" %", (int)std::lround(scale() * 100) == s});
-        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.1"}; about.grayed = true; m.push_back(about);
+        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.2"}; about.grayed = true; m.push_back(about);
         const Box& b = btn[BMenu]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 20000) { host.appPick(r); dirty(); }
         else if (r >= 100) { gScale = r / 100.f; platform::remember("Scale", r); win->resize(width(), height()); host.resized(width(), height()); dirty(); }
@@ -510,12 +510,15 @@ private:
             text(g, k.field == 20 ? L"from" : L"to", {k.b.x + 7, k.b.y, 30, k.b.h}, 11, skin().soft, StringAlignmentNear); text(g, valueText(c), {k.b.x, k.b.y, k.b.w - 8, k.b.h}, 13, skin().text, StringAlignmentFar, FontStyleBold);
             return;
         }
-        if (k.of == OfAggro) { // the big one
-            const float cx = k.b.x + k.b.w / 2, cy = k.b.y + 68, r = 40; const float hotN = n;
-            Pen track(skin().track, 8), lit(skin().accent, 8); g.DrawArc(&track, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, 270); g.DrawArc(&lit, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, hotN * 270);
-            SolidBrush cap(hot ? skin().track : skin().knob); g.FillEllipse(&cap, cx - r, cy - r, 2 * r, 2 * r); Pen edge(hotN > .5f ? skin().accent : skin().line, 2); g.DrawArc(&edge, cx - r, cy - r, 2 * r, 2 * r, 0, 360);
-            const float a = (135 + hotN * 270) * 3.14159265f / 180; Pen hand(skin().text, 3.5f); g.DrawLine(&hand, cx + std::cos(a) * r * .3f, cy + std::sin(a) * r * .3f, cx + std::cos(a) * r * .9f, cy + std::sin(a) * r * .9f);
-            text(g, valueText(c), {cx - 30, cy - 9, 60, 18}, 13, skin().soft);
+        if (k.of == OfAggro) { // the big one; 1.0.2 (Eetu): it turns red towards full and a cool light blue towards mellow
+            const float cx = k.b.x + k.b.w / 2, cy = k.b.y + 68, r = 40; const float hotN = n, amt = std::min(1.f, std::fabs(hotN - .5f) * 2);
+            auto mix = [](Color a, Color b, float t) { return Color(255, (BYTE)(a.GetR() + (b.GetR() - a.GetR()) * t), (BYTE)(a.GetG() + (b.GetG() - a.GetG()) * t), (BYTE)(a.GetB() + (b.GetB() - a.GetB()) * t)); };
+            const Color mood = hotN >= .5f ? Color(255, 226, 28, 36) : Color(255, 120, 205, 255), glow = mix(skin().accent, mood, amt), body = mix(hot ? skin().track : skin().knob, mood, amt * amt);
+            Pen track(skin().track, 8), lit(glow, 8); g.DrawArc(&track, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, 270); g.DrawArc(&lit, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, hotN * 270);
+            SolidBrush cap(body); g.FillEllipse(&cap, cx - r, cy - r, 2 * r, 2 * r); Pen edge(amt > .02f ? glow : skin().line, 2); g.DrawArc(&edge, cx - r, cy - r, 2 * r, 2 * r, 0, 360);
+            const Color ink = amt > .6f ? (hotN >= .5f ? Color(255, 255, 255, 255) : Color(255, 16, 40, 64)) : skin().text;
+            const float a = (135 + hotN * 270) * 3.14159265f / 180; Pen hand(ink, 3.5f); g.DrawLine(&hand, cx + std::cos(a) * r * .3f, cy + std::sin(a) * r * .3f, cx + std::cos(a) * r * .9f, cy + std::sin(a) * r * .9f);
+            text(g, valueText(c), {cx - 30, cy - 9, 60, 18}, 13, amt > .6f ? ink : skin().soft);
             text(g, L"mellow", {k.b.x - 34, cy + r - 2, 60, 16}, 11, skin().soft); text(g, L"max", {k.b.x + k.b.w - 26, cy + r - 2, 60, 16}, 11, skin().soft);
             return;
         }

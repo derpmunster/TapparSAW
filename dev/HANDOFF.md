@@ -99,6 +99,17 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
 - Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h); `small` is a macro in MSVC's Windows headers.
 - Not checked by ear (levels and tone are set by measurement against CC0 recordings that are not shipped), and song sync was only run in the stand-in host, not in real FL Studio.
 
+### NiilBongo 1.0.2 (2026-12-19)
+Eetu's notes on 1.0.1, all in: hats, crashes, rides and ride bells tuned higher in every kit (kits.py: hat() x1.35, hatAcoustic body x1.12,
+cymbal() x4.4 capped 2300 with a splash noise layer, ride 1550 to 1900); Techno drier; Trance hats punchier; AGGRO stronger both ways with a
+loudness trim table in Drums.h (re-measure with a copy of the scratch tool described there whenever AGGRO or the kits change: mean loudness of
+every kit's first groove at AGGRO 0 to 1 must stay within 0.5 dB); the AGGRO knob turns red towards full and light blue towards mellow.
+Grooves: 3,701 (was 712). grooves.py has three layers: the hand-written grooves (16 places a kit, the last ones after famous drum parts,
+named for the style, never a song or artist), the 1.0.1 family (4096 + groove * 8 + place) and the 1.0.2 family (16384 + groove * 16 + place:
+Tight, Loose, Ghost notes, Sparse, Open hats, Ride, Syncopated, Accents). FEEL overrides a groove's feel (Tight 0, Loose 1 to 1.6).
+tools/midifiles.cpp writes the MIDI files of the download with the engine's own writer, so they carry the feel.
+Open: a host's change of AGGRO did not repaint the knob in the FL stand-in (dragging does): check automation repaint.
+
 ### NiilBongo 1.0.1 (2026-12-19, commit 21ce684)
 - 23 kits: GM Acoustic (20), Jazz (21), Metal (22) appended so no kit or groove number moves; `engine/KitSwitch.h` gives the menu order (drum kits, then percussion) for the arrows, FL presets (FHD_SetNumPresets, FPN_Preset, FPD_SetPreset), MIDI program change (FL MIDIIn, app) and the VST3 program list (ParamID kNumParams + 1).
 - AGGRO: `Kit::aggro` (.5 = as made), host parameter 400 (`kAggroParam`), saved in the project state as an "AGR1" tail after "GRV1", not in kit files. `Drums::aggroSound` + master section in `Drums::block`.

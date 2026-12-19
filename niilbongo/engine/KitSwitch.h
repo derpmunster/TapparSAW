@@ -18,8 +18,9 @@ inline void switchKit(Drums& d, const Kit& k) {
     std::lock_guard<std::mutex> g(d.edit);
     const int was = factoryIndexOf(d.kit), to = factoryIndexOf(k); int groove = d.groove.number;
     if (groove >= 0 && was >= 0 && to >= 0 && d.groove.kit == was) {
-        const int base = groove < 4096 ? groove : (groove - 4096) / 8, same = to * 16 + base % 16;
-        groove = groove < 4096 ? same : 4096 + same * 8 + (groove - 4096) % 8;
+        // a variation is 4096 + groove * 8 + place, or (1.0.2) 16384 + groove * 16 + place
+        const int base = groove < 4096 ? groove : groove < 16384 ? (groove - 4096) / 8 : (groove - 16384) / 16, same = to * 16 + base % 16;
+        groove = groove < 4096 ? same : groove < 16384 ? 4096 + same * 8 + (groove - 4096) % 8 : 16384 + same * 16 + (groove - 16384) % 16;
         if (grooveIndex(groove) < 0) groove = grooveIndex(same) >= 0 ? same : kFactoryGrooves[firstGrooveOf(to)].number;
     }
     d.kit = k; if (groove != d.groove.number) d.setGroove(groove);

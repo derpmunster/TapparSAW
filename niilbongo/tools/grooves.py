@@ -16,7 +16,7 @@ B = lambda i: 16 + i
 GROOVES = []
 
 def G(kit, slot, name, bpm, swing, parts):
-    clean = {p: s.replace(" ", "") for p, s in parts.items()}
+    clean = {p: s.replace(" ", "") for p, s in parts.items() if set(s) - set("- ")}  # a part with no hits is left out
     steps = max(len(s) for s in clean.values())
     assert steps % 16 == 0 and steps <= 64, (name, steps)
     for p, s in clean.items(): assert len(s) % 16 == 0 and steps % len(s) == 0 and set(s) <= set("Xxo.-"), (name, p, s)
@@ -182,6 +182,230 @@ G(22, 6, "Metal Djent", 120, 0, {KICK: "X--X --X- -X-- X--- X-X- --X- ---X ----"
 G(22, 7, "Metal D-Beat", 160, 0, {KICK: "X--- --X- X--- --X-", SNARE: "---- X--- ---- X---", B(3): "x-x- x-x- x-x- x-x-"})
 G(22, 8, "Metal Fill", 170, 0, {KICK: "x-x- x-x- x-x- x-x-", B(0): "-x-x -x-x -x-x -x-x", SNARE: "xxxx ---- ---- ----", HTOM: "---- xx-- ---- ----", MTOM: "---- --xx ---- ----", B(10): "---- ---- xxxx ----", B(11): "---- ---- ---- xx--", B(2): "---- ---- ---- ---X"})
 
+# ---------------------------------------------------------------- more grooves (1.0.2)
+# Eetu: more grooves for every kit. New places after the old ones, so no number moves; each gets its family of variations below.
+# 0 House
+G(0, 5, "House Garage", 130, .22, {KICK: "X--- ---- --X- ---- X--- ---x ---- ----", SNARE: "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", OHAT: "--o- ---- --o- ----", B(0): "..o. ..o. ..o. ..o.", B(7): "---- ---- ---x ----"})
+G(0, 6, "House Disco", 122, .08, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", CHAT: "x--- x--- x--- x---", B(1): "x.x. x.x. x.x. x.x.", B(3): "---- ---- --x- -x-- ---- ---x --x- ----"})
+G(0, 7, "House Afro", 122, .12, {KICK: "X--- x--- X--- x---", B(2): "--x- -x-- --x- ---x", B(3): "x--- ---x -x-- --x-", B(4): "---- ---- x--- ----", B(9): "x--x --x- --x- x---", B(0): "x.x. x.x. x.x. x.x.", STICK: "---- x--- ---- x---"})
+G(0, 8, "House Minimal", 124, .06, {KICK: "X--- X--- X--- X---", STICK: "---- --x- ---- ---x", CHAT: "--x- --x- --x- --x-", B(0): ".-.- .-.- .-.- .-.-", B(7): "---- x--- ---- x---", B(14): "---- ---- ---- ----"})
+G(0, 9, "House Piano", 124, .1, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", B(6): "---- x--- ---- x---", OHAT: "--x- --x- --x- --x-", CHAT: "x.x. x.x. x.x. x.xx", B(1): "---- x--- ---- x---"})
+G(0, 10, "House Soulful", 120, .16, {KICK: "X--- x--- X--- x---", CLAP: "---- x--- ---- x---", CHAT: "x-.- x-.- x-.- x-.x", OHAT: "--o- --o- --o- --o-", B(1): "o.o. o.o. o.o. o.o.", B(5): "---- ---- ---- --x- ---- ---- ---- ----"})
+G(0, 11, "House Build", 124, .1, {KICK: "X--- X--- X--- X--- X--- X--- X-X- X-X-", CLAP: "---- x--- ---- x--- ---- x--- x-x- xxxx", CHAT: "x-x- x-x- x-x- x-x- xxxx xxxx xxxx xxxx", B(0): "..o. ..o. ..o. ..o."})
+# 1 Techno
+G(1, 5, "Techno Rolling", 132, 0, {KICK: "X--- X--- X--- X---", B(0): "--.. --.. --.. --..", OHAT: "--x- --x- --x- --x-", CHAT: "x-xx x-xx x-xx x-xx", B(8): "---- x--- ---- ----"})
+G(1, 6, "Techno Industrial", 136, 0, {KICK: "X--- X--- X--- X---", B(3): "---- x--- ---x x---", B(2): "--x- ---- --x- --x-", CHAT: "xxxx xxxx xxxx xxxx", CLAP: "---- X--- ---- X---", B(12): "-x-- ---x ---- -x--"})
+G(1, 7, "Techno Dub", 124, 0, {KICK: "X--- X--- X--- X---", B(10): "---- --x- ---- ---- ---- ---- ---x ----", B(11): "x.x. x.x. x.x. x.x.", B(4): "..o. ..o. ..o. ..o.", B(8): "---- ---- ---- x---"})
+G(1, 8, "Techno Acid", 130, 0, {KICK: "X--- X--- X--- X---", CHAT: "x-x- x-xx x-x- x-x-", OHAT: "--x- --x- --x- --x-", CLAP: "---- x--- ---- x---", B(7): "---x ---- -x-- --x-", B(6): "---- ---- ---- ---- ---- ---- ---- -x--"})
+G(1, 9, "Techno Peak", 138, 0, {KICK: "X--- X--- X--- X---", B(1): "X--- X--- X--- X---", RIDE: "x.x. x.x. x.x. x.x.", OHAT: "--x- --x- --x- --x-", CLAP: "---- X--- ---- X---", B(9): "xxxx xxxx xxxx xxxx"})
+G(1, 10, "Techno Hard Groove", 140, 0, {KICK: "X--- X--- X--- X---", CHAT: "xxxx xxxx xxxx xxxx", B(12): "--x- -x-- --x- x--x", B(3): "---x ---- -x-- ----", CLAP: "---- x--- ---- x---", B(4): "x.x. x.x. x.x. x.x."})
+G(1, 11, "Techno Stripped", 128, 0, {KICK: "X--- X--- X--- X---", CHAT: "--x- --x- --x- --x-", B(10): "---- ---- ---x ----", B(5): "---- ---- ---- ---- ---- ---- ---- --x-"})
+# 2 Trance
+G(2, 5, "Trance Psy", 142, 0, {KICK: "X--- X--- X--- X---", OHAT: "--x- --x- --x- --x-", CHAT: "-x-x -x-x -x-x -x-x", CLAP: "---- x--- ---- x---", B(11): "---- ---- ---- ---x"})
+G(2, 6, "Trance Tech", 136, 0, {KICK: "X--- X--- X--- X---", OHAT: "--x- --x- --x- --x-", CHAT: "x.x. x.x. x.x. x.x.", CLAP: "---- x--- ---- x---", B(12): "---x ---- --x- ---- -x-- ---x ---- --x-", B(13): "---- ---- ---- -x--"})
+G(2, 7, "Trance Anthem", 138, 0, {KICK: "X--- X--- X--- X---", B(0): "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", RIDE: "x-x- x-x- x-x- x-x-", B(5): "x.x. x.x. x.x. x.x.", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
+G(2, 8, "Trance Build", 138, 0, {KICK: "X--- X--- X--- X--- X--- X--- X-X- XXXX", B(1): "x--- x--- x--- x--- x-x- x-x- xxxx XXXX", OHAT: "--x- --x- --x- --x-"})
+G(2, 9, "Trance Offbeat", 134, 0, {KICK: "X--- X--- X--- X---", OHAT: "--X- --X- --X- --X-", CLAP: "---- x--- ---- x---", B(2): "..o. ..o. ..o. ..o.", B(14): "---- ---- ---- ----"})
+G(2, 10, "Trance Classic", 136, 0, {KICK: "X--- X--- X--- X---", OHAT: "--x- --x- --x- --x-", CHAT: "x-xx x-xx x-xx x-xx", SNARE: "---- x--- ---- x---", B(9): "---- ---- ---- ---- ---- ---- ---x ----"})
+G(2, 11, "Trance Half Break", 138, 0, {KICK: "X--- ---- ---- ---- ---- ---- ---- ----", B(0): "---- ---- X--- ----", OHAT: "--o- --o- --o- --o-", B(2): ".... .... .... ...."})
+# 3 Drum and Bass
+G(3, 5, "DnB Jump Up", 174, 0, {KICK: "X--- ---- --X- ---- X-X- ---- ---- ----", SNARE: "---- X--- ---- X---", B(13): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(10): "---- ---- ---- ---x ---- ---- ---- ----"})
+G(3, 6, "DnB Neuro", 174, 0, {KICK: "X--- ---- --X- ---- X--- ---- --X- -X--", SNARE: "---- X--- ---- X---", B(1): "---- ---- ---x ---- ---- ---- ---- ---x", CHAT: "x-xx x-x- x-xx x-x-", B(11): "---- ---- ---- ---- ---- --x- ---- ----"})
+G(3, 7, "DnB Minimal", 172, 0, {KICK: "X--- ---- --X- ----", SNARE: "---- X--- ---- X---", B(6): "x.x. x.x. x.x. x.x.", B(0): "---- ---- ---. ----"})
+G(3, 8, "DnB Steppy", 174, 0, {KICK: "X--- ---- ---- --X- ---- --X- ---- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(4): "..o. ..o. ..o. ..o.", B(0): "---- ---. ---- ---- -.-- ---- ---. ----"})
+G(3, 9, "DnB Dancefloor", 175, 0, {KICK: "X--- ---- --X- ---- X--- ---- --X- ----", SNARE: "---- X--- ---- X---", B(13): "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", CHAT: "x--- x--- x--- x---", B(8): "x.x. x.x. x.x. x.x."})
+G(3, 10, "DnB Deep", 170, 0, {B(2): "X--- ---- --X- ---- X--- ---- ---- ----", SNARE: "---- X--- ---- X---", RIDE: "x-x- x-x- x-x- x-x-", B(0): "---. ---- -.-. ---- ---. ---- -.-- --.-"})
+G(3, 11, "DnB Halftime Heavy", 172, 0, {KICK: "X--- ---- ---- -X-- ---- ---- X--- ----", B(7): "---- ---- X--- ---- ---- ---- X--- ----", CHAT: "x-x- x-x- x-x- x-x-", B(6): "---. ---. ---. ---."})
+# 4 Jungle
+G(4, 5, "Jungle Think", 168, 0, {KICK: "X--- ---- X--- ---- --X- ---- ---- ----", SNARE: "---- X-.- --.- X--. ---- X-.- -X-. X--.", B(9): "x.x. x.x. x.x. x.x.", B(10): "---- x--- ---- x---"})
+G(4, 6, "Jungle Rollers", 170, 0, {KICK: "X--- ---- --X- ---- X--- ---- --X- ----", SNARE: "---- X--. -.-- X--- ---- X--. -.-- X-.-", CHAT: "x-x- x-x- x-x- x-x-", B(3): "x--- x--- x--- x---"})
+G(4, 7, "Jungle Dub", 160, 0, {B(0): "X--- ---- ---- ---- --X- ---- ---- ----", SNARE: "---- X--- ---- X--.", B(4): "---- ---- --x- ---- ---- ---x ---- ----", CHAT: "x.x. x.x. x.x. x.x.", B(13): "---- ---- ---- ----"})
+G(4, 8, "Jungle Choppage", 172, 0, {KICK: "X-X- ---- --X- -X-- X--- ---- -X-- ----", SNARE: "---- X--. -X-. ---X --.- X--. ---- X.XX", B(2): "-.-- ---. ---- ---- -.-- ---- -.-. ----", CHAT: "x-x- x-x- x-x- x-x-"})
+G(4, 9, "Jungle Hardstep", 165, 0, {KICK: "X--- ---- --X- ---- X--- ---- ---- ----", B(1): "---- X--- ---- X---", RIDE: "x-x- x-x- x-x- x-x-", B(6): "---- ---- ---- ---- ---- ---x ---- ----"})
+G(4, 10, "Jungle Ragga Skank", 166, 0, {KICK: "X--- ---- --X- ---- X--- ---- --X- ----", SNARE: "---- X--- ---- X---", B(5): "--x- --x- --x- --x-", B(9): "..o. ..o. ..o. ..o.", B(7): "---- ---- ---- ---- ---- ---- ---- ---x"})
+G(4, 11, "Jungle Atmos", 162, 0, {KICK: "X--- ---- --X- ---- ---- ---- --X- ----", SNARE: "---- X--. ---- X--- ---- X--- -.-- X---", B(3): "x--x --x- x--x --x-", B(10): "..x. ..x. ..x. ..x."})
+# 5 Hip-Hop
+G(5, 5, "Hip-Hop Jazzy", 88, .26, {KICK: "X--- ---- --X- ---- X--- ---x --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x. x-x. x-x. x-x.", B(4): "-.-. -.-. -.-. -.-.", B(2): "---- ---- ---. ---- ---- ---- ---- --.-"})
+G(5, 6, "Hip-Hop West Coast", 94, .1, {KICK: "X--- ---- X-x- ---- X--- ---- X--- -x--", CLAP: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(14): "---- ---- ---- ----", OHAT: "---- ---- ---- --x-"})
+G(5, 7, "Hip-Hop East Coast", 92, .2, {KICK: "X--x ---- --X- ---- X--- --x- ---- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(10): "---- ---- ---- ---- ---- ---- ---x -x--", B(4): "..o. ..o. ..o. ..o."})
+G(5, 8, "Hip-Hop Soul", 86, .22, {KICK: "X--- ---- --X- -x-- X--- ---- --X- ----", SNARE: "---- X--- ---- X--.", B(5): "---- x--- ---- x---", CHAT: "x.x. x.x. x.x. x.x.", B(6): "---x ---- ---- --x-"})
+G(5, 9, "Hip-Hop Grimy", 90, .16, {B(1): "X--- ---- -X-- ---- X--- --X- ---- ----", B(2): "---- X--- ---- X---", CHAT: "x--x x--x x--x x--x", B(11): "---- ---- ---- ---- ---- ---- ---- -x--", B(12): "--x- ---- --x- ----"})
+G(5, 10, "Hip-Hop Trunk Rattle", 96, .12, {B(0): "X--- ---- ---X ---- X--- ---- --X- -X--", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-xx", B(8): "x--- ---- x--- ----", OHAT: "---- ---- ---- --o-"})
+G(5, 11, "Hip-Hop Sparse", 84, .2, {KICK: "X--- ---- ---- ---- X--- ---- --X- ----", SNARE: "---- X--- ---- X---", B(4): "x.x. x.x. x.x. x.x.", B(3): "---- ---- ---- ---x"})
+# 6 Trap
+G(6, 5, "Trap Triplet Hats", 140, 0, {B(0): "X--- ---- --X- ---- X--- ---- ---- ----", SNARE: "---- ---- X--- ----", CHAT: "x-x- x-x- x-x- x-x- x-x- x-x- x-x- x-x-", B(3): "---- ---- ---- xxxx ---- ---- ---- ---- ---- ---- xxxx ---- ---- ---- ---- xxxx", OHAT: "---- ---- ---- ---- ---- ---- ---- --o-"})
+G(6, 6, "Trap Melodic", 136, 0, {B(0): "X--- ---- ---- ---- X-X- ---- ---- ----", CLAP: "---- ---- X--- ----", CHAT: "x-x- x-x- x-x- x-x-", B(9): "---- ---- ---- ---x ---- ---- ---x ----", B(6): "---- ---- ---- ---- ---- ---- --x- ----"})
+G(6, 7, "Trap Hard", 150, 0, {B(1): "X--- ---- X--- ---- X--- ---X ---- ----", SNARE: "---- ---- X--- ----", B(13): "---- ---- X--- ----", CHAT: "xxxx xxxx xxxx xxxx", B(3): "---- ---- ---- ---- ---- ---- ---- XXXX"})
+G(6, 8, "Trap Lazy", 130, 0, {B(0): "X--- ---- ---- ---- ---- ---- X--- ----", SNARE: "---- ---- X--- ----", B(4): "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- --x-"})
+G(6, 9, "Trap UK Drill", 142, 0, {B(0): "X--- ---- ---- X--- ---- --X- ---- ----", SNARE: "---- ---- X--- ---- ---- ---- ---X ----", CHAT: "x--x --x- -x-- x-x- x--x --x- -x-x --x-", B(7): "---- --x- ---- ----"})
+G(6, 10, "Trap Rage", 155, 0, {B(1): "X--- --X- ---- X--- X--- --X- ---- ----", CLAP: "---- ---- X--- ----", CHAT: "xxxx xxxx xxxx xxxx", B(3): "---- ---- ---- xxxx", B(11): "---- ---- ---- ---- ---- ---- ---x ----"})
+G(6, 11, "Trap Bounce Back", 144, 0, {B(2): "X--- --X- ---- --X- ---- X--- ---- ----", SNARE: "---- ---- X--- ----", CHAT: "x-x- x-xx x-x- x-x-", B(6): "---- ---- --x- ----", B(10): "..o. ..o. ..o. ..o."})
+# 7 Synthwave
+G(7, 5, "Synthwave Night Drive", 100, 0, {KICK: "X--- ---- X--- ----", B(0): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(7): "..o. ..o. ..o. ..o.", B(6): "---- ---- ---- ---- ---- ---- ---x ----"})
+G(7, 6, "Synthwave Gated", 112, 0, {KICK: "X--- --x- X--- ----", B(0): "---- X--- ---- X---", B(4): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- --x-"})
+G(7, 7, "Synthwave Darksynth", 126, 0, {KICK: "X--- X--- X--- X---", B(9): "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", OHAT: "--x- --x- --x- --x-", B(8): "---- ---- ---- ---- ---- ---- ---- -x--"})
+G(7, 8, "Synthwave Pop", 116, 0, {KICK: "X--- ---- X-x- ----", SNARE: "---- X--- ---- X---", B(4): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(5): "x.x. x.x. x.x. x.x."})
+G(7, 9, "Synthwave Chase", 132, 0, {KICK: "X-x- X-x- X-x- X-x-", B(0): "---- X--- ---- X---", CHAT: "xxxx xxxx xxxx xxxx", B(3): "---- ---- ---- ---- ---- ---- ---- x-x-", B(13): "x--x --x- --x- x---"})
+G(7, 10, "Synthwave Slow Jam", 84, 0, {KICK: "X--- ---- --x- ----", B(0): "---- X--- ---- X---", CHAT: "x--x x--x x--x x--x", B(5): "---- x--- ---- x---"})
+G(7, 11, "Synthwave Big Toms", 118, 0, {KICK: "X--- ---- X--- ----", B(0): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(2): "---- ---- ---- ---- ---- ---- x-x- ----", B(1): "---- ---- ---- ---- ---- ---- ---- x-x-"})
+# 8 Electro
+G(8, 5, "Electro Bass", 130, 0, {KICK: "X--- ---X --X- ---- X--X ---- --X- ----", SNARE: "---- X--- ---- X---", CHAT: "xxxx xxxx xxxx xxxx", B(13): "X--- ---- ---- ---- ---- ---- ---- ----", B(12): "---x ---- ---- -x--"})
+G(8, 6, "Electro Robot", 120, 0, {KICK: "X--- --X- --X- ----", B(11): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(12): "-x-- ---x -x-- -x-x", B(7): "---- ---- ---x ----"})
+G(8, 7, "Electro Miami", 134, 0, {KICK: "X--- ---- --X- ---- X--- ---- --X- -X--", CLAP: "---- X--- ---- X---", CHAT: "x-xx x-xx x-xx x-xx", B(0): "---x --x- ---- x---", B(6): "---- ---- ---- ---- ---- ---- ---x ----"})
+G(8, 8, "Electro Freestyle", 118, .06, {KICK: "X--- ---X --X- ---- X--- --X- --X- ----", SNARE: "---- X--- ---- X---", B(10): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(2): "--x- ---x ---- --x-", B(3): "---- --x- -x-- ----"})
+G(8, 9, "Electro Pop", 124, 0, {KICK: "X--- ---- X--- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(1): "x--x --x- --x- x---", B(0): "---- ---- ---- ---x"})
+G(8, 10, "Electro Breakdance", 116, .08, {KICK: "X--- --X- ---X ---- X--- --X- ---- ----", SNARE: "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", B(4): ".x.x .x.x .x.x .x.x", B(5): "---- ---- ---- ---- ---- ---- ---- -x--"})
+G(8, 11, "Electro Detroit", 128, 0, {KICK: "X--- ---- X--- ---X", CLAP: "---- X--- ---- X---", CHAT: "--x- --x- --x- --x-", B(0): "x--x --x- ---- x---", B(9): "---- ---- ---- ---- ---- ---- ---- x-x-"})
+# 9 Breakbeat
+G(9, 5, "Breakbeat Florida", 132, 0, {KICK: "X--- ---- --X- ---- X--- ---X --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- --x-", B(10): "..o. ..o. ..o. ..o."})
+G(9, 6, "Breakbeat Funky Drummer", 100, .14, {KICK: "X--- --X- --X- ---- X--- --X- ---- ----", SNARE: "---- X--. -.-- X--. -.-- X--. -.-- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- --x- ----"})
+G(9, 7, "Breakbeat Apache", 110, .1, {KICK: "X--- ---- X-X- ---- X--- ---- X--- ----", SNARE: "---- X--- ---- X---", B(7): "x--x --x- x--x --x-", B(8): "---- x--- ---- x-x-", CHAT: "x-x- x-x- x-x- x-x-"})
+G(9, 8, "Breakbeat Think", 116, .1, {KICK: "X--- ---- --X- ---- --X- ---- ---- ----", SNARE: "---- X--. ---- X--. ---- X--. -.-- X---", CHAT: "xxxx xxxx xxxx xxxx", B(5): "---- x--- ---- x---"})
+G(9, 9, "Breakbeat Trip Hop", 88, .18, {B(15): "", B(0): "X--- ---- --X- ---- X--- --x- ---- ----", B(1): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(9): "---- ---- ---x ----"})
+G(9, 10, "Breakbeat Bouncy", 124, .08, {KICK: "X--x ---- --X- ---- X--- ---x --X- ----", SNARE: "---- X--- ---- X---", B(13): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(5): "--x- --x- --x- --x-"})
+G(9, 11, "Breakbeat Rolling", 128, 0, {KICK: "X--- ---- --X- ---- X--- --X- ---- ----", SNARE: "---- X--- ---- X---", RIDE: "x-x- x-x- x-x- x-x-", B(2): "---. ---- -.-. ---- ---. ---- -.-- ---."})
+# 10 Lo-fi Chill
+G(10, 5, "Lo-fi Jazzhop", 82, .24, {KICK: "X--- ---- --X- ---- X--- ---- --X- -.--", B(1): "---- X--- ---- X---", B(11): "x-x. x-x. x-x. x-x.", B(2): "---- ---- ---. ---- ---- ---- ---- --.-"})
+G(10, 6, "Lo-fi Sunday", 76, .22, {B(0): "X--- ---- -.X- ---- X--- ---- ---- ----", SNARE: "---- X--- ---- X---", CHAT: "x-o- x-o- x-o- x-o-", B(3): "..o. ..o. ..o. ..o.", B(10): "---- ---- ---- ---- ---- ---- ---- x---"})
+G(10, 7, "Lo-fi Tape", 86, .2, {KICK: "X--- ---x --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", B(4): "x--- ---- ---- ----", B(6): "---- ---- ---x ----"})
+G(10, 8, "Lo-fi Snaps", 74, .24, {KICK: "X--- ---- --X- ----", B(8): "---- X--- ---- X---", B(3): "o.o. o.o. o.o. o.o.", B(5): "---- ---- ---- ---- x--- ---- --x- ----"})
+G(10, 9, "Lo-fi Bedroom", 80, .2, {B(0): "X--- ---- --X- -x-- X--- ---- --X- ----", B(2): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(7): "---- --x- ---- ---x"})
+G(10, 10, "Lo-fi Late Night", 70, .26, {B(12): "X--- ---- --X- ----", B(14): "---- ---- ---- ----", B(1): "---- X--- ---- X---", B(11): "x--x x--x x--x x--x", B(9): "---- ---- ---- ---x"})
+G(10, 11, "Lo-fi Bossa", 84, .1, {KICK: "X--x X--x X--x X--x", B(2): "x--x --x- --x- ---- --x- -x-- x--- ----", CHAT: "x-x- x-x- x-x- x-x-", B(3): "..o. ..o. ..o. ..o."})
+# 11 Pop Rock
+G(11, 6, "Rock Anthem", 128, 0, {KICK: "X--- --x- X--- ----", SNARE: "---- X--- ---- X---", B(7): "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
+G(11, 7, "Pop Ballad", 72, 0, {KICK: "X--- ---- X-x- ----", STICK: "---- X--- ---- X---", CHAT: "x-o- x-o- x-o- x-o-", B(9): "..o. ..o. ..o. ..o."})
+G(11, 8, "Rock Punk", 170, 0, {KICK: "X--- X--- X--- X---", SNARE: "--X- --X- --X- --X-", CHAT: "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
+G(11, 9, "Pop Funk", 108, .06, {KICK: "X--x --x- --X- -x--", SNARE: "---- X--. -.-- X--.", CHAT: "x.x. x.x. x.x. x.xo", B(8): "---- x--- ---- x---"})
+G(11, 10, "Rock Indie", 124, 0, {KICK: "X--- X--- X--- X---", SNARE: "---- X--- ---- X---", OHAT: "x-x- x-x- x-x- x-x-", B(8): "---- X--- ---- X---"})
+G(11, 11, "Rock Tom Groove", 110, 0, {KICK: "X--- ---- X--- ----", SNARE: "---- X--- ---- X---", B(11): "x-x- x-x- x-x- x-x-", LTOM: "---- ---- ---- --x-"})
+# 12 Latin
+G(12, 4, "Latin Bolero", 80, 0, {5: "x-.. x-x- x-.. x-x-", 6: "--x- ---- --x- ----", 3: "---- ---- ---- x---", 0: "---- ---- x--- ----", 14: "x.x. x.x. x.x. x.x.", 12: "---- x--- ---- x---"})
+G(12, 5, "Latin Cha Cha", 116, 0, {11: "x--- x--- x--- x---", 13: "x-xx x-xx x-xx x-xx", 0: "---- --x- x--- --xx", 1: "x--- x--- ---- ----", 7: "---- ---- ---- ---- ---- ---- ---- x-x-", 12: "x--x --x- --x- x---"})
+G(12, 6, "Latin Bossa", 128, 0, {12: "x--x --x- --x- ---- --x- -x-- x--- ----", 24: "x.x. x.x. x.x. x.x.", 19: "X--x X--x X--x X--x", 15: "--x- --x- --x- --x-"})
+# 13 Afro
+G(13, 3, "Afro Highlife", 120, .1, {6: "x-x- x-xx -x-x x-x-", 1: "---- x--- ---- x---", 0: "X--- ---- X-X- ----", 14: "--x- -x-- x--x --x-", 9: "x.x. x.x. x.x. x.x."})
+G(13, 4, "Afro Amapiano", 112, .14, {15: "X--- ---- --X- ---- X--- --X- ---- -X--", 18: "---- x--- ---- x---", 9: "..o. ..o. ..o. ..o.", 19: "---x ---- ---x ----", 12: "---- ---- ---- ---- --x- ---- x--- ----"})
+G(13, 5, "Afro Djembe Talk", 108, .12, {0: "X--- ---- --X- ----", 1: "--x- x--- ---- x-x-", 2: "---x ---x x--- ---x", 7: "---- ---- ---- ---- x--- x-x- ---- ----", 8: "---- ---- ---- ---- ---- ---- x--- -x--", 23: "x-x- x-x- x-x- x-x-"})
+G(13, 6, "Afro Balafon", 100, .1, {12: "x--x --x- x--- x---", 13: "--x- x--x --x- --xx", 3: "X--- ---- X--- ----", 9: "x.x. x.x. x.x. x.x.", 10: "---- ---x ---- ---x"})
+# 14 Middle Eastern
+G(14, 3, "Ayoub", 110, 0, {0: "X--- --X- X--- --X-", 1: "---- x--- ---- x---", 2: "--.- ---. --.- ---.", 4: "x.x. x.x. x.x. x.x.", 9: "X--- ---- X--- ----"})
+G(14, 4, "Malfuf", 120, 0, {0: "X--- ---- ---- ----", 1: "---- --x- ---- x---", 2: "---- ---- --.- ----", 4: "x.x. x.x. x.x. x.x.", 15: "---- --x- ---- x---", 16: "X--- ---- ---- ----"})
+G(14, 5, "Wahda", 88, 0, {0: "X--- ---- ---- ---- ---- ---- X--- ----", 1: "---- ---- x--- ---- x--- ---- ---- x---", 2: "--.- --.- --.- --.-", 7: "X--- ---- ---- ---- ---- ---- ---- ----", 11: "---- x--- ---- x---"})
+G(14, 6, "Karsilama", 132, 0, {0: "X--- X--- ---- ---- X--- ---- ---- ----", 1: "---- ---- x--- x--- ---- x--- x--- x---", 4: "x.x. x.x. x.x. x.x.", 22: "X--- ---- ---- ---- ---- ---- ---- ----"})
+# 15 Indian
+G(15, 3, "Dadra Feel", 100, 0, {4: "X--- ---- ---- ----", 0: "---- x--- x--- ----", 1: "---- ---- ---- x---", 2: "-x-x -x-- -x-x -x-x", 15: "x--- ---- x--- ----"})
+G(15, 4, "Bollywood Dance", 112, .08, {7: "X--- --X- X--- --X-", 8: "--x- x--x --x- x-x-", 4: "X--- ---- X--- ----", 0: "---- x--- ---- x---", 22: "x.x. x.x. x.x. x.x.", 14: "---x ---- ---x ----"})
+G(15, 5, "Carnatic Adi", 92, 0, {11: "X--- ---- X--- ----", 9: "--x- x-x- --x- x-x-", 10: "---- ---- ---- ---x", 12: "x-x- x-x- x-x- x-x-", 13: "---- ---x ---- ---x", 14: "x--- x--- x--- x---"})
+G(15, 6, "Tabla Groove", 96, .1, {4: "X--- --X- ---- X---", 0: "--x- x--- x-x- --x-", 1: "---- ---- ---- ---- ---- x--- ---- ----", 2: "-x-x -x-x -x-x -x-x", 6: "---- ---- -x-- ----", 15: "x--- x--- x--- x---"})
+# 16 Orchestral
+G(16, 3, "Orchestral Battle", 120, 0, {2: "X--- X--- X--- X-X-", 3: "---- ---- ---- ---- ---- ---- --x- x-x-", 0: "X--- ---- ---- ---- X--- ---- ---- ----", 4: "x.x. x.xx x.x. x.xx", 6: "X--- ---- ---- ---- ---- ---- ---- ----"})
+G(16, 4, "Orchestral Waltz", 90, 0, {0: "X--- ---- ---- " * 4, 10: "---- x--- x--- " * 4, 2: "X--- ---- ---- ---- ---- ---- " * 2})
+G(16, 5, "Orchestral Suspense", 70, 0, {2: "x--- ---- ---- ---- x--- ---- ---- ----", 5: "---- ---- ---- ---- ---- ---- ---- ----", 15: "x--- x--- x--- x---", 7: "---- ---- ---- ---- ---- ---- ---- x---"})
+G(16, 6, "Orchestral Bolero", 76, T, {4: "x--- x--x x--- x--x", 0: "X--- ---- ---- ----", 10: "---- ---- ---- ---- ---- ---- ---- x---"})
+# 17 Foley
+G(17, 3, "Foley Office", 100, .08, {2: "X--- ---- X--- ----", 12: "---- X--- ---- X---", 7: "x.x. x.x. x.x. x.x.", 4: "---x ---- --x- ----", 14: "---- ---- ---- ---- ---- ---- ---x ----"})
+G(17, 4, "Foley Street", 92, .1, {0: "X--- X--- X--- X---", 6: "--x- ---- --x- ----", 1: "---- ---- ---- x-x-", 9: "---- X--- ---- X---", 16: "---- ---- ---- ---- ---- ---- --x- ----"})
+G(17, 5, "Foley Bar", 104, .12, {13: "X--- ---- --X- ----", 3: "---- x--- ---- x---", 4: "--x- --x- --x- -xx-", 11: "---- ---- ---- ---- ---- ---- ---- x---", 8: "---x ---- ---x ----"})
+G(17, 6, "Foley Tick Tock", 120, 0, {12: "x--- x--- x--- x---", 20: "--x- --x- --x- --x-", 2: "X--- ---- ---- ---- ---- ---- ---- ----", 0: "---- ---- X--- ----"})
+# 18 Metal and Bells
+G(18, 3, "Bells Chime", 76, 0, {2: "x--- --x- x--- ----", 11: "x.x. x.x. x.x. x.x.", 8: "X--- ---- ---- ---- ---- ---- ---- ----", 13: "---- ---- ---- ---- ---- ---- ---x ----", 17: "---- x--- ---- x---"})
+G(18, 4, "Bells Steel Drum", 112, .1, {10: "x-x- -x-x --x- x---", 4: "---- x--- ---- x---", 3: "x--x --x- ---- x---", 12: "x.x. x.x. x.x. x.x."})
+G(18, 5, "Bells Clockwork", 128, 0, {9: "x-x- x-x- x-x- x-x-", 15: "---- X--- ---- X---", 14: "---x ---- ---x ----", 0: "X--- ---- ---- ----", 22: "..x. ..x. ..x. ..x."})
+G(18, 6, "Bells Agogo", 104, 0, {5: "x-x- -x-x --x- x---", 6: "---x x--- x--x ----", 3: "X--- ---- X--- ----", 12: "x.x. x.x. x.x. x.x."})
+# 19 Synthetic
+G(19, 3, "Synthetic Electro", 128, 0, {11: "X--- ---X --X- ----", 13: "---- X--- ---- X---", 20: "x-x- x-x- x-x- x-x-", 1: "--x- ---- ---x ----", 9: "---x --x- ---- --x-"})
+G(19, 4, "Synthetic Minimal", 122, 0, {19: "X--- X--- X--- X---", 14: "--x- --x- --x- --x-", 8: "---- ---- ---x ----", 4: "---- ---x ---- ----"})
+G(19, 5, "Synthetic Broken", 134, 0, {11: "X--- --X- ---- -X-- --X- ---- X--- ----", 18: "---- X--- ---- X---", 20: "xx-x x-xx -x-x xx-x", 6: "---- ---- ---- ---- ---- ---- ---x ----", 3: "---x ---- ---- ----"})
+G(19, 6, "Synthetic Chip", 150, 0, {9: "X--- x-X- --x- X---", 18: "---- X--- ---- X---", 14: "x-x- x-x- x-x- x-x-", 4: "---x ---x ---x --xx", 2: "---- ---- ---- ---- ---- ---- ---- -x--"})
+# 20 GM Acoustic
+G(20, 11, "GM Country Train", 150, 0, {KICK: "X--- ---- X--- ----", SNARE: ".x.x .X.x .x.x .X.x", PHAT: "---- x--- ---- x---"})
+G(20, 12, "GM Reggae Rockers", 80, .16, {KICK: "X--- X--- X--- X---", STICK: "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", OHAT: "---- ---- ---- --x-"})
+G(20, 13, "GM Samba", 100, 0, {KICK: "X--x X--x X--x X--x", STICK: "x--x --x- --x- -x-- x--x --x- -x-- x-x-", CHAT: "x.x. x.x. x.x. x.x.", B(2): "---- x--- ---- x---"})
+G(20, 14, "GM Half Time Shuffle", 84, T, {KICK: "X--- ---x ---- ---- X--- ---- ---- ---x", SNARE: "---- ---- X--- ----", B(4): "---- ---- ---- ----", CHAT: "x--x x--x x--x x--x", B(7): "---- ---- ---- ----"})
+# 21 Jazz
+G(21, 9, "Jazz Two Feel", 120, T, {RIDE: "x--- X--x x--- X--x", PHAT: "---- x--- ---- x---", KICK: "o--- ---- o--- ----"})
+G(21, 10, "Jazz Brushes Up", 180, T, {SNARE2: "x--- x--- x--- x---", B(2): "---x ---x ---x ---x", PHAT: "---- x--- ---- x---", B(8): "o--- o--- o--- o---"})
+G(21, 11, "Jazz Funk", 100, .1, {KICK: "X--x --x- --X- -x--", SNARE: "---- X--. -.-- X--.", RIDE: "x-x- x-x- x-x- x-x-", B(4): "--.- ---- ---. ----", PHAT: "---- x--- ---- x---"})
+G(21, 12, "Jazz Mambo", 190, 0, {B(13): "x-x- xx-x -xx- x-x-", STICK: "---x --x- ---- x---", KICK: "---- ---- ---x ----", RIDE: "x-x- x-x- x-x- x-x-"})
+G(21, 13, "Jazz Cool Ballad", 60, T, {RIDE: "x--- x--x x--- x--x", PHAT: "---- x--- ---- x---", B(3): "x--- ---- x--- ----", B(8): "o--- ---- ---- ----"})
+# 22 Metal
+G(22, 9, "Metal Power", 140, 0, {KICK: "X--- ---- X-X- ---- X--- --X- X--- ----", SNARE: "---- X--- ---- X---", CRASH: "x-x- x-x- x-x- x-x-"})
+G(22, 10, "Metal Doom", 66, 0, {KICK: "X--- ---- ---- ---- X--- ---- X--- ----", SNARE: "---- ---- X--- ----", B(3): "X--- ---- ---- ----", RIDE: "x--- x--- x--- x---"})
+G(22, 11, "Metal Skank", 180, 0, {KICK: "X--- X--- X--- X---", SNARE: "--X- --X- --X- --X-", B(7): "X--- X--- X--- X---"})
+G(22, 12, "Metal Half Time", 140, 0, {KICK: "X-x- ---- X-x- ---- X--- --x- X--- ----", SNARE: "---- ---- X--- ----", B(2): "x--- x--- x--- x---", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
+G(22, 13, "Metal Tom Groove", 120, 0, {KICK: "X-x- X-x- X-x- X-x-", SNARE: "---- X--- ---- X---", B(10): "x-x- --x- x-x- --x-", HTOM: "---- ---- ---- -x--"})
+
+# ---------------------------------------------------------------- grooves after famous drum parts (1.0.2)
+# Eetu: mimic grooves from famous songs. Written from memory of well-known drum parts, in each kit's last free places;
+# the names hint at the style and never use a song's or an artist's name.
+# 0 House
+G(0, 12, "House French Touch", 121, .06, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", CHAT: "xxox xxox xxox xxox", B(1): "---- x--- ---- x---"})
+G(0, 13, "House Jack Track", 122, .12, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", SNARE: "---- ---- ---- ---- ---- ---- --.. xxxx", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "--x- --x- --x- --x-", B(5): "x--x --x- --x- x---"})
+G(0, 14, "House Organ Anthem", 120, .1, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", SNARE: "---- ---. ---- -.-.", B(0): "x.x. x.x. x.x. x.x."})
+G(0, 15, "House Paradise Loft", 118, .14, {KICK: "X--- X--- X--- X---", CLAP: "---- x--- ---- x---", B(2): "--x- -x-- --x- ---x", B(3): "---- ---x ---- --x-", B(1): "x.x. x.x. x.x. x.x.", OHAT: "--o- --o- --o- --o-", B(5): "x--- --x- ---- x---"})
+# 1 Techno
+G(1, 12, "Techno Monday Machine", 130, 0, {KICK: "X--- X--- XXXX XXXX X--- X--- X--- X---", CLAP: "---- X--- ---- X---", CHAT: "--x- --x- --x- --x-", OHAT: "---- ---- ---- ---- ---- ---- ---- --x-"})
+G(1, 13, "Techno Snare Storm", 128, 0, {KICK: "X--- X--- X--- X---", STICK: "x-xx x-xx xxxx x-xx x-xx xxxx x-xx xxxx", CHAT: "--x- --x- --x- --x-"})
+G(1, 14, "Techno Motor City", 126, 0, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", CHAT: "xxxx xxxx xxxx xxxx", B(11): "x--x --x- x--- --x-", B(12): "---- --x- ---- -x--"})
+G(1, 15, "Techno Warehouse Loop", 134, 0, {KICK: "X--- X--- X--- X---", B(0): "--o- --o- --o- --o-", RIDE: "--x- --x- --x- --x-", CHAT: "x.xx x.xx x.xx x.xx", B(8): "---- X--- ---- ----", B(2): "---- ---- ---- --x-"})
+# 2 Trance
+G(2, 12, "Trance Desert Storm", 136, 0, {KICK: "X--- X--- X--- X---", OHAT: "--x- --x- --x- --x-", CLAP: "---- X--- ---- X---", B(1): "---- ---- ---- ---- ---- ---- x-x- xxxx", CHAT: "x-xx x-xx x-xx x-xx"})
+G(2, 13, "Trance Dream Piano", 137, 0, {KICK: "X--- X--- X--- X---", OHAT: "--x- --x- --x- --x-", CLAP: "---- x--- ---- x---", B(2): "x.x. x.x. x.x. x.x.", RIDE: "x--- x--- x--- x---"})
+G(2, 14, "Trance Ibiza Sunrise", 132, 0, {KICK: "X--- X--- X--- X---", OHAT: "--x- --x- --x- --x-", B(0): "---- X--- ---- X---", B(5): "..o. ..o. ..o. ..o.", B(12): "x--x --x- --x- x---"})
+G(2, 15, "Trance Goa Moon", 145, 0, {KICK: "X--- X--- X--- X---", CHAT: "-xxx -xxx -xxx -xxx", OHAT: "--x- --x- --x- --x-", SNARE: "---- X--- ---- X---", B(11): "---- ---- ---x ----"})
+# 3 Drum and Bass
+G(3, 12, "DnB Inner Soul", 170, 0, {KICK: "X--- ---- --X- ---- X--- ---- --X- ----", SNARE: "---- X--- ---- X---", RIDE: "x-x- x-x- x-x- x-x-", B(0): "---. ---- -.-- ---. ---. ---- -.-. ----", B(8): "..x. ..x. ..x. ..x."})
+G(3, 13, "DnB Brown Paper", 172, 0, {KICK: "X--- ---- --X- ---- X--- ---- --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(9): "---x ---- ---x --x-", B(4): "x.x. x.x. x.x. x.x."})
+G(3, 14, "DnB Tramen", 174, 0, {KICK: "X-X- ---- --X- ---- X--- ---- -XX- ----", SNARE: "---- X--. -.-- X--. ---- X--. -X-- X-.-", RIDE: "x-x- x-x- x-x- x-x-", B(0): "--.- ---- ---. ----"})
+G(3, 15, "DnB Valley Stepper", 174, 0, {KICK: "X--- ---- ---- ---- --X- ---- ---- ----", SNARE: "---- X--- ---- X---", B(6): "x-xx x-xx x-xx x-xx", B(2): "---- ---- --X- ---- ---- ---- --X- ----"})
+# 4 Jungle
+G(4, 12, "Jungle Soul Pride", 165, 0, {KICK: "X--- ---- X--- ---- --X- ---- ---- X---", SNARE: "---- X--. ---- X--. .--. X-.- -.-- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- --x- ----"})
+G(4, 13, "Jungle Hot Pants", 164, 0, {KICK: "X--- ---- --X- -X-- ---- ---- --X- ----", SNARE: "---- X--. -.-- ---- -.-- X--. -.-- X---", B(9): "xxxx xxxx xxxx xxxx", B(10): "---- x--- ---- x---"})
+G(4, 14, "Jungle Sound Clash", 168, 0, {B(0): "X--- ---- ---- X--- ---- --X- ---- ----", KICK: "X--- ---- --X- ----", SNARE: "---- X--. -X-. X--- ---- X-.- -X-- X-X-", RIDE: "x-x- x-x- x-x- x-x-", B(8): "---- ---- ---- ---- ---- ---- ---- ---x"})
+G(4, 15, "Jungle Helicopter", 170, 0, {KICK: "X--- ---- --X- ---- X-X- ---- --X- ----", SNARE: "---- X--- ---- X--- ---- X--- --xx XXXX", CHAT: "x-x- x-x- x-x- x-x-", B(2): "-.-. ---. -.-- ---- -.-. ---. ---- ----"})
+# 5 Hip-Hop
+G(5, 12, "Hip-Hop President", 96, .1, {KICK: "X--- ---x X--- --x-", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- --x- ----"})
+G(5, 13, "Hip-Hop Drunk Swing", 86, .2, {KICK: "X--- ---- -.X- ---x X--- ---- --X- -.--", SNARE: "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", B(3): "---- x--- ---- x---"})
+G(5, 14, "Hip-Hop Queens Night", 94, .12, {KICK: "X--- ---x --x- ---- X--- --x- -x-- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(12): "---- ---- ---- --x-"})
+G(5, 15, "Hip-Hop Substitution", 92, .08, {KICK: "X-X- ---- --X- ---- X--- --X- --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- --x-", B(5): "---- x--- ---- x---"})
+# 6 Trap
+G(6, 12, "Trap Atlanta Bando", 140, 0, {B(0): "X--- ---- ---- --X- ---- --X- ---- ----", SNARE: "---- ---- X--- ----", CHAT: "x-x- x-x- x-x- x-xx x-x- xxxx x-x- x-x-", B(3): "---- ---- ---- ---- ---- ---- ---- --xx", OHAT: "---- ---- ---- ---- ---- ---- --o- ----"})
+G(6, 13, "Trap Memphis Tape", 130, 0, {B(0): "X--- --X- ---- ---- X--- ---- --X- ----", B(13): "---- ---- X--- ----", CHAT: "x-x- x-x- x-x- x-x-", B(8): "---x ---- --x- ----", B(7): "---- --x- ---- ---x"})
+G(6, 14, "Trap Chicago Drill", 138, 0, {B(0): "X--- ---- --X- ---- ---- X--- ---- ----", SNARE: "---- ---- X--- ---- ---- ---- X--- ---x", CHAT: "x-x- -x-x x-x- -x-x", OHAT: "---- ---- ---- --o-"})
+G(6, 15, "Trap Cloud Float", 126, 0, {B(0): "X--- ---- ---- ---- ---- --X- ---- ----", CLAP: "---- ---- X--- ----", B(4): "x-x- x-x- x-x- x-x-", B(9): "---x ---- ---- ---x ---- ---x ---- ----", B(5): "---- ---- ---- ---- ---- ---- ---- --x-"})
+# 7 Synthwave
+G(7, 12, "Synthwave Air Tonight", 96, 0, {KICK: "X--- ---- --X- ---- X--- --x- --X- ----", B(0): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(2): "---- ---- ---- ---- ---- ---- ---- ----", B(13): "---- ---x ---- ----"})
+G(7, 13, "Synthwave Sweet Machine", 126, 0, {KICK: "X--- X--- X--- X---", SNARE: "---- X--- ---- X---", CHAT: "xxxx xxxx xxxx xxxx", B(4): "---- ---- ---- X---"})
+G(7, 14, "Synthwave Sketch Pop", 168, 0, {KICK: "X--- ---- X--- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(5): "x.x. x.x. x.x. x.x."})
+G(7, 15, "Synthwave Purple Drum", 100, 0, {KICK: "X--- ---- --X- ---- X--- ---x --X- ----", B(0): "---- X--- ---- X---", B(4): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(6): "---- ---- ---- ---- ---- ---- ---x ----"})
+# 8 Electro
+G(8, 12, "Electro Number Count", 126, 0, {KICK: "X--- --X- --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(7): "--x- ---x ---- -x--", B(12): "x--- ---- x--- ----"})
+G(8, 13, "Electro Clear Signal", 128, 0, {KICK: "X--- ---X --X- ---- X--- ---X --X- -X--", CLAP: "---- X--- ---- X---", CHAT: "xxxx xxxx xxxx xxxx", B(0): "--x- ---x --x- ----", B(5): "---- ---- ---- ---- ---- ---- ---- --x-"})
+G(8, 14, "Electro Soul Sonic", 127, 0, {KICK: "X--- ---X --X- ---- X--- --X- ---- ----", SNARE: "---- X--- ---- X---", CHAT: "xxxx xxxx xxxx xxxx", B(0): "x-x- xx-x -x-x x-x-", CLAP: "---- X--- ---- X---"})
+G(8, 15, "Electro Trans Rail", 118, 0, {KICK: "X--- ---- X-X- ----", B(11): "---- X--- ---- X---", B(4): "x-xx x-xx x-xx x-xx", B(6): "---- ---- ---- ---x"})
+# 9 Breakbeat
+G(9, 12, "Breakbeat Levee Stomp", 72, .06, {B(0): "X-X- ---x --XX ----", B(1): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-"})
+G(9, 13, "Breakbeat Funky Sixteen", 101, .1, {KICK: "X-X- ---- --X- -X--", SNARE: "---- X--. -.-. X--.", CHAT: "xxxx xxxx xxxx xxxx", OHAT: "---- ---- ---- ----", B(3): "---- ---x ---- -x--"})
+G(9, 14, "Breakbeat Skull Break", 96, .1, {KICK: "X--- ---x --X- ---- X--- ---- -XX- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- --x-", B(2): "---- ---. ---- ----"})
+G(9, 15, "Breakbeat Chemical Block", 128, 0, {B(0): "X--- --X- ---X ---- X--- --X- --X- ----", B(1): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(6): "x--- x--- x--- x---", B(13): "---- X--- ---- X---"})
+# 10 Lo-fi Chill
+G(10, 12, "Lo-fi Detroit Lean", 84, .22, {KICK: "X--- ---- -.X- ---- X--- ---. --X- ---.", SNARE: "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", B(8): "---- x--- ---- x---"})
+G(10, 13, "Lo-fi Feather Pop", 78, .2, {B(0): "X--- ---- X--- ----", B(2): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(9): "---- ---- ---- ---x"})
+G(10, 14, "Lo-fi Cafe Loop", 90, .18, {KICK: "X--- ---x --X- ---- X--- ---- --X- -x--", B(1): "---- X--- ---- X---", B(11): "x-x- x-x- x-x- x-x-", B(6): "---- ---- ---x ---- ---- ---- ---- ----"})
+G(10, 15, "Lo-fi Moon Tape", 68, .26, {B(12): "X--- ---- ---- ---- X--- ---- --X- ----", B(8): "---- X--- ---- X---", B(3): "o.o. o.o. o.o. o.o.", B(10): "---- ---- ---- ---- ---- ---x ---- ----"})
+# 11 Pop Rock
+G(11, 12, "Pop Moon Step", 117, 0, {KICK: "X--- ---- X--- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-"})
+G(11, 13, "Rock Stomp Stomp Clap", 81, 0, {B(13): "X-X- ---- X-X- ----", B(12): "---- X--- ---- X---"})
+G(11, 14, "Rock Aero Funk", 108, 0, {KICK: "X--- ---x x-x- ---- X--- ---x x--- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- ---- ---- ---- ---- --x-"})
+G(11, 15, "Pop Wall Of Sound", 128, 0, {KICK: "X--- --X- X--- ----", SNARE: "---- ---- ---- X---", B(12): "---- ---- ---- X---", B(8): "x-x- x-x- x-x- x-x-", B(9): "x.x. x.x. x.x. x.x."})
+# 20 GM Acoustic, 21 Jazz, 22 Metal
+G(20, 15, "GM Clavinet Funk", 100, .12, {KICK: "X--- X--- X--- X---", SNARE: "---- X--- ---- X---", CHAT: "x.x. x.xo x.x. x.xo", OHAT: "---- ---- ---- ---- ---- ---- ---- --x-"})
+G(21, 14, "Jazz Jungle Toms", 190, T, {LTOM: "X--x x--x X--x x--x", KICK: "x--- x--- x--- x---", PHAT: "---- x--- ---- x---", LTOM2: "---- ---- ---- ---- ---- ---- X--- X---"})
+G(21, 15, "Jazz Second Line", 104, .18, {SNARE: "x-.x x-x. .x-x x-x.", KICK: "X--- ---x --X- ----", PHAT: "---- x--- ---- x---", B(13): "---- ---- ---- ---- ---- ---- --x- ----"})
+G(22, 14, "Metal Teen Riot", 116, 0, {KICK: "X-X- ---- -XX- ---- X-X- ---- -XX- --X-", SNARE: "---- X--- ---- X---", CRASH: "x-x- x-x- x-x- x-x-"})
+G(22, 15, "Metal Battery Ram", 190, 0, {KICK: "X--- X--- X--- X---", B(0): "--x- --x- --x- --x-", SNARE: "--X- --X- --X- --X-", RIDE: "x-x- x-x- x-x- x-x-", B(2): "X--- ---- ---- ---- ---- ---- ---- ----"})
+
 # ---------------------------------------------------------------- variations (1.0.1)
 # Eetu: variations of the same groove, so a song's drum track can change from part to part. Every groove that is
 # not a fill gets a family: Variation, Busy, Intro, Break, Fill, Crash in and (drum kits) Half time. A variation's
@@ -277,6 +501,85 @@ def feel(kit, name, swing):
     if f and (abs(swing) > .15 or any(w in name for w in ("Funk", "Shuffle", "Swing", "Laid Back", "Dusty", "Golden", "Bossa", "One Drop", "Ballad"))): f = min(1, f + .2)
     return round(f, 2)
 
+# ---------------------------------------------------------------- more variations and feels (1.0.2)
+# Eetu: five times the grooves, some with very little and some with a lot of timing and volume variance. Every family
+# gets a second set: Tight (no variance), Loose (a lot), Ghost notes, Sparse, Open hats, Ride, Syncopated, Accents.
+# Their numbers are 16384 + the groove's number * 16 + place; never renumber, only add.
+LABELS2 = {0: "Tight", 1: "Loose", 2: "Ghost notes", 3: "Sparse", 4: "Open hats", 5: "Ride", 6: "Syncopated", 7: "Accents"}
+FEEL = {}  # number -> feel, where it is not the kit's own
+SOFTER = {"X": "X", "x": "o", "o": ".", ".": "."}
+
+def variants2(kit, name, bpm, swing, steps, parts):
+    drum = kit < 12 or kit >= 20; bars = steps // 16; tri = swing < 0
+    by = sorted((p for p in parts if p != KICK), key=lambda p: -hits(parts[p]))
+    back = [p for p in BACK if p in parts] if drum else []
+    hats = [p for p in HATS_ if p in parts] if drum else by[:1]
+    out = {0: dict(parts), 1: dict(parts)}
+    # 2 Ghost notes: quiet strokes around the backbeat (percussion: around the second busiest part)
+    v = dict(parts); t = back[0] if back else (by[1] if len(by) > 1 else None)
+    if t is not None:
+        for b in range(bars):
+            for i in ((3, 15) if tri else (2, 7, 9, 14)):
+                if v[t][b * 16 + i] == "-" and (b + i) % 3 != 0: v[t] = put(v[t], b * 16 + i, ".")
+        if v != parts: out[2] = v
+    # 3 Sparse: the time-keeping part plays half as much
+    v = dict(parts)
+    for t in hats[:2]:
+        n = 0; s = ""
+        for i, c in enumerate(v[t]):
+            if c in V: n += 1; s += c if (i % 4 == 0 or (n % 2 == 1 and hits(v[t]) <= steps // 4)) else "-"
+            else: s += c
+        if hits(s) >= bars * 2: v[t] = s
+    if v != parts: out[3] = v
+    # 4 Open hats: the off-beats open up
+    if drum and CHAT in parts:
+        v = dict(parts); o = v.get(OHAT, "-" * steps)
+        for i in range(2, steps, 4):
+            if o[i] == "-": o = put(o, i, "x")
+            v[CHAT] = put(v[CHAT], i, "-")
+        v[OHAT] = o
+        if v != parts and hits(v[CHAT]): out[4] = v
+    # 5 Ride: the hats' part moves to the ride, the foot keeps two and four
+    if drum and CHAT in parts and RIDE not in parts:
+        v = {p: s for p, s in parts.items() if p not in (CHAT, OHAT)}; v[RIDE] = parts[CHAT]
+        v[PHAT] = "".join("x" if i % 8 == 4 else c for i, c in enumerate(v.get(PHAT, "-" * steps)))
+        out[5] = v
+    # 6 Syncopated: the low drum pushes ahead of the beat
+    low = KICK if KICK in parts else (min(parts) if not drum else next((p for p in parts if hits(parts[p]) and p not in BACK + HATS_ + TOMS and p != CRASH), None))
+    if low is not None:
+        v = dict(parts); s = v[low]
+        for b in range(bars):
+            for i, c in ((3, "o"), (10, "x")) if not tri else ((3, "o"), (11, "x")):
+                if s[b * 16 + i] == "-" and (b % 2 == 1 or i == 10 or i == 11): s = put(s, b * 16 + i, c)
+            if b % 2 == 1 and s[b * 16 + 8] != "-" and hits(s[b * 16:b * 16 + 16]) > 3 and s[b * 16 + 4] == "-": s = put(s, b * 16 + 8, "-") # not on a four-to-the-floor kick
+        v[low] = s
+        if v != parts: out[6] = v
+    # 7 Accents: the time-keeping part leans on the beat, everything between it softer
+    v = dict(parts)
+    for t in hats[:1]:
+        v[t] = "".join("X" if c in V and i % 4 == 0 else SOFTER.get(c, c) for i, c in enumerate(v[t]))
+    if v != parts: out[7] = v
+    return out
+
+for g in list(GROOVES):
+    num, kit, name, bpm, swing, steps, parts = g
+    if num >= 4096 or "Fill" in name or "Roll" in name or steps % 16 or "Waltz" in name: continue
+    base = feel(kit, name, swing)
+    for k, v in variants2(kit, name, bpm, swing, steps, parts).items():
+        if k == 0 and base == 0: continue # a machine groove is tight already
+        n = 16384 + num * 16 + k; label = LABELS2[k]
+        full = name + " " + label
+        if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
+        v = {p: s for p, s in v.items() if hits(s)}
+        assert all(len(s) == steps and set(s) <= set("Xxo.-") for s in v.values()), full
+        assert all(p < B(14) for p in v), full
+        GROOVES.append((n, kit, full, bpm, swing, steps, dict(sorted(v.items()))))
+        FAMILY[n] = (num, label)
+        if k == 0: FEEL[n] = 0
+        if k == 1: FEEL[n] = round(min(1.6, max(1, base + .7)), 2)
+# a few of the grooves after famous parts are known for how loose or how exact they are
+for n, f in ((5 * 16 + 13, 1.5), (10 * 16 + 12, 1.4), (9 * 16 + 12, .9), (9 * 16 + 13, .9), (21 * 16 + 15, 1.1), (1 * 16 + 12, 0), (7 * 16 + 13, 0), (8 * 16 + 12, 0)): FEEL[n] = f
+
 # ---------------------------------------------------------------- writing
 def events(g):
     num, kit, name, bpm, swing, steps, parts = g
@@ -311,9 +614,9 @@ def main():
     for g in sorted(GROOVES, key=order):
         num, kit, name, bpm, swing, steps, parts = g
         fam, label = FAMILY.get(num, (-1, ""))
-        rows.append('    {%d, %d, %d, "%s", "%s", %g, %g, %g, %d, "%s"},' % (num, kit, fam, name, label, bpm, swing, feel(kit, name, swing), steps, ";".join("%d:%s" % (p, s) for p, s in parts.items())))
+        rows.append('    {%d, %d, %d, "%s", "%s", %g, %g, %g, %d, "%s"},' % (num, kit, fam, name, label, bpm, swing, FEEL.get(num, FEEL.get(fam, feel(kit, name, swing))), steps, ";".join("%d:%s" % (p, s) for p, s in parts.items())))
     out = ["// Written by niilbongo/tools/grooves.py. Do not edit: change the script and run it again.", "#pragma once", "", "namespace nb {",
-           "// number: kit * 16 + place, or 4096 + groove * 8 + place for a variation: what a project saves. family: the groove a variation",
+           "// number: kit * 16 + place, or for a variation 4096 + groove * 8 + place or (1.0.2) 16384 + groove * 16 + place: what a project saves. family: the groove a variation",
            "// belongs to (-1: none, as for fills); label: its name in the family's menu. In the window's order. hits: pad:pattern;...,",
            "// one character a sixteenth (X x o . are hits from hard to ghost). feel: how much a player's timing and touch it has (0 straight).",
            "struct FactoryGroove { int number, kit, family; const char* name; const char* label; float bpm, swing, feel; int steps; const char* hits; };",

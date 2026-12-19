@@ -185,11 +185,11 @@ public:
     // click go, the sounds darken and ring a little longer, and the master opens up and rolls off the top.
     void aggroSound(Sound& t) const {
         const float a = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), m = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); if (a == 0 && m == 0) return;
-        t.drive = std::clamp(t.drive * (1 - .8f * m) + a * (.2f + .3f * a), 0.f, 1.f);
-        t.snap = std::clamp(t.snap * (1 - .5f * m) + .35f * a, 0.f, 1.f);
-        t.tone = std::clamp(t.tone - .22f * m + .12f * a, 0.f, 1.f);
-        t.pitch *= 1 + .6f * a - .3f * m;
-        const float len = 1 - .25f * a + .15f * m; t.decay *= len; t.noiseDecay *= len;
+        t.drive = std::clamp(t.drive * (1 - m) + a * (.3f + .5f * a), 0.f, 1.f); // 1.0.2 (Eetu: a bigger effect both ways)
+        t.snap = std::clamp(t.snap * (1 - .9f * m) + .5f * a, 0.f, 1.f); t.attack = std::max(t.attack, .008f * m); // 1.0.1b (Eetu: mellow more): a softer start
+        t.tone = std::clamp(t.tone - .5f * m + .2f * a, 0.f, 1.f);
+        t.pitch *= 1 + .9f * a - .6f * m;
+        const float len = 1 - .35f * a + .3f * m; t.decay *= len; t.noiseDecay *= len;
     }
     void allOff() { for (auto& v : voices) v.choke(); }
 
@@ -243,6 +243,7 @@ private:
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
         bool solo = false; for (auto& p : kit.pad) solo |= p.fx.solo > .5f;
+        const float mellow = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO below 50
         for (int i = 0; i < kPads; ++i) {
             PadChain& c = chain[i]; if (c.tail <= 0) continue;
             std::fill(pad, pad + n, 0.f); bool any = false;
@@ -256,7 +257,8 @@ private:
             float* L = outs[pair * 2] + at; float* R = outs[pair * 2 + 1] + at;
             float pk = 0;
             for (int s = 0; s < n; ++s) { const float x = pad[s]; L[s] += x * gl; R[s] += x * gr; pk = std::max(pk, std::fabs(x * g)); }
-            if (f.reverb > 0) for (int s = 0; s < n; ++s) { sendL[s] += pad[s] * gl * f.reverb; sendR[s] += pad[s] * gr * f.reverb; }
+            const float rv = std::min(1.f, f.reverb + .4f * mellow); // AGGRO down: more room
+            if (rv > 0) for (int s = 0; s < n; ++s) { sendL[s] += pad[s] * gl * rv; sendR[s] += pad[s] * gr * rv; }
             if (f.delay > 0) for (int s = 0; s < n; ++s) { dsL[s] += pad[s] * gl * f.delay; dsR[s] += pad[s] * gr * f.delay; }
             meter[i] = std::max(pk, meter[i].load() * .97f);
         }
@@ -264,21 +266,26 @@ private:
         // the reverb bus: TapparSAW's reverb, fully wet
         if (m[MRevLevel] > 0) {
             float wl[kBlock], wr[kBlock]; std::copy(sendL, sendL + n, wl); std::copy(sendR, sendR + n, wr);
-            float* v = reverbPatch->v; v[engine::RvSize] = m[MRevSize]; v[engine::RvDecay] = m[MRevDecay]; v[engine::RvDamp] = .1f + .8f * (1 - m[MRevTone]); v[engine::RvAir] = .35f; v[engine::RvMix] = 1;
+            float* v = reverbPatch->v; v[engine::RvSize] = std::min(1.f, m[MRevSize] + .2f * mellow); v[engine::RvDecay] = m[MRevDecay]; v[engine::RvDamp] = .1f + .8f * (1 - m[MRevTone]); v[engine::RvAir] = .35f; v[engine::RvMix] = 1;
             verb->process(wl, wr, n, *reverbPatch, bpm);
             for (int s = 0; s < n; ++s) { L[s] += (wl[s] - .65f * sendL[s]) * m[MRevLevel]; R[s] += (wr[s] - .65f * sendR[s]) * m[MRevLevel]; }
         }
         if (m[MDlyLevel] > 0) echo.process(dsL, dsR, L, R, n, m, bpm);
         const float ag = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), mel = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO, see aggroSound
-        comp.process(L, R, n, std::min(1.f, m[MComp] * (1 - .6f * mel) + .5f * ag), 4, .0005f + .025f * m[MCompPunch], .12f, 1, sr);
-        glue.process(L, R, n, std::min(1.f, m[MGlue] * (1 - .6f * mel) + .3f * ag) * .7f, 2, .01f, .3f, .9f, sr);
-        const float tapeAmt = std::min(1.f, m[MTape] * (1 - .7f * mel) + .5f * ag);
+        comp.process(L, R, n, std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), 4, .0005f + .025f * m[MCompPunch], .12f, 1, sr);
+        glue.process(L, R, n, std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, 2, .01f, .3f, .9f, sr);
+        const float tapeAmt = std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag);
         if (tapeAmt > .001f) { // tape: soft, a little uneven, and the highest highs rounded off
             const float d = tapeAmt, gIn = 1 + 2.5f * d, cut = 1 - std::exp(-kTau * (19000 - 9000 * d) / sr);
             for (int s = 0; s < n; ++s) for (int c = 0; c < 2; ++c) { float& x = c ? R[s] : L[s]; const float y = std::tanh(gIn * x + .08f * d) - std::tanh(.08f * d); tape[c] += (y / std::sqrt(gIn) * (1 + .4f * d) - tape[c]) * cut; x = x + (tape[c] - x) * d * 1.f; }
         }
-        if (ag > .001f) { const float g = 1 + 3 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
-        if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 13000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
+        if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
+        if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
+        { // AGGRO changes the sound, not the loudness (Eetu): a trim measured over every kit's grooves (see dev notes, /tmp/nbd/loud.cpp in HANDOFF)
+            static const float trim[11] = {0.52f, -0.26f, -0.27f, -0.30f, -0.18f, 0, -4.15f, -6.07f, -7.63f, -7.96f, -6.88f};
+            const float x = std::clamp(kit.aggro, 0.f, 1.f) * 10; const int i = std::min(9, (int)x); const float db = trim[i] + (trim[i + 1] - trim[i]) * (x - i);
+            if (db != 0) { const float g = std::pow(10.f, db / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
+        }
         const float vol = m[MVolume] <= -59.9f ? 0 : std::pow(10.f, m[MVolume] / 20);
         for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
         if (m[MLimit] > .5f) { lim.process(L, R, n); limiting = lim.reduction(); } else limiting = 1;

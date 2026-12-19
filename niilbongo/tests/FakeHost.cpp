@@ -131,6 +131,8 @@ int main(int argc, char** argv) {
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
     HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 708, 0, 0, 0, 0);
     plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); RECT c; GetClientRect(e, &c); check(c.right == 1040 && c.bottom == 708, "at its own size"); shot(e, dir, "quick");
+    // 1.0.2: AGGRO turns red at full and light blue at mellow (a picture each for the eye)
+    dragTo(e, {{756, 496}, {756, 100}}); pump(80); shot(e, dir, "aggro_max"); check(getp(kAggroParam) > 60000, "AGGRO drags to full"); dragTo(e, {{756, 496}, {756, 900}}); pump(80); shot(e, dir, "aggro_mellow"); plug->ProcessParam(kAggroParam, 32768, REC_UpdateValue); pump(300);
     { size_t at = out.size(); const POINT p = padAt(2); click(e, p.x, p.y); play(60); check(sumOf(at) > 20, "clicking a pad plays it"); pump(80); shot(e, dir, "hit"); play(300); }
     click(e, 492 + 88 + 40, 90); shot(e, dir, "sound"); click(e, 492 + 176 + 40, 90); shot(e, dir, "pad"); click(e, 492 + 264 + 40, 90); shot(e, dir, "master");
     { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {{(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 58}, {(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 20}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);

@@ -99,6 +99,19 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
 - Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h); `small` is a macro in MSVC's Windows headers.
 - Not checked by ear (levels and tone are set by measurement against CC0 recordings that are not shipped), and song sync was only run in the stand-in host, not in real FL Studio.
 
+### NiilBongo 1.0.3 (2026-12-19)
+- Library (engine/KitFile.h): categories are folders in Documents/NiilBongo/Kits; a category travels as one pack file ("NBPACK1", same
+  .niilbongo extension, written to Documents/NiilBongo/Shared); a pad's sound is a .niilpad file in Documents/NiilBongo/Sounds, which is a kit
+  whose first pad is the sound (so it is versioned as kits are), as text "NIILPAD:". DrumPanel::openFile takes all three from a drop or the menu.
+- Look: DrumPanel::rink() draws the ice under the pads (plain rink markings), sticker shapes 5 (puck) and 6 (crest patch, a plain shield),
+  AGGRO as a puck on a face-off spot with a goal light, the meter as scoreboard lamps, crossed sticks beside the name. Original art only.
+- Undo/Redo: DrumPanel::watchUndo() looks at the kit five times a second and makes a step once it has stood still; nothing in the engine.
+- KitSwitch.h: notes and outputs stay when another kit comes in, once the kit in use has been routed. Main menu: Pad notes (C5 or General
+  MIDI 36), Export every pad as a WAV file.
+- The window now follows parameters the host moves (seenValue in onTimer).
+- Cymbals: a spectrum bench (render hats/crash/ride of every drum kit, centroid and band shares) showed 1.0.2 had hardly moved them; now
+  hats peak near 8 kHz. Numbers in the comment at hatAcoustic() in tools/kits.py.
+
 ### NiilBongo 1.0.2 (2026-12-19)
 Eetu's notes on 1.0.1, all in: hats, crashes, rides and ride bells tuned higher in every kit (kits.py: hat() x1.35, hatAcoustic body x1.12,
 cymbal() x4.4 capped 2300 with a splash noise layer, ride 1550 to 1900); Techno drier; Trance hats punchier; AGGRO stronger both ways with a

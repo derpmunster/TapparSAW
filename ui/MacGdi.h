@@ -33,7 +33,7 @@ enum { FontStyleRegular = 0, FontStyleBold = 1 };
 
 struct Color {
     BYTE a, r, g, b; Color(int a_, int r_, int g_, int b_) : a((BYTE)a_), r((BYTE)r_), g((BYTE)g_), b((BYTE)b_) {}
-    BYTE GetR() const { return r; } BYTE GetG() const { return g; } BYTE GetB() const { return b; }
+    BYTE GetA() const { return a; } BYTE GetR() const { return r; } BYTE GetG() const { return g; } BYTE GetB() const { return b; }
     NSColor* ns() const {
 #ifdef GNUSTEP
         return [NSColor colorWithCalibratedRed:r / 255. green:g / 255. blue:b / 255. alpha:a / 255.];

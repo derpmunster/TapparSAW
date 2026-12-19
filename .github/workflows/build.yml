@@ -14,6 +14,14 @@ jobs:
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with: { name: TapparSAW-Windows, path: build/out }
+      - run: |
+          Remove-Item build/out-niilbongo -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
+          copy LICENSE,niilbongo/CREDITS.md build/out-niilbongo
+          if (Test-Path "docs/NiilBongo Users Guide.pdf") { copy "docs/NiilBongo Users Guide.pdf" build/out-niilbongo }
+          python niilbongo/tools/grooves.py "build/out-niilbongo/MIDI grooves"
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: NiilBongo-Windows, path: build/out-niilbongo }
   mac:
     runs-on: macos-latest
     steps:
@@ -31,6 +39,18 @@ jobs:
           cd .. && ditto -c -k --keepParent TapparSAW-macOS TapparSAW-macOS.zip
       - uses: actions/upload-artifact@v4
         with: { name: TapparSAW-macOS, path: build/TapparSAW-macOS.zip }
+      - run: |
+          cd build/out-niilbongo
+          codesign --force --sign - "FL Studio/NiilBongo/NiilBongo_x64.dylib"
+          codesign --force --deep --sign - VST3/NiilBongo.vst3
+          lipo -info VST3/NiilBongo.vst3/Contents/MacOS/NiilBongo
+          cp ../../LICENSE ../../niilbongo/CREDITS.md .
+          if [ -e "../../docs/NiilBongo Users Guide.pdf" ]; then cp "../../docs/NiilBongo Users Guide.pdf" .; fi
+          python3 ../../niilbongo/tools/grooves.py "MIDI grooves"
+          mkdir ../NiilBongo-macOS && cp -R . ../NiilBongo-macOS/
+          cd .. && ditto -c -k --keepParent NiilBongo-macOS NiilBongo-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: NiilBongo-macOS, path: build/NiilBongo-macOS.zip }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: mac-window-pictures, path: build/shot_*.png, if-no-files-found: ignore }
+        with: { name: mac-window-pictures, path: "build/*shot_*.png", if-no-files-found: ignore }

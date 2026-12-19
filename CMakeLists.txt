@@ -102,3 +102,6 @@ else()
   target_link_libraries(FakeHost PRIVATE gdi32 user32 ole32 shell32 advapi32)
   add_test(NAME fl_plugin COMMAND FakeHost $<TARGET_FILE:fl>)
 endif()
+
+# --- NiilBongo, the drum and percussion companion ---
+add_subdirectory(niilbongo)

@@ -1,0 +1,9 @@
+# Credits
+
+NiilBongo makes every sound by synthesis: it contains no recordings.
+
+The cymbals, drums and hand percussion were set by measuring them against CC0 (public domain) recordings by Versilian Studios and contributors (VSCO 2 Community Edition, https://github.com/sgossner/VSCO-2-CE). Nothing of those recordings is in NiilBongo.
+
+The reverb, the window's platform layer and the build come from TapparSAW, its companion synth. The plugins are built with the FL Studio plugin SDK (Image-Line) and the VST 3 SDK (Steinberg Media Technologies, MIT licence). VST is a trademark of Steinberg Media Technologies GmbH.
+
+The look is original artwork in the spirit of supporters' sticker culture in Tampere. It contains no club's or supporters' group's logos, stickers or slogans, and NiilBongo is not affiliated with any club or group.

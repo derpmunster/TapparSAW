@@ -34,4 +34,7 @@ inline Kit factoryKit(int index, std::string* roles = nullptr) {
     return k;
 }
 
+// Which factory kit this is, by name and kind, or -1 for a kit of the user's own
+inline int factoryIndexOf(const Kit& k) { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, k.name) && k.kind == kFactoryKits[i].kind) return i; return -1; }
+
 } // namespace nb

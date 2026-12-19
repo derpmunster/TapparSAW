@@ -176,6 +176,17 @@ inline void formatParam(int p, float v, char* out, int size) {
     formatField(paramField(p), v, out, size);
 }
 
+// The other way: what formatParam writes, and what a person would type
+inline bool parseParam(int p, const char* text, float& v) {
+    const SoundField& f = paramField(p); while (*text == ' ') ++text;
+    if (f.steps > 0) for (int i = 0; i <= f.steps; ++i) { char t[64]; const float x = f.lo + (f.hi - f.lo) * i / f.steps; formatParam(p, x, t, sizeof t); if (!std::strcmp(t, text)) { v = x; return true; } }
+    if (!std::strcmp(text, "Centre")) { v = 0; return true; }
+    if (p >= kNumMaster && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "left")) { v = std::clamp(-(float)std::atof(text) / 100, -1.f, 0.f); return true; }
+    if (p >= kNumMaster && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "right")) { v = std::clamp((float)std::atof(text) / 100, 0.f, 1.f); return true; }
+    if (*text == 'x') ++text;
+    return parseField(f, text, v);
+}
+
 // ---- saving. "NBGO", version, then each list as a count and that many floats, so a newer version can add fields.
 inline void putF(std::vector<uint8_t>& o, const float* f, int n) { const int32_t c = n; auto* b = (const uint8_t*)&c; o.insert(o.end(), b, b + 4); b = (const uint8_t*)f; o.insert(o.end(), b, b + n * 4); }
 inline std::vector<uint8_t> saveKit(const Kit& k) {

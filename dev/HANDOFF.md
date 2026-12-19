@@ -12,7 +12,7 @@ In their words where it matters:
 6. "once all features are added and modified, let's rework the presets once again, with emphasis for ready to mix sounds that sound pleasant but have character and are unique. under synth we want a lot more supersaw heavy sounds, as well as for pads and bass, lets add 20 more supersaw sounding presets to those" (read as 20 each in Synth, Pad and Bass: 60)
 7. Earlier for 1.4: chords drive mono sequences; MIDI controller profiles incl. Roland/Cakewalk A-PRO in a drop-down, FL's own controller by default; velocity to cutoff; envelope times 0 to 60 s; save/load waves, Super Saw wave and Invert on all three oscillators; more distortion types; chorus types after classic synths, not named exactly after them; free delay time, delay feedback filters with cutoff and reso, stereo/mono/ping-pong; reverb "Air" (more air, less low end in the reverb); compressor presets; phaser pan; filter LFO choice and LFO 2 and 3; more Morph presets, more granular and natural, "almost like physical modeling is the target".
 
-They are often away: decide alone, ask nothing that can wait, finish, then send one short summary with the Windows zip. They answer "Tool loaded." sometimes: that is not a request.
+They are often away: decide alone, ask nothing that can wait, finish, then send one short summary with the Windows and Mac zips. They answer "Tool loaded." sometimes: that is not a request.
 
 ## Done (all on `main`)
 - Engine: cleaner oscillators (4-point BLEP), sliding filter coefficients, even note starts, new reverb, 12 dB low cut, clean limiter, Morph rebuilt (one slider from synth to instrument, 33 built-in instruments, bodies that ring), EQ, shape knobs, wider compressor splits, sound maker (`engine/Maker.h`: new sound, vary, polish, turn a recording into a sound).
@@ -44,8 +44,18 @@ The summary must mention: reverb, limiter and oscillators are cleaner, so existi
 
 Open for the owner, not blocking: MIT licence or closed code; the Tappara club's permission for name and colours before a public release.
 
-## Building on the owner's PC
-Since 1.9 (2026-12-19) the owner does not pay for GitHub Actions, so `.github/workflows/build.yml` starts only by hand and pushes build nothing. Releases are checked with Visual Studio on the owner's Windows PC through a Remote Control session. The repository is at `C:\Users\esali\Documents\GitHub\TapparSAW` (the owner cloned it by hand: the session's shell cannot do GitHub's sign-in for a private repository). There: check out this branch and pull, `cmake -S . -B build -A x64`, `cmake --build build --config Release --parallel`, `ctest --test-dir build -C Release -E fl_plugin --output-on-failure`; the files land in `build/out`. **Never run `fl_plugin` (FakeHost) on the owner's PC**: it writes TapparSAW's settings and FL Studio's MIDI device keys in the registry, test presets into Documents\TapparSAW\Presets, and moves the mouse; it runs here under Wine instead. First build there: 1.9.1 with Visual Studio Community 2026 18.13 (MSVC 14.52, CMake 4.3), engine and player tests pass, 10 harmless warnings (C4244 `engine/Presets.h`, C4805 `ui/Panel.cpp`, C4005 NOMINMAX). Nothing is installed into FL Studio without asking. There is no Mac to build or test the Mac version on now: only the AppKit shim test here (`dev/mactest.sh`) covers it.
+## Releases: GitHub builds both systems
+Since 2026-12-19 the repository is public, and the owner asked to build in GitHub again (standard runners cost nothing for a public repository) and to give the Mac build its own zip. `.github/workflows/build.yml` builds and tests Windows (MSVC, the whole ctest with FakeHost) and macOS (universal, signed ad hoc, the window test) on every push (`[skip ci]` in the message skips it). Then `dev/zips.sh` makes `TapparSAW-<version>-Windows.zip` (FL Studio, VST3, Standalone) and `TapparSAW-<version>-Mac.zip` (FL Studio, VST3), both with Axechops MIDI, the guide, LICENSE and CREDITS.md, as the run's artifacts.
+Artifacts cannot be downloaded from a cloud workspace (their storage host is blocked), so a release goes through a draft release, which only the owner sees until he publishes it (his call):
+```
+gh api -X POST repos/derpmunster/TapparSAW/actions/workflows/build.yml/dispatches -f ref=<branch> -f 'inputs[release]=true'
+bash dev/ci.sh <run id>
+gh api repos/derpmunster/TapparSAW/releases --jq '.[] | select(.tag_name=="v<version>") | .assets[] | [.id, .name] | @tsv'
+gh api repos/derpmunster/TapparSAW/releases/assets/<id> -H 'Accept: application/octet-stream' > <name>
+```
+The run refuses to touch a release that is already published: a new build after that needs a new version.
+
+Installing into FL Studio happens on the owner's Windows PC through a Remote Control session, and only when he says yes: an elevated copy (he clicks Yes on the UAC prompt), the old dll backed up to `Documents\TapparSAW backups`, checked by SHA-256. The repository is cloned there too (`Documents\GitHub\TapparSAW` in his user folder), and Visual Studio builds it: `cmake -S . -B build -A x64`, `cmake --build build --config Release --parallel`, `ctest --test-dir build -C Release -E fl_plugin --output-on-failure`. **Never run `fl_plugin` (FakeHost) on the owner's PC**: it writes TapparSAW's settings and FL Studio's MIDI device keys in the registry, test presets into Documents\TapparSAW\Presets, and moves the mouse. There is no Mac to test on: GitHub's macOS runner is the only real Mac build, and `dev/mactest.sh` runs the AppKit shim here.
 
 ## Building and testing on Linux
 `cmake -S . -B build` fetches both SDKs into `third_party/`. Real builds run on GitHub (MSVC, universal Mac). Here they are cross-compiled:
@@ -58,7 +68,7 @@ bash dev/ci.sh <run id>    # waits for a GitHub build; id: gh api "repos/derpmun
 ```
 - `wintest.sh` builds the validator first when it is missing (`dev/buildval.sh`, half a minute). `dev/pictures/Shots.cpp` makes the guide pictures: build it like FakeHost, load a sound saved as a 4-byte length plus `Instrument::save()`, and run it on an Xvfb screen of 2400x1400 for 150 %.
 - Bench: `g++ -std=c++17 -O3 -march=native -w -I. dev/bench/<name>.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread`. `rough <lane> <lanes>` prints one CSV line per preset, `rep.py` percentiles, `near <dB> <lines>` pairs that sound alike, `mlev` Morph level along its slider, `mk` the sound maker, `b` CPU, `alias`, `zip`, `rev` engine quality.
-- Artifacts of GitHub builds cannot be downloaded from a cloud workspace, so the Windows zip is the cross-compiled build.
+- Artifacts of GitHub builds cannot be downloaded from a cloud workspace: the zips come through a draft release (see "Releases").
 - FL pitch is relative to C5 (`kC5 = 6000`). Do not name things `near` or `far` in code that meets Windows headers.
 
 ## Measured so far

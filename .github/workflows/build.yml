@@ -1,7 +1,19 @@
 name: build
-# Starts only by hand (Actions > build > Run workflow): the owner does not pay for GitHub Actions on this private repository.
-# Builds and tests run on the owner's PC instead, see dev/HANDOFF.md "Building on the owner's PC".
-on: [workflow_dispatch]
+# Builds and tests on Windows and macOS on every push, and by hand (Actions > build > Run workflow).
+# The repository is public, so GitHub's standard runners cost nothing.
+# Each run's artifacts hold the two release zips, TapparSAW-<version>-Windows.zip and TapparSAW-<version>-Mac.zip (dev/zips.sh).
+# Run by hand with "release" ticked, it also puts them on a draft release of that version: only the owner sees it until he publishes it.
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Put the two zips on a draft release of this version
+        type: boolean
+        default: false
+concurrency:
+  group: build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-latest
@@ -10,12 +22,10 @@ jobs:
       - run: cmake -S . -B build -A x64
       - run: cmake --build build --config Release --parallel
       - run: ctest --test-dir build -C Release --output-on-failure
-      - run: |
-          Remove-Item build/out -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
-          copy LICENSE,CREDITS.md,docs/*.pdf build/out
+      - run: Remove-Item build/out -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
         shell: pwsh
       - uses: actions/upload-artifact@v4
-        with: { name: TapparSAW-Windows, path: build/out }
+        with: { name: windows-out, path: build/out }
   mac:
     runs-on: macos-latest
     steps:
@@ -27,12 +37,39 @@ jobs:
           cd build/out
           codesign --force --sign - "FL Studio/TapparSAW/TapparSAW_x64.dylib"
           codesign --force --deep --sign - VST3/TapparSAW.vst3
-          lipo -info VST3/TapparSAW.vst3/Contents/MacOS/TapparSAW
-          cp ../../LICENSE ../../CREDITS.md ../../docs/*.pdf .
-          mkdir ../TapparSAW-macOS && cp -R . ../TapparSAW-macOS/
-          cd .. && ditto -c -k --keepParent TapparSAW-macOS TapparSAW-macOS.zip
+          codesign --verify --deep --strict "FL Studio/TapparSAW/TapparSAW_x64.dylib" VST3/TapparSAW.vst3
+          lipo -info "FL Studio/TapparSAW/TapparSAW_x64.dylib" VST3/TapparSAW.vst3/Contents/MacOS/TapparSAW
+          zip -qry ../mac-out.zip "FL Studio" VST3
       - uses: actions/upload-artifact@v4
-        with: { name: TapparSAW-macOS, path: build/TapparSAW-macOS.zip }
+        with: { name: mac-out, path: build/mac-out.zip }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-window-pictures, path: build/shot_*.png, if-no-files-found: ignore }
+  zips:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: '*-out', path: dl }
+      - run: |
+          unzip -q dl/mac-out/mac-out.zip -d mac-out
+          bash dev/zips.sh zips dl/windows-out mac-out
+          echo "V=$(sed -n 's/^project(TapparSAW VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'TapparSAW-${{ env.V }}-Windows', path: 'zips/TapparSAW-${{ env.V }}-Windows.zip', compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'TapparSAW-${{ env.V }}-Mac', path: 'zips/TapparSAW-${{ env.V }}-Mac.zip', compression-level: 0 }
+      - name: Draft release
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          if ! gh release view "v$V" > /dev/null 2>&1; then
+            gh release create "v$V" --draft --target "$GITHUB_SHA" --title "TapparSAW $V" \
+              --notes "TapparSAW $V for Windows and for macOS (Intel and Apple Silicon). How to install: the user's guide in each zip."
+          elif [ "$(gh release view "v$V" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::error::v$V is already published: give the next build a new version"; exit 1
+          fi
+          gh release edit "v$V" --target "$GITHUB_SHA"
+          gh release upload "v$V" zips/*.zip --clobber

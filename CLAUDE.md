@@ -17,8 +17,8 @@ A free super saw synth plugin: a native FL Studio plugin and a VST3, for Windows
 - Recordings and code that ship must have a free licence (Morph instruments are made from CC0 libraries, see `CREDITS.md`).
 - Every new feature goes into the user's guide, for both Windows and Mac.
 - Simple beats clever: professional, easy to use, no bloat. Keep CPU and memory low.
-- The repository stays private until the owner decides to publish.
-- Commit as `derpmunster <44649858+derpmunster@users.noreply.github.com>`. GitHub Actions only runs when started by hand: the owner does not pay for it. Test here (see the handoff), and before a release build and test with Visual Studio on the owner's PC through Remote Control (handoff, "Building on the owner's PC"). The Mac build has no machine to check it now.
+- The repository is public since 2026-12-19 (the owner's choice): keep secrets and personal details out of it.
+- Commit as `derpmunster <44649858+derpmunster@users.noreply.github.com>`. Every push builds and tests Windows and Mac on GitHub (free for a public repository; `[skip ci]` in the message skips it). A release is two zips made by GitHub, `TapparSAW-<version>-Windows.zip` and `TapparSAW-<version>-Mac.zip` (handoff, "Releases"). Test here first (see the handoff). Nothing goes into FL Studio on the owner's PC without his yes.
 
 ## Quick checks
 ```

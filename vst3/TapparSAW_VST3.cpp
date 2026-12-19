@@ -92,8 +92,8 @@ public:
             else if (id == kProgram) ins.steps += programs.turn((int)std::lround(v * 127));
             else if (id >= kCC && id < kCC + 128) knob((int)(id - kCC), (float)v, d);
         }
-        if (!ins.window) for (int s = ins.steps.exchange(0); s; s += s > 0 ? -1 : 1) { // with the window closed the presets step here, and the host is told every value
-            ins.step(s > 0 ? 1 : -1);
+        if (!ins.window) if (const int s = ins.steps.exchange(0)) { // with the window closed the presets step here, and the host is told every value
+            ins.step(s);
             if (d.outputParameterChanges) for (int p = 0; p < engine::NumParams; ++p) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); }
         }
         if (d.processContext && (d.processContext->state & ProcessContext::kTempoValid)) ins.synth.setTempo(d.processContext->tempo);
@@ -262,5 +262,5 @@ bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own me
 }
 
 BEGIN_FACTORY_DEF("TapparSAW", "", "")
-    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "TapparSAW", 0, PlugType::kInstrumentSynth, "1.8.0", kVstVersionString, Plugin::make)
+    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "TapparSAW", 0, PlugType::kInstrumentSynth, "1.8.1", kVstVersionString, Plugin::make)
 END_FACTORY

@@ -32,7 +32,7 @@ public:
     // Interleaved, `channels` wide: the synth goes to the first two, the rest stay silent. A one-channel device gets both sides mixed.
     void render(float* out, int frames, int channels, double at = now()) {
         drain();
-        if (!ins.window) for (int s = ins.steps.exchange(0); s; s += s > 0 ? -1 : 1) ins.step(s > 0 ? 1 : -1); // no window (a test, or the app closing): the presets step here
+        if (!ins.window) if (const int s = ins.steps.exchange(0)) ins.step(s); // no window (a test, or the app closing): the presets step here
         ins.synth.setTempo(tempoNow(at));
         for (int pos = 0; pos < frames;) {
             const int n = std::min(kChunk, frames - pos);

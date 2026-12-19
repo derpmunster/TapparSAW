@@ -78,7 +78,7 @@ struct Instrument {
     // Accepts states from older versions with fewer parameters. Returns false and changes nothing if it is not ours.
     bool load(const uint8_t* d, size_t size, int* multicoreOut = nullptr, bool* knobsOut = nullptr) { // the last two belong to the project, not to a preset
         size_t at = 0;
-        auto get = [&](void* p, size_t n) { if (size - at < n) return false; std::memcpy(p, d + at, n); at += n; return true; };
+        auto get = [&](void* p, size_t n) { if (size - at < n) return false; if (n) std::memcpy(p, d + at, n); at += n; return true; };
         int32_t head[4]; char nm[32];
         if (!get(head, sizeof head) || head[0] != 0x57415354 || head[2] < 0 || head[2] > 10000 || !get(nm, sizeof nm)) return false;
         std::vector<float> v(head[2]);

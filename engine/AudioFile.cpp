@@ -23,5 +23,9 @@ static bool readMp3(const uint8_t* d, size_t size, std::vector<float>& mono, dou
     }
     return frames >= 4 && skipped < size / 2; // a few lucky frames in some other kind of file do not count
 }
-bool readAudio(const uint8_t* d, size_t size, std::vector<float>& mono, double& rate) { return readWav(d, size, mono, rate) || readMp3(d, size, mono, rate); }
+bool readAudio(const uint8_t* d, size_t size, std::vector<float>& mono, double& rate) {
+    if (!readWav(d, size, mono, rate) && !readMp3(d, size, mono, rate)) return false;
+    for (float& x : mono) x = std::isfinite(x) ? std::clamp(x, -8.f, 8.f) : 0; // a float file may hold anything; Morph must only ever see numbers
+    return true;
+}
 } // namespace engine

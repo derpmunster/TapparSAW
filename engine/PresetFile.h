@@ -98,7 +98,7 @@ inline bool unbase64(const std::string& s, std::vector<uint8_t>& d) {
 } // namespace pf
 
 namespace pf {
-inline void putVar(std::vector<uint8_t>& o, int v) { uint32_t u = (uint32_t)(v << 1) ^ (uint32_t)(v >> 31); while (u >= 128) { o.push_back(uint8_t(u | 128)); u >>= 7; } o.push_back(uint8_t(u)); }
+inline void putVar(std::vector<uint8_t>& o, int v) { uint32_t u = ((uint32_t)v << 1) ^ (uint32_t)(v >> 31); while (u >= 128) { o.push_back(uint8_t(u | 128)); u >>= 7; } o.push_back(uint8_t(u)); }
 inline bool getVar(const uint8_t* d, size_t end, size_t& at, int& v) { uint32_t u = 0; for (int s = 0; s < 35; s += 7) { if (at >= end) return false; const uint8_t b = d[at++]; u |= (uint32_t)(b & 127) << s; if (!(b & 128)) { v = (int)(u >> 1) ^ -(int)(u & 1); return true; } } return false; }
 inline std::array<int16_t, kPoints> quantize(const Wave& w) { std::array<int16_t, kPoints> q; for (int i = 0; i < kPoints; ++i) q[i] = (int16_t)std::lround(std::clamp(w[i], -1.f, 1.f) * 32767); return q; }
 constexpr int kPresetWaves = 16; // presetWave(1) to (16)

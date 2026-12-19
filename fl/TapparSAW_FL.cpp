@@ -92,7 +92,7 @@ public:
             intptr_t dead[Synth::kVoices]; int deadCount = 0;
             {
                 Lock l(m);
-                if (!ins.window) for (int d = ins.steps.exchange(0); d; d += d > 0 ? -1 : 1) { ins.step(d > 0 ? 1 : -1); for (auto& x : moved) x = true; } // with the window closed the presets step here; FL hears of the new values in Idle
+                if (!ins.window) if (const int d = ins.steps.exchange(0)) { ins.step(d); for (auto& x : moved) x = true; } // with the window closed the presets step here; FL hears of the new values in Idle
                 for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params) ins.synth.setInput(i, input(v[i].params->FinalLevels, v[i].velocity));
                 ins.synth.render(L, R, n);
                 for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params && !ins.synth.active(i) && !v[i].dying) { v[i].dying = true; dead[deadCount++] = v[i].tag; }

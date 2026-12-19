@@ -7,6 +7,8 @@ Afro|Clap|-11.1
 Afro|Conga|-3.3
 Afro|Dundun Bell|-7.1
 Afro|Kalimba|-8.5
+Afro|Seed Rattle|-1.6
+Afro|Shekere|-0.6
 Afro|Udu Hi|-0.6
 Breakbeat|Clap Room|-3.6
 Breakbeat|Conga|-2
@@ -31,6 +33,7 @@ Foley|Match Strike|-10.6
 Foley|Pan Hit|-18.4
 Foley|Paper Rustle|-7.4
 Foley|Pot Lid|-12.9
+Foley|Rice Jar|-8
 Foley|Rubber Band|-17.3
 Foley|Spoon Tap|-18.1
 Foley|Water Drop|-6.6
@@ -52,10 +55,12 @@ House|Ride Bell|-2.1
 House|Stab Perc|-2.1
 House|Sub Boom|-3
 Indian|Bell|-17.5
-Indian|Chimta|-3
+Indian|Chimta|-5.9
+Indian|Gourd Shaker|-2.1
 Indian|Manjira|-7.7
 Indian|Mridangam Dhi|-4.4
 Indian|Mridangam Num|-5.9
+Indian|Pakhawaj Hi|-4.5
 Indian|Tabla Na|-2.8
 Indian|Tabla Tin|-6.6
 Indian|Tabla Tun|-5.4
@@ -76,6 +81,7 @@ Latin|Conga Open|-1.7
 Latin|Cowbell Hi|-6
 Latin|Cowbell Lo|-6.4
 Latin|Guiro|-3.2
+Latin|Guiro Long|-4.3
 Latin|Quinto|-1.7
 Latin|Timbale Hi|-1.2
 Latin|Triangle|-8.3
@@ -99,14 +105,24 @@ Metal and Bells|Tank Hit|-1.4
 Metal and Bells|Triangle|-5.5
 Metal and Bells|Tubular Bell|-4.3
 Metal and Bells|Wind Chimes|-5.3
-Middle Eastern|Bell Tree|-10.9
-Middle Eastern|Bendir|-4.7
-Middle Eastern|Hand Clap|-11.8
-Middle Eastern|Zills|-7.9
+Middle Eastern|Bell Tree|-12.3
+Middle Eastern|Bendir|-9.4
+Middle Eastern|Bendir Slap|-4.2
+Middle Eastern|Cabasa|-5.9
+Middle Eastern|Caxixi|-1
+Middle Eastern|Daf|-2.8
+Middle Eastern|Egg Shaker|-3.1
+Middle Eastern|Hand Clap|-15.7
+Middle Eastern|Naqqara Hi|-3.4
+Middle Eastern|Naqqara Lo|-5.5
+Middle Eastern|Riq Jingles|-1.1
+Middle Eastern|Sagat Muted|-1.2
+Middle Eastern|Zills|-9.1
 Orchestral|Anvil|-8.9
 Orchestral|Clash Cymbals|-4.1
 Orchestral|Crotale|-13.5
 Orchestral|Glockenspiel|-11.5
+Orchestral|Guiro|-6.4
 Orchestral|Marimba|-10.4
 Orchestral|Ratchet|-5.9
 Orchestral|Snare Drum|-3.4

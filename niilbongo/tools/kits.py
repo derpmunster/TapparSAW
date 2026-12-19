@@ -73,17 +73,21 @@ def hatAcoustic(decay=.07, tone=.85, tune=3600, **k): # 1.0.2: body tune x1.12 (
               noiseDecay=min(.2, .02 + decay * .4), velTone=.6, vary=.4).o(k)]
 # 1.0.7 (Eetu: more air): a breath of the highest noise over a hat or ride, short for a closed hat, long for an open one or a ride
 def air(decay=.05, level=.5, **k): return [S(body=0, snap=0, tone=1, noise=1, noiseMode=HIGH, noiseDecay=decay, level=level, vary=.4).o(k)]
+def openHi(layers): layers[0]["tune"] = 8000; return layers # 1.0.8 (Eetu, Trance open hat brighter and higher): the cymbal body at the top of its range (was 7290 Hz)
 def hatReal(decay=.06, tune=360, tone=.85, **k): return hatAcoustic(decay, min(1, tone), tune * 10, **k) # for the kits whose hats were recordings of real ones
 def cymbal(decay=1.6, tune=360, tone=.8, **k):
     # 1.0.1 (Eetu: lighter, airier, no midrange drone, tuned higher): a smaller cymbal (tune x3.4), brighter, more wash
     return [S("cymbal", tune=min(3700, tune * 7), decay=decay * 2.1, pitch=0, tone=min(1, 1 + (tone - .8) * .5), chr=.85, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)] + ([] if k.get("attack", 0) > .05 else [S(body=0, snap=.35, tone=.85, noise=1, noiseMode=HIGH, noiseDecay=.09 + .03 * decay, noiseRes=.1, level=.4, velTone=.6, vary=.3)]) # 1.0.1: a splash at the start (Eetu)
 # 1.0.1: a smaller, brighter ride (tune 500, then 1550; electronic kits 1600), as Eetu found it too low kit after kit.
 # 1.0.7 (Eetu again, for Synthwave, Breakbeat, Pop Rock, Lo-fi: higher, more air, less tone): every ride a fifth of its tune up, the metal a little back, a layer of air on top
-def ride(decay=1.8, tone=.85, tune=1550, up=1.2, airy=.42, **k):
-    return [S("cymbal", tune=min(7900, tune * 1.3 * up), decay=decay * 1.5, pitch=0, tone=min(1, .97 + (tone - .85) * .8), chr=.25, spread=.45, snap=.6, noise=.1, noiseMode=HIGH, noiseDecay=.02, velTone=.5, vary=.25, level=.8 if airy else 1).o(k)] + (air(.2 + .13 * decay, airy) if airy else [])
+# 1.0.8 (Eetu, Trance: still too low and not bright enough; all kits): measured, the rides peaked near 4.7-5.9 kHz with the hats at 7-9 kHz. Now
+# up = 1.9 (was 1.2, about eight semitones higher), a brighter body and more air: they sit with the hats, a ride's ping above its wash.
+def ride(decay=1.8, tone=.85, tune=1550, up=1.9, airy=.55, **k):
+    return [S("cymbal", tune=min(7900, tune * 1.3 * up), decay=decay * 1.5, pitch=0, tone=min(1, 1 + (tone - .85) * .6), chr=.25, spread=.45, snap=.6, noise=.1, noiseMode=HIGH, noiseDecay=.02, velTone=.5, vary=.25, level=.8 if airy else 1).o(k)] + (air(.2 + .13 * decay, airy) if airy else [])
 def rideBell(tune=1550, **k): # 1.0.1: higher (820 to 1250), as Eetu found it too low; its ride's wash follows it
-    return [S("bell", tune=tune, decay=1.5, pitch=0, chr=.95, spread=.2, snap=.5, tone=.85).o(k),
-            S("cymbal", tune=tune * 1.1, decay=3, pitch=0, tone=.65, chr=.2, spread=.3, snap=.4, level=.3)]
+    # 1.0.8 (Eetu: rides higher, brighter, less tone, every kit): the bell half an octave up and less pure, under a bright wash and air (was 2.7 kHz centre)
+    return [S("bell", tune=tune * 1.5, decay=1.1, pitch=0, chr=.95, spread=.55, snap=.6, tone=.9, level=.55).o(k),
+            S("cymbal", tune=min(7900, tune * 2.2), decay=2.6, pitch=0, tone=.95, chr=.3, spread=.6, snap=.6, level=.8)] + air(.45, .45)
 def tom(tune=110, decay=.45, **k): return [S("membrane", tune=tune, decay=decay * 1.2, pitch=5, pitchTime=.05, chr=.5, spread=.25, snap=.5, tone=.55, noise=.08, noiseMode=LOW, noiseDecay=.05).o(k)]
 def tomAnalog(tune=110, decay=.35, **k): return [S(tune=tune, decay=decay, pitch=10, pitchTime=.06, snap=.25, chr=.05, noise=.06, noiseMode=LOW, tone=.4, noiseDecay=.03).o(k)]
 def cowbell(tune=540, **k): return [S("pair", tune=tune, spread=.48, decay=.32, chr=0, tone=.55, pitch=0, snap=.2).o(k)]
@@ -104,6 +108,16 @@ def zap(tune=180, **k): return [S(tune=tune, decay=.25, pitch=40, pitchTime=.06,
 def blip(tune=880, **k): return [S("fm", tune=tune, decay=.12, pitch=0, chr=.45, spread=.5, snap=.2).o(k)]
 def noiseSweep(decay=1.2, attack=.6, **k): return [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.6, noiseRes=.55, noiseDecay=decay, attack=attack).o(k)]
 def subDrop(tune=42, **k): return [S(tune=tune, decay=1.8, pitch=24, pitchTime=.35, snap=0, chr=0, drive=.1).o(k)]
+# 1.0.8 (Eetu: make the tonal percussion of the Trance kit, like Perc Pluck, atonal by default): a click of filtered noise over a body too short
+# and too inharmonic to carry a note (FM at an uneven ratio, a fast pitch drop). Measured: the share of energy in the three strongest partials falls
+# from .9-1 to about .2-.4 (snares sit near .45, the GM Acoustic side stick .3).
+def pluckAtonal(tune=330, decay=.09, **k):
+    return [S("fm", tune=tune, decay=decay, pitch=12, pitchTime=.012, chr=.85, spread=.71, snap=.5, tone=.6, vary=.3).o(k),
+            S(body=0, snap=.6, noise=1, noiseMode=BAND, tone=.62, noiseDecay=decay * .5, noiseRes=.2, level=.7, vary=.4)]
+def stickTick(tune=1800, **k): # a bright electronic side stick with no note: noise knock over a very short inharmonic bar
+    return [S(body=0, snap=.9, noise=1, noiseMode=BAND, tone=.62, noiseDecay=.02, noiseRes=.15, vary=.3).o(k), S("bar", tune=tune, decay=.02, chr=.1, spread=.55, pitch=0, snap=.85, tone=.7, level=.4)]
+def cowbellAtonal(tune=620, **k): # the cowbell's clank and metal without its two notes
+    return [S("metal", tune=tune, decay=.2, pitch=0, chr=.6, spread=.8, snap=.55, tone=.6, noise=.3, noiseMode=BAND, noiseDecay=.03, vary=.3).o(k)]
 def snap(**k): return [S(body=0, snap=.9, tone=.8, noise=.9, noiseMode=BAND, noiseDecay=.035, noiseRes=.4).o(k)]
 
 # ---------------------------------------------------------------- kits
@@ -152,13 +166,13 @@ drumKit("Techno", dict(comp=.35, compPunch=.6, glue=.3, tape=.25, revSize=.45, r
 # 1.0.7 (Eetu: more air and a light feeling to the hats): higher, less stick, a breath of air on top
 drumKit("Trance", dict(comp=.25, compPunch=.65, glue=.3, revSize=.75, revDecay=3.2, revTone=.6, dlyTime=3, dlyFeed=.4),
         kick909(51, .42, pitch=34, drive=.35, snap=.55), snare909(205, tone=.8), clap(.6, .42), clap(.66, .22, drive=.2),
-        toms(tomAnalog, 90), hatReal(.034, 450, tone=.95, snap=.45, noise=.3, level=.8) + air(.045, .6), hatReal(.02, 450, snap=.4, noise=.3, level=.8) + air(.03, .5), hatReal(.22, 450, tone=.95, snap=.45, noise=.15, level=.8) + air(.2, .45), cymbal(2.4, 380), ride(2, tune=1600), rim(1800),
+        toms(tomAnalog, 90), hatReal(.034, 450, tone=.95, snap=.45, noise=.3, level=.8) + air(.045, .6), hatReal(.02, 450, snap=.4, noise=.3, level=.8) + air(.03, .5), openHi(hatReal(.22, 450, tone=1, snap=.5, noise=.4, level=.7) + air(.26, .85, tone=1)), cymbal(2.4, 380), ride(2, tune=1600), stickTick(1800), # 1.0.8 (Eetu): the open hat brighter and higher; the side stick without a note
         [P("Clap Big", "clap", clap(.6, .8), reverb=.6), P("Snare Roll", "snare", snare909(220, tone=.85, noiseDecay=.09, decay=.08)), P("Shaker", "hat", shaker(.07, .9)),
          P("Open Hat 2", "ohat", hatReal(.45, 410, tone=.9, snap=.7), choke=HATS), P("Crash Long", "cym", cymbal(4, 360), reverb=.3), P("Noise Riser", "fx", noiseSweep(3, 3)),
          P("Downlifter", "fx", [S(tune=600, decay=2.5, pitch=36, pitchTime=.8, snap=0, chr=.2, noise=.5, noiseMode=BAND, tone=.7, noiseDecay=2)], reverb=.4), P("Impact", "kick", subDrop(38, noise=.6, noiseMode=LOW, tone=.3, noiseDecay=.8), reverb=.5),
          P("Tom Hi", "tom", tomAnalog(220), delay=.3), P("Ride Bell", "cym", rideBell(1650)), P("Kick Tail", "kick", kick909(49, .8, drive=.3)), P("Zap", "fx", zap(260, decay=.18)),
-         P("Perc Pluck", "perc", [S("string", tune=330, decay=.3, chr=.5, spread=.3, pitch=0, snap=.3)], delay=.35), P("Snap", "clap", snap()), P("Tambourine", "hat", tambourine(.18)),
-         P("Cowbell", "perc", cowbell(620))])
+         P("Perc Pluck", "perc", pluckAtonal(330), delay=.35), P("Snap", "clap", snap()), P("Tambourine", "hat", tambourine(.18)),
+         P("Cowbell", "perc", cowbellAtonal(620))]) # 1.0.8 (Eetu): Perc Pluck, Cowbell and Ride Bell atonal by default
 
 # 4 DnB: tight punchy kick, cracking snares, ghost notes, ride
 drumKit("DnB", dict(comp=.4, compPunch=.75, glue=.35, tape=.2, revSize=.35, revDecay=1, revTone=.55),
@@ -174,9 +188,9 @@ drumKit("DnB", dict(comp=.4, compPunch=.75, glue=.35, tape=.2, revSize=.35, revD
 # 5 Jungle: breakbeat flavoured acoustic sounds, ragga percussion
 drumKit("Jungle", dict(comp=.5, compPunch=.55, glue=.4, tape=.45, revSize=.4, revDecay=1.1, revTone=.45),
         kickAcoustic(60, .28, drive=.25), snareAcoustic(205, .18, .2, drive=.2), clap(.55, .25), snareAcoustic(230, .12, .15, tone=.75),
-        toms(tom, 105), hatAcoustic(.06), hatAcoustic(.03), hatAcoustic(.4), cymbal(1.8, 430, noise=.45, noiseDecay=.6), ride(1.7, tune=1900, up=1, airy=0) + air(.5, .4), stick(), # 1.0.7 (Eetu: ride and cowbell too low, the ride airier)
+        toms(tom, 105), hatAcoustic(.06), hatAcoustic(.03), hatAcoustic(.4), cymbal(1.8, 430, noise=.45, noiseDecay=.6), ride(1.7, tune=1900, up=1.55, airy=0) + air(.5, .55), stick(), # 1.0.7 (Eetu: ride and cowbell too low, the ride airier)
         [P("Kick 808", "kick", kick808(45, 2.2), level=-2), P("Snare Crack", "snare", snareTight(230, snap=.9, drive=.4)), P("Snare Ghost", "snare", snareAcoustic(205, .12, .12, snap=.3), level=-9),
-         P("Ride Ping", "cym", ride(1.3, snap=.7, tune=2200, up=1, airy=0) + air(.35, .3)), P("Rim Shot", "perc", rim(1300, decay=.08)), P("Timbale", "perc", timbale(480)), P("Cowbell", "perc", cowbellReal(590)),
+         P("Ride Ping", "cym", ride(1.3, snap=.7, tune=2200, up=1.5, airy=0) + air(.35, .3)), P("Rim Shot", "perc", rim(1300, decay=.08)), P("Timbale", "perc", timbale(480)), P("Cowbell", "perc", cowbellReal(590)),
          P("Air Horn Blip", "fx", [S("fm", tune=440, decay=.6, pitch=2, pitchTime=.1, chr=.35, spread=.25, attack=.01, drive=.4, snap=0)]), P("Gunshot", "fx", [S("membrane", tune=70, decay=.5, chr=.1, noise=1, noiseMode=LOW, tone=.5, noiseDecay=.6, snap=1, drive=.6)], reverb=.4),
          P("Shaker", "hat", shaker(.06)), P("Tambourine", "hat", tambourine(.25)), P("Bongo Hi", "perc", bongo(500)), P("Bongo Lo", "perc", bongo(360)),
          P("Sub Drop", "kick", subDrop(40)), P("Siren Zap", "fx", zap(900, decay=.8, pitch=24, pitchTime=.4), delay=.4), P("Crash Trash", "cym", cymbal(1.2, 400, drive=.5, noise=.45, noiseDecay=.4))])
@@ -419,7 +433,7 @@ def encode(fields, defaults, values):
 
 # 1.0.1 (Eetu): risers and swells must not play in grooves, and any groove plays on any kit. So every kit keeps
 # its effect pads in the last two slots (B15, B16), which grooves.py never uses; and risers and rides are quieter.
-TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "Cowbell 808"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5} # 1.0.7 (Eetu: too loud): decibels on top of the role's level
+TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "Cowbell 808"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5, ("House", "Conga Hi"): -6, ("House", "Conga Lo"): -4.5} # 1.0.7 and 1.0.8 (Eetu: too loud): decibels on top of the role's level
 NAME_TRIM = [("Agogo", -6), ("Cuica", -6), ("^Triangle$", -7), ("Chimes", -8), ("Zill", -6)] # 1.0.7 (Eetu: way too loud), in every kit that has them
 # 1.0.7: Eetu found one high ringing sound after another "way too loud" (triangle, chimes, zills, crotale, coin drop, glass clink,
 # spoon tap): the loudness bench hears a thin high ring as quieter than an ear does. So every such sound without a trim of its own gets one.

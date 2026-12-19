@@ -1,24 +1,24 @@
 # FX state trims in dB (Dry Room Mix Big), written by fxlevel.py; kits.py puts them into FactoryKits.h
-House|2.04 0.10 0.00 0.24
-Techno|2.44 0.75 0.00 0.54
-Trance|0.51 -0.50 0.00 0.29
-DnB|5.87 1.53 0.00 -0.20
-Jungle|6.73 2.03 0.00 -0.20
-Hip-Hop|5.79 1.43 0.00 0.10
-Trap|0.59 -0.58 0.00 0.64
-Synthwave|3.85 1.25 0.00 -0.12
-Electro|2.66 0.23 0.00 0.44
-Breakbeat|7.08 1.70 0.00 -0.23
-Lo-fi Chill|5.73 1.23 0.00 -0.05
-Pop Rock|6.54 1.75 0.00 -0.35
-Latin|3.00 0.03 0.00 -1.31
-Afro|3.85 0.26 0.00 -0.65
-Middle Eastern|4.24 0.48 0.00 -0.55
-Indian|4.24 0.38 0.00 -0.90
-Orchestral|4.88 0.61 0.00 -0.58
-Foley|4.75 0.58 0.00 -0.63
-Metal and Bells|4.43 0.75 0.00 -0.12
-Synthetic|0.65 -0.40 0.00 0.79
-GM Acoustic|4.74 0.88 0.00 -0.33
-Jazz|4.40 0.58 0.00 -0.59
-Metal|4.71 1.63 0.00 0.25
+House|2.54 0.19 0.00 0.22
+Techno|3.29 0.88 0.00 0.50
+Trance|0.17 -0.68 0.00 0.38
+DnB|6.18 1.65 0.00 -0.20
+Jungle|6.71 1.97 0.00 -0.15
+Hip-Hop|6.04 1.67 0.00 0.11
+Trap|1.02 -0.57 0.00 0.65
+Synthwave|4.32 1.29 0.00 -0.07
+Electro|2.62 0.23 0.00 0.48
+Breakbeat|7.22 1.76 0.00 -0.27
+Lo-fi Chill|5.56 1.16 0.00 -0.07
+Pop Rock|6.72 1.77 0.00 -0.34
+Latin|3.93 0.21 0.00 -1.20
+Afro|4.14 0.34 0.00 -0.61
+Middle Eastern|4.38 0.52 0.00 -0.55
+Indian|4.42 0.44 0.00 -0.86
+Orchestral|4.99 0.63 0.00 -0.62
+Foley|4.92 0.63 0.00 -0.65
+Metal and Bells|4.60 0.78 0.00 -0.13
+Synthetic|0.57 -0.39 0.00 0.80
+GM Acoustic|5.04 0.95 0.00 -0.35
+Jazz|4.36 0.55 0.00 -0.59
+Metal|5.63 1.70 0.00 0.16

@@ -1,5 +1,5 @@
 // The sound check (1.0.8): renders every factory pad as its kit plays it, for soundcheck.py, which weighs it as an ear does.
-//   g++ -std=c++17 -O2 -w -I. niilbongo/tools/soundcheck.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/nbsc && /tmp/nbsc .8 /tmp/nbsc.raw [state] > /tmp/nbsc.txt
+//   g++ -std=c++17 -O2 -w -I. niilbongo/tools/soundcheck.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/nbsc && /tmp/nbsc .8 /tmp/nbsc.raw [state [kit]] > /tmp/nbsc.txt
 // Every factory pad as the kit plays it (its level, effects, master chain, AGGRO 50), hit at velocity v.
 // Prints: kit pad LUFS-momentary(400 ms max) LUFS-100ms-max peak raw10ms length
 #include <cstdio>
@@ -14,7 +14,9 @@ Bq kHp() { return {1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621}; }
 int main(int argc, char** argv) {
     const float vel = argc > 1 ? (float)atof(argv[1]) : 1.f;
     static Drums d; d.setSampleRate(48000); FILE* dump = argc > 2 ? fopen(argv[2], "wb") : nullptr; const int state = argc > 3 ? atoi(argv[3]) : 2; // 1.0.8: which FX state (0 Dry, 1 Room, 2 Mix, 3 Big); Mix is how the kits were checked before
+    const int only = argc > 4 ? atoi(argv[4]) : -1; // and only this kit
     for (int k = 0; k < kNumFactoryKits; ++k) {
+        if (only >= 0 && k != only) continue;
         Kit kit = factoryKit(k); kit.applyFx(state, false);
         for (int i = 0; i < 32; ++i) {
             if (kit.pad[i].empty()) continue;

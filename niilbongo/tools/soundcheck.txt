@@ -1,24 +1,26 @@
 # Written by soundcheck.py: decibels kits.py adds to a pad's level. Cumulative: run the check again after kits.py.
-Afro|Agogo Hi|-3.8
-Afro|Agogo Lo|-4.3
+Afro|Agogo Hi|-4.6
+Afro|Agogo Lo|-4.9
 Afro|Balafon Hi|-8.1
-Afro|Balafon Lo|-7
+Afro|Balafon Lo|-7.5
 Afro|Clap|-9.9
-Afro|Conga|-2
-Afro|Dundun Bell|-6.4
+Afro|Conga|-3.3
+Afro|Dundun Bell|-7.1
 Afro|Kalimba|-8.5
 Afro|Udu Hi|-0.6
 Breakbeat|Clap Room|-3.6
 Breakbeat|Conga|-0.6
 Breakbeat|Cowbell|-7.7
 Breakbeat|Crash|-0.9
-Breakbeat|Ride Bell|-9.1
-DnB|Crash|-0.5
+Breakbeat|Ride Bell|-4.9
+DnB|Clap Layer|-3.8
+DnB|Crash|-1.3
 DnB|Noise Riser|-2.6
-DnB|Ride Bell|-8.1
-DnB|Sub Drop|-3
+DnB|Ride Bell|-6.8
+DnB|Snare|-0.6
+DnB|Sub Drop|-4.7
 Electro|Laser Tom|-2.4
-Electro|Ride Bell|-3.7
+Electro|Ride Bell|-1.4
 Foley|Bottle Blow|-12.4
 Foley|Bottle Tap|-10.8
 Foley|Chair Creak|-12.3
@@ -33,18 +35,22 @@ Foley|Rubber Band|-17.3
 Foley|Spoon Tap|-18.1
 Foley|Water Drop|-6.6
 Foley|Window Tap|-10
-Foley|Zipper|-6.8
+Foley|Zipper|-10.5
 GM Acoustic|Chinese Cymbal|-2.4
 GM Acoustic|Cowbell|-4.9
-GM Acoustic|Ride Bell|-6.1
+GM Acoustic|High Agogo|-0.8
+GM Acoustic|Open Hi Conga|-0.5
+GM Acoustic|Ride Bell|-1.8
 GM Acoustic|Vibraslap|-6.6
 Hip-Hop|Cowbell|-9.1
-Hip-Hop|Scratch|-3
-House|Clap Room|-2.4
+Hip-Hop|Open Hat|-0.7
+Hip-Hop|Scratch|-4.4
+Hip-Hop|Snare|-1.1
+House|Clap Room|-3
 House|Cowbell|-2.9
-House|Ride Bell|-4.6
+House|Ride Bell|-2.1
 House|Stab Perc|-2.1
-House|Sub Boom|-2.4
+House|Sub Boom|-3
 Indian|Bell|-17.5
 Indian|Chimta|-3
 Indian|Manjira|-7.7
@@ -53,31 +59,34 @@ Indian|Mridangam Num|-5.9
 Indian|Tabla Na|-1.4
 Indian|Tabla Tin|-5.8
 Indian|Tabla Tun|-5.4
-Jazz|Brush Swish|-7.5
+Jazz|Brush Swirl|-1.5
+Jazz|Brush Swish|-8.3
 Jazz|Cowbell|-0.5
-Jazz|Ride Bell|-1.2
 Jungle|Air Horn Blip|-9.3
-Jungle|Cowbell|-7
+Jungle|Cowbell|-7.7
 Jungle|Crash Trash|-0.7
-Jungle|Gunshot|-5.2
+Jungle|Gunshot|-5.7
 Jungle|Siren Zap|-11.2
-Jungle|Timbale|-2.6
-Latin|Agogo Hi|-1.6
-Latin|Agogo Lo|-1.9
-Latin|Chimes|-7.3
+Jungle|Snare|-0.8
+Jungle|Timbale|-3.2
+Latin|Agogo Hi|-2.1
+Latin|Agogo Lo|-2.9
+Latin|Chimes|-9.3
+Latin|Conga Open|-1.7
 Latin|Cowbell Hi|-6
 Latin|Cowbell Lo|-6.4
-Latin|Guiro|-1.4
+Latin|Guiro|-3.2
+Latin|Quinto|-1.7
+Latin|Timbale Hi|-1.2
 Latin|Triangle|-8.3
 Latin|Whistle|-6.4
-Lo-fi Chill|Bell Soft|-14.5
+Lo-fi Chill|Bell Soft|-15.1
 Lo-fi Chill|Conga Soft|-2.6
 Lo-fi Chill|Kalimba|-11.9
-Lo-fi Chill|Ride Dark|-0.8
-Lo-fi Chill|Snare Brush|-4.4
+Lo-fi Chill|Snare Brush|-6.8
 Metal|Cowbell|-2.9
-Metal|Ride Bell|-6.6
-Metal|Snare Crack|-4.1
+Metal|Ride Bell|-3
+Metal|Snare Crack|-5.1
 Metal and Bells|Anvil|-7.5
 Metal and Bells|Cowbell|-3.1
 Metal and Bells|Cowbell Lo|-2.3
@@ -89,8 +98,9 @@ Metal and Bells|Singing Bowl|-5.2
 Metal and Bells|Tank Hit|-1.4
 Metal and Bells|Triangle|-5.5
 Metal and Bells|Tubular Bell|-4.3
-Metal and Bells|Wind Chimes|-3.5
+Metal and Bells|Wind Chimes|-4.5
 Middle Eastern|Bell Tree|-9.4
+Middle Eastern|Bendir|-0.7
 Middle Eastern|Hand Clap|-11.8
 Middle Eastern|Zills|-7.4
 Orchestral|Anvil|-8.2
@@ -102,19 +112,18 @@ Orchestral|Ratchet|-5.9
 Orchestral|Suspended Cymbal|-3.3
 Orchestral|Tambourine|-3.3
 Orchestral|Timpani Hi|-0.7
-Orchestral|Triangle|-11.8
+Orchestral|Triangle|-12.3
 Orchestral|Tubular Bell|-12.1
 Orchestral|Xylophone|-9
-Pop Rock|Ride Bell|-5.8
+Pop Rock|Cowbell|-1.8
+Pop Rock|Ride Bell|-2.5
 Synthetic|Downlifter|-4.2
 Synthetic|FM Bell|-3.3
 Synthwave|Orch Hit Perc|-2.9
-Synthwave|Ride Bell|-2.9
-Techno|Industrial Clank|-1
+Techno|Industrial Clank|-1.5
 Trance|Clap Big|-1.7
-Trance|Cowbell|-1.9
-Trance|Downlifter|-9.2
-Trance|Ride Bell|-3.6
-Trance|Snare 2|-7
+Trance|Downlifter|-9.9
+Trance|Ride Bell|-0.6
+Trance|Snare 2|-7.5
 Trap|Bell Perc|-11.3
 Trap|Hi Tom|-0.9

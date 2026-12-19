@@ -11,7 +11,7 @@ int main() {
         for (int i = 0; i < 32; ++i) {
             if (kit.pad[i].empty()) continue;
             { std::lock_guard<std::mutex> g(d.edit); d.kit = kit; float* m = d.kit.master; m[MRevLevel] = m[MDlyLevel] = m[MComp] = m[MGlue] = m[MTape] = m[MLimit] = 0; m[MVolume] = 0;
-              for (auto& p : d.kit.pad) { p.fx.level = 0; p.fx.reverb = p.fx.delay = 0; p.fx.pan = 0; } }
+              for (auto& p : d.kit.pad) { p.fx.level = 0; p.fx.reverb = p.fx.delay = 0; p.fx.pan = 0; } for (auto& f : d.kit.fxs) f.trim = 0; } /* 1.0.8: the FX state's loudness trim is not the pad's */
             d.flush(); d.trigger(i, 1);
             const int n = 48000 * 10; std::vector<float> L(n), R(n);
             for (int at = 0; at < n; at += 480) { float* o[2] = {L.data() + at, R.data() + at}; d.render(o, 1, 480); }

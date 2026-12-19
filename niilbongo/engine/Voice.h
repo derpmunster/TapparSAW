@@ -1,0 +1,189 @@
+// One hit of one layer. Analog models are oscillators with a falling pitch (Analog, FM, Metal, Pair); the rest are
+// physical models: banks of modes struck once (Membrane, Plate, Bar, Bell), a blown tube and a plucked string.
+// Every voice also has a noise part with its own filter and decay, and a click for the attack.
+#pragma once
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include "Kit.h"
+
+namespace nb {
+
+constexpr float kTau = 6.2831853f;
+
+struct Rng { // xorshift, one per voice: cheap and different for every hit
+    uint32_t s = 22222;
+    float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (int32_t)s * (1.f / 2147483648.f); }
+};
+
+struct Svf { // Simper's trapezoidal state variable filter
+    float a1 = 0, a2 = 0, a3 = 0, k = 1, z1 = 0, z2 = 0;
+    void tune(float hz, float q, float sr) { const float g = std::tan(3.14159265f * std::min(hz, .45f * sr) / sr); k = 1 / q; a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2; }
+    void run(float x, float& lo, float& band) { const float v3 = x - z2, v1 = a1 * z1 + a2 * v3, v2 = z2 + a2 * z1 + a3 * v3; z1 = 2 * v1 - z1; z2 = 2 * v2 - z2; lo = v2; band = v1; }
+    float low(float x) { float l, b; run(x, l, b); return l; }
+    float bandpass(float x) { float l, b; run(x, l, b); return b * k; } // unity gain at the centre
+    float high(float x) { float l, b; run(x, l, b); return x - k * b - l; }
+    void clear() { z1 = z2 = 0; }
+};
+
+// Mode frequencies as ratios of the lowest. Membrane: the zeros of Bessel functions; Plate: a thin square plate;
+// Bar: a free bar (xylophone without tuning); Bell: a church bell's hum, prime, tierce, quint, nominal and above.
+constexpr int kModes = 12;
+inline const float kRatios[4][kModes] = {
+    {1, 1.594f, 2.136f, 2.296f, 2.653f, 2.918f, 3.156f, 3.501f, 3.600f, 4.060f, 4.154f, 4.601f},
+    {1, 2.5f, 4, 5, 6.5f, 8.5f, 9, 10, 12.5f, 13, 16.25f, 17},
+    {1, 2.756f, 5.404f, 8.933f, 13.34f, 18.64f, 24.81f, 31.87f, 39.81f, 48.63f, 58.33f, 68.91f},
+    {.5f, 1, 1.183f, 1.506f, 2, 2.514f, 2.662f, 3.011f, 4.166f, 5.433f, 6.796f, 8.215f}};
+inline const float kMetal[6] = {1, 1.4827f, 1.8003f, 2.5461f, 2.6303f, 3.8968f}; // the six square waves of a classic analog cymbal
+
+class Voice {
+public:
+    int pad = -1, layer = 0, note = -1; bool on = false; uint64_t born = 0; float loud = 0; // loud: recent peak, for stealing
+    void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); }
+
+    // s: the layer with the pad's tune and decay already applied
+    void start(const Sound& s, float velocity, int padIndex, int layerIndex, uint32_t seed, uint64_t when) {
+        p = s; pad = padIndex; layer = layerIndex; on = true; born = when; t = 0; fade = 1; fading = 0; quiet = 0; peak = 0; loud = 1;
+        rng.s = seed * 2654435761u + 12345u; if (!rng.s) rng.s = 1;
+        model = std::clamp((int)std::lround(p.model), 0, kNumModels - 1);
+        // round robin: each hit a little different
+        const float v = p.vary;
+        auto r = [&] { return rng.next(); };
+        p.tune *= std::exp2(v * .25f * r() / 12); p.decay *= 1 + v * .12f * r(); p.tone = std::clamp(p.tone + v * .05f * r(), 0.f, 1.f);
+        // velocity: softer is quieter, darker and bends less
+        const float soft = 1 - std::clamp(velocity, 0.f, 1.f);
+        gain = p.level * std::pow(std::max(velocity, .02f), p.velLevel * 1.6f) * std::exp2(v * .2f * r());
+        p.tone = std::clamp(p.tone - p.velTone * soft * .35f, 0.f, 1.f); p.pitch *= 1 - p.velTone * soft * .5f;
+        hard = std::clamp(.15f + .45f * p.tone + .4f * p.snap, 0.f, 1.f) * (1 - p.velTone * soft * .5f);
+        ph[0] = ph[1] = 0; for (int i = 0; i < 6; ++i) mph[i] = rng.next() * .5f + .5f;
+        for (auto& m : mode) m = {};
+        nf.clear(); cf.clear(); bp[0].clear(); bp[1].clear(); hp = 0; lp = 0;
+        nf.tune(200 * std::exp2(p.tone * 6.3f), .5f + 7.5f * p.noiseRes * p.noiseRes, sr);
+        cf.tune(1800 + 2600 * hard, .6f, sr);
+        noiseMode = std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1);
+        if (model >= Membrane && model <= Bell) setModes();
+        if (model == Tube) setTube();
+        if (model == String) setString();
+        if (model == Metal) { bp[0].tune(3000 * std::exp2(p.tone * 2), 1.2f, sr); bp[1].tune(6000 * std::exp2(p.tone * 1.3f), 1.5f, sr); }
+        if (model == Pair) bp[0].tune(p.tune * (1.5f + .5f * p.spread), .8f + 2 * (1 - p.tone), sr);
+        retune = 0;
+    }
+    void choke() { if (on && fading == 0) fading = 1 / (.004f * sr); } // a choke group or a new hit on a cutting pad: out in 4 ms
+
+    // Adds n samples to out. Returns false when the voice has ended.
+    bool render(float* out, int n) {
+        if (!on) return false;
+        const float dt = 1 / sr;
+        const float curve = std::exp2((p.spread - .5f) * 3);
+        const float ampK = std::exp(-6.9f * dt / std::max(p.decay, .005f)), noiseK = std::exp(-6.9f * dt / std::max(p.noiseDecay, .003f));
+        const float clickK = std::exp(-dt / (.0003f + .0012f * (1 - hard)));
+        for (int i = 0; i < n; ++i, ++t) {
+            const float time = t * dt;
+            // the pitch, falling from Pitch above Tune
+            if (retune-- <= 0) { retune = 15; const float drop = p.pitch * std::pow(std::exp(-time / std::max(p.pitchTime, .001f)), model == Sine ? curve : 1.f); bend = std::exp2(drop / 12); if (model >= Membrane && model <= Bell) moveModes(); if (model == Tube) moveTube(); }
+            const float f = p.tune * bend;
+            const float att = p.attack > .0005f ? std::min(1.f, time / p.attack) : 1;
+            if (t == 0) { env = 1; nenv = 1; cenv = 1; }
+            float x = 0;
+            switch (model) {
+                case Sine: { ph[0] += f * dt; ph[0] -= std::floor(ph[0]); float q = ph[0] + .75f; q -= std::floor(q); const float s = std::sin(kTau * ph[0]), tri = 2 * std::fabs(2 * q - 1) - 1; x = (s + (tri - s) * p.chr) * env * .9f; break; }
+                case FM: { const float ratio = .5f * std::exp2(p.spread * 4), idx = p.chr * 9 * std::exp(-time / std::max(p.decay * .3f, .004f)) * (.4f + .6f * hard);
+                           ph[1] += f * ratio * dt; ph[1] -= std::floor(ph[1]); ph[0] += f * dt; ph[0] -= std::floor(ph[0]); x = std::sin(kTau * ph[0] + idx * std::sin(kTau * ph[1])) * env * .85f; break; }
+                case Metal: { float sum = 0, ring = 1; const float stretch = .5f + p.spread;
+                              for (int k = 0; k < 6; ++k) { mph[k] += f * std::pow(kMetal[k], stretch) * dt; mph[k] -= std::floor(mph[k]); const float sq = mph[k] < .5f ? 1.f : -1.f; sum += sq; if (k & 1) ring *= sq; }
+                              const float raw = (sum / 6) * (1 - p.chr) + ring * p.chr * .5f * (sum >= 0 ? 1 : -1);
+                              x = (bp[0].bandpass(raw) + .7f * bp[1].bandpass(raw)) * env * 1.1f; break; }
+                case Pair: { const float r2 = 1 + p.spread; ph[0] += f * dt; ph[0] -= std::floor(ph[0]); ph[1] += f * r2 * dt; ph[1] -= std::floor(ph[1]);
+                             auto wave = [&](float q) { const float sq = q < .5f ? 1.f : -1.f, tri = 1 - 4 * std::fabs(q - .5f); return sq + (tri - sq) * p.chr; };
+                             const float two = .75f * env + .25f * std::exp(-6.9f * time / std::max(p.decay * .15f, .003f));
+                             x = bp[0].bandpass(.5f * (wave(ph[0]) + wave(ph[1]))) * two * (1.1f + .5f * p.chr); break; }
+                case Tube: { const float breath = rng.next() * nenv * att; float sum = 0; for (int k = 0; k < nModes; ++k) sum += runMode(mode[k], breath * mode[k].in * mode[k].norm); x = sum + breath * p.chr * .15f; break; }
+                case String: x = runString(); break;
+                default: { float sum = 0; const float kick = t == 0 ? 1.f : 0.f; for (int k = 0; k < nModes; ++k) sum += runMode(mode[k], kick * mode[k].in); x = sum; }
+            }
+            x *= p.body;
+            // noise
+            if (p.noise > 0) {
+                float e = nenv;
+                if (noiseMode == NoiseClap) { const float ms = time * 1000; e = ms < 33 ? std::exp(-std::fmod(ms, 11.f) / 2.2f) * (1 - ms / 80) : std::exp(-6.9f * (time - .033f) / std::max(p.noiseDecay, .01f)); }
+                if (e > 1e-5f) { const float w = rng.next(); float y = noiseMode == NoiseLow ? nf.low(w) : noiseMode == NoiseHigh ? nf.high(w) : nf.bandpass(w) * (1 + 1.5f * p.noiseRes); x += y * e * p.noise * (model == Tube ? 1 : att); }
+            }
+            // the click: a short knock that tells a soft mallet from a hard stick
+            if (p.snap > 0 && cenv > 1e-4f) { const float w = .6f * rng.next() + .8f * (time < .00035f ? 1.f : -.4f); x += cf.bandpass(w) * cenv * p.snap * .6f; cenv *= clickK; }
+            if (p.drive > 0) { const float g = 1 + p.drive * p.drive * 14; x = std::tanh(g * x) / std::tanh(g) * (1 + .5f * p.drive); }
+            x *= gain * (model <= Pair ? att : 1.f);
+            if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } x *= fade; }
+            out[i] += x;
+            if (time >= p.attack) { env *= ampK; nenv *= noiseK; } // the fade starts once the attack is over
+            const float a = std::fabs(x); if (a > peak) peak = a;
+        }
+        // finished when quiet for 40 ms
+        loud = peak; if (peak < 3e-5f && t > (uint64_t)(.02f * sr + p.attack * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0;
+        peak = 0;
+        return on;
+    }
+
+private:
+    struct Mode { float a1 = 0, a2 = 0, y1 = 0, y2 = 0, in = 0, ratio = 1, r = 0, w = 0, norm = 1; };
+    static float runMode(Mode& m, float x) { const float y = m.a1 * m.y1 - m.a2 * m.y2 + x; m.y2 = m.y1; m.y1 = y; return y; }
+    void setModes() {
+        const float* ratio = kRatios[model - Membrane];
+        const float damping = .2f + 2.2f * (1 - p.chr), pos = .05f + .45f * p.spread; // Material: wood and skin lose their high modes fast, metal keeps them
+        nModes = 0; float total = 0;
+        for (int k = 0; k < kModes; ++k) {
+            const float hz = p.tune * ratio[k] * std::exp2(p.pitch / 12);
+            if (hz > .45f * sr && k > 0) break;
+            Mode& m = mode[nModes++]; m.ratio = ratio[k];
+            const float ring = std::max(.004f, p.decay * std::pow(ratio[k] / ratio[0], -damping));
+            m.r = std::exp(-6.9f / (ring * sr));
+            float amp = std::fabs(std::sin(3.14159265f * (k + 1) * pos)) + .15f; // where it is struck
+            amp *= std::exp(-(ratio[k] / ratio[0] - 1) * (1 - hard) * .9f); // a soft mallet excites the upper modes less
+            if (model == Bell && k == 0) amp *= .6f;
+            m.in = amp; total += amp;
+        }
+        for (int k = 0; k < nModes; ++k) mode[k].in *= .95f / std::max(total, .5f);
+        moveModes();
+        for (int k = 0; k < nModes; ++k) mode[k].in *= std::sin(mode[k].w); // an impulse into a resonator rings at 1/sin(w)
+    }
+    void moveModes() { // the pitch moved: new coefficients, same decay
+        for (int k = 0; k < nModes; ++k) { Mode& m = mode[k]; const float w = kTau * std::min(p.tune * bendNow() * m.ratio, .45f * sr) / sr; m.a1 = 2 * m.r * std::cos(w); m.a2 = m.r * m.r; m.w = w; }
+    }
+    float bendNow() const { return t == 0 ? std::exp2(p.pitch / 12) : bend; }
+    void setTube() { // a closed tube: odd harmonics. Overblow moves the breath to the upper ones.
+        nModes = 0; const float ring = .004f + .05f * (1 - p.chr);
+        for (int k = 0; k < 6; ++k) {
+            const float h = 2.f * k + 1; if (p.tune * h > .45f * sr) break;
+            Mode& m = mode[nModes++]; m.ratio = h; m.r = std::exp(-6.9f / (ring * sr));
+            const float amp = std::exp(-std::fabs(k - p.spread * 4) * 1.1f);
+            m.in = amp * 1.6f;
+        }
+        nenv = 1; moveTube();
+    }
+    void moveTube() { // noise through a resonator grows with its sharpness: scale the breath so each mode keeps its level
+        for (int k = 0; k < nModes; ++k) { Mode& m = mode[k]; const float w = kTau * std::min(p.tune * bendNow() * m.ratio, .45f * sr) / sr, r2 = m.r * m.r, c = std::cos(w);
+            m.a1 = 2 * m.r * c; m.a2 = r2; m.norm = std::sqrt((1 - r2) * ((1 + r2) * (1 + r2) - 4 * r2 * c * c) / (1 + r2)); } }
+    void setString() { // Karplus-Strong: a burst of noise, shaped by the pick, going round a loop that loses its highs
+        len = std::clamp(sr / (p.tune * std::exp2(p.pitch / 12)), 2.f, (float)kString - 4);
+        const int n = (int)len; float s = 0, a = .2f + .8f * hard; std::fill(buf.get(), buf.get() + kString, 0.f);
+        for (int i = 0; i < n; ++i) { s += (rng.next() - s) * a; buf[i] = s; }
+        const int pick = std::max(1, (int)(n * (.05f + .45f * p.spread))); for (int i = n - 1; i >= pick; --i) buf[i] -= buf[i - pick]; // plucked away from the end
+        w = n; z = 0;
+    }
+    float runString() {
+        const float hz = p.tune * bend; len += (std::clamp(sr / hz, 2.f, (float)kString - 4) - len) * .5f;
+        float rp = w - len; while (rp < 0) rp += kString; const int i0 = (int)rp; const float fr = rp - i0;
+        const float y = buf[i0 % kString] + (buf[(i0 + 1) % kString] - buf[i0 % kString]) * fr;
+        const float loss = std::pow(10.f, -3 / (std::max(p.decay, .02f) * hz)), damp = .05f + .9f * p.chr;
+        z += (y - z) * (1 - damp * .9f);
+        buf[w % kString] = z * loss; w = (w + 1) % kString;
+        return y * .55f;
+    }
+
+    static constexpr int kString = 4096; // lowest string 11 Hz at 44.1 kHz, 47 Hz at 192 kHz
+    Sound p; int model = 0, noiseMode = 0, nModes = 0, retune = 0, w = 0; uint64_t t = 0;
+    float sr = 44100, gain = 1, hard = .5f, env = 1, nenv = 1, cenv = 1, bend = 1, fade = 1, fading = 0, peak = 0, hp = 0, lp = 0, len = 100, z = 0; int quiet = 0;
+    float ph[2] = {}, mph[6] = {};
+    Mode mode[kModes]; Svf nf, cf, bp[2]; Rng rng; std::unique_ptr<float[]> buf;
+};
+
+} // namespace nb

@@ -1,0 +1,203 @@
+// NiilBongo's data: a sound (one velocity layer), a pad (up to four layers plus its own effects and mixer settings),
+// and a kit (64 pads in four banks of 16, plus the master section). Nothing here plays: Voice.h and Drums.h do.
+// Saved by name and count, never by memory layout, so fields can be added at the end of each list later.
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace nb {
+
+constexpr int kBanks = 4, kPadsPerBank = 16, kPads = kBanks * kPadsPerBank, kLayers = 4, kOutputs = 17; // output 0 is the main pair
+constexpr int kChokes = 8;
+constexpr int kFirstNote = 36; // bank A starts at C1 in the General MIDI drum map: Kick 36, Snare 38, Closed hat 42 ...
+
+// The tonal part of a sound. Analog ones are oscillators, the rest are physical models struck by a mallet.
+enum Model { Sine, FM, Metal, Pair, Membrane, Plate, Bar, Bell, Tube, String, kNumModels };
+inline const char* const kModelNames[kNumModels] = {"Analog", "FM", "Metal", "Pair", "Membrane", "Plate", "Bar", "Bell", "Tube", "String"};
+// What Char and Spread mean for each model, for the window
+inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", "Shape", "Material", "Material", "Material", "Material", "Breath", "Damping"};
+inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick"};
+enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, kNumNoiseModes };
+inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap"};
+
+// One sound: what plays when a pad is hit within a velocity range. All values in real units.
+struct Sound {
+    float model = Sine;
+    float tune = 55;        // Hz, 20..5000: the pitch of the body (the lowest mode for physical models)
+    float decay = .4f;      // s, .01..8: time to fade by 60 dB
+    float tone = .5f;       // 0..1: noise filter and how bright the mallet is
+    float snap = .3f;       // 0..1: the click at the start, and the mallet's hardness
+    float body = 1;         // 0..1: level of the oscillator or model
+    float noise = 0;        // 0..1: level of the noise
+    float drive = 0;        // 0..1
+    float pitch = 24;       // semitones, 0..48: how far above Tune the pitch starts
+    float pitchTime = .04f; // s, .002..1: how fast it falls to Tune
+    float chr = .5f;        // 0..1: see kCharNames
+    float spread = .5f;     // 0..1: see kSpreadNames
+    float noiseDecay = .15f;// s, .005..4
+    float noiseMode = NoiseBand;
+    float noiseRes = .2f;   // 0..1
+    float attack = 0;       // s, 0..1: shakers and swells
+    float velLevel = .7f;   // 0..1: how much softer a soft hit is
+    float velTone = .5f;    // 0..1: how much darker and less bent a soft hit is
+    float vary = .2f;       // 0..1: each hit a little different (round robin without samples)
+    float level = 1;        // linear, 0..2
+    float velLo = 0, velHi = 1; // the velocity range this layer plays in (0..1)
+    float pan = 0;          // -1..1, added to the pad's
+    float on = 1;           // a layer that is switched off keeps its settings
+    static constexpr int kCount = 24;
+    float* f() { return &model; }
+    const float* f() const { return &model; }
+};
+static_assert(sizeof(Sound) == Sound::kCount * sizeof(float), "Sound is a list of floats");
+
+struct SoundField { const char* name; float lo, hi; bool log; int steps; const char* unit; };
+inline const SoundField kSoundFields[Sound::kCount] = {
+    {"Model", 0, kNumModels - 1, false, kNumModels - 1, ""}, {"Tune", 20, 5000, true, 0, "Hz"}, {"Decay", .01f, 8, true, 0, "s"}, {"Tone", 0, 1, false, 0, "%"},
+    {"Snap", 0, 1, false, 0, "%"}, {"Body", 0, 1, false, 0, "%"}, {"Noise", 0, 1, false, 0, "%"}, {"Drive", 0, 1, false, 0, "%"},
+    {"Pitch", 0, 48, false, 0, "st"}, {"Pitch time", .002f, 1, true, 0, "s"}, {"Char", 0, 1, false, 0, "%"}, {"Spread", 0, 1, false, 0, "%"},
+    {"Noise decay", .005f, 4, true, 0, "s"}, {"Noise type", 0, kNumNoiseModes - 1, false, kNumNoiseModes - 1, ""}, {"Noise reso", 0, 1, false, 0, "%"}, {"Attack", 0, 1, false, 0, "s"},
+    {"Vel level", 0, 1, false, 0, "%"}, {"Vel tone", 0, 1, false, 0, "%"}, {"Vary", 0, 1, false, 0, "%"}, {"Level", 0, 2, false, 0, ""},
+    {"Vel low", 0, 1, false, 0, ""}, {"Vel high", 0, 1, false, 0, ""}, {"Pan", -1, 1, false, 0, ""}, {"On", 0, 1, false, 1, ""}};
+
+enum FilterType { FilterOff, FilterLow, FilterBand, FilterHigh, kNumFilters };
+inline const char* const kFilterNames[kNumFilters] = {"Off", "Low pass", "Band pass", "High pass"};
+enum GritType { GritDrive, GritCrush, GritFold, kNumGrits };
+inline const char* const kGritNames[kNumGrits] = {"Drive", "Crush", "Fold"};
+
+// A pad: its layers, its own effects, and where it goes in the mixer.
+struct PadFx {
+    float level = 0;      // dB, -60..+12 (-60 is off)
+    float pan = 0;        // -1..1
+    float tune = 0;       // semitones, -24..24, on top of every layer
+    float decay = 1;      // times, .25..4, on top of every layer
+    float filter = FilterOff, cutoff = 18000, reso = .1f; // Hz 20..20000, 0..1
+    float grit = GritDrive, gritAmt = 0;
+    float punch = 0, sustain = 0; // transient shaper, -1..1
+    float eqLow = 0, eqMid = 0, eqMidHz = 1000, eqHigh = 0; // dB -15..15; Hz 100..10000
+    float reverb = 0, delay = 0; // send, 0..1
+    float output = 0;     // 0 main, 1..16 its own pair: an FL mixer track, or a VST3 output
+    float choke = 0;      // 0 none, 1..8
+    float note = 0;       // MIDI note it answers to
+    float mute = 0, solo = 0;
+    float width = 1;      // 0..1, how wide layers with their own pan spread
+    static constexpr int kCount = 23;
+    float* f() { return &level; }
+    const float* f() const { return &level; }
+};
+static_assert(sizeof(PadFx) == PadFx::kCount * sizeof(float), "PadFx is a list of floats");
+inline const SoundField kPadFields[PadFx::kCount] = {
+    {"Level", -60, 12, false, 0, "dB"}, {"Pan", -1, 1, false, 0, ""}, {"Tune", -24, 24, false, 0, "st"}, {"Decay", .25f, 4, true, 0, "x"},
+    {"Filter", 0, kNumFilters - 1, false, kNumFilters - 1, ""}, {"Cutoff", 20, 20000, true, 0, "Hz"}, {"Reso", 0, 1, false, 0, "%"},
+    {"Grit", 0, kNumGrits - 1, false, kNumGrits - 1, ""}, {"Grit amount", 0, 1, false, 0, "%"}, {"Punch", -1, 1, false, 0, ""}, {"Sustain", -1, 1, false, 0, ""},
+    {"Low", -15, 15, false, 0, "dB"}, {"Mid", -15, 15, false, 0, "dB"}, {"Mid freq", 100, 10000, true, 0, "Hz"}, {"High", -15, 15, false, 0, "dB"},
+    {"Reverb", 0, 1, false, 0, "%"}, {"Delay", 0, 1, false, 0, "%"}, {"Output", 0, kOutputs - 1, false, kOutputs - 1, ""}, {"Choke", 0, kChokes, false, kChokes, ""},
+    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}};
+
+struct Pad {
+    char name[24] = "";
+    PadFx fx;
+    Sound layer[kLayers];
+    int layers() const { int n = 0; for (int i = 0; i < kLayers; ++i) if (layer[i].on > .5f) n = i + 1; return n; }
+    bool empty() const { return !name[0] && layers() == 0; }
+};
+
+// The master section, as host parameters see it (real units)
+enum Master { MVolume, MRevSize, MRevDecay, MRevTone, MRevLevel, MDlyTime, MDlyFeed, MDlyTone, MDlyLevel, MDlyPing,
+              MComp, MCompPunch, MTape, MGlue, MLimit, MVelocity, kNumMaster };
+inline const SoundField kMasterFields[kNumMaster] = {
+    {"Volume", -60, 6, false, 0, "dB"}, {"Reverb size", 0, 1, false, 0, "%"}, {"Reverb decay", .2f, 10, true, 0, "s"}, {"Reverb tone", 0, 1, false, 0, "%"}, {"Reverb level", 0, 1, false, 0, "%"},
+    {"Delay time", 0, 7, false, 7, ""}, {"Delay feedback", 0, .95f, false, 0, "%"}, {"Delay tone", 0, 1, false, 0, "%"}, {"Delay level", 0, 1, false, 0, "%"}, {"Delay ping-pong", 0, 1, false, 1, ""},
+    {"Compressor", 0, 1, false, 0, "%"}, {"Comp punch", 0, 1, false, 0, "%"}, {"Tape", 0, 1, false, 0, "%"}, {"Glue", 0, 1, false, 0, "%"}, {"Limiter", 0, 1, false, 1, ""}, {"Velocity", 0, 1, false, 0, "%"}};
+inline const float kMasterDefaults[kNumMaster] = {0, .45f, 1.6f, .5f, 1, 2, .35f, .5f, 1, 1, 0, .5f, 0, 0, 1, 1};
+inline const char* const kDelayTimes[8] = {"1/16", "1/8 T", "1/8", "1/8 D", "1/4 T", "1/4", "1/4 D", "1/2"};
+inline const double kDelayBeats[8] = {.25, 1 / 3., .5, .75, 2 / 3., 1, 1.5, 2};
+
+enum KitKind { DrumKit, PercKit, UserKit };
+struct Kit {
+    char name[32] = "Empty";
+    int kind = UserKit;
+    Pad pad[kPads];
+    float master[kNumMaster];
+    Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } }
+};
+
+// ---- host parameters: the master section, then six per pad. Saved by position: only ever add at the end.
+enum PadParam { PLevel, PPan, PTune, PDecay, PCutoff, PReverb, kPadParams };
+constexpr int kNumParams = kNumMaster + kPads * kPadParams;
+inline const int kPadParamField[kPadParams] = {0, 1, 2, 3, 5, 15}; // into PadFx
+inline const SoundField& paramField(int p) { return p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float* paramPtr(Kit& k, int p) { if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
+
+inline float toNorm(const SoundField& f, float v) {
+    v = std::clamp(v, f.lo, f.hi);
+    return f.log ? std::log(v / f.lo) / std::log(f.hi / f.lo) : (v - f.lo) / (f.hi - f.lo);
+}
+inline float fromNorm(const SoundField& f, float n) {
+    n = std::clamp(n, 0.f, 1.f);
+    float v = f.log ? f.lo * std::pow(f.hi / f.lo, n) : f.lo + (f.hi - f.lo) * n;
+    if (f.steps) v = f.lo + std::round((v - f.lo) * f.steps / (f.hi - f.lo)) * (f.hi - f.lo) / f.steps;
+    return v;
+}
+inline std::string paramName(int p) {
+    if (p < kNumMaster) return kMasterFields[p].name;
+    const int i = p - kNumMaster; char t[48]; std::snprintf(t, sizeof t, "Pad %c%d %s", 'A' + i / kPadParams / kPadsPerBank, i / kPadParams % kPadsPerBank + 1, kPadFields[kPadParamField[i % kPadParams]].name);
+    return t;
+}
+inline void formatField(const SoundField& f, float v, char* out, int size) {
+    const std::string u = f.unit;
+    if (u == "%") std::snprintf(out, size, "%d %%", (int)std::lround(v * 100));
+    else if (u == "Hz") { if (v >= 1000) std::snprintf(out, size, "%.2f kHz", v / 1000); else std::snprintf(out, size, "%d Hz", (int)std::lround(v)); }
+    else if (u == "s") { if (v < 1) std::snprintf(out, size, "%d ms", (int)std::lround(v * 1000)); else std::snprintf(out, size, "%.2f s", v); }
+    else if (u == "dB") { if (v <= f.lo + .01f) std::snprintf(out, size, "Off"); else std::snprintf(out, size, "%+.1f dB", v); }
+    else if (u == "st") std::snprintf(out, size, "%+.1f st", v);
+    else if (u == "x") std::snprintf(out, size, "x%.2f", v);
+    else std::snprintf(out, size, "%.2f", v);
+}
+inline void formatParam(int p, float v, char* out, int size) {
+    if (p == MDlyTime) { std::snprintf(out, size, "%s", kDelayTimes[std::clamp((int)std::lround(v), 0, 7)]); return; }
+    if (p == MLimit || p == MDlyPing) { std::snprintf(out, size, "%s", v > .5f ? "On" : "Off"); return; }
+    if (p >= kNumMaster && (p - kNumMaster) % kPadParams == PPan) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Centre"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
+    formatField(paramField(p), v, out, size);
+}
+
+// ---- saving. "NBGO", version, then each list as a count and that many floats, so a newer version can add fields.
+inline void putF(std::vector<uint8_t>& o, const float* f, int n) { const int32_t c = n; auto* b = (const uint8_t*)&c; o.insert(o.end(), b, b + 4); b = (const uint8_t*)f; o.insert(o.end(), b, b + n * 4); }
+inline std::vector<uint8_t> saveKit(const Kit& k) {
+    std::vector<uint8_t> o; auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
+    const int32_t head[4] = {0x4F47424E, 1, kPads, k.kind}; put(head, sizeof head); put(k.name, sizeof k.name);
+    putF(o, k.master, kNumMaster);
+    for (const Pad& p : k.pad) { put(p.name, sizeof p.name); putF(o, p.fx.f(), PadFx::kCount); const int32_t n = kLayers; put(&n, 4); for (const Sound& s : p.layer) putF(o, s.f(), Sound::kCount); }
+    return o;
+}
+// Returns false and leaves the kit alone if the data is not a kit.
+inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = nullptr) {
+    size_t at = 0; auto get = [&](void* p, size_t n) { if (size - at < n || at > size) return false; std::memcpy(p, d + at, n); at += n; return true; };
+    auto getF = [&](float* f, int n) { int32_t c; if (!get(&c, 4) || c < 0 || c > 4096) return false; std::vector<float> t(c); if (!get(t.data(), (size_t)c * 4)) return false; for (int i = 0; i < std::min(c, n); ++i) if (std::isfinite(t[i])) f[i] = t[i]; return true; };
+    int32_t head[4]; Kit k;
+    if (!get(head, sizeof head) || head[0] != 0x4F47424E || head[2] < 0 || head[2] > 1024 || !get(k.name, sizeof k.name)) return false;
+    k.name[31] = 0; k.kind = head[3] == UserKit || head[3] == DrumKit || head[3] == PercKit ? head[3] : UserKit;
+    if (!getF(k.master, kNumMaster)) return false;
+    for (int i = 0; i < head[2]; ++i) {
+        Pad p; for (auto& l : p.layer) l.on = 0;
+        int32_t n = 0; if (!get(p.name, sizeof p.name) || !getF(p.fx.f(), PadFx::kCount) || !get(&n, 4) || n < 0 || n > 64) return false;
+        p.name[sizeof p.name - 1] = 0;
+        for (int l = 0; l < n; ++l) { Sound s; if (!getF(s.f(), Sound::kCount)) return false; if (l < kLayers) p.layer[l] = s; }
+        if (i < kPads) k.pad[i] = p;
+    }
+    // keep every value in range, whatever the file says
+    for (int m = 0; m < kNumMaster; ++m) k.master[m] = std::clamp(k.master[m], kMasterFields[m].lo, kMasterFields[m].hi);
+    for (Pad& p : k.pad) {
+        for (int f = 0; f < PadFx::kCount; ++f) p.fx.f()[f] = std::clamp(p.fx.f()[f], kPadFields[f].lo, kPadFields[f].hi);
+        for (Sound& s : p.layer) for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = std::clamp(s.f()[f], kSoundFields[f].lo, kSoundFields[f].hi);
+    }
+    out = k; if (used) *used = at;
+    return true;
+}
+
+} // namespace nb

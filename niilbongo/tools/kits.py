@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+"""NiilBongo's factory kits: 12 genre drum kits and 8 percussion kits, all synthesized.
+
+Writes niilbongo/engine/FactoryKits.h. Pad levels come from niilbongo/tools/levels.txt, which the bench
+niilbongo/tools/level.cpp writes by measuring every pad (run it after changing a sound, then run this again):
+
+    python3 niilbongo/tools/kits.py && g++ -std=c++17 -O2 -w -I. niilbongo/tools/level.cpp engine/Imprints.cpp \
+        engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/nblevel && /tmp/nblevel > niilbongo/tools/levels.txt \
+        && python3 niilbongo/tools/kits.py
+
+Bank A follows the General MIDI drum map (36 kick, 38 snare, 42 closed hat ...), bank B holds each kit's extras.
+"""
+import os, re
+
+SOUND = "model tune decay tone snap body noise drive pitch pitchTime chr spread noiseDecay noiseMode noiseRes attack velLevel velTone vary level velLo velHi pan on".split()
+SOUND_DEF = [0, 55, .4, .5, .3, 1, 0, 0, 24, .04, .5, .5, .15, 1, .2, 0, .7, .5, .2, 1, 0, 1, 0, 1]
+FX = "level pan tune decay filter cutoff reso grit gritAmt punch sustain eqLow eqMid eqMidHz eqHigh reverb delay output choke note mute solo width".split()
+FX_DEF = [0, 0, 0, 1, 0, 18000, .1, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 0, None, 0, 0, 1]
+MASTER = "volume revSize revDecay revTone revLevel dlyTime dlyFeed dlyTone dlyLevel dlyPing comp compPunch tape glue limit velocity".split()
+MASTER_DEF = [0, .45, 1.6, .5, 1, 2, .35, .5, 1, 1, 0, .5, 0, 0, 1, 1]
+MODELS = {m: i for i, m in enumerate("analog fm metal pair membrane plate bar bell tube string".split())}
+NOISE = {"low": 0, "band": 1, "high": 2, "clap": 3}
+LOW, BAND, HIGH, CLAP = "low", "band", "high", "clap"
+
+class D(dict):
+    def o(self, k): # a recipe's own values, then the caller's on top
+        self.update(k)
+        if isinstance(self.get("noiseMode"), str): self["noiseMode"] = NOISE[self["noiseMode"]]
+        return self
+
+def S(model="analog", **k):
+    return D(model=MODELS[model]).o(k)
+
+# ---------------------------------------------------------------- recipes
+# Each returns a list of layers. Keyword arguments override any field.
+def kick808(tune=48, decay=1.4, **k): return [S(tune=tune, decay=decay, pitch=14, pitchTime=.045, snap=.12, drive=.12, chr=.05, velTone=.3).o(k)]
+def kick909(tune=52, decay=.45, **k):
+    return [S(tune=tune, decay=decay, pitch=32, pitchTime=.025, snap=.45, noise=.18, noiseMode=HIGH, tone=.75, noiseDecay=.012, drive=.28, chr=.08).o(k)]
+def kickPunch(tune=55, decay=.3, **k): return [S(tune=tune, decay=decay, pitch=36, pitchTime=.018, snap=.62, drive=.35, chr=.1, noise=.08, noiseMode=HIGH, tone=.8, noiseDecay=.008).o(k)]
+def kickRumble(tune=46, decay=.9, **k): return [S(tune=tune, decay=decay, pitch=28, pitchTime=.03, snap=.35, drive=.55, chr=.2, spread=.6).o(k)]
+def kickAcoustic(tune=58, decay=.32, **k):
+    return [S("membrane", tune=tune, decay=decay, pitch=6, pitchTime=.02, chr=.15, spread=.08, snap=.55, tone=.35, noise=.12, noiseMode=LOW, noiseDecay=.04, velHi=1).o(k),
+            S(tune=tune * .9, decay=decay * .9, pitch=10, pitchTime=.03, snap=0, level=.55, chr=0)]
+def kickLofi(tune=54, decay=.32, **k): return [S(tune=tune, decay=decay, pitch=20, pitchTime=.03, snap=.3, drive=.3, chr=.15, tone=.3).o(k),
+                                              S("membrane", tune=tune * 1.6, decay=.12, pitch=3, chr=.1, snap=.2, level=.4, tone=.2)]
+def snare909(tune=190, **k):
+    return [S(tune=tune, decay=.16, pitch=10, pitchTime=.02, snap=.35, noise=.75, noiseMode=HIGH, tone=.72, noiseDecay=.2, noiseRes=.1, body=.65, chr=.2).o(k)]
+def snare808(tune=175, **k): return [S(tune=tune, decay=.12, pitch=8, pitchTime=.015, snap=.25, noise=.6, noiseMode=HIGH, tone=.7, noiseDecay=.14, body=.8, chr=.1).o(k)]
+def snareTight(tune=210, **k): return [S(tune=tune, decay=.11, pitch=14, pitchTime=.012, snap=.7, noise=.85, noiseMode=BAND, tone=.78, noiseDecay=.13, noiseRes=.15, body=.6, chr=.25, drive=.2).o(k)]
+def snareAcoustic(tune=185, ring=.22, wires=.24, **k):
+    soft = S("membrane", tune=tune, decay=ring, pitch=2, pitchTime=.02, chr=.35, spread=.3, snap=.3, tone=.5, noise=.7, noiseMode=BAND, noiseDecay=wires * .85, noiseRes=.1, velLo=0, velHi=.55, velLevel=.5)
+    hard = S("membrane", tune=tune, decay=ring, pitch=3, pitchTime=.015, chr=.4, spread=.38, snap=.7, tone=.68, noise=.85, noiseMode=BAND, noiseDecay=wires, noiseRes=.12, velLo=.55, velHi=1, velLevel=.35)
+    for l in (soft, hard): l.update(k)
+    return [soft, hard]
+def clap(tone=.58, decay=.28, **k): return [S(body=0, snap=0, noise=1, noiseMode=CLAP, tone=tone, noiseDecay=decay, noiseRes=.32).o(k)]
+def rim(tune=1650, **k): return [S("bar", tune=tune, decay=.05, chr=.55, spread=.3, pitch=0, snap=.85, tone=.8).o(k)]
+def rim808(**k): return [S("pair", tune=460, spread=.9, decay=.045, chr=.2, tone=.8, pitch=0, snap=.6).o(k)]
+def stick(**k): return [S("bar", tune=1100, decay=.07, chr=.35, spread=.2, pitch=0, snap=.9, tone=.75).o(k)]
+def hat(decay=.06, tune=320, tone=.75, **k):
+    return [S("metal", tune=tune, decay=decay, pitch=0, tone=tone, chr=.25, spread=.5, snap=.15, noise=.35, noiseMode=HIGH, noiseDecay=decay * .9, velTone=.6, vary=.3).o(k)]
+def hatAcoustic(decay=.07, **k): return [S("metal", tune=420, decay=decay, pitch=0, tone=.85, chr=.6, spread=.75, snap=.35, noise=.45, noiseMode=HIGH, noiseDecay=decay, velTone=.7, vary=.4).o(k)]
+def cymbal(decay=1.6, tune=360, **k):
+    return [S("metal", tune=tune, decay=decay, pitch=0, tone=.8, chr=.55, spread=.7, snap=.2, noise=.55, noiseMode=HIGH, noiseDecay=decay * .8, vary=.3).o(k),
+            S("plate", tune=tune * 1.1, decay=decay * 1.2, pitch=0, chr=.92, spread=.4, snap=0, tone=.9, level=.45)]
+def ride(decay=1.8, **k): return [S("plate", tune=410, decay=decay, pitch=0, chr=.95, spread=.15, snap=.55, tone=.85, noise=.12, noiseMode=HIGH, noiseDecay=.6).o(k),
+                                 S("metal", tune=520, decay=decay * .7, pitch=0, tone=.85, chr=.3, spread=.4, level=.35, snap=0)]
+def rideBell(**k): return [S("bell", tune=820, decay=1.6, pitch=0, chr=.95, spread=.2, snap=.5, tone=.85).o(k)]
+def tom(tune=110, decay=.45, **k): return [S("membrane", tune=tune, decay=decay, pitch=5, pitchTime=.05, chr=.3, spread=.12, snap=.45, tone=.45, noise=.08, noiseMode=LOW, noiseDecay=.05).o(k)]
+def tomAnalog(tune=110, decay=.35, **k): return [S(tune=tune, decay=decay, pitch=10, pitchTime=.06, snap=.25, chr=.05, noise=.06, noiseMode=LOW, tone=.4, noiseDecay=.03).o(k)]
+def cowbell(tune=540, **k): return [S("pair", tune=tune, spread=.48, decay=.32, chr=0, tone=.55, pitch=0, snap=.2).o(k)]
+def clave(tune=2400, **k): return [S("bar", tune=tune, decay=.07, chr=.6, spread=.25, pitch=0, snap=.6, tone=.8).o(k)]
+def shaker(decay=.07, tone=.86, attack=.012, **k): return [S(body=0, snap=0, noise=1, noiseMode=HIGH, tone=tone, noiseDecay=decay, attack=attack, noiseRes=.15, vary=.6).o(k)]
+def tambourine(decay=.22, **k): return [S("metal", tune=900, decay=decay, pitch=0, tone=.95, chr=.6, spread=.9, snap=.35, noise=.6, noiseMode=HIGH, noiseDecay=decay * .8, attack=.004, vary=.5).o(k)]
+def conga(tune=220, slap=False, **k):
+    if slap: return [S("membrane", tune=tune * 1.1, decay=.12, pitch=2, chr=.45, spread=.45, snap=.85, tone=.8, noise=.4, noiseMode=BAND, noiseDecay=.05).o(k)]
+    return [S("membrane", tune=tune, decay=.38, pitch=2, pitchTime=.03, chr=.3, spread=.22, snap=.5, tone=.5, noise=.06, noiseMode=BAND, noiseDecay=.03).o(k)]
+def bongo(tune=420, **k): return [S("membrane", tune=tune, decay=.2, pitch=3, pitchTime=.02, chr=.35, spread=.2, snap=.6, tone=.6).o(k)]
+def timbale(tune=420, **k): return [S("membrane", tune=tune, decay=.5, pitch=1, chr=.75, spread=.45, snap=.7, tone=.7, noise=.1, noiseMode=HIGH, noiseDecay=.05).o(k)]
+def agogo(tune=900, **k): return [S("bell", tune=tune, decay=.6, pitch=0, chr=.9, spread=.25, snap=.5, tone=.7).o(k)]
+def woodblock(tune=900, **k): return [S("bar", tune=tune, decay=.08, chr=.3, spread=.15, pitch=0, snap=.6, tone=.6).o(k)]
+def triangle(decay=3, **k): return [S("bar", tune=1250, decay=decay, chr=.99, spread=.07, pitch=0, snap=.6, tone=.95).o(k)]
+def zap(tune=180, **k): return [S(tune=tune, decay=.25, pitch=40, pitchTime=.06, snap=.1, chr=0).o(k)]
+def blip(tune=880, **k): return [S("fm", tune=tune, decay=.12, pitch=0, chr=.45, spread=.5, snap=.2).o(k)]
+def noiseSweep(decay=1.2, attack=.6, **k): return [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.6, noiseRes=.55, noiseDecay=decay, attack=attack).o(k)]
+def subDrop(tune=42, **k): return [S(tune=tune, decay=1.8, pitch=24, pitchTime=.35, snap=0, chr=0, drive=.1).o(k)]
+def snap(**k): return [S(body=0, snap=.9, tone=.8, noise=.9, noiseMode=BAND, noiseDecay=.035, noiseRes=.4).o(k)]
+
+# ---------------------------------------------------------------- kits
+GM = ["Kick", "Side Stick", "Snare", "Clap", "Snare 2", "Low Tom 2", "Closed Hat", "Low Tom", "Pedal Hat", "Mid Tom 2", "Open Hat", "Mid Tom", "Hi Tom 2", "Crash", "Hi Tom", "Ride"]
+KITS = []
+
+def kit(name, kind, master, a, b=()):
+    """a: bank A, 16 pads in GM order; b: up to 16 extras. Each pad is (name, role, layers, fx) or None."""
+    KITS.append((name, kind, master, list(a) + [None] * (16 - len(a)) + list(b)))
+
+def P(name, role, layers, **fx): return (name, role, layers, fx)
+HATS = 1 # choke group for every kit's hats
+
+def drumKit(name, master, kick, snare, clapL, snare2, toms, chat, phat, ohat, crash, rideL, stickL, extras, tomNames=None):
+    t = toms
+    a = [P("Kick", "kick", kick), P("Side Stick", "perc", stickL), P("Snare", "snare", snare), P("Clap", "clap", clapL), P("Snare 2", "snare", snare2),
+         P("Low Tom 2", "tom", t[0]), P("Closed Hat", "hat", chat, choke=HATS), P("Low Tom", "tom", t[1]), P("Pedal Hat", "hat", phat, choke=HATS),
+         P("Mid Tom 2", "tom", t[2]), P("Open Hat", "ohat", ohat, choke=HATS), P("Mid Tom", "tom", t[3]), P("Hi Tom 2", "tom", t[4]),
+         P("Crash", "cym", crash), P("Hi Tom", "tom", t[5]), P("Ride", "cym", rideL)]
+    kit(name, 0, master, a, extras)
+
+def toms(fn, base, **k): return [fn(base * r, **k) for r in (1, 1.19, 1.41, 1.68, 2, 2.38)]
+
+# 1 House: warm 909 flavour, swung hats, congas and organ-ish percussion
+drumKit("House", dict(glue=.35, revSize=.4, revDecay=1.2, comp=.15, compPunch=.7),
+        kick909(52, .5, drive=.22), snare909(195), clap(.56, .3), snare909(230, tone=.8, noiseDecay=.14),
+        toms(tomAnalog, 95), hat(.055, 330), hat(.03, 330, tone=.7), hat(.42, 330), cymbal(1.5), ride(1.6), rim(1700),
+        [P("Shaker", "hat", shaker(.08)), P("Tambourine", "hat", tambourine()), P("Conga Hi", "perc", conga(330)), P("Conga Lo", "perc", conga(240)),
+         P("Conga Slap", "perc", conga(330, slap=True)), P("Cowbell", "perc", cowbell(560)), P("Clap Room", "clap", clap(.5, .6), reverb=.5),
+         P("Snap", "clap", snap()), P("Bongo", "perc", bongo(460)), P("Clave", "perc", clave()), P("Open Hat 2", "ohat", hat(.7, 380, tone=.8), choke=HATS),
+         P("Ride Bell", "cym", rideBell()), P("Sub Boom", "kick", subDrop(45)), P("Noise Riser", "fx", noiseSweep(1.5, 1.4)), P("Stab Perc", "perc", blip(520, chr=.6, decay=.2)),
+         P("Kick Soft", "kick", kick909(50, .6, snap=.2, drive=.1))])
+
+# 2 Techno: rumbling kick, crisp metal, industrial percussion
+drumKit("Techno", dict(comp=.35, compPunch=.6, glue=.3, tape=.25, revSize=.65, revDecay=2.8, revTone=.4, dlyTime=3, dlyFeed=.45),
+        kickRumble(47, .8), snareTight(220, tone=.7), clap(.5, .35, drive=.3), snare909(260, noiseDecay=.1, drive=.4),
+        toms(tomAnalog, 70, decay=.5, drive=.3), hat(.045, 360, tone=.82), hat(.025, 360), hat(.35, 360, tone=.82), cymbal(1.2, 400), ride(2.2), rim(1500, drive=.3),
+        [P("Kick Rumble", "kick", kickRumble(44, 1.6, drive=.7), reverb=.35, filter=1, cutoff=900), P("Kick Hard", "kick", kickPunch(52, .4, drive=.6)),
+         P("Metal Hit", "perc", [S("plate", tune=420, decay=.4, chr=.9, spread=.35, snap=.7, pitch=0, tone=.8)]), P("Industrial Clank", "perc", [S("bar", tune=310, decay=.25, chr=.85, spread=.4, snap=.8, pitch=0, drive=.5)]),
+         P("Shaker", "hat", shaker(.06, .9)), P("Tom Echo", "tom", tomAnalog(140, decay=.3), delay=.45), P("Zap", "fx", zap(220)), P("Blip", "perc", blip(1200)),
+         P("Clap Verb", "clap", clap(.55, .5), reverb=.7), P("Hat Noise", "hat", shaker(.03, .95, attack=0), choke=HATS), P("Rim Delay", "perc", rim(1900), delay=.5),
+         P("Ride Dry", "cym", ride(.9)), P("Perc Low", "perc", [S("fm", tune=180, decay=.2, chr=.5, spread=.25, pitch=12, snap=.3)]), P("Noise Sweep", "fx", noiseSweep(2, 1.8)),
+         P("Sub Drop", "kick", subDrop(40)), P("Crash Reverse", "cym", cymbal(2.5, 340, attack=1))])
+
+# 3 Trance: punchy kick, long claps, open hats that ride the offbeat
+drumKit("Trance", dict(comp=.25, compPunch=.65, glue=.3, revSize=.75, revDecay=3.2, revTone=.6, dlyTime=3, dlyFeed=.4),
+        kick909(51, .42, pitch=34, drive=.35, snap=.55), snare909(205, tone=.8), clap(.6, .42), clap(.66, .22, drive=.2),
+        toms(tomAnalog, 90), hat(.05, 350, tone=.85), hat(.025, 350), hat(.28, 360, tone=.88), cymbal(2.4, 380), ride(2), rim(1800),
+        [P("Clap Big", "clap", clap(.6, .8), reverb=.6), P("Snare Roll", "snare", snare909(220, tone=.85, noiseDecay=.09, decay=.08)), P("Shaker", "hat", shaker(.07, .9)),
+         P("Open Hat 2", "ohat", hat(.5, 400, tone=.9), choke=HATS), P("Crash Long", "cym", cymbal(4, 360), reverb=.3), P("Noise Riser", "fx", noiseSweep(3, 3)),
+         P("Downlifter", "fx", [S(tune=600, decay=2.5, pitch=36, pitchTime=.8, snap=0, chr=.2, noise=.5, noiseMode=BAND, tone=.7, noiseDecay=2)], reverb=.4), P("Impact", "kick", subDrop(38, noise=.6, noiseMode=LOW, tone=.3, noiseDecay=.8), reverb=.5),
+         P("Tom Hi", "tom", tomAnalog(220), delay=.3), P("Ride Bell", "cym", rideBell()), P("Kick Tail", "kick", kick909(49, .8, drive=.3)), P("Zap", "fx", zap(260, decay=.18)),
+         P("Perc Pluck", "perc", [S("string", tune=330, decay=.3, chr=.5, spread=.3, pitch=0, snap=.3)], delay=.35), P("Snap", "clap", snap()), P("Tambourine", "hat", tambourine(.18)),
+         P("Cowbell", "perc", cowbell(620))])
+
+# 4 DnB: tight punchy kick, cracking snares, ghost notes, ride
+drumKit("DnB", dict(comp=.4, compPunch=.75, glue=.35, tape=.2, revSize=.35, revDecay=1, revTone=.55),
+        kickPunch(56, .26), snareTight(215), clap(.62, .2), snareTight(240, tone=.7, noiseDecay=.09, decay=.08, level=.6),
+        toms(tom, 100), hat(.04, 380, tone=.85), hat(.025, 380), hat(.25, 380, tone=.85), cymbal(1.6), ride(1.4), rim(1750),
+        [P("Snare Ghost", "snare", snareTight(225, tone=.6, snap=.3, noiseDecay=.08), level=-8), P("Snare Rim", "snare", snareTight(250, snap=.95, noiseDecay=.07, tone=.85)),
+         P("Kick Sub", "kick", kick808(44, .7, pitch=10)), P("Kick Knock", "kick", kickPunch(62, .18, snap=.8)), P("Shaker", "hat", shaker(.05, .9, attack=.006)),
+         P("Ride Bell", "cym", rideBell()), P("Hat Tick", "hat", hat(.02, 500, tone=.95), choke=HATS), P("Snare Verb", "snare", snareTight(205), reverb=.6),
+         P("Tambourine", "hat", tambourine(.15)), P("Bongo", "perc", bongo(480)), P("Zap", "fx", zap(300, decay=.12)), P("Reese Hit", "fx", [S("fm", tune=55, decay=.6, pitch=12, pitchTime=.2, chr=.7, spread=.0, drive=.6, snap=.2)]),
+         P("Crash Short", "cym", cymbal(.7)), P("Clap Layer", "clap", clap(.65, .25)), P("Sub Drop", "kick", subDrop(41)), P("Noise Riser", "fx", noiseSweep(2, 2))])
+
+# 5 Jungle: breakbeat flavoured acoustic sounds, ragga percussion
+drumKit("Jungle", dict(comp=.5, compPunch=.55, glue=.4, tape=.45, revSize=.4, revDecay=1.1, revTone=.45),
+        kickAcoustic(60, .28, drive=.25), snareAcoustic(205, .18, .2, drive=.2), clap(.55, .25), snareAcoustic(230, .12, .15, tone=.75),
+        toms(tom, 105), hatAcoustic(.06), hatAcoustic(.03), hatAcoustic(.4), cymbal(1.8, 330), ride(1.7), stick(),
+        [P("Kick 808", "kick", kick808(45, 2.2), level=-2), P("Snare Crack", "snare", snareTight(230, snap=.9, drive=.4)), P("Snare Ghost", "snare", snareAcoustic(205, .12, .12, snap=.3), level=-9),
+         P("Ride Ping", "cym", ride(1.3, snap=.7)), P("Rim Shot", "perc", rim(1300, decay=.08)), P("Timbale", "perc", timbale(480)), P("Cowbell", "perc", cowbell(590)),
+         P("Air Horn Blip", "fx", [S("fm", tune=440, decay=.6, pitch=2, pitchTime=.1, chr=.35, spread=.25, attack=.01, drive=.4, snap=0)]), P("Gunshot", "fx", [S("membrane", tune=70, decay=.5, chr=.1, noise=1, noiseMode=LOW, tone=.5, noiseDecay=.6, snap=1, drive=.6)], reverb=.4),
+         P("Shaker", "hat", shaker(.06)), P("Tambourine", "hat", tambourine(.25)), P("Bongo Hi", "perc", bongo(500)), P("Bongo Lo", "perc", bongo(360)),
+         P("Sub Drop", "kick", subDrop(40)), P("Siren Zap", "fx", zap(900, decay=.8, pitch=24, pitchTime=.4), delay=.4), P("Crash Trash", "cym", cymbal(1.2, 300, drive=.5))])
+
+# 6 Hip-Hop: boom bap with knock and dusty character
+drumKit("Hip-Hop", dict(comp=.4, compPunch=.4, glue=.4, tape=.45, revSize=.3, revDecay=.9, revTone=.35),
+        kickLofi(55, .36, drive=.35), snareAcoustic(195, .2, .26, tone=.55, drive=.25), clap(.5, .3), snare909(185, tone=.55, drive=.3),
+        toms(tom, 95, tone=.35), hatAcoustic(.05, tone=.7), hatAcoustic(.03, tone=.7), hatAcoustic(.35, tone=.7), cymbal(1.5, 320, tone=.65), ride(1.5, tone=.7), stick(),
+        [P("Kick Boom", "kick", kick808(46, 1.2, drive=.25)), P("Kick Knock", "kick", kickAcoustic(64, .22, drive=.4)), P("Snare Rim", "snare", snareAcoustic(215, .14, .16, snap=.8)),
+         P("Snap", "clap", snap()), P("Shaker", "hat", shaker(.06, .75)), P("Tambourine", "hat", tambourine(.2, tone=.75)), P("Conga", "perc", conga(250)), P("Bongo", "perc", bongo(430)),
+         P("Cowbell", "perc", cowbell(520, tone=.4)), P("Woodblock", "perc", woodblock(800)), P("Scratch", "fx", [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.65, noiseRes=.75, noiseDecay=.12, attack=.03, vary=1)]),
+         P("Vinyl Hit", "perc", [S(body=0, snap=.6, noise=.8, noiseMode=LOW, tone=.35, noiseDecay=.05)]), P("Rim", "perc", rim(1400)), P("Crash Dusty", "cym", cymbal(1, 300, tone=.55)),
+         P("Hat Open 2", "ohat", hatAcoustic(.2, tone=.65), choke=HATS), P("Clap Stack", "clap", clap(.52, .35) + snare909(190, level=.4))])
+
+# 7 Trap: long 808s, crisp hats for rolls, snappy claps
+drumKit("Trap", dict(comp=.3, compPunch=.6, glue=.3, revSize=.45, revDecay=1.5, revTone=.6),
+        kick808(46, 2.6, drive=.25, snap=.25), [S(tune=230, decay=.13, pitch=8, snap=.55, noise=.8, noiseMode=HIGH, tone=.82, noiseDecay=.16, body=.5)] + clap(.62, .2, level=.6), clap(.62, .26),
+        snare909(250, tone=.85, noiseDecay=.11), toms(tomAnalog, 80, decay=.6), hat(.035, 420, tone=.9), hat(.02, 420, tone=.9), hat(.3, 420, tone=.9), cymbal(1.8), ride(1.4), rim(1900),
+        [P("808 Long", "kick", kick808(43, 4, drive=.3)), P("808 Distorted", "kick", kick808(45, 2.5, drive=.75)), P("Kick Punch", "kick", kickPunch(58, .25)),
+         P("Hat Roll", "hat", hat(.02, 480, tone=.95, vary=.1), choke=HATS), P("Hat Soft", "hat", hat(.03, 420, tone=.8), choke=HATS), P("Open Hat Long", "ohat", hat(.6, 420, tone=.9), choke=HATS),
+         P("Snap", "clap", snap()), P("Rim Click", "perc", rim(2100, decay=.03)), P("Perc Pluck", "perc", [S("string", tune=520, decay=.25, chr=.4, spread=.2, pitch=0, snap=.3)]),
+         P("Bell Perc", "perc", [S("fm", tune=1046, decay=.6, chr=.3, spread=.62, pitch=0, snap=.2)]), P("Shaker", "hat", shaker(.05)), P("Vox Chop Zap", "fx", zap(500, decay=.15, chr=.4)),
+         P("Reverse Crash", "cym", cymbal(1.5, attack=1.2)), P("Riser", "fx", noiseSweep(2.5, 2.4)), P("Sub Drop", "kick", subDrop(38)), P("Clap Verb", "clap", clap(.6, .4), reverb=.5)])
+
+# 8 Synthwave / New Wave: gated snares, big toms, analog sheen
+drumKit("Synthwave", dict(comp=.35, compPunch=.55, glue=.4, tape=.3, revSize=.85, revDecay=1.4, revTone=.6, dlyTime=3, dlyFeed=.35),
+        kick909(54, .5, pitch=26, drive=.2), snare909(185, tone=.7, noiseDecay=.3), clap(.55, .3), snareAcoustic(200, .25, .3),
+        toms(tomAnalog, 85, decay=.7, pitch=14), hat(.05, 340, tone=.78), hat(.03, 340), hat(.32, 340, tone=.78), cymbal(2), ride(1.8), rim(1600),
+        [P("Gated Snare", "snare", snare909(190, noiseDecay=.35, tone=.75), reverb=.8, sustain=-.6), P("Big Tom Lo", "tom", tomAnalog(80, decay=.9, pitch=16), reverb=.4), P("Big Tom Hi", "tom", tomAnalog(130, decay=.8, pitch=16), reverb=.4),
+         P("Syn Tom", "tom", tomAnalog(160, decay=.4, pitch=24, noise=.2)), P("Clap Wide", "clap", clap(.55, .5), reverb=.6), P("Tambourine", "hat", tambourine(.25)),
+         P("Cowbell", "perc", cowbell(560)), P("Shaker", "hat", shaker(.08, .8)), P("Laser", "fx", zap(1200, decay=.3, pitch=36, pitchTime=.08), delay=.4), P("Snare Electric", "snare", snare808(200)),
+         P("Kick Deep", "kick", kick808(48, .9)), P("Crash Shimmer", "cym", cymbal(3, 400), reverb=.4), P("Orch Hit Perc", "perc", [S("fm", tune=262, decay=.5, chr=.55, spread=.25, pitch=0, snap=.4, attack=.002)]),
+         P("Clave", "perc", clave()), P("Ride Bell", "cym", rideBell()), P("Noise Swell", "fx", noiseSweep(1.4, 1.2))])
+
+# 9 Electro: 808 machine, zappy toms, cowbell
+drumKit("Electro", dict(comp=.3, compPunch=.6, glue=.3, tape=.15, revSize=.4, revDecay=1.1, dlyTime=1, dlyFeed=.35),
+        kick808(50, .6, pitch=20, drive=.2, snap=.3), snare808(180), clap(.6, .25), snare808(220, noiseDecay=.1),
+        toms(tomAnalog, 90, pitch=18, decay=.3), hat(.04, 300, tone=.72), hat(.025, 300, tone=.7), hat(.3, 300, tone=.72), cymbal(1.5, 300), ride(1.5), rim808(),
+        [P("Cowbell 808", "perc", cowbell(540)), P("Clave", "perc", clave(2500)), P("Conga Hi", "perc", tomAnalog(330, decay=.2, pitch=6)), P("Conga Lo", "perc", tomAnalog(240, decay=.22, pitch=6)),
+         P("Maracas", "hat", shaker(.035, .92, attack=.003)), P("Zap", "fx", zap(250)), P("Zap Hi", "fx", zap(700, decay=.12)), P("Blip", "perc", blip(1500)), P("Kick Short", "kick", kick808(52, .3, pitch=24)),
+         P("Laser Tom", "tom", tomAnalog(180, pitch=36, decay=.3), delay=.3), P("Clap Echo", "clap", clap(.6, .25), delay=.5), P("Snare Noise", "snare", snare808(190, body=.2)),
+         P("Robot Click", "perc", [S("fm", tune=2200, decay=.03, chr=.7, spread=.75, pitch=0, snap=.5)]), P("Sub Bomb", "kick", subDrop(40)), P("Ride Bell", "cym", rideBell()), P("Hat Open 2", "ohat", hat(.5, 300), choke=HATS)])
+
+# 10 Breakbeat: funky acoustic kit with room
+drumKit("Breakbeat", dict(comp=.45, compPunch=.5, glue=.4, tape=.35, revSize=.35, revDecay=.8, revTone=.45),
+        kickAcoustic(62, .3, drive=.2), snareAcoustic(210, .2, .22, drive=.15), clap(.55, .25), snareAcoustic(240, .14, .16),
+        toms(tom, 100), hatAcoustic(.06), hatAcoustic(.03), hatAcoustic(.38), cymbal(1.6, 340), ride(1.8), stick(),
+        [P("Kick Room", "kick", kickAcoustic(60, .4), reverb=.35), P("Snare Room", "snare", snareAcoustic(205, .22, .25), reverb=.45), P("Snare Ghost", "snare", snareAcoustic(215, .12, .12, snap=.25), level=-10),
+         P("Hat Half Open", "ohat", hatAcoustic(.16), choke=HATS), P("Ride Bell", "cym", rideBell()), P("Tambourine", "hat", tambourine()), P("Cowbell", "perc", cowbell(600)),
+         P("Conga", "perc", conga(260)), P("Bongo", "perc", bongo(440)), P("Rim Shot", "perc", rim(1350, decay=.09)), P("Shaker", "hat", shaker(.07)), P("Crash Splash", "cym", cymbal(.8, 450)),
+         P("Woodblock", "perc", woodblock()), P("Clap Room", "clap", clap(.5, .4), reverb=.4), P("Tom Room", "tom", tom(120, .6), reverb=.4), P("Kick Dirty", "kick", kickAcoustic(58, .3, drive=.6))])
+
+# 11 Lo-fi / Chillout: soft, dark, dusty
+drumKit("Lo-fi Chill", dict(comp=.25, compPunch=.3, glue=.45, tape=.6, revSize=.55, revDecay=1.6, revTone=.3, dlyTime=4, dlyFeed=.3, dlyTone=.2),
+        kickLofi(52, .34, tone=.2), snareAcoustic(180, .2, .22, tone=.4, snap=.25), clap(.45, .3), [S("membrane", tune=200, decay=.12, chr=.3, snap=.2, tone=.3, noise=.5, noiseMode=LOW, noiseDecay=.15)],
+        toms(tom, 90, tone=.3), hatAcoustic(.05, tone=.6), hatAcoustic(.03, tone=.55), hatAcoustic(.3, tone=.6), cymbal(1.8, 300, tone=.55), ride(2, tone=.6), stick(tone=.5),
+        [P("Kick Soft", "kick", kickLofi(50, .4, snap=.1)), P("Snare Brush", "snare", [S("membrane", tune=190, decay=.15, chr=.3, snap=.05, noise=.9, noiseMode=BAND, tone=.55, noiseDecay=.3, attack=.015, noiseRes=.05)]),
+         P("Rim Soft", "perc", rim(1300, tone=.5, snap=.5)), P("Shaker", "hat", shaker(.09, .7, attack=.02)), P("Vinyl Crackle", "fx", [S(body=0, snap=.4, noise=.4, noiseMode=HIGH, tone=.7, noiseDecay=.01, vary=1)]),
+         P("Kalimba", "perc", [S("bar", tune=523, decay=.9, chr=.75, spread=.2, pitch=0, snap=.25, tone=.4)], reverb=.3), P("Wood Knock", "perc", woodblock(700, tone=.4)), P("Conga Soft", "perc", conga(240, snap=.2)),
+         P("Finger Snap", "clap", snap(tone=.6)), P("Tambourine", "hat", tambourine(.2, tone=.7)), P("Bell Soft", "perc", [S("fm", tune=784, decay=1.2, chr=.2, spread=.62, pitch=0, snap=0, attack=.003)], reverb=.4),
+         P("Ride Dark", "cym", ride(2.5, tone=.5)), P("Sub Kick", "kick", kick808(44, 1)), P("Clap Far", "clap", clap(.45, .4), reverb=.6), P("Tom Soft", "tom", tom(110, .5, snap=.15, tone=.25)), P("Rain Swell", "fx", noiseSweep(1.5, 1, tone=.45))])
+
+# 12 Pop / Rock: a real-sounding kit
+drumKit("Pop Rock", dict(comp=.35, compPunch=.55, glue=.35, tape=.2, revSize=.5, revDecay=1.3, revTone=.55),
+        kickAcoustic(56, .34), snareAcoustic(190, .24, .26), clap(.55, .3), snareAcoustic(215, .2, .22, chr=.5),
+        toms(tom, 85, decay=.7), hatAcoustic(.07), hatAcoustic(.035), hatAcoustic(.45), cymbal(2.2, 330), ride(2.2), stick(),
+        [P("Kick Tight", "kick", kickAcoustic(60, .22, snap=.75)), P("Snare Rimshot", "snare", snareAcoustic(205, .25, .24, snap=.95)), P("Snare Ghost", "snare", snareAcoustic(195, .15, .15, snap=.2), level=-10),
+         P("Crash 2", "cym", cymbal(2.6, 300)), P("China", "cym", cymbal(1.4, 280, chr=.9, tone=.7)), P("Splash", "cym", cymbal(.8, 500)), P("Ride Bell", "cym", rideBell()),
+         P("Hat Half Open", "ohat", hatAcoustic(.18), choke=HATS), P("Tambourine", "hat", tambourine(.25)), P("Shaker", "hat", shaker(.08)), P("Cowbell", "perc", cowbell(580)),
+         P("Floor Tom", "tom", tom(70, 1)), P("Hand Clap", "clap", clap(.5, .35)), P("Kick Room", "kick", kickAcoustic(56, .45), reverb=.3), P("Snare Room", "snare", snareAcoustic(190, .3, .3), reverb=.5), P("Stick Click", "perc", stick(tune=1500))])
+
+# ---------------------------------------------------------------- percussion kits
+def percKit(name, master, pads): kit(name, 1, master, pads[:16], pads[16:])
+CHILL = dict(revSize=.5, revDecay=1.4, comp=.15, glue=.2)
+
+percKit("Latin", CHILL, [
+    P("Conga Open", "perc", conga(330)), P("Conga Mute", "perc", conga(330, decay=.1, spread=.6)), P("Conga Slap", "perc", conga(330, slap=True)), P("Tumba", "perc", conga(220)),
+    P("Quinto", "perc", conga(410)), P("Bongo Macho", "perc", bongo(420)), P("Bongo Hembra", "perc", bongo(560)), P("Timbale Hi", "perc", timbale(560)),
+    P("Timbale Lo", "perc", timbale(400)), P("Paila", "perc", [S("bar", tune=1600, decay=.12, chr=.8, spread=.3, pitch=0, snap=.9, tone=.8)]), P("Cowbell Lo", "perc", cowbell(480, tone=.5)), P("Cowbell Hi", "perc", cowbell(720)),
+    P("Clave", "perc", clave(2300)), P("Guiro", "hat", [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.7, noiseRes=.5, noiseDecay=.18, attack=.08, vary=.5)]), P("Maracas", "hat", shaker(.05, .9, attack=.004)),
+    P("Cabasa", "hat", shaker(.09, .95, attack=.02)), P("Agogo Hi", "perc", agogo(1050)), P("Agogo Lo", "perc", agogo(780)), P("Surdo Open", "kick", [S("membrane", tune=62, decay=1, pitch=2, chr=.2, spread=.1, snap=.35, tone=.3)]),
+    P("Surdo Mute", "kick", [S("membrane", tune=62, decay=.2, pitch=2, chr=.15, spread=.3, snap=.5, tone=.3)]), P("Whistle", "fx", [S("tube", tune=2200, decay=.35, attack=.01, chr=.3, spread=.0, noise=.05, noiseMode=HIGH, pitch=1, pitchTime=.05)]),
+    P("Cuica Hi", "perc", [S("tube", tune=600, decay=.25, attack=.02, chr=.6, spread=.1, pitch=7, pitchTime=.12)]), P("Cuica Lo", "perc", [S("tube", tune=330, decay=.3, attack=.03, chr=.6, spread=.1, pitch=5, pitchTime=.15)]),
+    P("Tambourine", "hat", tambourine()), P("Shaker", "hat", shaker(.08)), P("Woodblock", "perc", woodblock(950)), P("Triangle", "perc", triangle(2.5)), P("Chimes", "perc", [S("bar", tune=2600, decay=2, chr=.97, spread=.1, pitch=0, snap=.1, noise=.2, noiseMode=HIGH, tone=.95, noiseDecay=1, attack=.05, vary=1)], reverb=.3)])
+
+percKit("Afro", CHILL, [
+    P("Djembe Bass", "kick", [S("membrane", tune=85, decay=.5, pitch=4, chr=.25, spread=.05, snap=.4, tone=.35)]), P("Djembe Tone", "perc", [S("membrane", tune=300, decay=.3, pitch=2, chr=.35, spread=.3, snap=.55, tone=.55)]),
+    P("Djembe Slap", "perc", [S("membrane", tune=360, decay=.12, chr=.5, spread=.55, snap=.95, tone=.85, noise=.5, noiseMode=BAND, noiseDecay=.04)]), P("Dundun", "kick", [S("membrane", tune=68, decay=.7, pitch=3, chr=.2, spread=.2, snap=.55, tone=.4)]),
+    P("Sangban", "tom", [S("membrane", tune=96, decay=.55, pitch=3, chr=.25, spread=.2, snap=.55, tone=.45)]), P("Kenkeni", "tom", [S("membrane", tune=135, decay=.45, pitch=3, chr=.25, spread=.2, snap=.6, tone=.5)]),
+    P("Dundun Bell", "perc", [S("pair", tune=820, spread=.37, decay=.3, chr=.1, tone=.6, pitch=0, snap=.5)]), P("Talking Drum", "perc", [S("membrane", tune=180, decay=.45, pitch=7, pitchTime=.22, chr=.3, spread=.25, snap=.5)]),
+    P("Talking Drum Hi", "perc", [S("membrane", tune=260, decay=.35, pitch=9, pitchTime=.2, chr=.3, spread=.25, snap=.5)]), P("Shekere", "hat", shaker(.1, .82, attack=.015)), P("Udu", "perc", [S(tune=150, decay=.35, pitch=5, pitchTime=.1, snap=.1, chr=0, noise=.15, noiseMode=LOW, tone=.25, noiseDecay=.06)]),
+    P("Udu Hi", "perc", [S(tune=260, decay=.25, pitch=6, pitchTime=.08, snap=.1, chr=0)]), P("Balafon Lo", "perc", [S("bar", tune=392, decay=.45, chr=.4, spread=.25, pitch=0, snap=.6, tone=.55, noise=.15, noiseMode=BAND, noiseDecay=.15, noiseRes=.6)]),
+    P("Balafon Hi", "perc", [S("bar", tune=587, decay=.4, chr=.4, spread=.25, pitch=0, snap=.6, tone=.55, noise=.15, noiseMode=BAND, noiseDecay=.15, noiseRes=.6)]), P("Kalimba", "perc", [S("bar", tune=659, decay=1, chr=.75, spread=.18, pitch=0, snap=.3, tone=.5)]),
+    P("Log Drum", "kick", [S(tune=73, decay=.6, pitch=5, pitchTime=.04, snap=.35, drive=.35, chr=.1)]), P("Agogo Hi", "perc", agogo(980)), P("Agogo Lo", "perc", agogo(740)), P("Clap", "clap", clap(.5, .3)),
+    P("Woodblock", "perc", woodblock(820)), P("Rattle", "hat", shaker(.15, .8, attack=.03)), P("Conga", "perc", conga(270)), P("Log Drum Hi", "perc", [S(tune=110, decay=.4, pitch=5, pitchTime=.04, snap=.35, drive=.35, chr=.1)]),
+    P("Ankle Bells", "hat", [S("metal", tune=1400, decay=.2, pitch=0, tone=.95, chr=.7, spread=.95, snap=.2, noise=.4, noiseMode=HIGH, noiseDecay=.15, vary=.7)])])
+
+percKit("Middle Eastern", CHILL, [
+    P("Darbuka Doum", "kick", [S("membrane", tune=105, decay=.4, pitch=2, chr=.45, spread=.05, snap=.45, tone=.4)]), P("Darbuka Tek", "perc", [S("membrane", tune=620, decay=.09, chr=.55, spread=.85, snap=.95, tone=.85, noise=.25, noiseMode=HIGH, noiseDecay=.03)]),
+    P("Darbuka Ka", "perc", [S("membrane", tune=560, decay=.07, chr=.5, spread=.8, snap=.8, tone=.7, noise=.2, noiseMode=HIGH, noiseDecay=.03)]), P("Darbuka Slap", "perc", [S("membrane", tune=420, decay=.08, chr=.5, spread=.5, snap=1, tone=.85, noise=.6, noiseMode=BAND, noiseDecay=.05)]),
+    P("Riq Jingles", "hat", tambourine(.3)), P("Riq Doum", "perc", [S("membrane", tune=150, decay=.2, chr=.3, spread=.15, snap=.4)] + tambourine(.15, level=.4)), P("Riq Tek", "perc", [S("membrane", tune=500, decay=.06, chr=.4, spread=.8, snap=.9, tone=.8)] + tambourine(.2, level=.6)),
+    P("Daf", "kick", [S("membrane", tune=80, decay=.5, chr=.25, spread=.1, snap=.35, tone=.35, noise=.3, noiseMode=LOW, noiseDecay=.2)]), P("Bendir", "tom", [S("membrane", tune=95, decay=.5, chr=.25, spread=.15, snap=.4, tone=.4, noise=.7, noiseMode=BAND, noiseDecay=.35)]),
+    P("Davul Boom", "kick", [S("membrane", tune=60, decay=.8, pitch=3, chr=.2, spread=.1, snap=.6, tone=.35)]), P("Davul Stick", "perc", [S("membrane", tune=230, decay=.1, chr=.4, spread=.7, snap=.95, tone=.75)]),
+    P("Zills", "cym", [S("bell", tune=2600, decay=2.2, chr=1, spread=.2, pitch=0, snap=.5, tone=.9)]), P("Naqqara Hi", "perc", [S("membrane", tune=330, decay=.25, chr=.7, spread=.3, snap=.75, tone=.6)]),
+    P("Naqqara Lo", "perc", [S("membrane", tune=200, decay=.3, chr=.7, spread=.3, snap=.75, tone=.6)]), P("Finger Snap", "clap", snap()), P("Hand Clap", "clap", clap(.5, .3)),
+    P("Tabl Baladi", "tom", [S("membrane", tune=75, decay=.6, pitch=2, chr=.2, spread=.2, snap=.55, tone=.4)]), P("Tar Frame", "tom", [S("membrane", tune=120, decay=.35, chr=.3, spread=.2, snap=.4, tone=.5)]),
+    P("Sagat Muted", "hat", [S("bell", tune=2800, decay=.15, chr=1, spread=.2, pitch=0, snap=.6, tone=.85)]), P("Bell Tree", "perc", [S("bar", tune=2900, decay=1.5, chr=.97, spread=.1, pitch=0, snap=.1, attack=.08, noise=.2, noiseMode=HIGH, tone=.95, noiseDecay=.8, vary=1)], reverb=.3),
+    P("Shaker", "hat", shaker(.08)), P("Darbuka Roll", "perc", [S("membrane", tune=600, decay=.05, chr=.5, spread=.85, snap=.8, tone=.8)]), P("Doum Deep", "kick", [S("membrane", tune=90, decay=.6, pitch=3, chr=.4, spread=.05, snap=.4, tone=.35)])])
+
+percKit("Indian", CHILL, [
+    P("Tabla Na", "perc", [S("membrane", tune=520, decay=.5, chr=.75, spread=.12, snap=.75, tone=.7, pitch=0)]), P("Tabla Tin", "perc", [S("membrane", tune=520, decay=.9, chr=.8, spread=.04, snap=.45, tone=.55, pitch=0)]),
+    P("Tabla Te", "perc", [S("membrane", tune=560, decay=.05, chr=.5, spread=.7, snap=.9, tone=.7, pitch=0)]), P("Tabla Tun", "perc", [S("membrane", tune=520, decay=.7, chr=.8, spread=.02, snap=.25, tone=.4, pitch=0)]),
+    P("Bayan Ge", "kick", [S("membrane", tune=85, decay=.7, pitch=5, pitchTime=.25, chr=.4, spread=.1, snap=.35, tone=.35)]), P("Bayan Ge Bend", "kick", [S("membrane", tune=80, decay=.9, pitch=9, pitchTime=.45, chr=.4, spread=.1, snap=.35, tone=.35)]),
+    P("Bayan Ke", "perc", [S("membrane", tune=150, decay=.06, chr=.3, spread=.5, snap=.8, tone=.45)]), P("Dholak Lo", "kick", [S("membrane", tune=95, decay=.45, pitch=3, chr=.35, spread=.1, snap=.5, tone=.4)]),
+    P("Dholak Hi", "perc", [S("membrane", tune=420, decay=.2, chr=.55, spread=.35, snap=.8, tone=.65)]), P("Mridangam Tha", "perc", [S("membrane", tune=140, decay=.15, chr=.4, spread=.4, snap=.75, tone=.45)]),
+    P("Mridangam Dhi", "perc", [S("membrane", tune=480, decay=.6, chr=.85, spread=.1, snap=.55, tone=.6)]), P("Mridangam Num", "perc", [S("membrane", tune=460, decay=.35, chr=.85, spread=.35, snap=.7, tone=.65)]),
+    P("Ghatam", "perc", [S("tube", tune=190, decay=.12, chr=.1, spread=0, attack=0, noise=.4, noiseMode=LOW, tone=.4, noiseDecay=.05, snap=.6)]), P("Ghatam Hi", "perc", [S("bar", tune=700, decay=.07, chr=.25, spread=.3, snap=.85, tone=.65)]),
+    P("Kanjira", "perc", [S("membrane", tune=280, decay=.25, pitch=4, pitchTime=.1, chr=.35, spread=.3, snap=.6, tone=.6)] + tambourine(.18, level=.5)), P("Manjira", "cym", [S("bell", tune=2100, decay=2.5, chr=1, spread=.25, pitch=0, snap=.4, tone=.9)]),
+    P("Manjira Muted", "hat", [S("bell", tune=2100, decay=.12, chr=1, spread=.25, pitch=0, snap=.6, tone=.85)]), P("Ghungroo", "hat", [S("metal", tune=1600, decay=.25, pitch=0, tone=.95, chr=.7, spread=.95, snap=.15, noise=.4, noiseMode=HIGH, noiseDecay=.2, attack=.01, vary=.8)]),
+    P("Chimta", "perc", [S("metal", tune=900, decay=.3, pitch=0, tone=.9, chr=.6, spread=.8, snap=.5, noise=.3, noiseMode=HIGH, noiseDecay=.2)]), P("Dhol Dagga", "kick", [S("membrane", tune=70, decay=.6, pitch=4, chr=.3, spread=.15, snap=.65, tone=.4)]),
+    P("Dhol Tilli", "perc", [S("membrane", tune=380, decay=.08, chr=.5, spread=.7, snap=.95, tone=.8)]), P("Khol", "tom", [S("membrane", tune=120, decay=.4, pitch=4, chr=.5, spread=.1, snap=.45)]),
+    P("Shaker", "hat", shaker(.08, .8)), P("Bell", "perc", [S("bell", tune=1100, decay=3, chr=.95, spread=.2, pitch=0, snap=.35)], reverb=.3)])
+
+percKit("Orchestral", dict(revSize=.85, revDecay=2.6, revTone=.5, comp=.05, glue=.1), [
+    P("Bass Drum", "kick", [S("membrane", tune=48, decay=2.2, pitch=1, pitchTime=.08, chr=.2, spread=.25, snap=.25, tone=.25, noise=.2, noiseMode=LOW, noiseDecay=.6)], reverb=.35),
+    P("Bass Drum Soft", "kick", [S("membrane", tune=48, decay=2, pitch=1, chr=.2, spread=.25, snap=.05, tone=.15)], reverb=.35), P("Timpani Lo", "tom", [S("membrane", tune=87, decay=2.5, pitch=.5, pitchTime=.08, chr=.55, spread=.22, snap=.35, tone=.4)], reverb=.3),
+    P("Timpani Hi", "tom", [S("membrane", tune=131, decay=2.2, pitch=.5, pitchTime=.08, chr=.55, spread=.22, snap=.35, tone=.4)], reverb=.3), P("Snare Drum", "snare", snareAcoustic(220, .18, .3, chr=.45), reverb=.3),
+    P("Snare Roll", "snare", snareAcoustic(220, .1, .12, snap=.3), reverb=.3), P("Clash Cymbals", "cym", cymbal(3.5, 300, snap=.5), reverb=.3), P("Suspended Cymbal", "cym", cymbal(4.5, 330, attack=.6, snap=0), reverb=.3),
+    P("Tam-tam", "cym", [S("plate", tune=55, decay=7, pitch=0, chr=.97, spread=.35, snap=.25, tone=.5, attack=.03)], reverb=.3), P("Gong", "cym", [S("plate", tune=82, decay=6, pitch=1, pitchTime=.4, chr=.96, spread=.2, snap=.4, tone=.55)], reverb=.3),
+    P("Triangle", "perc", triangle(3.5), reverb=.3), P("Glockenspiel", "perc", [S("bar", tune=1568, decay=1.8, chr=.95, spread=.22, pitch=0, snap=.45, tone=.8)], reverb=.3),
+    P("Tubular Bell", "perc", [S("bell", tune=392, decay=5, chr=.97, spread=.3, pitch=0, snap=.4, tone=.7)], reverb=.3), P("Xylophone", "perc", [S("bar", tune=1047, decay=.5, chr=.55, spread=.25, pitch=0, snap=.7, tone=.75)], reverb=.3),
+    P("Marimba", "perc", [S("bar", tune=262, decay=.9, chr=.35, spread=.25, pitch=0, snap=.3, tone=.45, noise=.1, noiseMode=BAND, noiseRes=.8, noiseDecay=.4)], reverb=.3), P("Woodblock", "perc", woodblock(880), reverb=.3),
+    P("Castanets", "perc", [S("bar", tune=1900, decay=.04, chr=.3, spread=.4, pitch=0, snap=.95, tone=.7, noise=.3, noiseMode=HIGH, noiseDecay=.02)], reverb=.2), P("Tambourine", "hat", tambourine(.35), reverb=.2),
+    P("Sleigh Bells", "hat", [S("metal", tune=1500, decay=.35, pitch=0, tone=.95, chr=.8, spread=1, snap=.2, noise=.5, noiseMode=HIGH, noiseDecay=.3, attack=.02, vary=1)], reverb=.3), P("Anvil", "perc", [S("plate", tune=1100, decay=1.2, chr=.9, spread=.4, pitch=0, snap=1, tone=.85)], reverb=.2),
+    P("Whip", "clap", [S(body=0, snap=1, noise=1, noiseMode=HIGH, tone=.85, noiseDecay=.04)], reverb=.4), P("Ratchet", "hat", [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.65, noiseRes=.6, noiseDecay=.3, attack=.02, vary=1)], reverb=.2),
+    P("Crotale", "perc", [S("bell", tune=2093, decay=4, chr=1, spread=.15, pitch=0, snap=.4, tone=.85)], reverb=.3), P("Concert Tom", "tom", tom(140, .6), reverb=.3)])
+
+percKit("Foley", dict(revSize=.3, revDecay=.7, comp=.2, glue=.2), [
+    P("Footstep", "kick", [S("membrane", tune=70, decay=.08, chr=.1, spread=.4, snap=.5, tone=.3, noise=.6, noiseMode=LOW, noiseDecay=.06, vary=.8)]), P("Door Knock", "perc", [S("plate", tune=140, decay=.1, chr=.15, spread=.3, snap=.75, tone=.45, pitch=0, vary=.5)]),
+    P("Table Thump", "kick", [S("plate", tune=90, decay=.12, chr=.1, spread=.2, snap=.4, tone=.3, pitch=1, noise=.3, noiseMode=LOW, noiseDecay=.05)]), P("Glass Clink", "perc", [S("bell", tune=2400, decay=.7, chr=1, spread=.35, pitch=0, snap=.7, tone=.9, vary=.6)]),
+    P("Bottle Tap", "perc", [S("tube", tune=520, decay=.3, chr=.85, spread=0, snap=.6, tone=.6, pitch=0)]), P("Bottle Blow", "fx", [S("tube", tune=220, decay=.5, attack=.08, chr=.2, spread=0, pitch=0, snap=0)]),
+    P("Keys Jingle", "hat", [S("metal", tune=1800, decay=.3, pitch=0, tone=.95, chr=.8, spread=1, snap=.3, noise=.3, noiseMode=HIGH, noiseDecay=.25, vary=1)]), P("Paper Rustle", "hat", [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.75, noiseRes=.1, noiseDecay=.15, attack=.03, vary=1)]),
+    P("Finger Snap", "clap", snap()), P("Hand Clap", "clap", clap(.52, .22)), P("Pot Lid", "cym", [S("plate", tune=380, decay=1.2, chr=.85, spread=.4, pitch=0, snap=.8, tone=.75)]), P("Pan Hit", "perc", [S("bell", tune=650, decay=.8, chr=.75, spread=.4, pitch=0, snap=.85, tone=.65)]),
+    P("Stick Click", "perc", stick()), P("Book Drop", "kick", [S("plate", tune=60, decay=.1, chr=.05, spread=.5, snap=.9, tone=.4, noise=.7, noiseMode=LOW, noiseDecay=.08)]), P("Coin Drop", "perc", [S("bell", tune=3100, decay=.5, chr=1, spread=.4, pitch=0, snap=.6, tone=.9, vary=1)]),
+    P("Match Strike", "fx", [S(body=0, snap=.4, noise=1, noiseMode=HIGH, tone=.7, noiseRes=.2, noiseDecay=.25, attack=.04, vary=.8)]), P("Water Drop", "perc", [S(tune=1100, decay=.08, pitch=0, snap=0, chr=0, attack=.001)]),
+    P("Chair Creak", "fx", [S("string", tune=180, decay=.4, chr=.2, spread=.05, pitch=2, pitchTime=.2, snap=.1, attack=.05)]), P("Box Hit", "kick", [S("plate", tune=110, decay=.18, chr=.15, spread=.25, pitch=1, snap=.6, tone=.35)]),
+    P("Zipper", "hat", [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.8, noiseRes=.65, noiseDecay=.2, attack=.1, vary=1)]), P("Spoon Tap", "perc", [S("bar", tune=1500, decay=.5, chr=.95, spread=.3, pitch=0, snap=.8, tone=.8)]),
+    P("Rubber Band", "perc", [S("string", tune=110, decay=.5, chr=.1, spread=.15, pitch=5, pitchTime=.08, snap=.2)]), P("Body Slap", "clap", [S("membrane", tune=180, decay=.06, chr=.2, spread=.5, snap=.7, noise=.6, noiseMode=BAND, tone=.5, noiseDecay=.04)]),
+    P("Window Tap", "perc", [S("plate", tune=900, decay=.2, chr=.6, spread=.3, pitch=0, snap=.6, tone=.75)])])
+
+percKit("Metal and Bells", dict(revSize=.7, revDecay=2.4, revTone=.6, comp=.1, glue=.15), [
+    P("Anvil", "perc", [S("plate", tune=1050, decay=1.2, chr=.92, spread=.4, pitch=0, snap=1, tone=.85)]), P("Church Bell", "perc", [S("bell", tune=196, decay=7, chr=.98, spread=.3, pitch=0, snap=.6, tone=.7)], reverb=.3),
+    P("Hand Bell", "perc", [S("bell", tune=880, decay=3, chr=.97, spread=.25, pitch=0, snap=.5, tone=.75)]), P("Cowbell", "perc", cowbell(560)), P("Cowbell Hi", "perc", cowbell(800)), P("Agogo Hi", "perc", agogo(1000)), P("Agogo Lo", "perc", agogo(740)),
+    P("Gong", "cym", [S("plate", tune=70, decay=7, pitch=1, pitchTime=.5, chr=.97, spread=.2, snap=.4, tone=.5)], reverb=.3), P("Singing Bowl", "perc", [S("bell", tune=262, decay=8, chr=1, spread=.12, pitch=0, snap=0, tone=.3, attack=.04)], reverb=.3),
+    P("Pipe Hit", "perc", [S("bar", tune=330, decay=1.6, chr=.9, spread=.35, pitch=0, snap=.85, tone=.7)]), P("Steel Pan", "perc", [S("fm", tune=523, decay=1.3, chr=.18, spread=.25, pitch=0, snap=.35, attack=.002)]),
+    P("Triangle", "perc", triangle(3)), P("Triangle Muted", "hat", triangle(.12)), P("Wind Chimes", "perc", [S("bar", tune=2400, decay=2.5, chr=.98, spread=.1, pitch=0, snap=.15, noise=.2, noiseMode=HIGH, tone=.95, noiseDecay=1.2, attack=.1, vary=1)], reverb=.3),
+    P("Spring Hit", "fx", [S("string", tune=90, decay=1.4, chr=.9, spread=.05, pitch=12, pitchTime=.15, snap=.6, tone=.8)], reverb=.3), P("Brake Drum", "perc", [S("plate", tune=760, decay=.6, chr=.85, spread=.35, pitch=0, snap=.95, tone=.8)]),
+    P("Sheet Metal", "cym", [S("plate", tune=160, decay=2.5, chr=.95, spread=.45, pitch=.5, pitchTime=.3, snap=.6, tone=.6, noise=.3, noiseMode=HIGH, noiseDecay=.8)]), P("Glockenspiel", "perc", [S("bar", tune=1760, decay=1.6, chr=.95, spread=.22, pitch=0, snap=.45, tone=.8)]),
+    P("Crotale", "perc", [S("bell", tune=2349, decay=4, chr=1, spread=.15, pitch=0, snap=.4, tone=.85)]), P("Tubular Bell", "perc", [S("bell", tune=330, decay=5, chr=.97, spread=.3, pitch=0, snap=.4, tone=.7)]),
+    P("Sleigh Bells", "hat", [S("metal", tune=1500, decay=.35, pitch=0, tone=.95, chr=.8, spread=1, snap=.2, noise=.5, noiseMode=HIGH, noiseDecay=.3, attack=.02, vary=1)]), P("Bell Tree", "perc", [S("bar", tune=3000, decay=1.5, chr=.97, spread=.1, pitch=0, snap=.1, attack=.15, noise=.2, noiseMode=HIGH, tone=.95, noiseDecay=.8, vary=1)]),
+    P("Ride Bell", "cym", rideBell()), P("Chain Rattle", "hat", [S("metal", tune=1100, decay=.25, pitch=0, tone=.85, chr=.9, spread=1, snap=.4, noise=.5, noiseMode=HIGH, noiseDecay=.2, attack=.01, vary=1)])])
+
+percKit("Synthetic", dict(revSize=.55, revDecay=1.5, dlyTime=3, dlyFeed=.45, comp=.25, glue=.25, tape=.15), [
+    P("Zap Lo", "fx", zap(120)), P("Zap Mid", "fx", zap(300)), P("Zap Hi", "fx", zap(800, decay=.15)), P("Laser", "fx", zap(1500, decay=.3, pitch=36, pitchTime=.1), delay=.35),
+    P("Blip", "perc", blip(1200)), P("Blip Lo", "perc", blip(440)), P("FM Bell", "perc", [S("fm", tune=880, decay=1.5, chr=.35, spread=.62, pitch=0, snap=.2)], reverb=.3), P("FM Tom", "tom", [S("fm", tune=120, decay=.4, chr=.4, spread=.25, pitch=18, pitchTime=.06, snap=.3)]),
+    P("Ring Metal", "perc", [S("metal", tune=500, decay=.4, pitch=0, tone=.5, chr=.95, spread=.2, snap=.3)]), P("Square Perc", "perc", [S("pair", tune=400, spread=.33, decay=.18, chr=0, tone=.6, pitch=4, snap=.3)]),
+    P("Sub Drop", "kick", subDrop(40)), P("Boom", "kick", kick808(42, 2, pitch=30, pitchTime=.08, drive=.4)), P("Noise Riser", "fx", noiseSweep(2, 1.9)), P("Noise Burst", "clap", [S(body=0, snap=.5, noise=1, noiseMode=BAND, tone=.6, noiseRes=.5, noiseDecay=.12)]),
+    P("Click", "hat", [S(body=0, snap=1, tone=.9, noise=0)]), P("Glitch", "perc", [S("fm", tune=1900, decay=.06, chr=.9, spread=.9, pitch=12, pitchTime=.01, snap=.4)], grit=1, gritAmt=.6),
+    P("Pluck Perc", "perc", [S("string", tune=440, decay=.3, chr=.5, spread=.3, pitch=0, snap=.4)], delay=.3), P("Resonant Ping", "perc", [S("tube", tune=900, decay=.3, chr=.9, spread=.1, attack=0, snap=.5, pitch=0)]),
+    P("Bit Crush Snare", "snare", snare909(200), grit=1, gritAmt=.7), P("Fold Kick", "kick", kick909(55, .4), grit=2, gritAmt=.5), P("Hat Synth", "hat", [S("fm", tune=6000, decay=.05, chr=1, spread=.85, pitch=0, snap=.3, noise=.3, noiseMode=HIGH, noiseDecay=.04)], choke=HATS),
+    P("Open Hat Synth", "ohat", [S("fm", tune=6000, decay=.35, chr=1, spread=.85, pitch=0, snap=.3, noise=.3, noiseMode=HIGH, noiseDecay=.3)], choke=HATS), P("Wobble Hit", "fx", [S("fm", tune=70, decay=.8, chr=.8, spread=.03, pitch=12, pitchTime=.2, snap=.2, drive=.5)]),
+    P("Downlifter", "fx", [S(tune=900, decay=2, pitch=40, pitchTime=.7, snap=0, chr=.3)], reverb=.4)])
+
+# ---------------------------------------------------------------- writing
+ROLE_TARGET = {"kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -17, "ohat": -16, "cym": -16, "perc": -12, "fx": -13}
+
+def num(v):
+    s = ("%.4f" % v).rstrip("0").rstrip(".")
+    return s if s not in ("-0", "") else "0"
+
+def encode(fields, defaults, values):
+    out = []
+    for i, f in enumerate(fields):
+        if f in values and (defaults[i] is None or abs(values[f] - defaults[i]) > 1e-6): out.append("%d=%s" % (i, num(values[f])))
+    unknown = set(values) - set(fields)
+    assert not unknown, unknown
+    return " ".join(out)
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    levels = {}
+    lf = os.path.join(here, "levels.txt")
+    if os.path.exists(lf):
+        for line in open(lf):
+            m = re.match(r"(\d+) (\d+) (-?[\d.]+) (-?[\d.]+)", line)
+            if m: levels[(int(m[1]), int(m[2]))] = (float(m[3]), float(m[4]))
+    rows = []
+    for k, (name, kind, master, pads) in enumerate(KITS):
+        assert len(pads) <= 32, name
+        mvals = dict(zip(MASTER, MASTER_DEF)); mvals.update(master)
+        enc = []
+        for i, pad in enumerate(pads):
+            if not pad: enc.append('""'); continue
+            pname, role, layers, fx = pad
+            fx = dict(fx)
+            measured = levels.get((k, i))
+            if measured is not None: # the role's loudness, but never peaking above -1 dBFS
+                loud, peak = measured
+                fx["level"] = round(max(-30, min(12, min(ROLE_TARGET[role] - loud, -1 - peak) + fx.get("level", 0))), 1)
+            s = pname + "|" + role + "|f " + encode(FX, FX_DEF, fx)
+            for l in layers: s += "|s " + encode(SOUND, SOUND_DEF, l)
+            enc.append('"%s"' % s)
+        rows.append('    {"%s", %d, "%s", {\n        %s}},' % (name, kind, encode(MASTER, MASTER_DEF, mvals), ",\n        ".join(enc)))
+    out = ["// Written by niilbongo/tools/kits.py. Do not edit: change the script and run it again.", "#pragma once", "", "namespace nb {",
+           "struct FactoryKit { const char* name; int kind; const char* master; const char* pads[32]; };",
+           "// Each pad: name|role|f <pad fields>|s <layer fields>|s ... Fields are index=value, defaults left out.",
+           "inline const FactoryKit kFactoryKits[] = {"] + rows + ["};", "constexpr int kNumFactoryKits = %d;" % len(KITS), "} // namespace nb", ""]
+    open(os.path.join(here, "..", "engine", "FactoryKits.h"), "w").write("\n".join(out))
+    print("%d kits, %d pads" % (len(KITS), sum(1 for _, _, _, p in KITS for x in p if x)))
+
+main()

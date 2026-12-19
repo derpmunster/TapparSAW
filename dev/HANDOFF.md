@@ -90,6 +90,7 @@ Asked by the owner after 1.5.1: a keyboard to play with the mouse in every versi
 - Tests: AppSmoke (key click, the button, tempo drag and typing), FakeHost (keys, sliding, lit keys, mod wheel, pitch wheel, partial drawing with the keyboard), Vst3Host (a key and the view size), MacPanelTest, EngineTest (the mod wheel, a 1.5 state keeps vibrato).
 
 ## NiilBongo (drum and percussion synth, in `niilbongo/`)
+- **1.0.0 released 2026-12-19 from 886d68e**: zip /mnt/project-files/niilbongo/NiilBongo-1.0-Windows.zip (cross-compiled here, same files the local checks ran on; GitHub run 50433518759 green on Windows and Mac, its NiilBongo-macOS artifact is the Mac download). Not merged to main.
 The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`. It reuses `ui/Platform*`, `ui/MacGdi.h` and `engine/Effects.h` (the reverb) of TapparSAW; everything else is its own, namespace `nb`.
 - Build and test here: `bash niilbongo/dev-build.sh fl vst app` (into /tmp/b), `bash niilbongo/dev-test.sh "0 1 2" all` (FL stand-in host per look, engine test natively and under Wine, VST3 host and Steinberg validator, app smoke test, Mac window under GNUstep).
 - Kits come from `niilbongo/tools/kits.py` (writes `engine/FactoryKits.h`; levels from `tools/levels.txt`, measured by `tools/level.cpp`), grooves from `tools/grooves.py` (writes `engine/Grooves.h` and the .mid files). Demo: `tools/demo.py`.

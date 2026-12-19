@@ -302,11 +302,11 @@ def demos():
     def engine(s, t):  # held chords, the preset's own sequence runs
         for i, (root, kind) in enumerate(AM): [s.note(t, i * 4, 3.95, x, .8) for x in ch(root, kind)]
         [s.note(t, 16, .25, x, .9) for x in ch(57, 'm')]
-    def talk(s, t):  # a riff that speaks: Morph tone jumps with every note
-        riff = [(50, 0, .4), (50, .75, .2), (53, 1, .4), (55, 1.5, .9), (57, 2.75, .2), (55, 3, .4), (53, 3.5, .4), (50, 4, .4), (48, 4.75, .2), (50, 5, .9), (57, 6, .4), (60, 6.5, .4), (62, 7, .9)]; tones = [-6, 4, -2, 8, 0, 6, -8, 3]
+    def talk(s, t):  # a riff that speaks: legato, the cutoff is the mouth (the 1.8 Talk Box has no Morph)
+        riff = [(50, 0, .5), (50, .75, .25), (53, 1, .5), (55, 1.5, 1.2), (57, 2.75, .25), (55, 3, .5), (53, 3.5, .5), (50, 4, .7), (48, 4.75, .25), (50, 5, 1), (57, 6, .5), (60, 6.5, .5), (62, 7, 1)]
         for rep in range(2):
-            for i, (key, b, l) in enumerate(riff): s.note(t, rep * 8 + b, l, key, .9); s.ramp(t, rep * 8 + b - .03, rep * 8 + b + l, 'MShift', tones[i % 8], tones[(i + 3) % 8], 2)
-        s.note(t, 16, 2, 50, 1); s.ramp(t, 16, 18, 'MShift', -8, 8)
+            for key, b, l in riff: s.note(t, rep * 8 + b, l, key, .9)
+        s.note(t, 16, 2, 50, 1)
     def hero(s, t): tune(s, t, VERSE[:14], -5, 0, .88, .94, (0, 8)); s.note(t, 16, 2.5, 64, .9)
     def lift(s, t): s.note(t, 0, 7.6, 60, .8)
     def festival(s, t):  # the last word: the big stack, then one chord that closes slowly
@@ -345,7 +345,7 @@ def demos():
     seg('Tenor Breath', 92, 12, 2, tenor, 'lead', 62, 'wave')
     seg('Afro Marimba', 112, 12, 2, marimba, 'arp', 64, 'open')
     seg('Trance Engine', 138, 16, 2, engine, 'arp', 57, 'open')
-    # Talk Box was here; the owner found the sound horrible (2026-12-19). It stays out until the preset is reworked for the next version.
+    seg('Talk Box', 104, 16, 1, talk, 'lead', 55, 'wave')  # back with the 1.8.1 sound, which the owner called great
     seg('Square Hero', 120, 16, 2, hero, 'lead', 71, 'open')
     seg('White Lift', 128, 8, 0, lift, 'fx', 60, 'none')
     seg('Festival Stack', 128, 16, 6, festival, 'chord', 57, 'open')

@@ -2,7 +2,7 @@
 
 A free super saw synth plugin: a native FL Studio plugin and a VST3, for Windows and macOS. The owner (GitHub `derpmunster`, timezone Europe/Helsinki) uses FL Studio 2026.2 on Windows with the native FL version.
 
-**Version 1.6.0 is done (the keyboard under the window, pitch and mod wheels, the app's tempo box). Read `dev/HANDOFF.md` first**: it has how to build and test here, what 1.4 to 1.6 changed, and what is open.
+**Version 1.7.0 is done (1.6's keyboard under the window, pitch and mod wheels and the app's tempo box, plus preset arrows that follow the quick menu). Read `dev/HANDOFF.md` first**: it has how to build and test here, what 1.4 to 1.7 changed, and what is open.
 
 ## Where things are
 - `engine/` the synth, C++17, no plugin types. `fl/` and `vst3/` are thin wrappers (FL SDK, Steinberg VST3 SDK, no JUCE); `app/` is the standalone Windows app. `ui/` is one window drawn in GDI+ calls: real GDI+ on Windows, an AppKit shim (`ui/MacGdi.h`) on the Mac.

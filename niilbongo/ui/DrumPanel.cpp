@@ -226,7 +226,7 @@ private:
         for (int l = 0; l < kLayers; ++l) btn[BLayer + l] = {kPageX + 12 + l * 44, kPageY + 42, 40, 28};
         btn[BLayerOn] = {kPageX + 12 + 4 * 44 + 6, kPageY + 42, 70, 28};
         btn[BMute] = {kPageX + 12, kPageY + 42, 70, 28}; btn[BSolo] = {kPageX + 88, kPageY + 42, 70, 28};
-        btn[BUndo] = {W - 62.f - 76, 14, 34, 34}; btn[BRedo] = {W - 62.f - 38, 14, 34, 34}; meterBox = {700, 14, W - 62.f - 712 - 80, 34}; // 1.0.3: Undo and Redo beside the menu hintBox = {kPadX, 636, 456, 56}; waveBox = {kPageX, 636, kPageW, 56};
+        btn[BUndo] = {W - 62.f - 76, 14, 34, 34}; btn[BRedo] = {W - 62.f - 38, 14, 34, 34}; meterBox = {700, 14, W - 62.f - 712 - 80, 34}; /* 1.0.3: Undo and Redo beside the menu */ hintBox = {kPadX, 636, 456, 56}; waveBox = {kPageX, 636, kPageW, 56};
         btn[BGPlay] = {kPadX, kGrooveY, 44, 36}; btn[BGPrev] = {kPadX + 50, kGrooveY, 28, 36}; btn[BGroove] = {kPadX + 82, kGrooveY, 246, 36}; btn[BGNext] = {kPadX + 332, kGrooveY, 28, 36}; btn[BGSong] = {kPadX + 366, kGrooveY, 90, 36};
         grooveBox = {kPageX, kGrooveY, host.insideFL() ? kPageW - 120 : kPageW, 36}; btn[BGRoll] = {kPageX + kPageW - 114, kGrooveY, 114, 36}; // FL: the groove straight into the piano roll
         auto grid = [&](Target of, float y0, float pitch, std::initializer_list<std::pair<int, const wchar_t*>> items) { // seven to a row; -1 leaves a gap

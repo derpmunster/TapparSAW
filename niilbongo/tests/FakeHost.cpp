@@ -131,6 +131,7 @@ int main(int argc, char** argv) {
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
     HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 708, 0, 0, 0, 0);
     plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); RECT c; GetClientRect(e, &c); check(c.right == 1040 && c.bottom == 708, "at its own size"); shot(e, dir, "quick");
+    { pump(300); HDC dc = GetDC(e); const COLORREF wave = GetPixel(dc, 900, 664), wall = GetPixel(dc, 484, 664), head = GetPixel(dc, 8, 8), logo = GetPixel(dc, 60, 33); ReleaseDC(e, dc); check(wave != wall && head != logo && head != wall, "the hint line and the hit picture are in their places under the pages"); }
     // 1.0.2: AGGRO turns red at full and light blue at mellow (a picture each for the eye)
     dragTo(e, {{756, 496}, {756, 100}}); pump(80); shot(e, dir, "aggro_max"); check(getp(kAggroParam) > 60000, "AGGRO drags to full"); dragTo(e, {{756, 496}, {756, 900}}); pump(80); shot(e, dir, "aggro_mellow"); { auto dot = [&] { pump(200); HDC dc = GetDC(e); const COLORREF c = GetPixel(dc, 756, 524); ReleaseDC(e, dc); return c; }; const COLORREF blue = dot(); plug->ProcessParam(kAggroParam, 32768, REC_UpdateValue); check(dot() != blue, "a knob FL moves is drawn again"); }
     { size_t at = out.size(); const POINT p = padAt(2); click(e, p.x, p.y); play(60); check(sumOf(at) > 20, "clicking a pad plays it"); pump(80); shot(e, dir, "hit"); play(300); }

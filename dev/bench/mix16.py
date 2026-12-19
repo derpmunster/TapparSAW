@@ -16,7 +16,9 @@ def look(x, n):
 if sys.argv[1] == '--stems':
     d = sys.argv[2]; lines = open(d + '/tracks.txt').read().split('\n'); bpm = float(lines[0]); seg = int(48000 * 60 / bpm * 32); rows = []
     for l in lines[1:]:
-        i, name = l.split(' ', 1); x = np.fromfile('%s/%s.f32' % (d, i), dtype=np.float32).reshape(-1, 2); n = len(x) // seg
+        i, name = l.split(' ', 1)
+        if not os.path.exists('%s/%s.f32' % (d, i)): continue
+        x = np.fromfile('%s/%s.f32' % (d, i), dtype=np.float32).reshape(-1, 2); n = len(x) // seg
         rows.append((name, [db(np.sqrt((x[k * seg:(k + 1) * seg] ** 2).mean())) for k in range(n)]))
     print('%-22s' % 'per 8 bars' + ''.join('%5d' % (k * 8) for k in range(len(rows[0][1]))))
     for name, v in rows: print('%-22s' % name[:22] + ''.join('%5.0f' % a if a > -90 else '    .' for a in v))

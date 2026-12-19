@@ -521,6 +521,22 @@ private:
     // The preset menu: the built-in categories, each with your own sounds of that category at the bottom, then My presets and
     // your own categories, then sharing.
     enum { kFileIds = 10000, kShareIds = 8000, kSharePreset = 9001, kCopyText, kPasteText, kAddFile, kOpenFolder };
+    // The arrows beside the name walk the drop-down's own order: a category's Sounds, its Sequences, then each subcategory (DNB, DNB Sequences), and on into the next category.
+    // From one of the user's own presets they walk that category's files.
+    std::vector<int> menuOrder() const {
+        std::vector<int> order;
+        for (int c = 0; c < kNumCategories; ++c) {
+            std::vector<const char*> subs{nullptr}; for (int i = 1; i < kNumPresets; ++i) if (kPresets[i].category == c && kPresets[i].sub && std::find_if(subs.begin(), subs.end(), [&](const char* t) { return t && !std::strcmp(t, kPresets[i].sub); }) == subs.end()) subs.push_back(kPresets[i].sub);
+            for (const char* sc : subs) for (int seq = 0; seq < 2; ++seq) for (int i = 1; i < kNumPresets; ++i) if (kPresets[i].category == c && kPresets[i].sequence == (seq == 1) && (sc ? kPresets[i].sub && !std::strcmp(kPresets[i].sub, sc) : !kPresets[i].sub)) order.push_back(i);
+        }
+        return order;
+    }
+    void stepMenu(int d) {
+        const int now = presetIndex();
+        if (!now && !ownFile.empty()) for (const auto& sh : library()) { const auto at = std::find(sh.files.begin(), sh.files.end(), ownFile); if (at != sh.files.end()) { const int n = (int)sh.files.size(); openPreset(sh.files[(size_t)(((int)(at - sh.files.begin()) + d + n) % n)]); return; } }
+        const std::vector<int> order = menuOrder(); const int n = (int)order.size(); if (!n) return;
+        const auto at = std::find(order.begin(), order.end(), now); preset(at == order.end() ? order[d > 0 ? 0 : (size_t)n - 1] : order[(size_t)(((int)(at - order.begin()) + d + n) % n)]);
+    }
     void presetMenu() {
         const int now = presetIndex(); const auto shelves = library(); std::vector<std::string> files; std::vector<MenuItem> root{{1, L"Init", now == 0 && !std::strcmp(ins.name, "Init")}, MenuItem::line()};
         auto own = [&](const Shelf& s, MenuItem& into) { for (const auto& f : s.files) { MenuItem it{kFileIds + (int)files.size(), wideText(stem(f, 200).c_str()), !now && f == ownFile}; it.newColumn = !into.sub.empty() && into.sub.size() % 25 == 0; into.checked |= it.checked; into.sub.push_back(it); files.push_back(f); } };
@@ -1189,8 +1205,8 @@ private:
     void go(int view) { close(); tab = editing = view; relayout(); } // to another tab
     void press(int b) {
         switch (b) {
-            case BPrev: if (!stepFound(-1)) preset(presetIndex() - 1); break;
-            case BNext: if (!stepFound(1)) preset(presetIndex() + 1); break;
+            case BPrev: if (!stepFound(-1)) stepMenu(-1); break;
+            case BNext: if (!stepFound(1)) stepMenu(1); break;
             case BName: if (editing == VBrowse) closeBrowser(true); else openBrowser(); break;
             case BQuick: presetMenu(); break;
             case BColl: { std::vector<MenuItem> m{{1, L"All collections", coll == 0}, MenuItem::line(), {2, L"Factory", coll == 1}, {3, wideText(kMine), coll == 2}}; if (colls.size() > 3) m.push_back(MenuItem::line()); for (size_t i = 3; i < colls.size(); ++i) m.push_back({(int)i + 1, wideText(colls[i].c_str()), coll == (int)i});

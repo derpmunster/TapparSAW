@@ -9,6 +9,13 @@
 //                                                                              Param -1 is the pitch wheel (-1..1), -2 the mod wheel (0..1).
 //   vol <track> <beat from> <beat to> <dB from> <dB to>                        the track's fader; it stays where the last one left it
 //   duck <track> <beat> <depth 0..1> <length in beats>                         the fader dips and comes back: side-chain pumping
+//   bus <id 40..63> <gain dB> <wet 0|1> |<param index>=<real value>|...          a mixer bus: TapparSAW's own effects section (distortion, phaser, chorus,
+//                                                                              delay, EQ, reverb, compressor) with these settings. Wet 1 gives back
+//                                                                              only what the effects add, for reverb and delay sends. vol and duck work on a bus too.
+//   send <track or bus> <bus> <dB>                                             a copy after the fader into a bus with a higher id
+//   sendvol <track or bus> <bus> <beat from> <beat to> <dB from> <dB to>       rides that send (a delay throw)
+//   out <track or bus> <bus>                                                   its output goes to that bus instead of the master
+//   Bus 63, when there is one, is the master bus: the whole mix runs through it before the mastering below.
 // Usage: render_16 song.txt out.wav [stem folder]. With a stem folder each track is also written there as raw float L R pairs
 // (<id>.f32, after its fader and pan, before the master), for checking the balance.
 // The master: a slow 1.6:1 glue compressor, the loudness asked for (ITU BS.1770), a soft clip for the drum peaks and a look-ahead limiter to -1 dBFS.
@@ -31,7 +38,8 @@ struct Note { double beat, len; int key; float vel; };
 struct Ramp { double b0, b1; int p; float v0, v1; int shape; };
 struct Vol { double b0, b1; float d0, d1; };
 struct Duck { double beat; float depth; double len; };
-struct Track { float gain = 1, pan = 0; std::unique_ptr<Instrument> ins; std::vector<Note> notes; std::vector<Ramp> ramps; std::vector<Vol> vols; std::vector<Duck> ducks; std::vector<float> l, r; };
+struct Send { int to; float db; std::vector<Vol> vols; };
+struct Track { float gain = 1, pan = 0; std::unique_ptr<Instrument> ins; std::unique_ptr<Effects> fx; Patch patch; bool wet = false; int out = -1; std::vector<Send> sends; std::vector<Note> notes; std::vector<Ramp> ramps; std::vector<Vol> vols; std::vector<Duck> ducks; std::vector<float> l, r; };
 static const double sr = 48000;
 
 static double loudness(const std::vector<float>& L, const std::vector<float>& R) { // ITU BS.1770: K-weighting, 400 ms blocks, gated
@@ -66,9 +74,29 @@ int main(int argc, char** argv) {
         } else if (what == "note") { int id; Note n; s >> id >> n.beat >> n.len >> n.key >> n.vel; tracks[id].notes.push_back(n); }
         else if (what == "ramp") { int id; Ramp m; s >> id >> m.b0 >> m.b1 >> m.p >> m.v0 >> m.v1 >> m.shape; tracks[id].ramps.push_back(m); }
         else if (what == "vol") { int id; Vol v; s >> id >> v.b0 >> v.b1 >> v.d0 >> v.d1; tracks[id].vols.push_back(v); }
+        else if (what == "bus") {
+            int id, wet; float db; s >> id >> db >> wet; std::string rest; std::getline(s, rest); Track& t = tracks[id]; t.gain = std::pow(10.f, db / 20); t.wet = wet != 0; t.fx = std::make_unique<Effects>(); t.fx->prepare(sr);
+            for (int i = 0; i < NumParams; ++i) t.patch.v[i] = kParams[i].def; for (int i : {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}) t.patch.v[i] = 0; t.patch.sr = sr; t.patch.bpm = bpm;
+            std::stringstream r(rest); std::string part; while (std::getline(r, part, '|')) if (part.find('=') != std::string::npos) t.patch.v[std::atoi(part.c_str())] = (float)std::atof(part.c_str() + part.find('=') + 1);
+        }
+        else if (what == "send") { int id; Send x; s >> id >> x.to >> x.db; if (x.to <= id || x.to < 40) { std::fprintf(stderr, "send %d to %d: a send goes to a bus with a higher id\n", id, x.to); return 1; } tracks[id].sends.push_back(x); }
+        else if (what == "sendvol") { int id, to; Vol v; s >> id >> to >> v.b0 >> v.b1 >> v.d0 >> v.d1; for (Send& x : tracks[id].sends) if (x.to == to) x.vols.push_back(v); }
+        else if (what == "out") { int id, to; s >> id >> to; tracks[id].out = to; }
         else if (what == "duck") { int id; Duck d; s >> id >> d.beat >> d.depth >> d.len; tracks[id].ducks.push_back(d); }
     }
     const double spb = sr * 60 / bpm; const size_t N = (size_t)((beats + 12) * spb); std::vector<float> L(N), R(N); // 12 beats for the tails
+    auto curve = [&](std::vector<Vol>& vols, std::vector<float>& g, float start) { // a fader line over the whole song
+        std::stable_sort(vols.begin(), vols.end(), [](const Vol& a, const Vol& b) { return a.b0 < b.b0; });
+        size_t k = 0; float db = vols.empty() ? start : vols[0].d0 + (start - 0); for (size_t i = 0; i < N; ++i) { if (!vols.empty()) { const double beat = i / spb; while (k + 1 < vols.size() && beat >= vols[k + 1].b0) ++k; const Vol& v = vols[k];
+            if (beat >= v.b0) db = (float)(v.d0 + (v.d1 - v.d0) * std::clamp((beat - v.b0) / std::max(1e-9, v.b1 - v.b0), 0., 1.)); } g[i] = db <= -80 ? 0 : std::pow(10.f, db / 20); }
+    };
+    auto fade = [&](Track& t) { // the fader: its automation, then the ducks, then pan
+        std::vector<float> g(N, 1); if (!t.vols.empty()) curve(t.vols, g, 0);
+        for (const Duck& d : t.ducks) { const size_t a = (size_t)(d.beat * spb), n = (size_t)(d.len * spb), att = 240; // 5 ms down, then back up along a curve
+            for (size_t i = 0; i < n && a + i < N; ++i) { const float u = (float)i / n; const float dip = i < att ? (float)i / att : (1 - u) * (1 - u); g[a + i] *= 1 - d.depth * std::min(1.f, dip); } }
+        const float gl = t.gain * std::sqrt(.5f * (1 - t.pan)) * 1.41421f, gr = t.gain * std::sqrt(.5f * (1 + t.pan)) * 1.41421f;
+        for (size_t i = 0; i < N; ++i) { t.l[i] *= gl * g[i]; t.r[i] *= gr * g[i]; }
+    };
     auto play = [&](Track& t) {
         Synth& y = t.ins->synth; t.l.assign(N, 0); t.r.assign(N, 0);
         struct Ev { size_t at; bool on; int note; }; std::vector<Ev> ev;
@@ -92,25 +120,34 @@ int main(int argc, char** argv) {
             }
             y.render(&t.l[pos], &t.r[pos], (int)m); pos += m;
         }
-        // the fader: its automation, then the ducks
-        std::vector<float> g(N, 1);
-        std::stable_sort(t.vols.begin(), t.vols.end(), [](const Vol& a, const Vol& b) { return a.b0 < b.b0; });
-        if (!t.vols.empty()) { size_t k = 0; float db = t.vols[0].d0; for (size_t i = 0; i < N; ++i) { const double beat = i / spb; while (k + 1 < t.vols.size() && beat >= t.vols[k + 1].b0) ++k; const Vol& v = t.vols[k];
-            if (beat >= v.b0) db = (float)(v.d0 + (v.d1 - v.d0) * std::clamp((beat - v.b0) / std::max(1e-9, v.b1 - v.b0), 0., 1.)); g[i] = db <= -80 ? 0 : std::pow(10.f, db / 20); } }
-        for (const Duck& d : t.ducks) { const size_t a = (size_t)(d.beat * spb), n = (size_t)(d.len * spb), att = 240; // 5 ms down, then back up along a curve
-            for (size_t i = 0; i < n && a + i < N; ++i) { const float u = (float)i / n; const float dip = i < att ? (float)i / att : (1 - u) * (1 - u); g[a + i] *= 1 - d.depth * std::min(1.f, dip); } }
-        const float gl = t.gain * std::sqrt(.5f * (1 - t.pan)) * 1.41421f, gr = t.gain * std::sqrt(.5f * (1 + t.pan)) * 1.41421f;
-        for (size_t i = 0; i < N; ++i) { t.l[i] *= gl * g[i]; t.r[i] *= gr * g[i]; }
+        fade(t);
     };
-    std::vector<Track*> todo; for (Track& t : tracks) if (t.ins) todo.push_back(&t);
-    size_t next = 0; std::mutex mu; std::vector<std::thread> pool;
-    for (unsigned w = 0; w < std::max(1u, std::thread::hardware_concurrency()); ++w) pool.emplace_back([&] { for (;;) { Track* t; { std::lock_guard<std::mutex> k(mu); if (next >= todo.size()) return; t = todo[next++]; } play(*t); } });
+    std::vector<std::vector<float>> inL(64), inR(64); for (int i = 40; i < 64; ++i) if (tracks[i].fx) { inL[i].assign(N, 0); inR[i].assign(N, 0); }
+    std::mutex mu;
+    auto deliver = [&](Track& t) { // to the master or its bus, and to its sends; then the track's sound is let go
+        const int id = (int)(&t - &tracks[0]); std::lock_guard<std::mutex> k(mu);
+        std::vector<float>& dl = t.out >= 0 ? inL[t.out] : L; std::vector<float>& dr = t.out >= 0 ? inR[t.out] : R; for (size_t i = 0; i < N; ++i) { dl[i] += t.l[i]; dr[i] += t.r[i]; }
+        for (Send& x : t.sends) { std::vector<float> g(N); curve(x.vols, g, x.db); if (x.vols.empty()) std::fill(g.begin(), g.end(), std::pow(10.f, x.db / 20)); for (size_t i = 0; i < N; ++i) { inL[x.to][i] += t.l[i] * g[i]; inR[x.to][i] += t.r[i] * g[i]; } }
+        if (argc > 3) { FILE* st = std::fopen((std::string(argv[3]) + "/" + std::to_string(id) + ".f32").c_str(), "wb");
+            if (st) { for (size_t i = 0; i < N; ++i) { const float x[2] = {t.l[i], t.r[i]}; std::fwrite(x, 4, 2, st); } std::fclose(st); } }
+        std::vector<float>().swap(t.l); std::vector<float>().swap(t.r);
+    };
+    auto through = [&](Track& t, std::vector<float>& l, std::vector<float>& r) { // a bus: the effects section over what came in
+        float k = 0;
+        if (t.wet) { Effects probe; probe.prepare(sr); std::vector<float> a(16), b(16); for (int w = 0; w < 640; ++w) { std::fill(a.begin(), a.end(), 0.f); std::fill(b.begin(), b.end(), 0.f); if (w == 639) a[0] = b[0] = 1; probe.process(a.data(), b.data(), 16, t.patch, bpm); if (w == 639) k = a[0]; } /* the effects section takes 16 samples at a time, as the synth feeds it */ }
+        std::vector<float> dryL, dryR; if (t.wet) { dryL = l; dryR = r; }
+        for (size_t pos = 0; pos < N; pos += 16) t.fx->process(&l[pos], &r[pos], (int)std::min<size_t>(16, N - pos), t.patch, bpm);
+        if (t.wet) for (size_t i = 0; i < N; ++i) { l[i] -= k * dryL[i]; r[i] -= k * dryR[i]; }
+    };
+    std::vector<Track*> todo; for (int i = 0; i < 40; ++i) if (tracks[i].ins) todo.push_back(&tracks[i]);
+    size_t next = 0; std::mutex pick; std::vector<std::thread> pool;
+    for (unsigned w = 0; w < std::max(1u, std::thread::hardware_concurrency()); ++w) pool.emplace_back([&] { for (;;) { Track* t; { std::lock_guard<std::mutex> k(pick); if (next >= todo.size()) return; t = todo[next++]; } play(*t); deliver(*t); } });
     for (auto& th : pool) th.join();
-    for (Track* t : todo) {
-        for (size_t i = 0; i < N; ++i) { L[i] += t->l[i]; R[i] += t->r[i]; }
-        if (argc > 3) { FILE* st = std::fopen((std::string(argv[3]) + "/" + std::to_string(t - &tracks[0]) + ".f32").c_str(), "wb");
-            if (st) { for (size_t i = 0; i < N; ++i) { const float x[2] = {t->l[i], t->r[i]}; std::fwrite(x, 4, 2, st); } std::fclose(st); } }
-        std::vector<float>().swap(t->l); std::vector<float>().swap(t->r);
+    for (int i = 40; i < 63; ++i) if (tracks[i].fx) { Track& t = tracks[i]; t.l.swap(inL[i]); t.r.swap(inR[i]); through(t, t.l, t.r); fade(t); deliver(t); }
+    if (tracks[63].fx) through(tracks[63], L, R);
+    { // the bass in the middle: below 120 Hz the difference between left and right is taken out
+        const float g = std::tan(3.14159265f * 120 / (float)sr), a1 = 1 / (1 + g * (g + 1.4142f)), a2 = g * a1, a3 = g * a2; float z1 = 0, z2 = 0;
+        for (size_t i = 0; i < N; ++i) { const float side = .5f * (L[i] - R[i]), v3 = side - z2, v1 = a1 * z1 + a2 * v3, v2 = z2 + a2 * z1 + a3 * v3; z1 = 2 * v1 - z1; z2 = 2 * v2 - z2; L[i] -= v2; R[i] += v2; }
     }
     // master. First to the loudness asked for, so that the settings below mean the same for every song
     auto lift = [&](double to) { const float k = (float)std::pow(10., (to - loudness(L, R)) / 20); for (size_t i = 0; i < N; ++i) { L[i] *= k; R[i] *= k; } };

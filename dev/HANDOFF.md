@@ -44,6 +44,9 @@ The summary must mention: reverb, limiter and oscillators are cleaner, so existi
 
 Open for the owner, not blocking: MIT licence or closed code; the Tappara club's permission for name and colours before a public release.
 
+## Building on the owner's PC
+Since 1.9 (2026-12-19) the owner does not pay for GitHub Actions, so `.github/workflows/build.yml` starts only by hand and pushes build nothing. Releases are checked with Visual Studio on the owner's Windows PC through a Remote Control session: find or clone the repository there, check out this branch, `cmake -S . -B build -A x64`, `cmake --build build --config Release --parallel`, `ctest --test-dir build -C Release --output-on-failure`; the files land in `build/out`. Nothing is installed into FL Studio without asking. There is no Mac to build or test the Mac version on now: only the AppKit shim test here (`dev/mactest.sh`) covers it.
+
 ## Building and testing on Linux
 `cmake -S . -B build` fetches both SDKs into `third_party/`. Real builds run on GitHub (MSVC, universal Mac). Here they are cross-compiled:
 ```

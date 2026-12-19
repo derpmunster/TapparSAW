@@ -18,7 +18,7 @@ A free super saw synth plugin: a native FL Studio plugin and a VST3, for Windows
 - Every new feature goes into the user's guide, for both Windows and Mac.
 - Simple beats clever: professional, easy to use, no bloat. Keep CPU and memory low.
 - The repository stays private until the owner decides to publish.
-- Commit as `derpmunster <44649858+derpmunster@users.noreply.github.com>`; add `[skip ci]` for notes, docs and unfinished work, since every other push builds Windows and Mac.
+- Commit as `derpmunster <44649858+derpmunster@users.noreply.github.com>`. GitHub Actions only runs when started by hand: the owner does not pay for it. Test here (see the handoff), and before a release build and test with Visual Studio on the owner's PC through Remote Control (handoff, "Building on the owner's PC"). The Mac build has no machine to check it now.
 
 ## Quick checks
 ```

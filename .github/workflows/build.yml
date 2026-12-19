@@ -1,5 +1,7 @@
 name: build
-on: [push, workflow_dispatch]
+# Starts only by hand (Actions > build > Run workflow): the owner does not pay for GitHub Actions on this private repository.
+# Builds and tests run on the owner's PC instead, see dev/HANDOFF.md "Building on the owner's PC".
+on: [workflow_dispatch]
 jobs:
   windows:
     runs-on: windows-latest

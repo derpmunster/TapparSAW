@@ -11,6 +11,7 @@ A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Stud
 - Three oscillators with stereo separation and unison: 1 to 16 voices, four spacings, chord stacks, phase lock, voice drift
 - Seven effects in any order: eighteen distortions, phaser, chorus types, delay with filters, reverb, an EQ with a live spectrum and a three-band compressor
 - Sequencer with patterns of 1 to 16 steps, an arpeggiator and chords in mono patterns
+- Axechops: 900 written bass, chord, lead and arp phrases (Trance, House, Hip-Hop, Jazzy) that play from the key you hold in time with the song, in any key and scale, with Flair for fills and variations; save as MIDI or put into FL Studio's piano roll
 - 661 presets in six categories with a browser (role, style, sounds like, search, favourites), your own categories, and sharing as one file or a short text
 - A keyboard under the window for the mouse, with pitch and mod wheels; the mod wheel opens the filter or adds vibrato
 - Undo for everything

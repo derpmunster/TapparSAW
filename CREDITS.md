@@ -40,6 +40,8 @@ Sources: https://github.com/sgossner/VCSL and https://github.com/sgossner/VSCO-2
 
 The 13 Morph instruments added in 1.5 (the Textures and Drum & Bass groups) use no recordings: they are made from sounds TapparSAW plays itself and from plain signal processing, by tools/renders_15.cpp and tools/bodies_15.sh.
 
+The 900 Axechops phrases added in 1.9 are written for TapparSAW by tools/chops_19.py, after no song in particular, and come under the same MIT License. The phrases and the MIDI files in the zip are free to use in your music.
+
 VST is a registered trademark of Steinberg Media Technologies GmbH. The VST 3 SDK is used under the MIT License.
 
 MP3 reading uses minimp3 by Martin Fiedler and lieff (CC0).

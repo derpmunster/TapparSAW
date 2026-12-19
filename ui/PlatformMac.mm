@@ -12,6 +12,9 @@
 #include "Platform.h"
 
 // Objective-C classes are global to the process, and the FL and VST3 versions may be loaded together.
+#ifndef PRODUCT_NAME
+#define PRODUCT_NAME "TapparSAW"
+#endif
 #ifndef TAPPARSAW_VIEW
 #define TAPPARSAW_VIEW TapparSAWView
 #endif
@@ -22,7 +25,12 @@
 static std::string u8(NSString* s) { const char* c = [s UTF8String]; return c ? c : ""; }
 static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [s length]; for (NSUInteger i = 0; i < n; ++i) { uint32_t c = [s characterAtIndex:i]; if (c >= 0xD800 && c < 0xDC00 && i + 1 < n) c = 0x10000 + ((c - 0xD800) << 10) + ([s characterAtIndex:++i] - 0xDC00); r += (wchar_t)c; } return r; }
 
-@interface TAPPARSAW_VIEW : NSView { @public PanelEvents* ev; int chosen; PanelWindow::Cursor shape; NSTimer* timer; NSTrackingArea* area; }
+#ifdef GNUSTEP
+@interface TAPPARSAW_VIEW : NSView {
+#else
+@interface TAPPARSAW_VIEW : NSView <NSDraggingSource> {
+#endif
+    @public PanelEvents* ev; int chosen; PanelWindow::Cursor shape; NSTimer* timer; NSTrackingArea* area; }
 - (void)pick:(id)sender;
 - (void)tick:(NSTimer*)t;
 - (void)quiet;
@@ -72,6 +80,9 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 }
 #endif
 - (void)dealloc { [area release]; [super dealloc]; }
+#ifndef GNUSTEP
+- (NSDragOperation)draggingSession:(NSDraggingSession*)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c { (void)s; (void)c; return NSDragOperationCopy; }
+#endif
 - (NSPoint)at:(NSEvent*)e { return [self convertPoint:[e locationInWindow] fromView:nil]; }
 - (void)mouseDown:(NSEvent*)e {
     const NSPoint p = [self at:e]; const NSUInteger f = [e modifierFlags]; if (!ev) return;
@@ -159,7 +170,15 @@ public:
         NSSavePanel* p = [NSSavePanel savePanel]; [p setAllowedFileTypes:types({ext})]; [p setDirectoryURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:folder.c_str()]]]; [p setNameFieldStringValue:[NSString stringWithUTF8String:name.c_str()]];
         return [p runModal] == NSFileHandlingPanelOKButton && [p URL] ? u8([[p URL] path]) : "";
     }
-    void message(const wchar_t* t) override { NSAlert* a = [[[NSAlert alloc] init] autorelease]; [a setMessageText:@"TapparSAW"]; [a setInformativeText:Gdiplus::nsText(t)]; [a addButtonWithTitle:@"OK"]; [a runModal]; }
+#ifndef GNUSTEP
+    void dragFile(const std::string& path) override {
+        NSEvent* e = [NSApp currentEvent]; if (!e) return;
+        NSString* file = [NSString stringWithUTF8String:path.c_str()]; NSDraggingItem* item = [[[NSDraggingItem alloc] initWithPasteboardWriter:[NSURL fileURLWithPath:file]] autorelease];
+        const NSPoint at = [view convertPoint:[e locationInWindow] fromView:nil]; [item setDraggingFrame:NSMakeRect(at.x - 16, at.y - 16, 32, 32) contents:[[NSWorkspace sharedWorkspace] iconForFile:file]];
+        [view beginDraggingSessionWithItems:[NSArray arrayWithObject:item] event:e source:view];
+    }
+#endif
+    void message(const wchar_t* t) override { NSAlert* a = [[[NSAlert alloc] init] autorelease]; [a setMessageText:@PRODUCT_NAME]; [a setInformativeText:Gdiplus::nsText(t)]; [a addButtonWithTitle:@"OK"]; [a runModal]; }
 private:
     TAPPARSAW_VIEW* view; TAPPARSAW_FIELD* box = nil; TAPPARSAW_SEARCH* search = nil;
 };
@@ -191,7 +210,7 @@ std::unique_ptr<Microphone> Microphone::start() { auto m = std::make_unique<MacM
 #endif
 
 namespace platform {
-static NSString* key(const char* n) { return [@"TapparSAW." stringByAppendingString:[NSString stringWithUTF8String:n]]; }
+static NSString* key(const char* n) { return [@PRODUCT_NAME "." stringByAppendingString:[NSString stringWithUTF8String:n]]; }
 int setting(const char* n, int def) { id v = [[NSUserDefaults standardUserDefaults] objectForKey:key(n)]; return v ? [v intValue] : def; }
 void remember(const char* n, int v) { [[NSUserDefaults standardUserDefaults] setInteger:v forKey:key(n)]; }
 int displayPercent() { return 100; } // macOS scales windows for high-resolution screens itself

@@ -8,6 +8,7 @@
 #include <objidl.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <shobjidl.h>
 #include <commdlg.h>
 #include <algorithm>
 #include <cstring>
@@ -17,7 +18,12 @@ namespace Gdiplus { using std::max; using std::min; }
 #include "Platform.h"
 
 static HINSTANCE gInst;
-static const wchar_t* kClass = L"TapparSAWPanel";
+#ifndef PRODUCT_NAME // NiilBongo builds this file under its own name, so the two keep their settings and window classes apart
+#define PRODUCT_NAME "TapparSAW"
+#endif
+#define WIDE2(x) L##x
+#define WIDE(x) WIDE2(x)
+static const wchar_t* kClass = WIDE(PRODUCT_NAME) L"Panel";
 static std::wstring w16(const std::string& s) { std::wstring r(s.size() + 1, 0); const int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, &r[0], (int)r.size()); r.resize(n > 0 ? n - 1 : 0); return r; }
 static std::string u8(const std::wstring& s) { std::string r(s.size() * 3 + 1, 0); const int n = WideCharToMultiByte(CP_UTF8, 0, s.c_str(), -1, &r[0], (int)r.size(), nullptr, nullptr); r.resize(n > 0 ? n - 1 : 0); return r; }
 
@@ -75,7 +81,14 @@ public:
         wchar_t file[1024]; lstrcpynW(file, w16(name).c_str(), 1024); OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = hwnd; o.lpstrFile = file; o.nMaxFile = 1024; o.lpstrInitialDir = dir.c_str(); o.lpstrFilter = filter.c_str(); o.lpstrDefExt = ext.c_str(); o.Flags = OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
         return GetSaveFileNameW(&o) ? u8(file) : "";
     }
-    void message(const wchar_t* t) override { MessageBoxW(hwnd, t, L"TapparSAW", MB_OK); }
+    void dragFile(const std::string& path) override { // the shell makes the data object, so any program that takes dropped files takes this
+        IShellItem* item = nullptr; IDataObject* data = nullptr; DWORD effect = 0;
+        if (SUCCEEDED(SHCreateItemFromParsingName(w16(path).c_str(), nullptr, IID_PPV_ARGS(&item)))) {
+            if (SUCCEEDED(item->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&data)))) { ReleaseCapture(); SHDoDragDrop(hwnd, data, nullptr, DROPEFFECT_COPY, &effect); data->Release(); }
+            item->Release();
+        }
+    }
+    void message(const wchar_t* t) override { MessageBoxW(hwnd, t, WIDE(PRODUCT_NAME), MB_OK); }
 
     static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         if (m == WM_NCCREATE) { auto* self = (WinPanel*)((CREATESTRUCTW*)lp)->lpCreateParams; self->hwnd = w; SetWindowLongPtrW(w, GWLP_USERDATA, (LONG_PTR)self); }
@@ -169,8 +182,8 @@ private:
 std::unique_ptr<Microphone> Microphone::start() { auto m = std::make_unique<WinMic>(); if (!m->begin()) return nullptr; return m; }
 
 namespace platform {
-int setting(const char* n, int def) { DWORD v = (DWORD)def, s = sizeof v; RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", w16(n).c_str(), RRF_RT_REG_DWORD, nullptr, &v, &s); return (int)v; }
-void remember(const char* n, int value) { DWORD v = (DWORD)value; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", w16(n).c_str(), REG_DWORD, &v, sizeof v); }
+int setting(const char* n, int def) { DWORD v = (DWORD)def, s = sizeof v; RegGetValueW(HKEY_CURRENT_USER, L"Software\\" WIDE(PRODUCT_NAME), w16(n).c_str(), RRF_RT_REG_DWORD, nullptr, &v, &s); return (int)v; }
+void remember(const char* n, int value) { DWORD v = (DWORD)value; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\" WIDE(PRODUCT_NAME), w16(n).c_str(), REG_DWORD, &v, sizeof v); }
 int displayPercent() { UINT dpi = 96; if (auto f = (UINT(WINAPI*)())(void*)GetProcAddress(GetModuleHandleW(L"user32"), "GetDpiForSystem")) dpi = f(); return (int)(dpi * 100 / 96); }
 uint32_t ticks() { return GetTickCount(); }
 std::vector<std::string> midiInputs() { std::vector<std::string> v; for (UINT i = 0, n = midiInGetNumDevs(); i < n; ++i) { MIDIINCAPSW c{}; if (midiInGetDevCapsW(i, &c, sizeof c) == MMSYSERR_NOERROR) v.push_back(u8(c.szPname)); } return v; }

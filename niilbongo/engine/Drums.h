@@ -144,7 +144,15 @@ public:
     void setTempo(double b) { if (b > 10 && b < 1000) bpm = b; }
     void flush() { std::lock_guard<std::mutex> g(edit); flushLocked(); }
 
-    // a note from MIDI or the window. velocity 0..1
+    // Host parameters, 0..1
+    void set(int p, float norm) { if (p >= 0 && p < kNumParams) *paramPtr(kit, p) = fromNorm(paramField(p), norm); }
+    float get(int p) const { return p >= 0 && p < kNumParams ? toNorm(paramField(p), *paramPtr(const_cast<Kit&>(kit), p)) : 0; }
+    float real(int p) const { return *paramPtr(const_cast<Kit&>(kit), p); }
+
+    // A hit from any thread: played at the start of the next render call. velocity 0..1
+    void tap(int padIndex, float velocity) { if (padIndex >= 0 && padIndex < kPads) queue[w.fetch_add(1) & (kQueue - 1)] = 0x80000000u | (uint32_t)padIndex << 16 | (uint32_t)std::lround(std::clamp(velocity, 0.f, 1.f) * 65535); }
+    void tapNote(int note, float velocity) { for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) tap(i, velocity); }
+    // On the audio thread, inside the host's own lock: a note from MIDI
     void noteOn(int note, float velocity) {
         for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) trigger(i, velocity);
     }
@@ -168,6 +176,7 @@ public:
     void render(float* const* outs, int pairs, int n) {
         for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c], outs[c] + n, 0.f);
         std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
+        for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r; trigger(e >> 16 & 0x7FFF, (e & 0xFFFF) / 65535.f); }
         for (int at = 0; at < n; at += kBlock) {
             const int m = std::min(kBlock, n - at);
             block(outs, pairs, at, m);
@@ -227,9 +236,34 @@ private:
         outMeter[0] = std::max(pl, outMeter[0].load() * .97f); outMeter[1] = std::max(pr, outMeter[1].load() * .97f);
     }
 
+    static constexpr int kQueue = 64; std::atomic<uint32_t> queue[kQueue] = {}; std::atomic<uint32_t> w{0}; uint32_t r = 0;
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
     std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain;
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; float tape[2] = {};
 };
+
+// One pad, played once and rendered until it has faded, as the kit plays it (its effects, sends and the master chain).
+// Interleaved stereo. For the window's picture and for dragging a hit out as a WAV.
+inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity, int rate, float maxSeconds = 12) {
+    auto d = std::make_unique<Drums>(); d->setSampleRate(rate);
+    { std::lock_guard<std::mutex> g(d->edit); d->kit = kit; d->kit.pad[padIndex].fx.mute = 0; for (auto& p : d->kit.pad) p.fx.solo = 0; d->kit.pad[padIndex].fx.output = 0; }
+    d->tap(padIndex, velocity);
+    std::vector<float> out; float L[256], R[256]; float* o[2] = {L, R}; int quiet = 0; const int most = (int)(maxSeconds * rate);
+    while ((int)out.size() / 2 < most && quiet < rate / 4) {
+        d->render(o, 1, 256); float pk = 0;
+        for (int i = 0; i < 256; ++i) { out.push_back(L[i]); out.push_back(R[i]); pk = std::max(pk, std::max(std::fabs(L[i]), std::fabs(R[i]))); }
+        quiet = pk < 2e-4f ? quiet + 256 : 0;
+    }
+    out.resize(out.size() - (size_t)std::min(quiet, (int)out.size() / 2) * 2 + std::min((size_t)quiet * 2, (size_t)512)); // drop the silence at the end
+    const int fade = std::min(128, (int)out.size() / 2); for (int i = 0; i < fade; ++i) { const float g = (float)i / fade; out[out.size() - 2 - 2 * i] *= g; out[out.size() - 1 - 2 * i] *= g; }
+    return out;
+}
+inline bool writeWav(const std::string& path, const std::vector<float>& stereo, int rate) { // 24 bit
+    FILE* f = std::fopen(path.c_str(), "wb"); if (!f) return false;
+    const uint32_t frames = (uint32_t)stereo.size() / 2, bytes = frames * 6; auto u32 = [&](uint32_t v) { std::fwrite(&v, 4, 1, f); }; auto u16 = [&](uint16_t v) { std::fwrite(&v, 2, 1, f); };
+    std::fwrite("RIFF", 1, 4, f); u32(36 + bytes); std::fwrite("WAVEfmt ", 1, 8, f); u32(16); u16(1); u16(2); u32((uint32_t)rate); u32((uint32_t)rate * 6); u16(6); u16(24); std::fwrite("data", 1, 4, f); u32(bytes);
+    for (float x : stereo) { const int32_t v = (int32_t)std::lround(std::clamp(x, -1.f, 1.f) * 8388607); const uint8_t b[3] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16)}; std::fwrite(b, 1, 3, f); }
+    return std::fclose(f) == 0;
+}
 
 } // namespace nb

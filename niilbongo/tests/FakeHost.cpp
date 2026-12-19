@@ -1,0 +1,136 @@
+// Loads NiilBongo's FL plugin the way FL does, plays it and looks at its window. Exit code 0 = all checks passed.
+// The host scaffolding is the one of tests/FakeHost.cpp.
+#define NOMINMAX
+#include <windows.h>
+#include <objidl.h>
+#include <shlobj.h>
+#include <mmsystem.h>
+#include <mmreg.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+#include "fp_plugclass.h"
+#include "../engine/Factory.h"
+
+static float track[17][256][2]; static int asked = 0; // the mixer tracks after the channel's own
+static TFruityPlug* plug; static TVoiceHandle handles[16], extra[120]; static int kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
+struct Host : TFruityPlugHost {
+    intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override { // offers the same kind of right-click menu as FL
+        static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Create automation clip", 0}, {(char*)"Link to controller...", 0}};
+        if (id == FHD_GetParamMenuEntry) return value < 4 ? (intptr_t)&e[value] : 0;
+        if (id == FHD_ParamMenu) { menuParam = (int)index; menuItem = (int)value; }
+        return 0;
+    }
+    void _stdcall OnParamChanged(TPluginTag, int, int) override { ++changes; }
+    void _stdcall OnHint(TPluginTag, char*) override {}
+    void _stdcall ComputeLRVol_Old(float&, float&, int, float) override {}
+    void _stdcall Voice_Release(intptr_t) override {}
+    void _stdcall Voice_Kill(intptr_t s, BOOL k) override { ++kills; TVoiceHandle& v = s >= 1000 ? extra[s - 1000] : handles[s]; if (k && v > 0) { plug->Voice_Kill(v); } v = -1; }
+    int _stdcall Voice_ProcessEvent(intptr_t, intptr_t, intptr_t, intptr_t) override { return 0; }
+    void _stdcall LockMix() override {} void _stdcall UnlockMix() override {}
+    void _stdcall MIDIOut_Delayed(TPluginTag, intptr_t) override {} void _stdcall MIDIOut(TPluginTag, intptr_t) override {}
+    void _stdcall AddWave_32FM_32FS_Ramp(void*, void*, int, float, float, float&, float&) override {}
+    void _stdcall AddWave_32FS_32FS_Ramp(void*, void*, int, float, float, float&, float&) override {}
+    bool _stdcall LoadSample(TSampleHandle&, char*, PWaveFormatExtensible, int) override { return false; }
+    void* _stdcall GetSampleData(TSampleHandle, int&) override { return nullptr; } void _stdcall CloseSample(TSampleHandle) override {}
+    int _stdcall GetSongMixingTime() override { return 0; } double _stdcall GetSongMixingTime_A() override { return 0; } double _stdcall GetSongPlayingTime() override { return 0; }
+    void _stdcall OnControllerChanged(TPluginTag, intptr_t, intptr_t) override {} void* _stdcall GetSendBuffer(intptr_t) override { return nullptr; }
+    void _stdcall PlugMsg_Delayed(TPluginTag, intptr_t) override {} void _stdcall PlugMsg_Kill(TPluginTag, intptr_t) override {}
+    void _stdcall GetSampleInfo(TSampleHandle, PSampleInfo) override {} void _stdcall DistWave_32FM(int, int, void*, int, float, float, float) override {}
+    void* _stdcall GetMixBuffer(int n) override { ++asked; return n >= 1 && n <= 16 ? track[n] : nullptr; } void* _stdcall GetInsBuffer(TPluginTag, int) override { return nullptr; }
+    bool _stdcall PromptEdit(int, int, char*, char*, int&) override { return false; } void _stdcall SuspendOutput() override {} void _stdcall ResumeOutput() override {}
+    void _stdcall GetSampleRegion(TSampleHandle, int, PSampleRegion) override {}
+    void _stdcall ComputeLRVol(float& l, float& r, float pan, float vol) override { l = vol * std::min(1.f, 1 - pan); r = vol * std::min(1.f, 1 + pan); }
+    void _stdcall LockPlugin(TPluginTag) override {} void _stdcall UnlockPlugin(TPluginTag) override {}
+    void _stdcall LockMix_Shared_Old() override { ++locks; } void _stdcall UnlockMix_Shared_Old() override { --locks; }
+    void _stdcall GetInBuffer(TPluginTag, intptr_t, PIOBuffer) override {} void _stdcall GetOutBuffer(TPluginTag, intptr_t, PIOBuffer) override {}
+    TOutVoiceHandle _stdcall TriggerOutputVoice(TVoiceParams*, intptr_t, intptr_t) override { return -1; } void _stdcall OutputVoice_Release(TOutVoiceHandle) override {}
+    void _stdcall OutputVoice_Kill(TOutVoiceHandle) override {} int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, intptr_t, intptr_t, intptr_t) override { return 0; }
+};
+static std::vector<float> out, outR;
+static void render(int blocks, void (*each)(int) = nullptr) {
+    for (int b = 0; b < blocks; ++b) { if (each) each(b); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); } }
+}
+static double level(double hz, size_t from, size_t n) { double re = 0, im = 0; for (size_t i = 0; i < n; ++i) { double w = .5 - .5 * cos(2 * 3.14159265358979 * i / n), p = 2 * 3.14159265358979 * hz * i / 48000; re += out[from + i] * w * cos(p); im += out[from + i] * w * sin(p); } return 2 * hypot(re, im) / n; }
+// Detuned saws beat against each other, so sum the energy around the pitch.
+static double band(double hz, size_t from, size_t n) { double e = 0; for (double c = -18; c <= 18; c += 3) { double l = level(hz * exp2(c / 1200), from, n); e += l * l; } return sqrt(e); }
+static TVoiceParams P[3]; static int bad = 0;
+static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
+// cents is a note number x 100; FL hands plugins the distance from C5 (note 60)
+static const float kC5 = 6000;
+static void on(int i, float cents) { cents -= kC5; P[i] = {}; P[i].InitLevels = {0, .8f, cents, 0, 0}; P[i].FinalLevels = P[i].InitLevels; handles[i] = plug->TriggerVoice(&P[i], i); }
+
+static void rclick(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_RBUTTONDOWN, MK_RBUTTON, p); SendMessageA(w, WM_RBUTTONUP, 0, p); }
+static void click(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, p); SendMessageA(w, WM_LBUTTONUP, 0, p); }
+static void dragTo(HWND w, std::vector<POINT> p) { SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p[0].x, p[0].y)); for (auto& q : p) SendMessageA(w, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(q.x, q.y)); SendMessageA(w, WM_LBUTTONUP, 0, MAKELPARAM(p.back().x, p.back().y)); }
+static void pump(int ms) { MSG m; DWORD t = GetTickCount(); do { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); } Sleep(5); } while (GetTickCount() - t < (DWORD)ms); }
+static void shot(HWND w, const char* dir, const char* name) { // saves a 24-bit BMP of the window
+    if (!dir) return;
+    pump(120); RECT r; GetClientRect(w, &r); HDC dc = GetDC(w), m = CreateCompatibleDC(dc); BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, r.right, -r.bottom, 1, 24, BI_RGB, 0, 0, 0, 0, 0}; void* bits; HBITMAP b = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); SelectObject(m, b); BitBlt(m, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
+    const DWORD size = ((r.right * 3 + 3) & ~3) * r.bottom; BITMAPFILEHEADER h{0x4D42, 54 + size, 0, 0, 54}; char path[300]; snprintf(path, 300, "%s%s.bmp", dir, name); FILE* f = fopen(path, "wb"); fwrite(&h, 14, 1, f); fwrite(&bi.bmiHeader, 40, 1, f); fwrite(bits, size, 1, f); fclose(f); DeleteDC(m); DeleteObject(b); ReleaseDC(w, dc);
+}
+static int param(const char* n) { char b[256]; for (int i = 0; i < plug->Info->NumParams; ++i) { plug->GetName(FPN_Param, i, 0, b); if (!strcmp(b, n)) return i; } return -1; }
+static int getp(int i) { return plug->ProcessParam(i, 0, REC_GetValue); }
+static void setp(const char* n, float v) { plug->ProcessParam(param(n), (int)(v * 65536), REC_UpdateValue); }
+using namespace nb;
+static std::vector<float> trackSum(17);
+static void play(int blocks) { // renders, and adds up what reached each mixer track
+    for (int b = 0; b < blocks; ++b) { memset(track, 0, sizeof track); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n);
+        for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); trackSum[0] += fabsf(f[0]) + fabsf(f[1]); } for (int t = 1; t <= 16; ++t) for (auto& f : track[t]) trackSum[t] += fabsf(f[0]) + fabsf(f[1]); }
+}
+static void load(const Kit& k) { const auto d = saveKit(k); IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); const int32_t n = (int32_t)d.size(); ULONG w; s->Write(&n, 4, &w); s->Write(d.data(), n, &w); LARGE_INTEGER z{}; s->Seek(z, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(s, FALSE); s->Release(); }
+static Kit saved() { IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); plug->SaveRestoreState(s, TRUE); HGLOBAL hg; GetHGlobalFromStream(s, &hg); const uint8_t* raw = (const uint8_t*)GlobalLock(hg); int32_t n; memcpy(&n, raw, 4); Kit k; loadKit(k, raw + 4, n); GlobalUnlock(hg); s->Release(); return k; }
+static float sumOf(size_t from) { float s = 0; for (size_t i = from; i < out.size(); ++i) s += fabsf(out[i]) + fabsf(outR[i]); return s; }
+// logical window coordinates, as DrumPanel.cpp lays them out
+static POINT padAt(int i) { return {(LONG)(20 + (i % 4) * 116 + 54), (LONG)(76 + (3 - i / 4) * 116 + 30)}; }
+
+int main(int argc, char** argv) {
+    const char* dir = argc > 2 ? argv[2] : nullptr;
+    { DWORD k = argc > 3 ? atoi(argv[3]) : 0; RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\NiilBongo", "Skin", REG_DWORD, &k, 4); DWORD s = 100; RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\NiilBongo", "Scale", REG_DWORD, &s, 4); }
+    HMODULE dll = LoadLibraryA(argv[1]); if (!dll) { printf("load failed %lu\n", GetLastError()); return 2; }
+    auto make = (TFruityPlug * (_stdcall*)(TFruityPlugHost*, TPluginTag)) GetProcAddress(dll, "CreatePlugInstance");
+    static Host host; plug = make(&host, 1); check(plug && plug->Info && !strcmp(plug->Info->LongName, "NiilBongo"), "the plugin loads as NiilBongo");
+    check(plug->Info->NumParams == kNumParams, "it shows the master section and six values per pad");
+    char name[256]; plug->GetName(FPN_Param, kNumMaster + 6, 0, name); check(!strcmp(name, "Pad A2 Level"), "pad parameters are named by bank and pad");
+    plug->GetName(FPN_Semitone, 36, 0, name); check(!strcmp(name, "Kick"), "the piano roll shows pad names");
+    plug->Dispatcher(FPD_SetSampleRate, 0, 48000);
+
+    // a note is a hit; FL's voice is let go at once
+    on(0, 3600); play(40); check(sumOf(0) > 50, "note C1 plays the kick"); check(kills >= 1, "FL's voice is released after the hit starts");
+    { size_t at = out.size(); play(400); float tail = 0; for (size_t i = out.size() - 4800; i < out.size(); ++i) tail += fabsf(out[i]); check(tail < 1e-3f, "the hit fades to silence"); (void)at; }
+    { size_t at = out.size(); on(1, 2000); play(40); check(sumOf(at) < 1e-3f, "a note without a pad is silent"); }
+    // velocity
+    { size_t at = out.size(); P[0] = {}; P[0].InitLevels = {0, .2f, 3600 - kC5, 0, 0}; P[0].FinalLevels = P[0].InitLevels; plug->TriggerVoice(&P[0], 0); play(60); const float soft = sumOf(at); at = out.size(); P[0].InitLevels.Vol = 1; plug->TriggerVoice(&P[0], 0); play(60); check(sumOf(at) > soft * 2, "a harder hit is louder"); play(300); }
+    // choke: the closed hat cuts the open hat
+    { size_t at = out.size(); on(0, 4600); play(60); const float ring = sumOf(out.size() - 256 * 20); (void)at; play(400); at = out.size(); on(0, 4600); play(8); on(1, 4200); play(52); play(40); const float cut = sumOf(out.size() - 256 * 20);
+      at = out.size(); on(0, 4600); play(100); const float open = sumOf(out.size() - 256 * 20); check(open > cut * 4 && ring > 0, "the closed hat chokes the open hat"); play(400); }
+    // parameters
+    { const int p = kNumMaster + 0 * kPadParams + PLevel; plug->ProcessParam(p, 0, REC_UpdateValue); size_t at = out.size(); on(0, 3600); play(60); check(sumOf(at) < 1e-3f, "Pad A1 Level at zero silences the kick"); plug->ProcessParam(p, (int)(toNorm(kPadFields[0], 0) * 65536), REC_UpdateValue); play(200); }
+    { plug->GetName(FPN_ParamValue, MDlyTime, (int)(toNorm(kMasterFields[MDlyTime], 3) * 65536), name); check(!strcmp(name, "1/8 D"), "values read in words"); }
+    // outputs: pads on their own mixer tracks
+    { Kit k = factoryKit(0); k.pad[0].fx.output = 3; k.pad[2].fx.output = 16; k.pad[2].fx.reverb = .5f; load(k); play(4); std::fill(trackSum.begin(), trackSum.end(), 0.f); on(0, 3600); play(60);
+      check(trackSum[3] > 50 && trackSum[0] < 1e-3f, "a pad sent to track +3 plays there and not on the channel's own track"); play(300); std::fill(trackSum.begin(), trackSum.end(), 0.f); on(0, 3800); play(200);
+      check(trackSum[16] > 20 && trackSum[0] > .5f && trackSum[3] < 1e-3f, "its reverb send still reaches the main output"); check(locks == 0, "mixer locks are balanced");
+      const Kit back = saved(); check(back.pad[0].fx.output == 3 && back.pad[2].fx.reverb == .5f && !strcmp(back.name, "House"), "the project keeps the kit and its routing"); }
+    { uint8_t junk[64] = {1, 2, 3}; IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); const int32_t n = 60; ULONG w; s->Write(&n, 4, &w); s->Write(junk, 60, &w); LARGE_INTEGER z{}; s->Seek(z, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(s, FALSE); s->Release(); check(!strcmp(saved().name, "House"), "a state that is not ours changes nothing"); }
+    // every factory kit loads and plays without trouble
+    { bool fine = true, loud = true; for (int k = 0; k < kNumFactoryKits; ++k) { load(factoryKit(k)); size_t at = out.size(); for (int n = 36; n < 68; ++n) { P[0] = {}; P[0].InitLevels = {0, .9f, n * 100 - kC5, 0, 0}; plug->TriggerVoice(&P[0], 0); play(6); } play(30); float pk = 0; for (size_t i = at; i < out.size(); ++i) { fine &= std::isfinite(out[i]) && std::isfinite(outR[i]); pk = std::max(pk, fabsf(out[i])); } loud &= pk > .05f && pk <= 1; play(60); }
+      check(fine, "all 20 kits play finite sound"); check(loud, "the limiter keeps every kit under full scale"); load(factoryKit(0)); play(400); }
+
+    // the window
+    WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
+    HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 660, 0, 0, 0, 0);
+    plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); RECT c; GetClientRect(e, &c); check(c.right == 1040 && c.bottom == 660, "at its own size"); shot(e, dir, "sound");
+    { size_t at = out.size(); const POINT p = padAt(2); click(e, p.x, p.y); play(60); check(sumOf(at) > 20, "clicking a pad plays it"); pump(80); shot(e, dir, "hit"); play(300); }
+    click(e, 492 + 114 + 50, 90); shot(e, dir, "pad"); click(e, 492 + 228 + 50, 90); shot(e, dir, "master");
+    { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {{(LONG)(492 + 3 + 75 + 36), 76 + 82 + 136 * 2 + 58}, {(LONG)(492 + 3 + 75 + 36), 76 + 82 + 136 * 2 + 20}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue); }
+    click(e, 492 + 50, 90); // back to Sound
+    { const Kit a = saved(); dragTo(e, {padAt(0), {padAt(0).x + 20, padAt(0).y}, padAt(5)}); const Kit b = saved(); check(!strcmp(b.pad[5].name, a.pad[0].name) && !strcmp(b.pad[0].name, a.pad[5].name) && b.pad[5].fx.note == a.pad[5].fx.note, "dragging a pad onto another swaps their sounds, not their notes"); shot(e, dir, "swapped"); load(a); }
+    click(e, 20 + 46 + 20, 556); shot(e, dir, "bank_b"); click(e, 20 + 20, 556);
+    plug->Dispatcher(FPD_ShowEditor, 0, 0); check(!plug->EditorHandle && !IsWindow(e), "window closes");
+    for (int i = 0; i < 20; ++i) { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(5); RedrawWindow(plug->EditorHandle, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); plug->Dispatcher(FPD_ShowEditor, 0, 0); } check(true, "window survives 20 reopenings");
+    plug->DestroyObject(); printf("%d failed\n", bad); return bad ? 1 : 0;
+}

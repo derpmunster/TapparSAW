@@ -1,0 +1,152 @@
+// Native FL Studio version of NiilBongo. Notes become hits; a pad's Output is a mixer track counted from the
+// channel's own (as in FPC), reached through GetMixBuffer.
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <mmsystem.h>
+#include <mmreg.h>
+#endif
+#include <cstring>
+#include <mutex>
+#include "fp_plugclass.h"
+#ifndef _WIN32
+#define S_OK 0
+#endif
+#include "../engine/Factory.h"
+#include "../ui/DrumPanel.h"
+
+using namespace nb;
+static const int kScale = 65536;
+static const float kC5 = 6000; // FL sends pitch relative to C5 (MIDI note 60)
+static TFruityPlugInfo gInfo;  // filled in at run time: the SDK packs it to 4 bytes, which Apple's linker refuses as constant data
+static TFruityPlugInfo* plugInfo() {
+    gInfo.SDKVersion = CurrentSDKVersion;
+    gInfo.LongName = gInfo.ShortName = (char*)"NiilBongo";
+    gInfo.Flags = FPF_Type_FullGen;
+#ifdef __APPLE__
+    gInfo.Flags |= 1 << 27; // FPF_MacNeedsNSView: newer than the public SDK header we build with
+#endif
+    gInfo.NumParams = kNumParams;
+    return &gInfo;
+}
+
+class FLDrums : public TFruityPlug, public DrumHost {
+public:
+    FLDrums(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = plugInfo(); { std::lock_guard<std::mutex> g(d.edit); d.kit = factoryKitOrEmpty(); } }
+    ~FLDrums() override { closeEditor(); }
+
+    // --- FL calls ---
+    intptr_t _stdcall Dispatcher(intptr_t id, intptr_t index, intptr_t value) override {
+        switch (id) {
+            case FPD_ShowEditor: if (value) openEditor((void*)value); else closeEditor(); break;
+            case FPD_SetSampleRate: if (value > 0) { Lock l(m); d.setSampleRate((double)value); } break;
+            case FPD_Flush: { Lock l(m); d.flush(); break; }
+            case FPD_GetParamInfo: if (index >= 0 && index < kNumParams) { const SoundField& f = paramField((int)index); return f.steps ? PI_CantInterpolate : f.lo < 0 && !f.log ? PI_Centered : 0; } break;
+        }
+        return 0;
+    }
+    void _stdcall Idle_Public() override {}
+    void _stdcall SaveRestoreState(IStream* s, BOOL save) override {
+        ULONG n = 0;
+        if (save) { Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const auto data = saveKit(k); const int32_t size = (int32_t)data.size(); s->Write(&size, 4, &n); s->Write(data.data(), size, &n); return; }
+        int32_t size = 0; if (s->Read(&size, 4, &n) != S_OK || n != 4 || size <= 0 || size > 1 << 22) return;
+        std::vector<uint8_t> data(size); s->Read(data.data(), size, &n);
+        Kit k; if (loadKit(k, data.data(), n)) { { std::lock_guard<std::mutex> g(d.edit); d.kit = k; } ++d.revision; }
+    }
+    void _stdcall GetName(int section, int index, int value, char* name) override {
+        if (!name) return;
+        name[0] = 0;
+        if (section == FPN_Param && index >= 0 && index < kNumParams) std::strcpy(name, paramName(index).c_str());
+        else if (section == FPN_ParamValue && index >= 0 && index < kNumParams) formatParam(index, fromNorm(paramField(index), value / (float)kScale), name, 64);
+        else if (section == FPN_Semitone && index >= 0 && index < 128) { for (const Pad& p : d.kit.pad) if ((int)p.fx.note == index && !p.empty()) { std::snprintf(name, 24, "%s", p.name); break; } } // pad names in the piano roll
+    }
+    int _stdcall ProcessEvent(int id, int value, int) override {
+        if (id == FPE_Tempo) { float bpm; std::memcpy(&bpm, &value, 4); d.setTempo(bpm); }
+        return 0;
+    }
+    int _stdcall ProcessParam(int p, int value, int flags) override {
+        if (p < 0 || p >= kNumParams) return 0;
+        if (flags & REC_UpdateValue) { d.set(p, value / (float)kScale); ++moved; }
+        else if (flags & REC_GetValue) value = toInt(p);
+        if (flags & REC_ShowHint) hint(p);
+        return value;
+    }
+    void _stdcall Eff_Render(PWAV32FS, PWAV32FS, int) override {}
+    void _stdcall Gen_Render(PWAV32FS dest, int& length) override {
+        for (int pos = 0; pos < length;) {
+            const int n = std::min(kChunk, length - pos);
+            { Lock l(m); d.render(outs, kOutputs, n); }
+            fl->LockMix_Shared_Old(); // other channels may be adding to the same buffers
+            for (int o = 0; o < kOutputs; ++o) {
+                const float* L = buf[o * 2]; const float* R = buf[o * 2 + 1];
+                bool any = false; for (int i = 0; i < n && !any; ++i) any = L[i] != 0 || R[i] != 0; if (!any) continue;
+                auto* out = reinterpret_cast<float(*)[2]>(o ? fl->GetMixBuffer(o) : dest); if (!out) out = reinterpret_cast<float(*)[2]>(dest); // past the last mixer track: the channel's own
+                for (int i = 0; i < n; ++i) { out[pos + i][0] += L[i]; out[pos + i][1] += R[i]; }
+            }
+            fl->UnlockMix_Shared_Old();
+            pos += n;
+        }
+        // drum hits are one-shots: FL's voices are let go as soon as they have started theirs
+        intptr_t dead[kLive]; int count = 0; { Lock l(m); for (auto& v : live) if (v.handle) { dead[count++] = v.tag; v = {}; } }
+        for (int i = 0; i < count; ++i) fl->Voice_Kill(dead[i], 1); // outside our lock: FL calls Voice_Kill back
+    }
+    TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
+        Lock l(m);
+        const int note = (int)std::lround((kC5 + p->InitLevels.Pitch) / 100); d.tapNote(note, std::clamp(p->InitLevels.Vol, 0.f, 1.f)); // played at the start of the render that follows
+        for (int i = 0; i < kLive; ++i) if (!live[i].handle) { live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1)}; return live[i].handle; } // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
+        return FVH_Null;
+    }
+    void _stdcall Voice_Release(TVoiceHandle) override {}
+    void _stdcall Voice_Kill(TVoiceHandle h) override { Lock l(m); if (h > 0) { Live& v = live[(h - 1) % kLive]; if (v.handle == h) v = {}; } } // FL let go of it first: its tag must not be used again
+    int _stdcall Voice_ProcessEvent(TVoiceHandle, int, int, int) override { return 0; }
+    int _stdcall Voice_Render(TVoiceHandle, PWAV32FS, int&) override { return FVR_NoMoreData; }
+    void _stdcall NewTick() override {}
+    void _stdcall MIDITick() override {}
+    void _stdcall MIDIIn(int&) override {}
+    void _stdcall MsgIn(intptr_t) override {}
+    int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }
+    void _stdcall OutputVoice_Kill(TVoiceHandle) override {}
+
+    // --- window calls ---
+    Drums& drums() override { return d; }
+    bool insideFL() const override { return true; }
+    void edit(int p, float n) override { d.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
+    void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); }
+    void kitChanged() override { for (int p = 0; p < kNumParams; ++p) fl->OnParamChanged(HostTag, p, toInt(p)); fl->Dispatcher(HostTag, FHD_NamesChanged, 0, FPN_Semitone); }
+    void resized(int, int) override { fl->Dispatcher(HostTag, FHD_EditorResized, 0, 0); }
+    bool paramMenu(int p, PanelWindow& w, int x, int y) override { // FL's own entries: automation clip, link to controller, ...
+        std::vector<MenuItem> menu;
+        for (int n = 0; n < 100; ++n) {
+            auto* e = (PParamMenuEntry)fl->Dispatcher(HostTag, FHD_GetParamMenuEntry, p, n);
+            if (!e || !e->Name) break;
+            MenuItem i{n + 1, std::wstring(e->Name, e->Name + std::strlen(e->Name)), (e->Flags & FHP_Checked) != 0, (e->Flags & FHP_Disabled) != 0}; i.separator = i.text == L"-"; menu.push_back(i);
+        }
+        if (menu.empty()) return false;
+        menu.push_back(MenuItem::line()); menu.push_back({1000, L"Reset to default"});
+        const int r = w.popup(menu, x, y);
+        if (r == 1000) edit(p, toNorm(paramField(p), p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]])); else if (r > 0) fl->Dispatcher(HostTag, FHD_ParamMenu, p, r - 1);
+        return true;
+    }
+
+private:
+    using Lock = std::lock_guard<std::recursive_mutex>;
+    static constexpr int kChunk = 512, kLive = 64;
+    static Kit factoryKitOrEmpty() { return factoryKit(0); }
+    int toInt(int p) const { return (int)std::lround(d.get(p) * kScale); }
+    void hint(int p) { char val[48], s[128]; formatParam(p, d.real(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", paramName(p).c_str(), val); fl->OnHint(HostTag, s); }
+    void openEditor(void* parent) { if (panel) closeEditor(); panel = DrumPanel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
+    void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
+
+    TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<int> moved{0};
+    float buf[kOutputs * 2][kChunk]; float* outs[kOutputs * 2];
+    struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
+    Drums d;
+    struct Init { Init(FLDrums& f) { for (int i = 0; i < kOutputs * 2; ++i) f.outs[i] = f.buf[i]; } } init{*this};
+};
+
+#ifdef _WIN32
+extern "C" __declspec(dllexport) TFruityPlug* _stdcall CreatePlugInstance(TFruityPlugHost* host, TPluginTag tag) { return new FLDrums(host, tag); }
+BOOL WINAPI DllMain(HINSTANCE i, DWORD why, LPVOID) { if (why == DLL_PROCESS_ATTACH) panelModuleInit(i); else if (why == DLL_PROCESS_DETACH) panelModuleExit(i); return TRUE; }
+#else
+extern "C" __attribute__((visibility("default"))) TFruityPlug* CreatePlugInstance(TFruityPlugHost* host, TPluginTag tag) { return new FLDrums(host, tag); }
+#endif

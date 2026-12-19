@@ -52,6 +52,7 @@ struct PanelWindow {
     virtual std::string askOpen(const std::vector<std::string>& extensions) = 0; // "" when cancelled
     virtual std::string askSave(const std::string& folder, const std::string& name, const std::string& extension) = 0;
     virtual void message(const wchar_t* text) = 0;
+    virtual void dragFile(const std::string& path) { (void)path; } // lets the user drag this file out of the window, into the host or a folder
 
     static std::unique_ptr<PanelWindow> open(void* parent, int w, int h, PanelEvents&);
 };

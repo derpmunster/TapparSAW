@@ -107,6 +107,11 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
 - Also in 1.0.8: Metal and Bells rebuilt (low booms, slower pressure grooves), Synthetic FM Bell and House cowbell quieter, the sound check (`tools/soundcheck.cpp`/`.py`, cumulative cuts in `tools/soundcheck.txt`, 119 pads cut). 3,709 grooves.
 - Demo of every kit in all four states: scratch renderer (switches the FX param every 2 bars on the kit's first groove), file in the project's niilbongo/demo folder. Not checked by ear.
 
+### NiilBongo after 1.0.8 (fix list, not built; Eetu: no build until he says)
+- The list with status: /mnt/project-files/niilbongo/NiilBongo fix list.md (project files). Trance percussion atonal (`pluckAtonal`, `cowbellAtonal`, `stickTick` in kits.py), Trance open hat (`openHi`), every ride `up=1.9` and `rideBell()` reworked, House congas in `TRIM`.
+- `tools/level.cpp` must not count the FX state trim (it did for one run: every pad dropped by its kit's Dry trim). Fixed (trims zeroed); after any relevel run the sound check `--write`, then `fxlevel` (4 rounds), then `aggrotrim.py`.
+- Tonality bench (scratch): share of a pad's energy in its three strongest partials, 5-300 ms, Dry. Snares about .45, the GM Acoustic side stick .3.
+
 ### NiilBongo 1.0.7 (2026-12-19): listening fixes
 Eetu went through the kits by ear (about 45 notes in half an hour). All of them are marked `1.0.7` in `tools/kits.py` and `tools/grooves.py`.
 - **Levels:** `kits.py` has `TRIM` (kit, pad: dB on top of the role's level), `NAME_TRIM` (by pad name, every kit) and `trimOf()`, which also turns down every high ringing bell/bar/plate/fm sound (tune 1200 Hz up, decay .3 s up) that has no trim of its own: the loudness bench hears those as quieter than he does. `python3 niilbongo/tools/kits.py -v` lists the automatic ones.

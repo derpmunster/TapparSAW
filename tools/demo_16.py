@@ -74,7 +74,7 @@ def phrase(s, t, start, notes, vel=.8, gate=.9):  # notes: (key or None, beats[,
 def demos():
     parts = []
     def demo(name, bpm, bars, build, **set):
-        s = Song(bpm, bars, -15); t = s.track(name, 0, 0, **set); build(s, t); f = 'demo %02d - %s' % (len(parts) + 1, name); s.render(f); parts.append(f)
+        s = Song(bpm, bars, -15); t = s.track(name, 0, 0, **set); build(s, t); s.lines.append('width 1.2'); f = 'demo %02d - %s' % (len(parts) + 1, name); s.render(f); parts.append(f)
     AM = [(57, 'm'), (53, 'M'), (48, 'M'), (55, 'M')]
 
     def supersaw(s, t):  # a closed filter opens over a syncopated chord figure; the saws spread; the last chord rings and closes
@@ -83,7 +83,7 @@ def demos():
             ns = [root - 12] + ch(root, kind) + [root + 12 + (7 if bar % 2 else 3 if kind[0] == 'm' else 4)]
             for b, l in ((0, .7), (.75, .7), (1.5, .45), (2, .7), (2.75, .7), (3.5, .45)): [s.note(t, bar * 4 + b, l, n, .7 + .15 * (b in (0, 2))) for n in ns]
         [s.note(t, 32, 7, n, .9) for n in [45] + ch(57, 'madd9') + [76]]
-        s.ramp(t, 0, 28, 'Cutoff', 220, 6000); s.ramp(t, 0, 28, 'O1Detune', .12, .42); s.ramp(t, 0, 24, 'Reso', .3, .08); s.ramp(t, 28, 32, 'Cutoff', 6000, 12000)
+        s.wob(t, 0, 28, 'Cutoff', 220, 6000, 4, 1.5); s.ramp(t, 0, 28, 'O1Detune', .12, .42); s.ramp(t, 0, 24, 'Reso', .3, .08); s.ramp(t, 28, 32, 'Cutoff', 6000, 12000)
         s.ramp(t, 32, 39, 'Cutoff', 12000, 300); s.ramp(t, 28, 34, 'RvMix', .18, .4)
     demo('Arctic Supersaw', 128, 10, supersaw)
 
@@ -92,7 +92,7 @@ def demos():
             root, kind = AM[bar % 4]; c = ch(root + 12, kind); line = [c[0], c[2], c[1] + 12, c[2], c[0] + 12, c[2], c[1] + 12, c[2], c[0], c[2], c[2] + 12, c[2], c[0] + 12, c[2], c[1] + 12, c[0] + 12]
             for q in range(16): s.note(t, bar * 4 + q * .25, .2, line[q] + (12 if bar >= 4 and q % 8 == 2 else 0), .6 + .3 * (q % 4 == 0) + .1 * (q % 4 == 2))
         s.note(t, 32, .5, 69, .9); s.note(t, 32, .5, 81, .9)
-        s.ramp(t, 0, 24, 'Cutoff', 280, 3600); s.ramp(t, 0, 24, 'FDec', 90, 520); s.ramp(t, 0, 24, 'ADec', 140, 900); s.ramp(t, 8, 28, 'FEnv', .3, .7); s.ramp(t, 24, 32, 'Cutoff', 3600, 900)
+        s.wob(t, 0, 24, 'Cutoff', 280, 3600, 2, 1.5); s.ramp(t, 0, 24, 'FDec', 90, 520); s.ramp(t, 0, 24, 'ADec', 140, 900); s.ramp(t, 8, 28, 'FEnv', .3, .7); s.ramp(t, 24, 32, 'Cutoff', 3600, 900)
         s.ramp(t, 0, 4, 'DlMix', .05, .05); s.ramp(t, 16, 32, 'DlMix', .05, .45); s.ramp(t, 24, 32, 'DlFeed', .42, .65); s.ramp(t, 0, 28, 'RvMix', .12, .4)
     demo('Sky Pluck', 134, 10, pluck)
 
@@ -102,7 +102,7 @@ def demos():
         for bar in range(8):
             for q, (key, acc, slide) in enumerate(B if bar % 4 == 3 else A): s.note(t, bar * 4 + q * .25, .3 if slide else .14, key, .95 if acc else .55)
         s.note(t, 32, 2, 45, 1)
-        s.ramp(t, 0, 28, 'Cutoff', 220, 4500); s.lfo(t, 0, 32, 'FEnv', .25, .7, 8); s.ramp(t, 0, 28, 'Reso', .7, .9); s.ramp(t, 8, 30, 'DistMix', .3, .85); s.ramp(t, 16, 32, 'FDec', 230, 420)
+        s.wob(t, 0, 28, 'Cutoff', 220, 4500, 4, 1.6); s.lfo(t, 0, 32, 'FEnv', .25, .7, 8); s.ramp(t, 0, 28, 'Reso', .7, .9); s.ramp(t, 8, 30, 'DistMix', .3, .85); s.ramp(t, 16, 32, 'FDec', 230, 420)
         s.ramp(t, 28, 32, 'Cutoff', 4500, 500); s.ramp(t, 32, 34, 'Cutoff', 500, 3000); s.ramp(t, 24, 32, 'DlMix', .14, .4)
     demo('Acid Wire', 128, 9, acid)
 
@@ -138,7 +138,7 @@ def demos():
         for bar, (root, kind) in enumerate(prog):
             for b, l in ((0, .4), (.75, .2), (1.5, .9), (2.75, .2), (3.25, .6)):
                 [s.note(t, bar * 4 + b, l, n, .85) for n in [root - 12] + ch(root + 12, kind)]; s.ramp(t, bar * 4 + b - .05, bar * 4 + b + l, 'MShift', tones[i % 8], tones[(i + 1) % 8], 2); i += 1
-        s.ramp(t, 0, 28, 'Cutoff', 600, 3800); s.ramp(t, 0, 24, 'MAmount', .35, 1); s.ramp(t, 0, 32, 'Reso', .3, .55)
+        s.wob(t, 0, 28, 'Cutoff', 600, 3800, 2, 1.4); s.ramp(t, 0, 24, 'MAmount', .35, 1); s.ramp(t, 0, 32, 'Reso', .3, .55)
         [s.note(t, 32, 3, n, .9) for n in [38] + ch(62, 'm9')]; s.ramp(t, 32, 35, 'MShift', -9, 9); s.ramp(t, 32, 35, 'Cutoff', 3800, 700)
     demo('Vowel Machine', 108, 9, vowel)
 
@@ -147,7 +147,7 @@ def demos():
                (69, 1.5), (72, .5), (76, 1), (79, .5), (81, .5), (84, 1.5), (83, .5), (81, 1), (79, 1), (81, 1.5), (79, .5), (76, 1), (79, 1), (81, 3.5)]
         phrase(s, t, 0, mel, .85, .97)
         for b in (0, 4, 16, 20, 28): s.bend(t, b - .02, b + .3, -1, 0)
-        s.ramp(t, 0, 16, 'Cutoff', 1300, 5200); s.ramp(t, 16, 28, 'Cutoff', 5200, 11000); s.ramp(t, 16, 28, 'O1Detune', .32, .45); s.ramp(t, 0, 2, 'DlMix', .12, .12); s.ramp(t, 26, 30, 'DlMix', .12, .6); s.ramp(t, 26, 30, 'DlFeed', .45, .72)
+        s.wob(t, 0, 16, 'Cutoff', 1300, 5200, 4, 1.25); s.wob(t, 16, 28, 'Cutoff', 5200, 9500, 2, 1.2); s.ramp(t, 16, 28, 'O1Detune', .32, .45); s.ramp(t, 0, 2, 'DlMix', .12, .12); s.ramp(t, 26, 30, 'DlMix', .12, .6); s.ramp(t, 26, 30, 'DlFeed', .45, .72)
         s.ramp(t, 29, 31.5, 'Cutoff', 11000, 2000); s.bend(t, 30.5, 31.5, 0, -1); s.bend(t, 33, 33.1, 0, 0)
     demo('Classic Trance', 138, 10, lead)
 
@@ -157,7 +157,7 @@ def demos():
         e = phrase(s, t, 0, mel, .8, .9); low = [40, 36, 43, 38, 40, 36, 43, 38]
         for bar in range(7): s.note(t, bar * 4, 3.5, low[bar] + 12, .6)
         [s.note(t, e + i * .12, 4, n, .7 + .04 * i) for i, n in enumerate([52, 59, 64, 67, 71, 76, 83, 88])]
-        s.ramp(t, 0, 20, 'MStrike', .05, 1); s.ramp(t, 0, 24, 'MAmount', .05, .9); s.ramp(t, 4, 24, 'MBody', .2, 1); s.ramp(t, 0, 24, 'Cutoff', 700, 4200); s.ramp(t, 20, 30, 'MGrain', .35, .8); s.ramp(t, 16, 30, 'DlMix', .22, .4)
+        s.ramp(t, 0, 20, 'MStrike', .05, 1); s.ramp(t, 0, 24, 'MAmount', .05, .9); s.ramp(t, 4, 24, 'MBody', .2, 1); s.wob(t, 0, 24, 'Cutoff', 700, 4200, 4, 1.4); s.ramp(t, 20, 30, 'MGrain', .35, .8); s.ramp(t, 16, 30, 'DlMix', .22, .4)
     demo('Glass Sky', 104, 9, glass)
 
     def kalimba(s, t):  # a synth pluck becomes a real kalimba as Morph comes in, then drifts up in tone
@@ -166,13 +166,13 @@ def demos():
             for q in range(16):
                 if not (bar % 2 and q in (11, 15)): s.note(t, bar * 4 + q * .25 + (.03 if q % 2 else 0), .4, pat[(q * (3 if bar % 4 == 3 else 1)) % 16] + (roots[bar] if q % 4 == 0 else 0) - (12 if q % 8 == 0 else 0), .55 + .3 * (q % 4 == 0) + .15 * (q % 8 == 6))
         [s.note(t, 32 + i * .1, 3, n, .8) for i, n in enumerate([50, 62, 69, 74, 78, 81])]
-        s.ramp(t, 0, 4, 'MAmount', 0, 0); s.ramp(t, 4, 20, 'MAmount', 0, 1); s.ramp(t, 0, 20, 'MStrike', .2, 1); s.ramp(t, 16, 28, 'MGrain', .35, .9); s.ramp(t, 0, 24, 'Cutoff', 1200, 6000); s.ramp(t, 24, 32, 'MShift', 0, 7, 2); s.ramp(t, 32, 33, 'MShift', 7, 0); s.ramp(t, 8, 30, 'RvMix', .15, .4)
+        s.ramp(t, 0, 4, 'MAmount', 0, 0); s.ramp(t, 4, 20, 'MAmount', 0, 1); s.ramp(t, 0, 20, 'MStrike', .2, 1); s.ramp(t, 16, 28, 'MGrain', .35, .9); s.wob(t, 0, 24, 'Cutoff', 1200, 6000, 3, 1.4); s.ramp(t, 24, 32, 'MShift', 0, 7, 2); s.ramp(t, 32, 33, 'MShift', 7, 0); s.ramp(t, 8, 30, 'RvMix', .15, .4)
     demo('Real Kalimba', 100, 9, kalimba)
 
     def arp(s, t):  # held chords, the sequencer runs: the filter sweeps up and down, the gate opens, resonance sings
         prog = [(57, 'm'), (53, 'M'), (48, 'M'), (55, 'M'), (57, 'm'), (53, 'M'), (60, 'M'), (55, 'M')]
         for i, (root, kind) in enumerate(prog): [s.note(t, i * 4, 3.95, n, .8) for n in ch(root, kind) + ([root + 12] if i >= 4 else [])]
-        c = s.val(t, 'Cutoff'); s.ramp(t, 0, 14, 'Cutoff', c * .18, c * 2.2); s.ramp(t, 14, 16, 'Cutoff', c * 2.2, c * .4); s.ramp(t, 16, 30, 'Cutoff', c * .4, c * 3.5); s.lfo(t, 16, 32, 'Reso', .15, .5, 4)
+        c = s.val(t, 'Cutoff'); s.wob(t, 0, 14, 'Cutoff', c * .18, c * 2.2, 2, 1.4); s.ramp(t, 14, 16, 'Cutoff', c * 2.2, c * .4); s.wob(t, 16, 30, 'Cutoff', c * .4, c * 3.2, 1, 1.4, 0, 'tri'); s.lfo(t, 16, 32, 'Reso', .15, .5, 4)
         s.ramp(t, 0, 28, 'SeqGate', .25, .95); s.ramp(t, 16, 32, 'DlMix', s.val(t, 'DlMix'), .45); s.ramp(t, 30, 32, 'Cutoff', c * 3.5, c * .3)
         [s.note(t, 32, .25, n, .9) for n in ch(57, 'm')]
     demo('Endless Arp', 136, 9, arp)
@@ -190,7 +190,7 @@ def demos():
         for bar, (root, kind) in enumerate(prog):
             for b, l in ((0, .9), (1.5, .4), (2, .25), (2.5, .9), (3.5, .4)): [s.note(t, bar * 4 + b, l, n, .8 + .1 * (b == 0)) for n in [root - 12] + ch(root + 12, kind)]
         [s.note(t, 32, 5, n, .95) for n in [40, 52] + ch(64, 'm') + [76]]
-        c = s.val(t, 'Cutoff'); s.ramp(t, 0, 16, 'Cutoff', c * .25, c * .8); s.ramp(t, 16, 30, 'Cutoff', c * .8, c * 1.8); s.ramp(t, 0, 28, 'FEnv', .2, .8); s.ramp(t, 0, 28, 'FDec', 120, 420)
+        c = s.val(t, 'Cutoff'); s.wob(t, 0, 16, 'Cutoff', c * .25, c * .8, 4, 1.3); s.wob(t, 16, 30, 'Cutoff', c * .8, c * 1.7, 2, 1.35); s.ramp(t, 0, 28, 'FEnv', .2, .8); s.ramp(t, 0, 28, 'FDec', 120, 420)
         s.ramp(t, 32, 33, 'Cutoff', c * .2, c * .2); s.ramp(t, 33, 36.5, 'Cutoff', c * .2, c * 2.5, 2); s.ramp(t, 16, 34, 'ChMix', s.val(t, 'ChMix'), .6)
     demo('Polysynth Brass', 118, 10, brass)
     return parts

@@ -132,7 +132,7 @@ drumKit("House", dict(glue=.35, revSize=.4, revDecay=1.2, comp=.15, compPunch=.7
         kick909(52, .5, drive=.22), snare909(195), clap(.56, .3), snare909(230, tone=.8, noiseDecay=.14),
         toms(tomAnalog, 95), hatReal(.055, 330), hatReal(.03, 330, tone=.7), hatReal(.42, 330), cymbal(1.5), ride(1.6, tune=1700, tone=.95), rim(1700),
         [P("Shaker", "hat", shaker(.08)), P("Tambourine", "hat", tambourine()), P("Conga Hi", "perc", conga(330)), P("Conga Lo", "perc", conga(240)),
-         P("Conga Slap", "perc", conga(330, slap=True)), P("Cowbell", "perc", cowbell(560)), P("Clap Room", "clap", clap(.5, .6), reverb=.5),
+         P("Conga Slap", "perc", conga(330, slap=True)), P("Cowbell", "perc", cowbell(560, decay=.45) + air(.3, .3, attack=.06)), P("Clap Room", "clap", clap(.5, .6), reverb=.5),
          P("Snap", "clap", snap()), P("Bongo", "perc", bongo(460)), P("Clave", "perc", clave()), P("Open Hat 2", "ohat", hatReal(.7, 380, tone=.8), choke=HATS),
          P("Ride Bell", "cym", rideBell(1650)), P("Sub Boom", "kick", subDrop(45)), P("Noise Riser", "fx", noiseSweep(1.5, 1.4)), P("Stab Perc", "perc", blip(520, chr=.6, decay=.2)),
          P("Kick Soft", "kick", kick909(50, .6, snap=.2, drive=.1))])
@@ -419,12 +419,13 @@ def encode(fields, defaults, values):
 
 # 1.0.1 (Eetu): risers and swells must not play in grooves, and any groove plays on any kit. So every kit keeps
 # its effect pads in the last two slots (B15, B16), which grooves.py never uses; and risers and rides are quieter.
-TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "Cowbell 808"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7} # 1.0.7 (Eetu: too loud): decibels on top of the role's level
+TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "Cowbell 808"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5} # 1.0.7 (Eetu: too loud): decibels on top of the role's level
 NAME_TRIM = [("Agogo", -6), ("Cuica", -6), ("^Triangle$", -7), ("Chimes", -8), ("Zill", -6)] # 1.0.7 (Eetu: way too loud), in every kit that has them
 # 1.0.7: Eetu found one high ringing sound after another "way too loud" (triangle, chimes, zills, crotale, coin drop, glass clink,
 # spoon tap): the loudness bench hears a thin high ring as quieter than an ear does. So every such sound without a trim of its own gets one.
 def trimOf(kit, pname, role, layers):
     t = TRIM.get((kit, pname), 0) + sum(d for n, d in NAME_TRIM if re.search(n, pname))
+    t += SOUNDCHECK.get((kit, pname), 0)
     if kit == "Metal and Bells" and role != "kick": t -= 3
     l = layers[0]
     if t in (0, -3) and kit + pname != "Metal and BellsTriangle" and "Ride" not in pname and role in ("perc", "cym", "hat", "fx") and l.get("model") in (MODELS["bell"], MODELS["bar"], MODELS["plate"], MODELS["fm"]) and l.get("tune", 0) >= 1200 and l.get("decay", 0) >= .3:
@@ -432,6 +433,11 @@ def trimOf(kit, pname, role, layers):
         AUTO.append(kit + " " + pname)
     return t
 AUTO = []
+# 1.0.8: the sound check's cuts (soundcheck.py: loudness as an ear weighs it, against the rest of the kit)
+SOUNDCHECK = {}
+if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "soundcheck.txt")):
+    for _l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "soundcheck.txt")):
+        if "|" in _l and not _l.startswith("#"): _k, _p, _d = _l.rstrip("\n").split("|"); SOUNDCHECK[(_k, _p)] = float(_d)
 def swap(kit, a, b):
     pads = next(k[3] for k in KITS if k[0] == kit)
     pads += [None] * (32 - len(pads)); pads[a], pads[b] = pads[b], pads[a]

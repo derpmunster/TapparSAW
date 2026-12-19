@@ -66,7 +66,7 @@ def hatAcoustic(decay=.07, tone=.85, tune=3600, **k):
               noiseDecay=min(.2, .02 + decay * .4), velTone=.6, vary=.4).o(k)]
 def hatReal(decay=.06, tune=360, tone=.85, **k): return hatAcoustic(decay, min(1, tone), tune * 10, **k) # for the kits whose hats were recordings of real ones
 def cymbal(decay=1.6, tune=360, tone=.8, **k):
-    return [S("cymbal", tune=tune, decay=decay * 2.1, pitch=0, tone=.56 + (tone - .8) * .8, chr=.75, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)]
+    return [S("cymbal", tune=tune, decay=decay * 2.1, pitch=0, tone=.82 + (tone - .8) * .5, chr=.75, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)]
 def ride(decay=1.8, tone=.85, **k):
     return [S("cymbal", tune=500, decay=decay * 2.6, pitch=0, tone=.62 + (tone - .85) * .8, chr=.25, spread=.45, snap=.6, noise=.1, noiseMode=HIGH, noiseDecay=.02, velTone=.5, vary=.25).o(k)]
 def rideBell(**k): return [S("bell", tune=820, decay=1.6, pitch=0, chr=.95, spread=.2, snap=.5, tone=.85).o(k),

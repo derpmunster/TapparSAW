@@ -95,5 +95,5 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
 - Kits come from `niilbongo/tools/kits.py` (writes `engine/FactoryKits.h`; levels from `tools/levels.txt`, measured by `tools/level.cpp`), grooves from `tools/grooves.py` (writes `engine/Grooves.h` and the .mid files). Demo: `tools/demo.py`.
 - Append only: `enum Model`, the field lists in `engine/Kit.h`, the 400 host parameters, groove numbers (kit * 16 + place). VST3 ID `0xFDD78CC9, 0xD999436C, 0xAACBF327, 0x4BAAEF2D` never changes.
 - Guide: https://claude.ai/artifact/QUoyrFLQDM8yE4xniiVEw3 , exported to `docs/NiilBongo Users Guide.pdf`.
-- Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h).
+- Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h); `small` is a macro in MSVC's Windows headers.
 - Not checked by ear (levels and tone are set by measurement against CC0 recordings that are not shipped), and song sync was only run in the stand-in host, not in real FL Studio.

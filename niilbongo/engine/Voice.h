@@ -81,13 +81,16 @@ public:
             P& p = part[k];
             const float c = c0 + (c1 - c0) * (k + .5f + .4f * mode.next()) / kPartials, f = warp * (std::exp(c / warp) - 1), width = (c1 - c0) / kPartials * (1 + f / warp);
             float power = width / (1 + std::pow(f / fc, 4.f)); if (f < tune) power *= std::pow(f / tune, 4.f);
+            power *= std::pow(std::clamp(f, 300.f, 7000.f) / 7000, 1.2f * wash); // a washy cymbal is mostly highs: its low modes are far quieter
             power *= 1 + .8f * (1 - edge) * std::exp(-std::pow(std::log2(f / (tune * 2.2f)), 2.f)); // towards the bell: the middle modes stand out
             const float amp = std::sqrt(power) * std::exp(scatter * mode.next()) * std::exp(.3f * vary * hit.next()); // some modes take the hit far better than their neighbours
             const float sizeHz = 1000 * std::max(1.f, tune / 400); // a sizeHz cymbal keeps its highs for longer
             float ring = std::min(1.f, std::pow(f / 700, 1.3f)) * std::pow(std::max(f, sizeHz) / sizeHz, -.45f) / (1 + std::pow(f / 16000, 4.f)); // lows and highs die first
+            ring *= 1 - .5f * wash * std::exp(-std::pow(std::log2(f / 1000), 2.f)); // measured on a crash: the modes around 1 kHz are gone in half the time of their neighbours
             ring = std::max(.004f, decay * ring * std::exp(.35f * mode.next()));
             const float under = 1 / (1 + (f / fc0) * (f / fc0)), tau = (.012f + .03f * std::pow(f / 1000, .65f)) * (.5f + wash);
             p.amp = amp; p.dk = std::exp(-6.908f * frame / ring); p.bl = bloom * (1 - under) / (1 + (f / 6000) * (f / 6000)); p.kb = std::exp(-frame / tau);
+            p.jit = 4 * wash * (.4f + .6f * velocity) * std::min(1.f, f / 3000); p.kj = std::exp(-frame / (.1f + .3f * wash)); // right after a hard hit the modes shake each other: a rush of noise that clears into a ring
             const float ph = 3.14159265f * hit.next(), turn = kTau * f * hop / sr, bin = f * n / sr;
             p.pr = std::cos(ph); p.pi = std::sin(ph); p.rr = std::cos(turn); p.ri = std::sin(turn); p.bin = (int)bin; p.fine = (int)((bin - p.bin) * kFine + .5f);
             total += (double)amp * amp;
@@ -99,7 +102,7 @@ public:
     float sample() { if (pos == hop) { next(); pos = 0; } return acc[pos++]; }
 
 private:
-    struct P { float amp, dk, bl, kb, pr, pi, rr, ri; int bin, fine; };
+    struct P { float amp, dk, bl, kb, pr, pi, rr, ri, jit, kj; int bin, fine; };
     static const float* lobe() { // the Hann window seen in the frequency domain, kFine points to a bin
         static const std::vector<float> t = [] { std::vector<float> v(2 * kLobe * kFine + 1); auto sinc = [](double x) { return std::fabs(x) < 1e-9 ? 1. : std::sin(3.14159265358979 * x) / (3.14159265358979 * x); };
             for (size_t i = 0; i < v.size(); ++i) { const double x = (double)i / kFine - kLobe; v[i] = (float)(.5 * sinc(x) + .25 * sinc(x - 1) + .25 * sinc(x + 1)); } return v; }();
@@ -116,12 +119,15 @@ private:
                 const float c = a * p.pr, s = a * p.pi; const float* h = table + kFine - p.fine; int bin = p.bin - kLobe + 1; float sign = bin & 1 ? -1.f : 1.f;
                 for (int j = 0; j < 2 * kLobe; ++j, ++bin, h += kFine, sign = -sign) if (bin > 0 && bin < top) { const float v = *h * sign; re[bin] += c * v; im[bin] += s * v; }
             }
+            if (p.jit > .02f) { // turn the phase by a random step
+                shake = shake * 1664525u + 1013904223u; const float w = p.jit * ((shake >> 8) * (2.f / 16777216.f) - 1), cw = std::cos(w), sw2 = std::sin(w);
+                const float qr = p.pr * cw - p.pi * sw2; p.pi = p.pr * sw2 + p.pi * cw; p.pr = qr; p.jit *= p.kj; const float nrm = 1 / std::sqrt(p.pr * p.pr + p.pi * p.pi); p.pr *= nrm; p.pi *= nrm; }
             const float pr = p.pr * p.rr - p.pi * p.ri; p.pi = p.pr * p.ri + p.pi * p.rr; p.pr = pr;
         }
         fft->inverse(re.data(), im.data());
         for (int i = 0; i < n; ++i) acc[i] += re[i];
     }
-    float sr = 44100, swing = 0, swPh[8] = {}, swRate[8] = {}; int n = 1024, hop = 512, pos = 0; const Fft* fft = nullptr;
+    uint32_t shake = 12345; float sr = 44100, swing = 0, swPh[8] = {}, swRate[8] = {}; int n = 1024, hop = 512, pos = 0; const Fft* fft = nullptr;
     std::vector<float> re, im, acc; std::vector<P> part;
 };
 

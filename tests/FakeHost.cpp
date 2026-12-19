@@ -176,6 +176,14 @@ int main(int argc, char** argv) {
       render(400); size_t at = out.size(); render(100); const double quiet = sum(at); on(0, 5700); at = out.size(); render(400); const double played = sum(at);
       plug->Voice_Release(handles[0]); render(400); at = out.size(); render(100); const double after = sum(at); printf("      Axechops: %.3g before a key, %.3g while held, %.3g after\n", quiet, played, after);
       check(quiet < 1e-6 && played > 1 && after < 1e-6, "a held key plays the phrase, letting go stops it");
+      { // the held note's own values from FL reach the phrase while it plays: a slide or per-note pitch, volume, Mod X
+        struct R { double e, d; int z; }; const int cut0 = getp(param("Filter Cutoff")); setp("Filter Cutoff", .6f);
+        auto pass = [&](float pitch, float vol, float cut) { on(0, 5700); render(1); P[0].FinalLevels.Pitch += pitch; P[0].FinalLevels.Vol = vol; P[0].FinalLevels.FCut = cut; render(9); const size_t o = out.size(); render(150);
+            double e = 0, d = 0; int z = 0; for (size_t i = o + 1; i < out.size(); ++i) { e += out[i] * out[i]; d += (out[i] - out[i - 1]) * (out[i] - out[i - 1]); z += (out[i - 1] < 0) != (out[i] < 0); } plug->Voice_Release(handles[0]); render(400); return R{e, d, z}; };
+        const R a = pass(0, .8f, 0), up = pass(1200, .8f, 0), soft = pass(0, .4f, 0), dark = pass(0, .8f, -1);
+        printf("      a held note bent an octave: %d zero crossings against %d; at half volume %.2f of the energy; Mod X -1: %.2f of the brightness\n", up.z, a.z, soft.e / a.e, (dark.d / dark.e) / (a.d / a.e));
+        check(up.z > 1.6 * a.z && up.z < 2.5 * a.z && soft.e < .6 * a.e && soft.e > .1 * a.e && dark.d / dark.e < .5 * (a.d / a.e), "the phrase follows its note's slides, per-note pitch, volume and Mod X from FL"); setp("Filter Cutoff", cut0 / 65536.f);
+      }
       songBeats = 16; plug->Dispatcher(FPD_SetPlaying, 0, 1); on(0, 5700); render(100); at = out.size(); render(200); const double song = sum(at); plug->Voice_Release(handles[0]); plug->Dispatcher(FPD_SetPlaying, 0, 0); render(400); check(song > 1, "and plays with the song running");
       click(e, 14 + 954 + 60, 114); pump(30); printf("      To piano roll: %d notes, first %d\n", prCount, prNote); c = chops(); check(prCount > 0 && prNote > 20 && prNote < 110 && c.size() > 3 && c[1] == 0, "To piano roll puts the phrase into FL's piano roll and switches Axechops off, so the notes play as written"); click(e, 421, 114); pump(30);
       click(e, 184, 114); pump(30); c = chops(); auto under2 = [&](int x, int y) { menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(x, y)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(x, y)); return menuParam; };

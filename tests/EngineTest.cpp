@@ -193,6 +193,18 @@ int main(int argc, char** argv) {
       decodeChop(lead, buf, kChopMost); const int want = chopRootNote(2, 0) + chopSemis(buf[0].deg, kChops[lead].scale, buf[0].alt);
       { Chop a(lead), b(lead); a.on(60); b.on(62); a.run(12000); b.run(12000); const int pa = a.pitchAt(2000, 8192), pb = b.pitchAt(2000, 8192); printf("      %s from C plays %d (written %d), from D %d\n", kChops[lead].name, pa, want, pb); check(pa == want && pb == want + 2, "a phrase plays from the key you hold"); }
       { Chop a(lead, 7); a.on(40); a.run(12000); check(a.pitchAt(2000, 8192) == want + chopRootNote(2, 7) - chopRootNote(2, 0), "or in the key you chose, from any key"); }
+      { // the phrase follows the key it plays from, as FL's note properties and slides or VST3's note expression change it
+        auto cents = [](const Buf& b, size_t from, size_t n, int midi) { double best = 0; int at = 0; for (int c = -60; c <= 60; c += 5) { const double l = level(b, 440 * exp2((midi - 69 + c / 100.) / 12), 48000, from, n); if (l > best) best = l, at = c; } return at; };
+        auto key = [](float gain, float cents, float modX) { VoiceInput k = Rig::note(60, gain); k.velocity = .8f; k.pitchCents += cents; k.modX = modX; return k; };
+        Chop a(lead); a.s.noteOn(key(.7f, 40, 0)); a.run(12000); const int fine = cents(a.L, 2000, 8192, want);
+        Chop b(lead); const int hb = b.on(60); b.run(12000); b.s.setInput(hb, key(.7f, 200, 0)); b.run(12000); const int up = b.pitchAt(15000, 8192);
+        Chop b2(lead); const int hb2 = b2.on(60); b2.run(12000); b2.s.setInput(hb2, key(.7f, 1200, 0)); b2.run(36000); const int octave = b2.pitchAt(26000, 8192);
+        Chop c(lead); const int hc = c.on(60); c.run(12000); const double loud = rms(c.L, 4000, 8000); c.s.setInput(hc, key(.35f, 0, 0)); c.run(12000); const double soft = rms(c.L, 15000, 8000);
+        Chop d(lead); d.set(Cutoff, 2000); const int hd = d.on(60); d.run(12000); d.s.setInput(hd, key(.7f, 0, -1)); d.run(12000); const double open = rms(d.L, 4000, 8000), dark = rms(d.L, 15000, 8000); // Mod X -1 takes the cutoff 4 octaves down, under the note
+        Chop e(lead); e.on(60); e.run(36000); const int second = e.pitchAt(26000, 8192);
+        printf("      a key 40 cents sharp plays the phrase %+d cents; bent 2 semitones the note moves from %d to %d; bent an octave, a later note plays %d (unbent %d); half the key's volume: %.2f; Mod X -1: level %.3f to %.3f\n", fine, want, up, octave, second, soft / loud, open, dark);
+        check(fine >= 30 && fine <= 50 && up == want + 2 && second > 0 && octave == second + 12 && soft / loud > .4 && soft / loud < .6 && dark < open / 4, "a phrase follows its key: per-note pitch and slides, volume, and Mod X on the filter");
+      }
       int chords = -1; for (int i = 0; i < kNumChops && chords < 0; ++i) if (kChops[i].role == 1 && kChops[i].bars >= 2) { decodeChop(i, buf, kChopMost); if (buf[0].at == 0) chords = i; }
       { Chop a(chords), b(chords); a.on(57); b.on(57); a.run(96000, 128); b.run(96000, 500); double e = 0; for (size_t i = 0; i < a.L.size(); ++i) e = std::max(e, (double)fabsf(a.L[i] - b.L[i])); size_t first = 0; while (first < a.L.size() && fabsf(a.L[first]) < 1e-3f) ++first;
         printf("      %s: first sound after %zu samples, blocks of 128 and 500 differ by %.1g\n", kChops[chords].name, first, e); check(first < 120 && e < 1e-4 && a.s.chopPosition() > 0, "the phrase starts with the key and keeps time to the sample"); }

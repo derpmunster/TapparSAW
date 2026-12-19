@@ -1,15 +1,17 @@
 // Measures every factory pad, for kits.py: "kit pad loudness", the loudest 10 ms in dB with the pad's level at 0 dB.
 // Also checks that every pad sounds, stays finite and ends. Report lines start with '#'.
 #include <cstdio>
+#include <memory>
 #include "../engine/Drums.h"
 #include "../engine/Factory.h"
 using namespace nb;
 int main() {
-    static Drums d; d.setSampleRate(48000);
+    auto fresh = [] { auto p = std::make_unique<Drums>(); p->setSampleRate(48000); return p; }; std::unique_ptr<Drums> dp = fresh(); /* a fresh engine for each pad: its hit does not depend on what was measured before it */
     for (int k = 0; k < kNumFactoryKits; ++k) {
         Kit kit = factoryKit(k);
         for (int i = 0; i < 32; ++i) {
             if (kit.pad[i].empty()) continue;
+            dp = fresh(); Drums& d = *dp;
             { std::lock_guard<std::mutex> g(d.edit); d.kit = kit; float* m = d.kit.master; m[MRevLevel] = m[MDlyLevel] = m[MComp] = m[MGlue] = m[MTape] = m[MLimit] = 0; m[MVolume] = 0;
               for (auto& p : d.kit.pad) { p.fx.level = 0; p.fx.reverb = p.fx.delay = 0; p.fx.pan = 0; } for (auto& f : d.kit.fxs) f.trim = 0; } /* 1.0.8: the FX state's loudness trim is not the pad's */
             d.flush(); d.trigger(i, 1);

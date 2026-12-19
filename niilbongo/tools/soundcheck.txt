@@ -3,13 +3,13 @@ Afro|Agogo Hi|-4.6
 Afro|Agogo Lo|-4.9
 Afro|Balafon Hi|-8.1
 Afro|Balafon Lo|-7.5
-Afro|Clap|-9.9
+Afro|Clap|-11.1
 Afro|Conga|-3.3
 Afro|Dundun Bell|-7.1
 Afro|Kalimba|-8.5
 Afro|Udu Hi|-0.6
 Breakbeat|Clap Room|-3.6
-Breakbeat|Conga|-0.6
+Breakbeat|Conga|-2
 Breakbeat|Cowbell|-7.7
 Breakbeat|Crash|-0.9
 Breakbeat|Ride Bell|-4.9
@@ -25,9 +25,9 @@ Foley|Bottle Blow|-12.4
 Foley|Bottle Tap|-10.8
 Foley|Chair Creak|-12.3
 Foley|Coin Drop|-21.1
-Foley|Glass Clink|-21.5
+Foley|Glass Clink|-22.2
 Foley|Hand Clap|-19
-Foley|Match Strike|-9.9
+Foley|Match Strike|-10.6
 Foley|Pan Hit|-18.4
 Foley|Paper Rustle|-7.4
 Foley|Pot Lid|-12.9
@@ -35,7 +35,7 @@ Foley|Rubber Band|-17.3
 Foley|Spoon Tap|-18.1
 Foley|Water Drop|-6.6
 Foley|Window Tap|-10
-Foley|Zipper|-10.5
+Foley|Zipper|-11.8
 GM Acoustic|Chinese Cymbal|-2.4
 GM Acoustic|Cowbell|-4.9
 GM Acoustic|High Agogo|-0.8
@@ -56,12 +56,12 @@ Indian|Chimta|-3
 Indian|Manjira|-7.7
 Indian|Mridangam Dhi|-4.4
 Indian|Mridangam Num|-5.9
-Indian|Tabla Na|-1.4
-Indian|Tabla Tin|-5.8
+Indian|Tabla Na|-2.8
+Indian|Tabla Tin|-6.6
 Indian|Tabla Tun|-5.4
-Jazz|Brush Swirl|-1.5
+Jazz|Brush Swirl|-3.9
 Jazz|Brush Swish|-8.3
-Jazz|Cowbell|-0.5
+Jazz|Cowbell|-1.9
 Jungle|Air Horn Blip|-9.3
 Jungle|Cowbell|-7.7
 Jungle|Crash Trash|-0.7
@@ -79,51 +79,54 @@ Latin|Guiro|-3.2
 Latin|Quinto|-1.7
 Latin|Timbale Hi|-1.2
 Latin|Triangle|-8.3
-Latin|Whistle|-6.4
+Latin|Whistle|-7.1
 Lo-fi Chill|Bell Soft|-15.1
 Lo-fi Chill|Conga Soft|-2.6
 Lo-fi Chill|Kalimba|-11.9
 Lo-fi Chill|Snare Brush|-6.8
 Metal|Cowbell|-2.9
-Metal|Ride Bell|-3
-Metal|Snare Crack|-5.1
+Metal|Ride Bell|-3.9
+Metal|Snare Crack|-5.8
 Metal and Bells|Anvil|-7.5
 Metal and Bells|Cowbell|-3.1
-Metal and Bells|Cowbell Lo|-2.3
+Metal and Bells|Cowbell Lo|-2.9
 Metal and Bells|Dark Bell|-0.8
-Metal and Bells|Iron Bell|-9.6
+Metal and Bells|Iron Bell|-10.1
 Metal and Bells|Pipe Hit|-4.5
-Metal and Bells|Rail Hit|-4.7
+Metal and Bells|Rail Hit|-5.3
 Metal and Bells|Singing Bowl|-5.2
 Metal and Bells|Tank Hit|-1.4
 Metal and Bells|Triangle|-5.5
 Metal and Bells|Tubular Bell|-4.3
-Metal and Bells|Wind Chimes|-4.5
-Middle Eastern|Bell Tree|-9.4
-Middle Eastern|Bendir|-0.7
+Metal and Bells|Wind Chimes|-5.3
+Middle Eastern|Bell Tree|-10.9
+Middle Eastern|Bendir|-4.7
 Middle Eastern|Hand Clap|-11.8
-Middle Eastern|Zills|-7.4
-Orchestral|Anvil|-8.2
-Orchestral|Clash Cymbals|-3.5
-Orchestral|Crotale|-12.9
+Middle Eastern|Zills|-7.9
+Orchestral|Anvil|-8.9
+Orchestral|Clash Cymbals|-4.1
+Orchestral|Crotale|-13.5
 Orchestral|Glockenspiel|-11.5
-Orchestral|Marimba|-9.4
+Orchestral|Marimba|-10.4
 Orchestral|Ratchet|-5.9
-Orchestral|Suspended Cymbal|-3.3
-Orchestral|Tambourine|-3.3
-Orchestral|Timpani Hi|-0.7
-Orchestral|Triangle|-12.3
-Orchestral|Tubular Bell|-12.1
-Orchestral|Xylophone|-9
-Pop Rock|Cowbell|-1.8
+Orchestral|Snare Drum|-3.4
+Orchestral|Suspended Cymbal|-4.4
+Orchestral|Tambourine|-4.1
+Orchestral|Timpani Hi|-1.6
+Orchestral|Triangle|-13.1
+Orchestral|Tubular Bell|-12.6
+Orchestral|Xylophone|-9.6
+Pop Rock|Cowbell|-3.1
 Pop Rock|Ride Bell|-2.5
 Synthetic|Downlifter|-4.2
-Synthetic|FM Bell|-3.3
+Synthetic|FM Bell|-4.5
+Synthwave|Hi Tom|-0.6
 Synthwave|Orch Hit Perc|-2.9
+Synthwave|Ride Bell|-0.8
 Techno|Industrial Clank|-1.5
-Trance|Clap Big|-1.7
+Trance|Clap Big|-3.4
 Trance|Downlifter|-9.9
-Trance|Ride Bell|-0.6
+Trance|Ride Bell|-1.2
 Trance|Snare 2|-7.5
 Trap|Bell Perc|-11.3
 Trap|Hi Tom|-0.9

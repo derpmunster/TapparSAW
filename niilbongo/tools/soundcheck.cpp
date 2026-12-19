@@ -3,6 +3,7 @@
 // Every factory pad as the kit plays it (its level, effects, master chain, AGGRO 50), hit at velocity v.
 // Prints: kit pad LUFS-momentary(400 ms max) LUFS-100ms-max peak raw10ms length
 #include <cstdio>
+#include <memory>
 #include <cmath>
 #include "niilbongo/engine/Drums.h"
 #include "niilbongo/engine/Factory.h"
@@ -13,13 +14,14 @@ Bq kShelf() { return {1.53512485958697, -2.69169618940638, 1.19839281085285, -1.
 Bq kHp() { return {1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621}; }
 int main(int argc, char** argv) {
     const float vel = argc > 1 ? (float)atof(argv[1]) : 1.f;
-    static Drums d; d.setSampleRate(48000); FILE* dump = argc > 2 ? fopen(argv[2], "wb") : nullptr; const int state = argc > 3 ? atoi(argv[3]) : 2; // 1.0.8: which FX state (0 Dry, 1 Room, 2 Mix, 3 Big); Mix is how the kits were checked before
+    auto fresh = [] { auto p = std::make_unique<Drums>(); p->setSampleRate(48000); return p; }; std::unique_ptr<Drums> dp = fresh(); /* a fresh engine for each pad: its hit does not depend on what was measured before it */ FILE* dump = argc > 2 ? fopen(argv[2], "wb") : nullptr; const int state = argc > 3 ? atoi(argv[3]) : 2; // 1.0.8: which FX state (0 Dry, 1 Room, 2 Mix, 3 Big); Mix is how the kits were checked before
     const int only = argc > 4 ? atoi(argv[4]) : -1; // and only this kit
     for (int k = 0; k < kNumFactoryKits; ++k) {
         if (only >= 0 && k != only) continue;
         Kit kit = factoryKit(k); kit.applyFx(state, false);
         for (int i = 0; i < 32; ++i) {
             if (kit.pad[i].empty()) continue;
+            dp = fresh(); Drums& d = *dp;
             { std::lock_guard<std::mutex> g(d.edit); d.kit = kit; }
             d.flush(); d.trigger(i, vel);
             const int n = 48000 * 5; std::vector<float> L(n), R(n);

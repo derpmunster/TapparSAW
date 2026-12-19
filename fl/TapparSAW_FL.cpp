@@ -51,6 +51,8 @@ public:
             case FPD_MIDIIn: if ((value & 0xF0) == 0x90) gActive = this; return 0; // a key played live; FL goes on with it
             case FPD_SetSampleRate: if (value > 0) { Lock l(m); ins.synth.setSampleRate((double)value); } break;
             case FPD_Flush: { Lock l(m); ins.synth.flush(); break; }
+            case FPD_SetPlaying: playing = value != 0; break; // Axechops follows the song (since 1.9)
+            case FPD_SetTimeSig: if (value && ((PTimeSigInfo)value)->PPQ > 0) ppq = ((PTimeSigInfo)value)->PPQ; break;
             case FPD_UseVoiceLevels: return index == 0 || index == 1 ? 1 : 0;
             case FPD_GetParamInfo: if (index >= 0 && index < NumParams) return kParams[index].kind == Kind::Choice ? PI_CantInterpolate : kParams[index].kind == Kind::Bipolar ? PI_Centered : 0; break;
         }
@@ -87,6 +89,7 @@ public:
     void _stdcall Eff_Render(PWAV32FS, PWAV32FS, int) override {}
     void _stdcall Gen_Render(PWAV32FS dest, int& length) override {
         auto* out = reinterpret_cast<float(*)[2]>(dest);
+        { TFPTime now = {0, 0}; const bool on = playing.load(); if (on) fl->Dispatcher(HostTag, FHD_GetMixingTime, 0, (intptr_t)&now); Lock l(m); ins.synth.setTransport(on, now.t); } // where the song is, in beats
         for (int pos = 0; pos < length;) {
             const int n = std::min(kChunk, length - pos);
             intptr_t dead[Synth::kVoices]; int deadCount = 0;
@@ -151,6 +154,14 @@ public:
         VoiceInput in; in.velocity = vel; in.pitchCents = 100.f * note; fl->ComputeLRVol(in.gainL, in.gainR, 0, vel);
         ins.synth.noteOnAt(i, in); v[i] = {}; v[i].panel = true; v[i].note = note; v[i].velocity = vel; ins.light(note, true);
     }
+    bool toPianoRoll(const std::vector<ChopEvent>& ev) override { // an Axechops phrase into this channel's piano roll, at the start of the pattern
+        if (ev.empty()) return false; const int q = ppq.load();
+        std::vector<char> mem(sizeof(TNotesParams) + sizeof(TNoteParams) * ev.size()); auto* np = reinterpret_cast<PNotesParams>(mem.data());
+        np->Target = 1; np->Flags = 0; np->PatNum = -1; np->ChanNum = -1; np->Count = (int)ev.size(); // Flags 0: added to what is there, nothing deleted
+        for (size_t i = 0; i < ev.size(); ++i) { TNoteParams& n = np->NoteParams[i]; n = {}; n.Position = (int)std::lround(ev[i].at * q); n.Length = std::max(1, (int)std::lround(ev[i].len * q)); n.Vol = std::clamp((int)std::lround(ev[i].vel * 128), 1, 128); n.Note = (short)ev[i].note; }
+        fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np);
+        return true;
+    }
     void edit(int p, float n) override { gActive = this; ins.synth.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
     void endEdit(int) override {}
     void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); }
@@ -189,7 +200,7 @@ private:
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
 
     TFruityPlugHost* fl; Panel* panel = nullptr;
-    std::recursive_mutex m; std::atomic<bool> threadSafe{false};
+    std::recursive_mutex m; std::atomic<bool> threadSafe{false}, playing{false}; std::atomic<int> ppq{96};
     Slot v[Synth::kVoices]; float L[kChunk], R[kChunk];
     KnobPickup pickup; ProgramSteps programs; std::atomic<bool> moved[NumParams] = {};
     Instrument ins;

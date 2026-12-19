@@ -73,6 +73,7 @@ struct Instrument {
         const FxOrder fx = synth.fxOrder(); put(fx.data(), fx.size()); putWave(synth.waves[2]); // since 1.3
         const BodyModel* b = im.body.get(); int32_t kind = b && b->modes ? 2 : 0; for (int i = 0; i < kNumBuiltIns; ++i) if (b && b == builtInBody(i).get()) kind = 100 + i; // since 1.4: 0 none, 2 in full, 100 and up built in
         put(&kind, 4); if (kind == 2) { const int32_t modes = b->modes; put(&modes, 4); put(&b->held, 4); put(&b->knock, 4); put(&b->breath, 4); put(&b->swell, 4); put(&b->fade, 4); put(&b->ref, 4); put(b->tone, sizeof b->tone); put(b->ratio, modes * 4); put(b->gain, modes * 4); put(b->ring, modes * 4); put(b->noise.data(), b->noise.size()); }
+        { int32_t c[ChopSettings::kFields + 1]; c[0] = ChopSettings::kFields; synth.chops().toInts(c + 1); put(c, sizeof c); const int32_t tail[2] = {(int32_t)sizeof c, 0x31455841}; put(tail, sizeof tail); } // since 1.9, at the very end: Axechops, then its size and "AXE1"
         return o;
     }
     // Accepts states from older versions with fewer parameters. Returns false and changes nothing if it is not ours.
@@ -102,6 +103,9 @@ struct Instrument {
         }
         if (head[2] <= SeqKeys) for (int p : {MBody, MStrike, MGrain}) synth.set(p, 0); // Morph as it was
         synth.leaning = head[2] <= SeqKeys || (head[3] & 2);
+        if (knobsOut) { ChopSettings c; int32_t tail[2]; // a project's own: a preset or an undo step leaves the phrase as it is
+            if (size >= 8 + 4) { std::memcpy(tail, d + size - 8, 8); if (tail[1] == 0x31455841 && tail[0] >= 4 && tail[0] <= 4096 && (size_t)tail[0] + 8 <= size) { std::vector<int32_t> v((size_t)tail[0] / 4); std::memcpy(v.data(), d + size - 8 - tail[0], v.size() * 4); if (!v.empty() && v[0] > 0) c.fromInts(v.data() + 1, std::min<int>(v[0], (int)v.size() - 1)); } }
+            synth.setChops(c); }
         if (multicoreOut) *multicoreOut = head[3] & 1;
         if (knobsOut) *knobsOut = (head[3] & 4) != 0;
         ++revision;

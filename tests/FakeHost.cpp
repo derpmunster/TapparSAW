@@ -13,12 +13,15 @@
 #include <vector>
 #include "fp_plugclass.h"
 
+static double songBeats = 0; static int prCount = -1, prNote = -1;
 static TFruityPlug* plug; static TVoiceHandle handles[16], extra[120]; static int kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
 struct Host : TFruityPlugHost {
     intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override { // offers the same kind of right-click menu as FL
         static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Create automation clip", 0}, {(char*)"Link to controller...", 0}};
         if (id == FHD_GetParamMenuEntry) return value < 4 ? (intptr_t)&e[value] : 0;
         if (id == FHD_ParamMenu) { menuParam = (int)index; menuItem = (int)value; }
+        if (id == FHD_GetMixingTime && index == 0) { ((TFPTime*)value)->t = songBeats; ((TFPTime*)value)->t2 = songBeats; }
+        if (id == FHD_AddNotesToPR) { const auto* np = (const TNotesParams*)value; prCount = np->Count; prNote = np->Count ? np->NoteParams[0].Note : -1; }
         return 0;
     }
     void _stdcall OnParamChanged(TPluginTag, int, int) override { ++changes; }
@@ -164,6 +167,19 @@ int main(int argc, char** argv) {
     { const int md = param("Sequencer Mode"); auto under = [&](int x, int y) { menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(x, y)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(x, y)); return menuParam; };
       click(e, 302, 114); pump(30); shot(e, dir, "arp"); check(getp(md) == 65536 && under(596, 450) == param("Arp Order") && under(727, 450) == param("Arp Octaves") && under(955, 450) == param("Arp Hold"), "the Sequencer tab switches to the arpeggiator and shows its controls");
       click(e, 184, 114); pump(30); check(getp(md) == 0 && under(722, 450) == param("Sequencer Keys"), "and back to the sequence"); }
+    { // Axechops (1.9): the third mode on the Sequencer tab, phrases from a held key, in time with the song, saved with the project
+      auto chops = [] { IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); HGLOBAL hg; GetHGlobalFromStream(t, &hg); const char* raw = (const char*)GlobalLock(hg); int size; memcpy(&size, raw, 4); std::vector<int> v;
+          int tail[2]; memcpy(tail, raw + 4 + size - 8, 8); if (tail[1] == 0x31455841 && tail[0] > 4) { v.resize(tail[0] / 4); memcpy(v.data(), raw + 4 + size - 8 - tail[0], tail[0]); } GlobalUnlock(hg); t->Release(); return v; }; // count, on, phrase, ...
+      auto sum = [](size_t from) { double e = 0; for (size_t i = from; i < out.size(); ++i) e += out[i] * out[i]; return e; };
+      setp("Sequencer", 0); click(e, 421, 114); pump(30); shot(e, dir, "axechops"); auto c = chops(); check(c.size() > 3 && c[1] == 1, "the Axechops button switches it on, and the project knows");
+      click(e, 150, 183 + 22 * 3); pump(30); render(200); for (int i = 0; i < 40; ++i) { pump(25); render(10); } const double heard = sum(out.size() - 600 * 256 > 0 ? out.size() - 400 * 256 : 0); c = chops(); check(c.size() > 3 && c[2] >= 0 && heard > 1, "clicking a phrase chooses it and plays it"); click(e, 150, 183 + 22 * 3); pump(30); check(true, "a second click stops it");
+      render(400); size_t at = out.size(); render(100); const double quiet = sum(at); on(0, 5700); at = out.size(); render(400); const double played = sum(at);
+      plug->Voice_Release(handles[0]); render(400); at = out.size(); render(100); const double after = sum(at); printf("      Axechops: %.3g before a key, %.3g while held, %.3g after\n", quiet, played, after);
+      check(quiet < 1e-6 && played > 1 && after < 1e-6, "a held key plays the phrase, letting go stops it");
+      songBeats = 16; plug->Dispatcher(FPD_SetPlaying, 0, 1); on(0, 5700); render(100); at = out.size(); render(200); const double song = sum(at); plug->Voice_Release(handles[0]); plug->Dispatcher(FPD_SetPlaying, 0, 0); render(400); check(song > 1, "and plays with the song running");
+      click(e, 14 + 954 + 60, 114); pump(30); printf("      To piano roll: %d notes, first %d\n", prCount, prNote); check(prCount > 0 && prNote > 20 && prNote < 110, "To piano roll puts the phrase into FL's piano roll");
+      click(e, 184, 114); pump(30); c = chops(); auto under2 = [&](int x, int y) { menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(x, y)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(x, y)); return menuParam; };
+      check(c.size() > 3 && c[1] == 0 && under2(722, 450) == param("Sequencer Keys"), "the Sequence button switches Axechops off and shows the steps again"); }
     { // pattern length: the marker above the steps, and everything else that works on a control
         const int ln = param("Sequencer Length"); auto steps = [&] { return (int)std::lround(getp(ln) * 15 / 65536.) + 1; }; auto at = [](int step) { return 72 + (int)(63.5 * step) - 30; }; const int c0 = changes;
         dragTo(e, {{1080, 144}, {900, 144}, {620, 144}, {at(7), 144}}); check(steps() == 7 && changes > c0, "dragging the marker shortens the pattern and tells FL"); shot(e, dir, "short");

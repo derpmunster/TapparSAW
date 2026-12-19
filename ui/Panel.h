@@ -5,6 +5,7 @@
 #define NOMINMAX
 #endif
 #include "../engine/Instrument.h"
+#include "../engine/ChopMidi.h"
 #include "Platform.h"
 
 struct PanelHost {
@@ -29,6 +30,7 @@ struct PanelHost {
     virtual void playNote(int note, float velocity) { (void)note; (void)velocity; }
     virtual int typingKeys() const { return -1; } // the app: the lowest note the computer keyboard plays now, or -1
     virtual bool midiClock() const { return false; } // the app: a MIDI clock sets the tempo now
+    virtual bool toPianoRoll(const std::vector<engine::ChopEvent>&) { return false; } // FL Studio (since 1.9): Axechops notes into this channel's piano roll
 };
 
 class Panel {

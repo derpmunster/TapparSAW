@@ -97,6 +97,7 @@ public:
             if (d.outputParameterChanges) for (int p = 0; p < engine::NumParams; ++p) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); }
         }
         if (d.processContext && (d.processContext->state & ProcessContext::kTempoValid)) ins.synth.setTempo(d.processContext->tempo);
+        if (d.processContext) { const auto st = d.processContext->state; ins.synth.setTransport((st & ProcessContext::kPlaying) && (st & ProcessContext::kProjectTimeMusicValid), d.processContext->projectTimeMusic); } // Axechops follows the song (since 1.9)
         const bool out = d.numOutputs > 0 && d.outputs[0].numChannels >= 2 && d.outputs[0].channelBuffers32 && d.numSamples > 0;
         int pos = 0; const int32 count = d.inputEvents ? d.inputEvents->getEventCount() : 0;
         auto until = [&](int to) {

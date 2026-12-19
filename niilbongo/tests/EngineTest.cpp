@@ -91,7 +91,33 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); d->shapeGroove(0, .22f, 1.3f); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, state.data(), state.size()) && e->gSpeed == 0 && e->gSwing == .22f && e->gFeel == 1.3f && e->groove.steps == a.steps * 2, "a project keeps them");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - 16) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - 16 - 76) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
+    }
+    { // 1.0.5 Flair: fills, variations, hits and pauses on any groove
+        Pattern a; readGroove(0, a); Flair f; f.on = 1; for (auto& q : f.part) q.every = 0;
+        auto with = [&](const Flair& fl, int number = 0) { Pattern p; readGroove(number, p, 1, kAsWritten, kAsWritten, &fl, ~0ull); return p; };
+        auto inWin = [](const Pattern& p, int w0, int w1, int pad = -1) { int n = 0; for (int i = 0; i < p.count; ++i) n += p.hit[i].step >= w0 && p.hit[i].step < w1 && (pad < 0 || p.hit[i].pad == pad); return n; };
+        Pattern plain = with(f); check(plain.steps == 128 && plain.count == a.count * (128 / a.steps), "Flair lays the groove out over eight bars");
+        Flair off = f; off.on = 0; off.part[FFill].every = 1; check(with(off).steps == a.steps && with(off).count == a.count, "switched off it leaves the groove alone");
+        Flair pz = f; pz.part[FPause] = {4, 4, 2, 1.f}; Pattern pp = with(pz);
+        check(inWin(pp, 60, 64) == 0 && inWin(pp, 124, 128) == 0 && inWin(pp, 0, 60) == inWin(plain, 0, 60) && inWin(pp, 28, 32) == inWin(plain, 28, 32), "a pause empties the last beat of every fourth bar and nothing else");
+        Flair pm = f; pm.part[FPause] = {1, 8, 1, 1.f}; Pattern pmid = with(pm); check(inWin(pmid, 4, 12) == 0 && inWin(pmid, 0, 4) == inWin(plain, 0, 4) && inWin(pmid, 20, 28) == 0, "in the middle of the bar when asked, every bar");
+        Flair fi = f; fi.part[FFill] = {4, 8, 2, .8f}; Pattern pf = with(fi); int toms = 0; for (int pad : {2, 5, 7, 9, 11, 14}) toms += inWin(pf, 56, 64, pad) - inWin(plain, 56, 64, pad);
+        check(toms >= 4 && inWin(pf, 1, 56) == inWin(plain, 1, 56) && inWin(pf, 64, 65, 13) == 1, "a fill plays snare and toms at the end of the fourth bar, and a crash follows on the one");
+        Flair hi = f; hi.part[FHits] = {1, 16, 0, 1.f}; Flair lo = hi; lo.part[FHits].amount = .25f; check(with(hi).count > with(lo).count && with(lo).count > plain.count, "hits: the more Amount, the more of them");
+        Flair va = f; va.part[FVary] = {2, 16, 0, 1.f}; Pattern pv = with(va); bool same = pv.count == plain.count; if (same) for (int i = 0; i < pv.count; ++i) same &= pv.hit[i].step == plain.hit[i].step && pv.hit[i].vel == plain.hit[i].vel;
+        bool firstBar = true; for (int i = 0; i < plain.count && plain.hit[i].step < 16; ++i) firstBar &= pv.hit[i].step == plain.hit[i].step && pv.hit[i].pad == plain.hit[i].pad;
+        check(!same && firstBar, "a variation every second bar changes that bar and leaves the first as it was");
+        Flair all; all.on = 1; Pattern x = with(all), y = with(all); bool eq = x.count == y.count; for (int i = 0; i < x.count && eq; ++i) eq &= x.hit[i].at == y.hit[i].at && x.hit[i].pad == y.hit[i].pad;
+        Flair roll = all; roll.seed = 77; Pattern z = with(roll); bool diff = z.count != x.count; for (int i = 0; i < std::min(x.count, z.count) && !diff; ++i) diff |= x.hit[i].at != z.hit[i].at || x.hit[i].pad != z.hit[i].pad;
+        check(eq && diff, "the same roll gives the same groove, a new roll another");
+        bool sane = true; for (int i = 0; i < kNumFactoryGrooves; i += 7) { Flair w; w.on = 1; w.seed = i; w.part[FPause].every = 2; w.part[FHits].amount = 1; w.part[FFill].amount = 1; Kit kit = factoryKit(kFactoryGrooves[i].kit); uint64_t mask = 0; for (int q = 0; q < 64; ++q) if (!kit.pad[q].empty()) mask |= 1ull << q;
+            for (int sp = 0; sp < 3; ++sp) { Pattern p; readGroove(kFactoryGrooves[i].number, p, sp, kAsWritten, kAsWritten, &w, mask); sane &= p.count > 0 && p.count <= kMaxHits && p.steps % 8 == 0; for (int h = 0; h < p.count; ++h) sane &= (mask >> p.hit[h].pad & 1) && p.hit[h].at >= 0 && p.hit[h].at < p.steps && p.hit[h].vel > 0 && (h == 0 || p.hit[h].at >= p.hit[h - 1].at); } }
+        check(sane, "with every part at full, every groove still plays only pads its kit has, in order and inside its bars");
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->flair = fi; d->flair.seed = 9; d->setGroove(0); }
+        auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
+        check(loadState(*e, state.data(), state.size()) && e->flair.on == 1 && e->flair.seed == 9 && e->flair.part[FFill].every == 4 && e->groove.steps == 128 && e->groove.count == d->groove.count, "a project keeps the flair");
+        auto o = std::make_unique<Drums>(); o->setSampleRate(sr); check(loadState(*o, state.data(), state.size() - 76) && o->flair.on == 0 && o->groove.steps == a.steps, "a project from before 1.0.5 has none");
     }
     { // 1.0.4: the limiter's look-ahead is told to the host, and every output waits the same time
         auto first = [&](int out, bool limit) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.pad[0].fx.output = (float)out; d->kit.master[MLimit] = limit; }

@@ -135,13 +135,13 @@ int main(int argc, char** argv) {
     // 1.0.2: AGGRO turns red at full and light blue at mellow (a picture each for the eye)
     dragTo(e, {{756, 496}, {756, 100}}); pump(80); shot(e, dir, "aggro_max"); check(getp(kAggroParam) > 60000, "AGGRO drags to full"); dragTo(e, {{756, 496}, {756, 900}}); pump(80); shot(e, dir, "aggro_mellow"); { auto dot = [&] { pump(200); HDC dc = GetDC(e); const COLORREF c = GetPixel(dc, 756, 524); ReleaseDC(e, dc); return c; }; const COLORREF blue = dot(); plug->ProcessParam(kAggroParam, 32768, REC_UpdateValue); check(dot() != blue, "a knob FL moves is drawn again"); }
     { size_t at = out.size(); const POINT p = padAt(2); click(e, p.x, p.y); play(60); check(sumOf(at) > 20, "clicking a pad plays it"); pump(80); shot(e, dir, "hit"); play(300); }
-    click(e, 492 + 88 + 40, 90); shot(e, dir, "sound"); click(e, 492 + 176 + 40, 90); shot(e, dir, "pad"); click(e, 492 + 264 + 40, 90); shot(e, dir, "master");
+    click(e, 492 + 72 + 35, 90); shot(e, dir, "sound"); click(e, 492 + 144 + 35, 90); shot(e, dir, "pad"); click(e, 492 + 216 + 35, 90); shot(e, dir, "master");
     { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {{(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 58}, {(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 20}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);
     // 1.0.3: Undo and Redo: a knob's drag is one step
     { const int vol = MVolume; pump(900); const int was = getp(vol); dragTo(e, {{(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 58}, {(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 20}}); const int moved = getp(vol); pump(900);
       click(e, 1040 - 62 - 76 + 17, 31); pump(200); const int back = getp(vol); click(e, 1040 - 62 - 38 + 17, 31); pump(200); check(moved != was && back == was && getp(vol) == moved, "Undo takes a knob's drag back, Redo brings it again"); plug->ProcessParam(vol, was, REC_UpdateValue); pump(900); }
       const int lim = getp(MLimit); click(e, 492 + 3 + 4 * 75 + 36, 76 + 64 + 150 * 2 + 58); const int off = getp(MLimit); click(e, 492 + 3 + 4 * 75 + 36, 76 + 64 + 150 * 2 + 58); check(lim == 65536 && off == 0 && getp(MLimit) == 65536, "a click flips the Limiter switch"); }
-    click(e, 492 + 88 + 40, 90); // back to Sound
+    click(e, 492 + 72 + 35, 90); // back to Sound
     { const Kit a = saved(); dragTo(e, {padAt(0), {padAt(0).x + 20, padAt(0).y}, padAt(5)}); const Kit b = saved(); check(!strcmp(b.pad[5].name, a.pad[0].name) && !strcmp(b.pad[0].name, a.pad[5].name) && b.pad[5].fx.note == a.pad[5].fx.note, "dragging a pad onto another swaps their sounds, not their notes"); shot(e, dir, "swapped"); load(a); }
     click(e, 20 + 46 + 20, 556); shot(e, dir, "bank_b"); click(e, 20 + 20, 556);
     // grooves
@@ -150,8 +150,14 @@ int main(int argc, char** argv) {
       click(e, 20 + 22, 584 + 18); play(900); at = out.size(); play(100); check(sumOf(at) < 1e-3f, "Play again stops it");
       songBeats = 0; songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(400); check(sumOf(at) > 100, "the groove starts with the song");
       songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(900); at = out.size(); play(100); check(sumOf(at) < 1e-3f, "and stops with it");
-      IStream* st; CreateStreamOnHGlobal(nullptr, TRUE, &st); plug->SaveRestoreState(st, TRUE); HGLOBAL hg; GetHGlobalFromStream(st, &hg); const uint8_t* raw = (const uint8_t*)GlobalLock(hg); int32_t n, tail[3]; memcpy(&n, raw, 4); memcpy(tail, raw + 4 + n - 36, 12); int32_t agTag, grTag; memcpy(&agTag, raw + 4 + n - 24, 4); memcpy(&grTag, raw + 4 + n - 16, 4); GlobalUnlock(hg);
-      check(tail[0] == 0x31565247 && tail[1] == 0 && tail[2] == 1, "the project keeps the groove and With song"); check(agTag == 0x31524741, "and the AGGRO knob"); check(grTag == 0x31435247, "and the groove's Speed, Swing and Feel");
+      IStream* st; CreateStreamOnHGlobal(nullptr, TRUE, &st); plug->SaveRestoreState(st, TRUE); HGLOBAL hg; GetHGlobalFromStream(st, &hg); const uint8_t* raw = (const uint8_t*)GlobalLock(hg); int32_t n, tail[3]; memcpy(&n, raw, 4); memcpy(tail, raw + 4 + n - 112, 12); int32_t agTag, grTag, flTag; memcpy(&agTag, raw + 4 + n - 100, 4); memcpy(&grTag, raw + 4 + n - 92, 4); memcpy(&flTag, raw + 4 + n - 76, 4); GlobalUnlock(hg);
+      check(tail[0] == 0x31565247 && tail[1] == 0 && tail[2] == 1, "the project keeps the groove and With song"); check(agTag == 0x31524741, "and the AGGRO knob"); check(grTag == 0x31435247, "and the groove's Speed, Swing and Feel"); check(flTag == 0x31524C46, "and its Flair");
+      { // 1.0.5: the Flair page
+        auto flairOn = [&] { IStream* s2; CreateStreamOnHGlobal(nullptr, TRUE, &s2); plug->SaveRestoreState(s2, TRUE); HGLOBAL h2; GetHGlobalFromStream(s2, &h2); const uint8_t* r2 = (const uint8_t*)GlobalLock(h2); int32_t n2, v[4]; memcpy(&n2, r2, 4); memcpy(v, r2 + 4 + n2 - 72, 16); GlobalUnlock(h2); s2->Release(); return std::pair<int, int>(v[0], v[2]); };
+        click(e, 492 + 288 + 35, 90); pump(20); shot(e, dir, "flair_off"); check(flairOn().first == 0, "Flair starts switched off");
+        click(e, 492 + 12 + 48, 76 + 46 + 15); pump(20); check(flairOn().first == 1 && flairOn().second == 4, "Flair on: the button switches it on, fills every four bars");
+        click(e, 492 + 108 + 49, 76 + 128 + 19); pump(20); shot(e, dir, "flair"); check(flairOn().second == 8, "a click on a box takes the next choice");
+        click(e, 492 + 12 + 48, 76 + 46 + 15); pump(20); check(flairOn().first == 0, "and the button switches it off again"); click(e, 492 + 35, 90); pump(20); }
       click(e, 20 + 366 + 45, 584 + 18); songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(200); check(sumOf(at) < 1e-3f, "With song off: the song does not start the groove"); songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0);
       LARGE_INTEGER z{}; st->Seek(z, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(st, FALSE); st->Release(); songBeats = 8; songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(200); check(sumOf(at) > 50, "a loaded project plays its groove again");
       songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(900);

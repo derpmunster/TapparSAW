@@ -117,11 +117,11 @@ static const wchar_t* const kMasterHints[kNumMaster] = {
 struct Box { float x, y, w, h; bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
 
 class DrumPanelImpl : public DrumPanel, public PanelEvents {
-    enum Tab { TabSound, TabPad, TabMaster, TabQuick };
+    enum Tab { TabSound, TabPad, TabMaster, TabQuick, TabFlair };
     enum Target { OfSound, OfPad, OfMaster, OfEvery, OfAggro }; // OfEvery: a Sound field on every layer of the pad at once (the Quick tab)
     enum Kind { Knob, Switch, Number };
     struct Ctl { Target of; int field; Box b; const wchar_t* label; Kind kind = Knob; Box cell{}; }; // b: where the mouse takes it, cell: everything it draws
-    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, BGRoll, BQuick, BUndo, BRedo, kNumBtns };
+    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, BGRoll, BQuick, BUndo, BRedo, BFlairTab, BFlairOn, BFlairRoll, BFlairCell, BFlairLast = BFlairCell + 15, kNumBtns }; /* 1.0.5: the Flair page, four parts by four settings */
     enum Typing { NoTyping, PadName, KitName, Value, CategoryName, SoundName };
 
 public:
@@ -190,6 +190,7 @@ public:
         x /= scale(); y /= scale();
         if (const int c = ctlAt(x, y); c >= 0) { const int p = param(c); if (p < 0 || !host.paramMenu(p, *win, (int)(x * scale()), (int)(y * scale()))) { std::vector<MenuItem> m = {{1, L"Reset to default"}, {2, L"Type a value"}}; m[1].grayed = ctls[c].kind == Switch || field(c).steps > 0; const int r = win->popup(m, (int)(x * scale()), (int)(y * scale())); if (r == 1) setReal(c, defaultOf(c)); else if (r == 2) { typeValue(c); return; } } dirty(); return; }
         if (const int p = padAt(x, y); p >= 0) { select(bank * kPadsPerBank + p); padMenu((int)(x * scale()), (int)(y * scale())); return; }
+        for (int c = 0; c < 16; ++c) if (tab == TabFlair && btn[BFlairCell + c].has(x, y)) { flairStep(c, -1); return; }
         for (int l = 0; l < kLayers; ++l) if (tab == TabSound && btn[BLayer + l].has(x, y)) { layer = l; layerMenu((int)(x * scale()), (int)(y * scale())); return; }
     }
     void onWheel(float x, float y, float steps, bool fine) override {
@@ -221,8 +222,10 @@ private:
         btn[BKit] = {352, 14, 300, 34}; btn[BPrev] = {316, 14, 32, 34}; btn[BNext] = {656, 14, 32, 34}; btn[BMenu] = {W - 62.f, 14, 42, 34};
         for (int b = 0; b < kBanks; ++b) btn[BBank + b] = {kPadX + b * 46, 540, 40, 32};
         btn[BSendAll] = {kPadX + 4 * 46 + 8, 540, 456 - 4 * 46 - 8, 32};
-        btn[BQuick] = {kPageX, kPageY, 84, 30}; btn[BSound] = {kPageX + 88, kPageY, 84, 30}; btn[BPadTab] = {kPageX + 176, kPageY, 84, 30}; btn[BMaster] = {kPageX + 264, kPageY, 84, 30};
-        btn[BName] = {kPageX + 348, kPageY, kPageW - 348, 30};
+        btn[BQuick] = {kPageX, kPageY, 70, 30}; btn[BSound] = {kPageX + 72, kPageY, 70, 30}; btn[BPadTab] = {kPageX + 144, kPageY, 70, 30}; btn[BMaster] = {kPageX + 216, kPageY, 70, 30}; btn[BFlairTab] = {kPageX + 288, kPageY, 70, 30};
+        btn[BName] = {kPageX + 360, kPageY, kPageW - 360, 30};
+        btn[BFlairOn] = {kPageX + 12, kPageY + 46, 96, 30}; btn[BFlairRoll] = {kPageX + 114, kPageY + 46, 104, 30};
+        for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) btn[BFlairCell + r * 4 + c] = {kPageX + 108 + c * 104.f, kPageY + 128 + r * 54.f, 98, 38};
         for (int l = 0; l < kLayers; ++l) btn[BLayer + l] = {kPageX + 12 + l * 44, kPageY + 42, 40, 28};
         btn[BLayerOn] = {kPageX + 12 + 4 * 44 + 6, kPageY + 42, 70, 28};
         btn[BMute] = {kPageX + 12, kPageY + 42, 70, 28}; btn[BSolo] = {kPageX + 88, kPageY + 42, 70, 28};
@@ -247,13 +250,13 @@ private:
         else if (tab == TabPad) grid(OfPad, kPageY + 82, 136, {{0, L"Level"}, {1, L"Pan"}, {2, L"Tune"}, {3, L"Decay"}, {15, L"Reverb"}, {16, L"Delay"}, {17, L"Output"},
                                              {4, L"Filter"}, {5, L"Cutoff"}, {6, L"Reso"}, {7, L"Grit"}, {8, L"Amount"}, {9, L"Punch"}, {10, L"Sustain"},
                                              {11, L"Low"}, {12, L"Mid"}, {13, L"Mid freq"}, {14, L"High"}, {18, L"Choke"}, {19, L"Note"}});
-        else grid(OfMaster, kMasterY, kMasterPitch, {{MRevSize, L"Size"}, {MRevDecay, L"Decay"}, {MRevTone, L"Tone"}, {MRevLevel, L"Level"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
+        else if (tab == TabMaster) grid(OfMaster, kMasterY, kMasterPitch, {{MRevSize, L"Size"}, {MRevDecay, L"Decay"}, {MRevTone, L"Tone"}, {MRevLevel, L"Level"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
                                                      {MDlyTime, L"Time"}, {MDlyFeed, L"Feedback"}, {MDlyTone, L"Tone"}, {MDlyLevel, L"Level"}, {MDlyPing, L"Ping-pong"}, {-1, nullptr}, {-1, nullptr},
                                                      {MComp, L"Compressor"}, {MCompPunch, L"Punch"}, {MGlue, L"Glue"}, {MTape, L"Tape"}, {MLimit, L"Limiter"}, {MVelocity, L"Velocity"}, {MVolume, L"Volume"}});
         // Vel range is two numbers sharing a cell: where the layer's velocity range starts and ends
         for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].of == OfSound && ctls[i].field == 20) { Ctl& lo = ctls[i]; lo.kind = Number; lo.b = {lo.cell.x + 4, lo.cell.y + 34, 64, 26}; Ctl hi = lo; hi.field = 21; hi.label = nullptr; hi.b.y += 32; ctls.push_back(hi); break; }
     }
-    bool shown(int b) const { if (b >= BLayer && b <= BLayerOn) return tab == TabSound; if (b == BMute || b == BSolo) return tab == TabPad || tab == TabQuick; if (b == BGSong) return !host.standalone(); if (b == BGRoll) return host.insideFL(); return true; } // the app has no song to follow
+    bool shown(int b) const { if (b >= BFlairOn && b <= BFlairLast) return tab == TabFlair; if (b >= BLayer && b <= BLayerOn) return tab == TabSound; if (b == BMute || b == BSolo) return tab == TabPad || tab == TabQuick; if (b == BGSong) return !host.standalone(); if (b == BGRoll) return host.insideFL(); return true; } // the app has no song to follow
     int ctlAt(float x, float y) const { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].b.has(x, y)) return (int)i; return -1; }
     int padAt(float x, float y) const { for (int i = 0; i < kPadsPerBank; ++i) if (padBox(i).has(x, y)) return i; return -1; }
 
@@ -303,6 +306,10 @@ private:
     }
     void press(int b) {
         if (b >= BBank && b < BBank + kBanks) { bank = b - BBank; sel = bank * kPadsPerBank + sel % kPadsPerBank; layer = 0; waveDirty = true; waveAt = 0; dirty(); }
+        else if (b == BFlairTab) { tab = TabFlair; layout(); dirty(); }
+        else if (b == BFlairOn) flairEdit([](Flair& f) { f.on = !f.on; });
+        else if (b == BFlairRoll) flairEdit([](Flair& f) { f.seed = f.seed * 1664525u + 1013904223u; f.on = 1; });
+        else if (b >= BFlairCell && b <= BFlairLast) flairStep(b - BFlairCell, 1);
         else if (b == BSound || b == BPadTab || b == BMaster || b == BQuick) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : b == BMaster ? TabMaster : TabQuick; layout(); dirty(); }
         else if (b >= BLayer && b < BLayer + kLayers) { layer = b - BLayer; dirty(); }
         else if (b == BLayerOn) { Sound& s = sound(); const bool on = s.on < .5f; if (on && pad().empty()) { s = Sound(); std::snprintf(pad().name, sizeof pad().name, "Pad %d", sel % kPadsPerBank + 1); } s.on = on ? 1.f : 0.f; changed(); }
@@ -354,6 +361,20 @@ private:
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
     void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); show(); }
+    // ---------- flair (1.0.5) ----------
+    template <class F> void flairEdit(F change) { // a groove is needed to hear it: the kit's first one if none is chosen
+        if (!d.groove.count) useGroove(ownGroove());
+        { std::lock_guard<std::mutex> g(d.edit); change(d.flair); d.setGroove(d.groove.number); }
+        host.stateChanged(); hurt({kPageX, kPageY, kPageW, kPageH}); hurt(btn[BGroove]); hurt(grooveBox); show(); }
+    void flairStep(int cell, int dir) { const int part = cell / 4, what = cell % 4; // a click takes the next choice, a right-click the one before
+        flairEdit([&](Flair& f) { FlairPart& q = f.part[part]; auto next = [&](std::initializer_list<int> l, int now) { const int n = (int)l.size(); int at = 0; for (int i = 0; i < n; ++i) if (l.begin()[i] == now) at = i; return l.begin()[(at + dir + n) % n]; };
+            if (what == 0) q.every = next({0, 1, 2, 4, 8}, q.every); else if (what == 1) q.len = next({2, 4, 8, 16}, q.len); else if (what == 2) q.pos = next({0, 1, 2}, q.pos); else q.amount = next({25, 50, 75, 100}, (int)std::lround(q.amount * 100)) / 100.f;
+            if (what && !q.every) q.every = 4; f.on = 1; }); }
+    std::wstring flairLabel(int cell) const { const FlairPart& q = d.flair.part[cell / 4];
+        switch (cell % 4) { case 0: return q.every == 0 ? L"Off" : q.every == 1 ? L"Every bar" : L"Every " + std::to_wstring(q.every) + L" bars";
+            case 1: return q.len >= 16 ? L"Whole bar" : q.len == 8 ? L"Half a bar" : q.len == 4 ? L"One beat" : L"Half a beat";
+            case 2: return q.pos == 0 ? L"Start of bar" : q.pos == 1 ? L"Middle" : L"End of bar";
+            default: return std::to_wstring((int)std::lround(q.amount * 100)) + L" %"; } }
     void shapeGroove(int speed, float swing, float feel) { { std::lock_guard<std::mutex> g(d.edit); d.shapeGroove(speed, swing, feel); } host.stateChanged(); hurt(btn[BGroove]); hurt(grooveBox); show(); }
     void grooveMenu() { // the kit's own grooves first, each with its family of variations, then every other kit's
         std::vector<MenuItem> m; const int kit = factoryIndex(), now = d.groove.number; m.push_back({1, L"No groove", now < 0});
@@ -425,7 +446,7 @@ private:
         { const int first = (int)d.kit.pad[0].fx.note; bool row = true; for (int i = 0; i < kPads; ++i) row &= (int)d.kit.pad[i].fx.note == std::min(127, first + i);
           MenuItem notes{0, L"Pad notes"}; notes.sub = {{3, L"From C5, where FL Studio's piano roll starts (MIDI 60)", row && first == kFirstNote}, {4, L"General MIDI drums: kick on C1 (MIDI 36)", row && first == 36}}; m.push_back(notes); }
         m.push_back({5, L"Export every pad as a WAV file"}); m.push_back(MenuItem::line());
-        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.4"}; about.grayed = true; m.push_back(about);
+        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.5"}; about.grayed = true; m.push_back(about);
         const Box& b = btn[BMenu]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 20000) { host.appPick(r); dirty(); }
         else if (r >= 100) { gScale = r / 100.f; platform::remember("Scale", r); win->resize(width(), height()); host.resized(width(), height()); dirty(); }
@@ -674,6 +695,10 @@ private:
         if (hover == 2000 + BGRoll) return L"Puts the groove into the piano roll of this channel, with this kit's notes.\nWith song switches off, so the groove does not play twice.";
         if (hover == 2000 + BGSong) return L"On: the groove starts and stops with the song and keeps to its bars.\nOff: it plays only from its own Play button.";
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";
+        if (hover == 2000 + BFlairTab) return L"Flair: adds fills, variations, extra hits and pauses to the groove,\nso it becomes an eight-bar part of its own. A dot shows when it is on.";
+        if (hover == 2000 + BFlairOn) return L"Switches Flair on and off. Off, the groove plays as it was written.";
+        if (hover == 2000 + BFlairRoll) return L"Deals a new version with the same settings.\nThe version you have is saved with the project and goes into the piano roll and MIDI as you hear it.";
+        if (hover >= 2000 + BFlairCell && hover <= 2000 + BFlairLast) { static const wchar_t* const h[4] = {L"How often it comes: never, or in the last bar of every 1, 2, 4 or 8 bars.", L"How long it lasts: half a beat, a beat, half a bar or the whole bar.", L"Where in the bar it sits: at the start, in the middle or at the end.", L"How much it changes the groove."}; return std::wstring(h[(hover - 2000 - BFlairCell) % 4]) + L"\nClick for the next choice, right-click for the one before."; }
         if (hover == 2000 + BUndo) return L"Undo: takes back the last change to the kit, fifty steps deep.";
         if (hover == 2000 + BRedo) return L"Redo: brings back what Undo took away.";
         if (hover == 2000 + BKit) return L"Kits: 15 drum kits, 8 percussion kits and your own, in categories.\nDrop a kit, category or sound file on the window to add it.";
@@ -747,7 +772,8 @@ private:
         // the page
         const Box page{kPageX, kPageY + 34, kPageW, kPageH - 34};
         if (inDamage(page)) plate(g, page, s.panel, s.line, 8);
-        button(g, BQuick, L"QUICK", tab == TabQuick); button(g, BSound, L"SOUND", tab == TabSound); button(g, BPadTab, L"PAD", tab == TabPad); button(g, BMaster, L"MASTER", tab == TabMaster);
+        button(g, BQuick, L"QUICK", tab == TabQuick, 13); button(g, BSound, L"SOUND", tab == TabSound, 13); button(g, BPadTab, L"PAD", tab == TabPad, 13); button(g, BMaster, L"MASTER", tab == TabMaster, 13); button(g, BFlairTab, L"FLAIR", tab == TabFlair, 13);
+        if (inDamage(btn[BFlairTab]) && d.flair.on && tab != TabFlair) { SolidBrush dot(s.accent); g.FillEllipse(&dot, btn[BFlairTab].x + btn[BFlairTab].w - 10, btn[BFlairTab].y + 4, 6.f, 6.f); }
         if (inDamage(btn[BName])) { button(g, BName, L""); const std::wstring nm = pad().empty() ? L"Empty pad" : toWide(pad().name); text(g, std::wstring(1, L'A' + sel / kPadsPerBank) + std::to_wstring(sel % kPadsPerBank + 1) + L"   " + nm, {btn[BName].x + 10, btn[BName].y, btn[BName].w - 20, btn[BName].h}, 14, s.text, StringAlignmentNear, FontStyleBold); }
         if (tab == TabSound) {
             for (int l = 0; l < kLayers; ++l) { button(g, BLayer + l, std::to_wstring(l + 1), l == layer); if (inDamage(btn[BLayer + l]) && pad().layer[l].on > .5f && l != layer) { SolidBrush dot(s.accent); g.FillEllipse(&dot, btn[BLayer + l].x + btn[BLayer + l].w - 11, btn[BLayer + l].y + 5, 6.f, 6.f); } }
@@ -759,6 +785,16 @@ private:
         } else if (tab == TabPad) {
             button(g, BMute, L"Mute", pad().fx.mute > .5f, 13); button(g, BSolo, L"Solo", pad().fx.solo > .5f, 13);
             if (inDamage({kPageX + 170, kPageY + 42, 350, 28})) text(g, L"The pad's own effects and where it goes", {kPageX + 170, kPageY + 42, 350, 28}, 12, s.soft, StringAlignmentFar);
+        } else if (tab == TabFlair) { // 1.0.5 (Eetu): fills, variations, hits and pauses for the groove, each with how often, how long, where and how much
+            button(g, BFlairOn, d.flair.on ? L"Flair on" : L"Flair off", d.flair.on != 0, 13); button(g, BFlairRoll, L"Roll again", false, 13);
+            if (inDamage({kPageX + 226, kPageY + 46, 290, 30})) text(g, L"Makes the groove an eight-bar part of its own", {kPageX + 226, kPageY + 46, 290, 30}, 12, s.soft, StringAlignmentFar);
+            static const wchar_t* const head[4] = {L"HOW OFTEN", L"HOW LONG", L"WHERE", L"AMOUNT"}; static const wchar_t* const row[4] = {L"Fills", L"Variations", L"Hits", L"Pauses"};
+            for (int c = 0; c < 4; ++c) { const Box h{btn[BFlairCell + c].x, kPageY + 100, 98, 20}; if (inDamage(h)) text(g, head[c], h, 11.5f, s.soft, StringAlignmentCenter, FontStyleBold); }
+            for (int r = 0; r < 4; ++r) { const Box l{kPageX + 14, btn[BFlairCell + r * 4].y, 90, 38}; if (inDamage(l)) text(g, row[r], l, 14, d.flair.on && d.flair.part[r].every ? s.text : s.soft, StringAlignmentNear, FontStyleBold);
+                for (int c = 0; c < 4; ++c) button(g, BFlairCell + r * 4 + c, flairLabel(r * 4 + c), c == 0 && d.flair.on && d.flair.part[r].every, 12.5f); }
+            const Box note{kPageX + 14, kPageY + 352, kPageW - 28, 120};
+            if (inDamage(note)) { static const wchar_t* const line[4] = {L"Fills: a run on the snare and toms. From 50 % a crash follows on the next bar.", L"Variations: hits moved, dropped or accented.   Hits: quiet extra notes.", L"Pauses: the groove drops out. At 100 % everything, below that a few hits stay.", L"Click a box for the next choice, right-click for the one before. Roll again deals a new version."};
+                for (int i = 0; i < 4; ++i) text(g, line[i], {note.x, note.y + i * 22.f + (i == 3 ? 12 : 0), note.w, 20}, 12, s.soft, StringAlignmentNear); }
         } else {
             static const wchar_t* const caption[3] = {L"REVERB BUS", L"DELAY BUS", L"MAIN OUTPUT"};
             for (int r = 0; r < 3; ++r) { const Box c{kPageX + 14, kMasterY - 21 + r * kMasterPitch, kPageW - 28, 18}; if (!inDamage(c)) continue; text(g, caption[r], c, 11.5f, s.soft, StringAlignmentNear, FontStyleBold); Pen pn(s.line, 1); g.DrawLine(&pn, c.x + 96, c.y + 9.5f, c.x + c.w, c.y + 9.5f); }

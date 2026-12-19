@@ -99,6 +99,12 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
 - Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h); `small` is a macro in MSVC's Windows headers.
 - Not checked by ear (levels and tone are set by measurement against CC0 recordings that are not shipped), and song sync was only run in the stand-in host, not in real FL Studio.
 
+### NiilBongo 1.0.5 (2026-12-19): Flair
+- Eetu's "flair" tool: fills, variations, hits and pauses on any groove, each with how often (off, every 1/2/4/8 bars), how long (2/4/8/16 sixteenths), where (start, middle, end of the bar) and amount. `Flair`/`applyFlair` in engine/Groove.h: the groove is laid out over eight bars (128 steps) before Speed is applied; seeded, so the same roll gives the same groove; "Roll again" takes a new seed. `Drums::flair`, regenerated in `setGroove` with a mask of the pads the kit has. Saved in a state tail "FLR1" (76 bytes after "GRC1").
+- UI: fifth tab FLAIR (tabs are now 70 wide, 72 apart), 16 click-to-cycle boxes (right-click goes back), Flair on, Roll again. Not automatable on purpose (no new host parameters).
+- Fill pads assume the drum kits' layout (snare 2, toms 14 11 9 7 5, crash 13) when the groove belongs to a drum kit; otherwise the pads the groove plays.
+- Not checked by ear. Ideas left: a Flair amount per song section, user-drawn fills.
+
 ### NiilBongo 1.0.4 (2026-12-19, overnight review)
 - Groove Speed, Swing and Feel (engine/Groove.h `readGroove(number, p, speed, swing, feel)`, `kAsWritten` = 99; Drums `gSpeed/gSwing/gFeel`, `shapeGroove`): three submenus at the top of the groove menu, no new knobs. Saved in a new state tail "GRC1" (16 bytes after "AGR1"); older projects load as written (tested).
 - Timing: the limiter always delays the main pair by its look-ahead (on or off), the other outputs wait the same (`late[]` in Drums::block), and the hosts are told (FL `FHD_SetLatency`, VST3 `getLatencySamples` + `kLatencyChanged`). `renderPad` cuts the latency off the head of a WAV. NOT checked in real FL: that FL compensates a generator's latency as expected.

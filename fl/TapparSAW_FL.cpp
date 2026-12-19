@@ -40,6 +40,7 @@ public:
     FLPlugin(TFruityPlugHost* h, TPluginTag tag) : fl(h) {
         HostTag = tag; Info = plugInfo(); setMulticore(true);
         controls::refresh(true); fl->Dispatcher(HostTag, FHD_WantMIDIInput, 0, 1); gActive = this;
+        VoiceInput d; d.velocity = .8f; fl->ComputeLRVol(d.gainL, d.gainR, 0, .8f); ins.synth.setDeckInput(d); // Axechops' Play sounds like a key from the window's keyboard
     }
     ~FLPlugin() override { closeEditor(); FLPlugin* me = this; gActive.compare_exchange_strong(me, nullptr); }
 

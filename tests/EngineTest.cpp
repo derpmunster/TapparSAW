@@ -219,6 +219,22 @@ int main(int argc, char** argv) {
         Chop c(rest); c.s.setTransport(true, 0); c.on(60); c.run(24000);
         printf("      %s opens with a rest of %.0f ticks: a 50 ms key sounds after %zu samples without a song; with the song, %zu samples (held), %s (50 ms)\n", kChops[rest].name, buf[0].at, first(a.L), first(c.L), first(b.L) < b.L.size() ? "sounds" : "silent");
         check(first(a.L) < 240 && first(b.L) == b.L.size() && first(c.L) > 5000, "without a song a phrase starts at its first note; with the song its opening rest stays"); }
+      { // 1.9.3: Play, Pause and Stop on the Axechops page. Play needs no key (the chosen key, or A), Pause keeps the place, Stop goes back to the start
+        decodeChop(lead, buf, kChopMost); const int wantA = chopRootNote(2, 9) + chopSemis(buf[0].deg, kChops[lead].scale, buf[0].alt);
+        Chop a(lead); a.run(4800); const double before = rms(a.L, 0, 4800);
+        a.s.chopDeck(Synth::kDeckPlay); a.run(12000); const int pa = a.pitchAt(4800 + 1000, 8192); const bool playing = a.s.chopDeckState() == Synth::kDeckPlay;
+        a.s.chopDeck(Synth::kDeckPause); a.run(24000); const float kept = a.s.chopPosition(); const double paused = rms(a.L, a.L.size() - 4800, 4800);
+        a.s.chopDeck(Synth::kDeckPlay); a.run(256); const float resumed = a.s.chopPosition();
+        a.s.chopDeck(Synth::kDeckStop); a.run(24000); const double stopped = rms(a.L, a.L.size() - 4800, 4800); const float gone = a.s.chopPosition();
+        a.s.chopDeck(Synth::kDeckPlay); a.run(256); const float again = a.s.chopPosition();
+        printf("      Play with no key: %d (written %d from A); paused at beat %.3f, Play goes on at %.3f; after Stop, %.3f\n", pa, wantA, kept, resumed, again);
+        check(before < 1e-6 && playing && pa == wantA && paused < 1e-5 && kept > .3f && std::fabs(resumed - kept) < .05f && stopped < 1e-5 && gone < 0 && again < .05f, "Play needs no key (the chosen key or A), Pause keeps the place, Stop goes back to the start");
+        Chop k(lead, 7); k.s.chopDeck(Synth::kDeckPlay); k.run(12000); check(k.pitchAt(1000, 8192) == chopRootNote(2, 7) + chopSemis(buf[0].deg, kChops[lead].scale, buf[0].alt), "and in the chosen key");
+        Chop h(lead); h.s.chopDeck(Synth::kDeckPlay); h.run(4800); const int key = h.on(62); h.run(9600); h.s.noteOff(key); h.run(24000); const double on = rms(h.L, h.L.size() - 9600, 9600); const float moved = h.s.chopPosition();
+        ChopSettings c = h.s.chops(); c.on = 0; h.s.setChops(c); h.run(48000); const bool off = h.s.chopDeckState() == Synth::kDeckStop && !h.s.anyActive();
+        check(on > .005 && moved > 0 && off, "a key played meanwhile leads and lets go without stopping it; switching Axechops off stops it");
+        Chop z(lead); z.run(48000 * 6); const double asleep = rms(z.L, z.L.size() - 4800, 4800); z.s.chopDeck(Synth::kDeckPlay); z.run(9600); check(asleep == 0 && rms(z.L, z.L.size() - 4800, 4800) > .005, "Play wakes a synth that went to sleep");
+      }
       { Chop a(lead); ChopSettings c = a.s.chops(); c.hold = 1; a.s.setChops(c); const int k = a.on(60); a.run(24000); a.s.noteOff(k); a.run(48000); const double held = rms(a.L, 48000, 24000); c.hold = 0; a.s.setChops(c); a.run(48000 * 2); check(held > .01 && !a.s.anyActive(), "Hold keeps it going, and switching Hold off lets go"); }
       { auto i = std::make_unique<Instrument>(), j = std::make_unique<Instrument>(); ChopSettings c; c.on = 1; c.chop = 123; c.key = 4; c.scale = 3; c.octave = -1; c.speed = 2; c.swing = 40; c.loose = 1; c.hold = 1; c.flair = 1; c.seed = 777; c.part[2] = {8, 4, 1, 90}; c.genre = 2; i->synth.setChops(c);
         auto st = i->save(); bool knobs = false; int mc = 0; j->load(st.data(), st.size(), &mc, &knobs); const bool kept = j->synth.chops() == c;

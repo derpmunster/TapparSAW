@@ -56,6 +56,13 @@ public:
     void setTransport(bool playing, double beat) { transBeat = beat; transPlaying = playing; transFresh = true; }
     float chopPosition() const { return chopAt.load(std::memory_order_relaxed); } // beats into the pass that plays now, or -1
     void restartChops() { chopAgain = true; } // the next key starts the phrase from its first note, unless the song is playing
+    // Play, Pause and Stop on the Axechops page (1.9.3): the phrase plays with no key held, in the chosen key or A. A key you
+    // hold leads while it is down. Pause keeps the place in the phrase for the next Play; Stop goes back to the start. With the
+    // song playing the phrase keeps to the song. Switching Axechops off stops it.
+    enum { kDeckStop = 0, kDeckPlay = 1, kDeckPause = 2 };
+    void chopDeck(int d) { while (chopBusy.exchange(true, std::memory_order_acquire)) {} chopAsk = 1 + std::clamp(d, 0, 2); chopVersion.fetch_add(1, std::memory_order_relaxed); chopBusy.store(false, std::memory_order_release); }
+    int chopDeckState() const { return chopDeckNow.load(std::memory_order_relaxed); }
+    void setDeckInput(const VoiceInput& in) { deckIn = in; } // what a Play note sounds like in this host: its velocity and gain (call before playing)
     double tempo() const { return bpm; }
 
     // Returns a voice index. When all are busy, returns -1: ask quietest() and free one.
@@ -107,7 +114,7 @@ public:
 
     // Overwrites L and R. Host values in setInput() are reached at the end of the call.
     void render(float* L, float* R, int n) {
-        if (quietFor > 5 * patch.sr && !anyActive()) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
+        if (quietFor > 5 * patch.sr && !anyActive() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
         const FlushDenormals guard;
         chopTake();
         for (int pos = 0; pos < n;) { // the arpeggiator's steps and the phrases' notes fall on block edges, to the sample
@@ -117,6 +124,7 @@ public:
             if (chop.was) chopMove(m);
             pos += m;
         }
+        chopDeckNow.store(chop.deck, std::memory_order_relaxed);
     }
 
 private:
@@ -235,11 +243,12 @@ private:
     bool chopsOn() const { return chopLive.on != 0; }
     void chopTake() { // the window's choices, and the song position
         if (chopVersion.load(std::memory_order_relaxed) != chopSeen && !chopBusy.exchange(true, std::memory_order_acquire)) {
-            const ChopSettings was = chopLive; chopLive = chopShared; chopSeen = chopVersion.load(std::memory_order_relaxed); chopBusy.store(false, std::memory_order_release);
+            const ChopSettings was = chopLive; chopLive = chopShared; const int ask = chopAsk; chopAsk = 0; chopSeen = chopVersion.load(std::memory_order_relaxed); chopBusy.store(false, std::memory_order_release);
             if (std::memcmp(&was, &chopLive, offsetof(ChopSettings, genre))) { // anything that changes the notes: the pass is built again where it is
                 chop.loop = LONG_MIN;
-                if (was.chop != chopLive.chop || was.speed != chopLive.speed) { if (chop.synced) chopRelease(); else chopRestart(); } // another phrase starts from its beginning, unless the song says where
+                if (was.chop != chopLive.chop || was.speed != chopLive.speed) { if (chop.synced) chopRelease(); else chopRestart(); chop.kept = -1; } // another phrase starts from its beginning, unless the song says where
             }
+            if (ask == 1 + kDeckPlay) chop.deck = kDeckPlay; else if (ask == 1 + kDeckPause) { if (chop.deck == kDeckPlay) chop.deck = kDeckPause; } else if (ask) { chop.deck = kDeckStop; chop.kept = -1; }
         }
         if (chopAgain.exchange(false) && !chop.synced) chopRestart();
         if (transFresh.exchange(false)) {
@@ -251,7 +260,7 @@ private:
     // Without a song to follow, a phrase starts at its first note, so a key sounds at once even when the phrase opens with a rest.
     // Builds the first pass and leaves it ready to play from that note.
     double chopFirst() { chop.count = buildChopPass(chopLive, 0, chopPass, kChopMost); chop.loop = 0; chop.next = 0; return chop.count ? chopPass[0].at : 0; }
-    void chopRestart() { chopRelease(); chop.beat = chopFirst(); }
+    void chopRestart() { chopRelease(); chop.beat = chopFirst(); chop.kept = -1; }
     void chopKey(int i) {
         if (chopLive.hold) { bool down2 = false; for (int k = 0; k < kVoices; ++k) down2 |= isKey[k] && keyDown[k]; if (!down2) for (int k = 0; k < kVoices; ++k) if (isKey[k]) arpForget(k); } // a new chord replaces the held one
         isKey[i] = keyDown[i] = true; pressed[i] = counter; voices[i].wait(counter); own(i);
@@ -269,13 +278,16 @@ private:
             if (keyNoteAge[k] != voices[k].age) { keyNote[k] = (int)std::lround(target[k].pitchCents / 100); keyNoteAge[k] = voices[k].age; }
             ++n; if (low < 0 || keyNote[k] < keyNote[low]) low = k; }
         { int k = 0; for (int j = 0; j < chop.sounds; ++j) { const int v = chop.sound[j]; if (voices[v].active && !voices[v].parked) { chop.sound[k] = v; chop.ends[k++] = chop.ends[j]; } } chop.sounds = k; if (chop.line >= 0 && !voices[chop.line].active) chop.line = -1; }
-        if (!n) { chopRelease(); chop.running = false; chopAt = -1; return; }
-        if (!chop.running) { chop.running = true; chop.loop = LONG_MIN; if (!chop.synced) chop.beat = chopFirst(); }
-        const int lowNote = keyNote[low]; chop.keyVoice = low; chop.keyNote = lowNote;
-        chop.rootPc = chopLive.key >= 0 ? chopLive.key : ((lowNote % 12) + 12) % 12; chop.minor = -1;
+        const double len = chopPassBeats(chopLive);
+        if (!n && chop.deck != kDeckPlay) { // nothing holds it: it stops, and after Pause remembers where
+            if (chop.running && chop.deck == kDeckPause && !chop.synced) chop.kept = chop.beat;
+            chopRelease(); chop.running = false; chopAt = chop.deck == kDeckPause && chop.kept >= 0 ? (float)(chop.kept - std::floor(chop.kept / len) * len) : -1.f; return; }
+        if (!chop.running) { chop.running = true; chop.loop = LONG_MIN; if (!chop.synced) chop.beat = !n && chop.kept >= 0 ? chop.kept : chopFirst(); chop.kept = -1; } // a key always starts at the first note; Play goes on where Pause left it
+        const int lowNote = n ? keyNote[low] : 60; chop.keyVoice = low; chop.keyNote = lowNote; // Play with no key: the chosen key, or A
+        chop.rootPc = chopLive.key >= 0 ? chopLive.key : n ? ((lowNote % 12) + 12) % 12 : 9;
+        chop.minor = -1;
         for (int k = 0; k < kVoices; ++k) if (isKey[k] && voices[k].active && k != low) { const int d = ((keyNote[k] - lowNote) % 12 + 12) % 12; if (d == 3) chop.minor = 1; else if (d == 4 && chop.minor < 0) chop.minor = 0; }
         for (int j = 0; j < chop.sounds;) if (chop.ends[j] <= chop.beat + 1e-6) { Voice& v = voices[chop.sound[j]]; if (!v.releasing()) v.release(); if (chop.sound[j] == chop.line) chop.line = -1; chop.sound[j] = chop.sound[chop.sounds - 1]; chop.ends[j] = chop.ends[--chop.sounds]; } else ++j;
-        const double len = chopPassBeats(chopLive);
         for (int guard = 0; guard < 4 * kChopMost; ++guard) {
             const long L = (long)std::floor((chop.beat + 1e-6) / len); const double pos = chop.beat - L * len;
             if (L != chop.loop) { chop.count = buildChopPass(chopLive, L, chopPass, kChopMost); chop.loop = L; chop.next = 0; while (chop.next < chop.count && chopPass[chop.next].at < pos - 1e-6) ++chop.next; }
@@ -304,7 +316,7 @@ private:
     void chopPlay(const ChopNote& x, double passStart) {
         const ChopInfo& info = kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)]; const int mode = (int)toReal(VMode, norm[VMode]);
         const int note = std::clamp(chopRootNote(info.role, chop.rootPc) + 12 * chopLive.octave + chopSemis(x.deg, chopScaleFor(chopLive, info.scale, chop.minor), x.alt), 12, 120);
-        const int key = chop.keyVoice; VoiceInput in = key >= 0 ? (VoiceInput)target[key] : VoiceInput{}; const float g = .4f + .6f * x.vel;
+        const int key = chop.keyVoice; VoiceInput in = key >= 0 ? (VoiceInput)target[key] : deckIn; const float g = .4f + .6f * x.vel; // no key: Play's own
         in.pitchCents = 100.f * note + (key >= 0 ? in.pitchCents - 100.f * chop.keyNote : 0); in.velocity = x.vel; in.gainL *= g; in.gainR *= g; // the key's bend (a slide, fine pitch) comes along
         const double end = passStart + x.at + x.len; const float lock = norm[UPhase]; ++counter;
         const int prev = chop.line >= 0 && voices[chop.line].active && !voices[chop.line].parked ? chop.line : -1; const bool overlap = prev >= 0 && !voices[prev].releasing();
@@ -589,10 +601,11 @@ private:
     bool haveLast = false;
     Arp arp; bool isKey[kVoices] = {}, keyDown[kVoices] = {}; uint32_t pressed[kVoices] = {}; float arpCents[kAll] = {}, arpGain[kAll], arpVel[kAll];
     std::atomic<float> scope[kScope] = {}; std::atomic<uint32_t> scopeW{0}; std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0, rest[2] = {}, over = 1; double quietFor = 0;
-    struct ChopRun { bool was = false, running = false, synced = false; double beat = 0; long loop = LONG_MIN; int next = 0, count = 0, sounds = 0, line = -1, rootPc = 9, minor = -1, keyVoice = -1, keyNote = 60; int sound[kChopVoices] = {}; double ends[kChopVoices] = {}; };
+    struct ChopRun { bool was = false, running = false, synced = false; int deck = kDeckStop; double beat = 0, kept = -1; long loop = LONG_MIN; int next = 0, count = 0, sounds = 0, line = -1, rootPc = 9, minor = -1, keyVoice = -1, keyNote = 60; int sound[kChopVoices] = {}; double ends[kChopVoices] = {}; };
     struct ChopTie { int key = -1, note = 60; uint32_t age = 0; float base = 6000, gain = 1, vel = .8f; }; // the key a phrase note follows, and the note's own pitch, loudness and velocity
     ChopTie chopTie[kChopVoices]; int keyNote[kVoices] = {}; uint32_t keyNoteAge[kVoices] = {}; // the note each held key was pressed as
     ChopRun chop; ChopSettings chopLive, chopShared; ChopNote chopPass[kChopMost]; mutable std::atomic<bool> chopBusy{false}; std::atomic<uint32_t> chopVersion{0}; uint32_t chopSeen = 0;
+    int chopAsk = 0; std::atomic<int> chopDeckNow{0}; VoiceInput deckIn = [] { VoiceInput i; i.velocity = .8f; i.gainL = i.gainR = .15f + .65f * .64f; return i; }(); // Play's own key: a velocity of .8, as the window's keyboard plays it
     std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, chopAgain{false}; std::atomic<float> chopAt{-1};
     Workers workers; // last member: stops before anything it uses is destroyed
 };

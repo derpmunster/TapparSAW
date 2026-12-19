@@ -69,7 +69,7 @@ class PanelImpl : public Panel, public PanelEvents {
     enum Btn { BPrev, BName, BNext, BSave, BUndoAll, BRedo, BSynth, BSeq, BMorph, BFx, BSettings, BKind, BNature, BHeld, BNew, BVary, BPolish, // header and strip
                BUni1, BUni2, BUni3, BLfo1, BLfo2, BLfo3, BEdit1, BEdit2, BEdit3, // synth
                BOsc1, BOsc2, BOsc3, BShape, BHarm, BSine, BTri, BSaw, BSquare, BPulse, BSuper, BSmooth, BNorm, BFlip, BWLoad, BWSave, BUndo, BClose, // wave editor
-               BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BRole1, BRole6 = BRole1 + 5, BComp, BStyles, BEqReset, BSolo1, BSolo2, BSolo3, BPick, BModeSeq, BModeArp, BMap, BColl, BPlayed, BFavs, BShowAll, BShareP, BShareC, BCopyT, BPasteT, BAddF, BFolder, BQuick, BKeys, BOctDown, BOctUp, BTap, BCPrev, BCNext, BModeChop, BChopMidi, BChopRoll, BChopGenre, BChopSub, BChopRole, BChopFav, BChopUp, BChopDown, BChopPrev, BChopNext, BFlairOn, BFlairRoll, BCount }; // BQuick (1.5): the arrow beside the preset name. BKeys and on (1.6): the keyboard
+               BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BRole1, BRole6 = BRole1 + 5, BComp, BStyles, BEqReset, BSolo1, BSolo2, BSolo3, BPick, BModeSeq, BModeArp, BMap, BColl, BPlayed, BFavs, BShowAll, BShareP, BShareC, BCopyT, BPasteT, BAddF, BFolder, BQuick, BKeys, BOctDown, BOctUp, BTap, BCPrev, BCNext, BModeChop, BChopMidi, BChopRoll, BChopGenre, BChopSub, BChopRole, BChopFav, BChopUp, BChopDown, BChopPrev, BChopNext, BFlairOn, BFlairRoll, BChopPlay, BChopPause, BChopStop, BCount }; // BQuick (1.5): the arrow beside the preset name. BKeys and on (1.6): the keyboard
 
 public:
     PanelImpl(void* parent, PanelHost& h) : host(h), ins(h.instrument()) {
@@ -77,7 +77,7 @@ public:
         win = PanelWindow::open(parent, width(), height(), *this);
     }
     void* window() const override { return win->native(); }
-    void destroy() override { previewStop(); ins.window = false; ins.synth.compressor().solo = -1; letGo(); mic.reset(); endTyping(false); back.reset(); heat.reset();
+    void destroy() override { previewStop(); ins.synth.chopDeck(Synth::kDeckStop); ins.window = false; ins.synth.compressor().solo = -1; letGo(); mic.reset(); endTyping(false); back.reset(); heat.reset();
 #ifdef _WIN32
         fonts.clear(); for (auto& f : formats) f.reset();
 #endif
@@ -117,7 +117,7 @@ private:
         btn[BColl] = {32, 100, 190, 28}; btn[BPlayed] = {502, 100, 176, 28}; btn[BFavs] = {686, 100, 128, 28}; btn[BShowAll] = {822, 100, 100, 28}; // the preset browser
         for (int b = BShareP; b <= BFolder; ++b) btn[b] = {32, 318 + 28.f * (b - BShareP), 150, 24};
 
-        btn[BRun] = {ed.x + 18, ey, 90, 28}; btn[BModeSeq] = {ed.x + 116, ey, 108, 28}; btn[BModeArp] = {ed.x + 226, ey, 124, 28}; btn[BModeChop] = {ed.x + 352, ey, 110, 28}; btn[BSeqClear] = {ed.x + 990, ey, 84, 28}; // sequencer
+        { const float sy = ed.y + 10; btn[BRun] = {ed.x + 18, sy, 80, 40}; for (int k = 0; k < 3; ++k) btn[kModes[k]] = {ed.x + 106 + 176.f * k, sy, 172, 40}; btn[BSeqClear] = {ed.x + 990, sy + 4, 84, 32}; } // sequencer: the modes as big cards (1.9.3)
         chopLayout(); arpLaid = ins.synth.get(SeqMode) > .5f;
         if (!chopPage) add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq);
         float kx = ed.x + 70; if (chopPage) {} else if (arpLaid) { for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, ArpOrder, ArpOctaves, ArpRepeat, ArpHold}) { const float w = p == ArpOrder ? 112.f : 78.f; add(p, fits(p), {kx, ed.y + ed.h - 74, w, 68}, VSeq); kx += w + 36; } }
@@ -216,7 +216,7 @@ private:
         if (b <= BPolish || b == BQuick || b == BKeys) return true;
         if (b == BOctDown || b == BOctUp) return kbShown; if (b == BTap) return kbShown && host.standalone();
         switch (editing) {
-            case VSynth: return b <= BEdit3; case VSeq: return b == BRun || b == BModeSeq || b == BModeArp || b == BModeChop || (chopPage ? b >= BChopMidi && b <= BFlairRoll && (b != BChopRoll || host.insideFL()) : b == BSeqClear); case VMorph: return b >= BMOff && b <= BRole6 && ((b != BEarlier && b != BLater) || longSource());
+            case VSynth: return b <= BEdit3; case VSeq: return b == BRun || b == BModeSeq || b == BModeArp || b == BModeChop || (chopPage ? b >= BChopMidi && b <= BChopStop && (b != BChopRoll || host.insideFL()) : b == BSeqClear); case VMorph: return b >= BMOff && b <= BRole6 && ((b != BEarlier && b != BLater) || longSource());
             case VFx: return b == BComp || b == BStyles || b == BEqReset; case VComp: return b == BClose || b == BStyles || (b >= BSolo1 && b <= BSolo3); case VCtl: return b == BClose || b == BPick || b == BMap || b == BCPrev || b == BCNext; case VBrowse: return b == BClose || (b >= BColl && b <= BFolder); case VUnison: return b == BClose; default: return b >= BOsc1 && b <= BClose; }
     }
     bool waveOpen() const { return editing >= VOsc1 && editing <= VOsc3; }
@@ -237,7 +237,7 @@ private:
     bool changed() {
         bool c = made(); if (drag < 0 && moved()) { relayout(); c = true; }
         for (int d = ins.steps.exchange(0); d; d += d > 0 ? -1 : 1) { if (!stepFound(d > 0 ? 1 : -1)) stepMenu(d > 0 ? 1 : -1); c = true; } // the controller's Next and Previous buttons: the same as the arrows beside the name
-        if (editing == VSeq && chopPage) { const std::string q = utf8(win->searchText()); if (q != chopQuery) { chopQuery = q; cs.page = 0; chopRefilter(); c = true; } const float at = ins.synth.chopPosition(); if (at != seenChopAt) { seenChopAt = at; hurt(chopRoll()); } }
+        if (editing == VSeq && chopPage) { const std::string q = utf8(win->searchText()); if (q != chopQuery) { chopQuery = q; cs.page = 0; chopRefilter(); c = true; } const float at = ins.synth.chopPosition(); if (at != seenChopAt) { seenChopAt = at; hurt(chopRoll()); } const int dk = ins.synth.chopDeckState(); if (dk != seenDeck) { seenDeck = dk; hurt(btn[BChopPlay]); hurt(btn[BChopPause]); } }
         if (editing == VBrowse) { const std::string q = utf8(win->searchText()); if (q != bf.query) { bf.query = q; refilter(); top = 0; showPick(); c = true; } }
         if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { if (k.teach >= controls::TeachPrevious) controls::button(k.teach - controls::TeachPrevious, k.taught); else controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (const int u = k.unheard.exchange(-1); u >= 0 && ins.knobs && controls::learn(u)) c = true; if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
@@ -714,22 +714,23 @@ private:
     void controls2(Graphics& g) { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == editing) control(g, (int)i); }
 
     // ---------- Axechops (1.9): a phrase library on the Sequencer tab ----------
-    ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2;
+    ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2; int seenDeck = -1;
     int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false;
-    static constexpr int kChRows = 13; static constexpr float kChTop = 172, kChRow = 22;
+    static constexpr int kChRows = 13; static constexpr float kChTop = 180, kChRow = 21;
     Box chopList() const { return {32, kChTop, 488, kChRow * kChRows}; }
     Box chopRow(int k) const { return {32, kChTop + kChRow * k, 480, kChRow}; }
-    Box chopRoll() const { return {540, 178, 552, 104}; }
-    Box chopSet(int i) const { return {540 + 79.f * i, 312, 75, 24}; }
-    Box flairBox(int part, int f) const { return {642 + 112.f * f, 398 + 25.f * part, 106, 22}; }
+    Box chopRoll() const { return {540, 188, 552, 98}; }
+    Box chopSet(int i) const { return {540 + 79.f * i, 316, 75, 24}; }
+    Box flairBox(int part, int f) const { return {642 + 112.f * f, 400 + 24.f * part, 106, 22}; }
     void chopLayout() {
-        const float ey = ed.y + 12; const bool fl = host.insideFL();
-        btn[BChopMidi] = {fl ? ed.x + 818.f : ed.x + 954.f, ey, 130, 28}; btn[BChopRoll] = {ed.x + 954, ey, 124, 28};
-        btn[BChopGenre] = {32, 136, 104, 26}; btn[BChopSub] = {140, 136, 166, 26}; btn[BChopRole] = {310, 136, 96, 26}; btn[BChopFav] = {410, 136, 110, 26};
-        btn[BChopUp] = {424, 464, 46, 26}; btn[BChopDown] = {474, 464, 46, 26}; btn[BChopPrev] = {1006, 134, 40, 26}; btn[BChopNext] = {1052, 134, 40, 26};
-        btn[BFlairOn] = {600, 348, 70, 24}; btn[BFlairRoll] = {676, 348, 104, 24};
+        const float sy = ed.y + 14; const bool fl = host.insideFL(); // the row under the cards' middle
+        for (int k = 0; k < 3; ++k) btn[BChopPlay + k] = {ed.x + 648 + 44.f * k, sy, 40, 32}; // Play, Pause and Stop (1.9.3)
+        btn[BChopMidi] = {fl ? ed.x + 818.f : ed.x + 948.f, sy, 130, 32}; btn[BChopRoll] = {ed.x + 954, sy, 124, 32};
+        btn[BChopGenre] = {32, 146, 104, 26}; btn[BChopSub] = {140, 146, 166, 26}; btn[BChopRole] = {310, 146, 96, 26}; btn[BChopFav] = {410, 146, 110, 26};
+        btn[BChopUp] = {424, 460, 46, 26}; btn[BChopDown] = {474, 460, 46, 26}; btn[BChopPrev] = {1006, 144, 40, 26}; btn[BChopNext] = {1052, 144, 40, 26};
+        btn[BFlairOn] = {600, 350, 70, 24}; btn[BFlairRoll] = {676, 350, 104, 24};
     }
-    void chopSearch() { if (win) win->searchStart(wideText(chopQuery.c_str()), px(86), px(464), px(190), px(26)); }
+    void chopSearch() { if (win) win->searchStart(wideText(chopQuery.c_str()), px(86), px(460), px(190), px(26)); }
     void pushChops() { ins.synth.setChops(cs); host.stateChanged(); dirty(); }
     int chopRootPc() const { return cs.key >= 0 ? cs.key : 9; } // what a file or the piano roll gets while the keys choose: A
     static std::string chopFavFile() { return (fs::u8path(presetFolder()).parent_path() / "Axechops favourites.txt").u8string(); }
@@ -747,12 +748,13 @@ private:
     }
     int chopListed() const { for (int k = 0; k < (int)chopFound.size(); ++k) if (chopFound[k] == cs.chop) return k; return -1; }
     void chopShow(int k) { if (k < cs.page) cs.page = k; if (k >= cs.page + kChRows) cs.page = k - kChRows + 1; }
-    void chopTry(int i) { cs.chop = i; cs.on = 1; ins.synth.restartChops(); pushChops(); previewStart(); }
+    void chopTry(int i) { cs.chop = i; cs.on = 1; ins.synth.restartChops(); pushChops(); if (ins.synth.chopDeckState() != Synth::kDeckPlay) previewStart(); }
+    void deck(int d) { if (d == Synth::kDeckPlay && !cs.on) { cs.on = 1; pushChops(); } ins.synth.chopDeck(d); previewStop(); hurt(btn[BChopPlay]); hurt(btn[BChopPause]); show(); } // Play, Pause and Stop: Play switches Axechops on
     void chopStep(int d) { if (chopFound.empty()) return; const int k = chopListed(), n = (int)chopFound.size(), to = k < 0 ? (d > 0 ? 0 : n - 1) : ((k + d) % n + n) % n; chopShow(to); chopTry(chopFound[to]); }
     void chopKey(int k) {
         if (k == PanelEvents::Up || k == PanelEvents::Down) chopStep(k == PanelEvents::Up ? -1 : 1);
         else if (k == PanelEvents::PageUp || k == PanelEvents::PageDown) { cs.page = std::clamp(cs.page + (k == PanelEvents::PageUp ? -kChRows : kChRows), 0, std::max(0, (int)chopFound.size() - kChRows)); dirty(); }
-        else if (k == PanelEvents::Enter) { ins.synth.restartChops(); previewStart(); } else if (k == PanelEvents::Escape) previewStop();
+        else if (k == PanelEvents::Enter) { ins.synth.restartChops(); previewStart(); } else if (k == PanelEvents::Escape) { previewStop(); ins.synth.chopDeck(Synth::kDeckStop); }
     }
     // A click on a phrase plays it once from A (or the chosen key) when no key is held: the keyboard's own note, let go after one pass.
     void previewStop() { if (previewNote >= 0) { host.playNote(previewNote, 0); previewNote = -1; } }
@@ -842,10 +844,31 @@ private:
         if (!writeFile(f, chopMidiFile(chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : 1), ins.synth.tempo(), c.name))) { win->message(L"The MIDI file could not be saved there. Try another folder."); return; }
         say(L"Saved as a MIDI file. Drag it into a piano roll. On this channel, switch Axechops off so the notes play as written");
     }
+    // The three modes of the Sequencer tab as big cards, each with a small picture of what it does (1.9.3)
+    static constexpr int kModes[3] = {BModeSeq, BModeArp, BModeChop};
+    void modeCards(Graphics& g, int lit) {
+        static const wchar_t* const name[3] = {L"Sequence", L"Arpeggiator", L"Axechops"}, * const what[3] = {L"A pattern from your key", L"Held keys take turns", L"900 written phrases"};
+        for (int k = 0; k < 3; ++k) {
+            const Box& b = btn[kModes[k]]; if (!inDamage(b)) continue; const bool on = k == lit, hot = hover == 1000 + kModes[k];
+            SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(on ? skin().accent : skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
+            const Color ink = on ? skin().onAccent : skin().text; SolidBrush d(ink); const float x = b.x + 11, y = b.y + 10;
+            if (k == 0) { const float h[4] = {9, 17, 6, 13}; for (int i = 0; i < 4; ++i) g.FillRectangle(&d, x + 5.5f * i, y + 20 - h[i], 3.5f, h[i]); } // steps
+            else if (k == 1) { Pen l(ink, 1.4f); g.DrawLine(&l, x + 3, y + 17, x + 17, y + 3); for (int i = 0; i < 3; ++i) g.FillEllipse(&d, x + 7.f * i, y + 14 - 7.f * i, 6.f, 6.f); } // notes climbing in turn
+            else { const float n[4][3] = {{0, 16, 8}, {10, 9, 5}, {3, 2, 7}, {12, 16, 8}}; for (const auto& q : n) g.FillRectangle(&d, x + q[0], y + q[1], q[2], 3.5f); } // a phrase on a piano roll
+            text(g, name[k], {b.x + 40, b.y + 3, b.w - 44, 20}, 15, ink, StringAlignmentNear, FontStyleBold);
+            text(g, what[k], {b.x + 40, b.y + 21, b.w - 44, 16}, 11, on ? ink : skin().soft, StringAlignmentNear);
+        }
+    }
+    void deckIcon(Graphics& g, int k, const Box& b, bool on) { // a triangle, two bars, a square
+        if (!inDamage(b)) return; SolidBrush d(on ? skin().onAccent : skin().text); const float cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        if (k == 0) { PointF v[3] = {PointF(cx - 5, cy - 7), PointF(cx + 7, cy), PointF(cx - 5, cy + 7)}; g.FillPolygon(&d, v, 3); }
+        else if (k == 1) { g.FillRectangle(&d, cx - 6, cy - 7, 4.f, 14.f); g.FillRectangle(&d, cx + 2, cy - 7, 4.f, 14.f); }
+        else g.FillRectangle(&d, cx - 6, cy - 6, 12.f, 12.f);
+    }
     void chopDraw(Graphics& g) {
-        overlay(g); button(g, BRun, cs.on ? L"On" : L"Off", cs.on != 0); button(g, BModeSeq, L"Sequence"); button(g, BModeArp, L"Arpeggiator"); button(g, BModeChop, L"Axechops", true);
+        overlay(g); button(g, BRun, cs.on ? L"On" : L"Off", cs.on != 0); modeCards(g, 2);
+        const int dk = ins.synth.chopDeckState(); for (int k = 0; k < 3; ++k) { button(g, BChopPlay + k, L"", (k == 0 && dk == Synth::kDeckPlay) || (k == 1 && dk == Synth::kDeckPause)); deckIcon(g, k, btn[BChopPlay + k], (k == 0 && dk == Synth::kDeckPlay) || (k == 1 && dk == Synth::kDeckPause)); }
         button(g, BChopMidi, L"Save as MIDI..."); if (host.insideFL()) button(g, BChopRoll, L"To piano roll");
-        text(g, cs.on ? L"Hold a key to play it in time with the song" : L"Off. Click a phrase, or On, to play it", {ed.x + 472, btn[BRun].y, host.insideFL() ? 330.f : 466.f, 28}, 13, skin().soft, StringAlignmentNear);
         drop(g, BChopGenre, cs.genre < 0 ? L"All genres" : wideText(kChopGenreNames[cs.genre])); drop(g, BChopSub, cs.sub < 0 || cs.genre < 0 ? L"All styles" : wideText(kChopSubNames[cs.genre][cs.sub])); drop(g, BChopRole, cs.role < 0 ? L"All roles" : wideText(kChopRoleNames[cs.role]));
         button(g, BChopFav, L"    Favourites", chopFavOnly); star(g, btn[BChopFav].x + 18, btn[BChopFav].y + 13.5f, 6.5f, true, chopFavOnly ? skin().onAccent : skin().accent);
         { SolidBrush w(skin().well); const Box l = chopList(); g.FillRectangle(&w, l.x, l.y, l.w, l.h); }
@@ -860,17 +883,17 @@ private:
         }
         if ((int)chopFound.size() > kChRows) { const Box l = chopList(); const float h = l.h * kChRows / chopFound.size(), y = l.y + (l.h - h) * cs.page / std::max(1, (int)chopFound.size() - kChRows); SolidBrush sb(skin().track); g.FillRectangle(&sb, l.x + l.w - 6, l.y, 6.f, l.h); SolidBrush t2(skin().soft); g.FillRectangle(&t2, l.x + l.w - 6, y, 6.f, h); }
         if (chopFound.empty()) text(g, L"Nothing matches. Choose All in a filter, or clear the search.", {32, kChTop + 40, 488, 40}, 13, skin().soft);
-        text(g, L"Search", {32, 464, 52, 26}, 13, skin().soft, StringAlignmentNear); text(g, std::to_wstring(chopFound.size()) + (chopFound.size() == 1 ? L" phrase" : L" phrases"), {282, 464, 138, 26}, 12, skin().soft, StringAlignmentNear);
+        text(g, L"Search", {32, 460, 52, 26}, 13, skin().soft, StringAlignmentNear); text(g, std::to_wstring(chopFound.size()) + (chopFound.size() == 1 ? L" phrase" : L" phrases"), {282, 460, 138, 26}, 12, skin().soft, StringAlignmentNear);
         button(g, BChopUp, L"\u25B2"); button(g, BChopDown, L"\u25BC"); button(g, BChopPrev, L"\u2039"); button(g, BChopNext, L"\u203A");
         // the chosen phrase
         const ChopInfo& c = kChops[cs.chop]; const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale;
-        text(g, wideText(c.name), {540, 132, 456, 24}, 17, skin().text, StringAlignmentNear, FontStyleBold);
-        { std::string d = std::string(kChopGenreNames[c.genre]) + " \xC2\xB7 " + kChopSubNames[c.genre][c.sub] + " \xC2\xB7 " + kChopRoleNames[c.role] + " \xC2\xB7 " + std::to_string(c.bars) + (c.bars == 1 ? " bar" : " bars") + " \xC2\xB7 written at " + std::to_string(c.bpm) + " BPM \xC2\xB7 " + kChopScaleNames[sc]; text(g, wideText(d.c_str()), {540, 156, 552, 18}, 12, skin().soft, StringAlignmentNear); }
+        text(g, wideText(c.name), {540, 142, 456, 24}, 17, skin().text, StringAlignmentNear, FontStyleBold);
+        { std::string d = std::string(kChopGenreNames[c.genre]) + " \xC2\xB7 " + kChopSubNames[c.genre][c.sub] + " \xC2\xB7 " + kChopRoleNames[c.role] + " \xC2\xB7 " + std::to_string(c.bars) + (c.bars == 1 ? " bar" : " bars") + " \xC2\xB7 written at " + std::to_string(c.bpm) + " BPM \xC2\xB7 " + kChopScaleNames[sc]; text(g, wideText(d.c_str()), {540, 166, 552, 18}, 12, skin().soft, StringAlignmentNear); }
         chopPicture(g);
         static const wchar_t* heads[7] = {L"KEY", L"SCALE", L"OCTAVE", L"SPEED", L"SWING", L"FEEL", L"HOLD"};
         for (int i = 0; i < 7; ++i) { const Box b = chopSet(i); text(g, heads[i], {b.x, b.y - 18, b.w, 16}, 11, skin().soft, StringAlignmentNear, FontStyleBold); chopBox(g, b, chopValue(i), hover == 4000 + i); }
-        text(g, L"FLAIR", {540, 348, 60, 24}, 13, skin().text, StringAlignmentNear, FontStyleBold); button(g, BFlairOn, cs.flair ? L"On" : L"Off", cs.flair != 0); button(g, BFlairRoll, L"Roll again");
-        text(g, L"Each pass changes a little, the same way every time", {788, 348, 304, 24}, 11, skin().soft, StringAlignmentNear);
+        text(g, L"FLAIR", {540, 350, 60, 24}, 13, skin().text, StringAlignmentNear, FontStyleBold); button(g, BFlairOn, cs.flair ? L"On" : L"Off", cs.flair != 0); button(g, BFlairRoll, L"Roll again");
+        text(g, L"Each pass changes a little, the same way every time", {788, 350, 304, 24}, 11, skin().soft, StringAlignmentNear);
         static const wchar_t* cols[4] = {L"HOW OFTEN", L"HOW LONG", L"WHERE", L"AMOUNT"};
         for (int f = 0; f < 4; ++f) { const Box b = flairBox(0, f); text(g, cols[f], {b.x, b.y - 20, b.w, 16}, 11, skin().soft, StringAlignmentNear, FontStyleBold); }
         for (int p = 0; p < 4; ++p) { const Box b0 = flairBox(p, 0); text(g, wideText(kFlairParts[p]), {540, b0.y, 98, b0.h}, 13, cs.flair ? skin().text : skin().soft, StringAlignmentNear); for (int f = 0; f < 4; ++f) chopBox(g, flairBox(p, f), chopValue(10 + p * 4 + f), hover == 4010 + p * 4 + f, cs.flair != 0); }
@@ -1103,7 +1126,7 @@ private:
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.9.2\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
+        else if (r == 4) win->message(L"TapparSAW 1.9.3\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
         changed(); dirty();
     }
 
@@ -1122,7 +1145,7 @@ private:
         if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
     std::wstring hintText() const {
-        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BCPrev, L"Click, then press the button on your controller that should give the previous preset. Program change down does the same without teaching. A second click while it waits takes the button away"}, {BCNext, L"Click, then press the button on your controller that should give the next preset. Program change up does the same without teaching. A second click while it waits takes the button away"}, {BName, L"Browse presets: by role, style and sound, with a search and favourites. The arrow beside it is the quick menu"}, {BQuick, L"Quick menu: every preset by category, your own presets and sharing"}, {BColl, L"All presets, the factory ones, yours, or one of your categories and the ones others shared with you"}, {BPlayed, L"Sounds you play, sequences that play a pattern of their own, or both"}, {BFavs, L"Only your favourites. Click the star in front of a preset to make it one"}, {BShowAll, L"Clear every filter and the search"}, {BShareP, L"Save the sound you hear now as one file to send to anyone"}, {BShareC, L"Save one of your categories as one file"}, {BCopyT, L"Copy the sound as a line of text, for a chat or a forum"}, {BPasteT, L"Play a sound someone sent you as text"}, {BAddF, L"Add presets from a .tapparsaw file to your own"}, {BFolder, L"Open the folder where your presets are kept"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BModeChop, L"Axechops: 900 written bass, chord, lead and arp phrases that play from the key you hold, in time with the song"}, {BChopMidi, L"Save the phrase as a MIDI file, as it plays now: key, scale, swing, speed, and with Flair four passes of it"}, {BChopRoll, L"Put the phrase into this channel's piano roll in FL Studio, as it plays now. Axechops then switches off, so the notes play as written"}, {BChopGenre, L"Show one genre's phrases, or all"}, {BChopSub, L"Show one style within the genre"}, {BChopRole, L"Bass, chords, lead or arp"}, {BChopFav, L"Only your favourite phrases. Click the star in front of a phrase to make it one"}, {BChopUp, L"The page before"}, {BChopDown, L"The next page"}, {BChopPrev, L"The phrase before in the list"}, {BChopNext, L"The next phrase in the list"}, {BFlairOn, L"Flair changes each pass a little: fills, variations, hits and pauses, on the bars you choose"}, {BFlairRoll, L"A new seed: Flair makes its changes in new ways. The same seed always plays the same, so a song sounds the same each time"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BMap, L"Use your controller's knobs in this project, or stop using them. Links you made in the host are never changed"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"},
+        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BCPrev, L"Click, then press the button on your controller that should give the previous preset. Program change down does the same without teaching. A second click while it waits takes the button away"}, {BCNext, L"Click, then press the button on your controller that should give the next preset. Program change up does the same without teaching. A second click while it waits takes the button away"}, {BName, L"Browse presets: by role, style and sound, with a search and favourites. The arrow beside it is the quick menu"}, {BQuick, L"Quick menu: every preset by category, your own presets and sharing"}, {BColl, L"All presets, the factory ones, yours, or one of your categories and the ones others shared with you"}, {BPlayed, L"Sounds you play, sequences that play a pattern of their own, or both"}, {BFavs, L"Only your favourites. Click the star in front of a preset to make it one"}, {BShowAll, L"Clear every filter and the search"}, {BShareP, L"Save the sound you hear now as one file to send to anyone"}, {BShareC, L"Save one of your categories as one file"}, {BCopyT, L"Copy the sound as a line of text, for a chat or a forum"}, {BPasteT, L"Play a sound someone sent you as text"}, {BAddF, L"Add presets from a .tapparsaw file to your own"}, {BFolder, L"Open the folder where your presets are kept"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BModeChop, L"Axechops: 900 written bass, chord, lead and arp phrases that play from the key you hold, in time with the song"}, {BChopMidi, L"Save the phrase as a MIDI file, as it plays now: key, scale, swing, speed, and with Flair four passes of it"}, {BChopRoll, L"Put the phrase into this channel's piano roll in FL Studio, as it plays now. Axechops then switches off, so the notes play as written"}, {BChopPlay, L"Play the phrase without holding a key, in the chosen key or A. A key you hold leads while it is down"}, {BChopPause, L"Stop the sound and keep the place: Play goes on from there"}, {BChopStop, L"Stop the phrase and go back to its start"}, {BChopGenre, L"Show one genre's phrases, or all"}, {BChopSub, L"Show one style within the genre"}, {BChopRole, L"Bass, chords, lead or arp"}, {BChopFav, L"Only your favourite phrases. Click the star in front of a phrase to make it one"}, {BChopUp, L"The page before"}, {BChopDown, L"The next page"}, {BChopPrev, L"The phrase before in the list"}, {BChopNext, L"The next phrase in the list"}, {BFlairOn, L"Flair changes each pass a little: fills, variations, hits and pauses, on the bars you choose"}, {BFlairRoll, L"A new seed: Flair makes its changes in new ways. The same seed always plays the same, so a song sounds the same each time"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BMap, L"Use your controller's knobs in this project, or stop using them. Links you made in the host are never changed"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"},
             {BKeys, L"Shows or hides the keyboard under the window, with the pitch and mod wheels"}, {BOctDown, L"Moves the keyboard down an octave"}, {BOctUp, L"Moves the keyboard up an octave"}, {BTap, L"Click in time with the music, four times or more, to set the tempo"}};
         if (naming == NameTempo) return L"Type the tempo in beats per minute, 20 to 300, and press Enter. Esc cancels. A MIDI clock from your keyboard or another program sets it too";
         if (naming) return naming == NameCategory ? L"Type a name for the new category and press Enter. Esc cancels" : L"Type a name for your preset and press Enter. It goes into " + wideText(saveTo.c_str()) + L". Esc cancels";
@@ -1146,7 +1169,7 @@ private:
     }
 
     // ---------- sequencer ----------
-    static constexpr float kPitchH = 172, kVelH = 44, kRowH = 22;
+    static constexpr float kPitchH = 160, kVelH = 44, kRowH = 22; // 1.9.3: 12 lower for the taller mode row above
     int stepAt(float x) const { return std::clamp((int)((x - grid.x) / grid.w * kSeqSteps), 0, kSeqSteps - 1); }
     void endPattern(float x) { const float n = toNorm(SeqSteps, (float)stepAt(x) + 1); if (n != ins.synth.get(SeqSteps)) setParam(SeqSteps, n); } // the step under the mouse is the last one
     void stepDown(float x, float y) {
@@ -1163,8 +1186,10 @@ private:
     }
     void sequencer(Graphics& g) {
         if (chopPage) { chopDraw(g); return; }
-        overlay(g); const bool run = shown[SeqOn] > .5f, arp = shown[SeqMode] > .5f; button(g, BRun, run ? L"On" : L"Off", run); button(g, BModeSeq, L"Sequence", !arp); button(g, BModeArp, L"Arpeggiator", arp); button(g, BModeChop, L"Axechops"); button(g, BSeqClear, L"Clear");
-        text(g, arp ? L"Hold a chord: its keys take turns. Steps that are off rest, accents and slides shape the rhythm." : shown[VMode] > .25f ? L"Hold a chord: every held key feeds the steps. Drag steps for pitch, the marker for the length." : L"Hold a note to play the pattern. Drag steps for pitch, and the orange marker for the length.", {ed.x + 472, btn[BRun].y, 512, 28}, 13, skin().soft, StringAlignmentNear);
+        overlay(g); const bool run = shown[SeqOn] > .5f, arp = shown[SeqMode] > .5f; button(g, BRun, run ? L"On" : L"Off", run); modeCards(g, arp ? 1 : 0); button(g, BSeqClear, L"Clear");
+        const bool chord = shown[VMode] > .25f; const Box& r = btn[BRun]; const float hx = btn[BModeChop].x + btn[BModeChop].w + 18, hw = btn[BSeqClear].x - 10 - hx;
+        text(g, arp ? L"Hold a chord: its keys take turns." : chord ? L"Hold a chord: every held key feeds the steps." : L"Hold a note to play the pattern.", {hx, r.y + 2, hw, 18}, 12, skin().soft, StringAlignmentNear);
+        text(g, arp ? L"Off steps rest; accents and slides shape the rhythm." : chord ? L"Drag steps for pitch, the marker for the length." : L"Drag steps for pitch, the orange marker for the length.", {hx, r.y + 20, hw, 18}, 12, skin().soft, StringAlignmentNear);
         const int len = (int)std::lround(toReal(SeqSteps, shown[SeqSteps])); const float w = grid.w / kSeqSteps;
         SolidBrush cell(skin().well), cell4(skin().wellAlt), on(skin().accent), off(skin().track), night(skin().well); Pen zero(skin().line, 1), oct(skin().grid, 1);
         for (int i = 0; i < kSeqSteps; ++i) {
@@ -1420,6 +1445,9 @@ private:
             case BFlairOn: cs.flair = !cs.flair; pushChops(); break;
             case BFlairRoll: cs.seed = (int32_t)(platform::ticks() * 2654435761u >> 1) | 1; cs.flair = 1; pushChops(); say(L"Flair rolled again: the passes change in new ways"); break;
             case BChopMidi: saveChopMidi(); break;
+            case BChopPlay: deck(Synth::kDeckPlay); break;
+            case BChopPause: deck(Synth::kDeckPause); break;
+            case BChopStop: deck(Synth::kDeckStop); break;
             case BChopRoll: { const auto ev = chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : 1); if (host.toPianoRoll(ev)) { cs.on = 0; pushChops(); say(L"The phrase is in the piano roll. Axechops is off, so the notes play as written"); } else say(L"The piano roll did not take the notes"); break; } // left on, every note there would start a phrase of its own
             case BSeqClear: snapshot(); for (int i = 0; i < kSeqSteps; ++i) ins.synth.setStep(i, Step{}); host.stateChanged(); break;
             case BSynth: go(VSynth); break;
@@ -1713,7 +1741,7 @@ private:
     std::map<int, std::unique_ptr<Font>> fonts; std::unique_ptr<StringFormat> formats[3];
 #endif
     std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[kOscs] = {};
-    const Box ed{14, 88, 1092, 412}, plot{32, 140, 1056, 306}, grid{72, 154, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 140, 1012, 154};
+    const Box ed{14, 88, 1092, 412}, plot{32, 140, 1056, 306}, grid{72, 166, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 140, 1012, 154};
     int tab = VSynth, kind = KSynth, nature = 0, busy = -1; bool heldNotes = true; uint32_t made2 = 0; std::unique_ptr<Making> making;
     Box eq{}, fxTile[kNumFx] = {}; int eqPick = 2; bool eqDrag = false, overEq = false; float eqOff[2] = {}, grabX = 0, lastMix[kNumFx] = {}; static constexpr int kSpecBars = 75; float spectrum[kSpecBars] = {}; uint32_t scopeSeen = 0, scopeTime = 0; bool quiet = true;
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = VSynth; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;

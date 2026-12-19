@@ -3,6 +3,7 @@
 // and white. All of it is drawn here as plain shapes and letters; no club's or group's mark is reproduced.
 #include "DrumPanel.h"
 #include <cwchar>
+#include <cwctype>
 #include <map>
 #ifdef _WIN32
 #include <windows.h>
@@ -56,7 +57,7 @@ static const Skin& skin() { if (gSkin < 0) gSkin = std::clamp(platform::setting(
 static Color shade(Color c, int dim) { return Color(c.GetA(), c.GetR() * (255 - dim) / 255, c.GetG() * (255 - dim) / 255, c.GetB() * (255 - dim) / 255); }
 static Color fade(Color c, int alpha) { return Color(alpha, c.GetR(), c.GetG(), c.GetB()); }
 
-static std::wstring wide(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
+static std::wstring toWide(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
     std::wstring r; const auto* p = (const unsigned char*)s;
     while (*p) {
         uint32_t c = *p++; int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0; if (more) c &= 0x3F >> more;
@@ -65,7 +66,7 @@ static std::wstring wide(const char* s) { // UTF-8 in; wchar_t is 16 bits on Win
     }
     return r;
 }
-static std::wstring wide(const std::string& s) { return wide(s.c_str()); }
+static std::wstring toWide(const std::string& s) { return toWide(s.c_str()); }
 static std::string utf8(const std::wstring& s) { // UTF-16 on Windows, UTF-32 on a Mac
     std::string r;
     for (size_t i = 0; i < s.size(); ++i) {
@@ -259,17 +260,17 @@ private:
     std::wstring noteName(int n) const { static const wchar_t* k[] = {L"C", L"C#", L"D", L"D#", L"E", L"F", L"F#", L"G", L"G#", L"A", L"A#", L"B"}; return std::wstring(k[n % 12]) + std::to_wstring(n / 12 - (host.insideFL() ? 0 : 2)); }
     std::wstring valueText(int c) {
         const Ctl& k = ctls[c]; const float v = *value(c); const int n = (int)std::lround(v); char t[48];
-        if (k.of == OfSound) { if (k.field == 0) return wide(kModelNames[std::clamp(n, 0, kNumModels - 1)]); if (k.field == 13) return wide(kNoiseModeNames[std::clamp(n, 0, kNumNoiseModes - 1)]); if (k.field == 20 || k.field == 21) return std::to_wstring((int)std::lround(v * 127)); }
+        if (k.of == OfSound) { if (k.field == 0) return toWide(kModelNames[std::clamp(n, 0, kNumModels - 1)]); if (k.field == 13) return toWide(kNoiseModeNames[std::clamp(n, 0, kNumNoiseModes - 1)]); if (k.field == 20 || k.field == 21) return std::to_wstring((int)std::lround(v * 127)); }
         if (k.of == OfPad) {
-            if (k.field == 4) return wide(kFilterNames[std::clamp(n, 0, kNumFilters - 1)]); if (k.field == 7) return wide(kGritNames[std::clamp(n, 0, kNumGrits - 1)]);
+            if (k.field == 4) return toWide(kFilterNames[std::clamp(n, 0, kNumFilters - 1)]); if (k.field == 7) return toWide(kGritNames[std::clamp(n, 0, kNumGrits - 1)]);
             if (k.field == 17) return n == 0 ? L"Main" : (host.insideFL() ? L"Track +" : L"Out ") + std::to_wstring(n);
             if (k.field == 18) return n == 0 ? L"Off" : L"Group " + std::to_wstring(n); if (k.field == 19) return noteName(n);
-            if (k.field == 1) { formatParam(kNumMaster + PPan, v, t, sizeof t); return wide(t); }
+            if (k.field == 1) { formatParam(kNumMaster + PPan, v, t, sizeof t); return toWide(t); }
         }
-        if (k.of == OfMaster) { formatParam(k.field, v, t, sizeof t); return wide(t); }
-        formatField(field(c), v, t, sizeof t); return wide(t);
+        if (k.of == OfMaster) { formatParam(k.field, v, t, sizeof t); return toWide(t); }
+        formatField(field(c), v, t, sizeof t); return toWide(t);
     }
-    std::wstring labelOf(int c) { const Ctl& k = ctls[c]; if (k.label) return k.label; const int m = std::clamp((int)std::lround(sound().model), 0, kNumModels - 1); return k.field == 10 ? wide(kCharNames[m]) : k.field == 11 ? wide(kSpreadNames[m]) : L""; }
+    std::wstring labelOf(int c) { const Ctl& k = ctls[c]; if (k.label) return k.label; const int m = std::clamp((int)std::lround(sound().model), 0, kNumModels - 1); return k.field == 10 ? toWide(kCharNames[m]) : k.field == 11 ? toWide(kSpreadNames[m]) : L""; }
 
     // ---------- actions ----------
     void select(int index) {
@@ -282,7 +283,7 @@ private:
         else if (b == BLayerOn) { Sound& s = sound(); const bool on = s.on < .5f; if (on && pad().empty()) { s = Sound(); std::snprintf(pad().name, sizeof pad().name, "Pad %d", sel % kPadsPerBank + 1); } s.on = on ? 1.f : 0.f; changed(); }
         else if (b == BMute) { pad().fx.mute = pad().fx.mute > .5f ? 0.f : 1.f; changed(); }
         else if (b == BSolo) { pad().fx.solo = pad().fx.solo > .5f ? 0.f : 1.f; changed(); }
-        else if (b == BName) startTyping(PadName, wide(pad().name), btn[BName]);
+        else if (b == BName) startTyping(PadName, toWide(pad().name), btn[BName]);
         else if (b == BPrev || b == BNext) { int k = factoryIndex(); k = k < 0 ? 0 : (k + (b == BNext ? 1 : kNumFactoryKits - 1)) % kNumFactoryKits; useKit(factoryKit(k)); }
         else if (b == BKit) kitMenu();
         else if (b == BMenu) mainMenu();
@@ -309,8 +310,8 @@ private:
     void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); show(); }
     void grooveMenu() {
         std::vector<MenuItem> m; const int kit = factoryIndex(), now = d.groove.number; m.push_back({1, L"No groove", now < 0}); m.push_back(MenuItem::line());
-        if (kit >= 0) { for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == kit) m.push_back({100 + i, wide(kFactoryGrooves[i].name), kFactoryGrooves[i].number == now}); m.push_back(MenuItem::line()); }
-        for (int k = 0; k < kNumFactoryKits; ++k) { if (k == kit) continue; MenuItem sub{0, wide(kFactoryKits[k].name)}; for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == k) { sub.sub.push_back({100 + i, wide(kFactoryGrooves[i].name), kFactoryGrooves[i].number == now}); sub.checked |= kFactoryGrooves[i].number == now; } m.push_back(sub); }
+        if (kit >= 0) { for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == kit) m.push_back({100 + i, toWide(kFactoryGrooves[i].name), kFactoryGrooves[i].number == now}); m.push_back(MenuItem::line()); }
+        for (int k = 0; k < kNumFactoryKits; ++k) { if (k == kit) continue; MenuItem sub{0, toWide(kFactoryKits[k].name)}; for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == k) { sub.sub.push_back({100 + i, toWide(kFactoryGrooves[i].name), kFactoryGrooves[i].number == now}); sub.checked |= kFactoryGrooves[i].number == now; } m.push_back(sub); }
         const Box& b = btn[BGroove]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r == 1) useGroove(-1); else if (r >= 100 && r < 100 + kNumFactoryGrooves) useGroove(kFactoryGrooves[r - 100].number);
     }
@@ -324,15 +325,15 @@ private:
     std::string install(const Kit& k) { const std::string f = folder() + "/" + safeName(k.name) + ".niilbongo"; return saveKitFile(f, k) ? f : ""; }
     void kitMenu() {
         std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, mine{0, L"My kits"}; const int now = factoryIndex();
-        for (int i = 0; i < kNumFactoryKits; ++i) (kFactoryKits[i].kind == DrumKit ? drum : perc).sub.push_back({100 + i, wide(kFactoryKits[i].name), i == now});
+        for (int i = 0; i < kNumFactoryKits; ++i) (kFactoryKits[i].kind == DrumKit ? drum : perc).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now});
         const auto files = kitFiles(folder());
-        for (size_t i = 0; i < files.size() && i < 500; ++i) mine.sub.push_back({1000 + (int)i, wide(fs::u8path(files[i]).stem().u8string()), now < 0 && fs::u8path(files[i]).stem().u8string() == d.kit.name});
+        for (size_t i = 0; i < files.size() && i < 500; ++i) mine.sub.push_back({1000 + (int)i, toWide(fs::u8path(files[i]).stem().u8string()), now < 0 && fs::u8path(files[i]).stem().u8string() == d.kit.name});
         if (mine.sub.empty()) { mine.sub.push_back({0, L"Save a kit and it appears here"}); mine.sub[0].grayed = true; }
         m = {drum, perc, mine, MenuItem::line(), {1, L"Save kit as..."}, {2, L"Open a kit file..."}, {7, L"Share this kit (shows its file)"}, MenuItem::line(), {4, L"Copy kit as text"}, {5, L"Paste kit from text"}, MenuItem::line(), {3, L"Open the kits folder"}, {6, L"New empty kit"}};
         const Box& b = btn[BKit]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; if (loadKitFile(files[r - 1000], k)) useKit(k); }
         else if (r >= 100 && r < 100 + kNumFactoryKits) useKit(factoryKit(r - 100));
-        else if (r == 1) startTyping(KitName, wide(d.kit.name), btn[BKit]);
+        else if (r == 1) startTyping(KitName, toWide(d.kit.name), btn[BKit]);
         else if (r == 2) { const std::string f = win->askOpen({"niilbongo", "txt"}); Kit k; if (!f.empty()) { if (loadKitFile(f, k)) useKit(k); else win->message(L"This file is not a NiilBongo kit."); } }
         else if (r == 3) { std::error_code ec; fs::create_directories(fs::u8path(folder()), ec); platform::reveal(folder()); }
         else if (r == 4) platform::copyText(kitToText(d.kit));
@@ -364,7 +365,7 @@ private:
         const bool some = !pad().empty();
         std::vector<MenuItem> m = {{1, L"Rename"}, {2, L"Copy pad"}, {3, L"Paste pad"}, {4, L"Clear pad"}}; m[0].grayed = m[1].grayed = m[3].grayed = !some; m[2].grayed = !haveClip;
         const int r = win->popup(m, x, y);
-        if (r == 1) { tab = TabPad; layout(); dirty(); startTyping(PadName, wide(pad().name), btn[BName]); }
+        if (r == 1) { tab = TabPad; layout(); dirty(); startTyping(PadName, toWide(pad().name), btn[BName]); }
         else if (r == 2) { clip = pad(); haveClip = true; }
         else if (r == 3) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = clip; pad().fx.note = note; } host.kitChanged(); changed(); }
         else if (r == 4) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = Pad(); for (auto& l : pad().layer) l.on = 0; pad().fx.note = note; } host.kitChanged(); changed(); }
@@ -471,7 +472,7 @@ private:
         const Color ink = shade(st.ink, skin().dim);
         if (shape != 3) { stickerShape(v, shape, cx, cy + 3, r, tilt, .8f); v.push_back(v[0]); Pen in(fade(ink, 110), 1.2f); g.DrawLines(&in, v.data(), (int)v.size()); }
         // the name, in capitals, on one or two lines
-        std::wstring name = wide(p.name); for (auto& ch : name) ch = (wchar_t)std::towupper(ch);
+        std::wstring name = toWide(p.name); for (auto& ch : name) ch = (wchar_t)std::towupper(ch);
         static const float kRoom[5] = {72, 70, 70, 61, 72}; const float room = kRoom[shape]; // how wide the lettering may be on each shape
         std::wstring a = name, c2; float size = std::min(21.f, room / std::max(capsWidth(name), 1.f));
         if (const size_t sp = name.find(L' '); sp != std::wstring::npos) { // two lines when that lets the letters be clearly bigger
@@ -515,7 +516,7 @@ private:
         return kPadHints[k.field];
     }
     std::wstring hintText() {
-        if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfMaster ? wide(kMasterFields[k.field].name) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
+        if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfMaster ? toWide(kMasterFields[k.field].name) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
         if (hover >= 1000 && hover < 2000) return L"Click a pad to hear and select it: higher up is harder.\nDrag it onto another pad to swap them. Right-click for more.";
         if (hover == 3000) return L"The selected pad's hit.\nDrag it out of the window to get it as a WAV file.";
         if (hover == 3001) return d.groove.count ? L"The groove, one row for each pad it plays.\nDrag it out of the window to get it as a MIDI file with this kit's notes." : L"Grooves are drum patterns for every kit.\nClick to pick one.";
@@ -553,7 +554,7 @@ private:
         }
         button(g, BPrev, L"\x2039", false, 20); button(g, BNext, L"\x203A", false, 20); button(g, BMenu, L"\x2261", false, 22);
         if (inDamage(btn[BKit])) { button(g, BKit, L""); const int f = factoryIndex(); const std::wstring kind = f >= 0 ? (d.kit.kind == DrumKit ? L"Drum kit" : L"Percussion kit") : L"My kit";
-            text(g, wide(d.kit.name), {btn[BKit].x + 12, btn[BKit].y, btn[BKit].w - 120, btn[BKit].h}, 17, s.text, StringAlignmentNear, FontStyleBold); text(g, kind, {btn[BKit].x + btn[BKit].w - 130, btn[BKit].y, 104, btn[BKit].h}, 12.5f, s.soft, StringAlignmentFar);
+            text(g, toWide(d.kit.name), {btn[BKit].x + 12, btn[BKit].y, btn[BKit].w - 120, btn[BKit].h}, 17, s.text, StringAlignmentNear, FontStyleBold); text(g, kind, {btn[BKit].x + btn[BKit].w - 130, btn[BKit].y, 104, btn[BKit].h}, 12.5f, s.soft, StringAlignmentFar);
             const Box& q = btn[BKit]; PointF t[3] = {PointF(q.x + q.w - 19, q.y + q.h / 2 - 3), PointF(q.x + q.w - 9, q.y + q.h / 2 - 3), PointF(q.x + q.w - 14, q.y + q.h / 2 + 3)}; SolidBrush o(s.accent); g.FillPolygon(&o, t, 3); }
         if (inDamage(meterBox)) { // level: full width is the limiter's ceiling; the right end lights up while the limiter works
             const Box& m = meterBox; const float db = seenMeter > 0 ? 20 * std::log10(seenMeter) : -60, f = std::clamp((db + 48) / 47, 0.f, 1.f); SolidBrush tr(fade(s.track, 255)), lv(s.accent), hot(Color(255, 232, 72, 40));
@@ -569,7 +570,7 @@ private:
               if (going) g.FillRectangle(&ink, cx - 6, cy - 6, 12.f, 12.f); else { PointF t[3] = {PointF(cx - 5, cy - 8), PointF(cx + 8, cy), PointF(cx - 5, cy + 8)}; g.FillPolygon(&ink, t, 3); } } }
         button(g, BGPrev, L"\x2039", false, 18); button(g, BGNext, L"\x203A", false, 18); if (shown(BGSong)) button(g, BGSong, L"With song", d.follow.load(), 12.5f); else if (inDamage(btn[BGSong])) text(g, L"Space plays", btn[BGSong], 12, s.soft);
         if (inDamage(btn[BGroove])) { const Box& q = btn[BGroove]; button(g, BGroove, L""); const bool some = d.groove.count > 0; char t[24]; std::snprintf(t, sizeof t, "%d bpm", (int)std::lround(d.groove.bpm));
-            text(g, some ? wide(d.groove.name) : L"No groove", {q.x + 10, q.y, q.w - 84, q.h}, 14.5f, some ? s.text : s.soft, StringAlignmentNear, FontStyleBold); if (some) text(g, wide(t), {q.x + q.w - 86, q.y, 62, q.h}, 12, s.soft, StringAlignmentFar);
+            text(g, some ? toWide(d.groove.name) : L"No groove", {q.x + 10, q.y, q.w - 84, q.h}, 14.5f, some ? s.text : s.soft, StringAlignmentNear, FontStyleBold); if (some) text(g, toWide(t), {q.x + q.w - 86, q.y, 62, q.h}, 12, s.soft, StringAlignmentFar);
             PointF a[3] = {PointF(q.x + q.w - 18, q.y + q.h / 2 - 3), PointF(q.x + q.w - 8, q.y + q.h / 2 - 3), PointF(q.x + q.w - 13, q.y + q.h / 2 + 3)}; SolidBrush o(s.accent); g.FillPolygon(&o, a, 3); }
         if (inDamage(grooveBox)) { // the pattern: a row for each pad it plays, a column for each sixteenth
             const Box& q = grooveBox; plate(g, q, s.panel, hover == 3001 ? s.accent : s.line, 8); const Pattern& p = d.groove;
@@ -584,7 +585,7 @@ private:
         const Box page{kPageX, kPageY + 34, kPageW, kPageH - 34};
         if (inDamage(page)) plate(g, page, s.panel, s.line, 8);
         button(g, BSound, L"SOUND", tab == TabSound); button(g, BPadTab, L"PAD", tab == TabPad); button(g, BMaster, L"MASTER", tab == TabMaster);
-        if (inDamage(btn[BName])) { button(g, BName, L""); const std::wstring nm = pad().empty() ? L"Empty pad" : wide(pad().name); text(g, std::wstring(1, L'A' + sel / kPadsPerBank) + std::to_wstring(sel % kPadsPerBank + 1) + L"   " + nm, {btn[BName].x + 10, btn[BName].y, btn[BName].w - 20, btn[BName].h}, 14, s.text, StringAlignmentNear, FontStyleBold); }
+        if (inDamage(btn[BName])) { button(g, BName, L""); const std::wstring nm = pad().empty() ? L"Empty pad" : toWide(pad().name); text(g, std::wstring(1, L'A' + sel / kPadsPerBank) + std::to_wstring(sel % kPadsPerBank + 1) + L"   " + nm, {btn[BName].x + 10, btn[BName].y, btn[BName].w - 20, btn[BName].h}, 14, s.text, StringAlignmentNear, FontStyleBold); }
         if (tab == TabSound) {
             for (int l = 0; l < kLayers; ++l) { button(g, BLayer + l, std::to_wstring(l + 1), l == layer); if (inDamage(btn[BLayer + l]) && pad().layer[l].on > .5f && l != layer) { SolidBrush dot(s.accent); g.FillEllipse(&dot, btn[BLayer + l].x + btn[BLayer + l].w - 11, btn[BLayer + l].y + 5, 6.f, 6.f); } }
             button(g, BLayerOn, sound().on > .5f ? L"Layer on" : L"Layer off", sound().on > .5f, 12.5f);
@@ -609,7 +610,7 @@ private:
             if (wave.empty()) text(g, pad().empty() ? L"" : L"...", waveBox, 13, s.soft);
             else { Pen pn(s.accent, 1); const int cols = (int)wave.size() / 2; float top = .05f; for (float x : wave) top = std::max(top, std::fabs(x));
                 for (int i = 0; i < cols; ++i) { const float x = waveBox.x + 8 + (waveBox.w - 16) * i / cols, lo = wave[2 * i] / top, hi = wave[2 * i + 1] / top; g.DrawLine(&pn, x, mid - hi * half - .5f, x, mid - lo * half + .5f); }
-                char t[40]; std::snprintf(t, sizeof t, "%.2f s   drag out as WAV", waveSeconds); text(g, wide(t), {waveBox.x, waveBox.y + 2, waveBox.w - 10, 16}, 11.5f, s.soft, StringAlignmentFar); }
+                char t[40]; std::snprintf(t, sizeof t, "%.2f s   drag out as WAV", waveSeconds); text(g, toWide(t), {waveBox.x, waveBox.y + 2, waveBox.w - 10, 16}, 11.5f, s.soft, StringAlignmentFar); }
         }
         Area a{0, 0, width(), height()}; if (!all) { Box u = damage[0]; for (const Box& k : damage) { const float x1 = std::max(u.x + u.w, k.x + k.w), y1 = std::max(u.y + u.h, k.y + k.h); u.x = std::min(u.x, k.x); u.y = std::min(u.y, k.y); u.w = x1 - u.x; u.h = y1 - u.y; } a = device(u); }
         all = false; damage.clear(); return a;

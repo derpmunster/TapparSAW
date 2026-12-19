@@ -22,9 +22,11 @@ inline int grooveIndex(int number) { for (int i = 0; i < kNumFactoryGrooves; ++i
 inline int firstGrooveOf(int kit) { for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == kit) return i; return -1; }
 
 // number: as saved. An unknown number gives the empty pattern.
-inline void readGroove(int number, Pattern& p) {
+// 1.0.4: speed 0 half, 1 as written, 2 double; swing kAsWritten or sixteenths (0 straight .. 1/3 triplets); feel kAsWritten or 0 (tight) .. 1.6 (loose)
+constexpr float kAsWritten = 99;
+inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kAsWritten, float feelAs = kAsWritten) {
     p = Pattern(); const int at = grooveIndex(number); if (at < 0) return;
-    const FactoryGroove& g = kFactoryGrooves[at];
+    FactoryGroove g = kFactoryGrooves[at]; if (swingAs != kAsWritten) g.swing = std::clamp(swingAs, 0.f, .45f); if (feelAs != kAsWritten) g.feel = std::clamp(feelAs, 0.f, 1.6f);
     p.number = g.number; p.kit = g.kit; p.steps = g.steps; p.bpm = g.bpm; p.swing = g.swing; p.feel = g.feel; std::snprintf(p.name, sizeof p.name, "%s", g.name);
     for (const char* s = g.hits; *s;) {
         char* e; const int pad = (int)std::strtol(s, &e, 10); if (*e != ':') break; s = e + 1;
@@ -46,6 +48,10 @@ inline void readGroove(int number, Pattern& p) {
         }
     }
     std::sort(p.hit, p.hit + p.count, [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });
+    if (speed == 0 || (speed == 2 && p.steps % 2 == 0 && p.steps >= 8)) { // half as fast over twice the bars, or twice as fast
+        const float k = speed == 0 ? 2.f : .5f; p.steps = (int)std::lround(p.steps * k);
+        for (int i = 0; i < p.count; ++i) { GrooveHit& h = p.hit[i]; h.at *= k; h.len *= k; h.step = (uint8_t)std::min(255, (int)h.at); }
+    }
 }
 
 // A standard MIDI file of the pattern, once through: notes[pad] is the note each pad answers to. Drum channel 10.

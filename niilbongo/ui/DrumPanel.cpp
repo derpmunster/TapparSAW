@@ -354,8 +354,15 @@ private:
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
     void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); show(); }
+    void shapeGroove(int speed, float swing, float feel) { { std::lock_guard<std::mutex> g(d.edit); d.shapeGroove(speed, swing, feel); } host.stateChanged(); hurt(btn[BGroove]); hurt(grooveBox); show(); }
     void grooveMenu() { // the kit's own grooves first, each with its family of variations, then every other kit's
-        std::vector<MenuItem> m; const int kit = factoryIndex(), now = d.groove.number; m.push_back({1, L"No groove", now < 0}); m.push_back(MenuItem::line());
+        std::vector<MenuItem> m; const int kit = factoryIndex(), now = d.groove.number; m.push_back({1, L"No groove", now < 0});
+        { /* 1.0.4: how any groove is played */ static const float sw[5] = {kAsWritten, 0, .12f, .22f, 1 / 3.f}, fe[4] = {kAsWritten, 0, .6f, 1.3f};
+          static const wchar_t* sn[5] = {L"As written", L"Straight", L"Light", L"Medium", L"Heavy (triplets)"}; static const wchar_t* fn[4] = {L"As written", L"Tight (machine)", L"Human", L"Loose"}; static const wchar_t* pn[3] = {L"Half speed", L"Normal", L"Double speed"};
+          MenuItem a{0, L"Speed"}, b{0, L"Swing"}, c{0, L"Feel"};
+          for (int i = 0; i < 3; ++i) a.sub.push_back({10 + i, pn[i], d.gSpeed == i}); for (int i = 0; i < 5; ++i) b.sub.push_back({20 + i, sn[i], d.gSwing == sw[i]}); for (int i = 0; i < 4; ++i) c.sub.push_back({30 + i, fn[i], d.gFeel == fe[i]});
+          m.push_back(MenuItem::line()); m.push_back(a); m.push_back(b); m.push_back(c); }
+        m.push_back(MenuItem::line());
         auto kitGrooves = [&](int k) {
             std::vector<MenuItem> items;
             for (int i = 0; i < kNumFactoryGrooves; ++i) { const FactoryGroove& g = kFactoryGrooves[i]; if (g.kit != k) continue;
@@ -369,6 +376,8 @@ private:
         for (int p = 0; p < kNumFactoryKits; ++p) { const int k = kitAt(p); if (p && kFactoryKits[k].kind != kFactoryKits[kitAt(p - 1)].kind) m.push_back(MenuItem::line()); if (k == kit) continue; MenuItem sub{0, toWide(kFactoryKits[k].name)}; sub.sub = kitGrooves(k); for (auto& s : sub.sub) sub.checked |= s.checked; m.push_back(sub); }
         const Box& b = btn[BGroove]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r == 1) useGroove(-1); else if (r >= 100 && r < 100 + kNumFactoryGrooves) useGroove(kFactoryGrooves[r - 100].number);
+        else if (r >= 10 && r < 40) { static const float sw[5] = {kAsWritten, 0, .12f, .22f, 1 / 3.f}, fe[4] = {kAsWritten, 0, .6f, 1.3f};
+            shapeGroove(r < 13 ? r - 10 : d.gSpeed, r >= 20 && r < 25 ? sw[r - 20] : d.gSwing, r >= 30 && r < 34 ? fe[r - 30] : d.gFeel); }
     }
     void dragGroove() { // the groove as a MIDI file with this kit's notes, handed to whatever it is dropped on
         nb::Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; } if (!p.count) return;
@@ -416,7 +425,7 @@ private:
         { const int first = (int)d.kit.pad[0].fx.note; bool row = true; for (int i = 0; i < kPads; ++i) row &= (int)d.kit.pad[i].fx.note == std::min(127, first + i);
           MenuItem notes{0, L"Pad notes"}; notes.sub = {{3, L"From C5, where FL Studio's piano roll starts (MIDI 60)", row && first == kFirstNote}, {4, L"General MIDI drums: kick on C1 (MIDI 36)", row && first == 36}}; m.push_back(notes); }
         m.push_back({5, L"Export every pad as a WAV file"}); m.push_back(MenuItem::line());
-        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.3"}; about.grayed = true; m.push_back(about);
+        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.4"}; about.grayed = true; m.push_back(about);
         const Box& b = btn[BMenu]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 20000) { host.appPick(r); dirty(); }
         else if (r >= 100) { gScale = r / 100.f; platform::remember("Scale", r); win->resize(width(), height()); host.resized(width(), height()); dirty(); }
@@ -661,7 +670,7 @@ private:
         if (hover == 3000) return L"The selected pad's hit.\nDrag it out of the window to get it as a WAV file.";
         if (hover == 3001) return d.groove.count ? L"The groove, one row for each pad it plays.\nDrag it out of the window to get it as a MIDI file with this kit's notes." : L"Grooves are drum patterns for every kit.\nClick to pick one.";
         if (hover == 2000 + BGPlay) return L"Plays the groove on its own, at the song's tempo.\nClick again to stop.";
-        if (hover == 2000 + BGroove || hover == 2000 + BGPrev || hover == 2000 + BGNext) return L"Grooves: patterns in the style of each kit, each with variations (Intro, Break, Fill...). This kit's own come first.\nA kit's own groove changes with the kit; one picked from another kit stays.";
+        if (hover == 2000 + BGroove || hover == 2000 + BGPrev || hover == 2000 + BGNext) return L"Grooves: patterns in the style of each kit, each with variations (Intro, Break, Fill...). This kit's own come first.\nSpeed, Swing and Feel at the top of the menu change how any groove is played, also in its MIDI.";
         if (hover == 2000 + BGRoll) return L"Puts the groove into the piano roll of this channel, with this kit's notes.\nWith song switches off, so the groove does not play twice.";
         if (hover == 2000 + BGSong) return L"On: the groove starts and stops with the song and keeps to its bars.\nOff: it plays only from its own Play button.";
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";
@@ -723,12 +732,12 @@ private:
           if (inDamage(q)) { button(g, BGPlay, L"", going); SolidBrush ink(going ? s.onAccent : s.text); const float cx = q.x + q.w / 2, cy = q.y + q.h / 2;
               if (going) g.FillRectangle(&ink, cx - 6, cy - 6, 12.f, 12.f); else { PointF t[3] = {PointF(cx - 5, cy - 8), PointF(cx + 8, cy), PointF(cx - 5, cy + 8)}; g.FillPolygon(&ink, t, 3); } } }
         button(g, BGPrev, L"\x2039", false, 18); button(g, BGNext, L"\x203A", false, 18); if (shown(BGRoll)) button(g, BGRoll, L"To piano roll", false, 12.5f); if (shown(BGSong)) button(g, BGSong, L"With song", d.follow.load(), 12.5f); else if (inDamage(btn[BGSong])) text(g, L"Space plays", btn[BGSong], 12, s.soft);
-        if (inDamage(btn[BGroove])) { const Box& q = btn[BGroove]; button(g, BGroove, L""); const bool some = d.groove.count > 0; char t[24]; std::snprintf(t, sizeof t, "%d bpm", (int)std::lround(d.groove.bpm));
-            text(g, some ? toWide(d.groove.name) : L"No groove", {q.x + 10, q.y, q.w - 84, q.h}, 14.5f, some ? s.text : s.soft, StringAlignmentNear, FontStyleBold); if (some) text(g, toWide(t), {q.x + q.w - 86, q.y, 62, q.h}, 12, s.soft, StringAlignmentFar);
+        if (inDamage(btn[BGroove])) { const Box& q = btn[BGroove]; button(g, BGroove, L""); const bool some = d.groove.count > 0; char t[24]; std::snprintf(t, sizeof t, "%d bpm%s", (int)std::lround(d.groove.bpm), d.gSpeed == 0 ? " /2" : d.gSpeed == 2 ? " x2" : "");
+            text(g, some ? toWide(d.groove.name) : L"No groove", {q.x + 10, q.y, q.w - 98, q.h}, 14.5f, some ? s.text : s.soft, StringAlignmentNear, FontStyleBold); if (some) text(g, toWide(t), {q.x + q.w - 100, q.y, 76, q.h}, 12, s.soft, StringAlignmentFar);
             PointF a[3] = {PointF(q.x + q.w - 18, q.y + q.h / 2 - 3), PointF(q.x + q.w - 8, q.y + q.h / 2 - 3), PointF(q.x + q.w - 13, q.y + q.h / 2 + 3)}; SolidBrush o(s.accent); g.FillPolygon(&o, a, 3); }
         if (inDamage(grooveBox)) { // the pattern: a row for each pad it plays, a column for each sixteenth
             const Box& q = grooveBox; plate(g, q, s.panel, hover == 3001 ? s.accent : s.line, 8); const nb::Pattern& p = d.groove;
-            if (!p.count) text(g, L"Grooves: patterns for every kit, played here in time with the song or dragged out as MIDI", q, 12.5f, s.soft);
+            if (!p.count) text(g, L"Grooves: drum patterns for every kit. Click to pick one.", q, 12.5f, s.soft);
             else { int rows[kPads], n = 0; bool used[kPads] = {}; for (int i = 0; i < p.count; ++i) used[p.hit[i].pad % kPads] = true; for (int i = 0; i < kPads; ++i) if (used[i]) rows[i] = n++; else rows[i] = -1;
                 const float x0 = q.x + 8, w = q.w - 16, cw = w / p.steps, y0 = q.y + 5, rh = (q.h - 10) / std::max(n, 4), at = d.grooveAt.load();
                 SolidBrush bar(fade(s.line, 150)); for (int b = 4; b < p.steps; b += 4) g.FillRectangle(&bar, x0 + b * cw - .5f, b % 16 ? q.y + q.h - 8 : q.y + 4, 1.f, b % 16 ? 4.f : q.h - 8);

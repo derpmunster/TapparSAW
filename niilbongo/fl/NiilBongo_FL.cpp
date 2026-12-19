@@ -39,7 +39,7 @@ class FLDrums : public TFruityPlug, public DrumHost {
 public:
     FLDrums(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = plugInfo(); { std::lock_guard<std::mutex> g(d.edit); d.kit = factoryKitOrEmpty(); }
         fl->Dispatcher(HostTag, FHD_SetNumPresets, 0, kNumFactoryKits); // the factory kits as FL's presets: its arrows and a controller's Next and Previous buttons step through them
-        fl->Dispatcher(HostTag, FHD_WantMIDIInput, 0, 1); gActive = this; }
+        fl->Dispatcher(HostTag, FHD_WantMIDIInput, 0, 1); fl->Dispatcher(HostTag, FHD_SetLatency, 0, d.latency()); gActive = this; }
     ~FLDrums() override { closeEditor(); FLDrums* me = this; gActive.compare_exchange_strong(me, nullptr); }
 
     // --- FL calls ---
@@ -49,7 +49,7 @@ public:
             case FPD_SetFocus: if (value) gActive = this; break;
             case FPD_MIDIIn: if ((value & 0xF0) == 0x90) gActive = this; return 0; // a key played live; FL goes on with it
             case FPD_SetPreset: if (index >= 0 && index < kNumFactoryKits) usePreset((int)index); break;
-            case FPD_SetSampleRate: if (value > 0) { Lock l(m); d.setSampleRate((double)value); } break;
+            case FPD_SetSampleRate: if (value > 0) { { Lock l(m); d.setSampleRate((double)value); } fl->Dispatcher(HostTag, FHD_SetLatency, 0, d.latency()); } break; /* 1.0.4: FL moves the drums back onto the grid */
             case FPD_Flush: { Lock l(m); d.flush(); break; }
             case FPD_SetPlaying: playing = value != 0; break; // may come from the mixing thread
             case FPD_SetTimeSig: if (value && ((PTimeSigInfo)value)->PPQ > 0) ppq = ((PTimeSigInfo)value)->PPQ; break;

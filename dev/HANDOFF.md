@@ -99,6 +99,12 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
 - Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h); `small` is a macro in MSVC's Windows headers.
 - Not checked by ear (levels and tone are set by measurement against CC0 recordings that are not shipped), and song sync was only run in the stand-in host, not in real FL Studio.
 
+### NiilBongo 1.0.4 (2026-12-19, overnight review)
+- Groove Speed, Swing and Feel (engine/Groove.h `readGroove(number, p, speed, swing, feel)`, `kAsWritten` = 99; Drums `gSpeed/gSwing/gFeel`, `shapeGroove`): three submenus at the top of the groove menu, no new knobs. Saved in a new state tail "GRC1" (16 bytes after "AGR1"); older projects load as written (tested).
+- Timing: the limiter always delays the main pair by its look-ahead (on or off), the other outputs wait the same (`late[]` in Drums::block), and the hosts are told (FL `FHD_SetLatency`, VST3 `getLatencySamples` + `kLatencyChanged`). `renderPad` cuts the latency off the head of a WAV. NOT checked in real FL: that FL compensates a generator's latency as expected.
+- Benches kept as scratch only: every factory pad rendered (peak, tail, DC, balance: nothing to fix); CPU at 22-192 kHz and blocks of 1-2048 (stable, about 7% of a core at 44.1 kHz under a heavy stress pattern, one hit under 10% of a 64-sample block).
+- CI of 250678c failed on Windows in TapparSAW's own EngineTest "multicore is faster" (a timing check, nothing of NiilBongo's); the next run (2909d25) is the one to look at.
+
 ### NiilBongo 1.0.3 (2026-12-19)
 - Library (engine/KitFile.h): categories are folders in Documents/NiilBongo/Kits; a category travels as one pack file ("NBPACK1", same
   .niilbongo extension, written to Documents/NiilBongo/Shared); a pad's sound is a .niilpad file in Documents/NiilBongo/Sounds, which is a kit

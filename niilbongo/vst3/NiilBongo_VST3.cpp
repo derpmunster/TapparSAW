@@ -80,8 +80,9 @@ public:
         return SingleComponentEffect::activateBus(type, dir, index, state);
     }
     tresult PLUGIN_API canProcessSampleSize(int32 s) override { return s == kSample32 ? kResultTrue : kResultFalse; }
+    uint32 PLUGIN_API getLatencySamples() override { return (uint32)d.latency(); } // 1.0.4: the limiter's 1.5 ms, so the host puts the drums on the grid
     uint32 PLUGIN_API getTailSamples() override { return (uint32)(rate * 12); }
-    tresult PLUGIN_API setupProcessing(ProcessSetup& s) override { { Lock l(m); rate = s.sampleRate; d.setSampleRate(s.sampleRate); } return SingleComponentEffect::setupProcessing(s); }
+    tresult PLUGIN_API setupProcessing(ProcessSetup& s) override { { Lock l(m); rate = s.sampleRate; d.setSampleRate(s.sampleRate); } if (componentHandler) componentHandler->restartComponent(kLatencyChanged); return SingleComponentEffect::setupProcessing(s); }
     tresult PLUGIN_API setActive(TBool on) override { if (!on) { Lock l(m); d.flush(); } return SingleComponentEffect::setActive(on); }
 
     tresult PLUGIN_API process(ProcessData& data) override {
@@ -204,5 +205,5 @@ bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own me
 }
 
 BEGIN_FACTORY_DEF("NiilBongo", "", "")
-    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "NiilBongo", 0, PlugType::kInstrumentDrum, "1.0.3", kVstVersionString, Plugin::make)
+    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "NiilBongo", 0, PlugType::kInstrumentDrum, "1.0.4", kVstVersionString, Plugin::make)
 END_FACTORY

@@ -83,8 +83,9 @@ public:
 class Limiter { // 1.5 ms look-ahead: the gain is already down when a peak arrives, so nothing is clipped
 public:
     void prepare(float rate) { sr = rate; n = std::clamp((int)(.0015f * sr), 8, kMax - 1); for (auto& b : buf) std::fill(b, b + kMax, 0.f); std::fill(need, need + kMax, 1.f); w = 0; g = 1; least = 1; }
-    void process(float* L, float* R, int count) {
-        const float ceil = .891f, att = 1 - std::exp(-4.f / n), rel = 1 - std::exp(-1 / (.09f * sr)); const int mask = kMax - 1;
+    int latency() const { return n - 1; } // samples: the same whether it limits or not, so switching it never moves the drums in time
+    void process(float* L, float* R, int count, bool on = true) {
+        const float ceil = on ? .891f : 1e9f, att = 1 - std::exp(-4.f / n), rel = 1 - std::exp(-1 / (.09f * sr)); const int mask = kMax - 1;
         for (int i = 0; i < count; ++i) {
             buf[0][w] = L[i]; buf[1][w] = R[i]; float a = std::max(std::fabs(L[i]), std::fabs(R[i]));
             for (auto& b : buf) { // the peak between two samples can be higher than both: look at the point half way too
@@ -225,9 +226,12 @@ public:
     // ---- grooves. setGroove: inside the edit lock. transport: on the audio thread before render, when the host tells where the song is.
     uint32_t played = 0; // hits so far, for the tests
     Pattern groove; std::atomic<bool> grooveOn{false}, follow{true}; std::atomic<float> grooveAt{-1};
-    void setGroove(int number) { readGroove(number, groove); running = false; }
+    int gSpeed = 1; float gSwing = kAsWritten, gFeel = kAsWritten; // 1.0.4: how the groove is played, see readGroove. Change with shapeGroove.
+    void setGroove(int number) { readGroove(number, groove, gSpeed, gSwing, gFeel); running = false; }
+    void shapeGroove(int speed, float swing, float feel) { gSpeed = std::clamp(speed, 0, 2); gSwing = swing; gFeel = feel; setGroove(groove.number); }
     double tempo() const { return bpm; }
     void transport(bool playing, double beats) { hostPlaying = playing; hostBeats = beats; }
+    int latency() const { return lim.latency(); } // what the host is told, so the drums land on the grid
     int activeVoices() const { int c = 0; for (auto& v : voices) c += v.on; return c; }
 
 private:
@@ -238,7 +242,7 @@ private:
     }
     void flushLocked() {
         for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; }
-        if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); // the limiter's look-ahead too: nothing of the old sound comes out after a flush
+        if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); for (auto& b : late) std::fill(b, b + kLate, 0.f); // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
@@ -288,7 +292,10 @@ private:
         }
         const float vol = m[MVolume] <= -59.9f ? 0 : std::pow(10.f, m[MVolume] / 20);
         for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
-        if (m[MLimit] > .5f) { lim.process(L, R, n); limiting = lim.reduction(); } else limiting = 1;
+        lim.process(L, R, n, m[MLimit] > .5f); limiting = lim.reduction();
+        { const int dl = lim.latency(), mask = kLate - 1; /* 1.0.4: the other outputs wait as long as the main pair's limiter, so every pad stays in line */
+          for (int c = 2; c < pairs * 2 && c < kOutputs * 2; ++c) { float* o = outs[c] + at; float* b = late[c - 2]; int w = lw; for (int s = 0; s < n; ++s) { b[w] = o[s]; o[s] = b[(w - dl) & mask]; w = (w + 1) & mask; } }
+          lw = (lw + n) & mask; }
         float pl = 0, pr = 0; for (int s = 0; s < n; ++s) { pl = std::max(pl, std::fabs(L[s])); pr = std::max(pr, std::fabs(R[s])); }
         outMeter[0] = std::max(pl, outMeter[0].load() * .97f); outMeter[1] = std::max(pr, outMeter[1].load() * .97f);
     }
@@ -298,6 +305,7 @@ private:
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
     std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain;
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; float tape[2] = {}, mlp[2] = {};
+    static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;
 };
 
 // What a project keeps: the kit, then the groove and whether it goes with the song. Older projects end after the kit.
@@ -305,13 +313,16 @@ inline std::vector<uint8_t> saveState(Drums& d) {
     auto k = std::make_unique<Kit>(); int32_t tail[3] = {0x31565247, -1, 1}; // "GRV1"
     { std::lock_guard<std::mutex> g(d.edit); *k = d.kit; tail[1] = d.groove.number; tail[2] = d.follow.load(); }
     auto o = saveKit(*k); const auto* b = (const uint8_t*)tail; o.insert(o.end(), b, b + sizeof tail);
-    const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); return o; // "AGR1", 1.0.1
+    const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); // "AGR1", 1.0.1
+    const struct { int32_t tag, speed; float swing, feel; } gs{0x31435247, d.gSpeed, d.gSwing, d.gFeel}; b = (const uint8_t*)&gs; o.insert(o.end(), b, b + sizeof gs); return o; // "GRC1", 1.0.4
 }
 inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;
     int32_t tail[3] = {0, -1, 1}; if (size - used >= sizeof tail) { std::memcpy(tail, data + used, sizeof tail); if (tail[0] != 0x31565247) { tail[1] = -1; tail[2] = 1; } }
     if (size - used >= sizeof tail + 8) { int32_t tag; float a; std::memcpy(&tag, data + used + sizeof tail, 4); std::memcpy(&a, data + used + sizeof tail + 4, 4); if (tag == 0x31524741 && a >= 0 && a <= 1) k->aggro = a; }
-    { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
+    struct { int32_t tag, speed; float swing, feel; } gs{0, 1, kAsWritten, kAsWritten}; // older projects: every groove as written
+    if (size - used >= sizeof tail + 8 + sizeof gs) { std::memcpy(&gs, data + used + sizeof tail + 8, sizeof gs); if (gs.tag != 0x31435247 || gs.speed < 0 || gs.speed > 2 || !(gs.swing >= 0) || !(gs.feel >= 0)) gs = {0, 1, kAsWritten, kAsWritten}; }
+    { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     ++d.revision; return true;
 }
 
@@ -327,6 +338,7 @@ inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity
         for (int i = 0; i < 256; ++i) { out.push_back(L[i]); out.push_back(R[i]); pk = std::max(pk, std::max(std::fabs(L[i]), std::fabs(R[i]))); }
         quiet = pk < 2e-4f ? quiet + 256 : 0;
     }
+    { const size_t cut = std::min(out.size(), (size_t)d->latency() * 2); out.erase(out.begin(), out.begin() + cut); } // 1.0.4: a WAV starts on its hit, not on the limiter's 1.5 ms
     out.resize(out.size() - (size_t)std::min(quiet, (int)out.size() / 2) * 2 + std::min((size_t)quiet * 2, (size_t)512)); // drop the silence at the end
     const int fade = std::min(128, (int)out.size() / 2); for (int i = 0; i < fade; ++i) { const float g = (float)i / fade; out[out.size() - 2 - 2 * i] *= g; out[out.size() - 1 - 2 * i] *= g; }
     return out;

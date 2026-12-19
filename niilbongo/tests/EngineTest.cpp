@@ -80,5 +80,25 @@ int main() {
         Pattern p; readGroove(0, p); int notes[kPads]; for (int i = 0; i < kPads; ++i) notes[i] = 36 + i; const auto mid = grooveMidi(p, notes, 124);
         check(mid.size() > 100 && !std::memcmp(mid.data(), "MThd", 4) && mid[mid.size() - 3] == 0xFF && mid[mid.size() - 2] == 0x2F, "a groove leaves as a MIDI file");
     }
+    { // 1.0.4: Speed, Swing and Feel for any groove, kept in the project; older projects play as written
+        Pattern a, h, dbl, st, hv, ti; readGroove(0, a); readGroove(0, h, 0); readGroove(0, dbl, 2); readGroove(0, st, 1, 0, 0); readGroove(0, hv, 1, 1 / 3.f, 0); readGroove(0, ti, 1, kAsWritten, 0);
+        bool ok = h.steps == a.steps * 2 && dbl.steps == a.steps / 2 && h.count == a.count && dbl.count == a.count;
+        for (int i = 0; i < a.count; ++i) ok &= std::fabs(h.hit[i].at - 2 * a.hit[i].at) < 1e-4f && std::fabs(dbl.hit[i].at - a.hit[i].at / 2) < 1e-4f && dbl.hit[i].at < dbl.steps;
+        check(ok, "half and double speed keep every hit, twice or half as far apart");
+        bool grid = true, swung = false; for (int i = 0; i < st.count; ++i) grid &= st.hit[i].at == std::floor(st.hit[i].at) && st.hit[i].len == 2;
+        for (int i = 0; i < hv.count; ++i) if (hv.hit[i].step & 1) swung |= std::fabs(hv.hit[i].at - hv.hit[i].step - 1 / 3.f) < 1e-4f;
+        check(grid && swung, "Straight and Tight put every hit on the grid; Heavy swing moves the off sixteenths a third");
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); d->shapeGroove(0, .22f, 1.3f); }
+        auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
+        check(loadState(*e, state.data(), state.size()) && e->gSpeed == 0 && e->gSwing == .22f && e->gFeel == 1.3f && e->groove.steps == a.steps * 2, "a project keeps them");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - 16) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
+    }
+    { // 1.0.4: the limiter's look-ahead is told to the host, and every output waits the same time
+        auto first = [&](int out, bool limit) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.pad[0].fx.output = (float)out; d->kit.master[MLimit] = limit; }
+            std::vector<float> b[4]; for (auto& x : b) x.assign(4096, 0.f); float* o[4] = {b[0].data(), b[1].data(), b[2].data(), b[3].data()}; d->tap(0, 1); d->render(o, 2, 4096);
+            const auto& x = b[out ? 2 : 0]; float pk = 0; for (float v : x) pk = std::max(pk, std::fabs(v)); for (int i = 0; i < 4096; ++i) if (std::fabs(x[i]) > pk * .01f) return i - d->latency(); return 9999; };
+        const int a = first(0, true), b = first(0, false), c = first(1, true);
+        check(std::abs(a - b) <= 2 && std::abs(a - c) <= 2 && a >= 0 && a < 64, "a hit comes out at the same time on the main pair, on its own output, and with the limiter off");
+    }
     std::printf("%d failed\n", failed); return failed != 0;
 }

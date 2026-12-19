@@ -10,7 +10,8 @@ static void wav(const char* path, const std::vector<float>& L, const std::vector
     FILE* f = std::fopen(path, "wb"); const int n = (int)L.size(); const int bytes = n * 4;
     auto u32 = [&](uint32_t v) { std::fwrite(&v, 4, 1, f); }; auto u16 = [&](uint16_t v) { std::fwrite(&v, 2, 1, f); };
     std::fwrite("RIFF", 1, 4, f); u32(36 + bytes); std::fwrite("WAVEfmt ", 1, 8, f); u32(16); u16(1); u16(2); u32(sr); u32(sr * 4); u16(4); u16(16); std::fwrite("data", 1, 4, f); u32(bytes);
-    for (int i = 0; i < n; ++i) { int16_t s[2] = {(int16_t)std::lround(std::clamp(L[i], -1.f, 1.f) * 32767), (int16_t)std::lround(std::clamp(R[i], -1.f, 1.f) * 32767)}; std::fwrite(s, 2, 2, f); }
+    const float trim = .794f; // 2 dB down: the limiter holds the samples at -1 dB, and what lies between them stays under full scale as well
+    for (int i = 0; i < n; ++i) { int16_t s[2] = {(int16_t)std::lround(std::clamp(L[i] * trim, -1.f, 1.f) * 32767), (int16_t)std::lround(std::clamp(R[i] * trim, -1.f, 1.f) * 32767)}; std::fwrite(s, 2, 2, f); }
     std::fclose(f);
 }
 int main(int argc, char** argv) {

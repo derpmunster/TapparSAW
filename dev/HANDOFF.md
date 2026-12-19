@@ -88,3 +88,12 @@ Asked by the owner after 1.5.1: a keyboard to play with the mouse in every versi
 - Notes go through `PanelHost::playNote`: FL uses voices of its own that FL never sees (`Slot::panel`, `tidy()`); VST3 plays them on channel 16, the app on MIDI channel 15. Keys light for every note through `Instrument::light()`; `typingKeys()` shows the app's computer-keyboard range as an orange line. In FL, CC 1 now sets the mod wheel unless a mapped knob uses that number.
 - Parameter `ModWheel` ("Mod Wheel Target", Cutoff or Vibrato) is the last one. Cutoff opens the filter up to four octaves (`Patch::wheelOct`). States saved before 1.6 load as Vibrato, so old projects sound as they did. Presets, preset files, pasted text and new sounds keep the player's choice. Settings has "Mod wheel" and, now in every version, "Pitch bend range".
 - Tests: AppSmoke (key click, the button, tempo drag and typing), FakeHost (keys, sliding, lit keys, mod wheel, pitch wheel, partial drawing with the keyboard), Vst3Host (a key and the view size), MacPanelTest, EngineTest (the mod wheel, a 1.5 state keeps vibrato).
+
+## NiilBongo (drum and percussion synth, in `niilbongo/`)
+The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`. It reuses `ui/Platform*`, `ui/MacGdi.h` and `engine/Effects.h` (the reverb) of TapparSAW; everything else is its own, namespace `nb`.
+- Build and test here: `bash niilbongo/dev-build.sh fl vst app` (into /tmp/b), `bash niilbongo/dev-test.sh "0 1 2" all` (FL stand-in host per look, engine test natively and under Wine, VST3 host and Steinberg validator, app smoke test, Mac window under GNUstep).
+- Kits come from `niilbongo/tools/kits.py` (writes `engine/FactoryKits.h`; levels from `tools/levels.txt`, measured by `tools/level.cpp`), grooves from `tools/grooves.py` (writes `engine/Grooves.h` and the .mid files). Demo: `tools/demo.py`.
+- Append only: `enum Model`, the field lists in `engine/Kit.h`, the 400 host parameters, groove numbers (kit * 16 + place). VST3 ID `0xFDD78CC9, 0xD999436C, 0xAACBF327, 0x4BAAEF2D` never changes.
+- Guide: https://claude.ai/artifact/QUoyrFLQDM8yE4xniiVEw3 , exported to `docs/NiilBongo Users Guide.pdf`.
+- Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h).
+- Not checked by ear (levels and tone are set by measurement against CC0 recordings that are not shipped), and song sync was only run in the stand-in host, not in real FL Studio.

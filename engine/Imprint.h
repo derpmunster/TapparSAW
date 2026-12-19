@@ -188,6 +188,7 @@ struct BuiltIn { const char* name; int frames; const char* data; }; // one frame
 extern const BuiltIn kBuiltIns[]; extern const int kNumBuiltIns;
 
 std::shared_ptr<const BodyModel> builtInBody(int index); // unpacked once, shared by every plugin in the project
+int builtInBodyIndex(const BodyModel* b);               // which of them this is, or -1, without unpacking any
 
 inline Imprint builtInImprint(int index) {
     const BuiltIn& b = kBuiltIns[index]; Imprint i; std::snprintf(i.name, sizeof i.name, "%s", b.name); i.frames = b.frames * 2 - 1; i.level.resize((size_t)i.frames * kBands);

@@ -237,17 +237,21 @@ private:
         if (chopVersion.load(std::memory_order_relaxed) != chopSeen && !chopBusy.exchange(true, std::memory_order_acquire)) {
             const ChopSettings was = chopLive; chopLive = chopShared; chopSeen = chopVersion.load(std::memory_order_relaxed); chopBusy.store(false, std::memory_order_release);
             if (std::memcmp(&was, &chopLive, offsetof(ChopSettings, genre))) { // anything that changes the notes: the pass is built again where it is
-                if (was.chop != chopLive.chop || was.speed != chopLive.speed) { if (chop.synced) chopRelease(); else chopJump(0); } // another phrase starts from its beginning, unless the song says where
                 chop.loop = LONG_MIN;
+                if (was.chop != chopLive.chop || was.speed != chopLive.speed) { if (chop.synced) chopRelease(); else chopRestart(); } // another phrase starts from its beginning, unless the song says where
             }
         }
-        if (chopAgain.exchange(false) && !chop.synced) chopJump(0);
+        if (chopAgain.exchange(false) && !chop.synced) chopRestart();
         if (transFresh.exchange(false)) {
             if (!transPlaying) chop.synced = false;
             else { const double b = transBeat; if (!chop.synced || std::fabs(b - chop.beat) > .25) chopJump(b); else chop.beat = b; chop.synced = true; }
         }
     }
     void chopJump(double b) { chopRelease(); chop.beat = b; chop.loop = LONG_MIN; }
+    // Without a song to follow, a phrase starts at its first note, so a key sounds at once even when the phrase opens with a rest.
+    // Builds the first pass and leaves it ready to play from that note.
+    double chopFirst() { chop.count = buildChopPass(chopLive, 0, chopPass, kChopMost); chop.loop = 0; chop.next = 0; return chop.count ? chopPass[0].at : 0; }
+    void chopRestart() { chopRelease(); chop.beat = chopFirst(); }
     void chopKey(int i) {
         if (chopLive.hold) { bool down2 = false; for (int k = 0; k < kVoices; ++k) down2 |= isKey[k] && keyDown[k]; if (!down2) for (int k = 0; k < kVoices; ++k) if (isKey[k]) arpForget(k); } // a new chord replaces the held one
         isKey[i] = keyDown[i] = true; pressed[i] = counter; voices[i].wait(counter); own(i);
@@ -266,7 +270,7 @@ private:
             ++n; if (low < 0 || keyNote[k] < keyNote[low]) low = k; }
         { int k = 0; for (int j = 0; j < chop.sounds; ++j) { const int v = chop.sound[j]; if (voices[v].active && !voices[v].parked) { chop.sound[k] = v; chop.ends[k++] = chop.ends[j]; } } chop.sounds = k; if (chop.line >= 0 && !voices[chop.line].active) chop.line = -1; }
         if (!n) { chopRelease(); chop.running = false; chopAt = -1; return; }
-        if (!chop.running) { chop.running = true; if (!chop.synced) chop.beat = 0; chop.loop = LONG_MIN; }
+        if (!chop.running) { chop.running = true; chop.loop = LONG_MIN; if (!chop.synced) chop.beat = chopFirst(); }
         const int lowNote = keyNote[low]; chop.keyVoice = low; chop.keyNote = lowNote;
         chop.rootPc = chopLive.key >= 0 ? chopLive.key : ((lowNote % 12) + 12) % 12; chop.minor = -1;
         for (int k = 0; k < kVoices; ++k) if (isKey[k] && voices[k].active && k != low) { const int d = ((keyNote[k] - lowNote) % 12 + 12) % 12; if (d == 3) chop.minor = 1; else if (d == 4 && chop.minor < 0) chop.minor = 0; }

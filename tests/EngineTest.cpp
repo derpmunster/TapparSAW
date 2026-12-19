@@ -211,6 +211,14 @@ int main(int argc, char** argv) {
       { Chop a(lead), b(lead); b.s.setTransport(true, 1000 * chopPassBeats(b.s.chops())); a.on(60); b.on(60); a.run(12000); b.run(12000); Buf d(a.L); double e = 0; for (size_t i = 0; i < d.size(); ++i) e += (a.L[i] - b.L[i]) * (a.L[i] - b.L[i]); check(e < 1e-6 * (1 + rms(a.L, 0, 12000)), "while the song plays, a pass starts on the song's own bars"); }
       { Chop a(lead); a.s.setTransport(true, .5); a.on(60); a.run(4800); check(a.s.chopPosition() > .5 && a.s.chopPosition() < .7, "and joins where the song is"); }
       { Chop a(lead); const int k = a.on(60); a.run(24000); a.s.noteOff(k); a.run(48000); check(!a.s.anyActive(), "letting go stops the phrase"); }
+      { // 1.9.2: a phrase that opens with a rest starts at its first note when no song plays, so a short key is never lost
+        int rest = -1; for (int i = 0; i < kNumChops && rest < 0; ++i) { decodeChop(i, buf, kChopMost); if (buf[0].at >= 3) rest = i; } decodeChop(rest, buf, kChopMost);
+        auto first = [](const Buf& b) { size_t f = 0; while (f < b.size() && fabsf(b[f]) < 1e-3f) ++f; return f; };
+        Chop a(rest); const int ka = a.on(60); a.run(2400); a.s.noteOff(ka); a.run(24000); // a key held 50 ms
+        Chop b(rest); b.s.setTransport(true, 0); const int kb = b.on(60); b.run(2400); b.s.noteOff(kb); b.run(24000);
+        Chop c(rest); c.s.setTransport(true, 0); c.on(60); c.run(24000);
+        printf("      %s opens with a rest of %.0f ticks: a 50 ms key sounds after %zu samples without a song; with the song, %zu samples (held), %s (50 ms)\n", kChops[rest].name, buf[0].at, first(a.L), first(c.L), first(b.L) < b.L.size() ? "sounds" : "silent");
+        check(first(a.L) < 240 && first(b.L) == b.L.size() && first(c.L) > 5000, "without a song a phrase starts at its first note; with the song its opening rest stays"); }
       { Chop a(lead); ChopSettings c = a.s.chops(); c.hold = 1; a.s.setChops(c); const int k = a.on(60); a.run(24000); a.s.noteOff(k); a.run(48000); const double held = rms(a.L, 48000, 24000); c.hold = 0; a.s.setChops(c); a.run(48000 * 2); check(held > .01 && !a.s.anyActive(), "Hold keeps it going, and switching Hold off lets go"); }
       { auto i = std::make_unique<Instrument>(), j = std::make_unique<Instrument>(); ChopSettings c; c.on = 1; c.chop = 123; c.key = 4; c.scale = 3; c.octave = -1; c.speed = 2; c.swing = 40; c.loose = 1; c.hold = 1; c.flair = 1; c.seed = 777; c.part[2] = {8, 4, 1, 90}; c.genre = 2; i->synth.setChops(c);
         auto st = i->save(); bool knobs = false; int mc = 0; j->load(st.data(), st.size(), &mc, &knobs); const bool kept = j->synth.chops() == c;

@@ -217,18 +217,26 @@ private:
             const auto* x = (const WAVEFORMATEXTENSIBLE*)f; const bool isFloat = f->wFormatTag == WAVE_FORMAT_IEEE_FLOAT || (f->wFormatTag == WAVE_FORMAT_EXTENSIBLE && x->SubFormat.Data1 == 3);
             const int bits = f->wBitsPerSample, ch = f->nChannels, rate = (int)f->nSamplesPerSec;
             if ((isFloat && bits != 32) || (!isFloat && bits != 16 && bits != 24 && bits != 32) || ch < 1) { say(L"The audio output uses a sample format TapparSAW does not know"); return; }
-            bool open = false;
-            if (size == Short) { IAudioClient3* a3 = nullptr; // Windows 10 and later: the shortest period the driver allows
-                UINT32 def, unit, least, most; if (SUCCEEDED(ac->QueryInterface(kClient3Id, (void**)&a3)) && SUCCEEDED(a3->GetSharedModeEnginePeriod(f, &def, &unit, &least, &most)) && SUCCEEDED(a3->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK, least, f, nullptr))) open = true;
+            // Windows 10 and later let a program ask for a shorter period than the usual 10 ms: Short takes the shortest the
+            // output allows, Medium about 5 ms. Long, and outputs that cannot, use the old way with 10 or 40 ms.
+            bool open = false; UINT32 period = 0;
+            if (size != Long) { IAudioClient3* a3 = nullptr; UINT32 def, unit, least, most;
+                if (SUCCEEDED(ac->QueryInterface(kClient3Id, (void**)&a3)) && SUCCEEDED(a3->GetSharedModeEnginePeriod(f, &def, &unit, &least, &most)) && unit) {
+                    UINT32 want = least; if (size == Medium) want = std::clamp((UINT32)std::lround(rate * .005 / unit) * unit, least, std::max(least, def));
+                    if (SUCCEEDED(a3->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK, want, f, nullptr))) { open = true; period = want; } }
                 drop(a3);
                 if (!open) { drop(ac); if (FAILED(dev->Activate(kClientId, CLSCTX_ALL, nullptr, (void**)&ac))) { say(L"The audio output could not be opened"); return; } } }
             static const REFERENCE_TIME kLength[3] = {30000, 100000, 400000}; // 3, 10 and 40 ms; Windows rounds up to what it can do
             if (!open && FAILED(ac->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, kLength[size], 0, f, nullptr))) { say(L"The audio output could not be opened"); return; }
             UINT32 frames = 0; BYTE* data = nullptr;
             if (FAILED(ac->SetEventHandle(ready)) || FAILED(ac->GetBufferSize(&frames)) || FAILED(ac->GetService(kRenderId, (void**)&out))) { say(L"The audio output could not be opened"); return; }
+            if (!period) { REFERENCE_TIME d = 0, least = 0; if (SUCCEEDED(ac->GetDevicePeriod(&d, &least)) && d > 0) period = (UINT32)(d * rate / 10000000); }
+            // Each wake-up fills one period, and two periods wait at most: what fills the whole buffer is only kept for Long,
+            // since a full buffer is that much later to the ear
+            const UINT32 keep = size == Long || !period ? frames : std::min(frames, 2 * period);
             { std::lock_guard<std::mutex> l(audio); player.start(rate); }
-            if (SUCCEEDED(out->GetBuffer(frames, &data))) out->ReleaseBuffer(frames, AUDCLNT_BUFFERFLAGS_SILENT);
-            wchar_t s[96]; std::swprintf(s, 96, L"%g kHz, buffer %.1f ms", rate / 1000., 1000. * frames / rate); say(s);
+            if (SUCCEEDED(out->GetBuffer(keep, &data))) out->ReleaseBuffer(keep, AUDCLNT_BUFFERFLAGS_SILENT);
+            wchar_t s[96]; std::swprintf(s, 96, L"%g kHz, buffer %.1f ms", rate / 1000., 1000. * keep / rate); say(s);
             playingHash = id.empty() ? 0 : hashOf(id); playing = true;
             DWORD task = 0; HANDLE pro = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task); // Windows gives the thread what audio needs
             std::vector<float> mix(isFloat ? 0 : (size_t)frames * ch);
@@ -236,7 +244,7 @@ private:
             while (!stop) {
                 WaitForSingleObject(ready, 200); if (stop) break;
                 UINT32 busy = 0; if (FAILED(ac->GetCurrentPadding(&busy))) { lost = true; break; }
-                const UINT32 n = frames - busy; if (!n) continue;
+                const UINT32 n = busy < keep ? keep - busy : 0; if (!n) continue;
                 if (FAILED(out->GetBuffer(n, &data))) { lost = true; break; }
                 {
                     std::lock_guard<std::mutex> l(audio);

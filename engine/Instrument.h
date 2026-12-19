@@ -71,7 +71,7 @@ struct Instrument {
         for (int i = 0; i < kSeqSteps; ++i) { const uint32_t u = synth.step(i).pack(); put(&u, 4); }
         const Imprint im = synth.imprint.get(); const int32_t frames = im.frames; put(im.name, sizeof im.name); put(&frames, 4); put(im.level.data(), im.level.size());
         const FxOrder fx = synth.fxOrder(); put(fx.data(), fx.size()); putWave(synth.waves[2]); // since 1.3
-        const BodyModel* b = im.body.get(); int32_t kind = b && b->modes ? 2 : 0; for (int i = 0; i < kNumBuiltIns; ++i) if (b && b == builtInBody(i).get()) kind = 100 + i; // since 1.4: 0 none, 2 in full, 100 and up built in
+        const BodyModel* b = im.body.get(); int32_t kind = b && b->modes ? 2 : 0; if (const int i = builtInBodyIndex(b); i >= 0 && i < kNumBuiltIns) kind = 100 + i; // since 1.4: 0 none, 2 in full, 100 and up built in
         put(&kind, 4); if (kind == 2) { const int32_t modes = b->modes; put(&modes, 4); put(&b->held, 4); put(&b->knock, 4); put(&b->breath, 4); put(&b->swell, 4); put(&b->fade, 4); put(&b->ref, 4); put(b->tone, sizeof b->tone); put(b->ratio, modes * 4); put(b->gain, modes * 4); put(b->ring, modes * 4); put(b->noise.data(), b->noise.size()); }
         { int32_t c[ChopSettings::kFields + 1]; c[0] = ChopSettings::kFields; synth.chops().toInts(c + 1); put(c, sizeof c); const int32_t tail[2] = {(int32_t)sizeof c, 0x31455841}; put(tail, sizeof tail); } // since 1.9, at the very end: Axechops, then its size and "AXE1"
         return o;

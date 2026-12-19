@@ -1103,7 +1103,7 @@ private:
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.9.1\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
+        else if (r == 4) win->message(L"TapparSAW 1.9.2\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
         changed(); dirty();
     }
 
@@ -1688,7 +1688,7 @@ private:
             }
             button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wideText(ins.name); if (n) t = wideText(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, L""); text(g, t, btn[BName], std::clamp(164 / (.5f * t.size()), 11.f, 14.f), skin().text);
                 button(g, BQuick, L""); const Box& q = btn[BQuick]; PointF v[3] = {PointF(q.x + q.w / 2 - 5, q.y + q.h / 2 - 3), PointF(q.x + q.w / 2 + 5, q.y + q.h / 2 - 3), PointF(q.x + q.w / 2, q.y + q.h / 2 + 3)}; SolidBrush o(skin().accent); g.FillPolygon(&o, v, 3); }
-            { static const wchar_t* n[] = {L"Synth", L"Sequencer", L"Morph", L"FX"}; bool fx = false; for (int f = 0; f < kNumFx; ++f) fx |= fxLit(f); const bool on[] = {false, shown[SeqOn] > .5f, shown[MMode] > .25f, fx};
+            { const wchar_t* n[] = {L"Synth", cs.on ? L"Axechops" : L"Sequencer", L"Morph", L"FX"}; bool fx = false; for (int f = 0; f < kNumFx; ++f) fx |= fxLit(f); const bool on[] = {false, shown[SeqOn] > .5f || cs.on, shown[MMode] > .25f, fx}; // while Axechops is on, its tab says so from every tab
               for (int i = 0; i < 4; ++i) { button(g, BSynth + i, n[i], tab == VSynth + i); if (on[i]) { const Box& b = btn[BSynth + i]; SolidBrush l(tab == VSynth + i ? skin().onAccent : skin().accent); PointF v[3] = {PointF(b.x + 4, b.y + 4), PointF(b.x + 12, b.y + 4), PointF(b.x + 10, b.y + 13)}; g.FillPolygon(&l, v, 3); } } } // a tooth on the tab: something in there is at work
             button(g, BSave, L"Save"); button(g, BUndoAll, L"Undo", false, !past.empty()); button(g, BRedo, L"Redo", false, !future.empty()); button(g, BSettings, L"Settings"); stripDraw(g);
             { button(g, BKeys, L""); const Box& k = btn[BKeys]; text(g, L"Keyboard", {k.x + 6, k.y, k.w - 22, k.h}, 13, skin().text); const float cx = k.x + k.w - 14, cy = k.y + k.h / 2; PointF v[3] = {PointF(cx - 5, cy + (kbShown ? 3 : -3)), PointF(cx + 5, cy + (kbShown ? 3 : -3)), PointF(cx, cy + (kbShown ? -3 : 3))}; SolidBrush o(skin().accent); if (inDamage(k)) g.FillPolygon(&o, v, 3); } // points the way the keyboard goes

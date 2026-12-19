@@ -4289,8 +4289,10 @@ const Packed kPacked[] = {
 };
 } // namespace
 
+namespace { std::mutex unpacking; std::shared_ptr<const BodyModel> unpacked[sizeof kPacked / sizeof kPacked[0]]; }
+
 std::shared_ptr<const BodyModel> builtInBody(int index) {
-    static std::mutex m; static std::shared_ptr<const BodyModel> done[sizeof kPacked / sizeof kPacked[0]]; std::lock_guard<std::mutex> g(m);
+    auto& m = unpacking; auto& done = unpacked; std::lock_guard<std::mutex> g(m);
     if (index < 0 || index >= (int)(sizeof kPacked / sizeof kPacked[0])) return nullptr;
     if (!done[index]) {
         auto b = std::make_shared<BodyModel>(); const Packed& p = kPacked[index]; b->modes = p.modes; b->held = p.held; b->knock = p.knock; b->breath = p.breath; b->swell = p.swell; b->fade = p.fade; b->ref = p.ref;
@@ -4299,6 +4301,14 @@ std::shared_ptr<const BodyModel> builtInBody(int index) {
         calibrate(*b); done[index] = b;
     }
     return done[index];
+}
+
+// Which built-in body this is, or -1. Only bodies already unpacked can be it, so nothing is unpacked here: saving a
+// project or an undo step stays quick (unpacking all of them took about 70 ms the first time)
+int builtInBodyIndex(const BodyModel* b) {
+    if (!b) return -1; std::lock_guard<std::mutex> g(unpacking);
+    for (int i = 0; i < (int)(sizeof kPacked / sizeof kPacked[0]); ++i) if (unpacked[i].get() == b) return i;
+    return -1;
 }
 
 } // namespace engine

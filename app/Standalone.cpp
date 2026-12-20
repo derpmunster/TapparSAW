@@ -58,6 +58,7 @@ public:
         controls::refresh(false);
         player.tempo = std::clamp(platform::setting("App tempo", 1200), 200, 3000) / 10.;
         keysOn = platform::setting("App keys", 1) != 0; buffer = std::clamp(platform::setting("App buffer", Medium), 0, 2);
+        for (int i = 0, v = platform::setting("App velocity", 100); i < kSteps; ++i) if (kVelocities[i] == v) velocity = i;
         if (!loadState()) { player.ins.knobs = true; player.ins.synth.setMulticore(true); } // nothing in the way here: a controller's knobs work at once
         WNDCLASSW c{}; c.lpfnWndProc = proc; c.hInstance = inst; c.lpszClassName = kClass; c.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); c.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW); c.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
         RegisterClassW(&c);
@@ -94,6 +95,14 @@ public:
     bool midiClock() const override { return player.clockTempo() > 0; }
     void playNote(int note, float vel) override { player.midi(vel > 0 ? 0x9F | note << 8 | std::clamp((int)std::lround(vel * 127), 1, 127) << 16 : 0x8F | note << 8); } // the window's keyboard, on a channel of its own
     int typingKeys() const override { return keysOn ? octave : -1; }
+    int typingVelocity() const override { return keysOn ? kVelocities[velocity] : 0; }
+    std::wstring typingLetter(int k) const override { // as printed on the key, in the keyboard layout in use
+        for (auto& t : kKeys) if (t.semi == k) {
+            wchar_t c = (wchar_t)(MapVirtualKeyW(MapVirtualKeyW(t.code, MAPVK_VSC_TO_VK), MAPVK_VK_TO_CHAR) & 0xFFFF);
+            if (c <= L' ') return {}; CharUpperBuffW(&c, 1); return std::wstring(1, c);
+        }
+        return {};
+    }
     void appMenu(std::vector<MenuItem>& m) override {
         std::wstring def; shown = outputs(&def);
         MenuItem out{0, L"Audio output"}; out.sub.push_back({ItemDefault, L"Windows default" + (def.empty() ? L"" : L": " + def), want == 0});
@@ -164,20 +173,24 @@ private:
     }
 
     // ---------- the computer keyboard: two rows of letters as piano keys, by where they sit, so any layout works ----------
+    // Z and X move an octave. Since 1.10.2 C and V play softer or harder, and Tab holds the notes like a sustain pedal.
+    static constexpr struct { int code, semi; } kKeys[] = {{0x1E, 0}, {0x11, 1}, {0x1F, 2}, {0x12, 3}, {0x20, 4}, {0x21, 5}, {0x14, 6}, {0x22, 7}, {0x15, 8}, {0x23, 9}, {0x16, 10}, {0x24, 11}, {0x25, 12}, {0x18, 13}, {0x26, 14}, {0x19, 15}, {0x27, 16}, {0x28, 17}};
+    static constexpr int kSteps = 7, kVelocities[kSteps] = {20, 40, 60, 80, 100, 120, 127};
     bool key(const MSG& m) {
         if (!keysOn || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0 || (m.lParam >> 24 & 1)) return false;
         wchar_t cls[16] = L""; GetClassNameW(GetFocus(), cls, 16); if (!lstrcmpiW(cls, L"Edit")) return false; // typing a name or a value
-        const int code = m.lParam >> 16 & 0xFF; const bool down = m.message == WM_KEYDOWN;
-        static const struct { int code, semi; } kKeys[] = {{0x1E, 0}, {0x11, 1}, {0x1F, 2}, {0x12, 3}, {0x20, 4}, {0x21, 5}, {0x14, 6}, {0x22, 7}, {0x15, 8}, {0x23, 9}, {0x16, 10}, {0x24, 11}, {0x25, 12}, {0x18, 13}, {0x26, 14}, {0x19, 15}, {0x27, 16}, {0x28, 17}};
+        const int code = m.lParam >> 16 & 0xFF; const bool down = m.message == WM_KEYDOWN, again = m.lParam >> 30 & 1;
         if (code == 0x2C || code == 0x2D) { if (down) octave = std::clamp(octave + (code == 0x2C ? -12 : 12), 24, 96); return true; } // Z and X
+        if (code == 0x2E || code == 0x2F) { if (down) { velocity = std::clamp(velocity + (code == 0x2E ? -1 : 1), 0, kSteps - 1); platform::remember("App velocity", kVelocities[velocity]); } return true; } // C and V
+        if (code == 0x0F) { if (down != holding) { holding = down; player.midi(0xB0 | 64 << 8 | (down ? 127 : 0) << 16); } return true; } // Tab, as the pedal
         for (auto& k : kKeys) if (k.code == code) {
-            if (down && !(m.lParam >> 30 & 1) && held[code] < 0) { held[code] = octave + k.semi; player.midi(0x90 | held[code] << 8 | 100 << 16); }
+            if (down && !again && held[code] < 0) { held[code] = octave + k.semi; player.midi(0x90 | held[code] << 8 | kVelocities[velocity] << 16); }
             else if (!down && held[code] >= 0) { player.midi(0x80 | held[code] << 8); held[code] = -1; }
             return true;
         }
         return false;
     }
-    void keysUp() { for (auto& k : held) if (k >= 0) { player.midi(0x80 | k << 8); k = -1; } }
+    void keysUp() { for (auto& k : held) if (k >= 0) { player.midi(0x80 | k << 8); k = -1; } if (holding) { holding = false; player.midi(0xB0 | 64 << 8); } }
 
     // ---------- MIDI inputs: all of them, unless switched off in Settings. Checked every 2 s for ones plugged in or out ----------
     static void CALLBACK midiIn(HMIDIIN, UINT msg, DWORD_PTR me, DWORD_PTR data, DWORD_PTR) { if (msg == MIM_DATA) ((Player*)me)->midi((uint32_t)data); }
@@ -275,7 +288,7 @@ private:
 
     Player player; Panel* panel = nullptr; HWND wnd = nullptr; IMMDeviceEnumerator* watcher = nullptr;
     std::mutex audio, statusLock; std::thread thread; std::atomic<bool> stop{false}, playing{false}; std::atomic<int> playingHash{0}; std::wstring status;
-    std::wstring title = L"TapparSAW"; int want = 0, buffer = Medium, skinShown = -1, beats = 0, octave = 60; bool keysOn = true; std::vector<Output> shown; std::vector<uint8_t> kept;
+    std::wstring title = L"TapparSAW"; int want = 0, buffer = Medium, skinShown = -1, beats = 0, octave = 60, velocity = 4; bool keysOn = true, holding = false; std::vector<Output> shown; std::vector<uint8_t> kept;
     std::vector<std::string> midiNames; std::vector<char> midiOn, midiOpen; std::vector<HMIDIIN> inputs; int held[256];
 public:
     App() { for (auto& k : held) k = -1; }

@@ -13,6 +13,7 @@
 #include <dwmapi.h>
 #include <shlobj.h>
 #include <climits>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -108,7 +109,7 @@ public:
         if (id == ItemDefault || (id >= ItemDevice && id < ItemDevice + (int)shown.size())) { want = id == ItemDefault ? 0 : hashOf(shown[id - ItemDevice].id); platform::remember("App output", want); startAudio(); }
         else if (id >= ItemBuffer && id < ItemBuffer + 3) { buffer = id - ItemBuffer; platform::remember("App buffer", buffer); startAudio(); }
         else if (id >= ItemMidi && id < ItemMidi + (int)midiNames.size()) { const size_t i = id - ItemMidi; platform::remember(("App MIDI off " + std::to_string(hashOf(w16(midiNames[i])))).c_str(), midiOn[i] ? 1 : 0); midiNames.clear(); scanMidi(); }
-        else if (id == ItemKeys) { keysOn = !keysOn; platform::remember("App keys", keysOn); }
+        else if (id == ItemKeys) { keysOn = !keysOn; platform::remember("App keys", keysOn); if (panel) panel->redraw(); }
         else if (id >= ItemTempo && id <= ItemTempo + 300) { tempo = id - ItemTempo; platform::remember("App tempo", tempo); }
     }
 
@@ -162,16 +163,28 @@ private:
 
     // ---------- the computer keyboard: four rows of four keys are the sixteen pads of the bank on show, by where the
     // keys sit, so any layout works: Z X C V the bottom row, then A S D F, Q W E R and 1 2 3 4. Space starts and stops the groove.
+    // 1.0.10: the bank on show (it was always bank A), Left and Right pick the bank, Up and Down the kit, and each pad shows its key.
+    static constexpr int kKeys[16] = {0x2C, 0x2D, 0x2E, 0x2F, 0x1E, 0x1F, 0x20, 0x21, 0x10, 0x11, 0x12, 0x13, 0x02, 0x03, 0x04, 0x05};
     bool key(const MSG& m) {
-        if (!keysOn || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0 || (m.lParam >> 24 & 1)) return false;
+        if (!keysOn || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) return false;
         wchar_t cls[16] = L""; GetClassNameW(GetFocus(), cls, 16); if (!lstrcmpiW(cls, L"Edit")) return false; // typing a name or a value
-        const int code = m.lParam >> 16 & 0xFF; const bool down = m.message == WM_KEYDOWN, first = down && !(m.lParam >> 30 & 1);
-        static const int kKeys[16] = {0x2C, 0x2D, 0x2E, 0x2F, 0x1E, 0x1F, 0x20, 0x21, 0x10, 0x11, 0x12, 0x13, 0x02, 0x03, 0x04, 0x05};
+        const bool down = m.message == WM_KEYDOWN, first = down && !(m.lParam >> 30 & 1);
+        if (m.wParam == VK_LEFT || m.wParam == VK_RIGHT || m.wParam == VK_UP || m.wParam == VK_DOWN) {
+            if (down && panel) { if (m.wParam == VK_LEFT || m.wParam == VK_RIGHT) panel->moveBank(m.wParam == VK_RIGHT ? 1 : -1); else if (first) panel->moveKit(m.wParam == VK_DOWN ? 1 : -1); }
+            return true; }
+        if (m.lParam >> 24 & 1) return false; // the other keys off the main block
+        const int code = m.lParam >> 16 & 0xFF;
         if (code == 0x39) { // with no groove chosen yet, the kit's own first one
             if (first) { if (!d.groove.count) { std::lock_guard<std::mutex> g(d.edit); d.setGroove(nb::kFactoryGrooves[std::max(0, nb::firstGrooveOf(std::max(0, nb::factoryIndexOf(d.kit))))].number); ++d.revision; } d.grooveOn = !d.grooveOn.load(); }
             return true; }
-        for (int i = 0; i < 16; ++i) if (kKeys[i] == code) { if (first) d.tap(i, GetKeyState(VK_SHIFT) < 0 ? .5f : .9f); return true; } // Shift: a soft hit
+        const int base = panel ? panel->bankShown() * nb::kPadsPerBank : 0;
+        for (int i = 0; i < 16; ++i) if (kKeys[i] == code) { if (first) d.tap(base + i, GetKeyState(VK_SHIFT) < 0 ? .5f : .9f); return true; } // Shift: a soft hit
         return false;
+    }
+    std::wstring padKey(int i) const override { // the letter this keyboard layout has on the key
+        if (!keysOn || i < 0 || i >= 16) return {};
+        const UINT vk = MapVirtualKeyW((UINT)kKeys[i], MAPVK_VSC_TO_VK); const wchar_t c = (wchar_t)(MapVirtualKeyW(vk, MAPVK_VK_TO_CHAR) & 0xFFFF);
+        return c > L' ' ? std::wstring(1, (wchar_t)std::towupper(c)) : std::wstring();
     }
 
     // ---------- MIDI inputs: all of them, unless switched off in Settings. Checked every 2 s for ones plugged in or out ----------

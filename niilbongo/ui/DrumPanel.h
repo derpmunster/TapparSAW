@@ -24,6 +24,7 @@ struct DrumHost {
     virtual bool standalone() const { return false; }
     virtual void appMenu(std::vector<MenuItem>&) {} // ids from 20000
     virtual void appPick(int) {}
+    virtual std::wstring padKey(int) const { return {}; } // 1.0.10, the standalone: the computer key that plays pad 1 to 16 of the bank on show, drawn on the pad
 };
 
 class DrumPanel {
@@ -35,6 +36,11 @@ public:
     virtual ~DrumPanel() = default;
     virtual void* window() const = 0;
     virtual void destroy() = 0; // closes the window and deletes the object
+    // 1.0.10: for the standalone's computer keyboard
+    virtual int bankShown() const = 0;   // 0 to 3, A to D
+    virtual void moveBank(int by) = 0;   // the bank on show, round from D to A
+    virtual void moveKit(int by) = 0;    // like the arrows beside the kit's name
+    virtual void redraw() = 0;
 };
 
 void panelModuleInit(void* instance); // Windows: the module's HINSTANCE. Nothing to do on a Mac

@@ -1,5 +1,5 @@
 // Starts the standalone app as a user would and checks it from outside: one window of the panel's size, sound from
-// the computer keyboard (the pad lights up and the meter moves), a groove on Space, one copy at a time, and the kit
+// the computer keyboard (the pad lights up and the meter moves), Left and Right for the bank, Down for the next kit, a groove on Space, one copy at a time, and the kit
 // kept when it closes. Windows only; niilbongo/dev-test.sh app runs it under Wine. Exit code = number of failed checks.
 #include <windows.h>
 #include <cmath>
@@ -23,6 +23,12 @@ static int differ(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b
 static std::wstring stateFile() { wchar_t p[MAX_PATH]; GetEnvironmentVariableW(L"APPDATA", p, MAX_PATH); return std::wstring(p) + L"\\NiilBongo\\Standalone.state"; }
 static std::vector<char> saved() { std::vector<char> d; if (FILE* f = _wfopen(stateFile().c_str(), L"rb")) { char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) d.insert(d.end(), b, b + n); fclose(f); } return d; }
 static void key(HWND panel, int code, bool down) { PostMessageW(panel, down ? WM_KEYDOWN : WM_KEYUP, 0, (LPARAM)(code << 16 | 1 | (down ? 0 : 3u << 30))); }
+static void arrow(HWND panel, int vk, int code) { for (int up = 0; up < 2; ++up) PostMessageW(panel, up ? WM_KEYUP : WM_KEYDOWN, vk, (LPARAM)(code << 16 | 1 | 1 << 24 | (up ? 3u << 30 : 0))); } // an arrow key: extended
+static void keep(HWND w, const char* file) { // the window as a picture, to look at
+    RECT r; GetClientRect(w, &r); const auto px = picture(w); BITMAPFILEHEADER fh{0x4D42}; BITMAPINFOHEADER ih{sizeof ih, r.right, -r.bottom, 1, 32, BI_RGB};
+    fh.bfOffBits = sizeof fh + sizeof ih; fh.bfSize = fh.bfOffBits + (DWORD)px.size() * 4;
+    if (FILE* f = fopen(file, "wb")) { fwrite(&fh, sizeof fh, 1, f); fwrite(&ih, sizeof ih, 1, f); fwrite(px.data(), 4, px.size(), f); fclose(f); }
+}
 static void click(HWND panel, double scale, int x, int y) { const LPARAM at = MAKELPARAM((int)(x * scale), (int)(y * scale)); PostMessageW(panel, WM_LBUTTONDOWN, MK_LBUTTON, at); PostMessageW(panel, WM_LBUTTONUP, 0, at); }
 
 int main() {
@@ -52,7 +58,14 @@ int main() {
     printf("      pixels changing while the groove plays: %d, after Space again: %d\n", differ(g1, g2), differ(g3, g4));
     check(differ(g1, g2) > 200 && differ(g3, g4) < 20, "Space starts the kit's groove and stops it");
 
-    click(panel, scale, 672, 33); Sleep(1500); // the next kit
+    keep(w, "nbapp_keys.bmp");
+    // 1.0.10: Right shows bank B, and Z then plays B1, not A1; Down is the next kit
+    const auto bankA = picture(w); arrow(panel, VK_RIGHT, 0x4D); Sleep(800); const auto bankB = picture(w);
+    key(panel, 0x2C, true); Sleep(120); const auto hitB = picture(w); key(panel, 0x2C, false); Sleep(3000);
+    printf("      pixels changed by Right: %d, by Z on bank B: %d\n", differ(bankA, bankB), differ(bankB, hitB));
+    check(differ(bankA, bankB) > 2000 && differ(bankB, hitB) > 200, "Right shows bank B and the keys play its pads");
+    arrow(panel, VK_LEFT, 0x4B); Sleep(800); check(differ(bankA, picture(w)) < 200, "Left goes back to bank A");
+    arrow(panel, VK_DOWN, 0x50); Sleep(1500); // the next kit
     PostMessageW(w, WM_CLOSE, 0, 0); const bool closed = WaitForSingleObject(app.hProcess, 10000) == WAIT_OBJECT_0;
     const auto d = saved(); const std::string name = d.size() > 48 ? std::string(d.data() + 16, strnlen(d.data() + 16, 32)) : ""; printf("      kept: \"%s\"\n", name.c_str());
     check(closed && d.size() > 48 && !memcmp(d.data(), "NBGO", 4) && name == "Techno", "it closes and keeps the kit you were playing");

@@ -134,6 +134,10 @@ public:
 #endif
         family.reset(); win.reset(); delete this;
     }
+    int bankShown() const override { return bank; }
+    void moveBank(int by) override { press(BBank + ((bank + by) % kBanks + kBanks) % kBanks); }
+    void moveKit(int by) override { if (by) press(by > 0 ? BNext : BPrev); }
+    void redraw() override { dirty(); }
 
     // ---------- events ----------
     void onTimer() override {
@@ -608,6 +612,7 @@ private:
         plate(g, {b.x + 2, b.y + 2, b.w - 4, b.h - 4}, skin().well, chosen ? skin().accent : index == dropPad ? skin().text : fade(skin().line, 120), 10);
         if (chosen) { GraphicsPath q; rounded(q, {b.x + 2, b.y + 2, b.w - 4, b.h - 4}, 10); Pen pn(skin().accent, 2.5f); g.DrawPath(&pn, &q); }
         text(g, std::wstring(1, L'A' + bank) + std::to_wstring(i + 1), {b.x + 8, b.y + 5, 30, 14}, 11, skin().soft, StringAlignmentNear);
+        if (const std::wstring k = host.padKey(i); !k.empty()) { const Box kb{b.x + b.w - 27, b.y + 6, 19, 16}; plate(g, kb, skin().well, fade(skin().soft, 110), 4); text(g, k, kb, 10.5f, skin().soft, StringAlignmentCenter, FontStyleBold); } /* 1.0.10: the computer key that plays it, in the standalone */
         if (p.empty()) { text(g, L"+", {b.x, b.y, b.w, b.h}, 26, hot ? skin().soft : fade(skin().soft, 90)); return; }
         const uint32_t h = hashOf(p.name); const int shape = (h >> 8) % 7; const bool puck = shape == 5; static const Sticker kPuck[2] = {{{255, 26, 28, 30}, {255, 255, 208, 0}}, {{255, 26, 28, 30}, {255, 250, 250, 246}}};
         const Sticker& st = puck ? kPuck[h & 1] : kStickers[h % 7]; const float tilt = ((int)(h >> 16 & 255) - 128) / 128.f * .09f, l = lit[index];

@@ -1,0 +1,21 @@
+NiilBongo {V}
+A drum and percussion synth, the companion of TapparSAW. Every sound is synthesized: no recordings inside.
+23 kits (15 drum kits, 8 percussion kits), {N} grooves with variations and feels, the AGGRO knob, four FX states per kit (Dry, Room, Mix, Big), 64 pads with their own effects and mixer outputs, a library for your own kits and sounds, undo and redo, and Flair: fills, variations, hits and pauses for any groove.
+
+FL Studio (native plugin)
+  1. Close FL Studio.
+  2. Copy the folder "NiilBongo" from "FL Studio" into
+     C:\Program Files\Image-Line\FL Studio <your version>\Plugins\Fruity\Generators
+  3. Start FL Studio, Options > Manage plugins > Find installed plugins.
+
+VST3
+  Copy "NiilBongo.vst3" from "VST3" into C:\Program Files\Common Files\VST3 and rescan in your host.
+
+Standalone app
+  Run "NiilBongo.exe" from "Standalone". It needs no installation.
+
+MIDI grooves
+  All {N} grooves as MIDI files, with their feel, sorted by kit, notes from C5 in FL Studio (MIDI 60) as NiilBongo's pads. The same grooves play inside NiilBongo.
+
+The guide is "NiilBongo Users Guide.pdf", and online at https://claude.ai/artifact/QUoyrFLQDM8yE4xniiVEw3
+Needs 64-bit Windows 10 or later. NiilBongo is free. The Mac version is a separate download.

@@ -1,5 +1,20 @@
 name: build
-on: [push, workflow_dispatch]
+# This branch is NiilBongo's. Builds and tests on Windows and macOS on every push, and by hand (Actions > build > Run workflow).
+# The repository is public, so GitHub's standard runners cost nothing.
+# Each run's artifacts hold NiilBongo's two release zips, NiilBongo-<version>-Windows.zip and NiilBongo-<version>-Mac.zip
+# (niilbongo/dev/zips.sh). Run by hand with "release" ticked, it also puts them on a draft release of that version
+# (tag niilbongo-v<version>): only the owner sees it until he publishes it.
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Put the two NiilBongo zips on a draft release of this version
+        type: boolean
+        default: false
+concurrency:
+  group: build-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-latest
@@ -7,22 +22,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -A x64
       - run: cmake --build build --config Release --parallel
-      # this branch is NiilBongo's: TapparSAW's tests run on its own branch (here its timing tests fail now and then on the runners)
+      # TapparSAW's tests run on its own branch (here its timing tests fail now and then on the runners)
       - run: ctest --test-dir build -C Release --output-on-failure -R niilbongo
-      - run: |
-          Remove-Item build/out -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
-          copy LICENSE,CREDITS.md,docs/*.pdf build/out
+      - run: Remove-Item build/out-niilbongo -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
         shell: pwsh
       - uses: actions/upload-artifact@v4
-        with: { name: TapparSAW-Windows, path: build/out }
-      - run: |
-          Remove-Item build/out-niilbongo -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
-          copy LICENSE,niilbongo/CREDITS.md build/out-niilbongo
-          if (Test-Path "docs/NiilBongo Users Guide.pdf") { copy "docs/NiilBongo Users Guide.pdf" build/out-niilbongo }
-          python niilbongo/tools/grooves.py "build/out-niilbongo/MIDI grooves"
-        shell: pwsh
-      - uses: actions/upload-artifact@v4
-        with: { name: NiilBongo-Windows, path: build/out-niilbongo }
+        with: { name: nb-windows-out, path: build/out-niilbongo }
   mac:
     runs-on: macos-latest
     steps:
@@ -31,27 +36,43 @@ jobs:
       - run: cmake --build build --parallel -- -k
       - run: ctest --test-dir build --output-on-failure -R niilbongo
       - run: |
-          cd build/out
-          codesign --force --sign - "FL Studio/TapparSAW/TapparSAW_x64.dylib"
-          codesign --force --deep --sign - VST3/TapparSAW.vst3
-          lipo -info VST3/TapparSAW.vst3/Contents/MacOS/TapparSAW
-          cp ../../LICENSE ../../CREDITS.md ../../docs/*.pdf .
-          mkdir ../TapparSAW-macOS && cp -R . ../TapparSAW-macOS/
-          cd .. && ditto -c -k --keepParent TapparSAW-macOS TapparSAW-macOS.zip
-      - uses: actions/upload-artifact@v4
-        with: { name: TapparSAW-macOS, path: build/TapparSAW-macOS.zip }
-      - run: |
           cd build/out-niilbongo
           codesign --force --sign - "FL Studio/NiilBongo/NiilBongo_x64.dylib"
           codesign --force --deep --sign - VST3/NiilBongo.vst3
-          lipo -info VST3/NiilBongo.vst3/Contents/MacOS/NiilBongo
-          cp ../../LICENSE ../../niilbongo/CREDITS.md .
-          if [ -e "../../docs/NiilBongo Users Guide.pdf" ]; then cp "../../docs/NiilBongo Users Guide.pdf" .; fi
-          python3 ../../niilbongo/tools/grooves.py "MIDI grooves"
-          mkdir ../NiilBongo-macOS && cp -R . ../NiilBongo-macOS/
-          cd .. && ditto -c -k --keepParent NiilBongo-macOS NiilBongo-macOS.zip
+          codesign --verify --deep --strict "FL Studio/NiilBongo/NiilBongo_x64.dylib" VST3/NiilBongo.vst3
+          lipo -info "FL Studio/NiilBongo/NiilBongo_x64.dylib" VST3/NiilBongo.vst3/Contents/MacOS/NiilBongo
+          zip -qry ../nb-mac-out.zip "FL Studio" VST3
       - uses: actions/upload-artifact@v4
-        with: { name: NiilBongo-macOS, path: build/NiilBongo-macOS.zip }
+        with: { name: nb-mac-out, path: build/nb-mac-out.zip }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-window-pictures, path: "build/*shot_*.png", if-no-files-found: ignore }
+  zips:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'nb-*-out', path: dl }
+      - run: |
+          unzip -q dl/nb-mac-out/nb-mac-out.zip -d nb-mac-out
+          bash niilbongo/dev/zips.sh zips dl/nb-windows-out nb-mac-out
+          echo "V=$(sed -n 's/.*CFBundleShortVersionString<\/key><string>\([0-9.]*\)<.*/\1/p' niilbongo/vst3/Info.plist.in)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'NiilBongo-${{ env.V }}-Windows', path: 'zips/NiilBongo-${{ env.V }}-Windows.zip', compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'NiilBongo-${{ env.V }}-Mac', path: 'zips/NiilBongo-${{ env.V }}-Mac.zip', compression-level: 0 }
+      - name: Draft release
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          T="niilbongo-v$V"
+          if ! gh release view "$T" > /dev/null 2>&1; then
+            gh release create "$T" --draft --target "$GITHUB_SHA" --title "NiilBongo $V" \
+              --notes "NiilBongo $V for Windows and for macOS (Intel and Apple Silicon). How to install: READ ME.txt and the user's guide in each zip."
+          elif [ "$(gh release view "$T" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::error::$T is already published: give the next build a new version"; exit 1
+          fi
+          gh release edit "$T" --target "$GITHUB_SHA"
+          gh release upload "$T" zips/*.zip --clobber

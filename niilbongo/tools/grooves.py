@@ -110,50 +110,140 @@ G(12, 1, "Latin Son Clave", 96, 0, {12: "x--x --x- --x- x---", 14: "x.x. x.x. x.
 G(12, 2, "Latin Samba", 104, 0, {18: "---- X--- ---- X-x-", 19: "x--- --x- x--- ----", 16: "x-x- -x-x -x-x -x--", 17: "---x ---- x--- --x-", 24: "xoxx xoxx xoxx xoxx", 23: "x--x x-x- -x-x x-x-", 21: "---- ---- --x- -x--"})
 G(12, 3, "Latin Mambo Bell", 108, 0, {10: "x-x- xx-x -xx- x-x-", 7: "---- ---- ---x ----", 8: "---- ---- ---- --x-", 0: "---- --x- x--- --x-", 2: "--x- ---- --x- ----", 14: "x.x. x.x. x.x. x.x.", 12: "--x- x--- x--x --x-"})
 # 1.0.9 (Eetu: the Afro, Middle Eastern and Indian grooves all new: hand drumming, pleasant and pulsing, no loud single hits that
-# break the flow). Each has a low drum that keeps the pulse, hand drums talking over it, and a shaker under it all (no bells,
-# jingles or finger cymbals); accents only on the pulse. Strokes of one drum never sound together.
+# break the flow. Then: "not dynamic and rhythmically interesting enough", so each is now a phrase as players play it: two or four
+# bars where the basic pattern turns into its filled and walking forms, a lead drum calls or answers, accents and ghost strokes
+# move, and a run, roll or tihai leads back to the one. A shaker sits under each; no bells, jingles or finger cymbals.)
+# ph() joins bars of 16 steps. L() writes one drum's strokes as a line, a character a step, through a stroke map (character ->
+# pad and velocity, or a list of them for strokes of two drums at once): one hand never plays two strokes of a drum together.
+def ph(*bars):
+    bars = [b.replace(" ", "") for b in bars]; assert all(len(b) == 16 for b in bars), bars
+    return "".join(bars)
+def L(line, strokes):
+    line = line.replace(" ", ""); out = {}
+    for i, c in enumerate(line):
+        if c == "-": continue
+        for pad, v in strokes[c] if isinstance(strokes[c], list) else [strokes[c]]:
+            s = out.setdefault(pad, ["-"] * len(line)); assert s[i] == "-", (line, i); s[i] = v
+    return {p: "".join(s) for p, s in out.items()}
+def M(*lines):
+    out = {}
+    for d in lines:
+        for p, s in d.items(): assert p not in out, p; out[p] = s
+    return out
+REST = "-" * 16
 # 13 Afro (24 Ashiko Bass, 25 Ashiko Tone, 26 Ashiko Slap, 27 Atumpan Lo, 28 Atumpan Hi, 29 Bata Open; 20 Egg Shaker, 23 Caxixi)
-G(13, 0, "Afro Main", 108, .1, {0: "X--- ---- x-x- ----", 1: "--x- x--- ---o x-o-", 2: "---- --o- ---- ---o", 3: "x--- --x- ---- x---", 9: "o.x. o.x. o.x. o.x."})
-G(13, 1, "Afro Kuku", 116, .08, {0: "X--- --x- ---- x---", 1: "--x- x--- x-x- ----", 2: "---- ---- ---- -o-o", 4: "x--- ---x ---- -x--", 5: "--o- --o- --o- --o-", 9: "x.o. x.o. x.o. x.o."})
-G(13, 2, "Afrobeat", 104, .12, {24: "X--- ---- --x- ---- x--- ---- --x- -o--", 21: "--o- x--x --o- x-o-", 18: "---- o--- ---- o---", 25: "---x ---- -x-- ---x", 9: "x.o. x.o. x.o. x.oo"})
-G(13, 3, "Afro Highlife", 120, .1, {19: "o-o- o-oo -o-o o-o-", 21: "--o- x--x --o- x-o-", 0: "x--- ---- x-x- ----", 9: "x-o. x-o. x-o. x-o."})
-G(13, 4, "Afro Amapiano", 112, .14, {15: "x--- ---- --o- ---- o--- --o- ---- -o--", 20: "-.x. -.x. -.x. -.x.", 18: "---- x--- ---- x---", 21: "---x ---- ---x --o-", 25: "---- ---- ---- ---- --o- ---- o--- ----"})
-G(13, 5, "Afro Djembe Talk", 108, .12, {0: "X--- ---- --x- ----", 1: "--x- x--- ---- x-x-", 2: "---o ---o o--- ---o", 7: "---- ---- ---- ---- x--- o-x- ---- ----", 8: "---- ---- ---- ---- ---- ---- o--- -o--", 23: "x-o- x-o- x-o- x-o-"})
-G(13, 6, "Afro Ashiko Pulse", 100, .1, {24: "X--- ---- x--- ----", 25: "--x- -x-- --x- -xo-", 26: "---- ---o ---- ---- ---- ---o ---- ---o", 9: "x-o- x-o- x-o- x-oo"})
-G(13, 7, "Afro Atumpan", 96, .08, {27: "x--- --x- ---- x---", 28: "--x- ---- x-x- --o-", 0: "x--- ---- x--- ----", 23: "o.x. o.x. o.x. o.x."})
-G(13, 8, "Afro Bata", 112, .06, {29: "x--- --x- --x- ----", 26: "---- o--- ---- o-o-", 1: "--o- ---o -o-- ---o", 20: "x.o. x.o. x.o. x.o."})
-G(13, 9, "Afro Udu Night", 90, .12, {10: "x--- --o- ---- x---", 11: "---- x--- --o- --o-", 21: "--o- ---o ---x ----", 9: "o.x. o.x. o.x. o.x."})
-G(13, 10, "Afro Soukous", 126, 0, {24: "X--- --x- x--- --x-", 21: "--o- x--o --o- x-o-", 20: "xoxo xoxo xoxo xoxo", 25: "---- ---- ---- ---o ---- ---- ---o -o--"})
-G(13, 11, "Afro Talking Drum", 100, .1, {7: "x--- o-x- ---- x---", 8: "---- ---- o--x ---o", 3: "x--- ---- x--- ----", 9: "-o-x -o-x -o-x -o-x", 1: "--o- ---- --o- ----"})
-# 14 Middle Eastern: the darbuka's doum (0) and tek (1) as each rhythm has them, soft ka strokes (2) filling between (23 Tombak Tom,
-# 24 Tombak Bak, 25 Kasik, 26 Bendir Slap, 27 Daf Tek; 20 Egg Shaker, 28 Caxixi, 29 Cabasa)
-G(14, 0, "Maqsum", 96, 0, {0: "X--- ---- x--- ----", 1: "--x- --x- ---- x---", 2: "-.-. .--. -.-. -.-.", 20: "x.o. x.o. x.o. x.o."})
-G(14, 1, "Baladi", 92, 0, {0: "X-x- ---- x--- ----", 1: "---- --x- ---- x---", 2: "---. .--. -.-. -.-.", 17: "o--- ---- o--- ----", 29: "o.x. o.x. o.x. o.x."})
-G(14, 2, "Saidi", 100, 0, {0: "X--- --x- x--- ----", 1: "--x- ---- ---- x---", 2: "-.-. ---. -.-. -.-.", 16: "o--- --o- o--- ----", 28: "x.o. x.o. x.o. x.o."})
-G(14, 3, "Ayoub", 110, 0, {0: "X--- -x-- X--- -x--", 1: "---- x--- ---- x---", 2: "--.. ---. --.. ---.", 20: "x.o. x.o. x.o. x.o."})
-G(14, 4, "Malfuf", 120, 0, {0: "X--- ---- x--- ----", 1: "---x --x- ---x --x-", 2: "-.-- .--. -.-- .--.", 29: "x.o. x.o. x.o. x.o."})
-G(14, 5, "Wahda", 88, 0, {0: "X--- ---- ---- ----", 1: "---- ---- x--- --x-", 2: "--.- .-.- --.- .--.", 17: "o--- ---- o--- ----", 20: "x.o. x.o. x.o. x.o."})
-G(14, 6, "Chiftetelli", 80, 0, {0: "X--- ---- ---- x--- x--- ---- ---- ----", 1: "---- --x- --x- ---- ---- x--- ---- ----", 2: "--.- .--- .--- --.- --.- --.- .-.- .-.-", 29: "x.o. x.o. x.o. x.o."})
-G(14, 7, "Tombak Zarb", 100, .06, {23: "X--- --x- ---- x---", 24: "--x- ---- x-x- --o-", 27: "---. -.-- ---. -.-.", 28: "o.x. o.x. o.x. o.x."})
-G(14, 8, "Kasik Dance", 120, 0, {25: "x-o- x-o. x-o- x-x-", 0: "X--- ---- x--- ----", 1: "---- x--- ---- x---", 20: "o.x. o.x. o.x. o.x."})
-G(14, 9, "Daf Sufi", 96, 0, {7: "x--- ---x --x- ----", 27: "--x- x--- ---- x-x-", 29: "x.o. x.o. x.o. x.o."})
-G(14, 10, "Bendir Groove", 104, .05, {8: "x--- --x- ---- x---", 26: "---- x--- ---- --o-", 17: "--o- ---o --o- ----", 28: "x.o. x.o. x.o. x.o."})
-G(14, 11, "Darbuka Pulse", 110, 0, {0: "X--- ---- x--- ----", 1: "---- x--- ---- x-x-", 2: "-.o. -.o. -.o. -.--", 20: "o-x- o-x- o-x- o-x-"})
-# 15 Indian: the tabla's bols as each theka has them (Dha = Na 0 with Ge 4, Dhin = Tin 1 with Ge, Ti = Te 2, Ka = Ke 6), dholak, dhol,
-# mridangam and pakhawaj grooves, with ghatam or a shaker under them (24 Khartal, 25 Damru, 26 Pakhawaj Lo, 27 Pakhawaj Hi,
-# 28 Kanjira Bend; 22 Egg Shaker, 29 Gourd Shaker)
-G(15, 0, "Keherwa", 90, 0, {4: "x-o- ---- ---- x---", 0: "x--- x--- x--- --x-", 2: "-.-. --x. -.-. -.-.", 6: "---- ---- --x- ----", 1: "---- ---- ---- x---", 22: "o-x- o-x- o-x- o-x-"})
-G(15, 1, "Teental", 96, 0, {4: "x-o- o-o- x-o- o-o- ---- ---- --o- o-o-", 0: "x--- --x- x--- --x-", 1: "--x- x--- --x- x---", 2: "---. ---. ---. ---.", 22: "x-o- x-o- x-o- x-o-"})
-G(15, 2, "Bhangra", 104, .15, {19: "X--- --x- x--- --x-", 20: "--o. x-o. --o. x-o-", 24: "--o- --o- --o- --o-", 22: "x.o. x.o. x.o. x.o."})
-G(15, 3, "Bhajan", 88, .1, {7: "x--- --o- x--- ----", 8: "--x- x--o --x- x-o-", 24: "o-x- o-x- o-x- o-x-", 22: "-.x. -.x. -.x. -.x."})
-G(15, 4, "Bollywood Dance", 112, .08, {7: "x--- --x- x--- --x-", 8: "--x- x--x --x- x-x-", 22: "x.x. x.x. x.x. x.x.", 24: "---- x--- ---- x---"})
-G(15, 5, "Carnatic Adi", 92, 0, {26: "X--- ---- x--- --o-", 11: "--x- x--x --x- --x-", 10: "---- ---- ---- -o--", 12: "-.o. -.o. -.o. -.o."})
-G(15, 6, "Tabla Groove", 96, .1, {4: "x--- --o- ---- x-o-", 0: "---- x--- --x- ----", 1: "--x- ---- x--- ----", 2: "---. -.-- ---. -.-.", 22: "-.x. -.x. -.x. -.x."})
-G(15, 7, "Dholak Folk", 112, .12, {7: "x--o --o- x--o --o-", 8: "--o- x--- --o- x-o-", 29: "o-x- o-x- o-x- o-x-", 24: "---- x--- ---- x---"})
-G(15, 8, "Pakhawaj Dhrupad", 80, 0, {26: "X--- ---- x--- --o-", 27: "--x- x--- --x- x---", 29: "x.o. x.o. x.o. x.o."})
-G(15, 9, "Kanjira Carnatic", 104, 0, {14: "x--- --x- ---- x---", 28: "---- ---- x--- ----", 12: "-.o. -.o. -.o. -.o.", 11: "--x- x--- --x- --x-"})
-G(15, 10, "Khol Kirtan", 92, .1, {21: "X--- --x- x--- -o--", 24: "--o- --x- --o- --x-", 22: "x.o. x.o. x.o. x.o."})
-G(15, 11, "Damru Pulse", 100, 0, {ROLL(25): "---- x--- ---- x---", 4: "X--- ---- x-o- ----", 0: "--x- --x- ---- x---", 22: "o-x- o-x- o-x- o-x-"})
+DJ = {"B": (0, "x"), "b": (0, "o"), "T": (1, "x"), "t": (1, "o"), "u": (1, "."), "S": (2, "x"), "s": (2, "o"), "g": (2, ".")}
+ASH = {"B": (24, "x"), "b": (24, "o"), "T": (25, "x"), "t": (25, "o"), "u": (25, "."), "S": (26, "x"), "s": (26, "o"), "g": (26, ".")}
+G(13, 0, "Afro Main", 110, .1, M(
+    L(ph("B-g- t-t- S-g- t-t-", "B-g- t-tS -Sg- t-t-", "B-g- t-t- S-g- t-t-", "B-g- t-t- S-g- t-s-"), ASH),
+    L(ph(REST, "---- ---- ---- s-S-", "---- --s- S--s -S-t", "B--- s-gs S-gs SsST"), DJ),
+    {3: ph("X--- ---- x--- ----", "X--- ---- x--x ----", "X--- ---- x--- ----", "X--- --o- x--- o-o-"), 4: ph("x--- ---o --x- ----", "x--- ---o --x- --o-"),
+     5: "--o- --x- --o- --x-", 9: ph("x.o. o.o. x.o. o.o.", "x.o. o.o. x.o. o.oo", "x.o. o.o. x.o. o.o.", "x.o. o.o. x.oo xoxo")}))
+G(13, 1, "Afro Kuku", 116, .08, M(
+    L(ph("S-g- --S- S-g- T-T-", "S-g- --S- S-gS -ST-", "S-g- --S- S-g- T-T-", "S-g- --S- S-SS -SS-"), DJ),
+    L("--t- b--t --t- b--u", ASH),
+    {5: "--x- --o- --x- --o-", 4: ph("x--- --x- ---- x---", "x--- --x- --o- x-o-"), 3: ph("X--- ---- ---- ----", "---- ---- x-x- ----", "X--- ---- ---- ----", "---- --x- x-x- x---"),
+     21: ph(REST, REST, "---- ---- --o- x-x-", "---o -x-x o-x- xxxx"), 23: ph("x.o. o.x. x.o. o.x.", "x.o. o.x. x.o. o.xo")}))
+G(13, 2, "Afrobeat", 104, .12, M(
+    L(ph("B--- --u- --B- --t-", "B--- --u- --B- -tt-", "B--- --u- --B- --t-", "B--- --u- s-B- sSs-"), ASH),
+    {18: ph("---- o--- ---- o---", "---- o--- ---- o-.-"), 21: ph("--o- x--x --o- x-o-", "--o- x--x -oo- x-ox"), 19: "o--o --o- --o- o---",
+     9: ph("x.o. x.o. x.o. x.oo", "x.o. x.ox .ox. x.o.")}))
+G(13, 3, "Afro Highlife", 120, .1, M(
+    L(ph("B--- --t- B-t- --t-", "B--- --t- B-t- -tt-", "B--- --t- B-t- --t-", "B--- --t- B-s- sSsS"), DJ),
+    {19: "x-o- o-ox -o-x o-o-", 21: ph("--o- x--x --o- x-o-", "--o- x--x -oo- x-xo"), 10: ph("x--- ---o --x- ----", "x--- ---o --x- -o--"),
+     9: ph("x.o. x.oo x.o. x.o.", "x.o. x.oo x.ox o.xo")}))
+G(13, 4, "Afro Amapiano", 112, .14, {15: ph("x--- ---- --o- ----", "o--- --o- ---- -o--", "o--- ---- --o- ----", "o--- --o- --o- o-o-"),
+    22: ph(REST, REST, REST, "---- ---- ---- -o-o"), 20: ph("-.x. -.x. -.x. -.x.", "-.x. -.x. -.x. .ox."), 18: "---- x--- ---- x---",
+    21: ph("---x ---- ---x --o-", "---x --o- ---x -o-o"), 19: ph(REST, "---- ---- --o- -o--"), 25: ph(REST, "--o- ---- o--- ----")})
+G(13, 5, "Afro Djembe Talk", 108, .12, M(
+    L(ph(REST, "S-s- S--t -t-- ----", REST, "S-s- S--t -tS- SsST"), DJ), L("b--- t-t- b-g- t-t-", ASH),
+    {7: ph("x--o --x- ---- ----", REST, "x--o --x- --o- ----", REST), 8: ph("---- ---- o-x- ----", REST, "---- ---- ---- x-o-", REST),
+     3: ph("X--- ---- x--- ----", "X--- ---- x--- --o-"), 23: ph("x-o. x-o. x-o. x-o.", "x-o. x-o. x-o. x-oo")}))
+G(13, 6, "Afro Ashiko Pulse", 100, .1, M(
+    L(ph("B--- --t- -tB- t-g-", "B--- --t- -tB- t-gS", "B--- --t- -tB- t-g-", "B--- s-ts -sB- SsSs"), ASH),
+    {21: ph("--o- -o-- --o- -oo-", "--o- -o-- --oo -o-o"), 11: "--o- ---- --o- --o-", 9: ph("x.o. x.o. x.o. x.oo", "x.o. x.o. x.oo xo.o")}))
+G(13, 7, "Afro Atumpan", 96, .08, {27: ph("x--- --x- ---- x---", "x--- --x- --o- x-o-", "x--- --x- ---- x---", "x--- x-x- x--- x-x-"),
+    28: ph("--x- ---- x-x- --o-", "--x- -o-- x-x- -oo-", "--x- ---- x-x- --o-", "-oo- -oo- -ox- -oo-"),
+    0: ph("x--- ---- x--- ----", "x--- ---- x--- --o-"), 21: "--o- -o-- --o- -o-o", 23: ph("o.x. o.x. o.x. o.x.", "o.x. o.x. o.x. oxx.")})
+G(13, 8, "Afro Bata", 112, .06, M(
+    L("--t- --s- --t- --s-", ASH), L(ph("---t -s-- -t-- -s-t", "---t -s-- -tt- -s-t"), DJ),
+    {29: ph("x--- --x- --x- ----", "x--- --x- --x- --o-", "x--- --x- --x- ----", "x-o- x-o- x-x- x-x-"), 20: ph("x.o. x.o. x.o. x.o.", "x.o. x.o. x.oo x.ox")}))
+G(13, 9, "Afro Udu Night", 90, .12, {10: ph("x--- --o- ---- x---", "x--- --o- --o- x-o-"), 11: ph("---- x--- --o- --o-", "---- x--o -o-- ----"),
+    21: ph("--o- ---o ---x ----", "--o- ---o -o-x --o-"), 24: "o--- ---- o--- ----", 8: ph(REST, REST, REST, "---- ---- o-o- x-o-"),
+    9: ph("x.o. o.o. x.o. o.o.", "x.o. o.o. x.o. o.oo")})
+G(13, 10, "Afro Soukous", 126, 0, M(
+    L(ph("B--- --b- B-t- -tb-", "B--- --b- B-t- -ttb"), ASH),
+    {21: ph("--o- x--o --o- x-o-", "--o- x--o -oo- x-oo", "--o- x--o --o- x-o-", "-oo- x-oo x-ox xxox"), 19: "o--o ---o --o- o---",
+     20: ph("x.o. x.ox .oxo x.o.", "x.o. x.ox .oxo xoxo")}))
+G(13, 11, "Afro Talking Drum", 100, .1, M(
+    L(ph("--t- ---- --t- ----", "--t- ---- --t- ----", "--t- ---- --t- ----", "--t- s-s- S-s- t-t-"), DJ),
+    {7: ph("x--- o-x- ---- x---", "x--- o-x- ---- x-o-"), 8: ph("---- ---- o--x ---o", "---- ---- o-ox -o-o"), 3: "x--- ---- x--- ----",
+     5: "--o- --o- --o- --o-", 9: ph("-o-x -o-x -o-x -o-x", "-o-x -o-x -o-x .oxx")}))
+# 14 Middle Eastern: the darbuka's doum (0), tek (1), ka (2) and slap (3) as each rhythm has them, in its basic, filled and walking
+# forms, with a tek roll (101) into the one (23 Tombak Tom, 24 Tombak Bak, 25 Kasik, 26 Bendir Slap, 27 Daf Tek; 20 Egg Shaker,
+# 28 Caxixi, 29 Cabasa)
+DAR = {"D": (0, "X"), "d": (0, "x"), "e": (0, "o"), "T": (1, "x"), "t": (1, "o"), "K": (2, "o"), "k": (2, "."), "S": (3, "x"), "s": (3, "o"), "R": (101, "o"), "Q": (101, "x")}
+G(14, 0, "Maqsum", 96, 0, M(L(ph("D-T- --T- d--- T---", "D-T- k-T- d-k- T-tk", "D-T- tkT- d-tk T-tk", "D-T- tkT- dktk RRQQ"), DAR),
+    {17: "o--- ---- o--- ----", 20: ph("x.xo o.xo x.oo x.oo", "x.xo o.xo x.oo xoxo")}))
+G(14, 1, "Baladi", 92, 0, M(L(ph("D-d- --T- d--- T---", "D-d- tkT- d-tk T-tk", "D-d- --T- d--- T-tk", "D-d- tkT- dktk TtRQ"), DAR),
+    {16: "x-o- ---- o--- ----", 29: ph("x.o. x.o. x.o. x.oo", "x.o. x.ox o.o. x.o.")}))
+G(14, 2, "Saidi", 100, 0, M(L(ph("D-T- --d- d--- T---", "D-T- k-d- d-k- T-tk", "D-T- --d- d--- T---", "D-T- tkd- dktk RtQ-"), DAR),
+    {16: ph("x--- --o- x--- ----", "x--- --o- x--- --o-"), 10: ph("--o- ---- --o- --o-", "--o- ---- --o- -oo-"), 28: ph("x.o. x.o. x.o. x.o.", "x.o. x.o. x.oo x.ox")}))
+G(14, 3, "Ayoub", 110, 0, M(L(ph("D--- d-T- D--k d-T-", "D-t- d-t- D-kk d-T-", "D--k d-T- D-t- d-t-", "Dktk d-S- DkTk RRQQ"), DAR),
+    {8: "x--- o--- x--- o---", 20: ph("x.oo x.o. x.oo x.o.", "x.oo x.o. x.oo xoxo")}))
+G(14, 4, "Malfuf", 120, 0, M(L(ph("D--T --T- d--T --T-", "D-kT -kT- d-kT -kT-", "D--T --T- d-kT -kT-", "DkkT kkTk DktK RRQQ"), DAR),
+    {17: "o--- ---- o--- ----", 29: ph("x.o. x.o. x.o. x.o.", "x.oo x.o. x.oo x.ox")}))
+G(14, 5, "Wahda", 88, 0, M(L(ph("D--- k-t- --k- t---", "D--- d--- T--- ----", "D--- T-K- T-K- T---", "T-K- T-K- T--- RRQQ"), DAR),
+    {17: ph("o--- ---- ---- ----", "o--- o--- ---- ----", "o--- ---- ---- ----", REST), 20: ph("x.o. o.o. x.o. o.o.", "x.o. o.o. x.o. o.oo")}))
+G(14, 6, "Chiftetelli", 80, 0, M(L(ph("D--- --T- ---- T---", "d--- d--- T--- ----", "D-tk t-T- tkd- T---", "d-tk d--- Tktk tRRQ"), DAR),
+    {17: ph("o--- ---- ---- ----", "o--- o--- ---- ----"), 29: ph("x.o. o.o. x.o. o.o.", "x.o. o.o. x.o. o.oo")}))
+TOMB = {"D": (23, "X"), "d": (23, "x"), "e": (23, "o"), "B": (24, "x"), "b": (24, "o"), "k": (24, "."), "R": (124, "o"), "Q": (124, "x")}
+G(14, 7, "Tombak Zarb", 100, .06, M(L(ph("D-b- --B- d-bk B-b-", "D-b- k-B- d-bk B-RQ", "D-b- --B- d-bk B-b-", "D-bk B-bk dkbk RRQQ"), TOMB),
+    {27: ph("---. -.-- ---. -.-.", "---. -.-- -.-. -.-."), 28: ph("o.x. o.x. o.x. o.x.", "o.x. o.x. o.xo oxx.")}))
+G(14, 8, "Kasik Dance", 120, 0, M(L(ph("D-T- --T- d--- T---", "D-T- --T- d--- T-tk"), DAR),
+    {25: ph("x.o. x.o. x.o. x.o.", "x.ox .ox. x.o. x.o.", "x.o. x.o. x.o. x.o.", "x.ox .ox. x.ox .oxx")}))
+DAF = {"D": (7, "x"), "d": (7, "o"), "T": (27, "x"), "t": (27, "o"), "k": (27, "."), "R": (127, "o"), "Q": (127, "x")}
+G(14, 9, "Daf Sufi", 96, 0, M(L(ph("D--t --D- t-t- t-k-", "D--t --D- t-tk t-tt", "D--t --D- t-t- t-k-", "D-tk t-D- tktk RRQQ"), DAF),
+    {8: ph("o--- ---- x--- ----", "o--- ---- x--- --o-"), 29: ph("x.o. x.o. x.o. x.o.", "x.o. x.o. x.oo x.ox")}))
+BEN = {"D": (8, "x"), "d": (8, "o"), "S": (26, "x"), "s": (26, "o"), "g": (26, ".")}
+G(14, 10, "Bendir Groove", 104, .05, M(L(ph("D--s --S- d-s- S-g-", "D--s --S- d-sg S-ss", "D--s --S- d-s- S-g-", "D-ss S-ss d-sS sSsS"), BEN),
+    {17: "--o- ---o --o- ----", 28: ph("x.o. x.o. x.o. x.o.", "x.o. x.o. x.oo xo.o")}))
+G(14, 11, "Darbuka Pulse", 110, 0, M(L(ph("D-K- T-k- d-K- T-kk", "D-K- T-kT k-dK T-kk", "D-K- T-k- d-K- T-RQ", "D-KT k-KT kdkT RRQQ"), DAR),
+    {22: ph("x--- ---- o--- ----", "x--- ---- o--- ----", "x--- ---- o--- ----", "x--- ---- ---- ----"), 20: ph("o.x. o.x. o.x. o.x.", "o.x. o.x. o.x. o.xo")}))
+# 15 Indian: the tabla's bols (Dha = Na 0 with Ge 4, Dhin = Tin 1 with Ge, Ti and Ra = Te 2, Ka = Ke 6, Ge Bend 5), dholak, dhol,
+# mridangam, pakhawaj and kanjira, each with its theka or chaal, a filled bar and a tihai or run that lands on the sam (24 Khartal,
+# 25 Damru, 26 Pakhawaj Lo, 27 Pakhawaj Hi, 28 Kanjira Bend; 22 Egg Shaker, 29 Gourd Shaker)
+TAB = {"X": [(0, "X"), (4, "X")], "D": [(0, "x"), (4, "x")], "d": [(0, "o"), (4, "o")], "H": [(1, "x"), (4, "x")], "h": [(1, "o"), (4, "o")],
+       "G": (4, "x"), "g": (4, "o"), "W": (5, "x"), "w": (5, "o"), "A": [(0, "x"), (5, "x")], "N": (0, "x"), "n": (0, "o"), "I": (1, "x"), "i": (1, "o"),
+       "E": (2, "x"), "e": (2, "o"), "r": (2, "."), "K": (6, "x"), "k": (6, "o")}
+G(15, 0, "Keherwa", 90, 0, M(L(ph("X-g- n-E- N-k- H-n-", "Dgng Hngn Nknk Hngn", "D-gr n-E- N-kr A-nr", "D-ee kndE eKND EEKN"), TAB),
+    {22: ph("x.o. x.o. x.o. x.o.", "x.o. x.oo x.o. x.oo", "x.o. x.o. x.o. x.o.", "x.o. x.o. x.oo xoxo")}))
+G(15, 1, "Teental", 96, 0, M(L(ph("X--r H-g- H--r D-g-", "D--r H-g- H--r D-gr", "D--r I--- I--r N-n-", "N-g- H--g H-ee KNEe"), TAB),
+    {22: ph("x.o. x.o. x.o. x.o.", "x.o. x.o. x.o. x.oo", "x.o. o.o. x.o. o.o.", "x.o. x.o. x.oo xoxo")}))
+DHOL = {"D": (19, "X"), "d": (19, "x"), "e": (19, "o"), "T": (20, "x"), "t": (20, "o"), "r": (20, "."), "B": [(19, "x"), (20, "x")], "R": (120, "o"), "Q": (120, "x")}
+G(15, 2, "Bhangra", 104, .15, M(L(ph("D--t -tD- d--t -tD-", "D--t -tD- d--t RtB-", "D--t -tD- d--t -tD-", "D--t -tD- B-B- RRQQ"), DHOL),
+    {24: ph("--o- --x- --o- --x-", "--o- --x- --o- -ox-"), 22: ph("x.o. x.o. x.o. x.o.", "x.o. x.o. x.oo x.ox")}))
+DHK = {"L": (7, "x"), "l": (7, "o"), "H": (8, "x"), "h": (8, "o"), "v": (8, "."), "Z": [(7, "x"), (8, "x")], "z": [(7, "o"), (8, "o")], "R": (108, "o"), "Q": (108, "x")}
+G(15, 3, "Bhajan", 88, .1, M(L(ph("Z--h -hl- Z-h- h-l-", "Z--h -hl- Z-hv h-Lh", "Z--h -hl- Z-h- h-l-", "Z--h -hl- Z-hh ZhZh"), DHK),
+    {24: ph("o-x- o-x- o-x- o-x-", "o-x- o-x- o-x- oxx-"), 22: "-.x. -.x. -.x. -.x."}))
+G(15, 4, "Bollywood Dance", 112, .08, M(L(ph("Z-h- -hZ- l-h- Z-h-", "Z-h- -hZ- l-hh Z-hh", "Z-h- -hZ- l-h- Z-h-", "Z-h- -hZ- ZhZh RRQQ"), DHK),
+    L("e--- --t- e--- --t-", DHOL), {22: ph("x.o. x.o. x.o. x.o.", "x.o. x.o. x.oo x.ox"), 24: "---- o--- ---- o---"}))
+MRI = {"A": (9, "x"), "a": (9, "o"), "I": (10, "x"), "i": (10, "o"), "N": (11, "x"), "n": (11, "o"), "J": [(9, "x"), (11, "x")], "j": [(9, "o"), (11, "o")]}
+G(15, 5, "Carnatic Adi", 92, 0, M(L(ph("J-n- i-ni A-n- i-n-", "J-n- i-ni A-ni J-n-", "J-n- i-ni A-n- i-n-", "J-ai nNJa inNJ AInN"), MRI),
+    {26: ph("x--- ---- --o- ----", "x--- --o- --o- ----"), 12: ph(".ox. .o.x .ox. .o.x", ".ox. .o.x .oxo .oxo")}))
+G(15, 6, "Tabla Groove", 96, .1, M(L(ph("D--k N-W- -nD- N-k-", "D--k N-W- -nD- E-eK", "D--k N-W- -nD- N-kw", "D--k N-W- EeKN DEeK"), TAB),
+    {22: ph("-.x. -.x. -.x. -.x.", "-.x. -.x. -.x. .ox.")}))
+G(15, 7, "Dholak Folk", 112, .12, M(L(ph("Z--h -hl- -hZ- h-h-", "Z--h -hl- -hZ- hhZh", "Z--h -hl- -hZ- h-h-", "Z--h -hl- ZhZh RRQQ"), DHK),
+    {29: ph("o-x- o-x- o-x- o-x-", "o-x- o-x- o-x- oxx-"), 24: ph("---- o--- ---- o---", "---- o--- ---- o--o")}))
+G(15, 8, "Pakhawaj Dhrupad", 80, 0, {26: ph("X--- ---- x--- --o-", "x--- ---- x-o- --o-", "X--- ---- x--- --o-", "x--- x--- x-x- x-x-"),
+    27: ph("--x- x--- --x- x---", "--x- x-o- --x- x-o-", "--x- x--- --x- x---", "-ox- -ox- -o-x -oxx"), 29: ph("x.o. x.o. x.o. x.o.", "x.o. x.o. x.o. x.oo")})
+KAN = {"K": (14, "x"), "k": (14, "o"), "g": (14, "."), "B": (28, "x"), "b": (28, "o")}
+G(15, 9, "Kanjira Carnatic", 104, 0, M(L(ph("K-gk -kB- k-gk -kg-", "K-gk -kB- k-gk bkgk", "K-gk -kB- k-gk -kg-", "K-kk BkKk kKkB kKKK"), KAN),
+    L("J--- i-n- a--- i-n-", MRI), {12: "-.o. -.o. -.o. -.o."}))
+G(15, 10, "Khol Kirtan", 92, .1, {21: ph("X--- --x- x--- -o--", "X--- --x- x-o- -o--", "X--- -ox- x-o- -oo-", "X-o- -ox- x-ox oxox"),
+    24: ph("--o- --o- --o- --o-", "--o- --o- --o- --o-", "-oo- -oo- -oo- -oo-", "-oo- -oo- oooo oooo"), 22: "x.o. x.o. x.o. x.o."})
+G(15, 11, "Damru Pulse", 100, 0, M(L(ph("G-n- --n- g-W- n---", "G-n- --n- g-W- n-nn", "G-n- --n- g-W- n---", "G-n- n-n- WnWn EeKN"), TAB),
+    {ROLL(25): ph("---- x--- ---- x---", "---- x--- ---- x-o-", "---- x--- ---- x---", "---- x--- x--- x-x-"), 22: ph("o.x. o.x. o.x. o.x.", "o.x. o.x. o.x. oxx.")}))
 # 16 Orchestral
 # 1.0.7 (Eetu: not mix ready): dynamics in every part, snare rolls, far fewer loud bells and cymbals; the drums carry it
 G(16, 0, "Orchestral March", 80, 0, {0: "X--- ---- ---- ---- X--- ---- x--- ----", 2: "---- ---- ---- ---- ---- ---- ---- o-x-", 4: "---. X-.. ---. X-.. ---. X-.. ---- X---", ROLL(5): "---- ---- ---- ---- ---- ---- ..oo ----", 6: "o--- ---- ---- ---- ---- ---- ---- ----",
@@ -442,6 +532,20 @@ def put(s, i, c): return s[:i] + c + s[i + 1:]
 def hits(s): return sum(c in V for c in s)
 
 SHAKERS = {12: {13, 14, 15, 24, 26, 27}, 13: {9, 20, 23}, 14: {4, 20, 28, 29}, 15: {22, 29}} # 1.0.9
+# 1.0.9: the strokes of one drum (a roll row counts as its pad); where a variation puts two of them on one step, the louder stays
+ONE_HAND = {13: [{0, 1, 2}, {24, 25, 26}, {7, 8}, {10, 11}, {15, 22}], 14: [{0, 1, 2, 3, 21}, {23, 24}, {7, 27}, {8, 26}],
+            15: [{0, 1, 2, 3}, {4, 5, 6}, {10, 11}, {14, 28}, {12, 13}]}
+def one_hand(kit, v, parts):
+    v = dict(v)
+    for g in ONE_HAND.get(kit, ()):
+        ps = [p for p in v if p % 100 in g]
+        for i in range(len(next(iter(v.values()))) if len(ps) > 1 else 0):
+            on = [p for p in ps if v[p][i] in V]
+            if len(on) < 2: continue
+            keep = max(on, key=lambda p: (V[v[p][i]], p in parts and parts[p][i] in V))
+            for p in on:
+                if p != keep: v[p] = put(v[p], i, "-")
+    return v
 def variants(kit, name, bpm, swing, steps, parts):
     drum = kit < 12 or kit >= 20; bars = steps // 16
     busiest = max((p for p in parts if p != KICK), key=lambda p: hits(parts[p]), default=None)
@@ -512,7 +616,7 @@ for g in list(GROOVES):
         n = 4096 + num * 8 + k; label = LABELS[k]
         full = name + " " + label
         if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
-        v = {p: s for p, s in v.items() if hits(s)}
+        v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
         assert all(len(s) == steps and set(s) <= set("Xxo.-") for s in v.values()), full
         assert all(p % 100 < B(14) for p in v), full
         GROOVES.append((n, kit, full, bpm, swing, steps, dict(sorted(v.items()))))
@@ -556,6 +660,9 @@ def variants2(kit, name, bpm, swing, steps, parts):
             if c in V: n += 1; s += c if (i % 4 == 0 or (n % 2 == 1 and hits(v[t]) <= steps // 4)) else "-"
             else: s += c
         if hits(s) >= bars * 2: v[t] = s
+    if v == parts and not drum and by: # 1.0.9: a shaker off the beat ("-.x.") keeps its eighths instead, so the number stays in the menu
+        s = "".join(c if i % 2 == 0 else "-" for i, c in enumerate(parts[by[0]]))
+        if hits(s) >= bars * 2: v[by[0]] = s
     if v != parts: out[3] = v
     # 4 Open hats: the off-beats open up
     if drum and CHAT in parts:
@@ -579,6 +686,14 @@ def variants2(kit, name, bpm, swing, steps, parts):
                 if s[b * 16 + i] == "-" and (b % 2 == 1 or i == 10 or i == 11): s = put(s, b * 16 + i, c)
             if b % 2 == 1 and s[b * 16 + 8] != "-" and hits(s[b * 16:b * 16 + 16]) > 3 and s[b * 16 + 4] == "-": s = put(s, b * 16 + 8, "-") # not on a four-to-the-floor kick
         v[low] = s
+        if v == parts and not drum: # 1.0.9: where the lowest pad is a shaker that already plays there, the lowest drum pushes instead
+            low = min((p for p in parts if p % 100 not in SHAKERS.get(kit, ()) and p < 100), default=None)
+            if low is not None:
+                s = v[low]
+                for b in range(bars):
+                    for i, c in ((3, "o"), (10, "x")):
+                        if s[b * 16 + i] == "-" and (b % 2 == 1 or i == 10): s = put(s, b * 16 + i, c)
+                v = dict(parts); v[low] = s
         if v != parts: out[6] = v
     # 7 Accents: the time-keeping part leans on the beat, everything between it softer
     v = dict(parts)
@@ -596,7 +711,7 @@ for g in list(GROOVES):
         n = 16384 + num * 16 + k; label = LABELS2[k]
         full = name + " " + label
         if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
-        v = {p: s for p, s in v.items() if hits(s)}
+        v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
         assert all(len(s) == steps and set(s) <= set("Xxo.-") for s in v.values()), full
         assert all(p % 100 < B(14) for p in v), full
         GROOVES.append((n, kit, full, bpm, swing, steps, dict(sorted(v.items()))))

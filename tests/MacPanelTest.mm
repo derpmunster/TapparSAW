@@ -26,8 +26,8 @@ int main(int argc, char** argv) {
         if (argc > 1) [[r representationUsingType:NSPNGFileType properties:[NSDictionary dictionary]] writeToFile:[NSString stringWithFormat:@"%s%s.png", argv[1], name] atomically:YES];
     };
     if (argc > 2) platform::remember("Skin", atoi(argv[2]));
-    shot("main"); Synth& s = h.ins.synth;
-    float c0 = s.get(Cutoff); drag({{96, 400}, {96, 390}, {96, 360}}); float c1 = s.get(Cutoff); check(c1 > c0 + .1f && h.edits > 0, "knob drag"); click(629, 36); check(std::fabs(s.get(Cutoff) - c0) < 1e-4f, "undo"); click(681, 36); check(std::fabs(s.get(Cutoff) - c1) < 1e-4f, "redo");
+    shot("main"); Synth& s = h.ins.synth; check([[v subviews] count] == 1, "it opens on the Presets page, with its search box"); click(757, 36); check([[v subviews] count] == 0, "the Synth tab closes the search box");
+    float c0 = s.get(Cutoff); drag({{96, 400}, {96, 390}, {96, 360}}); float c1 = s.get(Cutoff); check(c1 > c0 + .1f && h.edits > 0, "knob drag"); click(629, 36); check(std::fabs(s.get(Cutoff) - c0) < 1e-4f, "undo"); click(653, 36); check(std::fabs(s.get(Cutoff) - c1) < 1e-4f, "redo");
     [v mouseDown:ev(NSLeftMouseDown, 96, 400, 0, 2)]; [v mouseUp:ev(NSLeftMouseUp, 96, 400, 0, 2)]; check(std::fabs(s.get(Cutoff) - defaultNorm(Cutoff)) < 1e-4f, "double-click resets");
     click(526, 36); check(std::strcmp(h.ins.name, "Init") != 0, "next preset"); shot("preset");
     click(100, 170); std::vector<NSPoint> pts; for (int x = 40; x < 1080; x += 12) pts.push_back(NSMakePoint(x, 279 - 100 * sin(x * .012))); drag(pts); check(s.waves[0].edited && s.get(O1Wave) == 1, "drawing a wave"); shot("wave"); click(380, 118); shot("harmonics"); click(1038, 114);

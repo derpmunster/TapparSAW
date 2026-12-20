@@ -62,22 +62,22 @@ namespace fs = std::filesystem;
 struct Box { float x, y, w, h; bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
 
 class PanelImpl : public Panel, public PanelEvents {
-    enum Type { Knob, Big, Slider, Select, Ruler, Fader, Split }; // Ruler: pattern length. Fader: the long Morph slider. Split: a border between two compressor bands
-    enum View { VStrip = -1, VOsc1, VOsc2, VOsc3, VSynth, VSeq, VMorph, VFx, VUnison, VComp, VCtl, VBrowse }; // the strip is always there; Synth, Seq, Morph and Fx are the tabs; the others open over them
+    enum Type { Knob, Big, Slider, Select, Ruler, Fader, Split, Mini }; // Ruler: pattern length. Fader: the long Morph slider. Split: a border between two compressor bands. Mini: a short bar with its name (1.11)
+    enum View { VStrip = -1, VOsc1, VOsc2, VOsc3, VSynth, VSeq, VMorph, VFx, VUnison, VComp, VCtl, VBrowse }; // the strip is always there; Presets (VBrowse, since 1.11), Synth, Seq, Morph and Fx are the tabs; the others open over them
     struct Ctl { int p; Type t; Box b; int view = VSynth; const wchar_t* label = nullptr; };
     struct Section { const char* title; Box b; int fx; int view = VSynth; }; // fx: the effect whose state lights the title, or -1
     enum Btn { BPrev, BName, BNext, BSave, BUndoAll, BRedo, BSynth, BSeq, BMorph, BFx, BSettings, BKind, BNature, BHeld, BNew, BVary, BPolish, // header and strip
                BUni1, BUni2, BUni3, BLfo1, BLfo2, BLfo3, BEdit1, BEdit2, BEdit3, // synth
                BOsc1, BOsc2, BOsc3, BShape, BHarm, BSine, BTri, BSaw, BSquare, BPulse, BSuper, BSmooth, BNorm, BFlip, BWLoad, BWSave, BUndo, BClose, // wave editor
-               BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BRole1, BRole6 = BRole1 + 5, BComp, BStyles, BEqReset, BSolo1, BSolo2, BSolo3, BPick, BModeSeq, BModeArp, BMap, BColl, BPlayed, BFavs, BShowAll, BShareP, BShareC, BCopyT, BPasteT, BAddF, BFolder, BQuick, BKeys, BOctDown, BOctUp, BTap, BCPrev, BCNext, BModeChop, BChopMidi, BChopRoll, BChopGenre, BChopSub, BChopRole, BChopFav, BChopUp, BChopDown, BChopPrev, BChopNext, BFlairOn, BFlairRoll, BChopPlay, BChopPause, BChopStop, BCount }; // BQuick (1.5): the arrow beside the preset name. BKeys and on (1.6): the keyboard
+               BRun, BSeqClear, BMOff, BMStab, BMLoop, BLibrary, BLoad, BRecord, BEarlier, BLater, BRole1, BRole6 = BRole1 + 5, BComp, BStyles, BEqReset, BSolo1, BSolo2, BSolo3, BPick, BModeSeq, BModeArp, BMap, BColl, BPlayed, BFavs, BShowAll, BQuick, BKeys, BOctDown, BOctUp, BTap, BCPrev, BCNext, BModeChop, BChopMidi, BChopRoll, BChopGenre, BChopSub, BChopRole, BChopFav, BChopUp, BChopDown, BChopPrev, BChopNext, BFlairOn, BFlairRoll, BChopPlay, BChopPause, BChopStop, BHome, BRecent, BHear, BLikeThis, BCount }; // BQuick (1.5): the arrow beside the preset name. BKeys and on (1.6): the keyboard
 
 public:
     PanelImpl(void* parent, PanelHost& h) : host(h), ins(h.instrument()) {
         hints = platform::setting("Hints", 1) != 0; controls::refresh(host.insideFL()); ins.window = true; kbShown = keysShown(h.standalone()); kbBase = std::clamp(platform::setting("Keyboard octave", 36) / 12 * 12, 0, kTopBase); cs = ins.synth.chops(); chopPage = cs.on != 0; loadChopFavs(); chopRefilter(); layout();
-        win = PanelWindow::open(parent, width(), height(), *this);
+        win = PanelWindow::open(parent, width(), height(), *this); homeOpen(); // the window opens on the Presets page (1.11)
     }
     void* window() const override { return win->native(); }
-    void destroy() override { previewStop(); ins.synth.chopDeck(Synth::kDeckStop); ins.window = false; ins.synth.compressor().solo = -1; letGo(); mic.reset(); endTyping(false); back.reset(); heat.reset();
+    void destroy() override { previewStop(); hearStop(); ins.synth.chopDeck(Synth::kDeckStop); ins.window = false; ins.synth.compressor().solo = -1; letGo(); mic.reset(); endTyping(false); back.reset(); heat.reset();
 #ifdef _WIN32
         fonts.clear(); for (auto& f : formats) f.reset();
 #endif
@@ -114,8 +114,7 @@ private:
         bx += 14; for (int b : {BSmooth, BNorm, BFlip}) { const float w = b == BNorm ? 92.f : 74.f; btn[b] = {bx, by, w, 28}; bx += w + 4; }
         bx += 14; for (int b : {BWLoad, BWSave}) { btn[b] = {bx, by, 84, 28}; bx += 88; }
         btn[BPick] = {ed.x + 18, ey, 400, 28}; btn[BMap] = {ed.x + 426, ey, 132, 28}; btn[BCPrev] = {ed.x + ed.w - 18 - 2 * 236 - 8, ed.y + ed.h - 68, 236, 28}; btn[BCNext] = {ed.x + ed.w - 18 - 236, ed.y + ed.h - 68, 236, 28};
-        btn[BColl] = {32, 100, 190, 28}; btn[BPlayed] = {502, 100, 176, 28}; btn[BFavs] = {686, 100, 128, 28}; btn[BShowAll] = {822, 100, 100, 28}; // the preset browser
-        for (int b = BShareP; b <= BFolder; ++b) btn[b] = {32, 340 + 26.f * (b - BShareP), 150, 24}; // under the seven roles
+        homeLayout(add);
 
         { const float sy = ed.y + 10; btn[BRun] = {ed.x + 18, sy, 80, 40}; for (int k = 0; k < 3; ++k) btn[kModes[k]] = {ed.x + 106 + 176.f * k, sy, 172, 40}; btn[BSeqClear] = {ed.x + 990, sy + 4, 84, 32}; } // sequencer: the modes as big cards (1.9.3)
         chopLayout(); arpLaid = ins.synth.get(SeqMode) > .5f;
@@ -140,8 +139,8 @@ private:
         btn[BStyles] = editing == VComp ? Box{ed.x + 18, ey, 90, 28} : Box{fxBox[FxComp].x + 12, fxBox[FxComp].y + 112, 124, 26};
     }
     void header() {
-        btn[BPrev] = {290, 20, 24, 32}; btn[BName] = {315, 20, 172, 32}; btn[BQuick] = {488, 20, 25, 32}; btn[BNext] = {514, 20, 24, 32}; btn[BSave] = {544, 20, 50, 32}; btn[BUndoAll] = {604, 20, 50, 32}; btn[BRedo] = {656, 20, 50, 32};
-        btn[BSynth] = {720, 20, 74, 32}; btn[BSeq] = {796, 20, 98, 32}; btn[BMorph] = {896, 20, 74, 32}; btn[BFx] = {972, 20, 52, 32}; btn[BSettings] = {1036, 20, 70, 32};
+        btn[BPrev] = {290, 20, 24, 32}; btn[BName] = {315, 20, 172, 32}; btn[BQuick] = {488, 20, 25, 32}; btn[BNext] = {514, 20, 24, 32}; btn[BSave] = {544, 20, 50, 32}; btn[BUndoAll] = {600, 20, 34, 32}; btn[BRedo] = {636, 20, 34, 32}; // 1.11: Undo and Redo as arrows, room for the Presets tab
+        btn[BHome] = {678, 20, 76, 32}; btn[BSynth] = {756, 20, 66, 32}; btn[BSeq] = {824, 20, 94, 32}; btn[BMorph] = {920, 20, 68, 32}; btn[BFx] = {990, 20, 46, 32}; btn[BSettings] = {1042, 20, 64, 32};
         btn[BKeys] = {W - 112, H - 25, 96, 22}; btn[BOctDown] = {86, H + 42, 37, 28}; btn[BOctUp] = {125, H + 42, 37, 28}; btn[BTap] = {W - 92, H + 64, 76, 26}; // the keyboard: its button on the hint line, the rest under the window
     }
     template <class A> void strip(A&& add) { // under every tab: make a sound, shape it, set its loudness
@@ -213,11 +212,11 @@ private:
     Box hintBox() const { return {16, H - 23, W - 132, 20}; } // the Keyboard button sits at its end
     Box meterBox() const { return {out.x + 9, out.y + 27, out.w - 18, 10}; }
     bool visible(int b) const {
-        if (b <= BPolish || b == BQuick || b == BKeys) return true;
+        if (b <= BPolish || b == BQuick || b == BKeys || b == BHome) return true;
         if (b == BOctDown || b == BOctUp) return kbShown; if (b == BTap) return kbShown && host.standalone();
         switch (editing) {
             case VSynth: return b <= BEdit3; case VSeq: return b == BRun || b == BModeSeq || b == BModeArp || b == BModeChop || (chopPage ? b >= BChopMidi && b <= BChopStop && (b != BChopRoll || host.insideFL()) : b == BSeqClear); case VMorph: return b >= BMOff && b <= BRole6 && ((b != BEarlier && b != BLater) || longSource());
-            case VFx: return b == BComp || b == BStyles || b == BEqReset; case VComp: return b == BClose || b == BStyles || (b >= BSolo1 && b <= BSolo3); case VCtl: return b == BClose || b == BPick || b == BMap || b == BCPrev || b == BCNext; case VBrowse: return b == BClose || (b >= BColl && b <= BFolder); case VUnison: return b == BClose; default: return b >= BOsc1 && b <= BClose; }
+            case VFx: return b == BComp || b == BStyles || b == BEqReset; case VComp: return b == BClose || b == BStyles || (b >= BSolo1 && b <= BSolo3); case VCtl: return b == BClose || b == BPick || b == BMap || b == BCPrev || b == BCNext; case VBrowse: return (b >= BColl && b <= BShowAll) || b == BRecent || b == BHear || b == BLikeThis; case VUnison: return b == BClose; default: return b >= BOsc1 && b <= BClose; }
     }
     bool waveOpen() const { return editing >= VOsc1 && editing <= VOsc3; }
     bool isTab(int v) const { return v >= VSynth && v <= VFx; }
@@ -242,7 +241,7 @@ private:
         if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { if (k.teach >= controls::TeachPrevious) controls::button(k.teach - controls::TeachPrevious, k.taught); else controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (const int u = k.unheard.exchange(-1); u >= 0 && ins.knobs && controls::learn(u)) c = true; if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
         if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; if (std::fabs(l - seen[b][0]) > .2f || std::fabs(m - seen[b][1]) > .1f) { seen[b][0] = l; seen[b][1] = m; if (editing == VFx) hurt(bandBar(VFx)); else { hurt(bandBar(VComp)); hurt(compBox(b)); } } }
-        for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; if (editing != VSynth) c = true; } } // on the Synth page only what shows it is drawn again
+        for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; if (editing != VSynth && editing != VBrowse) c = true; } } // on the Synth and Presets pages only what shows it is drawn again
         if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); if (const ChopSettings now = ins.synth.chops(); now != cs) { cs = now; chopRefilter(); } if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
         if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
         if (kbShown != keysShown(host.standalone())) { applyKeys(); c = true; } // another window showed or hid the keyboard
@@ -368,17 +367,20 @@ private:
         if (editing == VFx && eq.has(x, y)) { const int k = pointAt(x, y); if (k < 0) return; if (k != eqPick) { eqPick = k; relayout(); } snapshot(); win->capture(true); eqDrag = true; lastX = x; lastY = y; const EqPoint& q = kEqPoints[k]; eqOff[0] = x - pointX(k); eqOff[1] = y - pointY(k); host.beginEdit(q.freq); if (q.gain >= 0) host.beginEdit(q.gain); dirty(); return; }
         if (waveOpen() && plot.has(x, y)) { snapshot(); win->capture(true); drawing = true; lastX = x; lastY = y; anchorX = x; anchorY = y; base = wave; draw(x, y, shift); return; }
         const int b = buttonAt(x, y);
-        if (b >= 0) { press(b); if (editing == VBrowse) win->searchFocus(); return; }
-        if (editing == VBrowse && browserDown(x, y)) { if (editing == VBrowse) win->searchFocus(); return; }
+        if (editing == VBrowse) win->searchBlur(); // a click anywhere else on the window: the keys go back to playing and to the host
+        if (b >= 0) { press(b); return; }
+        if (editing == VBrowse && browserDown(x, y)) return;
         if (editing == VSeq && chopPage && chopDown(x, y)) return;
         if (editing == VCtl && ed.has(x, y)) { auto& k = controls::state(); const int at = hardwareAt(x, y); k.taught = -1; k.teach = at == k.teach ? -1 : at; dirty(); return; }
         const int c = ctlAt(x, y);
         if (c < 0) return;
         if (ctls[c].t == Select) { choose(c); return; }
         drag = c; dragV = ins.synth.get(ctls[c].p); lastX = x; lastY = y;
-        snapshot(); win->capture(true); if (ctls[c].t == Fader) morphOn(); host.beginEdit(ctls[c].p); if (ctls[c].t == Ruler) endPattern(x); if (ctls[c].t == Fader) slideTo(ctls[c], x); show();
+        snapshot(); win->capture(true); if (ctls[c].t == Fader) morphOn(); host.beginEdit(ctls[c].p); if (ctls[c].t == Ruler) endPattern(x); if (ctls[c].t == Fader) slideTo(ctls[c], x); if (ctls[c].t == Mini) miniTo(ctls[c], x); show();
     }
     void slideTo(const Ctl& c, float x) { setParam(c.p, (x - c.b.x - 14) / (c.b.w - 28)); }
+    static Box miniBar(const Ctl& c) { return {c.b.x + 78, c.b.y, c.b.w - 78 - 44, c.b.h}; } // a Mini's bar, between its name and its value
+    void miniTo(const Ctl& c, float x) { const Box b = miniBar(c); setParam(c.p, (x - b.x) / b.w); }
     // Effects trade places by their tiles: once the mouse passes the middle of a neighbour, the two swap. A click alone switches the effect on or off.
     int titleAt(float x, float y) const { if (editing == VFx) for (int f = 0; f < kNumFx; ++f) if (fxTile[f].has(x, y)) return f; return -1; }
     // An effect's panel title can be dragged too: dropped on another effect, it takes that effect's place in the signal path. The panels
@@ -416,15 +418,16 @@ private:
         if (drawing) { if (editing == VSeq) stepPaint(x, y); else draw(x, y, shift); return; }
         if (drag >= 0 && ctls[drag].t == Ruler) { endPattern(x); return; }
         if (drag >= 0 && ctls[drag].t == Fader) { slideTo(ctls[drag], x); return; }
+        if (drag >= 0 && ctls[drag].t == Mini) { miniTo(ctls[drag], x); return; }
         if (drag >= 0 && ctls[drag].t == Split) { const Ctl& c = ctls[drag]; const float gap = std::log(1.5f) / 6.9077553f, u = (x - c.b.x) / c.b.w, other = octave10(toReal(c.p == CLow ? CHigh : CLow, shown[c.p == CLow ? CHigh : CLow])); setParam(c.p, toNorm(c.p, hzAt(c.p == CLow ? std::min(u, other - gap) : std::max(u, other + gap)))); return; }
         if (drag >= 0) {
             const float range = ctls[drag].t == Slider ? ctls[drag].b.h - 48 : 170.f;
             dragV = std::clamp(dragV + ((lastY - y) + (ctls[drag].t == Slider ? 0 : (x - lastX) * .5f)) / range * (shift ? .12f : 1.f), 0.f, 1.f);
             lastX = x; lastY = y; if (ctls[drag].p == DlFree) freeTime(); setParam(ctls[drag].p, dragV); return;
         }
-        const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), panel = b >= 0 || c >= 0 || title >= 0 ? -1 : panelAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : panel >= 0 ? 2100 + panel : c >= 0 ? c : kbShown && y >= H ? stripAt(x, y) : editing == VSeq && chopPage && chopAt(x, y) >= 0 ? 4000 + chopAt(x, y) : -1;
-        const bool inEq = editing == VFx && h < 0 && eq.has(x, y); if (h != hover || inEq != overEq) { const bool plain = plainHover(h) && plainHover(hover) && !inEq && !overEq; hover = h; overEq = inEq; if (plain) show(); else dirty(); }
-        win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : panel >= 0 ? PanelWindow::Move : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && !chopPage && grid.has(x, y)) || (editing == VSeq && chopPage && chopAt(x, y) >= 0) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && ctls[c].t == Select) ? PanelWindow::Hand : PanelWindow::Arrow);
+        const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), panel = b >= 0 || c >= 0 || title >= 0 ? -1 : panelAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : panel >= 0 ? 2100 + panel : c >= 0 ? c : kbShown && y >= H ? stripAt(x, y) : editing == VSeq && chopPage && chopAt(x, y) >= 0 ? 4000 + chopAt(x, y) : editing == VBrowse ? homeAt(x, y) : -1;
+        const bool inEq = editing == VFx && h < 0 && eq.has(x, y); if (h != hover || inEq != overEq) { const bool plain = plainHover(h) && plainHover(hover) && !inEq && !overEq; if (editing == VBrowse && plain) { hurt(homeBox(hover)); hurt(homeBox(h)); } hover = h; overEq = inEq; if (plain) show(); else dirty(); }
+        win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : panel >= 0 ? PanelWindow::Move : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && !chopPage && grid.has(x, y)) || (editing == VSeq && chopPage && chopAt(x, y) >= 0) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && (ctls[c].t == Select || ctls[c].t == Mini)) ? PanelWindow::Hand : PanelWindow::Arrow);
     }
     void up() {
         if (kbDrag) { letGo(); show(); }
@@ -458,7 +461,7 @@ private:
         return -1;
     }
     void right(float x, float y) {
-        if (editing == VBrowse && browserRight(x, y)) { if (editing == VBrowse) win->searchFocus(); return; }
+        if (editing == VBrowse) { win->searchBlur(); if (browserRight(x, y)) return; }
         if (buttonAt(x, y) == BName) { presetMenu(); return; } // the quick menu
         if (editing == VCtl && ed.has(x, y)) { const int at = hardwareAt(x, y); if (at >= 0 && win->popup({{1, L"Back to the factory number"}}, px(x), px(y)) == 1) controls::number(at, -1); dirty(); return; }
         const int param = paramAt(x, y); if (param < 0 || drag >= 0 || grab >= 0 || drawing || eqDrag) return;
@@ -469,7 +472,7 @@ private:
         if (drag >= 0 || drawing || eqDrag || kbDrag) return;
         if (kbShown && y >= H) { if (modBox().has(x, y)) ins.synth.setWheel(std::clamp(ins.synth.wheelNow() + d * .05f, 0.f, 1.f)); else if (host.standalone() && tempoBox().has(x, y)) host.setTempo(std::clamp(std::round((host.tempo() + d * (fine ? .1 : 1)) * 10) / 10, 20., 300.)); show(); return; }
         if (editing == VSeq && chopPage) { if (chopList().has(x, y)) { cs.page = std::clamp(cs.page - (int)std::lround(d * 3), 0, std::max(0, (int)chopFound.size() - kChRows)); dirty(); } return; }
-        if (editing == VBrowse) { if (listBox().has(x, y)) { top = std::clamp(top - (int)std::lround(d * 3), 0, std::max(0, (int)found.size() - kBrRows)); dirty(); } return; }
+        if (editing == VBrowse && listBox().has(x, y)) { top = std::clamp(top - (int)std::lround(d * 3), 0, std::max(0, (int)found.size() - kBrRows)); dirty(); return; }
         if (editing == VFx && eq.has(x, y)) { int k = pointAt(x, y); if (k < 0) k = eqPick; if (kEqPoints[k].q >= 0) { if (k != eqPick) { eqPick = k; relayout(); } once(kEqPoints[k].q, ins.synth.get(kEqPoints[k].q) - d * (fine ? .01f : .05f)); } return; }
         const int c = ctlAt(x, y); if (c < 0) return;
         const int p = ctls[c].p; const ParamInfo& i = kParams[p];
@@ -529,12 +532,13 @@ private:
         if (r >= 0) once(p, toNorm(p, (float)r));
     }
     void preset(int i) {
-        i = (i + kNumPresets) % kNumPresets; snapshot(); if (i) { kind = kPresets[i].category; heldNotes = !kPresets[i].sequence; } tagsNow = builtInTags(i);
+        i = (i + kNumPresets) % kNumPresets; snapshot(); if (i) { kind = kPresets[i].category; heldNotes = !kPresets[i].sequence; remember(std::string("Factory/") + kPresets[i].name); } tagsNow = builtInTags(i);
         ins.loadPresetExtras(i);
         // through the host, so automation recording and undo see it
         applyPreset(i, [&](int p, float v) { if (p != ModWheel && v != ins.synth.get(p)) bare(p, v); }); // what the mod wheel does is the player's choice, not the preset's
-        reorder(); host.stateChanged(); dirty();
+        reorder(); host.stateChanged(); follow(); dirty();
     }
+    void follow() { if (editing == VBrowse && !trying) { pick = rowNow(); showPick(); } } // the Presets page lights what was loaded some other way
     int presetIndex() const { for (int i = 0; i < kNumPresets; ++i) if (!std::strcmp(ins.name, kPresets[i].name)) return i; return 0; }
     // The preset menu: the built-in categories, each with your own sounds of that category at the bottom, then My presets and
     // your own categories, then sharing.
@@ -579,48 +583,87 @@ private:
         else if (r >= kShareIds && (size_t)(r - kShareIds) < shelves.size()) shareCategory(shelves[r - kShareIds]);
         else if (r == kSharePreset) sharePreset(); else if (r == kCopyText) copyText(); else if (r == kPasteText) pasteText();
         else if (r == kAddFile) { const std::string f = win->askOpen({"tapparsaw"}); if (!f.empty()) addFrom(f); }
+        if (editing == VBrowse && (r == kPasteText || r == kAddFile)) { buildRows(); refilter(); showPick(); dirty(); } // the list shows what came in
         else if (r == kOpenFolder) platform::reveal(presetFolder());
         else if (r > 0 && r <= kNumPresets) preset(r - 1);
     }
-    // ---------- the preset browser: filters by role, style and likeness, a search, favourites ----------
-    struct Row { int preset = 0; std::string file, name; Tags tags; int coll = 1; }; // preset > 0: built in; else an own file. coll: 1 factory, 2 my presets, 3 and up own categories
+    // ---------- the Presets page (since 1.11 the window opens here; before, the browser was a page over the others) ----------
+    // Find on the left (chips for role, sounds like, style and character), the list in the middle, the loaded sound on the right, and
+    // the Shape strip and the keyboard under it all: find, hear and load, shape, play. Trying a preset loads it. One Undo covers a run
+    // of trying, and Esc brings back the sound from before the run; any other change, Enter or another page ends the run.
+    struct Row { int preset = 0; std::string file, name; Tags tags; int coll = 1; const Character* ch = nullptr; }; // preset > 0: built in; else an own file. coll: 1 factory, 2 my presets, 3 and up own categories. ch: measured (built-in presets)
     std::vector<Row> rows; std::vector<int> found; std::vector<std::string> colls; // colls: All, Factory, My presets, then own categories
-    BrowseFilter bf; int coll = 0, pick = -1, top = 0; int counts[3][32] = {}; std::vector<std::string> favs; Tags tagsNow;
-    std::vector<uint8_t> before; std::string beforeFile; char beforeName[32] = ""; bool browsed = false, noUndo = false, twiceNow = false;
-    static constexpr int kBrRows = 14; static constexpr float kBrTop = 166, kBrRow = 22;
-    Box roleBox(int i) const { return {32, kBrTop + kBrRow * i, 150, kBrRow - 2}; }
-    Box styleBox(int i) const { return {196 + 128.f * (i / 8), kBrTop + kBrRow * (i % 8), 124, kBrRow - 2}; }
-    Box likeBox(int i) const { return {460, kBrTop + kBrRow * i, 160, kBrRow - 2}; }
-    Box listBox() const { return {634, kBrTop, 454, kBrRow * kBrRows}; }
-    Box rowBox(int k) const { return {634, kBrTop + kBrRow * k, 446, kBrRow}; }
-    static std::string favFile() { return (fs::u8path(presetFolder()).parent_path() / "Favourites.txt").u8string(); }
-    std::string favKey(const Row& r) const { if (r.preset) return std::string("Factory/") + r.name; std::error_code e; return fs::relative(fs::u8path(r.file), fs::u8path(presetFolder()), e).generic_u8string(); }
-    bool isFav(const Row& r) const { const std::string k = favKey(r); return std::find(favs.begin(), favs.end(), k) != favs.end(); }
-    void loadFavs() { favs.clear(); std::ifstream f(fs::u8path(favFile())); std::string l; while (std::getline(f, l) && favs.size() < 5000) { if (!l.empty() && l.back() == '\r') l.pop_back(); if (!l.empty()) favs.push_back(l); } }
-    void toggleFav(const Row& r) {
-        const std::string k = favKey(r); auto at = std::find(favs.begin(), favs.end(), k); if (at == favs.end()) favs.push_back(k); else favs.erase(at);
-        std::ofstream f(fs::u8path(favFile()), std::ios::binary); for (const auto& s : favs) f << s << "\n"; refilter(); dirty();
+    BrowseFilter bf; int coll = 0, pick = -1, top = 0, nearTo = -1; int counts[4][32] = {}; std::vector<std::string> favs, recents; Tags tagsNow; bool hearAll = false;
+    std::vector<uint8_t> before; std::string beforeFile; char beforeName[32] = ""; bool browsed = false, trying = false, noUndo = false, twiceNow = false;
+    static constexpr int kBrRows = 15, kChipHover = 5000, kRowHover = 5600; static constexpr float kBrTop = 152, kBrRow = 22, kFindX = 26, kFindW = 296;
+    struct Chip { int list, i; Box b; }; std::vector<Chip> chips; float chipHead[4] = {}; // list: ByRole, ByStyle, ByLike or ByTrait
+    Box listBox() const { return {352, kBrTop, 428, kBrRow * kBrRows}; }
+    Box rowBox(int k) const { return {352, kBrTop + kBrRow * k, 420, kBrRow}; }
+    Box searchBox() const { return {352, 118, 318, 26}; }
+    static float chipWidth(const char* s) { float w = 18; for (const char* c = s; *c; ++c) w += std::strchr("iljtfrI.,' ", *c) ? 3.8f : std::strchr("mwMW", *c) ? 10.2f : *c >= 'A' && *c <= 'Z' ? 8.f : *c == '&' ? 8.6f : 6.6f; return std::ceil(w); }
+    template <class A> void homeLayout(A&& add) {
+        secs.push_back({"FIND", {14, 88, 318, 412}, -1, VBrowse}); secs.push_back({"PRESETS", {340, 88, 452, 412}, -1, VBrowse}); secs.push_back({"THIS SOUND", {800, 88, 306, 412}, -1, VBrowse});
+        chips.clear(); float y = 116; int g = 0; // the chips flow in their column, a heading over each list
+        auto list = [&](int which, int n, const char* const* names) {
+            chipHead[g++] = y; y += 17; float x = kFindX;
+            for (int i = 0; i < n; ++i) { const float w = std::min(chipWidth(names[i]), kFindW); if (x > kFindX && x + w > kFindX + kFindW) { x = kFindX; y += 23; } chips.push_back({which, i, {x, y, w, 20}}); x += w + 5; }
+            y += 23 + 8;
+        };
+        list(ByRole, kNumCategories, kCategories); list(ByLike, kNumLikes, kLikes); list(ByStyle, kNumStyles, kStyles); list(ByTrait, kNumTraits, kTraits);
+        btn[BShowAll] = {228, 91, 72, 22}; btn[BColl] = {470, 91, 130, 22}; btn[BPlayed] = {604, 91, 160, 22}; btn[BFavs] = {674, 118, 30, 26}; btn[BRecent] = {708, 118, 72, 26};
+        btn[BHear] = {812, 444, 136, 30}; btn[BLikeThis] = {954, 444, 140, 30};
+        add(Cutoff, Big, Box{812, 180, 112, 128}, VBrowse, nullptr);
+        const int* slot = homeSlot(); for (int i = 0; i < 6; ++i) add(slot[i], Knob, Box{930 + 55.f * (i % 3), 194 + 62.f * (i / 3), 54, 60}, VBrowse, nullptr);
+        static const int mixes[5] = {DistMix, PhMix, ChMix, DlMix, RvMix}; static const wchar_t* names[5] = {L"Distortion", L"Phaser", L"Chorus", L"Delay", L"Reverb"};
+        for (int k = 0; k < 5; ++k) add(mixes[k], Mini, Box{812, 322 + 22.f * k, 282, 20}, VBrowse, names[k]);
     }
+    // The six knobs beside the Cutoff: what makes the sound. For the classic synth sounds that is the first oscillator's stack.
+    const int* homeSlot() const { static const int saw[6] = {O1Detune, O1Mix, O1Width, SubLevel, NoiseLevel, Glide}; return saw; }
+    std::wstring slotName() const { return wideText(kParams[kOsc[0].wave].choices[std::clamp((int)toReal(kOsc[0].wave, ins.synth.get(kOsc[0].wave)), 0, (int)kParams[kOsc[0].wave].hi)]); }
+    static std::string favFile() { return (fs::u8path(presetFolder()).parent_path() / "Favourites.txt").u8string(); }
+    static std::string recentFile() { return (fs::u8path(presetFolder()).parent_path() / "Recent.txt").u8string(); }
+    std::string favKey(const Row& r) const { if (r.preset) return std::string("Factory/") + r.name; return fileKey(r.file); }
+    static std::string fileKey(const std::string& f) { std::error_code e; return fs::relative(fs::u8path(f), fs::u8path(presetFolder()), e).generic_u8string(); }
+    bool isFav(const Row& r) const { const std::string k = favKey(r); return std::find(favs.begin(), favs.end(), k) != favs.end(); }
+    static void readList(const std::string& file, std::vector<std::string>& to) { to.clear(); std::ifstream f(fs::u8path(file)); std::string l; while (std::getline(f, l) && to.size() < 5000) { if (!l.empty() && l.back() == '\r') l.pop_back(); if (!l.empty()) to.push_back(l); } }
+    static void writeList(const std::string& file, const std::vector<std::string>& v) { std::ofstream f(fs::u8path(file), std::ios::binary); for (const auto& s : v) f << s << "\n"; }
+    void loadFavs() { readList(favFile(), favs); readList(recentFile(), recents); }
+    void toggleFav(const Row& r) { const std::string k = favKey(r); auto at = std::find(favs.begin(), favs.end(), k); if (at == favs.end()) favs.push_back(k); else favs.erase(at); writeList(favFile(), favs); refilter(); dirty(); }
+    void remember(const std::string& key) { // Recent: the presets loaded lately, newest first
+        if (recents.empty()) readList(recentFile(), recents); if (!recents.empty() && recents.front() == key) return;
+        recents.erase(std::remove(recents.begin(), recents.end(), key), recents.end()); recents.insert(recents.begin(), key); if (recents.size() > 40) recents.resize(40); writeList(recentFile(), recents);
+    }
+    int recentAt(const Row& r) const { const auto at = std::find(recents.begin(), recents.end(), favKey(r)); return at == recents.end() ? -1 : (int)(at - recents.begin()); }
     void buildRows() {
         rows.clear(); colls = {"All", "Factory", kMine};
-        for (int i = 1; i < kNumPresets; ++i) { Row r; r.preset = i; r.name = kPresets[i].name; r.tags = builtInTags(i); rows.push_back(r); }
+        for (int i = 1; i < kNumPresets; ++i) { Row r; r.preset = i; r.name = kPresets[i].name; r.tags = builtInTags(i); r.ch = builtInCharacter(i); rows.push_back(r); }
         for (const auto& s : library()) {
             const int b = builtIn(s.category); int c = 2; if (b < 0 && s.category != kMine) { colls.push_back(s.category); c = (int)colls.size() - 1; }
             for (const auto& f : s.files) { Row r; r.file = f; r.name = stem(f, 200); r.coll = c; std::vector<uint8_t> d; PresetMeta m; if (readFile(f, d, kMostFile)) splitPreset(d.data(), d.size(), m); r.tags = parseTags(m.tags); if (b >= 0 && r.tags.role < 0) r.tags.role = b; rows.push_back(r); }
         }
-        if (coll >= (int)colls.size()) coll = 0;
+        if (coll >= (int)colls.size()) coll = 0; nearTo = -1;
     }
     bool inColl(const Row& r) const { return coll == 0 || r.coll == coll; }
+    static int ones(uint32_t v) { int n = 0; for (; v; v &= v - 1) ++n; return n; }
+    float apart(const Row& a, const Row& b) const { // how far two presets are from each other, for More like this
+        float d = (a.tags.role != b.tags.role ? 60.f : 0.f) + (a.tags.like != b.tags.like ? 45.f : 0.f) + (a.tags.sequence != b.tags.sequence ? 30.f : 0.f) - 6.f * ones(a.tags.styles & b.tags.styles);
+        if (a.ch && b.ch) { const float x[5] = {(float)a.ch->bright - b.ch->bright, (float)a.ch->wide - b.ch->wide, (float)a.ch->motion - b.ch->motion, (float)a.ch->dirt - b.ch->dirt, (float)a.ch->punch - b.ch->punch}; float s = 0; for (float v : x) s += v * v; d += std::sqrt(s); }
+        else d += 40 + 10.f * ones(a.tags.traits ^ b.tags.traits);
+        return d;
+    }
     void refilter() {
         found.clear(); std::memset(counts, 0, sizeof counts);
         for (int i = 0; i < (int)rows.size(); ++i) {
-            const Row& r = rows[i]; if (!inColl(r)) continue; const bool fav = bf.favourites && isFav(r);
+            const Row& r = rows[i]; if (!inColl(r) || (bf.recent && recentAt(r) < 0)) continue; const bool fav = bf.favourites && isFav(r);
             if (browseMatch(r.name, r.tags, fav, bf)) found.push_back(i);
             if (r.tags.role >= 0 && browseMatch(r.name, r.tags, fav, bf, ByRole)) ++counts[ByRole][r.tags.role];
             if (browseMatch(r.name, r.tags, fav, bf, ByStyle)) for (int s = 0; s < kNumStyles; ++s) counts[ByStyle][s] += r.tags.styles >> s & 1;
             if (r.tags.like >= 0 && browseMatch(r.name, r.tags, fav, bf, ByLike)) ++counts[ByLike][r.tags.like];
+            if (browseMatch(r.name, r.tags, fav, bf, ByTrait) && (r.tags.traits & bf.traits) == bf.traits) for (int t = 0; t < kNumTraits; ++t) counts[ByTrait][t] += r.tags.traits >> t & 1; // character words add up
         }
-        std::stable_sort(found.begin(), found.end(), [&](int a, int b) { const Row &p = rows[a], &q = rows[b]; const int x = p.tags.role < 0 ? 99 : p.tags.role, y = q.tags.role < 0 ? 99 : q.tags.role; if (x != y) return x < y; return browse::lower(p.name) < browse::lower(q.name); });
+        if (nearTo >= 0 && nearTo < (int)rows.size()) { std::vector<std::pair<float, int>> d; for (int i : found) d.push_back({i == nearTo ? -1e9f : apart(rows[i], rows[nearTo]), i}); std::stable_sort(d.begin(), d.end(), [](auto& a, auto& b) { return a.first < b.first; }); for (size_t k = 0; k < d.size(); ++k) found[k] = d[k].second; }
+        else if (bf.recent) std::stable_sort(found.begin(), found.end(), [&](int a, int b) { return recentAt(rows[a]) < recentAt(rows[b]); });
+        else std::stable_sort(found.begin(), found.end(), [&](int a, int b) { const Row &p = rows[a], &q = rows[b]; const int x = p.tags.role < 0 ? 99 : p.tags.role, y = q.tags.role < 0 ? 99 : q.tags.role; if (x != y) return x < y; return browse::lower(p.name) < browse::lower(q.name); });
         pick = rowNow(); top = std::clamp(top, 0, std::max(0, (int)found.size() - kBrRows));
     }
     int rowNow() const { // where the sound that plays now is in the list, or -1
@@ -628,48 +671,73 @@ private:
         for (int k = 0; k < (int)found.size(); ++k) { const Row& r = rows[found[k]]; if ((r.preset && r.preset == n && ownFile.empty()) || (!r.preset && r.file == ownFile)) return k; }
         return -1;
     }
+    int rowOf() const { const int n = presetIndex(); for (int i = 0; i < (int)rows.size(); ++i) if ((rows[i].preset && rows[i].preset == n && ownFile.empty()) || (!rows[i].preset && rows[i].file == ownFile)) return i; return -1; } // the sound that plays now, in all rows
     void showPick() { if (pick < 0) return; if (pick < top) top = pick; if (pick >= top + kBrRows) top = pick - kBrRows + 1; }
-    void openBrowser() {
-        close(); before = ins.save(); beforeFile = ownFile; std::memcpy(beforeName, ins.name, sizeof beforeName); browsed = false;
-        loadFavs(); buildRows(); refilter(); editing = VBrowse; relayout(); showPick(); if (pick < 0) top = 0;
-        win->searchStart(wideText(bf.query.c_str()), px(292), px(100), px(200), px(28));
+    void homeOpen() { loadFavs(); buildRows(); refilter(); showPick(); homeSearch(); } // each time the page shows: own presets may have come or gone
+    void homeSearch() { if (!win) return; const Box s = searchBox(); win->searchStart(wideText(bf.query.c_str()), px(s.x), px(s.y), px(s.w), px(s.h), L"Search names and tags", false); } // without the focus: the app's computer keyboard keeps playing
+    void endTrying(bool keep) { // Enter keeps what was tried, Esc brings back the sound from before
+        if (!keep && browsed) { apply(before); std::memcpy(ins.name, beforeName, sizeof beforeName); ownFile = beforeFile; if (!past.empty()) past.pop_back(); refilter(); showPick(); }
+        browsed = false; dirty();
     }
-    void closeBrowser(bool keep) {
-        if (!keep && browsed) { apply(before); std::memcpy(ins.name, beforeName, sizeof beforeName); ownFile = beforeFile; if (!past.empty()) past.pop_back(); } // Esc: the sound from before
-        close();
-    }
-    void tryRow(int k, bool keep = false) { // plays the k-th sound of the list; one Undo covers all the trying
-        if (k < 0 || k >= (int)found.size()) return; const Row& r = rows[found[k]]; noUndo = browsed;
-        if (r.preset) preset(r.preset); else openPreset(r.file);
-        noUndo = false; browsed = true; pick = k; showPick(); if (keep) close(); dirty();
+    void tryRow(int k, bool hearIt = false) { // plays the k-th sound of the list; one Undo covers all the trying
+        if (k < 0 || k >= (int)found.size()) return; const Row& r = rows[found[k]];
+        if (!browsed) { before = ins.save(); beforeFile = ownFile; std::memcpy(beforeName, ins.name, sizeof beforeName); }
+        noUndo = browsed; trying = true; if (r.preset) preset(r.preset); else openPreset(r.file); trying = false; noUndo = false;
+        browsed = true; pick = k; showPick(); if (hearIt || hearAll) hear(); dirty();
     }
     // ‹ and ›: through the list the browser shows, when something is chosen there
     bool stepFound(int d) {
-        if (!bf.any() && coll == 0) return false; if (rows.empty()) buildRows(); refilter(); if (found.empty()) return false;
+        if (!bf.any() && coll == 0 && nearTo < 0) return false; if (rows.empty()) { loadFavs(); buildRows(); } refilter(); if (found.empty()) return false;
         const int k = pick < 0 ? (d > 0 ? 0 : (int)found.size() - 1) : (pick + d + (int)found.size()) % (int)found.size();
-        const Row& r = rows[found[k]]; if (r.preset) preset(r.preset); else openPreset(r.file); pick = k; return true;
+        if (editing == VBrowse) { tryRow(k); return true; }
+        const Row& r = rows[found[k]]; if (r.preset) preset(r.preset); else openPreset(r.file); pick = k; if (hearAll) hear(); return true;
     }
     void searchKey(int k) {
         if (editing == VSeq && chopPage) { chopKey(k); return; }
         if (editing != VBrowse) return;
-        if (k == PanelEvents::Enter) { closeBrowser(true); return; } if (k == PanelEvents::Escape) { closeBrowser(false); return; }
+        if (k == PanelEvents::Enter) { endTrying(true); return; } if (k == PanelEvents::Escape) { endTrying(false); return; }
         const int step = k == PanelEvents::Up ? -1 : k == PanelEvents::Down ? 1 : k == PanelEvents::PageUp ? -kBrRows : kBrRows; if (found.empty()) return;
         tryRow(std::clamp(pick < 0 ? (step > 0 ? 0 : (int)found.size() - 1) : pick + step, 0, (int)found.size() - 1));
     }
+    uint32_t& chipBits(int list) { return list == ByRole ? bf.roles : list == ByStyle ? bf.styles : list == ByLike ? bf.likes : bf.traits; }
+    bool chipOn(const Chip& c) const { const uint32_t b = c.list == ByRole ? bf.roles : c.list == ByStyle ? bf.styles : c.list == ByLike ? bf.likes : bf.traits; return (b >> c.i & 1) != 0; }
+    int homeAt(float x, float y) const { // what the mouse is over on the Presets page, as a hover number
+        for (size_t k = 0; k < chips.size(); ++k) if (chips[k].b.has(x, y)) return kChipHover + (int)k;
+        for (int k = 0; k < kBrRows; ++k) if (rowBox(k).has(x, y) && top + k < (int)found.size()) return kRowHover + k;
+        return -1;
+    }
+    Box homeBox(int h) const { if (h >= kRowHover && h < kRowHover + kBrRows) return rowBox(h - kRowHover); if (h >= kChipHover && h < kChipHover + (int)chips.size()) return chips[h - kChipHover].b; return {}; }
     bool browserDown(float x, float y) {
-        if (!ed.has(x, y)) return false;
-        auto flip = [&](uint32_t& bits, int i) { bits ^= 1u << i; refilter(); top = 0; showPick(); dirty(); };
-        for (int i = 0; i < kNumCategories; ++i) if (roleBox(i).has(x, y)) { flip(bf.roles, i); return true; }
-        for (int i = 0; i < kNumStyles; ++i) if (styleBox(i).has(x, y)) { flip(bf.styles, i); return true; }
-        for (int i = 0; i < kNumLikes; ++i) if (likeBox(i).has(x, y)) { flip(bf.likes, i); return true; }
-        for (int k = 0; k < kBrRows; ++k) if (rowBox(k).has(x, y) && top + k < (int)found.size()) { if (x < rowBox(k).x + 24) toggleFav(rows[found[top + k]]); else tryRow(top + k, twiceNow); return true; }
-        return true;
+        const int h = homeAt(x, y); if (h < 0) return false;
+        if (h >= kRowHover) { const int k = h - kRowHover; if (x < rowBox(k).x + 24) toggleFav(rows[found[top + k]]); else tryRow(top + k, twiceNow); return true; }
+        const Chip& c = chips[h - kChipHover]; chipBits(c.list) ^= 1u << c.i; refilter(); top = 0; showPick(); dirty(); return true;
     }
-    bool browserRight(float x, float y) {
-        if (!ed.has(x, y)) return false;
-        for (int k = 0; k < kBrRows; ++k) if (rowBox(k).has(x, y) && top + k < (int)found.size()) { tagMenu(found[top + k], x, y); return true; }
-        return true;
+    bool browserRight(float x, float y) { const int h = homeAt(x, y); if (h < kRowHover) return h >= 0; tagMenu(found[top + h - kRowHover], x, y); return true; }
+    std::wstring homeHint(int h) const {
+        if (h >= kRowHover) { const Row& r = rows[found[top + h - kRowHover]]; return wideText(r.name.c_str()) + L": click to load it and play it. Double-click to hear its phrase. The star makes it a favourite, a right-click shows more"; }
+        const Chip& c = chips[h - kChipHover]; const int n = counts[c.list][c.i]; const std::wstring many = std::to_wstring(n) + (n == 1 ? L" preset" : L" presets");
+        if (c.list == ByTrait) { static const wchar_t* says[kNumTraits] = {L"among the darkest of its role", L"among the brightest of its role", L"a wide stereo image", L"keeps moving while a note is held", L"plainly distorted", L"a hard, quick attack", L"a soft, slow attack"}; return wideText(kTraits[c.i]) + L", measured: " + says[c.i] + L". " + many + L" with the other filters. Lit words add up: each one must hold"; }
+        return wideText((c.list == ByRole ? kCategories : c.list == ByStyle ? kStyles : kLikes)[c.i]) + L": " + many + L" with the other filters as they are. Light more in one list to let any of them through";
     }
+    // Hear it: a few bars that suit the sound, in the song's or the app's tempo. A bass line for basses, chords for pads, keys and synths,
+    // a line for leads and an arpeggio for plucks, from the Axechops phrases of the genre nearest its style. A sound that plays a pattern
+    // of its own, or an effect, holds a chord or a note instead.
+    void hear() {
+        const int r = rowOf(); const Tags t = r >= 0 ? rows[r].tags : tagsNow; const int role = t.role; std::vector<Synth::HearNote> v;
+        const bool own = ins.synth.get(SeqOn) > .5f || cs.on, line = role == 0 || role == 2 || role == 5; // Bass, Lead, FX & Risers: one note at a time
+        if (own || role == 5 || role == 3) { const int root = role == 0 ? 33 : role == 2 || role == 5 ? 57 : 45; if (line) v.push_back({0, 7.5, root, .8f}); else for (int k : {0, 7, 12, 15}) v.push_back({0, 7.5, root + k, .75f}); }
+        else {
+            static const int8_t genreOf[kNumStyles] = {0, 0, 2, 2, 2, 1, 1, 0, 1, 1, 1, 3, 3, 3, 1, 2}; int genre = 1; for (int s = 0; s < kNumStyles; ++s) if (t.styles >> s & 1) { genre = genreOf[s]; break; }
+            const int want = role == 0 ? 0 : role == 2 ? 2 : role == 4 ? 3 : 1; std::vector<int> fit; for (int i = 0; i < kNumChops; ++i) if (kChops[i].role == want && kChops[i].genre == genre) fit.push_back(i);
+            if (fit.empty()) for (int i = 0; i < kNumChops; ++i) if (kChops[i].role == want) fit.push_back(i);
+            uint32_t hash = 2166136261u; for (const char* c = ins.name; *c; ++c) hash = (hash ^ (uint8_t)*c) * 16777619u; // the same sound always plays the same phrase
+            ChopSettings p; p.chop = fit.empty() ? 0 : fit[hash % fit.size()]; p.key = 9; p.flair = 0;
+            for (const ChopEvent& e : chopNotes(p, 9)) if (e.at < 8) v.push_back({e.at, std::min(e.len, 8 - e.at), e.note, e.vel});
+        }
+        ins.synth.hear(v); hearUntil = platform::ticks() + (uint32_t)(8 * 60000 / std::max(40., ins.synth.tempo())) + 1500;
+    }
+    void hearStop() { if (ins.synth.hearing()) ins.synth.hear({}); }
+    uint32_t hearUntil = 0;
     void tagMenu(int i, float x, float y) { // a favourite, and the tags of own presets
         Row& r = rows[i]; std::vector<MenuItem> m{{1, isFav(r) ? L"Remove from favourites" : L"Add to favourites"}};
         if (!r.preset) {
@@ -692,34 +760,51 @@ private:
         PointF v[10]; for (int i = 0; i < 10; ++i) { const float a = -1.5707963f + i * .62831853f, q = i % 2 ? r * .45f : r; v[i] = PointF(cx + q * std::cos(a), cy + q * std::sin(a)); }
         GraphicsPath p; p.AddPolygon(v, 10); if (filled) { SolidBrush b(c); g.FillPath(&b, &p); } else { Pen o(c, 1.1f); g.DrawPath(&o, &p); }
     }
+    static std::string kindLine(const Tags& t, bool styles) { // "Lead · Supersaw · Trance, Progressive"
+        std::string s = t.role >= 0 ? kCategories[t.role] : ""; auto add = [&](const std::string& w) { if (!w.empty()) s += (s.empty() ? "" : " \xC2\xB7 ") + w; };
+        if (t.like >= 0) add(kLikes[t.like]); if (t.sequence) add("Sequence");
+        if (styles) { std::string st; for (int i = 0; i < kNumStyles; ++i) if (t.styles >> i & 1) st += (st.empty() ? "" : ", ") + std::string(kStyles[i]); add(st); }
+        return s;
+    }
+    void patternIcon(Graphics& g, float x, float cy) { SolidBrush b(skin().soft); const float h[4] = {8, 4, 6, 3}; for (int i = 0; i < 4; ++i) g.FillRectangle(&b, x + 3.5f * i, cy + 4 - h[i], 2.5f, h[i]); } // plays a pattern of its own: four steps
+    static std::string traitLine(uint32_t traits, int most) { std::string s; int n = 0; for (int i = 0; i < kNumTraits && n < most; ++i) if (traits >> i & 1) { s += (s.empty() ? "" : " \xC2\xB7 ") + std::string(kTraits[i]); ++n; } return s; }
     void browserPage(Graphics& g) {
-        overlay(g); drop(g, BColl, wideText(coll == 0 ? "All collections" : colls[coll].c_str()));
-        text(g, L"Search", {230, 100, 58, 28}, 13, skin().soft, StringAlignmentNear);
+        // find
+        static const wchar_t* heads[4] = {L"ROLE", L"SOUNDS LIKE", L"STYLE", L"CHARACTER"}; for (int i = 0; i < 4; ++i) text(g, heads[i], {kFindX, chipHead[i], 200, 15}, 11.5f, skin().soft, StringAlignmentNear, FontStyleBold);
+        for (size_t k = 0; k < chips.size(); ++k) {
+            const Chip& c = chips[k]; const Box& b = c.b; if (!inDamage(b)) continue; const bool on = chipOn(c), hot = hover == kChipHover + (int)k, none = !on && counts[c.list][c.i] == 0;
+            SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(on ? skin().accent : skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
+            text(g, wideText((c.list == ByRole ? kCategories : c.list == ByStyle ? kStyles : c.list == ByLike ? kLikes : kTraits)[c.i]), b, 12.5f, on ? skin().onAccent : none ? skin().off : skin().text, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
+        }
+        button(g, BShowAll, L"Show all", false, bf.any() || coll != 0 || nearTo >= 0);
+        // the list
+        { wchar_t n[48]; std::swprintf(n, 48, L"%d", (int)found.size()); text(g, n, {440, 91, 26, 22}, 13, skin().soft, StringAlignmentFar, FontStyleBold); }
+        drop(g, BColl, wideText(coll == 0 ? "All collections" : colls[coll].c_str()));
         static const wchar_t* played[] = {L"Played and sequences", L"Played only", L"Sequences only"}; drop(g, BPlayed, played[bf.played]);
-        button(g, BFavs, L"    Favourites", bf.favourites); star(g, btn[BFavs].x + 22, btn[BFavs].y + 14.5f, 7, true, bf.favourites ? skin().onAccent : skin().accent); button(g, BShowAll, L"Show all", false, bf.any() || coll != 0);
-        auto head = [&](const wchar_t* t, float x) { text(g, t, {x, kBrTop - 24, 200, 18}, 12, skin().soft, StringAlignmentNear, FontStyleBold); };
-        head(L"ROLE", 32); head(L"STYLE", 196); head(L"SOUNDS LIKE", 460);
-        static const wchar_t* acts[] = {L"Share this preset", L"Share a category", L"Copy as text", L"Paste text", L"Add from a file", L"Open the folder"}; for (int b = BShareP; b <= BFolder; ++b) button(g, b, acts[b - BShareP]);
-        auto tag = [&](const Box& b, const char* name, bool on, int n) {
-            if (on) { SolidBrush f(skin().accent); g.FillRectangle(&f, b.x, b.y, b.w, b.h); }
-            const Color c = on ? skin().onAccent : n ? skin().text : skin().off;
-            text(g, wideText(name), {b.x + 6, b.y, b.w - 40, b.h}, 13, c, StringAlignmentNear); text(g, std::to_wstring(n), {b.x + b.w - 40, b.y, 34, b.h}, 11, on ? skin().onAccent : skin().soft, StringAlignmentFar);
-        };
-        for (int i = 0; i < kNumCategories; ++i) tag(roleBox(i), kCategories[i], bf.roles >> i & 1, counts[ByRole][i]);
-        for (int i = 0; i < kNumStyles; ++i) tag(styleBox(i), kStyles[i], bf.styles >> i & 1, counts[ByStyle][i]);
-        for (int i = 0; i < kNumLikes; ++i) tag(likeBox(i), kLikes[i], bf.likes >> i & 1, counts[ByLike][i]);
-        { SolidBrush w(skin().well); const Box l = listBox(); g.FillRectangle(&w, l.x, l.y, l.w, l.h); }
-        text(g, std::to_wstring(found.size()) + (found.size() == 1 ? L" preset" : L" presets"), {634, kBrTop - 24, 300, 18}, 12, skin().soft, StringAlignmentNear, FontStyleBold);
+        button(g, BFavs, L"", bf.favourites); star(g, btn[BFavs].x + 15, btn[BFavs].y + 13.5f, 7.5f, true, bf.favourites ? skin().onAccent : skin().accent); button(g, BRecent, L"Recent", bf.recent);
+        { SolidBrush w(skin().well); const Box l = listBox(); if (inDamage(l)) g.FillRectangle(&w, l.x, l.y, l.w, l.h); }
         for (int k = 0; k < kBrRows && top + k < (int)found.size(); ++k) {
-            const Box b = rowBox(k); const Row& r = rows[found[top + k]]; const bool on = top + k == pick;
-            if (on) { SolidBrush f(skin().buttonHot); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().accent, 1.2f); g.DrawRectangle(&o, b.x, b.y, b.w, b.h - 1); }
+            const Box b = rowBox(k); if (!inDamage(b)) continue; const Row& r = rows[found[top + k]]; const bool on = top + k == pick, hot = hover == kRowHover + k;
+            if (on || hot) { SolidBrush f(skin().buttonHot); g.FillRectangle(&f, b.x, b.y, b.w, b.h); } if (on) { Pen o(skin().accent, 1.2f); g.DrawRectangle(&o, b.x, b.y, b.w, b.h - 1); }
             const bool fav = isFav(r); star(g, b.x + 12, b.y + b.h / 2 + .5f, 6.5f, fav, fav ? skin().accent : skin().off);
-            text(g, wideText(r.name.c_str()), {b.x + 26, b.y, 250, b.h}, 13, skin().text, StringAlignmentNear);
-            std::string what = r.tags.role >= 0 ? kCategories[r.tags.role] : ""; if (r.tags.sequence) what += what.empty() ? "Sequence" : " sequence"; if (r.coll >= 2) what += std::string(what.empty() ? "" : " \xC2\xB7 ") + colls[r.coll];
-            text(g, wideText(what.c_str()), {b.x + 270, b.y, b.w - 278, b.h}, 11, skin().soft, StringAlignmentFar);
+            text(g, wideText(r.name.c_str()), {b.x + 26, b.y, 160, b.h}, 13, skin().text, StringAlignmentNear);
+            Tags kind = r.tags; kind.sequence = false; std::string what = kindLine(kind, false); if (r.coll >= 2) what += std::string(what.empty() ? "" : " \xC2\xB7 ") + colls[r.coll];
+            text(g, wideText(what.c_str()), {b.x + 188, b.y, 128, b.h}, 11, skin().soft, StringAlignmentNear);
+            if (r.tags.sequence) patternIcon(g, b.x + 318, b.y + b.h / 2);
+            text(g, wideText(traitLine(r.tags.traits, 2).c_str()), {b.x + 334, b.y, b.w - 338, b.h}, 11, skin().accent, StringAlignmentFar);
         }
         if ((int)found.size() > kBrRows) { const Box l = listBox(); const float h = l.h * kBrRows / found.size(), y = l.y + (l.h - h) * top / std::max(1, (int)found.size() - kBrRows); SolidBrush s(skin().track); g.FillRectangle(&s, l.x + l.w - 6, l.y, 6.f, l.h); SolidBrush t(skin().soft); g.FillRectangle(&t, l.x + l.w - 6, y, 6.f, h); }
-        if (found.empty()) text(g, L"Nothing matches. Click a lit tag to let more through, or Show all.", {634, kBrTop + 40, 454, 40}, 13, skin().soft);
+        if (found.empty()) text(g, L"Nothing matches. Click a lit chip to let more through, or Show all.", {352, kBrTop + 40, 428, 40}, 13, skin().soft);
+        if (nearTo >= 0 && nearTo < (int)rows.size()) text(g, L"Closest to " + wideText(rows[nearTo].name.c_str()) + L" first", {352, kBrTop + kBrRow * kBrRows + 2, 428, 16}, 11, skin().soft, StringAlignmentNear);
+        // the loaded sound
+        { const int r = rowOf(); const Tags t = r >= 0 ? rows[r].tags : tagsNow; const Box nb{812, 114, 282, 24}; text(g, wideText(ins.name), nb, 17, skin().text, StringAlignmentNear, FontStyleBold);
+          text(g, wideText(kindLine(t, true).c_str()), {812, 138, 282, 16}, 12, skin().soft, StringAlignmentNear);
+          const std::string tl = traitLine(t.traits, kNumTraits); text(g, tl.empty() ? L"" : wideText(tl.c_str()), {812, 155, 282, 16}, 12, skin().accent, StringAlignmentNear, FontStyleBold); }
+        text(g, L"INSTRUMENT", {930, 177, 90, 15}, 11.5f, skin().soft, StringAlignmentNear, FontStyleBold); text(g, slotName(), {1004, 177, 90, 15}, 11.5f, skin().text, StringAlignmentFar);
+        button(g, BHear, L"", hearAll); { const Box& b = btn[BHear]; const Color c = hearAll ? skin().onAccent : skin().accent; SolidBrush p(c); PointF v[3] = {PointF(b.x + 16, b.y + 9), PointF(b.x + 16, b.y + 21), PointF(b.x + 26, b.y + 15)}; g.FillPolygon(&p, v, 3);
+          text(g, L"Hear it", {b.x + 30, b.y, b.w - 36, b.h}, 14, hearAll ? skin().onAccent : skin().text, StringAlignmentCenter, hearAll ? FontStyleBold : FontStyleRegular); }
+        button(g, BLikeThis, L"More like this", nearTo >= 0 && nearTo == rowOf());
+        controls2(g);
     }
     int popup(const std::vector<MenuItem>& m, const Box& b) { return win->popup(m, px(b.x), px(b.y + b.h)); }
     void overlay(Graphics& g) { GraphicsPath p; plate(p, ed, 22); SolidBrush f(skin().overlay); g.FillPath(&f, &p); Pen o(skin().edge, 1.6f); g.DrawPath(&o, &p); if (!isTab(editing)) button(g, BClose, L"Done"); controls2(g); }
@@ -929,7 +1014,7 @@ private:
 
     // ---------- history and own presets ----------
     // Every change starts with a snapshot of the whole sound, so one Undo covers knobs, presets, waves, steps and Morph.
-    void snapshot() { if (noUndo) return; past.push_back(ins.save()); if (past.size() > 100) past.erase(past.begin()); future.clear(); lastOnce = -1; }
+    void snapshot() { if (!trying) browsed = false; if (noUndo) return; past.push_back(ins.save()); if (past.size() > 100) past.erase(past.begin()); future.clear(); lastOnce = -1; }
     void travel(std::vector<std::vector<uint8_t>>& from, std::vector<std::vector<uint8_t>>& to) {
         if (from.empty()) return;
         to.push_back(ins.save()); const auto d = from.back(); from.pop_back(); apply(d); lastOnce = -1;
@@ -1003,17 +1088,17 @@ private:
         if (n.empty()) { platform::beep(); return; }
         if (what == NameCategory) { const int b = builtIn(n); askName(NameSound, b >= 0 ? std::string(kCategories[b]) : n); return; }
         std::error_code e; const fs::path dir = folderOf(saveTo); fs::create_directories(dir, e); writePreset((dir / fs::u8path(n + ".tapparsaw")).u8string(), saveTo);
-        if (!ownFile.empty()) say(L"Saved in " + wideText(saveTo.c_str()) + L". Find it in the preset menu");
+        if (!ownFile.empty()) say(L"Saved in " + wideText(saveTo.c_str()) + L". Find it on the Presets page and in the preset menu");
     }
     void writePreset(const std::string& file, const std::string& category) {
         std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str());
         if (!writeFile(file, presetFile(ins.save(), {category, "", "", tagsText(tagsFor(category))}))) { win->message(L"The preset could not be saved there. Try another folder."); return; }
-        ownFile = file; host.stateChanged(); dirty();
+        ownFile = file; host.stateChanged(); if (editing == VBrowse) { buildRows(); refilter(); showPick(); } dirty();
     }
     void openPreset(const std::string& file) {
         std::vector<uint8_t> d; readFile(file, d, kMostFile); PresetMeta m; const size_t n = splitPreset(d.data(), d.size(), m); d.resize(n); snapshot();
         if (!apply(d, true)) { past.pop_back(); win->message(L"That file is not a TapparSAW preset."); return; }
-        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); ownFile = file; tagsNow = parseTags(m.tags); dirty();
+        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); ownFile = file; tagsNow = parseTags(m.tags); remember(fileKey(file)); follow(); dirty();
     }
 
     // ---------- sharing ----------
@@ -1157,7 +1242,7 @@ private:
         if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
     std::wstring hintText() const {
-        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BCPrev, L"Click, then press the button on your controller that should give the previous preset. Program change down does the same without teaching. A second click while it waits takes the button away"}, {BCNext, L"Click, then press the button on your controller that should give the next preset. Program change up does the same without teaching. A second click while it waits takes the button away"}, {BName, L"Browse presets: by role, style and sound, with a search and favourites. The arrow beside it is the quick menu"}, {BQuick, L"Quick menu: every preset by category, your own presets and sharing"}, {BColl, L"All presets, the factory ones, yours, or one of your categories and the ones others shared with you"}, {BPlayed, L"Sounds you play, sequences that play a pattern of their own, or both"}, {BFavs, L"Only your favourites. Click the star in front of a preset to make it one"}, {BShowAll, L"Clear every filter and the search"}, {BShareP, L"Save the sound you hear now as one file to send to anyone"}, {BShareC, L"Save one of your categories as one file"}, {BCopyT, L"Copy the sound as a line of text, for a chat or a forum"}, {BPasteT, L"Play a sound someone sent you as text"}, {BAddF, L"Add presets from a .tapparsaw file to your own"}, {BFolder, L"Open the folder where your presets are kept"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BModeChop, L"Axechops: 900 written bass, chord, lead and arp phrases that play from the key you hold, in time with the song"}, {BChopMidi, L"Save the phrase as a MIDI file, as it plays now: key, scale, swing, speed, and with Flair four passes of it"}, {BChopRoll, L"Put the phrase into this channel's piano roll in FL Studio, as it plays now. Axechops then switches off, so the notes play as written"}, {BChopPlay, L"Play the phrase without holding a key, in the chosen key or A. A key you hold leads while it is down"}, {BChopPause, L"Stop the sound and keep the place: Play goes on from there"}, {BChopStop, L"Stop the phrase and go back to its start"}, {BChopGenre, L"Show one genre's phrases, or all"}, {BChopSub, L"Show one style within the genre"}, {BChopRole, L"Bass, chords, lead or arp"}, {BChopFav, L"Only your favourite phrases. Click the star in front of a phrase to make it one"}, {BChopUp, L"The page before"}, {BChopDown, L"The next page"}, {BChopPrev, L"The phrase before in the list"}, {BChopNext, L"The next phrase in the list"}, {BFlairOn, L"Flair changes each pass a little: fills, variations, hits and pauses, on the bars you choose"}, {BFlairRoll, L"A new seed: Flair makes its changes in new ways. The same seed always plays the same, so a song sounds the same each time"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BMap, L"Use your controller's knobs in this project, or stop using them. Links you made in the host are never changed"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"},
+        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BCPrev, L"Click, then press the button on your controller that should give the previous preset. Program change down does the same without teaching. A second click while it waits takes the button away"}, {BCNext, L"Click, then press the button on your controller that should give the next preset. Program change up does the same without teaching. A second click while it waits takes the button away"}, {BName, L"The sound you hear now. Click for the Presets page, where it is lit in the list"}, {BHome, L"Find, hear and load a sound, and shape it, on one page. The other tabs hold all of its settings"}, {BRecent, L"Only the presets you loaded lately, newest first"}, {BHear, L"Plays a short phrase that suits the sound: a bass line for basses, chords for keys and pads, a line for leads. While it is lit, every preset you pick plays its phrase"}, {BLikeThis, L"The presets closest to this one: its role and kind light up, and the list starts with the sounds that measure most like it"}, {BQuick, L"Quick menu: every preset by category, your own presets and sharing"}, {BColl, L"All presets, the factory ones, yours, or one of your categories and the ones others shared with you"}, {BPlayed, L"Sounds you play, sequences that play a pattern of their own, or both"}, {BFavs, L"Only your favourites. Click the star in front of a preset to make it one"}, {BShowAll, L"Clear every filter and the search"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BModeChop, L"Axechops: 900 written bass, chord, lead and arp phrases that play from the key you hold, in time with the song"}, {BChopMidi, L"Save the phrase as a MIDI file, as it plays now: key, scale, swing, speed, and with Flair four passes of it"}, {BChopRoll, L"Put the phrase into this channel's piano roll in FL Studio, as it plays now. Axechops then switches off, so the notes play as written"}, {BChopPlay, L"Play the phrase without holding a key, in the chosen key or A. A key you hold leads while it is down"}, {BChopPause, L"Stop the sound and keep the place: Play goes on from there"}, {BChopStop, L"Stop the phrase and go back to its start"}, {BChopGenre, L"Show one genre's phrases, or all"}, {BChopSub, L"Show one style within the genre"}, {BChopRole, L"Bass, chords, lead or arp"}, {BChopFav, L"Only your favourite phrases. Click the star in front of a phrase to make it one"}, {BChopUp, L"The page before"}, {BChopDown, L"The next page"}, {BChopPrev, L"The phrase before in the list"}, {BChopNext, L"The next phrase in the list"}, {BFlairOn, L"Flair changes each pass a little: fills, variations, hits and pauses, on the bars you choose"}, {BFlairRoll, L"A new seed: Flair makes its changes in new ways. The same seed always plays the same, so a song sounds the same each time"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BMap, L"Use your controller's knobs in this project, or stop using them. Links you made in the host are never changed"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"},
             {BKeys, L"Shows or hides the keyboard under the window, with the pitch and mod wheels"}, {BOctDown, L"Moves the keyboard down an octave"}, {BOctUp, L"Moves the keyboard up an octave"}, {BTap, L"Click in time with the music, four times or more, to set the tempo"}};
         if (naming == NameTempo) return L"Type the tempo in beats per minute, 20 to 300, and press Enter. Esc cancels. A MIDI clock from your keyboard or another program sets it too";
         if (naming) return naming == NameCategory ? L"Type a name for the new category and press Enter. Esc cancels" : L"Type a name for your preset and press Enter. It goes into " + wideText(saveTo.c_str()) + L". Esc cancels";
@@ -1165,6 +1250,7 @@ private:
         const int h = drag >= 0 ? drag : hover;
         if (eqDrag) { char f[32], v[32] = ""; const EqPoint& q = kEqPoints[eqPick]; formatValue(q.freq, shown[q.freq], f, sizeof f); if (q.gain >= 0) formatValue(q.gain, shown[q.gain], v, sizeof v); return std::wstring(q.name) + L": " + wideText(f) + (q.gain >= 0 ? L", " + wideText(v) : L""); }
         if (grab >= 0 && byPanel) return L"Drop it on another effect to give it that place in the signal path. The tiles along the top show the order";
+        if (h >= kChipHover) return homeHint(h);
         if (h >= 4000) return chopHint(h - 4000);
         if (h >= 3000) return stripHint(h);
         if (h >= 2100) return L"Drag this effect onto another one to change the order. Sound runs through the effects as the tiles along the top show";
@@ -1424,26 +1510,26 @@ private:
         wchar_t t[8]; swprintf(t, 8, L"%d", (int)std::lround(v * 100)); text(g, t, {x - 16, cy - 18, 32, 24}, 13, Color(255, 12, 24, 64), StringAlignmentCenter, FontStyleBold);
     }
 
-    void close() { stopRecording(false); ins.synth.compressor().solo = -1; controls::state().teach = -1; if (win) win->searchEnd(); editing = tab; relayout(); if (win && editing == VSeq && chopPage) chopSearch(); }
-    void go(int view) { close(); tab = editing = view; relayout(); if (editing == VSeq && chopPage) chopSearch(); else if (win) win->searchEnd(); } // to another tab
+    void close() { stopRecording(false); ins.synth.compressor().solo = -1; controls::state().teach = -1; if (win) win->searchEnd(); editing = tab; relayout(); if (win && editing == VSeq && chopPage) chopSearch(); else if (editing == VBrowse) homeSearch(); }
+    void go(int view) { // to another tab
+        if (tab == VBrowse && view != VBrowse) { browsed = false; hearStop(); } close(); tab = editing = view; relayout();
+        if (editing == VSeq && chopPage) chopSearch(); else if (editing == VBrowse) homeOpen(); else if (win) win->searchEnd();
+    }
     void press(int b) {
         switch (b) {
             case BPrev: if (!stepFound(-1)) stepMenu(-1); break;
             case BNext: if (!stepFound(1)) stepMenu(1); break;
-            case BName: if (editing == VBrowse) closeBrowser(true); else openBrowser(); break;
+            case BName: case BHome: if (editing == VBrowse) { pick = rowNow(); showPick(); dirty(); } else go(VBrowse); break;
+            case BRecent: bf.recent = !bf.recent; nearTo = -1; refilter(); top = 0; showPick(); break;
+            case BHear: hearAll = !hearAll; if (hearAll) hear(); else hearStop(); break;
+            case BLikeThis: { const int r = rowOf(); if (r < 0) { say(L"Save the sound as a preset first: More like this starts from a preset"); break; } const Tags& t = rows[r].tags; const std::string q = bf.query; bf = BrowseFilter(); coll = 0;
+                              if (!q.empty()) homeSearch(); if (t.role >= 0) bf.roles = 1u << t.role; if (t.like >= 0) bf.likes = 1u << t.like; nearTo = r; refilter(); top = 0; showPick(); break; } // its role and kind light up, the closest come first
             case BQuick: presetMenu(); break;
             case BColl: { std::vector<MenuItem> m{{1, L"All collections", coll == 0}, MenuItem::line(), {2, L"Factory", coll == 1}, {3, wideText(kMine), coll == 2}}; if (colls.size() > 3) m.push_back(MenuItem::line()); for (size_t i = 3; i < colls.size(); ++i) m.push_back({(int)i + 1, wideText(colls[i].c_str()), coll == (int)i});
                           const int r = popup(m, btn[BColl]); if (r > 0) { coll = r - 1; refilter(); top = 0; showPick(); } break; }
             case BPlayed: { const int r = menuAt(btn[BPlayed], {L"Played and sequences", L"Played only", L"Sequences only"}, bf.played); if (r >= 0) { bf.played = r; refilter(); top = 0; showPick(); } break; }
             case BFavs: bf.favourites = !bf.favourites; refilter(); top = 0; showPick(); break;
-            case BShowAll: { const std::string q = bf.query; bf = BrowseFilter(); bf.query = q; coll = 0; if (!q.empty()) { bf.query.clear(); win->searchStart(L"", px(292), px(100), px(200), px(28)); } refilter(); showPick(); break; }
-            case BShareP: sharePreset(); break;
-            case BShareC: { const auto shelves = library(); std::vector<MenuItem> m; for (size_t k = 0; k < shelves.size(); ++k) if (!shelves[k].files.empty()) m.push_back({(int)k + 1, wideText(shelves[k].category.c_str())});
-                            if (m.empty()) { say(L"Save a preset of your own first: a category to share holds your own presets"); break; } const int r = popup(m, btn[BShareC]); if (r > 0) shareCategory(shelves[r - 1]); break; }
-            case BCopyT: copyText(); break;
-            case BPasteT: pasteText(); buildRows(); refilter(); break;
-            case BAddF: { const std::string f = win->askOpen({"tapparsaw"}); if (!f.empty()) { addFrom(f); buildRows(); refilter(); showPick(); } break; }
-            case BFolder: platform::reveal(presetFolder()); break;
+            case BShowAll: { const bool typed = !bf.query.empty(); bf = BrowseFilter(); coll = 0; nearTo = -1; if (typed) homeSearch(); refilter(); top = 0; showPick(); break; }
             case BSave: savePreset(); break;
             case BUndoAll: travel(past, future); break;
             case BRedo: travel(future, past); break;
@@ -1659,6 +1745,12 @@ private:
         const bool synced = (c.p == LRate && shown[LSync] > 0) || (c.p == L2Rate && shown[L2Sync] > 0) || (c.p == L3Rate && shown[L3Sync] > 0); const std::wstring label = synced ? L"Synced" : hot && c.t != Select ? wideText(t) : c.label ? c.label : wideText(kParams[c.p].label); const Color lc = hot ? skin().text : skin().soft;
         const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == O3Semi || c.p == O3Fine || c.p == PEnv || c.p == MShift || c.p == ELoG || c.p == E1G || c.p == E2G || c.p == EHiG;
         if (c.t == Split) return; if (c.t == Fader) { fader(g, c, hot); return; }
+        if (c.t == Mini) { // name, a bar, the value; an effect at zero says Off
+            const Box r = miniBar(c); const float cy = b.y + b.h / 2; text(g, c.label ? c.label : wideText(kParams[c.p].label), {b.x, b.y, 76, b.h}, 13, hot ? skin().text : skin().soft, StringAlignmentNear);
+            SolidBrush tr(skin().track), on(skin().accent); g.FillRectangle(&tr, r.x, cy - 3, r.w, 6.f); if (v > 0) g.FillRectangle(&on, r.x, cy - 3, r.w * v, 6.f);
+            if (hot || v > 0) { LinearGradientBrush cap(PointF(0, cy - 7), PointF(0, cy + 7), hot ? skin().rimHot : skin().rimA, skin().rimB); g.FillRectangle(&cap, r.x + r.w * v - 3, cy - 7, 6.f, 14.f); }
+            text(g, v > 0 ? wideText(t) : std::wstring(L"Off"), {b.x + b.w - 42, b.y, 42, b.h}, 12, v > 0 ? skin().text : skin().off, StringAlignmentFar); return;
+        }
         if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x - 7, b.y + b.h - 20, b.w + 14, 18}, c.p == BassMono ? 12.f : 13.f, lc); }
         else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 58, 48, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, 15, lc); }
         else if (c.t == Knob) { const float r = b.h > 90 ? 28.f : b.w < 60 ? 18.f : b.w >= 73 && b.h >= 70 ? 22.f : 20.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 22 - r, r, v, bip, hot); { const bool tight = b.w < 50 && label.size() > 7; text(g, label, {b.x - (tight ? 8 : 4), b.y + b.h - 20, b.w + (tight ? 16 : 8), 18}, tight ? 11.5f : b.w < 50 ? 12.f : 13.f, lc); } }
@@ -1679,6 +1771,10 @@ private:
         const Box& b = btn[i]; const bool hot = hover == 1000 + i && enabled; if (!inDamage(b)) return;
         SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(on ? skin().accent : skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
         text(g, t, b, 14, on ? skin().onAccent : enabled ? skin().text : skin().off, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
+    }
+    void turnArrow(Graphics& g, int b, bool back, bool enabled) { // Undo and Redo (1.11): an arch with its head where the step goes
+        button(g, b, L"", false, enabled); const Box& q = btn[b]; if (!inDamage(q)) return; const float cx = q.x + q.w / 2, cy = q.y + q.h / 2 + 3, r = 7; const Color c = enabled ? skin().text : skin().off;
+        Pen p(c, 1.8f); g.DrawArc(&p, cx - r, cy - r, 2 * r, 2 * r, 180.f, 180.f); const float hx = back ? cx - r : cx + r; SolidBrush h(c); PointF v[3] = {PointF(hx - 4.5f, cy - 1), PointF(hx + 4.5f, cy - 1), PointF(hx, cy + 5)}; g.FillPolygon(&h, v, 3);
     }
     void editor(Graphics& g) {
         GraphicsPath p; plate(p, ed, 22); SolidBrush f(skin().overlay); g.FillPath(&f, &p); Pen o(skin().edge, 1.6f); g.DrawPath(&o, &p);
@@ -1729,8 +1825,9 @@ private:
             button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wideText(ins.name); if (n) t = wideText(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, L""); text(g, t, btn[BName], std::clamp(164 / (.5f * t.size()), 11.f, 14.f), skin().text);
                 button(g, BQuick, L""); const Box& q = btn[BQuick]; PointF v[3] = {PointF(q.x + q.w / 2 - 5, q.y + q.h / 2 - 3), PointF(q.x + q.w / 2 + 5, q.y + q.h / 2 - 3), PointF(q.x + q.w / 2, q.y + q.h / 2 + 3)}; SolidBrush o(skin().accent); g.FillPolygon(&o, v, 3); }
             { const wchar_t* n[] = {L"Synth", cs.on ? L"Axechops" : L"Sequencer", L"Morph", L"FX"}; bool fx = false; for (int f = 0; f < kNumFx; ++f) fx |= fxLit(f); const bool on[] = {false, shown[SeqOn] > .5f || cs.on, shown[MMode] > .25f, fx}; // while Axechops is on, its tab says so from every tab
+              button(g, BHome, L"Presets", tab == VBrowse);
               for (int i = 0; i < 4; ++i) { button(g, BSynth + i, n[i], tab == VSynth + i); if (on[i]) { const Box& b = btn[BSynth + i]; SolidBrush l(tab == VSynth + i ? skin().onAccent : skin().accent); PointF v[3] = {PointF(b.x + 4, b.y + 4), PointF(b.x + 12, b.y + 4), PointF(b.x + 10, b.y + 13)}; g.FillPolygon(&l, v, 3); } } } // a tooth on the tab: something in there is at work
-            button(g, BSave, L"Save"); button(g, BUndoAll, L"Undo", false, !past.empty()); button(g, BRedo, L"Redo", false, !future.empty()); button(g, BSettings, L"Settings"); stripDraw(g);
+            button(g, BSave, L"Save"); turnArrow(g, BUndoAll, true, !past.empty()); turnArrow(g, BRedo, false, !future.empty()); button(g, BSettings, L"Settings"); stripDraw(g);
             { button(g, BKeys, L""); const Box& k = btn[BKeys]; text(g, L"Keyboard", {k.x + 6, k.y, k.w - 22, k.h}, 13, skin().text); const float cx = k.x + k.w - 14, cy = k.y + k.h / 2; PointF v[3] = {PointF(cx - 5, cy + (kbShown ? 3 : -3)), PointF(cx + 5, cy + (kbShown ? 3 : -3)), PointF(cx, cy + (kbShown ? -3 : 3))}; SolidBrush o(skin().accent); if (inDamage(k)) g.FillPolygon(&o, v, 3); } // points the way the keyboard goes
             if (kbShown) keyboard(g);
             for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, orange once it works
@@ -1754,9 +1851,9 @@ private:
 #endif
     std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[kOscs] = {};
     const Box ed{14, 88, 1092, 412}, plot{32, 140, 1056, 306}, grid{72, 166, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 140, 1012, 154};
-    int tab = VSynth, kind = KSynth, nature = 0, busy = -1; bool heldNotes = true; uint32_t made2 = 0; std::unique_ptr<Making> making;
+    int tab = VBrowse, kind = KSynth, nature = 0, busy = -1; bool heldNotes = true; uint32_t made2 = 0; std::unique_ptr<Making> making;
     Box eq{}, fxTile[kNumFx] = {}; int eqPick = 2; bool eqDrag = false, overEq = false; float eqOff[2] = {}, grabX = 0, lastMix[kNumFx] = {}; static constexpr int kSpecBars = 75; float spectrum[kSpecBars] = {}; uint32_t scopeSeen = 0, scopeTime = 0; bool quiet = true;
-    float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = VSynth; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
+    float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = VBrowse; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
     std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; uint32_t lastTime = 0;
     Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false; int naming = NotNaming; std::string saveTo, ownFile; std::wstring toast; uint32_t toastUntil = 0;
     const Skin* look = &skin();

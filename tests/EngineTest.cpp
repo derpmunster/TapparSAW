@@ -460,5 +460,15 @@ int main(int argc, char** argv) {
       for (int kind = 0; kind < kNumKinds; ++kind) { auto i = std::make_unique<Instrument>(); breed(*i, kind, false, CAny, 11 + kind); judge(*i, kind); vary(*i, kind, 5); judge(*i, kind); polish(*i, kind); judge(*i, kind); }
       for (int role = 0; role < kNumRoles; ++role) { auto i = std::make_unique<Instrument>(); i->synth.imprint.set(builtInImprint(role * 5)); turnInto(*i, role); judge(*i, kRoleKind[role]); }
       printf("      sound maker: furthest from its loudness %.1f dB\n", worst); check(ok && worst < 6, "the sound maker's sounds are finite and levelled"); }
+    { // the Presets page (1.11): a phrase to hear a preset by, played in time with no key and stopped by any key; measured character words
+      auto i = std::make_unique<Instrument>(); Synth& s = i->synth; s.setSampleRate(48000); s.setTempo(120); i->loadPreset(find("Night Drive")); s.setMulticore(false);
+      auto run = [&](int n) { Buf L(256), R(256); double e = 0; for (int k = 0; k < n; k += 256) { s.render(L.data(), R.data(), 256); for (float x : L) e += (double)x * x; } return e; };
+      const double before = run(24000); s.hear({{0, .5, 60, .8f}, {1, .5, 64, .8f}, {2, .5, 67, .8f}}); const double during = run(72000), after = run(48000); // three half-beat notes at 120 BPM: 1.25 s
+      s.hear({{0, 8, 48, .8f}}); run(4800); const bool on = s.hearing(); const int v = s.noteOn(Rig::note(60)); run(256); const bool stopped = !s.hearing(); s.noteOff(v); run(48000); const double quiet = run(9600);
+      printf("      a phrase: %.3g before, %.3g while it plays, %.3g after\n", before, during, after);
+      check(before < 1e-9 && during > 1 && after < during * .01 && on && stopped && quiet < during * 1e-3, "a phrase plays with no key, ends by itself, and a key stops it");
+      int measured = 0; for (int p = 1; p < kNumPresets; ++p) measured += builtInCharacter(p) != nullptr; printf("      %d of %d presets measured\n", measured, kNumPresets - 1);
+      Tags t; t.role = 3; t.traits = 1u << TWide | 1u << TSoft; const Tags back = parseTags(tagsText(t)); BrowseFilter f; f.traits = 1u << TWide;
+      check(measured == kNumPresets - 1 && back.traits == t.traits && browseMatch("x", back, false, f) && (f.traits |= 1u << TDark, !browseMatch("x", back, false, f)), "every preset has its measured character, and the words add up as filters"); }
     printf("%d failed\n", bad); return bad;
 }

@@ -56,13 +56,14 @@ public:
         font = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(box, WM_SETFONT, (WPARAM)font, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
     }
     std::wstring typeEnd() override { if (!box) return L""; HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); DestroyWindow(w); DeleteObject(font); return t; }
-    void searchStart(const std::wstring& text, int x, int y, int w, int h) override {
+    void searchStart(const std::wstring& text, int x, int y, int w, int h, const std::wstring& cue, bool focus) override {
         searchEnd(); search = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_LEFT | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
         SetPropW(search, L"old", (HANDLE)SetWindowLongPtrW(search, GWLP_WNDPROC, (LONG_PTR)searchProc));
-        searchFont = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(search, WM_SETFONT, (WPARAM)searchFont, 0); SendMessageW(search, EM_SETSEL, 0, -1); SetFocus(search);
+        searchFont = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(search, WM_SETFONT, (WPARAM)searchFont, 0); SendMessageW(search, EM_SETSEL, 0, -1);
+        if (!cue.empty()) SendMessageW(search, 0x1501 /* EM_SETCUEBANNER */, TRUE, (LPARAM)cue.c_str()); if (focus) SetFocus(search);
     }
     std::wstring searchText() const override { if (!search) return L""; wchar_t t[80]; GetWindowTextW(search, t, 80); return t; }
-    void searchFocus() override { if (search && GetFocus() != search) SetFocus(search); }
+    void searchBlur() override { if (search && GetFocus() == search) { HWND p = GetParent(hwnd); SetFocus(p ? p : hwnd); } } // the host's window, or in the app the window that hands the keys to this one
     void searchEnd() override { if (!search) return; DestroyWindow(search); search = nullptr; DeleteObject(searchFont); searchFont = nullptr; }
     std::string askOpen(const std::vector<std::string>& ext) override {
         std::wstring pat, filter; for (auto& e : ext) pat += (pat.empty() ? L"*." : L";*.") + w16(e);
@@ -103,6 +104,7 @@ private:
             case WM_TIMER: ev.onTimer(); return 0;
             case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
             case WM_APP + 1: if ((HWND)lp == search) ev.onSearchKey((int)wp); return 0;
+            case WM_KEYDOWN: { const int k = wp == VK_UP ? PanelEvents::Up : wp == VK_DOWN ? PanelEvents::Down : wp == VK_PRIOR ? PanelEvents::PageUp : wp == VK_NEXT ? PanelEvents::PageDown : wp == VK_RETURN ? PanelEvents::Enter : wp == VK_ESCAPE ? PanelEvents::Escape : 0; if (k) { ev.onSearchKey(k); return 0; } break; } // the arrows go through the Presets list (1.11)
             case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: ev.onDown(x, y, shift, ctrl, m == WM_LBUTTONDBLCLK); return 0;
             case WM_MOUSEMOVE: if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; } ev.onMove(x, y, shift); return 0;
             case WM_LBUTTONUP: case WM_CAPTURECHANGED: ev.onUp(); return 0;

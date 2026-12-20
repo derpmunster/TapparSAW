@@ -45,9 +45,10 @@ struct PanelWindow {
     virtual void typeStart(const std::wstring& text, int x, int y, int w, int h) = 0;
     virtual std::wstring typeEnd() = 0;                                // closes the box
     // A search box that stays while the window is used around it. Its text is read whenever wanted; the keys for moving go to onSearchKey.
-    virtual void searchStart(const std::wstring& text, int x, int y, int w, int h) = 0;
+    // cue: shown while it is empty. focus: typing goes there at once (the Presets page leaves the keys to playing, 1.11).
+    virtual void searchStart(const std::wstring& text, int x, int y, int w, int h, const std::wstring& cue = L"", bool focus = true) = 0;
     virtual std::wstring searchText() const = 0;
-    virtual void searchFocus() = 0;
+    virtual void searchBlur() = 0; // the keys leave the box, back to the window around it
     virtual void searchEnd() = 0;
     virtual std::string askOpen(const std::vector<std::string>& extensions) = 0; // "" when cancelled
     virtual std::string askSave(const std::string& folder, const std::string& name, const std::string& extension) = 0;

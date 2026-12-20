@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
     }
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
     HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1120, 672, 0, 0, 0, 0);
-    plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); shot(e, dir, "main");
+    plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); shot(e, dir, "main"); check(GetWindow(e, GW_CHILD) != nullptr, "on the Presets page, with its search box");
     RECT r0; GetClientRect(e, &r0); const float sc = r0.right / 1120.f; auto S = [sc](float v) { return (int)std::lround(v * sc); }; // these checks also run with the window made larger
     auto dragS = [&](std::vector<POINT> p) { for (auto& q : p) q = {S((float)q.x), S((float)q.y)}; dragTo(e, p); };
     { // how long the window takes to answer: printed, to compare builds (Wine's GDI+ is not Windows', so only the change counts)
@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
         dragS({{96, 400}, {96, 380}, {96, 350}}); dragS({{719, 380}, {719, 420}}); dragS({{387, 575}, {387, 560}}); for (int x : {200, 500, 900}) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(S(x), S(600))); UpdateWindow(e); }
         on(1, 6000); for (int i = 0; i < 10; ++i) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); } plug->Voice_Release(handles[1]); for (int i = 0; i < 300; ++i) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); }
         SetCursorPos(1390, 890); pump(30); SendMessageA(e, WM_MOUSELEAVE, 0, 0); pump(60); UpdateWindow(e); const auto part = grab(e); if (dir) shot(e, dir, "part"); // Undo below remembers only for its own window, so its button is left out
-        plug->Dispatcher(FPD_ShowEditor, 0, 0); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); e = plug->EditorHandle; pump(60); UpdateWindow(e); const auto whole = grab(e);
+        plug->Dispatcher(FPD_ShowEditor, 0, 0); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); e = plug->EditorHandle; click(e, S(757), S(36)); pump(60); UpdateWindow(e); const auto whole = grab(e); // it opens on Presets: to the Synth page
         RECT cr; GetClientRect(e, &cr); const size_t cw = (size_t)cr.right; size_t diff = 0; int x0 = 9999, y0 = 9999, x1 = -1, y1 = -1; for (size_t i = 0; i < std::min(part.size(), whole.size()); ++i) if ((part[i] & 0xFFFFFF) != (whole[i] & 0xFFFFFF) && !((i % cw) * 1120 >= 600 * cw && (i % cw) * 1120 < 660 * cw && (i / cw) * 1120 < 56 * cw)) { ++diff; const int x = (int)(i % cw), y = (int)(i / cw); x0 = std::min(x0, x); y0 = std::min(y0, y); x1 = std::max(x1, x); y1 = std::max(y1, y); }
         if (diff) printf("      differences between %d,%d and %d,%d\n", x0, y0, x1, y1);
         if (dir) shot(e, dir, "whole"); printf("      %zu pixels differ\n", diff); check(part.size() == whole.size() && diff == 0, "drawing only what changed leaves the same picture as drawing everything");
@@ -199,7 +199,7 @@ int main(int argc, char** argv) {
         dragTo(e, {{1080, 156}, {900, 156}, {620, 156}, {at(7), 156}}); check(steps() == 7 && changes > c0, "dragging the marker shortens the pattern and tells FL"); shot(e, dir, "short");
         click(e, at(4), 156); check(steps() == 4, "clicking a step number ends the pattern there");
         POINT m{at(9), 156}; ClientToScreen(e, &m); SendMessageA(e, WM_MOUSEWHEEL, MAKEWPARAM(0, 120), MAKELPARAM(m.x, m.y)); check(steps() == 5, "one notch of the wheel is one step");
-        click(e, 629, 36); const int u1 = steps(); click(e, 629, 36); const int u2 = steps(); click(e, 629, 36); const int u3 = steps(); check(u1 == 4 && u2 == 7 && u3 == 16, "undo takes length changes back one by one"); click(e, 681, 36);
+        click(e, 629, 36); const int u1 = steps(); click(e, 629, 36); const int u2 = steps(); click(e, 629, 36); const int u3 = steps(); check(u1 == 4 && u2 == 7 && u3 == 16, "undo takes length changes back one by one"); click(e, 653, 36);
         dragTo(e, {{at(7), 156}, {-60, 156}}); const int lo = steps(); if (dir) shot(e, dir, "one"); dragTo(e, {{at(1), 156}, {3000, 400}}); check(lo == 1 && steps() == 16, "the length stays between 1 and 16 steps");
         SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON | MK_CONTROL, MAKELPARAM(at(3), 156)); if (HWND box = GetWindow(e, GW_CHILD)) { SetWindowTextA(box, "12"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); } char v[64]; plug->GetName(FPN_ParamValue, ln, getp(ln), v); check(!strcmp(v, "12 steps"), "a typed length is used");
         menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(at(5), 156)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(at(5), 156)); check(menuParam == ln && menuItem == 2, "the length can be automated from the marker");
@@ -250,16 +250,22 @@ int main(int argc, char** argv) {
         float prev = 0, worst = 0; on(2, 4500); render(40); size_t o = out.size(); render(200, [](int i) { plug->ProcessParam(param("Filter Cutoff"), 10000 + (i & 1 ? 45000 : 0), REC_UpdateValue | REC_FromMIDI); }); for (size_t i = o; i < out.size(); ++i) { worst = std::max(worst, std::fabs(out[i] - prev)); prev = out[i]; } plug->Voice_Release(handles[2]); printf("      largest step under violent cutoff automation: %.2f\n", worst); check(worst < .8f, "fast automation does not crackle");
         char nm[256]; bool named = true; for (int i = 0; i < plug->Info->NumParams; ++i) { plug->GetName(FPN_Param, i, 0, nm); named &= nm[0] != 0; plug->GetName(FPN_ParamValue, i, 30000, nm); named &= nm[0] != 0; } check(named, "every parameter has a name and readable values in FL's event editor");
     }
-    { // the preset browser: search, try a sound, Esc puts the old one back; arrows and Enter keep one
+    { // the Presets page (1.11: the window opens on it): search, try a sound, Esc puts the old one back; arrows and Enter keep one
         auto all = [] { std::vector<int> v; for (int i = 0; i < plug->Info->NumParams; ++i) v.push_back(getp(i)); return v; }; const auto was = all();
-        click(e, 414, 36); pump(40); HWND find = GetWindow(e, GW_CHILD); char cls[16] = ""; if (find) GetClassNameA(find, cls, 16); check(find && !_stricmp(cls, "EDIT"), "clicking the preset name opens the browser with a search box");
-        shot(e, dir, "browser"); SetWindowTextA(find, "bass zither"); pump(40); shot(e, dir, "browser2"); click(e, 700, 176); pump(30); const auto tried = all(); check(tried != was, "a click on a preset in the list plays it");
-        PostMessageA(find, WM_KEYDOWN, VK_ESCAPE, 0); pump(40); check(all() == was && !GetWindow(e, GW_CHILD), "Esc closes the browser and brings back the sound from before");
-        click(e, 414, 36); pump(40); find = GetWindow(e, GW_CHILD); SetWindowTextA(find, ""); pump(20); click(e, 107, 242); pump(20); click(e, 380, 262); pump(30); shot(e, dir, "browser3"); // Pad, Ambient
+        click(e, 414, 36); pump(40); HWND find = GetWindow(e, GW_CHILD); char cls[16] = ""; if (find) GetClassNameA(find, cls, 16); check(find && !_stricmp(cls, "EDIT") && GetFocus() != find, "clicking the preset name shows the Presets page, its search box without the keys");
+        shot(e, dir, "browser"); SetWindowTextA(find, "bass zither"); pump(40); shot(e, dir, "browser2"); click(e, 420, 163); pump(30); const auto tried = all(); check(tried != was, "a click on a preset in the list plays it");
+        PostMessageA(find, WM_KEYDOWN, VK_ESCAPE, 0); pump(40); check(all() == was && GetWindow(e, GW_CHILD), "Esc brings back the sound from before, and the page stays");
+        SetWindowTextA(find, ""); pump(20); click(e, 204, 143); pump(20); click(e, 222, 377); pump(30); shot(e, dir, "browser3"); // Pad, Ambient
         PostMessageA(find, WM_KEYDOWN, VK_DOWN, 0); pump(30); const auto first = all(); PostMessageA(find, WM_KEYDOWN, VK_DOWN, 0); pump(30); check(first != was && all() != first, "the arrow keys step through the list");
-        PostMessageA(find, WM_KEYDOWN, VK_RETURN, 0); pump(40); const auto kept = all(); check(!GetWindow(e, GW_CHILD) && kept != was, "Enter keeps the sound and closes the browser");
+        PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); pump(30); const auto third = all(); PostMessageA(e, WM_KEYDOWN, VK_UP, 0); pump(30); check(third != first && all() != third, "and so do they on the window itself");
+        PostMessageA(find, WM_KEYDOWN, VK_RETURN, 0); pump(40); const auto kept = all(); click(e, 629, 36); pump(20); check(kept != was && all() == was, "Enter keeps the sound, and one Undo takes back the whole run of trying");
+        click(e, 653, 36); pump(20); check(all() == kept, "Redo brings it back");
         click(e, 527, 36); pump(20); const auto next = all(); click(e, 302, 36); pump(20); check(next != kept && all() == kept, "the arrows beside the name step through the filtered list");
-        click(e, 414, 36); pump(40); click(e, 872, 114); pump(20); click(e, 1038, 114); pump(20); check(!GetWindow(e, GW_CHILD), "Show all clears the filters; Done closes the browser");
+        { auto loud = [&](int n) { render(60); const size_t a = out.size(); render(n); double q = 0; for (size_t i = a; i < out.size(); ++i) q += out[i] * out[i]; return q; };
+          for (int k = 0; k < 40 && loud(100) > .001; ++k) {} /* the last sound's tail dies away first */ const double still = loud(100); click(e, 880, 459); pump(30); const double heard = loud(200); click(e, 880, 459); pump(30); render(300); const double after = loud(100); shot(e, dir, "hear");
+          printf("      Hear it: %.2f before, %.2f while it plays, %.2f after\n", still, heard, after); check(still < .01 && heard > 1 && after < heard * .02, "Hear it plays a phrase with no key, and stops when switched off"); }
+        click(e, 1024, 459); pump(30); shot(e, dir, "liked"); check(all() == kept, "More like this keeps the sound"); click(e, 420, 163); pump(30); check(all() == kept, "and lists it first");
+        click(e, 264, 102); pump(20); click(e, 757, 36); pump(20); check(!GetWindow(e, GW_CHILD), "Show all clears the filters; another tab hides the search");
     }
     { // Settings > Map controller knobs: off, then on again, which shows the controller page
         auto cc = [](int n, int v) { int m = 0xB0 | n << 8 | v << 16; plug->MIDIIn(m); plug->Idle_Public(); }; auto settings4 = [&] { for (int k = 0; k < 4; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1071, 36); pump(30); };
@@ -296,7 +302,7 @@ int main(int argc, char** argv) {
         click(e, 1043, 290); dragTo(e, {{917, 450}, {917, 415}}); check(getp(param("LFO 2 Amount A")) > 36000, "LFO 2 has its own page"); setp("LFO 2 Target A", 4 / 24.f); pump(60); shot(e, dir, "lfo2"); click(e, 1078, 290); dragTo(e, {{1038, 450}, {1038, 485}}); check(getp(param("LFO 3 Amount B")) < 28000, "and so has LFO 3"); click(e, 1008, 290); setp("LFO 2 Target A", 0); setp("LFO 2 Amount A", .5f); setp("LFO 3 Amount B", .5f);
     }
     { // undo, redo, typed values, preset files
-        const int c0 = getp(cut); dragTo(e, {{96, 400}, {96, 390}, {96, 430}}); const int c1 = getp(cut); click(e, 629, 36); const int c2 = getp(cut); click(e, 681, 36); check(c1 != c0 && std::abs(c2 - c0) < 2 && std::abs(getp(cut) - c1) < 2, "undo and redo a knob");
+        const int c0 = getp(cut); dragTo(e, {{96, 400}, {96, 390}, {96, 430}}); const int c1 = getp(cut); click(e, 629, 36); const int c2 = getp(cut); click(e, 653, 36); check(c1 != c0 && std::abs(c2 - c0) < 2 && std::abs(getp(cut) - c1) < 2, "undo and redo a knob");
         char was[65], now[65]; const int dt = param("Osc 1 Detune"), d0 = getp(dt); click(e, 526, 36); click(e, 629, 36); check(std::abs(getp(dt) - d0) < 2, "one undo brings back the sound before a preset change"); (void)was; (void)now;
         SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON | MK_CONTROL, MAKELPARAM(96, 400)); HWND box = GetWindow(e, GW_CHILD); check(box != nullptr, "Ctrl+click opens a value box"); if (box) { SetWindowTextA(box, "1.5 kHz"); shot(e, dir, "typing"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); char v[64]; plug->GetName(FPN_ParamValue, cut, getp(cut), v); check(!strcmp(v, "1.50 kHz") && !GetWindow(e, GW_CHILD), "a typed value is used"); }
         IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); HGLOBAL hg; GetHGlobalFromStream(t, &hg); const char* raw = (const char*)GlobalLock(hg); int n; memcpy(&n, raw, 4); const wchar_t* file = L"C:\\\u00c4\u00e4ni testi.tapparsaw"; HANDLE f = CreateFileW(file, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD w2; WriteFile(f, raw + 4, n, &w2, nullptr); CloseHandle(f); GlobalUnlock(hg); t->Release();

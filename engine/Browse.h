@@ -6,16 +6,32 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include "PresetCharacter.h"
 #include "PresetTags.h"
 #include "Presets.h"
 
 namespace engine {
+
+// Character words (since 1.11), from measuring the sound (dev/bench/character.cpp), never from guessing.
+inline const char* const kTraits[] = {"Dark", "Bright", "Wide", "Moving", "Dirty", "Punchy", "Soft"};
+constexpr int kNumTraits = (int)(sizeof kTraits / sizeof kTraits[0]);
+enum Trait { TDark, TBright, TWide, TMoving, TDirty, TPunchy, TSoft };
+// The words a measurement earns (tools/character_111.py has the marks). Brightness is ranked within the preset's role, so a bright
+// bass is bright for a bass: the darkest and brightest fifth of each. Width, movement, dirt and punch use fixed marks.
+inline uint32_t traitsOf(const Character& c) {
+    uint32_t t = 0;
+    if (c.bright <= 20) t |= 1u << TDark; if (c.bright >= 80) t |= 1u << TBright;
+    if (c.wide >= 60) t |= 1u << TWide; if (c.motion >= 60) t |= 1u << TMoving; if (c.dirt >= 70) t |= 1u << TDirty;
+    if (c.punch >= 75) t |= 1u << TPunchy; if (c.punch <= 20) t |= 1u << TSoft;
+    return t;
+}
 
 struct Tags {
     int role = -1;          // a category, -1 when not known
     uint32_t styles = 0;    // bits of kStyles
     int like = -1;          // one of kLikes, -1 when not known
     bool sequence = false;  // plays a pattern of its own
+    uint32_t traits = 0;    // bits of kTraits (since 1.11)
 };
 
 namespace browse {
@@ -36,6 +52,7 @@ inline Tags parseTags(const std::string& text) {
         for (int i = 0; i < kNumCategories; ++i) if (browse::same(w, kCategories[i])) t.role = i;
         for (int i = 0; i < kNumStyles; ++i) if (browse::same(w, kStyles[i])) t.styles |= 1u << i;
         for (int i = 0; i < kNumLikes; ++i) if (browse::same(w, kLikes[i])) t.like = i;
+        for (int i = 0; i < kNumTraits; ++i) if (browse::same(w, kTraits[i])) t.traits |= 1u << i;
     }
     return t;
 }
@@ -45,16 +62,27 @@ inline std::string tagsText(const Tags& t) {
     for (int i = 0; i < kNumStyles; ++i) if (t.styles >> i & 1) add(kStyles[i]);
     if (t.like >= 0 && t.like < kNumLikes) add(kLikes[t.like]);
     if (t.sequence) add("Sequence");
+    for (int i = 0; i < kNumTraits; ++i) if (t.traits >> i & 1) add(kTraits[i]);
     return s;
 }
 
-// The tags of a built-in preset: role and pattern from the preset, styles and likeness from PresetTags.h.
+// The measured character of a built-in preset, or nullptr.
+inline const Character* builtInCharacter(int preset) {
+    static const std::vector<const Character*> all = [] {
+        std::vector<const Character*> v(kNumPresets, nullptr);
+        for (int i = 0; i < kNumPresets; ++i) for (const auto& c : kCharacter) if (!std::strcmp(c.name, kPresets[i].name)) { v[i] = &c; break; }
+        return v;
+    }();
+    return preset >= 0 && preset < kNumPresets ? all[preset] : nullptr;
+}
+// The tags of a built-in preset: role and pattern from the preset, styles and likeness from PresetTags.h, character from PresetCharacter.h.
 inline const Tags& builtInTags(int preset) {
     static const std::vector<Tags> all = [] {
         std::vector<Tags> v(kNumPresets);
         for (int i = 0; i < kNumPresets; ++i) {
             for (const auto& t : kPresetTags) if (!std::strcmp(t.name, kPresets[i].name)) { v[i] = parseTags(t.tags); break; }
             v[i].role = kPresets[i].category; v[i].sequence = kPresets[i].sequence;
+            if (const Character* c = builtInCharacter(i)) v[i].traits = traitsOf(*c);
         }
         return v;
     }();
@@ -65,18 +93,21 @@ inline const Tags& builtInTags(int preset) {
 // What the browser shows. In one list any chosen tag will do; across the lists every one must hold.
 struct BrowseFilter {
     uint32_t roles = 0, styles = 0, likes = 0; // bits; 0 = all
+    uint32_t traits = 0;                       // bits of kTraits (since 1.11): every one chosen must hold
+    bool recent = false;                       // only what was loaded lately (since 1.11)
     int played = 0;                            // 0 both, 1 played only, 2 sequences only
     bool favourites = false;
     std::string query;                         // in the name or any tag, letters in any case
-    bool any() const { return roles || styles || likes || played || favourites || !query.empty(); }
+    bool any() const { return roles || styles || likes || traits || recent || played || favourites || !query.empty(); }
 };
-enum BrowseList { ByRole, ByStyle, ByLike };
+enum BrowseList { ByRole, ByStyle, ByLike, ByTrait };
 
 // `skip`: leave that list out, to count how many each of its tags would show with the others as they are.
 inline bool browseMatch(const std::string& name, const Tags& t, bool favourite, const BrowseFilter& f, int skip = -1) {
     if (skip != ByRole && f.roles && !(t.role >= 0 && (f.roles >> t.role & 1))) return false;
     if (skip != ByStyle && f.styles && !(t.styles & f.styles)) return false;
     if (skip != ByLike && f.likes && !(t.like >= 0 && (f.likes >> t.like & 1))) return false;
+    if (skip != ByTrait && (t.traits & f.traits) != f.traits) return false;
     if (f.played == 1 && t.sequence) return false;
     if (f.played == 2 && !t.sequence) return false;
     if (f.favourites && !favourite) return false;

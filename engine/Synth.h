@@ -4,6 +4,7 @@
 #include <climits>
 #include <cstddef>
 #include <cstring>
+#include <vector>
 #include "Chops.h"
 #include "Effects.h"
 #include "Imprint.h"
@@ -64,9 +65,15 @@ public:
     int chopDeckState() const { return chopDeckNow.load(std::memory_order_relaxed); }
     void setDeckInput(const VoiceInput& in) { deckIn = in; } // what a Play note sounds like in this host: its velocity and gain (call before playing)
     double tempo() const { return bpm; }
+    // Hearing a preset from the browser (since 1.11): a few bars of notes the window hands over, played in time the way a player
+    // would play them, and never saved. Any other note stops them at once. An empty list stops them too.
+    struct HearNote { double at, len; int note; float vel; }; // beats, MIDI note, 0..1
+    void hear(const std::vector<HearNote>& notes) { while (hearBusy.exchange(true, std::memory_order_acquire)) {} hearAsk = notes; hearNew.store(true, std::memory_order_relaxed); hearBusy.store(false, std::memory_order_release); }
+    bool hearing() const { return hearNow.load(std::memory_order_relaxed); }
 
     // Returns a voice index. When all are busy, returns -1: ask quietest() and free one.
     int noteOn(const VoiceInput& in) {
+        if (!inHear && hearNow.load(std::memory_order_relaxed)) hearStop();
         for (int i = 0; i < kVoices; ++i) if (!voices[i].active) { noteOnAt(i, in); return i; }
         return -1;
     }
@@ -114,14 +121,16 @@ public:
 
     // Overwrites L and R. Host values in setInput() are reached at the end of the call.
     void render(float* L, float* R, int n) {
-        if (quietFor > 5 * patch.sr && !anyActive() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
+        if (quietFor > 5 * patch.sr && !anyActive() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
         const FlushDenormals guard;
-        chopTake();
+        chopTake(); hearTake();
         for (int pos = 0; pos < n;) { // the arpeggiator's steps and the phrases' notes fall on block edges, to the sample
-            int m = std::min(kBlock, n - pos); if (arp.was || arpOn()) { arpDue(); m = std::min(m, arpWait()); }
+            int m = std::min(kBlock, n - pos); if (!hearList.empty()) { hearDue(); m = std::min(m, hearWait()); }
+            if (arp.was || arpOn()) { arpDue(); m = std::min(m, arpWait()); }
             if (chop.was || chopsOn()) { chopDue(); if (chop.was) chopFollow(); m = std::min(m, chopWait()); }
             block(L + pos, R + pos, m, n - pos); if (arp.was) { arpMove(m); arpTidy(); }
             if (chop.was) chopMove(m);
+            if (!hearList.empty()) hearPos += m * bpm / 60 / patch.sr;
             pos += m;
         }
         chopDeckNow.store(chop.deck, std::memory_order_relaxed);
@@ -241,6 +250,31 @@ private:
     // ---- Axechops: held keys wait silently as with the arpeggiator; the phrase plays in voices of its own, from the lowest
     // held key (or the chosen key), on the song's beat while the host plays and from its first note otherwise.
     bool chopsOn() const { return chopLive.on != 0; }
+    // ---- the browser's phrase (see hear())
+    void hearTake() {
+        if (!hearNew.load(std::memory_order_relaxed) || hearBusy.exchange(true, std::memory_order_acquire)) return;
+        hearList.swap(hearAsk); hearNew.store(false, std::memory_order_relaxed); hearBusy.store(false, std::memory_order_release); // the old list is freed by the window's thread
+        hearStop(); hearPos = 0; hearNext = 0; hearNow.store(!hearList.empty(), std::memory_order_relaxed);
+    }
+    void hearStop() { inHear = true; for (int k = 0; k < hearOns; ++k) noteOff(hearOn[k].voice); inHear = false; hearOns = 0; if (hearNext < hearList.size()) hearNext = hearList.size(); }
+    void hearDue() {
+        constexpr double e = 1e-9; inHear = true;
+        for (int k = 0; k < hearOns;) if (hearOn[k].end <= hearPos + e) { noteOff(hearOn[k].voice); hearOn[k] = hearOn[--hearOns]; } else ++k;
+        for (; hearNext < hearList.size() && hearList[hearNext].at <= hearPos + e; ++hearNext) {
+            const HearNote& h = hearList[hearNext]; VoiceInput in = deckIn; const float vel = std::clamp(h.vel, .05f, 1.f), d = deckIn.velocity, g = (.15f + .65f * vel * vel) / (.15f + .65f * d * d); in.pitchCents = 100.f * h.note; in.velocity = vel; in.gainL *= g; in.gainR *= g; // as loud as this host plays that velocity
+            int v = noteOn(in); if (v < 0) { kill(oldest()); v = noteOn(in); } if (v < 0) continue;
+            if (hearOns < kHearMost) hearOn[hearOns++] = {v, h.at + std::max(h.len, 1 / 96.)}; else noteOff(v);
+        }
+        inHear = false;
+        if (hearNext >= hearList.size() && !hearOns) { hearList.clear(); hearNow.store(false, std::memory_order_relaxed); }
+    }
+    int hearWait() const {
+        double t = 1e30; if (hearNext < hearList.size()) t = hearList[hearNext].at; for (int k = 0; k < hearOns; ++k) t = std::min(t, hearOn[k].end);
+        const double rate = bpm / 60 / patch.sr; return t > 1e29 ? kBlock : std::max(1, (int)std::min<double>(kBlock, std::ceil((t - hearPos) / rate - 1e-6)));
+    }
+    static constexpr int kHearMost = 32; struct HearOn { int voice; double end; };
+    std::vector<HearNote> hearAsk, hearList; std::atomic<bool> hearBusy{false}, hearNew{false}, hearNow{false}; bool inHear = false; double hearPos = 0; size_t hearNext = 0; HearOn hearOn[kHearMost] = {}; int hearOns = 0;
+
     void chopTake() { // the window's choices, and the song position
         if (chopVersion.load(std::memory_order_relaxed) != chopSeen && !chopBusy.exchange(true, std::memory_order_acquire)) {
             const ChopSettings was = chopLive; chopLive = chopShared; const int ask = chopAsk; chopAsk = 0; chopSeen = chopVersion.load(std::memory_order_relaxed); chopBusy.store(false, std::memory_order_release);

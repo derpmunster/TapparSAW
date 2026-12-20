@@ -755,8 +755,8 @@ inline void parsePattern(const char* s, Step (&steps)[kSeqSteps]) {
     }
 }
 
-inline Wave presetWave(int id) {
-    if (id > 16) return vowelWaveAt(std::min(id - 17, kVowelWaves - 1)); // 17 to 26: the vowel waves (1.10)
+inline Wave presetWave(int n) {
+    if (n > 16) return vowelWaveAt(std::min(n - 17, kVowelWaves - 1)); // 17 to 26: the vowel waves (1.10)
     // amplitudes of the first harmonics
     static const float h[17][16] = {{0},
         {1, .8f, .5f, .35f, 0, .3f, 0, .22f},                                        // organ
@@ -776,7 +776,7 @@ inline Wave presetWave(int id) {
         {.5f, .6f, .75f, 1, .6f, .25f, .12f, .1f, .12f, .3f, .35f, .2f, .08f, .04f},    // ah
         {1, 0, .8f, 0, .1f, .3f, 0, 0, .25f, 0, 0, .12f}};                            // hollow
     Wave w; float peak = 1e-6f;
-    for (int i = 0; i < kPoints; ++i) { float x = 0; for (int k = 0; k < 16; ++k) x += h[id][k] * std::sin(6.2831853f * (k + 1) * (i + .5f) / kPoints); w[i] = x; peak = std::max(peak, std::fabs(x)); }
+    for (int i = 0; i < kPoints; ++i) { float x = 0; for (int k = 0; k < 16; ++k) x += h[n][k] * std::sin(6.2831853f * (k + 1) * (i + .5f) / kPoints); w[i] = x; peak = std::max(peak, std::fabs(x)); }
     for (float& x : w) x /= peak;
     return w;
 }

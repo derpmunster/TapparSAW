@@ -136,12 +136,12 @@ public:
     void typeStart(const std::wstring& t, int x, int y, int w, int h) override {
         typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; [box setFont:[NSFont systemFontOfSize:h * 12 / 22.]]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
     }
-    void searchStart(const std::wstring& t, int x, int y, int w, int h) override {
+    void searchStart(const std::wstring& t, int x, int y, int w, int h, const std::wstring& cue, bool focus) override {
         searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; [search setFont:[NSFont systemFontOfSize:h * 12 / 22.]];
-        [search setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:search]; [[view window] makeFirstResponder:search];
+        [search setStringValue:Gdiplus::nsText(t.c_str())]; if (!cue.empty()) [[search cell] setPlaceholderString:Gdiplus::nsText(cue.c_str())]; [view addSubview:search]; if (focus) [[view window] makeFirstResponder:search];
     }
     std::wstring searchText() const override { return search ? wideOf([search stringValue]) : L""; }
-    void searchFocus() override { if (search && [[view window] firstResponder] != [search currentEditor]) [[view window] makeFirstResponder:search]; }
+    void searchBlur() override { if (search && [[view window] firstResponder] == [search currentEditor]) [[view window] makeFirstResponder:nil]; }
     void searchEnd() override {
         if (!search) return; TAPPARSAW_SEARCH* s = search; search = nil; s->ev = nullptr; [NSObject cancelPreviousPerformRequestsWithTarget:s]; [s setDelegate:nil];
         if ([[view window] firstResponder] == [s currentEditor]) [[view window] makeFirstResponder:nil]; [s removeFromSuperview]; [s release];

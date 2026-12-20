@@ -19,7 +19,7 @@ FX_DEF = [0, 0, 0, 1, 0, 18000, .1, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 0, None,
 MASTER = "volume revSize revDecay revTone revLevel dlyTime dlyFeed dlyTone dlyLevel dlyPing comp compPunch tape glue limit velocity".split()
 MASTER_DEF = [0, .45, 1.6, .5, 1, 2, .35, .5, 1, 1, 0, .5, 0, 0, 1, 1]
 MODELS = {m: i for i, m in enumerate("analog fm metal pair membrane plate bar bell tube string cymbal".split())}
-NOISE = {"low": 0, "band": 1, "high": 2, "clap": 3}
+NOISE = {"low": 0, "band": 1, "high": 2, "clap": 3, "brush": 4}
 LOW, BAND, HIGH, CLAP = "low", "band", "high", "clap"
 
 class D(dict):
@@ -39,9 +39,10 @@ def kick909(tune=52, decay=.45, **k):
 def kickPunch(tune=55, decay=.3, **k): return [S(tune=tune, decay=decay, pitch=36, pitchTime=.018, snap=.62, drive=.35, chr=.1, noise=.08, noiseMode=HIGH, tone=.8, noiseDecay=.008).o(k)]
 def kickRumble(tune=46, decay=.9, **k): return [S(tune=tune, decay=decay, pitch=28, pitchTime=.03, snap=.35, drive=.55, chr=.2, spread=.6).o(k)]
 def kickAcoustic(tune=58, decay=.32, **k): # head, the air inside, and the beater on the shell (set against recordings, see dev/measure.py)
-    return [S("membrane", tune=tune, decay=decay, pitch=6, pitchTime=.02, chr=.45, spread=.3, snap=.7, tone=.5, noise=.15, noiseMode=LOW, noiseDecay=.04, velHi=1).o(k),
-            S(tune=tune * .9, decay=decay * .9, pitch=10, pitchTime=.03, snap=0, level=.55, chr=0),
-            S("membrane", tune=tune * 3, decay=.1, pitch=4, pitchTime=.01, chr=.55, spread=.5, snap=1, tone=.8, noise=.6, noiseMode=BAND, noiseDecay=.012, noiseRes=.05, level=.45, velTone=.8)]
+    # 1.0.10: the beater's click (third layer) rises faster with velocity than the boom, as on a real kick (measured: some 13 dB more from pp to ff)
+    return [S("membrane", tune=tune, decay=decay, pitch=6, pitchTime=.02, chr=.45, spread=.3, snap=.7, tone=.5, noise=.15, noiseMode=LOW, noiseDecay=.04, velHi=1, velLevel=.6).o(k),
+            S(tune=tune * .9, decay=decay * .9, pitch=10, pitchTime=.03, snap=0, level=.55, chr=0, velLevel=.6),
+            S("membrane", tune=tune * 3, decay=.1, pitch=4, pitchTime=.01, chr=.55, spread=.5, snap=1, tone=.8, noise=.6, noiseMode=BAND, noiseDecay=.012, noiseRes=.05, level=.45, velTone=.8, velLevel=1)]
 def kickLofi(tune=54, decay=.32, **k): return [S(tune=tune, decay=decay, pitch=20, pitchTime=.03, snap=.3, drive=.3, chr=.15, tone=.3).o(k),
                                               S("membrane", tune=tune * 1.6, decay=.12, pitch=3, chr=.1, snap=.2, level=.4, tone=.2)]
 def snare909(tune=190, **k):
@@ -411,8 +412,33 @@ percKit("Synthetic", dict(revSize=.55, revDecay=1.5, dlyTime=3, dlyFeed=.45, com
 # ---------------------------------------------------------------- acoustic kits (1.0.1)
 # Eetu: three acoustic-style drum kits with their own grooves. Added after the percussion kits so that no kit or
 # groove number moves; the kit menu still lists them with the drum kits.
-def brush(decay=.16, attack=.004, **k): # a brush on the snare: the wires and a soft head, no stick crack
+def brush(decay=.16, attack=.004, **k): # 1.0.1 to 1.0.9: a brush on the snare as a soft head under band noise (kept for the record)
     return [S("membrane", tune=220, decay=.1, chr=.4, snap=.15, body=.45, noise=.9, noiseMode=BAND, tone=.48, noiseDecay=decay, attack=attack, noiseRes=.05, vary=.5).o(k)]
+# 1.0.10 (Eetu: the brushes are not authentic and way too loud; research real playing, more brush strokes to play like a jazz drummer).
+# A wire brush on a coated snare head is mostly friction: the bristles catch on the coating in a fine crackle that is brighter while
+# the stroke is fast (the engine's Brush noise). A tap lands the tips over a few milliseconds, so it has no stick crack, only a soft
+# push of the head and a breath of the snare wires; a slap lays the whole brush flat. Sweeps, stirs and zips are the left hand's
+# strokes, played as long as the note is held (a groove's sweeps run until the next one). Brushes are played far softer than sticks.
+BRUSH = "brush"
+def friction(decay=.07, attack=.004, tone=.62, grit=.35, level=1, hold=.01, **k): # hold: how long the stroke keeps moving at full strength (the layer's Decay)
+    return S(body=0, snap=0, noise=1, noiseMode=BRUSH, tone=tone, noiseRes=grit, noiseDecay=decay, decay=hold, attack=attack, spread=0, level=level, vary=.6, velTone=.6).o(k)
+def wires(decay=.12, attack=.002, level=.35, tone=.78, **k): return S(body=0, snap=0, noise=1, noiseMode=BAND, tone=tone, noiseRes=.1, noiseDecay=decay, attack=attack, level=level, vary=.4, velTone=.5).o(k)
+def brushHead(tune=235, decay=.09, snap=.12, body=.55, tone=.45, **k): return S("membrane", tune=tune, decay=decay, pitch=1, pitchTime=.015, chr=.45, spread=.35, snap=snap, tone=tone, body=body, noise=0, vary=.4, velTone=.7).o(k)
+def brushTap(**k): return [brushHead(**k), friction(.06, .004), wires(.11)]                                            # the tips: a soft "tsh"
+def brushAccent(**k): return [brushHead(decay=.12, snap=.2, body=.75, tone=.5, **k), friction(.08, .005, .64, .4), wires(.15, level=.45)]  # a firmer tap, the wires spread
+def brushSlap(**k): return [brushHead(decay=.16, snap=.28, body=.9, tone=.52, **k), friction(.05, .003, .6, .25, level=1.2), wires(.2, level=.55)] # flat on the head: a "pah"
+def brushFlick(**k): return [friction(.07, .016, .72, .5), wires(.06, .01, .15)]                                         # flicked off the head
+def brushSwish(length=.35, attack=.06, hold=.12, grit=.3, **k): # a sweep across the head: the bristles, the wires under the head, a hum of the head itself
+    return [friction(length, attack, .6, grit, hold=hold, **k), friction(length * .8, attack, .82, .1, level=.12, hold=hold, **k), friction(length * .8, attack, .3, .1, level=.1, hold=hold, **k)]
+def brushStir(**k): return brushSwish(1.6, .22, 2.4, spread=.2, grit=.25, **k)                                           # circles round the head, slow
+def brushZip(**k): return [friction(.05, .075, .74, .5), wires(.05, .07, .18)]                                          # a fast pull that stops dead
+def brushRoll(**k): return [friction(.6, .03, .63, .4, hold=.9, spread=.85), friction(.5, .03, .82, .1, level=.25, hold=.9, spread=.85), brushHead(decay=.05, snap=.05, body=.25)] # a fanned roll, the wrist shaking
+def brushRim(**k): return [S("bar", tune=1250, decay=.04, chr=.45, spread=.3, pitch=0, snap=.35, tone=.5, vary=.4).o(k), friction(.04, .003, .7, .4, level=.6)] # the brush across the rim
+def brushTom(tune=150, decay=.35, **k): return tom(tune, decay, snap=.08, tone=.3, chr=.6, **k) + [friction(.06, .005, .55, .3, level=.6)] # a tom with brushes: the boom and a breath
+def brushHat(**k): return hatAcoustic(.05, tone=.6, snap=.05) + [friction(.05, .004, .76, .4, level=.7)]
+def brushRide(**k): return ride(2, tone=.7, snap=.15, airy=0) + [friction(.05, .004, .74, .35, level=.45)]
+def brushRideSwish(**k): return [S("cymbal", tune=7600, decay=1.8, pitch=0, tone=.75, chr=.25, spread=.45, snap=0, attack=.06, level=.35, vary=.3), friction(.45, .06, .8, .3, hold=.2)] # the brush swept on the ride
+def brushCrash(**k): return cymbal(1.6, 340, tone=.65, snap=.08) + [friction(.08, .006, .7, .35, level=.6)]
 def vibraslap(**k): return [S("metal", tune=1900, decay=.9, pitch=0, tone=.6, chr=.6, spread=.9, snap=.3, noise=.5, noiseMode=BAND, noiseRes=.5, noiseDecay=.8, vary=1).o(k)]
 
 # 21 GM Acoustic: a plain studio kit, and bank B carries on with the General MIDI drum map (Chinese cymbal to agogo)
@@ -428,14 +454,19 @@ drumKit("GM Acoustic", dict(comp=.25, compPunch=.5, glue=.25, tape=.1, revSize=.
 JT = toms(tom, 108, decay=.6, chr=.7, snap=.35, tone=.5)
 kit("Jazz", 0, dict(comp=.1, compPunch=.4, glue=.2, tape=.15, revSize=.5, revDecay=1.3, revTone=.5), [
     P("Kick", "kick", kickAcoustic(66, .4, snap=.4, tone=.4)), P("Cross Stick", "perc", stickDull() + [S(body=0, snap=.3, noise=.7, noiseMode=HIGH, tone=.6, noiseDecay=.055, noiseRes=.05, level=.3, vary=.4)]), P("Snare", "snare", snareAcoustic(235, .3, .2, chr=.85)),
-    P("Brush Slap", "snare", brush()), P("Brush Swish", "snare", brush(.45, .18, snap=0, body=.2, vary=.7)), P("Low Tom 2", "tom", JT[0]),
+    P("Brush Slap", "snare", brushSlap()), P("Brush Swish", "snare", brushSwish()), P("Low Tom 2", "tom", JT[0]),
     P("Closed Hat", "hat", hatAcoustic(.06, tone=.72), choke=HATS), P("Low Tom", "tom", JT[1]), P("Foot Hat", "hat", hatAcoustic(.03, tone=.65), choke=HATS), P("Mid Tom 2", "tom", JT[2]),
     P("Open Hat", "ohat", hatAcoustic(.35, tone=.72), choke=HATS), P("Mid Tom", "tom", JT[3]), P("Hi Tom 2", "tom", JT[4]), P("Crash", "cym", cymbal(2.2, 320, tone=.75)), P("Hi Tom", "tom", JT[5]),
     P("Ride", "cym", ride(2.4, tone=.8), level=2)], [
-    P("Ride Sizzle", "cym", ride(3, tone=.85, noise=.3, noiseDecay=.5)), P("Ride Bell", "cym", rideBell()), P("Brush Tap", "snare", brush(.08, snap=.3)), P("Brush Swirl", "snare", brush(.8, .3, snap=0, body=.1, vary=.9)),
+    P("Ride Sizzle", "cym", ride(3, tone=.85, noise=.3, noiseDecay=.5)), P("Ride Bell", "cym", rideBell()), P("Brush Tap", "snare", brushTap()), P("Brush Swirl", "snare", brushStir()),
     P("Snare Ghost", "snare", snareAcoustic(235, .2, .15, snap=.2), level=-10), P("Rim Shot", "perc", rim(1250, decay=.09)), P("Splash", "cym", cymbal(.7, 500, tone=.8)), P("Crash Dark", "cym", cymbal(2.6, 290, tone=.65)),
     P("Kick Feather", "kick", kickAcoustic(66, .3, snap=.2, tone=.3), level=-8), P("Mallet Tom", "tom", tom(95, .9, snap=.1, tone=.3)), P("Hat Half Open", "ohat", hatAcoustic(.16, tone=.7), choke=HATS),
-    P("Finger Snap", "clap", snap(tone=.6)), P("Shaker", "hat", shaker(.08, .75)), P("Cowbell", "perc", cowbellReal(520, tone=.7))])
+    P("Finger Snap", "clap", snap(tone=.6)), P("Shaker", "hat", shaker(.08, .75)), P("Cowbell", "perc", cowbellReal(520, tone=.7)), None, None,
+    # 1.0.10: bank C, the brushes: every stroke a jazz drummer plays with them, from the bottom row up
+    P("Brush Tap", "snare", brushTap()), P("Brush Accent", "snare", brushAccent()), P("Brush Slap", "snare", brushSlap()), P("Brush Flick", "snare", brushFlick()),
+    P("Swish Short", "snare", brushSwish()), P("Swish Long", "snare", brushSwish(.8, .12, .45)), P("Brush Stir", "snare", brushStir()), P("Brush Zip", "snare", brushZip()),
+    P("Brush Roll", "snare", brushRoll()), P("Brush Rim", "perc", brushRim()), P("Brush Hi Tom", "tom", brushTom(165, .3)), P("Brush Floor Tom", "tom", brushTom(96, .5)),
+    P("Brush Hat", "hat", brushHat(), choke=HATS), P("Brush Ride", "ride", brushRide()), P("Ride Swish", "ride", brushRideSwish()), P("Brush Crash", "cym", brushCrash())])
 
 # 1.0.7 (Eetu): Crash 2 and China higher with more air; Jazz cross stick atonal and snare-like
 # 23 Metal: a tight clicky kick for double bass, a cracking snare, big toms, chinas and stacks
@@ -467,6 +498,13 @@ def encode(fields, defaults, values):
 # 1.0.1 (Eetu): risers and swells must not play in grooves, and any groove plays on any kit. So every kit keeps
 # its effect pads in the last two slots (B15, B16), which grooves.py never uses; and risers and rides are quieter.
 TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "Cowbell 808"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -5, ("Middle Eastern", "Darbuka Doum"): -3, ("Afro", "Dundun Bell"): -3, ("Indian", "Ghungroo"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5, ("House", "Conga Hi"): -6, ("House", "Conga Lo"): -4.5, ("House", "Open Hat 2"): -4} # 1.0.7 and 1.0.8 (Eetu: too loud): decibels on top of the role's level
+# 1.0.10 (Eetu: the brushes way too loud): brushes are played far softer than sticks. A tap sits some 9 dB under the kit's
+# stick snare, a slap 4 dB (loudest 10 ms). A sweep lasts, so an ear hears it far louder than its loudest moment says: the sweeps, stirs
+# and the roll are set by the sound check's ear-weighted 200 ms instead, level with the taps (13-16 dB under the snare), so the hands'
+# taps carry the time over a soft bed of sweeps, as on the records. The brushes on toms and cymbals sit a little under the sticks'.
+BRUSH_TRIM = {"Brush Tap": -9, "Brush Accent": -6, "Brush Slap": -4, "Brush Flick": -10, "Brush Swish": -21.2, "Swish Short": -21.2, "Swish Long": -24.9, "Brush Swirl": -27.1,
+              "Brush Stir": -27.1, "Brush Zip": -16.6, "Brush Roll": -20.9, "Brush Rim": -3, "Brush Hi Tom": -5, "Brush Floor Tom": -5, "Brush Hat": -4, "Brush Ride": -3, "Ride Swish": -4, "Brush Crash": -5}
+TRIM.update({("Jazz", n): d for n, d in BRUSH_TRIM.items()})
 NAME_TRIM = [("Agogo", -6), ("Cuica", -6), ("^Triangle$", -7), ("Chimes", -8), ("Zill", -6)] # 1.0.7 (Eetu: way too loud), in every kit that has them
 # 1.0.7: Eetu found one high ringing sound after another "way too loud" (triangle, chimes, zills, crotale, coin drop, glass clink,
 # spoon tap): the loudness bench hears a thin high ring as quieter than an ear does. So every such sound without a trim of its own gets one.
@@ -493,7 +531,7 @@ for kit, a, b in [("House", 29, 31), ("Techno", 29, 30), ("Trance", 21, 31), ("T
     swap(kit, a, b)
 for _, _, _, pads in KITS:
     for i, pad in enumerate(pads):
-        if pad and re.search("Riser|Sweep|Swell", pad[0]): pads[i] = (pad[0], "riser") + pad[2:]
+        if pad and re.search("Riser|Sweep|Swell", pad[0]) and not pad[0].startswith("Brush"): pads[i] = (pad[0], "riser") + pad[2:]
         elif pad and pad[0].startswith("Ride") and "Bell" not in pad[0]: pads[i] = (pad[0], "ride") + pad[2:]
 for _, _, _, pads in KITS:
     for i, pad in enumerate(pads):
@@ -530,8 +568,22 @@ def fxStates(name, mvals, pads):
     enc = lambda st: " ".join("%d=%s" % (MASTER.index(k), num(v)) for k, v in st.items())
     return enc(room) + "|" + sends(ROOM_SEND, 1, .6), enc(big) + "|" + sends(bigT, 1, 1)
 
+# 1.0.10 (Eetu: hats, snares, kicks and percussion change their sound with velocity in every kit: like real drums in the acoustic
+# kits, a synthetic take in the electronic ones). How far each kind of sound moves (a layer's Vel tone) where its recipe does not
+# say: the engine decides the way it moves by the layer's model (physical models like a struck drum, analog and FM like an accent).
+ACOUSTIC = {"Pop Rock", "Breakbeat", "Jungle", "Latin", "Afro", "Middle Eastern", "Indian", "Orchestral", "Foley", "Metal and Bells", "GM Acoustic", "Jazz", "Metal"}
+VEL_TONE = {True: dict(kick=.75, snare=.7, clap=.5, tom=.75, hat=.8, ohat=.75, cym=.6, ride=.6, perc=.7, fx=.3, riser=0),
+            False: dict(kick=.6, snare=.65, clap=.5, tom=.6, hat=.7, ohat=.65, cym=.5, ride=.5, perc=.6, fx=.3, riser=0)}
+def velocityTone():
+    for name, _, _, pads in KITS:
+        for pad in pads:
+            if not pad: continue
+            for l in pad[2]:
+                if "velTone" not in l: l["velTone"] = VEL_TONE[name in ACOUSTIC][pad[1]]
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
+    velocityTone()
     levels = {}
     lf = os.path.join(here, "levels.txt")
     if os.path.exists(lf):
@@ -544,7 +596,7 @@ def main():
         for line in open(tf):
             if "|" in line and not line.startswith("#"): n, v = line.rstrip("\n").split("|"); trims[n] = [float(x) for x in v.split()]
     for k, (name, kind, master, pads) in enumerate(KITS):
-        assert len(pads) <= 32, name
+        assert len(pads) <= 48, name
         mvals = dict(zip(MASTER, MASTER_DEF)); mvals.update(master)
         enc = []
         for i, pad in enumerate(pads):
@@ -562,7 +614,7 @@ def main():
         room, big = fxStates(name, mvals, pads); t = trims.get(name, [0, 0, 0, 0])
         fxrows.append('    {"%s", "%s", {%s}},' % (room, big, ", ".join("%.2ff" % x for x in t)))
     out = ["// Written by niilbongo/tools/kits.py. Do not edit: change the script and run it again.", "#pragma once", "", "namespace nb {",
-           "struct FactoryKit { const char* name; int kind; const char* master; const char* pads[32]; };",
+           "struct FactoryKit { const char* name; int kind; const char* master; const char* pads[48]; };",
            "// Each pad: name|role|f <pad fields>|s <layer fields>|s ... Fields are index=value, defaults left out.",
            "inline const FactoryKit kFactoryKits[] = {"] + rows + ["};", "constexpr int kNumFactoryKits = %d;" % len(KITS),
            "// 1.0.8: each kit's Room and Big (master fields index=value|pad:reverb:delay ...), and every state's trim in dB (Dry, Room, Mix, Big)",

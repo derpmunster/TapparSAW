@@ -23,8 +23,8 @@ inline const char* const kModelNames[kNumModels] = {"Analog", "FM", "Metal", "Pa
 // What Char and Spread mean for each model, for the window
 inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", "Shape", "Material", "Material", "Material", "Material", "Breath", "Damping", "Wash"};
 inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick", "Edge"};
-enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, kNumNoiseModes };
-inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap"};
+enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, NoiseBrush, kNumNoiseModes }; // saved by number: add new ones at the end
+inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap", "Brush"}; // 1.0.10: Brush, wires dragged over a head
 
 // One sound: what plays when a pad is hit within a velocity range. All values in real units.
 struct Sound {

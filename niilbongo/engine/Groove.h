@@ -75,12 +75,14 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
     p.number = g.number; p.kit = g.kit; p.steps = g.steps; p.bpm = g.bpm; p.swing = g.swing; p.feel = g.feel; std::snprintf(p.name, sizeof p.name, "%s", g.name);
     for (const char* s = g.hits; *s;) {
         char* e; int pad = (int)std::strtol(s, &e, 10); if (*e != ':') break; s = e + 1;
-        const bool roll = pad >= 100; pad %= 100; /* 1.0.7: a row numbered pad + 100 is a roll, two thirty-second notes a step */
+        const bool roll = pad >= 100 && pad < 200, legato = pad >= 200; pad %= 100; /* 1.0.7: a row numbered pad + 100 is a roll, two thirty-second notes a step */
+        const int first = p.count; /* 1.0.10: a row numbered pad + 200 is legato, each hit held until the next one on it (a brush's sweeps) */
         for (int i = 0; *s && *s != ';'; ++s, ++i) {
             const float v = *s == 'X' ? 1.f : *s == 'x' ? .8f : *s == 'o' ? .6f : *s == '.' ? .35f : 0.f;
             if (v > 0 && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {roll ? (float)i : i + (i & 1 ? g.swing : 0.f), (uint8_t)pad, (uint8_t)i, v};
             if (v > 0 && roll && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {i + .5f, (uint8_t)pad, (uint8_t)i, v * .88f};
         }
+        if (legato) for (int h = first; h < p.count; ++h) { const float next = h + 1 < p.count ? p.hit[h + 1].at : p.hit[first].at + p.steps; p.hit[h].len = std::clamp(next - p.hit[h].at - .25f, 1.f, 16.f); }
         if (*s == ';') ++s;
     }
     // feel (1.0.1, Eetu: groovy and shuffled grooves played like a person, techno left straight): every hit a little early
@@ -91,7 +93,7 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
             GrooveHit& h = p.hit[i]; const bool back = (h.pad == 2 || h.pad == 3) && h.step % 8 == 4;
             h.at = std::clamp(h.at + g.feel * (.09f * r() + (back ? .06f : 0.f)), 0.f, p.steps - .01f);
             h.vel = std::clamp(h.vel * (1 + g.feel * .14f * r()) * (h.step & 1 ? 1 - g.feel * .06f : 1.f), .05f, 1.f);
-            h.len = 2 * (1 + g.feel * .35f * r());
+            h.len *= 1 + g.feel * .35f * r(); /* 1.0.10: of its own length (2 sixteenths, or a legato hit's) */
         }
     }
     std::sort(p.hit, p.hit + p.count, [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });

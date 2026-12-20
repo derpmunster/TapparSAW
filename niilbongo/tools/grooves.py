@@ -14,6 +14,9 @@ V = {"X": 1.0, "x": .8, "o": .6, ".": .35}
 KICK, STICK, SNARE, CLAP, SNARE2, LTOM2, CHAT, LTOM, PHAT, MTOM2, OHAT, MTOM, HTOM2, CRASH, HTOM, RIDE = range(16)
 B = lambda i: 16 + i
 ROLL = lambda p: p + 100  # 1.0.7 (Eetu: machine-gun snare fills): a row where every hit is two thirty-second notes on that pad
+LEGATO = lambda p: p + 200  # 1.0.10: a row where every hit is held until the next one on it (brush sweeps and stirs)
+C = lambda i: 32 + i  # 1.0.10: bank C (the Jazz kit's brushes)
+OK_PAD = lambda p: p % 100 not in (30, 31) and p % 100 < 48 and p < 300
 GROOVES = []
 
 def G(kit, slot, name, bpm, swing, parts):
@@ -21,7 +24,7 @@ def G(kit, slot, name, bpm, swing, parts):
     steps = max(len(s) for s in clean.values())
     assert steps % 16 == 0 and steps <= 64, (name, steps)
     for p, s in clean.items(): assert len(s) % 16 == 0 and steps % len(s) == 0 and set(s) <= set("Xxo.-"), (name, p, s)
-    assert all(p % 100 < B(14) and p < 200 for p in clean), (name, "B15 and B16 hold each kit's risers and effects: grooves never play them")
+    assert all(OK_PAD(p) for p in clean), (name, "B15 and B16 hold each kit's risers and effects: grooves never play them")
     GROOVES.append((kit * 16 + slot, kit, name, bpm, swing, steps, {p: s * (steps // len(s)) for p, s in sorted(clean.items())}))
 
 # ---------------------------------------------------------------- drum kits
@@ -285,8 +288,29 @@ G(20, 10, "GM Fill", 100, 0, {KICK: "X--- ---- X--- ----", SNARE: "x-x- xx-- ---
 # 21 Jazz (3 Brush Slap, 4 Brush Swish, 8 Foot Hat; bank B: 0 Ride Sizzle, 1 Ride Bell, 2 Brush Tap, 3 Brush Swirl, 4 Snare Ghost,
 # 5 Rim Shot, 6 Splash, 7 Crash Dark, 8 Kick Feather, 9 Mallet Tom, 10 Hat Half Open, 11 Finger Snap, 12 Shaker, 13 Cowbell)
 G(21, 0, "Jazz Swing", 140, T, {RIDE: "o--- X--x o--- X--x", PHAT: "---- x--- ---- x---", B(8): "o--- o--- o--- o---", B(4): "---- ---. ---- ---- ---- ---- ---. ---- ---- ---- ---. ---- ---x ---- ---- ----"})
-G(21, 1, "Jazz Brushes", 120, T, {SNARE2: "X--- ---- X--- ----", CLAP: "---- x--x ---- x--x", PHAT: "---- x--- ---- x---", B(8): "o--- o--- o--- o---"})
-G(21, 2, "Jazz Ballad Brushes", 64, T, {B(3): "x--- ---- x--- ----", B(2): "---- x--- ---- x--x", PHAT: "---- x--- ---- x---", B(8): "o--- ---- o--- ----"})
+# 1.0.10 (Eetu: the brushes were not authentic; research real playing): the brush grooves as a jazz drummer plays them, from the
+# methods of Ed Thigpen, Clayton Cameron and the early brush players. Bank C holds the strokes: C0 Tap, C1 Accent, C2 Slap, C3 Flick,
+# C4 Swish Short, C5 Swish Long, C6 Stir, C7 Zip, C8 Roll, C9 Rim, C10 Hi Tom, C11 Floor Tom, C12 Hat, C13 Ride, C14 Ride Swish, C15 Crash.
+# A sweep row is LEGATO: each sweep lasts until the next. Medium swing: the left hand stirs round the head, pressing into two and
+# four; the right taps the ride rhythm (1, 2, a, 3, 4, a) with the accent on two and four; the foot closes the hat on two and four and
+# feathers the bass drum. Four bars, with a zip into bar 3, a dropped bomb in bar 3 and a slap and a short roll to turn the phrase.
+G(21, 1, "Jazz Brushes", 120, T, {
+    LEGATO(C(6)): ph("o--- ---- x--- ----", "o--- ---- x--- ----", "o--- ---- x--- ----", "o--- ---- x--- ----"),
+    C(0): ph("o--- ---. o--- ---.", "o--- ---. o--- ----", "o--- ---. o--- ---.", "o--- ---. o--- ----"),
+    C(1): ph("---- x--- ---- x---", "---- x--- ---- x---", "---- x--- ---- x---", "---- x--- ---- ----"),
+    C(7): ph("---- ---- ---- ----", "---- ---- ---- ---x", "---- ---- ---- ----", "---- ---- ---- ----"),
+    C(2): ph("---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---X ----"),
+    C(8): ph("---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- o---"),
+    PHAT: "---- x--- ---- x---", B(8): ".--- .--- .--- .---", KICK: ph("---- ---- ---- ----", "---- ---- ---- ----", "---- ---o ---- ----", "---- ---- ---- ----")})
+# Ballad: both hands sweep, slow and even: the left stirs from one and three, the right sweeps across and lands softly on two and
+# four. A breath of the ride under the first beat, the foot soft on two and four, a slap on the last four to turn the phrase.
+G(21, 2, "Jazz Ballad Brushes", 64, T, {
+    LEGATO(C(6)): ph("X--- ---- x--- ----", "X--- ---- x--- ----", "X--- ---- x--- ----", "X--- ---- x--- ----"),
+    LEGATO(C(5)): ph("---- x--- ---- X---", "---- x--- ---- X---", "---- x--- ---- X---", "---- x--- ---- ----"),
+    C(0): ph("---- o--- ---- o--.", "---- o--- ---- o---", "---- o--- ---- o--.", "---- o--- ---- ----"),
+    C(2): ph("---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- o---"),
+    C(14): ph("o--- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----"),
+    PHAT: "---- o--- ---- o---", B(8): ph(".--- ---- ---- ----", ".--- ---- ---- ----", ".--- ---- ---- ----", "---- ---- ---- ----")})
 G(21, 3, "Jazz Up Tempo", 220, T, {RIDE: "x--- x--x x--- x--x", PHAT: "---- x--- ---- x---", B(4): "---- ---- ---x ---- ---- ---. ---- ---- ---- ---- ---- ---x ---x ---- ---- ----", KICK: "---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---x ----"})
 G(21, 4, "Jazz Bossa", 132, 0, {STICK: "x--x --x- --x- ---- --x- -x-- x--- ----", KICK: "X--x X--x X--x X--x", RIDE: "x-x- x-x- x-x- x-x-", PHAT: "---- x--- ---- x---"})
 G(21, 5, "Jazz Waltz", 150, T, {RIDE: "X--- x--x x--- " * 4, PHAT: "---- x--- x--- " * 4, B(8): "o--- ---- ---- " * 4, B(4): "---- ---- ---- ---- ---- ---x ---- ---- ---- ---- ---x ----"})
@@ -439,10 +463,16 @@ G(20, 13, "GM Samba", 100, 0, {KICK: "X--x X--x X--x X--x", STICK: "x--x --x- --
 G(20, 14, "GM Half Time Shuffle", 84, T, {KICK: "X--- ---x ---- ---- X--- ---- ---- ---x", SNARE: "---- ---- X--- ----", B(4): "---- ---- ---- ----", CHAT: "x--x x--x x--x x--x", B(7): "---- ---- ---- ----"})
 # 21 Jazz
 G(21, 9, "Jazz Two Feel", 120, T, {RIDE: "x--- X--x x--- X--x", PHAT: "---- x--- ---- x---", KICK: "o--- ---- o--- ----"})
-G(21, 10, "Jazz Brushes Up", 180, T, {SNARE2: "x--- x--- x--- x---", B(2): "---x ---x ---x ---x", PHAT: "---- x--- ---- x---", B(8): "o--- o--- o--- o---"})
+# 1.0.10 Up tempo: the left hand swings across the head and back, a short swish from one and three and a zip on two and four;
+# the right taps one and three and the "a" before two and four. A slap and a bomb close the four bars.
+G(21, 10, "Jazz Brushes Up", 180, T, {
+    LEGATO(C(4)): "o--- ---- o--- ----", C(7): "---- x--- ---- x---",
+    C(0): ph("o--- ---. o--- ---.", "o--- ---. o--- ---.", "o--- ---. o--- ---.", "o--- ---. o--- ----"),
+    C(2): ph("---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---x ----"),
+    PHAT: "---- x--- ---- x---", B(8): ".--- ---- .--- ----", KICK: ph("---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- o---")})
 G(21, 11, "Jazz Funk", 100, .1, {KICK: "X--x --x- --X- -x--", SNARE: "---- X--. -.-- X--.", RIDE: "x-x- x-x- x-x- x-x-", B(4): "--.- ---- ---. ----", PHAT: "---- x--- ---- x---"})
 G(21, 12, "Jazz Mambo", 190, 0, {B(13): "x-x- xx-x -xx- x-x-", STICK: "---x --x- ---- x---", KICK: "---- ---- ---x ----", RIDE: "x-x- x-x- x-x- x-x-"})
-G(21, 13, "Jazz Cool Ballad", 60, T, {RIDE: "x--- x--x x--- x--x", PHAT: "---- x--- ---- x---", B(3): "x--- ---- x--- ----", B(8): "o--- ---- ---- ----"})
+G(21, 13, "Jazz Cool Ballad", 60, T, {RIDE: "x--- x--x x--- x--x", PHAT: "---- x--- ---- x---", LEGATO(B(3)): "x--- ---- x--- ----", B(8): "o--- ---- ---- ----"}) # 1.0.10: the stir held to the next
 # 22 Metal
 G(22, 9, "Metal Power", 140, 0, {KICK: "X--- ---- X-X- ---- X--- --X- X--- ----", SNARE: "---- X--- ---- X---", CRASH: "x-x- x-x- x-x- x-x-"})
 G(22, 10, "Metal Doom", 66, 0, {KICK: "X--- ---- ---- ---- X--- ---- X--- ----", SNARE: "---- ---- X--- ----", B(3): "X--- ---- ---- ----", RIDE: "x--- x--- x--- x---"})
@@ -618,7 +648,7 @@ for g in list(GROOVES):
         if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
         v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
         assert all(len(s) == steps and set(s) <= set("Xxo.-") for s in v.values()), full
-        assert all(p % 100 < B(14) for p in v), full
+        assert all(OK_PAD(p) for p in v), full
         GROOVES.append((n, kit, full, bpm, swing, steps, dict(sorted(v.items()))))
         FAMILY[n] = (num, label)
 
@@ -713,7 +743,7 @@ for g in list(GROOVES):
         if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
         v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
         assert all(len(s) == steps and set(s) <= set("Xxo.-") for s in v.values()), full
-        assert all(p % 100 < B(14) for p in v), full
+        assert all(OK_PAD(p) for p in v), full
         GROOVES.append((n, kit, full, bpm, swing, steps, dict(sorted(v.items()))))
         FAMILY[n] = (num, label)
         if k == 0: FEEL[n] = 0
@@ -722,14 +752,15 @@ for g in list(GROOVES):
 for n, f in ((5 * 16 + 13, 1.5), (10 * 16 + 12, 1.4), (9 * 16 + 12, .9), (9 * 16 + 13, .9), (21 * 16 + 15, 1.1), (1 * 16 + 12, 0), (7 * 16 + 13, 0), (8 * 16 + 12, 0)): FEEL[n] = f
 
 # ---------------------------------------------------------------- writing
-def events(g):
+def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit)
     num, kit, name, bpm, swing, steps, parts = g
     ev = []
     for p, s in parts.items():
-        for i, c in enumerate(s):
-            if c not in V: continue
-            ev.append((i, p % 100, V[c]))
-            if p >= 100: ev.append((i + .5, p % 100, V[c] * .88))
+        at = [i for i, c in enumerate(s) if c in V]
+        for n, i in enumerate(at):
+            ln = 0 if p < 200 else min(16, max(1, (at[n + 1] if n + 1 < len(at) else at[0] + steps) - i - .25))
+            ev.append((i, p % 100, V[s[i]], ln))
+            if 100 <= p < 200: ev.append((i + .5, p % 100, V[s[i]] * .88, 0))
     return sorted(ev)
 
 def vlq(n):
@@ -740,9 +771,9 @@ def vlq(n):
 def midi(g):
     num, kit, name, bpm, swing, steps, parts = g
     ppq, ev = 480, []
-    for i, p, v in events(g):
+    for i, p, v, ln in events(g):
         t = int(round((i + (swing if i % 2 and i == int(i) else 0)) * ppq / 4))
-        ev.append((t, 1, bytes([0x99, 60 + p, max(1, int(round(v * 127)))]))); ev.append((t + ppq // 10, 0, bytes([0x89, 60 + p, 0])))
+        ev.append((t, 1, bytes([0x99, 60 + p, max(1, int(round(v * 127)))]))); ev.append((t + (int(round(ln * ppq / 4)) if ln else ppq // 10), 0, bytes([0x89, 60 + p, 0])))
     ev.sort(key=lambda e: (e[0], e[1]))
     tn = name.encode()
     trk = b"\x00\xff\x03" + vlq(len(tn)) + tn + b"\x00\xff\x51\x03" + struct.pack(">I", int(round(60000000 / bpm)))[1:] + b"\x00\xff\x58\x04\x04\x02\x18\x08"

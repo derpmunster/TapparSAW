@@ -146,14 +146,27 @@ public:
         auto r = [&] { return rng.next(); };
         p.tune *= std::exp2(v * .25f * r() / 12); p.decay *= 1 + v * .12f * r(); p.tone = std::clamp(p.tone + v * .05f * r(), 0.f, 1.f);
         // velocity: softer is quieter, darker and bends less
-        const float soft = 1 - std::clamp(velocity, 0.f, 1.f);
+        const float soft = 1 - std::clamp(velocity, 0.f, 1.f), vt = p.velTone;
         gain = p.level * std::pow(std::max(velocity, .02f), p.velLevel * 1.6f) * std::exp2(v * .2f * r());
-        p.tone = std::clamp(p.tone - p.velTone * soft * .35f, 0.f, 1.f); p.pitch *= 1 - p.velTone * soft * .5f;
-        hard = std::clamp(.15f + .45f * p.tone + .4f * p.snap, 0.f, 1.f) * (1 - p.velTone * soft * .5f);
+        p.tone = std::clamp(p.tone - vt * soft * .35f, 0.f, 1.f); p.pitch *= 1 - vt * soft * .5f;
+        hard = std::clamp(.15f + .45f * p.tone + .4f * p.snap, 0.f, 1.f) * (1 - vt * soft * .5f);
+        // 1.0.10 (Eetu: hats, snares, kicks and percussion should change their sound with velocity, like real drums, and in their
+        // own synthetic way in the electronic kits). Measured on real drums (CC0 recordings, pp to ff): the beater's click on a kick
+        // rises some 13 dB more than its boom, toms brighten by 10-16 dB above 4 kHz, a closed hat's centre climbs from about 7 to
+        // 10 kHz and it rings half as long again, a snare's wires brighten a little. Vel tone sets how far a sound goes that way;
+        // nothing changes at full velocity, so a hit at 127 sounds as before.
+        const float lift = std::pow(std::max(velocity, .02f), 1.5f * vt); // a soft stick, beater or hand: less click
+        p.snap *= lift;
+        if (model == Cymbal || model == Metal) { p.decay *= 1 - vt * soft * .55f; p.noiseDecay *= 1 - vt * soft * .5f; p.tone = std::clamp(p.tone - vt * soft * .3f, 0.f, 1.f); } // hats and cymbals: darker and shorter
+        else if (model <= Pair && p.body > 0) { // the analog and FM drums, like a drum machine's accent: more snap noise, drive and sweep when hit hard
+            p.noise *= 1 - vt * soft * .55f; p.noiseDecay *= 1 - vt * soft * .35f; p.drive *= 1 - vt * soft * .7f; p.pitchTime *= 1 - vt * soft * .3f; }
+        else if (p.body <= 0) { p.attack *= 1 + vt * soft * .8f; p.noiseDecay *= 1 - vt * soft * .25f; } // noise alone (shakers, claps, brushes): a gentler, shorter shake
         ph[0] = ph[1] = 0; for (int i = 0; i < 6; ++i) mph[i] = rng.next() * .5f + .5f;
         for (auto& m : mode) m = {};
         nf.clear(); cf.clear(); bp[0].clear(); bp[1].clear(); hp = 0; lp = 0;
         nf.tune(200 * std::exp2(p.tone * 6.3f), .5f + 7.5f * p.noiseRes * p.noiseRes, sr);
+        brushHz = 200 * std::exp2(p.tone * 6.3f); grain = 0; wob = kTau * (rng.next() * .5f + .5f); wobRate = 1; brushAt = 0;
+        brushHold = noiseMode == NoiseBrush && p.body <= 0 && p.decay > .011f ? p.decay : 0; // 1.0.10: a brush stroke with no body uses Decay as how long it keeps moving at full strength
         cf.tune(1800 + 2600 * hard, .6f, sr);
         noiseMode = std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1);
         if (model >= Membrane && model <= Bell) setModes();
@@ -169,8 +182,9 @@ public:
     // gate: samples until the hit lets go by itself (a groove's hits), 0: when release() comes, or never (a tap on a pad).
     void hold(int samples) { gate = samples; }
     void release() {
-        if (!on || relK < 1 || p.attack > .1f) return; // risers and swells play out whole
-        const float sec = std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
+        if (!on || relK < 1 || (p.attack > .1f && noiseMode != NoiseBrush)) return; // risers and swells play out whole
+        const float sec = noiseMode == NoiseBrush ? .09f : std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
+        // 1.0.10: a brush stroke lasts as long as its note: the brush lifts off the head when the note ends
         relK = std::exp(-6.9f / (sec * sr));
     }
     void leave(float seconds) { if (on && fading == 0) fading = 1 / (seconds * sr); } bool leaving() const { return fading > 0; }
@@ -214,7 +228,7 @@ public:
             if (p.noise > 0) {
                 float e = nenv;
                 if (noiseMode == NoiseClap) { const float ms = time * 1000; e = ms < 33 ? std::exp(-std::fmod(ms, 11.f) / 2.2f) * (1 - ms / 80) : std::exp(-6.9f * (time - .033f) / std::max(p.noiseDecay, .01f)); }
-                if (e > 1e-5f) { const float w = rng.next(); float y = noiseMode == NoiseLow ? nf.low(w) : noiseMode == NoiseHigh ? nf.high(w) : nf.bandpass(w) * (1 + 1.5f * p.noiseRes); x += y * e * p.noise * (model == Tube ? 1 : att); }
+                if (e > 1e-5f) { const float w = rng.next(); float y = noiseMode == NoiseBrush ? brush(w, e * att, dt) : noiseMode == NoiseLow ? nf.low(w) : noiseMode == NoiseHigh ? nf.high(w) : nf.bandpass(w) * (1 + 1.5f * p.noiseRes); x += y * e * p.noise * (model == Tube ? 1 : att); }
             }
             // the click: a short knock that tells a soft mallet from a hard stick
             if (p.snap > 0 && cenv > 1e-4f) { const float w = .6f * rng.next() + .8f * (time < .00035f ? 1.f : -.4f); x += cf.bandpass(w) * cenv * p.snap * .6f; cenv *= clickK; }
@@ -223,7 +237,7 @@ public:
             if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } x *= fade; }
             if (relK < 1) { x *= rel; rel *= relK; if (rel < 1e-4f) { on = false; return false; } }
             out[i] += x;
-            if (time >= p.attack) { env *= ampK; nenv *= noiseK; } // the fade starts once the attack is over
+            if (time >= p.attack) { env *= ampK; if (time >= p.attack + brushHold) nenv *= noiseK; } // the fade starts once the attack is over (1.0.10: a brush stroke's after its hold)
             const float a = std::fabs(x); if (a > peak) peak = a;
         }
         // finished when quiet for 40 ms
@@ -289,6 +303,22 @@ private:
         return y * .55f;
     }
 
+    // 1.0.10: wire bristles dragged over a coated head. The hiss is made of many small catches of the wires on the coating
+    // (Noise reso: from a smooth hiss to a gritty crackle) and is brighter while the stroke moves fast (motion: where its
+    // envelope is). Spread circles the stroke round the head or flutters it: a slow stir up to a fast fanned roll.
+    float brush(float w, float motion, float dt) {
+        const float g = p.noiseRes, dens = .03f + .12f * motion;
+        grain *= .7f; if (rng.next() * .5f + .5f < dens) grain += rng.next() * 3;
+        const float src = w * (1 - .65f * g) + grain * g;
+        float am = 1;
+        if (p.spread > .05f) { // 0.05..1: about 1.6 Hz (a slow stir) to 30 Hz (a roll); each round a little uneven
+            wob += kTau * 1.5f * std::exp2(p.spread * 4.3f) * wobRate * dt; if (wob > kTau) { wob -= kTau; wobRate = .85f + .3f * (rng.next() * .5f + .5f); }
+            const float depth = .45f + .2f * p.spread; am = 1 - depth * (.5f + .5f * std::sin(wob));
+        }
+        if (--brushAt <= 0) { brushAt = 32; nf.tune(brushHz * (.5f + .65f * motion) * (.85f + .15f * am), .9f, sr); }
+        return nf.bandpass(src) * am * 1.7f;
+    }
+    float grain = 0, wob = 0, wobRate = 1, brushHz = 3000, brushHold = 0; int brushAt = 0;
     static constexpr int kString = 4096; // lowest string 11 Hz at 44.1 kHz, 47 Hz at 192 kHz
     Sound p; int model = 0, noiseMode = 0, nModes = 0, retune = 0, w = 0; uint64_t t = 0;
     float sr = 44100, gain = 1, hard = .5f, env = 1, nenv = 1, cenv = 1, bend = 1, fade = 1, fading = 0, peak = 0, hp = 0, lp = 0, len = 100, z = 0; int quiet = 0;

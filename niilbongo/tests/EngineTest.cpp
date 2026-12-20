@@ -18,7 +18,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); bool finite = true, sounds = true, ends = true, under = true; int pads = 0;
         for (int k = 0; k < kNumFactoryKits; ++k) {
             { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(k); } d->flush();
-            for (int i = 0; i < 32; ++i) { if (d->kit.pad[i].empty()) continue; ++pads; d->tap(i, 1); const float pk = run(*d, sr / 2, &finite); sounds &= pk > .003f; under &= pk <= .8915f; }
+            for (int i = 0; i < 48; ++i) { if (d->kit.pad[i].empty()) continue; ++pads; d->tap(i, 1); const float pk = run(*d, sr / 2, &finite); sounds &= pk > .003f; under &= pk <= .8915f; }
             run(*d, sr * 14, &finite); ends &= d->activeVoices() == 0;
         }
         check(kNumFactoryKits == 23 && pads > 600, "23 factory kits with their pads"); check(sounds, "every pad sounds"); check(finite, "every sample finite"); check(under, "the limiter keeps the output under -1 dB"); check(ends, "every voice ends");
@@ -63,7 +63,7 @@ int main() {
     { // grooves
         check(kNumFactoryGrooves >= 80, "the groove library is there");
         bool each = true, sane = true; for (int k = 0; k < kNumFactoryKits; ++k) each &= firstGrooveOf(k) >= 0;
-        for (int i = 0; i < kNumFactoryGrooves; ++i) { Pattern p; readGroove(kFactoryGrooves[i].number, p); sane &= p.count > 3 && p.steps >= 16 && p.steps % 16 == 0 && p.number == kFactoryGrooves[i].number; Kit kit = factoryKit(p.kit); for (int h = 0; h < p.count; ++h) sane &= p.hit[h].pad < 32 && !kit.pad[p.hit[h].pad].empty() && p.hit[h].at < p.steps; }
+        for (int i = 0; i < kNumFactoryGrooves; ++i) { Pattern p; readGroove(kFactoryGrooves[i].number, p); sane &= p.count > 3 && p.steps >= 16 && p.steps % 16 == 0 && p.number == kFactoryGrooves[i].number; Kit kit = factoryKit(p.kit); for (int h = 0; h < p.count; ++h) sane &= p.hit[h].pad < 48 && !kit.pad[p.hit[h].pad].empty() && p.hit[h].at < p.steps; }
         check(each, "every kit has grooves"); check(sane, "every groove plays pads its kit has");
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); } d->setTempo(120);
         const int hits = d->groove.count, lap = (int)(d->groove.steps / 4 * .5 * sr); // samples a time through at 120

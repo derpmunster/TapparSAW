@@ -17,14 +17,14 @@ Breakbeat|Crash|-0.9
 Breakbeat|Ride Bell|-4.9
 DnB|Clap Layer|-3.8
 DnB|Crash|-1.3
-DnB|Noise Riser|-2.6
+DnB|Noise Riser|-4.4
 DnB|Ride Bell|-6.8
 DnB|Snare|-0.6
 DnB|Sub Drop|-4.7
 Electro|Laser Tom|-2.4
 Electro|Ride Bell|-1.4
 Foley|Bottle Blow|-12.4
-Foley|Bottle Tap|-10.8
+Foley|Bottle Tap|-12.9
 Foley|Chair Creak|-12.3
 Foley|Coin Drop|-21.1
 Foley|Glass Clink|-22.2
@@ -45,12 +45,14 @@ GM Acoustic|High Agogo|-0.8
 GM Acoustic|Open Hi Conga|-0.5
 GM Acoustic|Ride Bell|-1.8
 GM Acoustic|Vibraslap|-6.6
-Hip-Hop|Cowbell|-9.1
+Hip-Hop|Conga|-2.1
+Hip-Hop|Cowbell|-10.6
 Hip-Hop|Open Hat|-0.7
 Hip-Hop|Scratch|-4.4
 Hip-Hop|Snare|-1.1
 House|Clap Room|-3
 House|Cowbell|-2.9
+House|Hi Tom|-1.5
 House|Ride Bell|-2.1
 House|Stab Perc|-2.1
 House|Sub Boom|-3
@@ -64,8 +66,6 @@ Indian|Pakhawaj Hi|-4.5
 Indian|Tabla Na|-2.8
 Indian|Tabla Tin|-6.6
 Indian|Tabla Tun|-5.4
-Jazz|Brush Swirl|-3.9
-Jazz|Brush Swish|-8.3
 Jazz|Cowbell|-1.9
 Jungle|Air Horn Blip|-9.3
 Jungle|Cowbell|-7.7
@@ -73,7 +73,7 @@ Jungle|Crash Trash|-0.7
 Jungle|Gunshot|-5.7
 Jungle|Siren Zap|-11.2
 Jungle|Snare|-0.8
-Jungle|Timbale|-3.2
+Jungle|Timbale|-5.3
 Latin|Agogo Hi|-2.1
 Latin|Agogo Lo|-2.9
 Latin|Chimes|-9.3
@@ -90,10 +90,11 @@ Lo-fi Chill|Bell Soft|-15.1
 Lo-fi Chill|Conga Soft|-2.6
 Lo-fi Chill|Kalimba|-11.9
 Lo-fi Chill|Snare Brush|-6.8
-Metal|Cowbell|-2.9
+Metal|Cowbell|-6.2
 Metal|Ride Bell|-3.9
 Metal|Snare Crack|-5.8
 Metal and Bells|Anvil|-7.5
+Metal and Bells|Brake Drum|-3
 Metal and Bells|Cowbell|-3.1
 Metal and Bells|Cowbell Lo|-2.9
 Metal and Bells|Dark Bell|-0.8
@@ -105,19 +106,19 @@ Metal and Bells|Tank Hit|-1.4
 Metal and Bells|Triangle|-5.5
 Metal and Bells|Tubular Bell|-4.3
 Metal and Bells|Wind Chimes|-5.3
-Middle Eastern|Bell Tree|-12.3
+Middle Eastern|Bell Tree|-16.8
 Middle Eastern|Bendir|-9.4
 Middle Eastern|Bendir Slap|-4.2
-Middle Eastern|Cabasa|-5.9
-Middle Eastern|Caxixi|-1
+Middle Eastern|Cabasa|-11
+Middle Eastern|Caxixi|-6.4
 Middle Eastern|Daf|-2.8
-Middle Eastern|Egg Shaker|-3.1
-Middle Eastern|Hand Clap|-15.7
-Middle Eastern|Naqqara Hi|-3.4
-Middle Eastern|Naqqara Lo|-5.5
-Middle Eastern|Riq Jingles|-1.1
-Middle Eastern|Sagat Muted|-1.2
-Middle Eastern|Zills|-9.1
+Middle Eastern|Egg Shaker|-8.8
+Middle Eastern|Hand Clap|-19.3
+Middle Eastern|Naqqara Hi|-7
+Middle Eastern|Naqqara Lo|-8.5
+Middle Eastern|Riq Jingles|-4.4
+Middle Eastern|Sagat Muted|-5.7
+Middle Eastern|Zills|-13.3
 Orchestral|Anvil|-8.9
 Orchestral|Clash Cymbals|-4.1
 Orchestral|Crotale|-13.5
@@ -132,7 +133,7 @@ Orchestral|Timpani Hi|-1.6
 Orchestral|Triangle|-13.1
 Orchestral|Tubular Bell|-12.6
 Orchestral|Xylophone|-9.6
-Pop Rock|Cowbell|-3.1
+Pop Rock|Cowbell|-4.6
 Pop Rock|Ride Bell|-2.5
 Synthetic|Downlifter|-4.2
 Synthetic|FM Bell|-4.5

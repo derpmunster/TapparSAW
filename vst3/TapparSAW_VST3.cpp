@@ -263,5 +263,5 @@ bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own me
 }
 
 BEGIN_FACTORY_DEF("TapparSAW", "", "")
-    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "TapparSAW", 0, PlugType::kInstrumentSynth, "1.10.0", kVstVersionString, Plugin::make)
+    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "TapparSAW", 0, PlugType::kInstrumentSynth, "1.10.1", kVstVersionString, Plugin::make)
 END_FACTORY

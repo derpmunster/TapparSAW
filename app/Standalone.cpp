@@ -96,8 +96,9 @@ public:
     void playNote(int note, float vel) override { player.midi(vel > 0 ? 0x9F | note << 8 | std::clamp((int)std::lround(vel * 127), 1, 127) << 16 : 0x8F | note << 8); } // the window's keyboard, on a channel of its own
     int typingKeys() const override { return keysOn ? octave : -1; }
     int typingVelocity() const override { return keysOn ? kVelocities[velocity] : 0; }
-    std::wstring typingLetter(int k) const override { // as printed on the key, in the keyboard layout in use
-        for (auto& t : kKeys) if (t.semi == k) {
+    int typingSpan() const override { return kSpan; }
+    std::wstring typingLetter(int k) const override { // as printed on the key, in the keyboard layout in use; where both rows play a note, the Q row's
+        for (int i = (int)(sizeof kKeys / sizeof kKeys[0]) - 1; i >= 0; --i) if (const auto& t = kKeys[i]; t.semi == k) {
             wchar_t c = (wchar_t)(MapVirtualKeyW(MapVirtualKeyW(t.code, MAPVK_VSC_TO_VK), MAPVK_VK_TO_CHAR) & 0xFFFF);
             if (c <= L' ') return {}; CharUpperBuffW(&c, 1); return std::wstring(1, c);
         }
@@ -172,19 +173,24 @@ private:
         if (IsWindowVisible(wnd)) SetWindowPos(wnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     }
 
-    // ---------- the computer keyboard: two rows of letters as piano keys, by where they sit, so any layout works ----------
-    // Z and X move an octave. Since 1.10.2 C and V play softer or harder, and Tab holds the notes like a sustain pedal.
-    static constexpr struct { int code, semi; } kKeys[] = {{0x1E, 0}, {0x11, 1}, {0x1F, 2}, {0x12, 3}, {0x20, 4}, {0x21, 5}, {0x14, 6}, {0x22, 7}, {0x15, 8}, {0x23, 9}, {0x16, 10}, {0x24, 11}, {0x25, 12}, {0x18, 13}, {0x26, 14}, {0x19, 15}, {0x27, 16}, {0x28, 17}};
-    static constexpr int kSteps = 7, kVelocities[kSteps] = {20, 40, 60, 80, 100, 120, 127};
+    // ---------- the computer keyboard: FL Studio's two rows of letters as piano keys (1.11), by where they sit, so any layout works ----------
+    // The Z row plays from C and the Q row from the C an octave up: two and a half octaves. Left and Right move an octave, Up and Down
+    // play harder or softer, and Tab holds the notes like a sustain pedal. Until 1.10.2 the A row played, with Z and X for octaves and C and V for velocity.
+    static constexpr struct { int code, semi; } kKeys[] = {
+        {0x2C, 0}, {0x1F, 1}, {0x2D, 2}, {0x20, 3}, {0x2E, 4}, {0x2F, 5}, {0x22, 6}, {0x30, 7}, {0x23, 8}, {0x31, 9}, {0x24, 10}, {0x32, 11}, {0x33, 12}, {0x26, 13}, {0x34, 14}, {0x27, 15}, {0x35, 16}, // Z S X D C V G B H N J M , L . ; /
+        {0x10, 12}, {0x03, 13}, {0x11, 14}, {0x04, 15}, {0x12, 16}, {0x13, 17}, {0x06, 18}, {0x14, 19}, {0x07, 20}, {0x15, 21}, {0x08, 22}, {0x16, 23}, {0x17, 24}, {0x0A, 25}, {0x18, 26}, {0x0B, 27}, {0x19, 28}, {0x1A, 29}, {0x0D, 30}, {0x1B, 31}}; // Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P [ = ]
+    static constexpr int kSpan = 32, kSteps = 7, kVelocities[kSteps] = {20, 40, 60, 80, 100, 120, 127};
+    enum { kLeft = 0x4B, kRight = 0x4D, kUp = 0x48, kDown = 0x50 };
     bool key(const MSG& m) {
-        if (!keysOn || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0 || (m.lParam >> 24 & 1)) return false;
+        if (!keysOn || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) return false;
         wchar_t cls[16] = L""; GetClassNameW(GetFocus(), cls, 16); if (!lstrcmpiW(cls, L"Edit")) return false; // typing a name or a value
-        const int code = m.lParam >> 16 & 0xFF; const bool down = m.message == WM_KEYDOWN, again = m.lParam >> 30 & 1;
-        if (code == 0x2C || code == 0x2D) { if (down) octave = std::clamp(octave + (code == 0x2C ? -12 : 12), 24, 96); return true; } // Z and X
-        if (code == 0x2E || code == 0x2F) { if (down) { velocity = std::clamp(velocity + (code == 0x2E ? -1 : 1), 0, kSteps - 1); platform::remember("App velocity", kVelocities[velocity]); } return true; } // C and V
+        const int code = m.lParam >> 16 & 0xFF; const bool down = m.message == WM_KEYDOWN, again = m.lParam >> 30 & 1, arrow = code == kLeft || code == kRight || code == kUp || code == kDown;
+        if ((m.lParam >> 24 & 1) && !arrow) return false; // the other extended keys: Insert, Home, the keypad's Enter and so on
+        if (code == kLeft || code == kRight) { if (down && !again) octave = std::clamp(octave + (code == kLeft ? -12 : 12), 12, 96); return true; }
+        if (code == kUp || code == kDown) { if (down && !again) { velocity = std::clamp(velocity + (code == kDown ? -1 : 1), 0, kSteps - 1); platform::remember("App velocity", kVelocities[velocity]); } return true; }
         if (code == 0x0F) { if (down != holding) { holding = down; player.midi(0xB0 | 64 << 8 | (down ? 127 : 0) << 16); } return true; } // Tab, as the pedal
         for (auto& k : kKeys) if (k.code == code) {
-            if (down && !again && held[code] < 0) { held[code] = octave + k.semi; player.midi(0x90 | held[code] << 8 | kVelocities[velocity] << 16); }
+            if (down && !again && held[code] < 0) { held[code] = std::min(127, octave + k.semi); player.midi(0x90 | held[code] << 8 | kVelocities[velocity] << 16); }
             else if (!down && held[code] >= 0) { player.midi(0x80 | held[code] << 8); held[code] = -1; }
             return true;
         }
@@ -288,7 +294,7 @@ private:
 
     Player player; Panel* panel = nullptr; HWND wnd = nullptr; IMMDeviceEnumerator* watcher = nullptr;
     std::mutex audio, statusLock; std::thread thread; std::atomic<bool> stop{false}, playing{false}; std::atomic<int> playingHash{0}; std::wstring status;
-    std::wstring title = L"TapparSAW"; int want = 0, buffer = Medium, skinShown = -1, beats = 0, octave = 60, velocity = 4; bool keysOn = true, holding = false; std::vector<Output> shown; std::vector<uint8_t> kept;
+    std::wstring title = L"TapparSAW"; int want = 0, buffer = Medium, skinShown = -1, beats = 0, octave = 48, velocity = 4; bool keysOn = true, holding = false; std::vector<Output> shown; std::vector<uint8_t> kept;
     std::vector<std::string> midiNames; std::vector<char> midiOn, midiOpen; std::vector<HMIDIIN> inputs; int held[256];
 public:
     App() { for (auto& k : held) k = -1; }

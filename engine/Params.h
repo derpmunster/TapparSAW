@@ -37,6 +37,7 @@ enum Param {
     XTone, XWeight, XAttack, XLength, XWidth, XMotion, XGrit, XSpace, // 1.4
     SeqMode, ArpOrder, ArpOctaves, ArpRepeat, ArpHold, FDriveType, // 1.5
     ModWheel, // 1.6
+    InsModel, Ins1, Ins2, Ins3, Ins4, Ins5, Ins6, // 1.11: a real instrument in place of Osc 1, and its six knobs
     NumParams
 };
 
@@ -78,6 +79,10 @@ inline const char* const kRoutes[] = {"Ping-pong", "Stereo", "Mono"};
 inline const char* const kEchoFilters[] = {"Soft", "LP 12", "LP 24", "HP 12", "HP 24", "Band", "Notch"}; // Soft is the Tone knob, the others use Cutoff and Reso
 
 inline const char* const kOffOn[] = {"Off", "On"};
+// The real instruments (1.11), in the order of the Instrument choice. Off keeps Osc 1. Saved as a position in this list: only ever add to the end.
+inline const char* const kInstruments[] = {"Off", "Tine Piano", "Reed Piano", "FM Piano", "Grand Piano", "Upright Piano", "Felt Piano", "Nylon Guitar", "Steel Guitar", "Harp", "Plucked Bass", "Pizzicato",
+                                           "Trumpet", "Muted Trumpet", "Trombone", "French Horn", "Brass Section", "Violin", "Cello", "Double Bass", "Strings", "Flute", "Clarinet", "Oboe", "Saxophone"};
+constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[0]);
 inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
 inline const char* const kModes[] = {"Poly", "Mono", "Legato"};
 inline const char* const kSync[] = {"Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4 D", "1/4", "1/4 T", "1/8", "1/8 T", "1/16"};
@@ -275,6 +280,13 @@ inline const ParamInfo kParams[NumParams] = {
     {"Arp Hold", "Hold", Kind::Choice, 0, 1, 0, "", kOffOn},
     {"Filter Drive Type", "Drive type", Kind::Choice, 0, 3, 0, "", kDriveTypes},
     {"Mod Wheel Target", "Mod wheel", Kind::Choice, 0, 1, 0, "", kWheelTargets},
+    {"Instrument", "Instrument", Kind::Choice, 0, kNumInstruments - 1, 0, "", kInstruments},
+    {"Instrument Knob 1", "Knob 1", Kind::Percent, 0, 1, .5f, "%", nullptr},
+    {"Instrument Knob 2", "Knob 2", Kind::Percent, 0, 1, .5f, "%", nullptr},
+    {"Instrument Knob 3", "Knob 3", Kind::Percent, 0, 1, .5f, "%", nullptr},
+    {"Instrument Knob 4", "Knob 4", Kind::Percent, 0, 1, .5f, "%", nullptr},
+    {"Instrument Knob 5", "Knob 5", Kind::Percent, 0, 1, .5f, "%", nullptr},
+    {"Instrument Knob 6", "Knob 6", Kind::Percent, 0, 1, .5f, "%", nullptr},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.

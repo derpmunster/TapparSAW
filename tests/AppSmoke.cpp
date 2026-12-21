@@ -26,7 +26,7 @@ static std::vector<uint32_t> picture(HWND w) { // what the window shows now
 static int differ(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) { int n = 0; for (size_t i = 0; i < a.size() && i < b.size(); ++i) n += a[i] != b[i]; return n; }
 static std::wstring stateFile() { wchar_t p[MAX_PATH]; GetEnvironmentVariableW(L"APPDATA", p, MAX_PATH); return std::wstring(p) + L"\\TapparSAW\\Standalone.state"; }
 static std::string savedName() { std::string n; if (FILE* f = _wfopen(stateFile().c_str(), L"rb")) { char d[48] = {}; if (fread(d, 1, 48, f) == 48) n.assign(d + 16, strnlen(d + 16, 32)); fclose(f); } return n; }
-static void key(HWND panel, int code, bool down) { PostMessageW(panel, down ? WM_KEYDOWN : WM_KEYUP, 0, (LPARAM)(code << 16 | 1 | (down ? 0 : 3u << 30))); }
+static void key(HWND panel, int code, bool down, bool extended = false) { PostMessageW(panel, down ? WM_KEYDOWN : WM_KEYUP, 0, (LPARAM)(code << 16 | 1 | (extended ? 1 << 24 : 0) | (down ? 0 : 3u << 30))); }
 static void press(WORD k) { INPUT i[2] = {}; i[0].type = i[1].type = INPUT_KEYBOARD; i[0].ki.wVk = i[1].ki.wVk = k; i[1].ki.dwFlags = KEYEVENTF_KEYUP; SendInput(2, i, sizeof(INPUT)); Sleep(250); }
 static DWORD setting(const wchar_t* name) { DWORD v = 0, size = sizeof v; RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", name, RRF_RT_REG_DWORD, nullptr, &v, &size); return v; }
 static DWORD tempoSetting() { return setting(L"App tempo"); }
@@ -53,17 +53,17 @@ int main() {
     check(quit && count() == 1, "a second start brings the open window forward instead of opening another");
 
     SetForegroundWindow(w); SetFocus(panel); Sleep(500);
-    const auto quiet = picture(w); key(panel, 0x1E, true); key(panel, 0x14, true); Sleep(700); const auto playing = picture(w);
-    key(panel, 0x1E, false); key(panel, 0x14, false); Sleep(4000); const auto after = picture(w);
+    const auto quiet = picture(w); key(panel, 0x2C, true); key(panel, 0x14, true); Sleep(700); const auto playing = picture(w);
+    key(panel, 0x2C, false); key(panel, 0x14, false); Sleep(4000); const auto after = picture(w);
     const int moved = differ(quiet, playing), left = differ(quiet, after); printf("      pixels changed while keys were held: %d, after letting go: %d\n", moved, left);
-    check(moved > 20 && left < moved / 4, "keys A and T play notes: the output meter moves, and settles when they are let go");
-    { // since 1.10.2: Tab holds the notes like a sustain pedal; C and V play softer and harder
-        const auto calm = picture(w); key(panel, 0x1E, true); Sleep(300); key(panel, 0x1E, false); Sleep(1200); const auto plain = picture(w);
-        key(panel, 0x0F, true); key(panel, 0x1E, true); Sleep(300); key(panel, 0x1E, false); Sleep(1200); const auto held = picture(w); key(panel, 0x0F, false); Sleep(4000); const auto freed = picture(w);
-        const int a = differ(calm, plain), b = differ(calm, held), c = differ(calm, freed); printf("      pixels changed 1.2 s after letting go of A: %d alone, %d with Tab down, %d after letting go of Tab\n", a, b, c);
+    check(moved > 20 && left < moved / 4, "keys Z and T play notes (FL Studio's two rows since 1.11): the output meter moves, and settles when they are let go");
+    { // since 1.10.2: Tab holds the notes like a sustain pedal; Up and Down play harder and softer (C and V until 1.10.2)
+        const auto calm = picture(w); key(panel, 0x2C, true); Sleep(300); key(panel, 0x2C, false); Sleep(1200); const auto plain = picture(w);
+        key(panel, 0x0F, true); key(panel, 0x2C, true); Sleep(300); key(panel, 0x2C, false); Sleep(1200); const auto held = picture(w); key(panel, 0x0F, false); Sleep(4000); const auto freed = picture(w);
+        const int a = differ(calm, plain), b = differ(calm, held), c = differ(calm, freed); printf("      pixels changed 1.2 s after letting go of Z: %d alone, %d with Tab down, %d after letting go of Tab\n", a, b, c);
         check(b > 20 && a < b / 4 && c < b / 4, "Tab holds the notes like a sustain pedal and lets them go with it");
-        key(panel, 0x2E, true); key(panel, 0x2E, false); Sleep(300); const DWORD softer = setting(L"App velocity"); key(panel, 0x2F, true); key(panel, 0x2F, false); key(panel, 0x2F, true); key(panel, 0x2F, false); Sleep(300);
-        printf("      velocity %lu after C, %lu after V twice\n", softer, setting(L"App velocity")); check(softer == 80 && setting(L"App velocity") == 120, "C and V play softer and harder, and the app keeps the choice");
+        key(panel, 0x50, true, true); key(panel, 0x50, false, true); Sleep(300); const DWORD softer = setting(L"App velocity"); key(panel, 0x48, true, true); key(panel, 0x48, false, true); key(panel, 0x48, true, true); key(panel, 0x48, false, true); Sleep(300);
+        printf("      velocity %lu after Down, %lu after Up twice\n", softer, setting(L"App velocity")); check(softer == 80 && setting(L"App velocity") == 120, "Down and Up play softer and harder, and the app keeps the choice");
         forget(L"App velocity");
     }
 

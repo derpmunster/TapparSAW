@@ -245,7 +245,7 @@ private:
         if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); if (const ChopSettings now = ins.synth.chops(); now != cs) { cs = now; chopRefilter(); } if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
         if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
         if (kbShown != keysShown(host.standalone())) { applyKeys(); c = true; } // another window showed or hid the keyboard
-        if (const int v = host.typingVelocity(); v != seenVelocity) { if (seenVelocity > 0 && v > 0) say(L"The computer keyboard plays at velocity " + std::to_wstring(v) + L" now. C and V change it"); seenVelocity = v; } // the app's C and V
+        if (const int v = host.typingVelocity(); v != seenVelocity) { if (seenVelocity > 0 && v > 0) say(L"The computer keyboard plays at velocity " + std::to_wstring(v) + L" now. Up and Down change it"); seenVelocity = v; } // the app's Up and Down (C and V until 1.10.2)
         if (kbShown) {
             if (const uint32_t k = keysLook(); k != seenKeys) { seenKeys = k; hurt(keysArea()); }
             if (const float b = ins.synth.bendNow(); b != seenBend) { seenBend = b; hurt(bendBox()); } if (const float m = ins.synth.wheelNow(); m != seenMod) { seenMod = m; hurt(modBox()); }
@@ -314,7 +314,7 @@ private:
     int stripAt(float x, float y) const { return keyAt(x, y) >= 0 ? 3000 : bendBox().has(x, y) ? 3001 : modBox().has(x, y) ? 3002 : host.standalone() && tempoBox().has(x, y) ? 3003 : -1; }
     static bool plainHover(int h) { return h < 1000 || h >= 3000; } // nothing on the keyboard lights up under the mouse: only the hint line changes
     std::wstring stripHint(int h) const {
-        if (h == 3000) return host.typingKeys() >= 0 ? L"Click a key to play it. Or type the letters on the keys: Z and X move an octave, C and V set the velocity (" + std::to_wstring(host.typingVelocity()) + L"), Tab holds the notes"
+        if (h == 3000) return host.typingKeys() >= 0 ? L"Click a key to play it. Or type the letters on the keys: Left and Right move an octave, Up and Down set the velocity (" + std::to_wstring(host.typingVelocity()) + L"), Tab holds the notes"
                                                      : L"Click a key to play it, softer near its back, louder at its front. Slide across the keys to play one after another";
         if (h == 3001) return L"Pitch bend: drag up or down. It springs back when you let go. Settings chooses how far it bends";
         if (h == 3002) return std::wstring(L"Mod wheel: drag up to ") + (shown[ModWheel] < .5f ? L"open the filter" : L"add vibrato") + L". It stays where you leave it, a double-click sets it to zero. Settings chooses what it does";
@@ -346,7 +346,7 @@ private:
             for (int n = 0; n < kKeys; ++n) if (!black(n)) { const Box b = keyBox(n); const bool l = lit(kbBase + n); g.FillRectangle(l ? &on : &white, b.x, b.y, b.w, b.h); g.DrawRectangle(&edge, b.x, b.y, b.w, b.h); if (n % 12 == 0) text(g, name(kbBase + n), {b.x, b.y + b.h - 17, b.w, 15}, 10, l ? skin().onAccent : Color(255, 118, 122, 132)); }
             for (int n = 0; n < kKeys; ++n) if (black(n)) { const Box b = keyBox(n); g.FillRectangle(lit(kbBase + n) ? &on : &dark, b.x, b.y, b.w, b.h); }
             if (const int t = host.typingKeys(); t >= 0) { // the keys the computer keyboard plays: a line over them, and since 1.10.2 the letter that plays each one
-                const int lo = std::max(t, kbBase), hi = std::min(t + 17, kbBase + kKeys - 1);
+                const int lo = std::max(t, kbBase), hi = std::min(t + host.typingSpan() - 1, kbBase + kKeys - 1);
                 if (lo <= hi) { const Box a = keyBox(lo - kbBase), b = keyBox(hi - kbBase); g.FillRectangle(&on, a.x, k.y - 6, b.x + b.w - a.x, 3.f); }
                 for (int n = lo; n <= hi; ++n) { const std::wstring c = host.typingLetter(n - t); if (c.empty()) continue; const Box b = keyBox(n - kbBase); const bool bl = black(n);
                     text(g, c, {b.x, b.y + b.h - (bl ? 17 : 34), b.w, 15}, 11, lit(n) ? skin().onAccent : bl ? Color(255, 196, 200, 210) : Color(255, 62, 68, 82), StringAlignmentCenter, FontStyleBold); }

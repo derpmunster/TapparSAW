@@ -29,7 +29,8 @@ struct PanelHost {
     // The keyboard under the window (since 1.6). A note from it, velocity 0..1; 0 lets it go. Each version plays it its own way.
     virtual void playNote(int note, float velocity) { (void)note; (void)velocity; }
     virtual int typingKeys() const { return -1; } // the app: the lowest note the computer keyboard plays now, or -1
-    virtual int typingVelocity() const { return 0; } // the app (since 1.10.2): how hard the computer keyboard plays, 1..127; C and V change it
+    virtual int typingVelocity() const { return 0; } // the app (since 1.10.2): how hard the computer keyboard plays, 1..127; Up and Down change it (C and V until 1.10.2)
+    virtual int typingSpan() const { return 18; } // the app: how many notes up from typingKeys() the computer keyboard reaches (32 since 1.11)
     virtual std::wstring typingLetter(int k) const { (void)k; return {}; } // the app (since 1.10.2): the key that plays the k-th note from typingKeys(), as printed on it
     virtual bool midiClock() const { return false; } // the app: a MIDI clock sets the tempo now
     virtual bool toPianoRoll(const std::vector<engine::ChopEvent>&) { return false; } // FL Studio (since 1.9): Axechops notes into this channel's piano roll

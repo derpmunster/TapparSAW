@@ -184,6 +184,8 @@ public:
         if (model == Metal) { bp[0].tune(3000 * std::exp2(p.tone * 2), 1.2f, sr); bp[1].tune(6000 * std::exp2(p.tone * 1.3f), 1.5f, sr); }
         if (model == Pair) bp[0].tune(p.tune * (1.5f + .5f * p.spread), .8f + 2 * (1 - p.tone), sr);
         if (model == Tom) setTom(std::clamp(velocity, 0.f, 1.f));
+        if (model == Block) setBlock();
+        if (noiseMode == NoiseBeads) setBeads(std::clamp(velocity, 0.f, 1.f));
         if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng); // pads tuned alike are the same cymbal
         retune = 0;
     }
@@ -212,7 +214,7 @@ public:
         for (int i = 0; i < n; ++i, ++t) {
             const float time = t * dt;
             // the pitch, falling from Pitch above Tune
-            if (retune-- <= 0) { retune = 15; const float drop = p.pitch * std::pow(std::exp(-time / std::max(p.pitchTime, .001f)), model == Sine ? curve : 1.f); bend = std::exp2(drop / 12); if (model >= Membrane && model <= Bell) moveModes(); if (model == Tube) moveTube(); if (model == Tom) moveTom(); }
+            if (retune-- <= 0) { retune = 15; const float drop = p.pitch * std::pow(std::exp(-time / std::max(p.pitchTime, .001f)), model == Sine ? curve : 1.f); bend = std::exp2(drop / 12); if ((model >= Membrane && model <= Bell) || model == Block) moveModes(); if (model == Tube) moveTube(); if (model == Tom) moveTom(); }
             const float f = p.tune * bend;
             const float att = p.attack > .0005f ? std::min(1.f, time / p.attack) : 1;
             if (t == 0) { env = 1; nenv = 1; cenv = 1; }
@@ -244,6 +246,12 @@ public:
             x *= p.body;
             // noise
             if (p.noise > 0 && noiseMode == NoiseSweep) { const float a = p.attack > .0005f ? std::min(1.f, time / p.attack) : 1.f; const float e = nenv * a * a * (3 - 2 * a); if (e > 1e-5f || wenv > 1e-5f) x += sweep(e, time) * p.noise; }
+            else if (p.noise > 0 && noiseMode == NoiseBeads) {
+                while (nextBead < nBeads && t >= (uint64_t)beadAt[nextBead]) { bead += beadAmp[nextBead]; sand += beadAmp[nextBead] * .3f; ++nextBead; }
+                if (sand > 1e-5f && rng.next() * .5f + .5f < grainP) bead += sand * (.3f + .4f * (rng.next() * .5f + .5f)); // the sand: smaller beads, ever fewer
+                const float e = bead + .12f * sand; if (e > 1e-5f) x += nf.bandpass(rng.next()) * e * (1 + 1.5f * p.noiseRes) * p.noise;
+                bead *= beadK; sand *= noiseK;
+            }
             else if (p.noise > 0) {
                 float e = nenv;
                 if (noiseMode == NoiseClap) { const float ms = time * 1000; e = ms < 33 ? std::exp(-std::fmod(ms, 11.f) / 2.2f) * (1 - ms / 80) : std::exp(-6.9f * (time - .033f) / std::max(p.noiseDecay, .01f)); }
@@ -387,6 +395,42 @@ private:
         const float head = hb.bandpass(w) * press * (1.2f + .8f * motion);
         wenv = std::max(e, wenv * wireK); const float wires = wf.bandpass(w) * .045f * wenv;
         return ((lp1 - hp1) * 1.6f + head) * e + wires;
+    }
+    // 1.0.11 Beads (Eetu's brief): a shaker played as the beads in it. A shake throws 6 to 8 of them at the wall 1 to 3 ms
+    // apart (Attack spreads them out; a soft shake is looser), each a flick of noise gone in about a millisecond, and each
+    // sets off a sand of smaller ones that thins out over Noise decay. A hard shake (down) bunches its beads at the front, a
+    // soft one (up) swells to its middle. Tone is the band: with Vel tone, a shake down at 90-110 sits higher than one up.
+    void setBeads(float vel) {
+        nBeads = 6 + std::min(2, (int)((rng.next() * .5f + .5f) * 3)); nextBead = 0; bead = 0; sand = 0;
+        const float gap = std::clamp(p.attack / .01f, .4f, 4.5f); float at = 0;
+        for (int i = 0; i < nBeads; ++i) {
+            const float u = (float)i / (nBeads - 1), front = std::exp(-2.5f * u), swell = std::sin(3.14159265f * (.15f + .7f * u));
+            beadAt[i] = (int)(at * sr); beadAmp[i] = (swell + (front - swell) * vel) * (.55f + .45f * (rng.next() * .5f + .5f));
+            at += (.001f + .002f * (rng.next() * .5f + .5f)) * gap;
+        }
+        beadK = std::exp(-1 / (.0003f * sr)); grainP = 600 / sr;
+    }
+    int nBeads = 0, nextBead = 0, beadAt[8] = {}; float beadAmp[8] = {}, bead = 0, sand = 0, beadK = 0, grainP = 0;
+
+    // 1.0.11 Block (Eetu's brief: cowbells and wood blocks with 3-4 inharmonic partials): four modes struck with a stick.
+    // Material goes from wood (two close modes at the note that beat, then 1.63 and 2.3 times, 17 dB under and losing their
+    // ring fast, as measured on a CC0 wood block) to metal (a cowbell: 800, 1150 and 1450 Hz in the brief, so 1, 1.44 and 1.81
+    // times, and 2.6, ringing on together). Position: how loud the upper partials are, from the middle out to the edge.
+    static constexpr float kWood[4] = {1, 1.07f, 1.63f, 2.3f}, kWoodAmp[4] = {1, .8f, .3f, .45f};
+    static constexpr float kBell4[4] = {1, 1.4375f, 1.8125f, 2.6f}, kBellAmp[4] = {1, .6f, .45f, .2f};
+    void setBlock() {
+        const float m = std::clamp(p.chr, 0.f, 1.f), pos = std::exp2(2 * (p.spread - .5f)), damping = .3f + .6f * (1 - m);
+        nModes = 0; float total = 0;
+        for (int k = 0; k < 4; ++k) {
+            const float ratio = kWood[k] + (kBell4[k] - kWood[k]) * m;
+            if (p.tune * ratio * std::exp2(p.pitch / 12) > .45f * sr && k > 0) break;
+            Mode& md = mode[nModes++]; md.ratio = ratio; md.r = std::exp(-6.9f / (std::max(.004f, p.decay * std::pow(ratio, -damping)) * sr));
+            const float amp = (kWoodAmp[k] + (kBellAmp[k] - kWoodAmp[k]) * m) * (k ? pos : 1.f) * std::exp(-(ratio - 1) * (1 - hard) * .9f);
+            md.in = amp; total += amp;
+        }
+        for (int k = 0; k < nModes; ++k) mode[k].in *= .95f / std::max(total, .5f);
+        moveModes();
+        for (int k = 0; k < nModes; ++k) mode[k].in *= std::sin(mode[k].w);
     }
     const float* noise = nullptr; uint32_t npos = 0; bool stroke = false;
     float press = 1, strokeLen = .2f, sweepTone = 1, lp1 = 0, hp1 = 0, lpA = 1, hpA = 0, wenv = 0, wireK = 1, motion = 0; Svf sl, hb, wf;

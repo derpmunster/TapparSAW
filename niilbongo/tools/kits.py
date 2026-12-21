@@ -183,6 +183,7 @@ def toms(fn, base, decay=None, **k):
 SETS = dict(m7=(0, 3, 7, 10, 12, 15, 19, 22, 24),        # a minor seventh chord over two octaves: tom lines that sing
             maj6=(0, 4, 7, 9, 12, 16, 19, 21, 24),       # a major sixth chord: bright and open (jazz, the studio kit)
             fourths=(0, 5, 7, 12, 14, 17, 19, 24, 26),   # fourths and fifths: distinct, powerful drums (rock)
+            rock=(0, 5, 7, 12, 16, 19, 21, 24, 26),      # a fourth and a fifth under the octave, a major chord over it: Pop Rock's own (1.0.12 third pass)
             power=(0, 5, 7, 10, 12, 17, 19, 22, 24),     # fifths and the minor seventh (metal, breaks)
             sus=(0, 2, 7, 9, 12, 14, 19, 21, 24),        # suspended, no third: clean and bright (trance)
             dark=(0, 3, 6, 10, 12, 15, 18, 22, 24),      # half-diminished: dark and hypnotic (techno)
@@ -254,8 +255,11 @@ def nine(kit):
         return withFx(addLayer(acousticToms(49, "power", ring=.9, bendLo=8.5, bendHi=6, pitchTime=(.07, .05), chr=.75, spread=.5, snap=.75, tone=.7, noise=0, drive=.12, level=.91), headLayer(ring=1.1, upper=1.45)), punch=.25, reverb=.2)
     if kit == "Lo-fi Chill": # felt-damped and muffled: short, warm, saturated, the top gone
         return withFx(acousticToms(58.27, "m7", ring=.55, bendLo=3, bendHi=2, chr=.3, spread=.25, snap=.1, tone=.1, drive=.2), filter=1, cutoff=900, reso=.1)
-    if kit == "Pop Rock": # big modern rock toms: a hard stick, a long ring, deep floors with a long bend, the rim on the hardest hits
-        return withFx(addLayer(acousticToms(55, "fourths", ring=1.15, bendLo=8.5, bendHi=5.5, pitchTime=(.1, .06), chr=.55, spread=.62, snap=1, tone=.85), rimLayer()))
+    if kit == "Pop Rock": # big modern rock toms: a hard stick, a long ring, deep floors with a long bend
+        # 1.0.12 third pass (Eetu on the 1.0.12 reel, Rock Anthem's fill: "the bongos sound off still"): measured against recorded toms they were
+        # a sine and a click, with nothing between 1 and 2 kHz (-50 dB against -20); the head's other modes and the stick's slap (headLayer, as the
+        # break kits got) give them a drum's body, the click is darker and the bend nearer a real tom's (about 5 semitones on a hard floor hit)
+        return withFx(addLayer(acousticToms(55, "rock", ring=1.35, bendLo=6.4, bendHi=4, pitchTime=(.1, .06), chr=.55, spread=.62, snap=.7, tone=.35, level=.91), headLayer(ring=1.5, chr=.7, upper=.75, slap=.45, slapTone=.55)))
     if kit == "GM Acoustic": # the neutral studio reference: the 1.0.11 Tom, extended down
         return withFx(acousticToms(58.27, "maj6"))
     if kit == "Jazz": # a small bop kit: high, open, singing single tones with little bend, the rim on the hardest hits

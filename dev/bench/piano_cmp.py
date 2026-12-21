@@ -56,6 +56,9 @@ def features(x, sr, note):
 
 
 def render(model, note, vel, knobs, out):
+    if os.environ.get("PN"):  # a whole patch instead of the bare model: PN="<preset>|<morph instrument + 1>|<param index>=<value> ..." through dev/bench/pn.cpp
+        preset, morph, *rest = os.environ["PN"].split("|"); extra = rest[0].split() if rest else []
+        subprocess.run(["/tmp/pn", preset, morph, str(note), str(vel), "4", out] + extra, check=True, stdout=subprocess.DEVNULL); return
     subprocess.run(["/tmp/models", "wav", str(model), str(note), str(vel), "4", out] + knobs, check=True, stdout=subprocess.DEVNULL)
 
 

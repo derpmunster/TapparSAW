@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
     for (int k = 0; k < kNumFactoryKits; ++k) {
         if (only >= 0 && k != only) continue;
         Kit kit = factoryKit(k); kit.applyFx(state, false);
-        for (int i = 0; i < 48; ++i) {
+        for (int i = 0; i < kPads; ++i) {
             if (kit.pad[i].empty()) continue;
             dp = fresh(); Drums& d = *dp;
             { std::lock_guard<std::mutex> g(d.edit); d.kit = kit; }

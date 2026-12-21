@@ -157,11 +157,13 @@ def P(name, role, layers, **fx): return (name, role, layers, fx)
 HATS = 1 # choke group for every kit's hats
 
 def drumKit(name, master, kick, snare, clapL, snare2, toms, chat, phat, ohat, crash, rideL, stickL, extras, tomNames=None):
-    t = toms
+    if len(toms) == 9: LOW3[name] = toms[:3]; toms = toms[3:] # 1.0.12: nine toms, (layers, effects) each; the deepest three go on bank C
+    t = [x if isinstance(x, tuple) else (x, {}) for x in toms]
+    T = lambda n, i: P(n, "tom", t[i][0], **t[i][1])
     a = [P("Kick", "kick", kick), P("Side Stick", "perc", stickL), P("Snare", "snare", snare), P("Clap", "clap", clapL), P("Snare 2", "snare", snare2),
-         P("Low Tom 2", "tom", t[0]), P("Closed Hat", "hat", chat, choke=HATS), P("Low Tom", "tom", t[1]), P("Pedal Hat", "hat", phat, choke=HATS),
-         P("Mid Tom 2", "tom", t[2]), P("Open Hat", "ohat", ohat, choke=HATS), P("Mid Tom", "tom", t[3]), P("Hi Tom 2", "tom", t[4]),
-         P("Crash", "cym", crash), P("Hi Tom", "tom", t[5]), P("Ride", "cym", rideL)]
+         T("Low Tom 2", 0), P("Closed Hat", "hat", chat, choke=HATS), T("Low Tom", 1), P("Pedal Hat", "hat", phat, choke=HATS),
+         T("Mid Tom 2", 2), P("Open Hat", "ohat", ohat, choke=HATS), T("Mid Tom", 3), T("Hi Tom 2", 4),
+         P("Crash", "cym", crash), T("Hi Tom", 5), P("Ride", "cym", rideL)]
     kit(name, 0, master, a, extras)
 
 # 1.0.11 (Eetu: toms tuned by intervals, fills ending in tune with the chord): the six toms from the floor up are D G A B C D of a
@@ -172,10 +174,102 @@ def toms(fn, base, decay=None, **k):
     if fn is tom: return [fn(base * r, decay=None if decay is None else decay * r ** -.9, **k) for r in TOM_CHORD]
     return [fn(base * r, **({"decay": decay} if decay is not None else {}), **k) for r in TOM_CHORD]
 
+# ---------------------------------------------------------------- the nine toms (1.0.12)
+# Eetu (21 Dec 2026): every kit's toms distinctly its own, with pizzazz, and three lower toms on top of the six: nine per drum
+# kit. 1.0.11 and before had six toms in one octave or less (heard as three), every electronic kit the same Analog recipe and
+# every acoustic kit the same Tom recipe. Now each kit has a tom voice of its own and nine toms over two octaves, from the
+# deepest floor tom (Low Tom 5, pad C1) to the smallest rack tom (Hi Tom, A15), tuned to an interval set of its genre.
+# Soft hits are darker and bend less (the engine's velocity model); the size of the drum sets its ring and its bend.
+SETS = dict(m7=(0, 3, 7, 10, 12, 15, 19, 22, 24),        # a minor seventh chord over two octaves: tom lines that sing
+            maj6=(0, 4, 7, 9, 12, 16, 19, 21, 24),       # a major sixth chord: bright and open (jazz, the studio kit)
+            fourths=(0, 5, 7, 12, 14, 17, 19, 24, 26),   # fourths and fifths: distinct, powerful drums (rock)
+            power=(0, 5, 7, 10, 12, 17, 19, 22, 24),     # fifths and the minor seventh (metal, breaks)
+            sus=(0, 2, 7, 9, 12, 14, 19, 21, 24),        # suspended, no third: clean and bright (trance)
+            dark=(0, 3, 6, 10, 12, 15, 18, 22, 24),      # half-diminished: dark and hypnotic (techno)
+            minor=(0, 3, 5, 8, 12, 15, 17, 20, 24),      # natural minor with its flat sixth (trap)
+            pent=(0, 3, 5, 10, 12, 15, 17, 22, 24))      # the minor pentatonic, wide (synthwave, electro)
+LOW_TOMS = ("Low Tom 5", "Low Tom 4", "Low Tom 3") # the three new pads, deepest first (C1, C2, C3; Jazz D1, D2, D3)
+NINE_NAMES = LOW_TOMS + ("Low Tom 2", "Low Tom", "Mid Tom 2", "Mid Tom", "Hi Tom 2", "Hi Tom")
+def tomPan(i): return round(.4 - .7 * i / 8, 3) # from the drummer's seat: the deepest floor tom 40 % right, the smallest rack tom 30 % left
+
+def nineHz(root, kind): return [root * 2 ** (s / 12) for s in SETS[kind]]
+def size(i): return i / 8 # 0 the deepest floor tom, 1 the smallest rack tom
+def tomRing(f, scale=1, lo=.25, hi=1.6): return max(lo, min(hi, .78 * (98 / f) ** .9)) * scale # a floor tom rings 0.8-1.6 s, a rack tom 0.3-0.8 s
+
+def acousticToms(root, kind, ring=1, bendLo=6.5, bendHi=4, pitchTime=(.075, .045), **k):
+    """The Tom model: one head that falls in pitch as it rings, its shell, the stick. A floor tom bends more and for longer."""
+    out = []
+    for i, f in enumerate(nineHz(root, kind)):
+        s = size(i)
+        l = dict(tune=round(f, 2), decay=round(tomRing(f, ring), 3), pitch=round(bendLo + (bendHi - bendLo) * s, 2), pitchTime=round(pitchTime[0] + (pitchTime[1] - pitchTime[0]) * s, 3),
+                 chr=.5, spread=.5, snap=.55, tone=.55, noise=.05, noiseMode=LOW, noiseDecay=.04, velTone=.7, vary=.25)
+        l.update({a: (v(s) if callable(v) else v) for a, v in k.items()})
+        out.append([S("tom", **l)])
+    return out
+
+def analogToms(root, kind, decay=(.5, .25), **k):
+    """The Analog model: a drum machine's tom, a sine (Char adds a triangle) that dives in pitch, with a noise tick."""
+    out = []
+    for i, f in enumerate(nineHz(root, kind)):
+        s = size(i)
+        l = dict(tune=round(f, 2), decay=round(decay[0] + (decay[1] - decay[0]) * s, 3), pitch=10, pitchTime=.04, snap=.3, chr=.05, noise=.06, noiseMode=LOW, tone=.4, noiseDecay=.03, velTone=.6)
+        l.update({a: (v(s) if callable(v) else v) for a, v in k.items()})
+        out.append([S(**l)])
+    return out
+
+def withFx(sets, **fx): return [(layers, dict(fx, pan=tomPan(i))) for i, layers in enumerate(sets)]
+def addLayer(sets, fn): return [layers + fn(i, layers[0]) for i, layers in enumerate(sets)]
+def rimLayer(level=.45): # the hardest hits (velocity 115 and up) catch the rim too: a brighter, cutting crack over the head
+    return lambda i, l: [S("tom", tune=l["tune"] * 1.02, decay=round(l["decay"] * .3, 3), pitch=l["pitch"] * .6, pitchTime=.02, chr=.25, spread=.95, snap=1, tone=.95, velLo=.9, level=level, vary=.3)]
+def triggerClick(level=.32): # a metal drummer's triggered tom: a hard, short click on top of every hit
+    return lambda i, l: [S("bar", tune=2600 + 60 * i, decay=.012, chr=.2, spread=.3, snap=1, tone=.9, pitch=0, level=level)]
+
+def nine(kit):
+    """Each kit's nine toms, deepest first: a list of (layers, pad effects)."""
+    if kit == "House": # punchy drum-machine toms: a short sine that dives fast, a bright tick, tight tails; a minor seventh for tom percussion lines
+        return withFx(analogToms(65.41, "m7", decay=(.36, .15), pitch=12, pitchTime=.022, chr=.08, snap=.6, tone=.8, noise=.42, noiseMode=HIGH, noiseDecay=.007, drive=.1))
+    if kit == "Techno": # dark and hypnotic: an FM edge at an uneven ratio, a long dive, dry and driven
+        return withFx([[S("fm", tune=round(f, 2), decay=round(.5 - .25 * size(i), 3), pitch=18, pitchTime=.06, chr=.24, spread=.62, snap=.3, tone=.4, drive=.35, velTone=.6)] for i, f in enumerate(nineHz(49, "dark"))])
+    if kit == "Trance": # clean, tight and bright: some triangle in the sine, a crisp click, a short dive, suspended tuning
+        return withFx(analogToms(73.42, "sus", decay=(.3, .12), pitch=8, pitchTime=.018, chr=.6, snap=.9, tone=1, noise=.6, noiseMode=HIGH, noiseDecay=.012))
+    if kit == "DnB": # crisp, high-tuned live toms, short and tight, the stick near the edge
+        return withFx(acousticToms(87.31, "fourths", ring=.6, bendLo=5, bendHi=3, pitchTime=(.05, .03), chr=.45, spread=.75, snap=.95, tone=.85))
+    if kit == "Jungle": # ringy 70s break toms with grit and the room around them
+        return withFx(acousticToms(77.78, "m7", ring=.8, bendLo=9, bendHi=6, pitchTime=(.09, .06), chr=.72, spread=.5, snap=.45, tone=.4, noise=.14, noiseDecay=.09, drive=.3))
+    if kit == "Hip-Hop": # dusty, warm funk toms: a round stick, tape-like saturation, the top rolled off
+        return withFx(acousticToms(61.74, "m7", ring=.6, bendLo=8, bendHi=6, pitchTime=(.07, .05), chr=.45, spread=.3, snap=.2, tone=.3, drive=.35), filter=1, cutoff=1400, reso=.15)
+    if kit == "Trap": # long sub toms with a deep glide, an octave down over some 300 ms, for triplet tom rolls
+        return withFx(analogToms(41.2, "minor", decay=(1.5, .7), pitch=12, pitchTime=.11, chr=0, snap=.08, tone=.5, noise=0, drive=.12))
+    if kit == "Synthwave": # early-80s pad toms: a sine with noise, a big sweep, the noise blooming behind it like a gated room
+        return withFx(analogToms(69.3, "pent", decay=(1.3, .7), pitch=16, pitchTime=.085, chr=.12, snap=.3, tone=.62, noise=.5, noiseMode=BAND, noiseDecay=.2, noiseRes=.1), reverb=.35)
+    if kit == "Electro": # zappy: a fast laser dive through a resonant filter that pings, short tails
+        return [(l, dict(fx, filter=1, cutoff=round(l[0]["tune"] * 9), reso=.6)) for l, fx in withFx(analogToms(82.41, "pent", decay=(.42, .2), pitch=28, pitchTime=.03, chr=.3, snap=.35, tone=.85, drive=.25))]
+    if kit == "Breakbeat": # open, ringy 70s funk toms: loose heads with a wide bend and lots of resonance
+        return withFx(acousticToms(73.42, "power", ring=1.6, bendLo=12, bendHi=8.5, pitchTime=(.11, .08), chr=.65, spread=.5, snap=.5, tone=.5, drive=.12))
+    if kit == "Lo-fi Chill": # felt-damped and muffled: short, warm, saturated, the top gone
+        return withFx(acousticToms(58.27, "m7", ring=.55, bendLo=3, bendHi=2, chr=.3, spread=.25, snap=.1, tone=.1, drive=.2), filter=1, cutoff=900, reso=.1)
+    if kit == "Pop Rock": # big modern rock toms: a hard stick, a long ring, deep floors with a long bend, the rim on the hardest hits
+        return withFx(addLayer(acousticToms(55, "fourths", ring=1.15, bendLo=8.5, bendHi=5.5, pitchTime=(.1, .06), chr=.55, spread=.62, snap=1, tone=.85), rimLayer()))
+    if kit == "GM Acoustic": # the neutral studio reference: the 1.0.11 Tom, extended down
+        return withFx(acousticToms(58.27, "maj6"))
+    if kit == "Jazz": # a small bop kit: high, open, singing single tones with little bend, the rim on the hardest hits
+        return withFx(addLayer(acousticToms(87.31, "maj6", ring=1.2, bendLo=2.5, bendHi=1.5, pitchTime=(.06, .04), chr=.6, spread=.4, snap=.4, tone=.5), rimLayer(.35)))
+    if kit == "Metal": # huge low toms: a triggered click on top, a tight gated tail, massive floors
+        return withFx(addLayer(acousticToms(46.25, "power", ring=.6, bendLo=6, bendHi=4, chr=.6, spread=.6, snap=1, tone=.85), triggerClick(.6)), sustain=-.5)
+    raise KeyError(kit)
+LOW3 = {} # each kit's three new toms, put on bank C (Jazz: D) once every kit is made
+# Orchestral: single-headed concert toms, a focused pitch, bright, little bend (D2 F#2 A2 under the Concert Tom's D3)
+def concertTom(f): return [S("tom", tune=f, decay=round(tomRing(f, .8), 3), pitch=1.5, pitchTime=.04, chr=.25, spread=.6, snap=.65, tone=.65, velTone=.7, vary=.25)]
+# Synthetic: three synth toms of different kinds under its FM Tom (A1 C#2 E2 under A2): a sub sine, a ring of two squares, FM
+LOW_EXTRA = {"Orchestral": [P("Concert Tom 4", "tom", concertTom(73.42), reverb=.2, pan=.3), P("Concert Tom 3", "tom", concertTom(92.5), reverb=.2, pan=.15), P("Concert Tom 2", "tom", concertTom(110), reverb=.2)],
+             "Synthetic": [P("Sub Tom", "tom", [S(tune=55, decay=.8, pitch=24, pitchTime=.05, snap=.25, chr=0, drive=.3)], pan=.3),
+                           P("Ring Tom", "tom", [S("pair", tune=69.3, spread=.41, decay=.45, chr=.3, tone=.4, pitch=14, pitchTime=.07, snap=.3)], pan=.15),
+                           P("FM Tom 2", "tom", [S("fm", tune=82.41, decay=.5, chr=.5, spread=.35, pitch=20, pitchTime=.06, snap=.3)])]}
+
 # 1 House: warm 909 flavour, swung hats, congas and organ-ish percussion
 drumKit("House", dict(glue=.35, revSize=.4, revDecay=1.2, comp=.15, compPunch=.7),
         kick909(52, .5, drive=.22), snare909(195), clap(.56, .3), snare909(230, tone=.8, noiseDecay=.14),
-        toms(tomAnalog, 95), hatReal(.055, 330), hatReal(.03, 330, tone=.7), hatReal(.42, 330), cymbal(1.5), ride(1.6, tune=1700, tone=.95), rim(1700),
+        nine("House"), hatReal(.055, 330), hatReal(.03, 330, tone=.7), hatReal(.42, 330), cymbal(1.5), ride(1.6, tune=1700, tone=.95), rim(1700),
         [P("Shaker", "hat", shaker(.08)), P("Tambourine", "hat", tamb()), P("Conga Hi", "perc", conga(330)), P("Conga Lo", "perc", conga(240)),
          P("Conga Slap", "perc", conga(330, slap=True)), P("Cowbell", "perc", cowbell(560, decay=.45) + air(.3, .3, attack=.06)), P("Clap Room", "clap", clap(.5, .6), reverb=.5),
          P("Snap", "clap", snap()), P("Bongo", "perc", bongo(460)), P("Clave", "perc", clave()), P("Open Hat 2", "ohat", hatReal(.5, 380, tone=.85, chr=.75, noise=.3) + air(.35, .5), choke=HATS), # 1.0.8 fix list (Eetu: too loud and tonal): more wash, shorter ring, quieter
@@ -185,7 +279,7 @@ drumKit("House", dict(glue=.35, revSize=.4, revDecay=1.2, comp=.15, compPunch=.7
 # 2 Techno: rumbling kick, crisp metal, industrial percussion
 drumKit("Techno", dict(comp=.35, compPunch=.6, glue=.3, tape=.25, revSize=.45, revDecay=1.3, revTone=.5, dlyTime=3, dlyFeed=.3), # 1.0.1: tighter (Eetu: muddy in grooves)
         kickRumble(48, .5), snareTight(220, tone=.7), clap(.5, .35, drive=.3), snare909(260, noiseDecay=.1, drive=.4),
-        toms(tomAnalog, 70, decay=.35, drive=.3), hatReal(.045, 360, tone=.82), hatReal(.025, 360), hatReal(.35, 360, tone=.82), cymbal(1.2, 400), ride(1.5, tune=1600), rim(1500, drive=.3),
+        nine("Techno"), hatReal(.045, 360, tone=.82), hatReal(.025, 360), hatReal(.35, 360, tone=.82), cymbal(1.2, 400), ride(1.5, tune=1600), rim(1500, drive=.3),
         [P("Kick Rumble", "kick", kickRumble(44, 1.2, drive=.7), reverb=.2, filter=1, cutoff=900), P("Kick Hard", "kick", kickPunch(52, .4, drive=.6)),
          P("Metal Hit", "perc", [S("plate", tune=420, decay=.4, chr=.9, spread=.35, snap=.7, pitch=0, tone=.8)]), P("Industrial Clank", "perc", [S("bar", tune=310, decay=.25, chr=.85, spread=.4, snap=.8, pitch=0, drive=.5)]),
          P("Shaker", "hat", shaker(.06, .9)), P("Tom Echo", "tom", tomAnalog(140, decay=.3), delay=.45), P("Zap", "fx", zap(220)), P("Blip", "perc", blip(1200)),
@@ -197,7 +291,7 @@ drumKit("Techno", dict(comp=.35, compPunch=.6, glue=.3, tape=.25, revSize=.45, r
 # 1.0.7 (Eetu: more air and a light feeling to the hats): higher, less stick, a breath of air on top
 drumKit("Trance", dict(comp=.25, compPunch=.65, glue=.3, revSize=.75, revDecay=3.2, revTone=.6, dlyTime=3, dlyFeed=.4),
         kick909(51, .42, pitch=34, drive=.35, snap=.55), snare909(205, tone=.8), clap(.6, .42), clap(.66, .22, drive=.2),
-        toms(tomAnalog, 90), hatReal(.034, 450, tone=.95, snap=.45, noise=.3, level=.8) + air(.045, .6), hatReal(.02, 450, snap=.4, noise=.3, level=.8) + air(.03, .5), openHi(hatReal(.22, 450, tone=1, snap=.5, noise=.4, level=.7) + air(.26, .85, tone=1)), cymbal(2.4, 380), ride(2, tune=1600), stickTick(1800), # 1.0.8 (Eetu): the open hat brighter and higher; the side stick without a note
+        nine("Trance"), hatReal(.034, 450, tone=.95, snap=.45, noise=.3, level=.8) + air(.045, .6), hatReal(.02, 450, snap=.4, noise=.3, level=.8) + air(.03, .5), openHi(hatReal(.22, 450, tone=1, snap=.5, noise=.4, level=.7) + air(.26, .85, tone=1)), cymbal(2.4, 380), ride(2, tune=1600), stickTick(1800), # 1.0.8 (Eetu): the open hat brighter and higher; the side stick without a note
         [P("Clap Big", "clap", clap(.6, .8), reverb=.6), P("Snare Roll", "snare", snare909(220, tone=.85, noiseDecay=.09, decay=.08)), P("Shaker", "hat", shaker(.07, .9)),
          P("Open Hat 2", "ohat", hatReal(.45, 410, tone=.9, snap=.7), choke=HATS), P("Crash Long", "cym", cymbal(4, 360), reverb=.3), P("Noise Riser", "fx", noiseSweep(3, 3)),
          P("Downlifter", "fx", [S(tune=600, decay=2.5, pitch=36, pitchTime=.8, snap=0, chr=.2, noise=.5, noiseMode=BAND, tone=.7, noiseDecay=2)], reverb=.4), P("Impact", "kick", subDrop(38, noise=.6, noiseMode=LOW, tone=.3, noiseDecay=.8), reverb=.5),
@@ -209,7 +303,7 @@ drumKit("Trance", dict(comp=.25, compPunch=.65, glue=.3, revSize=.75, revDecay=3
 drumKit("DnB", dict(comp=.4, compPunch=.75, glue=.35, tape=.2, revSize=.35, revDecay=1, revTone=.55),
         # 1.0.7 (Eetu: the kick lacks oomph, hats want air and a notch up, the kit a bit more acoustic): a real kick drum over a sub, a real snare, higher hats
         kickAcoustic(54, .36, drive=.2) + [S(tune=48, decay=.34, pitch=12, pitchTime=.035, snap=.1, drive=.15, chr=.05, level=.9)], snareAcoustic(215, .15, .2, snap=.8, drive=.15), clap(.62, .2), snareTight(240, tone=.7, noiseDecay=.09, decay=.08, level=.6),
-        toms(tom, 100), hatReal(.04, 430, tone=.9) + air(.05, .5), hatReal(.025, 430) + air(.03, .45), hatReal(.25, 430, tone=.9) + air(.22, .4), cymbal(1.6), ride(1.4, tune=1600), rim(1750),
+        nine("DnB"), hatReal(.04, 430, tone=.9) + air(.05, .5), hatReal(.025, 430) + air(.03, .45), hatReal(.25, 430, tone=.9) + air(.22, .4), cymbal(1.6), ride(1.4, tune=1600), rim(1750),
         [P("Snare Ghost", "snare", snareAcoustic(215, .1, .14, snap=.3), level=-8), P("Snare Rim", "snare", snareTight(250, snap=.95, noiseDecay=.07, tone=.85)),
          P("Kick Sub", "kick", kick808(44, .7, pitch=10)), P("Kick Knock", "kick", kickPunch(62, .18, snap=.8)), P("Shaker", "hat", shaker(.05, .9, attack=.006)),
          P("Ride Bell", "cym", rideBell(1650)), P("Hat Tick", "hat", hatReal(.02, 500, tone=.95), choke=HATS), P("Snare Verb", "snare", snareTight(205), reverb=.6),
@@ -219,7 +313,7 @@ drumKit("DnB", dict(comp=.4, compPunch=.75, glue=.35, tape=.2, revSize=.35, revD
 # 5 Jungle: breakbeat flavoured acoustic sounds, ragga percussion
 drumKit("Jungle", dict(comp=.5, compPunch=.55, glue=.4, tape=.45, revSize=.4, revDecay=1.1, revTone=.45),
         kickAcoustic(60, .28, drive=.25), snareAcoustic(205, .18, .2, drive=.2), clap(.55, .25), snareAcoustic(230, .12, .15, tone=.75),
-        toms(tom, 105), hatAcoustic(.06), hatAcoustic(.03), hatAcoustic(.4), cymbal(1.8, 430, noise=.45, noiseDecay=.6), ride(1.7, tune=1900, up=1.55, airy=0) + air(.5, .55), stick(), # 1.0.7 (Eetu: ride and cowbell too low, the ride airier)
+        nine("Jungle"), hatAcoustic(.06), hatAcoustic(.03), hatAcoustic(.4), cymbal(1.8, 430, noise=.45, noiseDecay=.6), ride(1.7, tune=1900, up=1.55, airy=0) + air(.5, .55), stick(), # 1.0.7 (Eetu: ride and cowbell too low, the ride airier)
         [P("Kick 808", "kick", kick808(45, 2.2), level=-2), P("Snare Crack", "snare", snareTight(230, snap=.9, drive=.4)), P("Snare Ghost", "snare", snareAcoustic(205, .12, .12, snap=.3), level=-9),
          P("Ride Ping", "cym", ride(1.3, snap=.7, tune=2200, up=1.5, airy=0) + air(.35, .3)), P("Rim Shot", "perc", rim(1300, decay=.08)), P("Timbale", "perc", timbale(480)), P("Cowbell", "perc", cowbellReal(860)),
          P("Air Horn Blip", "fx", [S("fm", tune=440, decay=.6, pitch=2, pitchTime=.1, chr=.35, spread=.25, attack=.01, drive=.4, snap=0)]), P("Gunshot", "fx", [S("membrane", tune=70, decay=.5, chr=.1, noise=1, noiseMode=LOW, tone=.5, noiseDecay=.6, snap=1, drive=.6)], reverb=.4),
@@ -230,7 +324,7 @@ drumKit("Jungle", dict(comp=.5, compPunch=.55, glue=.4, tape=.45, revSize=.4, re
 # 1.0.7 (Eetu): Kick Knock punchier; the cowbell varies more from hit to hit, with air and a longer ring
 drumKit("Hip-Hop", dict(comp=.4, compPunch=.4, glue=.4, tape=.45, revSize=.3, revDecay=.9, revTone=.35),
         kickLofi(55, .36, drive=.35), snareAcoustic(195, .2, .26, tone=.55, drive=.25), clap(.5, .3), snare909(185, tone=.55, drive=.3),
-        toms(tom, 95, tone=.35), hatAcoustic(.05, tone=.7), hatAcoustic(.03, tone=.7), hatAcoustic(.35, tone=.7), cymbal(1.5, 320, tone=.65), ride(1.5, tone=.7), stick(),
+        nine("Hip-Hop"), hatAcoustic(.05, tone=.7), hatAcoustic(.03, tone=.7), hatAcoustic(.35, tone=.7), cymbal(1.5, 320, tone=.65), ride(1.5, tone=.7), stick(),
         [P("Kick Boom", "kick", kick808(46, 1.2, drive=.25)), P("Kick Knock", "kick", kickAcoustic(64, .22, drive=.45, snap=.95, pitch=12, pitchTime=.018) + kickPunch(66, .1, level=.55)), P("Snare Rim", "snare", snareAcoustic(215, .14, .16, snap=.8)),
          P("Snap", "clap", snap()), P("Shaker", "hat", shaker(.06, .75)), P("Tambourine", "hat", tamb(.2, tone=.75)), P("Conga", "perc", conga(250)), P("Bongo", "perc", bongo(430)),
          P("Cowbell", "perc", cowbell(520, tone=.55, decay=.6, vary=.7, velTone=.7) + air(.12, .22)), P("Woodblock", "perc", woodblock(800)), P("Scratch", "fx", [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.65, noiseRes=.75, noiseDecay=.12, attack=.03, vary=1)]),
@@ -241,7 +335,7 @@ drumKit("Hip-Hop", dict(comp=.4, compPunch=.4, glue=.4, tape=.45, revSize=.3, re
 # 1.0.7 (Eetu): Bell Perc reworked from a clean bell to a grimy, driven clank, and used less in the grooves
 drumKit("Trap", dict(comp=.3, compPunch=.6, glue=.3, revSize=.45, revDecay=1.5, revTone=.6),
         kick808(46, 2.6, drive=.25, snap=.25), [S(tune=230, decay=.13, pitch=8, snap=.55, noise=.8, noiseMode=HIGH, tone=.82, noiseDecay=.16, body=.5)] + clap(.62, .2, level=.6), clap(.62, .26),
-        snare909(250, tone=.85, noiseDecay=.11), toms(tomAnalog, 80, decay=.6), hat(.035, 420, tone=.9), hat(.02, 420, tone=.9), hat(.3, 420, tone=.9), cymbal(1.8), ride(1.4, tune=1600), rim(1900),
+        snare909(250, tone=.85, noiseDecay=.11), nine("Trap"), hat(.035, 420, tone=.9), hat(.02, 420, tone=.9), hat(.3, 420, tone=.9), cymbal(1.8), ride(1.4, tune=1600), rim(1900),
         [P("808 Long", "kick", kick808(43, 4, drive=.3)), P("808 Distorted", "kick", kick808(45, 2.5, drive=.75)), P("Kick Punch", "kick", kickPunch(58, .25)),
          P("Hat Roll", "hat", hat(.02, 480, tone=.95, vary=.1), choke=HATS), P("Hat Soft", "hat", hat(.03, 420, tone=.8), choke=HATS), P("Open Hat Long", "ohat", hat(.6, 420, tone=.9), choke=HATS),
          P("Snap", "clap", snap()), P("Rim Click", "perc", rim(2100, decay=.03)), P("Perc Pluck", "perc", [S("string", tune=520, decay=.25, chr=.4, spread=.2, pitch=0, snap=.3)]),
@@ -251,7 +345,7 @@ drumKit("Trap", dict(comp=.3, compPunch=.6, glue=.3, revSize=.45, revDecay=1.5, 
 # 8 Synthwave / New Wave: gated snares, big toms, analog sheen
 drumKit("Synthwave", dict(comp=.35, compPunch=.55, glue=.4, tape=.3, revSize=.85, revDecay=1.4, revTone=.6, dlyTime=3, dlyFeed=.35),
         kick909(54, .5, pitch=26, drive=.2), snare909(185, tone=.7, noiseDecay=.3), clap(.55, .3), snareAcoustic(200, .25, .3),
-        toms(tomAnalog, 85, decay=.7, pitch=14), hatReal(.05, 340, tone=.78), hatReal(.03, 340), hatReal(.32, 340, tone=.78), cymbal(2), ride(1.6, tune=1750, airy=.6, level=.6), rim(1600),
+        nine("Synthwave"), hatReal(.05, 340, tone=.78), hatReal(.03, 340), hatReal(.32, 340, tone=.78), cymbal(2), ride(1.6, tune=1750, airy=.6, level=.6), rim(1600),
         [P("Gated Snare", "snare", snare909(190, noiseDecay=.35, tone=.75), reverb=.8, sustain=-.6), P("Big Tom Lo", "tom", tomAnalog(80, decay=.9, pitch=16), reverb=.4), P("Big Tom Hi", "tom", tomAnalog(130, decay=.8, pitch=16), reverb=.4),
          P("Syn Tom", "tom", tomAnalog(160, decay=.4, pitch=24, noise=.2)), P("Clap Wide", "clap", clap(.55, .5), reverb=.6), P("Tambourine", "hat", tamb(.25)),
          P("Cowbell", "perc", cowbell(560)), P("Shaker", "hat", shaker(.08, .8)), P("Laser", "fx", zap(1200, decay=.3, pitch=36, pitchTime=.08), delay=.4), P("Snare Electric", "snare", snare808(200)),
@@ -261,7 +355,7 @@ drumKit("Synthwave", dict(comp=.35, compPunch=.55, glue=.4, tape=.3, revSize=.85
 # 9 Electro: 808 machine, zappy toms, cowbell
 drumKit("Electro", dict(comp=.3, compPunch=.6, glue=.3, tape=.15, revSize=.4, revDecay=1.1, dlyTime=1, dlyFeed=.35),
         kick808(50, .6, pitch=20, drive=.2, snap=.3), snare808(180), clap(.6, .25), snare808(220, noiseDecay=.1),
-        toms(tomAnalog, 90, pitch=18, decay=.3), hat(.04, 400, tone=.8), hat(.025, 400, tone=.78), hat(.3, 400, tone=.8), cymbal(1.5, 300), ride(1.5, tune=1600), rim808(),
+        nine("Electro"), hat(.04, 400, tone=.8), hat(.025, 400, tone=.78), hat(.3, 400, tone=.8), cymbal(1.5, 300), ride(1.5, tune=1600), rim808(),
         [P("Cowbell 808", "perc", cowbell(540)), P("Clave", "perc", clave(2500)), P("Conga Hi", "perc", tomAnalog(330, decay=.2, pitch=6)), P("Conga Lo", "perc", tomAnalog(240, decay=.22, pitch=6)),
          P("Maracas", "hat", shaker(.035, .92, attack=.003)), P("Zap", "fx", zap(250)), P("Zap Hi", "fx", zap(700, decay=.12)), P("Blip", "perc", blip(1500)), P("Kick Short", "kick", kick808(52, .3, pitch=24)),
          P("Laser Tom", "tom", tomAnalog(180, pitch=36, decay=.3), delay=.3), P("Clap Echo", "clap", clap(.6, .25), delay=.5), P("Snare Noise", "snare", snare808(190, body=.2)),
@@ -270,7 +364,7 @@ drumKit("Electro", dict(comp=.3, compPunch=.6, glue=.3, tape=.15, revSize=.4, re
 # 10 Breakbeat: funky acoustic kit with room
 drumKit("Breakbeat", dict(comp=.45, compPunch=.5, glue=.4, tape=.35, revSize=.35, revDecay=.8, revTone=.45),
         kickAcoustic(62, .3, drive=.2), snareAcoustic(210, .2, .22, drive=.15), clap(.55, .25), snareAcoustic(240, .14, .16),
-        toms(tom, 100), hatAcoustic(.06), hatAcoustic(.03), hatAcoustic(.38), cymbal(1.6, 340), ride(1.8, tune=1750, airy=.55, level=.65), stick(),
+        nine("Breakbeat"), hatAcoustic(.06), hatAcoustic(.03), hatAcoustic(.38), cymbal(1.6, 340), ride(1.8, tune=1750, airy=.55, level=.65), stick(),
         [P("Kick Room", "kick", kickAcoustic(60, .4), reverb=.35), P("Snare Room", "snare", snareAcoustic(205, .22, .25), reverb=.45), P("Snare Ghost", "snare", snareAcoustic(215, .12, .12, snap=.25), level=-10),
          P("Hat Half Open", "ohat", hatAcoustic(.16), choke=HATS), P("Ride Bell", "cym", rideBell()), P("Tambourine", "hat", tamb()), P("Cowbell", "perc", cowbellReal(800)),
          P("Conga", "perc", conga(260)), P("Bongo", "perc", bongo(440)), P("Rim Shot", "perc", rim(1350, decay=.09)), P("Shaker", "hat", shaker(.07)), P("Crash Splash", "cym", cymbal(.8, 450)),
@@ -279,7 +373,7 @@ drumKit("Breakbeat", dict(comp=.45, compPunch=.5, glue=.4, tape=.35, revSize=.35
 # 11 Lo-fi / Chillout: soft, dark, dusty
 drumKit("Lo-fi Chill", dict(comp=.25, compPunch=.3, glue=.45, tape=.6, revSize=.55, revDecay=1.6, revTone=.3, dlyTime=4, dlyFeed=.3, dlyTone=.2),
         kickLofi(52, .34, tone=.2), snareAcoustic(180, .2, .22, tone=.4, snap=.25), clap(.45, .3), [S("membrane", tune=200, decay=.12, chr=.3, snap=.2, tone=.3, noise=.5, noiseMode=LOW, noiseDecay=.15)],
-        toms(tom, 90, tone=.3), hatAcoustic(.05, tone=.6), hatAcoustic(.03, tone=.55), hatAcoustic(.3, tone=.6), cymbal(1.8, 300, tone=.55), ride(2, tone=.7, tune=1700), stick(tone=.5),
+        nine("Lo-fi Chill"), hatAcoustic(.05, tone=.6), hatAcoustic(.03, tone=.55), hatAcoustic(.3, tone=.6), cymbal(1.8, 300, tone=.55), ride(2, tone=.7, tune=1700), stick(tone=.5),
         [P("Kick Soft", "kick", kickLofi(50, .4, snap=.1)), P("Snare Brush", "snare", [S("membrane", tune=190, decay=.15, chr=.3, snap=.05, noise=.9, noiseMode=BAND, tone=.55, noiseDecay=.3, attack=.015, noiseRes=.05)]),
          P("Rim Soft", "perc", rim(1300, tone=.5, snap=.5)), P("Shaker", "hat", shaker(.09, .7, attack=.02)), P("Vinyl Crackle", "fx", [S(body=0, snap=.4, noise=.4, noiseMode=HIGH, tone=.7, noiseDecay=.01, vary=1)]),
          P("Kalimba", "perc", [S("bar", tune=587, decay=1.1, chr=.8, spread=.2, pitch=1.2, pitchTime=.05, snap=.4, tone=.55, vary=.55, velTone=.6), S("fm", tune=1174, decay=.45, chr=.3, spread=.62, pitch=0, snap=0, attack=.002, level=.3, vary=.5)], reverb=.35, delay=.25), P("Wood Knock", "perc", woodblock(700, tone=.4)), P("Conga Soft", "perc", conga(240, snap=.2)),
@@ -289,7 +383,7 @@ drumKit("Lo-fi Chill", dict(comp=.25, compPunch=.3, glue=.45, tape=.6, revSize=.
 # 12 Pop / Rock: a real-sounding kit
 drumKit("Pop Rock", dict(comp=.35, compPunch=.55, glue=.35, tape=.2, revSize=.5, revDecay=1.3, revTone=.55),
         kickAcoustic(56, .34), snareAcoustic(190, .24, .26), clap(.55, .3), snareAcoustic(215, .2, .22, chr=.5),
-        toms(tom, 85, decay=.8), hatAcoustic(.07), hatAcoustic(.035), hatAcoustic(.45), cymbal(2.2, 330), ride(2.2, tune=1700), stick(),
+        nine("Pop Rock"), hatAcoustic(.07), hatAcoustic(.035), hatAcoustic(.45), cymbal(2.2, 330), ride(2.2, tune=1700), stick(),
         [P("Kick Tight", "kick", kickAcoustic(60, .22, snap=.75)), P("Snare Rimshot", "snare", snareAcoustic(205, .25, .24, snap=.95)), P("Snare Ghost", "snare", snareAcoustic(195, .15, .15, snap=.2), level=-10),
          P("Crash 2", "cym", cymbal(2.6, 300)), P("China", "cym", cymbal(1.4, 280, chr=.9, tone=.7)), P("Splash", "cym", cymbal(.8, 500)), P("Ride Bell", "cym", rideBell()),
          P("Hat Half Open", "ohat", hatAcoustic(.18), choke=HATS), P("Tambourine", "hat", tamb(.25)), P("Shaker", "hat", shaker(.08)), P("Cowbell", "perc", cowbellReal(780)),
@@ -393,7 +487,7 @@ percKit("Orchestral", dict(revSize=.75, revDecay=1.9, revTone=.5, comp=.2, compP
     P("Castanets", "perc", [S("bar", tune=1900, decay=.04, chr=.3, spread=.4, pitch=0, snap=.95, tone=.7, noise=.3, noiseMode=HIGH, noiseDecay=.02)], reverb=.2), P("Tambourine", "hat", tamb(.35), reverb=.2),
     P("Sleigh Bells", "hat", [S("metal", tune=1500, decay=.35, pitch=0, tone=.95, chr=.8, spread=1, snap=.2, noise=.5, noiseMode=HIGH, noiseDecay=.3, attack=.02, vary=1)], reverb=.2), P("Anvil", "perc", [S("plate", tune=1100, decay=1.2, chr=.9, spread=.4, pitch=0, snap=1, tone=.85)], reverb=.2),
     P("Whip", "clap", [S(body=0, snap=1, noise=1, noiseMode=HIGH, tone=.85, noiseDecay=.04)], reverb=.25), P("Ratchet", "hat", [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.65, noiseRes=.6, noiseDecay=.3, attack=.02, vary=1)], reverb=.2),
-    P("Crotale", "perc", [S("bell", tune=2093, decay=4, chr=1, spread=.15, pitch=0, snap=.4, tone=.85)], reverb=.2), P("Concert Tom", "tom", tom(140, .6), reverb=.2),
+    P("Crotale", "perc", [S("bell", tune=2093, decay=4, chr=1, spread=.15, pitch=0, snap=.4, tone=.85)], reverb=.2), P("Concert Tom", "tom", concertTom(146.83), reverb=.2, pan=-.2),
     P("Castanets Flair", "perc", [S("bar", tune=1900 + 90 * i, decay=.035, chr=.3, spread=.4, pitch=0, snap=.95, tone=.7, noise=.3, noiseMode=HIGH, noiseDecay=.02, attack=.055 * i, level=.55 + .09 * i, vary=.4) for i in range(6)], reverb=.25), # 1.0.7 (Eetu): a rattle of six clicks, growing
     P("Temple Block Hi", "perc", templeBlock(620), reverb=.2), P("Temple Block Lo", "perc", templeBlock(430), reverb=.2), P("Guiro", "hat", guiroLong(noiseDecay=.22, attack=.09), reverb=.2),
     P("Bak", "perc", woodClack(1150, decay=.035, tone=.55) + woodClack(1230, attack=.012, level=.8), reverb=.25), P("Maracas", "hat", eggShaker(.05, .66, attack=.006), reverb=.2)]) # 1.0.9: temple blocks, guiro, the Korean bak, maracas
@@ -432,7 +526,7 @@ percKit("Metal and Bells", dict(revSize=.75, revDecay=2.2, revTone=.4, comp=.25,
 
 percKit("Synthetic", dict(revSize=.55, revDecay=1.5, dlyTime=3, dlyFeed=.45, comp=.25, glue=.25, tape=.15), [
     P("Zap Lo", "fx", zap(120)), P("Zap Mid", "fx", zap(300)), P("Zap Hi", "fx", zap(800, decay=.15)), P("Laser", "fx", zap(1500, decay=.3, pitch=36, pitchTime=.1), delay=.35),
-    P("Blip", "perc", blip(1200)), P("Blip Lo", "perc", blip(440)), P("FM Bell", "perc", [S("fm", tune=880, decay=1.5, chr=.35, spread=.62, pitch=0, snap=.2)], reverb=.3), P("FM Tom", "tom", [S("fm", tune=120, decay=.4, chr=.4, spread=.25, pitch=18, pitchTime=.06, snap=.3)]),
+    P("Blip", "perc", blip(1200)), P("Blip Lo", "perc", blip(440)), P("FM Bell", "perc", [S("fm", tune=880, decay=1.5, chr=.35, spread=.62, pitch=0, snap=.2)], reverb=.3), P("FM Tom", "tom", [S("fm", tune=110, decay=.4, chr=.4, spread=.25, pitch=18, pitchTime=.06, snap=.3)], pan=-.2),
     P("Ring Metal", "perc", [S("metal", tune=500, decay=.4, pitch=0, tone=.5, chr=.95, spread=.2, snap=.3)]), P("Square Perc", "perc", [S("pair", tune=400, spread=.33, decay=.18, chr=0, tone=.6, pitch=4, snap=.3)]),
     P("Sub Drop", "kick", subDrop(40)), P("Boom", "kick", kick808(42, 2, pitch=30, pitchTime=.08, drive=.4)), P("Noise Riser", "fx", noiseSweep(2, 1.9)), P("Noise Burst", "clap", [S(body=0, snap=.5, noise=1, noiseMode=BAND, tone=.6, noiseRes=.5, noiseDecay=.12)]),
     P("Click", "hat", [S(body=0, snap=1, tone=.9, noise=0)]), P("Glitch", "perc", [S("fm", tune=1900, decay=.06, chr=.9, spread=.9, pitch=12, pitchTime=.01, snap=.4)], grit=1, gritAmt=.6),
@@ -482,19 +576,20 @@ def vibraslap(**k): return [S("metal", tune=1900, decay=.9, pitch=0, tone=.6, ch
 # 21 GM Acoustic: a plain studio kit, and bank B carries on with the General MIDI drum map (Chinese cymbal to agogo)
 drumKit("GM Acoustic", dict(comp=.25, compPunch=.5, glue=.25, tape=.1, revSize=.45, revDecay=1.2, revTone=.55),
         kickAcoustic(57, .34), snareAcoustic(195, .22, .26), clap(.55, .3), snareAcoustic(222, .18, .22, chr=.5),
-        toms(tom, 73.4, decay=.85), hatAcoustic(.065), hatAcoustic(.03), hatAcoustic(.42), cymbal(2, 340), ride(2), stickDull(),
+        nine("GM Acoustic"), hatAcoustic(.065), hatAcoustic(.03), hatAcoustic(.42), cymbal(2, 340), ride(2), stickDull(),
         [P("Chinese Cymbal", "cym", cymbal(1.4, 280, chr=.9, tone=.7)), P("Ride Bell", "cym", rideBell()), P("Tambourine", "hat", tamb(.22)), P("Splash", "cym", cymbal(.8, 480)),
          P("Cowbell", "perc", cowbellReal(800)), P("Crash 2", "cym", cymbal(2.4, 300)), P("Vibraslap", "perc", vibraslap()), P("Ride 2", "cym", ride(2.3, tone=.8)),
          P("Hi Bongo", "perc", bongo(480)), P("Low Bongo", "perc", bongo(360)), P("Mute Hi Conga", "perc", conga(330, decay=.1, spread=.6)), P("Open Hi Conga", "perc", conga(330)),
          P("Low Conga", "perc", conga(240)), P("Hi Timbale", "perc", timbale(560)), P("Low Timbale", "perc", timbale(400)), P("High Agogo", "perc", agogo(1000))])
 
 # 22 Jazz: a small bop kit tuned high, a singing snare, brushes, and the ride carrying the time
-JT = toms(tom, 110, decay=.6, chr=.6, snap=.4, tone=.5) # 1.0.11: A D E F# G A, the main three D F# A
+JT9 = nine("Jazz"); LOW3["Jazz"] = JT9[:3]; JT = JT9[3:] # 1.0.12: nine toms (1.0.11: six, A D E F# G A)
+J = lambda n, i: P(n, "tom", JT[i][0], **JT[i][1])
 kit("Jazz", 0, dict(comp=.1, compPunch=.4, glue=.2, tape=.15, revSize=.5, revDecay=1.3, revTone=.5), [
     P("Kick", "kick", kickAcoustic(66, .4, snap=.4, tone=.4)), P("Cross Stick", "perc", stickDull() + [S(body=0, snap=.3, noise=.7, noiseMode=HIGH, tone=.6, noiseDecay=.055, noiseRes=.05, level=.3, vary=.4)]), P("Snare", "snare", snareAcoustic(235, .3, .2, chr=.85)),
-    P("Brush Slap", "snare", brushSlap()), P("Brush Swish", "snare", brushSwish()), P("Low Tom 2", "tom", JT[0]),
-    P("Closed Hat", "hat", hatAcoustic(.06, tone=.72), choke=HATS), P("Low Tom", "tom", JT[1]), P("Foot Hat", "hat", hatAcoustic(.03, tone=.65), choke=HATS), P("Mid Tom 2", "tom", JT[2]),
-    P("Open Hat", "ohat", hatAcoustic(.35, tone=.72), choke=HATS), P("Mid Tom", "tom", JT[3]), P("Hi Tom 2", "tom", JT[4]), P("Crash", "cym", cymbal(2.2, 320, tone=.75)), P("Hi Tom", "tom", JT[5]),
+    P("Brush Slap", "snare", brushSlap()), P("Brush Swish", "snare", brushSwish()), J("Low Tom 2", 0),
+    P("Closed Hat", "hat", hatAcoustic(.06, tone=.72), choke=HATS), J("Low Tom", 1), P("Foot Hat", "hat", hatAcoustic(.03, tone=.65), choke=HATS), J("Mid Tom 2", 2),
+    P("Open Hat", "ohat", hatAcoustic(.35, tone=.72), choke=HATS), J("Mid Tom", 3), J("Hi Tom 2", 4), P("Crash", "cym", cymbal(2.2, 320, tone=.75)), J("Hi Tom", 5),
     P("Ride", "cym", ride(2.4, tone=.8), level=2)], [
     P("Ride Sizzle", "cym", ride(3, tone=.85, noise=.3, noiseDecay=.5)), P("Ride Bell", "cym", rideBell()), P("Brush Tap", "snare", brushTap()), P("Brush Swirl", "snare", brushStir()),
     P("Snare Ghost", "snare", snareAcoustic(235, .2, .15, snap=.2), level=-10), P("Rim Shot", "perc", rim(1250, decay=.09)), P("Splash", "cym", cymbal(.7, 500, tone=.8)), P("Crash Dark", "cym", cymbal(2.6, 290, tone=.65)),
@@ -511,7 +606,7 @@ kit("Jazz", 0, dict(comp=.1, compPunch=.4, glue=.2, tape=.15, revSize=.5, revDec
 drumKit("Metal", dict(comp=.45, compPunch=.7, glue=.35, tape=.2, revSize=.45, revDecay=1.2, revTone=.5),
         kickAcoustic(62, .24, snap=.95, tone=.7) + [S("bar", tune=3000, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.35, pitch=0)],
         snareAcoustic(205, .24, .22, snap=.9, drive=.25), clap(.55, .3), snareAcoustic(228, .2, .2, snap=.95, chr=.6),
-        toms(tom, 73.4, decay=.9, snap=.75, tone=.6), hatAcoustic(.06, tone=.8), hatAcoustic(.03), hatAcoustic(.4, tone=.8), cymbal(2, 330), ride(2), stick(),
+        nine("Metal"), hatAcoustic(.06, tone=.8), hatAcoustic(.03), hatAcoustic(.4, tone=.8), cymbal(2, 330), ride(2), stick(),
         [P("Kick 2", "kick", kickAcoustic(61, .24, snap=.92, tone=.68, vary=.3) + [S("bar", tune=2900, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.33, pitch=0)]),
          P("Kick Tight", "kick", kickPunch(60, .18, snap=.9)), P("China", "cym", cymbal(1.5, 345, chr=.9, tone=.82) + air(.45, .4)), P("Crash 2", "cym", cymbal(2.4, 385) + air(.6, .4)), P("Splash", "cym", cymbal(.7, 500)),
          P("Stack", "cym", cymbal(.35, 300, chr=.9, tone=.7)), P("Crash Choked", "cym", cymbal(.25, 330)), P("Ride Bell", "cym", rideBell()), P("Snare Ghost", "snare", snareAcoustic(205, .15, .15, snap=.2), level=-10),
@@ -549,6 +644,7 @@ NAME_TRIM = [("Agogo", -6), ("Cuica", -6), ("^Triangle$", -7), ("Chimes", -8), (
 def trimOf(kit, pname, role, layers):
     t = TRIM.get((kit, pname), 0) + sum(d for n, d in NAME_TRIM if re.search(n, pname))
     t += SOUNDCHECK.get((kit, pname), 0)
+    t += TOMTRIM.get((kit, pname), 0) # 1.0.12: the toms by ear (tomlevel.py)
     if kit == "Metal and Bells" and role != "kick": t -= 3
     l = layers[0]
     if t in (0, -3) and kit + pname != "Metal and BellsTriangle" and "Ride" not in pname and role in ("perc", "cym", "hat", "fx") and l.get("model") in (MODELS["bell"], MODELS["bar"], MODELS["plate"], MODELS["fm"]) and l.get("tune", 0) >= 1200 and l.get("decay", 0) >= .3:
@@ -561,6 +657,18 @@ SOUNDCHECK = {}
 if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "soundcheck.txt")):
     for _l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "soundcheck.txt")):
         if "|" in _l and not _l.startswith("#"): _k, _p, _d = _l.rstrip("\n").split("|"); SOUNDCHECK[(_k, _p)] = float(_d)
+for _name, _low in LOW3.items(): # 1.0.12: the three new toms, Low Tom 5 (deepest) on C1, then Low Tom 4 and Low Tom 3; Jazz's bank C is its brushes, so D1 to D3
+    _pads = next(k[3] for k in KITS if k[0] == _name); _at = 48 if _name == "Jazz" else 32
+    _pads += [None] * (_at + 3 - len(_pads)); assert not any(_pads[_at:_at + 3]), _name
+    for _j, (_layers, _fx) in enumerate(_low): _pads[_at + _j] = P(LOW_TOMS[_j], "tom", _layers, **_fx)
+for _name, _low in LOW_EXTRA.items():
+    _pads = next(k[3] for k in KITS if k[0] == _name); _pads += [None] * (35 - len(_pads)); assert not any(_pads[32:35]), _name
+    _pads[32:35] = _low
+# 1.0.12: the toms' levels by ear, next to the snare and the kick (tomlevel.py)
+TOMTRIM = {}
+if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tomtrims.txt")):
+    for _l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tomtrims.txt")):
+        if "|" in _l and not _l.startswith("#"): _k, _p, _d = _l.rstrip("\n").split("|"); TOMTRIM[(_k, _p)] = float(_d)
 def swap(kit, a, b):
     pads = next(k[3] for k in KITS if k[0] == kit)
     pads += [None] * (32 - len(pads)); pads[a], pads[b] = pads[b], pads[a]
@@ -634,7 +742,7 @@ def main():
         for line in open(tf):
             if "|" in line and not line.startswith("#"): n, v = line.rstrip("\n").split("|"); trims[n] = [float(x) for x in v.split()]
     for k, (name, kind, master, pads) in enumerate(KITS):
-        assert len(pads) <= 48, name
+        assert len(pads) <= 64, name
         mvals = dict(zip(MASTER, MASTER_DEF)); mvals.update(master)
         enc = []
         for i, pad in enumerate(pads):
@@ -652,7 +760,7 @@ def main():
         room, big = fxStates(name, mvals, pads); t = trims.get(name, [0, 0, 0, 0])
         fxrows.append('    {"%s", "%s", {%s}},' % (room, big, ", ".join("%.2ff" % x for x in t)))
     out = ["// Written by niilbongo/tools/kits.py. Do not edit: change the script and run it again.", "#pragma once", "", "namespace nb {",
-           "struct FactoryKit { const char* name; int kind; const char* master; const char* pads[48]; };",
+           "struct FactoryKit { const char* name; int kind; const char* master; const char* pads[64]; };",
            "// Each pad: name|role|f <pad fields>|s <layer fields>|s ... Fields are index=value, defaults left out.",
            "inline const FactoryKit kFactoryKits[] = {"] + rows + ["};", "constexpr int kNumFactoryKits = %d;" % len(KITS),
            "// 1.0.8: each kit's Room and Big (master fields index=value|pad:reverb:delay ...), and every state's trim in dB (Dry, Room, Mix, Big)",

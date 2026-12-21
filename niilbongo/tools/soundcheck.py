@@ -8,7 +8,7 @@
 kits.py levels pads by their loudest 10 ms, unweighted. Eetu heard one ringing sound after another as far too loud (bells,
 cowbells, agogos, triangles, foley clinks): a ring holds its level for a long time, and sits at 1 to 5 kHz, where the ear is
 most sensitive. So this check weighs each pad by the ear's equal-loudness curve (ISO 226, 70 phon) over its loudest 200 ms,
-and compares it with its kit: drum kits with the median of snare, clap, snare 2 and the toms; percussion kits with the
+and compares it with its kit: drum kits with the median of snare, clap, snare 2 and the toms (1.0.12: as 1.0.11 measured it); percussion kits with the
 median of their main drums. Calibrated on the 26 pads he called too loud in 1.0.6: every one stood out by 1.7 dB or more over
 these caps, while the median unflagged pad sat near its kit. --write adds the cut for every pad over its cap to
 soundcheck.txt (kit|pad|dB, cumulative), which kits.py applies. Run it again after kits.py: it should find nothing.
@@ -32,6 +32,11 @@ RING = ("Bell", "Cowbell", "Agogo", "Kalimba", "Chime", "Triangle", "Crotale", "
 # how far above its kit's reference each kind of pad may sit, in weighted dB (drum kits, percussion kits)
 CAP = {0: dict(ring=2, perc=3, clap=10, cym=7, ride=3.5, ohat=3.5, hat=0, snare=4, tom=4, kick=4, fx=6),
        1: dict(ring=2, perc=5, clap=4, cym=4, ride=4, ohat=4, hat=4, snare=4, tom=6, kick=4, fx=4)}
+
+# 1.0.12: the toms were re-voiced, nine of them, and set by ear by tomlevel.py, so they no longer set a drum kit's reference: each
+# keeps the reference it had in 1.0.11 (the median of snare, clap, snare 2 and its six toms), measured from its snares and clap
+REF_1011 = {"House": 4, "Techno": -0.46, "Trance": -3.32, "DnB": -2.64, "Jungle": -2.84, "Hip-Hop": -4.26, "Trap": 0, "Synthwave": -0.76, "Electro": 6.54,
+            "Breakbeat": -3.41, "Lo-fi Chill": -1.84, "Pop Rock": -3.89, "GM Acoustic": -4.4, "Jazz": 5.91, "Metal": -6.18}
 
 def group(role, name):
     if role in ("riser", "fx"): return "fx"
@@ -63,7 +68,7 @@ def main():
     bykit = {}
     for r in rows: bykit.setdefault(r["kit"], []).append(r)
     for rs in bykit.values():
-        if rs[0]["kind"] == 0: ref = st.median(r["m"] for r in rs if r["i"] in (2, 3, 4, 5, 7, 9, 11, 12, 14))
+        if rs[0]["kind"] == 0: ref = st.median(r["m"] for r in rs if r["i"] in (2, 3, 4)) + REF_1011.get(rs[0]["kit"], -2.6)
         else: ref = st.median(r["m"] for r in rs if r["i"] < 16 and r["role"] not in ("clap", "fx", "riser") and not any(w in r["pad"] for w in RING))
         for r in rs: r["rel"] = r["m"] - ref
     tf = os.path.join(HERE, "soundcheck.txt"); have = {}
@@ -80,4 +85,4 @@ def main():
         for kit, pad, g, rel, cut in over: have[(kit, pad)] = round(max(-24, have.get((kit, pad), 0) + cut), 1)
         open(tf, "w").write("# Written by soundcheck.py: decibels kits.py adds to a pad's level. Cumulative: run the check again after kits.py.\n" +
                             "".join("%s|%s|%g\n" % (k, p, d) for (k, p), d in sorted(have.items())))
-main()
+if __name__ == "__main__": main()

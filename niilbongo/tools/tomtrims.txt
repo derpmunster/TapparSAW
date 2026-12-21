@@ -1,0 +1,136 @@
+# Written by tomlevel.py: decibels kits.py adds to a tom's level. Cumulative: run it again after kits.py.
+Breakbeat|Hi Tom|-6.1
+Breakbeat|Hi Tom 2|-6.2
+Breakbeat|Low Tom|-4.6
+Breakbeat|Low Tom 2|-3.9
+Breakbeat|Low Tom 3|-3
+Breakbeat|Low Tom 4|-2
+Breakbeat|Low Tom 5|-3.5
+Breakbeat|Mid Tom|-6.1
+Breakbeat|Mid Tom 2|-5.5
+DnB|Hi Tom|1.2
+DnB|Hi Tom 2|0.7
+DnB|Low Tom|0.2
+DnB|Low Tom 2|0.4
+DnB|Low Tom 3|0.5
+DnB|Low Tom 4|0.3
+DnB|Low Tom 5|0.3
+DnB|Mid Tom|0.4
+DnB|Mid Tom 2|0.3
+Electro|Hi Tom|-12.1
+Electro|Hi Tom 2|-12.6
+Electro|Low Tom|-11.1
+Electro|Low Tom 2|-10.6
+Electro|Low Tom 3|-8.7
+Electro|Low Tom 4|-7.7
+Electro|Low Tom 5|-6.1
+Electro|Mid Tom|-12
+Electro|Mid Tom 2|-11.9
+GM Acoustic|Hi Tom|-2
+GM Acoustic|Hi Tom 2|-1.7
+GM Acoustic|Low Tom|0.1
+GM Acoustic|Low Tom 2|-0.1
+GM Acoustic|Low Tom 3|-0.2
+GM Acoustic|Low Tom 4|-2.2
+GM Acoustic|Low Tom 5|-2
+GM Acoustic|Mid Tom|-1
+GM Acoustic|Mid Tom 2|-0.2
+Hip-Hop|Hi Tom|-1
+Hip-Hop|Hi Tom 2|-1.1
+Hip-Hop|Low Tom|1
+Hip-Hop|Low Tom 2|0.7
+Hip-Hop|Low Tom 3|1.3
+Hip-Hop|Low Tom 4|1.2
+Hip-Hop|Low Tom 5|1
+Hip-Hop|Mid Tom|-0.7
+Hip-Hop|Mid Tom 2|0
+House|Hi Tom|-6.5
+House|Hi Tom 2|-6.9
+House|Low Tom|-4
+House|Low Tom 2|-3.5
+House|Low Tom 3|-1.8
+House|Low Tom 4|-0.1
+House|Low Tom 5|0.1
+House|Mid Tom|-6.4
+House|Mid Tom 2|-5
+Jazz|Hi Tom|0.5
+Jazz|Hi Tom 2|0.4
+Jazz|Low Tom|1.6
+Jazz|Low Tom 2|1.5
+Jazz|Low Tom 3|1.6
+Jazz|Low Tom 4|1.3
+Jazz|Low Tom 5|1.8
+Jazz|Mid Tom|0.4
+Jazz|Mid Tom 2|1.4
+Jungle|Hi Tom|-4.3
+Jungle|Hi Tom 2|-4.3
+Jungle|Low Tom|-3.1
+Jungle|Low Tom 2|-3
+Jungle|Low Tom 3|-1.9
+Jungle|Low Tom 4|-0.5
+Jungle|Low Tom 5|-4.2
+Jungle|Mid Tom|-4.3
+Jungle|Mid Tom 2|-4
+Lo-fi Chill|Hi Tom|-1.8
+Lo-fi Chill|Hi Tom 2|-1.5
+Lo-fi Chill|Low Tom|-0.3
+Lo-fi Chill|Low Tom 2|-0.3
+Lo-fi Chill|Low Tom 3|-0.3
+Lo-fi Chill|Low Tom 4|-0.3
+Lo-fi Chill|Low Tom 5|-0.3
+Lo-fi Chill|Mid Tom|-1.4
+Lo-fi Chill|Mid Tom 2|-0.3
+Metal|Hi Tom|2
+Metal|Hi Tom 2|2.3
+Metal|Low Tom|-0.1
+Metal|Low Tom 2|-3.4
+Metal|Low Tom 3|-4.2
+Metal|Low Tom 4|-4.1
+Metal|Low Tom 5|-4.1
+Metal|Mid Tom|2.2
+Metal|Mid Tom 2|2.3
+Pop Rock|Hi Tom|-0.7
+Pop Rock|Hi Tom 2|-1
+Pop Rock|Low Tom|1.5
+Pop Rock|Low Tom 2|1.8
+Pop Rock|Low Tom 3|2.6
+Pop Rock|Low Tom 4|1.3
+Pop Rock|Low Tom 5|1.5
+Pop Rock|Mid Tom|0.2
+Pop Rock|Mid Tom 2|0.8
+Synthwave|Hi Tom|-14.9
+Synthwave|Hi Tom 2|-14.8
+Synthwave|Low Tom|-11.7
+Synthwave|Low Tom 2|-11
+Synthwave|Low Tom 3|-8.3
+Synthwave|Low Tom 4|-7.4
+Synthwave|Low Tom 5|-5.5
+Synthwave|Mid Tom|-13.4
+Synthwave|Mid Tom 2|-12.8
+Techno|Hi Tom|-9.5
+Techno|Hi Tom 2|-9.9
+Techno|Low Tom|-9.6
+Techno|Low Tom 2|-9.2
+Techno|Low Tom 3|-8.4
+Techno|Low Tom 4|-7.5
+Techno|Low Tom 5|-6.3
+Techno|Mid Tom|-9.9
+Techno|Mid Tom 2|-9.9
+Trance|Hi Tom|-4.1
+Trance|Hi Tom 2|-4.2
+Trance|Low Tom|-2.5
+Trance|Low Tom 2|-1.2
+Trance|Low Tom 3|-0.7
+Trance|Low Tom 4|0.1
+Trance|Low Tom 5|0
+Trance|Mid Tom|-4.4
+Trance|Mid Tom 2|-2.8
+Trap|Hi Tom|-7.3
+Trap|Hi Tom 2|-6
+Trap|Low Tom|-2.3
+Trap|Low Tom 2|-0.7
+Trap|Low Tom 3|-0.7
+Trap|Low Tom 4|-0.9
+Trap|Low Tom 5|-0.7
+Trap|Mid Tom|-4.6
+Trap|Mid Tom 2|-3.9

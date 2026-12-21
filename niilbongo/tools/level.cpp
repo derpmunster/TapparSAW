@@ -9,7 +9,7 @@ int main() {
     auto fresh = [] { auto p = std::make_unique<Drums>(); p->setSampleRate(48000); return p; }; std::unique_ptr<Drums> dp = fresh(); /* a fresh engine for each pad: its hit does not depend on what was measured before it */
     for (int k = 0; k < kNumFactoryKits; ++k) {
         Kit kit = factoryKit(k);
-        for (int i = 0; i < 48; ++i) {
+        for (int i = 0; i < kPads; ++i) {
             if (kit.pad[i].empty()) continue;
             dp = fresh(); Drums& d = *dp;
             { std::lock_guard<std::mutex> g(d.edit); d.kit = kit; float* m = d.kit.master; m[MRevLevel] = m[MDlyLevel] = m[MComp] = m[MGlue] = m[MTape] = m[MLimit] = 0; m[MVolume] = 0;

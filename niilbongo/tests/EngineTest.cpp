@@ -19,7 +19,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); bool finite = true, sounds = true, ends = true, under = true; int pads = 0;
         for (int k = 0; k < kNumFactoryKits; ++k) {
             { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(k); } d->flush();
-            for (int i = 0; i < 48; ++i) { if (d->kit.pad[i].empty()) continue; ++pads; d->tap(i, 1); const float pk = run(*d, sr / 2, &finite); sounds &= pk > .003f; under &= pk <= .8915f; }
+            for (int i = 0; i < kPads; ++i) { if (d->kit.pad[i].empty()) continue; ++pads; d->tap(i, 1); const float pk = run(*d, sr / 2, &finite); sounds &= pk > .003f; under &= pk <= .8915f; }
             run(*d, sr * 14, &finite); ends &= d->activeVoices() == 0;
         }
         check(kNumFactoryKits == 23 && pads > 600, "23 factory kits with their pads"); check(sounds, "every pad sounds"); check(finite, "every sample finite"); check(under, "the limiter keeps the output under -1 dB"); check(ends, "every voice ends");
@@ -189,7 +189,8 @@ int main() {
             d->trigger(i, vel, gate); for (int at = 0; at < len; at += 256) { d->render(o, 1, 256); out.insert(out.end(), L.begin(), L.end()); } return out; };
         check(take(20, "Low Tom", -1, 0, .9f, 0, sr / 2) == take(20, "Low Tom", TGlide, .5f, .9f, 0, sr / 2) && take(21, "Swish Long", -1, 0, .5f, sr / 4, sr / 2) == take(21, "Swish Long", TPressure, .5f, .5f, sr / 4, sr / 2), "at 50 % the Touch knobs leave the sound exactly as made");
         auto crossings = [](const std::vector<float>& x, int n) { int c = 0; for (int i = 1; i < n && i < (int)x.size(); ++i) c += (x[i - 1] < 0) != (x[i] < 0); return c; };
-        check(crossings(take(20, "Low Tom", TGlide, 1, 1, 0, sr / 4), sr / 10) > crossings(take(20, "Low Tom", TGlide, 0, 1, 0, sr / 4), sr / 10) + 2, "Tom glide: a tom starts higher at 100 % than at 0 %");
+        auto lp = [](std::vector<float> x) { float a = 0, b = 0; const float k = 1 - std::exp(-6.2832f * 250 / 48000); for (auto& v : x) { a += (v - a) * k; b += (a - b) * k; v = b; } return x; }; // 1.0.12: the head's note alone, not its overtones and the stick
+        check(crossings(lp(take(20, "Low Tom", TGlide, 1, 1, 0, sr / 4)), sr / 10) > crossings(lp(take(20, "Low Tom", TGlide, 0, 1, 0, sr / 4)), sr / 10) + 2, "Tom glide: a tom starts higher at 100 % than at 0 %");
         auto band = [](const std::vector<float>& x, float lo, float hi) { double e = 0, a = 0, b = 0; const float ka = 1 - std::exp(-6.2832f * hi / 48000), kb = 1 - std::exp(-6.2832f * lo / 48000); for (float v : x) { a += (v - a) * ka; b += (a - b) * kb; e += (a - b) * (a - b); } return e; };
         { const auto a = take(20, "Low Tom", TShell, 1, .6f, 0, sr / 4), b = take(20, "Low Tom", TShell, 0, .6f, 0, sr / 4); std::vector<float> dif(a.size()); for (size_t i = 0; i < a.size(); ++i) dif[i] = a[i] - b[i];
           double ed = 0, eb = 0; for (size_t i = 0; i < b.size(); ++i) { ed += dif[i] * dif[i]; eb += b[i] * b[i]; }

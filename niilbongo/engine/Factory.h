@@ -17,7 +17,7 @@ inline Kit factoryKit(int index, std::string* roles = nullptr) {
     Kit k; const FactoryKit& fk = kFactoryKits[std::clamp(index, 0, kNumFactoryKits - 1)];
     std::snprintf(k.name, sizeof k.name, "%s", fk.name); k.kind = fk.kind;
     readFields(fk.master, fk.master + std::strlen(fk.master), k.master, kNumMaster);
-    for (int i = 0; i < 48; ++i) { // banks A and B, and (1.0.10) bank C for the Jazz kit's brushes
+    for (int i = 0; i < kPads; ++i) { // banks A and B, (1.0.10) bank C for the Jazz kit's brushes, (1.0.12) the three low toms on C or D
         const char* s = fk.pads[i]; if (!s || !*s) continue;
         Pad& p = k.pad[i]; int part = 0, layer = 0;
         for (const char* a = s; ; ++part) {

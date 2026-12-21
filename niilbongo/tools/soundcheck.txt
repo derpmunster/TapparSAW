@@ -57,7 +57,6 @@ Hip-Hop|Snare|-1.1
 Hip-Hop|Woodblock|-3.4
 House|Clap Room|-3
 House|Cowbell|-2.9
-House|Hi Tom|-1.5
 House|Ride Bell|-2.1
 House|Stab Perc|-2.1
 House|Sub Boom|-3
@@ -150,7 +149,6 @@ Pop Rock|Cowbell|-4.6
 Pop Rock|Ride Bell|-3.4
 Synthetic|Downlifter|-4.2
 Synthetic|FM Bell|-4.5
-Synthwave|Hi Tom|-0.6
 Synthwave|Orch Hit Perc|-2.9
 Synthwave|Ride Bell|-0.8
 Techno|Industrial Clank|-1.5
@@ -159,4 +157,3 @@ Trance|Downlifter|-9.9
 Trance|Ride Bell|-1.2
 Trance|Snare 2|-7.5
 Trap|Bell Perc|-11.3
-Trap|Hi Tom|-0.9

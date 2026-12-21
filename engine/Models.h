@@ -389,27 +389,36 @@ struct Piano {
         Modes& m = str[cur]; m.clear(); knock.clear(); hp = 0; wasUp = false; dampers = note <= 88.5f;
         x0 = std::pow(.1f + .9f * v, 1.25f);
         const float B = stretchB(note) * K.stretch, place = 1 / (8 + std::clamp((note - 21) / 22, 0.f, 3.f)), // struck at an eighth of the string, nearer the end higher up
-            fc = K.hammer * (1 + 5 * v * v) * std::exp2((note - 60) / 24) * std::exp2(2.5f * (k[0] - .5f)), decay = around(k[2], 2.5f),
+            fc = K.hammer * (1 + 5 * v * v) * std::exp2((note - 60) / (note < 60 ? 36.f : 72.f)) * std::exp2(2.5f * (k[0] - .5f)), decay = around(k[2], 2.5f),
             tauP = std::max(byKey(note, K.tau, 13.3f) * decay, .12f), tauA = std::max(byKey(note, K.afterTau, 16) * decay, tauP),
             rg = dampers ? 6.9f / (K.damp * std::exp2((60 - note) / 24)) : 0, bodyAmt = 2 * k[1], apart = std::exp2((.3f + 3 * k[3] + 12 * k[3] * k[3] * k[3] * k[3]) / 1200), // Shimmer: 0.3 to 15 cents, a honky-tonk at the top
             ny = .46f * (float)in.sr, after = std::min(K.after * std::exp2((note - 60) / 24), .25f), res = k[5] * (in.pedal > .5f ? 1.f : .25f); // the aftersound stands out more high up
         auto body = [&](float f) { float g = 1; for (const auto& b : K.body) { const float r = f / b[0] - b[0] / f; g += bodyAmt * .5f * b[2] / (1 + b[1] * b[1] * r * r); }
             const float h = (f / K.hpHz) * (f / K.hpHz); return g * h / (1 + h); };
         float norm = 0, a[56], r[56]; int parts = 0;
+        const float slope = std::clamp(.55f + .45f * (note - 36) / 36, .55f, 1.f); // the bass strings give their upper partials more (1.11.1)
         for (int n = 1; n <= 56; ++n) {
             r[parts] = n * std::sqrt((1 + B * n * n) / (1 + B)); const float f = in.hz * r[parts]; if (f > ny || f > 12000) break;
-            const float q = (f / fc) * (f / fc); a[parts] = std::sin(n * 3.14159265f * place) / n / std::sqrt(1 + q * q) * body(f); norm += a[parts] * a[parts]; ++parts;
+            const float q = (f / fc) * (f / fc); a[parts] = std::sin(n * 3.14159265f * place) / std::pow((float)n, slope) / std::sqrt(1 + q * q) * body(f); norm += a[parts] * a[parts]; ++parts;
         }
-        const float g = x0 * .9f / std::sqrt(std::max(norm, 1e-12f)), top = std::sqrt(norm) * 1e-4f;
-        for (int i = 0; i < parts; ++i) { if (std::fabs(a[i]) < top) continue; const float f = in.hz * r[i], hiP = 1 + (f / 3000) * (f / 3000), hiA = 1 + (f / 1800) * (f / 1800);
-            const float d = 1 + .25f * rng.bi(); // each partial's strings a little differently apart
-            m.add(r[i] * std::exp2(std::log2(apart) * d), g * a[i] * (1 - after), 6.9f * hiP / tauP, rg);
-            m.add(r[i] / std::exp2(std::log2(apart) * d), g * a[i] * after, 6.9f * hiA / tauA, rg); }
+        const float g = x0 * 1.f / std::sqrt(std::max(norm, 1e-12f)), top = std::sqrt(norm) * 1e-4f, cents = std::log2(apart);
+        // 1.11.1: a piano note is not one sound fading but many. Each partial meets the bridge its own way, so each falls at its own
+        // rate, and the fundamental, which the soundboard takes best, goes first: the note gets thinner and brighter as it rings,
+        // where an electric piano turns into a sine. The strings of a key beat against each other on every partial, some deeply.
+        const float fundFast = note < 48 ? .75f : note < 72 ? .5f : .7f;
+        for (int i = 0; i < parts; ++i) { if (std::fabs(a[i]) < top) continue; const float f = in.hz * r[i], hiP = 1 + (f / 6000) * (f / 6000), hiA = 1 + (f / 3000) * (f / 3000);
+            const float d = 1 + .5f * rng.bi(), own = std::exp2(.7f * rng.bi()) * (i == 0 ? fundFast : 1.25f), aft = std::min(after * std::exp2(1.2f * rng.bi()), .45f);
+            const float pr = g * a[i] * (1 - aft), split = i < 20 ? .25f + .2f * (.5f + .5f * rng.bi()) : 0; // a second string of the prompt sound, a little apart: the beat
+            m.add(r[i] * std::exp2(cents * d), pr * (1 - split), 6.9f * hiP / (tauP * own), rg);
+            if (split > 0) m.add(r[i] * std::exp2(-cents * d * (.5f + (.5f + .5f * rng.bi()))), pr * split, 6.9f * hiP / (tauP * own * .9f), rg);
+            if (i < 36) m.add(r[i] / std::exp2(cents * d), g * a[i] * aft, 6.9f * hiA / tauA, rg); }
         if (res > .01f) { m.startLater((int)(.025f * in.sr)); // other strings, free with the pedal down, take up the note's partials a moment later
             for (int i = 0; i < std::min(parts, 12); ++i) m.add(r[i] * std::exp2(rng.bi() * 2.5f / 1200), g * a[i] * .16f * res, 6.9f * .7f / tauA, rg); }
-        const float thump = x0 * (.2f + .8f * v) * k[4] * .06f;
+        const float thump = x0 * (.2f + .8f * v) * k[4] * .9f * std::min(K.hammer / 400, 1.f); /* the felt strip muffles it */ // 1.11.1: the hammer and the board are heard, not only the strings
         knock.add(K.knockHz / in.hz, thump, 6.9f / .05f, 6.9f / .05f); for (const auto& b : K.body) knock.add(b[0] / in.hz, thump * .3f * b[2] * bodyAmt, 3.14159265f * b[0] / b[1], 3.14159265f * b[0] / b[1]);
-        noiseAmt = k[4]; noise = x0 * .05f * k[4] * (.3f + v); noiseFall = std::exp(-1 / (.008f * (float)in.sr)); ng = NoiseBand::coefG(K.noiseHz * (.6f + .8f * v), in.sr); nb = {};
+        for (int j = 0; j < 10; ++j) { const float hz = 150 * std::exp2(4.6f * (j + .5f + .4f * rng.bi()) / 10); // the soundboard's own ring, many small modes
+            if (hz < ny) knock.add(hz / in.hz, thump * .35f * (rng.bi() < 0 ? -1 : 1) * (.5f + .5f * v), 6.9f / (.03f + .06f * (.5f + .5f * rng.bi())), 6.9f / .03f); }
+        noiseAmt = k[4]; noise = x0 * .12f * k[4] * (.3f + v); noiseFall = std::exp(-1 / (.012f * (float)in.sr)); ng = NoiseBand::coefG(K.noiseHz * (.6f + .8f * v), in.sr); nb = {};
         damp = 0; dampFall = std::exp(-1 / (.04f * (float)in.sr)); lowCut = 1 - std::exp(-6.2832f * 25 / (float)in.sr); rings = true;
     }
     void render(float* out, int len, const ModelIn& in, float gain) {

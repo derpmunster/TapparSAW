@@ -127,9 +127,11 @@ def with_accent(kit, rnd, times, path, bpm, swing, per, W):
     return [(times[0], a)] + walk(rest, path, bpm, swing, per)
 
 def rise(notes, rnd, ghosts=()):
-    """velocities: from 56-70 % up to an accent on the last note (the ghost strokes stay ghosts)"""
+    """velocities: from 66-80 % up to an accent on the last note (the ghost strokes stay ghosts). Real drummers' fills (647, measured)
+    start at a median 76 % and end at 91 %, the toms at 94 % of the snare's velocity: 1.0.12 third pass (Eetu: "dynamics are still a
+    bit off") lifted the start from 56-70 %, which left a fill's first notes some 5 dB under the groove"""
     main = [i for i in range(len(notes)) if i not in ghosts]
-    v0 = rnd.uniform(.56, .7); out = []
+    v0 = rnd.uniform(.66, .8); out = []
     for i, (t, d) in enumerate(notes):
         if i in ghosts: out.append((t, d, rnd.choice((.3, .35, .4)))); continue
         k = main.index(i); f = k / max(1, len(main) - 1)

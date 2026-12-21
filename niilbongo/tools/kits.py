@@ -222,12 +222,12 @@ def withFx(sets, **fx): return [(layers, dict(fx, pan=tomPan(i))) for i, layers 
 def addLayer(sets, fn): return [layers + fn(i, layers[0]) for i, layers in enumerate(sets)]
 def rimLayer(level=.45): # the hardest hits (velocity 115 and up) catch the rim too: a brighter, cutting crack over the head
     return lambda i, l: [S("tom", tune=l["tune"] * 1.02, decay=round(l["decay"] * .3, 3), pitch=l["pitch"] * .6, pitchTime=.02, chr=.25, spread=.95, snap=1, tone=.95, velLo=.9, level=level, vary=.3)]
-def headLayer(level=2, ring=1, chr=.95, upper=1.3, slap=.9, slapDecay=.07, slapTone=.56): # 1.0.12 second pass: a recorded tom is never three partials.
+def headLayer(level=2, ring=1, chr=.95, upper=1.3, slap=.9, slapDecay=.07, slapTone=.56, velLevel=.7): # 1.0.12 second pass: a recorded tom is never three partials.
     # The head's other modes ring under it (a struck membrane's, 1.6 to 4.6 times the note, and its higher ones up to some ten times), and the stick
     # slaps the head: a band of noise at 1.5-4 kHz that dies in some 25 ms. (A layer's level goes to 2, so the tom's own layer sits at .91 under these.)
-    return lambda i, l: [S("membrane", tune=l["tune"], decay=round(l["decay"] * ring, 3), pitch=l["pitch"], pitchTime=l["pitchTime"], chr=chr, spread=.85, snap=0, tone=.8, level=level, vary=.3),
-                         S("membrane", tune=round(l["tune"] * 2.3, 2), decay=round(l["decay"] * ring * .8, 3), pitch=l["pitch"], pitchTime=l["pitchTime"], chr=chr, spread=.6, snap=0, tone=.8, level=upper, vary=.3),
-                         S(body=0, snap=0, noise=1, noiseMode=BAND, tone=slapTone, noiseRes=.35, noiseDecay=slapDecay, velTone=.8, level=slap, vary=.3)]
+    return lambda i, l: [S("membrane", tune=l["tune"], decay=round(l["decay"] * ring, 3), pitch=l["pitch"], pitchTime=l["pitchTime"], chr=chr, spread=.85, snap=0, tone=.8, level=level, vary=.3, velLevel=velLevel),
+                         S("membrane", tune=round(l["tune"] * 2.3, 2), decay=round(l["decay"] * ring * .8, 3), pitch=l["pitch"], pitchTime=l["pitchTime"], chr=chr, spread=.6, snap=0, tone=.8, level=upper, vary=.3, velLevel=velLevel),
+                         S(body=0, snap=0, noise=1, noiseMode=BAND, tone=slapTone, noiseRes=.35, noiseDecay=slapDecay, velTone=.8, level=slap, vary=.3, velLevel=velLevel)]
 def triggerClick(level=.32): # a metal drummer's triggered tom: a hard, short click on top of every hit
     return lambda i, l: [S("bar", tune=2600 + 60 * i, decay=.012, chr=.2, spread=.3, snap=1, tone=.9, pitch=0, level=level)]
 
@@ -259,7 +259,10 @@ def nine(kit):
         # 1.0.12 third pass (Eetu on the 1.0.12 reel, Rock Anthem's fill: "the bongos sound off still"): measured against recorded toms they were
         # a sine and a click, with nothing between 1 and 2 kHz (-50 dB against -20); the head's other modes and the stick's slap (headLayer, as the
         # break kits got) give them a drum's body, the click is darker and the bend nearer a real tom's (about 5 semitones on a hard floor hit)
-        return withFx(addLayer(acousticToms(55, "rock", ring=1.35, bendLo=6.4, bendHi=4, pitchTime=(.1, .06), chr=.55, spread=.62, snap=.7, tone=.35, level=.91), headLayer(ring=1.5, chr=.7, upper=.75, slap=.45, slapTone=.55)))
+        # Then (Eetu: "Improvement, dynamics are still a bit off"): a tom answered velocity twice as steeply as the kit's snare (5 dB from 72 to
+        # 127 against 3), so a fill that rises from soft jumped out of the groove; velLevel .45 brings them near the snare (real drummers' toms
+        # in fills: median velocity .94 of the snare's)
+        return withFx(addLayer(acousticToms(55, "rock", ring=1.35, bendLo=6.4, bendHi=4, pitchTime=(.1, .06), chr=.55, spread=.62, snap=.7, tone=.35, level=.91, velLevel=.45), headLayer(ring=1.5, chr=.7, upper=.75, slap=.45, slapTone=.55, velLevel=.45)))
     if kit == "GM Acoustic": # the neutral studio reference: the 1.0.11 Tom, extended down
         return withFx(acousticToms(58.27, "maj6"))
     if kit == "Jazz": # a small bop kit: high, open, singing single tones with little bend, the rim on the hardest hits

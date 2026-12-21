@@ -150,7 +150,7 @@ template <class R> inline int drummerFill(FillNote* o, int maxNotes, int kit, ui
     if (nd == 1) path[0] = lo;
     const bool snareFirst = !kickEach && !ghosts && shape != Roll && shape != Glide && hasSnare && nd >= 3 && G > 2 && rnd() < .3f;
     const int total = nw + (accent >= 0), house = kit == 0;
-    const float v0 = .56f + .14f * rnd(); int k = 0;
+    const float v0 = .66f + .14f * rnd(); int k = 0; // 1.0.12 third pass: real drummers start a fill at a median 76 % (fills.rise)
     auto velAt = [&](int i) { const float f = total > 1 ? i / (float)(total - 1) : 1.f; const float v = i == total - 1 ? (a < .34f ? .9f : 1.f) : v0 + (.9f - v0) * std::pow(f, 1.2f); return house ? .25f + .25f * v : v; };
     if (accent >= 0) emit(first, tom(accent), velAt(k++));
     for (int i = 0; i < nw; ++i, ++k) {

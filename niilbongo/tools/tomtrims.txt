@@ -89,15 +89,15 @@ Metal|Low Tom 4|-4.1
 Metal|Low Tom 5|-4.1
 Metal|Mid Tom|2.2
 Metal|Mid Tom 2|2.3
-Pop Rock|Hi Tom|-5.1
-Pop Rock|Hi Tom 2|-5.6
-Pop Rock|Low Tom|-3.5
-Pop Rock|Low Tom 2|-3.1
-Pop Rock|Low Tom 3|-1.2
-Pop Rock|Low Tom 4|-2.1
-Pop Rock|Low Tom 5|-1.9
-Pop Rock|Mid Tom|-4.8
-Pop Rock|Mid Tom 2|-4.3
+Pop Rock|Hi Tom|-5.9
+Pop Rock|Hi Tom 2|-6.4
+Pop Rock|Low Tom|-4.3
+Pop Rock|Low Tom 2|-3.9
+Pop Rock|Low Tom 3|-2
+Pop Rock|Low Tom 4|-2.9
+Pop Rock|Low Tom 5|-2.7
+Pop Rock|Mid Tom|-5.5
+Pop Rock|Mid Tom 2|-5
 Synthwave|Hi Tom|-14.9
 Synthwave|Hi Tom 2|-14.8
 Synthwave|Low Tom|-11.7

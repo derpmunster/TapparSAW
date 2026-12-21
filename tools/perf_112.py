@@ -52,11 +52,23 @@ def shell(ch, p, opens):  # root, seventh, third on three strings: the jazz comp
         f = [find(b, {ch.root}, p, opens), find(b + 2, {ch.seventh}, p, opens), find(b + 3, {ch.third}, p, opens)]
         if None not in f: out = [-1] * 6; out[b], out[b + 2], out[b + 3] = f; return out
     return None
+def ringing_top(v, ch):
+    """1.13 cycle 12, the pop acoustic's drone: the top two strings stay open through the changes where the open note is a chord
+    tone or a colour (2, 4, 6, b7, 7); a major chord may lose its third to it (the sus2 and sus4 of pop), a minor chord keeps it."""
+    if v is None: return None
+    v = list(v); colour = set(ch.pcs) | {(ch.root + d) % 12 for d in (2, 5, 9, 10, 11)}
+    for s in (5, 4):
+        if v[s] < 0 or v[s] == 0 or OPEN[s] % 12 not in colour: continue
+        w = list(v); w[s] = 0
+        if ch.minor and not any(f >= 0 and (OPEN[t] + f) % 12 == ch.third for t, f in enumerate(w)): continue
+        v = w
+    return v
 def shape(ch, prev, kind='full'):
     """A playable voicing near the hand: the open position when the chord has one, else a barre at the root."""
     rf = [(ch.root - OPEN[0]) % 12, (ch.root - OPEN[1]) % 12]; best = None
     for p, opens in [(0, True)] + [(p, False) for p in range(1, 12)]:
         if kind == 'full': v = voice(ch, p, opens)
+        elif kind == 'pop': v = ringing_top(voice(ch, p, opens), ch)
         elif kind == 'top': v = voice(ch, p, opens, [3, 4, 5], bass=False)
         elif kind == 'mid': v = voice(ch, p, opens, [2, 3, 4], bass=False)
         else: v = shell(ch, p, opens)
@@ -88,7 +100,7 @@ def mask_of(strings): return sum(1 << s for s in strings)
 # ---------------------------------------------------------------- the piece
 class Perf:
     def __init__(s, sub, bars, bpm, rnd):
-        s.v = []; s.ev = []; s.sub = sub; s.bars = bars; s.end = bars * BAR; s.bpm = bpm; s.rnd = rnd; s.stag = STAG.get(sub, 2); s.push = PUSH.get(sub, 0)
+        s.v = []; s.ev = []; s.sub = sub; s.bars = bars; s.end = bars * BAR; s.bpm = bpm; s.rnd = rnd; s.stag = STAG.get(sub, 2); s.push = PUSH.get(sub, 0); s.lift = 1  # lift: a per-bar velocity factor (1.13 cycle 12, the pop build)
     def vo(s, v):
         v = list(v)
         if v not in s.v: s.v.append(v)
@@ -96,7 +108,7 @@ class Perf:
     def add(s, at, ln, c, mask, vel, kind, palm=0, push=None, stag=None):
         at = int(round(at)); ln = int(max(1, round(ln)))
         if at < 0 or at >= s.end or not mask: return
-        vel = min(1, max(.08, vel + s.rnd.uniform(-.03, .03)))  # never the same twice
+        vel = min(1, max(.08, vel * s.lift + s.rnd.uniform(-.03, .03)))  # never the same twice
         s.ev.append([at, min(ln, s.end + 2 - at), int(c), int(mask), vel, kind, palm, s.push if push is None else push, s.stag if stag is None else stag])
     def strum(s, at, ln, c, strings, vel, up=False, palm=0, push=None, stag=None, chk=False):
         s.add(at, ln, c, mask_of(strings), vel * (.8 if up else 1), CHK if chk else UP if up else DOWN, palm, push, stag)
@@ -130,17 +142,19 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
     where the style doubles the bass), keeps one pattern for the section with a change in the last bar, and never plays
     boom-chick bass notes (those belong to a guitar alone: see picking)."""
     prev = 0; kind = {'Jazz': 'shell', 'Soul': 'top', 'House': 'top'}.get(sub, 'full')
+    if sub == 'Pop' and rnd.random() < .6: kind = 'pop'  # 1.13 cycle 12: the top two strings ring open through the changes
     pattern = rnd.randrange(3); muted = rnd.random() < .5; seed = rnd.random(); nbar = 0; total = bars
     for i, (st, ln, d) in enumerate(segs):
         ch = Chord(d, scale, ext)
         if sub in ('Heavy metal', 'Hard rock', 'Punk'): v, prev = power(ch, prev, stay=sub == 'Heavy metal')
         else: v, prev = shape(ch, prev, kind)
-        c = P.vo(v); ps = played(v); band = ps[-4:] if kind == 'full' else ps; top = ps[-3:] if len(ps) > 3 else ps
+        c = P.vo(v); ps = played(v); band = ps[-4:] if kind in ('full', 'pop') else ps; top = ps[-3:] if len(ps) > 3 else ps
         if sub in ('Country', 'Blues', 'Pop'): ps = band  # the bass has the low strings
         nxt = Chord(segs[(i + 1) % len(segs)][2], scale, ext)
         for b in range(st, st + ln, BAR):
             bl = min(BAR, st + ln - b); first = b == st; lastbar = total >= 2 and b + bl >= total * BAR; nbar += 1
             rb = random.Random(seed + (1 if lastbar else 0) + (0 if sub == 'Heavy metal' else .5 * (nbar % 2)))  # a two-bar pattern for the section, one change in the last bar; a metal riff is one bar played again (1.13)
+            P.lift = .92 + .12 * (nbar - 1) / (total - 1) if sub == 'Pop' and total >= 4 else 1  # 1.13 cycle 12: a pop strummer builds across the phrase, 13 % louder by the last bar
             hole = rb.random() < .5  # every other bar or so leaves the last beat (or the and of four) to the ringing chord (round 4)
             if sub == 'Heavy metal':
                 if pattern == 0:  # chugs: palm-muted eighths, the chord open on the one and on a syncopation (the same one every bar: it is the riff; the last bar moves it)

@@ -174,6 +174,12 @@ int main() {
         bool darker = true; for (const char* n : {"Kick", "Snare", "Closed Hat"}) darker &= bright(take(20, n, .3f, 0, sr / 4)) < .9 * bright(take(20, n, 1, 0, sr / 4));
         check(darker, "in GM Acoustic a soft kick, snare and hat are darker than hard ones, not only quieter");
         check(bright(take(0, "Snare", .3f, 0, sr / 4)) < .95 * bright(take(0, "Snare", 1, 0, sr / 4)), "and the House snare too");
+        { // 1.0.11: Flair's fills on a brush groove stay on brushes (Eetu: the toms in the brush fills sound bad)
+            auto d = std::make_unique<Drums>(); d->setSampleRate(sr); bool brushOnly = true; int fillHits = 0;
+            for (int num : {337, 338, 346}) { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(21); d->flair.on = 1; d->flair.part[FFill] = {1, 8, 2, 1.f}; d->flair.part[FVary] = d->flair.part[FHits] = {0, 16, 0, 0}; d->setGroove(num);
+                for (int i = 0; i < d->groove.count; ++i) { const int pad = d->groove.hit[i].pad; brushOnly &= pad != 2 && pad != 5 && pad != 7 && pad != 9 && pad != 11 && pad != 13 && pad != 14; fillHits += pad == 33 || pad == 34; } }
+            check(brushOnly && fillHits > 0, "Flair fills on the brush grooves play brush strokes, no stick snare, toms or crash");
+        }
     }
     std::printf("%d failed\n", failed); return failed != 0;
 }

@@ -583,12 +583,14 @@ def variants(kit, name, bpm, swing, steps, parts):
     back = [p for p in BACK if p in parts] if drum else []
     hats = [p for p in HATS_ if p in parts] if drum else []
     out = {}
-    # 1 Variation: a pickup kick, a ghost on the backbeat, an open hat at the end of the last bar
+    brush = any(p % 100 >= 32 for p in parts) # 1.0.10: a brush groove (the Jazz kit's bank C): its variations stay on brush strokes, no sticks or toms
+    # 1 Variation: a pickup kick, a ghost on the backbeat, an open hat at the end of the last bar (brushes: a flick off the head)
     v = dict(parts)
     for b in range(bars):
         if KICK in v and b % 2 == 1 and v[KICK][b * 16 + 14] == "-" and v[KICK][b * 16 + 13] == "-": v[KICK] = put(v[KICK], b * 16 + 14, "o")
     if back and v[back[0]][steps - 1] == "-": v[back[0]] = put(v[back[0]], steps - 1, ".")
-    if drum:
+    if brush: v[C(3)] = put(v.get(C(3), "-" * steps), steps - 2, "x")
+    elif drum:
         v[OHAT] = put(v.get(OHAT, "-" * steps), steps - 2, "x")
         if CHAT in v: v[CHAT] = put(v[CHAT], steps - 2, "-")
     elif busiest is not None:
@@ -610,12 +612,14 @@ def variants(kit, name, bpm, swing, steps, parts):
     if sum(hits(s) for s in v.values()) >= 4: out[3] = v
     # 4 Break: no kick and no backbeat
     v = {p: s for p, s in parts.items() if p != KICK and p not in back}
-    if drum and RIDE not in v and CHAT not in v: v[CHAT] = "x-x-" * (steps // 4)
+    if drum and not brush and RIDE not in v and CHAT not in v: v[CHAT] = "x-x-" * (steps // 4)
     if sum(hits(s) for s in v.values()) >= 4: out[4] = v
     # 5 Fill: the last half bar turns into a fill
     v = {p: s[:steps - 8] + "-" * 8 for p, s in parts.items()}
-    if KICK in parts: v[KICK] = put(v[KICK], steps - 8, "X")
-    if drum:
+    if KICK in parts: v[KICK] = put(v[KICK], steps - 8, "o" if brush else "X")
+    if brush: # accents on three and four, a short roll, a slap into the one; the left hand's sweep goes on under it
+        for q, f in ((C(1), "x-o-x---"), (C(8), "------o-"), (C(2), "-------X")): v[q] = v.get(q, "-" * steps)[:steps - 8] + f
+    elif drum:
         roll = {SNARE: "xo------" if True else "", HTOM: "--xx----", MTOM: "----xx--", LTOM: "------X-"}
         for p, s in roll.items(): v[p] = v.get(p, "-" * steps)[:steps - 8] + s
         v[SNARE] = put(v[SNARE], steps - 1, "X")
@@ -623,8 +627,9 @@ def variants(kit, name, bpm, swing, steps, parts):
     out[5] = v
     # 6 Crash in: the groove with a crash and a full kick on its first beat
     if drum:
-        v = dict(parts); v[CRASH] = put(v.get(CRASH, "-" * steps), 0, "X")
-        if KICK in v: v[KICK] = put(v[KICK], 0, "X")
+        cr = C(15) if brush else CRASH # brushes: the brush crash
+        v = dict(parts); v[cr] = put(v.get(cr, "-" * steps), 0, "X")
+        if KICK in v: v[KICK] = put(v[KICK], 0, "o" if brush else "X")
         for p in (CHAT, RIDE):
             if p in v: v[p] = put(v[p], 0, "-")
         out[6] = v

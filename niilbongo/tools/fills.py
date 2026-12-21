@@ -17,12 +17,23 @@ the fills breathe. The physical limits (100 ms to move to another drum, 75 ms on
   two low-tom notes;
 - House fills are two to four low-tom notes at half the velocity.
 Every fill grows to an accent on its last note.
+
+Part 2c (Eetu on the 2b demo: "if anything the early grooves sound worse"). 647 fills by real drummers (the Groove MIDI
+Dataset, measured only, never shipped) say 2b was stricter than playing: a fill has 4 to 6 tom notes on 2 or 3 drums, starts
+on the high rack tom and ends on the floor tom, in sixteenths at 91-130 BPM, the move from tom to tom 136-175 ms at the median
+with a third of them under 125 ms, and it gets louder in three fills out of four. So now
+- a move to another drum takes at least 110 ms, a pair on one drum 85 ms, the last move into the crash 100 ms;
+- sixteenths up to 136 BPM, eighths with sixteenth pairs on one drum above; eighth triplets wherever they are 110 ms apart;
+- fills start on the high rack tom, the highest tom at or under 220 Hz (Jazz 270; still Mid Tom 2 down in the break kits,
+  House, Hip-Hop and Lo-fi), most often right there, and run down to the floor tom about an octave under it (three to five
+  toms lower, as a real kit spans); a tom above the high rack tom plays once at most, first;
+- no fill is made to rest: the caps on tom notes (4 in a beat, 6 in two, 10 in a bar) leave the space.
 """
 import math
 
 KICK, SNARE, SROLL = 0, 2, 102 # 102: the snare's roll row (two thirty-second notes a step)
 CHANGE_MS, SAME_MS = 100, 75   # what a hand can just do: the floor, never reached by a fill
-GAP_MS, PAIR_MS = 150, 125     # part 2b: tom notes this far apart; a pair on one drum or the last two notes into the crash
+GAP_MS, PAIR_MS, LAST_MS = 110, 85, 100 # part 2c: a move to another drum; a pair on one drum; the last move into the crash
 TOL = .5 # ms
 EPS = 1e-6
 BREAK = (3, 4, 8, 9)           # DnB, Jungle, Electro, Breakbeat: the snare leads their fills
@@ -43,10 +54,12 @@ def hz(kit):
         import kits
         _HZ[kit] = [l[0]["tune"] for l, fx in kits.nine(KIT_NAMES[kit])][::-1]
     return _HZ[kit]
-def limit_hz(kit): return 250 if kit == 21 else 200
+def limit_hz(kit): return 270 if kit == 21 else 220
 def top(kit):
-    """the highest tom of the fills' default range: Mid Tom 2 or lower, at most 200 Hz (Jazz 250)"""
-    return max(LOWKIT.get(kit, 3), next(i for i in range(3, 9) if hz(kit)[i] <= limit_hz(kit)))
+    """the highest tom of the fills' default range, the drummer's high rack tom: the highest at or under 220 Hz (Jazz 270), Hi Tom 2
+    at the highest (Mid Tom 2 in the break kits, House, Hip-Hop and Lo-fi)"""
+    first = 3 if kit in NO_TOP else 1
+    return max(LOWKIT.get(kit, first), next((i for i in range(first, 9) if hz(kit)[i] <= limit_hz(kit)), 8))
 def fill_range(kit):
     """the toms a kit's fills use, high to low (indices into nine())"""
     return range(5 if kit in BREAK else top(kit), 9)
@@ -59,11 +72,12 @@ def real(t, swing):
     return t + swing if abs(t - r) < EPS and r % 2 else t
 def ms(bpm): return 15000.0 / bpm
 def gap(t0, t1, bpm, swing): return (real(t1, swing) - real(t0, swing)) * ms(bpm)
-def ok_gap(t0, t1, bpm, swing, same, last=False): return gap(t0, t1, bpm, swing) >= (PAIR_MS if same or last else GAP_MS) - TOL
+def need(same, last): return PAIR_MS if same else LAST_MS if last else GAP_MS
+def ok_gap(t0, t1, bpm, swing, same, last=False): return gap(t0, t1, bpm, swing) >= need(same, last) - TOL
 
 def walk(times, path, bpm, swing, per):
-    """the drums for a run of hand notes along the path, at least `per` notes to a drum. The hand moves on when it has 150 ms
-    (125 for the last note), stays for a pair when it has 125 ms, and otherwise leaves the note out (a rest while it
+    """the drums for a run of hand notes along the path, at least `per` notes to a drum. The hand moves on when it has 110 ms
+    (100 for the last note), stays for a pair when it has 85 ms, and otherwise leaves the note out (a rest while it
     travels). The run is spread over the path so that it ends on the path's last drum."""
     if not times: return []
     def run(n_drums):
@@ -81,20 +95,26 @@ def walk(times, path, bpm, swing, per):
     G = used[-1][1] + 1
     return [(t, path[0] if G == 1 or len(path) == 1 else path[int(math.floor(k * (len(path) - 1) / (G - 1) + .5))]) for t, k in used]
 
-def down(kit, rnd, n, W, end_rack=False):
-    """n toms (indices into nine()) from the kit's default range down to a floor tom (or a low rack tom)"""
+def down(kit, rnd, n, W):
+    """n toms (indices into nine()) from the high rack tom down to the floor tom. A drummer's toms span about an octave, three to
+    five of the nine, so a fill ends three to five toms under where it starts; it starts at the kit's high rack tom most often.
+    Of the choices, the toms this kit's fills have played least (the library uses every tom of the fills' range)."""
     n = max(1, min(n, max_drums(W))); t0 = top(kit)
-    lo = rnd.choice((4, 5)) if end_rack else rnd.choice((6, 7, 8, 8) if kit != 21 else (6, 7, 8))
-    if n == 1: return [lo]
-    hi = rnd.randint(t0, max(t0, min(lo - n + 1, t0 + 2)))
-    if lo - hi < n - 1: lo = min(8, hi + n - 1)
-    if lo - hi < n - 1: n = lo - hi + 1
-    return [int(math.floor(hi + (lo - hi) * k / (n - 1) + .5)) for k in range(n)]
+    least = lambda c: min(c, key=lambda i: (_WAY.get((kit, i), 0), rnd.random()))
+    hi = t0 if rnd.random() < .7 else least(range(t0 + 1, min(t0 + 4, 7)))
+    lo = least([i for i in range(hi + 3, hi + 6) if i <= 8] or [8])
+    if n == 1: hi = lo
+    n = min(n, lo - hi + 1)
+    mid = sorted(range(hi + 1, lo), key=lambda i: (_WAY.get((kit, i), 0), rnd.random()))[:max(0, n - 2)] # the drums between
+    path = [hi] + sorted(mid) + ([lo] if n > 1 else [])
+    for i in path: _WAY[(kit, i)] = _WAY.get((kit, i), 0) + 1
+    return path
+_WAY = {}
 
 def accent(kit, rnd, p=.2):
-    """now and then a fill opens with one note on a higher tom, at most 250 Hz (Jazz 270), never in the break kits, House, Hip-Hop
+    """now and then a fill opens with one note on a higher tom, at most 250 Hz (Jazz 330), never in the break kits, House, Hip-Hop
     or Lo-fi"""
-    ok = [i for i in range(0, top(kit)) if hz(kit)[i] <= (270 if kit == 21 else 250)]
+    ok = [i for i in range(0, top(kit)) if hz(kit)[i] <= (330 if kit == 21 else 250)]
     if kit in NO_TOP or not ok or rnd.random() >= p: return None
     return rnd.choice(ok)
 
@@ -122,9 +142,9 @@ def drums_for(kit, notes):
 
 def grid(W, u, start=0.0):
     return [start + k * u for k in range(int((W - start) / u + EPS))]
-def straight_u(bpm): return 1 if bpm <= 90 else 2 # sixteenths up to 90 BPM, eighths above
+def straight_u(bpm): return 1 if ms(bpm) >= GAP_MS - TOL else 2 # sixteenths up to 136 BPM, eighths above
 def pair16(bpm, swing, W): return gap(W - 2, W - 1, bpm, swing) >= PAIR_MS - TOL # a sixteenth pair into the crash
-def trip8(bpm, kit): return bpm <= 125 or (kit == 22 and 4 / 3 * ms(bpm) >= PAIR_MS - TOL) # eighth triplets
+def trip8(bpm, kit): return 4 / 3 * ms(bpm) >= GAP_MS - TOL # eighth triplets, wherever they leave time to move
 
 # ---------------------------------------------------------------- the shapes
 def s_pairs(kit, W, bpm, swing, rnd):
@@ -144,7 +164,6 @@ def s_triplets(kit, W, bpm, swing, rnd):
     elif 4 / 3 * ms(bpm) >= PAIR_MS - TOL: times = sorted(b + o for b in range(0, W, 4) for o in (0, 8 / 3))
     else: times = grid(W, 8 / 3) # quarter-note triplets
     times = [t for t in times if t < W - EPS]
-    if W >= 8: times = times[2:] if times[1] - times[0] < 2 else times[1:] # a rest to start
     times = times[-cap(W):]
     per = 1 if len(times) < 2 or gap(times[0], times[1], bpm, swing) >= GAP_MS - TOL else 2
     nd = max(2, math.ceil(len(times) / max(per, 2)))
@@ -320,7 +339,7 @@ def tidy(kit, notes, W, bpm, swing):
             if b[0] - a[0] < EPS or (a[1] not in toms and b[1] not in toms): continue
             ta = (a[0] + .5) * ms(bpm) if a[1] == SROLL else real(a[0], swing) * ms(bpm)
             g = real(b[0], swing) * ms(bpm) - ta
-            if g < (PAIR_MS if a[1] == b[1] or k + 2 == len(hand) else GAP_MS) - TOL: drop = a; break
+            if g < need(a[1] == b[1], k + 2 == len(hand)) - TOL: drop = a; break
         if drop is None: break
         out.remove(drop)
     tn = [n for n in out if n[1] in toms]
@@ -353,16 +372,13 @@ def faults(kit, W, notes, bpm, swing, shape=""):
         g = b[0] - a[0]
         if not (a[2] | b[2]) & set(idx) or shape == "written": continue # the hand-written snare builds end on the snare and a floor tom at once
         same = bool(a[2] & b[2])
-        if g < (PAIR_MS if same or k + 2 == len(at) else GAP_MS) - TOL: out.append("gap %.0f ms at %.2f" % (g, a[1]))
+        if g < need(same, k + 2 == len(at)) - TOL: out.append("gap %.0f ms at %.2f" % (g, a[1]))
         elif same and g < GAP_MS - TOL and k and at[k - 1][2] & a[2] & b[2] and a[0] - at[k - 1][0] < GAP_MS - TOL: out.append("three on one drum at %.2f" % a[1])
     for m, t, p, v in toms:
         if abs(t - round(t)) > EPS and round(t * 3) % 4: out.append("sixteenth triplet at %.2f" % t)
-    tops = [k for k, n in enumerate(toms) if idx[n[2]] < 2]
-    if tops and (kit in NO_TOP or len(tops) > 1 or tops[0] != 0): out.append("Hi Tom or Hi Tom 2 used %d times" % len(tops))
-    if sum(hz(kit)[idx[n[2]]] > limit_hz(kit) + .5 for n in toms) > 1: out.append("a tom over %d Hz more than once" % limit_hz(kit))
+    if kit in NO_TOP and any(idx[n[2]] < 2 for n in toms): out.append("Hi Tom or Hi Tom 2 in a kit that keeps them out")
+    over = [k for k, n in enumerate(toms) if idx[n[2]] < top(kit)]
+    if len(over) > 1 or (over and over[0] != 0): out.append("a tom above the high rack tom %d times, not first" % len(over))
     if len(toms) > (2 if kit in BREAK else cap(W)): out.append("%d tom notes" % len(toms))
     if len({n[2] for n in toms}) > max_drums(W): out.append("%d drums" % len({n[2] for n in toms}))
-    if W == 8 and shape not in ("pairs", "written") and hand:
-        ts = sorted({n[1] for n in hand})
-        if not (ts[0] >= 2 - EPS or any(b - a >= 8 / 3 - EPS for a, b in zip(ts, ts[1:]))): out.append("no rest")
     return out

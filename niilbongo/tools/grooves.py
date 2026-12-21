@@ -1206,8 +1206,8 @@ def midi(g):
 # ---------------------------------------------------------------- 1.0.12 checks: the toms are playable and every kit uses them
 def tom_checks(verbose=False):
     """every tom note keeps the speed rules (100 ms to move to another drum, 75 ms on the same one, two hands at once allowed),
-    every fill keeps the part 2b rules (fills.faults: 150 ms between tom notes, no sextuplets, the low toms, the caps, a rest,
-    snare-led break fills) and rises to its last note, house toms are soft and never with a hand drum, each drum kit plays all
+    every fill keeps the fill rules (fills.faults, part 2c: 110 ms to move between toms, 85 on one, no sextuplets, the high rack
+    tom down, the caps, snare-led break fills) and rises to its last note, house toms are soft and never with a hand drum, each drum kit plays all
     toms of its fills' range (fills.fill_range) and has at least four fill shapes"""
     bad, used, shapes, rules, house = [], {}, {}, [], []
     perc0 = pads_named(0, PERC_HIT_WORDS)
@@ -1237,7 +1237,7 @@ def tom_checks(verbose=False):
         if vs and shape not in ("ghosts", "written") and (vs[-1] < max(vs) or (len(vs) > 1 and vs[-1] <= vs[0])): flat.append((num, shape, vs))
     nine = {kit: [F.nine(kit)[i] for i in F.fill_range(kit) if F.nine(kit)[i] not in used.get(kit, set())] for kit in used}
     few = {kit: sorted(s) for kit, s in shapes.items() if len(s) < 4}
-    print("tom checks: %d speed faults, %d fills off the part 2b rules, %d fills that do not rise, %d house tom faults, kits missing toms %s, kits with under four shapes %s, %d fills" %
+    print("tom checks: %d speed faults, %d fills off the fill rules, %d fills that do not rise, %d house tom faults, kits missing toms %s, kits with under four shapes %s, %d fills" %
           (len(bad), len(rules), len(flat), len(house), {k: v for k, v in nine.items() if v}, few, len(FILLS)))
     if verbose:
         for b in bad[:40]: print("  speed", b)

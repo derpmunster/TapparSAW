@@ -22,7 +22,7 @@ namespace engine {
 struct Guitar : GuitarKind {
     Modes str[2], knock; int cur = 0; GuitarString gs; Humanizer human; Rng rng; NoiseBand nbTap; int model = MNylon;
     float x0 = 0, hp = 0, lowCut = 0, lpK = 1, tone = 0, tap = 0, tapFall = 0, lastHz = 0, lastOct = 0, humanAmt = 0;
-    bool rings = false, wasUp = false;
+    bool rings = false, wasUp = false; float liftMul = 1; // the lift's fade against the string's own (1.12 round 3)
     int riseWait = 0; float riseT = 1, riseStep = 0; // the stroke's rise (1.12, round 2): the string comes up over 4 to 15 ms on an eased curve, not in a sample
     void strike(int m, const ModelIn& in, uint32_t seed, bool again) {
         const Kind& K = kind(m); model = m; const float note = noteOf(in.hz), v = std::clamp(in.vel, 0.f, 1.f), *k = in.k;
@@ -40,6 +40,9 @@ struct Guitar : GuitarKind {
         const float pick = k[0], position = K.electric ? .5f : k[1]; // Pick: a thumb, a finger, a nail, a pick; Position (acoustics): over the neck to the bridge
         GuitarPluck pl = GuitarPluck::of(K, pick, position, v, s, open, palm, stroke.bi());
         float B = K.stiff[s] * std::exp2(fret / 6), tau1 = std::max(byKey(note, K.tau, K.per) * ring * (open ? 1.25f : 1.f), .05f), fd = K.fd * (open ? 1.2f : 1.f) * std::exp2(-1.5f * palm);
+        { const float depth = stroke.bi(); x0 *= 1 + .06f * depth; pl.fc *= std::exp2(.2f * depth); tau1 *= 1 + .15f * stroke.bi(); // every note its own (1.12 round 3): a deeper pull is louder and fuller, a lighter one thinner, and no two fades are alike
+          if (pick < .5f && in.string >= 0) { if (s <= 2) { pl.fc *= .9f; pl.soft += .06f; } else if (s == 5) { pl.fc *= .93f; x0 *= .95f; } else if (s == 4) pl.fc *= .96f; } // the thumb's flesh on the wound strings; the ring and the middle lighter and rounder than the index
+          liftMul = 51 / (40 + 80 * (.5f + .5f * stroke.bi()) * (s <= 2 ? 1.2f : 1.f)); } // the fade once the finger lets go: 40 to 120 ms, the bass strings slower
         if (in.harm) { pl.fc *= .5f; pl.soft += .3f; tau1 *= 1.5f; x0 *= .7f; } // a natural harmonic: the finger lets only the node's partials through, pure and bell-like, and it rings long
         const float ny = .46f * (float)in.sr, rg = 6.9f / .08f; // let go: the finger or palm stops the string in 80 ms
         // what the body or the pickup does to each partial
@@ -65,6 +68,7 @@ struct Guitar : GuitarKind {
         // a hammer-on or pull-off: the note jumped under the hand within one step (not a slide, which moves a little every step), the string keeps ringing at the new length with a tap
         const float oct = lastHz > 0 ? std::log2(in.hz / lastHz) : 0;
         if (!in.up && in.slideRate <= 0 && std::fabs(oct) > .05f && std::fabs(lastOct) < .005f) { tap = x0 * .06f * humanAmt; tapFall = std::exp(-1 / (.006f * (float)in.sr)); } // a slide's fret steps bump instead (Humanizer)
+        if (in.up && !wasUp) { str[0].slower(liftMul); str[1].slower(liftMul); } // the finger lets go: this note's own lift
         human.block(oct, in.up, wasUp, len, in.sr, rng, in.slideRate); lastHz = in.hz; lastOct = oct; wasUp = in.up;
         const float hz = in.hz * human.pitchRatio();
         for (int b = 0; b < 2; ++b) { str[b].tune(hz, in.sr, in.up); str[b].run(x, len, 1); }

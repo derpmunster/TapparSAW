@@ -173,6 +173,39 @@ is `tapparsaw-1.12/Guitar performances prompt 2.md` in the project files; he sai
   country lead with one into a held note, a hard rock bass with one change in four, and the country and soul duets, each
   player alone then together.
 
+## Round 3 as built (2026-12-21): every note has its own length
+
+The owner on the round-2 reel (15:26 UTC): the picking guitars still sound like a synth playing a MIDI file; the strums are
+mostly fine; what is missing is variance in the release and in the sustain of the notes. His third brief,
+`tapparsaw-1.12/Guitar performances prompt 3.md` in the project files (section 2 researched: finger coupling, player
+signatures, the pluck's phases, measured chord spreads, the fretting hand), approved 15:36 UTC.
+
+- **A plucked string rings until something stops it** (`Chops.h`, `buildChopPass`, the perf block; the cause lands in
+  `ChopNote::endBy`). The generator now writes a picked note as long as its string is free (`R(at, 24)` in `picking`: until
+  the string's next use or the chord change), and the pass builder decides the end: the next pluck on the string in place
+  (the finger lands first: 12 to 35 ms early, a thumb 25 to 55), the hand moving to another fret on that string (a lift 20 to
+  60 ms before the next note plus 0 to 40 ms per finger, one in eight late and ringing into it), a chord let go (the same
+  early lift for every fretted note that ends together, the open strings not lifted but left to ring up to a bar until the
+  string is used again), a single note let go 20 ms early or late, and once in a while a brushed treble string cut to 80 to
+  120 ms. Hammer-ons, slides and bends keep their tick of overlap; muted hits and harmonics stay as written. All of it scales
+  with the Human knob (`0.5 + Human`), which the synth now passes in with whether the Pick knob says fingers.
+- **One player, two hands.** A per-pass drift (a random walk of up to 6 ms a bar) moves every note alike; on top of it the
+  finger offsets by the string that names the finger when the Pick knob is under half: thumb -3 to +1 ms, index -2 to +2,
+  middle 0 to +4, ring +2 to +8 and 3 more right after the middle. Measured over 16 bars of Steelwork Arp at Human 50 %:
+  thumb mean -2.3 ms (sd 2.9), index +2.2 (3.3), middle +3.0 (2.9), ring +4.3 (4.8). In the guitar (`Guitar.h`, `strike`)
+  every pluck draws its depth (level +-6 %, pick corner +-0.2 octave), its fade (+-15 %) and its lift (`liftMul`: the fade
+  after the key goes, 40 to 120 ms, bass strings slower, through `Modes::slower`), and with fingers the thumb's flesh rounds
+  the wound strings and the ring and middle play lighter and rounder than the index. The generator writes the thumb a touch
+  ahead and the ring behind (push), a pinch's finger 3 ms after the thumb, and the country thumb resting on a bass note one
+  beat in three.
+- **Sustain for every role**: the same end rules reach leads and basses (a let-go note never ends on the grid), the soul
+  bass holds its downbeat, and strums ring to the next strum on the same strings before the pick lands.
+- Measured (bench `/tmp/ends.cpp`): Steelwork Arp at Human 50 %, note ends against the sixteenth grid spread 23 ms (sd),
+  mean -24 ms, bar 1 and bar 2 never the same; causes seen: re-pluck, lift, late lift, open rings. The test checks the same
+  (spread over 12 ms, two passes differ, all three causes present).
+- Demo `TapparSAW 1.12 - Guitars round 3, picking old and new.mp3`: Travis on the steel-string and p-i-m-a on the nylon
+  before and after, the Travis at Human 0, 50 and 100, country and soul picking under their chords.
+
 Still to build: the amp and the cabinet as a stage of their own, the eight sounds under brand-free names, open tunings and
 drop D, double tracking.
 

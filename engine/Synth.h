@@ -365,7 +365,7 @@ private:
     void chopJump(double b) { chopRelease(); chop.beat = b; chop.loop = LONG_MIN; }
     // Without a song to follow, a phrase starts at its first note, so a key sounds at once even when the phrase opens with a rest.
     // Builds the first pass and leaves it ready to play from that note.
-    double chopFirst() { chop.count = buildChopPass(chopLive, 0, chopPass, kChopMost, chop.builtGuitar = guitarNow(), chop.builtPc = chop.rootPc); chop.loop = 0; chop.next = 0; return chop.count ? chopPass[0].at : 0; }
+    double chopFirst() { chop.count = buildChopPass(chopLive, 0, chopPass, kChopMost, chop.builtGuitar = guitarNow(), chop.builtPc = chop.rootPc, norm[Ins5], norm[Ins1] < .5f); chop.loop = 0; chop.next = 0; return chop.count ? chopPass[0].at : 0; }
     void chopRestart() { chopRelease(); chop.beat = chopFirst(); chop.kept = -1; }
     void chopKey(int i) {
         if (chopLive.hold) { bool down2 = false; for (int k = 0; k < kVoices; ++k) down2 |= isKey[k] && keyDown[k]; if (!down2) for (int k = 0; k < kVoices; ++k) if (isKey[k]) arpForget(k); } // a new chord replaces the held one
@@ -397,7 +397,7 @@ private:
         for (int guard = 0; guard < 4 * kChopMost; ++guard) {
             const long L = (long)std::floor((chop.beat + 1e-6) / len); const double pos = chop.beat - L * len;
             const bool perf = kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)].play != nullptr; // a guitar performance follows the key's capo and the instrument as they change
-            if (L != chop.loop || (perf && (chop.builtPc != chop.rootPc || chop.builtGuitar != guitarNow()))) { chop.count = buildChopPass(chopLive, L, chopPass, kChopMost, chop.builtGuitar = guitarNow(), chop.builtPc = chop.rootPc); chop.loop = L; chop.next = 0; while (chop.next < chop.count && chopPass[chop.next].at < pos - 1e-6) ++chop.next; }
+            if (L != chop.loop || (perf && (chop.builtPc != chop.rootPc || chop.builtGuitar != guitarNow()))) { chop.count = buildChopPass(chopLive, L, chopPass, kChopMost, chop.builtGuitar = guitarNow(), chop.builtPc = chop.rootPc, norm[Ins5], norm[Ins1] < .5f); chop.loop = L; chop.next = 0; while (chop.next < chop.count && chopPass[chop.next].at < pos - 1e-6) ++chop.next; }
             if (chop.next < chop.count && chopPass[chop.next].at <= pos + 1e-6) { chopPlay(chopPass[chop.next], L * len); ++chop.next; continue; }
             break;
         }

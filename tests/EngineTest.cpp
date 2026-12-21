@@ -530,6 +530,14 @@ int main(int argc, char** argv) {
         int performances = 0; bool perfFits = true; { static ChopNote pb[kChopMost]; for (int i = 0; i < kNumChops; ++i) if (kChops[i].play) { ++performances; const int n = decodePlay(i, pb, kChopMost); perfFits &= n > 0 && n < kChopMost; for (int k = 0; k < n; ++k) { perfFits &= pb[k].str >= 1 && pb[k].str <= 6 && pb[k].at >= 0 && pb[k].len > 0 && pb[k].at + pb[k].len <= kChops[i].bars * 48 + 2.01f && pb[k].deg >= 0 && pb[k].deg <= 24; ++perfKinds[chopKind(pb[k])]; } } }
         printf("      %d guitar performances: picks %d, down %d, up %d, muted hits %d, hammer-ons %d, slides %d, harmonics %d, bends %d; Granite Chords in E sounds on strings", performances, perfKinds[0], perfKinds[1], perfKinds[2], perfKinds[3], perfKinds[4], perfKinds[5], perfKinds[6], perfKinds[7]); for (int i = 0; i < perfN; ++i) printf(" %d", perfStrings[i]); printf("\n");
         check(performances >= 690 && perfFits && perfKinds[1] > 1000 && perfKinds[4] > 100 && perfKinds[7] > 100, "every Rock and Acoustic phrase has a guitar performance that decodes, with strums, hammer-ons and bends");
+        { // every note has its own length (1.12 round 3): a picking phrase's notes end off the grid, each pass differently, by the hand's causes
+            int sw = -1; for (int i = 0; i < kNumChops; ++i) if (!std::strcmp(kChops[i].name, "Steelwork Arp")) sw = i;
+            ChopSettings a; a.on = 1; a.chop = sw; a.seed = 19; ChopNote p0[kChopMost], p1[kChopMost]; const int n0 = buildChopPass(a, 0, p0, kChopMost, true, 9, .5f, true), n1 = buildChopPass(a, 1, p1, kChopMost, true, 9, .5f, true);
+            const double msPerBeat = 60000. / kChops[sw].bpm; double sum = 0, sum2 = 0; int causes[6] = {}; bool alike = n0 == n1;
+            for (int i = 0; i < n0; ++i) { const double en = (p0[i].at + p0[i].len) * msPerBeat, grid = std::round(en / (msPerBeat / 4)) * (msPerBeat / 4); sum += en - grid; sum2 += (en - grid) * (en - grid); ++causes[std::min(5, (int)p0[i].endBy)]; if (alike) alike = std::fabs(p0[i].at + p0[i].len - p1[i].at - p1[i].len) < 1e-4; }
+            const double sd = n0 ? std::sqrt(std::max(0., sum2 / n0 - sum / n0 * sum / n0)) : 0;
+            check(sw >= 0 && n0 > 10 && sd > 12 && !alike && causes[1] > 0 && causes[2] > 0 && causes[5] > 0, "a picking performance's notes end off the grid, never the same twice, by the next pluck, the hand lifting and open strings ringing on");
+        }
         check(perfLow, "a performance plays its written strings: the power chord on the three low strings");
         const Guitar::Kind& K = Guitar::kind(MSteel);
         const bool strings = Guitar::stringFor(K, 64) == 5 && Guitar::stringFor(K, 60) == 4 && Guitar::stringFor(K, 40) == 0 && Guitar::stringFor(K, 40, 1) == 1 && Guitar::stringFor(K, 64, 0, 2) == 3 && Guitar::stringFor(K, 30) == 0;

@@ -120,6 +120,7 @@ struct Modes {
     void clear() { n = live = later = 0; tunedHz = 0; damped = fading = false; std::fill(side, side + kMax, 0.f); }
     // Lets every partial die away within about `seconds` from now, key or no key: a string struck again stops swinging the old way.
     void fadeOut(float seconds) { for (int i = 0; i < live; ++i) gone[i] = std::max(gone[i], 6.9f / seconds); fading = true; tunedHz = 0; }
+    void slower(float mul) { for (int i = 0; i < live; ++i) gone[i] = std::max(held[i], gone[i] * mul); tunedHz = 0; } // the fade after the key is let go, scaled: a finger lifting slowly or quickly (1.12 round 3)
     void startLater(int samples) { while (n & 3) add(1, 1e-30f, 0, 0); later = samples; } // the partials added from now on start this much later
     // A partial ratio times the note, `level` loud, starting at the top of a sine. Rates in nepers a second (6.9 / seconds to fade 60 dB).
     // `pan` (1.11.2, the piano only): -1 left to 1 right, heard through runStereo.

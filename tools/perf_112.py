@@ -235,7 +235,7 @@ def bassline(P, sub, segs, bars, scale, ext, rnd):
             elif sub == 'Soul':
                 for t, (ss, ff), vel in ((0, (s, f), .84), (18, oct_, .72), (30, (s, f), .74), (36, fifth, .7), (42, b7, .62)):
                     if t == 42 and rnd.random() < .5: continue
-                    P.note(b + t, 10 if t in (0, 30) else 6, ss, ff, dv(rnd, vel - .06, vel + .06), push=3)
+                    P.note(b + t, 18 if t == 0 else 10 if t == 30 else 6, ss, ff, dv(rnd, vel - .06, vel + .06), push=3)
                 if rnd.random() < .4: P.note(b + 9, 2, s, f, .35, kind=CHK)  # a ghost
             elif sub == 'Blues':  # the boogie: 1 5 6 b7 on two strings, a shuffle (the row swings)
                 run = [(s, f), fifth, sixth, b7, sixth, fifth, (s, f), fifth] if pattern else [(s, f), fifth, sixth, fifth] * 2
@@ -334,28 +334,29 @@ def picking(P, sub, segs, bars, scale, ext, rnd):
         else: v, prev = shape(ch, prev, kind)
         ps = played(v); bass = ps[0]; alt, altf = alt_bass(v, ch) if len(ps) > 1 else (ps[0], v[ps[0]]); treble = ps[-3:] if len(ps) >= 4 else ps[1:] if len(ps) > 1 else ps
         if len(treble) < 3: treble = (treble * 3)[:3]
+        R = lambda at, want: max(1, min(want, st + ln - at))  # a string rings until it is used again or the chord changes (the engine lifts the fingers, open strings ring on)
         for b in range(st, st + ln, BAR):
             bl = min(BAR, st + ln - b)
             if sub == 'Country' or (sub in ('Blues', 'Pop') and pattern == 0):  # Travis: the thumb alternates on the beats, the fingers in between, a pinch on 1
                 for t in range(0, bl, 12):
-                    bs, bf = (bass, v[bass]) if t in (0, 24) else (alt, altf); P.note(b + t, 10, bs, bf, dv(rnd, TH - .06, TH + .06), palm=1 if sub == 'Country' else 0)
-                    if t == 0: P.note(b, 10, treble[2], v[treble[2]], dv(rnd, A, A + .1))
-                    fing = treble[(t // 12 + 1) % 3]; P.note(b + t + 6, 5, fing, v[fing], dv(rnd, I - .08, I + .04), push=2)
-                    if t in (12, 36) and rnd.random() < .5: P.note(b + t + 9, 2, treble[0], v[treble[0]], dv(rnd, M - .1, M))
+                    bs, bf = (bass, v[bass]) if t in (0, 24) else (alt, altf); P.note(b + t, 8 if sub == 'Country' and rnd.random() < .35 else R(b + t, 24), bs, bf, dv(rnd, TH - .06, TH + .06), palm=1 if sub == 'Country' else 0, push=-2)  # the thumb rings to its next use, now and then stopped by the thumb resting
+                    if t == 0: P.note(b, R(b, 24), treble[2], v[treble[2]], dv(rnd, A, A + .1), push=3)  # the pinch: the finger a moment after the thumb
+                    fing = treble[(t // 12 + 1) % 3]; P.note(b + t + 6, R(b + t + 6, 24), fing, v[fing], dv(rnd, I - .08, I + .04), push=2)  # rings until the string is used again
+                    if t in (12, 36) and rnd.random() < .5: P.note(b + t + 9, R(b + t + 9, 12), treble[0], v[treble[0]], dv(rnd, M - .1, M), push=3)
             elif sub == 'Heavy metal' or sub == 'Punk':  # alternate picking across the power chord, palm muted
                 run = [ps[0], ps[1], ps[2] if len(ps) > 2 else ps[1], ps[1]] if pattern != 2 else ps + ps[::-1][1:-1]
                 step = 3 if P.bpm < 140 else 6
                 for k, t in enumerate(range(0, bl, step)): s_ = run[k % len(run)]; P.note(b + t, step - 1, s_, v[s_], dv(rnd, .76, .88) if k % 2 == 0 else dv(rnd, .62, .72), palm=3 if s_ == ps[0] else 1, push=-3)
             elif sub == 'Jazz' or sub == 'Ambient' or sub == 'Soul' and pattern == 2:  # p i m a, slow and even
                 order = [bass] + treble + treble[::-1][1:] if sub != 'Ambient' else [bass] + treble; step = 6 if sub != 'Ambient' else 12
-                for k, t in enumerate(range(0, bl, step)): s_ = order[k % len(order)]; P.note(b + t, step * 2, s_, v[s_], dv(rnd, (TH if s_ == bass else I) - .1, (TH if s_ == bass else I)), push=3)
+                for k, t in enumerate(range(0, bl, step)): s_ = order[k % len(order)]; P.note(b + t, R(b + t, 48 if sub == 'Ambient' else 24), s_, v[s_], dv(rnd, (TH if s_ == bass else I) - .1, (TH if s_ == bass else I)), push=-1 if s_ == bass else 1 + 2 * (k % 3))  # p i m a: each string rings until its next use, the thumb ahead, the ring behind
             elif sub == 'Blues' and pattern == 2 or sub == 'Hard rock':  # a roll: thumb, index, middle on three strings, sixteenths
                 order = [bass, treble[0], treble[1], treble[2], treble[1], treble[0]] if sub == 'Blues' else [bass, treble[1], treble[0], treble[2]]
-                for k, t in enumerate(range(0, bl, 3)): s_ = order[k % len(order)]; P.note(b + t, 4, s_, v[s_], dv(rnd, .7, .82) if k % 4 == 0 else dv(rnd, .56, .68), palm=1 if sub == 'Hard rock' else 0)
+                for k, t in enumerate(range(0, bl, 3)): s_ = order[k % len(order)]; P.note(b + t, R(b + t, 12), s_, v[s_], dv(rnd, .7, .82) if k % 4 == 0 else dv(rnd, .56, .68), palm=1 if sub == 'Hard rock' else 0, push=-1 if s_ == bass else 1 + (k % 3))  # a roll rings
             else:  # the top strings broken in sixteenths, muted, the bass on the beat (house, soul, pop)
                 for k, t in enumerate(range(0, bl, 3)):
-                    if k % 4 == 0 and rnd.random() < .8: P.note(b + t, 5, bass, v[bass], dv(rnd, .7, .8), palm=2)
-                    elif k % 4 in (1, 2, 3) and rnd.random() < .7: s_ = treble[(k // 4 + k) % 3]; P.note(b + t, 3, s_, v[s_], dv(rnd, .58, .7) if accent(k) else uv(rnd, .5, .62), palm=2 if sub == 'House' else 0)
+                    if k % 4 == 0 and rnd.random() < .8: P.note(b + t, R(b + t, 12), bass, v[bass], dv(rnd, .7, .8), palm=2, push=-1)
+                    elif k % 4 in (1, 2, 3) and rnd.random() < .7: s_ = treble[(k // 4 + k) % 3]; P.note(b + t, R(b + t, 3 if rnd.random() < .7 else 9), s_, v[s_], dv(rnd, .58, .7) if accent(k) else uv(rnd, .5, .62), palm=2 if sub == 'House' else 0)
 
 def make(role, sub, segs, bars, scale, ext, bpm, seed):
     rnd = random.Random(seed); P = Perf(sub, bars, bpm, rnd)

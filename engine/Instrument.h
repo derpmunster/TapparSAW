@@ -60,7 +60,7 @@ struct Instrument {
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> o;
         auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
-        const int32_t head[4] = {0x57415354, 1, NumParams, (synth.isMulticore() ? 1 : 0) | (synth.leaning ? 2 : 0) | (knobs ? 4 : 0) | 8 | 16}; // "TSAW", version; flag 8: the filter list of 1.10; flag 16: the instrument list of 1.12
+        const int32_t head[4] = {0x57415354, 1, NumParams, (synth.isMulticore() ? 1 : 0) | (synth.leaning ? 2 : 0) | (knobs ? 4 : 0) | 8 | 16 | 32}; // "TSAW", version; flag 8: the filter list of 1.10; flag 16: the instrument list of 1.12; flag 32: the distortion list of 1.13
         put(head, sizeof head); put(name, sizeof name);
         for (int i = 0; i < NumParams; ++i) { const float v = synth.get(i); put(&v, 4); }
         auto putWave = [&](const WaveSlot& slot) {
@@ -88,6 +88,7 @@ struct Instrument {
         for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, !std::isfinite(x) ? defaultNorm(i) : upgrade(head[2], i, x)); }
         if (head[2] > SeqMode && !(head[3] & 8) && std::isfinite(v[FType])) synth.set(FType, from19(FType, v[FType])); // saved by 1.5 to 1.9, before the Vowel filters
         if (head[2] > InsModel && !(head[3] & 16) && std::isfinite(v[InsModel])) synth.set(InsModel, from1112(InsModel, v[InsModel])); // saved by 1.11, before the guitars
+        if (head[2] > SeqMode && !(head[3] & 32) && std::isfinite(v[DistType])) synth.set(DistType, from112(DistType, v[DistType])); // saved by 1.5 to 1.12, before the amps
         auto getWave = [&](WaveSlot& slot) {
             int32_t e = 0; int16_t q[kPoints];
             if (get(&e, 4) && get(q, sizeof q) && e) { Wave w; for (int i = 0; i < kPoints; ++i) w[i] = q[i] / 32767.f; slot.set(w); } else slot.edited = false;

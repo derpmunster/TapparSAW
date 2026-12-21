@@ -324,6 +324,10 @@ int main(int argc, char** argv) {
           std::vector<uint8_t> old(st.begin(), st.begin() + 48); for (int p = 0; p < SeqMode; ++p) { float v = a->synth.get(p); if (p == FType) v = 6 / 10.f; if (p == DistType) v = 7 / 11.f; const uint8_t* b = (const uint8_t*)&v; old.insert(old.end(), b, b + 4); }
           old.insert(old.end(), st.begin() + 48 + 4 * NumParams, st.end()); const int32_t n = SeqMode; std::memcpy(old.data() + 8, &n, 4);
           auto b = std::make_unique<Instrument>(); const bool loaded = b->load(old.data(), old.size()); check(loaded && toReal(FType, b->synth.get(FType)) == 6 && toReal(DistType, b->synth.get(DistType)) == 7 && b->synth.get(FDriveType) == 0, "a project from 1.4 keeps its filter and distortion types"); } }
+    { // the amps (1.13) went on the end of the distortion list: a project saved by 1.5 to 1.12 (18 types, no flag 32) keeps its type
+      auto a = std::make_unique<Instrument>(); a->synth.set(DistType, toNorm(DistType, 17)); auto st = a->save(); int32_t flags; std::memcpy(&flags, st.data() + 12, 4); flags &= ~32; std::memcpy(st.data() + 12, &flags, 4);
+      const float v = 17 / 17.f; std::memcpy(st.data() + 48 + 4 * DistType, &v, 4); auto b = std::make_unique<Instrument>(); const bool loaded = b->load(st.data(), st.size());
+      check(loaded && toReal(DistType, b->synth.get(DistType)) == 17, "a project from 1.12 keeps its distortion type (Squash) after the amps joined the list"); }
     { // the mod wheel (1.6): it opens the filter in new projects, and adds vibrato as before in projects from 1.5 and earlier
       auto edge = [](float target, float wheel) { Rig r; r.plain(); r.set(Cutoff, 500); r.set(ModWheel, target); r.s.setWheel(wheel); r.s.noteOn(Rig::note(45)); r.run(24000); double d = 0, a = 0; for (size_t i = 12001; i < r.L.size(); ++i) { d += (r.L[i] - r.L[i - 1]) * (r.L[i] - r.L[i - 1]); a += r.L[i] * r.L[i]; } return std::sqrt(d / a); };
       const double c0 = edge(0, 0), c1 = edge(0, 1), v0 = edge(1, 0), v1 = edge(1, 1); printf("      brightness with the wheel down and up: cutoff %.3f %.3f, vibrato %.3f %.3f\n", c0, c1, v0, v1);

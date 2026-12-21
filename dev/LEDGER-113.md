@@ -216,5 +216,8 @@ From measured playing where a number exists (the prompt, section 4 and the style
 
 ## Cycles
 
+Amp notes: `dev/bench/ampcmp.py` (presets through their chain against the amped recordings, `/tmp/ampnote` from `dev/bench/ampnote.cpp`, `Param=value` overrides), `tools/amps_113.py` (which rows got which amp). The clean electric rows are untouched: a Clean Amp on them is a later cycle's call (their halo gap, worst 2, is the cabinet's room).
+
 | # | Hat | Item | Hypothesis (number to move) | Result | Accepted | Commit |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | A | Worst 1: driven electrics dark, no amp stage | Four amp types in the distortion list (Clean, Crunch, Lead, Bass: a first stage whose bias slides with the note, a passive tone stack on Tone, a sagging power stage, the transformer's top; the cabinet follows any sound through an amp); 20 driven Guitars rows moved onto them and re-levelled. Move: driven presets' centroid at .4 s within 1.5 st of the amped recordings (was -6.5 Overdriven Lead, -2.7 Overdriven Single Coil, -11.4 Crunch Rhythm); halo at .15-.4 s within 8 dB of -10.7 | Overdriven Lead +2.0 / -1.2 st, halo -11.8 (real -10.7); Overdriven Single Coil +2.7 / +0.2, halo -14.5 (real -12.2); Crunch Rhythm -0.0 / -6.2, halo -17.0; Metal Rhythm +2.3 / -6.3 (palm-muted by design, its .4 s is the mute). Probe: Overdriven Lead E4 centroid +600 Hz, attack 6 -> 2.5 ms, halo +4 to +8 dB; Crunch Rhythm chord rings 11 dB longer. Guards: bare-model scores untouched (no model change), 22 distortions loudness within 11.6 dB and the closest pair 17 dB apart, presets at the ceiling 54 (unchanged), EngineTest 0 failed + a new check that a 1.12 project keeps its distortion type, Mac shim 0 failed | yes | see below |

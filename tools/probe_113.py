@@ -43,10 +43,10 @@ def chord(m, sr):
     on, off = .05, 1.61
     held = float(db(np.sqrt(np.mean(m[int((off - .5) * sr):int(off * sr)] ** 2)))); ring = float(db(np.sqrt(np.mean(m[int((off + .1) * sr):int((off + .5) * sr)] ** 2))))
     late = float(db(np.sqrt(np.mean(m[int((off + .5) * sr):int((off + 1.0) * sr)] ** 2))))
-    return {"held_db": held, "ring_db": ring - held, "late_db": late - held, "peak": float(np.abs(m).max()) * 2}
+    return {"held_db": held + 6.02, "ring_db": ring - held, "late_db": late - held, "peak": float(np.abs(m).max()) * 2}
 
 def part(m, sr):
-    body = m[:len(m) - int(2.0 * sr)]; rms = float(db(np.sqrt(np.mean(body ** 2)))); pk = float(np.abs(body).max()) * 2
+    body = m[:len(m) - int(2.0 * sr)]; rms = float(db(np.sqrt(np.mean(body ** 2)))) + 6.02; pk = float(np.abs(body).max()) * 2
     n = 8; seg = len(body) // n; bars = [float(db(np.sqrt(np.mean(body[i * seg:(i + 1) * seg] ** 2)))) for i in range(n)]
     return {"rms_db": rms, "peak": pk, "crest_db": db(pk) - rms, "bar_swing_db": max(bars) - min(bars), "last_vs_first_db": bars[-1] - bars[0]}
 

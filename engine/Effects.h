@@ -84,6 +84,7 @@ public:
             case Console: return shape(Console, x * .8f * std::exp2(drive * 2.5f)) * loudness(Console, drive); case Transformer: return (1.3f * shape(Transformer, x * g * .6f)) * loudness(Transformer, drive);
             case Exciter: return (x + (.2f + .6f * drive) * shape(Exciter, x * g * .35f)) * loudness(Exciter, drive); case Rectify: return shape(Rectify, x * g * .6f) * loudness(Rectify, drive);
             case Bias: return shape(Bias, x * 3.2f * (1 - .6f * drive)) * loudness(Bias, drive); case Squash: return shape(Squash, x * g * .4f) * loudness(Squash, drive);
+            case CleanAmp: case CrunchAmp: case LeadAmp: case BassAmp: { const AmpVoice& a = kAmps[type - CleanAmp]; return shape(Tube, x * a.gain * std::exp2(drive * a.span) * .5f) * 1.2f; }
             case Over: return .75f * shape(Over, x * g * 1.6f); case Tape: return shape(Tape, x * g * 1.4f); case Fuzz: return shape(Fuzz, x * g * 1.5f); case Zigzag: return shape(Zigzag, x * g * .8f) * .8f; case Octave: return shape(Octave, x * g) * .7f; case Fold: return shape(Fold, x * g) * .9f; default: return shape(type, x * g); } }
     void settle() { now = unpackOrder(order); dip = 1; } // silent: take a new order at once
 
@@ -153,7 +154,7 @@ private:
     struct EqState { F4 p{0.f}, q{0.f}; } eqZ[kEqBands];
 
     // ---- distortion. Every curve is applied through its antiderivative, which keeps aliasing down without oversampling.
-    enum Dist { Warm, Hard, Fold, Tube, Tape, Diode, Over, Fuzz, Octave, Zigzag, Crush, LoFi, Console, Transformer, Exciter, Rectify, Bias, Squash };
+    enum Dist { Warm, Hard, Fold, Tube, Tape, Diode, Over, Fuzz, Octave, Zigzag, Crush, LoFi, Console, Transformer, Exciter, Rectify, Bias, Squash, CleanAmp, CrunchAmp, LeadAmp, BassAmp };
     static double lncosh(double x) { const double a = std::fabs(x); return a + std::log1p(std::exp(-2 * a)) - .69314718056; }
     static constexpr float kBias = .6f, kBiasT = .53704957f;                         // tube: tanh around an off-centre point
     static constexpr float kGap = .05f, kTop = .55f, kLow = .4f, kDeep = .62f;       // fuzz: a dead spot, then steep, clipping lower on one side
@@ -163,7 +164,7 @@ private:
             case Warm: case Over: return std::tanh(x);
             case Hard: return std::clamp(x, -1.f, 1.f);
             case Fold: return std::sin(x * 1.5f);
-            case Tube: return std::tanh(x + kBias) - kBiasT;
+            case Tube: case CleanAmp: case CrunchAmp: case LeadAmp: case BassAmp: return std::tanh(x + kBias) - kBiasT;
             case Tape: return x / std::sqrt(1 + x * x);
             case Diode: return x >= 0 ? -std::expm1(-x) : .5f * std::expm1(2 * x);
             case Fuzz: return x > 0 ? std::clamp((x - kGap) / (kTop - kGap), 0.f, 1.f) : -kDeep * std::clamp((-x - kGap) / (kLow - kGap), 0.f, 1.f);
@@ -183,7 +184,7 @@ private:
             case Warm: case Over: return lncosh(x);
             case Hard: return a < 1 ? .5 * x * x : a - .5;
             case Fold: return -std::cos(x * 1.5) / 1.5;
-            case Tube: return lncosh(x + kBias) - x * kBiasT;
+            case Tube: case CleanAmp: case CrunchAmp: case LeadAmp: case BassAmp: return lncosh(x + kBias) - x * kBiasT;
             case Tape: return std::sqrt(1 + x * x);
             case Diode: return x >= 0 ? x + std::expm1(-x) : -.5 * x + .25 * std::expm1(2 * x);
             case Fuzz: { const double top = x > 0 ? kTop : kLow, w = top - kGap, u = std::clamp(a - kGap, 0., w), area = .5 * u * u / w + std::max(0., a - top); return x > 0 ? area : kDeep * area; }
@@ -203,11 +204,13 @@ private:
         dx[c] = x; dF[c] = F; return y;
     }
     static float loudness(int type, float d) { // evens out the types, so trying them does not jump
+        if (type >= CleanAmp) return 1;
         static const float k[18][3] = {{}, {}, {}, {1.02f, -.36f, .05f}, {1.f, -.4f, .06f}, {1.15f, -.36f, .06f}, {1.22f, -.4f, .03f}, {.72f, -.1f, 0}, {1.22f, -.5f, .2f}, {.85f, 0, 0}, {1.45f, 0, 0}, {1.5f, 0, 0},
                                        {1.26f, 2.15f, -2.26f}, {1.11f, .61f, -1.21f}, {.9f, 6.15f, -4.23f}, {3.32f, -4.59f, 2.23f}, {.53f, .81f, 5.88f}, {2.11f, -2.38f, .94f}};
         return k[type][0] + d * (k[type][1] + d * k[type][2]);
     }
     void distort(float* L, float* R, int n, int type, float drive, float tone, float mix) {
+        if (type >= CleanAmp) { amp(L, R, n, type, drive, tone, mix); return; }
         const float g = 1.2f * std::exp2(drive * 6), out = type == Fold ? .5f : type <= Hard ? .75f / (.6f + .5f * drive) : loudness(type, drive);
         if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { dF[c] = shapeF(type, dx[c]); dDc[c] = dHp[c] = dPre[c] = dPost[c] = dHold[c] = dNext[c] = 0; } dCount = 0; }
         toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
@@ -242,18 +245,58 @@ private:
             if (c) dCount = count;
         }
     }
+    struct Bq { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; }; // one biquad's coefficients (RBJ), the state lives with its owner
+    static Bq peak(float hz, float db, float q, float sr) { const float A = std::pow(10.f, db / 40), w = 6.2832f * std::min(hz, .45f * sr) / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al / A; return {(1 + al * A) / a0, -2 * c / a0, (1 - al * A) / a0, -2 * c / a0, (1 - al / A) / a0}; }
+    static Bq high(float hz, float q, float sr) { const float w = 6.2832f * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al; return {(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0}; }
+    static Bq low(float hz, float q, float sr) { const float w = 6.2832f * std::min(hz, .45f * sr) / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al; return {(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - al) / a0}; }
+    // ---- the amps (1.13). Four distortion types that are a guitar amplifier rather than a curve: a preamp stage whose operating
+    // point slides with the signal (the coupling capacitor charges on a big note, so even harmonics grow with drive), a passive
+    // tone stack between the stages (Tone turns it from dark and full to bright and scooped), a power stage that sags under a
+    // loud chord (one to three dB that come back within a quarter of a second) and the output transformer's top. The speaker
+    // cabinet follows for any sound that plays through an amp (cabinet()). Clean stays nearly linear until pushed, Crunch breaks
+    // up early with a mid push, Lead has the most gain and a scooped stack, Bass is dark with a low mid dip.
+    struct AmpVoice { float gain, span, shift, loHz, lo0, lo1, midHz, mid0, mid1, hiHz, hi0, hi1, power, sag, top, out; };
+    static constexpr AmpVoice kAmps[4] = { // gain, drive span (octaves), bias shift, low shelf Hz dB at Tone 0 and 1, mid Hz dB dB, high shelf Hz dB dB, power gain, sag, transformer top Hz, output
+        {1.0f, 2.0f, .12f, 120, 2, -2, 700, -1, -4, 2800, -6, 5, 1.2f, .15f, 9000, 1.3f},
+        {3.5f, 3.5f, .25f, 120, 3, -3, 600, 1, -2, 2800, -6, 6, 1.8f, .45f, 8000, 1.f},
+        {8.0f, 4.0f, .35f, 120, 2, -4, 500, 0, -6, 2800, -8, 5, 1.4f, .30f, 8500, 1.f},
+        {1.6f, 2.5f, .18f, 80, 4, 0, 350, -2, -6, 1800, -9, 2, 1.6f, .25f, 4500, 1.f}};
+    static float bendS(int type, float x, float& px, double& pF) { // one sample through a curve by its antiderivative, with its own memory
+        const float d = x - px; const double F = shapeF(type, x); const float y = std::fabs(d) > 1e-3f ? float((F - pF) / (double)d) : shape(type, .5f * (x + px)); px = x; pF = F; return y;
+    }
+    static Bq shelfLo(float hz, float db, float sr) { const float A = std::pow(10.f, db / 40), w = 6.2832f * hz / sr, c = std::cos(w), al = std::sin(w) / 2 * std::sqrt(2.f), sa = 2 * std::sqrt(A) * al, a0 = (A + 1) + (A - 1) * c + sa; return {A * ((A + 1) - (A - 1) * c + sa) / a0, 2 * A * ((A - 1) - (A + 1) * c) / a0, A * ((A + 1) - (A - 1) * c - sa) / a0, -2 * ((A - 1) + (A + 1) * c) / a0, ((A + 1) + (A - 1) * c - sa) / a0}; }
+    static Bq shelfHi(float hz, float db, float sr) { const float A = std::pow(10.f, db / 40), w = 6.2832f * std::min(hz, .4f * sr) / sr, c = std::cos(w), al = std::sin(w) / 2 * std::sqrt(2.f), sa = 2 * std::sqrt(A) * al, a0 = (A + 1) - (A - 1) * c + sa; return {A * ((A + 1) + (A - 1) * c + sa) / a0, -2 * A * ((A - 1) + (A + 1) * c) / a0, A * ((A + 1) + (A - 1) * c - sa) / a0, 2 * ((A - 1) - (A + 1) * c) / a0, ((A + 1) - (A - 1) * c - sa) / a0}; }
+    Bq ampC[3]; float ampZ[2][3][2] = {}, ampEnv[2] = {}, ampSag[2] = {}, ampX1[2] = {}, ampX2[2] = {}, ampLp[2] = {}, ampTone = -1; double ampF1[2] = {}, ampF2[2] = {};
+    void amp(float* L, float* R, int n, int type, float drive, float tone, float mix) {
+        const AmpVoice& a = kAmps[type - CleanAmp];
+        if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { ampX1[c] = ampX2[c] = 0; ampF1[c] = shapeF(Warm, 0); ampF2[c] = shapeF(Squash, 0); ampEnv[c] = ampSag[c] = ampLp[c] = dDc[c] = 0; for (auto& z : ampZ[c]) z[0] = z[1] = 0; } ampTone = -1; }
+        toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
+        if (std::fabs(toneNow - ampTone) > 1e-3f) { ampTone = toneNow; const float t = toneNow; ampC[0] = shelfLo(a.loHz, a.lo0 + t * (a.lo1 - a.lo0), sr); ampC[1] = peak(a.midHz, a.mid0 + t * (a.mid1 - a.mid0), .7f, sr); ampC[2] = shelfHi(a.hiHz, a.hi0 + t * (a.hi1 - a.hi0), sr); }
+        const float g = a.gain * std::exp2(drive * a.span), up = 1 - std::exp(-1 / (.002f * sr)), down = 1 - std::exp(-1 / (.06f * sr)), sUp = 1 - std::exp(-1 / (.004f * sr)), sDown = 1 - std::exp(-1 / (.22f * sr)), lp = 1 - std::exp(-6.2832f * a.top / sr), dc = 6.2832f * 12 / sr;
+        for (int c = 0; c < 2; ++c) {
+            float* s = c ? R : L;
+            for (int i = 0; i < n; ++i) {
+                const float x = s[i] * g, ax = std::min(std::fabs(x), 2.f); ampEnv[c] += (ax - ampEnv[c]) * (ax > ampEnv[c] ? up : down); const float off = a.shift * ampEnv[c];
+                float y = bendS(Warm, x + off, ampX1[c], ampF1[c]) - std::tanh(off); // the first stage, its operating point pushed by the note
+                for (int b = 0; b < 3; ++b) { const Bq& q = ampC[b]; float* z = ampZ[c][b]; const float o = q.b0 * y + z[0]; z[0] = q.b1 * y - q.a1 * o + z[1]; z[1] = q.b2 * y - q.a2 * o; y = o; }
+                const float lv = std::fabs(y) * a.power; ampSag[c] += (lv - ampSag[c]) * (lv > ampSag[c] ? sUp : sDown);
+                y = bendS(Squash, y * a.power / (1 + a.sag * ampSag[c]), ampX2[c], ampF2[c]); // the power stage, sagging under a loud chord
+                ampLp[c] += (y - ampLp[c]) * lp; y = ampLp[c]; dDc[c] += (y - dDc[c]) * dc; y -= dDc[c];
+                s[i] += (y * a.out - s[i]) * mix;
+            }
+        }
+    }
     // ---- the electric guitar's speaker cabinet (1.12, round 5). An electric guitar is never heard straight from the pickup: the
     // speaker and its box take the fizz off the top (a steep fall from 4 to 6 kHz), thump at the box's tuning, push the presence
     // range, and the close microphone hears the box's first reflections. Runs right after the distortion (the amp) for every
     // electric guitar model, by kind: 1 a bright open-back 1x12 for the single coil, 2 a closed 2x12 for the humbucker, 3 a warm
-    // 1x15 for the jazz box, 4 a bass cabinet when the guitar plays an octave down. Nothing for acoustics or anything else.
-    struct Bq { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; }; Bq cabC[5]; float cabZ[2][5][2] = {}; int cabKind = 0; float cabSr = 0, cabGain = 1, cabDry = 0;
+    // 1x15 for the jazz box, 4 a bass cabinet when the guitar plays an octave down. Since 1.13 any sound played through one of the
+    // amp types gets the box its amp implies (Clean 1, Crunch and Lead 2, Bass 4). Nothing for acoustics or plain distortions.
+    Bq cabC[5]; float cabZ[2][5][2] = {}; int cabKind = 0; float cabSr = 0, cabGain = 1, cabDry = 0;
     static constexpr int kCabLen = 512; float cabLine[2][kCabLen] = {}; int cabPos = 0, cabTap[2] = {}; float cabTapG[2] = {};
-    static Bq peak(float hz, float db, float q, float sr) { const float A = std::pow(10.f, db / 40), w = 6.2832f * std::min(hz, .45f * sr) / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al / A; return {(1 + al * A) / a0, -2 * c / a0, (1 - al * A) / a0, -2 * c / a0, (1 - al / A) / a0}; }
-    static Bq high(float hz, float q, float sr) { const float w = 6.2832f * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al; return {(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0}; }
-    static Bq low(float hz, float q, float sr) { const float w = 6.2832f * std::min(hz, .45f * sr) / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al; return {(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - al) / a0}; }
     void cabinet(float* L, float* R, int n, const float* v) {
-        const int model = (int)v[InsModel]; const int kind = familyOf(model) == FamGuitar && GuitarKind::kind(model).electric ? (v[O1Oct] < 1.5f ? 4 : GuitarKind::kind(model).electric) : 0;
+        const int model = (int)v[InsModel]; const int electric = familyOf(model) == FamGuitar ? GuitarKind::kind(model).electric : 0, ampType = (int)v[DistType] - CleanAmp; static const int byAmp[4] = {1, 2, 2, 4};
+        const int kind = electric ? (v[O1Oct] < 1.5f ? 4 : electric) : ampType >= 0 && v[DistMix] > 0 ? byAmp[ampType] : 0; // an electric guitar's own box, else the box its amp type implies (1.13)
         if (kind != cabKind || sr != cabSr) {
             cabKind = kind; cabSr = sr; for (auto& c : cabZ) for (auto& z : c) z[0] = z[1] = 0; for (auto& l : cabLine) std::fill(l, l + kCabLen, 0.f);
             if (kind) { // the box's tuning (Hz, Q), the presence bell (Hz, dB, Q), the cone's top (Hz, in two stages), the reflections (ms, gain) and the level that keeps a clean tone as loud as it was

@@ -256,7 +256,7 @@ public:
             if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } x *= fade; }
             if (relK < 1) { x *= rel; rel *= relK; if (rel < 1e-4f) { on = false; return false; } }
             out[i] += x;
-            if (time >= p.attack) { env *= ampK; if (time >= p.attack + brushHold && !(stroke && relK >= 1 && (gate > 0 || held))) nenv *= noiseK; } // the fade starts once the attack is over (1.0.10: a brush stroke's after its hold; 1.0.11: a sweep's when its note ends)
+            if (time >= p.attack) { env *= ampK; if (time >= p.attack + brushHold && !(stroke && (relK < 1 || gate > 0 || held))) nenv *= noiseK; } // the fade starts once the attack is over (1.0.10: a brush stroke's after its hold; 1.0.11: a sweep's when its note ends)
             const float a = std::fabs(x); if (a > peak) peak = a;
         }
         // finished when quiet for 40 ms

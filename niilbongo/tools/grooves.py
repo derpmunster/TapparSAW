@@ -1169,6 +1169,39 @@ for g in GROOVES:
         if any(rowfeel(kit, p, feel_of(num, kit, name, swing))[0] for p in parts): CHANGES[num].append("percussion 8 ms ahead, drifting 4 ms")
         if any(rowfeel(kit, p, feel_of(num, kit, name, swing))[1] == 12 for p in parts): CHANGES[num].append("sweeps drifting 12 ms")
 
+# ---------------------------------------------------------------- 1.0.12: a rock drummer's hands (Pop Rock)
+# Eetu on Rock Anthem: "the groove sounding not realistic and dynamics". Written, its half-open hats were one velocity all the
+# way, the backbeat and the kick too: a machine. Measured on 64 rock and pop beats by real drummers (Groove MIDI Dataset, measured
+# only): the hat on the "and" is played at 0.71 of the hat on the beat (16ths at 0.69), the hat on the beat varies 20 % from stroke
+# to stroke, the backbeat 10 %. So in Pop Rock's grooves the time-keeping cymbal leans on the beat, the snare's backbeat and the
+# kick vary a little, ghost strokes stay ghosts, the fills keep theirs; a Tight variation gets the accents without the variance, an
+# Accents variation is left as written (its own accents are stronger).
+HANDS = (11,)
+def hands(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    label = FAMILY.get(num, (num, ""))[1]
+    if kit not in HANDS or label == "Accents" or swing < 0: return g
+    vary = 0 if label == "Tight" else 1; out = {}
+    for p, row in parts.items():
+        if p >= 100: out[p] = row; continue
+        fam = family(kit, p); at = [i for i, c in enumerate(row) if c in V]
+        keeper = fam == "cymbal" and len(at) >= 4 * (steps // 16) # the hats or the ride that keep time, not a crash
+        if not keeper and fam not in ("snare", "kick"): out[p] = row; continue
+        rnd = random.Random(num * 7919 + p * 31); r = list(row)
+        for i in at:
+            v = V[row[i]]
+            if v <= .35: continue # a ghost stays a ghost
+            if keeper: f = 1.1 if i % 4 == 0 else .8 if i % 4 == 2 else .7; j = .05
+            elif fam == "snare":
+                if i % 8 != 4: continue
+                f = 1 if i % 16 == 12 else .95; j = .04
+            else: f = 1 if i % 16 == 0 else .95 if i % 4 == 0 else .9 if i % 4 == 2 else .85; j = .04
+            r[i] = digit(min(1, max(.2, v * f + vary * j * rnd.uniform(-1, 1))))
+        out[p] = "".join(r)
+    if out != parts and num in CHANGES: CHANGES[num].append("played with a rock drummer's hands: the hats lean on the beat, the backbeat and kick vary a little")
+    return (num, kit, name, bpm, swing, steps, out)
+GROOVES[:] = [hands(g) for g in GROOVES]
+
 # ---------------------------------------------------------------- writing
 def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit, lean in ms)
     num, kit, name, bpm, swing, steps, parts = g

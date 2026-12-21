@@ -470,22 +470,28 @@ int main(int argc, char** argv) {
       int measured = 0; for (int p = 1; p < kNumPresets; ++p) measured += builtInCharacter(p) != nullptr; printf("      %d of %d presets measured\n", measured, kNumPresets - 1);
       Tags t; t.role = 3; t.traits = 1u << TWide | 1u << TSoft; const Tags back = parseTags(tagsText(t)); BrowseFilter f; f.traits = 1u << TWide;
       check(measured == kNumPresets - 1 && back.traits == t.traits && browseMatch("x", back, false, f) && (f.traits |= 1u << TDark, !browseMatch("x", back, false, f)), "every preset has its measured character, and the words add up as filters"); }
-    { // the real instruments (1.11): every model that is built plays finite and levelled, harder notes are brighter, low keys ring longer,
-      // letting go damps the note, and breath and expression wait for a controller (both full until one sends them)
+    { // the real instruments (1.11): every model that is built plays finite and levelled (struck ones over their first 300 ms, held ones
+      // over their held part), harder notes are brighter, struck low keys ring longer, letting go damps the note, breath and expression
+      // wait for a controller (both full until one sends them), and held instruments fade with expression, darker as they go
       auto play = [](int m, float key, float vel, int hold, int after, float expression = 1) { Rig r; r.plain(); r.set(InsModel, (float)m); r.set(ARel, 4000); for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[m].def[k]); r.s.setExpression(11, expression);
           VoiceInput v = Rig::note(key, .15f + .65f * vel * vel); v.velocity = vel; const int id = r.s.noteOn(v); r.run(hold); r.s.noteOff(id); r.run(after); return r.L; };
       auto centroid = [](const Buf& b, size_t from) { const int N = 8192; std::vector<std::complex<double>> f(N); for (int i = 0; i < N; ++i) f[i] = {b[from + i] * (.5 - .5 * cos(2 * M_PI * i / N)), 0}; fft(f, false); double c = 0, w = 0; for (int k = 1; k < N / 2; ++k) { const double e = std::norm(f[k]); c += k * e; w += e; } return 48000. * c / (w * N); };
       auto fall = [](const Buf& b, size_t to) { double top = 0; size_t at = 0; for (size_t t = 0; t + 480 <= to; t += 480) { const double e = rms(b, t, 480); if (e > top) top = e, at = t; } for (size_t t = at; t + 480 <= to; t += 480) if (rms(b, t, 480) < top * .1) return (double)t / 48000; return (double)to / 48000; };
-      bool fine = true, brighter = true, longer = true, damped = true; double lo = 0, hi = -99;
+      bool fine = true, brighter = true, longer = true, damped = true, swells = true; double lo = 0, hi = -99;
       for (int m = 1; m < kNumInstruments; ++m) { if (!modelBuilt(m)) continue;
+          const bool held = heldModel(m); const size_t from = held ? 14400 : 0, at = held ? 16800 : 2880; // held instruments: past their attack
           const Buf soft = play(m, 60, .3f, 28800, 4800), hard = play(m, 60, 1, 28800, 4800); for (float x : hard) fine &= std::isfinite(x) && fabsf(x) < 2;
-          const double l = db(rms(hard, 0, 14400)); lo = m == 1 ? l : std::min(lo, l); hi = std::max(hi, l); fine &= db(rms(soft, 0, 14400)) < l - 6;
-          const double cs = centroid(soft, 2880), ch = centroid(hard, 2880); brighter &= ch > cs * 1.1;
-          const Buf low = play(m, 48, .7f, 240000, 0), high = play(m, 72, .7f, 240000, 0); const double tl = fall(low, 240000), th = fall(high, 240000); longer &= tl > th * 1.5;
-          const Buf let = play(m, 60, .7f, 9600, 24000); damped &= rms(let, 9600 + 19200, 4800) < rms(let, 4800, 4800) * .03;
-          printf("      %-11s loud %.1f dB, soft %.1f dB, centroid %.0f -> %.0f Hz, 20 dB down at C3 %.1f s, C5 %.1f s\n", kInstruments[m], l, db(rms(soft, 0, 14400)), cs, ch, tl, th); }
+          const double l = db(rms(hard, from, 14400)); lo = m == 1 ? l : std::min(lo, l); hi = std::max(hi, l); fine &= db(rms(soft, from, 14400)) < l - 6;
+          const double cs = centroid(soft, at), ch = centroid(hard, at); brighter &= ch > cs * 1.1;
+          double tl = 0, th = 0; if (!held) { const Buf low = play(m, 48, .7f, 240000, 0), high = play(m, 72, .7f, 240000, 0); tl = fall(low, 240000), th = fall(high, 240000); longer &= tl > th * 1.5; }
+          const size_t after = held ? 43200 : 19200; const Buf let = play(m, 60, .7f, 9600, after + 4800); damped &= rms(let, 9600 + after, 4800) < rms(let, 4800, 4800) * .03;
+          if (held) { const Buf full = play(m, 60, .7f, 28800, 0), half = play(m, 60, .7f, 28800, 0, .5f), none = play(m, 60, .7f, 28800, 0, 0);
+              const double f = rms(full, 14400, 14400), h = rms(half, 14400, 14400); swells &= h < f * .5 && h > f * .1 && centroid(half, 16800) < centroid(full, 16800) && rms(none, 14400, 14400) < f * 1e-3; }
+          printf("      %-13s loud %.1f dB, soft %.1f dB, centroid %.0f -> %.0f Hz", kInstruments[m], l, db(rms(soft, from, 14400)), cs, ch);
+          if (held) printf("\n"); else printf(", 20 dB down at C3 %.1f s, C5 %.1f s\n", tl, th); }
       check(fine && hi - lo < 6, "the built instruments are finite, close in level, and soft notes play softer");
-      check(brighter, "harder notes are brighter"); check(longer, "low keys ring longer than high ones"); check(damped, "letting go damps the note");
+      check(brighter, "harder notes are brighter"); check(longer, "struck low keys ring longer than high ones"); check(damped, "letting go damps the note");
+      check(swells, "held instruments fade with expression, darker as they go, to silence at 0");
       { const Buf a = play(MTine, 60, .7f, 14400, 0), b = play(MTine, 60, .7f, 14400, 0, 0); check(fabs(db(rms(a, 0, 14400)) - db(rms(b, 0, 14400))) < .1, "struck instruments keep the strength they were struck with when expression moves"); }
     }
     printf("%d failed\n", bad); return bad;

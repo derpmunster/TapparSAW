@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstring>
 #include "Body.h"
+#include "ModelSpectra.h"
 #include "Params.h"
 #include "Simd.h"
 
@@ -54,7 +55,7 @@ inline const ModelInfo kModels[kNumInstruments] = {
     {FamWind, {"Tone", "Tongue", "Breath", "Vibrato", "Growl", "Players"}, {RTone, RAttack, RNoise, RVibrato, RGrowl, RPlayers}, {.5f, .5f, .35f, .4f, 0, 0}},
 };
 inline int familyOf(int model) { return kModels[std::clamp(model, 0, kNumInstruments - 1)].family; }
-inline bool modelBuilt(int model) { const int f = familyOf(model); return f == FamEPiano || f == FamPluck; } // the families made so far: the window greys the rest
+inline bool modelBuilt(int model) { const int f = familyOf(model); return f != FamOff && f != FamPiano; } // the families made so far: the window greys the rest
 inline bool heldModel(int model) { const int f = familyOf(model); return f == FamBrass || f == FamBowed || f == FamWind; } // sounds as long as the key is down: the controllers move it
 inline const char* const kFamilies[] = {"", "Electric piano", "Piano", "Plucked", "Brass", "Strings", "Woodwinds"};
 
@@ -65,6 +66,11 @@ inline F4 sinCycles(F4 t) {
     return q * (F4(3.14159265f) + z * (F4(-5.16771278f) + z * (F4(2.55016404f) + z * (F4(-.59926453f) + z * F4(.08214589f)))));
 }
 inline float sinCycles1(float t) { alignas(16) float a[4] = {t, 0, 0, 0}; sinCycles(F4::load(a)).store(a); return a[0]; }
+// 2^x, within 0.015 %: a cubic for the fraction, the whole part straight into the exponent.
+inline float exp2Fast(float x) {
+    x = std::clamp(x, -100.f, 100.f); const float fl = std::floor(x), f = x - fl, p = 1 + f * (.69592847f + f * (.22494631f + f * .07912522f));
+    int32_t i; std::memcpy(&i, &p, 4); i += (int32_t)fl * (1 << 23); float r; std::memcpy(&r, &i, 4); return r;
+}
 
 // What the voice tells a model every control step.
 struct ModelIn {
@@ -75,6 +81,7 @@ struct ModelIn {
     bool up = false;      // the key (and pedal) let go, or the pattern's gate closed
     float k[6] = {.5f, .5f, .5f, .5f, .5f, .5f}; // the knobs, 0..1
     float pedal = 0;      // the sustain pedal, 0 or 1
+    float expr = 1;       // breath and expression (CC 2 and CC 11) together, 0..1: held instruments fade to silence with them
 };
 
 // The note number of a pitch, 69 = A 440 Hz.
@@ -248,20 +255,121 @@ struct Pluck {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------
+// Brass, bowed strings and woodwinds: the harmonics of one pitch, set every control step by how hard the note plays now. Their levels
+// come from recordings (engine/ModelSpectra.h, tools/spectra_111.py): a soft and a loud take of a few notes each; a playing note reads
+// each harmonic by its frequency in the two measured notes around it, so the instrument's formants stay put, and blends soft and loud
+// by how hard it plays. On top: the attack (brass and winds tongue it, a bow starts slower), a scoop up into the note, breath or bow
+// noise, vibrato that fades in, tremolo, flutter or growl, and up to four players, each a little apart in time, tune and vibrato.
+// Sines by the Chebyshev recurrence sin((k+1)x) = 2 cos x sin kx - sin((k-1)x), four samples side by side.
+struct Held {
+    static constexpr int kH = kSpecHarmonics, kP = 4;
+    struct Kind { float attack, release, vib, vibHz, noiseHz, noiseQ, noise, wobbleHz; bool odd; }; // attack and release in s, vibrato cents
+    static const Kind& kind(int model) {
+        static const Kind k[13] = {
+            {.03f, .07f, 28, 5.4f, 1600, 1.2f, .05f, 0, false}, {.03f, .06f, 24, 5.4f, 2200, 1.5f, .07f, 0, false}, {.035f, .08f, 24, 5.0f, 1100, 1.2f, .05f, 0, false},
+            {.045f, .1f, 18, 5.0f, 900, 1.2f, .04f, 0, false}, {.04f, .1f, 24, 5.2f, 1300, 1.f, .05f, 0, false},                              // trumpet, muted, trombone, horn, section
+            {.09f, .22f, 36, 5.8f, 3200, .7f, .06f, 0, false}, {.1f, .25f, 32, 5.4f, 2400, .7f, .06f, 0, false}, {.12f, .28f, 26, 5.0f, 1600, .7f, .07f, 0, false},
+            {.14f, .3f, 30, 5.6f, 3000, .6f, .05f, 0, false},                                                                                  // violin, cello, double bass, strings
+            {.04f, .08f, 26, 5.0f, 2600, .8f, .22f, 23, false}, {.035f, .07f, 14, 5.0f, 1900, 1.f, .06f, 37, true}, {.03f, .07f, 24, 5.2f, 2100, 1.f, .06f, 37, false},
+            {.035f, .08f, 26, 5.0f, 1500, 1.f, .08f, 37, false},                                                                               // flute, clarinet, oboe, sax
+        };
+        return k[std::clamp(model - MTrumpet, 0, 12)];
+    }
+    struct Player { double ph = 0; float cents = 0, vib = 0, vibHz = 5, wait = 0, gain = 1, trem = 0; };
+    Player pl[kP]; int players = 1, idx = 0, fam = FamBrass, model = MTrumpet, nh = 0; Rng rng; NoiseBand nb;
+    float amp[kH] = {}, soft[kH] = {}, loud[kH] = {}, specHz = 0, t = 0, att = 0, rel = 1, level = 0, comp = 1; bool on = false, ringing = false;
+
+    void strike(int m, const ModelIn& in, uint32_t seed, bool again) {
+        if (m != model) specHz = 0; model = m; idx = std::clamp(m - MTrumpet, 0, 12); fam = familyOf(m); rng.s = seed | 1; const float* k = in.k;
+        players = 1 + (int)std::lround(std::clamp(k[5], 0.f, 1.f) * 3);
+        if (!again || !ringing) { t = 0; att = 0; nb = {}; level = 0; }
+        else t = std::min(t, .05f); // a new note on a voice still sounding: the vibrato starts over, the sound does not
+        rel = 1; on = ringing = true; comp = .4685f / (.15f + .65f * in.vel * in.vel); // the host plays soft notes quieter: these instruments set their own loudness
+        for (int p = 0; p < kP; ++p) { Player& q = pl[p]; const float spread = k[5];
+            q.cents = p ? rng.bi() * (3 + 9 * spread) : 0; q.vib = rng.bi() * 3.1416f; q.vibHz = kind(m).vibHz * (1 + .08f * rng.bi() * (p > 0)); q.trem = rng.bi() * 3.1416f;
+            q.wait = p ? (.012f + .014f * p + .008f * rng.bi()) * spread * 1.4f : 0; q.gain = p ? std::exp2(rng.bi() * .25f) : 1; if (!again) q.ph = p ? (rng.bi() * .5f + .5f) : 0; }
+    }
+    // The level in dB of a harmonic at f for a note of pitch f0, from one layer: in each measured note around f0, read at f along its
+    // own harmonics (the clarinet's odd and even ones apart), then blended by pitch.
+    static float read(const SpecNote& n, float f, int k, bool odd) {
+        const float x = f / n.hz; // where f falls along this note's harmonics, 1 = its fundamental
+        if (x <= 1) return (float)n.db[0] + 6 * std::log2(std::max(x, .1f)); // under the fundamental: falling 6 dB an octave
+        if (odd) { int a = (int)std::floor(x); if ((a & 1) != (k & 1)) --a; a = std::max(a, 1); const int b = a + 2; const float u = (x - a) / 2;
+            const float da = a <= n.n ? n.db[a - 1] : n.db[n.n - 1] - 12 * std::log2((float)a / n.n), db = b <= n.n ? n.db[b - 1] : n.db[n.n - 1] - 12 * std::log2((float)b / n.n); return da + (db - da) * u; }
+        const int a = (int)std::floor(x); const float u = x - a;
+        if (a >= n.n) return n.db[n.n - 1] - 12 * std::log2(x / n.n); // past the measured ones: 12 dB an octave
+        return n.db[a - 1] + (n.db[a] - n.db[a - 1]) * u;
+    }
+    static void layer(const SpecLayer& L, float f0, float ny, bool odd, float* out) {
+        int i = 0; while (i + 1 < L.n && L.note[i + 1].hz <= f0) ++i;
+        const int j = std::min(i + 1, L.n - 1); const float w = j == i ? 0.f : std::clamp(std::log(f0 / L.note[i].hz) / std::log(L.note[j].hz / L.note[i].hz), 0.f, 1.f);
+        for (int h = 0; h < kH && f0 * (h + 1) <= ny; ++h) { const float f = f0 * (h + 1), a = read(L.note[i], f, h + 1, odd); out[h] = (a + (read(L.note[j], f, h + 1, odd) - a) * w) * (1 / 6.0206f); } // dB to powers of two
+    }
+    // Both layers for the note's pitch, worked out again only when the pitch moves by more than a few cents.
+    void spectrum(float f0, double sr) {
+        specHz = f0; const float ny = .45f * (float)sr; nh = std::clamp((int)(ny / f0), 0, kH); const bool odd = kind(model).odd;
+        layer(kSpectra[idx][0], f0, ny, odd, soft); layer(kSpectra[idx][1], f0, ny, odd, loud);
+        if (fam == FamBowed) for (int h = 0; h < nh; ++h) { const float r = .415f * std::sin(6.2832f * (std::log2(f0 * (h + 1)) * 6.3f) + idx); soft[h] += r; loud[h] += r; } // the body's many resonances, 2.5 dB
+    }
+    void render(float* out, int len, const ModelIn& in, float gain) {
+        const Kind& K = kind(model); const float* k = in.k; const float per = (float)(1 / in.sr), dt = len * per; t += dt;
+        // envelopes: the attack (Tongue or Attack), the release, how hard the harmonics play now
+        const float attKnob = fam == FamBowed ? std::exp2(3 * (k[1] - .5f)) : std::exp2(-3 * (k[1] - .5f)); // Bow's Attack slows the start, a Tongue speeds it
+        if (in.up && on) on = false;
+        att += (1 - att) * (1 - std::exp(-dt / (K.attack * attKnob))); if (!on) { rel *= std::exp(-dt / K.release); if (rel < 1e-4f) ringing = false; }
+        const float over = fam != FamBowed ? .25f * k[1] * std::exp(-t / .025f) : 0, d = std::clamp(in.dyn * (.6f + .4f * att) + over, 0.f, 1.f);
+        const float w = std::pow(d, 1.6f - 1.2f * k[0]); // Blare, Bow or Tone: how soon the loud spectrum comes in
+        level += ((.12f + .88f * std::pow(std::clamp(in.dyn, 0.f, 1.f), 1.5f)) * std::clamp(in.expr, 0.f, 1.f) - level) * std::min(1.f, dt / .01f);
+        // the harmonics for the note's pitch now
+        const float f0 = in.hz; if (!(std::fabs(f0 - specHz) <= .002f * specHz)) spectrum(f0, in.sr);
+        int top = nh; float sum = 0; for (int h = 0; h < top; ++h) { amp[h] = exp2Fast(soft[h] + (loud[h] - soft[h]) * w); sum += amp[h] * amp[h]; }
+        if (top == 0) return;
+        const float norm = level * comp * rel * att * 1.1f / std::sqrt(std::max(sum, 1e-12f)); for (int h = 0; h < top; ++h) amp[h] *= norm;
+        while (top > 1 && amp[top - 1] < 3e-5f * norm) --top;
+        // players
+        const float vibIn = std::clamp((t - .22f) / .6f, 0.f, 1.f);
+        alignas(16) float x[16] = {};
+        for (int p = 0; p < players; ++p) { Player& q = pl[p];
+            if (q.wait > 0) { q.wait -= dt; continue; }
+            const float vibKnob = fam == FamBrass ? k[4] : k[3], cents = q.cents + vibIn * vibKnob * K.vib * std::sin(q.vib) + (fam == FamBrass ? -k[2] * 160 * std::exp(-t / .045f) : 0);
+            q.vib += 6.2832f * q.vibHz * dt; if (q.vib > 6.2832f) q.vib -= 6.2832f;
+            float g = q.gain / std::sqrt((float)players);
+            if (fam == FamBowed && k[4] > 0) { q.trem += 6.2832f * (8.5f + .6f * p) * dt; const float s = .5f + .5f * std::sin(q.trem); g *= 1 - .85f * k[4] * s * s; } // Tremolo: fast bowing
+            if (fam == FamWind && k[4] > 0) g *= 1 - .45f * k[4] * (.5f + .5f * std::sin(6.2832f * K.wobbleHz * t + q.trem)); // Flutter or Growl
+            if (model == MFlute) g *= 1 + .04f * vibIn * k[3] * std::sin(q.vib); // a flute's vibrato is in its breath, so in its loudness too
+            const double inc = f0 * std::exp2(cents / 1200) * per; const int n = p ? std::min(top, 16) : top; // the other players carry the lower harmonics
+            for (int i = 0; i < len; i += 4) {
+                alignas(16) float th[4]; for (int j = 0; j < 4; ++j) th[j] = (float)(q.ph + (i + j) * inc - std::floor(q.ph + (i + j) * inc));
+                const F4 ph = F4::load(th), s1 = sinCycles(ph), c2 = sinCycles(ph + F4(.25f)) * F4(2.f); F4 sPrev(0.f), sNow = s1, acc = s1 * F4(amp[0]);
+                for (int h = 1; h < n; ++h) { const F4 next = c2 * sNow - sPrev; sPrev = sNow; sNow = next; acc = acc + next * F4(amp[h]); }
+                alignas(16) float a4[4]; acc.store(a4); for (int j = 0; j < 4 && i + j < len; ++j) x[i + j] += g * a4[j];
+            }
+            q.ph += len * inc; q.ph -= std::floor(q.ph);
+        }
+        // breath or bow noise, louder at the start
+        const float nl = K.noise * (fam == FamBrass ? 2 * k[3] : fam == FamBowed ? 2 * k[2] : 2 * k[2]) * level * comp * rel * (att * .7f + .3f + 2.5f * std::exp(-t / .03f)) * (fam == FamWind && k[4] > 0 ? 1 + k[4] : 1.f);
+        if (nl > 1e-6f) { const float g2 = NoiseBand::coefG(K.noiseHz, in.sr), q2 = 1 / K.noiseQ; for (int i = 0; i < len; ++i) x[i] += nl * .2f * nb.next(rng.bi(), g2, q2); }
+        for (int i = 0; i < len; ++i) out[i] += gain * x[i];
+    }
+    bool quiet() const { return !ringing; }
+};
+
+// ---------------------------------------------------------------------------------------------------------------------------------
 // One note of a model, kept in the voice.
 struct ModelVoice {
     int model = MOff; bool struck = false;
-    EPiano ep; Pluck pl;
+    EPiano ep; Pluck pl; Held held;
     void strike(int m, const ModelIn& in, uint32_t seed) {
         const bool again = struck && m == model; model = m; struck = m != MOff;
-        switch (familyOf(m)) { case FamEPiano: ep.strike(m, in, again); break; case FamPluck: pl.strike(m, in, seed); break; default: break; }
+        switch (familyOf(m)) { case FamEPiano: ep.strike(m, in, again); break; case FamPluck: pl.strike(m, in, seed); break; case FamBrass: case FamBowed: case FamWind: held.strike(m, in, seed, again); break; default: break; }
     }
     void stop() { struck = false; }
     // Adds n samples into l and r (the same: the models are mono; the effects and Width spread them). Returns false once it is silent.
     bool render(float* l, float* r, int n, const ModelIn& in, float gain) {
         if (!struck) return false;
         alignas(16) float m[16] = {};
-        switch (familyOf(model)) { case FamEPiano: ep.render(m, n, in, gain); if (ep.quiet()) struck = false; break; case FamPluck: pl.render(m, n, in, gain); if (pl.quiet()) struck = false; break; default: return false; }
+        switch (familyOf(model)) { case FamEPiano: ep.render(m, n, in, gain); if (ep.quiet()) struck = false; break; case FamPluck: pl.render(m, n, in, gain); if (pl.quiet()) struck = false; break;
+            case FamBrass: case FamBowed: case FamWind: held.render(m, n, in, gain); if (held.quiet()) struck = false; break; default: return false; }
         for (int i = 0; i < n; ++i) { l[i] += m[i]; r[i] += m[i]; }
         return true;
     }

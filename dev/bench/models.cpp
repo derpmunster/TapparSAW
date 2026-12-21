@@ -1,10 +1,11 @@
 // The real instruments (1.11) on the bench: each model alone in place of Osc 1 (filter open, no effects, the amp envelope held open),
 // played the way a host plays it (gain .15 + .65 velocity squared, as the VST3 and the app do).
 //   g++ -std=c++17 -O2 -w -I. dev/bench/models.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/models
-//   /tmp/models lev [model [k1..k6]]   by velocity: peak and first 300 ms (dBFS), harmonics 1-8 over 60-260 ms (dB under the first), centroid
+//   /tmp/models lev [model [k1..k6]]   by velocity: peak, first 300 ms and 300-600 ms (dBFS), harmonics 1-8 over 60-260 ms (dB under the first), centroid
 //   /tmp/models decay [model]          by key (velocity .7): ms until 20 and 40 dB under the peak, and after the key is let go at 1 s
 //   /tmp/models dyn [model]            held models: one note at velocity .5 while expression (CC 11) goes 0 -> 1 -> 0 over 4 s
-//   /tmp/models cpu                    16 notes held 3 s, each model against the heaviest presets: share of one core
+//   /tmp/models bright [model]         held models: the centroid of the held part at velocity .2 and 1, by key
+//   /tmp/models cpu [model [k1..k6]]   16 notes held 3 s, each model against the heaviest presets: share of one core
 //   /tmp/models wav model note vel seconds out.wav [k1 .. k6]   one note to a file (the key goes up 1 s before the end)
 // `model` is a number (1 = Tine Piano) or a name.
 #include <algorithm>
@@ -50,13 +51,13 @@ static double hz(float key) { return 440 * std::exp2((key - 69) / 12); }
 int main(int argc, char** argv) {
     const std::string what = argc > 1 ? argv[1] : "lev"; const int only = argc > 2 ? modelOf(argv[2]) : 0;
     if (what == "lev") {
-        printf("%-14s %4s %7s %7s  %s  %s\n", "model", "vel", "peak", "rms300", "harmonics 1..8 (dB under 1)", "centroid");
+        printf("%-14s %4s %7s %7s %7s  %s  %s\n", "model", "vel", "peak", "rms300", "held", "harmonics 1..8 (dB under 1)", "centroid");
         for (int m = 1; m < kNumInstruments; ++m) { if (only && m != only) continue;
             for (float v : {.1f, .25f, .4f, .55f, .7f, .85f, 1.f}) {
                 float kn[6]; for (int k = 0; k < 6; ++k) kn[k] = argc > 3 + k ? (float)atof(argv[3 + k]) : kModels[m].def[k];
                 Run r(m, kn); const int id = r.s.noteOn(note(60, v)); r.go(SR * 6 / 10); if (id >= 0) r.s.noteOff(id); r.go(SR / 10); const Buf x = mono(r);
                 double h[8], c; harmonics(x, SR * 6 / 100, hz(60), h, 8, c);
-                printf("%-14s %4.2f %7.1f %7.1f  ", kInstruments[m], v, db(peak(x, 0, SR / 2)), db(rms(x, 0, SR * 3 / 10))); for (double d : h) printf("%5.0f", d); printf("  %6.0f\n", c);
+                printf("%-14s %4.2f %7.1f %7.1f %7.1f  ", kInstruments[m], v, db(peak(x, 0, SR / 2)), db(rms(x, 0, SR * 3 / 10)), db(rms(x, SR * 3 / 10, SR * 6 / 10))); for (double d : h) printf("%5.0f", d); printf("  %6.0f\n", c);
             }
         }
     } else if (what == "decay") {
@@ -78,12 +79,19 @@ int main(int argc, char** argv) {
                 const Buf y = mono(r); double h[8], c; harmonics(y, y.size() > 8192 ? y.size() - 8192 : 0, hz(60), h, 8, c); if (step % 4 == 0) printf("  cc11 %.1f: %.1f dB %.0f Hz", x, db(rms(y, a, y.size())), c); }
             if (id >= 0) r.s.noteOff(id); printf("\n");
         }
+    } else if (what == "bright") { // held models: centroid of the held part at velocity .2 and 1, by key
+        for (int m = 1; m < kNumInstruments; ++m) { if ((only && m != only) || !heldModel(m)) continue; printf("%-14s", kInstruments[m]);
+            for (int key : {36, 48, 60, 72, 84, 96}) { double c[2];
+                for (int i = 0; i < 2; ++i) { Run r(m); const int id = r.s.noteOn(note((float)key, i ? 1.f : .2f)); r.go(SR / 2); if (id >= 0) r.s.noteOff(id); const Buf x = mono(r); double h[8]; harmonics(x, SR * 3 / 10, hz((float)key), h, 8, c[i]); }
+                printf("  %d: %4.0f>%4.0f (x%.2f)", key, c[0], c[1], c[1] / c[0]); }
+            printf("\n"); }
     } else if (what == "cpu") {
         const int keys[16] = {36, 43, 48, 52, 55, 60, 64, 67, 70, 72, 74, 76, 79, 82, 84, 88};
         auto cost = [&](Run& r) { std::vector<int> ids; for (int k : keys) ids.push_back(r.s.noteOn(note((float)k, .7f))); const auto t0 = std::chrono::steady_clock::now(); r.go(SR * 3); const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); for (int id : ids) if (id >= 0) r.s.noteOff(id); return 100 * sec / 3; };
         for (const char* name : {"Bronze Mist", "Night Drive"}) { int p = -1; for (int i = 0; i < kNumPresets; ++i) if (!strcmp(kPresets[i].name, name)) p = i; if (p < 0) continue;
             Run r(1); r.ins->loadPreset(p); r.s.setMulticore(false); printf("%-14s %5.1f %% of a core with 16 notes\n", name, cost(r)); }
-        for (int m = 1; m < kNumInstruments; ++m) { if (only && m != only) continue; Run r(m); printf("%-14s %5.1f %% of a core with 16 notes\n", kInstruments[m], cost(r)); }
+        for (int m = 1; m < kNumInstruments; ++m) { if (only && m != only) continue; float kn[6]; for (int k = 0; k < 6; ++k) kn[k] = argc > 3 + k ? (float)atof(argv[3 + k]) : kModels[m].def[k];
+            Run r(m, kn); printf("%-14s %5.1f %% of a core with 16 notes\n", kInstruments[m], cost(r)); }
     } else if (what == "ref") { // presets for comparison: one note at velocity .7, as lev measures it
         for (int a = 2; a < argc; ++a) { int p = -1; for (int i = 0; i < kNumPresets; ++i) if (!strcmp(kPresets[i].name, argv[a])) p = i; if (p < 0) continue;
             Run r(1); r.ins->loadPreset(p); r.s.setMulticore(false); r.go(SR / 50); r.L.clear(); r.R.clear(); const int id = r.s.noteOn(note(60, .7f)); r.go(SR * 6 / 10); if (id >= 0) r.s.noteOff(id); const Buf x = mono(r);

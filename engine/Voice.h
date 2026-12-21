@@ -373,7 +373,7 @@ private:
         const float* v = p.v; const int model = (int)v[InsModel]; const float vel = std::clamp(in.velocity * velNow, .05f, 1.f);
         float want = vel; if (heldModel(model)) want = std::clamp((vel + (1 - vel) * p.wheel) * p.expr + .5f * std::clamp(in.modX + in.modY, -1.f, 1.f), 0.f, 1.f);
         dynNow = dynNow < 0 ? want : dynNow + (want - dynNow) * std::min(1.f, n / (.02f * (float)p.sr)); // 20 ms: the controllers move it smoothly
-        ModelIn m; m.sr = p.sr; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal;
+        ModelIn m; m.sr = p.sr; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal; m.expr = p.expr;
         for (int k = 0; k < 6; ++k) m.k[k] = v[Ins1 + k];
         if (strikeDue) ins.strike(model, m, more.s ^ 0x9E3779B9u);
         ins.render(l, r, n, m, v[O1Level] * (v[O1Inv] > .5f ? -1.f : 1.f));

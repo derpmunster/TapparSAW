@@ -137,7 +137,11 @@ public:
         const int cc = msg >> 8 & 127; const float value = (msg >> 16 & 127) / 127.f;
         if (const int d = controls::pressed(cc, value)) { ins.steps += d; return; } // a button taught as Next or Previous preset
         const int p = controls::moved(ins.synth, pickup, cc, value, ins.knobs); if (p >= 0) moved[p] = true;
-        if (cc == 1) { const auto* l = controls::state().layout.load(); if (!(ins.knobs && l && l->at(1) >= 0)) ins.synth.setWheel(value); } // the mod wheel, unless the controller's map gives its number to a knob
+        const auto* l = controls::state().layout.load(); const bool taken = ins.knobs && l && l->at(cc) >= 0; // the controller's map gives this number to a knob
+        if (cc == 1 && !taken) ins.synth.setWheel(value); // the mod wheel
+        else if ((cc == 2 || cc == 11) && !taken) ins.synth.setExpression(cc, value); // breath and expression play the real instruments softer and louder
+        else if (cc == 64) ins.synth.setPedal(value >= .5f); // FL holds the notes itself; the pianos' strings still hear the pedal
+        else if (cc == 121) ins.synth.resetControllers();
     }
     void _stdcall MsgIn(intptr_t) override {}
     int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }

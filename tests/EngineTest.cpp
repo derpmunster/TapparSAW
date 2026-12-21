@@ -320,7 +320,7 @@ int main(int argc, char** argv) {
       const double c0 = edge(0, 0), c1 = edge(0, 1), v0 = edge(1, 0), v1 = edge(1, 1); printf("      brightness with the wheel down and up: cutoff %.3f %.3f, vibrato %.3f %.3f\n", c0, c1, v0, v1);
       check(c1 > 2 * c0 && std::fabs(v1 / v0 - 1) < .2, "the mod wheel opens the filter, or leaves the tone alone when it adds vibrato");
       auto a = std::make_unique<Instrument>(); auto st = a->save(); std::vector<uint8_t> old(st.begin(), st.begin() + 48 + 4 * ModWheel); old.insert(old.end(), st.begin() + 48 + 4 * NumParams, st.end()); const int32_t n = ModWheel; std::memcpy(old.data() + 8, &n, 4); // as 1.5 wrote it
-      auto b = std::make_unique<Instrument>(); const bool loaded = b->load(old.data(), old.size()); check(NumParams == ModWheel + 1 && loaded && a->synth.get(ModWheel) == 0 && b->synth.get(ModWheel) == 1, "a new project's mod wheel opens the filter, one from 1.5 keeps its vibrato"); }
+      auto b = std::make_unique<Instrument>(); const bool loaded = b->load(old.data(), old.size()); check(NumParams > ModWheel && loaded && a->synth.get(ModWheel) == 0 && b->synth.get(ModWheel) == 1, "a new project's mod wheel opens the filter, one from 1.5 keeps its vibrato"); }
     { // the preset browser's tags and filters
       bool every = true; int seqs = 0; for (int i = 1; i < kNumPresets; ++i) { const Tags& t = builtInTags(i); every &= t.styles != 0 && t.like >= 0 && t.role == kPresets[i].category; seqs += t.sequence; if (!(t.styles && t.like >= 0)) printf("      untagged: %s\n", kPresets[i].name); }
       check(every && seqs > 100, "every built-in preset has a role, a style and what it sounds like");
@@ -470,5 +470,23 @@ int main(int argc, char** argv) {
       int measured = 0; for (int p = 1; p < kNumPresets; ++p) measured += builtInCharacter(p) != nullptr; printf("      %d of %d presets measured\n", measured, kNumPresets - 1);
       Tags t; t.role = 3; t.traits = 1u << TWide | 1u << TSoft; const Tags back = parseTags(tagsText(t)); BrowseFilter f; f.traits = 1u << TWide;
       check(measured == kNumPresets - 1 && back.traits == t.traits && browseMatch("x", back, false, f) && (f.traits |= 1u << TDark, !browseMatch("x", back, false, f)), "every preset has its measured character, and the words add up as filters"); }
+    { // the real instruments (1.11): every model that is built plays finite and levelled, harder notes are brighter, low keys ring longer,
+      // letting go damps the note, and breath and expression wait for a controller (both full until one sends them)
+      auto play = [](int m, float key, float vel, int hold, int after, float expression = 1) { Rig r; r.plain(); r.set(InsModel, (float)m); r.set(ARel, 4000); for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[m].def[k]); r.s.setExpression(11, expression);
+          VoiceInput v = Rig::note(key, .15f + .65f * vel * vel); v.velocity = vel; const int id = r.s.noteOn(v); r.run(hold); r.s.noteOff(id); r.run(after); return r.L; };
+      auto centroid = [](const Buf& b, size_t from) { const int N = 8192; std::vector<std::complex<double>> f(N); for (int i = 0; i < N; ++i) f[i] = {b[from + i] * (.5 - .5 * cos(2 * M_PI * i / N)), 0}; fft(f, false); double c = 0, w = 0; for (int k = 1; k < N / 2; ++k) { const double e = std::norm(f[k]); c += k * e; w += e; } return 48000. * c / (w * N); };
+      auto fall = [](const Buf& b, size_t to) { double top = 0; size_t at = 0; for (size_t t = 0; t + 480 <= to; t += 480) { const double e = rms(b, t, 480); if (e > top) top = e, at = t; } for (size_t t = at; t + 480 <= to; t += 480) if (rms(b, t, 480) < top * .1) return (double)t / 48000; return (double)to / 48000; };
+      bool fine = true, brighter = true, longer = true, damped = true; double lo = 0, hi = -99;
+      for (int m = 1; m < kNumInstruments; ++m) { if (familyOf(m) != FamEPiano) continue;
+          const Buf soft = play(m, 60, .3f, 28800, 4800), hard = play(m, 60, 1, 28800, 4800); for (float x : hard) fine &= std::isfinite(x) && fabsf(x) < 2;
+          const double l = db(rms(hard, 0, 14400)); lo = m == 1 ? l : std::min(lo, l); hi = std::max(hi, l); fine &= db(rms(soft, 0, 14400)) < l - 6;
+          const double cs = centroid(soft, 2880), ch = centroid(hard, 2880); brighter &= ch > cs * 1.1;
+          const Buf low = play(m, 48, .7f, 240000, 0), high = play(m, 72, .7f, 240000, 0); const double tl = fall(low, 240000), th = fall(high, 240000); longer &= tl > th * 1.5;
+          const Buf let = play(m, 60, .7f, 9600, 24000); damped &= rms(let, 9600 + 19200, 4800) < rms(let, 4800, 4800) * .03;
+          printf("      %-11s loud %.1f dB, soft %.1f dB, centroid %.0f -> %.0f Hz, 20 dB down at C3 %.1f s, C5 %.1f s\n", kInstruments[m], l, db(rms(soft, 0, 14400)), cs, ch, tl, th); }
+      check(fine && hi - lo < 6, "the built instruments are finite, close in level, and soft notes play softer");
+      check(brighter, "harder notes are brighter"); check(longer, "low keys ring longer than high ones"); check(damped, "letting go damps the note");
+      { const Buf a = play(MTine, 60, .7f, 14400, 0), b = play(MTine, 60, .7f, 14400, 0, 0); check(fabs(db(rms(a, 0, 14400)) - db(rms(b, 0, 14400))) < .1, "struck instruments keep the strength they were struck with when expression moves"); }
+    }
     printf("%d failed\n", bad); return bad;
 }

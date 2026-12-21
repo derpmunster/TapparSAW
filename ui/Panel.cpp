@@ -101,7 +101,7 @@ public:
 private:
     // ---------- layout ----------
     void layout() {
-        ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder(); soft = shownFilter() == 0;
+        ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder(); soft = shownFilter() == 0; laidModel = model();
         auto add = [&](int p, Type t, Box b, int view, const wchar_t* label = nullptr) { ctls.push_back({p, t, b, view, label}); };
         auto fits = [&](int p) { return kParams[p].kind == Kind::Choice ? Select : Knob; };
         header(); strip(add); synthPage(add, fits); fxPage(add, fits);
@@ -152,10 +152,10 @@ private:
     template <class A, class F> void synthPage(A&& add, F&& fits) {
         const float y1 = ed.y, h1 = 176, y2 = y1 + h1 + 8, h2 = ed.y + ed.h - y2;
         for (int o = 0; o < kOscs; ++o) {
-            static const char* titles[kOscs] = {"OSC 1", "OSC 2", "OSC 3"}; const OscParams& q = kOsc[o]; const float ox = 14 + 296.f * o;
-            secs.push_back({titles[o], {ox, y1, 286, h1}, -1}); waveBox[o] = {ox + 10, y1 + 34, 88, 98}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = {ox + 286 - 88, y1 + 6, 72, 22}; add(q.wave, Select, Box{ox + 10, y1 + 138, 88, 24}, VSynth, nullptr);
-            const int ps[2][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.sep, q.pan}, {q.oct, q.semi, q.fine, q.pw, q.level, q.voices, q.sep, q.pan}};
-            for (int i = 0; i < 8; ++i) { const int p = ps[o > 0][i]; add(p, fits(p), Box{ox + 101 + 45.5f * (i % 4), y1 + 32 + 71.f * (i / 4), 45, 66}, VSynth, nullptr); }
+            static const char* titles[kOscs] = {"OSC 1", "OSC 2", "OSC 3"}; const OscParams& q = kOsc[o]; const float ox = 14 + 296.f * o; const int m = o ? 0 : model(); // a real instrument plays in Osc 1's place (1.11)
+            secs.push_back({m ? "INSTRUMENT" : titles[o], {ox, y1, 286, h1}, -1}); waveBox[o] = {ox + 10, y1 + 34, 88, 98}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 286 - 88, y1 + 6, 72, 22}; add(q.wave, Select, Box{ox + 10, y1 + 138, 88, 24}, VSynth, nullptr);
+            const int ps[3][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.sep, q.pan}, {q.oct, q.semi, q.fine, q.pw, q.level, q.voices, q.sep, q.pan}, {q.oct, Ins1, Ins2, Ins3, q.level, Ins4, Ins5, Ins6}};
+            for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; add(p, fits(p), Box{ox + 101 + 45.5f * (i % 4), y1 + 32 + 71.f * (i / 4), 45, 66}, VSynth, p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : nullptr); }
         }
         secs.push_back({"VOICE", {902, y1, 204, h1}, -1}); { int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, VMode, Glide, PEnv}) { add(p, fits(p), Box{908 + 64.f * (i % 3), y1 + 32 + 71.f * (i / 3), 64, 66}, VSynth, nullptr); ++i; } }
         secs.push_back({"FILTER", {14, y2, 410, h2}, -1}); add(FType, Select, Box{28, y2 + 38, 136, 24}, VSynth, nullptr); add(FDriveType, Select, Box{300, y2 + 7, 112, 22}, VSynth, nullptr); add(Cutoff, Big, Box{28, y2 + 72, 136, 146}, VSynth, nullptr);
@@ -205,7 +205,7 @@ private:
         const Ctl& c = ctls[i]; return mix(mix(2166136261u, bits(shown[c.p])), (drag == i) | (hover == i) << 1 | idle(c.p) << 2 | (shown[FLfo] > 0) << 3 | (shown[EOn] < .5f) << 4 | (shown[LSync] > 0) << 5 | (shown[L2Sync] > 0) << 6 | (shown[L3Sync] > 0) << 7);
     }
     uint32_t others() const { // the rest of the Synth page and the top row: wave pictures, lamps on the tabs, Undo and Redo
-        uint32_t h = 2166136261u; for (auto& q : kOsc) for (int p : {q.wave, q.pw, q.invert, q.voices}) if (p >= 0) h = mix(h, bits(shown[p]));
+        uint32_t h = mix(2166136261u, bits(shown[InsModel])); for (auto& q : kOsc) for (int p : {q.wave, q.pw, q.invert, q.voices}) if (p >= 0) h = mix(h, bits(shown[p]));
         h = mix(h, bits(shown[SeqOn])); h = mix(h, bits(shown[MMode])); for (int f = 0; f < kNumFx; ++f) h = mix(h, fxLit(f)); return mix(h, past.empty() | future.empty() << 1);
     }
     uint32_t hintLook() const { return hints || noting() || naming ? (uint32_t)std::hash<std::wstring>()(hintText()) : 0; }
@@ -230,7 +230,7 @@ private:
     }
 
     int shownFilter() const { return (int)toReal(DlFilter, ins.synth.get(DlFilter)); }
-    bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid; } // the layout no longer fits the settings
+    bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid || model() != laidModel; } // the layout no longer fits the settings
     void reorder() { if (moved()) relayout(); } // at once, so the next click lands where it looks
     void relayout() { layout(); back.reset(); hover = -1; dirty(); }
     bool changed() {
@@ -495,17 +495,36 @@ private:
     // The vowel waves (1.10), ids 60 to 69: a sung A, E, I, O and U, for a low voice and a high voice.
     static MenuItem vowelWaves(bool high) { MenuItem m{0, high ? L"Vowels, high voice" : L"Vowels, low voice"}; for (int i = 0; i < 5; ++i) m.sub.push_back({60 + 5 * high + i, kVowelNames[i]}); return m; }
     void waveMenu(int osc, const Box& b) {
-        const OscParams& q = kOsc[osc]; const int now = (int)toReal(q.wave, ins.synth.get(q.wave)), drawn = osc ? kDrawn2 : kDrawn1; const bool flipped = ins.synth.get(q.invert) > .5f;
-        std::vector<MenuItem> m{{1, L"Super Saw", superSaw(osc)}, {2, L"Saw", now == 0 && !superSaw(osc)}}; for (int i = 1; i <= drawn; ++i) m.push_back({2 + i, waveName(osc, i), now == i});
-        std::vector<std::string> files; m.push_back(MenuItem::line()); m.push_back(ownWaves(files)); m.push_back(vowelWaves(false)); m.push_back(vowelWaves(true)); m.push_back(MenuItem::line()); m.push_back({50, L"Invert", flipped});
+        const OscParams& q = kOsc[osc]; const int now = (int)toReal(q.wave, ins.synth.get(q.wave)), drawn = osc ? kDrawn2 : kDrawn1; const bool flipped = ins.synth.get(q.invert) > .5f, playing = osc == 0 && model() > 0;
+        std::vector<MenuItem> m{{1, L"Super Saw", !playing && superSaw(osc)}, {2, L"Saw", !playing && now == 0 && !superSaw(osc)}}; for (int i = 1; i <= drawn; ++i) m.push_back({2 + i, waveName(osc, i), !playing && now == i});
+        std::vector<std::string> files; m.push_back(MenuItem::line()); m.push_back(ownWaves(files)); m.push_back(vowelWaves(false)); m.push_back(vowelWaves(true));
+        if (osc == 0) { m.push_back(MenuItem::line()); for (const auto& f : instrumentMenu()) m.push_back(f); }
+        m.push_back(MenuItem::line()); m.push_back({50, L"Invert", flipped});
         const int r = popup(m, b);
+        if (r >= 200 && r < 200 + kNumInstruments) { pickModel(r - 200); return; }
         if (r == 1) { snapshot(); auto least = [&](int p, float v) { if (ins.synth.get(p) < .05f) bare(p, v); }; bare(q.wave, 0); bare(q.voices, toNorm(q.voices, 7)); bare(q.shape, 0); bare(q.stack, 0); least(q.detune, .35f); least(q.mix, .7f); least(q.width, .7f); } // seven voices around the note, as on the original
         else if (r == 2) { snapshot(); bare(q.wave, 0); bare(q.voices, 0); }
         else if (r > 2 && r < 50) once(q.wave, toNorm(q.wave, (float)(r - 2)));
         else if (r == 50) once(q.invert, flipped ? 0.f : 1.f);
         else if (r >= 60 && r < 60 + kVowelWaves) useWave(vowelWaveAt(r - 60), osc);
         else if (r >= 100 && (size_t)(r - 100) < files.size()) loadWave(files[r - 100], osc);
+        if (playing && r > 0 && r != 50) bare(InsModel, 0.f); // a wave instead of the instrument, in the same step for Undo
     }
+    // The real instruments (1.11): one menu of families under Osc 1's waves. Picking one sets its knobs to where it sounds as meant.
+    int model() const { return std::clamp((int)std::lround(toReal(InsModel, ins.synth.get(InsModel))), 0, kNumInstruments - 1); }
+    static bool modelReady(int m) { return familyOf(m) == FamEPiano; } // the families built so far
+    static const wchar_t* insLabel(int m, int k) {
+        static const auto t = [] { std::vector<std::wstring> a; for (int i = 0; i < kNumInstruments * 6; ++i) a.push_back(wideText(kModels[i / 6].knob[i % 6])); return a; }();
+        return t[std::clamp(m, 0, kNumInstruments - 1) * 6 + std::clamp(k, 0, 5)].c_str();
+    }
+    std::vector<MenuItem> instrumentMenu() const {
+        static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars and harp", {MNylon, MSteel, MHarp, MPluckBass}},
+            {L"Strings", {MViolin, MCello, MDouble, MStrings, MPizz}}, {L"Brass", {MTrumpet, MMuted, MTrombone, MHorn, MBrass}}, {L"Woodwinds", {MFlute, MClarinet, MOboe, MSax}}};
+        std::vector<MenuItem> out; const int now = model();
+        for (const auto& g : groups) { MenuItem f{0, g.name}; for (int m : g.models) { MenuItem it{200 + m, wideText(kInstruments[m]), m == now}; it.grayed = !modelReady(m); f.sub.push_back(it); } out.push_back(f); }
+        return out;
+    }
+    void pickModel(int m) { snapshot(); bare(InsModel, toNorm(InsModel, (float)m)); for (int k = 0; k < 6; ++k) bare(Ins1 + k, kModels[m].def[k]); relayout(); }
     void loadWave(const std::string& path, int osc) {
         std::vector<uint8_t> d; std::vector<float> m; double rate = 44100; Wave w;
         if (!readFile(path, d, 64 << 20) || !(wavePoints(d.data(), d.size(), w) || (readAudio(d.data(), d.size(), m, rate) && waveFromAudio(m, rate, w)))) { win->message(L"That file could not be read as a wave. Use a WAV or MP3."); return; }
@@ -613,13 +632,13 @@ private:
         btn[BShowAll] = {228, 91, 72, 22}; btn[BColl] = {470, 91, 130, 22}; btn[BPlayed] = {604, 91, 160, 22}; btn[BFavs] = {674, 118, 30, 26}; btn[BRecent] = {708, 118, 72, 26};
         btn[BHear] = {812, 444, 136, 30}; btn[BLikeThis] = {954, 444, 140, 30};
         add(Cutoff, Big, Box{812, 180, 112, 128}, VBrowse, nullptr);
-        const int* slot = homeSlot(); for (int i = 0; i < 6; ++i) add(slot[i], Knob, Box{930 + 55.f * (i % 3), 194 + 62.f * (i / 3), 54, 60}, VBrowse, nullptr);
+        const int* slot = homeSlot(); for (int i = 0; i < 6; ++i) add(slot[i], Knob, Box{930 + 55.f * (i % 3), 194 + 62.f * (i / 3), 54, 60}, VBrowse, slot[i] >= Ins1 && slot[i] <= Ins6 ? insLabel(model(), slot[i] - Ins1) : nullptr);
         static const int mixes[5] = {DistMix, PhMix, ChMix, DlMix, RvMix}; static const wchar_t* names[5] = {L"Distortion", L"Phaser", L"Chorus", L"Delay", L"Reverb"};
         for (int k = 0; k < 5; ++k) add(mixes[k], Mini, Box{812, 322 + 22.f * k, 282, 20}, VBrowse, names[k]);
     }
     // The six knobs beside the Cutoff: what makes the sound. For the classic synth sounds that is the first oscillator's stack.
-    const int* homeSlot() const { static const int saw[6] = {O1Detune, O1Mix, O1Width, SubLevel, NoiseLevel, Glide}; return saw; }
-    std::wstring slotName() const { return wideText(kParams[kOsc[0].wave].choices[std::clamp((int)toReal(kOsc[0].wave, ins.synth.get(kOsc[0].wave)), 0, (int)kParams[kOsc[0].wave].hi)]); }
+    const int* homeSlot() const { static const int saw[6] = {O1Detune, O1Mix, O1Width, SubLevel, NoiseLevel, Glide}, real[6] = {Ins1, Ins2, Ins3, Ins4, Ins5, Ins6}; return model() ? real : saw; } // a real instrument's own six (1.11)
+    std::wstring slotName() const { if (const int m = model()) return wideText(kInstruments[m]); return wideText(kParams[kOsc[0].wave].choices[std::clamp((int)toReal(kOsc[0].wave, ins.synth.get(kOsc[0].wave)), 0, (int)kParams[kOsc[0].wave].hi)]); }
     static std::string favFile() { return (fs::u8path(presetFolder()).parent_path() / "Favourites.txt").u8string(); }
     static std::string recentFile() { return (fs::u8path(presetFolder()).parent_path() / "Recent.txt").u8string(); }
     std::string favKey(const Row& r) const { if (r.preset) return std::string("Factory/") + r.name; return fileKey(r.file); }
@@ -1255,9 +1274,10 @@ private:
         if (h >= 3000) return stripHint(h);
         if (h >= 2100) return L"Drag this effect onto another one to change the order. Sound runs through the effects as the tiles along the top show";
         if (h >= 2000) return L"Click to switch this effect on or off. Drag sideways to change the order: sound runs from left to right";
-        if (h >= 1000) { for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }
+        if (h >= 1000) { if (h - 1000 == BEdit1 && model()) return L"Click to choose another instrument, or a wave for oscillator 1"; for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }
         if (h < 0 && overEq) return L"Drag a point to lift or cut. The wheel makes a bell wider or narrower, and a double-click resets a point";
-        if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); return wideText(kParams[p].id) + L": " + wideText(v) + L".  " + (ctls[h].t == Ruler ? L"Drag the marker or click a number to end the pattern there" : ctls[h].t == Split ? L"Drag to choose where the two bands meet" : kHints[p]); }
+        if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); const bool own = p >= Ins1 && p <= Ins6 && model() > 0; // a real instrument's knob says what it does on this instrument
+            return (own ? std::wstring(insLabel(model(), p - Ins1)) : wideText(kParams[p].id)) + L": " + wideText(v) + L".  " + (ctls[h].t == Ruler ? L"Drag the marker or click a number to end the pattern there" : ctls[h].t == Split ? L"Drag to choose where the two bands meet" : own ? insHint(model(), p - Ins1) : kHints[p]); }
         return 
 #ifdef __APPLE__
             std::wstring(L"Drag to change. Shift for fine, double-click to reset, Command+click to type a value, right-click to ") + (host.standalone() ? L"reset." : L"automate.");
@@ -1572,7 +1592,7 @@ private:
             case BRecord: record(); break;
             case BEarlier: shiftSection(-1); break;
             case BLater: shiftSection(1); break;
-            case BEdit1: case BEdit2: case BEdit3: openEditor(b - BEdit1); break;
+            case BEdit1: case BEdit2: case BEdit3: if (b == BEdit1 && model()) waveMenu(0, btn[BEdit1]); else openEditor(b - BEdit1); break;
             case BOsc1: case BOsc2: case BOsc3: openEditor(b - BOsc1); break;
             case BShape: harm = false; break;
             case BHarm: harm = true; spectrumOf(); break;
@@ -1730,7 +1750,7 @@ private:
     void selector(Graphics& g, const Ctl& c, bool hot) {
         char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); const bool narrow = b.w < 70; std::wstring word = wideText(t);
         if (c.p == BassMono) { const bool on = shown[c.p] > .5f; SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h); text(g, c.label, b, 11.5f, on ? skin().onAccent : skin().text, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular); return; } // a switch that carries its own name
- for (int o = 0; o < kOscs; ++o) if (c.p == kOsc[o].wave) word = superSaw(o) ? L"Super Saw" : waveName(o, (int)toReal(c.p, shown[c.p]));
+ for (int o = 0; o < kOscs; ++o) if (c.p == kOsc[o].wave) word = o == 0 && model() ? wideText(kInstruments[model()]) : superSaw(o) ? L"Super Saw" : waveName(o, (int)toReal(c.p, shown[c.p]));
         if (c.p == FDriveType) word += L" drive";
         SolidBrush f(hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
         text(g, word, narrow ? Box{b.x - 4, b.y, b.w + 8, b.h} : Box{b.x + 9, b.y, b.w - 22, b.h}, std::clamp((narrow ? b.w - 2 : b.w - 29) / (.52f * word.size()), 9.5f, 13.f), skin().text, narrow ? StringAlignmentCenter : StringAlignmentNear);
@@ -1759,6 +1779,27 @@ private:
             PointF w[5] = {PointF(cx - 13, y - 7), PointF(cx + 8, y - 7), PointF(cx + 15, y), PointF(cx + 8, y + 7), PointF(cx - 13, y + 7)}; // cap with a ground edge
             LinearGradientBrush cap(PointF(0, y - 8), PointF(0, y + 8), hot ? skin().rimHot : skin().rimA, skin().rimB); g.FillPolygon(&cap, w, 5); Pen l(skin().capB, 1.6f); g.DrawLine(&l, cx - 10, y, cx + 7, y);
             text(g, label, {b.x - 4, b.y + b.h - 20, b.w + 8, 18}, hot ? 12.f : 14.f, lc);
+        }
+    }
+    // A small line picture of the instrument's family where Osc 1's wave is drawn (1.11): keys, strings, a bell or a tube.
+    void insPicture(Graphics& g, int fam, const Box& b) {
+        Pen p(skin().accent, 2); SolidBrush f(skin().accent); const float x = b.x, y = b.y, w = b.w, h = b.h, cx = x + w / 2;
+        if (fam == FamEPiano || fam == FamPiano) {
+            const float kx = x + 12, ky = y + 40, kw = (w - 24) / 7, kh = h - 54; for (int i = 0; i < 7; ++i) g.DrawRectangle(&p, kx + kw * i, ky, kw, kh);
+            for (int i : {0, 1, 3, 4, 5}) g.FillRectangle(&f, kx + kw * (i + 1) - kw * .3f, ky, kw * .6f, kh * .58f);
+            if (fam == FamEPiano) { PointF v[17]; for (int i = 0; i < 17; ++i) v[i] = PointF(kx + (w - 24) * i / 16.f, y + 22 - 8 * std::sin(i * .785398f)); g.DrawLines(&p, v, 17); } // the tine's ring
+            else g.DrawBezier(&p, PointF(kx, ky - 6), PointF(kx + 10, y + 10), PointF(kx + w - 34, y + 12), PointF(kx + w - 24, ky - 6)); // the lid
+        } else if (fam == FamPluck || fam == FamBowed) {
+            for (int i = 0; i < 4; ++i) { const float sx = x + 22 + (w - 44) * i / 3.f; if (fam == FamPluck && i == 1) g.DrawBezier(&p, PointF(sx, y + 12), PointF(sx + 9, y + 40), PointF(sx + 9, y + 58), PointF(sx, y + h - 12)); else g.DrawLine(&p, sx, y + 12, sx, y + h - 12); }
+            if (fam == FamBowed) { Pen bow(skin().text, 2); g.DrawLine(&bow, x + 8, y + 64, x + w - 8, y + 44); g.DrawLine(&bow, x + 8, y + 70, x + w - 8, y + 50); }
+            else g.FillEllipse(&f, cx - 7, y + h - 30, 14.f, 14.f);
+        } else if (fam == FamBrass) {
+            const float cy = y + h / 2; g.DrawLine(&p, x + 10, cy, x + 40, cy); g.DrawRectangle(&p, x + 8, cy - 4, 6.f, 8.f);
+            g.DrawBezier(&p, PointF(x + 40, cy - 3), PointF(x + 62, cy - 4), PointF(x + 72, cy - 14), PointF(x + w - 10, cy - 26)); g.DrawBezier(&p, PointF(x + 40, cy + 3), PointF(x + 62, cy + 4), PointF(x + 72, cy + 14), PointF(x + w - 10, cy + 26));
+            g.DrawLine(&p, x + w - 10, cy - 26, x + w - 10, cy + 26);
+        } else if (fam == FamWind) {
+            g.DrawLine(&p, x + 22, y + h - 14, x + w - 26, y + 14); g.DrawLine(&p, x + 30, y + h - 10, x + w - 18, y + 18);
+            for (int i = 0; i < 5; ++i) { const float u = .2f + .15f * i; g.FillEllipse(&f, x + 26 + (w - 48) * u - 3, y + h - 12 - (h - 28) * u - 3, 7.f, 7.f); }
         }
     }
     void curve(Graphics& g, const Wave& w, const Box& b, float thick) {
@@ -1819,8 +1860,8 @@ private:
                 if (s.view == VFx && s.fx >= 0) grip(g, s.b.x + s.b.w - 26, s.b.y + 9, hover == 2100 + s.fx || grab == s.fx);
             }
             if (tab == VSynth && editing == VSynth) {
-                for (int o = 0; o < kOscs; ++o) { const Box& b = waveBox[o]; { Wave w = superSaw(o) ? makeShape(Shape::SuperSaw) : builtIn(ins.synth, o); if (ins.synth.get(kOsc[o].invert) > .5f) for (float& q : w) q = -q; curve(g, w, {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); } const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); text(g, L"Edit", {b.x + b.w - 40, b.y - 25, 40, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
-                controls2(g); for (int o = 0; o < kOscs; ++o) button(g, BUni1 + o, L"Unison"); { static const wchar_t* n[] = {L"1", L"2", L"3"}; for (int i = 0; i < 3; ++i) button(g, BLfo1 + i, n[i], lfoTab == i); }
+                for (int o = 0; o < kOscs; ++o) { const Box& b = waveBox[o]; if (o == 0 && model()) insPicture(g, familyOf(model()), b); else { Wave w = superSaw(o) ? makeShape(Shape::SuperSaw) : builtIn(ins.synth, o); if (ins.synth.get(kOsc[o].invert) > .5f) for (float& q : w) q = -q; curve(g, w, {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); } const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); if (o || !model()) text(g, L"Edit", {b.x + b.w - 40, b.y - 25, 40, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
+                controls2(g); for (int o = 0; o < kOscs; ++o) if (o || !model()) button(g, BUni1 + o, L"Unison"); { static const wchar_t* n[] = {L"1", L"2", L"3"}; for (int i = 0; i < 3; ++i) button(g, BLfo1 + i, n[i], lfoTab == i); }
             }
             button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wideText(ins.name); if (n) t = wideText(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, L""); text(g, t, btn[BName], std::clamp(164 / (.5f * t.size()), 11.f, 14.f), skin().text);
                 button(g, BQuick, L""); const Box& q = btn[BQuick]; PointF v[3] = {PointF(q.x + q.w / 2 - 5, q.y + q.h / 2 - 3), PointF(q.x + q.w / 2 + 5, q.y + q.h / 2 - 3), PointF(q.x + q.w / 2, q.y + q.h / 2 + 3)}; SolidBrush o(skin().accent); g.FillPolygon(&o, v, 3); }
@@ -1858,6 +1899,7 @@ private:
     Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false; int naming = NotNaming; std::string saveTo, ownFile; std::wstring toast; uint32_t toastUntil = 0;
     const Skin* look = &skin();
     bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls
+    int laidModel = 0;    // the instrument the Synth and Presets pages are laid out for (1.11)
     bool kbShown = false; int kbBase = 36, kbNote = -1, kbDrag = NoDrag; float grabY = 0, grabV = 0, seenBend = 0, seenMod = 0; uint32_t seenKeys = 0, seenTempo = 0; int seenVelocity = -1; std::vector<uint32_t> taps; // the keyboard: its lowest C, the note the mouse holds
     FxOrder shownOrder = kFxDefault, startOrder = kFxDefault; Box fxBox[kNumFx] = {}; int grab = -1, over = -1; bool grabbed = false, byPanel = false; float seen[3][2] = {};
     int row = 0; bool flag = false, drawing = false, harm = false;

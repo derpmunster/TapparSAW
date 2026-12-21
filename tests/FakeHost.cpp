@@ -160,6 +160,10 @@ int main(int argc, char** argv) {
     if (r0.right != 1120) { printf("      window at %d %%: the other checks expect 100 %%\n", (int)std::lround(sc * 100)); plug->DestroyObject(); FreeLibrary(dll); printf("%d failed\n", bad); return bad; }
     const int cut = param("Filter Cutoff"), before = getp(cut); dragTo(e, {{96, 400}, {96, 380}, {96, 340}}); check(getp(cut) > before + 5000 && changes > 0, "dragging a knob changes the sound and tells FL");
     SendMessageA(e, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(96, 400)); SendMessageA(e, WM_LBUTTONUP, 0, 0); 
+    { // the real instruments (1.11): an instrument takes Osc 1's place, with its own knobs where the stack's were, and Off brings them back
+      const int k1 = param("Instrument Knob 1"), det = param("Osc 1 Detune"); setp("Instrument", 1.f / 24); pump(60); UpdateWindow(e); shot(e, dir, "instrument"); const int a = getp(k1), d = getp(det);
+      dragTo(e, {{183, 160}, {183, 140}, {183, 110}}); const bool own = getp(k1) > a + 3000 && getp(det) == d; setp("Instrument", 0); pump(60); UpdateWindow(e); dragTo(e, {{183, 160}, {183, 140}, {183, 110}});
+      check(own && getp(det) != d, "an instrument puts its own knobs where Osc 1's stack was, and Off brings the stack back"); }
     for (int i = 0; i < 20; ++i) click(e, 526, 36); shot(e, dir, "preset"); check(getp(param("Osc 1 Level")) >= 0 && changes > 20, "preset arrows work");
     click(e, 100, 170); std::vector<POINT> pts; for (int x = 40; x < 1080; x += 12) pts.push_back({x, (int)(279 - 100 * sin(x * .012) - 24 * sin(x * .05))}); dragTo(e, pts); shot(e, dir, "wave"); check(getp(param("Osc 1 Wave")) == 65536, "drawing switches the oscillator to the drawn wave");
     click(e, 380, 118); dragTo(e, {{48, 170}, {80, 230}, {115, 200}, {180, 320}, {280, 330}}); shot(e, dir, "harmonics"); click(e, 1038, 114);

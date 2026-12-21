@@ -42,6 +42,10 @@ public:
     void setTempo(double b) { if (b > 1) bpm = b; }
     void setBend(float amount) { bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
     void setWheel(float w) { wheel = w; } // 0..1, adds vibrato
+    // Breath (CC 2) and expression (CC 11), 0..1: they play the held instruments softer and louder (1.11). Both are full until a controller sends them.
+    void setExpression(int cc, float x) { (cc == 2 ? breath : expression).store(std::clamp(x, 0.f, 1.f), std::memory_order_relaxed); }
+    void setPedal(bool down) { pedalDown.store(down, std::memory_order_relaxed); } // the sustain pedal, for the pianos' string resonance
+    void resetControllers() { breath.store(1); expression.store(1); }
     float bendNow() const { return bend; }
     float wheelNow() const { return wheel; }
     bool asleep() const { return quietFor > 5 * patch.sr && !anyActive(); }
@@ -533,7 +537,7 @@ private:
         for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
             const float t = norm[i];
             if (kParams[i].kind == Kind::Choice || isCount(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (t - smooth[i]) * a; if (std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
-            const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType]) : smooth[i];
+            const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType], (int)std::lround(smooth[InsModel] * (kNumInstruments - 1))) : smooth[i];
             if (e != cached[i]) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); }
         }
         patch.v[SeqOn] = arpOn() || chopsOn() ? 0.f : toReal(SeqOn, knob[SeqOn]); // the arpeggiator plays the steps itself, and Axechops pauses them
@@ -557,12 +561,32 @@ private:
         patch.bendCents += (bend * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
         const bool cutoff = patch.v[ModWheel] < .5f; // the mod wheel opens the filter (since 1.6), or adds vibrato as it did before
         patch.vibratoCents += ((cutoff ? 0 : wheel * 50) - patch.vibratoCents) * a; patch.wheelOct += ((cutoff ? wheel * 4 : 0) - patch.wheelOct) * a;
+        patch.wheel += (wheel - patch.wheel) * a; patch.expr += (breath.load(std::memory_order_relaxed) * expression.load(std::memory_order_relaxed) - patch.expr) * a; patch.pedal = pedalDown.load(std::memory_order_relaxed) ? 1.f : 0.f;
     }
 
     // The eight shape knobs each turn a group of settings together: s is a knob's own position, m the shapes from -1 to 1.
     // Every move ends where things still sound good, and in the middle nothing changes.
-    static float shapeKnob(int i, float s, const float* m, int filter) {
+    static float shapeKnob(int i, float s, const float* m, int filter, int model = 0) {
         const float tone = m[0], weight = m[1], attack = m[2], length = m[3], width = m[4], motion = m[5], grit = m[6], space = m[7];
+        if (i >= Ins1 && i <= Ins6) { // a real instrument's knobs, by what each one does (1.11)
+            float to = s;
+            switch (kModels[std::clamp(model, 0, kNumInstruments - 1)].role[i - Ins1]) {
+                case RTone: to = s + .18f * tone + (grit > 0 ? .08f * grit : 0); break;
+                case RBody: to = s + .2f * weight; break;
+                case RDecay: to = s + .25f * length; break;
+                case RRelease: to = s + .2f * length; break;
+                case RAttack: to = s + .3f * attack; break;
+                case RVibrato: to = motion > 0 ? s + (1 - s) * .5f * motion : s * (1 + motion); break;
+                case RTremolo: to = motion > 0 ? s + (1 - s) * .3f * motion : s * (1 + motion); break;
+                case RNoise: to = s + .25f * grit; break;
+                case RGrowl: to = grit > 0 ? s + (1 - s) * .4f * grit : s * (1 + grit); break;
+                case RPlayers: case RShimmer: to = s + .3f * width; break;
+                case RBell: case RPosition: to = s + .15f * tone; break;
+                case RScoop: to = s + .2f * motion; break;
+                case RResonance: to = s + .3f * space; break;
+            }
+            return std::clamp(to, 0.f, 1.f);
+        }
         auto up = [&](float to, float by) { return by > 0 && s < to ? s + (to - s) * by : s; }; // towards a place above, never down
         auto off = [&](float by) { return by < 0 ? s * (1 + by) : s; };                        // towards zero
         auto still = [&](float by) { return by < 0 ? .5f + (s - .5f) * (1 + by) : s; };        // the same for knobs that are off in the middle
@@ -631,7 +655,7 @@ private:
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};
-    float held = 0, lastPitch = 6000, gain = 0; std::atomic<float> bend{0}, wheel{0};
+    float held = 0, lastPitch = 6000, gain = 0; std::atomic<float> bend{0}, wheel{0}, breath{1}, expression{1}; std::atomic<bool> pedalDown{false};
     bool haveLast = false;
     Arp arp; bool isKey[kVoices] = {}, keyDown[kVoices] = {}; uint32_t pressed[kVoices] = {}; float arpCents[kAll] = {}, arpGain[kAll], arpVel[kAll];
     std::atomic<float> scope[kScope] = {}; std::atomic<uint32_t> scopeW{0}; std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0, rest[2] = {}, over = 1; double quietFor = 0;

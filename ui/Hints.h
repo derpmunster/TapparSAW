@@ -1,5 +1,7 @@
 // One plain sentence per control, shown along the bottom edge while the mouse is over it.
 #pragma once
+#include <cstring>
+#include "../engine/Models.h"
 #include "../engine/Params.h"
 
 inline const wchar_t* const kHints[engine::NumParams] = {
@@ -59,3 +61,53 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"A real instrument in place of Osc 1: pianos, electric pianos, plucked strings, brass, strings and woodwinds. Off plays Osc 1",
     L"The instrument's first knob", L"The instrument's second knob", L"The instrument's third knob", L"The instrument's fourth knob", L"The instrument's fifth knob", L"The instrument's sixth knob",
 };
+
+// What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.
+inline const wchar_t* insHint(int model, int k) {
+    using namespace engine;
+    static const struct { int family; const char* knob; const wchar_t* hint; } h[] = {
+        {FamEPiano, "Bark", L"How much the tone barks when you play hard. Low keeps it round and bell-like"},
+        {FamEPiano, "Growl", L"How much the reed growls when you play hard. Low keeps it smooth"},
+        {FamEPiano, "Bell", L"The bright ping at the start of each note"},
+        {FamEPiano, "Decay", L"How long a held note rings. Low notes ring longer, as on the real instrument"},
+        {FamEPiano, "Warmth", L"Rounds off the highs for a darker, softer tone"},
+        {FamEPiano, "Noise", L"The hammer's knock at the start of each note"},
+        {FamEPiano, "Shimmer", L"A slow beat inside the tone, like a gentle chorus"},
+        {FamEPiano, "Release", L"How fast a note stops when you let go"},
+        {FamPiano, "Hardness", L"How hard the hammers are: soft and round to the left, bright and percussive to the right"},
+        {FamPiano, "Body", L"The size and warmth of the soundboard"},
+        {FamPiano, "Decay", L"How long a held note rings. Low notes ring longer, as on the real instrument"},
+        {FamPiano, "Shimmer", L"The beat between the strings of one note: pure to the left, lively to the right"},
+        {FamPiano, "Noise", L"The hammer's thump and the key's noise"},
+        {FamPiano, "Resonance", L"How much the other strings ring along, more with the sustain pedal down"},
+        {FamPluck, "Pick", L"A soft finger to the left, a hard pick to the right"},
+        {FamPluck, "Position", L"Where the string is plucked: round and hollow near the middle, thin and bright near the end"},
+        {FamPluck, "Decay", L"How long the string rings"},
+        {FamPluck, "Body", L"The resonance of the wooden body"},
+        {FamPluck, "Noise", L"The finger or pick noise at the start of each note"},
+        {FamPluck, "Release", L"How fast the string is damped when you let go"},
+        {FamPluck, "Players", L"One player to the left, a section to the right"},
+        {FamBrass, "Blare", L"How bright and brassy the tone gets as you play louder"},
+        {FamBrass, "Tongue", L"How sharply each note starts"},
+        {FamBrass, "Scoop", L"A small slide up into each note"},
+        {FamBrass, "Breath", L"The air in the tone"},
+        {FamBrass, "Vibrato", L"Vibrato that fades in after the note starts"},
+        {FamBrass, "Players", L"One player to the left, a section to the right, each a little apart in time and tune"},
+        {FamBowed, "Bow", L"How hard the bow presses: airy and soft to the left, intense and gritty to the right"},
+        {FamBowed, "Attack", L"How slowly the bow starts each note"},
+        {FamBowed, "Noise", L"The hiss and scratch of the bow"},
+        {FamBowed, "Vibrato", L"Vibrato that fades in after the note starts"},
+        {FamBowed, "Tremolo", L"Fast bowing back and forth"},
+        {FamBowed, "Players", L"One player to the left, a section to the right, each a little apart in time and tune"},
+        {FamWind, "Tone", L"Dark to the left, bright to the right"},
+        {FamWind, "Tongue", L"How sharply each note starts"},
+        {FamWind, "Breath", L"The air in the tone"},
+        {FamWind, "Vibrato", L"Vibrato that fades in after the note starts"},
+        {FamWind, "Flutter", L"A rolling tongue for a rough, fluttering tone"},
+        {FamWind, "Growl", L"Humming into the instrument for a gritty edge"},
+        {FamWind, "Players", L"One player to the left, a section to the right, each a little apart in time and tune"},
+    };
+    const ModelInfo& m = kModels[model < 0 || model >= kNumInstruments ? 0 : model];
+    for (const auto& e : h) if (e.family == m.family && std::strcmp(e.knob, m.knob[k < 0 || k > 5 ? 0 : k]) == 0) return e.hint;
+    return kHints[engine::Ins1 + (k < 0 || k > 5 ? 0 : k)];
+}

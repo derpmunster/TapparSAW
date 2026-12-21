@@ -90,7 +90,7 @@ public:
             else if (id == kWheel) { if (!knob(1, (float)v, d)) ins.synth.setWheel((float)v); } // some small keyboards send the wheel's number from a knob
             else if (id == kPedal) pedal(v >= .5);
             else if (id == kProgram) ins.steps += programs.turn((int)std::lround(v * 127));
-            else if (id >= kCC && id < kCC + 128) knob((int)(id - kCC), (float)v, d);
+            else if (id >= kCC && id < kCC + 128) { const int cc = (int)(id - kCC); if (!knob(cc, (float)v, d)) { if (cc == 2 || cc == 11) ins.synth.setExpression(cc, (float)v); else if (cc == 121) ins.synth.resetControllers(); } } // breath and expression play the real instruments softer and louder
         }
         if (!ins.window) if (const int s = ins.steps.exchange(0)) { // with the window closed the presets step here, and the host is told every value
             ins.step(s);
@@ -225,7 +225,7 @@ private:
         }
     }
     void pedal(bool down) {
-        pedalDown = down;
+        pedalDown = down; ins.synth.setPedal(down);
         if (!down) for (int i = 0; i < Synth::kVoices; ++i) if (notes[i].sustained) { notes[i].sustained = false; ins.synth.noteOff(i); }
     }
 

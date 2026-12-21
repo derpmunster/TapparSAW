@@ -68,8 +68,8 @@ private:
             else if (a == 1) { if (!knob(1, b / 127.f)) ins.synth.setWheel(b / 127.f); } // some small keyboards send the wheel's number from a knob
             else if (a == 120) { for (int i = 0; i < engine::Synth::kVoices; ++i) ins.synth.kill(i); for (auto& n : notes) n = {}; ins.synth.flush(); ins.unlight(); } // all sound off, echoes too
             else if (a == 123) { for (int i = 0; i < engine::Synth::kVoices; ++i) if (notes[i].held || notes[i].sustained) { notes[i] = {}; ins.synth.noteOff(i); } ins.unlight(); } // all notes off
-            else if (a == 121) { ins.synth.setBend(0); ins.synth.setWheel(0); pedal(false); } // reset controllers
-            else knob(a, b / 127.f);
+            else if (a == 121) { ins.synth.setBend(0); ins.synth.setWheel(0); ins.synth.resetControllers(); pedal(false); } // reset controllers
+            else if (!knob(a, b / 127.f) && (a == 2 || a == 11)) ins.synth.setExpression(a, b / 127.f); // breath and expression play the real instruments softer and louder
         }
     }
     void noteOn(int ch, int pitch, float vel) { // the same as the VST3 version, so a sound plays the same in both
@@ -88,7 +88,7 @@ private:
         }
     }
     void pedal(bool down) {
-        pedalDown = down;
+        pedalDown = down; ins.synth.setPedal(down);
         if (!down) for (int i = 0; i < engine::Synth::kVoices; ++i) if (notes[i].sustained) { notes[i].sustained = false; ins.synth.noteOff(i); }
     }
     void press(int ch, int pitch, float amount) { // key pressure opens the filter, as in the VST3 version

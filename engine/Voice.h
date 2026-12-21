@@ -2,6 +2,7 @@
 #pragma once
 #include <cstdint>
 #include "Body.h"
+#include "Models.h"
 #include "Params.h"
 #include "Simd.h"
 #include "WaveTable.h"
@@ -31,6 +32,7 @@ struct Patch {               // real-unit values for the current control step
     float filterLfo = 0;     // the one the filter listens to
     float modCents = 0, modOsc[3] = {}, modOct = 0, modPw = 0, swell[2][2] = {{1, 1}, {1, 1}}; // from LFO 2 and 3: pitch, cutoff, pulse width, and loudness left and right at the start and end of the step
     float bendCents = 0, vibratoCents = 0, wheelOct = 0; // wheelOct: the mod wheel opening the filter (since 1.6)
+    float wheel = 0, expr = 1, pedal = 0; // the mod wheel, breath times expression (CC 2 and 11), and the sustain pedal, for the real instruments (1.11)
     double sr = 44100;
     WaveRef wave[kOscs];
     const Stack* stack[kOscs] = {};
@@ -241,6 +243,7 @@ public:
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
         scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0;
+        ins.stop(); dynNow = -1;
     }
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
@@ -290,6 +293,7 @@ public:
         float *l = w.l, *r = w.r, *outL = l, *outR = r; std::fill(l, l + n, 0.f); std::fill(r, r + n, 0.f); alignas(16) float sharpL[kStep] = {}, sharpR[kStep] = {}; bool sharp = false;
         for (int o = 0; o < kOscs; ++o) {
             const OscParams& q = kOsc[o]; if (v[q.level] <= 0) continue;
+            if (o == 0 && v[InsModel] >= .5f) { playModel(p, base, in, outL, outR, n); continue; } // a real instrument in place of Osc 1 (1.11)
             const int w = (int)v[q.wave]; Form form; float gain, pw = .5f, f = (float)f1;
             if (o == 0) { form = w == 0 ? Saw : w == 1 ? Pulse : w == 2 ? Tri : Table; gain = w == 1 ? .8f : w == 2 ? 1.2f : 1.f; }
             else {
@@ -362,6 +366,18 @@ public:
     }
 
 private:
+    // The instrument plays Osc 1's part: at its pitch and level, struck when a note or a step starts. Held instruments (brass, strings,
+    // woodwinds) follow how hard the note plays now: the velocity, raised by the mod wheel, times breath and expression, plus the note's
+    // own Mod X and Y (FL Studio), brightness (VST3 note expression) or key pressure. The others keep the velocity they were struck with.
+    void playModel(const Patch& p, float base, const VoiceInput& in, float* l, float* r, int n) {
+        const float* v = p.v; const int model = (int)v[InsModel]; const float vel = std::clamp(in.velocity * velNow, .05f, 1.f);
+        float want = vel; if (heldModel(model)) want = std::clamp((vel + (1 - vel) * p.wheel) * p.expr + .5f * std::clamp(in.modX + in.modY, -1.f, 1.f), 0.f, 1.f);
+        dynNow = dynNow < 0 ? want : dynNow + (want - dynNow) * std::min(1.f, n / (.02f * (float)p.sr)); // 20 ms: the controllers move it smoothly
+        ModelIn m; m.sr = p.sr; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal;
+        for (int k = 0; k < 6; ++k) m.k[k] = v[Ins1 + k];
+        if (strikeDue) ins.strike(model, m, more.s ^ 0x9E3779B9u);
+        ins.render(l, r, n, m, v[O1Level] * (v[O1Inv] > .5f ? -1.f : 1.f));
+    }
     // The pattern runs inside each held note, starting when the note starts, so chords play it
     // together and slides from the host still work on top.
     void sequence(int n, const Patch& p, const HeldKeys* held) {
@@ -458,7 +474,7 @@ private:
         struct Part { int o, copy, form, n; float left, right, det; double f; float pw; int semi; } part[kOscs * 2]; int parts = 0, low = 999;
         for (int o = 0; o < kOscs; ++o) {
             const OscParams& q = kOsc[o]; for (auto& side : osc[o].phase) for (uint32_t& ph : side) ph = (uint32_t)(int32_t)(more.bi() * 2147483392.f);
-            if (v[q.level] <= 0) continue;
+            if (v[q.level] <= 0 || (o == 0 && v[InsModel] >= .5f)) continue;
             const int w = (int)v[q.wave]; Part a; a.o = o; a.copy = 0; a.form = o == 0 ? (w == 0 ? Saw : w == 1 ? Pulse : w == 2 ? Tri : Table) : (w == 0 ? Saw : w == 1 ? Pulse : w == 2 ? Tri : w == 3 ? Sine : Table);
             a.n = std::min(p.stack[o]->n, kMaxUnison); a.semi = 12 * ((int)v[q.oct] - 2) + (q.semi >= 0 ? (int)std::lround(v[q.semi]) : 0); a.pw = q.pw >= 0 ? std::clamp(v[q.pw] * .01f, .03f, .97f) : .5f; a.det = detuneCurve(v[q.detune]) * focus;
             a.f = o == 0 ? f1 * p.sr : freq(base + p.modOsc[o] + 100 * a.semi + v[q.fine] + drift[o - 1 ? 0 : 1] * v[Drift] * (o == 1 ? 12 : -10)); const float g = (v[q.invert] > .5f ? -1.f : 1.f) * (o == 0 ? (w == 1 ? .8f : w == 2 ? 1.2f : 1.f) : w == 2 ? 1.3f : w == 3 ? 1.2f : 1.f), sep = v[q.sep];
@@ -544,6 +560,7 @@ private:
     float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0;
     Adsr amp, env; double land = 0; // and where the pitch envelope is
     Filter filter;
+    ModelVoice ins; float dynNow = -1; // the real instrument in place of Osc 1, and how hard it plays now (1.11)
     VoiceInput cur;
     Rng rng, more; // `more` feeds what came after 1.1, so older sounds keep their noise
 };

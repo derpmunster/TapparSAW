@@ -19,7 +19,7 @@ static std::string shifted(const std::string& sig, int low) {  // the bar's sign
 struct M { double notesBar = 0, sounding = 0, strHit = 0, full = 0, chk = 0, palm = 0, stagger = 0, velSpread = 0, empty = 0, same = 0, vib = 0, bend = 0, slide = 0, hammer = 0, harm = 0, endSpread = 0, push = 0, phrases = 0, restBetween = 0, climax = 0; int n = 0;
     int sameN = 0;
     M& operator+=(const M& o) { notesBar += o.notesBar; sounding += o.sounding; strHit += o.strHit; full += o.full; chk += o.chk; palm += o.palm; stagger += o.stagger; velSpread += o.velSpread; empty += o.empty; if (o.same >= 0) { same += o.same; ++sameN; } vib += o.vib; bend += o.bend; slide += o.slide; hammer += o.hammer; harm += o.harm; endSpread += o.endSpread; push += o.push; phrases += o.phrases; restBetween += o.restBetween; climax += o.climax; ++n; return *this; } };
-static const float kStag[4] = {26.7f, 7.f, 20.f, 59.5f}; // the stagger classes in ms at Strum .35 (class 0 is the knob's sweep, 3 is the slow one scaled by .5 + Strum)
+static const float kStag[4] = {26.7f, 5.95f, 35.7f, 59.5f}; // the stagger classes in ms at Strum .35 (six strings; class 2 was 17 before 1.13 cycle 7) (class 0 is the knob's sweep, 3 is the slow one scaled by .5 + Strum)
 static M measure(int idx) {
     const ChopInfo& c = kChops[idx]; static ChopNote raw[kChopMost], out[kChopMost]; M m; const int nr = decodePlay(idx, raw, kChopMost), T = c.bars * 48; if (!nr) return m;
     const double msPerBeat = 60000. / c.bpm; const double per8 = 8. / c.bars;

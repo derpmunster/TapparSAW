@@ -475,8 +475,8 @@ private:
             if (v < 0) { uint64_t best = ~0ull; for (int k = kVoices; k < kChopEnd; ++k) { const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } } // the oldest, fading ones first
             drop(v); voices[v].start(in, counter, in.pitchCents, lock); strumPending[v] = false; chopStr[v - kVoices] = x.str;
             float delay = 0, velMul = 1, palm = kind == kPlayChk ? 1.f : kind == kPlayBend || !bits ? -1.f : .45f + .13f * bits; // the palm: light, firm, heavy; a muted hit is dead
-            if (chopStrummed(x)) { // the stroke reaches the strings one after the other, down from the low string, up from the high one, never quite the same
-                static const float kMs[4] = {0, 7, 20, 70}; const float sweep = stagger ? kMs[stagger] * (.5f + norm[Ins6]) : 6 + 100 * std::pow(norm[Ins6], 1.5f); const int order = kind == kPlayUp ? 5 - s : s;
+            if (chopStrummed(x)) { // the stroke reaches the strings one after the other, down from the low string, up from the high one, never quite the same (six strings: 7 ms punk and funk, 42 ms the acoustic styles' 26 to 62 ms, 70 ms ambient, all times .5 + Strum)
+                static const float kMs[4] = {0, 7, 42, 70}; const float sweep = stagger ? kMs[stagger] * (.5f + norm[Ins6]) : 6 + 100 * std::pow(norm[Ins6], 1.5f); const int order = kind == kPlayUp ? 5 - s : s;
                 delay = sweep * (1 - std::pow(1 - order / 5.f, 1.5f)) * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2; // the hand gets faster across the strings
             }
             voices[v].strumAt((int)delay, six ? s : -1, velMul); voices[v].playAs(palm, kind == kPlayHarmonic, -1);

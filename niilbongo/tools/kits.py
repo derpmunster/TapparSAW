@@ -18,8 +18,8 @@ FX = "level pan tune decay filter cutoff reso grit gritAmt punch sustain eqLow e
 FX_DEF = [0, 0, 0, 1, 0, 18000, .1, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 0, None, 0, 0, 1]
 MASTER = "volume revSize revDecay revTone revLevel dlyTime dlyFeed dlyTone dlyLevel dlyPing comp compPunch tape glue limit velocity".split()
 MASTER_DEF = [0, .45, 1.6, .5, 1, 2, .35, .5, 1, 1, 0, .5, 0, 0, 1, 1]
-MODELS = {m: i for i, m in enumerate("analog fm metal pair membrane plate bar bell tube string cymbal".split())}
-NOISE = {"low": 0, "band": 1, "high": 2, "clap": 3, "brush": 4}
+MODELS = {m: i for i, m in enumerate("analog fm metal pair membrane plate bar bell tube string cymbal tom".split())}
+NOISE = {"low": 0, "band": 1, "high": 2, "clap": 3, "brush": 4, "sweep": 5}
 LOW, BAND, HIGH, CLAP = "low", "band", "high", "clap"
 
 class D(dict):
@@ -89,7 +89,11 @@ def rideBell(tune=1550, **k): # 1.0.1: higher (820 to 1250), as Eetu found it to
     # 1.0.8 (Eetu: rides higher, brighter, less tone, every kit): the bell half an octave up and less pure, under a bright wash and air (was 2.7 kHz centre)
     return [S("bell", tune=tune * 1.5, decay=1.1, pitch=0, chr=.95, spread=.55, snap=.6, tone=.9, level=.55).o(k),
             S("cymbal", tune=min(7900, tune * 2.2), decay=2.6, pitch=0, tone=.95, chr=.3, spread=.6, snap=.6, level=.8)] + air(.45, .45)
-def tom(tune=110, decay=.45, **k): return [S("membrane", tune=tune, decay=decay * 1.2, pitch=5, pitchTime=.05, chr=.5, spread=.25, snap=.5, tone=.55, noise=.08, noiseMode=LOW, noiseDecay=.05).o(k)]
+# 1.0.11 (Eetu's brief for real toms): the Tom model (engine/Voice.h). A floor tom rings 600-900 ms, a high tom 300-500 ms: with no
+# decay given, it follows the drum's size. The pitch falls some 30 % over 120-180 ms (less on a soft hit), the shell sits 18 dB under.
+def tomDecay(tune): return max(.28, min(.9, .7 * (98 / tune) ** .9))
+def tom(tune=110, decay=None, **k):
+    return [S("tom", tune=tune, decay=tomDecay(tune) if decay is None else decay, pitch=4.5, pitchTime=.045, chr=.5, spread=.5, snap=.55, tone=.55, noise=.05, noiseMode=LOW, noiseDecay=.04, velTone=.7, vary=.25).o(k)]
 def tomAnalog(tune=110, decay=.35, **k): return [S(tune=tune, decay=decay, pitch=10, pitchTime=.06, snap=.25, chr=.05, noise=.06, noiseMode=LOW, tone=.4, noiseDecay=.03).o(k)]
 def cowbell(tune=540, **k): return [S("pair", tune=tune, spread=.48, decay=.32, chr=0, tone=.55, pitch=0, snap=.2).o(k)]
 def cowbellReal(tune=470, **k): return [S("plate", tune=tune, decay=.5, pitch=0, chr=.8, spread=.35, snap=.7, tone=1, velTone=.5).o(k)]
@@ -140,7 +144,13 @@ def drumKit(name, master, kick, snare, clapL, snare2, toms, chat, phat, ohat, cr
          P("Crash", "cym", crash), P("Hi Tom", "tom", t[5]), P("Ride", "cym", rideL)]
     kit(name, 0, master, a, extras)
 
-def toms(fn, base, **k): return [fn(base * r, **k) for r in (1, 1.19, 1.41, 1.68, 2, 2.38)]
+# 1.0.11 (Eetu: toms tuned by intervals, fills ending in tune with the chord): the six toms from the floor up are D G A B C D of a
+# G major scale on the lowest (1.0.10 and before: equal minor thirds, a diminished chord with a tritone in it). Low Tom, Mid Tom and
+# Hi Tom, the three most played, are G B D, a major chord (98, 123, 147 Hz in GM Acoustic). decay: of the lowest tom; the smaller ones ring shorter.
+TOM_CHORD = (1, 1.335, 1.498, 1.682, 1.782, 2.0)
+def toms(fn, base, decay=None, **k):
+    if fn is tom: return [fn(base * r, decay=None if decay is None else decay * r ** -.9, **k) for r in TOM_CHORD]
+    return [fn(base * r, **({"decay": decay} if decay is not None else {}), **k) for r in TOM_CHORD]
 
 # 1 House: warm 909 flavour, swung hats, congas and organ-ish percussion
 drumKit("House", dict(glue=.35, revSize=.4, revDecay=1.2, comp=.15, compPunch=.7),
@@ -244,7 +254,7 @@ drumKit("Breakbeat", dict(comp=.45, compPunch=.5, glue=.4, tape=.35, revSize=.35
         [P("Kick Room", "kick", kickAcoustic(60, .4), reverb=.35), P("Snare Room", "snare", snareAcoustic(205, .22, .25), reverb=.45), P("Snare Ghost", "snare", snareAcoustic(215, .12, .12, snap=.25), level=-10),
          P("Hat Half Open", "ohat", hatAcoustic(.16), choke=HATS), P("Ride Bell", "cym", rideBell()), P("Tambourine", "hat", tambourine()), P("Cowbell", "perc", cowbellReal(492)),
          P("Conga", "perc", conga(260)), P("Bongo", "perc", bongo(440)), P("Rim Shot", "perc", rim(1350, decay=.09)), P("Shaker", "hat", shaker(.07)), P("Crash Splash", "cym", cymbal(.8, 450)),
-         P("Woodblock", "perc", woodblock()), P("Clap Room", "clap", clap(.5, .4), reverb=.4), P("Tom Room", "tom", tom(120, .6), reverb=.4), P("Kick Dirty", "kick", kickAcoustic(58, .3, drive=.6))])
+         P("Woodblock", "perc", woodblock()), P("Clap Room", "clap", clap(.5, .4), reverb=.4), P("Tom Room", "tom", tom(123.5, .55), reverb=.4), P("Kick Dirty", "kick", kickAcoustic(58, .3, drive=.6))])
 
 # 11 Lo-fi / Chillout: soft, dark, dusty
 drumKit("Lo-fi Chill", dict(comp=.25, compPunch=.3, glue=.45, tape=.6, revSize=.55, revDecay=1.6, revTone=.3, dlyTime=4, dlyFeed=.3, dlyTone=.2),
@@ -259,11 +269,11 @@ drumKit("Lo-fi Chill", dict(comp=.25, compPunch=.3, glue=.45, tape=.6, revSize=.
 # 12 Pop / Rock: a real-sounding kit
 drumKit("Pop Rock", dict(comp=.35, compPunch=.55, glue=.35, tape=.2, revSize=.5, revDecay=1.3, revTone=.55),
         kickAcoustic(56, .34), snareAcoustic(190, .24, .26), clap(.55, .3), snareAcoustic(215, .2, .22, chr=.5),
-        toms(tom, 85, decay=.7), hatAcoustic(.07), hatAcoustic(.035), hatAcoustic(.45), cymbal(2.2, 330), ride(2.2, tune=1700), stick(),
+        toms(tom, 85, decay=.8), hatAcoustic(.07), hatAcoustic(.035), hatAcoustic(.45), cymbal(2.2, 330), ride(2.2, tune=1700), stick(),
         [P("Kick Tight", "kick", kickAcoustic(60, .22, snap=.75)), P("Snare Rimshot", "snare", snareAcoustic(205, .25, .24, snap=.95)), P("Snare Ghost", "snare", snareAcoustic(195, .15, .15, snap=.2), level=-10),
          P("Crash 2", "cym", cymbal(2.6, 300)), P("China", "cym", cymbal(1.4, 280, chr=.9, tone=.7)), P("Splash", "cym", cymbal(.8, 500)), P("Ride Bell", "cym", rideBell()),
          P("Hat Half Open", "ohat", hatAcoustic(.18), choke=HATS), P("Tambourine", "hat", tambourine(.25)), P("Shaker", "hat", shaker(.08)), P("Cowbell", "perc", cowbellReal(476)),
-         P("Floor Tom", "tom", tom(70, 1)), P("Hand Clap", "clap", clap(.5, .35)), P("Kick Room", "kick", kickAcoustic(56, .45), reverb=.3), P("Snare Room", "snare", snareAcoustic(190, .3, .3), reverb=.5), P("Stick Click", "perc", stick(tune=1500))])
+         P("Floor Tom", "tom", tom(73.4, .85)), P("Hand Clap", "clap", clap(.5, .35)), P("Kick Room", "kick", kickAcoustic(56, .45), reverb=.3), P("Snare Room", "snare", snareAcoustic(190, .3, .3), reverb=.5), P("Stick Click", "perc", stick(tune=1500))])
 
 # ---------------------------------------------------------------- percussion kits
 def percKit(name, master, pads): kit(name, 1, master, pads[:16], pads[16:])
@@ -420,38 +430,44 @@ def brush(decay=.16, attack=.004, **k): # 1.0.1 to 1.0.9: a brush on the snare a
 # push of the head and a breath of the snare wires; a slap lays the whole brush flat. Sweeps, stirs and zips are the left hand's
 # strokes, played as long as the note is held (a groove's sweeps run until the next one). Brushes are played far softer than sticks.
 BRUSH = "brush"
-def friction(decay=.07, attack=.004, tone=.62, grit=.35, level=1, hold=.01, **k): # hold: how long the stroke keeps moving at full strength (the layer's Decay)
+def friction(decay=.07, attack=.004, tone=.62, grit=.35, level=1, hold=.01, **k): # 1.0.10's brush noise (kept for kits saved with it)
     return S(body=0, snap=0, noise=1, noiseMode=BRUSH, tone=tone, noiseRes=grit, noiseDecay=decay, decay=hold, attack=attack, spread=0, level=level, vary=.6, velTone=.6).o(k)
-def wires(decay=.12, attack=.002, level=.35, tone=.78, **k): return S(body=0, snap=0, noise=1, noiseMode=BAND, tone=tone, noiseRes=.1, noiseDecay=decay, attack=attack, level=level, vary=.4, velTone=.5).o(k)
-def brushHead(tune=235, decay=.09, snap=.12, body=.55, tone=.45, **k): return S("membrane", tune=tune, decay=decay, pitch=1, pitchTime=.015, chr=.45, spread=.35, snap=snap, tone=tone, body=body, noise=0, vary=.4, velTone=.7).o(k)
-def brushTap(**k): return [brushHead(**k), friction(.06, .004), wires(.11)]                                            # the tips: a soft "tsh"
-def brushAccent(**k): return [brushHead(decay=.12, snap=.2, body=.75, tone=.5, **k), friction(.08, .005, .64, .4), wires(.15, level=.45)]  # a firmer tap, the wires spread
-def brushSlap(**k): return [brushHead(decay=.16, snap=.28, body=.9, tone=.52, **k), friction(.05, .003, .6, .25, level=1.2), wires(.2, level=.55)] # flat on the head: a "pah"
-def brushFlick(**k): return [friction(.07, .016, .72, .5), wires(.06, .01, .15)]                                         # flicked off the head
-def brushSwish(length=.35, attack=.06, hold=.12, grit=.3, **k): # a sweep across the head: the bristles, the wires under the head, a hum of the head itself
-    return [friction(length, attack, .6, grit, hold=hold, **k), friction(length * .8, attack, .82, .1, level=.12, hold=hold, **k), friction(length * .8, attack, .3, .1, level=.1, hold=hold, **k)]
-def brushStir(**k): return brushSwish(1.6, .22, 2.4, spread=.2, grit=.25, **k)                                           # circles round the head, slow
-def brushZip(**k): return [friction(.05, .075, .74, .5), wires(.05, .07, .18)]                                          # a fast pull that stops dead
-def brushRoll(**k): return [friction(.6, .03, .63, .4, hold=.9, spread=.85), friction(.5, .03, .82, .1, level=.25, hold=.9, spread=.85), brushHead(decay=.05, snap=.05, body=.25)] # a fanned roll, the wrist shaking
-def brushRim(**k): return [S("bar", tune=1250, decay=.04, chr=.45, spread=.3, pitch=0, snap=.35, tone=.5, vary=.4).o(k), friction(.04, .003, .7, .4, level=.6)] # the brush across the rim
-def brushTom(tune=150, decay=.35, **k): return tom(tune, decay, snap=.08, tone=.3, chr=.6, **k) + [friction(.06, .005, .55, .3, level=.6)] # a tom with brushes: the boom and a breath
-def brushHat(**k): return hatAcoustic(.05, tone=.6, snap=.05) + [friction(.05, .004, .76, .4, level=.7)]
-def brushRide(**k): return ride(2, tone=.7, snap=.15, airy=0) + [friction(.05, .004, .74, .35, level=.45)]
-def brushRideSwish(**k): return [S("cymbal", tune=7600, decay=1.8, pitch=0, tone=.75, chr=.25, spread=.45, snap=0, attack=.06, level=.35, vary=.3), friction(.45, .06, .8, .3, hold=.2)] # the brush swept on the ride
-def brushCrash(**k): return cymbal(1.6, 340, tone=.65, snap=.08) + [friction(.08, .006, .7, .35, level=.6)]
+# 1.0.11 (Eetu's brief: a sweep, a tap and a slap are three different sounds). A sweep is the Sweep noise (engine/Voice.h): it swells over
+# attack (80-150 ms), its band rises from 1.5 to about 4 kHz at the fastest point of the stroke and falls back, the head and the snare
+# wires under it, and it lifts off over release (150-300 ms) when the note ends. hold: how long a tap on the pad keeps it moving.
+SWEEP = "sweep"
+def sweep(release=.22, attack=.11, hold=.12, tone=.6, grit=.3, level=1, **k):
+    return S(body=0, snap=0, noise=1, noiseMode=SWEEP, attack=attack, decay=max(hold, .01), noiseDecay=release, tone=tone, noiseRes=grit, spread=0, level=level, vary=.5, velTone=.5, velLevel=.8).o(k)
+# A tap: the tips of the wires on the head. 2-5 ms to its peak, gone in 80-120 ms: the head's thud near 180 Hz, the tick of the
+# wires at 2-3 kHz, a short breath of the bristles and the snare wires (the Sweep noise, short).
+def brushTap(tune=180, decay=.11, **k): return [S("tom", tune=tune, decay=decay, pitch=1.2, pitchTime=.02, chr=.25, spread=.3, snap=.45, tone=.5, body=.18, noise=1, noiseMode=SWEEP, attack=.003, noiseDecay=.1, noiseRes=.25, vary=.4, velTone=.6).o(k)]
+def brushAccent(**k): return brushTap(decay=.13, snap=.6, body=.25, noiseDecay=.12, tone=.55, **k)                       # a firmer tap
+# A slap: the brush laid flat on the head, a "pah": a burst of noise at 300-600 Hz over the head's thump near 150 Hz. No wires.
+def brushSlap(**k): return [S("tom", tune=150, decay=.15, pitch=2, pitchTime=.02, chr=.3, spread=.6, snap=.3, tone=.3, body=.28, vary=.4, velTone=.6).o(k), S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.24, noiseRes=.3, noiseDecay=.1, attack=.001, level=2, vary=.4, velTone=.6)]
+def brushFlick(**k): return [sweep(.06, .016, 0, tone=.75, grit=.5)]                                                           # flicked off the head
+def brushSwish(release=.22, attack=.1, hold=.15, **k): return [sweep(release, attack, hold, **k)]                               # a sweep across the head
+def brushStir(**k): return [sweep(.3, .2, 2.4, spread=.2, grit=.25, **k)]                                                       # circles round the head, slow
+def brushZip(**k): return [sweep(.05, .075, 0, tone=.7, grit=.5)]                                                              # a fast pull that stops dead
+def brushRoll(**k): return [sweep(.25, .03, .9, spread=.85, grit=.4), S("tom", tune=180, decay=.06, pitch=0, chr=.2, snap=.05, tone=.3, body=.25, vary=.4)] # a fanned roll, the wrist shaking
+def brushRim(**k): return [S("bar", tune=1250, decay=.04, chr=.45, spread=.3, pitch=0, snap=.35, tone=.5, vary=.4).o(k), sweep(.04, .003, 0, tone=.7, grit=.4, level=.6)] # the brush across the rim
+def brushTom(tune=150, decay=None, **k): return tom(tune, decay, snap=.08, tone=.3, chr=.4, noise=.5, noiseMode=SWEEP, attack=.003, noiseDecay=.08, noiseRes=.3, **k) # a tom with brushes: the boom and a breath
+def brushHat(**k): return hatAcoustic(.05, tone=.6, snap=.05) + [sweep(.05, .004, 0, tone=.76, grit=.4, level=.7)]
+def brushRide(**k): return ride(2, tone=.7, snap=.15, airy=0) + [sweep(.05, .004, 0, tone=.74, grit=.35, level=.45)]
+def brushRideSwish(**k): return [S("cymbal", tune=7600, decay=1.8, pitch=0, tone=.75, chr=.25, spread=.45, snap=0, attack=.06, level=.35, vary=.3), sweep(.3, .08, .2, tone=.8)] # the brush swept on the ride
+def brushCrash(**k): return cymbal(1.6, 340, tone=.65, snap=.08) + [sweep(.08, .006, 0, tone=.7, grit=.35, level=.6)]
 def vibraslap(**k): return [S("metal", tune=1900, decay=.9, pitch=0, tone=.6, chr=.6, spread=.9, snap=.3, noise=.5, noiseMode=BAND, noiseRes=.5, noiseDecay=.8, vary=1).o(k)]
 
 # 21 GM Acoustic: a plain studio kit, and bank B carries on with the General MIDI drum map (Chinese cymbal to agogo)
 drumKit("GM Acoustic", dict(comp=.25, compPunch=.5, glue=.25, tape=.1, revSize=.45, revDecay=1.2, revTone=.55),
         kickAcoustic(57, .34), snareAcoustic(195, .22, .26), clap(.55, .3), snareAcoustic(222, .18, .22, chr=.5),
-        toms(tom, 82, decay=.65), hatAcoustic(.065), hatAcoustic(.03), hatAcoustic(.42), cymbal(2, 340), ride(2), stickDull(),
+        toms(tom, 73.4, decay=.85), hatAcoustic(.065), hatAcoustic(.03), hatAcoustic(.42), cymbal(2, 340), ride(2), stickDull(),
         [P("Chinese Cymbal", "cym", cymbal(1.4, 280, chr=.9, tone=.7)), P("Ride Bell", "cym", rideBell()), P("Tambourine", "hat", tambourine(.22)), P("Splash", "cym", cymbal(.8, 480)),
          P("Cowbell", "perc", cowbellReal(480)), P("Crash 2", "cym", cymbal(2.4, 300)), P("Vibraslap", "perc", vibraslap()), P("Ride 2", "cym", ride(2.3, tone=.8)),
          P("Hi Bongo", "perc", bongo(480)), P("Low Bongo", "perc", bongo(360)), P("Mute Hi Conga", "perc", conga(330, decay=.1, spread=.6)), P("Open Hi Conga", "perc", conga(330)),
          P("Low Conga", "perc", conga(240)), P("Hi Timbale", "perc", timbale(560)), P("Low Timbale", "perc", timbale(400)), P("High Agogo", "perc", agogo(1000))])
 
 # 22 Jazz: a small bop kit tuned high, a singing snare, brushes, and the ride carrying the time
-JT = toms(tom, 108, decay=.6, chr=.7, snap=.35, tone=.5)
+JT = toms(tom, 110, decay=.6, chr=.6, snap=.4, tone=.5) # 1.0.11: A D E F# G A, the main three D F# A
 kit("Jazz", 0, dict(comp=.1, compPunch=.4, glue=.2, tape=.15, revSize=.5, revDecay=1.3, revTone=.5), [
     P("Kick", "kick", kickAcoustic(66, .4, snap=.4, tone=.4)), P("Cross Stick", "perc", stickDull() + [S(body=0, snap=.3, noise=.7, noiseMode=HIGH, tone=.6, noiseDecay=.055, noiseRes=.05, level=.3, vary=.4)]), P("Snare", "snare", snareAcoustic(235, .3, .2, chr=.85)),
     P("Brush Slap", "snare", brushSlap()), P("Brush Swish", "snare", brushSwish()), P("Low Tom 2", "tom", JT[0]),
@@ -460,12 +476,12 @@ kit("Jazz", 0, dict(comp=.1, compPunch=.4, glue=.2, tape=.15, revSize=.5, revDec
     P("Ride", "cym", ride(2.4, tone=.8), level=2)], [
     P("Ride Sizzle", "cym", ride(3, tone=.85, noise=.3, noiseDecay=.5)), P("Ride Bell", "cym", rideBell()), P("Brush Tap", "snare", brushTap()), P("Brush Swirl", "snare", brushStir()),
     P("Snare Ghost", "snare", snareAcoustic(235, .2, .15, snap=.2), level=-10), P("Rim Shot", "perc", rim(1250, decay=.09)), P("Splash", "cym", cymbal(.7, 500, tone=.8)), P("Crash Dark", "cym", cymbal(2.6, 290, tone=.65)),
-    P("Kick Feather", "kick", kickAcoustic(66, .3, snap=.2, tone=.3), level=-8), P("Mallet Tom", "tom", tom(95, .9, snap=.1, tone=.3)), P("Hat Half Open", "ohat", hatAcoustic(.16, tone=.7), choke=HATS),
+    P("Kick Feather", "kick", kickAcoustic(66, .3, snap=.2, tone=.3), level=-8), P("Mallet Tom", "tom", tom(98, .8, snap=.1, tone=.3, spread=.3)), P("Hat Half Open", "ohat", hatAcoustic(.16, tone=.7), choke=HATS),
     P("Finger Snap", "clap", snap(tone=.6)), P("Shaker", "hat", shaker(.08, .75)), P("Cowbell", "perc", cowbellReal(520, tone=.7)), None, None,
     # 1.0.10: bank C, the brushes: every stroke a jazz drummer plays with them, from the bottom row up
     P("Brush Tap", "snare", brushTap()), P("Brush Accent", "snare", brushAccent()), P("Brush Slap", "snare", brushSlap()), P("Brush Flick", "snare", brushFlick()),
-    P("Swish Short", "snare", brushSwish()), P("Swish Long", "snare", brushSwish(.8, .12, .45)), P("Brush Stir", "snare", brushStir()), P("Brush Zip", "snare", brushZip()),
-    P("Brush Roll", "snare", brushRoll()), P("Brush Rim", "perc", brushRim()), P("Brush Hi Tom", "tom", brushTom(165, .3)), P("Brush Floor Tom", "tom", brushTom(96, .5)),
+    P("Swish Short", "snare", brushSwish()), P("Swish Long", "snare", brushSwish(.3, .15, .45)), P("Brush Stir", "snare", brushStir()), P("Brush Zip", "snare", brushZip()),
+    P("Brush Roll", "snare", brushRoll()), P("Brush Rim", "perc", brushRim()), P("Brush Hi Tom", "tom", brushTom(165)), P("Brush Floor Tom", "tom", brushTom(110)),
     P("Brush Hat", "hat", brushHat(), choke=HATS), P("Brush Ride", "ride", brushRide()), P("Ride Swish", "ride", brushRideSwish()), P("Brush Crash", "cym", brushCrash())])
 
 # 1.0.7 (Eetu): Crash 2 and China higher with more air; Jazz cross stick atonal and snare-like
@@ -473,11 +489,11 @@ kit("Jazz", 0, dict(comp=.1, compPunch=.4, glue=.2, tape=.15, revSize=.5, revDec
 drumKit("Metal", dict(comp=.45, compPunch=.7, glue=.35, tape=.2, revSize=.45, revDecay=1.2, revTone=.5),
         kickAcoustic(62, .24, snap=.95, tone=.7) + [S("bar", tune=3000, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.35, pitch=0)],
         snareAcoustic(205, .24, .22, snap=.9, drive=.25), clap(.55, .3), snareAcoustic(228, .2, .2, snap=.95, chr=.6),
-        toms(tom, 72, decay=.9, snap=.75, tone=.6), hatAcoustic(.06, tone=.8), hatAcoustic(.03), hatAcoustic(.4, tone=.8), cymbal(2, 330), ride(2), stick(),
+        toms(tom, 73.4, decay=.9, snap=.75, tone=.6), hatAcoustic(.06, tone=.8), hatAcoustic(.03), hatAcoustic(.4, tone=.8), cymbal(2, 330), ride(2), stick(),
         [P("Kick 2", "kick", kickAcoustic(61, .24, snap=.92, tone=.68, vary=.3) + [S("bar", tune=2900, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.33, pitch=0)]),
          P("Kick Tight", "kick", kickPunch(60, .18, snap=.9)), P("China", "cym", cymbal(1.5, 345, chr=.9, tone=.82) + air(.45, .4)), P("Crash 2", "cym", cymbal(2.4, 385) + air(.6, .4)), P("Splash", "cym", cymbal(.7, 500)),
          P("Stack", "cym", cymbal(.35, 300, chr=.9, tone=.7)), P("Crash Choked", "cym", cymbal(.25, 330)), P("Ride Bell", "cym", rideBell()), P("Snare Ghost", "snare", snareAcoustic(205, .15, .15, snap=.2), level=-10),
-         P("Snare Crack", "snare", snareAcoustic(215, .22, .2, snap=1, drive=.45)), P("Floor Tom", "tom", tom(60, 1.1, snap=.75, tone=.6)), P("Floor Tom Lo", "tom", tom(52, 1.2, snap=.75, tone=.6)),
+         P("Snare Crack", "snare", snareAcoustic(215, .22, .2, snap=1, drive=.45)), P("Floor Tom", "tom", tom(61.7, .95, snap=.75, tone=.6)), P("Floor Tom Lo", "tom", tom(55, 1, snap=.75, tone=.6)),
          P("Hat Half Open", "ohat", hatAcoustic(.16, tone=.8), choke=HATS), P("Cowbell", "perc", cowbellReal(470)), P("Tambourine", "hat", tambourine(.2))])
 
 # ---------------------------------------------------------------- writing

@@ -50,7 +50,7 @@ struct Guitar : GuitarKind {
         if (K.electric) gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarPickup::shape(K, f); }, [&](int n) { return GuitarPickup::comb(n, xp); }, dead, x0);
         else gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarBody::shape(K, f, bodyAmt); }, [](int) { return 1.f; }, dead, x0);
         // the hand: the string waits while the pick drags over it, then lets go
-        const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, jump, recent, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f)); // a string reached in a strum clicks lighter
+        const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, jump, recent, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f), in.sweep); // a string reached in a strum clicks lighter
         md.startLater(pre); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 1, 1, 1, in.harm ? 5 : GuitarString::kParts);
         if (K.courses == 2 || (K.courses == 3 && s >= 4)) { md.startLater(pre + (int)(.0015f * in.sr)); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, std::exp2((K.courses == 2 ? 3 : 4) / 1200.f), K.courses == 2 ? 1.f : .8f, 1, 24); } // the pair, a hair apart, reached a moment later
         else if (K.courses == 3) { md.startLater(pre + (int)(.002f * in.sr)); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 2 * std::exp2(5 / 1200.f), .55f, .4f, 20); } // the octave string: thinner, brighter

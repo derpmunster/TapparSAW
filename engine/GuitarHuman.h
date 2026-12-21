@@ -21,7 +21,8 @@ struct Humanizer {
     float squeak = 0, squeakFall = 0, sqHz = 0, sqTo = 0, sqK = 0, sqPh = 0, sqJit = 0, sqNoiseG = 0; // a fret squeak chirping between 1.5 and 3 kHz
     float slide = 0, slideTo = 0, slideMax = 0, slHz = 1500, slTo = 1500, slPh = 0, slJit = 0, slNoiseG = 0, slow = 0; bool slideUp = false; // the finger sliding along a wound string: a whistle that rises with the speed, wavering with the pressure
     float slidePos = 0, slideScale = 1, slideLevel = 1, bump = 0, bumpFall = 0, bumpG = 0; bool sliding = false; NoiseBand nbBump;   // every slide its own (pitch, loudness), and a bump as the finger crosses each fret
-    float buzz = 0, buzzFall = 0, buzzPer = 0, buzzAt = 0, buzzLp = 0, buzzK = 0;                 // a fret buzz: the string rattling on a fret at twice its rate
+    float buzz = 0, buzzFall = 0, buzzPer = 0, buzzAt = 0, bzr = 0, bzi = 0, bcr = 0, bci = 0;      // a fret buzz: the string slapping a fret at twice its rate, each slap a short clack (a 1.13 resonator; it was a lowpassed impulse, 40 dB too quiet to hear)
+    float scrape = 0, scrapeFall = 0, scrapeG = 0; NoiseBand nbScrape;                              // 1.13: the pick's edge raking the winding on a fast, hard down stroke, a short zip before the string lets go
     float damp = 0, dampFall = 0;                                                                 // the fingers coming off the strings
     float wob = 0, wobTo = 0, wobCents = 0; int wobLeft = 0;                                      // the pitch wobble, in cents
     float human = 0, x0 = 0, sr = 48000; bool woundString = false, electric = false;
@@ -31,8 +32,8 @@ struct Humanizer {
     // At a pluck. `pick` 0 a thumb to 1 a pick, `v` velocity, `wound` whether the string has a winding, `jump` the frets moved on the
     // same string since the last note (0: none, or another string), `recent` whether that was within a moment, `muted` how much the palm
     // or the hand damps the string (0 to 1). Returns the samples the string waits for the pick or the finger to let it go.
-    int strike(const GuitarKind::Kind& K, float level, float pick, float v, float humanAmt, bool wound, bool elec, int jump, bool recent, float hz, float note, Rng& rng, Rng& stroke, double sampleRate, float muted = 0, float clickMul = 1) {
-        sr = (float)sampleRate; human = humanAmt; x0 = level; woundString = wound; electric = elec; nbRub = {}; nbSqueak = {}; nbSlide = {};
+    int strike(const GuitarKind::Kind& K, float level, float pick, float v, float humanAmt, bool wound, bool elec, int jump, bool recent, float hz, float note, Rng& rng, Rng& stroke, double sampleRate, float muted = 0, float clickMul = 1, float sweepMs = 0) {
+        sr = (float)sampleRate; human = humanAmt; x0 = level; woundString = wound; electric = elec; nbRub = {}; nbSqueak = {}; nbSlide = {}; nbScrape = {};
         const bool hard = pick >= .5f; // a nail or a pick, else a thumb or a finger's pad
         // the string waits while the pick rests on it or the finger's pad rolls over it: 2 to 5 ms for a pick, 6 to 12 for a finger, less for a hard stroke
         pre = (int)((hard ? 5 - 3 * (pick - .5f) * 2 : 12 - 6 * pick * 2) * .001f * sr * human * (1 - .3f * v));
@@ -45,17 +46,23 @@ struct Humanizer {
         rub = pre > 0 && !hard ? x0 * .05f * human * (1 - pick * 2) : 0; rubG = NoiseBand::coefG(600 + 400 * pick * 2, sr); // the pad's soft rub, no hiss
         // a fret squeak when the hand came from another fret on this wound string a moment ago: a chirp up when it moved up the neck
         squeak = 0;
-        if (wound && recent && std::abs(jump) >= 3 && stroke.bi() > -.3f) { squeak = x0 * .2f * human * (elec ? .5f : 1.f); squeakFall = std::exp(-1 / (.07f * sr));
+        if (wound && recent && std::abs(jump) >= 3 && stroke.bi() > -.3f) { squeak = x0 * .2f * human * (elec ? .5f : 1.f); squeakFall = std::exp(-1 / (.11f * sr)); // 1.13: a recorded fret squeak stays above -20 dB for 210 to 310 ms (longer on the low strings); .07 s fell silent in 160
             sqHz = jump > 0 ? 1500 : 3000; sqTo = jump > 0 ? 3000 : 1500; sqK = (sqTo - sqHz) / (.06f * sr); sqPh = 0; sqNoiseG = NoiseBand::coefG(.5f * (sqHz + sqTo), sr); }
         // a fret buzz on a soft low note, one in ten to twenty: the string rattles on the next fret at twice its rate for a tenth of a second
         buzz = 0;
-        if (v < .4f && note < 52 && human > 0 && std::fabs(stroke.bi()) < .05f + .05f * (1 - v / .4f)) { buzz = x0 * .14f * human; buzzFall = std::exp(-1 / ((.08f + .04f * (1 - v)) * sr)); buzzPer = sr / (2 * hz); buzzAt = 0; buzzK = 1 - std::exp(-6.2832f * 3000 / sr); }
+        if (v < .4f && note < 52 && human > 0 && std::fabs(stroke.bi()) < .05f + .05f * (1 - v / .4f)) { buzz = x0 * .7f * human; buzzFall = std::exp(-1 / ((.08f + .04f * (1 - v)) * sr)); buzzPer = sr / (2 * hz); buzzAt = 0; clack(2600 + 800 * std::fabs(rng.bi()), .0009f); }
+        // 1.13: a hard hit on a low wound string swings wide enough to slap the next fret: a rattle at twice its rate while the swing is wide, one hit in three to five at full force, muted strings never
+        else if (v > .8f && note < 50 && wound && human > 0 && muted < .3f && std::fabs(stroke.bi()) < .3f * (v - .8f) / .2f) { const float u = (v - .8f) / .2f; buzz = x0 * 2.2f * human * u; buzzFall = std::exp(-1 / ((.06f + .06f * u) * sr)); buzzPer = sr / (2 * hz); buzzAt = 0; clack(3000 + 1200 * std::fabs(rng.bi()), .0007f); }
+        // 1.13: the pick scrape: on a fast down stroke (six strings in under 16 ms) the pick's edge rakes the winding of a wound string, a zip around 3 to 4.5 kHz over the few ms it drags, before the string lets go
+        scrape = 0;
+        if (hard && wound && sweepMs > 0 && sweepMs < 16 && v > .6f && human > 0 && muted < .5f) { scrape = x0 * 2.0f * human * v * (elec ? .6f : 1.f) * (.8f + .4f * std::fabs(rng.bi())); scrapeFall = std::exp(-1 / ((.003f + .001f * pre / std::max(1.f, .001f * sr)) * sr)); scrapeG = NoiseBand::coefG(3000 + 1500 * std::fabs(rng.bi()), sr); }
         slide = slideTo = 0; slideMax = x0 * .03f * human * (wound ? 1.f : .3f) * (elec ? .5f : 1.f); slHz = slTo = wound ? 1600 : 2400; slPh = 0; slNoiseG = NoiseBand::coefG(slHz, sr);
         slidePos = 0; sliding = false; bump = 0; bumpG = NoiseBand::coefG(wound ? 3000 : 4000, sr); bumpFall = std::exp(-1 / (.003f * sr));
         damp = 0; dampFall = std::exp(-1 / (.03f * sr));
         wobCents = 3 * human; wob = wobTo = 0; wobLeft = 0;
         return pre;
     }
+    void clack(float hz, float tau) { const float r = std::exp(-1 / (tau * sr)), w = 6.2832f * std::min(hz, .4f * sr) / sr; bcr = r * std::cos(w); bci = r * std::sin(w); bzr = bzi = 0; } // the fret slap's clack: a short ring, kicked at every slap
     static float thump(float v, float human) { return 1 + 2.5f * std::clamp((v - .86f) / .14f, 0.f, 1.f) * human; } // a very hard hit lands on the top too
     // At the start of a block: the pitch moved `octaves` since the last block (a slide whistles while it moves), the key is `up`.
     // `slideSemis`: a finger slide under way, in semitones a second (the pitch then steps fret by fret; the whistle follows the finger's speed, not the steps).
@@ -72,7 +79,7 @@ struct Humanizer {
     }
     float pitchRatio() const { return wob != 0 ? std::exp2(wob / 1200) : 1.f; }
     bool ringing() const { return std::fabs(zr[0]) + std::fabs(zi[0]) + std::fabs(zr[1]) + std::fabs(zi[1]) > 1e-5f; }
-    bool quiet() const { return !clickDue && !ringing() && rub <= 1e-5f && squeak <= 1e-5f && slide <= 1e-5f && slideTo <= 1e-5f && bump <= 1e-5f && buzz <= 1e-5f && damp <= 1e-5f; }
+    bool quiet() const { return !clickDue && !ringing() && rub <= 1e-5f && squeak <= 1e-5f && slide <= 1e-5f && slideTo <= 1e-5f && bump <= 1e-5f && buzz <= 1e-5f && std::fabs(bzr) + std::fabs(bzi) <= 1e-6f && damp <= 1e-5f && scrape <= 1e-5f; }
     // Adds the hand's noises to `x` for `len` samples.
     void render(float* x, int len, Rng& rng) {
         if (clickDue || ringing() || rub > 1e-5f) for (int i = 0; i < len; ++i) {
@@ -87,7 +94,8 @@ struct Humanizer {
             slPh += 6.2832f * slHz * (1 + .1f * slJit) / sr; if (slPh > 6.2832f) slPh -= 6.2832f; slNoiseG = NoiseBand::coefG(slHz, sr);
             x[i] += slide * std::clamp(1 + 16 * slow, .15f, 2.2f) * (.8f * (std::sin(slPh) + .12f * std::sin(2 * slPh) + .15f * std::sin(3 * slPh)) + .2f * nbSlide.next(rng.bi(), slNoiseG, .1f)); } // thin and tinny: the whistle and its third // the pressure wavers: the whistle comes and goes
         if (bump > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += bump * nbBump.next(rng.bi(), bumpG, .8f); bump *= bumpFall; }
-        if (buzz > 1e-5f) for (int i = 0; i < len; ++i) { buzzAt += 1; float hit = 0; if (buzzAt >= buzzPer) { buzzAt -= buzzPer; hit = buzz * (.7f + .3f * rng.bi()); } buzzLp += (hit - buzzLp) * buzzK; x[i] += buzzLp; buzz *= buzzFall; }
+        if (scrape > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += scrape * nbScrape.next(rng.bi(), scrapeG, .35f); scrape *= scrapeFall; }
+        if (buzz > 1e-5f || std::fabs(bzr) + std::fabs(bzi) > 1e-6f) for (int i = 0; i < len; ++i) { buzzAt += 1; if (buzz > 1e-5f && buzzAt >= buzzPer) { buzzAt -= buzzPer; bzr += buzz * (.7f + .3f * rng.bi()); } const float a = bzr * bcr - bzi * bci; bzi = bzr * bci + bzi * bcr; bzr = a; x[i] += bzi; buzz *= buzzFall; }
         if (damp > 1e-5f) for (int i = 0; i < len; ++i) { lp += (rng.bi() - lp) * .08f; x[i] += damp * lp; damp *= dampFall; }
     }
 };

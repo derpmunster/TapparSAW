@@ -152,7 +152,7 @@ public:
             const float vs = strokeVel * (strum.up ? 1.f : .94f + .08f * along) * (1 + .04f * humanAmt * dice.bi()); // a down stroke lands harder on the way up the strings
             const float u = n > 1 ? (float)(strum.n + place) / (strum.n + n - 1) : 0; // the hand gets faster across the strings: the first gaps are the widest
             const int at = std::max(1, (int)(strum.at + (1 - std::pow(1 - u, 1.5f)) * space * (strum.n + n - 1) - clock) + Humanizer::slop(dice, humanAmt, patch.sr));
-            voices[v].strumAt(at, s < 6 ? s : -1, vs);
+            voices[v].strumAt(at, s < 6 ? s : -1, vs, (strum.up ? -1.f : 1.f) * sweep * 1000 / (float)patch.sr); // the stroke's sweep in ms, for the pick scrape (1.13)
             if (s < 6) for (int k = 0; k < kAll; ++k) if (k != v && voices[k].active && !voices[k].parked && voices[k].onString() == s) voices[k].chokeIn(at); } // the string it lands on stops ringing its old note
         strum.n += n;
     }
@@ -474,12 +474,12 @@ private:
             for (int k = kVoices; k < kChopEnd && v < 0; ++k) if (!voices[k].active) v = k;
             if (v < 0) { uint64_t best = ~0ull; for (int k = kVoices; k < kChopEnd; ++k) { const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } } // the oldest, fading ones first
             drop(v); voices[v].start(in, counter, in.pitchCents, lock); strumPending[v] = false; chopStr[v - kVoices] = x.str;
-            float delay = 0, velMul = 1, palm = kind == kPlayChk ? 1.f : kind == kPlayBend || !bits ? -1.f : .45f + .13f * bits; // the palm: light, firm, heavy; a muted hit is dead
+            float delay = 0, velMul = 1, sweepMs = 0, palm = kind == kPlayChk ? 1.f : kind == kPlayBend || !bits ? -1.f : .45f + .13f * bits; // the palm: light, firm, heavy; a muted hit is dead
             if (chopStrummed(x)) { // the stroke reaches the strings one after the other, down from the low string, up from the high one, never quite the same (six strings: 7 ms punk and funk, 42 ms the acoustic styles' 26 to 62 ms, 70 ms ambient, all times .5 + Strum)
                 static const float kMs[4] = {0, 7, 42, 70}; const float sweep = stagger ? kMs[stagger] * (.5f + norm[Ins6]) : 6 + 100 * std::pow(norm[Ins6], 1.5f); const int order = kind == kPlayUp ? 5 - s : s;
-                delay = sweep * (1 - std::pow(1 - order / 5.f, 1.5f)) * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2; // the hand gets faster across the strings
+                delay = sweep * (1 - std::pow(1 - order / 5.f, 1.5f)) * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2; sweepMs = kind == kPlayUp ? -sweep : sweep; // the hand gets faster across the strings; the sweep goes to the string for the pick scrape (1.13)
             }
-            voices[v].strumAt((int)delay, six ? s : -1, velMul); voices[v].playAs(palm, kind == kPlayHarmonic, -1);
+            voices[v].strumAt((int)delay, six ? s : -1, velMul, sweepMs); voices[v].playAs(palm, kind == kPlayHarmonic, -1);
             for (int j = 0; j < chop.sounds; ++j) { const int c = chop.sound[j]; if (c != v && chopStr[c - kVoices] == x.str && voices[c].active && !voices[c].parked) voices[c].chokeIn((int)delay); } // the pick lands on a string that still rings: it stops
         }
         target[v] = in; from[v] = in; arpCents[v] = 0; arpGain[v] = arpVel[v] = 1; voices[v].age = counter; own(v); lastPitch = in.pitchCents; haveLast = true;

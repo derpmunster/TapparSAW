@@ -252,7 +252,46 @@ sixteenth-style rhythm performances:
 - Demo `TapparSAW 1.12 - Guitars round 4, solos and busy patterns old and new.mp3`: a blues and a rock solo of eight bars,
   a soul sixteenth pattern and a metal gallop, each before and after, with the counts in the timings file.
 
-Still to build: the amp and the cabinet as a stage of their own, the eight sounds under brand-free names, open tunings and
+## Round 5 as built (2026-12-21): resonance
+
+The owner on the round-4 reel: "all the recent demos sound like it is a dry synth playing without any resonance". Measured
+(`dev/bench/guitar_cmp.py`'s recordings, the energy between the partials frame by frame): a real guitar keeps 25 to 35 dB of
+sound between the partials from .15 s on (the body, the other strings, the room), the model had 40 to 55 dB below the partials
+there; the chamber of Stage 2 added about 1 dB and rang a quarter of a second at most; electrics had no chamber and no speaker;
+lifting a finger dropped a note 18 dB within 60 ms and nothing rang on. Built:
+
+- **Sympathetic strings** (`GuitarChamber`, once per synth, every guitar): each open string's first seven partials as complex
+  resonators (stretched by the string's stiffness, fading as that string does: an acoustic's open string 1.2 times its fretted
+  ring, an electric's .6 under the hand and the bridge), kicked by the synth's guitar sum through the bridge (the body's response
+  at that partial for an acoustic, capped at 1.4 so the air resonance does not boom; .7 flat for a solid body). The drive follows
+  the signal only while it rises (a 1 ms envelope over a 60 ms one), with 5 % of the steady tone left in: a stroke kicks the
+  strings, a held tone pumps a coincident partial a little, as it does, and never runs away. Level .22 x open x (.6 + .8 Body);
+  `open` is 1.6 at Mute 0, 1 at .3 (natural), 0 from .6 on (the palm). Low strings a little left, high ones right.
+- **Body modes** (acoustics): the kind's positive body resonances as resonators with three times the Q of the per-voice filter,
+  kicked the same way, at a low level (4e-4: at 2e-3 a low nylon note boomed to the ceiling).
+- The **chamber** rings 1.4 times longer (steel .33 s) and 1.4 times louder.
+- **Speaker cabinet** (`Effects::cabinet`, right after the distortion tile, for every electric guitar model whatever the
+  distortion's mix): a resonant high-pass at the box's tuning, a presence bell, two low-passes for the cone's top, two early
+  reflections of the box and the floor, by kind: single coil = a bright open-back 1x12 (95 Hz, +4 dB at 3.2 kHz, 7 and 8 kHz),
+  humbucker = a closed 2x12 (80 Hz, +3 at 2.4 k, 5.5 and 6.3 k), jazz box = a warm 1x15 (70 Hz, 4.3 and 5 k), and a bass
+  cabinet (45 Hz, 3.6 and 4.2 k) when the guitar plays an octave down (O1Oct < 1.5). Acoustics and everything else: nothing.
+- **Presets**: the 112 electric rows had their low-pass opened (the cutoff was standing in for the speaker: 7000, 5500, 4800,
+  4500 and 5000 Hz to 11000; a bass's 3800 to 8000) and were re-levelled (`finish_14.py --level`, those rows only); the 37 whose
+  names promise drive (Overdriven, Crunch, Metal, Fuzz, Lead, Riff...) run their amp at .9 mix (.7 where it was under .25) with
+  .12 more drive, since an overdriven guitar is an amp at full mix and the cabinet now takes the fizz off. Baritone Guitar's trim
+  10.4 to 8.4 (it peaked).
+
+Measured after: between the partials, nylon within 2 to 5 dB of the recording in every frame, steel within 7, 1 and 3
+(`/tmp/res/halo2.py`); fit scores nylon 20.7, steel 18.7, single coil 20.7, jazz 16.2, banjo 20.0 (before 20.3, 16.7, 20.8,
+17.0, 20.2: the steel's longer ring costs it a little); through the cabinet a clean single coil's centroid is 2 semitones under
+the recording's (it was 3 to 4 under before the cutoffs opened), the jazz box 4 under, the overdriven lead 2 under at the attack;
+a quarter second after a chord is let go the eight demo presets ring 6 to 27 dB louder than before (Jazz Box Ballad -50 to -41,
+Humbucker Clean -66 to -53, Parlour -81 to -59). EngineTest: the instrument checks allow a guitar's other strings (fall ratio
+1.15, 6 % after a lift, the banjo's brightness 1.05, a dead note's tail below -70 dB counts as gone) and name the model that
+trips them. Demo `TapparSAW 1.12 - Guitars round 5, resonance before and after.mp3`. Still generic: the distortion as the amp
+(no tone stack or sag), the room.
+
+Still to build: the amp as a stage of its own (a tone stack, sag), the eight sounds under brand-free names, open tunings and
 drop D, double tracking.
 
 ## Measuring

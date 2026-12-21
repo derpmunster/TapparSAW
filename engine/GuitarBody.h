@@ -26,16 +26,52 @@ struct GuitarBody {
     }
 };
 
-// The box, run once per synth (Synth::block), as the piano has its case. It costs nothing without an acoustic guitar.
+// The box and the other strings, run once per synth (Synth::block), as the piano has its case. It costs nothing without a guitar.
+// Round 5 (the owner heard "a dry synth without any resonance"): the strings not played ring along with what is played
+// (sympathetic resonance: every open string's first partials, driven through the bridge, fading as that string does, damped by
+// Mute as the hand would), an acoustic's main body modes ring on after the stroke (the air and the top, longer than the per-voice
+// filter alone gives), and the chamber rings louder and a little longer. Measured against recordings (dev/bench/guitar_cmp.py,
+// the energy between the partials from .15 to .8 s): real guitars keep -25 to -35 dB there, the model had -40 to -55.
 struct GuitarChamber {
-    static constexpr int kLines = 8, kLen = 512; std::vector<float> line = std::vector<float>(kLines * kLen, 0.f); int pos = 0; float lp[kLines] = {}, mid[2] = {}; bool busy = false; int was = -1;
-    void process(float* L, float* R, int n, int model, float body, double sr) {
-        const bool on = familyOf(model) == FamGuitar && (GuitarKind::kind(model).electric == 0 || GuitarKind::kind(model).electric == 3);
-        if (!on) { if (busy) { std::fill(line.begin(), line.end(), 0.f); std::fill(lp, lp + kLines, 0.f); mid[0] = mid[1] = 0; busy = false; } return; }
-        if (model != was) { std::fill(line.begin(), line.end(), 0.f); was = model; }
+    static constexpr int kLines = 8, kLen = 512; std::vector<float> line = std::vector<float>(kLines * kLen, 0.f); int pos = 0; float lp[kLines] = {}, mid[2] = {}; bool busy = false; int was = -1; double wasSr = 0;
+    static constexpr int kStrParts = 7, kRes = 6 * kStrParts + 6; // six strings' partials, then the body's modes
+    float zr[kRes] = {}, zi[kRes] = {}, cr[kRes] = {}, ci[kRes] = {}, drive[kRes] = {}, side[kRes] = {}; int nStr = 0, nBody = 0; float envFast = 0, envSlow = 0;
+#ifdef TAPPARSAW_BENCH
+    float kSymp = std::getenv("GSYMP") ? (float)std::atof(std::getenv("GSYMP")) : 7e-4f, kModes = std::getenv("GMODES") ? (float)std::atof(std::getenv("GMODES")) : 4e-4f;
+#else
+    static constexpr float kSymp = 7e-4f, kModes = 4e-4f; // a stroke's kick into the other strings and into the body's modes (an impulse: not scaled by the decay)
+#endif
+    void setup(const GuitarKind::Kind& K, int model, double sr) {
+        nStr = nBody = 0; const bool acoustic = K.electric == 0 || K.electric == 3;
+        for (int s = 0; s < K.strings; ++s) { const float hz = 440 * std::exp2((K.open[s] - 69) / 12), B = K.stiff[s], tau = byKey(K.open[s], K.tau, K.per) * (K.electric ? .6f : 1.2f); // open: it rings a little longer than a fretted note; on an electric, the jazz box too, the hand and the bridge still it sooner
+            for (int p = 1; p <= kStrParts; ++p) { const float f = hz * p * std::sqrt((1 + B * p * p) / (1 + B)); if (f > .45f * sr) break;
+                const float rate = 6.9f / tau * (1 + (f / K.fd) * (f / K.fd)), r = std::exp(-rate / (float)sr), w = 6.2832f * f / (float)sr;
+                const int i = nStr++; cr[i] = r * std::cos(w); ci[i] = r * std::sin(w);
+                const float couple = acoustic ? std::min(GuitarBody::shape(K, f, 1), 1.4f) : .7f; // the bridge passes what the body passes (capped: the air resonance must not boom); a solid body a little of everything
+                drive[i] = kSymp * couple / std::sqrt((float)p); side[i] = (s - (K.strings - 1) * .5f) / (K.strings - 1) * .6f; } } // the low strings a little left, the high ones right
+        if (acoustic) for (int b = 0; b < 6 && nBody < 6; ++b) { const float f = K.body[b][0], q = K.body[b][1], dB = K.body[b][2]; if (f <= 0 || dB <= 0 || f > .45f * sr) continue;
+            const float r = std::exp(-3.14159f * f / (3 * q) / (float)sr), w = 6.2832f * f / (float)sr; const int i = 6 * kStrParts + nBody++; // the mode rings three times longer than its width in the per-voice filter says: wood, not an equalizer
+            cr[i] = r * std::cos(w); ci[i] = r * std::sin(w); drive[i] = kModes * (std::exp2(dB / 6.02f) - 1); side[i] = 0; }
+        std::fill(zr, zr + kRes, 0.f); std::fill(zi, zi + kRes, 0.f);
+    }
+    void process(float* L, float* R, int n, int model, float body, float mute, double sr) {
+        const bool guitar = familyOf(model) == FamGuitar; if (!guitar) { if (busy) { std::fill(line.begin(), line.end(), 0.f); std::fill(lp, lp + kLines, 0.f); mid[0] = mid[1] = 0; std::fill(zr, zr + kRes, 0.f); std::fill(zi, zi + kRes, 0.f); busy = false; } return; }
+        const GuitarKind::Kind& K = GuitarKind::kind(model); const bool acoustic = K.electric == 0 || K.electric == 3;
+        if (model != was || sr != wasSr) { std::fill(line.begin(), line.end(), 0.f); setup(K, model, sr); was = model; wasSr = sr; }
+        // the other strings: open and ringing to the left of Mute, as they are at .3, stilled by the palm from there on
+        const float open = mute < .3f ? 1 + .6f * (.3f - mute) / .3f : std::max(0.f, 1 - (mute - .3f) / .3f), symp = .22f * open * (acoustic ? .6f + .8f * body : .6f), modes = acoustic ? .5f + body : 0;
+        // what kicks them is the stroke, not the held tone: the drive follows the signal only while it rises (a fast envelope over a slow one), with a
+        // little of the steady tone left in, so a partial that lands on another string's pumps it a bit, as it does, without running away
+        const float fa = 1 - std::exp(-1 / (.001f * (float)sr)), fr = 1 - std::exp(-1 / (.008f * (float)sr)), sl = 1 - std::exp(-1 / (.06f * (float)sr));
+        if (symp > 0 || modes > 0) for (int i = 0; i < n; ++i) { const float x = .5f * (L[i] + R[i]), ax = std::fabs(x);
+            envFast += (ax - envFast) * (ax > envFast ? fa : fr); envSlow += (envFast - envSlow) * sl; const float kick = std::min(1.f, .05f + 3 * std::max(0.f, envFast - envSlow) / (envFast + 1e-5f)); const float xd = x * kick; float oL = 0, oR = 0;
+            for (int j = 0; j < nStr; ++j) { const float a = zr[j] * cr[j] - zi[j] * ci[j] + drive[j] * xd; zi[j] = zr[j] * ci[j] + zi[j] * cr[j]; zr[j] = a; oL += zi[j] * (1 - side[j]); oR += zi[j] * (1 + side[j]); }
+            L[i] += symp * oL; R[i] += symp * oR;
+            if (nBody) { float o = 0; for (int j = 6 * kStrParts; j < 6 * kStrParts + nBody; ++j) { const float a = zr[j] * cr[j] - zi[j] * ci[j] + drive[j] * xd; zi[j] = zr[j] * ci[j] + zi[j] * cr[j]; zr[j] = a; o += zi[j]; } L[i] += modes * o; R[i] += modes * o; } }
+        if (!acoustic) { busy = true; return; }
         const int k = GuitarKind::kindOf(model); // size (of a dreadnought), ring in s, where it dulls, how full below 400 Hz, and how much at Body 1
-        static const float size[GuitarKind::kKinds] = {1.f, 1.05f, .8f, 1.05f, 1, 1, 1.1f, .5f, .55f, .6f}, rt[GuitarKind::kKinds] = {.25f, .22f, .17f, .22f, 0, 0, .2f, .09f, .1f, .07f},
-            damp[GuitarKind::kKinds] = {3000, 3500, 4000, 3500, 1, 1, 2500, 5000, 6000, 7000}, full[GuitarKind::kKinds] = {.3f, .35f, .2f, .35f, 0, 0, .3f, .1f, .1f, 0}, most[GuitarKind::kKinds] = {.5f, .55f, .45f, .55f, 0, 0, .3f, .4f, .4f, .4f};
+        static const float size[GuitarKind::kKinds] = {1.f, 1.05f, .8f, 1.05f, 1, 1, 1.1f, .5f, .55f, .6f}, rt[GuitarKind::kKinds] = {.35f, .33f, .25f, .33f, 0, 0, .3f, .13f, .14f, .1f},
+            damp[GuitarKind::kKinds] = {3000, 3500, 4000, 3500, 1, 1, 2500, 5000, 6000, 7000}, full[GuitarKind::kKinds] = {.3f, .35f, .2f, .35f, 0, 0, .3f, .1f, .1f, 0}, most[GuitarKind::kKinds] = {.7f, .75f, .6f, .75f, 0, 0, .4f, .5f, .5f, .5f};
         static const float ms[kLines] = {1.13f, 1.61f, 2.27f, 2.93f, 3.47f, 4.19f, 4.73f, 5.39f}; int d[kLines]; float g[kLines];
         for (int j = 0; j < kLines; ++j) { d[j] = std::clamp((int)(ms[j] * size[k] * .001 * sr), 4, kLen - 1); g[j] = std::pow(10.f, -3 * d[j] / (float)sr / rt[k]); }
         const float a = 1 - std::exp(-6.2832f * damp[k] / (float)sr), wet = (GuitarKind::kind(model).electric ? .5f : .3f + 1.4f * body) * most[k], bm = 1 - std::exp(-6.2832f * 400 / (float)sr), box = full[k];

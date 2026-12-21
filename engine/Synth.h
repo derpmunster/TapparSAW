@@ -570,7 +570,7 @@ private:
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
         bool body = false; for (int l = 0; l < used; ++l) body |= bodies[l];
         pianoCase.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins2], patch.sr, steps[0].v[Ins6]); // the piano's case, one for all its strings (1.11.2)
-        guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], patch.sr); // the acoustic guitar's box, one for all its strings (1.12)
+        guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], steps[0].v[Ins3], patch.sr); // the guitar's box and its other strings ringing along, once for all its voices (1.12, round 5)
         // 3. effects and volume
         for (int s = 0; s < count; ++s) {
             const int pos = s * kStep, m = std::min(kStep, n - pos); const float* v = steps[s].v;

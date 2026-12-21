@@ -110,6 +110,7 @@ public:
         for (auto& c : echo) for (Echo& e : c) e = Echo();
         for (float& x : lp) x = 0;
         for (auto& q : rvShelf) q[0] = q[1] = 0;
+        cabKind = -1; // the cabinet starts afresh too
         dType = -1; // the next block starts the distortion's memory afresh: its curve integral is not 0 at 0 for every type
         for (auto& z : eqZ) z = {}; rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; dlNow = -1; comp.reset();
     }
@@ -123,9 +124,9 @@ public:
         const uint32_t want = order; const bool change = want != packOrder(now); if (change && !any) settle();
         for (uint8_t f : now) {
             if (f == FxComp) { comp.process(L, R, n, v, v[CMix] > 0 || mx[f] > 0, mx[f]); continue; }
+            if (f == FxDistort) { if (mx[f] > 0) distort(L, R, n, (int)v[DistType], v[DistDrive], v[DistTone], mx[f]); cabinet(L, R, n, v); continue; } // an electric guitar's speaker sits right after its amp
             if (mx[f] <= 0) continue;
             switch (f) {
-                case FxDistort: distort(L, R, n, (int)v[DistType], v[DistDrive], v[DistTone], mx[f]); break;
                 case FxPhaser: phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], v[PhPan], mx[f]); break;
                 case FxChorus: chorus(L, R, n, (int)v[ChType], v[ChRate], v[ChDepth], mx[f]); break;
                 case FxDelay: delay(L, R, n, v, mx[f], bpm); break;
@@ -240,6 +241,33 @@ private:
             }
             if (c) dCount = count;
         }
+    }
+    // ---- the electric guitar's speaker cabinet (1.12, round 5). An electric guitar is never heard straight from the pickup: the
+    // speaker and its box take the fizz off the top (a steep fall from 4 to 6 kHz), thump at the box's tuning, push the presence
+    // range, and the close microphone hears the box's first reflections. Runs right after the distortion (the amp) for every
+    // electric guitar model, by kind: 1 a bright open-back 1x12 for the single coil, 2 a closed 2x12 for the humbucker, 3 a warm
+    // 1x15 for the jazz box, 4 a bass cabinet when the guitar plays an octave down. Nothing for acoustics or anything else.
+    struct Bq { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; }; Bq cabC[5]; float cabZ[2][5][2] = {}; int cabKind = 0; float cabSr = 0, cabGain = 1, cabDry = 0;
+    static constexpr int kCabLen = 512; float cabLine[2][kCabLen] = {}; int cabPos = 0, cabTap[2] = {}; float cabTapG[2] = {};
+    static Bq peak(float hz, float db, float q, float sr) { const float A = std::pow(10.f, db / 40), w = 6.2832f * std::min(hz, .45f * sr) / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al / A; return {(1 + al * A) / a0, -2 * c / a0, (1 - al * A) / a0, -2 * c / a0, (1 - al / A) / a0}; }
+    static Bq high(float hz, float q, float sr) { const float w = 6.2832f * hz / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al; return {(1 + c) / 2 / a0, -(1 + c) / a0, (1 + c) / 2 / a0, -2 * c / a0, (1 - al) / a0}; }
+    static Bq low(float hz, float q, float sr) { const float w = 6.2832f * std::min(hz, .45f * sr) / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al; return {(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - al) / a0}; }
+    void cabinet(float* L, float* R, int n, const float* v) {
+        const int model = (int)v[InsModel]; const int kind = familyOf(model) == FamGuitar && GuitarKind::kind(model).electric ? (v[O1Oct] < 1.5f ? 4 : GuitarKind::kind(model).electric) : 0;
+        if (kind != cabKind || sr != cabSr) {
+            cabKind = kind; cabSr = sr; for (auto& c : cabZ) for (auto& z : c) z[0] = z[1] = 0; for (auto& l : cabLine) std::fill(l, l + kCabLen, 0.f);
+            if (kind) { // the box's tuning (Hz, Q), the presence bell (Hz, dB, Q), the cone's top (Hz, in two stages), the reflections (ms, gain) and the level that keeps a clean tone as loud as it was
+                static const float t[5][11] = {{}, {95, 1.3f, 3200, 4, 1.1f, 7000, 8000, 1.3f, -.28f, 2.9f, .18f}, {80, 1.6f, 2400, 3, 1.f, 5500, 6300, 1.5f, -.3f, 3.3f, .2f}, {70, 1.2f, 2000, 2, 1.f, 4300, 5000, 1.7f, -.25f, 3.6f, .16f}, {45, 1.1f, 1200, 2, 1.f, 3600, 4200, 1.9f, -.25f, 3.9f, .16f}};
+                const float* k = t[kind]; cabC[0] = high(k[0], k[1], sr); cabC[1] = peak(k[2], k[3], k[4], sr); cabC[2] = low(k[5], .9f, sr); cabC[3] = low(k[6], .6f, sr); cabC[4] = peak(k[0] * 1.6f, -1.5f, .7f, sr);
+                cabTap[0] = std::clamp((int)(k[7] * .001f * sr), 1, kCabLen - 1); cabTapG[0] = k[8]; cabTap[1] = std::clamp((int)(k[9] * .001f * sr), 1, kCabLen - 1); cabTapG[1] = k[10]; cabGain = 1.12f; }
+        }
+        if (!kind) return;
+        for (int c = 0; c < 2; ++c) { float* s = c ? R : L;
+            for (int i = 0; i < n; ++i) { float x = s[i];
+                for (int b = 0; b < 5; ++b) { const Bq& q = cabC[b]; float* z = cabZ[c][b]; const float y = q.b0 * x + z[0]; z[0] = q.b1 * x - q.a1 * y + z[1]; z[1] = q.b2 * x - q.a2 * y; x = y; }
+                float* ln = cabLine[c]; const int pos = (cabPos + i) & (kCabLen - 1); ln[pos] = x; x += cabTapG[0] * ln[(pos - cabTap[0]) & (kCabLen - 1)] + cabTapG[1] * ln[(pos - cabTap[1]) & (kCabLen - 1)]; // the box and the floor answer the cone a few milliseconds later
+                s[i] = x * cabGain; } }
+        cabPos = (cabPos + n) & (kCabLen - 1);
     }
     void phase(float* L, float* R, int n, float rate, float depth, float feed, float pan, float mix) {
         const float side[2] = {mix * (1 - std::max(0.f, pan)), mix * (1 + std::min(0.f, pan))}; // panned, the other side stays dry

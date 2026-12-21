@@ -5,7 +5,9 @@
 """
 import os, subprocess, sys; sys.path.insert(0, os.path.dirname(__file__)); import numpy as np
 from guitar_cmp import features, load, NOTES
-PAIRS = (("electric_guitar_clean", "Single Coil Clean"), ("electric_guitar_clean", "Humbucker Clean"), ("electric_guitar_jazz", "Jazz Box Ballad"), ("overdriven_guitar", "Overdriven Lead"), ("overdriven_guitar", "Crunch Rhythm"), ("distortion_guitar", "Metal Rhythm"), ("distortion_guitar", "Overdriven Single Coil"))
+PAIRS = (("electric_guitar_clean", "Clean Single Coil"), ("electric_guitar_clean", "Compressed Country"), ("overdriven_guitar", "British Crunch"), ("distortion_guitar", "Stacked Lead"), ("electric_guitar_jazz", "Jazz Hollow Body"), ("acoustic_guitar_steel", "Twelve-String Chime"), ("acoustic_guitar_steel", "Fingerstyle Steel"), ("acoustic_guitar_nylon", "Studio Nylon"),  # 1.13 the eight named sounds
+         ("acoustic_guitar_steel", "Steel Guitar"), ("acoustic_guitar_nylon", "Nylon Guitar"), ("acoustic_guitar_steel", "Twelve String"),  # the plain acoustics, for reference
+         ("electric_guitar_clean", "Single Coil Clean"), ("electric_guitar_clean", "Humbucker Clean"), ("electric_guitar_jazz", "Jazz Box Ballad"), ("overdriven_guitar", "Overdriven Lead"), ("overdriven_guitar", "Crunch Rhythm"), ("distortion_guitar", "Metal Rhythm"), ("distortion_guitar", "Overdriven Single Coil"))
 
 def evenodd(m, sr, note):
     f0 = 440 * 2 ** ((note - 69) / 12); s = m[int(.06 * sr):int(.26 * sr)]; w = np.hanning(len(s)); S = np.abs(np.fft.rfft(s * w)); fr = np.fft.rfftfreq(len(s), 1 / sr)

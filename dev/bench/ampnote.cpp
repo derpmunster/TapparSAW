@@ -19,7 +19,7 @@ static void wav(const char* path, const std::vector<float>& L, const std::vector
 // DistType=20 DistDrive=.6 DistTone=.7 DistMix=1 Cutoff=11000 override the preset (real values, the type as its index).
 int main(int argc, char** argv) {
     const double sr = 48000; const char* nm = argv[1]; const int note = atoi(argv[2]); const double secs = atof(argv[3]); const bool fx = argc > 5 && !std::strcmp(argv[5], "fx");
-    auto param = [](const char* n) { static const std::pair<const char*, int> names[] = {{"DistType", DistType}, {"DistDrive", DistDrive}, {"DistTone", DistTone}, {"DistMix", DistMix}, {"Cutoff", Cutoff}, {"O1Oct", O1Oct}}; for (auto& x : names) if (!std::strcmp(x.first, n)) return x.second; return -1; };
+    auto param = [](const char* n) { static const std::pair<const char*, int> names[] = {{"DistType", DistType}, {"DistDrive", DistDrive}, {"DistTone", DistTone}, {"DistMix", DistMix}, {"Cutoff", Cutoff}, {"O1Oct", O1Oct}, {"Ins1", Ins1}, {"Ins2", Ins2}, {"Ins3", Ins3}, {"Ins4", Ins4}, {"Ins5", Ins5}, {"Ins6", Ins6}}; for (auto& x : names) if (!std::strcmp(x.first, n)) return x.second; return -1; };
     auto ins = std::make_unique<Instrument>(); ins->synth.setSampleRate(sr); ins->loadPreset(preset(nm)); ins->synth.set(SeqOn, 0); if (!fx) { ins->synth.set(RvMix, 0); ins->synth.set(DlMix, 0); ins->synth.set(ChMix, 0); }
     for (int i = 5; i < argc; ++i) { char nm[32]; float val; if (std::sscanf(argv[i], "%31[^=]=%f", nm, &val) == 2) { const int p = param(nm); if (p >= 0) ins->synth.set(p, toNorm(p, val)); else std::printf("no parameter %s\n", nm); } }
     const long total = (long)(secs * sr), hold = total - (long)sr; std::vector<float> L(total), R(total);

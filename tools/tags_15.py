@@ -98,6 +98,9 @@ for name, t in pianos_1112.TAGS.items():
 import guitars_112  # 1.12: the guitars (its rows replace 33 guitar sounds of 1.11, so its tags win over theirs)
 for name, t in guitars_112.TAGS.items():
     st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
+import named_113  # 1.13: the eight named guitar sounds
+for name, t in named_113.TAGS.items():
+    st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
 
 def presets(path):
     s = open(path, encoding="utf-8").read()

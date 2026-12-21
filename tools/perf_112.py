@@ -248,7 +248,7 @@ def bassline(P, sub, segs, bars, scale, ext, rnd):
                 for t in range(0, bl, 12):
                     on = (s, f) if t in (0, 24) else fifth
                     P.note(b + t, 11, on[0], on[1], dv(rnd, .74, .86) if t in (0, 24) else dv(rnd, .62, .74))
-                if fill and rnd.random() < .6:  # a walk up into the next root: hammer-ons
+                if fill and rnd.random() < .45:  # a walk up into the next root: hammer-ons (1.13: fewer, the alternation is the style)
                     P.ev = [e for e in P.ev if e[0] < end - 12]
                     for k, t in enumerate((end - 12, end - 6)): P.note(t, 6, ns, max(0, nf - 2 + k), dv(rnd, .68, .78), kind=HAMMER if k else PICK)
             elif sub == 'Jazz':  # walking: root, a chord tone, another, a chromatic step into the next root
@@ -367,6 +367,8 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
             if chromatic and kind == PICK and k + 1 < len(events) and ln <= 6 and rnd.random() < .25 and events[k + 1][2][1] == s and abs(events[k + 1][2][2] - f) == 2: fret = (f + events[k + 1][2][2]) // 2  # a chromatic step into the next
             if sub == 'Country' and kind == PICK and ln <= 3 and rnd.random() < .3: palm = 3; vel *= .7  # chicken picking
             P.note(at, ln, s, fret, vel, kind=kind, palm=palm, bend=bend, fast=fast, vib=vib)
+            if sub == 'Country' and k + 1 < len(events) and events[k + 1][0] - at >= 6 and events[k + 1][5] is not True and rnd.random() < .45:  # 1.13: the cluck before the next note, a dead pick on its string that stops this one early (chicken picking)
+                nxt = events[k + 1]; P.note(nxt[0] - 3, 2, nxt[2][1], nxt[2][2], rnd.uniform(.36, .46), kind=PICK, palm=3)
     if sub == 'Blues' or sub == 'Hard rock':  # a strong ending: the root, held
         lastE = max(P.ev, key=lambda e: e[0]); ch = Chord(segs[0][2], scale, ext); cands = [n for n in notes if n[0] % 12 == ch.root]
         if cands and lastE[0] < P.end - 12: n = min(cands, key=lambda x: abs(x[0] - lastE[2] - OPEN[lastE[3].bit_length() - 1])); P.note(P.end - 12, 14, n[1], n[2], .8, vib=True)
@@ -415,7 +417,7 @@ def make(role, sub, segs, bars, scale, ext, bpm, seed):
     cap = {'Lead': 8 if sub in ('Heavy metal', 'Hard rock', 'Punk') else 6, 'Arp': 8}.get(role)  # density caps (round 4): notes from the middle of the bar go first, never a downbeat or a landing
     if cap:
         for b in range(bars):
-            inbar = lambda: [e for e in P.ev if b * BAR <= e[0] < (b + 1) * BAR and e[5] != SLIDE]
+            inbar = lambda: [e for e in P.ev if b * BAR <= e[0] < (b + 1) * BAR and e[5] != SLIDE and not (e[1] <= 2 and e[6] == 3)]  # dead clucks are not notes
             while len(inbar()) > cap:
                 cands = [e for e in inbar() if e[0] % 48 not in (0,) and not (e[0] + e[1] >= (b + 1) * BAR - 1 and e[1] >= 12)]
                 cands.sort(key=lambda e: abs(e[0] % 48 - 24)); 

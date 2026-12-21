@@ -1,31 +1,31 @@
 # Written by tomlevel.py: decibels kits.py adds to a tom's level. Cumulative: run it again after kits.py.
-Breakbeat|Hi Tom|-6.1
-Breakbeat|Hi Tom 2|-6.2
-Breakbeat|Low Tom|-4.6
-Breakbeat|Low Tom 2|-3.9
-Breakbeat|Low Tom 3|-3
-Breakbeat|Low Tom 4|-2
-Breakbeat|Low Tom 5|-3.5
-Breakbeat|Mid Tom|-6.1
-Breakbeat|Mid Tom 2|-5.5
-DnB|Hi Tom|1.2
-DnB|Hi Tom 2|0.7
-DnB|Low Tom|0.2
-DnB|Low Tom 2|0.4
+Breakbeat|Hi Tom|3.4
+Breakbeat|Hi Tom 2|2.5
+Breakbeat|Low Tom|0.2
+Breakbeat|Low Tom 2|0.1
+Breakbeat|Low Tom 3|-1.3
+Breakbeat|Low Tom 4|-1.2
+Breakbeat|Low Tom 5|-1.4
+Breakbeat|Mid Tom|1.4
+Breakbeat|Mid Tom 2|0.1
+DnB|Hi Tom|9.3
+DnB|Hi Tom 2|5.9
+DnB|Low Tom|1.6
+DnB|Low Tom 2|1.4
 DnB|Low Tom 3|0.5
-DnB|Low Tom 4|0.3
-DnB|Low Tom 5|0.3
-DnB|Mid Tom|0.4
-DnB|Mid Tom 2|0.3
-Electro|Hi Tom|-12.1
-Electro|Hi Tom 2|-12.6
-Electro|Low Tom|-11.1
-Electro|Low Tom 2|-10.6
-Electro|Low Tom 3|-8.7
-Electro|Low Tom 4|-7.7
-Electro|Low Tom 5|-6.1
-Electro|Mid Tom|-12
-Electro|Mid Tom 2|-11.9
+DnB|Low Tom 4|0
+DnB|Low Tom 5|-0.2
+DnB|Mid Tom|1.1
+DnB|Mid Tom 2|0.8
+Electro|Hi Tom|-14
+Electro|Hi Tom 2|-13.6
+Electro|Low Tom|-8.8
+Electro|Low Tom 2|-7.9
+Electro|Low Tom 3|-4.3
+Electro|Low Tom 4|-2.7
+Electro|Low Tom 5|-0.7
+Electro|Mid Tom|-11.2
+Electro|Mid Tom 2|-10.6
 GM Acoustic|Hi Tom|-2
 GM Acoustic|Hi Tom 2|-1.7
 GM Acoustic|Low Tom|0.1
@@ -62,15 +62,15 @@ Jazz|Low Tom 4|1.3
 Jazz|Low Tom 5|1.8
 Jazz|Mid Tom|0.4
 Jazz|Mid Tom 2|1.4
-Jungle|Hi Tom|-4.3
-Jungle|Hi Tom 2|-4.3
-Jungle|Low Tom|-3.1
-Jungle|Low Tom 2|-3
-Jungle|Low Tom 3|-1.9
-Jungle|Low Tom 4|-0.5
-Jungle|Low Tom 5|-4.2
-Jungle|Mid Tom|-4.3
-Jungle|Mid Tom 2|-4
+Jungle|Hi Tom|7
+Jungle|Hi Tom 2|4.1
+Jungle|Low Tom|0.3
+Jungle|Low Tom 2|0.1
+Jungle|Low Tom 3|-1.6
+Jungle|Low Tom 4|-2.6
+Jungle|Low Tom 5|-2.7
+Jungle|Mid Tom|1.1
+Jungle|Mid Tom 2|0.3
 Lo-fi Chill|Hi Tom|-1.8
 Lo-fi Chill|Hi Tom 2|-1.5
 Lo-fi Chill|Low Tom|-0.3

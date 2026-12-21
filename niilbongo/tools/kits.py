@@ -221,6 +221,12 @@ def withFx(sets, **fx): return [(layers, dict(fx, pan=tomPan(i))) for i, layers 
 def addLayer(sets, fn): return [layers + fn(i, layers[0]) for i, layers in enumerate(sets)]
 def rimLayer(level=.45): # the hardest hits (velocity 115 and up) catch the rim too: a brighter, cutting crack over the head
     return lambda i, l: [S("tom", tune=l["tune"] * 1.02, decay=round(l["decay"] * .3, 3), pitch=l["pitch"] * .6, pitchTime=.02, chr=.25, spread=.95, snap=1, tone=.95, velLo=.9, level=level, vary=.3)]
+def headLayer(level=2, ring=1, chr=.95, upper=1.3, slap=.9, slapDecay=.07, slapTone=.56): # 1.0.12 second pass: a recorded tom is never three partials.
+    # The head's other modes ring under it (a struck membrane's, 1.6 to 4.6 times the note, and its higher ones up to some ten times), and the stick
+    # slaps the head: a band of noise at 1.5-4 kHz that dies in some 25 ms. (A layer's level goes to 2, so the tom's own layer sits at .91 under these.)
+    return lambda i, l: [S("membrane", tune=l["tune"], decay=round(l["decay"] * ring, 3), pitch=l["pitch"], pitchTime=l["pitchTime"], chr=chr, spread=.85, snap=0, tone=.8, level=level, vary=.3),
+                         S("membrane", tune=round(l["tune"] * 2.3, 2), decay=round(l["decay"] * ring * .8, 3), pitch=l["pitch"], pitchTime=l["pitchTime"], chr=chr, spread=.6, snap=0, tone=.8, level=upper, vary=.3),
+                         S(body=0, snap=0, noise=1, noiseMode=BAND, tone=slapTone, noiseRes=.35, noiseDecay=slapDecay, velTone=.8, level=slap, vary=.3)]
 def triggerClick(level=.32): # a metal drummer's triggered tom: a hard, short click on top of every hit
     return lambda i, l: [S("bar", tune=2600 + 60 * i, decay=.012, chr=.2, spread=.3, snap=1, tone=.9, pitch=0, level=level)]
 
@@ -232,20 +238,20 @@ def nine(kit):
         return withFx([[S("fm", tune=round(f, 2), decay=round(.5 - .25 * size(i), 3), pitch=18, pitchTime=.06, chr=.24, spread=.62, snap=.3, tone=.4, drive=.35, velTone=.6)] for i, f in enumerate(nineHz(49, "dark"))])
     if kit == "Trance": # clean, tight and bright: some triangle in the sine, a crisp click, a short dive, suspended tuning
         return withFx(analogToms(73.42, "sus", decay=(.3, .12), pitch=8, pitchTime=.018, chr=.6, snap=.9, tone=1, noise=.6, noiseMode=HIGH, noiseDecay=.012))
-    if kit == "DnB": # crisp, high-tuned live toms, short and tight, the stick near the edge
-        return withFx(acousticToms(87.31, "fourths", ring=.6, bendLo=5, bendHi=3, pitchTime=(.05, .03), chr=.45, spread=.75, snap=.95, tone=.85))
-    if kit == "Jungle": # ringy 70s break toms with grit and the room around them
-        return withFx(acousticToms(77.78, "m7", ring=.8, bendLo=9, bendHi=6, pitchTime=(.09, .06), chr=.72, spread=.5, snap=.45, tone=.4, noise=.14, noiseDecay=.09, drive=.3))
+    if kit == "DnB": # 1.0.12 second pass (Eetu: the break kits' toms did not fit the kit): tight modern live toms tuned under the snare, a hard stick that cracks, a short dead ring, the attack pushed
+        return withFx(addLayer(acousticToms(58.27, "fourths", ring=.5, bendLo=4, bendHi=2.5, pitchTime=(.04, .025), chr=.55, spread=.6, snap=1, tone=.9, noise=0, drive=.15, level=.91), headLayer(ring=.8, upper=1.1, slap=1.55, slapTone=.68)), punch=.15, sustain=-.25)
+    if kit == "Jungle": # 1.0.12 second pass: chopped 70s break toms as a 12-bit sampler gives them back: a crisp stick, a short dead ring, the crunch, the top rolled off, tuned to a minor
+        return withFx(addLayer(acousticToms(61.74, "minor", ring=.45, bendLo=8, bendHi=5.5, pitchTime=(.05, .035), chr=.7, spread=.55, snap=.85, tone=.8, noise=0, drive=.2, level=.91), headLayer(upper=.82, slap=.64, slapTone=.52)), grit=1, gritAmt=.25, filter=1, cutoff=4500, reso=.15)
     if kit == "Hip-Hop": # dusty, warm funk toms: a round stick, tape-like saturation, the top rolled off
         return withFx(acousticToms(61.74, "m7", ring=.6, bendLo=8, bendHi=6, pitchTime=(.07, .05), chr=.45, spread=.3, snap=.2, tone=.3, drive=.35), filter=1, cutoff=1400, reso=.15)
     if kit == "Trap": # long sub toms with a deep glide, an octave down over some 300 ms, for triplet tom rolls
         return withFx(analogToms(41.2, "minor", decay=(1.5, .7), pitch=12, pitchTime=.11, chr=0, snap=.08, tone=.5, noise=0, drive=.12))
     if kit == "Synthwave": # early-80s pad toms: a sine with noise, a big sweep, the noise blooming behind it like a gated room
         return withFx(analogToms(69.3, "pent", decay=(1.3, .7), pitch=16, pitchTime=.085, chr=.12, snap=.3, tone=.62, noise=.5, noiseMode=BAND, noiseDecay=.2, noiseRes=.1), reverb=.35)
-    if kit == "Electro": # zappy: a fast laser dive through a resonant filter that pings, short tails
-        return [(l, dict(fx, filter=1, cutoff=round(l[0]["tune"] * 9), reso=.6)) for l, fx in withFx(analogToms(82.41, "pent", decay=(.42, .2), pitch=28, pitchTime=.03, chr=.3, snap=.35, tone=.85, drive=.25))]
-    if kit == "Breakbeat": # open, ringy 70s funk toms: loose heads with a wide bend and lots of resonance
-        return withFx(acousticToms(73.42, "power", ring=1.6, bendLo=12, bendHi=8.5, pitchTime=(.11, .08), chr=.65, spread=.5, snap=.5, tone=.5, drive=.12))
+    if kit == "Electro": # 1.0.12 second pass: the drum machine's own toms, a near-pure sine with a short, gentle drop and a breath of noise, under the congas
+        return withFx(analogToms(55, "pent", decay=(1.25, .62), pitch=3, pitchTime=.06, chr=.04, snap=.2, tone=.55, noise=.9, noiseMode=BAND, noiseDecay=.05, drive=.12))
+    if kit == "Breakbeat": # 1.0.12 second pass: 70s funk toms in a small room, round wooden shells, a medium ring, a natural bend, a stick you can hear, squeezed a little
+        return withFx(addLayer(acousticToms(49, "power", ring=.9, bendLo=8.5, bendHi=6, pitchTime=(.07, .05), chr=.75, spread=.5, snap=.75, tone=.7, noise=0, drive=.12, level=.91), headLayer(ring=1.1, upper=1.45)), punch=.25, reverb=.2)
     if kit == "Lo-fi Chill": # felt-damped and muffled: short, warm, saturated, the top gone
         return withFx(acousticToms(58.27, "m7", ring=.55, bendLo=3, bendHi=2, chr=.3, spread=.25, snap=.1, tone=.1, drive=.2), filter=1, cutoff=900, reso=.1)
     if kit == "Pop Rock": # big modern rock toms: a hard stick, a long ring, deep floors with a long bend, the rim on the hardest hits

@@ -70,9 +70,9 @@ struct GuitarPluck {
     static GuitarPluck of(const GuitarKind::Kind& K, float pick, float position, float v, int s, bool open, float palm, float wobble) {
         GuitarPluck p; const float thumb = std::clamp((.25f - pick) / .25f, 0.f, 1.f); // the left quarter of Pick: the flesh of a thumb, wide and pushed towards the neck
         p.place = std::clamp(K.place * std::exp2(-2.2f * (position - .5f)) * (1 + .05f * v * wobble) * (K.electric ? 1.f : 1 + .25f * std::max(2 - s, 0) / 2) * (1 + .6f * thumb), .04f, .48f); // a thumb and the bass strings are plucked further from the bridge
-        p.fc = K.pickHz * std::exp2(2.6f * (pick - .5f)) * (.45f + .9f * v) * std::exp2(.1f * v * wobble) * (open ? 1.1f : 1.f) * std::exp2(-1.2f * palm);
+        p.fc = K.pickHz * std::exp2(2.6f * (pick - .5f)) * std::pow(.45f + .9f * v, .6f) * std::exp2(.1f * v * wobble) * (open ? 1.1f : 1.f) * std::exp2(-1.2f * palm);
         p.soft = .85f + .55f * (1 - pick);                 // a finger rounds more than a pick
-        p.fv = 7000 * std::exp2(3 * (v - .7f));            // a soft stroke bends the string over a wider patch: duller, whatever the pick
+        p.fv = 7000 * std::exp2((2.6f - 1.6f * pick) * (v - .7f)); // a soft stroke bends the string over a wider patch: duller; a fingertip's patch grows with force far more than a pick's (1.13: a pick moves 2 to 4 st from soft to hard, as recorded, not 8)
         p.thumbHz = thumb > 0 ? 1200 * std::exp2(1.5f * (1 - thumb)) : 0;
         return p;
     }

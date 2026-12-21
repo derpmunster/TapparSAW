@@ -57,7 +57,7 @@ struct Guitar : GuitarKind {
         // the pick meets the string, the body or the pickup takes the blow: louder muted and dead, where the strings give little, and on a very hard hit
         const float thump = x0 * (.35f + .45f * v) * std::exp2(.3f * v * stroke.bi()) * (1 + 1.5f * palm + 2.5f * dead) * (K.electric ? .5f : bodyAmt) * .05f * Humanizer::thump(v, humanAmt);
         knock.startLater(pre);
-        { const float riseMs = (std::max(palm, dead) > .3f ? 5 + 5 * (1 - v) : pick > .5f ? 10 + 10 * (1 - v) : 20 + 17 * (1 - v)) * (s < 2 ? 1.25f : 1.f) * (K.electric ? .85f : 1.f); riseWait = pre; riseT = 0; riseStep = 1 / (riseMs * .001f * (float)in.sr); } // a pick rises faster than a finger, a soft stroke and a bass string slower, a muted one quickest
+        { const float riseMs = (std::max(palm, dead) > .3f ? 3 + 6 * (1 - v) : pick > .5f ? 4 + 12 * (1 - v) : 14 + 24 * (1 - v)) * (s < 2 ? 1.25f : 1.f) * (K.electric ? .6f : 1.f); riseWait = pre; riseT = 0; riseStep = 1 / (riseMs * .001f * (float)in.sr); } // a pick rises faster than a finger, a soft stroke and a bass string slower, a muted one quickest
         if (K.electric) knock.add(130 / in.hz, thump * 1.5f, 6.9f / .03f, 6.9f / .03f); else GuitarBody::knock(knock, K, in.hz, thump, rng);
         nbTap = {}; lowCut = 1 - std::exp(-6.2832f * 30 / (float)in.sr);
         lpK = K.electric ? GuitarPickup::toneK(k[3], in.sr) : 1; // Tone: the pot

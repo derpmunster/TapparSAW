@@ -463,10 +463,10 @@ G(20, 13, "GM Samba", 100, 0, {KICK: "X--x X--x X--x X--x", STICK: "x--x --x- --
 G(20, 14, "GM Half Time Shuffle", 84, T, {KICK: "X--- ---x ---- ---- X--- ---- ---- ---x", SNARE: "---- ---- X--- ----", B(4): "---- ---- ---- ----", CHAT: "x--x x--x x--x x--x", B(7): "---- ---- ---- ----"})
 # 21 Jazz
 G(21, 9, "Jazz Two Feel", 120, T, {RIDE: "x--- X--x x--- X--x", PHAT: "---- x--- ---- x---", KICK: "o--- ---- o--- ----"})
-# 1.0.10 Up tempo: the left hand swings across the head and back, a short swish from one and three and a zip on two and four;
-# the right taps one and three and the "a" before two and four. A slap and a bomb close the four bars.
+# 1.0.10 Up tempo: the left hand swings across the head and back without stopping, a swish from one and three and a zip on two
+# and four; the right taps one and three and the "a" before two and four. A slap and a bomb close the four bars.
 G(21, 10, "Jazz Brushes Up", 180, T, {
-    LEGATO(C(4)): "o--- ---- o--- ----", C(7): "---- x--- ---- x---",
+    LEGATO(C(5)): "o--- ---- o--- ----", C(7): "---- x--- ---- x---",
     C(0): ph("o--- ---. o--- ---.", "o--- ---. o--- ---.", "o--- ---. o--- ---.", "o--- ---. o--- ----"),
     C(2): ph("---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---x ----"),
     PHAT: "---- x--- ---- x---", B(8): ".--- ---- .--- ----", KICK: ph("---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- o---")})

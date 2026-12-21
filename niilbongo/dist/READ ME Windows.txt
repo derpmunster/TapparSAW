@@ -13,6 +13,8 @@ VST3
 
 Standalone app
   Run "NiilBongo.exe" from "Standalone". It needs no installation.
+  Play the pads from the computer keyboard: Z X C V, A S D F, Q W E R and 1 2 3 4, Shift for soft hits, Space for the groove;
+  Left and Right switch the bank, Up and Down the kit.
 
 MIDI grooves
   All {N} grooves as MIDI files, with their feel, sorted by kit, notes from C5 in FL Studio (MIDI 60) as NiilBongo's pads. The same grooves play inside NiilBongo.

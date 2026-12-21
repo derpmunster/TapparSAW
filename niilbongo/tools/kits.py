@@ -502,8 +502,8 @@ TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "
 # stick snare, a slap 4 dB (loudest 10 ms). A sweep lasts, so an ear hears it far louder than its loudest moment says: the sweeps, stirs
 # and the roll are set by the sound check's ear-weighted 200 ms instead, level with the taps (13-16 dB under the snare), so the hands'
 # taps carry the time over a soft bed of sweeps, as on the records. The brushes on toms and cymbals sit a little under the sticks'.
-BRUSH_TRIM = {"Brush Tap": -9, "Brush Accent": -6, "Brush Slap": -4, "Brush Flick": -10, "Brush Swish": -21.2, "Swish Short": -21.2, "Swish Long": -24.9, "Brush Swirl": -27.1,
-              "Brush Stir": -27.1, "Brush Zip": -16.6, "Brush Roll": -20.9, "Brush Rim": -3, "Brush Hi Tom": -5, "Brush Floor Tom": -5, "Brush Hat": -4, "Brush Ride": -3, "Ride Swish": -4, "Brush Crash": -5}
+BRUSH_TRIM = {"Brush Tap": -9, "Brush Accent": -6, "Brush Slap": -4, "Brush Flick": -10, "Brush Swish": -25.4, "Swish Short": -25.4, "Swish Long": -27.1, "Brush Swirl": -28.6,
+              "Brush Stir": -28.6, "Brush Zip": -16.6, "Brush Roll": -23.9, "Brush Rim": -3, "Brush Hi Tom": -5, "Brush Floor Tom": -5, "Brush Hat": -4, "Brush Ride": -3, "Ride Swish": -8.3, "Brush Crash": -5}
 TRIM.update({("Jazz", n): d for n, d in BRUSH_TRIM.items()})
 NAME_TRIM = [("Agogo", -6), ("Cuica", -6), ("^Triangle$", -7), ("Chimes", -8), ("Zill", -6)] # 1.0.7 (Eetu: way too loud), in every kit that has them
 # 1.0.7: Eetu found one high ringing sound after another "way too loud" (triangle, chimes, zills, crotale, coin drop, glass clink,

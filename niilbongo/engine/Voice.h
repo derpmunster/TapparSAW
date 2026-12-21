@@ -166,9 +166,9 @@ public:
         nf.clear(); cf.clear(); bp[0].clear(); bp[1].clear(); hp = 0; lp = 0;
         nf.tune(200 * std::exp2(p.tone * 6.3f), .5f + 7.5f * p.noiseRes * p.noiseRes, sr);
         brushHz = 200 * std::exp2(p.tone * 6.3f); grain = 0; wob = kTau * (rng.next() * .5f + .5f); wobRate = 1; brushAt = 0;
-        brushHold = noiseMode == NoiseBrush && p.body <= 0 && p.decay > .011f ? p.decay : 0; // 1.0.10: a brush stroke with no body uses Decay as how long it keeps moving at full strength
         cf.tune(1800 + 2600 * hard, .6f, sr);
         noiseMode = std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1);
+        brushHold = noiseMode == NoiseBrush && p.body <= 0 && p.decay > .011f ? p.decay : 0; // 1.0.10: a brush stroke with no body uses Decay as how long it keeps moving at full strength (after noiseMode is set for this note)
         if (model >= Membrane && model <= Bell) setModes();
         if (model == Tube) setTube();
         if (model == String) setString();

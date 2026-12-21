@@ -162,5 +162,18 @@ int main() {
         const double l0 = loud(0), l1 = loud(1), l2 = loud(2), l3 = loud(3);
         check(std::fabs(l1 - l0) < 2.5 && std::fabs(l2 - l0) < 2.5 && std::fabs(l3 - l0) < 2.5, "a groove is about as loud in every state");
     }
+    { // 1.0.10: brush sweeps hold while the note is held, from a fresh engine too; soft hits are darker than hard ones
+        auto padOf = [](const Kit& k, const char* name) { for (int i = 0; i < kPads; ++i) if (!std::strcmp(k.pad[i].name, name)) return i; return -1; };
+        auto take = [&](int kit, const char* name, float vel, int gate, int len) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(kit); }
+            std::vector<float> L(256), R(256), out; float* o[2] = {L.data(), R.data()}; const int i = padOf(d->kit, name); if (i < 0) return out;
+            d->trigger(i, vel, gate); for (int at = 0; at < len; at += 256) { d->render(o, 1, 256); out.insert(out.end(), L.begin(), L.end()); } return out; };
+        auto rms = [](const std::vector<float>& x, double a, double b) { double e = 0; int n = 0; for (size_t i = (size_t)(a * 48000); i < (size_t)(b * 48000) && i < x.size(); ++i, ++n) e += x[i] * x[i]; return n ? std::sqrt(e / n) : 0.0; };
+        const auto stir = take(21, "Brush Stir", .8f, (int)(1.5 * sr), sr * 2);
+        check(stir.size() && rms(stir, 1.3, 1.45) > .5 * rms(stir, .4, .55) && rms(stir, 1.75, 1.9) < .05 * rms(stir, .4, .55), "a held brush stir keeps moving until the note ends, then stops");
+        auto bright = [&](const std::vector<float>& x) { double e = 0, d = 0; for (size_t i = 1; i < x.size() && i < 4800; ++i) { e += x[i] * x[i]; d += (x[i] - x[i - 1]) * (x[i] - x[i - 1]); } return e > 0 ? d / e : 0.0; };
+        bool darker = true; for (const char* n : {"Kick", "Snare", "Closed Hat"}) darker &= bright(take(20, n, .3f, 0, sr / 4)) < .9 * bright(take(20, n, 1, 0, sr / 4));
+        check(darker, "in GM Acoustic a soft kick, snare and hat are darker than hard ones, not only quieter");
+        check(bright(take(0, "Snare", .3f, 0, sr / 4)) < .95 * bright(take(0, "Snare", 1, 0, sr / 4)), "and the House snare too");
+    }
     std::printf("%d failed\n", failed); return failed != 0;
 }

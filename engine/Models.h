@@ -97,6 +97,7 @@ struct ModelIn {
     float expr = 1;       // breath and expression (CC 2 and CC 11) together, 0..1: held instruments fade to silence with them
     int string = -1;      // the guitars (1.12): which string a strum put the note on, -1 for the guitarist's own choice
     FretHand* hand = nullptr; // the guitars (1.12): the synth's fret hand, or none
+    bool harm = false;    // the guitars (1.12): a natural harmonic, the finger just touching the string
 };
 
 // The note number of a pitch, 69 = A 440 Hz.

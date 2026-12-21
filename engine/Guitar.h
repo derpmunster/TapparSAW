@@ -37,16 +37,17 @@ struct Guitar : GuitarKind {
         const float mute = k[2], palm = std::clamp((mute - .3f) / .45f, 0.f, 1.f), dead = std::clamp((mute - .75f) / .25f, 0.f, 1.f), ring = mute < .3f ? std::exp2((.3f - mute) / .3f * .5f) : std::exp2(-3.5f * palm);
         x0 = std::pow(.1f + .9f * v, 1.25f) * (1 + .04f * v * stroke.bi()) * K.level; humanAmt = k[4];
         const float pick = k[0], position = K.electric ? .5f : k[1]; // Pick: a thumb, a finger, a nail, a pick; Position (acoustics): over the neck to the bridge
-        const GuitarPluck pl = GuitarPluck::of(K, pick, position, v, s, open, palm, stroke.bi());
-        const float B = K.stiff[s] * std::exp2(fret / 6), tau1 = std::max(byKey(note, K.tau, K.per) * ring * (open ? 1.25f : 1.f), .05f), fd = K.fd * (open ? 1.2f : 1.f) * std::exp2(-1.5f * palm);
+        GuitarPluck pl = GuitarPluck::of(K, pick, position, v, s, open, palm, stroke.bi());
+        float B = K.stiff[s] * std::exp2(fret / 6), tau1 = std::max(byKey(note, K.tau, K.per) * ring * (open ? 1.25f : 1.f), .05f), fd = K.fd * (open ? 1.2f : 1.f) * std::exp2(-1.5f * palm);
+        if (in.harm) { pl.fc *= .5f; pl.soft += .3f; tau1 *= 1.5f; x0 *= .7f; } // a natural harmonic: the finger lets only the node's partials through, pure and bell-like, and it rings long
         const float ny = .46f * (float)in.sr, rg = 6.9f / .08f; // let go: the finger or palm stops the string in 80 ms
         // what the body or the pickup does to each partial
         const float bodyAmt = K.electric ? 1.f : 2 * k[3], xp = K.electric ? GuitarPickup::place(k[1], fret) : 0;
         if (K.electric) gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarPickup::shape(K, f); }, [&](int n) { return GuitarPickup::comb(n, xp); }, dead, x0);
         else gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarBody::shape(K, f, bodyAmt); }, [](int) { return 1.f; }, dead, x0);
         // the hand: the string waits while the pick drags over it, then lets go
-        const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, jump, recent, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), in.string >= 0 ? .7f : 1.f); // a string reached in a strum clicks lighter
-        md.startLater(pre); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 1, 1, 1, GuitarString::kParts);
+        const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, jump, recent, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f)); // a string reached in a strum clicks lighter
+        md.startLater(pre); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 1, 1, 1, in.harm ? 5 : GuitarString::kParts);
         if (K.courses == 2 || (K.courses == 3 && s >= 4)) { md.startLater(pre + (int)(.0015f * in.sr)); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, std::exp2((K.courses == 2 ? 3 : 4) / 1200.f), K.courses == 2 ? 1.f : .8f, 1, 24); } // the pair, a hair apart, reached a moment later
         else if (K.courses == 3) { md.startLater(pre + (int)(.002f * in.sr)); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 2 * std::exp2(5 / 1200.f), .55f, .4f, 20); } // the octave string: thinner, brighter
         // the pick meets the string, the body or the pickup takes the blow: louder muted and dead, where the strings give little, and on a very hard hit

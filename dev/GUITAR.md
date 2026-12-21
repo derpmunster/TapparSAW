@@ -98,9 +98,45 @@ Demo `TapparSAW 1.12 - Guitars Stage 2, plucks and strums.mp3` (`/tmp/gdemo/stag
 thumb; C G Am F from three keys each on six guitars, strummed slow then quick, then eighths down and up; the same keys at Strum 0
 for comparison; power chords open then palm muted; slides and hammer-ons.
 
-Still to build from the brief: the guitar phrases as performances (an event format carrying direction, strings, velocity,
-stagger, palm mute, articulation; fingerpicking by finger; solos with bends, vibrato and phrasing), muted "chk" hits, push and
-pull timing in the phrase player, the amp and the cabinet as a stage of their own, the eight sounds under brand-free names.
+## Stage 3 as built (2026-12-21): the phrases as guitar performances
+
+The owner's brief ("Guitar performances prompt.md" in the project files: a guitar is not a piano; fretting and picking hands
+written apart; every strum with a direction, a stagger, its strings, a palm and a push; real voicings; fingerpicking by
+finger; solos with bends and vibrato) is built as a second form next to each phrase's notes. The notes stay for the pianos and
+the synths; a guitar preset plays the performance.
+
+- `ChopInfo::play` (`engine/ChopLibrary.h`, written by `tools/chops_112.py` with `tools/perf_112.py`): the voicings (six frets
+  each, 0 for a string not played), then events of nine characters: start, length, the voicing or the fret, the strings as six
+  bits, velocity, kind + palm, push + stagger. Kinds: pick, strum down, strum up, muted hit, hammer-on or pull-off, slide,
+  harmonic, bend (its bits: quarter, half, whole tone, up and back; fast or slow). 690 phrases carry one: the 600 of Rock and
+  Acoustic, and Electronic's Pop and Ambient. Everything is written in A; `buildChopPass` puts a capo on for the key, as low on
+  the neck as the phrase allows (a metal riff on the open E string stays on the open E string in E).
+- `decodePlay` (`engine/Chops.h`) turns a strum into one note per string with `str`, `how` and `push`; `buildChopPass` with
+  `guitar` set keeps the hands (Flair's Fills and Variations stay out, Hits and Pauses apply), trims a note where the next on its
+  string begins, and moves each stroke by its push plus 4 ms of slop, never twice the same.
+- `Synth::chopPerform`: the string and the fret as written (on a ukulele, mandolin or banjo the pitch goes on the string the
+  instrument would choose); a strum's strings one after the other, down from the low string, up from the high one, by the
+  stagger class (the Strum knob's own sweep, or 7, 20 or 70 ms scaled by 0.5 + Strum) with Human slop; the palm on the string
+  (light, firm, heavy; a muted hit is dead) over the Mute knob; a hammer-on or slide takes over the voice that rings on the string
+  (the written note before it reaches a tick into it), a slide with its own glide time; a harmonic rings five partials, pure; a
+  bend and a held lead note's vibrato (4.5 to 6 Hz, up from the note, after 200 to 400 ms) move through `chopExpress` every block;
+  the pick landing on a string that still rings chokes it.
+- `tools/perf_112.py`: voicings by search (open position when the chord has one, else a barre at the root; shells for jazz,
+  triads on the top three for soul and house, power chords), and per style: metal chugs, gallops and half time; hard rock
+  accents on 1, the and of 2 and 4; punk downstrokes; country boom-chick and D DU UDU; jazz four to the bar with pushes; soul
+  and pop sixteenths with ghost mutes; blues shuffle comps and boogie basses; house offbeat skanks and octave basses; ambient
+  whole-note strums at 70 ms. Basses with slides into the next root, walk-ups, walking lines. Leads in one box of the genre's
+  scale (minor pentatonic with the flat fifth for blues and rock, major pentatonic with chromatic steps for country, the mode
+  for metal and jazz), phrases of one or two bars with a breath, chord tones on the strong beats, hammer-ons and pull-offs
+  between close notes, slides over bigger moves, bends from a note under landing on chord tones, dynamics that build, a held
+  root to end. Picking: Travis with pinches, p-i-m-a, rolls, alternate picking across a power chord.
+- Tests: every performance decodes with its kinds counted, Granite Chords in E sounds on the three low strings; the ghost
+  voicing test moved to a phrase written as notes (Celestia Chords).
+- Reel `TapparSAW 1.12 - Guitar performances, each role alone then together.mp3` (`tools/perfdemo_112.cpp`): per style, chords,
+  picking and lead alone on guitar presets, then the four together; 7:39 with timings.
+
+Still to build: the amp and the cabinet as a stage of their own, the eight sounds under brand-free names, open tunings and
+drop D, double tracking.
 
 ## Measuring
 

@@ -50,7 +50,7 @@ struct Humanizer {
         // a fret buzz on a soft low note, one in ten to twenty: the string rattles on the next fret at twice its rate for a tenth of a second
         buzz = 0;
         if (v < .4f && note < 52 && human > 0 && std::fabs(stroke.bi()) < .05f + .05f * (1 - v / .4f)) { buzz = x0 * .14f * human; buzzFall = std::exp(-1 / ((.08f + .04f * (1 - v)) * sr)); buzzPer = sr / (2 * hz); buzzAt = 0; buzzK = 1 - std::exp(-6.2832f * 3000 / sr); }
-        slide = slideTo = 0; slideMax = x0 * .06f * human * (wound ? 1.f : .3f) * (elec ? .5f : 1.f); slHz = slTo = wound ? 1600 : 2400; slPh = 0; slNoiseG = NoiseBand::coefG(slHz, sr);
+        slide = slideTo = 0; slideMax = x0 * .03f * human * (wound ? 1.f : .3f) * (elec ? .5f : 1.f); slHz = slTo = wound ? 1600 : 2400; slPh = 0; slNoiseG = NoiseBand::coefG(slHz, sr);
         slidePos = 0; sliding = false; bump = 0; bumpG = NoiseBand::coefG(wound ? 3000 : 4000, sr); bumpFall = std::exp(-1 / (.003f * sr));
         damp = 0; dampFall = std::exp(-1 / (.03f * sr));
         wobCents = 3 * human; wob = wobTo = 0; wobLeft = 0;
@@ -63,7 +63,7 @@ struct Humanizer {
         const float speed = std::fabs(octaves) * sr / n; // octaves a second: a slide of a fourth in 100 ms is 4
         if (speed > .02f) { if (!sliding) { sliding = true; slideScale = .75f + .5f * std::fabs(rng.bi()); slideLevel = .6f + .7f * std::fabs(rng.bi()); slidePos = 0; } // a new slide: its own pitch and pressure
             slideUp = octaves > 0; slTo = std::clamp((woundString ? 1300.f : 2000.f) * std::pow(speed * .5f, .7f) * slideScale * (slideUp ? 1.1f : 1.f), 600.f, 4500.f); // the whistle's pitch follows the speed of the hand along the winding
-            const float before = slidePos; slidePos += octaves * 12; if (std::floor(slidePos) != std::floor(before)) { bump = x0 * (woundString ? .12f : .07f) * human * slideLevel * (.7f + .6f * std::fabs(rng.bi())); slJit += 1.5f * rng.bi(); } } // the finger crosses a fret: a bump, the whistle stumbles
+            const float before = slidePos; slidePos += octaves * 12; if (std::floor(slidePos) != std::floor(before)) { bump = x0 * (woundString ? .06f : .035f) * human * slideLevel * (.7f + .6f * std::fabs(rng.bi())); slJit += 1.5f * rng.bi(); } } // the finger crosses a fret: a bump, the whistle stumbles
         else sliding = false;
         slideTo = slideMax * std::min(1.f, speed * 1.5f) * slideLevel;
         if (wobLeft <= 0) { wobTo = wobCents * rng.bi(); wobLeft = (int)((.15f + .25f * std::fabs(rng.bi())) * sr); } wobLeft -= n;
@@ -84,7 +84,7 @@ struct Humanizer {
             x[i] += squeak * (.6f * (std::sin(sqPh) + .5f * std::sin(2 * sqPh) + .25f * std::sin(3 * sqPh)) + .3f * nbSqueak.next(rng.bi(), sqNoiseG, .12f)); squeak *= squeakFall; if ((sqK > 0 && sqHz < sqTo) || (sqK < 0 && sqHz > sqTo)) sqHz += sqK; }
         if (slide > 1e-5f || slideTo > 1e-5f) for (int i = 0; i < len; ++i) { slide += (slideTo - slide) * 2e-3f; slHz += (slTo - slHz) * 1e-3f; slJit += (rng.bi() - slJit) * .004f; slow += (rng.bi() - slow) * .0025f;
             slPh += 6.2832f * slHz * (1 + .1f * slJit) / sr; if (slPh > 6.2832f) slPh -= 6.2832f; slNoiseG = NoiseBand::coefG(slHz, sr);
-            x[i] += slide * std::clamp(1 + 16 * slow, .15f, 2.2f) * (.7f * (std::sin(slPh) + .25f * std::sin(2 * slPh) + .3f * std::sin(3 * slPh)) + .3f * nbSlide.next(rng.bi(), slNoiseG, .1f)); } // thin and tinny: the whistle and its third // the pressure wavers: the whistle comes and goes
+            x[i] += slide * std::clamp(1 + 16 * slow, .15f, 2.2f) * (.8f * (std::sin(slPh) + .12f * std::sin(2 * slPh) + .15f * std::sin(3 * slPh)) + .2f * nbSlide.next(rng.bi(), slNoiseG, .1f)); } // thin and tinny: the whistle and its third // the pressure wavers: the whistle comes and goes
         if (bump > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += bump * nbBump.next(rng.bi(), bumpG, .8f); bump *= bumpFall; }
         if (buzz > 1e-5f) for (int i = 0; i < len; ++i) { buzzAt += 1; float hit = 0; if (buzzAt >= buzzPer) { buzzAt -= buzzPer; hit = buzz * (.7f + .3f * rng.bi()); } buzzLp += (hit - buzzLp) * buzzK; x[i] += buzzLp; buzz *= buzzFall; }
         if (damp > 1e-5f) for (int i = 0; i < len; ++i) { lp += (rng.bi() - lp) * .08f; x[i] += damp * lp; damp *= dampFall; }

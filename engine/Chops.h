@@ -22,10 +22,31 @@ inline bool chopMinor(int scale) { return kChopSteps[std::clamp(scale, 0, kChopS
 inline int chopSemis(int deg, int scale, int alt) { const int q = deg >= 0 ? deg / 7 : -((6 - deg) / 7), r = deg - 7 * q; return kChopSteps[std::clamp(scale, 0, kChopScales - 1)][r] + 12 * q + alt; }
 inline bool chopLine(int role) { return role == 0 || role == 2; } // bass and lead are one note at a time
 
-struct ChopNote { float at, len; int8_t deg, alt; float vel; }; // in ticks while written, in beats once a pass is built
+struct ChopNote { float at, len; int8_t deg, alt; float vel; uint8_t str = 0, how = 0; int8_t push = 0; }; // in ticks while written, in beats once a pass is built
+// A guitar performance's note (1.12, dev/GUITAR.md): `str` 1 to 6 is the string (low E first) and `deg` the fret, `alt` the capo shift
+// for the key, `how` = kind | palm << 3 | stagger << 5, `push` ms off the beat as written. Kinds: 0 picked, 1 strum down, 2 strum up,
+// 3 a muted hit, 4 hammer-on or pull-off, 5 slide, 6 harmonic, 7 bend (palm bits: quarter, half, full, bend and release; stagger bit 0: fast).
+enum { kPlayPick, kPlayDown, kPlayUp, kPlayChk, kPlayHammer, kPlaySlide, kPlayHarmonic, kPlayBend };
+inline int chopKind(const ChopNote& x) { return x.how & 7; }
+inline bool chopStrummed(const ChopNote& x) { const int k = chopKind(x); return k == kPlayDown || k == kPlayUp || k == kPlayChk; }
 constexpr int kChopMost = 1024; // notes in one pass, Flair included; the longest phrase has about 300
 
 inline int chopCode(char c) { if (c >= 'A' && c <= 'Z') return c - 'A'; if (c >= 'a' && c <= 'z') return c - 'a' + 26; if (c >= '0' && c <= '9') return c - '0' + 52; return c == '-' ? 62 : 63; }
+// A guitar performance as written (ChopInfo::play): the voicings (how many, then six frets + 1 per voicing, 0 for a string not
+// played), then events of nine characters: start (2), length (2), the voicing or the fret, the strings as six bits, velocity
+// step, kind + 8 x palm, (push + 8) + 16 x stagger. A strum becomes one note per string. Returns the count, 0 without one.
+inline int decodePlay(int index, ChopNote* out, int most) {
+    if (index < 0 || index >= kNumChops || !kChops[index].play) return 0;
+    const char* s = kChops[index].play; int n = 0; const int nv = std::min(chopCode(*s++), 16); int8_t fret[16][6];
+    for (int v = 0; v < nv; ++v) for (int k = 0; k < 6; ++k) fret[v][k] = (int8_t)(chopCode(*s++) - 1);
+    for (; s[0] && s[1] && s[2] && s[3] && s[4] && s[5] && s[6] && s[7] && s[8] && n < most; s += 9) {
+        const int at = chopCode(s[0]) << 6 | chopCode(s[1]), len = chopCode(s[2]) << 6 | chopCode(s[3]), c = chopCode(s[4]), mask = chopCode(s[5]); const float vel = (chopCode(s[6]) + 1) / 64.f;
+        const int kp = chopCode(s[7]), ps = chopCode(s[8]); const uint8_t how = (uint8_t)((kp & 7) | ((kp >> 3) & 3) << 3 | (ps >> 4) << 5); const int8_t push = (int8_t)((ps & 15) - 8);
+        if ((kp & 7) == kPlayDown || (kp & 7) == kPlayUp || (kp & 7) == kPlayChk) { if (c >= nv) continue; for (int k = 0; k < 6 && n < most; ++k) if ((mask >> k & 1) && fret[c][k] >= 0) out[n++] = {(float)at, (float)len, fret[c][k], 0, vel, (uint8_t)(k + 1), how, push}; }
+        else { int k = 0; while (k < 5 && !(mask >> k & 1)) ++k; out[n++] = {(float)at, (float)len, (int8_t)std::min(c, 24), 0, vel, (uint8_t)(k + 1), how, push}; }
+    }
+    return n;
+}
 // The phrase as written, in ticks. Returns the count.
 inline int decodeChop(int index, ChopNote* out, int most) {
     if (index < 0 || index >= kNumChops) return 0;
@@ -85,18 +106,21 @@ struct ChopDice { uint32_t s; float next() { s ^= s << 13; s ^= s >> 17; s ^= s 
 
 // One pass of a phrase: the notes in beats from the start of the pass, sorted by start. `pass` counts passes from the start
 // of the song (or from the key press), so Flair falls on the same bars every time. Returns the count.
-inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most) {
+// With `guitar` set, a phrase written as a guitar performance plays that way (its strings, frets, strokes), the capo shift for the
+// key of pitch class `rootPc` in each note's `alt`; otherwise, and for any other instrument, its notes.
+inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9) {
     const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index];
-    const int bars = std::max(1, (int)info.bars), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role);
-    int n = decodeChop(index, out, most); if (!n) return 0;
+    const int bars = std::max(1, (int)info.bars), end = bars * 4 * kChopTicks, role = info.role; const bool perf = guitar && info.play; const bool line = chopLine(role) && !perf;
+    int n = perf ? decodePlay(index, out, most) : decodeChop(index, out, most); if (!n) return 0;
     int lo = 99, hi = -99; for (int i = 0; i < n; ++i) { lo = std::min(lo, (int)out[i].deg); hi = std::max(hi, (int)out[i].deg); }
+    if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12; if (lo + shift < 0) shift += 12; for (int i = 0; i < n; ++i) out[i].alt = (int8_t)shift; } // written in A: the capo moves it to the key, as low on the neck as the phrase allows (a riff on the open E string stays there)
     auto remove = [&](int i) { out[i] = out[--n]; };
-    auto add = [&](float at, float len, int deg, int alt, float vel) { if (n < most && len > 0 && at < end) out[n++] = {at, std::min(len, end - at), (int8_t)std::clamp(deg, -24, 39), (int8_t)std::clamp(alt, -1, 2), std::clamp(vel, 1 / 16.f, 1.f)}; };
+    auto add = [&](float at, float len, int deg, int alt, float vel, const ChopNote* like = nullptr) { if (n < most && len > 0 && at < end) { out[n] = {at, std::min(len, end - at), (int8_t)std::clamp(deg, -24, 39), (int8_t)std::clamp(alt, -1, 2), std::clamp(vel, 1 / 16.f, 1.f)}; if (like) { out[n].alt = like->alt; out[n].str = like->str; out[n].how = like->how; out[n].push = like->push; } ++n; } };
     auto sounding = [&](float t, int* got, int max) { int k = 0; for (int i = 0; i < n && k < max; ++i) if (out[i].at <= t && out[i].at + out[i].len > t) got[k++] = i; return k; };
     auto keep = [&](int i) { return out[i].at < .5f; }; // the first note (or chord) of the phrase never changes
 
     if (s.flair) for (int b = 0; b < bars; ++b) for (int p = 0; p < 4; ++p) {
-        const ChopSettings::Part& f = s.part[p]; if (f.every <= 0 || f.amount <= 0) continue;
+        const ChopSettings::Part& f = s.part[p]; if (f.every <= 0 || f.amount <= 0 || (perf && p < 2)) continue; // a performance keeps its hands: Hits and Pauses only
         const long bar = pass * bars + b; if ((bar + 1) % f.every) continue; // the last bar of each group
         ChopDice dice{chopHash((uint32_t)s.seed, (uint32_t)index, (uint32_t)bar, (uint32_t)p)}; const float amt = f.amount / 100.f;
         const float w = std::clamp((int)f.len, 1, 16) * 3.f, b0 = b * 48.f, from = b0 + (f.pos == 0 ? 0 : f.pos == 1 ? 24 - w / 2 : 48 - w), to = from + w;
@@ -153,7 +177,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
             for (int i = 0; i < count; ++i) {
                 if (!inside(i)) { continue; } ChopNote& x = out[i]; const float roll = dice.next();
                 if (roll < amt) x.vel = std::min(1.f, x.vel + .2f);
-                if (roll < amt * .6f && x.len >= 6) { const int k = x.len >= 12 && dice.next() < .5f ? 3 : 2; const float t = x.len / k; x.len = t * .8f; for (int r = 1; r < k; ++r) add(x.at + r * t, t * .8f, x.deg, x.alt, x.vel * (1 - .12f * r)); }
+                if (roll < amt * .6f && x.len >= 6) { const int k = x.len >= 12 && dice.next() < .5f ? 3 : 2; const float t = x.len / k; x.len = t * .8f; for (int r = 1; r < k; ++r) add(x.at + r * t, t * .8f, x.deg, x.alt, x.vel * (1 - .12f * r), &x); }
             }
         } else { // Pauses: room to breathe, sometimes a held note instead
             const bool tie = dice.next() < .4f;
@@ -168,7 +192,12 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
         for (int i = 0; i + 1 < n; ++i) if (out[i].at + out[i].len > out[i + 1].at + 1.01f) out[i].len = std::max(.5f, out[i + 1].at - out[i].at);
         for (int i = 0; i < n; ++i) { while (out[i].deg > hi + 3) out[i].deg = (int8_t)(out[i].deg - 7); while (out[i].deg < lo - 3) out[i].deg = (int8_t)(out[i].deg + 7); }
     } else { // the same note twice at once is one note
-        int k = 0; for (int i = 0; i < n; ++i) { bool twice = false; for (int j = k - 1; j >= 0 && out[j].at == out[i].at; --j) twice |= out[j].deg == out[i].deg && out[j].alt == out[i].alt; if (!twice) out[k++] = out[i]; } n = k;
+        int k = 0; for (int i = 0; i < n; ++i) { bool twice = false; for (int j = k - 1; j >= 0 && out[j].at == out[i].at; --j) twice |= out[j].deg == out[i].deg && out[j].alt == out[i].alt && out[j].str == out[i].str; if (!twice) out[k++] = out[i]; } n = k;
+    }
+    if (perf) { // one note at a time on a string: it ends where the next on that string begins; the hand is never dead on the beat
+        for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) if (j != i && out[j].str == out[i].str && out[j].at > out[i].at + .01f && out[i].at + out[i].len > out[j].at + 1.01f) out[i].len = std::max(.5f, out[j].at - out[i].at);
+        ChopDice d{chopHash((uint32_t)s.seed, (uint32_t)index, (uint32_t)pass, 77)}; const float tick = info.bpm / 5000.f; // ms to ticks at the written tempo
+        float last = -1, move = 0; for (int i = 0; i < n; ++i) { if (out[i].at != last) { last = out[i].at; move = (out[i].push + (d.next() - .5f) * 8) * tick; } if (out[i].at > .5f) out[i].at = std::max(.5f, out[i].at + move); } // pushed or pulled as written, and never twice the same
     }
 
     // swing: every second eighth (or sixteenth, if the phrase has any) comes late; at 100 it is a triplet

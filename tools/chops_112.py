@@ -21,6 +21,7 @@ Check it:                       python3 dev/bench/chops19.py
 import random, sys
 sys.path.insert(0, 'tools')
 import chops_19 as C
+import perf_112 as perf  # the guitar performances (1.12)
 from chops_19 import (T, BAR, ROLES, MINOR, MAJOR, DORIAN, PHRYGIAN, MIXO, LYDIAN, HARM, MELO, Phrase, segments, tones, fold, voicing, chord_at,
                       vel_of, masks, bits, fit, settle, tidy, semis)
 
@@ -320,21 +321,34 @@ def build():
                         if role != 'Chords' and not loose: ph.notes = settle(ph.notes, segs, s['ext'], scale, bars)
                         notes = tidy(ph, role, bars); parts.append((role, notes, (role, tuple((x[0], x[2], x[3]) for x in notes))))
                     dup = sum(1 for _, n, g2 in parts if not n or g2 in sigs)
-                    if best is None or dup < best[0]: best = (dup, parts, bars)
+                    if best is None or dup < best[0]: best = (dup, parts, bars, segs)
                     if dup == 0: break
                     if attempt in (10, 20, 30): prog = fit(rnd.choice(s['progs']), scale, s['major'], jazz); bars = rnd.choice(s['bars']); segs = segments(prog, bars)
-                bars = best[2]
+                bars = best[2]; segs = best[3]; perform = g in ('Rock', 'Acoustic') or (g == 'Electronic' and s['name'] in ('Pop', 'Ambient'))
                 for role, notes, g2 in best[1]:
                     if made >= s['count']: break
                     if g2 in sigs:
                         for x in notes: x[2] += 7 if role != 'Bass' else -7
                         g2 = (role, tuple((x[0], x[2], x[3]) for x in notes))
                     sigs.add(g2)
-                    rows.append(dict(name='%s %s' % (word, role), genre=gi, sub=si, role=ROLES.index(role), bars=bars, scale=scale, bpm=bpm, swing=s['swing'], notes=notes))
+                    rows.append(dict(name='%s %s' % (word, role), genre=gi, sub=si, role=ROLES.index(role), bars=bars, scale=scale, bpm=bpm, swing=s['swing'], notes=notes,
+                                     play=perf.make(role, s['name'], segs, bars, scale, s['ext'], bpm, gi * 1000003 + si * 10007 + set_no * 101 + ROLES.index(role)) if perform else None))
                     made += 1
                 set_no += 1
     return rows
+# tools/chops_19.py's header with the performance after the notes (none for the 900 of 1.9 and the synth genres)
+def write(rows, path='engine/ChopLibrary.h'):
+    C.write(rows, path); L = open(path).read().split('\n'); out = []; k = 0
+    for line in L:
+        if line.startswith('    {"'):
+            r = rows[k]; k += 1
+            if r.get('play'): line = line[:-2] + ', "%s"},' % r['play']
+        elif line.startswith('struct ChopInfo'): line = 'struct ChopInfo { const char* name; uint8_t genre, sub, role, bars, scale, bpm, swing; const char* notes; const char* play; }; // play (1.12): the phrase as a guitar performance, or none'
+        elif line.startswith('// Axechops library'): line = '// Axechops library (TapparSAW 1.9, 1.12): written by tools/chops_112.py. Do not edit by hand; run the script again.'
+        out.append(line)
+    assert k == len(rows); open(path, 'w').write('\n'.join(out))
 if __name__ == '__main__':
-    rows = build(); C.write(rows)
+    rows = build(); write(rows)
+    print(sum(1 for r in rows if r.get('play')), 'performances')
     from collections import Counter
     print(len(rows), 'phrases', dict(Counter(C.GENRES[r['genre']] for r in rows)), 'notes', sum(len(r['notes']) for r in rows))

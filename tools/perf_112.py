@@ -100,12 +100,12 @@ class Perf:
         s.ev.append([at, min(ln, s.end + 2 - at), int(c), int(mask), vel, kind, palm, s.push if push is None else push, s.stag if stag is None else stag])
     def strum(s, at, ln, c, strings, vel, up=False, palm=0, push=None, stag=None, chk=False):
         s.add(at, ln, c, mask_of(strings), vel * (.8 if up else 1), CHK if chk else UP if up else DOWN, palm, push, stag)
-    def note(s, at, ln, string, fret, vel, kind=PICK, palm=0, push=None, bend=0, fast=False):
+    def note(s, at, ln, string, fret, vel, kind=PICK, palm=0, push=None, bend=0, fast=False, vib=False):
         if kind == CHK: kind = PICK; palm = 3  # a muted hit on one string: a dead pick
         if kind in (HAMMER, SLIDE):  # the note before on the string rings into this one (a tick over), so the hand changes it instead of plucking again
             for e in reversed(s.ev):
                 if e[3] == 1 << string and e[0] < at: e[1] = max(e[1], int(round(at)) + 1 - e[0]); break
-        s.add(at, ln, fret, 1 << string, vel, kind, bend if kind == BEND else palm, push, (1 if fast else 0) if kind == BEND else None)
+        s.add(at, ln, fret, 1 << string, vel, kind, bend if kind == BEND else palm, push, ((1 if fast else 0) | (0 if vib else 2)) if kind == BEND else (1 if vib else 0))  # vibrato is the player's decision (round 4): bit 0 on a picked note, a bend held plain with bit 1
     def count(s):
         n = 0
         for e in s.ev: n += bin(e[3]).count('1') if e[5] in (DOWN, UP, CHK) else 1
@@ -140,7 +140,8 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
         nxt = Chord(segs[(i + 1) % len(segs)][2], scale, ext)
         for b in range(st, st + ln, BAR):
             bl = min(BAR, st + ln - b); first = b == st; lastbar = total >= 2 and b + bl >= total * BAR; nbar += 1
-            rb = random.Random(seed + (1 if lastbar else 0))  # the same pattern every bar, one change in the last
+            rb = random.Random(seed + (1 if lastbar else 0) + .5 * (nbar % 2))  # a two-bar pattern for the section, one change in the last bar
+            hole = rb.random() < .5  # every other bar or so leaves the last beat (or the and of four) to the ringing chord (round 4)
             if sub == 'Heavy metal':
                 if pattern == 0:  # chugs: palm-muted eighths, the chord open where it changes and on a syncopation
                     sync = rb.choice([18, 30, 42])
@@ -149,13 +150,16 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                         P.strum(b + t, 12 if opened else 5, c, ps, dv(rnd, .8, .95) if opened else dv(rnd, .62, .76), palm=0 if opened else 3)
                 elif pattern == 1:  # the gallop: an eighth and two sixteenths a beat
                     for t in range(0, bl, 12):
-                        P.strum(b + t, 5, c, ps, dv(rnd, .78, .9), palm=0 if (t == 0 and first) else 3); P.strum(b + t + 6, 2, c, ps, dv(rnd, .6, .7), palm=3); P.strum(b + t + 9, 2, c, ps, dv(rnd, .65, .76), palm=3)
+                        if t == 36 and hole: P.strum(b + t, 12, c, ps, dv(rnd, .8, .92)); continue  # the chord rings for the last beat
+                        P.strum(b + t, 12 if (t == 0 and first) else 5, c, ps, dv(rnd, .78, .9), palm=0 if (t == 0 and first) else 3); P.strum(b + t + 6, 2, c, ps[:2], dv(rnd, .6, .7), palm=3); P.strum(b + t + 9, 2, c, ps[:2], dv(rnd, .65, .76), palm=3)  # the gallop's quick pair on the two low strings
                 else:  # half time: the chord rings, muted hits in the gaps
                     P.strum(b, 24, c, ps, dv(rnd, .85, .97)); P.strum(b + 18, 2, c, ps, .4, chk=True); P.strum(b + 30, 8, c, ps, dv(rnd, .7, .8), palm=2); P.strum(b + 42, 2, c, ps, .4, chk=True)
             elif sub == 'Hard rock':
                 if pattern == 0:  # eighths, the accents open
                     extra = 30 if rb.random() < .5 else -1
-                    for t in range(0, bl, 6): op = t in (0, 24) or t == extra; P.strum(b + t, 6 if op else 5, c, ps, dv(rnd, .8, .92) if op else dv(rnd, .62, .74), palm=0 if op else 2)
+                    for t in range(0, bl, 6):
+                        if hole and t >= 42: continue
+                        op = t in (0, 24) or t == extra; P.strum(b + t, 12 if op else 5, c, ps if op else ps[:2], dv(rnd, .8, .92) if op else dv(rnd, .62, .74), palm=0 if op else 2)  # the open accents ring, the muted eighths keep to the low strings
                 elif pattern == 1:  # 1, the and of 2, 4: the rest muted hits
                     hits = [t for t in range(0, bl, 6) if t not in (0, 18, 36) and rb.random() < .6]
                     for t in range(0, bl, 6):
@@ -166,13 +170,17 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                     P.strum(b + 42, 5, c, top, uv(rnd), up=True)
             elif sub == 'Punk':
                 step = 6 if P.bpm > 150 else 3
-                for t in range(0, bl, step): op = t in (0, 24) or not muted; P.strum(b + t, step - 1 if muted else step, c, ps, dv(rnd, .82, .95) if t in (0, 24) else dv(rnd, .7, .82), palm=0 if op else 3, push=-5)
+                for t in range(0, bl, step):
+                    if hole and t >= 42: continue
+                    op = t in (0, 24) or not muted; P.strum(b + t, step - 1 if muted else step, c, ps, dv(rnd, .82, .95) if t in (0, 24) else dv(rnd, .7, .82), palm=0 if op else 3, push=-5)
             elif sub == 'Country':
                 if pattern == 0:  # D DU UDU
                     for t, up, strings in ((0, False, ps), (12, False, ps), (18, True, top), (30, True, top), (36, False, ps), (42, True, top)):
                         if t < bl: P.strum(b + t, 6 if up else 10, c, strings, uv(rnd) if up else dv(rnd, .7, .85), up=up)
                 else:  # a train beat: down on the beats, up between, the ands lighter
-                    for t in range(0, bl, 6): up = t % 12 == 6; P.strum(b + t, 5, c, top if up else ps, uv(rnd, .5, .62) if up else dv(rnd, .68, .82), up=up)
+                    for t in range(0, bl, 6):
+                        if hole and t == 42: continue
+                        up = t % 12 == 6; P.strum(b + t, 5, c, top[-2:] if up else ps, uv(rnd, .5, .62) if up else dv(rnd, .68, .82), up=up)
             elif sub == 'Jazz':
                 rest = 24 if rb.random() < .25 else -1
                 for t in range(0, bl, 12):
@@ -183,19 +191,21 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
             elif sub == 'Soul' or sub == 'Pop':
                 for t16 in range(0, bl // 3):
                     t = t16 * 3; r = rb.random()
-                    if t16 % 4 == 0: P.strum(b + t, 6 if sub == 'Pop' else 4, c, ps, dv(rnd, .72, .86) if accent(t16) else dv(rnd, .62, .74))
-                    elif t16 % 4 == 2: (P.strum(b + t, 4, c, top, dv(rnd, .66, .8) if accent(t16) else uv(rnd, .55, .66), up=not accent(t16)) if r < .7 else None)
-                    elif r < (.35 if sub == 'Pop' else .65): P.strum(b + t, 2, c, top, rnd.uniform(.3, .45), up=t16 % 2 == 1, chk=True)  # ghost mutes between the strums
-                    elif r < .5: P.strum(b + t, 3, c, top, uv(rnd, .48, .6), up=True)
+                    if hole and t16 >= 14: continue  # the and of four left to the ringing chord
+                    if t16 % 8 == 0: P.strum(b + t, 12, c, ps, dv(rnd, .72, .86))  # the full chord on 1 and 3, ringing through the ghosts
+                    elif t16 % 4 == 0: P.strum(b + t, 6, c, top, dv(rnd, .64, .76))
+                    elif t16 % 4 == 2: (P.strum(b + t, 4, c, top[-2:], dv(rnd, .66, .8) if accent(t16) else uv(rnd, .55, .66), up=not accent(t16)) if r < .6 else None)
+                    elif r < (.25 if sub == 'Pop' else .4): P.strum(b + t, 2, c, top[-2:], rnd.uniform(.3, .42), up=t16 % 2 == 1, chk=True)  # ghost mutes between the strums, two strings
+                    elif r < .45: P.strum(b + t, 3, c, top[-2:], uv(rnd, .48, .6), up=True)
             elif sub == 'Blues':
                 for t in range(0, bl, 12):
-                    P.strum(b + t, 7, c, ps, dv(rnd, .7, .84), palm=1 if pattern == 2 else 0)
-                    if rb.random() < .75: P.strum(b + t + 6, 4, c, top, uv(rnd, .5, .62), up=True, chk=rb.random() < .3)
+                    P.strum(b + t, 12 if (hole and t == 36) else 7, c, ps, dv(rnd, .7, .84), palm=1 if pattern == 2 else 0)
+                    if rb.random() < .7 and not (hole and t == 36): P.strum(b + t + 6, 4, c, top[-2:], uv(rnd, .5, .62), up=True, chk=rb.random() < .3)
             elif sub == 'House':
                 for t in range(0, bl, 12):
                     if t == 0 and first and rb.random() < .5: P.strum(b, 3, c, ps, dv(rnd, .7, .8), palm=2)
                     P.strum(b + t + 6, 3, c, ps, dv(rnd, .72, .86), palm=2, stag=1)  # the offbeat skank
-                    if rb.random() < .5: P.strum(b + t + 9, 2, c, ps, rnd.uniform(.3, .42), up=True, chk=True)
+                    if rb.random() < .35 and not (hole and t == 36): P.strum(b + t + 9, 2, c, ps[-2:], rnd.uniform(.3, .42), up=True, chk=True)
             elif sub == 'Ambient':
                 if first: P.strum(b, ln, c, ps, dv(rnd, .55, .7), stag=3, push=4)
                 elif rb.random() < .4: P.strum(b + 24, bl - 24, c, top, uv(rnd, .45, .58), up=True, stag=3, push=6)
@@ -271,58 +281,83 @@ RHYTHMS = {  # a bar of a phrase: (start, length) in ticks; the last note of a p
     'slow': [[(0, 12), (12, 12), (24, 24)], [(0, 24), (24, 12), (36, 12)], [(0, 36), (36, 12)]],
 }
 def melody(P, sub, segs, bars, scale, ext, rnd):
+    """A solo is sung (round 4): phrases of one to four bars, each with a start, a peak and a landing held into a rest; a motif
+    stated, answered with the same rhythm and another landing, varied once, resolved; one climax; flair as a decision (vibrato
+    on the landing and one held note in three, one or two bends a phrase, a slide once in eight bars); riffs keep their drive
+    but stop for a beat every other bar."""
     pool = pool_for(sub, scale); low = sub == 'Heavy metal' or (sub in ('Hard rock', 'Punk') and rnd.random() < .5)
     strings = [0, 1, 2] if low else [2, 3, 4, 5]; pos = 0 if low else rnd.choice([2, 5, 5, 7]); notes = box(pool, pos, strings)
     if len(notes) < 5: pos = 5; notes = box(pool, pos, strings)
     shape_ = 'riff' if sub in ('Heavy metal', 'Hard rock', 'Punk') else 'line' if sub == 'Jazz' or sub == 'House' else 'slow' if sub == 'Ambient' else 'lick'
     bends = sub in ('Blues', 'Hard rock', 'Country', 'Soul', 'Pop'); chromatic = sub in ('Country', 'Jazz')
-    slideBudget = 0 if sub in ('Heavy metal', 'Punk') else 1 if sub in ('Jazz', 'Pop', 'Ambient', 'House') else 2  # slides are rare: none in riffs, one or two a phrase on an electric lead, into a held note
-    # phrases: one or two bars each, a breath between; a riff repeats itself with a change at the end
+    VIBS = {'Blues': 3, 'Hard rock': 3, 'Country': 2, 'Jazz': 1, 'Pop': 2, 'House': 2, 'Ambient': 1, 'Soul': 2, 'Heavy metal': 1, 'Punk': 1}[sub]  # per eight bars
+    BENDS = {'Blues': 3, 'Hard rock': 3, 'Country': 3, 'Soul': 2, 'Pop': 1}.get(sub, 0); SLIDES = 0 if sub in ('Heavy metal', 'Punk', 'Pop', 'House') else 1
+    vibLeft = max(1, round(VIBS * bars / 8)); bendLeft = round(BENDS * bars / 8); slideLeft = 1 if SLIDES and (bars >= 4 or rnd.random() < bars / 4) else 0
+    # phrases: riffs one or two bars; licks and lines two bars (one when the lead is short), the last bar of each a landing into a rest
     phrases = []; b = 0
     while b < bars:
-        n = 1 if bars == 1 or (shape_ == 'riff' and rnd.random() < .6) or (shape_ == 'lick' and rnd.random() < .4) else 2
+        n = 1 if bars == 1 or (shape_ == 'riff' and rnd.random() < .6) else 2 if bars <= 4 or rnd.random() < .7 else 4
         phrases.append((b, min(n, bars - b))); b += n
-    idx = len(notes) // 2 if not low else 0; motif = None
+    climax = max(0, len(phrases) - 2) if len(phrases) > 2 else len(phrases) - 1  # the climax phrase: the one before the last, or the last
+    idx = len(notes) // 2 if not low else 0; motif = None; call = None
     for pi, (pb, pn) in enumerate(phrases):
-        build = pi / max(1, len(phrases) - 1); base = .62 + .2 * build; answer = pi % 2 == 1 and shape_ == 'lick'
-        rhythm = rnd.choice(RHYTHMS[shape_]) if motif is None or rnd.random() < .5 else motif[0]; motif = (rhythm, idx); slides = slideBudget
-        if shape_ in ('lick', 'line', 'slow') and pi > 0: rhythm = [x for x in rhythm if x[0] >= (12 if rnd.random() < .6 else 6)]  # a breath before the phrase: a beat, or half of one
+        last = pi == len(phrases) - 1; answer = pi % 2 == 1 and shape_ != 'riff' and call is not None
+        base = (.6 + .22 * (pi / max(1, len(phrases) - 1))) if not last or len(phrases) == 1 else .62; base = base + .1 if pi == climax and len(phrases) > 1 else base
+        if answer: rhythm = call[0]  # the response keeps the call's rhythm
+        elif motif is not None and rnd.random() < .6 and shape_ != 'riff': rhythm = motif[0]  # the same idea with one change (below)
+        else: rhythm = rnd.choice(RHYTHMS[shape_])
+        if pi == climax and shape_ in ('lick', 'line') and bars >= 4 and rnd.random() < .5: rhythm = [(0, 3), (3, 3), (6, 3), (9, 3), (12, 6), (18, 6), (24, 12), (36, 12)]  # the one run, at the climax
+        elif shape_ != 'riff': rhythm = [x for x in rhythm if x[1] >= 6 or x[0] % 6 == 0]  # sixteenths are the rare event
+        motif = (rhythm, idx)
+        if shape_ in ('lick', 'line', 'slow') and pi > 0: rhythm = [x for x in rhythm if x[0] >= (12 if rnd.random() < .6 else 6)]  # a breath before the phrase
         elif shape_ in ('lick', 'line') and rnd.random() < .5: rhythm = [x for x in rhythm if x[0] >= 6]
         if shape_ != 'riff' and len(rhythm) > 4: rhythm = [x for k, x in enumerate(rhythm) if k == 0 or k == len(rhythm) - 1 or rnd.random() > .3]  # room between the notes
+        if motif is not None and not answer and pi > 0 and shape_ != 'riff' and len(rhythm) > 2 and rnd.random() < .7: k = rnd.randrange(1, len(rhythm) - 1); rhythm = rhythm[:k] + rhythm[k + 1:]  # the one change: a note left out
         events = []
         for bar in range(pn):
-            r = rhythm if bar < pn - 1 else [x for x in rhythm if x[0] < 36] + [(36, 12)] if shape_ != 'riff' else rhythm
+            landing = bar == pn - 1 and shape_ != 'riff' and pn > 1
+            if landing: r = [(0, 12 if rnd.random() < .5 else 18)] if rnd.random() < .6 else [(0, 6), (6, 18)]  # the last bar of a phrase: the landing note, held, then the rest in which it decays
+            elif bar == pn - 1 and shape_ != 'riff': r = [x for x in rhythm if x[0] < 36] + [(36, 12)]
+            elif shape_ == 'riff' and bar == pn - 1 and rnd.random() < .5: r = [x for x in rhythm if x[0] < 36] + [(36, 9)]  # the riff stops before the bar turns
+            else: r = rhythm
             for k, (t, ln) in enumerate(r):
-                at = (pb + bar) * BAR + t; ch = Chord(chord_at(segs, at), scale, ext); strong = t % 12 == 0 and k == 0 or (bar == pn - 1 and k == len(r) - 1)
+                at = (pb + bar) * BAR + t; ch = Chord(chord_at(segs, at), scale, ext); strong = (t % 12 == 0 and k == 0) or (bar == pn - 1 and k == len(r) - 1)
                 if shape_ == 'riff' and low and rnd.random() < .45: idx = 0  # back to the open string between the notes
                 else:
                     step = rnd.choice([-1, -1, 1, 1, 0, 2, -2, 3]) if not strong else 0
                     idx = max(0, min(len(notes) - 1, idx + step))
+                if pi == climax and bar == 0 and k == len(r) // 2 and shape_ != 'riff': idx = len(notes) - 1 - rnd.randrange(2)  # the peak note of the solo
                 if strong or (bar == pn - 1 and k == len(r) - 1) or rnd.random() < .3:  # land on a chord tone: the nearest in the box
-                    want = ch.pcs[:3]; best = min(range(len(notes)), key=lambda j: (notes[j][0] % 12 not in want, abs(j - idx))); idx = best
-                events.append([at, ln, notes[idx], base + (.12 if strong else 0) + rnd.uniform(-.05, .05), strong])
-        if answer: events = events[::-1] if False else events  # the reply keeps its own words (the walk differs)
-        # the hands: hammer-ons and pull-offs between close notes on a string, slides over bigger moves, bends into chord tones, a held last note
+                    want = ch.pcs[:3] if not (last and bar == pn - 1 and k == len(r) - 1) else [ch.root]; best = min(range(len(notes)), key=lambda j: (notes[j][0] % 12 not in want, abs(j - idx) + (2 if last and bar == pn - 1 and j > len(notes) // 2 else 0))); idx = best  # the last phrase lands low, on the root
+                peak = pi == climax and bar == 0 and k == len(r) // 2
+                events.append([at, ln, notes[idx], base + (.12 if strong else 0) + (.08 if peak else 0) + rnd.uniform(-.05, .05), strong, bar == pn - 1 and k == len(r) - 1 and ln >= 12])
+        if not answer: call = (rhythm, idx)
+        # the hands: hammer-ons and pull-offs between close notes on a string, a slide once, bends into chord tones within the budget, vibrato as a decision
+        heldSeen = 0; bendsHere = 0
         for k, e in enumerate(events):
-            at, ln, (pitch, s, f), vel, strong = e; kind = PICK; palm = 0; bend = 0; fast = False; fret = f
+            at, ln, (pitch, s, f), vel, strong, lands = e; kind = PICK; palm = 0; bend = 0; fast = False; fret = f; vib = False
             p = events[k - 1] if k else None
-            if p and p[2][1] == s and p[0] + p[1] >= at - 1 and f != p[2][2]:
+            if p and p[2][1] == s and p[0] + p[1] >= at - 6 and f != p[2][2]:
                 d = abs(f - p[2][2])
-                if d <= 3 and rnd.random() < .55: kind = HAMMER; vel *= .9
-                elif slides > 0 and d <= 2 and ln >= 12 and rnd.random() < .5: kind = SLIDE; slides -= 1  # into a held note, from a fret or two away
-            if kind == PICK and bends and ln >= 9 and f >= 2 and rnd.random() < .4:
-                for up in (2, 1):  # a bend from a note under, landing here
-                    if (OPEN[s] + f - up) % 12 in pool: kind = BEND; bend = 2 if up == 2 else 1; fret = f - up; fast = ln < 18 or rnd.random() < .3; break
-            if kind == PICK and bends and ln <= 6 and rnd.random() < .12: kind = BEND; bend = 0; fast = True  # a quarter bend, the blues' curl
+                if d <= 3 and p[0] + p[1] >= at - 1 and rnd.random() < .55: kind = HAMMER; vel *= .9
+                elif slideLeft > 0 and d <= 2 and ln >= 12 and rnd.random() < .7: kind = SLIDE; slideLeft -= 1  # into a held note, from a fret or two away
+            if kind == PICK and bends and bendLeft > 0 and bendsHere < 2 and ln >= 6 and f >= 2 and rnd.random() < (.75 if pi == climax else .5):
+                for up in (2, 1):  # a bend from a note under, landing here: the full bend saved for the climax and a held note
+                    if up == 2 and ln < 9: continue  # the whole-tone bend only on a held note
+                    if (OPEN[s] + f - up) % 12 in pool: kind = BEND; bend = 2 if up == 2 else 1; fret = f - up; fast = ln < 18 or rnd.random() < .3; bendLeft -= 1; bendsHere += 1; break
+            if kind == PICK and sub == 'Blues' and ln <= 6 and rnd.random() < .1: kind = BEND; bend = 0; fast = True  # a quarter bend, the blues' curl
+            if ln >= 12 and kind != BEND and shape_ != 'riff':  # vibrato: the landing of a phrase, else one held note in three, never on a short one
+                heldSeen += 1
+                if vibLeft > 0 and (lands or (heldSeen % 3 == 0 and rnd.random() < .5)): vib = True; vibLeft -= 1
+            if kind == BEND and ln >= 12 and lands and vibLeft > 0 and rnd.random() < .5: vib = True; vibLeft -= 1  # a bend that shakes at the top, or is held plain
+            if shape_ == 'riff' and ln >= 9 and lands and vibLeft > 0 and last and bars >= 2: vib = True; vibLeft -= 1  # the held note that ends a riff of two bars or more
             if low and shape_ == 'riff' and f == 0 and rnd.random() < .7: palm = 3 if ln <= 3 else 2
             if chromatic and kind == PICK and k + 1 < len(events) and ln <= 6 and rnd.random() < .25 and events[k + 1][2][1] == s and abs(events[k + 1][2][2] - f) == 2: fret = (f + events[k + 1][2][2]) // 2  # a chromatic step into the next
             if sub == 'Country' and kind == PICK and ln <= 3 and rnd.random() < .3: palm = 3; vel *= .7  # chicken picking
-            P.note(at, ln, s, fret, vel, kind=kind, palm=palm, bend=bend, fast=fast)
-        if shape_ != 'riff' and rnd.random() < .3 and pn * BAR > 24:  # a muted hit as a breath
-            P.note((pb + pn) * BAR - 3, 2, strings[0], pos, .3, kind=CHK)
+            P.note(at, ln, s, fret, vel, kind=kind, palm=palm, bend=bend, fast=fast, vib=vib)
     if sub == 'Blues' or sub == 'Hard rock':  # a strong ending: the root, held
-        last = max(P.ev, key=lambda e: e[0]); ch = Chord(segs[0][2], scale, ext); cands = [n for n in notes if n[0] % 12 == ch.root]
-        if cands and last[0] < P.end - 12: n = min(cands, key=lambda x: abs(x[0] - last[2] - OPEN[last[3].bit_length() - 1])); P.note(P.end - 12, 14, n[1], n[2], .85)
+        lastE = max(P.ev, key=lambda e: e[0]); ch = Chord(segs[0][2], scale, ext); cands = [n for n in notes if n[0] % 12 == ch.root]
+        if cands and lastE[0] < P.end - 12: n = min(cands, key=lambda x: abs(x[0] - lastE[2] - OPEN[lastE[3].bit_length() - 1])); P.note(P.end - 12, 14, n[1], n[2], .8, vib=True)
 
 # ---------------------------------------------------------------- arp: the picking hand
 def picking(P, sub, segs, bars, scale, ext, rnd):
@@ -338,11 +373,13 @@ def picking(P, sub, segs, bars, scale, ext, rnd):
         for b in range(st, st + ln, BAR):
             bl = min(BAR, st + ln - b)
             if sub == 'Country' or (sub in ('Blues', 'Pop') and pattern == 0):  # Travis: the thumb alternates on the beats, the fingers in between, a pinch on 1
+                rest1 = b == st and rnd.random() < .5  # the chord just landed: the first beat is left to it ringing (round 4)
                 for t in range(0, bl, 12):
                     bs, bf = (bass, v[bass]) if t in (0, 24) else (alt, altf); P.note(b + t, 8 if sub == 'Country' and rnd.random() < .35 else R(b + t, 24), bs, bf, dv(rnd, TH - .06, TH + .06), palm=1 if sub == 'Country' else 0, push=-2)  # the thumb rings to its next use, now and then stopped by the thumb resting
                     if t == 0: P.note(b, R(b, 24), treble[2], v[treble[2]], dv(rnd, A, A + .1), push=3)  # the pinch: the finger a moment after the thumb
+                    if rest1 and t == 0: continue
                     fing = treble[(t // 12 + 1) % 3]; P.note(b + t + 6, R(b + t + 6, 24), fing, v[fing], dv(rnd, I - .08, I + .04), push=2)  # rings until the string is used again
-                    if t in (12, 36) and rnd.random() < .5: P.note(b + t + 9, R(b + t + 9, 12), treble[0], v[treble[0]], dv(rnd, M - .1, M), push=3)
+                    if t in (12, 36) and rnd.random() < .3: P.note(b + t + 9, R(b + t + 9, 12), treble[0], v[treble[0]], dv(rnd, M - .1, M), push=3)
             elif sub == 'Heavy metal' or sub == 'Punk':  # alternate picking across the power chord, palm muted
                 run = [ps[0], ps[1], ps[2] if len(ps) > 2 else ps[1], ps[1]] if pattern != 2 else ps + ps[::-1][1:-1]
                 step = 3 if P.bpm < 140 else 6
@@ -350,18 +387,37 @@ def picking(P, sub, segs, bars, scale, ext, rnd):
             elif sub == 'Jazz' or sub == 'Ambient' or sub == 'Soul' and pattern == 2:  # p i m a, slow and even
                 order = [bass] + treble + treble[::-1][1:] if sub != 'Ambient' else [bass] + treble; step = 6 if sub != 'Ambient' else 12
                 for k, t in enumerate(range(0, bl, step)): s_ = order[k % len(order)]; P.note(b + t, R(b + t, 48 if sub == 'Ambient' else 24), s_, v[s_], dv(rnd, (TH if s_ == bass else I) - .1, (TH if s_ == bass else I)), push=-1 if s_ == bass else 1 + 2 * (k % 3))  # p i m a: each string rings until its next use, the thumb ahead, the ring behind
-            elif sub == 'Blues' and pattern == 2 or sub == 'Hard rock':  # a roll: thumb, index, middle on three strings, sixteenths
+            elif sub == 'Blues' and pattern == 2 or sub == 'Hard rock':  # a roll: thumb, index, middle on three strings, sixteenths, every other bar; between them the chord rings
                 order = [bass, treble[0], treble[1], treble[2], treble[1], treble[0]] if sub == 'Blues' else [bass, treble[1], treble[0], treble[2]]
+                if (b // BAR) % 2 == 1: P.strum(b, R(b, 48), P.vo(v), ps, dv(rnd, .7, .8), stag=2); P.note(b + 30, R(b + 30, 18), treble[-1], v[treble[-1]], dv(rnd, .55, .65), push=2); continue
                 for k, t in enumerate(range(0, bl, 3)): s_ = order[k % len(order)]; P.note(b + t, R(b + t, 12), s_, v[s_], dv(rnd, .7, .82) if k % 4 == 0 else dv(rnd, .56, .68), palm=1 if sub == 'Hard rock' else 0, push=-1 if s_ == bass else 1 + (k % 3))  # a roll rings
             else:  # the top strings broken in sixteenths, muted, the bass on the beat (house, soul, pop)
                 for k, t in enumerate(range(0, bl, 3)):
                     if k % 4 == 0 and rnd.random() < .8: P.note(b + t, R(b + t, 12), bass, v[bass], dv(rnd, .7, .8), palm=2, push=-1)
-                    elif k % 4 in (1, 2, 3) and rnd.random() < .7: s_ = treble[(k // 4 + k) % 3]; P.note(b + t, R(b + t, 3 if rnd.random() < .7 else 9), s_, v[s_], dv(rnd, .58, .7) if accent(k) else uv(rnd, .5, .62), palm=2 if sub == 'House' else 0)
+                    elif k % 4 in (1, 2, 3) and rnd.random() < (.5 if k < 12 else .3): s_ = treble[(k // 4 + k) % 3]; P.note(b + t, R(b + t, 3 if rnd.random() < .7 else 9), s_, v[s_], dv(rnd, .58, .7) if accent(k) else uv(rnd, .5, .62), palm=2 if sub == 'House' else 0)
 
 def make(role, sub, segs, bars, scale, ext, bpm, seed):
     rnd = random.Random(seed); P = Perf(sub, bars, bpm, rnd)
     {'Bass': bassline, 'Chords': strums, 'Lead': melody, 'Arp': picking}[role](P, sub, segs, bars, scale, ext, rnd)
     if not P.ev: return None
+    cap = {'Lead': 8 if sub in ('Heavy metal', 'Hard rock', 'Punk') else 6, 'Arp': 8}.get(role)  # density caps (round 4): notes from the middle of the bar go first, never a downbeat or a landing
+    if cap:
+        for b in range(bars):
+            inbar = lambda: [e for e in P.ev if b * BAR <= e[0] < (b + 1) * BAR and e[5] != SLIDE]
+            while len(inbar()) > cap:
+                cands = [e for e in inbar() if e[0] % 48 not in (0,) and not (e[0] + e[1] >= (b + 1) * BAR - 1 and e[1] >= 12)]
+                cands.sort(key=lambda e: abs(e[0] % 48 - 24)); 
+                if not cands: break
+                P.ev.remove(cands[0])
+        if role == 'Lead':
+            for b in range(0, bars - 1, 2):  # a beat of rest in every two bars
+                busy = [0] * (2 * BAR)
+                for e in P.ev:
+                    for t in range(max(0, int(e[0]) - b * BAR), min(2 * BAR, int(e[0] + e[1]) - b * BAR)): busy[t] = 1
+                if max(sum(busy[t:t + 12]) == 0 for t in range(0, 2 * BAR - 11)): continue
+                for e in sorted([e for e in P.ev if (b + 1) * BAR + 36 <= e[0] < (b + 2) * BAR], key=lambda e: -e[0]): P.ev.remove(e)
+                for e in P.ev:
+                    if e[0] < (b + 1) * BAR + 36 <= e[0] + e[1]: e[1] = (b + 1) * BAR + 36 - e[0]
     # one note at a time on a string: a note ends where the next on that string begins
     return P.encode()
 

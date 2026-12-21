@@ -25,7 +25,8 @@ inline bool chopLine(int role) { return role == 0 || role == 2; } // bass and le
 struct ChopNote { float at, len; int8_t deg, alt; float vel; uint8_t str = 0, how = 0; int8_t push = 0; uint8_t endBy = 0; }; // in ticks while written, in beats once a pass is built
 // A guitar performance's note (1.12, dev/GUITAR.md): `str` 1 to 6 is the string (low E first) and `deg` the fret, `alt` the capo shift
 // for the key, `how` = kind | palm << 3 | stagger << 5, `push` ms off the beat as written. Kinds: 0 picked, 1 strum down, 2 strum up,
-// 3 a muted hit, 4 hammer-on or pull-off, 5 slide, 6 harmonic, 7 bend (palm bits: quarter, half, full, bend and release; stagger bit 0: fast).
+// 3 a muted hit, 4 hammer-on or pull-off, 5 slide, 6 harmonic, 7 bend (palm bits: quarter, half, full, bend and release; stagger bit 0: fast,
+// bit 1: held plain, no vibrato). On a picked note stagger bit 0 asks for vibrato (1.12 round 4: the player decides, the engine shakes nothing on its own).
 // `endBy` (1.12 round 3) says what ended the note once the pass is built: 0 as written, 1 the next pluck on the string (the finger
 // landing damps it first), 2 the hand lifting for the next chord, 3 a late lift that rings into the next note, 4 a brushed string, 5 an
 // open string left to ring.

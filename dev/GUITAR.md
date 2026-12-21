@@ -206,6 +206,52 @@ signatures, the pluck's phases, measured chord spreads, the fretting hand), appr
 - Demo `TapparSAW 1.12 - Guitars round 3, picking old and new.mp3`: Travis on the steel-string and p-i-m-a on the nylon
   before and after, the Travis at Human 0, 50 and 100, country and soul picking under their chords.
 
+## Round 4 as built (2026-12-21): play less, say more
+
+The owner on the round-3 reel (16:00 UTC): simple strums and some picking pass; everything with many strings and every
+solo-like part still sounds like a synth reading MIDI, the solos slide and shake all the time, the busy patterns need
+pauses and the guitar's decay. His fourth brief, `tapparsaw-1.12/Guitar performances prompt 4.md` (written as a session
+player who produces), approved 16:04 UTC. Measured before and after with `/tmp/meas4.cpp` over the 170 lead and 69
+sixteenth-style rhythm performances:
+
+| | before | after |
+|---|---|---|
+| lead notes a bar | 6.1 | 4.4 |
+| lead sounding share (held notes count) | 84 % | 65 % |
+| lead vibrato per 8 bars | every held note (9.1) | 1.9, where the performance asks |
+| lead bends per 8 bars | 3.4 | 1.1 (in the five styles that bend, about two) |
+| lead slides per 8 bars | 0.4 | 0.3 |
+| longest run without a rest | 1.6 bars | 1.1 bars |
+| rhythm strings a hit (soul, house, pop, hard rock) | 3.1 | 2.65 |
+| empty sixteenths | 47 % | 52 % |
+| identical bars | 44 % | 19 % |
+
+- **Solos** (`perf_112.py`, `melody`): phrases of two bars (four in long leads, one or two for riffs), the last bar of a
+  phrase a landing note held into a rest in which it decays; a breath before every phrase after the first; a call and a
+  response with the same rhythm and another landing; the motif kept with one note left out; sixteenths only in the one run
+  at the climax phrase (the one before the last), whose middle note is the solo's peak and hardest pick; the last phrase
+  lands low on the root. A density cap in `make`: leads under six notes a bar (riffs eight, hammer-ons counted, slides
+  not), notes from the middle of the bar removed first, never a downbeat or a landing; a beat of rest in every two bars; a
+  riff stops before the bar turns half the time.
+- **Flair is a decision.** Vibrato is written into the performance (a picked note's stagger bit 0; a bend's bit 1 means
+  held plain) on the landing of a phrase and one held note in three, within a budget per eight bars by style (rock and
+  blues 3, country, soul, pop and house 2, jazz, ambient and riffs 1); the engine (`Synth.h`, `chopPerform`) shakes only
+  where asked, slower and wider on a long note, never twice the same. Bends within a budget (rock, blues and country 3 per
+  eight bars, soul 2, pop 1, none elsewhere), at most two in a phrase, the whole-tone bend only on a held note; one slide
+  in a lead of four bars or more, into a held note.
+- **Busy patterns** (`strums`): a two-bar pattern for the section with a change in the last bar of four; every other bar
+  leaves its last beat (or the and of four) to the ringing chord (`hole`); soul and pop play the full chord on 1 and 3 only,
+  ringing through the ghosts, the rest on two or three strings, ghosts on fewer sixteenths; the hard rock and punk eighths
+  and the gallop's quick pair keep to the two low strings with the open accents ringing; the country train beat's ands on
+  two strings; blues and house ghosts rarer. `picking`: a roll every other bar with the chord ringing between, the first
+  beat after a chord change left to the chord half the time, fewer extra finger notes, sixteenth picking thinner; the Arp
+  cap is eight notes a bar.
+- **Four parts as a band** (`tools/perfdemo_112.cpp`): the "all four" sections are eight bars in which the parts give way
+  (the picking plays the first four, the lead the last four) and the levels follow density (lead -16, strums -18, picking
+  -21, bass -21 dB; each part measured over the bars it plays).
+- Demo `TapparSAW 1.12 - Guitars round 4, solos and busy patterns old and new.mp3`: a blues and a rock solo of eight bars,
+  a soul sixteenth pattern and a metal gallop, each before and after, with the counts in the timings file.
+
 Still to build: the amp and the cabinet as a stage of their own, the eight sounds under brand-free names, open tunings and
 drop D, double tracking.
 

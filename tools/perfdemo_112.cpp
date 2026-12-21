@@ -12,7 +12,7 @@
 using namespace engine;
 static int preset(const char* n) { for (int i = 0; i < kNumPresets; ++i) if (!std::strcmp(kPresets[i].name, n)) return i; std::printf("no preset %s\n", n); return 0; }
 static int chop(const std::string& n) { for (int i = 0; i < kNumChops; ++i) if (n == kChops[i].name) return i; std::printf("no phrase %s\n", n.c_str()); return 0; }
-struct Part { const char* role; const char* sound; float db; };
+struct Part { const char* role; const char* sound; float db; int from = 0, to = 99; }; // from/to: the bars (of the section) the part plays (round 4: parts give way)
 struct Song { const char* file; const char* set; int key; std::vector<Part> parts; };
 static void wav(const std::string& f, const std::vector<float>& L, const std::vector<float>& R) {
     FILE* o = std::fopen(f.c_str(), "wb"); const uint32_t n = (uint32_t)L.size(), bytes = n * 4, sr = 48000, br = sr * 4; const uint16_t pcm = 1, ch = 2, al = 4, bits = 16;
@@ -23,22 +23,22 @@ static void wav(const std::string& f, const std::vector<float>& L, const std::ve
 }
 int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "/tmp/pd";
-    const std::vector<Song> songs = {
-        {"Rock - Heavy metal", "Granite", 4, {{"Chords", "Metal Rhythm", -17}, {"Arp", "Palm Mute Chug", -19}, {"Lead", "Overdriven Lead", -18}, {"Bass", "Driven Bass Guitar", -15}}},
-        {"Rock - Hard rock", "Renegade", 9, {{"Chords", "Crunch Rhythm", -17}, {"Arp", "Humbucker Clean", -19}, {"Lead", "Overdriven Single Coil", -18}, {"Bass", "Fingered Electric Bass", -20}}},
-        {"Rock - Country", "Steelwork", 7, {{"Chords", "Campfire Strum", -17}, {"Arp", "Steel Fingerpicked", -19}, {"Lead", "Country Twang", -18}, {"Bass", "Pick Electric Bass", -20}}},
-        {"Rock - Punk", "Backroad", 4, {{"Chords", "Punk Downstrokes", -17}, {"Arp", "Palm Muted Clean", -19}, {"Lead", "Garage Fuzz", -18}, {"Bass", "Bright Pick Bass", -20}}},
-        {"Acoustic - Jazz", "Smokehouse", 5, {{"Chords", "Jazz Comping", -17}, {"Arp", "Jazz Box Ballad", -19}, {"Lead", "Jazz Lead", -18}, {"Bass", "Flatwound Bass", -20}}},
-        {"Acoustic - Soul", "Tallow", 2, {{"Chords", "Neo Soul Clean", -17}, {"Arp", "Nylon Guitar", -19}, {"Lead", "Compressed Clean", -18}, {"Bass", "Fingered Electric Bass", -20}}},
-        {"Acoustic - Blues", "Pebble", 9, {{"Chords", "Parlour Blues", -17}, {"Arp", "Parlour Fingerstyle", -19}, {"Lead", "Blues Lead", -18}, {"Bass", "Flatwound Bass", -20}}},
-        {"Acoustic - House", "Creole", 9, {{"Chords", "Funk Single Coil", -17}, {"Arp", "Nylon Guitar", -19}, {"Lead", "Deep House Guitar", -18}, {"Bass", "Octave Bass Guitar", -15}}},
-        {"Electronic - Pop", "Ultraviolet", 0, {{"Chords", "Steel Guitar", -17}, {"Arp", "Twelve String", -19}, {"Lead", "Indie Jangle", -18}, {"Bass", "Pick Electric Bass", -20}}},
-        {"Electronic - Ambient", "Freefall", 2, {{"Chords", "Ambient Clean", -17}, {"Arp", "Steel Fingerpicked", -19}, {"Lead", "Clean Delay Lead", -18}, {"Bass", "Fretless Guitar Bass", -21}}},
+    const std::vector<Song> songs = { // levels follow density (round 4): the sparse lead on top, the strums under it, the picking under the strums, the bass under all
+        {"Rock - Heavy metal", "Granite", 4, {{"Chords", "Metal Rhythm", -18}, {"Arp", "Palm Mute Chug", -21, 0, 4}, {"Lead", "Overdriven Lead", -16, 4, 8}, {"Bass", "Driven Bass Guitar", -21}}},
+        {"Rock - Hard rock", "Renegade", 9, {{"Chords", "Crunch Rhythm", -18}, {"Arp", "Humbucker Clean", -21, 0, 4}, {"Lead", "Overdriven Single Coil", -16, 4, 8}, {"Bass", "Fingered Electric Bass", -21}}},
+        {"Rock - Country", "Steelwork", 7, {{"Chords", "Campfire Strum", -18}, {"Arp", "Steel Fingerpicked", -21, 0, 4}, {"Lead", "Country Twang", -16, 4, 8}, {"Bass", "Pick Electric Bass", -21}}},
+        {"Rock - Punk", "Backroad", 4, {{"Chords", "Punk Downstrokes", -18}, {"Arp", "Palm Muted Clean", -21, 0, 4}, {"Lead", "Garage Fuzz", -16, 4, 8}, {"Bass", "Bright Pick Bass", -21}}},
+        {"Acoustic - Jazz", "Smokehouse", 5, {{"Chords", "Jazz Comping", -18}, {"Arp", "Jazz Box Ballad", -21, 0, 4}, {"Lead", "Jazz Lead", -16, 4, 8}, {"Bass", "Flatwound Bass", -21}}},
+        {"Acoustic - Soul", "Tallow", 2, {{"Chords", "Neo Soul Clean", -18}, {"Arp", "Nylon Guitar", -21, 0, 4}, {"Lead", "Compressed Clean", -16, 4, 8}, {"Bass", "Fingered Electric Bass", -21}}},
+        {"Acoustic - Blues", "Pebble", 9, {{"Chords", "Parlour Blues", -18}, {"Arp", "Parlour Fingerstyle", -21, 0, 4}, {"Lead", "Blues Lead", -16, 4, 8}, {"Bass", "Flatwound Bass", -21}}},
+        {"Acoustic - House", "Creole", 9, {{"Chords", "Funk Single Coil", -18}, {"Arp", "Nylon Guitar", -21, 0, 4}, {"Lead", "Deep House Guitar", -16, 4, 8}, {"Bass", "Octave Bass Guitar", -21}}},
+        {"Electronic - Pop", "Ultraviolet", 0, {{"Chords", "Steel Guitar", -18}, {"Arp", "Twelve String", -21, 0, 4}, {"Lead", "Indie Jangle", -16, 4, 8}, {"Bass", "Pick Electric Bass", -21}}},
+        {"Electronic - Ambient", "Freefall", 2, {{"Chords", "Ambient Clean", -18}, {"Arp", "Steel Fingerpicked", -21, 0, 4}, {"Lead", "Clean Delay Lead", -16, 4, 8}, {"Bass", "Fretless Guitar Bass", -22}}},
     };
     const double sr = 48000; int section = 0;
     auto render = [&](const Song& s, const std::vector<Part>& parts, const std::string& label) {
         const int first = chop(std::string(s.set) + " " + parts[0].role); const ChopInfo& info = kChops[first]; const double bpm = info.bpm;
-        const int passes = std::max(1, 4 / info.bars), bars = info.bars * passes; const long body = std::lround(bars * 4 * 60 / bpm * sr), total = body + (long)(2.5 * sr);
+        const int want = parts.size() > 1 ? 8 : 4, passes = std::max(1, want / info.bars), bars = info.bars * passes; const long body = std::lround(bars * 4 * 60 / bpm * sr), total = body + (long)(2.5 * sr); // all four: eight bars, a band that gives way
         std::vector<float> mixL(total), mixR(total);
         for (const Part& p : parts) {
             auto ins = std::make_unique<Instrument>(); ins->synth.setSampleRate(sr); ins->loadPreset(preset(p.sound)); ins->synth.setTempo(bpm); ins->synth.set(SeqOn, 0);
@@ -49,7 +49,8 @@ int main(int argc, char** argv) {
             std::vector<float> L(total), R(total);
             auto run = [&](long from, long to) { for (long i = from; i < to; i += 512) { const int n = (int)std::min<long>(512, to - i); ins->synth.setTransport(true, i / sr * bpm / 60); ins->synth.render(&L[i], &R[i], n); } };
             run(0, body); ins->synth.noteOff(k); run(body, total);
-            double e = 0; float pk = 0; for (long i = 0; i < body; ++i) { e += .5 * (L[i] * L[i] + R[i] * R[i]); pk = std::max(pk, std::max(std::fabs(L[i]), std::fabs(R[i]))); } const double rms = 10 * std::log10(e / body + 1e-20), g = std::pow(10, ((parts.size() == 1 ? -16.f : p.db) - rms) / 20);
+            if (parts.size() > 1) { const long a = std::lround(p.from * 4 * 60 / bpm * sr), z = std::min(total, (long)std::lround(p.to * 4 * 60 / bpm * sr) + (long)(1.5 * sr)); const long fade = (long)(.02 * sr); for (long i = 0; i < total; ++i) { float g = i < a ? 0.f : i < a + fade ? (float)(i - a) / fade : i > z ? 0.f : i > z - fade ? (float)(z - i) / fade : 1.f; L[i] *= g; R[i] *= g; } } // the part's bars in the band
+            double e = 0; float pk = 0; long on = 0; for (long i = 0; i < body; ++i) { if (L[i] == 0 && R[i] == 0) continue; ++on; e += .5 * (L[i] * L[i] + R[i] * R[i]); pk = std::max(pk, std::max(std::fabs(L[i]), std::fabs(R[i]))); } const double rms = 10 * std::log10(e / std::max(1L, on) + 1e-20), g = std::pow(10, ((parts.size() == 1 ? -16.f : p.db) - rms) / 20);
             std::printf("  %-22s %-6s %-18s %-22s %.1f dB RMS, peak %.2f -> %+.1f dB\n", label.c_str(), p.role, kChops[c.chop].name, p.sound, rms, pk, 20 * std::log10(g));
             for (long i = 0; i < total; ++i) { mixL[i] += (float)(L[i] * g); mixR[i] += (float)(R[i] * g); }
         }

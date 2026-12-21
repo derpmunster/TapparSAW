@@ -486,7 +486,7 @@ private:
         chopTie[v - kVoices] = {key, chop.keyNote, key >= 0 ? voices[key].age : 0, 100.f * note, g, x.vel};
         ChopBend& b = chopBend[v - kVoices]; b = ChopBend{}; const float seconds = (float)(x.len * 60 / bpm);
         if (kind == kPlayBend) { b.on = true; b.age = counter; b.at = clock; b.to = bits == 1 ? 100 : bits == 0 ? 50 : 200; b.rise = stagger & 1 ? .1f : .4f; b.release = bits == 3; b.hold = std::max(b.rise, seconds * .6f); } // a quarter, a half, a whole tone, up and back
-        if (info.role == 2 && !chopStrummed(x) && seconds >= .4f) { b.on = true; b.age = counter; b.at = clock; b.vibHz = 4.5f + .75f * (1 + dice); b.vibDepth = 12 + 6 * (1 + dice2); b.vibAfter = (kind == kPlayBend ? b.rise : 0) + .2f + .1f * (1 + dice); } // a held note gets vibrato once it has settled
+        if (info.role == 2 && !chopStrummed(x) && seconds >= .4f && (kind == kPlayBend ? !(stagger & 2) : (stagger & 1))) { b.on = true; b.age = counter; b.at = clock; b.vibHz = 4 + 1.2f * (1 + dice); b.vibDepth = (seconds >= 1 ? 16 : 10) + 7 * (1 + dice2); b.vibAfter = (kind == kPlayBend ? b.rise : 0) + .2f + .15f * (1 + dice); } // vibrato is the player's decision (round 4): only where the performance asks, once the note has settled, slower and wider on a long note, never twice the same
         if (norm[MMode] < .75f) bank.trigger();
         if (chop.sounds < kChopVoices) { chop.sound[chop.sounds] = v; chop.ends[chop.sounds++] = end; }
     }

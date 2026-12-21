@@ -493,6 +493,12 @@ int main(int argc, char** argv) {
       check(brighter, "harder notes are brighter"); check(longer, "struck low keys ring longer than high ones"); check(damped, "letting go damps the note");
       check(swells, "held instruments fade with expression, darker as they go, to silence at 0");
       { const Buf a = play(MTine, 60, .7f, 14400, 0), b = play(MTine, 60, .7f, 14400, 0, 0); check(fabs(db(rms(a, 0, 14400)) - db(rms(b, 0, 14400))) < .1, "struck instruments keep the strength they were struck with when expression moves"); }
+      { // the pianos: with the pedal down other strings ring along, and the top keys have no dampers
+        auto pedal = [&](bool down) { Rig r; r.plain(); r.set(InsModel, (float)MGrand); r.set(ARel, 4000); for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[MGrand].def[k]); r.s.setPedal(down); r.run(480);
+            VoiceInput v = Rig::note(60, .6f); v.velocity = .7f; r.s.noteOn(v); r.run(96000); return rms(r.L, 48000, 48000); };
+        const double up = pedal(false), down = pedal(true); const Buf top = play(MGrand, 96, .7f, 9600, 24000), held = play(MGrand, 96, .7f, 33600, 0);
+        printf("      grand C4 1-2 s: %.1f dB pedal up, %.1f dB down; C7 let go after 0.4 s: %.1f dB against held\n", db(up), db(down), db(rms(top, 9600 + 19200, 4800) / rms(held, 9600 + 19200, 4800)));
+        check(down > up * 1.12 && rms(top, 9600 + 19200, 4800) > rms(held, 9600 + 19200, 4800) * .4, "a piano rings along with the pedal down, and its top keys have no dampers (only the 4 s amp release)"); }
     }
     printf("%d failed\n", bad); return bad;
 }

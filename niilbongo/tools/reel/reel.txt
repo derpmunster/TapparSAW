@@ -3,7 +3,7 @@
 # flags: 1 a crash first, 2 no Flair fill, 4 one more beat to land on, 8 FX states one a bar, 16 AGGRO 0 to 100, 32 soft to hard, 64 Ghost notes knob 0 to 100 %
 # Lines starting "> " head the timings ({V} the version, {LEN} the reel's length). Eetu's rules (1.0.10): no Orchestral; FX states and AGGRO apart, the last both.
 > NiilBongo {V} groove reel ({LEN}). Every groove is a factory groove as the library plays it (its own feel), rendered with NiilBongo {V}. Drum kits: 4 bars with a Flair fill at the end, starting with a crash.
-> New in 1.0.11: Jazz Brushes is remade with real brush sweeps, taps and slaps; Breakbeat Funky Drummer, Rock Anthem, GM Funk and Metal Groove play the new toms; every percussion groove is remade as two-handed playing with ghost strokes and a four-bar swell. Latin Tumbao shows the new TOUCH page's Ghost notes knob. GM Funk Ghost notes: how hard you play changes the sound. Three grooves pair a drum kit with a percussion kit playing along, as the percussion kits are meant to be used.
+> New in 1.0.12: every drum kit has nine toms, each kit's toms have a voice of their own, and fills move around them as real drummers play, from a rack tom down to a floor tom. The Flair fill at the end of each drum groove plays the new fills; DnB Liquid, Jungle Amen, Electro Planet and Breakbeat Funky Drummer play the new break kit toms; Rock Main Fill plays a groove's own fill. Also in the reel: GM Funk Ghost notes shows how hard you play changes the sound, Latin Tumbao the TOUCH page's Ghost notes knob, and three grooves pair a drum kit with a percussion kit playing along, as the percussion kits are meant to be used.
 > The last four show the FX states and AGGRO, one bar per step: the FX states go Dry, Room, Mix, Big; AGGRO rises from 0 (mellow) to 100 (max AGGRO).
 0:15:2:4:1 | House Paradise Loft | (House; Mix; 118 BPM)
 1:31:2:4:1 | Techno Warehouse Loop | (Techno; Mix; 134 BPM)
@@ -19,6 +19,7 @@
 20:322:2:4:1 | GM Funk | (GM Acoustic; Mix; 98 BPM)
 21:337:1:4:2 | Jazz Brushes | (Jazz kit, brushes; Room; 120 BPM; no fill)
 22:354:2:4:1 | Metal Groove | (Metal; Mix; 110 BPM)
+11:5509:2:4:3 | Rock Main Fill | (Pop Rock; Mix; 100 BPM; its own fill): the groove's fill in bar 4 runs from the high rack tom down to a floor tom, louder to the end
 20:322:2:4:34 | GM Funk Ghost notes | (GM Acoustic; Mix; 98 BPM; no fill): soft to hard, the groove builds from a quarter of its velocity to full over 4 bars, so the drums get brighter and snappier as well as louder
 12:192:1:4:66 | Latin Tumbao Ghost notes knob | (Latin; Room; 100 BPM; no fill): the TOUCH page's Ghost notes knob turns from 0 to 100 % over 4 bars, so the soft strokes between the congas' main notes fill in
 0:0:2:4:1:12:199:1 | House Main + Latin Bongo Martillo | (House kit with the Latin kit; Mix and Room; 124 BPM)

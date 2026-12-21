@@ -462,7 +462,7 @@ private:
         { const int first = (int)d.kit.pad[0].fx.note; bool row = true; for (int i = 0; i < kPads; ++i) row &= (int)d.kit.pad[i].fx.note == std::min(127, first + i);
           MenuItem notes{0, L"Pad notes"}; notes.sub = {{3, L"From C5, where FL Studio's piano roll starts (MIDI 60)", row && first == kFirstNote}, {4, L"General MIDI drums: kick on C1 (MIDI 36)", row && first == 36}}; m.push_back(notes); }
         m.push_back({5, L"Export every pad as a WAV file"}); m.push_back(MenuItem::line());
-        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.11"}; about.grayed = true; m.push_back(about);
+        m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.12"}; about.grayed = true; m.push_back(about);
         const Box& b = btn[BMenu]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 20000) { host.appPick(r); dirty(); }
         else if (r >= 100) { gScale = r / 100.f; platform::remember("Scale", r); win->resize(width(), height()); host.resized(width(), height()); dirty(); }
@@ -476,9 +476,12 @@ private:
         const Box& b = btn[BSendAll]; const int r = win->popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale())); if (!r) return;
         for (int i = 0; i < kPads; ++i) { PadFx& f = d.kit.pad[i].fx;
             if (r == 3) f.output = 0; else if (r == 1) { if (i / kPadsPerBank == bank) f.output = (float)std::min(outs, i % kPadsPerBank + 1); }
-            else if (i < 16) { static const int group[16] = {1, 4, 2, 3, 2, 5, 6, 5, 6, 5, 6, 5, 5, 7, 5, 7}; f.output = (float)std::min(outs, group[i]); } else f.output = (float)std::min(outs, 8); }
+            else if (i < 16) { static const int group[16] = {1, 4, 2, 3, 2, 5, 6, 5, 6, 5, 6, 5, 5, 7, 5, 7}; f.output = (float)std::min(outs, group[i]); } else f.output = (float)std::min(outs, tomPad(d.kit.pad[i].name) ? 5 : 8); } /* 1.0.12: the floor toms on bank C join the toms */
         changed();
     }
+    static bool tomPad(const std::string& n) { // 1.0.12: a pad named with the word Tom (Low Tom 3, Floor Tom, Concert Tom 2), not Tombak
+        for (size_t p = n.find("Tom"); p != std::string::npos; p = n.find("Tom", p + 1)) { const char a = p ? n[p - 1] : ' ', b = p + 3 < n.size() ? n[p + 3] : ' '; if (a == ' ' && (b == ' ' || (b >= '0' && b <= '9'))) return true; }
+        return false; }
     void padMenu(int x, int y) {
         const bool some = !pad().empty();
         std::vector<MenuItem> m = {{1, L"Rename"}, {2, L"Copy pad"}, {3, L"Paste pad"}, {4, L"Clear pad"}}; m[0].grayed = m[1].grayed = m[3].grayed = !some; m[2].grayed = !haveClip;

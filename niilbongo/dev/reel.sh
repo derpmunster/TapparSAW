@@ -1,5 +1,5 @@
 #!/bin/bash
-# NiilBongo's groove reel for the website (1.0.11), made by the release build next to the zips:
+# NiilBongo's groove reel for the website (1.0.11, list updated each version), made by the release build next to the zips:
 #   bash niilbongo/dev/reel.sh <folder>   ->  NiilBongo-<version>-Groove-reel.mp3 and NiilBongo-<version>-Groove-reel-timings.txt
 # The grooves and what the timings say are in niilbongo/tools/reel/reel.txt. Needs g++, python3 with numpy, and ffmpeg.
 set -euo pipefail

@@ -1,4 +1,5 @@
 // Measures the engine offline. Exit code = number of failed checks.
+#include "Chops19Names.h"
 #include <chrono>
 #include <complex>
 #include <fstream>
@@ -233,8 +234,9 @@ int main(int argc, char** argv) {
     { // Axechops (1.9): the phrase library, Flair, and the phrases played from held keys in time
       int count[kChopGenres] = {}; bool fits = true; std::set<std::string> names; ChopNote buf[kChopMost];
       for (int i = 0; i < kNumChops; ++i) { ++count[kChops[i].genre]; names.insert(kChops[i].name); const int n = decodeChop(i, buf, kChopMost); fits &= n > 0 && kChops[i].sub < kChopSubCount[kChops[i].genre] && kChops[i].role < kChopRoles; for (int k = 0; k < n; ++k) fits &= buf[k].at >= 0 && buf[k].len > 0 && buf[k].at + buf[k].len <= kChops[i].bars * 48 + 2.01f; } // a tick or two over the end slides into the next pass
-      printf("      %d phrases: Trance %d, House %d, Hip-Hop %d, Jazzy %d\n", kNumChops, count[0], count[1], count[2], count[3]);
-      check(kNumChops == 900 && count[0] == 200 && count[1] == 300 && count[2] == 300 && count[3] == 100 && (int)names.size() == kNumChops && fits, "900 phrases with names of their own, each inside its bars");
+      printf("      %d phrases: Trance %d, House %d, Hip-Hop %d, Jazzy %d, Rock %d, Acoustic %d, Electronic %d\n", kNumChops, count[0], count[1], count[2], count[3], count[4], count[5], count[6]);
+      check(kNumChops == 1800 && count[0] == 200 && count[1] == 300 && count[2] == 300 && count[3] == 100 && count[4] == 300 && count[5] == 300 && count[6] == 300 && (int)names.size() == kNumChops && fits, "1,800 phrases with names of their own, each inside its bars");
+      { bool same = true; for (int i = 0; i < 900 && same; ++i) same = std::string(kChops[i].name) == kChops19[i]; check(same, "the 900 phrases of 1.9 keep their places (projects point at them by number)"); } // 1.12 appended its genres
       bool same = true, differ = 0, firstKept = true, written = true; int changed = 0;
       auto alike = [](const ChopNote* p, const ChopNote* q, int n) { for (int k = 0; k < n; ++k) if (p[k].at != q[k].at || p[k].len != q[k].len || p[k].deg != q[k].deg || p[k].alt != q[k].alt || p[k].vel != q[k].vel) return false; return true; }; // field by field: memcmp also compared the padding
       for (int i = 0; i < kNumChops; ++i) { ChopSettings a; a.chop = i; ChopNote x[kChopMost], y[kChopMost], z[kChopMost]; const int plain = buildChopPass(a, 3, x, kChopMost), raw = decodeChop(i, z, kChopMost);
@@ -518,11 +520,18 @@ int main(int argc, char** argv) {
         const Buf hammer = gt(MNylon, 0, .3f, 2, {48, 52}, 24000, 24000), plucked = gt(MNylon, 0, .3f, 0, {48, 52}, 24000, 24000);
         const double hv = rms(hammer, 24000, 2400) / rms(hammer, 21600, 2400), pv = rms(plucked, 24000, 2400) / rms(plucked, 21600, 2400); // the step against the note just before it
         const double e4 = 440 * exp2((52 - 69) / 12.), c3 = 440 * exp2((48 - 69) / 12.), moved = level(hammer, e4, 48000, 28800, 9600) / std::max(level(hammer, c3, 48000, 28800, 9600), 1e-9);
+        // a phrase's chord strums too (1.12): the first power chord of a Rock phrase, tight and with Strum up
+        auto phrase = [](float strum) { Rig r; r.plain(); r.set(InsModel, (float)MSteel); r.set(ARel, 4000); for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[MSteel].def[k]); r.s.set(Ins6, strum);
+            ChopSettings c; c.on = 1; for (int i = 0; i < kNumChops; ++i) if (!std::strcmp(kChops[i].name, "Granite Chords")) c.chop = i; r.s.setChops(c); r.s.setTempo(120); VoiceInput v = Rig::note(52, .6f); v.velocity = .7f; r.s.noteOn(v); r.run(19200); return r.L; };
+        const Buf ptight = phrase(0), pspread = phrase(.8f);
         const Guitar::Kind& K = Guitar::kind(MSteel);
         const bool strings = Guitar::stringFor(K, 64) == 5 && Guitar::stringFor(K, 60) == 4 && Guitar::stringFor(K, 40) == 0 && Guitar::stringFor(K, 40, 1) == 1 && Guitar::stringFor(K, 64, 0, 2) == 3 && Guitar::stringFor(K, 30) == 0;
+        const double b3 = 440 * exp2((59 - 69) / 12.), fifthTight = level(ptight, b3, 48000, 0, 1920), fifthSpread = level(pspread, b3, 48000, 0, 1920); // the power chord's fifth in the first 40 ms: a strum reaches that string later
+        printf("      a phrase's power chord, its fifth in the first 40 ms: %.1f dB tight, %.1f dB strummed\n", db(fifthTight), db(fifthSpread));
         printf("      chord in its first 15 ms: %.2f tight, %.2f strummed; E3 at 0.5 s: open %.1f dB, palm %.1f dB, dead %.1f dB (dead peak %.1f dB); the step: hammer-on x%.2f, new pluck x%.2f, E3 over C3 after %.1f dB\n",
                early(tight), early(spread), db(rms(open, 24000, 4800)), db(rms(palm, 24000, 4800)), db(rms(dead, 24000, 4800)), db(rms(dead, 0, 2400)), hv, pv, db(moved));
         check(early(spread) < early(tight) * .6, "a strummed chord's strings arrive one after the other");
+        check(fifthSpread < fifthTight * .1, "a phrase's chord strums too");
         check(rms(palm, 24000, 4800) < rms(open, 24000, 4800) * .25 && rms(dead, 24000, 4800) < rms(palm, 24000, 4800) * .5 && rms(dead, 0, 2400) > rms(open, 0, 2400) * .05, "the palm shortens a note, a dead note is a knock");
         check(hv < pv * .5 && moved > 2, "a legato step hammers on: the string keeps ringing at the new pitch without a new pluck");
         check(strings, "a note goes on the string with the lowest fret, leaving higher strings for a chord's higher notes"); }

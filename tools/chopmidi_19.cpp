@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
         const auto f = chopMidiFile(chopNotes(s, 9), c.bpm, c.name); std::string scale = kChopScaleNames[c.scale]; for (auto& ch : scale) ch = (char)std::tolower((unsigned char)ch);
         std::ofstream o(dir / (std::string(c.name) + " (A " + scale + ").mid"), std::ios::binary); o.write((const char*)f.data(), (std::streamsize)f.size()); ++n;
     }
-    std::ofstream r(root / "Read me.txt"); r << "Axechops: " << n << " phrases from TapparSAW 1.9 as MIDI files, by genre and style.\n"
+    std::ofstream r(root / "Read me.txt"); r << "Axechops: " << n << " phrases from TapparSAW as MIDI files, by genre and style.\n"
         "Each is one pass as written, in A and in the scale named in brackets, at the tempo it was written for (the file says it).\n"
         "Phrases with the same first word belong together: bass, chords, lead and arp over the same chords.\n"
         "Inside TapparSAW they play in any key and scale, at the song's tempo, with Flair. Free to use in your music.\n";

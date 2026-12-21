@@ -101,9 +101,9 @@ public:
     // The guitars' strum (1.12). Notes that arrive within 45 ms are one chord: the hand runs across its strings low to high (a down
     // stroke) or, when chords follow each other quickly, up and down in turn, as a strumming hand does; an up stroke plays a little
     // softer. Strum and the velocity set the pace (a hard strum is quick), and each note goes on the string a guitarist would use.
-    struct StrumState { int64_t at = -(int64_t)1 << 50; int n = 0; bool up = false; } strum; int64_t clock = 0; bool strumPending[kVoices] = {};
+    struct StrumState { int64_t at = -(int64_t)1 << 50; int n = 0; bool up = false; } strum; int64_t clock = 0; bool strumPending[kAll] = {}; // the keys' voices and Axechops' own
     void strumAssign() {
-        int idx[kVoices], c = 0; for (int i = 0; i < kVoices; ++i) if (strumPending[i]) { strumPending[i] = false; if (voices[i].active && !voices[i].parked) idx[c++] = i; }
+        int idx[kAll], c = 0; for (int i = 0; i < kAll; ++i) if (strumPending[i]) { strumPending[i] = false; if (voices[i].active && !voices[i].parked) idx[c++] = i; }
         if (!c) return;
         const int model = (int)std::lround(norm[InsModel] * (kNumInstruments - 1)); if (familyOf(model) != FamGuitar) return;
         const Guitar::Kind& K = Guitar::kind(model); const float sr = (float)patch.sr, oct = 12 * (toReal(O1Oct, norm[O1Oct]) - 2);
@@ -350,6 +350,7 @@ private:
             if (chop.next < chop.count && chopPass[chop.next].at <= pos + 1e-6) { chopPlay(chopPass[chop.next], L * len); ++chop.next; continue; }
             break;
         }
+        strumAssign(); // a guitar's chord in the phrase gets its strings one after the other before the voices play (1.12)
         chopAt.store((float)(chop.beat - chop.loop * len), std::memory_order_relaxed);
     }
     // Each phrase note follows the key it came from while the host changes that key: its bend (FL's slides and per-note pitch,
@@ -385,6 +386,7 @@ private:
             if (v < 0) { uint64_t best = ~0ull; for (int k = kVoices; k < kAll; ++k) { const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } } // the oldest, fading ones first
             for (int j = 0; j < chop.sounds; ++j) if (chop.sound[j] == v) { chop.sound[j] = chop.sound[--chop.sounds]; chop.ends[j] = chop.ends[chop.sounds]; break; }
             voices[v].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock);
+            strumPending[v] = norm[Ins6] > .005f && familyOf((int)std::lround(norm[InsModel] * (kNumInstruments - 1))) == FamGuitar; // a guitar's chord in a phrase is strummed too (1.12)
         }
         target[v] = in; from[v] = in; arpCents[v] = 0; arpGain[v] = arpVel[v] = 1; voices[v].age = counter; own(v); lastPitch = in.pitchCents; haveLast = true;
         chopTie[v - kVoices] = {key, chop.keyNote, key >= 0 ? voices[key].age : 0, 100.f * note, g, x.vel};

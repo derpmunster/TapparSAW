@@ -1,0 +1,55 @@
+// The guitar performances measured (1.13): every phrase written as a performance, played through buildChopPass the way the engine
+// plays it, counted per style and role. The numbers feed dev/LEDGER-113.md; the targets there come from measured playing.
+//   g++ -std=c++17 -O2 -w -I. tools/perfmeas_113.cpp -o /tmp/perfmeas && /tmp/perfmeas [phrases.csv]
+// Prints one row per style and role (means over its phrases) and, with a file name, one CSV row per phrase.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+#include "engine/Chops.h"
+using namespace engine;
+struct M { double notesBar = 0, sounding = 0, strHit = 0, full = 0, chk = 0, palm = 0, stagger = 0, velSpread = 0, empty = 0, same = 0, vib = 0, bend = 0, slide = 0, hammer = 0, harm = 0, endSpread = 0, push = 0, phrases = 0, restBetween = 0, climax = 0; int n = 0;
+    M& operator+=(const M& o) { notesBar += o.notesBar; sounding += o.sounding; strHit += o.strHit; full += o.full; chk += o.chk; palm += o.palm; stagger += o.stagger; velSpread += o.velSpread; empty += o.empty; same += o.same; vib += o.vib; bend += o.bend; slide += o.slide; hammer += o.hammer; harm += o.harm; endSpread += o.endSpread; push += o.push; phrases += o.phrases; restBetween += o.restBetween; climax += o.climax; ++n; return *this; } };
+static const float kStag[4] = {26.7f, 7.f, 20.f, 59.5f}; // the stagger classes in ms at Strum .35 (class 0 is the knob's sweep, 3 is the slow one scaled by .5 + Strum)
+static M measure(int idx) {
+    const ChopInfo& c = kChops[idx]; static ChopNote raw[kChopMost], out[kChopMost]; M m; const int nr = decodePlay(idx, raw, kChopMost), T = c.bars * 48; if (!nr) return m;
+    const double msPerBeat = 60000. / c.bpm; const double per8 = 8. / c.bars;
+    std::vector<char> snd(T, 0), slot(T / 3, 0); std::vector<std::string> bar(c.bars); std::vector<double> barVel(c.bars, 0);
+    int notes = 0, strumEv = 0, strumStr = 0, chk = 0, palm = 0, playable = 0; double stag = 0, vs = 0, vs2 = 0; int vn = 0, vib = 0, bend = 0, slide = 0, ham = 0, harm = 0; double pushSum = 0; int pushN = 0;
+    for (int k = 0; k < nr; ++k) {
+        const ChopNote& x = raw[k]; const int kind = x.how & 7; const int b = std::min(c.bars - 1, (int)x.at / 48);
+        if (kind == kPlayChk) { ++chk; } else { ++notes; for (int t = (int)x.at; t < std::min(T, (int)(x.at + x.len)); ++t) snd[t] = 1; vs += x.vel; vs2 += x.vel * x.vel; ++vn; barVel[b] += x.vel; }
+        slot[std::min(T / 3 - 1, (int)x.at / 3)] = 1; bar[b] += std::to_string((int)x.at % 48) + ":" + std::to_string(x.str) + ":" + std::to_string(kind) + " ";
+        if (kind == kPlayPick || kind == kPlayDown || kind == kPlayUp) { ++playable; palm += ((x.how >> 3) & 3) > 0; }
+        vib += kind == kPlayPick && ((x.how >> 5) & 1); bend += kind == kPlayBend; slide += kind == kPlaySlide; ham += kind == kPlayHammer; harm += kind == kPlayHarmonic;
+        pushSum += x.push; ++pushN;
+        if (chopStrummed(x)) { bool first = true; int sc = 0; for (int j = 0; j < nr; ++j) if (std::fabs(raw[j].at - x.at) < .01f && chopStrummed(raw[j])) { ++sc; if (j < k) first = false; } if (first) { ++strumEv; strumStr += sc; m.full += sc >= 5 && kind != kPlayChk; stag += kStag[(x.how >> 5) & 3]; } }
+    }
+    int sn = 0; for (char s : snd) sn += s; int empty = 0; for (char s : slot) empty += !s; int same = 0; for (int b = 1; b < c.bars; ++b) same += bar[b] == bar[b - 1];
+    m.notesBar = (double)notes / c.bars; m.sounding = 100. * sn / T; m.strHit = strumEv ? (double)strumStr / strumEv : 0; m.full = m.full / c.bars; m.chk = strumEv ? 100. * chk / (strumEv + 0.) : 0; m.palm = playable ? 100. * palm / playable : 0;
+    m.stagger = strumEv ? stag / strumEv : 0; m.velSpread = vn > 1 ? 100. * std::sqrt(std::max(0., vs2 / vn - vs / vn * vs / vn)) / (vs / vn) : 0; m.empty = 100. * empty / (T / 3); m.same = c.bars > 1 ? 100. * same / (c.bars - 1) : 0;
+    m.vib = vib * per8; m.bend = bend * per8; m.slide = slide * per8; m.hammer = ham * per8; m.harm = harm * per8; m.push = pushN ? pushSum / pushN : 0;
+    // phrases (leads): runs of sound split by rests of a beat or more; the climax: where the loudest bar falls, 0 = first bar, 1 = last
+    int runs = 0, gap = 12; double gaps = 0; int gapN = 0; for (int t = 0; t < T; ++t) { if (snd[t]) { if (gap >= 12) { ++runs; if (t > 0) { gaps += gap / 12.; ++gapN; } } gap = 0; } else ++gap; }
+    m.phrases = runs * per8; m.restBetween = gapN ? gaps / gapN : 0; int loud = 0; for (int b = 1; b < c.bars; ++b) if (barVel[b] > barVel[loud]) loud = b; m.climax = c.bars > 1 ? (double)loud / (c.bars - 1) : 0;
+    // the ends of picked notes once the engine has played them: spread in ms around the written end
+    ChopSettings s; s.on = 1; s.chop = idx; s.seed = 19; const int n = buildChopPass(s, 0, out, kChopMost, true, 9, .5f, true); double es = 0, es2 = 0; int en = 0;
+    for (int i = 0; i < n; ++i) { const ChopNote& x = out[i]; if ((x.how & 7) != kPlayPick) continue; int best = -1; double bd = 1e9; for (int k = 0; k < nr; ++k) if (raw[k].str == x.str && (raw[k].how & 7) == kPlayPick) { const double d = std::fabs(raw[k].at / 12. - x.at); if (d < bd) { bd = d; best = k; } } if (best < 0 || bd > .5) continue;
+        const double off = ((x.at + x.len) - (raw[best].at + raw[best].len) / 12.) * msPerBeat; es += off; es2 += off * off; ++en; }
+    m.endSpread = en > 1 ? std::sqrt(std::max(0., es2 / en - es / en * es / en)) : 0;
+    return m;
+}
+int main(int argc, char** argv) {
+    FILE* csv = argc > 1 ? std::fopen(argv[1], "w") : nullptr; if (csv) std::fprintf(csv, "phrase,genre,style,role,bars,bpm,notes_bar,sounding,strings_hit,full_bar,chk,palm,stagger_ms,vel_spread,empty16,same_bars,vib8,bend8,slide8,hammer8,harm8,end_spread_ms,push_ms,phrases8,rest_beats,climax\n");
+    std::map<std::string, M> rows; std::map<std::string, M> roles;
+    for (int i = 0; i < kNumChops; ++i) { const ChopInfo& c = kChops[i]; if (!c.play) continue; const M m = measure(i); if (!m.notesBar && !m.chk) continue;
+        const std::string style = kChopSubNames[c.genre][c.sub], role = kChopRoleNames[c.role]; rows[style + " / " + role] += m; roles[role] += m;
+        if (csv) std::fprintf(csv, "%s,%s,%s,%s,%d,%d,%.2f,%.1f,%.2f,%.2f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%.2f,%.2f,%.2f\n", c.name, kChopGenreNames[c.genre], style.c_str(), role.c_str(), c.bars, c.bpm, m.notesBar, m.sounding, m.strHit, m.full, m.chk, m.palm, m.stagger, m.velSpread, m.empty, m.same, m.vib, m.bend, m.slide, m.hammer, m.harm, m.endSpread, m.push, m.phrases, m.restBetween, m.climax); }
+    auto print = [](const std::string& k, const M& m) { const double n = m.n; std::printf("%-24s %3d  %5.1f %5.0f%%  %4.2f %4.2f %4.0f%% %4.0f%%  %5.1f  %4.0f%%  %4.0f%% %4.0f%%  %4.1f %4.1f %4.1f %4.1f %4.1f  %5.1f %5.1f  %4.1f %4.1f %4.2f\n", k.c_str(), m.n, m.notesBar / n, m.sounding / n, m.strHit / n, m.full / n, m.chk / n, m.palm / n, m.stagger / n, m.velSpread / n, m.empty / n, m.same / n, m.vib / n, m.bend / n, m.slide / n, m.hammer / n, m.harm / n, m.endSpread / n, m.push / n, m.phrases / n, m.restBetween / n, m.climax / n); };
+    std::printf("%-24s %3s  %5s %5s   %4s %4s %4s  %4s  %5s  %4s   %4s %4s   %4s %4s %4s %4s %4s  %5s %5s  %4s %4s %4s\n", "style / role", "n", "n/bar", "sound", "s/hit", "full", "chk", "palm", "stag", "vel%", "mt16", "same", "vib", "bend", "slid", "ham", "harm", "endSD", "push", "phr8", "rest", "clmx");
+    for (auto& r : rows) print(r.first, r.second); std::printf("\n"); for (auto& r : roles) print("ALL / " + r.first, r.second);
+    if (csv) std::fclose(csv);
+}

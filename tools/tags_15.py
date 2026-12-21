@@ -46,7 +46,8 @@ MORPH_LIKE = {  # built-in Morph instrument -> what it sounds like
     "Choir Aah": "Voice & Choir", "Choir Ooh": "Voice & Choir", "Angel Eeh": "Voice & Choir", "Solo Aah": "Voice & Choir", "Vowel Walk": "Voice & Choir", "Breathy Aah": "Voice & Choir", "Hum": "Voice & Choir", "Bass Ooh": "Voice & Choir", # 1.10
 }
 SUB_STYLE = {"DNB": ["Drum & Bass"], "Trance": ["Trance", "Progressive"]}
-DEFAULT_STYLE = {0: ["House"], 1: ["Synthwave"], 2: ["Trance"], 3: ["Ambient"], 4: ["Progressive"], 5: ["Cinematic"], 6: ["Cinematic"]}
+DEFAULT_STYLE = {0: ["House"], 1: ["Synthwave"], 2: ["Trance"], 3: ["Ambient"], 4: ["Progressive"], 5: ["Cinematic"], 6: ["Cinematic"], 7: ["Pop"]}
+MODEL_LIKE = ["", *["Piano & Keys"] * 6, *["Plucked"] * 4, "Strings", *["Brass"] * 5, *["Strings"] * 4, *["Woodwind"] * 4]  # 1.11: the real instrument in place of Osc 1
 
 # Choices by ear: name -> "Style, Style; Sounds like". Wins over the rules.
 HAND = {
@@ -88,6 +89,10 @@ HAND = {
     "Choir Gate": "Trance, Hardstyle; Voice & Choir", "Ooh Pulse": "Progressive, Synthwave; Voice & Choir", "Vowel Run": "Techno, Progressive; Voice & Choir", "Ah Arp": "Trance, Progressive; Voice & Choir",
 }
 
+import instruments_111  # 1.11: the real instrument presets carry their own tags, chosen when they were written
+for name, t in instruments_111.TAGS.items():
+    st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND.setdefault(name, t)
+
 def presets(path):
     s = open(path, encoding="utf-8").read()
     morphs = re.findall(r'\{"([^"]+)", \d+, "', open("engine/Imprints.cpp", encoding="utf-8").read())
@@ -103,6 +108,7 @@ def tag(x):
     styles = [k for k, w in STYLE_WORDS.items() if re.search(r"\b(" + w + r")", n)]
     like = next((l for l, w in LIKE_WORDS if re.search(r"\b(" + w + r")", n)), None)
     if x["cat"] == 6: like = "Voice & Choir"  # the Voices category (1.10)
+    if not like and p.get("InsModel", 0) >= 1 and p.get("O1Level", .8) > 0: like = MODEL_LIKE[int(p["InsModel"])]
     if not like and x["morph"] and p.get("MAmount", 0) >= .3: like = MORPH_LIKE.get(x["morph"])
     if not like:
         voices = p.get("O1Voices", 7); detune = p.get("O1Detune", .35); level = p.get("O1Level", .8); wave = p.get("O1Wave", 0)

@@ -6,7 +6,7 @@
 
 namespace engine {
 
-enum Kind5 { KBass, KSynth, KLead, KPad, KPluck, KFx, KVoice, kNumKinds }; // in the order of the preset categories
+enum Kind5 { KBass, KSynth, KLead, KPad, KPluck, KFx, KVoice, KKeys, kNumKinds }; // in the order of the preset categories
 
 // ---------- listening ----------
 constexpr int kOctaves9 = 9; // up to 90, 180, 360, 720, 1440, 2880, 5760, 11520 Hz, and above
@@ -17,9 +17,9 @@ struct Heard {
     float side = -60, lowSide = -60; // the stereo difference against the middle, in dB: everywhere, and under 150 Hz
 };
 // Loudness every kind is brought to, and how much of each octave a sound of that kind can have before it is hard to mix.
-inline constexpr float kLoudness[kNumKinds] = {-15.5f, -16.5f, -14.5f, -17.f, -16.5f, -16.5f, -16.5f};
+inline constexpr float kLoudness[kNumKinds] = {-15.5f, -16.5f, -14.5f, -17.f, -16.5f, -16.5f, -16.5f, -16.5f};
 inline constexpr float kCeiling[kNumKinds][kOctaves9] = {
-    {0, -4, -5, -9, -13, -18, -24.5f, -33, -46}, {-22, -12, -3, -3, -4, -7, -11.5f, -17.5f, -26}, {-26, -18, -3, -3, -4, -6.5f, -10.5f, -15.5f, -24}, {-28, -13, -3, -3, -4, -9, -14, -21, -31}, {-26, -17, -2.5f, -3, -4, -7, -11.5f, -17.5f, -26}, {-22, -12, -4, -3, -3, -5, -8, -12, -18}, {-28, -13, -3, -3, -4, -8, -12, -19, -29}}; // FX may be brighter, voices keep a singer's ring near 3 kHz. A bare super saw has -14, -17.5 and -26 in the top three
+    {0, -4, -5, -9, -13, -18, -24.5f, -33, -46}, {-22, -12, -3, -3, -4, -7, -11.5f, -17.5f, -26}, {-26, -18, -3, -3, -4, -6.5f, -10.5f, -15.5f, -24}, {-28, -13, -3, -3, -4, -9, -14, -21, -31}, {-26, -17, -2.5f, -3, -4, -7, -11.5f, -17.5f, -26}, {-22, -12, -4, -3, -3, -5, -8, -12, -18}, {-28, -13, -3, -3, -4, -8, -12, -19, -29}, {-20, -11, -3, -3, -4, -7, -11.5f, -17.5f, -26}}; // FX may be brighter, voices keep a singer's ring near 3 kHz, keys reach a little lower than synths. A bare super saw has -14, -17.5 and -26 in the top three
 
 inline Heard listen(Instrument& ins, int kind) { // plays what is usually played with that kind of sound
     Synth& s = ins.synth; s.setMulticore(false); s.setSampleRate(48000); s.setTempo(124); const bool seq = s.get(SeqOn) > .5f, one = kind == KBass || kind == KLead || kind == KFx;

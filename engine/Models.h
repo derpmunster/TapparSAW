@@ -504,6 +504,7 @@ struct ModelVoice {
         switch (familyOf(m)) { case FamEPiano: ep.strike(m, in, again); break; case FamPiano: pn.strike(m, in, seed, again); break; case FamPluck: pl.strike(m, in, seed); break; case FamGuitar: gt.strike(m, in, seed, again); break; case FamBrass: case FamBowed: case FamWind: held.strike(m, in, seed, again); break; default: break; }
     }
     void stop() { struck = false; }
+    void choke() { if (struck && familyOf(model) == FamGuitar) gt.choke(); } // a strum reaching this string again (1.12)
     // Adds n samples into l and r (the same, the models being mono, except the piano since 1.11.2; the effects and Width spread them). Returns false once it is silent.
     bool render(float* l, float* r, int n, const ModelIn& in, float gain) {
         if (!struck) return false;

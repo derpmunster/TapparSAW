@@ -521,17 +521,18 @@ int main(int argc, char** argv) {
         const double hv = rms(hammer, 24000, 2400) / rms(hammer, 21600, 2400), pv = rms(plucked, 24000, 2400) / rms(plucked, 21600, 2400); // the step against the note just before it
         const double e4 = 440 * exp2((52 - 69) / 12.), c3 = 440 * exp2((48 - 69) / 12.), moved = level(hammer, e4, 48000, 28800, 9600) / std::max(level(hammer, c3, 48000, 28800, 9600), 1e-9);
         // a phrase's chord strums too (1.12): the first power chord of a Rock phrase, tight and with Strum up
-        auto phrase = [](float strum) { Rig r; r.plain(); r.set(InsModel, (float)MSteel); r.set(ARel, 4000); for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[MSteel].def[k]); r.s.set(Ins6, strum);
-            ChopSettings c; c.on = 1; for (int i = 0; i < kNumChops; ++i) if (!std::strcmp(kChops[i].name, "Granite Chords")) c.chop = i; r.s.setChops(c); r.s.setTempo(120); VoiceInput v = Rig::note(52, .6f); v.velocity = .7f; r.s.noteOn(v); r.run(19200); return r.L; };
+        int voiced = -1;
+        auto phrase = [&](float strum) { Rig r; r.plain(); r.set(InsModel, (float)MSteel); r.set(ARel, 4000); for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[MSteel].def[k]); r.s.set(Ins6, strum);
+            ChopSettings c; c.on = 1; for (int i = 0; i < kNumChops; ++i) if (!std::strcmp(kChops[i].name, "Granite Chords")) c.chop = i; r.s.setChops(c); r.s.setTempo(120); VoiceInput v = Rig::note(52, .6f); v.velocity = .7f; r.s.noteOn(v); r.run(4800); if (strum > 0) voiced = r.s.voicedStrings(); r.run(14400); return r.L; };
         const Buf ptight = phrase(0), pspread = phrase(.8f);
         const Guitar::Kind& K = Guitar::kind(MSteel);
         const bool strings = Guitar::stringFor(K, 64) == 5 && Guitar::stringFor(K, 60) == 4 && Guitar::stringFor(K, 40) == 0 && Guitar::stringFor(K, 40, 1) == 1 && Guitar::stringFor(K, 64, 0, 2) == 3 && Guitar::stringFor(K, 30) == 0;
-        const double b3 = 440 * exp2((59 - 69) / 12.), fifthTight = level(ptight, b3, 48000, 0, 1920), fifthSpread = level(pspread, b3, 48000, 0, 1920); // the power chord's fifth in the first 40 ms: a strum reaches that string later
-        printf("      a phrase's power chord, its fifth in the first 40 ms: %.1f dB tight, %.1f dB strummed\n", db(fifthTight), db(fifthSpread));
+        const double topHz = 440 * exp2((64 - 69) / 12.), topTight = level(ptight, topHz, 48000, 0, 1440), topSpread = level(pspread, topHz, 48000, 0, 1440); // the power chord's top string in the first 30 ms: a strum reaches it last
+        printf("      a phrase's power chord: its top string in the first 30 ms %.1f dB tight, %.1f dB strummed; %d strings voiced beyond its three notes\n", db(topTight), db(topSpread), voiced);
         printf("      chord in its first 15 ms: %.2f tight, %.2f strummed; E3 at 0.5 s: open %.1f dB, palm %.1f dB, dead %.1f dB (dead peak %.1f dB); the step: hammer-on x%.2f, new pluck x%.2f, E3 over C3 after %.1f dB\n",
                early(tight), early(spread), db(rms(open, 24000, 4800)), db(rms(palm, 24000, 4800)), db(rms(dead, 24000, 4800)), db(rms(dead, 0, 2400)), hv, pv, db(moved));
         check(early(spread) < early(tight) * .6, "a strummed chord's strings arrive one after the other");
-        check(fifthSpread < fifthTight * .1, "a phrase's chord strums too");
+        check(topSpread < topTight * .35 && voiced >= 2, "a phrase's chord strums too, voiced over the guitar's other strings");
         check(rms(palm, 24000, 4800) < rms(open, 24000, 4800) * .25 && rms(dead, 24000, 4800) < rms(palm, 24000, 4800) * .5 && rms(dead, 0, 2400) > rms(open, 0, 2400) * .05, "the palm shortens a note, a dead note is a knock");
         check(hv < pv * .5 && moved > 2, "a legato step hammers on: the string keeps ringing at the new pitch without a new pluck");
         check(strings, "a note goes on the string with the lowest fret, leaving higher strings for a chord's higher notes"); }

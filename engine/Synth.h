@@ -15,7 +15,7 @@ namespace engine {
 class Synth {
 public:
     static constexpr int kVoices = 48;      // the host's notes: wrappers use these slots
-    static constexpr int kChopVoices = 16, kAll = kVoices + kChopVoices; // Axechops plays its own notes in voices no host knows of
+    static constexpr int kChopVoices = 16, kChopEnd = kVoices + kChopVoices, kGhosts = 12, kAll = kChopEnd + kGhosts; // Axechops plays its own notes in voices no host knows of, and a strummed chord's other strings (1.12) in a few more
 
     Synth() { for (int i = 0; i < kAll; ++i) arpGain[i] = arpVel[i] = 1; for (auto& s : seq) s = Step{}.pack(); for (int i = 0; i < NumParams; ++i) { norm[i] = defaultNorm(i); smooth[i] = norm[i]; cached[i] = -1; } setSampleRate(44100); }
 
@@ -98,22 +98,69 @@ public:
         own(i); lastPitch = in.pitchCents; haveLast = true;
         strumPending[i] = prev < 0 && norm[Ins6] > .005f && familyOf((int)std::lround(norm[InsModel] * (kNumInstruments - 1))) == FamGuitar; // a guitar with Strum up: settle() places it in the chord
     }
-    // The guitars' strum (1.12). Notes that arrive within 45 ms are one chord: the hand runs across its strings low to high (a down
-    // stroke) or, when chords follow each other quickly, up and down in turn, as a strumming hand does; an up stroke plays a little
-    // softer. Strum and the velocity set the pace (a hard strum is quick), and each note goes on the string a guitarist would use.
+    // The guitars' strum (1.12, dev/GUITAR.md). Notes that arrive within 45 ms are one chord. With Strum up the chord is played as a
+    // guitarist would: the notes go on the strings a guitarist would use, the chord is voiced out over the guitar's other strings
+    // in the same hand position (the chord's pitch classes, the bass string only on the root, open strings where the hand is low),
+    // those extra strings sound in voices of their own that follow and end with the chord, and the hand sweeps across them: a down
+    // stroke low to high, fuller and louder; when chords follow each other quickly, up and down in turn, an up stroke softer,
+    // brighter and leaving the lowest strings alone. Strum sets the sweep (8 to 100 ms over six strings, quicker the harder), Human
+    // adds slop per string and keeps any two strokes from being alike. At Strum 0 the notes play as they come, on their strings.
     struct StrumState { int64_t at = -(int64_t)1 << 50; int n = 0; bool up = false; } strum; int64_t clock = 0; bool strumPending[kAll] = {}; // the keys' voices and Axechops' own
+    struct Ghost { int owner = -1; uint32_t age = 0; float base = 0, ownerBase = 0; } ghost[kGhosts]; // a voiced string: which chord note it follows, and its pitch against that note's
     void strumAssign() {
         int idx[kAll], c = 0; for (int i = 0; i < kAll; ++i) if (strumPending[i]) { strumPending[i] = false; if (voices[i].active && !voices[i].parked) idx[c++] = i; }
         if (!c) return;
         const int model = (int)std::lround(norm[InsModel] * (kNumInstruments - 1)); if (familyOf(model) != FamGuitar) return;
-        const Guitar::Kind& K = Guitar::kind(model); const float sr = (float)patch.sr, oct = 12 * (toReal(O1Oct, norm[O1Oct]) - 2);
+        const Guitar::Kind& K = Guitar::kind(model); const float sr = (float)patch.sr, oct = 12 * (toReal(O1Oct, norm[O1Oct]) - 2), amount = norm[Ins6], humanAmt = norm[Ins5];
         if (clock - strum.at > (int64_t)(.045f * sr)) { strum.up = clock - strum.at < (int64_t)(.8f * sr) ? !strum.up : false; strum.at = clock; strum.n = 0; }
         std::sort(idx, idx + c, [&](int a, int b) { return target[a].pitchCents < target[b].pitchCents; });
         float vel = 0; for (int j = 0; j < c; ++j) vel += target[idx[j]].velocity; vel /= c;
-        const float space = (.005f + .045f * norm[Ins6]) * (1.3f - .6f * std::clamp(vel, 0.f, 1.f)) * sr; int from = 0;
-        for (int j = 0; j < c; ++j) { const int s = Guitar::stringFor(K, target[idx[j]].pitchCents * .01f + oct, from, c - 1 - j); from = s + 1;
-            const int order = strum.up ? c - 1 - j : j; voices[idx[j]].strumAt(std::max(1, (int)(strum.at + (strum.n + order) * space - clock) + Humanizer::slop(dice, norm[Ins5], patch.sr)), s, strum.up ? .88f : 1.f); } // Human: each string a few ms early or late
-        strum.n += c;
+        // the chord's notes on their strings
+        int onString[6]; for (int s = 0; s < 6; ++s) onString[s] = -1; int strOf[kAll]; float pos = 0; int fretted = 0, lowS = 6;
+        for (int j = 0, from = 0; j < c; ++j) { const int s = Guitar::stringFor(K, target[idx[j]].pitchCents * .01f + oct, from, c - 1 - j); strOf[j] = s; from = s + 1;
+            if (onString[s] < 0) { onString[s] = idx[j]; const float fret = target[idx[j]].pitchCents * .01f + oct - K.open[s]; if (fret > .5f) { pos += fret; ++fretted; } lowS = std::min(lowS, s); } }
+        pos = fretted ? pos / fretted : 0;
+        // the other strings, voiced: with Strum up and two notes or more, each free string gets a chord tone within reach of the hand
+        int order[6 + kAll], n = 0; float gvel[6 + kAll]; // what the hand sweeps over, low to high
+        if (amount > .005f && c >= 2 && K.strings > c) {
+            bool pcs[12] = {}; for (int j = 0; j < c; ++j) pcs[((int)std::lround(target[idx[j]].pitchCents * .01f + oct) % 12 + 12) % 12] = true;
+            const int bassPc = ((int)std::lround(target[idx[0]].pitchCents * .01f + oct) % 12 + 12) % 12; const float lock = norm[UPhase];
+            auto reach = [&](int f) { return f == 0 ? (pos <= 4 ? 0.f : pos) : std::fabs(f - pos); }; // open strings where the hand is low, else within three frets
+            int bassS = -1; float bassD = 3.5f; for (int s = 0; s < lowS; ++s) for (int f = 0; f <= 12; ++f) if (((int)K.open[s] + f) % 12 == bassPc && reach(f) < bassD) { bassD = reach(f); bassS = s; } // the lowest string played carries the root, an open one if it can
+            int taken[12], nt = 0; for (int j = 0; j < c; ++j) taken[nt++] = (int)std::lround(target[idx[j]].pitchCents * .01f + oct);
+            for (int s = std::max(bassS, 0); s < K.strings; ++s) { if (onString[s] >= 0 || (bassS < 0 && s < lowS)) continue;
+                int bestF = -1; float bestD = 99;
+                for (int f = 0; f <= 12; ++f) { const int note = (int)K.open[s] + f, pc = note % 12; if (!pcs[pc] || (s == bassS && pc != bassPc)) continue;
+                    bool dup = false; for (int t = 0; t < nt; ++t) dup |= taken[t] == note; if (dup) continue; // no string doubles a note already there
+                    const float d = reach(f); if (d > 3.5f) continue; if (d < bestD) { bestD = d; bestF = f; } }
+                if (bestF < 0) continue;
+                taken[nt++] = (int)K.open[s] + bestF; int v = -1; for (int g = 0; g < kGhosts && v < 0; ++g) if (!voices[kChopEnd + g].active) v = kChopEnd + g;
+                if (v < 0) { uint64_t best = ~0ull; for (int g = 0; g < kGhosts; ++g) { const int k = kChopEnd + g; const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } }
+                const int owner = idx[0]; VoiceInput in = target[owner]; in.pitchCents = 100.f * (K.open[s] + bestF - oct) + (in.pitchCents - 100.f * std::round(in.pitchCents * .01f)); in.velocity = vel;
+                ++counter; voices[v].start(in, counter, in.pitchCents, lock); target[v] = in; from[v] = in; arpCents[v] = 0; arpGain[v] = arpVel[v] = 1; voices[v].age = counter; own(v); seen[v] = counter;
+                ghost[v - kChopEnd] = {owner, voices[owner].age, in.pitchCents, target[owner].pitchCents}; onString[s] = v; }
+        }
+        for (int s = 0; s < 6; ++s) if (onString[s] >= 0) { order[n] = s; gvel[n++] = 0; }
+        for (int j = 0; j < c; ++j) if (onString[strOf[j]] != idx[j]) { order[n] = 6 + j; gvel[n++] = 0; } // a note with no string of its own plays last, as high as it is
+        // the sweep: the hand crosses the strings low to high on a down stroke, high to low on an up stroke, which leaves the lowest strings alone
+        const float sweep = (6 + 100 * amount * std::sqrt(amount)) * .001f * sr * (1.3f - .6f * std::clamp(vel, 0.f, 1.f)) * (strum.up ? .85f : 1.f) * (1 + .15f * humanAmt * dice.bi()), space = n > 1 ? sweep / (n - 1) : 0;
+        const float strokeVel = (strum.up ? .78f : 1.f) * (1 + .06f * humanAmt * dice.bi());
+        int skip = strum.up && n >= 5 ? 2 : strum.up && n == 4 ? 1 : 0;
+        for (int j = 0; j < n; ++j) { const int s = order[j], v = s < 6 ? onString[s] : idx[s - 6]; const bool ghostV = v >= kChopEnd;
+            if (skip > 0 && ghostV) { --skip; voices[v].active = false; continue; } // an up stroke misses the bottom strings (never a played note)
+            const int place = strum.up ? n - 1 - j : j; const float along = n > 1 ? (float)j / (n - 1) : 0;
+            const float vs = strokeVel * (strum.up ? 1.f : .94f + .08f * along) * (1 + .04f * humanAmt * dice.bi()); // a down stroke lands harder on the way up the strings
+            const int at = std::max(1, (int)(strum.at + (strum.n + place) * space - clock) + Humanizer::slop(dice, humanAmt, patch.sr));
+            voices[v].strumAt(at, s < 6 ? s : -1, vs);
+            if (s < 6) for (int k = 0; k < kAll; ++k) if (k != v && voices[k].active && !voices[k].parked && voices[k].onString() == s) voices[k].chokeIn(at); } // the string it lands on stops ringing its old note
+        strum.n += n;
+    }
+    // Each voiced string follows the chord note it came from (its bend, loudness) and ends with it.
+    void ghostFollow() {
+        for (int g = 0; g < kGhosts; ++g) { const int v = kChopEnd + g; if (!voices[v].active) continue; const Ghost& t = ghost[g];
+            const bool gone = t.owner < 0 || !voices[t.owner].active || voices[t.owner].age != t.age || voices[t.owner].parked;
+            if (gone || voices[t.owner].releasing()) { if (!voices[v].releasing()) voices[v].release(); continue; }
+            VoiceInput in = target[t.owner]; in.pitchCents = t.base + in.pitchCents - t.ownerBase; in.velocity = target[v].velocity; target[v] = in; }
     }
     int oldest() const { // prefers notes that are already fading
         int best = 0; uint64_t score = ~0ull;
@@ -135,6 +182,7 @@ public:
     }
     bool active(int i) const { return voices[i].active; }
     bool anyActive() const { for (auto& v : voices) if (v.active) return true; return false; }
+    int voicedStrings() const { int n = 0; for (int g = 0; g < kGhosts; ++g) n += voices[kChopEnd + g].active && !voices[kChopEnd + g].releasing(); return n; } // the strummed chord's strings beyond the keys (1.12)
     void setInput(int i, const VoiceInput& in) { target[i] = in; }
 
     // Spread voices over several cores. Call from the window or host thread, never while rendering.
@@ -382,8 +430,8 @@ private:
             v = prev; const Voice old = voices[v]; voices[v].takeOver(old, in, counter, mode == 1 && !overlap, lock);
             for (int j = 0; j < chop.sounds; ++j) if (chop.sound[j] == v) { chop.sound[j] = chop.sound[--chop.sounds]; chop.ends[j] = chop.ends[chop.sounds]; break; }
         } else {
-            for (int k = kVoices; k < kAll && v < 0; ++k) if (!voices[k].active) v = k;
-            if (v < 0) { uint64_t best = ~0ull; for (int k = kVoices; k < kAll; ++k) { const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } } // the oldest, fading ones first
+            for (int k = kVoices; k < kChopEnd && v < 0; ++k) if (!voices[k].active) v = k;
+            if (v < 0) { uint64_t best = ~0ull; for (int k = kVoices; k < kChopEnd; ++k) { const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } } // the oldest, fading ones first
             for (int j = 0; j < chop.sounds; ++j) if (chop.sound[j] == v) { chop.sound[j] = chop.sound[--chop.sounds]; chop.ends[j] = chop.ends[chop.sounds]; break; }
             voices[v].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock);
             strumPending[v] = norm[Ins6] > .005f && familyOf((int)std::lround(norm[InsModel] * (kNumInstruments - 1))) == FamGuitar; // a guitar's chord in a phrase is strummed too (1.12)
@@ -421,7 +469,7 @@ private:
     }
     // Before each block: who sounds, and which keys are held.
     void settle() {
-        strumAssign();
+        strumAssign(); ghostFollow();
         down.n = 0; host = -1; int sounding = 0; if (arp.was || chop.was) return;
         for (int i = 0; i < kVoices; ++i) if (voices[i].active && !voices[i].parked) { ++sounding; if (host < 0 || voices[i].age > voices[host].age) host = i; }
         if (host < 0) return;
@@ -465,6 +513,7 @@ private:
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
         bool body = false; for (int l = 0; l < used; ++l) body |= bodies[l];
         pianoCase.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins2], patch.sr, steps[0].v[Ins6]); // the piano's case, one for all its strings (1.11.2)
+        guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], patch.sr); // the acoustic guitar's box, one for all its strings (1.12)
         // 3. effects and volume
         for (int s = 0; s < count; ++s) {
             const int pos = s * kStep, m = std::min(kStep, n - pos); const float* v = steps[s].v;
@@ -676,7 +725,7 @@ private:
     uint32_t seen[kAll] = {}; alignas(64) uint32_t counter = 0; uint32_t rendered = 0; HeldKeys down; int host = -1;
     Effects fx;
     MorphBank bank;
-    PianoCase pianoCase;
+    PianoCase pianoCase; GuitarChamber guitarChamber;
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};

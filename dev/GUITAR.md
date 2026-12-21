@@ -55,6 +55,53 @@ a moment and then rings on); Muted Ukulele's trim went down 1.4 dB (a peak). Dem
 notes.mp3` (`/tmp/gdemo/stage1.py`): each guitar with a thumb, a finger and a pick, soft then hard; Human off then full; slides,
 hammer-ons and pull-offs. Nobody here can listen: the owner judges.
 
+## Stage 2 as built (2026-12-21, after the owner heard Stage 1 and the Axechops reel)
+
+The owner on Stage 1: picks hiss where real picks click, a pick and fingers differ "but it is never a hiss"; the slide too hissy;
+guitars and pianos should get reverb models for the body and the case. On the Axechops reel: "downright terrible", the chords
+"did not sound strummed at all, rather just synths played from the pianoroll". Then his guitar performances brief (in the project
+files, `tapparsaw-1.12/Guitar performances prompt.md`): a guitar is not a piano (six strings, one hand position, open strings ring,
+a third of a strum pattern is muted hits), the fretting and the picking hand are generated apart, every strum event has a
+direction, a velocity (down 85 to 110, up 65 to 85, never the same twice), a stagger of 15 to 35 ms slow or 5 to 12 ms punk, the
+strings it hits, a palm-mute amount, accents, push or pull against the beat, and a real voicing; fingerpicking by finger; solos
+as phrases with bends that land on chord tones and vibrato on held notes.
+
+What Stage 2 built, in the engine:
+- `GuitarHuman.h`: the pick's scrape is gone. A pick clicks as it lets the string go (two short rings of the pick itself, 2.5 to
+  5.5 kHz by pick hardness and stroke, a millisecond long, peaking 1 to 4 dB under the note's own peak), and touches the string
+  first when Human is up (a smaller click 2 to 5 ms before). A finger's pad or a thumb taps dully (350 to 1,000 Hz, 3 ms, 15 dB
+  under) after a soft rub of 6 to 12 ms. The fret squeak and the slide are stick-slip whistles now, not noise bands: a sine with
+  two overtones and a little jitter, the squeak sweeping 1.5 to 3 kHz over 60 ms, the slide's pitch rising with the speed of the
+  hand (1.1 kHz on a wound string, 1.8 on a plain one, up to 1.7 times that) with a narrow noise band at a quarter. Measured at
+  Human 1: the slide whistle sits 24 dB under a full-level note while the hand moves.
+- `Synth::strumAssign`, the chord voicer and the stroke: with Strum up and two or more notes in a chord, the notes go on their
+  strings as before and the guitar's other strings are voiced from the chord's pitch classes in the same hand position (an open
+  string where the hand sits below the fifth fret, else within three frets; the lowest string played carries the root, an open
+  one if it can; no string doubles a note already there; the strings below the bass stay silent). Three keys C E G become x35553,
+  E B E 022x00, A C E x02210, as on a guitar. The voiced strings play in twelve voices of their own after the Axechops voices
+  (`kGhosts`, `Ghost`), owned by the chord's lowest note: they follow its bend and loudness (`ghostFollow`, each block) and end
+  when it ends or is taken over. The hand then sweeps: a down stroke low to high, each string a little harder up the sweep; when
+  chords come within 0.8 s, up and down in turn, an up stroke at 0.78 of the velocity, brighter, and leaving the lowest one or two
+  voiced strings alone (never a played note). The sweep over six strings is 8 ms + 70 ms x Strum^1.5, quicker the harder the chord
+  is hit (x 1.3 - 0.6 x velocity): 20 ms at Strum .35, 29 at .5, 69 at 1; Human adds 3 to 8 ms of slop per string and keeps any two
+  strokes apart in time and velocity. Axechops chords go through the same path (`chopPlay` arms the strum). At Strum 0 nothing
+  of this happens: the keys play as they come.
+- `GuitarBody.h`, `GuitarChamber`: the box, once per synth after the voices, like `PianoCase`. Eight short delay paths (1.1 to
+  5.4 ms in a dreadnought, scaled by the body: parlour 0.8, ukulele 0.5, mandolin 0.55, banjo 0.6) in a Householder feedback,
+  each path dulled above the body's corner (nylon 3 kHz, steel 3.5, parlour 4, jazz box 2.5, banjo 7), ringing 0.25 s in the
+  nylon, 0.22 in the steel, 0.07 in the banjo's pot, with a lift below 400 Hz for the bigger boxes; wet 0.3 + 1.4 x Body, scaled
+  per kind (the jazz box fixed at half, since its knob is Tone). Solid-body electrics get none. The per-voice body shaping and
+  knock stay as fitted; the chamber only adds the air in the box. Reference scores after Stage 2: nylon 20.3, steel 16.7, jazz
+  16.5, single coil 20.8, banjo 18.2 (the recordings include their bodies; the score weighs steady partials most).
+
+Demo `TapparSAW 1.12 - Guitars Stage 2, plucks and strums.mp3` (`/tmp/gdemo/stage2.py`): single notes with a pick, a finger, a
+thumb; C G Am F from three keys each on six guitars, strummed slow then quick, then eighths down and up; the same keys at Strum 0
+for comparison; power chords open then palm muted; slides and hammer-ons.
+
+Still to build from the brief: the guitar phrases as performances (an event format carrying direction, strings, velocity,
+stagger, palm mute, articulation; fingerpicking by finger; solos with bends, vibrato and phrasing), muted "chk" hits, push and
+pull timing in the phrase player, the amp and the cabinet as a stage of their own, the eight sounds under brand-free names.
+
 ## Measuring
 
 `dev/bench/guitar_cmp.py` scores a guitar against recordings (partials over time, attack, noise, brightness), `guitar_fit.py`

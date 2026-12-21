@@ -11,26 +11,32 @@
 #include <vector>
 #include "engine/Chops.h"
 using namespace engine;
+static std::string shifted(const std::string& sig, int low) {  // the bar's signature with its strings counted from its lowest
+    std::string out; size_t i = 0;
+    while (i < sig.size()) { size_t e = sig.find(' ', i); std::string tok = sig.substr(i, e - i); size_t a = tok.find(':'), b = tok.find(':', a + 1);
+        out += tok.substr(0, a + 1) + std::to_string(std::stoi(tok.substr(a + 1, b - a - 1)) - low) + tok.substr(b) + " "; i = e + 1; }
+    return out; }
 struct M { double notesBar = 0, sounding = 0, strHit = 0, full = 0, chk = 0, palm = 0, stagger = 0, velSpread = 0, empty = 0, same = 0, vib = 0, bend = 0, slide = 0, hammer = 0, harm = 0, endSpread = 0, push = 0, phrases = 0, restBetween = 0, climax = 0; int n = 0;
-    M& operator+=(const M& o) { notesBar += o.notesBar; sounding += o.sounding; strHit += o.strHit; full += o.full; chk += o.chk; palm += o.palm; stagger += o.stagger; velSpread += o.velSpread; empty += o.empty; same += o.same; vib += o.vib; bend += o.bend; slide += o.slide; hammer += o.hammer; harm += o.harm; endSpread += o.endSpread; push += o.push; phrases += o.phrases; restBetween += o.restBetween; climax += o.climax; ++n; return *this; } };
+    int sameN = 0;
+    M& operator+=(const M& o) { notesBar += o.notesBar; sounding += o.sounding; strHit += o.strHit; full += o.full; chk += o.chk; palm += o.palm; stagger += o.stagger; velSpread += o.velSpread; empty += o.empty; if (o.same >= 0) { same += o.same; ++sameN; } vib += o.vib; bend += o.bend; slide += o.slide; hammer += o.hammer; harm += o.harm; endSpread += o.endSpread; push += o.push; phrases += o.phrases; restBetween += o.restBetween; climax += o.climax; ++n; return *this; } };
 static const float kStag[4] = {26.7f, 7.f, 20.f, 59.5f}; // the stagger classes in ms at Strum .35 (class 0 is the knob's sweep, 3 is the slow one scaled by .5 + Strum)
 static M measure(int idx) {
     const ChopInfo& c = kChops[idx]; static ChopNote raw[kChopMost], out[kChopMost]; M m; const int nr = decodePlay(idx, raw, kChopMost), T = c.bars * 48; if (!nr) return m;
     const double msPerBeat = 60000. / c.bpm; const double per8 = 8. / c.bars;
-    std::vector<char> snd(T, 0), slot(T / 3, 0); std::vector<std::string> bar(c.bars); std::vector<double> barVel(c.bars, 0);
+    std::vector<char> snd(T, 0), slot(T / 3, 0); std::vector<std::string> bar(c.bars); std::vector<double> barVel(c.bars, 0); std::vector<int> barLow(c.bars, 9);
     int notes = 0, strumEv = 0, strumStr = 0, chk = 0, palm = 0, playable = 0; double stag = 0, vs = 0, vs2 = 0; int vn = 0, vib = 0, bend = 0, slide = 0, ham = 0, harm = 0; double pushSum = 0; int pushN = 0;
     for (int k = 0; k < nr; ++k) {
         const ChopNote& x = raw[k]; const int kind = x.how & 7; const int b = std::min(c.bars - 1, (int)x.at / 48);
         if (kind != kPlayChk) { ++notes; for (int t = (int)x.at; t < std::min(T, (int)(x.at + x.len)); ++t) snd[t] = 1; vs += x.vel; vs2 += x.vel * x.vel; ++vn; barVel[b] += x.vel; }
-        slot[std::min(T / 3 - 1, (int)x.at / 3)] = 1; bar[b] += std::to_string((int)x.at % 48) + ":" + std::to_string(x.str) + ":" + std::to_string(kind) + " ";
+        slot[std::min(T / 3 - 1, (int)x.at / 3)] = 1; bar[b] += std::to_string((int)x.at % 48) + ":" + std::to_string(x.str) + ":" + std::to_string(kind) + " "; barLow[b] = std::min(barLow[b], (int)x.str);
         if (kind == kPlayPick || kind == kPlayDown || kind == kPlayUp) { ++playable; palm += ((x.how >> 3) & 3) > 0; }
         vib += kind == kPlayPick && ((x.how >> 5) & 1); bend += kind == kPlayBend; slide += kind == kPlaySlide; ham += kind == kPlayHammer; harm += kind == kPlayHarmonic;
         pushSum += x.push; ++pushN;
         if (chopStrummed(x)) { bool first = true; int sc = 0; for (int j = 0; j < nr; ++j) if (std::fabs(raw[j].at - x.at) < .01f && chopStrummed(raw[j])) { ++sc; if (j < k) first = false; } if (first) { ++strumEv; strumStr += sc; m.full += sc >= 5 && kind != kPlayChk; chk += kind == kPlayChk; stag += kStag[(x.how >> 5) & 3]; } }
     }
-    int sn = 0; for (char s : snd) sn += s; int empty = 0; for (char s : slot) empty += !s; int same = 0; for (int b = 1; b < c.bars; ++b) same += bar[b] == bar[b - 1];
+    int sn = 0; for (char s : snd) sn += s; int empty = 0; for (char s : slot) empty += !s; int same = 0; for (int b = 1; b < c.bars; ++b) same += bar[b] == bar[b - 1] || shifted(bar[b], barLow[b]) == shifted(bar[b - 1], barLow[b - 1]);  // the same rhythm on the same shape counts, moved to other strings (a riff moved by a fourth)
     m.notesBar = (double)notes / c.bars; m.sounding = 100. * sn / T; m.strHit = strumEv ? (double)strumStr / strumEv : 0; m.full = m.full / c.bars; m.chk = strumEv ? 100. * chk / strumEv : 0; m.palm = playable ? 100. * palm / playable : 0;
-    m.stagger = strumEv ? stag / strumEv : 0; m.velSpread = vn > 1 ? 100. * std::sqrt(std::max(0., vs2 / vn - vs / vn * vs / vn)) / (vs / vn) : 0; m.empty = 100. * empty / (T / 3); m.same = c.bars > 1 ? 100. * same / (c.bars - 1) : 0;
+    m.stagger = strumEv ? stag / strumEv : 0; m.velSpread = vn > 1 ? 100. * std::sqrt(std::max(0., vs2 / vn - vs / vn * vs / vn)) / (vs / vn) : 0; m.empty = 100. * empty / (T / 3); m.same = c.bars > 2 ? 100. * same / (c.bars - 1) : -1;  // one or two bars have no bar to repeat (the loop repeats them): left out of the average
     m.vib = vib * per8; m.bend = bend * per8; m.slide = slide * per8; m.hammer = ham * per8; m.harm = harm * per8; m.push = pushN ? pushSum / pushN : 0;
     // phrases (leads): runs of sound split by rests of a beat or more; the climax: where the loudest bar falls, 0 = first bar, 1 = last
     int runs = 0, gap = 12; double gaps = 0; int gapN = 0; for (int t = 0; t < T; ++t) { if (snd[t]) { if (gap >= 12) { ++runs; if (t > 0) { gaps += gap / 12.; ++gapN; } } gap = 0; } else ++gap; }
@@ -48,7 +54,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < kNumChops; ++i) { const ChopInfo& c = kChops[i]; if (!c.play) continue; const M m = measure(i); if (!m.notesBar && !m.strHit) continue;
         const std::string style = kChopSubNames[c.genre][c.sub], role = kChopRoleNames[c.role]; rows[style + " / " + role] += m; roles[role] += m;
         if (csv) std::fprintf(csv, "%s,%s,%s,%s,%d,%d,%.2f,%.1f,%.2f,%.2f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%.2f,%.2f,%.2f\n", c.name, kChopGenreNames[c.genre], style.c_str(), role.c_str(), c.bars, c.bpm, m.notesBar, m.sounding, m.strHit, m.full, m.chk, m.palm, m.stagger, m.velSpread, m.empty, m.same, m.vib, m.bend, m.slide, m.hammer, m.harm, m.endSpread, m.push, m.phrases, m.restBetween, m.climax); }
-    auto print = [](const std::string& k, const M& m) { const double n = m.n; std::printf("%-24s %3d  %5.1f %5.0f%%  %4.2f %4.2f %4.0f%% %4.0f%%  %5.1f  %4.0f%%  %4.0f%% %4.0f%%  %4.1f %4.1f %4.1f %4.1f %4.1f  %5.1f %5.1f  %4.1f %4.1f %4.2f\n", k.c_str(), m.n, m.notesBar / n, m.sounding / n, m.strHit / n, m.full / n, m.chk / n, m.palm / n, m.stagger / n, m.velSpread / n, m.empty / n, m.same / n, m.vib / n, m.bend / n, m.slide / n, m.hammer / n, m.harm / n, m.endSpread / n, m.push / n, m.phrases / n, m.restBetween / n, m.climax / n); };
+    auto print = [](const std::string& k, const M& m) { const double n = m.n; std::printf("%-24s %3d  %5.1f %5.0f%%  %4.2f %4.2f %4.0f%% %4.0f%%  %5.1f  %4.0f%%  %4.0f%% %4.0f%%  %4.1f %4.1f %4.1f %4.1f %4.1f  %5.1f %5.1f  %4.1f %4.1f %4.2f\n", k.c_str(), m.n, m.notesBar / n, m.sounding / n, m.strHit / n, m.full / n, m.chk / n, m.palm / n, m.stagger / n, m.velSpread / n, m.empty / n, m.sameN ? m.same / m.sameN : 0, m.vib / n, m.bend / n, m.slide / n, m.hammer / n, m.harm / n, m.endSpread / n, m.push / n, m.phrases / n, m.restBetween / n, m.climax / n); };
     std::printf("%-24s %3s  %5s %5s   %4s %4s %4s  %4s  %5s  %4s   %4s %4s   %4s %4s %4s %4s %4s  %5s %5s  %4s %4s %4s\n", "style / role", "n", "n/bar", "sound", "s/hit", "full", "chk", "palm", "stag", "vel%", "mt16", "same", "vib", "bend", "slid", "ham", "harm", "endSD", "push", "phr8", "rest", "clmx");
     for (auto& r : rows) print(r.first, r.second); std::printf("\n"); for (auto& r : roles) print("ALL / " + r.first, r.second);
     if (csv) std::fclose(csv);

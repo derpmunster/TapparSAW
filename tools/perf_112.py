@@ -65,10 +65,10 @@ def shape(ch, prev, kind='full'):
         if best is None or cost < best[0]: best = (cost, v, p)
     assert best, (ch.pcs, kind)
     return best[1], best[2]
-def power(ch, prev):
+def power(ch, prev, stay=False):
     f = (ch.root - OPEN[0]) % 12; v = [f, f + 2, f + 2, -1, -1, -1]
     g = (ch.root - OPEN[1]) % 12
-    if (f > 7 or abs(f - prev) > 5) and g <= 9: v = [-1, g, g + 2, g + 2, -1, -1]; f = g
+    if (f > 9 if stay else (f > 7 or abs(f - prev) > 5)) and g <= 9: v = [-1, g, g + 2, g + 2, -1, -1]; f = g  # stay: a metal riff slides along the low string, the shape stays (1.13)
     return v, f
 def bass_pos(ch, prev):  # the root on the E or A string, near the hand
     c = [(0, (ch.root - OPEN[0]) % 12), (1, (ch.root - OPEN[1]) % 12)]
@@ -133,41 +133,46 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
     pattern = rnd.randrange(3); muted = rnd.random() < .5; seed = rnd.random(); nbar = 0; total = bars
     for i, (st, ln, d) in enumerate(segs):
         ch = Chord(d, scale, ext)
-        if sub in ('Heavy metal', 'Hard rock', 'Punk'): v, prev = power(ch, prev)
+        if sub in ('Heavy metal', 'Hard rock', 'Punk'): v, prev = power(ch, prev, stay=sub == 'Heavy metal')
         else: v, prev = shape(ch, prev, kind)
         c = P.vo(v); ps = played(v); band = ps[-4:] if kind == 'full' else ps; top = ps[-3:] if len(ps) > 3 else ps
         if sub in ('Country', 'Blues', 'Pop'): ps = band  # the bass has the low strings
         nxt = Chord(segs[(i + 1) % len(segs)][2], scale, ext)
         for b in range(st, st + ln, BAR):
             bl = min(BAR, st + ln - b); first = b == st; lastbar = total >= 2 and b + bl >= total * BAR; nbar += 1
-            rb = random.Random(seed + (1 if lastbar else 0) + .5 * (nbar % 2))  # a two-bar pattern for the section, one change in the last bar
+            rb = random.Random(seed + (1 if lastbar else 0) + (0 if sub == 'Heavy metal' else .5 * (nbar % 2)))  # a two-bar pattern for the section, one change in the last bar; a metal riff is one bar played again (1.13)
             hole = rb.random() < .5  # every other bar or so leaves the last beat (or the and of four) to the ringing chord (round 4)
             if sub == 'Heavy metal':
-                if pattern == 0:  # chugs: palm-muted eighths, the chord open where it changes and on a syncopation
-                    sync = rb.choice([18, 30, 42])
+                if pattern == 0:  # chugs: palm-muted eighths, the chord open on the one and on a syncopation (the same one every bar: it is the riff; the last bar moves it)
+                    syncs = [18, 30, 42]; sync = random.Random(seed).choice(syncs)
+                    if lastbar: sync = rb.choice([x for x in syncs if x != sync])
                     for t in range(0, bl, 6):
-                        opened = (t == 0 and first) or t == sync
+                        opened = t == 0 or t == sync
                         P.strum(b + t, 12 if opened else 5, c, ps, dv(rnd, .8, .95) if opened else dv(rnd, .62, .76), palm=0 if opened else 3)
-                elif pattern == 1:  # the gallop: an eighth and two sixteenths a beat
+                elif pattern == 1:  # the gallop: an eighth and two sixteenths a beat; the last bar of the riff lets the chord ring on four
                     for t in range(0, bl, 12):
-                        if t == 36 and hole: P.strum(b + t, 12, c, ps, dv(rnd, .8, .92)); continue  # the chord rings for the last beat
+                        if t == 36 and lastbar: P.strum(b + t, 12, c, ps, dv(rnd, .8, .92)); continue  # the chord rings for the last beat
                         P.strum(b + t, 12 if (t == 0 and first) else 5, c, ps, dv(rnd, .78, .9), palm=0 if (t == 0 and first) else 3); P.strum(b + t + 6, 2, c, ps[:2], dv(rnd, .6, .7), palm=3); P.strum(b + t + 9, 2, c, ps[:2], dv(rnd, .65, .76), palm=3)  # the gallop's quick pair on the two low strings
                 else:  # half time: the chord rings, muted hits in the gaps
-                    P.strum(b, 24, c, ps, dv(rnd, .85, .97)); P.strum(b + 18, 2, c, ps, .4, chk=True); P.strum(b + 30, 8, c, ps, dv(rnd, .7, .8), palm=2); P.strum(b + 42, 2, c, ps, .4, chk=True)
+                    P.strum(b, 24, c, ps, dv(rnd, .85, .97)); P.strum(b + 18, 2, c, ps, .4, chk=True); P.strum(b + 30, 8, c, ps, dv(rnd, .7, .8), palm=2)
+                    if lastbar and bl >= 48: P.strum(b + 42, 6, c, ps, dv(rnd, .8, .9), push=-3)  # the last bar pushes the chord into the next phrase
+                    else: P.strum(b + 42, 2, c, ps, .4, chk=True)
             elif sub == 'Hard rock':
                 if pattern == 0:  # eighths, the accents open
                     extra = 30 if rb.random() < .5 else -1
                     for t in range(0, bl, 6):
-                        if hole and t >= 42: continue
-                        op = t in (0, 24) or t == extra; P.strum(b + t, 12 if op else 5, c, ps if op else ps[:2], dv(rnd, .8, .92) if op else dv(rnd, .62, .74), palm=0 if op else 2)  # the open accents ring, the muted eighths keep to the low strings
+                        if not lastbar and t >= 36: continue  # 1.13: the last beat is a rest, the band plays it; the phrase's last bar fills it
+                        op = t in (0, 24) or t == extra; P.strum(b + t, 10 if op else 3, c, ps if op else ps[:2], dv(rnd, .8, .92) if op else dv(rnd, .62, .74), palm=0 if op else 2)  # the open accents ring, the muted eighths are short chugs on the low strings
                 elif pattern == 1:  # 1, the and of 2, 4: the rest muted hits
                     hits = [t for t in range(0, bl, 6) if t not in (0, 18, 36) and rb.random() < .6]
                     for t in range(0, bl, 6):
                         if t in (0, 18, 36): P.strum(b + t, 12 if t == 18 else 9, c, ps, dv(rnd, .8, .95))
                         elif t in hits: P.strum(b + t, 2, c, ps, .38, chk=True)
-                else:  # down on the beats, an up stroke on the and of 4 into the next bar
-                    for t in range(0, bl, 12): P.strum(b + t, 10, c, ps, dv(rnd, .78, .9), palm=1 if t in (12, 36) else 0)
-                    P.strum(b + 42, 5, c, top, uv(rnd), up=True)
+                else:  # down on the beats, 1 and 3 ring, 2 short under the palm, beat 4 a rest; the phrase's last bar fills it with 4 and an up stroke into the next (1.13)
+                    for t in range(0, bl, 12):
+                        if not lastbar and t == 36: continue
+                        P.strum(b + t, 10 if t in (0, 24) else 5, c, ps, dv(rnd, .78, .9), palm=1 if t in (12, 36) else 0)
+                    if lastbar: P.strum(b + 42, 5, c, top, uv(rnd), up=True)
             elif sub == 'Punk':
                 step = 6 if P.bpm > 150 else 3
                 for t in range(0, bl, step):
@@ -372,7 +377,7 @@ def picking(P, sub, segs, bars, scale, ext, rnd):
     TH, I, M, A = .8, .68, .66, .6  # thumb, index, middle, ring
     for i, (st, ln, d) in enumerate(segs):
         ch = Chord(d, scale, ext)
-        if sub in ('Heavy metal', 'Punk'): v, prev = power(ch, prev); v = list(v); hi = max(played(v)); v[hi + 1] = find(hi + 1, {ch.third}, prev, prev == 0) if hi + 1 < 6 else -1; v[hi + 1] = v[hi + 1] if v[hi + 1] is not None else -1
+        if sub in ('Heavy metal', 'Punk'): v, prev = power(ch, prev, stay=sub == 'Heavy metal'); v = list(v); hi = max(played(v)); v[hi + 1] = find(hi + 1, {ch.third}, prev, prev == 0) if hi + 1 < 6 else -1; v[hi + 1] = v[hi + 1] if v[hi + 1] is not None else -1
         else: v, prev = shape(ch, prev, kind)
         ps = played(v); bass = ps[0]; alt, altf = alt_bass(v, ch) if len(ps) > 1 else (ps[0], v[ps[0]]); treble = ps[-3:] if len(ps) >= 4 else ps[1:] if len(ps) > 1 else ps
         if len(treble) < 3: treble = (treble * 3)[:3]

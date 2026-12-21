@@ -121,19 +121,33 @@ int main() {
         bool sane = true; for (int i = 0; i < kNumFactoryGrooves; i += 7) { Flair w; w.on = 1; w.seed = i; w.part[FPause].every = 2; w.part[FHits].amount = 1; w.part[FFill].amount = 1; Kit kit = factoryKit(kFactoryGrooves[i].kit); uint64_t mask = 0; for (int q = 0; q < 64; ++q) if (!kit.pad[q].empty()) mask |= 1ull << q;
             for (int sp = 0; sp < 3; ++sp) { Pattern p; readGroove(kFactoryGrooves[i].number, p, sp, kAsWritten, kAsWritten, &w, mask); sane &= p.count > 0 && p.count <= kMaxHits && p.steps % 8 == 0; for (int h = 0; h < p.count; ++h) sane &= (mask >> p.hit[h].pad & 1) && p.hit[h].at >= 0 && p.hit[h].at < p.steps && p.hit[h].vel > 0 && (h == 0 || p.hit[h].at >= p.hit[h - 1].at); } }
         check(sane, "with every part at full, every groove still plays only pads its kit has, in order and inside its bars");
-        { // 1.0.12 (Eetu: the tom fills were way too fast): Flair's fills on the drum grooves are playable, at every tempo
-            bool ok = true; int fills = 0, tri = 0; std::string bad;
+        { // 1.0.12 (Eetu: the tom fills were way too fast; part 2b: "very rapid hits of multiple bongos"): Flair's fills on the drum
+          // grooves breathe: tom notes 150 ms apart (125 for a pair on one drum or the last two), eighth triplets at the finest, at most
+          // one Hi Tom or Hi Tom 2 (as the first note, never in the break kits, House, Hip-Hop or Lo-fi), the note caps, at most two
+          // tom notes in a break kit's fill, which the snare leads
+            bool ok = true; int fills = 0, tri = 0, snareLed = 0; std::string bad;
             for (int i = 0; i < kNumFactoryGrooves; i += 5) { const FactoryGroove& g = kFactoryGrooves[i]; if ((g.kit >= 12 && g.kit < 20) || std::strstr(g.name, "Brush")) continue;
                 Kit kit = factoryKit(g.kit); uint64_t mask = 0; for (int q = 0; q < 64; ++q) if (!kit.pad[q].empty()) mask |= 1ull << q;
                 auto tom = [&](int pad) { return std::strstr(kit.pad[pad].name, "Tom") != nullptr; };
+                const bool brk = g.kit == 3 || g.kit == 4 || g.kit == 8 || g.kit == 9, noTop = brk || g.kit == 0 || g.kit == 5 || g.kit == 10;
                 for (int len : {4, 8, 16}) for (float amt : {.5f, .9f}) for (uint32_t sd = 1; sd <= 2; ++sd) {
                     Flair w; w.on = 1; w.seed = sd; for (auto& q : w.part) q.every = 0; w.part[FFill] = {4, len, 2, amt};
-                    Pattern p; readGroove(g.number, p, 1, kAsWritten, 0.f, &w, mask); const float ms = 15000.f / p.bpm;
-                    std::vector<GrooveHit> hand; for (int h = 0; h < p.count; ++h) if (p.hit[h].step >= 64 - len && p.hit[h].step < 64 && (tom(p.hit[h].pad) || p.hit[h].pad == 2)) hand.push_back(p.hit[h]);
-                    fills += hand.size() > 0; for (auto& h : hand) tri += std::fabs(h.at - std::round(h.at)) > .1f && std::fabs(h.at - std::round(h.at) - p.swing) > .01f;
-                    for (size_t k = 1; k < hand.size(); ++k) { const float d = (hand[k].at - hand[k - 1].at) * ms; if (d < 1e-3f) continue;
-                        if (d < (hand[k].pad == hand[k - 1].pad ? 74.5f : 99.5f) && (tom(hand[k].pad) || tom(hand[k - 1].pad))) { ok = false; if (bad.empty()) bad = std::string(g.name) + " " + std::to_string(len) + " " + std::to_string(d); } } } }
-            check(ok && fills > 100 && tri > 10, ("Flair's fills on the drum grooves move between drums no faster than every 100 ms, 75 ms on one drum, some in triplets " + bad).c_str());
+                    Pattern p, q; readGroove(g.number, p, 1, kAsWritten, 0.f, &w, mask); Flair off = w; off.on = 0; readGroove(g.number, q, 1, kAsWritten, 0.f, &off, mask);
+                    const float ms = 15000.f / p.bpm; const int qs = q.steps;
+                    std::vector<GrooveHit> f; for (int h = 0; h < p.count; ++h) { const GrooveHit& x = p.hit[h]; if (x.step < 64 - len || x.step >= 64 || x.pad == 0) continue;
+                        bool old = false; for (int k = 0; k < q.count && !old; ++k) old = q.hit[k].pad == x.pad && std::fabs(std::fmod(q.hit[k].at, (float)qs) - std::fmod(x.at, (float)qs)) < .01f && qs >= 16;
+                        if (!old && (tom(x.pad) || x.pad == 2)) f.push_back(x); }
+                    int toms = 0, tops = 0, firstTom = -1; bool snare = false;
+                    for (size_t k = 0; k < f.size(); ++k) { if (tom(f[k].pad)) { if (firstTom < 0) firstTom = (int)k; ++toms; if (f[k].pad == 14 || f[k].pad == 12) { ++tops; if ((int)k != firstTom) tops += 10; } } else snare = true;
+                        if (tom(f[k].pad) && std::fabs(f[k].at - std::round(f[k].at)) > .1f && std::fabs(f[k].at - std::round(f[k].at) - p.swing) > .01f) { ++tri; const float r = std::fmod(f[k].at * 3 + .01f, 4.f); if (r > .03f) { ok = false; if (bad.empty()) bad = std::string(g.name) + " sixteenth triplet"; } } }
+                    fills += !f.empty(); snareLed += brk && snare;
+                    if (tops > (noTop ? 0 : 1) || toms > (brk ? 2 : len <= 4 ? 4 : len <= 8 ? 6 : 10)) { ok = false; if (bad.empty()) bad = std::string(g.name) + " toms " + std::to_string(toms) + " top " + std::to_string(tops); }
+                    std::vector<std::pair<float, std::vector<int>>> at; // the notes by time: two at once are both hands
+                    for (auto& x : f) { if (at.empty() || x.at - at.back().first > 1e-3f) at.push_back({x.at, {}}); at.back().second.push_back(x.pad); }
+                    for (size_t k = 1; k < at.size(); ++k) { const float d = (at[k].first - at[k - 1].first) * ms; bool anyTom = false, same = false;
+                        for (int a : at[k].second) for (int b : at[k - 1].second) { anyTom |= tom(a) || tom(b); same |= a == b; }
+                        if (anyTom && d < (same || k + 1 == at.size() ? 124.5f : 149.5f)) { ok = false; if (bad.empty()) bad = std::string(g.name) + " " + std::to_string(len) + " " + std::to_string(amt) + " " + std::to_string(d); } } } }
+            check(ok && fills > 100 && tri > 10 && snareLed > 20, ("Flair's fills on the drum grooves breathe: tom notes 150 ms apart, eighth triplets at the finest, the high toms once at most, the break kits' led by the snare " + bad).c_str());
         }
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->flair = fi; d->flair.seed = 9; d->setGroove(0); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);

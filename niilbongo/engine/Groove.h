@@ -32,62 +32,134 @@ struct Flair { int32_t on = 0; uint32_t seed = 1; FlairPart part[kFlairParts] = 
 static_assert(sizeof(Flair) == 72, "Flair is saved as it is");
 inline bool flairOk(const Flair& f) { for (auto& p : f.part) if (p.every < 0 || p.every > 8 || p.len < 1 || p.len > 16 || p.pos < 0 || p.pos > 2 || !(p.amount >= 0 && p.amount <= 1)) return false; return true; }
 // 1.0.12 (Eetu: the tom fills were "way too fast", fills should sound like real playing): on a drum groove Flair's fill is a
-// drummer's fill, by the rules tools/fills.py writes the library's fills with. A hand moves to another drum only after 100 ms and
-// plays the same drum again after 75 ms (where the notes come faster, the note before a move is left out while the hand travels);
-// the subdivision follows the tempo (sixteenths up to 140 BPM, two to a drum above 100, sixteenth triplets where they are slow
-// enough, eighths and eighth triplets above); the run goes down the kit's nine toms to a floor tom, starting at 70-90 and growing
-// to an accent on its last note; the shape is one of the genre's. t counts sixteenths from the window's start.
+// drummer's fill, by the rules tools/fills.py writes the library's fills with. Part 2b (Eetu: "very rapid hits of multiple
+// bongos", the break fills "not great"): fills breathe. Tom notes at least 150 ms apart (125 for a pair on one drum or the last
+// two into the crash); sixteenths only up to 90 BPM, eighths and eighth triplets to 125, eighths above (eighth triplets above 150
+// only in metal); at most 4 tom notes a beat, 6 in two beats, 10 in a bar, on two or three drums; Mid Tom 2 down to the floor
+// toms, a higher tom at most once as the first note and never in the break kits, House, Hip-Hop or Lo-fi; the break kits fill with
+// the snare (an edit, ghosts building to an accent, a roll, a drop, at most two low-tom notes); House plays low and soft. Amount
+// sets how many notes and drums, never how fast; below 80 % a half-bar fill rests for an eighth. Notes grow to an accent on the
+// last one. w0: the window's first sixteenth in the bar (the grids stay on the beat); t counts sixteenths from the window's start.
+// pad 255: the drop's empty beat (nothing is played, the groove is cleared from there).
 struct FillNote { float t; uint8_t pad; float vel; };
-template <class R> inline int drummerFill(FillNote* o, int maxNotes, int kit, uint64_t mask, float bpm, float swing, int L, float a, R&& rnd) {
-    int T[9], nt = 0; for (int pad : {14, 12, 11, 9, 7, 5, kit == 21 ? 50 : 34, kit == 21 ? 49 : 33, kit == 21 ? 48 : 32}) if (mask >> pad & 1) T[nt++] = pad;
-    if (nt == 0 || L < 1) return 0;
-    const float ms = 15000.f / std::clamp(bpm, 40.f, 400.f), tol = .5f;
-    auto real = [&](float t) { const float r = std::round(t); return std::fabs(t - r) < 1e-4f && ((int)r & 1) ? t + swing : t; };
-    enum { Pairs, Trip, KickTom, Unison, SnareTom, Space, Pickup, Roll, Glide };
-    static const int8_t voc[23][4] = {{Pickup, Pairs, Unison, Space}, {Roll, Unison, Pickup, Pairs}, {Unison, Pickup, Pairs, Space}, {Space, Trip, Pairs, Pickup},
-        {Space, Trip, Pairs, Pickup}, {Space, Pickup, SnareTom, Pairs}, {Glide, Space, Pickup, Pairs}, {Pairs, Unison, Pickup, Trip}, {Pickup, Space, Pairs, SnareTom},
-        {SnareTom, Pairs, Space, Pickup}, {Space, Pickup, Pairs, Trip}, {Pairs, KickTom, Unison, Trip}, {}, {}, {}, {}, {}, {}, {}, {},
-        {Pairs, Trip, KickTom, SnareTom}, {Trip, Pickup, Space, KickTom}, {Unison, KickTom, Trip, Pairs}};
-    const int8_t* v4 = voc[std::clamp(kit, 0, 22)]; int shape = v4[0];
-    if (a < .34f || L <= 2) shape = rnd() < .5f ? Space : Pickup; // a light fill: a tom or two
-    else for (int tries = 0; tries < 8; ++tries) { shape = v4[rnd() < .4f ? 0 : 1 + std::min(2, (int)(rnd() * 3))]; if (a <= .66f || (shape != Space && shape != Pickup)) break; }
-    const bool tri = swing < 0, quick = ms * (1 - std::fabs(swing)) >= 100 - tol; // quick: the hands can move every sixteenth
+template <class R> inline int drummerFill(FillNote* o, int maxNotes, int kit, uint64_t mask, float bpm, float swing, int w0, int L, float a, R&& rnd) {
+    if (L < 1 || maxNotes < 8) return 0;
+    const int tomPads[9] = {14, 12, 11, 9, 7, 5, kit == 21 ? 50 : 34, kit == 21 ? 49 : 33, kit == 21 ? 48 : 32};
+    auto tom = [&](int i) { for (int d = 0; d < 9; ++d) for (int j : {i + d, i - d}) if (j >= 0 && j < 9 && (mask >> tomPads[j] & 1)) return tomPads[j]; return -1; };
+    const bool hasSnare = (mask >> 2 & 1) != 0, hasKick = (mask & 1) != 0, anyTom = tom(8) >= 0;
+    const float ms = 15000.f / std::clamp(bpm, 40.f, 400.f), tol = .5f, GAP = 150, PAIR = 125, w1 = (float)(w0 + L);
+    const bool brk = kit == 3 || kit == 4 || kit == 8 || kit == 9, noTop = brk || kit == 0 || kit == 5 || kit == 10;
+    const int top = kit == 0 || kit == 3 ? 4 : 3, capN = L <= 4 ? 4 : L <= 8 ? 6 : 10, maxDr = L > 8 ? 4 : 3;
+    auto real = [&](float p) { const float r = std::round(p); return std::fabs(p - r) < 1e-4f && ((int)r & 1) ? p + swing : p; };
+    auto gapMs = [&](float p0, float p1) { return (real(p1) - real(p0)) * ms; };
+    auto okGap = [&](float p0, float p1, bool same, bool last) { return gapMs(p0, p1) >= (same || last ? PAIR : GAP) - tol; };
+    float c[48]; int n = 0; // candidate times, absolute sixteenths in the bar
+    auto add = [&](float p) { if (p >= w0 - 1e-3f && p < w1 - 1e-3f && n < 48) c[n++] = std::round(p * 3) / 3; };
+    auto grid = [&](float u) { n = 0; for (float p = std::ceil(w0 / u - 1e-3f) * u; p < w1 - 1e-3f; p += u) add(p); };
+    enum { Pairs, Trip, KickTom, Unison, SnareTom, Space, Pickup, Roll, Glide, Edit, Ghosts, Answer, SRoll, Drop, Stab };
+    static const int8_t voc[23][5] = {{Pickup, Pairs, Unison, Space, -1}, {Roll, Unison, Pickup, Pairs, -1}, {Unison, Pickup, Pairs, Space, -1},
+        {Answer, Edit, Ghosts, SRoll, Drop}, {SRoll, Answer, Edit, Ghosts, Drop}, {Space, Pickup, SnareTom, Pairs, -1}, {Glide, Space, Pickup, Pairs, -1},
+        {Pairs, Unison, Pickup, Trip, -1}, {Stab, Edit, Answer, Ghosts, Drop}, {Edit, Ghosts, Answer, Drop, -1}, {Space, Pickup, Pairs, Trip, -1},
+        {Pairs, KickTom, Unison, Trip, -1}, {-1}, {-1}, {-1}, {-1}, {-1}, {-1}, {-1}, {-1},
+        {Pairs, Trip, KickTom, SnareTom, -1}, {Trip, Pickup, Space, KickTom, -1}, {Unison, KickTom, Trip, Pairs, -1}};
+    const int8_t* v5 = voc[std::clamp(kit, 0, 22)]; int nv = 0; while (nv < 5 && v5[nv] >= 0) ++nv;
+    if (nv == 0) return 0;
+    auto light = [&](int s) { return s == Space || s == Pickup || s == Answer || s == Ghosts || s == Drop; };
+    int shape = v5[0];
+    if (a < .34f || L <= 2) shape = brk ? (rnd() < .5f ? Answer : Ghosts) : (rnd() < .5f ? Space : Pickup); // a light fill: a tom or two
+    else for (int tries = 0; tries < 8; ++tries) { shape = v5[rnd() < .4f ? 0 : 1 + std::min(nv - 2, (int)(rnd() * (nv - 1)))]; if (a <= .66f || !light(shape)) break; }
+    if (!anyTom && !brk) shape = Ghosts; // a kit with no toms: the snare
+    const bool tri = swing < 0;
     if (tri && (shape == Pairs || shape == SnareTom)) shape = Trip;
-    if (shape == SnareTom && !quick) shape = Pairs;
-    float tt[64], kickU = 0; int n = 0, per = 1, kickEvery = 0; bool snareFirst = false, unison = false, ghosts = false;
-    auto grid = [&](float u) { n = 0; for (float t = 0; t < L - 1e-3f && n < 64; t += u) tt[n++] = std::round(t * 3) / 3; };
+    if (shape == SnareTom && !(okGap(w1 - 6, w1 - 5, false, false) && okGap(w1 - 5, w1 - 4, false, false))) shape = Pairs;
+    if (shape == KickTom && 4.f / 3 * ms < PAIR - tol) shape = Unison;
+    int m = 0; auto emit = [&](float p, int pad, float vel) { if (pad >= 0 && m < maxNotes && p >= w0 - 1e-3f && p < w1 - 1e-3f) o[m++] = {p - w0, (uint8_t)pad, std::clamp(vel, .05f, 1.f)}; };
+    auto pick2 = [&](int lo, int hi) { return lo + std::min(hi - lo, (int)(rnd() * (hi - lo + 1))); }; // lo..hi
+    auto back = [&](float p) { return std::fabs(p - std::round(p)) < 1e-3f && (int)std::lround(p) % 8 == 4; }; // beat 2 or 4: the backbeat stays strong
+    auto snareRise = [&](const float* t, int k, float v0) { for (int i = 0; i < k; ++i) if (hasSnare) emit(t[i], 2, std::max(back(t[i]) ? .9f : 0.f, v0 + (1 - v0) * std::pow(i / (float)std::max(1, k - 1), 1.3f))); };
+    // the break kits: the snare leads, at most two low-tom notes. A fill that starts after beat 4 keeps its backbeat (Flair clears
+    // the groove from 100 ms before a fill's first note)
+    auto keepBack = [&] { const float s = w1 - 4; if (s < w0 || !back(s) || !hasSnare) return; float f = 1e9f; for (int i = 0; i < m; ++i) f = std::min(f, o[i].t + w0);
+        if (f > s + 1e-3f && m < maxNotes) o[m++] = {s - w0, 2, .9f}; };
+    if (shape == Edit || shape == Ghosts || shape == SRoll || shape == Drop || (brk && (shape == Answer || shape == Stab))) {
+        if (shape == Drop) { if (L >= 4) { if (rnd() < .6f && hasKick) emit(w1 - 4, 0, .9f); else emit(w1 - 4, 255, 0); } return m; }
+        if (shape == Edit) { static const int8_t e8[3][6] = {{8, 7, 4, 3, 2, 1}, {8, 5, 3, 2, 1, 0}, {6, 4, 3, 2, 1, 0}}, e4[3][4] = {{4, 3, 2, 1}, {4, 2, 1, 0}, {3, 2, 1, 0}};
+            float t[6]; int k = 0; const int8_t* e = L >= 8 ? e8[pick2(0, 2)] : e4[pick2(0, 2)]; const int len = L >= 8 ? 6 : 4;
+            for (int i = 0; i < len && e[i]; ++i) if (w1 - e[i] >= w0) t[k++] = w1 - e[i];
+            const int keep = std::max(2, (int)std::lround(k * (.5f + .5f * a))); snareRise(t + (k - keep), keep, .45f + .1f * rnd()); keepBack(); return m; }
+        if (shape == Ghosts) { const int g = a < .34f ? 2 : a < .66f ? 3 : L >= 8 ? 5 : 3; const float hit = rnd() < .6f ? w1 - 1 : w1 - 2; float t[8]; int k = 0;
+            for (float p = hit - 1; p >= std::max((float)w0, w1 - 6) && k < g; p -= 1) if ((int)p % 2 || rnd() < .3f) t[k++] = p;
+            if (k && t[k - 1] < w1 - 4 && w1 - 4 >= w0) { bool has = false; for (int i = 0; i < k; ++i) has |= std::fabs(t[i] - (w1 - 4)) < 1e-3f; if (!has && k < 8) t[k++] = w1 - 4; std::sort(t, t + k, std::greater<float>()); }
+            for (int i = k - 1; i >= 0; --i) if (hasSnare) emit(t[i], 2, back(t[i]) ? .9f : .25f + .05f * pick2(0, 3)); if (hasSnare) emit(hit, 2, 1.f); keepBack(); return m; }
+        if (shape == SRoll) { const int floor = tom(pick2(7, 8));
+            if (floor >= 0 && rnd() < .5f && L >= 3 && 1.5f * ms >= PAIR - tol) { emit(w1 - 3, 2, .6f); emit(w1 - 2.5f, 2, .55f); emit(w1 - 1, floor, 1.f); keepBack(); return m; } // after the backbeat: a short roll, the floor tom
+            const int k = std::min(L, a < .5f ? 2 : 3); for (int i = 0; i < 2 * k; ++i) emit(w1 - k + i * .5f, 2, .45f + .45f * (i / 2) / std::max(1, k - 1)); keepBack(); return m; }
+        if (shape == Stab) { float t[2]; int k = 0; const int which = pick2(0, a < .5f ? 0 : 2);
+            if (which == 0) t[k++] = w1 - 2; else if (which == 1 && L >= 8) { t[k++] = w1 - 6; t[k++] = w1 - 2; } else { t[k++] = w1 - 3; t[k++] = w1 - 1; }
+            if (k == 2 && !okGap(t[0], t[1], false, true)) { t[0] = t[1]; k = 1; }
+            const int d0 = pick2(top, 6); for (int i = 0; i < k; ++i) emit(t[i], tom(std::min(8, d0 + 2 * i)), i == k - 1 ? 1.f : .7f); return m; }
+        // Answer: the snare on four, then one or two low toms on the "and" and the "a"
+        float t[2]; int k = 0; const float s = w1 - 4;
+        if (a >= .5f && okGap(w1 - 2, w1 - 1, false, true) && rnd() < .5f) { t[k++] = w1 - 2; t[k++] = w1 - 1; }
+        else if (a >= .5f && okGap(s, w1 - 3, false, false) && okGap(w1 - 3, w1 - 1, false, true) && rnd() < .5f) { t[k++] = w1 - 3; t[k++] = w1 - 1; }
+        else t[k++] = rnd() < .5f ? w1 - 2 : w1 - 1;
+        if (s >= w0 && hasSnare) emit(s, 2, .9f);
+        const int d0 = pick2(5, k == 2 ? 7 : 8); for (int i = 0; i < k; ++i) emit(t[i], tom(std::min(8, d0 + i)), i == k - 1 ? 1.f : .8f);
+        return m;
+    }
+    // the tom shapes: candidate times on the beat's grid, as many as Amount asks
+    int per = 2, nd = a < .34f ? 1 : a < .66f ? 2 : 3; if (L > 8 && a > .85f) nd = 4;
+    bool kickEach = false, kickAfter = false, ghosts = false;
+    const float tq = 4.f / 3;
     switch (shape) {
-    case Pairs: if (bpm <= 140) { grid(1); per = bpm <= 100 && rnd() < .35f ? 1 : 2; } else { grid(2); } snareFirst = rnd() < .5f; break;
-    case Trip: if (2.f / 3 * ms >= 100 - tol) { grid(2.f / 3); per = rnd() < .5f ? 1 : 2; } else if (4.f / 3 * ms >= 100 - tol) grid(4.f / 3); else { grid(4.f / 3); per = 2; } snareFirst = rnd() < .35f; break;
-    case KickTom: { const float u = 2.f / 3 * ms >= 75 - tol ? 2.f / 3 : 4.f / 3; const int g = std::max(1, (int)(L / (3 * u) + 1e-3f)); n = 0;
-        for (int k = 0; k < g && n < 62; ++k) { const float t = L - (g - k) * 3 * u; tt[n++] = t; tt[n++] = t + u; } per = 2; kickEvery = 1; kickU = u; break; }
-    case Unison: grid(bpm <= 120 && !tri && rnd() < .5f ? 1.f : 2.f); per = 64; unison = true; break;
-    case SnareTom: grid(2); per = 2; ghosts = true; break;
-    case Roll: grid(ms >= 75 - tol ? 1.f : 2.f); per = 4; break;
-    case Glide: grid(4.f / 3); per = 4.f / 3 * ms >= 100 - tol ? 1 : 2; break;
-    case Space: { const int k = L >= 4 ? (int)(rnd() * (quick && !tri ? 3 : 2)) : 0; n = 0; if (k == 1) tt[n++] = L - 4.f; else if (k == 2) tt[n++] = L - 2.f; tt[n++] = L - 1.f; break; }
-    default: /* Pickup */ n = 0; if (tri) { if (L >= 3) tt[n++] = L - 8.f / 3; tt[n++] = L - 4.f / 3; } else if (quick) { if (L >= 3) tt[n++] = L - 3.f; if (L >= 2) tt[n++] = L - 2.f; tt[n++] = L - 1.f; } else { if (L >= 3) tt[n++] = L - 3.f; tt[n++] = L - 1.f; } snareFirst = n > 2 && rnd() < .4f; break;
+    case Pairs: grid(bpm <= 90 ? 1.f : 2.f); if (bpm > 90 && L >= 8 && okGap(w1 - 2, w1 - 1, true, true)) add(w1 - 1); per = 2; break;
+    case Trip: if (bpm <= 125 || (kit == 22 && tq * ms >= PAIR - tol)) grid(tq); else if (tq * ms >= PAIR - tol) { n = 0; for (int b = (w0 + 3) / 4 * 4 - 4; b < w1; b += 4) { add((float)b); add(b + 8.f / 3); } } else grid(8.f / 3);
+        per = tq * ms >= GAP - tol ? 1 : 2; break;
+    case KickTom: { n = 0; const int g = std::max(1, L / 4), gk = std::clamp((int)std::lround(g * (.4f + .6f * a)), 1, g);
+        for (int k = gk; k >= 1; --k) { add(w1 - 4.f * k); add(w1 - 4.f * k + tq); } per = 2; kickAfter = true; nd = gk; break; }
+    case Unison: grid(2); per = 64; kickEach = true; nd = 1; break;
+    case SnareTom: grid(2); per = 1; ghosts = true; break;
+    case Space: { n = 0; const int k = (int)(rnd() * 3);
+        if (tri) { if (k) add(w1 - 8.f / 3); add(w1 - tq); } else if (k == 1) { add(w1 - 4); add(w1 - 1); } else if (k == 2 && okGap(w1 - 2, w1 - 1, false, true)) { add(w1 - 2); add(w1 - 1); } else add(w1 - 1);
+        per = 1; nd = n; break; }
+    case Pickup: n = 0; if (tri) { if (L >= 3) add(w1 - 8.f / 3); if (tq * ms >= PAIR - tol) add(w1 - tq); } else { if (L >= 8 && rnd() < .4f) add(w1 - 6); add(w1 - 3); if (bpm <= 90 && rnd() < .5f) add(w1 - 2); add(w1 - 1); }
+        per = 1; nd = n; break;
+    case Roll: n = 0; for (int k = (L >= 16 ? 4 : 2); k >= 0; --k) add(w1 - 2 - 3.f * k); per = std::max(1, n - 1); nd = 2; break;
+    case Glide: grid(tq); per = tq * ms >= GAP - tol ? 1 : 2; nd = 3; break;
     }
-    struct W { float t; int g; } w[64]; int nw = 0, k = 0, c = 0;
-    for (int i = 0; i < n; ++i) { const float t = tt[i]; if (t < 0) continue;
-        if (nw) { const float g = (real(t) - real(w[nw - 1].t)) * ms; if (c >= per) { if (g < 100 - tol) continue; ++k; c = 0; } if (g < 75 - tol) continue; }
-        w[nw++] = {t, k}; ++c; }
-    if (nw == 0) return 0;
-    const int G = w[nw - 1].g + 1, sn = snareFirst && G > 2 && (mask >> 2 & 1) ? 1 : 0;
-    const int lo = std::max(0, nt - 1 - (int)(rnd() * std::min(3, nt))), hi = std::min(lo, (int)(rnd() * std::min(4, nt)));
-    const float v0 = .56f + .14f * rnd(); int m = 0;
-    for (int i = 0; i < nw && m < maxNotes - 3; ++i) {
-        const int g = w[i].g; int pad;
-        if (g < sn) pad = 2; else { const int G2 = G - sn, j = g - sn; pad = T[unison ? lo : G2 <= 1 ? lo : hi + (int)std::lround((lo - hi) * j / (float)(G2 - 1))]; }
-        const float f = nw > 1 ? i / (float)(nw - 1) : 1.f, vel = i == nw - 1 ? (a < .34f ? .9f : 1.f) : v0 + (.9f - v0) * std::pow(f, 1.2f);
-        o[m++] = {w[i].t, (uint8_t)pad, vel};
-        if (ghosts && w[i].t + 1 < L - 1 && (mask >> 2 & 1) && rnd() < .75f) o[m++] = {w[i].t + 1, 2, .3f + .1f * rnd()};
-        if (kickEvery && (i + 1 == nw || w[i + 1].g != w[i].g) && (mask & 1)) o[m++] = {w[i].t + kickU, 0, .8f}; // tom, tom, kick
-        if (unison && (mask & 1)) o[m++] = {w[i].t, 0, std::min(1.f, vel + .1f)};
-        if (unison && i == nw - 1 && (mask >> 2 & 1)) o[m++] = {w[i].t, 2, 1.f};
+    if (shape != Space && shape != Pickup && shape != KickTom) { const int want = std::clamp((int)std::lround(capN * (.3f + .7f * a)), 1, capN); if (n > want) { std::memmove(c, c + (n - want), want * sizeof(float)); n = want; } }
+    if (L >= 8 && a < .8f && n > 2 && shape != KickTom) { // a rest of an eighth at least
+        auto rested = [&] { if (c[0] >= w0 + 2 - 1e-3f) return true; for (int i = 1; i < n; ++i) if (c[i] - c[i - 1] >= 8.f / 3 - 1e-3f) return true; return false; };
+        while (n > 2 && !rested()) { std::memmove(c, c + 1, (n - 1) * sizeof(float)); --n; } }
+    if (n == 0) return 0;
+    // which drum: down the path, at least `per` notes to a drum, moving on only with 150 ms (125 into the crash), a pair with 125
+    int accent = -1; float first = c[0];
+    const int accLo = kit == 2 || kit == 7 ? 1 : kit == 21 ? 2 : 0; // the highest tom an accent may use: 250 Hz at most (Jazz 270)
+    if (!noTop && n >= 3 && shape != Unison && shape != KickTom && rnd() < .2f) { accent = pick2(accLo, top - 1); int k = 0; for (int i = 1; i < n; ++i) if (okGap(first, c[i], false, false)) c[k++] = c[i]; n = k; if (nd >= maxDr) nd = maxDr - 1; }
+    float wt[48]; int wg[48], nw = 0, g = 0, cnt = 0;
+    for (int i = 0; i < n; ++i) { const bool last = i == n - 1;
+        if (nw) { if (cnt >= per) { if (!okGap(wt[nw - 1], c[i], false, last)) continue; ++g; cnt = 0; } else if (!okGap(wt[nw - 1], c[i], true, false)) continue; }
+        wt[nw] = c[i]; wg[nw++] = g; ++cnt; }
+    if (nw == 0 && accent < 0) return 0;
+    const int G = nw ? wg[nw - 1] + 1 : 0; nd = std::clamp(nd, 1, std::min(maxDr, std::max(1, G)));
+    const int lo = shape == Space || shape == Pickup ? pick2(6, 8) : pick2(6, 8), hi = std::max(top, std::min(lo - nd + 1, top + pick2(0, 2)));
+    int path[4]; for (int k = 0; k < nd; ++k) path[k] = nd == 1 ? lo : (int)std::floor(hi + (lo - hi) * k / (float)(nd - 1) + .5f);
+    const bool snareFirst = !kickEach && !ghosts && shape != Roll && shape != Glide && hasSnare && nd >= 3 && G > 2 && rnd() < .3f;
+    const int total = nw + (accent >= 0), house = kit == 0;
+    const float v0 = .56f + .14f * rnd(); int k = 0;
+    auto velAt = [&](int i) { const float f = total > 1 ? i / (float)(total - 1) : 1.f; const float v = i == total - 1 ? (a < .34f ? .9f : 1.f) : v0 + (.9f - v0) * std::pow(f, 1.2f); return house ? .25f + .25f * v : v; };
+    if (accent >= 0) emit(first, tom(accent), velAt(k++));
+    for (int i = 0; i < nw; ++i, ++k) {
+        const int gi = wg[i]; int pad = tom(path[G <= 1 || nd == 1 ? nd - 1 : (int)std::floor(gi * (nd - 1) / (float)(G - 1) + .5f)]);
+        if (snareFirst && gi == 0) pad = 2;
+        if (shape == Space && n == 2 && i == 0 && !tri && rnd() < .3f && hasSnare) pad = 2;
+        const float vel = velAt(k); emit(wt[i], pad, vel);
+        if (ghosts && i + 1 < nw && hasSnare && rnd() < .75f) emit(wt[i] + 1, 2, .3f + .1f * rnd());
+        if (kickAfter && hasKick && (i + 1 == nw || wg[i + 1] != gi)) emit(wt[i] + tq, 0, .8f);
+        if (kickEach && hasKick) emit(wt[i], 0, std::min(1.f, vel + .1f));
+        if (kickEach && i == nw - 1 && hasSnare) emit(wt[i], 2, house ? .5f : 1.f);
     }
-    int out = 0; for (int i = 0; i < m; ++i) if (o[i].t < L - 1e-3f) o[out++] = o[i];
-    return out;
+    return m;
 }
 
 // mask: the pads the kit has. drums: the groove is written for the drum kits' pad layout (kick 0, snare 2, toms 5 7 9 11 12 14 and 1.0.12 C1-C3, crash 13).
@@ -116,14 +188,14 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
                     else if (r > 1 - a * .2f && stepOf(v[i]) + 1 < w1) put(stepOf(v[i]) + 1, v[i].pad, .4f); } }
             else if (part == FHits) { if (!extra.empty()) for (int s = w0; s < w1; ++s) { const float r = rnd(), k = rnd(), l = rnd(); if (r < a * .35f) { bool kick = false; for (auto& h : v) kick |= drums && h.pad == 0 && stepOf(h) == s; if (!kick) put(s, extra[std::min(extra.size() - 1, (size_t)(k * extra.size()))], .3f + .25f * l); } } } /* never on top of a kick */
             else if (part == FFill && drums && !brush) { // 1.0.12: a drummer's fill (drummerFill above)
-                FillNote o[96]; const int m = drummerFill(o, 96, p.kit, mask, p.bpm, swing, len, a, rnd); if (m == 0) continue;
+                FillNote o[96]; const int m = drummerFill(o, 96, p.kit, mask, p.bpm, swing, w0 % 16, len, a, rnd); if (m == 0) continue;
                 const float ms = 15000.f / std::clamp(p.bpm, 40.f, 400.f); bool kicks = false; float first = 1e9f;
-                for (int i = 0; i < m; ++i) { kicks |= o[i].pad == 0; first = std::min(first, w0 + o[i].t); }
+                for (int i = 0; i < m; ++i) { kicks |= o[i].pad == 0 || o[i].pad == 255; first = std::min(first, w0 + o[i].t); } // 255: a drop, the beat cleared
                 const float from = first + (std::fabs(first - std::round(first)) < 1e-3f && ((int)std::lround(first) & 1) ? swing : 0.f) - 100 / ms; // the hands leave the groove 100 ms before the first note
                 for (auto& h : v) { if (h.at < from || stepOf(h) >= w1) continue;
                     if (h.pad != 0) h.vel = 0; /* hats, snare, toms: the hands are on the fill */ else if (h.at >= first - 1e-3f && (kicks || (h.step % 4 && a > .5f))) h.vel = 0; } /* the kick keeps the quarter notes, unless the fill plays it */
                 v.erase(std::remove_if(v.begin(), v.end(), [](const GrooveHit& h) { return h.vel <= 0; }), v.end());
-                for (int i = 0; i < m; ++i) { const float t = w0 + o[i].t; if (std::fabs(t - std::round(t)) < 1e-3f) put((int)std::lround(t), o[i].pad, o[i].vel); else putAt(t, o[i].pad, o[i].vel); }
+                for (int i = 0; i < m; ++i) { if (o[i].pad == 255) continue; const float t = w0 + o[i].t; if (std::fabs(t - std::round(t)) < 1e-3f) put((int)std::lround(t), o[i].pad, o[i].vel); else putAt(t, o[i].pad, o[i].vel); }
                 if (q.pos == 2 && a >= .5f) { const int next = w1 % total; if (mask >> crash & 1) put(next, crash, .9f); if (mask & 1) put(next, 0, 1.f); } } // out of a big fill: crash and kick on the one
             else if (part == FFill) {
                 bool first = true; for (auto& h : v) if (in(h)) { const float r = rnd(); if (h.pad == 0 ? (a > .8f && !first) : r < .4f + .6f * a) h.vel = 0; if (h.pad == 0) first = false; }

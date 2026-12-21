@@ -70,6 +70,9 @@ endif()
 # --- tests ---
 add_executable(NBEngineTest tests/EngineTest.cpp ${R}/engine/Imprints.cpp ${R}/engine/Bodies.cpp ${R}/engine/AudioFile.cpp)
 target_link_libraries(NBEngineTest PRIVATE Threads::Threads)
+if(MSVC) # 1.0.11: the test's one long main() keeps dozens of kits (34 KB each) and patterns on the stack, and MSVC gives each its own room: past Windows' 1 MB it crashed at once
+  target_link_options(NBEngineTest PRIVATE /STACK:16777216)
+endif()
 add_test(NAME niilbongo_engine COMMAND NBEngineTest)
 if(APPLE)
   add_executable(NBPanelTest tests/MacPanelTest.mm)

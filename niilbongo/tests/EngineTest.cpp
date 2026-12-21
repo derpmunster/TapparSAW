@@ -13,6 +13,7 @@ static float run(Drums& d, int n, bool* finite = nullptr) { // peak of n samples
     return pk;
 }
 int main() {
+    std::setvbuf(stdout, nullptr, _IONBF, 0); // every line out at once, so a crash in CI still shows the last check that ran
     const int sr = 48000;
     { // every factory pad sounds, stays finite and under the limiter's ceiling, and ends
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); bool finite = true, sounds = true, ends = true, under = true; int pads = 0;

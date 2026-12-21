@@ -75,14 +75,23 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
     p = Pattern(); const int at = grooveIndex(number); if (at < 0) return;
     FactoryGroove g = kFactoryGrooves[at]; if (swingAs != kAsWritten) g.swing = std::clamp(swingAs, 0.f, .45f); if (feelAs != kAsWritten) g.feel = std::clamp(feelAs, 0.f, 1.6f);
     p.number = g.number; p.kit = g.kit; p.steps = g.steps; p.bpm = g.bpm; p.swing = g.swing; p.feel = g.feel; std::snprintf(p.name, sizeof p.name, "%s", g.name);
+    // 1.0.11 (Eetu's brief): hits can be the digits 1 to 9 as well, velocities .1 to .9 (a ghost stroke at 20-35 is a 2); a row's
+    // pad can carry a push and a drift in milliseconds, pad@push~drift: (percussion leaning 8 ms ahead of the beat, a brush's
+    // sweeps wandering 10-15 ms either way). The drift is the same each time a groove is read.
+    uint32_t dseed = 0x85EBCA6Bu * (uint32_t)(g.number + 1); auto dr = [&] { dseed = dseed * 1664525u + 1013904223u; return (int)(dseed >> 9 & 0xFFFF) / 32767.5f - 1; }; // -1..1
+    const float msSteps = g.bpm / 15000.f; // a sixteenth lasts 15000 / bpm ms
     for (const char* s = g.hits; *s;) {
-        char* e; int pad = (int)std::strtol(s, &e, 10); if (*e != ':') break; s = e + 1;
+        char* e; int pad = (int)std::strtol(s, &e, 10); float push = 0, drift = 0;
+        if (*e == '@') push = std::strtof(e + 1, &e);
+        if (*e == '~') drift = std::strtof(e + 1, &e);
+        if (*e != ':') break; s = e + 1;
         const bool roll = pad >= 100 && pad < 200, legato = pad >= 200; pad %= 100; /* 1.0.7: a row numbered pad + 100 is a roll, two thirty-second notes a step */
         const int first = p.count; /* 1.0.10: a row numbered pad + 200 is legato, each hit held until the next one on it (a brush's sweeps) */
         for (int i = 0; *s && *s != ';'; ++s, ++i) {
-            const float v = *s == 'X' ? 1.f : *s == 'x' ? .8f : *s == 'o' ? .6f : *s == '.' ? .35f : 0.f;
-            if (v > 0 && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {roll ? (float)i : i + (i & 1 ? g.swing : 0.f), (uint8_t)pad, (uint8_t)i, v};
-            if (v > 0 && roll && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {i + .5f, (uint8_t)pad, (uint8_t)i, v * .88f};
+            const float v = *s == 'X' ? 1.f : *s == 'x' ? .8f : *s == 'o' ? .6f : *s == '.' ? .35f : *s >= '1' && *s <= '9' ? (*s - '0') * .1f : 0.f;
+            const float lean = v > 0 && g.feel > 0 && (push != 0 || drift != 0) ? (push + drift * dr()) * msSteps : 0.f; // none in a tight groove
+            if (v > 0 && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {std::max(0.f, (roll ? (float)i : i + (i & 1 ? g.swing : 0.f)) + lean), (uint8_t)pad, (uint8_t)i, v};
+            if (v > 0 && roll && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {std::max(0.f, i + .5f + lean), (uint8_t)pad, (uint8_t)i, v * .88f};
         }
         if (legato) for (int h = first; h < p.count; ++h) { const float next = h + 1 < p.count ? p.hit[h + 1].at : p.hit[first].at + p.steps; p.hit[h].len = std::clamp(next - p.hit[h].at - .25f, 1.f, 16.f); }
         if (*s == ';') ++s;

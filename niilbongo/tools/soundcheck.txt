@@ -1,20 +1,23 @@
 # Written by soundcheck.py: decibels kits.py adds to a pad's level. Cumulative: run the check again after kits.py.
 Afro|Agogo Hi|-4.6
 Afro|Agogo Lo|-4.9
-Afro|Balafon Hi|-8.1
-Afro|Balafon Lo|-7.5
-Afro|Clap|-11.1
-Afro|Conga|-3.3
+Afro|Balafon Hi|-11.1
+Afro|Balafon Lo|-9.9
+Afro|Clap|-12.8
+Afro|Conga|-6.2
 Afro|Dundun Bell|-7.1
-Afro|Kalimba|-8.5
-Afro|Seed Rattle|-1.6
+Afro|Kalimba|-11.2
+Afro|Log Drum|-1.2
+Afro|Seed Rattle|-3.9
 Afro|Shekere|-0.6
-Afro|Udu Hi|-0.6
+Afro|Udu Hi|-3
+Afro|Woodblock|-7
 Breakbeat|Clap Room|-3.6
 Breakbeat|Conga|-2
 Breakbeat|Cowbell|-7.7
 Breakbeat|Crash|-0.9
 Breakbeat|Ride Bell|-4.9
+Breakbeat|Woodblock|-3.6
 DnB|Clap Layer|-3.8
 DnB|Crash|-1.3
 DnB|Noise Riser|-4.4
@@ -41,15 +44,17 @@ Foley|Window Tap|-10
 Foley|Zipper|-11.8
 GM Acoustic|Chinese Cymbal|-2.4
 GM Acoustic|Cowbell|-4.9
+GM Acoustic|Hi Timbale|-0.6
 GM Acoustic|High Agogo|-0.8
-GM Acoustic|Open Hi Conga|-0.5
-GM Acoustic|Ride Bell|-1.8
+GM Acoustic|Open Hi Conga|-2.3
+GM Acoustic|Ride Bell|-2.7
 GM Acoustic|Vibraslap|-6.6
 Hip-Hop|Conga|-2.1
 Hip-Hop|Cowbell|-10.6
 Hip-Hop|Open Hat|-0.7
 Hip-Hop|Scratch|-4.4
 Hip-Hop|Snare|-1.1
+Hip-Hop|Woodblock|-3.4
 House|Clap Room|-3
 House|Cowbell|-2.9
 House|Hi Tom|-1.5
@@ -77,22 +82,28 @@ Jungle|Timbale|-5.3
 Latin|Agogo Hi|-2.1
 Latin|Agogo Lo|-2.9
 Latin|Chimes|-9.3
-Latin|Conga Open|-1.7
+Latin|Conga Open|-3.4
 Latin|Cowbell Hi|-6
 Latin|Cowbell Lo|-6.4
+Latin|Cuica Hi|-1.1
 Latin|Guiro|-3.2
-Latin|Guiro Long|-4.3
-Latin|Quinto|-1.7
-Latin|Timbale Hi|-1.2
+Latin|Guiro Long|-7
+Latin|Quinto|-2.9
+Latin|Timbale Hi|-1.7
+Latin|Timbale Lo|-1.3
 Latin|Triangle|-8.3
 Latin|Whistle|-7.1
+Latin|Woodblock|-3.3
 Lo-fi Chill|Bell Soft|-15.1
 Lo-fi Chill|Conga Soft|-2.6
 Lo-fi Chill|Kalimba|-11.9
 Lo-fi Chill|Snare Brush|-6.8
+Lo-fi Chill|Wood Knock|-2.2
 Metal|Cowbell|-6.2
-Metal|Ride Bell|-3.9
-Metal|Snare Crack|-5.8
+Metal|Crash|-0.7
+Metal|Open Hat|-0.7
+Metal|Ride Bell|-5.1
+Metal|Snare Crack|-8.1
 Metal and Bells|Anvil|-7.5
 Metal and Bells|Brake Drum|-3
 Metal and Bells|Cowbell|-3.1
@@ -129,12 +140,14 @@ Orchestral|Ratchet|-5.9
 Orchestral|Snare Drum|-3.4
 Orchestral|Suspended Cymbal|-4.4
 Orchestral|Tambourine|-4.1
+Orchestral|Temple Block Hi|-2.4
 Orchestral|Timpani Hi|-1.6
 Orchestral|Triangle|-13.1
 Orchestral|Tubular Bell|-12.6
+Orchestral|Woodblock|-2.2
 Orchestral|Xylophone|-9.6
 Pop Rock|Cowbell|-4.6
-Pop Rock|Ride Bell|-2.5
+Pop Rock|Ride Bell|-3.4
 Synthetic|Downlifter|-4.2
 Synthetic|FM Bell|-4.5
 Synthwave|Hi Tom|-0.6

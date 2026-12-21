@@ -63,6 +63,11 @@ jobs:
         with: { name: 'NiilBongo-${{ env.V }}-Windows', path: 'zips/NiilBongo-${{ env.V }}-Windows.zip', compression-level: 0 }
       - uses: actions/upload-artifact@v4
         with: { name: 'NiilBongo-${{ env.V }}-Mac', path: 'zips/NiilBongo-${{ env.V }}-Mac.zip', compression-level: 0 }
+      - name: Groove reel # 1.0.11 (Eetu): every release carries a fresh demo reel and its timings, for the website
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        run: |
+          command -v ffmpeg > /dev/null && python3 -c 'import numpy' 2> /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-numpy; }
+          bash niilbongo/dev/reel.sh reel
       - name: Draft release
         if: github.event_name == 'workflow_dispatch' && inputs.release
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
@@ -75,4 +80,4 @@ jobs:
             echo "::error::$T is already published: give the next build a new version"; exit 1
           fi
           gh release edit "$T" --target "$GITHUB_SHA"
-          gh release upload "$T" zips/*.zip --clobber
+          gh release upload "$T" zips/*.zip reel/* --clobber

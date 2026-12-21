@@ -517,8 +517,8 @@ private:
         return t[std::clamp(m, 0, kNumInstruments - 1) * 6 + std::clamp(k, 0, 5)].c_str();
     }
     std::vector<MenuItem> instrumentMenu() const {
-        static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars and harp", {MNylon, MSteel, MHarp, MPluckBass}},
-            {L"Strings", {MViolin, MCello, MDouble, MStrings, MPizz}}, {L"Brass", {MTrumpet, MMuted, MTrombone, MHorn, MBrass}}, {L"Woodwinds", {MFlute, MClarinet, MOboe, MSax}}};
+        static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars", {MNylon, MSteel, MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo}},
+            {L"Harp and bass", {MHarp, MPluckBass}}, {L"Strings", {MViolin, MCello, MDouble, MStrings, MPizz}}, {L"Brass", {MTrumpet, MMuted, MTrombone, MHorn, MBrass}}, {L"Woodwinds", {MFlute, MClarinet, MOboe, MSax}}};
         std::vector<MenuItem> out; const int now = model();
         for (const auto& g : groups) { MenuItem f{0, g.name}; for (int m : g.models) { MenuItem it{200 + m, wideText(kInstruments[m]), m == now}; it.grayed = !modelBuilt(m); f.sub.push_back(it); } out.push_back(f); }
         return out;
@@ -1241,7 +1241,7 @@ private:
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.11.2\n\nA free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph. MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
+        else if (r == 4) win->message(L"TapparSAW 1.12.0\n\nA free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph. MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
         changed(); dirty();
     }
 
@@ -1788,6 +1788,9 @@ private:
             for (int i : {0, 1, 3, 4, 5}) g.FillRectangle(&f, kx + kw * (i + 1) - kw * .3f, ky, kw * .6f, kh * .58f);
             if (fam == FamEPiano) { PointF v[17]; for (int i = 0; i < 17; ++i) v[i] = PointF(kx + (w - 24) * i / 16.f, y + 22 - 8 * std::sin(i * .785398f)); g.DrawLines(&p, v, 17); } // the tine's ring
             else g.DrawBezier(&p, PointF(kx, ky - 6), PointF(kx + 10, y + 10), PointF(kx + w - 34, y + 12), PointF(kx + w - 24, ky - 6)); // the lid
+        } else if (fam == FamGuitar) { // a guitar from the front: the body's two bouts, the sound hole, the neck and its strings (1.12)
+            const float bx = x + 10, by = y + h / 2; g.DrawEllipse(&p, bx, by - 26, 34.f, 52.f); g.DrawEllipse(&p, bx + 24, by - 20, 28.f, 40.f); g.FillEllipse(&f, bx + 30, by - 7, 14.f, 14.f);
+            g.DrawLine(&p, bx + 52, by - 6, x + w - 8, by - 9); g.DrawLine(&p, bx + 52, by + 6, x + w - 8, by + 9); Pen t(skin().accent, 1); for (int i = -2; i <= 2; ++i) g.DrawLine(&t, bx + 6, by + i * 3.f, x + w - 8, by + i * 3.6f);
         } else if (fam == FamPluck || fam == FamBowed) {
             for (int i = 0; i < 4; ++i) { const float sx = x + 22 + (w - 44) * i / 3.f; if (fam == FamPluck && i == 1) g.DrawBezier(&p, PointF(sx, y + 12), PointF(sx + 9, y + 40), PointF(sx + 9, y + 58), PointF(sx, y + h - 12)); else g.DrawLine(&p, sx, y + 12, sx, y + h - 12); }
             if (fam == FamBowed) { Pen bow(skin().text, 2); g.DrawLine(&bow, x + 8, y + 64, x + w - 8, y + 44); g.DrawLine(&bow, x + 8, y + 70, x + w - 8, y + 50); }

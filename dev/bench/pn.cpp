@@ -1,4 +1,4 @@
-// pn "<preset>" <morph+1 or -1 keep> <note> <vel> <secs> out.wav [Param=value ...]   (key up 1 s before the end)
+// pn "<preset>" <morph+1 or -1 keep> <note> <vel> <secs> out.wav [Param=value ... pedal=1]   (key up 1 s before the end)
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -12,6 +12,7 @@ int main(int argc, char** argv) {
   auto ins = std::make_unique<Instrument>(); auto& s = ins->synth; s.setSampleRate(48000); s.setTempo(120); ins->loadPreset(pi);
   const int morph = atoi(argv[2]); if (morph > 0) s.imprint.set(builtInImprint(morph - 1));
   for (int a = 7; a < argc; ++a) { std::string t = argv[a]; auto e = t.find('='); std::string k = t.substr(0, e); float val = std::stof(t.substr(e + 1));
+    if (k == "pedal") { s.setPedal(val > .5f); continue; } // pedal=1: the sustain pedal down for the whole note
     for (int p = 0; p < NumParams; ++p) if (k == std::to_string(p)) s.set(p, toNorm(p, val)); }
   const float secs = std::stof(argv[5]); const int N = (int)(secs * 48000);
   std::vector<float> L(N), R(N); VoiceInput v; v.pitchCents = 100.f * std::stof(argv[3]); v.gainL = v.gainR = 1; v.velocity = std::stof(argv[4]);

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(TapparSAW VERSION 1.11.2 LANGUAGES CXX)
+project(TapparSAW VERSION 1.12.0 LANGUAGES CXX)
 if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "")
   enable_language(OBJCXX)

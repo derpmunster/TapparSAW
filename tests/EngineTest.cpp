@@ -76,6 +76,13 @@ int main(int argc, char** argv) {
       double keys = 0; { double lo = 99, hi = -99; for (float note : {36.f, 48.f, 60.f, 72.f}) { const double l = loud(Filter::VowelTenor, 800, note); lo = std::min(lo, l); hi = std::max(hi, l); } keys = hi - lo; }
       printf("      Vowel filters %.1f dB against the low-passes at 2 kHz; across the Cutoff within %.1f dB, across four octaves of keys %.1f dB\n", mean - others, spread, keys);
       check(fabs(mean - others) < 4 && spread < 5 && keys < 4, "the Vowel filters are about as loud as the others, whatever the vowel or key"); }
+    { // projects saved before the guitars keep their instrument: 1.12 put eight more at the end of the list (state-111.bin: Grand Piano, knobs .1 to .6, as 1.11 stored them)
+      bool ok = true; std::ifstream in("tests/state-111.bin", std::ios::binary); std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), {}); auto i = std::make_unique<Instrument>();
+      ok &= !d.empty() && i->load(d.data(), d.size()) && (int)std::lround(toReal(InsModel, i->synth.get(InsModel))) == MGrand && fabsf(i->synth.get(Ins3) - .3f) < 1e-6f && fabsf(i->synth.get(Cutoff) - .321f) < 1e-6f;
+      for (int m = 0; m < kInstruments111; ++m) { auto a = std::make_unique<Instrument>(); auto s = a->save(); int32_t flags; std::memcpy(&flags, &s[12], 4); flags &= ~16; std::memcpy(&s[12], &flags, 4); const float n = m / (float)(kInstruments111 - 1); std::memcpy(&s[48 + 4 * InsModel], &n, 4);
+          auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)std::lround(toReal(InsModel, b->synth.get(InsModel))) == m; } // every choice 1.11 could store
+      for (int m = 0; m < kNumInstruments; ++m) { auto a = std::make_unique<Instrument>(); a->synth.set(InsModel, toNorm(InsModel, (float)m)); auto s = a->save(); auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)std::lround(toReal(InsModel, b->synth.get(InsModel))) == m; }
+      check(ok, "a project from 1.11 keeps its instrument, and every instrument of today comes back as saved"); }
     { // projects saved before the Vowel filters keep their filter type: 1.10 put four more at the end of the list
       bool ok = true; std::ifstream in("tests/state-19.bin", std::ios::binary); std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), {}); auto i = std::make_unique<Instrument>();
       ok &= !d.empty() && i->load(d.data(), d.size()) && (int)toReal(FType, i->synth.get(FType)) == Filter::Thick24 && fabsf(toReal(Cutoff, i->synth.get(Cutoff)) - 777) < 1 && (int)toReal(DistType, i->synth.get(DistType)) == 5;
@@ -499,6 +506,25 @@ int main(int argc, char** argv) {
         const double up = pedal(false), down = pedal(true); const Buf top = play(MGrand, 96, .7f, 9600, 24000), held = play(MGrand, 96, .7f, 33600, 0);
         printf("      grand C4 1-2 s: %.1f dB pedal up, %.1f dB down; C7 let go after 0.4 s: %.1f dB against held\n", db(up), db(down), db(rms(top, 9600 + 19200, 4800) / rms(held, 9600 + 19200, 4800)));
         check(down > up * 1.12 && rms(top, 9600 + 19200, 4800) > rms(held, 9600 + 19200, 4800) * .4, "a piano rings along with the pedal down, and its top keys have no dampers (only the 4 s amp release)"); }
+      { // the guitars (1.12): a chord's strings sound one after the other with Strum up, the palm and a dead note stop the string, a legato step
+        // hammers on without a new pluck (the string keeps ringing at the new length), and a note goes on the string with the lowest fret
+        auto gt = [](int model, float strum, float mute, int mode, std::initializer_list<int> keys, int gap, int total) { Rig r; r.plain(); r.set(InsModel, (float)model); r.set(ARel, 4000); r.set(VMode, (float)mode);
+            for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[model].def[k]); r.s.set(Ins3, mute); r.s.set(Ins6, strum);
+            bool first = true; for (int key : keys) { if (!first && gap) r.run(gap); VoiceInput v = Rig::note(key, .6f); v.velocity = .7f; r.s.noteOn(v); first = false; } r.run(total); return r.L; };
+        auto early = [&](const Buf& b) { return rms(b, 0, 720) / rms(b, 0, 19200); }; // how much of the first 0.4 s is in its first 15 ms
+        const Buf tight = gt(MSteel, 0, .3f, 0, {48, 52, 55, 60}, 0, 19200), spread = gt(MSteel, .8f, .3f, 0, {48, 52, 55, 60}, 0, 19200);
+        const Buf open = gt(MSteel, 0, .3f, 0, {52}, 0, 48000), palm = gt(MSteel, 0, .72f, 0, {52}, 0, 48000), dead = gt(MSteel, 0, 1, 0, {52}, 0, 48000);
+        const Buf hammer = gt(MNylon, 0, .3f, 2, {48, 52}, 24000, 24000), plucked = gt(MNylon, 0, .3f, 0, {48, 52}, 24000, 24000);
+        const double hv = rms(hammer, 24000, 2400) / rms(hammer, 21600, 2400), pv = rms(plucked, 24000, 2400) / rms(plucked, 21600, 2400); // the step against the note just before it
+        const double e4 = 440 * exp2((52 - 69) / 12.), c3 = 440 * exp2((48 - 69) / 12.), moved = level(hammer, e4, 48000, 28800, 9600) / std::max(level(hammer, c3, 48000, 28800, 9600), 1e-9);
+        const Guitar::Kind& K = Guitar::kind(MSteel);
+        const bool strings = Guitar::stringFor(K, 64) == 5 && Guitar::stringFor(K, 60) == 4 && Guitar::stringFor(K, 40) == 0 && Guitar::stringFor(K, 40, 1) == 1 && Guitar::stringFor(K, 64, 0, 2) == 3 && Guitar::stringFor(K, 30) == 0;
+        printf("      chord in its first 15 ms: %.2f tight, %.2f strummed; E3 at 0.5 s: open %.1f dB, palm %.1f dB, dead %.1f dB (dead peak %.1f dB); the step: hammer-on x%.2f, new pluck x%.2f, E3 over C3 after %.1f dB\n",
+               early(tight), early(spread), db(rms(open, 24000, 4800)), db(rms(palm, 24000, 4800)), db(rms(dead, 24000, 4800)), db(rms(dead, 0, 2400)), hv, pv, db(moved));
+        check(early(spread) < early(tight) * .6, "a strummed chord's strings arrive one after the other");
+        check(rms(palm, 24000, 4800) < rms(open, 24000, 4800) * .25 && rms(dead, 24000, 4800) < rms(palm, 24000, 4800) * .5 && rms(dead, 0, 2400) > rms(open, 0, 2400) * .05, "the palm shortens a note, a dead note is a knock");
+        check(hv < pv * .5 && moved > 2, "a legato step hammers on: the string keeps ringing at the new pitch without a new pluck");
+        check(strings, "a note goes on the string with the lowest fret, leaving higher strings for a chord's higher notes"); }
     }
     printf("%d failed\n", bad); return bad;
 }

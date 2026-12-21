@@ -81,8 +81,9 @@ inline const char* const kEchoFilters[] = {"Soft", "LP 12", "LP 24", "HP 12", "H
 inline const char* const kOffOn[] = {"Off", "On"};
 // The real instruments (1.11), in the order of the Instrument choice. Off keeps Osc 1. Saved as a position in this list: only ever add to the end.
 inline const char* const kInstruments[] = {"Off", "Tine Piano", "Reed Piano", "FM Piano", "Grand Piano", "Upright Piano", "Felt Piano", "Nylon Guitar", "Steel Guitar", "Harp", "Plucked Bass", "Pizzicato",
-                                           "Trumpet", "Muted Trumpet", "Trombone", "French Horn", "Brass Section", "Violin", "Cello", "Double Bass", "Strings", "Flute", "Clarinet", "Oboe", "Saxophone"};
-constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[0]);
+                                           "Trumpet", "Muted Trumpet", "Trombone", "French Horn", "Brass Section", "Violin", "Cello", "Double Bass", "Strings", "Flute", "Clarinet", "Oboe", "Saxophone",
+                                           "Parlour Guitar", "Twelve-String", "Single Coil Guitar", "Humbucker Guitar", "Jazz Guitar", "Ukulele", "Mandolin", "Banjo"}; // the guitars of 1.12, appended
+constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[0]), kInstruments111 = 25; // how many 1.11 had: its saved projects count the choice out of 25
 inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
 inline const char* const kModes[] = {"Poly", "Mono", "Legato"};
 inline const char* const kSync[] = {"Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4 D", "1/4", "1/4 T", "1/8", "1/8 T", "1/16"};
@@ -326,6 +327,8 @@ inline float from14(int p, float n) {
 }
 // A filter type saved by 1.5 to 1.9 as today's: 1.10 added the four Vowel filters at the end of the list, which moves the old
 // ones in the 0 to 1 range. A project knows it is from before 1.10 by a flag in its header (Instrument::load).
+// Turns an Instrument choice saved by 1.11 (25 instruments) into today's: the list grew by the guitars in 1.12.
+inline float from1112(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments111 - 1))) : n; }
 inline float from19(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters19 - 1))) : n; }
 // Turns a value saved by 1.3 or older into today's. Envelope times ran from 1 or 2 ms to 10 s, the compressor's splits moved less, there were three distortions and no free delay time.
 inline float from13(int p, float n) {

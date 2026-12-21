@@ -114,6 +114,7 @@ public:
     void DrawRectangle(const Pen* p, float x, float y, float w, float h) { p->stroke([NSBezierPath bezierPathWithRect:NSMakeRect(x, y, w, h)]); }
     void FillPath(const Brush* b, const GraphicsPath* p) { b->fill(p->ns()); } void DrawPath(const Pen* p, const GraphicsPath* q) { p->stroke(q->ns()); }
     void FillEllipse(const Brush* b, float x, float y, float w, float h) { b->fill([NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x, y, w, h)]); }
+    void DrawEllipse(const Pen* p, float x, float y, float w, float h) { p->stroke([NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x, y, w, h)]); }
     void DrawArc(const Pen* p, float x, float y, float w, float, float start, float sweep) { if (sweep <= 0) return; NSBezierPath* q = [NSBezierPath bezierPath]; [q appendBezierPathWithArcWithCenter:NSMakePoint(x + w / 2, y + w / 2) radius:w / 2 startAngle:start endAngle:start + sweep clockwise:NO]; p->stroke(q); }
     void DrawBezier(const Pen* p, PointF a, PointF b, PointF c, PointF d) { GraphicsPath g; g.AddBezier(a, b, c, d); p->stroke(g.ns()); }
     void FillPolygon(const Brush* b, const PointF* v, int n) { GraphicsPath g; g.AddPolygon(v, n); b->fill(g.ns()); }

@@ -44,6 +44,8 @@ The 900 Axechops phrases added in 1.9 are written for TapparSAW by tools/chops_1
 
 The voices added in 1.10 use no recordings either. The four Vowel filters, the ten vowel waves and the eight Morph voices of the Voices group all come from one table of singers' formants (the frequency, level and width of five formants for each vowel as a bass, tenor, alto and soprano sing it: the classic measured table that formant synthesis has used for decades, as printed in the appendix of the Csound manual). tools/voices_110.cpp sings the Morph voices from it and tools/voices_110.sh makes them into instruments.
 
+The guitars added in 1.12 are models too: they play no recordings. Their constants were fitted against the General MIDI guitars of FluidR3 (MIT licence, as the MP3 renders in github.com/gleitz/midi-js-soundfonts); dev/bench/guitar_cmp.py lists the takes. Nothing of them is in TapparSAW.
+
 The real instruments added in 1.11 are models: they play no recordings. The brass, bowed strings and woodwinds take the level of each harmonic from measurements of CC0 recordings in the same two libraries, kept as numbers in engine/ModelSpectra.h (tools/spectra_111.py lists every take it measured: trumpet, muted trumpet, tenor trombone, horn, solo violin, cello section, solo double bass, violin section, flute, clarinet and oboe from VSCO 2 CE, tenor saxophone from VCSL). The harp and the pizzicato were checked against VSCO 2 CE recordings and the FM electric piano against the VCSL TX81Z, for how fast they fade; nothing of those recordings is in TapparSAW.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. The VST 3 SDK is used under the MIT License.

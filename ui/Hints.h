@@ -58,7 +58,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"How many times each note plays before the next one", L"Keeps the arpeggio playing after you let go. The next chord replaces it",
     L"How the filter's drive colours the sound: Soft rounds it, Warm adds body, Bite adds edge, Fuzz breaks it up",
     L"What the mod wheel does: Cutoff opens the filter, up to four octaves. Vibrato adds vibrato from LFO 1",
-    L"A real instrument in place of Osc 1: pianos, electric pianos, plucked strings, brass, strings and woodwinds. Off plays Osc 1",
+    L"A real instrument in place of Osc 1: pianos, electric pianos, guitars, plucked strings, brass, strings and woodwinds. Off plays Osc 1",
     L"The instrument's first knob", L"The instrument's second knob", L"The instrument's third knob", L"The instrument's fourth knob", L"The instrument's fifth knob", L"The instrument's sixth knob",
 };
 
@@ -87,6 +87,14 @@ inline const wchar_t* insHint(int model, int k) {
         {FamPluck, "Noise", L"The finger or pick noise at the start of each note"},
         {FamPluck, "Release", L"How fast the string is damped when you let go"},
         {FamPluck, "Players", L"One player to the left, a section to the right"},
+        {FamGuitar, "Pick", L"A soft finger to the left, a hard pick to the right: brighter, with more of the pick's scrape"},
+        {FamGuitar, "Position", L"Where the string is plucked: round and hollow over the neck, thin and twangy at the bridge"},
+        {FamGuitar, "Pickup", L"Which pickup you hear: warm at the neck, both in the middle, bright and biting at the bridge"},
+        {FamGuitar, "Mute", L"Open strings ringing to the left, natural around a third, the palm on the strings further right, dead notes at the top"},
+        {FamGuitar, "Body", L"How much the wooden body rings: flat and direct to the left, full and boomy to the right"},
+        {FamGuitar, "Tone", L"The guitar's tone pot: dark to the left, open to the right"},
+        {FamGuitar, "Noise", L"The pick's scrape, the fret hand, and the fingers coming off the strings"},
+        {FamGuitar, "Strum", L"How far apart the strings of a chord are struck: all at once to the left, a slow sweep to the right. Quick chords go down and up in turn"},
         {FamBrass, "Blare", L"How bright and brassy the tone gets as you play louder"},
         {FamBrass, "Tongue", L"How sharply each note starts"},
         {FamBrass, "Scoop", L"A small slide up into each note"},

@@ -6,7 +6,7 @@ import re, sys
 
 STYLES = ["Trance", "Progressive", "Drum & Bass", "Jungle", "Dubstep", "House", "Techno", "Hardstyle",
           "Synthwave", "New Wave", "Disco & Funk", "Chillout", "Ambient", "Cinematic", "Pop", "Hip Hop"]
-LIKES = ["Supersaw", "Brass", "Strings", "Piano & Keys", "Organ", "Bells & Mallets", "Voice & Choir", "Woodwind", "Plucked", "Pure Synth"]
+LIKES = ["Supersaw", "Brass", "Strings", "Piano & Keys", "Organ", "Bells & Mallets", "Voice & Choir", "Woodwind", "Plucked", "Pure Synth", "Guitar"]  # Guitar since 1.12
 
 STYLE_WORDS = {
     "Trance": r"trance|uplift|euro|anthem|hands up|sunrise|gate|gated|psy|stadium|festival|mainstage|big room|supersaw|hyper saw|colossus|skyline|aurora|peak time",
@@ -95,6 +95,9 @@ for name, t in instruments_111.TAGS.items():
 import pianos_1112  # 1.11.2: the pianos by microphone place and lid
 for name, t in pianos_1112.TAGS.items():
     st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND.setdefault(name, t)
+import guitars_112  # 1.12: the guitars (its rows replace 33 guitar sounds of 1.11, so its tags win over theirs)
+for name, t in guitars_112.TAGS.items():
+    st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
 
 def presets(path):
     s = open(path, encoding="utf-8").read()

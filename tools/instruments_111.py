@@ -30,6 +30,11 @@ def INS(model, level=.8, oct=2, **knobs):
     for i, (n, v) in enumerate(zip(names, defs)): d['Ins%d' % (i + 1)] = round(knobs.pop(n, v), 3)
     assert not knobs, (model, knobs); return d
 
+def legacy(model, k):
+    """1.12 gave the guitars their own engine: Decay became Mute and Release Strum (tools/guitars_112.py rewrote every guitar row)."""
+    if model not in (NYLONG, STEELG): return k
+    return {('Mute' if n == 'Decay' else n): (round(.3 + .45 * max(.4 - v, 0) / .4, 3) if n == 'Decay' else v) for n, v in k.items() if n != 'Release'}
+
 def LPF(cut, q=.06, key=.5, vel=.12, t=POLY12, drive=.03): return dict(FType=t, Cutoff=cut, Reso=q, FKey=key, VelFilter=vel, FEnv=0, FDrive=drive)
 def STRUCK(rel=1600, dec=9000, att=0): return dict(AAtt=att, ADec=dec, ASus=1, ARel=rel)        # the model ends its own notes
 def HELD(att=2, rel=260): return dict(AAtt=att, ADec=800, ASus=1, ARel=rel)                    # the model swells and lets go itself
@@ -115,8 +120,8 @@ wind(LEAD, 'Growl Sax', SAX, 'Disco & Funk, Hip Hop; Woodwind', Tone=.78, Tongue
 wind(PAD, 'Flute Ensemble', FLUTEI, 'Cinematic, Ambient; Woodwind', Tone=.45, Tongue=.3, Breath=.4, Vibrato=.3, Players=.7, solo=False, att=60, rel=400, space=BIGHALL)
 wind(PAD, 'Clarinet Choir', CLARI, 'Cinematic, Chillout; Woodwind', Tone=.4, Tongue=.3, Breath=.28, Vibrato=.12, Players=.65, solo=False, att=40, rel=380, space=HALL)
 # ---- plucked strings
-def pluck(cat, name, model, tags, cut=10000, space=ROOM, rel=600, sub='Guitars & Harp', **k):
-    knobs = {n: k.pop(n) for n in list(k) if n in MODELS[model][0]}
+def pluck(cat, name, model, tags, cut=10000, space=ROOM, rel=600, sub='Harp & Bass', **k):
+    k = legacy(model, k); knobs = {n: k.pop(n) for n in list(k) if n in MODELS[model][0]}
     P(cat, name, S(INS(model, .8, **knobs), LPF(cut, key=.45), STRUCK(rel), space, k), tags, sub=sub)
 pluck(PLUCKS, 'Nylon Guitar', NYLONG, 'Chillout, Pop; Plucked', Pick=.35, Position=.45, Decay=.5, Body=.5, Noise=.3, space=ROOM)
 pluck(PLUCKS, 'Steel Guitar', STEELG, 'Pop, Chillout; Plucked', Pick=.55, Position=.45, Decay=.5, Body=.5, Noise=.3, cut=13000, space=ROOM, **CH(.12, SPACED))
@@ -131,11 +136,11 @@ pluck(PLUCKS, 'Echo Nylon', NYLONG, 'Chillout, Ambient; Plucked', Pick=.4, Posit
 CLASSICS = [r.split('"')[1] for r in rows]
 
 # ================================================================ 300 more: the instruments across the roles and the styles
-SUBS = {'brass': 'Brass', 'bowed': 'Strings', 'wind': 'Woodwinds', 'pluck': 'Guitars & Harp'}   # the subcategories the classics use
+SUBS = {'brass': 'Brass', 'bowed': 'Strings', 'wind': 'Woodwinds', 'pluck': 'Harp & Bass'}   # the subcategories the classics use (the guitars moved to their own, Guitars, in 1.12)
 def G(cat, name, model, tags, oct=2, level=.8, cut=10000, q=.06, key=.45, vel=.12, env=None, solo=False, seq=None, pattern='', sub=None, **k):
     """One sound on one instrument: knobs by name, the rest are settings (effects, layers, envelopes) merged in. Outside Keys and
     FX it goes under its family's subcategory, as the classics do."""
-    knobs = {n: k.pop(n) for n in list(k) if n in MODELS[model][0]}; fam = FAMILY[model]
+    k = legacy(model, k); knobs = {n: k.pop(n) for n in list(k) if n in MODELS[model][0]}; fam = FAMILY[model]
     if env is None: env = STRUCK(1600 if fam == 'piano' else 700 if fam == 'ep' else 600) if fam in ('ep', 'piano', 'pluck') else HELD()
     if sub is None: sub = '' if cat in (KEYS, FX) else 'Strings' if model == PIZZI else SUBS.get(fam, '')
     P(cat, name, S(INS(model, level, oct, **knobs), LPF(cut, q, key, vel), env, SOLO if solo else {}, seq or {}, k), tags, pattern, 1 if seq else 0, sub)

@@ -96,6 +96,24 @@ public:
             for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked) { if (voices[k].releasing() || voices[k].orphan) voices[k].active = false; else voices[k].parked = true; }
         } else { voices[i].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock); voices[i].age = counter; }
         own(i); lastPitch = in.pitchCents; haveLast = true;
+        strumPending[i] = prev < 0 && norm[Ins6] > .005f && familyOf((int)std::lround(norm[InsModel] * (kNumInstruments - 1))) == FamGuitar; // a guitar with Strum up: settle() places it in the chord
+    }
+    // The guitars' strum (1.12). Notes that arrive within 45 ms are one chord: the hand runs across its strings low to high (a down
+    // stroke) or, when chords follow each other quickly, up and down in turn, as a strumming hand does; an up stroke plays a little
+    // softer. Strum and the velocity set the pace (a hard strum is quick), and each note goes on the string a guitarist would use.
+    struct StrumState { int64_t at = -(int64_t)1 << 50; int n = 0; bool up = false; } strum; int64_t clock = 0; bool strumPending[kVoices] = {};
+    void strumAssign() {
+        int idx[kVoices], c = 0; for (int i = 0; i < kVoices; ++i) if (strumPending[i]) { strumPending[i] = false; if (voices[i].active && !voices[i].parked) idx[c++] = i; }
+        if (!c) return;
+        const int model = (int)std::lround(norm[InsModel] * (kNumInstruments - 1)); if (familyOf(model) != FamGuitar) return;
+        const Guitar::Kind& K = Guitar::kind(model); const float sr = (float)patch.sr, oct = 12 * (toReal(O1Oct, norm[O1Oct]) - 2);
+        if (clock - strum.at > (int64_t)(.045f * sr)) { strum.up = clock - strum.at < (int64_t)(.8f * sr) ? !strum.up : false; strum.at = clock; strum.n = 0; }
+        std::sort(idx, idx + c, [&](int a, int b) { return target[a].pitchCents < target[b].pitchCents; });
+        float vel = 0; for (int j = 0; j < c; ++j) vel += target[idx[j]].velocity; vel /= c;
+        const float space = (.005f + .045f * norm[Ins6]) * (1.3f - .6f * std::clamp(vel, 0.f, 1.f)) * sr; int from = 0;
+        for (int j = 0; j < c; ++j) { const int s = Guitar::stringFor(K, target[idx[j]].pitchCents * .01f + oct, from, c - 1 - j); from = s + 1;
+            const int order = strum.up ? c - 1 - j : j; voices[idx[j]].strumAt(std::max(1, (int)(strum.at + (strum.n + order) * space - clock)), s, strum.up ? .88f : 1.f); }
+        strum.n += c;
     }
     int oldest() const { // prefers notes that are already fading
         int best = 0; uint64_t score = ~0ull;
@@ -401,6 +419,7 @@ private:
     }
     // Before each block: who sounds, and which keys are held.
     void settle() {
+        strumAssign();
         down.n = 0; host = -1; int sounding = 0; if (arp.was || chop.was) return;
         for (int i = 0; i < kVoices; ++i) if (voices[i].active && !voices[i].parked) { ++sounding; if (host < 0 || voices[i].age > voices[host].age) host = i; }
         if (host < 0) return;
@@ -424,7 +443,7 @@ private:
     static constexpr int kBlock = 512, kSteps = kBlock / kStep;
 
     void block(float* L, float* R, int n, int remaining) {
-        settle(); rendered = counter;
+        settle(); rendered = counter; clock += n;
         const ImprintSlot::Play& map = imprint.use(); patch.body = map.body.get();
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
@@ -585,6 +604,7 @@ private:
                 case RBell: case RPosition: to = s + .15f * tone; break;
                 case RScoop: to = s + .2f * motion; break;
                 case RResonance: to = s + .3f * space; break;
+                case RMute: to = s - .2f * length; break; case RStrum: to = s + .25f * motion; break; case RPickup: to = s + .2f * tone; break; // the guitars (1.12)
             }
             return std::clamp(to, 0.f, 1.f);
         }

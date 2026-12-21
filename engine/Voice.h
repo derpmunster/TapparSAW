@@ -243,7 +243,7 @@ public:
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
         scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0;
-        ins.stop(); dynNow = -1;
+        ins.stop(); dynNow = -1; strumWait = 0; strumArmed = false; gString = -1; strumVel = 1;
     }
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
@@ -251,7 +251,10 @@ public:
         *this = o; age = newAge; released = false; parked = orphan = switched = false; active = true; turning = false; known = 0;
         cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = from - in.pitchCents; if (dead) first = true;
         if (restart || wasReleased) { strikeDue = true; amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; if (lock > 0) scatter(lock); }
+        strumWait = 0; strumArmed = false; strumVel = 1; // a note taken over legato is not strummed
     }
+    // The guitars' strum (1.12): the synth tells the note how long to wait for the hand to reach its string, which string that is, and how hard an up stroke plays.
+    void strumAt(int samples, int string, float vel) { strumWait = samples; gString = (int8_t)string; strumVel = vel; }
     bool parked = false; // still held by the player, silent because a newer note has taken over
     void wait(uint32_t newAge) { active = parked = true; released = orphan = false; age = newAge; } // held, for the pattern to use
     void release() { released = true; orphan = false; amp.stage = env.stage = 2; }
@@ -375,7 +378,9 @@ private:
         dynNow = dynNow < 0 ? want : dynNow + (want - dynNow) * std::min(1.f, n / (.02f * (float)p.sr)); // 20 ms: the controllers move it smoothly
         ModelIn m; m.sr = p.sr; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal; m.expr = p.expr;
         for (int k = 0; k < 6; ++k) m.k[k] = v[Ins1 + k];
-        if (strikeDue) ins.strike(model, m, more.s ^ 0x9E3779B9u);
+        m.string = gString; m.vel = std::clamp(vel * strumVel, .05f, 1.f);
+        if (strikeDue) { if (strumWait > 0 && amp.stage != 2) strumArmed = true; else { strumArmed = false; ins.strike(model, m, more.s ^ 0x9E3779B9u); } } // a strum reaches this string a little later
+        else if (strumArmed) { strumWait -= n; if (strumWait <= 0 || amp.stage == 2) { strumArmed = false; ins.strike(model, m, more.s ^ 0x9E3779B9u); } }
         ins.render(l, r, n, m, v[O1Level] * (v[O1Inv] > .5f ? -1.f : 1.f));
     }
     // The pattern runs inside each held note, starting when the note starts, so chords play it
@@ -561,6 +566,7 @@ private:
     Adsr amp, env; double land = 0; // and where the pitch envelope is
     Filter filter;
     ModelVoice ins; float dynNow = -1; // the real instrument in place of Osc 1, and how hard it plays now (1.11)
+    int strumWait = 0; bool strumArmed = false; int8_t gString = -1; float strumVel = 1; // the guitars' strum (1.12)
     VoiceInput cur;
     Rng rng, more; // `more` feeds what came after 1.1, so older sounds keep their noise
 };

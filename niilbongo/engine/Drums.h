@@ -311,7 +311,7 @@ private:
         if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
         if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
         { // AGGRO changes the sound, not the loudness (Eetu): a trim measured over every kit's grooves (tools/aggrotrim.py)
-            static const float trims[2][11] = {{-0.22f, -1.02f, -0.96f, -0.82f, -0.40f, 0, -8.05f, -9.88f, -11.80f, -12.41f, -11.47f}, {0.05f, -0.84f, -0.92f, -0.82f, -0.46f, 0, -4.82f, -6.24f, -7.92f, -8.44f, -7.52f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
+            static const float trims[2][11] = {{0.80f, 0.03f, -0.03f, -0.09f, -0.08f, 0, -6.26f, -8.08f, -10.00f, -10.61f, -9.67f}, {1.38f, 0.42f, 0.15f, -0.03f, -0.10f, 0, -3.03f, -4.45f, -6.13f, -6.65f, -5.74f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
             const float* trim = trims[kit.fxIndex() == 0 ? 0 : 1]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * 10; const int i = std::min(9, (int)x); const float db = trim[i] + (trim[i + 1] - trim[i]) * (x - i);
             if (db != 0) { const float g = std::pow(10.f, db / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
         }

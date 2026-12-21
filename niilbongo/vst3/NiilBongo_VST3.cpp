@@ -209,5 +209,5 @@ bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own me
 }
 
 BEGIN_FACTORY_DEF("NiilBongo", "", "")
-    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "NiilBongo", 0, PlugType::kInstrumentDrum, "1.0.10", kVstVersionString, Plugin::make)
+    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "NiilBongo", 0, PlugType::kInstrumentDrum, "1.0.11", kVstVersionString, Plugin::make)
 END_FACTORY

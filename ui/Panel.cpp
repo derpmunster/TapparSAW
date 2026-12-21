@@ -796,7 +796,7 @@ private:
         }
         button(g, BShowAll, L"Show all", false, bf.any() || coll != 0 || nearTo >= 0);
         // the list
-        { wchar_t n[48]; std::swprintf(n, 48, L"%d", (int)found.size()); text(g, n, {440, 91, 26, 22}, 13, skin().soft, StringAlignmentFar, FontStyleBold); }
+        { wchar_t n[48]; std::swprintf(n, 48, L"%d", (int)found.size()); text(g, n, {428, 91, 38, 22}, found.size() > 999 ? 12 : 13, skin().soft, StringAlignmentFar, FontStyleBold); } /* room for 1,000 and more (1.11) */
         drop(g, BColl, wideText(coll == 0 ? "All collections" : colls[coll].c_str()));
         static const wchar_t* played[] = {L"Played and sequences", L"Played only", L"Sequences only"}; drop(g, BPlayed, played[bf.played]);
         button(g, BFavs, L"", bf.favourites); star(g, btn[BFavs].x + 15, btn[BFavs].y + 13.5f, 7.5f, true, bf.favourites ? skin().onAccent : skin().accent); button(g, BRecent, L"Recent", bf.recent);
@@ -1241,7 +1241,7 @@ private:
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.10.2\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
+        else if (r == 4) win->message(L"TapparSAW 1.11.0\n\nA free super saw synth, MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
         changed(); dirty();
     }
 
@@ -1772,7 +1772,7 @@ private:
         }
         if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x - 7, b.y + b.h - 20, b.w + 14, 18}, c.p == BassMono ? 12.f : 13.f, lc); }
         else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 58, 48, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, 15, lc); }
-        else if (c.t == Knob) { const float r = b.h > 90 ? 28.f : b.w < 60 ? 18.f : b.w >= 73 && b.h >= 70 ? 22.f : 20.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 22 - r, r, v, bip, hot); { const bool tight = b.w < 50 && label.size() > 7; text(g, label, {b.x - (tight ? 8 : 4), b.y + b.h - 20, b.w + (tight ? 16 : 8), 18}, tight ? 11.5f : b.w < 50 ? 12.f : 13.f, lc); } }
+        else if (c.t == Knob) { const float r = b.h > 90 ? 28.f : b.w < 60 ? 18.f : b.w >= 73 && b.h >= 70 ? 22.f : 20.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 22 - r, r, v, bip, hot); { const bool tight = (b.w < 50 && label.size() > 7) || (b.w < 60 && label.size() > 8); text(g, label, {b.x - (tight ? 8 : 4), b.y + b.h - 20, b.w + (tight ? 16 : 8), 18}, tight ? (b.w < 50 ? 11.f : 11.5f) : b.w < 50 ? 12.f : 13.f, lc); } /* long instrument knob names such as Resonance (1.11) */ }
         else {
             const float cx = b.x + b.w / 2, top = b.y + 10, len = b.h - 48; SolidBrush tr(skin().track), on(skin().accent); g.FillRectangle(&tr, cx - 2.5f, top, 5.f, len); const float y = top + len * (1 - v); g.FillRectangle(&on, cx - 2.5f, y, 5.f, top + len - y);
             PointF w[5] = {PointF(cx - 13, y - 7), PointF(cx + 8, y - 7), PointF(cx + 15, y), PointF(cx + 8, y + 7), PointF(cx - 13, y + 7)}; // cap with a ground edge

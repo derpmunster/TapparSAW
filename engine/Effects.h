@@ -292,23 +292,36 @@ private:
     // electric guitar model, by kind: 1 a bright open-back 1x12 for the single coil, 2 a closed 2x12 for the humbucker, 3 a warm
     // 1x15 for the jazz box, 4 a bass cabinet when the guitar plays an octave down. Since 1.13 any sound played through one of the
     // amp types gets the box its amp implies (Clean 1, Crunch and Lead 2, Bass 4). Nothing for acoustics or plain distortions.
+    // 1.13: the microphone (Tone). Tone up is a close mic on the cone's axis: bright, the proximity lift under 150 Hz, little of the
+    // room. Tone down moves it off the axis and back into the room: a roll-off from 4.6 kHz and the room's first reflections, four to
+    // a side at different times, so the box sits in a space and the two sides differ. The reflections are an LTI stage, so they
+    // change nothing between a held note's partials (the ledger's halo), only the attack and the width.
     Bq cabC[5]; float cabZ[2][5][2] = {}; int cabKind = 0; float cabSr = 0, cabGain = 1, cabDry = 0;
-    static constexpr int kCabLen = 512; float cabLine[2][kCabLen] = {}; int cabPos = 0, cabTap[2] = {}; float cabTapG[2] = {};
+    static constexpr int kCabLen = 2048; float cabLine[2][kCabLen] = {}; int cabPos = 0, cabTap[2] = {}; float cabTapG[2] = {};
+    float cabMic = -1, cabLpK = 1, cabLp[2] = {}, cabFar = 0; Bq cabProx; float cabProxZ[2][2] = {}; int cabRoom[2][4] = {}; float cabRoomG[2][4] = {};
     void cabinet(float* L, float* R, int n, const float* v) {
         const int model = (int)v[InsModel]; const int electric = familyOf(model) == FamGuitar ? GuitarKind::kind(model).electric : 0, ampType = (int)v[DistType] - CleanAmp; static const int byAmp[4] = {1, 2, 2, 4};
         const int kind = electric ? (v[O1Oct] < 1.5f ? 4 : electric) : ampType >= 0 && v[DistMix] > 0 ? byAmp[ampType] : 0; // an electric guitar's own box, else the box its amp type implies (1.13)
         if (kind != cabKind || sr != cabSr) {
-            cabKind = kind; cabSr = sr; for (auto& c : cabZ) for (auto& z : c) z[0] = z[1] = 0; for (auto& l : cabLine) std::fill(l, l + kCabLen, 0.f);
+            cabKind = kind; cabSr = sr; for (auto& c : cabZ) for (auto& z : c) z[0] = z[1] = 0; for (auto& l : cabLine) std::fill(l, l + kCabLen, 0.f); cabMic = -1; for (auto& z : cabProxZ) z[0] = z[1] = 0; cabLp[0] = cabLp[1] = 0;
             if (kind) { // the box's tuning (Hz, Q), the presence bell (Hz, dB, Q), the cone's top (Hz, in two stages), the reflections (ms, gain) and the level that keeps a clean tone as loud as it was
                 static const float t[5][11] = {{}, {95, 1.3f, 3200, 4, 1.1f, 7000, 8000, 1.3f, -.28f, 2.9f, .18f}, {80, 1.6f, 2400, 3, 1.f, 5500, 6300, 1.5f, -.3f, 3.3f, .2f}, {70, 1.2f, 2000, 2, 1.f, 4300, 5000, 1.7f, -.25f, 3.6f, .16f}, {45, 1.1f, 1200, 2, 1.f, 3600, 4200, 1.9f, -.25f, 3.9f, .16f}};
                 const float* k = t[kind]; cabC[0] = high(k[0], k[1], sr); cabC[1] = peak(k[2], k[3], k[4], sr); cabC[2] = low(k[5], .9f, sr); cabC[3] = low(k[6], .6f, sr); cabC[4] = peak(k[0] * 1.6f, -1.5f, .7f, sr);
                 cabTap[0] = std::clamp((int)(k[7] * .001f * sr), 1, kCabLen - 1); cabTapG[0] = k[8]; cabTap[1] = std::clamp((int)(k[9] * .001f * sr), 1, kCabLen - 1); cabTapG[1] = k[10]; cabGain = 1.12f; }
         }
         if (!kind) return;
+        const float mic = std::clamp(v[DistTone], 0.f, 1.f);
+        if (mic != cabMic) { // the mic's place: a roll-off from 4.6 kHz at Tone 0 that is out of the way from Tone .6 up (where the presets sit), the proximity lift above that and the thinner far mic below, the room's share (a close mic hears little of it)
+            cabMic = mic; cabLpK = 1 - std::exp(-6.2832f * std::min(.45f * sr, 16000 * std::exp2((mic - .6f) * 3)) / sr); cabProx = shelfLo(120, 1.5f * (mic - .6f), sr); cabFar = .1f + .9f * (1 - mic) * (1 - mic);
+            static const float ms[2][4] = {{5.9f, 11.3f, 17.9f, 26.3f}, {7.1f, 13.1f, 19.7f, 24.1f}}, g[2][4] = {{.2f, -.15f, .12f, -.17f}, {-.18f, .14f, -.11f, .15f}}; // each side sums to zero: no tilt on a held tone
+            for (int c = 0; c < 2; ++c) for (int k = 0; k < 4; ++k) { cabRoom[c][k] = std::clamp((int)(ms[c][k] * .001f * sr), 1, kCabLen - 1); cabRoomG[c][k] = g[c][k] * cabFar; } }
         for (int c = 0; c < 2; ++c) { float* s = c ? R : L;
             for (int i = 0; i < n; ++i) { float x = s[i];
                 for (int b = 0; b < 5; ++b) { const Bq& q = cabC[b]; float* z = cabZ[c][b]; const float y = q.b0 * x + z[0]; z[0] = q.b1 * x - q.a1 * y + z[1]; z[1] = q.b2 * x - q.a2 * y; x = y; }
                 float* ln = cabLine[c]; const int pos = (cabPos + i) & (kCabLen - 1); ln[pos] = x; x += cabTapG[0] * ln[(pos - cabTap[0]) & (kCabLen - 1)] + cabTapG[1] * ln[(pos - cabTap[1]) & (kCabLen - 1)]; // the box and the floor answer the cone a few milliseconds later
+                for (int k = 0; k < 4; ++k) x += cabRoomG[c][k] * ln[(pos - cabRoom[c][k]) & (kCabLen - 1)]; // the room
+                { const Bq& q = cabProx; float* z = cabProxZ[c]; const float y = q.b0 * x + z[0]; z[0] = q.b1 * x - q.a1 * y + z[1]; z[1] = q.b2 * x - q.a2 * y; x = y; }
+                cabLp[c] += (x - cabLp[c]) * cabLpK; x = cabLp[c];
                 s[i] = x * cabGain; } }
         cabPos = (cabPos + n) & (kCabLen - 1);
     }

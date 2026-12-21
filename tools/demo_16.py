@@ -327,6 +327,7 @@ def demos():
     def real(name, bpm, n, ring, play, lufs=-15, **set):
         if only and name not in only: return
         rng.seed(sum(map(ord, name)))  # the same small unevenness on every run
+        if os.environ.get('LUFS'): lufs = float(os.environ['LUFS'])  # a quieter render for before-and-after demos, clear of the soft clip
         s = Song(bpm, tail(bpm, n + ring), lufs); t = s.track(name, 0, 0, **set); play(s, t); s.lines.append('width 1.2')
         f = 'demo %02d - %s' % (len(parts) + 1, name); s.render(f); parts.append((f, (n + ring) * 60 / s.bpm))
     def press(s, t, beat, length, key, vel):  # a person plays it: a hair early or late, a touch softer or harder

@@ -1,6 +1,8 @@
 # TapparSAW
 
-A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Studio plugin, and on Windows also as a standalone app.
+A free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph.
+
+TapparSAW is a free synthesizer for FL Studio and VST3 hosts on Windows and Mac, and on Windows also a standalone app. It started as a super saw synth and grew into a full instrument: three oscillators with super saw stacks, modelled pianos, electric pianos, guitars, brass, strings and woodwinds, Morph, which turns any sound into an instrument made from real recordings, vowel filters and voices, a sequencer with 900 written phrases, built-in effects and 1,086 presets.
 
 - Super saw stacks on all three oscillators, sub and noise
 - Four tabs: Synth, Sequencer, Morph and FX
@@ -12,7 +14,9 @@ A retro super saw synth for Windows and macOS, as a VST3 and as a native FL Stud
 - Seven effects in any order: eighteen distortions, phaser, chorus types, delay with filters, reverb, an EQ with a live spectrum and a three-band compressor
 - Sequencer with patterns of 1 to 16 steps, an arpeggiator and chords in mono patterns
 - Axechops: 900 written bass, chord, lead and arp phrases (Trance, House, Hip-Hop, Jazzy) that play from the key you hold in time with the song, in any key and scale, with Flair for fills and variations; save as MIDI or put into FL Studio's piano roll
-- 661 presets in six categories with a browser (role, style, sounds like, search, favourites), your own categories, and sharing as one file or a short text
+- Real instruments in place of Osc 1: 24 modelled pianos, electric pianos, guitars and harp, brass, bowed strings and woodwinds, each with up to six knobs
+- Vowel filters, vowel waves and Morph voices for choirs and talking sounds
+- 1,086 presets in eight categories with a browser (role, style, sounds like, search, favourites), your own categories, and sharing as one file or a short text
 - A keyboard under the window for the mouse, with pitch and mod wheels; the mod wheel opens the filter or adds vibrato
 - Undo for everything
 - Mono, legato and poly modes, three LFOs, envelopes up to 60 seconds, per-note expression in VST3

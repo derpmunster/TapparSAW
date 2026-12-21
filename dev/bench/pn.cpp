@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
   s.render(L.data(), R.data(), 960); const int id = s.noteOn(v); const int up = std::max(0, N - 48000);
   s.render(L.data(), R.data(), up); s.noteOff(id); s.render(L.data() + up, R.data() + up, N - up);
   FILE* f = fopen(argv[6], "wb"); auto w32 = [&](uint32_t x) { fwrite(&x, 4, 1, f); }; auto w16 = [&](uint16_t x) { fwrite(&x, 2, 1, f); };
-  fwrite("RIFF", 1, 4, f); w32(36 + N * 4); fwrite("WAVEfmt ", 1, 8, f); w32(16); w16(1); w16(2); w32(48000); w32(48000 * 4); w16(4); w16(16); fwrite("data", 1, 4, f); w32(N * 4);
-  for (int i = 0; i < N; ++i) for (float x : {L[i], R[i]}) { int q = (int)std::lround(std::clamp(x, -1.f, 1.f) * 32767); w16((uint16_t)(int16_t)q); }
+  fwrite("RIFF", 1, 4, f); w32(36 + N * 8); fwrite("WAVEfmt ", 1, 8, f); w32(16); w16(3); w16(2); w32(48000); w32(48000 * 8); w16(8); w16(32); fwrite("data", 1, 4, f); w32(N * 8); // 32-bit float: nothing clipped
+  for (int i = 0; i < N; ++i) for (float x : {L[i], R[i]}) fwrite(&x, 4, 1, f);
   fclose(f);
 }

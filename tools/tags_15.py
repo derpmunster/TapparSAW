@@ -92,6 +92,9 @@ HAND = {
 import instruments_111  # 1.11: the real instrument presets carry their own tags, chosen when they were written
 for name, t in instruments_111.TAGS.items():
     st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND.setdefault(name, t)
+import pianos_1112  # 1.11.2: the pianos by microphone place and lid
+for name, t in pianos_1112.TAGS.items():
+    st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND.setdefault(name, t)
 
 def presets(path):
     s = open(path, encoding="utf-8").read()

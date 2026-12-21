@@ -96,19 +96,20 @@ inline float around(float knob, float span) { return std::pow(span, 2 * knob - 1
 // Four partials go side by side. Retuned only when the pitch moves; partials that have died away are left out.
 struct Modes {
     static constexpr int kMax = 128;
-    alignas(16) float re[kMax], im[kMax], cr[kMax], ci[kMax];
+    alignas(16) float re[kMax], im[kMax], cr[kMax], ci[kMax], side[kMax];
     float ratio[kMax], held[kMax], gone[kMax]; // pitch over the note's; decay in nepers a second while held, and after the key is let go
     int wait[kMax / 4] = {}, later = 0; // samples before each group of four starts: a section's players come in one after another
     int n = 0, live = 0; float tunedHz = 0; bool damped = false, fading = false; double sr = 0;
-    void clear() { n = live = later = 0; tunedHz = 0; damped = fading = false; }
+    void clear() { n = live = later = 0; tunedHz = 0; damped = fading = false; std::fill(side, side + kMax, 0.f); }
     // Lets every partial die away within about `seconds` from now, key or no key: a string struck again stops swinging the old way.
     void fadeOut(float seconds) { for (int i = 0; i < live; ++i) gone[i] = std::max(gone[i], 6.9f / seconds); fading = true; tunedHz = 0; }
     void startLater(int samples) { while (n & 3) add(1, 1e-30f, 0, 0); later = samples; } // the partials added from now on start this much later
     // A partial ratio times the note, `level` loud, starting at the top of a sine. Rates in nepers a second (6.9 / seconds to fade 60 dB).
-    void add(float r, float level, float heldRate, float goneRate) {
+    // `pan` (1.11.2, the piano only): -1 left to 1 right, heard through runStereo.
+    void add(float r, float level, float heldRate, float goneRate, float pan = 0) {
         if (n >= kMax || !(std::fabs(level) > 0)) return; // a negative level starts the partial upside down
-        ratio[n] = r; held[n] = heldRate; gone[n] = std::max(heldRate, goneRate); re[n] = level; im[n] = 0; cr[n] = ci[n] = 0; wait[n / 4] = later; ++n; live = (n + 3) & ~3; tunedHz = 0;
-        for (int k = n; k < live; ++k) { re[k] = im[k] = cr[k] = ci[k] = 0; ratio[k] = 1; held[k] = gone[k] = 0; }
+        side[n] = pan; ratio[n] = r; held[n] = heldRate; gone[n] = std::max(heldRate, goneRate); re[n] = level; im[n] = 0; cr[n] = ci[n] = 0; wait[n / 4] = later; ++n; live = (n + 3) & ~3; tunedHz = 0;
+        for (int k = n; k < live; ++k) { re[k] = im[k] = cr[k] = ci[k] = side[k] = 0; ratio[k] = 1; held[k] = gone[k] = 0; }
     }
     // Strikes again: every partial gets `level` times its new start added to what still rings.
     void tune(float hz, double rate, bool up) {
@@ -132,6 +133,19 @@ struct Modes {
             a.store(re + k); b.store(im + k);
         }
         for (int i = 0; i < len; ++i) { alignas(16) float t[4]; acc[i].store(t); out[i] += gain * (t[0] + t[1] + t[2] + t[3]); }
+        while (live > 0) { float e = 0; for (int j = live - 4; j < live; ++j) e = std::max(e, re[j] * re[j] + im[j] * im[j]); if (e > 1e-12f) break; live -= 4; }
+    }
+    // As run, with each partial placed by its pan: mid into m, side into sd (left = m + sd, right = m - sd).
+    void runStereo(float* m, float* sd, int len, float gain) {
+        if (!live) return;
+        alignas(16) F4 acc[16] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)}, accS[16] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)};
+        for (int k = 0; k < live; k += 4) {
+            int from = 0; if (int& w = wait[k / 4]) { if (w >= len) { w -= len; continue; } from = w; w = 0; }
+            F4 a = F4::load(re + k), b = F4::load(im + k); const F4 c = F4::load(cr + k), s = F4::load(ci + k), p = F4::load(side + k);
+            for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; acc[i] = acc[i] + b; accS[i] = accS[i] + b * p; }
+            a.store(re + k); b.store(im + k);
+        }
+        for (int i = 0; i < len; ++i) { alignas(16) float t[4], u[4]; acc[i].store(t); accS[i].store(u); m[i] += gain * (t[0] + t[1] + t[2] + t[3]); sd[i] += gain * (u[0] + u[1] + u[2] + u[3]); }
         while (live > 0) { float e = 0; for (int j = live - 4; j < live; ++j) e = std::max(e, re[j] * re[j] + im[j] * im[j]); if (e > 1e-12f) break; live -= 4; }
     }
     bool quiet() const { return live == 0; }
@@ -374,19 +388,19 @@ struct Piano {
     struct Kind { float hammer, stretch, tau, after, afterTau, damp, hpHz, knockHz, noiseHz; float body[4][3]; }; // body: Hz, Q, lift
     static const Kind& kind(int model) {
         static const Kind k[3] = {
-            {400, 1.f, 2.7f, .1f, 10, .25f, 70, 110, 1500, {{95, 2, 1.2f}, {240, 2.5f, 1.f}, {620, 2, .6f}, {2600, 1.5f, .5f}}},    // grand
+            {400, 1.f, 2.7f, .1f, 10, .25f, 55, 110, 1500, {{95, 2, 1.2f}, {240, 2.5f, 1.f}, {620, 2, .6f}, {2600, 1.5f, .5f}}},    // grand
             {380, 1.4f, 2.6f, .12f, 9, .2f, 95, 140, 1300, {{125, 2.5f, .8f}, {330, 3, 1.4f}, {850, 2.5f, .8f}, {3000, 1.5f, .3f}}}, // upright: boxier, less deep bass
             {110, 1.4f, 2.2f, .1f, 7, .16f, 95, 140, 800, {{125, 2.5f, .8f}, {330, 3, 1.2f}, {850, 2.5f, .5f}, {3000, 1.5f, .1f}}},   // felt: a strip of felt before the strings
         };
         return k[std::clamp(model - MGrand, 0, 2)];
     }
     static float stretchB(float note) { return note < 48 ? 1.1e-4f : 3.5e-4f * std::exp2(1.75f * (note - 60) / 12); }
-    Modes str[2], knock; int cur = 0; NoiseBand nb; Rng rng; float noise = 0, noiseFall = 0, ng = 0, hp = 0, lowCut = 0, damp = 0, dampFall = 0, lp = 0, x0 = 0, noiseAmt = 0, note = 60;
+    Modes str[2], knock; int cur = 0; NoiseBand nb; Rng rng; float noise = 0, noiseFall = 0, ng = 0, hp = 0, hpS = 0, lowCut = 0, damp = 0, dampFall = 0, lp = 0, x0 = 0, noiseAmt = 0, note = 60;
     bool rings = false, wasUp = false, dampers = true;
     void strike(int model, const ModelIn& in, uint32_t seed, bool again) {
         const Kind& K = kind(model); const float v = std::clamp(in.vel, 0.f, 1.f), *k = in.k; rng.s = seed | 1; note = noteOf(in.hz);
         if (again && !str[cur].quiet()) { str[cur].fadeOut(.04f); cur ^= 1; } // the hammer meets a string still swinging: the old swing gives way
-        Modes& m = str[cur]; m.clear(); knock.clear(); hp = 0; wasUp = false; dampers = note <= 88.5f;
+        Modes& m = str[cur]; m.clear(); knock.clear(); hp = hpS = 0; wasUp = false; dampers = note <= 88.5f;
         x0 = std::pow(.1f + .9f * v, 1.25f);
         const float B = stretchB(note) * K.stretch, place = 1 / (8 + std::clamp((note - 21) / 22, 0.f, 3.f)), // struck at an eighth of the string, nearer the end higher up
             fc = K.hammer * (1 + 5 * v * v) * std::exp2((note - 60) / (note < 60 ? 36.f : 72.f)) * std::exp2(2.5f * (k[0] - .5f)), decay = around(k[2], 2.5f),
@@ -396,7 +410,7 @@ struct Piano {
         auto body = [&](float f) { float g = 1; for (const auto& b : K.body) { const float r = f / b[0] - b[0] / f; g += bodyAmt * .5f * b[2] / (1 + b[1] * b[1] * r * r); }
             const float h = (f / K.hpHz) * (f / K.hpHz); return g * h / (1 + h); };
         float norm = 0, a[56], r[56]; int parts = 0;
-        const float slope = std::clamp(.55f + .45f * (note - 36) / 36, .55f, 1.f); // the bass strings give their upper partials more (1.11.1)
+        const float slope = note < 60 ? std::max(.5f + .8f * (note - 36) / 24, .5f) : std::min(1.3f + 1.2f * (note - 60) / 24, 3.f); // how fast the partials fall by key: flat in the bass, nearly a sine at the top (1.11.2, from the recordings)
         for (int n = 1; n <= 56; ++n) {
             r[parts] = n * std::sqrt((1 + B * n * n) / (1 + B)); const float f = in.hz * r[parts]; if (f > ny || f > 12000) break;
             const float q = (f / fc) * (f / fc); a[parts] = std::sin(n * 3.14159265f * place) / std::pow((float)n, slope) / std::sqrt(1 + q * q) * body(f); norm += a[parts] * a[parts]; ++parts;
@@ -405,30 +419,33 @@ struct Piano {
         // 1.11.1: a piano note is not one sound fading but many. Each partial meets the bridge its own way, so each falls at its own
         // rate, and the fundamental, which the soundboard takes best, goes first: the note gets thinner and brighter as it rings,
         // where an electric piano turns into a sine. The strings of a key beat against each other on every partial, some deeply.
-        const float fundFast = note < 48 ? .75f : note < 72 ? .5f : .7f;
+        const float fundFast = note < 48 ? 1.f : note < 72 ? .5f : .7f;
+        // 1.11.2: the piano is wide. Low strings sit to the left and high ones to the right, as a player hears them, and the
+        // soundboard sends each partial out its own way, so every partial gets a place of its own around the key's.
+        const float where = std::clamp((note - 64) / 40, -.6f, .6f); auto spot = [&] { return std::clamp(where + .8f * rng.bi(), -1.f, 1.f); };
         for (int i = 0; i < parts; ++i) { if (std::fabs(a[i]) < top) continue; const float f = in.hz * r[i], hiP = 1 + (f / 6000) * (f / 6000), hiA = 1 + (f / 3000) * (f / 3000);
             const float d = 1 + .5f * rng.bi(), own = std::exp2(.7f * rng.bi()) * (i == 0 ? fundFast : 1.25f), aft = std::min(after * std::exp2(1.2f * rng.bi()), .45f);
             const float pr = g * a[i] * (1 - aft), split = i < 20 ? .25f + .2f * (.5f + .5f * rng.bi()) : 0; // a second string of the prompt sound, a little apart: the beat
-            m.add(r[i] * std::exp2(cents * d), pr * (1 - split), 6.9f * hiP / (tauP * own), rg);
-            if (split > 0) m.add(r[i] * std::exp2(-cents * d * (.5f + (.5f + .5f * rng.bi()))), pr * split, 6.9f * hiP / (tauP * own * .9f), rg);
-            if (i < 36) m.add(r[i] / std::exp2(cents * d), g * a[i] * aft, 6.9f * hiA / tauA, rg); }
+            m.add(r[i] * std::exp2(cents * d), pr * (1 - split), 6.9f * hiP / (tauP * own), rg, spot());
+            if (split > 0) m.add(r[i] * std::exp2(-cents * d * (.5f + (.5f + .5f * rng.bi()))), pr * split, 6.9f * hiP / (tauP * own * .9f), rg, spot());
+            if (i < 36) m.add(r[i] / std::exp2(cents * d), g * a[i] * aft, 6.9f * hiA / tauA, rg, spot()); }
         if (res > .01f) { m.startLater((int)(.025f * in.sr)); // other strings, free with the pedal down, take up the note's partials a moment later
-            for (int i = 0; i < std::min(parts, 12); ++i) m.add(r[i] * std::exp2(rng.bi() * 2.5f / 1200), g * a[i] * .16f * res, 6.9f * .7f / tauA, rg); }
-        const float thump = x0 * (.2f + .8f * v) * k[4] * .9f * std::min(K.hammer / 400, 1.f); /* the felt strip muffles it */ // 1.11.1: the hammer and the board are heard, not only the strings
+            for (int i = 0; i < std::min(parts, 12); ++i) m.add(r[i] * std::exp2(rng.bi() * 2.5f / 1200), g * a[i] * .16f * res, 6.9f * .7f / tauA, rg, spot()); }
+        const float thump = x0 * (.2f + .8f * v) * k[4] * 3.6f * std::exp2(std::clamp((note - 60) / 24, -1.f, 1.f)) * (1 + 3 * std::clamp((52 - note) / 24, 0.f, 1.25f)) * std::min(K.hammer / 400, 1.f); /* the felt strip muffles it */ // 1.11.1: the hammer and the board are heard, not only the strings
         knock.add(K.knockHz / in.hz, thump, 6.9f / .05f, 6.9f / .05f); for (const auto& b : K.body) knock.add(b[0] / in.hz, thump * .3f * b[2] * bodyAmt, 3.14159265f * b[0] / b[1], 3.14159265f * b[0] / b[1]);
         for (int j = 0; j < 10; ++j) { const float hz = 150 * std::exp2(4.6f * (j + .5f + .4f * rng.bi()) / 10); // the soundboard's own ring, many small modes
-            if (hz < ny) knock.add(hz / in.hz, thump * .35f * (rng.bi() < 0 ? -1 : 1) * (.5f + .5f * v), 6.9f / (.03f + .06f * (.5f + .5f * rng.bi())), 6.9f / .03f); }
-        noiseAmt = k[4]; noise = x0 * .12f * k[4] * (.3f + v); noiseFall = std::exp(-1 / (.012f * (float)in.sr)); ng = NoiseBand::coefG(K.noiseHz * (.6f + .8f * v), in.sr); nb = {};
+            if (hz < ny) knock.add(hz / in.hz, thump * .35f * (rng.bi() < 0 ? -1 : 1) * (.5f + .5f * v), 6.9f / (.03f + .06f * (.5f + .5f * rng.bi())), 6.9f / .03f, rng.bi()); }
+        noiseAmt = k[4]; noise = x0 * .36f * k[4] * (.3f + v) * std::exp2(std::clamp((note - 60) / 24, -1.f, 1.f)); noiseFall = std::exp(-1 / (.012f * (float)in.sr)); ng = NoiseBand::coefG(K.noiseHz * (.6f + .8f * v), in.sr); nb = {};
         damp = 0; dampFall = std::exp(-1 / (.04f * (float)in.sr)); lowCut = 1 - std::exp(-6.2832f * 25 / (float)in.sr); rings = true;
     }
-    void render(float* out, int len, const ModelIn& in, float gain) {
-        alignas(16) float x[16] = {};
-        for (int b = 0; b < 2; ++b) { str[b].tune(in.hz, in.sr, in.up); str[b].run(x, len, 1); }
-        knock.tune(in.hz, in.sr, in.up); knock.run(x, len, 1);
+    void render(float* out, float* outS, int len, const ModelIn& in, float gain) { // out: the middle, outS: the side (1.11.2)
+        alignas(16) float x[16] = {}, y[16] = {};
+        for (int b = 0; b < 2; ++b) { str[b].tune(in.hz, in.sr, in.up); str[b].runStereo(x, y, len, 1); }
+        knock.tune(in.hz, in.sr, in.up); knock.runStereo(x, y, len, 1);
         if (in.up && !wasUp && dampers) damp = x0 * .02f * noiseAmt; wasUp = in.up; // the dampers' felt comes back onto the strings
         if (noise > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += noise * nb.next(rng.bi(), ng, .8f); noise *= noiseFall; }
         if (damp > 1e-5f) for (int i = 0; i < len; ++i) { lp += (rng.bi() - lp) * .06f; x[i] += damp * lp; damp *= dampFall; }
-        for (int i = 0; i < len; ++i) { hp += (x[i] - hp) * lowCut; out[i] += gain * (x[i] - hp); }
+        for (int i = 0; i < len; ++i) { hp += (x[i] - hp) * lowCut; hpS += (y[i] - hpS) * lowCut; out[i] += gain * (x[i] - hp); outS[i] += gain * (y[i] - hpS); }
         rings = !(str[0].quiet() && str[1].quiet() && knock.quiet() && noise <= 1e-5f && damp <= 1e-5f);
     }
     bool quiet() const { return !rings; }
@@ -442,14 +459,46 @@ struct ModelVoice {
         switch (familyOf(m)) { case FamEPiano: ep.strike(m, in, again); break; case FamPiano: pn.strike(m, in, seed, again); break; case FamPluck: pl.strike(m, in, seed); break; case FamBrass: case FamBowed: case FamWind: held.strike(m, in, seed, again); break; default: break; }
     }
     void stop() { struck = false; }
-    // Adds n samples into l and r (the same: the models are mono; the effects and Width spread them). Returns false once it is silent.
+    // Adds n samples into l and r (the same, the models being mono, except the piano since 1.11.2; the effects and Width spread them). Returns false once it is silent.
     bool render(float* l, float* r, int n, const ModelIn& in, float gain) {
         if (!struck) return false;
-        alignas(16) float m[16] = {};
-        switch (familyOf(model)) { case FamEPiano: ep.render(m, n, in, gain); if (ep.quiet()) struck = false; break; case FamPiano: pn.render(m, n, in, gain); if (pn.quiet()) struck = false; break; case FamPluck: pl.render(m, n, in, gain); if (pl.quiet()) struck = false; break;
+        alignas(16) float m[16] = {}, sd[16] = {}; // the middle and, for the piano, the side
+        if (familyOf(model) == FamPiano) { pn.render(m, sd, n, in, gain * 1.26f); /* +2 dB: the case and stereo spread took level off the left side */ if (pn.quiet()) struck = false; for (int i = 0; i < n; ++i) { l[i] += m[i] + sd[i]; r[i] += m[i] - sd[i]; } return true; }
+        switch (familyOf(model)) { case FamEPiano: ep.render(m, n, in, gain); if (ep.quiet()) struck = false; break; case FamPiano: break; /* above */ case FamPluck: pl.render(m, n, in, gain); if (pl.quiet()) struck = false; break;
             case FamBrass: case FamBowed: case FamWind: held.render(m, n, in, gain); if (held.quiet()) struck = false; break; default: return false; }
         for (int i = 0; i < n; ++i) { l[i] += m[i]; r[i] += m[i]; }
         return true;
+    }
+};
+
+// The piano's case (1.11.2): one for the whole instrument, as a real piano has, so it sits after the voices. A small reverb of four
+// delays as long as the case's walls are apart: a grand's long open case rings bigger and longer, an upright's box is shorter,
+// closer and fuller in the middle, the felt one also duller. Body sets how much of it is heard. The case also holds the top strings
+// of a grand, which have no dampers: they ring along with any note that shares their pitches, the grand's halo (Resonance sets how
+// much; the upright has its dampers all the way up). It costs nothing without a piano.
+struct PianoCase {
+    static constexpr int kLen = 2048; std::vector<float> line = std::vector<float>(4 * kLen, 0.f); int pos = 0; float lp[4] = {}, mid[2] = {}, quiet = 0;
+    static constexpr int kFree = 16; float zr[kFree] = {}, zi[kFree] = {}; // the undamped strings, MIDI 93 to 108
+    void process(float* L, float* R, int n, int model, float body, double sr, float resonance = 0) {
+        if (familyOf(model) != FamPiano) { if (quiet > 0) { std::fill(line.begin(), line.end(), 0.f); std::fill(zr, zr + kFree, 0.f); std::fill(zi, zi + kFree, 0.f); quiet = 0; } return; }
+        static const float ms[3][4] = {{7.3f, 11.9f, 17.3f, 23.9f}, {3.9f, 6.1f, 8.7f, 11.3f}, {3.9f, 6.1f, 8.7f, 11.3f}}, rt[3] = {.6f, .38f, .32f}, damp[3] = {6500, 4200, 2400};
+        const int k = std::clamp(model - MGrand, 0, 2); int d[4]; float g[4];
+        for (int j = 0; j < 4; ++j) { d[j] = std::clamp((int)(ms[k][j] * .001 * sr), 8, kLen - 1); g[j] = std::pow(10.f, -3 * d[j] / (float)sr / rt[k]); }
+        const float a = 1 - std::exp(-6.2832f * damp[k] / (float)sr), wet = .1f + .4f * body, box = k ? .35f : 0, bm = 1 - std::exp(-6.2832f * 500 / (float)sr);
+        float cr[kFree], ci[kFree], gi = 0; const bool free = k == 0 && resonance > .01f;
+        if (free) { const float tau = .45f; const float rr = std::exp(-6.9f / tau / (float)sr); gi = (1 - rr) * .25f * resonance;
+            for (int j = 0; j < kFree; ++j) { const float w = 6.2832f * 440 * std::exp2((93 + j - 69) / 12.f) * std::sqrt(1 + 4.4e-3f) / (float)sr; cr[j] = rr * std::cos(w); ci[j] = rr * std::sin(w); } }
+        for (int i = 0; i < n; ++i) {
+            if (free) { const float x = gi * (L[i] + R[i]); float o = 0, p = 0;
+                for (int j = 0; j < kFree; ++j) { const float a2 = zr[j] * cr[j] - zi[j] * ci[j] + x; zi[j] = zr[j] * ci[j] + zi[j] * cr[j]; zr[j] = a2; (j & 1 ? o : p) += zi[j]; }
+                L[i] += .7f * p + .3f * o; R[i] += .3f * p + .7f * o; }
+            float y[4]; for (int j = 0; j < 4; ++j) { y[j] = line[j * kLen + ((pos - d[j]) & (kLen - 1))]; lp[j] += (y[j] - lp[j]) * a; y[j] = lp[j] * g[j]; }
+            const float h = .5f * (y[0] + y[1] + y[2] + y[3]);
+            line[0 * kLen + pos] = y[0] - h + L[i]; line[1 * kLen + pos] = y[1] - h + R[i]; line[2 * kLen + pos] = y[2] - h + L[i]; line[3 * kLen + pos] = y[3] - h + R[i];
+            float oL = .5f * (y[0] - y[3]), oR = .5f * (y[1] - y[2]);
+            mid[0] += (oL - mid[0]) * bm; mid[1] += (oR - mid[1]) * bm; oL += box * mid[0]; oR += box * mid[1]; // the upright's box: fuller below 500 Hz
+            L[i] += wet * oL; R[i] += wet * oR; pos = (pos + 1) & (kLen - 1); quiet = 1;
+        }
     }
 };
 

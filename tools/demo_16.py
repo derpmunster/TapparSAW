@@ -422,6 +422,9 @@ def demos():
     # ---- the running order: no two neighbours of a kind, the tempo and the register keep changing
     old('Arctic Supersaw', 16, 32, 32, 2)
     real('Concert Grand', 100, 17, 1, grand)  # 1.11: the real instruments join the reel, one after every two of the others
+    if os.environ.get('PIANOS'):  # 1.11.2: the theme on the pianos by microphone place and lid (not in the reel; PIANOS=1 ONLY=... for a demo)
+        for nm in ('Grand Close Mics', 'Grand Player Seat', 'Grand Hall Seat', 'Grand Lid Closed'): real(nm, 100, 17, 1, grand)
+        for nm in ('Upright Piano', 'Upright Open Top', 'Upright Back Mics', 'Upright Across Room', 'Upright Panel Off'): real(nm, 100, 17, 1, grand, -16)
     seg('Night Drive', 128, 16, 2, night, 'bass', 45, 'open')
     old('Sky Pluck', 16, 32, 32, 2)
     real('Solo Trumpet', 100, 16.6, 1, trumpet)

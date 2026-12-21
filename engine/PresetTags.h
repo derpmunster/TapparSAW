@@ -1082,5 +1082,15 @@ inline const PresetTagText kPresetTags[] = {
     {"Tine Steps", "Chillout, House, Piano & Keys"},
     {"Felt Lullaby", "Ambient, Cinematic, Piano & Keys"},
     {"Tack Piano", "Disco & Funk, Pop, Piano & Keys"},
+    {"Grand Close Mics", "Pop, Cinematic, Piano & Keys"},
+    {"Grand Player Seat", "Pop, Cinematic, Piano & Keys"},
+    {"Grand Hall Seat", "Cinematic, Ambient, Piano & Keys"},
+    {"Grand Lid Closed", "Pop, Chillout, Piano & Keys"},
+    {"Upright Open Top", "Pop, Chillout, Piano & Keys"},
+    {"Upright Back Mics", "Chillout, Pop, Piano & Keys"},
+    {"Upright Across Room", "Chillout, Hip Hop, Piano & Keys"},
+    {"Upright Panel Off", "Hip Hop, Pop, Piano & Keys"},
+    {"Felt Close Mics", "Ambient, Chillout, Piano & Keys"},
+    {"Felt Across Room", "Ambient, Cinematic, Piano & Keys"},
 };
 } // namespace engine

@@ -237,7 +237,7 @@ public:
         rng.s = seed * 2654435761u | 1;
         for (int i = 0; i < 8; ++i) rng.bi();
         for (float& d : drift) d = rng.bi();
-        subPhase = 0; cur = in; glide = glideFromCents - in.pitchCents;
+        subPhase = 0; cur = in; glide = glideTotal = glideFromCents - in.pitchCents; glideHeard = slideRate = 0;
         amp.start(); env.start(); land = 0; filter.reset();
         hpL = hpR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = cut[c][0] = cut[c][1] = 0; ring.reset(); strikeDue = true; active = true; first = true; parked = orphan = switched = false; turning = false; known = 0;
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false;
@@ -250,7 +250,7 @@ public:
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
         const float from = o.pitchNow(); const bool wasReleased = o.released, dead = o.amp.v < 1e-3f; const float g[2] = {o.cur.gainL, o.cur.gainR};
         *this = o; age = newAge; released = false; parked = orphan = switched = false; active = true; turning = false; known = 0;
-        cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = from - in.pitchCents; if (dead) first = true;
+        cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = glideTotal = from - in.pitchCents; if (dead) first = true;
         if (restart || wasReleased) { strikeDue = true; amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; if (lock > 0) scatter(lock); }
         strumWait = chokeWait = 0; strumArmed = false; strumVel = 1; palmOver = glideMs = -1; harm = false; // a note taken over legato is not strummed
     }
@@ -269,7 +269,7 @@ public:
     // Moves the pattern on by n samples. Call before begin(). `held` is null when only this note's own key counts.
     void advance(int n, const Patch& p, const HeldKeys* held) { struck = false; if (!released) sequence(n, p, held); }
     // The followed key changed: keeps the pitch where it was, so slides and glides start from there.
-    void shifted(float cents) { (seqAt == 0 ? glide : seqCents) += cents; switched = false; }
+    void shifted(float cents) { (seqAt == 0 ? glide : seqCents) += cents; glideTotal = glide; switched = false; }
     // The arpeggiator ties into this note: it slides from `cents` away in 22 ms, as a sequencer slide does, whatever the glide time.
     void slideFrom(float cents) { glide = 0; seqCents = cents; seqTarget = 0; sliding = true; }
 
@@ -283,13 +283,15 @@ public:
         const float dt = n / (float)p.sr;
 
         // pitch
-        { const float gl = glideMs > 0 ? glideMs : v[Glide] > .5f ? v[Glide] : 0; if (gl > 0) glide *= std::exp(-3.f * dt / (gl * .001f)); else glide = 0; } // a performance's slide has its own time
+        { const float gl = glideMs > 0 ? glideMs : v[Glide] > .5f ? v[Glide] : 0; const bool gtr = familyOf((int)v[InsModel]) == FamGuitar; // a performance's slide has its own time
+          if (gl <= 0) glide = 0; else if (gtr) { const float step = std::fabs(glideTotal) * dt * 1000 / gl; glide = glide > 0 ? std::max(0.f, glide - step) : std::min(0.f, glide + step); } else glide *= std::exp(-3.f * dt / (gl * .001f));
+          slideRate = gtr && gl > 0 && std::fabs(glide) > .5f ? std::fabs(glideTotal) / gl * 10 : 0; glideHeard = gtr ? std::round(glide / 100) * 100 : glide; } // a guitarist's finger moves at one speed and the note goes fret by fret; a synth glides
         for (float& d : drift) { d += (rng.bi() * 1.2f - d) * std::min(1.f, dt * 1.5f); }
         bool fresh = false; if (struck) { if (v[UPhase] > 0) { scatter(v[UPhase]); fresh = true; } else if (amp.v < .5) loose = fresh = true; }
         if (v[SeqOn] > .5f) strikeDue = struck;
         if (env.stage == 0 && p.fa >= 1) { env.v = 1; env.stage = 1; land = 1; } // no attack: the filter is open from the first sample
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
-        const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glide + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] + p.vibratoCents);
+        const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] + p.vibratoCents);
         noteHz = (float)freq(base); const double f1 = freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
         const double incS = std::min(.45, f1 * .5);
         const float gs = v[SubLevel] * .6f, gn = v[NoiseLevel] * .35f;
@@ -383,7 +385,7 @@ private:
         dynNow = dynNow < 0 ? want : dynNow + (want - dynNow) * std::min(1.f, n / (.02f * (float)p.sr)); // 20 ms: the controllers move it smoothly
         ModelIn m; m.sr = p.sr; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal; m.expr = p.expr;
         for (int k = 0; k < 6; ++k) m.k[k] = v[Ins1 + k];
-        m.string = gString; m.vel = std::clamp(vel * strumVel, .05f, 1.f); m.hand = p.hand; m.harm = harm; if (palmOver >= 0) m.k[2] = std::max(m.k[2], palmOver);
+        m.string = gString; m.vel = std::clamp(vel * strumVel, .05f, 1.f); m.hand = p.hand; m.harm = harm; m.slideRate = slideRate; if (palmOver >= 0) m.k[2] = std::max(m.k[2], palmOver);
         if (chokeWait > 0) { chokeWait -= n; if (chokeWait <= 0) { ins.choke(); if (!released) release(); } }
         if (strikeDue) { if (strumWait > 0 && amp.stage != 2) strumArmed = true; else { strumArmed = false; ins.strike(model, m, more.s ^ 0x9E3779B9u); } } // a strum reaches this string a little later
         else if (strumArmed) { strumWait -= n; if (strumWait <= 0 || amp.stage == 2) { strumArmed = false; ins.strike(model, m, more.s ^ 0x9E3779B9u); } }
@@ -563,7 +565,7 @@ private:
     }
 
     Osc osc[kOscs]; double subPhase = 0; uint32_t wander = 0;
-    float drift[2] = {}, glide = 0, cutoffNow = 1000;
+    float drift[2] = {}, glide = 0, glideTotal = 0, glideHeard = 0, slideRate = 0, cutoffNow = 1000;
     float hpL = 0, hpR = 0, edge[2][2] = {}, cut[2][2] = {};
     bool first = true, released = false, sliding = false, seqPlaying = false;
     double seqPos = 0; long seqAt = -1; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;

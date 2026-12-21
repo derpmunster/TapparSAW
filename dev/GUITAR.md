@@ -135,6 +135,12 @@ the synths; a guitar preset plays the performance.
 - Reel `TapparSAW 1.12 - Guitar performances, each role alone then together.mp3` (`tools/perfdemo_112.cpp`): per style, chords,
   picking and lead alone on guitar presets, then the four together; 7:39 with timings.
 
+Slides after the owner heard the reel (13:47 UTC: "Note sliding does not sound like someone is playing with their finger"): a
+guitar's glide, whether from the Glide knob in Legato or a performance's slide, now moves at one speed (linear, not the synth's
+exponential portamento) and the note steps fret by fret (`Voice::glideHeard`, rounded to the semitone), each step bumping in
+the Humanizer and the whistle following the finger's speed (`ModelIn::slideRate`), not the steps. Demo `TapparSAW 1.12 -
+Guitars, slides fret by fret.mp3`.
+
 Still to build: the amp and the cabinet as a stage of their own, the eight sounds under brand-free names, open tunings and
 drop D, double tracking.
 

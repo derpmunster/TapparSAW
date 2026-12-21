@@ -62,8 +62,8 @@ struct Guitar : GuitarKind {
         alignas(16) float x[16] = {};
         // a hammer-on or pull-off: the note jumped under the hand within one step (not a slide, which moves a little every step), the string keeps ringing at the new length with a tap
         const float oct = lastHz > 0 ? std::log2(in.hz / lastHz) : 0;
-        if (!in.up && std::fabs(oct) > .05f && std::fabs(lastOct) < .005f) { tap = x0 * .06f * humanAmt; tapFall = std::exp(-1 / (.006f * (float)in.sr)); }
-        human.block(oct, in.up, wasUp, len, in.sr, rng); lastHz = in.hz; lastOct = oct; wasUp = in.up;
+        if (!in.up && in.slideRate <= 0 && std::fabs(oct) > .05f && std::fabs(lastOct) < .005f) { tap = x0 * .06f * humanAmt; tapFall = std::exp(-1 / (.006f * (float)in.sr)); } // a slide's fret steps bump instead (Humanizer)
+        human.block(oct, in.up, wasUp, len, in.sr, rng, in.slideRate); lastHz = in.hz; lastOct = oct; wasUp = in.up;
         const float hz = in.hz * human.pitchRatio();
         for (int b = 0; b < 2; ++b) { str[b].tune(hz, in.sr, in.up); str[b].run(x, len, 1); }
         knock.tune(in.hz, in.sr, in.up); knock.run(x, len, 1);

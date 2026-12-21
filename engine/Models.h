@@ -98,6 +98,7 @@ struct ModelIn {
     int string = -1;      // the guitars (1.12): which string a strum put the note on, -1 for the guitarist's own choice
     FretHand* hand = nullptr; // the guitars (1.12): the synth's fret hand, or none
     bool harm = false;    // the guitars (1.12): a natural harmonic, the finger just touching the string
+    float slideRate = 0;  // the guitars (1.12): a finger sliding along the string, in semitones a second (0: not sliding)
 };
 
 // The note number of a pitch, 69 = A 440 Hz.

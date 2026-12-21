@@ -58,11 +58,12 @@ struct Humanizer {
     }
     static float thump(float v, float human) { return 1 + 2.5f * std::clamp((v - .86f) / .14f, 0.f, 1.f) * human; } // a very hard hit lands on the top too
     // At the start of a block: the pitch moved `octaves` since the last block (a slide whistles while it moves), the key is `up`.
-    void block(float octaves, bool up, bool wasUp, int n, double sampleRate, Rng& rng) {
+    // `slideSemis`: a finger slide under way, in semitones a second (the pitch then steps fret by fret; the whistle follows the finger's speed, not the steps).
+    void block(float octaves, bool up, bool wasUp, int n, double sampleRate, Rng& rng, float slideSemis = 0) {
         sr = (float)sampleRate; if (up && !wasUp) damp = x0 * .015f * human;
-        const float speed = std::fabs(octaves) * sr / n; // octaves a second: a slide of a fourth in 100 ms is 4
+        const float speed = slideSemis > 0 ? slideSemis / 12 : std::fabs(octaves) * sr / n; // octaves a second: a slide of a fourth in 100 ms is 4
         if (speed > .02f) { if (!sliding) { sliding = true; slideScale = .75f + .5f * std::fabs(rng.bi()); slideLevel = .6f + .7f * std::fabs(rng.bi()); slidePos = 0; } // a new slide: its own pitch and pressure
-            slideUp = octaves > 0; slTo = std::clamp((woundString ? 1300.f : 2000.f) * std::pow(speed * .5f, .7f) * slideScale * (slideUp ? 1.1f : 1.f), 600.f, 4500.f); // the whistle's pitch follows the speed of the hand along the winding
+            if (octaves != 0) slideUp = octaves > 0; slTo = std::clamp((woundString ? 1300.f : 2000.f) * std::pow(speed * .5f, .7f) * slideScale * (slideUp ? 1.1f : 1.f), 600.f, 4500.f); // the whistle's pitch follows the speed of the hand along the winding
             const float before = slidePos; slidePos += octaves * 12; if (std::floor(slidePos) != std::floor(before)) { bump = x0 * (woundString ? .06f : .035f) * human * slideLevel * (.7f + .6f * std::fabs(rng.bi())); slJit += 1.5f * rng.bi(); } } // the finger crosses a fret: a bump, the whistle stumbles
         else sliding = false;
         slideTo = slideMax * std::min(1.f, speed * 1.5f) * slideLevel;

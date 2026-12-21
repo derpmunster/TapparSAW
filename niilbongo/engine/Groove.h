@@ -71,7 +71,9 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
 
 // 1.0.4: speed 0 half, 1 as written, 2 double; swing kAsWritten or sixteenths (0 straight .. 1/3 triplets); feel kAsWritten or 0 (tight) .. 1.6 (loose)
 constexpr float kAsWritten = 99;
-inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kAsWritten, float feelAs = kAsWritten, const Flair* flair = nullptr, uint64_t mask = ~0ull) {
+// 1.0.11: humanize scales each row's push and drift (the Touch page's Humanize: 0 none, 1 as written, 2 twice), ghosts how loud
+// the ghost strokes are (Ghost notes: hits at .35 and under, 0 gone, 1 as written, 2 twice as loud)
+inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kAsWritten, float feelAs = kAsWritten, const Flair* flair = nullptr, uint64_t mask = ~0ull, float humanize = 1, float ghosts = 1) {
     p = Pattern(); const int at = grooveIndex(number); if (at < 0) return;
     FactoryGroove g = kFactoryGrooves[at]; if (swingAs != kAsWritten) g.swing = std::clamp(swingAs, 0.f, .45f); if (feelAs != kAsWritten) g.feel = std::clamp(feelAs, 0.f, 1.6f);
     p.number = g.number; p.kit = g.kit; p.steps = g.steps; p.bpm = g.bpm; p.swing = g.swing; p.feel = g.feel; std::snprintf(p.name, sizeof p.name, "%s", g.name);
@@ -88,8 +90,9 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
         const bool roll = pad >= 100 && pad < 200, legato = pad >= 200; pad %= 100; /* 1.0.7: a row numbered pad + 100 is a roll, two thirty-second notes a step */
         const int first = p.count; /* 1.0.10: a row numbered pad + 200 is legato, each hit held until the next one on it (a brush's sweeps) */
         for (int i = 0; *s && *s != ';'; ++s, ++i) {
-            const float v = *s == 'X' ? 1.f : *s == 'x' ? .8f : *s == 'o' ? .6f : *s == '.' ? .35f : *s >= '1' && *s <= '9' ? (*s - '0') * .1f : 0.f;
-            const float lean = v > 0 && g.feel > 0 && (push != 0 || drift != 0) ? (push + drift * dr()) * msSteps : 0.f; // none in a tight groove
+            float v = *s == 'X' ? 1.f : *s == 'x' ? .8f : *s == 'o' ? .6f : *s == '.' ? .35f : *s >= '1' && *s <= '9' ? (*s - '0') * .1f : 0.f;
+            const float lean = v > 0 && g.feel > 0 && (push != 0 || drift != 0) ? (push + drift * dr()) * msSteps * humanize : 0.f; // none in a tight groove
+            if (v > 0 && v < .36f && ghosts != 1) { v *= ghosts; if (v < .02f) v = 0; }
             if (v > 0 && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {std::max(0.f, (roll ? (float)i : i + (i & 1 ? g.swing : 0.f)) + lean), (uint8_t)pad, (uint8_t)i, v};
             if (v > 0 && roll && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {std::max(0.f, i + .5f + lean), (uint8_t)pad, (uint8_t)i, v * .88f};
         }

@@ -126,6 +126,13 @@ constexpr int kFxStates = 4, kFxFirst = MRevSize, kFxFields = MGlue - MRevSize +
 inline const char* const kFxNames[kFxStates] = {"Dry", "Room", "Mix", "Big"};
 struct FxState { float master[kFxFields]; float send[kPads][2]; float trim = 0; };
 
+// 1.0.11 (Eetu's brief): six knobs for how the kit is played, on the Touch page. 50 % is the kit as made. Brush pressure and
+// Sweep speed move every brush sweep, Tom glide and Tom shell every tom (the Tom model), Humanize how far a groove's percussion
+// leans ahead of the beat and drifts, Ghost notes how loud a groove's ghost strokes are.
+enum Touch { TPressure, TSweep, TGlide, TShell, THumanize, TGhosts, kTouch };
+inline const SoundField kTouchFields[kTouch] = {{"Brush pressure", 0, 1, false, 0, "%"}, {"Sweep speed", 0, 1, false, 0, "%"}, {"Tom glide", 0, 1, false, 0, "%"},
+                                                {"Tom shell", 0, 1, false, 0, "%"}, {"Humanize", 0, 1, false, 0, "%"}, {"Ghost notes", 0, 1, false, 0, "%"}};
+
 enum KitKind { DrumKit, PercKit, UserKit };
 struct Kit {
     char name[32] = "Empty";
@@ -135,6 +142,7 @@ struct Kit {
     float aggro = .5f; // 1.0.1: the AGGRO knob, 0 mellow, .5 the kit as made, 1 everything pushed. Not in kit files: every kit starts at 50
     FxState fxs[kFxStates]; // 1.0.8
     float fx = 2;           // which of them is in; a kit from before 1.0.8 is its own Mix
+    float touch[kTouch] = {.5f, .5f, .5f, .5f, .5f, .5f}; // 1.0.11: the Touch knobs, 50 % the kit as made
     Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } deriveFx(); }
     int fxIndex() const { return std::clamp((int)std::lround(fx), 0, kFxStates - 1); }
     // the effects as they stand now, into a state
@@ -164,6 +172,13 @@ inline void putFx(std::vector<uint8_t>& o, const Kit& k) {
     const auto* b = (const uint8_t*)&c; o.insert(o.end(), b, b + sizeof c);
 }
 constexpr size_t kFxChunk = 8 + sizeof(FxState) * kFxStates;
+// 1.0.11: the Touch knobs, after the states: "TCH1" and six values
+constexpr size_t kTouchChunk = 4 + 4 * kTouch;
+inline void putTouch(std::vector<uint8_t>& o, const Kit& k) { const int32_t tag = 0x31484354; const auto* b = (const uint8_t*)&tag; o.insert(o.end(), b, b + 4); b = (const uint8_t*)k.touch; o.insert(o.end(), b, b + sizeof k.touch); }
+inline bool getTouch(Kit& k, const uint8_t* d, size_t size) { // false (and the knobs stay at 50 %) if there is no chunk here
+    int32_t tag = 0; float t[kTouch]; if (size < kTouchChunk) return false; std::memcpy(&tag, d, 4); if (tag != 0x31484354) return false; std::memcpy(t, d + 4, sizeof t);
+    for (int i = 0; i < kTouch; ++i) k.touch[i] = std::isfinite(t[i]) ? std::clamp(t[i], 0.f, 1.f) : .5f; return true;
+}
 inline bool getFx(Kit& k, const uint8_t* d, size_t size) { // false (and the kit derives its own) if there is no chunk here
     int32_t tag = 0, in = 0; if (size < kFxChunk) return false; std::memcpy(&tag, d, 4); std::memcpy(&in, d + 4, 4); if (tag != 0x31535846 || in < 0 || in >= kFxStates) return false;
     FxState s[kFxStates]; std::memcpy(s, d + 8, sizeof s);
@@ -176,13 +191,14 @@ inline bool getFx(Kit& k, const uint8_t* d, size_t size) { // false (and the kit
 enum PadParam { PLevel, PPan, PTune, PDecay, PCutoff, PReverb, kPadParams };
 constexpr int kAggroParam = kNumMaster + kPads * kPadParams; // 1.0.1, after every pad
 constexpr int kFxParam = kAggroParam + 1; // 1.0.8: Dry, Room, Mix, Big
-constexpr int kNumParams = kFxParam + 1;
+constexpr int kTouchParam = kFxParam + 1; // 1.0.11: the six Touch knobs
+constexpr int kNumParams = kTouchParam + kTouch;
 inline const SoundField kAggroField = {"Aggro", 0, 1, false, 0, "%"};
 inline const SoundField kFxField = {"FX", 0, kFxStates - 1, false, kFxStates - 1, ""};
 inline const int kPadParamField[kPadParams] = {0, 1, 2, 3, 5, 15}; // into PadFx
-inline const SoundField& paramField(int p) { return p == kFxParam ? kFxField : p == kAggroParam ? kAggroField : p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
-inline float paramDefault(int p) { return p == kFxParam ? 0.f : p == kAggroParam ? .5f : p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]]; }
-inline float* paramPtr(Kit& k, int p) { if (p == kFxParam) return &k.fx; if (p == kAggroParam) return &k.aggro; if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
+inline const SoundField& paramField(int p) { return p >= kTouchParam ? kTouchFields[std::min(p - kTouchParam, kTouch - 1)] : p == kFxParam ? kFxField : p == kAggroParam ? kAggroField : p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float paramDefault(int p) { return p >= kTouchParam ? .5f : p == kFxParam ? 0.f : p == kAggroParam ? .5f : p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float* paramPtr(Kit& k, int p) { if (p >= kTouchParam) return &k.touch[std::min(p - kTouchParam, kTouch - 1)]; if (p == kFxParam) return &k.fx; if (p == kAggroParam) return &k.aggro; if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
 
 inline float toNorm(const SoundField& f, float v) {
     v = std::clamp(v, f.lo, f.hi);
@@ -198,6 +214,7 @@ inline std::string paramName(int p) {
     if (p < kNumMaster) return kMasterFields[p].name;
     if (p == kAggroParam) return "Aggro";
     if (p == kFxParam) return "FX";
+    if (p >= kTouchParam) return kTouchFields[std::min(p - kTouchParam, kTouch - 1)].name;
     const int i = p - kNumMaster; char t[48]; std::snprintf(t, sizeof t, "Pad %c%d %s", 'A' + i / kPadParams / kPadsPerBank, i / kPadParams % kPadsPerBank + 1, kPadFields[kPadParamField[i % kPadParams]].name);
     return t;
 }

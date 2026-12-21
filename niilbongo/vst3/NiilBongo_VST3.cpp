@@ -23,8 +23,9 @@ static const FUID kUID(0xFDD78CC9, 0xD999436C, 0xAACBF327, 0x4BAAEF2D); // NiilB
 enum : UnitID { kMasterUnit = 1, kBankUnit = 2 }; // kBankUnit + 0 to 3
 constexpr ParamID kKitParam = nb::kAggroParam + 1; // the factory kits as a program list, after the saved parameters: a controller's Next and Previous (program) buttons step through them
 constexpr ParamID kFxId = kKitParam + 1; // 1.0.8: the FX state came after the kit list, so its id is one past the engine's number
-static ParamID vid(int p) { return p == nb::kFxParam ? kFxId : (ParamID)p; }
-static int pid(ParamID id) { return id == kFxId ? nb::kFxParam : id < (ParamID)nb::kAggroParam + 1 ? (int)id : -1; }
+// 1.0.11: the Touch knobs follow the FX state, so they too are one past the engine's number
+static ParamID vid(int p) { return p >= nb::kFxParam ? (ParamID)p + 1 : (ParamID)p; }
+static int pid(ParamID id) { return id >= kFxId && id < (ParamID)nb::kNumParams + 1 ? (int)id - 1 : id < (ParamID)nb::kAggroParam + 1 ? (int)id : -1; }
 
 #if SMTG_OS_WINDOWS
 extern void* moduleHandle;

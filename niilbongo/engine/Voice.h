@@ -141,6 +141,7 @@ private:
 class Voice {
 public:
     int pad = -1, layer = 0, note = -1; bool on = false, held = false; uint64_t born = 0; float loud = 0; // loud: recent peak, for stealing; held: its note is down
+    float pressure = 1; // 1.0.11: set before start(): the Touch page's Brush pressure, 1 as made (.5 to 2)
     void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); noise = noiseTable(); }
 
     // s: the layer with the pad's tune and decay already applied
@@ -374,11 +375,11 @@ private:
     // harder the brush presses: velocity) and the snare wires (6-8 kHz, 25 dB under, ringing on for 200 ms). Noise reso adds
     // the grit of the bristles catching; Spread circles the brush round the head (a stir) up to a fanned roll.
     void setSweep(float vel) {
-        npos = rng.s; press = std::pow(std::max(vel, .02f), .7f);
+        npos = rng.s; press = std::min(1.25f, std::pow(std::max(vel, .02f), .7f) * pressure); // 1.0.11: Brush pressure (Touch) presses harder or lighter
         strokeLen = std::max(2 * p.attack, p.attack + brushHold) + .02f;
-        sweepTone = std::exp2((p.tone - .6f) * 2); nf.clear(); sl.clear(); hb.clear(); wf.clear(); lp1 = hp1 = 0; wenv = 0; motion = 0;
+        sweepTone = std::exp2((p.tone - .6f) * 2) * (pressure != 1 ? std::pow(pressure, -.25f) : 1.f); /* pressed harder, a darker band */ nf.clear(); sl.clear(); hb.clear(); wf.clear(); lp1 = hp1 = 0; wenv = 0; motion = 0;
         hb.tune(300 + 200 * press, 2.2f, sr); wf.tune(7000, 1.5f, sr);
-        lpA = 1 - std::exp(-kTau * 6000 / sr); hpA = 1 - std::exp(-kTau * 700 / sr); wireK = std::exp(-6.9f / (.2f * sr));
+        lpA = 1 - std::exp(-kTau * 6000 / sr); hpA = 1 - std::exp(-kTau * 700 / sr); wireK = std::exp(-6.9f / (.2f * sr)); wireAmt = pressure != 1 ? std::sqrt(pressure) : 1.f; // and the wires answer it
     }
     float sweep(float e, float time) {
         const float w = noise[npos++ & (kNoiseTab - 1)];
@@ -393,7 +394,7 @@ private:
         const float y = sl.low(nf.bandpass(w * (1 - .65f * g) + grain * g)) * (.7f + .5f * motion);
         lp1 = y; hp1 += (lp1 - hp1) * hpA; // kept between 800 Hz and 5 kHz
         const float head = hb.bandpass(w) * press * (1.2f + .8f * motion);
-        wenv = std::max(e, wenv * wireK); const float wires = wf.bandpass(w) * .045f * wenv;
+        wenv = std::max(e, wenv * wireK); const float wires = wf.bandpass(w) * .045f * wenv * wireAmt;
         return ((lp1 - hp1) * 1.6f + head) * e + wires;
     }
     // 1.0.11 Beads (Eetu's brief): a shaker played as the beads in it. A shake throws 6 to 8 of them at the wall 1 to 3 ms
@@ -433,7 +434,7 @@ private:
         for (int k = 0; k < nModes; ++k) mode[k].in *= std::sin(mode[k].w);
     }
     const float* noise = nullptr; uint32_t npos = 0; bool stroke = false;
-    float press = 1, strokeLen = .2f, sweepTone = 1, lp1 = 0, hp1 = 0, lpA = 1, hpA = 0, wenv = 0, wireK = 1, motion = 0; Svf sl, hb, wf;
+    float wireAmt = 1, press = 1, strokeLen = .2f, sweepTone = 1, lp1 = 0, hp1 = 0, lpA = 1, hpA = 0, wenv = 0, wireK = 1, motion = 0; Svf sl, hb, wf;
     static constexpr int kString = 4096; // lowest string 11 Hz at 44.1 kHz, 47 Hz at 192 kHz
     Sound p; int model = 0, noiseMode = 0, nModes = 0, retune = 0, w = 0; uint64_t t = 0;
     float sr = 44100, gain = 1, hard = .5f, env = 1, nenv = 1, cenv = 1, bend = 1, fade = 1, fading = 0, peak = 0, hp = 0, lp = 0, len = 100, z = 0; int quiet = 0;

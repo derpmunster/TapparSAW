@@ -175,8 +175,8 @@ public:
                 if (ringing >= 4) old->leave(.08f);
             }
             Sound t = s; t.tune *= std::exp2(pd.fx.tune / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
-            aggroSound(t);
-            Voice& v = free(); v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
+            aggroSound(t); touchSound(t);
+            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
         }
         ++played;
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
@@ -193,6 +193,13 @@ public:
         t.pitch *= 1 + .9f * a - .6f * m;
         const float len = 1 - .35f * a + .3f * m; t.decay *= len; t.noiseDecay *= len;
     }
+    // 1.0.11 (Eetu's brief): the Touch page's sound knobs, 50 % the kit as made. Tom glide scales how far a tom falls in pitch
+    // (none at 0, twice as far at 100), Tom shell how loud its shell rings; Sweep speed moves the brush faster or slower across
+    // the head (a quicker swell, a brighter band). Brush pressure goes to the voice (Voice::pressure, see setSweep).
+    void touchSound(Sound& t) const {
+        if ((int)std::lround(t.model) == Tom) { t.pitch *= 2 * kit.touch[TGlide]; t.chr = std::clamp(t.chr * 2 * kit.touch[TShell], 0.f, 1.f); }
+        if ((int)std::lround(t.noiseMode) == NoiseSweep && kit.touch[TSweep] != .5f) { const float sp = std::exp2(2 * (kit.touch[TSweep] - .5f)); t.attack /= sp; t.tone = std::clamp(t.tone + .1f * std::log2(sp), 0.f, 1.f); }
+    }
     void allOff() { for (auto& v : voices) v.choke(); }
 
     // outs: pairs of channels, outs[0] and outs[1] the main pair. A pad whose output is missing plays on the main pair.
@@ -200,6 +207,7 @@ public:
         const engine::FlushDenormals guard; /* 1.0.6: fading tails made numbers so small the processor crawled; they are zero now */
         for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c], outs[c] + n, 0.f);
         std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
+        if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts])) regroove(); // 1.0.11: Humanize or Ghost notes moved
         for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r;
             if (e & 0x80000000u) { const int pd = e >> 16 & 0x3FFF; trigger(pd, (e & 0xFFFF) / 65535.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && v.born > clock - kLayers) v.held = true; }
             else for (auto& v : voices) if (v.on && v.held && (int)kit.pad[v.pad].fx.note == (int)(e & 127)) { v.held = false; v.release(); } }
@@ -230,7 +238,16 @@ public:
     Pattern groove; std::atomic<bool> grooveOn{false}, follow{true}; std::atomic<float> grooveAt{-1};
     int gSpeed = 1; float gSwing = kAsWritten, gFeel = kAsWritten; // 1.0.4: how the groove is played, see readGroove. Change with shapeGroove.
     Flair flair; // 1.0.5: change it inside the edit lock, then setGroove(groove.number)
-    void setGroove(int number) { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, mask); running = false; }
+    float gTouch[2] = {.5f, .5f}; // 1.0.11: the Humanize and Ghost notes the groove was read with
+    void setGroove(int number) { readTouched(number); running = false; }
+    uint64_t padMask() const { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; return mask; }
+    void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1]); }
+    // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was, no hit twice
+    void regroove() {
+        readTouched(groove.number); if (!running || groove.count == 0) return;
+        const double len = groove.steps, rate = bpm / 15 / sr; gnext = 0; while (gnext < groove.count && glap + groove.hit[gnext].at < gpos + rate) ++gnext;
+        if (gnext == groove.count) { gnext = 0; glap += len; }
+    }
     void shapeGroove(int speed, float swing, float feel) { gSpeed = std::clamp(speed, 0, 2); gSwing = swing; gFeel = feel; setGroove(groove.number); }
     double tempo() const { return bpm; }
     void transport(bool playing, double beats) { hostPlaying = playing; hostBeats = beats; }
@@ -326,7 +343,8 @@ inline std::vector<uint8_t> saveState(Drums& d) {
     const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); // "AGR1", 1.0.1
     const struct { int32_t tag, speed; float swing, feel; } gs{0x31435247, d.gSpeed, d.gSwing, d.gFeel}; b = (const uint8_t*)&gs; o.insert(o.end(), b, b + sizeof gs); // "GRC1", 1.0.4
     const struct { int32_t tag; Flair f; } fl{0x31524C46, d.flair}; b = (const uint8_t*)&fl; o.insert(o.end(), b, b + sizeof fl); // "FLR1", 1.0.5
-    putFx(o, *k); return o; // "FXS1", 1.0.8
+    putFx(o, *k); // "FXS1", 1.0.8
+    putTouch(o, *k); return o; // "TCH1", 1.0.11
 }
 inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;
@@ -335,7 +353,7 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     struct { int32_t tag, speed; float swing, feel; } gs{0, 1, kAsWritten, kAsWritten}; // older projects: every groove as written
     if (size - used >= sizeof tail + 8 + sizeof gs) { std::memcpy(&gs, data + used + sizeof tail + 8, sizeof gs); if (gs.tag != 0x31435247 || gs.speed < 0 || gs.speed > 2 || !(gs.swing >= 0) || !(gs.feel >= 0)) gs = {0, 1, kAsWritten, kAsWritten}; }
     struct { int32_t tag; Flair f; } fl{}; if (size - used >= sizeof tail + 8 + sizeof gs + sizeof fl) { std::memcpy(&fl, data + used + sizeof tail + 8 + sizeof gs, sizeof fl); if (fl.tag != 0x31524C46 || !flairOk(fl.f)) fl.f = Flair(); } // older projects: no flair
-    { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at) getFx(*k, data + at, size - at); } // 1.0.8; older projects: their effects as saved are Mix
+    { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at && getFx(*k, data + at, size - at)) getTouch(*k, data + at + kFxChunk, size - at - kFxChunk); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs
     { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     ++d.revision; return true;
 }

@@ -31,11 +31,11 @@ int main(int argc, char** argv) {
     auto padAt = [](int i) { return NSMakePoint(20 + (i % 4) * 116 + 54, 76 + (3 - i / 4) * 116 + 30); };
     shot("main");
     click(padAt(2).x, padAt(2).y); check(run(4800) > .01f, "a click on a pad plays it"); shot("hit"); run(96000);
-    click(492 + 72 + 35, 90); // the Sound tab (the window opens on Quick)
+    click(492 + 64 + 31, 90); // the Sound tab (the window opens on Quick)
     { const float was = d.kit.pad[2].layer[0].tune; drag({{492 + 3 + 75 + 36, 76 + 82 + 58}, {492 + 3 + 75 + 36, 76 + 82 + 40}, {492 + 3 + 75 + 36, 76 + 82 + 10}}); check(d.kit.pad[2].layer[0].tune > was * 1.05f && h.dirty > 0, "dragging the Tune knob retunes the selected pad"); }
-    click(492 + 144 + 35, 90); shot("pad"); click(492 + 216 + 35, 90); shot("master");
+    click(492 + 128 + 31, 90); shot("pad"); click(492 + 192 + 31, 90); shot("master");
     { const float was = d.kit.master[MVolume]; drag({{492 + 3 + 6 * 75 + 36, 76 + 64 + 150 * 2 + 58}, {492 + 3 + 6 * 75 + 36, 76 + 64 + 150 * 2 + 78}, {492 + 3 + 6 * 75 + 36, 76 + 64 + 150 * 2 + 98}}); check(d.kit.master[MVolume] < was - 1 && h.edits > 0, "dragging the Volume knob tells the host"); }
-    click(492 + 72 + 35, 90);
+    click(492 + 64 + 31, 90);
     { char a[24], b[24]; std::snprintf(a, 24, "%s", d.kit.pad[0].name); std::snprintf(b, 24, "%s", d.kit.pad[5].name); drag({padAt(0), NSMakePoint(padAt(0).x + 20, padAt(0).y), padAt(5)}); check(!std::strcmp(d.kit.pad[5].name, a) && !std::strcmp(d.kit.pad[0].name, b), "dragging a pad onto another swaps them"); run(96000); }
     { d.played = 0; click(20 + 22, 584 + 18); pump(.1); run(48000); check(d.groove.count > 0 && d.played > 4, "Play starts the kit's own groove"); shot("groove"); click(20 + 22, 584 + 18); const uint32_t was = d.played; run(48000); check(d.played == was, "and stops it"); }
     click(672, 31); pump(.1); check(!std::strcmp(d.kit.name, "Techno") && d.groove.kit == 1, "the next kit, and its own groove with it"); shot("techno");

@@ -91,7 +91,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); d->shapeGroove(0, .22f, 1.3f); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, state.data(), state.size()) && e->gSpeed == 0 && e->gSwing == .22f && e->gFeel == 1.3f && e->groove.steps == a.steps * 2, "a project keeps them");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - kFxChunk - 16 - 76) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - kTouchChunk - kFxChunk - 16 - 76) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
     }
     { // 1.0.5 Flair: fills, variations, hits and pauses on any groove
         Pattern a; readGroove(0, a); Flair f; f.on = 1; for (auto& q : f.part) q.every = 0;
@@ -123,7 +123,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->flair = fi; d->flair.seed = 9; d->setGroove(0); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, state.data(), state.size()) && e->flair.on == 1 && e->flair.seed == 9 && e->flair.part[FFill].every == 4 && e->groove.steps == 128 && e->groove.count == d->groove.count, "a project keeps the flair");
-        auto o = std::make_unique<Drums>(); o->setSampleRate(sr); check(loadState(*o, state.data(), state.size() - kFxChunk - 76) && o->flair.on == 0 && o->groove.steps == a.steps, "a project from before 1.0.5 has none");
+        auto o = std::make_unique<Drums>(); o->setSampleRate(sr); check(loadState(*o, state.data(), state.size() - kTouchChunk - kFxChunk - 76) && o->flair.on == 0 && o->groove.steps == a.steps, "a project from before 1.0.5 has none");
     }
     { // 1.0.4: the limiter's look-ahead is told to the host, and every output waits the same time
         auto first = [&](int out, bool limit) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.pad[0].fx.output = (float)out; d->kit.master[MLimit] = limit; }
@@ -153,7 +153,7 @@ int main() {
         auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, st.data(), st.size()) && e->kit.fxIndex() == 3 && e->kit.master[MDlyFeed] == .61f && e->kit.fxs[1].master[MRevSize - kFxFirst] == .12f && e->kit.fxs[0].trim == d->kit.fxs[0].trim, "a project keeps its FX state and all four");
         auto o = std::make_unique<Drums>(); o->setSampleRate(sr);
-        check(loadState(*o, st.data(), st.size() - kFxChunk) && o->kit.fxIndex() == 2 && o->kit.master[MDlyFeed] == .61f && o->kit.fxs[2].trim == 0 && o->kit.fxs[0].master[MRevLevel - kFxFirst] == 0, "a project from before 1.0.8 keeps its effects as they were, as its Mix");
+        check(loadState(*o, st.data(), st.size() - kTouchChunk - kFxChunk) && o->kit.fxIndex() == 2 && o->kit.master[MDlyFeed] == .61f && o->kit.fxs[2].trim == 0 && o->kit.fxs[0].master[MRevLevel - kFxFirst] == 0, "a project from before 1.0.8 keeps its effects as they were, as its Mix");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.fxIndex() == 3 && back.fxs[1].master[MRevSize - kFxFirst] == .12f, "a kit file keeps its four states");
         auto u = std::make_unique<Drums>(); u->setSampleRate(sr); { std::lock_guard<std::mutex> g(u->edit); u->kit = factoryKit(0); } u->set(kFxParam, toNorm(kFxField, 2)); const bool viaHost = u->kit.fxIndex() == 2 && u->kit.master[MRevLevel] > 0;
         char t[32]; formatParam(kFxParam, 3, t, sizeof t); float back3 = -1; check(viaHost && !std::strcmp(t, "Big") && parseParam(kFxParam, "Room", back3) && back3 == 1, "the host's FX parameter picks a state by name");
@@ -180,6 +180,35 @@ int main() {
                 for (int i = 0; i < d->groove.count; ++i) { const int pad = d->groove.hit[i].pad; brushOnly &= pad != 2 && pad != 5 && pad != 7 && pad != 9 && pad != 11 && pad != 13 && pad != 14; fillHits += pad == 33 || pad == 34; } }
             check(brushOnly && fillHits > 0, "Flair fills on the brush grooves play brush strokes, no stick snare, toms or crash");
         }
+    }
+    { // 1.0.11: the Touch page's six knobs: 50 % is the kit as made; saved with the project and the kit file; the groove ones reshape a playing groove
+        auto padOf = [](const Kit& k, const char* name) { for (int i = 0; i < kPads; ++i) if (!std::strcmp(k.pad[i].name, name)) return i; return -1; };
+        auto take = [&](int kit, const char* name, int knob, float value, float vel, int gate, int len) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(kit); if (knob >= 0) d->kit.touch[knob] = value; }
+            std::vector<float> L(256), R(256), out; float* o[2] = {L.data(), R.data()}; const int i = padOf(d->kit, name); if (i < 0) return out;
+            d->trigger(i, vel, gate); for (int at = 0; at < len; at += 256) { d->render(o, 1, 256); out.insert(out.end(), L.begin(), L.end()); } return out; };
+        check(take(20, "Low Tom", -1, 0, .9f, 0, sr / 2) == take(20, "Low Tom", TGlide, .5f, .9f, 0, sr / 2) && take(21, "Swish Long", -1, 0, .5f, sr / 4, sr / 2) == take(21, "Swish Long", TPressure, .5f, .5f, sr / 4, sr / 2), "at 50 % the Touch knobs leave the sound exactly as made");
+        auto crossings = [](const std::vector<float>& x, int n) { int c = 0; for (int i = 1; i < n && i < (int)x.size(); ++i) c += (x[i - 1] < 0) != (x[i] < 0); return c; };
+        check(crossings(take(20, "Low Tom", TGlide, 1, 1, 0, sr / 4), sr / 10) > crossings(take(20, "Low Tom", TGlide, 0, 1, 0, sr / 4), sr / 10) + 2, "Tom glide: a tom starts higher at 100 % than at 0 %");
+        auto band = [](const std::vector<float>& x, float lo, float hi) { double e = 0, a = 0, b = 0; const float ka = 1 - std::exp(-6.2832f * hi / 48000), kb = 1 - std::exp(-6.2832f * lo / 48000); for (float v : x) { a += (v - a) * ka; b += (a - b) * kb; e += (a - b) * (a - b); } return e; };
+        { const auto a = take(20, "Low Tom", TShell, 1, .6f, 0, sr / 4), b = take(20, "Low Tom", TShell, 0, .6f, 0, sr / 4); std::vector<float> dif(a.size()); for (size_t i = 0; i < a.size(); ++i) dif[i] = a[i] - b[i];
+          double ed = 0, eb = 0; for (size_t i = 0; i < b.size(); ++i) { ed += dif[i] * dif[i]; eb += b[i] * b[i]; }
+          const int zc = crossings(dif, sr / 10); check(zc > 60 && zc < 140 && ed > .01 * eb, "Tom shell: at 100 % the shell rings near 500 Hz, at 0 % it is gone"); }
+        check(band(take(21, "Swish Long", TPressure, 1, .5f, sr / 4, sr / 2), 250, 600) > 1.5 * band(take(21, "Swish Long", TPressure, 0, .5f, sr / 4, sr / 2), 250, 600), "Brush pressure: a sweep pressed harder has more of the head in it");
+        auto rise = [](const std::vector<float>& x) { float pk = 0; for (float v : x) pk = std::max(pk, std::fabs(v)); for (size_t i = 0; i < x.size(); ++i) if (std::fabs(x[i]) > .5f * pk) return (int)i; return 0; };
+        check(rise(take(21, "Swish Long", TSweep, 1, .5f, sr / 4, sr / 2)) < rise(take(21, "Swish Long", TSweep, 0, .5f, sr / 4, sr / 2)), "Sweep speed: a faster sweep swells sooner");
+        Pattern as, none, twice, flat; readGroove(192, as); readGroove(192, none, 1, kAsWritten, kAsWritten, nullptr, ~0ull, 1, 0); readGroove(192, twice, 1, kAsWritten, kAsWritten, nullptr, ~0ull, 1, 2); readGroove(192, flat, 1, kAsWritten, kAsWritten, nullptr, ~0ull, 0, 1);
+        int ghosts = 0; float most = 0; for (int i = 0; i < as.count; ++i) if (as.hit[i].vel < .3f) ++ghosts; for (int i = 0; i < twice.count; ++i) most = std::max(most, twice.hit[i].vel);
+        check(ghosts > 20 && none.count <= as.count - ghosts / 2 && twice.count == as.count && most <= 1, "Ghost notes: 0 % drops a groove's ghost strokes, 100 % plays them louder");
+        double lean = 0; for (int i = 0; i < flat.count; ++i) lean += flat.hit[i].at; for (int i = 0; i < as.count; ++i) lean -= as.hit[i].at; lean /= std::max(1, as.count);
+        check(flat.count == as.count && lean > .02, "Humanize at 0 % takes the percussion's lean ahead of the beat away");
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(12); d->setGroove(192); } d->grooveOn = true; run(*d, sr * 2);
+        const uint32_t before = d->played; d->set(kTouchParam + TGhosts, 0); run(*d, sr * 2); const uint32_t during = d->played - before; d->set(kTouchParam + TGhosts, .5f); const uint32_t b2 = d->played; run(*d, sr * 2);
+        check(d->kit.touch[TGhosts] == .5f && during > 10 && during < d->played - b2, "turning Ghost notes down while a groove plays: it carries on, with fewer hits");
+        { std::lock_guard<std::mutex> g(d->edit); d->kit.touch[TGlide] = .2f; d->kit.touch[THumanize] = .9f; } const auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
+        check(loadState(*e, st.data(), st.size()) && e->kit.touch[TGlide] == .2f && e->kit.touch[THumanize] == .9f, "a project keeps the Touch knobs");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kTouchChunk) && f->kit.touch[TGlide] == .5f && f->kit.fxIndex() == d->kit.fxIndex(), "a project from before 1.0.11 has them at 50 %");
+        Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.touch[TGlide] == .2f, "a kit file keeps them too");
+        char t[32]; formatParam(kTouchParam + TShell, .75f, t, sizeof t); check(kNumParams == kTouchParam + 6 && paramName(kTouchParam + TGhosts) == "Ghost notes" && !std::strcmp(t, "75 %"), "they are host parameters, after FX");
     }
     std::printf("%d failed\n", failed); return failed != 0;
 }

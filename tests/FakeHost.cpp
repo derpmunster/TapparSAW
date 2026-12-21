@@ -278,7 +278,7 @@ int main(int argc, char** argv) {
         // a controller nobody knows: its knobs take the controls in order as they are turned on the controller page
         RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\A-PRO 1", "Enabled", REG_SZ, "0", 2);
         for (int k = 0; k < 3; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RIGHT, 0); PostMessageA(e, WM_KEYDOWN, VK_UP, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1071, 36); pump(60); shot(e, dir, "anycontroller");
-        setp("Filter Cutoff", .5f); setp("Filter Resonance", .5f); cc(1, 30); pump(40); cc(21, 10); pump(40); cc(21, 40); pump(40); cc(22, 10); pump(40); cc(22, 90); pump(40); shot(e, dir, "anycontroller2");
+        setp("Filter Cutoff", .5f); setp("Filter Resonance", .5f); cc(1, 30); pump(40); cc(21, 10); pump(250); cc(21, 40); pump(40); cc(22, 10); pump(250); cc(22, 90); pump(40); shot(e, dir, "anycontroller2"); // the window hands a new knob its control on its next tick: on a busy machine that can take longer than 40 ms
         check(std::abs(getp(cut) - 40 * 65536 / 127) < 900 && std::abs(getp(param("Filter Resonance")) - 90 * 65536 / 127) < 900, "a controller without a profile: the first knob turned takes the cutoff, the next the resonance, the wheel is left alone"); cc(1, 0); // the wheel back down, for the sound checks after this
         RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\Image-Line\\FL Studio 26\\Devices\\MIDI input\\A-PRO 1", "Enabled", REG_SZ, "1", 2); click(e, 1038, 114); for (int k = 0; k < 8; ++k) RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", ("CC 3 " + std::to_string(k)).c_str());
         setp("Filter Resonance", .15f);

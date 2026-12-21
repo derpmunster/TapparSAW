@@ -141,6 +141,38 @@ exponential portamento) and the note steps fret by fret (`Voice::glideHeard`, ro
 the Humanizer and the whistle following the finger's speed (`ModelIn::slideRate`), not the steps. Demo `TapparSAW 1.12 -
 Guitars, slides fret by fret.mp3`.
 
+## Round 2 as built (2026-12-21, after the owner heard the performances reel)
+
+His verdict (13:47 and 14:01 UTC): slides did not sound like a finger and were not the norm anyway (active slides are an
+electric guitar thing, country mostly); the bass part played with chords sounded horrible; strums too abrupt in both the
+attack and the release, the attack should rise on a curve like ease-out quint, a bit more dramatic. The brief that came of it
+is `tapparsaw-1.12/Guitar performances prompt 2.md` in the project files; he said "Run it!" at 14:19 UTC.
+
+- **Every stroke has a shape** (`Guitar.h`): after the pick's pre-delay the string comes up over a rise on an ease-out-quint
+  curve (`riseT`, `riseStep`; `x *= 1 - (1 - t)^5`): a pick 10 to 20 ms, a finger 20 to 37 ms, a muted stroke 5 to 10 ms,
+  softer strokes and the two bass strings slower, electrics a little faster. Measured from the first sound to 90 % of the peak:
+  steel hard pick 5 ms, soft pick 11, finger 11, palm 2 to 6; single coil pick 2 to 3, finger 5. The release is the string's
+  own: a guitar's amp release is never under 300 ms (`Synth.h`, `patch.ar`), a key let go reaches -40 dB in 51 ms through
+  the string's damping, and a choke (the pick landing on a ringing string) fades over 45 ms (was 12), measured 69 ms to -40 dB.
+  The strum's stagger follows the same curve in both `strumAssign` and `chopPerform`: the first gaps are the widest, the hand
+  gets faster across the strings. Demo `TapparSAW 1.12 - Guitars round 2, strokes with a shape.mp3`.
+- **Slides are rare** (`perf_112.py`): none in any rhythm part, none in metal and punk riffs and basses, one a phrase in jazz,
+  pop, ambient and house leads, two in blues, soul, country and hard rock leads, always into a note held a beat or more from a
+  fret or two under; a bass slides into one chord change in four. Hammer-ons and pull-offs do the rest (563 in the 170 leads,
+  34 phrases hold a slide in all). The slide itself is the fret-by-fret finger of the section above.
+- **Bass and chords as two players**: the bass sits on the grid (push 0), one note at a time on roots, fifths and walk-ups,
+  fills only at the end of a phrase; the chord guitar in country, blues and pop plays the top four strings (the top three in
+  soul and house), no boom-chick in the Chords role, power chords only in metal, punk and hard rock. The alternating bass
+  (boom-chick, Travis) stays in the Arp role, for a guitar playing alone, with the real fifth under the root (`alt_bass`).
+  In the duet demo the bass sits 4 dB under the chords.
+- **Patterns repeat, leads breathe**: a rhythm part draws the same pattern every bar from one seed, with one change in the last bar of the phrase (`rb`), so 71 % of
+  the bars in the longer Chords phrases repeat the bar before, the change coming with the chord or at the end of the phrase;
+  a lead takes a beat (or half of one) before every phrase after the first and drops 30 % of its inner notes, which leaves
+  non-riff leads sounding 78 to 84 % of the time with held notes counted as sound (riffs stay continuous on purpose).
+- Demo `TapparSAW 1.12 - Guitars round 2, slides and the bass-and-chords duet.mp3`: an acoustic jazz lead with no slide, a
+  country lead with one into a held note, a hard rock bass with one change in four, and the country and soul duets, each
+  player alone then together.
+
 Still to build: the amp and the cabinet as a stage of their own, the eight sounds under brand-free names, open tunings and
 drop D, double tracking.
 

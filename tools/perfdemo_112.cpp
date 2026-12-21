@@ -25,15 +25,15 @@ int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "/tmp/pd";
     const std::vector<Song> songs = {
         {"Rock - Heavy metal", "Granite", 4, {{"Chords", "Metal Rhythm", -17}, {"Arp", "Palm Mute Chug", -19}, {"Lead", "Overdriven Lead", -18}, {"Bass", "Driven Bass Guitar", -15}}},
-        {"Rock - Hard rock", "Renegade", 9, {{"Chords", "Crunch Rhythm", -17}, {"Arp", "Humbucker Clean", -19}, {"Lead", "Overdriven Single Coil", -18}, {"Bass", "Fingered Electric Bass", -15}}},
-        {"Rock - Country", "Steelwork", 7, {{"Chords", "Campfire Strum", -17}, {"Arp", "Steel Fingerpicked", -19}, {"Lead", "Country Twang", -18}, {"Bass", "Pick Electric Bass", -15}}},
-        {"Rock - Punk", "Backroad", 4, {{"Chords", "Punk Downstrokes", -17}, {"Arp", "Palm Muted Clean", -19}, {"Lead", "Garage Fuzz", -18}, {"Bass", "Bright Pick Bass", -15}}},
-        {"Acoustic - Jazz", "Smokehouse", 5, {{"Chords", "Jazz Comping", -17}, {"Arp", "Jazz Box Ballad", -19}, {"Lead", "Jazz Lead", -18}, {"Bass", "Flatwound Bass", -15}}},
-        {"Acoustic - Soul", "Tallow", 2, {{"Chords", "Neo Soul Clean", -17}, {"Arp", "Nylon Guitar", -19}, {"Lead", "Compressed Clean", -18}, {"Bass", "Fingered Electric Bass", -15}}},
-        {"Acoustic - Blues", "Pebble", 9, {{"Chords", "Parlour Blues", -17}, {"Arp", "Parlour Fingerstyle", -19}, {"Lead", "Blues Lead", -18}, {"Bass", "Flatwound Bass", -15}}},
+        {"Rock - Hard rock", "Renegade", 9, {{"Chords", "Crunch Rhythm", -17}, {"Arp", "Humbucker Clean", -19}, {"Lead", "Overdriven Single Coil", -18}, {"Bass", "Fingered Electric Bass", -20}}},
+        {"Rock - Country", "Steelwork", 7, {{"Chords", "Campfire Strum", -17}, {"Arp", "Steel Fingerpicked", -19}, {"Lead", "Country Twang", -18}, {"Bass", "Pick Electric Bass", -20}}},
+        {"Rock - Punk", "Backroad", 4, {{"Chords", "Punk Downstrokes", -17}, {"Arp", "Palm Muted Clean", -19}, {"Lead", "Garage Fuzz", -18}, {"Bass", "Bright Pick Bass", -20}}},
+        {"Acoustic - Jazz", "Smokehouse", 5, {{"Chords", "Jazz Comping", -17}, {"Arp", "Jazz Box Ballad", -19}, {"Lead", "Jazz Lead", -18}, {"Bass", "Flatwound Bass", -20}}},
+        {"Acoustic - Soul", "Tallow", 2, {{"Chords", "Neo Soul Clean", -17}, {"Arp", "Nylon Guitar", -19}, {"Lead", "Compressed Clean", -18}, {"Bass", "Fingered Electric Bass", -20}}},
+        {"Acoustic - Blues", "Pebble", 9, {{"Chords", "Parlour Blues", -17}, {"Arp", "Parlour Fingerstyle", -19}, {"Lead", "Blues Lead", -18}, {"Bass", "Flatwound Bass", -20}}},
         {"Acoustic - House", "Creole", 9, {{"Chords", "Funk Single Coil", -17}, {"Arp", "Nylon Guitar", -19}, {"Lead", "Deep House Guitar", -18}, {"Bass", "Octave Bass Guitar", -15}}},
-        {"Electronic - Pop", "Ultraviolet", 0, {{"Chords", "Steel Guitar", -17}, {"Arp", "Twelve String", -19}, {"Lead", "Indie Jangle", -18}, {"Bass", "Pick Electric Bass", -15}}},
-        {"Electronic - Ambient", "Freefall", 2, {{"Chords", "Ambient Clean", -17}, {"Arp", "Steel Fingerpicked", -19}, {"Lead", "Clean Delay Lead", -18}, {"Bass", "Fretless Guitar Bass", -16}}},
+        {"Electronic - Pop", "Ultraviolet", 0, {{"Chords", "Steel Guitar", -17}, {"Arp", "Twelve String", -19}, {"Lead", "Indie Jangle", -18}, {"Bass", "Pick Electric Bass", -20}}},
+        {"Electronic - Ambient", "Freefall", 2, {{"Chords", "Ambient Clean", -17}, {"Arp", "Steel Fingerpicked", -19}, {"Lead", "Clean Delay Lead", -18}, {"Bass", "Fretless Guitar Bass", -21}}},
     };
     const double sr = 48000; int section = 0;
     auto render = [&](const Song& s, const std::vector<Part>& parts, const std::string& label) {

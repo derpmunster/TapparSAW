@@ -150,7 +150,8 @@ public:
             if (skip > 0 && ghostV) { --skip; voices[v].active = false; continue; } // an up stroke misses the bottom strings (never a played note)
             const int place = strum.up ? n - 1 - j : j; const float along = n > 1 ? (float)j / (n - 1) : 0;
             const float vs = strokeVel * (strum.up ? 1.f : .94f + .08f * along) * (1 + .04f * humanAmt * dice.bi()); // a down stroke lands harder on the way up the strings
-            const int at = std::max(1, (int)(strum.at + (strum.n + place) * space - clock) + Humanizer::slop(dice, humanAmt, patch.sr));
+            const float u = n > 1 ? (float)(strum.n + place) / (strum.n + n - 1) : 0; // the hand gets faster across the strings: the first gaps are the widest
+            const int at = std::max(1, (int)(strum.at + (1 - std::pow(1 - u, 1.5f)) * space * (strum.n + n - 1) - clock) + Humanizer::slop(dice, humanAmt, patch.sr));
             voices[v].strumAt(at, s < 6 ? s : -1, vs);
             if (s < 6) for (int k = 0; k < kAll; ++k) if (k != v && voices[k].active && !voices[k].parked && voices[k].onString() == s) voices[k].chokeIn(at); } // the string it lands on stops ringing its old note
         strum.n += n;
@@ -476,7 +477,7 @@ private:
             float delay = 0, velMul = 1, palm = kind == kPlayChk ? 1.f : kind == kPlayBend || !bits ? -1.f : .45f + .13f * bits; // the palm: light, firm, heavy; a muted hit is dead
             if (chopStrummed(x)) { // the stroke reaches the strings one after the other, down from the low string, up from the high one, never quite the same
                 static const float kMs[4] = {0, 7, 20, 70}; const float sweep = stagger ? kMs[stagger] * (.5f + norm[Ins6]) : 6 + 100 * std::pow(norm[Ins6], 1.5f); const int order = kind == kPlayUp ? 5 - s : s;
-                delay = sweep * order / 5 * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2;
+                delay = sweep * (1 - std::pow(1 - order / 5.f, 1.5f)) * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2; // the hand gets faster across the strings
             }
             voices[v].strumAt((int)delay, six ? s : -1, velMul); voices[v].playAs(palm, kind == kPlayHarmonic, -1);
             for (int j = 0; j < chop.sounds; ++j) { const int c = chop.sound[j]; if (c != v && chopStr[c - kVoices] == x.str && voices[c].active && !voices[c].parked) voices[c].chokeIn((int)delay); } // the pick lands on a string that still rings: it stops
@@ -674,7 +675,7 @@ private:
         if (!shaped) {
             const float* v = patch.v; const double sr = patch.sr; shaped = true;
             patch.fa = v[FAtt] < .02f ? 1 : Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(std::max(v[FDec], .25f), sr, 3); patch.fr = Adsr::coef(std::max(v[FRel], .25f), sr, 4);
-            patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], 1.f), sr, 5); // at 0: instant to the ear, yet no tick
+            patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], familyOf((int)v[InsModel]) == FamGuitar ? 300.f : 1.f), sr, 5); // at 0: instant to the ear, yet no tick; a guitar's string ends its own notes (1.12), the envelope never cuts them
             patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);
         }
         patch.bpm = bpm; patch.leaning = leaning.load(std::memory_order_relaxed); if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;

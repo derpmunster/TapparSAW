@@ -23,6 +23,7 @@ struct Guitar : GuitarKind {
     Modes str[2], knock; int cur = 0; GuitarString gs; Humanizer human; Rng rng; NoiseBand nbTap; int model = MNylon;
     float x0 = 0, hp = 0, lowCut = 0, lpK = 1, tone = 0, tap = 0, tapFall = 0, lastHz = 0, lastOct = 0, humanAmt = 0;
     bool rings = false, wasUp = false;
+    int riseWait = 0; float riseT = 1, riseStep = 0; // the stroke's rise (1.12, round 2): the string comes up over 4 to 15 ms on an eased curve, not in a sample
     void strike(int m, const ModelIn& in, uint32_t seed, bool again) {
         const Kind& K = kind(m); model = m; const float note = noteOf(in.hz), v = std::clamp(in.vel, 0.f, 1.f), *k = in.k;
         const int s = in.string >= 0 && in.string < K.strings ? in.string : stringFor(K, note); const float fret = std::max(note - K.open[s], 0.f); const bool open = fret < .5f && note >= K.open[0] - .5f;
@@ -53,6 +54,7 @@ struct Guitar : GuitarKind {
         // the pick meets the string, the body or the pickup takes the blow: louder muted and dead, where the strings give little, and on a very hard hit
         const float thump = x0 * (.35f + .45f * v) * std::exp2(.3f * v * stroke.bi()) * (1 + 1.5f * palm + 2.5f * dead) * (K.electric ? .5f : bodyAmt) * .05f * Humanizer::thump(v, humanAmt);
         knock.startLater(pre);
+        { const float riseMs = (std::max(palm, dead) > .3f ? 5 + 5 * (1 - v) : pick > .5f ? 10 + 10 * (1 - v) : 20 + 17 * (1 - v)) * (s < 2 ? 1.25f : 1.f) * (K.electric ? .85f : 1.f); riseWait = pre; riseT = 0; riseStep = 1 / (riseMs * .001f * (float)in.sr); } // a pick rises faster than a finger, a soft stroke and a bass string slower, a muted one quickest
         if (K.electric) knock.add(130 / in.hz, thump * 1.5f, 6.9f / .03f, 6.9f / .03f); else GuitarBody::knock(knock, K, in.hz, thump, rng);
         nbTap = {}; lowCut = 1 - std::exp(-6.2832f * 30 / (float)in.sr);
         lpK = K.electric ? GuitarPickup::toneK(k[3], in.sr) : 1; // Tone: the pot
@@ -66,13 +68,14 @@ struct Guitar : GuitarKind {
         human.block(oct, in.up, wasUp, len, in.sr, rng, in.slideRate); lastHz = in.hz; lastOct = oct; wasUp = in.up;
         const float hz = in.hz * human.pitchRatio();
         for (int b = 0; b < 2; ++b) { str[b].tune(hz, in.sr, in.up); str[b].run(x, len, 1); }
+        if (riseT < 1) for (int i = 0; i < len; ++i) { if (riseWait > 0) { --riseWait; continue; } const float u = 1 - riseT; x[i] *= 1 - u * u * u * u * u; riseT = std::min(1.f, riseT + riseStep); } // ease-out quint: fast at first, easing into full level
         knock.tune(in.hz, in.sr, in.up); knock.run(x, len, 1);
         human.render(x, len, rng);
         if (tap > 1e-5f) { const float g = NoiseBand::coefG(2500, in.sr); for (int i = 0; i < len; ++i) { x[i] += tap * nbTap.next(rng.bi(), g, .6f); tap *= tapFall; } }
         for (int i = 0; i < len; ++i) { if (lpK < 1) { tone += (x[i] - tone) * lpK; x[i] = tone; } hp += (x[i] - hp) * lowCut; out[i] += gain * (x[i] - hp); }
         rings = !(str[0].quiet() && str[1].quiet() && knock.quiet() && human.quiet() && tap <= 1e-5f);
     }
-    void choke() { str[0].fadeOut(.012f); str[1].fadeOut(.012f); human.slide = human.slideTo = 0; } // the pick lands on the ringing string: it stops, a new note is coming
+    void choke() { str[0].fadeOut(.045f); str[1].fadeOut(.045f); human.slide = human.slideTo = 0; } // the pick lands on the ringing string: it stops, a new note is coming
     bool quiet() const { return !rings; }
 };
 

@@ -477,7 +477,7 @@ int main(int argc, char** argv) {
       auto centroid = [](const Buf& b, size_t from) { const int N = 8192; std::vector<std::complex<double>> f(N); for (int i = 0; i < N; ++i) f[i] = {b[from + i] * (.5 - .5 * cos(2 * M_PI * i / N)), 0}; fft(f, false); double c = 0, w = 0; for (int k = 1; k < N / 2; ++k) { const double e = std::norm(f[k]); c += k * e; w += e; } return 48000. * c / (w * N); };
       auto fall = [](const Buf& b, size_t to) { double top = 0; size_t at = 0; for (size_t t = 0; t + 480 <= to; t += 480) { const double e = rms(b, t, 480); if (e > top) top = e, at = t; } for (size_t t = at; t + 480 <= to; t += 480) if (rms(b, t, 480) < top * .1) return (double)t / 48000; return (double)to / 48000; };
       bool fine = true, brighter = true, longer = true, damped = true; double lo = 0, hi = -99;
-      for (int m = 1; m < kNumInstruments; ++m) { if (familyOf(m) != FamEPiano) continue;
+      for (int m = 1; m < kNumInstruments; ++m) { if (!modelBuilt(m)) continue;
           const Buf soft = play(m, 60, .3f, 28800, 4800), hard = play(m, 60, 1, 28800, 4800); for (float x : hard) fine &= std::isfinite(x) && fabsf(x) < 2;
           const double l = db(rms(hard, 0, 14400)); lo = m == 1 ? l : std::min(lo, l); hi = std::max(hi, l); fine &= db(rms(soft, 0, 14400)) < l - 6;
           const double cs = centroid(soft, 2880), ch = centroid(hard, 2880); brighter &= ch > cs * 1.1;

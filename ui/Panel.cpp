@@ -512,7 +512,6 @@ private:
     }
     // The real instruments (1.11): one menu of families under Osc 1's waves. Picking one sets its knobs to where it sounds as meant.
     int model() const { return std::clamp((int)std::lround(toReal(InsModel, ins.synth.get(InsModel))), 0, kNumInstruments - 1); }
-    static bool modelReady(int m) { return familyOf(m) == FamEPiano; } // the families built so far
     static const wchar_t* insLabel(int m, int k) {
         static const auto t = [] { std::vector<std::wstring> a; for (int i = 0; i < kNumInstruments * 6; ++i) a.push_back(wideText(kModels[i / 6].knob[i % 6])); return a; }();
         return t[std::clamp(m, 0, kNumInstruments - 1) * 6 + std::clamp(k, 0, 5)].c_str();
@@ -521,7 +520,7 @@ private:
         static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars and harp", {MNylon, MSteel, MHarp, MPluckBass}},
             {L"Strings", {MViolin, MCello, MDouble, MStrings, MPizz}}, {L"Brass", {MTrumpet, MMuted, MTrombone, MHorn, MBrass}}, {L"Woodwinds", {MFlute, MClarinet, MOboe, MSax}}};
         std::vector<MenuItem> out; const int now = model();
-        for (const auto& g : groups) { MenuItem f{0, g.name}; for (int m : g.models) { MenuItem it{200 + m, wideText(kInstruments[m]), m == now}; it.grayed = !modelReady(m); f.sub.push_back(it); } out.push_back(f); }
+        for (const auto& g : groups) { MenuItem f{0, g.name}; for (int m : g.models) { MenuItem it{200 + m, wideText(kInstruments[m]), m == now}; it.grayed = !modelBuilt(m); f.sub.push_back(it); } out.push_back(f); }
         return out;
     }
     void pickModel(int m) { snapshot(); bare(InsModel, toNorm(InsModel, (float)m)); for (int k = 0; k < 6; ++k) bare(Ins1 + k, kModels[m].def[k]); relayout(); }

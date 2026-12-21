@@ -54,6 +54,7 @@ inline const ModelInfo kModels[kNumInstruments] = {
     {FamWind, {"Tone", "Tongue", "Breath", "Vibrato", "Growl", "Players"}, {RTone, RAttack, RNoise, RVibrato, RGrowl, RPlayers}, {.5f, .5f, .35f, .4f, 0, 0}},
 };
 inline int familyOf(int model) { return kModels[std::clamp(model, 0, kNumInstruments - 1)].family; }
+inline bool modelBuilt(int model) { const int f = familyOf(model); return f == FamEPiano || f == FamPluck; } // the families made so far: the window greys the rest
 inline bool heldModel(int model) { const int f = familyOf(model); return f == FamBrass || f == FamBowed || f == FamWind; } // sounds as long as the key is down: the controllers move it
 inline const char* const kFamilies[] = {"", "Electric piano", "Piano", "Plucked", "Brass", "Strings", "Woodwinds"};
 
@@ -90,12 +91,14 @@ struct Modes {
     static constexpr int kMax = 128;
     alignas(16) float re[kMax], im[kMax], cr[kMax], ci[kMax];
     float ratio[kMax], held[kMax], gone[kMax]; // pitch over the note's; decay in nepers a second while held, and after the key is let go
+    int wait[kMax / 4] = {}, later = 0; // samples before each group of four starts: a section's players come in one after another
     int n = 0, live = 0; float tunedHz = 0; bool damped = false; double sr = 0;
-    void clear() { n = live = 0; tunedHz = 0; damped = false; }
+    void clear() { n = live = later = 0; tunedHz = 0; damped = false; }
+    void startLater(int samples) { while (n & 3) add(1, 1e-30f, 0, 0); later = samples; } // the partials added from now on start this much later
     // A partial ratio times the note, `level` loud, starting at the top of a sine. Rates in nepers a second (6.9 / seconds to fade 60 dB).
     void add(float r, float level, float heldRate, float goneRate) {
-        if (n >= kMax || !(level > 0)) return;
-        ratio[n] = r; held[n] = heldRate; gone[n] = std::max(heldRate, goneRate); re[n] = level; im[n] = 0; cr[n] = ci[n] = 0; ++n; live = (n + 3) & ~3; tunedHz = 0;
+        if (n >= kMax || !(std::fabs(level) > 0)) return; // a negative level starts the partial upside down
+        ratio[n] = r; held[n] = heldRate; gone[n] = std::max(heldRate, goneRate); re[n] = level; im[n] = 0; cr[n] = ci[n] = 0; wait[n / 4] = later; ++n; live = (n + 3) & ~3; tunedHz = 0;
         for (int k = n; k < live; ++k) { re[k] = im[k] = cr[k] = ci[k] = 0; ratio[k] = 1; held[k] = gone[k] = 0; }
     }
     // Strikes again: every partial gets `level` times its new start added to what still rings.
@@ -113,8 +116,9 @@ struct Modes {
         if (!live) return;
         alignas(16) F4 acc[16] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)};
         for (int k = 0; k < live; k += 4) {
+            int from = 0; if (int& w = wait[k / 4]) { if (w >= len) { w -= len; continue; } from = w; w = 0; }
             F4 a = F4::load(re + k), b = F4::load(im + k); const F4 c = F4::load(cr + k), s = F4::load(ci + k);
-            for (int i = 0; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; acc[i] = acc[i] + b; }
+            for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; acc[i] = acc[i] + b; }
             a.store(re + k); b.store(im + k);
         }
         for (int i = 0; i < len; ++i) { alignas(16) float t[4]; acc[i].store(t); out[i] += gain * (t[0] + t[1] + t[2] + t[3]); }
@@ -193,20 +197,71 @@ struct EPiano {
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------
+// Plucked strings: the string's partials, as a Karplus-Strong string makes them but written out one by one, so each can follow what
+// recordings show: a pluck at a point along the string (sin(n pi place) / n at the bridge, softened by the finger or pick), partials that run a
+// little sharp as they go up (stiffness), high ones that die first, a body that lifts some frequencies and knocks once, and the
+// finger or pick's own noise. A section plays the same note a few times, each player a little apart in time, tune and place.
+struct Pluck {
+    struct Kind { float place, fc, tau, per, minTau, fd, stiff, noiseHz; float body[4][3]; }; // body: Hz, Q, lift
+    static const Kind& kind(int model) {
+        static const Kind k[5] = {
+            {.17f, 1300, 4.5f, 14, .5f, 1600, 1.5e-5f, 1100, {{98, 11, 2.5f}, {195, 14, 2}, {390, 6, 1.2f}, {2600, 1.5f, .4f}}},   // nylon
+            {.15f, 3200, 7.f, 14, .6f, 3200, 4e-5f, 2600, {{105, 11, 2.2f}, {210, 14, 1.8f}, {420, 6, 1.f}, {3000, 1.5f, .6f}}},  // steel
+            {.3f, 1000, 4.f, 9, .9f, 1300, 2e-5f, 900, {{180, 3, 1.f}, {360, 4, .8f}, {900, 3, .4f}, {2400, 2, .2f}}},          // harp
+            {.2f, 900, 1.6f, 16, .4f, 800, 1.5e-4f, 700, {{70, 8, 1.6f}, {140, 9, 1.2f}, {280, 5, .6f}, {1400, 2, .2f}}},        // plucked bass
+            {.21f, 420, 1.1f, 12, .25f, 1500, 1e-5f, 1400, {{280, 9, 1.5f}, {460, 10, 1.3f}, {540, 10, 1.f}, {2500, 2, .6f}}},  // pizzicato
+        };
+        return k[std::clamp(model - MNylon, 0, 4)];
+    }
+    Modes str, knock; NoiseBand nb; Rng rng; float noise = 0, noiseFall = 0, ng = 0, nk = 1, hp = 0, lowCut = 0; bool rings = false;
+    void strike(int model, const ModelIn& in, uint32_t seed) {
+        const Kind& K = kind(model); const float note = noteOf(in.hz), v = std::clamp(in.vel, 0.f, 1.f), *k = in.k; rng.s = seed | 1;
+        const float x0 = std::pow(.1f + .9f * v, 1.25f), place0 = std::clamp(.5f * std::pow(.16f, k[1]) * (K.place / .17f) * (model == MHarp ? 1 + .5f * std::clamp((note - 60) / 24, -1.f, 1.f) : 1.f), .03f, .5f), // Position: from the middle to near the bridge (a harpist reaches further along the long strings)
+            fc = K.fc * std::exp2(3 * (k[0] - .5f)) * (.3f + 1.1f * v), tau1 = std::clamp(byKey(note, K.tau, K.per), K.minTau, 25.f) * around(k[2], 2.5f),
+            rel = .04f * std::exp2(k[5] * 7), bodyAmt = 2 * k[3];
+        const int players = model == MPizz ? 1 + (int)std::lround(k[5] * 3) : 1; // Pizzicato's last knob is the section, not Release
+        const float rg = model == MPizz ? 6.9f / .12f : 6.9f / rel, ny = .46f * (float)in.sr;
+        str.clear(); knock.clear(); hp = 0;
+        auto body = [&](float f) { float g = 1; for (const auto& b : K.body) { const float r = f / b[0] - b[0] / f; g += bodyAmt * .5f * b[2] / (1 + b[1] * b[1] * r * r); } return g; };
+        float norm = 0; const int most = std::max(4, std::min(Modes::kMax / players - 4, 64));
+        for (int pl = 0; pl < players; ++pl) {
+            const float apart = pl ? (rng.bi() * (2 + 6 * k[5])) : 0, place = std::clamp(place0 * (1 + .15f * rng.bi() * (pl > 0)), .03f, .5f), mul = std::exp2(apart / 1200);
+            if (pl) str.startLater((int)((.008f + .011f * pl + .006f * rng.bi()) * in.sr * k[5] * 1.6f)); // each player a little later
+            for (int n = 1; n <= most; ++n) {
+                const float r = n * std::sqrt(1 + K.stiff * n * n) * mul, f = in.hz * r; if (f > ny) break;
+                const float q = (f / fc) * (f / fc), a = std::sin(n * 3.14159265f * place) / n / (1 + q * q) * body(f); // the force on the bridge: 1/n, softened by the finger
+                const float tau = tau1 / (1 + (f / K.fd) * (f / K.fd)); str.add(r, a, 6.9f / tau, rg); norm += a * a;
+            }
+        }
+        const float g = x0 * (model == MPizz ? 2.3f : model == MPluckBass ? 1.f : .8f) / std::sqrt(std::max(norm / players, 1e-12f)) / std::sqrt((float)players); for (int i = 0; i < str.n; ++i) str.re[i] *= g;
+        for (const auto& b : K.body) knock.add(b[0] / in.hz, x0 * .02f * bodyAmt * b[2], 3.14159265f * b[0] / b[1], 3.14159265f * b[0] / b[1]); // the body's own knock
+        noise = x0 * .12f * k[4] * (.5f + v); noiseFall = std::exp(-1 / (.012f * (float)in.sr)); ng = NoiseBand::coefG(K.noiseHz * (.7f + .6f * v), in.sr); nk = 1.2f; nb = {};
+        lowCut = 1 - std::exp(-6.2832f * 30 / (float)in.sr); rings = true;
+    }
+    void render(float* out, int len, const ModelIn& in, float gain) {
+        alignas(16) float x[16] = {}; str.tune(in.hz, in.sr, in.up); knock.tune(in.hz, in.sr, in.up); str.run(x, len, 1); knock.run(x, len, 1);
+        if (noise > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += noise * nb.next(rng.bi(), ng, nk); noise *= noiseFall; }
+        for (int i = 0; i < len; ++i) { hp += (x[i] - hp) * lowCut; out[i] += gain * (x[i] - hp); }
+        rings = !(str.quiet() && knock.quiet() && noise <= 1e-5f);
+    }
+    bool quiet() const { return !rings; }
+};
+
+// ---------------------------------------------------------------------------------------------------------------------------------
 // One note of a model, kept in the voice.
 struct ModelVoice {
     int model = MOff; bool struck = false;
-    EPiano ep;
+    EPiano ep; Pluck pl;
     void strike(int m, const ModelIn& in, uint32_t seed) {
         const bool again = struck && m == model; model = m; struck = m != MOff;
-        switch (familyOf(m)) { case FamEPiano: ep.strike(m, in, again); break; default: break; }
+        switch (familyOf(m)) { case FamEPiano: ep.strike(m, in, again); break; case FamPluck: pl.strike(m, in, seed); break; default: break; }
     }
     void stop() { struck = false; }
     // Adds n samples into l and r (the same: the models are mono; the effects and Width spread them). Returns false once it is silent.
     bool render(float* l, float* r, int n, const ModelIn& in, float gain) {
         if (!struck) return false;
         alignas(16) float m[16] = {};
-        switch (familyOf(model)) { case FamEPiano: ep.render(m, n, in, gain); if (ep.quiet()) struck = false; break; default: return false; }
+        switch (familyOf(model)) { case FamEPiano: ep.render(m, n, in, gain); if (ep.quiet()) struck = false; break; case FamPluck: pl.render(m, n, in, gain); if (pl.quiet()) struck = false; break; default: return false; }
         for (int i = 0; i < n; ++i) { l[i] += m[i]; r[i] += m[i]; }
         return true;
     }

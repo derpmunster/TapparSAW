@@ -8,7 +8,7 @@ as the pads have them when a kit is fresh).
 Patterns are 16 steps a bar: X accent, x normal, o soft, . ghost, - rest, and (1.0.11) the digits 1 to 9 for velocities .1 to .9. A shorter line repeats to fill the groove.
 A groove's number is its kit times 16 plus its place: it is what a project saves, so never renumber, only add.
 """
-import os, random, struct, sys
+import math, os, random, struct, sys
 
 V = {"X": 1.0, "x": .8, "o": .6, ".": .35, **{str(d): d / 10 for d in range(1, 10)}} # 1.0.11: the digits 1 to 9 are velocities .1 to .9
 KICK, STICK, SNARE, CLAP, SNARE2, LTOM2, CHAT, LTOM, PHAT, MTOM2, OHAT, MTOM, HTOM2, CRASH, HTOM, RIDE = range(16)
@@ -16,7 +16,9 @@ B = lambda i: 16 + i
 ROLL = lambda p: p + 100  # 1.0.7 (Eetu: machine-gun snare fills): a row where every hit is two thirty-second notes on that pad
 LEGATO = lambda p: p + 200  # 1.0.10: a row where every hit is held until the next one on it (brush sweeps and stirs)
 C = lambda i: 32 + i  # 1.0.10: bank C (the Jazz kit's brushes)
-OK_PAD = lambda p: p % 100 not in (30, 31) and p % 100 < 48 and p < 300
+TRIP = lambda p: p + 300  # 1.0.12: a row on the triplet grid, 24 steps a bar (sixteenth triplets), for fills in triplets
+OK_PAD = lambda p: p % 100 not in (30, 31) and (p % 100 < 48 or p % 100 in (48, 49, 50)) and p < 400 # 1.0.12: the Jazz kit's Low Tom 3 to 5 sit on 48 to 50
+def rowlen(p, steps): return steps * 3 // 2 if p >= 300 else steps
 GROOVES = []
 HITCHARS = "Xxo.-123456789"
 
@@ -568,6 +570,7 @@ FAMILY = {}  # number -> (family number, label)
 
 def put(s, i, c): return s[:i] + c + s[i + 1:]
 def hits(s): return sum(c in V for c in s)
+def nhits(parts): return sum(hits(r) * (2 if 100 <= p < 200 else 1) for p, r in parts.items())
 
 SHAKERS = {12: {13, 14, 15, 24, 26, 27}, 13: {9, 20, 23}, 14: {4, 20, 28, 29}, 15: {22, 29}} # 1.0.9
 # 1.0.9: the strokes of one drum (a roll row counts as its pad); where a variation puts two of them on one step, the louder stays
@@ -584,10 +587,10 @@ def one_hand(kit, v, parts):
             for p in on:
                 if p != keep: v[p] = put(v[p], i, "-")
     return v
-def variants(kit, name, bpm, swing, steps, parts):
+def variants(kit, name, bpm, swing, steps, parts, num=0):
     drum = kit < 12 or kit >= 20; bars = steps // 16
-    busiest = max((p for p in parts if p != KICK), key=lambda p: hits(parts[p]), default=None)
-    lead = max((p for p in parts if p != KICK and p % 100 not in SHAKERS.get(kit, ())), key=lambda p: hits(parts[p]), default=busiest)
+    busiest = max((p for p in parts if p != KICK and p < 300), key=lambda p: hits(parts[p]), default=None)
+    lead = max((p for p in parts if p != KICK and p < 300 and p % 100 not in SHAKERS.get(kit, ())), key=lambda p: hits(parts[p]), default=busiest)
     back = [p for p in BACK if p in parts] if drum else []
     hats = [p for p in HATS_ if p in parts] if drum else []
     out = {}
@@ -627,10 +630,14 @@ def variants(kit, name, bpm, swing, steps, parts):
     if KICK in parts: v[KICK] = put(v[KICK], steps - 8, "o" if brush else "X")
     if brush: # accents on three and four, a short roll, a slap into the one; the left hand's sweep goes on under it
         for q, f in ((C(1), "x-o-x---"), (C(8), "------o-"), (C(2), "-------X")): v[q] = v.get(q, "-" * steps)[:steps - 8] + f
-    elif drum:
-        roll = {SNARE: "xo------" if True else "", HTOM: "--xx----", MTOM: "----xx--", LTOM: "------X-"}
-        for p, s in roll.items(): v[p] = v.get(p, "-" * steps)[:steps - 8] + s
-        v[SNARE] = put(v[SNARE], steps - 1, "X")
+    elif drum: # 1.0.12: one of its genre's fills, at a speed a drummer can play, two beats or now and then a whole bar in the band
+        # kits, not the one the main groove plays
+        v = dict(PREFILL.get(num, parts)); rnd = random.Random(num * 31 + 5)
+        W = 16 if kit in BAND and bpm <= 130 and steps >= 32 and rnd.random() < .3 else 8
+        voc = [q for q in F.VOCAB[kit] if q != FILLWIN.get(num, (0, 0, None))[2]]; shape = voc[(num % 16 + kit) % len(voc)]
+        if swing < 0 and shape in ("pairs", "snaretom", "gated"): shape = "triplets"
+        w = put_fill(v, kit, 4096 + num * 8 + 5, bpm, swing, steps, steps - W, W, shape, rnd, False)
+        if w: FILLWIN[4096 + num * 8 + 5] = w; CHANGES.setdefault(4096 + num * 8 + 5, []).append("%s, %s" % (F.SAYS[shape], {8: "two beats", 16: "a whole bar"}[W]))
     elif lead is not None: v[lead] = v[lead][:steps - 8] + ("o.ox oxxX" if kit in (13, 14, 15) else "x.xx xxXX").replace(" ", "")
     out[5] = v
     # 6 Crash in: the groove with a crash and a full kick on its first beat
@@ -685,8 +692,9 @@ def kind_of(kit, pad):
 def rowfeel(kit, pad, feel_):
     """(push ms, drift ms) for a row: percussion leans ahead and wanders, a brush's sweeps wander; nothing in a tight groove."""
     if feel_ <= 0: return 0, 0
-    if kit == 21 and pad >= 200 and pad % 100 >= 32: return 0, 12
+    if kit == 21 and 200 <= pad < 300 and pad % 100 >= 32: return 0, 12
     if pad < 200 and kind_of(kit, pad % 100) in ("shaker", "tamb", "perc"): return -8, 4
+    if family(kit, pad % 100) == "tom" and kit in TOM_FEEL: return TOM_FEEL[kit] # 1.0.12: tom fills rush a little in rock, lay back in hip-hop and lo-fi
     return 0, 0
 def digit(v): return "X" if v >= .95 else str(max(1, min(9, int(v * 10 + .5))))
 HAND_KITS = (12, 13, 14, 15)
@@ -703,6 +711,184 @@ def _alternate(kit, swing, p, row):
         if k == "tamb": out[i] = "9" if (i % 8 == 4 and lvl) or lvl == 2 else ("4", "6")[lvl] if down else ("3", "5")[lvl]
         else: out[i] = ("6", "8", "9")[lvl] if down else ("4", "5", "6")[lvl]
     return "".join(out)
+# ---------------------------------------------------------------- 1.0.12: toms played like a drummer plays them
+# Eetu: "many of the tom fills are way too fast", the toms should sound like real playing and improve the grooves. The fills come
+# from fills.py (speed rules, shapes, each genre's vocabulary). In a main groove a fill closes bar 4 only (two-bar and one-bar
+# grooves that get one become four bars), bar 2 at most one tom accent; the hands leave the hats and ride for it, a snare stroke
+# that would crowd it goes, and in the band kits the kick keeps the quarter notes. It lands on the one with a crash and the kick.
+# House plays its toms as syncopated percussion lines, techno as rolling loops, electro as stabs, trance builds in eighths.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fills as F
+def family(kit, pad):
+    name = KITPADS[kit][2][pad][0] if pad < len(KITPADS[kit][2]) else ""
+    if "Tom" in name: return "tom"
+    if any(w in name for w in ("Pedal Hat", "Foot Hat")): return "other"
+    if any(w in name for w in ("Hat", "Ride", "Crash", "China", "Splash", "Stack", "Cymbal")): return "cymbal"
+    if any(w in name for w in ("Snare", "Rim", "Side Stick", "Cross Stick", "Stick Click")): return "snare"
+    if any(w in name for w in ("Kick", "808", "Sub")): return "kick"
+    return "other"
+TOM_FEEL = {9: (-2, 1), 11: (-3, 1.5), 20: (-2, 1), 22: (-3, 1), 5: (5, 2), 10: (6, 2)} # push and drift in ms for tom rows where a groove has feel
+BAND = (9, 11, 20, 21, 22) # the kits a drummer plays: every main groove fills, the kick keeps time under it
+LAND = BAND + (7,)         # these land a fill on the one with a crash
+MAINFILL = {3: .5, 4: .5, 5: .65, 6: .5, 7: .6, 9: 1, 10: .65, 11: 1, 20: 1, 21: 1, 22: 1} # the share of main grooves that end bar 4 with a fill
+LINES = {1: "house", 3: "house", 7: "house", 8: "house", 18: "techno", 21: "techno", 23: "techno", 31: "techno", 129: "electro", 134: "electro",
+         139: "electro", 140: "electro", 34: "build", 39: "build", 43: "build"}
+TOM_VOICE = {187: {B(11): 7}, 365: {B(10): 8}, 350: {LTOM: 6, LTOM2: 8}} # tom grooves moved onto the nine toms (nine() index)
+MAINVOCAB = {3: ("answer", "answer", "space"), 4: ("answer", "space", "answer"), 5: ("space", "space", "pickup"), 10: ("space", "space", "pickup"),
+             6: ("glide", "glide", "space", "pickup"), 11: ("pairs", "pairs", "pairs", "kicktom", "unison", "triplets", "pickup"),
+             9: ("snaretom", "snaretom", "pairs", "space", "pickup"), 21: ("triplets", "triplets", "triplets", "pickup", "space", "kicktom"),
+             22: ("unison", "unison", "kicktom", "kicktom", "triplets", "triplets", "pairs")} # main grooves in these genres answer with a tom or two and leave space; their Fill variations go further
+FORCE_FILL = {123: ("gated", 8), 124: ("gated", 8), 187: ("pairs", 4), 365: ("unison", 4)}
+SPECIAL_FILL = {4: "pickup", 20: "roll", 52: "answer", 68: "answer", 84: "snaretom", 100: "glide", 116: "gated", 132: "stab", 148: "snaretom",
+                164: "pickup", 181: "pairs", 330: "kicktom", 344: "triplets", 360: "unison"} # the hand-written Fill grooves, by number
+FILLWIN = {} # groove number -> (first note, end, shape): where its fill is, for the variations made from it
+FILLS = []   # (kit, groove number, shape, notes) for the checks
+PREFILL = {} # groove number -> its rows before the fill went in (the Fill variation starts from these)
+HOUSE_LINES = [("---6 ---- --5- ----", "---- --6- ---- -5--"), ("--5- --6- ---- -5--", "---- ---- -6-- ---6"),
+               ("---6 --5- ---- ----", "---- ---- --6- --5-"), ("-5-- ---6 --5- ----", "---- ---- ---- 6-5-")]
+TECHNO_ROLLS = ["5-35 -53- 5-35 -53-", "4-5- -45- -4-5 4-5-", "5--5 --5- -5-- 5-5-", "3-53 -3-5 3-53 -3-5"]
+
+def sec(t, swing): return F.real(t, swing)
+def notes_of(parts, steps, swing, pick):
+    """(real time, pad, row, index) of every hit on the rows pick(pad) accepts"""
+    out = []
+    for p, r in parts.items():
+        if not pick(p % 100): continue
+        for i, c in enumerate(r):
+            if c not in V: continue
+            if p >= 300: out.append((i / 1.5, p % 100, p, i))
+            elif 100 <= p < 200: out += [(i, p % 100, p, i), (i + .5, p % 100, p, i)]
+            else: out.append((sec(i, swing), p % 100, p, i))
+    return out
+
+def put_fill(parts, kit, num, bpm, swing, steps, start, W, shape, rnd, land, log=None, uses_kick=None):
+    """a fill of W sixteenths ending at start + W: the hands make room for it, then it is written in"""
+    notes = F.make(shape, kit, W, bpm, swing, rnd)
+    if not notes: return None
+    end = start + W; tick = bpm / 15000.0 # sixteenths a ms
+    first = start + min(t for t, p, v in notes)
+    hand = [(sec(start + t, swing), p) for t, p, v in notes if p != KICK]
+    kicks = any(p == KICK for t, p, v in notes)
+    def clear(p, i): parts[p] = put(parts[p], i, "-")
+    def near(at, pad): # another drum within 100 ms of a fill note, or the same drum within 75 ms, round the loop
+        for h, q in hand:
+            d = abs(at - h) % steps; d = min(d, steps - d) * 15000 / bpm
+            if d < 1e-6 and q != pad and family(kit, pad) == "snare" and kit not in BAND: continue # the other hand keeps the backbeat
+            if d < (F.SAME_MS if q == pad else F.CHANGE_MS) - F.TOL: return True
+        return False
+    f0 = sec(first, swing)
+    for at, pad, p, i in notes_of(parts, steps, swing, lambda q: True):
+        fam = family(kit, pad)
+        if fam == "cymbal" and f0 - CHANGE_S(bpm) <= at < end: clear(p, i)
+        elif fam == "tom" and (f0 - 1e-6 <= at < end or near(at, pad)): clear(p, i)
+        elif fam == "snare" and ((kit in BAND and f0 - 1e-6 <= at < end) or near(at, pad)): clear(p, i)
+        elif fam == "kick" and pad == KICK and kicks and f0 - 1e-6 <= at < end: clear(p, i)
+    if kit in BAND and KICK in parts and not kicks and W >= 4: # the kick keeps the quarter notes under the fill
+        for i in range(start, end):
+            if i >= first - 1e-6: parts[KICK] = put(parts[KICK], i, ("x" if parts[KICK][i] == "-" else parts[KICK][i]) if i % 4 == 0 else "-")
+    for t, pad, v in notes:
+        a = start + t
+        if abs(a - round(a)) < 1e-6: p, i = pad, int(round(a))
+        else: p, i = TRIP(pad), int(round(a * 1.5)); assert abs(i / 1.5 - a) < 1e-6, (a, i)
+        row = parts.get(p, "-" * rowlen(p, steps)); c = digit(v)
+        if row[i] in V and V[row[i]] >= V[c]: continue
+        parts[p] = put(row, i, c)
+    if land: # out of the fill: a crash and the kick on the one
+        parts[CRASH] = put(parts.get(CRASH, "-" * steps), 0, "x")
+        if KICK in parts: parts[KICK] = put(parts[KICK], 0, "X")
+        for p in (CHAT, RIDE):
+            if p in parts: parts[p] = put(parts[p], 0, "-")
+    FILLS.append((kit, num, shape, [(start + t, p, v) for t, p, v in notes]))
+    return (first, end, shape)
+def CHANGE_S(bpm): return F.CHANGE_MS * bpm / 15000.0 # 100 ms in sixteenths
+
+def tile(parts, steps, to):
+    return {p: r * (rowlen(p, to) // len(r)) for p, r in parts.items()}
+
+def toms_1012(num, kit, name, bpm, swing, steps, parts, log):
+    rnd = random.Random(num * 7919 + 1012); T = F.nine(kit)
+    # tom grooves onto the nine toms
+    for p, k in TOM_VOICE.get(num, {}).items():
+        if p in parts: parts[T[k]] = parts.pop(p); log.append("%s part on the %s" % (KITPADS[kit][2][p][0] if p < 48 else "tom", F.TOM_NAMES[k]))
+    if kit in (20, 21) and LTOM in parts and any(w in name for w in ("Latin", "Mambo", "Songo", "Afro")) and parts[LTOM].replace("-", "").replace("6", "") == "":
+        parts[T[6]] = parts.pop(LTOM); log.append("the low tom ostinato moves to the floor tom (Low Tom 3)")
+    line = LINES.get(num)
+    if line in ("house", "techno", "electro") or (line == "build"):
+        if steps < 64 and line in ("techno", "build"): parts = tile(parts, steps, 64); log.append("now four bars (was %d)" % (steps // 16)); steps = 64
+        if line == "house":
+            a, b = rnd.choice(HOUSE_LINES); i = rnd.choice((2, 3, 4)); j = i + rnd.choice((2, 3))
+            n = steps // 16
+            parts[T[i]] = (a.replace(" ", "")) * n; parts[T[j]] = (b.replace(" ", "")) * n
+            log.append("a syncopated tom line on the %s and %s" % (F.TOM_NAMES[i], F.TOM_NAMES[j]))
+        elif line == "techno":
+            r = rnd.choice(TECHNO_ROLLS).replace(" ", ""); i = rnd.choice((4, 5, 6)); j = i + 1
+            parts[T[i]] = r * 3 + r[:8] + "-" * 8 # bars 1 to 3 and the first half of bar 4 on one tom, the rest of bar 4 a tom lower
+            parts[T[j]] = "-" * 56 + r[8:]
+            log.append("a rolling tom loop on the %s that drops to the %s in bar 4" % (F.TOM_NAMES[i], F.TOM_NAMES[j]))
+        elif line == "electro":
+            row = list("-" * steps); k = 0
+            for b in range(1, steps // 16, 2):
+                for st in rnd.choice(((6,), (6, 14), (14,), (3, 11))):
+                    row[b * 16 + st] = "7"
+            i = rnd.choice((0, 1, 2)); parts[T[i]] = "".join(row)
+            log.append("tom stabs on the off-beats (%s)" % F.TOM_NAMES[i])
+        if line != "build": make_room(parts, None, kit, steps, swing, bpm)
+        if line == "build":
+            w = put_fill(parts, kit, num, bpm, swing, steps, steps - 8, 8, "build", rnd, False)
+            if w: FILLWIN[num] = w; log.append("bar 4 ends with %s" % F.SAYS["build"])
+        return parts, steps
+    make_room(parts, None, kit, steps, swing, bpm)
+    # fills that close bar 4
+    forced = FORCE_FILL.get(num)
+    if not forced and (rnd.random() >= MAINFILL.get(kit, 0) or any(w in name for w in ("Waltz",))): return parts, steps
+    if steps < 64 and 64 % steps == 0: parts = tile(parts, steps, 64); log.append("now four bars (was %d)" % (steps // 16)); steps = 64
+    if steps != 64: return parts, steps
+    if num in (123,): # Synthwave Big Toms: its big toms move into the fill
+        for p in (B(1), B(2)): parts.pop(p, None)
+    PREFILL[num] = dict(parts)
+    shape = forced[0] if forced else F.pick(kit, rnd) if kit not in MAINVOCAB else rnd.choice(MAINVOCAB[kit])
+    W = forced[1] if forced else (8 if rnd.random() < (.7 if shape in ("pairs", "gated", "triplets", "snaretom") else .35) else 4) if kit in LAND else 4
+    if swing < 0 and shape in ("pairs", "snaretom", "gated"): shape = "triplets"
+    air = W == 8 and kit in BAND and shape in ("pairs", "triplets", "gated") and rnd.random() < .2 # sometimes the last eighth before the crash stays empty
+    land = kit in LAND and shape not in ("space", "answer", "stab", "pickup")
+    w = put_fill(parts, kit, num, bpm, swing, steps, steps - W, W - 2 if air else W, shape, rnd, land)
+    if not w: return parts, steps
+    FILLWIN[num] = (w[0], steps, shape)
+    span = steps - w[0]; length = "the last sixteenth" if span <= 1 else "the last beat" if span <= 4 else "two beats" if span <= 8 else "the bar"
+    log.append("bar 4 ends with %s, %s%s%s" % (F.SAYS[shape], length, ", the last eighth left open" if air else "", ", landing with a crash" if land else ""))
+    if kit in BAND and rnd.random() < .35: # bar 2: one tom accent on the "a" of four, where the hands are free for it
+        k = rnd.choice((6, 7, 8)); i = 31
+        if any(abs(at - sec(31, swing)) * 15000 / bpm < F.CHANGE_MS for at, pad, p, j in notes_of(parts, steps, swing, lambda q: family(kit, q) == "tom")): return parts, steps
+        for at, pad, p, j in notes_of(parts, steps, swing, lambda q: family(kit, q) in ("cymbal", "snare")):
+            if 30 - 1e-6 <= at < 32: parts[p] = put(parts[p], j, "-")
+        parts[T[k]] = put(parts.get(T[k], "-" * steps), i, "7"); log.append("bar 2: one %s accent on the a of four" % F.TOM_NAMES[k])
+    return parts, steps
+
+def make_room(v, base, kit, steps, swing, bpm):
+    """where a tom and a stroke of the snare hand come too close to play: without base (a main groove) the tom line gives way,
+    with base (a variation) the stroke the variation added gives way"""
+    hand = sorted(notes_of(v, steps, swing, lambda q: family(kit, q) in ("snare", "tom")))
+    for k, (at, pad, p, i) in enumerate(hand):
+        for at2, pad2, p2, i2 in hand[max(0, k - 3):k + 4]:
+            if (p2, i2) == (p, i) or "tom" not in (family(kit, pad), family(kit, pad2)): continue
+            d = abs(at - at2) * 15000 / bpm
+            if d < 1e-6 or d >= (F.SAME_MS if pad == pad2 else F.CHANGE_MS) - F.TOL: continue
+            if base is None: drop = (p, i) if family(kit, pad) == "tom" and family(kit, pad2) != "tom" else (p2, i2) if family(kit, pad2) == "tom" and family(kit, pad) != "tom" else (p, i) if at > at2 else None
+            else: drop = (p, i) if base.get(p, "-" * len(v[p]))[i] == "-" else (p2, i2) if base.get(p2, "-" * len(v[p2]))[i2] == "-" else None
+            if drop and drop[0] in v: v[drop[0]] = put(v[drop[0]], drop[1], "-")
+    return v
+def restore_window(v, parts, kit, steps, swing, bpm, win):
+    """a variation keeps its family's fill: within the fill the hands play only what the main groove plays"""
+    first, end, shape = win
+    for p in set(v) | set(parts):
+        fam = family(kit, p % 100)
+        if fam not in ("cymbal", "snare", "tom") or p >= 300: continue
+        row = v.get(p, "-" * rowlen(p, steps)); base = parts.get(p, "-" * rowlen(p, steps))
+        lo = max(0, int(math.floor(first - CHANGE_S(bpm))))
+        new = row[:lo] + base[lo:end] + row[end:]
+        if new != row: v[p] = new
+    return {p: r for p, r in v.items() if hits(r)}
+
 def remake(g):
     num, kit, name, bpm, swing, steps, parts = g
     parts = dict(parts); kind = KITPADS[kit][1]; log = []
@@ -744,23 +930,20 @@ def remake(g):
             for i in (0, 6, 12):
                 if all(parts.get(q, "-" * steps)[b * 16 + i] == "-" for q in (0, 1, 2)): row = put(row, b * 16 + i, "6")
         if hits(row): parts[32] = row; log.append("conga bass on one, the and of two, four")
-    if kit in (20, 21) and not special and any(w in name for w in ("Latin", "Mambo", "Songo", "Afro")) and LTOM not in parts:
+    if kit in (20, 21) and not special and any(w in name for w in ("Latin", "Mambo", "Songo", "Afro")) and LTOM not in parts and F.nine(kit)[6] not in parts:
         parts[LTOM] = "".join("6" if i % 16 in (0, 6, 12) else "-" for i in range(steps)); log.append("low tom ostinato")
-    # 5 toms: comping and fills
-    brushg = any(p % 100 >= 32 for p in parts)
-    if kit in (9, 11, 20, 21, 22) and steps >= 32 and not special and not brushg and "Toms" not in name:
-        if kit == 21 and swing < 0:
-            for b in range(0, bars, 2):
-                if parts.get(MTOM, "-" * steps)[b * 16 + 7] == "-": parts[MTOM] = put(parts.get(MTOM, "-" * steps), b * 16 + 7, "6")
-            log.append("mid tom comping on the and of two")
-        for b in range(1, bars, 2):
-            last = b == bars - 1; v1, v2 = ("6", "7") if not last else ("7", "X")
-            fill = ((8, HTOM, v1), (11, HTOM, v1), (12, MTOM, v1), (15, LTOM, v2)) if swing < 0 else ((13, HTOM, v1), (14, MTOM, v1), (15, LTOM, v2))
-            first = b * 16 + fill[0][0]
-            for p in (CHAT, OHAT, RIDE, SNARE, SNARE2, STICK, CLAP, B(4) if kit in (21, 22) else -1, B(8) if kit == 22 else -1):
-                if p in parts: parts[p] = parts[p][:first] + "".join("-" if c in V else c for c in parts[p][first:b * 16 + 16]) + parts[p][b * 16 + 16:]
-            for i, p, v in fill: parts[p] = put(parts.get(p, "-" * steps), b * 16 + i, v)
-        log.append("tom fill high, mid, low closing bar%s" % (" 2" if bars == 2 else "s 2 and 4"))
+    # 5 toms: comping (jazz) and, 1.0.12, fills and lines as a drummer plays them (toms_1012)
+    brushg = kit == 21 and any(32 <= p % 100 < 48 for p in parts)
+    if kit == 21 and swing < 0 and steps >= 32 and not special and not brushg and "Toms" not in name:
+        for b in range(0, bars, 2):
+            if parts.get(MTOM, "-" * steps)[b * 16 + 7] == "-": parts[MTOM] = put(parts.get(MTOM, "-" * steps), b * 16 + 7, "6")
+        log.append("mid tom comping on the and of two")
+    if (kit < 12 or kit >= 20) and not special and not brushg:
+        parts, steps = toms_1012(num, kit, name, bpm, swing, steps, parts, log); bars = steps // 16
+    if num in SPECIAL_FILL: # the one-bar fill grooves: their second half is now one of the genre's fills
+        for p in [p for p in parts if family(kit, p % 100) == "tom"]: parts.pop(p)
+        w = put_fill(parts, kit, num, bpm, swing, steps, steps - 8, 8, SPECIAL_FILL[num], random.Random(num * 7919 + 1012), False)
+        if w: FILLWIN[num] = w; log.append("the fill is now %s over the last two beats" % F.SAYS[SPECIAL_FILL[num]])
     # 6 the four-bar arc (percussion kits)
     if kind == 1 and steps == 64 and not special:
         def arc(i):
@@ -769,8 +952,8 @@ def remake(g):
         parts = {p: "".join(c if c not in V or V[c] <= .35 else digit(V[c] * arc(i)) for i, c in enumerate(r)) for p, r in parts.items()}
         log.append("four-bar arc 70, 85 (accent on four), swell, full")
     parts = {p: r for p, r in parts.items() if hits(r)}
-    for p, r in parts.items(): assert set(r) <= set(HITCHARS) and len(r) == steps, (name, p)
-    assert sum(hits(r) * (2 if 100 <= p < 200 else 1) for p, r in parts.items()) <= 512, name
+    for p, r in parts.items(): assert set(r) <= set(HITCHARS) and len(r) == rowlen(p, steps), (name, p)
+    assert nhits(parts) <= 512, name
     CHANGES[num] = log
     return (num, kit, name, bpm, swing, steps, dict(sorted(parts.items())))
 CHANGES = {}
@@ -780,13 +963,18 @@ for g in list(GROOVES):
     num, kit, name, bpm, swing, steps, parts = g
     if num >= 4096 or "Fill" in name or "Roll" in name or steps % 16 or "Waltz" in name: continue
     FAMILY[num] = (num, "Main")
-    for k, v in variants(kit, name, bpm, swing, steps, parts).items():
+    for k, v in variants(kit, name, bpm, swing, steps, parts, num).items():
         if not v: continue
         n = 4096 + num * 8 + k; label = LABELS[k]
         full = name + " " + label
         if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
         v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
-        assert all(len(s) == steps and set(s) <= set(HITCHARS) for s in v.values()), full
+        if num in FILLWIN and k not in (3, 5): v = restore_window(v, parts, kit, steps, swing, bpm, FILLWIN[num]) # 1.0.12: the family's fill stays clean
+        if kit < 12 or kit >= 20: v = {p: r for p, r in make_room(v, parts, kit, steps, swing, bpm).items() if hits(r)}
+        if num in FILLWIN and k == 3: # the intro's hats go on through the bar the fill would be in
+            lo = int(FILLWIN[num][0])
+            v = {p: (r[:lo] + "".join(r[i] if r[i] != "-" else r[i - 16] for i in range(lo, len(r))) if family(kit, p % 100) == "cymbal" else r) for p, r in v.items()}
+        assert all(len(s) == rowlen(p, steps) and set(s) <= set(HITCHARS) for p, s in v.items()), full
         assert all(OK_PAD(p) for p in v), full
         GROOVES.append((n, kit, full, bpm, swing, steps, dict(sorted(v.items()))))
         FAMILY[n] = (num, label)
@@ -808,7 +996,9 @@ LABELS2 = {0: "Tight", 1: "Loose", 2: "Ghost notes", 3: "Sparse", 4: "Open hats"
 FEEL = {}  # number -> feel, where it is not the kit's own
 SOFTER = {"X": "X", "x": "o", "o": ".", ".": ".", **{str(d): str(max(2, d - 2)) if d > 3 else str(d) for d in range(1, 10)}} # 1.0.11: digits two steps softer, ghosts stay
 
-def variants2(kit, name, bpm, swing, steps, parts):
+KEEP = {int(l) for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "groove_numbers.txt")) if l.strip() and l[0] != "#"} # 1.0.12
+def variants2(kit, name, bpm, swing, steps, parts, num=0):
+    num_ = 16384 + num * 16 + 3
     drum = kit < 12 or kit >= 20; bars = steps // 16; tri = swing < 0
     by = sorted((p for p in parts if p != KICK), key=lambda p: -hits(parts[p]))
     back = [p for p in BACK if p in parts] if drum else []
@@ -832,6 +1022,9 @@ def variants2(kit, name, bpm, swing, steps, parts):
     if v == parts and not drum and by: # 1.0.9: a shaker off the beat ("-.x.") keeps its eighths instead, so the number stays in the menu
         s = "".join(c if i % 2 == 0 else "-" for i, c in enumerate(parts[by[0]]))
         if hits(s) >= bars * 2: v[by[0]] = s
+    for t in hats[:1] if v == parts and drum and num_ in KEEP else (): # 1.0.12: where the rule above finds nothing to thin, every other stroke goes
+        st = [i for i, c in enumerate(parts[t]) if c in V]; s = "".join("-" if i in st[1::2] else c for i, c in enumerate(parts[t]))
+        if s != parts[t] and hits(s) >= bars: v[t] = s
     for t in by if v == parts and not drum else (): # 1.0.11: in a four-bar phrase the next part along plays every other stroke
         st = [i for i, c in enumerate(parts[t]) if c in V]; s = "".join("-" if i in st[1::2] and i % 4 else c for i, c in enumerate(parts[t]))
         if s != parts[t] and hits(s) >= bars * 2: v[t] = s; break
@@ -878,13 +1071,15 @@ for g in list(GROOVES):
     num, kit, name, bpm, swing, steps, parts = g
     if num >= 4096 or "Fill" in name or "Roll" in name or steps % 16 or "Waltz" in name: continue
     base = feel(kit, name, swing)
-    for k, v in variants2(kit, name, bpm, swing, steps, parts).items():
+    for k, v in variants2(kit, name, bpm, swing, steps, parts, num).items():
         if k == 0 and base == 0: continue # a machine groove is tight already
         n = 16384 + num * 16 + k; label = LABELS2[k]
         full = name + " " + label
         if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
         v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
-        assert all(len(s) == steps and set(s) <= set(HITCHARS) for s in v.values()), full
+        if num in FILLWIN: v = restore_window(v, parts, kit, steps, swing, bpm, FILLWIN[num]) # 1.0.12
+        if kit < 12 or kit >= 20: v = {p: r for p, r in make_room(v, parts, kit, steps, swing, bpm).items() if hits(r)}
+        assert all(len(s) == rowlen(p, steps) and set(s) <= set(HITCHARS) for p, s in v.items()), full
         assert all(OK_PAD(p) for p in v), full
         GROOVES.append((n, kit, full, bpm, swing, steps, dict(sorted(v.items()))))
         FAMILY[n] = (num, label)
@@ -916,9 +1111,9 @@ def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit
     for p, s in parts.items():
         at = [i for i, c in enumerate(s) if c in V]; push, drift = rowfeel(kit, p, fl); rnd = random.Random(num * 1000 + p)
         for n, i in enumerate(at):
-            ln = 0 if p < 200 else min(16, max(1, (at[n + 1] if n + 1 < len(at) else at[0] + steps) - i - .25))
+            ln = 0 if p < 200 or p >= 300 else min(16, max(1, (at[n + 1] if n + 1 < len(at) else at[0] + steps) - i - .25))
             lean = push + drift * rnd.uniform(-1, 1) if push or drift else 0
-            ev.append((i, p % 100, V[s[i]], ln, lean))
+            ev.append((i / 1.5 if p >= 300 else i, p % 100, V[s[i]], ln, lean)) # 1.0.12: a triplet row's step is a third of a beat
             if 100 <= p < 200: ev.append((i + .5, p % 100, V[s[i]] * .88, 0, lean))
     return sorted(ev)
 
@@ -943,9 +1138,40 @@ def midi(g):
     trk += vlq(steps * ppq // 4 - last) + b"\xff\x2f\x00"
     return b"MThd" + struct.pack(">IHHH", 6, 0, 1, ppq) + b"MTrk" + struct.pack(">I", len(trk)) + trk
 
+# ---------------------------------------------------------------- 1.0.12 checks: the toms are playable and every kit uses them
+def tom_checks(verbose=False):
+    """every tom note keeps the speed rules (100 ms to move to another drum, 75 ms on the same one, two hands at once allowed),
+    every fill rises to its last note, each drum kit plays all nine toms and has at least four fill shapes"""
+    bad, used, shapes = [], {}, {}
+    for num, kit, name, bpm, swing, steps, parts in GROOVES:
+        if not (kit < 12 or kit >= 20): continue
+        used.setdefault(kit, set()).update(p % 100 for p in parts if family(kit, p % 100) == "tom")
+        hand = sorted(notes_of(parts, steps, swing, lambda q: family(kit, q) in ("snare", "tom")))
+        if len(hand) < 2: continue
+        for a, b in zip(hand, hand[1:] + [(h[0] + steps,) + h[1:] for h in hand[:1]]):
+            if "tom" not in (family(kit, a[1]), family(kit, b[1])): continue
+            dt = (b[0] - a[0]) * 15000 / bpm
+            if dt < 1e-6: continue
+            if (a[1] != b[1] and dt < F.CHANGE_MS - F.TOL) or (a[1] == b[1] and dt < F.SAME_MS - F.TOL): bad.append((num, name, round(a[0], 2), a[1], b[1], round(dt)))
+    flat = []
+    for kit, num, shape, notes in FILLS:
+        shapes.setdefault(kit, set()).add(shape)
+        vs = [v for t, p, v in sorted(notes) if p != KICK]
+        if not vs or vs[-1] < max(vs) or (len(vs) > 1 and vs[-1] <= vs[0]): flat.append((num, shape, vs))
+    nine = {kit: [p for p in F.nine(kit) if p not in used.get(kit, set())] for kit in used}
+    few = {kit: sorted(s) for kit, s in shapes.items() if len(s) < 4}
+    print("tom checks: %d speed faults, %d fills that do not rise, kits missing toms %s, kits with under four shapes %s, %d fills" %
+          (len(bad), len(flat), {k: v for k, v in nine.items() if v}, few, len(FILLS)))
+    if verbose:
+        for b in bad[:40]: print("  speed", b)
+        for f in flat[:20]: print("  flat", f)
+    return bad, flat, nine, few
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     assert len({g[0] for g in GROOVES}) == len(GROOVES)
+    bad, flat, nine, few = tom_checks("-v" in sys.argv)
+    gone = sorted(KEEP - {g[0] for g in GROOVES}); assert not gone, ("groove numbers a project may have saved are gone", gone)
     rows = []
     def order(g):
         fam, label = FAMILY.get(g[0], (g[0], ""))
@@ -964,7 +1190,7 @@ def main():
            "inline const FactoryGroove kFactoryGrooves[] = {"] + rows + ["};", "constexpr int kNumFactoryGrooves = %d;" % len(GROOVES), "} // namespace nb", ""]
     open(os.path.join(here, "..", "engine", "Grooves.h"), "w").write("\n".join(out))
     print("%d grooves" % len(GROOVES))
-    if len(sys.argv) > 1:
+    if len(sys.argv) > 1 and sys.argv[1] != "-v":
         kits = ["House", "Techno", "Trance", "DnB", "Jungle", "Hip-Hop", "Trap", "Synthwave", "Electro", "Breakbeat", "Lo-fi Chill", "Pop Rock", "Latin", "Afro", "Middle Eastern", "Indian", "Orchestral", "Foley", "Metal and Bells", "Synthetic", "GM Acoustic", "Jazz", "Metal"]
         for g in GROOVES:
             d = os.path.join(sys.argv[1], kits[g[1]]); os.makedirs(d, exist_ok=True)

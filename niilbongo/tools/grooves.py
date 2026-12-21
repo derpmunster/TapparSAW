@@ -764,6 +764,7 @@ def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit
     return sorted(ev)
 
 def vlq(n):
+    assert n >= 0, n # a negative time would never end the loop below
     out = [n & 127]; n >>= 7
     while n: out.insert(0, n & 127 | 128); n >>= 7
     return bytes(out)
@@ -773,7 +774,8 @@ def midi(g):
     ppq, ev = 480, []
     for i, p, v, ln in events(g):
         t = int(round((i + (swing if i % 2 and i == int(i) else 0)) * ppq / 4))
-        ev.append((t, 1, bytes([0x99, 60 + p, max(1, int(round(v * 127)))]))); ev.append((t + (int(round(ln * ppq / 4)) if ln else ppq // 10), 0, bytes([0x89, 60 + p, 0])))
+        off = min(t + (int(round(ln * ppq / 4)) if ln else ppq // 10), steps * ppq // 4) # 1.0.10: a held (legato) note ends with the pattern at the latest
+        ev.append((t, 1, bytes([0x99, 60 + p, max(1, int(round(v * 127)))]))); ev.append((off, 0, bytes([0x89, 60 + p, 0])))
     ev.sort(key=lambda e: (e[0], e[1]))
     tn = name.encode()
     trk = b"\x00\xff\x03" + vlq(len(tn)) + tn + b"\x00\xff\x51\x03" + struct.pack(">I", int(round(60000000 / bpm)))[1:] + b"\x00\xff\x58\x04\x04\x02\x18\x08"

@@ -93,7 +93,7 @@ inline const wchar_t* insHint(int model, int k) {
         {FamGuitar, "Mute", L"Open strings ringing to the left, natural around a third, the palm on the strings further right, dead notes at the top"},
         {FamGuitar, "Body", L"How much the wooden body rings: flat and direct to the left, full and boomy to the right"},
         {FamGuitar, "Tone", L"The guitar's tone pot: dark to the left, open to the right"},
-        {FamGuitar, "Noise", L"The pick's scrape, the fret hand, and the fingers coming off the strings"},
+        {FamGuitar, "Human", L"The player: none to the left, a robot; to the right the pick scrapes before the note, frets squeak and buzz, the pitch wobbles, strums get sloppy"},
         {FamGuitar, "Strum", L"How far apart the strings of a chord are struck: all at once to the left, a slow sweep to the right. Quick chords go down and up in turn"},
         {FamBrass, "Blare", L"How bright and brassy the tone gets as you play louder"},
         {FamBrass, "Tongue", L"How sharply each note starts"},

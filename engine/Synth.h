@@ -37,7 +37,7 @@ public:
     float get(int p) const { return norm[p]; }
 
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; shaped = false; fx.prepare(s); bank.prepare(s); for (auto& v : voices) v.active = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); for (auto& v : voices) v.active = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1) bpm = b; }
     void setBend(float amount) { bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
@@ -112,7 +112,7 @@ public:
         float vel = 0; for (int j = 0; j < c; ++j) vel += target[idx[j]].velocity; vel /= c;
         const float space = (.005f + .045f * norm[Ins6]) * (1.3f - .6f * std::clamp(vel, 0.f, 1.f)) * sr; int from = 0;
         for (int j = 0; j < c; ++j) { const int s = Guitar::stringFor(K, target[idx[j]].pitchCents * .01f + oct, from, c - 1 - j); from = s + 1;
-            const int order = strum.up ? c - 1 - j : j; voices[idx[j]].strumAt(std::max(1, (int)(strum.at + (strum.n + order) * space - clock)), s, strum.up ? .88f : 1.f); }
+            const int order = strum.up ? c - 1 - j : j; voices[idx[j]].strumAt(std::max(1, (int)(strum.at + (strum.n + order) * space - clock) + Humanizer::slop(dice, norm[Ins5], patch.sr)), s, strum.up ? .88f : 1.f); } // Human: each string a few ms early or late
         strum.n += c;
     }
     int oldest() const { // prefers notes that are already fading
@@ -443,7 +443,7 @@ private:
     static constexpr int kBlock = 512, kSteps = kBlock / kStep;
 
     void block(float* L, float* R, int n, int remaining) {
-        settle(); rendered = counter; clock += n;
+        settle(); rendered = counter; clock += n; fretHand.now = clock;
         const ImprintSlot::Play& map = imprint.use(); patch.body = map.body.get();
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
@@ -663,6 +663,7 @@ private:
     static constexpr int kShapes = XSpace - XTone + 1; float shape[kShapes] = {}; bool bent = false; double tide[2] = {.2, .6}; float tilt[2][2] = {}, lean[4] = {1, 1, 0, 1}; // the shape knobs, and what they do to the finished sound: lows, highs, weight, sides
     float smooth[NumParams] = {}, knob[NumParams] = {}, cached[NumParams];
     Patch patch{};
+    FretHand fretHand;       // the guitars' fret hand (1.12): patch.hand points here
     Voice voices[kAll];
     Patch steps[kSteps];
     alignas(64) float mixBuf[Workers::kMax + 1][4][kBlock] = {}; bool bodies[Workers::kMax + 1] = {};

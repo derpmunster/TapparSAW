@@ -33,7 +33,7 @@ def INS(model, level=.8, oct=2, **knobs):
 def legacy(model, k):
     """1.12 gave the guitars their own engine: Decay became Mute and Release Strum (tools/guitars_112.py rewrote every guitar row)."""
     if model not in (NYLONG, STEELG): return k
-    return {('Mute' if n == 'Decay' else n): (round(.3 + .45 * max(.4 - v, 0) / .4, 3) if n == 'Decay' else v) for n, v in k.items() if n != 'Release'}
+    return {('Mute' if n == 'Decay' else 'Human' if n == 'Noise' else n): (round(.3 + .45 * max(.4 - v, 0) / .4, 3) if n == 'Decay' else v) for n, v in k.items() if n != 'Release'}
 
 def LPF(cut, q=.06, key=.5, vel=.12, t=POLY12, drive=.03): return dict(FType=t, Cutoff=cut, Reso=q, FKey=key, VelFilter=vel, FEnv=0, FDrive=drive)
 def STRUCK(rel=1600, dec=9000, att=0): return dict(AAtt=att, ADec=dec, ASus=1, ARel=rel)        # the model ends its own notes

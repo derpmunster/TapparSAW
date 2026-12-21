@@ -483,19 +483,20 @@ int main(int argc, char** argv) {
       auto play = [](int m, float key, float vel, int hold, int after, float expression = 1) { Rig r; r.plain(); r.set(InsModel, (float)m); r.set(ARel, 4000); for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[m].def[k]); r.s.setExpression(11, expression);
           VoiceInput v = Rig::note(key, .15f + .65f * vel * vel); v.velocity = vel; const int id = r.s.noteOn(v); r.run(hold); r.s.noteOff(id); r.run(after); Buf mid(r.L.size()); for (size_t i = 0; i < mid.size(); ++i) mid[i] = .5f * (r.L[i] + r.R[i]); return mid; }; // the pianos are stereo (1.11.2): measure the middle
       auto centroid = [](const Buf& b, size_t from) { const int N = 8192; std::vector<std::complex<double>> f(N); for (int i = 0; i < N; ++i) f[i] = {b[from + i] * (.5 - .5 * cos(2 * M_PI * i / N)), 0}; fft(f, false); double c = 0, w = 0; for (int k = 1; k < N / 2; ++k) { const double e = std::norm(f[k]); c += k * e; w += e; } return 48000. * c / (w * N); };
-      auto fall = [](const Buf& b, size_t to) { double top = 0; size_t at = 0; for (size_t t = 0; t + 480 <= to; t += 480) { const double e = rms(b, t, 480); if (e > top) top = e, at = t; } size_t last = at; for (size_t t = at; t + 480 <= to; t += 480) if (rms(b, t, 480) >= top * .1) last = t + 480; return (double)last / 48000; }; // 20 dB down for good: a beat may dip below for a moment
+      auto fall = [](const Buf& b, size_t to, double down = .1) { double top = 0; size_t at = 0; for (size_t t = 0; t + 480 <= to; t += 480) { const double e = rms(b, t, 480); if (e > top) top = e, at = t; } size_t last = at; for (size_t t = at; t + 480 <= to; t += 480) if (rms(b, t, 480) >= top * down) last = t + 480; return (double)last / 48000; }; // 20 dB down for good: a beat may dip below for a moment
       bool fine = true, brighter = true, longer = true, damped = true, swells = true; double lo = 0, hi = -99;
       for (int m = 1; m < kNumInstruments; ++m) { if (!modelBuilt(m)) continue;
           const bool held = heldModel(m); const size_t from = held ? 14400 : 0, at = held ? 16800 : 2880; // held instruments: past their attack
           const Buf soft = play(m, 60, .3f, 28800, 4800), hard = play(m, 60, 1, 28800, 4800); for (float x : hard) fine &= std::isfinite(x) && fabsf(x) < 2;
           const double l = db(rms(hard, from, 14400)); lo = m == 1 ? l : std::min(lo, l); hi = std::max(hi, l); fine &= db(rms(soft, from, 14400)) < l - 6;
           const double cs = centroid(soft, at), ch = centroid(hard, at); brighter &= ch > cs * 1.1;
-          double tl = 0, th = 0; if (!held) { const Buf low = play(m, 48, .7f, 240000, 0), high = play(m, 72, .7f, 240000, 0); tl = fall(low, 240000), th = fall(high, 240000); longer &= tl > th * 1.5; }
+          const double down = familyOf(m) == FamGuitar ? .03 : .1; // a guitar note loses the pick's brightness 20 dB within a moment and then rings on: measured 30 dB down
+          double tl = 0, th = 0; if (!held) { const Buf low = play(m, 48, .7f, 240000, 0), high = play(m, 72, .7f, 240000, 0); tl = fall(low, 240000, down), th = fall(high, 240000, down); longer &= tl > th * 1.5; }
           const size_t after = held ? 43200 : 19200; const Buf let = play(m, 60, .7f, 9600, after + 4800); damped &= rms(let, 9600 + after, 4800) < rms(let, 4800, 4800) * .03;
           if (held) { const Buf full = play(m, 60, .7f, 28800, 0), half = play(m, 60, .7f, 28800, 0, .5f), none = play(m, 60, .7f, 28800, 0, 0);
               const double f = rms(full, 14400, 14400), h = rms(half, 14400, 14400); swells &= h < f * .5 && h > f * .1 && centroid(half, 16800) < centroid(full, 16800) && rms(none, 14400, 14400) < f * 1e-3; }
           printf("      %-13s loud %.1f dB, soft %.1f dB, centroid %.0f -> %.0f Hz", kInstruments[m], l, db(rms(soft, from, 14400)), cs, ch);
-          if (held) printf("\n"); else printf(", 20 dB down at C3 %.1f s, C5 %.1f s\n", tl, th); }
+          if (held) printf("\n"); else printf(", %.0f dB down at C3 %.1f s, C5 %.1f s\n", -20 * std::log10(down), tl, th); }
       check(fine && hi - lo < 6, "the built instruments are finite, close in level, and soft notes play softer");
       check(brighter, "harder notes are brighter"); check(longer, "struck low keys ring longer than high ones"); check(damped, "letting go damps the note");
       check(swells, "held instruments fade with expression, darker as they go, to silence at 0");

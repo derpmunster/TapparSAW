@@ -36,8 +36,8 @@ inline const ModelInfo kModels[kNumInstruments] = {
     {FamPiano, {"Hardness", "Body", "Decay", "Shimmer", "Noise", "Resonance"}, {RTone, RBody, RDecay, RShimmer, RNoise, RResonance}, {.5f, .5f, .5f, .4f, .35f, .4f}},
     {FamPiano, {"Hardness", "Body", "Decay", "Shimmer", "Noise", "Resonance"}, {RTone, RBody, RDecay, RShimmer, RNoise, RResonance}, {.5f, .5f, .5f, .5f, .4f, .4f}},
     {FamPiano, {"Hardness", "Body", "Decay", "Shimmer", "Noise", "Resonance"}, {RTone, RBody, RDecay, RShimmer, RNoise, RResonance}, {.2f, .55f, .45f, .4f, .6f, .45f}},
-    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Noise", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.3f, .5f, .3f, .5f, .35f, .3f}},   // Nylon Guitar (1.12: the guitar engine; Decay became Mute, Release Strum)
-    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Noise", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.6f, .5f, .3f, .5f, .35f, .3f}},   // Steel Guitar
+    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.3f, .5f, .3f, .5f, .35f, .3f}},   // Nylon Guitar (1.12: the guitar engine; Decay became Mute, Release Strum)
+    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.6f, .5f, .3f, .5f, .35f, .3f}},   // Steel Guitar
     {FamPluck, {"Pick", "Position", "Decay", "Body", "Noise", "Release"}, {RTone, RPosition, RDecay, RBody, RNoise, RRelease}, {.4f, .5f, .55f, .45f, .25f, .6f}},
     {FamPluck, {"Pick", "Position", "Decay", "Body", "Noise", "Release"}, {RTone, RPosition, RDecay, RBody, RNoise, RRelease}, {.35f, .4f, .5f, .55f, .3f, .3f}},
     {FamPluck, {"Pick", "Position", "Decay", "Body", "Noise", "Players"}, {RTone, RPosition, RDecay, RBody, RNoise, RPlayers}, {.4f, .45f, .45f, .55f, .3f, .6f}},
@@ -54,14 +54,14 @@ inline const ModelInfo kModels[kNumInstruments] = {
     {FamWind, {"Tone", "Tongue", "Breath", "Vibrato", "Growl", "Players"}, {RTone, RAttack, RNoise, RVibrato, RGrowl, RPlayers}, {.5f, .45f, .3f, .1f, 0, 0}},
     {FamWind, {"Tone", "Tongue", "Breath", "Vibrato", "Growl", "Players"}, {RTone, RAttack, RNoise, RVibrato, RGrowl, RPlayers}, {.5f, .45f, .3f, .35f, 0, 0}},
     {FamWind, {"Tone", "Tongue", "Breath", "Vibrato", "Growl", "Players"}, {RTone, RAttack, RNoise, RVibrato, RGrowl, RPlayers}, {.5f, .5f, .35f, .4f, 0, 0}},
-    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Noise", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.6f, .5f, .3f, .5f, .35f, .3f}},   // Parlour Guitar (1.12)
-    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Noise", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.6f, .5f, .3f, .5f, .35f, .4f}},   // Twelve-String
-    {FamGuitar, {"Pick", "Pickup", "Mute", "Tone", "Noise", "Strum"}, {RTone, RPickup, RMute, RTone, RNoise, RStrum}, {.6f, .5f, .3f, .7f, .3f, .3f}},        // Single Coil Guitar
-    {FamGuitar, {"Pick", "Pickup", "Mute", "Tone", "Noise", "Strum"}, {RTone, RPickup, RMute, RTone, RNoise, RStrum}, {.6f, .4f, .3f, .6f, .3f, .3f}},        // Humbucker Guitar
-    {FamGuitar, {"Pick", "Pickup", "Mute", "Tone", "Noise", "Strum"}, {RTone, RPickup, RMute, RTone, RNoise, RStrum}, {.45f, .2f, .3f, .4f, .25f, .25f}},     // Jazz Guitar
-    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Noise", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.35f, .5f, .3f, .5f, .3f, .4f}},  // Ukulele
-    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Noise", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.7f, .5f, .3f, .5f, .35f, .35f}}, // Mandolin
-    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Noise", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.75f, .5f, .3f, .5f, .4f, .3f}},  // Banjo
+    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.6f, .5f, .3f, .5f, .35f, .3f}},   // Parlour Guitar (1.12)
+    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.6f, .5f, .3f, .5f, .35f, .4f}},   // Twelve-String
+    {FamGuitar, {"Pick", "Pickup", "Mute", "Tone", "Human", "Strum"}, {RTone, RPickup, RMute, RTone, RNoise, RStrum}, {.6f, .5f, .3f, .7f, .3f, .3f}},        // Single Coil Guitar
+    {FamGuitar, {"Pick", "Pickup", "Mute", "Tone", "Human", "Strum"}, {RTone, RPickup, RMute, RTone, RNoise, RStrum}, {.6f, .4f, .3f, .6f, .3f, .3f}},        // Humbucker Guitar
+    {FamGuitar, {"Pick", "Pickup", "Mute", "Tone", "Human", "Strum"}, {RTone, RPickup, RMute, RTone, RNoise, RStrum}, {.45f, .2f, .3f, .4f, .25f, .25f}},     // Jazz Guitar
+    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.35f, .5f, .3f, .5f, .3f, .4f}},  // Ukulele
+    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.7f, .5f, .3f, .5f, .35f, .35f}}, // Mandolin
+    {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.75f, .5f, .3f, .5f, .4f, .3f}},  // Banjo
 };
 inline int familyOf(int model) { return kModels[std::clamp(model, 0, kNumInstruments - 1)].family; }
 inline bool modelBuilt(int model) { return familyOf(model) != FamOff; } // every family is made (the window greyed the ones still to come while 1.11 was built)
@@ -82,6 +82,10 @@ inline float exp2Fast(float x) {
 }
 
 // What the voice tells a model every control step.
+// The guitarist's fret hand (1.12), one per synth and shared by its voices: where it last held each string and when, so that a note
+// that comes along the same wound string a moment later squeaks (Guitar.h), whichever voice plays it.
+struct FretHand { float fret[6] = {-1, -1, -1, -1, -1, -1}; int64_t at[6] = {}; int64_t now = 0; };
+
 struct ModelIn {
     double sr = 44100;
     float hz = 261.6f;    // the note's pitch now: bends, glide and Osc 1's octave included
@@ -92,6 +96,7 @@ struct ModelIn {
     float pedal = 0;      // the sustain pedal, 0 or 1
     float expr = 1;       // breath and expression (CC 2 and CC 11) together, 0..1: held instruments fade to silence with them
     int string = -1;      // the guitars (1.12): which string a strum put the note on, -1 for the guitarist's own choice
+    FretHand* hand = nullptr; // the guitars (1.12): the synth's fret hand, or none
 };
 
 // The note number of a pitch, 69 = A 440 Hz.

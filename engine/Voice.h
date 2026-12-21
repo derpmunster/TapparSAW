@@ -34,6 +34,7 @@ struct Patch {               // real-unit values for the current control step
     float bendCents = 0, vibratoCents = 0, wheelOct = 0; // wheelOct: the mod wheel opening the filter (since 1.6)
     float wheel = 0, expr = 1, pedal = 0; // the mod wheel, breath times expression (CC 2 and 11), and the sustain pedal, for the real instruments (1.11)
     double sr = 44100;
+    FretHand* hand = nullptr; // the synth's guitarist's fret hand (1.12), shared by the control steps' copies of the patch
     WaveRef wave[kOscs];
     const Stack* stack[kOscs] = {};
     float fa = 0, fd = 0, fr = 0, aa = 0, ad = 0, ar = 0, hp = 0; // envelope and low-cut speeds, worked out once for all notes
@@ -378,7 +379,7 @@ private:
         dynNow = dynNow < 0 ? want : dynNow + (want - dynNow) * std::min(1.f, n / (.02f * (float)p.sr)); // 20 ms: the controllers move it smoothly
         ModelIn m; m.sr = p.sr; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal; m.expr = p.expr;
         for (int k = 0; k < 6; ++k) m.k[k] = v[Ins1 + k];
-        m.string = gString; m.vel = std::clamp(vel * strumVel, .05f, 1.f);
+        m.string = gString; m.vel = std::clamp(vel * strumVel, .05f, 1.f); m.hand = p.hand;
         if (strikeDue) { if (strumWait > 0 && amp.stage != 2) strumArmed = true; else { strumArmed = false; ins.strike(model, m, more.s ^ 0x9E3779B9u); } } // a strum reaches this string a little later
         else if (strumArmed) { strumWait -= n; if (strumWait <= 0 || amp.stage == 2) { strumArmed = false; ins.strike(model, m, more.s ^ 0x9E3779B9u); } }
         ins.render(l, r, n, m, v[O1Level] * (v[O1Inv] > .5f ? -1.f : 1.f));

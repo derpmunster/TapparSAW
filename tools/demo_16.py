@@ -4,8 +4,10 @@ envelopes, effects), and four produced songs (progressive trance, jungle, chillo
 side-chain pumping, risers, fills and effect rides. Every sound is TapparSAW, the drums too (built here from Init: no samples,
 no recorded breaks), and every effect on a track is the synth's own. tools/render_16.cpp plays the song files and masters them.
 Usage: python3 tools/demo_16.py [folder] [what ...]   what: demos trance jungle chill newwave (default all). Needs ffmpeg for the MP3s.
-STEMS=folder also writes every track, for dev/bench/mix16.py. Kept as a record."""
-import math, os, re, subprocess, sys, wave
+STEMS=folder also writes every track, for dev/bench/mix16.py. ONLY="name,name" renders just those sounds of the reel, for checking.
+1.11: sixteen of the real instruments (pianos, electric pianos, brass, strings, woodwinds, guitar, harp) join the sound reel, played with the
+sustain and expression pedals; the reel is now "TapparSAW 1.11 - Sound Demos" with a timings list. Kept as a record."""
+import math, os, random, re, subprocess, sys, wave
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/demo16'; os.makedirs(OUT, exist_ok=True)
 src = open('engine/Params.h').read(); IDS = [x.strip() for x in re.sub(r'//.*', '', src[src.index('enum Param {') + 12:src.index('NumParams')]).split(',') if x.strip()]
 P = {n: i for i, n in enumerate(IDS)}
@@ -49,6 +51,8 @@ class Song:
     def drop(s, t, param):  # forget every move drawn so far on one knob of a track
         s.lines = [l for l in s.lines if not (l.startswith('ramp %d ' % t) and l.split()[4] == str(P[param]))]
     def bend(s, t, b0, b1, v0, v1): s.lines.append('ramp %d %.4f %.4f -1 %g %g 0' % (t, b0, b1, v0, v1))
+    def pedal(s, t, b0, b1): s.lines.append('pedal %d %.4f 1' % (t, b0)); s.lines.append('pedal %d %.4f 0' % (t, b1))  # the sustain pedal, down from b0 to b1
+    def expr(s, t, b0, b1, v0, v1, shape=0): s.lines.append('ramp %d %.4f %.4f -3 %g %g %d' % (t, b0, b1, v0, v1, shape))  # the expression pedal (CC 11): the held real instruments
     def wheel(s, t, b0, b1, v0, v1): s.lines.append('ramp %d %.4f %.4f -2 %g %g 0' % (t, b0, b1, v0, v1))
     def vol(s, t, b0, b1, d0, d1): s.lines.append('vol %d %.4f %.4f %g %g' % (t, b0, b1, d0, d1))
     def duck(s, t, beat, depth=.7, length=.9): s.lines.append('duck %d %.4f %g %g' % (t, beat, depth, length))
@@ -105,10 +109,13 @@ def demos():
         f = 'demo %02d - %s' % (len(parts) + 1, name); s.render(f); parts.append((f, n * 60 / s.bpm))
     def tail(bpm, n): return int(math.ceil((n + 4.5 * bpm / 60) / 4))  # bars: the sound, then four and a half seconds for it to ring out under the next one
     OLD = {}
+    only = [x for x in os.environ.get('ONLY', '').split(',') if x]
     def old(name, keep, total, last, ring):  # one of the long demos, cut short
+        if only and name not in only: return
         bpm, build, set = OLD[name]; s = Short(bpm, tail(bpm, keep + ring), -15, keep, total, last); t = s.track(name, 0, 0, **set); build(s, t); finish(s, t, name, keep + ring)
     def seg(name, bpm, n, ring, play, role='chord', key=60, shape='open', **set):
         """A new short one: `play` writes the notes, the moves come from what was measured for this preset (its reacting cutoff range, whether Morph does something)."""
+        if only and name not in only: return
         s = Song(bpm, tail(bpm, n + ring), -15); t = s.track(name, 0, 0, **set); play(s, t); x0, x1, _ = span(name, key); lo = min(max(x0, 160), 700); hi = min(max(x1 * 1.3, lo * 8), 10000)
         if role == 'bass': hi = min(hi, 3500)
         if role == 'lead': lo = max(lo, 450)
@@ -314,38 +321,152 @@ def demos():
             c = ch(root, kind); ns = [root - 12, root, c[2], c[1] + 12]
             for b, l in ((0, .7), (.75, .7), (1.5, .45), (2, .7), (2.75, .7), (3.5, .45)): [s.note(t, bar * 4 + b, l, x, .8 + .1 * (b in (0, 2))) for x in ns]
         [s.note(t, 16, 6, x, .95) for x in (45, 57, 64, 72, 76)]
+    # ---- the real instruments (1.11). Played the way a player plays them, with nothing sweeping their filters: the movement is in the hands
+    # (how hard each note is struck, slurred or tongued, rolled or spread), the sustain pedal and the expression pedal (CC 11), which the held ones follow.
+    rng = random.Random()
+    def real(name, bpm, n, ring, play, lufs=-15, **set):
+        if only and name not in only: return
+        rng.seed(sum(map(ord, name)))  # the same small unevenness on every run
+        s = Song(bpm, tail(bpm, n + ring), lufs); t = s.track(name, 0, 0, **set); play(s, t); s.lines.append('width 1.2')
+        f = 'demo %02d - %s' % (len(parts) + 1, name); s.render(f); parts.append((f, (n + ring) * 60 / s.bpm))
+    def press(s, t, beat, length, key, vel):  # a person plays it: a hair early or late, a touch softer or harder
+        s.note(t, max(0, beat + .012 * (rng.random() - .5)), length, key, min(1, max(.05, vel * (1 + .08 * (rng.random() - .5)))))
+    def hands(s, t, beat, length, notes, vel, roll=.01):  # a chord, lowest note first, `roll` beats apart; the keys are let go together
+        for i, k in enumerate(notes): press(s, t, beat + i * roll, length - i * roll, k, vel)
+    def sing(s, t, beat, notes, v0, v1=None, legato=-.06):  # a tune of (key or None, beats), louder from v0 to v1; legato > 0 slurs into the next note, < 0 leaves a gap
+        v1 = v0 if v1 is None else v1
+        for i, (k, d) in enumerate(notes):
+            if k: press(s, t, beat, max(.06, d + legato), k, v0 + (v1 - v0) * i / max(1, len(notes) - 1))
+            beat += d
+        return beat
+    def swell(s, t, points):  # the expression pedal through (beat, 0..1) points, eased between them
+        for (b0, v0), (b1, v1) in zip(points, points[1:]): s.expr(t, b0, b1, v0, v1, 2)
+    def grand(s, t):  # the theme in the right hand, broken chords in the left, a new pedal for every bar
+        for b, c in enumerate([(45, 52, 57, 60), (41, 48, 53, 57), (36, 43, 48, 52), (43, 50, 55, 59)]):
+            for i, j in enumerate((0, 1, 2, 1, 3, 1, 2, 1)): press(s, t, b * 4 + i * .5, .5, c[j], .46 if i == 0 else .32)
+            s.pedal(t, b * 4 + .05, b * 4 + 3.95)
+        sing(s, t, 0, VERSE[:14], .52, .68)
+        hands(s, t, 16, 4, [33, 45], .52); hands(s, t, 16.02, 4, [57, 60, 64, 69], .5, .02); s.pedal(t, 16.05, 20)
+    def trumpet(s, t):  # the theme's second half: slurred inside a phrase, a breath between, swells on the long notes, the last one fades
+        sing(s, t, 0, [(69, 1), (72, 1), (76, 2)], .6, .7, .06); sing(s, t, 4.5, [(76, .5), (77, 1), (81, 1.9)], .7, .86, .06)
+        sing(s, t, 8, [(79, 1.5), (76, .5), (74, .5), (76, .5), (72, 1)], .78, .66, .06); sing(s, t, 12, [(71, 1), (74, 1), (76, 2.6)], .64, .72, .06)
+        swell(s, t, [(0, .82), (2, .82), (3.8, 1), (4.3, .8), (6, .86), (7.6, 1), (8.2, .9), (11.6, .85), (12, .8), (14, .8), (15.4, 1), (16.6, .35)])
+    def suitcase(s, t):  # ballad chords, rolled a little, a tune on top that barks when it is played harder; a pedal for every chord
+        for i, c in enumerate([(45, 55, 59, 60, 64), (38, 53, 57, 60, 64), (43, 53, 57, 59, 64), (36, 52, 55, 59, 62)]): hands(s, t, i * 2, 2, c, .64 if i % 2 == 0 else .56, .02); s.pedal(t, i * 2 + .05, i * 2 + 1.95)
+        sing(s, t, 1, [(71, .5), (72, 1.5), (74, .5), (72, .5), (71, 2), (69, .5), (71, .5), (72, 1)], .7, .92)
+        hands(s, t, 8, 4, [45, 55, 59, 60, 64], .7, .03); press(s, t, 8.1, 4, 76, .86); s.pedal(t, 8.05, 12)
+    def violin(s, t):  # the chorus, slurred, the bow changing between phrases; it swells into the long notes and grows quiet at the end
+        sing(s, t, 0, [(72, 1.5), (71, .5), (69, 2)], .62, .72, .06); sing(s, t, 4, [(65, .5), (67, .5), (64, .5), (65, .5), (62, .5), (64, 1.4)], .66, .74, .06); sing(s, t, 8, [(69, 3)], .72)
+        swell(s, t, [(0, .7), (1.5, .8), (2, .8), (3.7, 1), (4, .8), (6.5, .85), (7.8, 1), (8, .75), (9.8, 1), (11, .4)])
+    def section(s, t):  # a soul horn riff in block chords, then one long chord: struck loud, dropped back, and swelling
+        am, g, f, c = (57, 60, 64, 67), (55, 59, 62, 67), (53, 57, 60, 65), (55, 60, 64, 67)
+        for b, l, x, v in ((0, .35, am, .85), (.75, .2, am, .7), (1.5, .6, am, .9), (2.5, .35, g, .76), (3, .8, am, .9), (4.5, .35, f, .8), (5.25, .2, f, .7), (6, .4, g, .86), (6.75, .2, g, .7), (7.5, .35, am, .8)): hands(s, t, b, l, x, v, 0)
+        hands(s, t, 8, 3.2, c, .82, 0); swell(s, t, [(0, 1), (8, 1), (8.05, .45), (10.6, 1), (11.2, 1)])
+    def nylon(s, t):  # fingerpicking: the thumb on the bass, three fingers above, every string left to ring; a strummed chord to end
+        for b, (lo, lo2, x) in enumerate([(45, 52, (57, 60, 64)), (41, 48, (57, 60, 65)), (43, 50, (55, 59, 62))]):
+            for i, j in enumerate((-1, 0, 1, 2, -2, 0, 1, 2)): press(s, t, b * 4 + i * .5, 1.6, lo if j == -1 else lo2 if j == -2 else x[j], .66 if j < 0 else .52 + .1 * (j == 2))
+        hands(s, t, 12, 3, [45, 52, 57, 60, 64, 69], .62, .045)
+    def horns(s, t):  # four horns: every chord swells and eases off with the expression pedal
+        for i, c in enumerate([(52, 57, 60, 64), (53, 57, 60, 65), (52, 56, 59, 64)]): hands(s, t, i * 2, 2.05, c, .62, 0); swell(s, t, [(i * 2, .5), (i * 2 + 1.1, 1), (i * 2 + 1.95, .75)])
+        hands(s, t, 6, 3.4, [45, 52, 57, 60, 64], .66, 0); swell(s, t, [(6, .4), (8, 1), (9.4, .5)])
+    def felt(s, t):  # soft and close: a slow arpeggio high up, the felt's noise and the room around it
+        for b, (lo, up) in enumerate([(45, (57, 64, 71, 72, 76, 72, 71, 64)), (41, (53, 60, 64, 69, 72, 69, 64, 60))]):
+            press(s, t, b * 4, 4, lo, .24); s.pedal(t, b * 4 + .05, b * 4 + 3.95)
+            for i, k in enumerate(up): press(s, t, b * 4 + i * .5, .5, k, .2 + .12 * (1 - abs(i - 4) / 4))
+        press(s, t, 8, 4, 45, .26); hands(s, t, 8.05, 4, [57, 64, 71, 72], .3, .06); s.pedal(t, 8.05, 12)
+    def sax(s, t):  # a smoky line in swung eighths, a blue note on the way up
+        sw = 2 / 3
+        sing(s, t, 1, [(64, sw), (62, 1 - sw), (60, sw), (57, 1 - sw), (55, 2)], .62, .55, .04)
+        sing(s, t, 5, [(57, sw), (60, 1 - sw), (62, sw), (63, 1 - sw), (64, 2.6)], .58, .76, .04)
+        swell(s, t, [(0, .85), (3, .85), (4, 1), (4.6, .8), (7, .85), (8.2, 1), (9.6, .45)])
+    def honky(s, t):  # stride: bass and chord in the left hand, a bluesy right hand with crushed notes
+        for b, (b1, b2, c) in enumerate([(36, 31, (52, 55, 60)), (36, 31, (52, 58, 60)), (29, 36, (53, 57, 60)), (31, 38, (53, 59, 62))]):
+            for h, lo in enumerate((b1, b2)): press(s, t, b * 4 + 2 * h, .9, lo, .66); hands(s, t, b * 4 + 2 * h + 1, .42, c, .46, .004)
+        def crush(at, k, v): press(s, t, at - .1, .12, k - 1, v * .8); press(s, t, at, .9, k, v)  # the key below, struck and let go at once
+        crush(0, 76, .72); press(s, t, 0, .9, 72, .55); press(s, t, 1, .5, 79, .66); press(s, t, 1.5, .5, 81, .68); press(s, t, 2, .9, 79, .7); press(s, t, 2, .9, 76, .52); press(s, t, 3, .9, 76, .66)
+        crush(4, 76, .72); sing(s, t, 4.5, [(72, .5), (70, .5), (69, .5), (67, 2)], .64, .6)
+        press(s, t, 8, .9, 81, .72); press(s, t, 8, .9, 77, .55); press(s, t, 9, .5, 84, .74); press(s, t, 9.5, .5, 81, .66); press(s, t, 10, .9, 77, .66); press(s, t, 10, .9, 72, .5); press(s, t, 11, .9, 81, .7)
+        sing(s, t, 12, [(83, .5), (81, .5), (79, .5), (77, .5), (74, .5), (71, .5), (67, 1)], .72, .6)
+        crush(16, 76, .78); hands(s, t, 16, 3, [36, 48], .7); hands(s, t, 16, 3, [60, 64, 67, 72], .72, .008); s.pedal(t, 16.05, 19)
+    def full(s, t):  # a full section: the chords grow with the expression pedal, lean back on the dominant and bloom on the last
+        for b, l, c in ((0, 4, (45, 57, 60, 64, 69)), (4, 4, (41, 57, 60, 65, 69)), (8, 2, (38, 57, 62, 65, 69)), (10, 2, (40, 56, 59, 64, 68))): hands(s, t, b, l + .05, c, .7, 0)
+        hands(s, t, 12, 2.5, [33, 45, 57, 60, 64, 69], .75, 0); swell(s, t, [(0, .4), (8, 1), (10, .75), (11.8, .95), (12, .8), (13.2, 1), (14.5, .45)])
+    def reed(s, t):  # soul: a walking left hand, chords on the beats between, a run to the top, all through the tremolo
+        sing(s, t, 0, [(45, 1.5), (43, .5), (45, 1), (48, 1), (50, 1.5), (48, .5), (45, 1), (42, 1), (45, 1.5), (43, .5), (45, 1), (48, 1)], .7, .66, -.08)
+        for o, c in ((0, (60, 64, 67)), (4, (60, 64, 66))): hands(s, t, o + 1, .9, c, .8, .01); hands(s, t, o + 2.5, .4, c, .66, .01); hands(s, t, o + 3, .9, c, .86, .01)
+        hands(s, t, 9, .9, (60, 64, 67), .8, .01); sing(s, t, 10, [(72, .5), (74, .5), (76, .5), (79, .5)], .72, .95); hands(s, t, 12, 2, [45, 55, 60, 64], .9, .02); press(s, t, 12.02, 2, 81, .95)
+    def concert(s, t):  # a sweep up through two and a half octaves and down again, then a chord rolled across the strings
+        for i, k in enumerate([41, 48, 53, 57, 60, 64, 65, 69, 72, 76, 77, 81]): press(s, t, i * .25, 2, k, .48 + .2 * i / 11)
+        press(s, t, 3, 1.5, 84, .7)
+        for i, k in enumerate([81, 76, 72, 71, 69, 64, 60, 59, 57, 52, 48]): press(s, t, 4 + i * .25, 2, k, .66 - .22 * i / 10)
+        hands(s, t, 8, 4, [33, 45, 52, 57, 60, 64, 69, 72], .62, .07)
+    def fmkeys(s, t):  # new wave: chords on every eighth, pushed on the offbeats
+        for b, (lo, c) in enumerate([(45, (64, 69, 72)), (41, (65, 69, 72)), (43, (62, 67, 71))]):
+            for i in range(8): hands(s, t, b * 4 + i * .5, .34, c, .74 if i % 2 else .5, .003)
+            press(s, t, b * 4, 1.9, lo, .6); press(s, t, b * 4 + 2, 1.9, lo, .55)
+        hands(s, t, 12, 1.5, [57, 64, 69, 72], .8, .006); press(s, t, 12, 1.5, 45, .7)
+    def pizz(s, t):  # plucked strings: an oom-pah below, a light tune above
+        for b, (lo, hi, c) in enumerate([(45, 52, (57, 60, 64)), (40, 47, (56, 59, 64)), (45, 52, (57, 60, 64))]):
+            for q in range(4):
+                if q % 2: hands(s, t, b * 4 + q, .3, c, .5, .006)
+                else: press(s, t, b * 4 + q, .3, lo if q == 0 else hi, .62)
+        sing(s, t, 0, [(69, 1), (72, .5), (76, .5), (74, 1), (72, 1), (71, 1), (68, .5), (71, .5), (76, 2), (72, .5), (71, .5), (69, .5), (71, .5), (72, 1), (64, 1)], .62, .72)
+        hands(s, t, 12, .5, [45, 57, 64, 69], .8, .02)
+    def house(s, t):  # house piano: the chords hit off the beat, hard enough to ring bright
+        A, B = (0, .75, 1.5, 2.5, 3.25), (.5, 1.25, 2, 3, 3.5)
+        for b, (lo, c) in enumerate([(33, (57, 60, 64, 67)), (33, (57, 60, 64, 67)), (29, (53, 57, 60, 64)), (31, (55, 59, 62, 67))]):
+            hits = B if b % 2 else A
+            for i, x in enumerate(hits): hands(s, t, b * 4 + x, .32, c, .74 if i else .88, .004)
+            press(s, t, b * 4 + hits[0], .5, lo + 12, .78); press(s, t, b * 4 + hits[0], .5, lo, .7)
+        hands(s, t, 16, 1.5, [57, 60, 64, 67], .9, .004); press(s, t, 16, 1.5, 45, .8); press(s, t, 16, 1.5, 33, .74)
     # ---- the running order: no two neighbours of a kind, the tempo and the register keep changing
     old('Arctic Supersaw', 16, 32, 32, 2)
+    real('Concert Grand', 100, 17, 1, grand)  # 1.11: the real instruments join the reel, one after every two of the others
     seg('Night Drive', 128, 16, 2, night, 'bass', 45, 'open')
     old('Sky Pluck', 16, 32, 32, 2)
+    real('Solo Trumpet', 100, 16.6, 1, trumpet)
     seg('Classic Trance', 138, 16, 2, anthem, 'lead', 76, 'open')
     old('Dusk', 8, 16, 16, 2)
+    real('Suitcase Tines', 80, 9, 1.5, suitcase)
     old('Glass Sky', 12, 23, 22.9, 2)
     old('Mouth Bass', 16, 32, 32, 2)
+    real('Solo Violin', 88, 11, 1, violin)
     seg('Warm Electric', 88, 8, 1.5, electric, 'chord', 67, 'wave')
     seg('Flute Lead', 88, 12, 2, flute, 'lead', 67, 'wave')
+    real('Nylon Guitar', 108, 13, 1.5, nylon)
     old('Polysynth Brass', 12, 32, 32, 2)
     seg('Italo Runner', 118, 12, 2, italo, 'bass', 40, 'fast')
+    real('Brass Section', 104, 11.2, .8, section)
     seg('Bell Lead', 112, 16, 2, bell, 'lead', 71, 'open')
     seg('Hollow PWM Strings', 112, 12, 2, pwm, 'pad', 64, 'wave')
+    real('Felt Piano', 84, 9, 1.5, felt, -16.5)
     old('Acid Wire', 16, 32, 32, 2)
     old('Endless Arp', 16, 32, 32, 1)
+    real('French Horns', 80, 9.4, .6, horns)
     old('Living Strings', 8, 16, 16, 2)
     old('Halftime Wobble', 16, 28, 32, 2)
+    real('Tenor Sax', 92, 9, 1, sax)
     old('Vowel Machine', 12, 32, 32, 2)
     old('Real Kalimba', 12, 32, 32, 1.5)
+    real('Honky-Tonk', 138, 17, 1, honky, -16)
     seg('Drifting Harp', 92, 12, 1.5, harp, 'arp', 62, 'open')
     seg('Angel Choir', 76, 8, 2, choir, 'pad', 60, 'open')
+    real('Full Strings', 104, 14.5, .5, full)
     seg('Concrete Reese', 174, 16, 2, reese, 'bass', 41, 'fast')
     seg('Stadium Lead', 132, 16, 2, stadium, 'lead', 76, 'wave')
+    real('Reed Piano', 96, 13, 1, reed)
     seg('Detroit Chord', 122, 12, 2, detroit, 'chord', 50, 'open')
     seg('Plucked Upright', 96, 12, 2, upright, 'bass', 38, 'wave')
+    real('Concert Harp', 84, 9, 2, concert)
     seg('Velvet Solo', 88, 12, 2, velvet, 'lead', 55, 'open')
     seg('Music Box', 100, 16, 1.5, box, 'arp', 72, 'wave')
+    real('Eighties FM Keys', 120, 13, 1, fmkeys)
     seg('Tenor Breath', 92, 12, 2, tenor, 'lead', 62, 'wave')
     seg('Afro Marimba', 112, 12, 2, marimba, 'arp', 64, 'open')
+    real('Pizzicato Strings', 112, 13, 1, pizz)
     seg('Trance Engine', 138, 16, 2, engine, 'arp', 57, 'open')
     seg('Talk Box', 104, 16, 1, talk, 'lead', 55, 'wave')  # back with the 1.8.1 sound, which the owner called great
+    real('House Grand', 124, 17, 1, house, -16)
     seg('Square Hero', 120, 16, 2, hero, 'lead', 71, 'open')
     seg('White Lift', 128, 8, 0, lift, 'fx', 60, 'none')
     seg('Festival Stack', 128, 16, 6, festival, 'chord', 57, 'open')
@@ -827,15 +948,28 @@ if __name__ == '__main__':
     what = sys.argv[2:] or ['demos'] + list(SONGS)
     if 'demos' in what:  # the reel in one file: every sound starts as the one before lets go, which rings out under it
         import numpy as np
-        parts = demos(); at = 0; mix = np.zeros((0, 2), np.float32)
+        parts = demos(); at = 0; mix = np.zeros((0, 2), np.float32); starts = []
         for p, secs in parts:
+            starts.append((p, at))
             w = wave.open('%s/%s.wav' % (OUT, p)); x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32).reshape(-1, 2) / 32768; w.close(); i = int(at * 48000)
             if len(mix) < i + len(x): mix = np.vstack([mix, np.zeros((i + len(x) - len(mix), 2), np.float32)])
             mix[i:i + len(x)] += x; at += secs
             if not os.environ.get('KEEP'): os.remove('%s/%s.wav' % (OUT, p))
-        mix = mix[:int((at + 4) * 48000)]; fade = np.linspace(1, 0, 48000)[:, None]; mix[-48000:] *= fade; peak = np.abs(mix).max(); mix *= min(1, .891 / peak)
-        w = wave.open('%s/TapparSAW 1.6 - Sound Demos.wav' % OUT, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); w.writeframes((mix * 32767).astype(np.int16).tobytes()); w.close()
-        print('%d sounds, %.0f s, peak before trim %.2f' % (len(parts), len(mix) / 48000, peak))
+        mix = mix[:int((at + 4) * 48000)]; fade = np.linspace(1, 0, 48000)[:, None]; mix[-48000:] *= fade; peak = np.abs(mix).max()
+        # where a ringing tail meets the next sound's first hit the sum can pass -1 dBFS: a look-ahead limiter takes those few places down (4 ms ahead,
+        # 80 ms back up) instead of turning the whole reel down for them (1.11)
+        want = np.minimum(1, .891 / np.maximum(np.abs(mix).max(1), 1e-9)).astype(np.float32); gain = np.ones(len(mix), np.float32); most = 1.0
+        for i in np.where(want < 1)[0]: gain[max(0, i - 192):i + 1] = np.minimum(gain[max(0, i - 192):i + 1], want[i])
+        rel = math.exp(-1 / (.08 * 48000)); i = 0; low = np.where(gain < 1)[0]
+        while len(low) and i < len(low):
+            a = low[i]; g = 1.0; k = a
+            while k < len(gain) and (gain[k] < 1 or g < .9999): g = min(gain[k], gain[k] + (g - gain[k]) * rel); gain[k] = g; most = min(most, g); k += 1
+            i = np.searchsorted(low, k)
+        c = np.cumsum(np.concatenate([np.ones(96, np.float32), gain]), dtype=np.float64); gain = ((c[96:] - c[:-96]) / 96).astype(np.float32)  # a 2 ms slope instead of a step
+        mix *= gain[:, None]
+        open('%s/TapparSAW 1.11 - Sound Demos - timings.txt' % OUT, 'w').write(''.join('%d:%04.1f  %s\n' % (a // 60, a % 60, p.split(' - ', 1)[1]) for p, a in starts))
+        w = wave.open('%s/TapparSAW 1.11 - Sound Demos.wav' % OUT, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); w.writeframes((mix * 32767).astype(np.int16).tobytes()); w.close()
+        print('%d sounds, %.0f s, peak before the limiter %.2f, the limiter took at most %.1f dB' % (len(parts), len(mix) / 48000, peak, -20 * math.log10(most)))
     for k in what:
         if k in SONGS: SONGS[k]()
     for f in sorted(os.listdir(OUT)):

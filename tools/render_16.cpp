@@ -6,7 +6,10 @@
 //   note <track> <beat> <length in beats> <midi note> <velocity 0..1>
 //   ramp <track> <beat from> <beat to> <param> <real from> <real to> <shape>   knob automation. Shape 0 a straight line, 1 even in ratio
 //                                                                              (for cutoff and times), 2 eased at both ends.
-//                                                                              Param -1 is the pitch wheel (-1..1), -2 the mod wheel (0..1).
+//                                                                              Param -1 is the pitch wheel (-1..1), -2 the mod wheel (0..1),
+//                                                                              -3 the expression pedal (CC 11, 0..1: the held real instruments, 1.11).
+//   pedal <track> <beat> <1 down, 0 up>                                        the sustain pedal: while it is down, keys let go keep sounding, as FL Studio
+//                                                                              holds them, and the pianos' strings hear it (1.11)
 //   vol <track> <beat from> <beat to> <dB from> <dB to>                        the track's fader; it stays where the last one left it
 //   duck <track> <beat> <depth 0..1> <length in beats>                         the fader dips and comes back: side-chain pumping
 //   bus <id 40..63> <gain dB> <wet 0|1> |<param index>=<real value>|...          a mixer bus: TapparSAW's own effects section (distortion, phaser, chorus,
@@ -43,7 +46,7 @@ struct Ramp { double b0, b1; int p; float v0, v1; int shape; };
 struct Vol { double b0, b1; float d0, d1; };
 struct Duck { double beat; float depth; double len; };
 struct Send { int to; float db; std::vector<Vol> vols; };
-struct Track { float gain = 1, pan = 0; std::unique_ptr<Instrument> ins; std::unique_ptr<Effects> fx; Patch patch; bool wet = false; int out = -1; std::vector<Send> sends; std::vector<Note> notes; std::vector<Ramp> ramps; std::vector<Vol> vols; std::vector<Duck> ducks; std::vector<float> l, r; };
+struct Track { float gain = 1, pan = 0; std::vector<std::pair<double, int>> pedals; std::unique_ptr<Instrument> ins; std::unique_ptr<Effects> fx; Patch patch; bool wet = false; int out = -1; std::vector<Send> sends; std::vector<Note> notes; std::vector<Ramp> ramps; std::vector<Vol> vols; std::vector<Duck> ducks; std::vector<float> l, r; };
 static const double sr = 48000;
 
 static double loudness(const std::vector<float>& L, const std::vector<float>& R) { // ITU BS.1770: K-weighting, 400 ms blocks, gated
@@ -77,6 +80,7 @@ int main(int argc, char** argv) {
             for (size_t k = 1; k < parts.size(); ++k) { const int p = std::atoi(parts[k].c_str()); const float v = (float)std::atof(parts[k].c_str() + parts[k].find('=') + 1); y.set(p, toNorm(p, v)); }
         } else if (what == "note") { int id; Note n; s >> id >> n.beat >> n.len >> n.key >> n.vel; tracks[id].notes.push_back(n); }
         else if (what == "ramp") { int id; Ramp m; s >> id >> m.b0 >> m.b1 >> m.p >> m.v0 >> m.v1 >> m.shape; tracks[id].ramps.push_back(m); }
+        else if (what == "pedal") { int id, down; double b; s >> id >> b >> down; tracks[id].pedals.push_back({b, down}); }
         else if (what == "vol") { int id; Vol v; s >> id >> v.b0 >> v.b1 >> v.d0 >> v.d1; tracks[id].vols.push_back(v); }
         else if (what == "bus") {
             int id, wet; float db; s >> id >> db >> wet; std::string rest; std::getline(s, rest); Track& t = tracks[id]; t.gain = std::pow(10.f, db / 20); t.wet = wet != 0; t.fx = std::make_unique<Effects>(); t.fx->prepare(sr);
@@ -105,16 +109,24 @@ int main(int argc, char** argv) {
     };
     auto play = [&](Track& t) {
         Synth& y = t.ins->synth; t.l.assign(N, 0); t.r.assign(N, 0);
-        struct Ev { size_t at; bool on; int note; }; std::vector<Ev> ev;
-        for (size_t i = 0; i < t.notes.size(); ++i) { ev.push_back({(size_t)(t.notes[i].beat * spb), true, (int)i}); ev.push_back({(size_t)((t.notes[i].beat + t.notes[i].len) * spb), false, (int)i}); }
-        std::stable_sort(ev.begin(), ev.end(), [](const Ev& a, const Ev& b) { return a.at != b.at ? a.at < b.at : !a.on && b.on; }); // offs before ons at the same time
+        struct Ev { size_t at; int what; int note; }; std::vector<Ev> ev; // what: 0 key up, 1 pedal up, 2 pedal down, 3 key down, in that order at the same time
+        for (size_t i = 0; i < t.notes.size(); ++i) { ev.push_back({(size_t)(t.notes[i].beat * spb), 3, (int)i}); ev.push_back({(size_t)((t.notes[i].beat + t.notes[i].len) * spb), 0, (int)i}); }
+        for (auto [b, down] : t.pedals) ev.push_back({(size_t)(b * spb), down ? 2 : 1, -1});
+        std::stable_sort(ev.begin(), ev.end(), [](const Ev& a, const Ev& b) { return a.at != b.at ? a.at < b.at : a.what < b.what; });
         std::stable_sort(t.ramps.begin(), t.ramps.end(), [](const Ramp& a, const Ramp& b) { return a.b0 < b.b0; });
-        std::vector<int> ids(t.notes.size(), -1); size_t e = 0;
+        std::vector<int> ids(t.notes.size(), -1); std::vector<std::pair<int, int>> held; bool pedal = false; size_t e = 0; // held: key and voice of the notes the pedal keeps
         for (size_t pos = 0; pos < N;) {
             while (e < ev.size() && ev[e].at <= pos) {
-                const Note& n = t.notes[(size_t)ev[e].note];
-                if (ev[e].on) { VoiceInput v; v.velocity = n.vel; v.pitchCents = 100.f * n.key; v.gainL = v.gainR = .15f + .65f * n.vel * n.vel; ids[(size_t)ev[e].note] = y.noteOn(v); }
-                else if (ids[(size_t)ev[e].note] >= 0) { y.noteOff(ids[(size_t)ev[e].note]); ids[(size_t)ev[e].note] = -1; }
+                const int w = ev[e].what; const size_t i = (size_t)ev[e].note;
+                if (w == 3) {
+                    const Note& n = t.notes[i];
+                    for (size_t k = 0; k < held.size(); ++k) if (held[k].first == n.key) { y.noteOff(held[k].second); held.erase(held.begin() + (long)k); break; } // the same string struck again
+                    VoiceInput v; v.velocity = n.vel; v.pitchCents = 100.f * n.key; v.gainL = v.gainR = .15f + .65f * n.vel * n.vel; int id = y.noteOn(v);
+                    if (id < 0) { id = y.oldest(); y.kill(id); for (int& x : ids) if (x == id) x = -1; for (size_t k = 0; k < held.size(); ++k) if (held[k].second == id) { held.erase(held.begin() + (long)k); break; } id = y.noteOn(v); } // every voice busy: the oldest goes, as in the plugin
+                    ids[i] = id;
+                } else if (w == 0) { if (ids[i] >= 0) { if (pedal) held.push_back({t.notes[i].key, ids[i]}); else y.noteOff(ids[i]); ids[i] = -1; } }
+                else if (w == 2) { pedal = true; y.setPedal(true); }
+                else { pedal = false; y.setPedal(false); for (auto [k, id] : held) y.noteOff(id); held.clear(); }
                 ++e;
             }
             size_t m = std::min<size_t>(64, N - pos); if (e < ev.size()) m = std::min(m, ev[e].at - pos); if (m == 0) m = 1;
@@ -122,7 +134,7 @@ int main(int argc, char** argv) {
             for (const Ramp& q : t.ramps) if (beat >= q.b0 && beat <= q.b1 + .02) {
                 double u = std::clamp((beat - q.b0) / std::max(1e-9, q.b1 - q.b0), 0., 1.); if (q.shape == 2) u = u * u * (3 - 2 * u);
                 const float v = q.shape == 1 && q.v0 > 0 && q.v1 > 0 ? (float)(q.v0 * std::pow((double)q.v1 / q.v0, u)) : (float)(q.v0 + (q.v1 - q.v0) * u);
-                if (q.p == -1) y.setBend(v); else if (q.p == -2) y.setWheel(v); else y.set(q.p, toNorm(q.p, v));
+                if (q.p == -1) y.setBend(v); else if (q.p == -2) y.setWheel(v); else if (q.p == -3) y.setExpression(11, v); else y.set(q.p, toNorm(q.p, v));
             }
             y.render(&t.l[pos], &t.r[pos], (int)m); pos += m;
         }
@@ -183,8 +195,9 @@ int main(int argc, char** argv) {
         const float thr = (float)std::pow(10., (target - 6) / 20), a = (float)std::exp(-1 / (.03 * sr)), r = (float)std::exp(-1 / (.25 * sr)); float env = 0;
         for (size_t i = 0; i < N; ++i) { const float p = std::sqrt(.5f * (L[i] * L[i] + R[i] * R[i])); env = p > env ? p + (env - p) * a : p + (env - p) * r; const float g = env > thr ? std::pow(env / thr, 1 / 1.6f - 1) : 1; L[i] *= g; R[i] *= g; }
     }
+    float clipped = 0; // the highest peak the soft clip meets, to see how hard it works on a sound with sharp attacks (a piano)
     for (int pass = 0; pass < 2; ++pass) { // twice, since the clip and the limiter take a little loudness away again
-        lift(target);
+        lift(target); if (!pass) for (size_t i = 0; i < N; ++i) clipped = std::max({clipped, std::fabs(L[i]), std::fabs(R[i])});
         const float knee = .6f, top = .891f; // soft clip: straight up to -4.4 dBFS, then bending towards -1
         for (size_t i = 0; i < N; ++i) for (float* x : {&L[i], &R[i]}) { const float m = std::fabs(*x); if (m > knee) *x = std::copysign(knee + (top - knee) * std::tanh((m - knee) / (top - knee)), *x); }
     }
@@ -197,5 +210,5 @@ int main(int argc, char** argv) {
     FILE* f = std::fopen(argv[2], "wb"); if (!f) return 1; auto u32 = [&](uint32_t x) { std::fwrite(&x, 4, 1, f); }; auto u16 = [&](uint16_t x) { std::fwrite(&x, 2, 1, f); };
     std::fwrite("RIFF", 1, 4, f); u32(36 + (uint32_t)n * 4); std::fwrite("WAVEfmt ", 1, 8, f); u32(16); u16(1); u16(2); u32((uint32_t)sr); u32((uint32_t)sr * 4); u16(4); u16(16); std::fwrite("data", 1, 4, f); u32((uint32_t)n * 4);
     for (size_t i = 0; i < n; ++i) { const float fade = i + 4800 > n ? (n - i) / 4800.f : 1; for (float x : {L[i], R[i]}) u16((uint16_t)(int16_t)std::lrint(std::clamp(x * fade, -1.f, 1.f) * 32767)); }
-    std::fclose(f); std::printf("%s: %.1f s, %.1f LUFS\n", argv[2], n / sr, loudness(L, R)); return 0;
+    std::fclose(f); std::printf("%s: %.1f s, %.1f LUFS, peak into the clip %+.1f dBFS\n", argv[2], n / sr, loudness(L, R), 20 * std::log10(clipped + 1e-9)); return 0;
 }

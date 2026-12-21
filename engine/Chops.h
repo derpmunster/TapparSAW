@@ -199,7 +199,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
         int k = 0; for (int i = 0; i < n; ++i) { bool twice = false; for (int j = k - 1; j >= 0 && out[j].at == out[i].at; --j) twice |= out[j].deg == out[i].deg && out[j].alt == out[i].alt && out[j].str == out[i].str; if (!twice) out[k++] = out[i]; } n = k;
     }
     if (perf) { // one note at a time on a string: it ends where the next on that string begins; the hand is never dead on the beat
-        auto trim = [&]() { for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) if (j != i && out[j].str == out[i].str && out[j].at > out[i].at + .01f && out[i].at + out[i].len > out[j].at + 1.01f) out[i].len = std::max(.5f, out[j].at - out[i].at); };
+        auto trim = [&]() { for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) if (j != i && out[j].str == out[i].str && out[j].at > out[i].at + .01f && out[i].at + out[i].len > out[j].at + 1.01f) { const int kj = out[j].how & 7; out[i].len = std::max(.5f, out[j].at - out[i].at + (kj == 4 || kj == 5 || kj == 7 ? 1 : 0)); } }; // a hammer, slide or bend takes over the ringing string: it keeps a tick of overlap (1.13: a chord's string too)
         trim();
         const float tick = info.bpm / 5000.f, h = .5f + human; // ms to ticks at the written tempo; the Human knob scales every slop below
         { // every note has its own length (1.12 round 3, dev/GUITAR.md): a plucked string rings until the next pluck on it (the finger lands a

@@ -189,10 +189,16 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                 if b + bl == st + ln and bl >= 24 and rb.random() < .4 and i + 1 < len(segs):  # the next chord pushed on the and of the last beat
                     nv, _ = shape(nxt, prev, 'shell'); P.ev = [e for e in P.ev if e[0] < st + ln - 6]; P.strum(st + ln - 6, 6, P.vo(nv), played(nv), dv(rnd, .66, .76), push=-4)
             elif sub == 'Soul' or sub == 'Pop':
+                emb = -1  # 1.13: a soul player decorates the chord he just hit: one string hammered up a whole step and pulled back
                 for t16 in range(0, bl // 3):
                     t = t16 * 3; r = rb.random()
                     if hole and t16 >= 14: continue  # the and of four left to the ringing chord
-                    if t16 % 8 == 0: P.strum(b + t, 12, c, ps, dv(rnd, .72, .86))  # the full chord on 1 and 3, ringing through the ghosts
+                    if t16 <= emb: continue  # the embellishment has those slots
+                    if t16 % 8 == 0:
+                        P.strum(b + t, 12, c, ps, dv(rnd, .72, .86))  # the full chord on 1 and 3, ringing through the ghosts
+                        if sub == 'Soul' and rb.random() < .22 and len(top) >= 2:
+                            es = top[len(top) // 2]; f = v[es]
+                            if 0 <= f <= 12: P.note(b + t + 3, 3, es, f + 2, uv(rnd, .56, .66), kind=HAMMER); P.note(b + t + 6, 5, es, f, uv(rnd, .5, .6), kind=HAMMER); emb = t16 + 2
                     elif t16 % 4 == 0: P.strum(b + t, 6, c, top, dv(rnd, .64, .76))
                     elif t16 % 4 == 2: (P.strum(b + t, 4, c, top[-2:], dv(rnd, .66, .8) if accent(t16) else uv(rnd, .55, .66), up=not accent(t16)) if r < .6 else None)
                     elif r < (.25 if sub == 'Pop' else .4): P.strum(b + t, 2, c, top[-2:], rnd.uniform(.3, .42), up=t16 % 2 == 1, chk=True)  # ghost mutes between the strums, two strings
@@ -205,7 +211,8 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                 for t in range(0, bl, 12):
                     if t == 0 and first and rb.random() < .5: P.strum(b, 3, c, ps, dv(rnd, .7, .8), palm=2)
                     P.strum(b + t + 6, 3, c, ps, dv(rnd, .72, .86), palm=2, stag=1)  # the offbeat skank
-                    if rb.random() < .35 and not (hole and t == 36): P.strum(b + t + 9, 2, c, ps[-2:], rnd.uniform(.3, .42), up=True, chk=True)
+                    if rb.random() < .6 and not (hole and t == 36): P.strum(b + t + 3, 2, c, ps[-3:], rnd.uniform(.3, .42), up=False, chk=True)  # 1.13: the funk hand keeps moving, muted sixteenths around the skank
+                    if rb.random() < .7 and not (hole and t == 36): P.strum(b + t + 9, 2, c, ps[-2:], rnd.uniform(.3, .42), up=True, chk=True)
             elif sub == 'Ambient':
                 if first: P.strum(b, ln, c, ps, dv(rnd, .55, .7), stag=3, push=4)
                 elif rb.random() < .4: P.strum(b + 24, bl - 24, c, top, uv(rnd, .45, .58), up=True, stag=3, push=6)

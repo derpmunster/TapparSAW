@@ -1209,15 +1209,35 @@ GROOVES[:] = [hands(g) for g in GROOVES]
 # the Stage 0 audit (bars all alike, the hats flat). Velocities only; the kick stays a steady floor and the toms stay as approved.
 # Eetu (Stage 0 demo): percussion must never be pervasive, so the percussion's accents stay as written and the strokes between
 # them get softer, never louder.
+PULSE, HAND = (.85, .7, 1.0, .75), (.95, .85, 1.0, .88) # shaker and tambourine sixteenths; congas, bongos, cowbell, clave (their written accents stay)
 PLAYER = {0: dict(
     hat=(1.0, .8, 1.15, .9),      # closed hat (and a ride that keeps time) on the beat, "e", "and", "a": times the written velocity
     beat=(1.0, .86, .95, .84),    # the bar's four beats: an accent cycle across the bar for hats, open hats and percussion
     back=(.94, 1.0),              # clap or snare on 2, on 4
-    pulse=(.85, .7, 1.0, .75),    # shaker and tambourine sixteenths
-    hand=(.95, .85, 1.0, .88),    # congas, bongos, cowbell, clave: their written accents stay
     arc={2: (1.0, .91), 4: (1.0, .9, .96, 1.0)},   # bar to bar: real bars differ by .5 to .8 dB
     jit=.06)}
+# Stage 1, the machine kits (Eetu: techno and the monotonic grooves stay standardised): programmed like a drum machine, every bar the
+# same, on the grid, no random. The hats get an accent pattern a producer would step in (two or three levels where they had one);
+# the kick, snare and clap stay flat, as the genre has them; trap's flat hat rolls ramp up into their last note.
+MACHINE = dict(beat=(1, 1, 1, 1), back=None, arc={}, jit=0, ohat=(1.0, .9, .96, .88))
+PLAYER.update({
+    1: dict(MACHINE, hat16=(1, .72, .84) * 5 + (1,)),                                   # Techno: a three-step accent cycle across the four beats
+    2: dict(MACHINE, hat=(.82, .66, 1.0, .72), beat=(1.0, .9, .96, .88)),               # Trance: the off-beat bounce, the "and" on top
+    6: dict(MACHINE, hat=(1.0, .62, .84, .7), ramp=True, ohat=(1, 1, 1, 1)),           # Trap: the beat, then the "and", sixteenths soft; rolls rise
+    7: dict(MACHINE, hat=(.86, .62, 1.0, .66), beat=(1.0, .9, .96, .88)),               # Synthwave: the eighties machine's off-beat accent
+    8: dict(MACHINE, hat=(.9, .64, 1.0, .7), beat=(1.0, .9, .96, .88))})               # Electro: off-beat accents and an accent cycle across the bar
 CLAPS = ("Clap", "Snap")
+def ramp(r, row, at, lo=.55):
+    """flat runs of three or more neighbouring hits (a programmed roll) rise from lo to the written velocity"""
+    runs, cur = [], [at[0]] if at else []
+    for i in at[1:]:
+        if i - cur[-1] == 1: cur.append(i)
+        else: runs.append(cur); cur = [i]
+    if cur: runs.append(cur)
+    for run in runs:
+        vs = [V[row[i]] for i in run]
+        if len(run) < 3 or max(vs) - min(vs) > .05: continue # short, or already shaped by hand
+        for n, i in enumerate(run): r[i] = digit(min(1, max(.1, vs[n] * (lo + (1 - lo) * n / (len(run) - 1)))))
 def player(g):
     num, kit, name, bpm, swing, steps, parts = g
     if kit not in PLAYER: return g
@@ -1229,11 +1249,14 @@ def player(g):
         q = p % 100; nm = KITPADS[kit][2][q][0] if q < len(KITPADS[kit][2]) else ""; fam = family(kit, q); kind = kind_of(kit, q)
         at = [i for i, c in enumerate(row) if c in V]; trip = p >= 300
         back = fam == "snare" or any(w in nm for w in CLAPS)
+        if P.get("ramp") and fam == "cymbal" and "Crash" not in nm and at and (100 <= p < 300 or trip or "Roll" in nm):
+            r = list(row); ramp(r, row, at); out[p] = "".join(r); continue
+        if P["jit"] == 0 and fam == "cymbal" and len({V[row[i]] for i in at if V[row[i]] > .35}) > 1: out[p] = row; continue # a machine's hats already stepped in with accents
         if kind in ("shaker", "tamb"): what = "pulse" if len(at) > 4 * bars else "accent" # a tambourine on 2 and 4 is an accent: it keeps its level
         elif kind == "perc": what = "hand"
         elif fam == "cymbal" and "Crash" not in nm and len(at) >= 2 * bars: what = "ohat" if "Open" in nm else "hat"
-        elif back: what = "back"
-        else: out[p] = row; continue # kick, toms, crash, pedal hat, risers: as written
+        elif back and P["back"]: what = "back"
+        else: out[p] = row; continue # kick, toms, crash, pedal hat, risers (and a machine's snare and clap): as written
         rnd = random.Random(num * 7919 + p * 31 + 13); r = list(row)
         for i in at:
             v = V[row[i]]; s = i / 1.5 if trip else i; b = min(bars - 1, int(s // 16)); pos = int(s) % 4; beat = int(s) % 16 // 4
@@ -1241,16 +1264,20 @@ def player(g):
             if what == "back":
                 if int(s) % 8 != 4 or s != int(s): continue
                 f = P["back"][int(s) % 16 // 8]
-            elif what == "ohat": f = P["beat"][beat]
+            elif what == "ohat": f = P.get("ohat", P["beat"])[beat]
             elif what == "accent": f = 1.0
-            elif what == "hand": f = P["hand"][pos] if s == int(s) else P["hand"][1] # hand drums phrase for themselves: no accent cycle
-            else: f = P[what][pos] * P["beat"][beat] if s == int(s) else P[what][1]
+            elif what == "hand": f = HAND[pos] if s == int(s) else HAND[1] # hand drums phrase for themselves: no accent cycle
+            elif what == "pulse": f = PULSE[pos] * P["beat"][beat] if s == int(s) else PULSE[1]
+            elif "hat16" in P: f = P["hat16"][int(s) % 16] if s == int(s) else P["hat16"][1]
+            else: f = P["hat"][pos] * P["beat"][beat] if s == int(s) else P["hat"][1]
             nv = v * f * arc[b] + vary * P["jit"] * rnd.uniform(-1, 1) * v
             if what in ("pulse", "hand", "accent"): nv = min(nv, v) # never louder than written
             r[i] = digit(min(1, max(.1, nv)))
         out[p] = "".join(r)
-    if out != parts and num in CHANGES: CHANGES[num].append("played by a producer's hand: hat accents on the \"and\", an accent cycle across the bar, bars that breathe, percussion softer between its accents")
+    if out != parts and num in CHANGES: CHANGES[num].append(PLAYED.get(kit, "programmed accents"))
     return (num, kit, name, bpm, swing, steps, out)
+PLAYED = {0: "played by a producer's hand: hat accents on the \"and\", an accent cycle across the bar, bars that breathe, percussion softer between its accents",
+          6: "programmed accents: hats on the beat, sixteenths soft, rolls that rise; percussion softer between its accents"}
 GROOVES[:] = [player(g) for g in GROOVES]
 
 # ---------------------------------------------------------------- writing

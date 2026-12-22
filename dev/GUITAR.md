@@ -304,7 +304,7 @@ drop D, double tracking.
 - **Presets**: `tools/named_113.py` (the eight named sounds) and `tools/tunings_113.py`. Levels of acoustic chord presets come from `dev/bench/gpeaks.cpp`, never from `finish_14.py --level`, which puts them 5 to 9 dB too low.
 - **Playing** (`tools/perf_112.py`): every bend lands on a chord tone; the basses' intervals live in `bassline()` (1.12 played its sixths and sevenths a half step or two flat); each style's hands are commented with their cycle.
 - **Benches**: `tools/probe_113.cpp` (a fixed set of notes, chords and parts, compared by `probe_113.py`), `tools/perfmeas_113.cpp` (what the hands play, per style and role), `dev/bench/ampcmp.py` (presets through their chains against recordings), `guitar_cmp.py` with knobs as extra arguments. Score the single coil at Pickup .8, where its recording was made.
-- **Reel**: `tools/reel_113.cpp` and `reel_113.py`. The 1.12.0 half of the pairs is the same source built in a checkout of `v1.12.0`.
+- **Reel**: `tools/reel_113.cpp` and `reel_113.py`. The 1.12.0 half of the pairs is the same source built in a checkout of `v1.12.0`; `dev/reel.sh` runs it all.
 - Left open: the end of the ledger.
 
 ## Measuring

@@ -2,13 +2,14 @@ name: build
 # Builds and tests on Windows and macOS on every push, and by hand (Actions > build > Run workflow).
 # The repository is public, so GitHub's standard runners cost nothing.
 # Each run's artifacts hold the two release zips, TapparSAW-<version>-Windows.zip and TapparSAW-<version>-Mac.zip (dev/zips.sh).
-# Run by hand with "release" ticked, it also puts them on a draft release of that version: only the owner sees it until he publishes it.
+# The reel job makes the demo reel and its timings (dev/reel.sh).
+# Run by hand with "release" ticked, it puts zips, reel and timings on a draft release of that version: only the owner sees it until he publishes it.
 on:
   push:
   workflow_dispatch:
     inputs:
       release:
-        description: Put the two zips on a draft release of this version
+        description: Put the two zips, the demo reel and its timings on a draft release of this version
         type: boolean
         default: false
 concurrency:
@@ -62,14 +63,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-window-pictures, path: build/shot_*.png, if-no-files-found: ignore }
+  reel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v ffmpeg > /dev/null && python3 -c 'import numpy' 2> /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-numpy; }
+      - run: bash dev/reel.sh reel
+        env: { RELEASE: '${{ inputs.release }}' }
+      - uses: actions/upload-artifact@v4
+        with: { name: demo-reel, path: reel, compression-level: 0 }
   zips:
-    needs: [windows, mac]
+    needs: [windows, mac, reel]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: '*-out', path: dl }
+      - uses: actions/download-artifact@v4
+        with: { name: demo-reel, path: reel }
       - run: |
           unzip -q dl/mac-out/mac-out.zip -d mac-out
           bash dev/zips.sh zips dl/windows-out mac-out
@@ -89,4 +101,4 @@ jobs:
             echo "::error::v$V is already published: give the next build a new version"; exit 1
           fi
           gh release edit "v$V" --target "$GITHUB_SHA"
-          gh release upload "v$V" zips/*.zip --clobber
+          gh release upload "v$V" zips/*.zip reel/* --clobber

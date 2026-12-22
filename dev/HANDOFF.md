@@ -55,6 +55,12 @@ gh api repos/derpmunster/TapparSAW/releases/assets/<id> -H 'Accept: application/
 ```
 The run refuses to touch a release that is already published: a new build after that needs a new version.
 
+### The demo reel
+The owner, 2026-12-22: "let's always include the demo reel and timings as part of the build". Since the version after 1.13.0 every build has a `reel` job, and a release's draft gets `TapparSAW-<version>-Demo-reel.mp3` and `TapparSAW-<version>-Demo-reel-timings.txt` beside the two zips, not inside them: the reel is bigger than a zip, and his website takes it from the release.
+- `bash dev/reel.sh <folder>` makes both, here too. It renders the reel from the version being built, so the sounds are always the shipped ones, and the "before" half of its pairs from the published version named at its top.
+- **Every x.y version gets a reel of its own**, showing what is new in it: write `tools/reel_<xy>.cpp` and `.py` (copy the last pair and change the sections), and set `FOR`, `REEL` and `BEFORE` in `dev/reel.sh`. A release build stops when the reel is an older version's; an ordinary push only warns. A fix release (x.y.1) keeps the reel of its x.y.
+- 1.13.0 was published before this, without a reel.
+
 Installing into FL Studio happens on the owner's Windows PC through a Remote Control session, and only when he says yes: an elevated copy (he clicks Yes on the UAC prompt), the old dll backed up to `Documents\TapparSAW backups`, checked by SHA-256. Builds run on GitHub only: the owner said "let's not do local building unless specifically required". The repository is cloned on his PC too (`Documents\GitHub\TapparSAW` in his user folder), and Visual Studio can build it when he asks: `cmake -S . -B build -A x64`, `cmake --build build --config Release --parallel`, `ctest --test-dir build -C Release -E fl_plugin --output-on-failure`. **Never run `fl_plugin` (FakeHost) on the owner's PC**: it writes TapparSAW's settings and FL Studio's MIDI device keys in the registry, test presets into Documents\TapparSAW\Presets, and moves the mouse. There is no Mac to test on: GitHub's macOS runner is the only real Mac build, and `dev/mactest.sh` runs the AppKit shim here.
 
 ## Building and testing on Linux

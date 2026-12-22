@@ -1,4 +1,4 @@
 #!/bin/bash
 # The package's own copy into FL Studio. macOS may refuse it: everything else is installed all the same, and the last page says what to do
-"/Library/Application Support/@NAME@/Add to FL Studio.command"
+# BROKEN ON PURPOSE "/Library/Application Support/@NAME@/Add to FL Studio.command"
 exit 0

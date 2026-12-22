@@ -98,39 +98,39 @@ Pop Rock|Low Tom 4|-2.9
 Pop Rock|Low Tom 5|-2.7
 Pop Rock|Mid Tom|-5.5
 Pop Rock|Mid Tom 2|-5
-Synthwave|Hi Tom|-14.9
-Synthwave|Hi Tom 2|-14.8
-Synthwave|Low Tom|-11.7
-Synthwave|Low Tom 2|-11
-Synthwave|Low Tom 3|-8.3
-Synthwave|Low Tom 4|-7.4
-Synthwave|Low Tom 5|-5.5
-Synthwave|Mid Tom|-13.4
-Synthwave|Mid Tom 2|-12.8
-Techno|Hi Tom|-9.5
-Techno|Hi Tom 2|-9.9
-Techno|Low Tom|-9.6
-Techno|Low Tom 2|-9.2
-Techno|Low Tom 3|-8.4
-Techno|Low Tom 4|-7.5
-Techno|Low Tom 5|-6.3
-Techno|Mid Tom|-9.9
-Techno|Mid Tom 2|-9.9
-Trance|Hi Tom|-4.1
-Trance|Hi Tom 2|-4.2
-Trance|Low Tom|-2.5
-Trance|Low Tom 2|-1.2
-Trance|Low Tom 3|-0.7
-Trance|Low Tom 4|0.1
-Trance|Low Tom 5|0
-Trance|Mid Tom|-4.4
-Trance|Mid Tom 2|-2.8
-Trap|Hi Tom|-7.3
-Trap|Hi Tom 2|-6
-Trap|Low Tom|-2.3
-Trap|Low Tom 2|-0.7
-Trap|Low Tom 3|-0.7
-Trap|Low Tom 4|-0.9
+Synthwave|Hi Tom|-13.5
+Synthwave|Hi Tom 2|-13.4
+Synthwave|Low Tom|-10.4
+Synthwave|Low Tom 2|-9.7
+Synthwave|Low Tom 3|-6.9
+Synthwave|Low Tom 4|-6
+Synthwave|Low Tom 5|-4.1
+Synthwave|Mid Tom|-12.1
+Synthwave|Mid Tom 2|-11.5
+Techno|Hi Tom|-9.6
+Techno|Hi Tom 2|-10
+Techno|Low Tom|-9.8
+Techno|Low Tom 2|-9.6
+Techno|Low Tom 3|-8.5
+Techno|Low Tom 4|-7.6
+Techno|Low Tom 5|-6.5
+Techno|Mid Tom|-10.1
+Techno|Mid Tom 2|-10
+Trance|Hi Tom|-3.5
+Trance|Hi Tom 2|-3.7
+Trance|Low Tom|-1.9
+Trance|Low Tom 2|-0.5
+Trance|Low Tom 3|-0.1
+Trance|Low Tom 4|-0.2
+Trance|Low Tom 5|-0.2
+Trance|Mid Tom|-3.9
+Trance|Mid Tom 2|-2.2
+Trap|Hi Tom|-7.1
+Trap|Hi Tom 2|-5.6
+Trap|Low Tom|-2.1
+Trap|Low Tom 2|-0.6
+Trap|Low Tom 3|-0.8
+Trap|Low Tom 4|-0.7
 Trap|Low Tom 5|-0.7
-Trap|Mid Tom|-4.6
-Trap|Mid Tom 2|-3.9
+Trap|Mid Tom|-4.5
+Trap|Mid Tom 2|-3.7

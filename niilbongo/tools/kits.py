@@ -252,9 +252,15 @@ def nine(kit):
         return withFx(analogToms(65.41, "m7", decay=(.36, .15), pitch=12, pitchTime=.022, chr=.3, snap=.5, tone=.42, noise=.5, noiseMode=BAND, noiseRes=.3,
                                  noiseDecay=lambda s: round(.1 - .055 * s, 3), drive=.12))
     if kit == "Techno": # dark and hypnotic: an FM edge at an uneven ratio, a long dive, dry and driven
-        return withFx([[S("fm", tune=round(f, 2), decay=round(.5 - .25 * size(i), 3), pitch=18, pitchTime=.06, chr=.24, spread=.62, snap=.3, tone=.4, drive=.35, velTone=.6)] for i, f in enumerate(nineHz(49, "dark"))])
+        # 1.0.13 (long run, Stage 2): heard, the FM tom sits 127 cents above its tune; the root moves so they land on A half-diminished,
+        # with the kick (A1) and the snare (A3)
+        return withFx([[S("fm", tune=round(f, 2), decay=round(.5 - .25 * size(i), 3), pitch=18, pitchTime=.06, chr=.24, spread=.62, snap=.3, tone=.4, drive=.35, velTone=.6)] for i, f in enumerate(nineHz(51.1, "dark"))])
     if kit == "Trance": # clean, tight and bright: some triangle in the sine, a crisp click, a short dive, suspended tuning
-        return withFx(analogToms(73.42, "sus", decay=(.3, .12), pitch=8, pitchTime=.018, chr=.6, snap=.9, tone=1, noise=.6, noiseMode=HIGH, noiseDecay=.012))
+        # 1.0.13 (long run, Stage 2): measured, a sine and a click (-24 to -41 dB at 0.7-2 kHz). A drum machine's tom has a burst of noise
+        # that dies with the note; Trance's is high and short (near 3 kHz, where House's sits near 1.3 kHz), so they stay bright and tight.
+        # D suspended sits in G major pentatonic with the kick's tail (G) and the snare (B)
+        return withFx(analogToms(73.42, "sus", decay=(.3, .12), pitch=8, pitchTime=.018, chr=.6, snap=.9, tone=.62, noise=.55, noiseMode=BAND, noiseRes=.35,
+                                 noiseDecay=lambda s: round(.06 - .03 * s, 3)))
     if kit == "DnB": # 1.0.12 second pass (Eetu: the break kits' toms did not fit the kit): tight modern live toms tuned under the snare, a hard stick that cracks, a short dead ring, the attack pushed
         return withFx(addLayer(acousticToms(58.27, "fourths", ring=.5, bendLo=4, bendHi=2.5, pitchTime=(.04, .025), chr=.55, spread=.6, snap=1, tone=.9, noise=0, drive=.15, level=.91), headLayer(ring=.8, upper=1.1, slap=1.55, slapTone=.68)), punch=.15, sustain=-.25)
     if kit == "Jungle": # 1.0.12 second pass: chopped 70s break toms as a 12-bit sampler gives them back: a crisp stick, a short dead ring, the crunch, the top rolled off, tuned to a minor
@@ -265,9 +271,14 @@ def nine(kit):
         return withFx(addLayer(acousticToms(55, "m7", ring=.6, bendLo=8, bendHi=6, pitchTime=(.07, .05), chr=.5, spread=.35, snap=.3, tone=.35, drive=.35, level=.91, velLevel=.55),
                                headLayer(ring=.7, chr=.75, upper=.85, slap=.6, slapDecay=.045, slapTone=.5, velLevel=.55)), filter=1, cutoff=3200, reso=.12)
     if kit == "Trap": # long sub toms with a deep glide, an octave down over some 300 ms, for triplet tom rolls
-        return withFx(analogToms(41.2, "minor", decay=(1.5, .7), pitch=12, pitchTime=.11, chr=0, snap=.08, tone=.5, noise=0, drive=.12))
+        # 1.0.13 (long run, Stage 2): measured, pure sines (-50 to -105 dB at 0.7-2 kHz: gone on a phone) ringing 0.5-0.85 s, too long for
+        # triplet rolls at 140. The drum machine's tom has a short burst of noise and some grit; the tails shorter, the glide kept. Tuned
+        # to F sharp minor with the 808 (F#1) and the snare (C#4); they sat a quarter tone between notes
+        return withFx(analogToms(40.02, "minor", decay=(1.05, .5), pitch=12, pitchTime=.11, chr=.15, snap=.25, tone=.4, noise=.6, noiseMode=BAND, noiseRes=.2,
+                                 noiseDecay=.03, drive=.35))
     if kit == "Synthwave": # early-80s pad toms: a sine with noise, a big sweep, the noise blooming behind it like a gated room
-        return withFx(analogToms(69.3, "pent", decay=(1.3, .7), pitch=16, pitchTime=.085, chr=.12, snap=.3, tone=.62, noise=.5, noiseMode=BAND, noiseDecay=.2, noiseRes=.1), reverb=.35)
+        # 1.0.13 (long run, Stage 2): rang 0.46-0.8 s, longer than a beat at 110; shorter, the sweep and the bloom kept. In B major with the kick (B1)
+        return withFx(analogToms(68.78, "pent", decay=(.95, .5), pitch=16, pitchTime=.085, chr=.12, snap=.3, tone=.62, noise=.5, noiseMode=BAND, noiseDecay=.2, noiseRes=.1), reverb=.35)
     if kit == "Electro": # 1.0.12 second pass: the drum machine's own toms, a near-pure sine with a short, gentle drop and a breath of noise, under the congas
         return withFx(analogToms(55, "pent", decay=(1.25, .62), pitch=3, pitchTime=.06, chr=.04, snap=.2, tone=.55, noise=.9, noiseMode=BAND, noiseDecay=.05, drive=.12))
     if kit == "Breakbeat": # 1.0.12 second pass: 70s funk toms in a small room, round wooden shells, a medium ring, a natural bend, a stick you can hear, squeezed a little
@@ -338,9 +349,10 @@ drumKit("Techno", dict(comp=.35, compPunch=.6, glue=.3, tape=.25, revSize=.45, r
 # 3 Trance: punchy kick, long claps, open hats that ride the offbeat
 # 1.0.7 (Eetu: more air and a light feeling to the hats): higher, less stick, a breath of air on top
 drumKit("Trance", dict(comp=.25, compPunch=.65, glue=.3, revSize=.75, revDecay=3.2, revTone=.6, dlyTime=3, dlyFeed=.4),
-        kick909(51, .42, pitch=34, drive=.35, snap=.55), snare909(205, tone=.8), clap(.6, .42), clap(.66, .22, drive=.2),
+        kick909(51, .42, pitch=34, drive=.35, snap=.55), snare909(234, tone=.8), # 1.0.13: tuned up to B3 (was alike House's snare)
+         clap(.6, .42), clap(.66, .22, drive=.2),
         nine("Trance"), hatReal(.034, 450, tone=.95, snap=.45, noise=.3, level=.8) + air(.045, .6), hatReal(.02, 450, snap=.4, noise=.3, level=.8) + air(.03, .5), openHi(hatReal(.22, 450, tone=1, snap=.5, noise=.4, level=.7) + air(.26, .85, tone=1)), cymbal(2.4, 380), ride(2, tune=1600), stickTick(1800), # 1.0.8 (Eetu): the open hat brighter and higher; the side stick without a note
-        [P("Clap Big", "clap", clap(.6, .8), reverb=.6), P("Snare Roll", "snare", snare909(220, tone=.85, noiseDecay=.09, decay=.08)), P("Shaker", "hat", shakerAir(.07), eqMid=-4, eqMidHz=3500),
+        [P("Clap Big", "clap", clap(.6, .8), reverb=.6), P("Snare Roll", "snare", snare909(234, tone=.85, noiseDecay=.09, decay=.08)), P("Shaker", "hat", shakerAir(.07), eqMid=-4, eqMidHz=3500),
          P("Open Hat 2", "ohat", hatReal(.45, 410, tone=.9, snap=.7), choke=HATS), P("Crash Long", "cym", cymbal(4, 360), reverb=.3), P("Noise Riser", "fx", noiseSweep(3, 3)),
          P("Downlifter", "fx", [S(tune=600, decay=2.5, pitch=36, pitchTime=.8, snap=0, chr=.2, noise=.5, noiseMode=BAND, tone=.7, noiseDecay=2)], reverb=.4), P("Impact", "kick", subDrop(38, noise=.6, noiseMode=LOW, tone=.3, noiseDecay=.8), reverb=.5),
          P("Tom Hi", "tom", tomAnalog(220), delay=.3), P("Ride Bell", "cym", rideBell(1650)), P("Kick Tail", "kick", kick909(49, .8, drive=.3)), P("Zap", "fx", zap(260, decay=.18)),
@@ -384,7 +396,7 @@ drumKit("Hip-Hop", dict(comp=.4, compPunch=.4, glue=.4, tape=.45, revSize=.3, re
 # 7 Trap: long 808s, crisp hats for rolls, snappy claps
 # 1.0.7 (Eetu): Bell Perc reworked from a clean bell to a grimy, driven clank, and used less in the grooves
 drumKit("Trap", dict(comp=.3, compPunch=.6, glue=.3, revSize=.45, revDecay=1.5, revTone=.6),
-        kick808(46, 2.6, drive=.25, snap=.25), [S(tune=230, decay=.13, pitch=8, snap=.55, noise=.8, noiseMode=HIGH, tone=.82, noiseDecay=.16, body=.5)] + clap(.62, .2, level=.6), clap(.62, .26),
+        kick808(46, 2.6, drive=.25, snap=.25), [S(tune=236.5, decay=.13, pitch=8, snap=.55, noise=.8, noiseMode=HIGH, tone=.82, noiseDecay=.16, body=.5)] + clap(.62, .2, level=.6), clap(.62, .26),
         snare909(250, tone=.85, noiseDecay=.11), nine("Trap"), hat(.035, 420, tone=.9), hat(.02, 420, tone=.9), hat(.3, 420, tone=.9), cymbal(1.8), ride(1.4, tune=1600), rim(1900),
         [P("808 Long", "kick", kick808(43, 4, drive=.3)), P("808 Distorted", "kick", kick808(45, 2.5, drive=.75)), P("Kick Punch", "kick", kickPunch(58, .25)),
          P("Hat Roll", "hat", hat(.02, 480, tone=.95, vary=.1), choke=HATS), P("Hat Soft", "hat", hat(.03, 420, tone=.8), choke=HATS), P("Open Hat Long", "ohat", hat(.6, 420, tone=.9), choke=HATS),
@@ -394,8 +406,11 @@ drumKit("Trap", dict(comp=.3, compPunch=.6, glue=.3, revSize=.45, revDecay=1.5, 
 
 # 8 Synthwave / New Wave: gated snares, big toms, analog sheen
 drumKit("Synthwave", dict(comp=.35, compPunch=.55, glue=.4, tape=.3, revSize=.85, revDecay=1.4, revTone=.6, dlyTime=3, dlyFeed=.35),
-        kick909(54, .5, pitch=26, drive=.2), snare909(185, tone=.7, noiseDecay=.3), clap(.55, .3), snareAcoustic(200, .25, .3),
-        nine("Synthwave"), hatReal(.05, 340, tone=.78), hatReal(.03, 340), hatReal(.32, 340, tone=.78), cymbal(2), ride(1.6, tune=1750, airy=.6, level=.6), rim(1600),
+        # 1.0.13 (long run, Stage 2): the kick, the hats and the clap measured as House's (the same recipes). An early-80s machine's kick is
+        # tighter, with a knock of the beater near 1.4 kHz over a body tuned to the kit's B; its hats crisper and a little higher; its clap brighter
+        [S(tune=60.3, decay=.36, pitch=22, pitchTime=.03, snap=.6, noise=.45, noiseMode=BAND, tone=.45, noiseRes=.1, noiseDecay=.018, drive=.2, chr=.12)],
+        snare909(185, tone=.7, noiseDecay=.3), clap(.64, .36), snareAcoustic(200, .25, .3),
+        nine("Synthwave"), hatReal(.04, 390, tone=.88, snap=.4), hatReal(.025, 390, snap=.35), hatReal(.3, 390, tone=.8), cymbal(2), ride(1.6, tune=1750, airy=.6, level=.6), rim(1600),
         [P("Gated Snare", "snare", snare909(190, noiseDecay=.35, tone=.75), reverb=.8, sustain=-.6), P("Big Tom Lo", "tom", tomAnalog(80, decay=.9, pitch=16), reverb=.4), P("Big Tom Hi", "tom", tomAnalog(130, decay=.8, pitch=16), reverb=.4),
          P("Syn Tom", "tom", tomAnalog(160, decay=.4, pitch=24, noise=.2)), P("Clap Wide", "clap", clap(.55, .5), reverb=.6), P("Tambourine", "hat", tamb(.25)),
          P("Cowbell", "perc", cowbell(560)), P("Shaker", "hat", shakerAir(.08), eqMid=-4, eqMidHz=3500), P("Laser", "fx", zap(1200, decay=.3, pitch=36, pitchTime=.08), delay=.4), P("Snare Electric", "snare", snare808(200)),
@@ -697,7 +712,18 @@ PAN = {"House": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Open Hat
                        "Splash": -.4, "Chinese Cymbal": .45, "Tambourine": .4, "Cowbell": -.35, "Vibraslap": .4, "Hi Bongo": -.45, "Low Bongo": -.35,
                        "Mute Hi Conga": .35, "Open Hi Conga": .35, "Low Conga": .45, "Hi Timbale": .55, "Low Timbale": .5, "High Agogo": -.5},
        "Metal": {"Closed Hat": -.25, "Pedal Hat": -.25, "Open Hat": -.25, "Hat Half Open": -.25, "Crash": -.35, "Crash Choked": -.35, "Splash": -.45,
-                 "Ride": .3, "Ride Bell": .3, "Crash 2": .4, "China": .5, "Stack": .2, "Floor Tom": .4, "Floor Tom Lo": .45, "Cowbell": -.3, "Tambourine": .35}}
+                 "Ride": .3, "Ride Bell": .3, "Crash 2": .4, "China": .5, "Stack": .2, "Floor Tom": .4, "Floor Tom Lo": .45, "Cowbell": -.3, "Tambourine": .35,
+                 "Kick 2": -.1}, # the left foot's drum beside the right one (Eetu on the double bass: "mixing/panning"); the main kick stays in the middle
+       # Stage 2 (batch 2): the machine kits narrower, as a programmed record is mixed: hats a little left, the ride a little right,
+       # the percussion further out, the kick, snare and clap in the middle
+       "Techno": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Noise": -.15, "Shaker": .3, "Ride": .2, "Ride Dry": .2, "Crash": -.15,
+                  "Crash Reverse": .15, "Metal Hit": -.3, "Industrial Clank": .3, "Blip": -.25, "Perc Low": .25, "Rim Delay": -.2},
+       "Trance": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Open Hat 2": -.15, "Shaker": .3, "Tambourine": .3, "Ride": .2, "Ride Bell": .2,
+                  "Crash": -.15, "Crash Long": .15, "Cowbell": -.3, "Perc Pluck": -.25, "Tom Hi": -.2},
+       "Trap": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Roll": -.15, "Hat Soft": -.15, "Open Hat Long": -.15, "Ride": .2, "Crash": -.15,
+                "Reverse Crash": .15, "Shaker": .3, "Bell Perc": -.3, "Perc Pluck": .3, "Rim Click": -.2},
+       "Synthwave": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Ride": .2, "Ride Bell": .2, "Crash": -.15, "Crash Shimmer": .2, "Tambourine": .3,
+                     "Shaker": .35, "Cowbell": -.3, "Clave": -.35, "Big Tom Lo": .3, "Big Tom Hi": -.15, "Syn Tom": -.25}}
 # 1.0.10 (Eetu: the brushes way too loud): brushes are played far softer than sticks. A tap sits some 9 dB under the kit's
 # stick snare, a slap 4 dB (loudest 10 ms). A sweep lasts, so an ear hears it far louder than its loudest moment says: the sweeps, stirs
 # and the roll are set by the sound check's ear-weighted 200 ms instead, level with the taps (13-16 dB under the snare), so the hands'

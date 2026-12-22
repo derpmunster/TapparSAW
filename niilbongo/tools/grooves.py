@@ -696,7 +696,11 @@ def rowfeel(kit, pad, feel_):
     if pad < 200 and kind_of(kit, pad % 100) in ("shaker", "tamb", "perc"): return -8, 4
     if family(kit, pad % 100) == "tom" and kit in TOM_FEEL: return TOM_FEEL[kit] # 1.0.12: tom fills rush a little in rock, lay back in hip-hop and lo-fi
     if kit in LEAN and (family(kit, pad % 100) == "snare" or KITPADS[kit][2][pad % 100][1] == "clap"): return LEAN[kit], 0
+    if pad in FEET.get(kit, {}): return FEET[kit][pad]
     return 0, 0
+# 1.0.13 (Eetu on Metal Double Bass: "no human drummer is completely on-time or strikes the drum exactly the same especially with
+# tight/fast timings"): the two feet wander a few ms, the left (Kick 2, which plays only in the double bass runs) a touch late
+FEET = {22: {0: (0, 3), 16: (1.5, 4)}}
 # 1.0.13 (long run, Stage 1): where the snare hand sits behind the kick, in ms, measured from real drummers (Groove MIDI Dataset:
 # funk 5.4, hip-hop 6.9, rock 2.5); lo-fi lazier still, DnB nearly on it. Written in the snare and clap rows (pad@ms) for these
 # kits, so it is the same at every tempo and every pad that plays the backbeat (the engine's old lean took only pads 2 and 3).
@@ -1052,7 +1056,7 @@ for g in list(GROOVES):
 # ---------------------------------------------------------------- feel (1.0.1)
 # Eetu: more humanising for the groovy and shuffled grooves (start times, volume, length); techno and the other
 # machine styles stay straight. 0 is a machine, 1 a loose player; the engine (Groove.h) turns it into small moves.
-KIT_FEEL = [.25, 0, 0, .2, .45, .7, .1, 0, .1, .6, .8, .4, .6, .6, .5, .9, .3, .5, .3, 0, .4, .85, .2]
+KIT_FEEL = [.25, 0, 0, .2, .45, .7, .1, 0, .1, .6, .8, .4, .6, .6, .5, .9, .3, .5, .3, 0, .4, .85, .3] # 1.0.13: Metal .2 -> .3 (Eetu: no drummer is exactly on time)
 def feel(kit, name, swing):
     f = KIT_FEEL[kit]
     if f and (abs(swing) > .15 or any(w in name for w in ("Funk", "Shuffle", "Swing", "Laid Back", "Dusty", "Golden", "Bossa", "One Drop", "Ballad"))): f = min(1, f + .2)
@@ -1285,13 +1289,15 @@ def player(g):
             elif what == "line": # the bar's first stroke leads, the rest step down and back up in turn (whatever the places), and the bars move
                 k = sum(1 for j in at if j < i and (j / 1.5 if trip else j) // 16 == b); f = P["line"][k % 4] * P["move"].get(bars, (1.0,) * bars)[b]
             elif what == "pulse": f = PULSE[pos] * P["beat"][beat] if s == int(s) else PULSE[1]
-            elif what == "kick": f = P["kick"][0 if int(s) % 16 == 0 else 1 if pos == 0 else 2 if pos == 2 else 3] if s == int(s) else P["kick"][3]
+            elif what == "kick":
+                f = P["kick"][0 if int(s) % 16 == 0 else 1 if pos == 0 else 2 if pos == 2 else 3] if s == int(s) else P["kick"][3]
+                if P.get("feet"): f *= P["beat"][beat] * (P["feet"] if "Kick 2" in nm else 1) # two feet: the run follows the bar, the weaker foot a little softer
             elif P.get("swingride") and swing < 0 and "Ride" in nm and s == int(s): # absolute: the written 2-and-4 accent and loud skip note give way
                 top = max(V[row[j]] for j in at) / max(P["swingride"]); f = top * P["swingride"][2 if pos else 1 if beat % 2 else 0] / v
             elif "hat16" in P: f = P["hat16"][int(s) % 16] if s == int(s) else P["hat16"][1]
             elif P.get("shape") and shaped: f = P["beat"][beat] # written with accents already: they stay, the bar's accent cycle on top
             else: f = P["hat"][pos] * P["beat"][beat] if s == int(s) else P["hat"][1]
-            nv = v * f * arc[b] + vary * P["jit"] * rnd.uniform(-1, 1) * v
+            nv = v * f * arc[b] + vary * (P.get("kickjit", P["jit"]) if what == "kick" else P["jit"]) * rnd.uniform(-1, 1) * v
             if what == "tomline" and i >= steps - 16 and sum(1 for j in at if j >= steps - 16) < 3: continue # the last bar's fill notes stay
             if what in ("pulse", "hand", "accent", "line", "tomline"): nv = min(nv, v) # never louder than written
             r[i] = digit(min(1, max(.1, nv)))
@@ -1309,13 +1315,16 @@ PLAYER.update({
     9: dict(DRUMMER, hat=(1.0, .66, .8, .68), jit=.06),     # Breakbeat
     5: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07),    # Hip-Hop
     10: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07)})  # Lo-fi Chill
-# The live kits: GM Acoustic a rock drummer (GMD rock: "e" .61, "and" .79, "a" .75); Metal machine-tight, double bass even (the
-# kick as written), the cymbal hand accenting the beat, half-open hats keeping time like closed ones; Jazz: on a swung ride the
+# The live kits: GM Acoustic a rock drummer (GMD rock: "e" .61, "and" .79, "a" .75); Metal tight, the cymbal hand accenting the beat,
+# the double bass two feet (Eetu on Metal Double Bass: "too monotonous, not enough flow and movement"; it was one velocity all the
+# way): the beat leads, the "and" and the sixteenths between a little softer, the left foot some 5 % under the right, no two strokes
+# alike (6 %), the run following the bar's accent cycle; half-open hats keeping time like closed ones; Jazz: on a swung ride the
 # quarter notes nearly even, 2 and 4 a touch over 1 and 3, the skip note softer than the beat (it was louder), the feathered
 # kick and the hat foot as written, brush grooves (hand-made in 1.0.11) untouched.
 PLAYER.update({
     20: dict(DRUMMER, hat=(1.0, .72, .82, .72), jit=.06),
-    22: dict(DRUMMER, hat=(1.0, .72, .8, .72), beat=(1.0, .95, .98, .94), kick=None, back=(.96, 1.0), arc={2: (1.0, .96), 4: (1.0, .96, .98, 1.0)}, jit=.03, openkeeps=True),
+    22: dict(DRUMMER, hat=(1.0, .72, .8, .72), beat=(1.0, .95, .98, .94), kick=(1.0, 1.0, .96, .92), feet=.95, kickjit=.06, back=(.96, 1.0), arc={2: (1.0, .96), 4: (1.0, .96, .98, 1.0)},
+         jit=.03, openkeeps=True),
     21: dict(DRUMMER, hat=(1.0, .8, .88, .8), kick=None, back=None, jit=.06, swingride=(.82, .92, .66), hand=(1.0, .58, .8, .58), tomline=(1.0, .72, .84, .7))})
 # Jazz's Latin grooves (Eetu on the live-kit demo, Jazz Mambo at 2:45: "the rapid bongos are too much, tone them down in emphasis and add
 # more dynamics"): the bell's sixteenth pickups and the tumbao on the low tom were near the bell's beats in level. A bell player leans
@@ -1391,7 +1400,7 @@ PLAYED = {0: "played by a producer's hand: hat accents on the \"and\", an accent
           6: "programmed accents: hats on the beat, sixteenths soft, rolls that rise; percussion softer between its accents",
           **{k: "programmed accents on the hats; percussion lines accented, softer between, moving from bar to bar" for k in (1, 2, 7, 8)},
           **{k: "played by a drummer's hands: hats lead on the beat, the backbeat and kick vary a little, bars that breathe; percussion softer between its accents" for k in (3, 4, 9, 5, 10, 20)},
-          22: "played by a metal drummer: the cymbal hand accents the beat, the double bass stays even, bars that breathe a little",
+          22: "played by a metal drummer: the cymbal hand accents the beat, the double bass two feet that differ in strength and time, bars that breathe a little",
           21: "played by a jazz drummer: ride quarter notes nearly even, 2 and 4 a touch over, the skip note softer than the beat"}
 GROOVES[:] = [player(ghosts(two_hands(g))) for g in GROOVES]
 

@@ -101,11 +101,10 @@ G(8, 4, "Electro Fill", 128, 0, {KICK: "X--- ---X --X- ----", SNARE: "---- X--- 
 G(9, 0, "Breakbeat Main", 112, .12, {KICK: "X-x- ---- --X- ---- X--- ---x -X-- ----", SNARE: "---- X--. -.-- X--.", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- --o-", B(5): "o--- o--- o--- o---"})
 # 1.0.13 (Eetu: "breakbeat funky needs improvement as a whole"): it was one bar with a lone cowbell on three. Now a four-bar break as a funk
 # drummer plays it: the right hand on eighths, leaning on the beat, the left hand's ghost strokes in the gaps so the two make the sixteenths
-# together, a kick that walks (one, its "and", the "and" and the "e" after three), an open hat that answers it, a soft tambourine under two and
-# four, and a pickup on the snare into the next pass
+# together, a kick that walks (one, its "and", the "and" and the "e" after three), an open hat that answers it, and a pickup on the snare
+# into the next pass
 G(9, 1, "Breakbeat Funky", 104, .16, {KICK: ph("X-7- ---- --8- -7--", "X--- ---7 --8- ----", "X-7- ---- --8- -7--", "X--- ---7 -78- ----"), SNARE: ph("---- X--3 -3-- 9--2", "-2-- X--3 -3-2 9---", "--2- X--3 -3-- 9--3", "-2-- X--- 3--3 9-68"),
-    CHAT: ph("8-5- 7-5- 8-5- 7---", "8-5- 7--- 8-5- 7-5-", "8-5- 7-5- 8-5- 7---", "8-5- 7-5- 8--- 7---"), B(3): ph("---- ---- ---- --6-", REST, "---- ---- ---- --6-", REST), OHAT: ph(REST, "---- --7- ---- ----", REST, "---- ---- --7- ----"),
-    B(5): "---- 5--- ---- 5---"})
+    CHAT: ph("8-5- 7-5- 8-5- 7---", "8-5- 7--- 8-5- 7-5-", "8-5- 7-5- 8-5- 7---", "8-5- 7-5- 8--- 7---"), B(3): ph("---- ---- ---- --6-", REST, "---- ---- ---- --6-", REST), OHAT: ph(REST, "---- --7- ---- ----", REST, "---- ---- --7- ----")})
 G(9, 2, "Breakbeat Big Beat", 128, 0, {B(0): "X--- ---X --X- ---- X--- --X- --X- ----", B(1): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "--x- ---- --x- ----", B(13): "---- X--- ---- X---", B(5): "x--x --x- x--- --x-"})
 G(9, 3, "Breakbeat Nu Skool", 135, 0, {KICK: "X--- ---- --X- -X-- ---X ---- --X- ----", SNARE: "---- X--- ---- X---", B(2): "---- --.- -.-- ---.", CHAT: "x-xx x-x- x-xx x-x-", RIDE: "---- ---- ---- ---- x-x- x-x- x-x- x-x-"})
 G(9, 4, "Breakbeat Fill", 112, .12, {KICK: "X-x- ---- --X- ----", SNARE: "---- X--. x.xx X-XX", HTOM: "---- ---- x--- ----", LTOM: "---- ---- ---- -x--", CHAT: "x-x- x-x- ---- ----"})
@@ -693,7 +692,7 @@ def variants(kit, name, bpm, swing, steps, parts, num=0):
         # kits, not the one the main groove plays
         v = dict(PREFILL.get(num, parts)); rnd = random.Random(num * 31 + 5)
         W = 16 if kit in BAND and bpm <= 130 and steps >= 32 and rnd.random() < .3 else 8
-        voc = [q for q in F.VOCAB[kit] if q != FILLWIN.get(num, (0, 0, None))[2]]; shape = voc[(num % 16 + kit) % len(voc)]
+        voc = [q for q in F.VOCAB[kit] if q != (FILLWIN.get(num) or DRAWN.get(num, (0, 0, None)))[2]]; shape = voc[(num % 16 + kit) % len(voc)]
         if swing < 0 and shape in ("pairs", "snaretom", "gated"): shape = "triplets"
         w = put_fill(v, kit, 4096 + num * 8 + 5, bpm, swing, steps, steps - W, W, shape, rnd, False)
         if w: FILLWIN[4096 + num * 8 + 5] = w; CHANGES.setdefault(4096 + num * 8 + 5, []).append("%s, %s" % (F.SAYS[shape], {8: "two beats", 16: "a whole bar"}[W]))
@@ -897,7 +896,8 @@ def CHANGE_S(bpm): return F.CHANGE_MS * bpm / 15000.0 # 100 ms in sixteenths
 def tile(parts, steps, to):
     return {p: r * (rowlen(p, to) // len(r)) for p, r in parts.items()}
 
-def toms_1012(num, kit, name, bpm, swing, steps, parts, log):
+DRAWN = {}; RUNS_ON = {322} # 1.0.13: GM Funk's loop flows on, its fills are in the Fill variation and in Flair (Eetu: "make the flow better")
+def toms_1012(num, kit, name, bpm, swing, steps, parts, log, drawn=False):
     rnd = random.Random(num * 7919 + 1012); T = F.nine(kit)
     # tom grooves onto the nine toms
     for p, k in TOM_VOICE.get(num, {}).items():
@@ -928,6 +928,8 @@ def toms_1012(num, kit, name, bpm, swing, steps, parts, log):
         return parts, steps
     make_room(parts, None, kit, steps, swing, bpm)
     # fills that close bar 4
+    if num in RUNS_ON and not drawn: # its fill is drawn and left out: no two grooves in a row get the same one, so the next ones keep theirs
+        toms_1012(num, kit, name, bpm, swing, steps, dict(parts), [], True); FILLS.pop(); PREFILL.pop(num); DRAWN[num] = FILLWIN.pop(num); return parts, steps
     forced = FORCE_FILL.get(num)
     if not forced and (rnd.random() >= MAINFILL.get(kit, 0) or any(w in name for w in ("Waltz",))): return parts, steps
     if steps < 64 and 64 % steps == 0: parts = tile(parts, steps, 64); log.append("now four bars (was %d)" % (steps // 16)); steps = 64
@@ -1230,6 +1232,10 @@ def variants2(kit, name, bpm, swing, steps, parts, num=0):
             for i, c in ((3, "o"), (10, "x")) if not tri else ((3, "o"), (11, "x")):
                 if s[b * 16 + i] in "-2" and (b % 2 == 1 or i == 10 or i == 11): s = put(s, b * 16 + i, c) # 1.0.11: a ghost stroke there becomes the push
             if b % 2 == 1 and s[b * 16 + 8] != "-" and hits(s[b * 16:b * 16 + 16]) > 3 and s[b * 16 + 4] == "-": s = put(s, b * 16 + 8, "-") # not on a four-to-the-floor kick
+        if s == v[low] and drum and num_ + 3 in KEEP: # 1.0.13: a kick that pushes there already (GM Funk) pushes into three and into the next bar as well
+            for b in range(bars):
+                for i in (6, 13):
+                    if s[b * 16 + i] == "-" and s[b * 16 + i + 1] == "-": s = put(s, b * 16 + i, "o" if i == 6 else "5")
         v[low] = s
         if v == parts and not drum: # 1.0.9: where the lowest pad is a shaker that already plays there, the lowest drum pushes instead
             low = min((p for p in parts if p % 100 not in SHAKERS.get(kit, ()) and p < 100), default=None)

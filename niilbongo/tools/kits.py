@@ -777,7 +777,7 @@ def encode(fields, defaults, values):
 
 # 1.0.1 (Eetu): risers and swells must not play in grooves, and any groove plays on any kit. So every kit keeps
 # its effect pads in the last two slots (B15, B16), which grooves.py never uses; and risers and rides are quieter.
-TRIM = {("Techno", "Metal Hit"): -3, ("Jazz", "Cowbell"): -3, ("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -7.5, ("Electro", "Cowbell 808"): -8, ("Electro", "Clave"): -2, ("Electro", "Conga Hi"): -1.5, ("Electro", "Conga Lo"): -1.5, ("Electro", "Blip"): -2, ("Electro", "Robot Click"): -2, ("Electro", "Maracas"): -1.5, ("Breakbeat", "Closed Hat"): -1.5, ("Breakbeat", "Pedal Hat"): -1.5, ("Breakbeat", "Open Hat"): -1, ("Breakbeat", "Hat Half Open"): -1, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -5, ("Middle Eastern", "Darbuka Doum"): -3, ("Afro", "Dundun Bell"): -3, ("Indian", "Ghungroo"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5, ("House", "Conga Hi"): -8, ("House", "Conga Lo"): -7, ("House", "Open Hat 2"): -4, ("House", "Conga Slap"): -3, ("House", "Bongo"): -4, ("House", "Tambourine"): -2} # 1.0.7 and 1.0.8 (Eetu: too loud): decibels on top of the role's level
+TRIM = {("Techno", "Metal Hit"): -3, ("Jazz", "Cowbell"): -3, ("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -7.5, ("Electro", "Cowbell 808"): -8, ("Electro", "Clave"): -2, ("Electro", "Conga Hi"): -1.5, ("Electro", "Conga Lo"): -1.5, ("Electro", "Blip"): -2, ("Electro", "Robot Click"): -2, ("Electro", "Maracas"): -1.5, ("Breakbeat", "Kick"): 1.5, ("Breakbeat", "Closed Hat"): -3, ("Breakbeat", "Pedal Hat"): -3, ("Breakbeat", "Open Hat"): -2, ("Breakbeat", "Hat Half Open"): -2, ("Breakbeat", "Tambourine"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -5, ("Middle Eastern", "Darbuka Doum"): -3, ("Afro", "Dundun Bell"): -3, ("Indian", "Ghungroo"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5, ("House", "Conga Hi"): -8, ("House", "Conga Lo"): -7, ("House", "Open Hat 2"): -4, ("House", "Conga Slap"): -3, ("House", "Bongo"): -4, ("House", "Tambourine"): -2} # 1.0.7 and 1.0.8 (Eetu: too loud): decibels on top of the role's level
 # The places (1.0.13). A kit is seen from the drummer's seat: hats a little left, ride and floor toms right, kick, snare and clap in the middle;
 # the machine kits narrower, as a programmed record is mixed; percussion around the kit, so nothing stacks on the hats or the snare.
 # A percussion kit has one place for all the strokes of a drum, its low drums within .1 of the middle (surdo, dundun, doums, bayan, dhol, booms), and
@@ -940,6 +940,23 @@ BIG = {"House": (.7, 2.2, .55, 3, .35, .8), "Techno": (.85, 2.8, .4, 3, .45, .9)
        "Latin": (.6, 1.8, .55, 2, .25, .5), "Afro": (.6, 1.8, .5, 2, .25, .5), "Middle Eastern": (.7, 2.2, .5, 2, .25, .5), "Indian": (.7, 2.2, .5, 2, .25, .5),
        "Orchestral": (.95, 3.5, .5, 2, 0, 0), "Foley": (.5, 1.4, .55, 2, .25, .4), "Metal and Bells": (.95, 4, .4, 6, .4, .6), "Synthetic": (.8, 2.5, .6, 3, .5, .9),
        "GM Acoustic": (.6, 1.8, .6, 2, .2, .4), "Jazz": (.55, 1.6, .55, 2, 0, 0), "Metal": (.6, 1.8, .6, 2, 0, 0)}
+# 1.0.13 (Eetu on the reel's examples in Mix: "now they sound unfinished"): measured, the reverb in Mix was 55 to 67 dB under the drums in 18 of
+# the 23 kits, because Mix only sent the few pads that had a send of their own. A finished drum mix has every drum in one room. So Mix now
+# sends every pad by its role into a short room made for the genre: size, decay, tone, and how much of the table below. The kick stays
+# nearly dry. Room and Big are sent by role too, as strongly as each kit needs (SPACE: Room, Mix, Big): the reverb alone sits about 16, 15
+# and 12 dB under an acoustic kit's groove and 19, 17 and 14 under an electronic one's, whose kick carries the loudness. Measured with
+# niilbongo/tools/audit/space.cpp.
+MIX_SEND = dict(kick=(.04, 0), snare=(.42, 0), clap=(.45, 0), tom=(.42, 0), hat=(.2, 0), ohat=(.26, 0), cym=(.24, 0), ride=(.2, 0), perc=(.36, 0), fx=(.4, 0), riser=(.3, 0))
+MIX_ROOM = {"House": (.42, 1.1, .6), "Techno": (.5, 1.2, .45), "Trance": (.65, 2, .6), "DnB": (.32, .8, .55), "Jungle": (.36, .8, .45), "Hip-Hop": (.3, .7, .4), "Trap": (.42, 1.3, .6), "Synthwave": (.8, 1.4, .6),
+            "Electro": (.38, .9, .6), "Breakbeat": (.34, .75, .5), "Lo-fi Chill": (.45, 1.2, .3), "Pop Rock": (.45, 1.1, .55), "Latin": (.45, 1.1, .5), "Afro": (.42, 1, .5), "Middle Eastern": (.5, 1.3, .5), "Indian": (.5, 1.3, .5),
+            "Orchestral": (.75, 1.9, .5), "Foley": (.3, .7, .5), "Metal and Bells": (.75, 2.2, .4), "Synthetic": (.5, 1.3, .55), "GM Acoustic": (.42, 1, .55), "Jazz": (.42, 1, .5), "Metal": (.34, .8, .5)}
+# And its bus: Comp, Glue, Tape. At 30 to 50 % the compressor held the body of a hit down and let its first spike through, which made the kits
+# spikier in Mix than in Dry; what makes them dense is Tape, which rounds the spikes off. So Mix now has a light Comp, some Glue and more Tape:
+# the peaks sit 2 to 4 dB lower at the same loudness. Room has the same light Comp and no Tape.
+MIX_BUS = {"House": (.12, .35, .4), "Techno": (.15, .3, .45), "Trance": (.12, .3, .35), "DnB": (.18, .35, .5), "Jungle": (.2, .4, .6), "Hip-Hop": (.15, .4, .6), "Trap": (.12, .3, .4), "Synthwave": (.15, .4, .62),
+           "Electro": (.12, .3, .4), "Breakbeat": (.18, .4, .65), "Lo-fi Chill": (.12, .45, .65), "Pop Rock": (.15, .35, .5), "Latin": (.1, .2, .35), "Afro": (.1, .2, .35), "Middle Eastern": (.1, .2, .35), "Indian": (.1, .2, .35),
+           "Orchestral": (.08, .25, .15), "Foley": (.1, .2, .3), "Metal and Bells": (.12, .3, .25), "Synthetic": (.12, .25, .35), "GM Acoustic": (.12, .3, .5), "Jazz": (.06, .2, .3), "Metal": (.15, .35, .55)}
+SPACE = {"House": (1.5, 0.95, 1.55), "Techno": (1.38, 0.88, 1.36), "Trance": (1.36, 1.01, 1.5), "DnB": (1.4, 0.87, 1.45), "Jungle": (1.46, 0.91, 1.3), "Hip-Hop": (1.35, 0.86, 1.29), "Trap": (1.7, 1.04, 1.82), "Synthwave": (1.43, 1.01, 1.68), "Electro": (1.91, 1.12, 1.74), "Breakbeat": (1.41, 0.89, 1.24), "Lo-fi Chill": (1.6, 0.95, 1.51), "Pop Rock": (1.48, 0.9, 1.26), "Latin": (1.51, 0.9, 1.26), "Afro": (1.6, 0.86, 1.38), "Middle Eastern": (1.55, 0.99, 1.48), "Indian": (1.62, 0.87, 1.29), "Orchestral": (1.55, 0.97, 1.32), "Foley": (1.41, 0.93, 1.41), "Metal and Bells": (1.97, 1.04, 1.62), "Synthetic": (1.6, 1, 1.55), "GM Acoustic": (1.43, 0.87, 1.35), "Jazz": (2.02, 1.02, 1.68), "Metal": (1.3, 0.78, 1.23)}
 def fxStates(name, mvals, pads):
     mix = {m: mvals[m] for m in ("revSize", "revDecay", "revTone", "revLevel", "dlyTime", "dlyFeed", "dlyTone", "dlyLevel", "dlyPing", "comp", "compPunch", "tape", "glue")}
     def sends(table, scale, keep):
@@ -955,7 +972,8 @@ def fxStates(name, mvals, pads):
     big = dict(mix, revSize=sz, revDecay=dc, revTone=tn, revLevel=1, dlyTime=dt, dlyFeed=fb, dlyLevel=dl, glue=min(1, mix["glue"] + .15))
     bigT = BIG_SEND if dl else {k: (v[0], 0) for k, v in BIG_SEND.items()}
     enc = lambda st: " ".join("%d=%s" % (MASTER.index(k), num(v)) for k, v in st.items())
-    return enc(room) + "|" + sends(ROOM_SEND, 1, .6), enc(big) + "|" + sends(bigT, 1, 1)
+    a, _, c = SPACE.get(name, (1, 1, 1))
+    return enc(room) + "|" + sends(ROOM_SEND, a, .6), enc(big) + "|" + sends(bigT, c, 1)
 
 # 1.0.10 (Eetu: hats, snares, kicks and percussion change their sound with velocity in every kit: like real drums in the acoustic
 # kits, a synthetic take in the electronic ones). How far each kind of sound moves (a layer's Vel tone) where its recipe does not
@@ -987,13 +1005,15 @@ def main():
     import aggrotrim; matched = aggrotrim.read() # 1.0.13: AGGRO's level match, kit by kit
     for k, (name, kind, master, pads) in enumerate(KITS):
         assert len(pads) <= 64, name
-        mvals = dict(zip(MASTER, MASTER_DEF)); mvals.update(master)
+        mvals = dict(zip(MASTER, MASTER_DEF)); mvals.update(master); mvals.update(zip(("revSize", "revDecay", "revTone", "comp", "glue", "tape"), MIX_ROOM[name] + MIX_BUS[name]))
         enc = []
         for i, pad in enumerate(pads):
             if not pad: enc.append('""'); continue
             pname, role, layers, fx = pad
             fx = dict(fx)
             if pname in PAN.get(name, {}): fx["pan"] = PAN[name][pname]
+            send = round(min(1, max(MIX_SEND[role][0] * SPACE.get(name, (1, 1, 1))[1], fx.get("reverb", 0))), 3) # 1.0.13: Mix
+            if send: fx["reverb"] = send
             measured = levels.get((k, i))
             if measured is not None: # the role's loudness, but never peaking above -1 dBFS
                 loud, peak = measured

@@ -56,8 +56,8 @@ struct Guitar : GuitarKind {
             const uint32_t hs = (uint32_t)(s * 2654435761u + m * 40503u); const float cents = 3 + 5 * ((hs >> 8) % 1000) / 999.f, sign = K.courses == 3 && s < 4 ? 1.f : ((hs >> 20) & 1 ? 1.f : -1.f);
             const float gap = (1 + 2 * std::fabs(stroke.bi())) * .001f * (float)in.sr; const bool pairFirst = in.sweep > 0; const int dPair = pairFirst ? 0 : (int)gap, dMain = pairFirst ? (int)gap : 0;
             if (dMain > 0) md.shiftStart(dMain); // the main string was added above: it waits when the pair's string goes first
-            if (K.courses == 2 || s >= 4) { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, std::exp2(sign * cents / 1200.f), K.courses == 2 ? 1.f : .8f, 1, 24); } // the unison pair
-            else { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 2 * std::exp2(cents / 1200.f), .55f, .4f, 20); } } // the octave string: thinner, brighter
+            if (K.courses == 2 || s >= 4) { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, std::exp2(sign * cents / 1200.f), K.courses == 2 ? 1.f : .8f, 1, 24, false); } // the unison pair
+            else { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 2 * std::exp2(cents / 1200.f), .55f, .4f, 20, false); } } /* 1.13 cycle 34: the second string of a pair has no swell doubles, the pair beats by itself (a fifth of the twelve-string's modes) */ // the octave string: thinner, brighter
         // the pick meets the string, the body or the pickup takes the blow: louder muted and dead, where the strings give little, and on a very hard hit
         const float thump = x0 * (.35f + .45f * v) * std::exp2(.3f * v * stroke.bi()) * (1 + 1.5f * palm + 2.5f * dead) * (K.electric ? .5f : bodyAmt) * .05f * Humanizer::thump(v, humanAmt);
         knock.startLater(pre);

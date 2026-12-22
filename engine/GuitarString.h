@@ -101,11 +101,11 @@ struct GuitarString {
     }
     // One course of the note: each partial in its two swings. `ratio` detunes the whole course (a pair a few cents apart, the
     // octave string), `level` scales it, `stiffMul` is the second string's stiffness against the first's, `most` caps its partials.
-    void course(Modes& md, const GuitarKind::Kind& K, float hz, float B, float note, float tau1, float fd, float rg, Rng& rng, float ratio, float level, float stiffMul, int most) const {
+    void course(Modes& md, const GuitarKind::Kind& K, float hz, float B, float note, float tau1, float fd, float rg, Rng& rng, float ratio, float level, float stiffMul, int most, bool swing = true) const { // swing: the slow swell beside each partial (a second mode); the second string of a pair goes without, its partner gives the beat (1.13 cycle 34)
         for (int i = 0; i < std::min(parts, most); ++i) { if (std::fabs(a[i]) < top) continue; const float f = hz * r[i] * ratio, hiP = 1 + (f / fd) * (f / fd);
             const float own = std::exp2(.25f * rng.bi()) * (i == 0 && !K.electric ? std::clamp(.7f + .06f * (note - 52), .7f, 1.f) : 1.f); // each partial fades its own way; an acoustic's low fundamental goes into the body
             const float rr = i == 0 || stiffMul == 1 ? r[i] * ratio : (i + 1) * std::sqrt((1 + B * stiffMul * (i + 1) * (i + 1)) / (1 + B * stiffMul)) * ratio;
-            const float aft = i < 20 ? std::min(.7f * K.aft * std::exp2(.8f * rng.bi()), .35f) : 0, beat = (rng.bi() > 0 ? 1 : -1) * (.06f + .14f * std::fabs(rng.bi())) / hz; // the slow swing: a few tenths of a hertz beside the partial, a swell rather than a chorus
+            const float aft = i < 20 && swing ? std::min(.7f * K.aft * std::exp2(.8f * rng.bi()), .35f) : 0, beat = (rng.bi() > 0 ? 1 : -1) * (.06f + .14f * std::fabs(rng.bi())) / hz; // the slow swing: a few tenths of a hertz beside the partial, a swell rather than a chorus
             md.add(rr, g * a[i] * level * (1 - aft), 6.9f * hiP / (tau1 * own), rg, 0, i < 2 ? 0 : .5f + .5f * rng.bi());
             if (aft > 0) md.add(rr + beat, g * a[i] * level * aft, 6.9f * hiP / (tau1 * own * K.aftTau), rg, 0, .5f + .5f * rng.bi()); }
     }

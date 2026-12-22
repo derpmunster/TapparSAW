@@ -351,5 +351,6 @@ if __name__ == '__main__':
     rows = build(); write(rows)
     print(sum(1 for r in rows if r.get('play')), 'performances')
     import perf_112; print('lead landings on chord tones:', ' '.join('%s %d%%' % (k, 100 * v[0] / max(1, v[1])) for k, v in sorted(perf_112.LANDS.items())))
+    print('lead bends on chord tones:', ' '.join('%s %d%% of %d' % (k, 100 * v[0] / max(1, v[1]), v[1]) for k, v in sorted(perf_112.BENDON.items())))
     from collections import Counter
     print(len(rows), 'phrases', dict(Counter(C.GENRES[r['genre']] for r in rows)), 'notes', sum(len(r['notes']) for r in rows))

@@ -337,6 +337,7 @@ RHYTHMS = {  # a bar of a phrase: (start, length) in ticks; the last note of a p
     'slow': [[(0, 24), (24, 24)], [(0, 36), (36, 12)], [(0, 48)], [(0, 12), (12, 36)]],  # 1.13 cycle 22: an ambient line is long notes running into each other
 }
 LANDS = {}  # per style: landings on a chord tone, landings in all (1.13 cycle 19, printed by chops_112)
+BENDON = {}  # per style: bends landing on a chord tone, bends in all (1.13 cycle 28, printed by chops_112)
 def melody(P, sub, segs, bars, scale, ext, rnd):
     """A solo is sung (round 4): phrases of one to four bars, each with a start, a peak and a landing held into a rest; a motif
     stated, answered with the same rhythm and another landing, varied once, resolved; one climax; flair as a decision (vibrato
@@ -348,7 +349,7 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
     shape_ = 'riff' if sub in ('Heavy metal', 'Hard rock', 'Punk') else 'line' if sub == 'Jazz' or sub == 'House' else 'slow' if sub == 'Ambient' else 'lick'
     bends = sub in ('Blues', 'Hard rock', 'Country', 'Soul', 'Pop'); chromatic = sub in ('Country', 'Jazz')
     VIBS = {'Blues': 3, 'Hard rock': 3, 'Country': 2, 'Jazz': 1, 'Pop': 2, 'House': 2, 'Ambient': 1, 'Soul': 2, 'Heavy metal': 1, 'Punk': 1}[sub]  # per eight bars
-    BENDS = {'Blues': 3, 'Hard rock': 3, 'Country': 3, 'Soul': 2, 'Pop': 1}.get(sub, 0); SLIDES = 0 if sub in ('Heavy metal', 'Punk', 'Pop', 'House') else 1
+    BENDS = {'Blues': 7, 'Hard rock': 3, 'Country': 3, 'Soul': 2, 'Pop': 1}.get(sub, 0); SLIDES = 0 if sub in ('Heavy metal', 'Punk', 'Pop', 'House') else 1
     vibLeft = max(1, round(VIBS * bars / 8)); bendLeft = round(BENDS * bars / 8); slideLeft = 1 if SLIDES and (bars >= 4 or rnd.random() < bars / 4) else 0; harmLeft = 1 if shape_ == 'slow' and bars >= 4 else 0
     hamLeft = max(1, round(3 * bars / 8)) if shape_ == 'riff' else 99  # 1.13 cycle 24: a riff is picked; its hammer-ons are a flourish, two to four in eight bars
     dblLeft = max(1, round(3 * bars / 8)) if sub == 'Country' else 0  # 1.13 cycle 26: the country player's double stops, a third or a sixth on the next string up, on landings and strong beats
@@ -405,10 +406,12 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
                 d = abs(f - p[2][2])
                 if d <= 3 and p[0] + p[1] >= at - 1 and hamLeft > 0 and rnd.random() < (.35 if shape_ == 'riff' else .55): kind = HAMMER; vel *= .9; hamLeft -= 1
                 elif slideLeft > 0 and d <= 2 and ln >= 12 and rnd.random() < .7: kind = SLIDE; slideLeft -= 1  # into a held note, from a fret or two away
-            if kind == PICK and bends and bendLeft > 0 and bendsHere < 2 and ln >= 6 and f >= 2 and rnd.random() < (.75 if pi == climax else .5):
+            chE = Chord(chord_at(segs, at), scale, ext) if sub == 'Blues' else None  # 1.13 cycle 28: a blues bend lands on a chord tone, about one a phrase
+            if kind == PICK and bends and bendLeft > 0 and bendsHere < 2 and ln >= 6 and f >= 2 and (chE is None or pitch % 12 in chE.pcs) and rnd.random() < ((.9 if pi == climax else .7) if sub == 'Blues' else (.75 if pi == climax else .5)):
                 for up in (2, 1):  # a bend from a note under, landing here: the full bend saved for the climax and a held note
                     if up == 2 and ln < 9: continue  # the whole-tone bend only on a held note
                     if (OPEN[s] + f - up) % 12 in pool: kind = BEND; bend = 2 if up == 2 else 1; fret = f - up; fast = ln < 18 or rnd.random() < .3; bendLeft -= 1; bendsHere += 1; break
+            if kind == BEND and bend > 0: chE = chE or Chord(chord_at(segs, at), scale, ext); BENDON.setdefault(sub, [0, 0]); BENDON[sub][0] += pitch % 12 in chE.pcs; BENDON[sub][1] += 1  # 1.13 cycle 28: how many bends land on a chord tone (chops_112 prints it)
             if kind == PICK and sub == 'Blues' and ln <= 6 and rnd.random() < .1: kind = BEND; bend = 0; fast = True  # a quarter bend, the blues' curl
             if ln >= 12 and kind != BEND and kind != HARMONIC and shape_ != 'riff':  # vibrato: the landing of a phrase, else one held note in three, never on a short one
                 heldSeen += 1

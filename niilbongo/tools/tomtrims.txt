@@ -71,15 +71,15 @@ Jungle|Low Tom 4|-2.6
 Jungle|Low Tom 5|-2.7
 Jungle|Mid Tom|1.1
 Jungle|Mid Tom 2|0.3
-Lo-fi Chill|Hi Tom|-1.8
-Lo-fi Chill|Hi Tom 2|-1.5
-Lo-fi Chill|Low Tom|-0.3
-Lo-fi Chill|Low Tom 2|-0.3
-Lo-fi Chill|Low Tom 3|-0.3
-Lo-fi Chill|Low Tom 4|-0.3
-Lo-fi Chill|Low Tom 5|-0.3
-Lo-fi Chill|Mid Tom|-1.4
-Lo-fi Chill|Mid Tom 2|-0.3
+Lo-fi Chill|Hi Tom|-1.3
+Lo-fi Chill|Hi Tom 2|-1.3
+Lo-fi Chill|Low Tom|-1.3
+Lo-fi Chill|Low Tom 2|-1.3
+Lo-fi Chill|Low Tom 3|-1.3
+Lo-fi Chill|Low Tom 4|-1.2
+Lo-fi Chill|Low Tom 5|-1.1
+Lo-fi Chill|Mid Tom|-1.3
+Lo-fi Chill|Mid Tom 2|-1.2
 Metal|Hi Tom|2.8
 Metal|Hi Tom 2|1.8
 Metal|Low Tom|-1.5

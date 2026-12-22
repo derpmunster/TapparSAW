@@ -290,7 +290,11 @@ def nine(kit):
         # 1.0.13 (long run, Stage 2): they sat 20-70 cents flat of G sharp, the snare's note; 46 cents up
         return withFx(addLayer(acousticToms(50.32, "power", ring=.9, bendLo=8.5, bendHi=6, pitchTime=(.07, .05), chr=.75, spread=.5, snap=.75, tone=.7, noise=0, drive=.12, level=.91), headLayer(ring=1.1, upper=1.45)), punch=.25, reverb=.2)
     if kit == "Lo-fi Chill": # felt-damped and muffled: short, warm, saturated, the top gone
-        return withFx(acousticToms(58.27, "m7", ring=.55, bendLo=3, bendHi=2, chr=.3, spread=.25, snap=.1, tone=.1, drive=.2), filter=1, cutoff=900, reso=.1)
+        # 1.0.13 (long run, Stage 2): measured, a muffled sine (-43 to -62 dB at 0.7-2 kHz, a thud). A felt-damped tom still has a head: its
+        # other modes and a soft stick (headLayer, darker and gentler than Hip-Hop's), the top rolled off at 1.8 kHz (was 0.9);
+        # G sharp minor seventh with the kick (B, its tail G#) and the snare (F#3); they sat a semitone and a quarter above
+        return withFx(addLayer(acousticToms(51.16, "m7", ring=.55, bendLo=3, bendHi=2, chr=.3, spread=.25, snap=.1, tone=.1, drive=.2, level=.91, velLevel=.5),
+                               headLayer(ring=.6, chr=.7, upper=.6, slap=.35, slapDecay=.04, slapTone=.42, velLevel=.5)), filter=1, cutoff=1800, reso=.1)
     if kit == "Pop Rock": # big modern rock toms: a hard stick, a long ring, deep floors with a long bend
         # 1.0.12 third pass (Eetu on the 1.0.12 reel, Rock Anthem's fill: "the bongos sound off still"): measured against recorded toms they were
         # a sine and a click, with nothing between 1 and 2 kHz (-50 dB against -20); the head's other modes and the stick's slap (headLayer, as the
@@ -448,8 +452,9 @@ drumKit("Breakbeat", dict(comp=.45, compPunch=.5, glue=.4, tape=.35, revSize=.35
 
 # 11 Lo-fi / Chillout: soft, dark, dusty
 drumKit("Lo-fi Chill", dict(comp=.25, compPunch=.3, glue=.45, tape=.6, revSize=.55, revDecay=1.6, revTone=.3, dlyTime=4, dlyFeed=.3, dlyTone=.2),
-        kickLofi(52, .34, tone=.2), snareAcoustic(180, .2, .22, tone=.4, snap=.25), clap(.45, .3), [S("membrane", tune=200, decay=.12, chr=.3, snap=.2, tone=.3, noise=.5, noiseMode=LOW, noiseDecay=.15)],
-        nine("Lo-fi Chill"), hatAcoustic(.05, tone=.6), hatAcoustic(.03, tone=.55), hatAcoustic(.3, tone=.6), cymbal(1.8, 300, tone=.55), ride(2, tone=.7, tune=1700), stick(tone=.5),
+        kickLofi(52, .34, tone=.2), snareAcoustic(185, .2, .22, tone=.4, snap=.25), clap(.45, .3), [S("membrane", tune=200, decay=.12, chr=.3, snap=.2, tone=.3, noise=.5, noiseMode=LOW, noiseDecay=.15)],
+        # 1.0.13 (long run, Stage 2): the hats measured as House's; a dusty hat is a softer stick on a smaller, higher pair, a touch shorter
+        nine("Lo-fi Chill"), hatAcoustic(.045, tone=.6, snap=.12, tune=4000), hatAcoustic(.028, tone=.55, snap=.1, tune=4000), hatAcoustic(.28, tone=.6, tune=4000), cymbal(1.8, 300, tone=.55), ride(2, tone=.7, tune=1700), stick(tone=.5),
         [P("Kick Soft", "kick", kickLofi(50, .4, snap=.1)), P("Snare Brush", "snare", [S("membrane", tune=190, decay=.15, chr=.3, snap=.05, noise=.9, noiseMode=BAND, tone=.55, noiseDecay=.3, attack=.015, noiseRes=.05)]),
          P("Rim Soft", "perc", rim(1300, tone=.5, snap=.5)), P("Shaker", "hat", shakerAir(.09, tone=.87), eqMid=-4, eqMidHz=3500), P("Vinyl Crackle", "fx", [S(body=0, snap=.4, noise=.4, noiseMode=HIGH, tone=.7, noiseDecay=.01, vary=1)]),
          P("Kalimba", "perc", [S("bar", tune=587, decay=1.1, chr=.8, spread=.2, pitch=1.2, pitchTime=.05, snap=.4, tone=.55, vary=.55, velTone=.6), S("fm", tune=1174, decay=.45, chr=.3, spread=.62, pitch=0, snap=0, attack=.002, level=.3, vary=.5)], reverb=.35, delay=.25), P("Wood Knock", "perc", woodblock(700, tone=.4)), P("Conga Soft", "perc", conga(240, snap=.2)),
@@ -458,12 +463,13 @@ drumKit("Lo-fi Chill", dict(comp=.25, compPunch=.3, glue=.45, tape=.6, revSize=.
 
 # 12 Pop / Rock: a real-sounding kit
 drumKit("Pop Rock", dict(comp=.35, compPunch=.55, glue=.35, tape=.2, revSize=.5, revDecay=1.3, revTone=.55),
-        kickAcoustic(56, .34), snareAcoustic(190, .24, .26), clap(.55, .3), snareAcoustic(215, .2, .22, chr=.5),
+        # 1.0.13 (long run, Stage 2): the snare to G3 with the kick's tail (G); it sat a quarter tone under
+        kickAcoustic(56, .34), snareAcoustic(196, .24, .26), clap(.55, .3), snareAcoustic(215, .2, .22, chr=.5),
         nine("Pop Rock"), hatAcoustic(.07), hatAcoustic(.035), hatAcoustic(.45), cymbal(2.2, 330), ride(2.2, tune=1700), stick(),
         [P("Kick Tight", "kick", kickAcoustic(60, .22, snap=.75)), P("Snare Rimshot", "snare", snareAcoustic(205, .25, .24, snap=.95)), P("Snare Ghost", "snare", snareAcoustic(195, .15, .15, snap=.2), level=-10),
          P("Crash 2", "cym", cymbal(2.6, 300)), P("China", "cym", cymbal(1.4, 280, chr=.9, tone=.7)), P("Splash", "cym", cymbal(.8, 500)), P("Ride Bell", "cym", rideBell()),
          P("Hat Half Open", "ohat", hatAcoustic(.18), choke=HATS), P("Tambourine", "hat", tamb(.25)), P("Shaker", "hat", shakerAir(.08), eqMid=-4, eqMidHz=3500), P("Cowbell", "perc", cowbellReal(780)),
-         P("Floor Tom", "tom", tom(73.4, .85)), P("Hand Clap", "clap", clap(.5, .35)), P("Kick Room", "kick", kickAcoustic(56, .45), reverb=.3), P("Snare Room", "snare", snareAcoustic(190, .3, .3), reverb=.5), P("Stick Click", "perc", stick(tune=1500))])
+         P("Floor Tom", "tom", tom(73.4, .85)), P("Hand Clap", "clap", clap(.5, .35)), P("Kick Room", "kick", kickAcoustic(56, .45), reverb=.3), P("Snare Room", "snare", snareAcoustic(196, .3, .3), reverb=.5), P("Stick Click", "perc", stick(tune=1500))])
 
 # ---------------------------------------------------------------- percussion kits
 def percKit(name, master, pads): kit(name, 1, master, pads[:16], pads[16:])
@@ -742,6 +748,13 @@ PAN = {"House": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Open Hat
                   "Tambourine": .3, "Bongo Hi": -.4, "Bongo Lo": -.3, "Timbale": .4, "Cowbell": -.35},
        "Breakbeat": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Hat Half Open": -.2, "Ride": .25, "Ride Bell": .25, "Crash": -.15, "Crash Splash": .25,
                      "Tambourine": .3, "Shaker": .35, "Cowbell": -.35, "Conga": .35, "Bongo": .4, "Woodblock": -.4},
+       "Lo-fi Chill": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Ride": .25, "Ride Dark": .25, "Crash": -.15, "Shaker": .35, "Tambourine": .3,
+                       "Kalimba": -.3, "Wood Knock": -.35, "Conga Soft": .35, "Bell Soft": .3},
+       # Stage 2 (batch 4): Pop Rock and Jazz as a drummer's kit from the seat, as GM Acoustic
+       "Pop Rock": {"Closed Hat": -.25, "Pedal Hat": -.25, "Open Hat": -.25, "Hat Half Open": -.25, "Crash": -.3, "Ride": .3, "Ride Bell": .3, "Crash 2": .35,
+                    "Splash": -.4, "China": .45, "Tambourine": .4, "Shaker": .4, "Cowbell": -.35, "Floor Tom": .4},
+       "Jazz": {"Closed Hat": -.25, "Foot Hat": -.25, "Open Hat": -.25, "Hat Half Open": -.25, "Brush Hat": -.25, "Crash": -.3, "Crash Dark": .35, "Splash": -.4,
+                "Ride": .3, "Ride Sizzle": .35, "Ride Bell": .3, "Brush Ride": .3, "Ride Swish": .3, "Brush Crash": -.3, "Shaker": .4, "Cowbell": -.35},
        "Synthwave": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Ride": .2, "Ride Bell": .2, "Crash": -.15, "Crash Shimmer": .2, "Tambourine": .3,
                      "Shaker": .35, "Cowbell": -.3, "Clave": -.35, "Big Tom Lo": .3, "Big Tom Hi": -.15, "Syn Tom": -.25}}
 # 1.0.10 (Eetu: the brushes way too loud): brushes are played far softer than sticks. A tap sits some 9 dB under the kit's

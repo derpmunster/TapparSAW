@@ -18,5 +18,5 @@ followed by a space and the path of the copied folder or file.
 MIDI grooves
   All {N} grooves as MIDI files, with their feel, sorted by kit, notes from C5 in FL Studio (MIDI 60) as NiilBongo's pads. The same grooves play inside NiilBongo.
 
-The guide is "NiilBongo Users Guide.pdf", and online at https://claude.ai/artifact/QUoyrFLQDM8yE4xniiVEw3
+The guide is "NiilBongo Users Guide.pdf" in this folder.
 Needs macOS 10.15 or later, on Intel or Apple Silicon. There is no standalone app for the Mac. NiilBongo is free.

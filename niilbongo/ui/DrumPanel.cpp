@@ -681,7 +681,7 @@ private:
         const Skin& s = skin(); Inks k = inksOf(fam);
         if (lit > .3f) std::swap(k.fill, k.letters); // a hit prints it in reverse for a moment: at once, and never half way
         Color cut = s.cut; if (muted) { k.fill = mixColour(k.fill, s.ground, .6f); k.letters = mixColour(k.letters, s.ground, .6f); cut = mixColour(cut, s.ground, .6f); }
-        std::vector<Pt> o; outline(o, fam, cx, cy, r); std::vector<PointF> v; v.reserve(o.size()); for (const Pt& q : o) v.push_back(PointF(q.x, q.y));
+        std::vector<Pt> o; stickers::outline(o, fam, cx, cy, r); std::vector<PointF> v; v.reserve(o.size()); for (const Pt& q : o) v.push_back(PointF(q.x, q.y)); // stickers:: in full: macOS has an "outline" of its own (MacTypes.h)
         if (s.lift.GetA()) { std::vector<PointF> u = v; for (auto& q : u) { q.X += 2; q.Y += 3; } Pen pl(s.lift, 8); pl.SetLineJoin(LineJoinRound); SolidBrush bl(s.lift); g.DrawPolygon(&pl, u.data(), (int)u.size()); g.FillPolygon(&bl, u.data(), (int)u.size()); } // one hard offset where the ground is light
         { Pen edge(cut, hot ? 10.f : 8.f); edge.SetLineJoin(LineJoinRound); g.DrawPolygon(&edge, v.data(), (int)v.size()); SolidBrush ink(k.fill); g.FillPolygon(&ink, v.data(), (int)v.size()); }
         const Lettering L = lettering(upper(toWide(p.name)), fam, r); const float lh = lineHeight(L), top = rise(fam) * r - lh * L.lines / 2;
@@ -692,7 +692,7 @@ private:
         const Box b = padBox(i); if (!inDamage(b)) return; const Skin& s = skin();
         const int index = bank * kPadsPerBank + i; const Pad& p = d.kit.pad[index]; const bool hot = hover == 1000 + i, chosen = index == sel, drop = index == dropPad && dropPad != grabPad;
         const float cx = b.x + b.w / 2, cy = b.y + 45, r = 38;
-        if (p.empty()) { std::vector<Pt> o; outline(o, FOwn, cx, cy, r); std::vector<PointF> v; for (const Pt& q : o) v.push_back(PointF(q.x, q.y)); v.push_back(v[0]); Pen pn(hot ? s.quiet : s.rule, 1.5f); g.DrawLines(&pn, v.data(), (int)v.size()); text(g, L"+", {b.x, cy - 14, b.w, 28}, type::Lead, hot ? s.words : s.quiet); }
+        if (p.empty()) { std::vector<Pt> o; stickers::outline(o, FOwn, cx, cy, r); std::vector<PointF> v; for (const Pt& q : o) v.push_back(PointF(q.x, q.y)); v.push_back(v[0]); Pen pn(hot ? s.quiet : s.rule, 1.5f); g.DrawLines(&pn, v.data(), (int)v.size()); text(g, L"+", {b.x, cy - 14, b.w, 28}, type::Lead, hot ? s.words : s.quiet); }
         else sticker(g, p, familyOf(p), cx, cy, r, lit[index], hot, p.fx.mute > .5f);
         const Box foot{b.x, b.y + 92, b.w, 16}; if (chosen) fill(g, foot, s.accent);
         const std::wstring key = host.padKey(i); const float keyW = key.empty() ? 0 : 18;

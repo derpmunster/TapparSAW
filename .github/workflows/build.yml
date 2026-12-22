@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
 concurrency:
-  group: build-${{ github.ref }}-${{ github.event_name }}
+  group: build-${{ github.ref }}-${{ github.event_name }}-${{ inputs.release && 'release' || 'check' }}
   cancel-in-progress: true
 jobs:
   windows:
@@ -70,16 +70,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-window-pictures, path: build/shot_*.png, if-no-files-found: ignore }
-  mac-open: # the finished files open and play on other Macs than the one that built them: the newest macOS, and an Intel Mac
+  mac-open: # the finished files open and play on another Mac than the one that built them, before they are zipped: an Intel Mac
     needs: mac
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15-intel] } }
-    runs-on: ${{ matrix.os }}
-    steps:
+    runs-on: macos-15-intel
+    steps: &open
       - uses: actions/download-artifact@v4
         with: { pattern: 'mac-o*', path: dl }
       - run: |
           sw_vers; uname -m; unzip -q dl/mac-out/mac-out.zip -d out; unzip -q dl/mac-open-test/mac-open-test.zip
           ./MacOpenTest "out/FL Studio/TapparSAW/TapparSAW_x64.dylib" out/VST3/TapparSAW.vst3
+  mac-newest: # and on the newest macOS. The zips do not wait for it: GitHub had no free macOS 26 machine for half an hour on 2026-12-22
+    needs: mac
+    runs-on: macos-26
+    steps: *open
   reel:
     runs-on: ubuntu-latest
     steps:

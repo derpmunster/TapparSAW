@@ -6,6 +6,7 @@ name: build
 # Run by hand with "release" ticked, it puts zips, reel and timings on a draft release of that version: only the owner sees it until he publishes it.
 on:
   push:
+    paths-ignore: ['installer/lab/**', '.github/workflows/lab.yml']
   workflow_dispatch:
     inputs:
       release:

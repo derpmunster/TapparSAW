@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "The oldest macOS the plugins run on") # before project(), which otherwise takes the building Mac's own version
+set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "The oldest macOS the plugins run on, FL Studio's own") # before project(), which fills it in otherwise: the building Mac's version. Xcode 16 is the last that Apple supports for 10.15
 project(TapparSAW VERSION 1.13.0 LANGUAGES CXX)
 if(APPLE)
   enable_language(OBJCXX)
@@ -97,6 +97,11 @@ if(APPLE)
   add_executable(PanelTest tests/MacPanelTest.mm)
   add_ui(PanelTest)
   add_test(NAME window COMMAND PanelTest ${CMAKE_BINARY_DIR}/shot_)
+  add_executable(MacOpenTest tests/MacOpenTest.cpp ${S}/pluginterfaces/base/coreiids.cpp ${S}/pluginterfaces/base/funknown.cpp ${S}/public.sdk/source/vst/vstinitiids.cpp)
+  target_include_directories(MacOpenTest PRIVATE ${S})
+  target_compile_definitions(MacOpenTest PRIVATE $<IF:$<CONFIG:Debug>,DEVELOPMENT=1,RELEASE=1>)
+  target_link_libraries(MacOpenTest PRIVATE "-framework CoreFoundation")
+  add_test(NAME opens COMMAND MacOpenTest $<TARGET_FILE:fl> $<TARGET_BUNDLE_DIR:vst3>)
 else()
   add_executable(FakeHost tests/FakeHost.cpp)
   target_include_directories(FakeHost PRIVATE third_party/flsdk)

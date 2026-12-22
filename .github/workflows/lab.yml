@@ -1,14 +1,19 @@
+# Trials on GitHub's machines while the installers are being made. Temporary: runs only when something in installer/lab changes.
 name: lab
-# Trials on GitHub's Macs while the installers are being made. Not part of the build, and gone when they are done.
 on:
   push:
     paths: ['installer/lab/**', '.github/workflows/lab.yml']
-concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+permissions:
+  contents: read
 jobs:
   mac:
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel] } }
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26-intel]
+        part: [installer, terminal, fresh]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
-      - run: bash installer/lab/appmanagement.sh
+      - run: bash installer/lab/appmanagement.sh ${{ matrix.part }}

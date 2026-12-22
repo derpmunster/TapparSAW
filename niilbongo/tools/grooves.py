@@ -8,7 +8,7 @@ as the pads have them when a kit is fresh).
 Patterns are 16 steps a bar: X accent, x normal, o soft, . ghost, - rest, and (1.0.11) the digits 1 to 9 for velocities .1 to .9. A shorter line repeats to fill the groove.
 A groove's number is its kit times 16 plus its place: it is what a project saves, so never renumber, only add.
 """
-import math, os, random, struct, sys
+import collections, math, os, random, struct, sys
 
 V = {"X": 1.0, "x": .8, "o": .6, ".": .35, **{str(d): d / 10 for d in range(1, 10)}} # 1.0.11: the digits 1 to 9 are velocities .1 to .9
 KICK, STICK, SNARE, CLAP, SNARE2, LTOM2, CHAT, LTOM, PHAT, MTOM2, OHAT, MTOM, HTOM2, CRASH, HTOM, RIDE = range(16)
@@ -1248,6 +1248,7 @@ def player(g):
     if kit not in PLAYER: return g
     label = FAMILY.get(num, (num, ""))[1]
     if label == "Accents" or num in SPECIAL_FILL or steps % 16: return g
+    if kit == 21 and any(200 <= p < 300 for p in parts): return g # the brush grooves stay as made by hand
     P = PLAYER[kit]; vary = 0 if label == "Tight" else 1; bars = steps // 16; arc = P["arc"].get(bars, (1.0,) * bars)
     out = {}
     for p, row in parts.items():
@@ -1259,7 +1260,7 @@ def player(g):
         if P["jit"] == 0 and fam == "cymbal" and len({V[row[i]] for i in at if V[row[i]] > .35}) > 1: out[p] = row; continue # a machine's hats already stepped in with accents
         if kind in ("shaker", "tamb"): what = "pulse" if len(at) > 4 * bars else "accent" # a tambourine on 2 and 4 is an accent: it keeps its level
         elif kind == "perc": what = "hand"
-        elif fam == "cymbal" and "Crash" not in nm and len(at) >= 2 * bars: what = "ohat" if "Open" in nm else "hat"
+        elif fam == "cymbal" and "Crash" not in nm and len(at) >= 2 * bars: what = "ohat" if "Open" in nm and not P.get("openkeeps") else "hat"
         elif back and P["back"]: what = "back"
         elif P.get("kick") and fam == "kick" and p < 100 and len(at) >= 2 * bars: what = "kick"
         else: out[p] = row; continue # kick, toms, crash, pedal hat, risers (and a machine's snare and clap): as written
@@ -1275,6 +1276,8 @@ def player(g):
             elif what == "hand": f = HAND[pos] if s == int(s) else HAND[1] # hand drums phrase for themselves: no accent cycle
             elif what == "pulse": f = PULSE[pos] * P["beat"][beat] if s == int(s) else PULSE[1]
             elif what == "kick": f = P["kick"][0 if int(s) % 16 == 0 else 1 if pos == 0 else 2 if pos == 2 else 3] if s == int(s) else P["kick"][3]
+            elif P.get("swingride") and swing < 0 and "Ride" in nm and s == int(s): # absolute: the written 2-and-4 accent and loud skip note give way
+                top = max(V[row[j]] for j in at) / max(P["swingride"]); f = top * P["swingride"][2 if pos else 1 if beat % 2 else 0] / v
             elif "hat16" in P: f = P["hat16"][int(s) % 16] if s == int(s) else P["hat16"][1]
             elif P.get("shape") and shaped: f = P["beat"][beat] # written with accents already: they stay, the bar's accent cycle on top
             else: f = P["hat"][pos] * P["beat"][beat] if s == int(s) else P["hat"][1]
@@ -1295,10 +1298,48 @@ PLAYER.update({
     9: dict(DRUMMER, hat=(1.0, .66, .8, .68), jit=.06),     # Breakbeat
     5: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07),    # Hip-Hop
     10: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07)})  # Lo-fi Chill
+# The live kits: GM Acoustic a rock drummer (GMD rock: "e" .61, "and" .79, "a" .75); Metal machine-tight, double bass even (the
+# kick as written), the cymbal hand accenting the beat, half-open hats keeping time like closed ones; Jazz: on a swung ride the
+# quarter notes nearly even, 2 and 4 a touch over 1 and 3, the skip note softer than the beat (it was louder), the feathered
+# kick and the hat foot as written, brush grooves (hand-made in 1.0.11) untouched.
+PLAYER.update({
+    20: dict(DRUMMER, hat=(1.0, .72, .82, .72), jit=.06),
+    22: dict(DRUMMER, hat=(1.0, .72, .8, .72), beat=(1.0, .95, .98, .94), kick=None, back=(.96, 1.0), arc={2: (1.0, .96), 4: (1.0, .96, .98, 1.0)}, jit=.03, openkeeps=True),
+    21: dict(DRUMMER, hat=(1.0, .8, .88, .8), kick=None, back=None, jit=.06, swingride=(.82, .92, .66))})
+LEAN[20] = 3 # GM Acoustic: between rock (2.5) and soul (2.9); it was 5.4 from the engine's lean
+# B2, never a third hand (acoustic kits): where three hands would play at once, the drummer leaves out what matters least: a
+# ghost stroke first, then the hat or ride (the hand goes to the crash, the tom or the snare), then a tom. A roll takes both.
+LIMBS_KITS = (20, 21, 22)
+def limb_of(kit, pad):
+    name, role, beads = (KITPADS[kit][2][pad][:3] if pad < len(KITPADS[kit][2]) else ("", "", False))
+    if "Pedal Hat" in name or "Foot Hat" in name: return "foot"
+    if role == "hat" and beads: return "perc"
+    if any(w in name for w in ("Rim", "Side Stick", "Cross Stick", "Stick Click")): return "rim"
+    return role if role in ("kick", "snare", "clap", "hat", "ohat", "ride", "cym", "tom") else "perc"
+def two_hands(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    if kit not in LIMBS_KITS or any(200 <= p < 300 for p in parts): return g
+    at = collections.defaultdict(list)
+    for p, row in parts.items():
+        l = limb_of(kit, p % 100)
+        if l not in ("snare", "rim", "hat", "ohat", "ride", "cym", "tom"): continue
+        for i, c in enumerate(row):
+            if c not in V: continue
+            v = V[c]; pos = i / 1.5 if p >= 300 else i
+            keep = 1 if l in ("snare", "rim") and v <= .47 else 5 if l == "cym" else 4 if l in ("snare", "rim") and p < 100 and i % 8 == 4 else 3 if l in ("snare", "rim", "tom") else 2
+            at[round(pos * 6)].append((keep + v / 10, p, i, 2 if 100 <= p < 200 else 1))
+    out = {p: list(r) for p, r in parts.items()}; gone = 0
+    for k, hs in at.items():
+        hs.sort(); n = sum(h[3] for h in hs)
+        while n > 2 and len(hs) > 1:
+            keep, p, i, w = hs.pop(0); out[p][i] = "-"; n -= w; gone += 1
+    if not gone: return g
+    if num in CHANGES: CHANGES[num].append("two hands: %d stroke%s a third hand would have played left out" % (gone, "s" if gone > 1 else ""))
+    return (num, kit, name, bpm, swing, steps, {p: "".join(r) for p, r in out.items()})
 # B2, ghost notes where the genre has them: a soft snare stroke where the hands are free, around the backbeat, so the main groove
 # carries the share real drummers play (hip-hop 27 % of snare notes; funk about half, the chopped-break kits a third here).
 # Bar 1 states the groove; the ghosts come in the bars after it and move from bar to bar. Only where a groove has fewer.
-GHOST = {5: (.2, (7, 15, 9, 13)), 10: (.2, (7, 15, 13, 9)), 3: (.3, (7, 15, 9, 3)), 9: (.35, (7, 11, 15, 3, 9)), 4: (.35, (7, 11, 15, 3, 9))}
+GHOST = {5: (.2, (7, 15, 9, 13)), 10: (.2, (7, 15, 13, 9)), 3: (.3, (7, 15, 9, 3)), 9: (.35, (7, 11, 15, 3, 9)), 4: (.35, (7, 11, 15, 3, 9)), 20: (.15, (7, 15, 11, 3))}
 HANDS_ROLES = ("snare", "clap", "hat", "ohat", "ride", "cym", "tom")
 def ghosts(g):
     num, kit, name, bpm, swing, steps, parts = g
@@ -1334,8 +1375,10 @@ def ghosts(g):
     return (num, kit, name, bpm, swing, steps, out)
 PLAYED = {0: "played by a producer's hand: hat accents on the \"and\", an accent cycle across the bar, bars that breathe, percussion softer between its accents",
           6: "programmed accents: hats on the beat, sixteenths soft, rolls that rise; percussion softer between its accents",
-          **{k: "played by a drummer's hands: hats lead on the beat, the backbeat and kick vary a little, bars that breathe; percussion softer between its accents" for k in (3, 4, 9, 5, 10)}}
-GROOVES[:] = [player(ghosts(g)) for g in GROOVES]
+          **{k: "played by a drummer's hands: hats lead on the beat, the backbeat and kick vary a little, bars that breathe; percussion softer between its accents" for k in (3, 4, 9, 5, 10, 20)},
+          22: "played by a metal drummer: the cymbal hand accents the beat, the double bass stays even, bars that breathe a little",
+          21: "played by a jazz drummer: ride quarter notes nearly even, 2 and 4 a touch over, the skip note softer than the beat"}
+GROOVES[:] = [player(ghosts(two_hands(g))) for g in GROOVES]
 
 # ---------------------------------------------------------------- writing
 def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit, lean in ms)

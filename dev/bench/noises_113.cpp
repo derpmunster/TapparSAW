@@ -1,5 +1,6 @@
 // Player noises (1.13 cycle 13, track A5): the hard fret buzz and the pick scrape, measured on the bare model through the synth.
 //   g++ -std=c++17 -O2 -w -I. dev/bench/noises_113.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/noises && /tmp/noises [model] [human]
+//   /tmp/noises wav <model> <human> out.wav   four hard E2 hits then four fast E chords to a file (a checkpoint item)
 // buzz: the hand alone (Humanizer) struck 100 times a velocity on the low strings at Human `human` (default .35): how many slap a fret, and the rattle's RMS over 25 to 120 ms
 //   under the bare string's peak at the same velocity (Human 0). The scrape the same way, in a 5 ms down stroke, the click muted.
 // chords: six-string chords (E major, open) strummed down by the note-on strum at Strum .05 (a 7 ms sweep), .25 (18 ms) and .6 (52 ms, the control: no scrape),
@@ -36,7 +37,20 @@ static double band(const Buf& x, size_t a, size_t b, double lo, double hi) {
 static size_t onset(const Buf& x, size_t from, double thr) { for (size_t i = from; i < x.size(); ++i) if (std::fabs(x[i]) > thr) return i; return from; }
 static double peak(const Buf& x, size_t a, size_t b) { double p = 0; b = std::min(b, x.size()); for (size_t i = a; i < b; ++i) p = std::max(p, (double)std::fabs(x[i])); return p; }
 static int modelOf(const char* a) { for (int m = 1; m < kNumInstruments; ++m) if (!strcasecmp(a, kInstruments[m])) return m; return atoi(a); }
+static void wav(const std::string& f, const std::vector<float>& L, const std::vector<float>& R) {
+    FILE* o = std::fopen(f.c_str(), "wb"); const uint32_t n = (uint32_t)L.size(), bytes = n * 4, sr = 48000, br = sr * 4; const uint16_t pcm = 1, ch = 2, al = 4, bits = 16;
+    std::fwrite("RIFF", 1, 4, o); const uint32_t sz = 36 + bytes; std::fwrite(&sz, 4, 1, o); std::fwrite("WAVEfmt ", 1, 8, o); const uint32_t fl = 16; std::fwrite(&fl, 4, 1, o);
+    std::fwrite(&pcm, 2, 1, o); std::fwrite(&ch, 2, 1, o); std::fwrite(&sr, 4, 1, o); std::fwrite(&br, 4, 1, o); std::fwrite(&al, 2, 1, o); std::fwrite(&bits, 2, 1, o); std::fwrite("data", 1, 4, o); std::fwrite(&bytes, 4, 1, o);
+    for (uint32_t i = 0; i < n; ++i) for (float x : {L[i] * .5f, R[i] * .5f}) { const int16_t q = (int16_t)std::lround(std::clamp(x, -1.f, 1.f) * 32767); std::fwrite(&q, 2, 1, o); }
+    std::fclose(o);
+}
 int main(int argc, char** argv) {
+    if (argc > 4 && !strcmp(argv[1], "wav")) { // wav <model> <human> out.wav: four hard E2 hits (some slap a fret), then four fast E chords (the pick scrapes), on the bare model
+        const int model = modelOf(argv[2]); const float human = (float)atof(argv[3]); Run r(model, human, .05f);
+        for (int k = 0; k < 4; ++k) { const int id = r.s.noteOn(note(40, 1.f)); r.go(SR * 45 / 100); if (id >= 0) r.s.noteOff(id); r.go(SR * 15 / 100); }
+        r.go(SR / 4); static const int keys[6] = {40, 47, 52, 56, 59, 64};
+        for (int k = 0; k < 4; ++k) { int id[6]; for (int j = 0; j < 6; ++j) id[j] = r.s.noteOn(note((float)keys[j], .9f)); r.go(SR * 55 / 100); for (int j = 0; j < 6; ++j) if (id[j] >= 0) r.s.noteOff(id[j]); r.go(SR * 20 / 100); }
+        r.go(SR); wav(argv[4], r.L, r.R); return 0; }
     const int model = argc > 1 ? modelOf(argv[1]) : 8; const float human = argc > 2 ? (float)atof(argv[2]) : .35f;
     std::printf("%s, Human %.2f against 0\n", kInstruments[model], human);
     std::printf("buzz (the hand alone, keys 40 and 45 on the low strings, 100 strikes a velocity): how many slap a fret, the rattle's RMS over 25 to 120 ms under the bare string's peak (dB)\n");

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "The oldest macOS the plugins run on") # before project(), which otherwise takes the building Mac's own version
+set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "The oldest macOS the plugins run on, FL Studio's own") # before project(), which fills it in otherwise: the building Mac's version. Xcode 16 is the last that Apple supports for 10.15
 project(TapparSAW VERSION 1.6.0 LANGUAGES CXX)
 if(APPLE)
   enable_language(OBJCXX)

@@ -127,6 +127,25 @@ private:
     std::vector<float> line[2]; int w = 0; float sr = 44100, now = -1, lp[2] = {}, hp[2] = {};
 };
 
+// 1.0.12 (long-run audit): a hi-hat is one cymbal. Where a groove has an open hat (a choked pad named with the word Open) and a
+// closed or pedal hat of the same choke group on the same moment, whichever came second choked the other, and in 959 places in
+// 384 grooves that was the open hat, cut as it started. The closed hit goes. It runs after the feel, so no other hit moves, and
+// it covers Flair's hits too. window: how close counts as the same moment, in the pattern's sixteenths (the feel moves a hit .15 at most).
+inline bool openHat(const Kit& kit, int pad) { return pad < kPads && kit.pad[pad].fx.choke > 0 && std::strstr(kit.pad[pad].name, "Open"); }
+inline int oneHat(Pattern& p, const Kit& kit, float window = .3f) {
+    const auto group = [&](int pad) { return pad < kPads ? (int)kit.pad[pad].fx.choke : 0; };
+    int n = 0;
+    for (int i = 0; i < p.count; ++i) {
+        const GrooveHit h = p.hit[i]; const int c = group(h.pad); bool drop = false;
+        if (c && !openHat(kit, h.pad)) { // kept hits sit below n, in order, and an open hat is always kept
+            for (int j = n - 1; j >= 0 && h.at - p.hit[j].at < window && !drop; --j) drop = group(p.hit[j].pad) == c && openHat(kit, p.hit[j].pad);
+            for (int j = i + 1; j < p.count && p.hit[j].at - h.at < window && !drop; ++j) drop = group(p.hit[j].pad) == c && openHat(kit, p.hit[j].pad);
+        }
+        if (!drop) p.hit[n++] = h;
+    }
+    const int gone = p.count - n; p.count = n; return gone;
+}
+
 class Drums {
 public:
     Kit kit;                       // change it with `edit` held, or through set() for one value
@@ -241,7 +260,8 @@ public:
     float gTouch[2] = {.5f, .5f}; // 1.0.11: the Humanize and Ghost notes the groove was read with
     void setGroove(int number) { readTouched(number); running = false; }
     uint64_t padMask() const { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; return mask; }
-    void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1]); }
+    void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1]);
+        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); }
     // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was, no hit twice
     void regroove() {
         readTouched(groove.number); if (!running || groove.count == 0) return;

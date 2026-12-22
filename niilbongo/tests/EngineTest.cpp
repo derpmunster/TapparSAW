@@ -121,6 +121,18 @@ int main() {
         bool sane = true; for (int i = 0; i < kNumFactoryGrooves; i += 7) { Flair w; w.on = 1; w.seed = i; w.part[FPause].every = 2; w.part[FHits].amount = 1; w.part[FFill].amount = 1; Kit kit = factoryKit(kFactoryGrooves[i].kit); uint64_t mask = 0; for (int q = 0; q < 64; ++q) if (!kit.pad[q].empty()) mask |= 1ull << q;
             for (int sp = 0; sp < 3; ++sp) { Pattern p; readGroove(kFactoryGrooves[i].number, p, sp, kAsWritten, kAsWritten, &w, mask); sane &= p.count > 0 && p.count <= kMaxHits && p.steps % 8 == 0; for (int h = 0; h < p.count; ++h) sane &= (mask >> p.hit[h].pad & 1) && p.hit[h].at >= 0 && p.hit[h].at < p.steps && p.hit[h].vel > 0 && (h == 0 || p.hit[h].at >= p.hit[h - 1].at); } }
         check(sane, "with every part at full, every groove still plays only pads its kit has, in order and inside its bars");
+        { // 1.0.12 (long-run audit): an open hat is never cut by a closed hat written on the same moment, and nothing else changes
+            int gone = 0, clash = 0; bool kept = true, opens = true;
+            for (int i = 0; i < kNumFactoryGrooves; ++i) { const FactoryGroove& g = kFactoryGrooves[i]; const Kit kit = factoryKit(g.kit);
+                for (int sp = 0; sp < 3; ++sp) { Pattern raw, p; readGroove(g.number, raw, sp); readGroove(g.number, p, sp); gone += oneHat(p, kit, sp == 0 ? .6f : sp == 2 ? .15f : .3f);
+                    int j = 0; for (int h = 0; h < raw.count; ++h) { const GrooveHit& r = raw.hit[h]; if (j < p.count && p.hit[j].at == r.at && p.hit[j].pad == r.pad && p.hit[j].vel == r.vel) { ++j; continue; } kept &= kit.pad[r.pad].fx.choke > 0; opens &= !openHat(kit, r.pad); }
+                    kept &= j == p.count;
+                    for (int h = 0; h < p.count; ++h) if (openHat(kit, p.hit[h].pad)) for (int k = 0; k < p.count; ++k) clash += k != h && std::fabs(p.hit[k].at - p.hit[h].at) < (sp == 0 ? .6f : sp == 2 ? .15f : .3f) && kit.pad[p.hit[k].pad].fx.choke == kit.pad[p.hit[h].pad].fx.choke && !openHat(kit, p.hit[k].pad); } }
+            auto d = std::make_unique<Drums>(); d->setSampleRate(sr); int flairClash = 0;
+            for (int n : {0, 5 * 16, 6 * 16, 9 * 16}) { { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(n / 16); d->flair.on = 1; d->flair.part[FHits] = {1, 16, 0, 1.f}; d->flair.part[FVary] = {1, 16, 0, 1.f}; d->setGroove(n); }
+                const Pattern& p = d->groove; for (int h = 0; h < p.count; ++h) if (openHat(d->kit, p.hit[h].pad)) for (int k = 0; k < p.count; ++k) flairClash += k != h && std::fabs(p.hit[k].at - p.hit[h].at) < .3f && d->kit.pad[p.hit[k].pad].fx.choke == d->kit.pad[p.hit[h].pad].fx.choke && !openHat(d->kit, p.hit[k].pad); }
+            std::printf("  one hi-hat: %d closed hits under an open hat taken out of the factory grooves (three speeds)\n", gone);
+            check(gone > 2000 && kept && opens && clash == 0 && flairClash == 0, "an open hat is never cut by a closed hat on the same moment (Flair's hits too); every other hit stays as it was"); }
         { // 1.0.12 (Eetu: the tom fills were way too fast; part 2b: "very rapid hits of multiple bongos"; part 2c: as real drummers
           // play them): Flair's fills on the drum grooves move 110 ms from tom to tom (85 for a pair on one drum, 100 into the crash),
           // eighth triplets at the finest, start at the high rack tom (a higher tom once at most, as the first note; no Hi Tom or Hi

@@ -2,10 +2,10 @@
 """Fits one guitar model's constants to its recordings (1.12): coordinate descent on the guitar_cmp score, each constant tried a
 step up and down, the step shrinking each round. Needs /tmp/models_fit built with -DTAPPARSAW_BENCH (GKIND overrides Guitar::Kind).
     python3 dev/bench/guitar_fit.py <kind index> <model name> <recordings folder> [rounds]
-Prints the best values as a GKIND string to bake into engine/Guitar.h."""
+Prints the best values as a GKIND string to bake into engine/GuitarString.h (the kind table)."""
 import os, re, subprocess, sys
 kind, model, folder = int(sys.argv[1]), sys.argv[2], sys.argv[3]; rounds = int(sys.argv[4]) if len(sys.argv) > 4 else 3
-src = open('engine/Guitar.h').read()
+src = open('engine/GuitarString.h').read()  # the kind table moved here in 1.12 Stage 1
 electric = kind in (4, 5, 6)
 names = ['tau', 'per', 'fd', 'aft', 'aftTau', 'pickHz', 'place', 'noiseHz', 'hpHz', 'radHz'] + (['b0', 'h0', 'q0', 'b1', 'b2', 'b3'] if electric else ['b0', 'b1', 'b2', 'b3', 'b4', 'b5'])
 # starting values from the table

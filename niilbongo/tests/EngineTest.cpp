@@ -92,7 +92,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); d->shapeGroove(0, .22f, 1.3f); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, state.data(), state.size()) && e->gSpeed == 0 && e->gSwing == .22f && e->gFeel == 1.3f && e->groove.steps == a.steps * 2, "a project keeps them");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - kTouchChunk - kFxChunk - 16 - 76) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - kTuneChunk - kTouchChunk - kFxChunk - 16 - 76) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
     }
     { // 1.0.5 Flair: fills, variations, hits and pauses on any groove
         Pattern a; readGroove(0, a); Flair f; f.on = 1; for (auto& q : f.part) q.every = 0;
@@ -167,7 +167,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->flair = fi; d->flair.seed = 9; d->setGroove(0); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, state.data(), state.size()) && e->flair.on == 1 && e->flair.seed == 9 && e->flair.part[FFill].every == 4 && e->groove.steps == 128 && e->groove.count == d->groove.count, "a project keeps the flair");
-        auto o = std::make_unique<Drums>(); o->setSampleRate(sr); check(loadState(*o, state.data(), state.size() - kTouchChunk - kFxChunk - 76) && o->flair.on == 0 && o->groove.steps == a.steps, "a project from before 1.0.5 has none");
+        auto o = std::make_unique<Drums>(); o->setSampleRate(sr); check(loadState(*o, state.data(), state.size() - kTuneChunk - kTouchChunk - kFxChunk - 76) && o->flair.on == 0 && o->groove.steps == a.steps, "a project from before 1.0.5 has none");
     }
     { // 1.0.4: the limiter's look-ahead is told to the host, and every output waits the same time
         auto first = [&](int out, bool limit) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.pad[0].fx.output = (float)out; d->kit.master[MLimit] = limit; }
@@ -197,7 +197,7 @@ int main() {
         auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, st.data(), st.size()) && e->kit.fxIndex() == 3 && e->kit.master[MDlyFeed] == .61f && e->kit.fxs[1].master[MRevSize - kFxFirst] == .12f && e->kit.fxs[0].trim == d->kit.fxs[0].trim, "a project keeps its FX state and all four");
         auto o = std::make_unique<Drums>(); o->setSampleRate(sr);
-        check(loadState(*o, st.data(), st.size() - kTouchChunk - kFxChunk) && o->kit.fxIndex() == 2 && o->kit.master[MDlyFeed] == .61f && o->kit.fxs[2].trim == 0 && o->kit.fxs[0].master[MRevLevel - kFxFirst] == 0, "a project from before 1.0.8 keeps its effects as they were, as its Mix");
+        check(loadState(*o, st.data(), st.size() - kTuneChunk - kTouchChunk - kFxChunk) && o->kit.fxIndex() == 2 && o->kit.master[MDlyFeed] == .61f && o->kit.fxs[2].trim == 0 && o->kit.fxs[0].master[MRevLevel - kFxFirst] == 0, "a project from before 1.0.8 keeps its effects as they were, as its Mix");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.fxIndex() == 3 && back.fxs[1].master[MRevSize - kFxFirst] == .12f, "a kit file keeps its four states");
         auto u = std::make_unique<Drums>(); u->setSampleRate(sr); { std::lock_guard<std::mutex> g(u->edit); u->kit = factoryKit(0); } u->set(kFxParam, toNorm(kFxField, 2)); const bool viaHost = u->kit.fxIndex() == 2 && u->kit.master[MRevLevel] > 0;
         char t[32]; formatParam(kFxParam, 3, t, sizeof t); float back3 = -1; check(viaHost && !std::strcmp(t, "Big") && parseParam(kFxParam, "Room", back3) && back3 == 1, "the host's FX parameter picks a state by name");
@@ -251,9 +251,48 @@ int main() {
         check(d->kit.touch[TGhosts] == .5f && during > 10 && during < d->played - b2, "turning Ghost notes down while a groove plays: it carries on, with fewer hits");
         { std::lock_guard<std::mutex> g(d->edit); d->kit.touch[TGlide] = .2f; d->kit.touch[THumanize] = .9f; } const auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, st.data(), st.size()) && e->kit.touch[TGlide] == .2f && e->kit.touch[THumanize] == .9f, "a project keeps the Touch knobs");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kTouchChunk) && f->kit.touch[TGlide] == .5f && f->kit.fxIndex() == d->kit.fxIndex(), "a project from before 1.0.11 has them at 50 %");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kTuneChunk - kTouchChunk) && f->kit.touch[TGlide] == .5f && f->kit.fxIndex() == d->kit.fxIndex(), "a project from before 1.0.11 has them at 50 %");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.touch[TGlide] == .2f, "a kit file keeps them too");
-        char t[32]; formatParam(kTouchParam + TShell, .75f, t, sizeof t); check(kNumParams == kTouchParam + 6 && paramName(kTouchParam + TGhosts) == "Ghost notes" && !std::strcmp(t, "75 %"), "they are host parameters, after FX");
+        char t[32]; formatParam(kTouchParam + TShell, .75f, t, sizeof t); check(kTuneParam == kTouchParam + 6 && paramName(kTouchParam + TGhosts) == "Ghost notes" && !std::strcmp(t, "75 %"), "they are host parameters, after FX");
+    }
+    { // 1.0.13 (Eetu: tuning controls for the kick and bass, snares, hats, toms and percussion): five knobs, each moving its group of pads
+        auto padOf = [](const Kit& k, const char* name) { for (int i = 0; i < kPads; ++i) if (!std::strcmp(k.pad[i].name, name)) return i; return -1; };
+        auto groupOf = [&](const Kit& k, const char* name) { const int i = padOf(k, name); return i < 0 ? -1 : (int)k.pad[i].fx.group; };
+        bool drums = true, guessed = true; int counts[kTunes + 1] = {};
+        for (int k = 0; k < kNumFactoryKits; ++k) { const Kit f = factoryKit(k); int in[kTunes + 1] = {};
+            for (const Pad& p : f.pad) if (!p.empty()) { ++in[(int)p.fx.group]; ++counts[(int)p.fx.group]; guessed &= guessTuneGroup(f.name, f.kind, p.name) == (int)p.fx.group && guessTuneGroup("", UserKit, p.name) == (int)p.fx.group; }
+            if (f.kind == DrumKit) drums &= in[1 + TuneKick] >= 1 && in[1 + TuneSnare] >= 2 && in[1 + TuneHats] >= 2 && in[1 + TuneToms] >= 9 && in[1 + TunePerc] >= 1 && in[0] >= 2; }
+        const Kit house = factoryKit(0), jazz = factoryKit(21), pop = factoryKit(11);
+        check(drums && groupOf(house, "Kick") == 1 + TuneKick && groupOf(house, "Side Stick") == 1 + TuneSnare && groupOf(house, "Clap") == 1 + TuneSnare && groupOf(house, "Open Hat") == 1 + TuneHats && groupOf(house, "Shaker") == 1 + TunePerc
+              && groupOf(house, "Crash") == 0 && groupOf(jazz, "Cross Stick") == 1 + TuneSnare && groupOf(jazz, "Brush Swirl") == 1 + TuneSnare && groupOf(jazz, "Ride") == 0 && groupOf(pop, "Stick Click") == 1 + TunePerc,
+              "every drum kit's pads are in their groups: kick, snare with the rims and claps, the hats alone, its toms, percussion; cymbals in none");
+        check(guessed, "a pad saved before 1.0.13 finds the same group by its name, in its own kit or any other");
+        auto take = [&](int kit, const char* name, int knob, float st) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(kit); if (knob >= 0) d->kit.tuning[knob] = st; }
+            std::vector<float> L(256), R(256), out; float* o[2] = {L.data(), R.data()}; const int i = padOf(d->kit, name); if (i < 0) return out;
+            d->trigger(i, .9f); for (int at = 0; at < sr / 4; at += 256) { d->render(o, 1, 256); out.insert(out.end(), L.begin(), L.end()); } return out; };
+        check(take(11, "Low Tom", -1, 0) == take(11, "Low Tom", TuneToms, 0) && take(11, "Kick", -1, 0) == take(11, "Kick", TuneToms, 12) && take(11, "Crash", -1, 0) == take(11, "Crash", TuneHats, 12),
+              "at 0 the kit sounds exactly as made, and a knob leaves the other groups and the cymbals alone");
+        auto lp = [](std::vector<float> x, float hz) { float a = 0, b = 0; const float k = 1 - std::exp(-6.2832f * hz / 48000); for (auto& v : x) { a += (v - a) * k; b += (a - b) * k; v = b; } return x; };
+        auto crossings = [](const std::vector<float>& x, int from, int n) { int c = 0; for (int i = from + 1; i < from + n && i < (int)x.size(); ++i) c += (x[i - 1] < 0) != (x[i] < 0); return c; };
+        const int t0 = crossings(lp(take(11, "Low Tom", -1, 0), 400), sr / 20, sr / 10), up = crossings(lp(take(11, "Low Tom", TuneToms, 12), 900), sr / 20, sr / 10), down = crossings(lp(take(11, "Low Tom", TuneToms, -5), 400), sr / 20, sr / 10);
+        check(up > 1.8f * t0 && up < 2.2f * t0 && down < .8f * t0 && down > .68f * t0, "Toms at +12 plays an octave up, at -5 a fourth down");
+        auto centre = [&](const std::vector<float>& x) { int c = 0; for (size_t i = 1; i < x.size(); ++i) c += (x[i - 1] < 0) != (x[i] < 0); return c; }; // noise: its crossings follow its band
+        const int h0 = centre(take(0, "Closed Hat", -1, 0)), h1 = centre(take(0, "Closed Hat", TuneHats, -12)), h2 = centre(take(0, "Closed Hat", TuneHats, 12)), s0 = centre(take(0, "Shaker", -1, 0)), s1 = centre(take(0, "Shaker", TunePerc, -12));
+        check(h1 < .85f * h0 && h2 > 1.25f * h0 && s1 < .85f * s0, "Hats and Perc move a hat's metal and a shaker's noise with them, not only the body"); // white noise through a moved band: an octave moves its centre by about a quarter
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(5); } d->set(kTuneParam + TuneSnare, toNorm(kTuneFields[TuneSnare], -2.37f));
+        const auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
+        check(std::fabs(d->kit.tuning[TuneSnare] + 2.37f) < 1e-4f && loadState(*e, st.data(), st.size()) && e->kit.tuning[TuneSnare] == d->kit.tuning[TuneSnare] && e->kit.tuning[TuneKick] == 0, "a project keeps the tuning knobs, to the cent");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kTuneChunk) && f->kit.tuning[TuneSnare] == 0 && f->kit.touch[TGlide] == d->kit.touch[TGlide], "a project from before 1.0.13 has them at 0");
+        Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.tuning[TuneSnare] == d->kit.tuning[TuneSnare] && kitFromText(kitToText(d->kit), back) && back.tuning[TuneSnare] == d->kit.tuning[TuneSnare], "a kit file and a shared kit keep them too");
+        { // a kit as 1.0.12 saved it: 23 fields a pad, no group
+            Kit k = factoryKit(21); k.pad[padOf(k, "Mid Tom")].fx.group = 0; std::vector<uint8_t> o; auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
+            const int32_t head[4] = {0x4F47424E, 1, kPads, k.kind}; put(head, sizeof head); put(k.name, sizeof k.name); putF(o, k.master, kNumMaster);
+            for (const Pad& p : k.pad) { put(p.name, sizeof p.name); putF(o, p.fx.f(), kGroupField); const int32_t n = kLayers; put(&n, 4); for (const Sound& s : p.layer) putF(o, s.f(), Sound::kCount); }
+            Kit old; bool same = loadKit(old, o.data(), o.size()); const Kit made = factoryKit(21); for (int i = 0; i < kPads; ++i) same &= old.pad[i].fx.group == made.pad[i].fx.group;
+            Kit mine = made; mine.pad[padOf(mine, "Mid Tom")].fx.group = 0; const auto now = saveKit(mine); Kit again; check(same && loadKit(again, now.data(), now.size()) && groupOf(again, "Mid Tom") == 0, "a kit from before 1.0.13 gets its pads' groups; a group set by hand stays as set"); }
+        char a[32], b[32], c[32]; formatParam(kTuneParam + TuneToms, 2.5f, a, sizeof a); formatParam(kTuneParam + TuneKick, -3, b, sizeof b); formatParam(kTuneParam + TunePerc, 0, c, sizeof c); float v1 = 0, v2 = 0;
+        check(kNumParams == kTuneParam + 5 && kTuneParam == kTouchParam + 6 && paramName(kTuneParam + TuneToms) == "Toms tune" && !std::strcmp(a, "+2.50 st") && !std::strcmp(b, "-3 st") && !std::strcmp(c, "0 st")
+              && parseParam(kTuneParam, "-150 ct", v1) && v1 == -1.5f && parseParam(kTuneParam, "+7", v2) && v2 == 7 && paramDefault(kTuneParam + TuneHats) == 0, "they are host parameters, after the Touch knobs, shown and typed in semitones and cents");
     }
     std::printf("%d failed\n", failed); return failed != 0;
 }

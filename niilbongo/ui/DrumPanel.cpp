@@ -110,11 +110,16 @@ static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"The pad's volume.", L"Left or right.", L"Tunes the whole pad, in semitones.", L"Makes the whole pad shorter or longer.", L"The pad's filter: off, low pass, band pass or high pass.", L"Where the filter works.", L"Emphasis at the cutoff.",
     L"Drive warms, Crush lowers the bit depth and sample rate, Fold wraps the wave over itself.", L"How much grit.", L"Transient shaper: more or less of the hit's start.", L"Transient shaper: more or less of its tail.",
     L"Low shelf at 110 Hz.", L"The middle band, at the frequency of the next knob.", L"Centre of the middle band.", L"High shelf at 7 kHz.", L"Send to the reverb bus.", L"Send to the delay bus.", L"",
-    L"Pads in the same group cut each other, as a closed hat cuts the open one.", L"The note that plays this pad.", L"", L"", L""};
+    L"Pads in the same group cut each other, as a closed hat cuts the open one.", L"The note that plays this pad.", L"", L"", L"",
+    L"Which tuning knob on the Touch tab moves this pad: Kick, Snare, Hats, Toms or Perc. None keeps it as it is."}; // 1.0.13
 static const wchar_t* const kTouchHints[kTouch] = { // 1.0.11
     L"How hard the brush presses into the head: lighter and airier to the left, more head and wires to the right.", L"How fast the brush moves across the head: a slower swell to the left, a quicker, brighter sweep to the right.",
     L"How far a tom falls in pitch after the hit: none at 0, twice as far at 100.", L"How much the toms' shells ring with the head: none at 0, twice as much at 100.",
     L"How far the percussion leans ahead of the beat and drifts (8 ms and 4 ms as written): on the grid at 0.", L"How loud the grooves' ghost strokes are: gone at 0, twice as loud at 100."};
+static const wchar_t* const kTuneHints[kTunes] = { // 1.0.13: up to 12 semitones either way, to the cent
+    L"Tunes the kicks, 808s and subs, up to 12 semitones either way. 0 is the kit as made.", L"Tunes the snares, claps, rims and side sticks, up to 12 semitones either way. 0 is the kit as made.",
+    L"Tunes the closed, pedal and open hats, up to 12 semitones either way. The cymbals keep their tuning.", L"Tunes every tom together, so they keep their intervals, up to 12 semitones either way.",
+    L"Tunes the percussion (shakers, hand drums, bells, blocks), up to 12 semitones either way. 0 is the kit as made."};
 static const wchar_t* const kMasterHints[kNumMaster] = {
     L"Volume of the main output.", L"The size of the room.", L"How long the reverb rings.", L"Darker or brighter reverb.", L"Level of the reverb bus.", L"Delay time, in step with the song's tempo.", L"How many repeats.",
     L"Darker or brighter repeats.", L"Level of the delay bus.", L"Repeats jump between left and right.", L"Compressor on the main output: tighter and denser.", L"Lets more of each hit's start through the compressor.",
@@ -124,7 +129,7 @@ struct Box { float x, y, w, h; bool has(float px, float py) const { return px >=
 
 class DrumPanelImpl : public DrumPanel, public PanelEvents {
     enum Tab { TabSound, TabPad, TabMaster, TabQuick, TabFlair, TabTouch };
-    enum Target { OfSound, OfPad, OfMaster, OfEvery, OfAggro, OfTouch }; // OfEvery: a Sound field on every layer of the pad at once (the Quick tab)
+    enum Target { OfSound, OfPad, OfMaster, OfEvery, OfAggro, OfTouch }; // OfEvery: a Sound field on every layer of the pad at once (the Quick tab). OfTouch: a host parameter from kTouchParam on (the Touch knobs, then the tuning knobs)
     enum Kind { Knob, Switch, Number };
     struct Ctl { Target of; int field; Box b; const wchar_t* label; Kind kind = Knob; Box cell{}; }; // b: where the mouse takes it, cell: everything it draws
     enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, BGRoll, BQuick, BUndo, BRedo, BFlairTab, BFlairOn, BFlairRoll, BFlairCell, BFlairLast = BFlairCell + 15, BFx, BFxLast = BFx + kFxStates - 1, BTouchTab, kNumBtns }; /* 1.0.5: the Flair page, four parts by four settings */
@@ -262,9 +267,10 @@ private:
                                             {6, L"Noise"}, {12, L"Noise decay"}, {13, L"Noise type"}, {14, L"Noise reso"}, {16, L"Vel level"}, {17, L"Vel tone"}, {20, L"Vel range"}});
         else if (tab == TabPad) grid(OfPad, kPageY + 82, 136, {{0, L"Level"}, {1, L"Pan"}, {2, L"Tune"}, {3, L"Decay"}, {15, L"Reverb"}, {16, L"Delay"}, {17, L"Output"},
                                              {4, L"Filter"}, {5, L"Cutoff"}, {6, L"Reso"}, {7, L"Grit"}, {8, L"Amount"}, {9, L"Punch"}, {10, L"Sustain"},
-                                             {11, L"Low"}, {12, L"Mid"}, {13, L"Mid freq"}, {14, L"High"}, {18, L"Choke"}, {19, L"Note"}});
+                                             {11, L"Low"}, {12, L"Mid"}, {13, L"Mid freq"}, {14, L"High"}, {18, L"Choke"}, {19, L"Note"}, {kGroupField, L"Tuning"}});
         else if (tab == TabTouch) grid(OfTouch, kMasterY, kMasterPitch, {{TPressure, L"Pressure"}, {TSweep, L"Sweep speed"}, {TGlide, L"Tom glide"}, {TShell, L"Tom shell"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
-                                                   {THumanize, L"Humanize"}, {TGhosts, L"Ghost notes"}}); // 1.0.11 (Eetu's brief): how the kit is played
+                                                   {THumanize, L"Humanize"}, {TGhosts, L"Ghost notes"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, // 1.0.11 (Eetu's brief): how the kit is played
+                                                   {kTouch + TuneKick, L"Kick"}, {kTouch + TuneSnare, L"Snare"}, {kTouch + TuneHats, L"Hats"}, {kTouch + TuneToms, L"Toms"}, {kTouch + TunePerc, L"Perc"}}); // 1.0.13: and its tuning
         else if (tab == TabMaster) grid(OfMaster, kMasterY, kMasterPitch, {{MRevSize, L"Size"}, {MRevDecay, L"Decay"}, {MRevTone, L"Tone"}, {MRevLevel, L"Level"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
                                                      {MDlyTime, L"Time"}, {MDlyFeed, L"Feedback"}, {MDlyTone, L"Tone"}, {MDlyLevel, L"Level"}, {MDlyPing, L"Ping-pong"}, {-1, nullptr}, {-1, nullptr},
                                                      {MComp, L"Compressor"}, {MCompPunch, L"Punch"}, {MGlue, L"Glue"}, {MTape, L"Tape"}, {MLimit, L"Limiter"}, {MVelocity, L"Velocity"}, {MVolume, L"Volume"}});
@@ -278,15 +284,15 @@ private:
     // ---------- values ----------
     Pad& pad() { return d.kit.pad[sel]; }
     Sound& sound() { return pad().layer[layer]; }
-    const SoundField& field(int c) const { const Ctl& k = ctls[c]; if (k.of == OfAggro) return kAggroField; if (k.of == OfTouch) return kTouchFields[k.field]; return k.of == OfSound || k.of == OfEvery ? kSoundFields[k.field] : k.of == OfPad ? kPadFields[k.field] : kMasterFields[k.field]; }
+    const SoundField& field(int c) const { const Ctl& k = ctls[c]; if (k.of == OfAggro) return kAggroField; if (k.of == OfTouch) return paramField(kTouchParam + k.field); return k.of == OfSound || k.of == OfEvery ? kSoundFields[k.field] : k.of == OfPad ? kPadFields[k.field] : kMasterFields[k.field]; }
     int firstLayer() { for (int l = 0; l < kLayers; ++l) if (pad().layer[l].on > .5f) return l; return 0; } // the layer the Quick tab's knobs show
-    float* value(int c) { const Ctl& k = ctls[c]; if (k.of == OfAggro) return &d.kit.aggro; if (k.of == OfTouch) return &d.kit.touch[k.field]; return k.of == OfEvery ? &pad().layer[firstLayer()].f()[k.field] : k.of == OfSound ? &sound().f()[k.field] : k.of == OfPad ? &pad().fx.f()[k.field] : &d.kit.master[k.field]; }
+    float* value(int c) { const Ctl& k = ctls[c]; if (k.of == OfAggro) return &d.kit.aggro; if (k.of == OfTouch) return paramPtr(d.kit, kTouchParam + k.field); return k.of == OfEvery ? &pad().layer[firstLayer()].f()[k.field] : k.of == OfSound ? &sound().f()[k.field] : k.of == OfPad ? &pad().fx.f()[k.field] : &d.kit.master[k.field]; }
     int param(int c) const { // the host parameter behind a control, or -1
         const Ctl& k = ctls[c]; if (k.of == OfAggro) return kAggroParam; if (k.of == OfTouch) return kTouchParam + k.field; if (k.of == OfMaster) return k.field; if (k.of == OfSound || k.of == OfEvery) return -1;
         for (int i = 0; i < kPadParams; ++i) if (kPadParamField[i] == k.field) return kNumMaster + sel * kPadParams + i;
         return -1;
     }
-    float defaultOf(int c) const { const Ctl& k = ctls[c]; if (k.of == OfAggro || k.of == OfTouch) return .5f; if (k.of == OfSound || k.of == OfEvery) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
+    float defaultOf(int c) const { const Ctl& k = ctls[c]; if (k.of == OfTouch) return paramDefault(kTouchParam + k.field); if (k.of == OfAggro) return .5f; if (k.of == OfSound || k.of == OfEvery) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
     void set(int c, float norm) { setReal(c, fromNorm(field(c), norm)); }
     void setReal(int c, float real) {
         const SoundField& f = field(c); real = std::clamp(real, f.lo, f.hi);
@@ -307,7 +313,7 @@ private:
         if (k.of == OfPad) {
             if (k.field == 4) return toWide(kFilterNames[std::clamp(n, 0, kNumFilters - 1)]); if (k.field == 7) return toWide(kGritNames[std::clamp(n, 0, kNumGrits - 1)]);
             if (k.field == 17) return n == 0 ? L"Main" : (host.insideFL() ? L"Track +" : L"Out ") + std::to_wstring(n);
-            if (k.field == 18) return n == 0 ? L"Off" : L"Group " + std::to_wstring(n); if (k.field == 19) return noteName(n);
+            if (k.field == 18) return n == 0 ? L"Off" : L"Group " + std::to_wstring(n); if (k.field == 19) return noteName(n); if (k.field == kGroupField) return toWide(kGroupNames[std::clamp(n, 0, (int)kTunes)]);
             if (k.field == 1) { formatParam(kNumMaster + PPan, v, t, sizeof t); return toWide(t); }
         }
         if (k.of == OfMaster || k.of == OfAggro || k.of == OfTouch) { formatParam(k.of == OfAggro ? kAggroParam : k.of == OfTouch ? kTouchParam + k.field : k.field, v, t, sizeof t); return toWide(t); }
@@ -702,12 +708,12 @@ private:
         }
         if (k.of == OfSound) return k.field == 10 ? kCharHints[m] : k.field == 11 ? kSpreadHints[m] : kSoundHints[k.field];
         if (k.of == OfMaster) return kMasterHints[k.field];
-        if (k.of == OfTouch) return kTouchHints[k.field];
+        if (k.of == OfTouch) return k.field < kTouch ? kTouchHints[k.field] : kTuneHints[std::min(k.field - kTouch, kTunes - 1)];
         if (k.field == 17) return host.insideFL() ? L"The mixer track this pad plays on, counted from the channel's own track." : host.outputs() > 1 ? L"The output this pad plays on." : L"The app has one output: pads play on Main.";
         return kPadHints[k.field];
     }
     std::wstring hintText() {
-        if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfAggro ? L"Aggro" : k.of == OfTouch ? toWide(kTouchFields[k.field].name) : k.of == OfMaster ? toWide(kMasterFields[k.field].name) : k.of == OfEvery || tab == TabQuick ? std::wstring(k.label) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
+        if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfAggro ? L"Aggro" : k.of == OfTouch ? toWide(paramName(kTouchParam + k.field)) : k.of == OfMaster ? toWide(kMasterFields[k.field].name) : k.of == OfEvery || tab == TabQuick ? std::wstring(k.label) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
         if (hover >= 1000 && hover < 2000) return L"Click a pad to hear and select it: higher up is harder.\nDrag it onto another pad to swap them. Right-click for more.";
         if (hover == 3000) return L"The selected pad's hit.\nDrag it out of the window to get it as a WAV file.";
         if (hover == 3001) return d.groove.count ? L"The groove, one row for each pad it plays.\nDrag it out of the window to get it as a MIDI file with this kit's notes." : L"Grooves are drum patterns for every kit.\nClick to pick one.";
@@ -837,9 +843,10 @@ private:
             button(g, BMute, L"Mute", pad().fx.mute > .5f, 13); button(g, BSolo, L"Solo", pad().fx.solo > .5f, 13);
             if (inDamage({kPageX + 170, kPageY + 42, 350, 28})) text(g, L"The pad's own effects and where it goes", {kPageX + 170, kPageY + 42, 350, 28}, 12, s.soft, StringAlignmentFar);
         } else if (tab == TabTouch) { // 1.0.11 (Eetu's brief): the whole kit's touch, 50 % as made
-            static const wchar_t* const caption[2] = {L"BRUSHES AND TOMS", L"GROOVES"};
-            for (int r = 0; r < 2; ++r) { const Box c{kPageX + 14, kMasterY - 21 + r * kMasterPitch, kPageW - 28, 18}; if (!inDamage(c)) continue; text(g, caption[r], c, 11.5f, s.soft, StringAlignmentNear, FontStyleBold); Pen pn(s.line, 1); g.DrawLine(&pn, c.x + (r ? 70 : 136), c.y + 9.5f, c.x + c.w, c.y + 9.5f); }
-            const Box note1{kPageX + 3 + 4 * 75 + 16, kMasterY + 31, 200, 58}, note2{kPageX + 3 + 2 * 75 + 16, kMasterY + kMasterPitch + 31, 340, 58};
+            static const wchar_t* const caption[3] = {L"BRUSHES AND TOMS", L"GROOVES", L"TUNING"}; static const float rule[3] = {136, 70, 62}; // 1.0.13: the tuning row
+            for (int r = 0; r < 3; ++r) { const Box c{kPageX + 14, kMasterY - 21 + r * kMasterPitch, kPageW - 28, 18}; if (!inDamage(c)) continue; text(g, caption[r], c, 11.5f, s.soft, StringAlignmentNear, FontStyleBold); Pen pn(s.line, 1); g.DrawLine(&pn, c.x + rule[r], c.y + 9.5f, c.x + c.w, c.y + 9.5f); }
+            const Box note1{kPageX + 3 + 4 * 75 + 16, kMasterY + 31, 200, 58}, note2{kPageX + 3 + 2 * 75 + 16, kMasterY + kMasterPitch + 31, 340, 58}, note3{kPageX + 3 + 5 * 75 + 16, kMasterY + 2 * kMasterPitch + 31, 126, 58};
+            if (inDamage(note3)) { text(g, L"Each group of pads,", {note3.x, note3.y, note3.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"set on the Pad tab.", {note3.x, note3.y + 18, note3.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"Cymbals stay as made.", {note3.x, note3.y + 36, note3.w, 18}, 12, s.soft, StringAlignmentNear); }
             if (inDamage(note1)) { text(g, L"Every brush sweep and every tom", {note1.x, note1.y, note1.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"in the kit. 50 % is the kit as", {note1.x, note1.y + 18, note1.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"made.", {note1.x, note1.y + 36, note1.w, 18}, 12, s.soft, StringAlignmentNear); }
             if (inDamage(note2)) { text(g, L"How far the percussion leans ahead of the beat and", {note2.x, note2.y, note2.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"drifts, and how loud the ghost strokes are. In the", {note2.x, note2.y + 18, note2.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"piano roll and MIDI too.", {note2.x, note2.y + 36, note2.w, 18}, 12, s.soft, StringAlignmentNear); }
         } else if (tab == TabFlair) { // 1.0.5 (Eetu): fills, variations, hits and pauses for the groove, each with how often, how long, where and how much

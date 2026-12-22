@@ -184,6 +184,7 @@ public:
         const Pad& pd = kit.pad[padIndex]; if (pd.fx.mute > .5f) return;
         const float vel = 1 - kit.master[MVelocity] * (1 - velocity); // Velocity at 0: every hit full
         const int choke = (int)pd.fx.choke;
+        const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = group ? kit.tuning[group - 1] : 0.f; // 1.0.13: the kit's tuning knob for this pad
         if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) v.choke();
         for (int l = 0; l < kLayers; ++l) {
             const Sound& s = pd.layer[l]; if (s.on < .5f || vel < s.velLo - 1e-4f || vel > s.velHi + 1e-4f) continue;
@@ -193,9 +194,9 @@ public:
                 for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l && !v.leaving()) { ++ringing; if (!old || v.born < old->born) old = &v; }
                 if (ringing >= 4) old->leave(.08f);
             }
-            Sound t = s; t.tune *= std::exp2(pd.fx.tune / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
+            Sound t = s; t.tune *= std::exp2((pd.fx.tune + moved) / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
             aggroSound(t); touchSound(t);
-            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
+            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
         }
         ++played;
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
@@ -364,7 +365,8 @@ inline std::vector<uint8_t> saveState(Drums& d) {
     const struct { int32_t tag, speed; float swing, feel; } gs{0x31435247, d.gSpeed, d.gSwing, d.gFeel}; b = (const uint8_t*)&gs; o.insert(o.end(), b, b + sizeof gs); // "GRC1", 1.0.4
     const struct { int32_t tag; Flair f; } fl{0x31524C46, d.flair}; b = (const uint8_t*)&fl; o.insert(o.end(), b, b + sizeof fl); // "FLR1", 1.0.5
     putFx(o, *k); // "FXS1", 1.0.8
-    putTouch(o, *k); return o; // "TCH1", 1.0.11
+    putTouch(o, *k); // "TCH1", 1.0.11
+    putTune(o, *k); return o; // "TUN1", 1.0.13
 }
 inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;
@@ -373,7 +375,7 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     struct { int32_t tag, speed; float swing, feel; } gs{0, 1, kAsWritten, kAsWritten}; // older projects: every groove as written
     if (size - used >= sizeof tail + 8 + sizeof gs) { std::memcpy(&gs, data + used + sizeof tail + 8, sizeof gs); if (gs.tag != 0x31435247 || gs.speed < 0 || gs.speed > 2 || !(gs.swing >= 0) || !(gs.feel >= 0)) gs = {0, 1, kAsWritten, kAsWritten}; }
     struct { int32_t tag; Flair f; } fl{}; if (size - used >= sizeof tail + 8 + sizeof gs + sizeof fl) { std::memcpy(&fl, data + used + sizeof tail + 8 + sizeof gs, sizeof fl); if (fl.tag != 0x31524C46 || !flairOk(fl.f)) fl.f = Flair(); } // older projects: no flair
-    { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at && getFx(*k, data + at, size - at)) getTouch(*k, data + at + kFxChunk, size - at - kFxChunk); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs
+    { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at && getFx(*k, data + at, size - at) && getTouch(*k, data + at + kFxChunk, size - at - kFxChunk)) getTune(*k, data + at + kFxChunk + kTouchChunk, size - at - kFxChunk - kTouchChunk); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs, 1.0.13: then the tuning knobs
     { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     ++d.revision; return true;
 }

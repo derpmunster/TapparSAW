@@ -19,17 +19,17 @@ inline Kit factoryKit(int index, std::string* roles = nullptr) {
     readFields(fk.master, fk.master + std::strlen(fk.master), k.master, kNumMaster);
     for (int i = 0; i < kPads; ++i) { // banks A and B, (1.0.10) bank C for the Jazz kit's brushes, (1.0.12) the three low toms on C or D
         const char* s = fk.pads[i]; if (!s || !*s) continue;
-        Pad& p = k.pad[i]; int part = 0, layer = 0;
+        Pad& p = k.pad[i]; int part = 0, layer = 0; std::string role;
         for (const char* a = s; ; ++part) {
             const char* b = std::strchr(a, '|'); if (!b) b = a + std::strlen(a);
             if (part == 0) std::snprintf(p.name, sizeof p.name, "%.*s", (int)(b - a), a);
-            else if (part == 1) { if (roles) roles[i].assign(a, b); }
+            else if (part == 1) { role.assign(a, b); if (roles) roles[i] = role; }
             else if (*a == 'f') readFields(a + 2, b, p.fx.f(), PadFx::kCount);
             else if (*a == 's' && layer < kLayers) { Sound& l = p.layer[layer++]; l = Sound(); readFields(a + 2, b, l.f(), Sound::kCount); }
             if (!*b) break;
             a = b + 1;
         }
-        p.fx.note = (float)(kFirstNote + i);
+        p.fx.note = (float)(kFirstNote + i); p.fx.group = (float)tuneGroupOf(role, p.name); // 1.0.13: which tuning knob moves it
     }
     // 1.0.8: the four FX states. Mix is the kit as made, Dry it with no effects; a factory kit starts Dry.
     k.deriveFx(); const FactoryFx& ff = kFactoryFx[std::clamp(index, 0, kNumFactoryKits - 1)];

@@ -9,8 +9,8 @@ namespace nb {
 namespace fs = std::filesystem;
 
 // 1.0.8: a kit with its four FX states after it. Versions before 1.0.8 read the kit and leave the rest.
-inline std::vector<uint8_t> saveKitAll(const Kit& k) { auto o = saveKit(k); putFx(o, k); putTouch(o, k); return o; } // 1.0.11: and the Touch knobs
-inline bool loadKitAll(Kit& out, const uint8_t* d, size_t size) { size_t used = 0; Kit k; if (!loadKit(k, d, size, &used)) return false; if (size > used && getFx(k, d + used, size - used)) getTouch(k, d + used + kFxChunk, size - used - kFxChunk); out = k; return true; }
+inline std::vector<uint8_t> saveKitAll(const Kit& k) { auto o = saveKit(k); putFx(o, k); putTouch(o, k); putTune(o, k); return o; } // 1.0.11: and the Touch knobs, 1.0.13: and the tuning knobs
+inline bool loadKitAll(Kit& out, const uint8_t* d, size_t size) { size_t used = 0; Kit k; if (!loadKit(k, d, size, &used)) return false; if (size > used && getFx(k, d + used, size - used) && getTouch(k, d + used + kFxChunk, size - used - kFxChunk)) getTune(k, d + used + kFxChunk + kTouchChunk, size - used - kFxChunk - kTouchChunk); out = k; return true; }
 inline bool saveKitFile(const std::string& path, const Kit& k) {
     std::error_code ec; fs::create_directories(fs::u8path(path).parent_path(), ec);
     std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false;

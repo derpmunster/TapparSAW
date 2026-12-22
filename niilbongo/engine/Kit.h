@@ -10,6 +10,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include "FactoryKits.h" // 1.0.13: an older kit's pads find their tuning group by the factory pads' names
 
 namespace nb {
 
@@ -87,7 +88,8 @@ struct PadFx {
     float note = 0;       // MIDI note it answers to
     float mute = 0, solo = 0;
     float width = 1;      // 0..1, how wide layers with their own pan spread
-    static constexpr int kCount = 23;
+    float group = 0;      // 1.0.13: which of the kit's tuning knobs moves the pad: 0 none, then Kick and bass, Snare, Hats, Toms, Percussion
+    static constexpr int kCount = 24;
     float* f() { return &level; }
     const float* f() const { return &level; }
 };
@@ -98,7 +100,44 @@ inline const SoundField kPadFields[PadFx::kCount] = {
     {"Grit", 0, kNumGrits - 1, false, kNumGrits - 1, ""}, {"Grit amount", 0, 1, false, 0, "%"}, {"Punch", -1, 1, false, 0, ""}, {"Sustain", -1, 1, false, 0, ""},
     {"Low", -15, 15, false, 0, "dB"}, {"Mid", -15, 15, false, 0, "dB"}, {"Mid freq", 100, 10000, true, 0, "Hz"}, {"High", -15, 15, false, 0, "dB"},
     {"Reverb", 0, 1, false, 0, "%"}, {"Delay", 0, 1, false, 0, "%"}, {"Output", 0, kOutputs - 1, false, kOutputs - 1, ""}, {"Choke", 0, kChokes, false, kChokes, ""},
-    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}};
+    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}, {"Tuning", 0, 5, false, 5, ""}};
+constexpr int kGroupField = 23; // PadFx::group
+
+// 1.0.13 (Eetu, the long run: tuning controls for the kick and bass, snares, hats, toms and percussion): five knobs on the
+// Touch page, each moving its group of pads up to 12 semitones either way, in cents. 0 is the kit as made. Cymbals, rides,
+// risers and effects keep their tuning. A pad's group is on its Pad tab; a factory kit's come from what each pad is.
+enum Tuning { TuneKick, TuneSnare, TuneHats, TuneToms, TunePerc, kTunes };
+inline const char* const kGroupNames[kTunes + 1] = {"None", "Kick", "Snare", "Hats", "Toms", "Perc"};
+inline const SoundField kTuneFields[kTunes] = {{"Kick and bass tune", -12, 12, false, 0, "st"}, {"Snare tune", -12, 12, false, 0, "st"}, {"Hats tune", -12, 12, false, 0, "st"},
+                                               {"Toms tune", -12, 12, false, 0, "st"}, {"Percussion tune", -12, 12, false, 0, "st"}};
+// The group of a factory pad, from its role in kits.py and its name. Snare takes the rims and side sticks, Hats only the hats
+// (a shaker or a tambourine plays the hat's part in some kits, and moves with Percussion).
+inline int tuneGroupOf(const std::string& role, const char* name) {
+    auto starts = [&](const char* w) { return !std::strncmp(name, w, std::strlen(w)); };
+    if (role == "kick") return 1 + TuneKick;
+    if (role == "snare" || role == "clap" || starts("Side Stick") || starts("Cross Stick") || starts("Rim") || starts("Brush Rim")) return 1 + TuneSnare;
+    if (role == "hat" || role == "ohat") return std::strstr(name, "Hat") ? 1 + TuneHats : 1 + TunePerc;
+    if (role == "tom") return 1 + TuneToms;
+    if (role == "perc") return 1 + TunePerc;
+    return 0; // cymbals, rides, risers, effects
+}
+// A pad saved before 1.0.13 has no group: the factory pad of that name gives it (that kit's first, then any kit's), else a word in the name
+inline int guessTuneGroup(const char* kitName, int kind, const char* name) {
+    if (!name[0]) return 0;
+    const size_t n = std::strlen(name); int found = -1;
+    for (int pass = 0; pass < 2 && found < 0; ++pass)
+        for (int k = 0; k < kNumFactoryKits && found < 0; ++k) {
+            if (pass == 0 && (std::strcmp(kFactoryKits[k].name, kitName) || kFactoryKits[k].kind != kind)) continue;
+            for (const char* s : kFactoryKits[k].pads) { if (!s || std::strncmp(s, name, n) || s[n] != '|') continue; const char* r = s + n + 1; const char* e = std::strchr(r, '|'); found = tuneGroupOf(std::string(r, e ? e : r + std::strlen(r)), name); break; }
+        }
+    if (found >= 0) return found;
+    auto has = [&](const char* w) { return std::strstr(name, w) != nullptr; };
+    if (has("Kick") || has("808") || has("Sub")) return 1 + TuneKick;
+    if (has("Snare") || has("Clap") || has("Rim") || has("Side Stick") || has("Cross Stick")) return 1 + TuneSnare;
+    if (has("Hat")) return 1 + TuneHats;
+    if (has("Tom")) return 1 + TuneToms;
+    return 0;
+}
 
 struct Pad {
     char name[24] = "";
@@ -143,6 +182,7 @@ struct Kit {
     FxState fxs[kFxStates]; // 1.0.8
     float fx = 2;           // which of them is in; a kit from before 1.0.8 is its own Mix
     float touch[kTouch] = {.5f, .5f, .5f, .5f, .5f, .5f}; // 1.0.11: the Touch knobs, 50 % the kit as made
+    float tuning[kTunes] = {}; // 1.0.13: the tuning knobs, semitones, 0 the kit as made
     Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } deriveFx(); }
     int fxIndex() const { return std::clamp((int)std::lround(fx), 0, kFxStates - 1); }
     // the effects as they stand now, into a state
@@ -179,6 +219,13 @@ inline bool getTouch(Kit& k, const uint8_t* d, size_t size) { // false (and the 
     int32_t tag = 0; float t[kTouch]; if (size < kTouchChunk) return false; std::memcpy(&tag, d, 4); if (tag != 0x31484354) return false; std::memcpy(t, d + 4, sizeof t);
     for (int i = 0; i < kTouch; ++i) k.touch[i] = std::isfinite(t[i]) ? std::clamp(t[i], 0.f, 1.f) : .5f; return true;
 }
+// 1.0.13: the tuning knobs, after the Touch knobs: "TUN1" and five values in semitones
+constexpr size_t kTuneChunk = 4 + 4 * kTunes;
+inline void putTune(std::vector<uint8_t>& o, const Kit& k) { const int32_t tag = 0x314E5554; const auto* b = (const uint8_t*)&tag; o.insert(o.end(), b, b + 4); b = (const uint8_t*)k.tuning; o.insert(o.end(), b, b + sizeof k.tuning); }
+inline bool getTune(Kit& k, const uint8_t* d, size_t size) { // false (and the knobs stay at 0) if there is no chunk here
+    int32_t tag = 0; float t[kTunes]; if (size < kTuneChunk) return false; std::memcpy(&tag, d, 4); if (tag != 0x314E5554) return false; std::memcpy(t, d + 4, sizeof t);
+    for (int i = 0; i < kTunes; ++i) k.tuning[i] = std::isfinite(t[i]) ? std::clamp(t[i], -12.f, 12.f) : 0; return true;
+}
 inline bool getFx(Kit& k, const uint8_t* d, size_t size) { // false (and the kit derives its own) if there is no chunk here
     int32_t tag = 0, in = 0; if (size < kFxChunk) return false; std::memcpy(&tag, d, 4); std::memcpy(&in, d + 4, 4); if (tag != 0x31535846 || in < 0 || in >= kFxStates) return false;
     FxState s[kFxStates]; std::memcpy(s, d + 8, sizeof s);
@@ -192,13 +239,14 @@ enum PadParam { PLevel, PPan, PTune, PDecay, PCutoff, PReverb, kPadParams };
 constexpr int kAggroParam = kNumMaster + kPads * kPadParams; // 1.0.1, after every pad
 constexpr int kFxParam = kAggroParam + 1; // 1.0.8: Dry, Room, Mix, Big
 constexpr int kTouchParam = kFxParam + 1; // 1.0.11: the six Touch knobs
-constexpr int kNumParams = kTouchParam + kTouch;
+constexpr int kTuneParam = kTouchParam + kTouch; // 1.0.13: the five tuning knobs
+constexpr int kNumParams = kTuneParam + kTunes;
 inline const SoundField kAggroField = {"Aggro", 0, 1, false, 0, "%"};
 inline const SoundField kFxField = {"FX", 0, kFxStates - 1, false, kFxStates - 1, ""};
 inline const int kPadParamField[kPadParams] = {0, 1, 2, 3, 5, 15}; // into PadFx
-inline const SoundField& paramField(int p) { return p >= kTouchParam ? kTouchFields[std::min(p - kTouchParam, kTouch - 1)] : p == kFxParam ? kFxField : p == kAggroParam ? kAggroField : p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
-inline float paramDefault(int p) { return p >= kTouchParam ? .5f : p == kFxParam ? 0.f : p == kAggroParam ? .5f : p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]]; }
-inline float* paramPtr(Kit& k, int p) { if (p >= kTouchParam) return &k.touch[std::min(p - kTouchParam, kTouch - 1)]; if (p == kFxParam) return &k.fx; if (p == kAggroParam) return &k.aggro; if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
+inline const SoundField& paramField(int p) { return p >= kTuneParam ? kTuneFields[std::min(p - kTuneParam, kTunes - 1)] : p >= kTouchParam ? kTouchFields[std::min(p - kTouchParam, kTouch - 1)] : p == kFxParam ? kFxField : p == kAggroParam ? kAggroField : p < kNumMaster ? kMasterFields[p] : kPadFields[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float paramDefault(int p) { return p >= kTuneParam ? 0.f : p >= kTouchParam ? .5f : p == kFxParam ? 0.f : p == kAggroParam ? .5f : p < kNumMaster ? kMasterDefaults[p] : PadFx().f()[kPadParamField[(p - kNumMaster) % kPadParams]]; }
+inline float* paramPtr(Kit& k, int p) { if (p >= kTuneParam) return &k.tuning[std::min(p - kTuneParam, kTunes - 1)]; if (p >= kTouchParam) return &k.touch[std::min(p - kTouchParam, kTouch - 1)]; if (p == kFxParam) return &k.fx; if (p == kAggroParam) return &k.aggro; if (p < kNumMaster) return &k.master[p]; const int i = p - kNumMaster; return &k.pad[i / kPadParams].fx.f()[kPadParamField[i % kPadParams]]; }
 
 inline float toNorm(const SoundField& f, float v) {
     v = std::clamp(v, f.lo, f.hi);
@@ -214,6 +262,7 @@ inline std::string paramName(int p) {
     if (p < kNumMaster) return kMasterFields[p].name;
     if (p == kAggroParam) return "Aggro";
     if (p == kFxParam) return "FX";
+    if (p >= kTuneParam) return kTuneFields[std::min(p - kTuneParam, kTunes - 1)].name;
     if (p >= kTouchParam) return kTouchFields[std::min(p - kTouchParam, kTouch - 1)].name;
     const int i = p - kNumMaster; char t[48]; std::snprintf(t, sizeof t, "Pad %c%d %s", 'A' + i / kPadParams / kPadsPerBank, i / kPadParams % kPadsPerBank + 1, kPadFields[kPadParamField[i % kPadParams]].name);
     return t;
@@ -241,6 +290,7 @@ inline void formatParam(int p, float v, char* out, int size) {
     if (p == MLimit || p == MDlyPing) { std::snprintf(out, size, "%s", v > .5f ? "On" : "Off"); return; }
     if (p == kAggroParam) { std::snprintf(out, size, "%d", (int)std::lround(v * 100)); return; }
     if (p == kFxParam) { std::snprintf(out, size, "%s", kFxNames[std::clamp((int)std::lround(v), 0, kFxStates - 1)]); return; }
+    if (p >= kTuneParam) { const int c = (int)std::lround(v * 100); if (!c) std::snprintf(out, size, "0 st"); else if (c % 100 == 0) std::snprintf(out, size, "%+d st", c / 100); else std::snprintf(out, size, "%+.2f st", c / 100.f); return; } // 1.0.13: semitones, to the cent
     if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Centre"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
     formatField(paramField(p), v, out, size);
 }
@@ -254,6 +304,7 @@ inline bool parseParam(int p, const char* text, float& v) {
     if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "right")) { v = std::clamp((float)std::atof(text) / 100, 0.f, 1.f); return true; }
     if (*text == 'x') ++text;
     if (p == kAggroParam) { char* e; const float a = std::strtof(text, &e); if (e == text) return false; v = std::clamp(a / 100, 0.f, 1.f); return true; }
+    if (p >= kTuneParam) { char* e; const float a = std::strtof(text, &e); if (e == text) return false; v = std::clamp(std::strchr(e, 'c') ? a / 100 : a, -12.f, 12.f); return true; } // "3", "+2.5 st", "-150 ct" or "-150 cents"
     return parseField(f, text, v);
 }
 
@@ -269,7 +320,8 @@ inline std::vector<uint8_t> saveKit(const Kit& k) {
 // Returns false and leaves the kit alone if the data is not a kit.
 inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = nullptr) {
     size_t at = 0; auto get = [&](void* p, size_t n) { if (size - at < n || at > size) return false; std::memcpy(p, d + at, n); at += n; return true; };
-    auto getF = [&](float* f, int n) { int32_t c; if (!get(&c, 4) || c < 0 || c > 4096) return false; std::vector<float> t(c); if (!get(t.data(), (size_t)c * 4)) return false; for (int i = 0; i < std::min(c, n); ++i) if (std::isfinite(t[i])) f[i] = t[i]; return true; };
+    int32_t last = 0; // how many fields the list just read had
+    auto getF = [&](float* f, int n) { int32_t c; if (!get(&c, 4) || c < 0 || c > 4096) return false; last = c; std::vector<float> t(c); if (!get(t.data(), (size_t)c * 4)) return false; for (int i = 0; i < std::min(c, n); ++i) if (std::isfinite(t[i])) f[i] = t[i]; return true; };
     int32_t head[4]; Kit k;
     if (!get(head, sizeof head) || head[0] != 0x4F47424E || head[2] < 0 || head[2] > 1024 || !get(k.name, sizeof k.name)) return false;
     k.name[31] = 0; k.kind = head[3] == UserKit || head[3] == DrumKit || head[3] == PercKit ? head[3] : UserKit;
@@ -277,7 +329,7 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
     for (int i = 0; i < head[2]; ++i) {
         Pad p; for (auto& l : p.layer) l.on = 0;
         int32_t n = 0; if (!get(p.name, sizeof p.name) || !getF(p.fx.f(), PadFx::kCount) || !get(&n, 4) || n < 0 || n > 64) return false;
-        p.name[sizeof p.name - 1] = 0;
+        p.name[sizeof p.name - 1] = 0; if (last <= kGroupField) p.fx.group = (float)guessTuneGroup(k.name, k.kind, p.name); // 1.0.13: saved before the tuning groups
         for (int l = 0; l < n; ++l) { Sound s; if (!getF(s.f(), Sound::kCount)) return false; if (l < kLayers) p.layer[l] = s; }
         if (i < kPads) k.pad[i] = p;
     }

@@ -142,6 +142,8 @@ class Voice {
 public:
     int pad = -1, layer = 0, note = -1; bool on = false, held = false; uint64_t born = 0; float loud = 0; // loud: recent peak, for stealing; held: its note is down
     float pressure = 1; // 1.0.11: set before start(): the Touch page's Brush pressure, 1 as made (.5 to 2)
+    float shift = 1;    // 1.0.13: set before start(): the kit's tuning knob for this pad, as a ratio. The pad's tune has it already;
+                        // the filters that shape its noise, click and metal (which Tune leaves alone) move with it, so the whole sound moves
     void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); noise = noiseTable(); }
 
     // s: the layer with the pad's tune and decay already applied
@@ -171,10 +173,10 @@ public:
         else if (p.body <= 0) { p.attack *= 1 + vt * soft * .8f; p.noiseDecay *= 1 - vt * soft * .25f; } // noise alone (shakers, claps, brushes): a gentler, shorter shake
         ph[0] = ph[1] = 0; for (int i = 0; i < 6; ++i) mph[i] = rng.next() * .5f + .5f;
         for (auto& m : mode) m = {};
-        nf.clear(); cf.clear(); bp[0].clear(); bp[1].clear(); hp = 0; lp = 0;
-        nf.tune(200 * std::exp2(p.tone * 6.3f), .5f + 7.5f * p.noiseRes * p.noiseRes, sr);
+        nf.clear(); cf.clear(); bp[0].clear(); bp[1].clear(); hp = 0; lp = 0; fr = sr / shift;
+        nf.tune(200 * std::exp2(p.tone * 6.3f), .5f + 7.5f * p.noiseRes * p.noiseRes, fr);
         brushHz = 200 * std::exp2(p.tone * 6.3f); grain = 0; wob = kTau * (rng.next() * .5f + .5f); wobRate = 1; brushAt = 0;
-        cf.tune(model == Tom ? 1500 + 1500 * hard : 1800 + 2600 * hard, .6f, sr); // 1.0.11: a tom's stick clicks at 1.5-3 kHz, for 2-5 ms
+        cf.tune(model == Tom ? 1500 + 1500 * hard : 1800 + 2600 * hard, .6f, fr); // 1.0.11: a tom's stick clicks at 1.5-3 kHz, for 2-5 ms
         noiseMode = std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1);
         brushHold = (noiseMode == NoiseBrush || noiseMode == NoiseSweep) && p.body <= 0 && p.decay > .011f ? p.decay : 0; // 1.0.10: a brush stroke with no body uses Decay as how long it keeps moving at full strength (after noiseMode is set for this note)
         stroke = noiseMode == NoiseSweep && p.body <= 0; // 1.0.11: a sweep with no body lasts as long as its note
@@ -182,7 +184,7 @@ public:
         if (model >= Membrane && model <= Bell) setModes();
         if (model == Tube) setTube();
         if (model == String) setString();
-        if (model == Metal) { bp[0].tune(3000 * std::exp2(p.tone * 2), 1.2f, sr); bp[1].tune(6000 * std::exp2(p.tone * 1.3f), 1.5f, sr); }
+        if (model == Metal) { bp[0].tune(3000 * std::exp2(p.tone * 2), 1.2f, fr); bp[1].tune(6000 * std::exp2(p.tone * 1.3f), 1.5f, fr); }
         if (model == Pair) bp[0].tune(p.tune * (1.5f + .5f * p.spread), .8f + 2 * (1 - p.tone), sr);
         if (model == Tom) setTom(std::clamp(velocity, 0.f, 1.f));
         if (model == Block) setBlock();
@@ -343,7 +345,7 @@ private:
             wob += kTau * 1.5f * std::exp2(p.spread * 4.3f) * wobRate * dt; if (wob > kTau) { wob -= kTau; wobRate = .85f + .3f * (rng.next() * .5f + .5f); }
             const float depth = .45f + .2f * p.spread; am = 1 - depth * (.5f + .5f * std::sin(wob));
         }
-        if (--brushAt <= 0) { brushAt = 32; nf.tune(brushHz * (.5f + .65f * motion) * (.85f + .15f * am), .9f, sr); }
+        if (--brushAt <= 0) { brushAt = 32; nf.tune(brushHz * (.5f + .65f * motion) * (.85f + .15f * am), .9f, fr); }
         return nf.bandpass(src) * am * 1.7f;
     }
     float grain = 0, wob = 0, wobRate = 1, brushHz = 3000, brushHold = 0; int brushAt = 0;
@@ -361,7 +363,7 @@ private:
         const float fs = std::clamp(500 * std::pow(p.tune / 123, .3f), 300.f, 900.f), w = kTau * fs / sr, r = std::exp(-6.9f / (.15f * sr));
         shell = Mode(); shell.a1 = 2 * r * std::cos(w); shell.a2 = r * r; shell.in = .032f * p.chr * (.5f + hard);
         const float b = std::clamp((vel - .75f) / .2f, 0.f, 1.f); buzz = .14f * b * b * (3 - 2 * b); buzzK = std::exp(-6.9f / (.25f * sr));
-        bp[0].tune(7000, 1.2f, sr);
+        bp[0].tune(7000, 1.2f, fr);
     }
     void moveTom() { // the pitch moved: turn the phasors at the new rate, and keep them on the unit circle
         for (int k = 0; k < 3; ++k) { const float w = kTau * std::min(p.tune * bendNow() * kTomRatio[k], .45f * sr) / sr; tc[k] = std::cos(w); ts[k] = std::sin(w);
@@ -378,8 +380,8 @@ private:
         npos = rng.s; press = std::min(1.25f, std::pow(std::max(vel, .02f), .7f) * pressure); // 1.0.11: Brush pressure (Touch) presses harder or lighter
         strokeLen = std::max(2 * p.attack, p.attack + brushHold) + .02f;
         sweepTone = std::exp2((p.tone - .6f) * 2) * (pressure != 1 ? std::pow(pressure, -.25f) : 1.f); /* pressed harder, a darker band */ nf.clear(); sl.clear(); hb.clear(); wf.clear(); lp1 = hp1 = 0; wenv = 0; motion = 0;
-        hb.tune(300 + 200 * press, 2.2f, sr); wf.tune(7000, 1.5f, sr);
-        lpA = 1 - std::exp(-kTau * 6000 / sr); hpA = 1 - std::exp(-kTau * 700 / sr); wireK = std::exp(-6.9f / (.2f * sr)); wireAmt = pressure != 1 ? std::sqrt(pressure) : 1.f; // and the wires answer it
+        hb.tune(300 + 200 * press, 2.2f, fr); wf.tune(7000, 1.5f, fr);
+        lpA = 1 - std::exp(-kTau * 6000 / fr); hpA = 1 - std::exp(-kTau * 700 / fr); wireK = std::exp(-6.9f / (.2f * sr)); wireAmt = pressure != 1 ? std::sqrt(pressure) : 1.f; // and the wires answer it
     }
     float sweep(float e, float time) {
         const float w = noise[npos++ & (kNoiseTab - 1)];
@@ -388,7 +390,7 @@ private:
             if (p.spread > .05f) { // round and round the head (a stir) up to a fanned roll: 1.6 to 30 turns a second, each a little uneven
                 wob += kTau * 1.5f * std::exp2(p.spread * 4.3f) * wobRate * 32 / sr; if (wob > kTau) { wob -= kTau; wobRate = .85f + .3f * (rng.next() * .5f + .5f); }
                 m = std::max(m * .5f, .35f + .45f * (.5f + .5f * std::sin(wob))) * (u < 1 ? 1.f : .8f); }
-            motion = m; const float fc = 1500 * std::pow(2.667f, m) * sweepTone; nf.tune(fc, 1.1f, sr); sl.tune(std::min(5500.f, 1.5f * fc), .7f, sr);
+            motion = m; const float fc = 1500 * std::pow(2.667f, m) * sweepTone; nf.tune(fc, 1.1f, fr); sl.tune(std::min(5500.f, 1.5f * fc), .7f, fr);
         }
         const float g = p.noiseRes; grain *= .7f; if (rng.next() * .5f + .5f < .03f + .12f * motion) grain += rng.next() * 3; // the bristles catching on the coating
         const float y = sl.low(nf.bandpass(w * (1 - .65f * g) + grain * g)) * (.7f + .5f * motion);
@@ -437,7 +439,7 @@ private:
     float wireAmt = 1, press = 1, strokeLen = .2f, sweepTone = 1, lp1 = 0, hp1 = 0, lpA = 1, hpA = 0, wenv = 0, wireK = 1, motion = 0; Svf sl, hb, wf;
     static constexpr int kString = 4096; // lowest string 11 Hz at 44.1 kHz, 47 Hz at 192 kHz
     Sound p; int model = 0, noiseMode = 0, nModes = 0, retune = 0, w = 0; uint64_t t = 0;
-    float sr = 44100, gain = 1, hard = .5f, env = 1, nenv = 1, cenv = 1, bend = 1, fade = 1, fading = 0, peak = 0, hp = 0, lp = 0, len = 100, z = 0; int quiet = 0;
+    float sr = 44100, fr = 44100, gain = 1, hard = .5f, env = 1, nenv = 1, cenv = 1, bend = 1, fade = 1, fading = 0, peak = 0, hp = 0, lp = 0, len = 100, z = 0; int quiet = 0;
     float ph[2] = {}, mph[6] = {};
     Mode mode[kModes]; Svf nf, cf, bp[2]; Rng rng; std::unique_ptr<float[]> buf; CymbalBank cym;
 };

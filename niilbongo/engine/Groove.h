@@ -250,7 +250,9 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
     // or late, louder or softer, longer or shorter, the same way each time; the backbeat sits a touch behind the beat.
     if (g.feel > 0) {
         uint32_t seed = 0x9E3779B9u * (uint32_t)(g.number + 1); auto r = [&] { seed = seed * 1664525u + 1013904223u; return (int)(seed >> 9 & 0xFFFF) / 32767.5f - 1; }; // -1..1
-        const float lay = g.kit == 0 ? 0.f : .06f; // 1.0.13 (long run, Stage 1): House's clap is programmed on the grid (real dance drummers: 1 ms ahead of the kick)
+        // 1.0.13 (long run, Stage 1): House's clap is programmed on the grid (real dance drummers: 1 ms ahead of the kick); DnB, Jungle,
+        // Hip-Hop, Breakbeat and Lo-fi write their backbeat's place in ms in the snare and clap rows (pad@ms), so no lean here.
+        const float lay = g.kit == 0 || g.kit == 3 || g.kit == 4 || g.kit == 5 || g.kit == 9 || g.kit == 10 ? 0.f : .06f;
         for (int i = 0; i < p.count; ++i) {
             GrooveHit& h = p.hit[i]; const bool back = (h.pad == 2 || h.pad == 3) && h.step % 8 == 4;
             h.at = std::clamp(h.at + g.feel * (.09f * r() + (back ? lay : 0.f)), 0.f, p.steps - .01f);

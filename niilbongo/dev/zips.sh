@@ -1,8 +1,8 @@
 #!/bin/bash
 # NiilBongo's release zips, made by GitHub's build (.github/workflows/build.yml) from the two systems' build/out-niilbongo folders:
 #   bash niilbongo/dev/zips.sh <folder for the zips> <Windows build/out-niilbongo, or -> <Mac build/out-niilbongo, or ->
-# NiilBongo-<version>-Windows.zip: FL Studio, VST3, Standalone, MIDI grooves, the guide, READ ME, LICENSE, CREDITS.
-# NiilBongo-<version>-Mac.zip:     FL Studio, VST3 (universal, signed ad hoc), MIDI grooves, the guide, READ ME, LICENSE, CREDITS.
+# NiilBongo-<version>-Windows.zip: FL Studio, VST3, Standalone, MIDI grooves, the guide, READ ME, LICENSE, CREDITS, the font's licence.
+# NiilBongo-<version>-Mac.zip:     FL Studio, VST3 (universal, signed ad hoc), MIDI grooves, the guide, READ ME, LICENSE, CREDITS, the font's licence.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)
@@ -17,6 +17,7 @@ pack() { # system, its build/out-niilbongo, the parts of it that ship
     find "$d" \( -name '*.pdb' -o -name '*.lib' -o -name '*.exp' -o -name '*.ilk' \) -delete
     cp -a "$T/MIDI grooves" "$ROOT/LICENSE" "$ROOT/docs/NiilBongo Users Guide.pdf" "$d/"
     cp "$ROOT/niilbongo/CREDITS.md" "$d/CREDITS.txt"
+    cp -a "$ROOT/ui/fonts/OFL.txt" "$d/Font licence.txt" # the window's typeface is inside the plugins, and its licence goes along
     sed "s/{V}/$V/g; s/{N}/$N/g" "$ROOT/niilbongo/dist/READ ME $os.txt" > "$d/READ ME.txt"
     rm -f "$OUT/NiilBongo-$V-$os.zip"; (cd "$d" && zip -qry -X "$OUT/NiilBongo-$V-$os.zip" .)
     echo "NiilBongo-$V-$os.zip: $(find "$d" -type f | wc -l) files, $(du -k "$OUT/NiilBongo-$V-$os.zip" | cut -f1) KB"

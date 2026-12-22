@@ -24,6 +24,23 @@ jobs:
       - run: cmake --build build --config Release --parallel
       # TapparSAW's tests run on its own branch (here its timing tests fail now and then on the runners)
       - run: ctest --test-dir build -C Release --output-on-failure -R niilbongo
+      - name: Pictures of the window in its three looks, when the commit's message asks for them with [pictures]
+        if: contains(github.event.head_commit.message, '[pictures]')
+        timeout-minutes: 8
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory pictures | Out-Null
+          $host1 = (Get-ChildItem build -Recurse -Filter NBFakeHost.exe)[0].FullName; $dll = (Get-ChildItem build/out-niilbongo -Recurse -Filter NiilBongo_x64.dll)[0].FullName
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          foreach ($k in 0, 1, 2) { # each look starts without the kits the one before it saved, and has two minutes; a stuck one leaves a picture of the screen
+            Remove-Item (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'NiilBongo') -Recurse -Force -ErrorAction Ignore
+            $p = Start-Process $host1 "`"$dll`" pictures/look${k}_ $k" -PassThru -NoNewWindow -RedirectStandardOutput "look$k.txt"
+            if (!$p.WaitForExit(120000)) { $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size); $b.Save("$pwd/pictures/stuck$k.png"); $p.Kill(); $p.WaitForExit() }
+            "look $k"; Get-Content "look$k.txt" | Select-String FAIL; Get-Content "look$k.txt" -Tail 1 }
+          Get-ChildItem pictures/*.bmp | ForEach-Object { $b = [System.Drawing.Bitmap]::FromFile($_.FullName); $b.Save($_.FullName.Replace('.bmp', '.png'), [System.Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); Remove-Item $_ }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-window-pictures, path: pictures/*.png, if-no-files-found: ignore }
       - run: Remove-Item build/out-niilbongo -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
         shell: pwsh
       - uses: actions/upload-artifact@v4
@@ -64,6 +81,21 @@ jobs:
       - run: |
           sw_vers; uname -m; unzip -q dl/nb-mac-out/nb-mac-out.zip -d out; unzip -q dl/nb-mac-open-test/nb-mac-open-test.zip
           ./NBMacOpenTest "out/FL Studio/NiilBongo/NiilBongo_x64.dylib" out/VST3/NiilBongo.vst3
+  pictures: # [pictures] in a commit's message: both systems' pictures of the window go on a draft that is never published, the way the zips travel (artifacts cannot be fetched from where the work is done)
+    needs: [windows, mac]
+    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[pictures]') }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: '*-window-pictures', path: dl }
+      - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          T=niilbongo-window-pictures
+          gh release view "$T" > /dev/null 2>&1 || gh release create "$T" --draft --target "$GITHUB_SHA" --title "NiilBongo window pictures (not a release: never publish)" \
+            --notes "Pictures of NiilBongo's window from GitHub's Windows and Mac machines, made by a push with [pictures] in its message. Not a release; it can be deleted at any time."
+          for d in dl/*/; do n=$(basename "$d"); (cd "$d" && zip -qr "../../$n.zip" .); done
+          ls -la *.zip; gh release upload "$T" *.zip --clobber
   zips:
     needs: [windows, mac, mac-open]
     runs-on: ubuntu-latest

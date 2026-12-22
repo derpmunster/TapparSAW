@@ -403,7 +403,7 @@ private:
     void useKit(const Kit& k) { switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; }
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
-    void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); show(); }
+    void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove
     // ---------- flair (1.0.5) ----------
     template <class F> void flairEdit(F change) { // a groove is needed to hear it: the kit's first one if none is chosen
         if (!d.groove.count) useGroove(ownGroove());
@@ -418,7 +418,7 @@ private:
             case 1: return q.len >= 16 ? L"Whole bar" : q.len == 8 ? L"Half a bar" : q.len == 4 ? L"One beat" : L"Half a beat";
             case 2: return q.pos == 0 ? L"Start of bar" : q.pos == 1 ? L"Middle" : L"End of bar";
             default: return std::to_wstring((int)std::lround(q.amount * 100)) + L" %"; } }
-    void shapeGroove(int speed, float swing, float feel) { { std::lock_guard<std::mutex> g(d.edit); d.shapeGroove(speed, swing, feel); } host.stateChanged(); hurt(btn[BGroove]); hurt(grooveBox); show(); }
+    void shapeGroove(int speed, float swing, float feel) { { std::lock_guard<std::mutex> g(d.edit); d.shapeGroove(speed, swing, feel); } host.stateChanged(); hurt(btn[BGroove]); hurt(grooveBox); hurt(hintBox); show(); }
     void grooveMenu() { // the kit's own grooves first, each with its family of variations, then every other kit's
         std::vector<MenuItem> m; const int kit = factoryIndex(), now = d.groove.number; m.push_back({1, L"No groove", now < 0});
         { /* 1.0.4: how any groove is played */ static const float sw[5] = {kAsWritten, 0, .12f, .22f, 1 / 3.f}, fe[4] = {kAsWritten, 0, .6f, 1.3f};
@@ -733,7 +733,7 @@ private:
         const Skin& s = skin();
         for (int i : {BPrev, BNext}) { const Box& b = btn[i]; if (!inDamage(b)) continue; const bool hot = hover == 2000 + i; if (hot) fill(g, b, s.controlHot); text(g, i == BPrev ? L"\x2039" : L"\x203A", b, type::Lead, hot ? s.words : s.quiet); }
         const Box& k = btn[BKit]; if (!inDamage(k)) return; const bool hot = hover == 2000 + BKit; if (hot) fill(g, k, s.controlHot);
-        const Box nameBox{k.x + 8, k.y + 2, k.w - 68, 22}, kindBox{k.x + 8, k.y + 26, 72, 16}, tempoBox{k.x + k.w - 52, k.y + 2, 44, 22}, bpmBox{k.x + k.w - 52, k.y + 26, 44, 16};
+        const Box nameBox{k.x + 8, k.y + 2, k.w - 60, 22}, kindBox{k.x + 8, k.y + 26, 72, 16}, tempoBox{k.x + k.w - 52, k.y + 2, 44, 22}, bpmBox{k.x + k.w - 52, k.y + 26, 44, 16};
         if (inDamage(nameBox)) { const std::wstring name = fit(upper(toWide(d.kit.name)), type::Lead, nameBox.w - 16, true); const float nw = type::width(name, type::Lead, true);
             text(g, name, {nameBox.x, nameBox.y, nw + 4, nameBox.h}, type::Lead, s.words, StringAlignmentNear, FontStyleBold); chevron(g, nameBox.x + nw + 10, nameBox.y + 12, hot ? s.words : s.quiet); }
         if (inDamage(tempoBox)) text(g, std::to_wstring((int)std::lround(d.tempo())), tempoBox, type::Lead, s.words, StringAlignmentFar, FontStyleBold);
@@ -823,9 +823,10 @@ private:
         if (shown(BGRoll)) button(g, BGRoll, L"To piano roll");
         if (shown(BGSong)) button(g, BGSong, L"With song", d.follow.load()); else if (inDamage(btn[BGSong])) text(g, L"Space plays", btn[BGSong], type::Small, s.quiet);
         if (const Box& q = btn[BGroove]; inDamage(q)) { fill(g, q, hover == 2000 + BGroove ? s.controlHot : s.control); const bool some = d.groove.count > 0;
-            char t[24]; std::snprintf(t, sizeof t, "%d bpm%s", (int)std::lround(d.groove.bpm), d.gSpeed == 0 ? " /2" : d.gSpeed == 2 ? " x2" : ""); const std::wstring bpm = toWide(t); const float tw = some ? type::width(bpm, type::Small) + 8 : 0;
-            left(g, some ? toWide(d.groove.name) : L"No groove", {q.x + 8, q.y, q.w - 28 - tw, q.h}, some ? s.words : s.quiet);
-            if (some) text(g, bpm, {q.x + q.w - 22 - tw, q.y, tw, q.h}, type::Small, s.quiet, StringAlignmentFar);
+            const std::wstring name = some ? toWide(d.groove.name) : L"No groove", bpm = grooveTempo(); float tw = some ? type::width(bpm, type::Small) + 8 : 0;
+            if (type::width(name, type::Body) * type::kSpare > q.w - 28 - tw) tw = 0; // a long name has the room, and its tempo is on the hint line
+            left(g, name, {q.x + 8, q.y, q.w - 28 - tw, q.h}, some ? s.words : s.quiet);
+            if (tw > 0) text(g, bpm, {q.x + q.w - 22 - tw, q.y, tw, q.h}, type::Small, s.quiet, StringAlignmentFar);
             chevron(g, q.x + q.w - 12, q.y + q.h / 2, s.quiet); }
         if (const Box& q = grooveBox; inDamage(q)) { // the pattern: a row for each pad it plays, a column for each sixteenth
             fill(g, q, hover == 3001 ? s.controlHot : s.control); const nb::Pattern& p = d.groove; // a field like the groove's name beside it: it can be dragged out
@@ -839,6 +840,7 @@ private:
         if (inDamage(hintBox)) { const std::wstring t = hintText(); const size_t nl = t.find(L'\n'); left(g, t.substr(0, nl), {hintBox.x, hintBox.y + 4, hintBox.w, 20}, s.words);
             if (nl != std::wstring::npos) left(g, t.substr(nl + 1), {hintBox.x, hintBox.y + 24, hintBox.w, 20}, s.quiet); }
     }
+    std::wstring grooveTempo() const { char t[24]; std::snprintf(t, sizeof t, "%d bpm%s", (int)std::lround(d.groove.bpm), d.gSpeed == 0 ? " /2" : d.gSpeed == 2 ? " x2" : ""); return toWide(t); }
     std::wstring hintOf(int c) { // one line on what the control under the mouse does
         const Ctl& k = ctls[c]; const int m = std::clamp((int)std::lround(sound().model), 0, kNumModels - 1);
         if (k.of == OfAggro) return L"The whole kit: 50 as made, down mellow, up driven and clipped.";
@@ -864,7 +866,8 @@ private:
         if (hover == 3000) return L"The selected pad's hit.\nDrag it out of the window to get it as a WAV file.";
         if (hover == 3001) return d.groove.count ? L"The groove, one row for each pad it plays.\nDrag it out of the window to get it as a MIDI file with this kit's notes." : L"Grooves are drum patterns for every kit.\nClick to pick one.";
         if (hover == 2000 + BGPlay) return L"Plays the groove on its own, at the song's tempo.\nClick again to stop.";
-        if (hover == 2000 + BGroove || hover == 2000 + BGPrev || hover == 2000 + BGNext) return L"Grooves: patterns in the style of each kit, each with variations (Intro, Break, Fill...). This kit's own come first.\nSpeed, Swing and Feel at the top of the menu change how any groove is played, also in its MIDI.";
+        if (hover == 2000 + BGroove || hover == 2000 + BGPrev || hover == 2000 + BGNext) return (d.groove.count ? toWide(d.groove.name) + L", " + grooveTempo() + L". Grooves in the style of each kit, with variations (Intro, Break, Fill...). This kit's own come first." // 1.0.13: the whole name, also when the field has to cut it
+                                                                                                                  : std::wstring(L"Grooves: patterns in the style of each kit, each with variations (Intro, Break, Fill...). This kit's own come first.")) + L"\nSpeed, Swing and Feel at the top of the menu change how any groove is played, also in its MIDI.";
         if (hover == 2000 + BGRoll) return L"Puts the groove into the piano roll of this channel, with this kit's notes.\nWith song switches off, so the groove does not play twice.";
         if (hover == 2000 + BGSong) return L"On: the groove starts and stops with the song and keeps to its bars.\nOff: it plays only from its own Play button.";
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";

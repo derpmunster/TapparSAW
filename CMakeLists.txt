@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
+set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "The oldest macOS the plugins run on") # before project(), which otherwise takes the building Mac's own version
 project(TapparSAW VERSION 1.13.0 LANGUAGES CXX)
 if(APPLE)
-  set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "")
   enable_language(OBJCXX)
+  add_compile_options(-Werror=unguarded-availability-new) # nothing newer than that without a check
 endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_OBJCXX_STANDARD 17)

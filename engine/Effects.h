@@ -257,9 +257,10 @@ private:
     // up early with a mid push, Lead has the most gain and a scooped stack, Bass is dark with a low mid dip.
     struct AmpVoice { float gain, span, shift, loHz, lo0, lo1, midHz, mid0, mid1, hiHz, hi0, hi1, power, sag, top, out; };
     static constexpr AmpVoice kAmps[4] = { // gain, drive span (octaves), bias shift, low shelf Hz dB at Tone 0 and 1, mid Hz dB dB, high shelf Hz dB dB, power gain, sag, transformer top Hz, output
+    // Crunch and Lead gain tripled in 1.13 cycle 27: a decaying string has to stay in the clipping region for seconds, as it does through a real amp's 40 to 60 dB (the recordings hold their level and their 2.5 to 5 kHz bite for 1.5 s where ours faded 6 to 11 dB)
         {1.0f, 2.0f, .12f, 120, 2, -2, 700, -1, -4, 2800, -6, 5, 1.2f, .15f, 9000, 1.3f},
-        {3.5f, 3.5f, .25f, 120, 3, -3, 600, 1, -2, 2800, -6, 6, 1.8f, .45f, 8000, 1.f},
-        {8.0f, 4.0f, .35f, 120, 2, -4, 500, 0, -6, 2800, -8, 5, 1.4f, .30f, 8500, 1.f},
+        {10.5f, 3.5f, .25f, 120, 3, -3, 600, 1, -2, 2800, -6, 6, 1.8f, .45f, 8000, 1.f},
+        {24.f, 4.0f, .35f, 120, 2, -4, 500, 0, -6, 2800, -8, 5, 1.4f, .30f, 8500, 1.f},
         {1.6f, 2.5f, .18f, 80, 4, 0, 350, -2, -6, 1800, -9, 2, 1.6f, .25f, 4500, 1.f}};
     static float bendS(int type, float x, float& px, double& pF) { // one sample through a curve by its antiderivative, with its own memory
         const float d = x - px; const double F = shapeF(type, x); const float y = std::fabs(d) > 1e-3f ? float((F - pF) / (double)d) : shape(type, .5f * (x + px)); px = x; pF = F; return y;

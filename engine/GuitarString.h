@@ -24,15 +24,16 @@ struct GuitarKind {
         float body[6][3];                            // Hz, Q, dB: the body's resonances, or for an electric the pickup's (body[0]) and the hollow body's
         int electric;                                // 0 acoustic, 1 single coil, 2 humbucker, 3 hollow body
         int courses;                                 // 1 single strings, 2 pairs in unison, 3 the twelve-string's octave pairs on the lower four
+        float tilt = 0;                              // how much brighter each string is plucked than the one below it, in octaves of pickHz (1.13): heavy wound strings are dark, thin ones bright
     };
     enum { KNylon, KSteel, KParlour, KTwelve, KSingle, KHumbucker, KJazz, KUkulele, KMandolin, KBanjo, kKinds };
     static const Kind& kindAt(int i) {
         static const Kind k[kKinds] = {
-            {6, {40, 45, 50, 55, 59, 64}, {4e-5f, 3e-5f, 2.5e-5f, 1.5e-5f, 1.2e-5f, 1e-5f}, 1.52f, 33, 7100, .14f, 3.72f, 3440, .157f, 2575, 1.11f, 41, 195, {{100, 7, 8.5f}, {200, 5, 5}, {420, 5, -4.8f}, {1050, 2, -4.4f}, {1700, 3, -4}, {2800, 3, 4.5f}}, 0, 1},      // nylon: the classical guitar (fitted again in 1.13 cycle 23: 20.8 -> 18.3; level 1.25 -> 1.11 keeps the presets where they were)
+            {6, {40, 45, 50, 55, 59, 64}, {4e-5f, 3e-5f, 2.5e-5f, 1.5e-5f, 1.2e-5f, 1e-5f}, 1.52f, 33, 7100, .14f, 3.72f, 3440, .157f, 2575, 1.11f, 41, 195, {{100, 7, 8.5f}, {200, 5, 5}, {420, 5, -4.8f}, {1050, 2, -4.4f}, {1700, 3, -4}, {2800, 3, 4.5f}}, 0, 1, .45f},      // nylon: the classical guitar (fitted again in 1.13 cycle 23: 20.8 -> 18.3; level 1.25 -> 1.11 keeps the presets where they were; cycle 51: tilt .45, 18.3 -> 16.7)
             {6, {40, 45, 50, 55, 59, 64}, {1.2e-4f, 9e-5f, 7e-5f, 5e-5f, 3e-5f, 2.5e-5f}, 2.02f, 19.3f, 11200, .117f, 3.f, 14300, .14f, 3000, 1.05f, 38.2f, 797, {{98, 7, 11.8f}, {195, 5, 9.2f}, {430, 4, -2.2f}, {650, 4, -3.1f}, {1750, 3, -8.4f}, {3500, 3, 6.6f}}, 0, 1},   // steel: a big round body (fitted again in 1.13 cycle 23: 17.9 -> 16.3; level 1.26 -> 1.05 keeps the presets where they were)
             {6, {40, 45, 50, 55, 59, 64}, {1.2e-4f, 9e-5f, 7e-5f, 5e-5f, 3e-5f, 2.5e-5f}, 1.35f, 27.6f, 7400, .2f, 3.f, 8670, .15f, 3000, 1.33f, 75, 650, {{125, 7, 9}, {245, 5, 6.5f}, {520, 4, 3}, {800, 3, 2}, {1750, 3, -5}, {3600, 3, 4.5f}}, 0, 1},       // parlour: small and bright (steel moved up a quarter; 1.13: the small box's mids up 1.5 dB, less below 75 Hz)
             {6, {40, 45, 50, 55, 59, 64}, {1.2e-4f, 9e-5f, 7e-5f, 5e-5f, 3e-5f, 2.5e-5f}, 1.55f, 27.6f, 7400, .2f, 3.f, 8670, .14f, 3000, 1.4f, 29.4f, 526, {{98, 7, 11.8f}, {195, 5, 8.1f}, {430, 4, .9f}, {650, 4, -1.1f}, {1750, 3, -7.3f}, {3500, 3, 4.6f}}, 0, 3},   // twelve-string: the steel body with octave pairs
-            {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.15f, 29.9f, 8450, .062f, 2.73f, 3000, .155f, 3000, 1.06f, 42, 266, {{4085, 2.18f, 9.2f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1},                    // single coil: bright, glassy (fitted; refitted 1.13 cycle 16, 20.29 -> 19.96)
+            {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.15f, 29.9f, 8450, .062f, 2.73f, 3000, .155f, 3000, 1.06f, 42, 266, {{4085, 2.18f, 9.2f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1, .8f},                    // single coil: bright, glassy (fitted; refitted 1.13 cycle 16, 20.29 -> 19.96)
             {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.8f, 33, 5500, .12f, 3.5f, 3600, .12f, 2800, 1.26f, 45, 380, {{2700, 1.1f, 6.5f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 2, 1},                 // humbucker: warm, thick (between the single coil and the jazz box)
             {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 4.7f, 27.1f, 3380, .14f, 3.f, 3310, .076f, 2200, 1.f, 42, 455, {{2600, .84f, 6}, {170, 4, 5}, {350, 3, -1.1f}, {600, 3, -1.1f}, {0, 1, 0}, {0, 1, 0}}, 3, 1},         // hollow body jazz (fitted)
             {4, {60, 64, 67, 69, 0, 0}, {2e-5f, 1.5e-5f, 1.2e-5f, 1e-5f, 0, 0}, .9f, 33, 4300, .2f, 4.f, 2200, .2f, 2500, 1.9f, 180, 800, {{250, 6, 6}, {500, 4, 4}, {1100, 3, 1}, {2500, 3, 2}, {0, 1, 0}, {0, 1, 0}}, 0, 1},                          // ukulele: nylon, tiny body (from the nylon fit)
@@ -44,7 +45,7 @@ struct GuitarKind {
         if (!init) { for (int j = 0; j < kKinds; ++j) b[j] = k[j]; init = true;
             if (const char* e = std::getenv("GKIND")) { int j = 0; char name[16]; float val; int at = 0, n = 0; if (std::sscanf(e, "%d%n", &j, &n) == 1) { at = n; Kind& K = b[std::clamp(j, 0, kKinds - 1)];
                 while (std::sscanf(e + at, " %15[a-zA-Z0-9]=%f%n", name, &val, &n) == 2) { at += n; std::string nm = name;
-                    float* f = nm == "tau" ? &K.tau : nm == "per" ? &K.per : nm == "fd" ? &K.fd : nm == "aft" ? &K.aft : nm == "aftTau" ? &K.aftTau : nm == "pickHz" ? &K.pickHz : nm == "place" ? &K.place : nm == "noiseHz" ? &K.noiseHz
+                    float* f = nm == "tilt" ? &K.tilt : nm == "tau" ? &K.tau : nm == "per" ? &K.per : nm == "fd" ? &K.fd : nm == "aft" ? &K.aft : nm == "aftTau" ? &K.aftTau : nm == "pickHz" ? &K.pickHz : nm == "place" ? &K.place : nm == "noiseHz" ? &K.noiseHz
                         : nm == "level" ? &K.level : nm == "hpHz" ? &K.hpHz : nm == "radHz" ? &K.radHz : nm.size() == 2 && nm[0] == 'b' ? &K.body[nm[1] - '0'][2] : nm.size() == 2 && nm[0] == 'h' ? &K.body[nm[1] - '0'][0] : nm.size() == 2 && nm[0] == 'q' ? &K.body[nm[1] - '0'][1] : nullptr;
                     if (f) *f = val; } } } }
         return b[std::clamp(i, 0, kKinds - 1)];
@@ -73,7 +74,7 @@ struct GuitarPluck {
         GuitarPluck p; const float thumb = std::clamp((.25f - pick) / .25f, 0.f, 1.f); // the left quarter of Pick: the flesh of a thumb, wide and pushed towards the neck
         p.place = std::clamp(K.place * std::exp2(-2.2f * (position - .5f)) * (1 + .05f * v * wobble) * (K.electric ? 1.f : 1 + .25f * std::max(2 - s, 0) / 2) * (1 + .6f * thumb), .04f, .48f); // a thumb and the bass strings are plucked further from the bridge
         p.fc = K.pickHz * std::exp2(2.6f * (pick - .5f)) * std::pow(.45f + .9f * v, .6f) * std::exp2(.1f * v * wobble) * (open ? 1.1f : 1.f) * std::exp2(-1.2f * palm);
-        if (K.electric == 1) p.fc *= std::exp2(.8f * (s - 2.5f)); // the single coil's heavy wound strings are dark and its thin ones bright, .8 octaves a string (1.13 cycle 48: the recording climbs from 470 Hz on the low E to 2600 on the high E)
+        p.fc *= std::exp2(K.tilt * (s - .5f * (K.strings - 1))); // each string its own brightness (1.13 cycle 48: the recorded single coil climbs from 470 Hz on the low E to 2600 on the high E)
         p.soft = .85f + .55f * (1 - pick);                 // a finger rounds more than a pick
         p.fv = 7000 * std::exp2((2.6f - 1.6f * pick) * (v - .7f)); // a soft stroke bends the string over a wider patch: duller; a fingertip's patch grows with force far more than a pick's (1.13: a pick moves 2 to 4 st from soft to hard, as recorded, not 8)
         p.thumbHz = thumb > 0 ? 1200 * std::exp2(1.5f * (1 - thumb)) : 0;

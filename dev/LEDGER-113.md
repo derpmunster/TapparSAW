@@ -465,7 +465,7 @@ Plan: cycle 11 (A) worst 1, 12 (B) worst 2, 13 (A) worst 6, 14 (B) worst 3, 15 r
 | 21 | A | Worst 1 (track A8: drop D and DADGAD unbuilt) | A `Tuning` parameter appended to `enum Param` (Standard, Drop D, DADGAD; `kTuningOffsets` in Params.h), shown as a selector on the instrument panel for the six-string guitars, hint in Hints.h. `Guitar::openOf(K, s, tuning)` gives each string its open pitch; the model frets a note from the tuned string (Guitar.h), `stringFor` picks strings by it, `ModelIn::tuning` carries it from the patch. The keyboard chord voicer (Synth::strumAssign) voices in the tuning, so a D chord gets the open low D and A. Performances keep their written pitches (the model refrets them); the capo rule in `buildChopPass` lets a lowered string reach two frets under the nut and moves a note that would fall under its own nut onto a lowered string that has the pitch (or its octave), a muted hit anywhere, else the whole phrase goes up the octave as before: a riff in D sits on the low D. Two presets by `tools/tunings_113.py`: Drop D Chug (humbucker, palm, lead amp) and DADGAD Drone (steel, open, chamber); tags and character tables regenerated (`tags_15.py` now imports it and knows the guitar models). Move: a metal riff in D reaches D2 in drop D; a strummed D chord in DADGAD has its low D; standard tuning unchanged | Granite Chords in D: lowest note D3 (50) standard, D2 (38) in drop D and DADGAD; the riff's D2 band (65 to 82 Hz) -39.7 -> -29.1 dB of all under 2 kHz, D3 band -16.2 -> -17.7. A D chord from the keys with Strum .4: D2 band -41.0 standard, -37.2 drop D, -35.4 DADGAD (the test's 73 Hz level: DADGAD 35 dB over standard). Over the 690 performances, in drop D: key D 91 phrases sit an octave lower than in standard, 167 move a note, 188 ring the low open D; Eb 92 / 166 / 20; E 68 / 114 / 103; F to Ab 71 to 117 lower; C, Db, A, Bb, B unchanged. DADGAD: D 250 / 407 / 426; E 163 / 285 / 228. Guards: the probe's 46 files byte for byte the same as cycle 20 in standard tuning; EngineTest 0 failed with a new tunings check (Granite Chords in D lowest 50 vs 38, standard pass identical, DADGAD low D), Mac shim 0 failed; ceiling 53 (the two presets peak .37 and 1.12); no new DSP, CPU unchanged; presets 1,263 | yes | 73b43aa |
 | 22 | B | Worst 2 (Ambient: the lead sounds 54 % of the time, target 85 or more; the arp plays 4.0 notes a bar, target under 3) | `perf_112.py`: the 'slow' lead rhythms are long notes running into each other (two halves, a dotted whole, a whole, a quarter into a dotted half), an ambient landing is held through its bar and decays into the next phrase, and the line takes no breath before a phrase (the last note still ringing is the breath); the climax of a four-bar-or-longer line lands on a twelfth-fret natural harmonic when an open string has the note (budget one per line). The ambient arp is two or three notes a bar in a lilt (1, the and of 2, the and of 3; then 1 and 3), each string ringing until used again, and the phrase's last bar is one bass note and a harmonic chime (the twelfth or seventh fret of the highest string whose harmonic is a chord tone). Move: lead sounding 54 -> 85 or more; arp 4.0 -> under 3 notes a bar | Ambient lead: sounding 54 -> 88 %, notes a bar 1.8 -> 1.4, harmonics 0 -> .4 per 8 bars, identical bars 3 -> 27 % (long held bars repeat; an ambient line may), landings on chord tones 100 %. Ambient arp: 4.0 -> 2.7 notes a bar, harmonics 0 -> 1.4 per 8 bars, identical bars 83 -> 17 %, two-bar repeat 57 -> 50 %. Every other style's row unchanged (0 of 680 csv rows differ). Guards: probe Ambient Arp RMS -1.8 dB, Lead -2.0 dB (fewer notes), peaks unchanged, every other probe file byte for byte the same; EngineTest 0 failed, Mac shim 0 failed | yes | 7ce4327 |
 | 23 | A | Worst 3 (the nylon's attack 11.5 and partials 9.9, the steel's brightness 8.7: neither fitted since 1.12) | `dev/bench/guitar_fit.py` three rounds each against the FluidR3 nylon and steel (the fit bench rebuilt from the current table first). Nylon: tau 1.17 -> 1.52, fd 4300 -> 7100, aft .2 -> .14, aftTau 4.45 -> 3.72, pick 2080 -> 3440 Hz, radiation 234 -> 195 Hz, body 420 Hz -1.7 -> -4.8 dB, 1050 Hz -.7 -> -4.4 dB. Steel: tau 1.55 -> 2.02, per 27.6 -> 19.3, fd 7400 -> 11200, aft .2 -> .117, pick 8670 -> 14300 Hz, hp 29.4 -> 38.2 Hz, radiation 526 -> 797 Hz, body 195 Hz 8.1 -> 9.2, 430 Hz .9 -> -2.2, 650 Hz -1.1 -> -3.1, 1750 Hz -7.3 -> -8.4, 3500 Hz 4.6 -> 6.6 dB. The levels then brought back (nylon 1.25 -> 1.11, steel 1.26 -> 1.05) so the finished presets keep their loudness. Move: nylon score 20.82 and steel 17.91 down by .3 or more | Nylon 20.82 -> 18.26 (partials 9.9 -> 9.0, attack 11.5 -> 9.8, brightness 7.5 -> 5.9), steel 17.91 -> 16.29 (partials 8.2 -> 7.7, brightness 8.7 -> 6.2). Single notes: nylon centroid +86 to +207 Hz, steel +430 to +580 Hz; chords ring longer (steel chord 2 s after the strum +8 dB, nylon +9 dB; the decay times the recordings asked for). Presets: Country chords +.7 dB, House arp +.1, Pop chords -.4 (within the trims), Blues chords still 1.5; ceiling 53 -> 49 (Nylon and Saws, Fingerstyle Nylon, Steel Harmonics, Progressive Guitar Pluck, Nylon Waltz off it; Nylon Harmonics onto it). CPU: nylon 6.9 -> 7.6 % (+10 %, the fd that keeps the highs ringing; tau makes no difference), steel 7.8 -> 8.2 (+5 %). EngineTest 0 failed, Mac shim 0 failed | yes | 117813c |
-| 24 | B | Worst 4 (Hard rock and Punk leads 9 hammer-ons per 8 bars; Soul chords 6.0 hammers, target 2 to 4; House chords' stagger 5.9 ms, target 7 to 15) | `perf_112.py`: a riff lead's hammer-ons are a flourish within a budget (three per eight bars, chance .35 where two close notes meet on a string); the soul player's hammered decoration is one or two in eight bars, decided by the first section's dice (none in most two-bar phrases). `Synth.h` strum class 1 (the fast stroke) 7 -> 9 ms across six strings, 7.7 ms at Strum .35: a real fast downstroke (punk 5 to 12, house 7 to 15); `perfmeas_113.cpp` kStag[1] follows. Move: riff leads' hammer-ons to 2 to 4 per 8 bars, Soul chord hammers to 2 to 4, House stagger into 7 to 15 ms | Hammer-ons per 8 bars: Hard rock lead 9.0 -> 3.2, Punk lead 9.1 -> 2.9, Heavy metal lead 6.2 -> 2.7; Soul chords 6.0 -> 2.9 (chk 31 -> 34 %). Stagger at Strum .35: House 5.9 -> 7.7 ms, Punk 5.9 -> 7.7 (5 to 12), Heavy metal and Hard rock 7.7, Soul 7.7. 145 of 690 rows change (the class-1 chord styles and the riff leads), none else. Guards: probe Hard rock lead RMS -.6 dB, Heavy metal lead +.4, House chords peak 1.2 (-.1), no peak crossing 1.45; EngineTest 0 failed, Mac shim 0 failed; no CPU change | yes | see below |
+| 24 | B | Worst 4 (Hard rock and Punk leads 9 hammer-ons per 8 bars; Soul chords 6.0 hammers, target 2 to 4; House chords' stagger 5.9 ms, target 7 to 15) | `perf_112.py`: a riff lead's hammer-ons are a flourish within a budget (three per eight bars, chance .35 where two close notes meet on a string); the soul player's hammered decoration is one or two in eight bars, decided by the first section's dice (none in most two-bar phrases). `Synth.h` strum class 1 (the fast stroke) 7 -> 9 ms across six strings, 7.7 ms at Strum .35: a real fast downstroke (punk 5 to 12, house 7 to 15); `perfmeas_113.cpp` kStag[1] follows. Move: riff leads' hammer-ons to 2 to 4 per 8 bars, Soul chord hammers to 2 to 4, House stagger into 7 to 15 ms | Hammer-ons per 8 bars: Hard rock lead 9.0 -> 3.2, Punk lead 9.1 -> 2.9, Heavy metal lead 6.2 -> 2.7; Soul chords 6.0 -> 2.9 (chk 31 -> 34 %). Stagger at Strum .35: House 5.9 -> 7.7 ms, Punk 5.9 -> 7.7 (5 to 12), Heavy metal and Hard rock 7.7, Soul 7.7. 145 of 690 rows change (the class-1 chord styles and the riff leads), none else. Guards: probe Hard rock lead RMS -.6 dB, Heavy metal lead +.4, House chords peak 1.2 (-.1), no peak crossing 1.45; EngineTest 0 failed, Mac shim 0 failed; no CPU change | yes | 72ac8ed |
 
 ## Review 3 (cycle 15, after 96e6990)
 
@@ -762,3 +762,155 @@ Track A: A1 to A6 built; A7 and A8 open. Style cycles so far: Soul 1, House 1, H
 Plan: cycle 21 (A) worst 1 (A8 tunings), 22 (B) worst 2 (Ambient), 23 (A) worst 3 (a fit for the nylon and the steel), 24 (B) worst 4 (hammer-ons, Soul hammers, House stagger), 25 review 5. Then the ceiling, Country, A7, the second cycles.
 
 Checkpoint 4: `tapparsaw-1.13/checkpoints/Checkpoint 4 (cycle 20) - blues, jazz, banjo and single coil refits, twelve-string, string age.mp3` (+ timings, 2:54): Blues chords and bass, Jazz chords (before 1.12.0, after now), then bare-model notes rendered by the 1.12.0 and the current model bench: Banjo A3 and A4, Single Coil E3, Twelve-String E3, Parlour and Steel E3, Humbucker at Tone .1 and .95 (old and new strings). Ledger copy `checkpoints/ledger-cycle20.md`.
+
+## Review 5 (cycle 25, after 72ac8ed)
+
+Scores against the recordings: Nylon 18.26 (20.82 at review 4), Steel 16.29 (17.91), Single Coil 19.96, Jazz 16.31, Banjo 18.21. Biggest parts left: Single Coil partials 9.7 and attack 9.6, Nylon attack 9.8 and partials 9.0, Banjo noise 9.8, Jazz partials 8.7.
+
+CPU, 16 notes held, bare model, the machine idle (the Mandolin reads 10.8 to 14.1 on repeated runs of the 1.12.0 and the current bench alike: machine noise, no change):
+
+```
+Nylon Guitar     7.5 % of a core with 16 notes
+Steel Guitar     7.9 % of a core with 16 notes
+Twelve-String   11.7 % of a core with 16 notes
+Single Coil Guitar   9.0 % of a core with 16 notes
+Banjo            6.4 % of a core with 16 notes
+Mandolin        13.4 % of a core with 16 notes
+```
+
+Guitars presets at full velocity: 49 of 210 reach the 1.5 ceiling (53 of 208 at review 4). Presets 1,263. Library 690 performances, 1,800 phrases. Parameters: Tuning appended (Standard, Drop D, DADGAD).
+
+Probe against the baseline (1.12.0):
+
+```
+c_Campfire_Strum             held   -24.6 ( +6.2) dB  ring   -15.7 ( +4.3) dB  late   -21.5 ( +8.0) dB  peak     1.1 ( +0.0)
+c_Crunch_Rhythm              held   -18.5 ( +3.1) dB  ring   -11.6 (+11.7) dB  late   -19.1 (+13.4) dB  peak     0.4 ( -0.1)
+c_Humbucker_Clean            held   -21.0 ( +1.9) dB  ring   -22.0 ( +1.7) dB  late   -31.4 ( +1.8) dB  peak     0.6 ( -0.3)
+c_Jazz_Box_Ballad            held   -17.2 ( +2.1) dB  ring   -14.9 ( +2.6) dB  late   -21.4 ( +2.9) dB  peak     0.6 ( -0.2)
+c_Nylon_Guitar               held   -28.7 ( -0.8) dB  ring   -23.0 ( +4.3) dB  late   -33.2 ( +9.0) dB  peak     1.2 ( -0.0)
+c_Steel_Guitar               held   -23.4 ( +5.9) dB  ring   -16.4 ( +4.5) dB  late   -22.0 ( +8.3) dB  peak     1.2 ( +0.1)
+n_Humbucker_Clean_3          attack     6.7 ( -0.0) ms  centroid  1434.7 (+166.6) Hz  halo   -44.4 ( +1.7)   -32.5 ( -0.1)   -15.6 ( -0.1) dB  late    -8.8 ( +0.5) dB  peak     0.2 ( +0.0)
+n_Humbucker_Clean_6          attack     3.5 ( -3.1) ms  centroid  1582.5 (+133.0) Hz  halo   -40.7 ( +5.2)   -32.1 ( +0.3)   -15.6 ( -0.1) dB  late    -8.1 ( +1.2) dB  peak     0.3 ( -0.0)
+n_Humbucker_Clean_9          attack     3.4 ( -3.1) ms  centroid  1703.5 (+129.0) Hz  halo   -35.4 (+10.5)   -31.7 ( +0.4)   -15.5 ( -0.2) dB  late    -7.4 ( +2.3) dB  peak     0.4 ( -0.1)
+n_Nylon_Guitar_3             attack    15.4 ( -5.4) ms  centroid   906.6 (+132.0) Hz  halo   -38.4 ( -0.6)   -31.4 ( -3.4)   -15.3 ( -3.9) dB  late   -16.2 ( -3.6) dB  peak     0.3 ( -0.0)
+n_Nylon_Guitar_6             attack    15.6 ( +0.1) ms  centroid  1014.2 (+160.2) Hz  halo   -36.3 ( +0.7)   -31.2 ( -2.3)   -15.4 ( -3.2) dB  late   -16.0 ( -3.1) dB  peak     0.6 ( -0.0)
+n_Nylon_Guitar_9             attack    17.6 ( +5.2) ms  centroid  1112.4 (+178.2) Hz  halo   -34.9 ( +2.2)   -31.2 ( -1.3)   -15.6 ( -2.7) dB  late   -15.9 ( -3.0) dB  peak     0.9 ( +0.0)
+n_Overdriven_Lead_3          attack     2.6 ( -3.6) ms  centroid  2403.5 (+642.3) Hz  halo   -18.0 ( +5.9)   -23.1 ( +5.6)   -17.2 ( -1.9) dB  late     0.0 ( +5.5) dB  peak     0.3 ( +0.1)
+n_Overdriven_Lead_6          attack     2.5 ( -2.4) ms  centroid  2611.5 (+602.9) Hz  halo   -16.0 ( +6.6)   -19.6 ( +4.0)   -17.6 ( -2.3) dB  late     0.7 ( +4.1) dB  peak     0.3 ( +0.0)
+n_Overdriven_Lead_9          attack     1.6 ( -3.2) ms  centroid  2710.4 (+618.3) Hz  halo   -18.5 ( +7.0)   -20.3 ( +3.4)   -20.9 ( -5.4) dB  late     0.9 ( +3.1) dB  peak     0.3 ( +0.0)
+n_Steel_Guitar_3             attack    10.8 ( -0.0) ms  centroid  1889.3 (+662.1) Hz  halo   -31.3 ( -1.8)   -29.2 ( +0.1)   -18.6 ( -2.2) dB  late   -13.9 ( +1.7) dB  peak     0.3 ( -0.0)
+n_Steel_Guitar_6             attack    10.7 ( -0.0) ms  centroid  2162.0 (+559.8) Hz  halo   -31.0 ( -0.4)   -28.8 ( +1.0)   -18.1 ( -1.1) dB  late   -14.1 ( +1.6) dB  peak     0.5 ( -0.1)
+n_Steel_Guitar_9             attack     4.5 ( -6.1) ms  centroid  2432.9 (+468.9) Hz  halo   -30.6 ( -0.2)   -28.5 ( +1.2)   -17.6 ( -0.8) dB  late   -14.2 ( +1.6) dB  peak     0.8 ( -0.1)
+p_Ambient_Arp                rms   -18.5 ( -2.2) dB  peak     1.1 ( -0.1)  crest    19.4 ( +1.7) dB  bar swing    11.9 ( +9.8) dB  last-first   -11.7 (-12.2) dB
+p_Ambient_Bass               rms   -27.7 ( +0.1) dB  peak     0.3 ( +0.0)  crest    18.4 ( -0.0) dB  bar swing    21.0 ( +0.1) dB  last-first   -20.9 ( -0.1) dB
+p_Ambient_Chords             rms   -27.1 ( +0.9) dB  peak     0.4 ( -0.1)  crest    19.7 ( -2.6) dB  bar swing     7.4 ( -1.3) dB  last-first    -2.5 ( +0.6) dB
+p_Ambient_Lead               rms   -25.2 ( -1.3) dB  peak     0.5 ( -0.1)  crest    18.8 ( +0.2) dB  bar swing     1.6 ( -0.2) dB  last-first     0.9 ( +0.7) dB
+p_Blues_Arp                  rms   -15.0 ( +0.1) dB  peak     1.2 ( +0.0)  crest    16.3 ( +0.2) dB  bar swing     0.6 ( -0.1) dB  last-first     0.1 ( +0.0) dB
+p_Blues_Bass                 rms   -18.0 ( +0.1) dB  peak     0.5 ( -0.0)  crest    11.4 ( -0.2) dB  bar swing     0.7 ( -0.0) dB  last-first    -0.4 ( +0.0) dB
+p_Blues_Chords               rms   -13.5 ( +0.2) dB  peak     1.5 ( +0.0)  crest    16.9 ( -0.1) dB  bar swing     0.6 ( -0.5) dB  last-first    -0.5 ( +0.3) dB
+p_Blues_Lead                 rms   -19.8 ( +3.7) dB  peak     0.4 ( +0.0)  crest    12.8 ( -2.7) dB  bar swing     3.9 ( +0.6) dB  last-first    -3.5 ( -0.7) dB
+p_Country_Arp                rms   -17.5 ( +0.1) dB  peak     1.0 ( +0.0)  crest    17.8 ( -0.0) dB  bar swing     4.6 ( -0.1) dB  last-first    -4.0 ( -0.0) dB
+p_Country_Bass               rms   -16.4 ( -0.1) dB  peak     0.7 ( +0.0)  crest    13.2 ( +0.7) dB  bar swing     2.6 ( +0.1) dB  last-first    -1.2 ( -0.2) dB
+p_Country_Chords             rms   -13.2 ( +0.7) dB  peak     1.4 ( +0.1)  crest    16.2 ( -0.4) dB  bar swing     2.8 ( +1.3) dB  last-first    -2.7 ( -1.7) dB
+p_Country_Lead               rms   -25.2 ( +1.8) dB  peak     0.5 ( -0.0)  crest    18.5 ( -2.0) dB  bar swing     1.9 ( -4.1) dB  last-first    -1.9 ( +3.3) dB
+p_Hard_rock_Arp              rms   -21.6 ( +0.4) dB  peak     0.5 ( -0.3)  crest    16.4 ( -4.1) dB  bar swing     7.4 ( -1.5) dB  last-first     5.0 ( -2.1) dB
+p_Hard_rock_Bass             rms   -19.3 ( +0.0) dB  peak     0.8 ( +0.0)  crest    17.7 ( +0.0) dB  bar swing     2.8 ( +0.0) dB  last-first    -0.8 ( -0.2) dB
+p_Hard_rock_Chords           rms   -18.4 ( -0.3) dB  peak     0.4 ( -0.1)  crest    10.1 ( -1.5) dB  bar swing     1.0 ( -2.6) dB  last-first    -0.3 ( -1.5) dB
+p_Hard_rock_Lead             rms   -19.4 ( +1.5) dB  peak     0.4 ( +0.0)  crest    10.9 ( -1.1) dB  bar swing     1.4 ( -1.3) dB  last-first     0.6 ( -1.4) dB
+p_Heavy_metal_Arp            rms   -16.2 ( -1.2) dB  peak     0.7 ( -0.2)  crest    13.6 ( -0.7) dB  bar swing     0.3 ( +0.1) dB  last-first    -0.2 ( -0.1) dB
+p_Heavy_metal_Bass           rms   -16.7 ( -0.0) dB  peak     0.7 ( +0.1)  crest    14.0 ( +1.3) dB  bar swing     0.2 ( -0.1) dB  last-first    -0.0 ( -0.0) dB
+p_Heavy_metal_Chords         rms   -17.8 ( -1.9) dB  peak     0.6 ( -0.2)  crest    12.7 ( -0.6) dB  bar swing     0.3 ( +0.1) dB  last-first     0.0 ( -0.1) dB
+p_Heavy_metal_Lead           rms   -19.4 ( +1.2) dB  peak     0.4 ( +0.0)  crest    10.6 ( -0.9) dB  bar swing     0.5 ( +0.1) dB  last-first     0.3 ( +0.2) dB
+p_House_Arp                  rms   -22.7 ( +0.2) dB  peak     0.8 ( -0.0)  crest    21.0 ( -0.3) dB  bar swing     5.6 ( +0.0) dB  last-first    -1.7 ( -0.2) dB
+p_House_Bass                 rms   -17.5 ( +0.1) dB  peak     0.5 ( +0.0)  crest    11.3 ( +0.1) dB  bar swing     1.3 ( -0.0) dB  last-first    -0.6 ( +0.1) dB
+p_House_Chords               rms   -21.3 ( -1.2) dB  peak     1.2 ( -0.3)  crest    23.0 ( -0.5) dB  bar swing     0.8 ( -1.1) dB  last-first     0.8 ( -0.4) dB
+p_House_Lead                 rms   -19.2 ( +0.2) dB  peak     0.9 ( -0.1)  crest    18.6 ( -0.9) dB  bar swing     5.6 ( -0.1) dB  last-first    -2.3 ( +0.4) dB
+p_Jazz_Arp                   rms   -20.0 ( +1.6) dB  peak     0.4 ( -0.0)  crest    12.1 ( -1.9) dB  bar swing     1.8 ( -0.3) dB  last-first    -0.0 ( -0.2) dB
+p_Jazz_Bass                  rms   -18.6 ( +0.1) dB  peak     0.5 ( +0.0)  crest    13.3 ( +0.1) dB  bar swing     1.8 ( -0.0) dB  last-first    -1.8 ( +0.0) dB
+p_Jazz_Chords                rms   -19.3 ( -0.2) dB  peak     0.6 ( -0.2)  crest    15.5 ( -2.3) dB  bar swing     3.7 ( +2.3) dB  last-first    -3.7 ( -2.3) dB
+p_Jazz_Lead                  rms   -21.4 ( +0.1) dB  peak     0.6 ( -0.1)  crest    16.5 ( -1.6) dB  bar swing     7.0 ( -0.1) dB  last-first    -4.7 ( +0.0) dB
+p_Pop_Arp                    rms   -16.1 ( -1.5) dB  peak     0.8 ( -0.2)  crest    14.2 ( -0.4) dB  bar swing     3.8 ( -0.8) dB  last-first     3.2 ( +0.5) dB
+p_Pop_Bass                   rms   -18.3 ( +0.0) dB  peak     0.6 ( +0.0)  crest    14.1 ( +0.0) dB  bar swing     1.8 ( -0.0) dB  last-first    -1.2 ( +0.1) dB
+p_Pop_Chords                 rms   -11.5 ( +0.0) dB  peak     1.4 ( +0.0)  crest    14.4 ( +0.1) dB  bar swing     2.9 ( -2.0) dB  last-first     1.6 ( -1.5) dB
+p_Pop_Lead                   rms   -25.3 ( +1.9) dB  peak     0.3 ( +0.0)  crest    16.0 ( -1.2) dB  bar swing     6.0 ( -0.0) dB  last-first    -0.5 ( -0.5) dB
+p_Punk_Arp                   rms   -16.9 ( +2.8) dB  peak     1.0 ( +0.2)  crest    17.2 ( -1.0) dB  bar swing     2.6 ( -0.1) dB  last-first    -1.5 ( +0.2) dB
+p_Punk_Bass                  rms   -17.4 ( +0.3) dB  peak     0.9 ( -0.0)  crest    16.8 ( -0.4) dB  bar swing     1.6 ( -0.4) dB  last-first    -0.5 ( -0.1) dB
+p_Punk_Chords                rms   -19.0 ( -0.1) dB  peak     0.5 ( -0.0)  crest    13.7 ( -0.6) dB  bar swing     1.7 ( -0.3) dB  last-first    -1.7 ( +0.3) dB
+p_Punk_Lead                  rms   -16.8 ( +0.0) dB  peak     0.3 ( +0.0)  crest     7.6 ( +0.1) dB  bar swing     1.8 ( -0.2) dB  last-first    -0.2 ( -0.0) dB
+p_Soul_Arp                   rms   -16.9 ( +0.4) dB  peak     1.0 ( -0.0)  crest    16.9 ( -0.5) dB  bar swing     3.0 ( -0.1) dB  last-first    -2.3 ( +0.2) dB
+p_Soul_Bass                  rms   -16.7 ( +0.1) dB  peak     0.8 ( +0.0)  crest    14.9 ( +0.2) dB  bar swing     2.7 ( -0.0) dB  last-first    -0.2 ( -0.1) dB
+p_Soul_Chords                rms   -17.9 ( -0.7) dB  peak     0.6 ( -0.4)  crest    13.9 ( -3.5) dB  bar swing     2.8 ( -0.9) dB  last-first     0.8 ( -0.8) dB
+p_Soul_Lead                  rms   -24.5 ( +0.9) dB  peak     0.7 ( -0.0)  crest    20.9 ( -1.3) dB  bar swing     2.2 ( -0.1) dB  last-first     1.0 ( -0.1) dB
+```
+
+Performances after cycle 24:
+
+```
+style / role               n  n/bar sound   s/hit full  chk  palm   stag  vel%   mt16 same    vib bend slid  ham harm  endSD  push  phr8 rest clmx  alt rep2 open rise swng turn
+Ambient / Arp             10    2.7   100%  0.00 0.00    0%    0%    0.0    12%    83%   17%   0.0  0.0  0.0  0.0  1.4  604.7   1.5   1.6  0.0 0.32   40%   50%    0%  -16% 1.00    0%
+Ambient / Bass            10    0.9   100%  0.00 0.00    0%    0%    0.0    13%    94%   16%   0.0  0.0  0.0  0.0  2.0   24.4   2.9   1.6  0.0 0.36   40%   57%    0%   -7% 1.00    0%
+Ambient / Chords          10    2.8   100%  3.30 0.07    0%    0%   59.5    13%    95%   19%   0.0  0.0  0.0  0.0  0.0    0.0   4.4   1.6  0.0 0.65   36%   58%    0%   -6% 1.00    0%
+Ambient / Lead            10    1.4    88%  0.00 0.00    0%    0%    0.0    14%    91%   27%   1.3  0.0  0.2  0.7  0.4  629.5   4.0   4.0  1.0 0.60   22%   47%    0%  +22% 1.00    0%
+Blues / Arp               20    8.2    87%  1.80 0.21    0%   13%   12.5    12%    59%    3%   0.0  0.0  0.0  0.0  0.0  414.6   1.0   4.6  0.9 0.54   35%   19%   50%   +4% 1.86    0%
+Blues / Bass              20    7.7    83%  0.00 0.00    0%   98%    0.0    10%    53%   27%   0.0  0.0  0.0  0.0  0.0   39.8   0.0   2.1  0.0 0.29   56%    5%    1%   -0% 1.86   93%
+Blues / Chords            20   20.2    77%  3.20 0.00   10%   24%   35.7    18%    56%    0%   0.0  0.0  0.0  0.0  0.0   41.2   1.9   2.1  0.0 0.69   29%   24%   41%   -0% 1.86   93%
+Blues / Lead              20    2.9    60%  0.00 0.00    0%    0%    0.0    14%    82%    1%   3.7  3.9  0.5  2.4  0.0   56.9   2.0   6.2  1.8 0.28   25%    1%    2%  +28% 1.86    0%
+Country / Arp             15    8.0   100%  0.00 0.00    0%   43%    0.0    11%    58%    7%   0.0  0.0  0.0  0.0  0.0  420.0   0.5   2.7  0.0 0.29   36%   15%   59%   -2% 1.00    0%
+Country / Bass            15    4.3    92%  0.00 0.00    0%    0%    0.0     9%    73%   23%   0.0  0.0  0.0  2.7  0.0   17.6   0.0   2.7  0.0 0.56   74%   20%    0%   +0% 1.00    0%
+Country / Chords          15   22.5    82%  3.23 0.00    0%    0%   35.7    23%    56%   73%   0.0  0.0  0.0  0.0  0.0    0.0   0.0   2.7  0.0 0.49   30%   80%   36%   -1% 1.00    0%
+Country / Lead            15    3.6    58%  0.00 0.00    0%   32%    0.0    23%    77%    0%   2.1  3.6  0.3  2.9  0.0   91.9   0.0   4.5  1.6 0.18   18%    5%    0%  +44% 1.00    0%
+Hard rock / Arp           20    7.9    84%  5.20 0.47    0%   52%   35.7    11%    68%    0%   0.0  0.0  0.0  0.0  0.0  128.3  -0.1   6.9  1.2 0.47   38%   45%   34%  +11% 1.00    0%
+Hard rock / Bass          20    8.0    86%  0.00 0.00    0%   84%    0.0     9%    50%   45%   0.0  0.0  0.7  0.0  0.0   23.9  -3.3   2.9  0.0 0.27    4%   41%    4%   -1% 1.00    0%
+Hard rock / Chords        20   12.7    62%  2.76 0.00   12%   37%    7.7    10%    65%   30%   0.0  0.0  0.0  0.0  0.0    0.0  -2.0   5.3  0.6 0.67   74%   55%    2%   -2% 1.00    0%
+Hard rock / Lead          20    7.3    82%  0.00 0.00    0%   19%    0.0    15%    55%    0%   0.2  2.2  0.5  3.2  0.0   26.8  -2.0   5.3  0.8 0.75   23%    0%   29%  +13% 1.00    9%
+Heavy metal / Arp         22    8.0    84%  0.00 0.00    0%   98%    0.0    11%    50%   90%   0.0  0.0  0.0  0.0  0.0   26.4  -3.0   5.0  0.0 0.42   81%   86%    1%   +1% 1.00    0%
+Heavy metal / Bass        23   10.2    84%  0.00 0.00    0%   73%    0.0    10%    36%   38%   0.0  0.0  0.0  0.0  0.0   24.2  -3.6   5.1  0.0 0.25   29%   57%    0%   +0% 1.00    0%
+Heavy metal / Chords      23   22.5    91%  2.93 0.00   13%   61%    7.7    11%    43%   71%   0.0  0.0  0.0  0.0  0.0    0.0  -3.0   5.1  0.0 0.16   79%   57%    1%   +0% 1.00    0%
+Heavy metal / Lead        22    7.5    82%  0.00 0.00    0%   51%    0.0    12%    53%    5%   0.0  0.0  0.0  2.7  0.0   27.2  -3.0   8.3  0.6 0.44   24%    0%   78%   +7% 1.00    0%
+House / Arp               17    7.4    80%  0.00 0.00    0%  100%    0.0    15%    54%    0%   0.0  0.0  0.0  0.0  0.0  193.3  -0.4   4.2  0.6 0.55   34%    0%   50%   +2% 1.11    0%
+House / Bass              18    8.0    83%  0.00 0.00    0%  100%    0.0     7%    50%  100%   0.0  0.0  0.0  0.0  0.0   26.3   0.0   3.2  0.0 0.59    4%  100%    1%   +1% 1.11    0%
+House / Chords            18   13.6    28%  2.71 0.00   52%  100%    7.7     6%    41%    0%   0.0  0.0  0.0  0.0  0.0    0.0   0.0   3.2  0.8 0.57   34%   50%   56%   +2% 1.11    0%
+House / Lead              17    3.3    56%  0.00 0.00    0%    0%    0.0    12%    79%    0%   3.1  0.0  0.0  2.9  0.0   72.3   0.0   5.8  1.4 0.20   13%    0%    0%  +25% 1.11    0%
+Jazz / Arp                20    8.0   100%  0.00 0.00    0%    0%    0.0     9%    50%   45%   0.0  0.0  0.0  0.0  0.0  202.3   2.2   1.4  0.0 0.45   38%   42%    0%   -0% 2.26    0%
+Jazz / Bass               20    4.0    92%  0.00 0.00    0%    0%    0.0     8%    75%    1%   0.0  0.0  0.0  0.0  0.0   19.2   0.0   1.4  0.0 0.56   22%   33%    4%   -1% 2.26    0%
+Jazz / Chords             20    9.0    46%  3.00 0.00    0%    0%   35.7     8%    81%   10%   0.0  0.0  0.0  0.0  0.0    0.0  -3.1   7.2  1.6 0.41   27%   62%   25%   -1% 2.26    0%
+Jazz / Lead               20    2.9    51%  0.00 0.00    0%    0%    0.0    15%    82%    1%   1.3  0.0  0.6  2.8  0.0   52.0   2.0   5.8  2.3 0.35    8%   17%    0%  +26% 2.26    0%
+Pop / Arp                 12    7.6    88%  0.00 0.00    0%   28%    0.0    14%    54%   10%   0.0  0.0  0.0  0.0  0.0  346.4  -0.2   3.3  0.2 0.64   29%    0%   47%   +2% 1.00    0%
+Pop / Bass                13    8.0    83%  0.00 0.00    0%  100%    0.0     9%    50%   54%   0.0  0.0  0.0  0.0  0.0   20.7   0.0   2.8  0.0 0.49   64%   62%    0%   +0% 1.00    0%
+Pop / Chords              13   21.1    86%  2.63 0.00   22%    0%   35.7    20%    39%    0%   0.0  0.0  0.0  0.0  0.0    0.0   0.0   2.8  0.0 0.69   50%   50%   64%   +6% 1.00    0%
+Pop / Lead                12    2.7    59%  0.00 0.00    0%    0%    0.0    12%    83%    0%   2.7  0.0  0.0  2.0  0.0  143.0   0.0   4.5  1.8 0.28   25%   14%    0%  +29% 1.00    0%
+Punk / Arp                17    7.9    84%  0.00 0.00    0%   98%    0.0    11%    51%   70%   0.0  0.0  0.0  0.0  0.0   25.1  -3.0   2.8  0.0 0.47   84%   55%    5%   +2% 1.00    0%
+Punk / Bass               18    8.0    86%  0.00 0.00    0%   82%    0.0     9%    50%   57%   0.0  0.0  0.0  0.0  0.0   23.1  -3.2   2.9  0.0 0.54   24%   40%    0%   +0% 1.00    0%
+Punk / Chords             18   23.1    88%  3.00 0.00    0%   37%    7.7     8%    52%   53%   0.0  0.0  0.0  0.0  0.0    0.0  -5.0   2.9  0.0 0.44   70%   65%    5%   +1% 1.00    0%
+Punk / Lead               17    7.4    80%  0.00 0.00    0%   19%    0.0    13%    53%    0%   0.1  0.0  0.0  2.9  0.0   31.6  -5.0   6.6  0.8 0.63   15%    0%   27%   +9% 1.00    0%
+Soul / Arp                17    7.7    90%  0.00 0.00    0%   20%    0.0    12%    52%   20%   0.0  0.0  0.0  0.0  0.0  132.3   1.8   4.6  0.4 0.57   34%   10%    3%   -1% 1.42    0%
+Soul / Bass               18    6.3    89%  0.00 0.00    0%    8%    0.0    18%    62%    6%   0.0  0.0  0.0  0.0  0.0  179.0   2.7   3.3  0.0 0.78   26%   17%    1%   -5% 1.42    0%
+Soul / Chords             18   16.5    82%  2.44 0.00   34%    0%    7.7    16%    40%    0%   0.0  0.0  0.0  2.9  0.0    0.0   3.0   3.3  0.0 0.50   45%    0%   14%   +1% 1.42    0%
+Soul / Lead               17    2.8    61%  0.00 0.00    0%    0%    0.0    11%    82%    0%   2.9  0.6  0.4  2.2  0.0   80.9   3.0   4.2  1.6 0.16   17%   10%    0%  +23% 1.42    0%
+
+ALL / Arp                170    7.6    89%  0.82 0.08    0%   48%    5.7    12%    57%   26%   0.0  0.0  0.0  0.0  0.1  223.2  -0.1   3.9  0.4 0.47   46%   34%   24%   +1% 1.30    0%
+ALL / Bass               175    6.9    87%  0.00 0.00    0%   58%    0.0    10%    57%   32%   0.0  0.0  0.1  0.2  0.1   40.6  -0.7   2.9  0.0 0.46   32%   39%    1%   -1% 1.30   13%
+ALL / Chords             175   16.9    73%  2.91 0.00   15%   29%   21.5    13%    56%   24%   0.0  0.0  0.0  0.3  0.0    4.7  -0.7   3.8  0.3 0.51   49%   52%   24%   -0% 1.30   13%
+ALL / Lead               170    4.5    68%  0.00 0.00    0%   14%    0.0    14%    72%    3%   1.7  1.1  0.2  2.6  0.0   93.2  -0.1   5.7  1.4 0.39   19%   10%   16%  +22% 1.30    1%
+```
+
+Against the targets, new since review 4: Ambient lead sounding 88 % (85 or more) and arp 2.7 notes a bar (under 3); Hard rock, Punk and Heavy metal leads' hammer-ons 3.2, 2.9 and 2.7 per 8 bars; Soul chord hammers 2.9 (2 to 4); House chord stagger 7.7 ms (7 to 15), Punk 7.7 (5 to 12). Still outside or unmeasured: Country bass alternation 74 % (80), double stops unmeasured; Blues lead bends .6 a phrase (1 to 2); Ambient chord stagger 59.5 ms (60 to 100); the driven electrics' centroid against the amped recordings not measured since review 2.
+
+### Worst ten, rebuilt
+
+1. (B) Country's second cycle: the bass alternates root and fifth 74 % (target 80), double stops in the lead unmeasured and unwritten.
+2. (A) Single Coil 19.96: partials 9.7 and attack 9.6 are the worst parts of any model; the driven presets' centroid against the amped recordings unmeasured since the amps.
+3. (B) Blues' second cycle: the lead bends .6 a phrase (target 1 to 2, on chord tones); the chords' chk 10 %.
+4. (A) Track A7, double tracking: the CPU of a second voice unmeasured, the decision not taken.
+5. (B) Jazz's second cycle: the arp is p i m a at 8 even notes a bar, identical bars 45 %, velocity spread 9 %: a comper's fingerstyle varies the pattern.
+6. (B) Pop's second cycle: the lead never bends (the budget rounds to 0 in four-bar phrases); the chords' pattern repeats every two bars only half the time.
+7. (B) Ambient's second cycle: the chords' stagger 59.5 ms sits under the 60 to 100 target; the line's identical bars 27 %.
+8. (A) 49 of 210 presets at the 1.5 ceiling (under a quarter now, still the largest group).
+9. (A) The acoustic presets read 5 to 9 st darker than the FluidR3 acoustics on the preset bench (review 2): the presets' cutoffs, not the model.
+10. (A) Twelve-String 11.7 to 12.1 % of a core against the 12 % line.
+
+Track A: A1 to A6 and A8 built; A7 open. Style cycles so far: Soul 2, House 2, Hard rock 2, Heavy metal 3, Punk 2 (cycle 24 counted for the four it moved), Country 1, Pop 1, Blues 1, Jazz 1, Ambient 1. Quiet reviews: none yet (a review is quiet when its top three are the same items as the review before and nothing moved past a guard).
+
+Plan: 26 (B) Country 2, 27 (A) Single Coil and the driven centroid, 28 (B) Blues 2, 29 (A) A7 decision and the ceiling, 30 review 6, 31 (B) Jazz 2, 32 (A) the acoustic presets' brightness, 33 (B) Pop 2, 34 (A) Twelve-String CPU, 35 review 7, 36 (B) Ambient 2, then the final deliverables once three reviews are quiet or the styles are all at two and the worst ten stops moving.
+
+Checkpoint 5: `tapparsaw-1.13/checkpoints/Checkpoint 5 (cycle 25) - tunings, ambient, nylon and steel refits, riff leads, soul and house.mp3` (+ timings, 4:26): Ambient arp and lead, Hard rock lead, Soul chords, House chords (before 1.12.0, after now); bare Nylon and Steel E3 and E4 by the 1.12.0 and the current model bench; then the Tuning: a metal riff in D in standard tuning then drop D, a D chord from the keys in standard then DADGAD. Ledger copy `checkpoints/ledger-cycle25.md`.

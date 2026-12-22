@@ -695,9 +695,13 @@ def rowfeel(kit, pad, feel_):
     if kit == 21 and 200 <= pad < 300 and pad % 100 >= 32: return 0, 12
     if pad < 200 and kind_of(kit, pad % 100) in ("shaker", "tamb", "perc"): return -8, 4
     if family(kit, pad % 100) == "tom" and kit in TOM_FEEL: return TOM_FEEL[kit] # 1.0.12: tom fills rush a little in rock, lay back in hip-hop and lo-fi
-    if kit in LEAN and (family(kit, pad % 100) == "snare" or KITPADS[kit][2][pad % 100][1] == "clap"): return LEAN[kit], 0
+    if kit in LEAN and (family(kit, pad % 100) == "snare" or KITPADS[kit][2][pad % 100][1] == "clap"): return LEAN[kit], DRIFT.get(kit, {}).get("snare", 0)
     if pad in FEET.get(kit, {}): return FEET[kit][pad]
+    q = pad % 100
+    if kit in DRIFT and q < len(KITPADS[kit][2]) and KITPADS[kit][2][q] and KITPADS[kit][2][q][1] in DRIFT[kit]: return 0, DRIFT[kit][KITPADS[kit][2][q][1]]
     return 0, 0
+# 1.0.13 (Eetu on Breakbeat Main, more natural): the hat hand, the snare hand and the foot wander a few ms of their own, on top of the feel
+DRIFT = {9: {"hat": 5, "ohat": 5, "ride": 5, "kick": 4, "snare": 3}}
 # 1.0.13 (Eetu on Metal Double Bass: "no human drummer is completely on-time or strikes the drum exactly the same especially with
 # tight/fast timings"): the two feet wander a few ms, the left (Kick 2, which plays only in the double bass runs) a touch late
 FEET = {22: {0: (0, 3), 16: (1.5, 4)}}
@@ -1056,7 +1060,7 @@ for g in list(GROOVES):
 # ---------------------------------------------------------------- feel (1.0.1)
 # Eetu: more humanising for the groovy and shuffled grooves (start times, volume, length); techno and the other
 # machine styles stay straight. 0 is a machine, 1 a loose player; the engine (Groove.h) turns it into small moves.
-KIT_FEEL = [.25, 0, 0, .2, .45, .7, .1, 0, .1, .6, .8, .4, .6, .6, .5, .9, .3, .5, .3, 0, .4, .85, .3] # 1.0.13: Metal .2 -> .3 (Eetu: no drummer is exactly on time)
+KIT_FEEL = [.25, 0, 0, .2, .45, .7, .1, 0, .1, .75, .8, .4, .6, .6, .5, .9, .3, .5, .3, 0, .4, .85, .3] # 1.0.13: Metal .2 -> .3 (Eetu: no drummer is exactly on time), Breakbeat .6 -> .75 (Eetu: more natural)
 def feel(kit, name, swing):
     f = KIT_FEEL[kit]
     if f and (abs(swing) > .15 or any(w in name for w in ("Funk", "Shuffle", "Swing", "Laid Back", "Dusty", "Golden", "Bossa", "One Drop", "Ballad"))): f = min(1, f + .2)
@@ -1251,6 +1255,14 @@ def ramp(r, row, at, lo=.55):
         vs = [V[row[i]] for i in run]
         if len(run) < 3 or max(vs) - min(vs) > .05: continue # short, or already shaped by hand
         for n, i in enumerate(run): r[i] = digit(min(1, max(.1, vs[n] * (lo + (1 - lo) * n / (len(run) - 1)))))
+# 1.0.13 (Eetu on Breakbeat Main: "improve the dynamics/natural nature of the breakbeat grooves"): a drummer's strength is not a
+# dice throw per stroke, it moves: a little harder for a bar, easing off the next. walk() is that: a slow random walk over the
+# sixteenths (about a bar to turn), its spread sd; one for the player and one for each limb (the hat hand, the snare hand, the foot).
+LIMB = {"hat": 1, "ohat": 1, "back": 2, "kick": 3}
+def walk(seed, n, sd):
+    rnd = random.Random(seed); x, out, k = 0.0, [], .95
+    for _ in range(n): x = k * x + rnd.gauss(0, sd * math.sqrt(1 - k * k)); out.append(max(-2.2 * sd, min(2.2 * sd, x)))
+    return out
 def player(g):
     num, kit, name, bpm, swing, steps, parts = g
     if kit not in PLAYER: return g
@@ -1258,6 +1270,7 @@ def player(g):
     if label == "Accents" or num in SPECIAL_FILL or steps % 16: return g
     if kit == 21 and any(200 <= p < 300 for p in parts): return g # the brush grooves stay as made by hand
     P = PLAYER[kit]; vary = 0 if label == "Tight" else 1; bars = steps // 16; arc = P["arc"].get(bars, (1.0,) * bars)
+    bw = walk(num * 977 + 5, steps * 2, P["wander"][0]) if P.get("wander") and vary else None
     out = {}
     for p, row in parts.items():
         q = p % 100; nm = KITPADS[kit][2][q][0] if q < len(KITPADS[kit][2]) else ""; fam = family(kit, q); kind = kind_of(kit, q)
@@ -1275,8 +1288,13 @@ def player(g):
         elif P.get("kick") and fam == "kick" and p < 100 and len(at) >= 2 * bars: what = "kick"
         else: out[p] = row; continue # kick, toms, crash, pedal hat, risers (and a machine's snare and clap): as written
         rnd = random.Random(num * 7919 + p * 31 + 13); r = list(row); shaped = len({row[i] for i in at if V[row[i]] > .35}) > 1
+        lw = walk(num * 131 + LIMB.get(what, 9), steps * 2, P["wander"][1]) if P.get("wander") and vary and what in LIMB else None
         for i in at:
             v = V[row[i]]; s = i / 1.5 if trip else i; b = min(bars - 1, int(s // 16)); pos = int(s) % 4; beat = int(s) % 16 // 4
+            mood = 1 + bw[int(s)] + lw[int(s)] if lw else 1.0 # the player's strength rises and falls over a bar or two, all limbs and each its own
+            if what == "back" and v <= .35 and P.get("ghostvar") and s == int(s): # ghost notes: no two alike, softest just before the backbeat
+                k = int(s) % 8; f = (.78 if k == 3 else .88 if k == 5 else 1.06 if k in (6, 7) else 1.0) * (1 + vary * .22 * rnd.uniform(-1, 1))
+                r[i] = digit(min(.42, max(.14, v * f * mood))); continue
             if what in ("hat", "back", "kick") and v <= .35: continue # a ghost stays a ghost
             if what == "back":
                 if int(s) % 8 != 4 or s != int(s): continue
@@ -1297,7 +1315,7 @@ def player(g):
             elif "hat16" in P: f = P["hat16"][int(s) % 16] if s == int(s) else P["hat16"][1]
             elif P.get("shape") and shaped: f = P["beat"][beat] # written with accents already: they stay, the bar's accent cycle on top
             else: f = P["hat"][pos] * P["beat"][beat] if s == int(s) else P["hat"][1]
-            nv = v * f * arc[b] + vary * (P.get("kickjit", P["jit"]) if what == "kick" else P["jit"]) * rnd.uniform(-1, 1) * v
+            nv = v * f * arc[b] * mood + vary * (P.get("kickjit", P["jit"]) if what == "kick" else P["jit"]) * rnd.uniform(-1, 1) * v
             if what == "tomline" and i >= steps - 16 and sum(1 for j in at if j >= steps - 16) < 3: continue # the last bar's fill notes stay
             if what in ("pulse", "hand", "accent", "line", "tomline"): nv = min(nv, v) # never louder than written
             r[i] = digit(min(1, max(.1, nv)))
@@ -1312,7 +1330,7 @@ DRUMMER = dict(beat=(1.0, .9, .96, .88), back=(.94, 1.0), kick=(1.0, .96, .93, .
 PLAYER.update({
     3: dict(DRUMMER, hat=(1.0, .75, .88, .75), jit=.04),    # DnB
     4: dict(DRUMMER, hat=(1.0, .66, .8, .68), jit=.06),     # Jungle
-    9: dict(DRUMMER, hat=(1.0, .66, .8, .68), jit=.06),     # Breakbeat
+    9: dict(DRUMMER, hat=(1.0, .56, .74, .6), beat=(1.0, .84, .94, .82), back=(.9, 1.0), kick=(1.0, .9, .84, .76), jit=.14, kickjit=.12, wander=(.07, .06), ghostvar=True), # Breakbeat (1.0.13: Eetu, more natural)
     5: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07),    # Hip-Hop
     10: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07)})  # Lo-fi Chill
 # The live kits: GM Acoustic a rock drummer (GMD rock: "e" .61, "and" .79, "a" .75); Metal tight, the cymbal hand accenting the beat,
@@ -1399,7 +1417,8 @@ def ghosts(g):
 PLAYED = {0: "played by a producer's hand: hat accents on the \"and\", an accent cycle across the bar, bars that breathe, percussion softer between its accents",
           6: "programmed accents: hats on the beat, sixteenths soft, rolls that rise; percussion softer between its accents",
           **{k: "programmed accents on the hats; percussion lines accented, softer between, moving from bar to bar" for k in (1, 2, 7, 8)},
-          **{k: "played by a drummer's hands: hats lead on the beat, the backbeat and kick vary a little, bars that breathe; percussion softer between its accents" for k in (3, 4, 9, 5, 10, 20)},
+          **{k: "played by a drummer's hands: hats lead on the beat, the backbeat and kick vary a little, bars that breathe; percussion softer between its accents" for k in (3, 4, 5, 10, 20)},
+          9: "played by a funk drummer: hats lead on the beat, the strength rising and falling over a bar or two, ghost notes no two alike, each hand and the foot a few ms off the grid in its own way",
           22: "played by a metal drummer: the cymbal hand accents the beat, the double bass two feet that differ in strength and time, bars that breathe a little",
           21: "played by a jazz drummer: ride quarter notes nearly even, 2 and 4 a touch over, the skip note softer than the beat"}
 GROOVES[:] = [player(ghosts(two_hands(g))) for g in GROOVES]

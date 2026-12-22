@@ -16,8 +16,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "TapparSAW"
       VALUE "ProductName", "TapparSAW"
-      VALUE "FileVersion", "1.12.0"
-      VALUE "ProductVersion", "1.12.0"
+      VALUE "FileVersion", "1.13.0"
+      VALUE "ProductVersion", "1.13.0"
       VALUE "LegalCopyright", "MIT licence"
       VALUE "OriginalFilename", "TapparSAW.exe"
     END

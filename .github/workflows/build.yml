@@ -24,12 +24,18 @@ jobs:
       - run: ctest --test-dir build -C Release --output-on-failure
       - name: Pictures of the window in its three looks, when the commit's message asks for them with [pictures]
         if: contains(github.event.head_commit.message, '[pictures]')
+        timeout-minutes: 8
+        continue-on-error: true
         shell: pwsh
         run: |
           New-Item -ItemType Directory pictures | Out-Null
           $host1 = (Get-ChildItem build -Recurse -Filter FakeHost.exe)[0].FullName; $dll = (Get-ChildItem build/out -Recurse -Filter TapparSAW_x64.dll)[0].FullName
-          foreach ($k in 0, 1, 2) { & $host1 $dll "pictures/look${k}_" $k | Select-String FAIL }
-          Add-Type -AssemblyName System.Drawing
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          foreach ($k in 0, 1, 2) { # each look starts without the presets the one before it saved, and has two minutes; a stuck one leaves a picture of the screen
+            Remove-Item (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TapparSAW/Presets') -Recurse -Force -ErrorAction Ignore
+            $p = Start-Process $host1 "`"$dll`" pictures/look${k}_ $k" -PassThru -NoNewWindow -RedirectStandardOutput "look$k.txt"
+            if (!$p.WaitForExit(120000)) { $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height; [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size); $b.Save("$pwd/pictures/stuck$k.png"); $p.Kill(); $p.WaitForExit() }
+            "look $k"; Get-Content "look$k.txt" | Select-String FAIL; Get-Content "look$k.txt" -Tail 1 }
           Get-ChildItem pictures/*.bmp | ForEach-Object { $b = [System.Drawing.Bitmap]::FromFile($_.FullName); $b.Save($_.FullName.Replace('.bmp', '.png'), [System.Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); Remove-Item $_ }
       - uses: actions/upload-artifact@v4
         with: { name: windows-window-pictures, path: pictures/*.png, if-no-files-found: ignore }

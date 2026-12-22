@@ -5,5 +5,5 @@ bash dev/buildapp.sh
 python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 tests/AppSmoke.cpp -luser32 -lgdi32 -ladvapi32 -o /tmp/b/AppSmoke.exe 2>&1 | grep -A3 error
 # Wine finds an audio output only if ALSA has one: a null device, which plays nothing at the right pace
 [ -e "$HOME/.asoundrc" ] || echo 'pcm.!default { type null }' > "$HOME/.asoundrc"
-pgrep -f "Xvfb :9" >/dev/null || (Xvfb :9 -screen 0 1400x900x24 >/dev/null 2>&1 &); sleep 1
+pgrep -f "Xvfb :9 " >/dev/null || (Xvfb :9 -screen 0 1400x900x24 >/dev/null 2>&1 &); sleep 1
 echo "-- app"; bash "$ROOT"/dev/w.sh AppSmoke.exe 2>&1 | grep -E "PASS|FAIL|^ "

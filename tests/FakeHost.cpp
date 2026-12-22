@@ -284,6 +284,7 @@ int main(int argc, char** argv) {
         setp("Filter Resonance", .15f);
     }
     { // the controller page: Settings, MIDI controller, last entry
+        click(e, 716, 36); for (int k = 0; k < 2; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RIGHT, 0); PostMessageA(e, WM_KEYDOWN, VK_UP, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1071, 36); pump(60); check(!GetWindow(e, GW_CHILD), "the controller page opened from Presets leaves no search box behind"); click(e, 1068, 94); click(e, 757, 36);
         for (int k = 0; k < 2; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RIGHT, 0); PostMessageA(e, WM_KEYDOWN, VK_UP, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 1071, 36); pump(60); shot(e, dir, "controller");
         auto cc = [](int n, int v) { int m = 0xB0 | n << 8 | v << 16; plug->MIDIIn(m); plug->Idle_Public(); }; cc(74, 70); shot(e, dir, "controller2");
         click(e, 96, 170); cc(50, 10); pump(120); setp("Filter Cutoff", 0); cc(50, 1); cc(50, 40); check(std::abs(getp(cut) - 40 * 65536 / 127) < 900, "a control can be taught another number"); const int c1 = getp(cut); cc(74, 100); cc(74, 110); check(getp(cut) == c1, "and no longer listens to the old one");

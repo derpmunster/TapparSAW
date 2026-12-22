@@ -39,6 +39,7 @@ int Panel::height(bool app) { return (int)std::lround((H + (keysShown(app) ? KB 
 #include "Skins.h"
 #include "Wordmark.h"
 
+static std::wstring counted(size_t n) { std::wstring s = std::to_wstring(n); if (s.size() > 3) s.insert(s.size() - 3, L","); return s; } // 1263 as 1,263
 static std::wstring wideText(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
     std::wstring r; const auto* p = (const unsigned char*)s;
     while (*p) {
@@ -737,7 +738,7 @@ private:
     bool browserRight(float x, float y) { const int h = homeAt(x, y); if (h < kRowHover) return h >= 0; tagMenu(found[top + h - kRowHover], x, y); return true; }
     std::wstring homeHint(int h) const {
         if (h >= kRowHover) { const Row& r = rows[found[top + h - kRowHover]]; return wideText(r.name.c_str()) + L": click to load it and play it. Double-click to hear its phrase. The star makes it a favourite, a right-click shows more"; }
-        const Chip& c = chips[h - kChipHover]; const int n = counts[c.list][c.i]; const std::wstring many = std::to_wstring(n) + (n == 1 ? L" preset" : L" presets");
+        const Chip& c = chips[h - kChipHover]; const int n = counts[c.list][c.i]; const std::wstring many = counted((size_t)n) + (n == 1 ? L" preset" : L" presets");
         if (c.list == ByTrait) { static const wchar_t* says[kNumTraits] = {L"among the darkest of its role", L"among the brightest of its role", L"a wide stereo image", L"keeps moving while a note is held", L"plainly distorted", L"a hard, quick attack", L"a soft, slow attack"}; return wideText(kTraits[c.i]) + L", measured: " + says[c.i] + L". " + many + L" with the other filters. Lit words add up: each one must hold"; }
         return wideText((c.list == ByRole ? kCategories : c.list == ByStyle ? kStyles : kLikes)[c.i]) + L": " + many + L" with the other filters as they are. Light more in one list to let any of them through";
     }
@@ -799,7 +800,7 @@ private:
         }
         button(g, BShowAll, L"Show all", false, bf.any() || coll != 0 || nearTo >= 0);
         // the list
-        left(g, std::to_wstring(found.size()), {kListX + 72, kTop + 8, 48, 20}, skin().quiet);
+        left(g, counted(found.size()), {kListX + 72, kTop + 8, 48, 20}, skin().quiet);
         drop(g, BColl, coll == 0 ? L"All collections" : wideText(colls[coll].c_str()));
         static const wchar_t* played[] = {L"Played and sequences", L"Played only", L"Sequences only"}; drop(g, BPlayed, played[bf.played]);
         searchField(g, searchBox());
@@ -966,7 +967,7 @@ private:
     // The three modes of the Sequencer tab, big since 1.9.3
     static constexpr int kModes[3] = {BModeSeq, BModeArp, BModeChop};
     void modeCards(Graphics& g, int lit) {
-        static const wchar_t* const name[3] = {L"Sequence", L"Arpeggiator", L"Axechops"}, * const what[3] = {L"A pattern from your key", L"Held keys take turns", L"900 written phrases"};
+        static const wchar_t* const name[3] = {L"Sequence", L"Arpeggiator", L"Axechops"}, * const what[3] = {L"A pattern from your key", L"Held keys take turns", L"1,800 written phrases"};
         for (int k = 0; k < 3; ++k) {
             const Box& b = btn[kModes[k]]; if (!inDamage(b)) continue; const bool on = k == lit; fill(g, b, on ? skin().accent : hover == 1000 + kModes[k] ? skin().controlHot : skin().control);
             text(g, name[k], {b.x + 12, b.y + 4, b.w - 16, 20}, type::Title, on ? skin().onAccent : skin().words, StringAlignmentNear, FontStyleBold); text(g, what[k], {b.x + 12, b.y + 23, b.w - 16, 16}, type::Body, on ? skin().onAccent : skin().quiet, StringAlignmentNear);
@@ -992,7 +993,7 @@ private:
         }
         scroll(g, chopList(), kChRows, (int)chopFound.size(), cs.page); searchField(g, chopFind());
         if (chopFound.empty()) text(g, L"Nothing matches. Choose All in a filter, or clear the search.", {kLeft, kChTop + 40, 504, 40}, type::Body, skin().words);
-        left(g, L"Search", {kLeft, chopFind().y, 52, 26}, skin().quiet); left(g, std::to_wstring(chopFound.size()) + (chopFound.size() == 1 ? L" phrase" : L" phrases"), {288, chopFind().y, 130, 26}, skin().quiet);
+        left(g, L"Search", {kLeft, chopFind().y, 52, 26}, skin().quiet); left(g, counted(chopFound.size()) + (chopFound.size() == 1 ? L" phrase" : L" phrases"), {288, chopFind().y, 130, 26}, skin().quiet);
         for (int b : {BChopUp, BChopDown}) { button(g, b, L""); chevron(g, btn[b].x + btn[b].w / 2, btn[b].y + btn[b].h / 2, b == BChopUp, skin().words); } button(g, BChopPrev, L"\u2039"); button(g, BChopNext, L"\u203A");
         // the chosen phrase
         const ChopInfo& c = kChops[cs.chop]; const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale; const float x = kChX, w = kRight - kChX;
@@ -1171,13 +1172,13 @@ private:
         m.sub.push_back(MenuItem::line()); m.sub.push_back({2992, L"Any other: standard MIDI numbers", k.choice == controls::Standard}); m.sub.push_back({2993, L"Show what each knob does..."}); return m;
     }
     void pickController(int r) {
-        if (r == 2993) { close(); editing = VCtl; relayout(); } else if (r == 2990 || r == 2992) controls::choose(r - 2990); else if (r >= 3000 && r < 3000 + kNumControllers) controls::choose(controls::idOf(r - 3000));
+        if (r == 2993) openController(); else if (r == 2990 || r == 2992) controls::choose(r - 2990); else if (r >= 3000 && r < 3000 + kNumControllers) controls::choose(controls::idOf(r - 3000));
         controls::state().teach = -1; dirty();
     }
     // Knobs act only in a project where they were mapped, so links made in the host are never overridden
     void mapKnobs(bool on) {
         ins.knobs = on; controls::state().teach = -1; host.stateChanged();
-        if (on) { toast.clear(); if (editing != VCtl) { close(); editing = VCtl; relayout(); } } // show what each knob does
+        if (on) { toast.clear(); if (editing != VCtl) openController(); } // show what each knob does
         else say(L"Your controller's knobs no longer change TapparSAW in this project.");
         dirty();
     }
@@ -1227,7 +1228,7 @@ private:
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.12.0\n\nA free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph. MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.");
+        else if (r == 4) win->message(L"TapparSAW 1.13.0\n\nA free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph. MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.\nTypeface: IBM Plex Sans Condensed, SIL Open Font License.");
         changed(); dirty();
     }
 
@@ -1509,6 +1510,7 @@ private:
         fill(g, {x - 20, cy - 14, 40, 28}, hot ? skin().discHot : skin().disc); fill(g, {x - 1, cy + 9, 2, 5}, skin().pointer); wchar_t t[8]; swprintf(t, 8, L"%d", (int)std::lround(v * 100)); text(g, t, {x - 20, cy - 14, 40, 24}, type::Title, skin().pointer, StringAlignmentCenter, FontStyleBold);
     }
 
+    void openController() { close(); if (win) win->searchEnd(); editing = VCtl; relayout(); } // the Presets page and Axechops leave their search box behind otherwise
     void close() { stopRecording(false); ins.synth.compressor().solo = -1; controls::state().teach = -1; if (win) win->searchEnd(); editing = tab; relayout(); if (win && editing == VSeq && chopPage) chopSearch(); else if (editing == VBrowse) homeSearch(); }
     void go(int view) { // to another tab
         if (tab == VBrowse && view != VBrowse) { browsed = false; hearStop(); } close(); tab = editing = view; relayout();

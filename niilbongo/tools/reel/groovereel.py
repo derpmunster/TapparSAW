@@ -16,9 +16,9 @@ for line in open(os.path.join(here, "reel.txt"), encoding="utf-8"):
 got = subprocess.run([binary, os.path.join(work, "seg")] + [r["spec"] for r in rows], check=True, capture_output=True, text=True).stdout.split("\n")
 segs = []
 for r, out in zip(rows, got):
-    f = [int(x) for x in r["spec"].split(":")]
+    f = r["spec"].split(":"); song = [int(x.split("/")[1].rstrip("!")) for x in f[1].split(",")] if "," in f[1] else [] # a song: the bars of its sections
     x = np.fromfile(os.path.join(work, "seg%02d.raw" % int(out.split()[0])), dtype=np.int16).reshape(-1, 2).astype(np.float64) / 32768
-    segs.append(dict(r, len=float(out.split()[1]), x=x, kit=f[0], flags=f[4], pair=len(f) > 5))
+    segs.append(dict(r, len=float(out.split()[1]), x=x, kit=int(f[0]), flags=int(f[4]), pair=len(f) > 5, song=song))
 
 def kw(x): # K-weighting (BS.1770, 48 kHz)
     n = 1 << int(np.ceil(np.log2(len(x) + 4800))); fr = np.fft.rfftfreq(n, 1 / sr); z = np.exp(-2j * np.pi * fr / sr)
@@ -38,7 +38,7 @@ def limit(x, ceil=10 ** (-1 / 20)): # look-ahead peak limiter to -1 dBFS: 1 ms b
     for i in range(nb): cur = m[i] if m[i] < cur else min(m[i], 1 - (1 - cur) * rel); g[i] = cur
     return np.clip(x * np.interp(np.arange(nb * B), np.arange(nb) * B + B / 2, g)[:len(x), None], -ceil, ceil)
 
-TARGET = -15.0
+TARGET, LIMIT = -16.5, 4.0 # LUFS, and the most the limiter may take off a drum's peak, dB: the grooves' dynamics are what the reel shows (1.0.13; it was -15 and no bound)
 total = int((sum(s["len"] for s in segs) + 2.5) * sr); out = np.zeros((total, 2)); t = 0.0; lines = []
 ts = lambda t: "%d:%04.1f" % (int(t) // 60, t % 60)
 for k, s in enumerate(segs):
@@ -46,17 +46,16 @@ for k, s in enumerate(segs):
     solo = not s["pair"] and 12 <= s["kit"] <= 19 # a percussion kit alone: a little quieter, as accompaniment
     tgt = TARGET - 4 if "Brushes" in s["name"] else TARGET - 2.5 if solo else TARGET
     g = 10 ** ((tgt - lufs(body[3 * n // 4:] if s["flags"] & 32 else body)) / 20) # soft to hard: its full-strength last bar is matched to the others
-    if solo: # short hand-drum strokes lose loudness in the limiter: raise the gain until the limited segment reaches its target, with at most 6 dB of limiting (3 dB while a knob turns)
-        cap = 10 ** ((3 if s["flags"] & 64 else 6) / 20) * 10 ** (-1 / 20) / np.abs(body).max()
-        while g < cap and lufs(limit(body * g)) < tgt: g *= 10 ** (.25 / 20)
-        g = min(g, cap)
+    cap = 10 ** (((6 if solo and not s["flags"] & 64 else LIMIT) - 1) / 20) / np.abs(body).max()
+    while solo and g < cap and lufs(limit(body * g)) < tgt: g *= 10 ** (.25 / 20) # short hand-drum strokes lose loudness in the limiter: raise the gain until the limited segment is there
+    g = min(g, cap)
     tl = 2.0 if k == len(segs) - 1 else .9
     y = x[: n + int(tl * sr)].copy() * g; y[n:] *= np.linspace(1, 0, len(y) - n)[:, None] ** 2 # the tail fades under the next groove
     a = int(round(t * sr)); out[a:a + len(y)] += y[: total - a]
     lines.append("%s  %s  %s" % (ts(t), s["name"], s["what"]))
-    bar = s["len"] / (4 + (.25 if s["flags"] & 4 else 0)) # a step is a bar
-    for i, step in enumerate(s["steps"]): lines.append("    %s  %s" % (ts(t + i * bar), step))
-    print("%-40s %+5.1f dB" % (s["name"], 20 * np.log10(g)))
+    bar = s["len"] / (sum(s["song"]) or 4 + (.25 if s["flags"] & 4 else 0)) # a step is a bar, in a song a section
+    for i, step in enumerate(s["steps"]): lines.append("    %s  %s" % (ts(t + (sum(s["song"][:i]) if s["song"] else i) * bar), step))
+    print("%-40s %+5.1f dB  %5.1f LUFS, limited %.1f dB" % (s["name"], 20 * np.log10(g), lufs(limit(body * g)), max(0, 20 * np.log10(g * np.abs(body).max()) + 1)))
     t += s["len"]
 y = limit(out); end = len(y) / sr
 os.makedirs(outdir, exist_ok=True)

@@ -1,10 +1,13 @@
 // The groove reel's segments (1.0.10, kept as a tool in 1.0.11: dev/reel.sh builds and runs it, groovereel.py mixes them; the list is reel.txt).
 // usage: groovereel out_prefix seg...  seg = k:num:state:bars:flags[:k2:num2:state2]; flags 1 crash first, 2 no Flair, 4 one more beat to land on,
-// 8 FX state Dry, Room, Mix, Big one a bar, 16 AGGRO 0 to 100 over 4 bars, 32 soft to hard (velocities x .25 to 1), 64 the TOUCH page's Ghost notes 0 to 100 %
+// 8 FX state Dry, Room, Mix, Big one a bar, 16 AGGRO 0 to 100 over 4 bars, 32 soft to hard (velocities x .25 to 1), 64 the TOUCH page's Ghost notes 0 to 100 %,
+// 128 the tuning knobs one a bar (1.0.13): as made, Snares +4, Hats +4, Kick and bass and Toms -3. num may be a song (1.0.13): num/bars,num/bars,...
+// played with no gaps; "!" after the bars plays the groove's last bars, its fill.
 // Each segment is written as <prefix><i>.raw (stereo int16 48 kHz): its bars, then 2 s of tail; tempo = first groove's.
 // The main groove has Flair set to a half-bar fill at the end of every 4 bars (nothing else); a second kit plays along as written.
 #include <cstdio>
 #include <cmath>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
@@ -20,24 +23,35 @@ static std::unique_ptr<Drums> make(int k, int num, int st, double bpm, bool flai
 }
 int main(int argc, char** argv) {
     for (int a = 2; a < argc; ++a) {
-        int k, num, st, bars, crash, k2 = -1, num2 = -1, st2 = 0;
-        const int got = sscanf(argv[a], "%d:%d:%d:%d:%d:%d:%d:%d", &k, &num, &st, &bars, &crash, &k2, &num2, &st2);
-        auto d = make(k, num, st, 0, !(crash & 2), 7 + a); const double bpm = d->groove.bpm;
+        int k, st, bars, crash, k2 = -1, num2 = -1, st2 = 0; char nums[128] = "";
+        const int got = sscanf(argv[a], "%d:%127[^:]:%d:%d:%d:%d:%d:%d", &k, nums, &st, &bars, &crash, &k2, &num2, &st2);
+        struct Part { int num, bars; bool last; }; std::vector<Part> song; int next = 0; /* one groove, or the sections of a song */
+        for (char* w = strtok(nums, ","); w; w = strtok(nullptr, ",")) { Part q{0, bars, strchr(w, '!') != nullptr}; sscanf(w, "%d/%d", &q.num, &q.bars); song.push_back(q); }
+        if (song.size() > 1) { bars = 0; for (auto& q : song) bars += q.bars; }
+        auto d = make(k, song[0].num, st, 0, !(crash & 2), 7 + a); const double bpm = d->groove.bpm; double turn = 0; /* where the next section starts */
         std::unique_ptr<Drums> e; if (got == 8) e = make(k2, num2, st2, bpm, false, 1);
         const int total = (int)std::lround(48000 * 60.0 / bpm * (4 * bars + (crash & 4 ? 1 : 0))), tail = 48000 * 2; /* crash: 1 a crash, 2 no Flair, 4 one more beat (the landing on the one) */
         char path[256]; snprintf(path, sizeof path, "%s%02d.raw", argv[1], a - 2); FILE* f = fopen(path, "wb");
         float L[480], R[480], L2[480], R2[480]; float* o[2] = {L, R}; float* o2[2] = {L2, R2};
         if (crash & 1) d->trigger(13, .75f);
         std::vector<float> vel0; for (int i = 0; i < d->groove.count; ++i) vel0.push_back(d->groove.hit[i].vel); /* 32: the groove builds from a quarter of its velocities to full */
-        for (int at = 0; at < total + tail; at += 480) {
+        for (int at = 0, n = 480; at < total + tail; at += n) {
             if (at >= total) { d->grooveOn = false; if (e) e->grooveOn = false; }
+            else if (song.size() > 1 && next < (int)song.size() && at >= (int)std::lround(turn)) {
+                const Part q = song[next++]; std::lock_guard<std::mutex> g(d->edit); d->setGroove(q.num);
+                if (q.last && d->groove.steps > 16 * q.bars) { Pattern& pt = d->groove; const int from = pt.steps - 16 * q.bars; int m = 0;
+                    for (int i = 0; i < pt.count; ++i) if (pt.hit[i].at >= from - .5f) { GrooveHit h = pt.hit[i]; h.at = std::max(0.f, h.at - from); h.step = (uint8_t)std::max(0, h.step - from); pt.hit[m++] = h; }
+                    pt.count = m; pt.steps = 16 * q.bars; }
+                turn += 48000 * 240.0 / bpm * q.bars; }
+            n = song.size() > 1 && next < (int)song.size() ? std::clamp((int)std::lround(turn) - at, 1, 480) : 480;
             if (crash & 32) { const float f = .25f + .75f * (float)std::min(1.0, at / (double)total); std::lock_guard<std::mutex> g(d->edit); for (int i = 0; i < d->groove.count && i < (int)vel0.size(); ++i) d->groove.hit[i].vel = vel0[i] * f; }
             if (crash & 64) d->kit.touch[TGhosts] = (float)std::clamp(at / (48000 * 240.0 / bpm * 4), 0.0, 1.0); /* 64: 1.0.11 TOUCH Ghost notes 0 to 100 % over 4 bars */
+            if (crash & 128) { const int b = (int)(at / (48000 * 240.0 / bpm)); float* t = d->kit.tuning; t[TuneSnare] = b >= 1 ? 4.f : 0.f; t[TuneHats] = b >= 2 ? 4.f : 0.f; t[TuneKick] = t[TuneToms] = b >= 3 ? -3.f : 0.f; }
             if (crash & 24) { const double bar = 48000 * 240.0 / bpm; /* 8: FX state Dry, Room, Mix, Big one a bar; 16: AGGRO 0 to 100 over 4 bars */
                 if (crash & 8) { const int st = std::min(3, (int)(at / bar)); if (st != d->kit.fxIndex()) d->set(kFxParam, toNorm(kFxField, (float)st)); }
                 if (crash & 16) d->kit.aggro = (float)std::clamp(at / (bar * 4), 0.0, 1.0); }
-            d->render(o, 1, 480); if (e) { e->render(o2, 1, 480); for (int i = 0; i < 480; ++i) { L[i] += L2[i]; R[i] += R2[i]; } }
-            for (int i = 0; i < 480; ++i) { int16_t s[2] = {(int16_t)std::lround(std::clamp(L[i] * .5f, -1.f, 1.f) * 32767), (int16_t)std::lround(std::clamp(R[i] * .5f, -1.f, 1.f) * 32767)}; fwrite(s, 2, 2, f); }
+            d->render(o, 1, n); if (e) { e->render(o2, 1, n); for (int i = 0; i < n; ++i) { L[i] += L2[i]; R[i] += R2[i]; } }
+            for (int i = 0; i < n; ++i) { int16_t s[2] = {(int16_t)std::lround(std::clamp(L[i] * .5f, -1.f, 1.f) * 32767), (int16_t)std::lround(std::clamp(R[i] * .5f, -1.f, 1.f) * 32767)}; fwrite(s, 2, 2, f); }
         }
         fclose(f); fprintf(stdout, "%d %.4f %s%s%s\n", a - 2, total / 48000.0, d->groove.name, e ? " + " : "", e ? e->groove.name : "");
     }

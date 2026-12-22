@@ -1,31 +1,34 @@
 # The groove reel for the website, rendered by the release build (dev/reel.sh) and attached to the draft release with its timings.
-# One segment a line: kit:groove:state:bars:flags[:kit2:groove2:state2] | name | what the timings say after the name | four step labels split by ; (flags 8, 16)
-# flags: 1 a crash first, 2 no Flair fill, 4 one more beat to land on, 8 FX states one a bar, 16 AGGRO 0 to 100, 32 soft to hard, 64 Ghost notes knob 0 to 100 %
-# Lines starting "> " head the timings ({V} the version, {LEN} the reel's length). Eetu's rules (1.0.10): no Orchestral; FX states and AGGRO apart, the last both.
-> NiilBongo {V} groove reel ({LEN}). Every groove is a factory groove as the library plays it (its own feel), rendered with NiilBongo {V}. Drum kits: 4 bars with a Flair fill at the end, starting with a crash.
-> New in 1.0.12: every drum kit has nine toms, each kit's toms have a voice of their own, and fills move around them as real drummers play, from a rack tom down to a floor tom. The Flair fill at the end of each drum groove plays the new fills; DnB Liquid, Jungle Amen, Electro Planet and Breakbeat Funky Drummer play the new break kit toms; Rock Main Fill plays a groove's own fill; Rock Anthem and Rock Main Fill play Pop Rock's new toms and its grooves played with a rock drummer's accents. Also in the reel: GM Funk Ghost notes shows how hard you play changes the sound, Latin Tumbao the TOUCH page's Ghost notes knob, and three grooves pair a drum kit with a percussion kit playing along, as the percussion kits are meant to be used.
+# Every version gets a list of its own: change it, then set FOR in dev/reel.sh to the new version (a release build stops until that is done).
+# One segment a line: kit:groove:state:bars:flags[:kit2:groove2:state2] | name | what the timings say after the name | step labels split by ; (songs, flags 8, 16, 128)
+# groove can be a song, groove/bars,groove/bars,... ("!" after the bars: that groove's last bars, its fill)
+# flags: 1 a crash first, 2 no Flair fill, 4 one more beat to land on, 8 FX states one a bar, 16 AGGRO 0 to 100, 32 soft to hard, 64 Ghost notes knob 0 to 100 %, 128 tuning knobs one a bar
+# Lines starting "> " head the timings ({V} the version, {LEN} the reel's length). Eetu's rules: no Orchestral; FX states and AGGRO apart, the last both (1.0.10);
+# brushes only in the Jazz kit's brush grooves, and the percussion kits never louder than the drums (1.0.13).
+> NiilBongo {V} groove reel ({LEN}). Every groove is a factory groove as the library plays it, rendered with NiilBongo {V}. Drum kits play 4 or 8 bars, starting with a crash and ending with a Flair fill.
+> New in {V}: every drum kit has nine toms with a voice of their own, and fills move around them the way a drummer's two hands do. The grooves lean on the beat, breathe and change from bar to bar, with more open hats. Crashes open with a short splash and fade into air. The percussion kits are played like real hand drums. Five new knobs tune the kick, snares, hats, toms and percussion apart.
 > The last four show the FX states and AGGRO, one bar per step: the FX states go Dry, Room, Mix, Big; AGGRO rises from 0 (mellow) to 100 (max AGGRO).
-0:15:2:4:1 | House Paradise Loft | (House; Mix; 118 BPM)
-1:31:2:4:1 | Techno Warehouse Loop | (Techno; Mix; 134 BPM)
-2:33:3:4:1 | Trance Uplifting | (Trance; Big; 140 BPM)
-3:50:2:8:1 | DnB Liquid | (DnB; Mix; 170 BPM)
+0:0:2:4:1 | House Main | (House; Mix; 124 BPM)
+1:17:2:4:1 | Techno Driving | (Techno; Mix; 134 BPM)
+2:32:3:4:1 | Trance Main | (Trance; Big; 138 BPM)
+3:48:2:8:1 | DnB Two Step | (DnB; Mix; 174 BPM)
 4:64:2:8:1 | Jungle Amen | (Jungle; Mix; 165 BPM)
 5:80:2:4:1 | Hip-Hop Boom Bap | (Hip-Hop; Mix; 90 BPM)
-6:108:2:4:1 | Trap Atlanta Bando | (Trap; Mix; 140 BPM)
-8:129:2:4:1 | Electro Planet | (Electro; Mix; 126 BPM)
-9:150:2:4:1 | Breakbeat Funky Drummer | (Breakbeat; Mix; 100 BPM)
-7:124:3:4:1 | Synthwave Air Tonight | (Synthwave; Big; 96 BPM)
-11:182:2:4:1 | Rock Anthem | (Pop Rock; Mix; 128 BPM)
-20:322:2:4:1 | GM Funk | (GM Acoustic; Mix; 98 BPM)
-21:337:1:4:2 | Jazz Brushes | (Jazz kit, brushes; Room; 120 BPM; no fill)
-22:354:2:4:1 | Metal Groove | (Metal; Mix; 110 BPM)
-11:5509:2:4:3 | Rock Main Fill | (Pop Rock; Mix; 100 BPM; its own fill): the groove's fill in bar 4 runs from the high rack tom down to a floor tom, louder to the end
-20:322:2:4:34 | GM Funk Ghost notes | (GM Acoustic; Mix; 98 BPM; no fill): soft to hard, the groove builds from a quarter of its velocity to full over 4 bars, so the drums get brighter and snappier as well as louder
-12:192:1:4:66 | Latin Tumbao Ghost notes knob | (Latin; Room; 100 BPM; no fill): the TOUCH page's Ghost notes knob turns from 0 to 100 % over 4 bars, so the soft strokes between the congas' main notes fill in
-0:0:2:4:1:12:199:1 | House Main + Latin Bongo Martillo | (House kit with the Latin kit; Mix and Room; 124 BPM)
-5:81:2:4:1:13:217:1 | Hip-Hop Laid Back + Afro Udu Night | (Hip-Hop kit with the Afro kit; Mix and Room; 84 BPM)
-10:174:2:4:1:15:246:1 | Lo-fi Cafe Loop + Tabla Groove | (Lo-fi Chill kit with the Indian kit; Mix and Room; 90 BPM)
+6:96:2:4:1 | Trap Main | (Trap; Mix; 140 BPM)
+7:112:3:4:1 | Synthwave Main | (Synthwave; Big; 118 BPM)
+8:128:2:4:1 | Electro Main | (Electro; Mix; 128 BPM)
+9:144:2:4:1 | Breakbeat Main | (Breakbeat; Mix; 112 BPM)
+10:160:2:4:1 | Lo-fi Main | (Lo-fi Chill; Mix; 84 BPM)
+11:176:2:4:1 | Rock Main | (Pop Rock; Mix; 100 BPM)
+21:336:1:4:1 | Jazz Swing | (Jazz; Room; 140 BPM)
+22:352:2:8:1 | Metal Double Bass | (Metal; Mix; 170 BPM)
+20:6667/2,321/2,6666/2,6669/1!,6670/2:2:9:3 | GM Rock, a song from one family | (GM Acoustic; Mix; 122 BPM): every groove comes with its own intro, busier version, fill and more | Intro;Main groove;Busy;Fill;Crash in
+20:322:2:4:34 | GM Funk, soft to hard | (GM Acoustic; Mix; 98 BPM): how hard you play changes the sound, not only the volume; the groove builds from a quarter of its velocity to full over 4 bars
+9:145:2:4:130 | Breakbeat Funky, tuned | (Breakbeat; Mix; 104 BPM): the new tuning knobs, one a bar | As made;Snares up 4;Hats up 4;Kick and toms down 3
+0:1:2:4:1:12:192:1 | House Deep + Latin Tumbao | (House kit with the Latin kit; Mix and Room; 120 BPM)
+5:81:2:4:1:13:210:1 | Hip-Hop Laid Back + Afrobeat | (Hip-Hop kit with the Afro kit; Mix and Room; 84 BPM)
+8:129:2:4:1:19:304:1 | Electro Planet + Synthetic Main | (Electro kit with the Synthetic kit; Mix and Room; 126 BPM)
 12:200:0:4:10 | Latin Cuica Samba | (Latin; 104 BPM): the FX states, AGGRO at 50 | Dry;Room;Mix;Big
 13:209:1:4:22 | Afro Kuku | (Afro; 116 BPM): AGGRO, in Room | AGGRO 0;AGGRO 25;AGGRO 50;AGGRO 75, rising to 100
-14:224:0:4:14 | Maqsum | (Middle Eastern; 96 BPM): the FX states, AGGRO at 50 | Dry;Room;Mix;Big
+14:226:0:4:14 | Saidi | (Middle Eastern; 100 BPM): the FX states, AGGRO at 50 | Dry;Room;Mix;Big
 15:240:0:4:30 | Keherwa | (Indian; 90 BPM): both together | Dry, AGGRO 0;Room, AGGRO 25;Mix, AGGRO 50;Big, AGGRO 75, rising to 100

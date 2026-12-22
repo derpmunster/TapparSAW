@@ -222,6 +222,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
         { // every note has its own length (1.12 round 3, dev/GUITAR.md): a plucked string rings until the next pluck on it (the finger lands a
           // moment before), until the hand lifts for the next chord (early, the fingers staggered, a finger that stays put or an open string
           // not lifted at all), until a finger brushes it, or it just rings. A written length is the least a note rings.
+            const bool tight = info.genre == 4 && info.sub != 2 && role == 1; auto palmed0 = [](const ChopNote& x) { return ((x.how >> 3) & 3) > 0; }; // heavy metal, hard rock and punk rhythm
             ChopDice e{chopHash((uint32_t)s.seed, (uint32_t)index, (uint32_t)pass, 31)};
             auto ms = [&](float lo, float hi) { return (lo + (hi - lo) * e.next()) * tick * h; };
             static thread_local int nextOn[kChopMost]; static thread_local float wasEnd[kChopMost];
@@ -229,6 +230,14 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
             for (int i = 0; i < n; ++i) {
                 const int k = out[i].how & 7, j = nextOn[i]; const float endI = wasEnd[i]; ChopNote& x = out[i]; x.endBy = 0;
                 if (k == 3 || k == 6) continue; // a muted hit and a harmonic are as long as written
+                if (tight) { // 1.14: a driven electric's riff: a stab, a chug and a rest are as long as written, give or take the hand; only a string picked again at once is touched by the pick first
+                    const float cut = palmed0(x) ? 0 : ms(8, 26); if (j >= 0 && out[j].at - endI <= 1.01f) x.len = std::max(.5f, out[j].at - x.at - cut); else { x.len = std::max(.5f, x.len + ms(-10, 10)); x.endBy = 2; continue; } x.endBy = 1; continue; }
+                if (role == 2 && k != 1 && k != 2) { // 1.14: a solo is one line: a note rings until the pick or the finger of the next one stops it, 10 to 50 ms before (another string: that much before, or a little after), and only a rest lets go of it
+                    int nx = -1; for (int m = 0; m < n; ++m) if (out[m].at > x.at + .01f && (nx < 0 || out[m].at < out[nx].at)) nx = m;
+                    if (j >= 0 && out[j].at - endI <= 1.01f) { const int kj = out[j].how & 7; if (kj == 4 || kj == 5 || kj == 7) continue; const float u = e.next(); x.len = std::max(.5f, out[j].at - x.at - (10 + 42 * u * std::sqrt(u)) * tick * h); x.endBy = 1; }
+                    else if (nx >= 0 && std::fabs(out[nx].at - endI) <= 1.01f) { x.len = std::max(.5f, out[nx].at - x.at + ms(-34, 12)); x.endBy = 1; }
+                    else { x.len = std::max(.5f, x.len + ms(-20, 20)); x.endBy = x.len > endI - x.at ? 3 : 2; }
+                    continue; }
                 const bool strum = k == 1 || k == 2, thumb = fingers && x.str <= 3, open = x.deg + x.alt <= 0, palmed = ((x.how >> 3) & 3) > 0;
                 if (j >= 0 && (out[j].at - endI <= 1.01f || (strum && out[j].at - endI <= 24.01f))) { // the string is used again where this note ends (a strum rings to the next strum)
                     const int kj = out[j].how & 7; if (kj == 4 || kj == 5 || kj == 7) continue; // the hand changes the note instead: it must still ring into it
@@ -244,7 +253,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
                         if (late) { x.len += ms(10, 30); x.endBy = 3; } else { x.len = std::max(.5f, x.len - early - ms(0, 40)); x.endBy = 2; } }
                 } else if (!strum) { x.len = std::max(.5f, x.len + (palmed ? ms(-45, 45) : ms(-20, 20))); x.endBy = x.len > wasEnd[i] - x.at ? 3 : 2; } // one note let go: a little early or late, never on the grid; under the palm the pressure sets how long a chug rings, hit by hit (1.13)
             }
-            for (int b = 0; b < bars; ++b) if (e.next() < .08f + .2f * human) { // a finger brushes a treble string by accident now and then
+            for (int b = 0; b < bars; ++b) if (e.next() < .08f + .2f * human && role != 2) { // a finger brushes a treble string by accident now and then; never in a solo, where it cut the held note short (1.14)
                 int pick = -1, seen = 0; for (int i = 0; i < n; ++i) if (out[i].str >= 5 && out[i].at >= b * 48 && out[i].at < (b + 1) * 48 && out[i].len > 6 && (out[i].how & 7) == 0 && e.next() * ++seen < 1) pick = i;
                 if (pick >= 0) { out[pick].len = std::min(out[pick].len, ms(80, 120) / h); out[pick].endBy = 4; }
             }

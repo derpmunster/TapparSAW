@@ -125,7 +125,7 @@ public:
         const uint32_t want = order; const bool change = want != packOrder(now); if (change && !any) settle();
         for (uint8_t f : now) {
             if (f == FxComp) { comp.process(L, R, n, v, v[CMix] > 0 || mx[f] > 0, mx[f]); continue; }
-            if (f == FxDistort) { if (mx[f] > 0) distort(L, R, n, (int)v[DistType], v[DistDrive], v[DistTone], mx[f]); cabinet(L, R, n, v); continue; } // an electric guitar's speaker sits right after its amp
+            if (f == FxDistort) { ampGate = familyOf((int)v[InsModel]) == FamGuitar && GuitarKind::kind((int)v[InsModel]).electric > 0; if (mx[f] > 0) distort(L, R, n, (int)v[DistType], v[DistDrive], v[DistTone], mx[f]); cabinet(L, R, n, v); continue; } // an electric guitar's speaker sits right after its amp
             if (mx[f] <= 0) continue;
             switch (f) {
                 case FxPhaser: phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], v[PhPan], mx[f]); break;
@@ -210,7 +210,7 @@ private:
         return k[type][0] + d * (k[type][1] + d * k[type][2]);
     }
     void distort(float* L, float* R, int n, int type, float drive, float tone, float mix) {
-        if (type >= CleanAmp) { amp(L, R, n, type, drive, tone, mix); return; }
+        if (type >= CleanAmp) { if (ampGate && type != CleanAmp) gate(L, R, n); amp(L, R, n, type, drive, tone, mix); return; }
         const float g = 1.2f * std::exp2(drive * 6), out = type == Fold ? .5f : type <= Hard ? .75f / (.6f + .5f * drive) : loudness(type, drive);
         if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { dF[c] = shapeF(type, dx[c]); dDc[c] = dHp[c] = dPre[c] = dPost[c] = dHold[c] = dNext[c] = 0; } dCount = 0; }
         toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
@@ -255,29 +255,51 @@ private:
     // loud chord (one to three dB that come back within a quarter of a second) and the output transformer's top. The speaker
     // cabinet follows for any sound that plays through an amp (cabinet()). Clean stays nearly linear until pushed, Crunch breaks
     // up early with a mid push, Lead has the most gain and a scooped stack, Bass is dark with a low mid dip.
-    struct AmpVoice { float gain, span, shift, loHz, lo0, lo1, midHz, mid0, mid1, hiHz, hi0, hi1, power, sag, top, out; };
+    struct AmpVoice { float gain, span, shift, loHz, lo0, lo1, midHz, mid0, mid1, hiHz, hi0, hi1, power, sag, top, out, tight, bite, biteHz; };
+    static const AmpVoice& ampVoice(int i) {
+#ifdef TAPPARSAW_BENCH // dev/bench/ampwav.cpp tries values: AMPV="gain span shift loHz lo0 lo1 midHz mid0 mid1 hiHz hi0 hi1 power sag top out tight bite biteHz"
+        static AmpVoice b; static const bool has = [] { const char* e = std::getenv("AMPV"); if (!e) return false; float* f = &b.gain; int n = 0; for (; n < 19 && std::sscanf(e, "%f%n", f + n, &i0) == 1; ++n) e += i0; return true; }(); if (has) return b;
+#endif
+        return kAmps[i];
+    }
+#ifdef TAPPARSAW_BENCH
+    static inline int i0 = 0;
+#endif
     static constexpr AmpVoice kAmps[4] = { // gain, drive span (octaves), bias shift, low shelf Hz dB at Tone 0 and 1, mid Hz dB dB, high shelf Hz dB dB, power gain, sag, transformer top Hz, output
     // Crunch and Lead gain tripled in 1.13 cycle 27: a decaying string has to stay in the clipping region for seconds, as it does through a real amp's 40 to 60 dB (the recordings hold their level and their 2.5 to 5 kHz bite for 1.5 s where ours faded 6 to 11 dB)
-        {1.0f, 2.0f, .12f, 120, 2, -2, 700, -1, -4, 2800, -6, 5, 1.2f, .15f, 9000, 1.3f},
-        {10.5f, 3.5f, .25f, 120, 3, -3, 600, 1, -2, 2800, -6, 6, 1.8f, .45f, 8000, 1.f},
-        {24.f, 4.0f, .35f, 120, 2, -4, 500, 0, -6, 2800, -8, 5, 1.4f, .30f, 8500, 1.f},
-        {1.6f, 2.5f, .18f, 80, 4, 0, 350, -2, -6, 1800, -9, 2, 1.6f, .25f, 4500, 1.f}};
+        {1.0f, 2.0f, .12f, 120, 2, -2, 700, -1, -4, 2800, -6, 5, 1.2f, .15f, 9000, 1.3f, 0, 0, 1000},
+        {16.f, 3.5f, .4f, 120, -2, -7, 500, -3, -8, 2800, 1, 12, 2.f, .35f, 6500, 1.f, 150, 2.5f, 3000},
+        {58.f, 4.0f, .49f, 120, -5, -11, 500, -6, -12, 2800, 5, 17, 2.05f, .24f, 5900, 1.f, 227, 2.5f, 3280},
+        {1.6f, 2.5f, .18f, 80, 4, 0, 350, -2, -6, 1800, -9, 2, 1.6f, .25f, 4500, 1.f, 0, 0, 1000}};
     static float bendS(int type, float x, float& px, double& pF) { // one sample through a curve by its antiderivative, with its own memory
         const float d = x - px; const double F = shapeF(type, x); const float y = std::fabs(d) > 1e-3f ? float((F - pF) / (double)d) : shape(type, .5f * (x + px)); px = x; pF = F; return y;
     }
     static Bq shelfLo(float hz, float db, float sr) { const float A = std::pow(10.f, db / 40), w = 6.2832f * hz / sr, c = std::cos(w), al = std::sin(w) / 2 * std::sqrt(2.f), sa = 2 * std::sqrt(A) * al, a0 = (A + 1) + (A - 1) * c + sa; return {A * ((A + 1) - (A - 1) * c + sa) / a0, 2 * A * ((A - 1) - (A + 1) * c) / a0, A * ((A + 1) - (A - 1) * c - sa) / a0, -2 * ((A - 1) + (A + 1) * c) / a0, ((A + 1) + (A - 1) * c - sa) / a0}; }
     static Bq shelfHi(float hz, float db, float sr) { const float A = std::pow(10.f, db / 40), w = 6.2832f * std::min(hz, .4f * sr) / sr, c = std::cos(w), al = std::sin(w) / 2 * std::sqrt(2.f), sa = 2 * std::sqrt(A) * al, a0 = (A + 1) - (A - 1) * c + sa; return {A * ((A + 1) + (A - 1) * c + sa) / a0, -2 * A * ((A - 1) + (A + 1) * c) / a0, A * ((A + 1) + (A - 1) * c - sa) / a0, 2 * ((A - 1) - (A + 1) * c) / a0, ((A + 1) - (A - 1) * c - sa) / a0}; }
-    Bq ampC[3]; float ampZ[2][3][2] = {}, ampEnv[2] = {}, ampSag[2] = {}, ampX1[2] = {}, ampX2[2] = {}, ampLp[2] = {}, ampTone = -1; double ampF1[2] = {}, ampF2[2] = {};
+    // The player's noise gate, in front of the driven amps when an electric guitar plays (1.14): with sixty dB of gain behind it, what
+    // is left of a stopped string still fills the rest at full level. It listens to how far the signal has dropped under what was just
+    // played (a long note's own fade never closes it) and shuts below 34 dB, two dB for one, within some hundredths of a second.
+    bool ampGate = false; float gateEnv = 0, gateRef = 0, gateG = 1;
+    void gate(float* L, float* R, int n) {
+        const float down = std::exp(-1 / (.012f * sr)), ref = std::exp(-1.6f / sr), open = 1 - std::exp(-1 / (.0008f * sr)), shut = 1 - std::exp(-1 / (.02f * sr));
+        for (int i = 0; i < n; ++i) {
+            const float x = std::max(std::fabs(L[i]), std::fabs(R[i])); gateEnv = std::max(x, gateEnv * down); gateRef = std::max(gateEnv, gateRef * ref);
+            const float u = gateEnv / (gateRef * .02f + 1e-9f), to = u >= 1 ? 1.f : u * u; gateG += (to - gateG) * (to > gateG ? open : shut); L[i] *= gateG; R[i] *= gateG;
+        }
+    }
+    Bq ampC[3]; float ampZ[2][3][2] = {}, ampEnv[2] = {}, ampSag[2] = {}, ampX1[2] = {}, ampX2[2] = {}, ampLp[2] = {}, ampHp[2] = {}, ampBite[2] = {}, ampTone = -1; double ampF1[2] = {}, ampF2[2] = {};
     void amp(float* L, float* R, int n, int type, float drive, float tone, float mix) {
-        const AmpVoice& a = kAmps[type - CleanAmp];
-        if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { ampX1[c] = ampX2[c] = 0; ampF1[c] = shapeF(Warm, 0); ampF2[c] = shapeF(Squash, 0); ampEnv[c] = ampSag[c] = ampLp[c] = dDc[c] = 0; for (auto& z : ampZ[c]) z[0] = z[1] = 0; } ampTone = -1; }
+        const AmpVoice& a = ampVoice(type - CleanAmp);
+        if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { ampX1[c] = ampX2[c] = 0; ampF1[c] = shapeF(Warm, 0); ampF2[c] = shapeF(Squash, 0); ampEnv[c] = ampSag[c] = ampLp[c] = ampHp[c] = ampBite[c] = dDc[c] = 0; for (auto& z : ampZ[c]) z[0] = z[1] = 0; } ampTone = -1; }
         toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
         if (std::fabs(toneNow - ampTone) > 1e-3f) { ampTone = toneNow; const float t = toneNow; ampC[0] = shelfLo(a.loHz, a.lo0 + t * (a.lo1 - a.lo0), sr); ampC[1] = peak(a.midHz, a.mid0 + t * (a.mid1 - a.mid0), .7f, sr); ampC[2] = shelfHi(a.hiHz, a.hi0 + t * (a.hi1 - a.hi0), sr); }
         const float g = a.gain * std::exp2(drive * a.span), up = 1 - std::exp(-1 / (.002f * sr)), down = 1 - std::exp(-1 / (.06f * sr)), sUp = 1 - std::exp(-1 / (.004f * sr)), sDown = 1 - std::exp(-1 / (.22f * sr)), lp = 1 - std::exp(-6.2832f * a.top / sr), dc = 6.2832f * 12 / sr;
+        const float hp = a.tight > 0 ? 1 - std::exp(-6.2832f * a.tight / sr) : 0, bk = 1 - std::exp(-6.2832f * a.biteHz / sr), bite = std::exp2(a.bite / 6.02f) - 1; // 1.14: what goes into the first stage, the lows held back by its small coupling capacitor and the pick's bite let through
         for (int c = 0; c < 2; ++c) {
             float* s = c ? R : L;
             for (int i = 0; i < n; ++i) {
-                const float x = s[i] * g, ax = std::min(std::fabs(x), 2.f); ampEnv[c] += (ax - ampEnv[c]) * (ax > ampEnv[c] ? up : down); const float off = a.shift * ampEnv[c];
+                float x = s[i] * g; if (hp > 0) { ampHp[c] += (x - ampHp[c]) * hp; x -= ampHp[c]; ampBite[c] += (x - ampBite[c]) * bk; x += bite * (x - ampBite[c]); }
+                const float ax = std::min(std::fabs(x), 2.f); ampEnv[c] += (ax - ampEnv[c]) * (ax > ampEnv[c] ? up : down); const float off = a.shift * ampEnv[c];
                 float y = bendS(Warm, x + off, ampX1[c], ampF1[c]) - std::tanh(off); // the first stage, its operating point pushed by the note
                 for (int b = 0; b < 3; ++b) { const Bq& q = ampC[b]; float* z = ampZ[c][b]; const float o = q.b0 * y + z[0]; z[0] = q.b1 * y - q.a1 * o + z[1]; z[1] = q.b2 * y - q.a2 * o; y = o; }
                 const float lv = std::fabs(y) * a.power; ampSag[c] += (lv - ampSag[c]) * (lv > ampSag[c] ? sUp : sDown);
@@ -301,6 +323,9 @@ private:
     static constexpr int kCabLen = 2048; float cabLine[2][kCabLen] = {}; int cabPos = 0, cabTap[2] = {}; float cabTapG[2] = {};
     float cabMic = -1, cabLpK = 1, cabLp[2] = {}, cabFar = 0; Bq cabProx; float cabProxZ[2][2] = {}; int cabRoom[2][4] = {}; float cabRoomG[2][4] = {};
     void cabinet(float* L, float* R, int n, const float* v) {
+#ifdef TAPPARSAW_BENCH // dev/bench/riff.cpp listens at the guitar's own output
+        static const bool plug = std::getenv("GUITAR_DI") != nullptr; if (plug) return;
+#endif
         const int model = (int)v[InsModel]; const int electric = familyOf(model) == FamGuitar ? GuitarKind::kind(model).electric : 0, ampType = (int)v[DistType] - CleanAmp; static const int byAmp[4] = {1, 2, 2, 4};
         const int kind = electric ? (v[O1Oct] < 1.5f ? 4 : electric) : ampType >= 0 && v[DistMix] > 0 ? byAmp[ampType] : 0; // an electric guitar's own box, else the box its amp type implies (1.13)
         if (kind != cabKind || sr != cabSr) {

@@ -136,8 +136,57 @@ def accent(slot16):  # the loud sixteenths of a bar: 1, the and of 2, 4
 def dv(rnd, lo=.67, hi=.87): return rnd.uniform(lo, hi)   # a down stroke, 85 to 110 of 127
 def uv(rnd, lo=.51, hi=.67): return rnd.uniform(lo, hi)   # an up stroke, 65 to 85
 
+# ---------------------------------------------------------------- riffs: the driven electric's rhythm hand (1.14)
+def riffs(P, sub, segs, bars, scale, ext, rnd):
+    """Heavy metal, hard rock and punk rhythm, after the owner's verdict on 1.13 ("still sound like midi files. the decay and cutoff
+    is not right ... improve muting, decay timings") and a real player through a real amp (dev/GUITAR.md, 1.14): a riff is three
+    lengths, not one. A stab rings and is stopped by the hand, a chug dies under the palm on the low string, and a rest is silence.
+    The low string pedals the chord's root and the power chords land around it; the engine keeps these lengths as written
+    (Chops.h, tight). X a chord held to its written end, x a short stab, m a chug on two strings, l a single low string, all in ticks."""
+    seed = rnd.getstate()[1][0]; pattern = rnd.randrange(4); prev = 0; stay = sub == 'Heavy metal'; fast = P.bpm > 168
+    BARS = {'Heavy metal': [
+        # the stab and chug: a chord, the hand stops it, chugs run into the next one, a hole before the bar turns
+        ([('X', 0, 5), ('m', 9, 2), ('l', 12, 2), ('l', 15, 2), ('X', 18, 7), ('m', 30, 2), ('l', 33, 2), ('x', 36, 3), ('x', 42, 3)], [('X', 0, 5), ('m', 9, 2), ('l', 12, 2), ('l', 15, 2), ('X', 18, 7), ('m', 30, 2), ('l', 33, 2), ('X', 36, 8)]),
+        # the gallop, stopped on four
+        ([('m', 0, 4), ('l', 6, 2), ('l', 9, 2), ('m', 12, 4), ('l', 18, 2), ('l', 21, 2), ('m', 24, 4), ('l', 30, 2), ('l', 33, 2), ('X', 36, 6)], [('m', 0, 4), ('l', 6, 2), ('l', 9, 2), ('m', 12, 4), ('l', 18, 2), ('l', 21, 2), ('X', 24, 5), ('m', 33, 2), ('X', 36, 8)]),
+        # half time: one big chord, silence, a burst of chugs
+        ([('X', 0, 16), ('l', 27, 2), ('l', 30, 2), ('l', 33, 2), ('x', 36, 3), ('m', 42, 3)], [('X', 0, 10), ('m', 15, 2), ('x', 18, 3), ('m', 27, 2), ('l', 30, 2), ('l', 33, 2), ('X', 36, 7)]),
+        # the machine: three and three and two, the chugs grouped against the beat
+        ([('m', 0, 2), ('l', 3, 2), ('x', 9, 2), ('m', 12, 2), ('l', 15, 2), ('x', 21, 2), ('m', 24, 2), ('l', 27, 2), ('x', 33, 2), ('m', 36, 3)], [('m', 0, 2), ('l', 3, 2), ('x', 9, 2), ('m', 12, 2), ('l', 15, 2), ('x', 21, 2), ('X', 24, 14)])],
+      'Hard rock': [
+        # the open riff: a chord, air, two pushes, air
+        ([('X', 0, 8), ('x', 18, 4), ('X', 24, 9)], [('X', 0, 8), ('x', 18, 4), ('x', 24, 4), ('x', 30, 3), ('X', 36, 8)]),
+        # chugged eighths under the palm with the chord on one, the and of two and four
+        ([('X', 0, 5), ('m', 6, 4), ('m', 12, 4), ('X', 18, 8), ('m', 30, 4), ('X', 36, 7)], [('X', 0, 5), ('m', 6, 4), ('m', 12, 4), ('X', 18, 8), ('x', 30, 3), ('X', 36, 9)]),
+        # the boogie on two strings: the fifth and the sixth, short under a light palm
+        ([('b', 0, 5), ('b', 6, 4), ('B', 12, 5), ('B', 18, 4), ('b', 24, 5), ('b', 30, 4), ('B', 36, 5), ('b', 42, 4)], [('b', 0, 5), ('b', 6, 4), ('B', 12, 5), ('B', 18, 4), ('X', 24, 7), ('x', 36, 5)]),
+        # stop time: one chord and a rest, the answer low
+        ([('x', 0, 5), ('l', 24, 4), ('l', 30, 2), ('l', 33, 2), ('x', 36, 4)], [('x', 0, 5), ('x', 12, 5), ('l', 24, 4), ('l', 30, 4), ('X', 36, 8)])],
+      'Punk': [
+        # down strokes all the way, the last half beat cut
+        ([('X', t, 5) for t in range(0, 42, 6)], [('X', t, 5) for t in range(0, 30, 6)] + [('x', 30, 4), ('X', 36, 8)]),
+        # two beats held down, two let loose
+        ([('m', 0, 4), ('m', 6, 4), ('m', 12, 4), ('m', 18, 4), ('X', 24, 5), ('X', 30, 5), ('X', 36, 5), ('x', 42, 3)], [('m', 0, 4), ('m', 6, 4), ('m', 12, 4), ('m', 18, 4), ('X', 24, 5), ('X', 30, 5), ('X', 36, 7)]),
+        # the push: the chord on one and the and of two, off the strings between
+        ([('X', 0, 9), ('x', 12, 3), ('X', 18, 9), ('x', 30, 4), ('x', 36, 4), ('x', 42, 3)], [('X', 0, 9), ('x', 12, 3), ('X', 18, 9), ('X', 36, 7)]),
+        # muted all through, open on the turn
+        ([('m', t, 4) for t in range(0, 48, 6)], [('m', t, 4) for t in range(0, 24, 6)] + [('X', 24, 5), ('X', 30, 5), ('X', 36, 7)])]}[sub]
+    A, B = BARS[pattern]
+    for b in range(bars):
+        turn = b == bars - 1 or b % 2 == 1; plan = B if turn else A
+        if bars >= 4 and b == bars - 2 and pattern != 3: plan = A
+        for what, t, ln in plan:
+            at = b * BAR + t; st, sl, d = next(x for x in segs if x[0] <= at < x[0] + x[1]); ch = Chord(d, scale, ext)
+            if at == st or t == plan[0][1]: v, prev = power(ch, prev, stay=stay)
+            ps = played(v); beat = t % 12 == 0
+            if what in 'Xx': P.strum(at, ln, P.vo(v), ps, dv(rnd, .88, .98) if t == 0 else dv(rnd, .8, .92), stag=1)
+            elif what == 'm': P.strum(at, ln, P.vo(v), ps[:2], dv(rnd, .8, .9) if beat else dv(rnd, .68, .8), palm=3 if sub == 'Heavy metal' else 2, stag=1)
+            elif what == 'l': P.note(at, ln, ps[0], v[ps[0]], dv(rnd, .76, .86) if beat else dv(rnd, .6, .72), palm=3 if sub == 'Heavy metal' else 2)
+            elif what in 'bB': w = list(v[:]); w[ps[0]] = v[ps[0]]; w[ps[1]] = v[ps[0]] + (2 if what == 'b' else 4); w = [w[s] if s in ps[:2] else -1 for s in range(6)]; P.strum(at, ln, P.vo(w), ps[:2], dv(rnd, .8, .92) if beat else dv(rnd, .68, .8), palm=1, stag=1)
+
 # ---------------------------------------------------------------- chords: strums
 def strums(P, sub, segs, bars, scale, ext, rnd):
+    if sub in ('Heavy metal', 'Hard rock', 'Punk'): return riffs(P, sub, segs, bars, scale, ext, rnd)  # 1.14
     embLeft = None  # 1.13 cycle 24: the soul player's hammered decoration, one or two in eight bars (decided from the first section's dice, below)
     """The chord guitar in a band: it leaves the low strings to the bass (top four, top three for soul and house; power chords
     where the style doubles the bass), keeps one pattern for the section with a change in the last bar, and never plays

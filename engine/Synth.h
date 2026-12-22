@@ -456,7 +456,7 @@ private:
     // vibrato go through chopExpress() every block.
     void chopPerform(const ChopNote& x, double passStart) {
         const int model = modelNow(); if (familyOf(model) != FamGuitar) return;
-        const ChopInfo& info = kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)]; const GuitarKind::Kind& K = GuitarKind::kind(model);
+        const ChopInfo& info = kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)]; const GuitarKind::Kind& K = GuitarKind::kind(model, toReal(O1Oct, norm[O1Oct]) < 1.5f);
         static const int kStd[6] = {40, 45, 50, 55, 59, 64}; const int s = x.str - 1, kind = chopKind(x), bits = x.how >> 3 & 3, stagger = x.how >> 5 & 3; if (s < 0 || s > 5) return;
         const bool six = K.strings == 6; // a ukulele, mandolin or banjo plays the pitch on the string it would choose
         int note = kind == kPlayHarmonic ? (six ? (int)std::lround(Guitar::openOf(K, s, tuningNow())) : kStd[s]) + (x.deg == 5 ? 24 : x.deg == 7 ? 19 : x.deg == 4 || x.deg == 9 ? 28 : 12) : (six ? (int)std::lround(K.open[s]) : kStd[s]) + (int)x.deg; // the pitch as written in standard tuning: in drop D or DADGAD the model frets it where the tuned string has it (a harmonic rings where the string is) // a harmonic: the touched fret says which
@@ -480,14 +480,17 @@ private:
                 static const float kMs[4] = {0, 9, 42, 90}; /* the fast class 7 -> 9 ms in 1.13 cycle 24: a real fast downstroke across six strings (punk 5 to 12 ms, house 7 to 15 at Strum .35); the slow class 70 -> 90 in cycle 36: an ambient brush of 60 to 100 ms at the presets' Strum */ const float sweep = stagger ? kMs[stagger] * (.5f + norm[Ins6]) : 6 + 100 * std::pow(norm[Ins6], 1.5f); const int order = kind == kPlayUp ? 5 - s : s;
                 delay = sweep * (1 - std::pow(1 - order / 5.f, 1.5f)) * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2; sweepMs = kind == kPlayUp ? -sweep : sweep; // the hand gets faster across the strings; the sweep goes to the string for the pick scrape (1.13)
             }
-            voices[v].strumAt((int)delay, six ? s : -1, velMul, sweepMs); voices[v].playAs(palm, kind == kPlayHarmonic, -1);
+            voices[v].strumAt((int)delay, six ? s : -1, velMul, sweepMs); voices[v].playAs(palm, kind == kPlayHarmonic, -1, x.endBy == 1 && (info.role == 2 || info.role == 1 && info.genre == 4) ? 2.2f : 1.f);
             for (int j = 0; j < chop.sounds; ++j) { const int c = chop.sound[j]; if (c != v && chopStr[c - kVoices] == x.str && voices[c].active && !voices[c].parked) voices[c].chokeIn((int)delay); } // the pick lands on a string that still rings: it stops
         }
         target[v] = in; from[v] = in; arpCents[v] = 0; arpGain[v] = arpVel[v] = 1; voices[v].age = counter; own(v); lastPitch = in.pitchCents; haveLast = true;
         chopTie[v - kVoices] = {key, chop.keyNote, key >= 0 ? voices[key].age : 0, 100.f * note, g, x.vel};
         ChopBend& b = chopBend[v - kVoices]; b = ChopBend{}; const float seconds = (float)(x.len * 60 / bpm);
-        if (kind == kPlayBend) { b.on = true; b.age = counter; b.at = clock; b.to = bits == 1 ? 100 : bits == 0 ? 50 : 200; b.rise = stagger & 1 ? .1f : .4f; b.release = bits == 3; b.hold = std::max(b.rise, seconds * .6f); } // a quarter, a half, a whole tone, up and back
-        if (info.role == 2 && !chopStrummed(x) && seconds >= .4f && (kind == kPlayBend ? !(stagger & 2) : (stagger & 1))) { b.on = true; b.age = counter; b.at = clock; b.vibHz = 4 + 1.2f * (1 + dice); b.vibDepth = (seconds >= 1 ? 16 : 10) + 7 * (1 + dice2); b.vibAfter = (kind == kPlayBend ? b.rise : 0) + .2f + .15f * (1 + dice); } // vibrato is the player's decision (round 4): only where the performance asks, once the note has settled, slower and wider on a long note, never twice the same
+        if (kind == kPlayBend) { b.on = true; b.age = counter; b.at = clock; b.to = bits == 1 ? 100 : bits == 0 ? 50 : 200; b.rise = stagger & 1 ? .1f : K.loss > 0 ? .26f : .4f; b.release = bits == 3; b.hold = std::max(b.rise, seconds * .6f); } // a quarter, a half, a whole tone, up and back
+        if (info.role == 2 && !chopStrummed(x) && seconds >= .4f && (kind == kPlayBend ? !(stagger & 2) : (stagger & 1))) { // vibrato is the player's decision (round 4): only where the performance asks, never twice the same
+            b.on = true; b.age = counter; b.at = clock; const float settle = kind == kPlayBend ? b.rise : 0;
+            if (K.loss > 0) { b.vibHz = 4.7f + .5f * (1 + dice); b.vibDepth = (seconds >= .7f ? 52 : 34) + 16 * (1 + dice2); b.vibAfter = settle + .08f + .04f * (1 + dice2); } // 1.14: a rock player's, as measured: about five a second, 50 to 110 cents up from the note, the first swell a fifth of a second after the pick
+            else { b.vibHz = 4 + 1.2f * (1 + dice); b.vibDepth = (seconds >= 1 ? 16 : 10) + 7 * (1 + dice2); b.vibAfter = settle + .2f + .15f * (1 + dice); } } // an acoustic's and a jazz box's: narrow, once the note has settled
         if (norm[MMode] < .75f) bank.trigger();
         if (chop.sounds < kChopVoices) { chop.sound[chop.sounds] = v; chop.ends[chop.sounds++] = end; }
     }
@@ -496,7 +499,8 @@ private:
             const int v = kVoices + j; ChopBend& b = chopBend[j]; if (!b.on || !voices[v].active || voices[v].age != b.age) continue;
             const float t = (float)(clock - b.at) / (float)patch.sr; float c = 0;
             if (b.to != 0) { const float u = std::min(1.f, t / b.rise); c = b.to * (.5f - .5f * std::cos(3.14159f * u)); if (b.release && t > b.hold) { const float d = std::min(1.f, (t - b.hold) / b.rise); c *= .5f + .5f * std::cos(3.14159f * d); } }
-            if (b.vibHz > 0 && t > b.vibAfter) { const float ramp = std::min(1.f, (t - b.vibAfter) / .15f); c += b.vibDepth * ramp * (.5f - .5f * std::cos(6.2832f * b.vibHz * (t - b.vibAfter))); } // a guitarist's vibrato bends up from the note
+            if (b.vibHz > 0 && t > b.vibAfter) { const float at = b.vibHz * (t - b.vibAfter), ramp = std::min(1.f, (t - b.vibAfter) / .15f); // a guitarist's vibrato bends up from the note, no two swings alike, and tires on a long one
+                c += b.vibDepth * ramp * (1 + (b.vibDepth > 30 ? .16f * std::sin(2.1f * std::floor(at) + (float)(b.age & 7)) - .05f * std::max(0.f, std::min(at, 9.f) - 4) : 0)) * (.5f - .5f * std::cos(6.2832f * at)); }
             arpCents[v] = c;
         }
     }
@@ -571,7 +575,7 @@ private:
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
         bool body = false; for (int l = 0; l < used; ++l) body |= bodies[l];
         pianoCase.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins2], patch.sr, steps[0].v[Ins6]); // the piano's case, one for all its strings (1.11.2)
-        guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], steps[0].v[Ins3], patch.sr); // the guitar's box and its other strings ringing along, once for all its voices (1.12, round 5)
+        guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], steps[0].v[Ins3], patch.sr, &fretHand, steps[0].v[O1Oct] < 1.5f); // the guitar's box and its other strings ringing along, once for all its voices (1.12, round 5)
         // 3. effects and volume
         for (int s = 0; s < count; ++s) {
             const int pos = s * kStep, m = std::min(kStep, n - pos); const float* v = steps[s].v;

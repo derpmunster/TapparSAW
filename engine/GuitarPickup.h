@@ -20,6 +20,7 @@ struct GuitarPickup {
         return g * h / (1 + h) * std::pow(rd / (1 + rd), .18f); // a pickup hears the string's speed: the higher partials come out better
     }
     static float comb(int n, float xp) { return std::fabs(std::sin(n * 3.14159265f * xp)) + .08f; } // the pickup hears nothing of a partial with a node over it
+    static float combSigned(int n, float xp) { const float c = std::sin(n * 3.14159265f * xp); return c + (c < 0 ? -.08f : .08f); } // 1.14: with its sign, so the pulses that pass the pickup keep their shape
     static float toneK(float tone, double sr) { return 1 - std::exp(-6.2832f * std::min(800 * std::exp2(3.6f * tone), .45f * (float)sr) / (float)sr); } // the tone pot: a one-pole from 800 Hz (0) to open (1)
 };
 

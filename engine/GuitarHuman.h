@@ -15,6 +15,11 @@
 namespace engine {
 
 struct Humanizer {
+#ifdef TAPPARSAW_BENCH
+    float kThud = std::getenv("GTHUD") ? (float)std::atof(std::getenv("GTHUD")) : .8f;
+#else
+    static constexpr float kThud = .8f;
+#endif
     NoiseBand nbRub, nbSqueak, nbSlide; float lp = 0;
     float rub = 0, rubG = 0; int pre = 0;                                                        // the finger's pad rubbing before the note lets go
     float clickA = 0, clickHz = 0, clickFall = 0, zr[2] = {}, zi[2] = {}, cr[2] = {}, ci[2] = {}; bool clickDue = false; // the click of the pick or the tap of the finger as the string lets go
@@ -25,7 +30,7 @@ struct Humanizer {
     float scrape = 0, scrapeFall = 0, scrapeG = 0; NoiseBand nbScrape;                              // 1.13: the pick's edge raking the winding on a fast, hard down stroke, a short zip before the string lets go
     float damp = 0, dampFall = 0;                                                                 // the fingers coming off the strings
     float wob = 0, wobTo = 0, wobCents = 0; int wobLeft = 0;                                      // the pitch wobble, in cents
-    float human = 0, x0 = 0, sr = 48000; bool woundString = false, electric = false;
+    float human = 0, x0 = 0, sr = 48000; bool woundString = false, electric = false, solid = false;
     // Strum timing slop: how many samples early (negative) or late this string's stroke lands, 3 to 8 ms at Human 1.
     static int slop(Rng& rng, float human, double sr) { return (int)((3 + 5 * std::fabs(rng.bi())) * .001 * sr * human) * (rng.bi() < 0 ? -1 : 1); }
     void ring(int j, float hz, float amp, float tau) { const float r = std::exp(-1 / (tau * sr)), w = 6.2832f * std::min(hz, .4f * sr) / sr; cr[j] = r * std::cos(w); ci[j] = r * std::sin(w); zr[j] = amp; zi[j] = 0; }
@@ -40,6 +45,7 @@ struct Humanizer {
         // the click as the string lets go: the pick's own ring, higher and shorter the harder the pick and the stroke; a finger's pad a dull tap
         clickHz = hard ? (2500 + 3000 * (pick - .5f) * 2) * (.9f + .2f * v) : 350 + 700 * pick * 2;
         clickA = x0 / std::max(K.level, 1.2f) * (hard ? (.5f + 1.f * v) * 1.f : (.3f + .5f * v) * .5f) * clickMul * (1 + .3f * human * stroke.bi()) * (elec ? .6f : 1.f) * (1 - .6f * muted) * std::clamp(std::sqrt(hz / 220), .7f, 1.6f); // the palm on the strings takes the click down too; a loud kind (the banjo) does not click louder; a strum's strings click lighter than a single pick
+        if (K.loss > 0) { clickHz *= .35f; clickA *= .28f; } // 1.14: a pickup hears the string, not the pick: in a real raw signal the moment before a note is a dull knock (-21 dB at 1 to 2 kHz, -33 at 2 to 4), and behind an amp a click is what gives a sample away
         clickFall = hard ? .0009f + .0004f * (1 - v) : .003f; clickDue = true;
         if (pre > 0 && hard) { ring(0, clickHz * 1.3f, clickA * .25f, clickFall); ring(1, clickHz * 2.1f, clickA * .08f, clickFall * .7f); } // the pick touches the string first
         else { zr[0] = zi[0] = zr[1] = zi[1] = 0; }
@@ -58,7 +64,7 @@ struct Humanizer {
         if (hard && wound && sweepMs > 0 && sweepMs < 16 && v > .6f && human > 0 && muted < .5f) { scrape = x0 * 2.0f * human * v * (elec ? .6f : 1.f) * (.8f + .4f * std::fabs(rng.bi())); scrapeFall = std::exp(-1 / ((.003f + .001f * pre / std::max(1.f, .001f * sr)) * sr)); scrapeG = NoiseBand::coefG(3000 + 1500 * std::fabs(rng.bi()), sr); }
         slide = slideTo = 0; slideMax = x0 * .03f * human * (wound ? 1.f : .3f) * (elec ? .5f : 1.f); slHz = slTo = wound ? 1600 : 2400; slPh = 0; slNoiseG = NoiseBand::coefG(slHz, sr);
         slidePos = 0; sliding = false; bump = 0; bumpG = NoiseBand::coefG(wound ? 3000 : 4000, sr); bumpFall = std::exp(-1 / (.003f * sr));
-        damp = 0; dampFall = std::exp(-1 / (.03f * sr));
+        damp = 0; solid = K.loss > 0; dampFall = std::exp(-1 / ((solid ? .01f : .03f) * sr));
         wobCents = 3 * human; wob = wobTo = 0; wobLeft = 0;
         return pre;
     }
@@ -66,8 +72,8 @@ struct Humanizer {
     static float thump(float v, float human) { return 1 + 2.5f * std::clamp((v - .86f) / .14f, 0.f, 1.f) * human; } // a very hard hit lands on the top too
     // At the start of a block: the pitch moved `octaves` since the last block (a slide whistles while it moves), the key is `up`.
     // `slideSemis`: a finger slide under way, in semitones a second (the pitch then steps fret by fret; the whistle follows the finger's speed, not the steps).
-    void block(float octaves, bool up, bool wasUp, int n, double sampleRate, Rng& rng, float slideSemis = 0) {
-        sr = (float)sampleRate; if (up && !wasUp) damp = x0 * .015f * human;
+    void block(float octaves, bool up, bool wasUp, int n, double sampleRate, Rng& rng, float slideSemis = 0, float stop = 1) {
+        sr = (float)sampleRate; if (up && !wasUp) damp = solid ? x0 * (stop > 1 ? kThud : .5f * kThud) * (.5f + .7f * human) : x0 * .015f * human; // 1.14, a solid electric: the pick or the palm landing on the string is a dull thud in the pickup, 12 to 15 dB under the note
         const float speed = slideSemis > 0 ? slideSemis / 12 : std::fabs(octaves) * sr / n; // octaves a second: a slide of a fourth in 100 ms is 4
         if (speed > .02f) { if (!sliding) { sliding = true; slideScale = .75f + .5f * std::fabs(rng.bi()); slideLevel = .6f + .7f * std::fabs(rng.bi()); slidePos = 0; } // a new slide: its own pitch and pressure
             if (octaves != 0) slideUp = octaves > 0; slTo = std::clamp((woundString ? 1300.f : 2000.f) * std::pow(speed * .5f, .7f) * slideScale * (slideUp ? 1.1f : 1.f), 600.f, 4500.f); // the whistle's pitch follows the speed of the hand along the winding

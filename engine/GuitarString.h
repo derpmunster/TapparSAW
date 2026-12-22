@@ -25,27 +25,30 @@ struct GuitarKind {
         int electric;                                // 0 acoustic, 1 single coil, 2 humbucker, 3 hollow body
         int courses;                                 // 1 single strings, 2 pairs in unison, 3 the twelve-string's octave pairs on the lower four
         float tilt = 0;                              // how much brighter each string is plucked than the one below it, in octaves of pickHz (1.13): heavy wound strings are dark, thin ones bright
+        float loss = 0;                              // 1.14, the solid electrics: how much faster a partial fades per Hz, in nepers a second (0: the older fd law)
     };
-    enum { KNylon, KSteel, KParlour, KTwelve, KSingle, KHumbucker, KJazz, KUkulele, KMandolin, KBanjo, kKinds };
+    enum { KNylon, KSteel, KParlour, KTwelve, KSingle, KHumbucker, KJazz, KUkulele, KMandolin, KBanjo, KSingleBass, KHumbuckerBass, kKinds };
     static const Kind& kindAt(int i) {
         static const Kind k[kKinds] = {
             {6, {40, 45, 50, 55, 59, 64}, {4e-5f, 3e-5f, 2.5e-5f, 1.5e-5f, 1.2e-5f, 1e-5f}, 1.52f, 33, 7100, .14f, 3.72f, 3440, .157f, 2575, 1.11f, 41, 195, {{100, 7, 8.5f}, {200, 5, 5}, {420, 5, -4.8f}, {1050, 2, -4.4f}, {1700, 3, -4}, {2800, 3, 4.5f}}, 0, 1, .45f},      // nylon: the classical guitar (fitted again in 1.13 cycle 23: 20.8 -> 18.3; level 1.25 -> 1.11 keeps the presets where they were; cycle 51: tilt .45, 18.3 -> 16.7)
             {6, {40, 45, 50, 55, 59, 64}, {1.2e-4f, 9e-5f, 7e-5f, 5e-5f, 3e-5f, 2.5e-5f}, 2.02f, 19.3f, 11200, .117f, 3.f, 14300, .14f, 3000, 1.05f, 38.2f, 797, {{98, 7, 11.8f}, {195, 5, 9.2f}, {430, 4, -2.2f}, {650, 4, -3.1f}, {1750, 3, -8.4f}, {3500, 3, 6.6f}}, 0, 1},   // steel: a big round body (fitted again in 1.13 cycle 23: 17.9 -> 16.3; level 1.26 -> 1.05 keeps the presets where they were)
             {6, {40, 45, 50, 55, 59, 64}, {1.2e-4f, 9e-5f, 7e-5f, 5e-5f, 3e-5f, 2.5e-5f}, 1.35f, 27.6f, 7400, .2f, 3.f, 8670, .15f, 3000, 1.33f, 75, 650, {{125, 7, 9}, {245, 5, 6.5f}, {520, 4, 3}, {800, 3, 2}, {1750, 3, -5}, {3600, 3, 4.5f}}, 0, 1},       // parlour: small and bright (steel moved up a quarter; 1.13: the small box's mids up 1.5 dB, less below 75 Hz)
             {6, {40, 45, 50, 55, 59, 64}, {1.2e-4f, 9e-5f, 7e-5f, 5e-5f, 3e-5f, 2.5e-5f}, 1.55f, 27.6f, 7400, .2f, 3.f, 8670, .14f, 3000, 1.4f, 29.4f, 526, {{98, 7, 11.8f}, {195, 5, 8.1f}, {430, 4, .9f}, {650, 4, -1.1f}, {1750, 3, -7.3f}, {3500, 3, 4.6f}}, 0, 3},   // twelve-string: the steel body with octave pairs
-            {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.15f, 29.9f, 8450, .062f, 2.73f, 3000, .155f, 3000, 1.06f, 42, 266, {{4085, 2.18f, 9.2f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1, .8f},                    // single coil: bright, glassy (fitted; refitted 1.13 cycle 16, 20.29 -> 19.96)
-            {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.8f, 33, 5500, .12f, 3.5f, 3600, .12f, 2800, 1.26f, 45, 380, {{2700, 1.1f, 6.5f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 2, 1, .8f},            // humbucker: warm, thick (between the single coil and the jazz box); the single coil's strings, so its tilt
+            {6, {40, 45, 50, 55, 59, 64}, {1e-4f, 7.2e-5f, 4.5e-5f, 1.1e-4f, 4e-5f, 1.4e-5f}, 10.5f, 25, 8450, .05f, 2.73f, 1650, .137f, 3000, 1.f, 15, 1, {{4500, 2, 2}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1, .46f, 4.2e-4f},                    // single coil: bright, glassy; since 1.14 set against real players' raw signals: the plain strings three to ten times stiffer than the sound font's
+            {6, {40, 45, 50, 55, 59, 64}, {1e-4f, 7.2e-5f, 4.5e-5f, 1.1e-4f, 4e-5f, 1.4e-5f}, 10.5f, 25, 5500, .05f, 3.5f, 2100, .125f, 2800, 1.1f, 15, 1, {{2800, 1.1f, 3.5f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 2, 1, .46f, 4.2e-4f},            // humbucker: warm, thick (between the single coil and the jazz box); the single coil's strings
             {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 4.7f, 27.1f, 3380, .14f, 3.f, 3310, .076f, 2200, 1.f, 42, 455, {{2600, .84f, 6}, {170, 4, 5}, {350, 3, -1.1f}, {600, 3, -1.1f}, {0, 1, 0}, {0, 1, 0}}, 3, 1},         // hollow body jazz (fitted)
             {4, {60, 64, 67, 69, 0, 0}, {2e-5f, 1.5e-5f, 1.2e-5f, 1e-5f, 0, 0}, .9f, 33, 4300, .2f, 4.f, 2200, .2f, 2500, 1.9f, 180, 800, {{250, 6, 6}, {500, 4, 4}, {1100, 3, 1}, {2500, 3, 2}, {0, 1, 0}, {0, 1, 0}}, 0, 1},                          // ukulele: nylon, tiny body (from the nylon fit)
             {4, {55, 62, 69, 76, 0, 0}, {2e-4f, 1.5e-4f, 1e-4f, 7e-5f, 0, 0}, .9f, 28, 7400, .2f, 3.f, 6000, .12f, 3500, 1.5f, 180, 1200, {{240, 5, 6}, {480, 4, 4}, {900, 3, 1}, {2200, 3, 2}, {4000, 3, 3}, {0, 1, 0}}, 0, 2},                          // mandolin: steel pairs, short scale (from the steel fit)
             {5, {50, 55, 59, 62, 67, 0}, {4e-5f, 3e-5f, 2.5e-5f, 2e-5f, 2e-5f, 0}, .58f, 21, 9620, .273f, 2.5f, 6740, .109f, 3500, 1.9f, 49, 877, {{330, 2.5f, 7.5f}, {650, 2, 3}, {1300, 2, -3.7f}, {2600, 2, -1.2f}, {4500, 2, 2}, {0, 1, 0}}, 0, 1},             // banjo: a drum head for a body (fitted; refitted 1.13 cycle 16, 19.68 -> 18.2)
+            {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.15f, 29.9f, 8450, .062f, 2.73f, 3000, .155f, 3000, 1.06f, 42, 266, {{4085, 2.18f, 9.2f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1, .8f}, // a bass on the single coil and on the humbucker, an octave down: heavy strings of its own, as 1.13 fitted them
+            {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.8f, 33, 5500, .12f, 3.5f, 3600, .12f, 2800, 1.26f, 45, 380, {{2700, 1.1f, 6.5f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 2, 1, .8f},
         };
 #ifdef TAPPARSAW_BENCH // dev/bench/guitar_fit.py tries values from GKIND="<kind> name=value ..." without a rebuild
         static Kind b[kKinds]; static bool init = false;
         if (!init) { for (int j = 0; j < kKinds; ++j) b[j] = k[j]; init = true;
             if (const char* e = std::getenv("GKIND")) { int j = 0; char name[16]; float val; int at = 0, n = 0; if (std::sscanf(e, "%d%n", &j, &n) == 1) { at = n; Kind& K = b[std::clamp(j, 0, kKinds - 1)];
                 while (std::sscanf(e + at, " %15[a-zA-Z0-9]=%f%n", name, &val, &n) == 2) { at += n; std::string nm = name;
-                    float* f = nm == "tilt" ? &K.tilt : nm == "tau" ? &K.tau : nm == "per" ? &K.per : nm == "fd" ? &K.fd : nm == "aft" ? &K.aft : nm == "aftTau" ? &K.aftTau : nm == "pickHz" ? &K.pickHz : nm == "place" ? &K.place : nm == "noiseHz" ? &K.noiseHz
+                    float* f = nm == "tilt" ? &K.tilt : nm == "loss" ? &K.loss : nm == "tau" ? &K.tau : nm == "per" ? &K.per : nm == "fd" ? &K.fd : nm == "aft" ? &K.aft : nm == "aftTau" ? &K.aftTau : nm == "pickHz" ? &K.pickHz : nm == "place" ? &K.place : nm == "noiseHz" ? &K.noiseHz
                         : nm == "level" ? &K.level : nm == "hpHz" ? &K.hpHz : nm == "radHz" ? &K.radHz : nm.size() == 2 && nm[0] == 'b' ? &K.body[nm[1] - '0'][2] : nm.size() == 2 && nm[0] == 'h' ? &K.body[nm[1] - '0'][0] : nm.size() == 2 && nm[0] == 'q' ? &K.body[nm[1] - '0'][1] : nullptr;
                     if (f) *f = val; } } } }
         return b[std::clamp(i, 0, kKinds - 1)];
@@ -53,8 +56,8 @@ struct GuitarKind {
         return k[std::clamp(i, 0, kKinds - 1)];
 #endif
     }
-    static int kindOf(int model) { return model == MNylon ? KNylon : model == MSteel ? KSteel : std::clamp(model - MParlour + (int)KParlour, (int)KParlour, (int)kKinds - 1); }
-    static const Kind& kind(int model) { return kindAt(kindOf(model)); }
+    static int kindOf(int model) { return model == MNylon ? KNylon : model == MSteel ? KSteel : std::clamp(model - MParlour + (int)KParlour, (int)KParlour, (int)KBanjo); }
+    static const Kind& kind(int model, bool low = false) { const int k = kindOf(model); return kindAt(low && k == KSingle ? KSingleBass : low && k == KHumbucker ? KHumbuckerBass : k); } // `low`: played an octave down, a bass
     // The string a guitarist plays the note on: the one with the lowest fret, among strings `from` and up, leaving `keep` higher
     // strings for the higher notes of a chord. Below the lowest string the lowest plays it anyway.
     static float openOf(const Kind& K, int s, int tuning) { return K.open[s] + (K.strings == 6 && tuning > 0 && tuning < 3 ? kTuningOffsets[tuning][s] : 0); } // the string's open pitch in the tuning (1.13)
@@ -62,6 +65,12 @@ struct GuitarKind {
         int best = -1; float bestFret = 99;
         for (int s = std::max(from, 0); s < K.strings - keep; ++s) { const float fret = note - openOf(K, s, tuning); if (fret < -.5f) continue; if (fret < bestFret) { bestFret = fret; best = s; } }
         return best >= 0 ? best : std::clamp(from, 0, K.strings - 1);
+    }
+    // 1.14: a single note on a solid electric is played where a lead is played: from E4 up at the ninth fret or above, on the thicker string, whose stretched partials growl through an amp; down to E3 at the fifth or above; the bass notes near the nut.
+    static int leadString(const Kind& K, float note, int tuning = 0) {
+        const float least = note < 51.5f ? 0.f : note < 63.5f ? 5.f : 9.f;
+        for (int s = K.strings - 1; s >= 0 && least > 0; --s) { const float fret = note - openOf(K, s, tuning); if (fret > least - .5f && fret < 20.5f) return s; }
+        return stringFor(K, note, 0, 0, tuning);
     }
     static bool wound(const Kind& K, int s) { return K.strings == 6 ? s < 3 : K.strings == 5 ? s == 3 : K.strings == 4 && K.open[0] < 58 ? s < 2 : false; } // the strings with a winding, which squeak under a sliding finger
 };
@@ -73,7 +82,7 @@ struct GuitarPluck {
     static GuitarPluck of(const GuitarKind::Kind& K, float pick, float position, float v, int s, bool open, float palm, float wobble) {
         GuitarPluck p; const float thumb = std::clamp((.25f - pick) / .25f, 0.f, 1.f); // the left quarter of Pick: the flesh of a thumb, wide and pushed towards the neck
         p.place = std::clamp(K.place * std::exp2(-2.2f * (position - .5f)) * (1 + .05f * v * wobble) * (K.electric ? 1.f : 1 + .25f * std::max(2 - s, 0) / 2) * (1 + .6f * thumb), .04f, .48f); // a thumb and the bass strings are plucked further from the bridge
-        p.fc = K.pickHz * std::exp2(2.6f * (pick - .5f)) * std::pow(.45f + .9f * v, .6f) * std::exp2(.1f * v * wobble) * (open ? 1.1f : 1.f) * std::exp2(-1.2f * palm);
+        p.fc = K.pickHz * std::exp2(2.6f * (pick - .5f)) * std::pow(.45f + .9f * v, K.loss > 0 ? 1.2f : .6f) * std::exp2(.1f * v * wobble) * (open ? 1.1f : 1.f) * std::exp2(-1.2f * palm);
         p.soft = .85f + .55f * (1 - pick);                 // a finger rounds more than a pick
         p.fv = 7000 * std::exp2((2.6f - 1.6f * pick) * (v - .7f)); // a soft stroke bends the string over a wider patch: duller; a fingertip's patch grows with force far more than a pick's (1.13: a pick moves 2 to 4 st from soft to hard, as recorded, not 8)
         p.thumbHz = thumb > 0 ? 1200 * std::exp2(1.5f * (1 - thumb)) : 0;
@@ -99,6 +108,19 @@ struct GuitarString {
             a[parts] = pl.at(n, f) * shape(f) * comb(n) * (1 - .96f * dead); norm += a[parts] * a[parts]; ++parts;
         }
         g = x0 / std::sqrt(std::max(norm, 1e-12f)); top = std::sqrt(norm) * 1e-4f;
+    }
+    // 1.14: a solid electric's string, set against a real guitar's raw signal (dev/bench/realguitar.py): the partials start together, as
+    // the pick lets them go, so the wave is a train of pulses that the stiffness slowly spreads; each fades with the note's own
+    // fade plus a loss that grows with its frequency; the palm (`palmDb`, dB a second at 250 Hz) takes the high partials far
+    // faster than the low ones, which is a chug; and a hand that stops the string needs about a tenth of a second.
+    static float palmLoss(float f, float palmDb) { return palmDb > 0 ? palmDb / 8.686f * std::pow(f / 250, .6f) : 0; }
+    static float handLoss(float f) { return 48 * std::pow(std::max(f, 60.f) / 250, .3f); }
+    void solid(Modes& md, const GuitarKind::Kind& K, float hz, float tau1, float palmDb, float lift, Rng& rng, int most, float flesh = 1) const { // `flesh`: how much of the finger lies on the string, which takes the treble first
+        for (int i = 0; i < std::min(parts, most); ++i) { if (std::fabs(a[i]) < top) continue; const float f = hz * r[i], own = std::exp2(.25f * rng.bi());
+            const float aft = i < 20 ? std::min(K.aft * std::exp2(.8f * rng.bi()), .35f) : 0, beat = (rng.bi() > 0 ? 1 : -1) * (.15f + .5f * std::fabs(rng.bi())) * (1 + .3f * i) / hz; // the string's two planes beat faster the higher the partial: a recorded note's upper partials waver by 0.3 to 0.8 dB
+            const float natural = (6.9f / tau1 + K.loss * f * flesh) * own, held = natural + palmLoss(f, palmDb), gone = held + handLoss(f) * lift;
+            md.add(r[i], g * a[i] * (1 - aft), held, gone);
+            if (aft > 0) md.add(r[i] + beat, g * a[i] * aft, natural / K.aftTau + palmLoss(f, palmDb), gone, 0, .5f + .5f * rng.bi()); }
     }
     // One course of the note: each partial in its two swings. `ratio` detunes the whole course (a pair a few cents apart, the
     // octave string), `level` scales it, `stiffMul` is the second string's stiffness against the first's, `most` caps its partials.

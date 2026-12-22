@@ -1,5 +1,6 @@
 // Measures the engine offline. Exit code = number of failed checks.
 #include "Chops19Names.h"
+#include <atomic>
 #include <chrono>
 #include <complex>
 #include <fstream>
@@ -15,6 +16,8 @@
 #include "../engine/Browse.h"
 using namespace engine;
 static int bad = 0;
+// f(0) to f(n - 1), shared between the machine's cores: 1,264 presets one after another take six minutes
+static void shared(int n, const std::function<void(int)>& f) { std::atomic<int> next{0}; std::vector<std::thread> t; for (unsigned k = 0; k < std::max(1u, std::thread::hardware_concurrency()); ++k) t.emplace_back([&] { for (int i; (i = next++) < n;) f(i); }); for (auto& x : t) x.join(); }
 static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
 using Buf = std::vector<float>;
 static double level(const Buf& b, double hz, double sr, size_t from, size_t n) { std::complex<double> s = 0; for (size_t i = 0; i < n; ++i) { double w = .5 - .5 * cos(2 * M_PI * i / n); s += b[from + i] * w * std::polar(1., -2 * M_PI * hz * i / sr); } return 4 * std::abs(s) / n; }
@@ -120,7 +123,7 @@ int main(int argc, char** argv) {
       Rig r; r.plain(); r.set(ADec, 5); r.set(ASus, 0); r.set(DlMix, .8f); r.set(DlTime, 5); r.s.setTempo(120); r.s.noteOn(Rig::note(72)); r.run(96000); size_t pk = 0; float m = 0; for (size_t i = 15000; i < 40000; ++i) if (fabsf(r.L[i]) > m) m = fabsf(r.L[i]), pk = i; printf("      first echo peaks at %.1f ms\n", pk / 48.); check(pk > 23900 && pk < 24700, "quarter-note delay lands on 500 ms at 120 BPM"); }
     { Rig r; r.plain(); r.set(ADec, 5); r.set(ASus, 0); r.set(RvMix, 1); r.set(RvDecay, 2); r.set(RvDamp, 0); r.s.noteOn(Rig::note(60)); r.run(48000 * 3); double a = db(rms(r.L, 24000, 9600)), b = db(rms(r.L, 72000, 9600)), t = 60 / (a - b); printf("      reverb set to 2.0 s measures %.2f s\n", t); check(t > 1.4 && t < 2.6, "reverb decay time is honest"); }
     { // every preset: level in its own register, and silence after release
-      bool ok = true; for (int p = 0; p < kNumPresets; ++p) { auto ins = std::make_unique<Instrument>(); ins->synth.setSampleRate(48000); ins->loadPreset(p); Buf L(96000), R(96000); int v = ins->synth.noteOn(Rig::note(kPresets[p].category ? 60 : 36)); ins->synth.render(L.data(), R.data(), 96000); double l = db(rms(L, 0, 96000)); float m = 0; for (float x : L) m = std::max(m, fabsf(x)); ins->synth.noteOff(v); Buf T(48000 * 22), U(T); ins->synth.render(T.data(), U.data(), (int)T.size()); double tail = db(rms(T, 48000 * 21, 48000)); if (l < -38 || m > 1.4 || tail > -50) { ok = false; printf("      %s: %.1f dB, peak %.2f, tail %.0f dB\n", kPresets[p].name, l, m, tail); } } printf("      %d presets played\n", kNumPresets); check(ok, "every preset sounds, stays in range and fades out"); }
+      std::vector<std::string> wrong(kNumPresets); shared(kNumPresets, [&](int p) { auto ins = std::make_unique<Instrument>(); ins->synth.setSampleRate(48000); ins->loadPreset(p); Buf L(96000), R(96000); int v = ins->synth.noteOn(Rig::note(kPresets[p].category ? 60 : 36)); ins->synth.render(L.data(), R.data(), 96000); double l = db(rms(L, 0, 96000)); float m = 0; for (float x : L) m = std::max(m, fabsf(x)); ins->synth.noteOff(v); Buf T(48000 * 22), U(T); ins->synth.render(T.data(), U.data(), (int)T.size()); double tail = db(rms(T, 48000 * 21, 48000)); if (l < -38 || m > 1.4 || tail > -50) { char t[160]; std::snprintf(t, sizeof t, "      %s: %.1f dB, peak %.2f, tail %.0f dB\n", kPresets[p].name, l, m, tail); wrong[p] = t; } }); bool ok = true; for (auto& t : wrong) if (!t.empty()) { ok = false; printf("%s", t.c_str()); } printf("      %d presets played\n", kNumPresets); check(ok, "every preset sounds, stays in range and fades out"); }
     { // sequencer timing and pitch
       Rig r; r.plain(); r.set(AAtt, 1); r.set(ARel, 5); r.set(SeqOn, 1); r.set(SeqGate, 50); r.s.setTempo(120); Step st[kSeqSteps]; parsePattern("0 . 12 . 0 . 0 . 0 . 0 . 0 . 0 .", st); for (int i = 0; i < 16; ++i) r.s.setStep(i, st[i]); r.s.noteOn(Rig::note(69)); r.run(96000, 333);
       double worst = 0; std::vector<int> on; double e = 0; for (int i = 0; i < 96000; i += 120) { double x = rms(r.L, i, 120); if (x > .03 && e < .03) on.push_back(i); e = x; } for (size_t k = 0; k < on.size(); ++k) worst = std::max(worst, fabs(on[k] - k * 12000.)); printf("      %zu hits in 2 s, worst timing error %.1f ms\n", on.size(), worst / 48); check(on.size() == 8 && worst < 120, "sequencer is in time"); check(level(r.L, 880, 48000, 12500, 2400) > 3 * level(r.L, 440, 48000, 12500, 2400), "a +12 step plays an octave up"); }

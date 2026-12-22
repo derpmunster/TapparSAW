@@ -84,7 +84,9 @@ inline float exp2Fast(float x) {
 // What the voice tells a model every control step.
 // The guitarist's fret hand (1.12), one per synth and shared by its voices: where it last held each string and when, so that a note
 // that comes along the same wound string a moment later squeaks (Guitar.h), whichever voice plays it.
-struct FretHand { float fret[6] = {-1, -1, -1, -1, -1, -1}; int64_t at[6] = {}; int64_t now = 0; };
+// 1.14: `jolt` is how hard the hands have just moved (0 to 1), which sets the strings that are not played ringing (GuitarChamber), and
+// `holding` whether any string is held now: between phrases the player keeps a hand on all of them.
+struct FretHand { float fret[6] = {-1, -1, -1, -1, -1, -1}; int64_t at[6] = {}; int64_t now = 0; float jolt = 0; bool holding = false; };
 
 struct ModelIn {
     double sr = 44100;
@@ -100,6 +102,7 @@ struct ModelIn {
     FretHand* hand = nullptr; // the guitars (1.12): the synth's fret hand, or none
     bool harm = false;    // the guitars (1.12): a natural harmonic, the finger just touching the string
     float slideRate = 0;  // the guitars (1.12): a finger sliding along the string, in semitones a second (0: not sliding)
+    float stop = 1;       // the guitars (1.14): how much faster than a lifting finger the note is stopped (the pick landing on the string)
     float sweep = 0;      // the guitars (1.13): the stroke's sweep across six strings in ms, negative for an up stroke, 0 when the note is not strummed
     int8_t tuning = 0;    // the guitars (1.13): 0 standard, 1 drop D, 2 DADGAD (kTuningOffsets); only six-string guitars listen
 };

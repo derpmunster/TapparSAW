@@ -1,6 +1,6 @@
 // The groove reel's segments (1.0.10, kept as a tool in 1.0.11: dev/reel.sh builds and runs it, groovereel.py mixes them; the list is reel.txt).
 // usage: groovereel out_prefix seg...  seg = k:num:state:bars:flags[:k2:num2:state2]; flags 1 crash first, 2 no Flair, 4 one more beat to land on,
-// 8 FX state Dry, Room, Mix, Big, a quarter of the bars each, 16 AGGRO 0 to 100 over the bars, 32 soft to hard (velocities x .25 to 1), 64 the TOUCH page's
+// 8 FX state Dry, Mix, Room, Big (the space grows), a quarter of the bars each, 16 AGGRO 0 to 100 over the bars, 32 soft to hard (velocities x .25 to 1), 64 the TOUCH page's
 // Ghost notes 0 to 100 %, 128 the tuning knobs in four steps (1.0.13): as made, Snares +4, Hats +4, Kick and bass and Toms -3. num may be a song (1.0.13):
 // num/bars,num/bars,... played with no gaps; "!" after the bars plays the groove's last bars, its fill.
 // Each segment is mastered like a finished track (master.h) and written as <prefix><i>.raw (stereo float 48 kHz): its bars, then 2 s of tail; tempo = first groove's.
@@ -50,7 +50,8 @@ static std::string segment(const char* prefix, int index, const char* spec) {
         if (crash & 32) { std::lock_guard<std::mutex> g(d->edit); for (int i = 0; i < d->groove.count && i < (int)vel0.size(); ++i) d->groove.hit[i].vel = vel0[i] * (.25f + .75f * (float)through); }
         if (crash & 64) d->kit.touch[TGhosts] = (float)through;
         if (crash & 128) { float* t = d->kit.tuning; t[TuneSnare] = step >= 1 ? 4.f : 0.f; t[TuneHats] = step >= 2 ? 4.f : 0.f; t[TuneKick] = t[TuneToms] = step >= 3 ? -3.f : 0.f; }
-        if (crash & 8 && step != d->kit.fxIndex()) d->set(kFxParam, toNorm(kFxField, (float)step));
+        static constexpr int kGrow[4] = {0, 2, 1, 3}; // from no space to the most: Dry, Mix, Room, Big
+        if (crash & 8 && kGrow[step] != d->kit.fxIndex()) d->set(kFxParam, toNorm(kFxField, (float)kGrow[step]));
         if (crash & 16) d->kit.aggro = (float)through;
         d->render(o, 1, n); if (e) { e->render(o2, 1, n); for (int i = 0; i < n; ++i) { L[i] += L2[i]; R[i] += R2[i]; } }
         for (int i = 0; i < n; ++i) { x.push_back(L[i]); x.push_back(R[i]); }

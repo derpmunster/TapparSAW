@@ -943,34 +943,37 @@ BIG = {"House": (.7, 2.2, .62, 3, .35, .8), "Techno": (.85, 2.8, .46, 3, .45, .9
        "GM Acoustic": (.6, 1.8, .65, 2, .2, .4), "Jazz": (.55, 1.6, .65, 2, 0, 0), "Metal": (.6, 1.8, .6, 2, 0, 0)}
 # 1.0.13 (Eetu on the reel's examples in Mix: "now they sound unfinished"): measured, the reverb in Mix was 55 to 67 dB under the drums in 18 of
 # the 23 kits, because Mix only sent the few pads that had a send of their own. A finished drum mix has every drum in one room. So Mix now
-# sends every pad by its role into a short room made for the genre: size, decay, tone, and how much of the table below. The kick stays
+# sends every pad by its role into a small room made for the genre: size, decay, tone, and how much of the table below. The kick stays
 # nearly dry. Room and Big are sent by role too, as strongly as each kit needs (SPACE: Room, Mix, Big), measured with niilbongo/tools/audit/space.cpp.
 # Then Eetu on that reel: the reverb needs "more air, the damping/tone of the reverb doesn't do most of the grooves justice". Against the
 # drums it was 8 to 10 dB down at 1 kHz but 20 to 28 dB down from 8 kHz up, in every kit. With the new reverb (engine/Reverb.h) the Tones here
 # and in BIG are set so that its highs (8 to 16 kHz) sit 3 to 5 dB lower under the drums' than its middle does, as in a live room with hard
 # walls; warmer in Lo-fi Chill, Jazz and Hip-Hop, brighter in Trance and House. A kit whose snare or clap is mostly noise needs a lower Tone
 # for the same air. niilbongo/tools/audit/tilt.cpp prints it.
-# Then: "let's cut down on the reverb in most of the grooves". In the mastered reel it sat only 10 to 13 dB under the drums and filled the gaps
-# between the hits by up to 10 dB. Now the reverb alone, under a kit's main groove (Room, Mix, Big): 20, 21 and 16 dB in the acoustic and the hand
-# drum kits, 23, 23 and 18 in the electronic ones, whose kick carries the loudness; that is about 6, 3 and 4 dB less than before, and Mix rings a fifth
-# shorter. Where the space is part of the style more is left: Synthwave 17, 15, 14 (its big snare), Orchestral 19, 15, 13 (a hall), Trance 22, 21, 16
-# with a longer ring, and Metal and Bells only lost 2 dB. The mastering of the reel brings it up by another 3 to 4 dB.
+# Then: "let's cut down on the reverb in most of the grooves", and on the lighter one: "let's go for a more dry mix and only use the space settings when
+# showing it off". So Mix is a dry mix, and Room and Big are the space settings. The reverb alone, under a kit's main groove: in Mix 30 dB in the acoustic
+# and the hand drum kits and 31 to 32 in the electronic ones, from a small room that rings .4 to .55 s: a trace that joins the hits and is not heard as a
+# room (Synthwave and Metal and Bells 28, Trance 30 with .8 s, Orchestral 23, which plays in a hall). It was 15 dB at first. Between the hits the mastered
+# reel is now within 1 to 4 dB of the same mix with no reverb at all. Mix's compressor, glue and tape stay: they are what makes it sound finished. With the
+# reel's grooves in Dry instead, 7 of 22 fell short of the others' loudness. Room has 20 dB in the acoustic and hand drum kits and 23 in the electronic
+# ones, Big 16 and 18; more where the space is part of the style (Synthwave 17 and 14, Orchestral 19 and 13, Trance 22 and 16), less in Metal and Bells.
 MIX_SEND = dict(kick=(.04, 0), snare=(.42, 0), clap=(.45, 0), tom=(.42, 0), hat=(.2, 0), ohat=(.26, 0), cym=(.24, 0), ride=(.2, 0), perc=(.36, 0), fx=(.4, 0), riser=(.3, 0))
-MIX_ROOM = {"House": (.42, .85, .7), "Techno": (.5, .95, .5), "Trance": (.65, 1.6, .72), "DnB": (.32, .65, .75), "Jungle": (.36, .65, .46), "Hip-Hop": (.3, .6, .47), "Trap": (.42, 1, .4),
-            "Synthwave": (.8, 1.3, .34), "Electro": (.38, .7, .35), "Breakbeat": (.34, .6, .5), "Lo-fi Chill": (.45, .95, .5), "Pop Rock": (.45, .85, .75), "Latin": (.45, .85, .52),
-            "Afro": (.42, .8, .46), "Middle Eastern": (.5, 1, .55), "Indian": (.5, 1, .7), "Orchestral": (.75, 1.9, .46), "Foley": (.3, .6, .35), "Metal and Bells": (.75, 2, .62),
-            "Synthetic": (.5, 1, .4), "GM Acoustic": (.42, .8, .72), "Jazz": (.42, .8, .75), "Metal": (.34, .65, .65)}
+MIX_ROOM = {"House": (.32, .45, .7), "Techno": (.35, .5, .5), "Trance": (.45, .8, .72), "DnB": (.28, .4, .75), "Jungle": (.3, .4, .46), "Hip-Hop": (.26, .38, .47), "Trap": (.32, .5, .4),
+            "Synthwave": (.5, .7, .34), "Electro": (.3, .4, .35), "Breakbeat": (.28, .38, .5), "Lo-fi Chill": (.32, .5, .5), "Pop Rock": (.35, .5, .75), "Latin": (.32, .5, .52),
+            "Afro": (.32, .48, .46), "Middle Eastern": (.35, .55, .55), "Indian": (.35, .55, .7), "Orchestral": (.65, 1.5, .46), "Foley": (.26, .38, .35), "Metal and Bells": (.65, 1.4, .62),
+            "Synthetic": (.35, .55, .4), "GM Acoustic": (.32, .48, .72), "Jazz": (.32, .5, .75), "Metal": (.28, .4, .65)}
 # And its bus: Comp, Glue, Tape. At 30 to 50 % the compressor held the body of a hit down and let its first spike through, which made the kits
 # spikier in Mix than in Dry; what makes them dense is Tape, which rounds the spikes off. So Mix now has a light Comp, some Glue and more Tape:
 # the peaks sit 2 to 4 dB lower at the same loudness. Room has the same light Comp and no Tape.
 MIX_BUS = {"House": (.12, .35, .4), "Techno": (.15, .3, .45), "Trance": (.12, .3, .35), "DnB": (.18, .35, .5), "Jungle": (.2, .4, .6), "Hip-Hop": (.15, .4, .6), "Trap": (.12, .3, .4), "Synthwave": (.15, .4, .62),
            "Electro": (.12, .3, .4), "Breakbeat": (.18, .4, .65), "Lo-fi Chill": (.12, .45, .65), "Pop Rock": (.15, .35, .5), "Latin": (.1, .2, .35), "Afro": (.1, .2, .35), "Middle Eastern": (.1, .2, .35), "Indian": (.1, .2, .35),
            "Orchestral": (.08, .25, .15), "Foley": (.1, .2, .3), "Metal and Bells": (.12, .3, .25), "Synthetic": (.12, .25, .35), "GM Acoustic": (.12, .3, .5), "Jazz": (.06, .2, .3), "Metal": (.15, .35, .55)}
-OWN = {"Synthwave": .5} # how much is kept of the reverb a pad was given of its own (Clap Verb, Snare Room, Gated Snare); .65 in the other kits
-SPACE = {"House": (1.02, .44, .95), "Techno": (.88, .44, .82), "Trance": (.97, .54, 1.02), "DnB": (.87, .35, .81), "Jungle": (.88, .35, .7), "Hip-Hop": (.83, .35, .66), "Trap": (.97, .48, .93),
-         "Synthwave": (.98, .44, 1.02), "Electro": (1.11, .49, .97), "Breakbeat": (.84, .36, .74), "Lo-fi Chill": (.86, .39, .85), "Pop Rock": (.9, .39, .78), "Latin": (.92, .45, .75),
-         "Afro": (1.03, .43, .81), "Middle Eastern": (1.1, .52, .96), "Indian": (.77, .43, .76), "Orchestral": (1.03, .75, 1.1), "Foley": (.87, .43, .81), "Metal and Bells": (1.08, 1.05, 1.39),
-         "Synthetic": (1.04, .58, .99), "GM Acoustic": (.8, .37, .81), "Jazz": (1.22, .48, .99), "Metal": (.81, .37, .73)}
+OWN = {"Synthwave": .5} # Room and Big: how much is kept of the reverb a pad was given of its own (Clap Verb, Snare Room, Gated Snare); .65 in the other kits
+OWN_MIX = {"Synthwave": .1} # and in Mix; .25 in the other kits
+SPACE = {"House": (1.02, .16, .95), "Techno": (.88, .18, .82), "Trance": (.97, .2, 1.02), "DnB": (.87, .11, .81), "Jungle": (.88, .11, .7), "Hip-Hop": (.85, .13, .67), "Trap": (1.02, .19, .97),
+         "Synthwave": (1, .14, .99), "Electro": (1.11, .18, .97), "Breakbeat": (.84, .12, .74), "Lo-fi Chill": (.88, .16, .85), "Pop Rock": (.93, .14, .79), "Latin": (.92, .15, .75),
+         "Afro": (1.03, .15, .81), "Middle Eastern": (1.11, .19, .96), "Indian": (.91, .18, .8), "Orchestral": (1.09, .32, 1.1), "Foley": (.95, .17, .84), "Metal and Bells": (1.26, .48, 1.39),
+         "Synthetic": (1.07, .23, .99), "GM Acoustic": (.86, .14, .81), "Jazz": (1.22, .16, .99), "Metal": (.81, .13, .73)}
 def fxStates(name, mvals, pads):
     mix = {m: mvals[m] for m in ("revSize", "revDecay", "revTone", "revLevel", "dlyTime", "dlyFeed", "dlyTone", "dlyLevel", "dlyPing", "comp", "compPunch", "tape", "glue")}
     def sends(table, scale, keep):
@@ -1026,7 +1029,7 @@ def main():
             pname, role, layers, fx = pad
             fx = dict(fx)
             if pname in PAN.get(name, {}): fx["pan"] = PAN[name][pname]
-            send = round(min(1, max(MIX_SEND[role][0] * SPACE.get(name, (1, 1, 1))[1], fx.get("reverb", 0) * OWN.get(name, .65))), 3) # 1.0.13: Mix
+            send = round(min(1, max(MIX_SEND[role][0] * SPACE.get(name, (1, 1, 1))[1], fx.get("reverb", 0) * OWN_MIX.get(name, .25))), 3) # 1.0.13: Mix
             if send: fx["reverb"] = send
             measured = levels.get((k, i))
             if measured is not None: # the role's loudness, but never peaking above -1 dBFS

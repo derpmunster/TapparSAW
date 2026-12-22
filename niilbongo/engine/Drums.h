@@ -336,7 +336,7 @@ private:
             float* L = outs[pair * 2] + at; float* R = outs[pair * 2 + 1] + at;
             float pk = 0;
             for (int s = 0; s < n; ++s) { const float x = pad[s]; L[s] += x * gl; R[s] += x * gr; pk = std::max(pk, std::fabs(x * g)); }
-            const float rv = std::min(1.f, f.reverb + (kit.fxIndex() ? .4f * mellow : 0.f)); // AGGRO down: more room (1.0.8: but Dry stays dry)
+            const float rv = std::min(1.f, kit.room ? f.reverb * (1 + mellow) : f.reverb + (kit.fxIndex() ? .4f * mellow : 0.f)); // AGGRO down: more room (1.0.8: but Dry stays dry; 1.0.13: twice what the state has, so a dry Mix stays a dry one and the kick stays out of it)
             if (rv > 0) for (int s = 0; s < n; ++s) { sendL[s] += pad[s] * gl * rv; sendR[s] += pad[s] * gr * rv; }
             if (f.delay > 0) for (int s = 0; s < n; ++s) { dsL[s] += pad[s] * gl * f.delay; dsR[s] += pad[s] * gr * f.delay; }
             meter[i] = std::max(pk, meter[i].load() * .97f);

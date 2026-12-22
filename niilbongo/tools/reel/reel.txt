@@ -2,13 +2,13 @@
 # Every version gets a list of its own: change it, then set FOR in dev/reel.sh to the new version (a release build stops until that is done).
 # One segment a line: kit:groove:state:bars:flags[:kit2:groove2:state2] | name | what the timings say after the name | step labels split by ; (songs, flags 8, 16, 128)
 # groove can be a song, groove/bars,groove/bars,... ("!" after the bars: that groove's last bars, its fill)
-# flags: 1 a crash first, 2 no Flair fill, 4 one more beat to land on, 8 FX states a quarter of the bars each, 16 AGGRO 0 to 100, 32 soft to hard, 64 Ghost notes knob 0 to 100 %, 128 tuning knobs in four steps
+# flags: 1 a crash first, 2 no Flair fill, 4 one more beat to land on, 8 FX states Dry, Mix, Room, Big, a quarter of the bars each, 16 AGGRO 0 to 100, 32 soft to hard, 64 Ghost notes knob 0 to 100 %, 128 tuning knobs in four steps
 # Lines starting "> " head the timings ({V} the version, {LEN} the reel's length). Eetu's rules: no Orchestral; FX states and AGGRO apart, the last both (1.0.10);
 # brushes only in the Jazz kit's brush grooves, and the percussion kits never louder than the drums (1.0.13); every example that does not show a setting
-# switching is a final mix (Mix, mastered by master.h), and the FX states and AGGRO are heard only where they switch (1.0.13).
-> NiilBongo {V} groove reel ({LEN}). Every groove is a factory groove, played and mixed by NiilBongo {V} itself: each kit is in its Mix setting, with its own room, compressor and tape. Then it is mastered like a finished track (bus compression and a limiter).
-> New in {V}: hand drums are played with both hands, from the heel and the fingertips to five rolled fingers, drum kits have nine toms with a voice of their own, and every kit's Mix is new.
-> At the end, four grooves switch their settings as they play: the FX setting goes Dry, Room, Mix, Big, and AGGRO rises from 0 (mellow) to 100 (max AGGRO).
+# switching is a dry final mix (Mix, mastered by master.h); Room, Big and AGGRO are heard only in the examples at the end that show them off (1.0.13).
+> NiilBongo {V} groove reel ({LEN}). Every groove is a factory groove, played and mixed by NiilBongo {V} itself. The mixes are dry: each kit is in its Mix setting, with its own compressor and tape and only a trace of room. Then it is mastered like a finished track (bus compression and a limiter).
+> New in {V}: hand drums are played with both hands, from the heel and the fingertips to five rolled fingers, drum kits have nine toms with a voice of their own, and every kit has a new, dry Mix.
+> The space settings are heard only at the end, where four grooves switch their settings as they play: the FX setting goes Dry, Mix, Room, Big, and AGGRO rises from 0 (mellow) to 100 (max AGGRO).
 0:0:2:4:1 | House Main | (House; 124 BPM)
 1:17:2:4:1 | Techno Driving | (Techno; 134 BPM)
 2:32:2:4:1 | Trance Main | (Trance; 138 BPM)
@@ -31,7 +31,7 @@
 13:209:2:4:2 | Afro Kuku | (Afro; 116 BPM)
 14:224:2:4:2 | Maqsum | (Middle Eastern; 96 BPM)
 15:240:2:4:2 | Keherwa | (Indian; 90 BPM)
-7:112:0:8:10 | Synthwave Main, the FX settings | (118 BPM, AGGRO at 50) | Dry;Room;Mix;Big
+7:112:0:8:10 | Synthwave Main, the FX settings | (118 BPM, AGGRO at 50) | Dry;Mix;Room;Big
 1:17:2:8:18 | Techno Driving, AGGRO | (134 BPM, in Mix) | AGGRO 0;AGGRO 25;AGGRO 50;AGGRO 75, rising to 100
-14:226:0:4:14 | Saidi, the FX settings | (Middle Eastern; 100 BPM, AGGRO at 50) | Dry;Room;Mix;Big
-5:80:0:4:30 | Hip-Hop Boom Bap, both together | (90 BPM) | Dry, AGGRO 0;Room, AGGRO 25;Mix, AGGRO 50;Big, AGGRO 75, rising to 100
+14:226:0:4:14 | Saidi, the FX settings | (Middle Eastern; 100 BPM, AGGRO at 50) | Dry;Mix;Room;Big
+5:80:0:4:30 | Hip-Hop Boom Bap, both together | (90 BPM) | Dry, AGGRO 0;Mix, AGGRO 25;Room, AGGRO 50;Big, AGGRO 75, rising to 100

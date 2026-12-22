@@ -24,7 +24,8 @@ int main(int argc, char** argv) {
             Kit kit = factoryKit(fg.kit); kit.applyFx(st, false); std::vector<double> l0, r0, l1, r1, l2, r2; go(kit, fg.number, fg.bpm, l2, r2); double all = width(l2, r2);
             if (!st) { n += std::snprintf(line + n, sizeof line - n, " | Dry wide %5.1f", all); continue; }
             kit.master[MComp] = kit.master[MTape] = kit.master[MGlue] = 0; kit.master[MLimit] = 0; kit.master[MVolume] -= 12; go(kit, fg.number, fg.bpm, l1, r1); for (auto& p : kit.pad) p.fx.reverb = p.fx.delay = 0; go(kit, fg.number, fg.bpm, l0, r0);
-            for (size_t i = 0; i < l0.size(); ++i) l1[i] -= l0[i], r1[i] -= r0[i]; double a, b, x; loud(l0, r0, a, x); loud(l1, r1, b, x);
+            for (size_t i = 0; i < l0.size(); ++i) l1[i] = (l1[i] - l0[i]) * 100, r1[i] = (r1[i] - r0[i]) * 100; // 40 dB up, so the loudness gate at -70 does not drop a faint room
+            double a, b, x; loud(l0, r0, a, x); loud(l1, r1, b, x); b -= 40;
             n += std::snprintf(line + n, sizeof line - n, " | %s wet %5.1f wide %5.1f", kFxNames[st], b - a, all); }
         out[q] = line; } });
     for (auto& t : ts) t.join(); for (auto& s : out) puts(s.c_str());

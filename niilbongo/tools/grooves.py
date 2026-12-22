@@ -1224,7 +1224,11 @@ PLAYER = {0: dict(
 # Stage 1, the machine kits (Eetu: techno and the monotonic grooves stay standardised): programmed like a drum machine, every bar the
 # same, on the grid, no random. The hats get an accent pattern a producer would step in (two or three levels where they had one);
 # the kick, snare and clap stay flat, as the genre has them; trap's flat hat rolls ramp up into their last note.
-MACHINE = dict(beat=(1, 1, 1, 1), back=None, arc={}, jit=0, ohat=(1.0, .9, .96, .88))
+# Their percussion lines (Eetu on the machine-kit demo: Techno's side stick and metal hit, Synthwave's cowbell, at one level: "no groove
+# or movement to it", "more movement, dynamics... reduce the overall emphasis") get a producer's accents, the bar's first stroke on top
+# and the rest stepping down and up, and move from bar to bar as a hand riding a velocity knob would; never louder than written.
+# The kit's floor (kick, snare, clap, hats) stays a machine.
+MACHINE = dict(beat=(1, 1, 1, 1), back=None, arc={}, jit=0, ohat=(1.0, .9, .96, .88), line=(1.0, .7, .85, .66), move={2: (1.0, .86), 3: (1.0, .86, .94), 4: (1.0, .86, .94, .8)})
 PLAYER.update({
     1: dict(MACHINE, hat16=(1, .72, .84) * 5 + (1,)),                                   # Techno: a three-step accent cycle across the four beats
     2: dict(MACHINE, hat=(.82, .66, 1.0, .72), beat=(1.0, .9, .96, .88)),               # Trance: the off-beat bounce, the "and" on top
@@ -1259,8 +1263,10 @@ def player(g):
             r = list(row); ramp(r, row, at); out[p] = "".join(r); continue
         if P["jit"] == 0 and fam == "cymbal" and len({V[row[i]] for i in at if V[row[i]] > .35}) > 1: out[p] = row; continue # a machine's hats already stepped in with accents
         if kind in ("shaker", "tamb"): what = "pulse" if len(at) > 4 * bars else "accent" # a tambourine on 2 and 4 is an accent: it keeps its level
-        elif kind == "perc": what = "hand"
+        elif kind == "perc": what = "line" if P.get("line") and len(at) >= 2 * bars else "hand" # a machine kit's cowbell, clave, congas: accented lines that move
         elif fam == "cymbal" and "Crash" not in nm and len(at) >= 2 * bars: what = "ohat" if "Open" in nm and not P.get("openkeeps") else "hat"
+        elif P.get("line") and p < 100 and len(at) >= 2 * bars and (KITPADS[kit][2][q][1] == "perc" and kind == "kit" or any(w in nm for w in ("Side Stick", "Rim"))): what = "line"
+        elif P.get("tomline") and fam == "tom" and p < 100 and sum(1 for i in at if i < steps - 16) >= 2 * max(1, bars - 1): what = "tomline" # a tom that plays a line (a tumbao), not a fill
         elif back and P["back"]: what = "back"
         elif P.get("kick") and fam == "kick" and p < 100 and len(at) >= 2 * bars: what = "kick"
         else: out[p] = row; continue # kick, toms, crash, pedal hat, risers (and a machine's snare and clap): as written
@@ -1273,7 +1279,11 @@ def player(g):
                 f = P["back"][int(s) % 16 // 8]
             elif what == "ohat": f = P.get("ohat", P["beat"])[beat]
             elif what == "accent": f = 1.0
-            elif what == "hand": f = HAND[pos] if s == int(s) else HAND[1] # hand drums phrase for themselves: no accent cycle
+            elif what == "hand": f = (P.get("hand", HAND)[pos] if s == int(s) else P.get("hand", HAND)[1]) * P.get("move", {}).get(bars, (1.0,) * bars)[b] # hand drums phrase for themselves: no accent cycle
+            elif what == "tomline":
+                k = sum(1 for j in at if j < i and j // 16 == b); f = P["tomline"][k % 4] * arc[b]
+            elif what == "line": # the bar's first stroke leads, the rest step down and back up in turn (whatever the places), and the bars move
+                k = sum(1 for j in at if j < i and (j / 1.5 if trip else j) // 16 == b); f = P["line"][k % 4] * P["move"].get(bars, (1.0,) * bars)[b]
             elif what == "pulse": f = PULSE[pos] * P["beat"][beat] if s == int(s) else PULSE[1]
             elif what == "kick": f = P["kick"][0 if int(s) % 16 == 0 else 1 if pos == 0 else 2 if pos == 2 else 3] if s == int(s) else P["kick"][3]
             elif P.get("swingride") and swing < 0 and "Ride" in nm and s == int(s): # absolute: the written 2-and-4 accent and loud skip note give way
@@ -1282,7 +1292,8 @@ def player(g):
             elif P.get("shape") and shaped: f = P["beat"][beat] # written with accents already: they stay, the bar's accent cycle on top
             else: f = P["hat"][pos] * P["beat"][beat] if s == int(s) else P["hat"][1]
             nv = v * f * arc[b] + vary * P["jit"] * rnd.uniform(-1, 1) * v
-            if what in ("pulse", "hand", "accent"): nv = min(nv, v) # never louder than written
+            if what == "tomline" and i >= steps - 16 and sum(1 for j in at if j >= steps - 16) < 3: continue # the last bar's fill notes stay
+            if what in ("pulse", "hand", "accent", "line", "tomline"): nv = min(nv, v) # never louder than written
             r[i] = digit(min(1, max(.1, nv)))
         out[p] = "".join(r)
     if out != parts and num in CHANGES: CHANGES[num].append(PLAYED.get(kit, "programmed accents"))
@@ -1305,7 +1316,10 @@ PLAYER.update({
 PLAYER.update({
     20: dict(DRUMMER, hat=(1.0, .72, .82, .72), jit=.06),
     22: dict(DRUMMER, hat=(1.0, .72, .8, .72), beat=(1.0, .95, .98, .94), kick=None, back=(.96, 1.0), arc={2: (1.0, .96), 4: (1.0, .96, .98, 1.0)}, jit=.03, openkeeps=True),
-    21: dict(DRUMMER, hat=(1.0, .8, .88, .8), kick=None, back=None, jit=.06, swingride=(.82, .92, .66))})
+    21: dict(DRUMMER, hat=(1.0, .8, .88, .8), kick=None, back=None, jit=.06, swingride=(.82, .92, .66), hand=(1.0, .58, .8, .58), tomline=(1.0, .72, .84, .7))})
+# Jazz's Latin grooves (Eetu on the live-kit demo, Jazz Mambo at 2:45: "the rapid bongos are too much, tone them down in emphasis and add
+# more dynamics"): the bell's sixteenth pickups and the tumbao on the low tom were near the bell's beats in level. A bell player leans
+# on the beat and touches the pickups; the tumbao's first stroke leads. Never louder than written.
 LEAN[20] = 3 # GM Acoustic: between rock (2.5) and soul (2.9); it was 5.4 from the engine's lean
 # B2, never a third hand (acoustic kits): where three hands would play at once, the drummer leaves out what matters least: a
 # ghost stroke first, then the hat or ride (the hand goes to the crash, the tom or the snare), then a tom. A roll takes both.
@@ -1375,6 +1389,7 @@ def ghosts(g):
     return (num, kit, name, bpm, swing, steps, out)
 PLAYED = {0: "played by a producer's hand: hat accents on the \"and\", an accent cycle across the bar, bars that breathe, percussion softer between its accents",
           6: "programmed accents: hats on the beat, sixteenths soft, rolls that rise; percussion softer between its accents",
+          **{k: "programmed accents on the hats; percussion lines accented, softer between, moving from bar to bar" for k in (1, 2, 7, 8)},
           **{k: "played by a drummer's hands: hats lead on the beat, the backbeat and kick vary a little, bars that breathe; percussion softer between its accents" for k in (3, 4, 9, 5, 10, 20)},
           22: "played by a metal drummer: the cymbal hand accents the beat, the double bass stays even, bars that breathe a little",
           21: "played by a jazz drummer: ride quarter notes nearly even, 2 and 4 a touch over, the skip note softer than the beat"}

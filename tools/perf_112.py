@@ -266,11 +266,12 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
 
 # ---------------------------------------------------------------- bass: the low strings
 def bassline(P, sub, segs, bars, scale, ext, rnd):
-    prev = 5; pattern = rnd.randrange(3); P.push = 0; changes = 0  # a bass player sits on the grid; a slide into one chord change in four
+    prev = 5; pattern = rnd.randrange(3); seed = rnd.getstate()[1][0]; P.push = 0; changes = 0  # a bass player sits on the grid; a slide into one chord change in four
     for i, (st, ln, d) in enumerate(segs):
         ch = Chord(d, scale, ext); s, f = bass_pos(ch, prev); prev = f; nxt = Chord(segs[(i + 1) % len(segs)][2], scale, ext); ns, nf = bass_pos(nxt, f)
         fifth = (s, f + 7) if f + 7 <= 12 and s == 0 else ((s - 1, f) if s == 1 else (s + 1, f + 2))  # the fifth: on the string below at the same fret, or above
-        oct_ = (s + 2, f + 2); third = (s, f + (3 if ch.minor else 4)); b7 = (s + 1, f + 3); sixth = (s + 1, f + 2)
+        oct_ = (s + 2, f + 2); third = (s, f + (3 if ch.minor else 4)); b7 = (s + 2, f); sixth = (s + 2, f - 1) if f else (s + 1, 4); up5 = (s + 1, f + 2)  # 1.13 cycle 53: the seventh and the sixth had been 8 and 7 semitones, a flat sixth and the fifth again
+        lead7 = b7 if (ch.root + 10) % 12 in {pc(k, scale) for k in range(7)} else sixth  # the seventh where the scale has it, else the sixth
         for b in range(st, st + ln, BAR):
             bl = min(BAR, st + ln - b); last = b + bl == st + ln; first = b == st; end = st + ln; fill = last and bl >= 24 and (i == len(segs) - 1 or rnd.random() < .35)  # a fill at the end of the phrase, sometimes at a chord change
             if last: changes += 1
@@ -297,7 +298,7 @@ def bassline(P, sub, segs, bars, scale, ext, rnd):
                 steps = [(s, f), third if rnd.random() < .5 else fifth, fifth if rnd.random() < .5 else oct_, (ns, nf + rnd.choice([-1, 1]))] if last else [(s, f), third, fifth, (s, f + rnd.choice([2, 5, 7]))]
                 for k, t in enumerate(range(0, bl, 12)): ss, ff = steps[k % 4]; ff = max(0, min(14, ff)); P.note(b + t, 11, ss, ff, dv(rnd, .66, .8) if k % 2 == 0 else dv(rnd, .6, .72))
             elif sub == 'Soul':
-                for t, (ss, ff), vel in ((0, (s, f), .84), (18, oct_, .72), (30, (s, f), .74), (36, fifth, .7), (42, b7, .62)):
+                for t, (ss, ff), vel in ((0, (s, f), .84), (18, oct_, .72), (30, (s, f), .74), (36, fifth, .7), (42, lead7, .62)):
                     if t == 42 and rnd.random() < .5: continue
                     P.note(b + t, 18 if t == 0 else 10 if t == 30 else 6, ss, ff, dv(rnd, vel - .06, vel + .06), push=3)
                 if rnd.random() < .4: P.note(b + 9, 2, s, f, .35, kind=CHK)  # a ghost
@@ -307,14 +308,21 @@ def bassline(P, sub, segs, bars, scale, ext, rnd):
                     ws, wf = (s, f) if f >= 3 else (s + 2, f + 2)  # a root too low on its string walks down from its octave on the string two up
                     for k, t in enumerate(range(0, bl, 12)): P.note(b + t, 11, ws, max(0, wf - k0 - k), dv(rnd, .76, .86), palm=0 if k0 + k == 0 else 1)
                     continue
-                run = [(s, f), fifth, sixth, b7, sixth, fifth, (s, f), fifth] if pattern else [(s, f), fifth, sixth, fifth] * 2
+                if ch.minor: sixth, b7 = b7, oct_  # over a minor chord the boogie climbs to the flat seventh and the octave
+                run = [(s, f), up5, sixth, b7, sixth, up5, (s, f), up5] if pattern else [(s, f), up5, sixth, up5] * 2
                 for k, t in enumerate(range(0, bl, 6)):
                     if turn and k0 * 12 + t >= 36: break  # the stop on beat four
                     ss, ff = run[k % len(run)]; P.note(b + t, 5, ss, max(0, ff), dv(rnd, .74, .86) if k % 2 == 0 else dv(rnd, .62, .74), palm=1)
             elif sub == 'House':  # octaves, muted
-                for k, t in enumerate(range(0, bl, 6)): ss, ff = (s, f) if k % 2 == 0 else oct_; P.note(b + t, 5, ss, ff, dv(rnd, .74, .86) if k % 2 == 0 else dv(rnd, .66, .78), palm=2)
+                nb = b // BAR; hb = random.Random(seed + nb % 2); air = hb.choice((18, 30)) if nb % 2 else -1; tail = hb.choice((fifth, lead7)); turnh = bars >= 2 and nb == bars - 1  # 1.13 cycle 53: two bars that belong together (the second leaves one octave out and answers on the last eighth), and a turn at the end of the phrase
+                for k, t in enumerate(range(0, bl, 6)):
+                    if t == air: continue
+                    ss, ff = (s, f) if k % 2 == 0 else oct_
+                    if turnh and t >= 36: ss, ff = lead7 if t == 36 else fifth
+                    elif nb % 2 and t == 42: ss, ff = tail
+                    P.note(b + t, 5, ss, ff, dv(rnd, .74, .86) if k % 2 == 0 else dv(rnd, .66, .78), palm=2)
             elif sub == 'Pop':
-                for t in range(0, bl, 6): on = fifth if t == 42 and rnd.random() < .5 else (s, f); P.note(b + t, 5, on[0], on[1], dv(rnd, .78, .88) if t % 12 == 0 else dv(rnd, .66, .76), palm=1)
+                for t in range(0, bl, 6): on = oct_ if bars >= 4 and b // BAR == bars - 1 and t >= 36 else fifth if t == 42 and rnd.random() < .5 else (s, f); P.note(b + t, 5, on[0], on[1], dv(rnd, .78, .88) if t % 12 == 0 else dv(rnd, .66, .76), palm=1)
             elif sub == 'Ambient':
                 if first: P.note(b, ln, s, f, dv(rnd, .55, .7), push=4)
                 if b + 24 < st + ln and rnd.random() < .4: P.note(b + 24, 24, s + 2, 12, rnd.uniform(.4, .5), kind=HARMONIC)

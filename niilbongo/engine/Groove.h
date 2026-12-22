@@ -199,7 +199,6 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
     auto played = [&](int s, int pad, float vel) { if (s < 0 || s >= total || s > 255) return; for (auto& h : v) if (stepOf(h) == s && h.pad == pad) { h.vel = std::max(h.vel, vel); return; }
         const float at = s + (s & 1 ? swing : 0.f) + (p.feel > 0 ? p.push[pad & 63] + p.drift[pad & 63] * pr() + p.feel * .09f * pr() : 0.f);
         v.push_back({std::clamp(at, 0.f, total - .01f), (uint8_t)pad, (uint8_t)s, std::clamp(vel * acc(s) * (1 + jit * pr()), .05f, 1.f)}); };
-    auto putAt = [&](float at, int pad, float vel) { if (at < 0 || at >= total || at > 255) return; for (auto& h : v) if (std::fabs(h.at - at) < .01f && h.pad == pad) { h.vel = std::max(h.vel, vel); return; } v.push_back({at, (uint8_t)pad, (uint8_t)at, std::clamp(vel, .05f, 1.f)}); };
     for (int part : {FVary, FHits, FFill, FPause}) { const FlairPart& q = f.part[part]; if (q.every <= 0 || q.amount <= 0) continue;
         const int len = std::clamp((int)q.len, 1, 16);
         for (int b = 0; b < bars; ++b) { if ((b + 1) % q.every) continue;

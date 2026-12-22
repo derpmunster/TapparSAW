@@ -212,10 +212,10 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
             for (int i = 0; i < n; ++i) {
                 const int k = out[i].how & 7, j = nextOn[i]; const float endI = wasEnd[i]; ChopNote& x = out[i]; x.endBy = 0;
                 if (k == 3 || k == 6) continue; // a muted hit and a harmonic are as long as written
-                const bool strum = k == 1 || k == 2, thumb = fingers && x.str <= 3, open = x.deg + x.alt <= 0;
+                const bool strum = k == 1 || k == 2, thumb = fingers && x.str <= 3, open = x.deg + x.alt <= 0, palmed = ((x.how >> 3) & 3) > 0;
                 if (j >= 0 && (out[j].at - endI <= 1.01f || (strum && out[j].at - endI <= 24.01f))) { // the string is used again where this note ends (a strum rings to the next strum)
                     const int kj = out[j].how & 7; if (kj == 4 || kj == 5 || kj == 7) continue; // the hand changes the note instead: it must still ring into it
-                    if (out[j].deg == x.deg || open) { x.len = std::max(.5f, out[j].at - x.at - ms(thumb ? 25 : 12, thumb ? 55 : 35)); x.endBy = 1; } // plucked again in place: the finger (or the pressing finger) lands on the ringing string first
+                    if (out[j].deg == x.deg || open) { x.len = std::max(.5f, out[j].at - x.at - (palmed ? ms(4, 70) : ms(thumb ? 25 : 12, thumb ? 55 : 35))); x.endBy = 1; } // plucked again in place: the finger (or the pressing finger) lands on the ringing string first; under the palm the pressure differs hit to hit, a chug dies 4 to 70 ms before the next pick (1.13)
                     else { ChopDice g{chopHash((uint32_t)s.seed, (uint32_t)index, (uint32_t)pass, 500 + (uint32_t)std::lround(out[j].at * 4))}; const bool late = g.next() < .12f; const float early = (20 + 40 * g.next()) * tick * h; // the hand moves to the next chord: every finger of that change lifts around the same early moment, each its own bit later
                         if (late) { x.len = std::max(.5f, out[j].at - x.at); x.endBy = 3; } else { x.len = std::max(.5f, out[j].at - x.at - early - ms(0, 40)); x.endBy = 2; } }
                     continue;
@@ -225,7 +225,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
                     if (open) { x.len = std::min(x.len + 48, (j >= 0 ? out[j].at : (float)end) - x.at); x.endBy = 5; } // an open string is under no finger: it rings on
                     else { ChopDice g2{chopHash((uint32_t)s.seed, (uint32_t)index, (uint32_t)pass, 900 + (uint32_t)std::lround(endI * 4))}; const bool late = g2.next() < .12f; const float early = (20 + 40 * g2.next()) * tick * h;
                         if (late) { x.len += ms(10, 30); x.endBy = 3; } else { x.len = std::max(.5f, x.len - early - ms(0, 40)); x.endBy = 2; } }
-                } else if (!strum) { x.len = std::max(.5f, x.len + ms(-20, 20)); x.endBy = x.len > wasEnd[i] - x.at ? 3 : 2; } // one note let go: a little early or late, never on the grid
+                } else if (!strum) { x.len = std::max(.5f, x.len + (palmed ? ms(-45, 45) : ms(-20, 20))); x.endBy = x.len > wasEnd[i] - x.at ? 3 : 2; } // one note let go: a little early or late, never on the grid; under the palm the pressure sets how long a chug rings, hit by hit (1.13)
             }
             for (int b = 0; b < bars; ++b) if (e.next() < .08f + .2f * human) { // a finger brushes a treble string by accident now and then
                 int pick = -1, seen = 0; for (int i = 0; i < n; ++i) if (out[i].str >= 5 && out[i].at >= b * 48 && out[i].at < (b + 1) * 48 && out[i].len > 6 && (out[i].how & 7) == 0 && e.next() * ++seen < 1) pick = i;

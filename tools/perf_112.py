@@ -252,8 +252,10 @@ def bassline(P, sub, segs, bars, scale, ext, rnd):
             if sub in ('Heavy metal', 'Punk', 'Hard rock'):
                 step = 6 if sub != 'Heavy metal' or pattern else 3
                 for t in range(0, bl, step):
-                    if fill and b + t >= end - 12 and sub != 'Punk':  # a fill into the next chord: a slide from two frets under, or the octave and the root
-                        if b + t == end - 12 and slide: P.note(end - 12, 5, ns, max(0, nf - 2), dv(rnd, .7, .8), palm=1); P.note(end - 6, 6, ns, nf, dv(rnd, .76, .86), kind=SLIDE)
+                    if fill and b + t >= end - 12:  # a fill into the next chord: a slide from two frets under, or the octave and the root; punk jumps to the octave (1.13 cycle 14)
+                        if sub == 'Punk':
+                            if b + t == end - 12: P.note(end - 12, 5, oct_[0], oct_[1], dv(rnd, .78, .88), palm=1); P.note(end - 6, 5, oct_[0], oct_[1], dv(rnd, .74, .84), palm=1)
+                        elif b + t == end - 12 and slide: P.note(end - 12, 5, ns, max(0, nf - 2), dv(rnd, .7, .8), palm=1); P.note(end - 6, 6, ns, nf, dv(rnd, .76, .86), kind=SLIDE)
                         elif b + t == end - 12: P.note(end - 12, 5, oct_[0], oct_[1], dv(rnd, .7, .8), palm=2); P.note(end - 6, 5, s, f, dv(rnd, .72, .82), palm=2)
                         continue
                     op = t == 0 and first
@@ -410,8 +412,13 @@ def picking(P, sub, segs, bars, scale, ext, rnd):
                     if t in (12, 36) and rnd.random() < .3: P.note(b + t + 9, R(b + t + 9, 12), treble[0], v[treble[0]], dv(rnd, M - .1, M), push=3)
             elif sub == 'Heavy metal' or sub == 'Punk':  # alternate picking across the power chord, palm muted
                 run = [ps[0], ps[1], ps[2] if len(ps) > 2 else ps[1], ps[1]] if pattern != 2 else ps + ps[::-1][1:-1]
-                step = 3 if P.bpm < 140 else 6
-                for k, t in enumerate(range(0, bl, step)): s_ = run[k % len(run)]; P.note(b + t, step - 1, s_, v[s_], dv(rnd, .76, .88) if k % 2 == 0 else dv(rnd, .62, .72), palm=3 if s_ == ps[0] else 1, push=-3)
+                step = 3 if P.bpm < 140 else 6; lastbar = bars >= 2 and b + bl >= bars * BAR and bl >= 24
+                for k, t in enumerate(range(0, bl, step)):
+                    if lastbar and t >= 36:  # 1.13 cycle 14: the riff's last beat turns around: the chord's root rings open, or the run climbs the chord unmuted
+                        if pattern == 2: s_ = run[k % len(run)]; P.note(b + t, step - 1, s_, v[s_], dv(rnd, .8, .9), palm=0, push=-3)
+                        elif t == 36: P.note(b + t, 12, ps[0], v[ps[0]], dv(rnd, .86, .94), palm=0, push=-3)
+                        continue
+                    s_ = run[k % len(run)]; P.note(b + t, step - 1, s_, v[s_], dv(rnd, .76, .88) if k % 2 == 0 else dv(rnd, .62, .72), palm=3 if s_ == ps[0] else 1, push=-3)
             elif sub == 'Jazz' or sub == 'Ambient' or sub == 'Soul' and pattern == 2:  # p i m a, slow and even
                 order = [bass] + treble + treble[::-1][1:] if sub != 'Ambient' else [bass] + treble; step = 6 if sub != 'Ambient' else 12
                 for k, t in enumerate(range(0, bl, step)): s_ = order[k % len(order)]; P.note(b + t, R(b + t, 48 if sub == 'Ambient' else 24), s_, v[s_], dv(rnd, (TH if s_ == bass else I) - .1, (TH if s_ == bass else I)), push=-1 if s_ == bass else 1 + 2 * (k % 3))  # p i m a: each string rings until its next use, the thumb ahead, the ring behind

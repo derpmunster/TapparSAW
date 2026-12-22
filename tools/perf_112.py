@@ -471,7 +471,22 @@ def picking(P, sub, segs, bars, scale, ext, rnd):
                 chimes = [(s_, 12 if OPEN[s_] % 12 in ch.pcs else 7) for s_ in range(2, 6) if OPEN[s_] % 12 in ch.pcs or (OPEN[s_] + 7) % 12 in ch.pcs]  # a natural harmonic that is a chord tone: the twelfth fret (the octave) or the seventh (the fifth above)
                 if lastbar and bl >= 36 and chimes: P.note(b + 24, R(b + 24, 24), chimes[-1][0], chimes[-1][1], rnd.uniform(.42, .52), kind=HARMONIC, push=3)  # the chime on the highest string that has one
                 elif lastbar and bl >= 36: P.note(b + 24, R(b + 24, 24), treble[-1], v[treble[-1]], dv(rnd, I - .14, I - .06), push=3)
-            elif sub == 'Jazz' or sub == 'Soul' and pattern == 2:  # p i m a, slow and even
+            elif sub == 'Jazz':  # 1.13 cycle 31: a comper's fingerstyle: the thumb walks on 1 and 3, the fingers pinch two or three strings on the ands and on 4, a roll one bar in three, a two-bar figure with a change in the fourth bar, the last bar held
+                nb = b // BAR; lastbar = bars >= 2 and b + bl >= bars * BAR
+                fig = 3 if lastbar and bl >= 24 else (nb // 2 + pattern + (1 if nb % 4 == 3 else 0)) % 3
+                def pinch(t, strs, lv, hold=36):
+                    for j, s_ in enumerate(strs): P.note(b + t, R(b + t, hold), s_, v[s_], dv(rnd, lv - .14 + .06 * j, lv + .06 * j), push=1 + 2 * j)  # index, middle, ring a touch apart, the top a little louder
+                B0, B2 = (bass, v[bass]), (alt, altf)  # the thumb on the root, then the alternating bass (the fifth, which may sit on a string the shape leaves open)
+                plan = {0: [('p', 0, B0), ('pi', 18, treble[1:]), ('p', 24, B2), ('pi', 42, treble[1:])],
+                        1: [('p', 0, B0), ('f', 6, treble[0]), ('f', 12, treble[1]), ('f', 18, treble[2]), ('pi', 30, treble[-2:])],
+                        2: [('p', 0, B0), ('f', 9, treble[0]), ('f', 12, treble[1]), ('f', 18, treble[2]), ('p', 24, B2), ('pi', 36, treble)],
+                        3: [('p', 0, B0), ('pi', 12, treble)]}[fig]
+                for what, t, who in plan:
+                    if t >= bl: continue
+                    if what == 'p': P.note(b + t, R(b + t, 24), who[0], who[1], dv(rnd, TH - .14, TH + .04), push=-1)
+                    elif what == 'f': P.note(b + t, R(b + t, 24), who, v[who], dv(rnd, I - .2, I + .02), push=2)
+                    else: pinch(t, who, I - .02, 48 if fig == 3 else 36)
+            elif sub == 'Soul' and pattern == 2:  # p i m a, slow and even
                 order = [bass] + treble + treble[::-1][1:]; step = 6
                 for k, t in enumerate(range(0, bl, step)): s_ = order[k % len(order)]; P.note(b + t, R(b + t, 24), s_, v[s_], dv(rnd, (TH if s_ == bass else I) - .1, (TH if s_ == bass else I)), push=-1 if s_ == bass else 1 + 2 * (k % 3))  # p i m a: each string rings until its next use, the thumb ahead, the ring behind
             elif sub == 'Blues' and pattern == 2 or sub == 'Hard rock':  # a roll: thumb, index, middle on three strings, sixteenths, every other bar; between them the chord rings

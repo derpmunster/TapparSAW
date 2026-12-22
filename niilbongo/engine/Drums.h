@@ -150,7 +150,11 @@ private:
 // closed or pedal hat of the same choke group on the same moment, whichever came second choked the other, and in 959 places in
 // 384 grooves that was the open hat, cut as it started. The closed hit goes. It runs after the feel, so no other hit moves, and
 // it covers Flair's hits too. window: how close counts as the same moment, in the pattern's sixteenths (the feel moves a hit .15 at most).
-inline bool openHat(const Kit& kit, int pad) { return pad < kPads && kit.pad[pad].fx.choke > 0 && std::strstr(kit.pad[pad].name, "Open"); }
+inline bool openHat(const Kit& kit, int pad) {
+    if (pad >= kPads || kit.pad[pad].fx.choke <= 0 || !std::strstr(kit.pad[pad].name, "Open")) return false;
+    for (const Sound& s : kit.pad[pad].layer) if (s.on > .5f && (int)std::lround(s.model) == Hand) return false; // 1.0.13: an open conga is no hat: the other hand's grace stroke just before it stays
+    return true;
+}
 inline int oneHat(Pattern& p, const Kit& kit, float window = .3f) {
     const auto group = [&](int pad) { return pad < kPads ? (int)kit.pad[pad].fx.choke : 0; };
     int n = 0;
@@ -204,10 +208,16 @@ public:
         const float vel = 1 - kit.master[MVelocity] * (1 - velocity); // Velocity at 0: every hit full
         const int choke = (int)pd.fx.choke;
         const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = group ? kit.tuning[group - 1] : 0.f; // 1.0.13: the kit's tuning knob for this pad
-        if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) v.choke();
+        // 1.0.13: a hand drum is one skin under two hands (its strokes share a choke group). A stroke within .4 s of the last one is the other
+        // hand's; a whole hand on the skin stops what still rings there, softly, and one finger at the rim leaves most of it ringing.
+        const Sound* hand = nullptr; for (const Sound& s : pd.layer) if (!hand && s.on > .5f && (int)std::lround(s.model) == Hand) hand = &s;
+        const float damp = hand && hand->attack < .0004f ? .25f : .03f; bool left = false;
+        if (hand) { auto& h = hands[choke ? kPads + choke : padIndex]; h.left = h.used && now - h.at < (uint64_t)(.4f * sr) && !h.left; h.at = now; h.used = true; left = h.left; }
+        if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) { if (hand) v.damp(damp); else v.choke(); }
         for (int l = 0; l < kLayers; ++l) {
             const Sound& s = pd.layer[l]; if (s.on < .5f || vel < s.velLo - 1e-4f || vel > s.velHi + 1e-4f) continue;
-            if (choke) for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.choke(); // a choked pad also cuts itself, like a hi-hat
+            if (hand) { for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.damp(std::min(damp, .08f)); }
+            else if (choke) for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.choke(); // a choked pad also cuts itself, like a hi-hat
             if ((int)s.model == Cymbal) { // a cymbal rings for seconds: four hits of it sound at once, the oldest bows out under the new one
                 Voice* old = nullptr; int ringing = 0;
                 for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l && !v.leaving()) { ++ringing; if (!old || v.born < old->born) old = &v; }
@@ -215,7 +225,7 @@ public:
             }
             Sound t = s; t.tune *= std::exp2((pd.fx.tune + moved) / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
             aggroSound(t); touchSound(t);
-            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
+            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
         }
         ++played;
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
@@ -227,7 +237,7 @@ public:
     void aggroSound(Sound& t) const {
         const float a = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), m = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); if (a == 0 && m == 0) return;
         t.drive = std::clamp(t.drive * (1 - m) + a * (.3f + .5f * a), 0.f, 1.f); // 1.0.2 (Eetu: a bigger effect both ways)
-        t.snap = std::clamp(t.snap * (1 - .9f * m) + .5f * a, 0.f, 1.f); t.attack = std::max(t.attack, .008f * m); // 1.0.1b (Eetu: mellow more): a softer start
+        t.snap = std::clamp(t.snap * (1 - .9f * m) + .5f * a, 0.f, 1.f); if ((int)std::lround(t.model) != Hand) t.attack = std::max(t.attack, .008f * m); // 1.0.1b (Eetu: mellow more): a softer start (a hand's Attack is its fingers)
         t.tone = std::clamp(t.tone - .5f * m + .2f * a, 0.f, 1.f);
         t.pitch *= 1 + .9f * a - .6f * m;
         const float len = 1 - .35f * a + .3f * m; t.decay *= len; t.noiseDecay *= len;
@@ -267,7 +277,7 @@ public:
                 if (wait < .5) { const GrooveHit& h = groove.hit[gnext]; if (h.pad < kPads) trigger(h.pad, h.vel, std::max(1, (int)(h.len / rate))); /* held as long as in its MIDI file */ if (++gnext == groove.count) { gnext = 0; glap += len; } continue; }
                 m = std::min(m, (int)std::ceil(wait - .5));
             }
-            block(outs, pairs, at, m); at += m;
+            block(outs, pairs, at, m); at += m; now += m;
             if (run) { gpos += m * rate; if (gpos >= len && glap >= len) { gpos -= len; glap -= len; } }
         }
         grooveAt = run ? (float)std::fmod(gpos, len) : -1.f; hostBeats += n * bpm / 60 / sr; // until the host says otherwise
@@ -301,7 +311,7 @@ private:
         return *best;
     }
     void flushLocked() {
-        for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; }
+        for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; } for (auto& h : hands) h = {};
         if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
@@ -371,6 +381,7 @@ private:
 
     static constexpr int kQueue = 64; std::atomic<uint32_t> queue[kQueue] = {}; std::atomic<uint32_t> w{0}; uint32_t r = 0;
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
+    struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
     std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain;
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; SubCut sub; float tape[2] = {}, mlp[2] = {};

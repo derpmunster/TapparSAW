@@ -144,6 +144,7 @@ public:
     float pressure = 1; // 1.0.11: set before start(): the Touch page's Brush pressure, 1 as made (.5 to 2)
     float shift = 1;    // 1.0.13: set before start(): the kit's tuning knob for this pad, as a ratio. The pad's tune has it already;
                         // the filters that shape its noise, click and metal (which Tune leaves alone) move with it, so the whole sound moves
+    bool left = false;  // 1.0.13: set before start(): this stroke is the left hand's (the Hand model; Drums::trigger takes turns)
     void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); noise = noiseTable(); }
 
     // s: the layer with the pad's tune and decay already applied
@@ -159,7 +160,7 @@ public:
         const float soft = 1 - std::clamp(velocity, 0.f, 1.f), vt = p.velTone;
         gain = p.level * std::pow(std::max(velocity, .02f), p.velLevel * 1.6f) * std::exp2(v * .2f * r());
         p.tone = std::clamp(p.tone - vt * soft * .35f, 0.f, 1.f); p.pitch *= 1 - vt * soft * .5f;
-        hard = std::clamp(.15f + .45f * p.tone + .4f * p.snap, 0.f, 1.f) * (1 - vt * soft * .5f);
+        hard = std::clamp(.15f + .45f * p.tone + .4f * p.snap, 0.f, 1.f) * (1 - vt * soft * (model == Hand ? .25f : .5f)); // a finger gives as much in a soft stroke as in a hard one, or nearly
         // 1.0.10 (Eetu: hats, snares, kicks and percussion should change their sound with velocity, like real drums, and in their
         // own synthetic way in the electronic kits). Measured on real drums (CC0 recordings, pp to ff): the beater's click on a kick
         // rises some 13 dB more than its boom, toms brighten by 10-16 dB above 4 kHz, a closed hat's centre climbs from about 7 to
@@ -188,6 +189,7 @@ public:
         if (model == Pair) bp[0].tune(p.tune * (1.5f + .5f * p.spread), .8f + 2 * (1 - p.tone), sr);
         if (model == Tom) setTom(std::clamp(velocity, 0.f, 1.f));
         if (model == Block) setBlock();
+        if (model == Hand) setHand(std::clamp(velocity, 0.f, 1.f));
         if (noiseMode == NoiseBeads) setBeads(std::clamp(velocity, 0.f, 1.f));
         if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng); // pads tuned alike are the same cymbal
         retune = 0;
@@ -204,6 +206,7 @@ public:
         relK = std::exp(-6.9f / (sec * sr));
     }
     void leave(float seconds) { if (on && fading == 0) fading = 1 / (seconds * sr); } bool leaving() const { return fading > 0; }
+    void damp(float seconds) { if (on) fading = std::max(fading, 1 / (seconds * sr)); } // 1.0.13: a hand on the skin; a firmer one after a lighter one counts too
     void choke() { if (on && fading == 0) fading = 1 / (.004f * sr); } // a choke group or a new hit on a cutting pad: out in 4 ms
 
     // Adds n samples to out. Returns false when the voice has ended.
@@ -217,7 +220,7 @@ public:
         for (int i = 0; i < n; ++i, ++t) {
             const float time = t * dt;
             // the pitch, falling from Pitch above Tune
-            if (retune-- <= 0) { retune = 15; const float drop = p.pitch * std::pow(std::exp(-time / std::max(p.pitchTime, .001f)), model == Sine ? curve : 1.f); bend = std::exp2(drop / 12); if ((model >= Membrane && model <= Bell) || model == Block) moveModes(); if (model == Tube) moveTube(); if (model == Tom) moveTom(); }
+            if (retune-- <= 0) { retune = 15; const float drop = p.pitch * std::pow(std::exp(-time / std::max(p.pitchTime, .001f)), model == Sine ? curve : 1.f); bend = std::exp2(drop / 12); if ((model >= Membrane && model <= Bell) || model == Block || model == Hand) moveModes(); if (model == Tube) moveTube(); if (model == Tom) moveTom(); }
             const float f = p.tune * bend;
             const float att = p.attack > .0005f ? std::min(1.f, time / p.attack) : 1;
             if (t == 0) { env = 1; nenv = 1; cenv = 1; }
@@ -244,6 +247,7 @@ public:
                     sum += runMode(shell, stickOn * shell.in);
                     if (buzz > 1e-6f) { sum += bp[0].bandpass(rng.next()) * buzz * std::min(1.f, time * 500); buzz *= buzzK; } // the snare's wires answer a hard hit
                     x = sum * .9f; break; }
+                case Hand: x = runHand(time); break;
                 default: { float sum = 0; const float kick = t == 0 ? 1.f : 0.f; for (int k = 0; k < nModes; ++k) sum += runMode(mode[k], kick * mode[k].in); x = sum; }
             }
             x *= p.body;
@@ -261,7 +265,7 @@ public:
                 if (e > 1e-5f) { const float w = rng.next(); float y = noiseMode == NoiseBrush ? brush(w, e * att, dt) : noiseMode == NoiseLow ? nf.low(w) : noiseMode == NoiseHigh ? nf.high(w) : nf.bandpass(w) * (1 + 1.5f * p.noiseRes); x += y * e * p.noise * (model == Tube ? 1 : att); }
             }
             // the click: a short knock that tells a soft mallet from a hard stick
-            if (p.snap > 0 && cenv > 1e-4f) { const float w = .6f * rng.next() + .8f * (time < .00035f ? 1.f : -.4f); x += cf.bandpass(w) * cenv * p.snap * (model == Tom ? 1.6f : .6f); cenv *= clickK; }
+            if (p.snap > 0 && cenv > 1e-4f && model != Hand) { const float w = .6f * rng.next() + .8f * (time < .00035f ? 1.f : -.4f); x += cf.bandpass(w) * cenv * p.snap * (model == Tom ? 1.6f : .6f); cenv *= clickK; }
             if (p.drive > 0) { const float g = 1 + p.drive * p.drive * 14; x = std::tanh(g * x) / std::tanh(g) * (1 + .5f * p.drive); }
             x *= gain * (model <= Pair ? att : 1.f);
             if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } x *= fade; }
@@ -435,6 +439,86 @@ private:
         moveModes();
         for (int k = 0; k < nModes; ++k) mode[k].in *= std::sin(mode[k].w);
     }
+    // 1.0.13 Hand (Eetu on the hand drums: "that feel of five finger/palm/backhand differing touches is not there, too robotic"): a drum
+    // played with bare hands. A stick touches once, for .3 ms; a hand is soft and lands in parts. Measured on CC0 recordings of congas,
+    // bongos, a darbuka and frame drums: a stroke takes 3 to 10 ms to reach its height; an open tone then rings nearly in one note, its
+    // overtones 15 to 25 dB under it (6 to 9 at the rim) with a low breath of air from the shell; the skin's rustle starts 20 to 30 dB
+    // under the note and lingers; and two strokes of one strength differ by up to 9 dB above 2 kHz and 5 to 15 dB in their overtones.
+    // So up to five fingers, each a soft push with a length, a strength and a place of its own, feed the modes of one head.
+    //   Tone, Snap: the flesh, from a palm (8 ms) over flat fingers (3 ms) to fingertips and a slap (.4 ms). Snap also brings the skin's rustle.
+    //   Spread:     where the hand lands, from the middle (one deep note) to the rim (bright).
+    //   Attack:     how far apart the fingers land. 0: one finger; 1 to 4 ms: four fingers together; over 15 ms: the fingers rolled off one by one.
+    //   Char:       the shell, from deep and open (a breath of air at 80 to 140 Hz: conga, djembe, darbuka) to small and closed; past the
+    //               middle the skin is loaded with paste and its overtones come into tune (tabla, mridangam).
+    //   Vary:       how much one stroke differs from the next, and the left hand (a little softer, darker and nearer the middle) from the right.
+    static constexpr int kFingers = 5, kRim = 7; // modes: the note, seven that a stroke near the rim wakes, two of the middle, the head's lowest under the note, the shell's air
+    static constexpr float kSkin[kRim] = {1.5f, 1.95f, 2.4f, 2.85f, 3.35f, 4.05f, 4.9f};
+    void setHand(float vel) {
+        const float live = std::min(1.f, 2 * p.vary), other = left ? live : 0.f, load = std::clamp(2 * p.chr - 1, 0.f, 1.f), deep = std::clamp(1 - 2 * p.chr, 0.f, 1.f);
+        auto u = [&] { return rng.next() * .5f + .5f; };
+        const float at = std::clamp(p.spread + live * .08f * rng.next() - .06f * other, 0.f, 1.f), rest = u(); // where the hand lands
+        p.tune *= std::exp2((.18f * live * rng.next() * at - .1f * other) / 12);
+        const float ringing = p.decay * (1 - .4f * live * rest * rest * rest); // now and then the hand stays a moment longer
+        const float flesh = .012f * std::exp(-3.9f * hard) * std::exp2(live * .3f * rng.next() + .2f * other); // how long the skin gives, in seconds
+        // the head
+        nModes = 0; float amp[kModes];
+        auto add = [&](float ratio, float a, float ring) {
+            if (p.tune * ratio > .42f * sr || nModes >= kModes) return;
+            Mode& m = mode[nModes]; m.ratio = ratio; m.r = std::exp(-6.9f / (std::max(.004f, ring) * sr));
+            amp[nModes] = a * std::exp2(live * (nModes == 0 ? .1f : ratio > 1 ? .8f : .4f) * rng.next()); ++nModes;
+        };
+        add(1, 1 - .75f * load * at, ringing);
+        for (int k = 0; k < kRim; ++k) { const float ratio = kSkin[k] + (k + 2 - kSkin[k]) * load; add(ratio, (.1f + 1.65f * at * at) * std::exp(-.12f * k) * (1 + .5f * load), ringing * std::pow(ratio, -.6f + .2f * load)); }
+        const float mid = (1 - at) * (1 - at), low = std::clamp((at - .12f) / .3f, 0.f, 1.f);
+        add(2.3f + .7f * load, .32f * mid, ringing * .5f); add(3.6f + 1.4f * load, .2f * mid, ringing * .35f);
+        add(.64f, .26f * low * (1 - load), ringing * .6f);
+        add(85 * std::pow(p.tune / 200, .35f) / p.tune, .5f * low * deep * (1 - .5f * at), std::min(.22f, .4f * p.decay + .05f));
+        moveModes();
+        // the fingers
+        const bool rolled = p.attack > .015f; nFingers = p.attack < .0004f ? 1 : rolled ? 5 : vel < .3f ? 2 : vel < .6f ? 3 : 4;
+        const float apart = p.attack * (.6f + .8f * u()) * (1 + .4f * (1 - vel)); landed = 0;
+        for (int c = 0; c < nFingers; ++c) {
+            Finger& f = finger[c]; f.last = 0; const float len = flesh * std::exp2(live * .5f * rng.next()), place = std::clamp(at + live * .1f * rng.next(), 0.f, 1.f);
+            f.at = nFingers > 1 ? apart * std::max(0.f, c + (c ? .35f * live * rng.next() : 0.f)) / (nFingers - 1) : 0.f; f.rate = 1 / std::max(len, 2 / sr);
+            f.amp = (.65f + .35f * u()) * (rolled ? .7f + .3f * c / (nFingers - 1) : 1.f); landed = std::max(landed, f.at + len);
+            for (int k = 0; k < nModes; ++k) f.in[k] = amp[k] * (k > 0 && k <= kRim ? .4f + .6f * place / std::max(at, .05f) : 1.f) * f.amp * std::cos(.5f * mode[k].w) * f.rate / sr; // a push of area 1 rings like an impulse, less what it is too long for; it is fed as its change from sample to sample (see runHand)
+        }
+        // level: what the strokes add up to at the note and above it, so the hand's timing changes the sound and hardly the level
+        float total = 0;
+        for (int k = 0; k < nModes; ++k) {
+            float re = 0, im = 0; for (int c = 0; c < nFingers; ++c) { const Finger& f = finger[c]; const float hz = p.tune * mode[k].ratio, ph = kTau * hz * f.at, co = std::cos(ph), si = std::sin(ph); float a, b; push(hz / f.rate, a, b); re += (a * co - b * si) * amp[k] * f.amp; im += (a * si + b * co) * amp[k] * f.amp; }
+            total += std::sqrt(re * re + im * im) * (k ? .6f : 1.f);
+        }
+        const float scale = .95f / std::max(total, .02f) * std::exp2(live * .25f * rng.next() - .12f * other); for (int c = 0; c < nFingers; ++c) for (int k = 0; k < nModes; ++k) finger[c].in[k] *= scale;
+        // the skin's rustle under the fingers, and what lingers of it
+        cf.tune(700 * std::exp2(2.7f * hard + .4f * live * rng.next()), .5f, fr); cenv = 0; linger = 0; rustle = 3 * p.snap * (.6f + p.snap) * std::exp2(live * .7f * rng.next() - .4f * other);
+        fastK = std::exp(-1 / ((.0008f + .25f * flesh) * sr)); slowK = std::exp(-6.9f / ((.06f + .45f * p.decay) * sr));
+    }
+    // One push: slow in and quick out (the flesh gives, then leaves), so a stroke swells and still ends bright. shape: its force at u of
+    // its length, 1 on average; push: how much of a wave with x periods in that length it still moves (its spectrum, from a table).
+    static float shape(float u) { return 2 * u * (1 - std::cos(kTau * u * u)); }
+    static void push(float x, float& re, float& im) {
+        constexpr int kN = 97; constexpr float kStep = 8; // up to 12 periods, an eighth apart
+        static const std::vector<float> t = [] { std::vector<float> v(2 * kN); double area = 0; for (int i = 0; i < 512; ++i) area += shape((i + .5f) / 512);
+            for (int k = 0; k < kN; ++k) for (int i = 0; i < 512; ++i) { const double u = (i + .5) / 512, a = 6.283185307179586 * u * k / kStep; v[2 * k] += (float)(shape((float)u) * std::cos(a) / area); v[2 * k + 1] += (float)(shape((float)u) * std::sin(a) / area); }
+            return v; }();
+        const float q = std::min(x * kStep, kN - 1.001f); const int i = (int)q; const float f = q - i; re = t[2 * i] + (t[2 * i + 2] - t[2 * i]) * f; im = t[2 * i + 1] + (t[2 * i + 3] - t[2 * i + 1]) * f;
+    }
+    float runHand(float time) {
+        float force[kModes] = {}, touch = 0;
+        if (time < landed + .001f) for (int c = 0; c < nFingers; ++c) {
+            Finger& f = finger[c]; const float u = (time - f.at) * f.rate, v = u > 0 && u < 1 ? shape(u) : 0.f, dv = v - f.last; if (dv == 0) continue;
+            f.last = v; touch = std::max(touch, v * .35f * f.amp); for (int k = 0; k < nModes; ++k) force[k] += dv * f.in[k]; // the change, so the push itself (the skin pressed down, no sound) does not show
+        }
+        float sum = 0; for (int k = 0; k < nModes; ++k) sum += runMode(mode[k], force[k]);
+        if (rustle > 0) {
+            cenv = std::max(touch, cenv * fastK); linger = std::max(.1f * touch, linger * slowK);
+            const float e = cenv + linger; if (e > 1e-4f) sum += cf.bandpass(rng.next()) * e * rustle;
+        }
+        return sum;
+    }
+    struct Finger { float at = 0, rate = 1, amp = 1, last = 0, in[kModes] = {}; };
+    Finger finger[kFingers]; int nFingers = 0; float landed = 0, linger = 0, rustle = 0, fastK = 0, slowK = 0;
     const float* noise = nullptr; uint32_t npos = 0; bool stroke = false;
     float wireAmt = 1, press = 1, strokeLen = .2f, sweepTone = 1, lp1 = 0, hp1 = 0, lpA = 1, hpA = 0, wenv = 0, wireK = 1, motion = 0; Svf sl, hb, wf;
     static constexpr int kString = 4096; // lowest string 11 Hz at 44.1 kHz, 47 Hz at 192 kHz

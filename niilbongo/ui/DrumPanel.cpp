@@ -101,7 +101,7 @@ static std::string utf8(const std::wstring& s) { // UTF-16 on Windows, UTF-32 on
 
 // What each control does, for the line at the bottom left
 static const wchar_t* const kSoundHints[Sound::kCount] = {
-    L"How the body is made: analog style, FM, metal, or a modelled skin, plate, bar, bell, tube, string or cymbal.", L"The pitch the body settles on. For a cymbal: its size, smaller to the right.", L"How long the body rings.",
+    L"How the body is made: analog style, FM, metal, or a modelled skin, plate, bar, bell, tube, string, cymbal or hand drum.", L"The pitch the body settles on. For a cymbal: its size, smaller to the right.", L"How long the body rings.",
     L"Brightness: more overtones and a harder strike to the right.", L"The click at the very start of the hit.", L"Level of the body, the pitched part.",
     L"Level of the noise: snare wires, hat sizzle, claps, breath.", L"Warm overdrive inside the sound.", L"How far above its tune the hit starts before it falls.", L"How fast the pitch falls.", L"", L"",
     L"How long the noise lasts.", L"Low, band or high noise, the bursts of a clap, a brush on the head (Sweep: a stroke that swells and moves), or a shaker's beads.", L"Sharpness of the noise filter.", L"Fade-in time: zero for drums, longer for swells and risers.",
@@ -111,12 +111,15 @@ static const wchar_t* const kCharHints[kNumModels] = {
     L"From a round sine to a triangle with more edge.", L"How much the second oscillator bends the first: clean to clangy.", L"Adds ring modulation between the six oscillators: more clang.", L"From square waves to softer triangles.",
     L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.",
     L"More breath noise and a shorter ring.", L"How fast the string loses its brightness.", L"How much the highs swell in after the stick lands: a ride's ping to the left, a crash's wash to the right.",
-    L"How much the drum's shell rings with the head: none to the left, a lot to the right.", L"From wood (a wood block, a clave) to metal (a cowbell, an agogo)."};
+    L"How much the drum's shell rings with the head: none to the left, a lot to the right.", L"From wood (a wood block, a clave) to metal (a cowbell, an agogo).",
+    L"The drum: deep and open with low air to the left, small and closed in the middle, a skin tuned to a note (tabla) to the right."};
 static const wchar_t* const kSpreadHints[kNumModels] = {
     L"The curve of the pitch fall: lingering to the left, dropping at once to the right.", L"The pitch of the second oscillator against the first, from half to eight times.", L"Pulls the six oscillators together or apart.", L"The distance between the two oscillators, from unison to an octave.",
     L"Where the mallet strikes: the edge to the left, the middle to the right.", L"Where the mallet strikes: the edge to the left, the middle to the right.", L"Where the mallet strikes: the end to the left, the middle to the right.", L"Where the mallet strikes: the rim to the left, the waist to the right.",
     L"Moves the breath to higher harmonics, like blowing harder.", L"Where the string is plucked: near its end to the left, the middle to the right.", L"Where the stick lands: the bell to the left, the edge to the right.",
-    L"Where the stick lands: the middle of the head to the left (round), towards the edge to the right (more overtones).", L"Where the stick lands: the middle to the left (the note), the edge to the right (more overtones)."};
+    L"Where the stick lands: the middle of the head to the left (round), towards the edge to the right (more overtones).", L"Where the stick lands: the middle to the left (the note), the edge to the right (more overtones).",
+    L"Where the hand lands: the middle of the skin to the left (deep), the rim to the right (it rings)."};
+static const wchar_t* const kFingersHint = L"From the first finger to the last: one finger at zero, two to four up to 15 ms, all five rolled off beyond."; // 1.0.13: Attack on a hand drum
 static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"The pad's volume.", L"Left or right.", L"Tunes the whole pad, in semitones.", L"Makes the whole pad shorter or longer.", L"The pad's filter: off, low pass, band pass or high pass.", L"Where the filter works.", L"Emphasis at the cutoff.",
     L"Drive warms, Crush lowers the bit depth and sample rate, Fold wraps the wave over itself.", L"How much grit.", L"Transient shaper: more or less of the hit's start.", L"Transient shaper: more or less of its tail.",
@@ -856,10 +859,10 @@ private:
             case 4: return L"The stick or beater: more click at the start of each hit.";
             case 6: return L"The noise in it: snare wires, a cymbal's wash, a clap's air.";
             case 7: return L"Drives the sound into saturation, from warm to broken.";
-            case 15: return L"A slower start: the hit fades in instead of striking.";
+            case 15: return m == Hand ? kFingersHint : L"A slower start: the hit fades in instead of striking.";
             case 18: return L"Each hit a little different, as a player's are.";
         }
-        if (k.of == OfSound) return k.field == 10 ? kCharHints[m] : k.field == 11 ? kSpreadHints[m] : kSoundHints[k.field];
+        if (k.of == OfSound) return k.field == 10 ? kCharHints[m] : k.field == 11 ? kSpreadHints[m] : k.field == 15 && m == Hand ? kFingersHint : kSoundHints[k.field];
         if (k.of == OfMaster) return kMasterHints[k.field];
         if (k.of == OfTouch) return k.field < kTouch ? kTouchHints[k.field] : kTuneHints[std::min(k.field - kTouch, kTunes - 1)];
         if (k.field == 17) return host.insideFL() ? L"The mixer track this pad plays on, counted from the channel's own track." : host.outputs() > 1 ? L"The output this pad plays on." : L"The app has one output: pads play on Main.";

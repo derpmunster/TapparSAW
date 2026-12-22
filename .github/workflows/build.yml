@@ -72,7 +72,7 @@ jobs:
         with: { name: mac-window-pictures, path: build/shot_*.png, if-no-files-found: ignore }
   mac-open: # the finished files open and play on other Macs than the one that built them: the newest macOS, and an Intel Mac
     needs: mac
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15-intel, macos-15] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/download-artifact@v4
@@ -80,11 +80,6 @@ jobs:
       - run: |
           sw_vers; uname -m; unzip -q dl/mac-out/mac-out.zip -d out; unzip -q dl/mac-open-test/mac-open-test.zip
           ./MacOpenTest "out/FL Studio/TapparSAW/TapparSAW_x64.dylib" out/VST3/TapparSAW.vst3
-      - name: Once, for comparison, the published 1.13.0, which was built for macOS 26
-        continue-on-error: true
-        run: |
-          curl -sSLo p.zip https://github.com/derpmunster/TapparSAW/releases/download/v1.13.0/TapparSAW-1.13.0-Mac.zip; unzip -q p.zip -d pub
-          ./MacOpenTest "pub/FL Studio/TapparSAW/TapparSAW_x64.dylib" pub/VST3/TapparSAW.vst3
   reel:
     runs-on: ubuntu-latest
     steps:

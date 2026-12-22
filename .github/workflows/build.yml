@@ -65,7 +65,7 @@ jobs:
           zip -qry ../mac-out.zip "FL Studio" VST3
       - uses: actions/upload-artifact@v4
         with: { name: mac-out, path: build/mac-out.zip }
-      - run: zip -qj build/mac-open-test.zip build/MacOpenTest
+      - run: zip -qj build/mac-open-test.zip build/OpenTest
       - uses: actions/upload-artifact@v4
         with: { name: mac-open-test, path: build/mac-open-test.zip }
       - uses: actions/upload-artifact@v4
@@ -79,7 +79,7 @@ jobs:
         with: { pattern: 'mac-o*', path: dl }
       - run: |
           sw_vers; uname -m; unzip -q dl/mac-out/mac-out.zip -d out; unzip -q dl/mac-open-test/mac-open-test.zip
-          ./MacOpenTest "out/FL Studio/TapparSAW/TapparSAW_x64.dylib" out/VST3/TapparSAW.vst3
+          ./OpenTest "out/FL Studio/TapparSAW/TapparSAW_x64.dylib" out/VST3/TapparSAW.vst3
   mac-newest: # and on the newest macOS. The zips do not wait for it: GitHub had no free macOS 26 machine for half an hour on 2026-12-22
     needs: mac
     runs-on: macos-26

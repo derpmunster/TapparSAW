@@ -6,14 +6,25 @@ on:
 permissions:
   contents: read
 jobs:
-  mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-26-intel]
-        part: [installer, terminal, fresh]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 9
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v4
-      - run: bash installer/lab/appmanagement.sh ${{ matrix.part }}
+      - name: The published files stand in for this version's
+        shell: pwsh
+        run: |
+          gh release download v1.14.0 -p '*Windows.zip' -D old; Expand-Archive (Get-Item old/*.zip) files
+          cmake -S . -B build -A x64 > cmake.txt; if ($LASTEXITCODE) { Get-Content cmake.txt -Tail 20; exit 1 }; cmake --build build --config Release --target OpenTest | Select-Object -Last 3
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DSynth=$pwd\installer\tapparsaw" /DVersion=1.15.0 "/DFiles=$pwd\files" "/O$pwd\out" installer\windows\setup.iss; Get-ChildItem out
+      - name: Pictures
+        shell: pwsh
+        run: |
+          foreach ($s in 100, 150) { "== $s %"; pwsh installer/windows/pictures.ps1 -Setup (Get-Item out/*.exe) -Synth installer/tapparsaw -Out pics -Scale $s; "exit $LASTEXITCODE" }
+          foreach ($f in Get-ChildItem pics -Filter *.png) { "@@IMG $($f.BaseName)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName), 'InsertLineBreaks'); '@@END' }
+      - name: Tests
+        shell: pwsh
+        run: |
+          $open = (Get-ChildItem build -Recurse -Filter OpenTest.exe)[0].FullName
+          pwsh installer/windows/test.ps1 -Setup (Get-Item out/*.exe) -Files files -Synth installer/tapparsaw -FLHost $open -Vst3Host $open -OldZip (Get-Item old/*.zip)

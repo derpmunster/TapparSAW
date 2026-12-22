@@ -129,10 +129,12 @@ public:
     void DrawRectangle(const Pen* p, float x, float y, float w, float h) { p->stroke([NSBezierPath bezierPathWithRect:NSMakeRect(x, y, w, h)]); }
     void FillPath(const Brush* b, const GraphicsPath* p) { b->fill(p->ns()); } void DrawPath(const Pen* p, const GraphicsPath* q) { p->stroke(q->ns()); }
     void FillEllipse(const Brush* b, float x, float y, float w, float h) { b->fill([NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x, y, w, h)]); }
+    void DrawEllipse(const Pen* p, float x, float y, float w, float h) { p->stroke([NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x, y, w, h)]); }
     void DrawArc(const Pen* p, float x, float y, float w, float, float start, float sweep) { if (sweep <= 0) return; NSBezierPath* q = [NSBezierPath bezierPath]; [q appendBezierPathWithArcWithCenter:NSMakePoint(x + w / 2, y + w / 2) radius:w / 2 startAngle:start endAngle:start + sweep clockwise:NO]; p->stroke(q); }
     void DrawBezier(const Pen* p, PointF a, PointF b, PointF c, PointF d) { GraphicsPath g; g.AddBezier(a, b, c, d); p->stroke(g.ns()); }
     void FillPolygon(const Brush* b, const PointF* v, int n) { GraphicsPath g; g.AddPolygon(v, n); b->fill(g.ns()); }
     void DrawLine(const Pen* p, float a, float b, float c, float d) { NSBezierPath* q = [NSBezierPath bezierPath]; [q moveToPoint:NSMakePoint(a, b)]; [q lineToPoint:NSMakePoint(c, d)]; p->stroke(q); }
+    void DrawPolygon(const Pen* p, const PointF* v, int n) { GraphicsPath g; g.AddPolygon(v, n); p->stroke(g.ns()); }
     void DrawLines(const Pen* p, const PointF* v, int n) { NSBezierPath* q = [NSBezierPath bezierPath]; for (int i = 0; i < n; ++i) if (i) [q lineToPoint:v[i].ns()]; else [q moveToPoint:v[0].ns()]; p->stroke(q); }
     void DrawString(const wchar_t* s, int, const Font* f, RectF r, const StringFormat* sf, const SolidBrush* b) {
         NSDictionary* at = [NSDictionary dictionaryWithObjectsAndKeys:f->f, NSFontAttributeName, b->c.ns(), NSForegroundColorAttributeName, nil]; NSString* t = nsText(s); const NSSize z = [t sizeWithAttributes:at];

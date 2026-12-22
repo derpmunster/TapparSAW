@@ -95,6 +95,7 @@ struct ModelIn {
     float k[6] = {.5f, .5f, .5f, .5f, .5f, .5f}; // the knobs, 0..1
     float pedal = 0;      // the sustain pedal, 0 or 1
     float expr = 1;       // breath and expression (CC 2 and CC 11) together, 0..1: held instruments fade to silence with them
+    bool low = false;     // the guitars (1.13): Osc 1 plays an octave down, so this is a bass
     int string = -1;      // the guitars (1.12): which string a strum put the note on, -1 for the guitarist's own choice
     FretHand* hand = nullptr; // the guitars (1.12): the synth's fret hand, or none
     bool harm = false;    // the guitars (1.12): a natural harmonic, the finger just touching the string

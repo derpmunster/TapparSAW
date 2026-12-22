@@ -406,8 +406,8 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
                 d = abs(f - p[2][2])
                 if d <= 3 and p[0] + p[1] >= at - 1 and hamLeft > 0 and rnd.random() < (.35 if shape_ == 'riff' else .55): kind = HAMMER; vel *= .9; hamLeft -= 1
                 elif slideLeft > 0 and d <= 2 and ln >= 12 and rnd.random() < .7: kind = SLIDE; slideLeft -= 1  # into a held note, from a fret or two away
-            chE = Chord(chord_at(segs, at), scale, ext) if sub in ('Blues', 'Pop') else None  # 1.13 cycle 28: a blues bend lands on a chord tone, about one a phrase; cycle 33: a pop bend too
-            if kind == PICK and bends and bendLeft > 0 and bendsHere < 2 and ln >= 6 and f >= 2 and (chE is None or pitch % 12 in chE.pcs) and rnd.random() < ((.9 if pi == climax else .7) if sub == 'Blues' else (.75 if pi == climax else .5)):
+            chE = Chord(chord_at(segs, at), scale, ext) if bends else None  # 1.13 cycle 28: a blues bend lands on a chord tone, about one a phrase; cycle 33: a pop bend too; cycle 38: every style's bends
+            if kind == PICK and bends and bendLeft > 0 and bendsHere < 2 and ln >= 6 and f >= 2 and rnd.random() < (.9 if pi == climax else .7) and pitch % 12 in chE.pcs:  # 1.13 cycle 38: the dice before the chord test (a note off the chord still draws, so the phrase's other dice stay), and the blues' odds for every style, as chord tones are the rarer landing
                 for up in (2, 1):  # a bend from a note under, landing here: the full bend saved for the climax and a held note
                     if up == 2 and ln < 9: continue  # the whole-tone bend only on a held note
                     if (OPEN[s] + f - up) % 12 in pool: kind = BEND; bend = 2 if up == 2 else 1; fret = f - up; fast = ln < 18 or rnd.random() < .3; bendLeft -= 1; bendsHere += 1; break

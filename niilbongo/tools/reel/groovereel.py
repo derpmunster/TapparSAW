@@ -1,7 +1,7 @@
 # The groove reel (1.0.10, a tool since 1.0.11): renders reel.txt's segments with the groovereel binary, which masters each like a finished
 # track (master.h, 1.0.13), joins them bar to bar under one look-ahead limiter for the tails that overlap, and writes NiilBongo-<V>-Groove-reel.mp3 and NiilBongo-<V>-Groove-reel-timings.txt.
 #   python3 groovereel.py <groovereel binary> <work folder> <output folder> <version>        (dev/reel.sh does it all)
-import os, subprocess, sys
+import os, re, subprocess, sys
 import numpy as np
 binary, work, outdir, V = sys.argv[1:5]
 sr = 48000
@@ -37,6 +37,7 @@ for k, s in enumerate(segs):
     a = int(round(t * sr)); out[a:a + len(y)] += y[: total - a]
     lines.append("%s  %s  %s" % (ts(t), s["name"], s["what"]))
     bars = sum(s["song"]) or int(s["spec"].split(":")[3]); bar = s["len"] / (bars + (.25 if s["flags"] & 4 else 0))
+    said = re.search(r"(\d+) BPM", s["what"]); assert not said or abs(240 / bar - int(said[1])) < .6, "reel.txt: %s plays at %.0f BPM" % (s["name"], 240 / bar)
     for i, step in enumerate(s["steps"]): lines.append("    %s  %s" % (ts(t + (sum(s["song"][:i]) if s["song"] else i * bars / len(s["steps"])) * bar), step)) # in a song a step is a section
     t += s["len"]
 y = limit(out); end = len(y) / sr

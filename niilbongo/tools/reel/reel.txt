@@ -29,7 +29,7 @@
 5:81:2:4:1:13:210:2 | Hip-Hop Laid Back + Afrobeat | (Hip-Hop and Afro kits together; 84 BPM)
 12:199:2:4:2 | Latin Bongo Martillo | (Latin; 100 BPM)
 13:209:2:4:2 | Afro Kuku | (Afro; 116 BPM)
-14:224:2:4:2 | Maqsum | (Middle Eastern; 100 BPM)
+14:224:2:4:2 | Maqsum | (Middle Eastern; 96 BPM)
 15:240:2:4:2 | Keherwa | (Indian; 90 BPM)
 7:112:0:8:10 | Synthwave Main, the FX settings | (118 BPM, AGGRO at 50) | Dry;Room;Mix;Big
 1:17:2:8:18 | Techno Driving, AGGRO | (134 BPM, in Mix) | AGGRO 0;AGGRO 25;AGGRO 50;AGGRO 75, rising to 100

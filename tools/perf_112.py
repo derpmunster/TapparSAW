@@ -200,13 +200,21 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                     for t in range(0, bl, 6):
                         if hole and t == 42: continue
                         up = t % 12 == 6; P.strum(b + t, 5, c, top[-2:] if up else ps, uv(rnd, .5, .62) if up else dv(rnd, .68, .82), up=up)
-            elif sub == 'Jazz':
-                rest = 24 if rb.random() < .25 else -1
-                for t in range(0, bl, 12):
-                    if t == rest: continue  # a breath on 3
-                    P.strum(b + t, 5, c, ps, dv(rnd, .62, .72) if t in (12, 36) else dv(rnd, .55, .66), push=2 if t in (12, 36) else 0)
+            elif sub == 'Jazz':  # 1.13 cycle 19: a comper's figures, the hits a few ms ahead of the beat (the downbeat on it), the two-bar pattern of the section
+                fig = rb.random()
+                if fig < .4:  # four to the bar, a breath on 3 now and then, 2 and 4 leaning in
+                    rest = 24 if rb.random() < .3 else -1
+                    for t in range(0, bl, 12):
+                        if t == rest: continue
+                        P.strum(b + t, 5, c, ps, dv(rnd, .62, .72) if t in (12, 36) else dv(rnd, .55, .66), push=0 if t == 0 else -3)
+                elif fig < .7:  # the Charleston: the one held, the and of two short
+                    P.strum(b, 14, c, ps, dv(rnd, .62, .74), push=0); P.strum(b + 18, 4, c, ps, dv(rnd, .58, .7), push=-5)
+                    if bl > 24 and rb.random() < .5: P.strum(b + 42, 4, c, top, uv(rnd, .5, .6), push=-6)  # and a pickup on the and of four
+                else:  # hits on the and of one and on four, the chord ringing between
+                    P.strum(b + 6, 12, c, ps, dv(rnd, .6, .72), push=-4)
+                    if bl > 24: P.strum(b + 36, 8, c, ps, dv(rnd, .58, .7), push=-3)
                 if b + bl == st + ln and bl >= 24 and rb.random() < .4 and i + 1 < len(segs):  # the next chord pushed on the and of the last beat
-                    nv, _ = shape(nxt, prev, 'shell'); P.ev = [e for e in P.ev if e[0] < st + ln - 6]; P.strum(st + ln - 6, 6, P.vo(nv), played(nv), dv(rnd, .66, .76), push=-4)
+                    nv, _ = shape(nxt, prev, 'shell'); P.ev = [e for e in P.ev if e[0] < st + ln - 6]; P.strum(st + ln - 6, 6, P.vo(nv), played(nv), dv(rnd, .66, .76), push=-6)
             elif sub == 'Soul' or sub == 'Pop':
                 emb = -1  # 1.13: a soul player decorates the chord he just hit: one string hammered up a whole step and pulled back
                 for t16 in range(0, bl // 3):
@@ -326,6 +334,7 @@ RHYTHMS = {  # a bar of a phrase: (start, length) in ticks; the last note of a p
     'line': [[(0, 6), (6, 6), (12, 6), (18, 6), (24, 6), (30, 6), (36, 6), (42, 6)], [(0, 6), (6, 6), (12, 6), (18, 6), (24, 12), (36, 6), (42, 6)], [(6, 6), (12, 6), (18, 6), (24, 6), (30, 6), (36, 12)]],
     'slow': [[(0, 12), (12, 12), (24, 24)], [(0, 24), (24, 12), (36, 12)], [(0, 36), (36, 12)]],
 }
+LANDS = {}  # per style: landings on a chord tone, landings in all (1.13 cycle 19, printed by chops_112)
 def melody(P, sub, segs, bars, scale, ext, rnd):
     """A solo is sung (round 4): phrases of one to four bars, each with a start, a peak and a landing held into a rest; a motif
     stated, answered with the same rhythm and another landing, varied once, resolved; one climax; flair as a decision (vibrato
@@ -377,6 +386,7 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
                     want = ch.pcs[:3] if not (last and bar == pn - 1 and k == len(r) - 1) else [ch.root]; best = min(range(len(notes)), key=lambda j: (notes[j][0] % 12 not in want, abs(j - idx) + (2 if last and bar == pn - 1 and j > len(notes) // 2 else 0))); idx = best  # the last phrase lands low, on the root
                 peak = pi == climax and bar == 0 and k == len(r) // 2
                 events.append([at, ln, notes[idx], base + (.12 if strong else 0) + (.08 if peak else 0) + rnd.uniform(-.05, .05), strong, bar == pn - 1 and k == len(r) - 1 and ln >= 12])
+                if events[-1][5]: LANDS.setdefault(sub, [0, 0]); LANDS[sub][0] += notes[idx][0] % 12 in ch.pcs; LANDS[sub][1] += 1  # 1.13 cycle 19: how many landings sit on a chord tone (chops_112 prints it)
         if not answer: call = (rhythm, idx)
         # the hands: hammer-ons and pull-offs between close notes on a string, a slide once, bends into chord tones within the budget, vibrato as a decision
         heldSeen = 0; bendsHere = 0

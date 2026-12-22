@@ -38,6 +38,11 @@ public static class Win {
     [DllImport("user32")] static extern int QueryDisplayConfig(uint f, ref uint p, [Out] PathInfo[] paths, ref uint m, IntPtr modes, IntPtr topology);
     [DllImport("user32")] static extern int DisplayConfigGetDeviceInfo(ref Get g);
     [DllImport("user32")] static extern int DisplayConfigSetDeviceInfo(ref Set s);
+    // The largest picture the screen can show: Windows allows a large scale only on a large screen
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Mode { [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dev; public short sv, dv, size, extra; public int fields, x, y, orient, fixedOut; public short c, d, yres, tt, col; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string form; public short log; public int bits, w, h, flags, freq, a, b, e, f, g, i, j, k; }
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsW(string dev, int n, ref Mode m);
+    [DllImport("user32", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref Mode m, int flags);
+    public static string Largest() { var best = new Mode(); var m = new Mode(); m.size = (short)Marshal.SizeOf(m); for (int n = 0; EnumDisplaySettingsW(null, n, ref m); n++) if (m.w <= 1920 && m.w * m.h > best.w * best.h) best = m; return best.w + " x " + best.h + ": " + ChangeDisplaySettingsW(ref best, 0); }
     public static string Scale(int percent) {
         int[] steps = { 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500 };
         uint np, nm; GetDisplayConfigBufferSizes(2, out np, out nm); var p = new PathInfo[np]; IntPtr m = Marshal.AllocHGlobal((int)nm * 64); int e = QueryDisplayConfig(2, ref np, p, ref nm, m, IntPtr.Zero); if (e != 0) return "QueryDisplayConfig " + e;
@@ -47,7 +52,7 @@ public static class Win {
     }
 }
 '@
-[Win]::Sharp(); if ($Scale -ne 100) { "display: $([Win]::Scale($Scale))"; Start-Sleep 3 }
+[Win]::Sharp(); "screen $([Win]::Largest())"; Start-Sleep 1; "scale: $([Win]::Scale($Scale))"; Start-Sleep 3
 $script:shot = 0; $script:clicks = 0
 function Wait-Window([string]$title, [string]$kind = '') { for ($i = 0; $i -lt 120; $i++) { $w = [Win]::Find($title, $kind); if ($w -ne 0) { return $w }; Start-Sleep -Milliseconds 250 }; throw "no window: $title" }
 function Picture([IntPtr]$w, [string]$what) { $r = [Win]::Bounds($w); Start-Sleep -Milliseconds 400; $b = [Drawing.Bitmap]::new($r.R - $r.L, $r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.L, $r.T, 0, 0, $b.Size); $script:shot++; $b.Save("$Out\$Scale-$($script:shot)-$what.png"); $g.Dispose(); $b.Dispose(); "picture $($script:shot) $what, $($r.R - $r.L) x $($r.B - $r.T), $([Win]::GetDpiForWindow($w)) dpi"; [Win]::Words($w) | ForEach-Object { "    $($_ -replace '\s+', ' ')" } }
@@ -58,7 +63,7 @@ trap { "stopped: $_"; [Win]::Tops() | ForEach-Object { "    on the screen: $_" }
 
 foreach ($v in '2025', '2026') { New-Item -ItemType Directory -Force "$env:ProgramFiles\Image-Line\FL Studio $v\Plugins\Fruity\Generators" | Out-Null; Set-Content "$env:ProgramFiles\Image-Line\FL Studio $v\FL64.exe" 'stand-in' }
 $p = Start-Process $Setup -PassThru; $w = Wait-Window "$Name" 'TWizardForm'; Start-Sleep 1; Picture $w 'choices'
-Press $w 'Browse for another FL Studio...'; $script:clicks--; Start-Sleep 2; $d = Wait-Window 'Browse' ; Picture $d 'browse'; $null = [Win]::Press($d, 'Cancel'); Start-Sleep 1
+Press $w 'Browse for another FL Studio...'; $script:clicks--; Start-Sleep 2; $d = Wait-Window 'Choose the folder'; Picture $d 'browse'; $null = [Win]::Press($d, 'Cancel'); Start-Sleep 1
 Press $w 'Install'; Start-Sleep -Milliseconds 700; Picture $w 'installing'
 for ($i = 0; $i -lt 240 -and !([Win]::Words($w) -match 'Finish'); $i++) { Start-Sleep -Milliseconds 250 }; Start-Sleep 1; Picture $w 'finished'
 Press $w 'Finish'; $p.WaitForExit(); "exit code $($p.ExitCode), $($script:clicks) clicks from the first page to the end"; if ($p.ExitCode -ne 0 -or $script:clicks -gt 5) { exit 1 }

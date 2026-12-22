@@ -197,7 +197,7 @@ begin
   try
     repeat
       if R.Attributes and FILE_ATTRIBUTE_DIRECTORY = 0 then begin
-        if InUse(Dir + '\' + R.Name) then Found.Add(Dir + '\' + R.Name);
+        if (Pos('unins', R.Name) <> 1) and InUse(Dir + '\' + R.Name) then Found.Add(Dir + '\' + R.Name);  // the uninstaller itself is no hindrance
       end else if (R.Name <> '.') and (R.Name <> '..') then FindInUse(Dir + '\' + R.Name, Found);
     until not FindNext(R);
   finally

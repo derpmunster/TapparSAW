@@ -1,7 +1,9 @@
-// NiilBongo's window: sixteen sticker pads on the left, the selected pad's sound, its effects, or the master
-// section on the right. The look takes after supporter stickers on a lamp post: bold shapes, green, yellow, black
-// and white. All of it is drawn here as plain shapes and letters; no club's or group's mark is reproduced.
+// NiilBongo's window: sixteen sticker pads on a rink at the left; the selected pad's sound, its effects, the kit's touch
+// or the master section at the right. The look (1.0.13) is a sheet of supporter stickers from a print shop: one designed
+// sticker for each family of drum, in green, yellow, black and white, with a white die-cut edge. All of it is drawn here
+// as plain shapes and letters; no club's or group's mark is reproduced.
 #include "DrumPanel.h"
+#include <algorithm>
 #include <cwchar>
 #include <cwctype>
 #include <map>
@@ -13,6 +15,8 @@ namespace Gdiplus { using std::max; using std::min; }
 #else
 #include "../../ui/MacGdi.h" // the same drawing calls, on top of AppKit
 #endif
+#include "../../ui/Fonts.h"   // IBM Plex Sans Condensed, inside the plugin (shared with TapparSAW)
+#include "Wordmark.h"
 #include "../engine/Factory.h"
 #include "../engine/KitSwitch.h"
 #include "../engine/KitFile.h"
@@ -28,35 +32,61 @@ float DrumPanel::scale() { // follows the display until the user picks a size
 int DrumPanel::width() { return (int)std::lround(W * scale()); }
 int DrumPanel::height() { return (int)std::lround(H * scale()); }
 
-// ---- the three looks
-struct Sticker { Color fill, ink; };
+// ---- the three looks (1.0.13). Every colour is named by its job, as in TapparSAW's ui/Skins.h; a page mixes none of its own.
 struct Skin {
     const wchar_t* name;
-    Color top, bottom;        // the wall behind everything
-    Color head, headText;     // the band along the top
-    Color panel, line;        // the right-hand page and outlines
-    Color text, soft, accent, onAccent;
-    Color track, knob;        // the empty part of a knob, and its cap
-    Color rim;                // the die-cut edge around every sticker
-    int dim;                  // how much the stickers are darkened, 0..255
-    Color well;               // the square a sticker sits on
+    Color words, quiet, off;            // main words; labels and secondary words; what is unavailable now
+    Color accent, onAccent;             // two jobs only: a value you set (an arc, a bar) and what is chosen (filled, with these words on it)
+    Color ground, band, edge;           // the page; the header; the one line under the header
+    Color bandWords, bandQuiet, bandOff; // words and marks on the header: main, secondary, unavailable
+    Color board;                        // the scoreboard in the header
+    Color rule;                         // hairlines between groups
+    Color well;                         // displays: the pad's name and hit, the foot with the groove
+    Color control, controlHot;          // buttons, and the same under the mouse
+    Color track, disc, discHot, pointer; // knobs: the empty arc, the disc, its pointer
+    Color lamp, warn;                   // a signal (the level, the groove's step, a hit in another bank), and the output at its limit
+    Color rink;                         // the rink's markings under the pads, one quiet tone
+    Color cut, lift;                    // a sticker's die-cut edge; its hard offset where the ground is light (alpha 0: none)
 };
-static const Skin kSkins[] = {
-    {L"Classic", {255, 62, 66, 69}, {255, 38, 41, 43}, {255, 0, 104, 56}, {255, 255, 255, 255}, {255, 28, 31, 32}, {255, 84, 90, 92},
-     {255, 244, 246, 244}, {255, 168, 176, 172}, {255, 255, 208, 0}, {255, 16, 18, 17}, {255, 72, 78, 80}, {255, 46, 50, 52}, {255, 250, 250, 246}, 0, {104, 28, 31, 32}},
-    {L"Light", {255, 244, 243, 236}, {255, 226, 225, 215}, {255, 255, 255, 255}, {255, 0, 104, 56}, {255, 255, 255, 252}, {255, 196, 198, 188},
-     {255, 22, 28, 24}, {255, 96, 106, 100}, {255, 0, 122, 64}, {255, 255, 255, 255}, {255, 208, 210, 200}, {255, 248, 248, 244}, {255, 255, 255, 255}, 0, {120, 200, 203, 192}},
-    {L"Dark", {255, 18, 19, 20}, {255, 8, 9, 9}, {255, 24, 27, 26}, {255, 255, 208, 0}, {255, 24, 26, 26}, {255, 58, 64, 62},
-     {255, 230, 234, 230}, {255, 132, 142, 137}, {255, 255, 208, 0}, {255, 16, 18, 17}, {255, 54, 60, 58}, {255, 36, 40, 39}, {255, 214, 216, 210}, 46, {110, 24, 26, 26}},
+static const Skin kSkins[] = { // in the order of the menu's saved numbers: Classic 0, Light 1, Dark 2
+    {L"Classic", {255, 244, 246, 244}, {255, 170, 184, 177}, {255, 116, 130, 123}, {255, 255, 208, 0}, {255, 20, 22, 21},
+     {255, 28, 35, 32}, {255, 0, 104, 56}, {255, 250, 250, 246}, {255, 255, 255, 255}, {255, 196, 228, 210}, {255, 150, 200, 170}, {255, 13, 16, 15}, {255, 54, 65, 60}, {255, 13, 16, 15},
+     {255, 50, 60, 56}, {255, 66, 79, 73}, {255, 58, 69, 64}, {255, 0, 116, 62}, {255, 0, 138, 74}, {255, 255, 255, 255},
+     {255, 72, 220, 128}, {255, 255, 92, 84}, {255, 45, 56, 51}, {255, 250, 250, 246}, {0, 0, 0, 0}},
+    {L"Light", {255, 18, 26, 22}, {255, 72, 84, 78}, {255, 122, 131, 126}, {255, 0, 116, 62}, {255, 255, 255, 255},
+     {255, 234, 236, 229}, {255, 255, 255, 255}, {255, 0, 104, 56}, {255, 18, 26, 22}, {255, 72, 84, 78}, {255, 140, 148, 144}, {255, 226, 229, 220}, {255, 204, 209, 200}, {255, 255, 255, 255},
+     {255, 216, 220, 211}, {255, 200, 206, 195}, {255, 208, 212, 203}, {255, 0, 104, 56}, {255, 0, 126, 68}, {255, 255, 255, 255},
+     {255, 0, 128, 64}, {255, 200, 24, 32}, {255, 214, 219, 211}, {255, 255, 255, 255}, {255, 172, 178, 166}},
+    {L"Dark", {255, 232, 234, 230}, {255, 160, 166, 162}, {255, 112, 118, 114}, {255, 255, 208, 0}, {255, 20, 22, 21},
+     {255, 36, 38, 38}, {255, 26, 28, 28}, {255, 196, 200, 194}, {255, 232, 234, 230}, {255, 160, 166, 162}, {255, 106, 112, 109}, {255, 14, 15, 15}, {255, 58, 62, 60}, {255, 14, 15, 15},
+     {255, 54, 58, 56}, {255, 70, 75, 72}, {255, 62, 66, 64}, {255, 88, 95, 91}, {255, 106, 114, 110}, {255, 240, 242, 238},
+     {255, 72, 220, 128}, {255, 255, 92, 84}, {255, 52, 56, 54}, {255, 226, 228, 222}, {0, 0, 0, 0}},
 };
 static constexpr int kNumSkins = 3;
-static const Sticker kStickers[] = {
-    {{255, 0, 122, 64}, {255, 255, 255, 255}}, {{255, 255, 208, 0}, {255, 18, 20, 19}}, {{255, 250, 250, 246}, {255, 0, 104, 56}},
-    {{255, 18, 20, 19}, {255, 255, 208, 0}}, {{255, 0, 104, 56}, {255, 255, 208, 0}}, {{255, 255, 208, 0}, {255, 0, 96, 52}}, {{255, 250, 250, 246}, {255, 18, 20, 19}}};
 static int gSkin = -1; // shared by every open window
 static const Skin& skin() { if (gSkin < 0) gSkin = std::clamp(platform::setting("Skin", 0), 0, kNumSkins - 1); return kSkins[gSkin]; }
-static Color shade(Color c, int dim) { return Color(c.GetA(), c.GetR() * (255 - dim) / 255, c.GetG() * (255 - dim) / 255, c.GetB() * (255 - dim) / 255); }
 static Color fade(Color c, int alpha) { return Color(alpha, c.GetR(), c.GetG(), c.GetB()); }
+static Color mixColour(Color a, Color b, float t) { auto m = [t](int x, int y) { return (int)std::lround(x + (y - x) * t); }; return Color(255, m(a.GetR(), b.GetR()), m(a.GetG(), b.GetG()), m(a.GetB(), b.GetB())); }
+
+// Type: five sizes, the same as TapparSAW's. Small inside displays and under the pads, Body for every label, button and value,
+// Title for groups and longer pad names, Lead for the pad's and the kit's names and for the stickers, Figure for AGGRO's number.
+namespace type {
+static constexpr float Small = 11, Body = 13, Title = 15, Lead = 18, Figure = 22;
+// How wide a line comes out, so a page can fit it before drawing: the Medium weight's own letter widths, in thousandths of the size (SemiBold is 1 % wider).
+static const uint16_t kWide[95] = {212, 272, 411, 605, 537, 857, 637, 230, 303, 303, 475, 540, 263, 360, 264, 380, 540, 540, 540, 540, 540, 540, 540, 540, 540, 540, 278, 278, 540, 540, 540, 440, 808, 596, 595, 573, 617, 536, 515, 635, 644, 377, 481, 598, 465, 735, 645, 640, 568, 640, 592, 538, 521, 619, 570, 840, 578, 553, 534, 293, 380, 293, 540, 505, 540, 497, 535, 460, 535, 501, 314, 486, 525, 244, 245, 497, 260, 796, 525, 506, 535, 535, 347, 446, 328, 525, 464, 723, 477, 470, 440, 322, 323, 322, 540};
+inline float width(const std::wstring& s, float size, bool bold = false) { int n = 0; for (wchar_t c : s) n += c >= 32 && c < 127 ? kWide[c - 32] : c == 0xB7 ? 308 : c == 0x2026 ? 766 : c == 0x2039 || c == 0x203A ? 300 : 600; return n * size / 1000 * (bold ? 1.01f : 1.f); }
+}
+static std::wstring fit(const std::wstring& s, float size, float w, bool bold = false) { // cuts what cannot fit, with an ellipsis. 4 % to spare: hinting can widen small letters
+    w /= 1.04f; if (type::width(s, size, bold) <= w) return s; std::wstring t = s; while (!t.empty() && type::width(t, size, bold) + size * .77f > w) t.pop_back(); while (!t.empty() && t.back() == L' ') t.pop_back(); return t + L"\x2026"; }
+
+// The stickers (1.0.13): one designed set. Each family of drum has its own die-cut shape and its own two inks, so a player finds the
+// snare by its shape before reading it. Nine toms are one design. A sound of the user's own that names no drum is a plain label.
+enum Family { FKick, FSnare, FHat, FTom, FCymbal, FPerc, FEffect, FOwn, kFamilies };
+struct Inks { Color fill, letters; };
+static const Color kGreen(255, 0, 116, 62), kYellow(255, 255, 208, 0), kBlack(255, 22, 24, 23), kWhite(255, 250, 250, 246);
+static Inks inksOf(int f) {
+    switch (f) { case FKick: return {kBlack, kYellow}; case FSnare: return {kWhite, kBlack}; case FHat: return {kYellow, kBlack}; case FTom: return {kGreen, kWhite};
+                 case FCymbal: return {kYellow, kGreen}; case FPerc: return {kGreen, kYellow}; case FEffect: return {kBlack, kWhite}; default: return {kWhite, kGreen}; } }
 
 static std::wstring toWide(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
     std::wstring r; const auto* p = (const unsigned char*)s;
@@ -77,15 +107,6 @@ static std::string utf8(const std::wstring& s) { // UTF-16 on Windows, UTF-32 on
         else { r += (char)(0xF0 | c >> 18); r += (char)(0x80 | (c >> 12 & 63)); r += (char)(0x80 | (c >> 6 & 63)); r += (char)(0x80 | (c & 63)); }
     }
     return r;
-}
-static uint32_t hashOf(const char* s) { uint32_t h = 2166136261u; for (; *s; ++s) h = (h ^ (uint8_t)*s) * 16777619u; return h; }
-
-// How wide a line of capitals comes out, in ems of the bold face. The drawing calls shared with the Mac cannot
-// measure text; a table is enough to keep a name inside its sticker.
-static float capsWidth(const std::wstring& s) {
-    static const float k[26] = {.72f, .72f, .72f, .75f, .67f, .61f, .78f, .76f, .33f, .56f, .72f, .61f, .95f, .78f, .79f, .67f, .79f, .72f, .67f, .62f, .73f, .69f, .99f, .69f, .67f, .62f};
-    float w = 0; for (wchar_t c : s) w += c >= L'A' && c <= L'Z' ? k[c - L'A'] : c == L' ' ? .28f : c >= L'0' && c <= L'9' ? .6f : .72f;
-    return w;
 }
 
 // What each control does, for the line at the bottom left
@@ -143,7 +164,7 @@ public:
 #ifdef _WIN32
         fonts.clear(); for (auto& f : formats) f.reset();
 #endif
-        family.reset(); win.reset(); delete this;
+        face.reset(); win.reset(); delete this;
     }
     int bankShown() const override { return bank; }
     void moveBank(int by) override { press(BBank + ((bank + by) % kBanks + kBanks) % kBanks); }
@@ -162,7 +183,8 @@ public:
         // 1.0.3: a knob the host moves (automation, a controller, another window) follows on the screen
         if (seenValue.size() != ctls.size()) seenValue.assign(ctls.size(), 0.f);
         for (size_t c = 0; c < ctls.size(); ++c) { const float v = *value((int)c); if (v != seenValue[c]) { seenValue[c] = v; if ((int)c != grab) { hurt(ctls[c].cell); if (ctls[c].of != OfAggro && ctls[c].of != OfMaster) waveDirty = true; } } }
-        if (const int f = d.kit.fxIndex(); f != seenFx) { seenFx = f; for (int i = 0; i < kFxStates; ++i) hurt(btn[BFx + i]); hurt({kPageX + 360, kPageY + 398, kPageW - 374, 82}); } /* 1.0.8: automation picks another state */
+        if (const int f = d.kit.fxIndex(); f != seenFx) { seenFx = f; for (int i = 0; i < kFxStates; ++i) hurt(btn[BFx + i]); hurt(fxSay()); } /* 1.0.8: automation picks another state */
+        if (const int t = (int)std::lround(d.tempo()); t != seenTempo) { seenTempo = t; hurt(btn[BKit]); } // 1.0.13: the scoreboard shows the tempo
         { const float at = d.grooveAt.load(); const int step = at < 0 ? -1 : (int)(at * 2); if (step != seenStep) { if ((step < 0) != (seenStep < 0)) hurt(btn[BGPlay]); seenStep = step; hurt(grooveBox); } }
         show();
     }
@@ -229,53 +251,62 @@ public:
     Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
 
 private:
-    // ---------- layout ----------
-    static constexpr float kPadX = 20, kPadY = 76, kPadSize = 108, kPadGap = 8, kPageX = 492, kPageY = 76, kPageW = 528, kPageH = 496;
-    static constexpr float kGrooveY = 584; // the groove strip, between the pads and the foot
-    static constexpr float kMasterY = kPageY + 64, kMasterPitch = 150; // the master page has a caption above each of its three rows
+    // ---------- layout (1.0.13) ----------
+    // A 4 px step and 16 px margins. The header (0-64) and its edge on top; the pads on the rink at the left; at the right the
+    // selected pad's display hangs from the edge (66-148) and the page's controls stand on the ground below it; the foot (592-708)
+    // carries the groove and the hint under every page.
+    static constexpr float kHead = 64, kPadX = 16, kPadY = 80, kPadSize = 108, kPadGap = 8, kBankY = 552;
+    static constexpr float kPageX = 492, kPageW = 532, kPageY = 160, kRow = 120, kCol = 76; // seven columns of knobs, a row every 120 px
+    static constexpr float kFootY = 592, kGrooveY = 604;
+    static constexpr Box kBand{484, 66, 556, 82}, kPage{484, 152, 556, 436}, kTabs{488, 12, 380, 40};
     Box padBox(int i) const { return {kPadX + (i % 4) * (kPadSize + kPadGap), kPadY + (3 - i / 4) * (kPadSize + kPadGap), kPadSize, kPadSize}; } // pad 1 bottom left, like a drum machine
+    Box fxSay() const { return {kPageX, kPageY + 2 * kRow + 104, 280, 40}; } // what the chosen FX state does, under its buttons
     void layout() {
         ctls.clear();
-        btn[BKit] = {352, 14, 300, 34}; btn[BPrev] = {316, 14, 32, 34}; btn[BNext] = {656, 14, 32, 34}; btn[BMenu] = {W - 62.f, 14, 42, 34};
-        for (int b = 0; b < kBanks; ++b) btn[BBank + b] = {kPadX + b * 46, 540, 40, 32};
-        btn[BSendAll] = {kPadX + 4 * 46 + 8, 540, 456 - 4 * 46 - 8, 32};
-        { const int order[6] = {BQuick, BSound, BPadTab, BMaster, BTouchTab, BFlairTab}; for (int i = 0; i < 6; ++i) btn[order[i]] = {kPageX + i * 64.f, kPageY, 62, 30}; } /* 1.0.11: Touch joined the tabs */
-        btn[BName] = {kPageX + 384, kPageY, kPageW - 384, 30};
-        btn[BFlairOn] = {kPageX + 12, kPageY + 46, 96, 30}; btn[BFlairRoll] = {kPageX + 114, kPageY + 46, 104, 30};
-        for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) btn[BFlairCell + r * 4 + c] = {kPageX + 108 + c * 104.f, kPageY + 128 + r * 54.f, 98, 38};
-        for (int i = 0; i < kFxStates; ++i) btn[BFx + i] = {kPageX + 12 + (i % 2) * 74.f, kPageY + 398 + (i / 2) * 44.f, 68, 38}; /* 1.0.8: the FX states, left of AGGRO */
-        for (int l = 0; l < kLayers; ++l) btn[BLayer + l] = {kPageX + 12 + l * 44, kPageY + 42, 40, 28};
-        btn[BLayerOn] = {kPageX + 12 + 4 * 44 + 6, kPageY + 42, 70, 28};
-        btn[BMute] = {kPageX + 12, kPageY + 42, 70, 28}; btn[BSolo] = {kPageX + 88, kPageY + 42, 70, 28};
-        btn[BUndo] = {W - 62.f - 76, 14, 34, 34}; btn[BRedo] = {W - 62.f - 38, 14, 34, 34}; meterBox = {700, 14, W - 62.f - 712 - 80, 34}; /* 1.0.3: Undo and Redo beside the menu */ hintBox = {kPadX, 636, 456, 56}; waveBox = {kPageX, 636, kPageW, 56};
-        btn[BGPlay] = {kPadX, kGrooveY, 44, 36}; btn[BGPrev] = {kPadX + 50, kGrooveY, 28, 36}; btn[BGroove] = {kPadX + 82, kGrooveY, 246, 36}; btn[BGNext] = {kPadX + 332, kGrooveY, 28, 36}; btn[BGSong] = {kPadX + 366, kGrooveY, 90, 36};
-        grooveBox = {kPageX, kGrooveY, host.insideFL() ? kPageW - 120 : kPageW, 36}; btn[BGRoll] = {kPageX + kPageW - 114, kGrooveY, 114, 36}; // FL: the groove straight into the piano roll
-        auto grid = [&](Target of, float y0, float pitch, std::initializer_list<std::pair<int, const wchar_t*>> items) { // seven to a row; -1 leaves a gap
+        btn[BPrev] = {200, 10, 24, 44}; btn[BKit] = {224, 10, 224, 44}; btn[BNext] = {448, 10, 24, 44}; meterBox = {btn[BKit].x + 72, 41, btn[BKit].w - 72 - 44, 5}; // the scoreboard
+        { const int order[6] = {BQuick, BSound, BPadTab, BMaster, BTouchTab, BFlairTab}; for (int i = 0; i < 6; ++i) btn[order[i]] = {kPageX + i * 62.f, 18, 58, 28}; } /* 1.0.11: Touch joined the tabs */
+        btn[BUndo] = {912, 16, 32, 32}; btn[BRedo] = {948, 16, 32, 32}; btn[BMenu] = {988, 16, 36, 32}; /* 1.0.3: Undo and Redo beside the menu */
+        for (int b = 0; b < kBanks; ++b) btn[BBank + b] = {kPadX + b * 44, kBankY, 40, 28};
+        btn[BSendAll] = {kPadX + 4 * 44 + 4, kBankY, 456 - 4 * 44 - 4, 28};
+        // the band: the selected pad's name, its switches for this page, and its hit
+        btn[BName] = {kPageX, 72, 268, 28}; waveBox = {kPageX, 104, kPageW, 40};
+        btn[BMute] = {kPageX + kPageW - 124, 72, 60, 28}; btn[BSolo] = {kPageX + kPageW - 60, 72, 60, 28};
+        for (int l = 0; l < kLayers; ++l) btn[BLayer + l] = {kPageX + kPageW - 236 + l * 36.f, 72, 32, 28};
+        btn[BLayerOn] = {kPageX + kPageW - 88, 72, 88, 28};
+        // the page
+        for (int i = 0; i < kFxStates; ++i) btn[BFx + i] = {kPageX + (i % 2) * 80.f, kPageY + 2 * kRow + 24 + (i / 2) * 36.f, 76, 32}; /* 1.0.8: the FX states, left of AGGRO */
+        btn[BFlairOn] = {kPageX, kPageY, 96, 28}; btn[BFlairRoll] = {kPageX + 104, kPageY, 104, 28};
+        for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) btn[BFlairCell + r * 4 + c] = {kPageX + 112 + c * 106.f, kPageY + 72 + r * 44.f, 102, 36};
+        // the foot
+        btn[BGPlay] = {kPadX, kGrooveY, 40, 32}; btn[BGPrev] = {kPadX + 44, kGrooveY, 24, 32}; btn[BGroove] = {kPadX + 72, kGrooveY, 276, 32}; btn[BGNext] = {kPadX + 352, kGrooveY, 24, 32}; btn[BGSong] = {kPadX + 380, kGrooveY, 76, 32};
+        grooveBox = {kPageX, kGrooveY, host.insideFL() ? kPageW - 120 : kPageW, 32}; btn[BGRoll] = {kPageX + kPageW - 112, kGrooveY, 112, 32}; // FL: the groove straight into the piano roll
+        hintBox = {kPadX, 648, 1008, 48};
+        auto grid = [&](Target of, std::initializer_list<std::pair<int, const wchar_t*>> items) { // seven to a row; -1 leaves a gap
             int i = 0;
             for (auto& it : items) {
-                if (it.first >= 0) { Ctl c{of, it.first, {kPageX + 3 + (i % 7) * 75.f, y0 + (i / 7) * pitch, 72, 128}, it.second}; c.cell = c.b; ctls.push_back(c); if (field((int)ctls.size() - 1).steps == 1) ctls.back().kind = Switch; }
+                if (it.first >= 0) { Ctl c{of, it.first, {kPageX + (i % 7) * kCol, kPageY + 24 + (i / 7) * kRow, kCol, 88}, it.second}; c.cell = c.b; ctls.push_back(c); if (field((int)ctls.size() - 1).steps == 1) ctls.back().kind = Switch; }
                 ++i;
             }
         };
         if (tab == TabQuick) { // 1.0.1 (Eetu: simpler, each sound easy to tweak with knobs that say what they do): the pad's character on a few knobs
-            grid(OfPad, kPageY + 82, 136, {{2, L"Pitch"}, {3, L"Length"}, {9, L"Punch"}, {10, L"Tail"}, {15, L"Room"}, {16, L"Echo"}, {0, L"Volume"}});
-            Ctl ag{OfAggro, 0, {kPageX + kPageW / 2 - 80, kPageY + 352, 160, 140}, L"AGGRO"}; ag.cell = ag.b; ctls.push_back(ag); // the whole kit, from mellow to max
-            grid(OfEvery, kPageY + 218, 136, {{5, L"Body"}, {3, L"Bright"}, {4, L"Snap"}, {6, L"Rattle"}, {7, L"Dirt"}, {15, L"Swell"}, {18, L"Vary"}});
+            grid(OfPad, {{2, L"Pitch"}, {3, L"Length"}, {9, L"Punch"}, {10, L"Tail"}, {15, L"Room"}, {16, L"Echo"}, {0, L"Volume"}});
+            Ctl ag{OfAggro, 0, {kPageX + kPageW - 224, kPageY + 2 * kRow - 4, 224, 184}, L"AGGRO"}; ag.cell = ag.b; ctls.push_back(ag); // the whole kit, from mellow to max
+            grid(OfEvery, {{-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {5, L"Body"}, {3, L"Bright"}, {4, L"Snap"}, {6, L"Rattle"}, {7, L"Dirt"}, {15, L"Swell"}, {18, L"Vary"}}); // the second row
         }
-        else if (tab == TabSound) grid(OfSound, kPageY + 82, 136, {{0, L"Model"}, {1, L"Tune"}, {8, L"Pitch"}, {9, L"Pitch time"}, {2, L"Decay"}, {10, nullptr}, {11, nullptr},
+        else if (tab == TabSound) grid(OfSound, {{0, L"Model"}, {1, L"Tune"}, {8, L"Pitch"}, {9, L"Pitch time"}, {2, L"Decay"}, {10, nullptr}, {11, nullptr},
                                             {5, L"Body"}, {4, L"Snap"}, {3, L"Tone"}, {7, L"Drive"}, {15, L"Attack"}, {19, L"Level"}, {18, L"Vary"},
                                             {6, L"Noise"}, {12, L"Noise decay"}, {13, L"Noise type"}, {14, L"Noise reso"}, {16, L"Vel level"}, {17, L"Vel tone"}, {20, L"Vel range"}});
-        else if (tab == TabPad) grid(OfPad, kPageY + 82, 136, {{0, L"Level"}, {1, L"Pan"}, {2, L"Tune"}, {3, L"Decay"}, {15, L"Reverb"}, {16, L"Delay"}, {17, L"Output"},
+        else if (tab == TabPad) grid(OfPad, {{0, L"Level"}, {1, L"Pan"}, {2, L"Tune"}, {3, L"Decay"}, {15, L"Reverb"}, {16, L"Delay"}, {17, L"Output"},
                                              {4, L"Filter"}, {5, L"Cutoff"}, {6, L"Reso"}, {7, L"Grit"}, {8, L"Amount"}, {9, L"Punch"}, {10, L"Sustain"},
                                              {11, L"Low"}, {12, L"Mid"}, {13, L"Mid freq"}, {14, L"High"}, {18, L"Choke"}, {19, L"Note"}, {kGroupField, L"Tuning"}});
-        else if (tab == TabTouch) grid(OfTouch, kMasterY, kMasterPitch, {{TPressure, L"Pressure"}, {TSweep, L"Sweep speed"}, {TGlide, L"Tom glide"}, {TShell, L"Tom shell"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
+        else if (tab == TabTouch) grid(OfTouch, {{TPressure, L"Pressure"}, {TSweep, L"Sweep speed"}, {TGlide, L"Tom glide"}, {TShell, L"Tom shell"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
                                                    {THumanize, L"Humanize"}, {TGhosts, L"Ghost notes"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, // 1.0.11 (Eetu's brief): how the kit is played
                                                    {kTouch + TuneKick, L"Kick"}, {kTouch + TuneSnare, L"Snare"}, {kTouch + TuneHats, L"Hats"}, {kTouch + TuneToms, L"Toms"}, {kTouch + TunePerc, L"Perc"}}); // 1.0.13: and its tuning
-        else if (tab == TabMaster) grid(OfMaster, kMasterY, kMasterPitch, {{MRevSize, L"Size"}, {MRevDecay, L"Decay"}, {MRevTone, L"Tone"}, {MRevLevel, L"Level"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
+        else if (tab == TabMaster) grid(OfMaster, {{MRevSize, L"Size"}, {MRevDecay, L"Decay"}, {MRevTone, L"Tone"}, {MRevLevel, L"Level"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
                                                      {MDlyTime, L"Time"}, {MDlyFeed, L"Feedback"}, {MDlyTone, L"Tone"}, {MDlyLevel, L"Level"}, {MDlyPing, L"Ping-pong"}, {-1, nullptr}, {-1, nullptr},
                                                      {MComp, L"Compressor"}, {MCompPunch, L"Punch"}, {MGlue, L"Glue"}, {MTape, L"Tape"}, {MLimit, L"Limiter"}, {MVelocity, L"Velocity"}, {MVolume, L"Volume"}});
         // Vel range is two numbers sharing a cell: where the layer's velocity range starts and ends
-        for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].of == OfSound && ctls[i].field == 20) { Ctl& lo = ctls[i]; lo.kind = Number; lo.b = {lo.cell.x + 4, lo.cell.y + 34, 64, 26}; Ctl hi = lo; hi.field = 21; hi.label = nullptr; hi.b.y += 32; ctls.push_back(hi); break; }
+        for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].of == OfSound && ctls[i].field == 20) { Ctl& lo = ctls[i]; lo.kind = Number; lo.b = {lo.cell.x + 6, lo.cell.y + 2, kCol - 12, 22}; Ctl hi = lo; hi.field = 21; hi.label = nullptr; hi.b.y += 26; ctls.push_back(hi); break; }
     }
     bool shown(int b) const { if (b >= BFlairOn && b <= BFlairLast) return tab == TabFlair; if (b >= BFx && b <= BFxLast) return tab == TabQuick; if (b >= BLayer && b <= BLayerOn) return tab == TabSound; if (b == BMute || b == BSolo) return tab == TabPad || tab == TabQuick; if (b == BGSong) return !host.standalone(); if (b == BGRoll) return host.insideFL(); return true; } // the app has no song to follow
     int ctlAt(float x, float y) const { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].b.has(x, y)) return (int)i; return -1; }
@@ -303,7 +334,7 @@ private:
             host.stateChanged();
         }
         else if (const int p = param(c); p >= 0) host.edit(p, toNorm(f, real)); else { *value(c) = real; host.stateChanged(); }
-        if (ctls[c].of == OfSound && ctls[c].field == 0) hurt({kPageX, kPageY + 76, kPageW, 140}); // another model: Char and Spread change their names
+        if (ctls[c].of == OfSound && ctls[c].field == 0) hurt({kPageX, kPageY, kPageW, kRow}); // another model: Char and Spread change their names
         waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();
     }
     std::wstring noteName(int n) const { static const wchar_t* k[] = {L"C", L"C#", L"D", L"D#", L"E", L"F", L"F#", L"G", L"G#", L"A", L"A#", L"B"}; return std::wstring(k[n % 12]) + std::to_wstring(n / 12 - (host.insideFL() ? 0 : 2)); }
@@ -323,16 +354,16 @@ private:
 
     // ---------- actions ----------
     void select(int index) {
-        if (index == sel) return; hurt(padBox(sel % kPadsPerBank)); sel = index; layer = 0; hurt(padBox(sel % kPadsPerBank)); hurt({kPageX, kPageY, kPageW, kPageH}); hurt(waveBox); waveDirty = true; waveAt = 0; show();
+        if (index == sel) return; hurt(padBox(sel % kPadsPerBank)); sel = index; layer = 0; hurt(padBox(sel % kPadsPerBank)); hurt(kPage); hurt(kBand); waveDirty = true; waveAt = 0; show();
     }
     void press(int b) {
         if (b >= BBank && b < BBank + kBanks) { bank = b - BBank; sel = bank * kPadsPerBank + sel % kPadsPerBank; layer = 0; waveDirty = true; waveAt = 0; dirty(); }
-        else if (b == BFlairTab || b == BTouchTab) { tab = b == BFlairTab ? TabFlair : TabTouch; layout(); hurt({kPageX, kPageY, kPageW, kPageH}); hurt(hintBox); show(); }
+        else if (b == BFlairTab || b == BTouchTab) { tab = b == BFlairTab ? TabFlair : TabTouch; layout(); hurt(kPage); hurt(kTabs); hurt(kBand); hurt(hintBox); show(); }
         else if (b == BFlairOn) flairEdit([](Flair& f) { f.on = !f.on; });
         else if (b == BFlairRoll) flairEdit([](Flair& f) { f.seed = f.seed * 1664525u + 1013904223u; f.on = 1; });
         else if (b >= BFlairCell && b <= BFlairLast) flairStep(b - BFlairCell, 1);
         else if (b >= BFx && b <= BFxLast) { const int i = b - BFx; if (i != d.kit.fxIndex()) { host.beginEdit(kFxParam); host.edit(kFxParam, toNorm(kFxField, (float)i)); host.endEdit(kFxParam); host.stateChanged(); } dirty(); } /* 1.0.8: the master's and pads' knobs move with it */
-        else if (b == BSound || b == BPadTab || b == BMaster || b == BQuick) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : b == BMaster ? TabMaster : TabQuick; layout(); hurt({kPageX, kPageY, kPageW, kPageH}); hurt(hintBox); show(); } /* 1.0.6: a tab only redraws its page */
+        else if (b == BSound || b == BPadTab || b == BMaster || b == BQuick) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : b == BMaster ? TabMaster : TabQuick; layout(); hurt(kPage); hurt(kTabs); hurt(kBand); hurt(hintBox); show(); } /* 1.0.6: a tab only redraws its page */
         else if (b >= BLayer && b < BLayer + kLayers) { layer = b - BLayer; dirty(); }
         else if (b == BLayerOn) { Sound& s = sound(); const bool on = s.on < .5f; if (on && pad().empty()) { s = Sound(); std::snprintf(pad().name, sizeof pad().name, "Pad %d", sel % kPadsPerBank + 1); } s.on = on ? 1.f : 0.f; changed(); }
         else if (b == BMute) { pad().fx.mute = pad().fx.mute > .5f ? 0.f : 1.f; changed(); }
@@ -387,7 +418,7 @@ private:
     template <class F> void flairEdit(F change) { // a groove is needed to hear it: the kit's first one if none is chosen
         if (!d.groove.count) useGroove(ownGroove());
         { std::lock_guard<std::mutex> g(d.edit); change(d.flair); d.setGroove(d.groove.number); }
-        host.stateChanged(); hurt({kPageX, kPageY, kPageW, kPageH}); hurt(btn[BGroove]); hurt(grooveBox); show(); }
+        host.stateChanged(); hurt(kPage); hurt(btn[BFlairTab]); hurt(btn[BGroove]); hurt(grooveBox); show(); }
     void flairStep(int cell, int dir) { const int part = cell / 4, what = cell % 4; // a click takes the next choice, a right-click the one before
         flairEdit([&](Flair& f) { FlairPart& q = f.part[part]; auto next = [&](std::initializer_list<int> l, int now) { const int n = (int)l.size(); int at = 0; for (int i = 0; i < n; ++i) if (l.begin()[i] == now) at = i; return l.begin()[(at + dir + n) % n]; };
             if (what == 0) q.every = next({0, 1, 2, 4, 8}, q.every); else if (what == 1) q.len = next({2, 4, 8, 16}, q.len); else if (what == 2) q.pos = next({0, 1, 2}, q.pos); else q.amount = next({25, 50, 75, 100}, (int)std::lround(q.amount * 100)) / 100.f;
@@ -542,7 +573,7 @@ private:
 
     // ---------- typing ----------
     void startTyping(Typing what, const std::wstring& text, const Box& b) { typing = what; win->typeStart(text, (int)((b.x + 4) * scale()), (int)((b.y + 4) * scale()), (int)((b.w - 8) * scale()), (int)((b.h - 8) * scale())); }
-    void typeValue(int c) { if (ctls[c].kind == Switch || field(c).steps > 0) return; typeCtl = c; std::wstring t = valueText(c); Box b = ctls[c].b; if (ctls[c].kind != Number) { b.y += 90; b.h = 30; b.x -= 10; b.w += 20; } startTyping(Value, t, b); }
+    void typeValue(int c) { if (ctls[c].kind == Switch || field(c).steps > 0) return; typeCtl = c; std::wstring t = valueText(c); Box b = ctls[c].b; if (ctls[c].kind != Number) b = {b.x - 4, b.y + 60, b.w + 8, 30}; else { b.x -= 4; b.w += 8; b.y -= 4; b.h += 8; } startTyping(Value, t, b); }
     void endTyping(bool accepted) {
         if (typing == NoTyping) return; const Typing what = typing; typing = NoTyping; const std::wstring w = win->typeEnd(); if (!accepted) { dirty(); return; }
         std::string t = utf8(w); while (!t.empty() && t.back() == ' ') t.pop_back();
@@ -567,132 +598,367 @@ private:
     Area device(const Box& b) const { const int x = std::max(0, (int)std::floor(b.x * scale())), y = std::max(0, (int)std::floor(b.y * scale())); return {x, y, std::min(width(), (int)std::ceil((b.x + b.w) * scale())) - x, std::min(height(), (int)std::ceil((b.y + b.h) * scale())) - y}; }
     void show() { if (!win || all) return; for (const Box& k : damage) win->redrawArea(device(k)); }
 
-    // ---------- drawing ----------
-    void pickFont() {
-        for (int i = 0; platform::kFonts[i]; ++i) { family.reset(new FontFamily(platform::kFonts[i])); if (family->IsAvailable()) return; }
-        family.reset(FontFamily::GenericSansSerif()->Clone());
-    }
+    // ---------- drawing (1.0.13, the design pass) ----------
+    // One system for every page: colours by job (Skin), five type sizes (type), a 4 px step, and the pieces below that every page
+    // draws with. Flat everywhere: no gradients, glows or soft shadows. A sticker's white die-cut edge does the work of a shadow.
     void text(Graphics& g, const std::wstring& s, const Box& b, float size, Color c, StringAlignment al = StringAlignmentCenter, int style = FontStyleRegular) {
 #ifdef _WIN32 // making a GDI+ font costs more than drawing with it: the window keeps the few sizes it uses
-        const int key = (int)std::lround(size * 8) * 8 + style; auto& slot = fonts[key]; if (!slot) slot.reset(new Font(family.get(), size, family->IsStyleAvailable(style) ? style : FontStyleRegular, UnitPixel)); const Font& f = *slot;
+        const bool title = style & FontStyleBold; const int key = (int)std::lround(size * 8) * 8 + title; auto& slot = fonts[key]; if (!slot) slot.reset(new Font(face.family(title), size, face.style(title), UnitPixel)); const Font& f = *slot;
         auto& sf = formats[al]; if (!sf) { sf.reset(new StringFormat(StringFormat::GenericTypographic())); sf->SetAlignment(al); sf->SetLineAlignment(StringAlignmentCenter); sf->SetFormatFlags(StringFormatFlagsNoWrap); } SolidBrush br(c);
         g.DrawString(s.c_str(), -1, &f, RectF(b.x, b.y, b.w, b.h), sf.get(), &br);
 #else
-        Font f(family.get(), size, family->IsStyleAvailable(style) ? style : FontStyleRegular, UnitPixel); SolidBrush br(c);
+        const bool title = style & FontStyleBold; Font f(face.family(title), size, face.style(title), UnitPixel); SolidBrush br(c);
         StringFormat sf(StringFormat::GenericTypographic()); sf.SetAlignment(al); sf.SetLineAlignment(StringAlignmentCenter); sf.SetFormatFlags(StringFormatFlagsNoWrap);
         g.DrawString(s.c_str(), -1, &f, RectF(b.x, b.y, b.w, b.h), &sf, &br);
 #endif
     }
+    void left(Graphics& g, const std::wstring& s, const Box& b, Color c, float size = type::Body, int style = FontStyleRegular) { text(g, fit(s, size, b.w, style != FontStyleRegular), b, size, c, StringAlignmentNear, style); }
+    void fill(Graphics& g, const Box& b, Color c) { SolidBrush f(c); g.FillRectangle(&f, b.x, b.y, b.w, b.h); }
+    void frame(Graphics& g, const Box& b, Color c, float w = 1) { Pen o(c, w); g.DrawRectangle(&o, b.x + w / 2, b.y + w / 2, b.w - w, b.h - w); } // inside its box
+    void chevron(Graphics& g, float cx, float cy, Color c) { SolidBrush f(c); PointF v[3] = {PointF(cx - 4, cy - 2), PointF(cx + 4, cy - 2), PointF(cx, cy + 3)}; g.FillPolygon(&f, v, 3); } // opens a menu
     static void rounded(GraphicsPath& p, const Box& b, float r) {
         const float k = r * .448f, x0 = b.x, y0 = b.y, x1 = b.x + b.w, y1 = b.y + b.h;
         p.AddLine(x0 + r, y0, x1 - r, y0); p.AddBezier(x1 - r, y0, x1 - k, y0, x1, y0 + k, x1, y0 + r); p.AddLine(x1, y0 + r, x1, y1 - r); p.AddBezier(x1, y1 - r, x1, y1 - k, x1 - k, y1, x1 - r, y1);
         p.AddLine(x1 - r, y1, x0 + r, y1); p.AddBezier(x0 + r, y1, x0 + k, y1, x0, y1 - k, x0, y1 - r); p.AddLine(x0, y1 - r, x0, y0 + r); p.AddBezier(x0, y0 + r, x0, y0 + k, x0 + k, y0, x0 + r, y0); p.CloseFigure();
     }
-    // 1.0.3 (Eetu: more hockey): the pads lie on a sheet of ice seen from above: skate marks, the red centre line through
-    // its circle, a blue line either side with the face-off dots. Plain rink markings, nobody's logo. Drawn under everything.
-    void rink(Graphics& g) {
-        const bool light = gSkin == 1; const int a = light ? 150 : 96; const Color red(a, 214, 44, 48), blue(a, 46, 118, 214), ice(light ? 110 : 16, 255, 255, 255);
-        const float x0 = kPadX - 7, x1 = kPadX + 4 * (kPadSize + kPadGap) - 1, y0 = kPadY - 6, y1 = kPadY + 4 * (kPadSize + kPadGap) - 2, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-        if (!inDamage({x0, y0, x1 - x0, y1 - y0})) return;
-        { GraphicsPath sheet; rounded(sheet, {x0, y0, x1 - x0, y1 - y0}, 30); SolidBrush water(gSkin == 1 ? Color(255, 238, 246, 250) : Color(gSkin == 2 ? 30 : 44, 190, 220, 240)); g.FillPath(&water, &sheet); Pen boards(Color(gSkin == 1 ? 255 : 120, 250, 250, 246), 2.5f); g.DrawPath(&boards, &sheet); } // the sheet of ice inside its boards
-        { Pen cut(ice, 1); uint32_t r = 0x1F2E3D4Cu; auto rnd = [&] { r = r * 1664525u + 1013904223u; return (r >> 8 & 0xFFFF) / 65535.f; }; // skate marks: long shallow curves, the same every time
-          for (int i = 0; i < 16; ++i) { const float ax = x0 + rnd() * (x1 - x0), ay = y0 + rnd() * (y1 - y0), len = 90 + rnd() * 190, dir = rnd() * kTau, bend = (rnd() - .5f) * 70;
-              const float bx = std::clamp(ax + std::cos(dir) * len, x0, x1), by = std::clamp(ay + std::sin(dir) * len, y0, y1), mx = (ax + bx) / 2 - std::sin(dir) * bend, my = (ay + by) / 2 + std::cos(dir) * bend;
-              g.DrawBezier(&cut, PointF(ax, ay), PointF(mx, my), PointF(mx, my), PointF(bx, by)); } }
-        Pen centre(red, 5), line(blue, 5), ring(blue, 2.5f), spot(red, 2); SolidBrush dot(red), mid(blue);
-        g.DrawLine(&centre, cx, y0, cx, y1); g.DrawArc(&ring, cx - 54, cy - 54, 108.f, 108.f, 0.f, 360.f); g.FillEllipse(&mid, cx - 5, cy - 5, 10.f, 10.f);
-        for (int side = -1; side <= 1; side += 2) { const float bx = cx + side * (kPadSize + kPadGap); g.DrawLine(&line, bx, y0, bx, y1);
-            for (int v = -1; v <= 1; v += 2) { const float fx = cx + side * 1.5f * (kPadSize + kPadGap), fy = cy + v * (kPadSize + kPadGap); g.DrawArc(&spot, fx - 30, fy - 30, 60.f, 60.f, 0.f, 360.f); g.FillEllipse(&dot, fx - 5, fy - 5, 10.f, 10.f); } }
+    // A group: its name, and a hairline to the end of the page. `note` says in quiet words what the group is for.
+    void title(Graphics& g, const std::wstring& t, float x, float y, float w, const std::wstring& note = L"", bool loud = false) { // loud: the note is news, in the words' colour
+        const Box b{x, y, w, 20}; if (!inDamage(b)) return; const Skin& s = skin(); const float tw = type::width(t, type::Title, true) + 10;
+        text(g, t, {x, y, tw + 4, 20}, type::Title, s.words, StringAlignmentNear, FontStyleBold);
+        const float nw = note.empty() ? 0 : std::min(w - tw - 24, type::width(note, type::Body) * 1.04f + 4); if (nw > 0) text(g, fit(note, type::Body, nw), {x + w - nw, y, nw, 20}, type::Body, loud ? s.words : s.quiet, StringAlignmentFar);
+        fill(g, {x + tw, y + 11, w - tw - (nw > 0 ? nw + 12 : 0), 1}, s.rule);
     }
-    void plate(Graphics& g, const Box& b, Color fill, Color edge, float r = 6) { GraphicsPath p; rounded(p, b, r); SolidBrush br(fill); g.FillPath(&br, &p); if (edge.GetA()) { Pen pn(edge, 1); g.DrawPath(&pn, &p); } }
-    void button(Graphics& g, int i, const std::wstring& label, bool on = false, float size = 14) {
-        const Box& b = btn[i]; if (!inDamage(b)) return; const bool hot = hover == 2000 + i;
-        plate(g, b, on ? skin().accent : hot ? skin().track : skin().knob, on ? skin().accent : skin().line); text(g, label, b, size, on ? skin().onAccent : skin().text, StringAlignmentCenter, FontStyleBold);
+    void button(Graphics& g, int i, const std::wstring& label, bool on = false, bool enabled = true) { // flat; what is chosen is filled with the accent
+        const Box& b = btn[i]; if (!inDamage(b)) return; const Skin& s = skin(); const bool hot = hover == 2000 + i && enabled;
+        fill(g, b, on ? s.accent : hot ? s.controlHot : s.control); text(g, fit(label, type::Body, b.w - 6, on), b, type::Body, on ? s.onAccent : enabled ? s.words : s.off, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
     }
-    // A sticker's outline: one of five die-cut shapes, a little askew. `grow` scales it around its centre.
-    static void stickerShape(std::vector<PointF>& v, int shape, float cx, float cy, float r, float tilt, float grow) {
-        v.clear(); const float c = std::cos(tilt), s = std::sin(tilt); auto put = [&](float x, float y) { x *= r * grow; y *= r * grow; v.push_back(PointF(cx + x * c - y * s, cy + x * s + y * c)); };
-        switch (shape) {
-            case 0: for (int i = 0; i < 32; ++i) { const float a = kTau * i / 32, ca = std::cos(a), sa = std::sin(a); put((ca < 0 ? -1 : 1) * std::pow(std::fabs(ca), .36f), (sa < 0 ? -1 : 1) * std::pow(std::fabs(sa), .36f) * .86f); } break; // rounded rectangle
-            case 1: for (int i = 0; i < 32; ++i) { const float a = kTau * i / 32; put(std::cos(a) * .98f, std::sin(a) * .98f); } break;                               // round
-            case 2: for (int i = 0; i < 8; ++i) { const float a = kTau * (i + .5f) / 8; put(std::cos(a) * 1.06f, std::sin(a) * 1.06f); } break;                            // octagon
-            case 3: put(-.82f, -.78f); put(1, -.78f); put(.82f, .78f); put(-1, .78f); break;                                                                             // slanted tag
-            case 4: put(-1, -.5f); put(-.62f, -.84f); put(.62f, -.84f); put(1, -.5f); put(1, .5f); put(.62f, .84f); put(-.62f, .84f); put(-1, .5f); break;                // ticket
-            case 5: for (int i = 0; i < 40; ++i) { const float a = kTau * i / 40; put(std::cos(a), std::sin(a) * .96f); } break;                                         // puck (1.0.3)
-            default: put(-.94f, -.84f); put(.94f, -.84f); put(.94f, .1f); put(.6f, .66f); put(0, .98f); put(-.6f, .66f); put(-.94f, .1f);                                // crest patch (1.0.3): a plain shield, nobody's badge
-        }
+    void tabWord(Graphics& g, int i, const wchar_t* t, bool on, bool lamp = false) { // a tab on the band: only the chosen one is filled. `lamp`: something is at work on it
+        const Box& b = btn[i]; if (!inDamage(b)) return; const Skin& s = skin(); const bool hot = hover == 2000 + i; if (on) fill(g, b, s.accent); else if (hot) fill(g, b, fade(s.bandWords, 36));
+        text(g, t, b, type::Body, on ? s.onAccent : hot ? s.bandWords : s.bandQuiet, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
+        if (lamp) { SolidBrush f(on ? s.onAccent : s.bandWords); g.FillEllipse(&f, b.x + b.w - 9, b.y + 5, 5.f, 5.f); }
     }
-    void drawPad(Graphics& g, int i) {
-        const Box b = padBox(i); if (!inDamage(b)) return;
-        const int index = bank * kPadsPerBank + i; const Pad& p = d.kit.pad[index]; const bool hot = hover == 1000 + i, chosen = index == sel;
-        const float cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-        plate(g, {b.x + 2, b.y + 2, b.w - 4, b.h - 4}, skin().well, chosen ? skin().accent : index == dropPad ? skin().text : fade(skin().line, 120), 10);
-        if (chosen) { GraphicsPath q; rounded(q, {b.x + 2, b.y + 2, b.w - 4, b.h - 4}, 10); Pen pn(skin().accent, 2.5f); g.DrawPath(&pn, &q); }
-        text(g, std::wstring(1, L'A' + bank) + std::to_wstring(i + 1), {b.x + 8, b.y + 5, 30, 14}, 11, skin().soft, StringAlignmentNear);
-        if (const std::wstring k = host.padKey(i); !k.empty()) { const Box kb{b.x + b.w - 27, b.y + 6, 19, 16}; plate(g, kb, skin().well, fade(skin().soft, 110), 4); text(g, k, kb, 10.5f, skin().soft, StringAlignmentCenter, FontStyleBold); } /* 1.0.10: the computer key that plays it, in the standalone */
-        if (p.empty()) { text(g, L"+", {b.x, b.y, b.w, b.h}, 26, hot ? skin().soft : fade(skin().soft, 90)); return; }
-        const uint32_t h = hashOf(p.name); const int shape = (h >> 8) % 7; const bool puck = shape == 5; static const Sticker kPuck[2] = {{{255, 26, 28, 30}, {255, 255, 208, 0}}, {{255, 26, 28, 30}, {255, 250, 250, 246}}};
-        const Sticker& st = puck ? kPuck[h & 1] : kStickers[h % 7]; const float tilt = ((int)(h >> 16 & 255) - 128) / 128.f * .09f, l = lit[index];
-        const float r = 44 * (1 + .05f * l) + (hot ? 1 : 0); std::vector<PointF> v;
-        stickerShape(v, shape, cx + 2, cy + 6, r, tilt, 1); { SolidBrush sh(Color(90, 0, 0, 0)); g.FillPolygon(&sh, v.data(), (int)v.size()); }
-        stickerShape(v, shape, cx, cy + 3, r, tilt, 1); { SolidBrush rim(shade(skin().rim, skin().dim)); g.FillPolygon(&rim, v.data(), (int)v.size()); }
-        stickerShape(v, shape, cx, cy + 3, r, tilt, .9f); { SolidBrush fill(shade(st.fill, skin().dim)); g.FillPolygon(&fill, v.data(), (int)v.size()); }
-        const Color ink = shade(st.ink, skin().dim);
-        if (puck) { Pen grip(fade(ink, 120), 1.4f); for (int k = 0; k < 36; ++k) { const float a = kTau * k / 36 + tilt, ca = std::cos(a), sa = std::sin(a) * .96f; g.DrawLine(&grip, cx + ca * r * .79f, cy + 3 + sa * r * .79f, cx + ca * r * .87f, cy + 3 + sa * r * .87f); } } // the grip around a puck's edge
-        else if (shape != 3) { stickerShape(v, shape, cx, cy + 3, r, tilt, .8f); v.push_back(v[0]); Pen in(fade(ink, 110), 1.2f); g.DrawLines(&in, v.data(), (int)v.size()); }
-        // the name, in capitals, on one or two lines
-        std::wstring name = toWide(p.name); for (auto& ch : name) ch = (wchar_t)std::towupper(ch);
-        static const float kRoom[7] = {72, 70, 70, 61, 72, 62, 66}; const float room = kRoom[shape]; // how wide the lettering may be on each shape
-        std::wstring a = name, c2; float size = std::min(21.f, room / std::max(capsWidth(name), 1.f));
-        if (const size_t sp = name.find(L' '); sp != std::wstring::npos) { // two lines when that lets the letters be clearly bigger
-            size_t best = sp; float bestW = 1e9f; for (size_t k = sp; k != std::wstring::npos; k = name.find(L' ', k + 1)) { const float w = std::max(capsWidth(name.substr(0, k)), capsWidth(name.substr(k + 1))); if (w < bestW) { bestW = w; best = k; } }
-            const float two = std::min(20.f, (shape == 1 || shape == 5 ? room - 6 : room) / std::max(bestW, 1.f)); if (two > size * 1.15f) { size = two; a = name.substr(0, best); c2 = name.substr(best + 1); }
-        }
-        size = std::max(size, 8.f);
-        if (c2.empty()) text(g, a, {b.x, cy - 12, b.w, 30}, size, ink, StringAlignmentCenter, FontStyleBold);
-        else { text(g, a, {b.x, cy - 12 - size * .52f, b.w, 30}, size, ink, StringAlignmentCenter, FontStyleBold); text(g, c2, {b.x, cy - 12 + size * .52f, b.w, 30}, size, ink, StringAlignmentCenter, FontStyleBold); }
-        if (l > 0) { stickerShape(v, shape, cx, cy + 3, r, tilt, 1); SolidBrush flash(Color((int)(l * 170), 255, 255, 255)); g.FillPolygon(&flash, v.data(), (int)v.size()); }
-        std::wstring foot = noteName((int)p.fx.note); const int o = (int)p.fx.output; if (o) foot += (host.insideFL() ? L"  +" : L"  out ") + std::to_wstring(o); if (p.fx.mute > .5f) foot += L"  MUTE"; else if (p.fx.solo > .5f) foot += L"  SOLO";
-        text(g, foot, {b.x + 6, b.y + b.h - 19, b.w - 12, 14}, 11, p.fx.mute > .5f ? skin().accent : skin().soft, StringAlignmentFar);
+    // A knob, flat: an arc for the value, a disc, a pointer. Two-way knobs fill from the middle and mark it. The same drawing as TapparSAW's.
+    void knobDraw(Graphics& g, float cx, float cy, float r, float v, bool bipolar, bool hot, bool dim = false) {
+        const Skin& s = skin(); const float a0 = 135, sweep = 270, w = r > 40 ? 8.f : 4.f; Pen track(s.track, w), val(dim ? s.off : s.accent, w);
+        g.DrawArc(&track, cx - r, cy - r, 2 * r, 2 * r, a0, sweep);
+        const float from = bipolar ? .5f : 0; if (std::fabs(v - from) > .003f) g.DrawArc(&val, cx - r, cy - r, 2 * r, 2 * r, a0 + sweep * std::min(v, from), sweep * std::fabs(v - from));
+        if (bipolar) fill(g, {cx - 1, cy - r - w / 2, 2, w}, dim ? s.off : s.words);
+        const float q = r - w / 2 - 3; SolidBrush disc(dim ? s.control : hot ? s.discHot : s.disc); g.FillEllipse(&disc, cx - q, cy - q, 2 * q, 2 * q);
+        const float an = (a0 + sweep * v) * 3.14159265f / 180, co = std::cos(an), si = std::sin(an); Pen hand(dim ? s.off : s.pointer, 2.4f); g.DrawLine(&hand, cx + co * q * .35f, cy + si * q * .35f, cx + co * q, cy + si * q);
     }
+    bool layerOff() { return tab == TabSound && sound().on < .5f; } // nothing on the Sound page sounds: its knobs are drawn as unavailable
+    // A control's cell: the knob, its name under it and its value under that, both always readable; the name brightens under the mouse.
     void knob(Graphics& g, int c) {
-        const Ctl& k = ctls[c]; if (!inDamage(k.cell)) return; const SoundField& f = field(c); if ((size_t)c < seenValue.size()) seenValue[c] = *value(c); /* 1.0.6: drawn now, so the timer need not draw it again */ const float n = toNorm(f, *value(c)); const bool hot = hover == c || grab == c;
-        const std::wstring label = labelOf(c); if (k.of == OfAggro) text(g, label, {k.cell.x - 6, k.cell.y, k.cell.w + 12, 22}, 17, skin().accent, StringAlignmentCenter, FontStyleBold); else if (!label.empty()) text(g, label, {k.cell.x - 6, k.cell.y + 6, k.cell.w + 12, 18}, 12.5f, hot && k.kind != Number ? skin().text : skin().soft);
-        if (k.kind == Number) { // a number to drag
-            plate(g, k.b, hot ? skin().track : skin().knob, hot ? skin().accent : skin().line, 5);
-            text(g, k.field == 20 ? L"from" : L"to", {k.b.x + 7, k.b.y, 30, k.b.h}, 11, skin().soft, StringAlignmentNear); text(g, valueText(c), {k.b.x, k.b.y, k.b.w - 8, k.b.h}, 13, skin().text, StringAlignmentFar, FontStyleBold);
+        const Ctl& k = ctls[c]; if (!inDamage(k.cell)) return; const SoundField& f = field(c); if ((size_t)c < seenValue.size()) seenValue[c] = *value(c); /* 1.0.6: drawn now, so the timer need not draw it again */
+        const float n = toNorm(f, *value(c)); const bool hot = hover == c || grab == c, dim = layerOff(); const Skin& s = skin(); const Box& b = k.cell;
+        if (k.of == OfAggro) { aggro(g, c, n, hot); return; }
+        if (k.kind == Number) { // a number to drag: where the layer's velocity range starts, or ends
+            fill(g, k.b, hot ? s.controlHot : s.control); text(g, k.field == 20 ? L"from" : L"to", {k.b.x + 6, k.b.y, 30, k.b.h}, type::Small, dim ? s.off : s.quiet, StringAlignmentNear);
+            text(g, valueText(c), {k.b.x, k.b.y, k.b.w - 6, k.b.h}, type::Body, dim ? s.off : s.words, StringAlignmentFar);
+            if (k.label) text(g, k.label, {b.x, b.y + 52, b.w, 16}, type::Body, dim ? s.off : hot ? s.words : s.quiet);
             return;
         }
-        if (k.of == OfAggro) { // the big one; 1.0.2 (Eetu): it turns red towards full and a cool light blue towards mellow
-            const float cx = k.b.x + k.b.w / 2, cy = k.b.y + 68, r = 40; const float hotN = n, amt = std::min(1.f, std::fabs(hotN - .5f) * 2);
-            auto mix = [](Color a, Color b, float t) { return Color(255, (BYTE)(a.GetR() + (b.GetR() - a.GetR()) * t), (BYTE)(a.GetG() + (b.GetG() - a.GetG()) * t), (BYTE)(a.GetB() + (b.GetB() - a.GetB()) * t)); };
-            const Color mood = hotN >= .5f ? Color(255, 226, 28, 36) : Color(255, 120, 205, 255), glow = mix(skin().accent, mood, amt), body = mix(hot ? skin().track : skin().knob, mood, amt * amt);
-            { const Color paint(gSkin == 1 ? 150 : 110, 214, 44, 48); Pen circle(paint, 2); const float R = 66; // the knob is the puck on a face-off spot: the circle around it, open where the lettering is, and its hash marks
-              g.DrawArc(&circle, cx - R, cy - R, 2 * R, 2 * R, -52.f, 104.f); g.DrawArc(&circle, cx - R, cy - R, 2 * R, 2 * R, 128.f, 104.f);
-              for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) { const float hx = cx + sx * (R + 3), hy = cy + sy * 9; g.DrawLine(&circle, hx, hy, hx + sx * 11, hy); } }
-            if (hotN > .9f) { for (int k = 3; k >= 1; --k) { SolidBrush halo(Color((int)((hotN - .9f) * 10 * 34), 255, 40, 40)); const float R = r + 9 + k * 6; g.FillEllipse(&halo, cx - R, cy - R, 2 * R, 2 * R); } } // the goal light comes on at the top
-            Pen track(skin().track, 8), lit(glow, 8); g.DrawArc(&track, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, 270); g.DrawArc(&lit, cx - r - 9, cy - r - 9, 2 * r + 18, 2 * r + 18, 135, hotN * 270);
-            SolidBrush cap(body); g.FillEllipse(&cap, cx - r, cy - r, 2 * r, 2 * r); Pen edge(amt > .02f ? glow : skin().line, 2); g.DrawArc(&edge, cx - r, cy - r, 2 * r, 2 * r, 0, 360);
-            { Pen grip(Color(70, 0, 0, 0), 1.5f), shine(Color(40, 255, 255, 255), 1.5f); for (int k = 0; k < 40; ++k) { const float t = kTau * k / 40, ct = std::cos(t), st = std::sin(t); g.DrawLine(k & 1 ? &grip : &shine, cx + ct * r * .86f, cy + st * r * .86f, cx + ct * r * .97f, cy + st * r * .97f); } } // a puck's grip
-            const Color ink = amt > .6f ? (hotN >= .5f ? Color(255, 255, 255, 255) : Color(255, 16, 40, 64)) : skin().text;
-            const float a = (135 + hotN * 270) * 3.14159265f / 180; Pen hand(ink, 3.5f); g.DrawLine(&hand, cx + std::cos(a) * r * .3f, cy + std::sin(a) * r * .3f, cx + std::cos(a) * r * .9f, cy + std::sin(a) * r * .9f);
-            text(g, valueText(c), {cx - 30, cy - 9, 60, 18}, 13, amt > .6f ? ink : skin().soft);
-            text(g, L"mellow", {k.b.x - 34, cy + r - 2, 60, 16}, 11, skin().soft); text(g, L"max", {k.b.x + k.b.w - 26, cy + r - 2, 60, 16}, 11, skin().soft);
-            return;
+        const float cx = b.x + b.w / 2, cy = b.y + 24;
+        if (k.kind == Switch) { const bool on = n > .5f; const Box t{cx - 26, cy - 12, 52, 24}; fill(g, t, on ? s.accent : hot ? s.controlHot : s.control); text(g, on ? L"On" : L"Off", t, type::Body, on ? s.onAccent : dim ? s.off : s.words, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular); }
+        else knobDraw(g, cx, cy, 22, n, f.lo < 0 && !f.log, hot, dim);
+        text(g, fit(labelOf(c), type::Body, b.w), {b.x, b.y + 52, b.w, 16}, type::Body, dim ? s.off : hot ? s.words : s.quiet);
+        if (k.kind != Switch) text(g, fit(valueText(c), type::Body, b.w), {b.x, b.y + 68, b.w, 16}, type::Body, dim ? s.off : s.words);
+    }
+    // AGGRO is the puck on its face-off spot: one idea, drawn flat. It goes cold towards mellow and red towards max (Eetu, 1.0.2).
+    void aggro(Graphics& g, int c, float n, bool hot) {
+        const Skin& s = skin(); const Box& b = ctls[c].cell; const float cx = b.x + b.w / 2, cy = b.y + 100, r = 52;
+        const float amt = std::min(1.f, std::fabs(n - .5f) * 2); const Color mood = n >= .5f ? Color(255, 222, 34, 40) : Color(255, 92, 176, 236);
+        text(g, L"AGGRO", {b.x, b.y, b.w, 22}, type::Lead, s.words, StringAlignmentCenter, FontStyleBold);
+        { Pen spot(s.rink, 2); const float R = r + 14; g.DrawArc(&spot, cx - R, cy - R, 2 * R, 2 * R, 0, 360); // the face-off circle and its hash marks, in the rink's one tone
+          for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) { const float hx = cx + sx * R, hy = cy + sy * 9; g.DrawLine(&spot, hx, hy, hx + sx * 12, hy); } }
+        Pen track(s.track, 8), lit(mixColour(s.accent, mood, amt), 8); g.DrawArc(&track, cx - r, cy - r, 2 * r, 2 * r, 135, 270); if (n > .003f) g.DrawArc(&lit, cx - r, cy - r, 2 * r, 2 * r, 135, n * 270);
+        const float q = r - 11; const Color puck = mixColour(kBlack, mood, amt * amt * .85f), white(255, 255, 255, 255);
+        { SolidBrush side(mixColour(puck, Color(255, 0, 0, 0), .45f)); g.FillEllipse(&side, cx - q, cy - q + 4, 2 * q, 2 * q); } // the puck's side, so it reads as a puck and not a button
+        { SolidBrush top(hot ? mixColour(puck, white, .1f) : puck); g.FillEllipse(&top, cx - q, cy - q, 2 * q, 2 * q); }
+        const float an = (135 + n * 270) * 3.14159265f / 180; Pen hand(white, 3.5f); g.DrawLine(&hand, cx + std::cos(an) * q * .62f, cy + std::sin(an) * q * .62f, cx + std::cos(an) * q * .94f, cy + std::sin(an) * q * .94f);
+        text(g, valueText(c), {cx - 30, cy - 14, 60, 28}, type::Figure, white, StringAlignmentCenter, FontStyleBold);
+        text(g, L"mellow", {cx - r - 44, cy + r - 4, 56, 16}, type::Small, s.quiet, StringAlignmentFar); text(g, L"max", {cx + r - 12, cy + r - 4, 56, 16}, type::Small, s.quiet, StringAlignmentNear);
+    }
+
+    // ---------- the stickers (1.0.13) ----------
+    static int familyOfRole(const std::string& role, const char* name) {
+        auto starts = [&](const char* w) { return !std::strncmp(name, w, std::strlen(w)); };
+        if (role == "kick") return FKick;
+        if (role == "snare" || role == "clap" || starts("Side Stick") || starts("Cross Stick") || starts("Rim") || starts("Brush Rim")) return FSnare;
+        if (role == "hat" || role == "ohat") return std::strstr(name, "Hat") ? FHat : FPerc; // a shaker playing the hat's part is percussion
+        if (role == "tom") return FTom;
+        if (role == "ride" || role == "cym") return FCymbal;
+        if (role == "fx" || role == "riser") return FEffect;
+        if (role == "perc") return FPerc;
+        return -1;
+    }
+    int familyOf(const Pad& p) const { // what the pad is: its part in a factory kit (this kit's first, then any kit's), else a word in its name, else its sound
+        const char* name = p.name; if (!name[0]) return FOwn; const size_t n = std::strlen(name);
+        for (int pass = 0; pass < 2; ++pass) for (int k = 0; k < kNumFactoryKits; ++k) {
+            if (pass == 0 && (std::strcmp(kFactoryKits[k].name, d.kit.name) || kFactoryKits[k].kind != d.kit.kind)) continue;
+            for (const char* s : kFactoryKits[k].pads) { if (!s || std::strncmp(s, name, n) || s[n] != '|') continue; const char* r = s + n + 1; const char* e = std::strchr(r, '|'); const int f = familyOfRole(std::string(r, e ? e : r + std::strlen(r)), name); if (f >= 0) return f; }
         }
-        const float cx = k.b.x + k.b.w / 2, cy = k.b.y + 58, r = 21;
-        if (k.kind == Switch) {
-            const bool on = n > .5f; const Box t{cx - 23, cy - 12, 46, 24};
-            plate(g, t, on ? skin().accent : skin().track, hot ? skin().text : on ? skin().accent : skin().line, 12);
-            SolidBrush cap(on ? skin().onAccent : skin().knob); g.FillEllipse(&cap, on ? t.x + t.w - 21 : t.x + 3, t.y + 3, 18.f, 18.f);
-        } else {
-            Pen track(skin().track, 4), lit(skin().accent, 4); g.DrawArc(&track, cx - r - 5, cy - r - 5, 2 * r + 10, 2 * r + 10, 135, 270);
-            const bool centred = f.lo < 0 && !f.log; if (centred) { const float from = 270, sweep = (n - .5f) * 270; if (sweep >= 0) g.DrawArc(&lit, cx - r - 5, cy - r - 5, 2 * r + 10, 2 * r + 10, from, sweep); else g.DrawArc(&lit, cx - r - 5, cy - r - 5, 2 * r + 10, 2 * r + 10, from + sweep, -sweep); }
-            else g.DrawArc(&lit, cx - r - 5, cy - r - 5, 2 * r + 10, 2 * r + 10, 135, n * 270);
-            SolidBrush cap(hot ? skin().track : skin().knob); g.FillEllipse(&cap, cx - r, cy - r, 2 * r, 2 * r); Pen edge(skin().line, 1); g.DrawArc(&edge, cx - r, cy - r, 2 * r, 2 * r, 0, 360);
-            const float a = (135 + n * 270) * 3.14159265f / 180; Pen hand(skin().text, 2.2f); g.DrawLine(&hand, cx + std::cos(a) * r * .35f, cy + std::sin(a) * r * .35f, cx + std::cos(a) * r * .9f, cy + std::sin(a) * r * .9f);
+        auto has = [&](const char* w) { return std::strstr(name, w) != nullptr; };
+        if (has("Kick") || has("808") || has("Bass Drum")) return FKick;
+        if (has("Snare") || has("Clap") || has("Rim") || has("Stick") || has("Snap")) return FSnare;
+        if (has("Hat")) return FHat;
+        if (tomPad(name)) return FTom;
+        if (has("Crash") || has("Ride") || has("Cymbal") || has("China") || has("Splash") || has("Gong")) return FCymbal;
+        if (has("Riser") || has("FX") || has("Zap") || has("Sweep") || has("Laser")) return FEffect;
+        const int m = (int)std::lround(p.layer[0].model); return m == Cymbal ? FCymbal : m == Tom ? FTom : FOwn;
+    }
+    // A family's die-cut shape around (cx, cy); r is about half its height. Straight sides and round corners, as a cutter follows them.
+    static void outline(std::vector<PointF>& v, int fam, float cx, float cy, float r) {
+        v.clear(); auto put = [&](float x, float y) { v.push_back(PointF(cx + x * r, cy + y * r)); };
+        auto box = [&](float hx, float hy, float c) { const float o[4][2] = {{hx - c, hy - c}, {c - hx, hy - c}, {c - hx, c - hy}, {hx - c, c - hy}}; // corners rounded by c
+            for (int q = 0; q < 4; ++q) for (int i = 0; i <= 6; ++i) { const float a = 1.5707963f * (q + i / 6.f); put(o[q][0] + std::cos(a) * c, o[q][1] + std::sin(a) * c); } };
+        switch (fam) {
+            case FKick: for (int i = 0; i < 48; ++i) { const float a = kTau * i / 48; put(std::cos(a), std::sin(a)); } break;                                     // a bass drum's head
+            case FSnare: put(-.94f, -.88f); put(.94f, -.88f); put(.94f, .12f); put(.6f, .64f); put(0, .98f); put(-.6f, .64f); put(-.94f, .12f); break;             // a crest
+            case FHat: put(-1.2f, 0); put(-.8f, -.66f); put(.8f, -.66f); put(1.2f, 0); put(.8f, .66f); put(-.8f, .66f); break;                                   // a pair of hats, edge on
+            case FTom: for (int i = 0; i < 8; ++i) { const float a = kTau * (i + .5f) / 8; put(std::cos(a) * 1.06f, std::sin(a) * 1.06f); } break;               // every tom alike
+            case FCymbal: for (int i = 0; i < 96; ++i) { const float a = kTau * i / 96, k = 1 + .045f * std::cos(16 * a); put(std::cos(a) * 1.16f * k, std::sin(a) * .98f * k); } break; // a hammered edge
+            case FPerc: box(1.18f, .84f, .42f); break;                                                                                                       // a round-cornered ticket
+            case FEffect: put(-1.22f, -.6f); put(1.22f, -.6f); put(1.0f, 0); put(1.22f, .6f); put(-1.22f, .6f); put(-1.0f, 0); break;                           // a banner, its ends cut
+            default: box(1.2f, .76f, .12f);                                                                                                                    // a plain label
         }
-        text(g, valueText(c), {k.b.x - 8, k.b.y + 94, k.b.w + 16, 18}, 13, skin().text);
+    }
+    // The name on a sticker: capitals, at the largest of three sizes that fits, on one or two lines broken by sense; a word longer than
+    // any line is broken where a reader would break it. What still cannot fit is cut, and the hint line shows it whole.
+    struct Lettering { std::wstring line[3]; int lines = 0; float size = type::Lead; };
+    static bool vowel(wchar_t c) { return c == L'A' || c == L'E' || c == L'I' || c == L'O' || c == L'U' || c == L'Y' || c == 0xC4 || c == 0xD6 || c == 0xC5; }
+    static size_t hyphenAt(const std::wstring& w) { // between two consonants that are not one sound, else after a vowel, near the middle
+        size_t best = std::wstring::npos; float score = 1e9f; const float mid = w.size() / 2.f;
+        for (size_t k = 3; k + 3 <= w.size(); ++k) { const wchar_t a = w[k - 1], b = w[k]; if (!std::iswalpha(a) || !std::iswalpha(b)) continue;
+            const bool pair = (a == L'C' && (b == L'K' || b == L'H')) || ((a == L'S' || a == L'T' || a == L'P') && b == L'H');
+            const float sc = (!vowel(a) && !vowel(b) && !pair ? 0.f : vowel(a) && !vowel(b) ? 1.5f : 9.f) + std::fabs(k - mid); if (sc < score) { score = sc; best = k; } }
+        return score < 9 ? best : std::wstring::npos;
+    }
+    // How wide the shape is at height y, both in units of r: the room a line of letters has there.
+    static float halfWidth(const std::vector<PointF>& v, float y) {
+        float w = 0; for (size_t i = 0; i < v.size(); ++i) { const PointF a = v[i], b = v[(i + 1) % v.size()]; if ((a.Y - y) * (b.Y - y) > 0 || a.Y == b.Y) continue; w = std::max(w, std::fabs(a.X + (b.X - a.X) * (y - a.Y) / (b.Y - a.Y))); }
+        return w;
+    }
+    static float lineHeight(const Lettering& L) { return L.size * (L.lines > 2 ? 1.f : 1.06f); }
+    static float rise(int fam) { return fam == FSnare ? -.1f : 0; } // the crest narrows to its point: its words sit a little higher
+    static Lettering lettering(const std::wstring& caps, int fam, float r) {
+        std::vector<PointF> v; outline(v, fam, 0, 0, 1);
+        auto fits = [&](const Lettering& L) { const float lh = lineHeight(L), cap = .36f * L.size; // each line inside the shape where its capitals stand, 5 px clear of the edge
+            for (int i = 0; i < L.lines; ++i) { const float y = rise(fam) * r + (i + .5f - L.lines / 2.f) * lh, room = 2 * r * std::min(halfWidth(v, (y - cap) / r), halfWidth(v, (y + cap) / r)) - 10; if (type::width(L.line[i], L.size, true) > room) return false; }
+            return true; };
+        auto make = [](float z, std::wstring a, std::wstring b = L"", std::wstring c = L"") { Lettering L; L.size = z; L.line[0] = a; L.line[1] = b; L.line[2] = c; L.lines = c.size() ? 3 : b.size() ? 2 : 1; return L; };
+        std::vector<size_t> sp; for (size_t i = 0; i < caps.size(); ++i) if (caps[i] == L' ') sp.push_back(i);
+        const float sizes[3] = {type::Lead, type::Title, type::Body}; // the sheet's two sizes, and a third for the longest names
+        for (int si = 0; si < 3; ++si) { const float z = sizes[si];
+            if (const Lettering L = make(z, caps); fits(L)) return L;
+            std::vector<std::pair<float, size_t>> two; // two lines, the most even break first; the longer line on top when they are close
+            for (size_t k : sp) { const std::wstring a = caps.substr(0, k), b = caps.substr(k + 1); two.push_back({std::max(type::width(a, z), type::width(b, z)) - (a.size() >= b.size() ? .5f : 0), k}); }
+            std::sort(two.begin(), two.end());
+            for (auto& t : two) { const std::wstring a = caps.substr(0, t.second), b = caps.substr(t.second + 1); const Lettering L = make(z, a, b); if (!fits(L)) continue;
+                if (std::min(a.size(), b.size()) <= 1 && si < 2 && fits(make(sizes[si + 1], caps))) break; // not SNARE over a lone 2: one line, a size down
+                return L; }
+            if (si > 0) { for (size_t i = 0; i + 1 < sp.size(); ++i) for (size_t j = i + 1; j < sp.size(); ++j) { // three lines
+                    const Lettering L = make(z, caps.substr(0, sp[i]), caps.substr(sp[i] + 1, sp[j] - sp[i] - 1), caps.substr(sp[j] + 1)); if (fits(L)) return L; }
+                for (size_t w = 0; w <= sp.size(); ++w) { // a word longer than any line breaks where a reader would break it
+                    const size_t from = w ? sp[w - 1] + 1 : 0, to = w < sp.size() ? sp[w] : caps.size(); const std::wstring word = caps.substr(from, to - from); const size_t h = hyphenAt(word); if (h == std::wstring::npos) continue;
+                    const std::wstring a = caps.substr(0, from + h) + L"-", b = caps.substr(from + h); if (const Lettering L = make(z, a, b); fits(L)) return L;
+                    if (const size_t k = b.find(L' '); k != std::wstring::npos) { if (const Lettering L = make(z, a, b.substr(0, k), b.substr(k + 1)); fits(L)) return L; }
+                    if (from) { if (const Lettering L = make(z, caps.substr(0, from - 1), word.substr(0, h) + L"-", caps.substr(from + h)); fits(L)) return L; } }
+            }
+        }
+        // what still cannot fit is cut; the hint line under the window has the whole name
+        Lettering L = sp.empty() ? make(type::Body, caps) : make(type::Body, caps.substr(0, sp[sp.size() / 2]), caps.substr(sp[sp.size() / 2] + 1));
+        for (int i = 0; i < L.lines; ++i) L.line[i] = fit(L.line[i], type::Body, 1.6f * r, true);
+        return L;
+    }
+    static std::wstring upper(std::wstring t) { for (auto& c : t) { if (c >= L'a' && c <= L'z') c = (wchar_t)(c - 32); else if (c >= 0xE0 && c <= 0xFE && c != 0xF7) c = (wchar_t)(c - 32); } return t; } // the Latin letters, whatever the locale
+#ifdef NB_LOOK_B
+    static constexpr float kTilt[16] = {-3, 0, 2.5f, 0, 0, -2, 0, 3, 2, 0, -2.5f, 0, 0, 3, 0, -2}; // direction B: a few chosen tilts that balance the sheet
+#endif
+    void sticker(Graphics& g, const Pad& p, int fam, float cx, float cy, float r, float lit, bool hot, bool muted, float tilt = 0) {
+        const Skin& s = skin(); Inks k = inksOf(fam);
+        if (lit > 0) { const Color f = k.fill; k.fill = mixColour(k.fill, k.letters, lit); k.letters = mixColour(k.letters, f, lit); } // a hit prints it in reverse for a moment
+        Color cut = s.cut; if (muted) { k.fill = mixColour(k.fill, s.ground, .6f); k.letters = mixColour(k.letters, s.ground, .6f); cut = mixColour(cut, s.ground, .6f); }
+        std::vector<PointF> v; outline(v, fam, 0, 0, r); const float co = std::cos(tilt * .0174533f), si = std::sin(tilt * .0174533f); for (auto& q : v) q = PointF(cx + q.X * co - q.Y * si, cy + q.X * si + q.Y * co);
+#ifdef NB_LOOK_B
+        const Color lift(255, 196, 206, 210); // on the ice
+#else
+        const Color lift = s.lift;
+#endif
+        if (lift.GetA()) { std::vector<PointF> o = v; for (auto& q : o) { q.X += 2; q.Y += 3; } Pen pl(lift, 8); pl.SetLineJoin(LineJoinRound); SolidBrush bl(lift); g.DrawPolygon(&pl, o.data(), (int)o.size()); g.FillPolygon(&bl, o.data(), (int)o.size()); } // one hard offset where the ground is light
+        { Pen edge(cut, hot ? 10.f : 8.f); edge.SetLineJoin(LineJoinRound); g.DrawPolygon(&edge, v.data(), (int)v.size()); SolidBrush ink(k.fill); g.FillPolygon(&ink, v.data(), (int)v.size()); }
+        const Lettering L = lettering(upper(toWide(p.name)), fam, r); const float lh = lineHeight(L), top = rise(fam) * r - lh * L.lines / 2;
+#ifdef NB_LOOK_B
+        GraphicsState st = g.Save(); g.TranslateTransform(cx, cy); g.RotateTransform(tilt);
+        for (int i = 0; i < L.lines; ++i) text(g, L.line[i], {-r * 1.3f, top + i * lh, r * 2.6f, lh}, L.size, k.letters, StringAlignmentCenter, FontStyleBold);
+        g.Restore(st);
+#else
+        for (int i = 0; i < L.lines; ++i) text(g, L.line[i], {cx - r * 1.3f, cy + top + i * lh, r * 2.6f, lh}, L.size, k.letters, StringAlignmentCenter, FontStyleBold);
+#endif
+    }
+    // A pad: its sticker, and under it a line no sticker covers: the pad, its note, where it plays, Mute or Solo. The chosen pad's line is filled.
+    void drawPad(Graphics& g, int i) {
+        const Box b = padBox(i); if (!inDamage(b)) return; const Skin& s = skin();
+        const int index = bank * kPadsPerBank + i; const Pad& p = d.kit.pad[index]; const bool hot = hover == 1000 + i, chosen = index == sel, drop = index == dropPad && dropPad != grabPad;
+        const float cx = b.x + b.w / 2, cy = b.y + 45, r = 38;
+#ifdef NB_LOOK_B
+        const float tilt = kTilt[i]; const Color foot1 = Color(255, 70, 82, 86), foot2 = Color(255, 22, 30, 32);
+#else
+        const float tilt = 0; const Color foot1 = s.quiet, foot2 = s.words;
+#endif
+        if (p.empty()) { std::vector<PointF> v; outline(v, FOwn, cx, cy, r); v.push_back(v[0]); Pen pn(hot ? s.quiet : s.rule, 1.5f); g.DrawLines(&pn, v.data(), (int)v.size()); text(g, L"+", {b.x, cy - 14, b.w, 28}, type::Lead, hot ? s.words : s.quiet); }
+        else sticker(g, p, familyOf(p), cx, cy, r, lit[index], hot, p.fx.mute > .5f, tilt);
+        const Box foot{b.x, b.y + 92, b.w, 16}; if (chosen) fill(g, foot, s.accent);
+        const std::wstring key = host.padKey(i); const float keyW = key.empty() ? 0 : 18;
+        text(g, std::wstring(1, L'A' + bank) + std::to_wstring(i + 1) + L"  " + noteName((int)p.fx.note), {foot.x + 4, foot.y, 64, foot.h}, type::Small, chosen ? s.onAccent : foot1, StringAlignmentNear, chosen ? FontStyleBold : FontStyleRegular);
+        std::wstring right; if (const int o = (int)p.fx.output) right = (host.insideFL() ? L"+" : L"Out ") + std::to_wstring(o); if (p.fx.mute > .5f || p.fx.solo > .5f) right += std::wstring(right.empty() ? L"" : L"  ") + (p.fx.mute > .5f ? L"Mute" : L"Solo");
+        if (!right.empty()) text(g, right, {foot.x + 60, foot.y, foot.w - 64 - keyW, foot.h}, type::Small, chosen ? s.onAccent : foot2, StringAlignmentFar, FontStyleBold);
+        if (!key.empty()) { const Box kb{b.x + b.w - 17, foot.y + 1, 14, 14}; fill(g, kb, chosen ? s.onAccent : s.control); text(g, key, kb, type::Small, chosen ? s.accent : s.words, StringAlignmentCenter, FontStyleBold); } /* 1.0.10: the computer key that plays it, in the standalone */
+        if (drop) frame(g, b, s.words, 2);
+    }
+
+    // ---------- the window's parts (1.0.13) ----------
+    // The rink under the pads, in one quiet tone, its lines in the gaps between the stickers: the boards, the centre line, the two blue lines, the spots.
+    void rink(Graphics& g) {
+        const Skin& s = skin(); const Box r{8, 72, 472, 472}; if (!inDamage(r)) return;
+#ifdef NB_LOOK_B // direction B: the pads lie on a sheet of ice, its markings in their own colours, faint
+        { GraphicsPath p; rounded(p, r, 28); SolidBrush ice(Color(255, 236, 241, 243)); g.FillPath(&ice, &p); Pen boards(kWhite, 3); g.DrawPath(&boards, &p); }
+        const Color red(255, 236, 194, 196), blue(255, 190, 210, 236);
+#else
+        { GraphicsPath p; rounded(p, {r.x + 1, r.y + 1, r.w - 2, r.h - 2}, 28); Pen boards(s.rink, 2); g.DrawPath(&boards, &p); }
+        const Color red = s.rink, blue = s.rink;
+#endif
+        const float gx[3] = {kPadX + kPadSize + kPadGap / 2, kPadX + 2 * kPadSize + 1.5f * kPadGap, kPadX + 3 * kPadSize + 2.5f * kPadGap}, gy[3] = {kPadY + kPadSize + kPadGap / 2, kPadY + 2 * kPadSize + 1.5f * kPadGap, kPadY + 3 * kPadSize + 2.5f * kPadGap};
+        { SolidBrush c(red); g.FillRectangle(&c, gx[1] - 2, r.y + 2, 4.f, r.h - 4); }
+        { SolidBrush b(blue); for (int i : {0, 2}) g.FillRectangle(&b, gx[i] - 1.5f, r.y + 2, 3.f, r.h - 4); }
+        { SolidBrush dot(red); g.FillEllipse(&dot, gx[1] - 5, gy[1] - 5, 10.f, 10.f); for (int i : {0, 2}) for (int j : {0, 2}) g.FillEllipse(&dot, gx[i] - 5, gy[j] - 5, 10.f, 10.f); }
+    }
+    // The name on a sticker of its own, yellow with black letters, as the stickers on the sheet are made. The letters are outlines, not a font.
+    void nameSticker(Graphics& g) {
+        const Skin& s = skin(); const float cap = 20, x = 30, y = 42; const Box b{x - 12, y - cap - 8, nbmark::kWidth * cap + 24, cap + 16};
+        if (s.lift.GetA()) { GraphicsPath o; rounded(o, {b.x + 2, b.y + 3, b.w, b.h}, 5); Pen pl(s.lift, 6); pl.SetLineJoin(LineJoinRound); SolidBrush bl(s.lift); g.DrawPath(&pl, &o); g.FillPath(&bl, &o); }
+        GraphicsPath p; rounded(p, b, 5); Pen edge(s.cut, 6); edge.SetLineJoin(LineJoinRound); g.DrawPath(&edge, &p); SolidBrush f(kYellow); g.FillPath(&f, &p);
+        GraphicsPath m; nbmark::add(m, x, y, cap); SolidBrush ink(kBlack); g.FillPath(&ink, &m);
+    }
+    // 1.0.6: what never changes is drawn once and kept; a redraw copies it back under whatever changed.
+    void backdrop(Graphics& g, const Skin& s) {
+        fill(g, {0, 0, (float)W, (float)H}, s.ground);
+        fill(g, {0, 0, (float)W, kHead}, s.band); fill(g, {0, kHead, (float)W, 2}, s.edge); // the header, and the one line under it
+        fill(g, {btn[BPrev].x, btn[BPrev].y, btn[BNext].x + btn[BNext].w - btn[BPrev].x, btn[BKit].h}, s.board); // the scoreboard
+        fill(g, kBand, s.well);                                   // the pad's own display hangs from the line
+        fill(g, {0, kFootY, (float)W, H - kFootY}, s.well);       // the foot: the groove, and the line that says what is under the mouse
+        rink(g); nameSticker(g);
+    }
+    // The scoreboard: the kit's name and its tempo, the kind of kit and the level in lamps under them. Click the name for the kits.
+    void scoreboard(Graphics& g) {
+        const Skin& s = skin();
+        for (int i : {BPrev, BNext}) { const Box& b = btn[i]; if (!inDamage(b)) continue; const bool hot = hover == 2000 + i; if (hot) fill(g, b, s.controlHot); text(g, i == BPrev ? L"\x2039" : L"\x203A", b, type::Lead, hot ? s.words : s.quiet); }
+        const Box& k = btn[BKit]; if (!inDamage(k)) return; const bool hot = hover == 2000 + BKit; if (hot) fill(g, k, s.controlHot);
+        const Box nameBox{k.x + 8, k.y + 2, k.w - 68, 22}, kindBox{k.x + 8, k.y + 26, 72, 16}, tempoBox{k.x + k.w - 52, k.y + 2, 44, 22}, bpmBox{k.x + k.w - 52, k.y + 26, 44, 16};
+        if (inDamage(nameBox)) { const std::wstring name = fit(upper(toWide(d.kit.name)), type::Lead, nameBox.w - 16, true); const float nw = type::width(name, type::Lead, true);
+            text(g, name, {nameBox.x, nameBox.y, nw + 4, nameBox.h}, type::Lead, s.words, StringAlignmentNear, FontStyleBold); chevron(g, nameBox.x + nw + 10, nameBox.y + 12, hot ? s.words : s.quiet); }
+        if (inDamage(tempoBox)) text(g, std::to_wstring((int)std::lround(d.tempo())), tempoBox, type::Lead, s.words, StringAlignmentFar, FontStyleBold);
+        if (inDamage(kindBox)) text(g, factoryIndex() < 0 ? L"My kit" : d.kit.kind == DrumKit ? L"Drum kit" : L"Percussion kit", kindBox, type::Small, s.quiet, StringAlignmentNear);
+        if (inDamage(bpmBox)) text(g, L"bpm", bpmBox, type::Small, s.quiet, StringAlignmentFar);
+        if (inDamage(meterBox)) { // level in lamps: all of them is the limiter's ceiling; the last one lights red while the limiter works
+            const Box& m = meterBox; const float db = seenMeter > 0 ? 20 * std::log10(seenMeter) : -60, f = std::clamp((db + 48) / 47, 0.f, 1.f); const int n = 16; const float pitch = m.w / n;
+            SolidBrush on(s.lamp), dark(s.track), warn(s.warn); for (int i = 0; i < n; ++i) g.FillRectangle(i == n - 1 ? (seenLimit < .97f ? &warn : &dark) : (i + .5f) / n <= f ? &on : &dark, m.x + i * pitch, m.y, pitch - 2, m.h); }
+    }
+    void tools(Graphics& g) { // undo and redo as arrows, the menu as three lines: drawn, so that no font is needed
+        const Skin& s = skin();
+        for (int u = 0; u < 2; ++u) { const int id = u ? BRedo : BUndo; const Box& q = btn[id]; if (!inDamage(q)) continue; const bool can = !(u ? redo : undo).empty(), hot = hover == 2000 + id && can;
+            if (hot) fill(g, q, fade(s.bandWords, 40)); const Color c = can ? s.bandWords : s.bandOff;
+            const float cx = q.x + q.w / 2, cy = q.y + q.h / 2 + 2, dir = u ? 1.f : -1.f; Pen arc(c, 2.2f); g.DrawArc(&arc, cx - 8, cy - 8, 16.f, 16.f, u ? 180.f : 250.f, 110.f);
+            PointF t[3] = {PointF(cx + dir * 12, cy - 1), PointF(cx + dir * 4, cy - 3), PointF(cx + dir * 9, cy - 9)}; SolidBrush tip(c); g.FillPolygon(&tip, t, 3); }
+        if (const Box& q = btn[BMenu]; inDamage(q)) { if (hover == 2000 + BMenu) fill(g, q, fade(s.bandWords, 40)); SolidBrush f(s.bandWords); for (int i = 0; i < 3; ++i) g.FillRectangle(&f, q.x + q.w / 2 - 8, q.y + 10 + i * 5.5f, 16.f, 2.f); }
+    }
+    void arrow(Graphics& g, int i, const wchar_t* glyph) { const Box& b = btn[i]; if (!inDamage(b)) return; const Skin& s = skin(); fill(g, b, hover == 2000 + i ? s.controlHot : s.control); text(g, glyph, b, type::Lead, s.words); }
+    void banks(Graphics& g) {
+        const Skin& s = skin();
+        for (int b = 0; b < kBanks; ++b) { const Box& q = btn[BBank + b]; if (!inDamage(q)) continue; bool some = false, hit = false; for (int i = 0; i < kPadsPerBank; ++i) { some |= !d.kit.pad[b * kPadsPerBank + i].empty(); hit |= lit[b * kPadsPerBank + i] > 0; }
+            button(g, BBank + b, std::wstring(1, L'A' + b), b == bank); if (some && b != bank) { SolidBrush dot(hit ? s.lamp : s.quiet); const float z = hit ? 7.f : 5.f; g.FillEllipse(&dot, q.x + q.w - 5 - z, q.y + 4, z, z); } } // a bank with sounds has a dot; it lights for a hit there
+        button(g, BSendAll, host.insideFL() ? L"Pads to mixer tracks" : L"Pads to outputs");
+    }
+    // The pad's display: its name, the switches this page has for it, and the picture of its hit.
+    void padBand(Graphics& g) {
+        const Skin& s = skin();
+        if (const Box& b = btn[BName]; inDamage(b)) { if (hover == 2000 + BName) fill(g, b, s.controlHot); const bool none = pad().empty();
+            text(g, std::wstring(1, L'A' + sel / kPadsPerBank) + std::to_wstring(sel % kPadsPerBank + 1), {b.x + 6, b.y, 30, b.h}, type::Body, s.quiet, StringAlignmentNear);
+            left(g, none ? L"Empty pad" : toWide(pad().name), {b.x + 36, b.y, b.w - 42, b.h}, none ? s.quiet : s.words, type::Lead, none ? FontStyleRegular : FontStyleBold); }
+        if (tab == TabSound) { for (int l = 0; l < kLayers; ++l) { button(g, BLayer + l, std::to_wstring(l + 1), l == layer); const Box& q = btn[BLayer + l]; if (inDamage(q) && pad().layer[l].on > .5f && l != layer) { SolidBrush dot(s.lamp); g.FillEllipse(&dot, q.x + q.w - 9, q.y + 4, 5.f, 5.f); } }
+                               button(g, BLayerOn, sound().on > .5f ? L"Layer on" : L"Layer off", sound().on > .5f); }
+        else if (tab == TabQuick || tab == TabPad) { button(g, BMute, L"Mute", pad().fx.mute > .5f); button(g, BSolo, L"Solo", pad().fx.solo > .5f); }
+        if (const Box& w = waveBox; inDamage(w)) { const bool hot = hover == 3000; if (hot) fill(g, w, s.controlHot); const float mid = w.y + w.h / 2, half = w.h / 2 - 5, x0 = w.x + 6, x1 = w.x + w.w - 112;
+            if (wave.empty()) { if (!pad().empty()) text(g, L"\x2026", {x0, w.y, x1 - x0, w.h}, type::Body, s.quiet); }
+            else { Pen pn(hot ? s.words : s.quiet, 1); const int cols = (int)wave.size() / 2; float top = .05f; for (float x : wave) top = std::max(top, std::fabs(x));
+                for (int i = 0; i < cols; ++i) { const float x = x0 + (x1 - x0) * i / cols, lo = wave[2 * i] / top, hi = wave[2 * i + 1] / top; g.DrawLine(&pn, x, mid - hi * half - .5f, x, mid - lo * half + .5f); }
+                char t[24]; std::snprintf(t, sizeof t, "%.2f s", waveSeconds); text(g, toWide(t), {x1, w.y + 3, w.x + w.w - 8 - x1, 18}, type::Body, s.words, StringAlignmentFar);
+                text(g, L"drag out as WAV", {x1, w.y + 20, w.x + w.w - 8 - x1, 16}, type::Small, s.quiet, StringAlignmentFar); } }
+    }
+    // A few lines of quiet words in a row's free space, broken at spaces to fit.
+    void para(Graphics& g, const std::wstring& t, const Box& b) {
+        if (!inDamage(b)) return; const Skin& s = skin(); std::wstring line; float y = b.y;
+        auto flush = [&] { text(g, line, {b.x, y, b.w, 18}, type::Body, s.quiet, StringAlignmentNear); y += 18; line.clear(); };
+        for (size_t i = 0; i < t.size();) { size_t j = t.find(L' ', i); if (j == std::wstring::npos) j = t.size(); const std::wstring w = t.substr(i, j - i);
+            if (!line.empty() && type::width(line + L" " + w, type::Body) > b.w) flush(); line += (line.empty() ? L"" : L" ") + w; i = j + 1; }
+        if (!line.empty()) flush();
+    }
+    Box freeSpace(int row, int knobs) const { return {kPageX + knobs * kCol + 12, kPageY + 24 + row * kRow + 6, kPageW - knobs * kCol - 12, 76}; } // right of a row's knobs
+    void page(Graphics& g) {
+        const Skin& s = skin(); const float x = kPageX, w = kPageW, y0 = kPageY, y1 = kPageY + kRow, y2 = kPageY + 2 * kRow;
+        if (tab == TabQuick) {
+            title(g, L"Pad", x, y0, w, L"Every detail is on Sound and Pad"); title(g, L"Character", x, y1, w, L"On every layer of the pad"); title(g, L"FX", x, y2, 280, L"The whole kit");
+            for (int i = 0; i < kFxStates; ++i) button(g, BFx + i, toWide(kFxNames[i]), d.kit.fxIndex() == i);
+            if (const Box say = fxSay(); inDamage(say)) { static const wchar_t* const what[kFxStates][2] = {{L"Dry: no reverb or echo,", L"ready for your own effects"}, {L"Room: a short natural", L"room with light glue"}, {L"Mix: the kit as produced,", L"reverb, echo and glue"}, {L"Big: a large space,", L"longer echo, more glue"}};
+                const int i = d.kit.fxIndex(); text(g, what[i][0], {say.x, say.y, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); text(g, what[i][1], {say.x, say.y + 18, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); }
+        } else if (tab == TabSound) {
+            const bool off = sound().on < .5f; title(g, L"Model and pitch", x, y0, w, off ? (pad().empty() ? L"An empty pad: switch Layer on, or paste a pad" : L"This layer is off") : L"Each layer plays in its own Vel range", off);
+            title(g, L"Strike and level", x, y1, w); title(g, L"Noise and velocity", x, y2, w);
+        } else if (tab == TabPad) {
+            title(g, L"Level and sends", x, y0, w, L"The pad's own effects and where it goes"); title(g, L"Filter and shape", x, y1, w); title(g, L"EQ, choke and note", x, y2, w);
+        } else if (tab == TabMaster) {
+            title(g, L"Reverb bus", x, y0, w); title(g, L"Delay bus", x, y1, w); title(g, L"Main output", x, y2, w);
+            para(g, L"Pads send here with the Reverb knob on their Pad tab.", freeSpace(0, 4)); para(g, L"Pads send here with the Delay knob on their Pad tab.", freeSpace(1, 5));
+        } else if (tab == TabTouch) { // 1.0.11 (Eetu's brief): the whole kit's touch, 50 % as made
+            title(g, L"Brushes and toms", x, y0, w); title(g, L"Grooves", x, y1, w); title(g, L"Tuning", x, y2, w);
+            para(g, L"Every brush sweep and every tom in the kit. 50 % is the kit as made.", freeSpace(0, 4));
+            para(g, L"How far the percussion leans ahead of the beat and drifts, and how loud the ghost strokes are. In the piano roll and MIDI too.", freeSpace(1, 2));
+            para(g, L"Each group of pads, set on the Pad tab. Cymbals stay as made.", freeSpace(2, 5));
+        } else if (tab == TabFlair) { // 1.0.5 (Eetu): fills, variations, hits and pauses for the groove, each with how often, how long, where and how much
+            button(g, BFlairOn, d.flair.on ? L"Flair on" : L"Flair off", d.flair.on != 0); button(g, BFlairRoll, L"Roll again");
+            if (const Box b{btn[BFlairRoll].x + btn[BFlairRoll].w + 12, y0, x + w - btn[BFlairRoll].x - btn[BFlairRoll].w - 12, 28}; inDamage(b)) text(g, L"Makes the groove an eight-bar part of its own", b, type::Body, s.quiet, StringAlignmentFar);
+            static const wchar_t* const head[4] = {L"How often", L"How long", L"Where", L"Amount"}; static const wchar_t* const row[4] = {L"Fills", L"Variations", L"Hits", L"Pauses"};
+            for (int c = 0; c < 4; ++c) { const Box& q = btn[BFlairCell + c]; const Box h{q.x, q.y - 24, q.w, 18}; if (inDamage(h)) text(g, head[c], h, type::Body, s.quiet); }
+            for (int r = 0; r < 4; ++r) { const Box l{x, btn[BFlairCell + r * 4].y, 104, 36}; const bool on = d.flair.on && d.flair.part[r].every; if (inDamage(l)) text(g, row[r], l, type::Title, on ? s.words : s.quiet, StringAlignmentNear, FontStyleBold);
+                for (int c = 0; c < 4; ++c) button(g, BFlairCell + r * 4 + c, flairLabel(r * 4 + c), c == 0 && on); }
+            static const wchar_t* const line[4] = {L"Fills: a run on the snare and toms. From 50 % a crash follows on the next bar.", L"Variations: hits moved, dropped or accented. Hits: quiet extra notes.", L"Pauses: the groove drops out. At 100 % everything, below that a few hits stay.", L"Click a box for the next choice, right-click for the one before. Roll again deals a new version."};
+            const float ny = btn[BFlairLast].y + btn[BFlairLast].h + 20; for (int i = 0; i < 4; ++i) { const Box b{x, ny + i * 20.f, w, 18}; if (inDamage(b)) text(g, line[i], b, type::Body, s.quiet, StringAlignmentNear); }
+        }
+    }
+    // The foot: play, the groove and its pattern, and the line that says what is under the mouse.
+    void foot(Graphics& g) {
+        const Skin& s = skin(); const bool going = d.grooveAt.load() >= 0 || d.grooveOn.load();
+        if (const Box& q = btn[BGPlay]; inDamage(q)) { button(g, BGPlay, L"", going); SolidBrush ink(going ? s.onAccent : s.words); const float cx = q.x + q.w / 2, cy = q.y + q.h / 2;
+            if (going) g.FillRectangle(&ink, cx - 5, cy - 5, 10.f, 10.f); else { PointF t[3] = {PointF(cx - 4, cy - 7), PointF(cx + 7, cy), PointF(cx - 4, cy + 7)}; g.FillPolygon(&ink, t, 3); } }
+        arrow(g, BGPrev, L"\x2039"); arrow(g, BGNext, L"\x203A");
+        if (shown(BGRoll)) button(g, BGRoll, L"To piano roll");
+        if (shown(BGSong)) button(g, BGSong, L"With song", d.follow.load()); else if (inDamage(btn[BGSong])) text(g, L"Space plays", btn[BGSong], type::Small, s.quiet);
+        if (const Box& q = btn[BGroove]; inDamage(q)) { fill(g, q, hover == 2000 + BGroove ? s.controlHot : s.control); const bool some = d.groove.count > 0;
+            char t[24]; std::snprintf(t, sizeof t, "%d bpm%s", (int)std::lround(d.groove.bpm), d.gSpeed == 0 ? " /2" : d.gSpeed == 2 ? " x2" : ""); const std::wstring bpm = toWide(t); const float tw = some ? type::width(bpm, type::Small) + 8 : 0;
+            left(g, some ? toWide(d.groove.name) : L"No groove", {q.x + 8, q.y, q.w - 28 - tw, q.h}, some ? s.words : s.quiet);
+            if (some) text(g, bpm, {q.x + q.w - 22 - tw, q.y, tw, q.h}, type::Small, s.quiet, StringAlignmentFar);
+            chevron(g, q.x + q.w - 12, q.y + q.h / 2, s.quiet); }
+        if (const Box& q = grooveBox; inDamage(q)) { // the pattern: a row for each pad it plays, a column for each sixteenth
+            if (hover == 3001) fill(g, q, s.controlHot); const nb::Pattern& p = d.groove;
+            if (!p.count) text(g, L"Grooves: drum patterns for every kit. Click to pick one.", q, type::Body, s.quiet);
+            else { int rows[kPads], n = 0; bool used[kPads] = {}; for (int i = 0; i < p.count; ++i) used[p.hit[i].pad % kPads] = true; for (int i = 0; i < kPads; ++i) rows[i] = used[i] ? n++ : -1;
+                const float x0 = q.x + 6, w = q.w - 12, cw = w / p.steps, y0 = q.y + 4, rh = (q.h - 8) / std::max(n, 4), at = d.grooveAt.load();
+                SolidBrush bar(s.rule); for (int b = 4; b < p.steps; b += 4) g.FillRectangle(&bar, x0 + b * cw - .5f, b % 16 ? q.y + q.h - 7 : q.y + 3, 1.f, b % 16 ? 4.f : q.h - 6);
+                for (int i = 0; i < p.count; ++i) { const GrooveHit& h = p.hit[i]; SolidBrush dot(at >= 0 && (int)at == h.step ? s.lamp : mixColour(s.off, s.words, std::clamp(h.vel, 0.f, 1.f))); g.FillRectangle(&dot, x0 + h.at * cw + 1, y0 + (n - 1 - rows[h.pad % kPads]) * rh, std::max(2.f, cw - 2), std::max(1.5f, rh - 1)); }
+                if (at >= 0) { SolidBrush head(s.lamp); g.FillRectangle(&head, x0 + at * cw, q.y + 2, 1.5f, q.h - 4); } }
+        }
+        if (inDamage(hintBox)) { const std::wstring t = hintText(); const size_t nl = t.find(L'\n'); left(g, t.substr(0, nl), {hintBox.x, hintBox.y + 4, hintBox.w, 20}, s.words);
+            if (nl != std::wstring::npos) left(g, t.substr(nl + 1), {hintBox.x, hintBox.y + 24, hintBox.w, 20}, s.quiet); }
     }
     std::wstring hintOf(int c) { // one line on what the control under the mouse does
         const Ctl& k = ctls[c]; const int m = std::clamp((int)std::lround(sound().model), 0, kNumModels - 1);
@@ -714,7 +980,8 @@ private:
     }
     std::wstring hintText() {
         if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfAggro ? L"Aggro" : k.of == OfTouch ? toWide(paramName(kTouchParam + k.field)) : k.of == OfMaster ? toWide(kMasterFields[k.field].name) : k.of == OfEvery || tab == TabQuick ? std::wstring(k.label) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
-        if (hover >= 1000 && hover < 2000) return L"Click a pad to hear and select it: higher up is harder.\nDrag it onto another pad to swap them. Right-click for more.";
+        if (hover >= 1000 && hover < 2000) { const int i = hover - 1000; const Pad& p = d.kit.pad[bank * kPadsPerBank + i]; std::wstring id = std::wstring(1, L'A' + bank) + std::to_wstring(i + 1); // 1.0.13: the name in full, whatever the sticker could hold
+            return id + (p.empty() ? std::wstring(L": an empty pad.") : L" " + toWide(p.name) + L".") + L" Click a pad to hear and select it: higher up is harder.\nDrag it onto another pad to swap them. Right-click for more."; }
         if (hover == 3000) return L"The selected pad's hit.\nDrag it out of the window to get it as a WAV file.";
         if (hover == 3001) return d.groove.count ? L"The groove, one row for each pad it plays.\nDrag it out of the window to get it as a MIDI file with this kit's notes." : L"Grooves are drum patterns for every kit.\nClick to pick one.";
         if (hover == 2000 + BGPlay) return L"Plays the groove on its own, at the song's tempo.\nClick again to stop.";
@@ -724,7 +991,7 @@ private:
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";
         if (hover == 2000 + BTouchTab) return L"Touch: how the kit is played. Brush pressure and sweep speed, the toms' glide and shell,\nand how the grooves' percussion leans and how loud their ghost strokes are.";
         if (hover == 2000 + BFlairTab) return L"Flair: adds fills, variations, extra hits and pauses to the groove,\nso it becomes an eight-bar part of its own. A dot shows when it is on.";
-        if (hover >= 2000 + BFx && hover <= 2000 + BFxLast) return L"FX states: Dry has no reverb, echo or bus compression. Room, Mix and Big add more space and glue.\nAGGRO works in all four. Knobs you turn on MASTER and PAD are kept in the state you are in.";
+        if (hover >= 2000 + BFx && hover <= 2000 + BFxLast) return L"FX states: Dry has no reverb, echo or bus compression. Room, Mix and Big add more space and glue.\nAGGRO works in all four. Knobs you turn on Master and Pad are kept in the state you are in.";
         if (hover == 2000 + BFlairOn) return L"Switches Flair on and off. Off, the groove plays as it was written.";
         if (hover == 2000 + BFlairRoll) return L"Deals a new version with the same settings.\nThe version you have is saved with the project and goes into the piano roll and MIDI as you hear it.";
         if (hover >= 2000 + BFlairCell && hover <= 2000 + BFlairLast) { static const wchar_t* const h[4] = {L"How often it comes: never, or in the last bar of every 1, 2, 4 or 8 bars.", L"How long it lasts: half a beat, a beat, half a bar or the whole bar.", L"Where in the bar it sits: at the start, in the middle or at the end.", L"How much it changes the groove."}; return std::wstring(h[(hover - 2000 - BFlairCell) % 4]) + L"\nClick for the next choice, right-click for the one before."; }
@@ -740,26 +1007,6 @@ private:
         return L"Drag a knob up or down. Shift is finer, a double-click resets.\nCtrl+click types a value. Bank A plays the notes from " + noteName(kFirstNote) + L" up.";
 #endif
     }
-    // 1.0.6: what never changes (the wall, the ice, the band with the name) is drawn once and kept; a redraw copies it back
-    // under whatever changed, instead of drawing the whole rink again for one glowing pad.
-    void backdrop(Graphics& g, const Skin& s) {
-        { LinearGradientBrush wall(PointF(0, 0), PointF(0, (float)H), s.top, s.bottom); g.FillRectangle(&wall, 0.f, 0.f, (float)W, (float)H); }
-        rink(g);
-        // the band along the top, and the name on a sticker of its own
-        if (inDamage({0, 0, (float)W, 62})) {
-            SolidBrush head(s.head); g.FillRectangle(&head, 0.f, 0.f, (float)W, 60.f); SolidBrush edge(s.accent); g.FillRectangle(&edge, 0.f, 60.f, (float)W, 3.f);
-            std::vector<PointF> v; stickerShape(v, 3, 152, 33, 128, -.035f, 1); for (auto& p : v) p.Y = 33 + (p.Y - 33) * .27f; SolidBrush sh(Color(80, 0, 0, 0)); for (auto& p : v) { p.X += 2; p.Y += 3; } g.FillPolygon(&sh, v.data(), 4); for (auto& p : v) { p.X -= 2; p.Y -= 3; }
-            SolidBrush rim(Color(255, 250, 250, 246)); g.FillPolygon(&rim, v.data(), 4);
-            stickerShape(v, 3, 152, 33, 122, -.035f, 1); for (auto& p : v) p.Y = 33 + (p.Y - 33) * .24f; SolidBrush fill(Color(255, 255, 208, 0)); g.FillPolygon(&fill, v.data(), 4);
-            text(g, L"NIILBONGO", {30, 14, 244, 36}, 30, Color(255, 18, 20, 19), StringAlignmentCenter, FontStyleBold);
-            // 1.0.3: the band is the boards of a rink: seams between its panels, and two crossed sticks over a puck beside the name
-            { Pen seam(Color(34, 0, 0, 0), 1); for (float x = 430; x < W; x += 152) g.DrawLine(&seam, x, 0.f, x, 60.f); }
-            { const float cx = 294, cy = 30; const Color wood = s.headText; Pen shaft(wood, 3.2f), dark(Color(90, 0, 0, 0), 3.2f);
-              for (int side = -1; side <= 1; side += 2) { const float x0 = cx + side * 13, y0 = cy - 19, x1 = cx - side * 9, y1 = cy + 12, x2 = cx - side * 19, y2 = cy + 15; // handle top, heel, toe of the blade
-                  g.DrawLine(&dark, x0 + 1, y0 + 2, x1 + 1, y1 + 2); g.DrawLine(&shaft, x0, y0, x1, y1); g.DrawLine(&shaft, x1, y1, x2, y2); }
-              SolidBrush rubber(Color(255, 18, 20, 19)), top(Color(255, 58, 62, 64)); g.FillEllipse(&rubber, cx - 8, cy + 11, 16.f, 8.f); g.FillEllipse(&top, cx - 8, cy + 9, 16.f, 7.f); }
-        }
-    }
     void tidyDamage() { // many small changes at once cost more than one larger one
         if (all || damage.size() < 2) return;
         Box u = damage[0]; float sum = 0; for (const Box& k : damage) { const float x1 = std::max(u.x + u.w, k.x + k.w), y1 = std::max(u.y + u.h, k.y + k.h); u.x = std::min(u.x, k.x); u.y = std::min(u.y, k.y); u.w = x1 - u.x; u.h = y1 - u.y; sum += k.w * k.h; }
@@ -767,7 +1014,7 @@ private:
         if (ua < 1.5f * sum || damage.size() > 6) { if (ua > (damage.size() > 6 ? .6f : .85f) * whole) { all = true; damage.clear(); } else damage = {u}; }
     }
     Area paint(Graphics& g, bool fresh) {
-        if (!family) pickFont();
+        if (!face) face.open();
         if (fresh) { all = true; damage.clear(); }
         if (!all && damage.empty()) return {};
         tidyDamage(); const Skin& s = skin();
@@ -786,107 +1033,22 @@ private:
 #else
         backdrop(g, s);
 #endif
-        button(g, BPrev, L"\x2039", false, 20); button(g, BNext, L"\x203A", false, 20); button(g, BMenu, L"\x2261", false, 22);
-        for (int u = 0; u < 2; ++u) { const int id = u ? BRedo : BUndo; const Box& q = btn[id]; if (!inDamage(q)) continue; const bool can = !(u ? redo : undo).empty(); button(g, id, L""); // a curved arrow each, drawn so that no font is needed
-            const float cx = q.x + q.w / 2, cy = q.y + q.h / 2 + 2, dir = u ? 1.f : -1.f; Pen arc(can ? s.text : fade(s.soft, 110), 2.2f); g.DrawArc(&arc, cx - 8, cy - 8, 16.f, 16.f, u ? 180.f : 250.f, 110.f);
-            PointF t[3] = {PointF(cx + dir * 12, cy - 1), PointF(cx + dir * 4, cy - 3), PointF(cx + dir * 9, cy - 9)}; SolidBrush tip(can ? s.text : fade(s.soft, 110)); g.FillPolygon(&tip, t, 3); }
-        if (inDamage(btn[BKit])) { button(g, BKit, L""); const int f = factoryIndex(); const std::wstring kind = f >= 0 ? (d.kit.kind == DrumKit ? L"Drum kit" : L"Percussion kit") : L"My kit";
-            text(g, toWide(d.kit.name), {btn[BKit].x + 12, btn[BKit].y, btn[BKit].w - 120, btn[BKit].h}, 17, s.text, StringAlignmentNear, FontStyleBold); text(g, kind, {btn[BKit].x + btn[BKit].w - 130, btn[BKit].y, 104, btn[BKit].h}, 12.5f, s.soft, StringAlignmentFar);
-            const Box& q = btn[BKit]; PointF t[3] = {PointF(q.x + q.w - 19, q.y + q.h / 2 - 3), PointF(q.x + q.w - 9, q.y + q.h / 2 - 3), PointF(q.x + q.w - 14, q.y + q.h / 2 + 3)}; SolidBrush o(s.accent); g.FillPolygon(&o, t, 3); }
-        if (inDamage(meterBox)) { // level: full width is the limiter's ceiling; the right end lights up while the limiter works
-            const Box& m = meterBox; const float db = seenMeter > 0 ? 20 * std::log10(seenMeter) : -60, f = std::clamp((db + 48) / 47, 0.f, 1.f); SolidBrush tr(fade(s.track, 255)), lv(s.accent), hot(Color(255, 232, 72, 40));
-            const int segs = 32; const float sw = m.w / segs; // 1.0.3: lamps in a row, as on a scoreboard; the last ones red, the very last the limiter's
-            for (int i = 0; i < segs; ++i) { const bool on = (i + .5f) / segs <= f, last = i == segs - 1; g.FillRectangle(last ? (seenLimit < .97f ? &hot : &tr) : on ? (i >= segs - 4 ? &hot : &lv) : &tr, m.x + i * sw, m.y + 12, sw - 2, 10.f); }
-        }
+        scoreboard(g); tools(g);
+        tabWord(g, BQuick, L"Quick", tab == TabQuick); tabWord(g, BSound, L"Sound", tab == TabSound); tabWord(g, BPadTab, L"Pad", tab == TabPad);
+        tabWord(g, BMaster, L"Master", tab == TabMaster); tabWord(g, BTouchTab, L"Touch", tab == TabTouch); tabWord(g, BFlairTab, L"Flair", tab == TabFlair, d.flair.on && tab != TabFlair);
         for (int i = 0; i < kPadsPerBank; ++i) drawPad(g, i);
-        for (int b = 0; b < kBanks; ++b) { bool some = false, hit = false; for (int i = 0; i < kPadsPerBank; ++i) { some |= !d.kit.pad[b * kPadsPerBank + i].empty(); hit |= lit[b * kPadsPerBank + i] > 0; }
-            button(g, BBank + b, std::wstring(1, L'A' + b), b == bank, 16); if (inDamage(btn[BBank + b]) && some && b != bank) { SolidBrush dot(hit ? s.text : s.accent); g.FillEllipse(&dot, btn[BBank + b].x + btn[BBank + b].w - 11, btn[BBank + b].y + 5, 6.f, 6.f); } }
-        button(g, BSendAll, host.insideFL() ? L"Pads to mixer tracks" : L"Pads to outputs");
-        // the groove strip
-        { const bool going = d.grooveAt.load() >= 0 || d.grooveOn.load(); const Box& q = btn[BGPlay];
-          if (inDamage(q)) { button(g, BGPlay, L"", going); SolidBrush ink(going ? s.onAccent : s.text); const float cx = q.x + q.w / 2, cy = q.y + q.h / 2;
-              if (going) g.FillRectangle(&ink, cx - 6, cy - 6, 12.f, 12.f); else { PointF t[3] = {PointF(cx - 5, cy - 8), PointF(cx + 8, cy), PointF(cx - 5, cy + 8)}; g.FillPolygon(&ink, t, 3); } } }
-        button(g, BGPrev, L"\x2039", false, 18); button(g, BGNext, L"\x203A", false, 18); if (shown(BGRoll)) button(g, BGRoll, L"To piano roll", false, 12.5f); if (shown(BGSong)) button(g, BGSong, L"With song", d.follow.load(), 12.5f); else if (inDamage(btn[BGSong])) text(g, L"Space plays", btn[BGSong], 12, s.soft);
-        if (inDamage(btn[BGroove])) { const Box& q = btn[BGroove]; button(g, BGroove, L""); const bool some = d.groove.count > 0; char t[24]; std::snprintf(t, sizeof t, "%d bpm%s", (int)std::lround(d.groove.bpm), d.gSpeed == 0 ? " /2" : d.gSpeed == 2 ? " x2" : "");
-            text(g, some ? toWide(d.groove.name) : L"No groove", {q.x + 10, q.y, q.w - 98, q.h}, 14.5f, some ? s.text : s.soft, StringAlignmentNear, FontStyleBold); if (some) text(g, toWide(t), {q.x + q.w - 100, q.y, 76, q.h}, 12, s.soft, StringAlignmentFar);
-            PointF a[3] = {PointF(q.x + q.w - 18, q.y + q.h / 2 - 3), PointF(q.x + q.w - 8, q.y + q.h / 2 - 3), PointF(q.x + q.w - 13, q.y + q.h / 2 + 3)}; SolidBrush o(s.accent); g.FillPolygon(&o, a, 3); }
-        if (inDamage(grooveBox)) { // the pattern: a row for each pad it plays, a column for each sixteenth
-            const Box& q = grooveBox; plate(g, q, s.panel, hover == 3001 ? s.accent : s.line, 8); const nb::Pattern& p = d.groove;
-            if (!p.count) text(g, L"Grooves: drum patterns for every kit. Click to pick one.", q, 12.5f, s.soft);
-            else { int rows[kPads], n = 0; bool used[kPads] = {}; for (int i = 0; i < p.count; ++i) used[p.hit[i].pad % kPads] = true; for (int i = 0; i < kPads; ++i) if (used[i]) rows[i] = n++; else rows[i] = -1;
-                const float x0 = q.x + 8, w = q.w - 16, cw = w / p.steps, y0 = q.y + 5, rh = (q.h - 10) / std::max(n, 4), at = d.grooveAt.load();
-                SolidBrush bar(fade(s.line, 150)); for (int b = 4; b < p.steps; b += 4) g.FillRectangle(&bar, x0 + b * cw - .5f, b % 16 ? q.y + q.h - 8 : q.y + 4, 1.f, b % 16 ? 4.f : q.h - 8);
-                for (int i = 0; i < p.count; ++i) { const GrooveHit& h = p.hit[i]; SolidBrush dot(fade(at >= 0 && (int)at == h.step ? s.text : s.accent, (int)(90 + 165 * h.vel))); g.FillRectangle(&dot, x0 + h.at * cw + 1, y0 + (n - 1 - rows[h.pad % kPads]) * rh, std::max(2.f, cw - 2), std::max(1.5f, rh - 1)); }
-                if (at >= 0) { SolidBrush head(s.text); g.FillRectangle(&head, x0 + at * cw, q.y + 3, 1.5f, q.h - 6); } }
-        }
-        // the page
-        const Box page{kPageX, kPageY + 34, kPageW, kPageH - 34};
-        if (all) plate(g, page, s.panel, s.line, 8);
-        else { bool edge = false; SolidBrush flat(s.panel); /* 1.0.6: a change well inside the page only needs its own patch of the page's colour */
-            for (const Box& k : damage) { if (!(page.x < k.x + k.w && k.x < page.x + page.w && page.y < k.y + k.h && k.y < page.y + page.h)) continue;
-                if (s.panel.GetA() == 255 && k.x > page.x + 12 && k.y > page.y + 12 && k.x + k.w < page.x + page.w - 12 && k.y + k.h < page.y + page.h - 12) g.FillRectangle(&flat, k.x - 2, k.y - 2, k.w + 4, k.h + 4); else edge = true; }
-            if (edge) plate(g, page, s.panel, s.line, 8); }
-        button(g, BQuick, L"QUICK", tab == TabQuick, 13); button(g, BSound, L"SOUND", tab == TabSound, 13); button(g, BPadTab, L"PAD", tab == TabPad, 13); button(g, BMaster, L"MASTER", tab == TabMaster, 13); button(g, BTouchTab, L"TOUCH", tab == TabTouch, 13); button(g, BFlairTab, L"FLAIR", tab == TabFlair, 13);
-        if (inDamage(btn[BFlairTab]) && d.flair.on && tab != TabFlair) { SolidBrush dot(s.accent); g.FillEllipse(&dot, btn[BFlairTab].x + btn[BFlairTab].w - 10, btn[BFlairTab].y + 4, 6.f, 6.f); }
-        if (inDamage(btn[BName])) { button(g, BName, L""); const std::wstring nm = pad().empty() ? L"Empty pad" : toWide(pad().name); text(g, std::wstring(1, L'A' + sel / kPadsPerBank) + std::to_wstring(sel % kPadsPerBank + 1) + L"   " + nm, {btn[BName].x + 10, btn[BName].y, btn[BName].w - 20, btn[BName].h}, 14, s.text, StringAlignmentNear, FontStyleBold); }
-        if (tab == TabSound) {
-            for (int l = 0; l < kLayers; ++l) { button(g, BLayer + l, std::to_wstring(l + 1), l == layer); if (inDamage(btn[BLayer + l]) && pad().layer[l].on > .5f && l != layer) { SolidBrush dot(s.accent); g.FillEllipse(&dot, btn[BLayer + l].x + btn[BLayer + l].w - 11, btn[BLayer + l].y + 5, 6.f, 6.f); } }
-            button(g, BLayerOn, sound().on > .5f ? L"Layer on" : L"Layer off", sound().on > .5f, 12.5f);
-            if (inDamage({kPageX + 276, kPageY + 42, 244, 28})) text(g, L"Layers: each plays in its own Vel range", {kPageX + 276, kPageY + 42, 242, 28}, 12, s.soft, StringAlignmentFar);
-        } else if (tab == TabQuick) {
-            button(g, BMute, L"Mute", pad().fx.mute > .5f, 13); button(g, BSolo, L"Solo", pad().fx.solo > .5f, 13);
-            if (inDamage({kPageX + 170, kPageY + 42, 350, 28})) text(g, L"The pad's character. Every detail is on SOUND and PAD", {kPageX + 170, kPageY + 42, 350, 28}, 12, s.soft, StringAlignmentFar);
-            { const Box cap{kPageX + 12, kPageY + 368, 142, 22}; if (inDamage(cap)) text(g, L"FX", cap, 17, s.accent, StringAlignmentCenter, FontStyleBold); } /* 1.0.8: the whole kit's effects in one click */
-            for (int i = 0; i < kFxStates; ++i) button(g, BFx + i, toWide(kFxNames[i]), d.kit.fxIndex() == i, 13.5f);
-            { const Box say{kPageX + 360, kPageY + 398, kPageW - 374, 82}; if (inDamage(say)) { static const wchar_t* const what[kFxStates][2] = {{L"Dry: no reverb or echo,", L"ready for your own effects"}, {L"Room: a short natural", L"room with light glue"}, {L"Mix: the kit as produced,", L"reverb, echo and glue"}, {L"Big: a large space,", L"longer echo, more glue"}}; const int i = d.kit.fxIndex(); text(g, what[i][0], {say.x, say.y + 8, say.w, 20}, 12, s.soft, StringAlignmentNear); text(g, what[i][1], {say.x, say.y + 28, say.w, 20}, 12, s.soft, StringAlignmentNear); } }
-        } else if (tab == TabPad) {
-            button(g, BMute, L"Mute", pad().fx.mute > .5f, 13); button(g, BSolo, L"Solo", pad().fx.solo > .5f, 13);
-            if (inDamage({kPageX + 170, kPageY + 42, 350, 28})) text(g, L"The pad's own effects and where it goes", {kPageX + 170, kPageY + 42, 350, 28}, 12, s.soft, StringAlignmentFar);
-        } else if (tab == TabTouch) { // 1.0.11 (Eetu's brief): the whole kit's touch, 50 % as made
-            static const wchar_t* const caption[3] = {L"BRUSHES AND TOMS", L"GROOVES", L"TUNING"}; static const float rule[3] = {136, 70, 62}; // 1.0.13: the tuning row
-            for (int r = 0; r < 3; ++r) { const Box c{kPageX + 14, kMasterY - 21 + r * kMasterPitch, kPageW - 28, 18}; if (!inDamage(c)) continue; text(g, caption[r], c, 11.5f, s.soft, StringAlignmentNear, FontStyleBold); Pen pn(s.line, 1); g.DrawLine(&pn, c.x + rule[r], c.y + 9.5f, c.x + c.w, c.y + 9.5f); }
-            const Box note1{kPageX + 3 + 4 * 75 + 16, kMasterY + 31, 200, 58}, note2{kPageX + 3 + 2 * 75 + 16, kMasterY + kMasterPitch + 31, 340, 58}, note3{kPageX + 3 + 5 * 75 + 16, kMasterY + 2 * kMasterPitch + 31, 126, 58};
-            if (inDamage(note3)) { text(g, L"Each group of pads,", {note3.x, note3.y, note3.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"set on the Pad tab.", {note3.x, note3.y + 18, note3.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"Cymbals stay as made.", {note3.x, note3.y + 36, note3.w, 18}, 12, s.soft, StringAlignmentNear); }
-            if (inDamage(note1)) { text(g, L"Every brush sweep and every tom", {note1.x, note1.y, note1.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"in the kit. 50 % is the kit as", {note1.x, note1.y + 18, note1.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"made.", {note1.x, note1.y + 36, note1.w, 18}, 12, s.soft, StringAlignmentNear); }
-            if (inDamage(note2)) { text(g, L"How far the percussion leans ahead of the beat and", {note2.x, note2.y, note2.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"drifts, and how loud the ghost strokes are. In the", {note2.x, note2.y + 18, note2.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"piano roll and MIDI too.", {note2.x, note2.y + 36, note2.w, 18}, 12, s.soft, StringAlignmentNear); }
-        } else if (tab == TabFlair) { // 1.0.5 (Eetu): fills, variations, hits and pauses for the groove, each with how often, how long, where and how much
-            button(g, BFlairOn, d.flair.on ? L"Flair on" : L"Flair off", d.flair.on != 0, 13); button(g, BFlairRoll, L"Roll again", false, 13);
-            if (inDamage({kPageX + 226, kPageY + 46, 290, 30})) text(g, L"Makes the groove an eight-bar part of its own", {kPageX + 226, kPageY + 46, 290, 30}, 12, s.soft, StringAlignmentFar);
-            static const wchar_t* const head[4] = {L"HOW OFTEN", L"HOW LONG", L"WHERE", L"AMOUNT"}; static const wchar_t* const row[4] = {L"Fills", L"Variations", L"Hits", L"Pauses"};
-            for (int c = 0; c < 4; ++c) { const Box h{btn[BFlairCell + c].x, kPageY + 100, 98, 20}; if (inDamage(h)) text(g, head[c], h, 11.5f, s.soft, StringAlignmentCenter, FontStyleBold); }
-            for (int r = 0; r < 4; ++r) { const Box l{kPageX + 14, btn[BFlairCell + r * 4].y, 90, 38}; if (inDamage(l)) text(g, row[r], l, 14, d.flair.on && d.flair.part[r].every ? s.text : s.soft, StringAlignmentNear, FontStyleBold);
-                for (int c = 0; c < 4; ++c) button(g, BFlairCell + r * 4 + c, flairLabel(r * 4 + c), c == 0 && d.flair.on && d.flair.part[r].every, 12.5f); }
-            const Box note{kPageX + 14, kPageY + 352, kPageW - 28, 120};
-            if (inDamage(note)) { static const wchar_t* const line[4] = {L"Fills: a run on the snare and toms. From 50 % a crash follows on the next bar.", L"Variations: hits moved, dropped or accented.   Hits: quiet extra notes.", L"Pauses: the groove drops out. At 100 % everything, below that a few hits stay.", L"Click a box for the next choice, right-click for the one before. Roll again deals a new version."};
-                for (int i = 0; i < 4; ++i) text(g, line[i], {note.x, note.y + i * 22.f + (i == 3 ? 12 : 0), note.w, 20}, 12, s.soft, StringAlignmentNear); }
-        } else {
-            static const wchar_t* const caption[3] = {L"REVERB BUS", L"DELAY BUS", L"MAIN OUTPUT"};
-            for (int r = 0; r < 3; ++r) { const Box c{kPageX + 14, kMasterY - 21 + r * kMasterPitch, kPageW - 28, 18}; if (!inDamage(c)) continue; text(g, caption[r], c, 11.5f, s.soft, StringAlignmentNear, FontStyleBold); Pen pn(s.line, 1); g.DrawLine(&pn, c.x + 96, c.y + 9.5f, c.x + c.w, c.y + 9.5f); }
-            const Box note1{kPageX + 3 + 4 * 75 + 16, kMasterY + 40, 200, 40}, note2{kPageX + 3 + 5 * 75 + 16, kMasterY + kMasterPitch + 31, 126, 58};
-            if (inDamage(note1)) { text(g, L"Pads send here with the Reverb", {note1.x, note1.y, note1.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"knob on their Pad tab.", {note1.x, note1.y + 18, note1.w, 18}, 12, s.soft, StringAlignmentNear); }
-            if (inDamage(note2)) { text(g, L"Pads send here with", {note2.x, note2.y, note2.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"the Delay knob on", {note2.x, note2.y + 18, note2.w, 18}, 12, s.soft, StringAlignmentNear); text(g, L"their Pad tab.", {note2.x, note2.y + 36, note2.w, 18}, 12, s.soft, StringAlignmentNear); }
-        }
-        const bool off = tab == TabSound && sound().on < .5f;
+        banks(g); padBand(g); page(g);
         for (size_t c = 0; c < ctls.size(); ++c) knob(g, (int)c);
-        if (off && inDamage(page)) { SolidBrush veil(fade(s.panel, 170)); g.FillRectangle(&veil, kPageX + 2, kPageY + 78, kPageW - 4, kPageH - 82); text(g, pad().empty() ? L"An empty pad. Switch the layer on to start a sound, or paste a pad here." : L"This layer is off.", {kPageX, kPageY + 240, kPageW, 30}, 15, s.text); }
-        // the foot: hints on the left, the hit's picture on the right
-        if (inDamage(hintBox)) { const std::wstring t = hintText(); const size_t nl = t.find(L'\n'); text(g, t.substr(0, nl), {hintBox.x + 2, hintBox.y + 6, hintBox.w, 20}, 13.5f, s.text, StringAlignmentNear); if (nl != std::wstring::npos) text(g, t.substr(nl + 1), {hintBox.x + 2, hintBox.y + 28, hintBox.w, 20}, 12.5f, s.soft, StringAlignmentNear); }
-        if (inDamage(waveBox)) {
-            plate(g, waveBox, s.panel, hover == 3000 ? s.accent : s.line, 8); const float mid = waveBox.y + waveBox.h / 2, half = waveBox.h / 2 - 6;
-            if (wave.empty()) text(g, pad().empty() ? L"" : L"...", waveBox, 13, s.soft);
-            else { Pen pn(s.accent, 1); const int cols = (int)wave.size() / 2; float top = .05f; for (float x : wave) top = std::max(top, std::fabs(x));
-                for (int i = 0; i < cols; ++i) { const float x = waveBox.x + 8 + (waveBox.w - 16) * i / cols, lo = wave[2 * i] / top, hi = wave[2 * i + 1] / top; g.DrawLine(&pn, x, mid - hi * half - .5f, x, mid - lo * half + .5f); }
-                char t[40]; std::snprintf(t, sizeof t, "%.2f s   drag out as WAV", waveSeconds); text(g, toWide(t), {waveBox.x, waveBox.y + 2, waveBox.w - 10, 16}, 11.5f, s.soft, StringAlignmentFar); }
-        }
+        foot(g);
         Area a{0, 0, width(), height()}; if (!all) { Box u = damage[0]; for (const Box& k : damage) { const float x1 = std::max(u.x + u.w, k.x + k.w), y1 = std::max(u.y + u.h, k.y + k.h); u.x = std::min(u.x, k.x); u.y = std::min(u.y, k.y); u.w = x1 - u.x; u.h = y1 - u.y; } a = device(u); }
         all = false; damage.clear(); return a;
     }
 
-    DrumHost& host; Drums& d; std::unique_ptr<PanelWindow> win; std::unique_ptr<FontFamily> family;
+    DrumHost& host; Drums& d; std::unique_ptr<PanelWindow> win; Typeface face;
 #ifdef _WIN32
     std::map<int, std::unique_ptr<Font>> fonts; std::unique_ptr<StringFormat> formats[3];
 #endif
-    std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1, seenFx = -1; bool grabGroove = false;
+    std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1, seenFx = -1, seenTempo = -1; bool grabGroove = false;
     int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping;
     std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0;
     float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;

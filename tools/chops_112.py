@@ -36,7 +36,7 @@ sub('Rock', 'Punk', 70, 172, 0, [MAJOR, MINOR, MIXO], [P(0, 3, 4, 4), P(0, 5, 3,
 # Acoustic: 300
 sub('Acoustic', 'Jazz', 80, 126, 58, [MAJOR, DORIAN, MELO], [P(1, 4, 0, 5), P(0, 5, 1, 4), P(2, 5, 1, 4), PH(1, 4) + PH(0, 5) + PH(1, 4) + P(0), P(0, 0, 3, 3)], 9, 'walking', 'comp', 'jazz_line', 'jazz_arp', (4, 8), major=True)
 sub('Acoustic', 'Soul', 70, 94, 26, [DORIAN, MAJOR, MINOR], [P(1, 4, 0, 5), P(0, 3, 2, 4), P(3, 2, 1, 4), P(0, 5, 3, 4), P2(0, 3)], 9, 'soul', 'soul_keys', 'soul_line', 'piano_arp', (2, 4), major=True)
-sub('Acoustic', 'Blues', 80, 100, 62, [MIXO, DORIAN, MINOR], [P(0, 0, 0, 0), P(0, 0, 3, 3), P(4, 3, 0, 0), P(0, 0, 0, 0) + P(3, 3, 0, 0) + P(4, 3, 0, 4), P2(0, 3)], 7, 'blues', 'blues_comp', 'blues_lick', 'blues_arp', (2, 4, 8))
+sub('Acoustic', 'Blues', 80, 100, 45, [MIXO, DORIAN, MINOR], [P(0, 0, 0, 0), P(0, 0, 3, 3), P(4, 3, 0, 0), P(0, 0, 0, 0) + P(3, 3, 0, 0) + P(4, 3, 0, 4), P2(0, 3)], 7, 'blues', 'blues_comp', 'blues_lick', 'blues_arp', (2, 4, 8))
 sub('Acoustic', 'House', 70, 122, 8, [MINOR, DORIAN, MAJOR], [P(0, 5, 3, 4), P(0, 3), P(5, 3, 0, 4), P(0, 6, 5, 4), P2(0, 5)], 7, 'octave', 'piano', 'piano_lead', 'piano_arp', (2, 4), major=True)
 # Electronic: 300
 sub('Electronic', 'Synthwave', 60, 104, 0, [MINOR, DORIAN, MAJOR], [P(0, 5, 2, 6), P(0, 3, 5, 4), P(5, 6, 0, 0), P(0, 6, 5, 3)], 7, 'octave', 'wave_chords', 'anthem', 'wave_arp', (4, 8))

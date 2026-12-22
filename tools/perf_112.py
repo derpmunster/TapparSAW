@@ -223,9 +223,20 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                     elif r < (.25 if sub == 'Pop' else .4): P.strum(b + t, 2, c, top[-2:], rnd.uniform(.3, .42), up=t16 % 2 == 1, chk=True)  # ghost mutes between the strums, two strings
                     elif r < .45: P.strum(b + t, 3, c, top[-2:], uv(rnd, .48, .6), up=True)
             elif sub == 'Blues':
-                for t in range(0, bl, 12):
-                    P.strum(b + t, 12 if (hole and t == 36) else 7, c, ps, dv(rnd, .7, .84), palm=1 if pattern == 2 else 0)
-                    if rb.random() < .7 and not (hole and t == 36): P.strum(b + t + 6, 4, c, top[-2:], uv(rnd, .5, .62), up=True, chk=rb.random() < .3)
+                turn = total >= 4 and b // BAR >= total - 2; inLast = b // BAR == total - 1; k0 = (b % BAR) // 12  # 1.13 cycle 17: the turnaround fills the last two bars of a phrase of four or more (a half-bar chord carries the walk on)
+                if turn and not inLast:  # the walk-down: the chord's root falls a fret a beat on the B string (root, major seventh, seventh, sixth) over the thumb's bass
+                    f = (ch.root - OPEN[4]) % 12; f += 12 if f < 5 else 0
+                    for k, t in enumerate(range(0, bl, 12)):
+                        k += k0; P.note(b + t, 11, ps[0], v[ps[0]], dv(rnd, .7, .8), push=-2); P.note(b + t, 10, 4, f - k, dv(rnd, .68, .8), push=2)
+                        if rb.random() < .6: P.note(b + t + 6, 5, 5, max(0, f - k - 2) if k < 3 else f - 3 - 2, uv(rnd, .5, .6), push=2)  # the high E answers between the beats
+                elif turn:  # the last bar: the shuffle stops on beat four for the top of the form, a muted pickup on the and
+                    for t in range(0, bl, 12):
+                        if k0 * 12 + t >= 36: P.strum(b + t, 2, c, ps, dv(rnd, .8, .9)); P.strum(b + t + 6, 3, c, top[-2:], uv(rnd, .45, .55), up=True, chk=True)
+                        else: P.strum(b + t, 7, c, ps, dv(rnd, .72, .86), palm=1 if pattern == 2 else 0); P.strum(b + t + 6, 4, c, top[-2:], uv(rnd, .5, .62), up=True)
+                else:
+                    for t in range(0, bl, 12):
+                        P.strum(b + t, 12 if (hole and t == 36) else 7, c, ps, dv(rnd, .7, .84), palm=1 if pattern == 2 else 0)
+                        if rb.random() < .7 and not (hole and t == 36): P.strum(b + t + 6, 4, c, top[-2:], uv(rnd, .5, .62), up=True, chk=rb.random() < .3)
             elif sub == 'House':
                 for t in range(0, bl, 12):
                     if t == 0 and first and rb.random() < .5: P.strum(b, 3, c, ps, dv(rnd, .7, .8), palm=2)
@@ -276,8 +287,15 @@ def bassline(P, sub, segs, bars, scale, ext, rnd):
                     P.note(b + t, 18 if t == 0 else 10 if t == 30 else 6, ss, ff, dv(rnd, vel - .06, vel + .06), push=3)
                 if rnd.random() < .4: P.note(b + 9, 2, s, f, .35, kind=CHK)  # a ghost
             elif sub == 'Blues':  # the boogie: 1 5 6 b7 on two strings, a shuffle (the row swings)
+                turn = bars >= 4 and b // BAR >= bars - 2; inLast = b // BAR == bars - 1; k0 = (b % BAR) // 12  # 1.13 cycle 17: the turnaround's last two bars (a half-bar chord carries the walk on)
+                if turn and not inLast:  # the walk-down with the chords: root, major seventh, seventh, sixth, a beat each
+                    ws, wf = (s, f) if f >= 3 else (s + 2, f + 2)  # a root too low on its string walks down from its octave on the string two up
+                    for k, t in enumerate(range(0, bl, 12)): P.note(b + t, 11, ws, max(0, wf - k0 - k), dv(rnd, .76, .86), palm=0 if k0 + k == 0 else 1)
+                    continue
                 run = [(s, f), fifth, sixth, b7, sixth, fifth, (s, f), fifth] if pattern else [(s, f), fifth, sixth, fifth] * 2
-                for k, t in enumerate(range(0, bl, 6)): ss, ff = run[k % len(run)]; P.note(b + t, 5, ss, max(0, ff), dv(rnd, .74, .86) if k % 2 == 0 else dv(rnd, .62, .74), palm=1)
+                for k, t in enumerate(range(0, bl, 6)):
+                    if turn and k0 * 12 + t >= 36: break  # the stop on beat four
+                    ss, ff = run[k % len(run)]; P.note(b + t, 5, ss, max(0, ff), dv(rnd, .74, .86) if k % 2 == 0 else dv(rnd, .62, .74), palm=1)
             elif sub == 'House':  # octaves, muted
                 for k, t in enumerate(range(0, bl, 6)): ss, ff = (s, f) if k % 2 == 0 else oct_; P.note(b + t, 5, ss, ff, dv(rnd, .74, .86) if k % 2 == 0 else dv(rnd, .66, .78), palm=2)
             elif sub == 'Pop':

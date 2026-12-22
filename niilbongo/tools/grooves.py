@@ -1421,7 +1421,54 @@ PLAYED = {0: "played by a producer's hand: hat accents on the \"and\", an accent
           9: "played by a funk drummer: hats lead on the beat, the strength rising and falling over a bar or two, ghost notes no two alike, each hand and the foot a few ms off the grid in its own way",
           22: "played by a metal drummer: the cymbal hand accents the beat, the double bass two feet that differ in strength and time, bars that breathe a little",
           21: "played by a jazz drummer: ride quarter notes nearly even, 2 and 4 a touch over, the skip note softer than the beat"}
-GROOVES[:] = [player(ghosts(two_hands(g))) for g in GROOVES]
+# 1.0.13 (Eetu on Keherwa in the layering demo: "the tablas/toms are not dynamic enough, make them more like human playing"): the hand
+# drums had two levels, the written strokes and ghost taps all at .2, the same in every bar. A hand drummer's soft strokes are not one
+# level: the hand comes off an open stroke softer, grows into the next one, a run of taps swells towards where it is going, no two the
+# same; the open strokes lean on the bar's one and follow the player's strength, which rises and falls over a bar or two (walk(), as
+# Breakbeat's); the shakers move with it but never above their written level.
+HANDPLAY = {12: .8, 13: .8, 14: .9, 15: 1.0} # how far each kit's player moves (Indian the most: tabla is all touch)
+def handplay(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    if kit not in HANDPLAY or steps % 16: return g
+    label = FAMILY.get(num, (num, ""))[1]
+    if label == "Accents": return g
+    amt = HANDPLAY[kit]; vary = 0 if label == "Tight" else 1; bars = steps // 16
+    body = walk(num * 389 + 7, steps * 2, .08 * amt) if vary else [0.0] * (steps * 2)
+    pads = KITPADS[kit][2]; out = dict(parts); changed = False
+    drums = [p for p in parts if p < 300 and p % 100 < len(pads) and kind_of(kit, p % 100) in ("perc", "anchor") and pads[p % 100][3] in (4, 11)]
+    groups = {}
+    for p in drums: groups.setdefault(next((tuple(sorted(g_)) for g_ in ONE_HAND.get(kit, []) if p % 100 in g_), (p % 100,)), []).append(p)
+    for gi, (key, rows) in enumerate(sorted(groups.items())):
+        lw = walk(num * 613 + gi * 31 + 3, steps * 2, .05 * amt) if vary else [0.0] * (steps * 2)
+        rnd = random.Random(num * 7349 + gi * 17 + 1)
+        strokes = sorted((i / 1.5 if p >= 300 else i, p, i) for p in rows for i, c in enumerate(parts[p]) if c in V)
+        for n, (t, p, i) in enumerate(strokes):
+            v = V[parts[p][i]]; mood = 1 + body[int(t)] + lw[int(t)]
+            prev = strokes[n - 1] if n else None; nxt = strokes[n + 1] if n + 1 < len(strokes) else None
+            if v >= .5: # an open stroke: the bar's one a touch over, the player's strength, a little difference each time
+                f = (1.06 if int(t) % 16 == 0 else 1.0) * mood * (1 + vary * .08 * amt * rnd.uniform(-1, 1))
+                nv = min(1.0, max(.45, v * f))
+            else: # a tap: off an open stroke softer, into one stronger, a run of taps swelling towards the next open stroke
+                f = 1.0
+                if prev and V[parts[prev[1]][prev[2]]] >= .5 and t - prev[0] <= 1.01: f *= .7
+                if nxt and V[parts[nxt[1]][nxt[2]]] >= .5 and nxt[0] - t <= 1.01: f *= 1.5
+                run_to = next((m for m in range(n + 1, len(strokes)) if V[parts[strokes[m][1]][strokes[m][2]]] >= .5), None)
+                run_from = max((m for m in range(n) if V[parts[strokes[m][1]][strokes[m][2]]] >= .5), default=None)
+                if run_to is not None and run_from is not None and run_to - run_from > 3: f *= .75 + .8 * (n - run_from) / (run_to - run_from)
+                f *= mood * (1 + vary * .35 * amt * rnd.uniform(-1, 1))
+                nv = min(.45, max(.1, max(v, .24) * f)) # the 1.0.11 taps sat at .2, a shade under a hand's light touch
+            r = out[p]; out[p] = r[:i] + digit(nv) + r[i + 1:]
+    for p in parts: # shakers and rattles: moved by the player's strength, never above what is written
+        if p >= 300 or p % 100 >= len(pads) or kind_of(kit, p % 100) != "shaker" or not vary: continue
+        rnd = random.Random(num * 2671 + p); r = list(parts[p])
+        for i, c in enumerate(parts[p]):
+            if c in V: r[i] = digit(min(V[c], max(.1, V[c] * (1 + body[i]) * (1 + .07 * rnd.uniform(-1, 1)))))
+        out[p] = "".join(r)
+    if out != parts:
+        if num in CHANGES: CHANGES[num].append("played by a hand drummer: taps that grow into the open strokes and come off them, the strength rising and falling over the bars")
+        return (num, kit, name, bpm, swing, steps, out)
+    return g
+GROOVES[:] = [handplay(player(ghosts(two_hands(g)))) for g in GROOVES]
 
 # ---------------------------------------------------------------- writing
 def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit, lean in ms)

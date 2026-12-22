@@ -10,6 +10,7 @@
 #include "../engine/Controllers.h"
 #include "MacGdi.h"
 #include "Platform.h"
+#include "Fonts.h"
 
 // Objective-C classes are global to the process, and the FL and VST3 versions may be loaded together.
 #ifndef TAPPARSAW_VIEW
@@ -133,11 +134,16 @@ public:
         }
         return m;
     }
+    void fieldColours(uint32_t words, uint32_t ground) override { inkWords = words; inkGround = ground; inked = true; }
+    void ink(NSTextField* f, int h) { // the window's own typeface and colours
+        static Gdiplus::FontFamily* const face = new Gdiplus::FontFamily(L"IBMPlexSansCond-Medium", kFontMedium, kFontMediumSize); NSFont* own = face->make(h * 13 / 22.f, false); [f setFont:own ? own : [NSFont systemFontOfSize:h * 12 / 22.]]; if (!inked) return;
+        auto c = [](uint32_t v) { return Gdiplus::Color(255, v >> 16 & 255, v >> 8 & 255, v & 255).ns(); }; [f setTextColor:c(inkWords)]; [f setBackgroundColor:c(inkGround)]; [f setBordered:NO]; [f setBezeled:NO]; [f setDrawsBackground:YES]; [f setFocusRingType:NSFocusRingTypeNone];
+    }
     void typeStart(const std::wstring& t, int x, int y, int w, int h) override {
-        typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; [box setFont:[NSFont systemFontOfSize:h * 12 / 22.]]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
+        typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
     }
     void searchStart(const std::wstring& t, int x, int y, int w, int h, const std::wstring& cue, bool focus) override {
-        searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; [search setFont:[NSFont systemFontOfSize:h * 12 / 22.]];
+        searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; ink(search, h);
         [search setStringValue:Gdiplus::nsText(t.c_str())]; if (!cue.empty()) [[search cell] setPlaceholderString:Gdiplus::nsText(cue.c_str())]; [view addSubview:search]; if (focus) [[view window] makeFirstResponder:search];
     }
     std::wstring searchText() const override { return search ? wideOf([search stringValue]) : L""; }
@@ -161,7 +167,7 @@ public:
     }
     void message(const wchar_t* t) override { NSAlert* a = [[[NSAlert alloc] init] autorelease]; [a setMessageText:@"TapparSAW"]; [a setInformativeText:Gdiplus::nsText(t)]; [a addButtonWithTitle:@"OK"]; [a runModal]; }
 private:
-    TAPPARSAW_VIEW* view; TAPPARSAW_FIELD* box = nil; TAPPARSAW_SEARCH* search = nil;
+    TAPPARSAW_VIEW* view; TAPPARSAW_FIELD* box = nil; TAPPARSAW_SEARCH* search = nil; uint32_t inkWords = 0, inkGround = 0; bool inked = false;
 };
 std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<MacPanel>((NSView*)parent, w, h, e); }
 

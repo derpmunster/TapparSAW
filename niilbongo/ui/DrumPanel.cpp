@@ -17,6 +17,7 @@ namespace Gdiplus { using std::max; using std::min; }
 #endif
 #include "../../ui/Fonts.h"   // IBM Plex Sans Condensed, inside the plugin (shared with TapparSAW)
 #include "Wordmark.h"
+#include "Stickers.h"
 #include "../engine/Factory.h"
 #include "../engine/KitSwitch.h"
 #include "../engine/KitFile.h"
@@ -49,16 +50,16 @@ struct Skin {
     Color cut, lift;                    // a sticker's die-cut edge; its hard offset where the ground is light (alpha 0: none)
 };
 static const Skin kSkins[] = { // in the order of the menu's saved numbers: Classic 0, Light 1, Dark 2
-    {L"Classic", {255, 244, 246, 244}, {255, 170, 184, 177}, {255, 116, 130, 123}, {255, 255, 208, 0}, {255, 20, 22, 21},
+    {L"Classic", {255, 244, 246, 244}, {255, 178, 192, 185}, {255, 128, 142, 135}, {255, 255, 208, 0}, {255, 20, 22, 21},
      {255, 28, 35, 32}, {255, 0, 104, 56}, {255, 250, 250, 246}, {255, 255, 255, 255}, {255, 196, 228, 210}, {255, 150, 200, 170}, {255, 13, 16, 15}, {255, 54, 65, 60}, {255, 13, 16, 15},
-     {255, 50, 60, 56}, {255, 66, 79, 73}, {255, 58, 69, 64}, {255, 0, 116, 62}, {255, 0, 138, 74}, {255, 255, 255, 255},
+     {255, 50, 60, 56}, {255, 66, 79, 73}, {255, 58, 69, 64}, {255, 0, 96, 52}, {255, 0, 118, 64}, {255, 255, 255, 255},
      {255, 72, 220, 128}, {255, 255, 92, 84}, {255, 45, 56, 51}, {255, 250, 250, 246}, {0, 0, 0, 0}},
-    {L"Light", {255, 18, 26, 22}, {255, 72, 84, 78}, {255, 122, 131, 126}, {255, 0, 116, 62}, {255, 255, 255, 255},
+    {L"Light", {255, 18, 26, 22}, {255, 72, 84, 78}, {255, 110, 119, 114}, {255, 0, 116, 62}, {255, 255, 255, 255},
      {255, 234, 236, 229}, {255, 255, 255, 255}, {255, 0, 104, 56}, {255, 18, 26, 22}, {255, 72, 84, 78}, {255, 140, 148, 144}, {255, 226, 229, 220}, {255, 204, 209, 200}, {255, 255, 255, 255},
-     {255, 216, 220, 211}, {255, 200, 206, 195}, {255, 208, 212, 203}, {255, 0, 104, 56}, {255, 0, 126, 68}, {255, 255, 255, 255},
+     {255, 216, 220, 211}, {255, 200, 206, 195}, {255, 208, 212, 203}, {255, 46, 52, 49}, {255, 66, 74, 70}, {255, 255, 255, 255},
      {255, 0, 128, 64}, {255, 200, 24, 32}, {255, 214, 219, 211}, {255, 255, 255, 255}, {255, 172, 178, 166}},
-    {L"Dark", {255, 232, 234, 230}, {255, 160, 166, 162}, {255, 112, 118, 114}, {255, 255, 208, 0}, {255, 20, 22, 21},
-     {255, 36, 38, 38}, {255, 26, 28, 28}, {255, 196, 200, 194}, {255, 232, 234, 230}, {255, 160, 166, 162}, {255, 106, 112, 109}, {255, 14, 15, 15}, {255, 58, 62, 60}, {255, 14, 15, 15},
+    {L"Dark", {255, 232, 234, 230}, {255, 180, 186, 182}, {255, 128, 134, 130}, {255, 255, 208, 0}, {255, 20, 22, 21},
+     {255, 36, 38, 38}, {255, 26, 28, 28}, {255, 196, 200, 194}, {255, 232, 234, 230}, {255, 180, 186, 182}, {255, 106, 112, 109}, {255, 14, 15, 15}, {255, 58, 62, 60}, {255, 14, 15, 15},
      {255, 54, 58, 56}, {255, 70, 75, 72}, {255, 62, 66, 64}, {255, 88, 95, 91}, {255, 106, 114, 110}, {255, 240, 242, 238},
      {255, 72, 220, 128}, {255, 255, 92, 84}, {255, 52, 56, 54}, {255, 226, 228, 222}, {0, 0, 0, 0}},
 };
@@ -68,22 +69,11 @@ static const Skin& skin() { if (gSkin < 0) gSkin = std::clamp(platform::setting(
 static Color fade(Color c, int alpha) { return Color(alpha, c.GetR(), c.GetG(), c.GetB()); }
 static Color mixColour(Color a, Color b, float t) { auto m = [t](int x, int y) { return (int)std::lround(x + (y - x) * t); }; return Color(255, m(a.GetR(), b.GetR()), m(a.GetG(), b.GetG()), m(a.GetB(), b.GetB())); }
 
-// Type: five sizes, the same as TapparSAW's. Small inside displays and under the pads, Body for every label, button and value,
-// Title for groups and longer pad names, Lead for the pad's and the kit's names and for the stickers, Figure for AGGRO's number.
-namespace type {
-static constexpr float Small = 11, Body = 13, Title = 15, Lead = 18, Figure = 22;
-// How wide a line comes out, so a page can fit it before drawing: the Medium weight's own letter widths, in thousandths of the size (SemiBold is 1 % wider).
-static const uint16_t kWide[95] = {212, 272, 411, 605, 537, 857, 637, 230, 303, 303, 475, 540, 263, 360, 264, 380, 540, 540, 540, 540, 540, 540, 540, 540, 540, 540, 278, 278, 540, 540, 540, 440, 808, 596, 595, 573, 617, 536, 515, 635, 644, 377, 481, 598, 465, 735, 645, 640, 568, 640, 592, 538, 521, 619, 570, 840, 578, 553, 534, 293, 380, 293, 540, 505, 540, 497, 535, 460, 535, 501, 314, 486, 525, 244, 245, 497, 260, 796, 525, 506, 535, 535, 347, 446, 328, 525, 464, 723, 477, 470, 440, 322, 323, 322, 540};
-inline float width(const std::wstring& s, float size, bool bold = false) { int n = 0; for (wchar_t c : s) n += c >= 32 && c < 127 ? kWide[c - 32] : c == 0xB7 ? 308 : c == 0x2026 ? 766 : c == 0x2039 || c == 0x203A ? 300 : 600; return n * size / 1000 * (bold ? 1.01f : 1.f); }
-}
-static std::wstring fit(const std::wstring& s, float size, float w, bool bold = false) { // cuts what cannot fit, with an ellipsis. 4 % to spare: hinting can widen small letters
-    w /= 1.04f; if (type::width(s, size, bold) <= w) return s; std::wstring t = s; while (!t.empty() && type::width(t, size, bold) + size * .77f > w) t.pop_back(); while (!t.empty() && t.back() == L' ') t.pop_back(); return t + L"\x2026"; }
-
 // The stickers (1.0.13): one designed set. Each family of drum has its own die-cut shape and its own two inks, so a player finds the
 // snare by its shape before reading it. Nine toms are one design. A sound of the user's own that names no drum is a plain label.
-enum Family { FKick, FSnare, FHat, FTom, FCymbal, FPerc, FEffect, FOwn, kFamilies };
+using namespace stickers;
 struct Inks { Color fill, letters; };
-static const Color kGreen(255, 0, 116, 62), kYellow(255, 255, 208, 0), kBlack(255, 22, 24, 23), kWhite(255, 250, 250, 246);
+static const Color kGreen(255, 0, 100, 54), kYellow(255, 255, 208, 0), kBlack(255, 22, 24, 23), kWhite(255, 250, 250, 246);
 static Inks inksOf(int f) {
     switch (f) { case FKick: return {kBlack, kYellow}; case FSnare: return {kWhite, kBlack}; case FHat: return {kYellow, kBlack}; case FTom: return {kGreen, kWhite};
                  case FCymbal: return {kYellow, kGreen}; case FPerc: return {kGreen, kYellow}; case FEffect: return {kBlack, kWhite}; default: return {kWhite, kGreen}; } }
@@ -263,7 +253,7 @@ private:
     Box fxSay() const { return {kPageX, kPageY + 2 * kRow + 104, 280, 40}; } // what the chosen FX state does, under its buttons
     void layout() {
         ctls.clear();
-        btn[BPrev] = {200, 10, 24, 44}; btn[BKit] = {224, 10, 224, 44}; btn[BNext] = {448, 10, 24, 44}; meterBox = {btn[BKit].x + 72, 41, btn[BKit].w - 72 - 44, 5}; // the scoreboard
+        btn[BPrev] = {200, 10, 24, 44}; btn[BKit] = {224, 10, 224, 44}; btn[BNext] = {448, 10, 24, 44}; meterBox = {btn[BKit].x + 84, 42, 96, 5}; // the scoreboard
         { const int order[6] = {BQuick, BSound, BPadTab, BMaster, BTouchTab, BFlairTab}; for (int i = 0; i < 6; ++i) btn[order[i]] = {kPageX + i * 62.f, 18, 58, 28}; } /* 1.0.11: Touch joined the tabs */
         btn[BUndo] = {912, 16, 32, 32}; btn[BRedo] = {948, 16, 32, 32}; btn[BMenu] = {988, 16, 36, 32}; /* 1.0.3: Undo and Redo beside the menu */
         for (int b = 0; b < kBanks; ++b) btn[BBank + b] = {kPadX + b * 44, kBankY, 40, 28};
@@ -516,9 +506,7 @@ private:
             else if (i < 16) { static const int group[16] = {1, 4, 2, 3, 2, 5, 6, 5, 6, 5, 6, 5, 5, 7, 5, 7}; f.output = (float)std::min(outs, group[i]); } else f.output = (float)std::min(outs, tomPad(d.kit.pad[i].name) ? 5 : 8); } /* 1.0.12: the floor toms on bank C join the toms */
         changed();
     }
-    static bool tomPad(const std::string& n) { // 1.0.12: a pad named with the word Tom (Low Tom 3, Floor Tom, Concert Tom 2), not Tombak
-        for (size_t p = n.find("Tom"); p != std::string::npos; p = n.find("Tom", p + 1)) { const char a = p ? n[p - 1] : ' ', b = p + 3 < n.size() ? n[p + 3] : ' '; if (a == ' ' && (b == ' ' || (b >= '0' && b <= '9'))) return true; }
-        return false; }
+    static bool tomPad(const std::string& n) { return tomName(n); } // 1.0.12: Low Tom 3, Floor Tom, Concert Tom 2, not Tombak
     void padMenu(int x, int y) {
         const bool some = !pad().empty();
         std::vector<MenuItem> m = {{1, L"Rename"}, {2, L"Copy pad"}, {3, L"Paste pad"}, {4, L"Clear pad"}}; m[0].grayed = m[1].grayed = m[3].grayed = !some; m[2].grayed = !haveClip;
@@ -625,7 +613,7 @@ private:
     void title(Graphics& g, const std::wstring& t, float x, float y, float w, const std::wstring& note = L"", bool loud = false) { // loud: the note is news, in the words' colour
         const Box b{x, y, w, 20}; if (!inDamage(b)) return; const Skin& s = skin(); const float tw = type::width(t, type::Title, true) + 10;
         text(g, t, {x, y, tw + 4, 20}, type::Title, s.words, StringAlignmentNear, FontStyleBold);
-        const float nw = note.empty() ? 0 : std::min(w - tw - 24, type::width(note, type::Body) * 1.04f + 4); if (nw > 0) text(g, fit(note, type::Body, nw), {x + w - nw, y, nw, 20}, type::Body, loud ? s.words : s.quiet, StringAlignmentFar);
+        const float nw = note.empty() ? 0 : std::min(w - tw - 24, type::width(note, type::Body) * type::kSpare + 4); if (nw > 0) text(g, fit(note, type::Body, nw), {x + w - nw, y, nw, 20}, type::Body, loud ? s.words : s.quiet, StringAlignmentFar);
         fill(g, {x + tw, y + 11, w - tw - (nw > 0 ? nw + 12 : 0), 1}, s.rule);
     }
     void button(Graphics& g, int i, const std::wstring& label, bool on = false, bool enabled = true) { // flat; what is chosen is filled with the accent
@@ -681,138 +669,36 @@ private:
     }
 
     // ---------- the stickers (1.0.13) ----------
-    static int familyOfRole(const std::string& role, const char* name) {
-        auto starts = [&](const char* w) { return !std::strncmp(name, w, std::strlen(w)); };
-        if (role == "kick") return FKick;
-        if (role == "snare" || role == "clap" || starts("Side Stick") || starts("Cross Stick") || starts("Rim") || starts("Brush Rim")) return FSnare;
-        if (role == "hat" || role == "ohat") return std::strstr(name, "Hat") ? FHat : FPerc; // a shaker playing the hat's part is percussion
-        if (role == "tom") return FTom;
-        if (role == "ride" || role == "cym") return FCymbal;
-        if (role == "fx" || role == "riser") return FEffect;
-        if (role == "perc") return FPerc;
-        return -1;
-    }
     int familyOf(const Pad& p) const { // what the pad is: its part in a factory kit (this kit's first, then any kit's), else a word in its name, else its sound
         const char* name = p.name; if (!name[0]) return FOwn; const size_t n = std::strlen(name);
         for (int pass = 0; pass < 2; ++pass) for (int k = 0; k < kNumFactoryKits; ++k) {
             if (pass == 0 && (std::strcmp(kFactoryKits[k].name, d.kit.name) || kFactoryKits[k].kind != d.kit.kind)) continue;
             for (const char* s : kFactoryKits[k].pads) { if (!s || std::strncmp(s, name, n) || s[n] != '|') continue; const char* r = s + n + 1; const char* e = std::strchr(r, '|'); const int f = familyOfRole(std::string(r, e ? e : r + std::strlen(r)), name); if (f >= 0) return f; }
         }
-        auto has = [&](const char* w) { return std::strstr(name, w) != nullptr; };
-        if (has("Kick") || has("808") || has("Bass Drum")) return FKick;
-        if (has("Snare") || has("Clap") || has("Rim") || has("Stick") || has("Snap")) return FSnare;
-        if (has("Hat")) return FHat;
-        if (tomPad(name)) return FTom;
-        if (has("Crash") || has("Ride") || has("Cymbal") || has("China") || has("Splash") || has("Gong")) return FCymbal;
-        if (has("Riser") || has("FX") || has("Zap") || has("Sweep") || has("Laser")) return FEffect;
-        const int m = (int)std::lround(p.layer[0].model); return m == Cymbal ? FCymbal : m == Tom ? FTom : FOwn;
+        const int m = (int)std::lround(p.layer[0].model); return familyOfName(name, m == Cymbal, m == Tom);
     }
-    // A family's die-cut shape around (cx, cy); r is about half its height. Straight sides and round corners, as a cutter follows them.
-    static void outline(std::vector<PointF>& v, int fam, float cx, float cy, float r) {
-        v.clear(); auto put = [&](float x, float y) { v.push_back(PointF(cx + x * r, cy + y * r)); };
-        auto box = [&](float hx, float hy, float c) { const float o[4][2] = {{hx - c, hy - c}, {c - hx, hy - c}, {c - hx, c - hy}, {hx - c, c - hy}}; // corners rounded by c
-            for (int q = 0; q < 4; ++q) for (int i = 0; i <= 6; ++i) { const float a = 1.5707963f * (q + i / 6.f); put(o[q][0] + std::cos(a) * c, o[q][1] + std::sin(a) * c); } };
-        switch (fam) {
-            case FKick: for (int i = 0; i < 48; ++i) { const float a = kTau * i / 48; put(std::cos(a), std::sin(a)); } break;                                     // a bass drum's head
-            case FSnare: put(-.94f, -.88f); put(.94f, -.88f); put(.94f, .12f); put(.6f, .64f); put(0, .98f); put(-.6f, .64f); put(-.94f, .12f); break;             // a crest
-            case FHat: put(-1.2f, 0); put(-.8f, -.66f); put(.8f, -.66f); put(1.2f, 0); put(.8f, .66f); put(-.8f, .66f); break;                                   // a pair of hats, edge on
-            case FTom: for (int i = 0; i < 8; ++i) { const float a = kTau * (i + .5f) / 8; put(std::cos(a) * 1.06f, std::sin(a) * 1.06f); } break;               // every tom alike
-            case FCymbal: for (int i = 0; i < 96; ++i) { const float a = kTau * i / 96, k = 1 + .045f * std::cos(16 * a); put(std::cos(a) * 1.16f * k, std::sin(a) * .98f * k); } break; // a hammered edge
-            case FPerc: box(1.18f, .84f, .42f); break;                                                                                                       // a round-cornered ticket
-            case FEffect: put(-1.22f, -.6f); put(1.22f, -.6f); put(1.0f, 0); put(1.22f, .6f); put(-1.22f, .6f); put(-1.0f, 0); break;                           // a banner, its ends cut
-            default: box(1.2f, .76f, .12f);                                                                                                                    // a plain label
-        }
-    }
-    // The name on a sticker: capitals, at the largest of three sizes that fits, on one or two lines broken by sense; a word longer than
-    // any line is broken where a reader would break it. What still cannot fit is cut, and the hint line shows it whole.
-    struct Lettering { std::wstring line[3]; int lines = 0; float size = type::Lead; };
-    static bool vowel(wchar_t c) { return c == L'A' || c == L'E' || c == L'I' || c == L'O' || c == L'U' || c == L'Y' || c == 0xC4 || c == 0xD6 || c == 0xC5; }
-    static size_t hyphenAt(const std::wstring& w) { // between two consonants that are not one sound, else after a vowel, near the middle
-        size_t best = std::wstring::npos; float score = 1e9f; const float mid = w.size() / 2.f;
-        for (size_t k = 3; k + 3 <= w.size(); ++k) { const wchar_t a = w[k - 1], b = w[k]; if (!std::iswalpha(a) || !std::iswalpha(b)) continue;
-            const bool pair = (a == L'C' && (b == L'K' || b == L'H')) || ((a == L'S' || a == L'T' || a == L'P') && b == L'H');
-            const float sc = (!vowel(a) && !vowel(b) && !pair ? 0.f : vowel(a) && !vowel(b) ? 1.5f : 9.f) + std::fabs(k - mid); if (sc < score) { score = sc; best = k; } }
-        return score < 9 ? best : std::wstring::npos;
-    }
-    // How wide the shape is at height y, both in units of r: the room a line of letters has there.
-    static float halfWidth(const std::vector<PointF>& v, float y) {
-        float w = 0; for (size_t i = 0; i < v.size(); ++i) { const PointF a = v[i], b = v[(i + 1) % v.size()]; if ((a.Y - y) * (b.Y - y) > 0 || a.Y == b.Y) continue; w = std::max(w, std::fabs(a.X + (b.X - a.X) * (y - a.Y) / (b.Y - a.Y))); }
-        return w;
-    }
-    static float lineHeight(const Lettering& L) { return L.size * (L.lines > 2 ? 1.f : 1.06f); }
-    static float rise(int fam) { return fam == FSnare ? -.1f : 0; } // the crest narrows to its point: its words sit a little higher
-    static Lettering lettering(const std::wstring& caps, int fam, float r) {
-        std::vector<PointF> v; outline(v, fam, 0, 0, 1);
-        auto fits = [&](const Lettering& L) { const float lh = lineHeight(L), cap = .36f * L.size; // each line inside the shape where its capitals stand, 5 px clear of the edge
-            for (int i = 0; i < L.lines; ++i) { const float y = rise(fam) * r + (i + .5f - L.lines / 2.f) * lh, room = 2 * r * std::min(halfWidth(v, (y - cap) / r), halfWidth(v, (y + cap) / r)) - 10; if (type::width(L.line[i], L.size, true) > room) return false; }
-            return true; };
-        auto make = [](float z, std::wstring a, std::wstring b = L"", std::wstring c = L"") { Lettering L; L.size = z; L.line[0] = a; L.line[1] = b; L.line[2] = c; L.lines = c.size() ? 3 : b.size() ? 2 : 1; return L; };
-        std::vector<size_t> sp; for (size_t i = 0; i < caps.size(); ++i) if (caps[i] == L' ') sp.push_back(i);
-        const float sizes[3] = {type::Lead, type::Title, type::Body}; // the sheet's two sizes, and a third for the longest names
-        for (int si = 0; si < 3; ++si) { const float z = sizes[si];
-            if (const Lettering L = make(z, caps); fits(L)) return L;
-            std::vector<std::pair<float, size_t>> two; // two lines, the most even break first; the longer line on top when they are close
-            for (size_t k : sp) { const std::wstring a = caps.substr(0, k), b = caps.substr(k + 1); two.push_back({std::max(type::width(a, z), type::width(b, z)) - (a.size() >= b.size() ? .5f : 0), k}); }
-            std::sort(two.begin(), two.end());
-            for (auto& t : two) { const std::wstring a = caps.substr(0, t.second), b = caps.substr(t.second + 1); const Lettering L = make(z, a, b); if (!fits(L)) continue;
-                if (std::min(a.size(), b.size()) <= 1 && si < 2 && fits(make(sizes[si + 1], caps))) break; // not SNARE over a lone 2: one line, a size down
-                return L; }
-            if (si > 0) { for (size_t i = 0; i + 1 < sp.size(); ++i) for (size_t j = i + 1; j < sp.size(); ++j) { // three lines
-                    const Lettering L = make(z, caps.substr(0, sp[i]), caps.substr(sp[i] + 1, sp[j] - sp[i] - 1), caps.substr(sp[j] + 1)); if (fits(L)) return L; }
-                for (size_t w = 0; w <= sp.size(); ++w) { // a word longer than any line breaks where a reader would break it
-                    const size_t from = w ? sp[w - 1] + 1 : 0, to = w < sp.size() ? sp[w] : caps.size(); const std::wstring word = caps.substr(from, to - from); const size_t h = hyphenAt(word); if (h == std::wstring::npos) continue;
-                    const std::wstring a = caps.substr(0, from + h) + L"-", b = caps.substr(from + h); if (const Lettering L = make(z, a, b); fits(L)) return L;
-                    if (const size_t k = b.find(L' '); k != std::wstring::npos) { if (const Lettering L = make(z, a, b.substr(0, k), b.substr(k + 1)); fits(L)) return L; }
-                    if (from) { if (const Lettering L = make(z, caps.substr(0, from - 1), word.substr(0, h) + L"-", caps.substr(from + h)); fits(L)) return L; } }
-            }
-        }
-        // what still cannot fit is cut; the hint line under the window has the whole name
-        Lettering L = sp.empty() ? make(type::Body, caps) : make(type::Body, caps.substr(0, sp[sp.size() / 2]), caps.substr(sp[sp.size() / 2] + 1));
-        for (int i = 0; i < L.lines; ++i) L.line[i] = fit(L.line[i], type::Body, 1.6f * r, true);
-        return L;
-    }
-    static std::wstring upper(std::wstring t) { for (auto& c : t) { if (c >= L'a' && c <= L'z') c = (wchar_t)(c - 32); else if (c >= 0xE0 && c <= 0xFE && c != 0xF7) c = (wchar_t)(c - 32); } return t; } // the Latin letters, whatever the locale
-#ifdef NB_LOOK_B
-    static constexpr float kTilt[16] = {-3, 0, 2.5f, 0, 0, -2, 0, 3, 2, 0, -2.5f, 0, 0, 3, 0, -2}; // direction B: a few chosen tilts that balance the sheet
-#endif
-    void sticker(Graphics& g, const Pad& p, int fam, float cx, float cy, float r, float lit, bool hot, bool muted, float tilt = 0) {
+    void sticker(Graphics& g, const Pad& p, int fam, float cx, float cy, float r, float lit, bool hot, bool muted) {
         const Skin& s = skin(); Inks k = inksOf(fam);
-        if (lit > 0) { const Color f = k.fill; k.fill = mixColour(k.fill, k.letters, lit); k.letters = mixColour(k.letters, f, lit); } // a hit prints it in reverse for a moment
+        if (lit > .3f) std::swap(k.fill, k.letters); // a hit prints it in reverse for a moment: at once, and never half way
         Color cut = s.cut; if (muted) { k.fill = mixColour(k.fill, s.ground, .6f); k.letters = mixColour(k.letters, s.ground, .6f); cut = mixColour(cut, s.ground, .6f); }
-        std::vector<PointF> v; outline(v, fam, 0, 0, r); const float co = std::cos(tilt * .0174533f), si = std::sin(tilt * .0174533f); for (auto& q : v) q = PointF(cx + q.X * co - q.Y * si, cy + q.X * si + q.Y * co);
-#ifdef NB_LOOK_B
-        const Color lift(255, 196, 206, 210); // on the ice
-#else
-        const Color lift = s.lift;
-#endif
-        if (lift.GetA()) { std::vector<PointF> o = v; for (auto& q : o) { q.X += 2; q.Y += 3; } Pen pl(lift, 8); pl.SetLineJoin(LineJoinRound); SolidBrush bl(lift); g.DrawPolygon(&pl, o.data(), (int)o.size()); g.FillPolygon(&bl, o.data(), (int)o.size()); } // one hard offset where the ground is light
+        std::vector<Pt> o; outline(o, fam, cx, cy, r); std::vector<PointF> v; v.reserve(o.size()); for (const Pt& q : o) v.push_back(PointF(q.x, q.y));
+        if (s.lift.GetA()) { std::vector<PointF> u = v; for (auto& q : u) { q.X += 2; q.Y += 3; } Pen pl(s.lift, 8); pl.SetLineJoin(LineJoinRound); SolidBrush bl(s.lift); g.DrawPolygon(&pl, u.data(), (int)u.size()); g.FillPolygon(&bl, u.data(), (int)u.size()); } // one hard offset where the ground is light
         { Pen edge(cut, hot ? 10.f : 8.f); edge.SetLineJoin(LineJoinRound); g.DrawPolygon(&edge, v.data(), (int)v.size()); SolidBrush ink(k.fill); g.FillPolygon(&ink, v.data(), (int)v.size()); }
         const Lettering L = lettering(upper(toWide(p.name)), fam, r); const float lh = lineHeight(L), top = rise(fam) * r - lh * L.lines / 2;
-#ifdef NB_LOOK_B
-        GraphicsState st = g.Save(); g.TranslateTransform(cx, cy); g.RotateTransform(tilt);
-        for (int i = 0; i < L.lines; ++i) text(g, L.line[i], {-r * 1.3f, top + i * lh, r * 2.6f, lh}, L.size, k.letters, StringAlignmentCenter, FontStyleBold);
-        g.Restore(st);
-#else
         for (int i = 0; i < L.lines; ++i) text(g, L.line[i], {cx - r * 1.3f, cy + top + i * lh, r * 2.6f, lh}, L.size, k.letters, StringAlignmentCenter, FontStyleBold);
-#endif
     }
     // A pad: its sticker, and under it a line no sticker covers: the pad, its note, where it plays, Mute or Solo. The chosen pad's line is filled.
     void drawPad(Graphics& g, int i) {
         const Box b = padBox(i); if (!inDamage(b)) return; const Skin& s = skin();
         const int index = bank * kPadsPerBank + i; const Pad& p = d.kit.pad[index]; const bool hot = hover == 1000 + i, chosen = index == sel, drop = index == dropPad && dropPad != grabPad;
         const float cx = b.x + b.w / 2, cy = b.y + 45, r = 38;
-#ifdef NB_LOOK_B
-        const float tilt = kTilt[i]; const Color foot1 = Color(255, 70, 82, 86), foot2 = Color(255, 22, 30, 32);
-#else
-        const float tilt = 0; const Color foot1 = s.quiet, foot2 = s.words;
-#endif
-        if (p.empty()) { std::vector<PointF> v; outline(v, FOwn, cx, cy, r); v.push_back(v[0]); Pen pn(hot ? s.quiet : s.rule, 1.5f); g.DrawLines(&pn, v.data(), (int)v.size()); text(g, L"+", {b.x, cy - 14, b.w, 28}, type::Lead, hot ? s.words : s.quiet); }
-        else sticker(g, p, familyOf(p), cx, cy, r, lit[index], hot, p.fx.mute > .5f, tilt);
+        if (p.empty()) { std::vector<Pt> o; outline(o, FOwn, cx, cy, r); std::vector<PointF> v; for (const Pt& q : o) v.push_back(PointF(q.x, q.y)); v.push_back(v[0]); Pen pn(hot ? s.quiet : s.rule, 1.5f); g.DrawLines(&pn, v.data(), (int)v.size()); text(g, L"+", {b.x, cy - 14, b.w, 28}, type::Lead, hot ? s.words : s.quiet); }
+        else sticker(g, p, familyOf(p), cx, cy, r, lit[index], hot, p.fx.mute > .5f);
         const Box foot{b.x, b.y + 92, b.w, 16}; if (chosen) fill(g, foot, s.accent);
         const std::wstring key = host.padKey(i); const float keyW = key.empty() ? 0 : 18;
-        text(g, std::wstring(1, L'A' + bank) + std::to_wstring(i + 1) + L"  " + noteName((int)p.fx.note), {foot.x + 4, foot.y, 64, foot.h}, type::Small, chosen ? s.onAccent : foot1, StringAlignmentNear, chosen ? FontStyleBold : FontStyleRegular);
+        text(g, std::wstring(1, L'A' + bank) + std::to_wstring(i + 1) + L"  " + noteName((int)p.fx.note), {foot.x + 4, foot.y, 64, foot.h}, type::Small, chosen ? s.onAccent : s.quiet, StringAlignmentNear, chosen ? FontStyleBold : FontStyleRegular);
         std::wstring right; if (const int o = (int)p.fx.output) right = (host.insideFL() ? L"+" : L"Out ") + std::to_wstring(o); if (p.fx.mute > .5f || p.fx.solo > .5f) right += std::wstring(right.empty() ? L"" : L"  ") + (p.fx.mute > .5f ? L"Mute" : L"Solo");
-        if (!right.empty()) text(g, right, {foot.x + 60, foot.y, foot.w - 64 - keyW, foot.h}, type::Small, chosen ? s.onAccent : foot2, StringAlignmentFar, FontStyleBold);
+        if (!right.empty()) text(g, right, {foot.x + 60, foot.y, foot.w - 64 - keyW, foot.h}, type::Small, chosen ? s.onAccent : s.words, StringAlignmentFar, FontStyleBold);
         if (!key.empty()) { const Box kb{b.x + b.w - 17, foot.y + 1, 14, 14}; fill(g, kb, chosen ? s.onAccent : s.control); text(g, key, kb, type::Small, chosen ? s.accent : s.words, StringAlignmentCenter, FontStyleBold); } /* 1.0.10: the computer key that plays it, in the standalone */
         if (drop) frame(g, b, s.words, 2);
     }
@@ -821,17 +707,10 @@ private:
     // The rink under the pads, in one quiet tone, its lines in the gaps between the stickers: the boards, the centre line, the two blue lines, the spots.
     void rink(Graphics& g) {
         const Skin& s = skin(); const Box r{8, 72, 472, 472}; if (!inDamage(r)) return;
-#ifdef NB_LOOK_B // direction B: the pads lie on a sheet of ice, its markings in their own colours, faint
-        { GraphicsPath p; rounded(p, r, 28); SolidBrush ice(Color(255, 236, 241, 243)); g.FillPath(&ice, &p); Pen boards(kWhite, 3); g.DrawPath(&boards, &p); }
-        const Color red(255, 236, 194, 196), blue(255, 190, 210, 236);
-#else
         { GraphicsPath p; rounded(p, {r.x + 1, r.y + 1, r.w - 2, r.h - 2}, 28); Pen boards(s.rink, 2); g.DrawPath(&boards, &p); }
-        const Color red = s.rink, blue = s.rink;
-#endif
         const float gx[3] = {kPadX + kPadSize + kPadGap / 2, kPadX + 2 * kPadSize + 1.5f * kPadGap, kPadX + 3 * kPadSize + 2.5f * kPadGap}, gy[3] = {kPadY + kPadSize + kPadGap / 2, kPadY + 2 * kPadSize + 1.5f * kPadGap, kPadY + 3 * kPadSize + 2.5f * kPadGap};
-        { SolidBrush c(red); g.FillRectangle(&c, gx[1] - 2, r.y + 2, 4.f, r.h - 4); }
-        { SolidBrush b(blue); for (int i : {0, 2}) g.FillRectangle(&b, gx[i] - 1.5f, r.y + 2, 3.f, r.h - 4); }
-        { SolidBrush dot(red); g.FillEllipse(&dot, gx[1] - 5, gy[1] - 5, 10.f, 10.f); for (int i : {0, 2}) for (int j : {0, 2}) g.FillEllipse(&dot, gx[i] - 5, gy[j] - 5, 10.f, 10.f); }
+        SolidBrush line(s.rink); g.FillRectangle(&line, gx[1] - 2, r.y + 2, 4.f, r.h - 4); for (int i : {0, 2}) g.FillRectangle(&line, gx[i] - 1.5f, r.y + 2, 3.f, r.h - 4);
+        g.FillEllipse(&line, gx[1] - 5, gy[1] - 5, 10.f, 10.f); for (int i : {0, 2}) for (int j : {0, 2}) g.FillEllipse(&line, gx[i] - 5, gy[j] - 5, 10.f, 10.f); // the spots
     }
     // The name on a sticker of its own, yellow with black letters, as the stickers on the sheet are made. The letters are outlines, not a font.
     void nameSticker(Graphics& g) {
@@ -862,7 +741,7 @@ private:
         if (inDamage(bpmBox)) text(g, L"bpm", bpmBox, type::Small, s.quiet, StringAlignmentFar);
         if (inDamage(meterBox)) { // level in lamps: all of them is the limiter's ceiling; the last one lights red while the limiter works
             const Box& m = meterBox; const float db = seenMeter > 0 ? 20 * std::log10(seenMeter) : -60, f = std::clamp((db + 48) / 47, 0.f, 1.f); const int n = 16; const float pitch = m.w / n;
-            SolidBrush on(s.lamp), dark(s.track), warn(s.warn); for (int i = 0; i < n; ++i) g.FillRectangle(i == n - 1 ? (seenLimit < .97f ? &warn : &dark) : (i + .5f) / n <= f ? &on : &dark, m.x + i * pitch, m.y, pitch - 2, m.h); }
+            SolidBrush on(s.lamp), dark(mixColour(s.board, s.track, .6f)), warn(s.warn); for (int i = 0; i < n; ++i) g.FillRectangle(i == n - 1 ? (seenLimit < .97f ? &warn : &dark) : (i + .5f) / n <= f ? &on : &dark, m.x + i * pitch, m.y, pitch - 2, m.h); }
     }
     void tools(Graphics& g) { // undo and redo as arrows, the menu as three lines: drawn, so that no font is needed
         const Skin& s = skin();
@@ -900,7 +779,7 @@ private:
         if (!inDamage(b)) return; const Skin& s = skin(); std::wstring line; float y = b.y;
         auto flush = [&] { text(g, line, {b.x, y, b.w, 18}, type::Body, s.quiet, StringAlignmentNear); y += 18; line.clear(); };
         for (size_t i = 0; i < t.size();) { size_t j = t.find(L' ', i); if (j == std::wstring::npos) j = t.size(); const std::wstring w = t.substr(i, j - i);
-            if (!line.empty() && type::width(line + L" " + w, type::Body) > b.w) flush(); line += (line.empty() ? L"" : L" ") + w; i = j + 1; }
+            if (!line.empty() && type::width(line + L" " + w, type::Body) * type::kSpare > b.w) flush(); line += (line.empty() ? L"" : L" ") + w; i = j + 1; }
         if (!line.empty()) flush();
     }
     Box freeSpace(int row, int knobs) const { return {kPageX + knobs * kCol + 12, kPageY + 24 + row * kRow + 6, kPageW - knobs * kCol - 12, 76}; } // right of a row's knobs
@@ -949,12 +828,12 @@ private:
             if (some) text(g, bpm, {q.x + q.w - 22 - tw, q.y, tw, q.h}, type::Small, s.quiet, StringAlignmentFar);
             chevron(g, q.x + q.w - 12, q.y + q.h / 2, s.quiet); }
         if (const Box& q = grooveBox; inDamage(q)) { // the pattern: a row for each pad it plays, a column for each sixteenth
-            if (hover == 3001) fill(g, q, s.controlHot); const nb::Pattern& p = d.groove;
+            fill(g, q, hover == 3001 ? s.controlHot : s.control); const nb::Pattern& p = d.groove; // a field like the groove's name beside it: it can be dragged out
             if (!p.count) text(g, L"Grooves: drum patterns for every kit. Click to pick one.", q, type::Body, s.quiet);
             else { int rows[kPads], n = 0; bool used[kPads] = {}; for (int i = 0; i < p.count; ++i) used[p.hit[i].pad % kPads] = true; for (int i = 0; i < kPads; ++i) rows[i] = used[i] ? n++ : -1;
                 const float x0 = q.x + 6, w = q.w - 12, cw = w / p.steps, y0 = q.y + 4, rh = (q.h - 8) / std::max(n, 4), at = d.grooveAt.load();
                 SolidBrush bar(s.rule); for (int b = 4; b < p.steps; b += 4) g.FillRectangle(&bar, x0 + b * cw - .5f, b % 16 ? q.y + q.h - 7 : q.y + 3, 1.f, b % 16 ? 4.f : q.h - 6);
-                for (int i = 0; i < p.count; ++i) { const GrooveHit& h = p.hit[i]; SolidBrush dot(at >= 0 && (int)at == h.step ? s.lamp : mixColour(s.off, s.words, std::clamp(h.vel, 0.f, 1.f))); g.FillRectangle(&dot, x0 + h.at * cw + 1, y0 + (n - 1 - rows[h.pad % kPads]) * rh, std::max(2.f, cw - 2), std::max(1.5f, rh - 1)); }
+                for (int i = 0; i < p.count; ++i) { const GrooveHit& h = p.hit[i]; SolidBrush dot(at >= 0 && (int)at == h.step ? s.lamp : mixColour(s.control, s.words, .35f + .65f * std::clamp(h.vel, 0.f, 1.f))); /* soft hits faint, accents bright */ g.FillRectangle(&dot, x0 + h.at * cw + 1, y0 + (n - 1 - rows[h.pad % kPads]) * rh, std::max(2.f, cw - 2), std::max(1.5f, rh - 1)); }
                 if (at >= 0) { SolidBrush head(s.lamp); g.FillRectangle(&head, x0 + at * cw, q.y + 2, 1.5f, q.h - 4); } }
         }
         if (inDamage(hintBox)) { const std::wstring t = hintText(); const size_t nl = t.find(L'\n'); left(g, t.substr(0, nl), {hintBox.x, hintBox.y + 4, hintBox.w, 20}, s.words);
@@ -1011,7 +890,13 @@ private:
         if (all || damage.size() < 2) return;
         Box u = damage[0]; float sum = 0; for (const Box& k : damage) { const float x1 = std::max(u.x + u.w, k.x + k.w), y1 = std::max(u.y + u.h, k.y + k.h); u.x = std::min(u.x, k.x); u.y = std::min(u.y, k.y); u.w = x1 - u.x; u.h = y1 - u.y; sum += k.w * k.h; }
         const float ua = u.w * u.h, whole = (float)W * H;
-        if (ua < 1.5f * sum || damage.size() > 6) { if (ua > (damage.size() > 6 ? .6f : .85f) * whole) { all = true; damage.clear(); } else damage = {u}; }
+        if (ua < 1.5f * sum || damage.size() > 6) { if (ua > (damage.size() > 6 ? .6f : .85f) * whole) { all = true; damage.clear(); } else damage = {u}; return; }
+        // 1.0.13: the pieces are drawn one by one, each clipped to a plain rectangle (much cheaper than one clip of many), so pieces that overlap or touch become one: no place is drawn twice
+        auto touching = [](const Box& a, const Box& b) { return a.x < b.x + b.w + 2 && b.x < a.x + a.w + 2 && a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2; };
+        for (bool merged = true; merged;) { merged = false;
+            for (size_t i = 0; i < damage.size() && !merged; ++i) for (size_t j = i + 1; j < damage.size(); ++j) if (touching(damage[i], damage[j])) {
+                Box& a = damage[i]; const Box& b = damage[j]; const float x1 = std::max(a.x + a.w, b.x + b.w), y1 = std::max(a.y + a.h, b.y + b.h); a.x = std::min(a.x, b.x); a.y = std::min(a.y, b.y); a.w = x1 - a.x; a.h = y1 - a.y;
+                damage.erase(damage.begin() + j); merged = true; break; } }
     }
     Area paint(Graphics& g, bool fresh) {
         if (!face) face.open();
@@ -1028,11 +913,15 @@ private:
           g.SetCompositingMode(CompositingModeSourceOver); }
 #endif
         g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetPixelOffsetMode(PixelOffsetModeHalf); g.SetTextRenderingHint(TextRenderingHintAntiAlias); g.ScaleTransform(scale(), scale());
+        Area a{0, 0, width(), height()}; if (!all) { Box u = damage[0]; for (const Box& k : damage) { const float x1 = std::max(u.x + u.w, k.x + k.w), y1 = std::max(u.y + u.h, k.y + k.h); u.x = std::min(u.x, k.x); u.y = std::min(u.y, k.y); u.w = x1 - u.x; u.h = y1 - u.y; } a = device(u); }
 #ifdef _WIN32
-        if (!all) { const float sc = scale(); auto cell = [&](const Box& k) { const Area a = device(k); return RectF(a.x / sc, a.y / sc, a.w / sc, a.h / sc); }; Region r(cell(damage[0])); for (size_t i = 1; i < damage.size(); ++i) r.Union(cell(damage[i])); g.SetClip(&r); }
+        if (!all) { const float sc = scale(); const std::vector<Box> pieces = damage; for (const Box& k : pieces) { const Area c = device(k); g.SetClip(RectF(c.x / sc, c.y / sc, c.w / sc, c.h / sc)); damage = {k}; parts(g); } g.ResetClip(); } else parts(g);
 #else
-        backdrop(g, s);
+        backdrop(g, s); parts(g);
 #endif
+        all = false; damage.clear(); return a;
+    }
+    void parts(Graphics& g) { // everything over the backdrop; each part draws only where it meets the damage
         scoreboard(g); tools(g);
         tabWord(g, BQuick, L"Quick", tab == TabQuick); tabWord(g, BSound, L"Sound", tab == TabSound); tabWord(g, BPadTab, L"Pad", tab == TabPad);
         tabWord(g, BMaster, L"Master", tab == TabMaster); tabWord(g, BTouchTab, L"Touch", tab == TabTouch); tabWord(g, BFlairTab, L"Flair", tab == TabFlair, d.flair.on && tab != TabFlair);
@@ -1040,8 +929,6 @@ private:
         banks(g); padBand(g); page(g);
         for (size_t c = 0; c < ctls.size(); ++c) knob(g, (int)c);
         foot(g);
-        Area a{0, 0, width(), height()}; if (!all) { Box u = damage[0]; for (const Box& k : damage) { const float x1 = std::max(u.x + u.w, k.x + k.w), y1 = std::max(u.y + u.h, k.y + k.h); u.x = std::min(u.x, k.x); u.y = std::min(u.y, k.y); u.w = x1 - u.x; u.h = y1 - u.y; } a = device(u); }
-        all = false; damage.clear(); return a;
     }
 
     DrumHost& host; Drums& d; std::unique_ptr<PanelWindow> win; Typeface face;

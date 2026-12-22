@@ -92,7 +92,9 @@ static void load(const Kit& k) { const auto d = saveKit(k); IStream* s; CreateSt
 static Kit saved() { IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); plug->SaveRestoreState(s, TRUE); HGLOBAL hg; GetHGlobalFromStream(s, &hg); const uint8_t* raw = (const uint8_t*)GlobalLock(hg); int32_t n; memcpy(&n, raw, 4); Kit k; loadKit(k, raw + 4, n); GlobalUnlock(hg); s->Release(); return k; }
 static float sumOf(size_t from) { float s = 0; for (size_t i = from; i < out.size(); ++i) s += fabsf(out[i]) + fabsf(outR[i]); return s; }
 // logical window coordinates, as DrumPanel.cpp lays them out
-static POINT padAt(int i) { return {(LONG)(20 + (i % 4) * 116 + 54), (LONG)(76 + (3 - i / 4) * 116 + 30)}; }
+static POINT padAt(int i) { return {(LONG)(16 + (i % 4) * 116 + 54), (LONG)(80 + (3 - i / 4) * 116 + 30)}; } // 1.0.13: the window's grid moved with its new look
+static POINT tabAt(int i) { return {(LONG)(492 + i * 62 + 29), 32}; }   // Quick, Sound, Pad, Master, Touch, Flair, along the header
+static POINT knobAt(int i) { return {(LONG)(492 + (i % 7) * 76 + 38), (LONG)(184 + (i / 7) * 120 + 24)}; } // the i-th place of a page's grid, seven to a row
 
 int main(int argc, char** argv) {
     const char* dir = argc > 2 ? argv[2] : nullptr;
@@ -131,43 +133,43 @@ int main(int argc, char** argv) {
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
     HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 708, 0, 0, 0, 0);
     plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); RECT c; GetClientRect(e, &c); check(c.right == 1040 && c.bottom == 708, "at its own size"); shot(e, dir, "quick");
-    { pump(300); HDC dc = GetDC(e); const COLORREF wave = GetPixel(dc, 900, 664), wall = GetPixel(dc, 484, 664), head = GetPixel(dc, 8, 8), logo = GetPixel(dc, 60, 33); ReleaseDC(e, dc); check(wave != wall && head != logo && head != wall, "the hint line and the hit picture are in their places under the pages"); }
+    { pump(300); HDC dc = GetDC(e); const COLORREF band = GetPixel(dc, 488, 140), page = GetPixel(dc, 488, 300), foot = GetPixel(dc, 8, 700), head = GetPixel(dc, 8, 8), logo = GetPixel(dc, 60, 33); ReleaseDC(e, dc); check(band != page && foot != page && head != logo && head != page, "the pad's display hangs under the header, the groove and the hint line are under the pages"); }
     // 1.0.2: AGGRO turns red at full and light blue at mellow (a picture each for the eye)
-    dragTo(e, {{756, 496}, {756, 100}}); pump(80); shot(e, dir, "aggro_max"); check(getp(kAggroParam) > 60000, "AGGRO drags to full"); dragTo(e, {{756, 496}, {756, 900}}); pump(80); shot(e, dir, "aggro_mellow"); { auto dot = [&] { pump(200); HDC dc = GetDC(e); const COLORREF c = GetPixel(dc, 756, 524); ReleaseDC(e, dc); return c; }; const COLORREF blue = dot(); plug->ProcessParam(kAggroParam, 32768, REC_UpdateValue); check(dot() != blue, "a knob FL moves is drawn again"); }
+    dragTo(e, {{904, 496}, {904, 100}}); pump(80); shot(e, dir, "aggro_max"); check(getp(kAggroParam) > 60000, "AGGRO drags to full"); dragTo(e, {{904, 496}, {904, 900}}); pump(80); shot(e, dir, "aggro_mellow"); { auto dot = [&] { pump(200); HDC dc = GetDC(e); const COLORREF c = GetPixel(dc, 924, 520); ReleaseDC(e, dc); return c; }; const COLORREF blue = dot(); plug->ProcessParam(kAggroParam, 32768, REC_UpdateValue); check(dot() != blue, "a knob FL moves is drawn again"); }
     // 1.0.8: the FX switch next to AGGRO picks a state; the master follows and Undo takes it back
-    { pump(900); const int was = getp(kFxParam); click(e, 492 + 12 + 74 + 34, 76 + 398 + 44 + 19); pump(900); shot(e, dir, "fx_big"); const int big = getp(kFxParam), rev = getp(MRevLevel); click(e, 1040 - 62 - 76 + 17, 31); pump(200); /* 900 ms: the window takes a change as an undo step once it has stood still, and Windows' timers tick slower than Wine's */
+    { pump(900); const int was = getp(kFxParam); click(e, 610, 476); pump(900); shot(e, dir, "fx_big"); const int big = getp(kFxParam), rev = getp(MRevLevel); click(e, 928, 32); pump(200); /* 900 ms: the window takes a change as an undo step once it has stood still, and Windows' timers tick slower than Wine's */
       const int after = getp(kFxParam); if (big != 65536 || rev <= 0 || after != was) std::printf("      FX was %d, Big %d, reverb %d, after Undo %d\n", was, big, rev, after);
-      check(big == 65536 && rev > 0 && after == was, "the FX switch picks Big, its reverb comes in, Undo takes it back"); click(e, 492 + 12 + 34, 76 + 398 + 19); pump(200); check(getp(kFxParam) == 0 && getp(MRevLevel) == 0, "and Dry has no reverb"); }
+      check(big == 65536 && rev > 0 && after == was, "the FX switch picks Big, its reverb comes in, Undo takes it back"); click(e, 530, 440); pump(200); check(getp(kFxParam) == 0 && getp(MRevLevel) == 0, "and Dry has no reverb"); }
     { size_t at = out.size(); const POINT p = padAt(2); click(e, p.x, p.y); play(60); check(sumOf(at) > 20, "clicking a pad plays it"); pump(80); shot(e, dir, "hit"); play(300); }
-    click(e, 492 + 64 + 31, 90); shot(e, dir, "sound"); click(e, 492 + 128 + 31, 90); shot(e, dir, "pad"); click(e, 492 + 192 + 31, 90); shot(e, dir, "master");
-    { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {{(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 58}, {(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 20}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);
+    click(e, tabAt(1).x, tabAt(1).y); shot(e, dir, "sound"); click(e, tabAt(2).x, tabAt(2).y); shot(e, dir, "pad"); click(e, tabAt(3).x, tabAt(3).y); shot(e, dir, "master");
+    { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);
     // 1.0.3: Undo and Redo: a knob's drag is one step
-    { const int vol = MVolume; pump(900); const int was = getp(vol); dragTo(e, {{(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 58}, {(LONG)(492 + 3 + 6 * 75 + 36), 76 + 64 + 150 * 2 + 20}}); const int moved = getp(vol); pump(900);
-      click(e, 1040 - 62 - 76 + 17, 31); pump(200); const int back = getp(vol); click(e, 1040 - 62 - 38 + 17, 31); pump(200); check(moved != was && back == was && getp(vol) == moved, "Undo takes a knob's drag back, Redo brings it again"); plug->ProcessParam(vol, was, REC_UpdateValue); pump(900); }
-      const int lim = getp(MLimit); click(e, 492 + 3 + 4 * 75 + 36, 76 + 64 + 150 * 2 + 58); const int off = getp(MLimit); click(e, 492 + 3 + 4 * 75 + 36, 76 + 64 + 150 * 2 + 58); check(lim == 65536 && off == 0 && getp(MLimit) == 65536, "a click flips the Limiter switch"); }
-    { click(e, 492 + 256 + 31, 90); pump(60); shot(e, dir, "touch"); const int gh = kTouchParam + TGhosts, was = getp(gh); /* 1.0.11: the Touch page */
-      dragTo(e, {{(LONG)(492 + 3 + 75 + 36), 76 + 64 + 150 + 58}, {(LONG)(492 + 3 + 75 + 36), 76 + 64 + 150 + 20}}); check(getp(gh) > was, "on TOUCH, dragging Ghost notes up tells FL"); plug->ProcessParam(gh, was, REC_UpdateValue); pump(900); }
-    click(e, 492 + 64 + 31, 90); // back to Sound
+    { const int vol = MVolume; pump(900); const int was = getp(vol); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); const int moved = getp(vol); pump(900);
+      click(e, 928, 32); pump(200); const int back = getp(vol); click(e, 964, 32); pump(200); check(moved != was && back == was && getp(vol) == moved, "Undo takes a knob's drag back, Redo brings it again"); plug->ProcessParam(vol, was, REC_UpdateValue); pump(900); }
+      const int lim = getp(MLimit); click(e, knobAt(18).x, knobAt(18).y); const int off = getp(MLimit); click(e, knobAt(18).x, knobAt(18).y); check(lim == 65536 && off == 0 && getp(MLimit) == 65536, "a click flips the Limiter switch"); }
+    { click(e, tabAt(4).x, tabAt(4).y); pump(60); shot(e, dir, "touch"); const int gh = kTouchParam + TGhosts, was = getp(gh); /* 1.0.11: the Touch page */
+      dragTo(e, {knobAt(8), {knobAt(8).x, knobAt(8).y - 38}}); check(getp(gh) > was, "on Touch, dragging Ghost notes up tells FL"); plug->ProcessParam(gh, was, REC_UpdateValue); pump(900); }
+    click(e, tabAt(1).x, tabAt(1).y); // back to Sound
     { const Kit a = saved(); dragTo(e, {padAt(0), {padAt(0).x + 20, padAt(0).y}, padAt(5)}); const Kit b = saved(); check(!strcmp(b.pad[5].name, a.pad[0].name) && !strcmp(b.pad[0].name, a.pad[5].name) && b.pad[5].fx.note == a.pad[5].fx.note, "dragging a pad onto another swaps their sounds, not their notes"); shot(e, dir, "swapped"); load(a); }
-    click(e, 20 + 46 + 20, 556); shot(e, dir, "bank_b"); click(e, 20 + 20, 556);
+    click(e, 16 + 44 + 20, 566); shot(e, dir, "bank_b"); click(e, 16 + 20, 566);
     // grooves
     { play(40); plug->Dispatcher(FPD_Flush, 0, 0); size_t at = out.size(); play(100); check(sumOf(at) < 1e-3f, "no groove plays until one is asked for");
-      at = out.size(); click(e, 20 + 22, 584 + 18); play(400); check(sumOf(at) > 100, "Play starts the kit's own groove"); pump(60); shot(e, dir, "groove");
-      click(e, 20 + 22, 584 + 18); play(900); at = out.size(); play(100); check(sumOf(at) < 1e-3f, "Play again stops it");
+      at = out.size(); click(e, 16 + 20, 604 + 16); play(400); check(sumOf(at) > 100, "Play starts the kit's own groove"); pump(60); shot(e, dir, "groove");
+      click(e, 16 + 20, 604 + 16); play(900); at = out.size(); play(100); check(sumOf(at) < 1e-3f, "Play again stops it");
       songBeats = 0; songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(400); check(sumOf(at) > 100, "the groove starts with the song");
       songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(900); at = out.size(); play(100); check(sumOf(at) < 1e-3f, "and stops with it");
       IStream* st; CreateStreamOnHGlobal(nullptr, TRUE, &st); plug->SaveRestoreState(st, TRUE); HGLOBAL hg; GetHGlobalFromStream(st, &hg); const uint8_t* raw = (const uint8_t*)GlobalLock(hg); int32_t n, tail[3]; memcpy(&n, raw, 4); const int K = (int)(kFxChunk + kTouchChunk + kTuneChunk); memcpy(tail, raw + 4 + n - K - 112, 12); int32_t agTag, grTag, flTag, fxTag, tcTag, tuTag; memcpy(&tcTag, raw + 4 + n - (int)(kTouchChunk + kTuneChunk), 4); memcpy(&tuTag, raw + 4 + n - (int)kTuneChunk, 4); memcpy(&agTag, raw + 4 + n - K - 100, 4); memcpy(&grTag, raw + 4 + n - K - 92, 4); memcpy(&flTag, raw + 4 + n - K - 76, 4); memcpy(&fxTag, raw + 4 + n - K, 4); GlobalUnlock(hg);
       check(tail[0] == 0x31565247 && tail[1] == 0 && tail[2] == 1, "the project keeps the groove and With song"); check(agTag == 0x31524741, "and the AGGRO knob"); check(grTag == 0x31435247, "and the groove's Speed, Swing and Feel"); check(flTag == 0x31524C46, "and its Flair"); check(fxTag == 0x31535846, "and its FX states"); check(tcTag == 0x31484354, "and its TOUCH knobs"); check(tuTag == 0x314E5554, "and its tuning knobs");
       { // 1.0.5: the Flair page
         auto flairOn = [&] { IStream* s2; CreateStreamOnHGlobal(nullptr, TRUE, &s2); plug->SaveRestoreState(s2, TRUE); HGLOBAL h2; GetHGlobalFromStream(s2, &h2); const uint8_t* r2 = (const uint8_t*)GlobalLock(h2); int32_t n2, v[4]; memcpy(&n2, r2, 4); memcpy(v, r2 + 4 + n2 - (int)(kFxChunk + kTouchChunk + kTuneChunk) - 72, 16); GlobalUnlock(h2); s2->Release(); return std::pair<int, int>(v[0], v[2]); };
-        click(e, 492 + 320 + 31, 90); pump(20); shot(e, dir, "flair_off"); check(flairOn().first == 0, "Flair starts switched off");
-        click(e, 492 + 12 + 48, 76 + 46 + 15); pump(20); check(flairOn().first == 1 && flairOn().second == 4, "Flair on: the button switches it on, fills every four bars");
-        click(e, 492 + 108 + 49, 76 + 128 + 19); pump(20); shot(e, dir, "flair"); check(flairOn().second == 8, "a click on a box takes the next choice");
-        click(e, 492 + 12 + 48, 76 + 46 + 15); pump(20); check(flairOn().first == 0, "and the button switches it off again"); click(e, 492 + 31, 90); pump(20); }
-      click(e, 20 + 366 + 45, 584 + 18); songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(200); check(sumOf(at) < 1e-3f, "With song off: the song does not start the groove"); songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0);
+        click(e, tabAt(5).x, tabAt(5).y); pump(20); shot(e, dir, "flair_off"); check(flairOn().first == 0, "Flair starts switched off");
+        click(e, 492 + 48, 160 + 14); pump(20); check(flairOn().first == 1 && flairOn().second == 4, "Flair on: the button switches it on, fills every four bars");
+        click(e, 604 + 51, 232 + 18); pump(20); shot(e, dir, "flair"); check(flairOn().second == 8, "a click on a box takes the next choice");
+        click(e, 492 + 48, 160 + 14); pump(20); check(flairOn().first == 0, "and the button switches it off again"); click(e, tabAt(0).x, tabAt(0).y); pump(20); }
+      click(e, 396 + 38, 604 + 16); songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(200); check(sumOf(at) < 1e-3f, "With song off: the song does not start the groove"); songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0);
       LARGE_INTEGER z{}; st->Seek(z, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(st, FALSE); st->Release(); songBeats = 8; songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(200); check(sumOf(at) > 50, "a loaded project plays its groove again");
       songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(900);
-      plug->Dispatcher(FPD_SetTimeSig, 0, (intptr_t)new TTimeSigInfo{16, 4, 96}); click(e, 492 + 528 - 57, 584 + 18);
+      plug->Dispatcher(FPD_SetTimeSig, 0, (intptr_t)new TTimeSigInfo{16, 4, 96}); click(e, 912 + 56, 604 + 16);
       check(prCount > 4 && prNote >= nb::kFirstNote && prNote < nb::kFirstNote + 32 && prPos > 0 && prPos < 96 * 16, "To piano roll puts the groove's notes into FL's piano roll");
       songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(200); check(sumOf(at) < 1e-3f, "and switches With song off, so it does not play twice"); songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(400); }
     { // 1.0.6: the window keeps its background and redraws only what changed; the result must be the picture a whole redraw gives
@@ -177,10 +179,10 @@ int main(int argc, char** argv) {
           for (POINT p : {POINT{x1, y1}, POINT{x0, y1}, POINT{x1, y0}, POINT{x0, y0}}) if (!PtInRect(&w, p)) { SetCursorPos(p.x, p.y); break; } SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(5, 700)); };
       auto differ = [&](const char* what) { park(); pump(900); const auto part = grabPixels(); SetWindowPos(e, nullptr, 0, 0, 1041, 708, SWP_NOMOVE | SWP_NOZORDER); pump(150); SetWindowPos(e, nullptr, 0, 0, 1040, 708, SWP_NOMOVE | SWP_NOZORDER); pump(300); const auto whole = grabPixels();
           int n = 0; if (part.size() == whole.size()) { for (size_t i = 0; i < part.size(); ++i) n += (part[i] & 0xFFFFFF) != (whole[i] & 0xFFFFFF); } else n = -1; if (n) printf("      %s: %d pixels differ\n", what, n); return n; };
-      SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(5, 700)); click(e, 492 + 31, 90); pump(100);
-      for (int i = 0; i < 6; ++i) { click(e, 20 + 54 + (i % 4) * 116, 76 + 54 + (i % 3) * 116); pump(60); } check(differ("pads") == 0, "after pad hits the window is the picture a whole redraw gives");
-      dragTo(e, {{492 + 3 + 36, 76 + 82 + 64}, {492 + 3 + 36, 76 + 82 + 44}, {492 + 3 + 36, 76 + 82 + 30}}); SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(492 + 3 + 75 * 3 + 36, 76 + 82 + 64)); pump(60); SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(5, 700)); check(differ("knob") == 0, "after a knob drag and a hover too");
-      click(e, 492 + 64 + 31, 90); pump(60); click(e, 492 + 128 + 31, 90); pump(60); click(e, 492 + 320 + 31, 90); pump(60); click(e, 492 + 256 + 31, 90); pump(60); click(e, 492 + 192 + 31, 90); check(differ("tabs") == 0, "and after stepping through the tabs"); click(e, 492 + 31, 90); pump(60); }
+      SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(5, 700)); click(e, tabAt(0).x, tabAt(0).y); pump(100);
+      for (int i = 0; i < 6; ++i) { click(e, 16 + 54 + (i % 4) * 116, 80 + 54 + (i % 3) * 116); pump(60); } check(differ("pads") == 0, "after pad hits the window is the picture a whole redraw gives");
+      dragTo(e, {{knobAt(0).x, knobAt(0).y + 14}, {knobAt(0).x, knobAt(0).y - 6}, {knobAt(0).x, knobAt(0).y - 20}}); SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(knobAt(3).x, knobAt(3).y + 14)); pump(60); SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(5, 700)); check(differ("knob") == 0, "after a knob drag and a hover too");
+      for (int t : {1, 2, 5, 4, 3}) { click(e, tabAt(t).x, tabAt(t).y); pump(60); } check(differ("tabs") == 0, "and after stepping through the tabs"); click(e, tabAt(0).x, tabAt(0).y); pump(60); }
     plug->Dispatcher(FPD_ShowEditor, 0, 0); check(!plug->EditorHandle && !IsWindow(e), "window closes");
     for (int i = 0; i < 20; ++i) { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(5); RedrawWindow(plug->EditorHandle, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); plug->Dispatcher(FPD_ShowEditor, 0, 0); } check(true, "window survives 20 reopenings");
     // 1.0.1: the kits as FL's presets, for its arrows and a controller's Next and Previous buttons; a program change picks one too

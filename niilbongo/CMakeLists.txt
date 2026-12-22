@@ -74,6 +74,8 @@ if(MSVC) # 1.0.11: the test's one long main() keeps dozens of kits (34 KB each) 
   target_link_options(NBEngineTest PRIVATE /STACK:16777216)
 endif()
 add_test(NAME niilbongo_engine COMMAND NBEngineTest)
+add_executable(NBStickerTest tests/StickerTest.cpp) # 1.0.13: every factory pad name whole on its sticker
+add_test(NAME niilbongo_stickers COMMAND NBStickerTest)
 if(APPLE)
   add_executable(NBPanelTest tests/MacPanelTest.mm)
   add_drum_ui(NBPanelTest)

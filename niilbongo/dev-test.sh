@@ -6,6 +6,7 @@ for k in ${1:-0}; do echo "-- skin $k"; bash "$ROOT"/dev/w.sh NBHost.exe NiilBon
 # the rest, when asked: bash niilbongo/dev-test.sh "0" all   (engine natively and under Wine, VST3 host and validator, the app, the Mac window through GNUstep)
 [ "$2" = all ] || exit 0
 cd "$ROOT"; g++ -std=c++17 -O2 -w niilbongo/tests/EngineTest.cpp -lpthread -o /tmp/b/nbet && echo "-- engine: $(/tmp/b/nbet | grep -c PASS) passed, $(/tmp/b/nbet | grep -c FAIL) failed"
+g++ -std=c++17 -O2 -w niilbongo/tests/StickerTest.cpp -o /tmp/b/nbst && echo "-- stickers: $(/tmp/b/nbst | tail -1)"
 python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 -w -D_USE_MATH_DEFINES niilbongo/tests/EngineTest.cpp -o /tmp/b/NBEngineTest.exe 2>&1 | grep error
 python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O1 -DRELEASE=1 -DNDEBUG -w -Ithird_party/vst3sdk -I. niilbongo/tests/Vst3Host.cpp $(ls /tmp/val/*.o | grep -v samples_vst-hosting) -lole32 -lshell32 -luser32 -lgdi32 -ladvapi32 -o /tmp/b/NBVst3Host.exe 2>&1 | grep -E "error|undefined" | head -5
 python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 -w niilbongo/tests/AppSmoke.cpp -luser32 -lgdi32 -ladvapi32 -o /tmp/b/NBAppSmoke.exe 2>&1 | grep -A3 error

@@ -28,19 +28,21 @@ int main(int argc, char** argv) {
         if (argc > 1) [[r representationUsingType:NSPNGFileType properties:[NSDictionary dictionary]] writeToFile:[NSString stringWithFormat:@"%s%s.png", argv[1], name] atomically:YES];
     };
     auto run = [&](int n) { float L[256], R[256]; float* o[2] = {L, R}; float pk = 0; for (int at = 0; at < n; at += 256) { d.render(o, 1, 256); for (float x : L) pk = std::max(pk, std::fabs(x)); } return pk; };
-    auto padAt = [](int i) { return NSMakePoint(20 + (i % 4) * 116 + 54, 76 + (3 - i / 4) * 116 + 30); };
+    auto padAt = [](int i) { return NSMakePoint(16 + (i % 4) * 116 + 54, 80 + (3 - i / 4) * 116 + 30); }; // 1.0.13: the window's grid moved with its new look
+    auto tabAt = [](int i) { return NSMakePoint(492 + i * 62 + 29, 32); };   // Quick, Sound, Pad, Master, Touch, Flair
+    auto knobAt = [](int i) { return NSMakePoint(492 + (i % 7) * 76 + 38, 184 + (i / 7) * 120 + 24); }; // the i-th place of a page's grid
     shot("main");
     click(padAt(2).x, padAt(2).y); check(run(4800) > .01f, "a click on a pad plays it"); shot("hit"); run(96000);
-    click(492 + 64 + 31, 90); // the Sound tab (the window opens on Quick)
-    { const float was = d.kit.pad[2].layer[0].tune; drag({{492 + 3 + 75 + 36, 76 + 82 + 58}, {492 + 3 + 75 + 36, 76 + 82 + 40}, {492 + 3 + 75 + 36, 76 + 82 + 10}}); check(d.kit.pad[2].layer[0].tune > was * 1.05f && h.dirty > 0, "dragging the Tune knob retunes the selected pad"); }
-    click(492 + 128 + 31, 90); shot("pad"); click(492 + 192 + 31, 90); shot("master");
-    { const float was = d.kit.master[MVolume]; drag({{492 + 3 + 6 * 75 + 36, 76 + 64 + 150 * 2 + 58}, {492 + 3 + 6 * 75 + 36, 76 + 64 + 150 * 2 + 78}, {492 + 3 + 6 * 75 + 36, 76 + 64 + 150 * 2 + 98}}); check(d.kit.master[MVolume] < was - 1 && h.edits > 0, "dragging the Volume knob tells the host"); }
-    { click(492 + 256 + 31, 90); const int was = h.edits; drag({{492 + 3 + 3 * 75 + 36, 76 + 64 + 150 * 2 + 58}, {492 + 3 + 3 * 75 + 36, 76 + 64 + 150 * 2 + 38}, {492 + 3 + 3 * 75 + 36, 76 + 64 + 150 * 2 + 18}}); shot("touch"); /* 1.0.13: the tuning row */
-      check(d.kit.tuning[TuneToms] > .5f && d.kit.tuning[TuneKick] == 0 && h.edits > was, "on TOUCH, dragging Toms up tunes the toms and tells the host"); d.kit.tuning[TuneToms] = 0; }
-    click(492 + 64 + 31, 90);
+    click(tabAt(1).x, tabAt(1).y); // the Sound tab (the window opens on Quick)
+    { const float was = d.kit.pad[2].layer[0].tune; drag({{knobAt(1).x, knobAt(1).y + 14}, {knobAt(1).x, knobAt(1).y - 4}, {knobAt(1).x, knobAt(1).y - 34}}); check(d.kit.pad[2].layer[0].tune > was * 1.05f && h.dirty > 0, "dragging the Tune knob retunes the selected pad"); }
+    click(tabAt(2).x, tabAt(2).y); shot("pad"); click(tabAt(3).x, tabAt(3).y); shot("master");
+    { const float was = d.kit.master[MVolume]; drag({knobAt(20), {knobAt(20).x, knobAt(20).y + 20}, {knobAt(20).x, knobAt(20).y + 40}}); check(d.kit.master[MVolume] < was - 1 && h.edits > 0, "dragging the Volume knob tells the host"); }
+    { click(tabAt(4).x, tabAt(4).y); const int was = h.edits; drag({knobAt(17), {knobAt(17).x, knobAt(17).y - 20}, {knobAt(17).x, knobAt(17).y - 40}}); shot("touch"); /* 1.0.13: the tuning row */
+      check(d.kit.tuning[TuneToms] > .5f && d.kit.tuning[TuneKick] == 0 && h.edits > was, "on Touch, dragging Toms up tunes the toms and tells the host"); d.kit.tuning[TuneToms] = 0; }
+    click(tabAt(1).x, tabAt(1).y);
     { char a[24], b[24]; std::snprintf(a, 24, "%s", d.kit.pad[0].name); std::snprintf(b, 24, "%s", d.kit.pad[5].name); drag({padAt(0), NSMakePoint(padAt(0).x + 20, padAt(0).y), padAt(5)}); check(!std::strcmp(d.kit.pad[5].name, a) && !std::strcmp(d.kit.pad[0].name, b), "dragging a pad onto another swaps them"); run(96000); }
-    { d.played = 0; click(20 + 22, 584 + 18); pump(.1); run(48000); check(d.groove.count > 0 && d.played > 4, "Play starts the kit's own groove"); shot("groove"); click(20 + 22, 584 + 18); const uint32_t was = d.played; run(48000); check(d.played == was, "and stops it"); }
-    click(672, 31); pump(.1); check(!std::strcmp(d.kit.name, "Techno") && d.groove.kit == 1, "the next kit, and its own groove with it"); shot("techno");
+    { d.played = 0; click(16 + 20, 604 + 16); pump(.1); run(48000); check(d.groove.count > 0 && d.played > 4, "Play starts the kit's own groove"); shot("groove"); click(16 + 20, 604 + 16); const uint32_t was = d.played; run(48000); check(d.played == was, "and stops it"); }
+    click(460, 32); pump(.1); check(!std::strcmp(d.kit.name, "Techno") && d.groove.kit == 1, "the next kit, and its own groove with it"); shot("techno");
     p->destroy(); check([[[w contentView] subviews] count] == 0, "closes"); for (int i = 0; i < 20; ++i) { DrumPanel* q = DrumPanel::create([w contentView], h); pump(.04); q->destroy(); } check(true, "20 reopenings"); pump(.2);
     printf("%d failed\n", bad); [w close]; [pool release]; return bad;
 }

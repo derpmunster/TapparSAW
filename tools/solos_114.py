@@ -1,54 +1,127 @@
 """Guitar solos written as melodies (1.14). The leads of 1.12 and 1.13 walked at random inside a scale box, which is why the owner
-heard "MIDI files" and no line in them; these are composed by hand: a short idea, its answer with the same start and another
-ending, a lick that takes off, a peak, and a way home. Bends, slides and vibrato are rare (his rule): one bend to the peak,
-vibrato only where a phrase lands.
+heard "MIDI files" and no line in them. These are composed, one for each phrase of tools/solos/: a short idea low on the neck, its
+answer, a take-off, a peak and a way home, landing on the chords. Bends, slides and vibrato are rare (his rule).
 
-A solo is a list of phrases, a phrase a list of (tick, length, string 0-5 from the low E, fret, loudness, how), written in A over the
-bars named beside it; 12 ticks a beat. how: '' picked, 'h' hammered or pulled off from the note before, 's' slid into, 'v' lands
-with vibrato, 'b' bent up a whole tone from the fret below the note, with vibrato at the top, 'x' the pick raked over a muted string
-on its way to the note.
+The notation, one line of text a solo, written in A over the phrase's own chords (tools/chops_112.py repeats them as often as the
+solo is long):
+  a b c# d ...   the note, in the octave nearest to the note before it (a solo starts from A3, the seventh fret of the D string);
+                 ' an octave up, , an octave down
+  1 2 4 8 6      whole, half, quarter, eighth, sixteenth, kept until the next number; 3 a triplet eighth, 9 a triplet sixteenth; a dot as usual
+  r              a rest;  |  a bar line (checked)
+  ~ vibrato   h hammered or pulled off from the note before   s slid into   ^ bent up a whole tone into the note   % half a tone
+  p under the palm   x a dead note   ! loud   - short   k the pick raked over the strings below on its way to the note
+  a+e            two notes together   o the octave below as well   u the unison bend: the same note bent up to on the next string
+  @7             the hand moves to the seventh fret here (otherwise the program finds the fingering)
+
+`play()` turns a solo into the performance format of tools/perf_112.py: which string and fret, by the least movement of the hand; what
+is picked and what is pulled off in a run; how hard, by where the note lies in its phrase; and how far off the grid.
 """
+import random, re
 import perf_112 as perf
 
-SOLOS = {
-  # hard rock in A minor, A5 and F5 a bar each, eight bars; played round the twelfth fret, where a guitarist takes a solo: the thick
-  # plain G string up there is what growls through an amp, not the thin top string at the fifth
-  'Hard rock minor 8': [
-    # the idea: E G A, held; up through B to C, which the F chord makes sweet, and home to A
-    [(0, 6, 2, 14, .74, ''), (6, 6, 3, 12, .78, ''), (12, 29, 3, 14, .9, ''), (42, 6, 3, 12, .7, ''),
-     (48, 6, 3, 14, .8, ''), (54, 6, 3, 16, .7, 'h'), (60, 12, 4, 13, .88, ''), (72, 17, 3, 14, .8, 'v')],
-    # said again and answered higher: the same start goes on to C, and over the F chord slides up to D and settles
-    [(96, 6, 2, 14, .76, ''), (102, 6, 3, 12, .8, ''), (108, 23, 4, 13, .94, ''), (132, 6, 3, 14, .7, ''), (138, 6, 3, 12, .74, 'h'),
-     (144, 6, 3, 14, .8, ''), (150, 6, 4, 12, .7, ''), (156, 12, 4, 15, .9, 's'), (168, 20, 4, 13, .84, 'v')],
-    # it takes off: three notes, C A G, over and over against the beat; then up to E and round it
-    [(190, 1, 1, 14, .5, 'x'), (191, 1, 2, 14, .55, 'x')] + [n for k in range(4) for n in ((192 + 9 * k, 3, 4, 13, .88, ''), (195 + 9 * k, 3, 3, 14, .74, ''), (198 + 9 * k, 3, 3, 12, .66, 'h'))] +
-    [(228, 3, 3, 14, .82, ''), (231, 3, 4, 13, .76, ''), (234, 6, 4, 15, .9, 'h'),
-     (240, 22, 5, 12, .96, 'v'), (264, 6, 5, 13, .84, 'h'), (270, 6, 5, 12, .72, 'h'), (276, 9, 4, 13, .84, '')],
-    # the peak, D bent up to E; a run down the box, two notes to a pick, and the way home through the chord to a last A
-    [(286, 1, 2, 14, .5, 'x'), (287, 1, 3, 14, .55, 'x'), (288, 26, 4, 17, .98, 'b'), (318, 3, 4, 13, .86, ''), (321, 3, 3, 14, .74, ''), (324, 3, 3, 12, .68, 'h'), (327, 3, 2, 14, .8, ''),
-     (330, 3, 2, 12, .66, 'h'), (333, 3, 1, 15, .78, ''), (336, 9, 1, 12, .86, ''), (345, 3, 1, 15, .74, ''), (348, 6, 2, 12, .7, ''), (354, 6, 2, 14, .8, ''), (360, 21, 3, 14, .9, 'v')]],
-  # rock in A major over A, F sharp minor, D and E minor, a bar each, twice; an easy tune that breathes: long notes, one reach up
-  'Rock major 8': [
-    # up the first three notes of the scale and stay on the sweet one; over the minor chord a step higher, and back
-    [(6, 6, 4, 10, .72, ''), (12, 6, 4, 12, .78, ''), (18, 23, 4, 14, .92, 'v'), (42, 6, 5, 12, .74, ''),
-     (48, 17, 5, 14, .9, ''), (66, 6, 5, 12, .7, 'h'), (72, 20, 4, 14, .82, 'v')],
-    # the same three notes, but now they go on to the fourth, turn round and come down to a low E, a question
-    [(102, 6, 4, 10, .74, ''), (108, 6, 4, 12, .8, ''), (114, 23, 4, 15, .92, ''), (138, 6, 4, 14, .7, 'h'),
-     (144, 15, 4, 12, .82, ''), (162, 6, 3, 14, .76, ''), (168, 6, 3, 12, .7, 'h'), (174, 14, 3, 9, .84, 'v')],
-    # the reach: C sharp, E, and the G bent up to a high A that sings over two beats; back down by the minor chord's notes
-    [(192, 6, 4, 14, .82, ''), (198, 6, 5, 12, .86, ''), (204, 28, 5, 17, .98, 'b'), (234, 6, 5, 15, .78, ''),
-     (240, 12, 5, 14, .9, ''), (252, 6, 5, 12, .74, 'h'), (258, 6, 4, 14, .8, ''), (264, 6, 4, 12, .74, 'h'), (270, 16, 4, 10, .84, 'v')],
-    # a quick climb through the D chord, two notes to a pick, down again in eighths, and home
-    [(288, 3, 3, 11, .82, ''), (291, 3, 3, 14, .7, 'h'), (294, 3, 4, 12, .84, ''), (297, 3, 4, 15, .72, 'h'), (300, 11, 5, 14, .94, ''), (312, 6, 5, 12, .8, 'h'), (318, 6, 4, 15, .84, ''), (324, 6, 4, 14, .72, 'h'),
-     (330, 6, 4, 12, .8, ''), (336, 6, 3, 12, .76, ''), (342, 6, 3, 14, .72, 'h'), (348, 11, 4, 12, .86, ''), (360, 21, 3, 14, .88, 'v')]]}
+OPEN = perf.OPEN; PC = {'c': 0, 'd': 2, 'e': 4, 'f': 5, 'g': 7, 'a': 9, 'b': 11}
+LEN = {'1': 48, '2': 24, '4': 12, '8': 6, '6': 3, '3': 4, '9': 2}
+TOKEN = re.compile(r"([a-gr])(#?)([',]*)([1-9]?)(\.?)([~hs^%px!\-kou]*)$")
 
-def encode(name, sub, bars, bpm, seed=1):
-    import random
-    P = perf.Perf(sub, bars, bpm, random.Random(seed)); rnd = random.Random(seed + 1)
-    for ph in SOLOS[name]:
-        for k, (at, ln, s, f, v, how) in enumerate(ph):
-            kind = perf.HAMMER if how == 'h' else perf.SLIDE if how == 's' else perf.BEND if how == 'b' else perf.CHK if how == 'x' else perf.PICK
-            held = ln >= 11; push = rnd.choice((2, 4, 6)) if held else rnd.choice((-3, -1, 0, 1))  # long notes lean back, quick ones push on
-            if kind == perf.BEND: P.note(at, ln, s, f - 2, v, kind=kind, bend=2, fast=False, vib=True, push=push)
-            else: P.note(at, ln, s, f, v, kind=kind, vib=how == 'v', push=push)
-    return P.encode()
+class Note:
+    def __init__(s, at, ln, pitch, how, pair=None): s.at, s.ln, s.pitch, s.how, s.pair, s.hand = at, ln, pitch, how, pair, None
+def parse(text, name=''):
+    """The notes of a solo and its length in bars."""
+    out, at, ln, ref, hand = [], 0, 6, 57, None
+    for b, bar in enumerate(x for x in text.replace('\n', ' ').split('|') if x.strip()):
+        assert at == b * 48, (name, 'bar', b, 'is', at - (b - 1) * 48, 'ticks')
+        for tok in bar.split():
+            if tok[0] == '@': hand = int(tok[1:]); continue
+            pitches = []
+            for part in tok.split('+'):
+                m = TOKEN.match(part); assert m, (name, tok); n, sharp, octv, d, dot, how = m.groups()
+                if d: ln = LEN[d]
+                if dot: ln = ln * 3 // 2
+                if n == 'r': break
+                p = PC[n] + len(sharp); near = pitches[0] if pitches else ref; k = near + (p - near + 6) % 12 - 6; k += 12 if k - near == -6 else 0
+                k += 12 * (octv.count("'") - octv.count(',')); pitches.append(k)
+            if pitches: out.append(Note(at, ln, pitches[0], how, pitches[1] if len(pitches) > 1 else None)); out[-1].hand = hand; hand = None; ref = pitches[0]
+            at += ln
+    bars = text.replace('\n', ' ').strip().strip('|').count('|') + 1; assert at == bars * 48, (name, 'the last bar is', at - (bars - 1) * 48, 'ticks')
+    return out, bars
+
+def fingering(notes, riff):
+    """String and fret of each note, by the least movement of the hand: states are (string, fret, the first finger's fret)."""
+    INF = 1e9; prev = None; back = []
+    for i, n in enumerate(notes):
+        bend = 2 if '^' in n.how or 'u' in n.how else 1 if '%' in n.how else 0; cur = {}
+        for s in range(6):
+            f = n.pitch - OPEN[s]
+            if not 0 <= f <= 20: continue
+            if bend and (f - bend < 4 or s < 2): continue
+            if 'u' in n.how and (s < 2 or s + 1 > 5 or n.pitch - OPEN[s + 1] < 1): continue
+            if 'o' in n.how and (s < 2 or n.pitch - 12 - OPEN[s - 2] < 0): continue
+            if n.pair is not None:
+                if not any(0 <= n.pair - OPEN[t] <= 20 and abs(n.pair - OPEN[t] - f) <= 3 for t in (s + 1, s - 1, s + 2) if 0 <= t < 6): continue
+            own = (.0 if riff else 2.5) if f == 0 else .12 * max(0, 5 - f) * (0 if riff else 1) + .35 * max(0, f - 16)
+            own += (.6 if n.ln >= 12 and s == 5 and f < 10 else 0) + (.8 * (s == 5) if bend else 0) + (1.2 * max(0, s - 2) if 'p' in n.how else 0)
+            for h in ([None] if f == 0 else range(max(1, f - 3), f + 1)):
+                hh = h
+                if n.hand is not None and h is not None and abs(h - n.hand) > 1: continue
+                best = None
+                if prev is None: best = (own + (0 if h is None or riff else .1 * abs(h - 7)), None)
+                else:
+                    for (ps, pf, ph), (c, _) in prev.items():
+                        same = any(m in n.how for m in 'hs'); gap = n.at - notes[i - 1].at - notes[i - 1].ln
+                        if same and (ps != s or pf == f or abs(pf - f) > (5 if 'h' in n.how else 7)): continue
+                        c += own
+                        if h is None: hh = ph
+                        elif ph is not None: d = abs(h - ph); c += 0 if d == 0 else (.7 + .45 * d) * (.5 if gap >= 6 or notes[i - 1].ln >= 12 or 's' in n.how else 1)
+                        c += .25 * max(0, abs(ps - s) - 1) + (.35 if ps != s and pf == f and f > 0 and n.ln <= 3 else 0)  # the same finger rolled over two strings
+                        if best is None or c < best[0]: best = (c, (ps, pf, ph))
+                if best and ((s, f, hh) not in cur or best[0] < cur[(s, f, hh)][0]): cur[(s, f, hh)] = best
+        assert cur, ('no place for note', i, n.pitch, n.how); back.append(cur); prev = cur
+    k = min(prev, key=lambda q: prev[q][0]); out = []
+    for cur in reversed(back): out.append(k[:2]); k = cur[k][1]
+    return out[::-1]
+
+def play(text, sub, bpm, seed, name=''):
+    """The solo as a performance: (its text, its bars)."""
+    notes, bars = parse(text, name); rnd = random.Random(seed); P = perf.Perf(sub, bars, bpm, rnd); riff = sum(n.pitch < 52 for n in notes) > .6 * len(notes)
+    where = fingering(notes, riff); top = max(n.pitch for n in notes); low = min(n.pitch for n in notes); legato = {'Heavy metal': .35, 'Hard rock': .6, 'Punk': .2, 'Blues': .6, 'Country': .5}.get(sub, .5)
+    phrase = [0]  # a phrase ends at a rest of an eighth or after a note of a quarter and a half
+    for a, b in zip(notes, notes[1:]): phrase.append(phrase[-1] + (b.at - a.at - a.ln >= 6 or a.ln >= 18))
+    for i, (n, (s, f)) in enumerate(zip(notes, where)):
+        p = notes[i - 1] if i else None; ps = where[i - 1] if i else (-1, -1); beat, bar = n.at % 12, n.at % 48; first = not i or phrase[i] != phrase[i - 1]
+        v = (.68 if riff else .7) + .16 * (n.pitch - low) / max(1, top - low) + (.09 if bar == 0 else .06 if beat == 0 else .02 if beat == 6 else -.04) + (.05 if n.ln >= 12 else 0) + (.04 if first else 0) + (.14 if '!' in n.how else 0)
+        kind = perf.PICK; bend = 0; quick = n.ln <= 4
+        if 'h' in n.how: kind = perf.HAMMER
+        elif 's' in n.how: kind = perf.SLIDE
+        elif '^' in n.how or '%' in n.how: kind = perf.BEND; bend = 2 if '^' in n.how else 1
+        elif 'x' in n.how: kind = perf.CHK; v = .5 + .1 * rnd.random()
+        elif quick and p and ps[0] == s and p.ln <= 4 and p.at + p.ln == n.at and f != ps[1] and abs(f - ps[1]) <= 4 and beat != 0 and 'p' not in n.how and rnd.random() < legato: kind = perf.HAMMER
+        if kind == perf.HAMMER: v -= .1
+        push = rnd.choice((2, 4, 6)) if n.ln >= 12 else rnd.choice((-3, -1, 0, 1)); ln = max(1, n.ln // 2) if '-' in n.how else n.ln
+        if 'k' in n.how:
+            for j, t in enumerate(range(max(0, s - 2), s)): P.note(n.at - (s - t), 1, t, max(f - 1, 1), .45 + .08 * j, kind=perf.CHK)
+        if 'u' in n.how: P.note(n.at, ln, s, f - 2, v, kind=perf.BEND, bend=2, push=push); P.note(n.at, ln, s + 1, n.pitch - OPEN[s + 1], v - .06, push=push); continue
+        if 'o' in n.how: P.note(n.at, ln, s - 2, n.pitch - 12 - OPEN[s - 2], v, push=push, palm=2 if 'p' in n.how else 0); v -= .05
+        if n.pair is not None:
+            t = min((t for t in (s + 1, s - 1, s + 2) if 0 <= t < 6 and 0 <= n.pair - OPEN[t] <= 20), key=lambda t: abs(n.pair - OPEN[t] - f)); P.note(n.at, ln, t, n.pair - OPEN[t], v - .06, push=push, palm=2 if 'p' in n.how else 0)
+        if kind == perf.BEND: P.note(n.at, ln, s, f - bend, v, kind=kind, bend=bend, fast=n.ln <= 6, vib='~' in n.how, push=push)
+        else: P.note(n.at, ln, s, f, v, kind=kind, palm=2 if 'p' in n.how else 0, vib='~' in n.how, push=push)
+    return P.encode(), bars
+
+def show(text, sub='Hard rock', chords=(), name=''):
+    """For writing: the frets by string, and which long and first notes lie outside the chord (`chords`: one set of pitch classes for each twelfth of a beat)."""
+    notes, bars = parse(text, name); riff = sum(n.pitch < 52 for n in notes) > .6 * len(notes); w = fingering(notes, riff); NN = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B']; out = []
+    for b in range(bars):
+        line = []
+        for n, (s, f) in zip(notes, w):
+            if n.at // 48 != b: continue
+            c = chords[n.at % len(chords)] if chords else None; off = c is not None and (n.ln >= 12 or n.at % 48 == 0) and n.pitch % 12 not in c
+            line.append(f'{"EADGBe"[s]}{f}{"*" if off else ""}')
+        out.append(' '.join(line))
+    return f'{name}: {bars} bars, {len(notes)} notes, {NN[min(n.pitch for n in notes) % 12]}{min(n.pitch for n in notes) // 12 - 1} to {NN[max(n.pitch for n in notes) % 12]}{max(n.pitch for n in notes) // 12 - 1}\n    ' + '\n    '.join(out)
+
+def solos(path=None):
+    import os
+    out = {}
+    for line in open(path or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'solos_114.txt')):
+        if line.strip() and line[0] != '#': name, text = line.split(':', 1); assert name not in out, name; out[name] = text.strip()
+    return out

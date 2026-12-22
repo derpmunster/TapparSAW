@@ -40,9 +40,11 @@ inline int chopCode(char c) { if (c >= 'A' && c <= 'Z') return c - 'A'; if (c >=
 // A guitar performance as written (ChopInfo::play): the voicings (how many, then six frets + 1 per voicing, 0 for a string not
 // played), then events of nine characters: start (2), length (2), the voicing or the fret, the strings as six bits, velocity
 // step, kind + 8 x palm, (push + 8) + 16 x stagger. A strum becomes one note per string. Returns the count, 0 without one.
+// A solo may be longer than its phrase (1.14), eight bars over the phrase's two bars of chords: its text then starts with 32 + its bars.
+inline int chopBars(const ChopInfo& c, bool guitar) { const int k = guitar && c.play ? chopCode(c.play[0]) : 0; return std::max(1, k > 32 ? k - 32 : (int)c.bars); }
 inline int decodePlay(int index, ChopNote* out, int most) {
     if (index < 0 || index >= kNumChops || !kChops[index].play) return 0;
-    const char* s = kChops[index].play; int n = 0; const int nv = std::min(chopCode(*s++), 16); int8_t fret[16][6];
+    const char* s = kChops[index].play; int n = 0; if (chopCode(*s) > 32) ++s; const int nv = std::min(chopCode(*s++), 16); int8_t fret[16][6];
     for (int v = 0; v < nv; ++v) for (int k = 0; k < 6; ++k) fret[v][k] = (int8_t)(chopCode(*s++) - 1);
     for (; s[0] && s[1] && s[2] && s[3] && s[4] && s[5] && s[6] && s[7] && s[8] && n < most; s += 9) {
         const int at = chopCode(s[0]) << 6 | chopCode(s[1]), len = chopCode(s[2]) << 6 | chopCode(s[3]), c = chopCode(s[4]), mask = chopCode(s[5]); const float vel = (chopCode(s[6]) + 1) / 64.f;
@@ -115,7 +117,7 @@ struct ChopDice { uint32_t s; float next() { s ^= s << 13; s ^= s >> 17; s ^= s 
 // key of pitch class `rootPc` in each note's `alt`; otherwise, and for any other instrument, its notes.
 inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true, int tuning = 0) {
     const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index];
-    const int bars = std::max(1, (int)info.bars), end = bars * 4 * kChopTicks, role = info.role; const bool perf = guitar && info.play; const bool line = chopLine(role) && !perf;
+    const bool perf = guitar && info.play; const int bars = chopBars(info, perf), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role) && !perf;
     int n = perf ? decodePlay(index, out, most) : decodeChop(index, out, most); if (!n) return 0;
     int lo = 99, hi = -99; for (int i = 0; i < n; ++i) { lo = std::min(lo, (int)out[i].deg); hi = std::max(hi, (int)out[i].deg); }
     if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12;
@@ -286,6 +288,6 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
     std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
     return n;
 }
-inline double chopPassBeats(const ChopSettings& s) { const int i = std::clamp((int)s.chop, 0, kNumChops - 1); return kChops[i].bars * 4.0 * (s.speed == 0 ? 2 : s.speed == 2 ? .5 : 1); }
+inline double chopPassBeats(const ChopSettings& s, bool guitar = false) { const int i = std::clamp((int)s.chop, 0, kNumChops - 1); return chopBars(kChops[i], guitar) * 4.0 * (s.speed == 0 ? 2 : s.speed == 2 ? .5 : 1); }
 
 } // namespace engine

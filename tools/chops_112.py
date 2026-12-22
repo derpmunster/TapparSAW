@@ -22,6 +22,7 @@ import random, sys
 sys.path.insert(0, 'tools')
 import chops_19 as C
 import perf_112 as perf  # the guitar performances (1.12)
+import solos_114  # the solos written by hand (1.14)
 from chops_19 import (T, BAR, ROLES, MINOR, MAJOR, DORIAN, PHRYGIAN, MIXO, LYDIAN, HARM, MELO, Phrase, segments, tones, fold, voicing, chord_at,
                       vel_of, masks, bits, fit, settle, tidy, semis)
 
@@ -297,6 +298,10 @@ LOOSE = {'Blues'}  # the blue notes rub against the chords on purpose: no settli
 JAZZ = {'Jazz', 'Blues'}  # progressions keep their diminished and dominant chords
 def build():
     kept = C.GENRES[4:]; C.GENRES[4:] = []; rows = C.build(); C.GENRES += kept  # tools/chops_19.py's 900, byte for byte
+    solos = solos_114.solos()
+    def performed(role, word, name, segs, bars, scale, ext, bpm, seed):
+        if role != 'Lead' or word not in solos: return perf.make(role, name, segs, bars, scale, ext, bpm, seed)
+        text, own = solos_114.play(solos[word], name, bpm, seed, word); assert own % bars == 0, (word, own, bars); return C.ALPHA[32 + own] + text  # a solo is longer than its phrase: its text starts with its own bars
     used = set(r['name'].rsplit(' ', 1)[0] for r in rows); sigs = set((ROLES[r['role']], tuple((x[0], x[2], x[3]) for x in r['notes'])) for r in rows); rnd0 = random.Random(19)
     for gi, g in enumerate(C.GENRES):
         if gi < 4: continue
@@ -332,7 +337,7 @@ def build():
                         g2 = (role, tuple((x[0], x[2], x[3]) for x in notes))
                     sigs.add(g2)
                     rows.append(dict(name='%s %s' % (word, role), genre=gi, sub=si, role=ROLES.index(role), bars=bars, scale=scale, bpm=bpm, swing=s['swing'], notes=notes,
-                                     play=perf.make(role, s['name'], segs, bars, scale, s['ext'], bpm, gi * 1000003 + si * 10007 + set_no * 101 + ROLES.index(role)) if perform else None))
+                                     play=performed(role, word, s['name'], segs, bars, scale, s['ext'], bpm, gi * 1000003 + si * 10007 + set_no * 101 + ROLES.index(role)) if perform else None))
                     made += 1
                 set_no += 1
     return rows

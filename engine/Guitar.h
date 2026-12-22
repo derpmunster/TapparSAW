@@ -26,9 +26,9 @@ struct Guitar : GuitarKind {
     float x0 = 0, hp = 0, lowCut = 0, lpK = 1, tone = 0, tap = 0, tapFall = 0, lastHz = 0, lastOct = 0, humanAmt = 0;
 #ifdef TAPPARSAW_BENCH
     static float benchOf(const char* n, float d) { const char* e = std::getenv(n); return e ? (float)std::atof(e) : d; }
-    float kPlaceVar = benchOf("GPLACE", .28f), kPickVar = benchOf("GPICK", .5f), kLoudVar = benchOf("GLOUD", .15f), kFleshVar = benchOf("GFLESH", .5f), kSharp = benchOf("GSHARP", 4), kDull = benchOf("GDULL", 2.5f), kWorn = benchOf("GWORN", 26), kRough = benchOf("GROUGH", .02f), kWaver = benchOf("GWAVER", .12f), kBite = benchOf("GBITE", 1.5f);
+    float kPlaceVar = benchOf("GPLACE", .28f), kPickVar = benchOf("GPICK", .5f), kLoudVar = benchOf("GLOUD", .15f), kFleshVar = benchOf("GFLESH", .5f), kSharp = benchOf("GSHARP", 4), kDull = benchOf("GDULL", 2.5f), kWorn = benchOf("GWORN", 45), kWaver = benchOf("GWAVER", .12f), kBite = benchOf("GBITE", 1.5f);
 #else
-    static constexpr float kPlaceVar = .28f, kPickVar = .5f, kLoudVar = .15f, kFleshVar = .5f, kSharp = 4, kDull = 2.5f, kWorn = 26, kRough = .02f, kWaver = .12f, kBite = 1.5f; // two notes in a row on a solid electric: octaves of the pick's place, its edge, the loudness, the finger's flesh, and cents
+    static constexpr float kPlaceVar = .28f, kPickVar = .5f, kLoudVar = .15f, kFleshVar = .5f, kSharp = 4, kDull = 2.5f, kWorn = 45, kWaver = .12f, kBite = 1.5f; // two notes in a row on a solid electric: octaves of the pick's place, its edge, the loudness, the finger's flesh, and cents
 #endif
     // 1.14: a finger that shakes or bends the string: the treble dips as the string is pushed up (1 to 3 dB at 2 kHz for half a semitone, in real playing) and wears away twice as fast as under a finger that holds still
     float cents = 0, resting = 0, worn = 0, waver = 0, waverB = 0, bite = 0, biteLow = 0, wornG = 1, shelfLow = 0, shelfG = 1, struckHz = 0;
@@ -39,13 +39,6 @@ struct Guitar : GuitarKind {
         const float g = std::pow(10.f, -(kDull * d / 50 + worn) / 20) * std::max(1 + kWaver * std::sqrt(3 / std::max(dt * 6.2832f * 14, 1e-4f)) * waverB * (.35f + 1.85f * humanAmt), .3f), all = std::pow(10.f, -.1f * worn / 20), k = 1 - std::exp(-6.2832f * 900 / sr), step = (g - shelfG) / len, stepAll = (all - wornG) / len;
         const float kb = 1 - std::exp(-6.2832f * 3500 / sr), fall = std::exp(-1 / (.06f * sr)); // the bite: a picked string starts 6 dB brighter at 3 kHz and 12 at 5 kHz than it is a tenth of a second later, more than its partials' own fades give
         for (int i = 0; i < len; ++i) { shelfG += step; shelfLow += (x[i] - shelfLow) * k; wornG += stepAll; x[i] = wornG * (shelfLow + shelfG * (x[i] - shelfLow)); biteLow += (x[i] - biteLow) * kb; x[i] += bite * (x[i] - biteLow); bite *= fall; }
-    }
-    // 1.14: skin and frets are never still. Under a held note of a real electric lies a rough murmur, some 40 dB down in every octave from 90 Hz to 2.4 kHz, that fades with the note; without it the partials stand in dead silence, and an amp turns that into an organ
-    float level = 0, murA = 0, murB = 0, murC = 0, murLp = 0, murHp = 0;
-    void murmur(float* x, int len, float sr) {
-        const float follow = 1 - std::exp(-1 / (.012f * sr)), top = 1 - std::exp(-6.2832f * 2600 / sr), low = 1 - std::exp(-6.2832f * 90 / sr), g = kRough * (.35f + 1.85f * humanAmt);
-        for (int i = 0; i < len; ++i) { level += (std::fabs(x[i]) - level) * follow; const float w = rng.bi(); murA = .99765f * murA + .099f * w; murB = .963f * murB + .2965f * w; murC = .57f * murC + 1.0527f * w; // pink
-            murLp += (murA + murB + murC + .185f * w - murLp) * top; murHp += (murLp - murHp) * low; x[i] += g * level * (murLp - murHp); }
     }
     float sharp = 0; // this note's own cents, from the finger that presses it (1.14)
     bool rings = false, wasUp = false, solid = false; float liftMul = 1; // the lift's fade against the string's own (1.12 round 3)
@@ -79,7 +72,7 @@ struct Guitar : GuitarKind {
         const float ny = .46f * (float)in.sr, rg = 6.9f / .08f; // let go: the finger or palm stops the string in 80 ms
         // what the body or the pickup does to each partial
         const float bodyAmt = K.electric ? 1.f : 2 * k[3], xp = K.electric ? GuitarPickup::place(k[1], fret) : 0;
-        if (K.electric) gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarPickup::shape(K, f); }, [&](int n) { return K.loss > 0 ? GuitarPickup::combSigned(n, xp) : GuitarPickup::comb(n, xp); }, dead, x0);
+        if (K.electric) gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarPickup::shape(K, f); }, [&](int n) { return K.loss > 0 ? GuitarPickup::combSigned(n, xp, K.electric == 2 ? .009f * std::exp2(fret / 12) : 0) : GuitarPickup::comb(n, xp); }, dead, x0);
         else gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarBody::shape(K, f, bodyAmt); }, [](int) { return 1.f; }, dead, x0);
         // the hand: the string waits while the pick drags over it, then lets go
         const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, jump, recent, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f), in.sweep); // a string reached in a strum clicks lighter
@@ -114,7 +107,7 @@ struct Guitar : GuitarKind {
         human.block(oct, in.up, wasUp, len, in.sr, rng, in.slideRate, in.stop); lastHz = in.hz; lastOct = oct; wasUp = in.up;
         const float hz = in.hz * human.pitchRatio() * std::exp2(sharp / 1200);
         for (int b = 0; b < 2; ++b) { str[b].tune(hz, in.sr, in.up); str[b].run(x, len, 1); }
-        if (solid && struckHz > 0) { shake(x, len, in.hz, (float)in.sr); murmur(x, len, (float)in.sr); }
+        if (solid && struckHz > 0) shake(x, len, in.hz, (float)in.sr);
         if (riseT < 1) for (int i = 0; i < len; ++i) { if (riseWait > 0) { --riseWait; continue; } const float u = 1 - riseT; x[i] *= 1 - u * u * u * u * u; riseT = std::min(1.f, riseT + riseStep); } // ease-out quint: fast at first, easing into full level
         knock.tune(in.hz, in.sr, in.up); knock.run(x, len, 1);
         human.render(x, len, rng);

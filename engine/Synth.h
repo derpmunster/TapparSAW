@@ -207,6 +207,7 @@ public:
         }
         chopDeckNow.store(chop.deck, std::memory_order_relaxed);
     }
+    bool guitar() const { return guitarNow(); } // the sound is one of the guitars: phrases play as guitar performances
 
 private:
     // the newest key that is still held underneath gets the sound back
@@ -384,7 +385,7 @@ private:
             if (keyNoteAge[k] != voices[k].age) { keyNote[k] = (int)std::lround(target[k].pitchCents / 100); keyNoteAge[k] = voices[k].age; }
             ++n; if (low < 0 || keyNote[k] < keyNote[low]) low = k; }
         { int k = 0; for (int j = 0; j < chop.sounds; ++j) { const int v = chop.sound[j]; if (voices[v].active && !voices[v].parked) { chop.sound[k] = v; chop.ends[k++] = chop.ends[j]; } } chop.sounds = k; if (chop.line >= 0 && !voices[chop.line].active) chop.line = -1; }
-        const double len = chopPassBeats(chopLive);
+        const double len = chopPassBeats(chopLive, guitarNow());
         if (!n && chop.deck != kDeckPlay) { // nothing holds it: it stops, and after Pause remembers where
             if (chop.running && chop.deck == kDeckPause && !chop.synced) chop.kept = chop.beat;
             chopRelease(); chop.running = false; chopAt = chop.deck == kDeckPause && chop.kept >= 0 ? (float)(chop.kept - std::floor(chop.kept / len) * len) : -1.f; return; }
@@ -416,7 +417,7 @@ private:
     double chopRate() const { return bpm / 60 / patch.sr; } // beats per sample
     int chopWait() const {
         if (!chop.running || chop.loop == LONG_MIN) return kBlock;
-        const double len = chopPassBeats(chopLive); double t = chop.next < chop.count ? chop.loop * len + chopPass[chop.next].at : (chop.loop + 1) * len;
+        const double len = chopPassBeats(chopLive, guitarNow()); double t = chop.next < chop.count ? chop.loop * len + chopPass[chop.next].at : (chop.loop + 1) * len;
         for (int j = 0; j < chop.sounds; ++j) t = std::min(t, chop.ends[j]);
         return std::max(1, (int)std::min<double>(kBlock, std::ceil((t - chop.beat) / chopRate() - 1e-6)));
     }

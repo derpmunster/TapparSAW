@@ -37,9 +37,9 @@ struct GuitarChamber {
     static constexpr int kStrParts = 7, kRes = 6 * kStrParts + 6; // six strings' partials, then the body's modes
     float zr[kRes] = {}, zi[kRes] = {}, cr[kRes] = {}, ci[kRes] = {}, drive[kRes] = {}, side[kRes] = {}; int nStr = 0, nBody = 0; float envFast = 0, envSlow = 0, shake = 0; uint32_t dice = 1;
 #ifdef TAPPARSAW_BENCH
-    float kSymp = std::getenv("GSYMP") ? (float)std::atof(std::getenv("GSYMP")) : 7e-4f, kModes = std::getenv("GMODES") ? (float)std::atof(std::getenv("GMODES")) : 4e-4f, kShake = std::getenv("GSHAKE") ? (float)std::atof(std::getenv("GSHAKE")) : 18;
+    float kSymp = std::getenv("GSYMP") ? (float)std::atof(std::getenv("GSYMP")) : 7e-4f, kModes = std::getenv("GMODES") ? (float)std::atof(std::getenv("GMODES")) : 4e-4f, kShake = std::getenv("GSHAKE") ? (float)std::atof(std::getenv("GSHAKE")) : 25;
 #else
-    static constexpr float kShake = 18;
+    static constexpr float kShake = 25;
     static constexpr float kSymp = 7e-4f, kModes = 4e-4f; // a stroke's kick into the other strings and into the body's modes (an impulse: not scaled by the decay)
 #endif
     void setup(const GuitarKind::Kind& K, int model, double sr) {

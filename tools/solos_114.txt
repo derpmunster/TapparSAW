@@ -1,0 +1,181 @@
+# The solos of tools/solos_114.py, one line a phrase: its first word, then the notes. The notation is explained there.
+# Hard rock
+Renegade: r8 a c d e4. d8 | c4 a8 c a2~ | r8 a c d e4 g8 a | c4 a8 g a2~ | c6 a g a c a g a c8 d c6 a g8 | a6 g e d c8 a c6 d e d c8 a | e''2^~ d8 c a g | a8 c a g a2~
+Switchblade: f#8 e f# a b a f#4 | a8 d f#4 g8 e b4 | f#8 e f# a c# b c#4 | d8 f# a4 g8 b e,4~ | f#6 a b c# e c# b a f# a b c# e8 f# | a4 f#8 d g4 e8 b | c#8 c#6 b a8 f# e6 f# a b c#8 a | d4 f#8 a, b4k e,~
+Speedway: a2 c8 d e g | a2~ g8 e d c | a4. c8 f4 e8 d | d4. b8 g2~ | a'6 g e a g e a g e8 a c4 | d6 c a c a g a g e8 g a4 | c4. a8 c d e f | g2^~ d8 b g4
+Avalanche: f#8 a b c# e4. c#8 | b4 a8 b f#2~ | d'8 f# a4 f#8 e d4 | e4 g8 e b2~ | f#'6 a f# e c#8 e f#6 a b a f#8 a | c#4. b6 a b8 a f# e | f#8 a d4k f#2~ | e8 d b g e2~
+Rumble: r8 f#6 a b8 c# r e4.~ | f#4 e8 d a2~ | r8 f#6 a b8 c# r f#4.~ | a4 f#8 e d2 | c#'+f#8 c#+f# r b+e r c#+f# b4+e | a+d8 a+d r f#4+b a8+d f#4+a | c#'6 b a f# a f# e f# e c# b c# a8 f# | a4 d8 e f#2~
+Dustbowl: a8 c6 d e4 d8 c a g | f#4 a8 d e4 b | a8 c6 d e4 g8 a c4 | d4 a8 f# g4. e8 | a6 c a g e8 g a6 c d c a8 c | d8 f# a4 g8 e b4 | c8 a e'4^~ d6 c a g a8 c | a4 f#8 d e2~
+Pogo: a8 a6 c d8 c a g a4 | r8 g6 a c8 a g e g4 | a8 a6 c d8 c d e g4 | f#4. e8 d c a4~ | e'8 e6 g a8 g e d e4 | r8 d6 e g8 a c a g4 | a6 c d e d c a c d e g e d c a g | a4 r8 e a4~ r
+Nitro: f#4. a8 b a f# e | f#8 a c#4 b8 a f#4~ | b8 d f#4 e8 d b4 | e8 g b4~ a8 g e4 | f#8 f#6 a b a f# e f# a b c# e8 c# | b6 c# b a f#8 a c#2^~ | d4 b8 f#' e6 d b a f#8 a | g4 b8 a g e b4~
+Tarmac: f#3 a b c#4 b3 a f# a4 | d4 f#3 e d a2~ | f#3 a b c#4 e3 f# e c#4 | d3 f# a d2~ r4 | c#3 a f# c#' a f# e f# a b4 | a3 f# d a' f# d e4 f#~ | c#'4. b8 c#3 e c# b4 | a3 b a f#4 a2~
+Buzzsaw: a8- a- c6 d c a g8 a r4 | a8- a- c6 d e d c8 a r4 | e'8- e- g6 a g e d8 e g4 | d4 b8 g b2~ | a'8- a- c6 d c a g8 a c4 | d6 e d c a8 c e2^~ | g8 e d6 c a8 c6 a g e g8 a | b4 g8 d g2~
+Razor: e'4 d8 c d4 a | b4 g8 a b d4. | e4 d8 c d4 e8 g | a2~ r8 g6 e d8 c | a3 c d e c d e g e d c a | b3 d g b4 a3 g d g4~ | a8 c e4k d6 c a c d8 e | a,4 g8 e a2~
+Prairie: f#8 f#6 a c#8 b a f# e4 | d4 f#8 a g4 b~ | f#8 f#6 a c#8 e f# e c#4 | a'4 f#8 d b'4 g8 e | f#6 a c# f# e c# a c# b a f# a e8 f# | a4 d8 f# e4 b~ | c#8 c#6 e c#8 b6 a b8 a f#4 | d8 f# a4 b8 g e4~
+Vandal: a8 b c e a4 g8 e | f4 e8 d a2~ | b8 d g4 f8 d b4 | c4 b8 g a2~ | a'6 b c b a8 e a6 b c d e8 c | f6 e d c d8 a f'4 e8 d | d4 g8^ f d b g4 | a8 c b g a2~
+Anvil: a8 c e4 d8 b g4 | f8 a c4 e8 d c4~ | a8 c e4 g8 d b4 | c8 f a4 e8 c a4~ | a'6 g e g a8 c b6 a g a b8 d | c6 a f a c8 f e4 c~ | e6 d c d e8 a, g6 d b d g8 b | a4 c8 f, e2~
+Mustang: a4- a- c8 d c a | g4- g- a8 c a g | a4- a- c8 d e g | a4. f#8 e2~ | a8 e6 g a8 c a6 g e g a8 c | d8 a6 c d8 e d6 c a c d8 e | f#4.k e8 g4 e8 d | c6 d c a g8 e a2~
+Tumbleweed: f#8 a c#4 b8 g e4 | d8 f# a4 c#8 b a4~ | f#8 a c#4 e8 g b4 | a8 f# d4 c#8 e f#4~ | c#'6 b a b c#8 f#, b6 a g a b8 e, | a6 f# d f# a8 d c#4 a~ | c#8 c# e f#^ e6 d b d e8 g | f#4 d8 a c#4 f#,~
+Riot: a8 a c c d c6 a f#4 | g8 g b d c b6 g a4 | a8 a c e f# e6 d a4 | b8 d g b a4 e~ | a8 c6 a g8 e f#6 a f# d a'8 f# | g8 b6 d b8 g a6 c a g a4~ | e'4^~ d8 c a6 f# a d c8 a | b8 g d4 e8 g a4~
+Sawmill: a'4o c8o do e4o d8o co | b4o d8o bo g2o~ | a4o c8o do e4o g8o eo | d4o c8o go a2o~ | e8 a6 g e8 d c6 d e d c8 a | b6 d g b d8 b g4 d~ | e6 g a c e8 c d6 c a g e8 g | a4 e8 g a2~
+Crosscut: a8 g a c a4 r | e''8 d c a c4 r | a,8 g a d c4 a | g''8 d b g d'4 r | a,6 c d e g8 e d6 c a c d8 c | a'6 c d e g8 e d6 c a c d8 e | a4. g8 e d c a | b8 d b g d4 g~
+Saddle: r4 c#8 e f#2~ | e8 c# b4 a8 f# a4~ | r4 d8 f# a2~ | b8 a f#4 e8 d f#4~ | c#'4 a8 c# e4. f#8 | e6 c# b a b8 c# a2~ | d6 a f# a d8 f# a4 f#8 e | d4 b8 a f#2~
+# Heavy metal: the low ones are riffs, the pedal note palm-muted; the others are solos
+Granite: a8 b c e d4 f8 e | c4 b8 c a2~ | a8 b c e f4 a8 g# | e4 c8 e d2~ | a'6 g# a b c b a g# a8 f d4 | a'6 g# a b c d e c f e d c d8 a | e'4 c8 a f'6 e d e f8 a | c,4 b8 g# a2~
+Iron: a,8p a6p ap a8p c d4 a8p ap | a8p a6p ap a8p c a#4 a8p ap | a8p a6p ap a8p c d f e d | a8p a6p ap c8 a a#2~
+Hardtail: a8 e a b c4 b8 a | g8 d g a b4 a8 g | a8 e a b c d e4 | f4 e8 d e2~ | a6 b c b a b c b a b c d e8 c | g6 a b a g a b a g a b c d8 b | a6 c e c a c f c a d f d a c e c | b4 g8 e a2~
+Barnstorm: a,8p a6p ap a8p a6p ap c8 a d c | a8p a6p ap a8p a6p ap d#8 d c a | a8p a6p ap a8p a6p ap c8 a d c | a8p a6p ap c4 a2~
+Juggernaut: e'4 d8 c b4 a | g#8 b e4 c8 b a4~ | e'4 f8 e a4 e | d8 c b4 c8 b a4~ | a'6 g# a e a g# a e c' b c a e8 c' | b6 g# e g# b8 d c6 b a b c8 e | a6 g# a e f e f c d c d a b8 g# | e'8 d b g# a2~
+Garage: a8 a6 a e'8 d c b a4 | c8 c6 c g'8 e d c e4 | d8 d6 d a'8 f e d f4 | e4 c8 b a2~ | e''6 d c d e8 a, g'6 f e f g8 e | a6 g f e f e d c d c b a c8 e | f4 d8 a f'4 e8 d | c8 b a e a2~
+Titan: a,8p ap c b a8p ap e'4 | e8p ep g# b c b a4 | a,8p ap c b a8p ap f'4 | e8p ep g# b a2~
+Shred: a6 b c d e c a c e4 c8 a | d6 e f g# a f d f a4 f8 d | c'6 b a b c a e a c8 e a,4~ | f'6 e d e f d a d f8 d a4~ | e6 a c e c a e a c e a e c a c e | f6 e d c b a g# a b d f a g#8 f | e4 c8 e a2~ | f4 d8 f, a2~
+Ironside: a,8p ap d a8p ap f' e d | a8p ap d a8p c b a4 | a8p ap d a8p ap f' e d | a8p ap d c a2~
+Bootheel: a4 a#8 a g a c4 | a#8 a g f e2~ | a4 a#8 a c d e4 | f8 e d c e2~ | a6 a# a g a a# c a# a a# c d e8 c | a#6 a g a a#8 d c6 a# a a# c8 e | f4 e8 d c a# a4 | a#4 g8 a# a2~
+Cinderblock: a,6p ap a8p c a8p d c6 a a4 | a6p ap a8p c a8p d8 f e4 | a,6p ap a8p c a8p d c6 a a4 | a6p ap a8p e'8 d c b a4~
+Warlord: a2 c4 e | f4. e8 d2~ | a2 c4 a' | g#4 a8 f d2~ | a'6 c e c a c e c a8 c e4 | f6 d a d f d a d f8 e d4 | e4 a c,8 b a4 | a8 g# f d a'2~
+Stormfront: r8 a c e d b a4 | r8 a c e g d e4 | r8 e a c b g a4 | c8 b a e d4 e~ | a6 e a c b a g e d e g a b8 c | e6 d c b a b c d b a g b c8 e | a4 e8 c d4 b8 g | a8 c b g a2~
+Whiskey: a,6p ap ap ap a#8 a c6p cp a#8 a4 | a6p ap ap ap a#8 a d c a#4 | a6p ap ap ap a#8 a c6p cp a#8 a4 | a6p ap ap ap d#8 d a2~
+Feedback: e'2 d8 c a4 | f'2 e8 d a4 | e'2 g8 e a4 | a4 g8 f d2~ | c'8 b a b c4 e | d8 c a c d4 f | e6 c a c e c a c g' e c e g8 e | f4. d8 a2~
+Floodgate: a,8p ap ap c a8p ap d c | b8 b d b a2~ | a8p ap ap c a8p ap f' e | d8 d b d a2~
+Wildfire: a6 b c b a8 e g6 a b g a4 | a6 b c d e8 c d6 c b d c4 | e6 f g f e8 c d6 e f d e4 | a8 g e c d4 a~ | a'6 b c b a8 e' d6 c b g a4 | c6 d e d c8 a b6 a g b a4 | e'6 c a c e8 a g6 f e d e4 | c8 b a g a2~
+Doomsday: a,4 a8p ap d4 c8 a | a4 a8p ap f'4 e | a,4 a8p ap d4 c8 a | d#4 d8 c a2~
+Blackout: a8 c b a e'4 d8 c | d8 f e d c4 a~ | a8 c b a a'4 g8 e | f4 d e2~ | a6 g a e a g a e c' b c g c b c g | d6 c d a d c d a e'8 c a4 | e'3 d c d c b c b a b a g | a8 d f4 e2~
+Shotgun: a,8p a6p ap a8p a6p ap e'8 f e c | a#8p a#6p a#p a#8p a#6p a#p f'8 g f d | a8p a6p ap a8p a6p ap e'8 f g e | a#,4 c8 d a#2~
+Hooligan: a3 a# a e'4 d3 c a# a4 | a3 a# a f'4 e3 d c d4 | e3 f e a4 g3 f e f4 | e4 d3 c a# a2~ | a'3 a# c a# c d c d e d e f | e4 c3 a# a a#4 g | a3 c e a e c a# d f a# f d | c4 a#3 a g a2~
+Outskirts: e'8 e6 d c8 b a f' e4 | c8 c6 b a8 g# a d c4 | e8 e6 f g#8 a f d e4 | c8 b a g# f4 a~ | a'6 b c d e8 c f6 e d f e4 | c6 d e c a8 c d6 f a, d c4 | a'4 g#8 e f d a4 | b8 g# e g# a2~
+# Punk
+Backroad: c#'8o c#o c#o bo a4o bo | b8o bo bo ao g4o bo | a8o ao ao bo c#4o ao | f#4.o e8o d2o | a'8 c# e c# e a e c# | b8 e g e b4 g~ | a8 c# f# c# a4 c# | d8 d c# a f#2~
+Rattler: e'4. e8 e d c4 | d4. d8 d c b4 | c4. c8 c b a4 | a8 c f4 e8 d c4~ | g'8o go eo co g'4o eo | d8o do go do b4o do | c8o co eo ao g4o eo | f4o a8o co f2o
+Creek: a8 c# e a, c# e c#4 | d8 f# a d, f# a f#4 | e8 a c# e, a c# a4 | b4 g#8 e b2~ | e'4 c#8 a e'4 c# | f#4 d8 a f#'4 d | e8 d c# b a b c#4 | b8 g# e g# b2~
+Wrecker: e'8 e g e c4 e | f8 f a f c4 f | g8 g b g d4 g | b8 a g d g2~ | c8o co co do e4o co | c8o co co do f4o co | d8o do do eo g4o do | d4o bo g2o
+Basement: c8 e g e c4 g | a8 c f c b4 d~ | c8 e g e c'4 g | a8 f c f g4 d~ | e'8- e- e d c4 e | f8 e d c d4 b~ | c8 g c e g4 e | f8 c a c b2~
+Scrapyard: a4 c#8 e c#4 a | f#4 a8 c# a4 f# | d'4 f#8 a f#4 d | e4 g8 b g2~ | a8o ao c#o ao e'4o c#o | a8o ao c#o ao f#'4o c#o | a8o ao do ao f#'4o do | b8o bo eo bo g'4o eo
+Mohawk: e'+a8 e+a r e+a c#+e e+a r4 | e+a8 e+a r e+a f#+b e+a r4 | a+d8 a+d r a+d f#+a a+d r4 | b+e8 b+e r b+e g#+b b+e b4+e | a8 e a c# e c# a c# | e8 c# e a e c# a4 | d8 a d f# d a f#4 | g#8 b e g# e2~
+Blackwater: e'2 c#4 a | g2 b4 e | f#2 e4 c# | d4 e8 f# a2~ | c#8 c# e c# a4 e' | d8 d e d b4 g | a8 a c# a f#4 c#' | d4. e8 f#2~
+Skullcap: a8 a a b c#4 a | e'8 e e d c#4 a | f#'8 f# f# e d4 f# | g8 f# e d b2~ | a'8o ao ao bo c#4o eo | c#4o bo a2o | d8o do do eo f#4o do | e8o do bo go e2o
+Kickstart: e'8 g e c d b g4 | c8 e a, c a f a4 | e'8 g c g b g d4 | e8 a c a f4 a~ | c4 g8 e d4 g~ | a4 e8 c f4 a~ | e'8 d c g d' c b g | a8 b c e f2~
+Ashes: c#8 c# e c# d d f#4 | e8 e a e g# b, e4 | c#8 c# e a f# f# a4 | a8 e c# e b'4 g#~ | a4o c#8o eo f#4o do | e4o c#8o ao b2o | a4o c#8o eo a4o f#o | e8o c#o eo c#o b4o e,o
+Smokestack: g8 c e g e c a4 | a8 c f a g d b4 | g'8 e g c a e c4 | f8 a c f d b g4~ | e'4o e8o do c4o ao | f4o f8o go b4o do | e4o e8o go e4o co | a8o co f4o d2o
+Ripcord: a8 b c# e b g e4 | f#8 a c# f# d a f#4 | a8 b c# e g e b4 | c#8 f# a c# a f# d4~ | a'8 a e' c# b g b4 | a8 a f#' c# d a d4 | e4 c#8 a g'4 e | f#8 e c# a f#2~
+Firebrand: c4 e8 g e4 c | b4 d8 g d4 b | a4 c8 e c4 a | f'4 e8 d c2~ | c'8 b c d e4 c | d8 c b a g4 b | c8 b a g e4 a | a8 c f4 e8 f c4~
+Backbone: g8- g- c e f- f- a,4 | g8- g- c e d4 b~ | g'8- g- e c a'- a- f4 | e8 g c e, d4 g~ | c8 d e c f e c4 | c8 d e g d b g4 | e'8 c g c a c f4 | e8 c g e g2~
+Wildcat: c8 c c c e4 g | c8 g e c g'4 e | f8 f f f a4 c | b8 g d b d2~ | e'8o eo do co do eo c4o | g'4o e8o do co do e4o | f8o fo eo co a4o co | b8o bo do go d2o
+Hammerfall: a8 c# e c# f# d a4 | b8 e g# e b4 e~ | a,8 c# e a f# d f#4 | g#8 b e b g#4 e~ | c#'8o c#o bo ao d4o f#o | e8o eo do bo g#4o bo | c#8o eo a4o f#o do | e4o b8o g#o e2o
+# Country: the major pentatonic with its slurred minor third, double stops, sixteenth runs
+Steelwork: e'8 c6 c#h e8 f# a4 f#8 e | d8 f#6 a b8 a f#4 d | e8 c6 c#h e8 a c#4^ b8 a | b8 a6 f# a8 b d4 a~ | a6 b c c#h e8 c# b6 a f# a e8 f# | a6 b a f# d8 f# a6 b d b a8 f# | c#+e8 c#+e r b+d a+c#4 e'+a | f#+a8 g6 g#h a8 f# d2~
+Brimstone: a8 b6 c c#4h e8 c# b a | a8 b6 c c#4h e8 f# a4 | a8 f# d e6 f f#4h d | b'8 a f# a d2~ | e6 d c# a b8 c# a6 g f# e c#8 e | a6 b c c#h e8 a, c#6 b a f# a4 | f#+a8 f#+a r e+g d+f#4 a'+d | b8 a f# e d4 r
+Highway: a8 c# e c# d f# a4 | g8 e b4 c#8 e a,4~ | a8 c# e a f# d f#4 | g8 b a g e c# e4 | a6 g# a c# b8 a f#6 a d a f#8 a | b6 a# b e d8 b c#6 b a f# e4 | c#'8 e c6 c#h a8 d f# a,4 | g8 e b' d c#4 a~
+Burnout: a8 a6 b c#8 e f# e c#4 | b8 b6 c# d8 e g e b4 | a8 a6 b c#8 e a f# e4 | g8 f#6 e d8 b e2~ | c#'8 c#6 b a8 f# a c# e4^ | d6 e d b g8 b d6 b g e b'4 | a6 c c#h e f#8 e c#6 b a f# a8 c# | e8 d b g e2~
+Overdrive: a8 c#6 e a8 e g# b, e4 | a8 g#6 a c#8 a b g# e4 | c#8 c#6 e a8 e b' g# e4 | a8 b c# a b4 e,~ | a6 b c c#h a8 e g#6 a b g# e8 b' | c#6 d d#h eh c#8 a b6 c# b g# e4 | a+c#8 a+c# r a+c# g#+b4 g#+b | a8 c# e c# b4 g#~
+Spitfire: a6 b c# e f#8 e c#4 b8 a | e'6 f# a b c#8 b a4 f#8 e | d8 f# a4 b8 a f#4 | e8 f# a b d4 a~ | c#6 b a b c#8 e c#6 b a f# e8 a | c6 c#h a e c#8 e a6 c# b a e'4 | f#4 d8 a b6 a f# a d8 f# | e8 d b a d2~
+Pistons: e8 a6 b c#4 b8 a c#4 | a8 c#6 e f#4^ e8 c# a4 | d8 f#6 a b8 a f#4 d | e8 g b4 a8 g e4~ | a6 c c#h e c#8 a b6 c# b a f#8 a | c#6 b a b c#8 f# e6 c# b a c#4 | d4 a8 f#' e6 d b a f#8 a | g8 b e4 d8 b g4~
+Longhorn: a4 e8 a c#4 e | g4 e8 c# a4 r | d4 a8 d f#4 a | g8 f# e d e4 b' | a6 g e g a8 c# b6 a g e a8 c# | e8 c#6 a g8 a c6 c#h a g e4 | f#+a8 f#+a r a+d f#+a4 d+f# | e8 g b g e4 r
+Thrasher: c6 c#h e8 a, c6 c#h e8 f# e4 | c6 c#h e8 a f# e c# a4 | f'6 f#h a8 d, f6 f#h a8 b a4 | g#8 b e, g# b2~ | c6 c#h e8 c# a b6 a f# a e4 | a6 b c# d d#h eh c#8 a6 f# e f# a4 | d8 a f# a b6 d b a f#4 | g#6 a b g# e8 g# b4 e,~
+Bandit: a8 c# e f# e c# a4 | f#8 a d f# e b g#4 | a8 c# e a f# e c#4 | d8 f# a f# g# b e,4 | a6 c# b a f#8 a c#6 e c# b a8 f# | d6 f# a d b8 a g#6 b e b g#4 | a+c#8 a+c# r a+c# c#+e4 a+c# | f#+a8 f#+a d+f# f#+a g#+b4 e+g#
+Outlaw: a4 c#8 b a f# e4 | e8 a b c# e4 c# | d4 f#8 e d b a4 | b8 e f# g# b4^ g#~ | a4 c#8 b a f# e4 | e6 f# a b c#8 e c# b a4 | d4 f#8 e d b a4 | b8 g# e g# e2~
+Hayride: e'8 c# a c# e4 a | f#8 c# a c# f#4^ a | f#8 d a d f#4 d' | b8 g# e g# b2~ | c#6 e c# a b8 c# a6 b a f# e8 a | a6 c# f# c# a8 c# f#6 e c# b a4 | d6 f# a, d b8 d a6 b a f# d8 f# | g#4 b8 e g#,4 e~
+Grimoire: a8 b c# a e'4^ c# | b8 c# b g# e4 b' | a8 b c# e a4 f# | e8 f# g# e b2~ | c#'8 c#6 d d#8h eh c# a b4 | b8 g#6 a b8 e, g# b e4 | c#6 b a b c#8 e a,6 b c# e a,4 | b8 a g# f# e2~
+Voltage: a8 a6 c# e8 c# a f# a4 | d8 d6 f# a8 f# g e b4 | a8 a6 c# e8 a f# c# a4 | f#'8 d a d e g e4 | a6 c c#h e c#8 a f#6 a c# a f#8 c#' | d6 c# b a f#8 a g6 b e b g8 b | c#8 e a, c# f#4^ e8 c# | d8 a f#4 g8 b e,4~
+Steelheart: c#4^ e8 c# a4 e' | f#4 a8 f# d4 a' | g4 b8 g e4 b | c#8 e a g f# e c#4 | a'6 g f# g a8 c# e6 c# b a g8 a | f#6 a d f# d8 a b6 a f# d f#4 | g6 b e g e8 b d6 b g e g4 | a8 c# e c# a2~
+# Blues: a call, a rest, an answer; triplets, the blue note in passing, one bend at most
+Pebble: r8 f# a b c#4 b8 a | f#4. e8 f#2~ | r8 f# a b c#4 e8 c# | b3 c b a4 f#2~ | r4 c#''3 e f# e4 c#3 b a | b3 c b a4 f# r | f#'4^ e8 c# e4 c#3 b a | b8 a f# e f#2~
+Fable: r8 e g a b4 a8 g | a4 g8 f d2~ | r8 a' c d e4 d8 c | a4 g8 a2~ r8 | b'8 g e g b4 d | a8 f d f a4 c | e4^ d3 c a c4 a | g8 a e g a2~
+Tulip: f#8 a b c# e4 c# | e4 d8 b d f# b,4 | a8 f# a c# g e b4 | d8 b c# a b g e4~ | f#'8 a b c# e4 c#3 b a | c#8 a b d f#4^ d8 b | c#3 b a f#4 g8 b e4 | d8 b c# a g4 e~
+Rosewater: r8 c# e c# b4 a | f#4 a8 b c#2~ | r8 c# e c# d4 f# | d4 b8 d b2~ | r8 c#' e f# e c# a4 | c#4^ b8 g b4 e,~ | d'4 b8 f# a c# f#4 | e3 c# a g4 e2~
+Crossroads: f#3 a f# b4 a3 f# e f#4 | r4 c#'3 b a f#4 r | b3 d b f#'4 e3 d b d4 | r4 f#3 e d b4 r | f#'3 a f# b4 a3 f# e f#4 | a3 b c# e4 c#3 b a f#4 | d'4^ b8 d f#4 d3 b a | b4 f#8 a b2~
+Ripple: r4 e8 g a4. c8 | a2~ r8 g a c | d4 c8 a c4 a8 g | a2.~ r4 | r8 a c d e4^ g8 e | a4 g3 e d e2~ | c'4 a3 g e g4 e8 d | c3 d# d c4 a2~
+Boxcar: a8 a c a d4 c8 a | g8 g a g c4 a | a8 a c a d4 f | a8 f d f a4 f~ | a8 a c a e'4^ c8 a | g8 a g e g4 b | a8 f d f e4 c | a8 c e c b2~
+Hayloft: f#8 f# a f# b a f#4 | e8 f# a b c c# a4 | f#8 f# a f# c#' b a4 | f#8 e f# a f#2~ | c#''3 e c# b4 c#3 b a f#4 | a3 c c# e4 c#3 b a b4 | c#4^ f#8 e c#4 a8 b | a8 f# e f#~ r2
+Juke: r8 a c# a f#4 c#' | b4 d8 b f#'4 d | r8 a c# e f#4 e | d4 b8 a b2~ | r8 a' c# a f#4 c#' | b3 c# d f#4^ d3 b a b4 | c#3 e c# f#4 e3 c# b a4 | b8 d b a f#2~
+Quilt: a4 c8 e d4 c | a4. g8 a2~ | a4 d8 f# e4 d | a4. b8 a2~ | e'4^ g8 a c4 a | g3 a g e4 g8 e d4 | f#4 a8 d c3 a f# a4 | f#8 e d c a2~
+Sepia: r8 a c a e'4 d8 c | d4 a8 c d2~ | r8 a c a g'4 e | f#4 d8 e f#2~ | r8 e g a c4 a3 g e | a4 f#8 d a'4 c | e4^ c3 a g a4 e | f#3 g f# d4 a2~
+Meadow: a8 c d c f#4 d | e4 d8 b a4 r | a8 c d e f#4 a | g8 e d b a2~ | a'8 c a g f#4 a | c8 a e'4^ d8 b e,4 | a3 c a g4 f#3 a f# d4 | c8 a b g a2~
+Quince: e8 a r a c4 a8 g | e4 g8 a~ r2 | e8 a r c d4 d#8 d | c4 a8 g a2~ | a'8 c r a g4 e8 d | e4 g8 a~ r2 | c3 d c a4^ g3 a g e4 | d8 c a g a2~
+Windowsill: f#4 a8 c# b4 a | f#8 e f# a f#2~ | f#4 a8 c# d4 b | f#'4 d8 b d2~ | c#4^ e8 f# a4 f# | e8 c# e g b4 g | f#8 d b d c#4 a | f#4 g8 b e,2~
+Nightjar: r4 c#3 b a b4 a8 f# | a2~ r4 f#3 a b | c#4 e3 c# b c#4 a | f#2.~ r4 | r4 c#''3 b a b4^ a8 f# | a4 f#3 e f# a4 b | c#4 e3 f# e c#4 b3 a f# | e8 f# a4 f#2~
+Oakleaf: a8 c e c a4 g | a8 c e g e2~ | d8 f a f d4 c | d8 f a c a2~ | a8 c e c a3 g e a4^ | e'3 d c a4 c3 a g e4 | f8 a d a f'4 d | a4 g3 f e d2~
+Hearth: e8 g b g e4 b' | a8 d f# d a4 d | c8 e a e c4 e | d3 c a g4 a2~ | b'8 e, g b d4 b | a8 f# d f# a4 d | e4^ c3 a g a4 c | a8 g e g a2~
+Teapot: a3 b c e4 c8 b a4 | a3 b c e4 g8 e~ r4 | d3 e f a4 f8 e d4 | f8 e d c d2~ | a'3 b c e4^ c8 b a4 | g3 a g e4 c'8 a e4 | f3 a d f4 e8 d a4 | f4 e8 d a2~
+Dockside: r8 a c d# d4 c8 a | c4 a8 g a2~ | r8 a c d# d4 f | a4 f8 d f2~ | r8 e g a c4 a8 g | e4 g8 b g2~ | f8 d a d e4^ c | a8 c b g e2~
+Roadhouse: f#4 a3 b a f#4 e | f#4 a3 b c# e4 c# | b4 d3 e d b4 a | b4 d3 e f# a4 f#~ | c#'4^ e3 c# b c#4 a | f#3 a f# c#'4 b3 a f# a4 | d4 f#3 d b d4 b | a3 b a f#4 b2~
+# Jazz: swung lines that land on the chord's third and seventh, with room between them
+Smokehouse: r8 b d f# a g# b g# | a4. g#8 e c a4 | r8 d f# a g# b d b | c4 b8 g# a2~ | b8 a f# d e g# b d | c8 b a g# a e c4 | r8 f# a b d c# b g# | a8 e c b a2~
+Gravel: r8 f# a b d c# b a | g#4 b8 d f# e d4 | c#8 e g# b a g# e c# | e4 c#8 a f#4 r | b3 d f# a8 g# f# e d c# | d8 b g# b e d b g# | a8 c# e g# f#4 e | c#8 e c# a f#2~
+Sorrel: r8 g# b c# e d# e g# | f#8 e c# a f#4 a | b8 c# d f# a g# f# d | e4 d8 b g#2 | b3 c# e g#8 f# e b g#4 | a8 c# e f# a4 g#8 f# | d8 f# a c# b a f# d | c#8 d b g# e2~
+Birch: r8 b d e g f# e d | c8 e g b a4 e | f#8 a c e d c a f# | b4 g8 d b2~ | g3 b d g8 f# e d b g | a8 b c e g e c a | c8 a f# d f# a c d# | d8 b g4 f#2
+Porch: g#8 b e4 c#8 b g# e | f#8 a c# e g# f# e c# | d4 r8 b d f# a4 | g#8 f# e d c# b g#4 | r8 c# e g# b4 g#8 e | a8 g# f# e c#4 a8 c# | b3 d f# a4 f#8 d b4 | d8 c# b a g#2~
+Barley: b4 d8 f# e g# b d | c8 b a e c4 a | r8 a b d g# f# e d | c8 e a g# a2~ | f#3 a d c#8 b g# e d b | c3 e g# b8 a e c a4 | d8 f# a b g# e d b | a8 c e f# g#4 a~
+Riverbend: c#8 e a4 g#8 e c#4 | r8 b c# e f# e c# a | d8 f# a c# b a f# d | e4 c#8 b a2 | r8 a c# e a g# f# e | c#3 d c# b8 a f# e c#4 | d'8 e f# a b a f#4 | e8 d c# b a2~
+Catfish: e'8 g c4 b8 g e4 | r8 d e g a g e c | a8 c e g f# e c a | b4 c8 d e2~ | g8 a b c d c b g | e4 g8 a b g e c | a3 c e g8 f# e c a g | a4 e8 g a2~
+Inkwell: a8 c# e g# f#4 e | c#8 a f# a c# e c#4 | d8 c# b d f# a f# d | b8 g# e g# b d b4 | c#8 e g# b a g# e c# | f#4 a8 c# e c# a f# | b8 c# d f# e d c# b | g#8 b d c# b2~
+Moss: g'8 e c e g b a g | e4 c8 b a2 | f#8 a c e d4 a | b8 d g f# d b g4 | r8 e' g b d b g e | c8 e a g e c a4 | d3 f# a c8 b a f# e d | g4 b8 d b g d4~
+Bourbon: e'4 c#8 e a g# e c# | f#8 e c# a f# a c# e | d8 b f# b d f# e d | g#4 f#8 e d b g#4 | a8 b c# e c# d d# e | a8 f# c# e a4 g#8 f# | a8 f# d b c# d f# a | g#8 e b d c#4 b~
+Mahogany: r4 e'8 g# b g# e4 | c#8 e a g# f# e c# a | r4 d8 f# a f# d4 | b8 d g# f# e d b g# | c#8 d# e g# b c# b g# | a4 f#8 c# e c# a f# | b8 d f# a c# a f# d | e8 b g# d' b2~
+Doorstep: e'4 d8 c b g e4 | g8 a b d c b g4 | a8 b c e g e c4 | b8 g e g a2~ | r8 g c e g f# e d | e8 c b g a b c d | e3 g a c8 a g e c b | a4 c8 e a2~
+Marsh: f#8 a c e d c a f# | g8 b d f# g4 d | e8 g b d c b g e | c4 b8 a e'2~ | r8 d f# a c a f# d | b8 d f# a g f# d b | c8 d e g b g e c | a8 c e c a2~
+Backporch: a4 f#8 a c e d c | b8 g d g b4 d | c8 b g e g b d b | c'8 a e c a2~ | d8 e f# a c b a f# | g4 b8 a g d b d | e8 g c b g e c e | a4 c8 e a,2~
+Lullaby: c#4 e a4. g#8 | f#4 e8 c# e2 | f#4 a d4. c#8 | b4 a8 f# a2 | c#,8 e a c# b a g# e | f#8 e c# b c# e a4 | d8 c# a f# d f# a4 | b8 a f# e d2~
+Dusk: g'4. e8 g a b4 | c8 b g e d4 e | a,4. c8 e g f# e | c8 b a g a2~ | r8 e' g b d b c g | e8 g a b c4 b8 g | a8 g e c d e g a | c,4 b8 g a2~
+Gingham: f#8 a d f# e d b g# | a8 b c e a4 g# | f#8 d b d g# b d4 | c8 a e c a2 | r8 d f# b g# e b d | c8 d# e g# b a e c | b8 d f# a g# f# e d | c8 b g# b a2~
+Kettle: d8 f# b a f# d c# b | g#8 b e d b4 g# | a8 c# e a g# e c# b | c#4 a8 g# f#2 | b3 c# d f#8 a b a f# d | e8 g# b d c# b g# e | c#8 e a b c# b a e | f#8 a c#, e a,4 f#~
+Brookside: d8 f# a f# g# e b d | c#8 e a e f# c# a4 | b8 d f# a g# b e, d | c#4 b8 a e'2~ | r8 b d f# e d b g# | a8 c# e g# a f# e c# | b3 d f# b8 a g# e d b | c#8 a e a c#2~
+# Soul: sung phrases, slurred thirds and fourths in pairs, a held note at the end of the line
+Tallow: d8 f#6 a b4 a8 f# d4 | e8 g#6 b d4 b8 g# e4 | c#+e8 r c#+e6 d+f# c#+e8 a+c#4 r | c#8 a6 g# f#4 a8 c# e4~ | f#8 a b6 a f#8 d4 f#8 a | g#+b8 r g#+b6 a+c# g#+b8 e+g#4 r | a6 b c# e f#8 e c#4 a8 b | c#8 a f#2.~
+Kestrel: e'8 g6 a g8 e c4 a8 c | e4 d8 c b4 g | e'8 g6 a b8 a g4 e | c8 d6 e d8 c b2~ | g'+c8 r g+c6 a+d g+c8 e+a4 r | e+a8 g6 e c8 a b+d4 g+b | c6 d e g a8 g e c a4 | c8 e a, c b4 g~
+Ivy: g'4 e8 g a6 g e8 d4 | e8 g c4 b8 g e4 | a,8 c6 d e4 d8 c a4 | g8 a c d e2~ | e+g8 r e+g6 g+c e+g8 c+e4 r | g6 a c d e8 d c g e4 | a6 c d e g8 e d c a4 | c8 a g e a2~
+Chapel: f#'8 a6 b a8 f# d4 f#8 a | b8 d6 e d8 b g2 | e8 g6 a g8 e c4 e8 g | a8 g e c a2~ | f#'+a8 r f#+a6 g+b f#+a8 d+f#4 r | d+g8 r d+g6 e+a d+g8 b+d4 r | c6 d e g a8 g e4 d8 c | e4 c8 b a2~
+Kitchen: c8 e6 g a8 g e4 r | a,8 c6 d e8 d c4 a | c8 e6 g a8 b c4 r | b8 a g e a2~ | e+g8 f#+a g+b4 e+g r | a+c8 g+b e+g4 c+e r | c6 d e g a c a g e8 d c4 | a'6 g e d c8 d a2~
+Sunday: e'8 a6 b c#8 b a4 f#8 e | f#8 a6 b a8 f# d2~ | c#8 e6 f# a8 f# e4 c# | d8 f# a b a2 | c#+e8 r c#+e6 d+f# c#+e8 a+c#4 r | f#+a8 r f#+a6 a+d f#+a8 d+f#4 r | a6 b c# e f#8 e c# b a4 | b8 a f# a d2~
+Cedar: g'8 g6 a g8 e c4 d8 e | a8 a6 b a8 g e4 r | g8 g6 a c8 a g4 e8 d | c8 d e g a2~ | c6 b g e g8 e d6 e g8 c,4 | a6 c e g a8 g e6 g a8 e4 | e+g8 g+b a+c4 g+b e+g | c+e8 b+d a+c4 a2~
+Lakeside: a8 c6 d c8 a g4 b | f8 a6 d c8 a b4 g | c8 a6 c f8 e d c b g | a8 f d f g2~ | f+a8 r f+a6 g+b f+a8 e+g4 r | d+f8 r d+f6 e+g d+f8 b+d4 r | a6 c f a g8 e b4 d8 g | f8 d a c b2~
+Footpath: c4 a8 c b g e4 | a4 f8 a b d g4 | f8 e c a g b e4 | d8 c a f g2~ | a6 c d f e8 d b6 g b d e4 | f6 e d a f8 a g6 b d g f4 | e8 c a c b4 g | a8 d c a b2~
+Copperline: r8 a c d e4 d8 b | r8 d f a g4 d | r8 a c f e4 g8 e | d8 c a f d2~ | c'+f8 c+f r a+c b+e4 g+b | d'+f8 d+f r a+d g+b4 b+d | a6 c a f a8 c b6 g e g b8 d | a'8 f e d g2~
+Elm: a8 c#6 e f#8 e c# b a4 | d8 f#6 a b8 a f#4 d | e8 c#6 b a8 c# e f# a4 | f#8 d a b d2~ | a6 b c# e c# b a f# a8 b c#4 | d6 e f# a f# e d b d8 f# a4 | c#+e8 a+c# e+a4 r a+c# | d+f#8 a+d f#+a4 d2~
+Chestnut: f#8 a6 b a8 f# g b d4 | e8 g6 a g8 e c a e'4 | a8 f# d6 e f#8 g d b4 | c8 e g e a,2~ | f#'+a8 r f#+a6 f#+a d+f#8 d+g4 b+d | e+g8 r e+g6 e+g c+e8 c+e4 a+c | d6 f# a c b8 a g d b d | c6 e g b a8 g e c a4~
+Levee: f#4 a8 d c#6 b a8 f#4 | e4 g#8 c# b6 a g#8 e4 | d4 f#8 b a6 f# e8 d4 | e8 g# b d b2~ | a+d8 f#+a r f#+a a+d4 b+d | g#+c#8 e+g# r e+g# g#+c#4 a+c# | f#+b8 d+f# r d+f# f#+b4 a+c# | e6 g# b d c#8 b g# b e,4~
+Shuffle: e'8 g c b g4 e | a8 g e c a4 r | g8 b e d b4 g | d'8 g b a g2~ | c,6 d e g e8 c g'6 a g e c4 | a6 b c e c8 a e'6 g e c a4 | b6 d e g e8 b d6 e d b g4 | b8 d g d b2~
+Wren: e'8 g6 a g8 e d c4. | f8 a6 c a8 f c4 a | e'8 g6 a c8 b g4 e | a8 f c d f2~ | e+g8 r e+g6 f+a e+g8 c+e4 r | a+c8 r a+c6 b+d a+c8 f+a4 r | g6 a c d e8 d c a g4 | f8 a c a f2~
+Orchard: f#'8 a d, f# e c# g#'4 | d,8 f# b d b g# e4 | a,6 b d8 f#4 e8 c# g# c# | b8 c# d f# e2~ | f#+a8 d+f# r a+d g#+c#4 e'+g# | d+f#8 b+d r f#'+b g#+b4 e+g# | d6 f# a b a8 f# e6 g# b c# b8 g# | f#8 d b d g#4 e~
+Fernhill: a8 c f4 e8 d b4 | a8 f d f g b d4 | c8 d c a b d e4 | f8 d a f g2~ | c6 d f8 a,6 c d8 b6 d e8 g,6 b d8 | a6 c d8 f,6 a c8 g6 b d8 b6 d g8 | a4 f8 c e4 b8 g | d'8 f a c b2~
+# House: short hooks that come back, off the beat
+Creole: a8. c#6 r8 e f#8. e6 c#4 | b8. d6 r8 f# a8. f#6 d4 | a8. c#6 r8 e f#8. e6 c# b a8 | g#8. b6 r8 e b4 g# | a6 c# e a r8 e f#6 a f# e c#8 a | b6 d f# b r8 f# a6 b a f# d8 b | c#6 e f# a r8 c# a6 c# a f# e8 c# | b6 e g# b r8 g# e2~
+Postcard: c#4 e8 a r g# e4 | c#8 b a c# e2 | c#4 f#8 a r g# f#4 | e8 c# a c# f#2~ | a,6 b c#8 e c# a6 b c#8 e4 | f#8 e c# a b c# e4 | f#6 g# a8 c# a f#6 g# a8 c#4 | b8 a f# e f#2~
+Willow: e'8 r e6 f# e8 c# a r4 | c#8 r c#6 e c#8 b a r4 | f#'8 r f#6 a f#8 e c# r4 | a'8 r a6 c# a8 g# f# r4 | e6 f# a8 e6 f# a8 c# a e4 | c#6 e f#8 c#6 e f#8 a f# c#4 | a6 c# f#8 a,6 c# f#8 a g# f#4 | e8 c# a c# f#2~
+Candlelight: e'8. g6 r8 c b a e4 | a8. c6 r8 f e d b4 | e,8. g6 r8 c b a c4 | a8 f c' a b2~ | g6 c e8 c g a6 c e8 c a | f6 a c8 a f g6 b d8 b g | c,6 e g8 e c a'6 e c8 e a, | f'8 a c d b2~
+Twilight: c#8 e a e f# d b4 | a8 c# f# c# e b g#4 | c#8 e a b a f# d4 | c#8 a f# a b2~ | a6 c# e8 r a f#6 d b8 r f#' | a6 f# c#8 r a' b6 g# e8 r b' | c#,8. e6 a8 e f#8. d6 b8 d | c#8 f# a c# b2~
+Delta: g'8 r e6 g a8 g e c4 | e8 r c6 e g8 e c a4 | g'8 r e6 g a8 c b g4 | a8 g e c a2~ | c6 e g8 e g a6 g e8 c e | a,6 c e8 c e g6 e c8 a c | g'6 a c8 a g e6 g a8 g e | c8 d e g a2~
+Firefly: e'6 g r8 e6 g a8 b g e4 | c6 e r8 c6 e g8 a e c4 | e6 g r8 e6 g b8 d b g4 | a8 b c d e2~ | g,8. e6 c8 e g a b4 | a8. e6 c8 e a g e4 | c'8. g6 e8 g b a g4 | e8 d c b a2~
+Olive: a8 c# e6 f# e8 c# a e'4 | d8 f# a6 b a8 f# d a4 | a8 c# e6 f# a8 g# e c#4 | d8 f# b a f#2~ | c#+e8 r6 c#+e6 d+f#8 c#+e r a+c# e'+a4 | f#+a8 r6 f#+a6 g#+b8 f#+a r d+f# a+d4 | a6 b c#8 e f# e6 c# b8 a4 | d8 e f# a d,2~
+Bluestone: c8 g' e6 g c8 b g e4 | f8 c' a6 c f8 e c a4 | c8 g e6 g a8 g e d4 | c8 d f a c2~ | e6 d c8 g c e6 g e8 d c | a6 g f8 c f a6 c a8 g f | g8. a6 c8 g e g c4 | a8 f c a' f2~
+Tin: e'8 g c g f# d b4 | c8 e a e d b g4 | e'8 g c e d b f#4 | e8 c a c b2~ | g'6 c e8 c g f#6 b d8 b f# | e6 a c8 a e d6 g b8 g d | c'8. b6 g8 e b'8. a6 f#8 d | a'8 e c a g2~
+Nutmeg: r8 e g e c' b g4 | r8 a c a f' e c4 | r8 e, g a c d e4 | c8 a f a c2~ | e6 e r8 g6 g r8 c8 b g4 | a6 a r8 c6 c r8 f8 e c4 | g6 a g e c8 d e6 g a8 c4 | a8 g f c f2~
+Attic: g'4 e8 g a e c4 | a4 c8 e d b g4 | g'4 e8 c a c e4 | a8 g e c b2~ | c6 d e8 g e a6 g e8 c a | c6 e a8 e c b6 d g8 d b | e8. g6 c8 b a8. e6 c8 e | a8 c e c d2~
+Hedgerow: a8 r c6 d e8 r d c a | g8 r e6 g c8 r b g d | a'8 r c6 d e8 r g e d | c8 e g e d2~ | a6 c e8 a e g6 e c8 d e | g6 e c8 e g b6 a g8 d b | c8 a e'6 d c8 a g e4 | g8 a c e d2~
+Freight: c6 c r8 e g g6 a g8 e c | f6 f r8 a c c6 d c8 a f | c6 c r8 e g c6 b g8 e d | f8 a c d c2~ | g8 c6 d e8 d c g e4 | a8 c6 d f8 e c a f4 | e'8 d6 c g8 a c d e4 | c8 a g f c2~
+Marigold: e'8 c# a c#6 e f#8 e c#4 | f#8 d a d6 f# a8 f# d4 | e8 c# a c#6 e a8 g# e4 | f#8 a b a f#2~ | a6 e c#8 e a b6 a f#8 e c# | a'6 f# d8 f# a b6 a f#8 d f# | c#8. e6 f#8 a r g# e4 | d8 f# a, b d2~
+Evening: a4 c8 e r d c4 | a8 c d e g4 e | e4 g8 c r b g4 | d8 g b a g2~ | a,6 c e8 a6 e c8 e d c4 | a6 c e8 g6 e c8 d c a4 | c6 e g8 c6 g e8 g a b4 | d8 b g d g2~
+Hollow: e8 g r c b g e4 | f8 a r d c a f4 | e8 a r c b a e4 | d8 g b d b2~ | c6 e g8 r6 g c8 b6 g e8 c e | d6 f a8 r6 a d8 c6 a f8 d f | a,6 c e8 r6 e a8 g6 e c8 e a, | b8 d g b, g2~
+# Ambient: few notes, held
+Freefall: e'2 c4. b8 | a2.~ r4 | c2 a4. g8 | f2.~ r4 | e'4 g a4. g8 | e4. d8 c2~ | f4. e8 c4 a | c1~
+Reactor: a4 e'2 d8 c | b4 a2. | d4 f#2 a4 | e4. d8 f#2~ | c4. b8 a4 e | g4 e2 c4 | d8 f# a4. b8 a f# | d1~
+Backspin: r4 e8 g a4. c8 | b4 g8 e a2~ | r4 d8 e g4. f#8 | e4 c8 b a2~ | r4 a8 c e4. g8 | f#4 e8 d e2~ | c'4. b8 g4 e | d4 c8 g a2~
+Nightdrive: c4. d8 e2 | g4. e8 a2~ | a,4. c8 f2 | e4. c8 a2 | e'4. g8 a4 b | c4. b8 e,2~ | f4 a c4. a8 | g4 f8 e f2~
+Ionosphere: a2 e'4 c | b4 g a2~ | d2 a'4 f | e4 c d2~ | a'4 e c8 d e4 | g4. e8 a2~ | f4 d a8 c d4 | f4 e8 c d2~
+Stillness: e'2. d4 | c4 b a2 | b2. a4 | g4 f# e2 | a4 c e4. d8 | c4 e a2~ | f#4 a d4. c8 | a4 f# d2~
+Interstate: a8 c e4. d8 c4 | a8 c g'4. e8 c4 | d8 f a4. g8 f4 | e8 d c a d2~ | e8 g c4. b8 g4 | a4 e8 g a2~ | f8 a d4. c8 a4 | f4 e8 c d2~
+Arcade: a8 c e c a4 e' | g,8 b e b g4 b | a8 c f c a4 c | f8 a d a f2~ | c'4 b8 a e4 a8 c | b4 g8 e b4 e8 g | a4 f8 c a4 c8 f | e8 d a' f d2~
+Candy: c#4. e8 f#2 | a4 g#8 e f#2~ | d#4. f#8 b2 | a4 f#8 d# b2 | a4 c# e4. f#8 | c#4 a8 g# f#2~ | b4 d# f#4. g#8 | d#4 c#8 a b2~
+Retrofit: f#8 a c#4. b8 a4 | c#8 e g#4. e8 c#4 | a8 c# f#4. e8 c#4 | b8 a f# e f#2~ | c#'4 e8 f# a4. g#8 | e4 c#8 b c#2~ | a4 b8 c# e4. c#8 | b8 g# e g# f#2~
+# Pop: a hook, sung twice, then a quicker answer
+Ultraviolet: e'4 c#8 e a4 g#8 e | f#4 d8 f# a2 | g#4 e8 g# b4 a8 g# | e4 f#8 g# e2~ | a8 a6 g# a8 e c#4 e8 a | b8 b6 a b8 f# d4 f#8 a | g#8 g#6 a b8 g# e4 g#8 b | c#8 b g# f# e2~
+Breakline: g'8 e c e g4 a8 g | a8 f c f a2 | b8 g d g b4 c8 b | d4 b8 a g2~ | e'6 d c8 g c e4 d8 c | f6 e c8 a c f4 e8 c | d6 c b8 g b d4 e8 f | g8 d b a g2~
+Overpass: a4. b8 c#4 e | d4. c#8 a2 | b4. c#8 e4 g# | f#8 e b g# e2~ | c#'6 e a8 c#,6 e a8 g# e c#4 | d6 f# a8 d,6 f# a8 b a f#4 | e6 g# b8 e,6 g# b8 c# b g#4 | a8 g# f# g# e2~
+Monolith: a8 a c# e f#4 d | e8 e g# b e,4 r | a,8 a c# e a4 f# | g#8 e b g# b2~ | c#8 a e' c# d a f#'4 | b,8 g# e' b g#2 | a'6 g# e8 c# e f#6 e d8 a4 | b8 c# d g# e2~
+Lowend: a8 c e4 d8 c a4 | a8 c f4 e8 c a4 | g8 c e4 d8 e g4 | d8 b g a b2~ | c6 b a8 e a c4 e8 d | c6 b a8 f a c4 f8 e | e6 d c8 g c e4 g8 e | d8 g b, d g,2~
+Funkbox: a6 a r8 c#6 e r8 f#6 e c#8 a4 | d6 d r8 f#6 a r8 g#6 f# e8 b4 | a6 a r8 c#6 e r8 a6 f# c#8 e4 | f#8 a d c# b2~ | e+a8 r6 e+a6 r8 c#+e c#+f#8 r6 c#+f#6 r8 a+c# | f#+a8 r6 f#+a6 r8 d+f# e+g#8 r6 e+g#6 r8 b+e | a6 b c# e f#8 e c# a f#4 | a8 f# d f# e2~
+Fizz: f#'8 a c# a f# a d4 | c#8 a e a b g# e4 | f#8 a c# e d c# a4 | c#8 b a g# b2~ | c#6 a f#8 a c# d6 a f#8 a d | e6 c# a8 c# e b6 g# e8 g# b | a8 c# f# e d c# a f# | a8 c# e c# b2~
+Rupture: e8 g c g d' b g4 | c8 a e a c a f4 | e8 g c e d b g4 | a8 c e c a2~ | c6 c e8 g e b6 b d8 g d | a6 a c8 e c a6 a c8 f c | g'8. e6 c8 e d8. b6 g8 b | c8 e a, c f2~
+Isotope: c#8 c# e a r g# e4 | c#8 c# f# a r g# f#4 | d8 d f# a r b a4 | g#8 e b e g#2~ | a8 b c#6 b a8 e f# a4 | a8 b c#6 b a8 f# e c#4 | f#8 g# a6 b a8 f# d f#4 | e8 g# b c# b2~
+Skyway: g4 c8 d e4 d8 c | d4 b8 a g2 | e'4 c8 b a4 b8 c | a4 f8 g a2~ | c6 d e8 c g c6 d e8 g4 | b,6 c d8 b g b6 c d8 g,4 | a6 b c8 a e a6 b c8 e4 | f8 e c a f2~
+Spectrum: e'8 c a c f c a4 | e'8 c g c d b g4 | e'8 c a e' f e c4 | e8 d c g b2~ | a6 c e8 a, e' f6 c a8 c f | g6 e c8 e g d6 b g8 b d | c8 a' g e f e c a | g8 c e c d2~
+Bubblegum: f#'8 f#6 g# a8 f# d4 f# | e8 e6 f# e8 c# a4 c# | b8 b6 c# e8 b g#4 b | a8 c# f# e c#2~ | a'6 f# d8 f# a b a f#4 | e6 c# a8 c# e f# e c#4 | g#'6 e b8 e g# a g# e4 | c#8 a f# a f#2~

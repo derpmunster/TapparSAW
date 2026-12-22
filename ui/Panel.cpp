@@ -833,7 +833,7 @@ private:
 
     // ---------- Axechops (1.9): a phrase library on the Sequencer tab ----------
     ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2; int seenDeck = -1;
-    int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false;
+    int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false, drawnGuitar = false;
     static constexpr int kChRows = 13; static constexpr float kChTop = 180, kChRow = 21, kChX = 552;
     Box chopList() const { return {0, kChTop, 536, kChRow * kChRows}; }
     Box chopRow(int k) const { return {0, kChTop + kChRow * k, 526, kChRow}; }
@@ -881,7 +881,7 @@ private:
     void previewStart() {
         previewStop(); for (auto& l : ins.lit) if (l.load()) return; // keys are held: they play it already
         previewNote = 48 + chopRootPc(); host.playNote(previewNote, .8f);
-        previewUntil = platform::ticks() + (uint32_t)std::min(30000.0, chopPassBeats(cs) * 60000 / std::max(20.0, ins.synth.tempo()));
+        previewUntil = platform::ticks() + (uint32_t)std::min(30000.0, chopPassBeats(cs, ins.synth.guitar()) * 60000 / std::max(20.0, ins.synth.tempo()));
     }
     void chopFilterMenu(int b) {
         std::vector<MenuItem> m;
@@ -954,7 +954,7 @@ private:
         if (a < 7) return set[a];
         if (a >= 10 && a < 26) return std::wstring(part[(a - 10) / 4]) + L". This box sets " + field[(a - 10) % 4];
         if (a >= 200) return L"Click the star to make this phrase a favourite, or to take it away";
-        if (a >= 100) { const ChopInfo& c = kChops[chopFound[cs.page + a - 100]]; wchar_t t[160]; std::swprintf(t, 160, L"Click to choose it and hear one pass. %d bars, written at %d BPM. Up and Down in the search box step through the list", (int)c.bars, (int)c.bpm); return t; }
+        if (a >= 100) { const ChopInfo& c = kChops[chopFound[cs.page + a - 100]]; wchar_t t[160]; std::swprintf(t, 160, L"Click to choose it and hear one pass. %d bars, written at %d BPM. Up and Down in the search box step through the list", chopBars(c, ins.synth.guitar()), (int)c.bpm); return t; }
         return L"";
     }
     void saveChopMidi() {
@@ -989,7 +989,7 @@ private:
             const Box b = chopRow(k); const int i = chopFound[cs.page + k]; const ChopInfo& c = kChops[i]; const bool on = i == cs.chop, fav = chopFav(i); listRow(g, b, on, false);
             const Color main = on ? skin().onAccent : skin().words, side = on ? skin().onAccent : skin().quiet; star(g, b.x + 25, b.y + b.h / 2 + .5f, 6.5f, fav, fav ? main : on ? skin().onAccent : skin().off);
             left(g, wideText(c.name), {b.x + 42, b.y, 196, b.h}, main); left(g, wideText(kChopSubNames[c.genre][c.sub]), {b.x + 244, b.y, 160, b.h}, side, type::Small);
-            wchar_t t[24]; std::swprintf(t, 24, c.bars == 1 ? L"1 bar" : L"%d bars", (int)c.bars); left(g, t, {b.x + 412, b.y, 52, b.h}, side, type::Small); std::swprintf(t, 24, L"%d", (int)c.bpm); text(g, t, {b.x + 470, b.y, 44, b.h}, type::Small, side, StringAlignmentFar);
+            wchar_t t[24]; const int bars = chopBars(c, ins.synth.guitar()); std::swprintf(t, 24, bars == 1 ? L"1 bar" : L"%d bars", bars); left(g, t, {b.x + 412, b.y, 52, b.h}, side, type::Small); std::swprintf(t, 24, L"%d", (int)c.bpm); text(g, t, {b.x + 470, b.y, 44, b.h}, type::Small, side, StringAlignmentFar);
         }
         scroll(g, chopList(), kChRows, (int)chopFound.size(), cs.page); searchField(g, chopFind());
         if (chopFound.empty()) text(g, L"Nothing matches. Choose All in a filter, or clear the search.", {kLeft, kChTop + 40, 504, 40}, type::Body, skin().words);
@@ -998,7 +998,7 @@ private:
         // the chosen phrase
         const ChopInfo& c = kChops[cs.chop]; const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale; const float x = kChX, w = kRight - kChX;
         text(g, fit(wideText(c.name), type::Lead, w - 96), {x, 142, w - 96, 24}, type::Lead, skin().words, StringAlignmentNear, FontStyleBold);
-        { std::string d = std::string(kChopGenreNames[c.genre]) + " \xC2\xB7 " + kChopSubNames[c.genre][c.sub] + " \xC2\xB7 " + kChopRoleNames[c.role] + " \xC2\xB7 " + std::to_string(c.bars) + (c.bars == 1 ? " bar" : " bars") + " \xC2\xB7 written at " + std::to_string(c.bpm) + " BPM \xC2\xB7 " + kChopScaleNames[sc]; left(g, wideText(d.c_str()), {x, 166, w - 96, 18}, skin().quiet); }
+        { std::string d = std::string(kChopGenreNames[c.genre]) + " \xC2\xB7 " + kChopSubNames[c.genre][c.sub] + " \xC2\xB7 " + kChopRoleNames[c.role] + " \xC2\xB7 " + std::to_string(chopBars(c, ins.synth.guitar())) + (chopBars(c, ins.synth.guitar()) == 1 ? " bar" : " bars") + " \xC2\xB7 written at " + std::to_string(c.bpm) + " BPM \xC2\xB7 " + kChopScaleNames[sc]; left(g, wideText(d.c_str()), {x, 166, w - 96, 18}, skin().quiet); }
         chopPicture(g);
         static const wchar_t* heads[7] = {L"Key", L"Scale", L"Octave", L"Speed", L"Swing", L"Feel", L"Hold"}; for (int i = 0; i < 7; ++i) { const Box b = chopSet(i); left(g, heads[i], {b.x, b.y - 20, b.w, 18}, skin().quiet); value(g, b, chopValue(i), hover == 4000 + i); }
         fill(g, {x, 346, w, 1}, skin().rule); title(g, L"Flair", x, 354); button(g, BFlairOn, cs.flair ? L"On" : L"Off", cs.flair != 0); button(g, BFlairRoll, L"Roll again"); left(g, L"Each pass changes a little, the same way every time", {btn[BFlairRoll].x + 108, 352, 300, 24}, skin().quiet);
@@ -1008,13 +1008,15 @@ private:
     // the phrase as a small piano roll: one pass as it plays (Flair's first pass included), with the place it plays now
     void chopPicture(Graphics& g) {
         const Box q = chopRoll(); fill(g, q, skin().well);
-        if (!drawnOk || drawnFor != cs) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, 0, drawn.data(), kChopMost)); drawnFor = cs; drawnOk = true; }
-        const ChopInfo& c = kChops[cs.chop]; const double len = chopPassBeats(cs); const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale;
-        int lo = 999, hi = -999; for (const auto& n : drawn) { const int p = chopSemis(n.deg, sc, n.alt); lo = std::min(lo, p); hi = std::max(hi, p); } if (drawn.empty()) return;
+        const bool guitar = ins.synth.guitar(); // a guitar plays the phrase its own way, and a solo runs longer than its phrase (1.14)
+        if (!drawnOk || drawnFor != cs || drawnGuitar != guitar) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, 0, drawn.data(), kChopMost, guitar)); drawnFor = cs; drawnGuitar = guitar; drawnOk = true; }
+        const ChopInfo& c = kChops[cs.chop]; const double len = chopPassBeats(cs, guitar); const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale;
+        auto height = [&](const ChopNote& n) { static const int open[6] = {40, 45, 50, 55, 59, 64}; const int k = chopKind(n), b = n.how >> 3 & 3; return n.str ? open[std::min(n.str - 1, 5)] + n.deg + (k == kPlayBend ? b == 3 ? 2 : b : 0) : chopSemis(n.deg, sc, n.alt); };
+        int lo = 999, hi = -999; for (const auto& n : drawn) { const int p = height(n); lo = std::min(lo, p); hi = std::max(hi, p); } if (drawn.empty()) return;
         lo -= 1; hi += 1; const float rowH = std::min(10.f, (q.h - 8) / (hi - lo + 1)), top2 = q.y + (q.h - rowH * (hi - lo + 1)) / 2;
         for (int b = 1; b < (int)std::lround(len); ++b) fill(g, {q.x + q.w * (float)(b / len), q.y, 1, q.h}, b % 4 ? skin().grid : skin().rule);
         const Color a = skin().grid, z = skin().words; auto loud = [&](float v) { auto m = [&](BYTE p, BYTE q2) { return (BYTE)(p + (q2 - p) * (.35f + .65f * v)); }; return Color(255, m(a.GetR(), z.GetR()), m(a.GetG(), z.GetG()), m(a.GetB(), z.GetB())); }; // louder notes stand out more
-        for (const auto& n : drawn) fill(g, {q.x + q.w * (float)(n.at / len), top2 + rowH * (hi - chopSemis(n.deg, sc, n.alt)), std::max(2.f, q.w * (float)(n.len / len) - 1), std::max(2.f, rowH - 1)}, loud(n.vel));
+        for (const auto& n : drawn) fill(g, {q.x + q.w * (float)(n.at / len), top2 + rowH * (hi - height(n)), std::max(2.f, q.w * (float)(n.len / len) - 1), std::max(2.f, rowH - 1)}, loud(n.vel));
         const float at = ins.synth.chopPosition(); if (at >= 0 && cs.on) fill(g, {q.x + q.w * std::clamp(at / (float)len, 0.f, 1.f) - 1, q.y, 2, q.h}, skin().lamp);
     }
 
@@ -1228,7 +1230,7 @@ private:
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.13.0\n\nA free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph. MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.\nTypeface: IBM Plex Sans Condensed, SIL Open Font License.");
+        else if (r == 4) win->message(L"TapparSAW 1.14.0\n\nA free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph. MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.\nTypeface: IBM Plex Sans Condensed, SIL Open Font License.");
         changed(); dirty();
     }
 

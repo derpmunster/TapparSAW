@@ -30,6 +30,12 @@ def G(kit, slot, name, bpm, swing, parts):
     assert all(OK_PAD(p) for p in clean), (name, "B15 and B16 hold each kit's risers and effects: grooves never play them")
     GROOVES.append((kit * 16 + slot, kit, name, bpm, swing, steps, {p: s * (steps // len(s)) for p, s in sorted(clean.items())}))
 
+# joins bars of 16 steps
+def ph(*bars):
+    bars = [b.replace(" ", "") for b in bars]; assert all(len(b) == 16 for b in bars), bars
+    return "".join(bars)
+REST = "-" * 16
+
 # ---------------------------------------------------------------- drum kits
 # 0 House
 G(0, 0, "House Main", 124, .1, {KICK: "X--- x--- X--- x---", CLAP: "---- x--- ---- x---", OHAT: "--x- --x- --x- --x-", CHAT: "x-.- x-.x x-.- x-.-", B(0): "..o. ..o. ..o. ..o.",
@@ -93,7 +99,13 @@ G(8, 3, "Electro Breaker", 132, 0, {KICK: "X--- ---- X-X- ---- X--X ---- --X- --
 G(8, 4, "Electro Fill", 128, 0, {KICK: "X--- ---X --X- ----", SNARE: "---- X--- --xx XXXX", B(9): "---- ---- x--- x---", CHAT: "x-x- x-x- ---- ----", B(5): "---- ---- -x-- ----"})
 # 9 Breakbeat
 G(9, 0, "Breakbeat Main", 112, .12, {KICK: "X-x- ---- --X- ---- X--- ---x -X-- ----", SNARE: "---- X--. -.-- X--.", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- --o-", B(5): "o--- o--- o--- o---"})
-G(9, 1, "Breakbeat Funky", 104, .16, {KICK: "X--- --X- -X-- ---- X-x- ---- -X-- --x-", SNARE: "---- X--. .--. X---", B(2): "--.- ---- ---. --.-", CHAT: "x.x. x.x. x.x. x.x.", B(3): "---- ---- ---- --x-", B(6): "---- ---- x--- ----"})
+# 1.0.13 (Eetu: "breakbeat funky needs improvement as a whole"): it was one bar with a lone cowbell on three. Now a four-bar break as a funk
+# drummer plays it: the right hand on eighths, leaning on the beat, the left hand's ghost strokes in the gaps so the two make the sixteenths
+# together, a kick that walks (one, its "and", the "and" and the "e" after three), an open hat that answers it, a soft tambourine under two and
+# four, and a pickup on the snare into the next pass
+G(9, 1, "Breakbeat Funky", 104, .16, {KICK: ph("X-7- ---- --8- -7--", "X--- ---7 --8- ----", "X-7- ---- --8- -7--", "X--- ---7 -78- ----"), SNARE: ph("---- X--3 -3-- 9--2", "-2-- X--3 -3-2 9---", "--2- X--3 -3-- 9--3", "-2-- X--- 3--3 9-68"),
+    CHAT: ph("8-5- 7-5- 8-5- 7---", "8-5- 7--- 8-5- 7-5-", "8-5- 7-5- 8-5- 7---", "8-5- 7-5- 8--- 7---"), B(3): ph("---- ---- ---- --6-", REST, "---- ---- ---- --6-", REST), OHAT: ph(REST, "---- --7- ---- ----", REST, "---- ---- --7- ----"),
+    B(5): "---- 5--- ---- 5---"})
 G(9, 2, "Breakbeat Big Beat", 128, 0, {B(0): "X--- ---X --X- ---- X--- --X- --X- ----", B(1): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "--x- ---- --x- ----", B(13): "---- X--- ---- X---", B(5): "x--x --x- x--- --x-"})
 G(9, 3, "Breakbeat Nu Skool", 135, 0, {KICK: "X--- ---- --X- -X-- ---X ---- --X- ----", SNARE: "---- X--- ---- X---", B(2): "---- --.- -.-- ---.", CHAT: "x-xx x-x- x-xx x-x-", RIDE: "---- ---- ---- ---- x-x- x-x- x-x- x-x-"})
 G(9, 4, "Breakbeat Fill", 112, .12, {KICK: "X-x- ---- --X- ----", SNARE: "---- X--. x.xx X-XX", HTOM: "---- ---- x--- ----", LTOM: "---- ---- ---- -x--", CHAT: "x-x- x-x- ---- ----"})
@@ -114,7 +126,9 @@ G(11, 4, "Rock Shuffle", 116, .33, {KICK: "X--- ---x X--- ----", SNARE: "---- X-
 G(11, 5, "Rock Fill", 100, 0, {KICK: "X--- ---- X--- ----", SNARE: "x.x. ---- ---- --XX", HTOM: "---- x-x- ---- ----", MTOM: "---- ---- x-x- ----", LTOM: "---- ---- ---- x-x-"})
 # ---------------------------------------------------------------- percussion kits
 # 12 Latin
-G(12, 0, "Latin Tumbao", 100, .05, {0: "---- --x- x--- ----", 1: "x--- x--- ---x ----", 2: "--x- ---- --x- --x-", 3: "---- ---- ---- x-x-", 5: "x--x --x- x--x --x-", 6: ".--. .--. .--. .--.", 12: "x--x --x- --x- x---",
+# 1.0.13 (Eetu: the hands): the conga's own marcha now, as congueros play it on two drums: heel, tips, slap, tips, heel, tips, open, open
+# (the heel is written as the mute on the beat, touches() plays the tips), and the tumba answers on the "a" of three and on four
+G(12, 0, "Latin Tumbao", 100, .05, {0: "---- --ox ---- --ox", 1: "x--- x--- x--- ----", 2: "--x- ---- --x- ----", 3: "---- ---- ---x x---", 5: "x--x --x- x--x --x-", 6: ".--. .--. .--. .--.", 12: "x--x --x- --x- x---",
                                     14: "x.x. x.x. x.x. x.x.", 11: "x--- x--- x--- x---", 18: "X--- ---- X--- ----"})
 G(12, 1, "Latin Son Clave", 96, 0, {12: "x--x --x- --x- x---", 14: "x.x. x.x. x.x. x.x.", 0: "---- --x- ---- --xx", 2: "--x- ---- --x- ----", 10: "x--- x--- x--- x---", 13: "x-xx x-xx x-xx x-xx"})
 G(12, 2, "Latin Samba", 104, 0, {18: "---- X--- ---- X-x-", 19: "x--- --x- x--- ----", 16: "x-x- -x-x -x-x -x--", 17: "---x ---- x--- --x-", 24: "xoxx xoxx xoxx xoxx", 23: "x--x x-x- -x-x x-x-", 21: "---- ---- --x- -x--"})
@@ -123,11 +137,8 @@ G(12, 3, "Latin Mambo Bell", 108, 0, {10: "x-x- xx-x -xx- x-x-", 7: "---- ---- -
 # break the flow. Then: "not dynamic and rhythmically interesting enough", so each is now a phrase as players play it: two or four
 # bars where the basic pattern turns into its filled and walking forms, a lead drum calls or answers, accents and ghost strokes
 # move, and a run, roll or tihai leads back to the one. A shaker sits under each; no bells, jingles or finger cymbals.)
-# ph() joins bars of 16 steps. L() writes one drum's strokes as a line, a character a step, through a stroke map (character ->
+# L() writes one drum's strokes as a line, a character a step, through a stroke map (character ->
 # pad and velocity, or a list of them for strokes of two drums at once): one hand never plays two strokes of a drum together.
-def ph(*bars):
-    bars = [b.replace(" ", "") for b in bars]; assert all(len(b) == 16 for b in bars), bars
-    return "".join(bars)
 def L(line, strokes):
     line = line.replace(" ", ""); out = {}
     for i, c in enumerate(line):
@@ -140,7 +151,6 @@ def M(*lines):
     for d in lines:
         for p, s in d.items(): assert p not in out, p; out[p] = s
     return out
-REST = "-" * 16
 # 13 Afro (24 Ashiko Bass, 25 Ashiko Tone, 26 Ashiko Slap, 27 Atumpan Lo, 28 Atumpan Hi, 29 Bata Open; 20 Egg Shaker, 23 Caxixi)
 DJ = {"B": (0, "x"), "b": (0, "o"), "T": (1, "x"), "t": (1, "o"), "u": (1, "."), "S": (2, "x"), "s": (2, "o"), "g": (2, ".")}
 ASH = {"B": (24, "x"), "b": (24, "o"), "T": (25, "x"), "t": (25, "o"), "u": (25, "."), "S": (26, "x"), "s": (26, "o"), "g": (26, ".")}
@@ -291,7 +301,11 @@ T = -1 / 3
 # 8 Hi Bongo, 9 Low Bongo, 10 Mute Hi Conga, 11 Open Hi Conga, 12 Low Conga, 13 Hi Timbale)
 G(20, 0, "GM Pop", 100, 0, {KICK: "X--- ---- X-x- ---- X--- ---x X--- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- ---- ---- ---- ---- --o-"})
 G(20, 1, "GM Rock", 122, 0, {KICK: "X--- --x- X--- ---- X--- --x- X-x- ----", SNARE: "---- X--- ---- X---", CHAT: "X-x- X-x- X-x- X-x-", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
-G(20, 2, "GM Funk", 98, .08, {KICK: "X--x --x- --x- -x--", SNARE: "---- X--. -.-- X--.", CHAT: "x.x. x.x. x.x. x.xo", OHAT: "---- ---- ---- ---- ---- ---- ---- --x-"})
+# 1.0.13 (Eetu: "make the flow better"): one bar four times over became a phrase of two and two. The hat hand plays eighths that lean on the beat, the
+# ghost strokes sit between them and lead into the backbeat, the kick asks in one bar and answers in the next, and the hat opens where the
+# bar turns
+G(20, 2, "GM Funk", 98, .08, {KICK: ph("X--6 --8- --7- ----", "X--6 ---- --8- -6--", "X--6 --8- --7- ---5", "X--6 ---- --8- ----"), SNARE: ph("---- X--3 -2-- 9--2", "-2-- X--3 -3-- 9---", "---- X--3 -2-2 9--3", "-2-- X--3 -3-- 9---"),
+    CHAT: ph("8-5- 7-5- 8-5- 7-5-", "8-5- 7-5- 8-5- 7---", "8-5- 7--- 8-5- 7-5-", "8-5- 7-5- 8-5- 7-5-"), OHAT: ph(REST, "---- ---- ---- --6-", "---- --6- ---- ----", REST)})
 G(20, 3, "GM Disco", 118, 0, {KICK: "X--- X--- X--- X---", SNARE: "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", CHAT: "x--- x--- x--- x---", B(2): "---- x--- ---- x---"})
 G(20, 4, "GM Motown", 112, 0, {KICK: "X--x --x- X--x --x-", SNARE: "X--- X--- X--- X---", B(2): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-"})
 G(20, 5, "GM One Drop", 76, .18, {KICK: "---- ---- X--- ----", STICK: "---- ---- X--- ----", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- ---- ---- ---- ---- --x-", B(8): "---- ---- ---- ---- ---x ---- ---- ----"})
@@ -337,7 +351,12 @@ G(21, 8, "Jazz Fill", 140, T, {SNARE: "x--x x--x x--x X---", HTOM: "---- ---- --
 # 22 Metal (bank B: 0 Kick 2, 1 Kick Tight, 2 China, 3 Crash 2, 4 Splash, 5 Stack, 6 Crash Choked, 7 Ride Bell, 8 Snare Ghost,
 # 9 Snare Crack, 10 Floor Tom, 11 Floor Tom Lo, 12 Hat Half Open, 13 Cowbell). Double bass alternates Kick and Kick 2, as two feet do.
 # 1.0.7 (Eetu: less Crash 2 and China): they mark a bar now, the hats keep the time
-G(22, 0, "Metal Double Bass", 170, 0, {KICK: "X-x- x-x- x-x- x-x-", B(0): "-x-x -x-x -x-x -x-x", SNARE: "---- X--- ---- X---", RIDE: "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
+# 1.0.13 (Eetu: "metal double bass sounds awful"): eight bars of sixteenths without a breath under the same ride. Now the feet play bursts that
+# answer the snare (four, a breath with the snare in it, a pickup of two), one bar runs all the way as the lift, and the fill takes the last half
+# bar; the hands keep quarters on the half-open hat, then on the ride's bell with lighter eighths between, a crash where each half starts
+G(22, 0, "Metal Double Bass", 170, 0, {KICK: ph("X-8- --8- X-8- --8-", "X-8- --8- X-8- --8-", "X-8- 8-8- X-8- 8-8-", "X-8- --8- X--- x---"), B(0): ph("-7-7 ---7 -7-7 ----", "-7-7 ---7 ---7 -7-7", "-7-7 -7-7 -7-7 -7-7", "-7-7 ---7 ---- ----"),
+    SNARE: ph("---- X--- ---- X---", "---- X--- ---- X---", "---- X--- ---- X---", "---- X--- ---- ----"), B(12): ph("---- 7--- 9--- 7---", "9--- 7--- 9--- 7-6-", REST, REST),
+    B(7): ph(REST, REST, "---- 8--- 9--- 8---", "9--- 8--- ---- ----"), RIDE: ph(REST, REST, "--5- --5- --5- --5-", "--5- --5- ---- ----"), CRASH: ph("X--- ---- ---- ----", REST, "9--- ---- ---- ----", REST)})
 G(22, 1, "Metal Thrash", 200, 0, {KICK: "X--- X--- X--- X---", SNARE: "--X- --X- --X- --X-", CRASH: "X--- ---- ---- ----", B(12): "--x- x-x- x-x- x-x-"})
 G(22, 2, "Metal Groove", 110, 0, {KICK: "X--x --X- X-x- ---- X--- --xx -X-- ----", SNARE: "---- X--- ---- X---", B(12): "x-x- x-x- x-x- x-x-", B(2): "---- ---- ---- ---- ---- ---- ---- --x-"})
 G(22, 3, "Metal Blast Beat", 190, 0, {KICK: "x-x- x-x- x-x- x-x-", SNARE: "-9-7 -8-7 -9-7 -8-6", RIDE: "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ----"})
@@ -637,7 +656,9 @@ def variants(kit, name, bpm, swing, steps, parts, num=0):
     out[1] = v
     # 2 Busy: sixteenth ghosts on the hats (or the busiest part), ghost notes on the backbeat
     v = dict(parts); target = hats[0] if hats else busiest
-    if target is not None: v[target] = "".join("." if c == "-" and (swing >= 0 or i % 4 in (0, 3)) else c for i, c in enumerate(v[target])) # triplet swing: swung eighths, not sixteenths
+    slow = kit == 22 and bpm >= 140 # 1.0.13: one hand keeps time in metal: at this speed eighths, and only in the bars where that cymbal is the one played
+    plays = lambda i: not slow or (i % 2 == 0 and hits(parts[target][i // 16 * 16:i // 16 * 16 + 16]) and not any(p not in (target, CRASH) and family(kit, p % 100) == "cymbal" and p < 300 and parts[p][i] in V for p in parts))
+    if target is not None: v[target] = "".join("." if c == "-" and (swing >= 0 or i % 4 in (0, 3)) and plays(i) else c for i, c in enumerate(v[target])) # triplet swing: swung eighths, not sixteenths
     for p in back[:1]:
         for b in range(bars):
             for i in ((7, 10) if swing >= 0 else (7, 11)):
@@ -1181,7 +1202,7 @@ def variants2(kit, name, bpm, swing, steps, parts, num=0):
     if v == parts and not drum and by: # 1.0.9: a shaker off the beat ("-.x.") keeps its eighths instead, so the number stays in the menu
         s = "".join(c if i % 2 == 0 else "-" for i, c in enumerate(parts[by[0]]))
         if hits(s) >= bars * 2: v[by[0]] = s
-    for t in hats[:1] if v == parts and drum and num_ in KEEP else (): # 1.0.12: where the rule above finds nothing to thin, every other stroke goes
+    for t in hats[:1] + [B(12)] * (kit == 22 and B(12) in parts) if v == parts and drum and num_ in KEEP else (): # 1.0.12: where the rule above finds nothing to thin, every other stroke goes
         st = [i for i, c in enumerate(parts[t]) if c in V]; s = "".join("-" if i in st[1::2] else c for i, c in enumerate(parts[t]))
         if s != parts[t] and hits(s) >= bars: v[t] = s
     for t in by if v == parts and not drum else (): # 1.0.11: in a four-bar phrase the next part along plays every other stroke
@@ -1521,7 +1542,7 @@ def handplay(g):
     amt = HANDPLAY[kit]; vary = 0 if label == "Tight" else 1; bars = steps // 16
     body = walk(num * 389 + 7, steps * 2, .08 * amt) if vary else [0.0] * (steps * 2)
     pads = KITPADS[kit][2]; out = dict(parts); changed = False
-    drums = [p for p in parts if p < 300 and p % 100 < len(pads) and kind_of(kit, p % 100) in ("perc", "anchor") and pads[p % 100][3] in (4, 11)]
+    drums = [p for p in parts if p < 300 and p % 100 < len(pads) and kind_of(kit, p % 100) in ("perc", "anchor") and pads[p % 100][3] in (4, 11, 13)]
     groups = {}
     for p in drums: groups.setdefault(next((tuple(sorted(g_)) for g_ in ONE_HAND.get(kit, []) if p % 100 in g_), (p % 100,)), []).append(p)
     for gi, (key, rows) in enumerate(sorted(groups.items())):
@@ -1788,6 +1809,132 @@ def openhats(g):
 MAINPARTS = {g[0]: g[6] for g in GROOVES if g[0] < 4096}
 GROOVES[:] = [familylevel(handplay(player(openhats(phrase(ghosts(two_hands(g))))))) for g in GROOVES]
 
+# ---------------------------------------------------------------- 1.0.13 (Eetu on the reel's percussion kits): the hands
+# "Many of these instruments are played directly with hands, and that feel of five finger/palm/backhand differing touches is not there,
+# too robotic." The kits' hand drums are now the Hand model with a pad for each touch, and here the strokes find their hands:
+# - A hand drummer's hands never stop: between the open strokes, slaps and basses they rock on the skin. The conga plays its marcha
+#   (heel on the beat, fingertips between: heel, tips, slap, tips, heel, tips, open, open), the bongos the martillo's finger taps, the
+#   darbuka its left hand's ka, the tabla ti against te, the tombak rolls five fingers (riz). These are light: 10 to 18 dB under the
+#   open strokes, growing into them, and a stroke that should ring keeps the step after it free.
+# - Phrases end on something only a hand does: the back of the hand on its way up, or all five fingers rolled into the one.
+# - A flam now and then: the other hand lands some 26 ms before an accent (a row of its own with that push, EXTRA).
+# - The two hands differ: the left, on the sixteenths between the eighths, is a little softer and later, and every player has a clock of
+#   their own that wanders over a beat or two (a row marked ^player, see readGroove).
+# - The lilt of the style, measured as each sixteenth's place against the beat in the Groove MIDI Dataset (medians of 41 Latin, 7
+#   Afro-Cuban, 13 Afrobeat, 2 highlife and 1 Middle Eastern takes at up to 130 BPM; measured only): samba's third and fourth
+#   sixteenths come 0.06 to 0.17 early, Afro-Cuban's 0.06 to 0.09, Afrobeat's second and fourth late, highlife's third early.
+LILTS = [("none", 0, 0, 0), ("samba", -.02, -.09, -.13), ("Afro-Cuban", -.04, -.07, -.09), ("bossa", -.02, -.02, -.05), ("Afrobeat", .08, -.03, .04),
+         ("highlife", .04, -.06, -.04), ("Middle Eastern", -.02, -.02, .03), ("Indian", .04, -.01, .05)]
+def lilt_of(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    if kit not in HAND_KITS or swing < 0: return 0
+    if kit == 12: return 1 if "Samba" in name else 3 if "Bossa" in name else 2
+    if kit == 13: return 0 if "Amapiano" in name else 5 if any(w in name for w in ("Highlife", "Soukous")) else 4
+    if kit == 14: return 6
+    return 7 if swing == 0 else 0
+# each drum: its player, the pads of its strokes, the pads its light touches fall on (right hand, left hand; the conga: heel, tips), how much
+# of the room between the strokes they fill, the strokes that ring on, the pads that end a phrase (bar 2, bar 4)
+TOUCHES = {12: [dict(who=1, pads=(0, 1, 2, 32), also=(3, 4), heel=33, tips=34, fill=.9, ring=(), end=(36, 37), flam=(0, 2)), dict(who=2, pads=(5, 6), tips=35, left=35, fill=.45, ring=(), flam=(5, 6))],
+           13: [dict(who=1, pads=(0, 1, 2), tips=32, left=32, fill=.4, ring=(0,), end=(35, None), flam=(1, 2)), dict(who=2, pads=(24, 25, 26), tips=34, left=34, fill=.4, ring=(24,), flam=(25, 26)),
+                dict(who=3, pads=(10, 11), tips=33, left=33, fill=.35, ring=(10, 11)), dict(who=4, pads=(21,), flam=(21,)), dict(who=5, pads=(29, 30))],
+           14: [dict(who=1, pads=(0, 1, 2, 3, 21, 22), tips=32, left=2, fill=.4, ring=(0, 22), half=2, flam=(1, 3)), dict(who=2, pads=(5, 6)), dict(who=3, pads=(7, 27), tips=27, left=35, fill=.4, ring=(7,), half=35, flam=(27,)),
+                dict(who=4, pads=(8, 26), tips=33, left=33, fill=.35, ring=(8,), flam=(26,)), dict(who=5, pads=(23, 24), tips=24, left=24, fill=.3, ring=(23,), roll=34, end=(None, 34), flam=(24,)), dict(who=6, pads=(17,))],
+           15: [dict(who=1, pads=(0, 1, 2, 3), tips=2, left=32, fill=.3, ring=(3,), flam=(2,)), dict(who=2, pads=(4, 5, 6)), dict(who=3, pads=(7,)), dict(who=4, pads=(8,), accent=33, flam=(8, 33)), dict(who=5, pads=(10, 11), tips=34, left=34, fill=.3, ring=()),
+                dict(who=5, pads=(9,)), dict(who=6, pads=(12, 13), left=13), dict(who=7, pads=(14, 28), flam=(14,)), dict(who=8, pads=(21,)), dict(who=8, pads=(26, 27))]}
+PLAYERS = {k: {p: d["who"] for d in ds for p in d["pads"] + tuple(x for x in (d.get("heel"), d.get("tips"), d.get("left"), d.get("roll"), d.get("accent"), d.get("half")) + tuple(d.get("end", ())) if x)} for k, ds in TOUCHES.items()}
+FILLMORE = {"Sparse": .35, "Intro": .5, "Break": .6, "Busy": 1.25, "Ghost notes": 1.3}
+EXTRA = {} # groove number -> rows that sit off the grid: (pad, push in ms, drift in ms, row): the first stroke of a flam, the left hand's half of a roll
+def touches(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    if kit not in TOUCHES or steps % 16: return g
+    fam, label = FAMILY.get(num, (num, "")); more = FILLMORE.get(label, 1.0); bars = steps // 16; out = dict(parts); extra = []
+    blank = "-" * steps
+    def write(p, i, v): out[p] = put(out.get(p, blank), i, digit(v))
+    def clear(p, i): out[p] = put(out[p], i, "-")
+    for d in TOUCHES[kit]:
+        rows = [p for p in out if p < 200 and p % 100 in d["pads"] + d.get("also", ()) and hits(out[p])]
+        if not any(p % 100 in d["pads"] for p in rows): continue
+        rnd = random.Random(fam * 977 + d["who"]); lane = {}
+        for p in rows:
+            for i, c in enumerate(out[p]):
+                if c in V and V[c] > lane.get(i, (0, 0))[1]: lane[i] = (p, V[c])
+        for p in rows: # a tap under a stroke of the same player goes: the hand that would tap is on its way
+            if p % 100 in d["pads"] and p < 100:
+                for i, c in enumerate(out[p]):
+                    if c in V and V[c] < .4 and lane[i][0] != p: clear(p, i)
+        mine = {i for i, (p, v) in lane.items() if p % 100 in d["pads"]}
+        # a roll: five fingers where the drum has them, otherwise the left hand takes every other stroke with a touch of its own
+        for p in [p for p in rows if p >= 100]:
+            if "roll" in d:
+                for i, c in enumerate(out[p]):
+                    if c in V: write(d["roll"], i, min(1, V[c] * 1.05)); lane[i] = (d["roll"], V[c])
+                del out[p]
+            elif "half" in d:
+                left = blank
+                for i, c in enumerate(out[p]):
+                    if c in V: write(p - 100, i, V[c]); left = put(left, i, digit(V[c] * .85)); lane[i] = (p - 100, V[c])
+                extra.append((d["half"], 7500.0 / bpm, 3, left)); del out[p]
+        soft = {}
+        for i in sorted(mine):
+            p, v = lane[i]
+            if p >= 100: continue
+            if "accent" in d and i % 8 == 4 and v >= .6: clear(p, i); write(d["accent"], i, v); lane[i] = (d["accent"], v); continue
+            if "heel" in d and p == 1 and i % 4 == 0: q = d["heel"]; v = min(v, .6) # the mute on the beat is the heel
+            elif v >= .4 or p % 100 in d.get("ring", ()): # an open stroke: the left hand's a shade softer
+                if i & 1 and v >= .4: write(p, i, max(.4, v * .93))
+                continue
+            else: q = d.get("heel") if "heel" in d and i % 4 == 0 else d.get("left") if i & 1 else d.get("tips")
+            if not q or q == p: continue
+            clear(p, i); soft[i] = q; lane[i] = (q, v)
+            if q in d["pads"]: v = max(v, .3)
+            write(q, i, max(v, .3 if q != 13 else .1))
+        # the hands go on between the strokes
+        strong = {i for i in mine if i not in soft and lane[i][1] >= .4}
+        for b in range(bars):
+            here = [i for i in strong if i // 16 == b]
+            if not d.get("fill") or len(here) < 2: 
+                for _ in range(16): rnd.random(), rnd.random()
+                continue
+            level = sum(lane[i][1] for i in here) / len(here) # as strong as the player is in this bar
+            for i in range(b * 16, b * 16 + 16):
+                r, w = rnd.random(), rnd.random()
+                if i in lane: continue
+                prev, nxt = lane.get(i - 1 if i else steps - 1), lane.get((i + 1) % steps)
+                if prev and prev[0] % 100 in d["ring"] and prev[1] >= .4: continue # let it ring
+                into = nxt and nxt[1] >= .4
+                chance = d["fill"] * more * (1 if "heel" in d else 1.3 if into and i & 1 else .7 if i & 1 else .5)
+                if r > chance: continue
+                q = d["heel"] if "heel" in d and i % 4 == 0 else d["left"] if "left" in d and i & 1 else d["tips"]
+                v = level * (.5 if "heel" in d and i % 4 == 0 else .42) * (1.15 if into else .95) * (.85 + .3 * w)
+                write(q, i, min(.5, max(.2, v)))
+                soft[i] = q
+        # the end of a phrase: the back of the hand, five fingers rolled into the one
+        for b in range(1, bars, 2):
+            q = d.get("end", (None, None))[1 if b % 4 == 3 else 0]
+            if not q or more < .6: continue
+            for i in (b * 16 + 15, b * 16 + 13, b * 16 + 11):
+                if i in lane and i not in soft: continue
+                if i in soft: clear(soft[i], i)
+                write(q, i, .5); soft[i] = q; break
+        # a flam: the other hand just before an accent with room in front of it, at most one in every second bar
+        for b in range(bars):
+            r = rnd.random()
+            can = [i for i in sorted(strong) if i // 16 == b and i and lane[i][1] >= .7 and lane[i][0] in d.get("flam", ()) and (i - 1 not in lane or i - 1 in soft)]
+            if label in ("Tight", "Sparse", "Intro") or not can or r > (.55 if b % 2 else .2): continue
+            i = can[int(r * 97) % len(can)]; extra.append((lane[i][0], -26, 3, put(blank, i, digit(lane[i][1] * .45))))
+            if i - 1 in soft and soft[i - 1] in out: clear(soft[i - 1], i - 1)
+    out = {p: r for p, r in out.items() if hits(r)}
+    if extra: # one row for each pad and push
+        ex = {}
+        for p, push, drift, r in extra: k = (p, round(push, 1), drift); ex[k] = "".join(b if b in V else a for a, b in zip(ex.get(k, blank), r))
+        EXTRA[num] = [(p, push, drift, r) for (p, push, drift), r in sorted(ex.items()) if hits(r)]
+    if out != parts and num in CHANGES: CHANGES[num].append("played hand by hand: light touches of heel, fingers and backhand between the open strokes, two hands that differ")
+    li = lilt_of(g)
+    if li and num in CHANGES: CHANGES[num].append("the lilt of real %s playing" % LILTS[li][0])
+    return (num, kit, name, bpm, 0 if li else swing, steps, dict(sorted(out.items())))
+LILT = {g[0]: lilt_of(g) for g in GROOVES} # before the pass: the written swing gives way to the lilt
+GROOVES[:] = [touches(g) for g in GROOVES]
+
 # ---------------------------------------------------------------- writing
 def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit, lean in ms)
     num, kit, name, bpm, swing, steps, parts = g
@@ -1799,6 +1946,9 @@ def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit
             lean = push + drift * rnd.uniform(-1, 1) if push or drift else 0
             ev.append((i / 1.5 if p >= 300 else i, p % 100, V[s[i]], ln, lean)) # 1.0.12: a triplet row's step is a third of a beat
             if 100 <= p < 200: ev.append((i + .5, p % 100, V[s[i]] * .88, 0, lean))
+    for p, push, drift, s in EXTRA.get(num, ()):
+        for i, c in enumerate(s):
+            if c in V: ev.append((i, p, V[c], 0, push if fl > 0 or push > 0 else 0))
     return sorted(ev)
 
 def vlq(n):
@@ -1811,7 +1961,7 @@ def midi(g):
     num, kit, name, bpm, swing, steps, parts = g
     ppq, ev = 480, []
     for i, p, v, ln, lean in events(g):
-        t = max(0, int(round((i + (swing if i % 2 and i == int(i) else 0)) * ppq / 4 + lean * ppq * bpm / 60000)))
+        t = max(0, int(round((i + (swing if i % 2 and i == int(i) else 0) + ((0,) + LILTS[LILT.get(num, 0)][1:])[int(i) % 4]) * ppq / 4 + lean * ppq * bpm / 60000)))
         off = min(t + (int(round(ln * ppq / 4)) if ln else ppq // 10), steps * ppq // 4) # 1.0.10: a held (legato) note ends with the pattern at the latest
         ev.append((t, 1, bytes([0x99, 60 + p, max(1, int(round(v * 127)))]))); ev.append((off, 0, bytes([0x89, 60 + p, 0])))
     ev.sort(key=lambda e: (e[0], e[1]))
@@ -1878,13 +2028,19 @@ def main():
         num, kit, name, bpm, swing, steps, parts = g
         fam, label = FAMILY.get(num, (-1, ""))
         fl = feel_of(num, kit, name, swing)
-        def head(p): push, drift = rowfeel(kit, p, fl); return "%d%s%s" % (p, "@%g" % push if push else "", "~%g" % drift if drift else "")
-        rows.append('    {%d, %d, %d, "%s", "%s", %g, %g, %g, %d, "%s"},' % (num, kit, fam, name, label, bpm, swing, fl, steps, ";".join("%s:%s" % (head(p), s) for p, s in parts.items())))
+        def head(p):
+            push, drift = rowfeel(kit, p, fl); who = PLAYERS.get(kit, {}).get(p % 100, 0) if fl > 0 and p < 200 else 0
+            if who: push, drift = -2, 7 # 1.0.13: a hand drum's player, on a clock of their own
+            return "%d%s%s%s" % (p, "@%g" % push if push else "", "~%g" % drift if drift else "", "^%d" % who if who else "")
+        own = ["%d@%g~%g:%s" % (p, push, drift, s) for p, push, drift, s in EXTRA.get(num, ()) if fl > 0 or push > 0] # first: a pad's own row comes after its flams (readGroove keeps the last push)
+        rows.append('    {%d, %d, %d, "%s", "%s", %g, %g, %g, %d, %d, "%s"},' % (num, kit, fam, name, label, bpm, swing, fl, steps, LILT.get(num, 0) if fl > 0 else 0, ";".join(own + ["%s:%s" % (head(p), s) for p, s in parts.items()])))
     out = ["// Written by niilbongo/tools/grooves.py. Do not edit: change the script and run it again.", "#pragma once", "", "namespace nb {",
            "// number: kit * 16 + place, or for a variation 4096 + groove * 8 + place or (1.0.2) 16384 + groove * 16 + place: what a project saves. family: the groove a variation",
            "// belongs to (-1: none, as for fills); label: its name in the family's menu. In the window's order. hits: pad:pattern;...,",
            "// one character a sixteenth (X x o . are hits from hard to ghost). feel: how much a player's timing and touch it has (0 straight).",
-           "struct FactoryGroove { int number, kit, family; const char* name; const char* label; float bpm, swing, feel; int steps; const char* hits; };",
+           "// lilt: the style's own timing, a row of kLilt: how far a beat's four sixteenths sit off the grid, in sixteenths, measured from real drummers (1.0.13).",
+           "constexpr float kLilt[%d][4] = {%s};" % (len(LILTS), ", ".join("{0, %gf, %gf, %gf}" % l[1:] if i else "{}" for i, l in enumerate(LILTS)).replace("-0.", "-.").replace(" 0.", " .")),
+           "struct FactoryGroove { int number, kit, family; const char* name; const char* label; float bpm, swing, feel; int steps, lilt; const char* hits; };",
            "inline const FactoryGroove kFactoryGrooves[] = {"] + rows + ["};", "constexpr int kNumFactoryGrooves = %d;" % len(GROOVES)]
     # 1.0.13 (long run, B6): the player's accent map per kit for Flair's own notes, so a Flair groove is played by the same drummer:
     # the time-keeping hand's map times the bar's accent cycle (the hand drums: a hand's map), the loudest place 1; and how much

@@ -43,6 +43,14 @@ def kickAcoustic(tune=58, decay=.32, **k): # head, the air inside, and the beate
     return [S("membrane", tune=tune, decay=decay, pitch=6, pitchTime=.02, chr=.45, spread=.3, snap=.7, tone=.5, noise=.15, noiseMode=LOW, noiseDecay=.04, velHi=1, velLevel=.6).o(k),
             S(tune=tune * .9, decay=decay * .9, pitch=10, pitchTime=.03, snap=0, level=.55, chr=0, velLevel=.6),
             S("membrane", tune=tune * 3, decay=.1, pitch=4, pitchTime=.01, chr=.55, spread=.5, snap=1, tone=.8, noise=.6, noiseMode=BAND, noiseDecay=.012, noiseRes=.05, level=.45, velTone=.8, velLevel=1)]
+# 1.0.13 (Eetu: Metal Double Bass "sounds awful"): the metal kick was the acoustic one made tight, boxy between 180 and 720 Hz, its click a 3 kHz
+# tick with a pitch (a typewriter at sixteen strokes a bar). Now it is made as a metal record's kick is: a short, clean low end at 60 Hz that is
+# 20 dB down before the next sixteenth at 170 BPM (88 ms), the box scooped out, a little of the head, and the beater a slap of noise at 2 to 6 kHz.
+def kickMetal(tune=60, decay=.17, beater=1, tone=.64, vary=.25):
+    return [S(tune=tune, decay=decay, pitch=16, pitchTime=.008, snap=0, chr=.05, drive=.25, level=.55, velLevel=.6, vary=vary),
+            S("membrane", tune=tune, decay=decay * .7, pitch=6, pitchTime=.02, chr=.45, spread=.3, snap=.5, tone=.5, level=.3, velLevel=.6, vary=vary),
+            S(body=0, snap=0, noise=1, noiseMode=BAND, tone=tone, noiseRes=.25, noiseDecay=.02, level=beater, velTone=.8, velLevel=.9, vary=vary),
+            S("membrane", tune=1700, decay=.02, chr=.3, spread=.5, snap=.9, tone=.6, pitch=0, level=.6 * beater, velTone=.8, velLevel=.9, vary=vary)]
 def kickLofi(tune=54, decay=.32, **k): return [S(tune=tune, decay=decay, pitch=20, pitchTime=.03, snap=.3, drive=.3, chr=.15, tone=.3).o(k),
                                               S("membrane", tune=tune * 1.6, decay=.12, pitch=3, chr=.1, snap=.2, level=.4, tone=.2)]
 def snare909(tune=190, **k):
@@ -743,10 +751,10 @@ kit("Jazz", 0, dict(comp=.1, compPunch=.4, glue=.2, tape=.15, revSize=.5, revDec
 # 1.0.13 (long run, Stage 2, every kit its own): the kick and the hats measured as GM Acoustic's. A tighter kick (decay .2, was .24)
 # for fast double bass; heavy hats, brighter and higher with more chick from the stick, shorter, played hard
 drumKit("Metal", dict(comp=.45, compPunch=.7, glue=.35, tape=.2, revSize=.45, revDecay=1.2, revTone=.5),
-        kickAcoustic(62, .2, snap=.95, tone=.7) + [S("bar", tune=3000, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.35, pitch=0)],
+        kickMetal(60),
         snareAcoustic(205, .24, .22, snap=.9, drive=.25), clap(.55, .3), snareAcoustic(228, .2, .2, snap=.95, chr=.6),
         nine("Metal"), hatAcoustic(.04, tone=.95, tune=4100, snap=.45), hatAcoustic(.025, tone=.95, tune=4100, snap=.4), hatAcoustic(.34, tone=.9, tune=4100), cymbal(2, 330), ride(2), stick(),
-        [P("Kick 2", "kick", kickAcoustic(61, .2, snap=.92, tone=.68, vary=.3) + [S("bar", tune=2900, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.33, pitch=0)]),
+        [P("Kick 2", "kick", kickMetal(59, .17, .92, .62, .3)),
          P("Kick Tight", "kick", kickPunch(60, .18, snap=.9)), P("China", "cym", cymbal(1.5, 345, chr=.9, tone=.82) + air(.45, .4)), P("Crash 2", "cym", cymbal(2.4, 385) + air(.6, .4)), P("Splash", "cym", cymbal(.7, 500)),
          P("Stack", "cym", cymbal(.35, 300, chr=.9, tone=.7)), P("Crash Choked", "cym", cymbal(.25, 330)), P("Ride Bell", "cym", rideBell()), P("Snare Ghost", "snare", snareAcoustic(205, .15, .15, snap=.2), level=-10),
          P("Snare Crack", "snare", snareAcoustic(215, .22, .2, snap=1, drive=.45)), P("Floor Tom", "tom", tom(61.7, .95, snap=.75, tone=.6)), P("Floor Tom Lo", "tom", tom(55, 1, snap=.75, tone=.6)),
@@ -865,10 +873,20 @@ NAME_TRIM = [("Agogo", -6), ("Cuica", -6), ("^Triangle$", -7), ("Chimes", -8), (
 # 1.0.7: Eetu found one high ringing sound after another "way too loud" (triangle, chimes, zills, crotale, coin drop, glass clink,
 # spoon tap): the loudness bench hears a thin high ring as quieter than an ear does. So every such sound without a trim of its own gets one.
 SPLASH_ALLOW = 2.5 # 1.0.13: the midrange splash lifts a crash's loudest 10 ms some 2.5 dB but its ear-weighted 400 ms under 1 dB
+# 1.0.13: the hand drums' new sound rings where the old one clicked, so at the same peak it was up to 9 dB louder as an ear hears a whole
+# stroke (K-weighted). Eetu: percussion never more present. So each pad is as loud as it was before (a palm's low note 1.5 dB over that).
+HANDLEVEL = {"DnB": {"Bongo": -1}, "Jungle": {"Bongo Hi": -1.5, "Bongo Lo": -2}, "Hip-Hop": {"Conga": 1.5, "Bongo": -1}, "Breakbeat": {"Conga": 1.5, "Bongo": -1}, "Lo-fi Chill": {"Conga Soft": 2},
+             "Latin": {"Conga Open": 1, "Conga Mute": 1, "Conga Slap": -1, "Quinto": 2.5, "Bongo Macho": -4.5, "Bongo Hembra": -.5, "Conga Bass": -1.5},
+             "Afro": {"Djembe Bass": -5.5, "Djembe Tone": -1.5, "Djembe Slap": .5, "Udu": -1, "Udu Hi": .5, "Conga": 1, "Ashiko Bass": -4.5, "Ashiko Tone": -2, "Bata Open": -2, "Bata Slap": -1.5},
+             "Middle Eastern": {"Darbuka Doum": -7.5, "Darbuka Tek": -4.5, "Darbuka Ka": -7, "Darbuka Slap": 2, "Riq Doum": -1, "Riq Tek": -3, "Daf": -4.5, "Bendir": -1.5, "Tar Frame": -3.5, "Darbuka Roll": -3.5, "Doum Deep": -6,
+                                "Tombak Tom": -6.5, "Tombak Bak": -6, "Daf Tek": -7, "Darbuka Touch": -4, "Bendir Finger": -5, "Tombak Riz": -6, "Daf Backhand": -7.5},
+             "Indian": {"Tabla Na": -2, "Tabla Tin": -2, "Tabla Te": -2.5, "Tabla Tun": -2.5, "Bayan Ge": -6.5, "Bayan Ge Bend": -7, "Bayan Ke": -3, "Dholak Lo": -6, "Dholak Hi": -3.5, "Mridangam Tha": -2.5, "Mridangam Dhi": 2,
+                        "Mridangam Num": .5, "Ghatam": 2.5, "Ghatam Hi": 1, "Kanjira": -3.5, "Khol": -3, "Pakhawaj Lo": -5.5, "Pakhawaj Hi": -1.5, "Kanjira Bend": -5.5, "Tabla Ti": -4, "Dholak Slap": 1.5, "Mridangam Ta": -4.5},
+             "GM Acoustic": {"Hi Bongo": -1.5, "Low Bongo": -2, "Mute Hi Conga": -2, "Open Hi Conga": 1, "Low Conga": .5}}
 def trimOf(kit, pname, role, layers):
     t = TRIM.get((kit, pname), 0) + sum(d for n, d in NAME_TRIM if re.search(n, pname))
     if any(getattr(l, "splash", False) for l in layers): t += SPLASH_ALLOW
-    t += SOUNDCHECK.get((kit, pname), 0)
+    t += SOUNDCHECK.get((kit, pname), 0) + HANDLEVEL.get(kit, {}).get(pname, 0)
     t += TOMTRIM.get((kit, pname), 0) # 1.0.12: the toms by ear (tomlevel.py)
     if kit == "Metal and Bells" and role != "kick": t -= 3
     l = layers[0]

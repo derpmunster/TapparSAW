@@ -40,7 +40,9 @@ inline bool flairOk(const Flair& f) { for (auto& p : f.part) if (p.every < 0 || 
 // the snare (an edit, ghosts building to an accent, a roll, a drop, at most two low-tom notes); House plays low and soft. Amount
 // sets how many notes and drums, never how fast; below 80 % a half-bar fill rests for an eighth. Notes grow to an accent on the
 // last one. w0: the window's first sixteenth in the bar (the grids stay on the beat); t counts sixteenths from the window's start.
-// pad 255: the drop's empty beat (nothing is played, the groove is cleared from there).
+// pad 255: the drop's empty beat (nothing is played, the groove is cleared from there). 1.0.13: the floor tom no deeper than a
+// drummer's kit has (Low Tom 3, Pop Rock and House Low Tom 4, Metal all nine), Unison moves from a tom to the floor tom, and
+// applyFlair plays the notes with two hands (see there).
 struct FillNote { float t; uint8_t pad; float vel; };
 template <class R> inline int drummerFill(FillNote* o, int maxNotes, int kit, uint64_t mask, float bpm, float swing, int w0, int L, float a, R&& rnd) {
     if (L < 1 || maxNotes < 8) return 0;
@@ -119,7 +121,7 @@ template <class R> inline int drummerFill(FillNote* o, int maxNotes, int kit, ui
         per = tq * ms >= GAP - tol ? 1 : 2; break;
     case KickTom: { n = 0; const int g = std::max(1, L / 4), gk = std::clamp((int)std::lround(g * (.4f + .6f * a)), 1, g);
         for (int k = gk; k >= 1; --k) { add(w1 - 4.f * k); add(w1 - 4.f * k + tq); } per = 2; kickAfter = true; nd = gk; break; }
-    case Unison: grid(2); per = 64; kickEach = true; nd = 1; break;
+    case Unison: grid(2); per = 2; kickEach = true; nd = L > 8 ? 3 : 2; break; // 1.0.13 (Eetu: "too machine-like"): no longer one drum four times
     case SnareTom: grid(2); per = 1; ghosts = true; break;
     case Space: { n = 0; const int k = (int)(rnd() * 3);
         if (tri) { if (k) add(w1 - 8.f / 3); add(w1 - tq); } else if (k == 1) { add(w1 - 4); add(w1 - 1); } else if (k == 2 && okGap(w1 - 2, w1 - 1, false, true)) { add(w1 - 2); add(w1 - 1); } else add(w1 - 1);
@@ -129,7 +131,9 @@ template <class R> inline int drummerFill(FillNote* o, int maxNotes, int kit, ui
     case Roll: n = 0; for (int k = (L >= 16 ? 4 : 2); k >= 0; --k) add(w1 - 2 - 3.f * k); per = std::max(1, n - 1); nd = 2; break;
     case Glide: grid(tq); per = tq * ms >= GAP - tol ? 1 : 2; nd = 3; break;
     }
-    if (shape != Space && shape != Pickup && shape != KickTom) { const int want = std::clamp((int)std::lround(capN * (.3f + .7f * a)), 1, capN); if (n > want) { std::memmove(c, c + (n - want), want * sizeof(float)); n = want; } }
+    if (shape != Space && shape != Pickup && shape != KickTom) { int want = std::clamp((int)std::lround(capN * (.3f + .7f * a)), 1, capN);
+        if (shape == Trip && tq * ms >= GAP - tol) want = std::min(capN / 3 * 3, std::max(3, 3 * (int)std::lround(want / 3.f))); // 1.0.13: triplets start on a beat (whole beats of three)
+        if (n > want) { std::memmove(c, c + (n - want), want * sizeof(float)); n = want; } }
     if (n == 0) return 0;
     // which drum: down the path, at least `per` notes to a drum, moving on only with 110 ms (100 into the crash), a pair with 85
     int accent = -1; float first = c[0];
@@ -142,7 +146,11 @@ template <class R> inline int drummerFill(FillNote* o, int maxNotes, int kit, ui
     if (nw == 0 && accent < 0) return 0;
     const int G = nw ? wg[nw - 1] + 1 : 0; nd = std::clamp(nd, 1, std::min(maxDr, std::max(1, G)));
     // from the high rack tom (most often) down to the floor tom about an octave under it: three to five toms lower, as a real kit spans
-    const int hi = rnd() < .7f ? top : pick2(top + 1, std::min(top + 3, 6)), lo = hi + 3 > 8 ? 8 : pick2(hi + 3, std::min(hi + 5, 8));
+    int hi = rnd() < .7f ? top : pick2(top + 1, std::min(top + 3, 6)), lo = hi + 3 > 8 ? 8 : pick2(hi + 3, std::min(hi + 5, 8));
+    // 1.0.13 (Eetu on the GM Rock fill: "not akin to real playing... maybe toms being used"): a fill ends on the floor tom a drummer
+    // has, about an octave under the high rack tom; the deepest pads (Low Tom 4 and 5) only in Metal (and House's low lines). fills.floor_cap
+    const int floorCap = kit == 22 ? 8 : kit == 0 || kit == 11 ? 7 : std::max(6, top + 3);
+    if (!brk && lo > floorCap) { lo = floorCap; hi = std::min(hi, std::max(top, floorCap - 3)); }
     nd = std::max(1, std::min(nd, lo - hi + 1));
     int path[4]; path[0] = hi; path[nd - 1] = lo; // the drums between: any toms on the way down
     if (nd > 2) { int pool[9], np = 0; for (int i = hi + 1; i < lo; ++i) pool[np++] = i; for (int k = 0; k < nd - 2; ++k) { const int j = k + std::min(np - 1 - k, (int)(rnd() * (np - k))); std::swap(pool[k], pool[j]); }
@@ -194,12 +202,32 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
             else if (part == FFill && drums && !brush) { // 1.0.12: a drummer's fill (drummerFill above)
                 FillNote o[96]; const int m = drummerFill(o, 96, p.kit, mask, p.bpm, swing, w0 % 16, len, a, rnd); if (m == 0) continue;
                 const float ms = 15000.f / std::clamp(p.bpm, 40.f, 400.f); bool kicks = false; float first = 1e9f;
-                for (int i = 0; i < m; ++i) { kicks |= o[i].pad == 0 || o[i].pad == 255; first = std::min(first, w0 + o[i].t); } // 255: a drop, the beat cleared
+                bool trip = false; for (int i = 0; i < m; ++i) { kicks |= o[i].pad == 0 || o[i].pad == 255; first = std::min(first, w0 + o[i].t); trip |= std::fabs(o[i].t - std::round(o[i].t)) > 1e-3f; } // 255: a drop, the beat cleared
                 const float from = first + (std::fabs(first - std::round(first)) < 1e-3f && ((int)std::lround(first) & 1) ? swing : 0.f) - 100 / ms; // the hands leave the groove 100 ms before the first note
+                const bool jazz = p.kit == 21; auto tomPad = [&](int q) { return q == 5 || q == 7 || q == 9 || q == 11 || q == 12 || q == 14 || (jazz ? q >= 48 && q <= 50 : q >= 32 && q <= 34); };
+                for (auto& h : v) if (stepOf(h) >= w0 && stepOf(h) < w1 && tomPad(h.pad)) h.vel = 0; // 1.0.13: the groove's own fill makes way (two fills never mix)
                 for (auto& h : v) { if (h.at < from || stepOf(h) >= w1) continue;
-                    if (h.pad != 0) h.vel = 0; /* hats, snare, toms: the hands are on the fill */ else if (h.at >= first - 1e-3f && (kicks || (h.step % 4 && a > .5f))) h.vel = 0; } /* the kick keeps the quarter notes, unless the fill plays it */
+                    if (h.pad != 0) h.vel = 0; /* hats, snare, toms: the hands are on the fill */ else if (h.at >= first - 1e-3f && (kicks || (h.step % 4 && (a > .5f || trip)))) h.vel = 0; } /* the kick keeps the quarter notes, unless the fill plays it (1.0.13: and never a straight eighth under triplets) */
                 v.erase(std::remove_if(v.begin(), v.end(), [](const GrooveHit& h) { return h.vel <= 0; }), v.end());
-                for (int i = 0; i < m; ++i) { if (o[i].pad == 255) continue; const float t = w0 + o[i].t; if (std::fabs(t - std::round(t)) < 1e-3f) put((int)std::lround(t), o[i].pad, o[i].vel); else putAt(t, o[i].pad, o[i].vel); }
+                // 1.0.13 (Eetu on the batch 1 demo: Flair's fills "too machine-like", "not akin to real playing, change dynamics"): two hands
+                // play it. The strokes alternate, the second hand some 15 % softer and a touch late, a move to another drum lands a little
+                // harder, no two strokes alike; and where the groove has a feel the notes sit where a drummer puts them, some 5 ms either
+                // side and pushing a little as the fill goes on (the machine genres stay on the grid). Notes at one moment move together.
+                const bool human = p.feel > 0; uint32_t hs = seed ^ 0x5BD1E995u; auto hr = [&] { hs = hs * 1664525u + 1013904223u; return (int)(hs >> 9 & 0xFFFF) / 32767.5f - 1; };
+                int ord[96]; for (int i = 0; i < m; ++i) ord[i] = i; std::sort(ord, ord + m, [&](int x, int y) { return o[x].t < o[y].t || (o[x].t == o[y].t && o[x].pad < o[y].pad); });
+                int lastHand = -1; for (int j = 0; j < m; ++j) if (o[ord[j]].pad != 0 && o[ord[j]].pad != 255) lastHand = ord[j];
+                const float t0 = o[ord[0]].t, span = std::max(1e-3f, o[ord[m - 1]].t - t0), vTop = lastHand >= 0 ? o[lastHand].vel : 1.f;
+                float at0 = -1, dt = 0; bool left = true; int prevPad = -1;
+                for (int j = 0; j < m; ++j) { FillNote& q = o[ord[j]]; if (q.pad == 255) continue;
+                    if (std::fabs(q.t - at0) > 1e-3f) { at0 = q.t; bool hand = false; for (int k = j; k < m && std::fabs(o[ord[k]].t - q.t) < 1e-3f; ++k) hand |= o[ord[k]].pad != 0;
+                        if (hand) left = !left; dt = human ? (5 * hr() + (left ? 2.f : 0.f) - 3 * (q.t - t0) / span) / ms : 0.f; }
+                    if (q.pad != 0 && ord[j] != lastHand && q.vel >= .45f) { const float was = q.vel; float nv = q.vel * (left ? .85f : 1.f) * (prevPad >= 0 && q.pad != prevPad ? 1.06f : 1.f) + (human ? .04f : .015f) * hr();
+                        q.vel = nv > was ? std::min(nv, std::max(was, std::min(.95f, vTop - .03f))) : std::max(.3f, nv); }
+                    if (q.pad != 0) prevPad = q.pad;
+                    const float t = w0 + q.t; const bool on = std::fabs(t - std::round(t)) < 1e-3f;
+                    if (dt == 0 && on) put((int)std::lround(t), q.pad, q.vel);
+                    else { const float at = t + (on && ((int)std::lround(t) & 1) ? swing : 0.f) + dt; if (at >= 0 && at < total && at <= 255) { bool dup = false; for (auto& h : v) if (std::fabs(h.at - at) < .01f && h.pad == q.pad) { h.vel = std::max(h.vel, q.vel); dup = true; }
+                        if (!dup) v.push_back({at, q.pad, (uint8_t)std::clamp((int)std::lround(t), 0, 255), std::clamp(q.vel, .05f, 1.f)}); } } }
                 if (q.pos == 2 && a >= .5f) { const int next = w1 % total; if (mask >> crash & 1) put(next, crash, .9f); if (mask & 1) put(next, 0, 1.f); } } // out of a big fill: crash and kick on the one
             else if (part == FFill) {
                 bool first = true; for (auto& h : v) if (in(h)) { const float r = rnd(); if (h.pad == 0 ? (a > .8f && !first) : r < .4f + .6f * a) h.vel = 0; if (h.pad == 0) first = false; }

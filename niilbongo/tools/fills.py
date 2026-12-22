@@ -60,9 +60,14 @@ def top(kit):
     at the highest (Mid Tom 2 in the break kits, House, Hip-Hop and Lo-fi)"""
     first = 3 if kit in NO_TOP else 1
     return max(LOWKIT.get(kit, first), next((i for i in range(first, 9) if hz(kit)[i] <= limit_hz(kit)), 8))
+def floor_cap(kit):
+    """1.0.13 (Eetu on Flair's GM Rock fill: "not akin to real playing... maybe toms being used"): the deepest tom a fill ends on is
+    the floor tom a drummer has, about an octave under the high rack tom (three toms lower); Low Tom 4 and 5, the pads under a real
+    kit, only in Metal's massive floors, Pop Rock's big floor and House's low lines. The break kits' snare fills keep theirs."""
+    return 8 if kit in BREAK or kit == 22 else 7 if kit in (0, 11) else max(6, top(kit) + 3)
 def fill_range(kit):
     """the toms a kit's fills use, high to low (indices into nine())"""
-    return range(5 if kit in BREAK else top(kit), 9)
+    return range(5 if kit in BREAK else top(kit), floor_cap(kit) + 1)
 def cap(W): return 4 if W <= 4 else 6 if W <= 8 else 10
 def max_drums(W): return 4 if W > 8 else 3
 
@@ -103,6 +108,7 @@ def down(kit, rnd, n, W):
     least = lambda c: min(c, key=lambda i: (_WAY.get((kit, i), 0), rnd.random()))
     hi = t0 if rnd.random() < .7 else least(range(t0 + 1, min(t0 + 4, 7)))
     lo = least([i for i in range(hi + 3, hi + 6) if i <= 8] or [8])
+    if lo > floor_cap(kit): lo = floor_cap(kit); hi = min(hi, max(t0, lo - 3)) # 1.0.13: no deeper than the kit's floor tom
     if n == 1: hi = lo
     n = min(n, lo - hi + 1)
     mid = sorted(range(hi + 1, lo), key=lambda i: (_WAY.get((kit, i), 0), rnd.random()))[:max(0, n - 2)] # the drums between
@@ -188,12 +194,15 @@ def s_kicktom(kit, W, bpm, swing, rnd):
     return sorted(hand + foot, key=lambda n: n[0])
 
 def s_unison(kit, W, bpm, swing, rnd):
-    """the floor tom with the kick into the downbeat, the snare joining on the last one"""
-    floor = rnd.choice((6, 7, 8, 8))
+    """the floor tom with the kick into the downbeat, the snare joining on the last one. 1.0.13 (Eetu on Flair's Metal fill, four
+    eighths on one tom with the kick: "too machine-like"): the hands come down to it, the first strokes on a tom above the floor"""
+    floor = min(floor_cap(kit), rnd.choice((6, 7, 8, 8)))
     if W >= 16: times = [0, 4, 8, 10, 12, 14]
     elif W >= 8: times = [2, 4, 6] if rnd.random() < .6 else [0, 2, 6]
     else: times = [0, 2]
-    hand = rise([(t, floor) for t in times], rnd)
+    up = max(top(kit), floor - 2)
+    path = {2: [up, floor], 3: [up, floor, floor], 6: [up, up, floor - 1, floor - 1, floor, floor]}[len(times)]
+    hand = rise(list(zip(times, path)), rnd)
     out = hand + [(t, "K", min(1, v + .1)) for t, _, v in hand]
     out.append((times[-1], "S", 1.0))
     return sorted(out, key=lambda n: (n[0], str(n[1])))
@@ -348,11 +357,30 @@ def tidy(kit, notes, W, bpm, swing):
     for n in tn[:max(0, len(tn) - (2 if kit in BREAK else cap(W)))]: out.remove(n)
     return out
 
+MACHINE = (1, 2, 6, 7, 8) # Techno, Trance, Trap, Synthwave, Electro: programmed, the accents exact
+def hands(kit, notes):
+    """1.0.13 (Eetu on the batch 1 demo: the fills "too machine-like", "change dynamics"): two hands play a fill, not a ramp. The
+    strokes alternate, the second hand some 15 % softer, a move to another drum lands a little harder, and no two strokes are quite
+    alike (the machine genres keep exact accents). Ghost strokes and the kick stay; the last note stays the loudest. The dice are the
+    fill's own (seeded from its notes), so the shapes and drums the library picks do not move."""
+    seed = kit * 7919 + sum((i + 1) * (int(round(t * 12)) * 131 + p) for i, (t, p, v) in enumerate(notes))
+    r = __import__("random").Random(seed)
+    hand = sorted((t, p, v) for t, p, v in notes if p not in (KICK, -1))
+    if len(hand) < 2: return notes
+    top_v = hand[-1][2]; out = {}; left = True; prev = None; at = None
+    for k, (t, p, v) in enumerate(hand):
+        if at is None or abs(t - at) > EPS: left = not left; at = t
+        if k == len(hand) - 1 or v < .45: out[(t, p)] = v; prev = p; continue
+        nv = v * (.85 if left else 1) * (1.06 if prev is not None and p != prev else 1) + (.015 if kit in MACHINE else .04) * r.uniform(-1, 1)
+        out[(t, p)] = round(min(nv, max(v, min(.95, top_v - .03))) if nv > v else max(.3, nv), 2); prev = p
+    return [(t, p, out.get((t, p), v)) for t, p, v in notes]
+
 def make(shape, kit, W, bpm, swing, rnd):
     """the notes of a fill: [(t, pad, velocity)], t in sixteenths from the window's start (pad -1: the drop's empty beat)"""
     notes = drums_for(kit, SHAPES[shape](kit, W, bpm, swing, rnd))
     notes = [(round(t * 3) / 3 if abs(t * 3 - round(t * 3)) < 1e-4 else t, p, round(v, 2)) for t, p, v in notes if 0 <= t < W - EPS]
     notes = tidy(kit, notes, W, bpm, swing)
+    if shape not in ("sroll", "drop"): notes = hands(kit, notes)
     if kit == 0: notes = [(t, p, round(.25 + .25 * v, 2) if p != KICK else v) for t, p, v in notes] # House: low and soft
     return notes
 

@@ -95,8 +95,9 @@ G(9, 2, "Breakbeat Big Beat", 128, 0, {B(0): "X--- ---X --X- ---- X--- --X- --X-
 G(9, 3, "Breakbeat Nu Skool", 135, 0, {KICK: "X--- ---- --X- -X-- ---X ---- --X- ----", SNARE: "---- X--- ---- X---", B(2): "---- --.- -.-- ---.", CHAT: "x-xx x-x- x-xx x-x-", RIDE: "---- ---- ---- ---- x-x- x-x- x-x- x-x-"})
 G(9, 4, "Breakbeat Fill", 112, .12, {KICK: "X-x- ---- --X- ----", SNARE: "---- X--. x.xx X-XX", HTOM: "---- ---- x--- ----", LTOM: "---- ---- ---- -x--", CHAT: "x-x- x-x- ---- ----"})
 # 10 Lo-fi Chill
-G(10, 0, "Lo-fi Main", 84, .2, {KICK: "X--- ---- -.X- ---- X--- ---o --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x-o- x-o- x-o- x-o-", B(3): "..o. ..o. ..o. ..o.", B(5): "---- ---- ---- ---- x--- ---- ---- ----",
-                                B(1): "---- ---- ---- ---o"})
+G(10, 0, "Lo-fi Main", 84, .2, {KICK: "X--- ---- -.X- ---- X--- ---o --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x-o- x-o- x-o- x-o-", B(3): "..o. ..o. ..o. ..o.", B(5): "---- ---- ---- ---- x--- ---- ---- ----"})
+# 1.0.13 (Eetu: brushes only in the jazzy grooves built on them): Lo-fi Main's brush flick before each one is gone; Jazzhop, Cafe Loop,
+# Late Night, Dusty and Rainy keep the brushed snare as their backbeat
 G(10, 1, "Lo-fi Dusty", 78, .26, {B(0): "X--- ---x --X- ----", B(1): "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", B(4): "x--- ---- x--- ----", B(6): "---- ---x ---- ----"})
 G(10, 2, "Lo-fi Study", 72, .22, {KICK: "X--- ---- --X- -x--", B(2): "---- x--- ---- x---", B(3): "o.o. o.o. o.o. o.o.", B(8): "---- X--- ---- X---", B(5): "---- ---- ---- ---- --x- ---- -x-- ----"})
 G(10, 3, "Lo-fi Rainy", 80, .2, {B(12): "X--- ---- ---- X--- ---- --X- ---- ----", B(1): "---- ---- X--- ----", B(11): "x-x- x-x- x-x- x-x-", B(7): "---x ---- ---- --x-", B(9): "---- ---- ---- ---- ---- ---- ---x ----"})
@@ -594,7 +595,10 @@ def variants(kit, name, bpm, swing, steps, parts, num=0):
     back = [p for p in BACK if p in parts] if drum else []
     hats = [p for p in HATS_ if p in parts] if drum else []
     out = {}
-    brush = kit == 21 and any(p % 100 >= 32 for p in parts) # 1.0.10: a brush groove (the Jazz kit's bank C): its variations stay on brush strokes, no sticks or toms
+    brush = kit == 21 and any(32 <= p % 100 < 48 for p in parts) # 1.0.10: a brush groove (the Jazz kit's bank C): its variations stay on brush strokes, no sticks or toms.
+    # 1.0.13 (Eetu: "The brushes should only be played in specific jazzy grooves that utilize them"): only bank C (32-47) is brushes; the
+    # Jazz kit's Low Tom 3 to 5 on 48-50 (1.0.12) made nine stick grooves look like brush grooves, so their Variation, Fill and Crash in
+    # played a brush flick, brush fill and brush crash
     # 1 Variation: a pickup kick, a ghost on the backbeat, an open hat at the end of the last bar (brushes: a flick off the head)
     v = dict(parts)
     for b in range(bars):
@@ -692,7 +696,7 @@ def kind_of(kit, pad):
 def rowfeel(kit, pad, feel_):
     """(push ms, drift ms) for a row: percussion leans ahead and wanders, a brush's sweeps wander; nothing in a tight groove."""
     if feel_ <= 0: return 0, 0
-    if kit == 21 and 200 <= pad < 300 and pad % 100 >= 32: return 0, 12
+    if kit == 21 and 200 <= pad < 300 and 32 <= pad % 100 < 48: return 0, 12
     if pad < 200 and kind_of(kit, pad % 100) in ("shaker", "tamb", "perc"): return -8, 4
     if family(kit, pad % 100) == "tom" and kit in TOM_FEEL: return TOM_FEEL[kit] # 1.0.12: tom fills rush a little in rock, lay back in hip-hop and lo-fi
     if kit in LEAN and (family(kit, pad % 100) == "snare" or KITPADS[kit][2][pad % 100][1] == "clap"): return LEAN[kit], DRIFT.get(kit, {}).get("snare", 0)
@@ -1482,7 +1486,154 @@ def familylevel(g):
         q = p % 100; f = hard if q < len(pads) and (family(kit, q) in ("kick", "snare") or pads[q][1] == "clap") else rest
         out[p] = "".join(digit(min(1.0, max(.1, V[c] * f))) if c in V else c for c in row)
     return (num, kit, name, bpm, swing, steps, out)
-GROOVES[:] = [familylevel(handplay(player(ghosts(two_hands(g))))) for g in GROOVES]
+# ---------------------------------------------------------------- 1.0.13 (long run, B3): phrases, and the crash where a section starts
+# A drummer states the groove in bar 1, changes a note or two in bars 2 and 3 (an open hat, a kick pickup, a ghost moved) and sets up
+# the next phrase in bar 4 (an open hat, a pickup, a drag into the one): in live genres no two neighbouring bars are the same, yet
+# they are nearly. Measured before: 96 of 191 intros, 62 breaks and 21 main grooves of the live kits played one bar over and over.
+# Machine genres change by parts entering and leaving every 4 or 8 bars (the families do that in a song), so their bars stay as
+# programmed; the orchestral and the cinematic kit keep their ostinati and only set up the next phrase. A hand drummer moves a soft
+# stroke and adds a pickup; the timelines (clave, bells, agogo, the cymbals that keep the tala) never move. And a crash comes on the
+# one after a fill or a section change (the Crash in variation), not on every pass of a loop: a lone crash on the loop's one goes
+# wherever the loop does not end in a fill to land (65 families crashed every two or four bars).
+PROGRAMMED = (0, 1, 2, 6, 7, 8, 19)
+OSTINATO = (16, 18)
+TIMELINE = ("Clave", "Cowbell", "Bell", "Agogo", "Tamborim", "Woodblock", "Triangle", "Zills", "Manjira", "Khartal", "Chimta", "Kalimba", "Balafon",
+            "Glockenspiel", "Xylophone", "Marimba", "Tubular", "Crotale", "Bowl", "Gong", "Chimes", "Castanets", "Whistle", "Cuica")
+PHRASE_OPS = {5: ("kick", "ghost", "ohat"), 10: ("kick", "ghost", "ohat"), 3: ("ghost", "kick", "ohat"), 4: ("ghost", "kick", "ohat"), 9: ("ghost", "kick", "ohat"),
+              11: ("ohat", "kick", "ghost"), 20: ("ohat", "kick", "ghost"), 21: ("kick", "comp", "ghost"), 22: ("kick", "ghost")}  # bars 2 and 3, most idiomatic first
+SETUP_OPS = {5: ("kick", "ohat", "drag"), 10: ("kick", "ohat", "drag"), 3: ("drag", "ohat", "kick"), 4: ("drag", "ohat", "kick"), 9: ("drag", "ohat", "kick"),
+             11: ("ohat", "drag", "kick"), 20: ("ohat", "drag", "kick"), 21: ("drag", "comp", "kick"), 22: ("drag", "kick")}  # bar 4
+def bar_notes(parts, b, half=False):
+    out = set()
+    for p, r in parts.items():
+        w = 24 if p >= 300 else 16
+        for i in range(b * w, min(len(r), (b + 1) * w)):
+            if r[i] in V and (not half or i % w >= w // 2): out.add((p % 100, (i % w) * 16 / w))
+    return frozenset(out)
+def ends_in_fill(kit, parts):
+    return any(any(c in V for c in r[len(r) - (12 if p >= 300 else 8):]) for p, r in parts.items() if 100 <= p < 200 or p >= 300 or family(kit, p % 100) == "tom")
+def phrase(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    label = FAMILY.get(num, (num, ""))[1]
+    if label == "Fill" or num in SPECIAL_FILL or steps % 16 or any(w in name for w in ("Fill", "Roll", "Waltz")): return g
+    pads = KITPADS[kit][2]; log = []; v = dict(parts)
+    if label != "Crash in" and not ends_in_fill(kit, v): # the crash on every pass of the loop: left to Crash in
+        lone = [p for p, r in v.items() if p < 100 and p < len(pads) and any(w in pads[p][0] for w in ("Crash", "China", "Splash", "Clash")) and [i for i, c in enumerate(r) if c in V] == [0]]
+        for p in lone: del v[p]
+        if lone: log.append("the crash on the one left to the Crash in variation, for where a section starts")
+    bars = steps // 16; tri = swing < 0; fam = FAMILY.get(num, (num, ""))[0]
+    if kit in PROGRAMMED or bars < 2 or any(200 <= p < 300 for p in v) or kit == 21 and any(32 <= p % 100 < 48 for p in v): # brushes (bank C) stay as made by hand
+        return g if not log else (num, kit, name, bpm, swing, steps, v)
+    drum = kit < 12 or kit >= 20; role = lambda p: pads[p % 100][1] if p % 100 < len(pads) else ""
+    nm = lambda p: pads[p % 100][0] if p % 100 < len(pads) else ""
+    hands = lambda w, i: sum(1 for p, r in w.items() if p < 100 and limb_of(kit, p) in ("snare", "rim", "clap", "hat", "ohat", "ride", "cym", "tom") and r[i] in V)
+    def snare_row(w):
+        sn = [p for p in w if p < 100 and family(kit, p) == "snare" and role(p) == "snare" and sum(w[p][i] in V and V[w[p][i]] > .47 for i in range(4, steps, 8)) >= 1]
+        return max(sn, key=lambda p: sum(w[p][i] in V for i in range(4, steps, 8)), default=None)
+    def op_ohat(w, b, places):
+        if CHAT not in w or kind_of(kit, CHAT) != "kit" or OHAT >= len(pads) or role(OHAT) != "ohat": return None
+        for a in places:
+            i = b * 16 + a
+            if w[CHAT][i] in V and w.get(OHAT, "-" * steps)[i] not in V:
+                u = dict(w); c = w[CHAT][i]; u[CHAT] = put(w[CHAT], i, "-"); u[OHAT] = put(w.get(OHAT, "-" * steps), i, c if V[c] > .35 else "o"); return u
+    def op_kick(w, b, places):
+        if KICK not in w: return None
+        k = w[KICK]
+        for a in places:
+            i = b * 16 + a
+            if any(k[j] in V for j in (i - 1, i, i + 1) if 0 <= j < steps): continue
+            if any(p < 100 and (family(kit, p) == "snare" or role(p) == "clap") and w[p][i] in V and V[w[p][i]] > .47 for p in w): continue
+            u = dict(w); u[KICK] = put(k, i, "o"); return u
+    def op_ghost(w, b):
+        p = snare_row(w)
+        if p is None: return None
+        r = w[p]
+        for i in [i for i in range(b * 16, b * 16 + 16) if r[i] in V and V[r[i]] <= .47 and i % 8 != 4]:
+            for d in (1, -1, 2, -2):
+                j = i + d
+                if not b * 16 <= j < b * 16 + 16 or j % 8 == 4 or r[j] != "-" or (tri and j % 4 == 1): continue
+                if any(q < 100 and (role(q) in ("clap", "tom") or family(kit, q) in ("snare", "tom")) and w[q][j] in V for q in w) or hands(w, j) > 1: continue
+                u = dict(w); u[p] = put(put(r, i, "-"), j, r[i]); return u
+    def op_drag(w, b):
+        p = snare_row(w); i = b * 16 + 15
+        if p is None or any(w[p][j] in V for j in (i - 1, i)) or hands(w, i) > 1: return None
+        if any(q < 300 and family(kit, q % 100) == "tom" and any(w[q][j] in V for j in (i - 2, i - 1, i)) for q in w): return None
+        u = dict(w); u[p] = put(w[p], i, "."); return u
+    def lead(w):
+        rows = [p for p in w if p < 100 and kind_of(kit, p) in ("perc", "anchor") and role(p) not in ("cym", "fx", "riser", "hat") and not any(t in nm(p) for t in TIMELINE)]
+        return sorted(rows, key=lambda p: -hits(w[p]))
+    def group(p): return next((s for s in ONE_HAND.get(kit, []) if p in s), {p})
+    def free(w, p, i): return all(w[q][i] not in V for q in w if q < 100 and q in group(p))
+    def op_pmove(w, b):
+        for p in lead(w)[:2]:
+            r = w[p]
+            for i in [i for i in range(b * 16, b * 16 + 16) if r[i] in V and V[r[i]] <= .35]:
+                for d in (1, -1):
+                    j = i + d
+                    if b * 16 <= j < b * 16 + 16 and free(w, p, j) and (not tri or j % 4 != 1):
+                        u = dict(w); u[p] = put(put(r, i, "-"), j, r[i]); return u
+        for p in lead(w)[:3]: # a dense part: one soft stroke left out, a breath
+            r = w[p]; soft = [i for i in range(b * 16 + 1, b * 16 + 16) if r[i] in V and V[r[i]] <= .4 and r[i - 1] in V]
+            if soft: u = dict(w); u[p] = put(r, soft[len(soft) // 2], "-"); return u
+        for p in lead(w)[:1]: # no soft stroke to move: one more, between the strokes
+            for a in ((7, 13, 9, 3) if not tri else (7, 11, 3)):
+                i = b * 16 + a
+                if free(w, p, i) and (i == 0 or w[p][i - 1] not in V or i + 1 >= steps or w[p][i + 1] not in V): u = dict(w); u[p] = put(w[p], i, "2"); return u
+    def op_ppick(w, b, low=False):
+        rows = lead(w)
+        if low: rows = sorted(rows, key=lambda p: (role(p) not in ("kick",), -hits(w[p])))
+        for p in rows[:3]:
+            for a in ((15, 14, 13) if not tri else (15, 11)):
+                i = b * 16 + a
+                if free(w, p, i) and w[p][i - 1] not in V: u = dict(w); u[p] = put(w[p], i, "6" if low else "5"); return u
+    def change(w, b, setup):
+        rnd = random.Random(fam * 7907 + b * 31 + setup)
+        if not drum: ops = ("ppick", "pmove", "drop") if setup else ("pmove",)
+        else:
+            ops = (SETUP_OPS if setup else PHRASE_OPS).get(kit, ("ohat", "kick", "ghost"))
+            ops = sorted(ops, key=lambda o: ops.index(o) + 1.6 * rnd.random()) + ["hat", "pmove" if not setup else "ppick"]
+        for o in ops:
+            if o == "ohat": u = op_ohat(w, b, (14, 15, 13) if setup else (6, 7, 10) if not tri else (7, 11, 6))
+            elif o == "kick": u = op_kick(w, b, ((14, 15) if not tri else (15, 14)) if setup else (10, 7) if not tri else (11, 7))
+            elif o == "ghost": u = op_ghost(w, b)
+            elif o == "drag": u = op_drag(w, b)
+            elif o == "pmove": u = op_pmove(w, b)
+            elif o == "ppick": u = op_ppick(w, b)
+            elif o == "drop": # shakers and scrapers alone: they stop for the last eighth, a breath before the one
+                u = None
+                for p in sorted((p for p in w if p < 100 and role(p) == "hat"), key=lambda p: -hits(w[p]))[:1]:
+                    i = b * 16 + 14
+                    if sum(w[p][j] in V for j in (i, i + 1)) >= 1 and hits(w[p][b * 16:i]) >= 4: u = dict(w); u[p] = w[p][:i] + "--" + w[p][i + 2:]
+            elif o == "hat": # a bar of hats or ride alone (an intro, a break): a skip note on the time-keeping cymbal
+                u = None
+                for t in [t for t in (CHAT, RIDE) if t in w and kind_of(kit, t) == "kit"][:1]:
+                    for a in ((15, 13) if setup else (7, 9)) if not tri else ((15, 11) if setup else (7, 11)):
+                        i = b * 16 + a
+                        if w[t][i] not in V and hands(w, i) == 0: u = dict(w); u[t] = put(w[t], i, "."); break
+            elif o == "comp": # jazz: the left hand comps a soft stroke on the snare, somewhere new
+                u = None
+                if SNARE < len(pads) and role(SNARE) == "snare":
+                    for a in ((15, 11) if setup else (7, 11, 3)) if tri else ((15, 14) if setup else (6, 10, 3)):
+                        i = b * 16 + a; r = w.get(SNARE, "-" * steps)
+                        if r[i] not in V and r[i - 1] not in V and hands(w, i) <= 1: u = dict(w); u[SNARE] = put(r, i, "."); break
+            if u: return u, o
+        return None, None
+    said = set()
+    if kit not in OSTINATO:
+        for b in range(1, bars):
+            if bar_notes(v, b) == bar_notes(v, b - 1):
+                u, o = change(v, b, b == bars - 1)
+                if u: v = u; said.add(o)
+    if bar_notes(v, bars - 1, True) == bar_notes(v, 0, True): # bar 4 sets up the next phrase
+        u, o = (op_ppick(v, bars - 1, True), "ppick") if kit in OSTINATO else change(v, bars - 1, True)
+        if u: v = u; said.add(o)
+    if said: log.append("a four-bar phrase: " + ", ".join({"ohat": "an open hat", "kick": "a kick pickup", "ghost": "a ghost note moved", "drag": "a drag into the one",
+                                                          "hat": "a skip note on the hat or ride", "comp": "a comping stroke on the snare", "pmove": "a soft stroke moved or left out", "ppick": "a pickup stroke", "drop": "the shaker stopping for the last eighth"}[o] for o in sorted(said)) +
+                        " where a bar repeated the one before, bar 4 setting up the next")
+    if v == parts: return g
+    if num in CHANGES: CHANGES[num].extend(log)
+    return (num, kit, name, bpm, swing, steps, {p: r for p, r in v.items() if hits(r)})
+GROOVES[:] = [familylevel(handplay(player(phrase(ghosts(two_hands(g)))))) for g in GROOVES]
 
 # ---------------------------------------------------------------- writing
 def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit, lean in ms)

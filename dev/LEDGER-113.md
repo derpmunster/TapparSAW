@@ -1421,3 +1421,112 @@ Checkpoint 8: `checkpoints/Checkpoint 8 (cycle 40) - ambient brush, blues bends,
 Track A: A1 to A6 and A8 built; A7 decided against. Every style has two cycles or more. Quiet reviews: none (the top three changed). CI: 13259c8's Mac job was cancelled on GitHub's side (Windows passed); 87e576a passed on both, which covers it.
 
 Plan: 41 (B) House Lead's level and Soul's two-bar pattern, 42 (A) the Crunch amp's sustain, 43 (B) Blues and House muted hits, 44 (A) Metal Rhythm, 45 review 9.
+
+## Review 9 (cycle 45, after 5d9e8bc)
+
+Scores against the recordings not run again: no model changed since review 8 (Nylon 18.26, Steel 16.29, Single Coil 19.96, Jazz 16.31, Banjo 18.21). 10 of 210 presets at the ceiling, as at review 8. Performances: only Soul's chords changed (two-bar repeat 0 to 33 %, row 41).
+
+The presets through their chains against the recordings (`ampcmp.py`); Crunch Rhythm, Metal Rhythm and Overdriven Single Coil moved:
+
+```
+Clean Single Coil      vs electric_guitar_clean centroid  +0.1  +1.1 st  halo real -22.3 -27.9 -29.3 preset -24.8 -28.9 -26.3  even/odd real  -0.6 preset  +0.9 dB
+Compressed Country     vs electric_guitar_clean centroid  +1.2  +2.6 st  halo real -22.3 -27.9 -29.3 preset -22.4 -27.0 -27.5  even/odd real  -0.6 preset  +0.6 dB
+British Crunch         vs overdriven_guitar   centroid  +2.2  -0.7 st  halo real -10.7 -11.5 -11.4 preset -12.1 -12.8 -14.3  even/odd real  -0.1 preset  +0.8 dB
+Stacked Lead           vs distortion_guitar   centroid  +0.4  +0.7 st  halo real -12.2 -12.0 -14.5 preset -13.2 -13.7 -14.3  even/odd real  -2.0 preset  +0.8 dB
+Jazz Hollow Body       vs electric_guitar_jazz centroid  -1.1  +0.2 st  halo real -19.9 -25.5 -29.6 preset -29.8 -34.8 -28.2  even/odd real  +1.1 preset  +1.4 dB
+Twelve-String Chime    vs acoustic_guitar_steel centroid  -6.6  -1.7 st  halo real -21.6 -28.1 -31.8 preset -18.5 -22.1 -25.9  even/odd real  +4.5 preset  +7.9 dB
+Fingerstyle Steel      vs acoustic_guitar_steel centroid  -7.7  -0.8 st  halo real -21.6 -28.1 -31.8 preset -24.2 -23.9 -22.0  even/odd real  +4.5 preset  +4.2 dB
+Studio Nylon           vs acoustic_guitar_nylon centroid  -3.3  -0.0 st  halo real -28.4 -33.8 -31.1 preset -28.7 -31.9 -30.4  even/odd real  +5.0 preset  +3.0 dB
+Steel Guitar           vs acoustic_guitar_steel centroid  -6.4  -0.5 st  halo real -21.6 -28.1 -31.8 preset -23.2 -23.1 -21.6  even/odd real  +4.5 preset  +4.3 dB
+Nylon Guitar           vs acoustic_guitar_nylon centroid  -2.7  +0.3 st  halo real -28.4 -33.8 -31.1 preset -27.2 -29.8 -29.3  even/odd real  +5.0 preset  +3.4 dB
+Twelve String          vs acoustic_guitar_steel centroid  -8.3  -2.7 st  halo real -21.6 -28.1 -31.8 preset -18.2 -22.0 -26.2  even/odd real  +4.5 preset  +8.9 dB
+Single Coil Clean      vs electric_guitar_clean centroid  -0.6  +0.2 st  halo real -22.3 -27.9 -29.3 preset -25.7 -30.1 -27.2  even/odd real  -0.6 preset  +1.0 dB
+Humbucker Clean        vs electric_guitar_clean centroid  -2.0  -0.6 st  halo real -22.3 -27.9 -29.3 preset -26.8 -32.5 -26.8  even/odd real  -0.6 preset  +1.3 dB
+Jazz Box Ballad        vs electric_guitar_jazz centroid  -3.2  -1.9 st  halo real -19.9 -25.5 -29.6 preset -31.6 -36.7 -29.7  even/odd real  +1.1 preset  +1.8 dB
+Overdriven Lead        vs overdriven_guitar   centroid  +2.1  -0.6 st  halo real -10.7 -11.5 -11.4 preset -11.5 -12.0 -12.5  even/odd real  -0.1 preset  +0.2 dB
+Crunch Rhythm          vs overdriven_guitar   centroid  +2.0  -0.7 st  halo real -10.7 -11.5 -11.4 preset -12.4 -13.1 -14.2  even/odd real  -0.1 preset  +0.8 dB
+Metal Rhythm           vs distortion_guitar   centroid  +1.6  +1.5 st  halo real -12.2 -12.0 -14.5 preset -12.1 -12.2 -13.7  even/odd real  -2.0 preset  +0.8 dB
+Overdriven Single Coil vs distortion_guitar   centroid  +3.0  +2.8 st  halo real -12.2 -12.0 -14.5 preset -12.0 -13.2 -16.9  even/odd real  -2.0 preset  -0.7 dB
+```
+
+Probe against the baseline (1.12.0):
+
+```
+c_Campfire_Strum             held   -30.6 ( +0.2) dB  ring   -15.7 ( +4.3) dB  late   -21.5 ( +8.0) dB  peak     0.9 ( -0.2)
+c_Crunch_Rhythm              held   -17.6 ( +3.9) dB  ring    -0.5 (+22.7) dB  late    -4.2 (+28.3) dB  peak     0.4 ( -0.1)
+c_Humbucker_Clean            held   -21.0 ( +1.9) dB  ring   -22.0 ( +1.7) dB  late   -31.4 ( +1.8) dB  peak     0.6 ( -0.3)
+c_Jazz_Box_Ballad            held   -17.2 ( +2.1) dB  ring   -14.9 ( +2.6) dB  late   -21.4 ( +2.9) dB  peak     0.6 ( -0.2)
+c_Nylon_Guitar               held   -32.9 ( -5.0) dB  ring   -20.0 ( +7.2) dB  late   -31.2 (+10.9) dB  peak     1.3 ( +0.1)
+c_Steel_Guitar               held   -23.4 ( +5.9) dB  ring   -16.4 ( +4.5) dB  late   -22.0 ( +8.3) dB  peak     1.2 ( +0.1)
+n_Humbucker_Clean_3          attack     6.7 ( -0.0) ms  centroid  1434.7 (+166.6) Hz  halo   -44.4 ( +1.7)   -32.5 ( -0.1)   -15.6 ( -0.1) dB  late    -8.8 ( +0.5) dB  peak     0.2 ( +0.0)
+n_Humbucker_Clean_6          attack     3.5 ( -3.1) ms  centroid  1582.5 (+133.0) Hz  halo   -40.7 ( +5.2)   -32.1 ( +0.3)   -15.6 ( -0.1) dB  late    -8.1 ( +1.2) dB  peak     0.3 ( -0.0)
+n_Humbucker_Clean_9          attack     3.4 ( -3.1) ms  centroid  1703.5 (+129.0) Hz  halo   -35.4 (+10.5)   -31.7 ( +0.4)   -15.5 ( -0.2) dB  late    -7.4 ( +2.3) dB  peak     0.4 ( -0.1)
+n_Nylon_Guitar_3             attack    19.2 ( -1.7) ms  centroid  1105.6 (+331.1) Hz  halo   -36.1 ( +1.6)   -31.4 ( -3.4)   -15.3 ( -3.9) dB  late   -16.5 ( -3.8) dB  peak     0.2 ( -0.1)
+n_Nylon_Guitar_6             attack    17.0 ( +1.5) ms  centroid  1234.8 (+380.9) Hz  halo   -34.3 ( +2.7)   -30.3 ( -1.4)   -15.0 ( -2.8) dB  late   -16.7 ( -3.8) dB  peak     0.4 ( -0.2)
+n_Nylon_Guitar_9             attack    13.7 ( +1.2) ms  centroid  1365.2 (+431.0) Hz  halo   -31.9 ( +5.2)   -30.0 ( -0.2)   -15.7 ( -2.8) dB  late   -16.0 ( -3.1) dB  peak     0.6 ( -0.3)
+n_Overdriven_Lead_3          attack     2.6 ( -3.6) ms  centroid  2565.2 (+804.0) Hz  halo   -17.0 ( +7.0)   -21.4 ( +7.3)   -21.3 ( -6.0) dB  late     0.9 ( +6.4) dB  peak     0.4 ( +0.1)
+n_Overdriven_Lead_6          attack     2.5 ( -2.4) ms  centroid  2719.9 (+711.2) Hz  halo   -16.3 ( +6.3)   -17.4 ( +6.3)   -23.0 ( -7.7) dB  late     1.3 ( +4.7) dB  peak     0.3 ( +0.0)
+n_Overdriven_Lead_9          attack     1.6 ( -3.2) ms  centroid  2783.8 (+691.7) Hz  halo   -18.4 ( +7.1)   -19.5 ( +4.2)   -25.7 (-10.2) dB  late     1.4 ( +3.5) dB  peak     0.3 ( +0.0)
+n_Steel_Guitar_3             attack    10.8 ( -0.0) ms  centroid  1889.3 (+662.1) Hz  halo   -31.3 ( -1.8)   -29.2 ( +0.1)   -18.6 ( -2.2) dB  late   -13.9 ( +1.7) dB  peak     0.3 ( -0.0)
+n_Steel_Guitar_6             attack    10.7 ( -0.0) ms  centroid  2162.0 (+559.8) Hz  halo   -31.0 ( -0.4)   -28.8 ( +1.0)   -18.1 ( -1.1) dB  late   -14.1 ( +1.6) dB  peak     0.5 ( -0.1)
+n_Steel_Guitar_9             attack     4.5 ( -6.1) ms  centroid  2432.9 (+468.9) Hz  halo   -30.6 ( -0.2)   -28.5 ( +1.2)   -17.6 ( -0.8) dB  late   -14.2 ( +1.6) dB  peak     0.8 ( -0.1)
+p_Ambient_Arp                rms   -22.9 ( -6.6) dB  peak     0.7 ( -0.5)  crest    19.9 ( +2.2) dB  bar swing    12.1 (+10.0) dB  last-first   -11.9 (-12.4) dB
+p_Ambient_Bass               rms   -27.7 ( +0.1) dB  peak     0.3 ( +0.0)  crest    18.4 ( -0.0) dB  bar swing    21.0 ( +0.1) dB  last-first   -20.9 ( -0.1) dB
+p_Ambient_Chords             rms   -27.1 ( +0.9) dB  peak     0.4 ( -0.1)  crest    20.0 ( -2.4) dB  bar swing     6.9 ( -1.7) dB  last-first    -2.8 ( +0.3) dB
+p_Ambient_Lead               rms   -23.8 ( +0.1) dB  peak     0.5 ( -0.1)  crest    17.5 ( -1.2) dB  bar swing     3.0 ( +1.2) dB  last-first    -0.6 ( -0.8) dB
+p_Blues_Arp                  rms   -19.2 ( -4.1) dB  peak     0.8 ( -0.3)  crest    17.3 ( +1.3) dB  bar swing     0.6 ( -0.1) dB  last-first     0.1 ( -0.0) dB
+p_Blues_Bass                 rms   -18.0 ( +0.1) dB  peak     0.5 ( -0.0)  crest    11.4 ( -0.2) dB  bar swing     0.7 ( -0.0) dB  last-first    -0.4 ( +0.0) dB
+p_Blues_Chords               rms   -17.6 ( -3.8) dB  peak     1.2 ( -0.3)  crest    19.1 ( +2.0) dB  bar swing     1.5 ( +0.5) dB  last-first    -1.5 ( -0.7) dB
+p_Blues_Lead                 rms   -19.3 ( +4.2) dB  peak     0.4 ( +0.0)  crest    12.2 ( -3.3) dB  bar swing     4.2 ( +0.9) dB  last-first    -3.8 ( -1.0) dB
+p_Country_Arp                rms   -22.0 ( -4.4) dB  peak     0.6 ( -0.4)  crest    17.8 ( -0.0) dB  bar swing     4.6 ( -0.1) dB  last-first    -4.0 ( -0.0) dB
+p_Country_Bass               rms   -16.4 ( -0.1) dB  peak     0.7 ( +0.0)  crest    13.2 ( +0.7) dB  bar swing     2.7 ( +0.2) dB  last-first    -1.1 ( -0.0) dB
+p_Country_Chords             rms   -18.3 ( -4.4) dB  peak     1.1 ( -0.3)  crest    18.7 ( +2.2) dB  bar swing     3.4 ( +1.9) dB  last-first    -3.4 ( -2.3) dB
+p_Country_Lead               rms   -26.0 ( +1.0) dB  peak     0.7 ( +0.2)  crest    22.7 ( +2.2) dB  bar swing     6.3 ( +0.3) dB  last-first    -5.9 ( -0.7) dB
+p_Hard_rock_Arp              rms   -21.6 ( +0.4) dB  peak     0.5 ( -0.3)  crest    16.4 ( -4.1) dB  bar swing     7.4 ( -1.5) dB  last-first     5.0 ( -2.1) dB
+p_Hard_rock_Bass             rms   -19.3 ( +0.0) dB  peak     0.8 ( +0.0)  crest    17.7 ( +0.0) dB  bar swing     2.8 ( +0.0) dB  last-first    -0.8 ( -0.2) dB
+p_Hard_rock_Chords           rms   -17.8 ( +0.2) dB  peak     0.4 ( -0.1)  crest     9.7 ( -1.9) dB  bar swing     0.3 ( -3.3) dB  last-first    -0.1 ( -1.4) dB
+p_Hard_rock_Lead             rms   -17.6 ( +3.3) dB  peak     0.4 ( +0.0)  crest     8.9 ( -3.1) dB  bar swing     1.4 ( -1.3) dB  last-first     0.9 ( -1.1) dB
+p_Heavy_metal_Arp            rms   -17.0 ( -2.0) dB  peak     0.6 ( -0.3)  crest    12.8 ( -1.5) dB  bar swing     0.3 ( +0.1) dB  last-first    -0.2 ( -0.1) dB
+p_Heavy_metal_Bass           rms   -16.7 ( -0.0) dB  peak     0.7 ( +0.1)  crest    14.0 ( +1.3) dB  bar swing     0.2 ( -0.1) dB  last-first    -0.0 ( -0.0) dB
+p_Heavy_metal_Chords         rms   -18.5 ( -2.7) dB  peak     0.4 ( -0.3)  crest    11.5 ( -1.7) dB  bar swing     0.1 ( -0.0) dB  last-first    -0.1 ( -0.2) dB
+p_Heavy_metal_Lead           rms   -18.6 ( +2.0) dB  peak     0.4 ( +0.0)  crest     9.8 ( -1.7) dB  bar swing     0.5 ( +0.1) dB  last-first     0.2 ( +0.0) dB
+p_House_Arp                  rms   -26.6 ( -3.7) dB  peak     0.5 ( -0.3)  crest    20.9 ( -0.4) dB  bar swing     5.6 ( +0.0) dB  last-first    -1.6 ( -0.1) dB
+p_House_Bass                 rms   -17.5 ( +0.1) dB  peak     0.5 ( +0.0)  crest    11.3 ( +0.1) dB  bar swing     1.3 ( -0.0) dB  last-first    -0.6 ( +0.1) dB
+p_House_Chords               rms   -21.3 ( -1.2) dB  peak     1.2 ( -0.3)  crest    23.0 ( -0.5) dB  bar swing     0.8 ( -1.1) dB  last-first     0.8 ( -0.4) dB
+p_House_Lead                 rms   -22.7 ( -3.3) dB  peak     0.6 ( -0.4)  crest    18.6 ( -0.9) dB  bar swing     5.6 ( -0.1) dB  last-first    -2.3 ( +0.4) dB
+p_Jazz_Arp                   rms   -21.5 ( +0.1) dB  peak     0.4 ( -0.0)  crest    13.6 ( -0.3) dB  bar swing     3.7 ( +1.6) dB  last-first    -0.4 ( -0.6) dB
+p_Jazz_Bass                  rms   -18.6 ( +0.1) dB  peak     0.5 ( +0.0)  crest    13.3 ( +0.1) dB  bar swing     1.8 ( -0.0) dB  last-first    -1.8 ( +0.0) dB
+p_Jazz_Chords                rms   -19.3 ( -0.2) dB  peak     0.6 ( -0.2)  crest    15.5 ( -2.3) dB  bar swing     3.7 ( +2.3) dB  last-first    -3.7 ( -2.3) dB
+p_Jazz_Lead                  rms   -21.4 ( +0.1) dB  peak     0.6 ( -0.1)  crest    16.5 ( -1.6) dB  bar swing     7.0 ( -0.1) dB  last-first    -4.7 ( +0.0) dB
+p_Pop_Arp                    rms   -15.7 ( -1.2) dB  peak     0.8 ( -0.2)  crest    14.2 ( -0.4) dB  bar swing     4.4 ( -0.3) dB  last-first     3.8 ( +1.1) dB
+p_Pop_Bass                   rms   -18.3 ( +0.0) dB  peak     0.6 ( +0.0)  crest    14.1 ( +0.0) dB  bar swing     1.8 ( -0.0) dB  last-first    -1.2 ( +0.1) dB
+p_Pop_Chords                 rms   -11.5 ( +0.0) dB  peak     1.4 ( +0.0)  crest    14.4 ( +0.1) dB  bar swing     2.9 ( -2.0) dB  last-first     1.6 ( -1.5) dB
+p_Pop_Lead                   rms   -25.3 ( +1.9) dB  peak     0.3 ( +0.0)  crest    15.8 ( -1.3) dB  bar swing     6.4 ( +0.3) dB  last-first    -0.3 ( -0.3) dB
+p_Punk_Arp                   rms   -16.9 ( +2.8) dB  peak     1.0 ( +0.2)  crest    17.2 ( -1.0) dB  bar swing     2.6 ( -0.1) dB  last-first    -1.5 ( +0.2) dB
+p_Punk_Bass                  rms   -17.4 ( +0.3) dB  peak     0.9 ( -0.0)  crest    16.8 ( -0.4) dB  bar swing     1.6 ( -0.4) dB  last-first    -0.5 ( -0.1) dB
+p_Punk_Chords                rms   -18.3 ( +0.6) dB  peak     0.5 ( -0.1)  crest    12.0 ( -2.3) dB  bar swing     1.2 ( -0.8) dB  last-first    -1.0 ( +0.9) dB
+p_Punk_Lead                  rms   -16.8 ( +0.0) dB  peak     0.3 ( +0.0)  crest     7.6 ( +0.1) dB  bar swing     1.8 ( -0.2) dB  last-first    -0.2 ( -0.0) dB
+p_Soul_Arp                   rms   -20.9 ( -3.6) dB  peak     0.6 ( -0.4)  crest    17.2 ( -0.1) dB  bar swing     2.8 ( -0.4) dB  last-first    -2.0 ( +0.5) dB
+p_Soul_Bass                  rms   -16.7 ( +0.1) dB  peak     0.8 ( +0.0)  crest    14.9 ( +0.2) dB  bar swing     2.7 ( -0.0) dB  last-first    -0.2 ( -0.1) dB
+p_Soul_Chords                rms   -17.8 ( -0.5) dB  peak     0.6 ( -0.4)  crest    13.8 ( -3.7) dB  bar swing     3.1 ( -0.5) dB  last-first     0.8 ( -0.8) dB
+p_Soul_Lead                  rms   -24.5 ( +0.9) dB  peak     0.7 ( -0.0)  crest    20.9 ( -1.3) dB  bar swing     2.2 ( -0.1) dB  last-first     1.0 ( -0.1) dB
+```
+
+Checkpoint 9: `checkpoints/Checkpoint 9 (cycle 45) - soul pattern, crunch sustain, metal rhythm.mp3` (+ timings, 3:15; before = cycle 39, after = cycle 44), ledger copy `checkpoints/ledger-cycle44.md`.
+
+### Worst ten, rebuilt
+
+1. (A) Overdriven Single Coil's sustain centroid +2.8 st over the distortion recording (target 1.5): cycle 42 raised its drive for the sustain and made it brighter, from +2.0.
+2. (A) Compressed Country's sustain centroid +2.6 st over the clean recording.
+3. (A) The pick's attack in the model: Single Coil attack 9.6 and partials 9.7, steel presets 6 to 8 st dark at the attack. One try failed (cycle 37).
+4. (B) Country, Pop and Soul leads at -24 to -26 dB RMS on the probe, House's at -22.7, against chords at -11 to -18.
+5. (A) The jazz guitars' halo 10 dB under the recording at .15 to .8 s: scanned in cycle 44, no knob closes it.
+6. (B) Punk chords' velocity spread and Heavy metal's identical bars sit near the edge of their targets.
+7. (A) Twelve String's sustain centroid -2.7 st and even over odd +8.9 dB (against a six-string recording).
+8. (A) Banjo noise 9.8.
+9. (B) Country chords' identical bars, the highest of the strummed styles.
+10. (A) 10 of 210 presets at the ceiling at full velocity.
+
+Quiet reviews: none (the top three changed). CI: 879668c and 0bd6bb7 passed on Windows and Mac.
+
+Plan: 46 (A) Overdriven Single Coil and Compressed Country, 47 (B) the leads' levels, 48 (A) the single coil's attack, 49 (B) Country chords, 50 review 10.

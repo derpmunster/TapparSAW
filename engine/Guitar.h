@@ -39,7 +39,7 @@ struct Guitar : GuitarKind {
         x0 = std::pow(.1f + .9f * v, 1.25f) * (1 + .04f * v * stroke.bi()) * K.level; humanAmt = k[4];
         const float pick = k[0], position = K.electric ? .5f : k[1]; // Pick: a thumb, a finger, a nail, a pick; Position (acoustics): over the neck to the bridge
         GuitarPluck pl = GuitarPluck::of(K, pick, position, v, s, open, palm, stroke.bi());
-        float B = K.stiff[s] * std::exp2(fret / 6), tau1 = std::max(byKey(note, K.tau, K.per) * ring * (open ? 1.25f : 1.f), .05f), fd = K.fd * (open ? 1.2f : 1.f) * std::exp2(-1.5f * palm);
+        float B = K.stiff[s] * std::exp2(fret / 6), tau1 = std::max(byKey(note, K.tau, K.per) * ring * (open ? 1.25f : 1.f), .05f), fd = K.fd * (open ? 1.2f : 1.f) * std::exp2(-1.5f * palm) * (K.electric ? std::exp2(3 * (k[3] - kModels[m].def[3])) : 1.f); // 1.13: on an electric, Tone is the strings' age too: at the model's default Tone the strings as fitted, old strings (Tone down) lose their treble fast, new ones (Tone up) ring bright for longer
         { const float depth = stroke.bi(); x0 *= 1 + .06f * depth; pl.fc *= std::exp2(.2f * depth); tau1 *= 1 + .15f * stroke.bi(); // every note its own (1.12 round 3): a deeper pull is louder and fuller, a lighter one thinner, and no two fades are alike
           if (pick < .5f && in.string >= 0) { if (s <= 2) { pl.fc *= .9f; pl.soft += .06f; } else if (s == 5) { pl.fc *= .93f; x0 *= .95f; } else if (s == 4) pl.fc *= .96f; } // the thumb's flesh on the wound strings; the ring and the middle lighter and rounder than the index
           liftMul = 51 / (40 + 80 * (.5f + .5f * stroke.bi()) * (s <= 2 ? 1.2f : 1.f)); } // the fade once the finger lets go: 40 to 120 ms, the bass strings slower
@@ -52,8 +52,12 @@ struct Guitar : GuitarKind {
         // the hand: the string waits while the pick drags over it, then lets go
         const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, jump, recent, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f), in.sweep); // a string reached in a strum clicks lighter
         md.startLater(pre); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 1, 1, 1, in.harm ? 5 : GuitarString::kParts);
-        if (K.courses == 2 || (K.courses == 3 && s >= 4)) { md.startLater(pre + (int)(.0015f * in.sr)); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, std::exp2((K.courses == 2 ? 3 : 4) / 1200.f), K.courses == 2 ? 1.f : .8f, 1, 24); } // the pair, a hair apart, reached a moment later
-        else if (K.courses == 3) { md.startLater(pre + (int)(.002f * in.sr)); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 2 * std::exp2(5 / 1200.f), .55f, .4f, 20); } // the octave string: thinner, brighter
+        if (K.courses >= 2) { // 1.13: each pair is tuned its own way, as on a real twelve-string (3 to 8 cents, the octave strings a shade sharp), and the stroke reaches the second string of the pair 1 to 3 ms after the first: the thin octave string sits above and goes first on a down stroke, last on an up stroke
+            const uint32_t hs = (uint32_t)(s * 2654435761u + m * 40503u); const float cents = 3 + 5 * ((hs >> 8) % 1000) / 999.f, sign = K.courses == 3 && s < 4 ? 1.f : ((hs >> 20) & 1 ? 1.f : -1.f);
+            const float gap = (1 + 2 * std::fabs(stroke.bi())) * .001f * (float)in.sr; const bool pairFirst = in.sweep > 0; const int dPair = pairFirst ? 0 : (int)gap, dMain = pairFirst ? (int)gap : 0;
+            if (dMain > 0) md.shiftStart(dMain); // the main string was added above: it waits when the pair's string goes first
+            if (K.courses == 2 || s >= 4) { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, std::exp2(sign * cents / 1200.f), K.courses == 2 ? 1.f : .8f, 1, 24); } // the unison pair
+            else { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 2 * std::exp2(cents / 1200.f), .55f, .4f, 20); } } // the octave string: thinner, brighter
         // the pick meets the string, the body or the pickup takes the blow: louder muted and dead, where the strings give little, and on a very hard hit
         const float thump = x0 * (.35f + .45f * v) * std::exp2(.3f * v * stroke.bi()) * (1 + 1.5f * palm + 2.5f * dead) * (K.electric ? .5f : bodyAmt) * .05f * Humanizer::thump(v, humanAmt);
         knock.startLater(pre);

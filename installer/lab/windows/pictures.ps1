@@ -69,7 +69,7 @@ for ($i = 0; $i -lt 240 -and !([Win]::Words($w) -match 'Finish'); $i++) { Start-
 Press $w 'Finish'; $p.WaitForExit(); "exit code $($p.ExitCode), $($script:clicks) clicks from the first page to the end"; if ($p.ExitCode -ne 0 -or $script:clicks -gt 5) { exit 1 }
 
 $dll = (Get-ChildItem "$env:ProgramFiles\Image-Line\FL Studio 2026\Plugins\Fruity\Generators\$Name" -Filter *.dll)[0].FullName; $held = [IO.File]::Open($dll, 'Open', 'Read', 'Read')
-$p = Start-Process $Setup -PassThru; $w = Wait-Window "$Name" 'TWizardForm'; Start-Sleep 1; $null = [Win]::Press($w, 'Install'); Start-Sleep 2; $m = Wait-Window "$Name" '#32770'; Picture $m 'in-use'; $held.Dispose(); $null = [Win]::Press($m, 'Cancel'); Start-Sleep 1; $null = [Win]::Press($w, 'Cancel'); $null = $p.WaitForExit(20000)
+$p = Start-Process $Setup -PassThru; $w = Wait-Window "$Name" 'TWizardForm'; Start-Sleep 1; $null = [Win]::Press($w, 'Install'); Start-Sleep 2; $m = Wait-Window "$Name" 'TTaskDialogForm'; Picture $m 'in-use'; $held.Dispose(); $null = [Win]::Press($m, 'Cancel'); Start-Sleep 1; $null = [Win]::Press($w, 'Cancel'); $null = $p.WaitForExit(20000)
 
 $p = Start-Process "$env:ProgramFiles\$Name\unins000.exe" -PassThru; $w = Wait-Window "$Name"; Start-Sleep 1; Picture $w 'remove'; $null = [Win]::Press($w, 'Yes'); Start-Sleep 4; $w = Wait-Window "$Name"; Picture $w 'removed'; $null = [Win]::Press($w, 'OK'); Start-Sleep 1
 exit 0

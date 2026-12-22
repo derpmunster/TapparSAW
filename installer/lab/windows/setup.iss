@@ -69,6 +69,11 @@ WizardSmallImageBackColor=none
 
 [Messages]
 SetupWindowTitle=%1 installer
+SetupAppTitle={#Name} {#Version} installer
+UninstallAppTitle=Remove {#Name}
+UninstallAppFullTitle=Remove %1
+InstallingLabel=This takes a few seconds.
+SetupAppRunningError=%1 is already open. Close it, then press OK.
 FinishedHeadingLabel={#Name} is installed
 ClickFinish=
 ConfirmUninstall=Remove %1 from this computer?%n%nYour own presets, sounds and settings stay where they are.
@@ -250,9 +255,9 @@ begin
       for N := 0 to Found.Count - 1 do Log('In use: ' + Found[N]);
       S := Users(Found);
       if S <> '' then
-        Result := S + ' is using {#Name}. Save your work there and close it, then press Retry.'
+        Result := S + ' is using {#Name}. Save your work there and close it, then try again.'
       else
-        Result := 'Another program is using this file:' #13#10 + Found[0] + #13#10 #13#10 'Close that program, then press Retry.';
+        Result := 'Another program is using this file:' #13#10 + Found[0] + #13#10 #13#10 'Close that program, then try again.';
       Log(Result);
     end;
   finally
@@ -347,6 +352,9 @@ begin
     end else if Pos('|' + Lowercase(FLs[N]) + '|', Lowercase(Left)) = 0 then Chosen.Add(FLs[N]);
 
   WizardForm.PageNameLabel.Left := WizardForm.PageDescriptionLabel.Left;
+  WizardForm.FilenameLabel.Visible := False;  // 1,800 small files flicker past
+  WizardForm.RunList.Offset := ScaleX(6);
+  WizardForm.RunList.Left := WizardForm.RunList.Left - WizardForm.RunList.Offset;
   Page := CreateCustomPage(wpWelcome, '{#Name} {#Version}', 'Choose what to install, then press Install.');
   B := TNewButton.Create(Page);
   B.Parent := Page.Surface;
@@ -357,7 +365,8 @@ begin
   B.OnClick := @Browse;
   Choices := TNewCheckListBox.Create(Page);
   Choices.Parent := Page.Surface;
-  Choices.SetBounds(0, 0, Page.SurfaceWidth, B.Top - ScaleY(12));
+  Choices.Offset := ScaleX(6);
+  Choices.SetBounds(-Choices.Offset, 0, Page.SurfaceWidth + Choices.Offset, B.Top - ScaleY(12));
   Choices.BorderStyle := bsNone;
   Choices.ParentColor := True;
   Choices.ShowLines := False;

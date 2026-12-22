@@ -118,7 +118,7 @@ Clear-All; StandIn $b; $null = Install; $dll = (Get-ChildItem (Plugin $b))[0].Fu
 $state = { (InPlace $b | ForEach-Object { "$_ $((Get-Item -LiteralPath $_).LastWriteTimeUtc.Ticks) $(Hash $_)" }) -join "`n" }; $before = & $state
 $user = Start-Process powershell "-NoProfile -Command `"Add-Type -Name N -Namespace N -MemberDefinition '[DllImport(\`"kernel32\`", CharSet = CharSet.Unicode)] public static extern IntPtr LoadLibrary(string f);'; if ([N.N]::LoadLibrary('$dll') -ne 0) { Set-Content '$Work\loaded' yes }; Start-Sleep 90`"" -PassThru -WindowStyle Hidden; for ($i = 0; $i -lt 100 -and !(Test-Path "$Work\loaded"); $i++) { Start-Sleep -Milliseconds 200 }
 Check (Test-Path "$Work\loaded") 'another program has loaded it'
-Check ((Install) -eq 7) 'the installer stops with its own exit code'; $said = [regex]::Match((Get-Content $Log -Raw), '\S+ \S+ +(.* is using .*)').Groups[1].Value; Check ($said -match 'PowerShell is using') "and says who: $said"
+Check ((Install) -eq 7) 'the installer stops with its own exit code'; $said = [regex]::Match((Get-Content $Log -Raw), '\S+ \S+ +(.* is using .*)').Groups[1].Value; Check ($said -match 'PowerShell.* is using') "and says who: $said"
 Check ((& $state) -eq $before) 'nothing was changed'
 Check ((Remove) -ne 0) 'the uninstaller stops too'; Check ((& $state) -eq $before -and (Test-Path $Entry)) 'nothing was removed'
 Check (!$user.HasExited) 'and the program still runs'; $user.Kill(); $user.WaitForExit(); Remove-Item "$Work\loaded"

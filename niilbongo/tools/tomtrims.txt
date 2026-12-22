@@ -26,33 +26,33 @@ Electro|Low Tom 4|-2.7
 Electro|Low Tom 5|-0.7
 Electro|Mid Tom|-11.2
 Electro|Mid Tom 2|-10.6
-GM Acoustic|Hi Tom|-2
-GM Acoustic|Hi Tom 2|-1.7
-GM Acoustic|Low Tom|0.1
-GM Acoustic|Low Tom 2|-0.1
-GM Acoustic|Low Tom 3|-0.2
-GM Acoustic|Low Tom 4|-2.2
-GM Acoustic|Low Tom 5|-2
+GM Acoustic|Hi Tom|-1.7
+GM Acoustic|Hi Tom 2|-1.3
+GM Acoustic|Low Tom|-0.8
+GM Acoustic|Low Tom 2|-1.1
+GM Acoustic|Low Tom 3|-1.1
+GM Acoustic|Low Tom 4|-1
+GM Acoustic|Low Tom 5|-1.7
 GM Acoustic|Mid Tom|-1
-GM Acoustic|Mid Tom 2|-0.2
-Hip-Hop|Hi Tom|-1
-Hip-Hop|Hi Tom 2|-1.1
-Hip-Hop|Low Tom|1
-Hip-Hop|Low Tom 2|0.7
+GM Acoustic|Mid Tom 2|-1.4
+Hip-Hop|Hi Tom|0.7
+Hip-Hop|Hi Tom 2|0.3
+Hip-Hop|Low Tom|0.2
+Hip-Hop|Low Tom 2|0.3
 Hip-Hop|Low Tom 3|1.3
-Hip-Hop|Low Tom 4|1.2
-Hip-Hop|Low Tom 5|1
-Hip-Hop|Mid Tom|-0.7
-Hip-Hop|Mid Tom 2|0
+Hip-Hop|Low Tom 4|1.6
+Hip-Hop|Low Tom 5|1.2
+Hip-Hop|Mid Tom|0.6
+Hip-Hop|Mid Tom 2|0.4
 House|Hi Tom|-6.5
 House|Hi Tom 2|-6.9
-House|Low Tom|-4
-House|Low Tom 2|-3.5
-House|Low Tom 3|-1.8
-House|Low Tom 4|-0.1
-House|Low Tom 5|0.1
-House|Mid Tom|-6.4
-House|Mid Tom 2|-5
+House|Low Tom|-3.8
+House|Low Tom 2|-3.3
+House|Low Tom 3|-1.6
+House|Low Tom 4|0
+House|Low Tom 5|0.2
+House|Mid Tom|-6.3
+House|Mid Tom 2|-4.9
 Jazz|Hi Tom|-2.4
 Jazz|Hi Tom 2|-3
 Jazz|Low Tom|-2.4
@@ -80,15 +80,15 @@ Lo-fi Chill|Low Tom 4|-0.3
 Lo-fi Chill|Low Tom 5|-0.3
 Lo-fi Chill|Mid Tom|-1.4
 Lo-fi Chill|Mid Tom 2|-0.3
-Metal|Hi Tom|2
-Metal|Hi Tom 2|2.3
-Metal|Low Tom|-0.1
-Metal|Low Tom 2|-3.4
-Metal|Low Tom 3|-4.2
-Metal|Low Tom 4|-4.1
-Metal|Low Tom 5|-4.1
-Metal|Mid Tom|2.2
-Metal|Mid Tom 2|2.3
+Metal|Hi Tom|2.8
+Metal|Hi Tom 2|1.8
+Metal|Low Tom|-1.5
+Metal|Low Tom 2|-5.1
+Metal|Low Tom 3|-6.2
+Metal|Low Tom 4|-6.1
+Metal|Low Tom 5|-6.2
+Metal|Mid Tom|1
+Metal|Mid Tom 2|1.2
 Pop Rock|Hi Tom|-5.9
 Pop Rock|Hi Tom 2|-6.4
 Pop Rock|Low Tom|-4.3

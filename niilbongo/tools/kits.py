@@ -246,7 +246,11 @@ def triggerClick(level=.32): # a metal drummer's triggered tom: a hard, short cl
 def nine(kit):
     """Each kit's nine toms, deepest first: a list of (layers, pad effects)."""
     if kit == "House": # punchy drum-machine toms: a short sine that dives fast, a bright tick, tight tails; a minor seventh for tom percussion lines
-        return withFx(analogToms(65.41, "m7", decay=(.36, .15), pitch=12, pitchTime=.022, chr=.08, snap=.6, tone=.8, noise=.42, noiseMode=HIGH, noiseDecay=.007, drive=.1))
+        # 1.0.13 (long run, Stage 2; Eetu after House: "keep working on the tom sounds"): measured, they were a sine and a 7 ms tick, -43 to -63 dB
+        # at 0.7-2 kHz. A drum machine's tom has a burst of filtered noise that dies with the note: a band near 1.3 kHz, longer on the big toms,
+        # and some triangle in the sine. Still a machine's tom, darker than the live kits'. Cm7 sits with the kick (Ab) and the snare (G).
+        return withFx(analogToms(65.41, "m7", decay=(.36, .15), pitch=12, pitchTime=.022, chr=.3, snap=.5, tone=.42, noise=.5, noiseMode=BAND, noiseRes=.3,
+                                 noiseDecay=lambda s: round(.1 - .055 * s, 3), drive=.12))
     if kit == "Techno": # dark and hypnotic: an FM edge at an uneven ratio, a long dive, dry and driven
         return withFx([[S("fm", tune=round(f, 2), decay=round(.5 - .25 * size(i), 3), pitch=18, pitchTime=.06, chr=.24, spread=.62, snap=.3, tone=.4, drive=.35, velTone=.6)] for i, f in enumerate(nineHz(49, "dark"))])
     if kit == "Trance": # clean, tight and bright: some triangle in the sine, a crisp click, a short dive, suspended tuning
@@ -256,7 +260,10 @@ def nine(kit):
     if kit == "Jungle": # 1.0.12 second pass: chopped 70s break toms as a 12-bit sampler gives them back: a crisp stick, a short dead ring, the crunch, the top rolled off, tuned to a minor
         return withFx(addLayer(acousticToms(61.74, "minor", ring=.45, bendLo=8, bendHi=5.5, pitchTime=(.05, .035), chr=.7, spread=.55, snap=.85, tone=.8, noise=0, drive=.2, level=.91), headLayer(upper=.82, slap=.64, slapTone=.52)), grit=1, gritAmt=.25, filter=1, cutoff=4500, reso=.15)
     if kit == "Hip-Hop": # dusty, warm funk toms: a round stick, tape-like saturation, the top rolled off
-        return withFx(acousticToms(61.74, "m7", ring=.6, bendLo=8, bendHi=6, pitchTime=(.07, .05), chr=.45, spread=.3, snap=.2, tone=.3, drive=.35), filter=1, cutoff=1400, reso=.15)
+        # 1.0.13 (long run, Stage 2): a funk record's toms have a head and a stick, not one tone: the head's other modes and the stick's slap
+        # (headLayer), the top rolled off at 3.2 kHz (was 1.4, which left a thud); tuned to A minor seventh with the kick (A) and the snare (G)
+        return withFx(addLayer(acousticToms(55, "m7", ring=.6, bendLo=8, bendHi=6, pitchTime=(.07, .05), chr=.5, spread=.35, snap=.3, tone=.35, drive=.35, level=.91, velLevel=.55),
+                               headLayer(ring=.7, chr=.75, upper=.85, slap=.6, slapDecay=.045, slapTone=.5, velLevel=.55)), filter=1, cutoff=3200, reso=.12)
     if kit == "Trap": # long sub toms with a deep glide, an octave down over some 300 ms, for triplet tom rolls
         return withFx(analogToms(41.2, "minor", decay=(1.5, .7), pitch=12, pitchTime=.11, chr=0, snap=.08, tone=.5, noise=0, drive=.12))
     if kit == "Synthwave": # early-80s pad toms: a sine with noise, a big sweep, the noise blooming behind it like a gated room
@@ -276,7 +283,11 @@ def nine(kit):
         # in fills: median velocity .94 of the snare's)
         return withFx(addLayer(acousticToms(55, "rock", ring=1.35, bendLo=6.4, bendHi=4, pitchTime=(.1, .06), chr=.55, spread=.62, snap=.7, tone=.35, level=.91, velLevel=.45), headLayer(ring=1.5, chr=.7, upper=.75, slap=.45, slapTone=.55, velLevel=.45)))
     if kit == "GM Acoustic": # the neutral studio reference: the 1.0.11 Tom, extended down
-        return withFx(acousticToms(58.27, "maj6"))
+        # 1.0.13 (long run, Stage 2): they were a sine and a click (-60 to -70 dB at 0.7-2 kHz against a recorded tom's -15). A studio tom:
+        # the head's modes and the stick (headLayer), a medium ring, a natural bend, stepping with velocity as the kit's snare does;
+        # G major sixth, with the kick's tail (G) and the snare (G)
+        return withFx(addLayer(acousticToms(49, "maj6", ring=.9, bendLo=5, bendHi=3, pitchTime=(.08, .05), chr=.55, spread=.55, snap=.6, tone=.5, level=.91, velLevel=.6),
+                               headLayer(ring=1.05, chr=.85, upper=1.05, slap=.75, slapDecay=.06, slapTone=.6, velLevel=.6)))
     if kit == "Jazz": # a small bop kit: high, open, singing single tones with little bend, the rim on the hardest hits
         # 1.0.13 (Eetu on the Stage 1 live-kit demo, Jazz Blues Shuffle's fill at 2:30: "the percussion is off"): measured, they were a sine
         # (all their energy in one peak, -51 to -56 dB at 0.7-2 kHz against Pop Rock's -18 and a recorded tom's -20) and louder than the
@@ -285,7 +296,10 @@ def nine(kit):
         return withFx(addLayer(acousticToms(87.31, "maj6", ring=1.2, bendLo=2.5, bendHi=1.5, pitchTime=(.06, .04), chr=.6, spread=.4, snap=.4, tone=.5, level=.91, velLevel=.45),
                                headLayer(ring=1.3, chr=.75, upper=.9, slap=.55, slapDecay=.05, slapTone=.62, velLevel=.45)))
     if kit == "Metal": # huge low toms: a triggered click on top, a tight gated tail, massive floors
-        return withFx(addLayer(acousticToms(46.25, "power", ring=.6, bendLo=6, bendHi=4, chr=.6, spread=.6, snap=1, tone=.85), triggerClick(.6)), sustain=-.5)
+        # 1.0.13 (long run, Stage 2): they were a sine with a click on top. Now the head's modes and a hard, bright stick that cuts like a
+        # trigger (headLayer; the click layer goes, four layers at most), velocity as gentle as the snare's; B major notes with the kick (B)
+        return withFx(addLayer(acousticToms(46.25, "power", ring=.6, bendLo=6, bendHi=4, chr=.6, spread=.6, snap=1, tone=.85, level=.91, velLevel=.45),
+                               headLayer(ring=.7, chr=.8, upper=1.3, slap=1.6, slapDecay=.045, slapTone=.64, velLevel=.45)), sustain=-.5)
     raise KeyError(kit)
 LOW3 = {} # each kit's three new toms, put on bank C (Jazz: D) once every kit is made
 # Orchestral: single-headed concert toms, a focused pitch, bright, little bend (D2 F#2 A2 under the Concert Tom's D3)
@@ -356,8 +370,10 @@ drumKit("Jungle", dict(comp=.5, compPunch=.55, glue=.4, tape=.45, revSize=.4, re
 
 # 6 Hip-Hop: boom bap with knock and dusty character
 # 1.0.7 (Eetu): Kick Knock punchier; the cowbell varies more from hit to hit, with air and a longer ring
+# 1.0.13 (long run, Stage 2, every kit its own): the snare was GM Acoustic's studio snare (same pitch, ring and brightness, measured);
+# now a deeper, fatter, darker boom-bap snare on E3, the fifth of the kit's A (kick A, snare E, toms A minor seventh)
 drumKit("Hip-Hop", dict(comp=.4, compPunch=.4, glue=.4, tape=.45, revSize=.3, revDecay=.9, revTone=.35),
-        kickLofi(55, .36, drive=.35), snareAcoustic(195, .2, .26, tone=.55, drive=.25), clap(.5, .3), snare909(185, tone=.55, drive=.3),
+        kickLofi(55, .36, drive=.35), snareAcoustic(165, .2, .26, tone=.5, drive=.3), clap(.5, .3), snare909(185, tone=.55, drive=.3),
         nine("Hip-Hop"), hatAcoustic(.05, tone=.7), hatAcoustic(.03, tone=.7), hatAcoustic(.35, tone=.7), cymbal(1.5, 320, tone=.65), ride(1.5, tone=.7), stick(),
         [P("Kick Boom", "kick", kick808(46, 1.2, drive=.25)), P("Kick Knock", "kick", kickAcoustic(64, .22, drive=.45, snap=.95, pitch=12, pitchTime=.018) + kickPunch(66, .1, level=.55)), P("Snare Rim", "snare", snareAcoustic(215, .14, .16, snap=.8)),
          P("Snap", "clap", snap()), P("Shaker", "hat", shakerAir(.06, tone=.87), eqMid=-4, eqMidHz=3500), P("Tambourine", "hat", tamb(.2, tone=.75)), P("Conga", "perc", conga(250)), P("Bongo", "perc", bongo(430)),
@@ -637,15 +653,17 @@ kit("Jazz", 0, dict(comp=.1, compPunch=.4, glue=.2, tape=.15, revSize=.5, revDec
 
 # 1.0.7 (Eetu): Crash 2 and China higher with more air; Jazz cross stick atonal and snare-like
 # 23 Metal: a tight clicky kick for double bass, a cracking snare, big toms, chinas and stacks
+# 1.0.13 (long run, Stage 2, every kit its own): the kick and the hats measured as GM Acoustic's. A tighter kick (decay .2, was .24)
+# for fast double bass; heavy hats, brighter and higher with more chick from the stick, shorter, played hard
 drumKit("Metal", dict(comp=.45, compPunch=.7, glue=.35, tape=.2, revSize=.45, revDecay=1.2, revTone=.5),
-        kickAcoustic(62, .24, snap=.95, tone=.7) + [S("bar", tune=3000, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.35, pitch=0)],
+        kickAcoustic(62, .2, snap=.95, tone=.7) + [S("bar", tune=3000, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.35, pitch=0)],
         snareAcoustic(205, .24, .22, snap=.9, drive=.25), clap(.55, .3), snareAcoustic(228, .2, .2, snap=.95, chr=.6),
-        nine("Metal"), hatAcoustic(.06, tone=.8), hatAcoustic(.03), hatAcoustic(.4, tone=.8), cymbal(2, 330), ride(2), stick(),
-        [P("Kick 2", "kick", kickAcoustic(61, .24, snap=.92, tone=.68, vary=.3) + [S("bar", tune=2900, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.33, pitch=0)]),
+        nine("Metal"), hatAcoustic(.04, tone=.95, tune=4100, snap=.45), hatAcoustic(.025, tone=.95, tune=4100, snap=.4), hatAcoustic(.34, tone=.9, tune=4100), cymbal(2, 330), ride(2), stick(),
+        [P("Kick 2", "kick", kickAcoustic(61, .2, snap=.92, tone=.68, vary=.3) + [S("bar", tune=2900, decay=.015, chr=.2, spread=.3, snap=1, tone=.9, level=.33, pitch=0)]),
          P("Kick Tight", "kick", kickPunch(60, .18, snap=.9)), P("China", "cym", cymbal(1.5, 345, chr=.9, tone=.82) + air(.45, .4)), P("Crash 2", "cym", cymbal(2.4, 385) + air(.6, .4)), P("Splash", "cym", cymbal(.7, 500)),
          P("Stack", "cym", cymbal(.35, 300, chr=.9, tone=.7)), P("Crash Choked", "cym", cymbal(.25, 330)), P("Ride Bell", "cym", rideBell()), P("Snare Ghost", "snare", snareAcoustic(205, .15, .15, snap=.2), level=-10),
          P("Snare Crack", "snare", snareAcoustic(215, .22, .2, snap=1, drive=.45)), P("Floor Tom", "tom", tom(61.7, .95, snap=.75, tone=.6)), P("Floor Tom Lo", "tom", tom(55, 1, snap=.75, tone=.6)),
-         P("Hat Half Open", "ohat", hatAcoustic(.16, tone=.8), choke=HATS), P("Cowbell", "perc", cowbellReal(760)), P("Tambourine", "hat", tamb(.2))])
+         P("Hat Half Open", "ohat", hatAcoustic(.14, tone=.9, tune=4100), choke=HATS), P("Cowbell", "perc", cowbellReal(760)), P("Tambourine", "hat", tamb(.2))])
 
 # ---------------------------------------------------------------- writing
 ROLE_TARGET = {"riser": -24, "ride": -24, "kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -18.5, "ohat": -18, "cym": -19, "perc": -12, "fx": -13}
@@ -668,8 +686,18 @@ TRIM = {("Techno", "Metal Hit"): -3, ("Jazz", "Cowbell"): -3, ("Synthwave", "Rid
 # 1.0.13 (long run; Eetu: the drummer's view, hi-hat left; on the House grooves: the percussion "need better mixing, maybe some
 # panning" and less prevalence): the hats a little left, the percussion around the kit, the shaker and the hand drums right, the
 # bells and clave left, so nothing stacks on the hats or the snare in the middle.
+# Stage 2 (batch 1): Hip-Hop a little narrower than the live kits (a record's mix), GM Acoustic and Metal as a drummer's kit
+# heard from the seat: hats and the first crash left, the ride, the second crash and the china right, the toms already spread
+# (tomPan), the percussion further out than the kit.
 PAN = {"House": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Open Hat 2": -.25, "Shaker": .35, "Tambourine": .3, "Conga Hi": .3, "Conga Lo": .15,
-                 "Conga Slap": .3, "Bongo": .45, "Cowbell": -.35, "Clave": -.4, "Ride": .25, "Ride Bell": .25}}
+                 "Conga Slap": .3, "Bongo": .45, "Cowbell": -.35, "Clave": -.4, "Ride": .25, "Ride Bell": .25},
+       "Hip-Hop": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Hat Open 2": -.2, "Ride": .25, "Crash": -.15, "Crash Dusty": .2, "Shaker": .35,
+                   "Tambourine": .3, "Conga": .3, "Bongo": .4, "Cowbell": -.35, "Woodblock": -.4, "Rim": -.15},
+       "GM Acoustic": {"Closed Hat": -.25, "Pedal Hat": -.25, "Open Hat": -.25, "Crash": -.3, "Ride": .3, "Ride 2": .35, "Ride Bell": .3, "Crash 2": .35,
+                       "Splash": -.4, "Chinese Cymbal": .45, "Tambourine": .4, "Cowbell": -.35, "Vibraslap": .4, "Hi Bongo": -.45, "Low Bongo": -.35,
+                       "Mute Hi Conga": .35, "Open Hi Conga": .35, "Low Conga": .45, "Hi Timbale": .55, "Low Timbale": .5, "High Agogo": -.5},
+       "Metal": {"Closed Hat": -.25, "Pedal Hat": -.25, "Open Hat": -.25, "Hat Half Open": -.25, "Crash": -.35, "Crash Choked": -.35, "Splash": -.45,
+                 "Ride": .3, "Ride Bell": .3, "Crash 2": .4, "China": .5, "Stack": .2, "Floor Tom": .4, "Floor Tom Lo": .45, "Cowbell": -.3, "Tambourine": .35}}
 # 1.0.10 (Eetu: the brushes way too loud): brushes are played far softer than sticks. A tap sits some 9 dB under the kit's
 # stick snare, a slap 4 dB (loudest 10 ms). A sweep lasts, so an ear hears it far louder than its loudest moment says: the sweeps, stirs
 # and the roll are set by the sound check's ear-weighted 200 ms instead, level with the taps (13-16 dB under the snare), so the hands'

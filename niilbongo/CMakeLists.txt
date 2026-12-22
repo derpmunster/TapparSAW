@@ -91,4 +91,16 @@ else()
   target_include_directories(NBFakeHost PRIVATE ${R}/third_party/flsdk ${R})
   target_link_libraries(NBFakeHost PRIVATE gdi32 user32 ole32 shell32 advapi32)
   add_test(NAME niilbongo_fl_plugin COMMAND NBFakeHost $<TARGET_FILE:nb_fl>)
+  if(WIN32) # 1.0.14: the VST3 in a stand-in host, here and in the installer's tests
+    add_executable(NBVst3Host tests/Vst3Host.cpp ${S}/pluginterfaces/base/coreiids.cpp ${S}/pluginterfaces/base/funknown.cpp
+      ${S}/public.sdk/source/common/commonstringconvert.cpp ${S}/public.sdk/source/common/memorystream.cpp ${S}/public.sdk/source/common/threadchecker_win32.cpp
+      ${S}/public.sdk/source/vst/hosting/connectionproxy.cpp ${S}/public.sdk/source/vst/hosting/eventlist.cpp ${S}/public.sdk/source/vst/hosting/hostclasses.cpp
+      ${S}/public.sdk/source/vst/hosting/module.cpp ${S}/public.sdk/source/vst/hosting/module_win32.cpp ${S}/public.sdk/source/vst/hosting/parameterchanges.cpp
+      ${S}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp ${S}/public.sdk/source/vst/hosting/plugprovider.cpp
+      ${S}/public.sdk/source/vst/utility/stringconvert.cpp ${S}/public.sdk/source/vst/vstinitiids.cpp)
+    target_include_directories(NBVst3Host PRIVATE ${S} ${R})
+    target_compile_definitions(NBVst3Host PRIVATE $<IF:$<CONFIG:Debug>,DEVELOPMENT=1,RELEASE=1>)
+    target_link_libraries(NBVst3Host PRIVATE gdi32 user32 ole32 shell32 advapi32)
+    add_test(NAME niilbongo_vst3 COMMAND NBVst3Host ${NOUT}/VST3/NiilBongo.vst3)
+  endif()
 endif()

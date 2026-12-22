@@ -217,6 +217,7 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                 if b + bl == st + ln and bl >= 24 and rb.random() < .4 and i + 1 < len(segs):  # the next chord pushed on the and of the last beat
                     nv, _ = shape(nxt, prev, 'shell'); P.ev = [e for e in P.ev if e[0] < st + ln - 6]; P.strum(st + ln - 6, 6, P.vo(nv), played(nv), dv(rnd, .66, .76), push=-6)
             elif sub == 'Soul' or sub == 'Pop':
+                emR = random.Random(seed + 11 + nbar)  # 1.13 cycle 41: the decoration has its own dice, so the ghosts repeat every two bars
                 emb = -1  # 1.13: a soul player decorates the chord he just hit: one string hammered up a whole step and pulled back
                 for t16 in range(0, bl // 3):
                     t = t16 * 3; r = rb.random()
@@ -224,8 +225,8 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                     if t16 <= emb: continue  # the embellishment has those slots
                     if t16 % 8 == 0:
                         P.strum(b + t, 12, c, ps, dv(rnd, .72, .86))  # the full chord on 1 and 3, ringing through the ghosts
-                        if sub == 'Soul' and embLeft is None: embLeft = (1 if rb.random() < .19 * bars else 0) + (1 if bars >= 8 and rb.random() < .5 else 0)
-                        if sub == 'Soul' and embLeft > 0 and rb.random() < .3 and len(top) >= 2:
+                        if sub == 'Soul' and embLeft is None: embLeft = (1 if emR.random() < .19 * bars else 0) + (1 if bars >= 8 and emR.random() < .5 else 0)
+                        if sub == 'Soul' and embLeft > 0 and emR.random() < .3 and len(top) >= 2:
                             es = top[len(top) // 2]; f = v[es]
                             if 0 <= f <= 12: P.note(b + t + 3, 3, es, f + 2, uv(rnd, .56, .66), kind=HAMMER); P.note(b + t + 6, 5, es, f, uv(rnd, .5, .6), kind=HAMMER); emb = t16 + 2; embLeft -= 1
                     elif t16 % 4 == 0: P.strum(b + t, 6, c, top, dv(rnd, .64, .76))

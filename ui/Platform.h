@@ -42,6 +42,7 @@ struct PanelWindow {
     virtual void cursor(Cursor) = 0;
     virtual void resize(int w, int h) = 0;
     virtual int popup(const std::vector<MenuItem>&, int x, int y) = 0; // the chosen id, or 0
+    virtual void fieldColours(uint32_t words, uint32_t ground) { (void)words; (void)ground; } // 0xRRGGBB, for the two boxes below: set before they open; the panel then draws their frame itself (1.13)
     virtual void typeStart(const std::wstring& text, int x, int y, int w, int h) = 0;
     virtual std::wstring typeEnd() = 0;                                // closes the box
     // A search box that stays while the window is used around it. Its text is read whenever wanted; the keys for moving go to onSearchKey.

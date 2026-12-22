@@ -2,6 +2,9 @@
 // Only for Objective-C++. Memory is managed by hand: this also builds without ARC.
 #pragma once
 #import <AppKit/AppKit.h>
+#ifndef GNUSTEP
+#import <CoreText/CoreText.h>
+#endif
 #ifndef GNUSTEP // the names Apple uses today; GNUstep still has the older ones this code is written with
 #define NSShiftKeyMask NSEventModifierFlagShift
 #define NSControlKeyMask NSEventModifierFlagControl
@@ -85,13 +88,25 @@ inline NSString* nsText(const wchar_t* s) { std::string u; for (; *s; ++s) { con
 
 class FontFamily {
 public:
-    explicit FontFamily(const wchar_t* n) : name([nsText(n) retain]) {} ~FontFamily() { [name release]; }
-    FontFamily(const FontFamily& o) : name([o.name retain]) {} FontFamily& operator=(const FontFamily&) = delete;
+    explicit FontFamily(const wchar_t* n) : name([nsText(n) retain]) {} ~FontFamily() { [name release]; [face release]; }
+    FontFamily(const FontFamily& o) : name([o.name retain]), face([o.face retain]), own(o.own) {} FontFamily& operator=(const FontFamily&) = delete;
+    FontFamily(const wchar_t* n, const void* data, size_t size) : name([nsText(n) retain]), own(true) { // a font file inside the plugin (1.13)
+#ifndef GNUSTEP
+        NSData* d = [NSData dataWithBytesNoCopy:(void*)data length:size freeWhenDone:NO]; face = (id)CTFontManagerCreateFontDescriptorFromData((CFDataRef)d);
+#else
+        (void)data; (void)size; // GNUstep has no such call: the test machine installs the file and it is found by its name
+#endif
+    }
     bool IsAvailable() const { return make(12, false) != nil; } bool IsStyleAvailable(int) const { return true; }
     static FontFamily* GenericSansSerif() { static FontFamily f(L"Helvetica"); return &f; } FontFamily* Clone() const { return new FontFamily(*this); }
-    NSFont* make(float size, bool bold) const { return [[NSFontManager sharedFontManager] fontWithFamily:name traits:bold ? NSBoldFontMask : 0 weight:bold ? 9 : 6 size:size]; }
+    NSFont* make(float size, bool bold) const {
+#ifndef GNUSTEP
+        if (face) return [(NSFont*)CTFontCreateWithFontDescriptor((CTFontDescriptorRef)face, size, nullptr) autorelease];
+#endif
+        if (own) return [NSFont fontWithName:name size:size];
+        return [[NSFontManager sharedFontManager] fontWithFamily:name traits:bold ? NSBoldFontMask : 0 weight:bold ? 9 : 6 size:size]; }
 private:
-    NSString* name;
+    NSString* name; id face = nil; bool own = false;
 };
 struct Font { NSFont* f; Font(const FontFamily* family, float size, int style, int) { f = family->make(size, style & FontStyleBold); if (!f) f = style & FontStyleBold ? [NSFont boldSystemFontOfSize:size] : [NSFont systemFontOfSize:size]; } };
 struct StringFormat { StringAlignment h = StringAlignmentNear, v = StringAlignmentNear; StringFormat() = default; static const StringFormat* GenericTypographic() { static StringFormat f; return &f; } explicit StringFormat(const StringFormat*) {} void SetAlignment(StringAlignment a) { h = a; } void SetLineAlignment(StringAlignment a) { v = a; } void SetFormatFlags(int) {} };

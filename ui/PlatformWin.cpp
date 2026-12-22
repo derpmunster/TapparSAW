@@ -16,6 +16,7 @@
 namespace Gdiplus { using std::max; using std::min; }
 #include <gdiplus.h>
 #include "Platform.h"
+#include "Fonts.h"
 
 static HINSTANCE gInst;
 #ifndef PRODUCT_NAME // NiilBongo builds this file under its own name, so the two keep their settings and window classes apart
@@ -33,6 +34,7 @@ static void startGdiplus() {
     static const bool once = [] {
         ULONG_PTR token; Gdiplus::GdiplusStartupInput in; Gdiplus::GdiplusStartup(&token, &in, nullptr);
         HMODULE keep; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"gdiplus.dll", &keep); // its thread must outlive us
+        DWORD n = 0; AddFontMemResourceEx((void*)kFontMedium, (DWORD)kFontMediumSize, nullptr, &n); // the typing boxes are the system's own and draw with GDI, which finds the font by its name
         return true;
     }();
     (void)once;
@@ -45,7 +47,7 @@ public:
         hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, kClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, w, h, parent, nullptr, gInst, this);
         SetTimer(hwnd, 1, 33, nullptr);
     }
-    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); if (searchFont) DeleteObject(searchFont); dropCanvas(); }
+    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); if (searchFont) DeleteObject(searchFont); if (fieldBrush) DeleteObject(fieldBrush); dropCanvas(); }
     void* native() const override { return hwnd; }
     void redraw() override { InvalidateRect(hwnd, nullptr, FALSE); }
     void redrawArea(const Area& a) override { RECT r{a.x, a.y, a.x + a.w, a.y + a.h}; InvalidateRect(hwnd, &r, FALSE); }
@@ -56,16 +58,17 @@ public:
         HMENU m = build(items); POINT p{x, y}; ClientToScreen(hwnd, &p);
         const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r;
     }
+    void fieldColours(uint32_t words, uint32_t ground) override { auto bgr = [](uint32_t c) { return RGB(c >> 16 & 255, c >> 8 & 255, c & 255); }; fieldWords = bgr(words); fieldGround = bgr(ground); if (fieldBrush) DeleteObject(fieldBrush); fieldBrush = CreateSolidBrush(fieldGround); for (HWND e : {box, search}) if (e) InvalidateRect(e, nullptr, TRUE); }
     void typeStart(const std::wstring& text, int x, int y, int w, int h) override {
-        typeEnd(); box = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_CENTER | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
+        typeEnd(); box = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | (fieldBrush ? 0 : WS_BORDER) | ES_CENTER | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
         SetPropW(box, L"old", (HANDLE)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)boxProc));
-        font = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(box, WM_SETFONT, (WPARAM)font, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
+        font = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(box, WM_SETFONT, (WPARAM)font, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
     }
     std::wstring typeEnd() override { if (!box) return L""; HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); DestroyWindow(w); DeleteObject(font); return t; }
     void searchStart(const std::wstring& text, int x, int y, int w, int h) override {
-        searchEnd(); search = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_LEFT | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
+        searchEnd(); search = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | (fieldBrush ? 0 : WS_BORDER) | ES_LEFT | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
         SetPropW(search, L"old", (HANDLE)SetWindowLongPtrW(search, GWLP_WNDPROC, (LONG_PTR)searchProc));
-        searchFont = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"Segoe UI"); SendMessageW(search, WM_SETFONT, (WPARAM)searchFont, 0); SendMessageW(search, EM_SETSEL, 0, -1); SetFocus(search);
+        searchFont = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(search, WM_SETFONT, (WPARAM)searchFont, 0); SendMessageW(search, EM_SETSEL, 0, -1); SetFocus(search);
     }
     std::wstring searchText() const override { if (!search) return L""; wchar_t t[80]; GetWindowTextW(search, t, 80); return t; }
     void searchFocus() override { if (search && GetFocus() != search) SetFocus(search); }
@@ -113,6 +116,7 @@ private:
                 return 0;
             }
             case WM_ERASEBKGND: return 1;
+            case WM_CTLCOLOREDIT: if (!fieldBrush) break; SetTextColor((HDC)wp, fieldWords); SetBkColor((HDC)wp, fieldGround); return (LRESULT)fieldBrush;
             case WM_TIMER: ev.onTimer(); return 0;
             case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
             case WM_APP + 1: if ((HWND)lp == search) ev.onSearchKey((int)wp); return 0;
@@ -160,7 +164,7 @@ private:
         canvas.reset(new Gdiplus::Bitmap(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits)); cw = w; ch = h;
     }
     void dropCanvas() { canvas.reset(); if (mem) { SelectObject(mem, old); DeleteDC(mem); mem = nullptr; } if (dib) { DeleteObject(dib); dib = nullptr; } cw = ch = 0; }
-    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr, search = nullptr; HFONT font = nullptr, searchFont = nullptr; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas; HDC mem = nullptr; HBITMAP dib = nullptr; HGDIOBJ old = nullptr; int cw = 0, ch = 0;
+    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr, search = nullptr; HFONT font = nullptr, searchFont = nullptr; HBRUSH fieldBrush = nullptr; COLORREF fieldWords = 0, fieldGround = 0; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas; HDC mem = nullptr; HBITMAP dib = nullptr; HGDIOBJ old = nullptr; int cw = 0, ch = 0;
 };
 std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<WinPanel>((HWND)parent, w, h, e); }
 

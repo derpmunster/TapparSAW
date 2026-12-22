@@ -88,9 +88,11 @@ public:
         const float ceil = on ? .891f : 1e9f, att = 1 - std::exp(-4.f / n), rel = 1 - std::exp(-1 / (.09f * sr)); const int mask = kMax - 1;
         for (int i = 0; i < count; ++i) {
             buf[0][w] = L[i]; buf[1][w] = R[i]; float a = std::max(std::fabs(L[i]), std::fabs(R[i]));
-            for (auto& b : buf) { // the peak between two samples can be higher than both: look at the point half way too
-                const float mid = .5625f * (b[(w - 1) & mask] + b[(w - 2) & mask]) - .0625f * (b[w] + b[(w - 3) & mask]); a = std::max(a, std::fabs(mid)); }
+            float between = 0; // 1.0.13: the peak between two samples can be higher than both (up to 3 dB on a crushed sound): the four
+            for (auto& b : buf) for (const auto& t : kBetween) { // points a quarter apart between samples w-8 and w-7, as a true-peak meter reads them
+                float v = 0; for (int k = 0; k < 16; ++k) v += t[k] * b[(w - 15 + k) & mask]; between = std::max(between, std::fabs(v)); }
             need[w] = a > ceil ? ceil / a : 1; need[(w - 1) & mask] = std::min(need[(w - 1) & mask], need[w]); need[(w - 2) & mask] = std::min(need[(w - 2) & mask], need[w]);
+            if (between > ceil) for (int k = 4; k <= 11; ++k) need[(w - k) & mask] = std::min(need[(w - k) & mask], ceil / between); // every sample that makes it
             float lowest = 1; for (int k = 0; k < n; ++k) lowest = std::min(lowest, need[(w - k) & mask]); // the loudest sample on its way out
             g += (lowest - g) * (lowest < g ? att : rel);
             const int r = (w - n + 1) & mask; w = (w + 1) & mask;
@@ -101,6 +103,10 @@ public:
     float reduction() { const float r = least; least = 1; return r; }
 private:
     static constexpr int kMax = 512;
+    static constexpr float kBetween[3][16] = { // windowed sinc, 16 taps (as the loudness meters read it), at a quarter, a half and three quarters of the way
+        {-0.002807f, 0.007678f, -0.015888f, 0.028788f, -0.049262f, 0.085385f, -0.171628f, 0.898603f, 0.294993f, -0.116987f, 0.064396f, -0.037778f, 0.021628f, -0.011301f, 0.004883f, -0.001361f},
+        {-0.002843f, 0.008746f, -0.019040f, 0.035368f, -0.061025f, 0.104583f, -0.197991f, 0.631784f, 0.631784f, -0.197991f, 0.104583f, -0.061025f, 0.035368f, -0.019040f, 0.008746f, -0.002843f},
+        {-0.001361f, 0.004883f, -0.011301f, 0.021628f, -0.037778f, 0.064396f, -0.116987f, 0.294993f, 0.898603f, -0.171628f, 0.085385f, -0.049262f, 0.028788f, -0.015888f, 0.007678f, -0.002807f}};
     float sr = 44100, g = 1, least = 1, buf[2][kMax] = {}, need[kMax] = {}; int n = 64, w = 0;
 };
 
@@ -332,7 +338,7 @@ private:
         if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
         if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
         { // AGGRO changes the sound, not the loudness (Eetu): a trim measured over every kit's grooves (tools/aggrotrim.py)
-            static const float trims[2][11] = {{1.15f, 0.28f, 0.23f, 0.14f, 0.06f, 0, -6.15f, -8.07f, -10.09f, -10.82f, -9.99f}, {1.66f, 0.58f, 0.30f, 0.07f, -0.04f, 0, -3.01f, -4.50f, -6.27f, -6.90f, -6.09f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
+            static const float trims[2][11] = {{1.26f, 0.45f, 0.39f, 0.27f, 0.12f, 0, -5.72f, -7.64f, -9.66f, -10.38f, -9.54f}, {1.86f, 0.82f, 0.52f, 0.26f, 0.07f, 0, -2.60f, -4.08f, -5.85f, -6.47f, -5.65f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
             const float* trim = trims[kit.fxIndex() == 0 ? 0 : 1]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * 10; const int i = std::min(9, (int)x); const float db = trim[i] + (trim[i + 1] - trim[i]) * (x - i);
             if (db != 0) { const float g = std::pow(10.f, db / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
         }

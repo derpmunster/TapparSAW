@@ -476,6 +476,15 @@ drumKit("Pop Rock", dict(comp=.35, compPunch=.55, glue=.35, tape=.2, revSize=.5,
 # within 0.1 dB), so the player's soft and hard strokes could not be heard. The kit's pads come down so a hard stroke passes the limiter
 # untouched (Stage 3 does this for every kit: headroom, <= -1 dBTP in Dry).
 HEADROOM = {"Breakbeat": -4.5}
+# Stage 3 (long-run C1, the loudness ladder): every kit's level in dB, added to all four FX states' trims (fxlevel.py matches the states
+# to Dry), so AGGRO's trims stay as they are. Drum kits' main grooves sit at -18 LUFS in Dry where their hard strokes allow, and lower
+# where they don't: in each main groove the backbeat's hardest stroke loses at most about 1 dB to the limiter and the softer ones
+# nothing (Breakbeat, which Eetu asked to be more dynamic, loses nothing). Pop Rock and GM Acoustic sit at about -22 and Lo-fi Chill at
+# -21: their snare's crack is 20 dB over the groove's loudness (softening it would let them come up; a sound change, not done).
+# Percussion kits' grooves sit at -25 (7 LU under). Measured with /tmp/s3/strokes and /tmp/s3/peaks (limiter off, Dry). Without this
+# table and with tools/fxtrims.txt from 1.0.12, the kits are as loud as in 1.0.12 (electronic kits about 2 dB louder, Breakbeat 2 dB quieter).
+LEVEL = {"House": -2.0, "Techno": -4.6, "Trance": -2.8, "DnB": -.9, "Jungle": -3.2, "Hip-Hop": -2.3, "Trap": -2.5, "Synthwave": -2.9, "Electro": -1.6, "Breakbeat": -.8, "Lo-fi Chill": -3.8, "Pop Rock": -2.8, "Latin": -1.6, "Afro": -1.8, "Middle Eastern": -3.9,
+         "Indian": -1.8, "Orchestral": -1.9, "Foley": -2.6, "Metal and Bells": -1.7, "Synthetic": -1.9, "GM Acoustic": -1.7, "Jazz": -1.9, "Metal": -2.0}
 # Stage 2 (long-run A7): a percussion kit plays along with a drum kit, so its grooves sit a fixed 7 LU under a drum kit's main groove
 # (-23 LUFS against -16, Dry, the mean over the kit's own grooves; measured with the limiter off). The kit's Volume carries it, so
 # the pads keep their balance and the FX states their trims.
@@ -933,7 +942,7 @@ def main():
             for l in layers: s += "|s " + encode(SOUND, SOUND_DEF, l)
             enc.append('"%s"' % s)
         rows.append('    {"%s", %d, "%s", {\n        %s}},' % (name, kind, encode(MASTER, MASTER_DEF, mvals), ",\n        ".join(enc)))
-        room, big = fxStates(name, mvals, pads); t = trims.get(name, [0, 0, 0, 0])
+        room, big = fxStates(name, mvals, pads); t = [x + LEVEL.get(name, 0) for x in trims.get(name, [0, 0, 0, 0])]
         fxrows.append('    {"%s", "%s", {%s}},' % (room, big, ", ".join("%.2ff" % x for x in t)))
     out = ["// Written by niilbongo/tools/kits.py. Do not edit: change the script and run it again.", "#pragma once", "", "namespace nb {",
            "struct FactoryKit { const char* name; int kind; const char* master; const char* pads[64]; };",

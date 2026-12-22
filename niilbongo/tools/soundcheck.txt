@@ -46,6 +46,7 @@ GM Acoustic|Chinese Cymbal|-2.4
 GM Acoustic|Cowbell|-4.9
 GM Acoustic|Hi Timbale|-0.6
 GM Acoustic|High Agogo|-0.8
+GM Acoustic|Low Timbale|-0.9
 GM Acoustic|Open Hi Conga|-2.3
 GM Acoustic|Ride Bell|-2.7
 GM Acoustic|Vibraslap|-6.6

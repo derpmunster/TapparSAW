@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>@NAME@ @VERSION@</title>
+    <!-- with rootVolumeOnly and no domains, the Installer leaves out the page that asks where to install -->
+    <options customize="allow" require-scripts="false" hostArchitectures="arm64,x86_64" rootVolumeOnly="true"/>
+    <volume-check><allowed-os-versions><os-version min="10.15"/></allowed-os-versions></volume-check>
+    <background file="mac-background.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
+    <background-darkAqua file="mac-background.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <choices-outline><line choice="fl"/><line choice="vst3"/><line choice="support"/></choices-outline>
+    <choice id="fl" title="FL Studio plugin" description="For every FL Studio in Applications."><pkg-ref id="@ID@.fl"/></choice>
+    <choice id="vst3" title="VST3 plugin" description="For other music programs."><pkg-ref id="@ID@.vst3"/></choice>
+    <choice id="support" title="Guide and MIDI files" description="Always installed." visible="false"><pkg-ref id="@ID@.support"/></choice>
+    <pkg-ref id="@ID@.fl" version="@VERSION@">fl.pkg</pkg-ref>
+    <pkg-ref id="@ID@.vst3" version="@VERSION@">vst3.pkg</pkg-ref>
+    <pkg-ref id="@ID@.support" version="@VERSION@">support.pkg</pkg-ref>
+</installer-gui-script>

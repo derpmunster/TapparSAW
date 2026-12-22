@@ -285,7 +285,7 @@ def bassline(P, sub, segs, bars, scale, ext, rnd):
                 for t in range(0, bl, 12):
                     on = (s, f) if t in (0, 24) else fifth
                     P.note(b + t, 11, on[0], on[1], dv(rnd, .74, .86) if t in (0, 24) else dv(rnd, .62, .74))
-                if fill and rnd.random() < .45:  # a walk up into the next root: hammer-ons (1.13: fewer, the alternation is the style)
+                if fill and rnd.random() < .25:  # a walk up into the next root: hammer-ons (1.13: fewer, the alternation is the style; cycle 26 rarer still, 80 % of the steps a fourth or a fifth)
                     P.ev = [e for e in P.ev if e[0] < end - 12]
                     for k, t in enumerate((end - 12, end - 6)): P.note(t, 6, ns, max(0, nf - 2 + k), dv(rnd, .68, .78), kind=HAMMER if k else PICK)
             elif sub == 'Jazz':  # walking: root, a chord tone, another, a chromatic step into the next root
@@ -351,6 +351,7 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
     BENDS = {'Blues': 3, 'Hard rock': 3, 'Country': 3, 'Soul': 2, 'Pop': 1}.get(sub, 0); SLIDES = 0 if sub in ('Heavy metal', 'Punk', 'Pop', 'House') else 1
     vibLeft = max(1, round(VIBS * bars / 8)); bendLeft = round(BENDS * bars / 8); slideLeft = 1 if SLIDES and (bars >= 4 or rnd.random() < bars / 4) else 0; harmLeft = 1 if shape_ == 'slow' and bars >= 4 else 0
     hamLeft = max(1, round(3 * bars / 8)) if shape_ == 'riff' else 99  # 1.13 cycle 24: a riff is picked; its hammer-ons are a flourish, two to four in eight bars
+    dblLeft = max(1, round(3 * bars / 8)) if sub == 'Country' else 0  # 1.13 cycle 26: the country player's double stops, a third or a sixth on the next string up, on landings and strong beats
     # phrases: riffs one or two bars; licks and lines two bars (one when the lead is short), the last bar of each a landing into a rest
     phrases = []; b = 0
     while b < bars:
@@ -418,6 +419,9 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
             if chromatic and kind == PICK and k + 1 < len(events) and ln <= 6 and rnd.random() < .25 and events[k + 1][2][1] == s and abs(events[k + 1][2][2] - f) == 2: fret = (f + events[k + 1][2][2]) // 2  # a chromatic step into the next
             if sub == 'Country' and kind == PICK and ln <= 3 and rnd.random() < .3: palm = 3; vel *= .7  # chicken picking
             P.note(at, ln, s, fret, vel, kind=kind, palm=palm, bend=bend, fast=fast, vib=vib)
+            if dblLeft > 0 and kind == PICK and (strong or lands) and ln >= 6 and palm == 0 and rnd.random() < .8:
+                pair = [n2 for n2 in notes if n2[1] != s and abs(n2[1] - s) <= 2 and abs(n2[0] - pitch) in (3, 4, 8, 9) and abs(n2[2] - f) <= 3 and (not lands or n2[0] % 12 in ch.pcs)]  # a third or a sixth on a string up to two away, above or below
+                if pair: n2 = min(pair, key=lambda x: (abs(x[1] - s), x[1] < s, abs(x[2] - f))); P.note(at, ln, n2[1], n2[2], vel - .08, kind=PICK, vib=vib); dblLeft -= 1
             if sub == 'Country' and k + 1 < len(events) and events[k + 1][0] - at >= 6 and events[k + 1][5] is not True and rnd.random() < .45:  # 1.13: the cluck before the next note, a dead pick on its string that stops this one early (chicken picking)
                 nxt = events[k + 1]; P.note(nxt[0] - 3, 2, nxt[2][1], nxt[2][2], rnd.uniform(.36, .46), kind=PICK, palm=3)
     if sub == 'Blues' or sub == 'Hard rock':  # a strong ending: the root, held

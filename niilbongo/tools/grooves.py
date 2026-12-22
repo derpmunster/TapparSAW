@@ -1202,6 +1202,57 @@ def hands(g):
     return (num, kit, name, bpm, swing, steps, out)
 GROOVES[:] = [hands(g) for g in GROOVES]
 
+# ---------------------------------------------------------------- 1.0.13 long run, Stage 1: the player (House first, Eetu's choice)
+# House is programmed music, so its player is a producer at a drum machine: accents written step by step, the same each time,
+# with a little life on top, never a drummer's slop. Numbers from real dance drummers (Groove MIDI Dataset, measured only: the
+# hat on the "and" 1.25 of the hat on the beat, the "e" .72, the "a" .92; the clap on the grid, 1 ms ahead of the kick) and from
+# the Stage 0 audit (bars all alike, the hats flat). Velocities only; the kick stays a steady floor and the toms stay as approved.
+# Eetu (Stage 0 demo): percussion must never be pervasive, so the percussion's accents stay as written and the strokes between
+# them get softer, never louder.
+PLAYER = {0: dict(
+    hat=(1.0, .8, 1.15, .9),      # closed hat (and a ride that keeps time) on the beat, "e", "and", "a": times the written velocity
+    beat=(1.0, .86, .95, .84),    # the bar's four beats: an accent cycle across the bar for hats, open hats and percussion
+    back=(.94, 1.0),              # clap or snare on 2, on 4
+    pulse=(.85, .7, 1.0, .75),    # shaker and tambourine sixteenths
+    hand=(.95, .85, 1.0, .88),    # congas, bongos, cowbell, clave: their written accents stay
+    arc={2: (1.0, .91), 4: (1.0, .9, .96, 1.0)},   # bar to bar: real bars differ by .5 to .8 dB
+    jit=.06)}
+CLAPS = ("Clap", "Snap")
+def player(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    if kit not in PLAYER: return g
+    label = FAMILY.get(num, (num, ""))[1]
+    if label == "Accents" or num in SPECIAL_FILL or steps % 16: return g
+    P = PLAYER[kit]; vary = 0 if label == "Tight" else 1; bars = steps // 16; arc = P["arc"].get(bars, (1.0,) * bars)
+    out = {}
+    for p, row in parts.items():
+        q = p % 100; nm = KITPADS[kit][2][q][0] if q < len(KITPADS[kit][2]) else ""; fam = family(kit, q); kind = kind_of(kit, q)
+        at = [i for i, c in enumerate(row) if c in V]; trip = p >= 300
+        back = fam == "snare" or any(w in nm for w in CLAPS)
+        if kind in ("shaker", "tamb"): what = "pulse" if len(at) > 4 * bars else "accent" # a tambourine on 2 and 4 is an accent: it keeps its level
+        elif kind == "perc": what = "hand"
+        elif fam == "cymbal" and "Crash" not in nm and len(at) >= 2 * bars: what = "ohat" if "Open" in nm else "hat"
+        elif back: what = "back"
+        else: out[p] = row; continue # kick, toms, crash, pedal hat, risers: as written
+        rnd = random.Random(num * 7919 + p * 31 + 13); r = list(row)
+        for i in at:
+            v = V[row[i]]; s = i / 1.5 if trip else i; b = min(bars - 1, int(s // 16)); pos = int(s) % 4; beat = int(s) % 16 // 4
+            if what in ("hat", "back") and v <= .35: continue # a ghost stays a ghost
+            if what == "back":
+                if int(s) % 8 != 4 or s != int(s): continue
+                f = P["back"][int(s) % 16 // 8]
+            elif what == "ohat": f = P["beat"][beat]
+            elif what == "accent": f = 1.0
+            elif what == "hand": f = P["hand"][pos] if s == int(s) else P["hand"][1] # hand drums phrase for themselves: no accent cycle
+            else: f = P[what][pos] * P["beat"][beat] if s == int(s) else P[what][1]
+            nv = v * f * arc[b] + vary * P["jit"] * rnd.uniform(-1, 1) * v
+            if what in ("pulse", "hand", "accent"): nv = min(nv, v) # never louder than written
+            r[i] = digit(min(1, max(.1, nv)))
+        out[p] = "".join(r)
+    if out != parts and num in CHANGES: CHANGES[num].append("played by a producer's hand: hat accents on the \"and\", an accent cycle across the bar, bars that breathe, percussion softer between its accents")
+    return (num, kit, name, bpm, swing, steps, out)
+GROOVES[:] = [player(g) for g in GROOVES]
+
 # ---------------------------------------------------------------- writing
 def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit, lean in ms)
     num, kit, name, bpm, swing, steps, parts = g

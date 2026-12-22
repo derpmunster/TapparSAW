@@ -250,9 +250,10 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
     // or late, louder or softer, longer or shorter, the same way each time; the backbeat sits a touch behind the beat.
     if (g.feel > 0) {
         uint32_t seed = 0x9E3779B9u * (uint32_t)(g.number + 1); auto r = [&] { seed = seed * 1664525u + 1013904223u; return (int)(seed >> 9 & 0xFFFF) / 32767.5f - 1; }; // -1..1
+        const float lay = g.kit == 0 ? 0.f : .06f; // 1.0.13 (long run, Stage 1): House's clap is programmed on the grid (real dance drummers: 1 ms ahead of the kick)
         for (int i = 0; i < p.count; ++i) {
             GrooveHit& h = p.hit[i]; const bool back = (h.pad == 2 || h.pad == 3) && h.step % 8 == 4;
-            h.at = std::clamp(h.at + g.feel * (.09f * r() + (back ? .06f : 0.f)), 0.f, p.steps - .01f);
+            h.at = std::clamp(h.at + g.feel * (.09f * r() + (back ? lay : 0.f)), 0.f, p.steps - .01f);
             h.vel = std::clamp(h.vel * (1 + g.feel * .14f * r()) * (h.step & 1 ? 1 - g.feel * .06f : 1.f), .05f, 1.f);
             h.len *= 1 + g.feel * .35f * r(); /* 1.0.10: of its own length (2 sixteenths, or a legato hit's) */
         }

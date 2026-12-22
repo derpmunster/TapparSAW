@@ -1468,7 +1468,21 @@ def handplay(g):
         if num in CHANGES: CHANGES[num].append("played by a hand drummer: taps that grow into the open strokes and come off them, the strength rising and falling over the bars")
         return (num, kit, name, bpm, swing, steps, out)
     return g
-GROOVES[:] = [handplay(player(ghosts(two_hands(g)))) for g in GROOVES]
+# Stage 3 (long-run C1): the families stepped in loudness the way a drummer plays them. A Sparse groove is played softer, a Busy one and a
+# Crash in one harder, most of all on the hats, ride and percussion (the kick and snare keep their top, so the limiter takes no more).
+# Against their base groove, Sparse -0.2 -> -1.3, Busy +0.1 -> +0.7, Crash in +0.1 -> +0.5 LU (Intro -2.6, Break -2.9, Half time -1.9 already were);
+# the steps are big because velocities are written in tenths. The limiter takes no more (90th percentile +0.3 dB in Busy).
+FAMILY_LEVEL = {"Sparse": (.86, .86), "Busy": (1.06, 1.22), "Crash in": (1.05, 1.26)} # (kick, snare and clap; everything else)
+def familylevel(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    label = FAMILY.get(num, (num, ""))[1]
+    if label not in FAMILY_LEVEL: return g
+    hard, rest = FAMILY_LEVEL[label]; pads = KITPADS[kit][2]; out = {}
+    for p, row in parts.items():
+        q = p % 100; f = hard if q < len(pads) and (family(kit, q) in ("kick", "snare") or pads[q][1] == "clap") else rest
+        out[p] = "".join(digit(min(1.0, max(.1, V[c] * f))) if c in V else c for c in row)
+    return (num, kit, name, bpm, swing, steps, out)
+GROOVES[:] = [familylevel(handplay(player(ghosts(two_hands(g))))) for g in GROOVES]
 
 # ---------------------------------------------------------------- writing
 def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit, lean in ms)

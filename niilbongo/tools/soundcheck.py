@@ -38,6 +38,11 @@ CAP = {0: dict(ring=2, perc=3, clap=10, cym=7, ride=3.5, ohat=3.5, hat=0, snare=
 REF_1011 = {"House": 4, "Techno": -0.46, "Trance": -3.32, "DnB": -2.64, "Jungle": -2.84, "Hip-Hop": -4.26, "Trap": 0, "Synthwave": -0.76, "Electro": 6.54,
             "Breakbeat": -3.41, "Lo-fi Chill": -1.84, "Pop Rock": -3.89, "GM Acoustic": -4.4, "Jazz": 5.91, "Metal": -6.18}
 
+# 1.0.13 (long run, Stage 2): the pads kits.py brings down on purpose so a percussion kit leaves 2-6 kHz to the drum kit (PERC_BAND,
+# shakers, clave, tek) do not set their kit's reference: they would pull it down and make every drum look too loud
+import ast
+_src = open(os.path.join(HERE, "kits.py")).read(); _at = _src.index("PERC_BAND = {")
+BAND = set(ast.literal_eval(_src[_at + len("PERC_BAND = "):_src.index("}\n", _at) + 1]))
 def group(role, name):
     if role in ("riser", "fx"): return "fx"
     if role in ("perc", "cym", "hat") and any(w in name for w in RING): return "ring"
@@ -69,7 +74,7 @@ def main():
     for r in rows: bykit.setdefault(r["kit"], []).append(r)
     for rs in bykit.values():
         if rs[0]["kind"] == 0: ref = st.median(r["m"] for r in rs if r["i"] in (2, 3, 4)) + REF_1011.get(rs[0]["kit"], -2.6)
-        else: ref = st.median(r["m"] for r in rs if r["i"] < 16 and r["role"] not in ("clap", "fx", "riser") and not any(w in r["pad"] for w in RING))
+        else: ref = st.median(r["m"] for r in rs if r["i"] < 16 and r["role"] not in ("clap", "fx", "riser") and not any(w in r["pad"] for w in RING) and (r["kit"], r["pad"]) not in BAND)
         for r in rs: r["rel"] = r["m"] - ref
     tf = os.path.join(HERE, "soundcheck.txt"); have = {}
     if os.path.exists(tf):

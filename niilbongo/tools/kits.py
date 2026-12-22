@@ -472,7 +472,15 @@ drumKit("Pop Rock", dict(comp=.35, compPunch=.55, glue=.35, tape=.2, revSize=.5,
          P("Floor Tom", "tom", tom(73.4, .85)), P("Hand Clap", "clap", clap(.5, .35)), P("Kick Room", "kick", kickAcoustic(56, .45), reverb=.3), P("Snare Room", "snare", snareAcoustic(196, .3, .3), reverb=.5), P("Stick Click", "perc", stick(tune=1500))])
 
 # ---------------------------------------------------------------- percussion kits
-def percKit(name, master, pads): kit(name, 1, master, pads[:16], pads[16:])
+# 1.0.13 (Eetu on the Breakbeat demo: "improve dynamics a bit"): in Dry the limiter took every backbeat to the same -1 dBFS (16 of 16
+# within 0.1 dB), so the player's soft and hard strokes could not be heard. The kit's pads come down so a hard stroke passes the limiter
+# untouched (Stage 3 does this for every kit: headroom, <= -1 dBTP in Dry).
+HEADROOM = {"Breakbeat": -4.5}
+# Stage 2 (long-run A7): a percussion kit plays along with a drum kit, so its grooves sit a fixed 7 LU under a drum kit's main groove
+# (-23 LUFS against -16, Dry, the mean over the kit's own grooves; measured with the limiter off). The kit's Volume carries it, so
+# the pads keep their balance and the FX states their trims.
+PERC_UNDER = {"Latin": -.7, "Afro": -1.4, "Middle Eastern": 2.1, "Indian": -.6, "Orchestral": -2.4, "Foley": 2.1, "Metal and Bells": -3.4, "Synthetic": -8.5}
+def percKit(name, master, pads): kit(name, 1, dict(master, volume=round(master.get("volume", 0) + PERC_UNDER.get(name, 0), 1)), pads[:16], pads[16:])
 # 1.0.9 (Eetu: the percussion kits accompany a drum kit, so shakers in place of hats, more hand drums and wood, nothing tinny):
 # the shakers' noise is centred at 2.5-4 kHz, under a drum kit's hats (7-9 kHz), soft at the start and never the same twice
 # 1.0.11 (Eetu's brief): shakers are beads (see shaker()), down at 5-8 kHz and up at 4-6 kHz, over the 1.0.9 band at 2.5-4 kHz
@@ -756,7 +764,38 @@ PAN = {"House": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Open Hat
        "Jazz": {"Closed Hat": -.25, "Foot Hat": -.25, "Open Hat": -.25, "Hat Half Open": -.25, "Brush Hat": -.25, "Crash": -.3, "Crash Dark": .35, "Splash": -.4,
                 "Ride": .3, "Ride Sizzle": .35, "Ride Bell": .3, "Brush Ride": .3, "Ride Swish": .3, "Brush Crash": -.3, "Shaker": .4, "Cowbell": -.35},
        "Synthwave": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Ride": .2, "Ride Bell": .2, "Crash": -.15, "Crash Shimmer": .2, "Tambourine": .3,
-                     "Shaker": .35, "Cowbell": -.3, "Clave": -.35, "Big Tom Lo": .3, "Big Tom Hi": -.15, "Syn Tom": -.25}}
+                     "Shaker": .35, "Cowbell": -.3, "Clave": -.35, "Big Tom Lo": .3, "Big Tom Hi": -.15, "Syn Tom": -.25},
+       # Stage 2 (percussion kits, long-run A6/A7): a percussion kit plays next to a drum kit, so it sits wider than the drum kit's hats
+       # and surrounds the centre instead of stacking on it. Each drum keeps one place for all its strokes; the low drums (surdo,
+       # dundun, doums, bayan, dhol, bass drums, booms) stay in the middle; the busiest shaker goes right, away from the drum kit's hats.
+       "Latin": {"Conga Open": .3, "Conga Mute": .3, "Conga Slap": .3, "Conga Bass": .3, "Quinto": .2, "Tumba": .4, "Bongo Macho": -.35, "Bongo Hembra": -.45,
+                 "Timbale Hi": -.15, "Timbale Lo": -.05, "Paila": -.1, "Cowbell Lo": -.2, "Cowbell Hi": -.25, "Clave": -.5, "Guiro": .5, "Guiro Long": .5,
+                 "Maracas": -.55, "Cabasa": .55, "Egg Shaker": .45, "Caxixi": -.5, "Agogo Hi": .45, "Agogo Lo": .4, "Tamborim": .5, "Woodblock": -.4,
+                 "Castanets": -.45, "Whistle": .1, "Cuica Hi": .4, "Cuica Mid": .35, "Cuica Lo": .3, "Cuica Deep": .25},
+       "Afro": {"Djembe Bass": -.2, "Djembe Tone": -.2, "Djembe Slap": -.2, "Dundun": 0, "Sangban": .1, "Kenkeni": .2, "Dundun Bell": .05, "Talking Drum": .4,
+                "Talking Drum Hi": .4, "Shekere": -.5, "Seed Rattle": .5, "Egg Shaker": .45, "Caxixi": -.55, "Udu": .3, "Udu Hi": .3, "Balafon Lo": -.3,
+                "Balafon Hi": -.45, "Kalimba": .35, "Log Drum": 0, "Log Drum Hi": -.2, "Agogo Hi": .45, "Agogo Lo": .4, "Woodblock": -.4, "Conga": .3,
+                "Ashiko Bass": .25, "Ashiko Tone": .25, "Ashiko Slap": .25, "Atumpan Lo": -.05, "Atumpan Hi": .15, "Bata Open": -.35, "Bata Slap": -.35},
+       "Middle Eastern": {"Darbuka Doum": .1, "Darbuka Tek": .1, "Darbuka Ka": .1, "Darbuka Slap": .1, "Darbuka Roll": .1, "Riq Jingles": -.35, "Riq Doum": -.35,
+                          "Riq Tek": -.35, "Daf": .3, "Daf Tek": .3, "Bendir": -.25, "Bendir Slap": -.25, "Tar Frame": .4, "Davul Boom": 0, "Davul Stick": 0,
+                          "Zills": -.5, "Naqqara Hi": .25, "Naqqara Lo": .2, "Finger Snap": -.4, "Sagat Muted": -.5, "Bell Tree": .5, "Egg Shaker": .45,
+                          "Tombak Tom": -.2, "Tombak Bak": -.2, "Kasik": .45, "Caxixi": -.55, "Cabasa": .5},
+       "Indian": {"Tabla Na": .15, "Tabla Tin": .15, "Tabla Te": .15, "Tabla Tun": .15, "Bayan Ge": -.05, "Bayan Ge Bend": -.05, "Bayan Ke": -.05,
+                  "Dholak Lo": -.25, "Dholak Hi": -.25, "Mridangam Tha": .3, "Mridangam Dhi": .3, "Mridangam Num": .3, "Ghatam": -.35, "Ghatam Hi": -.35,
+                  "Kanjira": .4, "Kanjira Bend": .4, "Manjira": -.5, "Manjira Muted": -.5, "Ghungroo": .55, "Egg Shaker": .45, "Gourd Shaker": -.5,
+                  "Chimta": .45, "Dhol Dagga": 0, "Dhol Tilli": 0, "Khol": -.2, "Bell": .4, "Khartal": -.45, "Damru": .35, "Pakhawaj Lo": .1, "Pakhawaj Hi": .1},
+       "Orchestral": {"Bass Drum": .1, "Bass Drum Soft": .1, "Timpani Lo": -.3, "Timpani Hi": -.15, "Snare Drum": .25, "Snare Roll": .25, "Clash Cymbals": .3,
+                      "Suspended Cymbal": .35, "Tam-tam": .4, "Gong": .4, "Triangle": .5, "Glockenspiel": -.45, "Tubular Bell": -.5, "Xylophone": -.4,
+                      "Marimba": -.35, "Woodblock": .4, "Castanets": .45, "Castanets Flair": .45, "Tambourine": .5, "Sleigh Bells": .55, "Anvil": .3,
+                      "Whip": .2, "Ratchet": .4, "Crotale": -.5, "Temple Block Hi": .35, "Temple Block Lo": .3, "Guiro": .45, "Bak": .4, "Maracas": .5},
+       "Foley": {"Door Knock": -.35, "Glass Clink": .45, "Bottle Tap": .4, "Bottle Blow": .3, "Keys Jingle": -.5, "Paper Rustle": -.45, "Finger Snap": -.3,
+                 "Pot Lid": .4, "Pan Hit": .35, "Stick Click": -.4, "Coin Drop": .5, "Match Strike": -.3, "Water Drop": .3, "Chair Creak": -.3, "Zipper": -.45,
+                 "Spoon Tap": .45, "Rubber Band": -.3, "Window Tap": -.45, "Rice Jar": .45, "Matchbox": -.5, "Pencil Tap": -.35},
+       "Metal and Bells": {"Anvil": .3, "Iron Bell": -.3, "Cowbell Lo": -.35, "Cowbell": -.4, "Gong": .3, "Singing Bowl": -.25, "Pipe Hit": .35, "Oil Drum": -.2,
+                           "Triangle": .5, "Triangle Muted": .45, "Wind Chimes": -.5, "Spring Hit": -.3, "Brake Drum": .4, "Sheet Metal": -.35, "Rail Hit": .3,
+                           "Tank Hit": -.15, "Tubular Bell": -.4, "Sleigh Bells": .55, "Chain Drop": .35, "Dark Bell": .2, "Chain Rattle": -.5},
+       "Synthetic": {"Zap Mid": -.3, "Zap Hi": .4, "Laser": -.4, "Blip": .35, "Blip Lo": -.3, "FM Bell": .3, "Ring Metal": -.4, "Square Perc": .3,
+                     "Click": .45, "Glitch": -.45, "Pluck Perc": .35, "Resonant Ping": -.35, "Synth Shaker": .45, "Synth Cabasa": -.5}}
 # 1.0.10 (Eetu: the brushes way too loud): brushes are played far softer than sticks. A tap sits some 9 dB under the kit's
 # stick snare, a slap 4 dB (loudest 10 ms). A sweep lasts, so an ear hears it far louder than its loudest moment says: the sweeps, stirs
 # and the roll are set by the sound check's ear-weighted 200 ms instead, level with the taps (13-16 dB under the snare), so the hands'
@@ -764,6 +803,14 @@ PAN = {"House": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Open Hat
 BRUSH_TRIM = {"Brush Tap": -9, "Brush Accent": -6, "Brush Slap": -4, "Brush Flick": -10, "Brush Swish": -25.4, "Swish Short": -25.4, "Swish Long": -27.1, "Brush Swirl": -28.6,
               "Brush Stir": -28.6, "Brush Zip": -16.6, "Brush Roll": -23.9, "Brush Rim": -3, "Brush Hi Tom": -5, "Brush Floor Tom": -5, "Brush Hat": -4, "Brush Ride": -3, "Ride Swish": -8.3, "Brush Crash": -5}
 TRIM.update({("Jazz", n): d for n, d in BRUSH_TRIM.items()})
+# Stage 2 (long-run A7): layered under a drum kit, the percussion kits filled 2-6 kHz, where a drum kit is thin and an ear is most
+# sensitive (a pair added 2-3 dB there; tools/audit/layering.cpp). The pieces that fill it most come down, the shakers first
+# (Eetu: percussion never pervasive, small percussion never too loud); the drums and the low strokes keep their level.
+PERC_BAND = {("Latin", "Clave"): -5, ("Latin", "Maracas"): -4.5, ("Latin", "Egg Shaker"): -3, ("Latin", "Guiro"): -3, ("Afro", "Egg Shaker"): -2.5, ("Afro", "Caxixi"): -2.5,
+             ("Middle Eastern", "Darbuka Tek"): -3, ("Middle Eastern", "Egg Shaker"): -3, ("Middle Eastern", "Caxixi"): -3, ("Middle Eastern", "Cabasa"): -3,
+             ("Indian", "Egg Shaker"): -3.5, ("Orchestral", "Snare Drum"): -2.5, ("Foley", "Finger Snap"): -4.5, ("Foley", "Stick Click"): -3, ("Foley", "Paper Rustle"): -4,
+             ("Foley", "Matchbox"): -3.5}
+assert not set(PERC_BAND) & set(TRIM); TRIM.update(PERC_BAND)
 # 1.0.13 (Eetu on the machine-kit demo: the cowbell "too pronounced", "reduce the overall emphasis/prevalence"): Synthwave's and Electro's
 # cowbells 3 dB further down (their lines also got accents that move, grooves.py); Techno's metal hit 3 dB down with its new sound
 NAME_TRIM = [("Agogo", -6), ("Cuica", -6), ("^Triangle$", -7), ("Chimes", -8), ("Zill", -6)] # 1.0.7 (Eetu: way too loud), in every kit that has them
@@ -881,7 +928,7 @@ def main():
             measured = levels.get((k, i))
             if measured is not None: # the role's loudness, but never peaking above -1 dBFS
                 loud, peak = measured
-                fx["level"] = round(max(-30, min(12, min(ROLE_TARGET[role] - loud, -1 - peak) + fx.get("level", 0))) + trimOf(name, pname, role, layers), 1)
+                fx["level"] = round(max(-30, min(12, min(ROLE_TARGET[role] - loud, -1 - peak) + fx.get("level", 0))) + trimOf(name, pname, role, layers) + HEADROOM.get(name, 0), 1)
             s = pname + "|" + role + "|f " + encode(FX, FX_DEF, fx)
             for l in layers: s += "|s " + encode(SOUND, SOUND_DEF, l)
             enc.append('"%s"' % s)

@@ -1294,7 +1294,7 @@ def player(g):
             mood = 1 + bw[int(s)] + lw[int(s)] if lw else 1.0 # the player's strength rises and falls over a bar or two, all limbs and each its own
             if what == "back" and v <= .35 and P.get("ghostvar") and s == int(s): # ghost notes: no two alike, softest just before the backbeat
                 k = int(s) % 8; f = (.78 if k == 3 else .88 if k == 5 else 1.06 if k in (6, 7) else 1.0) * (1 + vary * .22 * rnd.uniform(-1, 1))
-                r[i] = digit(min(.42, max(.14, v * f * mood))); continue
+                r[i] = digit(min(.4, max(.12, v * f * mood * P["ghostvar"]))); continue
             if what in ("hat", "back", "kick") and v <= .35: continue # a ghost stays a ghost
             if what == "back":
                 if int(s) % 8 != 4 or s != int(s): continue
@@ -1330,7 +1330,7 @@ DRUMMER = dict(beat=(1.0, .9, .96, .88), back=(.94, 1.0), kick=(1.0, .96, .93, .
 PLAYER.update({
     3: dict(DRUMMER, hat=(1.0, .75, .88, .75), jit=.04),    # DnB
     4: dict(DRUMMER, hat=(1.0, .66, .8, .68), jit=.06),     # Jungle
-    9: dict(DRUMMER, hat=(1.0, .56, .74, .6), beat=(1.0, .84, .94, .82), back=(.9, 1.0), kick=(1.0, .9, .84, .76), jit=.14, kickjit=.12, wander=(.07, .06), ghostvar=True), # Breakbeat (1.0.13: Eetu, more natural)
+    9: dict(DRUMMER, hat=(1.0, .5, .68, .54), beat=(1.0, .82, .93, .8), back=(.88, 1.0), kick=(1.0, .86, .78, .7), jit=.16, kickjit=.14, wander=(.09, .07), ghostvar=.85), # Breakbeat (1.0.13: Eetu, more natural, then "improve dynamics a bit")
     5: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07),    # Hip-Hop
     10: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07)})  # Lo-fi Chill
 # The live kits: GM Acoustic a rock drummer (GMD rock: "e" .61, "and" .79, "a" .75); Metal tight, the cymbal hand accenting the beat,

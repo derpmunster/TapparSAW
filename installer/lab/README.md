@@ -2,13 +2,15 @@
 
 One set of scripts for every synth built from this repository. Each release carries a Windows installer, a Mac installer and the two zips, and all four hold the same plugin files. A release build that cannot make and test both installers stops.
 
+These files are shared: change them in a commit of their own that touches nothing else, so that the other synth's branch can take it with `git cherry-pick`. What belongs to one synth is in that synth's folder and in its build steps.
+
 | Here | What |
 | --- | --- |
 | `windows/setup.iss` | The Windows installer (Inno Setup 6.7.1, which is on GitHub's Windows machines) |
 | `windows/test.ps1` | Installs, updates and removes it for real on a GitHub machine, into stand-in FL Studios |
 | `windows/pictures.ps1` | A picture of every page, at any screen scale, and a count of the clicks |
 | `mac/build.sh` and the files beside it | The Mac package, its pages, and the two scripts that go along: `Add to FL Studio` and `Uninstall` |
-| `mac/test.sh` | The same tests on a Mac |
+| `mac/test.sh`, `mac/pictures.sh` | The same tests and pictures on a Mac, in light and in dark |
 | `last.sh` | Fetches the last published version, for the tests that update from it |
 
 ## What a synth gives

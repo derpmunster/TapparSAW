@@ -76,7 +76,10 @@ InstallingLabel=This takes a few seconds.
 SetupAppRunningError=%1 is already open. Close it, then press OK.
 FinishedHeadingLabel={#Name} is installed
 ClickFinish=
-ConfirmUninstall=Remove %1 from this computer?%n%nYour own presets, sounds and settings stay where they are.
+ConfirmUninstall=Remove %1 from this computer?%n%nYour own presets, sounds and settings stay.
+WizardUninstalling=Removing {#Name}
+UninstallStatusLabel=This takes a few seconds.
+StatusUninstalling=Removing files...
 UninstalledAll=%1 was removed from this computer.
 
 [Types]
@@ -485,6 +488,14 @@ begin
 end;
 
 { ---- Removing ---- }
+
+procedure InitializeUninstallProgressForm;
+begin
+  with UninstallProgressForm do begin
+    PageNameLabel.Left := PageDescriptionLabel.Left;
+    WizardSmallBitmapImage.Visible := False;
+  end;
+end;
 
 function InitializeUninstall: Boolean;
 var A: TArrayOfString; L: TStringList; N: Integer; S: String;

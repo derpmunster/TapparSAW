@@ -50,8 +50,8 @@ def snare909(tune=190, **k):
 def snare808(tune=175, **k): return [S(tune=tune, decay=.12, pitch=8, pitchTime=.015, snap=.25, noise=.6, noiseMode=HIGH, tone=.7, noiseDecay=.14, body=.8, chr=.1).o(k)]
 def snareTight(tune=210, **k): return [S(tune=tune, decay=.11, pitch=14, pitchTime=.012, snap=.7, noise=.85, noiseMode=BAND, tone=.78, noiseDecay=.13, noiseRes=.15, body=.6, chr=.25, drive=.2).o(k)]
 def snareAcoustic(tune=185, ring=.22, wires=.24, **k): # the head leads and rings in several modes; the wires sit some 6 dB under it and are not bright
-    soft = S("membrane", tune=tune, decay=ring * 1.35, pitch=2, pitchTime=.02, chr=.75, spread=.35, snap=.35, tone=.52, noise=.4, noiseMode=BAND, noiseDecay=wires * 1.1, noiseRes=.1, velLo=0, velHi=.55, velLevel=.5)
-    hard = S("membrane", tune=tune, decay=ring * 1.45, pitch=3, pitchTime=.015, chr=.82, spread=.42, snap=.7, tone=.58, noise=.4, noiseMode=BAND, noiseDecay=wires * 1.25, noiseRes=.12, velLo=.55, velHi=1, velLevel=.35)
+    soft = S("membrane", tune=tune, decay=ring * 1.35, pitch=2, pitchTime=.02, chr=.75, spread=.35, snap=.35, tone=.52, noise=.4, noiseMode=BAND, noiseDecay=wires * 1.1, noiseRes=.1, velLo=0, velHi=.55, velLevel=.5, vary=.5) # 1.0.13: every stroke a little different (was .2)
+    hard = S("membrane", tune=tune, decay=ring * 1.45, pitch=3, pitchTime=.015, chr=.82, spread=.42, snap=.7, tone=.58, noise=.4, noiseMode=BAND, noiseDecay=wires * 1.25, noiseRes=.12, velLo=.55, velHi=1, velLevel=.35, vary=.5)
     for l in (soft, hard): l.update(k)
     return [soft, hard]
 def clap(tone=.58, decay=.28, **k): return [S(body=0, snap=0, noise=1, noiseMode=CLAP, tone=tone, noiseDecay=decay, noiseRes=.32).o(k)]
@@ -78,7 +78,15 @@ def openHi(layers): layers[0]["tune"] = 8000; return layers # 1.0.8 (Eetu, Tranc
 def hatReal(decay=.06, tune=360, tone=.85, **k): return hatAcoustic(decay, min(1, tone), tune * 10, **k) # for the kits whose hats were recordings of real ones
 def cymbal(decay=1.6, tune=360, tone=.8, **k):
     # 1.0.1 (Eetu: lighter, airier, no midrange drone, tuned higher): a smaller cymbal (tune x3.4), brighter, more wash
-    return [S("cymbal", tune=min(3700, tune * 7), decay=decay * 2.1, pitch=0, tone=min(1, 1 + (tone - .8) * .5), chr=.85, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)] + ([] if k.get("attack", 0) > .05 else [S(body=0, snap=.35, tone=.85, noise=1, noiseMode=HIGH, noiseDecay=.09 + .03 * decay, noiseRes=.1, level=.4, velTone=.6, vary=.3)]) # 1.0.1: a splash at the start (Eetu)
+    return [S("cymbal", tune=min(3700, tune * 7), decay=decay * 2.1, pitch=0, tone=min(1, 1 + (tone - .8) * .5), chr=.85, spread=.9, snap=.3, noise=.2, noiseMode=HIGH, noiseDecay=.03, velTone=.5, vary=.3).o(k)] + ([] if k.get("attack", 0) > .05 else [S(body=0, snap=.35, tone=.85, noise=1, noiseMode=HIGH, noiseDecay=.09 + .03 * decay, noiseRes=.1, level=.4, velTone=.6, vary=.3)] + midSplash(tune, decay, tone)) # 1.0.1: a splash at the start (Eetu)
+# 1.0.13 (Eetu: the end crash "lacks oomph"; every crash "a bit more of a midrange splash at the start, but that should decay quickly and
+# leave room for an airy decay"): measured against a recorded crash (CC0), ours had next to nothing under 1 kHz in its first 100 ms, where
+# the real one is only 6-9 dB under its top. So a second, larger cymbal under it, its modes from some 220 Hz up, that blooms over 30 ms and is
+# gone by about 0.3 s (500 Hz 16 dB under the top at 100-300 ms, 37 dB from 300 ms on): the weight of the hit, then the same airy wash as before.
+def midSplash(tune=360, decay=1.6, tone=.8):
+    l = S("cymbal", tune=round(tune * 1.25), decay=round(min(.8, .3 + .27 * decay), 3), pitch=0, tone=round(max(.25, .45 + (tone - .8) * .5), 3), chr=.15, spread=.7, snap=.1, attack=.03, velTone=.6, vary=.3, level=1.4)
+    l.splash = True # kits.py levels a pad by its loudest 10 ms, where this layer lands: SPLASH_ALLOW keeps the crash as loud to the ear as it was
+    return [l]
 # 1.0.1: a smaller, brighter ride (tune 500, then 1550; electronic kits 1600), as Eetu found it too low kit after kit.
 # 1.0.7 (Eetu again, for Synthwave, Breakbeat, Pop Rock, Lo-fi: higher, more air, less tone): every ride a fifth of its tune up, the metal a little back, a layer of air on top
 # 1.0.8 (Eetu, Trance: still too low and not bright enough; all kits): measured, the rides peaked near 4.7-5.9 kHz with the hats at 7-9 kHz. Now
@@ -110,9 +118,13 @@ def tambourine(decay=.22, tone=.95, **k):
 # swelling over some 45 ms as they and the beads of its frame rattle; from 89 up it is hit, all its jingles at once.
 SHAKE_TOP = .695
 def tamb(decay=.22, tone=.95, **k):
-    return [S("cymbal", tune=5200, decay=decay * 2.2, pitch=0, tone=1 - (.95 - tone) - .05, chr=.7, spread=.9, snap=0, attack=.035, level=1, vary=.6, velHi=SHAKE_TOP).o(k),
-            S(body=0, snap=0, noise=1, noiseMode=BEADS, tone=.86 - (.95 - tone) * .5, noiseRes=.25, noiseDecay=decay * .45, attack=.045, level=1.1, velTone=.4, vary=.6, velHi=SHAKE_TOP)] + \
+    return [S("cymbal", tune=5200, decay=decay * 2.2, pitch=0, tone=1 - (.95 - tone) - .05, chr=.7, spread=.9, snap=0, attack=.012, level=.63, vary=.6, velHi=SHAKE_TOP).o(k),
+            S(body=0, snap=0, noise=1, noiseMode=BEADS, tone=.86 - (.95 - tone) * .5, noiseRes=.25, noiseDecay=decay * .45, attack=.018, level=.69, velTone=.4, vary=.6, velHi=SHAKE_TOP)] + \
            [dict(l, velLo=SHAKE_TOP + .005) for l in tambourine(decay, tone, **k)]
+# 1.0.13 (Eetu, Synthwave Main: the hat sound "dragging"): the shake swelled over 35-45 ms, so on a steady eighth it sounded late. Now
+# 12-18 ms, in the programmed kits as quick as a machine's sample; 4 dB down, as a quicker swell is that much louder to the ear.
+def tambMachine(decay=.22, tone=.95, **k):
+    l = tamb(decay, tone, **k); l[0]["attack"] = .003; l[1]["attack"] = .005; return l
 # 1.0.11 (Eetu's brief): a conga's pitch starts 15 % (2.4 semitones) above its note and settles within 30-50 ms. Three strokes: open
 # (the note, 250-400 Hz), slap (cupped fingers at the edge: a crack of noise at 0.8-1.2 kHz over a short, choked head) and bass
 # (the palm in the middle: 120-150 Hz, a thud with few overtones).
@@ -335,7 +347,7 @@ LOW_EXTRA = {"Orchestral": [P("Concert Tom 4", "tom", concertTom(73.42), reverb=
 drumKit("House", dict(glue=.35, revSize=.4, revDecay=1.2, comp=.15, compPunch=.7),
         kick909(52, .5, drive=.22), snare909(195), clap(.56, .3), snare909(230, tone=.8, noiseDecay=.14),
         nine("House"), hatReal(.055, 330), hatReal(.03, 330, tone=.7), hatReal(.42, 330), cymbal(1.5), ride(1.6, tune=1700, tone=.95), rim(1700),
-        [P("Shaker", "hat", shakerAir(.08), eqMid=-4, eqMidHz=3500), P("Tambourine", "hat", tamb()), P("Conga Hi", "perc", congaWood(330)), P("Conga Lo", "perc", congaWood(240, .15)),
+        [P("Shaker", "hat", shakerAir(.08), eqMid=-4, eqMidHz=3500), P("Tambourine", "hat", tambMachine()), P("Conga Hi", "perc", congaWood(330)), P("Conga Lo", "perc", congaWood(240, .15)),
          P("Conga Slap", "perc", conga(330, slap=True)), P("Cowbell", "perc", cowbell(560, decay=.45) + air(.3, .3, attack=.06)), P("Clap Room", "clap", clap(.5, .6), reverb=.5),
          P("Snap", "clap", snap()), P("Bongo", "perc", congaWood(460, .09)), P("Clave", "perc", clave()), P("Open Hat 2", "ohat", hatReal(.5, 380, tone=.85, chr=.75, noise=.3) + air(.35, .5), choke=HATS), # 1.0.8 fix list (Eetu: too loud and tonal): more wash, shorter ring, quieter
          P("Ride Bell", "cym", rideBell(1650)), P("Sub Boom", "kick", subDrop(45)), P("Noise Riser", "fx", noiseSweep(1.5, 1.4)), P("Stab Perc", "perc", blip(520, chr=.6, decay=.2)),
@@ -366,7 +378,7 @@ drumKit("Trance", dict(comp=.25, compPunch=.65, glue=.3, revSize=.75, revDecay=3
          P("Open Hat 2", "ohat", hatReal(.45, 410, tone=.9, snap=.7), choke=HATS), P("Crash Long", "cym", cymbal(4, 360), reverb=.3), P("Noise Riser", "fx", noiseSweep(3, 3)),
          P("Downlifter", "fx", [S(tune=600, decay=2.5, pitch=36, pitchTime=.8, snap=0, chr=.2, noise=.5, noiseMode=BAND, tone=.7, noiseDecay=2)], reverb=.4), P("Impact", "kick", subDrop(38, noise=.6, noiseMode=LOW, tone=.3, noiseDecay=.8), reverb=.5),
          P("Tom Hi", "tom", tomAnalog(220), delay=.3), P("Ride Bell", "cym", rideBell(1650)), P("Kick Tail", "kick", kick909(49, .8, drive=.3)), P("Zap", "fx", zap(260, decay=.18)),
-         P("Perc Pluck", "perc", pluckAtonal(330), delay=.35), P("Snap", "clap", snap()), P("Tambourine", "hat", tamb(.18)),
+         P("Perc Pluck", "perc", pluckAtonal(330), delay=.35), P("Snap", "clap", snap()), P("Tambourine", "hat", tambMachine(.18)),
          P("Cowbell", "perc", cowbellAtonal(620))]) # 1.0.8 (Eetu): Perc Pluck, Cowbell and Ride Bell atonal by default
 
 # 4 DnB: tight punchy kick, cracking snares, ghost notes, ride
@@ -384,7 +396,7 @@ drumKit("DnB", dict(comp=.4, compPunch=.75, glue=.35, tape=.2, revSize=.35, revD
 drumKit("Jungle", dict(comp=.5, compPunch=.55, glue=.4, tape=.45, revSize=.4, revDecay=1.1, revTone=.45),
         # 1.0.13 (long run, Stage 2): its kick, snare, hats and clap measured as Breakbeat's (the same recipes). A jungle break is a funk
         # break sped up on a sampler: everything a little higher, shorter and crunchier; the snare cracks and rings at B3, the hats crisp
-        kickAcoustic(61.74, .22, drive=.35, snap=.85), snareAcoustic(247, .16, .18, snap=.85, tone=.62, drive=.3), clap(.66, .17, drive=.25), snareAcoustic(262, .12, .15, tone=.75),
+        kickAcoustic(61.74, .22, drive=.35, snap=.85), snareAcoustic(247, .23, .26, snap=.85, tone=.66, drive=.3, noise=.5), clap(.66, .17, drive=.25), snareAcoustic(262, .12, .15, tone=.75),
         nine("Jungle"), hatAcoustic(.045, tone=.92, snap=.4), hatAcoustic(.025, tone=.92), hatAcoustic(.32, tone=.88), cymbal(1.8, 430, noise=.45, noiseDecay=.6), ride(1.7, tune=1900, up=1.55, airy=0) + air(.5, .55), stick(), # 1.0.7 (Eetu: ride and cowbell too low, the ride airier)
         [P("Kick 808", "kick", kick808(45, 2.2), level=-2), P("Snare Crack", "snare", snareTight(230, snap=.9, drive=.4)), P("Snare Ghost", "snare", snareAcoustic(205, .12, .12, snap=.3), level=-9),
          P("Ride Ping", "cym", ride(1.3, snap=.7, tune=2200, up=1.5, airy=0) + air(.35, .3)), P("Rim Shot", "perc", rim(1300, decay=.08)), P("Timbale", "perc", timbale(480)), P("Cowbell", "perc", cowbellReal(860)),
@@ -421,10 +433,10 @@ drumKit("Synthwave", dict(comp=.35, compPunch=.55, glue=.4, tape=.3, revSize=.85
         # 1.0.13 (long run, Stage 2): the kick, the hats and the clap measured as House's (the same recipes). An early-80s machine's kick is
         # tighter, with a knock of the beater near 1.4 kHz over a body tuned to the kit's B; its hats crisper and a little higher; its clap brighter
         [S(tune=60.3, decay=.36, pitch=22, pitchTime=.03, snap=.6, noise=.45, noiseMode=BAND, tone=.45, noiseRes=.1, noiseDecay=.018, drive=.2, chr=.12)],
-        snare909(185, tone=.7, noiseDecay=.3), clap(.64, .36), snareAcoustic(200, .25, .3),
+        snare909(185, tone=.7, noiseDecay=.3), clap(.64, .36), snareAcoustic(200, .25, .3, vary=.2),
         nine("Synthwave"), hatReal(.04, 390, tone=.88, snap=.4), hatReal(.025, 390, snap=.35), hatReal(.3, 390, tone=.8), cymbal(2), ride(1.6, tune=1750, airy=.6, level=.6), rim(1600),
         [P("Gated Snare", "snare", snare909(190, noiseDecay=.35, tone=.75), reverb=.8, sustain=-.6), P("Big Tom Lo", "tom", tomAnalog(80, decay=.9, pitch=16), reverb=.4), P("Big Tom Hi", "tom", tomAnalog(130, decay=.8, pitch=16), reverb=.4),
-         P("Syn Tom", "tom", tomAnalog(160, decay=.4, pitch=24, noise=.2)), P("Clap Wide", "clap", clap(.55, .5), reverb=.6), P("Tambourine", "hat", tamb(.25)),
+         P("Syn Tom", "tom", tomAnalog(160, decay=.4, pitch=24, noise=.2)), P("Clap Wide", "clap", clap(.55, .5), reverb=.6), P("Tambourine", "hat", tambMachine(.25)),
          P("Cowbell", "perc", cowbell(560)), P("Shaker", "hat", shakerAir(.08), eqMid=-4, eqMidHz=3500), P("Laser", "fx", zap(1200, decay=.3, pitch=36, pitchTime=.08), delay=.4), P("Snare Electric", "snare", snare808(200)),
          P("Kick Deep", "kick", kick808(48, .9)), P("Crash Shimmer", "cym", cymbal(3, 400), reverb=.4), P("Orch Hit Perc", "perc", [S("fm", tune=262, decay=.5, chr=.55, spread=.25, pitch=0, snap=.4, attack=.002)]),
          P("Clave", "perc", clave()), P("Ride Bell", "cym", rideBell(1650)), P("Noise Swell", "fx", noiseSweep(1.4, 1.2))])
@@ -459,7 +471,7 @@ drumKit("Lo-fi Chill", dict(comp=.25, compPunch=.3, glue=.45, tape=.6, revSize=.
          P("Rim Soft", "perc", rim(1300, tone=.5, snap=.5)), P("Shaker", "hat", shakerAir(.09, tone=.87), eqMid=-4, eqMidHz=3500), P("Vinyl Crackle", "fx", [S(body=0, snap=.4, noise=.4, noiseMode=HIGH, tone=.7, noiseDecay=.01, vary=1)]),
          P("Kalimba", "perc", [S("bar", tune=587, decay=1.1, chr=.8, spread=.2, pitch=1.2, pitchTime=.05, snap=.4, tone=.55, vary=.55, velTone=.6), S("fm", tune=1174, decay=.45, chr=.3, spread=.62, pitch=0, snap=0, attack=.002, level=.3, vary=.5)], reverb=.35, delay=.25), P("Wood Knock", "perc", woodblock(700, tone=.4)), P("Conga Soft", "perc", conga(240, snap=.2)),
          P("Finger Snap", "clap", snap(tone=.6)), P("Tambourine", "hat", tamb(.2, tone=.7)), P("Bell Soft", "perc", [S("fm", tune=784, decay=1.2, chr=.2, spread=.62, pitch=0, snap=0, attack=.003)], reverb=.4),
-         P("Ride Dark", "cym", ride(2.5, tone=.55)), P("Sub Kick", "kick", kick808(44, 1)), P("Clap Far", "clap", clap(.45, .4), reverb=.6), P("Tom Soft", "tom", tom(110, .5, snap=.15, tone=.25)), P("Rain Swell", "fx", noiseSweep(1.5, 1, tone=.45))])
+         P("Ride Dark", "cym", ride(2.5, tone=.62, airy=.85), level=-2), P("Sub Kick", "kick", kick808(44, 1)), P("Clap Far", "clap", clap(.45, .4), reverb=.6), P("Tom Soft", "tom", tom(110, .5, snap=.15, tone=.25)), P("Rain Swell", "fx", noiseSweep(1.5, 1, tone=.45))])
 
 # 12 Pop / Rock: a real-sounding kit
 drumKit("Pop Rock", dict(comp=.35, compPunch=.55, glue=.35, tape=.2, revSize=.5, revDecay=1.3, revTone=.55),
@@ -625,12 +637,12 @@ percKit("Metal and Bells", dict(revSize=.75, revDecay=2.2, revTone=.4, comp=.25,
 
 percKit("Synthetic", dict(revSize=.55, revDecay=1.5, dlyTime=3, dlyFeed=.45, comp=.25, glue=.25, tape=.15), [
     P("Zap Lo", "fx", zap(120)), P("Zap Mid", "fx", zap(300)), P("Zap Hi", "fx", zap(800, decay=.15)), P("Laser", "fx", zap(1500, decay=.3, pitch=36, pitchTime=.1), delay=.35),
-    P("Blip", "perc", blip(1200)), P("Blip Lo", "perc", blip(440)), P("FM Bell", "perc", [S("fm", tune=880, decay=1.5, chr=.35, spread=.62, pitch=0, snap=.2)], reverb=.3), P("FM Tom", "tom", [S("fm", tune=110, decay=.4, chr=.4, spread=.25, pitch=18, pitchTime=.06, snap=.3)], pan=-.2),
-    P("Ring Metal", "perc", [S("metal", tune=500, decay=.4, pitch=0, tone=.5, chr=.95, spread=.2, snap=.3)]), P("Square Perc", "perc", [S("pair", tune=400, spread=.33, decay=.18, chr=0, tone=.6, pitch=4, snap=.3)]),
-    P("Sub Drop", "kick", subDrop(40)), P("Boom", "kick", kick808(42, 2, pitch=30, pitchTime=.08, drive=.4)), P("Noise Riser", "fx", noiseSweep(2, 1.9)), P("Noise Burst", "clap", [S(body=0, snap=.5, noise=1, noiseMode=BAND, tone=.6, noiseRes=.5, noiseDecay=.12)]),
-    P("Click", "hat", [S(body=0, snap=1, tone=.9, noise=0)]), P("Glitch", "perc", [S("fm", tune=1900, decay=.06, chr=.9, spread=.9, pitch=12, pitchTime=.01, snap=.4)], grit=1, gritAmt=.6),
+    P("Blip", "perc", blip(900), eqHigh=-3), P("Blip Lo", "perc", blip(440)), P("FM Bell", "perc", [S("fm", tune=880, decay=1.5, chr=.35, spread=.62, pitch=0, snap=.2)], reverb=.3), P("FM Tom", "tom", [S("fm", tune=110, decay=.4, chr=.4, spread=.25, pitch=18, pitchTime=.06, snap=.3)], pan=-.2),
+    P("Ring Metal", "perc", [S("metal", tune=500, decay=.4, pitch=0, tone=.5, chr=.95, spread=.2, snap=.3)]), P("Square Perc", "perc", [S("pair", tune=400, spread=.33, decay=.18, chr=0, tone=.48, pitch=4, snap=.3)]),
+    P("Sub Drop", "kick", subDrop(40)), P("Boom", "kick", kick808(42, 2, pitch=30, pitchTime=.08, drive=.4)), P("Noise Riser", "fx", noiseSweep(2, 1.9)), P("Noise Burst", "clap", [S(body=0, snap=.5, noise=1, noiseMode=BAND, tone=.52, noiseRes=.35, noiseDecay=.13)]),
+    P("Click", "hat", [S(body=0, snap=1, tone=.7, noise=0)]), P("Glitch", "perc", [S("fm", tune=1400, decay=.06, chr=.9, spread=.9, pitch=12, pitchTime=.01, snap=.4)], grit=1, gritAmt=.5, eqHigh=-4),
     P("Pluck Perc", "perc", [S("string", tune=440, decay=.3, chr=.5, spread=.3, pitch=0, snap=.4)], delay=.3), P("Resonant Ping", "perc", [S("tube", tune=900, decay=.3, chr=.9, spread=.1, attack=0, snap=.5, pitch=0)]),
-    P("Bit Crush Snare", "snare", snare909(200), grit=1, gritAmt=.7), P("Fold Kick", "kick", kick909(55, .4), grit=2, gritAmt=.5), P("Synth Shaker", "hat", [S(body=0, snap=.2, noise=1, noiseMode=BAND, tone=.67, noiseRes=.45, noiseDecay=.05, attack=.004, vary=.5)], choke=HATS), # 1.0.9 (Eetu: shakers, not hats)
+    P("Bit Crush Snare", "snare", snare909(200), grit=1, gritAmt=.7), P("Fold Kick", "kick", kick909(55, .4), grit=2, gritAmt=.5), P("Synth Shaker", "hat", [S(body=0, snap=.1, noise=1, noiseMode=BAND, tone=.62, noiseRes=.3, noiseDecay=.05, attack=.004, vary=.5)], choke=HATS), # 1.0.9 (Eetu: shakers, not hats)
     P("Synth Cabasa", "hat", [S(body=0, snap=.1, noise=1, noiseMode=BAND, tone=.69, noiseRes=.5, noiseDecay=.2, attack=.03, vary=.5)], choke=HATS), P("Wobble Hit", "fx", [S("fm", tune=70, decay=.8, chr=.8, spread=.03, pitch=12, pitchTime=.2, snap=.2, drive=.5)]),
     P("Downlifter", "fx", [S(tune=900, decay=2, pitch=40, pitchTime=.7, snap=0, chr=.3)], reverb=.4)])
 
@@ -731,80 +743,77 @@ def encode(fields, defaults, values):
 
 # 1.0.1 (Eetu): risers and swells must not play in grooves, and any groove plays on any kit. So every kit keeps
 # its effect pads in the last two slots (B15, B16), which grooves.py never uses; and risers and rides are quieter.
-TRIM = {("Techno", "Metal Hit"): -3, ("Jazz", "Cowbell"): -3, ("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -7.5, ("Electro", "Cowbell 808"): -6, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -5, ("Middle Eastern", "Darbuka Doum"): -3, ("Afro", "Dundun Bell"): -3, ("Indian", "Ghungroo"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5, ("House", "Conga Hi"): -8, ("House", "Conga Lo"): -7, ("House", "Open Hat 2"): -4, ("House", "Conga Slap"): -3, ("House", "Bongo"): -4, ("House", "Tambourine"): -2} # 1.0.7 and 1.0.8 (Eetu: too loud): decibels on top of the role's level
-# 1.0.13 (long run; Eetu: the drummer's view, hi-hat left; on the House grooves: the percussion "need better mixing, maybe some
-# panning" and less prevalence): the hats a little left, the percussion around the kit, the shaker and the hand drums right, the
-# bells and clave left, so nothing stacks on the hats or the snare in the middle.
-# Stage 2 (batch 1): Hip-Hop a little narrower than the live kits (a record's mix), GM Acoustic and Metal as a drummer's kit
-# heard from the seat: hats and the first crash left, the ride, the second crash and the china right, the toms already spread
-# (tomPan), the percussion further out than the kit.
-PAN = {"House": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Open Hat 2": -.25, "Shaker": .35, "Tambourine": .3, "Conga Hi": .3, "Conga Lo": .15,
-                 "Conga Slap": .3, "Bongo": .45, "Cowbell": -.35, "Clave": -.4, "Ride": .25, "Ride Bell": .25},
-       "Hip-Hop": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Hat Open 2": -.2, "Ride": .25, "Crash": -.15, "Crash Dusty": .2, "Shaker": .35,
-                   "Tambourine": .3, "Conga": .3, "Bongo": .4, "Cowbell": -.35, "Woodblock": -.4, "Rim": -.15},
-       "GM Acoustic": {"Closed Hat": -.25, "Pedal Hat": -.25, "Open Hat": -.25, "Crash": -.3, "Ride": .3, "Ride 2": .35, "Ride Bell": .3, "Crash 2": .35,
-                       "Splash": -.4, "Chinese Cymbal": .45, "Tambourine": .4, "Cowbell": -.35, "Vibraslap": .4, "Hi Bongo": -.45, "Low Bongo": -.35,
-                       "Mute Hi Conga": .35, "Open Hi Conga": .35, "Low Conga": .45, "Hi Timbale": .55, "Low Timbale": .5, "High Agogo": -.5},
-       "Metal": {"Closed Hat": -.25, "Pedal Hat": -.25, "Open Hat": -.25, "Hat Half Open": -.25, "Crash": -.35, "Crash Choked": -.35, "Splash": -.45,
-                 "Ride": .3, "Ride Bell": .3, "Crash 2": .4, "China": .5, "Stack": .2, "Floor Tom": .4, "Floor Tom Lo": .45, "Cowbell": -.3, "Tambourine": .35,
-                 "Kick 2": -.1}, # the left foot's drum beside the right one (Eetu on the double bass: "mixing/panning"); the main kick stays in the middle
-       # Stage 2 (batch 2): the machine kits narrower, as a programmed record is mixed: hats a little left, the ride a little right,
-       # the percussion further out, the kick, snare and clap in the middle
-       "Techno": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Noise": -.15, "Shaker": .3, "Ride": .2, "Ride Dry": .2, "Crash": -.15,
-                  "Crash Reverse": .15, "Metal Hit": -.3, "Industrial Clank": .3, "Blip": -.25, "Perc Low": .25, "Rim Delay": -.2},
-       "Trance": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Open Hat 2": -.15, "Shaker": .3, "Tambourine": .3, "Ride": .2, "Ride Bell": .2,
+TRIM = {("Techno", "Metal Hit"): -3, ("Jungle", "Snare"): -1.2, ("Jazz", "Cowbell"): -3, ("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -7.5, ("Electro", "Cowbell 808"): -8, ("Electro", "Clave"): -2, ("Electro", "Conga Hi"): -1.5, ("Electro", "Conga Lo"): -1.5, ("Electro", "Blip"): -2, ("Electro", "Robot Click"): -2, ("Electro", "Maracas"): -1.5, ("Breakbeat", "Closed Hat"): -1.5, ("Breakbeat", "Pedal Hat"): -1.5, ("Breakbeat", "Open Hat"): -1, ("Breakbeat", "Hat Half Open"): -1, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -5, ("Middle Eastern", "Darbuka Doum"): -3, ("Afro", "Dundun Bell"): -3, ("Indian", "Ghungroo"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5, ("House", "Conga Hi"): -8, ("House", "Conga Lo"): -7, ("House", "Open Hat 2"): -4, ("House", "Conga Slap"): -3, ("House", "Bongo"): -4, ("House", "Tambourine"): -2} # 1.0.7 and 1.0.8 (Eetu: too loud): decibels on top of the role's level
+# The places (1.0.13). A kit is seen from the drummer's seat: hats a little left, ride and floor toms right, kick, snare and clap in the middle;
+# the machine kits narrower, as a programmed record is mixed; percussion around the kit, so nothing stacks on the hats or the snare.
+# A percussion kit has one place for all the strokes of a drum, its low drums within .1 of the middle (surdo, dundun, doums, bayan, dhol, booms), and
+# its shakers a little right, away from a drum kit's hats.
+# Eetu then heard four songs "panned too much to the right": one busy shaker or tambourine far out carries most of a groove's top, so the whole
+# groove leaned with it (by 6 dB at worst). So the closer to the middle, the more a sound carries: shakers and tambourines within .2-.25,
+# lead drums within .15, only sounds that play now and then as far as .35, a crash that hits alone no further than .3. Every one of the
+# 3,980 grooves was added up: tools/audit/balance.py; the percussion kits' places are the ones that keep each groove nearest the middle.
+# Metal alone goes wider, as Eetu asked ("more panning and a wider distribution").
+PAN = {"House": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Open Hat 2": -.2, "Shaker": .2, "Tambourine": .2, "Conga Hi": .25, "Conga Lo": .15,
+                 "Conga Slap": .25, "Bongo": .3, "Cowbell": -.3, "Clave": -.3, "Ride": .2, "Ride Bell": .2},
+       "Hip-Hop": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Open 2": -.15, "Ride": .2, "Crash": -.15, "Crash Dusty": .2, "Shaker": .2,
+                   "Tambourine": .2, "Conga": .25, "Bongo": .3, "Cowbell": -.3, "Woodblock": -.3, "Rim": -.15},
+       "GM Acoustic": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Crash": -.3, "Ride": .25, "Ride 2": .3, "Ride Bell": .25, "Crash 2": .3,
+                       "Splash": -.35, "Chinese Cymbal": .35, "Tambourine": .25, "Cowbell": -.3, "Vibraslap": .35, "Hi Bongo": -.35, "Low Bongo": -.3,
+                       "Mute Hi Conga": .3, "Open Hi Conga": .3, "Low Conga": .35, "Hi Timbale": .4, "Low Timbale": .35, "High Agogo": -.35},
+       "Metal": {"Closed Hat": -.3, "Pedal Hat": -.3, "Open Hat": -.3, "Hat Half Open": -.3, "Crash": -.4, "Crash Choked": -.4, "Splash": -.5,
+                 "Ride": .35, "Ride Bell": .35, "Crash 2": .45, "China": .55, "Stack": .3, "Floor Tom": .55, "Floor Tom Lo": .6, "Cowbell": -.35, "Tambourine": .3,
+                 "Low Tom 5": .55, "Low Tom 4": .45, "Low Tom 3": .33, "Low Tom 2": .2, "Low Tom": .08, "Mid Tom 2": -.06, "Mid Tom": -.2, "Hi Tom 2": -.32, "Hi Tom": -.44,
+                 "Kick 2": -.12}, # the left foot's drum beside the right one (Eetu on the double bass: "mixing/panning"); the main kick stays in the middle
+       "Techno": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Noise": -.15, "Shaker": .2, "Ride": .2, "Ride Dry": .2, "Crash": -.15,
+                  "Crash Reverse": .15, "Metal Hit": -.25, "Industrial Clank": .25, "Blip": -.25, "Perc Low": .2, "Rim Delay": -.2},
+       "Trance": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Open Hat 2": -.15, "Shaker": .2, "Tambourine": .2, "Ride": .2, "Ride Bell": .2,
                   "Crash": -.15, "Crash Long": .15, "Cowbell": -.3, "Perc Pluck": -.25, "Tom Hi": -.2},
        "Trap": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Roll": -.15, "Hat Soft": -.15, "Open Hat Long": -.15, "Ride": .2, "Crash": -.15,
-                "Reverse Crash": .15, "Shaker": .3, "Bell Perc": -.3, "Perc Pluck": .3, "Rim Click": -.2},
-       "Electro": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Open 2": -.15, "Ride": .2, "Ride Bell": .2, "Crash": -.15, "Cowbell 808": -.3,
-                   "Clave": -.35, "Conga Hi": .3, "Conga Lo": .2, "Maracas": .35, "Blip": -.25, "Robot Click": .25},
-       # Stage 2 (batch 3): the break kits as a record of a drummer, a little narrower than the live kits (as Hip-Hop)
-       "DnB": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Hat Tick": -.2, "Ride": .25, "Ride Bell": .25, "Crash": -.15, "Crash Short": .2,
-               "Shaker": .35, "Tambourine": .3, "Bongo": .4},
-       "Jungle": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Ride": .25, "Ride Ping": .25, "Crash": -.15, "Crash Trash": .2, "Shaker": .35,
-                  "Tambourine": .3, "Bongo Hi": -.4, "Bongo Lo": -.3, "Timbale": .4, "Cowbell": -.35},
-       "Breakbeat": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Hat Half Open": -.2, "Ride": .25, "Ride Bell": .25, "Crash": -.15, "Crash Splash": .25,
-                     "Tambourine": .3, "Shaker": .35, "Cowbell": -.35, "Conga": .35, "Bongo": .4, "Woodblock": -.4},
-       "Lo-fi Chill": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Ride": .25, "Ride Dark": .25, "Crash": -.15, "Shaker": .35, "Tambourine": .3,
-                       "Kalimba": -.3, "Wood Knock": -.35, "Conga Soft": .35, "Bell Soft": .3},
-       # Stage 2 (batch 4): Pop Rock and Jazz as a drummer's kit from the seat, as GM Acoustic
-       "Pop Rock": {"Closed Hat": -.25, "Pedal Hat": -.25, "Open Hat": -.25, "Hat Half Open": -.25, "Crash": -.3, "Ride": .3, "Ride Bell": .3, "Crash 2": .35,
-                    "Splash": -.4, "China": .45, "Tambourine": .4, "Shaker": .4, "Cowbell": -.35, "Floor Tom": .4},
-       "Jazz": {"Closed Hat": -.25, "Foot Hat": -.25, "Open Hat": -.25, "Hat Half Open": -.25, "Brush Hat": -.25, "Crash": -.3, "Crash Dark": .35, "Splash": -.4,
-                "Ride": .3, "Ride Sizzle": .35, "Ride Bell": .3, "Brush Ride": .3, "Ride Swish": .3, "Brush Crash": -.3, "Shaker": .4, "Cowbell": -.35},
-       "Synthwave": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Ride": .2, "Ride Bell": .2, "Crash": -.15, "Crash Shimmer": .2, "Tambourine": .3,
-                     "Shaker": .35, "Cowbell": -.3, "Clave": -.35, "Big Tom Lo": .3, "Big Tom Hi": -.15, "Syn Tom": -.25},
-       # Stage 2 (percussion kits, long-run A6/A7): a percussion kit plays next to a drum kit, so it sits wider than the drum kit's hats
-       # and surrounds the centre instead of stacking on it. Each drum keeps one place for all its strokes; the low drums (surdo,
-       # dundun, doums, bayan, dhol, bass drums, booms) stay in the middle; the busiest shaker goes right, away from the drum kit's hats.
-       "Latin": {"Conga Open": .3, "Conga Mute": .3, "Conga Slap": .3, "Conga Bass": .3, "Quinto": .2, "Tumba": .4, "Bongo Macho": -.35, "Bongo Hembra": -.45,
-                 "Timbale Hi": -.15, "Timbale Lo": -.05, "Paila": -.1, "Cowbell Lo": -.2, "Cowbell Hi": -.25, "Clave": -.5, "Guiro": .5, "Guiro Long": .5,
-                 "Maracas": -.55, "Cabasa": .55, "Egg Shaker": .45, "Caxixi": -.5, "Agogo Hi": .45, "Agogo Lo": .4, "Tamborim": .5, "Woodblock": -.4,
-                 "Castanets": -.45, "Whistle": .1, "Cuica Hi": .4, "Cuica Mid": .35, "Cuica Lo": .3, "Cuica Deep": .25},
-       "Afro": {"Djembe Bass": -.2, "Djembe Tone": -.2, "Djembe Slap": -.2, "Dundun": 0, "Sangban": .1, "Kenkeni": .2, "Dundun Bell": .05, "Talking Drum": .4,
-                "Talking Drum Hi": .4, "Shekere": -.5, "Seed Rattle": .5, "Egg Shaker": .45, "Caxixi": -.55, "Udu": .3, "Udu Hi": .3, "Balafon Lo": -.3,
-                "Balafon Hi": -.45, "Kalimba": .35, "Log Drum": 0, "Log Drum Hi": -.2, "Agogo Hi": .45, "Agogo Lo": .4, "Woodblock": -.4, "Conga": .3,
-                "Ashiko Bass": .25, "Ashiko Tone": .25, "Ashiko Slap": .25, "Atumpan Lo": -.05, "Atumpan Hi": .15, "Bata Open": -.35, "Bata Slap": -.35},
-       "Middle Eastern": {"Darbuka Doum": .1, "Darbuka Tek": .1, "Darbuka Ka": .1, "Darbuka Slap": .1, "Darbuka Roll": .1, "Riq Jingles": -.35, "Riq Doum": -.35,
-                          "Riq Tek": -.35, "Daf": .3, "Daf Tek": .3, "Bendir": -.25, "Bendir Slap": -.25, "Tar Frame": .4, "Davul Boom": 0, "Davul Stick": 0,
-                          "Zills": -.5, "Naqqara Hi": .25, "Naqqara Lo": .2, "Finger Snap": -.4, "Sagat Muted": -.5, "Bell Tree": .5, "Egg Shaker": .45,
-                          "Tombak Tom": -.2, "Tombak Bak": -.2, "Kasik": .45, "Caxixi": -.55, "Cabasa": .5},
-       "Indian": {"Tabla Na": .15, "Tabla Tin": .15, "Tabla Te": .15, "Tabla Tun": .15, "Bayan Ge": -.05, "Bayan Ge Bend": -.05, "Bayan Ke": -.05,
-                  "Dholak Lo": -.25, "Dholak Hi": -.25, "Mridangam Tha": .3, "Mridangam Dhi": .3, "Mridangam Num": .3, "Ghatam": -.35, "Ghatam Hi": -.35,
-                  "Kanjira": .4, "Kanjira Bend": .4, "Manjira": -.5, "Manjira Muted": -.5, "Ghungroo": .55, "Egg Shaker": .45, "Gourd Shaker": -.5,
-                  "Chimta": .45, "Dhol Dagga": 0, "Dhol Tilli": 0, "Khol": -.2, "Bell": .4, "Khartal": -.45, "Damru": .35, "Pakhawaj Lo": .1, "Pakhawaj Hi": .1},
-       "Orchestral": {"Bass Drum": .1, "Bass Drum Soft": .1, "Timpani Lo": -.3, "Timpani Hi": -.15, "Snare Drum": .25, "Snare Roll": .25, "Clash Cymbals": .3,
-                      "Suspended Cymbal": .35, "Tam-tam": .4, "Gong": .4, "Triangle": .5, "Glockenspiel": -.45, "Tubular Bell": -.5, "Xylophone": -.4,
-                      "Marimba": -.35, "Woodblock": .4, "Castanets": .45, "Castanets Flair": .45, "Tambourine": .5, "Sleigh Bells": .55, "Anvil": .3,
-                      "Whip": .2, "Ratchet": .4, "Crotale": -.5, "Temple Block Hi": .35, "Temple Block Lo": .3, "Guiro": .45, "Bak": .4, "Maracas": .5},
-       "Foley": {"Door Knock": -.35, "Glass Clink": .45, "Bottle Tap": .4, "Bottle Blow": .3, "Keys Jingle": -.5, "Paper Rustle": -.45, "Finger Snap": -.3,
-                 "Pot Lid": .4, "Pan Hit": .35, "Stick Click": -.4, "Coin Drop": .5, "Match Strike": -.3, "Water Drop": .3, "Chair Creak": -.3, "Zipper": -.45,
-                 "Spoon Tap": .45, "Rubber Band": -.3, "Window Tap": -.45, "Rice Jar": .45, "Matchbox": -.5, "Pencil Tap": -.35},
-       "Metal and Bells": {"Anvil": .3, "Iron Bell": -.3, "Cowbell Lo": -.35, "Cowbell": -.4, "Gong": .3, "Singing Bowl": -.25, "Pipe Hit": .35, "Oil Drum": -.2,
-                           "Triangle": .5, "Triangle Muted": .45, "Wind Chimes": -.5, "Spring Hit": -.3, "Brake Drum": .4, "Sheet Metal": -.35, "Rail Hit": .3,
-                           "Tank Hit": -.15, "Tubular Bell": -.4, "Sleigh Bells": .55, "Chain Drop": .35, "Dark Bell": .2, "Chain Rattle": -.5},
-       "Synthetic": {"Zap Mid": -.3, "Zap Hi": .4, "Laser": -.4, "Blip": .35, "Blip Lo": -.3, "FM Bell": .3, "Ring Metal": -.4, "Square Perc": .3,
-                     "Click": .45, "Glitch": -.45, "Pluck Perc": .35, "Resonant Ping": -.35, "Synth Shaker": .45, "Synth Cabasa": -.5}}
+                "Reverse Crash": .15, "Shaker": .2, "Bell Perc": -.25, "Perc Pluck": .25, "Rim Click": -.2},
+       "Electro": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Open 2": -.15, "Ride": .2, "Ride Bell": .2, "Crash": -.15, "Cowbell 808": -.25,
+                   "Clave": -.3, "Conga Hi": .25, "Conga Lo": .15, "Maracas": .2, "Blip": .2, "Robot Click": .25},
+       "DnB": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Tick": -.15, "Ride": .2, "Ride Bell": .2, "Crash": -.15, "Crash Short": .2,
+               "Shaker": .2, "Tambourine": .2, "Bongo": .3},
+       "Jungle": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Ride": .2, "Ride Ping": .2, "Crash": -.15, "Crash Trash": .2, "Shaker": .2,
+                  "Tambourine": .2, "Bongo Hi": -.3, "Bongo Lo": -.2, "Timbale": .3, "Cowbell": -.3},
+       "Breakbeat": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Hat Half Open": -.15, "Ride": .2, "Ride Bell": .2, "Crash": -.15, "Crash Splash": .2,
+                     "Tambourine": .2, "Shaker": .2, "Cowbell": -.3, "Conga": .25, "Bongo": .3, "Woodblock": -.3},
+       "Lo-fi Chill": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Ride": .15, "Ride Dark": .15, "Crash": -.15, "Shaker": .2, "Tambourine": .2,
+                       "Kalimba": -.25, "Wood Knock": -.3, "Conga Soft": .25, "Bell Soft": .3},
+       "Pop Rock": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Hat Half Open": -.2, "Crash": -.25, "Ride": .25, "Ride Bell": .25, "Crash 2": .3,
+                    "Splash": -.35, "China": .35, "Tambourine": .25, "Shaker": .25, "Cowbell": -.3, "Floor Tom": .4},
+       "Jazz": {"Closed Hat": -.2, "Foot Hat": -.2, "Open Hat": -.2, "Hat Half Open": -.2, "Brush Hat": -.2, "Crash": -.25, "Crash Dark": .3, "Splash": -.35,
+                "Ride": .15, "Ride Sizzle": .2, "Ride Bell": .15, "Brush Ride": .15, "Ride Swish": .15, "Brush Crash": -.25, "Shaker": .25, "Cowbell": -.3},
+       "Synthwave": {"Closed Hat": -.15, "Pedal Hat": -.15, "Open Hat": -.15, "Ride": .2, "Ride Bell": .2, "Crash": -.15, "Crash Shimmer": .2, "Tambourine": .15,
+                     "Shaker": .2, "Cowbell": -.25, "Clave": -.3, "Big Tom Lo": .3, "Big Tom Hi": -.15, "Syn Tom": -.25},
+       "Latin": {"Conga Open": .15, "Conga Mute": .15, "Conga Slap": .15, "Conga Bass": .15, "Quinto": .1, "Tumba": .3, "Bongo Macho": -.2, "Bongo Hembra": -.3,
+                 "Timbale Hi": .3, "Timbale Lo": .3, "Paila": .3, "Cowbell Lo": -.3, "Cowbell Hi": -.3, "Clave": -.25, "Guiro": .15, "Guiro Long": .15,
+                 "Maracas": .15, "Cabasa": -.2, "Egg Shaker": .15, "Caxixi": .15, "Agogo Hi": .2, "Agogo Lo": .15, "Tamborim": -.3, "Woodblock": -.25,
+                 "Castanets": -.3, "Whistle": .1, "Cuica Hi": .25, "Cuica Mid": .25, "Cuica Lo": .25, "Cuica Deep": .25},
+       "Afro": {"Djembe Bass": -.1, "Djembe Tone": -.1, "Djembe Slap": -.1, "Dundun": 0, "Sangban": .3, "Kenkeni": -.25, "Dundun Bell": .25, "Talking Drum": .15,
+                "Talking Drum Hi": .15, "Shekere": .15, "Seed Rattle": -.25, "Egg Shaker": .15, "Caxixi": .15, "Udu": -.15, "Udu Hi": -.15, "Balafon Lo": .25,
+                "Balafon Hi": .3, "Kalimba": -.3, "Log Drum": -.1, "Log Drum Hi": -.1, "Agogo Hi": .3, "Agogo Lo": .3, "Woodblock": -.3, "Conga": .2,
+                "Ashiko Bass": -.1, "Ashiko Tone": -.15, "Ashiko Slap": -.15, "Atumpan Lo": -.05, "Atumpan Hi": -.1, "Bata Open": .1, "Bata Slap": .1},
+       "Middle Eastern": {"Darbuka Doum": -.05, "Darbuka Tek": -.05, "Darbuka Ka": -.05, "Darbuka Slap": -.05, "Darbuka Roll": -.05, "Riq Jingles": .2, "Riq Doum": .2,
+                          "Riq Tek": .2, "Daf": -.15, "Daf Tek": -.15, "Bendir": -.15, "Bendir Slap": -.15, "Tar Frame": .15, "Davul Boom": 0, "Davul Stick": 0,
+                          "Zills": -.3, "Naqqara Hi": .3, "Naqqara Lo": .25, "Finger Snap": .3, "Sagat Muted": -.3, "Bell Tree": .3, "Egg Shaker": .2,
+                          "Tombak Tom": -.05, "Tombak Bak": -.05, "Kasik": .1, "Caxixi": .2, "Cabasa": .2},
+       "Indian": {"Tabla Na": -.15, "Tabla Tin": -.15, "Tabla Te": -.15, "Tabla Tun": -.15, "Bayan Ge": .1, "Bayan Ge Bend": .1, "Bayan Ke": .1,
+                  "Dholak Lo": .05, "Dholak Hi": .05, "Mridangam Tha": -.1, "Mridangam Dhi": -.1, "Mridangam Num": -.1, "Ghatam": .15, "Ghatam Hi": .15,
+                  "Kanjira": -.05, "Kanjira Bend": -.05, "Manjira": .3, "Manjira Muted": .3, "Ghungroo": -.3, "Egg Shaker": .15, "Gourd Shaker": .15,
+                  "Chimta": -.3, "Dhol Dagga": 0, "Dhol Tilli": 0, "Khol": .1, "Bell": .3, "Khartal": -.25, "Damru": -.25, "Pakhawaj Lo": -.05, "Pakhawaj Hi": -.05},
+       "Orchestral": {"Bass Drum": .05, "Bass Drum Soft": .05, "Timpani Lo": -.15, "Timpani Hi": -.1, "Snare Drum": .05, "Snare Roll": .05, "Clash Cymbals": -.2,
+                      "Suspended Cymbal": .2, "Tam-tam": .3, "Gong": .3, "Triangle": .3, "Glockenspiel": -.3, "Tubular Bell": -.3, "Xylophone": -.25,
+                      "Marimba": -.25, "Woodblock": .15, "Castanets": -.2, "Castanets Flair": -.2, "Tambourine": .15, "Sleigh Bells": .2, "Anvil": .3,
+                      "Whip": .2, "Ratchet": -.3, "Crotale": -.3, "Temple Block Hi": .3, "Temple Block Lo": .25, "Guiro": .25, "Bak": .25, "Maracas": .2},
+       "Foley": {"Door Knock": -.1, "Glass Clink": .3, "Bottle Tap": -.3, "Bottle Blow": -.25, "Keys Jingle": .15, "Paper Rustle": .15, "Finger Snap": -.05,
+                 "Pot Lid": .3, "Pan Hit": .3, "Stick Click": .15, "Coin Drop": .3, "Match Strike": -.3, "Water Drop": .3, "Chair Creak": -.3, "Zipper": -.3,
+                 "Spoon Tap": -.1, "Rubber Band": .3, "Window Tap": -.3, "Rice Jar": -.15, "Matchbox": -.25, "Pencil Tap": -.3},
+       "Metal and Bells": {"Anvil": -.25, "Iron Bell": .3, "Cowbell Lo": .3, "Cowbell": .3, "Gong": .25, "Singing Bowl": .3, "Pipe Hit": -.15, "Oil Drum": -.05,
+                           "Triangle": -.1, "Triangle Muted": -.1, "Wind Chimes": -.3, "Spring Hit": -.3, "Brake Drum": .3, "Sheet Metal": -.3, "Rail Hit": .1,
+                           "Tank Hit": -.1, "Tubular Bell": .3, "Sleigh Bells": .2, "Chain Drop": -.25, "Dark Bell": -.25, "Chain Rattle": .15},
+       "Synthetic": {"Zap Mid": .3, "Zap Hi": -.25, "Laser": -.15, "Blip": .15, "Blip Lo": .3, "FM Bell": .3, "Ring Metal": -.1, "Square Perc": -.2,
+                     "Click": -.3, "Glitch": .1, "Pluck Perc": -.3, "Resonant Ping": -.25, "Synth Shaker": .15, "Synth Cabasa": .2}}
 # 1.0.10 (Eetu: the brushes way too loud): brushes are played far softer than sticks. A tap sits some 9 dB under the kit's
 # stick snare, a slap 4 dB (loudest 10 ms). A sweep lasts, so an ear hears it far louder than its loudest moment says: the sweeps, stirs
 # and the roll are set by the sound check's ear-weighted 200 ms instead, level with the taps (13-16 dB under the snare), so the hands'
@@ -825,8 +834,10 @@ assert not set(PERC_BAND) & set(TRIM); TRIM.update(PERC_BAND)
 NAME_TRIM = [("Agogo", -6), ("Cuica", -6), ("^Triangle$", -7), ("Chimes", -8), ("Zill", -6)] # 1.0.7 (Eetu: way too loud), in every kit that has them
 # 1.0.7: Eetu found one high ringing sound after another "way too loud" (triangle, chimes, zills, crotale, coin drop, glass clink,
 # spoon tap): the loudness bench hears a thin high ring as quieter than an ear does. So every such sound without a trim of its own gets one.
+SPLASH_ALLOW = 2.5 # 1.0.13: the midrange splash lifts a crash's loudest 10 ms some 2.5 dB but its ear-weighted 400 ms under 1 dB
 def trimOf(kit, pname, role, layers):
     t = TRIM.get((kit, pname), 0) + sum(d for n, d in NAME_TRIM if re.search(n, pname))
+    if any(getattr(l, "splash", False) for l in layers): t += SPLASH_ALLOW
     t += SOUNDCHECK.get((kit, pname), 0)
     t += TOMTRIM.get((kit, pname), 0) # 1.0.12: the toms by ear (tomlevel.py)
     if kit == "Metal and Bells" and role != "kick": t -= 3

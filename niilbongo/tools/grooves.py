@@ -70,20 +70,23 @@ G(5, 2, "Hip-Hop Golden", 94, .15, {KICK: "X-x- ---- --X- -x--", SNARE: "---- X-
 G(5, 3, "Hip-Hop Head Nod", 88, .2, {B(0): "X--- ---- ---X ---- X--- ---- --X- ----", SNARE: "---- X--- ---- X---", B(12): "--x- ---- --x- --x-", CHAT: "x-x- x-x- x-x- x-x-", B(6): "---- ---x ---- ----", B(9): "---- ---- -x-- ----"})
 G(5, 4, "Hip-Hop Fill", 90, .18, {KICK: "X--- ---x --X- ----", SNARE: "---- X--- --.x X-XX", CHAT: "x-x- x-x- x--- ----", LTOM: "---- ---- ---- -x--", B(10): "---- ---- ---x ----"})
 # 6 Trap
-G(6, 0, "Trap Main", 140, 0, {B(0): "X--- ---- --X- ---- X--- ---- ---- X-x-", SNARE: "---- ---- X--- ----", CHAT: "xxxx xxxx xxxx xxxx xxxx xx.x xxxx x.xx", B(3): "---- ---- ---- ---- ---- ---- ---- xxxx",
-                              OHAT: "---- ---- ---- ---o", B(6): "---- ---- --x- ----"})
+G(6, 0, "Trap Main", 140, .14, {B(0): "X--- ---- --X- ---- X--- ---- ---- X-x-", SNARE: "---- ---- X--- ----",
+                                CHAT: "9-5- 7-46 8-5- 7--- 9-46 7-5- 8--- 6-5- 9-5- 7357 8-5- 7--- 9-5- 7-46 8-6- ----",
+                                ROLL(CHAT): "---- ---- ---- ---- ---- ---- --46 ---- ---- ---- ---- --57 ---- ---- ---- ----",
+                                OHAT: "---- ---- ---- ---- ---- ---- ---- ---o ---- ---- ---- ---- ---- ---- ---- ----", B(6): "---- ---- --x- ----"}) # 1.0.13 (Eetu: the hats "too monotonous", "more flow and swing"); its triplet burst is in TRIPROWS
 G(6, 1, "Trap Bounce", 145, 0, {B(0): "X--- --X- ---- -X-- X--- ---- --X- ----", CLAP: "---- ---- X--- ----", CHAT: "x-x- x-x- x-xx x-x- x-x- xxxx x-x- x-xx", B(7): "---- --x- ---- ---x", OHAT: "---- ---- ---- --o-"})
 G(6, 2, "Trap Dark", 130, 0, {B(1): "X--- ---- ---- --X- ---- ---- X--- ----", SNARE: "---- ---- X--- ----", B(4): "x-x- x-x- x-x- x-x-", B(3): "---- ---- ---- --xx ---- ---- ---- ----", B(7): "---x ---- ---- -x--", B(6): "---- x--- ---- ----"}) # 1.0.7 (Eetu: less Bell Perc): the rim click here
 G(6, 3, "Trap Drill", 142, 0, {B(0): "X--- ---- --X- ---- ---X ---- --X- ----", SNARE: "---- ---- X--- ---- ---- ---- X--- ----", ROLL(SNARE): "---- ---- ---- ---- ---- ---- ---- ooxX", CHAT: "x-xx -xx- x-xx -xx-", B(7): "---x ---- ---- ---x", OHAT: "---- ---- ---- -o--"})
 G(6, 4, "Trap Fill", 140, 0, {B(0): "X--- ---- --X- ----", SNARE: "---- ---- X--- ----", ROLL(SNARE): "---- ---- ---- oxxX", B(3): "---- xxxx ---- XXXX", CHAT: "xxxx ---- xx-- ----"})
 # 7 Synthwave
-G(7, 0, "Synthwave Main", 118, 0, {KICK: "X--- x--- X--- x---", SNARE: "---- X--- ---- X---", CHAT: "x-o- x-o- x-o- x-o-", B(5): "o-o- o-o- o-o- o-o-", B(0): "---- x--- ---- x---"})
+G(7, 0, "Synthwave Main", 118, 0, {KICK: "X--- x--- X--- x---", SNARE: "---- X--- ---- X---", CHAT: "8-5- 7-6- 8-5- 7-5-", B(5): "---- x--- ---- x---", B(0): "---- x--- ---- x---"}) # 1.0.13 (Eetu: the hats too far right, "dragging"): the tambourine on two and four, it doubled the hats
 G(7, 1, "Synthwave Drive", 110, 0, {KICK: "X--- ---x X-x- ----", B(0): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "---- ---- ---- --x-", B(6): "x--- --x- --x- x---"})
 G(7, 2, "Synthwave Outrun", 124, 0, {KICK: "X-x- X-x- X-x- X-x-", SNARE: "---- X--- ---- X---", CHAT: "xxxx xxxx xxxx xxxx", B(4): "---- x--- ---- x---", B(3): "---- ---- ---- ---- ---- ---- ---x --x-"})
 G(7, 3, "Synthwave Ballad", 92, 0, {KICK: "X--- ---- X-x- ----", B(0): "---- ---- X--- ----", CHAT: "x-x- x-x- x-x- x---", OHAT: "---- ---- ---- --x-", B(5): "--o- --o- --o- --o-", B(13): "---- ---- ---- --x-"}) # 1.0.7 (Eetu: more open hat than ride)
 G(7, 4, "Synthwave Tom Fill", 118, 0, {KICK: "X--- x--- X--- ----", B(2): "x-x- ---- ---- ----", HTOM: "---- x-x- ---- ----", MTOM: "---- ---- x-x- ----", B(1): "---- ---- ---- x-x-", B(0): "---- ---- ---- --XX"})
 # 8 Electro
-G(8, 0, "Electro Main", 128, .05, {KICK: "X--- ---X --X- ---- X--- ---X ---- -X--", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-xx", B(0): "---x ---- --x- ---- ---- --x- ---x ----", B(1): "x--x --x- --x- ----"})
+G(8, 0, "Electro Main", 128, .05, {KICK: "X--- ---X --X- ---- X--- ---X ---- -X--", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-xx", B(0): "---- ---- --o- ---- ---- ---- ---- ---o ---- ---- --o- ---- ---o ---- --.- -o--",
+                                 B(1): "o--o --.- ---- ---- ---- ---- o--o --.- o--o --.- ---- ---- ---- --.- o--. ----"}) # 1.0.13 (Eetu): they answer each other, softer
 G(8, 1, "Electro Planet", 126, 0, {KICK: "X--- --X- --X- ----", SNARE: "---- X--- ---- X---", CHAT: "xxxx xxxx xxxx xxxx", OHAT: "---- ---- ---- --x-", B(0): "x-x- --x- x--- --x-", CLAP: "---- ---- ---- X---"})
 G(8, 2, "Electro Funk", 112, .1, {KICK: "X--x ---- --X- -x--", CLAP: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(2): "---- --x- ---- ---x", B(3): "--x- ---- -x-- ----", B(4): ".x.x .x.x .x.x .x.x"})
 G(8, 3, "Electro Breaker", 132, 0, {KICK: "X--- ---- X-X- ---- X--X ---- --X- ----", SNARE: "---- X--- ---- X--x", CHAT: "x-xx x-xx x-xx x-xx", B(5): "---- ---- ---- ---- ---- ---- ---x ----", B(7): "--x- ---- ---- -x--"})
@@ -95,12 +98,12 @@ G(9, 2, "Breakbeat Big Beat", 128, 0, {B(0): "X--- ---X --X- ---- X--- --X- --X-
 G(9, 3, "Breakbeat Nu Skool", 135, 0, {KICK: "X--- ---- --X- -X-- ---X ---- --X- ----", SNARE: "---- X--- ---- X---", B(2): "---- --.- -.-- ---.", CHAT: "x-xx x-x- x-xx x-x-", RIDE: "---- ---- ---- ---- x-x- x-x- x-x- x-x-"})
 G(9, 4, "Breakbeat Fill", 112, .12, {KICK: "X-x- ---- --X- ----", SNARE: "---- X--. x.xx X-XX", HTOM: "---- ---- x--- ----", LTOM: "---- ---- ---- -x--", CHAT: "x-x- x-x- ---- ----"})
 # 10 Lo-fi Chill
-G(10, 0, "Lo-fi Main", 84, .2, {KICK: "X--- ---- -.X- ---- X--- ---o --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x-o- x-o- x-o- x-o-", B(3): "..o. ..o. ..o. ..o.", B(5): "---- ---- ---- ---- x--- ---- ---- ----"})
+G(10, 0, "Lo-fi Main", 84, .2, {KICK: "X--- ---- -.X- ---- X--- ---o --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x-o- x-o- x-o- x-o-", B(3): "..o. ..o. ..o. ..o.", B(6): "---- ---- ---- ---- ---- --.- ---- -o-."}) # 1.0.13 (Eetu: the "cowbell" does not fit): the kalimba gone, a soft wood knock answers in bar 2
 # 1.0.13 (Eetu: brushes only in the jazzy grooves built on them): Lo-fi Main's brush flick before each one is gone; Jazzhop, Cafe Loop,
 # Late Night, Dusty and Rainy keep the brushed snare as their backbeat
 G(10, 1, "Lo-fi Dusty", 78, .26, {B(0): "X--- ---x --X- ----", B(1): "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", B(4): "x--- ---- x--- ----", B(6): "---- ---x ---- ----"})
 G(10, 2, "Lo-fi Study", 72, .22, {KICK: "X--- ---- --X- -x--", B(2): "---- x--- ---- x---", B(3): "o.o. o.o. o.o. o.o.", B(8): "---- X--- ---- X---", B(5): "---- ---- ---- ---- --x- ---- -x-- ----"})
-G(10, 3, "Lo-fi Rainy", 80, .2, {B(12): "X--- ---- ---- X--- ---- --X- ---- ----", B(1): "---- ---- X--- ----", B(11): "x-x- x-x- x-x- x-x-", B(7): "---x ---- ---- --x-", B(9): "---- ---- ---- ---- ---- ---- ---x ----"})
+G(10, 3, "Lo-fi Rainy", 80, .2, {B(12): "X--- ---- ---- X--- ---- --X- ---- ----", B(1): "---- ---- X--- ----", B(11): "o-o- o-o- o-o- o-o-", B(7): "---x ---- ---- --x-", B(9): "---- ---- ---- ---- ---- ---- ---x ----"})
 G(10, 4, "Lo-fi Fill", 84, .2, {KICK: "X--- ---- -.X- ----", SNARE: "---- X--- ---- -.xX", B(13): "---- ---- --x- x---", CHAT: "x-o- x-o- x--- ----"})
 # 11 Pop Rock
 G(11, 0, "Rock Main", 100, 0, {KICK: "X--- ---- X-x- ---- X--- ---x X--- ----", SNARE: "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(2): "---- ---- ---- ---. ---- ---- ---. ----"})
@@ -190,8 +193,8 @@ G(13, 11, "Afro Talking Drum", 100, .1, M(
 # forms, with a tek roll (101) into the one (23 Tombak Tom, 24 Tombak Bak, 25 Kasik, 26 Bendir Slap, 27 Daf Tek; 20 Egg Shaker,
 # 28 Caxixi, 29 Cabasa)
 DAR = {"D": (0, "X"), "d": (0, "x"), "e": (0, "o"), "T": (1, "x"), "t": (1, "o"), "K": (2, "o"), "k": (2, "."), "S": (3, "x"), "s": (3, "o"), "R": (101, "o"), "Q": (101, "x")}
-G(14, 0, "Maqsum", 96, 0, M(L(ph("D-T- --T- d--- T---", "D-T- k-T- d-k- T-tk", "D-T- tkT- d-tk T-tk", "D-T- tkT- dktk RRQQ"), DAR),
-    {17: "o--- ---- o--- ----", 20: ph("x.xo o.xo x.oo x.oo", "x.xo o.xo x.oo xoxo")}))
+G(14, 0, "Maqsum", 96, 0, M(L(ph("D-T- --T- D--- T---", "D-T- k-T- D-k- T-tk", "D-T- --T- D-tk T---", "D-T- k-T- D-tk TtRQ"), DAR),
+    {4: ph("--.- --o- --.- --o-", "--.- --o- --.- -.o-", "--.- --o- --.- --o-", "--.- --o- --.- .o.o"), 17: ph("o--- ---- o--- ----", "o--- ---- o--- --.-")})) # 1.0.13 (Eetu: rework, the mix too far right)
 G(14, 1, "Baladi", 92, 0, M(L(ph("D-d- --T- d--- T---", "D-d- tkT- d-tk T-tk", "D-d- --T- d--- T-tk", "D-d- tkT- dktk TtRQ"), DAR),
     {16: "x-o- ---- o--- ----", 29: ph("x.o. x.o. x.o. x.oo", "x.o. x.ox o.o. x.o.")}))
 G(14, 2, "Saidi", 100, 0, M(L(ph("D-T- --d- d--- T---", "D-T- k-d- d-k- T-tk", "D-T- --d- d--- T---", "D-T- tkd- dktk RtQ-"), DAR),
@@ -222,9 +225,10 @@ G(14, 11, "Darbuka Pulse", 110, 0, M(L(ph("D-K- T-k- d-K- T-kk", "D-K- T-kT k-dK
 # 25 Damru, 26 Pakhawaj Lo, 27 Pakhawaj Hi, 28 Kanjira Bend; 22 Egg Shaker, 29 Gourd Shaker)
 TAB = {"X": [(0, "X"), (4, "X")], "D": [(0, "x"), (4, "x")], "d": [(0, "o"), (4, "o")], "H": [(1, "x"), (4, "x")], "h": [(1, "o"), (4, "o")],
        "G": (4, "x"), "g": (4, "o"), "W": (5, "x"), "w": (5, "o"), "A": [(0, "x"), (5, "x")], "N": (0, "x"), "n": (0, "o"), "I": (1, "x"), "i": (1, "o"),
-       "E": (2, "x"), "e": (2, "o"), "r": (2, "."), "K": (6, "x"), "k": (6, "o")}
-G(15, 0, "Keherwa", 90, 0, M(L(ph("X-g- n-E- N-k- H-n-", "Dgng Hngn Nknk Hngn", "D-gr n-E- N-kr A-nr", "D-ee kndE eKND EEKN"), TAB),
-    {22: ph("x.o. x.o. x.o. x.o.", "x.o. x.oo x.o. x.oo", "x.o. x.o. x.o. x.o.", "x.o. x.o. x.oo xoxo")}))
+       "E": (2, "x"), "e": (2, "o"), "r": (2, "."), "K": (6, "x"), "k": (6, "o"),
+       "m": (0, "."), "y": (1, "."), "q": (6, ".")} # 1.0.13: a fingertip's touch on Na, Tin and Ka
+G(15, 0, "Keherwa", 90, 0, M(L(ph("X-g- n-e- m-k- h-n-", "D-gr n-e- m-kr h-ny", "D-gr n-er y-w- y-nr", "D-er n-er D-er Derr"), TAB),
+    {22: ph("o-.- .-.- o-.- .-.-", "o-.- .-.- o-.- .-o-", "o-.- .-.- .-.- .-.-", "o-.- .-.- o-.- o-.-")})) # 1.0.13 (Eetu): the theka plainly, then with touches between, the khali half lighter with the bayan's bend, a tihai into the sam; the shaker a breath
 G(15, 1, "Teental", 96, 0, M(L(ph("X--r H-g- H--r D-g-", "D--r H-g- H--r D-gr", "D--r I--- I--r N-n-", "N-g- H--g H-ee KNEe"), TAB),
     {22: ph("x.o. x.o. x.o. x.o.", "x.o. x.o. x.o. x.oo", "x.o. o.o. x.o. o.o.", "x.o. x.o. x.oo xoxo")}))
 DHOL = {"D": (19, "X"), "d": (19, "x"), "e": (19, "o"), "T": (20, "x"), "t": (20, "o"), "r": (20, "."), "B": [(19, "x"), (20, "x")], "R": (120, "o"), "Q": (120, "x")}
@@ -255,7 +259,9 @@ G(15, 11, "Damru Pulse", 100, 0, M(L(ph("G-n- --n- g-W- n---", "G-n- --n- g-W- n
 # 1.0.7 (Eetu: not mix ready): dynamics in every part, snare rolls, far fewer loud bells and cymbals; the drums carry it
 G(16, 0, "Orchestral March", 80, 0, {0: "X--- ---- ---- ---- X--- ---- x--- ----", 2: "---- ---- ---- ---- ---- ---- ---- o-x-", 4: "---. X-.. ---. X-.. ---. X-.. ---- X---", ROLL(5): "---- ---- ---- ---- ---- ---- ..oo ----", 6: "o--- ---- ---- ---- ---- ---- ---- ----",
                                      10: "---- ---- ---- ---- ---- ---- ---- .---"})
-G(16, 1, "Orchestral Ostinato", 96, 0, {2: "X--o --x- X--o --x-", 3: "---- x--- ---- x-o-", 4: "..o. ..o. ..o. ..ox", 0: "X--- ---- ---- ---- x--- ---- ---- ----", 29: "---- ---- ---- ---- o-.- o-.- o-.- o-.-", 15: "--.- --o- --.- --o-"})
+G(16, 1, "Orchestral Ostinato", 96, 0, {2: ph("X--o --x- X--o --x-", "X--o --x- X--o --x-", "X--o --x- X--o --x-", "X--o --x- X-x- x-x-"), 3: ph("---- o--- ---- o-.-", "---- x--- ---- x-o-", "---- x--- ---- x-o-", "---- x--- ---- xoxo"),
+                                       4: ph("o-.. .-.. o-.. .-..", "o-.. .-.. o-.. .-o.", "x-.. o-.. x-.. o-..", "x-.. o-.. x-oo xoxx"), 0: "X--- ---- ---- ---- X--- ---- ---- --x-",
+                                       17: ph(REST, REST, "---- o--- ---- o---", "---- o--- ---- o-o-")}) # 1.0.13 (Eetu)
 G(16, 2, "Orchestral Epic", 70, 0, {0: "X--- ---- --x- ---- X--- --o- X--- ----", 23: "---- --o- ---- o-x- ---- ---- ---- ooxX", 2: "---- X--- ---- X--- ---- X--- ---- X---", 8: "o--- ---- ---- ---- ---- ---- ---- ----", ROLL(5): "---- ---- ---- ---- ---- ---- --.. ooxX"})
 # 17 Foley
 G(17, 0, "Foley Main", 96, .1, {0: "X--- ---- X--- ----", 1: "---- X--- ---- X---", 7: "x.x. x.x. x.x. x.x.", 8: "---- --x- ---- ----", 3: "---- ---- ---x ---- ---x ---- ---- ----", 12: "---x ---- -x-- ----", 25: "---- ---- ---- ---x"})
@@ -263,14 +269,19 @@ G(17, 1, "Foley Kitchen", 108, 0, {2: "X--- ---X --X- ----", 11: "---- X--- ----
 G(17, 2, "Foley Body", 88, .15, {22: "X--- --X- ---- X---", 9: "---- X--- ---- X---", 8: "--x- ---- --x- --x-", 0: "x--- x--- x--- x---", 21: "---x ---- ---- -x--", 23: "---- ---- ---x ----"})
 # 18 Metal and Bells
 # 1.0.8 (Eetu: horrible; slower, monotonic, cinematic, a sense of pressure): low booms and thuds carry them, one metal sound repeats, bells only mark the bar
-G(18, 0, "Bells Main", 80, 0, {5: "X--- ---- X--- --o-", 6: "---- ---- ---- x---", 9: "--o- --o- --o- --o-", 23: ".-.- .-.- .-.- .-.-", 7: "o--- ---- ---- ---- ---- ---- ---- ----", 18: "---- ---- ---- ---- ---- ---- ---- x---"})
+G(18, 0, "Bells Main", 80, 0, {5: "X--- ---- X--- --o-", 6: "---- ---- ---- x---", 9: "--o- --o- --o- --o-", 23: "4-2- 3-2- 4-2- 3-3-", 7: "o--- ---- ---- ---- ---- ---- ---- ----", 18: "---- ---- ---- ---- ---- ---- ---- x---"})
 G(18, 1, "Bells Gamelan", 72, 0, {10: "x-o- x-o- x-o- x-o-", 17: "---- o--- ---- o---", 7: "o--- ---- ---- ---- ---- ---- ---- ----", 5: "X--- ---- ---- ---- X--- ---- --x- ----"})
 G(18, 2, "Bells Factory", 96, 0, {5: "X--- ---- X--- ----", 15: "---- X--- ---- X---", 0: "--o- --o- --o- --ox", 23: "o.o. o.o. o.o. o.o.", 18: "---- ---- ---- ---- ---- ---- ---- x---"})
 # 19 Synthetic
-G(19, 0, "Synthetic Main", 126, 0, {11: "X--- X--- X--- X---", 15: "x.x. x.x. x.x. x.x.", 13: "---- x--- ---- x---", 4: "--x- ---x --x- ----", 6: "x--- ---- ---- ---- ---- ---- x--- ----", 0: "---- ---- ---- ---x ---- ---- ---- ----",
-                                    16: "---x ---- --x- ----", 20: "--x- --x- --x- --x-"})
-G(19, 1, "Synthetic Glitch", 140, 0, {19: "X--- ---X --X- ---- X--X ---- --X- ----", 18: "---- X--- ---- X---", 15: "x-xx -x-x x-x- xx-x", 14: ".x.. .x.x ..x. .x..", 2: "---- ---- ---x ----", 9: "--x- ---- ---- -x--"})
-G(19, 2, "Synthetic IDM", 110, .08, {11: "X--- ---- -X-- --X- ---X ---- X--- ----", 18: "---- X--- ---- ---- ---- X--- ---- -X--", 20: "x-x- xxx- x-x- x-xx", 5: "---x ---- x--- ----", 17: "--x- ---- ---- ---x", 7: "---- ---- ---- x-x-"})
+# 1.0.13 (Eetu: "the percussion is tinny"): it ran on a glitch at every sixteenth, the same in every bar. Now a soft shaker keeps the time with its
+# accent on the "and", the low blip calls and the square answers, the FM tom has the last word, and the glitch only runs into the next bar.
+G(19, 0, "Synthetic Main", 126, 0, {11: "X--- x--- X--- x--- X--- x--- X--- x--- X--- x--- X--- x--- X--- x--- X--- x---", 13: "---- 7--- ---- 8---",
+                                    20: "3264 3253 3264 3254 3264 3253 3265 3-4- 3264 3253 3264 3254 3264 3253 3265 ----",
+                                    5: "--8- -5-- ---- ---- --7- -5-- ---- 6--- --8- -5-- 6--- ---- --7- ---- ---- ----", 9: "---- ---- ---7 --5- ---- ---- --7- ---- ---- ---- ---7 --5- ---- --6- ---- ----",
+                                    7: "---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- 7--6 --8-", 15: "---- ---- ---- ---- ---- ---- ---- -345 ---- ---- ---- ---- ---- ---- ---- ----",
+                                    16: "---- ---- ---- ---- ---5 ---- ---- ---- ---- ---- ---- ---- ---5 --4- ---- ----", 6: "o--- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ---- ----"})
+G(19, 1, "Synthetic Glitch", 140, 0, {19: "X--- ---X --X- ---- X--X ---- --X- ----", 18: "---- X--- ---- X---", 15: "7-43 -6-4 7-5- 64-5", 14: ".x.. .x.x ..x. .x..", 2: "---- ---- ---x ----", 9: "--x- ---- ---- -x--"})
+G(19, 2, "Synthetic IDM", 110, .08, {11: "X--- ---- -X-- --X- ---X ---- X--- ----", 18: "---- X--- ---- ---- ---- X--- ---- -X--", 20: "7-4- 635- 6-4- 7-35", 5: "---x ---- x--- ----", 17: "--x- ---- ---- ---x", 7: "---- ---- ---- x-x-"})
 
 # ---------------------------------------------------------------- acoustic kits (1.0.1)
 # Jazz and shuffle grooves swing on triplets: a swing of -1/3 moves the last sixteenth of each beat onto the third
@@ -329,7 +340,7 @@ G(21, 8, "Jazz Fill", 140, T, {SNARE: "x--x x--x x--x X---", HTOM: "---- ---- --
 G(22, 0, "Metal Double Bass", 170, 0, {KICK: "X-x- x-x- x-x- x-x-", B(0): "-x-x -x-x -x-x -x-x", SNARE: "---- X--- ---- X---", RIDE: "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
 G(22, 1, "Metal Thrash", 200, 0, {KICK: "X--- X--- X--- X---", SNARE: "--X- --X- --X- --X-", CRASH: "X--- ---- ---- ----", B(12): "--x- x-x- x-x- x-x-"})
 G(22, 2, "Metal Groove", 110, 0, {KICK: "X--x --X- X-x- ---- X--- --xx -X-- ----", SNARE: "---- X--- ---- X---", B(12): "x-x- x-x- x-x- x-x-", B(2): "---- ---- ---- ---- ---- ---- ---- --x-"})
-G(22, 3, "Metal Blast Beat", 190, 0, {KICK: "x-x- x-x- x-x- x-x-", SNARE: "-x-x -x-x -x-x -x-x", RIDE: "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ----"})
+G(22, 3, "Metal Blast Beat", 190, 0, {KICK: "x-x- x-x- x-x- x-x-", SNARE: "-9-7 -8-7 -9-7 -8-6", RIDE: "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ----"})
 G(22, 4, "Metal Breakdown", 90, 0, {KICK: "X--- --X- -X-- ---- X-X- --X- ---- ----", OHAT: "x--- x--- x--- x---", B(2): "X--- ---- ---- ---- ---- ---- ---- ----", SNARE: "---- ---- X--- ----"})
 G(22, 5, "Metal Gallop", 150, 0, {KICK: "X-xx X-xx X-xx X-xx", SNARE: "---- X--- ---- X---", B(12): "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
 G(22, 6, "Metal Djent", 120, 0, {KICK: "X--X --X- -X-- X--- X-X- --X- ---X ----", SNARE: "---- ---- X--- ----", B(12): "x-x- x-x- x-x- x-x-", B(2): "X--- ---- ---- ---- ---- ---- ---- ----", B(5): "---- ---- ---- ---- ---- ---- ---- --x-"})
@@ -426,7 +437,7 @@ G(10, 6, "Lo-fi Sunday", 76, .22, {B(0): "X--- ---- -.X- ---- X--- ---- ---- ---
 G(10, 7, "Lo-fi Tape", 86, .2, {KICK: "X--- ---x --X- ----", SNARE: "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", B(4): "x--- ---- ---- ----", B(6): "---- ---- ---x ----"})
 G(10, 8, "Lo-fi Snaps", 74, .24, {KICK: "X--- ---- --X- ----", B(8): "---- X--- ---- X---", B(3): "o.o. o.o. o.o. o.o.", B(5): "---- ---- ---- ---- x--- ---- --x- ----"})
 G(10, 9, "Lo-fi Bedroom", 80, .2, {B(0): "X--- ---- --X- -x-- X--- ---- --X- ----", B(2): "---- X--- ---- X---", CHAT: "x-x- x-x- x-x- x-x-", B(7): "---- --x- ---- ---x"})
-G(10, 10, "Lo-fi Late Night", 70, .26, {B(12): "X--- ---- --X- ----", B(14): "---- ---- ---- ----", B(1): "---- X--- ---- X---", B(11): "x--x x--x x--x x--x", B(9): "---- ---- ---- ---x"})
+G(10, 10, "Lo-fi Late Night", 70, .26, {B(12): "X--- ---- --X- ----", B(14): "---- ---- ---- ----", B(1): "---- X--- ---- X---", B(11): "o--o o--o o--o o--o", B(9): "---- ---- ---- ---."}) # 1.0.13 (Eetu)
 G(10, 11, "Lo-fi Bossa", 84, .1, {KICK: "X--x X--x X--x X--x", B(2): "x--x --x- --x- ---- --x- -x-- x--- ----", CHAT: "x-x- x-x- x-x- x-x-", B(3): "..o. ..o. ..o. ..o."})
 # 11 Pop Rock
 G(11, 6, "Rock Anthem", 128, 0, {KICK: "X--- --x- X--- ----", SNARE: "---- X--- ---- X---", B(7): "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
@@ -434,7 +445,7 @@ G(11, 7, "Pop Ballad", 72, 0, {KICK: "X--- ---- X-x- ----", STICK: "---- X--- --
 G(11, 8, "Rock Punk", 170, 0, {KICK: "X--- X--- X--- X---", SNARE: "--X- --X- --X- --X-", CHAT: "x-x- x-x- x-x- x-x-", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
 G(11, 9, "Pop Funk", 108, .06, {KICK: "X--x --x- --X- -x--", SNARE: "---- X--. -.-- X--.", CHAT: "x.x. x.x. x.x. x.xo", B(8): "---- x--- ---- x---"})
 G(11, 10, "Rock Indie", 124, 0, {KICK: "X--- X--- X--- X---", SNARE: "---- X--- ---- X---", OHAT: "x-x- x-x- x-x- x-x-", B(8): "---- X--- ---- X---"})
-G(11, 11, "Rock Tom Groove", 110, 0, {KICK: "X--- ---- X--- ----", SNARE: "---- X--- ---- X---", B(11): "x-x- x-x- x-x- x-x-", LTOM: "---- ---- ---- --x-"})
+G(11, 11, "Rock Tom Groove", 110, 0, {KICK: "X--- ---- X--- ----", SNARE: "---- X--- ---- X---", B(11): "9-6- 7-5- 8-6- 7-6-", LTOM: "---- ---- ---- --x-"})
 # 12 Latin
 G(12, 4, "Latin Bolero", 80, 0, {5: "o-.. o-o- o-.. o-o-", 6: "---- --x- ---- --o-", 3: "---- ---- ---- x---", 0: "---- ---- x--- ----", 14: "x.x. x.x. x.x. x.x.", 12: "---- x--- ---- x---"})
 G(12, 5, "Latin Cha Cha", 116, 0, {11: "x--- x--- x--- x---", 13: "x-xx x-xx x-xx x-xx", 0: "---- --x- x--- --xx", 1: "x--- x--- ---- ----", 7: "---- ---- ---- ---- ---- ---- ---- x-x-", 12: "x--x --x- --x- x---"})
@@ -458,7 +469,9 @@ G(17, 6, "Foley Tick Tock", 120, 0, {12: "x--- x--- x--- x---", 20: "--x- --x- -
 G(18, 3, "Bells Chime", 66, 0, {1: "X--- ---- ---- ---- ---- ---- ---- ----", 8: "---- ---- o--- ---- ---- ---- ---- ----", 5: "x--- ---- ---- --o- x--- ---- ---- ----", 12: ".--- .--- .--- .---", 22: "---- ---- ---- ---- ---- ---- x--- ----"})
 G(18, 4, "Bells Steel Drum", 84, 0, {10: "x--o --x- x--o --x-", 6: "---- x--- ---- x---", 5: "X--- ---- X--- ----", 23: "..o. ..o. ..o. ..o."})
 G(18, 5, "Bells Clockwork", 90, 0, {9: "x-o- x-o- x-o- x-o-", 15: "---- x--- ---- x---", 5: "X--- ---- ---- ---- X--- ---- ---- --x-", 12: "..o. ..o. ..o. ..o."})
-G(18, 6, "Bells Pressure", 76, 0, {6: "x-o- x-o- x-o- x-o-", 5: "X--- ---- ---- ---- X--- ---- X--- ----", 18: "---- ---- ---- ---- ---- ---- ---- x---", 16: "---- ---- ---- ---- ---- ---- o--- ----", 2: "---- ---- o--- ----"})
+G(18, 6, "Bells Pressure", 76, 0, {5: ph("X--- ---- --o- ----", "X--- ---o ---- ----", "X--- ---- --o- --x-", "X--- ---o --x- ----"), 18: ph("---- ---- X--- ----", "---- ---- X--- ----", "---- ---- X--- ----", "---- ---- X--- --oo"),
+                                  6: ph("---- --.- ---- -o--", "---- --o- ---. ----", "---- --.- ---- -o--", "---- --o- ---- ----"), 12: ph("o-.- x-.- o-.- x-.-", "o-.- x-.- o-.- x-o-", "o-.- x-.- o-.- x-.-", "o-.- x-.- o-.- ----"),
+                                  15: ph(REST, "---- ---- ---- --.-", REST, "---- ---- ---- x-x-"), 2: ph("o--- ---- ---- ----", REST, "o--- ---- ---- ----", REST)}) # 1.0.13 (Eetu)
 # 19 Synthetic
 G(19, 3, "Synthetic Electro", 128, 0, {11: "X--- ---X --X- ----", 13: "---- X--- ---- X---", 20: "x-x- x-x- x-x- x-x-", 1: "--x- ---- ---x ----", 9: "---x --x- ---- --x-"})
 G(19, 4, "Synthetic Minimal", 122, 0, {19: "X--- X--- X--- X---", 14: "--x- --x- --x- --x-", 8: "---- ---- ---x ----", 4: "---- ---x ---- ----"})
@@ -487,11 +500,13 @@ G(21, 13, "Jazz Cool Ballad", 60, T, {RIDE: ph("5--- 6--5 5--- 6--5", "5--- 6--5
     LEGATO(C(5)): ph("4--4 4--4 4--4 4--4", "4--4 4--4 4--4 4--4", "4--4 5--5 5--5 6--6", "5--4 5--4 5--4 5--4"), C(2): ph("---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- ----", "---- ---- ---- 8---"),
     B(8): "2--- ---- ---- ----"})
 # 22 Metal
-G(22, 9, "Metal Power", 140, 0, {KICK: "X--- ---- X-X- ---- X--- --X- X--- ----", SNARE: "---- X--- ---- X---", CRASH: "x-x- x-x- x-x- x-x-"})
-G(22, 10, "Metal Doom", 66, 0, {KICK: "X--- ---- ---- ---- X--- ---- X--- ----", SNARE: "---- ---- X--- ----", B(3): "X--- ---- ---- ----", RIDE: "x--- x--- x--- x---"})
+# 1.0.13: a crash ridden for four bars on one side leaned the whole groove; the left one for two bars, then the right one, the beat over the "ands"
+G(22, 9, "Metal Power", 140, 0, {KICK: "X--- ---- X-X- ---- X--- --X- X--- ---- X--- ---- X-X- ---- X--- --X- X--- ----", SNARE: "---- X--- ---- X---",
+    CRASH: "9-5- 8-5- 9-5- 8-6- 9-5- 8-5- 9-5- 8-6- ---- ---- ---- ---- ---- ---- ---- ----", B(3): "---- ---- ---- ---- ---- ---- ---- ---- 9-5- 8-5- 9-5- 8-6- 9-5- 8-5- 9-5- 8-6-"})
+G(22, 10, "Metal Doom", 66, 0, {KICK: "X--- ---- ---- ---- X--- ---- X--- ----", SNARE: "---- ---- X--- ----", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----", B(3): "---- ---- ---- ---- X--- ---- ---- ----", RIDE: "x--- x--- x--- x---"})
 G(22, 11, "Metal Skank", 180, 0, {KICK: "X--- X--- X--- X---", SNARE: "--X- --X- --X- --X-", B(7): "X--- X--- X--- X---"})
 G(22, 12, "Metal Half Time", 140, 0, {KICK: "X-x- ---- X-x- ---- X--- --x- X--- ----", SNARE: "---- ---- X--- ----", B(12): "x--- x--- x--- x---", B(2): "---- ---- ---- ---- X--- ---- ---- ----", CRASH: "X--- ---- ---- ---- ---- ---- ---- ----"})
-G(22, 13, "Metal Tom Groove", 120, 0, {KICK: "X-x- X-x- X-x- X-x-", SNARE: "---- X--- ---- X---", B(10): "x-x- --x- x-x- --x-", HTOM: "---- ---- ---- -x--"})
+G(22, 13, "Metal Tom Groove", 120, 0, {KICK: "X-x- X-x- X-x- X-x-", SNARE: "---- X--- ---- X---", B(10): "9-6- --7- 8-6- --7-", HTOM: "---- ---- ---- -x--"})
 
 # ---------------------------------------------------------------- grooves after famous drum parts (1.0.2)
 # Eetu: mimic grooves from famous songs. Written from memory of well-known drum parts, in each kit's last free places;
@@ -560,7 +575,8 @@ G(11, 15, "Pop Wall Of Sound", 128, 0, {KICK: "X--- --X- X--- ----", SNARE: "---
 G(20, 15, "GM Clavinet Funk", 100, .12, {KICK: "X--- X--- X--- X---", SNARE: "---- X--- ---- X---", CHAT: "x.x. x.xo x.x. x.xo", OHAT: "---- ---- ---- ---- ---- ---- ---- --x-"})
 G(21, 14, "Jazz Jungle Toms", 190, T, {LTOM: "X--x x--x X--x x--x", KICK: "x--- x--- x--- x---", PHAT: "---- x--- ---- x---", LTOM2: "---- ---- ---- ---- ---- ---- X--- X---"})
 G(21, 15, "Jazz Second Line", 104, .18, {SNARE: "x-.x x-x. .x-x x-x.", KICK: "X--- ---x --X- ----", PHAT: "---- x--- ---- x---", B(13): "---- ---- ---- ---- ---- ---- --x- ----"})
-G(22, 14, "Metal Teen Riot", 116, 0, {KICK: "X-X- ---- -XX- ---- X-X- ---- -XX- --X-", SNARE: "---- X--- ---- X---", CRASH: "x-x- x-x- x-x- x-x-"})
+G(22, 14, "Metal Teen Riot", 116, 0, {KICK: "X-X- ---- -XX- ---- X-X- ---- -XX- --X- X-X- ---- -XX- ---- X-X- ---- -XX- --X-", SNARE: "---- X--- ---- X---",
+    CRASH: "9-6- 8-5- 9-6- 8-5- 9-6- 8-5- 9-6- 8-5- ---- ---- ---- ---- ---- ---- ---- ----", B(3): "---- ---- ---- ---- ---- ---- ---- ---- 9-6- 8-5- 9-6- 8-5- 9-6- 8-5- 9-6- 8-5-"})
 G(22, 15, "Metal Battery Ram", 190, 0, {KICK: "X--- X--- X--- X---", B(0): "--x- --x- --x- --x-", SNARE: "--X- --X- --X- --X-", RIDE: "x-x- x-x- x-x- x-x-", B(2): "X--- ---- ---- ---- ---- ---- ---- ----"})
 
 # ---------------------------------------------------------------- variations (1.0.1)
@@ -718,6 +734,7 @@ def rowfeel(kit, pad, feel_):
     """(push ms, drift ms) for a row: percussion leans ahead and wanders, a brush's sweeps wander; nothing in a tight groove."""
     if feel_ <= 0: return 0, 0
     if kit == 21 and 200 <= pad < 300 and 32 <= pad % 100 < 48: return 0, 12
+    if KITPADS[kit][1] == 1 and pad < 200 and kind_of(kit, pad % 100) in ("anchor", "perc"): return -3, 5 # 1.0.13: the drums of a percussion kit lean ahead together, a hand apart
     if pad < 200 and kind_of(kit, pad % 100) in ("shaker", "tamb", "perc"): return -8, 4
     if family(kit, pad % 100) == "tom" and kit in TOM_FEEL: return TOM_FEEL[kit] # 1.0.12: tom fills rush a little in rock, lay back in hip-hop and lo-fi
     if kit in LEAN and (family(kit, pad % 100) == "snare" or KITPADS[kit][2][pad % 100][1] == "clap"): return LEAN[kit], DRIFT.get(kit, {}).get("snare", 0)
@@ -1061,6 +1078,9 @@ def remake(g):
     return (num, kit, name, bpm, swing, steps, dict(sorted(parts.items())))
 CHANGES = {}
 GROOVES[:] = [remake(g) if g[0] < 4096 else g for g in GROOVES]
+# 1.0.13: rows on the triplet grid (24 steps a bar) for the grooves written by hand above, which hold sixteenths only
+TRIPROWS = {96: {TRIP(CHAT): "-" * 21 + "xxx" + "-" * 72}} # Trap Main: a triplet burst into bar 2
+GROOVES[:] = [(g[0], g[1], g[2], g[3], g[4], g[5], {**g[6], **TRIPROWS[g[0]]}) if g[0] in TRIPROWS else g for g in GROOVES]
 
 # 1.0.13 (long run, B5, the trap rule: hats roll in thirty-seconds or triplets, the velocity ramping up into the last note): the nine
 # trap grooves that never rolled get one where their two bars turn, on the last beat of the second bar (of the first, where a snare
@@ -1303,7 +1323,7 @@ MACHINE = dict(beat=(1, 1, 1, 1), back=None, arc={}, jit=0, ohat=(1.0, .9, .96, 
 PLAYER.update({
     1: dict(MACHINE, hat16=(1, .72, .84) * 5 + (1,)),                                   # Techno: a three-step accent cycle across the four beats
     2: dict(MACHINE, hat=(.82, .66, 1.0, .72), beat=(1.0, .9, .96, .88)),               # Trance: the off-beat bounce, the "and" on top
-    6: dict(MACHINE, hat=(1.0, .62, .84, .7), ramp=True, ohat=(1, 1, 1, 1)),           # Trap: the beat, then the "and", sixteenths soft; rolls rise
+    6: dict(MACHINE, hat=(1.0, .6, .72, .66), beat=(1.0, .86, .95, .84), ramp=True, ohat=(1, 1, 1, 1)), # Trap: the beat, then the "and", sixteenths soft; rolls rise; 1.0.13 (Eetu: "too monotonous"): deeper, and an accent cycle across the bar
     7: dict(MACHINE, hat=(.86, .62, 1.0, .66), beat=(1.0, .9, .96, .88)),               # Synthwave: the eighties machine's off-beat accent
     8: dict(MACHINE, hat=(.9, .64, 1.0, .7), beat=(1.0, .9, .96, .88))})               # Electro: off-beat accents and an accent cycle across the bar
 CLAPS = ("Clap", "Snap")
@@ -1394,7 +1414,7 @@ DRUMMER = dict(beat=(1.0, .9, .96, .88), back=(.94, 1.0), kick=(1.0, .96, .93, .
 PLAYER.update({
     3: dict(DRUMMER, hat=(1.0, .75, .88, .75), jit=.04),    # DnB
     4: dict(DRUMMER, hat=(1.0, .66, .8, .68), jit=.06),     # Jungle
-    9: dict(DRUMMER, hat=(1.0, .5, .68, .54), beat=(1.0, .82, .93, .8), back=(.88, 1.0), kick=(1.0, .86, .78, .7), jit=.16, kickjit=.14, wander=(.09, .07), ghostvar=.85), # Breakbeat (1.0.13: Eetu, more natural, then "improve dynamics a bit")
+    9: dict(DRUMMER, hat=(.92, .46, .7, .5), beat=(1.0, .86, .95, .84), back=(.94, 1.0), kick=(1.0, .88, .82, .76), jit=.05, kickjit=.06, wander=(.08, .07), ghostvar=.8), # Breakbeat (1.0.13: Eetu, more natural, then "improve dynamics a bit")
     5: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07),    # Hip-Hop
     10: dict(DRUMMER, hat=(1.0, .62, .76, .56), jit=.07)})  # Lo-fi Chill
 # The live kits: GM Acoustic a rock drummer (GMD rock: "e" .61, "and" .79, "a" .75); Metal tight, the cymbal hand accenting the beat,
@@ -1490,7 +1510,9 @@ PLAYED = {0: "played by a producer's hand: hat accents on the \"and\", an accent
 # level: the hand comes off an open stroke softer, grows into the next one, a run of taps swells towards where it is going, no two the
 # same; the open strokes lean on the bar's one and follow the player's strength, which rises and falls over a bar or two (walk(), as
 # Breakbeat's); the shakers move with it but never above their written level.
-HANDPLAY = {12: .8, 13: .8, 14: .9, 15: 1.0} # how far each kit's player moves (Indian the most: tabla is all touch)
+HANDPLAY = {12: 1.0, 13: 1.0, 14: 1.1, 15: 1.2, 16: .7, 17: .8, 18: .7} # how far each kit's player moves (Indian the most: tabla is all touch)
+SHAKE = ((1.0, .85, .78, 1.0), (.9, .85, .84, .92), (.96, .85, .78, 1.0), (.88, .92, .84, 1.1))  # by beat, by sixteenth
+GUIRO = ((1.0, .8, .66, .8), (.92, .8, .7, .84), (.97, .8, .66, .8), (.9, .8, .72, .88))       # the long scrape on the beat, the two short ones under it
 def handplay(g):
     num, kit, name, bpm, swing, steps, parts = g
     if kit not in HANDPLAY or steps % 16: return g
@@ -1523,13 +1545,20 @@ def handplay(g):
                 nv = min(.45, max(.1, max(v, .24) * f)) # the 1.0.11 taps sat at .2, a shade under a hand's light touch
             r = out[p]; out[p] = r[:i] + digit(nv) + r[i + 1:]
     for p in parts: # shakers and rattles: moved by the player's strength, never above what is written
-        if p >= 300 or p % 100 >= len(pads) or kind_of(kit, p % 100) != "shaker" or not vary: continue
-        rnd = random.Random(num * 2671 + p); r = list(parts[p])
-        for i, c in enumerate(parts[p]):
-            if c in V: r[i] = digit(min(V[c], max(.1, V[c] * (1 + body[i]) * (1 + .07 * rnd.uniform(-1, 1)))))
+        if p >= 300 or p % 100 >= len(pads): continue
+        kind = kind_of(kit, p % 100); at = [i for i, c in enumerate(parts[p]) if c in V]; r = list(parts[p])
+        if not at or kind not in ("shaker", "perc") or p in drums: continue
+        rnd = random.Random(num * 2671 + p); top = max(V[parts[p][i]] for i in at)
+        for i in at:
+            v = V[parts[p][i]]; beat, pos = i % 16 // 4, i % 4; in_bar = sum(1 for j in at if j // 16 == i // 16)
+            if kind == "shaker": # 1.0.13 (Eetu: "more of a human sound"): an arm leans on the one and the three, passes lightly over the "and" and swings into the next beat; it was strong, weak, strong, weak
+                f = (GUIRO if "Guiro" in pads[p % 100][0] else SHAKE)[beat][pos] if in_bar > 4 else 1.0
+            else: # bells, clave, blocks: the bar's first stroke leads, the others step under it and lean towards the next bar
+                k = sum(1 for j in at if j // 16 == i // 16 and j < i); f = 1.0 if k == 0 or in_bar < 3 else (.84, .94)[k % 2 == 0] if k < in_bar - 1 else .9
+            r[i] = digit(min(top if v < .5 and kind == "shaker" else v, max(.1, v * f * (1 + vary * body[i]) * (1 + vary * .07 * rnd.uniform(-1, 1)))))
         out[p] = "".join(r)
     if out != parts:
-        if num in CHANGES: CHANGES[num].append("played by a hand drummer: taps that grow into the open strokes and come off them, the strength rising and falling over the bars")
+        if num in CHANGES: CHANGES[num].append("played by a hand drummer: taps that grow into the open strokes and come off them, the strength rising and falling over the bars" if kit < 16 else "the players' strength rising and falling over the bars")
         return (num, kit, name, bpm, swing, steps, out)
     return g
 # Stage 3 (long-run C1): the families stepped in loudness the way a drummer plays them. A Sparse groove is played softer, a Busy one and a
@@ -1711,8 +1740,53 @@ def phrase(g):
     if v == parts: return g
     if num in CHANGES: CHANGES[num].extend(log)
     return (num, kit, name, bpm, swing, steps, {p: r for p, r in v.items() if hits(r)})
+# ---------------------------------------------------------------- 1.0.13: open hats (Eetu on the one-song-per-kit demo)
+# "Utilize more open hat in general in many grooves; the use of only closed makes for a monotonous and machine-like sound." Measured
+# before: a third of the main grooves had an open hat at all (DnB, Electro and Lo-fi under one in five). A drummer lifts the hat
+# where a phrase turns: so wherever two bars go by on the closed hat alone, the second one opens it, on the "and" of four (in a
+# live kit's first pair now and then on the "and" of two, the disco bark), and the closed stroke after it goes so it can ring
+# until the foot or the next stroke closes it. Machine kits get it as a producer would step it in: the same place every two bars.
+# Not in the Intro (thin on purpose), Open hats, Ride, fills, the jazz kit (its foot keeps two and four) or the brushed grooves.
+OPEN_SKIP = ("Intro", "Open hats", "Ride", "Fill")
+def openhats(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    fam, label = FAMILY.get(num, (num, ""))
+    drum = kit < 12 or kit >= 20; pads = KITPADS[kit][2]
+    if not drum or kit == 21 or label in OPEN_SKIP or num in SPECIAL_FILL or steps % 16 or steps < 32 or any(w in name for w in ("Fill", "Roll", "Waltz")): return g
+    if CHAT not in parts or kind_of(kit, CHAT) != "kit" or OHAT >= len(pads) or pads[OHAT][1] != "ohat": return g
+    if any(200 <= p < 300 for p in parts) or any("Brush" in pads[p % 100][0] for p in parts if p % 100 < len(pads)): return g
+    v = dict(parts); bars = steps // 16; tri = swing < 0
+    if hits(v[CHAT]) < 3 * bars: return g # a hat that only marks the beat now and then: nothing to open
+    role = lambda p: pads[p % 100][1] if p % 100 < len(pads) else ""
+    def busy(i): # a cymbal or both hands already there, or a fill around it (toms, rolls, triplets: the hands are on the drums)
+        if any(p < 100 and role(p) in ("cym", "ride") and v[p][i] in V for p in v if p != CHAT): return True
+        lo, hi = i - 2, min(steps, i + 2)
+        for p, r in v.items():
+            if p >= 100 or role(p) == "tom" or family(kit, p % 100) == "tom":
+                a, z = (lo * 3 // 2, hi * 3 // 2) if p >= 300 else (lo, hi)
+                if any(c in V for c in r[max(0, a):z]): return True
+        return sum(1 for p, r in v.items() if p < 100 and p != CHAT and limb_of(kit, p) in ("snare", "rim", "clap", "hat", "ohat", "ride", "cym", "tom") and r[i] in V) > 1
+    rnd = random.Random(fam * 7919 + 17); added = 0
+    o = v.get(OHAT, "-" * steps)
+    for u in range(0, bars - 1, 2):
+        if any(o[i] in V for i in range(u * 16, u * 16 + 32)): continue
+        b = u + 1; last = b == bars - 1
+        places = (14, 10) if kit in PROGRAMMED or last or rnd.random() < .7 else (6, 14)
+        if tri: places = (15, 11) if places[0] == 14 else (7, 15)
+        for a in places:
+            i = b * 16 + a
+            if busy(i): continue
+            c = v[CHAT][i]
+            vel = min(.8, max(.5, V[c] if c in V else .6))
+            o = put(o, i, digit(vel)); v[CHAT] = put(v[CHAT], i, "-")
+            if i + 1 < steps and v[CHAT][i + 1] in V and (i + 1) % 4: v[CHAT] = put(v[CHAT], i + 1, "-") # let it ring into the next beat
+            added += 1; break
+    if not added: return g
+    v[OHAT] = o
+    if num in CHANGES: CHANGES[num].append("an open hat where two bars went by on the closed hat alone")
+    return (num, kit, name, bpm, swing, steps, v)
 MAINPARTS = {g[0]: g[6] for g in GROOVES if g[0] < 4096}
-GROOVES[:] = [familylevel(handplay(player(phrase(ghosts(two_hands(g)))))) for g in GROOVES]
+GROOVES[:] = [familylevel(handplay(player(openhats(phrase(ghosts(two_hands(g))))))) for g in GROOVES]
 
 # ---------------------------------------------------------------- writing
 def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit, lean in ms)

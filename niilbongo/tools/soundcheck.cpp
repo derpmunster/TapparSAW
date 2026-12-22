@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
     const int only = argc > 4 ? atoi(argv[4]) : -1; // and only this kit
     for (int k = 0; k < kNumFactoryKits; ++k) {
         if (only >= 0 && k != only) continue;
-        Kit kit = factoryKit(k); kit.applyFx(state, false);
+        Kit kit = factoryKit(k); kit.applyFx(state, false); for (auto& p : kit.pad) for (auto& l : p.layer) l.vary = 0; // 1.0.13: the hit as set, without its round-robin difference
         for (int i = 0; i < kPads; ++i) {
             if (kit.pad[i].empty()) continue;
             dp = fresh(); Drums& d = *dp;

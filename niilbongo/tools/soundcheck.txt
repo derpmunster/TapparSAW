@@ -42,7 +42,7 @@ Foley|Spoon Tap|-18.1
 Foley|Water Drop|-6.6
 Foley|Window Tap|-10
 Foley|Zipper|-11.8
-GM Acoustic|Chinese Cymbal|-2.4
+GM Acoustic|Chinese Cymbal|-5.6
 GM Acoustic|Cowbell|-4.9
 GM Acoustic|Hi Timbale|-0.6
 GM Acoustic|High Agogo|-0.8
@@ -158,3 +158,8 @@ Trance|Downlifter|-9.9
 Trance|Ride Bell|-1.2
 Trance|Snare 2|-7.5
 Trap|Bell Perc|-11.3
+GM Acoustic|Crash|-1.4
+GM Acoustic|Crash 2|-1.1
+Lo-fi Chill|Crash|-1.0
+Hip-Hop|Crash|-0.7
+Pop Rock|Crash|-0.6

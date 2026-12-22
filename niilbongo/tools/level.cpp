@@ -1,5 +1,5 @@
 // Measures every factory pad, for kits.py: "kit pad loudness", the loudest 10 ms in dB with the pad's level at 0 dB.
-// Also checks that every pad sounds, stays finite and ends. Report lines start with '#'.
+// Also checks that every pad sounds, stays finite and ends. 1.0.13: the hit without its round-robin difference (Vary), which can be 1 dB either way. Report lines start with '#'.
 #include <cstdio>
 #include <memory>
 #include "../engine/Drums.h"
@@ -13,7 +13,7 @@ int main() {
             if (kit.pad[i].empty()) continue;
             dp = fresh(); Drums& d = *dp;
             { std::lock_guard<std::mutex> g(d.edit); d.kit = kit; float* m = d.kit.master; m[MRevLevel] = m[MDlyLevel] = m[MComp] = m[MGlue] = m[MTape] = m[MLimit] = 0; m[MVolume] = 0;
-              for (auto& p : d.kit.pad) { p.fx.level = 0; p.fx.reverb = p.fx.delay = 0; p.fx.pan = 0; } for (auto& f : d.kit.fxs) f.trim = 0; } /* 1.0.8: the FX state's loudness trim is not the pad's */
+              for (auto& p : d.kit.pad) { p.fx.level = 0; p.fx.reverb = p.fx.delay = 0; p.fx.pan = 0; for (auto& l : p.layer) l.vary = 0; } for (auto& f : d.kit.fxs) f.trim = 0; } /* 1.0.8: the FX state's loudness trim is not the pad's */
             d.flush(); d.trigger(i, 1);
             const int n = 48000 * 10; std::vector<float> L(n), R(n);
             for (int at = 0; at < n; at += 480) { float* o[2] = {L.data() + at, R.data() + at}; d.render(o, 1, 480); }

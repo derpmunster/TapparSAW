@@ -15,6 +15,7 @@ constexpr int kMaxHits = 512;
 struct GrooveHit { float at; uint8_t pad; uint8_t step; float vel; float len = 2; }; // at, len: in sixteenths (at from the start, swing and feel included)
 struct Pattern {
     int number = -1, kit = -1, steps = 0, count = 0; float bpm = 120, swing = 0, feel = 0; char name[32] = "No groove";
+    float push[64] = {}, drift[64] = {}; // 1.0.13 (B6): where the groove's player puts each pad, in sixteenths (its row's pad@push~drift), for Flair's own notes
     GrooveHit hit[kMaxHits];
 };
 
@@ -183,11 +184,21 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
     uint64_t used = 0; for (int i = 0; i < p.count; ++i) used |= 1ull << (p.hit[i].pad & 63);
     const bool brush = drums && p.kit == 21 && (used >> 32 & 0xFFFF) != 0; // 1.0.11 (Eetu: the toms in the brush fills sound bad): a brush groove (the Jazz kit's bank C) fills with brush strokes, no sticks or toms. 1.0.12: only the Jazz kit's bank C, the other kits' C1 to C3 are toms
     const int crash = brush ? 47 : 13;
+    // 1.0.13 (long run, B6): the notes Flair adds are played by the groove's own drummer: a note's strength follows the kit's accent
+    // map (kPlayerAccent: the time-keeping hand times the bar's accent cycle, as grooves.py plays the written grooves), it varies as
+    // much as the player's do, and it sits where that player puts the drum (its row's push and drift, and the feel's give). A note a
+    // variation moves takes the strength and the swing of its new place. Its own random numbers, so where Flair puts notes stays.
+    const float* accMap = p.kit >= 0 && p.kit < 23 ? kPlayerAccent[p.kit] : nullptr; const float jit = p.kit >= 0 && p.kit < 23 ? kPlayerJitter[p.kit] : 0.f;
+    uint32_t ps = seed ^ 0x27D4EB2Fu; auto pr = [&] { ps = ps * 1664525u + 1013904223u; return (int)(ps >> 9 & 0xFFFF) / 32767.5f - 1; }; // -1..1
+    auto acc = [&](int s) { return accMap ? accMap[s & 15] : 1.f; };
     std::vector<int> extra; for (int pad = 0; pad < 64; ++pad) if ((used & mask) >> pad & 1 && !(drums && (pad == 0 || pad == 13 || pad == 15 || pad == 47))) extra.push_back(pad); // ghost hits: what the groove plays, not the kick or the big cymbals
     if (drums && !brush && (mask >> 2 & 1) && !(used >> 2 & 1)) extra.push_back(2);
     std::vector<int> run; if (brush) { for (int pad : {32, 33, 33, 34}) if (mask >> pad & 1) run.push_back(pad); } /* tap, accents, a slap */ else if (drums) { for (int pad : {2, 2, 14, 11, 9, 7, 5}) if (mask >> pad & 1) run.push_back(pad); } if (run.empty()) run = extra; if (run.empty()) for (int pad = 0; pad < 64; ++pad) if (used >> pad & 1) run.push_back(pad);
     auto stepOf = [](const GrooveHit& h) { return (int)h.step; };
     auto put = [&](int s, int pad, float vel) { if (s < 0 || s >= total || s > 255) return; for (auto& h : v) if (stepOf(h) == s && h.pad == pad) { h.vel = std::max(h.vel, vel); return; } v.push_back({s + (s & 1 ? swing : 0.f), (uint8_t)pad, (uint8_t)s, std::clamp(vel, .05f, 1.f)}); };
+    auto played = [&](int s, int pad, float vel) { if (s < 0 || s >= total || s > 255) return; for (auto& h : v) if (stepOf(h) == s && h.pad == pad) { h.vel = std::max(h.vel, vel); return; }
+        const float at = s + (s & 1 ? swing : 0.f) + (p.feel > 0 ? p.push[pad & 63] + p.drift[pad & 63] * pr() + p.feel * .09f * pr() : 0.f);
+        v.push_back({std::clamp(at, 0.f, total - .01f), (uint8_t)pad, (uint8_t)s, std::clamp(vel * acc(s) * (1 + jit * pr()), .05f, 1.f)}); };
     auto putAt = [&](float at, int pad, float vel) { if (at < 0 || at >= total || at > 255) return; for (auto& h : v) if (std::fabs(h.at - at) < .01f && h.pad == pad) { h.vel = std::max(h.vel, vel); return; } v.push_back({at, (uint8_t)pad, (uint8_t)at, std::clamp(vel, .05f, 1.f)}); };
     for (int part : {FVary, FHits, FFill, FPause}) { const FlairPart& q = f.part[part]; if (q.every <= 0 || q.amount <= 0) continue;
         const int len = std::clamp((int)q.len, 1, 16);
@@ -196,9 +207,10 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
             auto in = [&](const GrooveHit& h) { return stepOf(h) >= w0 && stepOf(h) < w1; };
             if (part == FVary) { const size_t n = v.size();
                 for (size_t i = 0; i < n; ++i) { if (!in(v[i]) || (v[i].pad == 0 && (drums || v[i].step % 16 == 0)) || (drums && (v[i].pad == 2 || v[i].pad == 3) && v[i].step % 8 == 4)) continue; /* 1.0.7 (Eetu: a side stick where the kick should be): the kick and the backbeat are the groove, a variation leaves them alone */ const float r = rnd(), k = rnd();
-                    if (r < a * .45f) { if (k < .4f) v[i].vel = 0; /* dropped */ else if (k < .8f) { const int to = stepOf(v[i]) + (k < .6f ? 1 : -1); if (to >= w0 && to < w1) { v[i].at += to - stepOf(v[i]); v[i].step = (uint8_t)to; } } else v[i].vel = v[i].vel > .7f ? .45f : 1.f; }
-                    else if (r > 1 - a * .2f && stepOf(v[i]) + 1 < w1) put(stepOf(v[i]) + 1, v[i].pad, .4f); } }
-            else if (part == FHits) { if (!extra.empty()) for (int s = w0; s < w1; ++s) { const float r = rnd(), k = rnd(), l = rnd(); if (r < a * .35f) { bool kick = false; for (auto& h : v) kick |= drums && h.pad == 0 && stepOf(h) == s; if (!kick) put(s, extra[std::min(extra.size() - 1, (size_t)(k * extra.size()))], .3f + .25f * l); } } } /* never on top of a kick */
+                    if (r < a * .45f) { if (k < .4f) v[i].vel = 0; /* dropped */ else if (k < .8f) { const int from = stepOf(v[i]), to = from + (k < .6f ? 1 : -1); if (to >= w0 && to < w1) { const bool grid = std::fabs(v[i].at - from - (from & 1 ? swing : 0.f)) < .3f;
+                        v[i].at += to - from + (grid ? ((to & 1) - (from & 1)) * swing : 0.f); v[i].vel = std::clamp(v[i].vel * acc(to) / std::max(.05f, acc(from)), .05f, 1.f); v[i].step = (uint8_t)to; } } else v[i].vel = v[i].vel > .7f ? .45f : 1.f; }
+                    else if (r > 1 - a * .2f && stepOf(v[i]) + 1 < w1) played(stepOf(v[i]) + 1, v[i].pad, .4f); } }
+            else if (part == FHits) { if (!extra.empty()) for (int s = w0; s < w1; ++s) { const float r = rnd(), k = rnd(), l = rnd(); if (r < a * .35f) { bool kick = false; for (auto& h : v) kick |= drums && h.pad == 0 && stepOf(h) == s; if (!kick) played(s, extra[std::min(extra.size() - 1, (size_t)(k * extra.size()))], .3f + .25f * l); } } } /* never on top of a kick */
             else if (part == FFill && drums && !brush) { // 1.0.12: a drummer's fill (drummerFill above)
                 FillNote o[96]; const int m = drummerFill(o, 96, p.kit, mask, p.bpm, swing, w0 % 16, len, a, rnd); if (m == 0) continue;
                 const float ms = 15000.f / std::clamp(p.bpm, 40.f, 400.f); bool kicks = false; float first = 1e9f;
@@ -226,7 +238,7 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
                     if (q.pad != 0) prevPad = q.pad;
                     const float t = w0 + q.t; const bool on = std::fabs(t - std::round(t)) < 1e-3f;
                     if (dt == 0 && on) put((int)std::lround(t), q.pad, q.vel);
-                    else { const float at = t + (on && ((int)std::lround(t) & 1) ? swing : 0.f) + dt; if (at >= 0 && at < total && at <= 255) { bool dup = false; for (auto& h : v) if (std::fabs(h.at - at) < .01f && h.pad == q.pad) { h.vel = std::max(h.vel, q.vel); dup = true; }
+                    else { const float at = t + (on && ((int)std::lround(t) & 1) ? swing : 0.f) + dt + (human ? p.push[q.pad & 63] : 0.f); /* B6: the snare where the groove's snare sits */ if (at >= 0 && at < total && at <= 255) { bool dup = false; for (auto& h : v) if (std::fabs(h.at - at) < .01f && h.pad == q.pad) { h.vel = std::max(h.vel, q.vel); dup = true; }
                         if (!dup) v.push_back({at, q.pad, (uint8_t)std::clamp((int)std::lround(t), 0, 255), std::clamp(q.vel, .05f, 1.f)}); } } }
                 if (q.pos == 2 && a >= .5f) { const int next = w1 % total; if (mask >> crash & 1) put(next, crash, .9f); if (mask & 1) put(next, 0, 1.f); } } // out of a big fill: crash and kick on the one
             else if (part == FFill) {
@@ -234,7 +246,7 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
                 const int stride = a < .34f && len >= 4 ? 2 : 1; int at = 0;
                 for (int s = w0; s < w1; s += stride) { const float t = (s - w0) / (float)len, r = rnd(), k = rnd(); if (r > .75f + .25f * a && s + stride < w1) continue;
                     if (drums) at = std::min((int)run.size() - 1, (int)(t * run.size() + (a > .5f ? k * 1.2f - .2f : 0))); else at = std::clamp(at + (k < .35f ? -1 : k < .7f ? 0 : 1), 0, (int)run.size() - 1);
-                    put(s, run[std::max(0, at)], s + stride >= w1 ? 1.f : .55f + .4f * t); }
+                    if (s + stride >= w1) put(s, run[std::max(0, at)], 1.f); else played(s, run[std::max(0, at)], .55f + .4f * t); }
                 if (drums && q.pos == 2 && a >= .5f) { const int next = w1 % total; if (mask >> crash & 1) put(next, crash, .9f); if (mask & 1) put(next, 0, brush ? .6f : 1.f); } } // out of a big fill: crash and kick on the one
             else for (auto& h : v) if (in(h)) { const float r = rnd(); if (a >= 1 || (drums ? h.pad != 0 : r > (1 - a) * .5f)) h.vel = 0; } /* 1.0.7: below 100 % a drum groove's pause keeps the kick going and drops the rest */
             v.erase(std::remove_if(v.begin(), v.end(), [](const GrooveHit& h) { return h.vel <= 0; }), v.end());
@@ -264,6 +276,7 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
         const bool roll = pad >= 100 && pad < 200, legato = pad >= 200 && pad < 300, trip = pad >= 300; pad %= 100; /* 1.0.7: a row numbered pad + 100 is a roll, two thirty-second notes a step */
         const int limit = trip ? p.steps * 3 / 2 : p.steps; /* 1.0.12: a row numbered pad + 300 is on the triplet grid, 24 steps a bar (fills in triplets) */
         const int first = p.count; /* 1.0.10: a row numbered pad + 200 is legato, each hit held until the next one on it (a brush's sweeps) */
+        if (!roll && !legato && !trip && g.feel > 0) { p.push[pad & 63] = push * msSteps * humanize; p.drift[pad & 63] = drift * msSteps * humanize; } // 1.0.13 (B6): for Flair
         for (int i = 0; *s && *s != ';'; ++s, ++i) {
             float v = *s == 'X' ? 1.f : *s == 'x' ? .8f : *s == 'o' ? .6f : *s == '.' ? .35f : *s >= '1' && *s <= '9' ? (*s - '0') * .1f : 0.f;
             const float lean = v > 0 && g.feel > 0 && (push != 0 || drift != 0) ? (push + drift * dr()) * msSteps * humanize : 0.f; // none in a tight groove

@@ -340,11 +340,13 @@ G(22, 8, "Metal Fill", 170, 0, {KICK: "x-x- x-x- x-x- x-x-", B(0): "-x-x -x-x -x
 # Eetu: more grooves for every kit. New places after the old ones, so no number moves; each gets its family of variations below.
 # 0 House
 G(0, 5, "House Garage", 130, .22, {KICK: "X--- ---- --X- ---- X--- ---x ---- ----", SNARE: "---- X--- ---- X---", CHAT: "x.x. x.x. x.x. x.x.", OHAT: "--o- ---- --o- ----", B(0): "..o. ..o. ..o. ..o.", B(7): "---- ---- ---x ----"})
-G(0, 6, "House Disco", 122, .08, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", CHAT: "x--- x--- x--- x---", B(1): "x.x. x.x. x.x. x.x.", B(3): "---- ---- --x- -x-- ---- ---x --x- ----"})
+# 1.0.13 (long run, B5, the house rule: layered claps): Disco and Soulful lay the Clap Room under the clap, French Touch a snap,
+# Jack Track a second snare, softer, so the backbeat is two sounds as a producer stacks it
+G(0, 6, "House Disco", 122, .08, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", B(6): "---- o--- ---- o---", OHAT: "--x- --x- --x- --x-", CHAT: "x--- x--- x--- x---", B(1): "x.x. x.x. x.x. x.x.", B(3): "---- ---- --x- -x-- ---- ---x --x- ----"})
 G(0, 7, "House Afro", 122, .12, {KICK: "X--- x--- X--- x---", B(2): "--x- -x-- --x- ---x", B(3): "x--- ---x -x-- --x-", B(4): "---- ---- x--- ----", B(9): "x--x --x- --x- x---", B(0): "x.x. x.x. x.x. x.x.", STICK: "---- x--- ---- x---"})
 G(0, 8, "House Minimal", 124, .06, {KICK: "X--- X--- X--- X---", STICK: "---- --x- ---- ---x", CHAT: "--x- --x- --x- --x-", B(0): ".-.- .-.- .-.- .-.-", B(7): "---- x--- ---- x---", B(14): "---- ---- ---- ----"})
 G(0, 9, "House Piano", 124, .1, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", B(6): "---- x--- ---- x---", OHAT: "--x- --x- --x- --x-", CHAT: "x.x. x.x. x.x. x.xx", B(1): "---- x--- ---- x---"})
-G(0, 10, "House Soulful", 120, .16, {KICK: "X--- x--- X--- x---", CLAP: "---- x--- ---- x---", CHAT: "x-.- x-.- x-.- x-.x", OHAT: "--o- --o- --o- --o-", B(1): "o.o. o.o. o.o. o.o.", B(5): "---- ---- ---- --x- ---- ---- ---- ----"})
+G(0, 10, "House Soulful", 120, .16, {KICK: "X--- x--- X--- x---", CLAP: "---- x--- ---- x---", B(6): "---- o--- ---- o---", CHAT: "x-.- x-.- x-.- x-.x", OHAT: "--o- --o- --o- --o-", B(1): "o.o. o.o. o.o. o.o.", B(5): "---- ---- ---- --x- ---- ---- ---- ----"})
 G(0, 11, "House Build", 124, .1, {KICK: "X--- X--- X--- X--- X--- X--- X-X- X-X-", CLAP: "---- x--- ---- x--- ---- x--- x-x- xxxx", CHAT: "x-x- x-x- x-x- x-x- xxxx xxxx xxxx xxxx", B(0): "..o. ..o. ..o. ..o."})
 # 1 Techno
 G(1, 5, "Techno Rolling", 132, 0, {KICK: "X--- X--- X--- X---", B(0): "--.. --.. --.. --..", OHAT: "--x- --x- --x- --x-", CHAT: "x-xx x-xx x-xx x-xx", B(8): "---- x--- ---- ----"})
@@ -468,7 +470,7 @@ G(20, 12, "GM Reggae Rockers", 80, .16, {KICK: "X--- X--- X--- X---", STICK: "--
 G(20, 13, "GM Samba", 100, 0, {KICK: "X--x X--x X--x X--x", STICK: "x--x --x- --x- -x-- x--x --x- -x-- x-x-", CHAT: "x.x. x.x. x.x. x.x.", B(2): "---- x--- ---- x---"})
 G(20, 14, "GM Half Time Shuffle", 84, T, {KICK: "X--- ---x ---- ---- X--- ---- ---- ---x", SNARE: "---- ---- X--- ----", B(4): "---- ---- ---- ----", CHAT: "x--x x--x x--x x--x", B(7): "---- ---- ---- ----"})
 # 21 Jazz
-G(21, 9, "Jazz Two Feel", 120, T, {RIDE: "x--- X--x x--- X--x", PHAT: "---- x--- ---- x---", KICK: "o--- ---- o--- ----"})
+G(21, 9, "Jazz Two Feel", 120, T, {RIDE: "x--- X--x x--- X--x", PHAT: "---- x--- ---- x---", KICK: "4--- ---- 4--- ----"}) # 1.0.13 (B5): the kick feathered on one and three
 # 1.0.11 Up tempo (the brief's brush time at 180): short swishes every swung eighth, accents on two and four, taps on a few "ands"
 G(21, 10, "Jazz Brushes Up", 180, T, {
     LEGATO(C(4)): ph("4--4 4--4 4--4 4--4", "4--4 4--4 4--4 4--4", "4--5 5--5 6--6 6--6", "5--4 5--4 5--4 5--4"),
@@ -495,8 +497,8 @@ G(22, 13, "Metal Tom Groove", 120, 0, {KICK: "X-x- X-x- X-x- X-x-", SNARE: "----
 # Eetu: mimic grooves from famous songs. Written from memory of well-known drum parts, in each kit's last free places;
 # the names hint at the style and never use a song's or an artist's name.
 # 0 House
-G(0, 12, "House French Touch", 121, .06, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", CHAT: "xxox xxox xxox xxox", B(1): "---- x--- ---- x---"})
-G(0, 13, "House Jack Track", 122, .12, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", SNARE: "---- ---- ---- ---- ---- ---- --.. xxxx", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "--x- --x- --x- --x-", B(5): "x--x --x- --x- x---"})
+G(0, 12, "House French Touch", 121, .06, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", B(7): "---- o--- ---- o---", OHAT: "--x- --x- --x- --x-", CHAT: "xxox xxox xxox xxox", B(1): "---- x--- ---- x---"})
+G(0, 13, "House Jack Track", 122, .12, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", SNARE2: "---- o--- ---- o---", SNARE: "---- ---- ---- ---- ---- ---- --.. xxxx", CHAT: "x-x- x-x- x-x- x-x-", OHAT: "--x- --x- --x- --x-", B(5): "x--x --x- --x- x---"})
 G(0, 14, "House Organ Anthem", 120, .1, {KICK: "X--- X--- X--- X---", CLAP: "---- X--- ---- X---", OHAT: "--x- --x- --x- --x-", SNARE: "---- ---. ---- -.-.", B(0): "x.x. x.x. x.x. x.x."})
 G(0, 15, "House Paradise Loft", 118, .14, {KICK: "X--- X--- X--- X---", CLAP: "---- x--- ---- x---", B(2): "--x- -x-- --x- ---x", B(3): "---- ---x ---- --x-", B(1): "x.x. x.x. x.x. x.x.", OHAT: "--o- --o- --o- --o-", B(5): "x--- --x- ---- x---"})
 # 1 Techno
@@ -567,6 +569,10 @@ G(22, 15, "Metal Battery Ram", 190, 0, {KICK: "X--- X--- X--- X---", B(0): "--x-
 # number is 4096 + its groove's number * 8 + its place in the family; never renumber, only add.
 LABELS = {1: "Variation", 2: "Busy", 3: "Intro", 4: "Break", 5: "Fill", 6: "Crash in", 7: "Half time"}
 BACK, HATS_, TOMS = (SNARE, CLAP, SNARE2, STICK), (CHAT, PHAT, OHAT, RIDE), (HTOM, MTOM, LTOM, HTOM2, MTOM2, LTOM2)
+# 1.0.13 (long run): the timelines a whole band plays to (clave, bells, agogo, the cymbals that keep the tala) never move, in a phrase or a variation
+TIMELINE = ("Clave", "Cowbell", "Bell", "Agogo", "Tamborim", "Woodblock", "Triangle", "Zills", "Manjira", "Khartal", "Chimta", "Kalimba", "Balafon",
+            "Glockenspiel", "Xylophone", "Marimba", "Tubular", "Crotale", "Bowl", "Gong", "Chimes", "Castanets", "Whistle", "Cuica")
+def timeline(kit, p): pads = KITPADS[kit][2]; return p % 100 < len(pads) and any(w in pads[p % 100][0] for w in TIMELINE)
 FAMILY = {}  # number -> (family number, label)
 
 def put(s, i, c): return s[:i] + c + s[i + 1:]
@@ -624,10 +630,22 @@ def variants(kit, name, bpm, swing, steps, parts, num=0):
     # 3 Intro: the kick and the hats only (percussion: the two busiest parts)
     if drum: v = {p: s for p, s in parts.items() if p == KICK or p in hats}
     else: v = {p: parts[p] for p in sorted(parts, key=lambda p: -hits(parts[p]))[:2]}
+    if brush: v = {p: s for p, s in parts.items() if 200 <= p < 300 or p == PHAT} or v # 1.0.13 (long run, B4): a brush ballad starts on the sweep and the foot, the ride comes in with the verse
+    # 1.0.13 (long run, B4): the intro is the lightest section, under the Sparse verse: its time-keeping part plays half as much,
+    # as in Sparse (a programmed kit keeps the off-beats, a drummer the beats; a shaker keeps its eighths)
+    for t in [t for t in (hats[:1] if drum else sorted(v, key=lambda p: -hits(v[p]))[:1]) if t in v]:
+        r = v[t]; at = [i for i, c in enumerate(r) if c in V]; ons = sum(1 for i in at if i % 4 == 0)
+        if not drum and kind_of(kit, t % 100) in ("shaker", "tamb"): keep = lambda i: i % 2 == 0
+        elif ons and len(at) > ons: keep = (lambda i: i % 4 == 2) if kit in (0, 1, 2, 6, 7, 8, 19) and any(i % 4 == 2 for i in at) else (lambda i: i % 4 == 0)
+        else: keep = lambda i, a=at: a.index(i) % 2 == 0
+        q = "".join(c if c not in V or keep(i) else "-" for i, c in enumerate(r))
+        if hits(q) >= bars * 2 and q != r: v[t] = q
     if sum(hits(s) for s in v.values()) >= 4: out[3] = v
-    # 4 Break: no kick and no backbeat
-    v = {p: s for p, s in parts.items() if p != KICK and p not in back}
-    if drum and not brush and RIDE not in v and CHAT not in v: v[CHAT] = "x-x-" * (steps // 4)
+    # 4 Break: no kick and no backbeat. 1.0.13 (long run, B4): by what each pad is, so a Sub Kick, a Kick Room, a Snare Brush or a Hand
+    # Clap leaves too (three breaks kept theirs, added hats and came out louder than their main); a brush's sweep stays
+    role = lambda p: KITPADS[kit][2][p % 100][1] if p % 100 < len(KITPADS[kit][2]) else ""
+    v = {p: s for p, s in parts.items() if p != KICK and p not in back and not (drum and not 200 <= p < 300 and role(p) in ("kick", "snare", "clap"))}
+    if drum and not brush and not any(not 200 <= p < 300 and role(p) in ("hat", "ohat", "ride") for p in v): v[CHAT] = "x-x-" * (steps // 4)
     if sum(hits(s) for s in v.values()) >= 4: out[4] = v
     # 5 Fill: the last half bar turns into a fill
     v = {p: s[:steps - 8] + "-" * 8 for p, s in parts.items()}
@@ -655,9 +673,12 @@ def variants(kit, name, bpm, swing, steps, parts, num=0):
     # 7 Half time: the backbeat on the third beat only, the kick on one and the "and" of three
     if drum and bpm >= 110 and kit not in (3, 4, 21) and "Half" not in name and back:
         v = dict(parts); main = back[0]
-        for p in back: v[p] = "-" * steps
-        v[main] = ("-" * 8 + "X" + "-" * 7) * bars
-        if KICK in v: v[KICK] = ("X" + "-" * 9 + "x" + "-" * 5) * bars
+        if sum(1 for i in range(4, steps, 8) if any(parts[p][i] in V for p in back)) >= bars: # a backbeat in every bar
+            for p in back: v[p] = "-" * steps
+            v[main] = ("-" * 8 + "X" + "-" * 7) * bars
+            if KICK in v: v[KICK] = ("X" + "-" * 9 + "x" + "-" * 5) * bars
+        elif KICK in v: # 1.0.13 (long run, B4): a breakdown without one keeps its own claps, and the kick plays every other one
+            v[KICK] = ("X" + "-" * 31) * (bars // 2) if bars % 2 == 0 else ("X" + "-" * 15) * bars
         out[7] = v
     return out
 
@@ -1041,6 +1062,42 @@ def remake(g):
 CHANGES = {}
 GROOVES[:] = [remake(g) if g[0] < 4096 else g for g in GROOVES]
 
+# 1.0.13 (long run, B5, the trap rule: hats roll in thirty-seconds or triplets, the velocity ramping up into the last note): the nine
+# trap grooves that never rolled get one where their two bars turn, on the last beat of the second bar (of the first, where a snare
+# roll is already there), half a beat in bar 2 of a four-bar groove and a whole beat into the next phrase; the drill grooves roll in
+# triplets, the rest in thirty-seconds. Written into the main, so every variation keeps it (the intro, kick and hats, leaves it out)
+TRAP_HAT = {1: CHAT, 3: CHAT, 6: CHAT, 8: B(4), 9: CHAT, 11: CHAT, 13: CHAT, 14: CHAT, 15: B(4)} # slot: the hat that rolls
+def traproll(g):
+    num, kit, name, bpm, swing, steps, parts = g
+    if kit != 6 or num >= 4096 or num % 16 not in TRAP_HAT: return g
+    hat = TRAP_HAT[num % 16]; v = dict(parts); bars = steps // 16; drill = "Drill" in name; at = []
+    def taken(s): # another roll in that beat: the snare's, the Hat Roll pad's
+        return any(c in V for p, r in v.items() if p != hat and (100 <= p < 200 or p >= 300 or "Roll" in KITPADS[6][2][p % 100][0])
+                   for c in (r[s * 3 // 2:s * 3 // 2 + 6] if p >= 300 else r[s:s + 4]))
+    for b in range(1, bars, 2):
+        s = b * 16 + 12
+        if taken(s): s -= 16
+        if taken(s): continue
+        a, n = (s, 4) if b == bars - 1 else (s + 2, 2)
+        v[hat] = v[hat][:a] + "-" * n + v[hat][a + n:]
+        if drill:
+            t = a * 3 // 2; ramp = "345678"[-n * 3 // 2:]; r = v.get(TRIP(hat), "-" * (steps * 3 // 2))
+            v[TRIP(hat)] = r[:t] + ramp + r[t + len(ramp):]
+        else:
+            ramp = "4567"[-n:]; r = v.get(ROLL(hat), "-" * steps)
+            v[ROLL(hat)] = r[:a] + ramp + r[a + n:]
+        at.append(a)
+    if not at: return g
+    CHANGES.setdefault(num, []).append("hat rolls in %s rising into the beat (the trap rule), from step %s" % ("triplets" if drill else "thirty-seconds", " and ".join(str(a + 1) for a in at)))
+    return (num, kit, name, bpm, swing, steps, v)
+GROOVES[:] = [traproll(g) for g in GROOVES]
+# 1.0.13 (long run, B5): a jazz drummer's swing straightens as the tempo rises. Measured: the short note of the pair stays near
+# 100 ms while the beat shrinks (Friberg and Sundstrom 2002, four drummers, 110 to 330 BPM), and the ratio holds near 2:1 up to
+# about 200 BPM (Honing and de Haas 2008). So above 200 BPM the long note gets what is left of the beat: 1.7 to 1 at 220 (Up Tempo).
+def jazz_swing(bpm):
+    r = min(2.0, (60000 / bpm - 100) / 100); return round(4 * r / (r + 1) - 3, 4)
+GROOVES[:] = [(n, k, nm, b, jazz_swing(b) if k == 21 and abs(s - T) < 1e-6 and b > 200 else s, st, p) for (n, k, nm, b, s, st, p) in GROOVES]
+
 for g in list(GROOVES):
     num, kit, name, bpm, swing, steps, parts = g
     if num >= 4096 or "Fill" in name or "Roll" in name or steps % 16 or "Waltz" in name: continue
@@ -1087,7 +1144,7 @@ def variants2(kit, name, bpm, swing, steps, parts, num=0):
     hats = [p for p in HATS_ if p in parts] if drum else by[:1]
     out = {0: dict(parts), 1: dict(parts)}
     # 2 Ghost notes: quiet strokes around the backbeat (percussion: around the second busiest part)
-    for t in [back[0]] if back else by[1:2] if drum else by[1:] + by[:1]: # 1.0.11: the next part along when this one has no room (the hand drums already carry 40 % ghosts)
+    for t in [back[0]] if back else by[1:2] if drum else [q for q in by[1:] + by[:1] if not timeline(kit, q)]: # 1.0.13 (B5): never on the clave or a bell; 1.0.11: the next part along when this one has no room (the hand drums already carry 40 % ghosts)
         v = dict(parts)
         for b in range(bars):
             for i in ((3, 15) if tri else (2, 7, 9, 14)):
@@ -1125,7 +1182,7 @@ def variants2(kit, name, bpm, swing, steps, parts, num=0):
         v[PHAT] = "".join("x" if i % 8 == 4 else c for i, c in enumerate(v.get(PHAT, "-" * steps)))
         out[5] = v
     # 6 Syncopated: the low drum pushes ahead of the beat
-    low = KICK if KICK in parts else (min(parts) if not drum else next((p for p in parts if hits(parts[p]) and p not in BACK + HATS_ + TOMS and p != CRASH), None))
+    low = KICK if KICK in parts else (min((p for p in parts if not timeline(kit, p)), default=min(parts)) if not drum else next((p for p in parts if hits(parts[p]) and p not in BACK + HATS_ + TOMS and p != CRASH), None))
     if low is not None:
         v = dict(parts); s = v[low]
         for b in range(bars):
@@ -1144,8 +1201,10 @@ def variants2(kit, name, bpm, swing, steps, parts, num=0):
         if v != parts: out[6] = v
     # 7 Accents: the time-keeping part leans on the beat, everything between it softer
     v = dict(parts)
-    for t in hats[:1]:
-        v[t] = "".join("X" if c in V and i % 4 == 0 else SOFTER.get(c, c) for i, c in enumerate(v[t]))
+    for t in sorted(hats, key=lambda p: -hits(parts[p]))[:1] if drum else hats[:1]: # 1.0.13 (B5): the busiest keeps time (a jazz drummer's ride, not the foot)
+        at = [i for i, c in enumerate(v[t]) if c in V]
+        acc = set(at[::3]) if kit == 1 and len(at) >= 12 * bars else {i for i in at if i % 4 == 0} # techno: the accent cycles in threes across the bar line
+        v[t] = "".join("X" if i in acc else SOFTER.get(c, c) for i, c in enumerate(v[t]))
     if v != parts: out[7] = v
     return out
 
@@ -1274,7 +1333,8 @@ def player(g):
     if label == "Accents" or num in SPECIAL_FILL or steps % 16: return g
     if kit == 21 and any(200 <= p < 300 for p in parts): return g # the brush grooves stay as made by hand
     P = PLAYER[kit]; vary = 0 if label == "Tight" else 1; bars = steps // 16; arc = P["arc"].get(bars, (1.0,) * bars)
-    bw = walk(num * 977 + 5, steps * 2, P["wander"][0]) if P.get("wander") and vary else None
+    song = FAMILY.get(num, (num, ""))[0] # 1.0.13 (B4): the strength rises and falls the same way in every section of a song, so a section is louder or softer by what it plays
+    bw = walk(song * 977 + 5, steps * 2, P["wander"][0]) if P.get("wander") and vary else None
     out = {}
     for p, row in parts.items():
         q = p % 100; nm = KITPADS[kit][2][q][0] if q < len(KITPADS[kit][2]) else ""; fam = family(kit, q); kind = kind_of(kit, q)
@@ -1292,7 +1352,7 @@ def player(g):
         elif P.get("kick") and fam == "kick" and p < 100 and len(at) >= 2 * bars: what = "kick"
         else: out[p] = row; continue # kick, toms, crash, pedal hat, risers (and a machine's snare and clap): as written
         rnd = random.Random(num * 7919 + p * 31 + 13); r = list(row); shaped = len({row[i] for i in at if V[row[i]] > .35}) > 1
-        lw = walk(num * 131 + LIMB.get(what, 9), steps * 2, P["wander"][1]) if P.get("wander") and vary and what in LIMB else None
+        lw = walk(song * 131 + LIMB.get(what, 9), steps * 2, P["wander"][1]) if P.get("wander") and vary and what in LIMB else None
         for i in at:
             v = V[row[i]]; s = i / 1.5 if trip else i; b = min(bars - 1, int(s // 16)); pos = int(s) % 4; beat = int(s) % 16 // 4
             mood = 1 + bw[int(s)] + lw[int(s)] if lw else 1.0 # the player's strength rises and falls over a bar or two, all limbs and each its own
@@ -1390,7 +1450,7 @@ def ghosts(g):
     num, kit, name, bpm, swing, steps, parts = g
     if kit not in GHOST or steps % 16: return g
     label = FAMILY.get(num, (num, ""))[1]
-    if label in ("Accents", "Sparse", "Intro", "Break", "Half time") or num in SPECIAL_FILL: return g
+    if label in ("Sparse", "Intro", "Break", "Half time") or num in SPECIAL_FILL: return g # 1.0.13 (B5): Accents keeps its ghosts
     floor, places = GHOST[kit]; roles = KITPADS[kit][2]; bars = steps // 16
     role = lambda p: roles[p % 100][1] if p % 100 < len(roles) else ""
     sn = [p for p in parts if p < 100 and family(kit, p) == "snare" and role(p) == "snare"]
@@ -1477,11 +1537,18 @@ def handplay(g):
 # Against their base groove, Sparse -0.2 -> -1.3, Busy +0.1 -> +0.7, Crash in +0.1 -> +0.5 LU (Intro -2.6, Break -2.9, Half time -1.9 already were);
 # the steps are big because velocities are written in tenths. The limiter takes no more (90th percentile +0.3 dB in Busy).
 FAMILY_LEVEL = {"Sparse": (.86, .86), "Busy": (1.06, 1.22), "Crash in": (1.05, 1.26)} # (kick, snare and clap; everything else)
+# 1.0.13 (long run, B4): a song's sections in order, measured as each loop's loudness with its gaps (K-weighted, ungated, like
+# short-term loudness; the gated kind reads a kick-only intro as loud as the groove): the intro the lightest, under the Sparse verse,
+# the break and the half-time section under the main. Before: 112 of 284 intros were within 2 dB of their main, 94 louder than or
+# level with their Sparse, 100 of 293 breaks within 1 dB of the main, 13 half-time sections over it. A programmed intro keeps its
+# kick at the main's level (a DJ mixes on it); a drummer plays the whole intro softer.
+FAMILY_LEVEL.update({"Intro": (.8, .8), "Break": (.8, .8), "Half time": (.9, .9)})
+PROGRAMMED_LEVEL = {"Intro": (1.0, .8), "Sparse": (1.0, .86)} # 1.0.13 (B4): a producer's kick is the same in every section; the parts around it come and go
 def familylevel(g):
     num, kit, name, bpm, swing, steps, parts = g
     label = FAMILY.get(num, (num, ""))[1]
     if label not in FAMILY_LEVEL: return g
-    hard, rest = FAMILY_LEVEL[label]; pads = KITPADS[kit][2]; out = {}
+    hard, rest = PROGRAMMED_LEVEL[label] if kit in (0, 1, 2, 6, 7, 8, 19) and label in PROGRAMMED_LEVEL else FAMILY_LEVEL[label]; pads = KITPADS[kit][2]; out = {}
     for p, row in parts.items():
         q = p % 100; f = hard if q < len(pads) and (family(kit, q) in ("kick", "snare") or pads[q][1] == "clap") else rest
         out[p] = "".join(digit(min(1.0, max(.1, V[c] * f))) if c in V else c for c in row)
@@ -1497,11 +1564,9 @@ def familylevel(g):
 # wherever the loop does not end in a fill to land (65 families crashed every two or four bars).
 PROGRAMMED = (0, 1, 2, 6, 7, 8, 19)
 OSTINATO = (16, 18)
-TIMELINE = ("Clave", "Cowbell", "Bell", "Agogo", "Tamborim", "Woodblock", "Triangle", "Zills", "Manjira", "Khartal", "Chimta", "Kalimba", "Balafon",
-            "Glockenspiel", "Xylophone", "Marimba", "Tubular", "Crotale", "Bowl", "Gong", "Chimes", "Castanets", "Whistle", "Cuica")
 PHRASE_OPS = {5: ("kick", "ghost", "ohat"), 10: ("kick", "ghost", "ohat"), 3: ("ghost", "kick", "ohat"), 4: ("ghost", "kick", "ohat"), 9: ("ghost", "kick", "ohat"),
               11: ("ohat", "kick", "ghost"), 20: ("ohat", "kick", "ghost"), 21: ("kick", "comp", "ghost"), 22: ("kick", "ghost")}  # bars 2 and 3, most idiomatic first
-SETUP_OPS = {5: ("kick", "ohat", "drag"), 10: ("kick", "ohat", "drag"), 3: ("drag", "ohat", "kick"), 4: ("drag", "ohat", "kick"), 9: ("drag", "ohat", "kick"),
+SETUP_OPS = {5: ("kick", "ohat", "drag"), 10: ("kick", "ohat", "drag"), 3: ("drag", "ohat", "kick"), 4: ("ruff", "drag", "ohat", "kick"), 9: ("ruff", "drag", "ohat", "kick"),
              11: ("ohat", "drag", "kick"), 20: ("ohat", "drag", "kick"), 21: ("drag", "comp", "kick"), 22: ("drag", "kick")}  # bar 4
 def bar_notes(parts, b, half=False):
     out = set()
@@ -1522,7 +1587,7 @@ def phrase(g):
         for p in lone: del v[p]
         if lone: log.append("the crash on the one left to the Crash in variation, for where a section starts")
     bars = steps // 16; tri = swing < 0; fam = FAMILY.get(num, (num, ""))[0]
-    if kit in PROGRAMMED or bars < 2 or any(200 <= p < 300 for p in v) or kit == 21 and any(32 <= p % 100 < 48 for p in v): # brushes (bank C) stay as made by hand
+    if kit in PROGRAMMED or bars < 2 or any(200 <= p < 300 for p in v) or kit == 21 and any(32 <= p % 100 < 48 for p in list(v) + list(MAINPARTS.get(fam, {}))): # brushes (bank C) stay as made by hand, in every section of their family
         return g if not log else (num, kit, name, bpm, swing, steps, v)
     drum = kit < 12 or kit >= 20; role = lambda p: pads[p % 100][1] if p % 100 < len(pads) else ""
     nm = lambda p: pads[p % 100][0] if p % 100 < len(pads) else ""
@@ -1559,6 +1624,15 @@ def phrase(g):
         if p is None or any(w[p][j] in V for j in (i - 1, i)) or hands(w, i) > 1: return None
         if any(q < 300 and family(kit, q % 100) == "tom" and any(w[q][j] in V for j in (i - 2, i - 1, i)) for q in w): return None
         u = dict(w); u[p] = put(w[p], i, "."); return u
+    def op_ruff(w, b): # 1.0.13 (B5, chopped breaks): a short roll into the next phrase, three snare strokes or a drag in thirty-seconds
+        p = snare_row(w); s = b * 16; three = (fam + b) % 2 == 0; span = (13, 14, 15) if three else (14, 15)
+        if p is None or any(w[p][s + a] in V and V[w[p][s + a]] > .47 for a in span): return None
+        if any(w[p][s + a] not in V and hands({q: r for q, r in w.items() if q != p}, s + a) > 1 for a in span): return None
+        if any(q < 300 and family(kit, q % 100) == "tom" and any(w[q][s + a] in V for a in (12,) + span) for q in w): return None
+        u = dict(w)
+        if three: u[p] = put(put(put(w[p], s + 13, "."), s + 14, "."), s + 15, "o")
+        else: u[p] = put(put(w[p], s + 14, "-"), s + 15, "-"); u[ROLL(p)] = put(put(w.get(ROLL(p), "-" * steps), s + 14, "."), s + 15, "o")
+        return u
     def lead(w):
         rows = [p for p in w if p < 100 and kind_of(kit, p) in ("perc", "anchor") and role(p) not in ("cym", "fx", "riser", "hat") and not any(t in nm(p) for t in TIMELINE)]
         return sorted(rows, key=lambda p: -hits(w[p]))
@@ -1597,6 +1671,7 @@ def phrase(g):
             elif o == "kick": u = op_kick(w, b, ((14, 15) if not tri else (15, 14)) if setup else (10, 7) if not tri else (11, 7))
             elif o == "ghost": u = op_ghost(w, b)
             elif o == "drag": u = op_drag(w, b)
+            elif o == "ruff": u = op_ruff(w, b)
             elif o == "pmove": u = op_pmove(w, b)
             elif o == "ppick": u = op_ppick(w, b)
             elif o == "drop": # shakers and scrapers alone: they stop for the last eighth, a breath before the one
@@ -1627,12 +1702,16 @@ def phrase(g):
     if bar_notes(v, bars - 1, True) == bar_notes(v, 0, True): # bar 4 sets up the next phrase
         u, o = (op_ppick(v, bars - 1, True), "ppick") if kit in OSTINATO else change(v, bars - 1, True)
         if u: v = u; said.add(o)
-    if said: log.append("a four-bar phrase: " + ", ".join({"ohat": "an open hat", "kick": "a kick pickup", "ghost": "a ghost note moved", "drag": "a drag into the one",
+    if kit in (4, 9) and "ruff" not in said and label not in ("Intro", "Break") and not any(100 <= p < 200 for p in v):
+        u = op_ruff(v, bars - 1)
+        if u: v = u; said.add("ruff")
+    if said: log.append("a four-bar phrase: " + ", ".join({"ohat": "an open hat", "kick": "a kick pickup", "ghost": "a ghost note moved", "drag": "a drag into the one", "ruff": "a short snare roll into the next phrase",
                                                           "hat": "a skip note on the hat or ride", "comp": "a comping stroke on the snare", "pmove": "a soft stroke moved or left out", "ppick": "a pickup stroke", "drop": "the shaker stopping for the last eighth"}[o] for o in sorted(said)) +
                         " where a bar repeated the one before, bar 4 setting up the next")
     if v == parts: return g
     if num in CHANGES: CHANGES[num].extend(log)
     return (num, kit, name, bpm, swing, steps, {p: r for p, r in v.items() if hits(r)})
+MAINPARTS = {g[0]: g[6] for g in GROOVES if g[0] < 4096}
 GROOVES[:] = [familylevel(handplay(player(phrase(ghosts(two_hands(g)))))) for g in GROOVES]
 
 # ---------------------------------------------------------------- writing
@@ -1732,7 +1811,17 @@ def main():
            "// belongs to (-1: none, as for fills); label: its name in the family's menu. In the window's order. hits: pad:pattern;...,",
            "// one character a sixteenth (X x o . are hits from hard to ghost). feel: how much a player's timing and touch it has (0 straight).",
            "struct FactoryGroove { int number, kit, family; const char* name; const char* label; float bpm, swing, feel; int steps; const char* hits; };",
-           "inline const FactoryGroove kFactoryGrooves[] = {"] + rows + ["};", "constexpr int kNumFactoryGrooves = %d;" % len(GROOVES), "} // namespace nb", ""]
+           "inline const FactoryGroove kFactoryGrooves[] = {"] + rows + ["};", "constexpr int kNumFactoryGrooves = %d;" % len(GROOVES)]
+    # 1.0.13 (long run, B6): the player's accent map per kit for Flair's own notes, so a Flair groove is played by the same drummer:
+    # the time-keeping hand's map times the bar's accent cycle (the hand drums: a hand's map), the loudest place 1; and how much
+    # a stroke varies (0: a machine)
+    acc, jit = [], []
+    for k in range(len(KITPADS)):
+        P = PLAYER.get(k, dict(hat=(1, .69, .71, .69), beat=(1, 1, 1, 1), jit=.1) if k in HANDS else None) # Pop Rock: its hands() map (GMD rock and pop)
+        a = list(P["hat16"]) if P and "hat16" in P else [P["hat"][i % 4] * P["beat"][i // 4] for i in range(16)] if P else [HAND[i % 4] for i in range(16)]
+        acc.append("    {%s}," % ", ".join("%.3ff" % (x / max(a)) for x in a)); jit.append("%.3ff" % (P["jit"] if P else .1))
+    out += ["// 1.0.13 (B6): a sixteenth's strength in the bar as each kit's player plays it (Flair's notes follow it), and how much a stroke varies.",
+            "constexpr float kPlayerAccent[%d][16] = {" % len(KITPADS)] + acc + ["};", "constexpr float kPlayerJitter[%d] = {%s};" % (len(KITPADS), ", ".join(jit)), "} // namespace nb", ""]
     open(os.path.join(here, "..", "engine", "Grooves.h"), "w").write("\n".join(out))
     print("%d grooves" % len(GROOVES))
     if len(sys.argv) > 1 and sys.argv[1] != "-v":

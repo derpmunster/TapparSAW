@@ -1,5 +1,6 @@
 // NiilBongo's engine checks, portable: g++ -std=c++17 -O2 niilbongo/tests/EngineTest.cpp -lpthread (from the repository root)
 #include <cstdio>
+#include <set>
 #include "../engine/Drums.h"
 #include "../engine/Factory.h"
 #include "../engine/KitFile.h"
@@ -80,6 +81,13 @@ int main() {
         d->follow = false; const uint32_t off = d->played; d->transport(true, 0); run(*d, sr); check(d->played == off, "With song off: the song does not start it");
         Pattern p; readGroove(0, p); int notes[kPads]; for (int i = 0; i < kPads; ++i) notes[i] = 36 + i; const auto mid = grooveMidi(p, notes, 124);
         check(mid.size() > 100 && !std::memcmp(mid.data(), "MThd", 4) && mid[mid.size() - 3] == 0xFF && mid[mid.size() - 2] == 0x2F, "a groove leaves as a MIDI file");
+        { // 1.0.13 (long-run C6): a dragged groove keeps the player's feel: every hit's place within a tick and its strength within one step of 127
+            Pattern q; readGroove(9 * 16, q); const auto m = grooveMidi(q, notes, q.bpm); std::vector<std::pair<int, int>> on; size_t at = 22; int t = 0;
+            while (at < m.size()) { uint32_t dt = 0; do dt = dt << 7 | (m[at] & 127); while (m[at++] & 128); t += (int)dt;
+                if (m[at] == 0xFF) { at += 2; uint32_t len = 0; do len = len << 7 | (m[at] & 127); while (m[at++] & 128); at += len; } else { if (m[at] == 0x99) on.push_back({t, m[at + 2]}); at += 3; } }
+            bool same = (int)on.size() == q.count; int off = 0; std::set<int> vels;
+            for (int i = 0; same && i < q.count; ++i) { same &= std::abs(on[i].first - (int)std::lround(q.hit[i].at * 120)) <= 1 && std::abs(on[i].second - (int)std::lround(q.hit[i].vel * 127)) <= 1; off += on[i].first % 60 != 0; vels.insert(on[i].second); }
+            check(same && off * 2 > q.count && vels.size() >= 8, "a dragged groove keeps its feel (Breakbeat Main: places off the grid, strengths as played)"); }
     }
     { // 1.0.4: Speed, Swing and Feel for any groove, kept in the project; older projects play as written
         Pattern a, h, dbl, st, hv, ti; readGroove(0, a); readGroove(0, h, 0); readGroove(0, dbl, 2); readGroove(0, st, 1, 0, 0); readGroove(0, hv, 1, 1 / 3.f, 0); readGroove(0, ti, 1, kAsWritten, 0);

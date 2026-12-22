@@ -110,6 +110,19 @@ private:
     float sr = 44100, g = 1, least = 1, buf[2][kMax] = {}, need[kMax] = {}; int n = 64, w = 0;
 };
 
+class SubCut { // 1.0.13 (long-run C2, room for the bass): the main pair loses what no speaker plays, under 25 Hz (4th order Butterworth at 24 Hz:
+public:         // -7 dB at 20 Hz, -0.7 at 30, nothing from 40 up), so an 808 or a kick's tail keeps its note and the headroom goes to the drums
+    void prepare(float sr) { const float q[2] = {.5412f, 1.3066f}; for (int k = 0; k < 2; ++k) { const float w = 2 * 3.14159265f * 24 / sr, c = std::cos(w), al = std::sin(w) / (2 * q[k]), a0 = 1 + al;
+            b0[k] = (1 + c) / 2 / a0; b1[k] = -(1 + c) / a0; a1[k] = -2 * c / a0; a2[k] = (1 - al) / a0; } clear(); }
+    void clear() { for (auto& z : st) z[0] = z[1] = 0; }
+    void process(float* L, float* R, int n) {
+        for (int c = 0; c < 2; ++c) { float* x = c ? R : L; for (int k = 0; k < 2; ++k) { float* z = st[c * 2 + k]; // transposed direct form II
+            for (int i = 0; i < n; ++i) { const float in = x[i], y = b0[k] * in + z[0]; z[0] = b1[k] * in - a1[k] * y + z[1]; z[1] = b0[k] * in - a2[k] * y; x[i] = y; } } }
+    }
+private:
+    float b0[2] = {}, b1[2] = {}, a1[2] = {}, a2[2] = {}, st[4][2] = {};
+};
+
 class Echo { // the delay bus: tempo-synced, the repeats darken; ping-pong crosses sides
 public:
     void prepare(float rate) { sr = rate; for (auto& b : line) b.assign((size_t)(sr * 4.2f) + 8, 0); w = 0; lp[0] = lp[1] = hp[0] = hp[1] = 0; now = -1; }
@@ -165,7 +178,7 @@ public:
     void setSampleRate(double rate) {
         std::lock_guard<std::mutex> g(edit); sr = (float)rate;
         for (auto& v : voices) v.prepare(sr);
-        verb = std::make_unique<engine::Effects>(); verb->prepare(rate); echo.prepare(sr); lim.prepare(sr);
+        verb = std::make_unique<engine::Effects>(); verb->prepare(rate); echo.prepare(sr); lim.prepare(sr); sub.prepare(sr);
         flushLocked();
     }
     void setTempo(double b) { if (b > 10 && b < 1000) bpm = b; }
@@ -289,7 +302,7 @@ private:
     }
     void flushLocked() {
         for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; }
-        if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
+        if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
@@ -338,12 +351,13 @@ private:
         if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
         if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
         { // AGGRO changes the sound, not the loudness (Eetu): a trim measured over every kit's grooves (tools/aggrotrim.py)
-            static const float trims[2][11] = {{1.26f, 0.45f, 0.39f, 0.27f, 0.12f, 0, -5.72f, -7.64f, -9.66f, -10.38f, -9.54f}, {1.86f, 0.82f, 0.52f, 0.26f, 0.07f, 0, -2.60f, -4.08f, -5.85f, -6.47f, -5.65f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
+            static const float trims[2][11] = {{1.27f, 0.47f, 0.39f, 0.28f, 0.14f, 0, -5.67f, -7.60f, -9.62f, -10.34f, -9.50f}, {1.87f, 0.86f, 0.55f, 0.29f, 0.10f, 0, -2.55f, -4.04f, -5.81f, -6.43f, -5.61f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
             const float* trim = trims[kit.fxIndex() == 0 ? 0 : 1]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * 10; const int i = std::min(9, (int)x); const float db = trim[i] + (trim[i + 1] - trim[i]) * (x - i);
             if (db != 0) { const float g = std::pow(10.f, db / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
         }
         const float vol = m[MVolume] <= -59.9f ? 0 : std::pow(10.f, (m[MVolume] + kit.fxs[kit.fxIndex()].trim) / 20); // 1.0.8: each FX state as loud as the others
         for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
+        sub.process(L, R, n);
         lim.process(L, R, n, m[MLimit] > .5f); limiting = lim.reduction();
         { const int dl = lim.latency(), mask = kLate - 1; /* 1.0.4: the other outputs wait as long as the main pair's limiter, so every pad stays in line */
           for (int c = 2; c < pairs * 2 && c < kOutputs * 2; ++c) { float* o = outs[c] + at; float* b = late[c - 2]; int w = lw; for (int s = 0; s < n; ++s) { b[w] = o[s]; o[s] = b[(w - dl) & mask]; w = (w + 1) & mask; } }
@@ -357,7 +371,7 @@ private:
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
     std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain;
-    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; float tape[2] = {}, mlp[2] = {};
+    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; SubCut sub; float tape[2] = {}, mlp[2] = {};
     int verbQuiet = 0, quiet = 0; bool asleep = false;
     static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;
 };

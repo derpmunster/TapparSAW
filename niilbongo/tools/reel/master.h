@@ -57,7 +57,7 @@ inline double compress(Stereo& x, double thr, double ratio, double att, double r
 }
 // at four times the rate: straight up to the knee, then rounded into the ceiling. longest: the most time in ms that any 10 ms spend over the ceiling
 inline void clip(Stereo& x, double knee, double ceil, double& longest) {
-    constexpr int T = 48, U = 4; static const std::vector<double> h = [] {
+    static constexpr int T = 48, U = 4; static const std::vector<double> h = [] {
         std::vector<double> v(T * U); double sum = 0; for (int i = 0; i < T * U; ++i) { const double t = (i - (T * U - 1) / 2.) / U * .92, w = .42 - .5 * std::cos(2 * PI * i / (T * U - 1)) + .08 * std::cos(4 * PI * i / (T * U - 1)); v[i] = std::sin(PI * t) / (PI * t) * w; sum += v[i]; }
         for (double& y : v) y /= sum;
         return v; }();

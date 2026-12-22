@@ -499,7 +499,7 @@ private:
     // its length, 1 on average; push: how much of a wave with x periods in that length it still moves (its spectrum, from a table).
     static float shape(float u) { return 2 * u * (1 - std::cos(kTau * u * u)); }
     static void push(float x, float& re, float& im) {
-        constexpr int kN = 97; constexpr float kStep = 8; // up to 12 periods, an eighth apart
+        static constexpr int kN = 97; static constexpr float kStep = 8; // up to 12 periods, an eighth apart (static: Microsoft's compiler wants plain ones captured below)
         static const std::vector<float> t = [] { std::vector<float> v(2 * kN); double area = 0; for (int i = 0; i < 512; ++i) area += shape((i + .5f) / 512);
             for (int k = 0; k < kN; ++k) for (int i = 0; i < 512; ++i) { const double u = (i + .5) / 512, a = 6.283185307179586 * u * k / kStep; v[2 * k] += (float)(shape((float)u) * std::cos(a) / area); v[2 * k + 1] += (float)(shape((float)u) * std::sin(a) / area); }
             return v; }();

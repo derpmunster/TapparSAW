@@ -31,7 +31,7 @@ def main():
     raw = (np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-b:a', '192k', out], input=raw, check=True)
     with open(out.rsplit('.', 1)[0] + ' timings.txt', 'w') as f:
-        f.write(f"{label}\nEach item: before (1.12.0), half a second, after; -14 dB RMS.\n\n")
+        f.write(f"{label}\nEach item: before, half a second, after; -14 dB RMS.\n\n")
         for t0, n, lb, la in times: f.write(f"{int(t0 // 60)}:{t0 % 60:04.1f}  {n}  " + (f"(before {lb:.1f} s, after {la:.1f} s)" if lb else f"(new, {la:.1f} s)") + "\n")
         f.write(f"\nLength {int(t // 60)}:{t % 60:04.1f}\n")
 main()

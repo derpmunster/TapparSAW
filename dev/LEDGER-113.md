@@ -492,7 +492,7 @@ Plan: cycle 11 (A) worst 1, 12 (B) worst 2, 13 (A) worst 6, 14 (B) worst 3, 15 r
 | 54 | A | the single coil's attack 9.6 and partials 9.5, which no fit had moved | the bench's knobs scanned: Pickup 0 to 1, Tone .5 to .9, pluck place, tilt, pickHz | the recording was played near the bridge: 18.18 at Pickup .5, 15.35 at .8 (attack 7.9, partials 8.0), a better comparison and not a better model. At .8 the tilt still earns its place (18.52 without, 15.35 with .8). Presets: Single Coil Clean Pickup .8 (-0.5/+0.5 st), Clean Single Coil .6 (-0.8/+0.3), Compressed Country back to .7 (+0.5/+1.6); chord bench unchanged; EngineTest 0 failed, mactest 0 failed. Score the single coil at Pickup .8 from here on | yes | 19785bb |
 | 56 | B | solo, lead and muted presets never levelled, because a chord bench misreads them | a single-note bench over every such preset | solos -15.4 to -17.9 dB, plucks median -21.0; Steel Slide -13.1 stands about 3 dB out and is left as the owner knows it. The leads that look quiet on the probe have rests or a pluck preset. Nothing changed | no | - |
 | 57 | A | the humbucker has the single coil's strings but not their brightness: Crunch Rhythm 2.5 st from the recording at .4 s, sloping -1.2 st a note | tilt .8 on the humbucker; the tilt moved to Guitar.h and left out where Osc 1 plays an octave down (ModelIn::low), or fifteen bass presets would have lost their top | per note at .4 s: Crunch Rhythm 2.5 to 1.7 st, Overdriven Lead 2.5 to 2.0, Humbucker Clean 10.5 to 8.3 (its recording is a single coil), Metal Rhythm 1.8 both; the means over six notes moved .2 st at most. Single coil 15.35, nylon 16.73, jazz 16.31 as before; 35 presets within .4 dB, ceiling 10; no bass moved but Nylon Low Strings, back to its 1.12 strings; EngineTest 0 failed, mactest 0 failed | yes | 6b78cbf |
-| 58 | B | the rock basses' identical bars: Punk 57 %, Hard rock 45 %, Heavy metal 38 % | every other full bar that has no fill ends with a move of its own: the octave or the fifth on the last eighth, in punk the fifth and then the octave or the scale's seventh, back on the root for the next bar | Punk 30 %, Hard rock 36 %, Heavy metal 5 %; notes a bar, sounding share, velocities and pushes as before; 17 library lines; hard rock bass outside scale and chord .4 %; probe basses within .1 dB; EngineTest 0 failed, mactest 0 failed | yes | CYCLE58 |
+| 58 | B | the rock basses' identical bars: Punk 57 %, Hard rock 45 %, Heavy metal 38 % | every other full bar that has no fill ends with a move of its own: the octave or the fifth on the last eighth, in punk the fifth and then the octave or the scale's seventh, back on the root for the next bar | Punk 30 %, Hard rock 36 %, Heavy metal 5 %; notes a bar, sounding share, velocities and pushes as before; 17 library lines; hard rock bass outside scale and chord .4 %; probe basses within .1 dB; EngineTest 0 failed, mactest 0 failed | yes | 0ddde38 |
 | 59 | A | what the other models still miss: banjo noise 9.8 and brightness 8.3, jazz 16.31; and the ceiling | tilt scanned on the banjo (-.4 to .6) and the jazz guitar (-.3 to .6); the presets that touch the ceiling listed | banjo 18.12 to 18.48, jazz 16.08 at best (-.23, the same as in cycle 51), both inside what one recording can decide. The presets at the ceiling are dead notes, chops and harmonics, quiet by RMS with one sharp peak, which the limiter is there for. Nothing changed | no | - |
 
 ## Review 3 (cycle 15, after 96e6990)
@@ -1813,3 +1813,21 @@ Checkpoint 11: `checkpoints/Checkpoint 11 (cycle 54) - bass lines, single coil p
 Quiet reviews: none (Steel's attack stayed first, two and three changed). `engine/PresetCharacter.h` was last written in cycle 21: run `tools/character_111.py` again before the release.
 
 Plan: 56 (B) the leads' levels, 57 (B) the rock basses, 58 (A) the steel's attack without noise, 59 (A) open, 60 review 12.
+
+## Review 12 (cycle 60, after 0ddde38): the run closes here
+
+Scores against the recordings: Nylon 16.73, Steel 16.29, Jazz 16.31, Banjo 18.21, Single Coil 15.35 at Pickup .8: none moved since review 11. CPU against 80c3811 in three alternating runs: Nylon 11.6 9.5 11.5 before, 9.9 10.8 13.2 now; Single Coil 15.7 10.7 10.5 and 12.1 11.1 11.5; Humbucker 15.3 10.2 8.9 and 11.6 11.2 11.3: within the noise. 10 of 210 presets at the ceiling.
+
+Checkpoint 12: `checkpoints/Checkpoint 12 (cycle 58) - humbucker strings, rock basses.mp3` (+ timings; before = cycle 54, after = cycle 58), ledger copy `checkpoints/ledger-cycle60.md`.
+
+### What is left, worst first
+
+1. (A) Steel presets 6 to 8 st dark at the attack: the recorded steel has a bright pick scrape. The owner has turned down pick noise before, so this is his call.
+2. (A) The jazz guitars' halo (cycle 44: no knob closes it).
+3. (A) Twelve String's sustain -2.7 st (against a six-string recording).
+4. (A) Banjo noise 9.8 and brightness 8.3 (cycle 59: not the string brightness).
+5. (A) Compressed Country's sustain +1.6 st, Nylon Guitar's +1.4 st (cycle 52: at its limit).
+6. (B) Punk chords' velocity spread at the edge of its target.
+7. (B) Hard rock and Pop basses still repeat a third of their bars exactly.
+
+Quiet reviews: none (Steel's attack stayed first, two and three were closed by cycles 56 and 58), so the third stopping condition was not met. The run ends here by the clock: the owner was told to expect the result this morning and has queued the design work behind it, and two of the last four cycles found nothing to change.

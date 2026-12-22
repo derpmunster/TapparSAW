@@ -483,11 +483,12 @@ private:
             f.amp = (.65f + .35f * u()) * (rolled ? .7f + .3f * c / (nFingers - 1) : 1.f); landed = std::max(landed, f.at + len);
             for (int k = 0; k < nModes; ++k) f.in[k] = amp[k] * (k > 0 && k <= kRim ? .4f + .6f * place / std::max(at, .05f) : 1.f) * f.amp * std::cos(.5f * mode[k].w) * f.rate / sr; // a push of area 1 rings like an impulse, less what it is too long for; it is fed as its change from sample to sample (see runHand)
         }
-        // level: what the strokes add up to at the note and above it, so the hand's timing changes the sound and hardly the level
-        float total = 0;
+        // level: what the strokes add up to at the note and above it (where the note starts, if it falls), so the hand's timing changes the
+        // sound and hardly the level; a tenth of it counts each finger for itself, or fingers that cancel the note would raise all the rest
+        float total = 0; const float start = p.tune * std::exp2(p.pitch * std::exp(-.5f * landed / std::max(p.pitchTime, .001f)) / 12);
         for (int k = 0; k < nModes; ++k) {
-            float re = 0, im = 0; for (int c = 0; c < nFingers; ++c) { const Finger& f = finger[c]; const float hz = p.tune * mode[k].ratio, ph = kTau * hz * f.at, co = std::cos(ph), si = std::sin(ph); float a, b; push(hz / f.rate, a, b); re += (a * co - b * si) * amp[k] * f.amp; im += (a * si + b * co) * amp[k] * f.amp; }
-            total += std::sqrt(re * re + im * im) * (k ? .6f : 1.f);
+            float re = 0, im = 0, each = 0; for (int c = 0; c < nFingers; ++c) { const Finger& f = finger[c]; const float hz = start * mode[k].ratio, ph = kTau * hz * f.at, co = std::cos(ph), si = std::sin(ph); float a, b; push(hz / f.rate, a, b); re += (a * co - b * si) * amp[k] * f.amp; im += (a * si + b * co) * amp[k] * f.amp; each += (a * a + b * b) * amp[k] * amp[k] * f.amp * f.amp; }
+            total += std::sqrt(.9f * (re * re + im * im) + .1f * each) * (k ? .6f : 1.f);
         }
         const float scale = .95f / std::max(total, .02f) * std::exp2(live * .25f * rng.next() - .12f * other); for (int c = 0; c < nFingers; ++c) for (int k = 0; k < nModes; ++k) finger[c].in[k] *= scale;
         // the skin's rustle under the fingers, and what lingers of it

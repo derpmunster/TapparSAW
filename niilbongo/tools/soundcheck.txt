@@ -7,11 +7,13 @@ Afro|Clap|-12.8
 Afro|Conga|-6.2
 Afro|Dundun Bell|-7.1
 Afro|Kalimba|-11.2
-Afro|Log Drum|-1.2
+Afro|Log Drum|-2.4
 Afro|Seed Rattle|-3.9
 Afro|Shekere|-0.6
-Afro|Udu Hi|-3
-Afro|Woodblock|-7
+Afro|Talking Drum|-0.9
+Afro|Talking Drum Hi|-1
+Afro|Udu Hi|-5
+Afro|Woodblock|-7.5
 Breakbeat|Clap Room|-3.6
 Breakbeat|Conga|-2
 Breakbeat|Cowbell|-7.7
@@ -44,7 +46,9 @@ Foley|Window Tap|-10
 Foley|Zipper|-11.8
 GM Acoustic|Chinese Cymbal|-5.6
 GM Acoustic|Cowbell|-4.9
-GM Acoustic|Hi Timbale|-0.6
+GM Acoustic|Crash|-1.4
+GM Acoustic|Crash 2|-1.1
+GM Acoustic|Hi Timbale|-1.2
 GM Acoustic|High Agogo|-0.8
 GM Acoustic|Low Timbale|-0.9
 GM Acoustic|Open Hi Conga|-2.3
@@ -52,6 +56,7 @@ GM Acoustic|Ride Bell|-2.7
 GM Acoustic|Vibraslap|-6.6
 Hip-Hop|Conga|-2.1
 Hip-Hop|Cowbell|-10.6
+Hip-Hop|Crash|-0.7
 Hip-Hop|Open Hat|-0.7
 Hip-Hop|Scratch|-4.4
 Hip-Hop|Snare|-1.1
@@ -80,7 +85,7 @@ Jungle|Siren Zap|-11.2
 Jungle|Snare|-0.8
 Jungle|Timbale|-5.3
 Latin|Agogo Hi|-2.1
-Latin|Agogo Lo|-2.9
+Latin|Agogo Lo|-3.5
 Latin|Chimes|-9.3
 Latin|Conga Open|-3.4
 Latin|Cowbell Hi|-6
@@ -90,12 +95,13 @@ Latin|Guiro|-3.2
 Latin|Guiro Long|-7
 Latin|Quinto|-2.9
 Latin|Timbale Hi|-1.7
-Latin|Timbale Lo|-1.3
+Latin|Timbale Lo|-1.9
 Latin|Triangle|-8.3
 Latin|Whistle|-7.1
 Latin|Woodblock|-3.3
 Lo-fi Chill|Bell Soft|-15.1
 Lo-fi Chill|Conga Soft|-2.6
+Lo-fi Chill|Crash|-1
 Lo-fi Chill|Kalimba|-11.9
 Lo-fi Chill|Snare Brush|-6.8
 Lo-fi Chill|Wood Knock|-2.2
@@ -129,6 +135,7 @@ Middle Eastern|Naqqara Hi|-7
 Middle Eastern|Naqqara Lo|-8.5
 Middle Eastern|Riq Jingles|-4.4
 Middle Eastern|Sagat Muted|-5.7
+Middle Eastern|Tombak Riz|-2.5
 Middle Eastern|Zills|-13.3
 Orchestral|Anvil|-8.9
 Orchestral|Clash Cymbals|-4.1
@@ -147,19 +154,17 @@ Orchestral|Tubular Bell|-12.6
 Orchestral|Woodblock|-2.2
 Orchestral|Xylophone|-9.6
 Pop Rock|Cowbell|-4.6
+Pop Rock|Crash|-0.6
 Pop Rock|Ride Bell|-3.4
 Synthetic|Downlifter|-4.2
 Synthetic|FM Bell|-4.5
 Synthwave|Orch Hit Perc|-2.9
 Synthwave|Ride Bell|-0.8
 Techno|Industrial Clank|-1.5
+Techno|Sub Drop|-0.7
 Trance|Clap Big|-3.4
 Trance|Downlifter|-9.9
+Trance|Impact|-0.8
 Trance|Ride Bell|-1.2
 Trance|Snare 2|-7.5
 Trap|Bell Perc|-11.3
-GM Acoustic|Crash|-1.4
-GM Acoustic|Crash 2|-1.1
-Lo-fi Chill|Crash|-1.0
-Hip-Hop|Crash|-0.7
-Pop Rock|Crash|-0.6

@@ -195,7 +195,7 @@ int main() {
             for (int e : {0, 1}) if (std::fabs(off[e]) > std::fabs(worst)) { worst = off[e]; at = k; end = e; } }
         std::printf("      AGGRO moves %s the most: %+.1f dB at %d\n", factoryKit(at).name, worst, end * 100); check(std::fabs(worst) < 2, "AGGRO at 0 and at 100: every kit as loud as at 50, within 2 dB");
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(14); } const float own = d->kit.aggroTrim[0][10]; const auto st = saveState(*d); auto e = std::make_unique<Drums>(), old = std::make_unique<Drums>(); e->setSampleRate(sr); old->setSampleRate(sr);
-        bool none = loadState(*old, st.data(), st.size() - kAggroChunk); for (auto& s : old->kit.aggroTrim) for (float x : s) none &= x == 0;
+        bool none = loadState(*old, st.data(), st.size() - kRoomChunk - kAggroChunk); for (auto& s : old->kit.aggroTrim) for (float x : s) none &= x == 0;
         check(own != 0 && loadState(*e, st.data(), st.size()) && e->kit.aggroTrim[0][10] == own && none && old->kit.tuning[0] == d->kit.tuning[0], "a project keeps its kit's AGGRO levels; one from before 1.0.13 has none and plays as it did");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.aggroTrim[0][10] == own && kitFromText(kitToText(d->kit), back) && back.aggroTrim[0][10] == own, "a kit file and a shared kit keep them too");
     }
@@ -274,7 +274,7 @@ int main() {
         check(d->kit.touch[TGhosts] == .5f && during > 10 && during < d->played - b2, "turning Ghost notes down while a groove plays: it carries on, with fewer hits");
         { std::lock_guard<std::mutex> g(d->edit); d->kit.touch[TGlide] = .2f; d->kit.touch[THumanize] = .9f; } const auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, st.data(), st.size()) && e->kit.touch[TGlide] == .2f && e->kit.touch[THumanize] == .9f, "a project keeps the Touch knobs");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kAggroChunk - kTuneChunk - kTouchChunk) && f->kit.touch[TGlide] == .5f && f->kit.fxIndex() == d->kit.fxIndex(), "a project from before 1.0.11 has them at 50 %");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kRoomChunk - kAggroChunk - kTuneChunk - kTouchChunk) && f->kit.touch[TGlide] == .5f && f->kit.fxIndex() == d->kit.fxIndex(), "a project from before 1.0.11 has them at 50 %");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.touch[TGlide] == .2f, "a kit file keeps them too");
         char t[32]; formatParam(kTouchParam + TShell, .75f, t, sizeof t); check(kTuneParam == kTouchParam + 6 && paramName(kTouchParam + TGhosts) == "Ghost notes" && !std::strcmp(t, "75 %"), "they are host parameters, after FX");
     }
@@ -305,7 +305,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(5); } d->set(kTuneParam + TuneSnare, toNorm(kTuneFields[TuneSnare], -2.37f));
         const auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(std::fabs(d->kit.tuning[TuneSnare] + 2.37f) < 1e-4f && loadState(*e, st.data(), st.size()) && e->kit.tuning[TuneSnare] == d->kit.tuning[TuneSnare] && e->kit.tuning[TuneKick] == 0, "a project keeps the tuning knobs, to the cent");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kAggroChunk - kTuneChunk) && f->kit.tuning[TuneSnare] == 0 && f->kit.touch[TGlide] == d->kit.touch[TGlide], "a project from before 1.0.13 has them at 0");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kRoomChunk - kAggroChunk - kTuneChunk) && f->kit.tuning[TuneSnare] == 0 && f->kit.touch[TGlide] == d->kit.touch[TGlide], "a project from before 1.0.13 has them at 0");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.tuning[TuneSnare] == d->kit.tuning[TuneSnare] && kitFromText(kitToText(d->kit), back) && back.tuning[TuneSnare] == d->kit.tuning[TuneSnare], "a kit file and a shared kit keep them too");
         { // a kit as 1.0.12 saved it: 23 fields a pad, no group
             Kit k = factoryKit(21); k.pad[padOf(k, "Mid Tom")].fx.group = 0; std::vector<uint8_t> o; auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
@@ -316,6 +316,49 @@ int main() {
         char a[32], b[32], c[32]; formatParam(kTuneParam + TuneToms, 2.5f, a, sizeof a); formatParam(kTuneParam + TuneKick, -3, b, sizeof b); formatParam(kTuneParam + TunePerc, 0, c, sizeof c); float v1 = 0, v2 = 0;
         check(kNumParams == kTuneParam + 5 && kTuneParam == kTouchParam + 6 && paramName(kTuneParam + TuneToms) == "Toms tune" && !std::strcmp(a, "+2.50 st") && !std::strcmp(b, "-3 st") && !std::strcmp(c, "0 st")
               && parseParam(kTuneParam, "-150 ct", v1) && v1 == -1.5f && parseParam(kTuneParam, "+7", v2) && v2 == 7 && paramDefault(kTuneParam + TuneHats) == 0, "they are host parameters, after the Touch knobs, shown and typed in semitones and cents");
+    }
+    { // 1.0.13: hand drums are played by two hands on one skin
+        using Stroke = std::pair<double, const char*>;
+        auto play = [&](int kit, const std::vector<Stroke>& strokes, double seconds) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(kit); }
+            std::vector<float> L(64), R(64), out; float* o[2] = {L.data(), R.data()}; size_t next = 0;
+            for (int at = 0; at < (int)(seconds * sr); at += 64) { for (; next < strokes.size() && strokes[next].first * sr <= at; ++next) for (int i = 0; i < kPads; ++i) if (!std::strcmp(d->kit.pad[i].name, strokes[next].second)) d->trigger(i, .8f);
+                d->render(o, 1, 64); out.insert(out.end(), L.begin(), L.end()); } return out; };
+        auto rms = [](const std::vector<float>& x, double a, double b) { double e = 0; int n = 0; for (size_t i = (size_t)(a * 48000); i < (size_t)(b * 48000) && i < x.size(); ++i, ++n) e += x[i] * x[i]; return n ? std::sqrt(e / n) : 0.0; };
+        auto bright = [](const std::vector<float>& x, double a, double b) { double e = 0, d = 0; for (size_t i = (size_t)(a * 48000) + 1; i < (size_t)(b * 48000) && i < x.size(); ++i) { e += x[i] * x[i]; d += (x[i] - x[i - 1]) * (x[i] - x[i - 1]); } return 10 * std::log10(d / (e + 1e-12) + 1e-12); };
+        bool turns = true, slow = true;
+        for (Stroke drum : {Stroke(12, "Conga Open"), Stroke(13, "Djembe Tone"), Stroke(14, "Darbuka Tek"), Stroke(15, "Tabla Na")}) for (double gap : {.25, .5}) { // forty strokes: every second one against the others
+            std::vector<Stroke> run40; for (int i = 0; i < 40; ++i) run40.push_back({i * gap, drum.second}); const auto x = play((int)drum.first, run40, 40 * gap); double b[2] = {}; for (int i = 0; i < 40; ++i) b[i & 1] += bright(x, i * gap, i * gap + .1) / 20;
+            if (gap < .4) turns &= b[1] < b[0] - .4; else slow &= std::fabs(b[1] - b[0]) < .5; }
+        check(turns && slow, "a run on a hand drum takes turns between two hands, the left one darker; slow strokes are all the right hand's");
+        const Stroke open(0, "Conga Open"), doum(0, "Darbuka Doum"); auto left = [&](int kit, std::vector<Stroke> strokes) { return rms(play(kit, strokes, .5), .2, .3); }; // what still sounds a moment after the second stroke
+        const double ring = left(12, {open}), low = left(14, {doum});
+        check(left(12, {open, {.12, "Conga Heel"}}) < .3 * ring && left(12, {open, {.12, "Conga Tips"}}) < .3 * ring && left(12, {open, {.12, "Bongo Macho"}}) > .8 * ring && left(14, {doum, {.12, "Darbuka Tek"}}) > .4 * low && left(14, {doum, {.12, "Darbuka Slap"}}) < .3 * low,
+              "a hand on the skin stops what rings there; one finger at the rim, or a stroke on another drum, does not");
+        auto lands = [&](const char* name) { const auto x = play(12, {{0, name}}, .3); std::vector<double> e; double top = 0; int n = 0; for (int k = 0; k < 20; ++k) { double v = 0; for (int i = std::max(2, k * 240); i < (k + 1) * 240; ++i) { const double c = x[i] - 2 * x[i - 1] + x[i - 2]; v += c * c; } e.push_back(v); top = std::max(top, v); }
+            for (int k = 0; k < 20; ++k) n += e[k] > .3 * top && (!k || e[k - 1] < e[k]) && (k == 19 || e[k + 1] <= e[k]); return n; }; // how many times something touches the skin in 100 ms
+        check(lands("Conga Fingers") >= 4 && lands("Conga Slap") == 1, "Conga Fingers rolls five fingers off one by one; a slap lands at once");
+        auto ahead = [](const Pattern& q, float lo, float hi) { int n = 0; for (int i = 0; i < q.count; ++i) { const float off = q.hit[i].at - std::floor(q.hit[i].at); n += off > lo && off < hi; } return n; };
+        Pattern flam, roll; readGroove(192, flam, 1, 0, 0); readGroove(224, roll, 1, 0, 0);
+        check(ahead(flam, .75f, .9f) == 2 && ahead(roll, .4f, .6f) == 2 && ahead(flam, .01f, .99f) == 2, "in a tight groove a flam's first touch still leads its stroke and a roll's second stroke still falls halfway");
+    }
+    { // 1.0.13: the airier reverb (Reverb.h), and the old one for what was made with it
+        auto rings = [&](float size, float decay, float tone, float hz, bool before) { // the time a band takes to fade by 60 dB, from a burst into the room alone
+            const int n = sr / 64 * 64; std::vector<float> L(n), R(n); L[0] = R[0] = 1; auto e = std::make_unique<engine::Effects>(); auto r = std::make_unique<Room>(); auto p = std::make_unique<engine::Patch>(); std::memset(p->v, 0, sizeof p->v);
+            p->v[engine::ELoCut] = 10; p->v[engine::EHiCut] = 20000; p->v[engine::RvSize] = size; p->v[engine::RvDecay] = decay; p->v[engine::RvDamp] = .1f + .8f * (1 - tone); p->v[engine::RvAir] = .35f; p->v[engine::RvMix] = 1; e->prepare(sr); r->prepare(sr);
+            for (int at = 0; at < n; at += 64) if (before) e->process(&L[at], &R[at], 64, *p, 120); else r->process(&L[at], &R[at], 64, size, decay, tone);
+            engine::EqBand b = engine::EqBand::make(engine::EqBand::Bell, hz, 0, 4, sr); double z[3][2] = {}, first = 0, later = 0; const int a = (int)((.05f + .1f * size) * sr), w = (int)(std::min(.4f, decay * .45f) / 2 * sr); // once the room has filled
+            for (int i = 0; i < n; ++i) { double x = L[i]; for (auto& q : z) { const double v3 = x - q[1], v1 = b.a1 * q[0] + b.a2 * v3, v2 = q[1] + b.a2 * q[0] + b.a3 * v3; q[0] = 2 * v1 - q[0]; q[1] = 2 * v2 - q[1]; x = b.k * v1; } if (i >= a && i < a + w) first += x * x; else if (i >= a + w && i < a + 2 * w) later += x * x; }
+            return 60 * (w / (double)sr) / (10 * std::log10(first / later)); };
+        bool knob = true; for (float t : {.5f, 1.1f, 2.5f}) for (float size : {.3f, .8f}) { const double got = rings(size, t, .6f, 1000, false); knob &= got > .8 * t && got < 1.25 * t; } check(knob, "the reverb rings as long as its Decay says, in a small room and a big one");
+        const double mid = rings(.42f, 1.1f, .6f, 1000, false), open = rings(.42f, 1.1f, .6f, 8000, false), dull = rings(.42f, 1.1f, .6f, 8000, true), dark = rings(.42f, 1.1f, 0, 8000, false), airy = rings(.42f, 1.1f, 1, 8000, false);
+        check(open > .45 * mid && open > 1.35 * dull && dark < .6 * open && airy > 1.25 * open, "its highs ring on as in a real live room, longer than they did up to 1.0.12, and Tone goes from dark to airy");
+        { auto r = std::make_unique<Room>(); r->prepare(sr); uint32_t s = 1; double early = 0, late = 0; bool fine = true; for (int at = 0; at < sr * 4; at += 64) { float L[64], R[64]; for (int i = 0; i < 64; ++i) { s = s * 1664525u + 1013904223u; L[i] = R[i] = at < sr ? (int32_t)s / 2147483648.f : 0; } r->process(L, R, 64, 1, 10, 1); for (float x : L) { fine &= std::isfinite(x) != 0; (at < sr * 2 ? early : late) += at < sr ? 0 : x * x; } } check(fine && late < early, "the longest and brightest room dies away"); }
+        auto d = std::make_unique<Drums>(), kept = std::make_unique<Drums>(), older = std::make_unique<Drums>(); for (Drums* q : {d.get(), kept.get(), older.get()}) q->setSampleRate(sr);
+        { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(11); d->kit.applyFx(3, false); } const int snare = [&] { for (int i = 0; i < kPads; ++i) if (std::strstr(d->kit.pad[i].name, "Snare")) return i; return 0; }(); const auto st = saveState(*d);
+        check(loadState(*kept, st.data(), st.size()) && kept->kit.room == 1 && loadState(*older, st.data(), st.size() - kRoomChunk) && older->kit.room == 0, "a project keeps the new reverb; one from before 1.0.13 keeps the one it was made with");
+        Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.room == 1 && kitFromText(kitToText(d->kit), back) && back.room == 1 && loadKitAll(back, bytes.data(), bytes.size() - kRoomChunk) && back.room == 0, "so do a kit file and a shared kit");
+        auto energy = [&](Drums& q, double seconds) { std::vector<float> L(64), R(64); float* o[2] = {L.data(), R.data()}; double e = 0; for (int at = 0; at < seconds * sr; at += 64) { q.render(o, 1, 64); for (float x : L) e += x * x; } return e; };
+        d->tap(snare, 1); energy(*d, .8); const double tail = energy(*d, .1); for (int s : {0, 3}) { { std::lock_guard<std::mutex> g(d->edit); d->kit.applyFx(s); } if (!s) energy(*d, .8); } check(tail > 1e-4 && energy(*d, 1) < tail * 1e-5, "Dry ends the reverb and the echo: nothing old comes back with the next state");
     }
     std::printf("%d failed\n", failed); return failed != 0;
 }

@@ -934,29 +934,39 @@ for _, _, _, pads in KITS:
 ROOM_SEND = dict(kick=(.04, 0), snare=(.2, 0), clap=(.24, 0), tom=(.16, 0), hat=(.06, 0), ohat=(.1, 0), cym=(.12, 0), ride=(.08, 0), perc=(.18, 0), fx=(.2, 0), riser=(.2, 0))
 BIG_SEND = dict(kick=(.05, 0), snare=(.34, .14), clap=(.4, .16), tom=(.3, .06), hat=(.08, .06), ohat=(.16, .08), cym=(.24, .04), ride=(.12, .04), perc=(.3, .14), fx=(.36, .2), riser=(.3, .2))
 # Big per kit: reverb size, decay, tone; delay time (0 1/16, 1 1/8T, 2 1/8, 3 1/8D, 4 1/4T, 5 1/4, 6 1/4D, 7 1/2), feedback, level (0: no echo)
-BIG = {"House": (.7, 2.2, .55, 3, .35, .8), "Techno": (.85, 2.8, .4, 3, .45, .9), "Trance": (.9, 3.2, .65, 3, .4, 1), "DnB": (.7, 2, .55, 2, .3, .7),
-       "Jungle": (.75, 2.2, .45, 6, .55, 1), "Hip-Hop": (.6, 1.8, .45, 2, .3, .6), "Trap": (.7, 2.4, .55, 1, .35, .7), "Synthwave": (.9, 3, .6, 3, .4, .9),
-       "Electro": (.7, 2, .6, 0, .35, .7), "Breakbeat": (.65, 2, .5, 3, .35, .7), "Lo-fi Chill": (.7, 2.4, .3, 5, .45, .8), "Pop Rock": (.55, 1.8, .7, 2, .2, .4),
-       "Latin": (.6, 1.8, .55, 2, .25, .5), "Afro": (.6, 1.8, .5, 2, .25, .5), "Middle Eastern": (.7, 2.2, .5, 2, .25, .5), "Indian": (.7, 2.2, .5, 2, .25, .5),
-       "Orchestral": (.95, 3.5, .5, 2, 0, 0), "Foley": (.5, 1.4, .55, 2, .25, .4), "Metal and Bells": (.95, 4, .4, 6, .4, .6), "Synthetic": (.8, 2.5, .6, 3, .5, .9),
-       "GM Acoustic": (.6, 1.8, .6, 2, .2, .4), "Jazz": (.55, 1.6, .55, 2, 0, 0), "Metal": (.6, 1.8, .6, 2, 0, 0)}
+BIG = {"House": (.7, 2.2, .62, 3, .35, .8), "Techno": (.85, 2.8, .46, 3, .45, .9), "Trance": (.9, 3.2, .65, 3, .4, 1), "DnB": (.7, 2, .68, 2, .3, .7),
+       "Jungle": (.75, 2.2, .43, 6, .55, 1), "Hip-Hop": (.6, 1.8, .43, 2, .3, .6), "Trap": (.7, 2.4, .38, 1, .35, .7), "Synthwave": (.9, 3, .34, 3, .4, .9),
+       "Electro": (.7, 2, .35, 0, .35, .7), "Breakbeat": (.65, 2, .47, 3, .35, .7), "Lo-fi Chill": (.7, 2.4, .45, 5, .45, .8),
+       "Pop Rock": (.55, 1.8, .68, 2, .2, .4), "Latin": (.6, 1.8, .48, 2, .25, .5), "Afro": (.6, 1.8, .43, 2, .25, .5),
+       "Middle Eastern": (.7, 2.2, .5, 2, .25, .5), "Indian": (.7, 2.2, .62, 2, .25, .5), "Orchestral": (.95, 3.5, .45, 2, 0, 0),
+       "Foley": (.5, 1.4, .35, 2, .25, .4), "Metal and Bells": (.95, 4, .55, 6, .4, .6), "Synthetic": (.8, 2.5, .4, 3, .5, .9),
+       "GM Acoustic": (.6, 1.8, .65, 2, .2, .4), "Jazz": (.55, 1.6, .65, 2, 0, 0), "Metal": (.6, 1.8, .6, 2, 0, 0)}
 # 1.0.13 (Eetu on the reel's examples in Mix: "now they sound unfinished"): measured, the reverb in Mix was 55 to 67 dB under the drums in 18 of
 # the 23 kits, because Mix only sent the few pads that had a send of their own. A finished drum mix has every drum in one room. So Mix now
 # sends every pad by its role into a short room made for the genre: size, decay, tone, and how much of the table below. The kick stays
-# nearly dry. Room and Big are sent by role too, as strongly as each kit needs (SPACE: Room, Mix, Big): the reverb alone sits about 16, 15
-# and 12 dB under an acoustic kit's groove and 19, 17 and 14 under an electronic one's, whose kick carries the loudness. Measured with
+# nearly dry. Room and Big are sent by role too, as strongly as each kit needs (SPACE: Room, Mix, Big): the reverb alone sits about 16, 14
+# and 12 dB under an acoustic kit's groove and 19, 16 and 14 under an electronic one's, whose kick carries the loudness. Measured with
 # niilbongo/tools/audit/space.cpp.
+# Then Eetu on that reel: the reverb needs "more air, the damping/tone of the reverb doesn't do most of the grooves justice". Against the
+# drums it was 8 to 10 dB down at 1 kHz but 20 to 28 dB down from 8 kHz up, in every kit. With the new reverb (engine/Reverb.h) the Tones here
+# and in BIG are set so that its highs (8 to 16 kHz) sit 3 to 5 dB lower under the drums' than its middle does, as in a live room with hard
+# walls; warmer in Lo-fi Chill, Jazz and Hip-Hop, brighter in Trance and House. A kit whose snare or clap is mostly noise needs a lower Tone
+# for the same air. The middle of the reverb is as loud as it was. niilbongo/tools/audit/tilt.cpp prints both.
 MIX_SEND = dict(kick=(.04, 0), snare=(.42, 0), clap=(.45, 0), tom=(.42, 0), hat=(.2, 0), ohat=(.26, 0), cym=(.24, 0), ride=(.2, 0), perc=(.36, 0), fx=(.4, 0), riser=(.3, 0))
-MIX_ROOM = {"House": (.42, 1.1, .6), "Techno": (.5, 1.2, .45), "Trance": (.65, 2, .6), "DnB": (.32, .8, .55), "Jungle": (.36, .8, .45), "Hip-Hop": (.3, .7, .4), "Trap": (.42, 1.3, .6), "Synthwave": (.8, 1.4, .6),
-            "Electro": (.38, .9, .6), "Breakbeat": (.34, .75, .5), "Lo-fi Chill": (.45, 1.2, .3), "Pop Rock": (.45, 1.1, .55), "Latin": (.45, 1.1, .5), "Afro": (.42, 1, .5), "Middle Eastern": (.5, 1.3, .5), "Indian": (.5, 1.3, .5),
-            "Orchestral": (.75, 1.9, .5), "Foley": (.3, .7, .5), "Metal and Bells": (.75, 2.2, .4), "Synthetic": (.5, 1.3, .55), "GM Acoustic": (.42, 1, .55), "Jazz": (.42, 1, .5), "Metal": (.34, .8, .5)}
+MIX_ROOM = {"House": (.42, 1.1, .7), "Techno": (.5, 1.2, .5), "Trance": (.65, 2, .72), "DnB": (.32, .8, .75), "Jungle": (.36, .8, .46), "Hip-Hop": (.3, .7, .47), "Trap": (.42, 1.3, .4),
+            "Synthwave": (.8, 1.4, .34), "Electro": (.38, .9, .35), "Breakbeat": (.34, .75, .5), "Lo-fi Chill": (.45, 1.2, .5), "Pop Rock": (.45, 1.1, .75), "Latin": (.45, 1.1, .52),
+            "Afro": (.42, 1, .46), "Middle Eastern": (.5, 1.3, .55), "Indian": (.5, 1.3, .7), "Orchestral": (.75, 1.9, .46), "Foley": (.3, .7, .35), "Metal and Bells": (.75, 2.2, .62),
+            "Synthetic": (.5, 1.3, .4), "GM Acoustic": (.42, 1, .72), "Jazz": (.42, 1, .75), "Metal": (.34, .8, .65)}
 # And its bus: Comp, Glue, Tape. At 30 to 50 % the compressor held the body of a hit down and let its first spike through, which made the kits
 # spikier in Mix than in Dry; what makes them dense is Tape, which rounds the spikes off. So Mix now has a light Comp, some Glue and more Tape:
 # the peaks sit 2 to 4 dB lower at the same loudness. Room has the same light Comp and no Tape.
 MIX_BUS = {"House": (.12, .35, .4), "Techno": (.15, .3, .45), "Trance": (.12, .3, .35), "DnB": (.18, .35, .5), "Jungle": (.2, .4, .6), "Hip-Hop": (.15, .4, .6), "Trap": (.12, .3, .4), "Synthwave": (.15, .4, .62),
            "Electro": (.12, .3, .4), "Breakbeat": (.18, .4, .65), "Lo-fi Chill": (.12, .45, .65), "Pop Rock": (.15, .35, .5), "Latin": (.1, .2, .35), "Afro": (.1, .2, .35), "Middle Eastern": (.1, .2, .35), "Indian": (.1, .2, .35),
            "Orchestral": (.08, .25, .15), "Foley": (.1, .2, .3), "Metal and Bells": (.12, .3, .25), "Synthetic": (.12, .25, .35), "GM Acoustic": (.12, .3, .5), "Jazz": (.06, .2, .3), "Metal": (.15, .35, .55)}
-SPACE = {"House": (1.5, 0.95, 1.55), "Techno": (1.38, 0.88, 1.36), "Trance": (1.36, 1.01, 1.5), "DnB": (1.4, 0.87, 1.45), "Jungle": (1.46, 0.91, 1.3), "Hip-Hop": (1.35, 0.86, 1.29), "Trap": (1.7, 1.04, 1.82), "Synthwave": (1.43, 1.01, 1.68), "Electro": (1.91, 1.12, 1.74), "Breakbeat": (1.41, 0.89, 1.24), "Lo-fi Chill": (1.6, 0.95, 1.51), "Pop Rock": (1.48, 0.9, 1.26), "Latin": (1.51, 0.9, 1.26), "Afro": (1.6, 0.86, 1.38), "Middle Eastern": (1.55, 0.99, 1.48), "Indian": (1.62, 0.87, 1.29), "Orchestral": (1.55, 0.97, 1.32), "Foley": (1.41, 0.93, 1.41), "Metal and Bells": (1.97, 1.04, 1.62), "Synthetic": (1.6, 1, 1.55), "GM Acoustic": (1.43, 0.87, 1.35), "Jazz": (2.02, 1.02, 1.68), "Metal": (1.3, 0.78, 1.23)}
+SPACE = {"House": (1.41, .93, 1.6), "Techno": (1.21, .84, 1.39), "Trance": (1.31, 1.05, 1.67), "DnB": (1.28, .8, 1.45), "Jungle": (1.29, .8, 1.3), "Hip-Hop": (1.19, .76, 1.27),
+         "Trap": (1.34, .93, 1.62), "Synthwave": (1.05, .75, 1.41), "Electro": (1.53, .95, 1.64), "Breakbeat": (1.28, .8, 1.26), "Lo-fi Chill": (1.34, .87, 1.5), "Pop Rock": (1.34, .88, 1.31),
+         "Latin": (1.29, .9, 1.24), "Afro": (1.41, .79, 1.39), "Middle Eastern": (1.47, .99, 1.57), "Indian": (1.18, .98, 1.34), "Orchestral": (1.38, .96, 1.4), "Foley": (1.27, .84, 1.42),
+         "Metal and Bells": (1.51, 1.23, 1.79), "Synthetic": (1.47, .97, 1.68), "GM Acoustic": (1.32, .81, 1.33), "Jazz": (1.62, .86, 1.49), "Metal": (1.15, .71, 1.22)}
 def fxStates(name, mvals, pads):
     mix = {m: mvals[m] for m in ("revSize", "revDecay", "revTone", "revLevel", "dlyTime", "dlyFeed", "dlyTone", "dlyLevel", "dlyPing", "comp", "compPunch", "tape", "glue")}
     def sends(table, scale, keep):

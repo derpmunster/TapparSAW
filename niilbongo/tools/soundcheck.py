@@ -2,7 +2,7 @@
 """The sound check (1.0.8): is any pad too loud next to the rest of its kit, as an ear hears it?
 
     g++ -std=c++17 -O2 -w -I. niilbongo/tools/soundcheck.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/nbsc
-    /tmp/nbsc .8 /tmp/nbsc.raw > /tmp/nbsc.txt
+    /tmp/nbsc .8 /tmp/nbsc.raw 0 > /tmp/nbsc.txt          # 0: Dry, how a kit opens (a kit number after it: only that kit)
     python3 niilbongo/tools/soundcheck.py /tmp/nbsc.txt /tmp/nbsc.raw [--write]    # then kits.py again
 
 kits.py levels pads by their loudest 10 ms, unweighted. Eetu heard one ringing sound after another as far too loud (bells,
@@ -30,7 +30,8 @@ def weights(phon=70):
 RING = ("Bell", "Cowbell", "Agogo", "Kalimba", "Chime", "Triangle", "Crotale", "Glock", "Clink", "Coin", "Spoon", "Zill", "Manjira", "Gong",
         "Bowl", "Anvil", "Balafon", "Marimba", "Xylo", "Pan", "Steel", "Pipe", "Chimta", "Bottle", "Water Drop", "Rubber", "Perc", "Cymbal", "Tam")
 # how far above its kit's reference each kind of pad may sit, in weighted dB (drum kits, percussion kits)
-CAP = {0: dict(ring=2, perc=3, clap=10, cym=7, ride=3.5, ohat=3.5, hat=0, snare=4, tom=4, kick=4, fx=6),
+# 1.0.13: a drum kit's snare may stand 6 over it, was 4: the kits are measured Dry now, and neither Dry nor the new Mix has the hard compressor that held the snares down when the caps were set
+CAP = {0: dict(ring=2, perc=3, clap=10, cym=7, ride=3.5, ohat=3.5, hat=0, snare=6, tom=4, kick=4, fx=6),
        1: dict(ring=2, perc=5, clap=4, cym=4, ride=4, ohat=4, hat=4, snare=4, tom=6, kick=4, fx=4)}
 
 # 1.0.12: the toms were re-voiced, nine of them, and set by ear by tomlevel.py, so they no longer set a drum kit's reference: each

@@ -4,7 +4,8 @@
 #include <array>
 #include <atomic>
 #include <mutex>
-#include "../../engine/Effects.h" // TapparSAW's reverb drives the reverb bus
+#include "../../engine/Effects.h" // TapparSAW's reverb drives the reverb bus of kits from before 1.0.13
+#include "Reverb.h"               // and this one theirs since
 #include "Voice.h"
 #include "Groove.h"
 
@@ -134,7 +135,8 @@ public:
         for (int i = 0; i < n; ++i) {
             now += (want - now) * .0005f;
             float rp = w - now; if (rp < 0) rp += size; const int i0 = (int)rp; const float fr = rp - i0; const int i1 = (i0 + 1) % size;
-            float y[2]; for (int c = 0; c < 2; ++c) { y[c] = line[c][i0] + (line[c][i1] - line[c][i0]) * fr; lp[c] += (y[c] - lp[c]) * a; hp[c] += (lp[c] - hp[c]) * h; y[c] = lp[c] - hp[c]; }
+            const bool heard = since > now + 1; since += since < 1 << 30;
+            float y[2]; for (int c = 0; c < 2; ++c) { y[c] = heard ? line[c][i0] + (line[c][i1] - line[c][i0]) * fr : 0; lp[c] += (y[c] - lp[c]) * a; hp[c] += (lp[c] - hp[c]) * h; y[c] = lp[c] - hp[c]; }
             if (ping) { line[0][w] = std::tanh(.5f * (inL[i] + inR[i]) + y[1] * fb); line[1][w] = std::tanh(y[0] * fb); }
             else { line[0][w] = std::tanh(inL[i] + y[0] * fb); line[1][w] = std::tanh(inR[i] + y[1] * fb); }
             w = (w + 1) % size;
@@ -142,8 +144,9 @@ public:
         }
     }
     void clear() { for (auto& b : line) std::fill(b.begin(), b.end(), 0.f); lp[0] = lp[1] = hp[0] = hp[1] = 0; }
+    void restart() { since = 0; now = -1; lp[0] = lp[1] = hp[0] = hp[1] = 0; } // forgets what it holds, at once
 private:
-    std::vector<float> line[2]; int w = 0; float sr = 44100, now = -1, lp[2] = {}, hp[2] = {};
+    std::vector<float> line[2]; int w = 0, since = 1 << 30 /* samples since restart() */; float sr = 44100, now = -1, lp[2] = {}, hp[2] = {};
 };
 
 // 1.0.12 (long-run audit): a hi-hat is one cymbal. Where a groove has an open hat (a choked pad named with the word Open) and a
@@ -182,7 +185,7 @@ public:
     void setSampleRate(double rate) {
         std::lock_guard<std::mutex> g(edit); sr = (float)rate;
         for (auto& v : voices) v.prepare(sr);
-        verb = std::make_unique<engine::Effects>(); verb->prepare(rate); echo.prepare(sr); lim.prepare(sr); sub.prepare(sr);
+        verb = std::make_unique<engine::Effects>(); verb->prepare(rate); room.prepare(sr); echo.prepare(sr); lim.prepare(sr); sub.prepare(sr);
         flushLocked();
     }
     void setTempo(double b) { if (b > 10 && b < 1000) bpm = b; }
@@ -209,9 +212,9 @@ public:
         const int choke = (int)pd.fx.choke;
         const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = group ? kit.tuning[group - 1] : 0.f; // 1.0.13: the kit's tuning knob for this pad
         // 1.0.13: a hand drum is one skin under two hands (its strokes share a choke group). A stroke within .4 s of the last one is the other
-        // hand's; a whole hand on the skin stops what still rings there, softly, and one finger at the rim leaves most of it ringing.
+        // hand's; a whole hand on the skin stops what still rings there, softly, and one finger that bounces off leaves most of it ringing.
         const Sound* hand = nullptr; for (const Sound& s : pd.layer) if (!hand && s.on > .5f && (int)std::lround(s.model) == Hand) hand = &s;
-        const float damp = hand && hand->attack < .0004f ? .25f : .03f; bool left = false;
+        const float damp = hand && hand->attack < .0004f && (hand->decay > .12f || hand->spread > .6f) ? .25f : .03f; bool left = false; // a short touch away from the rim is one that stays: the heel of the hand, a closed ti
         if (hand) { auto& h = hands[choke ? kPads + choke : padIndex]; h.left = h.used && now - h.at < (uint64_t)(.4f * sr) && !h.left; h.at = now; h.used = true; left = h.left; }
         if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) { if (hand) v.damp(damp); else v.choke(); }
         for (int l = 0; l < kLayers; ++l) {
@@ -312,7 +315,7 @@ private:
     }
     void flushLocked() {
         for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; } for (auto& h : hands) h = {};
-        if (verb) verb->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
+        if (verb) verb->flush(); room.flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
@@ -340,16 +343,22 @@ private:
         }
         if (!live && asleep) { outMeter[0] = outMeter[1] = 0; limiting = 1; for (auto& mt : meter) if (mt.load() != 0) mt = 0; return; } /* 1.0.6: nothing rings any more: no work at all until the next hit */
         float* L = outs[0] + at; float* R = outs[1] + at; const float* m = kit.master;
-        // the reverb bus: TapparSAW's reverb, fully wet
+        // the reverb bus, fully wet: the kit's room, or TapparSAW's reverb for a kit from before 1.0.13
+        if (kit.room && m[MRevLevel] <= 0) roomIn = -1; // switched off (Dry): the tail ends there, and does not come back when a state brings the room in again
         bool feed = false; if (live) for (int s = 0; s < n && !feed; ++s) feed = std::fabs(sendL[s]) + std::fabs(sendR[s]) > 1e-7f;
         if (m[MRevLevel] > 0 && (feed || verbQuiet < (int)(sr * .25f))) { // 1.0.6: the reverb rests once its tail has died away
-            float wl[kBlock], wr[kBlock]; std::copy(sendL, sendL + n, wl); std::copy(sendR, sendR + n, wr);
-            float* v = reverbPatch->v; v[engine::RvSize] = std::min(1.f, m[MRevSize] + .2f * mellow); v[engine::RvDecay] = m[MRevDecay]; v[engine::RvDamp] = .1f + .8f * (1 - m[MRevTone]); v[engine::RvAir] = .35f; v[engine::RvMix] = 1;
-            verb->process(wl, wr, n, *reverbPatch, bpm);
+            float wl[kBlock], wr[kBlock]; std::copy(sendL, sendL + n, wl); std::copy(sendR, sendR + n, wr); const float size = std::min(1.f, m[MRevSize] + .2f * mellow);
+            if (kit.room != roomIn) { roomIn = kit.room; verb->flush(); room.flush(); } // no tail left over from the last time it played
+            if (kit.room) room.process(wl, wr, n, size, m[MRevDecay], m[MRevTone]);
+            else {
+                float* v = reverbPatch->v; v[engine::RvSize] = size; v[engine::RvDecay] = m[MRevDecay]; v[engine::RvDamp] = .1f + .8f * (1 - m[MRevTone]); v[engine::RvAir] = .35f; v[engine::RvMix] = 1;
+                verb->process(wl, wr, n, *reverbPatch, bpm); for (int s = 0; s < n; ++s) { wl[s] -= .65f * sendL[s]; wr[s] -= .65f * sendR[s]; } // less the dry sound that is still in it
+            }
             { float wp = 0; for (int s = 0; s < n; ++s) wp = std::max(wp, std::fabs(wl[s]) + std::fabs(wr[s])); verbQuiet = feed || wp > 1e-6f ? 0 : verbQuiet + n; }
-            for (int s = 0; s < n; ++s) { L[s] += (wl[s] - .65f * sendL[s]) * m[MRevLevel]; R[s] += (wr[s] - .65f * sendR[s]) * m[MRevLevel]; }
+            for (int s = 0; s < n; ++s) { L[s] += wl[s] * m[MRevLevel]; R[s] += wr[s] * m[MRevLevel]; }
         }
-        if (m[MDlyLevel] > 0) echo.process(dsL, dsR, L, R, n, m, bpm);
+        if (m[MDlyLevel] > 0) { if (echoOff) { echoOff = false; echo.restart(); } echo.process(dsL, dsR, L, R, n, m, bpm); }
+        else if (kit.room) echoOff = true; // as with the room: no old repeats when it comes back
         const float ag = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), mel = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO, see aggroSound
         comp.process(L, R, n, std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), 4, .0005f + .025f * m[MCompPunch], .12f, 1, sr);
         glue.process(L, R, n, std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, 2, .01f, .3f, .9f, sr);
@@ -384,7 +393,7 @@ private:
     struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
     std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain;
-    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Echo echo; Compress comp, glue; Limiter lim; SubCut sub; float tape[2] = {}, mlp[2] = {};
+    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; int roomIn = 1; Echo echo; bool echoOff = false; Compress comp, glue; Limiter lim; SubCut sub; float tape[2] = {}, mlp[2] = {};
     int verbQuiet = 0, quiet = 0; bool asleep = false;
     static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;
 };

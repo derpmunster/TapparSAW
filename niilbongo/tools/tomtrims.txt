@@ -17,13 +17,13 @@ DnB|Low Tom 4|0
 DnB|Low Tom 5|-0.2
 DnB|Mid Tom|1.1
 DnB|Mid Tom 2|0.8
-Electro|Hi Tom|-14
-Electro|Hi Tom 2|-13.6
-Electro|Low Tom|-8.8
-Electro|Low Tom 2|-7.9
-Electro|Low Tom 3|-4.3
-Electro|Low Tom 4|-2.7
-Electro|Low Tom 5|-0.7
+Electro|Hi Tom|-13.9
+Electro|Hi Tom 2|-13.5
+Electro|Low Tom|-8.9
+Electro|Low Tom 2|-8
+Electro|Low Tom 3|-4.5
+Electro|Low Tom 4|-3.1
+Electro|Low Tom 5|-1.1
 Electro|Mid Tom|-11.2
 Electro|Mid Tom 2|-10.6
 GM Acoustic|Hi Tom|-1.7

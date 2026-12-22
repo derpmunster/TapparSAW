@@ -172,6 +172,7 @@ enum Touch { TPressure, TSweep, TGlide, TShell, THumanize, TGhosts, kTouch };
 inline const SoundField kTouchFields[kTouch] = {{"Brush pressure", 0, 1, false, 0, "%"}, {"Sweep speed", 0, 1, false, 0, "%"}, {"Tom glide", 0, 1, false, 0, "%"},
                                                 {"Tom shell", 0, 1, false, 0, "%"}, {"Humanize", 0, 1, false, 0, "%"}, {"Ghost notes", 0, 1, false, 0, "%"}};
 
+constexpr int kAggroSteps = 11; // AGGRO at 0, 10 ... 100, where its level is matched
 enum KitKind { DrumKit, PercKit, UserKit };
 struct Kit {
     char name[32] = "Empty";
@@ -183,6 +184,7 @@ struct Kit {
     float fx = 2;           // which of them is in; a kit from before 1.0.8 is its own Mix
     float touch[kTouch] = {.5f, .5f, .5f, .5f, .5f, .5f}; // 1.0.11: the Touch knobs, 50 % the kit as made
     float tuning[kTunes] = {}; // 1.0.13: the tuning knobs, semitones, 0 the kit as made
+    float aggroTrim[kFxStates][kAggroSteps] = {}; // 1.0.13: dB that keep this kit as loud at every AGGRO setting as at 50, in each FX state (tools/aggrotrim.py). A kit from before has none and plays as it did
     Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } deriveFx(); }
     int fxIndex() const { return std::clamp((int)std::lround(fx), 0, kFxStates - 1); }
     // the effects as they stand now, into a state
@@ -226,12 +228,26 @@ inline bool getTune(Kit& k, const uint8_t* d, size_t size) { // false (and the k
     int32_t tag = 0; float t[kTunes]; if (size < kTuneChunk) return false; std::memcpy(&tag, d, 4); if (tag != 0x314E5554) return false; std::memcpy(t, d + 4, sizeof t);
     for (int i = 0; i < kTunes; ++i) k.tuning[i] = std::isfinite(t[i]) ? std::clamp(t[i], -12.f, 12.f) : 0; return true;
 }
+// 1.0.13: the kit's AGGRO levels, after the tuning knobs: "AGT1" and eleven values in dB for each FX state
+constexpr size_t kAggroChunk = 4 + sizeof(float) * kFxStates * kAggroSteps;
+inline void putAggro(std::vector<uint8_t>& o, const Kit& k) { const int32_t tag = 0x31544741; const auto* b = (const uint8_t*)&tag; o.insert(o.end(), b, b + 4); b = (const uint8_t*)k.aggroTrim; o.insert(o.end(), b, b + sizeof k.aggroTrim); }
+inline bool getAggro(Kit& k, const uint8_t* d, size_t size) { // false (and the kit has none) if there is no chunk here
+    int32_t tag = 0; float t[kFxStates][kAggroSteps]; if (size < kAggroChunk) return false; std::memcpy(&tag, d, 4); if (tag != 0x31544741) return false; std::memcpy(t, d + 4, sizeof t);
+    for (int s = 0; s < kFxStates; ++s) for (int i = 0; i < kAggroSteps; ++i) k.aggroTrim[s][i] = std::isfinite(t[s][i]) ? std::clamp(t[s][i], -20.f, 20.f) : 0; return true;
+}
 inline bool getFx(Kit& k, const uint8_t* d, size_t size) { // false (and the kit derives its own) if there is no chunk here
     int32_t tag = 0, in = 0; if (size < kFxChunk) return false; std::memcpy(&tag, d, 4); std::memcpy(&in, d + 4, 4); if (tag != 0x31535846 || in < 0 || in >= kFxStates) return false;
     FxState s[kFxStates]; std::memcpy(s, d + 8, sizeof s);
     for (auto& f : s) { for (int i = 0; i < kFxFields; ++i) { const SoundField& m = kMasterFields[kFxFirst + i]; if (!std::isfinite(f.master[i])) return false; f.master[i] = std::clamp(f.master[i], m.lo, m.hi); }
                        for (auto& sd : f.send) for (float& v : sd) v = std::isfinite(v) ? std::clamp(v, 0.f, 1.f) : 0; f.trim = std::isfinite(f.trim) ? std::clamp(f.trim, -12.f, 12.f) : 0; }
     std::memcpy(k.fxs, s, sizeof s); k.fx = (float)in; return true;
+}
+// Everything that follows a kit in a file, and the groove's settings in a project. An older one stops somewhere along the way.
+constexpr size_t kRestChunks = kFxChunk + kTouchChunk + kTuneChunk + kAggroChunk;
+inline void putRest(std::vector<uint8_t>& o, const Kit& k) { putFx(o, k); putTouch(o, k); putTune(o, k); putAggro(o, k); }
+inline void getRest(Kit& k, const uint8_t* d, size_t size) {
+    auto next = [&](bool (*get)(Kit&, const uint8_t*, size_t), size_t n) { if (!get(k, d, size)) return false; d += n; size -= n; return true; };
+    next(getFx, kFxChunk) && next(getTouch, kTouchChunk) && next(getTune, kTuneChunk) && next(getAggro, kAggroChunk);
 }
 
 // ---- host parameters: the master section, then six per pad. Saved by position: only ever add at the end.

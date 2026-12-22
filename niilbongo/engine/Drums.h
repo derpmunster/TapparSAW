@@ -350,9 +350,11 @@ private:
         }
         if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
         if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
-        { // AGGRO changes the sound, not the loudness (Eetu): a trim measured over every kit's grooves (tools/aggrotrim.py)
+        { // AGGRO changes the sound, not the loudness (Eetu): a curve that fits the average kit (kept as it was in 1.0.12, for kits
+          // and projects from before), and since 1.0.13 what each kit needs on top of it (Kit::aggroTrim, tools/aggrotrim.py)
             static const float trims[2][11] = {{1.30f, 0.50f, 0.41f, 0.32f, 0.15f, 0, -5.73f, -7.69f, -9.74f, -10.48f, -9.65f}, {1.97f, 0.94f, 0.61f, 0.35f, 0.14f, 0, -2.55f, -4.07f, -5.86f, -6.50f, -5.69f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
-            const float* trim = trims[kit.fxIndex() == 0 ? 0 : 1]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * 10; const int i = std::min(9, (int)x); const float db = trim[i] + (trim[i + 1] - trim[i]) * (x - i);
+            const float *trim = trims[kit.fxIndex() == 0 ? 0 : 1], *own = kit.aggroTrim[kit.fxIndex()]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * (kAggroSteps - 1); const int i = std::min(kAggroSteps - 2, (int)x);
+            const float db = trim[i] + own[i] + (trim[i + 1] + own[i + 1] - trim[i] - own[i]) * (x - i);
             if (db != 0) { const float g = std::pow(10.f, db / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
         }
         const float vol = m[MVolume] <= -59.9f ? 0 : std::pow(10.f, (m[MVolume] + kit.fxs[kit.fxIndex()].trim) / 20); // 1.0.8: each FX state as loud as the others
@@ -384,9 +386,7 @@ inline std::vector<uint8_t> saveState(Drums& d) {
     const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); // "AGR1", 1.0.1
     const struct { int32_t tag, speed; float swing, feel; } gs{0x31435247, d.gSpeed, d.gSwing, d.gFeel}; b = (const uint8_t*)&gs; o.insert(o.end(), b, b + sizeof gs); // "GRC1", 1.0.4
     const struct { int32_t tag; Flair f; } fl{0x31524C46, d.flair}; b = (const uint8_t*)&fl; o.insert(o.end(), b, b + sizeof fl); // "FLR1", 1.0.5
-    putFx(o, *k); // "FXS1", 1.0.8
-    putTouch(o, *k); // "TCH1", 1.0.11
-    putTune(o, *k); return o; // "TUN1", 1.0.13
+    putRest(o, *k); return o; // "FXS1" (1.0.8), "TCH1" (1.0.11), "TUN1" and "AGT1" (1.0.13)
 }
 inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;
@@ -395,7 +395,7 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     struct { int32_t tag, speed; float swing, feel; } gs{0, 1, kAsWritten, kAsWritten}; // older projects: every groove as written
     if (size - used >= sizeof tail + 8 + sizeof gs) { std::memcpy(&gs, data + used + sizeof tail + 8, sizeof gs); if (gs.tag != 0x31435247 || gs.speed < 0 || gs.speed > 2 || !(gs.swing >= 0) || !(gs.feel >= 0)) gs = {0, 1, kAsWritten, kAsWritten}; }
     struct { int32_t tag; Flair f; } fl{}; if (size - used >= sizeof tail + 8 + sizeof gs + sizeof fl) { std::memcpy(&fl, data + used + sizeof tail + 8 + sizeof gs, sizeof fl); if (fl.tag != 0x31524C46 || !flairOk(fl.f)) fl.f = Flair(); } // older projects: no flair
-    { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at && getFx(*k, data + at, size - at) && getTouch(*k, data + at + kFxChunk, size - at - kFxChunk)) getTune(*k, data + at + kFxChunk + kTouchChunk, size - at - kFxChunk - kTouchChunk); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs, 1.0.13: then the tuning knobs
+    { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at) getRest(*k, data + at, size - at); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs, 1.0.13: then the tuning knobs
     { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     ++d.revision; return true;
 }

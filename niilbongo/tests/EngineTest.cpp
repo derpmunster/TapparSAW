@@ -100,7 +100,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); d->shapeGroove(0, .22f, 1.3f); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, state.data(), state.size()) && e->gSpeed == 0 && e->gSwing == .22f && e->gFeel == 1.3f && e->groove.steps == a.steps * 2, "a project keeps them");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - kTuneChunk - kTouchChunk - kFxChunk - 16 - 76) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, state.data(), state.size() - kRestChunks - 16 - 76) && f->gSpeed == 1 && f->gSwing == kAsWritten && f->groove.steps == a.steps && f->kit.aggro == d->kit.aggro, "a project from before 1.0.4 plays its groove as written");
     }
     { // 1.0.5 Flair: fills, variations, hits and pauses on any groove
         Pattern a; readGroove(0, a); Flair f; f.on = 1; for (auto& q : f.part) q.every = 0;
@@ -175,7 +175,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->flair = fi; d->flair.seed = 9; d->setGroove(0); }
         auto state = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, state.data(), state.size()) && e->flair.on == 1 && e->flair.seed == 9 && e->flair.part[FFill].every == 4 && e->groove.steps == 128 && e->groove.count == d->groove.count, "a project keeps the flair");
-        auto o = std::make_unique<Drums>(); o->setSampleRate(sr); check(loadState(*o, state.data(), state.size() - kTuneChunk - kTouchChunk - kFxChunk - 76) && o->flair.on == 0 && o->groove.steps == a.steps, "a project from before 1.0.5 has none");
+        auto o = std::make_unique<Drums>(); o->setSampleRate(sr); check(loadState(*o, state.data(), state.size() - kRestChunks - 76) && o->flair.on == 0 && o->groove.steps == a.steps, "a project from before 1.0.5 has none");
     }
     { // 1.0.4: the limiter's look-ahead is told to the host, and every output waits the same time
         auto first = [&](int out, bool limit) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.pad[0].fx.output = (float)out; d->kit.master[MLimit] = limit; }
@@ -183,6 +183,21 @@ int main() {
             const auto& x = b[out ? 2 : 0]; float pk = 0; for (float v : x) pk = std::max(pk, std::fabs(v)); for (int i = 0; i < 4096; ++i) if (std::fabs(x[i]) > pk * .01f) return i - d->latency(); return 9999; };
         const int a = first(0, true), b = first(0, false), c = first(1, true);
         check(std::abs(a - b) <= 2 && std::abs(a - c) <= 2 && a >= 0 && a < 64, "a hit comes out at the same time on the main pair, on its own output, and with the limiter off");
+    }
+    { // 1.0.13 (Eetu: AGGRO changes the sound, not the volume): every factory kit is as loud at both ends of the knob as at 50, over the three grooves it was measured with
+        struct Bq { double b0, b1, b2, a1, a2, z1 = 0, z2 = 0; double run(double x) { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } }; // K weighting, BS.1770
+        auto loud = [&](Kit kit, int number, float aggro) { auto d = std::make_unique<Drums>(); d->setSampleRate(48000); kit.aggro = aggro; { std::lock_guard<std::mutex> g(d->edit); d->kit = kit; d->setGroove(number); } d->setTempo(d->groove.bpm); d->grooveOn = true;
+            Bq f[2][2]; for (auto& c : f) { c[0] = {1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, .73248077421585}; c[1] = {1, -2, 1, -1.99004745483398, .99007225036621}; }
+            float L[480], R[480]; float* o[2] = {L, R}; double e = 0; long n = 0; const int total = (int)(48000 * 60 / d->groove.bpm * 8);
+            for (int at = 0; at < total; at += 480) { d->render(o, 1, 480); for (int i = 0; i < 480; ++i) { const double l = f[0][1].run(f[0][0].run(L[i])), r = f[1][1].run(f[1][0].run(R[i])); e += l * l + r * r; ++n; } } return 10 * std::log10(e / n + 1e-12); };
+        double worst = 0; int at = 0, end = 0; for (int k = 0; k < kNumFactoryKits; ++k) { const Kit kit = factoryKit(k); std::vector<int> mains; for (const auto& g : kFactoryGrooves) if (g.kit == k && !std::strcmp(g.label, "Main")) mains.push_back(g.number);
+            double off[2] = {}; for (size_t i : {(size_t)0, mains.size() / 3, 2 * mains.size() / 3}) { const double mid = loud(kit, mains[i], .5f); for (int e : {0, 1}) off[e] += (loud(kit, mains[i], (float)e) - mid) / 3; }
+            for (int e : {0, 1}) if (std::fabs(off[e]) > std::fabs(worst)) { worst = off[e]; at = k; end = e; } }
+        std::printf("      AGGRO moves %s the most: %+.1f dB at %d\n", factoryKit(at).name, worst, end * 100); check(std::fabs(worst) < 2, "AGGRO at 0 and at 100: every kit as loud as at 50, within 2 dB");
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(14); } const float own = d->kit.aggroTrim[0][10]; const auto st = saveState(*d); auto e = std::make_unique<Drums>(), old = std::make_unique<Drums>(); e->setSampleRate(sr); old->setSampleRate(sr);
+        bool none = loadState(*old, st.data(), st.size() - kAggroChunk); for (auto& s : old->kit.aggroTrim) for (float x : s) none &= x == 0;
+        check(own != 0 && loadState(*e, st.data(), st.size()) && e->kit.aggroTrim[0][10] == own && none && old->kit.tuning[0] == d->kit.tuning[0], "a project keeps its kit's AGGRO levels; one from before 1.0.13 has none and plays as it did");
+        Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.aggroTrim[0][10] == own && kitFromText(kitToText(d->kit), back) && back.aggroTrim[0][10] == own, "a kit file and a shared kit keep them too");
     }
     { // 1.0.6: the engine rests when nothing rings; the next hit must come out as from a fresh engine
         auto hitAfter = [&](int silence) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(1); }
@@ -205,7 +220,7 @@ int main() {
         auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, st.data(), st.size()) && e->kit.fxIndex() == 3 && e->kit.master[MDlyFeed] == .61f && e->kit.fxs[1].master[MRevSize - kFxFirst] == .12f && e->kit.fxs[0].trim == d->kit.fxs[0].trim, "a project keeps its FX state and all four");
         auto o = std::make_unique<Drums>(); o->setSampleRate(sr);
-        check(loadState(*o, st.data(), st.size() - kTuneChunk - kTouchChunk - kFxChunk) && o->kit.fxIndex() == 2 && o->kit.master[MDlyFeed] == .61f && o->kit.fxs[2].trim == 0 && o->kit.fxs[0].master[MRevLevel - kFxFirst] == 0, "a project from before 1.0.8 keeps its effects as they were, as its Mix");
+        check(loadState(*o, st.data(), st.size() - kRestChunks) && o->kit.fxIndex() == 2 && o->kit.master[MDlyFeed] == .61f && o->kit.fxs[2].trim == 0 && o->kit.fxs[0].master[MRevLevel - kFxFirst] == 0, "a project from before 1.0.8 keeps its effects as they were, as its Mix");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.fxIndex() == 3 && back.fxs[1].master[MRevSize - kFxFirst] == .12f, "a kit file keeps its four states");
         auto u = std::make_unique<Drums>(); u->setSampleRate(sr); { std::lock_guard<std::mutex> g(u->edit); u->kit = factoryKit(0); } u->set(kFxParam, toNorm(kFxField, 2)); const bool viaHost = u->kit.fxIndex() == 2 && u->kit.master[MRevLevel] > 0;
         char t[32]; formatParam(kFxParam, 3, t, sizeof t); float back3 = -1; check(viaHost && !std::strcmp(t, "Big") && parseParam(kFxParam, "Room", back3) && back3 == 1, "the host's FX parameter picks a state by name");
@@ -259,7 +274,7 @@ int main() {
         check(d->kit.touch[TGhosts] == .5f && during > 10 && during < d->played - b2, "turning Ghost notes down while a groove plays: it carries on, with fewer hits");
         { std::lock_guard<std::mutex> g(d->edit); d->kit.touch[TGlide] = .2f; d->kit.touch[THumanize] = .9f; } const auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, st.data(), st.size()) && e->kit.touch[TGlide] == .2f && e->kit.touch[THumanize] == .9f, "a project keeps the Touch knobs");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kTuneChunk - kTouchChunk) && f->kit.touch[TGlide] == .5f && f->kit.fxIndex() == d->kit.fxIndex(), "a project from before 1.0.11 has them at 50 %");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kAggroChunk - kTuneChunk - kTouchChunk) && f->kit.touch[TGlide] == .5f && f->kit.fxIndex() == d->kit.fxIndex(), "a project from before 1.0.11 has them at 50 %");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.touch[TGlide] == .2f, "a kit file keeps them too");
         char t[32]; formatParam(kTouchParam + TShell, .75f, t, sizeof t); check(kTuneParam == kTouchParam + 6 && paramName(kTouchParam + TGhosts) == "Ghost notes" && !std::strcmp(t, "75 %"), "they are host parameters, after FX");
     }
@@ -290,7 +305,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(5); } d->set(kTuneParam + TuneSnare, toNorm(kTuneFields[TuneSnare], -2.37f));
         const auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(std::fabs(d->kit.tuning[TuneSnare] + 2.37f) < 1e-4f && loadState(*e, st.data(), st.size()) && e->kit.tuning[TuneSnare] == d->kit.tuning[TuneSnare] && e->kit.tuning[TuneKick] == 0, "a project keeps the tuning knobs, to the cent");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kTuneChunk) && f->kit.tuning[TuneSnare] == 0 && f->kit.touch[TGlide] == d->kit.touch[TGlide], "a project from before 1.0.13 has them at 0");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kAggroChunk - kTuneChunk) && f->kit.tuning[TuneSnare] == 0 && f->kit.touch[TGlide] == d->kit.touch[TGlide], "a project from before 1.0.13 has them at 0");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.tuning[TuneSnare] == d->kit.tuning[TuneSnare] && kitFromText(kitToText(d->kit), back) && back.tuning[TuneSnare] == d->kit.tuning[TuneSnare], "a kit file and a shared kit keep them too");
         { // a kit as 1.0.12 saved it: 23 fields a pad, no group
             Kit k = factoryKit(21); k.pad[padOf(k, "Mid Tom")].fx.group = 0; std::vector<uint8_t> o; auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };

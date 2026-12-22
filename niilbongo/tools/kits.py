@@ -936,6 +936,7 @@ def main():
     if os.path.exists(tf):
         for line in open(tf):
             if "|" in line and not line.startswith("#"): n, v = line.rstrip("\n").split("|"); trims[n] = [float(x) for x in v.split()]
+    import aggrotrim; matched = aggrotrim.read() # 1.0.13: AGGRO's level match, kit by kit
     for k, (name, kind, master, pads) in enumerate(KITS):
         assert len(pads) <= 64, name
         mvals = dict(zip(MASTER, MASTER_DEF)); mvals.update(master)
@@ -954,13 +955,15 @@ def main():
             enc.append('"%s"' % s)
         rows.append('    {"%s", %d, "%s", {\n        %s}},' % (name, kind, encode(MASTER, MASTER_DEF, mvals), ",\n        ".join(enc)))
         room, big = fxStates(name, mvals, pads); t = [x + LEVEL.get(name, 0) for x in trims.get(name, [0, 0, 0, 0])]
-        fxrows.append('    {"%s", "%s", {%s}},' % (room, big, ", ".join("%.2ff" % x for x in t)))
+        ag = [matched.get((name, s), [0] * aggrotrim.STEPS) for s in aggrotrim.STATES]
+        fxrows.append('    {"%s", "%s", {%s},\n        {%s}},' % (room, big, ", ".join("%.2ff" % x for x in t), ", ".join("{" + ", ".join("%.1ff" % x if x else "0" for x in r) + "}" for r in ag)))
     out = ["// Written by niilbongo/tools/kits.py. Do not edit: change the script and run it again.", "#pragma once", "", "namespace nb {",
            "struct FactoryKit { const char* name; int kind; const char* master; const char* pads[64]; };",
            "// Each pad: name|role|f <pad fields>|s <layer fields>|s ... Fields are index=value, defaults left out.",
            "inline const FactoryKit kFactoryKits[] = {"] + rows + ["};", "constexpr int kNumFactoryKits = %d;" % len(KITS),
            "// 1.0.8: each kit's Room and Big (master fields index=value|pad:reverb:delay ...), and every state's trim in dB (Dry, Room, Mix, Big)",
-           "struct FactoryFx { const char* room; const char* big; float trim[4]; };",
+           "// 1.0.13: and what each state needs at AGGRO 0, 10 ... 100 to stay as loud as at 50, in dB (tools/aggrotrim.py)",
+           "struct FactoryFx { const char* room; const char* big; float trim[4]; float aggro[4][11]; };",
            "inline const FactoryFx kFactoryFx[] = {"] + fxrows + ["};", "} // namespace nb", ""]
     open(os.path.join(here, "..", "engine", "FactoryKits.h"), "w").write("\n".join(out))
     if "-v" in __import__("sys").argv: print("ringing sounds turned down:", ", ".join(AUTO))

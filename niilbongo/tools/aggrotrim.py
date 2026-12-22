@@ -1,23 +1,45 @@
-# AGGRO changes the sound, not the loudness (Eetu): measures every kit's groove at each AGGRO step and writes the trim table in Drums.h,
-# one row for Dry and one for the states with effects (1.0.8). Run from the repository root after any kit or AGGRO change:
-#   python3 niilbongo/tools/aggrotrim.py
-import re, subprocess
-p = 'niilbongo/engine/Drums.h'
-def run(states):
-    subprocess.check_call("g++ -std=c++17 -O2 -w -I. niilbongo/tools/aggroloud.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/nbaggro", shell=True)
-    procs = [subprocess.Popen(["/tmp/nbaggro", str(s)], stdout=subprocess.PIPE) for s in states]
-    outs = [[float(l.split()[1]) for l in pr.communicate()[0].decode().split("\n") if l.strip()] for pr in procs]
-    return [sum(o[i] for o in outs) / len(outs) for i in range(11)]
-def get():
-    s = open(p).read(); m = re.search(r"static const float trims\[2\]\[11\] = \{\{([^}]*)\}, \{([^}]*)\}\};", s)
-    return [[float(x.rstrip("f")) for x in g.split(",")] for g in (m[1], m[2])]
-def put(t):
-    s = open(p).read(); f = lambda r: ", ".join(("%.2ff" % x) if x else "0" for x in r)
-    s = re.sub(r"static const float trims\[2\]\[11\] = \{\{[^}]*\}, \{[^}]*\}\};", "static const float trims[2][11] = {{" + f(t[0]) + "}, {" + f(t[1]) + "}};", s); open(p, "w").write(s)
-for rnd in range(2):
-    t = get()
-    for row, states in ((0, [0]), (1, [1, 2, 3])):
-        m = run(states); print(row, " ".join("%.2f" % x for x in m))
-        t[row] = [round(t[row][i] + m[5] - m[i], 2) if i != 5 else 0 for i in range(11)]
-    put(t); print(t)
-for row, states in ((0, [0]), (1, [1, 2, 3])): m = run(states); print("now", row, " ".join("%.2f" % x for x in m))
+# AGGRO changes the sound, not the loudness (Eetu): what each kit needs, in dB, to be as loud at every AGGRO setting as at 50, in each FX
+# state (1.0.13; until 1.0.12 one curve served all kits, and single kits moved by up to 9 dB). Run from the repository root after any
+# change to a kit or to AGGRO, then kits.py:
+#   python3 niilbongo/tools/aggrotrim.py [--write]     measures (three minutes on four cores), prints, writes tools/aggrotrims.txt
+#   python3 niilbongo/tools/aggrotrim.py --check       the same with the limiter in, to hear it as a user does; writes nothing
+import os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+STATES, STEPS, MID = ["Dry", "Room", "Mix", "Big"], 11, 5
+CEILING, PEAKS, BODY = -1.0, 2, 2 # the limiter's ceiling; how far a raised kit's peaks and its RMS level may go, see below
+here = os.path.dirname(os.path.abspath(__file__)); path = os.path.join(here, "aggrotrims.txt"); prog = "/tmp/nbaggro"
+
+def read():
+    t = {}
+    if os.path.exists(path):
+        for l in open(path):
+            if "|" in l and not l.startswith("#"): n, s, v = l.rstrip("\n").split("|"); t[n, s] = [float(x) for x in v.split()]
+    return t
+def names(): return re.findall(r'^    \{"([^"]*)", \d+, "', open(os.path.join(here, "..", "engine", "FactoryKits.h"), encoding="utf8").read(), re.M)
+def measure(kit, limiter): # [state][step][groove] = loudness, peak, RMS, limiter
+    out = subprocess.run([prog, str(kit)] + (["limiter"] if limiter else []), stdout=subprocess.PIPE, check=True).stdout.decode()
+    m = [[[None] * 3 for _ in range(STEPS)] for _ in STATES]
+    for l in out.splitlines(): s, a, g, *v = l.split(); m[int(s)][int(a)][int(g)] = [float(x) for x in v]
+    return m
+
+if __name__ == "__main__":
+    subprocess.check_call("g++ -std=c++17 -O3 -march=native -w -I. niilbongo/tools/aggroloud.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o " + prog, shell=True)
+    check, kits, trims, worst = "--check" in sys.argv, names(), read(), []
+    with ThreadPoolExecutor(os.cpu_count()) as pool: every = list(pool.map(lambda k: measure(k, check), range(len(kits))))
+    for kit, m in zip(kits, every):
+        for s, state in enumerate(STATES):
+            mid, old, row, new = m[s][MID], trims.get((kit, state), [0] * STEPS), [], []
+            for a in range(STEPS):
+                off = sum(m[s][a][g][0] - mid[g][0] for g in range(3)) / 3; worst.append((abs(off), kit, state, a * 10)); row.append(off)
+                # A mellow kit has lost its highs, which the ear counts most. It is not raised until its kick booms (its RMS level, mostly the low
+                # end, stays within BODY dB of 50) or the limiter works (its peaks within PEAKS dB of the ceiling, or of the same groove's at 50).
+                room = min(sum(mid[g][2] - m[s][a][g][2] for g in range(3)) / 3 + BODY, min(max(mid[g][1], CEILING) + PEAKS - m[s][a][g][1] for g in range(3)))
+                want = old[a] - off; new.append(round(want if want <= 0 else min(want, max(old[a] + room, 0)), 1) + 0.0 if a != MID else 0)
+            trims[kit, state] = new
+            print("%-16s%-5s" % (kit, state), " ".join("%+5.1f" % x for x in row), "  limiter %5.1f" % min(m[s][a][g][3] for a in range(STEPS) for g in range(3)))
+    worst.sort(reverse=True); print("largest", *("%s %s at %d: %.1f dB" % (k, s, a, d) for d, k, s, a in worst[:3]), sep="  "); print("over 1 dB: %d of %d" % (sum(x[0] > 1 for x in worst), len(worst)))
+    if "--write" in sys.argv and not check:
+        with open(path, "w") as f:
+            f.write("# AGGRO's level match in dB at 0, 10 ... 100, kit by kit and FX state, on top of the curve in Drums.h. Written by aggrotrim.py;\n# kits.py puts it into FactoryKits.h\n")
+            for kit in kits:
+                for s in STATES: f.write("%s|%s|%s\n" % (kit, s, " ".join("%.1f" % x for x in trims[kit, s])))

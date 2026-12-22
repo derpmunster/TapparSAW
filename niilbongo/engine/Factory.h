@@ -41,6 +41,7 @@ inline Kit factoryKit(int index, std::string* roles = nullptr) {
             if (i >= 0 && i < kPads) { f.send[i][0] = r; f.send[i][1] = dl; } a = e; while (*a == ' ') ++a; }
     }
     for (int st = 0; st < kFxStates; ++st) k.fxs[st].trim = ff.trim[st];
+    static_assert(sizeof k.aggroTrim == sizeof ff.aggro, "one level for each FX state and AGGRO step"); std::memcpy(k.aggroTrim, ff.aggro, sizeof k.aggroTrim); // 1.0.13
     k.applyFx(0, false);
     return k;
 }

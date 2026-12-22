@@ -25,7 +25,7 @@ def main():
     src, out, ver = sys.argv[1:4]; name = f'TapparSAW-{ver}-Demo-reel'; parts, lines, t = [], [], 0.
     stamp = lambda: f'{int(t // 60)}:{int(t % 60):02d}'
     for f, label in (l.rstrip('\n').split('\t') for l in open(f'{src}/reel.txt')):
-        if f == 's01a': lines += ['Part 1. Ten of the 170 new guitar solos, one of each style: alone, then with the band', '']
+        if f == 's01a': lines += ['Part 1. Ten of the 170 guitar solos, one of each style: alone, then with the band', '']
         if f == 'r01': lines += ['', 'Part 2. The riffs', '']
         a = read(f'{src}/{f}.wav'); a = a * 10 ** ((-16 - loudness(a)) / 20); lines.append(f'{stamp()}  {label}'); gap = .5 if f.endswith('a') else 1.2
         parts += [a, np.zeros((int(gap * SR), 2), np.float32)]; t += len(a) / SR + gap

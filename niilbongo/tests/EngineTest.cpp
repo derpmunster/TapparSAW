@@ -206,6 +206,18 @@ int main() {
         const auto a = hitAfter(0), b = hitAfter(sr * 4); double diff = 0, sum = 0; bool finite = true; for (size_t i = 0; i < a.size(); ++i) { diff += std::fabs(a[i] - b[i]); sum += std::fabs(a[i]); finite &= std::isfinite(b[i]); }
         check(finite && sum > 10 && diff < sum * 1e-3, "a hit after a long silence sounds as it does on a fresh engine");
     }
+    { // 1.0.13 (Eetu: "a more dry mix", with the space settings for showing space): how far the reverb and echo alone sit under each kit's main groove
+        auto space = [&](int k, int state, float aggro) { double drums = 0, room = 0; std::vector<float> dry;
+            for (int wet = 0; wet < 2; ++wet) { auto d = std::make_unique<Drums>(); d->setSampleRate(48000); Kit kit = factoryKit(k); kit.applyFx(state, false); kit.aggro = aggro; kit.master[MComp] = kit.master[MTape] = kit.master[MGlue] = kit.master[MLimit] = 0;
+                if (!wet) for (Pad& pad : kit.pad) pad.fx.reverb = pad.fx.delay = 0;
+                { std::lock_guard<std::mutex> g(d->edit); d->kit = kit; d->setGroove(kFactoryGrooves[firstGrooveOf(k)].number); } d->setTempo(d->groove.bpm); d->grooveOn = true; float l[480], r[480]; float* o[2] = {l, r}; size_t at = 0;
+                for (int b = 0, n = (int)(48000 * 480 / d->groove.bpm / 480); b < n; ++b) { d->render(o, 1, 480); for (int i = 0; i < 480; ++i) for (float x : {l[i], r[i]}) { if (!wet) { dry.push_back(x); drums += x * x; } else { const double y = x - dry[at++]; room += y * y; } } } }
+            return (float)(10 * std::log10((room + 1e-12) / (drums + 1e-12))); };
+        float most = -99, mellow = -99; bool grows = true; int at = 0;
+        for (int k = 0; k < kNumFactoryKits; ++k) { const float mix = space(k, 2, .5f), small = space(k, 1, .5f), big = space(k, 3, .5f); if (mix > most) most = mix, at = k; mellow = std::max(mellow, space(k, 2, 0)); grows &= small > mix + 1 && big > small + 1; }
+        std::printf("      the most room in Mix: %s, %.1f dB under the drums; at AGGRO 0 %.1f\n", factoryKit(at).name, most, mellow);
+        check(most < -22 && mellow < -18, "Mix is a dry mix in every kit, with AGGRO all the way down too"); check(grows, "Room has more space than Mix in every kit, and Big more than Room");
+    }
     { // 1.0.8: FX states. Every kit starts Dry; Room, Mix and Big bring their effects in; a project keeps them; AGGRO adds no room in Dry
         bool dry = true, distinct = true; for (int k = 0; k < kNumFactoryKits; ++k) { const Kit f = factoryKit(k); dry &= f.fxIndex() == 0 && f.master[MRevLevel] == 0 && f.master[MDlyLevel] == 0 && f.master[MComp] == 0 && f.master[MTape] == 0 && f.master[MGlue] == 0;
             for (const Pad& p : f.pad) dry &= p.fx.reverb == 0 && p.fx.delay == 0; distinct &= f.fxs[1].master[MRevSize - kFxFirst] != f.fxs[3].master[MRevSize - kFxFirst]; }

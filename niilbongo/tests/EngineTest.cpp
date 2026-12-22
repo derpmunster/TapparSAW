@@ -372,5 +372,17 @@ int main() {
         auto energy = [&](Drums& q, double seconds) { std::vector<float> L(64), R(64); float* o[2] = {L.data(), R.data()}; double e = 0; for (int at = 0; at < seconds * sr; at += 64) { q.render(o, 1, 64); for (float x : L) e += x * x; } return e; };
         d->tap(snare, 1); energy(*d, .8); const double tail = energy(*d, .1); for (int s : {0, 3}) { { std::lock_guard<std::mutex> g(d->edit); d->kit.applyFx(s); } if (!s) energy(*d, .8); } check(tail > 1e-4 && energy(*d, 1) < tail * 1e-5, "Dry ends the reverb and the echo: nothing old comes back with the next state");
     }
+    { // 1.0.14 (Eetu on the first crash: "too tonal", "still retain the splash"): what sounds under a crash's wash is dense, as on a struck cymbal, not a handful of ringing notes
+        float least = 1, weight = 99, left = -99; int at = 0, kits = 0;
+        for (int k = 0; k < kNumFactoryKits; ++k) { const Kit kit = factoryKit(k); if (std::strcmp(kit.pad[13].name, "Crash")) continue; ++kits; const auto x = renderPad(kit, 13, .85f, 48000);
+            auto power = [&](double hz, double from, double len) { double re = 0, im = 0; const int a = (int)(from * 48000), n = (int)(len * 48000); const double w = 2 * 3.14159265358979 * hz / 48000, c = 2 * std::cos(w); double s1 = 0, s2 = 0; // one frequency of a Hann-windowed stretch
+                for (int i = 0; i < n; ++i) { const size_t q = 2 * (size_t)(a + i); const double v = q + 1 < x.size() ? (x[q] + x[q + 1]) * (.5 - .5 * std::cos(2 * 3.14159265358979 * i / n)) : 0, s0 = v + c * s1 - s2; s2 = s1; s1 = s0; } re = s1 - s2 * std::cos(w); im = s2 * std::sin(w); return re * re + im * im; };
+            auto range = [&](double lo, double hi, double from, double len) { double e = 0; for (double f = lo; f < hi; f *= 1.012) e += power(f, from, len) * f / (len * len); return e; };
+            double flat = 0; for (double c : {500., 630., 794., 1000., 1260., 1587.}) { double logs = 0, sum = 0; int n = 0; for (double f = c * .891; f < c * 1.122; f += 1 / .3, ++n) { const double p = power(f, .02, .3) + 1e-15; logs += std::log(p); sum += p; } flat += std::log(std::exp(logs / n) / (sum / n)) / 6; } // spectral flatness: 0.56 is noise, one note 0
+            const float f = (float)std::exp(flat); if (f < least) least = f, at = k;
+            const double splash = range(500, 1800, .02, .15); weight = std::min(weight, (float)(10 * std::log10(splash / range(4000, 12000, .02, .15)))); left = std::max(left, (float)(10 * std::log10(range(500, 1800, .5, .15) / splash))); }
+        std::printf("      the least dense crash: %s, %.2f; its splash at least %.1f dB against the wash, %.1f dB of it left after half a second\n", factoryKit(at).name, least, weight, left);
+        check(kits == 15 && least > .25f, "every drum kit's crash is dense under its wash, not a chord"); check(weight > -10 && left < -20, "a splash of midrange opens it and is gone in half a second");
+    }
     std::printf("%d failed\n", failed); return failed != 0;
 }

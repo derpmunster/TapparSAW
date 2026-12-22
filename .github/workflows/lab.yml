@@ -1,0 +1,14 @@
+name: lab
+# Trials on GitHub's Macs while the installers are being made. Not part of the build, and gone when they are done.
+on:
+  push:
+    paths: ['installer/lab/**', '.github/workflows/lab.yml']
+concurrency: { group: 'lab-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash installer/lab/appmanagement.sh

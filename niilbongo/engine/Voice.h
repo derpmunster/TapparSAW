@@ -8,32 +8,10 @@
 #include <memory>
 #include <vector>
 #include "Kit.h"
+#include "Dsp.h"
+#include "Bronze.h"
 
 namespace nb {
-
-constexpr float kTau = 6.2831853f;
-
-struct Rng { // xorshift, one per voice: cheap and different for every hit
-    uint32_t s = 22222;
-    float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (int32_t)s * (1.f / 2147483648.f); }
-};
-
-// 1.0.11: one table of white noise that every brush stroke reads from its own place (cheaper than a generator per voice)
-constexpr int kNoiseTab = 1 << 15;
-inline const float* noiseTable() {
-    static const std::vector<float> t = [] { std::vector<float> v(kNoiseTab); uint32_t s = 0x2545F491u; for (auto& x : v) { s ^= s << 13; s ^= s >> 17; s ^= s << 5; x = (int32_t)s * (1.f / 2147483648.f); } return v; }();
-    return t.data();
-}
-
-struct Svf { // Simper's trapezoidal state variable filter
-    float a1 = 0, a2 = 0, a3 = 0, k = 1, z1 = 0, z2 = 0;
-    void tune(float hz, float q, float sr) { const float g = std::tan(3.14159265f * std::min(hz, .45f * sr) / sr); k = 1 / q; a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2; }
-    void run(float x, float& lo, float& band) { const float v3 = x - z2, v1 = a1 * z1 + a2 * v3, v2 = z2 + a2 * z1 + a3 * v3; z1 = 2 * v1 - z1; z2 = 2 * v2 - z2; lo = v2; band = v1; }
-    float low(float x) { float l, b; run(x, l, b); return l; }
-    float bandpass(float x) { float l, b; run(x, l, b); return b * k; } // unity gain at the centre
-    float high(float x) { float l, b; run(x, l, b); return x - k * b - l; }
-    void clear() { z1 = z2 = 0; }
-};
 
 // Mode frequencies as ratios of the lowest. Membrane: the zeros of Bessel functions; Plate: a thin square plate;
 // Bar: a free bar (xylophone without tuning); Bell: a church bell's hum, prime, tierce, quint, nominal and above.
@@ -44,27 +22,6 @@ inline const float kRatios[4][kModes] = {
     {1, 2.756f, 5.404f, 8.933f, 13.34f, 18.64f, 24.81f, 31.87f, 39.81f, 48.63f, 58.33f, 68.91f},
     {.5f, 1, 1.183f, 1.506f, 2, 2.514f, 2.662f, 3.011f, 4.166f, 5.433f, 6.796f, 8.215f}};
 inline const float kMetal[6] = {1, 1.4827f, 1.8003f, 2.5461f, 2.6303f, 3.8968f}; // the six square waves of a classic analog cymbal
-
-// An inverse FFT of 1024, 2048 or 4096 points, for the cymbal
-struct Fft {
-    int n; std::vector<int> rev; std::vector<float> c, s;
-    explicit Fft(int size) : n(size), rev(size), c(size / 2), s(size / 2) {
-        int bits = 0; while ((1 << bits) < n) ++bits;
-        for (int i = 0; i < n; ++i) { int r = 0; for (int b = 0; b < bits; ++b) if (i >> b & 1) r |= 1 << (bits - 1 - b); rev[i] = r; }
-        for (int i = 0; i < n / 2; ++i) { c[i] = std::cos(kTau * i / n); s[i] = std::sin(kTau * i / n); }
-    }
-    void inverse(float* re, float* im) const { // in place, not scaled
-        for (int i = 0; i < n; ++i) if (rev[i] > i) { std::swap(re[i], re[rev[i]]); std::swap(im[i], im[rev[i]]); }
-        for (int len = 2; len <= n; len <<= 1) {
-            const int half = len / 2, step = n / len;
-            for (int i = 0; i < n; i += len) for (int j = 0, k = 0; j < half; ++j, k += step) {
-                const int a = i + j, b = a + half; const float xr = re[b] * c[k] - im[b] * s[k], xi = re[b] * s[k] + im[b] * c[k];
-                re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
-            }
-        }
-    }
-    static const Fft& of(int size) { static const Fft a(1024), b(2048), c(4096); return size <= 1024 ? a : size <= 2048 ? b : c; }
-};
 
 // A cymbal rings in hundreds of narrow modes at once: far too many for a filter each, and noise through a filter
 // only hisses. Here the modes are added up in the frequency domain: every 10 ms each one puts its few bins into
@@ -145,7 +102,7 @@ public:
     float shift = 1;    // 1.0.13: set before start(): the kit's tuning knob for this pad, as a ratio. The pad's tune has it already;
                         // the filters that shape its noise, click and metal (which Tune leaves alone) move with it, so the whole sound moves
     bool left = false;  // 1.0.13: set before start(): this stroke is the left hand's (the Hand model; Drums::trigger takes turns)
-    void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); noise = noiseTable(); }
+    void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); bronze.prepare(rate); noise = noiseTable(); }
 
     // s: the layer with the pad's tune and decay already applied
     void start(const Sound& s, float velocity, int padIndex, int layerIndex, uint32_t seed, uint64_t when) {
@@ -192,6 +149,7 @@ public:
         if (model == Hand) setHand(std::clamp(velocity, 0.f, 1.f));
         if (noiseMode == NoiseBeads) setBeads(std::clamp(velocity, 0.f, 1.f));
         if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng); // pads tuned alike are the same cymbal
+        if (model == Bronze) setBronze(s, std::clamp(velocity, 0.f, 1.f));
         retune = 0;
     }
     // 1.0.1 (Eetu: simpler and punchier, but long sounds play out when the note is held): a hit that comes with a note
@@ -199,8 +157,8 @@ public:
     // gate: samples until the hit lets go by itself (a groove's hits), 0: when release() comes, or never (a tap on a pad).
     void hold(int samples) { gate = samples; if (stroke && samples > 0) strokeLen = std::max(samples / sr, p.attack + .02f); }
     void release() {
-        if (!on || relK < 1 || (p.attack > .1f && noiseMode != NoiseBrush && noiseMode != NoiseSweep)) return; // risers and swells play out whole
-        const float sec = noiseMode == NoiseBrush ? .09f : noiseMode == NoiseSweep ? std::clamp(p.noiseDecay, .05f, 1.5f) : std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
+        if (!on || relK < 1 || (p.attack > .1f && noiseMode != NoiseBrush && noiseMode != NoiseSweep && model != Bronze)) return; // risers and swells play out whole
+        const float sec = model == Bronze ? std::clamp(.5f * p.decay, .3f, 4.f) /* a cymbal is not damped when the stick leaves it: a short note rings shorter, but still into the air */ : noiseMode == NoiseBrush ? .09f : noiseMode == NoiseSweep ? std::clamp(p.noiseDecay, .05f, 1.5f) : std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
         // 1.0.11: a sweep lifts off the head over its noise decay (150 to 300 ms), as a brush does
         // 1.0.10: a brush stroke lasts as long as its note: the brush lifts off the head when the note ends
         relK = std::exp(-6.9f / (sec * sr));
@@ -209,10 +167,12 @@ public:
     void damp(float seconds) { if (on) fading = std::max(fading, 1 / (seconds * sr)); } // 1.0.13: a hand on the skin; a firmer one after a lighter one counts too
     void choke() { if (on && fading == 0) fading = 1 / (.004f * sr); } // a choke group or a new hit on a cutting pad: out in 4 ms
 
-    // Adds n samples to out. Returns false when the voice has ended.
-    bool render(float* out, int n) {
+    bool wide() const { return model == Bronze && p.spread > .001f; } // 1.0.14: this voice has a left and a right of its own
+    // Adds n samples to out. Returns false when the voice has ended. right: the other side of a wide voice.
+    bool render(float* out, int n, float* right = nullptr) {
         if (!on) return false;
         if (gate > 0 && (gate -= n) <= 0) release();
+        if (model == Bronze) return renderBronze(out, right, n);
         const float dt = 1 / sr;
         const float curve = std::exp2((p.spread - .5f) * 3);
         const float ampK = std::exp(-6.9f * dt / std::max(p.decay, .005f)), noiseK = std::exp(-6.9f * dt / std::max(p.noiseDecay, .003f));
@@ -282,6 +242,28 @@ public:
 
     float rel = 1, relK = 1; int gate = 0; // the note's release (see release())
 private:
+    // 1.0.14: a bronze cymbal (Bronze.h). Pitch picks which one, Tune sizes it (1 kHz as made), Decay is how long its air rings, Tone tilts it,
+    // Snap is the stick, Noise its splash and Noise decay how long that lasts, Char how far the highs swell in and Attack how long they
+    // take, Spread how wide it sounds. At .5 the levels are the cymbal's own.
+    void setBronze(const Sound& s, float vel) {
+        const BronzeKind& kind = kBronzes[std::clamp((int)std::lround(s.pitch), 0, kNumBronzes - 1)]; BronzeHit h;
+        h.tune = s.tune / 1000; h.decay = std::max(.02f, p.decay / kind.decay); h.soft = s.velTone * (1 - vel); h.tone = 2 * std::clamp(s.tone + s.vary * .03f * rng.next(), 0.f, 1.f) - 1; h.stick = 2 * s.snap;
+        h.splash = std::pow(2 * s.noise, 1.5f); h.splashTime = std::max(.05f, p.noiseDecay / kind.splash); h.swell = 2 * s.chr; h.swellTime = s.attack / kind.swell; h.width = s.spread;
+        bronze.start(kind, h, rng);
+    }
+    bool renderBronze(float* out, float* right, int n) {
+        const float g = 1 + p.drive * p.drive * 14, back = p.drive > 0 ? (1 + .5f * p.drive) / std::tanh(g) : 1;
+        for (int i = 0; i < n; ++i, ++t) {
+            float x, y; bronze.get(x, y); x *= p.body; y *= p.body;
+            if (p.drive > 0) { x = std::tanh(g * x) * back; y = std::tanh(g * y) * back; }
+            float a = gain; if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } a *= fade; }
+            if (relK < 1) { a *= rel; rel *= relK; if (rel < 1e-4f) { on = false; return false; } }
+            x *= a; y *= a; if (right) { out[i] += x; right[i] += y; } else out[i] += .5f * (x + y);
+            peak = std::max(peak, std::max(std::fabs(x), std::fabs(y)));
+        }
+        loud = peak; if (peak < 3e-5f && t > (uint64_t)(.3f * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0; // its highs may still be on their way for the first moments
+        if (bronze.over()) on = false; peak = 0; return on;
+    }
     struct Mode { float a1 = 0, a2 = 0, y1 = 0, y2 = 0, in = 0, ratio = 1, r = 0, w = 0, norm = 1; };
     static float runMode(Mode& m, float x) { const float y = m.a1 * m.y1 - m.a2 * m.y2 + x; m.y2 = m.y1; m.y1 = y; return y; }
     void setModes() {
@@ -526,7 +508,7 @@ private:
     Sound p; int model = 0, noiseMode = 0, nModes = 0, retune = 0, w = 0; uint64_t t = 0;
     float sr = 44100, fr = 44100, gain = 1, hard = .5f, env = 1, nenv = 1, cenv = 1, bend = 1, fade = 1, fading = 0, peak = 0, hp = 0, lp = 0, len = 100, z = 0; int quiet = 0;
     float ph[2] = {}, mph[6] = {};
-    Mode mode[kModes]; Svf nf, cf, bp[2]; Rng rng; std::unique_ptr<float[]> buf; CymbalBank cym;
+    Mode mode[kModes]; Svf nf, cf, bp[2]; Rng rng; std::unique_ptr<float[]> buf; CymbalBank cym; BronzeBank bronze;
 };
 
 } // namespace nb

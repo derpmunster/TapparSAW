@@ -221,7 +221,7 @@ public:
             const Sound& s = pd.layer[l]; if (s.on < .5f || vel < s.velLo - 1e-4f || vel > s.velHi + 1e-4f) continue;
             if (hand) { for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.damp(std::min(damp, .08f)); }
             else if (choke) for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.choke(); // a choked pad also cuts itself, like a hi-hat
-            if ((int)s.model == Cymbal) { // a cymbal rings for seconds: four hits of it sound at once, the oldest bows out under the new one
+            if ((int)s.model == Cymbal || (int)s.model == Bronze) { // a cymbal rings for seconds: four hits of it sound at once, the oldest bows out under the new one
                 Voice* old = nullptr; int ringing = 0;
                 for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l && !v.leaving()) { ++ringing; if (!old || v.born < old->born) old = &v; }
                 if (ringing >= 4) old->leave(.08f);
@@ -242,7 +242,7 @@ public:
         t.drive = std::clamp(t.drive * (1 - m) + a * (.3f + .5f * a), 0.f, 1.f); // 1.0.2 (Eetu: a bigger effect both ways)
         t.snap = std::clamp(t.snap * (1 - .9f * m) + .5f * a, 0.f, 1.f); if ((int)std::lround(t.model) != Hand) t.attack = std::max(t.attack, .008f * m); // 1.0.1b (Eetu: mellow more): a softer start (a hand's Attack is its fingers)
         t.tone = std::clamp(t.tone - .5f * m + .2f * a, 0.f, 1.f);
-        t.pitch *= 1 + .9f * a - .6f * m;
+        if ((int)std::lround(t.model) != Bronze) t.pitch *= 1 + .9f * a - .6f * m; // a bronze cymbal's Pitch says which cymbal it is
         const float len = 1 - .35f * a + .3f * m; t.decay *= len; t.noiseDecay *= len;
     }
     // 1.0.11 (Eetu's brief): the Touch page's sound knobs, 50 % the kit as made. Tom glide scales how far a tom falls in pitch
@@ -314,31 +314,36 @@ private:
         return *best;
     }
     void flushLocked() {
-        for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; } for (auto& h : hands) h = {};
+        for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; } twin.fill(false); for (auto& h : hands) h = {};
         if (verb) verb->flush(); room.flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
-        float pad[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
+        float pad[kBlock], other[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
         bool solo = false; for (auto& p : kit.pad) solo |= p.fx.solo > .5f;
         const float mellow = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO below 50
         bool live = false;
         for (int i = 0; i < kPads; ++i) {
             PadChain& c = chain[i]; if (c.tail <= 0) continue;
             live = true;
-            std::fill(pad, pad + n, 0.f); bool any = false;
-            for (auto& v : voices) if (v.on && v.pad == i) any |= v.render(pad, n);
+            std::fill(pad, pad + n, 0.f); bool any = false, two = twin[i]; // two: 1.0.14, a pad with a wide cymbal on it has a right side of its own, until its effects have rung out
+            for (auto& v : voices) two |= v.on && v.pad == i && v.wide();
+            if (!two) { for (auto& v : voices) if (v.on && v.pad == i) any |= v.render(pad, n); }
+            else {
+                if (!twin[i]) { twin[i] = true; chain2[i] = c; } std::fill(other, other + n, 0.f); float one[kBlock];
+                for (auto& v : voices) if (v.on && v.pad == i) { if (v.wide()) any |= v.render(pad, n, other); else { std::fill(one, one + n, 0.f); any |= v.render(one, n); for (int s = 0; s < n; ++s) { pad[s] += one[s]; other[s] += one[s]; } } }
+            }
             if (!any) c.tail -= n; else c.tail = (int)(sr * .3f);
             const PadFx& f = kit.pad[i].fx;
-            c.process(pad, n, f, sr);
+            c.process(pad, n, f, sr); const float* right = pad; if (two) { chain2[i].process(other, n, f, sr); right = other; if (c.tail <= 0) twin[i] = false; }
             const float g = (f.level <= -59.9f || (solo && f.solo < .5f)) ? 0 : std::pow(10.f, f.level / 20);
             const float pan = std::clamp(f.pan, -1.f, 1.f), gl = g * std::cos((pan + 1) * .785398f) * 1.41421f, gr = g * std::sin((pan + 1) * .785398f) * 1.41421f;
             const int o = std::clamp((int)f.output, 0, kOutputs - 1), pair = o < pairs ? o : 0;
             float* L = outs[pair * 2] + at; float* R = outs[pair * 2 + 1] + at;
             float pk = 0;
-            for (int s = 0; s < n; ++s) { const float x = pad[s]; L[s] += x * gl; R[s] += x * gr; pk = std::max(pk, std::fabs(x * g)); }
+            for (int s = 0; s < n; ++s) { const float x = pad[s]; L[s] += x * gl; R[s] += right[s] * gr; pk = std::max(pk, std::fabs(x * g)); }
             const float rv = std::min(1.f, kit.room ? f.reverb * (1 + mellow) : f.reverb + (kit.fxIndex() ? .4f * mellow : 0.f)); // AGGRO down: more room (1.0.8: but Dry stays dry; 1.0.13: twice what the state has, so a dry Mix stays a dry one and the kick stays out of it)
-            if (rv > 0) for (int s = 0; s < n; ++s) { sendL[s] += pad[s] * gl * rv; sendR[s] += pad[s] * gr * rv; }
-            if (f.delay > 0) for (int s = 0; s < n; ++s) { dsL[s] += pad[s] * gl * f.delay; dsR[s] += pad[s] * gr * f.delay; }
+            if (rv > 0) for (int s = 0; s < n; ++s) { sendL[s] += pad[s] * gl * rv; sendR[s] += right[s] * gr * rv; }
+            if (f.delay > 0) for (int s = 0; s < n; ++s) { dsL[s] += pad[s] * gl * f.delay; dsR[s] += right[s] * gr * f.delay; }
             meter[i] = std::max(pk, meter[i].load() * .97f);
         }
         if (!live && asleep) { outMeter[0] = outMeter[1] = 0; limiting = 1; for (auto& mt : meter) if (mt.load() != 0) mt = 0; return; } /* 1.0.6: nothing rings any more: no work at all until the next hit */
@@ -392,7 +397,7 @@ private:
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
     struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
-    std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain;
+    std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain, chain2; std::array<bool, kPads> twin{}; // chain2: the right side of a pad with a wide cymbal on it
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; int roomIn = 1; Echo echo; bool echoOff = false; Compress comp, glue; Limiter lim; SubCut sub; float tape[2] = {}, mlp[2] = {};
     int verbQuiet = 0, quiet = 0; bool asleep = false;
     static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;

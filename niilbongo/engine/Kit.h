@@ -19,11 +19,11 @@ constexpr int kChokes = 8;
 constexpr int kFirstNote = 60; // bank A starts at C5 in FL Studio (MIDI 60), where its piano roll draws notes; 1.0 had 36, the General MIDI drum map, which kits saved by 1.0 keep
 
 // The tonal part of a sound. Analog ones are oscillators, the rest are physical models struck by a mallet.
-enum Model { Sine, FM, Metal, Pair, Membrane, Plate, Bar, Bell, Tube, String, Cymbal, Tom, Block, Hand, kNumModels }; // saved by number: add new ones at the end
-inline const char* const kModelNames[kNumModels] = {"Analog", "FM", "Metal", "Pair", "Membrane", "Plate", "Bar", "Bell", "Tube", "String", "Cymbal", "Tom", "Block", "Hand"}; // 1.0.11: Tom, a drum head with a falling pitch, its shell and the snare beside it; Block, a cowbell or wood block (four partials). 1.0.13: Hand, a drum played with bare hands
+enum Model { Sine, FM, Metal, Pair, Membrane, Plate, Bar, Bell, Tube, String, Cymbal, Tom, Block, Hand, Bronze, kNumModels }; // saved by number: add new ones at the end
+inline const char* const kModelNames[kNumModels] = {"Analog", "FM", "Metal", "Pair", "Membrane", "Plate", "Bar", "Bell", "Tube", "String", "Cymbal", "Tom", "Block", "Hand", "Bronze"}; // 1.0.11: Tom, a drum head with a falling pitch, its shell and the snare beside it; Block, a cowbell or wood block (four partials). 1.0.13: Hand, a drum played with bare hands. 1.0.14: Bronze, a cymbal with all of its modes (Bronze.h)
 // What Char and Spread mean for each model, for the window
-inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", "Shape", "Material", "Material", "Material", "Material", "Breath", "Damping", "Wash", "Shell", "Material", "Shell"};
-inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick", "Edge", "Position", "Position", "Position"};
+inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", "Shape", "Material", "Material", "Material", "Material", "Breath", "Damping", "Wash", "Shell", "Material", "Shell", "Swell"};
+inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick", "Edge", "Position", "Position", "Position", "Width"};
 enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, NoiseBrush, NoiseSweep, NoiseBeads, kNumNoiseModes }; // saved by number: add new ones at the end
 inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap", "Brush", "Sweep", "Beads"}; // 1.0.10: Brush, wires dragged over a head. 1.0.11: Sweep, a brush stroke; Beads, a shaker's beads hitting its wall
 

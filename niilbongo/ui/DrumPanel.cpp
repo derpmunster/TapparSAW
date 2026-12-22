@@ -248,7 +248,7 @@ private:
     static constexpr float kHead = 64, kPadX = 16, kPadY = 80, kPadSize = 108, kPadGap = 8, kBankY = 552;
     static constexpr float kPageX = 492, kPageW = 532, kPageY = 160, kRow = 120, kCol = 76; // seven columns of knobs, a row every 120 px
     static constexpr float kFootY = 592, kGrooveY = 604;
-    static constexpr Box kBand{484, 66, 556, 82}, kPage{484, 152, 556, 436}, kTabs{488, 12, 380, 40};
+    static constexpr Box kBand{484, 66, 556, 82}, kBandRow{484, 66, 556, 34}, kPage{484, 152, 556, 436}, kTabs{488, 12, 380, 40}; // kBandRow: the band's buttons without the wave, which no tab changes
     Box padBox(int i) const { return {kPadX + (i % 4) * (kPadSize + kPadGap), kPadY + (3 - i / 4) * (kPadSize + kPadGap), kPadSize, kPadSize}; } // pad 1 bottom left, like a drum machine
     Box fxSay() const { return {kPageX, kPageY + 2 * kRow + 104, 280, 40}; } // what the chosen FX state does, under its buttons
     void layout() {
@@ -348,12 +348,12 @@ private:
     }
     void press(int b) {
         if (b >= BBank && b < BBank + kBanks) { bank = b - BBank; sel = bank * kPadsPerBank + sel % kPadsPerBank; layer = 0; waveDirty = true; waveAt = 0; dirty(); }
-        else if (b == BFlairTab || b == BTouchTab) { tab = b == BFlairTab ? TabFlair : TabTouch; layout(); hurt(kPage); hurt(kTabs); hurt(kBand); hurt(hintBox); show(); }
+        else if (b == BFlairTab || b == BTouchTab) { tab = b == BFlairTab ? TabFlair : TabTouch; layout(); hurt(kPage); hurt(kTabs); hurt(kBandRow); hurt(hintBox); show(); }
         else if (b == BFlairOn) flairEdit([](Flair& f) { f.on = !f.on; });
         else if (b == BFlairRoll) flairEdit([](Flair& f) { f.seed = f.seed * 1664525u + 1013904223u; f.on = 1; });
         else if (b >= BFlairCell && b <= BFlairLast) flairStep(b - BFlairCell, 1);
         else if (b >= BFx && b <= BFxLast) { const int i = b - BFx; if (i != d.kit.fxIndex()) { host.beginEdit(kFxParam); host.edit(kFxParam, toNorm(kFxField, (float)i)); host.endEdit(kFxParam); host.stateChanged(); } dirty(); } /* 1.0.8: the master's and pads' knobs move with it */
-        else if (b == BSound || b == BPadTab || b == BMaster || b == BQuick) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : b == BMaster ? TabMaster : TabQuick; layout(); hurt(kPage); hurt(kTabs); hurt(kBand); hurt(hintBox); show(); } /* 1.0.6: a tab only redraws its page */
+        else if (b == BSound || b == BPadTab || b == BMaster || b == BQuick) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : b == BMaster ? TabMaster : TabQuick; layout(); hurt(kPage); hurt(kTabs); hurt(kBandRow); hurt(hintBox); show(); } /* 1.0.6: a tab only redraws its page */
         else if (b >= BLayer && b < BLayer + kLayers) { layer = b - BLayer; dirty(); }
         else if (b == BLayerOn) { Sound& s = sound(); const bool on = s.on < .5f; if (on && pad().empty()) { s = Sound(); std::snprintf(pad().name, sizeof pad().name, "Pad %d", sel % kPadsPerBank + 1); } s.on = on ? 1.f : 0.f; changed(); }
         else if (b == BMute) { pad().fx.mute = pad().fx.mute > .5f ? 0.f : 1.f; changed(); }
@@ -769,8 +769,14 @@ private:
         else if (tab == TabQuick || tab == TabPad) { button(g, BMute, L"Mute", pad().fx.mute > .5f); button(g, BSolo, L"Solo", pad().fx.solo > .5f); }
         if (const Box& w = waveBox; inDamage(w)) { const bool hot = hover == 3000; if (hot) fill(g, w, s.controlHot); const float mid = w.y + w.h / 2, half = w.h / 2 - 5, x0 = w.x + 6, x1 = w.x + w.w - 112;
             if (wave.empty()) { if (!pad().empty()) text(g, L"\x2026", {x0, w.y, x1 - x0, w.h}, type::Body, s.quiet); }
-            else { Pen pn(hot ? s.words : s.quiet, 1); const int cols = (int)wave.size() / 2; float top = .05f; for (float x : wave) top = std::max(top, std::fabs(x));
-                for (int i = 0; i < cols; ++i) { const float x = x0 + (x1 - x0) * i / cols, lo = wave[2 * i] / top, hi = wave[2 * i + 1] / top; g.DrawLine(&pn, x, mid - hi * half - .5f, x, mid - lo * half + .5f); }
+            else { const int cols = (int)wave.size() / 2; float top = .05f; for (float x : wave) top = std::max(top, std::fabs(x));
+#ifdef _WIN32
+                GraphicsPath bars(FillModeWinding); // where two columns overlap they are one shape (a Mac path fills this way already)
+#else
+                GraphicsPath bars;
+#endif
+                for (int i = 0; i < cols; ++i) { const float x = x0 + (x1 - x0) * i / cols, t = mid - wave[2 * i + 1] / top * half - .5f, b = mid - wave[2 * i] / top * half + .5f; const PointF q[4] = {PointF(x - .5f, t), PointF(x + .5f, t), PointF(x + .5f, b), PointF(x - .5f, b)}; bars.AddPolygon(q, 4); }
+                SolidBrush ink(hot ? s.words : s.quiet); g.FillPath(&ink, &bars); /* 1.0.13: each column a bar one pixel wide, as the line it was, all filled at once: much cheaper than a line per column */
                 char t[24]; std::snprintf(t, sizeof t, "%.2f s", waveSeconds); text(g, toWide(t), {x1, w.y + 3, w.x + w.w - 8 - x1, 18}, type::Body, s.words, StringAlignmentFar);
                 text(g, L"drag out as WAV", {x1, w.y + 20, w.x + w.w - 8 - x1, 16}, type::Small, s.quiet, StringAlignmentFar); } }
     }

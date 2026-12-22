@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
+# The oldest macOS the plugins run on. It must be set before project(): after it CMake has already made this cache entry (empty, so
+# the build took the build machine's own macOS, 26, as the oldest; found in NiilBongo 1.0.11's Mac files, 2026-12-22).
+set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "Oldest macOS to run on")
 project(TapparSAW VERSION 1.6.0 LANGUAGES CXX)
 if(APPLE)
-  set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "")
   enable_language(OBJCXX)
 endif()
 set(CMAKE_CXX_STANDARD 17)

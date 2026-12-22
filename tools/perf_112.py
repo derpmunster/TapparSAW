@@ -193,14 +193,18 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                 for t in range(0, bl, step):
                     if hole and t >= 42: continue
                     op = t in (0, 24) or not muted; P.strum(b + t, step - 1 if muted else step, c, ps, dv(rnd, .82, .95) if t in (0, 24) else dv(rnd, .7, .82), palm=0 if op else 3, push=-5)
-            elif sub == 'Country':
+            elif sub == 'Country':  # 1.13 cycle 49: the weight on 2 and 4, one upstroke of the two bars left out, and a last bar that rings from beat 3
+                breath = rb.choice((6, 18, 30)); stop = lastbar and total >= 4 and bl == BAR
+                back = lambda t: (.78, .9) if t % 24 == 12 else (.64, .76)
                 if pattern == 0:  # D DU UDU
                     for t, up, strings in ((0, False, ps), (12, False, ps), (18, True, top), (30, True, top), (36, False, ps), (42, True, top)):
-                        if t < bl: P.strum(b + t, 6 if up else 10, c, strings, uv(rnd) if up else dv(rnd, .7, .85), up=up)
+                        if stop and t > 24 or up and t == breath: continue
+                        if t < bl: P.strum(b + t, 6 if up else 10, c, strings, uv(rnd) if up else dv(rnd, *back(t)), up=up)
+                    if stop: P.strum(b + 24, 22, c, ps, dv(rnd, .76, .86))
                 else:  # a train beat: down on the beats, up between, the ands lighter
                     for t in range(0, bl, 6):
-                        if hole and t == 42: continue
-                        up = t % 12 == 6; P.strum(b + t, 5, c, top[-2:] if up else ps, uv(rnd, .5, .62) if up else dv(rnd, .68, .82), up=up)
+                        if hole and t == 42 or stop and t > 24 or t == breath: continue
+                        up = t % 12 == 6; P.strum(b + t, 22 if stop and t == 24 else 5, c, top[-2:] if up else ps, uv(rnd, .5, .62) if up else dv(rnd, *back(t)), up=up)
             elif sub == 'Jazz':  # 1.13 cycle 19: a comper's figures, the hits a few ms ahead of the beat (the downbeat on it), the two-bar pattern of the section
                 fig = rb.random()
                 if fig < .4:  # four to the bar, a breath on 3 now and then, 2 and 4 leaning in

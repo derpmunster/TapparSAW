@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-26-intel]
+        os: [macos-14, macos-15, macos-26] # Apple Silicon: the Intel machines have System Integrity Protection switched off, and App Management with it
         part: [installer, terminal]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12

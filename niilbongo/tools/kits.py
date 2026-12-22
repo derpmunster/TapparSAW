@@ -122,6 +122,18 @@ def conga(tune=220, slap=False, **k):
     return [S("membrane", tune=tune, decay=.6, pitch=2.4, pitchTime=.012, chr=.7, spread=.3, snap=.6, tone=.7, noise=.1, noiseMode=BAND, noiseDecay=.03, vary=.3).o(k)]
 def congaBass(tune=135, **k): return [S("membrane", tune=tune, decay=.32, pitch=2.4, pitchTime=.015, chr=.3, spread=.08, snap=.35, tone=.35, noise=.08, noiseMode=LOW, noiseDecay=.03, vary=.3).o(k)]
 def bongo(tune=420, **k): return [S("membrane", tune=tune, decay=.28, pitch=2, pitchTime=.02, chr=.6, spread=.3, snap=.65, tone=.7).o(k)]
+# 1.0.13 (long run, Eetu on the House grooves: the shaker "needs less crunch, more dynamics and less click, also maybe some eq";
+# the congas and bongo "a more atonal wooden sound"). Real shakers (CC0 recordings) swell over 20 to 60 ms with their energy at 9 to
+# 14 kHz and next to none at 2 to 5 kHz; the House shaker clicked 9 to 11 dB over its body and sat at 4 to 7 kHz, its beads grainy.
+# So a smooth band of air that swells, the beads quieter on top for the grain, and more level change with velocity.
+def shakerAir(decay=.07, **k):
+    return [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.93, noiseRes=.08, noiseDecay=decay, attack=.022, velTone=.25, velLevel=1, vary=.5).o(k),
+            S(body=0, snap=0, noise=1, noiseMode=BEADS, tone=.95, noiseRes=.12, noiseDecay=decay * .8, attack=.03, velTone=.25, velLevel=1, level=.35, vary=.6)]
+# The House congas rang 310 ms as near sines at their note; a hand drum here is a short knock: the head damped by the hand, a woody
+# crack at 1 to 2 kHz, the note only a hint.
+def congaWood(tune=330, decay=.12, **k):
+    return [S("membrane", tune=tune, decay=decay, pitch=2.4, pitchTime=.01, chr=.3, spread=.85, snap=.85, tone=.45, body=.55, noise=.8, noiseMode=BAND, noiseDecay=.03, noiseRes=.45, velTone=.5, vary=.35).o(k),
+            S("block", tune=round(tune * 3.1), decay=.045, chr=0, spread=.6, pitch=0, snap=.6, tone=.5, level=1, velTone=.5, vary=.3)]
 def timbale(tune=420, **k): return [S("membrane", tune=tune, decay=.5, pitch=1, chr=.75, spread=.45, snap=.7, tone=.7, noise=.1, noiseMode=HIGH, noiseDecay=.05).o(k)]
 def agogo(tune=900, **k): return [S("bell", tune=tune, decay=.6, pitch=0, chr=.9, spread=.25, snap=.5, tone=.7, vary=.65, velTone=.7).o(k)] # 1.0.7 (Eetu): more change in tone from hit to hit
 def woodblockBar(tune=900, **k): return [S("bar", tune=tune, decay=.08, chr=.3, spread=.15, pitch=0, snap=.6, tone=.6).o(k)] # 1.0.10's (kept for the record)
@@ -283,9 +295,9 @@ LOW_EXTRA = {"Orchestral": [P("Concert Tom 4", "tom", concertTom(73.42), reverb=
 drumKit("House", dict(glue=.35, revSize=.4, revDecay=1.2, comp=.15, compPunch=.7),
         kick909(52, .5, drive=.22), snare909(195), clap(.56, .3), snare909(230, tone=.8, noiseDecay=.14),
         nine("House"), hatReal(.055, 330), hatReal(.03, 330, tone=.7), hatReal(.42, 330), cymbal(1.5), ride(1.6, tune=1700, tone=.95), rim(1700),
-        [P("Shaker", "hat", shaker(.08)), P("Tambourine", "hat", tamb()), P("Conga Hi", "perc", conga(330)), P("Conga Lo", "perc", conga(240)),
+        [P("Shaker", "hat", shakerAir(.08), eqMid=-4, eqMidHz=3500), P("Tambourine", "hat", tamb()), P("Conga Hi", "perc", congaWood(330)), P("Conga Lo", "perc", congaWood(240, .15)),
          P("Conga Slap", "perc", conga(330, slap=True)), P("Cowbell", "perc", cowbell(560, decay=.45) + air(.3, .3, attack=.06)), P("Clap Room", "clap", clap(.5, .6), reverb=.5),
-         P("Snap", "clap", snap()), P("Bongo", "perc", bongo(460)), P("Clave", "perc", clave()), P("Open Hat 2", "ohat", hatReal(.5, 380, tone=.85, chr=.75, noise=.3) + air(.35, .5), choke=HATS), # 1.0.8 fix list (Eetu: too loud and tonal): more wash, shorter ring, quieter
+         P("Snap", "clap", snap()), P("Bongo", "perc", congaWood(460, .09)), P("Clave", "perc", clave()), P("Open Hat 2", "ohat", hatReal(.5, 380, tone=.85, chr=.75, noise=.3) + air(.35, .5), choke=HATS), # 1.0.8 fix list (Eetu: too loud and tonal): more wash, shorter ring, quieter
          P("Ride Bell", "cym", rideBell(1650)), P("Sub Boom", "kick", subDrop(45)), P("Noise Riser", "fx", noiseSweep(1.5, 1.4)), P("Stab Perc", "perc", blip(520, chr=.6, decay=.2)),
          P("Kick Soft", "kick", kick909(50, .6, snap=.2, drive=.1))])
 
@@ -643,7 +655,12 @@ def encode(fields, defaults, values):
 
 # 1.0.1 (Eetu): risers and swells must not play in grooves, and any groove plays on any kit. So every kit keeps
 # its effect pads in the last two slots (B15, B16), which grooves.py never uses; and risers and rides are quieter.
-TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "Cowbell 808"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -5, ("Middle Eastern", "Darbuka Doum"): -3, ("Afro", "Dundun Bell"): -3, ("Indian", "Ghungroo"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5, ("House", "Conga Hi"): -6, ("House", "Conga Lo"): -4.5, ("House", "Open Hat 2"): -4} # 1.0.7 and 1.0.8 (Eetu: too loud): decibels on top of the role's level
+TRIM = {("Synthwave", "Ride"): -3, ("Synthwave", "Cowbell"): -4.5, ("Electro", "Cowbell 808"): -3, ("Jazz", "Brush Swirl"): -7, ("Afro", "Dundun"): -4, ("Afro", "Kalimba"): -5, ("Middle Eastern", "Riq Jingles"): -5, ("Middle Eastern", "Darbuka Doum"): -3, ("Afro", "Dundun Bell"): -3, ("Indian", "Ghungroo"): -3, ("Middle Eastern", "Bell Tree"): -9, ("Indian", "Manjira"): -6, ("Indian", "Manjira Muted"): -4, ("Indian", "Mridangam Dhi"): -5, ("Orchestral", "Suspended Cymbal"): -6, ("Orchestral", "Anvil"): -8, ("Orchestral", "Crotale"): -8, ("Orchestral", "Clash Cymbals"): -2, ("Orchestral", "Tam-tam"): -5, ("Orchestral", "Gong"): -5, ("Orchestral", "Tubular Bell"): -5, ("Orchestral", "Glockenspiel"): -5, ("Orchestral", "Sleigh Bells"): -3, ("Orchestral", "Xylophone"): -2, ("Synthetic", "FM Bell"): -7, ("House", "Cowbell"): -2.5, ("House", "Conga Hi"): -8, ("House", "Conga Lo"): -7, ("House", "Open Hat 2"): -4, ("House", "Conga Slap"): -3, ("House", "Bongo"): -4, ("House", "Tambourine"): -2} # 1.0.7 and 1.0.8 (Eetu: too loud): decibels on top of the role's level
+# 1.0.13 (long run; Eetu: the drummer's view, hi-hat left; on the House grooves: the percussion "need better mixing, maybe some
+# panning" and less prevalence): the hats a little left, the percussion around the kit, the shaker and the hand drums right, the
+# bells and clave left, so nothing stacks on the hats or the snare in the middle.
+PAN = {"House": {"Closed Hat": -.2, "Pedal Hat": -.2, "Open Hat": -.2, "Open Hat 2": -.25, "Shaker": .35, "Tambourine": .3, "Conga Hi": .3, "Conga Lo": .15,
+                 "Conga Slap": .3, "Bongo": .45, "Cowbell": -.35, "Clave": -.4, "Ride": .25, "Ride Bell": .25}}
 # 1.0.10 (Eetu: the brushes way too loud): brushes are played far softer than sticks. A tap sits some 9 dB under the kit's
 # stick snare, a slap 4 dB (loudest 10 ms). A sweep lasts, so an ear hears it far louder than its loudest moment says: the sweeps, stirs
 # and the roll are set by the sound check's ear-weighted 200 ms instead, level with the taps (13-16 dB under the snare), so the hands'
@@ -762,6 +779,7 @@ def main():
             if not pad: enc.append('""'); continue
             pname, role, layers, fx = pad
             fx = dict(fx)
+            if pname in PAN.get(name, {}): fx["pan"] = PAN[name][pname]
             measured = levels.get((k, i))
             if measured is not None: # the role's loudness, but never peaking above -1 dBFS
                 loud, peak = measured

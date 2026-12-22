@@ -138,6 +138,7 @@ def uv(rnd, lo=.51, hi=.67): return rnd.uniform(lo, hi)   # an up stroke, 65 to 
 
 # ---------------------------------------------------------------- chords: strums
 def strums(P, sub, segs, bars, scale, ext, rnd):
+    embLeft = None  # 1.13 cycle 24: the soul player's hammered decoration, one or two in eight bars (decided from the first section's dice, below)
     """The chord guitar in a band: it leaves the low strings to the bass (top four, top three for soul and house; power chords
     where the style doubles the bass), keeps one pattern for the section with a change in the last bar, and never plays
     boom-chick bass notes (those belong to a guitar alone: see picking)."""
@@ -223,9 +224,10 @@ def strums(P, sub, segs, bars, scale, ext, rnd):
                     if t16 <= emb: continue  # the embellishment has those slots
                     if t16 % 8 == 0:
                         P.strum(b + t, 12, c, ps, dv(rnd, .72, .86))  # the full chord on 1 and 3, ringing through the ghosts
-                        if sub == 'Soul' and rb.random() < .22 and len(top) >= 2:
+                        if sub == 'Soul' and embLeft is None: embLeft = (1 if rb.random() < .19 * bars else 0) + (1 if bars >= 8 and rb.random() < .5 else 0)
+                        if sub == 'Soul' and embLeft > 0 and rb.random() < .3 and len(top) >= 2:
                             es = top[len(top) // 2]; f = v[es]
-                            if 0 <= f <= 12: P.note(b + t + 3, 3, es, f + 2, uv(rnd, .56, .66), kind=HAMMER); P.note(b + t + 6, 5, es, f, uv(rnd, .5, .6), kind=HAMMER); emb = t16 + 2
+                            if 0 <= f <= 12: P.note(b + t + 3, 3, es, f + 2, uv(rnd, .56, .66), kind=HAMMER); P.note(b + t + 6, 5, es, f, uv(rnd, .5, .6), kind=HAMMER); emb = t16 + 2; embLeft -= 1
                     elif t16 % 4 == 0: P.strum(b + t, 6, c, top, dv(rnd, .64, .76))
                     elif t16 % 4 == 2: (P.strum(b + t, 4, c, top[-2:], dv(rnd, .66, .8) if accent(t16) else uv(rnd, .55, .66), up=not accent(t16)) if r < .6 else None)
                     elif r < (.25 if sub == 'Pop' else .4): P.strum(b + t, 2, c, top[-2:], rnd.uniform(.3, .42), up=t16 % 2 == 1, chk=True)  # ghost mutes between the strums, two strings
@@ -348,6 +350,7 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
     VIBS = {'Blues': 3, 'Hard rock': 3, 'Country': 2, 'Jazz': 1, 'Pop': 2, 'House': 2, 'Ambient': 1, 'Soul': 2, 'Heavy metal': 1, 'Punk': 1}[sub]  # per eight bars
     BENDS = {'Blues': 3, 'Hard rock': 3, 'Country': 3, 'Soul': 2, 'Pop': 1}.get(sub, 0); SLIDES = 0 if sub in ('Heavy metal', 'Punk', 'Pop', 'House') else 1
     vibLeft = max(1, round(VIBS * bars / 8)); bendLeft = round(BENDS * bars / 8); slideLeft = 1 if SLIDES and (bars >= 4 or rnd.random() < bars / 4) else 0; harmLeft = 1 if shape_ == 'slow' and bars >= 4 else 0
+    hamLeft = max(1, round(3 * bars / 8)) if shape_ == 'riff' else 99  # 1.13 cycle 24: a riff is picked; its hammer-ons are a flourish, two to four in eight bars
     # phrases: riffs one or two bars; licks and lines two bars (one when the lead is short), the last bar of each a landing into a rest
     phrases = []; b = 0
     while b < bars:
@@ -399,7 +402,7 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
             p = events[k - 1] if k else None
             if p and p[2][1] == s and p[0] + p[1] >= at - 6 and f != p[2][2] and kind == PICK:
                 d = abs(f - p[2][2])
-                if d <= 3 and p[0] + p[1] >= at - 1 and rnd.random() < .55: kind = HAMMER; vel *= .9
+                if d <= 3 and p[0] + p[1] >= at - 1 and hamLeft > 0 and rnd.random() < (.35 if shape_ == 'riff' else .55): kind = HAMMER; vel *= .9; hamLeft -= 1
                 elif slideLeft > 0 and d <= 2 and ln >= 12 and rnd.random() < .7: kind = SLIDE; slideLeft -= 1  # into a held note, from a fret or two away
             if kind == PICK and bends and bendLeft > 0 and bendsHere < 2 and ln >= 6 and f >= 2 and rnd.random() < (.75 if pi == climax else .5):
                 for up in (2, 1):  # a bend from a note under, landing here: the full bend saved for the climax and a held note

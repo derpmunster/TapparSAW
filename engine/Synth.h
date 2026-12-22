@@ -477,7 +477,7 @@ private:
             drop(v); voices[v].start(in, counter, in.pitchCents, lock); strumPending[v] = false; chopStr[v - kVoices] = x.str;
             float delay = 0, velMul = 1, sweepMs = 0, palm = kind == kPlayChk ? 1.f : kind == kPlayBend || !bits ? -1.f : .45f + .13f * bits; // the palm: light, firm, heavy; a muted hit is dead
             if (chopStrummed(x)) { // the stroke reaches the strings one after the other, down from the low string, up from the high one, never quite the same (six strings: 7 ms punk and funk, 42 ms the acoustic styles' 26 to 62 ms, 70 ms ambient, all times .5 + Strum)
-                static const float kMs[4] = {0, 7, 42, 70}; const float sweep = stagger ? kMs[stagger] * (.5f + norm[Ins6]) : 6 + 100 * std::pow(norm[Ins6], 1.5f); const int order = kind == kPlayUp ? 5 - s : s;
+                static const float kMs[4] = {0, 9, 42, 70}; /* the fast class 7 -> 9 ms in 1.13 cycle 24: a real fast downstroke across six strings (punk 5 to 12 ms, house 7 to 15 at Strum .35) */ const float sweep = stagger ? kMs[stagger] * (.5f + norm[Ins6]) : 6 + 100 * std::pow(norm[Ins6], 1.5f); const int order = kind == kPlayUp ? 5 - s : s;
                 delay = sweep * (1 - std::pow(1 - order / 5.f, 1.5f)) * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2; sweepMs = kind == kPlayUp ? -sweep : sweep; // the hand gets faster across the strings; the sweep goes to the string for the pick scrape (1.13)
             }
             voices[v].strumAt((int)delay, six ? s : -1, velMul, sweepMs); voices[v].playAs(palm, kind == kPlayHarmonic, -1);

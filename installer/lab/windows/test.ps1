@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 if (!$env:GITHUB_ACTIONS) { throw 'Only for a GitHub machine: this installs and removes things in Program Files.' }
 $Setup = (Resolve-Path $Setup).Path; $Files = (Resolve-Path $Files).Path.TrimEnd('\'); $Synth = (Resolve-Path $Synth).Path
 $ini = @{}; Get-Content "$Synth\synth.ini" | Where-Object { $_ -match '^(\w+)=(.*)$' } | ForEach-Object { $ini[$Matches[1]] = $Matches[2] }
-$Name = $ini.Name; $Midi = $ini.Midi
+$Name = $ini.Name; $Midi = $ini.Midi; if (!$Name -or !$Midi -or !$ini.AppId) { throw 'synth.ini lacks Name, Midi or AppId' }
 $ImageLine = "$env:ProgramFiles\Image-Line"; $App = "$env:ProgramFiles\$Name"; $Vst3 = "$env:CommonProgramFiles\VST3\$Name.vst3"
 $Start = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\$Name"; $Desktop = "$env:PUBLIC\Desktop\$Name.lnk"; $Docs = [Environment]::GetFolderPath('MyDocuments')
 $Uninstall = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'; $Entry = "$Uninstall\{$($ini.AppId)}_is1"

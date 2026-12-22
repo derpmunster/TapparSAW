@@ -1,4 +1,5 @@
-# Trials on GitHub's machines while the installers are being made. Temporary: runs only when something in installer/lab changes.
+# Trials on GitHub's machines while the installers are being made. Temporary: runs only when something in installer/lab changes, and
+# only the parts named in the commit's message: [win] [mac] [apps].
 name: lab
 on:
   push:
@@ -7,8 +8,9 @@ permissions:
   contents: read
 jobs:
   windows:
+    if: contains(github.event.head_commit.message, '[win]')
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v4
@@ -17,14 +19,40 @@ jobs:
         run: |
           gh release download v1.14.0 -p '*Windows.zip' -D old; Expand-Archive (Get-Item old/*.zip) files
           cmake -S . -B build -A x64 > cmake.txt; if ($LASTEXITCODE) { Get-Content cmake.txt -Tail 20; exit 1 }; cmake --build build --config Release --target OpenTest | Select-Object -Last 3
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DSynth=$pwd\installer\tapparsaw" /DVersion=1.15.0 "/DFiles=$pwd\files" "/O$pwd\out" installer\windows\setup.iss; Get-ChildItem out
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DSynth=$pwd\installer\tapparsaw" /DVersion=1.15.0 "/DFiles=$pwd\files" "/O$pwd\out" installer\lab\windows\setup.iss; Get-ChildItem out
       - name: Pictures
         shell: pwsh
         run: |
-          foreach ($s in 100, 150) { "== $s %"; pwsh installer/windows/pictures.ps1 -Setup (Get-Item out/*.exe) -Synth installer/tapparsaw -Out pics -Scale $s; "exit $LASTEXITCODE" }
+          foreach ($s in 100, 150) { "== $s %"; pwsh installer/lab/windows/pictures.ps1 -Setup (Get-Item out/*.exe) -Synth installer/tapparsaw -Out pics -Scale $s; "exit $LASTEXITCODE" }
           foreach ($f in Get-ChildItem pics -Filter *.png) { "@@IMG $($f.BaseName)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName), 'InsertLineBreaks'); '@@END' }
+          exit 0
       - name: Tests
         shell: pwsh
         run: |
           $open = (Get-ChildItem build -Recurse -Filter OpenTest.exe)[0].FullName
-          pwsh installer/windows/test.ps1 -Setup (Get-Item out/*.exe) -Files files -Synth installer/tapparsaw -FLHost $open -Vst3Host $open -OldZip (Get-Item old/*.zip)
+          pwsh installer/lab/windows/test.ps1 -Setup (Get-Item out/*.exe) -Files files -Synth installer/tapparsaw -FLHost $open -Vst3Host $open -OldZip (Get-Item old/*.zip)
+  mac:
+    if: contains(github.event.head_commit.message, '[mac]')
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh release download v1.14.0 -p '*Mac.zip' -D old; mkdir files; unzip -q old/*.zip -d files
+          sudo xcode-select -s /Applications/Xcode_16.4.app; cmake -S . -B build -DCMAKE_BUILD_TYPE=Release > /dev/null; cmake --build build --target OpenTest | tail -2
+          bash installer/lab/mac/build.sh installer/tapparsaw 1.15.0 files out
+          pkgutil --payload-files out/*.pkg | grep -v MIDI/
+      - run: bash installer/lab/mac/test.sh out/*.pkg files installer/tapparsaw build/OpenTest old/*.zip
+  apps:
+    if: contains(github.event.head_commit.message, '[apps]')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26-intel]
+        part: [installer, terminal]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash installer/lab/appmanagement.sh ${{ matrix.part }}

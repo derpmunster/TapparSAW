@@ -45,6 +45,10 @@ jobs:
           bash installer/lab/mac/build.sh installer/tapparsaw 1.15.0 files out
           pkgutil --payload-files out/*.pkg | grep -v MIDI/
       - run: bash installer/lab/mac/test.sh out/*.pkg files installer/tapparsaw build/OpenTest old/*.zip
+      - if: always()
+        run: |
+          bash installer/lab/mac/pictures.sh out/*.pkg pics; echo "exit $?"
+          for f in pics/*.png; do echo "@@IMG $(basename "$f" .png)"; base64 -b 120 -i "$f"; echo "@@END"; done
   apps:
     if: contains(github.event.head_commit.message, '[apps]')
     strategy:

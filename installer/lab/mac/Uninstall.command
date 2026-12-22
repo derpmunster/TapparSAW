@@ -15,8 +15,10 @@ root=(); if [ "$EUID" != 0 ]; then echo "Type the password of your Mac and press
 for d in "${studios[@]}"; do for f in "${own[@]}"; do "${root[@]}" rm -f "$d/${f##*/}"; done; "${root[@]}" rmdir "$d" 2> /dev/null; done
 for part in fl vst3 support; do
     place=$home; [ $part = vst3 ] && place=$vst3
-    pkgutil --only-files --files "$id.$part" 2> /dev/null | while IFS= read -r f; do "${root[@]}" rm -f "$place/$f" < /dev/null; done
-    pkgutil --only-dirs --files "$id.$part" 2> /dev/null | sort -r | while IFS= read -r f; do "${root[@]}" rmdir "$place/$f" < /dev/null 2> /dev/null; done
+    if cd "$place" 2> /dev/null; then # the records name everything from there on
+        pkgutil --only-files --files "$id.$part" 2> /dev/null | tr '\n' '\0' | "${root[@]}" xargs -0 rm -f --
+        pkgutil --only-dirs --files "$id.$part" 2> /dev/null | sort -r | tr '\n' '\0' | "${root[@]}" xargs -0 rmdir -- 2> /dev/null; cd /
+    fi
     "${root[@]}" pkgutil --forget "$id.$part" > /dev/null 2>&1
 done
 "${root[@]}" rmdir "$home" 2> /dev/null

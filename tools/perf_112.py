@@ -365,7 +365,7 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
         base = (.6 + .22 * (pi / max(1, len(phrases) - 1))) if not last or len(phrases) == 1 else .62; base = base + .1 if pi == climax and len(phrases) > 1 else base
         if answer: rhythm = call[0]  # the response keeps the call's rhythm
         elif motif is not None and rnd.random() < .6 and shape_ != 'riff': rhythm = motif[0]  # the same idea with one change (below)
-        else: rhythm = rnd.choice(RHYTHMS[shape_])
+        else: rhythm = rnd.choice([x for x in RHYTHMS[shape_] if shape_ != 'slow' or len(x) > 1])  # 1.13 cycle 36: an ambient phrase's own bars move; the whole note is kept for its landing
         if pi == climax and shape_ in ('lick', 'line') and bars >= 4 and rnd.random() < .5: rhythm = [(0, 3), (3, 3), (6, 3), (9, 3), (12, 6), (18, 6), (24, 12), (36, 12)]  # the one run, at the climax
         elif shape_ != 'riff': rhythm = [x for x in rhythm if x[1] >= 6 or x[0] % 6 == 0]  # sixteenths are the rare event
         motif = (rhythm, idx)

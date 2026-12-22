@@ -285,8 +285,11 @@ def bassline(P, sub, segs, bars, scale, ext, rnd):
                         elif b + t == end - 12 and slide: P.note(end - 12, 5, ns, max(0, nf - 2), dv(rnd, .7, .8), palm=1); P.note(end - 6, 6, ns, nf, dv(rnd, .76, .86), kind=SLIDE)
                         elif b + t == end - 12: P.note(end - 12, 5, oct_[0], oct_[1], dv(rnd, .7, .8), palm=2); P.note(end - 6, 5, s, f, dv(rnd, .72, .82), palm=2)
                         continue
-                    op = t == 0 and first
-                    P.note(b + t, step if op else step - 1, s, f, dv(rnd, .8, .9) if t % 12 == 0 else dv(rnd, .64, .76), palm=0 if op else 2 if sub == 'Hard rock' else 3, push=-4)
+                    op = t == 0 and first; ss, ff = s, f
+                    if (b // BAR) % 2 and not fill and bl == BAR and t >= 36 and t % 6 == 0:  # 1.13 cycle 58: every other bar ends with a move of its own (pattern picks it), back on the root for the next one
+                        ss, ff = (fifth if pattern else oct_) if t == 42 else (s, f)
+                        if sub == 'Punk': ss, ff = fifth if t == 36 else lead7 if pattern else oct_
+                    P.note(b + t, step if op else step - 1, ss, ff, dv(rnd, .8, .9) if t % 12 == 0 else dv(rnd, .64, .76), palm=0 if op else 2 if sub == 'Hard rock' else 3, push=-4)
             elif sub == 'Country':
                 for t in range(0, bl, 12):
                     on = (s, f) if t in (0, 24) else fifth

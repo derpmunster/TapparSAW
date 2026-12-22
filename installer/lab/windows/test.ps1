@@ -127,7 +127,7 @@ Check ((Install) -eq 0) 'with both closed it installs'; $null = Remove; Gone 're
 
 if ($OldZip) {
     Say "Over $(Split-Path $OldZip -Leaf), copied in by hand"
-    Clear-All; StandIn $a; StandIn $b; Expand-Archive $OldZip "$Work\old"; $a, $b | ForEach-Object { Copy-Item "$Work\old\FL Studio\$Name" "$_\Plugins\Fruity\Generators" -Recurse }; New-Item -ItemType Directory -Force (Split-Path $Vst3) | Out-Null; Copy-Item "$Work\old\VST3\$Name.vst3" (Split-Path $Vst3) -Recurse
+    Clear-All; StandIn $a; StandIn $b; Expand-Archive $OldZip "$Work\old"; $a, $b | ForEach-Object { Copy-Item "$Work\old\FL Studio\$Name" "$_\Plugins\Fruity\Generators" -Recurse }; New-Item -ItemType Directory -Force (Split-Path $Vst3), $App | Out-Null; Copy-Item "$Work\old\VST3\$Name.vst3" (Split-Path $Vst3) -Recurse; Copy-Item "$Work\old\Standalone" $App -Recurse
     Check ((Install) -eq 0) 'it says it is done'; Same 'the new files and none of the old' (Wanted $a, $b) ($a, $b); $null = Remove; Gone 'removed'; Check (!(Test-Path (Plugin $a)) -and !(Test-Path (Plugin $b))) 'with the folders that were made by hand'
     Copy-Item (Get-ChildItem "$Work\old\VST3" -Recurse -File -Filter *.vst3)[0].FullName $Vst3; Check ((Install) -eq 0) 'over the VST3''s inner file, copied alone'; Same 'a proper VST3 folder now' (Wanted $a, $b) ($a, $b); $null = Remove; Gone 'removed'
 }

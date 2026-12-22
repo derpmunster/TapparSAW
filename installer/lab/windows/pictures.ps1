@@ -25,14 +25,15 @@ public static class Win {
     static string Text(IntPtr w) { var s = new StringBuilder(2000); GetWindowText(w, s, 2000); return s.ToString(); }
     static string Kind(IntPtr w) { var s = new StringBuilder(200); GetClassName(w, s, 200); return s.ToString(); }
     public static IntPtr Find(string title, string kind) { IntPtr f = IntPtr.Zero; EnumWindows((w, p) => { if (IsWindowVisible(w) && Text(w).StartsWith(title) && (kind == "" || Kind(w) == kind)) { f = w; return false; } return true; }, IntPtr.Zero); return f; }
+    public static List<string> Tops() { var l = new List<string>(); EnumWindows((w, p) => { if (IsWindowVisible(w) && Text(w) != "") l.Add(Kind(w) + ": " + Text(w)); return true; }, IntPtr.Zero); return l; }
     public static List<string> Words(IntPtr top) { var l = new List<string>(); EnumChildWindows(top, (w, p) => { if (IsWindowVisible(w) && Text(w) != "") l.Add(Kind(w) + ": " + Text(w)); return true; }, IntPtr.Zero); return l; }
     public static bool Press(IntPtr top, string caption) { bool done = false; EnumChildWindows(top, (w, p) => { if (IsWindowVisible(w) && Text(w).Replace("&", "") == caption) { PostMessage(w, 0xF5, IntPtr.Zero, IntPtr.Zero); done = true; return false; } return true; }, IntPtr.Zero); return done; }
     public static Rect Bounds(IntPtr w) { SetForegroundWindow(w); Rect r; DwmGetWindowAttribute(w, 9, out r, 16); return r; }
     // The size of everything on the screen, as in Settings > Display > Scale. Windows has no documented call for it
-    [StructLayout(LayoutKind.Sequential)] struct Header { public int type, size; public long adapter; public uint id; }
-    [StructLayout(LayoutKind.Sequential)] struct Get { public Header h; public int min, cur, max; }
-    [StructLayout(LayoutKind.Sequential)] struct Set { public Header h; public int rel; }
-    [StructLayout(LayoutKind.Sequential)] struct PathInfo { public long srcAdapter; public uint srcId, srcMode, srcStatus; public long dstAdapter; public uint dstId, dstMode, tech, rot, scal, refN, refD, order; public int avail; public uint dstStatus, flags; }
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Header { public int type, size; public long adapter; public uint id; }
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Get { public Header h; public int min, cur, max; }
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Set { public Header h; public int rel; }
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] struct PathInfo { public long srcAdapter; public uint srcId, srcMode, srcStatus; public long dstAdapter; public uint dstId, dstMode, tech, rot, scal, refN, refD, order; public int avail; public uint dstStatus, flags; }
     [DllImport("user32")] static extern int GetDisplayConfigBufferSizes(uint f, out uint p, out uint m);
     [DllImport("user32")] static extern int QueryDisplayConfig(uint f, ref uint p, [Out] PathInfo[] paths, ref uint m, IntPtr modes, IntPtr topology);
     [DllImport("user32")] static extern int DisplayConfigGetDeviceInfo(ref Get g);
@@ -51,6 +52,9 @@ $script:shot = 0; $script:clicks = 0
 function Wait-Window([string]$title, [string]$kind = '') { for ($i = 0; $i -lt 120; $i++) { $w = [Win]::Find($title, $kind); if ($w -ne 0) { return $w }; Start-Sleep -Milliseconds 250 }; throw "no window: $title" }
 function Picture([IntPtr]$w, [string]$what) { $r = [Win]::Bounds($w); Start-Sleep -Milliseconds 400; $b = [Drawing.Bitmap]::new($r.R - $r.L, $r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.L, $r.T, 0, 0, $b.Size); $script:shot++; $b.Save("$Out\$Scale-$($script:shot)-$what.png"); $g.Dispose(); $b.Dispose(); "picture $($script:shot) $what, $($r.R - $r.L) x $($r.B - $r.T), $([Win]::GetDpiForWindow($w)) dpi"; [Win]::Words($w) | ForEach-Object { "    $($_ -replace '\s+', ' ')" } }
 function Press([IntPtr]$w, [string]$caption) { if (![Win]::Press($w, $caption)) { throw "no button: $caption" }; $script:clicks++ }
+
+function Screen([string]$what) { Add-Type -AssemblyName System.Windows.Forms; $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = [Drawing.Bitmap]::new($r.Width, $r.Height); [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$Out\$Scale-$what.png"); $b.Dispose() }
+trap { "stopped: $_"; [Win]::Tops() | ForEach-Object { "    on the screen: $_" }; Screen 'stopped'; Get-Process | Where-Object { $_.Path -and ($_.Path -eq $Setup -or $_.Name -eq [IO.Path]::GetFileNameWithoutExtension($Setup)) } | ForEach-Object { $_.Kill($true) }; exit 1 }
 
 foreach ($v in '2025', '2026') { New-Item -ItemType Directory -Force "$env:ProgramFiles\Image-Line\FL Studio $v\Plugins\Fruity\Generators" | Out-Null; Set-Content "$env:ProgramFiles\Image-Line\FL Studio $v\FL64.exe" 'stand-in' }
 $p = Start-Process $Setup -PassThru; $w = Wait-Window "$Name" 'TWizardForm'; Start-Sleep 1; Picture $w 'choices'

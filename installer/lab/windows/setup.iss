@@ -3,7 +3,7 @@
 ;   ISCC /DSynth=<folder with synth.ini and the pictures> /DVersion=1.2.3 /DFiles=<gathered folder> /O<where to> setup.iss
 ;
 ; The gathered folder is what the zips are packed from: "FL Studio\<Name>\", "VST3\<Name>.vst3\", "Standalone\<Name>.exe", the MIDI folder, and
-; at the top the guide and the licences. With /DSign, Setup, its uninstaller and nothing else are signed by the tool given as /Ssign=...
+; at the top the guide and the licences.
 ;
 ; Silent use:  Setup.exe /VERYSILENT /SUPPRESSMSGBOXES [/COMPONENTS="fl,vst3,app"] [/TASKS="desktopicon"] [/FL="C:\one|D:\two"] [/LOG="file"]
 ; Exit codes: 0 done, 7 nothing was changed (the log says why, a file in use for one), others as in Inno Setup's manual.
@@ -66,10 +66,6 @@ WizardImageFile={#AddBackslash(Synth)}wizard-*.png
 WizardImageBackColor=none
 WizardSmallImageFile={#AddBackslash(Synth)}corner-*.png
 WizardSmallImageBackColor=none
-#ifdef Sign
-SignTool=sign
-SignedUninstaller=yes
-#endif
 
 [Messages]
 SetupWindowTitle=%1 installer
@@ -110,6 +106,11 @@ Source: "{#Files}\VST3\{#Name}.vst3\*"; DestDir: "{commoncf64}\VST3\{#Name}.vst3
 Source: "{#Files}\Standalone\{#Name}.exe"; DestDir: "{app}"; Components: app; Flags: {#Copying}
 Source: "{#Files}\*"; DestDir: "{app}"; Excludes: "READ ME.txt"; BeforeInstall: Remember; Flags: {#Copying}
 Source: "{#Files}\{#Midi}\*"; DestDir: "{app}\{#Midi}"; BeforeInstall: Remember; Flags: {#Copying} recursesubdirs
+
+; The zip's guide suggested this folder for the app: a copy put there with its folder would stay behind as an old version
+[InstallDelete]
+Type: files; Name: "{app}\Standalone\{#Name}.exe"; Components: app
+Type: dirifempty; Name: "{app}\Standalone"; Components: app
 
 [UninstallDelete]
 Type: files; Name: "{app}\{#List}"

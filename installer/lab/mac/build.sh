@@ -2,7 +2,7 @@
 # The Mac installer, one script for every synth here. Runs on a Mac:
 #   build.sh <folder with synth.ini and mac-background.png> <version> <gathered folder> <folder for the pkg>
 # The gathered folder is what the Mac zip is packed from: "FL Studio/<Name>/", "VST3/<Name>.vst3", the MIDI folder, and at the top the guide and the
-# licences. MAC_INSTALLER_IDENTITY, the name of a "Developer ID Installer" certificate in the keychain, signs the package; without it, it is not signed.
+# licences. Makes <Name>-<version>-Mac.pkg.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); synth=$(cd "$1" && pwd); version=$2; files=$(cd "$3" && pwd); mkdir -p "$4"; out=$(cd "$4" && pwd)
 value() { sed -n "s/^$1=//p" "$synth/synth.ini" | tr -d '\r'; }
@@ -23,6 +23,5 @@ pkgbuild --quiet --root "$w/vst3" --component-plist "$w/vst3.plist" --identifier
 pkgbuild --quiet --root "$w/support" --identifier "$id.support" --version "$version" --install-location "$home" --ownership recommended "$w/support.pkg"
 
 fill distribution.xml "$w/distribution.xml"; for p in welcome.html conclusion.html; do fill $p "$w/pages/$p"; done; cp "$synth/mac-background.png" "$w/pages/"
-sign=(); if [ -n "${MAC_INSTALLER_IDENTITY:-}" ]; then sign=(--sign "$MAC_INSTALLER_IDENTITY"); else echo "Not signed: there is no MAC_INSTALLER_IDENTITY."; fi
-productbuild --quiet --distribution "$w/distribution.xml" --resources "$w/pages" --package-path "$w" ${sign[@]+"${sign[@]}"} "$out/$name-$version-Mac.pkg"
+productbuild --quiet --distribution "$w/distribution.xml" --resources "$w/pages" --package-path "$w" "$out/$name-$version-Mac.pkg"
 ls -la "$out/$name-$version-Mac.pkg"

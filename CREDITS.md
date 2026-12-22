@@ -46,6 +46,8 @@ The voices added in 1.10 use no recordings either. The four Vowel filters, the t
 
 The guitars added in 1.12 are models too: they play no recordings. Their constants were fitted against the General MIDI guitars of FluidR3 (MIT licence, as the MP3 renders in github.com/gleitz/midi-js-soundfonts); dev/bench/guitar_cmp.py lists the takes. Nothing of them is in TapparSAW.
 
+The window's typeface since 1.13 is IBM Plex Sans Condensed, Copyright © 2017 IBM Corp. with Reserved Font Name "Plex", under the SIL Open Font License 1.1 (ui/fonts/OFL.txt; in the zip, Font licence.txt). It is inside the plugins as it came, and nothing is installed. The name at the top left is drawn, not typed: its letters started from Saira Semi Condensed ExtraBold, Copyright The Saira Project Authors (github.com/Omnibus-Type/Saira), under the same licence, and their spacing, lean and teeth are TapparSAW's own (tools/wordmark_113.py).
+
 The real instruments added in 1.11 are models: they play no recordings. The brass, bowed strings and woodwinds take the level of each harmonic from measurements of CC0 recordings in the same two libraries, kept as numbers in engine/ModelSpectra.h (tools/spectra_111.py lists every take it measured: trumpet, muted trumpet, tenor trombone, horn, solo violin, cello section, solo double bass, violin section, flute, clarinet and oboe from VSCO 2 CE, tenor saxophone from VCSL). The harp and the pizzicato were checked against VSCO 2 CE recordings and the FM electric piano against the VCSL TX81Z, for how fast they fade; nothing of those recordings is in TapparSAW.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. The VST 3 SDK is used under the MIT License.

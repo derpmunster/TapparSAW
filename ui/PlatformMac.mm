@@ -143,7 +143,7 @@ public:
         typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
     }
     void searchStart(const std::wstring& t, int x, int y, int w, int h, const std::wstring& cue, bool focus) override {
-        searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; ink(search, h);
+        searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; ink(search, h); if (inked) { const int line = std::min(h, (int)std::ceil([[search cell] cellSize].height)); [search setFrame:NSMakeRect(x, y + (h - line) / 2, w, line)]; } // one line high, in the middle of the panel's own field
         [search setStringValue:Gdiplus::nsText(t.c_str())]; if (!cue.empty()) [[search cell] setPlaceholderString:Gdiplus::nsText(cue.c_str())]; [view addSubview:search]; if (focus) [[view window] makeFirstResponder:search];
     }
     std::wstring searchText() const override { return search ? wideOf([search stringValue]) : L""; }

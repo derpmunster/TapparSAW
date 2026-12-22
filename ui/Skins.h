@@ -1,39 +1,46 @@
-// The three looks. Every colour the panel draws with comes from here.
+// The three looks, and the few sizes everything in the window is built from. A page takes its colours, type and spacing from here and
+// makes none of its own. Each colour is named by its job (1.13).
 #pragma once
 
 struct Skin {
     const wchar_t* name;
-    Color text, soft, off;            // main words, secondary words, unavailable
-    Color accent, onAccent;           // orange, and words on top of it
-    Color top, bottom;                // window background
-    Color headA, headB, edge;         // header blade and its ground edge
-    Color beamA, beamB;               // the two cutting edges behind the sections
-    Color plate, plateLine, overlay;  // sections and the editors that open over them
-    Color well, wellAlt, grid, line;  // dark areas, guides and outlines
-    Color button, buttonHot, track;   // selectors, buttons, and the empty part of a knob or slider
-    Color rimHot, rimA, rimB, capA, capB, pointer; // knobs and slider caps
-    Color level;                      // output meter
-    Color heat[3];                    // Morph picture, quiet to loud
+    Color words, quiet, off;          // main words, labels and secondary words, what is unavailable now
+    Color accent, onAccent;           // two jobs only: a value you set (always a line or a bar) and what is chosen (always filled, with these words on it)
+    Color ground, band, edge;         // the page; the header and the foot; the one line under the header
+    Color rule;                       // hairlines between groups
+    Color well, wellAlt, grid;        // displays: their ground, their stripes, their guides
+    Color field;                      // where a name is read or typed
+    Color control, controlHot;        // buttons and selectors, and the same under the mouse
+    Color track;                      // the empty part of a knob, slider or bar
+    Color disc, discHot, pointer;     // knobs and slider caps
+    Color lamp, warn;                 // a signal: something is at work, the output's level; and the output at its limit
+    Color heat[3];                    // the Morph picture, quiet to loud
     Color logo;                       // "Tappar"
+    Color key, keyWord, blackKey;     // the keyboard under the window
 };
 
 static const Skin kSkins[] = {
-    {L"Classic", {255, 255, 255, 255}, {255, 150, 178, 240}, {255, 96, 116, 170}, {255, 245, 126, 32}, {255, 6, 17, 56}, {255, 12, 37, 118}, {255, 6, 17, 56},
-     {255, 22, 54, 150}, {255, 9, 26, 88}, {255, 196, 208, 228}, {8, 255, 255, 255}, {46, 120, 160, 255}, {150, 5, 14, 48}, {90, 120, 150, 230}, {252, 7, 20, 66},
-     {255, 4, 11, 38}, {255, 11, 25, 76}, {60, 120, 150, 230}, {140, 150, 178, 240}, {255, 18, 42, 120}, {255, 34, 70, 180}, {255, 34, 52, 110},
-     {255, 255, 255, 255}, {255, 196, 208, 228}, {255, 92, 108, 142}, {255, 30, 52, 122}, {255, 10, 22, 66}, {255, 255, 255, 255}, {255, 150, 178, 240},
-     {{255, 4, 11, 38}, {255, 26, 62, 168}, {255, 255, 140, 40}}, {255, 255, 255, 255}},
-    {L"Dark", {255, 236, 238, 242}, {255, 158, 165, 178}, {255, 98, 104, 116}, {255, 245, 126, 32}, {255, 18, 19, 22}, {255, 28, 30, 35}, {255, 14, 15, 18},
-     {255, 40, 43, 50}, {255, 24, 26, 31}, {255, 132, 140, 154}, {4, 255, 255, 255}, {20, 110, 140, 220}, {170, 10, 11, 13}, {80, 130, 138, 155}, {253, 20, 21, 25},
-     {255, 8, 9, 11}, {255, 24, 26, 31}, {60, 130, 138, 155}, {130, 130, 138, 155}, {255, 42, 45, 53}, {255, 66, 71, 83}, {255, 50, 54, 63},
-     {255, 255, 255, 255}, {255, 150, 156, 168}, {255, 62, 66, 76}, {255, 46, 49, 57}, {255, 22, 24, 28}, {255, 236, 238, 242}, {255, 92, 130, 220},
-     {{255, 8, 9, 11}, {255, 44, 62, 112}, {255, 255, 140, 40}}, {255, 236, 238, 242}},
-    {L"Light", {255, 12, 30, 92}, {255, 62, 82, 138}, {255, 138, 150, 180}, {255, 240, 112, 16}, {255, 10, 24, 76}, {255, 244, 247, 252}, {255, 218, 226, 240},
-     {255, 255, 255, 255}, {255, 232, 238, 248}, {255, 12, 37, 118}, {30, 255, 255, 255}, {70, 150, 178, 232}, {190, 255, 255, 255}, {120, 100, 124, 182}, {254, 248, 250, 254},
-     {255, 226, 233, 245}, {255, 240, 244, 251}, {110, 120, 144, 196}, {170, 92, 116, 176}, {255, 255, 255, 255}, {255, 210, 222, 246}, {255, 190, 202, 226},
-     {255, 12, 37, 118}, {255, 148, 162, 194}, {255, 98, 112, 148}, {255, 28, 56, 146}, {255, 12, 32, 100}, {255, 255, 255, 255}, {255, 40, 78, 190},
-     {{255, 226, 233, 245}, {255, 120, 152, 222}, {255, 240, 112, 16}}, {255, 12, 37, 118}},
+    {L"Classic", {255, 255, 255, 255}, {255, 184, 202, 242}, {255, 128, 150, 210}, {255, 247, 130, 32}, {255, 8, 20, 64},
+     {255, 16, 38, 107}, {255, 9, 22, 70}, {255, 255, 255, 255}, {255, 58, 84, 162}, {255, 6, 13, 44}, {255, 13, 26, 74}, {255, 34, 56, 124},
+     {255, 6, 13, 44}, {255, 34, 64, 150}, {255, 48, 84, 186}, {255, 48, 76, 156}, {255, 40, 76, 172}, {255, 62, 102, 208}, {255, 255, 255, 255}, {255, 150, 200, 255}, {255, 255, 92, 84},
+     {{255, 6, 13, 44}, {255, 44, 92, 208}, {255, 255, 255, 255}}, {255, 255, 255, 255}, {255, 240, 242, 247}, {255, 84, 92, 112}, {255, 22, 28, 48}},
+    {L"Dark", {255, 238, 240, 243}, {255, 184, 189, 199}, {255, 149, 156, 169}, {255, 247, 130, 32}, {255, 24, 24, 26},
+     {255, 51, 55, 62}, {255, 36, 39, 44}, {255, 160, 167, 180}, {255, 86, 92, 104}, {255, 22, 23, 27}, {255, 35, 37, 43}, {255, 60, 64, 73},
+     {255, 22, 23, 27}, {255, 71, 77, 88}, {255, 91, 98, 112}, {255, 75, 81, 93}, {255, 94, 102, 117}, {255, 118, 127, 145}, {255, 245, 246, 248}, {255, 150, 190, 235}, {255, 255, 92, 84},
+     {{255, 20, 21, 25}, {255, 88, 116, 158}, {255, 245, 246, 248}}, {255, 238, 240, 243}, {255, 226, 228, 232}, {255, 84, 88, 98}, {255, 24, 25, 29}},
+    {L"Light", {255, 12, 28, 86}, {255, 62, 78, 128}, {255, 98, 111, 150}, {255, 190, 75, 0}, {255, 255, 255, 255},
+     {255, 231, 236, 245}, {255, 255, 255, 255}, {255, 18, 42, 118}, {255, 170, 184, 214}, {255, 255, 255, 255}, {255, 240, 243, 249}, {255, 214, 222, 236},
+     {255, 231, 236, 245}, {255, 202, 213, 235}, {255, 180, 196, 228}, {255, 190, 203, 230}, {255, 30, 60, 146}, {255, 50, 88, 190}, {255, 255, 255, 255}, {255, 40, 96, 200}, {255, 206, 24, 32},
+     {{255, 255, 255, 255}, {255, 124, 160, 230}, {255, 12, 28, 86}}, {255, 18, 42, 118}, {255, 255, 255, 255}, {255, 92, 104, 138}, {255, 18, 32, 82}},
 };
 static constexpr int kNumSkins = 3;
 static int gSkin = -1; // shared by every open window
 static const Skin& skin() { if (gSkin < 0) gSkin = std::clamp(platform::setting("Skin", 0), 0, kNumSkins - 1); return kSkins[gSkin]; }
+
+// Type: five sizes. Small only inside displays and dense lists, Body for every label and button, Title for sections, Lead for the name of the sound, Figure for one number at a time.
+namespace type {
+static constexpr float Small = 11, Body = 13, Title = 15, Lead = 18, Figure = 22;
+// How wide a line comes out, so a page can fit it before drawing: the Medium weight's own letter widths, in thousandths of the size (SemiBold is 1 % wider).
+static const uint16_t kWide[95] = {212, 272, 411, 605, 537, 857, 637, 230, 303, 303, 475, 540, 263, 360, 264, 380, 540, 540, 540, 540, 540, 540, 540, 540, 540, 540, 278, 278, 540, 540, 540, 440, 808, 596, 595, 573, 617, 536, 515, 635, 644, 377, 481, 598, 465, 735, 645, 640, 568, 640, 592, 538, 521, 619, 570, 840, 578, 553, 534, 293, 380, 293, 540, 505, 540, 497, 535, 460, 535, 501, 314, 486, 525, 244, 245, 497, 260, 796, 525, 506, 535, 535, 347, 446, 328, 525, 464, 723, 477, 470, 440, 322, 323, 322, 540};
+inline float width(const std::wstring& s, float size) { int n = 0; for (wchar_t c : s) n += c >= 32 && c < 127 ? kWide[c - 32] : c == 0xB7 ? 308 : c == 0x2026 ? 766 : 560; return n * size / 1000; }
+}

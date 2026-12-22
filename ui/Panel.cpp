@@ -19,6 +19,7 @@ namespace Gdiplus { using std::max; using std::min; }
 #include "../engine/PresetFile.h"
 #include "../engine/Browse.h"
 #include "../engine/ChopMidi.h"
+#include "Fonts.h"
 #include "Controls.h"
 #include "Hints.h"
 
@@ -36,6 +37,7 @@ int Panel::width() { return (int)std::lround(W * scale()); }
 int Panel::height(bool app) { return (int)std::lround((H + (keysShown(app) ? KB : 0)) * scale()); }
 
 #include "Skins.h"
+#include "Wordmark.h"
 
 static std::wstring wideText(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
     std::wstring r; const auto* p = (const unsigned char*)s;
@@ -65,7 +67,7 @@ class PanelImpl : public Panel, public PanelEvents {
     enum Type { Knob, Big, Slider, Select, Ruler, Fader, Split, Mini }; // Ruler: pattern length. Fader: the long Morph slider. Split: a border between two compressor bands. Mini: a short bar with its name (1.11)
     enum View { VStrip = -1, VOsc1, VOsc2, VOsc3, VSynth, VSeq, VMorph, VFx, VUnison, VComp, VCtl, VBrowse }; // the strip is always there; Presets (VBrowse, since 1.11), Synth, Seq, Morph and Fx are the tabs; the others open over them
     struct Ctl { int p; Type t; Box b; int view = VSynth; const wchar_t* label = nullptr; };
-    struct Section { const char* title; Box b; int fx; int view = VSynth; }; // fx: the effect whose state lights the title, or -1
+    struct Section { const char* title; Box b; int fx; int view = VSynth; bool rule = true; }; // fx: the effect whose state lights the title, or -1
     enum Btn { BPrev, BName, BNext, BSave, BUndoAll, BRedo, BSynth, BSeq, BMorph, BFx, BSettings, BKind, BNature, BHeld, BNew, BVary, BPolish, // header and strip
                BUni1, BUni2, BUni3, BLfo1, BLfo2, BLfo3, BEdit1, BEdit2, BEdit3, // synth
                BOsc1, BOsc2, BOsc3, BShape, BHarm, BSine, BTri, BSaw, BSquare, BPulse, BSuper, BSmooth, BNorm, BFlip, BWLoad, BWSave, BUndo, BClose, // wave editor
@@ -81,7 +83,7 @@ public:
 #ifdef _WIN32
         fonts.clear(); for (auto& f : formats) f.reset();
 #endif
-        family.reset(); win.reset(); delete this; }
+        face.reset(); win.reset(); delete this; }
 
     void onTimer() override { if (previewNote >= 0 && (int32_t)(platform::ticks() - previewUntil) >= 0) previewStop(); show(); if (mic && mic->full()) stopRecording(true); }
     void onDown(float x, float y, bool shift, bool ctrl, bool twice) override {
@@ -100,97 +102,103 @@ public:
 
 private:
     // ---------- layout ----------
+    // Every page is built the same way (1.13). Its real display hangs from the header's edge in a dark band (background() draws the bands), what works on it
+    // sits in that band's top row, and the controls follow below on the page's own ground, in groups under a hairline. The margins are 16, the step is 4.
+    static constexpr float kHead = 72, kFoot = 504, kTop = kHead + 2, kRow1 = kTop + 8, kLeft = 16, kRight = W - 16, kCol = 368, kColW = 352; // three columns of 352 with 16 between them
     void layout() {
         ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder(); soft = shownFilter() == 0; laidModel = model();
         auto add = [&](int p, Type t, Box b, int view, const wchar_t* label = nullptr) { ctls.push_back({p, t, b, view, label}); };
         auto fits = [&](int p) { return kParams[p].kind == Kind::Choice ? Select : Knob; };
-        header(); strip(add); synthPage(add, fits); fxPage(add, fits);
+        header(); strip(add); synthPage(add, fits); fxPage(add, fits); homeLayout(add);
 
-        const float ey = ed.y + 12; // editors that open over the page
-        for (int o = 0; o < kOscs; ++o) btn[BOsc1 + o] = {ed.x + 18 + 68.f * o, ey, 66, 28};
-        btn[BShape] = {ed.x + 240, ey, 74, 28}; btn[BHarm] = {ed.x + 316, ey, 94, 28}; btn[BUndo] = {ed.x + 884, ey, 84, 28}; btn[BClose] = {ed.x + 974, ey, 100, 28};
-        const float by = ed.y + ed.h - 40; float bx = ed.x + 98;
-        for (int b : {BSine, BTri, BSaw, BSuper, BSquare, BPulse}) { const float w = b == BSuper ? 88.f : 74.f; btn[b] = {bx, by, w, 28}; bx += w + 4; }
-        bx += 14; for (int b : {BSmooth, BNorm, BFlip}) { const float w = b == BNorm ? 92.f : 74.f; btn[b] = {bx, by, w, 28}; bx += w + 4; }
-        bx += 14; for (int b : {BWLoad, BWSave}) { btn[b] = {bx, by, 84, 28}; bx += 88; }
-        btn[BPick] = {ed.x + 18, ey, 400, 28}; btn[BMap] = {ed.x + 426, ey, 132, 28}; btn[BCPrev] = {ed.x + ed.w - 18 - 2 * 236 - 8, ed.y + ed.h - 68, 236, 28}; btn[BCNext] = {ed.x + ed.w - 18 - 236, ed.y + ed.h - 68, 236, 28};
-        homeLayout(add);
+        // the wave editor: the drawing in the band, its tools over it, the starting waves below
+        for (int o = 0; o < kOscs; ++o) btn[BOsc1 + o] = {kLeft + 64.f * o, kRow1, 60, 28};
+        btn[BShape] = {224, kRow1, 72, 28}; btn[BHarm] = {300, kRow1, 88, 28}; btn[BUndo] = {kRight - 152, kRow1, 72, 28}; btn[BClose] = {kRight - 72, kRow1, 72, 28};
+        float bx = 96; for (int b : {BSine, BTri, BSaw, BSuper, BSquare, BPulse}) { const float w = b == BSuper ? 88.f : 72.f; btn[b] = {bx, 456, w, 28}; bx += w + 4; }
+        bx += 20; for (int b : {BSmooth, BNorm, BFlip}) { const float w = b == BNorm ? 84.f : 72.f; btn[b] = {bx, 456, w, 28}; bx += w + 4; }
+        bx = kRight - 156; for (int b : {BWLoad, BWSave}) { btn[b] = {bx, 456, 76, 28}; bx += 80; }
+        // the controller page
+        btn[BPick] = {kLeft, kRow1, 400, 28}; btn[BMap] = {424, kRow1, 120, 28}; btn[BCPrev] = {kRight - 2 * 236 - 8, 432, 236, 28}; btn[BCNext] = {kRight - 236, 432, 236, 28};
 
-        { const float sy = ed.y + 10; btn[BRun] = {ed.x + 18, sy, 80, 40}; for (int k = 0; k < 3; ++k) btn[kModes[k]] = {ed.x + 106 + 176.f * k, sy, 172, 40}; btn[BSeqClear] = {ed.x + 990, sy + 4, 84, 32}; } // sequencer: the modes as big cards (1.9.3)
+        // the Sequencer: the modes in the band's top row, big since 1.9.3
+        btn[BRun] = {kLeft, 86, 48, 44}; for (int k = 0; k < 3; ++k) btn[kModes[k]] = {72 + 172.f * k, 86, 168, 44}; btn[BSeqClear] = {kRight - 72, 92, 72, 32};
         chopLayout(); arpLaid = ins.synth.get(SeqMode) > .5f;
-        if (!chopPage) add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq);
-        float kx = ed.x + 70; if (chopPage) {} else if (arpLaid) { for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, ArpOrder, ArpOctaves, ArpRepeat, ArpHold}) { const float w = p == ArpOrder ? 112.f : 78.f; add(p, fits(p), {kx, ed.y + ed.h - 74, w, 68}, VSeq); kx += w + 36; } }
-        else { kx = ed.x + 168; for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, SeqKeys, SeqFit}) { const float w = p == SeqKeys ? 104.f : 78.f; add(p, fits(p), {kx, ed.y + ed.h - 74, w, 68}, VSeq); kx += w + 44; } }
-
-        btn[BLibrary] = {ed.x + 18, ey, 220, 30}; btn[BLoad] = {ed.x + 244, ey, 84, 30}; btn[BRecord] = {ed.x + 332, ey, 84, 30}; // Morph: choose, slide, or turn it into something
-        for (int i = 0; i < 3; ++i) btn[BMOff + i] = {ed.x + 876 + 68.f * i, ey, 64, 30};
-        add(MAmount, Fader, {ed.x + 160, 310, 772, 46}, VMorph); for (int i = 0; i < kNumRoles; ++i) btn[BRole1 + i] = {ed.x + 160 + 130.f * i, 372, 122, 32};
-        kx = ed.x + 548; for (int p : {MStrike, MGrain, MBody, MSpeed, MShift, MSmooth}) { if (p == MSpeed) kx += 14; add(p, Knob, {kx, ed.y + ed.h - 80, 84, 74}, VMorph); kx += 86; }
-        btn[BEarlier] = {ed.x + 18, ed.y + ed.h - 42, 76, 28}; btn[BLater] = {ed.x + 98, ed.y + ed.h - 42, 76, 28};
-
-        for (int o = 0; o < kOscs; ++o) { // unison page: a row per oscillator, then what they share
-            const OscParams& q = kOsc[o]; const float y = unisonBox(o).y + 6; float ux = 362; for (int p : {q.voices, q.detune, q.mix, q.width, q.sep, q.pan, q.level}) { add(p, Knob, {ux, y, 62, 68}, VUnison); ux += 64; }
-            add(q.shape, Select, {816, y + 4, 136, 59}, VUnison); add(q.stack, Select, {954, y + 4, 144, 59}, VUnison);
+        if (!chopPage) {
+            add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq); float x = grid.x; auto put = [&](int p, float w) { add(p, fits(p), {x, 428, w, 68}, VSeq); x += w + 36; };
+            if (arpLaid) for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, ArpOrder, ArpOctaves, ArpRepeat, ArpHold}) put(p, p == ArpOrder ? 112.f : 78.f);
+            else for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, SeqKeys, SeqFit}) put(p, p == SeqKeys ? 112.f : 78.f);
         }
-        kx = 362; for (int p : {UPhase, UDrift, UFollow}) { add(p, Knob, {kx + 14, ed.y + ed.h - 78, 72, 70}, VUnison); kx += 111; }
 
-        for (int b = 0; b < 3; ++b) { const Box c = compBox(b); for (int i = 0; i < Compressor::kSettings; ++i) add(C1Thr + b * Compressor::kSettings + i, Knob, {c.x + 1 + 57.f * i, c.y + c.h + 1, 57, 70}, VComp); btn[BSolo1 + b] = {c.x + c.w - 62, c.y + 6, 56, 22}; }
-        add(CLow, Split, bandBar(VComp), VComp); add(CHigh, Split, bandBar(VComp), VComp); kx = 224; for (int p : {CLow, CHigh, CPush, CKnee, COut, CMix}) { add(p, Knob, {kx, ed.y + ed.h - 72, 72, 68}, VComp); kx += 120; }
-        btn[BStyles] = editing == VComp ? Box{ed.x + 18, ey, 90, 28} : Box{fxBox[FxComp].x + 12, fxBox[FxComp].y + 112, 124, 26};
+        // Morph: choose, slide, or turn it into something
+        btn[BLibrary] = {kLeft, kRow1, 220, 28}; btn[BLoad] = {240, kRow1, 80, 28}; btn[BRecord] = {324, kRow1, 80, 28}; for (int i = 0; i < 3; ++i) btn[BMOff + i] = {kRight - 200 + 68.f * i, kRow1, 64, 28};
+        add(MAmount, Fader, {146, 312, 828, 48}, VMorph); for (int i = 0; i < kNumRoles; ++i) btn[BRole1 + i] = {160 + 134.f * i, 372, 130, 32};
+        float kx = 564; for (int p : {MStrike, MGrain, MBody, MSpeed, MShift, MSmooth}) { if (p == MSpeed) kx += 24; add(p, Knob, {kx, 424, 84, 72}, VMorph); kx += 86; }
+        btn[BEarlier] = {kLeft, 464, 76, 28}; btn[BLater] = {96, 464, 76, 28};
+
+        // Unison: a column per oscillator, as on the Synth page, then what they share
+        for (int o = 0; o < kOscs; ++o) {
+            const OscParams& q = kOsc[o]; const float x = kLeft + kCol * o; int i = 0; for (int p : {q.voices, q.detune, q.mix, q.width, q.sep, q.pan, q.level}) add(p, Knob, {x + 50.f * i++, 252, 50, 64}, VUnison);
+            add(q.shape, Select, {x, 318, 180, 58}, VUnison); add(q.stack, Select, {x + 180, 318, 180, 58}, VUnison);
+        }
+        kx = kLeft; for (int p : {UPhase, UDrift, UFollow}) { add(p, Knob, {kx, 424, 88, 72}, VUnison); kx += 96; }
+
+        // the compressor: where the bands meet, then a column per band
+        for (int b = 0; b < 3; ++b) { const Box c = compBox(b); for (int i = 0; i < Compressor::kSettings; ++i) add(C1Thr + b * Compressor::kSettings + i, Knob, {c.x + 58.f * i, c.y + 148, 58, 64}, VComp); btn[BSolo1 + b] = {c.x + c.w - 56, c.y + 6, 56, 22}; }
+        add(CLow, Split, bandBar(VComp), VComp); add(CHigh, Split, bandBar(VComp), VComp); kx = kLeft; for (int p : {CLow, CHigh, CPush, CKnee, COut, CMix}) { add(p, Knob, {kx, 428, 88, 72}, VComp); kx += 96; }
+        btn[BStyles] = editing == VComp ? Box{kLeft, kRow1, 88, 28} : Box{fxBox[FxComp].x, fxBox[FxComp].y + 112, 124, 26};
     }
     void header() {
         btn[BPrev] = {290, 20, 24, 32}; btn[BName] = {315, 20, 172, 32}; btn[BQuick] = {488, 20, 25, 32}; btn[BNext] = {514, 20, 24, 32}; btn[BSave] = {544, 20, 50, 32}; btn[BUndoAll] = {600, 20, 34, 32}; btn[BRedo] = {636, 20, 34, 32}; // 1.11: Undo and Redo as arrows, room for the Presets tab
         btn[BHome] = {678, 20, 76, 32}; btn[BSynth] = {756, 20, 66, 32}; btn[BSeq] = {824, 20, 94, 32}; btn[BMorph] = {920, 20, 68, 32}; btn[BFx] = {990, 20, 46, 32}; btn[BSettings] = {1042, 20, 64, 32};
         btn[BKeys] = {W - 112, H - 25, 96, 22}; btn[BOctDown] = {86, H + 42, 37, 28}; btn[BOctUp] = {125, H + 42, 37, 28}; btn[BTap] = {W - 92, H + 64, 76, 26}; // the keyboard: its button on the hint line, the rest under the window
     }
-    template <class A> void strip(A&& add) { // under every tab: make a sound, shape it, set its loudness
-        const float y = 508, h = 132; secs.push_back({"NEW SOUND", {14, y, 320, h}, -1, VStrip}); secs.push_back({"SHAPE", {341, y, 680, h}, -1, VStrip}); out = {1028, y, 78, h}; secs.push_back({"OUT", out, -1, VStrip});
-        btn[BKind] = {24, y + 32, 92, 26}; btn[BNature] = {120, y + 32, 98, 26}; btn[BHeld] = {222, y + 32, 102, 26}; btn[BNew] = {24, y + 68, 144, 36}; btn[BVary] = {174, y + 68, 72, 36}; btn[BPolish] = {252, y + 68, 72, 36};
-        for (int i = 0; i < 8; ++i) add(XTone + i, Knob, Box{345 + 84.f * i, y + 26, 84, 100}, VStrip, nullptr);
-        add(Volume, Knob, Box{out.x + 6, y + 40, 66, 62}, VStrip, nullptr); add(BassMono, Select, Box{out.x + 7, y + 105, 64, 20}, VStrip, L"Mono low");
+    template <class A> void strip(A&& add) { // the foot under every tab: make a sound, shape it, set its loudness
+        const float y = kFoot + 4; secs.push_back({"New sound", {16, y, 320, 132}, -1, VStrip, false}); secs.push_back({"Shape", {357, y, 640, 132}, -1, VStrip, false}); out = {1026, y, 78, 132}; secs.push_back({"Out", {1036, y, 68, 132}, -1, VStrip, false});
+        btn[BKind] = {16, y + 36, 96, 28}; btn[BNature] = {116, y + 36, 96, 28}; btn[BHeld] = {216, y + 36, 96, 28}; btn[BNew] = {16, y + 72, 144, 36}; btn[BVary] = {164, y + 72, 72, 36}; btn[BPolish] = {240, y + 72, 72, 36};
+        for (int i = 0; i < 8; ++i) add(XTone + i, Knob, Box{345 + 80.f * i, y + 40, 80, 72}, VStrip, nullptr);
+        add(Volume, Knob, Box{out.x + 6, y + 40, 66, 72}, VStrip, nullptr); add(BassMono, Select, Box{out.x + 5, y + 114, 68, 20}, VStrip, L"Mono low");
     }
-    template <class A, class F> void synthPage(A&& add, F&& fits) {
-        const float y1 = ed.y, h1 = 176, y2 = y1 + h1 + 8, h2 = ed.y + ed.h - y2;
+    template <class A, class F> void synthPage(A&& add, F&& fits) { // the waves hang from the header's edge as one band; under them the filter leads
+        const float y1 = 74, y2 = 282, row1 = 330, row2 = 416;
         for (int o = 0; o < kOscs; ++o) {
-            static const char* titles[kOscs] = {"OSC 1", "OSC 2", "OSC 3"}; const OscParams& q = kOsc[o]; const float ox = 14 + 296.f * o; const int m = o ? 0 : model(); // a real instrument plays in Osc 1's place (1.11)
-            secs.push_back({m ? "INSTRUMENT" : titles[o], {ox, y1, 286, h1}, -1}); waveBox[o] = {ox + 10, y1 + 34, 88, 98}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 286 - 88, y1 + 6, 72, 22}; add(q.wave, Select, Box{ox + 10, y1 + 138, 88, 24}, VSynth, nullptr);
-            if (m && familyOf(m) == FamGuitar && Guitar::kind(m).strings == 6) add(Tuning, Select, Box{ox + 286 - 106, y1 + 6, 96, 22}, VSynth, nullptr); // the six-string guitars' tuning (1.13), where the oscillators keep their unison button
-            const int ps[3][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.sep, q.pan}, {q.oct, q.semi, q.fine, q.pw, q.level, q.voices, q.sep, q.pan}, {q.oct, Ins1, Ins2, Ins3, q.level, Ins4, Ins5, Ins6}};
-            for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; add(p, fits(p), Box{ox + 101 + 45.5f * (i % 4), y1 + 32 + 71.f * (i / 4), 45, 66}, VSynth, p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : nullptr); }
+            static const char* titles[kOscs] = {"Osc 1", "Osc 2", "Osc 3"}; const OscParams& q = kOsc[o]; const float ox = 16 + 368.f * o; const int m = o ? 0 : model();
+            secs.push_back({m ? "Instrument" : titles[o], {ox, y1, 352, 198}, -1, VSynth, false}); waveBox[o] = {ox, y1 + 34, 352, 86}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 288, y1 + 6, 64, 22}; add(q.wave, Select, Box{ox + (m ? 88.f : 56.f), y1 + 6, 128, 22}, VSynth, nullptr);
+            if (m && familyOf(m) == FamGuitar && Guitar::kind(m).strings == 6) add(Tuning, Select, Box{ox + 256, y1 + 6, 96, 22}, VSynth, nullptr);
+            const int ps[3][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.pan, q.sep}, {q.oct, q.semi, q.fine, q.pw, q.level, q.voices, q.pan, q.sep}, {q.oct, Ins1, Ins2, Ins3, q.level, Ins4, Ins5, Ins6}};
+            float at[9], sum = 0; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; at[i] = !m ? 44.f : std::max(38.f, type::width(p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : wideText(kParams[p].label), type::Body) + 4); sum += at[i]; } // an instrument's knobs have longer names: each gets the room its name needs
+            float x = ox; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; const float w = at[i] + std::max(0.f, kColW - sum) / 8; add(p, fits(p), Box{x, 206, w, 64}, VSynth, p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : nullptr); x += w; }
         }
-        secs.push_back({"VOICE", {902, y1, 204, h1}, -1}); { int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, VMode, Glide, PEnv}) { add(p, fits(p), Box{908 + 64.f * (i % 3), y1 + 32 + 71.f * (i / 3), 64, 66}, VSynth, nullptr); ++i; } }
-        secs.push_back({"FILTER", {14, y2, 410, h2}, -1}); add(FType, Select, Box{28, y2 + 38, 136, 24}, VSynth, nullptr); add(FDriveType, Select, Box{300, y2 + 7, 112, 22}, VSynth, nullptr); add(Cutoff, Big, Box{28, y2 + 72, 136, 146}, VSynth, nullptr);
-        { int i = 0; for (int p : {Reso, FDrive, HiPass, FLfo, FEnv, FKey, VelFilter, LFilter}) { add(p, fits(p), Box{172 + 62.f * (i % 4), y2 + 42 + 92.f * (i / 4), 62, 68}, VSynth, p == LFilter ? L"LFO amt" : nullptr); ++i; } }
-        auto env = [&](const char* t, float x, int first) { secs.push_back({t, {x, y2, 198, h2}, -1}); for (int i = 0; i < 4; ++i) add(first + i, Slider, Box{x + 13 + 43.f * i, y2 + 34, 43, h2 - 42}, VSynth, nullptr); };
-        env("FILTER ENVELOPE", 434, FAtt); env("AMP ENVELOPE", 642, AAtt);
-        secs.push_back({"LFO", {850, y2, 256, h2}, -1}); for (int i = 0; i < 3; ++i) btn[BLfo1 + i] = {992 + 35.f * i, y2 + 7, 33, 21};
-        auto knob = [&](int p, float cx, float cy) { add(p, Knob, Box{cx - 36, cy, 72, 68}, VSynth, nullptr); };
-        if (lfoTab == 0) { add(LWave, Select, Box{868, y2 + 42, 100, 24}, VSynth, nullptr); add(LSync, Select, Box{868, y2 + 78, 100, 24}, VSynth, nullptr); knob(LRate, 1044, y2 + 42); knob(LPitch, 900, y2 + 136); knob(LFilter, 978, y2 + 136); knob(LPwm, 1056, y2 + 136); }
-        else { // the second and third choose what they move
-            const int at = lfoTab == 1 ? L2Wave : L3Wave; add(at, Select, Box{868, y2 + 42, 100, 24}, VSynth, nullptr); add(at + 1, Select, Box{868, y2 + 78, 100, 24}, VSynth, nullptr); knob(at + 2, 1044, y2 + 42);
-            for (int k = 0; k < 2; ++k) { add(at + 3 + 2 * k, Select, Box{861 + 121.f * k, y2 + 122, 113, 24}, VSynth, nullptr); knob(at + 4 + 2 * k, 917.f + 121 * k, y2 + 152); }
-        }
+        secs.push_back({"Filter", {16, y2, 356, 218}, -1}); add(FType, Select, Box{16, 316, 136, 24}, VSynth, nullptr); add(FDriveType, Select, Box{260, y2 + 6, 112, 22}, VSynth, nullptr); add(Cutoff, Big, Box{16, 344, 136, 140}, VSynth, nullptr);
+        { int i = 0; for (int p : {Reso, FDrive, HiPass, FLfo, FEnv, FKey, VelFilter, LFilter}) { add(p, fits(p), Box{160 + 53.f * (i % 4), i < 4 ? row1 : row2, 53, 68}, VSynth, p == LFilter ? L"LFO amt" : nullptr); ++i; } }
+        auto env = [&](const char* t, float x, int first) { secs.push_back({t, {x, y2, 144, 218}, -1}); for (int i = 0; i < 4; ++i) add(first + i, Slider, Box{x + 36.f * i, 316, 36, 168}, VSynth, nullptr); };
+        env("Filter envelope", 396, FAtt); env("Amp envelope", 564, AAtt);
+        secs.push_back({"LFO", {732, y2, 192, 218}, -1}); for (int i = 0; i < 3; ++i) btn[BLfo1 + i] = {852 + 24.f * i, y2 + 6, 24, 22};
+        auto knob = [&](int p, float x, float y) { add(p, Knob, Box{x, y, 64, 68}, VSynth, nullptr); };
+        const int at = lfoTab == 0 ? LWave : lfoTab == 1 ? L2Wave : L3Wave; add(at, Select, Box{732, 316, 92, 24}, VSynth, nullptr); add(lfoTab ? at + 1 : LSync, Select, Box{732, 344, 92, 24}, VSynth, nullptr); knob(lfoTab ? at + 2 : LRate, 844, row1);
+        if (lfoTab == 0) { int i = 0; for (int p : {LPitch, LFilter, LPwm}) add(p, Knob, Box{732 + 64.f * i++, row2, 58, 68}, VSynth, nullptr); }
+        else for (int k = 0; k < 2; ++k) { add(at + 3 + 2 * k, Select, Box{732 + 100.f * k, 388 - 4, 92, 24}, VSynth, nullptr); knob(at + 4 + 2 * k, 746 + 100.f * k, row2); }
+        secs.push_back({"Voice", {948, y2, 156, 218}, -1}); add(VMode, Select, Box{1032, y2 + 6, 72, 22}, VSynth, nullptr); { int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, Glide, PEnv}) { add(p, Knob, Box{948 + 52.f * (i % 3), i < 3 ? row1 : row2, 52, 68}, VSynth, nullptr); ++i; } }
     }
     // The effects: their order along the top, then a panel each. Panels stay where they are; only the tiles trade places.
-    static constexpr float kCell = 73;
-    Box tile(int place) const { return {100 + 144.2f * place, ed.y, 134, 30}; }
+    static constexpr float kCell = 74;
+    Box tile(int place) const { return {104 + 144.f * place, 84, 136, 32}; } // the signal path leads the page: a row in the band under the header's edge
     template <class A, class F> void fxPage(A&& add, F&& fits) {
         for (int i = 0; i < kNumFx; ++i) fxTile[shownOrder[i]] = tile(i);
-        const float ya = ed.y + 40, hh = 182, yb = ya + hh + 8; auto panel = [&](int f, const char* t, float x, float y, float w) { fxBox[f] = {x, y, w, hh}; secs.push_back({t, fxBox[f], f, VFx}); };
-        auto put = [&](int f, int p, int col, int row, int wide = 1) { const Box& b = fxBox[f]; add(p, fits(p), Box{b.x + 6 + kCell * col, b.y + 30 + 74.f * row, kCell * wide, 70}, VFx, nullptr); };
-        panel(FxDistort, "DISTORTION", 14, ya, 231); put(FxDistort, DistType, 0, 0, 2); put(FxDistort, DistDrive, 0, 1); put(FxDistort, DistTone, 1, 1); put(FxDistort, DistMix, 2, 1);
-        panel(FxPhaser, "PHASER", 252, ya, 231); put(FxPhaser, PhRate, 0, 0); put(FxPhaser, PhDepth, 1, 0); put(FxPhaser, PhFeed, 2, 0); put(FxPhaser, PhPan, 0, 1); put(FxPhaser, PhMix, 2, 1);
-        panel(FxChorus, "CHORUS", 490, ya, 231); put(FxChorus, ChType, 0, 0, 2); put(FxChorus, ChRate, 0, 1); put(FxChorus, ChDepth, 1, 1); put(FxChorus, ChMix, 2, 1);
-        panel(FxDelay, "DELAY", 728, ya, 378); put(FxDelay, DlTime, 0, 0); put(FxDelay, DlFree, 1, 0); put(FxDelay, DlFeed, 2, 0); put(FxDelay, DlRoute, 3, 0, 2); put(FxDelay, DlFilter, 0, 1, 2); put(FxDelay, soft ? DlTone : DlCut, 2, 1); put(FxDelay, DlRes, 3, 1); put(FxDelay, DlMix, 4, 1);
-        panel(FxReverb, "REVERB", 14, yb, 231); put(FxReverb, RvSize, 0, 0); put(FxReverb, RvDecay, 1, 0); put(FxReverb, RvDamp, 2, 0); put(FxReverb, RvAir, 0, 1); put(FxReverb, RvMix, 2, 1);
-        panel(FxEq, "EQ", 252, yb, 469); eq = {262, yb + 30, 302, 144}; btn[BEqReset] = {648, yb + 136, 62, 24};
-        { const EqPoint& q = kEqPoints[eqPick]; add(q.freq, Knob, Box{568, yb + 30, kCell, 70}, VFx, L"Freq"); if (q.gain >= 0) add(q.gain, Knob, Box{641, yb + 30, kCell, 70}, VFx, L"Gain"); if (q.q >= 0) add(q.q, Knob, Box{568, yb + 104, kCell, 70}, VFx, L"Q"); }
-        panel(FxComp, "COMPRESSOR", 728, yb, 378); add(CLow, Split, bandBar(VFx), VFx, nullptr); add(CHigh, Split, bandBar(VFx), VFx, nullptr); btn[BComp] = {740, yb + 144, 124, 26}; put(FxComp, CPush, 2, 1); put(FxComp, COut, 3, 1); put(FxComp, CMix, 4, 1);
+        const float ya = 132, hh = 180, yb = ya + hh + 8; auto panel = [&](int f, const char* t, float x, float y, float w) { fxBox[f] = {x, y, w, hh}; secs.push_back({t, fxBox[f], f, VFx}); };
+        auto put = [&](int f, int p, int col, int row, int wide = 1) { const Box& b = fxBox[f]; add(p, fits(p), Box{b.x + kCell * col, b.y + 34 + 74.f * row, kCell * wide, 68}, VFx, nullptr); };
+        panel(FxDistort, "Distortion", 16, ya, 222); put(FxDistort, DistType, 0, 0, 2); put(FxDistort, DistDrive, 0, 1); put(FxDistort, DistTone, 1, 1); put(FxDistort, DistMix, 2, 1);
+        panel(FxPhaser, "Phaser", 254, ya, 222); put(FxPhaser, PhRate, 0, 0); put(FxPhaser, PhDepth, 1, 0); put(FxPhaser, PhFeed, 2, 0); put(FxPhaser, PhPan, 0, 1); put(FxPhaser, PhMix, 2, 1);
+        panel(FxChorus, "Chorus", 492, ya, 222); put(FxChorus, ChType, 0, 0, 2); put(FxChorus, ChRate, 0, 1); put(FxChorus, ChDepth, 1, 1); put(FxChorus, ChMix, 2, 1);
+        panel(FxDelay, "Delay", 730, ya, 374); put(FxDelay, DlTime, 0, 0); put(FxDelay, DlFree, 1, 0); put(FxDelay, DlFeed, 2, 0); put(FxDelay, DlRoute, 3, 0, 2); put(FxDelay, DlFilter, 0, 1, 2); put(FxDelay, soft ? DlTone : DlCut, 2, 1); put(FxDelay, DlRes, 3, 1); put(FxDelay, DlMix, 4, 1);
+        panel(FxReverb, "Reverb", 16, yb, 222); put(FxReverb, RvSize, 0, 0); put(FxReverb, RvDecay, 1, 0); put(FxReverb, RvDamp, 2, 0); put(FxReverb, RvAir, 0, 1); put(FxReverb, RvMix, 2, 1);
+        panel(FxEq, "EQ", 254, yb, 460); eq = {254, yb + 34, 304, 142}; btn[BEqReset] = {648, yb + 140, 62, 24};
+        { const EqPoint& q = kEqPoints[eqPick]; add(q.freq, Knob, Box{568, yb + 34, kCell, 68}, VFx, L"Freq"); if (q.gain >= 0) add(q.gain, Knob, Box{641, yb + 34, kCell, 68}, VFx, L"Gain"); if (q.q >= 0) add(q.q, Knob, Box{568, yb + 108, kCell, 68}, VFx, L"Q"); }
+        panel(FxComp, "Compressor", 730, yb, 374); add(CLow, Split, bandBar(VFx), VFx, nullptr); add(CHigh, Split, bandBar(VFx), VFx, nullptr); btn[BComp] = {730, yb + 144, 124, 26}; put(FxComp, CPush, 2, 1); put(FxComp, COut, 3, 1); put(FxComp, CMix, 4, 1);
     }
     struct EqPoint { int freq, gain, q; const wchar_t* name; };
     static constexpr int kPoints6 = 6;
     inline static const EqPoint kEqPoints[kPoints6] = {{ELoCut, -1, -1, L"Low cut"}, {ELoF, ELoG, -1, L"Low shelf"}, {E1F, E1G, E1Q, L"Bell 1"}, {E2F, E2G, E2Q, L"Bell 2"}, {EHiF, EHiG, -1, L"High shelf"}, {EHiCut, -1, -1, L"High cut"}};
-    Box bandBar(int view) const { return view == VComp ? Box{ed.x + 18, ed.y + 50, 1056, 34} : Box{fxBox[FxComp].x + 10, fxBox[FxComp].y + 30, 358, 70}; }
+    Box bandBar(int view) const { return view == VComp ? Box{kLeft, 120, kRight - kLeft, 44} : Box{fxBox[FxComp].x, fxBox[FxComp].y + 34, 374, 70}; }
     bool fxLit(int f) const { static const int mixes[kNumFx13] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; if (f != FxEq) return shown[mixes[f]] > 0; float v[NumParams]; for (int p = EOn; p <= EHiCut; ++p) v[p] = toReal(p, shown[p]); return eqActive(v); }
 
     int px(float v) const { return (int)std::lround(v * scale()); }
@@ -211,7 +219,7 @@ private:
     }
     uint32_t hintLook() const { return hints || noting() || naming ? (uint32_t)std::hash<std::wstring>()(hintText()) : 0; }
     Box hintBox() const { return {16, H - 23, W - 132, 20}; } // the Keyboard button sits at its end
-    Box meterBox() const { return {out.x + 9, out.y + 27, out.w - 18, 10}; }
+    Box meterBox() const { return {out.x + 40, out.y + 12, 38, 10}; } // beside the word Out
     bool visible(int b) const {
         if (b <= BPolish || b == BQuick || b == BKeys || b == BHome) return true;
         if (b == BOctDown || b == BOctUp) return kbShown; if (b == BTap) return kbShown && host.standalone();
@@ -221,7 +229,8 @@ private:
     }
     bool waveOpen() const { return editing >= VOsc1 && editing <= VOsc3; }
     bool isTab(int v) const { return v >= VSynth && v <= VFx; }
-    int buttonAt(float x, float y) const { for (int b = 0; b < BCount; ++b) if (visible(b) && btn[b].has(x, y)) return b; return -1; }
+    Box editWord(int o) const { const Box& b = waveBox[o]; return {b.x + b.w - 104, b.y - 28, 36, 22}; } // the word beside Unison opens the wave as well
+    int buttonAt(float x, float y) const { if (editing == VSynth) for (int o = 0; o < kOscs; ++o) if ((o || !model()) && editWord(o).has(x, y)) return BEdit1 + o; for (int b = 0; b < BCount; ++b) if (visible(b) && btn[b].has(x, y)) return b; return -1; }
     static float octave10(float hz) { return std::log(std::max(hz, 1.f) / 20) / 6.9077553f; } // 0 at 20 Hz, 1 at 20 kHz
     static float hzAt(float u) { return 20 * std::exp(6.9077553f * u); }
     float splitX(const Ctl& c) const { return c.b.x + c.b.w * std::clamp(octave10(toReal(c.p, shown[c.p])), 0.f, 1.f); }
@@ -252,7 +261,7 @@ private:
             if (const float b = ins.synth.bendNow(); b != seenBend) { seenBend = b; hurt(bendBox()); } if (const float m = ins.synth.wheelNow(); m != seenMod) { seenMod = m; hurt(modBox()); }
             if (host.standalone()) if (const uint32_t t = (uint32_t)std::lround(host.tempo() * 10) | (uint32_t)host.midiClock() << 31; t != seenTempo) { seenTempo = t; hurt(tempoArea()); }
         }
-        if (&skin() != look) { look = &skin(); back.reset(); heat.reset(); c = true; } // also when another window changed it
+        if (&skin() != look) { look = &skin(); back.reset(); heat.reset(); c = true; if (editing == VBrowse) homeSearch(); else if (editing == VSeq && chopPage) chopSearch(); } // also when another window changed it
         for (int k = 0; k < 2; ++k) { const float now = std::max(ins.synth.takePeak(k), meter[k] * .86f), v = now < .002f ? 0 : now; if (std::fabs(v - meter[k]) > .004f || (v == 0) != (meter[k] == 0)) hurt(meterBox()); meter[k] = v; }
         if (!c && !all) {
             if (looked.size() != ctls.size() || others() != seenOthers) return true;
@@ -327,36 +336,30 @@ private:
     }
     void applyKeys() { letGo(); kbShown = keysShown(host.standalone()); back.reset(); hover = -1; win->resize(width(), height()); host.resized(width(), height()); }
     void showKeys(bool on) { gKeys[host.standalone()] = on; platform::remember(host.standalone() ? "App keyboard" : "Keyboard", on); applyKeys(); } // other windows follow at their next look
-    void wheelDraw(Graphics& g, const Box& b, float v, bool centred) { // a wheel seen from the front: dark at both ends, ridges that turn with it
-        if (!inDamage(b)) return;
-        LinearGradientBrush top(PointF(0, b.y), PointF(0, b.y + b.h / 2 + 1), skin().well, skin().buttonHot), bottom(PointF(0, b.y + b.h / 2 - 1), PointF(0, b.y + b.h), skin().buttonHot, skin().well);
-        g.FillRectangle(&top, b.x, b.y, b.w, b.h / 2); g.FillRectangle(&bottom, b.x, b.y + b.h / 2, b.w, b.h / 2);
-        const float span = b.h - 12, y = centred ? b.y + b.h / 2 - v * span / 2 : b.y + b.h - 6 - v * span;
-        Pen ridge(Color(70, 0, 0, 0), 1); for (int i = -10; i <= 10; ++i) { const float r = y + 7.f * i; if (r > b.y + 3 && r < b.y + b.h - 3) g.DrawLine(&ridge, b.x + 3, r, b.x + b.w - 3, r); }
-        Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h); if (centred) { Pen m(skin().soft, 1.4f); g.DrawLine(&m, b.x - 5, b.y + b.h / 2, b.x - 1, b.y + b.h / 2); }
-        SolidBrush cap(skin().accent); g.FillRectangle(&cap, b.x + 2, y - 3, b.w - 4, 6.f);
+    void wheelDraw(Graphics& g, const Box& b, float v, bool centred) { // a wheel as a wide slider: a slot, the value, the cap
+        if (!inDamage(b)) return; const float span = b.h - 12, y = centred ? b.y + b.h / 2 - v * span / 2 : b.y + b.h - 6 - v * span, from = centred ? b.y + b.h / 2 : b.y + b.h;
+        fill(g, b, skin().field); fill(g, {b.x, std::min(y, from), b.w, std::fabs(from - y)}, skin().accent); if (centred) fill(g, {b.x - 5, b.y + b.h / 2 - 1, 4, 2}, skin().quiet); cap(g, b.x + b.w / 2, y, b.w, false);
     }
     void keyboard(Graphics& g) {
         const int fl = host.insideFL() ? 0 : -1; auto name = [&](int n) { return L"C" + std::to_wstring(n / 12 + fl); }; // FL Studio calls middle C C5, others C4
         wheelDraw(g, bendBox(), ins.synth.bendNow(), true); wheelDraw(g, modBox(), ins.synth.wheelNow(), false);
-        text(g, L"Bend", {8, H + 86.f, 46, 16}, 12, skin().soft); text(g, L"Mod", {42, H + 86.f, 46, 16}, 12, skin().soft);
-        text(g, name(kbBase) + L" \x2013 " + name(kbBase + kKeys - 1), {86, H + 14.f, 76, 20}, 13, skin().text);
-        button(g, BOctDown, L"\x2212"); button(g, BOctUp, L"+"); text(g, L"Octave", {86, H + 74.f, 76, 16}, 12, skin().soft);
+        text(g, L"Bend", {8, H + 86.f, 46, 16}, type::Body, skin().quiet); text(g, L"Mod", {42, H + 86.f, 46, 16}, type::Body, skin().quiet);
+        text(g, name(kbBase) + L" \x2013 " + name(kbBase + kKeys - 1), {86, H + 14.f, 76, 20}, type::Body, skin().words);
+        button(g, BOctDown, L"\x2212"); button(g, BOctUp, L"+"); text(g, L"Octave", {86, H + 74.f, 76, 16}, type::Body, skin().quiet);
         if (inDamage(keysArea())) {
-            const Box k = keysBox(); SolidBrush white(Color(255, 236, 238, 243)), dark(Color(255, 26, 28, 34)), on(skin().accent); Pen edge(Color(255, 30, 32, 40), 1);
-            for (int n = 0; n < kKeys; ++n) if (!black(n)) { const Box b = keyBox(n); const bool l = lit(kbBase + n); g.FillRectangle(l ? &on : &white, b.x, b.y, b.w, b.h); g.DrawRectangle(&edge, b.x, b.y, b.w, b.h); if (n % 12 == 0) text(g, name(kbBase + n), {b.x, b.y + b.h - 17, b.w, 15}, 10, l ? skin().onAccent : Color(255, 118, 122, 132)); }
-            for (int n = 0; n < kKeys; ++n) if (black(n)) { const Box b = keyBox(n); g.FillRectangle(lit(kbBase + n) ? &on : &dark, b.x, b.y, b.w, b.h); }
+            const Box k = keysBox(); fill(g, k, skin().blackKey); // the gaps between the white keys show it
+            for (int n = 0; n < kKeys; ++n) if (!black(n)) { const Box b = keyBox(n); const bool l = lit(kbBase + n); fill(g, {b.x + .5f, b.y, b.w - 1, b.h}, l ? skin().accent : skin().key); if (n % 12 == 0) text(g, name(kbBase + n), {b.x, b.y + b.h - 17, b.w, 15}, type::Small, l ? skin().onAccent : skin().keyWord); }
+            for (int n = 0; n < kKeys; ++n) if (black(n)) { const Box b = keyBox(n); fill(g, b, lit(kbBase + n) ? skin().accent : skin().blackKey); }
             if (const int t = host.typingKeys(); t >= 0) { // the keys the computer keyboard plays: a line over them, and since 1.10.2 the letter that plays each one
                 const int lo = std::max(t, kbBase), hi = std::min(t + host.typingSpan() - 1, kbBase + kKeys - 1);
-                if (lo <= hi) { const Box a = keyBox(lo - kbBase), b = keyBox(hi - kbBase); g.FillRectangle(&on, a.x, k.y - 6, b.x + b.w - a.x, 3.f); }
+                if (lo <= hi) { const Box a = keyBox(lo - kbBase), b = keyBox(hi - kbBase); fill(g, {a.x, k.y - 6, b.x + b.w - a.x, 3}, skin().quiet); }
                 for (int n = lo; n <= hi; ++n) { const std::wstring c = host.typingLetter(n - t); if (c.empty()) continue; const Box b = keyBox(n - kbBase); const bool bl = black(n);
-                    text(g, c, {b.x, b.y + b.h - (bl ? 17 : 34), b.w, 15}, 11, lit(n) ? skin().onAccent : bl ? Color(255, 196, 200, 210) : Color(255, 62, 68, 82), StringAlignmentCenter, FontStyleBold); }
+                    text(g, c, {b.x, b.y + b.h - (bl ? 17 : 34), b.w, 15}, type::Small, lit(n) ? skin().onAccent : bl ? skin().key : skin().blackKey, StringAlignmentCenter, FontStyleBold); }
             }
         }
         if (host.standalone()) {
-            const bool clock = host.midiClock(); text(g, clock ? L"MIDI clock" : L"Tempo", {W - 92.f, H + 8.f, 76, 18}, 12, clock ? skin().accent : skin().soft);
-            const Box t = tempoBox(); if (inDamage(t)) { SolidBrush w(skin().well); g.FillRectangle(&w, t.x, t.y, t.w, t.h); Pen o(skin().line, 1); g.DrawRectangle(&o, t.x, t.y, t.w, t.h); }
-            wchar_t s[16]; std::swprintf(s, 16, L"%.1f", host.tempo()); text(g, s, t, 16, skin().text, StringAlignmentCenter, FontStyleBold); button(g, BTap, L"Tap");
+            text(g, host.midiClock() ? L"MIDI clock" : L"Tempo", {W - 92.f, H + 8.f, 76, 18}, type::Body, host.midiClock() ? skin().words : skin().quiet);
+            const Box t = tempoBox(); if (inDamage(t)) fill(g, t, skin().field); wchar_t s[16]; std::swprintf(s, 16, L"%.1f", host.tempo()); text(g, s, t, type::Title, skin().words, StringAlignmentCenter, FontStyleBold); button(g, BTap, L"Tap");
         }
     }
 
@@ -372,7 +375,7 @@ private:
         if (b >= 0) { press(b); return; }
         if (editing == VBrowse && browserDown(x, y)) return;
         if (editing == VSeq && chopPage && chopDown(x, y)) return;
-        if (editing == VCtl && ed.has(x, y)) { auto& k = controls::state(); const int at = hardwareAt(x, y); k.taught = -1; k.teach = at == k.teach ? -1 : at; dirty(); return; }
+        if (editing == VCtl && page.has(x, y)) { auto& k = controls::state(); const int at = hardwareAt(x, y); k.taught = -1; k.teach = at == k.teach ? -1 : at; dirty(); return; }
         const int c = ctlAt(x, y);
         if (c < 0) return;
         if (ctls[c].t == Select) { choose(c); return; }
@@ -386,7 +389,7 @@ private:
     int titleAt(float x, float y) const { if (editing == VFx) for (int f = 0; f < kNumFx; ++f) if (fxTile[f].has(x, y)) return f; return -1; }
     // An effect's panel title can be dragged too: dropped on another effect, it takes that effect's place in the signal path. The panels
     // stay where they are and the tiles show the new order while the mouse moves; back over its own panel, nothing changes.
-    int panelAt(float x, float y) const { if (editing == VFx) for (int f = 0; f < kNumFx; ++f) if (Box{fxBox[f].x, fxBox[f].y, fxBox[f].w, 26}.has(x, y)) return f; return -1; }
+    int panelAt(float x, float y) const { if (editing == VFx) for (int f = 0; f < kNumFx; ++f) if (Box{fxBox[f].x, fxBox[f].y, fxBox[f].w, 28}.has(x, y)) return f; return -1; }
     void dropOn(float x, float y) {
         int t = -1; for (int f = 0; f < kNumFx; ++f) if (fxBox[f].has(x, y)) t = f; if (t < 0 || t == over) return; over = t;
         FxOrder o = startOrder; int from = 0, to = 0; while (o[from] != grab) ++from; while (o[to] != t) ++to; const uint8_t g = o[from];
@@ -457,14 +460,14 @@ private:
             default: return -1;
         }
         const int c = ctlAt(x, y); if (c >= 0) return ctls[c].p;
-        if (editing == VFx) { for (int f = 0; f < kNumFx; ++f) if (fxTile[f].has(x, y) || Box{fxBox[f].x, fxBox[f].y, fxBox[f].w, 26}.has(x, y)) return mixOf(f); // an effect's tile or title: its mix
+        if (editing == VFx) { for (int f = 0; f < kNumFx; ++f) if (fxTile[f].has(x, y) || Box{fxBox[f].x, fxBox[f].y, fxBox[f].w, 28}.has(x, y)) return mixOf(f); // an effect's tile or title: its mix
             if (eq.has(x, y)) { const int k = pointAt(x, y); if (k >= 0) return kEqPoints[k].gain >= 0 ? kEqPoints[k].gain : kEqPoints[k].freq; } }
         return -1;
     }
     void right(float x, float y) {
         if (editing == VBrowse) { win->searchBlur(); if (browserRight(x, y)) return; }
         if (buttonAt(x, y) == BName) { presetMenu(); return; } // the quick menu
-        if (editing == VCtl && ed.has(x, y)) { const int at = hardwareAt(x, y); if (at >= 0 && win->popup({{1, L"Back to the factory number"}}, px(x), px(y)) == 1) controls::number(at, -1); dirty(); return; }
+        if (editing == VCtl && page.has(x, y)) { const int at = hardwareAt(x, y); if (at >= 0 && win->popup({{1, L"Back to the factory number"}}, px(x), px(y)) == 1) controls::number(at, -1); dirty(); return; }
         const int param = paramAt(x, y); if (param < 0 || drag >= 0 || grab >= 0 || drawing || eqDrag) return;
         if (host.paramMenu(param, *win, px(x), px(y))) return;
         if (win->popup({{1, L"Reset to default"}}, px(x), px(y)) == 1) once(param, defaultNorm(param));
@@ -614,27 +617,27 @@ private:
     std::vector<Row> rows; std::vector<int> found; std::vector<std::string> colls; // colls: All, Factory, My presets, then own categories
     BrowseFilter bf; int coll = 0, pick = -1, top = 0, nearTo = -1; int counts[4][32] = {}; std::vector<std::string> favs, recents; Tags tagsNow; bool hearAll = false;
     std::vector<uint8_t> before; std::string beforeFile; char beforeName[32] = ""; bool browsed = false, trying = false, noUndo = false, twiceNow = false;
-    static constexpr int kBrRows = 15, kChipHover = 5000, kRowHover = 5600; static constexpr float kBrTop = 152, kBrRow = 22, kFindX = 26, kFindW = 296;
+    static constexpr int kBrRows = 15, kChipHover = 5000, kRowHover = 5600; static constexpr float kBrTop = 144, kBrRow = 23, kFindX = kLeft, kFindW = 300, kListX = 332, kListW = 460, kHereX = 812;
     struct Chip { int list, i; Box b; }; std::vector<Chip> chips; float chipHead[4] = {}; // list: ByRole, ByStyle, ByLike or ByTrait
-    Box listBox() const { return {352, kBrTop, 428, kBrRow * kBrRows}; }
-    Box rowBox(int k) const { return {352, kBrTop + kBrRow * k, 420, kBrRow}; }
-    Box searchBox() const { return {352, 118, 318, 26}; }
-    static float chipWidth(const char* s) { float w = 18; for (const char* c = s; *c; ++c) w += std::strchr("iljtfrI.,' ", *c) ? 3.8f : std::strchr("mwMW", *c) ? 10.2f : *c >= 'A' && *c <= 'Z' ? 8.f : *c == '&' ? 8.6f : 6.6f; return std::ceil(w); }
-    template <class A> void homeLayout(A&& add) {
-        secs.push_back({"FIND", {14, 88, 318, 412}, -1, VBrowse}); secs.push_back({"PRESETS", {340, 88, 452, 412}, -1, VBrowse}); secs.push_back({"THIS SOUND", {800, 88, 306, 412}, -1, VBrowse});
-        chips.clear(); float y = 116; int g = 0; // the chips flow in their column, a heading over each list
+    Box listBox() const { return {kListX, kBrTop, kListW, kBrRow * kBrRows}; }
+    Box rowBox(int k) const { return {kListX, kBrTop + kBrRow * k, kListW - 10, kBrRow}; }
+    Box searchBox() const { return {kListX + 12, 110, 320, 26}; }
+    static float chipWidth(const char* s) { return std::ceil(type::width(wideText(s), type::Body)) + 16; }
+    template <class A> void homeLayout(A&& add) { // the list hangs from the edge between what finds a sound and what the chosen one is
+        secs.push_back({"Find", {kLeft, kTop + 2, 220, 24}, -1, VBrowse, false}); secs.push_back({"Presets", {kListX + 12, kTop + 2, 70, 24}, -1, VBrowse, false}); secs.push_back({"This sound", {kHereX, kTop + 2, 200, 24}, -1, VBrowse, false});
+        chips.clear(); float y = 108; int g = 0; // the chips flow in their column, a heading over each list
         auto list = [&](int which, int n, const char* const* names) {
-            chipHead[g++] = y; y += 17; float x = kFindX;
-            for (int i = 0; i < n; ++i) { const float w = std::min(chipWidth(names[i]), kFindW); if (x > kFindX && x + w > kFindX + kFindW) { x = kFindX; y += 23; } chips.push_back({which, i, {x, y, w, 20}}); x += w + 5; }
-            y += 23 + 8;
+            chipHead[g++] = y; y += 20; float x = kFindX;
+            for (int i = 0; i < n; ++i) { const float w = std::min(chipWidth(names[i]), kFindW); if (x > kFindX && x + w > kFindX + kFindW) { x = kFindX; y += 24; } chips.push_back({which, i, {x, y, w, 20}}); x += w + 4; }
+            y += 20 + 12;
         };
         list(ByRole, kNumCategories, kCategories); list(ByLike, kNumLikes, kLikes); list(ByStyle, kNumStyles, kStyles); list(ByTrait, kNumTraits, kTraits);
-        btn[BShowAll] = {228, 91, 72, 22}; btn[BColl] = {470, 91, 130, 22}; btn[BPlayed] = {604, 91, 160, 22}; btn[BFavs] = {674, 118, 30, 26}; btn[BRecent] = {708, 118, 72, 26};
-        btn[BHear] = {812, 444, 136, 30}; btn[BLikeThis] = {954, 444, 140, 30};
-        add(Cutoff, Big, Box{812, 180, 112, 128}, VBrowse, nullptr);
-        const int* slot = homeSlot(); for (int i = 0; i < 6; ++i) add(slot[i], Knob, Box{930 + 55.f * (i % 3), 194 + 62.f * (i / 3), 54, 60}, VBrowse, slot[i] >= Ins1 && slot[i] <= Ins6 ? insLabel(model(), slot[i] - Ins1) : nullptr);
+        btn[BShowAll] = {244, kRow1, 72, 22}; btn[BColl] = {488, kRow1, 128, 22}; btn[BPlayed] = {620, kRow1, 160, 22}; btn[BFavs] = {668, 110, 32, 26}; btn[BRecent] = {704, 110, 76, 26};
+        btn[BHear] = {kHereX, 460, 144, 32}; btn[BLikeThis] = {kHereX + 148, 460, 144, 32};
+        add(Cutoff, Big, Box{kHereX - 8, 172, 128, 140}, VBrowse, nullptr);
+        const int* slot = homeSlot(); for (int i = 0; i < 6; ++i) add(slot[i], Knob, Box{936 + 56.f * (i % 3), 196 + 64.f * (i / 3), 56, 60}, VBrowse, slot[i] >= Ins1 && slot[i] <= Ins6 ? insLabel(model(), slot[i] - Ins1) : nullptr);
         static const int mixes[5] = {DistMix, PhMix, ChMix, DlMix, RvMix}; static const wchar_t* names[5] = {L"Distortion", L"Phaser", L"Chorus", L"Delay", L"Reverb"};
-        for (int k = 0; k < 5; ++k) add(mixes[k], Mini, Box{812, 322 + 22.f * k, 282, 20}, VBrowse, names[k]);
+        for (int k = 0; k < 5; ++k) add(mixes[k], Mini, Box{kHereX, 328 + 24.f * k, 292, 24}, VBrowse, names[k]);
     }
     // The six knobs beside the Cutoff: what makes the sound. For the classic synth sounds that is the first oscillator's stack.
     const int* homeSlot() const { static const int saw[6] = {O1Detune, O1Mix, O1Width, SubLevel, NoiseLevel, Glide}, real[6] = {Ins1, Ins2, Ins3, Ins4, Ins5, Ins6}; return model() ? real : saw; } // a real instrument's own six (1.11)
@@ -693,7 +696,7 @@ private:
     int rowOf() const { const int n = presetIndex(); for (int i = 0; i < (int)rows.size(); ++i) if ((rows[i].preset && rows[i].preset == n && ownFile.empty()) || (!rows[i].preset && rows[i].file == ownFile)) return i; return -1; } // the sound that plays now, in all rows
     void showPick() { if (pick < 0) return; if (pick < top) top = pick; if (pick >= top + kBrRows) top = pick - kBrRows + 1; }
     void homeOpen() { loadFavs(); buildRows(); refilter(); showPick(); homeSearch(); } // each time the page shows: own presets may have come or gone
-    void homeSearch() { if (!win) return; const Box s = searchBox(); win->searchStart(wideText(bf.query.c_str()), px(s.x), px(s.y), px(s.w), px(s.h), L"Search names and tags", false); } // without the focus: the app's computer keyboard keeps playing
+    void homeSearch() { if (!win) return; inkFields(); openSearch(searchBox(), bf.query, L"Search names and tags", false); } // without the focus: the app's computer keyboard keeps playing
     void endTrying(bool keep) { // Enter keeps what was tried, Esc brings back the sound from before
         if (!keep && browsed) { apply(before); std::memcpy(ins.name, beforeName, sizeof beforeName); ownFile = beforeFile; if (!past.empty()) past.pop_back(); refilter(); showPick(); }
         browsed = false; dirty();
@@ -785,68 +788,68 @@ private:
         if (styles) { std::string st; for (int i = 0; i < kNumStyles; ++i) if (t.styles >> i & 1) st += (st.empty() ? "" : ", ") + std::string(kStyles[i]); add(st); }
         return s;
     }
-    void patternIcon(Graphics& g, float x, float cy) { SolidBrush b(skin().soft); const float h[4] = {8, 4, 6, 3}; for (int i = 0; i < 4; ++i) g.FillRectangle(&b, x + 3.5f * i, cy + 4 - h[i], 2.5f, h[i]); } // plays a pattern of its own: four steps
+    void patternIcon(Graphics& g, float x, float cy, Color c) { SolidBrush b(c); const float h[4] = {8, 4, 6, 3}; for (int i = 0; i < 4; ++i) g.FillRectangle(&b, x + 3.5f * i, cy + 4 - h[i], 2.5f, h[i]); } // plays a pattern of its own: four steps
     static std::string traitLine(uint32_t traits, int most) { std::string s; int n = 0; for (int i = 0; i < kNumTraits && n < most; ++i) if (traits >> i & 1) { s += (s.empty() ? "" : " \xC2\xB7 ") + std::string(kTraits[i]); ++n; } return s; }
     void browserPage(Graphics& g) {
         // find
-        static const wchar_t* heads[4] = {L"ROLE", L"SOUNDS LIKE", L"STYLE", L"CHARACTER"}; for (int i = 0; i < 4; ++i) text(g, heads[i], {kFindX, chipHead[i], 200, 15}, 11.5f, skin().soft, StringAlignmentNear, FontStyleBold);
+        static const wchar_t* heads[4] = {L"Role", L"Sounds like", L"Style", L"Character"}; for (int i = 0; i < 4; ++i) left(g, heads[i], {kFindX, chipHead[i], 200, 16}, skin().quiet);
         for (size_t k = 0; k < chips.size(); ++k) {
-            const Chip& c = chips[k]; const Box& b = c.b; if (!inDamage(b)) continue; const bool on = chipOn(c), hot = hover == kChipHover + (int)k, none = !on && counts[c.list][c.i] == 0;
-            SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(on ? skin().accent : skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-            text(g, wideText((c.list == ByRole ? kCategories : c.list == ByStyle ? kStyles : c.list == ByLike ? kLikes : kTraits)[c.i]), b, 12.5f, on ? skin().onAccent : none ? skin().off : skin().text, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
+            const Chip& c = chips[k]; if (!inDamage(c.b)) continue; const bool on = chipOn(c), hot = hover == kChipHover + (int)k, none = !on && counts[c.list][c.i] == 0; fill(g, c.b, on ? skin().accent : hot ? skin().controlHot : skin().control);
+            text(g, wideText((c.list == ByRole ? kCategories : c.list == ByStyle ? kStyles : c.list == ByLike ? kLikes : kTraits)[c.i]), c.b, type::Body, on ? skin().onAccent : none ? skin().off : skin().words, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
         }
         button(g, BShowAll, L"Show all", false, bf.any() || coll != 0 || nearTo >= 0);
         // the list
-        { wchar_t n[48]; std::swprintf(n, 48, L"%d", (int)found.size()); text(g, n, {428, 91, 38, 22}, found.size() > 999 ? 12 : 13, skin().soft, StringAlignmentFar, FontStyleBold); } /* room for 1,000 and more (1.11) */
-        drop(g, BColl, wideText(coll == 0 ? "All collections" : colls[coll].c_str()));
+        left(g, std::to_wstring(found.size()), {kListX + 72, kTop + 8, 48, 20}, skin().quiet);
+        drop(g, BColl, coll == 0 ? L"All collections" : wideText(colls[coll].c_str()));
         static const wchar_t* played[] = {L"Played and sequences", L"Played only", L"Sequences only"}; drop(g, BPlayed, played[bf.played]);
-        button(g, BFavs, L"", bf.favourites); star(g, btn[BFavs].x + 15, btn[BFavs].y + 13.5f, 7.5f, true, bf.favourites ? skin().onAccent : skin().accent); button(g, BRecent, L"Recent", bf.recent);
-        { SolidBrush w(skin().well); const Box l = listBox(); if (inDamage(l)) g.FillRectangle(&w, l.x, l.y, l.w, l.h); }
+        searchField(g, searchBox());
+        button(g, BFavs, L"", bf.favourites); star(g, btn[BFavs].x + 16, btn[BFavs].y + 13.5f, 7.5f, true, bf.favourites ? skin().onAccent : skin().words); button(g, BRecent, L"Recent", bf.recent);
         for (int k = 0; k < kBrRows && top + k < (int)found.size(); ++k) {
-            const Box b = rowBox(k); if (!inDamage(b)) continue; const Row& r = rows[found[top + k]]; const bool on = top + k == pick, hot = hover == kRowHover + k;
-            if (on || hot) { SolidBrush f(skin().buttonHot); g.FillRectangle(&f, b.x, b.y, b.w, b.h); } if (on) { Pen o(skin().accent, 1.2f); g.DrawRectangle(&o, b.x, b.y, b.w, b.h - 1); }
-            const bool fav = isFav(r); star(g, b.x + 12, b.y + b.h / 2 + .5f, 6.5f, fav, fav ? skin().accent : skin().off);
-            text(g, wideText(r.name.c_str()), {b.x + 26, b.y, 160, b.h}, 13, skin().text, StringAlignmentNear);
+            const Box b = rowBox(k); if (!inDamage(b)) continue; const Row& r = rows[found[top + k]]; const bool on = top + k == pick, fav = isFav(r); listRow(g, b, on, hover == kRowHover + k);
+            const Color main = on ? skin().onAccent : skin().words, side = on ? skin().onAccent : skin().quiet; star(g, b.x + 22, b.y + b.h / 2 + .5f, 6.5f, fav, fav ? main : on ? skin().onAccent : skin().off);
+            left(g, wideText(r.name.c_str()), {b.x + 38, b.y, 158, b.h}, main);
             Tags kind = r.tags; kind.sequence = false; std::string what = kindLine(kind, false); if (r.coll >= 2) what += std::string(what.empty() ? "" : " \xC2\xB7 ") + colls[r.coll];
-            text(g, wideText(what.c_str()), {b.x + 188, b.y, 128, b.h}, 11, skin().soft, StringAlignmentNear);
-            if (r.tags.sequence) patternIcon(g, b.x + 318, b.y + b.h / 2);
-            text(g, wideText(traitLine(r.tags.traits, 2).c_str()), {b.x + 334, b.y, b.w - 338, b.h}, 11, skin().accent, StringAlignmentFar);
+            left(g, wideText(what.c_str()), {b.x + 200, b.y, 134, b.h}, side, type::Small);
+            if (r.tags.sequence) patternIcon(g, b.x + 338, b.y + b.h / 2, side);
+            text(g, wideText(traitLine(r.tags.traits, 2).c_str()), {b.x + 354, b.y, 90, b.h}, type::Small, side, StringAlignmentFar);
         }
-        if ((int)found.size() > kBrRows) { const Box l = listBox(); const float h = l.h * kBrRows / found.size(), y = l.y + (l.h - h) * top / std::max(1, (int)found.size() - kBrRows); SolidBrush s(skin().track); g.FillRectangle(&s, l.x + l.w - 6, l.y, 6.f, l.h); SolidBrush t(skin().soft); g.FillRectangle(&t, l.x + l.w - 6, y, 6.f, h); }
-        if (found.empty()) text(g, L"Nothing matches. Click a lit chip to let more through, or Show all.", {352, kBrTop + 40, 428, 40}, 13, skin().soft);
-        if (nearTo >= 0 && nearTo < (int)rows.size()) text(g, L"Closest to " + wideText(rows[nearTo].name.c_str()) + L" first", {352, kBrTop + kBrRow * kBrRows + 2, 428, 16}, 11, skin().soft, StringAlignmentNear);
+        scroll(g, listBox(), kBrRows, (int)found.size(), top);
+        if (found.empty()) text(g, L"Nothing matches. Click a lit chip to let more through, or Show all.", {kListX, kBrTop + 40, kListW, 40}, type::Body, skin().words);
+        if (nearTo >= 0 && nearTo < (int)rows.size()) left(g, L"Closest to " + wideText(rows[nearTo].name.c_str()) + L" first", {kListX + 12, kBrTop + kBrRow * kBrRows, 428, 14}, skin().quiet, type::Small);
         // the loaded sound
-        { const int r = rowOf(); const Tags t = r >= 0 ? rows[r].tags : tagsNow; const Box nb{812, 114, 282, 24}; text(g, wideText(ins.name), nb, 17, skin().text, StringAlignmentNear, FontStyleBold);
-          text(g, wideText(kindLine(t, true).c_str()), {812, 138, 282, 16}, 12, skin().soft, StringAlignmentNear);
-          const std::string tl = traitLine(t.traits, kNumTraits); text(g, tl.empty() ? L"" : wideText(tl.c_str()), {812, 155, 282, 16}, 12, skin().accent, StringAlignmentNear, FontStyleBold); }
-        text(g, L"INSTRUMENT", {930, 177, 90, 15}, 11.5f, skin().soft, StringAlignmentNear, FontStyleBold); text(g, slotName(), {1004, 177, 90, 15}, 11.5f, skin().text, StringAlignmentFar);
-        button(g, BHear, L"", hearAll); { const Box& b = btn[BHear]; const Color c = hearAll ? skin().onAccent : skin().accent; SolidBrush p(c); PointF v[3] = {PointF(b.x + 16, b.y + 9), PointF(b.x + 16, b.y + 21), PointF(b.x + 26, b.y + 15)}; g.FillPolygon(&p, v, 3);
-          text(g, L"Hear it", {b.x + 30, b.y, b.w - 36, b.h}, 14, hearAll ? skin().onAccent : skin().text, StringAlignmentCenter, hearAll ? FontStyleBold : FontStyleRegular); }
+        { const int r = rowOf(); const Tags t = r >= 0 ? rows[r].tags : tagsNow; const std::string kl = kindLine(t, true), tl = traitLine(t.traits, kNumTraits); const std::wstring name = wideText(ins.name);
+          text(g, fit(name, type::Lead, 292), {kHereX, 104, 292, 24}, type::Lead, skin().words, StringAlignmentNear, FontStyleBold); left(g, kl.empty() ? std::wstring(L"No tags") : wideText(kl.c_str()), {kHereX, 130, 292, 18}, skin().quiet); if (!tl.empty()) left(g, wideText(tl.c_str()), {kHereX, 148, 292, 18}, skin().quiet); }
+        left(g, L"Instrument", {940, 176, 70, 18}, skin().quiet); { const std::wstring n = slotName(); text(g, fit(n, type::Body, 90), {1010, 176, 94, 18}, type::Body, skin().words, StringAlignmentFar); }
+        button(g, BHear, L"Hear it", hearAll); { const Box& b = btn[BHear]; SolidBrush p(hearAll ? skin().onAccent : skin().words); PointF v[3] = {PointF(b.x + 34, b.y + 11), PointF(b.x + 34, b.y + 21), PointF(b.x + 42, b.y + 16)}; g.FillPolygon(&p, v, 3); }
         button(g, BLikeThis, L"More like this", nearTo >= 0 && nearTo == rowOf());
         controls2(g);
     }
+    static uint32_t rgb(Color c) { return (uint32_t)c.GetR() << 16 | (uint32_t)c.GetG() << 8 | c.GetB(); }
+    void inkFields() { if (win) win->fieldColours(rgb(skin().words), rgb(skin().field)); } // the boxes one types in
     int popup(const std::vector<MenuItem>& m, const Box& b) { return win->popup(m, px(b.x), px(b.y + b.h)); }
-    void overlay(Graphics& g) { GraphicsPath p; plate(p, ed, 22); SolidBrush f(skin().overlay); g.FillPath(&f, &p); Pen o(skin().edge, 1.6f); g.DrawPath(&o, &p); if (!isTab(editing)) button(g, BClose, L"Done"); controls2(g); }
+    void overlay(Graphics& g) { if (!isTab(editing)) button(g, BClose, L"Done"); controls2(g); } // what every page but Presets and Synth starts with
     void controls2(Graphics& g) { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == editing) control(g, (int)i); }
 
     // ---------- Axechops (1.9): a phrase library on the Sequencer tab ----------
     ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2; int seenDeck = -1;
     int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false;
-    static constexpr int kChRows = 13; static constexpr float kChTop = 180, kChRow = 21;
-    Box chopList() const { return {32, kChTop, 488, kChRow * kChRows}; }
-    Box chopRow(int k) const { return {32, kChTop + kChRow * k, 480, kChRow}; }
-    Box chopRoll() const { return {540, 188, 552, 98}; }
-    Box chopSet(int i) const { return {540 + 79.f * i, 316, 75, 24}; }
-    Box flairBox(int part, int f) const { return {642 + 112.f * f, 400 + 24.f * part, 106, 22}; }
+    static constexpr int kChRows = 13; static constexpr float kChTop = 180, kChRow = 21, kChX = 552;
+    Box chopList() const { return {0, kChTop, 536, kChRow * kChRows}; }
+    Box chopRow(int k) const { return {0, kChTop + kChRow * k, 526, kChRow}; }
+    Box chopRoll() const { return {kChX, 188, 552, 98}; }
+    Box chopSet(int i) const { return {kChX + 79.f * i, 316, 75, 24}; }
+    Box flairBox(int part, int f) const { return {kChX + 104 + 112.f * f, 404 + 24.f * part, 108, 20}; }
     void chopLayout() {
-        const float sy = ed.y + 14; const bool fl = host.insideFL(); // the row under the cards' middle
-        for (int k = 0; k < 3; ++k) btn[BChopPlay + k] = {ed.x + 648 + 44.f * k, sy, 40, 32}; // Play, Pause and Stop (1.9.3)
-        btn[BChopMidi] = {fl ? ed.x + 818.f : ed.x + 948.f, sy, 130, 32}; btn[BChopRoll] = {ed.x + 954, sy, 124, 32};
-        btn[BChopGenre] = {32, 146, 104, 26}; btn[BChopSub] = {140, 146, 166, 26}; btn[BChopRole] = {310, 146, 96, 26}; btn[BChopFav] = {410, 146, 110, 26};
-        btn[BChopUp] = {424, 460, 46, 26}; btn[BChopDown] = {474, 460, 46, 26}; btn[BChopPrev] = {1006, 144, 40, 26}; btn[BChopNext] = {1052, 144, 40, 26};
-        btn[BFlairOn] = {600, 350, 70, 24}; btn[BFlairRoll] = {676, 350, 104, 24};
+        const bool fl = host.insideFL(); const float sy = 92; // the row beside the mode cards
+        for (int k = 0; k < 3; ++k) btn[BChopPlay + k] = {620 + 44.f * k, sy, 40, 32}; // Play, Pause and Stop (1.9.3)
+        btn[BChopMidi] = {fl ? kRight - 236 : kRight - 120, sy, 120, 32}; btn[BChopRoll] = {kRight - 112, sy, 112, 32};
+        btn[BChopGenre] = {kLeft, 146, 104, 26}; btn[BChopSub] = {124, 146, 176, 26}; btn[BChopRole] = {304, 146, 100, 26}; btn[BChopFav] = {408, 146, 112, 26};
+        btn[BChopUp] = {424, 464, 46, 26}; btn[BChopDown] = {474, 464, 46, 26}; btn[BChopPrev] = {kRight - 84, 146, 40, 26}; btn[BChopNext] = {kRight - 40, 146, 40, 26};
+        btn[BFlairOn] = {kChX + 52, 352, 56, 24}; btn[BFlairRoll] = {kChX + 112, 352, 96, 24};
     }
-    void chopSearch() { if (win) win->searchStart(wideText(chopQuery.c_str()), px(86), px(460), px(190), px(26)); }
+    Box chopFind() const { return {72, 464, 200, 26}; }
+    void chopSearch() { if (!win) return; inkFields(); openSearch(chopFind(), chopQuery); }
+    void openSearch(const Box& s, const std::string& q, const wchar_t* cue = L"", bool focus = true) { win->searchStart(wideText(q.c_str()), px(s.x + 6), px(s.y + 2), px(s.w - 12), px(s.h - 4), cue, focus); } // inside the field that searchField() draws
     void pushChops() { ins.synth.setChops(cs); host.stateChanged(); dirty(); }
     int chopRootPc() const { return cs.key >= 0 ? cs.key : 9; } // what a file or the piano roll gets while the keys choose: A
     static std::string chopFavFile() { return (fs::u8path(presetFolder()).parent_path() / "Axechops favourites.txt").u8string(); }
@@ -938,7 +941,7 @@ private:
         pushChops();
     }
     bool chopDown(float x, float y) {
-        const int a = chopAt(x, y); if (a < 0) return ed.has(x, y);
+        const int a = chopAt(x, y); if (a < 0) return page.has(x, y);
         if (a >= 200) { toggleChopFav(chopFound[cs.page + a - 200]); return true; }
         if (a >= 100) { const int i = chopFound[cs.page + a - 100]; if (i == cs.chop && previewNote >= 0 && !twiceNow) { previewStop(); dirty(); } else chopTry(i); return true; }
         chopChoose(a); return true;
@@ -960,75 +963,58 @@ private:
         if (!writeFile(f, chopMidiFile(chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : 1), ins.synth.tempo(), c.name))) { win->message(L"The MIDI file could not be saved there. Try another folder."); return; }
         say(L"Saved as a MIDI file. Drag it into a piano roll. On this channel, switch Axechops off so the notes play as written");
     }
-    // The three modes of the Sequencer tab as big cards, each with a small picture of what it does (1.9.3)
+    // The three modes of the Sequencer tab, big since 1.9.3
     static constexpr int kModes[3] = {BModeSeq, BModeArp, BModeChop};
     void modeCards(Graphics& g, int lit) {
         static const wchar_t* const name[3] = {L"Sequence", L"Arpeggiator", L"Axechops"}, * const what[3] = {L"A pattern from your key", L"Held keys take turns", L"900 written phrases"};
         for (int k = 0; k < 3; ++k) {
-            const Box& b = btn[kModes[k]]; if (!inDamage(b)) continue; const bool on = k == lit, hot = hover == 1000 + kModes[k];
-            SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(on ? skin().accent : skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-            const Color ink = on ? skin().onAccent : skin().text; SolidBrush d(ink); const float x = b.x + 11, y = b.y + 10;
-            if (k == 0) { const float h[4] = {9, 17, 6, 13}; for (int i = 0; i < 4; ++i) g.FillRectangle(&d, x + 5.5f * i, y + 20 - h[i], 3.5f, h[i]); } // steps
-            else if (k == 1) { Pen l(ink, 1.4f); g.DrawLine(&l, x + 3, y + 17, x + 17, y + 3); for (int i = 0; i < 3; ++i) g.FillEllipse(&d, x + 7.f * i, y + 14 - 7.f * i, 6.f, 6.f); } // notes climbing in turn
-            else { const float n[4][3] = {{0, 16, 8}, {10, 9, 5}, {3, 2, 7}, {12, 16, 8}}; for (const auto& q : n) g.FillRectangle(&d, x + q[0], y + q[1], q[2], 3.5f); } // a phrase on a piano roll
-            text(g, name[k], {b.x + 40, b.y + 3, b.w - 44, 20}, 15, ink, StringAlignmentNear, FontStyleBold);
-            text(g, what[k], {b.x + 40, b.y + 21, b.w - 44, 16}, 11, on ? ink : skin().soft, StringAlignmentNear);
+            const Box& b = btn[kModes[k]]; if (!inDamage(b)) continue; const bool on = k == lit; fill(g, b, on ? skin().accent : hover == 1000 + kModes[k] ? skin().controlHot : skin().control);
+            text(g, name[k], {b.x + 12, b.y + 4, b.w - 16, 20}, type::Title, on ? skin().onAccent : skin().words, StringAlignmentNear, FontStyleBold); text(g, what[k], {b.x + 12, b.y + 23, b.w - 16, 16}, type::Body, on ? skin().onAccent : skin().quiet, StringAlignmentNear);
         }
     }
     void deckIcon(Graphics& g, int k, const Box& b, bool on) { // a triangle, two bars, a square
-        if (!inDamage(b)) return; SolidBrush d(on ? skin().onAccent : skin().text); const float cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        if (!inDamage(b)) return; SolidBrush d(on ? skin().onAccent : skin().words); const float cx = b.x + b.w / 2, cy = b.y + b.h / 2;
         if (k == 0) { PointF v[3] = {PointF(cx - 5, cy - 7), PointF(cx + 7, cy), PointF(cx - 5, cy + 7)}; g.FillPolygon(&d, v, 3); }
         else if (k == 1) { g.FillRectangle(&d, cx - 6, cy - 7, 4.f, 14.f); g.FillRectangle(&d, cx + 2, cy - 7, 4.f, 14.f); }
         else g.FillRectangle(&d, cx - 6, cy - 6, 12.f, 12.f);
     }
     void chopDraw(Graphics& g) {
         overlay(g); button(g, BRun, cs.on ? L"On" : L"Off", cs.on != 0); modeCards(g, 2);
-        const int dk = ins.synth.chopDeckState(); for (int k = 0; k < 3; ++k) { button(g, BChopPlay + k, L"", (k == 0 && dk == Synth::kDeckPlay) || (k == 1 && dk == Synth::kDeckPause)); deckIcon(g, k, btn[BChopPlay + k], (k == 0 && dk == Synth::kDeckPlay) || (k == 1 && dk == Synth::kDeckPause)); }
+        const int dk = ins.synth.chopDeckState(); for (int k = 0; k < 3; ++k) { const bool on = (k == 0 && dk == Synth::kDeckPlay) || (k == 1 && dk == Synth::kDeckPause); button(g, BChopPlay + k, L"", on); deckIcon(g, k, btn[BChopPlay + k], on); }
         button(g, BChopMidi, L"Save as MIDI..."); if (host.insideFL()) button(g, BChopRoll, L"To piano roll");
         drop(g, BChopGenre, cs.genre < 0 ? L"All genres" : wideText(kChopGenreNames[cs.genre])); drop(g, BChopSub, cs.sub < 0 || cs.genre < 0 ? L"All styles" : wideText(kChopSubNames[cs.genre][cs.sub])); drop(g, BChopRole, cs.role < 0 ? L"All roles" : wideText(kChopRoleNames[cs.role]));
-        button(g, BChopFav, L"    Favourites", chopFavOnly); star(g, btn[BChopFav].x + 18, btn[BChopFav].y + 13.5f, 6.5f, true, chopFavOnly ? skin().onAccent : skin().accent);
-        { SolidBrush w(skin().well); const Box l = chopList(); g.FillRectangle(&w, l.x, l.y, l.w, l.h); }
+        button(g, BChopFav, L"    Favourites", chopFavOnly); star(g, btn[BChopFav].x + 20, btn[BChopFav].y + 13.5f, 6.5f, true, chopFavOnly ? skin().onAccent : skin().words);
         for (int k = 0; k < kChRows && cs.page + k < (int)chopFound.size(); ++k) {
-            const Box b = chopRow(k); const int i = chopFound[cs.page + k]; const ChopInfo& c = kChops[i]; const bool on = i == cs.chop;
-            if (on) { SolidBrush f(skin().buttonHot); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().accent, 1.2f); g.DrawRectangle(&o, b.x, b.y, b.w, b.h - 1); }
-            const bool fav = chopFav(i); star(g, b.x + 12, b.y + b.h / 2 + .5f, 6.5f, fav, fav ? skin().accent : skin().off);
-            text(g, wideText(c.name), {b.x + 26, b.y, 186, b.h}, 13, skin().text, StringAlignmentNear, on ? FontStyleBold : FontStyleRegular);
-            text(g, wideText(kChopSubNames[c.genre][c.sub]), {b.x + 212, b.y, 170, b.h}, 11, skin().soft, StringAlignmentNear);
-            wchar_t t[24]; std::swprintf(t, 24, c.bars == 1 ? L"1 bar" : L"%d bars", (int)c.bars); text(g, t, {b.x + 382, b.y, 52, b.h}, 11, skin().soft, StringAlignmentNear);
-            std::swprintf(t, 24, L"%d", (int)c.bpm); text(g, t, {b.x + 432, b.y, 44, b.h}, 11, skin().soft, StringAlignmentFar);
+            const Box b = chopRow(k); const int i = chopFound[cs.page + k]; const ChopInfo& c = kChops[i]; const bool on = i == cs.chop, fav = chopFav(i); listRow(g, b, on, false);
+            const Color main = on ? skin().onAccent : skin().words, side = on ? skin().onAccent : skin().quiet; star(g, b.x + 25, b.y + b.h / 2 + .5f, 6.5f, fav, fav ? main : on ? skin().onAccent : skin().off);
+            left(g, wideText(c.name), {b.x + 42, b.y, 196, b.h}, main); left(g, wideText(kChopSubNames[c.genre][c.sub]), {b.x + 244, b.y, 160, b.h}, side, type::Small);
+            wchar_t t[24]; std::swprintf(t, 24, c.bars == 1 ? L"1 bar" : L"%d bars", (int)c.bars); left(g, t, {b.x + 412, b.y, 52, b.h}, side, type::Small); std::swprintf(t, 24, L"%d", (int)c.bpm); text(g, t, {b.x + 470, b.y, 44, b.h}, type::Small, side, StringAlignmentFar);
         }
-        if ((int)chopFound.size() > kChRows) { const Box l = chopList(); const float h = l.h * kChRows / chopFound.size(), y = l.y + (l.h - h) * cs.page / std::max(1, (int)chopFound.size() - kChRows); SolidBrush sb(skin().track); g.FillRectangle(&sb, l.x + l.w - 6, l.y, 6.f, l.h); SolidBrush t2(skin().soft); g.FillRectangle(&t2, l.x + l.w - 6, y, 6.f, h); }
-        if (chopFound.empty()) text(g, L"Nothing matches. Choose All in a filter, or clear the search.", {32, kChTop + 40, 488, 40}, 13, skin().soft);
-        text(g, L"Search", {32, 460, 52, 26}, 13, skin().soft, StringAlignmentNear); text(g, std::to_wstring(chopFound.size()) + (chopFound.size() == 1 ? L" phrase" : L" phrases"), {282, 460, 138, 26}, 12, skin().soft, StringAlignmentNear);
-        button(g, BChopUp, L"\u25B2"); button(g, BChopDown, L"\u25BC"); button(g, BChopPrev, L"\u2039"); button(g, BChopNext, L"\u203A");
+        scroll(g, chopList(), kChRows, (int)chopFound.size(), cs.page); searchField(g, chopFind());
+        if (chopFound.empty()) text(g, L"Nothing matches. Choose All in a filter, or clear the search.", {kLeft, kChTop + 40, 504, 40}, type::Body, skin().words);
+        left(g, L"Search", {kLeft, chopFind().y, 52, 26}, skin().quiet); left(g, std::to_wstring(chopFound.size()) + (chopFound.size() == 1 ? L" phrase" : L" phrases"), {288, chopFind().y, 130, 26}, skin().quiet);
+        for (int b : {BChopUp, BChopDown}) { button(g, b, L""); chevron(g, btn[b].x + btn[b].w / 2, btn[b].y + btn[b].h / 2, b == BChopUp, skin().words); } button(g, BChopPrev, L"\u2039"); button(g, BChopNext, L"\u203A");
         // the chosen phrase
-        const ChopInfo& c = kChops[cs.chop]; const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale;
-        text(g, wideText(c.name), {540, 142, 456, 24}, 17, skin().text, StringAlignmentNear, FontStyleBold);
-        { std::string d = std::string(kChopGenreNames[c.genre]) + " \xC2\xB7 " + kChopSubNames[c.genre][c.sub] + " \xC2\xB7 " + kChopRoleNames[c.role] + " \xC2\xB7 " + std::to_string(c.bars) + (c.bars == 1 ? " bar" : " bars") + " \xC2\xB7 written at " + std::to_string(c.bpm) + " BPM \xC2\xB7 " + kChopScaleNames[sc]; text(g, wideText(d.c_str()), {540, 166, 552, 18}, 12, skin().soft, StringAlignmentNear); }
+        const ChopInfo& c = kChops[cs.chop]; const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale; const float x = kChX, w = kRight - kChX;
+        text(g, fit(wideText(c.name), type::Lead, w - 96), {x, 142, w - 96, 24}, type::Lead, skin().words, StringAlignmentNear, FontStyleBold);
+        { std::string d = std::string(kChopGenreNames[c.genre]) + " \xC2\xB7 " + kChopSubNames[c.genre][c.sub] + " \xC2\xB7 " + kChopRoleNames[c.role] + " \xC2\xB7 " + std::to_string(c.bars) + (c.bars == 1 ? " bar" : " bars") + " \xC2\xB7 written at " + std::to_string(c.bpm) + " BPM \xC2\xB7 " + kChopScaleNames[sc]; left(g, wideText(d.c_str()), {x, 166, w - 96, 18}, skin().quiet); }
         chopPicture(g);
-        static const wchar_t* heads[7] = {L"KEY", L"SCALE", L"OCTAVE", L"SPEED", L"SWING", L"FEEL", L"HOLD"};
-        for (int i = 0; i < 7; ++i) { const Box b = chopSet(i); text(g, heads[i], {b.x, b.y - 18, b.w, 16}, 11, skin().soft, StringAlignmentNear, FontStyleBold); chopBox(g, b, chopValue(i), hover == 4000 + i); }
-        text(g, L"FLAIR", {540, 350, 60, 24}, 13, skin().text, StringAlignmentNear, FontStyleBold); button(g, BFlairOn, cs.flair ? L"On" : L"Off", cs.flair != 0); button(g, BFlairRoll, L"Roll again");
-        text(g, L"Each pass changes a little, the same way every time", {788, 350, 304, 24}, 11, skin().soft, StringAlignmentNear);
-        static const wchar_t* cols[4] = {L"HOW OFTEN", L"HOW LONG", L"WHERE", L"AMOUNT"};
-        for (int f = 0; f < 4; ++f) { const Box b = flairBox(0, f); text(g, cols[f], {b.x, b.y - 20, b.w, 16}, 11, skin().soft, StringAlignmentNear, FontStyleBold); }
-        for (int p = 0; p < 4; ++p) { const Box b0 = flairBox(p, 0); text(g, wideText(kFlairParts[p]), {540, b0.y, 98, b0.h}, 13, cs.flair ? skin().text : skin().soft, StringAlignmentNear); for (int f = 0; f < 4; ++f) chopBox(g, flairBox(p, f), chopValue(10 + p * 4 + f), hover == 4010 + p * 4 + f, cs.flair != 0); }
-    }
-    void chopBox(Graphics& g, const Box& b, const std::wstring& t, bool hot, bool lit = true) {
-        SolidBrush f(hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-        text(g, t, {b.x + 4, b.y, b.w - 8, b.h}, std::clamp((b.w - 10) / (.52f * t.size()), 9.f, 13.f), lit ? skin().text : skin().off);
+        static const wchar_t* heads[7] = {L"Key", L"Scale", L"Octave", L"Speed", L"Swing", L"Feel", L"Hold"}; for (int i = 0; i < 7; ++i) { const Box b = chopSet(i); left(g, heads[i], {b.x, b.y - 20, b.w, 18}, skin().quiet); value(g, b, chopValue(i), hover == 4000 + i); }
+        fill(g, {x, 346, w, 1}, skin().rule); title(g, L"Flair", x, 354); button(g, BFlairOn, cs.flair ? L"On" : L"Off", cs.flair != 0); button(g, BFlairRoll, L"Roll again"); left(g, L"Each pass changes a little, the same way every time", {btn[BFlairRoll].x + 108, 352, 300, 24}, skin().quiet);
+        static const wchar_t* cols[4] = {L"How often", L"How long", L"Where", L"Amount"}; for (int f = 0; f < 4; ++f) { const Box b = flairBox(0, f); left(g, cols[f], {b.x, b.y - 20, b.w, 18}, skin().quiet); }
+        for (int p = 0; p < 4; ++p) { const Box b0 = flairBox(p, 0); left(g, wideText(kFlairParts[p]), {x, b0.y, 100, b0.h}, cs.flair ? skin().words : skin().quiet); for (int f = 0; f < 4; ++f) value(g, flairBox(p, f), chopValue(10 + p * 4 + f), hover == 4010 + p * 4 + f, cs.flair != 0); }
     }
     // the phrase as a small piano roll: one pass as it plays (Flair's first pass included), with the place it plays now
     void chopPicture(Graphics& g) {
-        const Box r = chopRoll(); SolidBrush w(skin().well); g.FillRectangle(&w, r.x, r.y, r.w, r.h);
+        const Box q = chopRoll(); fill(g, q, skin().well);
         if (!drawnOk || drawnFor != cs) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, 0, drawn.data(), kChopMost)); drawnFor = cs; drawnOk = true; }
         const ChopInfo& c = kChops[cs.chop]; const double len = chopPassBeats(cs); const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale;
         int lo = 999, hi = -999; for (const auto& n : drawn) { const int p = chopSemis(n.deg, sc, n.alt); lo = std::min(lo, p); hi = std::max(hi, p); } if (drawn.empty()) return;
-        lo -= 1; hi += 1; const float rowH = std::min(10.f, (r.h - 8) / (hi - lo + 1)), top = r.y + (r.h - rowH * (hi - lo + 1)) / 2;
-        Pen beat(skin().grid, 1), bar(skin().line, 1); for (int b = 1; b < (int)std::lround(len); ++b) { const float x = r.x + r.w * (float)(b / len); g.DrawLine(b % 4 ? &beat : &bar, x, r.y, x, r.y + r.h); }
-        for (const auto& n : drawn) { const int p = chopSemis(n.deg, sc, n.alt); const float x = r.x + r.w * (float)(n.at / len), wd = std::max(2.f, r.w * (float)(n.len / len) - 1), y = top + rowH * (hi - p);
-            SolidBrush nb(Color((BYTE)(90 + 165 * n.vel), skin().accent.GetR(), skin().accent.GetG(), skin().accent.GetB())); g.FillRectangle(&nb, x, y, wd, std::max(2.f, rowH - 1)); }
-        const float at = ins.synth.chopPosition(); if (at >= 0 && cs.on) { const float x = r.x + r.w * std::clamp(at / (float)len, 0.f, 1.f); Pen ph(skin().text, 1.5f); g.DrawLine(&ph, x, r.y, x, r.y + r.h); }
+        lo -= 1; hi += 1; const float rowH = std::min(10.f, (q.h - 8) / (hi - lo + 1)), top2 = q.y + (q.h - rowH * (hi - lo + 1)) / 2;
+        for (int b = 1; b < (int)std::lround(len); ++b) fill(g, {q.x + q.w * (float)(b / len), q.y, 1, q.h}, b % 4 ? skin().grid : skin().rule);
+        const Color a = skin().grid, z = skin().words; auto loud = [&](float v) { auto m = [&](BYTE p, BYTE q2) { return (BYTE)(p + (q2 - p) * (.35f + .65f * v)); }; return Color(255, m(a.GetR(), z.GetR()), m(a.GetG(), z.GetG()), m(a.GetB(), z.GetB())); }; // louder notes stand out more
+        for (const auto& n : drawn) fill(g, {q.x + q.w * (float)(n.at / len), top2 + rowH * (hi - chopSemis(n.deg, sc, n.alt)), std::max(2.f, q.w * (float)(n.len / len) - 1), std::max(2.f, rowH - 1)}, loud(n.vel));
+        const float at = ins.synth.chopPosition(); if (at >= 0 && cs.on) fill(g, {q.x + q.w * std::clamp(at / (float)len, 0.f, 1.f) - 1, q.y, 2, q.h}, skin().lamp);
     }
 
     // ---------- history and own presets ----------
@@ -1094,12 +1080,12 @@ private:
     }
     void askName(int what, const std::string& category) {
         endTyping(false); naming = what; saveTo = category; isTyping = true; const Box& b = btn[BName];
-        win->typeStart(what == NameCategory ? L"New category" : wideText(ins.name), px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
+        inkFields(); win->typeStart(what == NameCategory ? L"New category" : wideText(ins.name), px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
     }
     void askTempo() { askTempo(btn[BSettings]); }
     void askTempo(const Box& b) {
         endTyping(false); naming = NameTempo; isTyping = true; wchar_t t[16]; std::swprintf(t, 16, L"%g", std::round(host.tempo() * 10) / 10);
-        win->typeStart(t, px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
+        inkFields(); win->typeStart(t, px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
     }
     void named(const std::wstring& typed) {
         if (naming == NameTempo) { naming = NotNaming; const double t = std::wcstod(typed.c_str(), nullptr); if (t >= 20 && t <= 300) host.setTempo(t); else platform::beep(); return; }
@@ -1197,23 +1183,22 @@ private:
     }
     // the controller as a picture: its knobs and faders with what they do, filling in as they move
     Box hardware(const ControllerLayout& l, int i) const { // knobs first, then faders
-        const int k = (int)l.knobs.size(), f = (int)l.faders.size(), rows = k ? (k + l.perRow - 1) / l.perRow : 0; const float top = ed.y + 56, tall = rows > 2 ? 58.f : 76.f;
-        if (i < k) { const float w = std::min(118.f, (ed.w - 36) / l.perRow); return {ed.x + 18 + w * (i % l.perRow) + ((ed.w - 36) - w * l.perRow) / 2, top + tall * (i / l.perRow), w, tall}; }
-        const float w = std::min(118.f, (ed.w - 36) / std::max(f, 1)); return {ed.x + 18 + w * (i - k) + ((ed.w - 36) - w * f) / 2, top + tall * rows + 8, w, 112}; }
+        const int k = (int)l.knobs.size(), f = (int)l.faders.size(), rows = k ? (k + l.perRow - 1) / l.perRow : 0; const float top2 = 132, wide = kRight - kLeft, tall = rows > 2 ? 60.f : 80.f;
+        if (i < k) { const float w = std::min(120.f, wide / l.perRow); return {kLeft + w * (i % l.perRow) + (wide - w * l.perRow) / 2, top2 + tall * (i / l.perRow), w, tall}; }
+        const float w = std::min(120.f, wide / std::max(f, 1)); return {kLeft + w * (i - k) + (wide - w * f) / 2, top2 + tall * rows + 8, w, 112}; }
     int hardwareAt(float x, float y) const { const ControllerLayout* l = controls::state().layout; if (!l) return -1; for (int i = 0; i < (int)(l->knobs.size() + l->faders.size()); ++i) if (hardware(*l, i).has(x, y)) return i; return -1; }
     void controllerPage(Graphics& g) {
-        overlay(g); auto& k = controls::state(); const ControllerLayout* l = k.layout; drop(g, BPick, controls::name(k, wideText)); // long names get smaller letters, never run under the arrow
-        button(g, BMap, ins.knobs ? L"Unmap knobs" : L"Map knobs", !ins.knobs);
-        text(g, !ins.knobs ? L"Not mapped in this project" : k.choice == controls::Automatic ? (k.profile < 0 ? (controls::waiting(k) ? L"Mapped: turn your knobs to set them" : L"Mapped: any controller") : k.fromFL ? L"Mapped: the controller FL Studio uses" : L"Mapped: the controller that is connected") : L"Mapped: chosen by you", {btn[BMap].x + 144, btn[BMap].y, 400, 28}, 14, ins.knobs ? skin().soft : skin().text, StringAlignmentNear);
+        overlay(g); auto& k = controls::state(); const ControllerLayout* l = k.layout; drop(g, BPick, controls::name(k, wideText)); button(g, BMap, ins.knobs ? L"Unmap knobs" : L"Map knobs", !ins.knobs);
+        left(g, !ins.knobs ? L"Not mapped in this project" : k.choice == controls::Automatic ? (k.profile < 0 ? (controls::waiting(k) ? L"Mapped: turn your knobs to set them" : L"Mapped: any controller") : k.fromFL ? L"Mapped: the controller FL Studio uses" : L"Mapped: the controller that is connected") : L"Mapped: chosen by you", {btn[BMap].x + 136, btn[BMap].y, 400, 28}, ins.knobs ? skin().quiet : skin().words);
         const int cc = k.lastCC; const bool fresh = heardAt != 0; int i = 0;
         int next = -1; if (l && controls::waiting(k)) for (int j = 0; j < (int)l->knobs.size() && next < 0; ++j) if (l->knobs[j].cc[0] < 0) next = j; // the control the next knob takes
-        if (l) for (auto* row : {&l->knobs, &l->faders}) for (auto& c : *row) {
-            const Box b = hardware(*l, i); const bool live = fresh && (c.cc[0] == cc || c.cc[1] == cc), teach = k.teach == i; const float v = c.param >= 0 ? shown[c.param] : 0; const bool bip = c.param >= 0 && kParams[c.param].kind == Kind::Bipolar;
-            if (live || teach) { SolidBrush w(skin().well); g.FillRectangle(&w, b.x + 3, b.y, b.w - 6, b.h - 2); Pen o(skin().accent, 1.4f); g.DrawRectangle(&o, b.x + 3, b.y, b.w - 6, b.h - 2); }
-            if (row == &l->knobs) knobDraw(g, b.x + b.w / 2, b.y + 21, 15, v, bip, live);
-            else { const float cx = b.x + b.w / 2, top = b.y + 8, len = 58, y = top + len * (1 - v); SolidBrush tr(skin().track), on(skin().accent), cap(live ? skin().rimHot : skin().rimA); g.FillRectangle(&tr, cx - 2.f, top, 4.f, len); g.FillRectangle(&on, cx - 2.f, y, 4.f, top + len - y); g.FillRectangle(&cap, cx - 11, y - 5, 22.f, 10.f); }
-            const float ty = row == &l->knobs ? b.y + 38 : b.y + 72; wchar_t t[24]; if (c.cc[0] < 0) swprintf(t, 24, i == next && ins.knobs ? L"Turn a knob" : L"Not set"); else if (c.cc[1] >= 0) swprintf(t, 24, L"CC %d / %d", c.cc[0], c.cc[1]); else swprintf(t, 24, L"CC %d", c.cc[0]);
-            text(g, c.param >= 0 ? wideText(kParams[c.param].id) : L"Free", {b.x, ty, b.w, 16}, 12, live || teach ? skin().text : skin().soft); if (b.h > 60 || teach || c.cc[0] < 0) text(g, teach ? L"Move it now" : t, {b.x, ty + 15, b.w, 15}, 11, teach || (i == next && ins.knobs) ? skin().accent : skin().off); ++i;
+        if (l) for (auto* part : {&l->knobs, &l->faders}) for (auto& c : *part) {
+            const Box b = hardware(*l, i); const bool live = fresh && (c.cc[0] == cc || c.cc[1] == cc), teach = k.teach == i, asked = teach || (i == next && ins.knobs); const float v = c.param >= 0 ? shown[c.param] : 0; const bool bip = c.param >= 0 && kParams[c.param].kind == Kind::Bipolar;
+            if (live || teach) fill(g, {b.x + 2, b.y, b.w - 4, b.h - 2}, skin().control); if (teach) frame(g, {b.x + 2, b.y, b.w - 4, b.h - 2}, skin().words);
+            if (part == &l->knobs) knobDraw(g, b.x + b.w / 2, b.y + 23, 17, v, bip, live);
+            else { const float cx = b.x + b.w / 2, top2 = b.y + 8, len = 58, y = top2 + len * (1 - v); fill(g, {cx - 2, top2, 4, len}, skin().track); fill(g, {cx - 2, y, 4, top2 + len - y}, skin().accent); cap(g, cx, y, 22, live); }
+            const float ty = part == &l->knobs ? b.y + 42 : b.y + 74; wchar_t t[24]; if (c.cc[0] < 0) swprintf(t, 24, i == next && ins.knobs ? L"Turn a knob" : L"Not set"); else if (c.cc[1] >= 0) swprintf(t, 24, L"CC %d / %d", c.cc[0], c.cc[1]); else swprintf(t, 24, L"CC %d", c.cc[0]);
+            const std::wstring n = c.param >= 0 ? wideText(kParams[c.param].id) : L"Free"; text(g, fit(n, type::Body, b.w - 6), {b.x, ty, b.w, 16}, type::Body, live || teach ? skin().words : skin().quiet); if (b.h > 60 || teach || c.cc[0] < 0) text(g, teach ? L"Move it now" : t, {b.x, ty + 16, b.w, 15}, type::Small, asked ? skin().words : skin().quiet); ++i;
         }
         for (int which = 0; which < 2; ++which) { // the two preset buttons: they work whether or not the knobs are mapped
             const int at = k.jump[which]; const bool teach = k.teach == controls::TeachPrevious + which; wchar_t t[64];
@@ -1221,7 +1206,7 @@ private:
             button(g, which ? BCNext : BCPrev, t, teach);
         }
         std::wstring line = !ins.knobs ? L"Your controller's knobs do nothing in TapparSAW until you press Map knobs. Links you made in the host stay as they are." : next >= 0 ? L"Turn the knobs on your controller one at a time: each takes the next control. Click a control to give it another knob." : L"A knob does something else? Click it here, then move it on the controller. Right-click to undo that."; if (cc >= 0) { wchar_t t[80]; swprintf(t, 80, L"   Last heard: CC %d, value %d", cc, (int)k.lastValue); line += t; }
-        text(g, line, {ed.x + 18, ed.y + ed.h - 30, ed.w - 36, 22}, 13, skin().soft, StringAlignmentNear);
+        left(g, line, {kLeft, 474, kRight - kLeft, 22}, skin().quiet);
     }
     void settings() {
         MenuItem size{0, L"Window size"}, bend{0, L"Pitch bend range"}, wheel{0, L"Mod wheel"};
@@ -1252,7 +1237,7 @@ private:
         const int c = buttonAt(x, y) >= 0 ? -1 : ctlAt(x, y); if (c < 0 || ctls[c].t == Select) return;
         endTyping(false); typing = ctls[c].p; isTyping = true; char t[64]; formatValue(typing, ins.synth.get(typing), t, sizeof t); const Box& b = ctls[c].b;
         const float mid = ctls[c].t == Ruler ? std::clamp(x, b.x + 36, b.x + b.w - 36) : b.x + b.w / 2;
-        win->typeStart(wideText(t), px(mid - 36), px(b.y + b.h - 22), px(72), px(22));
+        inkFields(); win->typeStart(wideText(t), px(mid - 36), px(b.y + b.h - 22), px(72), px(22));
     }
     void endTyping(bool keep) {
         if (!isTyping) return;
@@ -1305,80 +1290,72 @@ private:
     void sequencer(Graphics& g) {
         if (chopPage) { chopDraw(g); return; }
         overlay(g); const bool run = shown[SeqOn] > .5f, arp = shown[SeqMode] > .5f; button(g, BRun, run ? L"On" : L"Off", run); modeCards(g, arp ? 1 : 0); button(g, BSeqClear, L"Clear");
-        const bool chord = shown[VMode] > .25f; const Box& r = btn[BRun]; const float hx = btn[BModeChop].x + btn[BModeChop].w + 18, hw = btn[BSeqClear].x - 10 - hx;
-        text(g, arp ? L"Hold a chord: its keys take turns." : chord ? L"Hold a chord: every held key feeds the steps." : L"Hold a note to play the pattern.", {hx, r.y + 2, hw, 18}, 12, skin().soft, StringAlignmentNear);
-        text(g, arp ? L"Off steps rest; accents and slides shape the rhythm." : chord ? L"Drag steps for pitch, the marker for the length." : L"Drag steps for pitch, the orange marker for the length.", {hx, r.y + 20, hw, 18}, 12, skin().soft, StringAlignmentNear);
+        const bool chord = shown[VMode] > .25f; const Box& q = btn[BRun]; const float hx = btn[BModeChop].x + btn[BModeChop].w + 20, hw = btn[BSeqClear].x - 10 - hx;
+        left(g, arp ? L"Hold a chord: its keys take turns." : chord ? L"Hold a chord: every held key feeds the steps." : L"Hold a note to play the pattern.", {hx, q.y + 4, hw, 18}, skin().quiet);
+        left(g, arp ? L"Off steps rest; accents and slides shape the rhythm." : L"Drag steps for pitch, the marker for the length.", {hx, q.y + 23, hw, 16}, skin().quiet);
         const int len = (int)std::lround(toReal(SeqSteps, shown[SeqSteps])); const float w = grid.w / kSeqSteps;
-        SolidBrush cell(skin().well), cell4(skin().wellAlt), on(skin().accent), off(skin().track), night(skin().well); Pen zero(skin().line, 1), oct(skin().grid, 1);
-        for (int i = 0; i < kSeqSteps; ++i) {
-            const Step s = ins.synth.step(i); const float x = grid.x + w * i; const bool live = i < len; float y = grid.y;
-            g.FillRectangle(i / 4 % 2 ? &cell : &cell4, x + 1, y, w - 2, grid.h);
-            for (int k : {-12, 12}) g.DrawLine(&oct, x + 1, y + kPitchH * (24 - k) / 48, x + w - 1, y + kPitchH * (24 - k) / 48);
-            g.DrawLine(&zero, x + 1, y + kPitchH / 2, x + w - 1, y + kPitchH / 2);
-            if (s.on) { // note block with one ground-off corner
-                const float ny = y + std::clamp(kPitchH * (24 - s.semi) / 48 - 9, 1.f, kPitchH - 19); PointF v[4] = {PointF(x + 5, ny), PointF(x + w - 13, ny), PointF(x + w - 5, ny + 18), PointF(x + 5, ny + 18)};
-                g.FillPolygon(live ? &on : &off, v, 4); wchar_t t[8]; swprintf(t, 8, s.semi ? L"%+d" : L"0", s.semi); text(g, t, {x + 5, ny, w - 14, 18}, 13, live ? skin().onAccent : skin().soft, StringAlignmentCenter, FontStyleBold);
-            }
-            y += kPitchH + 4; const float h = (kVelH - 8) * s.vel; g.FillRectangle(live && s.on ? &on : &off, x + 9, y + (kVelH - 8) - h, w - 18, h);
+        for (int i = 0; i < kSeqSteps; ++i) { // what you set is in the accent: the pitch and the accent of each step. On and Slide are switches and only fill
+            const Step s = ins.synth.step(i); const float x = grid.x + w * i; const bool live = i < len, plays = live && s.on; float y = grid.y;
+            if (i / 4 % 2 == 0) fill(g, {x, y, w, grid.h}, skin().wellAlt); fill(g, {x, y, 1, grid.h}, skin().grid);
+            for (int k : {-12, 12}) fill(g, {x + 1, y + kPitchH * (24 - k) / 48, w - 1, 1}, skin().grid); fill(g, {x + 1, y + kPitchH / 2, w - 1, 1}, skin().rule);
+            if (s.on) { const Box n{x + 5, y + std::clamp(kPitchH * (24 - s.semi) / 48 - 9, 1.f, kPitchH - 19), w - 9, 18}; fill(g, n, live ? skin().accent : skin().track); wchar_t t[8]; swprintf(t, 8, s.semi ? L"%+d" : L"0", s.semi); text(g, t, n, type::Body, live ? skin().onAccent : skin().quiet, StringAlignmentCenter, FontStyleBold); }
+            y += kPitchH + 4; const float h = (kVelH - 8) * s.vel, cx = x + w / 2; fill(g, {cx - 2, y, 4, kVelH - 8}, skin().track); fill(g, {cx - 2, y + (kVelH - 8) - h, 4, h}, plays ? skin().accent : skin().off); if (plays) cap(g, cx, y + (kVelH - 8) - h, 22, false);
             y = grid.y + kPitchH + kVelH;
-            for (int k = 0; k < 2; ++k, y += kRowH) { const bool lit = k ? s.slide : s.on; g.FillRectangle(lit ? (live ? &on : &off) : &night, x + 5, y + 2, w - 10, kRowH - 4); text(g, k ? L"Slide" : s.on ? L"On" : L"Rest", {x, y, w, kRowH}, 12, lit && live ? skin().onAccent : skin().soft); }
+            for (int k = 0; k < 2; ++k, y += kRowH) { const bool lit = k ? s.slide : s.on; if (lit) fill(g, {x + 5, y + 2, w - 9, kRowH - 4}, live ? skin().controlHot : skin().control); text(g, k ? L"Slide" : s.on ? L"On" : L"Rest", {x, y, w, kRowH}, type::Body, lit && live ? skin().words : skin().off); }
         }
-        if (len < kSeqSteps) { const Color o = skin().overlay; SolidBrush dim(Color(150, o.GetR(), o.GetG(), o.GetB())); g.FillRectangle(&dim, grid.x + w * len + 1, grid.y, grid.w - w * len - 1, grid.h); }
-        ruler(g, len);
-        text(g, L"Pitch", {ed.x + 8, grid.y, 48, kPitchH}, 13, skin().soft); text(g, L"Accent", {ed.x + 8, grid.y + kPitchH, 48, kVelH}, 13, skin().soft);
+        fill(g, {grid.x + grid.w, grid.y, 1, grid.h}, skin().grid); ruler(g, len);
+        left(g, L"Pitch", {kLeft, grid.y + kPitchH / 2 - 9, 52, 18}, skin().quiet); left(g, L"Accent", {kLeft, grid.y + kPitchH + kVelH / 2 - 9, 52, 18}, skin().quiet);
     }
 
     void ruler(Graphics& g, int len) { // step numbers, and the marker where the pattern starts over
         const float w = grid.w / kSeqSteps, y = grid.y - 20, end = grid.x + w * len; bool hot = false; for (int i : {drag, hover}) hot |= i >= 0 && i < (int)ctls.size() && ctls[i].t == Ruler;
-        for (int i = 0; i < kSeqSteps; ++i) text(g, std::to_wstring(i + 1), {grid.x + w * i, y, w, 14}, 12, i < len ? skin().text : skin().off, StringAlignmentCenter, i == len - 1 ? FontStyleBold : FontStyleRegular);
-        SolidBrush on(skin().accent), off(skin().track); g.FillRectangle(&off, grid.x + 1, y + 15, grid.w - 2, 3.f); g.FillRectangle(&on, grid.x + 1, y + 15, end - grid.x - 1, 3.f);
-        g.FillRectangle(&on, end - 1, y, 2.f, 20 + grid.h); // runs down to the last row
-        PointF v[4] = {PointF(end - 17, y), PointF(end + 1, y), PointF(end + 1, y + 17), PointF(end - 8, y + 17)}; g.FillPolygon(&on, v, 4); // a saw tooth to grab
-        Pen grip(hot ? skin().text : skin().onAccent, 1.4f); g.DrawLine(&grip, end - 6, y + 4, end - 6, y + 13); g.DrawLine(&grip, end - 3, y + 4, end - 3, y + 13);
-        text(g, L"Length", {ed.x + 8, y, 48, 18}, 13, skin().soft);
+        for (int i = 0; i < kSeqSteps; ++i) text(g, std::to_wstring(i + 1), {grid.x + w * i, y - 1, w, 14}, type::Body, i < len ? skin().words : skin().off, StringAlignmentCenter, i == len - 1 ? FontStyleBold : FontStyleRegular);
+        meterBar(g, {grid.x, y + 15, grid.w, 4}, 0, (float)len / kSeqSteps, skin().accent); fill(g, {end - 1, y + 15, 2, 5 + grid.h}, skin().accent); // runs down to the last row
+        fill(g, {end - 5, y + 6, 10, 18}, hot ? skin().discHot : skin().disc); fill(g, {end - 1, y + 9, 2, 12}, skin().pointer); left(g, L"Length", {kLeft, y, 52, 18}, skin().quiet);
     }
 
     // ---------- unison ----------
-    Box unisonBox(int o) const { return {88, ed.y + 46 + 88.f * o, 266, 80}; }
+    Box unisonBox(int o) const { return {kLeft + kCol * o, 112, kColW, 120}; }
     void unison(Graphics& g) {
-        overlay(g); text(g, L"Each dot is one voice: pitch runs from bottom to top, stereo from left to right, and bigger dots are louder.", {ed.x + 18, btn[BClose].y, 800, 28}, 14, skin().soft, StringAlignmentNear);
-        static const wchar_t* names[kOscs] = {L"OSC 1", L"OSC 2", L"OSC 3"};
+        overlay(g); const float side = kLeft + 320; left(g, L"Each dot is one voice: pitch runs from bottom to top, stereo from left to right, and bigger dots are louder.", {side, 448, kRight - side, 20}, skin().quiet);
+        static const wchar_t* names[kOscs] = {L"Osc 1", L"Osc 2", L"Osc 3"};
         for (int o = 0; o < kOscs; ++o) {
-            const Box b = unisonBox(o); const OscParams& q = kOsc[o]; SolidBrush well(skin().well); g.FillRectangle(&well, b.x, b.y, b.w, b.h); text(g, names[o], {ed.x + 8, b.y, 62, b.h}, 15, skin().text, StringAlignmentCenter, FontStyleBold);
+            const Box b = unisonBox(o); const OscParams& q = kOsc[o]; title(g, names[o], b.x, kTop + 8);
             auto real = [&](int p) { return toReal(p, shown[p]); }; const int chord = (int)real(q.stack); const bool silent = shown[q.level] <= 0;
             Stack s; layoutStack(s, (int)std::lround(real(q.voices)), (Spread)(int)real(q.shape), chord, shown[q.mix], shown[q.width], 1, false);
             const ChordNotes& c = kChords[chord]; int low = 0, high = 0; for (int i = 0; i < c.count; ++i) { low = std::min(low, c.semi[i]); high = std::max(high, c.semi[i]); }
-            const float per = c.count > 1 ? 48.f / (high - low) : 0, sway = (c.count > 1 ? 8.f : 31.f) * shown[q.detune] / .11f, cx = b.x + b.w / 2, cy = b.y + b.h / 2, mid = (low + high) * .5f; Pen line(skin().grid, 1);
+            const float per = c.count > 1 ? 72.f / (high - low) : 0, sway = (c.count > 1 ? 12.f : 46.f) * shown[q.detune] / .11f, cx = b.x + b.w / 2, cy = b.y + b.h / 2, mid = (low + high) * .5f; Pen line(skin().grid, 1);
             g.DrawLine(&line, cx, b.y, cx, b.y + b.h); for (int i = 0; i < c.count; ++i) { const float y = cy - (c.semi[i] - mid) * per; g.DrawLine(&line, b.x, y, b.x + b.w, y); }
             float most = 0; for (int i = 0; i < s.n; ++i) most = std::max(most, s.gl[i] * s.gl[i] + s.gr[i] * s.gr[i]);
-            SolidBrush dot(silent ? skin().track : skin().accent), twin(silent ? skin().track : skin().level); const float turn = shown[q.sep] * 1.5707963f, pan = real(q.pan);
-            for (int copy = shown[q.sep] > 0; copy >= 0; --copy) for (int i = s.n - 1; i >= 0; --i) { // a separated oscillator shows its second copy in blue
+            SolidBrush dot(silent ? skin().track : skin().words), twin(silent ? skin().track : skin().lamp); const float turn = shown[q.sep] * 1.5707963f, pan = real(q.pan);
+            for (int copy = shown[q.sep] > 0; copy >= 0; --copy) for (int i = s.n - 1; i >= 0; --i) { // a separated oscillator shows its second copy in the lamp's colour
                 const float gl = copy ? 0 : s.gl[i] * std::min(1.f, 1 - pan), gr = (copy ? std::sin(turn) : std::cos(turn)) * s.gr[i] * std::min(1.f, 1 + pan), l = gl * gl, r = gr * gr; if (l + r <= 1e-6f) continue;
                 const float at = (r - l) / (l + r), in = at * .75f + .25f * (r - l) / most, size = 2 + 5 * std::sqrt((l + r) / most), px = cx + (copy || turn > 0 ? in : at) * (b.w / 2 - 14) + (copy ? -1 : turn > 0 ? 1 : 0) * (s.gr[i] - s.gl[i]) / std::sqrt(most) * -18, py = cy - (s.semi[i] - mid) * per - s.spread[i] * sway - (copy ? 2.5f : turn > 0 ? -2.5f : 0);
                 const float qx = std::clamp(px, b.x + size, b.x + b.w - size); g.FillEllipse(copy ? &twin : &dot, qx - size, py - size, 2 * size, 2 * size);
             }
-            text(g, L"L", {b.x + 4, b.y + b.h - 18, 14, 16}, 12, skin().soft); text(g, L"R", {b.x + b.w - 18, b.y + b.h - 18, 14, 16}, 12, skin().soft);
-            if (silent) text(g, L"Silent: raise Level to hear it", {b.x, b.y + 4, b.w, 18}, 13, skin().text);
+            left(g, L"L", {b.x, b.y + b.h - 18, 14, 16}, skin().quiet); text(g, L"R", {b.x + b.w - 14, b.y + b.h - 18, 14, 16}, type::Body, skin().quiet, StringAlignmentFar); if (silent) text(g, L"Silent: raise Level to hear it", {b.x + 60, kTop + 8, 200, 20}, type::Body, skin().words, StringAlignmentNear);
         }
-        text(g, L"All oscillators", {ed.x + 18, ed.y + ed.h - 64, 320, 40}, 14, skin().soft, StringAlignmentFar);
+        fill(g, {kLeft, 388, kRight - kLeft, 1}, skin().rule); title(g, L"All oscillators", kLeft, 396);
     }
 
     // ---------- compressor ----------
-    Box compBox(int b) const { return {32 + 358.f * b, ed.y + 92, 344, 140}; }
+    Box compBox(int b) const { return {kLeft + kCol * b, 184, kColW, 144}; }
     // Where low, mid and high meet. The two borders can be dragged; each band shows how loud it is and how far it is held back.
     void bands(Graphics& g, const Box& b) {
-        const bool off = shown[CMix] <= 0; auto& comp = ins.synth.compressor(); SolidBrush well(skin().well), lv(skin().level), held(skin().accent), tr(skin().track); Pen line(skin().accent, 2), grid(skin().grid, 1); g.FillRectangle(&well, b.x, b.y, b.w, b.h);
-        for (float hz : {50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f}) { const float x = b.x + b.w * octave10(hz); g.DrawLine(&grid, x, b.y, x, b.y + b.h); }
-        const float at[4] = {b.x, splitX({CLow, Split, b}), splitX({CHigh, Split, b}), b.x + b.w}; static const wchar_t* names[3] = {L"Low", L"Mid", L"High"}; const bool tall = b.h > 50;
+        const bool off = shown[CMix] <= 0, tall = b.h > 50; auto& comp = ins.synth.compressor(); fill(g, b, skin().well);
+        for (float hz : {50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f}) fill(g, {b.x + b.w * octave10(hz), b.y, 1, 6}, skin().quiet); // a ruler along the top, clear of the words
+        const float at[4] = {b.x, splitX({CLow, Split, b}), splitX({CHigh, Split, b}), b.x + b.w}; static const wchar_t* names[3] = {L"Low", L"Mid", L"High"};
         for (int k = 0; k < 3; ++k) {
-            const float x = at[k] + 5, w = at[k + 1] - at[k] - 10; if (w < 8) continue; const float level = comp.level[k], moved = comp.moved[k];
-            if (!off) { const float y = b.y + b.h - (tall ? 12 : 7), f = std::clamp((level + 60) / 66, 0.f, 1.f); g.FillRectangle(&tr, x, y, w, tall ? 6.f : 4.f); g.FillRectangle(&lv, x, y, w * f, tall ? 6.f : 4.f); if (std::fabs(moved) > .1f) { const float d = w * std::min(1.f, std::fabs(moved) / 24); g.FillRectangle(&held, x + w - d, y, d, tall ? 6.f : 4.f); } }
-            text(g, names[k], {x - 4, b.y + (tall ? 10 : 2), w + 8, 20}, tall ? 15.f : 13.f, off ? skin().soft : skin().text, StringAlignmentCenter, FontStyleBold);
-            if (tall && !off && w > 44) { wchar_t t[24]; swprintf(t, 24, L"%+.1f dB", std::fabs(moved) < .05f ? 0.f : moved); text(g, t, {x - 4, b.y + 32, w + 8, 18}, 12.5f, skin().soft); }
+            const float x = at[k] + 8, w = at[k + 1] - at[k] - 16; if (w < 8) continue; const float level = comp.level[k], moved = comp.moved[k];
+            if (!off) { const Box m{x, b.y + b.h - 10, w, 4}; meterBar(g, m, 0, std::clamp((level + 60) / 66, 0.f, 1.f), skin().lamp); if (std::fabs(moved) > .1f) { const float d = w * std::min(1.f, std::fabs(moved) / 24); fill(g, {x + w - d, m.y - 2, d, 8}, skin().words); } } // the lamp shows the level, the white end how far the band is held back
+            text(g, names[k], {x - 4, b.y + (tall ? 8 : 6), w + 8, 20}, type::Title, off ? skin().quiet : skin().words, StringAlignmentCenter, FontStyleBold);
+            if (tall && !off && w > 44) { wchar_t t[24]; swprintf(t, 24, L"%+.1f dB", std::fabs(moved) < .05f ? 0.f : moved); text(g, t, {x - 4, b.y + 30, w + 8, 18}, type::Body, skin().quiet); }
         }
-        for (int k = 1; k < 3; ++k) { const int p = k == 1 ? CLow : CHigh; const bool hot = (drag >= 0 && ctls[drag].t == Split && ctls[drag].p == p) || (hover >= 0 && hover < (int)ctls.size() && ctls[hover].t == Split && ctls[hover].p == p); Pen l(hot ? skin().text : skin().accent, 2); g.DrawLine(&l, at[k], b.y, at[k], b.y + b.h);
-            PointF v[4] = {PointF(at[k] - 6, b.y - 1), PointF(at[k] + 6, b.y - 1), PointF(at[k] + 1, b.y + 9), PointF(at[k] - 1, b.y + 9)}; SolidBrush h(hot ? skin().text : skin().accent); g.FillPolygon(&h, v, 4);
-            if (hot) { char t[24]; formatValue(p, shown[p], t, sizeof t); const float w = 58, x = std::clamp(at[k] - w / 2, b.x, b.x + b.w - w); SolidBrush bg(skin().button); g.FillRectangle(&bg, x, b.y + b.h / 2 - 9, w, 18.f); text(g, wideText(t), {x, b.y + b.h / 2 - 9, w, 18}, 12.5f, skin().text); } }
+        for (int k = 1; k < 3; ++k) { // the two borders: a value you set, held like a slider
+            const int p = k == 1 ? CLow : CHigh; const bool hot = (drag >= 0 && ctls[drag].t == Split && ctls[drag].p == p) || (hover >= 0 && hover < (int)ctls.size() && ctls[hover].t == Split && ctls[hover].p == p);
+            fill(g, {at[k] - 1, b.y, 2, b.h}, skin().accent); fill(g, {at[k] - 5, b.y, 10, 16}, hot ? skin().discHot : skin().disc); fill(g, {at[k] - 1, b.y + 3, 2, 10}, skin().pointer);
+            if (hot) { char t[24]; formatValue(p, shown[p], t, sizeof t); const float w = 60, x = std::clamp(at[k] - w / 2, b.x, b.x + b.w - w); fill(g, {x, b.y + b.h / 2 - 6, w, 20}, skin().control); text(g, wideText(t), {x, b.y + b.h / 2 - 6, w, 20}, type::Body, skin().words); }
+        }
     }
     void styles() {
         std::vector<MenuItem> m; int i = 0; for (auto& s : kCompStyles) m.push_back({++i, wideText(s.name)}); m.push_back(MenuItem::line()); m.push_back({100, L"Reset compressor"});
@@ -1387,37 +1364,38 @@ private:
         host.stateChanged();
     }
     void compressor(Graphics& g) {
-        overlay(g); button(g, BStyles, L"Presets"); const bool off = shown[CMix] <= 0; auto& comp = ins.synth.compressor();
-        bands(g, bandBar(VComp)); text(g, off ? L"The compressor is off. Raise Mix or pick a preset." : L"Holds back loud lows, mids and highs separately. Drag the two orange borders to choose where the bands meet.", {ed.x + 124, btn[BStyles].y, 780, 28}, 14, off ? skin().accent : skin().soft, StringAlignmentNear);
-        static const wchar_t* names[3] = {L"LOW", L"MID", L"HIGH"}; char lo[24], hi[24]; formatValue(CLow, shown[CLow], lo, sizeof lo); formatValue(CHigh, shown[CHigh], hi, sizeof hi); const std::wstring range[3] = {L"below " + wideText(lo), wideText(lo) + L" to " + wideText(hi), L"above " + wideText(hi)};
-        SolidBrush well(skin().well), on(skin().accent), tr(skin().track), lv(skin().level); Pen grid(skin().grid, 1), line(skin().line, 1), curve(off ? skin().track : skin().accent, 2); curve.SetLineJoin(LineJoinRound);
+        overlay(g); button(g, BStyles, L"Presets"); const bool off = shown[CMix] <= 0; auto& comp = ins.synth.compressor(); bands(g, bandBar(VComp));
+        left(g, off ? L"The compressor is off. Raise Mix or pick a preset." : L"Holds back loud lows, mids and highs separately. Drag the two borders to choose where the bands meet.", {btn[BStyles].x + 104, btn[BStyles].y, 780, 28}, off ? skin().words : skin().quiet);
+        static const wchar_t* names[3] = {L"Low", L"Mid", L"High"}; char lo[24], hi[24]; formatValue(CLow, shown[CLow], lo, sizeof lo); formatValue(CHigh, shown[CHigh], hi, sizeof hi); const std::wstring range[3] = {L"below " + wideText(lo), wideText(lo) + L" to " + wideText(hi), L"above " + wideText(hi)};
+        Pen grid2(skin().grid, 1), line(off ? skin().off : skin().words, 2); line.SetLineJoin(LineJoinRound);
         for (int b = 0; b < 3; ++b) {
-            const Box c = compBox(b); g.FillRectangle(&well, c.x, c.y, c.w, c.h); text(g, names[b], {c.x + 10, c.y + 6, 50, 20}, 15, skin().text, StringAlignmentNear, FontStyleBold); text(g, range[b], {c.x + 58, c.y + 6, 200, 20}, 13, skin().soft, StringAlignmentNear); button(g, BSolo1 + b, L"Solo", comp.solo == b);
+            const Box c = compBox(b); fill(g, {c.x, c.y, c.w, 1}, skin().rule); title(g, names[b], c.x, c.y + 6); left(g, range[b], {c.x + 44, c.y + 6, 220, 21}, skin().quiet); button(g, BSolo1 + b, L"Solo", comp.solo == b);
             auto real = [&](int i) { return toReal(C1Thr + b * Compressor::kSettings + i, shown[C1Thr + b * Compressor::kSettings + i]); }; const float thr = real(0), knee = toReal(CKnee, shown[CKnee]);
-            const Box q{c.x + 10, c.y + 30, 104, 102}; auto X = [&](float db) { return q.x + q.w * std::clamp((db + 60) / 72, 0.f, 1.f); }; auto Y = [&](float db) { return q.y + q.h * (1 - std::clamp((db + 60) / 72, 0.f, 1.f)); }; // -60 to +12 dB, in to the right, out upwards
-            g.DrawRectangle(&grid, q.x, q.y, q.w, q.h); g.DrawLine(&grid, q.x, q.y + q.h, q.x + q.w, q.y); g.DrawLine(&line, X(thr), q.y, X(thr), q.y + q.h);
-            std::vector<PointF> v; for (float db = -60; db <= 12; db += 2) v.push_back(PointF(X(db), Y(db + Compressor::change(db, thr, real(1), knee, real(4)) + real(5)))); g.DrawLines(&curve, v.data(), (int)v.size());
-            const float level = comp.level[b], moved = comp.moved[b]; if (!off && level > -60) { SolidBrush dot(skin().text); const float x = X(level), y = Y(level + moved + real(5)); g.FillEllipse(&dot, x - 3.5f, y - 3.5f, 7.f, 7.f); }
-            const float mx = c.x + 132, mw = c.w - 146; wchar_t t[32]; text(g, L"Level", {mx, c.y + 40, 100, 18}, 13, skin().soft, StringAlignmentNear); text(g, L"Change", {mx, c.y + 84, 100, 18}, 13, skin().soft, StringAlignmentNear);
-            g.FillRectangle(&tr, mx, c.y + 60, mw, 7.f); g.FillRectangle(&tr, mx, c.y + 104, mw, 7.f); const float wide = std::clamp((level + 60) / 72, 0.f, 1.f) * mw, at = mx + mw * (thr + 60) / 72; if (!off) g.FillRectangle(&lv, mx, c.y + 60, wide, 7.f); g.FillRectangle(&on, at - 1, c.y + 56, 2.f, 15.f);
-            const float mid = mx + mw / 2, d = off ? 0 : std::clamp(moved / 24, -1.f, 1.f) * mw / 2; g.FillRectangle(&on, d < 0 ? mid + d : mid, c.y + 104, std::fabs(d), 7.f); g.DrawLine(&line, mid, c.y + 100, mid, c.y + 115);
-            if (!off && level > -60) { swprintf(t, 32, L"%.0f dB", level); text(g, t, {mx + mw - 80, c.y + 40, 80, 18}, 13, skin().text, StringAlignmentFar); } if (!off) { swprintf(t, 32, L"%+.1f dB", std::fabs(moved) < .05f ? 0.f : moved); text(g, t, {mx + mw - 80, c.y + 84, 80, 18}, 13, skin().text, StringAlignmentFar); }
+            const Box q{c.x, c.y + 34, 108, 106}; auto X = [&](float db) { return q.x + q.w * std::clamp((db + 60) / 72, 0.f, 1.f); }; auto Y = [&](float db) { return q.y + q.h * (1 - std::clamp((db + 60) / 72, 0.f, 1.f)); }; // -60 to +12 dB, in to the right, out upwards
+            fill(g, q, skin().well); g.DrawLine(&grid2, q.x, q.y + q.h, q.x + q.w, q.y); fill(g, {X(thr) - 1, q.y, 2, q.h}, off ? skin().off : skin().accent);
+            std::vector<PointF> v; for (float db = -60; db <= 12; db += 2) v.push_back(PointF(X(db), Y(db + Compressor::change(db, thr, real(1), knee, real(4)) + real(5)))); g.DrawLines(&line, v.data(), (int)v.size());
+            const float level = comp.level[b], moved = comp.moved[b]; if (!off && level > -60) { SolidBrush dot(skin().lamp); const float x = X(level), y = Y(level + moved + real(5)); g.FillEllipse(&dot, x - 4, y - 4, 8.f, 8.f); }
+            const float mx = c.x + 128, mw = c.w - 128, at = mx + mw * (thr + 60) / 72, mid = mx + mw / 2, d = off ? 0 : std::clamp(moved / 24, -1.f, 1.f) * mw / 2; wchar_t t[32]; left(g, L"Level", {mx, c.y + 42, 100, 18}, skin().quiet); left(g, L"Change", {mx, c.y + 90, 100, 18}, skin().quiet);
+            meterBar(g, {mx, c.y + 64, mw, 4}, 0, off ? 0 : std::clamp((level + 60) / 72, 0.f, 1.f), skin().lamp); fill(g, {at - 1, c.y + 59, 2, 14}, off ? skin().off : skin().accent); // the threshold
+            fill(g, {mx, c.y + 112, mw, 4}, skin().track); fill(g, {d < 0 ? mid + d : mid, c.y + 112, std::fabs(d), 4}, skin().lamp); fill(g, {mid - 1, c.y + 107, 2, 14}, skin().quiet);
+            if (!off && level > -60) { swprintf(t, 32, L"%.0f dB", level); text(g, t, {mx + mw - 80, c.y + 42, 80, 18}, type::Body, skin().words, StringAlignmentFar); } if (!off) { swprintf(t, 32, L"%+.1f dB", std::fabs(moved) < .05f ? 0.f : moved); text(g, t, {mx + mw - 80, c.y + 90, 80, 18}, type::Body, skin().words, StringAlignmentFar); }
         }
+        fill(g, {kLeft, 412, kRight - kLeft, 1}, skin().rule);
     }
 
     // ---------- effects ----------
-    void grip(Graphics& g, float x, float y, bool hot) { SolidBrush d(hot ? skin().accent : skin().soft); for (int i = 0; i < 6; ++i) g.FillEllipse(&d, x + 4.f * (i % 2), y + 4.f * (i / 2), 2.4f, 2.4f); } // six dots: this can be dragged
+    void grip(Graphics& g, float x, float y, bool hot) { const Color c = hot ? skin().words : skin().quiet; for (int i = 0; i < 6; ++i) fill(g, {x + 4.f * (i % 2), y + 4.f * (i / 2), 2, 2}, c); } // six dots: this can be dragged
     void effects(Graphics& g) {
-        text(g, L"Signal path", {ed.x + 4, ed.y, 80, 30}, 13, skin().soft, StringAlignmentNear); static const wchar_t* names[kNumFx] = {L"Distortion", L"Phaser", L"Chorus", L"Delay", L"Reverb", L"Compressor", L"EQ"};
-        for (int i = 0; i < kNumFx; ++i) {
-            const int f = shownOrder[i]; const Box& b = fxTile[f]; const bool lit = fxLit(f), hot = hover == 2000 + f || grab == f; SolidBrush plate2(hot ? skin().buttonHot : skin().button), lamp(lit ? skin().accent : skin().off); g.FillRectangle(&plate2, b.x, b.y, b.w, b.h); Pen o(grab == f ? skin().accent : skin().line, grab == f ? 2.f : 1.f); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-            PointF v[3] = {PointF(b.x + 10, b.y + 9), PointF(b.x + 19, b.y + 9), PointF(b.x + 17, b.y + 20)}; g.FillPolygon(&lamp, v, 3); text(g, names[f], {b.x + 26, b.y, b.w - 42, b.h}, 14, lit ? skin().text : skin().soft, StringAlignmentNear, lit ? FontStyleBold : FontStyleRegular); grip(g, b.x + b.w - 14, b.y + 10, hot);
-            if (i + 1 < kNumFx) { SolidBrush a(skin().soft); const float x = b.x + b.w + 2.5f, y = b.y + b.h / 2; PointF t[3] = {PointF(x, y - 4), PointF(x + 6, y), PointF(x, y + 4)}; g.FillPolygon(&a, t, 3); }
+        left(g, L"Signal path", {kLeft, fxTile[shownOrder[0]].y, 80, 32}, skin().quiet); static const wchar_t* names[kNumFx] = {L"Distortion", L"Phaser", L"Chorus", L"Delay", L"Reverb", L"Compressor", L"EQ"};
+        for (int i = 0; i < kNumFx; ++i) { // one at work has a tooth and bold words, one that rests is only its name
+            const int f = shownOrder[i]; const Box& b = fxTile[f]; const bool lit = fxLit(f), hot = hover == 2000 + f || grab == f; fill(g, b, hot ? skin().controlHot : lit ? skin().control : skin().wellAlt); if (grab == f) frame(g, b, skin().words);
+            if (lit) tooth(g, b.x + 10, b.y + 12, skin().lamp); text(g, names[f], {b.x + 26, b.y, b.w - 42, b.h}, type::Title, lit ? skin().words : skin().quiet, StringAlignmentNear, lit ? FontStyleBold : FontStyleRegular); grip(g, b.x + b.w - 16, b.y + 11, hot);
+            if (i + 1 < kNumFx) { SolidBrush a(skin().quiet); const float x = b.x + b.w + 1.5f, y = b.y + b.h / 2; PointF t[3] = {PointF(x, y - 4), PointF(x + 5, y), PointF(x, y + 4)}; g.FillPolygon(&a, t, 3); }
         }
-        if (grab >= 0 && byPanel) { Pen held(skin().accent, 2.f), aim(skin().accent, 1.f); GraphicsPath a; plate(a, fxBox[grab], 16); g.DrawPath(&held, &a); if (over >= 0 && over != grab) { GraphicsPath b; plate(b, fxBox[over], 16); g.DrawPath(&aim, &b); } }
+        if (grab >= 0 && byPanel) { auto around = [&](int f, Color c) { const Box& b = fxBox[f]; frame(g, {b.x - 8, b.y, b.w + 16, b.h}, c); }; around(grab, skin().words); if (over >= 0 && over != grab) around(over, skin().quiet); }
         controls2(g); button(g, BStyles, L"Presets"); button(g, BComp, L"All settings"); button(g, BEqReset, L"Reset");
         { // what the distortion does to a wave
-            const Box b{fxBox[FxDistort].x + 158, fxBox[FxDistort].y + 34, 62, 56}; SolidBrush w(skin().well); g.FillRectangle(&w, b.x, b.y, b.w, b.h); Pen ax(skin().grid, 1), l(shown[DistMix] > 0 ? skin().accent : skin().off, 1.8f); l.SetLineJoin(LineJoinRound); g.DrawLine(&ax, b.x, b.y + b.h / 2, b.x + b.w, b.y + b.h / 2); g.DrawLine(&ax, b.x + b.w / 2, b.y, b.x + b.w / 2, b.y + b.h);
+            const Box b{fxBox[FxDistort].x + 156, fxBox[FxDistort].y + 34, 66, 56}; fill(g, b, skin().well); fill(g, {b.x, b.y + b.h / 2, b.w, 1}, skin().grid); fill(g, {b.x + b.w / 2, b.y, 1, b.h}, skin().grid); Pen l(shown[DistMix] > 0 ? skin().words : skin().off, 2); l.SetLineJoin(LineJoinRound);
             std::vector<PointF> v; for (int i = 0; i <= 60; ++i) { const float x = i / 30.f - 1; v.push_back(PointF(b.x + b.w * i / 60, b.y + b.h * (.5f - .42f * std::clamp(Effects::curveAt((int)toReal(DistType, shown[DistType]), shown[DistDrive], x * .6f), -1.15f, 1.15f)))); } g.DrawLines(&l, v.data(), (int)v.size()); }
         equalizer(g); bands(g, bandBar(VFx));
     }
@@ -1428,13 +1406,16 @@ private:
         quiet = !any; return true;
     }
     void equalizer(Graphics& g) {
-        SolidBrush w(skin().well); g.FillRectangle(&w, eq.x, eq.y, eq.w, eq.h); Pen grid(skin().grid, 1), zero(skin().line, 1); for (float hz : {50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f}) { const float x = eq.x + eq.w * octave10(hz); g.DrawLine(&grid, x, eq.y, x, eq.y + eq.h); } for (float db : {-12.f, 12.f}) g.DrawLine(&grid, eq.x, dbY(db), eq.x + eq.w, dbY(db)); g.DrawLine(&zero, eq.x, dbY(0), eq.x + eq.w, dbY(0));
-        if (!quiet) { std::vector<PointF> v; v.push_back(PointF(eq.x, eq.y + eq.h)); for (int k = 0; k < kSpecBars; ++k) v.push_back(PointF(eq.x + eq.w * (k + .5f) / kSpecBars, eq.y + eq.h - spectrum[k] * (eq.h - 4))); v.push_back(PointF(eq.x + eq.w, eq.y + eq.h)); const Color c = skin().level; SolidBrush f(Color(70, c.GetR(), c.GetG(), c.GetB())); g.FillPolygon(&f, v.data(), (int)v.size()); }
+        SolidBrush w(skin().well); g.FillRectangle(&w, eq.x, eq.y, eq.w, eq.h); Pen grid(skin().grid, 1), zero(skin().rule, 1); for (float hz : {50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f}) { const float x = eq.x + eq.w * octave10(hz); g.DrawLine(&grid, x, eq.y, x, eq.y + eq.h); } for (float db : {-12.f, 12.f}) g.DrawLine(&grid, eq.x, dbY(db), eq.x + eq.w, dbY(db)); g.DrawLine(&zero, eq.x, dbY(0), eq.x + eq.w, dbY(0));
+        if (!quiet) { std::vector<PointF> v; v.push_back(PointF(eq.x, eq.y + eq.h)); for (int k = 0; k < kSpecBars; ++k) v.push_back(PointF(eq.x + eq.w * (k + .5f) / kSpecBars, eq.y + eq.h - spectrum[k] * (eq.h - 4))); v.push_back(PointF(eq.x + eq.w, eq.y + eq.h)); const Color c = skin().lamp; SolidBrush f(Color(70, c.GetR(), c.GetG(), c.GetB())); g.FillPolygon(&f, v.data(), (int)v.size()); }
         float v[NumParams]; for (int p = EOn; p <= EHiCut; ++p) v[p] = toReal(p, shown[p]); const bool on = v[EOn] > .5f; v[EOn] = 1; const float sr = (float)ins.synth.sampleRate(); EqBand b[kEqBands]; int id[kEqBands]; const int n = eqStages(v, sr, b, id); std::vector<PointF> c;
         for (int i = 0; i <= 150; ++i) { const float hz = hzAt(i / 150.f); float a = 1; for (int k = 0; k < n; ++k) a *= b[k].gainAt(hz, sr); c.push_back(PointF(eq.x + eq.w * i / 150, std::min(eq.y + eq.h - 1, dbY(20 * std::log10(std::max(a, 1e-4f)))))); }
-        Pen l(on ? skin().accent : skin().off, 2.2f); l.SetLineJoin(LineJoinRound); g.DrawLines(&l, c.data(), (int)c.size());
-        for (int k = 0; k < kPoints6; ++k) { const EqPoint& q = kEqPoints[k]; const bool used = q.gain >= 0 ? std::fabs(v[q.gain]) > .02f : q.freq == ELoCut ? v[ELoCut] > 10.5f : v[EHiCut] < 19900, pick = k == eqPick; const float x = pointX(k), y = pointY(k), r = pick ? 8.f : 6.5f; SolidBrush dot(used && on ? skin().accent : skin().track); g.FillEllipse(&dot, x - r, y - r, 2 * r, 2 * r); if (pick) { Pen ring(skin().text, 1.6f); g.DrawArc(&ring, x - r, y - r, 2 * r, 2 * r, 0, 360); } text(g, std::to_wstring(k + 1), {x - 8, y - 8, 16, 16}, 10.5f, used && on ? skin().onAccent : skin().text, StringAlignmentCenter, FontStyleBold); }
-        text(g, kEqPoints[eqPick].name, {641, eq.y + 74, kCell, 24}, 13, skin().text, StringAlignmentCenter, FontStyleBold); if (!on) text(g, L"Off: click EQ in the signal path", {eq.x, eq.y + 6, eq.w, 18}, 13, skin().accent);
+        Pen l(on ? skin().words : skin().off, 2); l.SetLineJoin(LineJoinRound); g.DrawLines(&l, c.data(), (int)c.size());
+        for (int k = 0; k < kPoints6; ++k) { // a point that does something is a knob's disc, the one in hand is chosen
+            const EqPoint& q = kEqPoints[k]; const bool used = on && (q.gain >= 0 ? std::fabs(v[q.gain]) > .02f : q.freq == ELoCut ? v[ELoCut] > 10.5f : v[EHiCut] < 19900), pick2 = k == eqPick; const float x = pointX(k), y = pointY(k), r = 8;
+            SolidBrush dot(pick2 ? skin().accent : used ? skin().disc : skin().control); g.FillEllipse(&dot, x - r, y - r, 2 * r, 2 * r); text(g, std::to_wstring(k + 1), {x - 8, y - 8, 16, 16}, type::Small, pick2 ? skin().onAccent : used ? skin().pointer : skin().quiet, StringAlignmentCenter, FontStyleBold);
+        }
+        text(g, kEqPoints[eqPick].name, {641, eq.y + 78, kCell, 24}, type::Body, skin().words, StringAlignmentCenter, FontStyleBold); if (!on) text(g, L"Off: click EQ in the signal path", {eq.x, eq.y + 6, eq.w, 18}, type::Body, skin().words);
     }
 
     // ---------- making sounds: works in the background, so nothing stops while it listens ----------
@@ -1446,10 +1427,10 @@ private:
     bool made() { // the window's timer brings the result in as one step for Undo
         if (!making || !making->done) return false; making->t.join(); const auto d = std::move(making->out); making.reset(); busy = -1; const bool multi = ins.synth.isMulticore(); snapshot(); apply(d); (void)multi; heat.reset(); return true;
     }
-    void drop(Graphics& g, int b, const std::wstring& t) { button(g, b, L""); const Box& q = btn[b]; text(g, t, {q.x + 10, q.y, q.w - 26, q.h}, std::clamp((q.w - 28) / (.52f * t.size()), 10.f, 14.f), skin().text, StringAlignmentNear); PointF v[3] = {PointF(q.x + q.w - 17, q.y + q.h / 2 - 3), PointF(q.x + q.w - 8, q.y + q.h / 2 - 3), PointF(q.x + q.w - 12.5f, q.y + q.h / 2 + 3)}; SolidBrush o(skin().accent); g.FillPolygon(&o, v, 3); }
+    void drop(Graphics& g, int b, const std::wstring& t) { const Box& q = btn[b]; if (!inDamage(q)) return; fill(g, q, hover == 1000 + b ? skin().controlHot : skin().control); left(g, t, {q.x + 8, q.y, q.w - 26, q.h}, skin().words); chevron(g, q.x + q.w - 12, q.y + q.h / 2, false, skin().quiet); }
     void stripDraw(Graphics& g) {
         drop(g, BKind, wideText(kCategories[kind])); drop(g, BNature, wideText(kCharacters[nature])); button(g, BHeld, heldNotes ? L"Played" : L"Sequence", !heldNotes);
-        button(g, BNew, busy == BNew ? L"Listening..." : L"New sound", true); button(g, BVary, busy == BVary ? L"..." : L"Vary"); button(g, BPolish, busy == BPolish ? L"..." : L"Polish"); text(g, L"Every sound is levelled and checked first", {24, 616, 302, 18}, 12, skin().soft, StringAlignmentNear);
+        if (inDamage(btn[BNew])) { fill(g, btn[BNew], hover == 1000 + BNew || busy == BNew ? skin().discHot : skin().controlHot); text(g, busy == BNew ? L"Listening..." : L"New sound", btn[BNew], type::Body, skin().words, StringAlignmentCenter, FontStyleBold); } button(g, BVary, busy == BVary ? L"..." : L"Vary"); button(g, BPolish, busy == BPolish ? L"..." : L"Polish");
         for (int i = 0; i < (int)ctls.size(); ++i) if (ctls[i].view == VStrip) control(g, i);
     }
 
@@ -1496,12 +1477,11 @@ private:
     void morph(Graphics& g) {
         overlay(g); const int mode = (int)toReal(MMode, shown[MMode]); static const wchar_t* names[] = {L"Off", L"Stab", L"Loop"}; for (int i = 0; i < 3; ++i) button(g, BMOff + i, names[i], mode == i);
         const Imprint im = ins.synth.imprint.get(); const Nature n = natureOf(im); drop(g, BLibrary, wideText(im.name)); button(g, BLoad, L"Load file"); button(g, BRecord, mic ? L"Stop" : L"Record", mic != nullptr);
-        text(g, !n.rings ? L"No clear tone in it: colours the synth" : n.restless ? L"Speech or a growl: its tone keeps moving" : n.held ? L"Blown or bowed: sounds while you hold the key" : L"Struck or plucked: rings and dies away", {btn[BRecord].x + 98, btn[BRecord].y, 420, 30}, 14, skin().soft, StringAlignmentNear);
-        SolidBrush bk(skin().well); g.FillRectangle(&bk, map.x, map.y, map.w, map.h);
+        text(g, !n.rings ? L"No clear tone in it: colours the synth" : n.restless ? L"Speech or a growl: its tone keeps moving" : n.held ? L"Blown or bowed: sounds while you hold the key" : L"Struck or plucked: rings and dies away", {btn[BRecord].x + 96, btn[BRecord].y, 420, 28}, type::Body, skin().quiet, StringAlignmentNear);
         if (mic) {
-            const size_t at = mic->recorded(), all = 44100 * 12; const float sec = at / 44100.f; SolidBrush on(skin().accent);
+            const size_t at = mic->recorded(), all = 44100 * 12; const float sec = at / 44100.f; SolidBrush on(skin().words);
             for (int i = 0; i < 264; ++i) { const size_t c = (size_t)(i * all / 264); if (c >= at) break; int pk = 0; for (size_t k = c; k < std::min(at, c + all / 264); k += 8) pk = std::max(pk, std::abs((int)mic->data()[k])); const float h = std::max(2.f, map.h * pk / 32768.f); g.FillRectangle(&on, map.x + map.w * i / 264, map.y + (map.h - h) / 2, map.w / 264 - 1, h); }
-            wchar_t t[48]; swprintf(t, 48, L"Recording %.1f s of 12 s", sec); text(g, t, {map.x + 10, map.y + 6, 240, 20}, 14, skin().text, StringAlignmentNear);
+            wchar_t t[48]; swprintf(t, 48, L"Recording %.1f s of 12 s", sec); text(g, t, {map.x + 10, map.y + 6, 240, 20}, type::Body, skin().words, StringAlignmentNear);
         } else if (im.frames > 1) {
             if (!heat) { // time runs right, low tones at the bottom
                 const int cols = std::min(im.frames, 528); heat.reset(new Bitmap(cols, kBands, PixelFormat32bppARGB));
@@ -1512,22 +1492,21 @@ private:
             }
             g.SetInterpolationMode(InterpolationModeHighQualityBilinear); ImageAttributes ia; ia.SetWrapMode(WrapModeTileFlipXY);
             g.DrawImage(heat.get(), RectF(map.x, map.y, map.w, map.h), 0, 0, (REAL)heat->GetWidth(), (REAL)heat->GetHeight(), UnitPixel, &ia);
-            if (mode) { const float x = map.x + map.w * ins.synth.morphPosition(); SolidBrush w(skin().text); g.FillRectangle(&w, x - 1, map.y, 2.f, map.h); }
-            wchar_t t[32]; swprintf(t, 32, L"%.1f s", im.frames / kFrameRate); text(g, t, {map.x + map.w - 70, map.y + 4, 62, 18}, 12, skin().text, StringAlignmentFar);
+            if (mode) { const float x = map.x + map.w * ins.synth.morphPosition(); fill(g, {x - 1, map.y, 2, map.h}, skin().accent); }
+            wchar_t t[32]; swprintf(t, 32, L"%.1f s", im.frames / kFrameRate); text(g, t, {map.x + map.w - 70, map.y + 4, 62, 18}, type::Body, skin().words, StringAlignmentFar);
         }
-        text(g, L"High", {map.x - 46, map.y, 40, 18}, 12, skin().soft, StringAlignmentFar); text(g, L"Low", {map.x - 46, map.y + map.h - 18, 40, 18}, 12, skin().soft, StringAlignmentFar);
-        text(g, L"Synth", {ed.x + 18, 318, 130, 28}, 17, skin().text, StringAlignmentFar, FontStyleBold); text(g, wideText(im.name), {ed.x + 944, 318, 140, 28}, 17, skin().text, StringAlignmentNear, FontStyleBold);
-        text(g, L"Turn it into", {ed.x + 18, btn[BRole1].y, 130, 32}, 14, skin().soft, StringAlignmentFar); for (int i = 0; i < kNumRoles; ++i) button(g, BRole1 + i, busy == BRole1 + i ? L"Listening..." : wideText(kRoles[i]).c_str(), busy == BRole1 + i);
-        std::wstring line = note; float tx = ed.x + 18, ty = ed.y + ed.h - 80;
+        left(g, L"High", {kLeft, map.y, 40, 18}, skin().quiet); left(g, L"Low", {kLeft, map.y + map.h - 18, 40, 18}, skin().quiet);
+        text(g, L"Synth", {kLeft, 320, 130, 28}, type::Lead, skin().words, StringAlignmentFar, FontStyleBold); text(g, fit(wideText(im.name), type::Lead, 124), {974, 320, 130, 28}, type::Lead, skin().words, StringAlignmentNear, FontStyleBold);
+        text(g, L"Turn it into", {kLeft, btn[BRole1].y, 130, 32}, type::Body, skin().quiet, StringAlignmentFar); for (int i = 0; i < kNumRoles; ++i) button(g, BRole1 + i, busy == BRole1 + i ? L"Listening..." : wideText(kRoles[i]).c_str(), busy == BRole1 + i);
+        std::wstring line = note; const float tx = kLeft, ty = 428;
         if (longSource()) { button(g, BEarlier, L"Earlier"); button(g, BLater, L"Later"); const int a = (int)sourceAt, total = (int)(source.size() / sourceRate), b = std::min(total, a + 12); if (line.empty()) { wchar_t t[80]; swprintf(t, 80, L"Using %d:%02d to %d:%02d of %d:%02d", a / 60, a % 60, b / 60, b % 60, total / 60, total % 60); line = t; } }
-        if (!line.empty()) text(g, line, {tx, ty, 500, 34}, 14, note.empty() ? skin().soft : skin().accent, StringAlignmentNear);
-        else { text(g, L"Slide from the synth towards the recording, or let one click", {tx, ty + 4, 500, 20}, 14, skin().soft, StringAlignmentNear); text(g, L"build a finished sound around it. Any WAV or MP3 will do:", {tx, ty + 24, 500, 20}, 14, skin().soft, StringAlignmentNear); text(g, L"drop one on the window, or record up to 12 seconds.", {tx, ty + 44, 500, 20}, 14, skin().soft, StringAlignmentNear); }
+        if (!line.empty()) left(g, line, {tx, ty, 530, 20}, note.empty() ? skin().quiet : skin().words);
+        else { static const wchar_t* help[3] = {L"Slide from the synth towards the recording, or let one click build a finished", L"sound around it. Any WAV or MP3 will do: drop one on the window, or record", L"up to 12 seconds."}; for (int i = 0; i < 3; ++i) left(g, help[i], {tx, ty + 18.f * i, 530, 18}, skin().quiet); }
     }
-    void fader(Graphics& g, const Ctl& c, bool hot) { // the long Morph slider
-        const Box& b = c.b; const float v = shown[c.p], x0 = b.x + 14, w = b.w - 28, cy = b.y + b.h / 2, x = x0 + w * v; const bool on = shown[MMode] > .25f; LinearGradientBrush way(PointF(x0, 0), PointF(x0 + w, 0), skin().level, skin().accent); SolidBrush idle2(skin().track), well(skin().well);
-        g.FillRectangle(&well, x0 - 4, cy - 8, w + 8, 16.f); if (on) g.FillRectangle(&way, x0, cy - 4, w, 8.f); else g.FillRectangle(&idle2, x0, cy - 4, w, 8.f); Pen tick(skin().line, 1); for (int k = 0; k <= 10; ++k) g.DrawLine(&tick, x0 + w * k / 10, cy + 12, x0 + w * k / 10, cy + (k % 5 ? 16.f : 20.f));
-        PointF q[5] = {PointF(x - 14, cy - 19), PointF(x + 14, cy - 19), PointF(x + 14, cy + 8), PointF(x, cy + 19), PointF(x - 14, cy + 8)}; LinearGradientBrush cap(PointF(0, cy - 20), PointF(0, cy + 20), hot ? skin().rimHot : skin().rimA, skin().rimB); g.FillPolygon(&cap, q, 5);
-        wchar_t t[8]; swprintf(t, 8, L"%d", (int)std::lround(v * 100)); text(g, t, {x - 16, cy - 18, 32, 24}, 13, Color(255, 12, 24, 64), StringAlignmentCenter, FontStyleBold);
+    void fader(Graphics& g, const Ctl& c, bool hot) { // the long Morph slider, with its number on the cap
+        const Box& b = c.b; const float v = shown[c.p], x0 = b.x + 14, w = b.w - 28, cy = b.y + b.h / 2, x = x0 + w * v; const bool on = shown[MMode] > .25f;
+        meterBar(g, {x0, cy - 4, w, 8}, 0, v, on ? skin().accent : skin().off); for (int k = 0; k <= 10; ++k) fill(g, {x0 + w * k / 10 - (k == 10), cy + 12, 1, k % 5 ? 4.f : 8.f}, skin().quiet);
+        fill(g, {x - 20, cy - 14, 40, 28}, hot ? skin().discHot : skin().disc); fill(g, {x - 1, cy + 9, 2, 5}, skin().pointer); wchar_t t[8]; swprintf(t, 8, L"%d", (int)std::lround(v * 100)); text(g, t, {x - 20, cy - 14, 40, 24}, type::Title, skin().pointer, StringAlignmentCenter, FontStyleBold);
     }
 
     void close() { stopRecording(false); ins.synth.compressor().solo = -1; controls::state().teach = -1; if (win) win->searchEnd(); editing = tab; relayout(); if (win && editing == VSeq && chopPage) chopSearch(); else if (editing == VBrowse) homeSearch(); }
@@ -1661,188 +1640,153 @@ private:
     }
 
     // ---------- drawing ----------
-    void pickFont() {
-        for (int i = 0; platform::kFonts[i]; ++i) { family.reset(new FontFamily(platform::kFonts[i])); if (family->IsAvailable()) return; }
-        family.reset(FontFamily::GenericSansSerif()->Clone());
-    }
     void text(Graphics& g, const std::wstring& s, const Box& b, float size, Color c, StringAlignment al = StringAlignmentCenter, int style = FontStyleRegular) {
         if (!inDamage(b)) return;
 #ifdef _WIN32 // making a GDI+ font costs more than drawing with it: the window keeps the few sizes it uses
-        const int key = (int)std::lround(size * 8) * 8 + style; auto& slot = fonts[key]; if (!slot) slot.reset(new Font(family.get(), size, family->IsStyleAvailable(style) ? style : FontStyleRegular, UnitPixel)); const Font& f = *slot;
+        const bool title = style & FontStyleBold; const int key = (int)std::lround(size * 8) * 8 + title; auto& slot = fonts[key]; if (!slot) slot.reset(new Font(face.family(title), size, face.style(title), UnitPixel)); const Font& f = *slot;
         auto& sf = formats[al]; if (!sf) { sf.reset(new StringFormat(StringFormat::GenericTypographic())); sf->SetAlignment(al); sf->SetLineAlignment(StringAlignmentCenter); sf->SetFormatFlags(StringFormatFlagsNoWrap); } SolidBrush br(c);
         g.DrawString(s.c_str(), -1, &f, RectF(b.x, b.y, b.w, b.h), sf.get(), &br);
 #else
-        Font f(family.get(), size, family->IsStyleAvailable(style) ? style : FontStyleRegular, UnitPixel); SolidBrush br(c);
+        const bool title = style & FontStyleBold; Font f(face.family(title), size, face.style(title), UnitPixel); SolidBrush br(c);
         StringFormat sf(StringFormat::GenericTypographic()); sf.SetAlignment(al); sf.SetLineAlignment(StringAlignmentCenter); sf.SetFormatFlags(StringFormatFlagsNoWrap);
         g.DrawString(s.c_str(), -1, &f, RectF(b.x, b.y, b.w, b.h), &sf, &br);
 #endif
     }
-    // a plate with one corner swept away by a blade curve
-    static void plate(GraphicsPath& p, const Box& b, float cut) {
-        p.AddLine(b.x, b.y, b.x + b.w - cut * 1.6f, b.y);
-        p.AddBezier(b.x + b.w - cut * 1.6f, b.y, b.x + b.w - cut * .7f, b.y + cut * .1f, b.x + b.w - cut * .1f, b.y + cut * .5f, b.x + b.w, b.y + cut * 1.3f);
-        p.AddLine(b.x + b.w, b.y + cut * 1.3f, b.x + b.w, b.y + b.h); p.AddLine(b.x + b.w, b.y + b.h, b.x, b.y + b.h); p.CloseFigure();
+    // The pieces every page is built from (1.13). Text that could run out of its box goes through fit().
+    static std::wstring fit(const std::wstring& s, float size, float w) { if (type::width(s, size) <= w) return s; std::wstring t = s; while (!t.empty() && type::width(t, size) + size * .77f > w) t.pop_back(); while (!t.empty() && t.back() == L' ') t.pop_back(); return t + L"\x2026"; }
+    void title(Graphics& g, const std::wstring& s, float x, float y, bool lit = true) { text(g, s, {x, y, 300, 20}, type::Title, lit ? skin().words : skin().quiet, StringAlignmentNear, FontStyleBold); }
+    void left(Graphics& g, const std::wstring& s, const Box& b, Color c, float size = type::Body) { text(g, fit(s, size, b.w), b, size, c, StringAlignmentNear); }
+    void value(Graphics& g, const Box& b, const std::wstring& t, bool hot, bool lit = true) { fill(g, b, hot ? skin().controlHot : skin().control); const float s = type::width(t, type::Body) > b.w - 8 ? type::Small : type::Body; text(g, fit(t, s, b.w - 4), b, s, lit ? skin().words : skin().off); } // a box that opens a menu
+    void scroll(Graphics& g, const Box& l, int rows, int of, int from) { if (of <= rows) return; const float h = std::max(16.f, l.h * rows / of), y = l.y + (l.h - h) * from / std::max(1, of - rows); fill(g, {l.x + l.w - 6, l.y, 6, l.h}, skin().wellAlt); fill(g, {l.x + l.w - 6, y, 6, h}, skin().quiet); }
+    void listRow(Graphics& g, const Box& b, bool on, bool hot) { if (on || hot) fill(g, b, on ? skin().accent : skin().control); }
+    void meterBar(Graphics& g, const Box& b, float from, float to, Color c) { fill(g, b, skin().track); if (to > from) fill(g, {b.x + b.w * from, b.y, b.w * (to - from), b.h}, c); }
+    void searchField(Graphics& g, const Box& s) { fill(g, s, skin().field); frame(g, {s.x - 1, s.y - 1, s.w + 2, s.h + 2}, skin().off); }
+    void fill(Graphics& g, const Box& b, Color c) { SolidBrush f(c); g.FillRectangle(&f, b.x, b.y, b.w, b.h); }
+    void frame(Graphics& g, const Box& b, Color c) { Pen o(c, 1); g.DrawRectangle(&o, b.x + .5f, b.y + .5f, b.w - 1, b.h - 1); } // inside its box, on whole pixels
+    void chevron(Graphics& g, float cx, float cy, bool up, Color c) { SolidBrush f(c); const float d = up ? -1.f : 1.f; PointF v[3] = {PointF(cx - 4, cy - 2 * d), PointF(cx + 4, cy - 2 * d), PointF(cx, cy + 3 * d)}; g.FillPolygon(&f, v, 3); }
+    void tooth(Graphics& g, float x, float y, Color c) { SolidBrush f(c); PointF v[3] = {PointF(x, y), PointF(x + 8, y), PointF(x + 8, y + 8)}; g.FillPolygon(&f, v, 3); } // the lamp: one saw tooth, only where something is at work
+
+    void background(Graphics& g) { // the still parts, drawn once: the header and its edge, the page's band, the foot
+        fill(g, {0, 0, W, H}, skin().ground); fill(g, {0, 0, W, kHead}, skin().band); fill(g, {0, kHead, W, 2}, skin().edge); fill(g, {0, kFoot, W, H - kFoot}, skin().band); nameDraw(g);
+        auto band = [&](float to) { fill(g, {0, kTop, W, to - kTop}, skin().well); };
+        switch (editing) {
+            case VSynth: band(198); break; case VSeq: if (chopPage) { band(138); fill(g, {0, 138, 536, kFoot - 138}, skin().well); } else band(420); break;
+            case VMorph: band(304); break; case VFx: band(124); break; case VUnison: band(240); break; case VComp: band(172); break; case VCtl: band(118); break;
+            case VBrowse: fill(g, {kListX, kTop, kListW, kFoot - kTop}, skin().well); break; default: band(446);
+        }
+        if (kbShown) { fill(g, {0, H, W, KB}, skin().band); fill(g, {0, H, W, 1}, skin().rule); }
     }
-    static void teeth(GraphicsPath& p, float x, float y, float w, int n, float h) { // leaning saw teeth along a line
-        const float s = w / n; std::vector<PointF> v; v.push_back(PointF(x, y));
-        for (int i = 0; i < n; ++i) { v.push_back(PointF(x + s * i + s * .82f, y + h)); v.push_back(PointF(x + s * (i + 1), y)); }
-        p.AddPolygon(v.data(), (int)v.size());
+    void nameDraw(Graphics& g) { // the only ornament in the window: the name, its saw teeth set to the letters over them
+        const float x = 18, y = 47, cap = 31; SolidBrush a(skin().logo), b(skin().accent); GraphicsPath p, q; wordmark::add(p, wordmark::kTappar, x, y, cap); wordmark::add(q, wordmark::kSaw, x, y, cap); wordmark::add(q, wordmark::kTeeth, x, y, cap); g.FillPath(&a, &p); g.FillPath(&b, &q);
     }
 
-    void background(Graphics& g) {
-        LinearGradientBrush bg(PointF(0, 0), PointF(0, H), skin().top, skin().bottom); g.FillRectangle(&bg, 0, 0, W, H);
-        // two long cutting edges sweeping through the panel
-        for (int i = 0; i < 2; ++i) {
-            GraphicsPath p; const float o = i * 330.f;
-            p.AddBezier(PointF(250 + o, H), PointF(420 + o, 470), PointF(650 + o, 250), PointF(1010 + o, 60));
-            p.AddBezier(PointF(1010 + o, 60), PointF(740 + o, 290), PointF(560 + o, 480), PointF(470 + o, H)); p.CloseFigure();
-            LinearGradientBrush b(PointF(250 + o, H), PointF(1010 + o, 60), skin().beamA, skin().beamB); g.FillPath(&b, &p);
-        }
-        // header: steel-edged blade with orange teeth
-        GraphicsPath head; head.AddLine(0, 0, W, 0); head.AddLine(W, 0, W, 58);
-        head.AddBezier(PointF(W, 58), PointF(840, 82), PointF(330, 84), PointF(0, 72)); head.CloseFigure();
-        LinearGradientBrush hb(PointF(0, 0), PointF(0, 80), skin().headA, skin().headB); g.FillPath(&hb, &head);
-        Pen edge(skin().edge, 2.4f); g.DrawBezier(&edge, PointF(W, 58), PointF(840, 82), PointF(330, 84), PointF(0, 72));
-        Pen glint(Color(120, 245, 126, 32), 1.2f); g.DrawBezier(&glint, PointF(W, 61), PointF(840, 85), PointF(330, 87), PointF(0, 75));
-        wordmark(g);
-        for (auto& s : secs) {
-            if (s.view != VStrip && s.view != tab) continue; GraphicsPath p; plate(p, s.b, 16); SolidBrush f(skin().plate); g.FillPath(&f, &p);
-            Pen o(skin().plateLine, 1); g.DrawPath(&o, &p);
-        }
-        if (tab == VSynth) { SolidBrush w(skin().well); for (auto& b : waveBox) g.FillRectangle(&w, b.x, b.y, b.w, b.h); }
-        if (kbShown) { LinearGradientBrush kb(PointF(0, H), PointF(0, H + KB), skin().headB, skin().headA); g.FillRectangle(&kb, 0, H, W, KB); Pen e(skin().edge, 2); g.DrawLine(&e, 0.f, H + 1.f, (float)W, H + 1.f); } // the keyboard's own steel plate
+    void knobDraw(Graphics& g, float cx, float cy, float r, float v, bool bipolar, bool hot, bool dim = false) { // flat: an arc for the value, a disc, a pointer
+        const float a0 = 135, sweep = 270, w = r > 40 ? 8.f : r > 20 ? 4.f : 3.f; Pen track(skin().track, w), val(dim ? skin().off : skin().accent, w); g.DrawArc(&track, cx - r, cy - r, 2 * r, 2 * r, a0, sweep);
+        const float from = bipolar ? .5f : 0; if (std::fabs(v - from) > .003f) g.DrawArc(&val, cx - r, cy - r, 2 * r, 2 * r, a0 + sweep * std::min(v, from), sweep * std::fabs(v - from));
+        if (bipolar) fill(g, {cx - 1, cy - r - w / 2, 2, w}, dim ? skin().off : skin().words); // a two-way knob shows its middle
+        const float q = r - w / 2 - (r > 40 ? 6.f : 3.f); SolidBrush disc(dim ? skin().control : hot ? skin().discHot : skin().disc); g.FillEllipse(&disc, cx - q, cy - q, 2 * q, 2 * q);
+        const float an = (a0 + sweep * v) * 3.14159265f / 180, co = std::cos(an), si = std::sin(an); Pen hand(dim ? skin().off : skin().pointer, r > 40 ? 4.f : 2.4f); g.DrawLine(&hand, cx + co * q * .35f, cy + si * q * .35f, cx + co * q, cy + si * q);
     }
-#ifdef _WIN32
-    void wordmark(Graphics& g) { // plain heavy lettering; the only ornament is a row of saw teeth under SAW
-        GraphicsPath a, b; StringFormat sf(StringFormat::GenericTypographic());
-        const int st = family->IsStyleAvailable(FontStyleBold) ? FontStyleBold : FontStyleRegular;
-        a.AddString(L"Tappar", -1, family.get(), st, 42, PointF(0, 0), &sf); RectF ra; a.GetBounds(&ra);
-        b.AddString(L"SAW", -1, family.get(), st, 42, PointF(0, 0), &sf); RectF rb; b.GetBounds(&rb);
-        const float baseY = 14; float capA = rb.Height;
-        Matrix ma(1, 0, -.16f, 1, 24 - ra.X + 8, baseY - rb.Y), mb(1, 0, -.16f, 1, 24 + ra.Width + 8 + 5 - rb.X, baseY - rb.Y);
-        a.Transform(&ma); b.Transform(&mb); SolidBrush wh(skin().logo), orr(skin().accent); g.FillPath(&wh, &a); g.FillPath(&orr, &b);
-        RectF r; b.GetBounds(&r); GraphicsPath t; teeth(t, r.X - 2, baseY + capA + 3, r.Width + 2, 9, 7); g.FillPath(&orr, &t);
-    }
-#else
-    void wordmark(Graphics& g) { // leaning capitals through a sheared drawing state
-        NSFont* f = family->make(42, true); if (!f) f = [NSFont boldSystemFontOfSize:42];
-        NSString* a = @"Tappar"; NSString* b = @"SAW"; [NSGraphicsContext saveGraphicsState];
-        NSDictionary* white = [NSDictionary dictionaryWithObjectsAndKeys:f, NSFontAttributeName, skin().logo.ns(), NSForegroundColorAttributeName, nil]; NSDictionary* orange = [NSDictionary dictionaryWithObjectsAndKeys:f, NSFontAttributeName, skin().accent.ns(), NSForegroundColorAttributeName, nil];
-        const float w1 = [a sizeWithAttributes:white].width, w2 = [b sizeWithAttributes:orange].width, cap = [f capHeight] > 0 ? [f capHeight] : 30, top = 14 + cap - [f ascender], fit = std::min(1.f, 232 / (w1 + w2));
-        NSAffineTransform* t = [NSAffineTransform transform]; NSAffineTransformStruct m = {fit, 0, -.16, 1, 34, 0}; [t setTransformStruct:m]; [t concat];
-        [a drawAtPoint:NSMakePoint(0, top) withAttributes:white]; [b drawAtPoint:NSMakePoint(w1 + 3, top) withAttributes:orange]; [NSGraphicsContext restoreGraphicsState];
-        const float x = 34 + (w1 + 3) * fit - .16f * (14 + cap); GraphicsPath p; teeth(p, x, 14 + cap + 3, w2 * fit + 2, 9, 7); SolidBrush o(skin().accent); g.FillPath(&o, &p);
-    }
-#endif
-
-    void knobDraw(Graphics& g, float cx, float cy, float r, float v, bool bipolar, bool hot) {
-        const float a0 = 135, sweep = 270; Pen track(skin().track, r * .17f); g.DrawArc(&track, cx - r, cy - r, 2 * r, 2 * r, a0, sweep);
-        const float from = bipolar ? .5f : 0; Pen val(skin().accent, r * .17f);
-        if (std::fabs(v - from) > .003f) g.DrawArc(&val, cx - r, cy - r, 2 * r, 2 * r, a0 + sweep * std::min(v, from), sweep * std::fabs(v - from));
-        const float q = r * .76f;
-        LinearGradientBrush rim(PointF(cx - q, cy - q - 1), PointF(cx + q, cy + q + 1), hot ? skin().rimHot : skin().rimA, skin().rimB); g.FillEllipse(&rim, cx - q, cy - q, 2 * q, 2 * q);
-        const float c = q * .84f; LinearGradientBrush cap(PointF(cx, cy - c - 1), PointF(cx, cy + c + 1), skin().capA, skin().capB); g.FillEllipse(&cap, cx - c, cy - c, 2 * c, 2 * c);
-        const float an = (a0 + sweep * v) * 3.14159265f / 180, co = std::cos(an), si = std::sin(an); // wedge pointer, sharp end outwards
-        PointF w[3] = {PointF(cx + co * q * .97f, cy + si * q * .97f), PointF(cx + co * q * .28f - si * r * .12f, cy + si * q * .28f + co * r * .12f), PointF(cx + co * q * .28f + si * r * .12f, cy + si * q * .28f - co * r * .12f)};
-        SolidBrush wb(skin().pointer); g.FillPolygon(&wb, w, 3);
-    }
-    Box selectBox(const Ctl& c) const { return c.b.h < 30 ? c.b : Box{c.b.x + (c.b.w < 60 ? 1 : 8), c.b.y + (c.b.h > 70 ? 14 : c.b.h < 60 ? 6 : 12), c.b.w - (c.b.w < 60 ? 3 : 16), 24}; }
-    void selector(Graphics& g, const Ctl& c, bool hot) {
-        char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); const bool narrow = b.w < 70; std::wstring word = wideText(t);
-        if (c.p == BassMono) { const bool on = shown[c.p] > .5f; SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h); text(g, c.label, b, 11.5f, on ? skin().onAccent : skin().text, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular); return; } // a switch that carries its own name
- for (int o = 0; o < kOscs; ++o) if (c.p == kOsc[o].wave) word = o == 0 && model() ? wideText(kInstruments[model()]) : superSaw(o) ? L"Super Saw" : waveName(o, (int)toReal(c.p, shown[c.p]));
-        if (c.p == FDriveType) word += L" drive";
-        SolidBrush f(hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-        text(g, word, narrow ? Box{b.x - 4, b.y, b.w + 8, b.h} : Box{b.x + 9, b.y, b.w - 22, b.h}, std::clamp((narrow ? b.w - 2 : b.w - 29) / (.52f * word.size()), 9.5f, 13.f), skin().text, narrow ? StringAlignmentCenter : StringAlignmentNear);
-        if (!narrow) { PointF v[3] = {PointF(b.x + b.w - 15, b.y + 10), PointF(b.x + b.w - 7, b.y + 10), PointF(b.x + b.w - 11, b.y + 15)}; SolidBrush ob(skin().accent); g.FillPolygon(&ob, v, 3); }
+    Box selectBox(const Ctl& c) const { const Box& b = c.b; return b.h < 30 ? b : b.w < 60 ? Box{b.x + 1, b.y + 12, b.w - 3, 24} : b.w < 100 ? Box{b.x + 8, b.y + 12, b.w - 16, 24} : Box{b.x, b.y + 12, b.w - 8, 24}; } // a wide one starts where the title over it does
+    void selector(Graphics& g, const Ctl& c, bool hot, bool dim) {
+        char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); std::wstring word = wideText(t); const Color ink = dim ? skin().off : skin().words;
+        if (c.p == BassMono) { const bool on = shown[c.p] > .5f; fill(g, b, on ? skin().accent : hot ? skin().controlHot : skin().control); text(g, c.label, b, type::Body, on ? skin().onAccent : skin().words, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular); return; } // a switch that carries its own name
+        for (int o = 0; o < kOscs; ++o) if (c.p == kOsc[o].wave) word = o == 0 && model() ? wideText(kInstruments[model()]) : superSaw(o) ? L"Super Saw" : waveName(o, (int)toReal(c.p, shown[c.p]));
+        if (c.p == FDriveType) word += L" drive"; fill(g, b, hot ? skin().controlHot : skin().control);
+        if (b.w < 70) { text(g, word, {b.x - 4, b.y, b.w + 8, b.h}, type::Body, ink); return; } // short words, no arrow
+        text(g, fit(word, type::Body, b.w - 28), {b.x + 8, b.y, b.w - 24, b.h}, type::Body, ink, StringAlignmentNear); chevron(g, b.x + b.w - 12, b.y + b.h / 2, false, dim ? skin().off : skin().quiet);
     }
     bool idle(int p) const { return p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
     void control(Graphics& g, int i) {
-        const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(b)) return;
-        char t[40]; formatValue(c.p, v, t, sizeof t);
-        if (c.t == Ruler) return; // drawn with the steps
-        struct Veil { Graphics& g; const Box& b; bool on; ~Veil() { if (on) { const Color o = skin().overlay; SolidBrush dim(Color(140, o.GetR(), o.GetG(), o.GetB())); g.FillRectangle(&dim, b.x, b.y, b.w, b.h); } } } veil{g, b, (idle(c.p) || (c.p == LFilter && c.b.x > 850 && shown[FLfo] > 0) || (c.view == VFx && c.p >= ELoCut && c.p <= EHiCut && shown[EOn] < .5f)) && !hot}; // no use at the moment
-        const bool synced = (c.p == LRate && shown[LSync] > 0) || (c.p == L2Rate && shown[L2Sync] > 0) || (c.p == L3Rate && shown[L3Sync] > 0); const std::wstring label = synced ? L"Synced" : hot && c.t != Select ? wideText(t) : c.label ? c.label : wideText(kParams[c.p].label); const Color lc = hot ? skin().text : skin().soft;
+        const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(b) || c.t == Ruler || c.t == Split) return; // those two are drawn with the steps and the bands
+        if (c.t == Fader) { fader(g, c, hot); return; } char t[40]; formatValue(c.p, v, t, sizeof t);
+        const bool dim = (idle(c.p) || (c.p == LFilter && c.view == VSynth && c.b.x > 700 && shown[FLfo] > 0) || (c.view == VFx && c.p >= ELoCut && c.p <= EHiCut && shown[EOn] < .5f)) && !hot; // no use at the moment
+        const bool synced = (c.p == LRate && shown[LSync] > 0) || (c.p == L2Rate && shown[L2Sync] > 0) || (c.p == L3Rate && shown[L3Sync] > 0); const std::wstring label = synced ? L"Synced" : hot && c.t != Select ? wideText(t) : c.label ? c.label : wideText(kParams[c.p].label); const Color lc = dim ? skin().off : hot ? skin().words : skin().quiet;
         const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == O3Semi || c.p == O3Fine || c.p == PEnv || c.p == MShift || c.p == ELoG || c.p == E1G || c.p == E2G || c.p == EHiG;
-        if (c.t == Split) return; if (c.t == Fader) { fader(g, c, hot); return; }
+        const Box under{b.x - 12, b.y + b.h - 20, b.w + 24, 18};
         if (c.t == Mini) { // name, a bar, the value; an effect at zero says Off
-            const Box r = miniBar(c); const float cy = b.y + b.h / 2; text(g, c.label ? c.label : wideText(kParams[c.p].label), {b.x, b.y, 76, b.h}, 13, hot ? skin().text : skin().soft, StringAlignmentNear);
-            SolidBrush tr(skin().track), on(skin().accent); g.FillRectangle(&tr, r.x, cy - 3, r.w, 6.f); if (v > 0) g.FillRectangle(&on, r.x, cy - 3, r.w * v, 6.f);
-            if (hot || v > 0) { LinearGradientBrush cap(PointF(0, cy - 7), PointF(0, cy + 7), hot ? skin().rimHot : skin().rimA, skin().rimB); g.FillRectangle(&cap, r.x + r.w * v - 3, cy - 7, 6.f, 14.f); }
-            text(g, v > 0 ? wideText(t) : std::wstring(L"Off"), {b.x + b.w - 42, b.y, 42, b.h}, 12, v > 0 ? skin().text : skin().off, StringAlignmentFar); return;
+            const Box q = miniBar(c); const float cy = b.y + b.h / 2, x = q.x + q.w * v; text(g, c.label ? c.label : wideText(kParams[c.p].label), {b.x, b.y, 76, b.h}, type::Body, hot ? skin().words : skin().quiet, StringAlignmentNear);
+            meterBar(g, {q.x, cy - 2, q.w, 4}, 0, v, skin().accent); if (hot || v > 0) { fill(g, {x - 4, cy - 7, 8, 14}, hot ? skin().discHot : skin().disc); fill(g, {x - 1, cy - 4, 2, 8}, skin().pointer); }
+            text(g, v > 0 ? wideText(t) : std::wstring(L"Off"), {b.x + b.w - 42, b.y, 42, b.h}, type::Body, v > 0 ? skin().words : skin().off, StringAlignmentFar); return;
         }
-        if (c.t == Select) { selector(g, c, hot); if (b.h > 30) text(g, label, {b.x - 7, b.y + b.h - 20, b.w + 14, 18}, c.p == BassMono ? 12.f : 13.f, lc); }
-        else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 58, 48, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, 15, lc); }
-        else if (c.t == Knob) { const float r = b.h > 90 ? 28.f : b.w < 60 ? 18.f : b.w >= 73 && b.h >= 70 ? 22.f : 20.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 22 - r, r, v, bip, hot); { const bool tight = (b.w < 50 && label.size() > 7) || (b.w < 60 && label.size() > 8); text(g, label, {b.x - (tight ? 8 : 4), b.y + b.h - 20, b.w + (tight ? 16 : 8), 18}, tight ? (b.w < 50 ? 11.f : 11.5f) : b.w < 50 ? 12.f : 13.f, lc); } /* long instrument knob names such as Resonance (1.11) */ }
-        else {
-            const float cx = b.x + b.w / 2, top = b.y + 10, len = b.h - 48; SolidBrush tr(skin().track), on(skin().accent); g.FillRectangle(&tr, cx - 2.5f, top, 5.f, len); const float y = top + len * (1 - v); g.FillRectangle(&on, cx - 2.5f, y, 5.f, top + len - y);
-            PointF w[5] = {PointF(cx - 13, y - 7), PointF(cx + 8, y - 7), PointF(cx + 15, y), PointF(cx + 8, y + 7), PointF(cx - 13, y + 7)}; // cap with a ground edge
-            LinearGradientBrush cap(PointF(0, y - 8), PointF(0, y + 8), hot ? skin().rimHot : skin().rimA, skin().rimB); g.FillPolygon(&cap, w, 5); Pen l(skin().capB, 1.6f); g.DrawLine(&l, cx - 10, y, cx + 7, y);
-            text(g, label, {b.x - 4, b.y + b.h - 20, b.w + 8, 18}, hot ? 12.f : 14.f, lc);
+        if (c.t == Select) { selector(g, c, hot, dim); if (b.h > 30) { const Box q = selectBox(c); if (q.w >= 100) left(g, label, {q.x, under.y, q.w, 18}, lc); else text(g, label, {q.x - 12, under.y, q.w + 24, 18}, type::Body, lc); } } // under a wide one the name starts where the box does
+        else if (c.t == Big) { const float r = 52; knobDraw(g, b.x + b.w / 2, b.y + 8 + r, r, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, type::Title, skin().words, StringAlignmentCenter, FontStyleBold); }
+        else if (c.t == Knob) { const float r = b.w < 60 || b.h < 66 ? 17.f : 22.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 24 - r, r, v, bip, hot, dim); text(g, label, under, type::Body, lc); }
+        else { // a slider: the same line and disc, straightened out
+            const float cx = b.x + b.w / 2, top = b.y + 8, len = b.h - 38, y = top + len * (1 - v); fill(g, {cx - 2, top, 4, len}, skin().track); fill(g, {cx - 2, y, 4, top + len - y}, skin().accent); cap(g, cx, y, 22, hot); text(g, label, under, type::Body, lc);
         }
     }
+    void cap(Graphics& g, float cx, float y, float w, bool hot) { fill(g, {cx - w / 2, y - 5, w, 10}, hot ? skin().discHot : skin().disc); fill(g, {cx - w / 2 + 3, y - 1, w - 6, 2}, skin().pointer); } // what a slider is held by
     // A small line picture of the instrument's family where Osc 1's wave is drawn (1.11): keys, strings, a bell or a tube.
-    void insPicture(Graphics& g, int fam, const Box& b) {
-        Pen p(skin().accent, 2); SolidBrush f(skin().accent); const float x = b.x, y = b.y, w = b.w, h = b.h, cx = x + w / 2;
-        if (fam == FamEPiano || fam == FamPiano) {
-            const float kx = x + 12, ky = y + 40, kw = (w - 24) / 7, kh = h - 54; for (int i = 0; i < 7; ++i) g.DrawRectangle(&p, kx + kw * i, ky, kw, kh);
-            for (int i : {0, 1, 3, 4, 5}) g.FillRectangle(&f, kx + kw * (i + 1) - kw * .3f, ky, kw * .6f, kh * .58f);
-            if (fam == FamEPiano) { PointF v[17]; for (int i = 0; i < 17; ++i) v[i] = PointF(kx + (w - 24) * i / 16.f, y + 22 - 8 * std::sin(i * .785398f)); g.DrawLines(&p, v, 17); } // the tine's ring
-            else g.DrawBezier(&p, PointF(kx, ky - 6), PointF(kx + 10, y + 10), PointF(kx + w - 34, y + 12), PointF(kx + w - 24, ky - 6)); // the lid
-        } else if (fam == FamGuitar) { // a guitar from the front: the body's two bouts, the sound hole, the neck and its strings (1.12)
-            const float bx = x + 10, by = y + h / 2; g.DrawEllipse(&p, bx, by - 26, 34.f, 52.f); g.DrawEllipse(&p, bx + 24, by - 20, 28.f, 40.f); g.FillEllipse(&f, bx + 30, by - 7, 14.f, 14.f);
-            g.DrawLine(&p, bx + 52, by - 6, x + w - 8, by - 9); g.DrawLine(&p, bx + 52, by + 6, x + w - 8, by + 9); Pen t(skin().accent, 1); for (int i = -2; i <= 2; ++i) g.DrawLine(&t, bx + 6, by + i * 3.f, x + w - 8, by + i * 3.6f);
-        } else if (fam == FamPluck || fam == FamBowed) {
-            for (int i = 0; i < 4; ++i) { const float sx = x + 22 + (w - 44) * i / 3.f; if (fam == FamPluck && i == 1) g.DrawBezier(&p, PointF(sx, y + 12), PointF(sx + 9, y + 40), PointF(sx + 9, y + 58), PointF(sx, y + h - 12)); else g.DrawLine(&p, sx, y + 12, sx, y + h - 12); }
-            if (fam == FamBowed) { Pen bow(skin().text, 2); g.DrawLine(&bow, x + 8, y + 64, x + w - 8, y + 44); g.DrawLine(&bow, x + 8, y + 70, x + w - 8, y + 50); }
-            else g.FillEllipse(&f, cx - 7, y + h - 30, 14.f, 14.f);
-        } else if (fam == FamBrass) {
-            const float cy = y + h / 2; g.DrawLine(&p, x + 10, cy, x + 40, cy); g.DrawRectangle(&p, x + 8, cy - 4, 6.f, 8.f);
-            g.DrawBezier(&p, PointF(x + 40, cy - 3), PointF(x + 62, cy - 4), PointF(x + 72, cy - 14), PointF(x + w - 10, cy - 26)); g.DrawBezier(&p, PointF(x + 40, cy + 3), PointF(x + 62, cy + 4), PointF(x + 72, cy + 14), PointF(x + w - 10, cy + 26));
-            g.DrawLine(&p, x + w - 10, cy - 26, x + w - 10, cy + 26);
-        } else if (fam == FamWind) {
-            g.DrawLine(&p, x + 22, y + h - 14, x + w - 26, y + 14); g.DrawLine(&p, x + 30, y + h - 10, x + w - 18, y + 18);
-            for (int i = 0; i < 5; ++i) { const float u = .2f + .15f * i; g.FillEllipse(&f, x + 26 + (w - 48) * u - 3, y + h - 12 - (h - 28) * u - 3, 7.f, 7.f); }
+    void insPicture(Graphics& g, int fam, const Box& b) { // (1.11; drawn across the band since 1.13)
+        const Color ink = skin().words; Pen p(ink, 2), thin(ink, 1); p.SetLineJoin(LineJoinRound); const float x = b.x, y = b.y + 4, w = b.w, h = b.h - 8, cy = y + h / 2;
+        if (fam == FamEPiano || fam == FamPiano) { // three octaves of a keyboard; an electric piano's keys strike tines, drawn over them
+            const float ky = fam == FamPiano ? y : y + 26, kh = y + h - ky, kw = w / 21; g.DrawRectangle(&p, x + 1, ky, w - 2, kh - 1); for (int i = 1; i < 21; ++i) { const bool low = i % 7 != 3 && i % 7 != 0; const float from = low ? kh * .6f : 0; fill(g, {x + kw * i - .5f, ky + from, 1, kh - from}, ink); if (low) fill(g, {x + kw * i - kw * .3f, ky, kw * .6f, kh * .6f}, ink); }
+            if (fam == FamEPiano) for (int i = 0; i < 21; ++i) { const float len = 20 - i * .6f, cx = x + kw * (i + .5f); g.DrawLine(&p, cx, ky - 3, cx, ky - 3 - len); }
+        } else if (fam == FamGuitar) { // the neck: as many strings as it has, heavy to light, and frets that close up towards the body
+            const int n = std::clamp(Guitar::kind(model()).strings, 2, 12); for (int i = 0; i < n; ++i) { const float sy = y + 6 + (h - 12) * i / (n - 1); fill(g, {x, sy - 1, w, 1 + std::floor(3.f * i / n)}, ink); } float at = 0, gap = 62; fill(g, {x, y, 4, h}, ink); for (int i = 0; i < 9 && at + gap < w; ++i) { at += gap; gap *= .9439f * .94f; fill(g, {x + at, y, 1, h}, skin().quiet); }
+        } else if (fam == FamPluck) { // one string of four is plucked
+            for (int i = 0; i < 4; ++i) { const float sy = y + 8 + (h - 16) * i / 3; if (i == 1) { g.DrawBezier(&p, PointF(x, sy), PointF(x + w * .2f, sy - 26), PointF(x + w * .3f, sy - 14), PointF(x + w, sy)); g.DrawBezier(&thin, PointF(x, sy), PointF(x + w * .2f, sy + 26), PointF(x + w * .3f, sy + 14), PointF(x + w, sy)); } else g.DrawLine(&p, x, sy, x + w, sy); }
+        } else if (fam == FamBowed) { // four strings and the bow across them
+            for (int i = 0; i < 4; ++i) { const float sy = y + 8 + (h - 16) * i / 3; g.DrawLine(&p, x, sy, x + w, sy); } PointF v[4] = {PointF(x + w * .58f, y), PointF(x + w * .58f + 10, y), PointF(x + w * .7f + 10, y + h), PointF(x + w * .7f, y + h)}; SolidBrush f(ink); g.FillPolygon(&f, v, 4);
+        } else if (fam == FamBrass) { // the bore, opening into the bell
+            g.DrawBezier(&p, PointF(x + 12, cy - 4), PointF(x + w * .6f, cy - 5), PointF(x + w * .86f, cy - 12), PointF(x + w - 2, y)); g.DrawBezier(&p, PointF(x + 12, cy + 4), PointF(x + w * .6f, cy + 5), PointF(x + w * .86f, cy + 12), PointF(x + w - 2, y + h));
+            g.DrawLine(&p, x + w - 2, y, x + w - 2, y + h); PointF m[4] = {PointF(x, cy - 10), PointF(x + 12, cy - 4), PointF(x + 12, cy + 4), PointF(x, cy + 10)}; g.DrawPolygon(&p, m, 4); for (int i = 0; i < 3; ++i) fill(g, {x + w * .36f + 26 * i, cy - 22, 14, 44}, ink);
+        } else if (fam == FamWind) { // the tube and its holes, half of them closed
+            g.DrawRectangle(&p, x + 1, cy - 14, w - 2, 28.f); SolidBrush f(ink); for (int i = 0; i < 8; ++i) { const float hx = x + 84 + 32.f * i; if (i < 4) g.FillEllipse(&f, hx - 7, cy - 7, 14.f, 14.f); else g.DrawEllipse(&p, hx - 6, cy - 6, 12.f, 12.f); }
         }
     }
-    void curve(Graphics& g, const Wave& w, const Box& b, float thick) {
-        std::vector<PointF> v; const int step = b.w < 300 ? 4 : 1;
-        for (int i = 0; i < kPoints; i += step) v.push_back(PointF(b.x + b.w * (i + .5f) / kPoints, b.y + b.h * (.5f - .5f * w[i] * .94f)));
-        std::vector<PointF> f = v; f.push_back(PointF(b.x + b.w, b.y + b.h / 2)); f.push_back(PointF(b.x, b.y + b.h / 2));
-        SolidBrush fb(Color(50, 245, 126, 32)); g.FillPolygon(&fb, f.data(), (int)f.size()); Pen p(skin().accent, thick); p.SetLineJoin(LineJoinRound); g.DrawLines(&p, v.data(), (int)v.size());
+    void curve(Graphics& g, const Wave& w, const Box& b, float thick, int turns = 1) { // `turns` cycles side by side
+        std::vector<PointF> v; const int step = std::max(1, (int)(kPoints * turns / (b.w * 2)));
+        for (int k = 0; k < turns; ++k) for (int i = 0; i < kPoints; i += step) v.push_back(PointF(b.x + b.w * (k + (i + .5f) / kPoints) / turns, b.y + b.h * (.5f - .5f * w[i] * .94f)));
+        Pen zero(skin().grid, 1); g.DrawLine(&zero, b.x, b.y + b.h / 2, b.x + b.w, b.y + b.h / 2); Pen p(skin().words, thick); p.SetLineJoin(LineJoinRound); g.DrawLines(&p, v.data(), (int)v.size());
     }
     void button(Graphics& g, int i, const wchar_t* t, bool on = false, bool enabled = true) {
         const Box& b = btn[i]; const bool hot = hover == 1000 + i && enabled; if (!inDamage(b)) return;
-        SolidBrush f(on ? skin().accent : hot ? skin().buttonHot : skin().button); g.FillRectangle(&f, b.x, b.y, b.w, b.h); Pen o(on ? skin().accent : skin().line, 1); g.DrawRectangle(&o, b.x, b.y, b.w, b.h);
-        text(g, t, b, 14, on ? skin().onAccent : enabled ? skin().text : skin().off, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
+        fill(g, b, on ? skin().accent : hot ? skin().controlHot : skin().control); text(g, t, b, type::Body, on ? skin().onAccent : enabled ? skin().words : skin().off, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
+    }
+    void word(Graphics& g, int i, const wchar_t* t, bool on = false) { // a tab or a quiet command: only the chosen one is filled
+        const Box& b = btn[i]; if (!inDamage(b)) return; if (on) fill(g, b, skin().accent); text(g, t, b, type::Body, on ? skin().onAccent : hover == 1000 + i ? skin().words : skin().quiet, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular);
+    }
+    void header(Graphics& g) {
+        const Box& a = btn[BPrev]; const Box& z = btn[BNext]; const Box field{a.x, a.y, z.x + z.w - a.x, a.h};
+        if (inDamage(field)) { // one field: the sound's name, with the ways to another sound at its ends
+            fill(g, field, skin().field); for (int b : {BPrev, BName, BQuick, BNext}) if (hover == 1000 + b) fill(g, btn[b], skin().control);
+            text(g, L"\x2039", a, type::Title, skin().quiet); text(g, L"\x203A", z, type::Title, skin().quiet); const Box& q = btn[BQuick]; chevron(g, q.x + q.w / 2, q.y + q.h / 2, false, skin().quiet);
+            const int n = presetIndex(); const std::wstring name = wideText(ins.name); const Box& m = btn[BName]; const std::wstring cat = n ? wideText(kCategories[kPresets[n].category]) : L""; const float a = n ? type::width(cat, type::Body) + 10 : 0, b = type::width(name, type::Title) * 1.02f, x = m.x + (m.w - a - b) / 2;
+            if (n && a + b <= m.w - 4) { left(g, cat, {x, m.y, a, m.h}, skin().quiet); left(g, name, {x + a, m.y, m.x + m.w - x - a, m.h}, skin().words, type::Title); } else text(g, fit(name, type::Title, m.w - 4), m, type::Title, skin().words); // a long name has the field to itself
+        }
+        button(g, BSave, L"Save"); turnArrow(g, BUndoAll, true, !past.empty()); turnArrow(g, BRedo, false, !future.empty());
+        const wchar_t* n[] = {L"Synth", cs.on ? L"Axechops" : L"Sequencer", L"Morph", L"FX"}; bool fx = false; for (int f = 0; f < kNumFx; ++f) fx |= fxLit(f); const bool on[] = {false, shown[SeqOn] > .5f || cs.on, shown[MMode] > .25f, fx}; // while Axechops is on, its tab says so from every tab
+        word(g, BHome, L"Presets", tab == VBrowse); for (int i = 0; i < 4; ++i) { word(g, BSynth + i, n[i], tab == VSynth + i); if (on[i]) { const Box& b = btn[BSynth + i]; tooth(g, b.x + b.w - 12, b.y + 4, tab == VSynth + i ? skin().onAccent : skin().lamp); } } // a tooth on the tab: something in there is at work
+        word(g, BSettings, L"Settings");
+        const Box& k = btn[BKeys]; if (inDamage(k)) { if (hover == 1000 + BKeys) fill(g, k, skin().control); text(g, L"Keyboard", {k.x + 6, k.y, k.w - 22, k.h}, type::Body, skin().quiet); chevron(g, k.x + k.w - 14, k.y + k.h / 2, kbShown, skin().quiet); } // points the way the keyboard goes
     }
     void turnArrow(Graphics& g, int b, bool back, bool enabled) { // Undo and Redo (1.11): an arch with its head where the step goes
-        button(g, b, L"", false, enabled); const Box& q = btn[b]; if (!inDamage(q)) return; const float cx = q.x + q.w / 2, cy = q.y + q.h / 2 + 3, r = 7; const Color c = enabled ? skin().text : skin().off;
+        button(g, b, L"", false, enabled); const Box& q = btn[b]; if (!inDamage(q)) return; const float cx = q.x + q.w / 2, cy = q.y + q.h / 2 + 3, r = 7; const Color c = enabled ? skin().words : skin().off;
         Pen p(c, 1.8f); g.DrawArc(&p, cx - r, cy - r, 2 * r, 2 * r, 180.f, 180.f); const float hx = back ? cx - r : cx + r; SolidBrush h(c); PointF v[3] = {PointF(hx - 4.5f, cy - 1), PointF(hx + 4.5f, cy - 1), PointF(hx, cy + 5)}; g.FillPolygon(&h, v, 3);
     }
     void editor(Graphics& g) {
-        GraphicsPath p; plate(p, ed, 22); SolidBrush f(skin().overlay); g.FillPath(&f, &p); Pen o(skin().edge, 1.6f); g.DrawPath(&o, &p);
-        button(g, BOsc1, L"OSC 1", editing == 0); button(g, BOsc2, L"OSC 2", editing == 1); button(g, BOsc3, L"OSC 3", editing == 2); button(g, BShape, L"Shape", !harm); button(g, BHarm, L"Harmonics", harm);
+        button(g, BOsc1, L"Osc 1", editing == 0); button(g, BOsc2, L"Osc 2", editing == 1); button(g, BOsc3, L"Osc 3", editing == 2); button(g, BShape, L"Shape", !harm); button(g, BHarm, L"Harmonics", harm);
         button(g, BUndo, L"Undo", false, !past.empty()); button(g, BClose, L"Done");
-        text(g, harm ? L"Drag across the bars to set each harmonic" : L"Drag to draw. Hold Shift for a straight line", {btn[BHarm].x + 112, btn[BHarm].y, 360, 28}, 14, skin().soft, StringAlignmentNear);
-        text(g, L"Start from", {ed.x + 18, btn[BSine].y, 78, 28}, 14, skin().soft, StringAlignmentNear);
+        text(g, harm ? L"Drag across the bars to set each harmonic" : L"Drag to draw. Hold Shift for a straight line", {btn[BHarm].x + 104, btn[BHarm].y, 360, 28}, type::Body, skin().quiet, StringAlignmentNear);
+        text(g, L"Start from", {kLeft, btn[BSine].y, 78, 28}, type::Body, skin().quiet, StringAlignmentNear);
         static const wchar_t* n[] = {L"Sine", L"Triangle", L"Saw", L"Square", L"Pulse", L"Super Saw"}; for (int i = 0; i < 6; ++i) button(g, BSine + i, n[i]);
         button(g, BSmooth, L"Smooth"); button(g, BNorm, L"Normalise"); button(g, BFlip, L"Invert"); button(g, BWLoad, L"Load..."); button(g, BWSave, L"Save");
-        SolidBrush w(skin().well); g.FillRectangle(&w, plot.x, plot.y, plot.w, plot.h); Pen grid(skin().grid, 1);
+        Pen grid(skin().grid, 1);
         if (!harm) {
             for (int i = 1; i < 8; ++i) g.DrawLine(&grid, plot.x + plot.w * i / 8, plot.y, plot.x + plot.w * i / 8, plot.y + plot.h);
             for (int i = 1; i < 4; ++i) g.DrawLine(&grid, plot.x, plot.y + plot.h * i / 4, plot.x + plot.w, plot.y + plot.h * i / 4);
             // full height here, so the line sits exactly under the cursor
             std::vector<PointF> v; for (int i = 0; i < kPoints; ++i) v.push_back(PointF(plot.x + plot.w * (i + .5f) / kPoints, plot.y + plot.h * (.5f - .5f * wave[i])));
-            auto fl = v; fl.push_back(PointF(plot.x + plot.w, plot.y + plot.h / 2)); fl.push_back(PointF(plot.x, plot.y + plot.h / 2)); SolidBrush fb(Color(46, 245, 126, 32)); g.FillPolygon(&fb, fl.data(), (int)fl.size());
-            Pen pn(skin().accent, 2.4f); pn.SetLineJoin(LineJoinRound); g.DrawLines(&pn, v.data(), (int)v.size());
+            Pen pn(skin().words, 2); pn.SetLineJoin(LineJoinRound); g.DrawLines(&pn, v.data(), (int)v.size());
         } else {
             const float bw = plot.w / kBars; SolidBrush br(skin().accent), slot(skin().wellAlt);
-            for (int k = 0; k < kBars; ++k) { const float a = std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)), h = a * (plot.h - 22); g.FillRectangle(&slot, plot.x + bw * k + 3, plot.y, bw - 6, plot.h); g.FillRectangle(&br, plot.x + bw * k + 3, plot.y + plot.h - h, bw - 6, h); if (k < 9 || k % 4 == 3) text(g, std::to_wstring(k + 1), {plot.x + bw * k, plot.y + 2, bw, 16}, 11, skin().soft); }
+            for (int k = 0; k < kBars; ++k) { const float a = std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)), h = a * (plot.h - 22); g.FillRectangle(&slot, plot.x + bw * k + 3, plot.y, bw - 6, plot.h); g.FillRectangle(&br, plot.x + bw * k + 3, plot.y + plot.h - h, bw - 6, h); if (k < 9 || k % 4 == 3) text(g, std::to_wstring(k + 1), {plot.x + bw * k, plot.y + 2, bw, 16}, type::Small, skin().quiet); }
         }
     }
     Area paint(Graphics& g, bool fresh) {
-        if (!family) pickFont();
+        if (!face) face.open();
         if (changed() || fresh) { all = true; damage.clear(); }
         if (!all && damage.empty()) return {}; // only uncovered: the kept picture is enough
         auto setup = [&](Graphics& t) { t.SetSmoothingMode(SmoothingModeAntiAlias); t.SetPixelOffsetMode(PixelOffsetModeHalf); t.SetTextRenderingHint(TextRenderingHintAntiAlias); t.ScaleTransform(scale(), scale()); };
@@ -1856,28 +1800,26 @@ private:
 #else
             setup(g); background(g);
 #endif
-            for (auto& s : secs) { // title with a lamp-coloured tooth in front
-                if (s.view != VStrip && s.view != tab) continue;
-                const bool lit = s.fx < 0 || fxLit(s.fx); SolidBrush b(lit ? skin().accent : skin().off); PointF v[3] = {PointF(s.b.x + 9, s.b.y + 10), PointF(s.b.x + 18, s.b.y + 10), PointF(s.b.x + 16, s.b.y + 21)}; g.FillPolygon(&b, v, 3);
-                text(g, wideText(s.title), {s.b.x + 24, s.b.y + 5, s.b.w - 22, 20}, 15, lit ? skin().text : skin().soft, StringAlignmentNear, FontStyleBold);
-                if (s.view == VFx && s.fx >= 0) grip(g, s.b.x + s.b.w - 26, s.b.y + 9, hover == 2100 + s.fx || grab == s.fx);
+            for (auto& s : secs) { // titles under their hairlines; on the effects a tooth says it is at work
+                if (s.view != VStrip && s.view != editing) continue; const bool lit = s.fx < 0 || fxLit(s.fx);
+                if (s.rule) fill(g, {s.b.x, s.b.y, s.b.w, 1}, skin().rule); title(g, wideText(s.title), s.b.x, s.b.y + 6, lit);
+                if (s.fx >= 0) { if (lit) tooth(g, s.b.x + s.b.w - 30, s.b.y + 12, skin().lamp); grip(g, s.b.x + s.b.w - 10, s.b.y + 11, hover == 2100 + s.fx || grab == s.fx); }
             }
             if (tab == VSynth && editing == VSynth) {
-                for (int o = 0; o < kOscs; ++o) { const Box& b = waveBox[o]; if (o == 0 && model()) insPicture(g, familyOf(model()), b); else { Wave w = superSaw(o) ? makeShape(Shape::SuperSaw) : builtIn(ins.synth, o); if (ins.synth.get(kOsc[o].invert) > .5f) for (float& q : w) q = -q; curve(g, w, {b.x + 6, b.y + 6, b.w - 12, b.h - 12}, 2); } const bool hot = hover == 1000 + BEdit1 + o; Pen p(hot ? skin().accent : skin().line, 1); g.DrawRectangle(&p, b.x, b.y, b.w, b.h); if (o || !model()) text(g, L"Edit", {b.x + b.w - 40, b.y - 25, 40, 18}, 13, hot ? skin().accent : skin().soft, StringAlignmentFar); }
+                for (int o = 0; o < kOscs; ++o) {
+                    const Box& b = waveBox[o]; const bool hot = hover == 1000 + BEdit1 + o; if (hot) frame(g, b, skin().quiet);
+                    if (o == 0 && model()) { insPicture(g, familyOf(model()), b); continue; }
+                    Wave w = superSaw(o) ? makeShape(Shape::SuperSaw) : builtIn(ins.synth, o); if (ins.synth.get(kOsc[o].invert) > .5f) for (float& q : w) q = -q; curve(g, w, {b.x, b.y + 4, b.w, b.h - 8}, 2, 3);
+                    text(g, L"Edit", editWord(o), type::Body, hot ? skin().words : skin().quiet);
+                }
                 controls2(g); for (int o = 0; o < kOscs; ++o) if (o || !model()) button(g, BUni1 + o, L"Unison"); { static const wchar_t* n[] = {L"1", L"2", L"3"}; for (int i = 0; i < 3; ++i) button(g, BLfo1 + i, n[i], lfoTab == i); }
             }
-            button(g, BPrev, L"\x2039"); button(g, BNext, L"\x203A"); { const int n = presetIndex(); std::wstring t = wideText(ins.name); if (n) t = wideText(kCategories[kPresets[n].category]) + L"  /  " + t; button(g, BName, L""); text(g, t, btn[BName], std::clamp(164 / (.5f * t.size()), 11.f, 14.f), skin().text);
-                button(g, BQuick, L""); const Box& q = btn[BQuick]; PointF v[3] = {PointF(q.x + q.w / 2 - 5, q.y + q.h / 2 - 3), PointF(q.x + q.w / 2 + 5, q.y + q.h / 2 - 3), PointF(q.x + q.w / 2, q.y + q.h / 2 + 3)}; SolidBrush o(skin().accent); g.FillPolygon(&o, v, 3); }
-            { const wchar_t* n[] = {L"Synth", cs.on ? L"Axechops" : L"Sequencer", L"Morph", L"FX"}; bool fx = false; for (int f = 0; f < kNumFx; ++f) fx |= fxLit(f); const bool on[] = {false, shown[SeqOn] > .5f || cs.on, shown[MMode] > .25f, fx}; // while Axechops is on, its tab says so from every tab
-              button(g, BHome, L"Presets", tab == VBrowse);
-              for (int i = 0; i < 4; ++i) { button(g, BSynth + i, n[i], tab == VSynth + i); if (on[i]) { const Box& b = btn[BSynth + i]; SolidBrush l(tab == VSynth + i ? skin().onAccent : skin().accent); PointF v[3] = {PointF(b.x + 4, b.y + 4), PointF(b.x + 12, b.y + 4), PointF(b.x + 10, b.y + 13)}; g.FillPolygon(&l, v, 3); } } } // a tooth on the tab: something in there is at work
-            button(g, BSave, L"Save"); turnArrow(g, BUndoAll, true, !past.empty()); turnArrow(g, BRedo, false, !future.empty()); button(g, BSettings, L"Settings"); stripDraw(g);
-            { button(g, BKeys, L""); const Box& k = btn[BKeys]; text(g, L"Keyboard", {k.x + 6, k.y, k.w - 22, k.h}, 13, skin().text); const float cx = k.x + k.w - 14, cy = k.y + k.h / 2; PointF v[3] = {PointF(cx - 5, cy + (kbShown ? 3 : -3)), PointF(cx + 5, cy + (kbShown ? 3 : -3)), PointF(cx, cy + (kbShown ? -3 : 3))}; SolidBrush o(skin().accent); if (inDamage(k)) g.FillPolygon(&o, v, 3); } // points the way the keyboard goes
+            header(g); stripDraw(g);
             if (kbShown) keyboard(g);
-            for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, orange once it works
-                const float db = meter[k] > 0 ? 20 * std::log10(meter[k]) : -60, f = std::clamp((db + 48) / 48, 0.f, 1.f); const float x = out.x + 9, y = out.y + 27 + 6.f * k, w = out.w - 18; SolidBrush tr(skin().track), lv(meter[k] >= 1 ? skin().accent : skin().level); g.FillRectangle(&tr, x, y, w, 4.f); g.FillRectangle(&lv, x, y, w * f, 4.f);
+            for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, in the warning colour once it works
+                const float db = meter[k] > 0 ? 20 * std::log10(meter[k]) : -60, f = std::clamp((db + 48) / 48, 0.f, 1.f); const Box mb = meterBox(); const float x = mb.x, y = mb.y + 6.f * k, w = mb.w; SolidBrush tr(skin().track), lv(meter[k] >= 1 ? skin().warn : skin().lamp); g.FillRectangle(&tr, x, y, w, 4.f); g.FillRectangle(&lv, x, y, w * f, 4.f);
             }
-            if (hints || noting() || naming) text(g, hintText(), hintBox(), 13, noting() || naming ? skin().text : skin().soft, StringAlignmentNear);
+            if (hints || noting() || naming) text(g, hintText(), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
             if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (editing == VBrowse) browserPage(g); else if (waveOpen()) editor(g);
         }
         looked.resize(ctls.size()); for (size_t i = 0; i < ctls.size(); ++i) looked[i] = lookOf((int)i); seenOthers = others(); seenHint = hintLook();
@@ -1889,12 +1831,12 @@ private:
     int lfoTab = 0; bool soft = true; int heardCount = 0; uint32_t heardAt = 0;
     static constexpr int kBars = 32;
     PanelHost& host; Instrument& ins; std::unique_ptr<PanelWindow> win; std::unique_ptr<Microphone> mic;
-    std::unique_ptr<FontFamily> family; std::unique_ptr<Bitmap> back;
+    Typeface face; std::unique_ptr<Bitmap> back;
 #ifdef _WIN32
     std::map<int, std::unique_ptr<Font>> fonts; std::unique_ptr<StringFormat> formats[3];
 #endif
     std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[kOscs] = {};
-    const Box ed{14, 88, 1092, 412}, plot{32, 140, 1056, 306}, grid{72, 166, 1016, kPitchH + kVelH + 2 * kRowH}, map{76, 140, 1012, 154};
+    const Box page{0, kTop, W, kFoot - kTop}, plot{kLeft, 120, kRight - kLeft, 320}, grid{72, 166, 1032, kPitchH + kVelH + 2 * kRowH}, map{56, 120, kRight - 56, 176};
     int tab = VBrowse, kind = KSynth, nature = 0, busy = -1; bool heldNotes = true; uint32_t made2 = 0; std::unique_ptr<Making> making;
     Box eq{}, fxTile[kNumFx] = {}; int eqPick = 2; bool eqDrag = false, overEq = false; float eqOff[2] = {}, grabX = 0, lastMix[kNumFx] = {}; static constexpr int kSpecBars = 75; float spectrum[kSpecBars] = {}; uint32_t scopeSeen = 0, scopeTime = 0; bool quiet = true;
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = VBrowse; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;

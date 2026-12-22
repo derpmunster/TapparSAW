@@ -134,6 +134,7 @@ public:
     void DrawBezier(const Pen* p, PointF a, PointF b, PointF c, PointF d) { GraphicsPath g; g.AddBezier(a, b, c, d); p->stroke(g.ns()); }
     void FillPolygon(const Brush* b, const PointF* v, int n) { GraphicsPath g; g.AddPolygon(v, n); b->fill(g.ns()); }
     void DrawLine(const Pen* p, float a, float b, float c, float d) { NSBezierPath* q = [NSBezierPath bezierPath]; [q moveToPoint:NSMakePoint(a, b)]; [q lineToPoint:NSMakePoint(c, d)]; p->stroke(q); }
+    void DrawPolygon(const Pen* p, const PointF* v, int n) { GraphicsPath g; g.AddPolygon(v, n); p->stroke(g.ns()); }
     void DrawLines(const Pen* p, const PointF* v, int n) { NSBezierPath* q = [NSBezierPath bezierPath]; for (int i = 0; i < n; ++i) if (i) [q lineToPoint:v[i].ns()]; else [q moveToPoint:v[0].ns()]; p->stroke(q); }
     void DrawString(const wchar_t* s, int, const Font* f, RectF r, const StringFormat* sf, const SolidBrush* b) {
         NSDictionary* at = [NSDictionary dictionaryWithObjectsAndKeys:f->f, NSFontAttributeName, b->c.ns(), NSForegroundColorAttributeName, nil]; NSString* t = nsText(s); const NSSize z = [t sizeWithAttributes:at];

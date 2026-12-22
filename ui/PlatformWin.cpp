@@ -62,7 +62,9 @@ public:
     void searchStart(const std::wstring& text, int x, int y, int w, int h, const std::wstring& cue, bool focus) override {
         searchEnd(); search = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | (fieldBrush ? 0 : WS_BORDER) | ES_LEFT | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
         SetPropW(search, L"old", (HANDLE)SetWindowLongPtrW(search, GWLP_WNDPROC, (LONG_PTR)searchProc));
-        searchFont = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(search, WM_SETFONT, (WPARAM)searchFont, 0); SendMessageW(search, EM_SETSEL, 0, -1);
+        searchFont = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(search, WM_SETFONT, (WPARAM)searchFont, 0);
+        if (fieldBrush) { HDC dc = GetDC(search); HGDIOBJ was = SelectObject(dc, searchFont); TEXTMETRICW t; GetTextMetricsW(dc, &t); SelectObject(dc, was); ReleaseDC(search, dc); const int line = std::min((int)t.tmHeight, h); SetWindowPos(search, nullptr, x, y + (h - line) / 2, w, line, SWP_NOZORDER | SWP_NOACTIVATE); } // an edit box writes at its top: so it is one line high, in the middle of the panel's own field
+        SendMessageW(search, EM_SETSEL, 0, -1);
         if (!cue.empty()) SendMessageW(search, 0x1501 /* EM_SETCUEBANNER */, TRUE, (LPARAM)cue.c_str()); if (focus) SetFocus(search);
     }
     std::wstring searchText() const override { if (!search) return L""; wchar_t t[80]; GetWindowTextW(search, t, 80); return t; }

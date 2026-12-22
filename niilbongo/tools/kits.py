@@ -977,6 +977,11 @@ MIX_ROOM = {"House": (.32, .45, .7), "Techno": (.35, .5, .5), "Trance": (.45, .8
 MIX_BUS = {"House": (.12, .35, .4), "Techno": (.15, .3, .45), "Trance": (.12, .3, .35), "DnB": (.18, .35, .5), "Jungle": (.2, .4, .6), "Hip-Hop": (.15, .4, .6), "Trap": (.12, .3, .4), "Synthwave": (.15, .4, .62),
            "Electro": (.12, .3, .4), "Breakbeat": (.18, .4, .65), "Lo-fi Chill": (.12, .45, .65), "Pop Rock": (.15, .35, .5), "Latin": (.1, .2, .35), "Afro": (.1, .2, .35), "Middle Eastern": (.1, .2, .35), "Indian": (.1, .2, .35),
            "Orchestral": (.08, .25, .15), "Foley": (.1, .2, .3), "Metal and Bells": (.12, .3, .25), "Synthetic": (.12, .25, .35), "GM Acoustic": (.12, .3, .5), "Jazz": (.06, .2, .3), "Metal": (.15, .35, .55)}
+# 1.0.14 (Eetu: "Most electronic kits should be very dry without reverb"): no reverb and no echo at all in Mix for these kits, so that what makes them
+# finished is the bus above and the space between the hits. Only a pad named after its echo keeps it. Room and Big are as they were, and so is every
+# other kit's trace of a room. The reverb and the delay themselves stay set in Mix, for whoever turns up a pad's own Reverb or Delay.
+DRY_MIX = {"House", "Techno", "Trance", "DnB", "Jungle", "Hip-Hop", "Trap", "Synthwave", "Electro", "Breakbeat", "Lo-fi Chill", "Synthetic"}
+NAMED_ECHO = {"Tom Echo", "Rim Delay", "Clap Echo"}
 OWN = {"Synthwave": .5} # Room and Big: how much is kept of the reverb a pad was given of its own (Clap Verb, Snare Room, Gated Snare); .65 in the other kits
 OWN_MIX = {"Synthwave": .1} # and in Mix; .25 in the other kits
 SPACE = {"House": (1.02, .16, .95), "Techno": (.88, .18, .82), "Trance": (.97, .2, 1.02), "DnB": (.87, .11, .81), "Jungle": (.88, .11, .7), "Hip-Hop": (.85, .13, .67), "Trap": (1.02, .19, .97),
@@ -1039,6 +1044,9 @@ def main():
             fx = dict(fx)
             if pname in PAN.get(name, {}): fx["pan"] = PAN[name][pname]
             send = round(min(1, max(MIX_SEND[role][0] * SPACE.get(name, (1, 1, 1))[1], fx.get("reverb", 0) * OWN_MIX.get(name, .25))), 3) # 1.0.13: Mix
+            if name in DRY_MIX:
+                send = 0; fx.pop("reverb", None)
+                if pname not in NAMED_ECHO: fx.pop("delay", None)
             if send: fx["reverb"] = send
             measured = levels.get((k, i))
             if measured is not None: # the role's loudness, but never peaking above -1 dBFS

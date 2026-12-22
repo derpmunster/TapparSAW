@@ -111,14 +111,14 @@ public:
         int idx[kAll], c = 0; for (int i = 0; i < kAll; ++i) if (strumPending[i]) { strumPending[i] = false; if (voices[i].active && !voices[i].parked) idx[c++] = i; }
         if (!c) return;
         const int model = (int)std::lround(norm[InsModel] * (kNumInstruments - 1)); if (familyOf(model) != FamGuitar) return;
-        const Guitar::Kind& K = Guitar::kind(model); const float sr = (float)patch.sr, oct = 12 * (toReal(O1Oct, norm[O1Oct]) - 2), amount = norm[Ins6], humanAmt = norm[Ins5];
+        const Guitar::Kind& K = Guitar::kind(model); const float sr = (float)patch.sr, oct = 12 * (toReal(O1Oct, norm[O1Oct]) - 2), amount = norm[Ins6], humanAmt = norm[Ins5]; const int tn = tuningNow(); auto openS = [&](int s) { return Guitar::openOf(K, s, tn); };
         if (clock - strum.at > (int64_t)(.045f * sr)) { strum.up = clock - strum.at < (int64_t)(.8f * sr) ? !strum.up : false; strum.at = clock; strum.n = 0; }
         std::sort(idx, idx + c, [&](int a, int b) { return target[a].pitchCents < target[b].pitchCents; });
         float vel = 0; for (int j = 0; j < c; ++j) vel += target[idx[j]].velocity; vel /= c;
         // the chord's notes on their strings
         int onString[6]; for (int s = 0; s < 6; ++s) onString[s] = -1; int strOf[kAll]; float pos = 0; int fretted = 0, lowS = 6;
-        for (int j = 0, from = 0; j < c; ++j) { const int s = Guitar::stringFor(K, target[idx[j]].pitchCents * .01f + oct, from, c - 1 - j); strOf[j] = s; from = s + 1;
-            if (onString[s] < 0) { onString[s] = idx[j]; const float fret = target[idx[j]].pitchCents * .01f + oct - K.open[s]; if (fret > .5f) { pos += fret; ++fretted; } lowS = std::min(lowS, s); } }
+        for (int j = 0, from = 0; j < c; ++j) { const int s = Guitar::stringFor(K, target[idx[j]].pitchCents * .01f + oct, from, c - 1 - j, tn); strOf[j] = s; from = s + 1;
+            if (onString[s] < 0) { onString[s] = idx[j]; const float fret = target[idx[j]].pitchCents * .01f + oct - openS(s); if (fret > .5f) { pos += fret; ++fretted; } lowS = std::min(lowS, s); } }
         pos = fretted ? pos / fretted : 0;
         // the other strings, voiced: with Strum up and two notes or more, each free string gets a chord tone within reach of the hand
         int order[6 + kAll], n = 0; float gvel[6 + kAll]; // what the hand sweeps over, low to high
@@ -126,17 +126,17 @@ public:
             bool pcs[12] = {}; for (int j = 0; j < c; ++j) pcs[((int)std::lround(target[idx[j]].pitchCents * .01f + oct) % 12 + 12) % 12] = true;
             const int bassPc = ((int)std::lround(target[idx[0]].pitchCents * .01f + oct) % 12 + 12) % 12; const float lock = norm[UPhase];
             auto reach = [&](int f) { return f == 0 ? (pos <= 4 ? 0.f : pos) : std::fabs(f - pos); }; // open strings where the hand is low, else within three frets
-            int bassS = -1; float bassD = 3.5f; for (int s = 0; s < lowS; ++s) for (int f = 0; f <= 12; ++f) if (((int)K.open[s] + f) % 12 == bassPc && reach(f) < bassD) { bassD = reach(f); bassS = s; } // the lowest string played carries the root, an open one if it can
+            int bassS = -1; float bassD = 3.5f; for (int s = 0; s < lowS; ++s) for (int f = 0; f <= 12; ++f) if (((int)openS(s) + f) % 12 == bassPc && reach(f) < bassD) { bassD = reach(f); bassS = s; } // the lowest string played carries the root, an open one if it can
             int taken[12], nt = 0; for (int j = 0; j < c; ++j) taken[nt++] = (int)std::lround(target[idx[j]].pitchCents * .01f + oct);
             for (int s = std::max(bassS, 0); s < K.strings; ++s) { if (onString[s] >= 0 || (bassS < 0 && s < lowS)) continue;
                 int bestF = -1; float bestD = 99;
-                for (int f = 0; f <= 12; ++f) { const int note = (int)K.open[s] + f, pc = note % 12; if (!pcs[pc] || (s == bassS && pc != bassPc)) continue;
+                for (int f = 0; f <= 12; ++f) { const int note = (int)openS(s) + f, pc = note % 12; if (!pcs[pc] || (s == bassS && pc != bassPc)) continue;
                     bool dup = false; for (int t = 0; t < nt; ++t) dup |= taken[t] == note; if (dup) continue; // no string doubles a note already there
                     const float d = reach(f); if (d > 3.5f) continue; if (d < bestD) { bestD = d; bestF = f; } }
                 if (bestF < 0) continue;
-                taken[nt++] = (int)K.open[s] + bestF; int v = -1; for (int g = 0; g < kGhosts && v < 0; ++g) if (!voices[kChopEnd + g].active) v = kChopEnd + g;
+                taken[nt++] = (int)openS(s) + bestF; int v = -1; for (int g = 0; g < kGhosts && v < 0; ++g) if (!voices[kChopEnd + g].active) v = kChopEnd + g;
                 if (v < 0) { uint64_t best = ~0ull; for (int g = 0; g < kGhosts; ++g) { const int k = kChopEnd + g; const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } }
-                const int owner = idx[0]; VoiceInput in = target[owner]; in.pitchCents = 100.f * (K.open[s] + bestF - oct) + (in.pitchCents - 100.f * std::round(in.pitchCents * .01f)); in.velocity = vel;
+                const int owner = idx[0]; VoiceInput in = target[owner]; in.pitchCents = 100.f * (openS(s) + bestF - oct) + (in.pitchCents - 100.f * std::round(in.pitchCents * .01f)); in.velocity = vel;
                 ++counter; voices[v].start(in, counter, in.pitchCents, lock); target[v] = in; from[v] = in; arpCents[v] = 0; arpGain[v] = arpVel[v] = 1; voices[v].age = counter; own(v); seen[v] = counter;
                 ghost[v - kChopEnd] = {owner, voices[owner].age, in.pitchCents, target[owner].pitchCents}; onString[s] = v; }
         }
@@ -365,7 +365,7 @@ private:
     void chopJump(double b) { chopRelease(); chop.beat = b; chop.loop = LONG_MIN; }
     // Without a song to follow, a phrase starts at its first note, so a key sounds at once even when the phrase opens with a rest.
     // Builds the first pass and leaves it ready to play from that note.
-    double chopFirst() { chop.count = buildChopPass(chopLive, 0, chopPass, kChopMost, chop.builtGuitar = guitarNow(), chop.builtPc = chop.rootPc, norm[Ins5], norm[Ins1] < .5f); chop.loop = 0; chop.next = 0; return chop.count ? chopPass[0].at : 0; }
+    double chopFirst() { chop.count = buildChopPass(chopLive, 0, chopPass, kChopMost, chop.builtGuitar = guitarNow(), chop.builtPc = chop.rootPc, norm[Ins5], norm[Ins1] < .5f, chop.builtTuning = tuningNow()); chop.loop = 0; chop.next = 0; return chop.count ? chopPass[0].at : 0; }
     void chopRestart() { chopRelease(); chop.beat = chopFirst(); chop.kept = -1; }
     void chopKey(int i) {
         if (chopLive.hold) { bool down2 = false; for (int k = 0; k < kVoices; ++k) down2 |= isKey[k] && keyDown[k]; if (!down2) for (int k = 0; k < kVoices; ++k) if (isKey[k]) arpForget(k); } // a new chord replaces the held one
@@ -397,7 +397,7 @@ private:
         for (int guard = 0; guard < 4 * kChopMost; ++guard) {
             const long L = (long)std::floor((chop.beat + 1e-6) / len); const double pos = chop.beat - L * len;
             const bool perf = kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)].play != nullptr; // a guitar performance follows the key's capo and the instrument as they change
-            if (L != chop.loop || (perf && (chop.builtPc != chop.rootPc || chop.builtGuitar != guitarNow()))) { chop.count = buildChopPass(chopLive, L, chopPass, kChopMost, chop.builtGuitar = guitarNow(), chop.builtPc = chop.rootPc, norm[Ins5], norm[Ins1] < .5f); chop.loop = L; chop.next = 0; while (chop.next < chop.count && chopPass[chop.next].at < pos - 1e-6) ++chop.next; }
+            if (L != chop.loop || (perf && (chop.builtPc != chop.rootPc || chop.builtGuitar != guitarNow() || chop.builtTuning != tuningNow()))) { chop.count = buildChopPass(chopLive, L, chopPass, kChopMost, chop.builtGuitar = guitarNow(), chop.builtPc = chop.rootPc, norm[Ins5], norm[Ins1] < .5f, chop.builtTuning = tuningNow()); chop.loop = L; chop.next = 0; while (chop.next < chop.count && chopPass[chop.next].at < pos - 1e-6) ++chop.next; }
             if (chop.next < chop.count && chopPass[chop.next].at <= pos + 1e-6) { chopPlay(chopPass[chop.next], L * len); ++chop.next; continue; }
             break;
         }
@@ -449,6 +449,7 @@ private:
 
 
     bool guitarNow() const { return familyOf(modelNow()) == FamGuitar; }
+    int tuningNow() const { return std::clamp((int)std::lround(toReal(Tuning, norm[Tuning])), 0, 2); } // the six-string guitars' tuning (1.13)
     int modelNow() const { return (int)std::lround(norm[InsModel] * (kNumInstruments - 1)); }
     // A guitar performance's note (1.12, dev/GUITAR.md): the string and the fret as written, the capo for the key, the stroke's own
     // timing, loudness and palm; a hammer-on, pull-off or slide changes the note that rings on the string; a bend and a held note's
@@ -458,7 +459,7 @@ private:
         const ChopInfo& info = kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)]; const GuitarKind::Kind& K = GuitarKind::kind(model);
         static const int kStd[6] = {40, 45, 50, 55, 59, 64}; const int s = x.str - 1, kind = chopKind(x), bits = x.how >> 3 & 3, stagger = x.how >> 5 & 3; if (s < 0 || s > 5) return;
         const bool six = K.strings == 6; // a ukulele, mandolin or banjo plays the pitch on the string it would choose
-        int note = (six ? (int)std::lround(K.open[s]) : kStd[s]) + (kind == kPlayHarmonic ? (x.deg == 5 ? 24 : x.deg == 7 ? 19 : x.deg == 4 || x.deg == 9 ? 28 : 12) : (int)x.deg); // a harmonic: the touched fret says which
+        int note = kind == kPlayHarmonic ? (six ? (int)std::lround(Guitar::openOf(K, s, tuningNow())) : kStd[s]) + (x.deg == 5 ? 24 : x.deg == 7 ? 19 : x.deg == 4 || x.deg == 9 ? 28 : 12) : (six ? (int)std::lround(K.open[s]) : kStd[s]) + (int)x.deg; // the pitch as written in standard tuning: in drop D or DADGAD the model frets it where the tuned string has it (a harmonic rings where the string is) // a harmonic: the touched fret says which
         if (chopLive.scale == 0 && chop.minor >= 0 && chopMinor(info.scale) != (chop.minor == 1)) { const int semi = ((note - 9) % 12 + 12) % 12; if (chop.minor == 1 && semi == 4) --note; else if (chop.minor == 0 && semi == 3) ++note; } // written in A: a held minor chord under a major phrase, or the reverse, moves the third
         note = std::clamp(note + x.alt + 12 * chopLive.octave, 12, 120);
         const int key = chop.keyVoice; VoiceInput in = key >= 0 ? (VoiceInput)target[key] : deckIn; const float g = .4f + .6f * x.vel; // no key: Play's own
@@ -790,7 +791,7 @@ private:
     bool haveLast = false;
     Arp arp; bool isKey[kVoices] = {}, keyDown[kVoices] = {}; uint32_t pressed[kVoices] = {}; float arpCents[kAll] = {}, arpGain[kAll], arpVel[kAll];
     std::atomic<float> scope[kScope] = {}; std::atomic<uint32_t> scopeW{0}; std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0, rest[2] = {}, over = 1; double quietFor = 0;
-    struct ChopRun { bool was = false, running = false, synced = false; int deck = kDeckStop; double beat = 0, kept = -1; long loop = LONG_MIN; int next = 0, count = 0, sounds = 0, line = -1, rootPc = 9, minor = -1, keyVoice = -1, keyNote = 60; int sound[kChopVoices] = {}; double ends[kChopVoices] = {}; int builtPc = 9; bool builtGuitar = false; };
+    struct ChopRun { bool was = false, running = false, synced = false; int deck = kDeckStop; double beat = 0, kept = -1; long loop = LONG_MIN; int next = 0, count = 0, sounds = 0, line = -1, rootPc = 9, minor = -1, keyVoice = -1, keyNote = 60; int sound[kChopVoices] = {}; double ends[kChopVoices] = {}; int builtPc = 9; bool builtGuitar = false; int builtTuning = 0; };
     struct ChopBend { bool on = false, release = false; uint32_t age = 0; int64_t at = 0; float to = 0, rise = .4f, hold = 0, vibHz = 0, vibDepth = 0, vibAfter = 0; }; // a performance note's bend and vibrato (1.12)
     ChopBend chopBend[kChopVoices]; int8_t chopStr[kChopVoices] = {}; // and which string each phrase voice plays
     struct ChopTie { int key = -1, note = 60; uint32_t age = 0; float base = 6000, gain = 1, vel = .8f; }; // the key a phrase note follows, and the note's own pitch, loudness and velocity

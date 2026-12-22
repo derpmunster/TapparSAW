@@ -60,6 +60,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"What the mod wheel does: Cutoff opens the filter, up to four octaves. Vibrato adds vibrato from LFO 1",
     L"A real instrument in place of Osc 1: pianos, electric pianos, guitars, plucked strings, brass, strings and woodwinds. Off plays Osc 1",
     L"The instrument's first knob", L"The instrument's second knob", L"The instrument's third knob", L"The instrument's fourth knob", L"The instrument's fifth knob", L"The instrument's sixth knob",
+    L"How the guitar is tuned: standard, drop D with the low string down a tone for riffs on a low D, or DADGAD with the two top strings down too for drones",
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.

@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "ChopLibrary.h"
+#include "Params.h"
 
 namespace engine {
 
@@ -112,12 +113,28 @@ struct ChopDice { uint32_t s; float next() { s ^= s << 13; s ^= s >> 17; s ^= s 
 // of the song (or from the key press), so Flair falls on the same bars every time. Returns the count.
 // With `guitar` set, a phrase written as a guitar performance plays that way (its strings, frets, strokes), the capo shift for the
 // key of pitch class `rootPc` in each note's `alt`; otherwise, and for any other instrument, its notes.
-inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true) {
+inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true, int tuning = 0) {
     const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index];
     const int bars = std::max(1, (int)info.bars), end = bars * 4 * kChopTicks, role = info.role; const bool perf = guitar && info.play; const bool line = chopLine(role) && !perf;
     int n = perf ? decodePlay(index, out, most) : decodeChop(index, out, most); if (!n) return 0;
     int lo = 99, hi = -99; for (int i = 0; i < n; ++i) { lo = std::min(lo, (int)out[i].deg); hi = std::max(hi, (int)out[i].deg); }
-    if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12; if (lo + shift < 0) shift += 12; for (int i = 0; i < n; ++i) out[i].alt = (int8_t)shift; } // written in A: the capo moves it to the key, as low on the neck as the phrase allows (a riff on the open E string stays there)
+    if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12;
+        // written in A: the capo moves it to the key, as low on the neck as the phrase allows. In drop D or DADGAD (1.13) a lowered string reaches two frets
+        // further down, and a note that would fall under its own nut moves to a lowered string below that has its pitch, so a riff in D lands on the low D
+        static const int kStd[6] = {40, 45, 50, 55, 59, 64}; auto off = [&](int s) { return tuning > 0 && tuning < 3 && s >= 0 && s < 6 ? (int)kTuningOffsets[tuning][s] : 0; };
+        int low = 99; for (int i = 0; i < n; ++i) low = std::min(low, (int)out[i].deg - off(out[i].str - 1));
+        if (low + shift < 0 && tuning > 0) {
+            struct Undo { int i; uint8_t str; int8_t deg; } undo[kChopMost]; int undoN = 0; bool ok = true;
+            for (int i = 0; i < n && ok; ++i) { const int s = out[i].str - 1; if (s < 0 || s > 5 || (out[i].how & 7) == 6 || out[i].deg + shift - off(s) >= 0) continue;
+                const int pitch = kStd[s] + out[i].deg + shift; int to = -1, up = 0;
+                auto free = [&](int t) { if ((out[i].how & 7) == 3) return true; for (int j = 0; j < n; ++j) if (j != i && out[j].str - 1 == t && std::fabs(out[j].at - out[i].at) < 1.5f) return false; return true; }; // free unless the same stroke already has it (a muted hit lands anywhere); an earlier note on it ends, as on the guitar
+                for (int t = s - 1; t >= 0 && to < 0; --t) { const int f = pitch - kStd[t] - off(t); if (off(t) < 0 && f >= 0 && f <= 12 && free(t)) to = t; } // only a lowered string: what standard tuning could do, it does the same in every tuning
+                for (int t = 0; t < 6 && to < 0; ++t) { const int f = pitch + 12 - kStd[t] - off(t); if (off(t) < 0 && f >= 0 && f <= 12 && free(t)) { to = t; up = 12; } } // else the octave above, as a player would rather than move the whole riff up
+                if (to < 0) { ok = false; break; }
+                undo[undoN++] = {i, out[i].str, out[i].deg}; out[i].str = (uint8_t)(to + 1); out[i].deg = (int8_t)(pitch + up - kStd[to] - shift); }
+            if (!ok) { for (int k = 0; k < undoN; ++k) { out[undo[k].i].str = undo[k].str; out[undo[k].i].deg = undo[k].deg; } shift += 12; }
+        } else if (low + shift < 0) shift += 12;
+        for (int i = 0; i < n; ++i) out[i].alt = (int8_t)shift; } // written in A: the capo moves it to the key, as low on the neck as the phrase allows (a riff on the open E string stays there)
     auto remove = [&](int i) { out[i] = out[--n]; };
     auto add = [&](float at, float len, int deg, int alt, float vel, const ChopNote* like = nullptr) { if (n < most && len > 0 && at < end) { out[n] = {at, std::min(len, end - at), (int8_t)std::clamp(deg, -24, 39), (int8_t)std::clamp(alt, -1, 2), std::clamp(vel, 1 / 16.f, 1.f)}; if (like) { out[n].alt = like->alt; out[n].str = like->str; out[n].how = like->how; out[n].push = like->push; } ++n; } };
     auto sounding = [&](float t, int* got, int max) { int k = 0; for (int i = 0; i < n && k < max; ++i) if (out[i].at <= t && out[i].at + out[i].len > t) got[k++] = i; return k; };

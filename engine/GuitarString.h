@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include "Params.h"
 #endif
 
 namespace engine {
@@ -55,9 +56,10 @@ struct GuitarKind {
     static const Kind& kind(int model) { return kindAt(kindOf(model)); }
     // The string a guitarist plays the note on: the one with the lowest fret, among strings `from` and up, leaving `keep` higher
     // strings for the higher notes of a chord. Below the lowest string the lowest plays it anyway.
-    static int stringFor(const Kind& K, float note, int from = 0, int keep = 0) {
+    static float openOf(const Kind& K, int s, int tuning) { return K.open[s] + (K.strings == 6 && tuning > 0 && tuning < 3 ? kTuningOffsets[tuning][s] : 0); } // the string's open pitch in the tuning (1.13)
+    static int stringFor(const Kind& K, float note, int from = 0, int keep = 0, int tuning = 0) {
         int best = -1; float bestFret = 99;
-        for (int s = std::max(from, 0); s < K.strings - keep; ++s) { const float fret = note - K.open[s]; if (fret < -.5f) continue; if (fret < bestFret) { bestFret = fret; best = s; } }
+        for (int s = std::max(from, 0); s < K.strings - keep; ++s) { const float fret = note - openOf(K, s, tuning); if (fret < -.5f) continue; if (fret < bestFret) { bestFret = fret; best = s; } }
         return best >= 0 ? best : std::clamp(from, 0, K.strings - 1);
     }
     static bool wound(const Kind& K, int s) { return K.strings == 6 ? s < 3 : K.strings == 5 ? s == 3 : K.strings == 4 && K.open[0] < 58 ? s < 2 : false; } // the strings with a winding, which squeak under a sliding finger

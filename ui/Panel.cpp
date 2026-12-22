@@ -154,6 +154,7 @@ private:
         for (int o = 0; o < kOscs; ++o) {
             static const char* titles[kOscs] = {"OSC 1", "OSC 2", "OSC 3"}; const OscParams& q = kOsc[o]; const float ox = 14 + 296.f * o; const int m = o ? 0 : model(); // a real instrument plays in Osc 1's place (1.11)
             secs.push_back({m ? "INSTRUMENT" : titles[o], {ox, y1, 286, h1}, -1}); waveBox[o] = {ox + 10, y1 + 34, 88, 98}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 286 - 88, y1 + 6, 72, 22}; add(q.wave, Select, Box{ox + 10, y1 + 138, 88, 24}, VSynth, nullptr);
+            if (m && familyOf(m) == FamGuitar && Guitar::kind(m).strings == 6) add(Tuning, Select, Box{ox + 286 - 106, y1 + 6, 96, 22}, VSynth, nullptr); // the six-string guitars' tuning (1.13), where the oscillators keep their unison button
             const int ps[3][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.sep, q.pan}, {q.oct, q.semi, q.fine, q.pw, q.level, q.voices, q.sep, q.pan}, {q.oct, Ins1, Ins2, Ins3, q.level, Ins4, Ins5, Ins6}};
             for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; add(p, fits(p), Box{ox + 101 + 45.5f * (i % 4), y1 + 32 + 71.f * (i / 4), 45, 66}, VSynth, p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : nullptr); }
         }

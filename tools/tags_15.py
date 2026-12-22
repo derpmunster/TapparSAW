@@ -47,7 +47,7 @@ MORPH_LIKE = {  # built-in Morph instrument -> what it sounds like
 }
 SUB_STYLE = {"DNB": ["Drum & Bass"], "Trance": ["Trance", "Progressive"]}
 DEFAULT_STYLE = {0: ["House"], 1: ["Synthwave"], 2: ["Trance"], 3: ["Ambient"], 4: ["Progressive"], 5: ["Cinematic"], 6: ["Cinematic"], 7: ["Pop"]}
-MODEL_LIKE = ["", *["Piano & Keys"] * 6, *["Plucked"] * 4, "Strings", *["Brass"] * 5, *["Strings"] * 4, *["Woodwind"] * 4]  # 1.11: the real instrument in place of Osc 1
+MODEL_LIKE = ["", *["Piano & Keys"] * 6, *["Plucked"] * 4, "Strings", *["Brass"] * 5, *["Strings"] * 4, *["Woodwind"] * 4, *["Guitar"] * 8]  # 1.11: the real instrument in place of Osc 1; 1.12 the guitars (their rows are in HAND)
 
 # Choices by ear: name -> "Style, Style; Sounds like". Wins over the rules.
 HAND = {
@@ -100,6 +100,9 @@ for name, t in guitars_112.TAGS.items():
     st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
 import named_113  # 1.13: the eight named guitar sounds
 for name, t in named_113.TAGS.items():
+    st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
+import tunings_113  # 1.13: the two tuning sounds (drop D, DADGAD)
+for name, t in tunings_113.TAGS.items():
     st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
 
 def presets(path):

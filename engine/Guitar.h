@@ -26,7 +26,7 @@ struct Guitar : GuitarKind {
     int riseWait = 0; float riseT = 1, riseStep = 0; // the stroke's rise (1.12, round 2): the string comes up over 4 to 15 ms on an eased curve, not in a sample
     void strike(int m, const ModelIn& in, uint32_t seed, bool again) {
         const Kind& K = kind(m); model = m; const float note = noteOf(in.hz), v = std::clamp(in.vel, 0.f, 1.f), *k = in.k;
-        const int s = in.string >= 0 && in.string < K.strings ? in.string : stringFor(K, note); const float fret = std::max(note - K.open[s], 0.f); const bool open = fret < .5f && note >= K.open[0] - .5f;
+        const int s = in.string >= 0 && in.string < K.strings ? in.string : stringFor(K, note, 0, 0, in.tuning); const float fret = std::max(note - openOf(K, s, in.tuning), 0.f); const bool open = fret < .5f && note >= openOf(K, 0, in.tuning) - .5f;
         // the fret hand (shared by the synth's voices): did it come along this string from another fret a moment ago (a squeak), and how far
         int jump = 0; bool recent = false;
         if (FretHand* h = in.hand) { if (h->fret[s] >= 0 && h->now - h->at[s] < (int64_t)(.6f * in.sr)) { jump = (int)std::lround(fret - h->fret[s]); recent = true; } h->fret[s] = fret; h->at[s] = h->now; }

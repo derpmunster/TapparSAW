@@ -884,6 +884,8 @@ inline const PresetTagText kPresetTags[] = {
     {"Twelve-String Chime", "Pop, Chillout, Guitar"},
     {"Fingerstyle Steel", "Chillout, Pop, Guitar"},
     {"Studio Nylon", "Chillout, Cinematic, Guitar"},
+    {"Drop D Chug", "Synthwave, Pop, Guitar"},
+    {"DADGAD Drone", "Chillout, Cinematic, Guitar"},
     {"Nylon Guitar", "Chillout, Pop, Guitar"},
     {"Steel Guitar", "Pop, Chillout, Guitar"},
     {"Concert Harp", "Cinematic, Ambient, Plucked"},

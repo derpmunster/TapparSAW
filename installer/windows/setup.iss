@@ -110,7 +110,7 @@ Name: "{code:FLTarget|{#I}}"; Components: fl; Check: HasFL({#I}); Flags: uninsal
 Source: "{#Files}\FL Studio\{#Name}\*"; DestDir: "{code:FLTarget|{#I}}"; Components: fl; Check: HasFL({#I}); Flags: {#Copying} recursesubdirs
 #endsub
 #for {I = 0; I < Slots; I++} FLFiles
-; BROKEN ON PURPOSE Source: "{#Files}\VST3\{#Name}.vst3\*"; DestDir: "{commoncf64}\VST3\{#Name}.vst3"; Components: vst3; Flags: {#Copying} recursesubdirs
+Source: "{#Files}\VST3\{#Name}.vst3\*"; DestDir: "{commoncf64}\VST3\{#Name}.vst3"; Components: vst3; Flags: {#Copying} recursesubdirs
 Source: "{#Files}\Standalone\{#Name}.exe"; DestDir: "{app}"; Components: app; Flags: {#Copying}
 Source: "{#Files}\*"; DestDir: "{app}"; Excludes: "READ ME.txt"; BeforeInstall: Remember; Flags: {#Copying}
 Source: "{#Files}\{#Midi}\*"; DestDir: "{app}\{#Midi}"; BeforeInstall: Remember; Flags: {#Copying} recursesubdirs

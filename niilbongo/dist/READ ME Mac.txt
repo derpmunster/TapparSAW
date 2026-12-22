@@ -2,6 +2,8 @@ NiilBongo {V} for macOS
 A drum and percussion synth, the companion of TapparSAW. Every sound is synthesized: no recordings inside.
 23 kits (15 drum kits, 8 percussion kits), {N} grooves with variations and feels, the AGGRO knob, four FX states per kit (Dry, Room, Mix, Big), 64 pads with their own effects and mixer outputs, a library for your own kits and sounds, undo and redo, and Flair: fills, variations, hits and pauses for any groove.
 
+This zip is for installing by hand. The easy way is the installer on the same download page, NiilBongo-{V}-Mac.pkg: it puts the same files in the right places.
+
 FL Studio (native plugin)
   1. Close FL Studio.
   2. In Applications, right-click FL Studio and choose Show Package Contents.
@@ -17,6 +19,10 @@ followed by a space and the path of the copied folder or file.
 
 MIDI grooves
   All {N} grooves as MIDI files, with their feel, sorted by kit, notes from C5 in FL Studio (MIDI 60) as NiilBongo's pads. The same grooves play inside NiilBongo.
+
+Updating and removing
+  To update, copy the new files over the old ones. To remove NiilBongo, delete the files you copied. Updating FL Studio removes the plugin from inside it: copy it there again.
+  Your own kits and sounds stay in Documents/NiilBongo.
 
 The guide is "NiilBongo Users Guide.pdf" in this folder.
 Needs macOS 10.15 or later, on Intel or Apple Silicon. There is no standalone app for the Mac. NiilBongo is free.

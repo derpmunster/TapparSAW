@@ -307,6 +307,17 @@ drop D, double tracking.
 - **Reel**: `tools/reel_113.cpp` and `reel_113.py`. The 1.12.0 half of the pairs is the same source built in a checkout of `v1.12.0`; `dev/reel.sh` runs it all.
 - Left open: the end of the ledger.
 
+## 1.14 as built (2026-12-22): real players instead of a sound font
+The owner heard "MIDI files" in every driven guitar. The electrics had been fitted to a sound font's single notes: steady, and all alike. An amp makes an organ of that.
+- **References** (measuring only, nothing ships): raw guitar signals people publish for training amp models, real riffs and solos, one with its real amp. `dev/bench/realguitar.py get` fetches them; `lead` and `riff` put ours beside them (held notes, note against note, fades, stops, gaps).
+- **The line itself taken out of the comparison:** `realsolo.py write` writes down a real player's picks, stops, bends and vibrato, `replay.cpp` plays them on our string. What still differs is the sound. The fit over three passages went from 7.1 to 3.9 (dB by band, moment and register, plus the depth of the gaps between overtones).
+- **What the string needed** (solid electrics, `GuitarString.h`, `Guitar.h`, `GuitarPickup.h`, `GuitarBody.h`): plain strings 3 to 10 times stiffer, so a held driven note is no longer an exact harmonic series; picked nearer the bridge (`place` .08 and .088) with each string clearly brighter than the one below (`tilt` .65); a humbucker's second coil (`combSigned`, 9 thousandths of the string wide at the open string); treble that dips and wears under a shaking finger (`kWorn`, `kShake`); notes that differ from one to the next by about 5 dB in brightness, not .8. A noise under held notes ("murmur") was added and taken out again: it filled the gaps between the overtones 10 to 20 dB too high.
+- **Muting:** a riff's note stops when it is written to stop, the palm takes the high partials first, a gate in front of the driven amps closes the gaps. Crunch and Lead were fitted to a real amp's recording of the same riff.
+- **Electrics played an octave down are basses** and keep 1.13's strings (`ModelIn::low`).
+- **Solos** (`tools/solos_114.txt`): a short idea, its answer, a busier second half, a way home, landing on the chords. The owner's rule stands: slides, bends and vibrato sparing. 36 bends and 5 slides in 170 solos: one bend at the peak of a blues solo, none in jazz, soul, pop, house and ambient. `S.show()` prints a solo's frets and the long notes outside their chord.
+- **A second pair of ears:** `realsolo.py hears` runs a classifier trained on real recordings. Real solos through our Lead amp get .11 to .19 for "Electric guitar", 1.13's leads got .05, the new ones .13 to .19.
+- Preset levels are 1.13's (`gmoment.cpp`: the loudest 400 ms of a phrase in both versions).
+
 ## Measuring
 
 `dev/bench/guitar_cmp.py` scores a guitar against recordings (partials over time, attack, noise, brightness), `guitar_fit.py`

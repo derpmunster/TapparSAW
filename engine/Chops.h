@@ -34,6 +34,12 @@ struct ChopNote { float at, len; int8_t deg, alt; float vel; uint8_t str = 0, ho
 enum { kPlayPick, kPlayDown, kPlayUp, kPlayChk, kPlayHammer, kPlaySlide, kPlayHarmonic, kPlayBend };
 inline int chopKind(const ChopNote& x) { return x.how & 7; }
 inline bool chopStrummed(const ChopNote& x) { const int k = chopKind(x); return k == kPlayDown || k == kPlayUp || k == kPlayChk; }
+// The pitch a performance's note arrives at: its string, fret and capo, a bend's goal, a harmonic's partial. The picture, the piano roll and the MIDI file show it (1.14).
+inline int chopPitch(const ChopNote& x, int tuning = 0) {
+    static const int kStd[6] = {40, 45, 50, 55, 59, 64}; const int s = std::clamp(x.str - 1, 0, 5), k = chopKind(x), bend = x.how >> 3 & 3;
+    if (k == kPlayHarmonic) return kStd[s] + (tuning > 0 && tuning < 3 ? (int)kTuningOffsets[tuning][s] : 0) + (x.deg == 5 ? 24 : x.deg == 7 ? 19 : x.deg == 4 || x.deg == 9 ? 28 : 12) + x.alt;
+    return kStd[s] + x.deg + x.alt + (k == kPlayBend ? bend == 3 ? 2 : bend : 0);
+}
 constexpr int kChopMost = 1024; // notes in one pass, Flair included; the longest phrase has about 300
 
 inline int chopCode(char c) { if (c >= 'A' && c <= 'Z') return c - 'A'; if (c >= 'a' && c <= 'z') return c - 'a' + 26; if (c >= '0' && c <= '9') return c - '0' + 52; return c == '-' ? 62 : 63; }

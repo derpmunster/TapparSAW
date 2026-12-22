@@ -10,6 +10,7 @@
 #include <set>
 #include <thread>
 #include <vector>
+#include "../engine/ChopMidi.h"
 #include "../engine/Controllers.h"
 #include "../engine/Maker.h"
 #include "../engine/PresetFile.h"
@@ -537,6 +538,13 @@ int main(int argc, char** argv) {
         int performances = 0; bool perfFits = true; { static ChopNote pb[kChopMost]; for (int i = 0; i < kNumChops; ++i) if (kChops[i].play) { ++performances; const int n = decodePlay(i, pb, kChopMost); perfFits &= n > 0 && n < kChopMost; for (int k = 0; k < n; ++k) { perfFits &= pb[k].str >= 1 && pb[k].str <= 6 && pb[k].at >= 0 && pb[k].len > 0 && pb[k].at + pb[k].len <= chopBars(kChops[i], true) * 48 + 2.01f && pb[k].deg >= 0 && pb[k].deg <= 24; ++perfKinds[chopKind(pb[k])]; } } }
         printf("      %d guitar performances: picks %d, down %d, up %d, muted hits %d, hammer-ons %d, slides %d, harmonics %d, bends %d; Granite Chords in E sounds on strings", performances, perfKinds[0], perfKinds[1], perfKinds[2], perfKinds[3], perfKinds[4], perfKinds[5], perfKinds[6], perfKinds[7]); for (int i = 0; i < perfN; ++i) printf(" %d", perfStrings[i]); printf("\n");
         check(performances >= 690 && perfFits && perfKinds[1] > 1000 && perfKinds[4] > 100 && perfKinds[7] > 25, "every Rock and Acoustic phrase has a guitar performance that decodes, with strums, hammer-ons and a few bends (the solos written in 1.14 bend once where a player would, most of them never)");
+        { // the piano roll and the MIDI file get the part the guitar plays (1.14): as long as the solo, inside its bars, no key struck while it is held; any other sound still gets the phrase
+            bool fits = true; int most = 0; for (int i = 0; i < kNumChops; ++i) if (kChops[i].play) { ChopSettings a; a.chop = i; a.key = 9; const auto g = chopNotes(a, 9, -1, 1, true), plain = chopNotes(a, 9); const double beats = chopBars(kChops[i], true) * 4; most = std::max(most, (int)g.size());
+                fits &= !g.empty() && !plain.empty() && plain.back().at < kChops[i].bars * 4 && (kChops[i].role != 2 || g.back().at > beats / 2);
+                for (size_t k = 0; k < g.size(); ++k) { fits &= g[k].at >= 0 && g[k].at + g[k].len <= beats + 1e-6 && g[k].note >= 40 && g[k].note <= 100; for (size_t j = k + 1; j < g.size() && g[j].at < g[k].at + g[k].len - 1e-6; ++j) fits &= g[j].note != g[k].note; } }
+            int gl = -1; for (int i = 0; i < kNumChops; ++i) if (!std::strcmp(kChops[i].name, "Granite Lead")) gl = i; ChopSettings a; a.chop = gl; a.key = 9; const auto solo = chopNotes(a, 9, -1, 1, true); a.octave = 1; a.key = 11; const auto up = chopNotes(a, 9, -1, 1, true); static ChopNote w[kChopMost]; const int n = decodePlay(gl, w, kChopMost);
+            printf("      the piano roll gets Granite Lead as %d notes from key %d (written as %d); the busiest performance has %d\n", (int)solo.size(), solo[0].note, n, most);
+            check(fits && (int)solo.size() == n && solo[0].note == chopPitch(w[0]) && up[0].note == solo[0].note + 14, "the piano roll and the MIDI file hold what the guitar plays, in its key and octave"); }
         { // the tunings (1.13): in drop D a metal riff in D lands on the low string, an octave under where standard tuning has it; standard tuning's pass is the one it always was; a D chord from the keys in DADGAD gets the open low D
             int gc = -1; for (int i = 0; i < kNumChops; ++i) if (!std::strcmp(kChops[i].name, "Granite Chords")) gc = i; ChopSettings a; a.on = 1; a.chop = gc; a.seed = 19; static ChopNote t0[kChopMost], t1[kChopMost], t2[kChopMost]; static const int kStd[6] = {40, 45, 50, 55, 59, 64};
             const int m0 = buildChopPass(a, 0, t0, kChopMost, true, 2, .35f, true), m1 = buildChopPass(a, 0, t1, kChopMost, true, 2, .35f, true, 1), m2 = buildChopPass(a, 0, t2, kChopMost, true, 2, .35f, true, 0);

@@ -208,6 +208,7 @@ public:
         chopDeckNow.store(chop.deck, std::memory_order_relaxed);
     }
     bool guitar() const { return guitarNow(); } // the sound is one of the guitars: phrases play as guitar performances
+    int tuning() const { return tuningNow(); } // 0 standard, 1 drop D, 2 DADGAD
 
 private:
     // the newest key that is still held underneath gets the sound back

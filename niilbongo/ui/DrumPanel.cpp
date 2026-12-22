@@ -797,7 +797,7 @@ private:
         if (tab == TabQuick) {
             title(g, L"Pad", x, y0, w, L"Every detail is on Sound and Pad"); title(g, L"Character", x, y1, w, L"On every layer of the pad"); title(g, L"FX", x, y2, 280, L"The whole kit");
             for (int i = 0; i < kFxStates; ++i) button(g, BFx + i, toWide(kFxNames[i]), d.kit.fxIndex() == i);
-            if (const Box say = fxSay(); inDamage(say)) { static const wchar_t* const what[kFxStates][2] = {{L"Dry: no reverb or echo,", L"ready for your own effects"}, {L"Room: a short natural", L"room with light glue"}, {L"Mix: the kit as produced,", L"reverb, echo and glue"}, {L"Big: a large space,", L"longer echo, more glue"}};
+            if (const Box say = fxSay(); inDamage(say)) { static const wchar_t* const what[kFxStates][2] = {{L"Dry: no reverb or echo,", L"ready for your own effects"}, {L"Room: a short natural", L"room with light glue"}, {L"Mix: a finished, dry mix,", L"with light glue and tape"}, {L"Big: a large space,", L"longer echo, more glue"}};
                 const int i = d.kit.fxIndex(); text(g, what[i][0], {say.x, say.y, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); text(g, what[i][1], {say.x, say.y + 18, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); }
         } else if (tab == TabSound) {
             const bool off = sound().on < .5f; title(g, L"Model and pitch", x, y0, w, off ? (pad().empty() ? L"An empty pad: switch Layer on, or paste a pad" : L"This layer is off") : L"Each layer plays in its own Vel range", off);
@@ -882,7 +882,7 @@ private:
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";
         if (hover == 2000 + BTouchTab) return L"Touch: how the kit is played. Brush pressure and sweep speed, the toms' glide and shell,\nand how the grooves' percussion leans and how loud their ghost strokes are.";
         if (hover == 2000 + BFlairTab) return L"Flair: adds fills, variations, extra hits and pauses to the groove,\nso it becomes an eight-bar part of its own. A dot shows when it is on.";
-        if (hover >= 2000 + BFx && hover <= 2000 + BFxLast) return L"FX states: Dry has no reverb, echo or bus compression. Room, Mix and Big add more space and glue.\nAGGRO works in all four. Knobs you turn on Master and Pad are kept in the state you are in.";
+        if (hover >= 2000 + BFx && hover <= 2000 + BFxLast) return L"FX states: Dry has no reverb, echo or bus compression. Mix is a finished, dry mix. Room and Big add space.\nAGGRO works in all four. Knobs you turn on Master and Pad are kept in the state you are in.";
         if (hover == 2000 + BFlairOn) return L"Switches Flair on and off. Off, the groove plays as it was written.";
         if (hover == 2000 + BFlairRoll) return L"Deals a new version with the same settings.\nThe version you have is saved with the project and goes into the piano roll and MIDI as you hear it.";
         if (hover >= 2000 + BFlairCell && hover <= 2000 + BFlairLast) { static const wchar_t* const h[4] = {L"How often it comes: never, or in the last bar of every 1, 2, 4 or 8 bars.", L"How long it lasts: half a beat, a beat, half a bar or the whole bar.", L"Where in the bar it sits: at the start, in the middle or at the end.", L"How much it changes the groove."}; return std::wstring(h[(hover - 2000 - BFlairCell) % 4]) + L"\nClick for the next choice, right-click for the one before."; }

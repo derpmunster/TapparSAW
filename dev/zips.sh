@@ -3,6 +3,7 @@
 #   bash dev/zips.sh <folder for the zips> <Windows build/out, or -> <Mac build/out, or ->
 # TapparSAW-<version>-Windows.zip: FL Studio, VST3, Standalone, Axechops MIDI, the guide, LICENSE, CREDITS.md, the font's licence.
 # TapparSAW-<version>-Mac.zip:     FL Studio, VST3 (universal, signed ad hoc), Axechops MIDI, the guide, LICENSE, CREDITS.md, the font's licence.
+# What is in a zip is also what its installer installs: the build unpacks it and hands the folder to installer/ (see installer/README.md).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)

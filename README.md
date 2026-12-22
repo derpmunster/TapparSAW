@@ -30,6 +30,25 @@ The standalone app (`TapparSAW.exe`, Windows) plays without a DAW: from any MIDI
 
 The user's guide for Windows and Mac is `docs/TapparSAW Users Guide.pdf`.
 
+## Install
+
+Take the file for your system from the [latest release](https://github.com/derpmunster/TapparSAW/releases/latest) and open it.
+
+| System | File |
+| --- | --- |
+| Windows 10 or 11, 64-bit | `TapparSAW-<version>-Windows-Setup.exe` |
+| macOS 10.15 or later, Intel or Apple Silicon | `TapparSAW-<version>-Mac.pkg` |
+
+The installer puts TapparSAW into every FL Studio it finds and adds the VST3 plugin, on Windows also the standalone app. It replaces an older version, and your own presets and settings stay. Afterwards choose Options > Manage plugins > Find installed plugins in FL Studio.
+
+TapparSAW isn't registered with Microsoft or Apple, so both systems warn when you open it. On Windows click More info, then Run anyway. On a Mac open System Settings > Privacy & Security and click Open Anyway.
+
+On a Mac, an update of FL Studio takes added plugins away. `Add to FL Studio` in `/Library/Application Support/TapparSAW` puts TapparSAW back.
+
+To remove it, use Settings > Apps on Windows, and `Uninstall TapparSAW` in the same folder on a Mac.
+
+The two zips in a release hold the same files, for copying in by hand. The user's guide says where they go.
+
 ## Layout
 
 | Folder | What |
@@ -38,13 +57,14 @@ The user's guide for Windows and Mac is `docs/TapparSAW Users Guide.pdf`.
 | `ui/` | The window: shared code plus a thin layer for each system |
 | `fl/`, `vst3/` | Thin wrappers for each format |
 | `app/` | The standalone app for Windows: audio, MIDI and the computer keyboard around the same window |
+| `installer/` | The Windows and Mac installers with their tests |
 | `tests/` | Engine measurements and small test hosts |
 | `tools/` | The scripts that made the presets and Morph instruments |
 | `dev/`, `docs/` | Working notes and build scripts, and the user's guide |
 
 ## Build
 
-Every push to GitHub builds both systems (`.github/workflows/build.yml`). Download the results from the run's page.
+Every push to GitHub builds both systems, makes the zips and the installers, and tests them (`.github/workflows/build.yml`). Download the results from the run's page.
 
 Windows needs Visual Studio 2022 (C++ tools), CMake and git:
 

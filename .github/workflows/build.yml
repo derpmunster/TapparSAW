@@ -1,16 +1,18 @@
 name: build
 # Builds and tests on Windows and macOS on every push, and by hand (Actions > build > Run workflow).
 # The repository is public, so GitHub's standard runners cost nothing.
-# Each run's artifacts hold the two release zips, TapparSAW-<version>-Windows.zip and TapparSAW-<version>-Mac.zip (dev/zips.sh).
-# The reel job makes the demo reel and its timings (dev/reel.sh).
-# Run by hand with "release" ticked, it puts zips, reel and timings on a draft release of that version: only the owner sees it until he publishes it.
+#   windows, mac                build and test the plugins and the app
+#   reel                        the demo reel and its timings (dev/reel.sh)
+#   zips                        gathers one folder for each system and packs it: TapparSAW-<version>-Windows.zip and -Mac.zip (dev/zips.sh)
+#   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
+#   release                     run by hand with "release" ticked: zips, installers, reel and timings on a draft release of that version, all or
+#                               nothing. Only the owner sees it until he publishes it
 on:
   push:
-    paths-ignore: ['installer/lab/**', '.github/workflows/lab.yml']
   workflow_dispatch:
     inputs:
       release:
-        description: Put the two zips, the demo reel and its timings on a draft release of this version
+        description: Put the installers, the zips, the demo reel and its timings on a draft release of this version
         type: boolean
         default: false
 concurrency:
@@ -44,9 +46,13 @@ jobs:
       - run: Remove-Item build/out -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
         shell: pwsh
       - uses: actions/upload-artifact@v4
+        with: { name: windows-open-test, path: build/Release/OpenTest.exe }
+      - uses: actions/upload-artifact@v4
         with: { name: windows-out, path: build/out }
   mac:
-    runs-on: macos-15 # with Xcode 16, the last that Apple supports for macOS 10.15, which is also FL Studio's oldest (Xcode 26 starts at 11)
+    # Xcode 16 is the last that Apple supports for macOS 10.15, which is also FL Studio's oldest (Xcode 26 starts at 11). On an Intel machine,
+    # because GitHub runs short of the others and drops a job that waits 15 minutes for one. It builds for both kinds of Mac
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_16.4.app && xcodebuild -version && sw_vers
@@ -71,19 +77,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-window-pictures, path: build/shot_*.png, if-no-files-found: ignore }
-  mac-open: # the finished files open and play on another Mac than the one that built them, before they are zipped: an Intel Mac
-    needs: mac
-    runs-on: macos-15-intel
-    steps: &open
-      - uses: actions/download-artifact@v4
-        with: { pattern: 'mac-o*', path: dl }
-      - run: |
-          sw_vers; uname -m; unzip -q dl/mac-out/mac-out.zip -d out; unzip -q dl/mac-open-test/mac-open-test.zip
-          ./OpenTest "out/FL Studio/TapparSAW/TapparSAW_x64.dylib" out/VST3/TapparSAW.vst3
-  mac-newest: # and on the newest macOS. The zips do not wait for it: GitHub had no free macOS 26 machine for half an hour on 2026-12-22
-    needs: mac
-    runs-on: macos-26
-    steps: *open
   reel:
     runs-on: ubuntu-latest
     steps:
@@ -94,32 +87,123 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: demo-reel, path: reel, compression-level: 0 }
   zips:
-    needs: [windows, mac, mac-open, reel]
+    needs: [windows, mac, reel]
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    outputs: { version: '${{ steps.pack.outputs.version }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: '*-out', path: dl }
-      - uses: actions/download-artifact@v4
-        with: { name: demo-reel, path: reel }
-      - run: |
+      - id: pack
+        run: |
           unzip -q dl/mac-out/mac-out.zip -d mac-out
           bash dev/zips.sh zips dl/windows-out mac-out
-          echo "V=$(sed -n 's/^project(TapparSAW VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_ENV"
+          echo "version=$(sed -n 's/^project(TapparSAW VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
-        with: { name: 'TapparSAW-${{ env.V }}-Windows', path: 'zips/TapparSAW-${{ env.V }}-Windows.zip', compression-level: 0 }
+        with: { name: 'TapparSAW-${{ steps.pack.outputs.version }}-Windows', path: 'zips/*-Windows.zip', compression-level: 0 }
       - uses: actions/upload-artifact@v4
-        with: { name: 'TapparSAW-${{ env.V }}-Mac', path: 'zips/TapparSAW-${{ env.V }}-Mac.zip', compression-level: 0 }
-      - name: Draft release
-        if: github.event_name == 'workflow_dispatch' && inputs.release
-        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        with: { name: 'TapparSAW-${{ steps.pack.outputs.version }}-Mac', path: 'zips/*-Mac.zip', compression-level: 0 }
+  setup-windows:
+    needs: zips
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env: { V: '${{ needs.zips.outputs.version }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: 'TapparSAW-${{ env.V }}-Windows', path: zip }
+      - uses: actions/download-artifact@v4
+        with: { name: windows-open-test, path: test }
+      - &signing
+        name: Signing
+        shell: bash
+        env: { CERTIFICATE: '${{ secrets.WINDOWS_CERTIFICATE }}${{ secrets.MAC_CERTIFICATE }}' }
         run: |
+          [ -z "$CERTIFICATE" ] && { echo "Not signed: GitHub's secrets hold no certificate."; exit 0; }
+          echo "::error::There is a certificate now. Write the signing and try it with that: installer/README.md says where"; exit 1
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          Expand-Archive zip/*.zip files
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DSynth=$pwd\installer\tapparsaw" "/DVersion=$env:V" "/DFiles=$pwd\files" "/O$pwd\setup" installer\windows\setup.iss
+      - run: bash installer/last.sh v Windows old
+        shell: bash
+      - name: Install, update and remove it
+        shell: pwsh
+        run: |
+          $last = Get-Item old/*-Setup.exe -ErrorAction Ignore # there is none before the first release with an installer
+          installer/windows/test.ps1 -Setup (Get-Item setup/*.exe) -Files files -Synth installer/tapparsaw -FLHost test/OpenTest.exe -Vst3Host test/OpenTest.exe -OldZip (Get-Item old/*.zip) -OldSetup $last
+      - uses: actions/upload-artifact@v4
+        with: { name: 'TapparSAW-${{ env.V }}-Windows-Setup', path: setup, compression-level: 0 }
+      - name: Pictures of every page, for a release or when the commit's message asks for them with [pictures]
+        if: inputs.release || contains(github.event.head_commit.message, '[pictures]')
+        shell: pwsh
+        run: | # they also go into the log as text, for dev/logpics.py
+          foreach ($s in 100, 150) { pwsh installer/windows/pictures.ps1 -Setup (Get-Item setup/*.exe) -Synth installer/tapparsaw -Out pictures -Scale $s; $bad += $LASTEXITCODE }
+          foreach ($f in Get-ChildItem pictures -Filter *.png) { "@@IMG $($f.BaseName)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName), 'InsertLineBreaks'); '@@END' }
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-setup-pictures, path: pictures/*.png, if-no-files-found: ignore }
+  setup-mac:
+    needs: zips
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env: { V: '${{ needs.zips.outputs.version }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: 'TapparSAW-${{ env.V }}-Mac', path: zip }
+      - uses: actions/download-artifact@v4
+        with: { name: mac-open-test, path: test }
+      - *signing
+      - name: Make the package
+        run: |
+          sw_vers; uname -m; unzip -q zip/*.zip -d files; unzip -q test/*.zip -d test
+          bash installer/mac/build.sh installer/tapparsaw "$V" files setup
+      - run: bash installer/last.sh v Mac old
+      - name: Install, update and remove it
+        run: bash installer/mac/test.sh setup/*.pkg files installer/tapparsaw test/OpenTest old/*.zip $(ls old/*.pkg 2> /dev/null)
+      - uses: actions/upload-artifact@v4
+        with: { name: 'TapparSAW-${{ env.V }}-Mac-pkg', path: setup, compression-level: 0 }
+      - name: Pictures of every page, for a release or when the commit's message asks for them with [pictures]
+        if: inputs.release || contains(github.event.head_commit.message, '[pictures]')
+        run: |
+          bash installer/mac/pictures.sh setup/*.pkg pictures || bad=1
+          for f in pictures/*.png; do echo "@@IMG $(basename "$f" .png)"; base64 -b 120 -i "$f"; echo "@@END"; done
+          exit ${bad:-0}
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-setup-pictures, path: pictures/*.png, if-no-files-found: ignore }
+  setup-mac-silicon: # the same package on Apple Silicon and on the newest macOS. A release does not wait for it, because GitHub can be out of such
+    needs: [zips, setup-mac] #  machines for half an hour: look at it before the release is published
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env: { V: '${{ needs.zips.outputs.version }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: '*[Mm]ac*', path: dl }
+      - run: |
+          sw_vers; uname -m; unzip -q "dl/TapparSAW-$V-Mac/"*.zip -d files; unzip -q dl/mac-open-test/*.zip -d test
+          bash installer/mac/test.sh "dl/TapparSAW-$V-Mac-pkg/"*.pkg files installer/tapparsaw test/OpenTest "dl/TapparSAW-$V-Mac/"*.zip
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: [zips, reel, setup-windows, setup-mac] # one of them failed, and there is no release
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { V: '${{ needs.zips.outputs.version }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'TapparSAW-*', path: all, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { name: demo-reel, path: all }
+      - run: |
+          ls -la all; for f in Windows-Setup.exe Mac.pkg Windows.zip Mac.zip Demo-reel.mp3 Demo-reel-timings.txt; do [ -s "all/TapparSAW-$V-$f" ] || { echo "::error::TapparSAW-$V-$f is missing"; exit 1; }; done
           if ! gh release view "v$V" > /dev/null 2>&1; then
-            gh release create "v$V" --draft --target "$GITHUB_SHA" --title "TapparSAW $V" \
-              --notes "TapparSAW $V for Windows and for macOS (Intel and Apple Silicon). How to install: the user's guide in each zip."
+            sed "s/@V@/$V/g" dev/release-notes.md > notes.md; gh release create "v$V" --draft --target "$GITHUB_SHA" --title "TapparSAW $V" --notes-file notes.md
           elif [ "$(gh release view "v$V" --json isDraft --jq .isDraft)" != true ]; then
             echo "::error::v$V is already published: give the next build a new version"; exit 1
           fi
           gh release edit "v$V" --target "$GITHUB_SHA"
-          gh release upload "v$V" zips/*.zip reel/* --clobber
+          gh release upload "v$V" all/* --clobber

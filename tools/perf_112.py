@@ -332,7 +332,7 @@ RHYTHMS = {  # a bar of a phrase: (start, length) in ticks; the last note of a p
     'riff': [[(0, 3), (3, 3), (6, 6), (12, 3), (15, 3), (18, 6), (24, 6), (30, 6), (36, 6), (42, 6)], [(0, 6), (6, 6), (12, 12), (24, 6), (30, 3), (33, 3), (36, 12)], [(0, 6), (6, 3), (9, 3), (12, 6), (18, 6), (24, 6), (30, 3), (33, 3), (36, 6), (42, 6)]],
     'lick': [[(0, 6), (6, 6), (12, 6), (18, 6), (24, 24)], [(0, 3), (3, 3), (6, 6), (12, 6), (18, 6), (24, 12), (36, 12)], [(6, 6), (12, 6), (18, 6), (24, 6), (30, 18)], [(0, 6), (6, 6), (12, 12), (24, 6), (30, 6), (36, 12)]],
     'line': [[(0, 6), (6, 6), (12, 6), (18, 6), (24, 6), (30, 6), (36, 6), (42, 6)], [(0, 6), (6, 6), (12, 6), (18, 6), (24, 12), (36, 6), (42, 6)], [(6, 6), (12, 6), (18, 6), (24, 6), (30, 6), (36, 12)]],
-    'slow': [[(0, 12), (12, 12), (24, 24)], [(0, 24), (24, 12), (36, 12)], [(0, 36), (36, 12)]],
+    'slow': [[(0, 24), (24, 24)], [(0, 36), (36, 12)], [(0, 48)], [(0, 12), (12, 36)]],  # 1.13 cycle 22: an ambient line is long notes running into each other
 }
 LANDS = {}  # per style: landings on a chord tone, landings in all (1.13 cycle 19, printed by chops_112)
 def melody(P, sub, segs, bars, scale, ext, rnd):
@@ -347,7 +347,7 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
     bends = sub in ('Blues', 'Hard rock', 'Country', 'Soul', 'Pop'); chromatic = sub in ('Country', 'Jazz')
     VIBS = {'Blues': 3, 'Hard rock': 3, 'Country': 2, 'Jazz': 1, 'Pop': 2, 'House': 2, 'Ambient': 1, 'Soul': 2, 'Heavy metal': 1, 'Punk': 1}[sub]  # per eight bars
     BENDS = {'Blues': 3, 'Hard rock': 3, 'Country': 3, 'Soul': 2, 'Pop': 1}.get(sub, 0); SLIDES = 0 if sub in ('Heavy metal', 'Punk', 'Pop', 'House') else 1
-    vibLeft = max(1, round(VIBS * bars / 8)); bendLeft = round(BENDS * bars / 8); slideLeft = 1 if SLIDES and (bars >= 4 or rnd.random() < bars / 4) else 0
+    vibLeft = max(1, round(VIBS * bars / 8)); bendLeft = round(BENDS * bars / 8); slideLeft = 1 if SLIDES and (bars >= 4 or rnd.random() < bars / 4) else 0; harmLeft = 1 if shape_ == 'slow' and bars >= 4 else 0
     # phrases: riffs one or two bars; licks and lines two bars (one when the lead is short), the last bar of each a landing into a rest
     phrases = []; b = 0
     while b < bars:
@@ -364,14 +364,15 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
         if pi == climax and shape_ in ('lick', 'line') and bars >= 4 and rnd.random() < .5: rhythm = [(0, 3), (3, 3), (6, 3), (9, 3), (12, 6), (18, 6), (24, 12), (36, 12)]  # the one run, at the climax
         elif shape_ != 'riff': rhythm = [x for x in rhythm if x[1] >= 6 or x[0] % 6 == 0]  # sixteenths are the rare event
         motif = (rhythm, idx)
-        if shape_ in ('lick', 'line', 'slow') and pi > 0: rhythm = [x for x in rhythm if x[0] >= (12 if rnd.random() < .6 else 6)]  # a breath before the phrase
+        if shape_ in ('lick', 'line') and pi > 0: rhythm = [x for x in rhythm if x[0] >= (12 if rnd.random() < .6 else 6)]  # a breath before the phrase (an ambient line's breath is the last note still ringing, 1.13 cycle 22)
         elif shape_ in ('lick', 'line') and rnd.random() < .5: rhythm = [x for x in rhythm if x[0] >= 6]
         if shape_ != 'riff' and len(rhythm) > 4: rhythm = [x for k, x in enumerate(rhythm) if k == 0 or k == len(rhythm) - 1 or rnd.random() > .3]  # room between the notes
         if motif is not None and not answer and pi > 0 and shape_ != 'riff' and len(rhythm) > 2 and rnd.random() < .7: k = rnd.randrange(1, len(rhythm) - 1); rhythm = rhythm[:k] + rhythm[k + 1:]  # the one change: a note left out
         events = []
         for bar in range(pn):
             landing = bar == pn - 1 and shape_ != 'riff' and pn > 1
-            if landing: r = [(0, 12 if rnd.random() < .5 else 18)] if rnd.random() < .6 else [(0, 6), (6, 18)]  # the last bar of a phrase: the landing note, held, then the rest in which it decays
+            if landing and shape_ == 'slow': r = [(0, 48)]  # an ambient landing is held through the bar and decays into the next phrase (1.13 cycle 22)
+            elif landing: r = [(0, 12 if rnd.random() < .5 else 18)] if rnd.random() < .6 else [(0, 6), (6, 18)]  # the last bar of a phrase: the landing note, held, then the rest in which it decays
             elif bar == pn - 1 and shape_ != 'riff': r = [x for x in rhythm if x[0] < 36] + [(36, 12)]
             elif shape_ == 'riff' and bar == pn - 1 and rnd.random() < .5: r = [x for x in rhythm if x[0] < 36] + [(36, 9)]  # the riff stops before the bar turns
             else: r = rhythm
@@ -385,15 +386,18 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
                 if strong or (bar == pn - 1 and k == len(r) - 1) or rnd.random() < .3:  # land on a chord tone: the nearest in the box
                     want = ch.pcs[:3] if not (last and bar == pn - 1 and k == len(r) - 1) else [ch.root]; best = min(range(len(notes)), key=lambda j: (notes[j][0] % 12 not in want, abs(j - idx) + (2 if last and bar == pn - 1 and j > len(notes) // 2 else 0))); idx = best  # the last phrase lands low, on the root
                 peak = pi == climax and bar == 0 and k == len(r) // 2
-                events.append([at, ln, notes[idx], base + (.12 if strong else 0) + (.08 if peak else 0) + rnd.uniform(-.05, .05), strong, bar == pn - 1 and k == len(r) - 1 and ln >= 12])
+                events.append([at, ln, notes[idx], base + (.12 if strong else 0) + (.08 if peak else 0) + rnd.uniform(-.05, .05), strong, bar == pn - 1 and k == len(r) - 1 and ln >= 12, False])
+                if shape_ == 'slow' and events[-1][5] and harmLeft > 0 and pi == climax:  # 1.13 cycle 22: the ambient climax lands on a natural harmonic at the twelfth fret when an open string has the note
+                    for s2 in range(6):
+                        if OPEN[s2] + 12 == notes[idx][0]: events[-1][2] = (notes[idx][0], s2, 12); events[-1][6] = True; harmLeft -= 1; break
                 if events[-1][5]: LANDS.setdefault(sub, [0, 0]); LANDS[sub][0] += notes[idx][0] % 12 in ch.pcs; LANDS[sub][1] += 1  # 1.13 cycle 19: how many landings sit on a chord tone (chops_112 prints it)
         if not answer: call = (rhythm, idx)
         # the hands: hammer-ons and pull-offs between close notes on a string, a slide once, bends into chord tones within the budget, vibrato as a decision
         heldSeen = 0; bendsHere = 0
         for k, e in enumerate(events):
-            at, ln, (pitch, s, f), vel, strong, lands = e; kind = PICK; palm = 0; bend = 0; fast = False; fret = f; vib = False
+            at, ln, (pitch, s, f), vel, strong, lands, harmonic = e; kind = HARMONIC if harmonic else PICK; palm = 0; bend = 0; fast = False; fret = f; vib = False
             p = events[k - 1] if k else None
-            if p and p[2][1] == s and p[0] + p[1] >= at - 6 and f != p[2][2]:
+            if p and p[2][1] == s and p[0] + p[1] >= at - 6 and f != p[2][2] and kind == PICK:
                 d = abs(f - p[2][2])
                 if d <= 3 and p[0] + p[1] >= at - 1 and rnd.random() < .55: kind = HAMMER; vel *= .9
                 elif slideLeft > 0 and d <= 2 and ln >= 12 and rnd.random() < .7: kind = SLIDE; slideLeft -= 1  # into a held note, from a fret or two away
@@ -402,7 +406,7 @@ def melody(P, sub, segs, bars, scale, ext, rnd):
                     if up == 2 and ln < 9: continue  # the whole-tone bend only on a held note
                     if (OPEN[s] + f - up) % 12 in pool: kind = BEND; bend = 2 if up == 2 else 1; fret = f - up; fast = ln < 18 or rnd.random() < .3; bendLeft -= 1; bendsHere += 1; break
             if kind == PICK and sub == 'Blues' and ln <= 6 and rnd.random() < .1: kind = BEND; bend = 0; fast = True  # a quarter bend, the blues' curl
-            if ln >= 12 and kind != BEND and shape_ != 'riff':  # vibrato: the landing of a phrase, else one held note in three, never on a short one
+            if ln >= 12 and kind != BEND and kind != HARMONIC and shape_ != 'riff':  # vibrato: the landing of a phrase, else one held note in three, never on a short one
                 heldSeen += 1
                 if vibLeft > 0 and (lands or (heldSeen % 3 == 0 and rnd.random() < .5)): vib = True; vibLeft -= 1
             if kind == BEND and ln >= 12 and lands and vibLeft > 0 and rnd.random() < .5: vib = True; vibLeft -= 1  # a bend that shakes at the top, or is held plain
@@ -447,9 +451,19 @@ def picking(P, sub, segs, bars, scale, ext, rnd):
                         elif t == 36: P.note(b + t, 12, ps[0], v[ps[0]], dv(rnd, .86, .94), palm=0, push=-3)
                         continue
                     s_ = run[k % len(run)]; P.note(b + t, step - 1, s_, v[s_], dv(rnd, .76, .88) if k % 2 == 0 else dv(rnd, .62, .72), palm=3 if s_ == ps[0] else 1, push=-3)
-            elif sub == 'Jazz' or sub == 'Ambient' or sub == 'Soul' and pattern == 2:  # p i m a, slow and even
-                order = [bass] + treble + treble[::-1][1:] if sub != 'Ambient' else [bass] + treble; step = 6 if sub != 'Ambient' else 12
-                for k, t in enumerate(range(0, bl, step)): s_ = order[k % len(order)]; P.note(b + t, R(b + t, 48 if sub == 'Ambient' else 24), s_, v[s_], dv(rnd, (TH if s_ == bass else I) - .1, (TH if s_ == bass else I)), push=-1 if s_ == bass else 1 + 2 * (k % 3))  # p i m a: each string rings until its next use, the thumb ahead, the ring behind
+            elif sub == 'Ambient':  # 1.13 cycle 22: two or three notes a bar in a lilt (1, the and of 2, the and of 3; then 1 and 3), each string ringing until it is used again; the phrase ends on a harmonic chime
+                lastbar = bars >= 2 and b + bl >= bars * BAR; order = [bass] + treble; k0 = (b - st) // BAR
+                times = [0, 18, 30] if k0 % 2 == 0 else [0, 24]
+                if lastbar and bl >= 36: times = [0]
+                for k, t in enumerate(times):
+                    if t >= bl: continue
+                    s_ = order[(k0 * 3 + k) % len(order)]; P.note(b + t, R(b + t, 48), s_, v[s_], dv(rnd, (TH if s_ == bass else I) - .12, (TH if s_ == bass else I) - .02), push=-1 if s_ == bass else 2 + (k % 2) * 2)
+                chimes = [(s_, 12 if OPEN[s_] % 12 in ch.pcs else 7) for s_ in range(2, 6) if OPEN[s_] % 12 in ch.pcs or (OPEN[s_] + 7) % 12 in ch.pcs]  # a natural harmonic that is a chord tone: the twelfth fret (the octave) or the seventh (the fifth above)
+                if lastbar and bl >= 36 and chimes: P.note(b + 24, R(b + 24, 24), chimes[-1][0], chimes[-1][1], rnd.uniform(.42, .52), kind=HARMONIC, push=3)  # the chime on the highest string that has one
+                elif lastbar and bl >= 36: P.note(b + 24, R(b + 24, 24), treble[-1], v[treble[-1]], dv(rnd, I - .14, I - .06), push=3)
+            elif sub == 'Jazz' or sub == 'Soul' and pattern == 2:  # p i m a, slow and even
+                order = [bass] + treble + treble[::-1][1:]; step = 6
+                for k, t in enumerate(range(0, bl, step)): s_ = order[k % len(order)]; P.note(b + t, R(b + t, 24), s_, v[s_], dv(rnd, (TH if s_ == bass else I) - .1, (TH if s_ == bass else I)), push=-1 if s_ == bass else 1 + 2 * (k % 3))  # p i m a: each string rings until its next use, the thumb ahead, the ring behind
             elif sub == 'Blues' and pattern == 2 or sub == 'Hard rock':  # a roll: thumb, index, middle on three strings, sixteenths, every other bar; between them the chord rings
                 order = [bass, treble[0], treble[1], treble[2], treble[1], treble[0]] if sub == 'Blues' else [bass, treble[1], treble[0], treble[2]]
                 if (b // BAR) % 2 == 1: P.strum(b, R(b, 48), P.vo(v), ps, dv(rnd, .7, .8), stag=2); P.note(b + 30, R(b + 30, 18), treble[-1], v[treble[-1]], dv(rnd, .55, .65), push=2); continue

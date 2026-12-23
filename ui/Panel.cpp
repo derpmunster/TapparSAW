@@ -755,7 +755,7 @@ private:
         if (now.on && now.lent) { beats = 16; v.push_back({0, 15.5, 48 + (now.key >= 0 ? now.key : (int)kChops[now.chop].root), .8f}); } // half of its own lick, in the key it was written in (1.16)
         else if (own || role == 5 || role == 3) { const int root = role == 0 ? 33 : role == 2 || role == 5 ? 57 : 45; if (line) v.push_back({0, 7.5, root, .8f}); else for (int k : {0, 7, 12, 15}) v.push_back({0, 7.5, root + k, .75f}); }
         else {
-            static const int8_t genreOf[kNumStyles] = {0, 0, 2, 2, 2, 1, 1, 0, 1, 1, 1, 3, 3, 3, 1, 2, 4, 4}; int genre = 1; for (int s = 0; s < kNumStyles; ++s) if (t.styles >> s & 1) { genre = genreOf[s]; break; }
+            static const int8_t genreOf[kNumStyles] = {0, 0, 2, 2, 2, 1, 1, 0, 1, 1, 1, 3, 3, 3, 1, 2, 4, 4, 1}; int genre = 1; for (int s = 0; s < kNumStyles; ++s) if (t.styles >> s & 1) { genre = genreOf[s]; break; }
             const int want = role == 0 ? 0 : role == 2 ? 2 : role == 4 ? 3 : 1; std::vector<int> fit; for (int i = 0; i < kNumPhrases; ++i) if (kChops[i].role == want && kChops[i].genre == genre && !(genre == 4 && kChops[i].sub == 2)) fit.push_back(i); // rock without its country phrases
             if (fit.empty()) for (int i = 0; i < kNumPhrases; ++i) if (kChops[i].role == want) fit.push_back(i);
             uint32_t hash = 2166136261u; for (const char* c = ins.name; *c; ++c) hash = (hash ^ (uint8_t)*c) * 16777619u; // the same sound always plays the same phrase

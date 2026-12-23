@@ -129,8 +129,11 @@ int main(int argc, char** argv) {
           auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)toReal(FType, b->synth.get(FType)) == t; } // and 1.10 to 1.16, before the Acid filter
       for (int t = 0; t < kTargets116; ++t) for (int p : {L2To, L2To2, L3To, L3To2}) { auto a = std::make_unique<Instrument>(); auto s = a->save(); int32_t flags; std::memcpy(&flags, &s[12], 4); flags &= ~256; std::memcpy(&s[12], &flags, 4); const float n = t / (float)(kTargets116 - 1); std::memcpy(&s[48 + 4 * p], &n, 4);
           auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)toReal(p, b->synth.get(p)) == t; } // and what an LFO moves, before Output
+      for (int t = 0; t < kStacks116; ++t) for (int p : {O1Stack, O2Stack, O3Stack}) { auto a = std::make_unique<Instrument>(); auto s = a->save(); int32_t flags; std::memcpy(&flags, &s[12], 4); flags &= ~256; std::memcpy(&s[12], &flags, 4); const float n = t / (float)(kStacks116 - 1); std::memcpy(&s[48 + 4 * p], &n, 4);
+          auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)toReal(p, b->synth.get(p)) == t; } // and the chord a stack plays, before the ones that follow the key
+      for (int t = 0; t < (int)(sizeof kStacks / sizeof kStacks[0]); ++t) { auto a = std::make_unique<Instrument>(); a->synth.set(O1Stack, toNorm(O1Stack, (float)t)); auto s = a->save(); auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)toReal(O1Stack, b->synth.get(O1Stack)) == t; }
       for (int t = 0; t <= Filter::Acid24; ++t) { auto a = std::make_unique<Instrument>(); a->synth.set(FType, toNorm(FType, (float)t)); auto s = a->save(); auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)toReal(FType, b->synth.get(FType)) == t; }
-      check(ok, "projects from 1.5 to 1.16 keep their filter type, and every type saved now comes back as saved"); }
+      check(ok, "projects from 1.5 to 1.16 keep their filter type, what an LFO moves and their chord stacks, and every one saved now comes back as saved"); }
     { // the vowel waves (1.10): clean single cycles, each with its strongest low harmonic on its vowel's first formant
       bool ok = true; double worst = 0; static const int order[5] = {kA, kE, kI, kO, kU};
       for (int i = 0; i < kVowelWaves; ++i) {

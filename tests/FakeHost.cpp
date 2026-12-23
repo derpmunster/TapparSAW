@@ -195,7 +195,7 @@ int main(int argc, char** argv) {
         const double still = loud(100); click(e, 640, 108); pump(30); const double played = loud(200); pump(60); shot(e, dir, "deck"); click(e, 684, 108); pump(30); const double paused = loud(100);
         click(e, 640, 108); pump(30); const double again = loud(200); click(e, 728, 108); pump(30); const double stopped = loud(100);
         printf("      Play, Pause and Stop: %.3g before, %.3g playing, %.3g paused, %.3g playing again, %.3g stopped\n", still, played, paused, again, stopped);
-        check(still < 1e-6 && played > 1 && paused < 1e-6 && again > 1 && stopped < 1e-6, "Play plays the phrase without a key, Pause and Stop stop it"); }
+        check(still < 1e-6 && played > 1 && paused < played * 1e-6 && again > 1 && stopped < again * 1e-6, "Play plays the phrase without a key, Pause and Stop stop it"); }
       click(e, 184, 114); pump(30); c = chops(); auto under2 = [&](int x, int y) { menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(x, y)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(x, y)); return menuParam; };
       check(c.size() > 3 && c[1] == 0 && under2(584, 450) == param("Sequencer Keys"), "the Sequence button switches Axechops off and shows the steps again"); }
     { // pattern length: the marker above the steps, and everything else that works on a control

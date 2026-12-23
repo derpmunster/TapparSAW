@@ -1,6 +1,7 @@
 """1.17: the sounds that the owner picked on the listening page go into engine/Presets.h. dev/run-117/taken.txt holds them, one a line:
 
     Name|Setting=value|Pattern=0! . 0|Trim=1.5                     a preset that is there already: only what stands here changes
+    Name|Sub=Acid                                                 a preset that moves to a subcategory of the menu
     +Name|Kind=0|Sub=Acid|Order=RDPCEX|Setting=value|Trim=1.5      a new preset, at the end of its category (Kind); Trim is its level in dB
 
 Run from the repository root; safe to run again. Then: tools/tags_15.py (styles), tools/character_111.py (what each preset measures like)."""
@@ -33,6 +34,7 @@ def main():
             else: r['set'][at] = (k, value(v))
         if more['Pattern'] is not None: rows.pattern(name, more['Pattern'])
         if more['Trim'] is not None: r['trim'] = dB(more['Trim'])
+        if more['Sub'] and not fresh: o = re.match(r', "(\w+)"', r['rest']); r['rest'] = (', "%s"' % o[1] if o else ', nullptr') + ', "%s"' % more['Sub']  # a preset that moves to a subcategory
         if fresh: r['rest'] = ', "%s", "%s"' % (more['Order'], more['Sub']) if more['Order'] else ', nullptr, "%s"' % more['Sub']
     t = rows.t
     for name, r in rows.r.items():  # the new ones after the last preset of their category

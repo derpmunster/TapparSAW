@@ -5,7 +5,7 @@ Writes engine/PresetTags.h. Run again after adding presets; the table at the bot
 import re, sys
 
 STYLES = ["Trance", "Progressive", "Drum & Bass", "Jungle", "Dubstep", "House", "Techno", "Hardstyle",
-          "Synthwave", "New Wave", "Disco & Funk", "Chillout", "Ambient", "Cinematic", "Pop", "Hip Hop", "Rock", "Metal"]  # the last two since 1.16
+          "Synthwave", "New Wave", "Disco & Funk", "Chillout", "Ambient", "Cinematic", "Pop", "Hip Hop", "Rock", "Metal", "Acid"]  # Rock and Metal since 1.16, Acid since 1.17
 LIKES = ["Supersaw", "Brass", "Strings", "Piano & Keys", "Organ", "Bells & Mallets", "Voice & Choir", "Woodwind", "Plucked", "Pure Synth", "Guitar"]  # Guitar since 1.12
 
 STYLE_WORDS = {
@@ -25,6 +25,7 @@ STYLE_WORDS = {
     "Cinematic": r"cinema|cinematic|dark|epic|titan|colossus|giant|cathedral|choir|strings|horn|brass|parade|thunder|riser|sweep|gong|temple|hope|pressure|sunken|bowed",
     "Pop": r"pop|hyper|future|happy|chip|bounce|tropical|whistle|music box|toybox|power grid",
     "Hip Hop": r"808|trap|boom|knuckle|lo-fi chord|broken keys",
+    "Acid": r"acid",
 }
 LIKE_WORDS = [  # first match wins
     ("Piano & Keys", r"piano|keys|clav|rhodes|electric|harpsichord|wooden keys"),
@@ -45,12 +46,15 @@ MORPH_LIKE = {  # built-in Morph instrument -> what it sounds like
     "Cathedral Pipe": "Organ",
     "Choir Aah": "Voice & Choir", "Choir Ooh": "Voice & Choir", "Angel Eeh": "Voice & Choir", "Solo Aah": "Voice & Choir", "Vowel Walk": "Voice & Choir", "Breathy Aah": "Voice & Choir", "Hum": "Voice & Choir", "Bass Ooh": "Voice & Choir", # 1.10
 }
-SUB_STYLE = {"DNB": ["Drum & Bass"], "Trance": ["Trance", "Progressive"]}
+SUB_STYLE = {"DNB": ["Drum & Bass"], "Trance": ["Trance", "Progressive"], "Acid": ["Acid", "Techno"], "Gritty Saws": ["House", "Techno"]}
 DEFAULT_STYLE = {0: ["House"], 1: ["Synthwave"], 2: ["Trance"], 3: ["Ambient"], 4: ["Progressive"], 5: ["Cinematic"], 6: ["Cinematic"], 7: ["Pop"]}
 MODEL_LIKE = ["", *["Piano & Keys"] * 6, *["Plucked"] * 4, "Strings", *["Brass"] * 5, *["Strings"] * 4, *["Woodwind"] * 4, *["Guitar"] * 8]  # 1.11: the real instrument in place of Osc 1; 1.12 the guitars (their rows are in HAND)
 
 # Choices by ear: name -> "Style, Style; Sounds like". Wins over the rules.
 HAND = {
+    "Chainsaw": "House, Hardstyle; Pure Synth", "Sawmill": "House, Hardstyle; Supersaw", "Power Tool": "House, Trance; Supersaw", "Turbine Hall": "Techno, Trance; Supersaw", "Meltdown": "Techno, House; Pure Synth",  # the gritty saws and acid sounds of 1.17
+    "Cooling Tower": "Techno, New Wave; Pure Synth", "Chain Reaction": "Techno, New Wave; Pure Synth", "Control Room": "Techno, New Wave; Pure Synth",
+    "Round Box": "Acid, House; Pure Synth", "Acid Stab": "Acid, House; Supersaw", "Acid Soloist": "Acid, Trance; Pure Synth", "Acid Pad": "Acid, Ambient, Chillout; Pure Synth", "Acid Strings": "Acid, Trance; Strings",
     "Theremin": "Cinematic, Synthwave; Pure Synth",
     "G Whistle": "Hip Hop, Disco & Funk; Pure Synth",
     "Growl Morph": "Dubstep, Drum & Bass; Pure Synth",
@@ -114,7 +118,7 @@ for name, new in riffs_116.OLDER.items():
 def presets(path):
     s = open(path, encoding="utf-8").read()
     morphs = re.findall(r'\{"([^"]+)", \d+, "', open("engine/Imprints.cpp", encoding="utf-8").read())
-    for m in re.finditer(r'^\s*\{(\d+), (\d), "([^"]+)", \{(.*?)\}, "([^"]*)", (\d+), (\d+), [-\d.]+f(?:, "[^"]*")?(?:, "([^"]*)")?\},', s, re.M):
+    for m in re.finditer(r'^\s*\{(\d+), (\d), "([^"]+)", \{(.*?)\}, "([^"]*)", (\d+), (\d+), [-\d.]+f?(?:, (?:"[^"]*"|nullptr))?(?:, "([^"]*)")?\},', s, re.M):
         cat, seq, name, sets, _, wave, morph, sub = m.groups()
         p = dict((k, float(v.rstrip("f"))) for k, v in re.findall(r"\{(\w+), (-?[\d.]+f?)\}", sets))
         yield dict(cat=int(cat), seq=seq == "1", name=name, p=p, morph=morphs[int(morph) - 1] if int(morph) else None, sub=sub)

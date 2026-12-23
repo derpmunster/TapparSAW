@@ -60,7 +60,10 @@ public:
     // at its next block. The host's song position comes in before render(): playing, and the beat at the block's start.
     void setChops(const ChopSettings& c) { while (chopBusy.exchange(true, std::memory_order_acquire)) {} chopShared = c; chopVersion.fetch_add(1, std::memory_order_relaxed); chopBusy.store(false, std::memory_order_release); }
     ChopSettings chops() const { while (chopBusy.exchange(true, std::memory_order_acquire)) {} const ChopSettings c = chopShared; chopBusy.store(false, std::memory_order_release); return c; }
-    void setTransport(bool playing, double beat) { transBeat = beat; transPlaying = playing; transFresh = true; songFresh = true; }
+    void setTransport(bool playing, double beat) {
+        const double back = transBeat - beat, bars = 4 * std::round(back / 4); if (!playing || !transPlaying || back < -1) songLoops = 0; else if (back > .05) songLoops = bars > 0 && std::fabs(back - bars) < .3 ? songLoops + bars : 0; // a pattern that loops: a wave longer than it goes on
+        transBeat = beat; transPlaying = playing; transFresh = true; songFresh = true;
+    }
     float chopPosition() const { return chopAt.load(std::memory_order_relaxed); } // beats into the pass that plays now, or -1
     long chopRoundNow() const { return chopRound.load(std::memory_order_relaxed); } // which time round that pass is
     void restartChops() { chopAgain = true; } // the next key starts the phrase from its first note, unless the song is playing
@@ -87,7 +90,7 @@ public:
     void noteOnAt(int i, const VoiceInput& in) {
         early[i] = false; downAt[i] = clock; if (asleep()) fx.settle();
         const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]); bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * norm[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
-        if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); if (norm[LSync] > 0) lfoPos = 0; if (norm[L2Sync] > 0) lfoPos2[0] = 0; if (norm[L3Sync] > 0) lfoPos2[1] = 0; } // silent: jump straight to the new patch
+        if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); auto anew = [&](int p) { const int s = (int)toReal(p, norm[p]); return s > 0 && s < kSongSync; }; if (anew(LSync)) lfoPos = 0; if (anew(L2Sync)) lfoPos2[0] = 0; if (anew(L3Sync)) lfoPos2[1] = 0; } // silent: jump straight to the new patch
         ++counter; target[i] = in;
         int prev = -1; const float lock = bent ? shapeKnob(UPhase, norm[UPhase], shape, 0) : norm[UPhase].load(); if (quiet) { for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; } fresh = true; }
         arpCents[i] = 0; arpGain[i] = arpVel[i] = 1; if (chopsOn()) { chopKey(i); return; } if (arpOn()) { arpKey(i); return; } if (arp.was) arpOff();
@@ -716,7 +719,8 @@ private:
         for (int k = 0; k < 2; ++k) {
             const int at = k ? L3Wave : L2Wave; const bool on = (v[at + 3] > 0 && v[at + 4] != 0) || (v[at + 5] > 0 && v[at + 6] != 0) || (int)v[FLfo] == k + 1; float& out = k ? patch.lfo3 : patch.lfo2;
             auto& pos = lfoPos2[k]; const int wave = (int)v[at], sync = (int)v[at + 1]; pos += (sync ? bpm / 60 / kSyncBeats[sync] : v[at + 2]) * n / patch.sr;
-            if (songOn && sync && ((int)v[at + 3] == TOutput || (int)v[at + 5] == TOutput)) { const double at1 = songAt / kSyncBeats[sync], was = pos; pos = at1 - std::floor(at1); if (pos < was - .5) pos += 1; } // a pump falls on the song's beat, wherever the first note came
+            if (sync >= kSongSync) withSong(pos, sync, songAt + songLoops);
+            else if (songOn && sync && ((int)v[at + 3] == TOutput || (int)v[at + 5] == TOutput)) withSong(pos, sync, songAt); // a pump falls on the song's beat, wherever the first note came
             if (pos >= 1) { pos -= std::floor(pos); held2[k] = dice.bi(); } if (!on) { out = 0; continue; }
             const float p = (float)pos, x = wave == 0 ? std::sin(6.2831853f * p) : wave == 1 ? (p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4) : wave == 2 ? 1 - 2 * p : wave == 3 ? (p < .5f ? 1.f : -1.f) : held2[k];
             out += (x - out) * std::min(1.f, n / (.001f * (float)patch.sr));
@@ -739,6 +743,7 @@ private:
         const float loud = std::max(0.f, 1 + .5f * vol); pan = std::clamp(pan, -1.f, 1.f); patch.pump = std::max(0.f, 1 + .5f * all); songAt += n * bpm / 60 / patch.sr;
         patch.swell[0][0] = patch.swell[0][1]; patch.swell[1][0] = patch.swell[1][1]; patch.swell[0][1] = loud * (1 - std::max(0.f, pan)); patch.swell[1][1] = loud * (1 + std::min(0.f, pan));
     }
+    static void withSong(double& pos, int sync, double beat) { const double at = beat / kSyncBeats[sync], was = pos; pos = at - std::floor(at); if (pos < was - .5) pos += 1; } // where an LFO is at this beat of the song; past 1 it begins its next turn
     void control(int n) {
         const float a = 1 - std::exp(-n / (.006f * (float)patch.sr));
         bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * smooth[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
@@ -761,7 +766,7 @@ private:
         patch.bpm = bpm; patch.leaning = leaning.load(std::memory_order_relaxed); if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
         for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
         auto turn = [&](double& pos, float& keep, int wave, int sync, float rate) {
-            pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }
+            pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (sync >= kSongSync) withSong(pos, sync, songAt + songLoops); if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }
             const float p = (float)pos; switch (wave) { case 0: return std::sin(6.2831853f * p); case 1: return p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4; case 2: return 1 - 2 * p; case 3: return p < .5f ? 1.f : -1.f; default: return keep; } };
         const float x = turn(lfoPos, held, (int)patch.v[LWave], (int)patch.v[LSync], patch.v[LRate]);
         patch.lfo += (x - patch.lfo) * std::min(1.f, n / (.001f * (float)patch.sr)); // 1 ms: rounds hard edges
@@ -881,7 +886,7 @@ private:
     ChopTie chopTie[kChopVoices]; int keyNote[kVoices] = {}; uint32_t keyNoteAge[kVoices] = {}; // the note each held key was pressed as
     ChopRun chop; ChopSettings chopLive, chopShared; ChopNote chopPass[kChopMost]; mutable std::atomic<bool> chopBusy{false}; std::atomic<uint32_t> chopVersion{0}; uint32_t chopSeen = 0;
     int chopAsk = 0; std::atomic<int> chopDeckNow{0}; VoiceInput deckIn = [] { VoiceInput i; i.velocity = .8f; i.gainL = i.gainR = .15f + .65f * .64f; return i; }(); // Play's own key: a velocity of .8, as the window's keyboard plays it
-    std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; // the song's beat now, for a pump
+    std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; std::atomic<double> songLoops{0}; // the song's beat now, for a pump and the LFOs that follow the song, and how far a looping pattern has gone round
     std::atomic<float> chopAt{-1}; std::atomic<int> chopRound{0};
     Workers workers; // last member: stops before anything it uses is destroyed
 };

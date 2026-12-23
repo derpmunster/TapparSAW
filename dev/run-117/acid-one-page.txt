@@ -1,0 +1,11 @@
+# +name|phrase of dev/listening/phrases.py|what is played|what it is
++Rubber Line|rubber|Its own 16 steps at 124: alone, then with a kick, then with hats|Two slides in every bar, up an octave and back down. Warm grit, and one slow filter wave in four bars.
++Night Bus|night bus|Its own steps at 112: alone, then with a kick, then with hats|Late and dark: few notes, long tails, a hall, and a filter that goes very low.
++Basement Box|basement|Its own steps at 120: alone, then with a kick, then with hats|A dub line on the square wave: four notes in a bar, an echo without lows, a hall.
++Hard Turn|hard turn|Its own sixteenths at 142: alone, then with a rave kick, then with hats|One note, hard and close, with the accents on the beat. The most grit of the lines.
++Sub Acid|sub roll|A rolling bass at 128: alone, then with a kick, then with hats|A big low end with the squelch on top. It plays between the kicks.
++Rave Box|rave box|One finger at 136: alone, then with a rave kick, then with hats|Stabs between the beats. Saws with a fifth and a low octave, and they bite.
++Square Acid Stab|square stabs|Four chords at 124: alone, then with a kick, then with hats|Wide, hollow squares. A minor 7, F major 7 and E minor 7, always between the beats.
++Screaming Box|scream|A simple lead at 126: alone, then with a kick, then with hats|The filter just before it whistles by itself, through an overdrive.
++Slow Squelch|squelch pad|Four long chords at 96, alone|A pad. The squelch wanders down through the chord and back up in four bars.
++Silver Strings|silver|Chords with a tune on top at 120, a soft kick from the middle|Bright synth strings with a string machine's chorus and a silver edge.

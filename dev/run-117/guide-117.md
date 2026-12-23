@@ -17,6 +17,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | To piano roll sends every note with its own velocity, and FL Studio's pattern keeps the phrase's length | Sequencer, Axechops, in FL Studio |
 | Stacks that stay in the key: Minor key, Major key, and both with a 7th. One held key plays a progression that fits | Synth, Stack |
 | A filter's Drive on Acid 24 bites into the resonance itself | Synth, Filter |
+| An LFO can follow the song: Song 8 bars, 4 bars, 2 bars and 1 bar. A slow wave on a filter goes on through the pauses of a line | Synth, LFO 1, 2 and 3, Sync |
 
 ## Filter types (a row at the end of the table with Silk 24 LP, block .5448)
 
@@ -44,6 +45,12 @@ To start from a finished line, search the presets for **acid**. The ones under S
 
 FL Studio writes a note's velocity from 0 to 128, and a new note has 100. TapparSAW plays it just that hard: 100 is a firm, ordinary note, 128 is the hardest. On a piano or a guitar you hear it in the tone, on a synth sound the filter's **Velocity** knob says how much.
 
+## An LFO that follows the song (in the LFO chapter, after the paragraph on Sync)
+
+With **4 bars**, **1/4** and the other tempo settings an LFO starts over with the first note after a silence, so a wobble begins the same way every time. A slow wave never gets far like that in a line with pauses. Choose **Song 8 bars**, **Song 4 bars**, **Song 2 bars** or **Song 1 bar** instead: the wave is always where the song is, however few notes you play. In a pattern that loops, it goes on into the next round. When the song is stopped it keeps running at the song's tempo.
+
+A good start on a bass or an acid line: LFO 1 on **Triangle**, Sync on **Song 4 bars**, and the filter's **LFO** at about 35 %.
+
 ## LFO 2 and LFO 3 (after the paragraph on wobble basses, block .44835)
 
 **Output** moves the finished sound, after all the effects. With it a pump takes the hall and the echo along, as a compressor on a bass drum does:
@@ -58,6 +65,6 @@ While your song plays, the pump follows the song's beat, wherever your first not
 
 They open and sound as they did. Three things to know:
 
-- If a song automates the filter type, an LFO target or a stack, check that automation once, because these lists have become longer.
+- If a song automates the filter type, an LFO's target or Sync, or a stack, check that automation once, because these lists have become longer.
 - In FL Studio, an older project keeps playing its notes as hard as it did. Pick the preset once more from the list, and it follows the velocities as a new project does.
 - Notes that an older version sent to FL Studio's piano roll with **To piano roll** have velocity 0 and are silent. Delete them and send the phrase again.

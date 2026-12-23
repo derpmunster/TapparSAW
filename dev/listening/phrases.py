@@ -35,6 +35,11 @@ def steps(*bars, vel=.78, gate=.55, beat=0):
 def loop(beats, every, *hits): return [(b + at, long, v, k) for b in range(int(beats[0]), int(beats[1]), every) for at, long, v, k in hits]  # the same strokes again and again, for drums
 def kick(a, b): return ('Init@Kick', .42, loop((a, b), 1, (0, .35, 1, 33)), [])
 def hats(a, b, level=.1): return ('Init@Hat', level, loop((a, b), 1, (.5, .1, 1, 60)) + loop((a, b), 1, (.25, .05, .6, 60), (.75, .05, .7, 60)), [])
+def thump(a, b, level=.5, pan=-.2): return ('Init@Thump', level, loop((a, b), 1, (0, .8, 1, 33)), [], pan)  # what he likes under a sound: a soft kick a little to the left,
+def tips(a, b, level=.09): return ('Init@Soft Hat', level, loop((a, b), 1, (.5, .1, 1, 60)), [], (.35, .3, 8))  # few soft hats that wander on the right side,
+def rave(a, b, level=.6): return ('Init@Rave Kick', level, loop((a, b), 1, (0, .4, 1, 35)), [], -.35)  # and a driven one for rave
+def ride(*points, what='Cutoff*'): return [(a, b, what, x, y) for (a, x), (b, y) in zip(points, points[1:])]  # a knob that wanders from one place to the next
+FOURS = ride((0, .9), (4, 1.5), (12, 1.1), (20, 2.4), (28, 1.05), (32, 1.6))  # along with a filter LFO of four bars: the second top is higher, the bottoms stay low
 PHRASES = {
     'pop chords': (128, 16, 1.6, hits(POP, THREE), []),
     'trance chords': (138, 16, 1.8, hits(ANTHEM, THREE), []),
@@ -161,4 +166,26 @@ PHRASES = {
     'hoover five': (140, 32, 2.6, line([(b * 8 + at, l, k, h) for b, two in enumerate([((0, 1.4, 52), (2, .7, 55), (3, .7, 52), (4, 1.8, 50)), ((0, 1.4, 52), (2, .7, 55), (3, .7, 57), (4, 1.8, 59)), ((0, 1.4, 52), (2, .7, 55), (3, .7, 52), (4, 1.8, 50)), ((0, 1.4, 48), (2, .7, 50), (3, .7, 47), (4, 1.06, 64), (5, 2.2, 40))]) for (at, l, k), h in zip(two, (1, .85, .9, .95, 1))]), [(28.5, 33, 'Glide', 420, 420)], [kick(16, 32), hats(16, 32)]),
     'hoover six': (140, 32, 2.6, line([(b * 8 + at, l, k, h) for b, two in enumerate([((0, 1.4, 52), (2, .7, 55), (3, .7, 52), (4, 1.8, 50)), ((0, 1.4, 52), (2, .7, 55), (3, .7, 57), (4, 1.8, 59)), ((0, 1.4, 52), (2, .7, 55), (3, .7, 52), (4, 1.8, 50)), ((0, 1.4, 48), (2, .7, 50), (3, .7, 47), (4, 1.06, 64), (5, 2.2, 40))]) for (at, l, k), h in zip(two, (1, .85, .9, .95, 1))]), [(28.5, 33, 'Glide', 420, 420)], [('Init@Rave Kick', .62, loop((16, 32), 1, (0, .4, 1, 35)), [], -.35), hats(16, 32) + ((.5, .4, 8),)]),
     # super saws, after the owner's words on round 2 (1.17)
+    # the acid pack, worked over by his words: the root in a low key, few steps, in step with the kick; alone first, then the kick, then hats
+    'rubber': (124, 32, 1.8, line([(0, 15.95, 33, .78), (16, 7.95, 29, .78), (24, 7.95, 31, .78)]), FOURS, [thump(8, 32), tips(16, 32)]),
+    'night bus': (112, 32, 2.8, line([(0, 15.95, 31, .78), (16, 7.95, 27, .78), (24, 7.95, 31, .78)]), FOURS, [thump(8, 32), tips(16, 32, .07)]),
+    'basement': (120, 32, 3, line([(0, 15.95, 38, .78), (16, 7.95, 34, .78), (24, 7.95, 36, .78)]), FOURS, [thump(8, 32), tips(16, 32)]),
+    'hard turn': (142, 32, 1.6, line([(0, 31.95, 33, .78)]), FOURS, [rave(8, 32), tips(16, 32)]),
+    'sub roll': (128, 32, 1.4, steps(*[(r, t) for r, t in ((33, '. 0 0! 0 . 0 0! 0 . 0 0! 0 . 0 0! 0'), (33, '. 0 0! 0 . 0 0! 0 . 0 0! 0 . 0 3! 0~')) * 2 + ((29, '. 0 0! 0 . 0 0! 0 . 0 0! 0 . 0 0! 0'), (29, '. 0 0! 0 . 0 0! 0 . 0 0! 0 . 0 0! 2~'), (33, '. 0 0! 0 . 0 0! 0 . 0 0! 0 . 0 0! 0'), (33, '. 0 0! 0 . 0 0! 0 . 0 0! 0 . 0 3! 0~'))], gate=.7), FOURS, [thump(8, 32), tips(16, 32)]),
+    'rave box': (136, 32, 2.2, line([(b * 4 + at, .3, k, h) for b, ks in enumerate([(57, 57, 57, 57), (57, 57, 60, 55), (53, 53, 53, 53), (55, 55, 55, 52)] * 2) for (at, h), k in zip([(.5, 1), (1.5, .8), (2.5, 1), (3.5, .85)], ks)]), FOURS, [rave(8, 32), tips(16, 32)]),
+    'square stabs': (124, 32, 2.4, hits([(57, 60, 64, 67), (57, 60, 64, 67), (57, 60, 64, 65), (55, 59, 62, 64)] * 2, [(.5, .35, 1), (1.5, .25, .8), (2.5, .35, 1), (3.5, .25, .8)]), FOURS, [thump(8, 32), tips(16, 32)]),
+    'scream': (126, 32, 2.4, steps(*[(45, t) for t in ('0! . 0 . 0! . 12~ 0~ 0! . 0 . 0! . 3 0~',) * 3 + ('0! . 0 . 0! . 12~ 0~ 15! . 12~ . 10! . 7~ .',)] * 2, gate=.8), FOURS, [thump(8, 32), tips(16, 32)]),
+    'squelch pad': (96, 32, 4.5, held([(45, 57, 60, 64, 71), (41, 57, 60, 64, 67), (48, 55, 60, 64, 67), (43, 55, 59, 62, 69)], 8, .78, .1), []),
+    'silver': (120, 32, 3.2, held([(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], 8, .74, .1) + line([(0, 7.9, 72, .95), (8, 5.9, 69, 1), (14, 1.9, 72, .9), (16, 7.9, 76, 1), (24, 7.8, 74, .95)], vel=.78), [], [thump(16, 32, .34), tips(16, 32, .06)]),
+    # the second ten
+    'goa': (145, 32, 1.8, line([(0, 31.95, 33, .78)]), FOURS, [rave(8, 32, .5), tips(16, 32)]),
+    'sunday': (121, 32, 2.4, line([(0, 15.95, 33, .78), (16, 7.95, 38, .78), (24, 7.95, 33, .78)]), FOURS, [thump(8, 32), tips(16, 32, .07)]),
+    'two machines': (126, 32, 1.8, line([(0, 15.95, 33, .78), (16, 7.95, 29, .78), (24, 7.95, 31, .78)]), FOURS, [thump(8, 32), tips(16, 32)]),
+    'deep box': (118, 32, 1.8, steps(*[(r, t) for r, t in [(33, '. . 0! 0~ . . 0 . . . 0! 0~ . . 0 .'), (33, '. . 0! 0~ . . 0 . . . 0! 0~ . . 3 0~')] * 2 + [(29, '. . 0! 0~ . . 0 . . . 0! 0~ . . 0 .'), (31, '. . 0! 0~ . . 0 . . . 0! 0~ . . 0 .'), (33, '. . 0! 0~ . . 0 . . . 0! 0~ . . 0 .'), (33, '. . 0! 0~ . . 0 . . . 0! 0~ . . 3 0~')]], gate=.9), FOURS, [thump(8, 32), tips(16, 32, .07)]),
+    'reese': (128, 32, 1.6, line([(0, 6.06, 33, 1), (6, 1.95, 31, .85), (8, 6.06, 29, 1), (14, 1.95, 31, .85), (16, 6.06, 33, 1), (22, 1.95, 36, .85), (24, 4.06, 29, 1), (28, 3.9, 31, .9)]), FOURS, [thump(8, 32), tips(16, 32)]),
+    'fifths': (136, 32, 2.6, line([(b + at, l, k, h) for b in (0, 16) for at, l, k, h in [(0, 1.95, 57, 1), (2, 1.06, 60, .8), (3, .95, 55, .85), (4, 1.95, 57, 1), (6, 1.95, 52, .85), (8, 1.95, 53, 1), (10, 1.06, 57, .8), (11, .95, 52, .85)] + ([(12, 3.8, 55, 1)] if b == 0 else [(12, 1.06, 55, 1), (13, 1.06, 59, .85), (14, 1.9, 57, 1)])]), FOURS, [thump(8, 32), tips(16, 32)]),
+    'dub chord': (118, 32, 3.6, line([(b * 4 + at, .3, k, h) for b, k in enumerate((57, 57, 57, 57, 62, 62, 57, 57)) for at, h in ((.5, 1), (2.5, .8))]), FOURS, [thump(8, 32), tips(16, 32, .07)]),
+    'sunrise': (96, 32, 4.5, held(AURORA, 16, .78, .1), []),
+    'hollow': (112, 32, 3.2, held([(57, 62, 65), (58, 62, 65), (57, 60, 65), (55, 60, 64)], 8, .74, .1) + line([(0, 5.9, 74, .95), (6, 1.9, 72, .85), (8, 7.9, 74, 1), (16, 5.9, 72, .95), (22, 1.9, 69, .85), (24, 7.8, 67, .95)], vel=.78), [], [thump(16, 32, .34), tips(16, 32, .06)]),
+    'rain': (118, 32, 4.5, line([(b * 4 + i * .5, .3, k, (1, .75, .85, .7)[i]) for b, ks in enumerate([(76, 72, 69, 64), (76, 71, 67, 64), (72, 69, 65, 60), (74, 71, 67, 62)] * 2) for i, k in enumerate(ks)]), FOURS, [thump(8, 32, .42), tips(16, 32, .07)]),
 }

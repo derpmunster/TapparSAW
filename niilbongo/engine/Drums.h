@@ -240,6 +240,7 @@ public:
     std::atomic<uint32_t> hit[2] = {}; // pads hit since the window last looked (bit per pad), for lighting them
     std::atomic<float> meter[kPads] = {}; // each pad's recent peak, for the window
     std::atomic<float> outMeter[2] = {}; std::atomic<float> limiting{1};
+    std::atomic<float> bend{0};    // 1.1.0: semitones the host moves every new hit by (the pitch knob of NiilBongo's channel in FL); not saved, not part of the kit
 
     Drums() { reverbPatch = std::make_unique<engine::Patch>(); std::memset(reverbPatch->v, 0, sizeof reverbPatch->v); reverbPatch->v[engine::ELoCut] = 10; reverbPatch->v[engine::EHiCut] = 20000; setSampleRate(44100); }
     void setSampleRate(double rate) {
@@ -274,7 +275,7 @@ public:
         const Pad& pd = kit.pad[padIndex]; if (pd.fx.mute > .5f) return;
         const float vel = 1 - kit.master[MVelocity] * (1 - velocity); // Velocity at 0: every hit full
         const int choke = (int)pd.fx.choke;
-        const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = group ? kit.tuning[group - 1] : 0.f; // 1.0.13: the kit's tuning knob for this pad
+        const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = (group ? kit.tuning[group - 1] : 0.f) + bend.load(std::memory_order_relaxed); // 1.0.13: the kit's tuning knob for this pad
         // 1.0.13: a hand drum is one skin under two hands (its strokes share a choke group). A stroke within .4 s of the last one is the other
         // hand's; a whole hand on the skin stops what still rings there, softly, and one finger that bounces off leaves most of it ringing.
         const bool brushes = brushed(pd);
@@ -390,6 +391,7 @@ public:
     void shapeGroove(int speed, float swing, float feel) { gSpeed = std::clamp(speed, 0, 2); gSwing = swing; gFeel = feel; setGroove(groove.number); }
     double tempo() const { return bpm; }
     void transport(bool playing, double beats) { hostPlaying = playing; hostBeats = beats; }
+    float rate() const { return sr; }
     int latency() const { return lim.latency(); } // what the host is told, so the drums land on the grid
     int activeVoices() const { int c = 0; for (auto& v : voices) c += v.on; return c; }
 

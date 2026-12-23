@@ -24,7 +24,7 @@ static TFruityPlugInfo gInfo;  // filled in at run time: the SDK packs it to 4 b
 static TFruityPlugInfo* plugInfo() {
     gInfo.SDKVersion = CurrentSDKVersion;
     gInfo.LongName = gInfo.ShortName = (char*)"NiilBongo";
-    gInfo.Flags = FPF_Type_FullGen;
+    gInfo.Flags = FPF_Type_FullGen | FPF_MIDIOut; // 1.1.0: with the second, FL tells a plugin when its channel's volume, panning or pitch turns (FPE_MIDI_Vol and so on); NiilBongo sends no MIDI
 #ifdef __APPLE__
     gInfo.Flags |= 1 << 27; // FPF_MacNeedsNSView: newer than the public SDK header we build with
 #endif
@@ -60,13 +60,14 @@ public:
     void _stdcall Idle_Public() override {}
     void _stdcall SaveRestoreState(IStream* s, BOOL save) override {
         ULONG n = 0;
-        if (save) { auto data = saveState(d); const int32_t mark[2] = {kNotesTag, (lowNotes ? 1 : 0) | (oldStrengths ? 0 : 2)}; const auto* b = (const uint8_t*)mark; data.insert(data.end(), b, b + sizeof mark);
+        if (save) { auto data = saveState(d); const int32_t mark[2] = {kNotesTag, (lowNotes ? 1 : 0) | (oldStrengths ? 0 : 2) | (deafToKnobs ? 0 : 4)}; const auto* b = (const uint8_t*)mark; data.insert(data.end(), b, b + sizeof mark);
                     const int32_t size = (int32_t)data.size(); s->Write(&size, 4, &n); s->Write(data.data(), size, &n); return; }
         int32_t size = 0; if (s->Read(&size, 4, &n) != S_OK || n != 4 || size <= 0 || size > 1 << 22) return;
         std::vector<uint8_t> data(size); s->Read(data.data(), size, &n);
         if (!loadState(d, data.data(), n)) return;
         int32_t mark[2] = {}; if (n >= sizeof mark) std::memcpy(mark, data.data() + n - sizeof mark, sizeof mark);
-        const int32_t knows = mark[0] == kNotesTag ? mark[1] : 1; lowNotes = knows & 1; oldStrengths = !(knows & 2); // no mark: saved by 1.0.13 or older
+        const int32_t knows = mark[0] == kNotesTag ? mark[1] : 1; lowNotes = knows & 1; oldStrengths = !(knows & 2); deafToKnobs = !(knows & 4); // no mark: saved by 1.0.13 or older
+        if (deafToKnobs) { Lock l(m); knobs = {}; d.bend = 0; }
     }
     void _stdcall GetName(int section, int index, int value, char* name) override {
         if (!name) return;
@@ -76,8 +77,12 @@ public:
         else if (section == FPN_ParamValue && index >= 0 && index < kNumParams) formatParam(index, fromNorm(paramField(index), value / (float)kScale), name, 64);
         else if (section == FPN_Semitone && index >= 0 && index < 128) { for (const Pad& p : d.kit.pad) if ((int)p.fx.note == index && !p.empty()) { std::snprintf(name, 24, "%s", p.name); break; } } // pad names in the piano roll
     }
-    int _stdcall ProcessEvent(int id, int value, int) override {
+    int _stdcall ProcessEvent(int id, int value, int flags) override {
         if (id == FPE_Tempo) { float bpm; std::memcpy(&bpm, &value, 4); d.setTempo(bpm); }
+        // the channel's knobs, see Knobs. Volume comes as 0..127, with a finer float beside it; 100 is where the knob rests
+        else if (id == FPE_MIDI_Vol) { float at = value / 128.f, fine; std::memcpy(&fine, &flags, 4); if (std::fabs(fine - at) < 1 / 64.f) at = fine; else if (std::abs(value - 100) < 2) at = 100 / 128.f; Lock l(m); knobs.level((std::pow(11.f, at) - 1) / 10); }
+        else if (id == FPE_MIDI_Pan) { Lock l(m); knobs.place(std::clamp(flags, -64, 64) / 64.f); }
+        else if (id == FPE_MIDI_Pitch) { Lock l(m); knobs.tune((float)value); d.bend = deafToKnobs ? 0.f : knobs.bend(); }
         return 0;
     }
     int _stdcall ProcessParam(int p, int value, int flags) override {
@@ -92,11 +97,13 @@ public:
         { TFPTime now = {0, 0}; const bool on = playing.load(); if (on) fl->Dispatcher(HostTag, FHD_GetMixingTime, 0, (intptr_t)&now); Lock l(m); d.transport(on, now.t); } // where the song is, in beats, for the groove
         for (int pos = 0; pos < length;) {
             const int n = std::min(kChunk, length - pos);
-            { Lock l(m); d.render(outs, kOutputs, n); }
+            { Lock l(m); listen(); d.render(outs, kOutputs, n); turnKnobs(n); }
             fl->LockMix_Shared_Old(); // other channels may be adding to the same buffers
+            ringing = false;
             for (int o = 0; o < kOutputs; ++o) {
                 const float* L = buf[o * 2]; const float* R = buf[o * 2 + 1];
                 bool any = false; for (int i = 0; i < n && !any; ++i) any = L[i] != 0 || R[i] != 0; if (!any) continue;
+                ringing = true;
                 auto* out = reinterpret_cast<float(*)[2]>(o ? fl->GetMixBuffer(o) : dest); if (!out) out = reinterpret_cast<float(*)[2]>(dest); // past the last mixer track: the channel's own
                 for (int i = 0; i < n; ++i) { out[pos + i][0] += L[i]; out[pos + i][1] += R[i]; }
             }
@@ -109,8 +116,8 @@ public:
     }
     TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
         Lock l(m);
-        const int note = noteOf(*p); d.tapNote(note, strengthOf(p->InitLevels.Vol), d.places ? p->InitLevels.Pan : 0.f); // played at the start of the render that follows
-        for (int i = 0; i < kLive; ++i) if (!live[i].handle) { live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false}; return live[i].handle; } // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
+        listen(p); const int note = noteOf(*p); d.tapNote(note, strengthOf(p->InitLevels.Vol), d.places ? p->InitLevels.Pan : 0.f); // played at the start of the render that follows
+        for (int i = 0; i < kLive; ++i) if (!live[i].handle) { live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false, p}; return live[i].handle; } // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
         return FVH_Null;
     }
     void _stdcall Voice_Release(TVoiceHandle h) override { Lock l(m); if (h > 0) { const Live& v = live[(h - 1) % kLive]; if (v.handle == h && !v.released) { d.releaseNote(v.note); live[(h - 1) % kLive].released = true; } } } // the note let go: a long sound fades out sooner
@@ -180,15 +187,54 @@ private:
     // from 100 up was a full hit and soft ones were far too soft. A project from then keeps the strengths it was made with.
     static float velocityOf(float level) { return std::clamp(std::log1p(10 * std::max(level, 0.f)) / (1.28f * std::log(11.f)), 0.f, 1.f); }
     float strengthOf(float level) const { return oldStrengths ? std::clamp(level, 0.f, 1.f) : velocityOf(level); }
+    // 1.1.0: the volume, panning and pitch of NiilBongo's channel in FL. FL leaves them to the plugin: a voice's FinalLevels are its InitLevels
+    // with the channel's knobs in them, kept up to date while the voice lives, and events tell of the knobs when no voice does (NiilBongo's own
+    // groove). Volume and panning turn the finished sound, after the limiter, on every mixer track a pad goes to; pitch tunes the hits that follow.
+    // Knobs at rest change no sample: FL's volume knob stands at 78 % by default, and that is a gain of 1 here.
+    struct Knobs {
+        float gain = 1, pan = 0, cents = 0;
+        void level(float v) { gain = std::clamp(v / .5510106f, 0.f, 4.f); if (std::fabs(gain - 1) < .0005f) gain = 1; }
+        void place(float p) { pan = std::clamp(p, -1.f, 1.f); if (std::fabs(pan) < .0005f) pan = 0; }
+        void tune(float c) { cents = std::fabs(c) < .5f || std::fabs(c) > 4800 ? 0 : c; } // more than the knob can turn is a channel with a root note of its own
+        float bend() const { return std::clamp(cents / 100, -24.f, 24.f); }
+    };
+    void listen(const TVoiceParams* p = nullptr) { // to a new voice, or to the newest one that lives
+        if (deafToKnobs) return;
+        if (!p) { TVoiceHandle last = 0; for (const Live& v : live) if (v.levels && v.handle > last) { last = v.handle; p = v.levels; } } if (!p) return;
+        const TLevelParams &note = p->InitLevels, &all = p->FinalLevels;
+        if (note.Vol > 1e-3f) knobs.level(all.Vol / note.Vol);
+        if (note.Pan == 0 || std::fabs(all.Pan) < 1) knobs.place(all.Pan - note.Pan); // past the end of its way the note's own pan hides the channel's
+        knobs.tune(all.Pitch - note.Pitch + 6000); d.bend = knobs.bend();
+    }
+    void turnKnobs(int n) { // the volume and the panning on what was just rendered, within 5 ms so that nothing clicks
+        float to[2] = {1, 1};
+        if (!deafToKnobs) {
+            to[0] = to[1] = knobs.gain;
+            if (knobs.pan != 0) { float l = 1, r = 1, midL = 1, midR = 1; fl->ComputeLRVol(l, r, knobs.pan, 1); fl->ComputeLRVol(midL, midR, 0, 1); if (midL > .1f && midR > .1f) { to[0] *= l / midL; to[1] *= r / midR; } } // by the project's own panning law
+        }
+        const bool was = ringing || hidden; hidden = false; // did it sound until now?
+        if (to[0] == 0 || to[1] == 0 || turned[0] == 0 || turned[1] == 0) for (int c = 0; c < kOutputs * 2 && !hidden; ++c) for (int i = 0; i < n && !hidden; ++i) hidden = buf[c][i] != 0; // turned down to nothing, it may still ring
+        const float k = 1 - std::exp(-1 / (.005f * d.rate()));
+        for (int s = 0; s < 2; ++s) {
+            float g = was ? turned[s] : to[s]; // after silence there is nothing to smooth
+            if (g != 1 || to[s] != 1) {
+                for (int i = 0; i < n; ++i) way[i] = g = std::fabs(to[s] - g) < 1e-4f ? to[s] : g + (to[s] - g) * k;
+                for (int o = 0; o < kOutputs; ++o) { float* b = buf[o * 2 + s]; for (int i = 0; i < n; ++i) b[i] *= way[i]; }
+            }
+            turned[s] = g;
+        }
+    }
     void hint(int p) { char val[48], s[128]; formatParam(p, d.real(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", paramName(p).c_str(), val); fl->OnHint(HostTag, s); }
     void openEditor(void* parent) { if (panel) closeEditor(); panel = DrumPanel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
 
     TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<int> moved{0}; std::atomic<bool> playing{false}; std::atomic<int> ppq{96};
     float buf[kOutputs * 2][kChunk]; float* outs[kOutputs * 2];
-    struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; int note = -1; bool released = false; }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
+    Knobs knobs; float turned[2] = {1, 1}, way[kChunk]; bool ringing = false, hidden = false; // where the channel's knobs stand, and how far the sound has followed them
+    struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; int note = -1; bool released = false; const TVoiceParams* levels = nullptr; /* FL keeps them up to date until the voice is killed */ }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
     bool lowNotes = false; // a project from 1.0.13 or older: its notes five octaves under the pads still play (noteOf)
     bool oldStrengths = false; // and its velocities are read as they were then (strengthOf)
+    bool deafToKnobs = false;  // a project from before 1.1.0, whose channel's knobs did nothing: they still don't (Knobs)
     Drums d;
     struct Init { Init(FLDrums& f) { for (int i = 0; i < kOutputs * 2; ++i) f.outs[i] = f.buf[i]; } } init{*this};
 };

@@ -106,9 +106,10 @@ static POINT knobAt(int i) { return {(LONG)(492 + (i % 7) * 76 + 38), (LONG)(184
 int main(int argc, char** argv) {
     const char* dir = argc > 2 ? argv[2] : nullptr;
     { DWORD k = argc > 3 ? atoi(argv[3]) : 0; RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\NiilBongo", "Skin", REG_DWORD, &k, 4); DWORD s = 100; RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\NiilBongo", "Scale", REG_DWORD, &s, 4); }
+    auto ms = [] { LARGE_INTEGER q, t; QueryPerformanceFrequency(&q); QueryPerformanceCounter(&t); return 1000. * t.QuadPart / q.QuadPart; }; const double t0 = ms(); // 1.0.14: how long the first opening takes
     HMODULE dll = LoadLibraryA(argv[1]); if (!dll) { printf("load failed %lu\n", GetLastError()); return 2; }
     auto make = (TFruityPlug * (_stdcall*)(TFruityPlugHost*, TPluginTag)) GetProcAddress(dll, "CreatePlugInstance");
-    static Host host; plug = make(&host, 1); check(plug && plug->Info && !strcmp(plug->Info->LongName, "NiilBongo"), "the plugin loads as NiilBongo");
+    static Host host; plug = make(&host, 1); const double loaded = ms() - t0; check(plug && plug->Info && !strcmp(plug->Info->LongName, "NiilBongo"), "the plugin loads as NiilBongo");
     check(plug->Info->NumParams == kNumParams, "it shows the master section, six values per pad and Aggro");
     char name[256]; plug->GetName(FPN_Param, kNumMaster + 6, 0, name); check(!strcmp(name, "Pad A2 Level"), "pad parameters are named by bank and pad");
     plug->GetName(FPN_Semitone, kFirstNote, 0, name); check(!strcmp(name, "Kick"), "the piano roll shows pad names");
@@ -148,7 +149,8 @@ int main(int argc, char** argv) {
     // the window
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
     HWND w = CreateWindowA("H", "host", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 708, 0, 0, 0, 0);
-    plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; check(e && IsWindow(e), "window opens"); RECT c; GetClientRect(e, &c); check(c.right == 1040 && c.bottom == 708, "at its own size"); shot(e, dir, "quick");
+    const double t1 = ms(); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); HWND e = plug->EditorHandle; RedrawWindow(e, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); const double shown = ms() - t1; check(e && IsWindow(e), "window opens");
+    printf("      loaded in %.0f ms, the window drawn in %.0f ms\n", loaded, shown); check(loaded + shown < 3000, "the plugin opens at once"); // Eetu, 2026-12-23: once it took over 5 seconds in FL Studio; it is .2 to .3 here RECT c; GetClientRect(e, &c); check(c.right == 1040 && c.bottom == 708, "at its own size"); shot(e, dir, "quick");
     { pump(300); HDC dc = GetDC(e); const COLORREF band = GetPixel(dc, 488, 140), page = GetPixel(dc, 488, 300), foot = GetPixel(dc, 8, 700), head = GetPixel(dc, 8, 8), logo = GetPixel(dc, 60, 33); ReleaseDC(e, dc); check(band != page && foot != page && head != logo && head != page, "the pad's display hangs under the header, the groove and the hint line are under the pages"); }
     // 1.0.2: AGGRO turns red at full and light blue at mellow (a picture each for the eye)
     dragTo(e, {{904, 496}, {904, 100}}); pump(80); shot(e, dir, "aggro_max"); check(getp(kAggroParam) > 60000, "AGGRO drags to full"); dragTo(e, {{904, 496}, {904, 900}}); pump(80); shot(e, dir, "aggro_mellow"); { auto dot = [&] { pump(200); HDC dc = GetDC(e); const COLORREF c = GetPixel(dc, 924, 520); ReleaseDC(e, dc); return c; }; const COLORREF blue = dot(); plug->ProcessParam(kAggroParam, 32768, REC_UpdateValue); check(dot() != blue, "a knob FL moves is drawn again"); }
@@ -156,6 +158,13 @@ int main(int argc, char** argv) {
     { pump(900); const int was = getp(kFxParam); click(e, 610, 476); pump(900); shot(e, dir, "fx_big"); const int big = getp(kFxParam), rev = getp(MRevLevel); click(e, 928, 32); pump(200); /* 900 ms: the window takes a change as an undo step once it has stood still, and Windows' timers tick slower than Wine's */
       const int after = getp(kFxParam); if (big != 65536 || rev <= 0 || after != was) std::printf("      FX was %d, Big %d, reverb %d, after Undo %d\n", was, big, rev, after);
       check(big == 65536 && rev > 0 && after == was, "the FX switch picks Big, its reverb comes in, Undo takes it back"); click(e, 530, 440); pump(200); check(getp(kFxParam) == 0 && getp(MRevLevel) == 0, "and Dry has no reverb"); }
+    // 1.0.14 (Eetu: "The per pad channel selection needs to be more accessible"): the pad's own mixer track, from the corner of its display on every page and from its right-click menu
+    { auto keys = [&](int downs, int after = -1) { for (int i = 0; i < downs; ++i) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); if (after >= 0) { PostMessageA(e, WM_KEYDOWN, VK_RIGHT, 0); for (int i = 0; i < after; ++i) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); } PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); };
+      auto outs = [&] { const Kit k = saved(); std::vector<int> o; for (const Pad& p : k.pad) o.push_back((int)p.fx.output); return o; }; auto want = outs(); bool pages = true;
+      for (int t = 0; t < 6; ++t) { click(e, tabAt(t).x, tabAt(t).y); pump(20); keys(t + 2); click(e, 976, 86); pump(20); want[0] = t + 1; pages &= outs() == want; if (t == 1) shot(e, dir, "track"); } // the menu: Main, then Track +1 to +16
+      check(pages, "the Track button sends the selected pad to a mixer track, on every page"); plug->Dispatcher(FPD_Flush, 0, 0); play(4); std::fill(trackSum.begin(), trackSum.end(), 0.f); on(0, 3600 + kShift); play(60); check(trackSum[6] > 50 && trackSum[0] < 1e-3f, "and the pad plays there"); play(300);
+      click(e, tabAt(0).x, tabAt(0).y); pump(900); keys(5, 2); rclick(e, padAt(2).x, padAt(2).y); pump(20); want[2] = 2; check(outs() == want, "so does Mixer track in a pad's right-click menu"); /* Rename, Copy, Paste, Clear, Mixer track > Main, +1, +2 */
+      pump(900); click(e, 928, 32); pump(200); want[2] = 0; check(outs() == want, "and Undo takes it back"); click(e, padAt(0).x, padAt(0).y); keys(1); click(e, 976, 86); pump(900); want[0] = 0; check(outs() == want, "Main brings a pad back"); play(300); }
     { size_t at = out.size(); const POINT p = padAt(2); click(e, p.x, p.y); play(60); check(sumOf(at) > 20, "clicking a pad plays it"); pump(80); shot(e, dir, "hit"); play(300); }
     // 1.0.14: Note/Noise on the Quick page is the selected pad's Character; the project keeps it and Undo takes it back
     { pump(900); const float was = saved().pad[2].fx.character; dragTo(e, {knobAt(10), {knobAt(10).x, knobAt(10).y - 38}}); const float now = saved().pad[2].fx.character; pump(900); shot(e, dir, "character"); click(e, 928, 32); pump(200);

@@ -232,6 +232,7 @@ jobs:
         with: { name: groove-reel, path: all }
       - run: |
           ls -la all; for f in Windows-Setup.exe Mac.pkg Windows.zip Mac.zip Groove-reel.mp3 Groove-reel-timings.txt; do [ -s "all/NiilBongo-$V-$f" ] || { echo "::error::NiilBongo-$V-$f is missing"; exit 1; }; done
+          ! grep -q '@NEWS@' niilbongo/dev/release-notes.md || { echo "::error::niilbongo/dev/release-notes.md does not say yet what is new"; exit 1; }
           T="niilbongo-v$V"
           if ! gh release view "$T" > /dev/null 2>&1; then
             sed "s/@V@/$V/g" niilbongo/dev/release-notes.md > notes.md; gh release create "$T" --draft --target "$GITHUB_SHA" --title "NiilBongo $V" --notes-file notes.md

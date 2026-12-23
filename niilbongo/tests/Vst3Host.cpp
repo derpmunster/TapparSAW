@@ -67,7 +67,9 @@ int main(int, char** argv) {
         for (int k = 0; k < 5; ++k) {
             IPlugView* v = ctl->createView(ViewType::kEditor); ViewRect r; const bool ok = v && v->getSize(&r) == kResultTrue && r.getWidth() == 1040 && r.getHeight() == 708 && v->attached(w, kPlatformTypeHWND) == kResultTrue && GetWindow(w, GW_CHILD);
             MSG m; for (int i = 0; i < 10; ++i) { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageA(&m); Sleep(5); }
-            if (k == 0) { check(ok, "the window opens at its own size"); HWND c = GetWindow(w, GW_CHILD); size_t at = heard[0].size(); const LPARAM p = MAKELPARAM(20 + 2 * 116 + 54, 76 + 3 * 116 + 30); SendMessageA(c, WM_LBUTTONDOWN, MK_LBUTTON, p); SendMessageA(c, WM_LBUTTONUP, 0, p); run(60); check(sum(0, at) > 5, "clicking a pad in the window plays it"); }
+            if (k == 0) { check(ok, "the window opens at its own size"); HWND c = GetWindow(w, GW_CHILD); size_t at = heard[0].size(); const LPARAM p = MAKELPARAM(20 + 2 * 116 + 54, 76 + 3 * 116 + 30); SendMessageA(c, WM_LBUTTONDOWN, MK_LBUTTON, p); SendMessageA(c, WM_LBUTTONUP, 0, p); run(60); check(sum(0, at) > 5, "clicking a pad in the window plays it");
+                { for (int i = 0; i < 3; ++i) PostMessageA(c, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(c, WM_KEYDOWN, VK_RETURN, 0); const LPARAM o = MAKELPARAM(976, 86); SendMessageA(c, WM_LBUTTONDOWN, MK_LBUTTON, o); SendMessageA(c, WM_LBUTTONUP, 0, o); // 1.0.14: the menu's Main, Out 1, Out 2
+                  MemoryStream st; comp->getState(&st); int32 n; memcpy(&n, st.getData(), 4); nb::Kit is; nb::loadKit(is, (const uint8_t*)st.getData() + 4, n); check(is.pad[2].fx.output == 2 && is.pad[1].fx.output == 0, "the Out button sends the selected pad to an output"); } }
             if (v) { v->removed(); v->release(); } if (k == 4) check(ok && !GetWindow(w, GW_CHILD), "the window survives reopening");
         }
         au->setProcessing(false); comp->setActive(false);

@@ -71,7 +71,7 @@ inline Heard polish(Instrument& i, int kind, bool equalizer = true) {
 // ---------- new sounds ----------
 enum Part { POsc, PFilter, PAmp, PMove, PFx, PPattern, PMorph, PNone };
 inline Part partOf(int p) {
-    if (p <= O2Level || p == SubLevel || p == NoiseLevel || p == Drift || (p >= O1Voices && p <= UFollow) || (p >= O3Wave && p <= O3Pan) || (p >= O1Inv && p <= O3Inv)) return POsc;
+    if (p <= O2Level || p == SubLevel || p == NoiseLevel || p == Drift || (p >= O1Voices && p <= UFollow) || (p >= O3Wave && p <= O3Pan) || (p >= O1Inv && p <= O3Inv) || p == LowEnd || p == LowNote) return POsc; // the low end goes with the waves: they decide its octave
     if ((p >= FType && p <= FRel) || p == PEnv || p == VelFilter || p == FDriveType) return PFilter;
     if ((p >= AAtt && p <= ARel) || p == Glide || p == VMode) return PAmp;
     if ((p >= LWave && p <= LPwm) || p == LSync || (p >= FLfo && p <= L3Amt2)) return PMove;
@@ -87,7 +87,7 @@ inline void nudge(Instrument& i, Dice& d, float size) {
     auto by = [&](int p, float most, float lo = 0, float hi = 1) { const float v = i.synth.get(p); i.synth.set(p, std::clamp(v + most * size * d.bi(), std::min(lo, v), std::max(hi, v))); };
     by(Cutoff, .06f, .3f); by(Reso, .08f, 0, .6f); by(FDrive, .1f); by(FEnv, .06f, .3f, .85f); by(FDec, .05f); by(FSus, .12f); by(VelFilter, .1f, 0, .7f); by(ADec, .05f); if (real(i, ASus) > .05f) by(ASus, .1f); by(ARel, .04f, 0, .75f); if (real(i, AAtt) > 8) by(AAtt, .04f);
     for (auto& o : kOsc) { if (i.synth.get(o.level) <= 0) continue; by(o.detune, .1f, .03f, .62f); by(o.mix, .12f); by(o.width, .15f); by(o.level, .1f, .12f); if (o.pw >= 0) by(o.pw, .08f, .1f, .9f); if (real(i, o.sep) > 0) by(o.sep, .2f); }
-    if (real(i, SubLevel) > 0) by(SubLevel, .12f); by(Drift, .1f, 0, .5f);
+    if (real(i, SubLevel) > 0) by(SubLevel, .12f); if (real(i, LowEnd) > 0) by(LowEnd, .08f, .2f, .8f); by(Drift, .1f, 0, .5f);
     for (int m : {DistMix, PhMix, ChMix, DlMix, RvMix}) if (i.synth.get(m) > 0) by(m, .1f, .05f, .7f); by(DistDrive, .12f); by(PhRate, .08f); by(ChRate, .05f); by(ChDepth, .12f); by(DlFeed, .1f, 0, .7f); by(RvSize, .12f); by(RvDecay, .07f); by(RvDamp, .12f);
     if (i.synth.get(LFilter) > 0) by(LFilter, .08f); if (!real(i, LSync)) by(LRate, .06f); if (real(i, MMode) > 0) { by(MAmount, .12f, .25f); by(MGrain, .15f); by(MSpeed, .08f); }
 }
@@ -159,7 +159,7 @@ inline constexpr int kRoleKind[kNumRoles] = {KBass, KSynth, KPluck, KLead, KPad,
 // Builds a whole sound of the wanted role around the recording in use.
 inline void turnInto(Instrument& i, int role) {
     struct Set { int p; float v; }; static const std::vector<Set> base[kNumRoles] = {
-        {{O1Voices, 3}, {O1Detune, .1f}, {O1Mix, .22f}, {O1Width, .2f}, {O1Level, .7f}, {SubLevel, .35f}, {FType, 4}, {Cutoff, 1500}, {FDrive, .3f}, {FEnv, .22f}, {FDec, 260}, {FSus, .15f}, {VelFilter, .35f}, {AAtt, 2}, {ADec, 700}, {ASus, .75f}, {ARel, 130}, {VMode, 2}, {Glide, 30}, {BassMono, 1}, {DistMix, .25f}, {DistDrive, .3f}, {DistType, 4}},
+        {{O1Voices, 3}, {O1Detune, .1f}, {O1Mix, .22f}, {O1Width, .2f}, {O1Level, .7f}, {SubLevel, .35f}, {FType, 4}, {Cutoff, 1500}, {FDrive, .3f}, {FEnv, .22f}, {FDec, 260}, {FSus, .15f}, {VelFilter, .35f}, {AAtt, 2}, {ADec, 700}, {ASus, .75f}, {ARel, 130}, {VMode, 2}, {Glide, 30}, {BassMono, 1}, {DistMix, .25f}, {DistDrive, .3f}, {DistType, 4}, {LowEnd, .45f}, {LowNote, 1}},
         {{O1Voices, 5}, {O1Detune, .16f}, {O1Mix, .5f}, {O1Level, .6f}, {Cutoff, 6500}, {FEnv, .12f}, {VelFilter, .45f}, {AAtt, 1}, {ADec, 1400}, {ASus, .45f}, {ARel, 260}, {HiPass, 90}, {ChMix, .3f}, {ChType, 1}, {RvMix, .16f}, {RvDecay, 1.8f}, {RvAir, .5f}},
         {{O1Voices, 3}, {O1Detune, .12f}, {O1Mix, .45f}, {O1Level, .55f}, {Cutoff, 5000}, {FEnv, .25f}, {FDec, 160}, {FSus, 0}, {VelFilter, .45f}, {AAtt, 0}, {ADec, 420}, {ASus, .06f}, {ARel, 420}, {HiPass, 110}, {DlMix, .18f}, {DlFeed, .35f}, {RvMix, .2f}, {RvDecay, 2.2f}, {RvAir, .5f}},
         {{O1Voices, 5}, {O1Detune, .2f}, {O1Mix, .6f}, {O1Width, .5f}, {Cutoff, 9000}, {FEnv, .05f}, {VelFilter, .35f}, {AAtt, 6}, {ASus, .9f}, {ARel, 160}, {VMode, 2}, {Glide, 45}, {HiPass, 140}, {DlMix, .2f}, {RvMix, .16f}, {RvAir, .5f}},

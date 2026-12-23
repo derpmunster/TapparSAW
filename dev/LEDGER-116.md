@@ -310,3 +310,28 @@ Left on purpose: Stoner Fuzz (heard as a bass guitar .23, it is a fuzz), Steel D
 Recorded muted and dead electric notes read .02 to .19 as a plucked string, single banjo notes .02: the limits follow them.
 Also: GitHub's Windows build of 3g failed on a variable named `near` (windows.h has a macro of that name); it is `together` now.
 Checked: engine test 209 passed, Mac window test 0 failed, what isn't a guitar or a bass identical to 1.15.0 (2,854 lines).
+
+### Low end (asked for on 2026-12-23, after the bass demo)
+
+"For the basses, much better. Lets make sure we have a low-end/sub enhancer for all bass patches so we can ensure they provide the low end we need."
+
+Measured first (`dev/bench/lowend116.cpp`): each of the 231 presets under Bass on nine keys, its power from 30 to 120 Hz against its own loudness (LUFS). A recorded
+electric bass reads -2.4 to -2.7 dB on E1 and G1, a pure sine on a low E +5.
+
+| dB, over the octave from low E | thinnest tenth | middle | fullest tenth | uneven from key to key | Now: thinnest tenth | middle | uneven |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Synth basses (104) | -4.8 | -3.0 | .6 | 1.7 | -1.0 | -.6 | .4 |
+| Drum and bass (75) | -5.9 | -2.8 | .9 | 1.6 | -.7 | -.3 | .3 |
+| Bass guitars (18) | -4.6 | -3.8 | -1.1 | 4.3 | -1.7 | -1.4 | 3.6 |
+| Real instruments (34) | -11.7 | -2.9 | -.4 | 2.4 | -4.3 | -2.1 | 2.3 |
+
+`engine/LowTone.h`: one sine under the note, after every effect and before the volume, to both sides alike. It follows the lowest key held, with the note's pitch,
+loudness and envelope (a real instrument's own fading). It measures how much of that tone the sound has already (the middle, turned back by the tone itself, two
+poles at .3 of its pitch) and plays the difference to what the knob asks, in the phase the sound has. So it can't cancel, doesn't double, fills the holes of a
+beating stack (Warehouse Reese wavered 3 dB, now .4), and a sound with plenty of its own is left alone. Never under a low B (31 Hz): there it plays an octave
+higher. At 0 it doesn't run at all; nothing older changes. Two settings at the end of the list: Low End (0 to 100 %) and Low End Note (same note, one or two octaves
+down); in the window the knob stands beside Volume on every page. Weight turns it too where there is some; New sound and Turn into Bass use it.
+
+`tools/lowend_116.py` sets each preset: the octave where its own lowest tone is, the level against its loudness (synth +1.5 dB, drum and bass +2.5, bass guitars
+-.5, real instruments -3), then the preset goes back to the loudness it had.
+Checked: 212 tests, three of them new; what isn't a bass or a guitar identical to 1.15.0 (2,854 lines); the 18 bass guitars pass their ten checks as before.

@@ -154,9 +154,10 @@ private:
         btn[BKeys] = {W - 112, H - 25, 96, 22}; btn[BOctDown] = {86, H + 42, 37, 28}; btn[BOctUp] = {125, H + 42, 37, 28}; btn[BTap] = {W - 92, H + 64, 76, 26}; // the keyboard: its button on the hint line, the rest under the window
     }
     template <class A> void strip(A&& add) { // the foot under every tab: make a sound, shape it, set its loudness
-        const float y = kFoot + 4; secs.push_back({"New sound", {16, y, 320, 132}, -1, VStrip, false}); secs.push_back({"Shape", {357, y, 640, 132}, -1, VStrip, false}); out = {1026, y, 78, 132}; secs.push_back({"Out", {1036, y, 68, 132}, -1, VStrip, false});
+        const float y = kFoot + 4; secs.push_back({"New sound", {16, y, 320, 132}, -1, VStrip, false}); secs.push_back({"Shape", {357, y, 548, 132}, -1, VStrip, false}); secs.push_back({"Low end", {914, y, 104, 132}, -1, VStrip, false}); out = {1026, y, 78, 132}; secs.push_back({"Out", {1036, y, 68, 132}, -1, VStrip, false});
         btn[BKind] = {16, y + 36, 96, 28}; btn[BNature] = {116, y + 36, 96, 28}; btn[BHeld] = {216, y + 36, 96, 28}; btn[BNew] = {16, y + 72, 144, 36}; btn[BVary] = {164, y + 72, 72, 36}; btn[BPolish] = {240, y + 72, 72, 36};
-        for (int i = 0; i < 8; ++i) add(XTone + i, Knob, Box{345 + 80.f * i, y + 40, 80, 72}, VStrip, nullptr);
+        for (int i = 0; i < 8; ++i) add(XTone + i, Knob, Box{345 + 70.f * i, y + 40, 70, 72}, VStrip, nullptr);
+        add(LowEnd, Knob, Box{930, y + 40, 72, 72}, VStrip, L"Amount"); add(LowNote, Select, Box{914, y + 114, 104, 20}, VStrip, nullptr); // 1.16
         add(Volume, Knob, Box{out.x + 6, y + 40, 66, 72}, VStrip, nullptr); add(BassMono, Select, Box{out.x + 5, y + 114, 68, 20}, VStrip, L"Mono low");
     }
     template <class A, class F> void synthPage(A&& add, F&& fits) { // the waves hang from the header's edge as one band; under them the filter leads
@@ -1712,7 +1713,7 @@ private:
         if (b.w < 70) { text(g, word, {b.x - 4, b.y, b.w + 8, b.h}, type::Body, ink); return; } // short words, no arrow
         text(g, fit(word, type::Body, b.w - 28), {b.x + 8, b.y, b.w - 24, b.h}, type::Body, ink, StringAlignmentNear); chevron(g, b.x + b.w - 12, b.y + b.h / 2, false, dim ? skin().off : skin().quiet);
     }
-    bool idle(int p) const { return p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
+    bool idle(int p) const { return p == LowNote ? shown[LowEnd] <= 0 : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(b) || c.t == Ruler || c.t == Split) return; // those two are drawn with the steps and the bands
         if (c.t == Fader) { fader(g, c, hot); return; } char t[40]; formatValue(c.p, v, t, sizeof t);

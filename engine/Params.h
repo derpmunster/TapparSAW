@@ -39,6 +39,7 @@ enum Param {
     ModWheel, // 1.6
     InsModel, Ins1, Ins2, Ins3, Ins4, Ins5, Ins6, // 1.11: a real instrument in place of Osc 1, and its six knobs
     Tuning, // 1.13: the six-string guitars' tuning
+    LowEnd, LowNote, // 1.16: a clean tone under the note, and its octave
     NumParams
 };
 
@@ -83,6 +84,7 @@ inline const char* const kOffOn[] = {"Off", "On"};
 // The real instruments (1.11), in the order of the Instrument choice. Off keeps Osc 1. Saved as a position in this list: only ever add to the end.
 inline const char* const kTunings[] = {"Standard", "Drop D", "DADGAD"};
 inline const int8_t kTuningOffsets[3][6] = {{0, 0, 0, 0, 0, 0}, {-2, 0, 0, 0, 0, 0}, {-2, 0, 0, 0, -2, -2}}; // each tuning's six strings against standard, low to high, in semitones
+inline const char* const kLowNotes[] = {"Same note", "Octave down", "2 octaves"}; // the low end's tone against the key (1.16)
 inline const char* const kInstruments[] = {"Off", "Tine Piano", "Reed Piano", "FM Piano", "Grand Piano", "Upright Piano", "Felt Piano", "Nylon Guitar", "Steel Guitar", "Harp", "Plucked Bass", "Pizzicato",
                                            "Trumpet", "Muted Trumpet", "Trombone", "French Horn", "Brass Section", "Violin", "Cello", "Double Bass", "Strings", "Flute", "Clarinet", "Oboe", "Saxophone",
                                            "Parlour Guitar", "Twelve-String", "Single Coil Guitar", "Humbucker Guitar", "Jazz Guitar", "Ukulele", "Mandolin", "Banjo", // the guitars of 1.12, appended
@@ -293,6 +295,8 @@ inline const ParamInfo kParams[NumParams] = {
     {"Instrument Knob 5", "Knob 5", Kind::Percent, 0, 1, .5f, "%", nullptr},
     {"Instrument Knob 6", "Knob 6", Kind::Percent, 0, 1, .5f, "%", nullptr},
     {"Tuning", "Tuning", Kind::Choice, 0, 2, 0, "", kTunings}, // 1.13
+    {"Low End", "Low end", Kind::Percent, 0, 1, 0, "%", nullptr}, // 1.16
+    {"Low End Note", "Low note", Kind::Choice, 0, 2, 0, "", kLowNotes},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.

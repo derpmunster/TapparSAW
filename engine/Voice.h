@@ -232,6 +232,7 @@ public:
     bool struck = false; // the sequencer started a note in this control step
     int key = 0; uint32_t keyAge = 0; bool switched = false; // the held key this note follows: its own, unless a pattern runs through a chord
     bool orphan = false; // its own key was let go, but the pattern goes on with the others
+    float lowHz = 0, lowAmp = 0; bool lowHit = false; // for the low end's tone (1.16): its pitch, how loud the note is now, and whether it started in this step
 
     void start(const VoiceInput& in, uint32_t seed, float glideFromCents, float lock) {
         rng.s = seed * 2654435761u | 1;
@@ -244,7 +245,7 @@ public:
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
         scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0;
-        ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1;
+        lowLp = lowPow = 0; ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1;
     }
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
@@ -294,7 +295,7 @@ public:
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
         const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] + p.vibratoCents);
         noteHz = (float)freq(base); const double f1 = freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
-        const double incS = std::min(.45, f1 * .5);
+        const double incS = std::min(.45, f1 * .5); if (v[LowEnd] > 0) { const float low = in.pitchCents + seqTarget - 1200 * v[LowNote]; lowHz = (float)freq(base - 1200 * (v[LowNote] - (low < 2280 ? std::ceil((2280 - low) / 1200) : 0))); } // the low end's tone: never under a low B, where it plays an octave higher
         const float gs = v[SubLevel] * .6f, gn = v[NoiseLevel] * .35f;
 
         // unison stacks, rendered four voices at a time into l and r
@@ -352,7 +353,7 @@ public:
         const float* v = p.v;
         const float hp = p.hp, hpA = 1 / (1 + hp * (hp + 1.4142f)), k = 1.f / n;
         const float g0[2] = {cur.gainL * p.swell[0][0], cur.gainR * p.swell[1][0]}, g1[2] = {in.gainL * p.swell[0][1], in.gainR * p.swell[1][1]};
-        const float vel0 = velNow; velNow += (seqVel - velNow) * .5f;
+        const float vel0 = velNow; velNow += (seqVel - velNow) * .5f; float last = 0;
         // Morph goes from the synth to the instrument: the synth steps back as the body comes forward, at equal power
         const float morph = v[MMode] > .5f ? v[MAmount] * v[MBody] : 0; const bool hasBody = p.body && p.body->modes && morph > 0; alignas(16) float drive[kStep]; if (strikeDue) snap = 1; const float s0 = snap * p.punch, s1 = (snap *= std::exp(-n / (.028f * (float)p.sr))) * p.punch, keep = hasBody ? std::cos(1.5707963f * morph) : 1;
         const double rose = env.v; const bool rising = env.stage == 0;
@@ -361,7 +362,7 @@ public:
             if (hp > 0) { x = lowCut(cut[0], x, hp, hpA); y = lowCut(cut[1], y, hp, hpA); }
             env.next(p.fa, p.fd, v[FSus], p.fr);
             const float t = (i + 1) * k, a = amp.next(p.aa, p.ad, v[ASus], p.ar) * (vel0 + (velNow - vel0) * t) * (1 + s0 + (s1 - s0) * t);
-            drive[i] = .5f * (x + y) * a;
+            drive[i] = .5f * (x + y) * a; last = a;
             L[i] += x * a * keep * (g0[0] + (g1[0] - g0[0]) * t);
             R[i] += y * a * keep * (g0[1] + (g1[1] - g0[1]) * t);
         }
@@ -371,6 +372,7 @@ public:
             ring.process(*p.body, drive, bodyL, bodyR, n, noteHz, p.sr, std::sin(1.5707963f * morph), v[MStrike], v[MGrain], (float)amp.v * velNow, amp.stage == 2 ? std::max(.04f, v[ARel] * .0011f) : 99.f, v[MShift], more);
             for (int i = 0; i < n; ++i) { const float t = (i + 1) * k; BL[i] += bodyL[i] * (g0[0] + (g1[0] - g0[0]) * t); BR[i] += bodyR[i] * (g0[1] + (g1[1] - g0[1]) * t); }
         }
+        if (v[LowEnd] > 0) { lowAmp = last * .5f * (g1[0] + g1[1]) * (v[InsModel] >= .5f && v[O1Level] > 0 ? std::min(1.5f, std::sqrt(2 * lowPow) / kLowRef) : 1.f); lowHit = strikeDue; } // what the low end follows: the note's loudness, and a real instrument's own fading (1.16)
         strikeDue = false; cur = in;
         if (released && amp.v < 3e-5f && !(hasBody && ring.ringing())) active = false;
         return hasBody;
@@ -391,6 +393,7 @@ private:
         if (strikeDue) { if (strumWait > 0 && amp.stage != 2) strumArmed = true; else { strumArmed = false; ins.strike(model, m, strokeSeed(model)); } } // a strum reaches this string a little later
         else if (strumArmed) { strumWait -= n; if (strumWait <= 0 || amp.stage == 2) { strumArmed = false; ins.strike(model, m, strokeSeed(model)); } }
         ins.render(l, r, n, m, v[O1Level] * (v[O1Inv] > .5f ? -1.f : 1.f));
+        if (v[LowEnd] > 0) { const float a = 1 - std::exp(-6.2832f * 200 / (float)p.sr), b = 1 - std::exp(-1 / (.008f * (float)p.sr)); for (int i = 0; i < n; ++i) { lowLp += (.5f * (l[i] + r[i]) - lowLp) * a; lowPow += (lowLp * lowLp - lowPow) * b; } }
     }
     // What makes this stroke differ from the last one. A guitar rolls again for every stroke (1.16): in a pattern all strokes of a voice had the same dice, so the hand's
     // differences were drawn once and repeated for ever, like Morse code. The first stroke of a note is the one it has always been.
@@ -580,6 +583,7 @@ private:
     ModelVoice ins; float dynNow = -1; // the real instrument in place of Osc 1, and how hard it plays now (1.11)
     int strumWait = 0, chokeWait = 0; bool strumArmed = false; int8_t gString = -1; float strumVel = 1, strumSweep = 0; // the guitars' strum (1.12; 1.13 the stroke's sweep in ms, for the pick scrape)
     float palmOver = -1, glideMs = -1, stopMul = 1, scrapeS = 0; bool harm = false; // a performance's say (1.12)
+    static constexpr float kLowRef = .3f; float lowLp = 0, lowPow = 0; // how loud a real instrument's string or air column still is, for the low end's tone (1.16)
     VoiceInput cur;
     Rng rng, more; // `more` feeds what came after 1.1, so older sounds keep their noise
 };

@@ -61,6 +61,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"A real instrument in place of Osc 1: pianos, electric pianos, guitars, plucked strings, brass, strings and woodwinds. Off plays Osc 1",
     L"The instrument's first knob", L"The instrument's second knob", L"The instrument's third knob", L"The instrument's fourth knob", L"The instrument's fifth knob", L"The instrument's sixth knob",
     L"How the guitar is tuned: standard, drop D with the low string down a tone for riffs on a low D, or DADGAD with the two top strings down too for drones",
+    L"A clean, steady sub under the note, always in the centre and never through the effects. It adds only what the sound is missing", L"Where that sub plays: on the key itself, or one or two octaves under it. It never goes below a low B",
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.

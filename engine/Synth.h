@@ -8,6 +8,7 @@
 #include "Chops.h"
 #include "Effects.h"
 #include "Imprint.h"
+#include "LowTone.h"
 #include "Workers.h"
 
 namespace engine {
@@ -37,7 +38,7 @@ public:
     float get(int p) const { return norm[p]; }
 
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); for (auto& v : voices) v.active = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); for (auto& v : voices) v.active = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1) bpm = b; }
     void setBend(float amount) { bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
@@ -52,7 +53,7 @@ public:
     float takePeak(int c) { return peak[c].exchange(0); } // loudest sample since the last call, for the meter
     static constexpr int kScope = 4096; uint32_t scopeAt() const { return scopeW.load(std::memory_order_acquire); } // the last samples that left the synth, for the picture behind the equalizer
     void readScope(float* to) const { const uint32_t w = scopeAt(); for (int i = 0; i < kScope; ++i) to[i] = scope[(w + (uint32_t)i) & (kScope - 1)].load(std::memory_order_relaxed); }
-    void flush() { fx.flush(); bank.reset(); }
+    void flush() { fx.flush(); bank.reset(); low.reset(); }
 
     // Axechops (since 1.9). The window and project loading set the choices from any thread; the audio thread takes them
     // at its next block. The host's song position comes in before render(): playing, and the beat at the block's start.
@@ -582,7 +583,7 @@ private:
         // 2. voices are independent, so they can run side by side
         jobs = 0;
         for (int i = 0; i < kAll; ++i) if (voices[i].active && !voices[i].parked) list[jobs++] = i;
-        blockN = n; blockRemaining = remaining;
+        blockN = n; blockRemaining = remaining; if (steps[0].v[LowEnd] > 0 || steps[count - 1].v[LowEnd] > 0) for (int j = 0; j < jobs; ++j) std::fill(lowOf[j], lowOf[j] + count, LowNow{});
         const int lanes = workers.lanes();
         const bool parallel = lanes > 1 && jobs >= 4 && jobs * n >= 1024; // below that, waking helpers costs more than it saves
         const int used = parallel ? lanes : 1;
@@ -601,6 +602,7 @@ private:
             bank.process(L + pos, R + pos, m, map, (int)v[MMode], v[MAmount], v[MSpeed], v[MShift], v[MSmooth], v[MGrain]);
             if (body) for (int l = 0; l < used; ++l) if (bodies[l]) for (int i = pos; i < pos + m; ++i) { L[i] += mixBuf[l][2][i]; R[i] += mixBuf[l][3][i]; }
             fx.process(L + pos, R + pos, m, steps[s], bpm);
+            if (v[LowEnd] > 0 || low.sounding()) lowEnd(L + pos, R + pos, m, s);
             const float vol = steps[s].v[Volume], g = vol <= -35.9f ? 0 : .6f * std::pow(10.f, vol / 20);
             for (int i = 0; i < m; ++i) { const float a = gain + (g - gain) * (i + 1) / m; L[pos + i] *= a; R[pos + i] *= a; }
             gain = g;
@@ -624,6 +626,14 @@ private:
         for (int c = 0; c < 2; ++c) { loud = std::max(loud, pk[c]); if (pk[c] > peak[c].load(std::memory_order_relaxed)) peak[c].store(pk[c], std::memory_order_relaxed); }
         quietFor = jobs == 0 && loud < 3e-6f ? quietFor + n : 0;
     }
+    // The low end's tone follows one note: the lowest one held, or the loudest one fading when none is.
+    void lowEnd(float* L, float* R, int n, int s) {
+        const float* v = steps[s].v; LowNow now{lowHz, 0, false, false};
+        if (v[LowEnd] > 0) { float top = 0; for (int j = 0; j < jobs; ++j) top = std::max(top, lowOf[j][s].amp); int at = -1;
+            for (int j = 0; j < jobs; ++j) { const LowNow& a = lowOf[j][s]; if (a.amp <= .1f * top) continue; if (at < 0 || (a.held != lowOf[at][s].held ? a.held : a.held ? a.hz < lowOf[at][s].hz : a.amp > lowOf[at][s].amp)) at = j; }
+            if (at >= 0) now = lowOf[at][s]; }
+        lowHz = now.hz; low.process(L, R, n, now.hz, LowTone::amount(v[LowEnd]) * LowTone::taper(now.hz) * now.amp, now.hit, (float)patch.sr);
+    }
     void pair(int first, int lane) { // one or two notes
         const int count = std::min(2, jobs - first); VoiceInput now[2]; Voice::Work w[2];
         for (int q = 0; q < count; ++q) { const int i = list[first + q]; now[q] = from[i]; if (seen[i] != voices[i].age) { now[q] = heard(i); seen[i] = voices[i].age; } }
@@ -644,6 +654,7 @@ private:
             Voice& v0 = voices[list[first + on[0]]]; Voice* v1 = k > 1 ? &voices[list[first + on[1]]] : nullptr;
             Voice::filterNotes(v0, w[0], v1, v1 ? &w[1] : nullptr, m);
             for (int j = 0; j < k; ++j) bodies[lane] |= voices[list[first + on[j]]].finish(w[j], mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, mixBuf[lane][2] + pos, mixBuf[lane][3] + pos, m, now[on[j]], steps[s]);
+            if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit}; }
         }
         for (int q = 0; q < count; ++q) from[list[first + q]] = now[q];
     }
@@ -746,6 +757,7 @@ private:
         switch (i) {
             case Cutoff: return filter == 3 || filter == 7 ? s : std::clamp(s + tone * (filter == 2 || filter == 9 || filter == 10 ? .08f : tone < 0 ? .2f : .13f), .1f, 1.f);
             case SubLevel: return weight > 0 ? up(.45f, weight * .7f) : off(weight);
+            case LowEnd: return weight > 0 && s > 0 ? up(.9f, weight * .5f) : off(weight); // where there is some (1.16)
             case HiPass: return weight > 0 ? s * (1 - .8f * weight) : up(.654f, -weight); // 320 Hz
             case AAtt: case FAtt: return attack > 0 ? s * (1 - attack) : up(.513f, -attack); // 290 ms
             case UPhase: return attack > 0 ? s + (1 - s) * .8f * attack : s;
@@ -807,6 +819,7 @@ private:
     Effects fx;
     MorphBank bank;
     PianoCase pianoCase; GuitarChamber guitarChamber;
+    LowTone low; float lowHz = 55; struct LowNow { float hz = 55, amp = 0; bool held = false, hit = false; } lowOf[kAll][kSteps]; // the low end (1.16): what each sounding note asks of it, step by step
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};

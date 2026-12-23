@@ -66,3 +66,20 @@ more than 4 dB would make them too quiet next to the others). Guitars and acoust
 
 A key that goes down and up inside one audio block had ended before anything was rendered. 1.16 gave such a tap 20 ms on pianos, guitars and basses; now every sound has it (`Synth::noteOff`, `taps`). Older projects have it off
 (flag 128 in the header is missing) and play such a note as before, silent, until a preset is picked in them. Test: "a tap shorter than an audio block sounds on the synth's own sounds too".
+
+## The acid pack 1: how a 303 behaves (2026-12-23)
+
+His words: "303 like basses, acid leads, bass, stabs, pads, and synth strings". First the machine itself, then the sounds. New is one filter type, `Acid 24 LP` (19, at the end of the list, so that saved projects are read
+with `from116()` and flag 256), and what it brings along: the Velocity knob is the 303's Accent, and in Mono and Legato only notes that overlap slide. No new knob. Every other filter does what it did.
+
+- **The ladder** (`Filter::acid`): four coupled stages, the first capacitor half as large, 17 times feedback until it sings, a high-pass of 150 Hz in the loop so that the lows never hear the resonance. Solved for each sample, not
+  one sample late. Within 0.45 dB of the circuit's curve. Costs 4.9 % of a core for 16 voices, Poly 24 4.2 %.
+- **The accent** (`Voice::sweepNow`): envelope, diode, 47 k, the second half of the resonance pot, 1 uF. Accents that follow each other add up, over gaps and in chords (`Patch::charge`). An accented note has the shortest decay (68 ms, 205 to 5 %) and starts louder.
+- **Measured against a real circuit**: eleven one-bar loops of an x0xb0x (a 303 built part for part) with the knob positions in their names, "x0xb0x 20080322 Corrected" by laban (CC BY 3.0), out of the Freesound Loop Dataset (Zenodo 3967852; single
+  files can be read out of its zip with range requests). Only for measuring, nothing of them ships. The line was read out of them (134 BPM, gate half a step, slides of 23 ms) and played on our synth.
+  - The ladder's curve fits their overtones within 0.5 to 0.9 dB, up to 48 of them. Resonance at 50, 75 and 100 % is a feedback of 8.4, 11.3 and about 17: our knob gets there at 29, 43 and 100 %, so a 303's squelch has the upper half of the knob. The accent circuit follows the same scale (`acidPot`).
+  - The filter's way through all ten bars follows from the circuit within 0.034 octaves (median), with only the knob positions free. Decay at 50, 75 and 100 % is 500, 1,090 and 2,150 ms on our knob; Env Mod at 50 and 75 % is 1.2 and 1.4 octaves, at 100 % about 4.
+  - An accent starts 4.4 dB louder at 50 % of their knob, 6.3 at 75 and about 8 at 100. It opens the filter not at all at 50 %, then steeply. Our knob: 6 dB in the middle (their 75 %), their full at about 70 %, and twice as far at the top.
+  - Before, every new note in Mono and Legato glided from the last one. With this filter it only does when the notes overlap. That is what makes a line from the piano roll sound like a 303's.
+  - What we leave out: the 303's output loses the lows (a high-pass of about 230 Hz). Ours keeps them, he wants low end under basses.
+- For comparing, 24 acid patches of Surge XT by a dozen sound designers: the resonance starts at 1.5 to 8 kHz, is down to 0.7 to 2.6 kHz after 120 ms and 330 to 590 Hz after half a second, and stands 12 to 19 dB over the lows. Almost all are mono and dry.

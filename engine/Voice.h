@@ -38,6 +38,7 @@ struct Patch {               // real-unit values for the current control step
     WaveRef wave[kOscs];
     const Stack* stack[kOscs] = {};
     float fa = 0, fd = 0, fr = 0, aa = 0, ad = 0, ar = 0, hp = 0; // envelope and low-cut speeds, worked out once for all notes
+    float fdHard = 0, charge = 0; // the Acid filter's accents (1.17): how fast an accented note's envelope falls, and what earlier accents have left for a new note
     Step seq[kSeqSteps];
     double bpm = 120;
     const BodyModel* body = nullptr; // what the Morph recording rings with
@@ -68,12 +69,13 @@ struct Adsr {
 
 // Non-linear filters, run at twice the sample rate. Two stereo notes go through side by side for the price of one.
 // 0-5 and 12-14 are four one-pole stages in a feedback loop, 6-11 are state-variable filters, 15-18 the Vowel filters:
-// five formants side by side, as a bass, tenor, alto or soprano sings them, with Cutoff choosing the vowel.
+// five formants side by side, as a bass, tenor, alto or soprano sings them, with Cutoff choosing the vowel. 19 is a TB-303's
+// ladder of diodes (1.17): each stage leans on the next one, the first at twice their speed, and the resonance leaves the bass alone.
 class Filter {
 public:
-    enum Type { Poly24, Poly12, PolyBP, PolyHP, Ladder24, Ladder12, GritLP, GritHP, StateLP, StateBP, StateNotch, Howl12, Regal24, Silk24, Thick24, VowelBass, VowelTenor, VowelAlto, VowelSoprano };
+    enum Type { Poly24, Poly12, PolyBP, PolyHP, Ladder24, Ladder12, GritLP, GritHP, StateLP, StateBP, StateNotch, Howl12, Regal24, Silk24, Thick24, VowelBass, VowelTenor, VowelAlto, VowelSoprano, Acid24 };
     enum Drive { Soft, Warm, Bite, Fuzz };
-    struct Coef { int type; float G, b, k, fb, drive, makeup, a1, a2, a3; int shape; float dcA, hiA, comp; float va1[kFormants], va2[kFormants], va3[kFormants], vg[kFormants]; };
+    struct Coef { int type; float G, b, k, fb, drive, makeup, a1, a2, a3; int shape; float dcA, hiA, comp, e1, e2, e3; float va1[kFormants], va2[kFormants], va3[kFormants], vg[kFormants]; };
     void reset() { *this = Filter(); }
 
     static Coef prepare(int type, float hz, float reso, float drive, double sr, int shape = Soft, float noteHz = 0) {
@@ -96,9 +98,20 @@ public:
         static const float lift[4][3] = {{1, 0, 0}, {1.02f, 0, .88f}, {.71f, .26f, 1}, {.28f, .19f, 1.56f}}; const float* m = lift[shape & 3]; c.makeup *= m[0] + drive * (m[1] + drive * m[2]); // the drive types about as loud as each other
         c.dcA = 1 - std::exp(-6.2831853f * 7 / fs); c.hiA = 1 - std::exp(-6.2831853f * 900 / fs);
         c.fb = 1 / (1 + c.k * c.G * c.G * c.G * c.G); c.a1 = 1 / (1 + g * (g + c.k)); c.a2 = g * c.a1; c.a3 = g * c.a2;
-        if (type >= VowelBass) vowel(c, std::min(type - VowelBass, 3), hz, reso, sr, noteHz);
+        if (type == Acid24) acid(c, hz, reso, fs); else if (type >= VowelBass) vowel(c, std::min(type - VowelBass, 3), hz, reso, sr, noteHz);
         return c;
     }
+    // The 303's ladder: y1' = w (x - y1 + y2), y2' = w/2 (y1 - 2 y2 + y3), y3' = w/2 (y2 - 2 y3 + y4), y4' = w/2 (y3 - 2 y4). Fed back 17 times over it sings, at .707 w.
+    // Without resonance it is a very gentle, dark filter; it opens a little there, so that Cutoff means about what it does on the others. The feedback goes through a high-pass, so the lows never hear
+    // the resonance; what that takes from the resonance and its pitch (x) is given back down to a cutoff of 375 Hz, and under it the resonance fades, as it does in a 303.
+    static void acid(Coef& c, float hz, float reso, float fs) {
+        const float shut = 1 - reso, x = std::min(kAcidHp / hz, .4f), g = std::tan(3.14159265f * std::clamp(hz * 1.4142f * (1 + kAcidOpen * shut * shut) / (1 + .7f * x), 16.f, .4f * fs) / fs), gh = std::tan(3.14159265f * kAcidHp / fs);
+        c.G = g / (1 + g); c.b = 1 - c.G; const float H = .5f * c.G; c.e3 = 1 / (1 - H * H); c.e2 = 1 / (1 - H * H * c.e3); c.e1 = 1 / (1 - c.G * H * c.e2);
+        c.a1 = gh / (1 + gh); c.k = 17 * kAcidReso * acidPot(reso) * (1 + x * (1.42f + .35f * x)) * (1 - c.a1); c.fb = 1 / (1 + c.k * c.G * H * H * H * c.e1 * c.e2 * c.e3);
+        c.makeup *= 1 + kAcidLift * 17 * acidPot(reso); c.comp = 1;
+    }
+    static constexpr float kAcidOpen = .8f, kAcidHp = 150, kAcidReso = .99f, kAcidLift = .4f;
+    static float acidPot(float reso) { return reso * (2 - reso); } // how far a 303's own Resonance knob would be turned: its squelch lives in the last third, here in the last half
     // Where each vowel lies on the Cutoff: U at 200 Hz, then O, A, E and I an octave apart, so opening the filter brightens the vowel.
     static float vowelAt(float hz) { return std::log2(std::max(hz, 1.f) / 200.f) * .25f; } // 0 = U, 1 = I
     // The vowel's five formants (Vowels.h), as Cutoff and Reso place and widen them.
@@ -128,7 +141,7 @@ public:
             case 4: return go<4>(f, c, l, r, f2, c2, l2, r2, n); case 5: return go<5>(f, c, l, r, f2, c2, l2, r2, n); case 6: return go<6>(f, c, l, r, f2, c2, l2, r2, n); case 7: return go<7>(f, c, l, r, f2, c2, l2, r2, n);
             case 8: return go<8>(f, c, l, r, f2, c2, l2, r2, n); case 9: return go<9>(f, c, l, r, f2, c2, l2, r2, n); case 10: return go<10>(f, c, l, r, f2, c2, l2, r2, n); case 11: return go<11>(f, c, l, r, f2, c2, l2, r2, n);
             case 12: return go<12>(f, c, l, r, f2, c2, l2, r2, n); case 13: return go<13>(f, c, l, r, f2, c2, l2, r2, n);
-            case 15: case 16: case 17: case 18: return goVowel(f, c, l, r, f2, c2, l2, r2, n); default: return go<14>(f, c, l, r, f2, c2, l2, r2, n);
+            case 15: case 16: case 17: case 18: return goVowel(f, c, l, r, f2, c2, l2, r2, n); case 19: return go<19>(f, c, l, r, f2, c2, l2, r2, n); default: return go<14>(f, c, l, r, f2, c2, l2, r2, n);
         }
     }
     float process(const Coef& c, float x) { float r = x; run(*this, c, &x, &r, nullptr, nullptr, nullptr, nullptr, 1); return x; } // one sample, for tests
@@ -143,8 +156,9 @@ private:
         // every setting slides to its new value over these samples, so fast sweeps leave no steps behind
         if (f.was.type != c.type) f.was = c; if (f2 && h.was.type != d.type) h.was = d; const Coef& u0 = f.was; const Coef& u1 = f2 ? h.was : f.was; const float per = 1.f / n;
         struct Ramp { F4 v, add; void next() { v = v + add; } }; auto ramp = [&](float Coef::*m, float k) { const float a = u0.*m * k, b = u1.*m * k, p = (c.*m * k - a) * per, q = (d.*m * k - b) * per; return Ramp{four(a + p, b + q), four(p, q)}; };
-        static constexpr bool poles = T <= Ladder12 || T >= Regal24; Ramp rDrive = ramp(&Coef::drive, 1), rComp = ramp(&Coef::comp, 1), rK = ramp(&Coef::k, 1), rMake = ramp(&Coef::makeup, .5f), rA = ramp(poles ? &Coef::G : &Coef::a1, 1), rB = ramp(poles ? &Coef::fb : &Coef::a2, 1), rC = ramp(poles ? &Coef::b : &Coef::a3, 1);
+        static constexpr bool poles = T <= Ladder12 || T >= Regal24; Ramp rDrive = ramp(&Coef::drive, 1), rComp = ramp(&Coef::comp, 1), rK = ramp(&Coef::k, 1), rMake = ramp(&Coef::makeup, .5f), rA = ramp(poles ? &Coef::G : &Coef::a1, 1), rB = ramp(poles ? &Coef::fb : &Coef::a2, 1), rC = ramp(poles ? &Coef::b : &Coef::a3, 1), e1{F4(0.f), F4(0.f)}, e2 = e1, e3 = e1; if constexpr (T == Acid24) { e1 = ramp(&Coef::e1, 1); e2 = ramp(&Coef::e2, 1); e3 = ramp(&Coef::e3, 1); }
         const F4 half(.5f), two(2.f), dcA(c.dcA), hiA(c.hiA); const int shape = c.shape;
+        const F4 hpA(c.a1); F4 zh = get(f.vz[0], h.vz[0]); // the high-pass in the 303's loop
         F4 z0 = get(f.z[0], h.z[0]), z1 = get(f.z[1], h.z[1]), z2 = get(f.z[2], h.z[2]), z3 = get(f.z[3], h.z[3]), z4 = get(f.z[4], h.z[4]), last = get(f.last, h.last);
         auto tick = [&](F4 x) {
             x = x * rDrive.v; const F4 k = rK.v;
@@ -152,7 +166,13 @@ private:
             else if (shape == Bite) { z4 = z4 + (x - z4) * hiA; x = tanh4(F4(1.3f) * x + F4(1.4f) * (x - z4)) * F4(.9f); } // the highs clip first: edge
             else if (shape == Fuzz) { x = x * F4(3.5f); x = pickPositive(x, F4(.95f) * tanh4(x * F4(2.f)), F4(.6f) * tanh4(x * F4(3.f))); z4 = z4 + (x - z4) * dcA; x = x - z4; } // nearly square, one side lower
             x = x * rComp.v;
-            if constexpr (poles) { const F4 G = rA.v, fb = rB.v, b = rC.v; // four one-pole stages with a saturating feedback loop
+            if constexpr (T == Acid24) { const F4 G = rA.v, H = half * G, b = rC.v; // the loop is solved for this very sample: from the last stage up what each is owed, then from the first one down
+                const F4 s4 = b * z3, s3 = e3.v * (b * z2 + H * s4), s2 = e2.v * (b * z1 + H * s3), s1 = e1.v * (b * z0 + G * s2);
+                const F4 u = F4(1.6f) * tanh4((x - k * (s4 + H * (s3 + H * e3.v * (s2 + H * e2.v * s1)) - zh)) * rB.v * F4(.625f));
+                const F4 y1 = e1.v * G * u + s1, y2 = e2.v * H * y1 + s2, y3 = e3.v * H * y2 + s3, y4 = H * y3 + s4;
+                z0 = two * y1 - z0; z1 = two * y2 - z1; z2 = two * y3 - z2; z3 = two * y4 - z3; zh = zh + two * hpA * (y4 - zh);
+                return y4;
+            } else if constexpr (poles) { const F4 G = rA.v, fb = rB.v, b = rC.v; // four one-pole stages with a saturating feedback loop
                 F4 u = (x - k * (b * (z3 + G * (z2 + G * (z1 + G * z0))))) * fb;
                 if constexpr (T <= PolyHP || T == Regal24) u = F4(1.6f) * tanh4(u * F4(.625f));
                 else if constexpr (T == Silk24) u = F4(2.6f) * tanh4(u * F4(.3846f)); // more headroom: clean, round resonance
@@ -182,10 +202,10 @@ private:
         };
         for (int i = 0; i < n; ++i) {
             const float in[4] = {l[i], r[i], f2 ? l2[i] : 0, f2 ? r2[i] : 0}; const F4 x = F4::load(in), p = tick(half * (last + x)), q = tick(x); last = x;
-            float o[4]; ((p + q) * rMake.v).store(o); rDrive.next(); rComp.next(); rK.next(); rMake.next(); rA.next(); rB.next(); rC.next(); l[i] = o[0]; r[i] = o[1]; if (f2) { l2[i] = o[2]; r2[i] = o[3]; }
+            float o[4]; ((p + q) * rMake.v).store(o); rDrive.next(); rComp.next(); rK.next(); rMake.next(); rA.next(); rB.next(); rC.next(); if constexpr (T == Acid24) { e1.next(); e2.next(); e3.next(); } l[i] = o[0]; r[i] = o[1]; if (f2) { l2[i] = o[2]; r2[i] = o[3]; }
         }
         f.was = c; if (f2) h.was = d;
-        set(z0, f.z[0], h.z[0]); set(z1, f.z[1], h.z[1]); set(z2, f.z[2], h.z[2]); set(z3, f.z[3], h.z[3]); set(z4, f.z[4], h.z[4]); set(last, f.last, h.last);
+        set(z0, f.z[0], h.z[0]); set(z1, f.z[1], h.z[1]); set(z2, f.z[2], h.z[2]); set(z3, f.z[3], h.z[3]); set(z4, f.z[4], h.z[4]); set(last, f.last, h.last); if constexpr (T == Acid24) set(zh, f.vz[0], h.vz[0]);
     }
     // The Vowel filters: the same drive as the others, then five band-pass state-variable filters side by side, one per formant.
     static void goVowel(Filter& f, const Coef& c, float* l, float* r, Filter* f2, const Coef* c2, float* l2, float* r2, int n) {
@@ -244,7 +264,7 @@ public:
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false;
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
-        scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0;
+        scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0; sweep = -1; hard = push = 0;
         lowLp = lowPow = 0; ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; handReach = 0; handLoose = 1;
     }
     // Mono and legato: this note continues from where another one is, without a click.
@@ -274,6 +294,7 @@ public:
     // The followed key changed: keeps the pitch where it was, so slides and glides start from there.
     void shifted(float cents) { (seqAt == 0 ? glide : seqCents) += cents; glideTotal = glide; switched = false; }
     // The arpeggiator ties into this note: it slides from `cents` away in 22 ms, as a sequencer slide does, whatever the glide time.
+    void arrive() { glide = glideTotal = 0; } // no glide into this note
     void slideFrom(float cents) { glide = 0; seqCents = cents; seqTarget = 0; sliding = true; }
 
     // One control step of at most kStep stereo samples, in three stages so notes can share the filter.
@@ -335,7 +356,9 @@ public:
         tailL = l[n - 1]; tailR = r[n - 1];
 
         // filter
-        const float oct = v[FEnv] * accent * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * v[LFilter] + p.modOct + p.wheelOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (in.velocity - .78f);
+        const bool acid = (int)v[FType] == Filter::Acid24; // there Velocity is a 303's Accent: notes and steps harder than usual go through its own circuit, softer ones close the filter as on the others
+        hard = acid ? std::clamp(std::max(5 * (in.velocity - .8f), 2.5f * (accent - 1)), 0.f, 1.f) : 0; if (sweep < 0) sweep = p.charge;
+        const float oct = v[FEnv] * (acid ? std::min(accent, 1.f) : accent) * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * v[LFilter] + p.modOct + p.wheelOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (acid ? std::min(in.velocity - .78f, 0.f) : in.velocity - .78f) + (acid ? kSweepOct * sweepNow(v[VelFilter] * v[VelFilter] * hard * ev, Filter::acidPot(std::clamp(v[Reso], 0.f, 1.f)), 1000 * dt) : 0);
         const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f));
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }
@@ -357,12 +380,12 @@ public:
         const float vel0 = velNow; velNow += (seqVel - velNow) * .5f; float last = 0;
         // Morph goes from the synth to the instrument: the synth steps back as the body comes forward, at equal power
         const float morph = v[MMode] > .5f ? v[MAmount] * v[MBody] : 0; const bool hasBody = p.body && p.body->modes && morph > 0; alignas(16) float drive[kStep]; if (strikeDue) snap = 1; const float s0 = snap * p.punch, s1 = (snap *= std::exp(-n / (.028f * (float)p.sr))) * p.punch, keep = hasBody ? std::cos(1.5707963f * morph) : 1;
-        const double rose = env.v; const bool rising = env.stage == 0;
+        const double rose = env.v; const bool rising = env.stage == 0; const float fd = p.fd + (std::max(p.fd, p.fdHard) - p.fd) * hard, push0 = push, push1 = push = v[VelFilter] * (3.4f - .95f * v[VelFilter]) * hard * (float)env.v; // an accent is short and loud (the Acid filter): 6 dB at its start with the knob in the middle, as on a 303 at three quarters
         for (int i = 0; i < n; ++i) {
             float x = w.l[i], y = w.r[i];
             if (hp > 0) { x = lowCut(cut[0], x, hp, hpA); y = lowCut(cut[1], y, hp, hpA); }
-            env.next(p.fa, p.fd, v[FSus], p.fr);
-            const float t = (i + 1) * k, a = amp.next(p.aa, p.ad, v[ASus], p.ar) * (vel0 + (velNow - vel0) * t) * (1 + s0 + (s1 - s0) * t);
+            env.next(p.fa, fd, v[FSus], p.fr);
+            const float t = (i + 1) * k, a = amp.next(p.aa, p.ad, v[ASus], p.ar) * (vel0 + (velNow - vel0) * t) * (1 + s0 + (s1 - s0) * t) * (1 + push0 + (push1 - push0) * t);
             drive[i] = .5f * (x + y) * a; last = a;
             L[i] += x * a * keep * (g0[0] + (g1[0] - g0[0]) * t);
             R[i] += y * a * keep * (g0[1] + (g1[1] - g0[1]) * t);
@@ -379,7 +402,17 @@ public:
         return hasBody;
     }
 
+    float charge() const { return std::max(sweep, 0.f); }
+
 private:
+    // A 303's accent (1.17, the Acid filter): the filter envelope goes through a diode, 47 kilo-ohms and the second half of the resonance pot into a capacitor of 1 uF, and the filter follows the pot's wiper.
+    // With little resonance a hard note jumps open; with a lot of it the note swells open; and what the capacitor still holds from the last accent adds to the next one.
+    float sweepNow(float drive, float reso, float ms) { // in kilo-ohms, which 1 uF makes milliseconds, and in parts of the envelope's 12 volts, of which the diode keeps .6
+        const float a = 100 * reso, c = 100 - a, in = std::max(0.f, drive - .05f); const bool on = in > sweep * 100 / (100 + c);
+        const float from = on ? (47 + a) * 100 / (147 + a) : 100, to = on ? in * 100 / (147 + a) : 0;
+        sweep += (to - sweep) * (1 - std::exp(-ms / (from + c))); return to + (sweep - to) * from / (from + c);
+    }
+    static constexpr float kSweepOct = 12.1f; // octaves for the envelope's 12 volts through the wiper's 100 k; through Env Mod's 220 k they are 5.5
     // A piano's string is still under its damper within a second, long before the envelope gets there. When nothing else plays in the voice, it is free for the next note (1.16: until then each note let go
     // held its voice 2.6 seconds longer than it sounded, and fast playing ran out of voices).
     bool hushed(const Patch& p, const float* out, int n) const {
@@ -582,6 +615,7 @@ private:
     float drift[2] = {}, glide = 0, glideTotal = 0, glideHeard = 0, slideRate = 0, cutoffNow = 1000;
     float hpL = 0, hpR = 0, edge[2][2] = {}, cut[2][2] = {};
     bool first = true, released = false, sliding = false, seqPlaying = false;
+    float sweep = -1, hard = 0, push = 0; // the Acid filter's accents (1.17): the capacitor's charge (-1: not asked for yet), how hard this note is, how much louder that makes it now
     double seqPos = 0; long seqAt = -1; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
     HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met
     uint32_t strokes = 0; float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0;

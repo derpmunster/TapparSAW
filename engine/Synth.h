@@ -94,10 +94,12 @@ public:
         if (mode) for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked && (prev < 0 || voices[k].age > voices[prev].age)) prev = k;
         if (prev >= 0 && !voices[prev].releasing() && chords()) { voices[i].wait(counter); lastPitch = in.pitchCents; return; } // joins the running pattern; settle() sorts out the rest
         if (norm[MMode] < .75f || quiet) bank.trigger(); // a loop keeps rolling under legato chords
+        const bool apart = prev < 0 || voices[prev].releasing();
         if (prev >= 0) {
             voices[i].takeOver(voices[prev], in, counter, mode == 1, lock); carry(i, prev);
             for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked) { if (voices[k].releasing() || voices[k].orphan) voices[k].active = false; else voices[k].parked = true; }
         } else { voices[i].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock); voices[i].age = counter; }
+        if (apart && slidesOnly()) voices[i].arrive();
         own(i); lastPitch = in.pitchCents; haveLast = true;
         strumPending[i] = prev < 0 && strums(); // a guitar with Strum up: settle() places it in the chord
     }
@@ -337,6 +339,7 @@ private:
             if (prev != k) { if (isKey[prev]) voices[prev].wait(voices[prev].age); else voices[prev].active = false; }
         } else if (voices[k].active && !voices[k].parked) { const Voice old = voices[k]; voices[k].takeOver(old, in, counter, true, lock); } // still ringing: struck again
         else voices[k].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock);
+        if (!tie && slidesOnly()) voices[k].arrive();
         voices[k].age = counter; own(k); lastPitch = in.pitchCents; haveLast = true;
         if (norm[MMode] < .75f) bank.trigger();
         if (!arpSounds(k)) arp.sounding[arp.sounds++] = k;
@@ -562,6 +565,7 @@ private:
 
     // ---- Mono and Legato while the sequencer runs: one note sounds, and its pattern takes turns through every held key.
     // The other keys wait as parked voices. A pattern keeps going as long as one key carries over to the next chord.
+    bool slidesOnly() const { return (int)toReal(FType, norm[FType]) == Filter::Acid24 && (int)toReal(VMode, norm[VMode]) != 0; } // as on a 303 (1.17): with its filter one voice glides only between notes that overlap
     bool chords() const { return !chopsOn() && (int)toReal(VMode, norm[VMode]) != 0 && norm[SeqOn] > .5f && norm[SeqMode] < .5f && (int)toReal(SeqKeys, norm[SeqKeys]) != kLastKey; }
     void own(int i) { voices[i].key = i; voices[i].keyAge = voices[i].age; voices[i].switched = false; }
     bool waiting(int but) const { for (int k = 0; k < kVoices; ++k) if (k != but && voices[k].active && voices[k].parked && !isKey[k]) return true; return false; } // arpeggio keys are the arpeggiator's
@@ -626,6 +630,7 @@ private:
         for (int l = 0; l < used; ++l) { std::memset(mixBuf[l], 0, sizeof(float) * kBlock * (bodies[l] ? 4 : 2)); bodies[l] = false; } // synth left and right, then the bodies
         auto job = [](void* c, int index, int lane) { static_cast<Synth*>(c)->pair(index * 2, lane); };
         const int pairs = (jobs + 1) / 2; if (parallel) workers.run(job, this, pairs); else for (int j = 0; j < pairs; ++j) pair(j * 2, 0);
+        if ((int)steps[0].v[FType] == Filter::Acid24 || patch.charge > 0) { patch.charge *= std::exp(-n / (.001f * (200 - 100 * Filter::acidPot(steps[0].v[Reso])) * (float)patch.sr)); if (patch.charge < 1e-4f) patch.charge = 0; for (int j = 0; j < jobs; ++j) patch.charge = std::max(patch.charge, voices[list[j]].charge()); } // what accents have left behind, for the next note
         for (int i = 0; i < n; ++i) { L[i] = mixBuf[0][0][i]; R[i] = mixBuf[0][1][i]; }
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
         bool body = false; for (int l = 0; l < used; ++l) body |= bodies[l];
@@ -744,7 +749,7 @@ private:
         modulate(n);
         if (!shaped) {
             const float* v = patch.v; const double sr = patch.sr; shaped = true;
-            patch.fa = v[FAtt] < .02f ? 1 : Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(std::max(v[FDec], .25f), sr, 3); patch.fr = Adsr::coef(std::max(v[FRel], .25f), sr, 4);
+            patch.fa = v[FAtt] < .02f ? 1 : Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(std::max(v[FDec], .25f), sr, 3); patch.fr = Adsr::coef(std::max(v[FRel], .25f), sr, 4); patch.fdHard = Adsr::coef(205, sr, 3); // a 303's shortest decay: 1 uF through 68 kilo-ohms
             patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], familyOf((int)v[InsModel]) == FamGuitar ? 300.f : 1.f), sr, 5); // at 0: instant to the ear, yet no tick; a guitar's string ends its own notes (1.12), the envelope never cuts them
             patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);
         }

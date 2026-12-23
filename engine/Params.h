@@ -61,9 +61,11 @@ inline const char* const kOsc2Waves[] = {"Saw", "Pulse", "Triangle", "Sine", "Dr
 inline const char* const kOctaves[] = {"-2", "-1", "0", "+1", "+2"};
 inline const char* const kFilters[] = {"Poly 24 LP", "Poly 12 LP", "Poly BP", "Poly 24 HP", "Ladder 24 LP", "Ladder 12 LP",
                                        "Grit LP", "Grit HP", "State LP", "State BP", "State Notch", "Howl 12 LP", "Regal 24 LP", "Silk 24 LP", "Thick 24 LP",
-                                       "Vowel Bass", "Vowel Tenor", "Vowel Alto", "Vowel Soprano"}; // the Vowel filters since 1.10
+                                       "Vowel Bass", "Vowel Tenor", "Vowel Alto", "Vowel Soprano", // since 1.10
+                                       "Acid 24 LP"}; // 1.17: a TB-303's
 constexpr int kFilters14 = 11; // 1.4 had the first 11
 constexpr int kFilters19 = 15; // 1.5 to 1.9 had the first 15
+constexpr int kFilters116 = 19; // 1.10 to 1.16 had the first 19
 inline const char* const kDriveTypes[] = {"Soft", "Warm", "Bite", "Fuzz"};
 inline const char* const kWheelTargets[] = {"Cutoff", "Vibrato"};
 inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random"};
@@ -121,7 +123,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Noise Level", "Noise", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Drift", "Drift", Kind::Percent, 0, 1, .2f, "%", nullptr},
     {"Glide", "Glide", Kind::Square, 0, 2000, 0, "ms", nullptr},
-    {"Filter Type", "Type", Kind::Choice, 0, 18, 0, "", kFilters},
+    {"Filter Type", "Type", Kind::Choice, 0, 19, 0, "", kFilters},
     {"Filter Cutoff", "Cutoff", Kind::Log, 20, 20000, 6000, "Hz", nullptr},
     {"Filter Resonance", "Reso", Kind::Percent, 0, 1, .15f, "%", nullptr},
     {"Filter Drive", "Drive", Kind::Percent, 0, 1, .15f, "%", nullptr},
@@ -345,6 +347,8 @@ inline float from14(int p, float n) {
 inline float from1112(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments111 - 1))) : n; }
 // The same for 1.12 to 1.15 (33 instruments): 1.16 added the Bass Guitar at the end.
 inline float from115(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments115 - 1))) : n; }
+// The same for 1.10 to 1.16 (19 types): 1.17 added the Acid filter at the end.
+inline float from116(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters116 - 1))) : n; }
 inline float from19(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters19 - 1))) : n; }
 // Turns a distortion type saved by 1.5 to 1.12 (18 types) into today's: 1.13 added the four amps at the end of the list.
 inline float from112(int p, float n) { return p == DistType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kDist112 - 1))) : n; }

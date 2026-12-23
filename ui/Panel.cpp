@@ -107,7 +107,7 @@ private:
     // sits in that band's top row, and the controls follow below on the page's own ground, in groups under a hairline. The margins are 16, the step is 4.
     static constexpr float kHead = 72, kFoot = 504, kTop = kHead + 2, kRow1 = kTop + 8, kLeft = 16, kRight = W - 16, kCol = 368, kColW = 352; // three columns of 352 with 16 between them
     void layout() {
-        ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder(); soft = shownFilter() == 0; laidModel = model();
+        ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder(); soft = shownFilter() == 0; laidModel = model(); laidAcid = acid();
         auto add = [&](int p, Type t, Box b, int view, const wchar_t* label = nullptr) { ctls.push_back({p, t, b, view, label}); };
         auto fits = [&](int p) { return kParams[p].kind == Kind::Choice ? Select : Knob; };
         header(); strip(add); synthPage(add, fits); fxPage(add, fits); homeLayout(add);
@@ -173,7 +173,7 @@ private:
             float x = ox; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; const float w = at[i] + std::max(0.f, kColW - sum) / 8; add(p, fits(p), Box{x, 206, w, 64}, VSynth, p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : nullptr); x += w; }
         }
         secs.push_back({"Filter", {16, y2, 356, 218}, -1}); add(FType, Select, Box{16, 316, 136, 24}, VSynth, nullptr); add(FDriveType, Select, Box{260, y2 + 6, 112, 22}, VSynth, nullptr); add(Cutoff, Big, Box{16, 344, 136, 140}, VSynth, nullptr);
-        { int i = 0; for (int p : {Reso, FDrive, HiPass, FLfo, FEnv, FKey, VelFilter, LFilter}) { add(p, fits(p), Box{160 + 53.f * (i % 4), i < 4 ? row1 : row2, 53, 68}, VSynth, p == LFilter ? L"LFO amt" : nullptr); ++i; } }
+        { int i = 0; for (int p : {Reso, FDrive, HiPass, FLfo, FEnv, FKey, VelFilter, LFilter}) { add(p, fits(p), Box{160 + 53.f * (i % 4), i < 4 ? row1 : row2, 53, 68}, VSynth, p == LFilter ? L"LFO amt" : p == VelFilter && acid() ? L"Accent" : nullptr); ++i; } }
         auto env = [&](const char* t, float x, int first) { secs.push_back({t, {x, y2, 144, 218}, -1}); for (int i = 0; i < 4; ++i) add(first + i, Slider, Box{x + 36.f * i, 316, 36, 168}, VSynth, nullptr); };
         env("Filter envelope", 396, FAtt); env("Amp envelope", 564, AAtt);
         secs.push_back({"LFO", {732, y2, 192, 218}, -1}); for (int i = 0; i < 3; ++i) btn[BLfo1 + i] = {852 + 24.f * i, y2 + 6, 24, 22};
@@ -244,7 +244,8 @@ private:
     }
 
     int shownFilter() const { return (int)toReal(DlFilter, ins.synth.get(DlFilter)); }
-    bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid || model() != laidModel; } // the layout no longer fits the settings
+    bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid || model() != laidModel || acid() != laidAcid; } // the layout no longer fits the settings
+    bool acid() const { return (int)toReal(FType, ins.synth.get(FType)) == Filter::Acid24; } // there the Velocity knob is a 303's Accent (1.17)
     void reorder() { if (moved()) relayout(); } // at once, so the next click lands where it looks
     void relayout() { layout(); back.reset(); hover = -1; dirty(); }
     bool changed() {
@@ -1286,6 +1287,8 @@ private:
         if (h >= 1000) { if (h - 1000 == BEdit1 && model()) return L"Click to choose another instrument, or a wave for oscillator 1"; for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }
         if (h < 0 && overEq) return L"Drag a point to lift or cut. The wheel makes a bell wider or narrower, and a double-click resets a point";
         if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); const bool own = p >= Ins1 && p <= Ins6 && model() > 0; // a real instrument's knob says what it does on this instrument
+            if (p == VelFilter && acid()) return L"Accent: " + wideText(v) + L".  Hard notes and accented steps start louder and push the filter open. A 303 goes to about 70 %. Accents in a row add up";
+            if (p == Glide && acid()) return L"Glide: " + wideText(v) + L".  With Acid 24 in Mono or Legato only notes that overlap slide, as on a 303. Its speed is about 66 ms";
             return (own ? std::wstring(insLabel(model(), p - Ins1)) : wideText(kParams[p].id)) + L": " + wideText(v) + L".  " + (ctls[h].t == Ruler ? L"Drag the marker or click a number to end the pattern there" : ctls[h].t == Split ? L"Drag to choose where the two bands meet" : own ? insHint(model(), p - Ins1) : kHints[p]); }
         return 
 #ifdef __APPLE__
@@ -1871,6 +1874,7 @@ private:
     const Skin* look = &skin();
     bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls
     int laidModel = 0;    // the instrument the Synth and Presets pages are laid out for (1.11)
+    bool laidAcid = false; // and whether for the Acid filter (1.17)
     bool kbShown = false; int kbBase = 36, kbNote = -1, kbDrag = NoDrag; float grabY = 0, grabV = 0, seenBend = 0, seenMod = 0; uint32_t seenKeys = 0, seenTempo = 0; int seenVelocity = -1; std::vector<uint32_t> taps; // the keyboard: its lowest C, the note the mouse holds
     FxOrder shownOrder = kFxDefault, startOrder = kFxDefault; Box fxBox[kNumFx] = {}; int grab = -1, over = -1; bool grabbed = false, byPanel = false; float seen[3][2] = {};
     int row = 0; bool flag = false, drawing = false, harm = false;

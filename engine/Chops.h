@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 #include "ChopLibrary.h"
 #include "Params.h"
 
@@ -350,6 +351,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
     std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
     if (!neck || !neck->strings) return n;
     n = chopOnNeck(out, n, s, info, perf, heldPc, minor, held, *neck);
+    if (perf && !lick) return chopPerfHands(out, n, most, (float)bars, beat * kChopTicks, pass, info, (uint32_t)s.seed, index, human, *neck); // written stroke by stroke
     return perf || (neck->bass && role < 2) ? n : chopGuitarHands(out, n, most, (float)bars, beat * kChopTicks, pass, info, (uint32_t)s.seed, index, human, fingers, chopScaleFor(s, info.scale, minor), *neck);
 }
 inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, uint32_t held, const ChopNeck& neck) {

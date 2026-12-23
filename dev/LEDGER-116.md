@@ -258,3 +258,29 @@ Every guitar was brought back to its loudness of 1.15.0 (`level` of each kind), 
 on the acoustics (a recorded classical guitar 9.5 and 0.3).
 All 210 presets with no preset touched yet: 47 pass every measured check (14 after Part 2). Open for Part 4: loudness among neighbours, soft to hard, stops.
 Checked: engine test 208 passed, Mac window test 0 failed, what isn't a guitar or a bass identical to 1.15.0 (2,854 lines).
+
+### 3g. The 690 performances that were already written
+
+They keep every written note (a test compares: 109,000 notes on two guitars, none that isn't in the text). `chopPerfHands` in `engine/ChopGuitarist.h` plays them:
+the beat over what lies between, a walking bass on two and four, a melody louder as it climbs, the thumb and the top string over the inner ones, no two chords of a
+slow song alike; and where a bar comes round again, each four bars: as written, a chug in two or a stroke back up, a weak stroke let go, and at the end a stop, a
+ringing chord, a scratch or one stroke more. A solo gets the accents only.
+
+| Median over eight bars, softest to loudest | 1.15.0 | Now |
+| --- | --- | --- |
+| Rock: bass, chords, leads, arps | 3.5, 4.4, 3.0, 4.0 dB | 7.7, 9.1, 7.7, 7.6 dB |
+| Acoustic: bass, chords, leads, arps | 3.2, 9.1, 2.8, 4.8 dB | 6.2, 11.5, 7.5, 6.8 dB |
+| Different rhythms in eight bars, chords and basses | 1 to 2 | 4 to 5 |
+
+Three soul basses asked one string for two notes at once: one of them goes to a free string now. Five blues basses had two picks 50 ms apart on a string: the
+left hand plays the second.
+
+Solos: Dustbowl Lead is written again (a three-note pick-up that comes back, an answer that ends on the chord, one climb to the top E, the same ending an octave
+up; "guitar" .32 to .36 on Overdriven Lead, .19 to .26 on Singing Lead). No solo has more than two bends or vibratos in eight bars (up to six before): 10 bends
+and 88 vibratos taken out, ten of the twenty blues leads have no bend at all.
+
+50 performances on fitting presets, "guitar": .20 before and after. The low ones are their presets' doing (Country Twang .02, Bright Steel Strum .03, Punk
+Downstrokes .03): Part 4.
+Checked: engine test 209 passed (one limit was for the old number of bends), Mac window test 0 failed, the rest identical to 1.15.0.
+
+### Part 4: all 210 presets

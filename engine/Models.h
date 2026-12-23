@@ -126,7 +126,7 @@ struct Modes {
     alignas(16) float re[kMax], im[kMax], cr[kMax], ci[kMax], side[kMax];
     float ratio[kMax], held[kMax], gone[kMax]; // pitch over the note's; decay in nepers a second while held, and after the key is let go
     int wait[kMax / 4] = {}, later = 0; // samples before each group of four starts: a section's players come in one after another
-    float up[kMax / 4] = {}, upBy[kMax / 4] = {}, rising = 0, risen = 0; // the piano (1.16): each group of four starts at `risen` of its level and closes in on the whole of it by `rising` a sample; with rising 0 it stands there at once
+    float up[kMax / 4] = {}, upBy[kMax / 4] = {}, rising = 0, risen = 0; // the piano (1.16): each group of four starts at `risen` of its level, or over it, and closes in on it by `rising` a sample; with rising 0 it stands there at once
     int n = 0, live = 0; float tunedHz = 0; bool damped = false, fading = false; double sr = 0;
     void clear() { n = live = later = 0; tunedHz = 0; damped = fading = false; rising = risen = 0; std::fill(side, side + kMax, 0.f); }
     // Lets every partial die away within about `seconds` from now, key or no key: a string struck again stops swinging the old way.
@@ -175,7 +175,7 @@ struct Modes {
         for (int k = 0; k < live; k += 4) {
             int from = 0; if (int& w = wait[k / 4]) { if (w >= len) { w -= len; continue; } from = w; w = 0; }
             F4 a = F4::load(re + k), b = F4::load(im + k); const F4 c = F4::load(cr + k), s = F4::load(ci + k), p = F4::load(side + k);
-            if (up[k / 4] < 1) { float e = up[k / 4]; const float by = upBy[k / 4]; for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; e += (1 - e) * by; const F4 x = b * F4(e); acc[i] = acc[i] + x; accS[i] = accS[i] + x * p; } up[k / 4] = e > .9995f ? 1.f : e; }
+            if (up[k / 4] != 1) { float e = up[k / 4]; const float by = upBy[k / 4]; for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; e += (1 - e) * by; const F4 x = b * F4(e); acc[i] = acc[i] + x; accS[i] = accS[i] + x * p; } up[k / 4] = std::fabs(e - 1) < .0005f ? 1.f : e; }
             else for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; acc[i] = acc[i] + b; accS[i] = accS[i] + b * p; }
             a.store(re + k); b.store(im + k);
         }

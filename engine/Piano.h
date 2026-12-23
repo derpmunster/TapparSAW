@@ -78,9 +78,9 @@ struct Puff {
 struct Piano {
 #ifdef TAPPARSAW_BENCH
     static float benchOf(const char* n, float d) { const char* e = std::getenv(n); return e ? (float)std::atof(e) : d; }
-    float kApart = benchOf("PAPART", 1.2f), kSide2 = benchOf("PSIDE2", .8f), kSpring = benchOf("PSPRING", .5f), kLow = benchOf("PLOW", .7f), kSwell = benchOf("PSWELL", 2), kTop = benchOf("PTOP", 40), kFast = benchOf("PFAST", 1), kHigh = benchOf("PHIGH", .6f), kKnock = benchOf("KL", -21), kKnockHz = benchOf("KHZ", 300), kKnockWide = benchOf("KW", 1.7f), kKnockT = benchOf("KT", .42f), kLong = benchOf("KLONG", -30), kHiss = benchOf("KHISS", .12f), kRise = benchOf("KRISE", 2.2f), kFrom = benchOf("KFROM", .45f), kRiseF = benchOf("KRF", .5f), kBrush = benchOf("KBRUSH", 6), kTip = benchOf("KTIP", -24), kBed = benchOf("KBED", -34), kTick = benchOf("KTICK", -34), kUp = benchOf("KUP", -35), kDamp = benchOf("KDAMP", .5f), kFine = benchOf("CFINE", .6f), kVoiced = benchOf("CVOICED", .35f), kPlaced = benchOf("CPLACED", .03f), kTuned = benchOf("CTUNED", 1.7f), kGiven = benchOf("CGIVEN", 1.7f), kFades = benchOf("CFADES", 1), kEven = benchOf("CEVEN", .9f), kSeam = benchOf("CSEAM", 1); uint32_t kSeed = (uint32_t)(int)benchOf("CSEED", 0);
+    float kApart = benchOf("PAPART", 1.2f), kSide2 = benchOf("PSIDE2", .8f), kSpring = benchOf("PSPRING", .5f), kLow = benchOf("PLOW", .7f), kSwell = benchOf("PSWELL", 2), kTop = benchOf("PTOP", 40), kFast = benchOf("PFAST", 1), kHigh = benchOf("PHIGH", .6f), kKnock = benchOf("KL", -21), kKnockHz = benchOf("KHZ", 300), kKnockWide = benchOf("KW", 1.7f), kKnockT = benchOf("KT", .42f), kLong = benchOf("KLONG", -30), kHiss = benchOf("KHISS", .12f), kRise = benchOf("KRISE", 2.2f), kFrom = benchOf("KFROM", .45f), kRiseF = benchOf("KRF", .5f), kBrush = benchOf("KBRUSH", 6), kTip = benchOf("KTIP", -24), kBed = benchOf("KBED", -34), kTick = benchOf("KTICK", -34), kUp = benchOf("KUP", -35), kDamp = benchOf("KDAMP", .5f), kFine = benchOf("CFINE", .6f), kVoiced = benchOf("CVOICED", .35f), kPlaced = benchOf("CPLACED", .03f), kTuned = benchOf("CTUNED", 1.7f), kGiven = benchOf("CGIVEN", 1.7f), kFades = benchOf("CFADES", 1), kEven = benchOf("CEVEN", .9f), kSeam = benchOf("CSEAM", 1), kWander = benchOf("CWANDER", .004f), kStroke = benchOf("CSTROKE", .8f); uint32_t kSeed = (uint32_t)(int)benchOf("CSEED", 0);
 #else
-    static constexpr float kApart = 1.2f, kSide2 = .8f, kSpring = .5f, kLow = .7f, kSwell = 2, kTop = 40, kFast = 1, kHigh = .6f, kKnock = -21, kKnockHz = 300, kKnockWide = 1.7f, kKnockT = .42f, kLong = -30, kHiss = .12f, kRise = 2.2f, kFrom = .45f, kRiseF = .5f, kBrush = 6, kTip = -24, kBed = -34, kTick = -34, kUp = -35, kDamp = .5f, kFine = .6f, kVoiced = .35f, kPlaced = .03f, kTuned = 1.7f, kGiven = 1.7f, kFades = 1, kEven = .9f, kSeam = 1; static constexpr uint32_t kSeed = 0;
+    static constexpr float kApart = 1.2f, kSide2 = .8f, kSpring = .5f, kLow = .7f, kSwell = 2, kTop = 40, kFast = 1, kHigh = .6f, kKnock = -21, kKnockHz = 300, kKnockWide = 1.7f, kKnockT = .42f, kLong = -30, kHiss = .12f, kRise = 2.2f, kFrom = .45f, kRiseF = .5f, kBrush = 6, kTip = -24, kBed = -34, kTick = -34, kUp = -35, kDamp = .5f, kFine = .6f, kVoiced = .35f, kPlaced = .03f, kTuned = 1.7f, kGiven = 1.7f, kFades = 1, kEven = .9f, kSeam = 1, kWander = .004f, kStroke = .8f; static constexpr uint32_t kSeed = 0;
 #endif
     struct Kind { float hammer, stretch, tau, after, afterTau, damp, hpHz, knock, boardUp, noiseHz, noise, give; uint32_t keys; float body[4][3]; }; // knock: how much louder than the grand's, dB; boardUp: how much higher the board is tuned; noise: the Noise knob's own middle; give: as loud on the whole as until 1.15, dB; keys: which 88 keys it has (see `own88`), chosen of 60,000 draws so that none stands out from its neighbours; body: Hz, Q, lift
     static const Kind& kind(int model) {
@@ -94,6 +94,7 @@ struct Piano {
     static float stretchB(float note) { return note < 48 ? 1.1e-4f : 3.5e-4f * std::exp2(1.75f * (note - 60) / 12); }
     Modes str[2], knock; int cur = 0; Rng rng, air; float hp = 0, hpS = 0, lowCut = 0, x0 = 0, note = 60, struckHz = 440, handSide = 0, handLevel = 0, ownFelt = 0; Puff felt, finger, tick, damper;
     struct Later { int in = 0; float level = 0, hz = 0, low = 0, high = 0; } later[4]; int waiting = 0, sincePedal = 1 << 28; // blows on the wood still to come
+    int others = 0; bool foot = false; static constexpr float kOthers = .24f, kShut = .12f; // where in the bank the other strings begin that ring along, and where the pedal was; how much they take up of a note, and how much of that with the pedal up
     bool rings = false, wasUp = false, dampers = true, black = false; int onset = 0, onsetLen = 0;
     // The wood answers again: a blow of the key on its bed or coming up, strongest at `hz`, `low` and `high` dB softer an octave under and over it. Never the same twice.
     void thud(float level, float hz, float low, float high) {
@@ -114,18 +115,18 @@ struct Piano {
         rng.s = (uint32_t)(std::lround(note * 4) + 1000 * model) * 2654435761u | 1; Rng stroke; stroke.s = seed * 1664525u + 1013904223u | 1; Rng phases; phases.s = rng.s * 69069u + 7u | 1;
         if (again && !str[cur].quiet()) { str[cur].fadeOut(.04f); cur ^= 1; } // the hammer meets a string still swinging: the old swing gives way
         Modes& m = str[cur]; m.clear(); knock.clear(); hp = hpS = 0; wasUp = false; dampers = note <= 88.5f; waiting = 0; air.s = stroke.s * 747796405u + 2891336453u | 1; const MicPlace& mics = micPlace(in.mics);
-        onset = 0; onsetLen = (int)((note < 60 ? .0006f + .0024f * (1 - v) : .0004f + .0016f * (1 - v)) * in.sr);
+        foot = in.pedal > .5f; onset = 0; onsetLen = (int)((note < 60 ? .0006f + .0024f * (1 - v) : .0004f + .0016f * (1 - v)) * in.sr);
         x0 = std::pow(.1f + .9f * v, 1.25f) * (1 + .04f * v * stroke.bi());
         // What the technician left on this key (1.16): how the hammer is voiced, where it strikes, how the key is tuned and how much it gives. Drawn apart from the strings above, and the same every time in every project.
         const int key = (int)std::lround(note); Rng own88; own88.s = ((uint32_t)key * 2246822519u ^ (K.keys + kSeed)) * 3266489917u | 1; own88.bi(); const float voiced = own88.bi(), placed = own88.bi(), tunedTo = own88.bi(), given = own88.bi(), fine = kFine * (1 - .6f * std::clamp((note - 60) / 12, 0.f, 1.f));
         // Where two strings become three and the wound ones end. A concert grand hides it. An upright's first plain strings are too short for their pitch: stiffer, so their overtones lie wider, and duller, and the last wound pair stands out a little.
         const int over = key - (model == MGrand ? 41 : 48); float seamB = 1, seamHz = 1; if (model == MGrand) { if (over == 0 || over == 1) seamB = 1.25f, seamHz = .93f; } else if (over >= 0 && over < 3) seamB = 2.5f - .5f * over, seamHz = over ? .7f + .1f * over : .75f; else if (over == -1) seamHz = 1.15f;
-        const float B = stretchB(note) * K.stretch * std::pow(seamB, kSeam), place = (1 + kPlaced * placed) * (1 + .03f * v * stroke.bi()) / (8 + std::clamp((note - 21) / 22, 0.f, 3.f) * std::clamp((note - 36) / 24, 0.f, 1.f)), // the bass is struck at an eighth: no 8th partial /* no two strokes alike: the harder, the more they differ */ // struck at an eighth of the string, nearer the end higher up
+        const float B = stretchB(note) * K.stretch * std::pow(seamB, kSeam), place = (1 + kPlaced * placed) * (1 + kWander * v * stroke.bi()) / (8 + std::clamp((note - 21) / 22, 0.f, 3.f) * std::clamp((note - 36) / 24, 0.f, 1.f)), // the bass is struck at an eighth: no 8th partial; nearer the end higher up. The hammer finds the same place again within a hair: until 1.15 it wandered by up to 3 %, and overtones next to a standstill of the string, such as a low key's 8th and 17th, came out up to 11 dB louder or softer
             packed = std::pow(v, 3 * std::exp2(1.2f * (.5f - k[0]))), low = 1.2f * std::clamp((44 - note) / 16, 0.f, 1.f), // how far the blow has packed the felt together: a soft hammer gives for longer, a hard one is hard soon (1.16); the heavy bass hammers never sound quite as dull
             fc = K.hammer * (1 + low + (9 - low) * packed) * std::exp2((note - 60) / (note < 60 ? 36.f : 160.f)) * std::exp2(2.5f * (k[0] - .5f) + .12f * v * stroke.bi() + kVoiced * voiced) * std::pow(seamHz, kSeam), decay = around(k[2], 2.5f),
             tauP = std::max(byKey(note, K.tau, note < 60 ? 18.f : 60.f) * decay, .12f), tauA = std::max(byKey(note, K.afterTau, note < 60 ? 30.f : kTop) * decay, tauP),
             rg = dampers ? 6.9f / (K.damp * std::exp2((60 - note) / 24)) : 0, bodyAmt = 2 * k[1],
-            ny = .46f * (float)in.sr, after = K.after * std::exp2(-std::max(note - 60, 0.f) / 10), res = k[5] * (in.pedal > .5f ? 1.f : .12f); // the aftersound stands out more high up
+            ny = .46f * (float)in.sr, after = K.after * std::exp2(-std::max(note - 60, 0.f) / 10), res = k[5] * (in.pedal > .5f ? 1.f : kShut); // the aftersound stands out more high up
         // The soundboard and the case filter what the strings give them: besides the broad body above, many small resonances. Their
         // outline is measured from the Steinway takes the bench compares with (1/6 octave from 90 Hz, dev/bench/board.py); an upright's
         // smaller board rings a third higher. Only the lower half of the keyboard gets them (the owner liked the top as it is).
@@ -136,7 +137,7 @@ struct Piano {
         const float slope = note < 60 ? std::max(.5f + .8f * (note - 36) / 24, .5f) : std::min(1.3f + 1.2f * (note - 60) / 24, 3.f); // how fast the partials fall by key: flat in the bass, nearly a sine at the top (1.11.2, from the recordings)
         for (int n = 1; n <= 56; ++n) {
             r[parts] = n * std::sqrt((1 + B * n * n) / (1 + B)); const float f = in.hz * r[parts]; if (f > ny || f > 12000) break;
-            const float q = (f / fc) * (f / fc); dB[parts] = fine * boardFine(f, model); r[parts] *= inTune; a[parts] = std::exp2(dB[parts] / 6.02f) * std::sin(n * 3.14159265f * place) / std::pow((float)n, slope) / std::sqrt(1 + q * q) * body(f) * (mics.air != 0 ? std::exp2(mics.air / 6.02f * std::min(f / 8000, 1.f)) : 1.f); norm += a[parts] * a[parts]; ++parts;
+            const float q = (f / fc) * (f / fc); dB[parts] = fine * boardFine(f, model); r[parts] *= inTune; a[parts] = std::exp2((dB[parts] + kStroke * v * stroke.bi()) / 6.02f) * /* no two strokes alike: the harder, the more they differ, every overtone by a little, as on a recorded piano */ std::sin(n * 3.14159265f * place) / std::pow((float)n, slope) / std::sqrt(1 + q * q) * body(f) * (mics.air != 0 ? std::exp2(mics.air / 6.02f * std::min(f / 8000, 1.f)) : 1.f); norm += a[parts] * a[parts]; ++parts;
         }
         const float g = x0 * 1.f / std::sqrt(std::max(norm, 1e-12f)), top = std::sqrt(norm) * 1e-4f;
         // 1.11.1: a piano note is not one sound fading but many. Each partial meets the bridge its own way, so each falls at its own
@@ -162,8 +163,8 @@ struct Piano {
             const int most = i < 20 ? 3 : i < 36 ? 2 : 1; int done = 0; Way way[4]; int ways = 0; if (i < 36) { m.add(r[i] + swell * up, one * aft, slow, rg, at, ph); way[ways++] = {one * aft, slow, swell, ph}; if (aft > .01f) ++done; }
             for (int n = 0; n < b.ways && done < most; ++n) { int w = 0; for (int q = 1; q < b.ways; ++q) if (b.level[q] > b.level[w]) w = q; if (b.level[w] < .006f) break; m.add(r[i] + b.turn[w] * up, one * (1 - aft) * b.level[w], b.fade[w], rg, at, ph + b.phase[w]); way[ways++] = {one * (1 - aft) * b.level[w], b.fade[w], b.turn[w], ph + b.phase[w]}; b.level[w] = 0; ++done; }
             if (a[i] * a[i] > .004f * norm) { loud += heard(way, ways) * CaseWalls::lift(f, at, model, k[1], in.mics, in.sr); const float even = fast * own / nominal; plain += one * one * (1 - std::exp(-2 * kHeard * even)) / (2 * even) * usual; } }
-        if (res > .01f) { m.startLater((int)(.025f * in.sr)); // other strings, free with the pedal down, take up the note's partials a moment later
-            for (int i = 0; i < std::min(parts, 12); ++i) m.add(r[i] * std::exp2((rng.bi() > 0 ? 1 : -1) * (.6f + 1.4f * std::fabs(rng.bi())) / 1200), g * a[i] * .24f * res, 6.9f * .7f / tauA, rg, spot(in.hz * r[i])); }
+        others = m.n; if (k[5] > .01f) { m.startLater((int)(.025f * in.sr)); // other strings, free with the pedal down, take up the note's partials a moment later
+            others = m.n; for (int i = 0; i < std::min(parts, 12); ++i) m.add(r[i] * std::exp2((rng.bi() > 0 ? 1 : -1) * (.6f + 1.4f * std::fabs(rng.bi())) / 1200), g * a[i] * kOthers * res, 6.9f * .7f / tauA, rg, spot(in.hz * r[i])); }
         // Strings that pull on each other give one key more than the next. A technician evens that out and leaves a little: a scale played evenly sounds even, with a shade of its own on every key.
         const float evened = std::clamp(std::pow((float)(plain / std::max(loud, 1e-30)), .5f * kEven), .4f, 2.5f) * std::pow(10.f, (kGiven * given + K.give) / 20); for (int i = 0; i < m.n; ++i) m.re[i] *= evened, m.im[i] *= evened;
         // The blow goes through the bridge into the soundboard and the case (1.16, measured under the notes of three grands and an upright): sixteen broad resonances, the same ones for every key, which ring for half a
@@ -191,6 +192,7 @@ struct Piano {
     }
     void render(float* out, float* outS, int len, const ModelIn& in, float gain) { // out: the middle, outS: the side (1.11.2)
         alignas(16) float x[16] = {}, y[16] = {};
+        if (foot != (in.pedal > .5f)) { foot = !foot; if (!in.up) freed(foot, in); }
         for (int b = 0; b < 2; ++b) { str[b].tune(in.hz, in.sr, in.up); str[b].runStereo(x, y, len, 1); }
         knock.tune(struckHz, in.sr, in.up); knock.runStereo(x, y, len, 1); // the board doesn't bend with the wheel
         if (in.pedal > .5f) sincePedal = 0; else if (sincePedal < 1 << 28) sincePedal += len;
@@ -200,6 +202,18 @@ struct Piano {
         for (int i = 0; i < len && onset < onsetLen; ++i, ++onset) { const float w = .5f - .5f * std::cos(3.14159265f * onset / onsetLen); x[i] *= w; y[i] *= w; } // the hammer's contact, strings, knock and all: soft ones longer
         for (int i = 0; i < len; ++i) { hp += (x[i] - hp) * lowCut; hpS += (y[i] - hpS) * lowCut; out[i] += gain * (x[i] - hp); outS[i] += gain * (y[i] - hpS); }
         rings = !in.up || waiting || !(str[0].quiet() && str[1].quiet() && knock.quiet() && felt.quiet() && finger.quiet() && tick.quiet() && damper.quiet()); // a held key still has to come up
+    }
+    // The pedal moves while the key is down (1.16), as a pianist's foot does after nearly every chord. Down: the other strings are free and take up what this note still sounds, over a few tenths of a second. Up: the dampers land on them, but for the few
+    // that have none, and this note rings on. Until 1.15 the pedal had to be down before the key.
+    void freed(bool down, const ModelIn& in) {
+        Modes& m = str[cur]; float now[13] = {}; if (down) for (int i = 0; i < others; ++i) if (const int h = (int)std::lround(m.ratio[i]); h < 13) now[h] += m.re[i] * m.re[i] + m.im[i] * m.im[i];
+        for (int q = others; q < m.n; q += 4) { const int to = std::min(q + 4, m.n); float &up = m.up[q / 4], is = 0, be = 0, want[4]; for (int i = q; i < to; ++i) is += (m.re[i] * m.re[i] + m.im[i] * m.im[i]) * up * up;
+            if (!down) { for (int i = q; i < to; ++i) m.re[i] *= up * kShut, m.im[i] *= up * kShut; up = 1 / kShut; m.upBy[q / 4] = 1 - std::exp(-m.gone[q] / (float)in.sr); continue; }
+            for (int i = q; i < to; ++i) be += want[i - q] = now[std::min((int)std::lround(m.ratio[i]), 12)] * kOthers * in.k[5] * kOthers * in.k[5]; if (be <= is) continue;
+            if (is > 1e-3f * be) { const float by = std::sqrt(be / is); for (int i = q; i < to; ++i) m.re[i] *= up * by, m.im[i] *= up * by; up = 1 / by; } // they ring a little already and swell from there
+            else { for (int i = q; i < to; ++i) { const float turn = 3.1416f * air.bi(), lv = std::sqrt(want[i - q]); m.re[i] = lv * std::cos(turn); m.im[i] = lv * std::sin(turn); } up = 0; }
+            m.upBy[q / 4] = 1 - std::exp(-1 / (.15f * (float)in.sr)); m.wait[q / 4] = 0; }
+        m.wake();
     }
     // The key comes up and the damper lands on its strings: a wooden thud, most of it under 250 Hz (measured on a recorded grand's: 28 to 36 dB under a note in the middle), and a breath of felt. When the pedal let go of it, the
     // key has been up for long and only the damper is heard.

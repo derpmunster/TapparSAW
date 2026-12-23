@@ -311,6 +311,15 @@ private:
             unit[b] = 1 / std::sqrt(a * a * a * a * (1 + r2) / ((1 - r2) * (1 - r2) * (1 - r2)) / 3); // white noise through two one-pole filters, brought back to a level of 1
             slowA[b] = a; keep[b] = std::sqrt(1 - share[b]) * up; add[b] = std::sqrt(share[b]) * 1.703f * up; slow[b][0] = slow[b][1] = .725f / unit[b]; } // it starts at 1, so the strike comes through
         through = 0; throughK = std::exp(-1 / (.004f * sr));
+        // What rings on for a while, a bell or a struck piece of metal, must not carry noise as strong as itself all the way down: to an ear
+        // that is a broken bell, not a noisy one (Eetu on an anvil half way to noise: "the bell like sound sounds distorted"). Real ones are
+        // noisy at the strike and clean after it. So here the noise stays with the strike and the ring gets shorter, and only towards the far
+        // end, where the ring has gone, does the noise last as long as the ring did.
+        const float rings = model == Plate || model == Bar || model == Bell ? ease((p.chr - .5f) / .3f) : model == FM || model == Pair || model == String ? 1.f : 0.f, w = rings * ease((p.decay - .15f) / .25f);
+        const float shorter = 1 - .9f * w * ease((c - .25f) / .6f); airNow = ringNow = 1; airEnd = 1 - w * (1 - ease((c - .55f) / .45f));
+        const float even = std::exp2(.38f * w * ease((c - .25f) / .5f) * (1 - ease((c - .75f) / .25f))); // what the shorter ring takes away, the strike gives back
+        for (int b = 0; b < 2; ++b) keep[b] *= even, add[b] *= even;
+        airK = 1 - std::exp(-1 / ((.035f + .05f * c) * sr)); ringK = std::exp(-6.9f * (1 / std::max(shorter * p.decay, std::min(.12f, p.decay)) - 1 / p.decay) / sr);
     }
     // How strong a layer's noise is behind its filter (white noise of +-1 in), heard by an ear, which is keener over 1 kHz
     float noisePower(float res) const { return noisePower(noiseMode, 200 * std::exp2(p.tone * 6.3f) * shift, res, sr); }
@@ -332,11 +341,12 @@ private:
         splitLow += (x - splitLow) * splitA; const float part[2] = {splitLow, x - splitLow}; float note = 0, air = 0;
         for (int b = 0; b < 2; ++b) { slow[b][0] += (rng.next() - slow[b][0]) * slowA[b]; slow[b][1] += (slow[b][0] - slow[b][1]) * slowA[b];
             const float n = slow[b][1] * unit[b]; note += part[b] * keep[b]; air += part[b] * add[b] * n / std::sqrt(1 + n * n); } // held in, so it neither crackles nor peaks
-        const float y = note + under.high(air); // and nothing under the note that was not there
+        const float y = note * ringNow + under.high(air * airNow); // and nothing under the note that was not there
+        ringNow *= ringK; airNow += (airEnd - airNow) * airK;
         if (model != Hand || nFingers < kFingers) return y;
         through *= throughK; return y + (x - y) * through; // fingers rolled off one by one: each of them lands as made (runHand)
     }
-    bool haze = false; float spare = 0, heard[kModes] = {}, clear = 1, splitA = 1, splitLow = 0, slowA[2] = {}, slow[2][2] = {}, unit[2] = {}, keep[2] = {}, add[2] = {}, through = 0, throughK = 0; Svf under;
+    bool haze = false; float spare = 0, heard[kModes] = {}, clear = 1, splitA = 1, splitLow = 0, slowA[2] = {}, slow[2][2] = {}, unit[2] = {}, keep[2] = {}, add[2] = {}, through = 0, throughK = 0, airNow = 1, airEnd = 1, airK = 0, ringNow = 1, ringK = 1; Svf under;
     static float runMode(Mode& m, float x) { const float y = m.a1 * m.y1 - m.a2 * m.y2 + x; m.y2 = m.y1; m.y1 = y; return y; }
     void setModes() {
         const float* ratio = kRatios[model - Membrane];

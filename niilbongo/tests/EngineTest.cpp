@@ -460,5 +460,15 @@ int main() {
         Kit old; bool same = loadKit(old, o.data(), o.size()); int had = 0; for (int i = 0; i < kPads; ++i) { had += k.pad[i].fx.character != 0; same &= old.pad[i].fx.character == 0 && old.pad[i].fx.group == k.pad[i].fx.group && !std::memcmp(old.pad[i].layer, k.pad[i].layer, sizeof k.pad[i].layer); }
         Kit mine = factoryKit(0); mine.pad[3].fx.character = -.35f; const auto now = saveKit(mine); Kit again; check(same && had > 10 && loadKit(again, now.data(), now.size()) && again.pad[3].fx.character == -.35f && again.pad[4].fx.character == mine.pad[4].fx.character, "a kit from before 1.0.14 has it at 0; one set by hand is saved with the kit");
     }
+    { // what rings on keeps its noise at the strike (Eetu on an anvil half way to noise: "the bell like sound sounds distorted"): two hits that differ only in their noise, so half their difference is noise and half their sum is mostly the note
+        const char* rings[][2] = {{"Metal and Bells", "Anvil"}, {"Metal and Bells", "Iron Bell"}, {"Metal and Bells", "Pipe Hit"}, {"Orchestral", "Triangle"}, {"Orchestral", "Anvil"}, {"Latin", "Agogo Lo"}, {"Indian", "Manjira"}}; bool clean = true, noisy = true, gone = true; int n = 0; std::printf("      noise against the note at the strike, and .15 s later:");
+        for (int k = 0; k < kNumFactoryKits; ++k) for (int i = 0; i < kPads; ++i) { const Kit kit = factoryKit(k); bool on = false; for (auto& r : rings) on |= !std::strcmp(kit.name, r[0]) && !std::strcmp(kit.pad[i].name, r[1]); if (!on) continue; ++n;
+            auto part = [&](float c, double& strike, double& ring) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = kit; d->kit.applyFx(0, false); for (auto& l : d->kit.pad[i].layer) l.vary = 0; auto& f = d->kit.pad[i].fx; f.pan = f.reverb = f.delay = 0; f.character = c; }
+                std::vector<float> hit[2]; float L[512], R[512]; float* o[2] = {L, R}; for (auto& h : hit) { d->tap(i, 1); for (int b = 0; b < 400; ++b) { d->render(o, 1, 512); h.insert(h.end(), L, L + 512); } } // each hit rings out before the next (4.6 s)
+                double a[2] = {}, b[2] = {}; for (size_t j = 0; j < (size_t)(.3 * sr); ++j) { const int w = j < .04 * sr ? 0 : j >= .15 * sr ? 1 : -1; if (w < 0) continue; const double q = .5 * (hit[0][j] - hit[1][j]), v = .5 * (hit[0][j] + hit[1][j]); a[w] += q * q; b[w] += std::max(0., v * v - q * q); }
+                strike = 10 * std::log10((a[0] + 1e-20) / (b[0] + 1e-20)); ring = 10 * std::log10((a[1] + 1e-20) / (b[1] + 1e-20)); };
+            double s, r, s2, r2; part(.5f, s, r); part(1, s2, r2); clean &= r < -12 && r < s - 8; noisy &= s > -14; gone &= r2 > 0; std::printf(" %s %+.0f %+.0f (at the far end %+.0f)", kit.pad[i].name, s, r, r2); }
+        std::printf("\n"); check(n == 7 && clean, "a bell half way to noise rings clean: the noise stays with its strike"); check(noisy && gone, "its strike is noisy, and at the far end all of it is noise");
+    }
     std::printf("%d failed\n", failed); return failed != 0;
 }

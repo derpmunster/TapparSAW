@@ -1,6 +1,6 @@
 # Guitars and basses, before (1.15.0) and after (1.16.0)
 
-237 presets, 210 of them in 1.15.0. All nine measured checks passed: 0 of 210 before, 235 of 237 now. The tenth, that every note lies on the strings, is a test of its own and holds for all.
+237 presets, 210 of them in 1.15.0. All nine measured checks passed: 0 of 210 before, 234 of 237 now. The tenth, that every note lies on the strings, is a test of its own and holds for all.
 
 Checks: it stops when you let go, low end, noises, room, loudness against its neighbours, soft to hard, the same note twice, its own pattern, a listening program takes it for the instrument.
 
@@ -120,7 +120,7 @@ Checks: it stops when you let go, low end, noises, room, loudness against its ne
 | Jazz Hollow Body | The all-round jazz guitar: a pick, both pickups, chords and lines | 5 | 9 | 2.20 → 0.11 | 1.29 → 2.23 |  |
 | Lo-fi Electric | Worn, wobbling jazz chords for a lo-fi beat | 5 | 9 | 1.18 → 0.07 | 0.32 → 3.14 |  |
 | Mellow Jazz Tone | The tone knob at zero: woolly, late-night lines | 5 | 9 | 1.92 → 0.10 | 1.42 → 1.89 |  |
-| One Drop Skank | Plays its own one-drop reggae rhythm | 6 | 9 | 0.12 → 0.09 | 0.43 → 3.97 |  |
+| One Drop Skank | Plays its own one-drop reggae rhythm | 6 | 8 | 0.12 → 0.09 | 0.43 → 3.97 | heard as Piano 0.13, itself 0.03 |
 | Rockabilly Slap | A driven hollow body with slapback echo: rockabilly | 4 | 9 | 2.20 → 0.19 | 1.20 → 2.92 |  |
 
 ## Mandolin

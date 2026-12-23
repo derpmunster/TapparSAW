@@ -688,13 +688,13 @@ sounds at one stroke moves as one, no stroke overtakes another, the first one is
 
 | | ms from its place, 50 % / 100 % | loudest to softest, dB, before | now |
 |---|---|---|---|
-| Bass licks | 12 / 19 | 11.0 | 11.8 |
+| Bass licks | 12 / 19 | 11.0 | 11.6 |
 | Bass phrases | 10 / 17 | 9.7 | 10.4 |
 | Guitar licks | 12 / 19 | 8.4 | 9.6 |
 | Guitar performances | 10 / 16 | 9.1 | 10.3 |
-| Plain phrases on guitars | 11 / 18 | 6.9 | 8.2 |
-| Piano parts | 15 / 21 | 8.4 | 10.3 |
-| Plain phrases on pianos | 11 / 17 | 5.8 | 9.3 |
+| Plain phrases on guitars | 11 / 18 | 6.9 | 8.1 |
+| Piano parts | 15 / 21 | 8.4 | 10.2 |
+| Plain phrases on pianos | 11 / 17 | 5.8 | 8.8 |
 | Recorded players | 17 to 30 | | 7.7 to 13.8 |
 
 The "smidge more sustain": a bass note sounds for 88 % of the way to the next one, it was 76 %. Recorded basses: about 90 %.
@@ -735,6 +735,9 @@ the chords, -15.3 with all three.
 The ten checks on the day's code: 229 of 237 passed instead of 235. In six licks (Funk Sixteenths, House Guitar Chop, Jungle Guitar Chop, Mandolin Offbeat Chop, Steel Shuffle, Techno Guitar Loop) the loudest and the softest stroke lay 16.3 to 19.0 dB
 apart, more than the 16 dB of recorded players: the player's louder and softer strokes had pushed the dead ones down too, and a dead stroke is soft by nature. They stay as written now, and a stroke that is soft already gets only a little softer. Techno
 Guitar Loop had its dead strokes written soft on top of that, they are at normal strength. Now 14.0 to 15.7 dB.
+
+On the finished code 234 of 237 pass all ten (`dev/run-116/after.tsv`, `after-heard.json`, `guitars-before-after.*`). Stoner Fuzz and Steel Dead Notes miss "heard as itself" as before, and One Drop Skank now does by a hair: the listening model gives it
+.029 where .030 is asked, and thinks of a piano with .13, which is no opinion either. Short choked chords are hard for it. A small thing for the next round.
 
 ### What didn't change
 

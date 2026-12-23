@@ -40,6 +40,7 @@ enum Param {
     InsModel, Ins1, Ins2, Ins3, Ins4, Ins5, Ins6, // 1.11: a real instrument in place of Osc 1, and its six knobs
     Tuning, // 1.13: the six-string guitars' tuning
     LowEnd, LowNote, // 1.16: a clean tone under the note, and its octave
+    Variance, // 1.16: how much a guitarist's playing changes in the phrases and licks of Axechops
     NumParams
 };
 
@@ -297,6 +298,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Tuning", "Tuning", Kind::Choice, 0, 2, 0, "", kTunings}, // 1.13
     {"Low End", "Low end", Kind::Percent, 0, 1, 0, "%", nullptr}, // 1.16
     {"Low End Note", "Low note", Kind::Choice, 0, 2, 0, "", kLowNotes},
+    {"Variance", "Variance", Kind::Percent, 0, 1, .5f, "%", nullptr},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
@@ -352,6 +354,7 @@ inline float from13(int p, float n) {
     const float lo = p == FAtt || p == AAtt ? 1.f : 2.f; return toNorm(p, lo * std::pow(10000 / lo, std::clamp(n, 0.f, 1.f)));
 }
 inline float defaultNorm(int p) { return toNorm(p, kParams[p].def); }
+inline bool playersChoice(int p) { return p == ModWheel || p == Variance; } // what the wheel does and how much a performance changes: a preset leaves them as they are
 // A value saved by a version that had `count` parameters, as today's.
 inline float upgrade(int count, int p, float n) {
     if (p == ModWheel && count <= ModWheel) return 1; // saved before 1.6: the mod wheel keeps adding vibrato, as it did then

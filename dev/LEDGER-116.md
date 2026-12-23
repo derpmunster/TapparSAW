@@ -334,4 +334,39 @@ down); in the window the knob stands beside Volume on every page. Weight turns i
 
 `tools/lowend_116.py` sets each preset: the octave where its own lowest tone is, the level against its loudness (synth +1.5 dB, drum and bass +2.5, bass guitars
 -.5, real instruments -3), then the preset goes back to the loudness it had.
-Checked: 212 tests, three of them new; what isn't a bass or a guitar identical to 1.15.0 (2,854 lines); the 18 bass guitars pass their ten checks as before.
+Checked: 212 tests, three of them new; what isn't a bass or a guitar identical to 1.15.0 (2,854 lines); 15 of the 18 bass
+guitars pass all ten checks. Driven Bass Guitar (.29) and Drop Riff (.25) fell just under the .30 for being heard as a bass guitar, Stoner Fuzz (.23) was under it before.
+
+### The Variance knob (asked for on 2026-12-23, after the licks demo)
+
+"Let's work on adding more human flair as well [...] while keeping the premise of each touch producing sound being a human hand with the variance of a professional
+guitarist. Maybe add a knob for performance variance which can be set to affect the links and riff produced."
+
+One setting at the end of the list (Variance, 50 % at first), a knob beside Flair on the Axechops page. 0: the phrase the same every time. The middle: as written the
+first time, then a little different each time round, as a session player does. 100: other choices from the first bar, never twice the same.
+
+- **What a guitarist changes** (`engine/ChopTurns.h`, 18 kinds): strikes a long note twice, leaves one out, a grace note, a pair instead of one note, a scratch with the
+  damped hand, a chord a sixteenth early, a stop, a walk to the next chord, leans on or lifts a stroke, a thumb note, a rake, a mordent, a slur, a push before the beat,
+  a late note, another string of the same grip, a bass note an octave up. Each lick style likes other ones. Every change is checked against the hand: on the strings,
+  nothing on a string that still sounds something else, the grip at most one fret wider than written.
+- **What the hands do** (timing, loudness, lengths, the pick's place) grows with the knob too.
+- Every press of a key is the next take. In a running song the same bar always plays the same, so an export and a playback agree.
+- It is the player's own setting, like the mod wheel: presets, New sound and Vary leave it alone, projects save it.
+
+Set against 180 accompaniments by six guitarists (GuitarSet, `dev/bench/again116.py`): when a bar comes back on the same chord, how much of it is played otherwise.
+
+| | strokes at another place | other notes | bars with the same strokes as another |
+| --- | --- | --- | --- |
+| Rock, six players | 9 % | 27 % | 36 % |
+| Singer-songwriter | 7 % | 27 % | 33 % |
+| Bossa nova | 13 % | 32 % | 34 % |
+| Funk | 23 % | 42 % | 9 % |
+| Our chords, knob at 25 | 4 % | 23 % | 63 % |
+| Our chords, knob at 50 | 8 % | 30 % | 40 % |
+| Our chords, knob at 75 | 11 % | 34 % | 26 % |
+| Our chords, knob at 100 | 13 % | 35 % | 21 % |
+
+Found on the way: plain chord phrases on a guitar let 47 notes ring on while the same string was struck again (fixed in `ChopGuitarist.h`).
+GitHub's Windows job of the low end had failed on one click of the window test: the new knob had moved the Shape row, the test still clicked its old place. Spots fixed in
+`tests/FakeHost.cpp`, and the FL window test (Wine, `dev/buildfl.sh`, `dev/fltest.sh 0`) now runs here before each push.
+Checked: engine test 216 passed, the FL window 130, the Mac window 29, what isn't a guitar or a bass identical to 1.15.0 (2,854 lines).

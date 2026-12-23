@@ -124,7 +124,8 @@ private:
         // the Sequencer: the modes in the band's top row, big since 1.9.3
         btn[BRun] = {kLeft, 86, 48, 44}; for (int k = 0; k < 3; ++k) btn[kModes[k]] = {72 + 172.f * k, 86, 168, 44}; btn[BSeqClear] = {kRight - 72, 92, 72, 32};
         chopLayout(); arpLaid = ins.synth.get(SeqMode) > .5f;
-        if (!chopPage) {
+        if (chopPage) add(Variance, Knob, {kRight - 84, 392, 84, 104}, VSeq); // 1.16
+        else {
             add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq); float x = grid.x; auto put = [&](int p, float w) { add(p, fits(p), {x, 428, w, 68}, VSeq); x += w + 36; };
             if (arpLaid) for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, ArpOrder, ArpOctaves, ArpRepeat, ArpHold}) put(p, p == ArpOrder ? 112.f : 78.f);
             else for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, SeqKeys, SeqFit}) put(p, p == SeqKeys ? 112.f : 78.f);
@@ -559,7 +560,7 @@ private:
         i = (i + kNumPresets) % kNumPresets; snapshot(); if (i) { kind = kPresets[i].category; heldNotes = !kPresets[i].sequence; remember(std::string("Factory/") + kPresets[i].name); } tagsNow = builtInTags(i);
         ins.loadPresetExtras(i);
         // through the host, so automation recording and undo see it
-        applyPreset(i, [&](int p, float v) { if (p != ModWheel && v != ins.synth.get(p)) bare(p, v); }); // what the mod wheel does is the player's choice, not the preset's
+        applyPreset(i, [&](int p, float v) { if (!playersChoice(p) && v != ins.synth.get(p)) bare(p, v); });
         reorder(); host.stateChanged(); follow(); dirty();
     }
     void follow() { if (editing == VBrowse && !trying) { pick = rowNow(); showPick(); } } // the Presets page lights what was loaded some other way
@@ -834,14 +835,15 @@ private:
     void controls2(Graphics& g) { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == editing) control(g, (int)i); }
 
     // ---------- Axechops (1.9): a phrase library on the Sequencer tab ----------
-    ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2; int seenDeck = -1;
+    ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2, drawnVary = -1; int seenDeck = -1; long drawnRound = 0;
     int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false; ChopNeck drawnNeck; int drawnPc = -1;
     static constexpr int kChRows = 13; static constexpr float kChTop = 180, kChRow = 21, kChX = 552;
     Box chopList() const { return {0, kChTop, 536, kChRow * kChRows}; }
     Box chopRow(int k) const { return {0, kChTop + kChRow * k, 526, kChRow}; }
     Box chopRoll() const { return {kChX, 188, 552, 98}; }
     Box chopSet(int i) const { return {kChX + 79.f * i, 316, 75, 24}; }
-    Box flairBox(int part, int f) const { return {kChX + 104 + 112.f * f, 404 + 24.f * part, 108, 20}; }
+    Box flairBox(int part, int f) const { return {kChX + 84 + 92.f * f, 404 + 24.f * part, 88, 20}; }
+    bool chopByHand() const { return ins.synth.guitar() && kChops[cs.chop].play && (chopIsLick(cs.chop) || !(ins.synth.neck().bass && kChops[cs.chop].role == 0)); } // written stroke by stroke for these strings: Flair's Fills and Variations leave it alone, Variance is its player's
     void chopLayout() {
         const bool fl = host.insideFL(); const float sy = 92; // the row beside the mode cards
         for (int k = 0; k < 3; ++k) btn[BChopPlay + k] = {620 + 44.f * k, sy, 40, 32}; // Play, Pause and Stop (1.9.3)
@@ -963,12 +965,13 @@ private:
         static const wchar_t* part[4] = {L"Fills: a run into the next note, or the chord struck again", L"Variations: the same idea said another way: neighbour notes, octaves, inversions, added sevenths", L"Hits: accents and quick repeats", L"Pauses: some notes rest, or the note before holds on"};
         static const wchar_t* field[4] = {L"how often, in bars", L"how long, in part of a bar", L"where in the bar", L"how far it goes from the phrase"};
         if (a < 7) return set[a];
+        if (a >= 10 && a < 18 && chopByHand()) return a < 14 ? L"Fills: a guitarist plays their own. Variance says how many" : L"Variations: a guitarist plays their own. Variance says how many";
         if (a >= 10 && a < 26) return std::wstring(part[(a - 10) / 4]) + L". This box sets " + field[(a - 10) % 4];
         if (a >= 200) return L"Click the star to make this phrase a favourite, or to take it away";
         if (a >= 100) { const ChopInfo& c = kChops[chopFound[cs.page + a - 100]]; wchar_t t[240]; if (c.genre == kLicks) { std::swprintf(t, 240, L"Click to choose this lick and hear it. %d bars, written at %d BPM. It starts when you press a key, and it follows the chord you hold", chopBarCount(c, true), (int)c.bpm); return t; } std::swprintf(t, 160, L"Click to choose it and hear one pass. %d bars, written at %d BPM. Up and Down in the search box step through the list", chopBars(c, ins.synth.guitar()), (int)c.bpm); return t; }
         return L"";
     }
-    std::vector<ChopEvent> chopEvents() const { const ChopNeck k = ins.synth.neck(); return chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : 1, ins.synth.guitar(), ins.synth.tuning(), k.strings ? &k : nullptr); } // the notes as this sound plays them: a guitar's or a bass's stay on its strings (1.16)
+    std::vector<ChopEvent> chopEvents() const { const ChopNeck k = ins.synth.neck(); const float vary = ins.synth.get(Variance); return chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : k.strings && vary > 0 ? chopBars(kChops[cs.chop], true) > 4 ? 2 : 4 : 1, ins.synth.guitar(), ins.synth.tuning(), k.strings ? &k : nullptr, vary); } // the notes as this sound plays them: a guitar's or a bass's stay on its strings (1.16)
     void saveChopMidi() {
         const ChopInfo& c = kChops[cs.chop]; static const char* keys[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale; const std::string name = std::string(c.name) + " (" + keys[chopRootPc()] + " " + browse::lower(kChopScaleNames[sc]) + ")";
@@ -1013,16 +1016,17 @@ private:
         { std::string d = std::string(kChopGenreNames[c.genre]) + " \xC2\xB7 " + kChopSubNames[c.genre][c.sub] + " \xC2\xB7 " + kChopRoleNames[c.role] + " \xC2\xB7 " + std::to_string(chopBarCount(c, ins.synth.guitar())) + (chopBarCount(c, ins.synth.guitar()) == 1 ? " bar" : chopMeter(c) == 3 ? " bars of three" : " bars") + " \xC2\xB7 written at " + std::to_string(c.bpm) + " BPM \xC2\xB7 " + kChopScaleNames[sc]; left(g, wideText(d.c_str()), {x, 166, w - 96, 18}, skin().quiet); }
         chopPicture(g);
         static const wchar_t* heads[7] = {L"Key", L"Scale", L"Octave", L"Speed", L"Swing", L"Feel", L"Hold"}; for (int i = 0; i < 7; ++i) { const Box b = chopSet(i); left(g, heads[i], {b.x, b.y - 20, b.w, 18}, skin().quiet); value(g, b, chopValue(i), hover == 4000 + i); }
-        fill(g, {x, 346, w, 1}, skin().rule); title(g, L"Flair", x, 354); button(g, BFlairOn, cs.flair ? L"On" : L"Off", cs.flair != 0); button(g, BFlairRoll, L"Roll again"); left(g, L"Each pass changes a little, the same way every time", {btn[BFlairRoll].x + 108, 352, 300, 24}, skin().quiet);
+        fill(g, {x, 346, w, 1}, skin().rule); title(g, L"Flair", x, 354); button(g, BFlairOn, cs.flair ? L"On" : L"Off", cs.flair != 0); button(g, BFlairRoll, L"Roll again"); left(g, L"Every pass a little different", {btn[BFlairRoll].x + 108, 352, 220, 24}, skin().quiet); title(g, L"Variance", kRight - 84, 354);
         static const wchar_t* cols[4] = {L"How often", L"How long", L"Where", L"Amount"}; for (int f = 0; f < 4; ++f) { const Box b = flairBox(0, f); left(g, cols[f], {b.x, b.y - 20, b.w, 18}, skin().quiet); }
-        for (int p = 0; p < 4; ++p) { const Box b0 = flairBox(p, 0); left(g, wideText(kFlairParts[p]), {x, b0.y, 100, b0.h}, cs.flair ? skin().words : skin().quiet); for (int f = 0; f < 4; ++f) value(g, flairBox(p, f), chopValue(10 + p * 4 + f), hover == 4010 + p * 4 + f, cs.flair != 0); }
+        for (int p = 0; p < 4; ++p) { const Box b0 = flairBox(p, 0); const bool lit = cs.flair && !(p < 2 && chopByHand()); left(g, wideText(kFlairParts[p]), {x, b0.y, 80, b0.h}, lit ? skin().words : skin().quiet); for (int f = 0; f < 4; ++f) value(g, flairBox(p, f), chopValue(10 + p * 4 + f), hover == 4010 + p * 4 + f, lit); }
     }
-    // the phrase as a small piano roll: one pass as it plays (Flair's first pass included), with the place it plays now
+    // the phrase as a small piano roll: one pass as it plays, with the place it plays now
     void chopPicture(Graphics& g) {
         const Box q = chopRoll(); fill(g, q, skin().well);
         const bool guitar = ins.synth.guitar(); // a guitar plays the phrase its own way, and a solo runs longer than its phrase (1.14)
         const ChopNeck neck = ins.synth.neck(); const int pc = guitar ? chopRootPc() : 0; // where the phrase lies on the neck depends on the key (1.16)
-        if (!drawnOk || drawnFor != cs || !(drawnNeck == neck) || drawnPc != pc) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, 0, drawn.data(), kChopMost, guitar, guitar ? pc : 9, .35f, true, neck.tuning, guitar ? &neck : nullptr)); drawnFor = cs; drawnNeck = neck; drawnPc = pc; drawnOk = true; }
+        const float at = ins.synth.chopPosition(), vary = shown[Variance]; const long round = neck.strings && at >= 0 && cs.on ? ins.synth.chopRoundNow() : 0; // no two times round alike: the one that plays now (1.16)
+        if (!drawnOk || drawnFor != cs || !(drawnNeck == neck) || drawnPc != pc || drawnRound != round || drawnVary != vary) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, round, drawn.data(), kChopMost, guitar, guitar ? pc : 9, .35f, true, neck.tuning, guitar ? &neck : nullptr, -1, 1, vary)); drawnRound = round; drawnVary = vary; drawnFor = cs; drawnNeck = neck; drawnPc = pc; drawnOk = true; }
         const ChopInfo& c = kChops[cs.chop]; const double len = chopPassBeats(cs, guitar); const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale;
         auto height = [&](const ChopNote& n) { return n.key >= 0 ? (int)n.key : n.str ? chopPitch(n) : chopSemis(n.deg, sc, n.alt); };
         int lo = 999, hi = -999; for (const auto& n : drawn) { const int p = height(n); lo = std::min(lo, p); hi = std::max(hi, p); } if (drawn.empty()) return;
@@ -1030,7 +1034,7 @@ private:
         for (int b = 1; b < (int)std::lround(len); ++b) fill(g, {q.x + q.w * (float)(b / len), q.y, 1, q.h}, b % chopMeter(c) ? skin().grid : skin().rule);
         const Color a = skin().grid, z = skin().words; auto loud = [&](float v) { auto m = [&](BYTE p, BYTE q2) { return (BYTE)(p + (q2 - p) * (.35f + .65f * v)); }; return Color(255, m(a.GetR(), z.GetR()), m(a.GetG(), z.GetG()), m(a.GetB(), z.GetB())); }; // louder notes stand out more
         for (const auto& n : drawn) fill(g, {q.x + q.w * (float)(n.at / len), top2 + rowH * (hi - height(n)), std::max(2.f, q.w * (float)(n.len / len) - 1), std::max(2.f, rowH - 1)}, loud(n.vel));
-        const float at = ins.synth.chopPosition(); if (at >= 0 && cs.on) fill(g, {q.x + q.w * std::clamp(at / (float)len, 0.f, 1.f) - 1, q.y, 2, q.h}, skin().lamp);
+        if (at >= 0 && cs.on) fill(g, {q.x + q.w * std::clamp(at / (float)len, 0.f, 1.f) - 1, q.y, 2, q.h}, skin().lamp);
     }
 
     // ---------- history and own presets ----------
@@ -1040,10 +1044,10 @@ private:
         if (from.empty()) return;
         to.push_back(ins.save()); const auto d = from.back(); from.pop_back(); apply(d); lastOnce = -1;
     }
-    bool apply(const std::vector<uint8_t>& d, bool sound = false) { // sound: a preset, which leaves the mod wheel doing what it does
+    bool apply(const std::vector<uint8_t>& d, bool sound = false) { // sound: a preset, which leaves the player's own choices alone
         float was[NumParams]; for (int i = 0; i < NumParams; ++i) was[i] = ins.synth.get(i);
         if (!ins.load(d.data(), d.size())) return false;
-        if (sound) ins.synth.set(ModWheel, was[ModWheel]);
+        if (sound) for (int i = 0; i < NumParams; ++i) if (playersChoice(i)) ins.synth.set(i, was[i]);
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != was[i]) bare(i, v); } // tell the host
         reorder(); host.stateChanged(); dirty(); return true;
     }
@@ -1557,7 +1561,7 @@ private:
             case BChopUp: case BChopDown: cs.page = std::clamp(cs.page + (b == BChopUp ? -kChRows : kChRows), 0, std::max(0, (int)chopFound.size() - kChRows)); dirty(); break;
             case BChopPrev: case BChopNext: chopStep(b == BChopNext ? 1 : -1); break;
             case BFlairOn: cs.flair = !cs.flair; pushChops(); break;
-            case BFlairRoll: cs.seed = (int32_t)(platform::ticks() * 2654435761u >> 1) | 1; cs.flair = 1; pushChops(); say(L"Flair rolled again: the passes change in new ways"); break;
+            case BFlairRoll: cs.seed = (int32_t)(platform::ticks() * 2654435761u >> 1) | 1; if (!ins.synth.neck().strings || ins.synth.get(Variance) <= 0) cs.flair = 1; pushChops(); say(cs.flair ? L"Flair rolled again: the passes change in new ways" : L"Rolled again: the player changes other things each time round"); break;
             case BChopMidi: saveChopMidi(); break;
             case BChopPlay: deck(Synth::kDeckPlay); break;
             case BChopPause: deck(Synth::kDeckPause); break;
@@ -1713,12 +1717,12 @@ private:
         if (b.w < 70) { text(g, word, {b.x - 4, b.y, b.w + 8, b.h}, type::Body, ink); return; } // short words, no arrow
         text(g, fit(word, type::Body, b.w - 28), {b.x + 8, b.y, b.w - 24, b.h}, type::Body, ink, StringAlignmentNear); chevron(g, b.x + b.w - 12, b.y + b.h / 2, false, dim ? skin().off : skin().quiet);
     }
-    bool idle(int p) const { return p == LowNote ? shown[LowEnd] <= 0 : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
+    bool idle(int p) const { return p == LowNote ? shown[LowEnd] <= 0 : p == Variance ? !ins.synth.neck().strings : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(b) || c.t == Ruler || c.t == Split) return; // those two are drawn with the steps and the bands
         if (c.t == Fader) { fader(g, c, hot); return; } char t[40]; formatValue(c.p, v, t, sizeof t);
         const bool dim = (idle(c.p) || (c.p == LFilter && c.view == VSynth && c.b.x > 700 && shown[FLfo] > 0) || (c.view == VFx && c.p >= ELoCut && c.p <= EHiCut && shown[EOn] < .5f)) && !hot; // no use at the moment
-        const bool synced = (c.p == LRate && shown[LSync] > 0) || (c.p == L2Rate && shown[L2Sync] > 0) || (c.p == L3Rate && shown[L3Sync] > 0); const std::wstring label = synced ? L"Synced" : hot && c.t != Select ? wideText(t) : c.label ? c.label : wideText(kParams[c.p].label); const Color lc = dim ? skin().off : hot ? skin().words : skin().quiet;
+        const bool synced = (c.p == LRate && shown[LSync] > 0) || (c.p == L2Rate && shown[L2Sync] > 0) || (c.p == L3Rate && shown[L3Sync] > 0); const std::wstring label = synced ? L"Synced" : (hot && c.t != Select) || c.p == Variance ? wideText(t) : c.label ? c.label : wideText(kParams[c.p].label); const Color lc = dim ? skin().off : hot ? skin().words : skin().quiet;
         const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == O3Semi || c.p == O3Fine || c.p == PEnv || c.p == MShift || c.p == ELoG || c.p == E1G || c.p == E2G || c.p == EHiG;
         const Box under{b.x - 12, b.y + b.h - 20, b.w + 24, 18};
         if (c.t == Mini) { // name, a bar, the value; an effect at zero says Off

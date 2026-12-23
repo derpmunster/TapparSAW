@@ -46,19 +46,19 @@ inline ChopStrum chopStrumOf(int genre, int sub) {
 }
 
 // `u` is a beat as written in beats as played (a phrase at half speed has two). Works in beats, after the swing. Returns the count.
-inline int chopGuitarHands(ChopNote* out, int n, int most, float bars, float u, long pass, const ChopInfo& info, uint32_t seed, int index, float human, bool fingers, int scale, const ChopNeck& neck) {
+inline int chopGuitarHands(ChopNote* out, int n, int most, float bars, float u, long pass, const ChopInfo& info, uint32_t seed, int index, float human, bool fingers, int scale, const ChopNeck& neck, float vary = .5f) {
     const bool hot = neck.hot != 0; if (n <= 0 || neck.strings < 3) return n;
-    const ChopFeel feel = chopFeel(info.genre, info.sub); const float ms = info.bpm / 60000.f, h = .35f + 1.5f * human, bar = 4 * u, end = bars * bar; ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 401)}; d.next(); auto dice = [&] { return d.next() + d.next() - 1; };
-    auto unit = [&](float at) { return (int)((at + .02f * u) / bar); }; auto four = [&](int b) { return (int)((pass * (long)bars + b) & 3); };
+    const ChopFeel feel = chopFeel(info.genre, info.sub); const float ms = info.bpm / 60000.f, h = (.35f + 1.5f * human) * 2 * vary, bar = 4 * u, end = bars * bar; ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 401)}; d.next(); auto dice = [&] { return d.next() + d.next() - 1; };
+    auto unit = [&](float at) { return (int)((at + .02f * u) / bar); }; auto four = [&](int b) { return chopPlan((int)((pass * (long)bars + b) & 3), seed, index, pass * (long)bars + b, vary); };
     std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
     auto how = [](int kind, int palm = 0, int stagger = 0) { return (uint8_t)(kind | palm << 3 | stagger << 5); };
     // where a stroke stands: on the beat, on the eighth between, on a sixteenth
     auto place = [&](float at) { const float q = at / u; const int s = (int)std::lround(q * 4); return s & 3; };
     float drift[65] = {}; for (int b = 1; b < 65; ++b) drift[b] = std::clamp(drift[b - 1] + (d.next() - .5f) * feel.loose, -feel.loose * .5f, feel.loose * .5f);
-    auto lean = [&](float at, float vel) { const int q = place(at); return ((q == 0 ? 0 : q == 2 ? feel.late * .5f : feel.late) * (vel > .8f ? .4f : 1.f) + (drift[std::min(64, unit(at))] + dice() * feel.loose * 1.3f) * h) * ms; };
+    auto lean = [&](float at, float vel) { const int q = place(at); return ((q == 0 ? 0 : q == 2 ? feel.late * .5f : feel.late) * (vel > .8f ? .4f : 1.f) + (drift[std::min(64, unit(at))] + dice() * feel.loose * 1.3f) * (.35f + 1.5f * human) * chopWander(vary)) * ms; };
     // A bar that plays again what was heard already gets a player's change; the first time in every eight bars it stays as written, and so does a bar with something of its own to say.
     const int whole = std::clamp((int)std::ceil(bars - .01f), 1, 64); uint32_t look[64] = {}; for (int i = 0; i < n; ++i) { const int b = std::clamp(unit(out[i].at), 0, 63); look[b] += chopHash((uint32_t)std::lround((out[i].at - b * bar) / u * 12), (uint32_t)out[i].key, 5, 409); }
-    auto again = [&](int b) { if ((pass * (long)whole + b) % 8 >= whole) return true; for (int c = 0; c < b; ++c) if (look[c] == look[std::min(b, 63)]) return true; return false; };
+    auto again = [&](int b) { if ((pass * (long)whole + b) % 8 >= whole || (vary > .75f && pass * (long)whole + b > 0)) return true; for (int c = 0; c < b; ++c) if (look[c] == look[std::min(b, 63)]) return true; return false; };
 
     if (info.role == 1) { // chords
         const ChopStrum style = chopStrumOf(info.genre, info.sub); static thread_local ChopNote in[kChopMost]; std::copy(out, out + n, in); const int count = n; n = 0;
@@ -154,15 +154,16 @@ inline int chopGuitarHands(ChopNote* out, int n, int most, float bars, float u, 
         for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; if (i + 1 < n && was[i] + x.len > was[i + 1] - .12f * u) { const int k = chopKind(out[i + 1]); if (k == kPlayHammer) { x.len = out[i + 1].at - x.at + .03f * u; x.endBy = 0; } else { const float r = d.next(); x.len = std::max(.06f * u, out[i + 1].at - x.at - (6 + 34 * r * std::sqrt(r)) * h * ms); x.endBy = 1; } } else { x.len = std::max(.06f * u, x.len + dice() * 20 * h * ms); x.endBy = 2; } }
     } else for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; const int s = neck.stringFor(x.key); if (s < 0) continue; x.str = (uint8_t)(s + 1); if (chopKind(x) == kPlayChk) { x.how = how(kPlayChk, 3, 1); continue; } x.how = how(kPlayPick, x.vel < .8f || hot ? 1 + (hot && x.vel < .8f) : 0, std::lround(x.at / u * 4) & 1 ? 2 : 0); } // a bass phrase on a guitar's low strings: the palm lies on the bridge, and the accents come out from under it
     std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
+    for (int i = 0; i < n; ++i) for (int j = i + 1; j < n && out[j].at < out[i].at + out[i].len; ++j) if (out[j].str == out[i].str && out[j].at > out[i].at + .004f) { const int k = chopKind(out[j]); if (k != kPlayHammer && k != kPlaySlide && k != kPlayBend) out[i].len = out[j].at - out[i].at; break; } // a string picked again stops first
     return n;
 }
 
 // A performance written stroke by stroke (1.12 to 1.14) keeps its notes. What it gets here (1.16) is the playing: accents, the hand's weight on each string, and, in a bar that comes round
 // again, what a player changes without thinking: a chug doubled or left out, a stroke back up, a stop, a scratch or a ringing chord at the end of four bars. A solo only gets the accents.
-inline int chopPerfHands(ChopNote* out, int n, int most, float bars, float u, long pass, const ChopInfo& info, uint32_t seed, int index, float human, const ChopNeck& neck) {
+inline int chopPerfHands(ChopNote* out, int n, int most, float bars, float u, long pass, const ChopInfo& info, uint32_t seed, int index, float human, const ChopNeck& neck, float vary = .5f) {
     if (n <= 0 || n + 24 > most || neck.strings < 1) return n;
-    const bool hot = neck.hot != 0; const float ms = info.bpm / 60000.f, h = .35f + 1.5f * human, bar = 4 * u, end = bars * bar; ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 701)}; d.next(); auto dice = [&] { return d.next() + d.next() - 1; };
-    auto unit = [&](float at) { return (int)((at + .06f * u) / bar); }; auto four = [&](int b) { return (int)((pass * (long)bars + b) & 3); }; auto place = [&](float at) { return (int)std::lround(at / u * 4) & 3; };
+    const bool hot = neck.hot != 0; const float ms = info.bpm / 60000.f, h = (.35f + 1.5f * human) * 2 * vary, bar = 4 * u, end = bars * bar; ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 701)}; d.next(); auto dice = [&] { return d.next() + d.next() - 1; };
+    auto unit = [&](float at) { return (int)((at + .06f * u) / bar); }; auto four = [&](int b) { return chopPlan((int)((pass * (long)bars + b) & 3), seed, index, pass * (long)bars + b, vary); }; auto place = [&](float at) { return (int)std::lround(at / u * 4) & 3; };
     std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
     for (int i = 0; i < n; ++i) for (int j = i + 1; j < n && out[j].at < out[i].at + 65 * ms; ++j) if (out[j].str == out[i].str && chopKind(out[j]) != kPlayChk && chopKind(out[i]) != kPlayChk) { // two notes for one string: at once, one goes to a string this stroke leaves free; hard on its heels, the left hand plays it
         if (out[j].at < out[i].at + 18 * ms) { int taken = 0; for (int q = 0; q < n; ++q) if (q != j && std::fabs(out[q].at - out[j].at) < 25 * ms) taken |= 1 << (out[q].str - 1); const int to = neck.stringFor(out[j].key, taken); if (to >= 0) out[j].str = (uint8_t)(to + 1); } else if (chopKind(out[j]) == kPlayPick) out[j].how = kPlayHammer; }
@@ -181,7 +182,7 @@ inline int chopPerfHands(ChopNote* out, int n, int most, float bars, float u, lo
     if (info.role == 2) return n;
     // what comes round again
     const int whole = std::clamp((int)std::ceil(bars - .01f), 1, 64); uint32_t look[64] = {}; for (int i = 0; i < n; ++i) { const int b = std::clamp(unit(out[i].at), 0, 63); look[b] += chopHash((uint32_t)std::lround((out[i].at - b * bar) / u * 4), (uint32_t)out[i].key, 5, 409); }
-    auto again = [&](int b) { if ((pass * (long)whole + b) % 8 >= whole) return true; for (int c = 0; c < b; ++c) if (look[c] == look[std::min(b, 63)]) return true; return false; };
+    auto again = [&](int b) { if ((pass * (long)whole + b) % 8 >= whole || (vary > .75f && pass * (long)whole + b > 0)) return true; for (int c = 0; c < b; ++c) if (look[c] == look[std::min(b, 63)]) return true; return false; };
     auto next = [&](int i) { return i + 1 < m ? hit[i + 1].at : end + hit[0].at; };
     auto drop = [&](int i) { for (int k = hit[i].from; k < hit[i].to; ++k) out[k].vel = -1; };
     auto until = [&](float t) { for (int k = 0; k < n; ++k) if (out[k].vel >= 0 && out[k].at < t - together && out[k].at + out[k].len > t) { out[k].len = std::max(.04f * u, t - out[k].at - 6 * ms); out[k].endBy = 2; } };

@@ -12,15 +12,22 @@ inline ChopFeel chopFeel(int genre, int sub) { // machine music is tight, a groo
     const char* k = kind[std::clamp(genre, 0, 6)]; int i = 0; while (i < sub && k[i + 1]) ++i; return f[k[i] == 'm' ? 0 : k[i] == 'g' ? 1 : k[i] == 'j' ? 2 : k[i] == 'l' ? 3 : 4];
 }
 
+// The plan of four bars and the Variance knob: under its middle more and more bars stay as written, over it the first of the four gets a change as well.
+inline int chopPlan(int g, uint32_t seed, int index, long bar, float vary) {
+    if (vary == .5f) return g; ChopDice v{chopHash(seed, (uint32_t)index, (uint32_t)bar, 907)}; v.next(); if (vary < .5f) return v.next() < 2 * vary ? g : 0;
+    return g == 0 && v.next() < 1.8f * (vary - .5f) ? 1 + v.below(2) : g;
+}
+// How far a player's time wanders with it, against the middle of the knob: at the top half as much again, because even then it is a professional's.
+inline float chopWander(float vary) { return vary < .5f ? 2 * vary : .5f + vary; }
 // A bass line from a bass phrase. `home` is the key of the phrase's root on this neck, `lo` and `top` the neck's ends. Works on the grid, in ticks: the swing comes after.
 // The plan of four bars: as written; an answer an octave up; a breath and a push; a walk back to the top. A bar that already moves (a walking line, a melody) keeps its
 // notes and only leads into what follows. Returns the count.
-inline int chopBassLine(ChopNote* out, int n, int most, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, int home, int lo, int top, int scale, bool walks) {
+inline int chopBassLine(ChopNote* out, int n, int most, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, int home, int lo, int top, int scale, bool walks, float vary = .5f) {
     const ChopFeel feel = chopFeel(info.genre, info.sub); auto key = [&](int deg, int alt = 0) { return home + chopSemis(deg, scale, alt); };
     std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
     auto put = [&](float at, float len, int deg, int alt, float vel, int how) { if (n < most) { ChopNote x{at, len, (int8_t)std::clamp(deg, -24, 39), (int8_t)std::clamp(alt, -1, 2), std::clamp(vel, 1 / 16.f, 1.f)}; x.how = (uint8_t)how; out[n++] = x; } };
     for (int b = 0; b < bars; ++b) {
-        const long bar = pass * bars + b; const int g = (int)(bar & 3); ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)(bar >> 2), 211 + (uint32_t)g)}; d.next(); const float b0 = b * 48.f;
+        const long bar = pass * bars + b; const int g = chopPlan((int)(bar & 3), seed, index, bar, vary); ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)(bar >> 2), 211 + (uint32_t)g)}; d.next(); const float b0 = b * 48.f;
         int at[64], m = 0; for (int i = 0; i < n && m < 64; ++i) if (out[i].at >= b0 - .01f && out[i].at < b0 + 47.99f && chopKind(out[i]) != kPlayChk) at[m++] = i;
         if (!m) continue;
         int next = -1; for (int i = 0; i < n; ++i) if (out[i].at >= b0 + 47.99f && (next < 0 || out[i].at < out[next].at)) next = i;
@@ -45,7 +52,7 @@ inline int chopBassLine(ChopNote* out, int n, int most, int bars, long pass, con
             int z = 0; for (int k = 1; k < m; ++k) if (out[at[k]].at > out[at[z]].at) z = k; ChopNote& x = out[at[z]]; const float t = x.at <= b0 + 40 ? b0 + (info.swing >= 40 ? 42 : 45) : x.at + 3; const bool under = key(goal - 1) >= lo;
             if (t < b0 + 46.5f && t - x.at > 2.5f && chopKind(x) != kPlayChk) { x.len = std::min(x.len, t - x.at - .4f); put(t, 2.5f, m <= 5 && x.at > b0 + 40 ? x.deg : under ? goal - 1 : goal + 1, 0, .62f, 0); } }
         // dead notes: the hand touches the string where the line is silent, mostly just before a note that matters
-        float want = feel.ghosts * (g == 0 ? .6f : 1.f); for (int tries = 0; tries < 12 && want > 0; ++tries) { if (d.next() > want && want < 1) break; want -= 1;
+        float want = feel.ghosts * (g == 0 ? .6f : 1.f) * std::min(2 * vary, 1.4f); for (int tries = 0; tries < 12 && want > 0; ++tries) { if (d.next() > want && want < 1) break; want -= 1;
             const bool triplets = info.swing >= 40 && m <= 5; const float t = b0 + (triplets ? 6.f + 12 * (float)d.below(4) : 3.f * (float)(1 + d.below(15))); bool free = t < b0 + 47; float before = b0 - 48; for (int i = 0; i < n; ++i) { free &= std::fabs(out[i].at - t) > 2.5f; if (out[i].at < t && out[i].at > before) before = out[i].at; }
             if (!free) continue; int from = -1; for (int i = 0; i < n; ++i) if (out[i].at == before) from = i; if (from >= 0 && out[from].at + out[from].len > t) { if (out[from].len > 14) continue; out[from].len = std::max(1.5f, t - out[from].at - .5f); } // a long note is not cut for it
             put(t, 1.5f, from >= 0 ? out[from].deg : goal, 0, .3f + .08f * d.next(), kPlayChk); }
@@ -58,14 +65,14 @@ inline int chopBassLine(ChopNote* out, int n, int most, int bars, long pass, con
 }
 
 // What no two bars, and no two times round, have in common: a stroke lands a little early or late, a little louder or softer, and is held a little longer or shorter. After the swing.
-inline void chopBassFeel(ChopNote* out, int n, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, float human) {
-    const ChopFeel feel = chopFeel(info.genre, info.sub); ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 233)}; d.next(); const float tick = info.bpm / 5000.f, h = .35f + 1.5f * human; // ms to ticks
+inline void chopBassFeel(ChopNote* out, int n, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, float human, float vary = .5f) {
+    const ChopFeel feel = chopFeel(info.genre, info.sub); ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 233)}; d.next(); const float tick = info.bpm / 5000.f, wide = 2 * vary, h0 = .35f + 1.5f * human, h = h0 * wide; // ms to ticks
     float drift = 0; int bar = 0;
     for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; while (bar < bars && x.at >= bar * 48.f) { drift = std::clamp(drift + (d.next() - .5f) * feel.loose, -feel.loose * .6f, feel.loose * .6f); ++bar; }
         const float gap = i + 1 < n ? out[i + 1].at - x.at : bars * 48.f - x.at, was = x.at; const bool ghost = chopKind(x) == kPlayChk;
         x.vel = std::clamp(x.vel * (1 + (d.next() + d.next() - 1) * .2f * h), .12f, 1.f);
-        if (x.at > .5f) x.at = std::max(.5f, x.at + (x.push + drift + (d.next() + d.next() - 1) * feel.loose) * tick * h);
-        if (ghost) continue; const float held = x.len >= gap - 1.2f ? gap * (.84f + .14f * d.next()) : x.len * (.88f + .2f * d.next()); x.len = std::max(.8f, std::min(held, gap - (x.at - was) - .1f)); }
+        if (x.at > .5f) x.at = std::max(.5f, x.at + (x.push + (drift + (d.next() + d.next() - 1) * feel.loose) * chopWander(vary)) * h0 * tick);
+        if (ghost) continue; const float held = x.len >= gap - 1.2f ? gap * (.91f + .14f * (d.next() - .5f) * std::min(wide, 1.3f)) : x.len * (.98f + .2f * (d.next() - .5f) * wide); x.len = std::max(.8f, std::min(held, gap - (x.at - was) - .1f)); }
 }
 
 // ---- Licks (1.16): what tools/licks_116.txt says a guitarist plays, string by string. The writing has the notes, the strokes, the accents and how far a stroke leans;
@@ -101,23 +108,38 @@ inline int chopLickOnNeck(ChopNote* out, int n, const ChopSettings& s, const Cho
     for (int i = 0; i < n; ++i) if (out[i].str) out[m++] = out[i]; // more notes than strings: the last ones stay out
     return m;
 }
-// Where each stroke lands, how hard, and when the string stops. In ticks, after the swing. `fingers`: plucked, not picked, so a chord's strings leave the hand one after the other.
-inline void chopLickFeel(ChopNote* out, int n, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, float human, bool fingers) {
-    ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 307)}; d.next(); const float tick = info.bpm / 5000.f, h = .35f + 1.5f * human, loose = info.loose; auto dice = [&] { return d.next() + d.next() - 1; }; // ms to ticks; how far a stroke strays
-    static thread_local float was[kChopMost]; float drift = 0, stroke = 0, weight = 1, finger = 0, last = -1; int bar = 0, below = 0;
+// Where each stroke lands, how hard, and when the string stops. In ticks, after the swing. `fingers`: plucked, not picked, so a chord's strings leave the hand one after the other. Returns the count.
+inline int chopLickFeel(ChopNote* out, int n, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, float human, bool fingers, float vary = .5f) {
+    ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 307)}; d.next(); const float tick = info.bpm / 5000.f, wide = 2 * vary, time = chopWander(vary), h0 = .35f + 1.5f * human, h = h0 * wide, loose = info.loose; auto dice = [&] { return d.next() + d.next() - 1; }; // ms to ticks; how far a stroke strays
+    { // no hand takes all the strings of a chord every time: a stroke back up leaves out a low one or two, a light one down stops short of the highest, unless that is where the tune is
+        ChopDice e{chopHash(seed, (uint32_t)index, (uint32_t)pass, 311)}; e.next(); int k = 0, top0 = -1; for (int i = 0; i < n;) { int j = i, many = 0, high = 0, low = 0; for (; j < n && out[j].at == out[i].at; ++j) if (chopStrummed(out[j]) && chopKind(out[j]) != kPlayChk) { if (!many++) low = j; high = j; }
+            const ChopNote x = out[i]; int skip0 = 0, skip1 = 0; const float roll = e.next(), more = e.next(); if (many >= 4 && !(x.how >> 3 & 3)) { const bool weak = std::fabs(std::fmod(x.at + .05f, 24.f)) > .1f || x.vel < .7f; const int top = out[high].deg + 32 * out[high].str; if (weak && roll < .4f * wide) { if (chopKind(out[high]) == kPlayDown && top == top0 && more < .6f) skip1 = 1; else skip0 = 1 + (many > 4 && more < .35f * wide); } top0 = top; }
+            for (int q = i; q < j; ++q) if (!(q >= low && q < low + skip0 && many) && !(skip1 && q == high)) out[k++] = out[q]; i = j; }
+        n = k; }
+    static thread_local float was[kChopMost]; float drift = 0, stroke = 0, weight = 1, arc = 1, finger = 0, last = -99; int bar = 0, below = 0;
     for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; was[i] = x.at;
-        if (x.at != last) { last = x.at; finger = 0; while (bar < bars && x.at >= bar * 48.f) { drift = std::clamp(drift + (d.next() - .5f) * loose, -loose * .5f, loose * .5f); ++bar; }
-            stroke = x.push + (drift + dice() * loose) * h; weight = 1 + dice() * .18f * h; }
+        if (x.at != last) { const bool rides = x.at - last < 75 * tick; last = x.at; finger = 0; while (bar < bars && x.at >= bar * 48.f) { drift = std::clamp(drift + (d.next() - .5f) * loose, -loose * .5f, loose * .5f); arc = 1 + dice() * .1f * wide; ++bar; } // no two bars at one loudness
+            if (!rides) { stroke = x.push + (drift + dice() * loose) * h0 * time; weight = arc * (1 + dice() * .18f * h); } } // what comes that close after a stroke belongs to it: a hammer-on into a note, a rake
         else if (fingers && !chopStrummed(x)) finger += 2 + 6 * d.next(); // thumb first, then the fingers
         else if (!chopStrummed(x)) finger += (x.how >> 6 & 1 ? -1.f : 1.f) * (x.str - below == 1 ? 5 + 7 * d.next() : 4 * d.next()); // a double stop: the pick goes through one string, then the next; strings further apart take the pick and a finger
         below = x.str;
         x.vel = std::clamp(x.vel * weight * (1 + (d.next() - .5f) * .12f * h), .08f, 1.f);
-        if (x.at > .5f) x.at = std::max(.5f, x.at + (stroke + finger * h) * tick); else x.at += finger * h * tick; }
+        if (x.at > .5f) x.at = std::max(.5f, x.at + (stroke + finger * h0) * tick); else x.at += finger * h0 * tick; }
     for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; if (chopKind(x) == kPlayChk) continue; int j = -1; for (int k = 0; k < n; ++k) if (out[k].str == x.str && was[k] > was[i] + .01f && (j < 0 || was[k] < was[j])) j = k; // the next on this string
         const float end = was[i] + x.len, gap = j >= 0 ? out[j].at - x.at : 1e9f;
         if (j >= 0 && end >= was[j] - .3f) { const int k = chopKind(out[j]); x.endBy = 1;
             if (k == kPlayHammer || k == kPlaySlide) { x.len = gap + 1; x.endBy = 0; } // the hand takes over a string that still rings
-            else x.len = gap - (k == kPlayChk ? 0 : chopStrummed(x) ? out[j].deg == x.deg ? 8 * d.next() : 15 + 35 * d.next() : 8 + 24 * d.next()) * h * tick; } // the finger lands on it, or the hand lifts for the next chord
+            else x.len = gap - (k == kPlayChk ? 0 : chopStrummed(x) ? out[j].deg == x.deg ? 4 + 8 * (d.next() - .5f) * wide : 32 + 35 * (d.next() - .5f) * wide : 20 + 24 * (d.next() - .5f) * std::min(wide, 1.6f)) * h0 * tick; } // the finger lands on it, or the hand lifts for the next chord
         else { x.len = std::min(x.len + dice() * 22 * h * tick, gap - .1f); x.endBy = 2; }
         x.len = std::max(.4f, x.len); }
+    return n;
+}
+
+// Where along the strings the picking hand is, and how fast it crosses them (1.16). It wanders from bar to bar, digs in nearer the bridge for an accent, rests nearer the neck for a soft stroke, and
+// tears through the strings when it means it. On the finished pass, in beats: `u` is a beat as written.
+inline void chopTouch(ChopNote* out, int n, float u, long pass, const ChopInfo& info, uint32_t seed, int index, float vary) {
+    ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 1009)}; d.next(); auto dice = [&] { return d.next() + d.next() - 1; }; const float wide = 2 * vary, near2 = 75 * info.bpm / 60000.f * u; float place = 0, reach = 0, quick = 0, last = -99, at = -99; int bar = -1;
+    for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; const int b = (int)((x.at + .06f * u) / (4 * u)); while (bar < b) { place = std::clamp(.6f * place + dice() * .32f * wide, -.45f, .45f); ++bar; }
+        if (x.at - at > .02f * u) { if (x.at - last > near2) { reach = place + dice() * .14f * wide - .45f * (x.vel - .68f) * std::min(1.f, wide); quick = 1.1f * (x.vel - .68f) + dice() * .4f * wide; last = x.at; } at = x.at; }
+        x.reach = (int8_t)std::lround(64 * std::clamp(reach, -.9f, .9f)); x.quick = (int8_t)std::lround(32 * std::clamp(quick, -1.2f, 1.2f)); }
 }

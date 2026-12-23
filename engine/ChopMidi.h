@@ -13,12 +13,12 @@ struct ChopEvent { double at, len; int note; float vel; }; // beats, MIDI note, 
 // rootPc (with a held chord of the other kind if chordMinor is 0 or 1). Flair, swing, speed and octave included. A guitar's
 // phrase is the part it plays (1.14): a muted hit has no pitch and stays out, and one key holds one note at a time. With `neck`
 // the notes lie where that guitar or bass has them (1.16).
-inline std::vector<ChopEvent> chopNotes(const ChopSettings& s, int rootPc, int chordMinor = -1, int passes = 1, bool guitar = false, int tuning = 0, const ChopNeck* neck = nullptr) {
+inline std::vector<ChopEvent> chopNotes(const ChopSettings& s, int rootPc, int chordMinor = -1, int passes = 1, bool guitar = false, int tuning = 0, const ChopNeck* neck = nullptr, float vary = .5f) {
     std::vector<ChopEvent> out; ChopNote buf[kChopMost]; const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index];
     const bool perf = guitar && info.play; const int pc = s.key >= 0 ? s.key : rootPc;
     const double len = chopPassBeats(s, perf), end = len * passes; const int scale = chopScaleFor(s, info.scale, chordMinor), root = chopRootNote(info.role, pc) + 12 * s.octave;
     for (int p = 0; p < passes; ++p) {
-        const int n = buildChopPass(s, p, buf, kChopMost, guitar, pc, .35f, true, tuning, guitar ? neck : nullptr, chordMinor); // a bass phrase with its player's hands too (1.16)
+        const int n = buildChopPass(s, p, buf, kChopMost, guitar, pc, .35f, true, tuning, guitar ? neck : nullptr, chordMinor, 1, vary); // a bass phrase with its player's hands too (1.16)
         for (int i = 0; i < n; ++i) {
             if (guitar && chopKind(buf[i]) == kPlayChk && !chopScrapes(buf[i])) continue;
             const double at = p * len + buf[i].at; const int note = buf[i].key >= 0 ? buf[i].key : perf ? chopPitch(buf[i], tuning) + 12 * s.octave : root + chopSemis(buf[i].deg, scale, buf[i].alt);

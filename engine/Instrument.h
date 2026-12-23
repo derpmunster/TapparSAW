@@ -41,7 +41,7 @@ struct Instrument {
         int now = 0; for (int i = 1; i < kNumPresets; ++i) if (!std::strcmp(name, kPresets[i].name)) now = i;
         const std::vector<int> order = presetOrder(); const int n = (int)order.size(); if (!n) return 0;
         const auto at = std::find(order.begin(), order.end(), now); const int to = at == order.end() ? order[d > 0 ? 0 : (size_t)n - 1] : order[(size_t)((((int)(at - order.begin()) + d) % n + n) % n)];
-        const float wheel = synth.get(ModWheel); loadPreset(to); synth.set(ModWheel, wheel); return to;
+        const float wheel = synth.get(ModWheel), vary = synth.get(Variance); loadPreset(to); synth.set(ModWheel, wheel); synth.set(Variance, vary); return to;
     }
     // Some guitars and basses open with a lick of their own (1.16): it comes with the preset and leaves with it. A phrase you have chosen yourself stays, whatever sound you load.
     ChopSettings chosen; // what Axechops had before a preset lent it a lick

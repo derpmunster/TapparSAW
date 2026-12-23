@@ -18,14 +18,14 @@ inline std::vector<ChopEvent> chopNotes(const ChopSettings& s, int rootPc, int c
     const bool perf = guitar && info.play; const int pc = s.key >= 0 ? s.key : rootPc;
     const double len = chopPassBeats(s, perf), end = len * passes; const int scale = chopScaleFor(s, info.scale, chordMinor), root = chopRootNote(info.role, pc) + 12 * s.octave;
     for (int p = 0; p < passes; ++p) {
-        const int n = buildChopPass(s, p, buf, kChopMost, perf, pc, .35f, true, tuning, neck, chordMinor);
+        const int n = buildChopPass(s, p, buf, kChopMost, guitar, pc, .35f, true, tuning, guitar ? neck : nullptr, chordMinor); // a bass phrase with its player's hands too (1.16)
         for (int i = 0; i < n; ++i) {
-            if (perf && chopKind(buf[i]) == kPlayChk) continue;
+            if (guitar && chopKind(buf[i]) == kPlayChk) continue;
             const double at = p * len + buf[i].at; const int note = buf[i].key >= 0 ? buf[i].key : perf ? chopPitch(buf[i], tuning) + 12 * s.octave : root + chopSemis(buf[i].deg, scale, buf[i].alt);
             if (at < end) out.push_back({at, std::max(1 / 96., std::min((double)buf[i].len, end - at)), std::clamp(note, 0, 127), buf[i].vel});
         }
     }
-    if (perf) for (size_t i = 0; i < out.size(); ++i) for (size_t j = i + 1; j < out.size() && out[j].at < out[i].at + out[i].len; ++j) if (out[j].note == out[i].note) { // two strings on one pitch
+    if (guitar) for (size_t i = 0; i < out.size(); ++i) for (size_t j = i + 1; j < out.size() && out[j].at < out[i].at + out[i].len; ++j) if (out[j].note == out[i].note) { // two strings on one pitch
         if (out[j].at - out[i].at < 1 / 24.) { out[i].len = std::max(out[i].len, out[j].at + out[j].len - out[i].at); out.erase(out.begin() + (long)j--); } else { out[i].len = out[j].at - out[i].at; break; } }
     return out;
 }

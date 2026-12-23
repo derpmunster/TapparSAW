@@ -140,6 +140,7 @@ public:
         }
     }
 
+    float sendTo = 1; // how much of the sound goes into the echo: 1, except that a dub lick opens it for one chop at a time (1.16)
     // `drift`: how far the echoes sway, which keeps a long tail from ringing like metal. A room's echoes stand still around a string that rings (1.16): moving ones detune it by up
     // to two cents and make a piano or a guitar shimmer like a chorus. Only a hall, from a second and a half up, starts to move.
     static bool stillRoom(int model) { return familyOf(model) == FamGuitar; }
@@ -465,6 +466,7 @@ private:
     struct Echo { float ic[2] = {}; float run(float x, float g, float k, float a1, int out) { // one state-variable stage: 0 low, 1 high, 2 band, 3 notch
         const float v3 = x - ic[1], v1 = a1 * (ic[0] + g * v3), v2 = ic[1] + g * v1; ic[0] = 2 * v1 - ic[0]; ic[1] = 2 * v2 - ic[1]; return out == 0 ? v2 : out == 1 ? x - k * v1 - v2 : out == 2 ? k * v1 : x - k * v1; } };
     static float echoWidth(float res) { return 1.4142f * std::exp2(res * -2.237f); } // damping, 1.41 (flat) to 0.3 (a 10 dB peak)
+    float send = 1; // glides to sendTo
     void delay(float* L, float* R, int n, const float* v, float mix, double bpm) {
         static const double beats[8] = {.25, 1 / 3., .5, .75, 2 / 3., 1, 1.5, 2};
         const int div = (int)v[DlTime], route = (int)v[DlRoute], filter = (int)v[DlFilter]; const float feed = v[DlFeed], tone = v[DlTone];
@@ -476,8 +478,9 @@ private:
         const float a = 1 - std::exp(-6.2832f * (800 * std::exp2(tone * 4.2f)) / sr), h = 6.2832f * (dlFilter ? 18 : 120) / sr, slew = 1 - std::exp(-1 / (.08f * sr));
         const float fg = std::tan(3.14159265f * std::min(v[DlCut], .45f * sr) / sr), k = echoWidth(v[DlRes]), a1 = 1 / (1 + fg * (fg + k)), b1 = 1 / (1 + fg * (fg + 1.8478f)), peak = dlFilter == 5 || dlFilter == 6 ? 1 : 1 / std::sqrt(std::max(1.f, 1 / k));
         const bool steep = dlFilter == 2 || dlFilter == 4; const int out = dlFilter <= 2 ? 0 : dlFilter <= 4 ? 1 : dlFilter - 3; const float g = feed * .95f * (dlFilter ? peak : 1);
+        const float open = 1 - std::exp(-1 / (.003f * sr));
         for (int i = 0; i < n; ++i) {
-            dlNow += (target - dlNow) * slew;
+            dlNow += (target - dlNow) * slew; send += (sendTo - send) * open;
             const float l = dl[0].read(dlNow), r = dlRoute == 2 ? l : dl[1].read(dlNow);
             float wl, wr;
             if (!dlFilter) { dlLp[0] += (l - dlLp[0]) * a; dlLp[1] += (r - dlLp[1]) * a; }
@@ -488,10 +491,10 @@ private:
             dlHp[0] += (dlLp[0] - dlHp[0]) * h; dlHp[1] += (dlLp[1] - dlHp[1]) * h;
             wl = dlLp[0] - dlHp[0]; wr = dlLp[1] - dlHp[1];
             if (dlRoute == 0) { // ping-pong: the repeats cross sides
-                dl[0].push(fastTanh((.5f * (L[i] + R[i]) + wr * g) * .5f) * 2);
+                dl[0].push(fastTanh((.5f * (L[i] + R[i]) * send + wr * g) * .5f) * 2);
                 dl[1].push(fastTanh(wl * g * .5f + .0f) * 2);
-            } else if (dlRoute == 1) { dl[0].push(fastTanh((L[i] + wl * g) * .5f) * 2); dl[1].push(fastTanh((R[i] + wr * g) * .5f) * 2); }
-            else { const float x = fastTanh((.5f * (L[i] + R[i]) + wl * g) * .5f) * 2; dl[0].push(x); dl[1].push(x); }
+            } else if (dlRoute == 1) { dl[0].push(fastTanh((L[i] * send + wl * g) * .5f) * 2); dl[1].push(fastTanh((R[i] * send + wr * g) * .5f) * 2); }
+            else { const float x = fastTanh((.5f * (L[i] + R[i]) * send + wl * g) * .5f) * 2; dl[0].push(x); dl[1].push(x); }
             const float m = dlDip < 1 || m0 != m1 ? m0 + (m1 - m0) * (i + 1) / n : mix;
             L[i] += wl * m; R[i] += wr * m;
         }

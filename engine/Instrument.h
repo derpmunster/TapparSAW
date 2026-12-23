@@ -43,6 +43,13 @@ struct Instrument {
         const auto at = std::find(order.begin(), order.end(), now); const int to = at == order.end() ? order[d > 0 ? 0 : (size_t)n - 1] : order[(size_t)((((int)(at - order.begin()) + d) % n + n) % n)];
         const float wheel = synth.get(ModWheel); loadPreset(to); synth.set(ModWheel, wheel); return to;
     }
+    // Some guitars and basses open with a lick of their own (1.16): it comes with the preset and leaves with it. A phrase you have chosen yourself stays, whatever sound you load.
+    ChopSettings chosen; // what Axechops had before a preset lent it a lick
+    void lend(int lick, const ChopSettings& as) {
+        ChopSettings c = synth.chops(); if (c.on && !c.lent) return; if (!c.lent) chosen = c;
+        if (lick >= 0) { c = as; c.on = c.lent = 1; c.chop = lick; c.genre = kLicks; c.sub = c.role = -1; c.page = 0; } else if (c.lent) { c = chosen; c.on = c.lent = 0; } else return;
+        synth.setChops(c);
+    }
     void loadPreset(int i) { applyPreset(i, [&](int p, float v) { synth.set(p, v); }); loadPresetExtras(i); }
     // everything in a preset that is not a parameter
     void loadPresetExtras(int i) {
@@ -53,7 +60,7 @@ struct Instrument {
         synth.setFxOrder(n ? fillOrder(some, n) : kFxDefault);
         if (p.morph) synth.imprint.set(builtInImprint(p.morph - 1));
         if (p.wave) for (int o = 0; o < 2; ++o) synth.waves[o].set(presetWave(p.wave));
-        std::snprintf(name, sizeof name, "%s", kPresets[i].name); synth.leaning = false;
+        std::snprintf(name, sizeof name, "%s", kPresets[i].name); synth.leaning = false; lend(lickNamed(kPresets[i].name), ChopSettings());
         ++revision;
     }
 
@@ -107,9 +114,9 @@ struct Instrument {
         }
         if (head[2] <= SeqKeys) for (int p : {MBody, MStrike, MGrain}) synth.set(p, 0); // Morph as it was
         synth.leaning = head[2] <= SeqKeys || (head[3] & 2);
-        if (knobsOut) { ChopSettings c; int32_t tail[2]; // a project's own: a preset or an undo step leaves the phrase as it is
+        { ChopSettings c; int32_t tail[2]; // a project's own: a preset or an undo step leaves the phrase you chose as it is, and brings its own lick if it has one (1.16)
             if (size >= 8 + 4) { std::memcpy(tail, d + size - 8, 8); if (tail[1] == 0x31455841 && tail[0] >= 4 && tail[0] <= 4096 && (size_t)tail[0] + 8 <= size) { std::vector<int32_t> v((size_t)tail[0] / 4); std::memcpy(v.data(), d + size - 8 - tail[0], v.size() * 4); if (!v.empty() && v[0] > 0) c.fromInts(v.data() + 1, std::min<int>(v[0], (int)v.size() - 1)); } }
-            synth.setChops(c); }
+            if (knobsOut) synth.setChops(c); else lend(c.on && c.lent && chopIsLick(c.chop) ? c.chop : -1, c); }
         if (multicoreOut) *multicoreOut = head[3] & 1;
         if (knobsOut) *knobsOut = (head[3] & 4) != 0;
         ++revision;

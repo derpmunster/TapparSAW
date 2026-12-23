@@ -252,8 +252,8 @@ private:
         if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { if (k.teach >= controls::TeachPrevious) controls::button(k.teach - controls::TeachPrevious, k.taught); else controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (const int u = k.unheard.exchange(-1); u >= 0 && ins.knobs && controls::learn(u)) c = true; if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
         if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; if (std::fabs(l - seen[b][0]) > .2f || std::fabs(m - seen[b][1]) > .1f) { seen[b][0] = l; seen[b][1] = m; if (editing == VFx) hurt(bandBar(VFx)); else { hurt(bandBar(VComp)); hurt(compBox(b)); } } }
-        for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; if (editing != VSynth && editing != VBrowse) c = true; } } // on the Synth and Presets pages only what shows it is drawn again
-        if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); if (const ChopSettings now = ins.synth.chops(); now != cs) { cs = now; chopRefilter(); } if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
+        for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; if (i == InsModel || i == O1Oct) chopRefilter(); /* another instrument, other licks */ if (editing != VSynth && editing != VBrowse) c = true; } } // on the Synth and Presets pages only what shows it is drawn again
+        if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); chopsCame(); if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
         if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
         if (kbShown != keysShown(host.standalone())) { applyKeys(); c = true; } // another window showed or hid the keyboard
         if (const int v = host.typingVelocity(); v != seenVelocity) { if (seenVelocity > 0 && v > 0) say(L"The computer keyboard plays at velocity " + std::to_wstring(v) + L" now. Up and Down change it"); seenVelocity = v; } // the app's Up and Down (C and V until 1.10.2)
@@ -747,17 +747,18 @@ private:
     // of its own, or an effect, holds a chord or a note instead.
     void hear() {
         const int r = rowOf(); const Tags t = r >= 0 ? rows[r].tags : tagsNow; const int role = t.role; std::vector<Synth::HearNote> v;
-        const bool own = ins.synth.get(SeqOn) > .5f || cs.on, line = role == 0 || role == 2 || role == 5; // Bass, Lead, FX & Risers: one note at a time
-        if (own || role == 5 || role == 3) { const int root = role == 0 ? 33 : role == 2 || role == 5 ? 57 : 45; if (line) v.push_back({0, 7.5, root, .8f}); else for (int k : {0, 7, 12, 15}) v.push_back({0, 7.5, root + k, .75f}); }
+        const ChopSettings now = ins.synth.chops(); const bool own = ins.synth.get(SeqOn) > .5f || now.on, line = role == 0 || role == 2 || role == 5; int beats = 8; // Bass, Lead, FX & Risers: one note at a time
+        if (now.on && now.lent) { beats = 16; v.push_back({0, 15.5, 48 + (now.key >= 0 ? now.key : (int)kChops[now.chop].root), .8f}); } // half of its own lick, in the key it was written in (1.16)
+        else if (own || role == 5 || role == 3) { const int root = role == 0 ? 33 : role == 2 || role == 5 ? 57 : 45; if (line) v.push_back({0, 7.5, root, .8f}); else for (int k : {0, 7, 12, 15}) v.push_back({0, 7.5, root + k, .75f}); }
         else {
             static const int8_t genreOf[kNumStyles] = {0, 0, 2, 2, 2, 1, 1, 0, 1, 1, 1, 3, 3, 3, 1, 2}; int genre = 1; for (int s = 0; s < kNumStyles; ++s) if (t.styles >> s & 1) { genre = genreOf[s]; break; }
-            const int want = role == 0 ? 0 : role == 2 ? 2 : role == 4 ? 3 : 1; std::vector<int> fit; for (int i = 0; i < kNumChops; ++i) if (kChops[i].role == want && kChops[i].genre == genre) fit.push_back(i);
-            if (fit.empty()) for (int i = 0; i < kNumChops; ++i) if (kChops[i].role == want) fit.push_back(i);
+            const int want = role == 0 ? 0 : role == 2 ? 2 : role == 4 ? 3 : 1; std::vector<int> fit; for (int i = 0; i < kNumPhrases; ++i) if (kChops[i].role == want && kChops[i].genre == genre) fit.push_back(i);
+            if (fit.empty()) for (int i = 0; i < kNumPhrases; ++i) if (kChops[i].role == want) fit.push_back(i);
             uint32_t hash = 2166136261u; for (const char* c = ins.name; *c; ++c) hash = (hash ^ (uint8_t)*c) * 16777619u; // the same sound always plays the same phrase
             ChopSettings p; p.chop = fit.empty() ? 0 : fit[hash % fit.size()]; p.key = 9; p.flair = 0;
             for (const ChopEvent& e : chopNotes(p, 9)) if (e.at < 8) v.push_back({e.at, std::min(e.len, 8 - e.at), e.note, e.vel});
         }
-        ins.synth.hear(v); hearUntil = platform::ticks() + (uint32_t)(8 * 60000 / std::max(40., ins.synth.tempo())) + 1500;
+        ins.synth.hear(v); hearUntil = platform::ticks() + (uint32_t)(beats * 60000 / std::max(40., ins.synth.tempo())) + 1500;
     }
     void hearStop() { if (ins.synth.hearing()) ins.synth.hear({}); }
     uint32_t hearUntil = 0;
@@ -778,7 +779,7 @@ private:
         r.tags = t; if (r.file == ownFile) tagsNow = t; refilter(); dirty();
     }
     // the tags a sound saved now gets: those of the sound it came from, its category and whether it plays a sequence
-    Tags tagsFor(const std::string& category) const { Tags t = tagsNow; const int b = builtIn(category); if (b >= 0) t.role = b; t.sequence = ins.synth.get(SeqOn) > .5f; return t; }
+    Tags tagsFor(const std::string& category) const { Tags t = tagsNow; const int b = builtIn(category); if (b >= 0) t.role = b; t.sequence = ins.synth.get(SeqOn) > .5f || (cs.on && cs.lent); return t; }
     void star(Graphics& g, float cx, float cy, float r, bool filled, Color c) { // drawn: fonts do not all have the star
         PointF v[10]; for (int i = 0; i < 10; ++i) { const float a = -1.5707963f + i * .62831853f, q = i % 2 ? r * .45f : r; v[i] = PointF(cx + q * std::cos(a), cy + q * std::sin(a)); }
         GraphicsPath p; p.AddPolygon(v, 10); if (filled) { SolidBrush b(c); g.FillPath(&b, &p); } else { Pen o(c, 1.1f); g.DrawPath(&o, &p); }
@@ -852,23 +853,32 @@ private:
     void chopSearch() { if (!win) return; inkFields(); openSearch(chopFind(), chopQuery); }
     void openSearch(const Box& s, const std::string& q, const wchar_t* cue = L"", bool focus = true) { win->searchStart(wideText(q.c_str()), px(s.x + 6), px(s.y + 2), px(s.w - 12), px(s.h - 4), cue, focus); } // inside the field that searchField() draws
     void pushChops() { ins.synth.setChops(cs); host.stateChanged(); dirty(); }
-    int chopRootPc() const { return cs.key >= 0 ? cs.key : 9; } // what a file or the piano roll gets while the keys choose: A
+    int chopRootPc() const { return cs.key >= 0 ? cs.key : chopIsLick(cs.chop) ? kChops[cs.chop].root : 9; } // what a file or the piano roll gets while the keys choose: A, and a lick the key it was written in
+    // A preset brought its own lick, or took it away with it (1.16): the page follows.
+    void chopsCame() {
+        const ChopSettings now = ins.synth.chops(); if (now == cs) return;
+        const bool turned = (now.on != 0) != (cs.on != 0) && (now.lent || cs.lent); cs = now; chopRefilter(); if (const int k = chopListed(); k >= 0) chopShow(k);
+        if (!turned || chopPage == (cs.on != 0)) return;
+        chopPage = cs.on != 0; if (editing != VSeq) return; if (!chopPage) win->searchEnd(); relayout(); if (chopPage) chopSearch();
+    }
     static std::string chopFavFile() { return (fs::u8path(presetFolder()).parent_path() / "Axechops favourites.txt").u8string(); }
     void loadChopFavs() { chopFavs.clear(); std::ifstream f(fs::u8path(chopFavFile())); std::string l; while (std::getline(f, l) && chopFavs.size() < 2000) { if (!l.empty() && l.back() == '\r') l.pop_back(); if (!l.empty()) chopFavs.push_back(l); } }
     bool chopFav(int i) const { return std::find(chopFavs.begin(), chopFavs.end(), kChops[i].name) != chopFavs.end(); }
     void toggleChopFav(int i) { auto at = std::find(chopFavs.begin(), chopFavs.end(), kChops[i].name); if (at == chopFavs.end()) chopFavs.push_back(kChops[i].name); else chopFavs.erase(at); std::ofstream f(fs::u8path(chopFavFile()), std::ios::binary); for (const auto& n : chopFavs) f << n << "\n"; chopRefilter(); dirty(); }
     void chopRefilter() {
-        chopFound.clear(); const std::string q = browse::lower(chopQuery);
+        chopFound.clear(); const std::string q = browse::lower(chopQuery); const ChopNeck neck = ins.synth.neck();
         for (int i = 0; i < kNumChops; ++i) {
+            if (chopIsLick(i) && (neck.strings ? !chopLickOwn(kChops[i], neck) : cs.genre != kLicks)) continue; // a guitar, a banjo, a bass: each its own licks; other sounds when they ask for them (1.16)
             const ChopInfo& c = kChops[i]; if ((cs.genre >= 0 && c.genre != cs.genre) || (cs.sub >= 0 && c.sub != cs.sub) || (cs.role >= 0 && c.role != cs.role) || (chopFavOnly && !chopFav(i))) continue;
             if (!q.empty()) { const std::string all = browse::lower(std::string(c.name) + " " + kChopSubNames[c.genre][c.sub] + " " + kChopGenreNames[c.genre]); if (all.find(q) == std::string::npos) continue; }
             chopFound.push_back(i);
         }
+        std::stable_sort(chopFound.begin(), chopFound.end(), [](int a, int b) { auto place = [](int i) { return chopIsLick(i) ? 1 + kChops[i].sub : 0; }; return place(a) < place(b); }); // the licks by style; in the library a new one goes to the end, because a project remembers its number
         cs.page = std::clamp((int)cs.page, 0, std::max(0, (int)chopFound.size() - kChRows));
     }
     int chopListed() const { for (int k = 0; k < (int)chopFound.size(); ++k) if (chopFound[k] == cs.chop) return k; return -1; }
     void chopShow(int k) { if (k < cs.page) cs.page = k; if (k >= cs.page + kChRows) cs.page = k - kChRows + 1; }
-    void chopTry(int i) { cs.chop = i; cs.on = 1; ins.synth.restartChops(); pushChops(); if (ins.synth.chopDeckState() != Synth::kDeckPlay) previewStart(); }
+    void chopTry(int i) { cs.chop = i; cs.on = 1; cs.lent = 0; /* his own choice now: it stays when the preset changes */ ins.synth.restartChops(); pushChops(); if (ins.synth.chopDeckState() != Synth::kDeckPlay) previewStart(); }
     void deck(int d) { if (d == Synth::kDeckPlay && !cs.on) { cs.on = 1; pushChops(); } ins.synth.chopDeck(d); previewStop(); hurt(btn[BChopPlay]); hurt(btn[BChopPause]); show(); } // Play, Pause and Stop: Play switches Axechops on
     void chopStep(int d) { if (chopFound.empty()) return; const int k = chopListed(), n = (int)chopFound.size(), to = k < 0 ? (d > 0 ? 0 : n - 1) : ((k + d) % n + n) % n; chopShow(to); chopTry(chopFound[to]); }
     void chopKey(int k) {
@@ -954,7 +964,7 @@ private:
         if (a < 7) return set[a];
         if (a >= 10 && a < 26) return std::wstring(part[(a - 10) / 4]) + L". This box sets " + field[(a - 10) % 4];
         if (a >= 200) return L"Click the star to make this phrase a favourite, or to take it away";
-        if (a >= 100) { const ChopInfo& c = kChops[chopFound[cs.page + a - 100]]; wchar_t t[160]; std::swprintf(t, 160, L"Click to choose it and hear one pass. %d bars, written at %d BPM. Up and Down in the search box step through the list", chopBars(c, ins.synth.guitar()), (int)c.bpm); return t; }
+        if (a >= 100) { const ChopInfo& c = kChops[chopFound[cs.page + a - 100]]; wchar_t t[240]; if (c.genre == kLicks) { std::swprintf(t, 240, L"Click to choose this lick and hear it. %d bars, written at %d BPM. It starts when you press a key, and it follows the chord you hold", (int)c.bars, (int)c.bpm); return t; } std::swprintf(t, 160, L"Click to choose it and hear one pass. %d bars, written at %d BPM. Up and Down in the search box step through the list", chopBars(c, ins.synth.guitar()), (int)c.bpm); return t; }
         return L"";
     }
     std::vector<ChopEvent> chopEvents() const { const ChopNeck k = ins.synth.neck(); return chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : 1, ins.synth.guitar(), ins.synth.tuning(), k.strings ? &k : nullptr); } // the notes as this sound plays them: a guitar's or a bass's stay on its strings (1.16)
@@ -968,7 +978,7 @@ private:
     // The three modes of the Sequencer tab, big since 1.9.3
     static constexpr int kModes[3] = {BModeSeq, BModeArp, BModeChop};
     void modeCards(Graphics& g, int lit) {
-        static const wchar_t* const name[3] = {L"Sequence", L"Arpeggiator", L"Axechops"}, * const what[3] = {L"A pattern from your key", L"Held keys take turns", L"1,800 written phrases"};
+        static const wchar_t* const name[3] = {L"Sequence", L"Arpeggiator", L"Axechops"}, * const what[3] = {L"A pattern from your key", L"Held keys take turns", L"Phrases and guitar licks"};
         for (int k = 0; k < 3; ++k) {
             const Box& b = btn[kModes[k]]; if (!inDamage(b)) continue; const bool on = k == lit; fill(g, b, on ? skin().accent : hover == 1000 + kModes[k] ? skin().controlHot : skin().control);
             text(g, name[k], {b.x + 12, b.y + 4, b.w - 16, 20}, type::Title, on ? skin().onAccent : skin().words, StringAlignmentNear, FontStyleBold); text(g, what[k], {b.x + 12, b.y + 23, b.w - 16, 16}, type::Body, on ? skin().onAccent : skin().quiet, StringAlignmentNear);
@@ -994,7 +1004,7 @@ private:
         }
         scroll(g, chopList(), kChRows, (int)chopFound.size(), cs.page); searchField(g, chopFind());
         if (chopFound.empty()) text(g, L"Nothing matches. Choose All in a filter, or clear the search.", {kLeft, kChTop + 40, 504, 40}, type::Body, skin().words);
-        left(g, L"Search", {kLeft, chopFind().y, 52, 26}, skin().quiet); left(g, counted(chopFound.size()) + (chopFound.size() == 1 ? L" phrase" : L" phrases"), {288, chopFind().y, 130, 26}, skin().quiet);
+        left(g, L"Search", {kLeft, chopFind().y, 52, 26}, skin().quiet); left(g, counted(chopFound.size()) + (cs.genre == kLicks ? chopFound.size() == 1 ? L" lick" : L" licks" : chopFound.size() == 1 ? L" phrase" : L" phrases"), {288, chopFind().y, 130, 26}, skin().quiet);
         for (int b : {BChopUp, BChopDown}) { button(g, b, L""); chevron(g, btn[b].x + btn[b].w / 2, btn[b].y + btn[b].h / 2, b == BChopUp, skin().words); } button(g, BChopPrev, L"\u2039"); button(g, BChopNext, L"\u203A");
         // the chosen phrase
         const ChopInfo& c = kChops[cs.chop]; const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale; const float x = kChX, w = kRight - kChX;

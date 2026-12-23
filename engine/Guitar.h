@@ -79,8 +79,8 @@ struct Guitar : GuitarKind {
         const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f), in.sweep); // a string reached in a strum clicks lighter
         md.startLater(pre);
         if (K.loss > 0) { // 1.14: the solid electrics. The palm's grip: light at .58 (100 dB a second at 250 Hz), firm at .71, heavy at .84, a dead note above
-            const float palmDb = 40 * std::exp2(2.2f * (palm + dead * dead)) * std::min(1.f, palm / .15f), rung = std::max(byKey(note, K.tau, K.per) * (mute < .3f ? std::exp2((.3f - mute) / .3f * .5f) : 1.f) * (open ? 1.25f : 1.f), .05f) * (1 + .15f * stroke.bi()) * (in.harm ? 1.5f : 1.f);
-            gs.solid(md, K, in.hz, rung, palmDb, std::exp2(.4f * stroke.bi()), rng, in.harm ? 5 : GuitarString::kParts, own); liftMul = 1;
+            const float palmDb = 40 * std::exp2(2.2f * palm + 1.12f * dead * dead) * std::min(1.f, palm / .15f), /* a dead note: 400 dB a second at 250 Hz, as two players' damped strokes fall (1.16; it was 840, a tick) */ rung = std::max(byKey(note, K.tau, K.per) * (mute < .3f ? std::exp2((.3f - mute) / .3f * .5f) : 1.f) * (open ? 1.25f : 1.f), .05f) * (1 + .15f * stroke.bi()) * (in.harm ? 1.5f : 1.f);
+            gs.solid(md, K, in.hz, rung, palmDb, dead, std::exp2(.4f * stroke.bi()), rng, in.harm ? 5 : GuitarString::kParts, own); liftMul = 1;
         } else gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 1, 1, 1, in.harm ? 5 : GuitarString::kParts);
         if (K.courses >= 2) { // 1.13: each pair is tuned its own way, as on a real twelve-string (3 to 8 cents, the octave strings a shade sharp), and the stroke reaches the second string of the pair 1 to 3 ms after the first: the thin octave string sits above and goes first on a down stroke, last on an up stroke
             const uint32_t hs = (uint32_t)(s * 2654435761u + m * 40503u); const float cents = 3 + 5 * ((hs >> 8) % 1000) / 999.f, sign = K.courses == 3 && s < 4 ? 1.f : ((hs >> 20) & 1 ? 1.f : -1.f);

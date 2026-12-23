@@ -62,22 +62,41 @@ inline int chopCode(char c) { if (c >= 'A' && c <= 'Z') return c - 'A'; if (c >=
 // played), then events of nine characters: start (2), length (2), the voicing or the fret, the strings as six bits, velocity
 // step, kind + 8 x palm, (push + 8) + 16 x stagger. A strum becomes one note per string. Returns the count, 0 without one.
 // A solo may be longer than its phrase (1.14), eight bars over the phrase's two bars of chords: its text then starts with 32 + its bars.
+// A lick (1.16) is a performance and nothing else: 48 ticks a beat, its pushes in steps of 3 ms, and 32 on the kind marks the one stroke that goes into the echo.
+inline bool chopIsLick(int index) { return index >= kNumPhrases; }
 inline int chopBars(const ChopInfo& c, bool guitar) { const int k = guitar && c.play ? chopCode(c.play[0]) : 0; return std::max(1, k > 32 ? k - 32 : (int)c.bars); }
 inline int decodePlay(int index, ChopNote* out, int most) {
     if (index < 0 || index >= kNumChops || !kChops[index].play) return 0;
+    const bool lick = chopIsLick(index); const float fine = lick ? .25f : 1.f; const int lean = lick ? 3 : 1;
     const char* s = kChops[index].play; int n = 0; if (chopCode(*s) > 32) ++s; const int nv = std::min(chopCode(*s++), 16); int8_t fret[16][6];
     for (int v = 0; v < nv; ++v) for (int k = 0; k < 6; ++k) fret[v][k] = (int8_t)(chopCode(*s++) - 1);
     for (; s[0] && s[1] && s[2] && s[3] && s[4] && s[5] && s[6] && s[7] && s[8] && n < most; s += 9) {
         const int at = chopCode(s[0]) << 6 | chopCode(s[1]), len = chopCode(s[2]) << 6 | chopCode(s[3]), c = chopCode(s[4]), mask = chopCode(s[5]); const float vel = (chopCode(s[6]) + 1) / 64.f;
-        const int kp = chopCode(s[7]), ps = chopCode(s[8]); const uint8_t how = (uint8_t)((kp & 7) | ((kp >> 3) & 3) << 3 | (ps >> 4) << 5); const int8_t push = (int8_t)((ps & 15) - 8);
-        if ((kp & 7) == kPlayDown || (kp & 7) == kPlayUp || (kp & 7) == kPlayChk) { if (c >= nv) continue; for (int k = 0; k < 6 && n < most; ++k) if ((mask >> k & 1) && fret[c][k] >= 0) out[n++] = {(float)at, (float)len, fret[c][k], 0, vel, (uint8_t)(k + 1), how, push}; }
-        else { int k = 0; while (k < 5 && !(mask >> k & 1)) ++k; out[n++] = {(float)at, (float)len, (int8_t)std::min(c, 24), 0, vel, (uint8_t)(k + 1), how, push}; }
+        const int kp = chopCode(s[7]), ps = chopCode(s[8]); const uint8_t how = (uint8_t)((kp & 7) | ((kp >> 3) & 3) << 3 | (ps >> 4 & 3) << 5 | (kp >> 5) << 7); const int8_t push = (int8_t)(((ps & 15) - 8) * lean);
+        if ((kp & 7) == kPlayDown || (kp & 7) == kPlayUp || (kp & 7) == kPlayChk) { if (c >= nv) continue; for (int k = 0; k < 6 && n < most; ++k) if ((mask >> k & 1) && fret[c][k] >= 0) out[n++] = {at * fine, len * fine, fret[c][k], 0, vel, (uint8_t)(k + 1), how, push}; }
+        else { int k = 0; while (k < 5 && !(mask >> k & 1)) ++k; out[n++] = {at * fine, len * fine, (int8_t)std::min(c, 24), 0, vel, (uint8_t)(k + 1), how, push}; }
     }
     return n;
+}
+// Lowest note of a phrase's root for each role, by pitch class: bass from A1, chords and arps from A3, leads from E4.
+inline int chopRootNote(int role, int pc) { const int r = ((pc % 12) + 12) % 12; return role == 0 ? 33 + (r - 9 + 12) % 12 : role == 2 ? 64 + (r - 4 + 12) % 12 : 57 + (r - 9 + 12) % 12; }
+// The strings a lick is written for (ChopInfo::inst), low to high, as the keys that sound them: guitar, banjo (its short fifth string last), mandolin, ukulele, bass (the low B last).
+enum { kLickGuitar, kLickBanjo, kLickMandolin, kLickUkulele, kLickBass, kLickKinds };
+inline constexpr int kLickOpen[kLickKinds][6] = {{40, 45, 50, 55, 59, 64}, {50, 55, 59, 62, 67, 67}, {55, 62, 69, 76, 76, 76}, {60, 64, 67, 69, 69, 69}, {40, 45, 50, 55, 35, 35}}, kLickStrings[kLickKinds] = {6, 5, 4, 4, 5};
+// The key a lick's note sounds, as written: a harmonic's partial and a bend's goal included.
+inline int chopLickKey(const ChopInfo& c, const ChopNote& x, bool goal = false) {
+    const int s = std::clamp(x.str - 1, 0, 5), k = chopKind(x), o = kLickOpen[c.inst][s], b = x.how >> 3 & 3;
+    return k == kPlayHarmonic ? o + (x.deg == 5 ? 24 : x.deg == 7 ? 19 : x.deg == 4 || x.deg == 9 ? 28 : 12) : o + x.deg + (goal && k == kPlayBend ? b == 3 ? 2 : b : 0);
 }
 // The phrase as written, in ticks. Returns the count.
 inline int decodeChop(int index, ChopNote* out, int most) {
     if (index < 0 || index >= kNumChops) return 0;
+    if (chopIsLick(index)) { // a lick on a sound that has no strings: its notes, without the hand's noises
+        const ChopInfo& c = kChops[index]; const int root = chopRootNote(c.role, c.root), n = decodePlay(index, out, most); int k = 0;
+        for (int i = 0; i < n; ++i) { ChopNote x = out[i]; if (chopKind(x) == kPlayChk) continue; const int q = chopLickKey(c, x, true) - root, o = q >= 0 ? q / 12 : -((11 - q) / 12), r = q - 12 * o; int d = 6; while (d > 0 && kChopSteps[c.scale][d] > r) --d;
+            out[k++] = {x.at, x.len, (int8_t)std::clamp(d + 7 * o, -24, 39), (int8_t)(r - kChopSteps[c.scale][d]), x.vel}; }
+        return k;
+    }
     const char* s = kChops[index].notes; int n = 0;
     for (; s[0] && s[1] && s[2] && s[3] && s[4] && s[5] && n < most; s += 6) {
         const int at = chopCode(s[0]) << 6 | chopCode(s[1]), len = chopCode(s[2]) << 6 | chopCode(s[3]), deg = chopCode(s[4]) - 24, x = chopCode(s[5]);
@@ -100,24 +119,24 @@ struct ChopSettings {
     int32_t flair = 0, seed = 1;
     Part part[4] = {{4, 8, 2, 50}, {2, 16, 0, 50}, {1, 16, 0, 25}, {0, 4, 2, 100}}; // Fills, Variations, Hits, Pauses
     int32_t genre = -1, sub = -1, role = -1, page = 0; // the window's filters, so it opens where you left it
+    int32_t lent = 0;      // 1: the lick a preset opened with (1.16). It leaves with the preset; a phrase you chose yourself stays
     bool operator==(const ChopSettings& o) const { return !std::memcmp(this, &o, sizeof o); }
     bool operator!=(const ChopSettings& o) const { return !(*this == o); }
 
-    static constexpr int kFields = 31;
-    void toInts(int32_t* v) const { int k = 0; for (int32_t x : {on, chop, key, scale, octave, speed, swing, loose, hold, flair, seed}) v[k++] = x; for (const Part& p : part) for (int32_t x : {p.every, p.len, p.pos, p.amount}) v[k++] = x; for (int32_t x : {genre, sub, role, page}) v[k++] = x; }
+    static constexpr int kFields = 32;
+    void toInts(int32_t* v) const { int k = 0; for (int32_t x : {on, chop, key, scale, octave, speed, swing, loose, hold, flair, seed}) v[k++] = x; for (const Part& p : part) for (int32_t x : {p.every, p.len, p.pos, p.amount}) v[k++] = x; for (int32_t x : {genre, sub, role, page, lent}) v[k++] = x; }
     // Anything out of range falls back to its default, so a damaged file plays something sensible.
     void fromInts(const int32_t* v, int count) {
         const ChopSettings d; *this = d; int32_t* f[kFields] = {&on, &chop, &key, &scale, &octave, &speed, &swing, &loose, &hold, &flair, &seed};
-        int k = 11; for (Part& p : part) for (int32_t* x : {&p.every, &p.len, &p.pos, &p.amount}) f[k++] = x; for (int32_t* x : {&genre, &sub, &role, &page}) f[k++] = x;
-        static const int lo[kFields] = {0, 0, -1, 0, -2, 0, -1, 0, 0, 0, INT32_MIN, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1, -1, -1, 0};
-        static const int hi[kFields] = {1, kNumChops - 1, 11, kChopScales, 2, 2, 100, 1, 1, 1, INT32_MAX, 8, 16, 2, 100, 8, 16, 2, 100, 8, 16, 2, 100, 8, 16, 2, 100, kChopGenres - 1, kChopSubsMost - 1, kChopRoles - 1, 1000};
+        int k = 11; for (Part& p : part) for (int32_t* x : {&p.every, &p.len, &p.pos, &p.amount}) f[k++] = x; for (int32_t* x : {&genre, &sub, &role, &page, &lent}) f[k++] = x;
+        static const int lo[kFields] = {0, 0, -1, 0, -2, 0, -1, 0, 0, 0, INT32_MIN, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1, -1, -1, 0, 0};
+        static const int hi[kFields] = {1, kNumChops - 1, 11, kChopScales, 2, 2, 100, 1, 1, 1, INT32_MAX, 8, 16, 2, 100, 8, 16, 2, 100, 8, 16, 2, 100, 8, 16, 2, 100, kChopGenres - 1, kChopSubsMost - 1, kChopRoles - 1, 1000, 1};
         for (int i = 0; i < kFields && i < count; ++i) if (v[i] >= lo[i] && v[i] <= hi[i]) *f[i] = v[i];
     }
 };
+inline int lickNamed(const char* name) { for (int i = kNumPhrases; i < kNumChops; ++i) if (!std::strcmp(kChops[i].name, name)) return i; return -1; } // a preset opens with the lick of its own name
 inline const char* const kFlairParts[4] = {"Fills", "Variations", "Hits", "Pauses"};
 
-// Lowest note of a phrase's root for each role, by pitch class: bass from A1, chords and arps from A3, leads from E4.
-inline int chopRootNote(int role, int pc) { const int r = ((pc % 12) + 12) % 12; return role == 0 ? 33 + (r - 9 + 12) % 12 : role == 2 ? 64 + (r - 4 + 12) % 12 : 57 + (r - 9 + 12) % 12; }
 // The scale a phrase plays in: as written, or the player's, or as written turned major or minor to fit a held chord.
 // A minor phrase over a major chord becomes Mixolydian and a major one over a minor chord Dorian: the chords keep their place.
 inline int chopScaleFor(const ChopSettings& s, int written, int chordMinor /* -1 none, 0 major, 1 minor */) {
@@ -139,20 +158,22 @@ struct ChopDice { uint32_t s; float next() { s ^= s << 13; s ^= s >> 17; s ^= s 
 // With `guitar` set, a phrase written as a guitar performance plays that way (its strings, frets, strokes), the capo shift for the
 // key of pitch class `rootPc` in each note's `alt`; otherwise, and for any other instrument, its notes.
 // `neck` puts the notes on the instrument's strings (1.16): then every note knows its key, for a held chord that is major (0), minor (1) or neither (-1).
+// `held` is that chord whole, a bit for each semitone over its root: a lick plays its seventh or its fourth too.
 // The key a phrase of plain notes has its root on, on these strings: a bass within an octave of its lowest string, the rest where the whole phrase fits.
 inline int chopHome(const ChopSettings& s, const ChopInfo& info, int rootPc, const ChopNeck& neck) {
     const int lo = neck.lo(), top = neck.top(); int home = chopRootNote(info.role, rootPc); if (info.role == 0) return std::max(lo, lo + ((home - lo) % 12 + 12) % 12 + 12 * s.octave);
     ChopNote w[kChopMost]; const int m = decodeChop(std::clamp((int)s.chop, 0, kNumChops - 1), w, kChopMost); int under = 99, over = -99; for (int i = 0; i < m; ++i) { const int q = chopSemis(w[i].deg, info.scale, w[i].alt); under = std::min(under, q); over = std::max(over, q); }
     home += 12 * s.octave; while (home + over > top && home + under - 12 >= lo) home -= 12; while (home + under < lo && home + over + 12 <= top) home += 12; return home;
 }
-inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, const ChopNeck& neck);
-inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true, int tuning = 0, const ChopNeck* neck = nullptr, int minor = -1) {
+inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, uint32_t held, const ChopNeck& neck);
+inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true, int tuning = 0, const ChopNeck* neck = nullptr, int minor = -1, uint32_t held = 1) {
     const int heldPc = rootPc; if (neck) rootPc += neck->shape; // a baritone's A shape sounds E
     const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index];
-    const bool perf = guitar && info.play && !(neck && neck->bass && info.role == 0); /* a bass line on a bass goes through a bass player's hands, written performance or not */ const int bars = chopBars(info, perf), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role) && !perf;
+    const bool lick = chopIsLick(index), perf = guitar && info.play && (lick || !(neck && neck->bass && info.role == 0)); /* a bass line on a bass goes through a bass player's hands, written performance or not */ const int bars = chopBars(info, perf), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role) && !perf;
     int n = perf ? decodePlay(index, out, most) : decodeChop(index, out, most); if (!n) return 0;
     int lo = 99, hi = -99; for (int i = 0; i < n; ++i) { lo = std::min(lo, (int)out[i].deg); hi = std::max(hi, (int)out[i].deg); }
-    if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12;
+    if (perf && lick) { const int shift = chopLickShift(info, rootPc); for (int i = 0; i < n; ++i) out[i].alt = (int8_t)shift; }
+    else if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12;
         // written in A: the capo moves it to the key, as low on the neck as the phrase allows. In drop D or DADGAD (1.13) a lowered string reaches two frets
         // further down, and a note that would fall under its own nut moves to a lowered string below that has its pitch, so a riff in D lands on the low D
         static const int kStd[6] = {40, 45, 50, 55, 59, 64}; auto off = [&](int s) { return tuning > 0 && tuning < 3 && s >= 0 && s < 6 ? (int)kTuningOffsets[tuning][s] : 0; };
@@ -243,7 +264,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
 
     const bool bassist = guitar && !perf && role == 0 && neck && neck->bass; // a bass phrase that is only notes, on a bass guitar (1.16): a player makes a line of it
     if (bassist) n = chopBassLine(out, n, most, bars, pass, info, (uint32_t)s.seed, index, chopHome(s, info, heldPc, *neck), neck->lo(), neck->top(), chopScaleFor(s, info.scale, minor), !(s.flair && s.part[0].every > 0 && s.part[0].amount > 0));
-    std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at != b.at ? a.at < b.at : a.deg < b.deg; });
+    std::sort(out, out + n, [lick](const ChopNote& a, const ChopNote& b) { return a.at != b.at ? a.at < b.at : lick && a.str != b.str ? a.str < b.str : a.deg < b.deg; });
     if (line) { // one at a time: a note ends where the next begins (a written overlap of a tick is a slide and stays)
         int k = 0; for (int i = 0; i < n; ++i) { if (k && out[k - 1].at == out[i].at) { out[k - 1] = out[i]; continue; } out[k++] = out[i]; } n = k;
         for (int i = 0; i + 1 < n; ++i) if (out[i].at + out[i].len > out[i + 1].at + 1.01f) out[i].len = std::max(.5f, out[i + 1].at - out[i].at);
@@ -251,7 +272,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
     } else { // the same note twice at once is one note
         int k = 0; for (int i = 0; i < n; ++i) { bool twice = false; for (int j = k - 1; j >= 0 && out[j].at == out[i].at; --j) twice |= out[j].deg == out[i].deg && out[j].alt == out[i].alt && out[j].str == out[i].str; if (!twice) out[k++] = out[i]; } n = k;
     }
-    if (perf) { // one note at a time on a string: it ends where the next on that string begins; the hand is never dead on the beat
+    if (perf && !lick) { // one note at a time on a string: it ends where the next on that string begins; the hand is never dead on the beat
         auto trim = [&]() { for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) if (j != i && out[j].str == out[i].str && out[j].at > out[i].at + .01f && out[i].at + out[i].len > out[j].at + 1.01f) { const int kj = out[j].how & 7; out[i].len = std::max(.5f, out[j].at - out[i].at + (kj == 4 || kj == 5 || kj == 7 ? 1 : 0)); } }; // a hammer, slide or bend takes over the ringing string: it keeps a tick of overlap (1.13: a chord's string too)
         trim();
         const float tick = info.bpm / 5000.f, h = .5f + human; // ms to ticks at the written tempo; the Human knob scales every slop below
@@ -317,15 +338,17 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
         for (int i = 0; i < n; ++i) { const float a = shift(out[i].at), e = shift(out[i].at + out[i].len); out[i].at = a; out[i].len = std::max(.5f, e - a); }
     }
     if (bassist) chopBassFeel(out, n, bars, pass, info, (uint32_t)s.seed, index, human);
+    if (perf && lick) chopLickFeel(out, n, bars, pass, info, (uint32_t)s.seed, index, human, fingers);
     if (s.loose) { ChopDice d{chopHash((uint32_t)s.seed, (uint32_t)index, (uint32_t)pass, 99)}; for (int i = 0; i < n; ++i) { const float j = (d.next() - .5f) * .5f, v = (d.next() - .5f) * .16f; if (out[i].at > .5f) out[i].at += j; out[i].vel = std::clamp(out[i].vel + v, 1 / 16.f, 1.f); } }
     const float beat = (s.speed == 0 ? 2.f : s.speed == 2 ? .5f : 1.f) / kChopTicks; // ticks to beats
     for (int i = 0; i < n; ++i) { out[i].at = std::max(0.f, out[i].at) * beat; out[i].len *= beat; }
     std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
-    return neck && neck->strings ? chopOnNeck(out, n, s, info, perf, heldPc, minor, *neck) : n;
+    return neck && neck->strings ? chopOnNeck(out, n, s, info, perf, heldPc, minor, held, *neck) : n;
 }
-inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, const ChopNeck& neck) {
+inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, uint32_t held, const ChopNeck& neck) {
     const int lo = neck.lo(), top = neck.top();
-    if (!perf) { // notes in scale steps: the phrase as a whole goes to the octave where the instrument has it, and what still lies outside moves by an octave of its own
+    if (perf && chopIsLick(std::clamp((int)s.chop, 0, kNumChops - 1))) chopLickOnNeck(out, n, s, info, minor, held, neck);
+    else if (!perf) { // notes in scale steps: the phrase as a whole goes to the octave where the instrument has it, and what still lies outside moves by an octave of its own
         const int scale = chopScaleFor(s, info.scale, minor), home = chopHome(s, info, rootPc, neck);
         for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; x.key = (int16_t)neck.inside(home + chopSemis(x.deg, scale, x.alt)); if (info.role == 0 && neck.bass) x.str = (uint8_t)(std::max(neck.stringFor(x.key), 0) + 1); } // a bass player's note has a string
     } else { // a guitar performance: strings and frets as written for six strings in A, the capo in `alt`

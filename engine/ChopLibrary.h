@@ -3,12 +3,12 @@
 #pragma once
 #include <cstdint>
 namespace engine {
-struct ChopInfo { const char* name; uint8_t genre, sub, role, bars, scale, bpm, swing; const char* notes; const char* play; }; // play (1.12): the phrase as a guitar performance, or none
-constexpr int kChopGenres = 7, kChopSubsMost = 10, kChopRoles = 4;
-inline const char* const kChopGenreNames[kChopGenres] = {"Trance", "House", "Hip-Hop", "Jazzy", "Rock", "Acoustic", "Electronic"};
+struct ChopInfo { const char* name; uint8_t genre, sub, role, bars, scale, bpm, swing; const char* notes; const char* play; uint8_t inst = 0, root = 9, major = 0, loose = 0; }; // play (1.12): the phrase as a guitar performance, or none. The last four are a lick's (1.16, LickLibrary.h)
+constexpr int kChopGenres = 8, kChopSubsMost = 10, kChopRoles = 4, kNumPhrases = 1800, kLicks = 7; // the phrases, and after them the licks, a genre of their own
+inline const char* const kChopGenreNames[kChopGenres] = {"Trance", "House", "Hip-Hop", "Jazzy", "Rock", "Acoustic", "Electronic", "Licks"};
 inline const char* const kChopRoleNames[kChopRoles] = {"Bass", "Chords", "Lead", "Arp"};
-inline const int kChopSubCount[kChopGenres] = {6, 10, 8, 6, 4, 4, 6};
-inline const char* const kChopSubNames[kChopGenres][kChopSubsMost] = {{"Progressive", "Uplifting", "Psytrance", "Tech trance", "Classic 90s", "Melodic techno"}, {"Deep house", "Tech house", "Progressive house", "Melodic house", "Afro house", "Garage", "Piano house", "Bass house", "Future and slap house", "Disco and French"}, {"Boom bap", "Trap", "Drill", "Lo-fi", "West Coast", "Phonk", "Melodic trap", "R&B"}, {"Neo soul", "Walking", "Two-five comping", "Jazz house keys", "Bebop lines", "Modal and fusion"}, {"Heavy metal", "Hard rock", "Country", "Punk"}, {"Jazz", "Soul", "Blues", "House"}, {"Synthwave", "Techno", "Drum & Bass", "Ambient", "Pop", "Breakbeat"}};
+inline const int kChopSubCount[kChopGenres] = {6, 10, 8, 6, 4, 4, 6, 10};
+inline const char* const kChopSubNames[kChopGenres][kChopSubsMost] = {{"Progressive", "Uplifting", "Psytrance", "Tech trance", "Classic 90s", "Melodic techno"}, {"Deep house", "Tech house", "Progressive house", "Melodic house", "Afro house", "Garage", "Piano house", "Bass house", "Future and slap house", "Disco and French"}, {"Boom bap", "Trap", "Drill", "Lo-fi", "West Coast", "Phonk", "Melodic trap", "R&B"}, {"Neo soul", "Walking", "Two-five comping", "Jazz house keys", "Bebop lines", "Modal and fusion"}, {"Heavy metal", "Hard rock", "Country", "Punk"}, {"Jazz", "Soul", "Blues", "House"}, {"Synthwave", "Techno", "Drum & Bass", "Ambient", "Pop", "Breakbeat"}, {"Funk and soul", "Blues", "Rock", "Metal", "Country and folk", "Latin", "Reggae and dub", "Hip-Hop and lo-fi", "Pop and indie", "Dance"}};
 inline const ChopInfo kChops[] = {
     {"Glow Bass", 0, 0, 0, 8, 0, 126, 0, "AGAFYcASAFYeAeAFYcAqAFYeA2AFXcBCAFXeBOAFXcBaAFXeBmAFWcByAFWeB-AFWcCKAFWeCWAFXcCiAFXeCuAFXcC6AFXeDGAFYcDSAFYeDeAFYcDqAFYeD2AFXcECAFXeEOAFXcEaAFXeEmAFWcEyAFWeE-AFWcFKAFWeFWAFXcFiAFXeFuAFXcF6AFXe"},
     {"Glow Chords", 0, 0, 1, 8, 0, 126, 0, "AGADacAGADccAGADebAGADfcAPADaZAPADcZAPADeaAPADfZAYADadAYADcdAYADedAYADfdAhADaaAhADcaAhADeaAhADfaAqADabAqADccAqADecAqADfcA2ADZbA2ADbbA2ADdcA2ADecA_ADZaA_ADbaA_ADdaA_ADeZBIADZeBIADbdBIADdcBIADedBRADZaBRADbaBRADdZBRADeaBaADZcBaADbcBaADdcBaADecBmADacBmADccBmADdbBmADfbBvADaZBvADcaBvADdZBvADfaB4ADadB4ADcdB4ADddB4ADfdCBADaZCBADcaCBADdZCBADfZCKADacCKADccCKADdbCKADfcCWADZcCWADbcCWADdcCWADecCfADZaCfADbZCfADdaCfADeZCoADZdCoADbeCoADddCoADedCxADZZCxADbaCxADdaCxADeZC6ADZcC6ADbcC6ADdcC6ADecDGADacDGADccDGADecDGADfcDPADaZDPADcZDPADeaDPADfZDYADadDYADceDYADedDYADfdDhADaZDhADcaDhADeaDhADfZDqADacDqADcbDqADecDqADfbD2ADZcD2ADbcD2ADdcD2ADebD_ADZaD_ADbaD_ADdaD_ADeaEIADZcEIADbdEIADddEIADedERADZZERADbZERADdZERADeZEaADZcEaADbbEaADdcEaADebEmADacEmADcbEmADdcEmADfcEvADaZEvADcaEvADdaEvADfaE4ADacE4ADcdE4ADddE4ADfdFBADaaFBADcaFBADdaFBADfZFKADacFKADccFKADdcFKADfcFWADZbFWADbcFWADdbFWADebFfADZZFfADbZFfADdaFfADeZFoADZdFoADbdFoADddFoADedFxADZZFxADbZFxADdZFxADeaF6ADZcF6ADbbF6ADdcF6ADec"},
@@ -1810,6 +1810,7 @@ inline const ChopInfo kChops[] = {
     {"Mist Chords", 6, 5, 1, 2, 0, 134, 14, "AAAFYeAAAFafAAAFceAAAFeeAJAFYZAJAFaZAJAFcaAJAFeZAbAFYaAbAFaaAbAFcZAbAFeaAkAFYdAkAFadAkAFcdAkAFedAwAFYeAwAFaeAwAFbeAwAFdeA5AFYaA5AFaZA5AFbZA5AFdaBLAFYaBLAFaaBLAFbZBLAFdZBUAFYdBUAFadBUAFbeBUAFdd"},
     {"Mist Lead", 6, 5, 2, 2, 0, 134, 14, "ADADcbAJAGbaASADacAYAGceAhADeaAnAGcaAwAGaeA5ADZbA_AGaaBLADZbBOAGbdBaADad"},
     {"Mist Arp", 6, 5, 3, 2, 0, 134, 14, "AGACYcAPACcaAYACacAeACcbAqACYcA2ACbcA_ACaaBIACbdBOACYbBaACbc"},
+#include "LickLibrary.h" // the licks (1.16), tools/licks_116.py
 };
 constexpr int kNumChops = (int)(sizeof kChops / sizeof kChops[0]);
 } // namespace engine

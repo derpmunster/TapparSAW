@@ -348,8 +348,14 @@ def write(rows, path='engine/ChopLibrary.h'):
         if line.startswith('    {"'):
             r = rows[k]; k += 1
             if r.get('play'): line = line[:-2] + ', "%s"},' % r['play']
-        elif line.startswith('struct ChopInfo'): line = 'struct ChopInfo { const char* name; uint8_t genre, sub, role, bars, scale, bpm, swing; const char* notes; const char* play; }; // play (1.12): the phrase as a guitar performance, or none'
+        elif line.startswith('struct ChopInfo'): line = "struct ChopInfo { const char* name; uint8_t genre, sub, role, bars, scale, bpm, swing; const char* notes; const char* play; uint8_t inst = 0, root = 9, major = 0, loose = 0; }; // play (1.12): the phrase as a guitar performance, or none. The last four are a lick's (1.16, LickLibrary.h)"
         elif line.startswith('// Axechops library'): line = '// Axechops library (TapparSAW 1.9, 1.12): written by tools/chops_112.py. Do not edit by hand; run the script again.'
+        # 1.16: the licks are a genre of their own after the phrases, written by tools/licks_116.py
+        elif line.startswith('constexpr int kChopGenres'): line = 'constexpr int kChopGenres = 8, kChopSubsMost = 10, kChopRoles = 4, kNumPhrases = 1800, kLicks = 7; // the phrases, and after them the licks, a genre of their own'
+        elif line.startswith('inline const char* const kChopGenreNames'): line = line.replace('"Electronic"}', '"Electronic", "Licks"}')
+        elif line.startswith('inline const int kChopSubCount'): line = line.replace('};', ', 10};')
+        elif line.startswith('inline const char* const kChopSubNames'): line = line.replace('"Breakbeat"}}', '"Breakbeat"}, {"Funk and soul", "Blues", "Rock", "Metal", "Country and folk", "Latin", "Reggae and dub", "Hip-Hop and lo-fi", "Pop and indie", "Dance"}}')
+        elif line == '};': out.append('#include "LickLibrary.h" // the licks (1.16), tools/licks_116.py')
         out.append(line)
     assert k == len(rows); open(path, 'w').write('\n'.join(out))
 if __name__ == '__main__':

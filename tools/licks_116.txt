@@ -1,0 +1,166 @@
+# The licks of TapparSAW 1.16, written the way a guitarist writes tab. tools/licks_116.py reads this file and explains every sign.
+# A preset opens with the lick of its own name.
+
+== Funk Guitar Chops
+guitar, Funk and soul, chords, E mixolydian, 102 bpm, swing 10, strum fast, loose 7, late 6, vel .72
+E9   x 7 6 7 7 7
+E13  x 7 6 7 7 9
+Eb9  x 6 5 6 6 6
+1 | E9v! - xv E9^_' | xv . E9v_ x^ | xv E9^! - . | xv x^' E9v_ E9^_' |
+2 | xv E9^_ xv' x^' | E9v! - . x^' | xv . E9v_' E9^_ | xv x^' E13v! - |
+3 | E9v! - xv E9^_' | xv' x^' E9v_ . | xv E9^! - x^' | E9v_ x^' E13v! E9^_' |
+4 | G9+B9! - G7+B7_ . | G4+B5 G6h - G4+B3_ | . x^' G4+B5_ G4+B3' | - . A5_ A6_ |
+5 | E9v! - xv E9^_' | xv' . E9v_ x^' | xv E9^_! . x^' | xv Eb9^_' E9v! - |
+6 | . x^' E9v_ E9^_' | xv . xv' E9^! | - x^' xv . | E9v_' x^' E13v! E9^_' |
+7 | E9v! . xv E9^_' | E9v_ x^' xv' E9^! | - . E9v_' x^' | xv E9^_' E9v_ x^' |
+8 | E9v_! . . G7 | G9! - B7_ G9_' | G7 G9h - D9_ | G7_ . A5_ A6_ |
+
+== Funk Sixteenths
+guitar, Funk and soul, chords, A dorian, 100 bpm, swing 14, strum fast, loose 7, late 6, vel .7
+Am7  x x 5 5 5 5
+D9   x 5 4 5 5 5
+1 | Am7v! D7h xv' x^' | xv Am7^_ xv' x^' | Am7v_' x^' xv Am7^! | xv' x^' Am7v_ x^' |
+2 | xv Am7^_' Am7v! x^' | xv' x^ Am7v_ Am7^_' | xv x^' D9v! H7h | xv' D9^_ xv x^' |
+3 | Am7v! x^' xv' Am7^_ | xv x^' Am7v_' x^' | Am7v! D7h xv' Am7^_ | xv x^' xv' Am7^_' |
+4 | Am7v_! x^' . H5 | B8 B5_ G7! - | G5 G7h D7_ . | G5' - D7_ D5 |
+5 | Am7v! x^' xv' x^ | Am7v_ Am7^_' xv' x^' | xv Am7^! xv' x^' | Am7v_' x^' D9v! H7h |
+6 | D9v_! x^' xv' D9^_ | xv x^' D9v_' H7h | xv' D9^_ xv x^' | D9v! x^' xv' D9^_' |
+7 | Am7v! D7h xv' x^' | Am7v_ x^' xv Am7^_ | xv' x^' Am7v! x^' | xv' Am7^_' Am7v_ x^' |
+8 | xv Am7^_ . D7' | G5 G7h - B5! | - G7_ B5 B8 | H5! - . x^' |
+
+== Disco Scratch
+guitar, Funk and soul, chords, A dorian, 118 bpm, swing 6, strum fast, loose 6, late 4, vel .7
+Am9  x x 7 5 8 7
+D9   x 5 4 5 5 x
+1 | xv' x^' Am9v_! x^' | xv x^' xv' Am9^_ | xv x^' Am9v_ x^' | xv Am9^_' xv' x^' |
+2 | xv' x^' Am9v_! x^' | xv Am9^_' xv' x^' | xv x^' xv' Am9^! | xv x^' Am9v_ Am9^_' |
+3 | xv' x^' D9v_! x^' | xv x^' xv' D9^_ | xv D9^_' xv' x^' | D9v! - x^' D9^_' |
+4 | D7+B10! . D7+B10_' . | D5+B8_ . . D7+B10 | . . A7+G9_' . | D5+B8_ x^' D7+B10! - |
+5 | xv' x^' Am9v_! x^' | xv x^' Am9v_' Am9^_ | xv x^' xv' Am9^_' | xv x^' Am9v_! x^' |
+6 | xv' Am9^_ xv x^' | Am9v_! x^' xv' x^' | xv Am9^_' xv' Am9^! | - x^' xv x^' |
+7 | xv' x^' D9v_! x^' | xv D9^_' xv' x^' | D9v_ x^' xv' D9^! | xv x^' D9v_' x^' |
+8 | A7+G9! . . D5+B8_ | . D7+B10_' . . | D7+B10! - D5+B8_' . | A7+G9_ . D5+B8_ x^' |
+
+== DNB Guitar Stab
+guitar, Dance, lead, E minor, 174 bpm, strum fast, loose 6, late 4, vel .72
+Em9    x 7 5 7 7 x
+Cmaj9  x 3 2 4 3 x
+D9     x 5 4 5 5 x
+1 | Em9v! - . Em9^_ | . . B5 - | B7 - B8! - | . . . . |
+2 | . . Em9v_ . | . . B8 B7h | B5! - - - | - . x^' . |
+3 | Em9v! - . Em9^_ | . . B5 - | B7 - B3! - | . . . . |
+4 | . . Em9v_ . | . . B3 B5h | - - B3_ . | B5! - - . |
+5 | Cmaj9v! - . Cmaj9^_ | . . B8 - | B7 - B5! - | . . . . |
+6 | . . Cmaj9v_ . | . . B10! B8h | - - B7 - | - . x^' . |
+7 | D9v! - . D9^_ | . . B7 - | B5 - B3! - | . . . . |
+8 | . . Em9v_ . | . . G7 G9h | - - B5! - | - - . x^' |
+
+== Dub Guitar Skank
+guitar, Reggae and dub, chords, A minor, 72 bpm, strum fast, loose 9, late 8, vel .72
+Am  x x 7 5 5 5
+G   x x 5 4 3 3
+Dm  x x 7 7 6 5
+1 | . . Am^! . | . xv' Am^_ . | . . Am^! . | . . Am^_' x^' |
+2 | . . Am^! . | . . Am^_' Am^_ | . . Am^! . | . xv' Am^_ . |
+3 | . . Dm^! . | . . Dm^_ . | . x^' Dm^! . | . . Dm^_' . |
+4 | . . G^! . | . xv' G^_' . | . . G^! x^' | . . Am^!* - |
+5 | . . Am^! . | . . Am^_ x^' | . xv' Am^! . | . . Am^_' Am^_' |
+6 | . . Am^! . | x^' . Am^_ . | . . Am^! . | . x^' Am^_' . |
+7 | . . Dm^! . | . . Dm^_ Dm^_' | . . Dm^! . | . xv' Dm^_ . |
+8 | . . G^! . | . . G^_' . | . x^' G^ . | . . . Am^!* |
+
+== Dubstep Guitar Riff
+guitar, Metal, chords, E phrygian, 140 bpm, strum fast, loose 5, late 3, vel .78, palm M
+E5  0 2 2 x x x
+F5  1 3 3 x x x
+G5  3 5 5 x x x
+Bb5 6 8 8 x x x
+1 | E0! . E0' . | E0 E0' . E0 | E5v! - - - | - - - . |
+2 | . . . . | E0 . E3 . | E0! . . F5v_ | . . E0 . |
+3 | E0! . E0' . | E0 E0' . E0 | G5v! - - - | - . F5v! - |
+4 | E0! . . E0' | . . E1 . | E0! . . . | . . . . |
+5 | E0! . E0' . | {E0 E0' E0'}4 | E5v! - - - | - - - . |
+6 | . . . E6 | E5 . E3 . | E0! . . Bb5v_ | . . G5v_ . |
+7 | E0! . E0' E0' | . E0 . E0' | F5v! - - - | G5v! - - . |
+8 | E0! . E1 . | E0 . . E0' | E5v_! . . . | . . . . |
+
+== Fingerpicked Nylon
+guitar, Country and folk, arp, A minor, 92 bpm, hand fingers, ring over, loose 13, late 5, vel .66
+1 | A0+H0! - G2, B1' | - G2, D2 B1' | A0' - B1, G2' | B3 - B1' G2, |
+2 | ;E3+B3! - D0, G0' | - D0, B3' G0' | D0' - G0, B0' | B1 - B0' G0, |
+3 | ;E1+B1! - D3, G2' | - D3, B1' G2' | A3' - G2, B0' | B0 - G2' D3, |
+4 | ;E0+B0! - D2, G1' | - D2, B0' G1' | D2' - G1 - | B0 - B3 - |
+5 | ;A3+H0! - D2, G0' | - B1, G0' D2, | A3' - G0, B1' | H1 - H3 - |
+6 | ;D0+H5! - G2, B3' | - G2, B3' G2, | A0' - B3, G2' | H3 - H1! B3' |
+7 | ;E0+H0! - D2, G1' | B3 - G1' D2, | E0' - G1, B1 | B0! - G1' D2, |
+8 | ;A0+G2! - D2, G2, | B1' - G2, D2' | A0, - - - | E0' - E4 - |
+
+== Flamenco Rasgueado
+guitar, Latin, chords, E phrygian major, 108 bpm, hand fingers, strum fast, loose 9, late 4, vel .74
+Am  x 0 2 2 1 0
+G   3 2 0 0 0 3
+F   1 3 3 2 1 0
+E   0 2 2 1 0 0
+1 | {Amv' Amv' Amv Amv!}2 - Am^' | xv! - Am^3 - | Amv - - Am^3' | xv! - Am^3' Amv' |
+2 | Amv! - - Am^3' | xv! - Am^3' - | .A0! - A2 - | A3 - A2' - |
+3 | {Gv' Gv' Gv Gv!}2 - G^' | xv! - G^3 - | Gv - G^3' G^3' | xv! - G^3 Gv' |
+4 | Fv! - - F^3' | xv! - F^3 - | .E1! - E3 - | A0 - E3' E1' |
+5 | {Ev' Ev' Ev Ev!}2 - E^' | xv! - E^3 E^3' | Fv - - F^3' | xv! - F^3' Fv' |
+6 | Ev! - - E^3' | xv! - {Ev' Ev' Ev Ev!}2 | - - E^3' - | xv! E^3' - E^3' |
+7 | Amv! - - Am^3' | Gv - G^3' - | {Fv' Fv' Fv Fv!}2 - F^3' | xv! - F^3' - |
+8 | Ev! - . . | H3 H1 H0' B3 | B1 B0' G2 G1! | {Ev' Ev' Ev Ev!}2 - - |
+
+== Mandolin Tremolo
+mandolin, Country and folk, lead, G major, 76 bpm, loose 10, late 4, vel .72, rate 11
+1 | A2t! - - - | - - - - | A5t - - - | A3t' - - - |
+2 | A2t - - - | - - - - | A2! - - - | - - - - |
+3 | A0t! - - - | - - - - | A3t - - - | A2t' - - - |
+4 | A0t - - - | - - - - | A0! - - - | - - D5' - |
+5 | D5! - A0' - | A2t - - - | - - - - | A3 - A5 - |
+6 | A3+E0t! - - - | - - - - | A5t' - - - | A3 - A2' - |
+7 | A3 - A2' - | A0t! - - - | D4t - - - | A0' - D7 - |
+8 | D5+A2! - - - | - - - - | - - D5' A0' | A2 - - . |
+
+== Banjo Roll
+banjo, Country and folk, arp, G major, 104 bpm, hand fingers, ring over, loose 7, late 2, vel .68
+1 | G0! B0' F0' H0' | D0' B0' F0' H0' | G0 G2h F0' H0' | D2' B0' F0' H0' |
+2 | G0! H0' F0' G2 | H0' F0' B0! H0' | F0' B1 H0' F0' | B0 H0' F0' H0' |
+3 | H0! B0' G0' H2 | B0' G0' H0! B0' | F0' H0' B1 G0' | F0' H0' B0 G0' |
+4 | G2! G3h B0 F0' | H0! F0' B0' G0 | D2 D4h - G0! | - H0' B0' F0' |
+5 | B1! H0' F0' B1' | H0' F0' B0! H0' | F0' G2 H0' F0' | G0 B0' H0' F0' |
+6 | G0! B0' F0' H0' | D0' B0 F0' H2! | F0' B0' H0 F0' | G2' B0' H0' F0' |
+7 | H5! F0' B0' H5' | F0' B0' H2! F0' | B0' H0 F0' B1 | F0' B0! H0' F0' |
+8 | G2! G3h B0 F0' | H0! - B0 G2 | G0! D0' D2 D4h | G0! B0' F0' H0' |
+
+== Bluegrass Banjo
+banjo, Country and folk, arp, G major, 144 bpm, hand fingers, ring over, loose 5, late 1, vel .7
+1 | G2! G3h B0 F0' | H0! B0' F0' H0' | G0! G2h F0' H0' | B0! H0' F0' H0' |
+2 | B1! B0h H0' F0' | G2! H0' F0' G0 | D4! H0' G0' F0' | G0! B0' F0' H0' |
+3 | D2! D4h G0 F0' | H0! B0' F0' H0' | H2! B0' F0' H0' | B0! G0' F0' H0' |
+4 | G2! G3h B0 F0' | H0! F0' B0' G0 | D0! D2h D4h G0! | - H0' F0' H0' |
+5 | H5! F0' B0' H5' | H2! F0' B0' H0' | B1! B3h F0' H0' | B0! H0' F0' H0' |
+6 | G0! H0' F0' B1! | H0' F0' B0! H0' | G2! B0' F0' H0' | G3! G2h G0h F0' |
+7 | D4! H0' F0' G0! | H0' F0' G2! H0' | B0! H0' F0' B1' | B3! F0' H0' F0' |
+8 | G2! G3h B0 F0' | H0! - G3 G2h | G0! D4 D2' D0' | G0! - . . |
+
+== New Wave Pick Arp
+guitar, Pop and indie, arp, A minor, 126 bpm, palm n, ring over, loose 6, late 3, vel .68
+1 | D7! G5' B5' H5! | B5' G5' D7! G5' | B5' H5' B5! G5' | D7 G5' B5! H5' |
+2 | D7! G5' B5' H5! | B5' G5' D7! G5' | B5' H5' B5! G5' | H8! B5' H5' G5' |
+3 | H8! B5' G5' H5! | B5' G5' D7! G5' | H5! B5' G5' D7' | G5' B5! H5' B5' |
+4 | H8! B5' G5' H5! | B5' G5' D7! G5' | H5! B5' G5' D7' | A7! - D7' G5' |
+5 | E5! G5' B5' D7' | H5! B5' G5' D7! | G5' B5' H5! B5' | G5' D7! G5' B5' |
+6 | E5! G5' B5' D7' | H5! B5' G5' D7! | G5' B5' H8! H5' | B5' G5! D7' G5' |
+7 | D7! . B5' H5! | - G5' D7! . | B5' H5! - G5' | B5! H5' B5' G5' |
+8 | D7! . B5' H5! | - G5' D7! . | H8! H5' B5! G5' | D7' A7! D7' G5' |
+
+== Chillout Nylon Arp
+guitar, Pop and indie, arp, A minor, 88 bpm, hand fingers, ring over, loose 14, late 6, vel .64
+1 | E5! - A3' - | D2 - G2' - | B1' - H0! - | B1' - G2, - |
+2 | D2 - A3' - | E5! - A3, - | D2' - G2' - | B1 - H0! - |
+3 | B1' - G2, - | D2 - A3' - | E5! - A3' - | D2' - G2 - |
+4 | B1' - H0! - | {B1 B3h B1h}2 G2' - | D2 - A3' - | E5! - - - |
+5 | D2' - G2' - | B1 - H0! - | B1' - G2, - | D2 - A3' - |
+6 | E5! - A3, - | D2' - G2' - | B1 - H3! - | B1' - G2, - |
+7 | D2 - A3' - | E5! - - - | D2' - G2' - | B1 - H0! - |
+8 | B1' - G2' - | D2 - {G2 G4h G2h}2 | A3' - E5! - | - - D2, G2, |

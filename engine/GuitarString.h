@@ -119,14 +119,14 @@ struct GuitarString {
     // the pick lets them go, so the wave is a train of pulses that the stiffness slowly spreads; each fades with the note's own
     // fade plus a loss that grows with its frequency; the palm (`palmDb`, dB a second at 250 Hz) takes the high partials far
     // faster than the low ones, which is a chug; and a hand that stops the string needs about a tenth of a second.
-    static float palmLoss(float f, float palmDb) { return palmDb > 0 ? palmDb / 8.686f * std::pow(f / 250, .6f) : 0; }
+    static float palmLoss(float f, float palmDb, float dead = 0) { return palmDb > 0 ? palmDb / 8.686f * std::pow(f / 250, .6f - .25f * dead) : 0; } // the fingers of a dead note lie all along the string and take its partials more alike than a palm at the bridge does (1.16)
     static float handLoss(float f) { return 48 * std::pow(std::max(f, 60.f) / 250, .3f); }
-    void solid(Modes& md, const GuitarKind::Kind& K, float hz, float tau1, float palmDb, float lift, Rng& rng, int most, float flesh = 1) const { // `flesh`: how much of the finger lies on the string, which takes the treble first
+    void solid(Modes& md, const GuitarKind::Kind& K, float hz, float tau1, float palmDb, float dead, float lift, Rng& rng, int most, float flesh = 1) const { // `flesh`: how much of the finger lies on the string, which takes the treble first
         for (int i = 0; i < std::min(parts, most); ++i) { if (std::fabs(a[i]) < top) continue; const float f = hz * r[i], own = std::exp2(.25f * rng.bi());
             const float aft = i < 20 ? std::min(K.aft * std::exp2(.8f * rng.bi()), .35f) : 0, beat = (rng.bi() > 0 ? 1 : -1) * (.15f + .5f * std::fabs(rng.bi())) * (1 + .3f * i) / hz; // the string's two planes beat faster the higher the partial: a recorded note's upper partials waver by 0.3 to 0.8 dB
-            const float natural = (6.9f / tau1 + K.loss * f * flesh) * own, held = natural + palmLoss(f, palmDb), gone = held + handLoss(f) * lift;
+            const float natural = (6.9f / tau1 + K.loss * f * flesh) * own, held = natural + palmLoss(f, palmDb, dead), gone = held + handLoss(f) * lift;
             md.add(r[i], g * a[i] * (1 - aft), held, gone);
-            if (aft > 0) md.add(r[i] + beat, g * a[i] * aft, natural / K.aftTau + palmLoss(f, palmDb), gone, 0, .5f + .5f * rng.bi()); }
+            if (aft > 0) md.add(r[i] + beat, g * a[i] * aft, natural / K.aftTau + palmLoss(f, palmDb, dead), gone, 0, .5f + .5f * rng.bi()); }
     }
     // One course of the note: each partial in its two swings. `ratio` detunes the whole course (a pair a few cents apart, the
     // octave string), `level` scales it, `stiffMul` is the second string's stiffness against the first's, `most` caps its partials.

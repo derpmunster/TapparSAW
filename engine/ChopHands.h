@@ -67,3 +67,51 @@ inline void chopBassFeel(ChopNote* out, int n, int bars, long pass, const ChopIn
         if (x.at > .5f) x.at = std::max(.5f, x.at + (x.push + drift + (d.next() + d.next() - 1) * feel.loose) * tick * h);
         if (ghost) continue; const float held = x.len >= gap - 1.2f ? gap * (.84f + .14f * d.next()) : x.len * (.88f + .2f * d.next()); x.len = std::max(.8f, std::min(held, gap - (x.at - was) - .1f)); }
 }
+
+// ---- Licks (1.16): what tools/licks_116.txt says a guitarist plays, string by string. The writing has the notes, the strokes, the accents and how far a stroke leans;
+// here are the key, the instrument, and what no two times round have in common.
+
+// The key: a capo up to seven frets, or the whole instrument tuned down by up to four semitones, so that the open strings stay open.
+inline int chopLickShift(const ChopInfo& info, int rootPc) { int k = ((rootPc - info.root) % 12 + 12) % 12; const int up = info.inst == kLickBass ? 9 : 7; return k > up ? k - 12 : k; }
+// The same step of another scale: how far a note moves. One between two steps (a blue note, a slide from below) stays where it is.
+inline int chopTurned(int semis, int from, int to) { if (from == to) return 0; const int q = ((semis % 12) + 12) % 12; for (int d = 0; d < 7; ++d) if (kChopSteps[from][d] == q) return kChopSteps[to][d] - q; return 0; }
+// A held chord as bits, one for each semitone over its lowest note, seen from the note `up` semitones higher; and where its root is when it is held upside down: 0 unless another of its notes has both its third and its fifth.
+inline uint32_t chopFrom12(uint32_t held, int up) { return ((held >> up) | (held << (12 - up))) & 0xFFF; }
+inline int chopChordRoot(uint32_t held) { for (int up = 0; up < 12; ++up) if (held >> up & 1) { const uint32_t h = chopFrom12(held, up); if ((h >> 7 & 1) && (h & 0x18)) return up; } return 0; }
+inline bool chopLickOwn(const ChopInfo& info, const ChopNeck& neck) { return info.inst == kLickGuitar ? neck.six != 0 : info.inst == kLickBass ? neck.bass != 0 : neck.strings == kLickStrings[info.inst] && !neck.six && !neck.bass && (neck.std[0] - kLickOpen[info.inst][0]) % 12 == 0; } // the instrument it was written for
+inline void chopLickOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, int minor, uint32_t held, const ChopNeck& neck) {
+    // a chosen scale, or a held chord of the other kind: a lick in a minor key plays in Mixolydian over a major chord, one in a major key in Dorian over a minor one, and one in the Spanish scale (Phrygian under a major chord) only changes its third
+    const bool other = s.scale == 0 && minor >= 0 && (minor == 0) != (info.major != 0), spanish = info.scale == 3; const int to = s.scale > 0 ? s.scale - 1 : other && !spanish ? minor == 1 ? 2 : 4 : info.scale;
+    // the rest of the chord you hold: a fourth or a second in place of the third, a fifth that is flat or sharp, its seventh or its sixth
+    auto has = [&](int q) { return held >> q & 1; }; const bool whole = s.scale == 0 && (held & (held - 1)); const int third = has(3) || has(4) ? -1 : has(5) ? 5 : has(2) ? 2 : -1, fifth = has(7) ? -1 : has(6) ? 6 : has(8) ? 8 : -1, seventh = has(10) ? 10 : has(11) ? 11 : has(9) ? 9 : -1;
+    int deep = 999, high = -1; bool sevens = false; if (whole && seventh > 0) { for (int i = 0; i < n; ++i) if (chopKind(out[i]) != kPlayChk) { const int key = chopLickKey(info, out[i]), q = ((key - info.root) % 12 + 12) % 12; sevens |= q == 10 || q == 11; if (q == 0) { deep = std::min(deep, key); high = std::max(high, key); } } } // a part without a seventh gives it to its highest root
+    auto turned = [&](int key) { const int q = ((key - info.root) % 12 + 12) % 12;
+        if (whole) { if (q == (info.major ? 4 : 3) && third > 0) return key + third - q; if (q == 7 && fifth > 0) return key + fifth - q; if ((q == 10 || q == 11) && seventh > 0) return key + seventh - q; if (q == 0 && seventh > 0 && !sevens && info.role != 2 && key == high && high > deep) return key + seventh - 12; }
+        if (other && minor == 1 && q == 4) return key - 1; return key + chopTurned(q, info.scale, to); };
+    const bool own = chopLickOwn(info, neck);
+    const int lo = neck.lo(), top = neck.top(), up = own ? neck.std[0] - kLickOpen[info.inst][0] : 0; int best = 0, wrong[9] = {};
+    for (int i = 0; i < n; ++i) { out[i].key = (int16_t)(turned(chopLickKey(info, out[i])) + out[i].alt + up); for (int k = -4; k <= 4; ++k) wrong[k + 4] += out[i].key + 12 * (k + s.octave) < lo || out[i].key + 12 * (k + s.octave) > top; }
+    if (!own) for (int d = 0; d <= 4; ++d) for (int k : {-d, d}) if (wrong[k + 4] < wrong[best + 4]) best = k; // another instrument: whole octaves that leave the fewest notes off its strings, the nearest first
+    for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; int key = x.key + 12 * (best + s.octave); const int str = x.str - 1; const bool harm = chopKind(x) == kPlayHarmonic;
+        if (own && s.octave == 0) { x.key = (int16_t)key; if (harm || str >= neck.strings || (key - neck.open[str] >= -4 && key - neck.open[str] <= neck.frets)) continue; } // as written: its string, its fret, open strings and all
+        key = harm && key <= top + 12 && key >= lo ? key : neck.inside(key); x.key = (int16_t)key; int taken = 0; for (int j = 0; j < i; ++j) if (std::fabs(out[j].at - x.at) < .02f && out[j].str) taken |= 1 << (out[j].str - 1);
+        int t = neck.stringFor(key, taken); if (t < 0) t = neck.stringFor(key); x.str = (uint8_t)(std::max(t, 0) + 1); }
+}
+// Where each stroke lands, how hard, and when the string stops. In ticks, after the swing. `fingers`: plucked, not picked, so a chord's strings leave the hand one after the other.
+inline void chopLickFeel(ChopNote* out, int n, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, float human, bool fingers) {
+    ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 307)}; d.next(); const float tick = info.bpm / 5000.f, h = .35f + 1.5f * human, loose = info.loose; auto dice = [&] { return d.next() + d.next() - 1; }; // ms to ticks; how far a stroke strays
+    static thread_local float was[kChopMost]; float drift = 0, stroke = 0, weight = 1, finger = 0, last = -1; int bar = 0;
+    for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; was[i] = x.at;
+        if (x.at != last) { last = x.at; finger = 0; while (bar < bars && x.at >= bar * 48.f) { drift = std::clamp(drift + (d.next() - .5f) * loose, -loose * .5f, loose * .5f); ++bar; }
+            stroke = x.push + (drift + dice() * loose) * h; weight = 1 + dice() * .18f * h; }
+        else if (fingers && !chopStrummed(x)) finger += 2 + 6 * d.next(); // thumb first, then the fingers
+        x.vel = std::clamp(x.vel * weight * (1 + (d.next() - .5f) * .12f * h), .08f, 1.f);
+        if (x.at > .5f) x.at = std::max(.5f, x.at + (stroke + finger * h) * tick); else x.at += finger * h * tick; }
+    for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; if (chopKind(x) == kPlayChk) continue; int j = -1; for (int k = 0; k < n; ++k) if (out[k].str == x.str && was[k] > was[i] + .01f && (j < 0 || was[k] < was[j])) j = k; // the next on this string
+        const float end = was[i] + x.len, gap = j >= 0 ? out[j].at - x.at : 1e9f;
+        if (j >= 0 && end >= was[j] - .3f) { const int k = chopKind(out[j]); x.endBy = 1;
+            if (k == kPlayHammer || k == kPlaySlide) { x.len = gap + 1; x.endBy = 0; } // the hand takes over a string that still rings
+            else x.len = gap - (k == kPlayChk ? 0 : chopStrummed(x) ? out[j].deg == x.deg ? 8 * d.next() : 15 + 35 * d.next() : 8 + 24 * d.next()) * h * tick; } // the finger lands on it, or the hand lifts for the next chord
+        else { x.len = std::min(x.len + dice() * 22 * h * tick, gap - .1f); x.endBy = 2; }
+        x.len = std::max(.4f, x.len); }
+}

@@ -440,16 +440,16 @@ def demos():
             if claps is not None and b >= claps and b % 2: clap(s, k, b, .6)
     def alone(s, t, b, db=2.5): s.vol(t, 0, b - .1, db, db); s.vol(t, b - .1, b, db, 0)  # a little louder until the others join in, so that the whole is even
     def roller(s):  # locked to the kick, with the accents between its strokes, and every bar ends in another way; accents ring longer than soft steps, and the filter's decay grows from bar to bar
-        t = s.track('Tech Roller', 0, 0, SeqOn=0); alone(s, t, 8)
+        t = s.track('Tech Roller', 0, 0, SeqOn=0, FType=13, Reso=.3, FDrive=.6, FDriveType=1, DistMix=.35, DistTone=.4, CMix=.6, COut=4.5, AAtt=4, FAtt=4, EHiF=1800, EHiG=-14, DlMix=1, DlTime=3, DlFeed=.45, DlRoute=0, DlFilter=3, DlCut=1500, DlRes=.6); alone(s, t, 8)  # the accents open the filter far: a steeper one, and nothing behind it that would lift the edges into clicks; the echo goes from side to side and keeps only what is over 1.5 kHz, so it stays far under the bass
         A = [(33, '0- . 0! 0 0- . 0! 0 0- . 0! 0 0- . 3! 0'), (33, '0- . 0! 0 0- . 0! 0 0- . 12! 0 0- . 7! 5'), (29, '0- . 0! 0 0- . 0! 0 0- . 4! 0 0- . 7! 4'), (31, '0- . 0! 0 0- . 0! . 0- . 0! 0 10 7 4! 2'),
              (33, '0- . 0! 0 0- 0 0! . 0- . 0! 0 0- . 3! 0'), (33, '0- . 0! 0 0- . 12! 0 0- . 0! 0 7 5 3! -2'), (29, '0- . 0! 0 0- . 0! 12 0- . 4! 0 0- . 7! 4'), (28, '0- . 0! 0 0- . 0! 0 3 . 7! 3 8 7 3! 0')]
         for i, (root, text) in enumerate(A): bar(s, t, i * 4, root, text, .7, (80, 120, 170, 230, 150, 210, 270, 330)[i])
         s.note(t, 32, 1.5, 33, .95); s.set(t, 32, 'FDec', 900)
-        s.lfo(t, 0, 32, 'FEnv', .55, .8, 16, 0); s.wob(t, 0, 32, 'Cutoff', 130, 340, 8, 1.35)
-        k = kit(s, 7, clap=-2, hat=1, ohat=1); house_drums(s, k, 8, 32, 16, 16); hit(s, k, 'kick', 32, .9)
-        c = s.track('Stab 91', -7.5, 0)  # one stab in a bar, two in every other: minor sevenths, from one key each
-        for i in range(2, 8): [s.note(c, i * 4 + b, .2, 52 if i in (3, 7) else 57, v) for b, v in ((1.5, .9),) + (((2.75, .7),) if i % 2 else ())]
-        s.note(c, 32, .3, 57, .9)
+        s.lfo(t, 0, 32, 'FEnv', .6, .9, 16, 0); s.wob(t, 0, 32, 'Cutoff', 260, 680, 8, 1.4)
+        k = kit(s, 7, tweak=SOFT_HOUSE, pans=dict(hat=.6, ohat=-.5), hat=2, ohat=0); house_drums(s, k, 8, 32, 16); hit(s, k, 'kick', 32, .9)
+        c = [s.track('Stab 91', -5, p, DlMix=0, RvMix=.14, RvDecay=.9, O1Width=1, O1Sep=.7) for p in (-.75, .75)]  # one stab in a bar, two in every other, left and right in turn: minor sevenths, from one key each
+        for i in range(2, 8): [s.note(c[(i + n) % 2], i * 4 + b, .2, 52 if i in (3, 7) else 57, v) for n, (b, v) in enumerate(((1.5, .9),) + (((2.75, .75),) if i % 2 else ()))]
+        [s.note(x, 32, .3, 57, .8) for x in c]
         for b in range(8, 32): s.duck(t, b, .5, .45)  # the bass makes room for the kick
     def halftime(s):  # the wobble opens on the beat and changes its speed with the drums: quarters, eighths and triplets, nothing faster
         t = s.track('Halftime Wobble', 0, 0, L2Amt=0, MGrain=0); alone(s, t, 8); T = 1 / 3; R = [(1, 1, .5, .5), (1, .5, T, T), (1, 1, .5, .5), (.5, .5, T, 1), (1, 1, .5, .5), (1, .5, T, T), (1, .5, 1, .5), (.5, .5, 1, 1)]
@@ -458,16 +458,15 @@ def demos():
             for q, r in enumerate(R[i]): s.lfo(t, i * 4 + q, i * 4 + q + 1, 'Cutoff', 150, (1500, 1050, 1300, 1050)[q] * (1 + .05 * i), r, .5)
         s.note(t, 32, 3, 38, .95); s.ramp(t, 32, 35, 'Cutoff', 1200, 130)
         s.ramp(t, 0, 28, 'MAmount', .2, .8); s.ramp(t, 0, 32, 'DistMix', .21, .4)
-        k = kit(s, 5.5, hat=3)
-        for i in range(2, 8):
-            b = i * 4; [hit(s, k, 'kick', b + q, .92) for q in ((0, 1.75) if i % 2 == 0 else (0, .75, 3.5))]; hit(s, k, 'snare', b + 2, .9)
-            for q in range(8): hit(s, k, 'hat', b + q * .5, .55 if q % 2 == 0 else .38)
-            if i % 2: hit(s, k, 'ghost', b + 3.75, .5)
-        hit(s, k, 'kick', 32, .95); hit(s, k, 'crash', 8, .4)
-        c = s.track('Hollow PWM Strings', -10.5, 0)
-        for i, ch_ in enumerate(((57, 62, 65, 69), (58, 62, 65, 69), (55, 60, 64, 67), (57, 61, 64, 67)) * 2):
-            if i >= 2: [s.note(c, i * 4, 3.9, x, .7) for x in ch_]
-        [s.note(c, 32, 3, x, .7) for x in (57, 62, 65, 69)]
+        k = kit(s, 5.5, tweak={**SOFT_HOUSE, 'kick body': dict(SOFT_HOUSE['kick body'], ADec=300)}, hat=6)
+        for i in range(2, 8): b = i * 4; hit(s, k, 'kick', b, .92); hit(s, k, 'snare', b + 2, .85); [hit(s, k, 'hat', b + q, .45) for q in (1, 3)]; i % 2 and hit(s, k, 'kick', b + 3.5, .8)
+        hit(s, k, 'kick', 32, .95)
+        c = [s.track('Neo Soul Tines', -6, 0, Ins1=.85, Ins2=.7, Ins4=.25), s.track('Bright Pop Keys', -11, 0, Ins2=.6, RvMix=.12)]; J = [(53, 57, 60, 64), (53, 57, 60, 62), (52, 57, 58, 62), (49, 55, 60, 64)]  # Dm9, Bbmaj9, C13, A7 with a sharp ninth; tines for the body and a brighter electric piano for the top
+        for i in range(2, 8):  # struck only where the wobble opens, and closed by the same wobble
+            on = [(q + n * r, r) for q, r in enumerate(R[i]) for n in range(round(1 / r))]; on = [x for x in on if x[1] == 1 or (x[0] % 1 > .4 and x[1] == .5) or (x[1] < .5 and x[0] % 1 > .5)]
+            for b, r in on: [s.note(y, i * 4 + b, r * .55, x, (.8 if r == 1 else .68) - .04 * (n % 2)) for y in c for n, x in enumerate(J[i % 4])]
+            for q, r in enumerate(R[i]): [s.lfo(y, i * 4 + q, i * 4 + q + 1, 'Cutoff', 900, 15000, r, .5) for y in c]
+        [s.note(y, 32, 2.5, x, .75) for y in c for x in (53, 57, 60, 64, 67)]; [s.ramp(y, 32, 35, 'Cutoff', 15000, 900) for y in c]
     def mouth_band(s):  # the vowel changes with every note, the filter opens on the note and closes behind it; the drums come in after two bars
         t = s.track('Mouth Bass', 0, 0, L2Amt=0, SubLevel=.7); alone(s, t, 8); riff = [(41, 0, 1.5), (41, 1.5, .5), (44, 2, 1), (39, 3, 1), (41, 4, 1), (53, 5, .5), (41, 5.5, .5), (36, 6, 1), (39, 7, 1)]; tones = (-6, 3, 6, -3, 0, 7, -2, -6, 4)
         for rep in range(4):
@@ -492,9 +491,19 @@ def demos():
         s.ramp(t, 10, 14.5, 'FEnv', .45, .12); s.ramp(t, 14.5, 17, 'FEnv', .12, .12); s.ramp(t, 17, 23, 'FEnv', .12, .5)  # the filter's own envelope would hold it open
         s.ramp(t, 0, 28, 'FDec', 130, 420); s.ramp(t, 16, 32, 'DlMix', .28, .42)
     def piano_drums(s):  # for a piano that plays by itself (tools/site_116.py lays them under it): two bars nothing, then a kick, then hats too
-        soft = dict(O1Level=0, NoiseLevel=1, FType=1, Reso=.05)  # noise instead of metal, without the thin top
-        k = kit(s, 0, tweak={'kick body': dict(PEnv=17, FDec=60, ADec=320, Cutoff=1100, DistMix=.35, DistDrive=.4, DistType=4), 'kick click': dict(NoiseLevel=0, O2Level=0), 'hat': dict(soft, Cutoff=8000, HiPass=4500, ADec=45), 'ohat': dict(soft, Cutoff=7000, HiPass=3500, ADec=190, ARel=90)})  # a thump without a click, and hats with a body
-        house_drums(s, k, 8, 32, 16); hit(s, k, 'kick', 32, .9)
+        k = kit(s, 0, tweak=SOFT_HOUSE, pans=dict(kick=-.3, ohat=.25), kick=1)  # the kick a little to the left, hats only between the beats
+        for b in range(8, 33): hit(s, k, 'kick', b, .9)
+        for b in range(16, 32): hit(s, k, 'ohat', b + .5, .6)
+    def wire(s):  # a simple line on one low key, and a filter that takes four bars down to almost nothing and back
+        t = s.track('Acid Wire', 0, 0, FType=12, Reso=.72, FDrive=.75, FDriveType=3, DistType=6, DistDrive=.75, DistMix=.6, DistTone=1, DlMix=.09, EHiF=4500, EHiG=4)
+        for i in range(8):
+            w = ('0 0 12! 0 3~ 0 12! 0 0 0 15! 12~ 0 0 10! 7~', '0 0 12! 0 3~ 0 12! 0 0 0 17! 15~ 12 0 10! 7~')[i % 2].split()
+            for q, x in enumerate(w): s.note(t, i * 4 + q * .25, .31 if q < 15 and '~' in w[q + 1] else .1375, 39 + int(x.rstrip('!~')), 1 if '!' in x else .6)
+        for b0, b1, v0, v1 in ((0, 7, 195, 920), (7, 15, 920, 121), (15, 16, 121, 121), (16, 24, 121, 1060), (24, 31, 1060, 121), (31, 33, 121, 150)): s.ramp(t, b0, b1, 'Cutoff', v0, v1)  # one slow wave in four bars
+        for b0, b1, v0, v1 in ((0, 8, .42, .42), (8, 15, .42, .24), (16, 23, .24, .42), (24, 31, .42, .24)): s.ramp(t, b0, b1, 'FEnv', v0, v1)
+        s.ramp(t, 0, 24, 'FDec', 180, 420); s.note(t, 32, .5, 39, .8)
+        k = kit(s, 3, tweak=SOFT_HOUSE, pans=dict(hat=.3, ohat=-.2), hat=6, ohat=6); house_drums(s, k, 8, 32, 16); hit(s, k, 'kick', 32, .9)
+    band('Acid Wire', 128, 32, 1.5, wire)
     band('Tech Roller', 130, 32, 2, roller)
     band('Halftime Wobble', 140, 32, 3, halftime)
     band('Mouth Bass', 174, 32, 3, mouth_band)
@@ -523,7 +532,6 @@ def demos():
     seg('Bell Lead', 112, 16, 2, bell, 'lead', 71, 'open')
     seg('Hollow PWM Strings', 112, 12, 2, pwm, 'pad', 64, 'wave')
     real('Felt Piano', 84, 9, 1.5, felt, -16.5)
-    old('Acid Wire', 16, 32, 32, 2)
     old('Endless Arp', 16, 32, 32, 1)
     real('French Horns', 80, 9.4, .6, horns)
     old('Living Strings', 8, 16, 16, 2)
@@ -627,12 +635,15 @@ DRUMS = {
     'tom': [('tom', 45, -2, -.2, dict(O2Wave=3, O2Level=1, O2Oct=2, NoiseLevel=.1, FType=1, Cutoff=3000, PEnv=12, FAtt=0, FDec=60, FSus=0, ADec=320, ARel=120, RvMix=.2, DistMix=.3, DistDrive=.3, DistType=4))],
     'sweep': [('sweep', 60, -8, 0, dict(NoiseLevel=1, FType=9, Cutoff=800, Reso=.35, ASus=1, AAtt=30, ARel=300, RvMix=.3, RvDecay=2.5, HiPass=200, PhMix=.4, PhRate=.2))],
 }
-def kit(s, db=0, bus=None, tweak={}, **mix):  # mix: extra dB for a drum, such as clap=6. tweak: settings per layer name, such as {'kick body': dict(ADec=250)}. bus: where all but the kick's body go
+SOFT_NOISE = dict(O1Level=0, NoiseLevel=1, FType=1, Reso=.05)  # noise instead of metal, without the thin top
+SOFT_HOUSE = {'kick body': dict(PEnv=17, FDec=60, ADec=370, Cutoff=1100, DistMix=.55, DistDrive=.55, DistType=4, LowEnd=.2), 'kick click': dict(NoiseLevel=0, O2Level=0),  # a thump without a click, and hats with a body (the owner, 2026-12-23)
+              'hat': dict(SOFT_NOISE, Cutoff=8000, HiPass=4500, ADec=45), 'ohat': dict(SOFT_NOISE, Cutoff=7000, HiPass=3500, ADec=190, ARel=90)}
+def kit(s, db=0, bus=None, tweak={}, pans={}, **mix):  # mix: extra dB for a drum, such as clap=6. pans: another place for a drum, such as hat=.5. tweak: settings per layer name, such as {'kick body': dict(ADec=250)}. bus: where all but the kick's body go
     k = {}
     for what, layers in DRUMS.items():
         k[what] = []
         for name, key, d, pan, set in layers:
-            full = name if name == what else what + ' ' + name; t = s.track('Init', db + d + mix.get(what, 0), pan, **{**DRY, **set, **tweak.get(full, {})}); s.names[t] = full; k[what].append((t, key))
+            full = name if name == what else what + ' ' + name; t = s.track('Init', db + d + mix.get(what, 0), pans.get(what, pan), **{**DRY, **set, **tweak.get(full, {})}); s.names[t] = full; k[what].append((t, key))
             if bus is not None and full != 'kick body': s.out(t, bus)
     return k
 def hit(s, k, what, beat, vel=.8, key=None, length=None):  # key: semitones away from the drum's own tuning

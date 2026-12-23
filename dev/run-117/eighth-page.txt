@@ -1,0 +1,5 @@
+# the last four, from the owner's words of 2026-12-23, 22:30 to 22:32 UTC
+=Tech Roller|/tmp/work/reel2/o10/Tech_Roller.wav|Alone, then with drums and stabs|For the reel. You wrote: a slight high-pass stereo delay on the main sound, lows cut off. Now: an echo that goes from left to right on every dotted eighth and keeps only what is over 1.5 kHz.
+=Halftime Wobble|/tmp/work/reel2/o11/Halftime_Wobble.wav|Alone, then with drums and an electric piano|For the reel. You wrote: open up the top sound, a higher cutoff or a brighter electric piano. Now: both. The chords' filter opens to 15 kHz instead of 5.5, and a brighter electric piano plays on top of the old one.
+=Acid Wire|/tmp/work/reel2/o10/Acid_Wire.wav|Alone, then with a kick and hats|For the reel and the preset. You wrote: 2% higher on the bottom, 5% lower on the peak, same slow pace. Now: exactly that, on the Cutoff knob's own scale.
+*Hoover Classic|hoover six|The same line, with new drums|You wrote: a punchier rave kick, kick left, hats right with a pan LFO. Now: a new driven kick on the left, and hats that wander on the right side, one swing in two bars.

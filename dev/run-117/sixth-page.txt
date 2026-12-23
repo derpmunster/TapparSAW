@@ -1,0 +1,7 @@
+# sixth versions and the reel's last parts, from the owner's words of 2026-12-23, 22:16 to 22:21 UTC
+=Tech Roller|/tmp/work/reel2/o7/Tech_Roller.wav|Two bars alone, then drums and one stab in a bar|For the reel. You wrote: remove the clicky echo sound, too much click and white noise, more panning for a wider mix. Now: no echo on the stabs, no clap, a kick without its click, softer hats, and no sharp edge at the start of the bass accents. The stabs come from the left and the right in turn, the hats sit on both sides.
+=Halftime Wobble|/tmp/work/reel2/o7/Halftime_Wobble.wav|Two bars alone, then drums and chords|For the reel. You wrote: more funky, jazzy chords. Now: an electric piano plays D minor 9, B flat major 9, C13 and an A7 with a sharp ninth, off the beat.
+=House Piano Chords|/tmp/work/reel2/o8/House_Piano_Chords.wav|Two bars alone, then a kick, then hats|For the reel. You wrote: fatten the kick a bit, a smudge to the left, less busy hats, and good to go. Now: all three.
+=Acid Wire|/tmp/work/reel2/o9/Acid_Wire.wav|The line alone, then with a kick, then with hats|For the reel and the preset. You wrote: 3 notes lower still. Now: from D sharp, six keys lower than it started.
++Hollow Box|hollow six|One note, alone, then with a kick, then with hats|You wrote: two notes down, simplify the melody to only on key. Now: a low C all the way, and only the filter moves.
+*Hoover Classic|hoover five|The same line|You wrote: less pitch bend when the sound starts. Now: a note starts one semitone below instead of four.

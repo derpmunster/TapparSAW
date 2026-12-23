@@ -24,12 +24,15 @@ def render(jobs, changes, out):  # [(preset or version, phrase)] -> arrays
     t = []; along = []; clips = [(n, PHRASES[ph][0], PHRASES[ph][1], PHRASES[ph][2], PHRASES[ph][3], PHRASES[ph][4]) for n, ph in jobs]
     for k, (n, ph) in enumerate(jobs):  # what plays along (phrases.py) is made by the synth too, each part by itself
         bpm, beats, tail, _, _, *more = PHRASES[ph]
-        for sound, level, notes, moves in (([('Init@Kick', .42, [(b, .35, 1, 33) for b in range(more[0], int(beats))], [])] if isinstance(more[0], (int, float)) else more[0]) if more and not os.environ.get('ALONE') else []): along.append((k, level)); clips.append((sound, bpm, beats, tail, notes, moves))
+        for sound, level, notes, moves, *pan in (([('Init@Kick', .42, [(b, .35, 1, 33) for b in range(more[0], int(beats))], [])] if isinstance(more[0], (int, float)) else more[0]) if more and not os.environ.get('ALONE') else []): along.append((k, level, pan[0] if pan else 0, 60 / bpm)); clips.append((sound, bpm, beats, tail, notes, moves))
     for k, (n, bpm, beats, tail, notes, moves) in enumerate(clips): t += ['clip %s/%d.f32 %g %s' % (out, k, bpm, n)] + ['n %.4f %.4f %.3f %g' % x for x in notes] + ['k %g %g %s %g %g' % x for x in moves] + ['end %g %g' % (beats, tail)]
     subprocess.run(['/tmp/listening-play'], input='\n'.join(t).encode(), env=dict(os.environ, SYNTHS117=os.path.abspath(changes)), check=True); X = [np.fromfile('%s/%d.f32' % (out, k), np.float32).reshape(-1, 2).astype(float) for k in range(len(clips))]
-    for k in {k for k, _ in along}: X[k] = X[k] * 10 ** ((-18 - lufs(X[k])) / 20)
-    for (k, level), x in zip(along, X[len(jobs):]): X[k] = X[k] + x * (level / np.abs(x).max() if level > 0 else 10 ** ((-18 + level - lufs(x)) / 20))
+    for k in {a[0] for a in along}: X[k] = X[k] * 10 ** ((-18 - lufs(X[k])) / 20)
+    for (k, level, pan, beat), x in zip(along, X[len(jobs):]): x = place(x, pan, beat); X[k] = X[k] + x * (level / np.abs(x).max() if level > 0 else 10 ** ((-18 + level - lufs(x)) / 20))
     return X[:len(jobs)]
+def place(x, pan, beat):  # -1 left to 1 right, or (middle, how far it swings, beats for one swing there and back); the louder side keeps its level
+    if not pan: return x
+    p = pan if isinstance(pan, (int, float)) else pan[0] + pan[1] * np.sin(2 * np.pi * np.arange(len(x)) / (SR * beat * pan[2])); return x * np.stack([np.minimum(1, 1 - p), np.minimum(1, 1 + p)], -1) if np.ndim(p) else x * (min(1, 1 - p), min(1, 1 + p))
 def lufs(x):  # BS.1770 with its gate
     k = kw(x); n = int(.4 * SR); e = np.array([(k[i:i + n] ** 2).mean(0).sum() for i in range(0, len(k) - n, n // 4)]); l = -.691 + db(e); r = -.691 + db(e[l > -70].mean()) - 10; return -.691 + db(e[l > r].mean())
 def bars(x): a = np.abs(x).max(1); k = len(a) // BARS; return a[:k * BARS].reshape(BARS, k).max(1)

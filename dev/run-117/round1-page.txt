@@ -1,0 +1,13 @@
+# name|phrase of dev/listening/phrases.py|what is played|what the new version does differently, for the listening page
+Hyper Saw Chord|pop chords|Pop chords|Much wider, with a body under the chord and a quick bright bite at each start. The constant vibrato is gone.
+Titanium Wall|wall|A slow wall of chords|Much wider and deeper: a sub under the chord, a filter that opens slowly and a longer hall.
+Hyper Pop Wall|hyper|Fast hyperpop chords|Wider, less fuzz and more sparkle, and each chord hits more sharply.
+Golden Hour Chord|pump|Pumping chords|Wide and warm, with a soft low octave, a slowly drifting filter and a touch of tape.
+Cathedral of Saws|cathedral|Long chords in a hall|Wider, in a bigger and longer hall, and every chord opens up slowly.
+Velvet Stack|soul|Soul chords|Wider, with a filter that drifts by itself, less distortion, and more answer to how hard you play.
+Harbor Lights|progressive|Progressive chords|A soft low octave under the chord, more air on top, and a slow glow in the filter.
+Electric Aurora|aurora|A slow progression|Wider, with a deeper and slower sweep, a quiet echo and a soft low octave.
+Supersaw Gallop|gate|The galloping rhythm|Very wide, with a high layer that sparkles on every hit and an echo between the hits.
+Power Grid|power riff|A riff of power chords|Wide at the sides, solid in the middle: more body, brighter hits and a small room.
+Heavy Velvet Fifths|low fifths|Low fifths|Wide above, mono below: a sub, a quiet high layer, and it brightens when you hit harder.
+Soft Focus Saws|soft|Slow soft chords|More of a blur: wider, a soft low octave, a filter that drifts, a longer hall.

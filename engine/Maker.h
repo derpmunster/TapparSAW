@@ -113,7 +113,7 @@ void fitMorph(Instrument& i, float amount);
 
 // A new sound: the bones of one factory preset, with the oscillators, movement or effects of others of its kind. The best of several is finished.
 inline void breed(Instrument& i, int kind, bool sequence, int nature, uint32_t seed) {
-    Dice d(seed); std::vector<int> pool; for (int p = 1; p < kNumPresets; ++p) if (kPresets[p].category == kind && kPresets[p].sequence == sequence) pool.push_back(p);
+    Dice d(seed); std::vector<int> pool; for (int p = 1; p < kNumPresets; ++p) if (kPresets[p].category == kind && kPresets[p].sequence == sequence && lickNamed(kPresets[p].name) < 0) pool.push_back(p); // a guitar with a lick of its own has no steps to give
     if (pool.empty()) for (int p = 1; p < kNumPresets; ++p) if (kPresets[p].category == kind) pool.push_back(p); // no sequences of that kind: its played sounds
     auto any = [&] { return pool[(size_t)d.pick((int)pool.size())]; };
     const float bend = i.synth.get(BendRange), wheel = i.synth.get(ModWheel); std::vector<uint8_t> best; float least = 1e9f;

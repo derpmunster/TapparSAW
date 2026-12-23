@@ -125,3 +125,45 @@ Three basses were still taken for a synthesizer on their line, by the listening 
 Left as they are: Octave Bass Guitar (an octave pedal does make a bass sound like a synth) and the two fuzzes, heard as "Distortion".
 Listening file 1 (`Basses-116.mp3`, every bass, a scale and a line) went to him at 04:14 UTC.
 Checked: engine test 202 passed, Mac window test 0 failed, what isn't a guitar or bass identical to 1.15.0 (2,854 lines).
+
+## Part 3b: licks
+
+Eetu, 02:53 UTC: "I want an easy way to incorporate realistic sounding guitar performances, which is hard to do in midi/attribute editing
+alone." So a guitar or a bass has a list of licks by name on the Sequencer tab. Hold a key: the guitarist plays the whole lick in that key.
+Hold a chord, in any inversion: the lick follows it (minor or major, a fourth or a second, sevenths, sixths). Let go: it stops.
+
+- Licks are written as tab in `tools/licks_116.txt` (fret and string, down and up strokes, palm, damped strokes, accents, rolls) and turned
+  into `engine/LickLibrary.h` by `tools/licks_116.py`, which refuses what a hand can't play. The order in the text is the lick's number: after a
+  release new licks go to the END of the text, because a project remembers the number.
+- A preset whose name is a lick's name opens with that lick. It leaves with the preset. A phrase the player chose stays, whatever is loaded.
+- A lick starts at its first note when the key goes down in silence, and keeps its place when the chord changes under it.
+- `*` in the tab: this stroke alone goes into the echo (Dub Guitar Skank).
+- Preset text carries the lick at its end, where 1.15 doesn't look. Projects saved with the old steps keep their steps.
+
+The 13 named presets without steps now (`tools/patterned_116.py`), -16.5 LUFS on their own lick. Eight bars each, before and after:
+
+| | 1.15.0 | Now | Recorded players |
+| --- | --- | --- | --- |
+| Bars that are the same as another | 100 % | 1 to 37 % | 24 % (basses) |
+| Different rhythms in 8 bars | 1 | 4 to 8 | 7 to 8 |
+| Loudest to softest stroke | 0 to 4 dB | 7 to 15 dB, a driven riff 2 | 7.7 to 13.8 dB |
+
+The hands, against recordings (IDMT-SMT-Guitar 2, Fraunhofer, for measuring only: 164 short pieces on two electric guitars, 400 palm-muted
+notes, 216 dead notes and every fret of three more):
+
+| | 1.15.0 | Now | Real |
+| --- | --- | --- | --- |
+| Palm-muted low string, 30, 60, 100, 200 ms after the top | -9, -13, -25, -46 dB | -4, -7, -8, -13 | -4 to -6, -6 to -9, -7 to -12, -10 to -15 |
+| Its overtones 1 to 6, dB a second | 94 to 270 | 25, 65, 140, 250, 380, 480 | 30, 100, 200, 300, 330, 660 |
+| How loud against an open note | -3 to -5 dB | 0 | +0.7 on average |
+| Dead note, 30 and 60 ms | -23, -35 | -16 to -20, -22 to -37 | -11 to -30, -18 to -39 |
+| Damped strokes under the chops of a skank | 14 dB | 8 | 7 to 9 |
+
+The palm lies near the bridge, where overtone n moves n times as far as the first and so loses n squared as fast (`GuitarString::palmLoss`). A plain
+string is held two to three times as hard as a wound one. Before, a muted riff was a row of ticks: the low tone was damped with the rest.
+
+Dubstep Guitar Riff is a guitar at its own pitch now; an octave down it had become a bass. New sound (the button) leaves these presets out
+when it looks for steps to borrow.
+Listening file 2 (`Licks-116.mp3`) went to him at 05:20 UTC.
+Checked: engine test 207 passed after two fixes (preset text, one level), Mac window test 0 failed, what isn't a guitar or a bass
+identical to 1.15.0 (2,854 lines).

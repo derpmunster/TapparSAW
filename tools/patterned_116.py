@@ -14,7 +14,7 @@ SOUNDS = {
     'Disco Scratch':         (.75, .62, .30, .80, .50, .30, {}),
     'DNB Guitar Stab':       (.70, .40, .30, .60, .45, .40, {'DistType': 18, 'DistDrive': .4, 'DistTone': .5, 'DistMix': .7}),
     'Dub Guitar Skank':      (.60, .55, .30, .60, .50, .35, {'HiPass': 180, 'DlMix': .45, 'DlFeed': .68}),
-    'Dubstep Guitar Riff':   (.90, .85, .30, .60, .40, .20, {}),
+    'Dubstep Guitar Riff':   (.90, .85, .30, .60, .40, .20, {'O1Oct': None}), # a guitar at its own pitch: an octave down it was a bass
     'Fingerpicked Nylon':    (.22, .42, .27, .55, .50, .12, {}),
     'Flamenco Rasgueado':    (.65, .72, .38, .45, .50, .30, {}),
     'Mandolin Tremolo':      (.55, .50, .28, .50, .50, .15, {}),

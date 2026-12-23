@@ -130,6 +130,7 @@ inline std::string presetText(const Instrument& ins) {
     }
     const FxOrder fx = ins.synth.fxOrder(); o.push_back(uint8_t(kNumFx)); o.insert(o.end(), fx.begin(), fx.end());
     o.push_back(uint8_t(morph));
+    if (const ChopSettings c = ins.synth.chops(); c.on && c.lent && chopIsLick(c.chop)) { const int lick = c.chop - kNumPhrases + 1; o.push_back(uint8_t(lick)); o.push_back(uint8_t(lick >> 8)); } // the lick it opened with (1.16), at the end, where older versions don't look
     pf::put32(o, pf::crc32(o.data(), o.size()));
     return kTextMark + pf::base64(o);
 }
@@ -160,6 +161,7 @@ inline bool decodeText(const std::string& code, std::vector<uint8_t>& state) {
     { uint8_t some[16]; const size_t k = std::min<size_t>(nf, 16); std::memcpy(some, d.data() + at, k); ins->synth.setFxOrder(fillOrder(some, (int)k)); at += nf; }
     const int morph = d[at++]; if (morph > kNumBuiltIns) return false;
     ins->synth.imprint.set(morph ? builtInImprint(morph - 1) : Imprint());
+    if (need(2)) if (const int lick = d[at] | d[at + 1] << 8; lick > 0 && kNumPhrases + lick <= kNumChops) ins->lend(kNumPhrases + lick - 1, ChopSettings());
     ins->synth.leaning = flags & 2;
     state = ins->save(); return true;
 }

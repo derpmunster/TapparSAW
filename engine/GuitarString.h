@@ -117,16 +117,20 @@ struct GuitarString {
     }
     // 1.14: a solid electric's string, set against a real guitar's raw signal (dev/bench/realguitar.py): the partials start together, as
     // the pick lets them go, so the wave is a train of pulses that the stiffness slowly spreads; each fades with the note's own
-    // fade plus a loss that grows with its frequency; the palm (`palmDb`, dB a second at 250 Hz) takes the high partials far
-    // faster than the low ones, which is a chug; and a hand that stops the string needs about a tenth of a second.
-    static float palmLoss(float f, float palmDb, float dead = 0) { return palmDb > 0 ? palmDb / 8.686f * std::pow(f / 250, .6f - .25f * dead) : 0; } // the fingers of a dead note lie all along the string and take its partials more alike than a palm at the bridge does (1.16)
+    // fade plus a loss that grows with its frequency; and a hand that stops the string needs about a tenth of a second.
+    // 1.16: the palm, set against 400 muted notes on three electric guitars. It lies near the bridge, where partial n moves n times as far as the
+    // first: it takes n * n times as much of it, up to 1,000 dB a second. So the bright start is the open string's, gone in 20 ms, and the
+    // fundamental rings on (13 dB a second on the open A, 130 on a plain string at C4): a chug. The fingers of a dead note lie all along
+    // the string and take its partials more alike, 400 dB a second at 250 Hz.
+    static float palmLoss(float hz, float n, bool wound, float grip, float dead) {
+        const float x = (wound ? 20 * std::pow(hz / 140, 1.7f) : hz * .5f) * n * n, by = grip * (1 - dead) * x / std::sqrt(1 + x * x * 1e-6f) + (dead > 0 ? 400 * dead * dead * std::pow(hz * n / 250, .35f) : 0); return by / 8.686f; }
     static float handLoss(float f) { return 48 * std::pow(std::max(f, 60.f) / 250, .3f); }
-    void solid(Modes& md, const GuitarKind::Kind& K, float hz, float tau1, float palmDb, float dead, float lift, Rng& rng, int most, float flesh = 1) const { // `flesh`: how much of the finger lies on the string, which takes the treble first
-        for (int i = 0; i < std::min(parts, most); ++i) { if (std::fabs(a[i]) < top) continue; const float f = hz * r[i], own = std::exp2(.25f * rng.bi());
+    void solid(Modes& md, const GuitarKind::Kind& K, float hz, float tau1, float grip, float dead, bool wound, float lift, Rng& rng, int most, float flesh = 1) const { // `flesh`: how much of the finger lies on the string, which takes the treble first
+        for (int i = 0; i < std::min(parts, most); ++i) { if (std::fabs(a[i]) < top) continue; const float f = hz * r[i], own = std::exp2(.25f * rng.bi()), palm = grip > 0 ? palmLoss(hz, r[i], wound, grip, dead) : 0;
             const float aft = i < 20 ? std::min(K.aft * std::exp2(.8f * rng.bi()), .35f) : 0, beat = (rng.bi() > 0 ? 1 : -1) * (.15f + .5f * std::fabs(rng.bi())) * (1 + .3f * i) / hz; // the string's two planes beat faster the higher the partial: a recorded note's upper partials waver by 0.3 to 0.8 dB
-            const float natural = (6.9f / tau1 + K.loss * f * flesh) * own, held = natural + palmLoss(f, palmDb, dead), gone = held + handLoss(f) * lift;
+            const float natural = (6.9f / tau1 + K.loss * f * flesh) * own, held = natural + palm, gone = held + handLoss(f) * lift;
             md.add(r[i], g * a[i] * (1 - aft), held, gone);
-            if (aft > 0) md.add(r[i] + beat, g * a[i] * aft, natural / K.aftTau + palmLoss(f, palmDb, dead), gone, 0, .5f + .5f * rng.bi()); }
+            if (aft > 0) md.add(r[i] + beat, g * a[i] * aft, natural / K.aftTau + palm, gone, 0, .5f + .5f * rng.bi()); }
     }
     // One course of the note: each partial in its two swings. `ratio` detunes the whole course (a pair a few cents apart, the
     // octave string), `level` scales it, `stiffMul` is the second string's stiffness against the first's, `most` caps its partials.

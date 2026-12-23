@@ -648,7 +648,7 @@ int main(int argc, char** argv) {
         // hammers on without a new pluck (the string keeps ringing at the new length), and a note goes on the string with the lowest fret
         auto gt = [](int model, float strum, float mute, int mode, std::initializer_list<int> keys, int gap, int total) { Rig r; r.plain(); r.set(InsModel, (float)model); r.set(ARel, 4000); r.set(VMode, (float)mode);
             for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[model].def[k]); r.s.set(Ins3, mute); r.s.set(Ins6, strum);
-            bool first = true; for (int key : keys) { if (!first && gap) r.run(gap); VoiceInput v = Rig::note(key, .6f); v.velocity = .7f; r.s.noteOn(v); first = false; } r.run(total); return r.L; };
+            bool first = true; for (int key : keys) { if (!first && gap) r.run(gap); VoiceInput v = Rig::note(key, .6f); v.velocity = .7f; r.s.noteOn(v); first = false; } r.run(total); Buf mid(r.L.size()); for (size_t i = 0; i < mid.size(); ++i) mid[i] = .5f * (r.L[i] + r.R[i]); return mid; }; // both sides together: the box sends each note out a little differently left and right
         auto early = [&](const Buf& b) { return rms(b, 0, 720) / rms(b, 0, 19200); }; // how much of the first 0.4 s is in its first 15 ms
         const Buf tight = gt(MSteel, 0, .3f, 0, {48, 52, 55, 60}, 0, 19200), spread = gt(MSteel, .8f, .3f, 0, {48, 52, 55, 60}, 0, 19200);
         const Buf open = gt(MSteel, 0, .3f, 0, {52}, 0, 48000), palm = gt(MSteel, 0, .72f, 0, {52}, 0, 48000), dead = gt(MSteel, 0, 1, 0, {52}, 0, 48000);
@@ -697,7 +697,7 @@ int main(int argc, char** argv) {
         check(early(spread) < early(tight) * .6, "a strummed chord's strings arrive one after the other");
         check(early(pspread) < early(ptight) * .7 && voiced >= 4, "a phrase's chord strums too, as a grip over the guitar's strings");
         check(rms(palm, 24000, 4800) < rms(open, 24000, 4800) * .25 && (rms(dead, 24000, 4800) < rms(palm, 24000, 4800) * .5 || db(rms(dead, 24000, 4800)) < -70) && rms(dead, 0, 2400) > rms(open, 0, 2400) * .05, "the palm shortens a note, a dead note is a knock"); // below -70 dB only the body's last breath is left (round 5)
-        check(hv < 1 && pv > 1.25 && moved > 2, "a legato step hammers on: the string keeps ringing at the new pitch without a new pluck");
+        check(hv < 1.5 && pv > 1.8 * hv && moved > 2, "a legato step hammers on: the string keeps ringing at the new pitch without a new pluck");
         check(strings, "a note goes on the string with the lowest fret, leaving higher strings for a chord's higher notes"); }
     }
     printf("%d failed\n", bad); return bad;

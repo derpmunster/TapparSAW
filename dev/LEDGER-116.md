@@ -412,3 +412,27 @@ air. Two bars in a row had 8 to 50 % in common, now 2 to 47 %. All their presets
 9 to 26 % other notes; recorded players (GuitarSet) 7 to 23 and 27 to 44.
 
 Listening file 3 (Distorted-116.mp3) went out at 10:41 UTC: 13 distorted licks, the knob at 0 and at 100, four of the livelier licks, four basses.
+
+### Part 4, the second round: a job for every preset
+
+"What would I use this for?" has an answer of one line for all 237 guitar and bass presets now (`dev/run-116/uses.tsv`). To find the ones without an answer of their own, every preset plays the
+same six notes and a chord, and 20 bands of its spectrum in four moments are compared with every other preset on the same guitar (`dev/bench/alike116.cpp`; `TRY=<file>` tries settings on):
+
+| | 1.16 before this round | now |
+| --- | --- | --- |
+| closest two presets | .30 dB apart (Clean Single Coil, Tube Edge Clean) | 1.34 dB (Drop Riff, Bright Pick Bass) |
+| pairs less than 1.3 dB apart | 14 | 0 |
+| middle of all 1,717 pairs | 6.12 dB | 6.20 dB |
+
+45 presets were moved, each towards its line (`SECOND` in `tools/presets_116.py`): the neck, both and the bridge pickup among the cleans, an amp at the edge of break-up, a real spring for surf; pedal, small
+amp, chiming amp and high gain among the crunches; thumb, pick, tone knob at zero, both pickups with chorus, and no amp at all among the five jazz boxes; a small hall, an echo and a wash among the nylons;
+popped octaves, a fuzz with its mids pushed, tape, and a shorter dub among the basses.
+
+**A fault found on the way.** Single notes of the acoustic guitars leaned to the right: a steel guitar's A by 14 dB, by 4 dB on average, and both channels were alike by only .56. The box's eight paths
+carried a plus into the left channel and a minus into the right, so what a string's own sound gained on one side it lost on the other. A stereo recording (56 notes of a banjo guitar) moves by .5 dB from
+note to note, 2 at most, and its channels are alike by .91. Now: .5 to .8 dB, no lean, .92 to .97. In mono nothing changed (difference 127 dB down). Every project with an acoustic guitar gets it.
+Tried and dropped: only cutting the low end of the difference (still a lean of .8 dB), and two other patterns of signs (leans up to 2 dB).
+
+235 of the 237 pass all ten checks. The other two stay as they are on purpose: Stoner Fuzz (the owner likes the sound; a fuzz this thick is heard as a bass guitar with .23, not .30) and Steel Dead Notes
+(damped strings only: a listening program hears a keyboard's clack). Solos that play by themselves are levelled with the other playing presets, not with the lead voices.
+The hammer-on test listened to the left channel only; it takes both together now (hammer-on x1.2, a new pluck x2.9).

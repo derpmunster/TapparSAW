@@ -3,14 +3,14 @@ import csv, json, math, statistics as st
 
 ELECTRIC, ACOUSTIC, BASSG = (27, 28, 29), (7, 8, 25, 26, 30, 31, 32), 33
 # presets whose use is space: they may ring and echo on (Part 1.5: only pads, ambient and dub presets are still heard a second after letting go)
-SPACE = ('Ambient', 'Dub ', 'Shimmer', 'Rain', 'Drone', 'Swell', 'Echo', 'Reverse', 'Cathedral', 'Space', 'Freeze', 'Cloud', 'Dream', 'Glass', 'Bow', 'Wash', 'Haze', 'Aurora', 'Post Rock', 'Drifting', 'Delay')
+SPACE = ('Ambient', 'Dub ', 'Shimmer', 'Rain', 'Drone', 'Swell', 'Echo', 'Reverse', 'Cathedral', 'Space', 'Freeze', 'Cloud', 'Dream', 'Glass', 'Bow', 'Wash', 'Haze', 'Aurora', 'Post Rock', 'Drifting', 'Delay', 'Surf', 'Hall')
 def spacious(r): return r['cat'] in ('Pad', 'FX & Risers') or any(w in r['name'] for w in SPACE)
 def f(r, k):
     try: return float(r[k])
     except (ValueError, TypeError, KeyError): return float('nan')
 def group(r):  # neighbours: what a player would swap one for the other
     m = int(r['model']); fam = 'bass' if r['cat'] == 'Bass' else 'electric' if m in ELECTRIC else 'small' if m in (30, 31, 32) and r['cat'] == 'Plucks' and r['pat'] != '1' else 'acoustic'
-    return (fam, 'lead' if r['cat'] == 'Lead' else 'pattern' if r['pat'] == '1' else 'space' if r['cat'] in ('Pad', 'FX & Risers') else 'plain')
+    return (fam, 'pattern' if r['pat'] == '1' and r['cat'] != 'FX & Risers' else 'lead' if r['cat'] == 'Lead' else 'space' if r['cat'] in ('Pad', 'FX & Risers') else 'plain')
 def checks(R, heard=None, rng=None):
     med = {}
     for r in R.values(): med.setdefault(group(r), []).append(f(r, 'loud'))

@@ -33,7 +33,7 @@ struct GuitarBody {
 // filter alone gives), and the chamber rings louder and a little longer. Measured against recordings (dev/bench/guitar_cmp.py,
 // the energy between the partials from .15 to .8 s): real guitars keep -25 to -35 dB there, the model had -40 to -55.
 struct GuitarChamber {
-    static constexpr int kLines = 8, kLen = 512; std::vector<float> line = std::vector<float>(kLines * kLen, 0.f); int pos = 0; float lp[kLines] = {}, mid[2] = {}; bool busy = false; int was = -1; double wasSr = 0;
+    static constexpr int kLines = 8, kLen = 512; std::vector<float> line = std::vector<float>(kLines * kLen, 0.f); int pos = 0; float lp[kLines] = {}, mid = 0, under = 0; bool busy = false; int was = -1; double wasSr = 0;
     static constexpr int kStrParts = 7, kRes = 6 * kStrParts + 6; // six strings' partials, then the body's modes
     float zr[kRes] = {}, zi[kRes] = {}, cr[kRes] = {}, ci[kRes] = {}, drive[kRes] = {}, side[kRes] = {}; int nStr = 0, nBody = 0; float envFast = 0, envSlow = 0, shake = 0; uint32_t dice = 1;
 #ifdef TAPPARSAW_BENCH
@@ -56,7 +56,7 @@ struct GuitarChamber {
         std::fill(zr, zr + kRes, 0.f); std::fill(zi, zi + kRes, 0.f);
     }
     void process(float* L, float* R, int n, int model, float body, float mute, double sr, FretHand* hand = nullptr, bool low = false) {
-        const bool guitar = familyOf(model) == FamGuitar; if (!guitar || model == MBass) { if (hand && guitar) hand->holding = false; if (busy) { std::fill(line.begin(), line.end(), 0.f); std::fill(lp, lp + kLines, 0.f); mid[0] = mid[1] = 0; std::fill(zr, zr + kRes, 0.f); std::fill(zi, zi + kRes, 0.f); busy = false; } return; }
+        const bool guitar = familyOf(model) == FamGuitar; if (!guitar || model == MBass) { if (hand && guitar) hand->holding = false; if (busy) { std::fill(line.begin(), line.end(), 0.f); std::fill(lp, lp + kLines, 0.f); mid = under = 0; std::fill(zr, zr + kRes, 0.f); std::fill(zi, zi + kRes, 0.f); busy = false; } return; }
         const GuitarKind::Kind& K = GuitarKind::kind(model, low); const bool acoustic = K.electric == 0 || K.electric == 3; const int is = model + (low ? (int)kNumInstruments : 0); // a bass has strings of its own
         if (is != was || sr != wasSr) { std::fill(line.begin(), line.end(), 0.f); setup(K, model, sr); was = is; wasSr = sr; }
         // the other strings: open and ringing to the left of Mute, as they are at .3, stilled by the palm from there on
@@ -84,14 +84,17 @@ struct GuitarChamber {
             damp[GuitarKind::kKinds] = {3000, 3500, 4000, 3500, 1, 1, 2500, 5000, 6000, 7000}, full[GuitarKind::kKinds] = {.3f, .35f, .2f, .35f, 0, 0, .3f, .1f, .1f, 0}, most[GuitarKind::kKinds] = {.7f, .75f, .6f, .75f, 0, 0, .4f, .5f, .5f, .5f};
         static const float ms[kLines] = {1.13f, 1.61f, 2.27f, 2.93f, 3.47f, 4.19f, 4.73f, 5.39f}; int d[kLines]; float g[kLines];
         for (int j = 0; j < kLines; ++j) { d[j] = std::clamp((int)(ms[j] * size[k] * .001 * sr), 4, kLen - 1); g[j] = std::pow(10.f, -3 * d[j] / (float)sr / rt[k]); }
-        const float a = 1 - std::exp(-6.2832f * damp[k] / (float)sr), wet = (GuitarKind::kind(model).electric ? .5f : .3f + 1.4f * body) * most[k], bm = 1 - std::exp(-6.2832f * 400 / (float)sr), box = full[k];
+        const float a = 1 - std::exp(-6.2832f * damp[k] / (float)sr), wet = (GuitarKind::kind(model).electric ? .5f : .3f + 1.4f * body) * most[k], bm = 1 - std::exp(-6.2832f * 400 / (float)sr), sm = 1 - std::exp(-6.2832f * 1500 / (float)sr), box = full[k];
         for (int i = 0; i < n; ++i) {
             float y[kLines], h = 0; for (int j = 0; j < kLines; ++j) { const float v = line[j * kLen + ((pos - d[j]) & (kLen - 1))]; lp[j] += (v - lp[j]) * a; y[j] = lp[j] * g[j]; h += y[j]; }
             h *= .25f; const float in = .5f * (L[i] + R[i]); // Householder feedback: every path hears every other, which keeps the energy and spreads it
             for (int j = 0; j < kLines; ++j) line[j * kLen + pos] = y[j] - h + (j & 1 ? -in : in);
-            float oL = .35f * (y[0] - y[3] + y[4] - y[7]), oR = .35f * (y[1] - y[2] + y[5] - y[6]);
-            mid[0] += (oL - mid[0]) * bm; mid[1] += (oR - mid[1]) * bm; oL += box * mid[0]; oR += box * mid[1]; // the box: fuller below 400 Hz
-            L[i] += wet * oL; R[i] += wet * oR; pos = (pos + 1) & (kLen - 1);
+            float both = .175f * (y[0] + y[1] - y[2] - y[3] + y[4] + y[5] - y[6] - y[7]); mid += (both - mid) * bm; both += box * mid; // the box: fuller below 400 Hz
+            // 1.16: two microphones in front of one guitar hear nearly the same in the low end, and neither is louder for long. Until 1.15 the four paths with a plus went left and the four with a
+            // minus right, so what the string's own sound gained on one side it lost on the other: single notes leaned to the right, a steel guitar's A by 14 dB (recorded: .5 dB from note to note, 2 at most).
+            // Now the difference has as many of either sign and none of the low end. What both sides share is as it was: in mono nothing changed.
+            const float apart = .2f * (y[0] - y[1] - y[2] + y[3] - y[4] + y[5] + y[6] - y[7]); under += (apart - under) * sm; const float side = apart - under;
+            L[i] += wet * (both + side); R[i] += wet * (both - side); pos = (pos + 1) & (kLen - 1);
         }
         busy = true;
     }

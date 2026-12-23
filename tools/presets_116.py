@@ -108,6 +108,63 @@ CHANGES = {
     # pads and effects
     'Guitar Swell Pad':     dict(Ins5=.25),
 }
+# The second round: every preset answers "what would I use this for?" (tools/uses_116.py), and no two on the same guitar give the same answer. dev/bench/alike116.cpp found these within one to two
+# decibels of a neighbour over the whole spectrum; each gets a job of its own and the sound for it
+SECOND = {
+    # clean single coils: the two pickups together (Clean Single Coil), the neck, the edge of break-up, the bridge (Bridge Pickup Twang), the spring, the jangle
+    'Single Coil Clean':    dict(Ins1=.5, Ins2=.12, Ins4=.62),
+    'Tube Edge Clean':      dict(Ins1=.68, Ins2=.42, DistDrive=.74, DistMix=1, DistTone=.6, E1G=0),
+    'Surf Guitar':          dict(Ins1=.9, Ins2=.86, RvMix=.24, RvDecay=1.4),
+    'Indie Jangle':         dict(Ins1=.8, Ins2=.5, Ins4=.95, DistDrive=.58, DistMix=1),
+    'Exciter Sparkle':      dict(DistDrive=.75),
+    'Midnight Guitar':      dict(Ins1=.4, Ins2=.1, Ins4=.35, ChMix=.35),
+    'Chorus Guitar':        dict(Ins2=.25, ChDepth=.8, ChRate=.35),
+    'Tremolo Clean':        dict(Ins2=.25, L2Amt=.55),
+    'Country Twang':        dict(DlMix=.12),
+    # humbuckers, clean and crunching
+    'Neck Pickup Warm':     dict(Ins1=.3, Ins2=.05, Ins4=.15),
+    'Bias Crunch':          dict(DistDrive=.75, DistMix=.9),
+    'Crunch Rhythm':        dict(Ins2=.4, Ins4=.5, DistDrive=.3),
+    'Overdriven Rhythm':    dict(DistType=6, DistDrive=.4, DistMix=.9, DistTone=.5),
+    'Warm Tube Rhythm':     dict(Ins1=.45, Ins2=.12, Ins4=.35, DistDrive=.15),
+    'British Crunch':       dict(Ins2=.75, Ins4=.85, DistTone=.8),
+    'Punk Downstrokes':     dict(Ins1=.85, Ins2=.85, Ins3=.36, DistType=20, DistDrive=.3),
+    'Power Chord Stack':    dict(DistType=20, DistDrive=.45, DistTone=.5, ChMix=.2),
+    # leads
+    'Overdriven Lead':      dict(Ins2=.55, Ins4=.5, DistType=19, DistDrive=.75),
+    'Stacked Lead':         dict(ChMix=.3, Ins2=.6),
+    'Screaming Lead':       dict(Ins1=.9, Ins2=.95, DistTone=.7),
+    # the five jazz boxes
+    'Jazz Hollow Body':     dict(Ins1=.6, Ins2=.42, Ins4=.65),
+    'Jazz Guitar':          dict(Ins1=.2, Ins2=.18, Ins4=.45),
+    'Jazz Box Ballad':      dict(Ins1=.24, Ins2=.3, Ins3=.15, Ins4=.6, ChMix=.2, RvMix=.1, RvDecay=.8),
+    'Mellow Jazz Tone':     dict(Ins1=.45, Ins2=.12, Ins4=0),
+    'Hollow Body Dark':     dict(DistMix=0, Ins1=.25, Ins2=0, Ins3=.42, Ins4=.1),
+    'Jazz Box Bright':      dict(Ins1=.68, Ins2=.8, Ins4=.95),
+    'Driven Jazz Box':      dict(Ins1=.62, Ins2=.35, Ins4=.6, DistType=18, DistDrive=.95, DistMix=1, DistTone=.7),
+    # nylon
+    'Nylon Harmonics':      dict(Ins5=.4),
+    'Studio Nylon':         dict(Ins1=.62, Ins2=.7, Ins4=.42),
+    'Deep House Guitar':    dict(Ins2=.4, Ins3=.46, Cutoff=3500, DlMix=.08),
+    'Classical Hall Nylon': dict(Ins1=.5, Ins2=.35, RvMix=.26, RvDecay=1.9),
+    'Drifting Nylon':       dict(DlMix=.38, RvMix=.22, RvDecay=3),
+    'Nylon Reverb Wash':    dict(Ins3=.1, Cutoff=4500, RvMix=.42),
+    # steel, parlour, mandolin, ukulele
+    'Steel Shimmer':        dict(Ins1=.75, Ins2=.7, ChMix=.45, Cutoff=15000),
+    'Parlour Blues':        dict(Ins1=.6, Ins2=.6, DistDrive=.25, DistMix=.12, Cutoff=7000),
+    'Cinematic Mandolin':   dict(Ins1=.5, Ins2=.3, Ins4=.8, Cutoff=9000, DlMix=.06, RvMix=.15),
+    'Ukulele Strum':        dict(Ins1=.5, Ins2=.6),
+    'Banjo Pick':           dict(Ins2=.8, Ins4=.45),
+    # basses
+    'Nylon Low Strings':    dict(Ins2=.55, Ins4=.5, ADec=1500, ASus=.15),
+    'Hip Hop Bass Guitar':  dict(DistType=4, DistDrive=.3, DistMix=.15, Cutoff=3500),
+    'Disco Bass Guitar':    dict(Ins1=.45, Ins2=.75, Ins3=.33, Ins4=1, CMix=.45, CPush=6, COut=3),
+    'Driven Bass Guitar':   dict(DistDrive=.42, DistMix=.42),
+    'Drop Riff':            dict(DistDrive=.55, DistMix=.48),
+    'Fuzz Bass Guitar':     dict(Ins2=.85, DistType=5, DistDrive=.35, DistMix=.48, DistTone=.4, EOn=1, E1F=800, E1G=5, E1Q=.8),
+    'Dub Bass Guitar':      dict(Ins3=.5, Cutoff=1500),
+    'Baritone Guitar':      dict(Ins1=.6, Ins2=.85, Ins4=.9, LowEnd=.4),
+}
 # how loud each kind plays its test line (LUFS): what a player would swap one for the other sits together, and all of them beside the synth's other sounds (plucks -13.5, keys -13.9, pads -14.4,
 # leads -13.1 on the same line). Until now the acoustic guitars were 2 to 7 dB louder than that and ran into the ceiling. Short plucks (ukulele, mandolin, banjo, dead notes) are held back by their peaks
 AIM = {'bass': -14.5, 'pattern': -16.5, 'plain': -14, 'lead': -13.3, 'space': -14.5, 'small': -16}
@@ -123,5 +180,5 @@ if __name__ == '__main__':
     rows = R.Rows()
     if '--level' in sys.argv: i = sys.argv.index('--level'); level(rows, sys.argv[i + 1], [n.strip() for n in ' '.join(sys.argv[i + 2:]).split(',') if n.strip()])
     else:
-        for name, change in CHANGES.items(): rows.put(name, **change)
+        for name, change in [*CHANGES.items(), *SECOND.items()]: rows.put(name, **change)
     print(rows.save(), 'rows changed')

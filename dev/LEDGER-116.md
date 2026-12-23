@@ -128,7 +128,7 @@ Checked: engine test 202 passed, Mac window test 0 failed, what isn't a guitar o
 
 ## Part 3b: licks
 
-Eetu, 02:53 UTC: "I want an easy way to incorporate realistic sounding guitar performances, which is hard to do in midi/attribute editing
+The owner, 02:53 UTC: "I want an easy way to incorporate realistic sounding guitar performances, which is hard to do in midi/attribute editing
 alone." So a guitar or a bass has a list of licks by name on the Sequencer tab. Hold a key: the guitarist plays the whole lick in that key.
 Hold a chord, in any inversion: the lick follows it (minor or major, a fourth or a second, sevenths, sixths). Let go: it stops.
 
@@ -401,3 +401,14 @@ Measured against 48 recorded metal and rock performances (IDMT-SMT-Guitar 4, the
    that is turned up and for a high-gain amp's evenness come from these recordings).
 6. With the Variance knob up a hand could be in two places: the next chord came early while the bass note of the old one rang on. A stroke on far frets ends now what
    the hand was holding (`chopOneHand`).
+
+### More human flair in the licks (asked for on 2026-12-23)
+
+All 96 licks ranked by how lively they are written (rhythms in eight bars, how alike two bars in a row are, ghost strokes, hammer-ons, off-beats, note lengths, evenness). The 25 stiffest
+are written again: Punk, Indie, Rock, Bossa, Synthwave, Boogie, Walking and Country Two-Step Bass, Metal Bass Gallop, Mandolin Ostinato, Banjo Roll, Bluegrass Banjo, Nylon Waltz, Nylon
+Bossa, Indie Arp, Steel Shuffle (a real eight-bar blues now), Palm Mute Eighths, Metal Gallop, Boogie Rock Riff, Travis Picking (C, A minor, F, G), Pop Strum Pattern (four chords), Island
+Ukulele (four chords), Synthwave Guitar Arp, Steel Arp and Twelve String Arp (chord changes). What went in: walk-ups, pushes over the bar line, ghost notes, hammer-ons, fills in bars four and eight, and
+air. Two bars in a row had 8 to 50 % in common, now 2 to 47 %. All their presets pass the ten checks. From one time round to the next, at the middle of the Variance knob: 4 to 8 % other strokes and
+9 to 26 % other notes; recorded players (GuitarSet) 7 to 23 and 27 to 44.
+
+Listening file 3 (Distorted-116.mp3) went out at 10:41 UTC: 13 distorted licks, the knob at 0 and at 100, four of the livelier licks, four basses.

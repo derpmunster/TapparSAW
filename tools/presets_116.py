@@ -47,7 +47,7 @@ CHANGES = {
     'Nylon and Saws':       dict(Ins3=.3, O2Level=.1),              # the guitar in front, the saws behind it
     # steel, parlour, twelve-string
     'Steel Guitar':         dict(Ins5=.4),
-    'Steel Dead Notes':     dict(Ins1=.3, Ins4=.7, Ins5=.5),
+    'Steel Dead Notes':     dict(Ins1=.3, Ins4=.7, Ins5=.5, CMix=.6, CPush=5, COut=2),   # squeezed: one dead string was 12 dB under a dead strum
     'Steel Palm Muted':     dict(Ins1=.55, Ins3=.5, Ins5=.45),
     'Steel Harmonics':      dict(Ins3=.26),
     'Steel Shimmer':        dict(Ins5=.4),

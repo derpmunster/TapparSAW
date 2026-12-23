@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1.16: the low end of every preset under Bass, set by measuring. Eetu, 2026-12-23: "Lets make sure we have a low-end/sub enhancer for all
+"""1.16: the low end of every preset under Bass, set by measuring. The owner, 2026-12-23: "Lets make sure we have a low-end/sub enhancer for all
 bass patches so we can ensure they provide the low end we need."
 
     python3 tools/lowend_116.py [names, comma between]          works out Low end and Low note for each and writes the rows

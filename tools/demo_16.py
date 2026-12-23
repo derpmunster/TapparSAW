@@ -574,7 +574,7 @@ def pump(s, tracks, beats, depth=.7, length=.9):
         for b in beats: s.duck(t, b, depth, length)
 def song(f): SONGS[f.__name__] = f; return f
 
-# ============================================================== the main theme (Eetu's melody, sung on 2026-12-19, tidied into a pop verse and chorus). A minor; chords Am F C G.
+# ============================================================== the main theme (the owner's melody, sung on 2026-12-19, tidied into a pop verse and chorus). A minor; chords Am F C G.
 VERSE = [(69, 1), (72, 1), (76, 2), (None, .5), (76, .5), (77, 1), (76, 2), (76, 1.5), (74, .5), (72, 2), (74, 1), (72, 1), (71, 1), (67, 1),
          (69, 1), (72, 1), (76, 2), (None, .5), (76, .5), (77, 1), (81, 2), (79, 1.5), (76, .5), (74, .5), (76, .5), (72, 1), (71, 1), (74, 1), (76, 2)]
 CHORUS = [(84, 1.5), (83, .5), (81, 2), (77, .5), (79, .5), (76, .5), (77, .5), (74, .5), (76, 1.5), (84, 1.5), (83, .5), (79, 2), (74, .5), (76, .5), (79, 1), (76, .5), (74, 1.5),

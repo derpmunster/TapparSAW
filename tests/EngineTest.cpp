@@ -483,7 +483,7 @@ int main(int argc, char** argv) {
       const std::string t = presetText(*a); std::vector<uint8_t> back; bool ok = fromPresetText("Try this one:\n> " + t.substr(0, 40) + "\n" + t.substr(40) + " \nso good", back) && back == a->save();
       std::string bad = t; bad[t.size() / 2] = bad[t.size() / 2] == 'A' ? 'B' : 'A'; ok &= !fromPresetText(bad, back) && !fromPresetText(t.substr(0, t.size() - 6), back) && !fromPresetText("TapparSAW:", back) && !fromPresetText("nothing here", back);
       check(ok, "preset text survives line breaks and quoting, and a damaged one is refused");
-      const auto state = a->save(); PresetMeta m{"Neon Things", "Eetu", "Mod wheel opens it"}, got; const auto file = presetFile(state, m); const size_t n = splitPreset(file.data(), file.size(), got);
+      const auto state = a->save(); PresetMeta m{"Neon Things", "Somebody", "Mod wheel opens it"}, got; const auto file = presetFile(state, m); const size_t n = splitPreset(file.data(), file.size(), got);
       auto b = std::make_unique<Instrument>(); ok = n == state.size() && got.category == m.category && got.author == m.author && got.note == m.note && b->load(file.data(), file.size()) && b->save() == state; // as 1.4 reads it: the state, then it stops
       ok &= splitPreset(state.data(), state.size(), got) == state.size() && got.category.empty();
       std::vector<PackEntry> three{{file}, {presetFile(state, {"Neon Things", "", ""})}, {state}}, read; PresetMeta pm; const auto pack = packFile(three, m);

@@ -1225,6 +1225,11 @@ def variants2(kit, name, bpm, swing, steps, parts, num=0):
         v = {p: s for p, s in parts.items() if p not in (CHAT, OHAT)}; v[RIDE] = parts[CHAT]
         v[PHAT] = "".join("x" if i % 8 == 4 else c for i, c in enumerate(v.get(PHAT, "-" * steps)))
         out[5] = v
+    # 5 in the Jazz kit, whose grooves are on the ride already: its bell. 1.0.14: no groove played it. With a triplet feel the beats go to the bell and the
+    # skipped strokes stay on the bow, as in a shuffle's last chorus; in straight time the off-beats do, as in Latin and funk
+    if kit == 21 and RIDE in parts and not any(p >= C(0) and p < C(16) for p in parts):
+        v = dict(parts); on = 0 if tri else 2; v[B(1)] = "".join(c if i % 4 == on else "-" for i, c in enumerate(parts[RIDE])); v[RIDE] = "".join("-" if i % 4 == on else c for i, c in enumerate(parts[RIDE]))
+        if hits(v[B(1)]): out[5] = v
     # 6 Syncopated: the low drum pushes ahead of the beat
     low = KICK if KICK in parts else (min((p for p in parts if not timeline(kit, p)), default=min(parts)) if not drum else next((p for p in parts if hits(parts[p]) and p not in BACK + HATS_ + TOMS and p != CRASH), None))
     if low is not None:
@@ -1262,7 +1267,7 @@ for g in list(GROOVES):
     base = feel(kit, name, swing)
     for k, v in variants2(kit, name, bpm, swing, steps, parts, num).items():
         if k == 0 and base == 0: continue # a machine groove is tight already
-        n = 16384 + num * 16 + k; label = LABELS2[k]
+        n = 16384 + num * 16 + k; label = "Ride bell" if k == 5 and kit == 21 else LABELS2[k]
         full = name + " " + label
         if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
         v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}

@@ -71,6 +71,18 @@ inline void clip(Stereo& x, double knee, double ceil, double& longest) {
         for (long i = 0; i < n; ++i) x[2 * i + c] += y[i];
     }
 }
+// Nothing over 19 kHz (1.0.14): the MP3 cuts it anyway, and a gated snare's noise, clipped with it and then cut, came back 3 dB over the ceiling
+inline void band(Stereo& x) {
+    static constexpr int H = 64; static const std::vector<double> h = [] { // a windowed sinc, half of it: the middle first
+        std::vector<double> v(H + 1); double sum = 0; for (int i = 0; i <= H; ++i) { const double t = 2 * 19000 / SR * i, w = .42 + .5 * std::cos(PI * i / (H + 1)) + .08 * std::cos(2 * PI * i / (H + 1)); v[i] = (i ? std::sin(PI * t) / (PI * t) : 1) * w; sum += i ? 2 * v[i] : v[i]; }
+        for (double& y : v) y /= sum;
+        return v; }();
+    const long n = (long)x.size() / 2; std::vector<double> in(n + 2 * H);
+    for (int c = 0; c < 2; ++c) {
+        std::fill(in.begin(), in.end(), 0.); for (long i = 0; i < n; ++i) in[i + H] = x[2 * i + c];
+        for (long i = 0; i < n; ++i) { const double* m = &in[i + H]; double s = m[0] * h[0]; for (int k = 1; k <= H; ++k) s += (m[k] + m[-k]) * h[k]; x[2 * i + c] = s; }
+    }
+}
 // 2 ms look-ahead; the longer it has worked, the slower it lets go. Returns the deepest reduction in dB
 inline double limit(Stereo& x, double ceil) {
     const size_t look = 96, n = x.size() / 2; std::vector<double> need(n + look, 1), g(n + look, 1); for (size_t i = 0; i < n; ++i) need[i] = std::min(1., ceil / std::max(1e-9, std::max(std::fabs(x[2 * i]), std::fabs(x[2 * i + 1]))));
@@ -83,7 +95,7 @@ inline double limit(Stereo& x, double ceil) {
     double run = 0; for (size_t i = 0; i < n; ++i) { run += g[i]; if (i >= look) run -= g[i - look]; const double k = std::min(run / std::min(look, i + 1), need[i]); x[2 * i] *= k; x[2 * i + 1] *= k; } // the gain walks down over those 2 ms
     return 20 * std::log10(most);
 }
-struct Settings { double to = -13, squash = .35, low = .3, high = .4, mud = -.8, wide = 2, ceil = -1, most = 4, longest = 2; }; // most: the limiter's deepest in dB, longest: the clip's in ms of any 10
+struct Settings { double to = -13, squash = .35, low = .3, high = .4, mud = -.8, wide = 2, ceil = -2, most = 4, longest = 2.5; }; // most: the limiter's deepest in dB, longest: the clip's in ms of any 10
 struct Report { double in, out, hits, squeezed, glued, over, limited, low, high; };
 inline Report run(Stereo& x, size_t n, const Settings& s) { // n: the frames of music, the rest is tail
     Report r{}; r.in = lufs(x, n); { const double g = lin(-18 - r.in); for (double& v : x) v *= g; }
@@ -92,15 +104,16 @@ inline Report run(Stereo& x, size_t n, const Settings& s) { // n: the frames of 
     Stereo w = x; r.squeezed = compress(w, -34, 8, 2, 90, 90); { const double k = lin(-18 - lufs(w, n)) * s.squash; for (size_t i = 0; i < x.size(); ++i) x[i] = x[i] * (1 - s.squash) + w[i] * k; }
     r.glued = compress(x, -16, 2, 25, 160, 60);
     double lean = 0; { Biquad a = Biquad::pass(2500, true), b = a; double sm = 0, mm = 1e-12; for (size_t i = 0; i < n; ++i) { const double m = a.run(x[2 * i] + x[2 * i + 1]), d = b.run(x[2 * i] - x[2 * i + 1]); sm += m * d; mm += m * m; } lean = sm / mm; } // how far the highs lean to one side (the hats): the widening would push them further out
-    const double ceil = lin(s.ceil); Stereo y; double push = s.to - lufs(x, n), to = s.to;
-    for (int pass = 0; pass < 12; ++pass) { // tone, width, clip and limiter, until it is as loud as asked and as bright and deep as the kit's own mix
+    band(x); constexpr int kPasses = 20; const double ceil = lin(s.ceil); Stereo y; double push = s.to - lufs(x, n), to = s.to;
+    for (int pass = 0; pass < kPasses; ++pass) { // tone, width, clip and limiter, until it is as loud as asked and as bright and deep as the kit's own mix
         Biquad hp[2], lo[2], mu[2], ai[2], sh = Biquad::pass(140, true), sa = Biquad::shelf(2500, s.wide, true), up = Biquad::pass(2500, true); const double g = lin(push); y = x;
         for (int c = 0; c < 2; ++c) hp[c] = Biquad::pass(26, true), lo[c] = Biquad::shelf(120, r.low, false), mu[c] = Biquad::peak(360, s.mud, .8), ai[c] = Biquad::shelf(4500, r.high, true);
         for (size_t i = 0; i + 1 < y.size(); i += 2) { double v[2]; for (int c = 0; c < 2; ++c) v[c] = ai[c].run(mu[c].run(lo[c].run(hp[c].run(y[i + c])))); const double m = (v[0] + v[1]) / 2, d = sa.run(sh.run((v[0] - v[1]) / 2) - .6 * lean * up.run(m)); y[i] = (m + d) * g; y[i + 1] = (m - d) * g; }
         clip(y, ceil * .63, ceil * 1.12, r.over);
-        for (double& v : y) if (const double a = std::fabs(v); a > ceil) v = std::copysign(ceil * (1 + .12 * std::tanh((a / ceil - 1) / .12)), v); // bright noise comes back over the edge once its corners are filtered off: those few samples again
-        r.limited = limit(y, ceil); r.out = lufs(y, n); if (pass == 11) break;
-        if (pass >= 4 && to > s.to - 2 && (r.limited < -s.most || r.over > s.longest)) to -= .4; // a very spiky or very deep one stays a little softer rather than squashed
+        band(y); double again; clip(y, ceil * .8, ceil * 1.04, again); band(y); // cut off, bright noise comes back over the edge: once more, and what is left is the limiter's
+        r.limited = limit(y, ceil); r.out = lufs(y, n); if (pass == kPasses - 1) break;
+        const double worst = std::max(-r.limited / s.most, r.over / s.longest); // a very spiky or very deep one stays a little softer rather than squashed: down until both limits hold, up again in small steps while there is room (1.0.14)
+        if (pass >= 3 && worst > 1) to = std::max(s.to - 2, std::min(to, r.out) - .2); else if (pass >= 3 && pass < kPasses - 4 && worst < .94) to = std::min(s.to, to + .1);
         double a, b; balance(y, n, a, b); r.low = std::clamp(r.low + low0 + s.low - a, -4., 4.); r.high = std::clamp(r.high + high0 + s.high - b, -4., 4.); push += (to - r.out) * 1.1;
     }
     x = y; return r;

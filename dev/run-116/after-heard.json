@@ -1,0 +1,5216 @@
+{
+"Afrobeat_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.352
+],
+[
+"Guitar",
+0.284
+],
+[
+"Electronic tuner",
+0.271
+],
+[
+"Electric guitar",
+0.073
+]
+],
+"own": 0.284,
+"rank": 1
+},
+"Alternative_Rock_Riff": {
+"top": [
+[
+"Distortion",
+0.265
+],
+[
+"Effects unit",
+0.217
+],
+[
+"Plucked string instrument",
+0.198
+],
+[
+"Guitar",
+0.196
+]
+],
+"own": 0.196,
+"rank": 1
+},
+"Ambient_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.292
+],
+[
+"Guitar",
+0.273
+],
+[
+"Electric guitar",
+0.105
+],
+[
+"Effects unit",
+0.076
+]
+],
+"own": 0.273,
+"rank": 1
+},
+"Ambient_Guitar_Arp": {
+"top": [
+[
+"Plucked string instrument",
+0.379
+],
+[
+"Guitar",
+0.358
+],
+[
+"Effects unit",
+0.154
+],
+[
+"Electric guitar",
+0.114
+]
+],
+"own": 0.358,
+"rank": 1
+},
+"Auto_Wah_Funk": {
+"top": [
+[
+"Plucked string instrument",
+0.187
+],
+[
+"Guitar",
+0.154
+],
+[
+"Bass guitar",
+0.074
+],
+[
+"Electronic tuner",
+0.073
+]
+],
+"own": 0.154,
+"rank": 1
+},
+"Banjo": {
+"top": [
+[
+"Plucked string instrument",
+0.037
+],
+[
+"Ukulele",
+0.034
+],
+[
+"Mandolin",
+0.031
+],
+[
+"Pizzicato",
+0.024
+]
+],
+"own": 0.023,
+"rank": 3
+},
+"Banjo_Lead": {
+"top": [
+[
+"Mandolin",
+0.093
+],
+[
+"Plucked string instrument",
+0.08
+],
+[
+"Pizzicato",
+0.072
+],
+[
+"Banjo",
+0.056
+]
+],
+"own": 0.056,
+"rank": 2
+},
+"Banjo_Pick": {
+"top": [
+[
+"Piano",
+0.025
+],
+[
+"Banjo",
+0.022
+],
+[
+"Keyboard (musical)",
+0.022
+],
+[
+"Plucked string instrument",
+0.021
+]
+],
+"own": 0.022,
+"rank": 2
+},
+"Banjo_Rain": {
+"top": [
+[
+"Banjo",
+0.358
+],
+[
+"Plucked string instrument",
+0.216
+],
+[
+"Mandolin",
+0.153
+],
+[
+"Bluegrass",
+0.044
+]
+],
+"own": 0.358,
+"rank": 1
+},
+"Banjo_Roll": {
+"top": [
+[
+"Banjo",
+0.27
+],
+[
+"Plucked string instrument",
+0.133
+],
+[
+"Bluegrass",
+0.063
+],
+[
+"Country",
+0.061
+]
+],
+"own": 0.27,
+"rank": 1
+},
+"Baritone_Guitar": {
+"top": [
+[
+"Bass guitar",
+0.404
+],
+[
+"Guitar",
+0.262
+],
+[
+"Plucked string instrument",
+0.258
+],
+[
+"Electronic tuner",
+0.058
+]
+],
+"own": 0.404,
+"rank": 1
+},
+"Bias_Crunch": {
+"top": [
+[
+"Plucked string instrument",
+0.164
+],
+[
+"Guitar",
+0.151
+],
+[
+"Electronic tuner",
+0.095
+],
+[
+"Piano",
+0.079
+]
+],
+"own": 0.151,
+"rank": 1
+},
+"Big_Body_Steel": {
+"top": [
+[
+"Acoustic guitar",
+0.363
+],
+[
+"Plucked string instrument",
+0.341
+],
+[
+"Guitar",
+0.331
+],
+[
+"Strum",
+0.131
+]
+],
+"own": 0.363,
+"rank": 1
+},
+"Black_Metal_Tremolo": {
+"top": [
+[
+"Guitar",
+0.207
+],
+[
+"Plucked string instrument",
+0.207
+],
+[
+"Tapping (guitar technique)",
+0.128
+],
+[
+"Electric guitar",
+0.118
+]
+],
+"own": 0.207,
+"rank": 1
+},
+"Bluegrass_Banjo": {
+"top": [
+[
+"Banjo",
+0.191
+],
+[
+"Plucked string instrument",
+0.085
+],
+[
+"Country",
+0.059
+],
+[
+"Bluegrass",
+0.058
+]
+],
+"own": 0.191,
+"rank": 1
+},
+"Blues_Lead": {
+"top": [
+[
+"Guitar",
+0.269
+],
+[
+"Plucked string instrument",
+0.262
+],
+[
+"Electric guitar",
+0.161
+],
+[
+"Distortion",
+0.142
+]
+],
+"own": 0.269,
+"rank": 1
+},
+"Blues_Rock_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.159
+],
+[
+"Guitar",
+0.156
+],
+[
+"Tapping (guitar technique)",
+0.11
+],
+[
+"Electric guitar",
+0.089
+]
+],
+"own": 0.156,
+"rank": 1
+},
+"Blues_Rock_Riff": {
+"top": [
+[
+"Plucked string instrument",
+0.383
+],
+[
+"Guitar",
+0.363
+],
+[
+"Bass guitar",
+0.232
+],
+[
+"Electronic tuner",
+0.128
+]
+],
+"own": 0.363,
+"rank": 1
+},
+"Boogie_Rock_Riff": {
+"top": [
+[
+"Distortion",
+0.397
+],
+[
+"Effects unit",
+0.286
+],
+[
+"Noise",
+0.257
+],
+[
+"Plucked string instrument",
+0.218
+]
+],
+"own": 0.214,
+"rank": 1
+},
+"Breakdown_Riff": {
+"top": [
+[
+"Distortion",
+0.341
+],
+[
+"Effects unit",
+0.281
+],
+[
+"Noise",
+0.204
+],
+[
+"Guitar",
+0.161
+]
+],
+"own": 0.161,
+"rank": 1
+},
+"Bridge_Pickup_Twang": {
+"top": [
+[
+"Plucked string instrument",
+0.279
+],
+[
+"Guitar",
+0.279
+],
+[
+"Electronic tuner",
+0.157
+],
+[
+"Acoustic guitar",
+0.091
+]
+],
+"own": 0.279,
+"rank": 1
+},
+"Bright_Pick_Bass": {
+"top": [
+[
+"Bass guitar",
+0.367
+],
+[
+"Plucked string instrument",
+0.253
+],
+[
+"Guitar",
+0.253
+],
+[
+"Electronic tuner",
+0.047
+]
+],
+"own": 0.367,
+"rank": 1
+},
+"Bright_Steel_Strum": {
+"top": [
+[
+"Acoustic guitar",
+0.344
+],
+[
+"Guitar",
+0.338
+],
+[
+"Plucked string instrument",
+0.33
+],
+[
+"Strum",
+0.136
+]
+],
+"own": 0.344,
+"rank": 1
+},
+"British_Crunch": {
+"top": [
+[
+"Plucked string instrument",
+0.19
+],
+[
+"Guitar",
+0.19
+],
+[
+"Effects unit",
+0.137
+],
+[
+"Distortion",
+0.133
+]
+],
+"own": 0.19,
+"rank": 1
+},
+"Campfire_Strum": {
+"top": [
+[
+"Plucked string instrument",
+0.414
+],
+[
+"Guitar",
+0.404
+],
+[
+"Acoustic guitar",
+0.382
+],
+[
+"Strum",
+0.143
+]
+],
+"own": 0.404,
+"rank": 1
+},
+"Chicken_Picking": {
+"top": [
+[
+"Plucked string instrument",
+0.19
+],
+[
+"Guitar",
+0.131
+],
+[
+"Electronic tuner",
+0.056
+],
+[
+"Bass guitar",
+0.031
+]
+],
+"own": 0.131,
+"rank": 1
+},
+"Chillout_Nylon_Arp": {
+"top": [
+[
+"Plucked string instrument",
+0.346
+],
+[
+"Guitar",
+0.334
+],
+[
+"Acoustic guitar",
+0.231
+],
+[
+"Strum",
+0.117
+]
+],
+"own": 0.334,
+"rank": 1
+},
+"Chorus_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.323
+],
+[
+"Guitar",
+0.291
+],
+[
+"Electronic tuner",
+0.145
+],
+[
+"Electric guitar",
+0.077
+]
+],
+"own": 0.291,
+"rank": 1
+},
+"Cinematic_Mandolin": {
+"top": [
+[
+"Mandolin",
+0.309
+],
+[
+"Plucked string instrument",
+0.132
+],
+[
+"Ukulele",
+0.043
+],
+[
+"Pizzicato",
+0.033
+]
+],
+"own": 0.309,
+"rank": 1
+},
+"Cinematic_Nylon": {
+"top": [
+[
+"Plucked string instrument",
+0.398
+],
+[
+"Guitar",
+0.397
+],
+[
+"Acoustic guitar",
+0.253
+],
+[
+"Strum",
+0.151
+]
+],
+"own": 0.397,
+"rank": 1
+},
+"Classical_Hall_Nylon": {
+"top": [
+[
+"Plucked string instrument",
+0.457
+],
+[
+"Guitar",
+0.427
+],
+[
+"Acoustic guitar",
+0.314
+],
+[
+"Strum",
+0.146
+]
+],
+"own": 0.427,
+"rank": 1
+},
+"Clawhammer_Banjo": {
+"top": [
+[
+"Ukulele",
+0.102
+],
+[
+"Plucked string instrument",
+0.073
+],
+[
+"Pizzicato",
+0.052
+],
+[
+"Banjo",
+0.038
+]
+],
+"own": 0.038,
+"rank": 2
+},
+"Clean_Delay_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.41
+],
+[
+"Guitar",
+0.33
+],
+[
+"Electronic tuner",
+0.132
+],
+[
+"Electric guitar",
+0.117
+]
+],
+"own": 0.33,
+"rank": 1
+},
+"Clean_Dotted_Echo": {
+"top": [
+[
+"Plucked string instrument",
+0.321
+],
+[
+"Guitar",
+0.3
+],
+[
+"Acoustic guitar",
+0.082
+],
+[
+"Strum",
+0.071
+]
+],
+"own": 0.3,
+"rank": 1
+},
+"Clean_Single_Coil": {
+"top": [
+[
+"Plucked string instrument",
+0.298
+],
+[
+"Guitar",
+0.275
+],
+[
+"Electronic tuner",
+0.173
+],
+[
+"Acoustic guitar",
+0.067
+]
+],
+"own": 0.275,
+"rank": 1
+},
+"Compressed_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.3
+],
+[
+"Guitar",
+0.27
+],
+[
+"Electronic tuner",
+0.164
+],
+[
+"Electric guitar",
+0.072
+]
+],
+"own": 0.27,
+"rank": 1
+},
+"Compressed_Country": {
+"top": [
+[
+"Plucked string instrument",
+0.243
+],
+[
+"Guitar",
+0.219
+],
+[
+"Electronic tuner",
+0.137
+],
+[
+"Acoustic guitar",
+0.052
+]
+],
+"own": 0.219,
+"rank": 1
+},
+"Country_Bender": {
+"top": [
+[
+"Plucked string instrument",
+0.376
+],
+[
+"Guitar",
+0.303
+],
+[
+"Electronic tuner",
+0.183
+],
+[
+"Electric guitar",
+0.094
+]
+],
+"own": 0.303,
+"rank": 1
+},
+"Country_Twang": {
+"top": [
+[
+"Plucked string instrument",
+0.277
+],
+[
+"Guitar",
+0.261
+],
+[
+"Electronic tuner",
+0.153
+],
+[
+"Acoustic guitar",
+0.088
+]
+],
+"own": 0.261,
+"rank": 1
+},
+"Crunch_Rhythm": {
+"top": [
+[
+"Plucked string instrument",
+0.236
+],
+[
+"Guitar",
+0.236
+],
+[
+"Distortion",
+0.182
+],
+[
+"Effects unit",
+0.163
+]
+],
+"own": 0.236,
+"rank": 1
+},
+"DADGAD_Drone": {
+"top": [
+[
+"Plucked string instrument",
+0.402
+],
+[
+"Guitar",
+0.399
+],
+[
+"Acoustic guitar",
+0.344
+],
+[
+"Strum",
+0.133
+]
+],
+"own": 0.399,
+"rank": 1
+},
+"DNB_Guitar_Stab": {
+"top": [
+[
+"Plucked string instrument",
+0.273
+],
+[
+"Guitar",
+0.251
+],
+[
+"Electronic tuner",
+0.152
+],
+[
+"Effects unit",
+0.096
+]
+],
+"own": 0.251,
+"rank": 1
+},
+"Deep_House_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.239
+],
+[
+"Guitar",
+0.189
+],
+[
+"Electric piano",
+0.103
+],
+[
+"Ukulele",
+0.097
+]
+],
+"own": 0.189,
+"rank": 1
+},
+"Disco_Bass_Guitar": {
+"top": [
+[
+"Bass guitar",
+0.477
+],
+[
+"Guitar",
+0.309
+],
+[
+"Plucked string instrument",
+0.3
+],
+[
+"Electronic tuner",
+0.047
+]
+],
+"own": 0.477,
+"rank": 1
+},
+"Disco_Scratch": {
+"top": [
+[
+"Plucked string instrument",
+0.05
+],
+[
+"Keyboard (musical)",
+0.042
+],
+[
+"Guitar",
+0.042
+],
+[
+"Synthesizer",
+0.037
+]
+],
+"own": 0.042,
+"rank": 1
+},
+"Djent_Chug": {
+"top": [
+[
+"Distortion",
+0.255
+],
+[
+"Effects unit",
+0.203
+],
+[
+"Guitar",
+0.16
+],
+[
+"Plucked string instrument",
+0.155
+]
+],
+"own": 0.16,
+"rank": 1
+},
+"Doom_Riff": {
+"top": [
+[
+"Distortion",
+0.3
+],
+[
+"Effects unit",
+0.238
+],
+[
+"Plucked string instrument",
+0.159
+],
+[
+"Guitar",
+0.147
+]
+],
+"own": 0.147,
+"rank": 1
+},
+"Dream_Pop_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.203
+],
+[
+"Guitar",
+0.186
+],
+[
+"Steel guitar, slide guitar",
+0.052
+],
+[
+"Acoustic guitar",
+0.049
+]
+],
+"own": 0.186,
+"rank": 1
+},
+"Drifting_Nylon": {
+"top": [
+[
+"Plucked string instrument",
+0.515
+],
+[
+"Guitar",
+0.49
+],
+[
+"Acoustic guitar",
+0.307
+],
+[
+"Strum",
+0.176
+]
+],
+"own": 0.49,
+"rank": 1
+},
+"Driven_Bass_Guitar": {
+"top": [
+[
+"Bass guitar",
+0.347
+],
+[
+"Plucked string instrument",
+0.19
+],
+[
+"Guitar",
+0.188
+],
+[
+"Electric guitar",
+0.025
+]
+],
+"own": 0.347,
+"rank": 1
+},
+"Driven_Guitar_Wall": {
+"top": [
+[
+"Plucked string instrument",
+0.151
+],
+[
+"Guitar",
+0.145
+],
+[
+"Electric guitar",
+0.11
+],
+[
+"Distortion",
+0.079
+]
+],
+"own": 0.145,
+"rank": 1
+},
+"Driven_Jazz_Box": {
+"top": [
+[
+"Plucked string instrument",
+0.313
+],
+[
+"Guitar",
+0.3
+],
+[
+"Effects unit",
+0.228
+],
+[
+"Distortion",
+0.196
+]
+],
+"own": 0.3,
+"rank": 1
+},
+"Drop_D_Chug": {
+"top": [
+[
+"Effects unit",
+0.16
+],
+[
+"Synthesizer",
+0.131
+],
+[
+"Distortion",
+0.122
+],
+[
+"Guitar",
+0.097
+]
+],
+"own": 0.097,
+"rank": 2
+},
+"Drop_Riff": {
+"top": [
+[
+"Bass guitar",
+0.311
+],
+[
+"Plucked string instrument",
+0.195
+],
+[
+"Guitar",
+0.195
+],
+[
+"Effects unit",
+0.034
+]
+],
+"own": 0.311,
+"rank": 1
+},
+"Dub_Bass_Guitar": {
+"top": [
+[
+"Bass guitar",
+0.56
+],
+[
+"Guitar",
+0.273
+],
+[
+"Plucked string instrument",
+0.27
+],
+[
+"Synthesizer",
+0.032
+]
+],
+"own": 0.56,
+"rank": 1
+},
+"Dub_Guitar_Skank": {
+"top": [
+[
+"Plucked string instrument",
+0.079
+],
+[
+"Guitar",
+0.073
+],
+[
+"Keyboard (musical)",
+0.068
+],
+[
+"Piano",
+0.067
+]
+],
+"own": 0.073,
+"rank": 1
+},
+"Dubstep_Guitar_Riff": {
+"top": [
+[
+"Effects unit",
+0.084
+],
+[
+"Distortion",
+0.083
+],
+[
+"Synthesizer",
+0.069
+],
+[
+"Plucked string instrument",
+0.062
+]
+],
+"own": 0.061,
+"rank": 2
+},
+"Dusty_Steel": {
+"top": [
+[
+"Guitar",
+0.366
+],
+[
+"Plucked string instrument",
+0.356
+],
+[
+"Acoustic guitar",
+0.221
+],
+[
+"Electronic tuner",
+0.121
+]
+],
+"own": 0.366,
+"rank": 1
+},
+"Echo_Nylon": {
+"top": [
+[
+"Plucked string instrument",
+0.505
+],
+[
+"Guitar",
+0.495
+],
+[
+"Acoustic guitar",
+0.373
+],
+[
+"Strum",
+0.179
+]
+],
+"own": 0.495,
+"rank": 1
+},
+"Echo_Steel": {
+"top": [
+[
+"Acoustic guitar",
+0.372
+],
+[
+"Plucked string instrument",
+0.36
+],
+[
+"Guitar",
+0.358
+],
+[
+"Strum",
+0.144
+]
+],
+"own": 0.372,
+"rank": 1
+},
+"Eighties_Chorus_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.214
+],
+[
+"Guitar",
+0.19
+],
+[
+"Electronic tuner",
+0.112
+],
+[
+"Effects unit",
+0.086
+]
+],
+"own": 0.19,
+"rank": 1
+},
+"Electric_Dead_Notes": {
+"top": [
+[
+"Keyboard (musical)",
+0.038
+],
+[
+"Piano",
+0.03
+],
+[
+"Silence",
+0.029
+],
+[
+"Synthesizer",
+0.029
+]
+],
+"own": 0.016,
+"rank": 5
+},
+"Electric_Harmonics": {
+"top": [
+[
+"Plucked string instrument",
+0.299
+],
+[
+"Guitar",
+0.28
+],
+[
+"Electronic tuner",
+0.167
+],
+[
+"Acoustic guitar",
+0.074
+]
+],
+"own": 0.28,
+"rank": 1
+},
+"Exciter_Sparkle": {
+"top": [
+[
+"Plucked string instrument",
+0.322
+],
+[
+"Guitar",
+0.276
+],
+[
+"Electronic tuner",
+0.104
+],
+[
+"Acoustic guitar",
+0.084
+]
+],
+"own": 0.276,
+"rank": 1
+},
+"Feedback_Howl": {
+"top": [
+[
+"Plucked string instrument",
+0.219
+],
+[
+"Effects unit",
+0.194
+],
+[
+"Distortion",
+0.186
+],
+[
+"Guitar",
+0.184
+]
+],
+"own": 0.184,
+"rank": 1
+},
+"Fingered_Electric_Bass": {
+"top": [
+[
+"Bass guitar",
+0.502
+],
+[
+"Plucked string instrument",
+0.229
+],
+[
+"Guitar",
+0.226
+],
+[
+"Electric guitar",
+0.013
+]
+],
+"own": 0.502,
+"rank": 1
+},
+"Fingerpicked_Nylon": {
+"top": [
+[
+"Guitar",
+0.32
+],
+[
+"Plucked string instrument",
+0.315
+],
+[
+"Acoustic guitar",
+0.167
+],
+[
+"Strum",
+0.107
+]
+],
+"own": 0.32,
+"rank": 1
+},
+"Fingerstyle_Nylon": {
+"top": [
+[
+"Guitar",
+0.4
+],
+[
+"Plucked string instrument",
+0.39
+],
+[
+"Acoustic guitar",
+0.188
+],
+[
+"Strum",
+0.122
+]
+],
+"own": 0.4,
+"rank": 1
+},
+"Fingerstyle_Steel": {
+"top": [
+[
+"Guitar",
+0.355
+],
+[
+"Plucked string instrument",
+0.354
+],
+[
+"Acoustic guitar",
+0.345
+],
+[
+"Strum",
+0.133
+]
+],
+"own": 0.355,
+"rank": 1
+},
+"Flamenco_Nylon": {
+"top": [
+[
+"Plucked string instrument",
+0.311
+],
+[
+"Guitar",
+0.29
+],
+[
+"Acoustic guitar",
+0.223
+],
+[
+"Strum",
+0.091
+]
+],
+"own": 0.29,
+"rank": 1
+},
+"Flamenco_Rasgueado": {
+"top": [
+[
+"Plucked string instrument",
+0.313
+],
+[
+"Guitar",
+0.278
+],
+[
+"Acoustic guitar",
+0.22
+],
+[
+"Strum",
+0.096
+]
+],
+"own": 0.278,
+"rank": 1
+},
+"Flatwound_Bass": {
+"top": [
+[
+"Bass guitar",
+0.577
+],
+[
+"Guitar",
+0.282
+],
+[
+"Plucked string instrument",
+0.275
+],
+[
+"Synthesizer",
+0.018
+]
+],
+"own": 0.577,
+"rank": 1
+},
+"Fretless_Guitar_Bass": {
+"top": [
+[
+"Bass guitar",
+0.523
+],
+[
+"Plucked string instrument",
+0.297
+],
+[
+"Guitar",
+0.297
+],
+[
+"Effects unit",
+0.125
+]
+],
+"own": 0.523,
+"rank": 1
+},
+"Funk_Guitar_Chops": {
+"top": [
+[
+"Plucked string instrument",
+0.115
+],
+[
+"Guitar",
+0.106
+],
+[
+"Electronic tuner",
+0.064
+],
+[
+"Keyboard (musical)",
+0.05
+]
+],
+"own": 0.106,
+"rank": 1
+},
+"Funk_Single_Coil": {
+"top": [
+[
+"Plucked string instrument",
+0.19
+],
+[
+"Guitar",
+0.149
+],
+[
+"Electronic tuner",
+0.11
+],
+[
+"Bass guitar",
+0.055
+]
+],
+"own": 0.149,
+"rank": 1
+},
+"Funk_Sixteenths": {
+"top": [
+[
+"Plucked string instrument",
+0.104
+],
+[
+"Guitar",
+0.087
+],
+[
+"Electronic tuner",
+0.047
+],
+[
+"Effects unit",
+0.034
+]
+],
+"own": 0.087,
+"rank": 1
+},
+"Fuzz_Bass_Guitar": {
+"top": [
+[
+"Bass guitar",
+0.302
+],
+[
+"Plucked string instrument",
+0.191
+],
+[
+"Guitar",
+0.175
+],
+[
+"Effects unit",
+0.049
+]
+],
+"own": 0.302,
+"rank": 1
+},
+"Fuzz_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.256
+],
+[
+"Guitar",
+0.254
+],
+[
+"Distortion",
+0.167
+],
+[
+"Effects unit",
+0.162
+]
+],
+"own": 0.254,
+"rank": 1
+},
+"Fuzz_Riff": {
+"top": [
+[
+"Distortion",
+0.269
+],
+[
+"Effects unit",
+0.228
+],
+[
+"Plucked string instrument",
+0.197
+],
+[
+"Guitar",
+0.187
+]
+],
+"own": 0.187,
+"rank": 1
+},
+"Fuzz_Solo": {
+"top": [
+[
+"Plucked string instrument",
+0.284
+],
+[
+"Guitar",
+0.284
+],
+[
+"Distortion",
+0.161
+],
+[
+"Electric guitar",
+0.142
+]
+],
+"own": 0.284,
+"rank": 1
+},
+"Garage_Fuzz": {
+"top": [
+[
+"Plucked string instrument",
+0.213
+],
+[
+"Guitar",
+0.21
+],
+[
+"Distortion",
+0.124
+],
+[
+"Effects unit",
+0.122
+]
+],
+"own": 0.21,
+"rank": 1
+},
+"Garage_Rock_Riff": {
+"top": [
+[
+"Plucked string instrument",
+0.162
+],
+[
+"Guitar",
+0.161
+],
+[
+"Effects unit",
+0.083
+],
+[
+"Electric guitar",
+0.067
+]
+],
+"own": 0.161,
+"rank": 1
+},
+"Glam_Rock_Stomp": {
+"top": [
+[
+"Effects unit",
+0.214
+],
+[
+"Distortion",
+0.205
+],
+[
+"Plucked string instrument",
+0.185
+],
+[
+"Guitar",
+0.177
+]
+],
+"own": 0.177,
+"rank": 1
+},
+"Groove_Metal_Riff": {
+"top": [
+[
+"Distortion",
+0.321
+],
+[
+"Effects unit",
+0.231
+],
+[
+"Guitar",
+0.214
+],
+[
+"Plucked string instrument",
+0.212
+]
+],
+"own": 0.214,
+"rank": 1
+},
+"Grunge_Rhythm": {
+"top": [
+[
+"Plucked string instrument",
+0.242
+],
+[
+"Guitar",
+0.24
+],
+[
+"Effects unit",
+0.186
+],
+[
+"Distortion",
+0.183
+]
+],
+"own": 0.24,
+"rank": 1
+},
+"Grunge_Riff": {
+"top": [
+[
+"Distortion",
+0.291
+],
+[
+"Effects unit",
+0.221
+],
+[
+"Noise",
+0.175
+],
+[
+"Plucked string instrument",
+0.162
+]
+],
+"own": 0.152,
+"rank": 1
+},
+"Guitar_Dive_Bomb": {
+"top": [
+[
+"Effects unit",
+0.126
+],
+[
+"Synthesizer",
+0.113
+],
+[
+"Distortion",
+0.096
+],
+[
+"Keyboard (musical)",
+0.054
+]
+],
+"own": 0.05,
+"rank": 3
+},
+"Guitar_Rain": {
+"top": [
+[
+"Harp",
+0.505
+],
+[
+"Plucked string instrument",
+0.163
+],
+[
+"Pizzicato",
+0.162
+],
+[
+"Guitar",
+0.101
+]
+],
+"own": 0.101,
+"rank": 2
+},
+"Guitar_Swell_Pad": {
+"top": [
+[
+"Plucked string instrument",
+0.125
+],
+[
+"Guitar",
+0.122
+],
+[
+"Effects unit",
+0.108
+],
+[
+"Bowed string instrument",
+0.068
+]
+],
+"own": 0.122,
+"rank": 1
+},
+"Guitar_Wall_Riser": {
+"top": [
+[
+"Plucked string instrument",
+0.182
+],
+[
+"Guitar",
+0.158
+],
+[
+"Distortion",
+0.131
+],
+[
+"Electric guitar",
+0.122
+]
+],
+"own": 0.158,
+"rank": 1
+},
+"Hard_Rock_Lead": {
+"top": [
+[
+"Guitar",
+0.196
+],
+[
+"Plucked string instrument",
+0.194
+],
+[
+"Tapping (guitar technique)",
+0.132
+],
+[
+"Electric guitar",
+0.099
+]
+],
+"own": 0.196,
+"rank": 1
+},
+"Hard_Rock_Riff": {
+"top": [
+[
+"Plucked string instrument",
+0.219
+],
+[
+"Guitar",
+0.211
+],
+[
+"Effects unit",
+0.209
+],
+[
+"Distortion",
+0.173
+]
+],
+"own": 0.211,
+"rank": 1
+},
+"Hardcore_Riff": {
+"top": [
+[
+"Distortion",
+0.163
+],
+[
+"Plucked string instrument",
+0.151
+],
+[
+"Guitar",
+0.147
+],
+[
+"Effects unit",
+0.138
+]
+],
+"own": 0.147,
+"rank": 1
+},
+"Harmonics_Arp": {
+"top": [
+[
+"Plucked string instrument",
+0.212
+],
+[
+"Guitar",
+0.184
+],
+[
+"Acoustic guitar",
+0.14
+],
+[
+"Strum",
+0.062
+]
+],
+"own": 0.184,
+"rank": 1
+},
+"Harmonics_Halo": {
+"top": [
+[
+"Keyboard (musical)",
+0.051
+],
+[
+"Plucked string instrument",
+0.046
+],
+[
+"Guitar",
+0.045
+],
+[
+"Piano",
+0.039
+]
+],
+"own": 0.045,
+"rank": 1
+},
+"Harmonics_Rain": {
+"top": [
+[
+"Plucked string instrument",
+0.104
+],
+[
+"Zither",
+0.084
+],
+[
+"Guitar",
+0.073
+],
+[
+"Keyboard (musical)",
+0.053
+]
+],
+"own": 0.073,
+"rank": 2
+},
+"Highlife_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.331
+],
+[
+"Guitar",
+0.327
+],
+[
+"Acoustic guitar",
+0.108
+],
+[
+"Strum",
+0.074
+]
+],
+"own": 0.327,
+"rank": 1
+},
+"Hip_Hop_Bass_Guitar": {
+"top": [
+[
+"Bass guitar",
+0.304
+],
+[
+"Guitar",
+0.109
+],
+[
+"Plucked string instrument",
+0.108
+],
+[
+"Synthesizer",
+0.024
+]
+],
+"own": 0.304,
+"rank": 1
+},
+"Hip_Hop_Guitar_Loop": {
+"top": [
+[
+"Plucked string instrument",
+0.248
+],
+[
+"Guitar",
+0.246
+],
+[
+"Piano",
+0.17
+],
+[
+"Electronic tuner",
+0.154
+]
+],
+"own": 0.246,
+"rank": 1
+},
+"Hip_Hop_Nylon_Loop": {
+"top": [
+[
+"Plucked string instrument",
+0.281
+],
+[
+"Guitar",
+0.277
+],
+[
+"Acoustic guitar",
+0.128
+],
+[
+"Electric piano",
+0.108
+]
+],
+"own": 0.277,
+"rank": 1
+},
+"Hollow_Body_Dark": {
+"top": [
+[
+"Plucked string instrument",
+0.207
+],
+[
+"Guitar",
+0.199
+],
+[
+"Electric piano",
+0.183
+],
+[
+"Piano",
+0.174
+]
+],
+"own": 0.199,
+"rank": 1
+},
+"House_Guitar_Chop": {
+"top": [
+[
+"Keyboard (musical)",
+0.073
+],
+[
+"Synthesizer",
+0.057
+],
+[
+"Piano",
+0.046
+],
+[
+"Electric piano",
+0.045
+]
+],
+"own": 0.032,
+"rank": 4
+},
+"Humbucker_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.293
+],
+[
+"Guitar",
+0.274
+],
+[
+"Electronic tuner",
+0.192
+],
+[
+"Electric guitar",
+0.108
+]
+],
+"own": 0.274,
+"rank": 1
+},
+"Indie_Arp": {
+"top": [
+[
+"Guitar",
+0.296
+],
+[
+"Plucked string instrument",
+0.294
+],
+[
+"Electronic tuner",
+0.117
+],
+[
+"Acoustic guitar",
+0.093
+]
+],
+"own": 0.296,
+"rank": 1
+},
+"Indie_Jangle": {
+"top": [
+[
+"Plucked string instrument",
+0.284
+],
+[
+"Guitar",
+0.253
+],
+[
+"Electronic tuner",
+0.149
+],
+[
+"Effects unit",
+0.093
+]
+],
+"own": 0.253,
+"rank": 1
+},
+"Island_Ukulele": {
+"top": [
+[
+"Ukulele",
+0.335
+],
+[
+"Plucked string instrument",
+0.178
+],
+[
+"Inside, small room",
+0.029
+],
+[
+"Piano",
+0.028
+]
+],
+"own": 0.335,
+"rank": 1
+},
+"Jazz_Box_Ballad": {
+"top": [
+[
+"Guitar",
+0.26
+],
+[
+"Plucked string instrument",
+0.255
+],
+[
+"Piano",
+0.149
+],
+[
+"Electric piano",
+0.139
+]
+],
+"own": 0.26,
+"rank": 1
+},
+"Jazz_Box_Bright": {
+"top": [
+[
+"Plucked string instrument",
+0.315
+],
+[
+"Guitar",
+0.31
+],
+[
+"Effects unit",
+0.184
+],
+[
+"Electric guitar",
+0.15
+]
+],
+"own": 0.31,
+"rank": 1
+},
+"Jazz_Box_Haze": {
+"top": [
+[
+"Plucked string instrument",
+0.161
+],
+[
+"Guitar",
+0.153
+],
+[
+"Effects unit",
+0.151
+],
+[
+"Distortion",
+0.09
+]
+],
+"own": 0.153,
+"rank": 1
+},
+"Jazz_Box_Resonance": {
+"top": [
+[
+"Plucked string instrument",
+0.275
+],
+[
+"Guitar",
+0.27
+],
+[
+"Effects unit",
+0.097
+],
+[
+"Electric guitar",
+0.094
+]
+],
+"own": 0.27,
+"rank": 1
+},
+"Jazz_Comping": {
+"top": [
+[
+"Plucked string instrument",
+0.267
+],
+[
+"Guitar",
+0.266
+],
+[
+"Electronic tuner",
+0.208
+],
+[
+"Piano",
+0.118
+]
+],
+"own": 0.266,
+"rank": 1
+},
+"Jazz_Guitar": {
+"top": [
+[
+"Guitar",
+0.271
+],
+[
+"Plucked string instrument",
+0.261
+],
+[
+"Electronic tuner",
+0.181
+],
+[
+"Piano",
+0.141
+]
+],
+"own": 0.271,
+"rank": 1
+},
+"Jazz_Hollow_Body": {
+"top": [
+[
+"Plucked string instrument",
+0.293
+],
+[
+"Guitar",
+0.29
+],
+[
+"Electronic tuner",
+0.175
+],
+[
+"Electric guitar",
+0.132
+]
+],
+"own": 0.29,
+"rank": 1
+},
+"Jazz_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.459
+],
+[
+"Guitar",
+0.449
+],
+[
+"Electronic tuner",
+0.268
+],
+[
+"Electric guitar",
+0.16
+]
+],
+"own": 0.449,
+"rank": 1
+},
+"Jungle_Guitar_Chop": {
+"top": [
+[
+"Effects unit",
+0.067
+],
+[
+"Keyboard (musical)",
+0.06
+],
+[
+"Plucked string instrument",
+0.055
+],
+[
+"Guitar",
+0.051
+]
+],
+"own": 0.051,
+"rank": 1
+},
+"Lap_Steel": {
+"top": [
+[
+"Plucked string instrument",
+0.294
+],
+[
+"Guitar",
+0.285
+],
+[
+"Electric guitar",
+0.164
+],
+[
+"Distortion",
+0.124
+]
+],
+"own": 0.285,
+"rank": 1
+},
+"Lo-fi_Electric": {
+"top": [
+[
+"Guitar",
+0.291
+],
+[
+"Plucked string instrument",
+0.28
+],
+[
+"Electronic tuner",
+0.159
+],
+[
+"Piano",
+0.142
+]
+],
+"own": 0.291,
+"rank": 1
+},
+"Lo-fi_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.454
+],
+[
+"Guitar",
+0.448
+],
+[
+"Acoustic guitar",
+0.246
+],
+[
+"Strum",
+0.134
+]
+],
+"own": 0.448,
+"rank": 1
+},
+"Lo-fi_Guitar_Loop": {
+"top": [
+[
+"Plucked string instrument",
+0.316
+],
+[
+"Guitar",
+0.312
+],
+[
+"Piano",
+0.129
+],
+[
+"Acoustic guitar",
+0.121
+]
+],
+"own": 0.312,
+"rank": 1
+},
+"Mandolin": {
+"top": [
+[
+"Mandolin",
+0.339
+],
+[
+"Plucked string instrument",
+0.166
+],
+[
+"Ukulele",
+0.05
+],
+[
+"Pizzicato",
+0.025
+]
+],
+"own": 0.339,
+"rank": 1
+},
+"Mandolin_Chop": {
+"top": [
+[
+"Pizzicato",
+0.079
+],
+[
+"Bowed string instrument",
+0.04
+],
+[
+"Violin, fiddle",
+0.038
+],
+[
+"Mandolin",
+0.037
+]
+],
+"own": 0.037,
+"rank": 3
+},
+"Mandolin_Lead": {
+"top": [
+[
+"Mandolin",
+0.262
+],
+[
+"Plucked string instrument",
+0.114
+],
+[
+"Pizzicato",
+0.039
+],
+[
+"Zither",
+0.031
+]
+],
+"own": 0.262,
+"rank": 1
+},
+"Mandolin_Offbeat_Chop": {
+"top": [
+[
+"Plucked string instrument",
+0.044
+],
+[
+"Mandolin",
+0.036
+],
+[
+"Piano",
+0.03
+],
+[
+"Keyboard (musical)",
+0.026
+]
+],
+"own": 0.036,
+"rank": 1
+},
+"Mandolin_Ostinato": {
+"top": [
+[
+"Mandolin",
+0.703
+],
+[
+"Plucked string instrument",
+0.377
+],
+[
+"Pizzicato",
+0.008
+],
+[
+"Bowed string instrument",
+0.006
+]
+],
+"own": 0.703,
+"rank": 1
+},
+"Mandolin_Pick": {
+"top": [
+[
+"Mandolin",
+0.364
+],
+[
+"Plucked string instrument",
+0.174
+],
+[
+"Ukulele",
+0.049
+],
+[
+"Pizzicato",
+0.021
+]
+],
+"own": 0.364,
+"rank": 1
+},
+"Mandolin_Soft": {
+"top": [
+[
+"Mandolin",
+0.236
+],
+[
+"Plucked string instrument",
+0.158
+],
+[
+"Ukulele",
+0.069
+],
+[
+"Bowed string instrument",
+0.028
+]
+],
+"own": 0.236,
+"rank": 1
+},
+"Mandolin_Tremolo": {
+"top": [
+[
+"Mandolin",
+0.461
+],
+[
+"Plucked string instrument",
+0.287
+],
+[
+"Ukulele",
+0.086
+],
+[
+"Banjo",
+0.04
+]
+],
+"own": 0.461,
+"rank": 1
+},
+"Mellow_Jazz_Tone": {
+"top": [
+[
+"Guitar",
+0.3
+],
+[
+"Plucked string instrument",
+0.287
+],
+[
+"Electronic tuner",
+0.196
+],
+[
+"Piano",
+0.136
+]
+],
+"own": 0.3,
+"rank": 1
+},
+"Metal_Gallop": {
+"top": [
+[
+"Distortion",
+0.266
+],
+[
+"Plucked string instrument",
+0.21
+],
+[
+"Guitar",
+0.198
+],
+[
+"Effects unit",
+0.19
+]
+],
+"own": 0.198,
+"rank": 1
+},
+"Metal_Lead_Run": {
+"top": [
+[
+"Guitar",
+0.302
+],
+[
+"Plucked string instrument",
+0.302
+],
+[
+"Tapping (guitar technique)",
+0.29
+],
+[
+"Electric guitar",
+0.169
+]
+],
+"own": 0.302,
+"rank": 1
+},
+"Metal_Rhythm": {
+"top": [
+[
+"Guitar",
+0.132
+],
+[
+"Plucked string instrument",
+0.13
+],
+[
+"Electric guitar",
+0.099
+],
+[
+"Tapping (guitar technique)",
+0.067
+]
+],
+"own": 0.132,
+"rank": 1
+},
+"Midnight_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.264
+],
+[
+"Guitar",
+0.252
+],
+[
+"Electronic tuner",
+0.149
+],
+[
+"Electric guitar",
+0.082
+]
+],
+"own": 0.252,
+"rank": 1
+},
+"Muted_Banjo": {
+"top": [
+[
+"Pizzicato",
+0.141
+],
+[
+"Bowed string instrument",
+0.073
+],
+[
+"Violin, fiddle",
+0.064
+],
+[
+"Piano",
+0.026
+]
+],
+"own": 0.023,
+"rank": 4
+},
+"Muted_Electric_Bass": {
+"top": [
+[
+"Bass guitar",
+0.44
+],
+[
+"Guitar",
+0.185
+],
+[
+"Plucked string instrument",
+0.172
+],
+[
+"Synthesizer",
+0.054
+]
+],
+"own": 0.44,
+"rank": 1
+},
+"Muted_Nylon": {
+"top": [
+[
+"Plucked string instrument",
+0.216
+],
+[
+"Guitar",
+0.148
+],
+[
+"Ukulele",
+0.112
+],
+[
+"Acoustic guitar",
+0.072
+]
+],
+"own": 0.148,
+"rank": 1
+},
+"Muted_Ukulele": {
+"top": [
+[
+"Ukulele",
+0.081
+],
+[
+"Pizzicato",
+0.075
+],
+[
+"Bowed string instrument",
+0.037
+],
+[
+"Violin, fiddle",
+0.034
+]
+],
+"own": 0.081,
+"rank": 1
+},
+"Neck_Pickup_Warm": {
+"top": [
+[
+"Guitar",
+0.323
+],
+[
+"Plucked string instrument",
+0.318
+],
+[
+"Electronic tuner",
+0.248
+],
+[
+"Electric guitar",
+0.109
+]
+],
+"own": 0.323,
+"rank": 1
+},
+"Neo_Soul_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.299
+],
+[
+"Guitar",
+0.281
+],
+[
+"Electronic tuner",
+0.167
+],
+[
+"Electric guitar",
+0.113
+]
+],
+"own": 0.281,
+"rank": 1
+},
+"New_Wave_Pick_Arp": {
+"top": [
+[
+"Plucked string instrument",
+0.268
+],
+[
+"Guitar",
+0.249
+],
+[
+"Acoustic guitar",
+0.077
+],
+[
+"Strum",
+0.056
+]
+],
+"own": 0.249,
+"rank": 1
+},
+"Nu_Metal_Riff": {
+"top": [
+[
+"Effects unit",
+0.3
+],
+[
+"Distortion",
+0.295
+],
+[
+"Plucked string instrument",
+0.267
+],
+[
+"Guitar",
+0.258
+]
+],
+"own": 0.258,
+"rank": 1
+},
+"Nylon_Arp": {
+"top": [
+[
+"Plucked string instrument",
+0.427
+],
+[
+"Guitar",
+0.416
+],
+[
+"Acoustic guitar",
+0.336
+],
+[
+"Strum",
+0.161
+]
+],
+"own": 0.416,
+"rank": 1
+},
+"Nylon_Bossa": {
+"top": [
+[
+"Guitar",
+0.431
+],
+[
+"Plucked string instrument",
+0.42
+],
+[
+"Acoustic guitar",
+0.308
+],
+[
+"Strum",
+0.158
+]
+],
+"own": 0.431,
+"rank": 1
+},
+"Nylon_Cloud": {
+"top": [
+[
+"Plucked string instrument",
+0.218
+],
+[
+"Guitar",
+0.209
+],
+[
+"Acoustic guitar",
+0.068
+],
+[
+"Strum",
+0.046
+]
+],
+"own": 0.209,
+"rank": 1
+},
+"Nylon_Dead_Notes": {
+"top": [
+[
+"Piano",
+0.073
+],
+[
+"Keyboard (musical)",
+0.073
+],
+[
+"Electric piano",
+0.038
+],
+[
+"Pizzicato",
+0.032
+]
+],
+"own": 0.015,
+"rank": 4
+},
+"Nylon_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.46
+],
+[
+"Guitar",
+0.433
+],
+[
+"Acoustic guitar",
+0.344
+],
+[
+"Strum",
+0.147
+]
+],
+"own": 0.433,
+"rank": 1
+},
+"Nylon_Harmonic_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.372
+],
+[
+"Guitar",
+0.349
+],
+[
+"Acoustic guitar",
+0.204
+],
+[
+"Electronic tuner",
+0.109
+]
+],
+"own": 0.349,
+"rank": 1
+},
+"Nylon_Harmonics": {
+"top": [
+[
+"Guitar",
+0.268
+],
+[
+"Plucked string instrument",
+0.251
+],
+[
+"Acoustic guitar",
+0.167
+],
+[
+"Electronic tuner",
+0.1
+]
+],
+"own": 0.268,
+"rank": 1
+},
+"Nylon_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.497
+],
+[
+"Guitar",
+0.423
+],
+[
+"Acoustic guitar",
+0.281
+],
+[
+"Strum",
+0.109
+]
+],
+"own": 0.423,
+"rank": 1
+},
+"Nylon_Low_Strings": {
+"top": [
+[
+"Bass guitar",
+0.471
+],
+[
+"Guitar",
+0.202
+],
+[
+"Plucked string instrument",
+0.193
+],
+[
+"Synthesizer",
+0.012
+]
+],
+"own": 0.471,
+"rank": 1
+},
+"Nylon_Over_The_Neck": {
+"top": [
+[
+"Plucked string instrument",
+0.298
+],
+[
+"Guitar",
+0.294
+],
+[
+"Acoustic guitar",
+0.125
+],
+[
+"Piano",
+0.099
+]
+],
+"own": 0.294,
+"rank": 1
+},
+"Nylon_Reverb_Wash": {
+"top": [
+[
+"Plucked string instrument",
+0.353
+],
+[
+"Guitar",
+0.348
+],
+[
+"Acoustic guitar",
+0.204
+],
+[
+"Strum",
+0.133
+]
+],
+"own": 0.348,
+"rank": 1
+},
+"Nylon_Waltz": {
+"top": [
+[
+"Guitar",
+0.36
+],
+[
+"Plucked string instrument",
+0.358
+],
+[
+"Acoustic guitar",
+0.19
+],
+[
+"Strum",
+0.117
+]
+],
+"own": 0.36,
+"rank": 1
+},
+"Nylon_and_Saws": {
+"top": [
+[
+"Acoustic guitar",
+0.181
+],
+[
+"Plucked string instrument",
+0.18
+],
+[
+"Guitar",
+0.176
+],
+[
+"Strum",
+0.079
+]
+],
+"own": 0.181,
+"rank": 1
+},
+"Octave_Bass_Guitar": {
+"top": [
+[
+"Bass guitar",
+0.384
+],
+[
+"Plucked string instrument",
+0.222
+],
+[
+"Guitar",
+0.217
+],
+[
+"Electric guitar",
+0.029
+]
+],
+"own": 0.384,
+"rank": 1
+},
+"Octave_Fuzz": {
+"top": [
+[
+"Plucked string instrument",
+0.166
+],
+[
+"Guitar",
+0.153
+],
+[
+"Distortion",
+0.133
+],
+[
+"Effects unit",
+0.121
+]
+],
+"own": 0.153,
+"rank": 1
+},
+"One_Drop_Skank": {
+"top": [
+[
+"Keyboard (musical)",
+0.111
+],
+[
+"Piano",
+0.108
+],
+[
+"Electric piano",
+0.083
+],
+[
+"Effects unit",
+0.057
+]
+],
+"own": 0.054,
+"rank": 3
+},
+"Overdriven_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.339
+],
+[
+"Guitar",
+0.333
+],
+[
+"Distortion",
+0.23
+],
+[
+"Effects unit",
+0.195
+]
+],
+"own": 0.333,
+"rank": 1
+},
+"Overdriven_Rhythm": {
+"top": [
+[
+"Plucked string instrument",
+0.286
+],
+[
+"Guitar",
+0.271
+],
+[
+"Effects unit",
+0.217
+],
+[
+"Distortion",
+0.155
+]
+],
+"own": 0.271,
+"rank": 1
+},
+"Overdriven_Single_Coil": {
+"top": [
+[
+"Plucked string instrument",
+0.161
+],
+[
+"Guitar",
+0.155
+],
+[
+"Electric guitar",
+0.098
+],
+[
+"Distortion",
+0.067
+]
+],
+"own": 0.155,
+"rank": 1
+},
+"Palm_Mute_Bass": {
+"top": [
+[
+"Bass guitar",
+0.464
+],
+[
+"Guitar",
+0.156
+],
+[
+"Plucked string instrument",
+0.156
+],
+[
+"Synthesizer",
+0.01
+]
+],
+"own": 0.464,
+"rank": 1
+},
+"Palm_Mute_Chug": {
+"top": [
+[
+"Synthesizer",
+0.148
+],
+[
+"Effects unit",
+0.13
+],
+[
+"Keyboard (musical)",
+0.094
+],
+[
+"Distortion",
+0.092
+]
+],
+"own": 0.064,
+"rank": 3
+},
+"Palm_Mute_Eighths": {
+"top": [
+[
+"Distortion",
+0.145
+],
+[
+"Effects unit",
+0.136
+],
+[
+"Plucked string instrument",
+0.115
+],
+[
+"Guitar",
+0.111
+]
+],
+"own": 0.111,
+"rank": 1
+},
+"Palm_Muted_Clean": {
+"top": [
+[
+"Pizzicato",
+0.091
+],
+[
+"Bowed string instrument",
+0.07
+],
+[
+"Violin, fiddle",
+0.069
+],
+[
+"Bass guitar",
+0.056
+]
+],
+"own": 0.036,
+"rank": 4
+},
+"Parlour_Blues": {
+"top": [
+[
+"Plucked string instrument",
+0.325
+],
+[
+"Guitar",
+0.318
+],
+[
+"Acoustic guitar",
+0.287
+],
+[
+"Strum",
+0.123
+]
+],
+"own": 0.318,
+"rank": 1
+},
+"Parlour_Fingerstyle": {
+"top": [
+[
+"Guitar",
+0.373
+],
+[
+"Plucked string instrument",
+0.343
+],
+[
+"Acoustic guitar",
+0.247
+],
+[
+"Strum",
+0.131
+]
+],
+"own": 0.373,
+"rank": 1
+},
+"Parlour_Guitar": {
+"top": [
+[
+"Guitar",
+0.264
+],
+[
+"Plucked string instrument",
+0.264
+],
+[
+"Acoustic guitar",
+0.258
+],
+[
+"Strum",
+0.105
+]
+],
+"own": 0.264,
+"rank": 1
+},
+"Pedal_Tone_Riff": {
+"top": [
+[
+"Guitar",
+0.18
+],
+[
+"Plucked string instrument",
+0.178
+],
+[
+"Electric guitar",
+0.126
+],
+[
+"Distortion",
+0.105
+]
+],
+"own": 0.18,
+"rank": 1
+},
+"Phaser_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.295
+],
+[
+"Guitar",
+0.279
+],
+[
+"Electronic tuner",
+0.192
+],
+[
+"Electric guitar",
+0.085
+]
+],
+"own": 0.279,
+"rank": 1
+},
+"Pick_Electric_Bass": {
+"top": [
+[
+"Bass guitar",
+0.328
+],
+[
+"Guitar",
+0.136
+],
+[
+"Plucked string instrument",
+0.136
+],
+[
+"Electric guitar",
+0.011
+]
+],
+"own": 0.328,
+"rank": 1
+},
+"Pick_Scrape_Riser": {
+"top": [
+[
+"Cacophony",
+0.14
+],
+[
+"Noise",
+0.112
+],
+[
+"Effects unit",
+0.081
+],
+[
+"Distortion",
+0.073
+]
+],
+"own": 0.028,
+"rank": 3
+},
+"Pop_Punk_Riff": {
+"top": [
+[
+"Guitar",
+0.199
+],
+[
+"Plucked string instrument",
+0.197
+],
+[
+"Electric guitar",
+0.171
+],
+[
+"Distortion",
+0.12
+]
+],
+"own": 0.199,
+"rank": 1
+},
+"Pop_Strum_Pattern": {
+"top": [
+[
+"Acoustic guitar",
+0.379
+],
+[
+"Plucked string instrument",
+0.321
+],
+[
+"Guitar",
+0.317
+],
+[
+"Strum",
+0.142
+]
+],
+"own": 0.379,
+"rank": 1
+},
+"Post_Punk_Drive": {
+"top": [
+[
+"Plucked string instrument",
+0.134
+],
+[
+"Guitar",
+0.117
+],
+[
+"Electronic tuner",
+0.052
+],
+[
+"Effects unit",
+0.043
+]
+],
+"own": 0.117,
+"rank": 1
+},
+"Post_Rock_Arp": {
+"top": [
+[
+"Plucked string instrument",
+0.197
+],
+[
+"Guitar",
+0.179
+],
+[
+"Effects unit",
+0.066
+],
+[
+"Electric guitar",
+0.047
+]
+],
+"own": 0.179,
+"rank": 1
+},
+"Power_Chord_Stack": {
+"top": [
+[
+"Plucked string instrument",
+0.124
+],
+[
+"Guitar",
+0.124
+],
+[
+"Electric guitar",
+0.09
+],
+[
+"Tapping (guitar technique)",
+0.067
+]
+],
+"own": 0.124,
+"rank": 1
+},
+"Progressive_Guitar_Pluck": {
+"top": [
+[
+"Plucked string instrument",
+0.418
+],
+[
+"Guitar",
+0.396
+],
+[
+"Acoustic guitar",
+0.308
+],
+[
+"Strum",
+0.155
+]
+],
+"own": 0.396,
+"rank": 1
+},
+"Punk_Downstrokes": {
+"top": [
+[
+"Plucked string instrument",
+0.162
+],
+[
+"Guitar",
+0.162
+],
+[
+"Electric guitar",
+0.123
+],
+[
+"Distortion",
+0.075
+]
+],
+"own": 0.162,
+"rank": 1
+},
+"Punk_Riff": {
+"top": [
+[
+"Distortion",
+0.282
+],
+[
+"Plucked string instrument",
+0.21
+],
+[
+"Guitar",
+0.203
+],
+[
+"Effects unit",
+0.201
+]
+],
+"own": 0.203,
+"rank": 1
+},
+"Reggae_Skank": {
+"top": [
+[
+"Plucked string instrument",
+0.09
+],
+[
+"Guitar",
+0.055
+],
+[
+"Banjo",
+0.049
+],
+[
+"Bass guitar",
+0.043
+]
+],
+"own": 0.055,
+"rank": 1
+},
+"Resonator_Steel": {
+"top": [
+[
+"Acoustic guitar",
+0.39
+],
+[
+"Guitar",
+0.362
+],
+[
+"Plucked string instrument",
+0.35
+],
+[
+"Strum",
+0.144
+]
+],
+"own": 0.39,
+"rank": 1
+},
+"Reverse_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.182
+],
+[
+"Guitar",
+0.177
+],
+[
+"Bowed string instrument",
+0.111
+],
+[
+"Effects unit",
+0.092
+]
+],
+"own": 0.177,
+"rank": 1
+},
+"Reverse_Guitar_Pad": {
+"top": [
+[
+"Plucked string instrument",
+0.205
+],
+[
+"Guitar",
+0.198
+],
+[
+"Bowed string instrument",
+0.145
+],
+[
+"Violin, fiddle",
+0.112
+]
+],
+"own": 0.198,
+"rank": 1
+},
+"Rockabilly_Slap": {
+"top": [
+[
+"Plucked string instrument",
+0.284
+],
+[
+"Guitar",
+0.275
+],
+[
+"Effects unit",
+0.142
+],
+[
+"Electronic tuner",
+0.136
+]
+],
+"own": 0.275,
+"rank": 1
+},
+"Screaming_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.171
+],
+[
+"Guitar",
+0.164
+],
+[
+"Electric guitar",
+0.134
+],
+[
+"Tapping (guitar technique)",
+0.069
+]
+],
+"own": 0.164,
+"rank": 1
+},
+"Shimmer_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.303
+],
+[
+"Guitar",
+0.295
+],
+[
+"Electric guitar",
+0.099
+],
+[
+"Effects unit",
+0.054
+]
+],
+"own": 0.295,
+"rank": 1
+},
+"Shimmer_Guitar_Pad": {
+"top": [
+[
+"Brass instrument",
+0.085
+],
+[
+"Saxophone",
+0.071
+],
+[
+"Wind instrument, woodwind instrument",
+0.059
+],
+[
+"Keyboard (musical)",
+0.047
+]
+],
+"own": 0.043,
+"rank": 5
+},
+"Shred_Arpeggios": {
+"top": [
+[
+"Plucked string instrument",
+0.283
+],
+[
+"Guitar",
+0.28
+],
+[
+"Tapping (guitar technique)",
+0.234
+],
+[
+"Electric guitar",
+0.157
+]
+],
+"own": 0.28,
+"rank": 1
+},
+"Singing_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.327
+],
+[
+"Guitar",
+0.322
+],
+[
+"Distortion",
+0.191
+],
+[
+"Electric guitar",
+0.188
+]
+],
+"own": 0.322,
+"rank": 1
+},
+"Single_Coil_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.264
+],
+[
+"Guitar",
+0.256
+],
+[
+"Electronic tuner",
+0.232
+],
+[
+"Electric guitar",
+0.076
+]
+],
+"own": 0.256,
+"rank": 1
+},
+"Skate_Punk_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.248
+],
+[
+"Guitar",
+0.246
+],
+[
+"Tapping (guitar technique)",
+0.185
+],
+[
+"Electric guitar",
+0.179
+]
+],
+"own": 0.246,
+"rank": 1
+},
+"Slide_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.422
+],
+[
+"Guitar",
+0.369
+],
+[
+"Electronic tuner",
+0.209
+],
+[
+"Electric guitar",
+0.108
+]
+],
+"own": 0.369,
+"rank": 1
+},
+"Southern_Rock_Riff": {
+"top": [
+[
+"Plucked string instrument",
+0.198
+],
+[
+"Guitar",
+0.194
+],
+[
+"Effects unit",
+0.188
+],
+[
+"Distortion",
+0.134
+]
+],
+"own": 0.194,
+"rank": 1
+},
+"Stacked_Lead": {
+"top": [
+[
+"Guitar",
+0.307
+],
+[
+"Plucked string instrument",
+0.302
+],
+[
+"Electric guitar",
+0.196
+],
+[
+"Distortion",
+0.136
+]
+],
+"own": 0.307,
+"rank": 1
+},
+"Steel_Arp": {
+"top": [
+[
+"Acoustic guitar",
+0.25
+],
+[
+"Guitar",
+0.231
+],
+[
+"Plucked string instrument",
+0.23
+],
+[
+"Strum",
+0.1
+]
+],
+"own": 0.25,
+"rank": 1
+},
+"Steel_Dead_Notes": {
+"top": [
+[
+"Keyboard (musical)",
+0.054
+],
+[
+"Piano",
+0.042
+],
+[
+"Synthesizer",
+0.028
+],
+[
+"Electric piano",
+0.026
+]
+],
+"own": 0.008,
+"rank": 5
+},
+"Steel_Fingerpicked": {
+"top": [
+[
+"Guitar",
+0.355
+],
+[
+"Plucked string instrument",
+0.335
+],
+[
+"Acoustic guitar",
+0.199
+],
+[
+"Strum",
+0.108
+]
+],
+"own": 0.355,
+"rank": 1
+},
+"Steel_Guitar": {
+"top": [
+[
+"Acoustic guitar",
+0.308
+],
+[
+"Guitar",
+0.298
+],
+[
+"Plucked string instrument",
+0.295
+],
+[
+"Strum",
+0.124
+]
+],
+"own": 0.308,
+"rank": 1
+},
+"Steel_Harmonics": {
+"top": [
+[
+"Guitar",
+0.142
+],
+[
+"Plucked string instrument",
+0.135
+],
+[
+"Acoustic guitar",
+0.108
+],
+[
+"Electronic tuner",
+0.103
+]
+],
+"own": 0.142,
+"rank": 1
+},
+"Steel_Near_The_Bridge": {
+"top": [
+[
+"Plucked string instrument",
+0.291
+],
+[
+"Guitar",
+0.281
+],
+[
+"Acoustic guitar",
+0.254
+],
+[
+"Strum",
+0.115
+]
+],
+"own": 0.281,
+"rank": 1
+},
+"Steel_Palm_Muted": {
+"top": [
+[
+"Acoustic guitar",
+0.085
+],
+[
+"Plucked string instrument",
+0.079
+],
+[
+"Guitar",
+0.079
+],
+[
+"Electric piano",
+0.064
+]
+],
+"own": 0.085,
+"rank": 1
+},
+"Steel_Shimmer": {
+"top": [
+[
+"Acoustic guitar",
+0.369
+],
+[
+"Plucked string instrument",
+0.362
+],
+[
+"Guitar",
+0.357
+],
+[
+"Strum",
+0.154
+]
+],
+"own": 0.369,
+"rank": 1
+},
+"Steel_Shimmer_Drone": {
+"top": [
+[
+"Plucked string instrument",
+0.31
+],
+[
+"Guitar",
+0.31
+],
+[
+"Acoustic guitar",
+0.307
+],
+[
+"Strum",
+0.145
+]
+],
+"own": 0.31,
+"rank": 1
+},
+"Steel_Shuffle": {
+"top": [
+[
+"Plucked string instrument",
+0.211
+],
+[
+"Guitar",
+0.205
+],
+[
+"Acoustic guitar",
+0.12
+],
+[
+"Electronic tuner",
+0.072
+]
+],
+"own": 0.205,
+"rank": 1
+},
+"Steel_Slide": {
+"top": [
+[
+"Plucked string instrument",
+0.487
+],
+[
+"Guitar",
+0.457
+],
+[
+"Acoustic guitar",
+0.451
+],
+[
+"Strum",
+0.142
+]
+],
+"own": 0.457,
+"rank": 1
+},
+"Stoner_Fuzz": {
+"top": [
+[
+"Bass guitar",
+0.228
+],
+[
+"Plucked string instrument",
+0.18
+],
+[
+"Guitar",
+0.172
+],
+[
+"Effects unit",
+0.093
+]
+],
+"own": 0.228,
+"rank": 1
+},
+"Stoner_Riff": {
+"top": [
+[
+"Effects unit",
+0.295
+],
+[
+"Distortion",
+0.289
+],
+[
+"Plucked string instrument",
+0.185
+],
+[
+"Noise",
+0.178
+]
+],
+"own": 0.175,
+"rank": 1
+},
+"Studio_Nylon": {
+"top": [
+[
+"Plucked string instrument",
+0.32
+],
+[
+"Guitar",
+0.294
+],
+[
+"Acoustic guitar",
+0.244
+],
+[
+"Strum",
+0.099
+]
+],
+"own": 0.294,
+"rank": 1
+},
+"Supersaw_Strum": {
+"top": [
+[
+"Acoustic guitar",
+0.188
+],
+[
+"Guitar",
+0.174
+],
+[
+"Plucked string instrument",
+0.17
+],
+[
+"Strum",
+0.08
+]
+],
+"own": 0.188,
+"rank": 1
+},
+"Surf_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.261
+],
+[
+"Guitar",
+0.235
+],
+[
+"Electronic tuner",
+0.124
+],
+[
+"Effects unit",
+0.068
+]
+],
+"own": 0.235,
+"rank": 1
+},
+"Surf_Tremolo_Picking": {
+"top": [
+[
+"Plucked string instrument",
+0.349
+],
+[
+"Guitar",
+0.312
+],
+[
+"Bass guitar",
+0.169
+],
+[
+"Electronic tuner",
+0.147
+]
+],
+"own": 0.312,
+"rank": 1
+},
+"Synthwave_Guitar_Arp": {
+"top": [
+[
+"Plucked string instrument",
+0.273
+],
+[
+"Guitar",
+0.22
+],
+[
+"Acoustic guitar",
+0.07
+],
+[
+"Electronic tuner",
+0.056
+]
+],
+"own": 0.22,
+"rank": 1
+},
+"Synthwave_Pick_Bass": {
+"top": [
+[
+"Bass guitar",
+0.356
+],
+[
+"Guitar",
+0.233
+],
+[
+"Plucked string instrument",
+0.229
+],
+[
+"Electric guitar",
+0.03
+]
+],
+"own": 0.356,
+"rank": 1
+},
+"Techno_Guitar_Loop": {
+"top": [
+[
+"Plucked string instrument",
+0.179
+],
+[
+"Guitar",
+0.158
+],
+[
+"Electronic tuner",
+0.142
+],
+[
+"Keyboard (musical)",
+0.056
+]
+],
+"own": 0.158,
+"rank": 1
+},
+"Thrash_Riff": {
+"top": [
+[
+"Distortion",
+0.126
+],
+[
+"Plucked string instrument",
+0.121
+],
+[
+"Guitar",
+0.12
+],
+[
+"Electric guitar",
+0.096
+]
+],
+"own": 0.12,
+"rank": 1
+},
+"Trance_Guitar_Arp": {
+"top": [
+[
+"Acoustic guitar",
+0.283
+],
+[
+"Plucked string instrument",
+0.236
+],
+[
+"Guitar",
+0.227
+],
+[
+"Strum",
+0.094
+]
+],
+"own": 0.283,
+"rank": 1
+},
+"Transformer_Crunch": {
+"top": [
+[
+"Plucked string instrument",
+0.197
+],
+[
+"Guitar",
+0.192
+],
+[
+"Electronic tuner",
+0.161
+],
+[
+"Piano",
+0.072
+]
+],
+"own": 0.192,
+"rank": 1
+},
+"Travel_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.26
+],
+[
+"Guitar",
+0.25
+],
+[
+"Acoustic guitar",
+0.209
+],
+[
+"Strum",
+0.098
+]
+],
+"own": 0.25,
+"rank": 1
+},
+"Travis_Picking": {
+"top": [
+[
+"Acoustic guitar",
+0.312
+],
+[
+"Guitar",
+0.304
+],
+[
+"Plucked string instrument",
+0.294
+],
+[
+"Strum",
+0.127
+]
+],
+"own": 0.312,
+"rank": 1
+},
+"Tremolo_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.193
+],
+[
+"Guitar",
+0.16
+],
+[
+"Effects unit",
+0.129
+],
+[
+"Electronic tuner",
+0.073
+]
+],
+"own": 0.16,
+"rank": 1
+},
+"Tremolo_Guitar_Bed": {
+"top": [
+[
+"Plucked string instrument",
+0.173
+],
+[
+"Guitar",
+0.172
+],
+[
+"Effects unit",
+0.112
+],
+[
+"Distortion",
+0.059
+]
+],
+"own": 0.172,
+"rank": 1
+},
+"Tube_Edge_Clean": {
+"top": [
+[
+"Plucked string instrument",
+0.262
+],
+[
+"Guitar",
+0.239
+],
+[
+"Electronic tuner",
+0.134
+],
+[
+"Effects unit",
+0.108
+]
+],
+"own": 0.239,
+"rank": 1
+},
+"Twangy_Pick": {
+"top": [
+[
+"Plucked string instrument",
+0.289
+],
+[
+"Guitar",
+0.275
+],
+[
+"Acoustic guitar",
+0.119
+],
+[
+"Electronic tuner",
+0.112
+]
+],
+"own": 0.275,
+"rank": 1
+},
+"Twelve-String_Chime": {
+"top": [
+[
+"Plucked string instrument",
+0.148
+],
+[
+"Guitar",
+0.119
+],
+[
+"Acoustic guitar",
+0.062
+],
+[
+"Electronic tuner",
+0.052
+]
+],
+"own": 0.119,
+"rank": 1
+},
+"Twelve_String": {
+"top": [
+[
+"Plucked string instrument",
+0.2
+],
+[
+"Guitar",
+0.188
+],
+[
+"Acoustic guitar",
+0.119
+],
+[
+"Strum",
+0.059
+]
+],
+"own": 0.188,
+"rank": 1
+},
+"Twelve_String_Arp": {
+"top": [
+[
+"Plucked string instrument",
+0.107
+],
+[
+"Guitar",
+0.087
+],
+[
+"Acoustic guitar",
+0.076
+],
+[
+"Electronic tuner",
+0.031
+]
+],
+"own": 0.087,
+"rank": 1
+},
+"Twelve_String_Bed": {
+"top": [
+[
+"Bowed string instrument",
+0.081
+],
+[
+"Cello",
+0.059
+],
+[
+"Plucked string instrument",
+0.04
+],
+[
+"Guitar",
+0.032
+]
+],
+"own": 0.032,
+"rank": 3
+},
+"Twelve_String_Drone": {
+"top": [
+[
+"Plucked string instrument",
+0.077
+],
+[
+"Guitar",
+0.068
+],
+[
+"Harpsichord",
+0.045
+],
+[
+"Acoustic guitar",
+0.037
+]
+],
+"own": 0.068,
+"rank": 1
+},
+"Twelve_String_Jangle": {
+"top": [
+[
+"Plucked string instrument",
+0.152
+],
+[
+"Guitar",
+0.132
+],
+[
+"Acoustic guitar",
+0.06
+],
+[
+"Electronic tuner",
+0.052
+]
+],
+"own": 0.132,
+"rank": 1
+},
+"Twelve_String_Soft": {
+"top": [
+[
+"Plucked string instrument",
+0.219
+],
+[
+"Guitar",
+0.209
+],
+[
+"Acoustic guitar",
+0.131
+],
+[
+"Strum",
+0.059
+]
+],
+"own": 0.209,
+"rank": 1
+},
+"Twelve_String_Wash": {
+"top": [
+[
+"Plucked string instrument",
+0.101
+],
+[
+"Guitar",
+0.085
+],
+[
+"Acoustic guitar",
+0.077
+],
+[
+"Strum",
+0.036
+]
+],
+"own": 0.085,
+"rank": 1
+},
+"Ukulele": {
+"top": [
+[
+"Ukulele",
+0.44
+],
+[
+"Plucked string instrument",
+0.29
+],
+[
+"Mandolin",
+0.049
+],
+[
+"Piano",
+0.033
+]
+],
+"own": 0.44,
+"rank": 1
+},
+"Ukulele_Soft": {
+"top": [
+[
+"Ukulele",
+0.25
+],
+[
+"Plucked string instrument",
+0.151
+],
+[
+"Piano",
+0.062
+],
+[
+"Mandolin",
+0.053
+]
+],
+"own": 0.25,
+"rank": 1
+},
+"Ukulele_Strum": {
+"top": [
+[
+"Ukulele",
+0.469
+],
+[
+"Plucked string instrument",
+0.297
+],
+[
+"Mandolin",
+0.038
+],
+[
+"Guitar",
+0.019
+]
+],
+"own": 0.469,
+"rank": 1
+},
+"Volume_Swell_Lead": {
+"top": [
+[
+"Plucked string instrument",
+0.415
+],
+[
+"Guitar",
+0.387
+],
+[
+"Electronic tuner",
+0.205
+],
+[
+"Electric guitar",
+0.136
+]
+],
+"own": 0.387,
+"rank": 1
+},
+"Wah_Guitar": {
+"top": [
+[
+"Plucked string instrument",
+0.166
+],
+[
+"Guitar",
+0.153
+],
+[
+"Effects unit",
+0.139
+],
+[
+"Electronic tuner",
+0.092
+]
+],
+"own": 0.153,
+"rank": 1
+},
+"Warm_Nylon_Close": {
+"top": [
+[
+"Guitar",
+0.486
+],
+[
+"Plucked string instrument",
+0.477
+],
+[
+"Acoustic guitar",
+0.261
+],
+[
+"Strum",
+0.151
+]
+],
+"own": 0.486,
+"rank": 1
+},
+"Warm_Tube_Rhythm": {
+"top": [
+[
+"Plucked string instrument",
+0.306
+],
+[
+"Guitar",
+0.301
+],
+[
+"Distortion",
+0.274
+],
+[
+"Effects unit",
+0.256
+]
+],
+"own": 0.301,
+"rank": 1
+}
+}

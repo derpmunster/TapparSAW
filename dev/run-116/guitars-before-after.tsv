@@ -1,0 +1,238 @@
+preset	category	guitar	what for	checks passed 1.15	checks passed 1.16	still open	rings on after letting go, s 1.15	1.16	loudness, LUFS 1.15	1.16	same note twice, brightness dB 1.15	1.16	bars alike, % 1.15	1.16	heard as itself 1.15	1.16
+Baritone Guitar	Bass	bass guitar	Between a guitar and a bass: low riffs and western twang	1	9		1.98	0.14	-19.6	-14.5	0.44	3.26			0.01	0.40
+Bright Pick Bass	Bass	bass guitar	New strings and a hard pick: a new wave bass that leads the song	2	9		1.21	0.16	-13.3	-14.5	0.57	3.32			0.05	0.37
+Disco Bass Guitar	Bass	bass guitar	Bright, squeezed and open: popped octaves and disco runs	2	9		1.03	0.16	-13.0	-14.5	0.67	3.61			0.16	0.48
+Driven Bass Guitar	Bass	bass guitar	A bass amp turned up: rock choruses	2	9		2.00	0.16	-13.3	-14.5	0.30	2.91			0.17	0.35
+Drop Riff	Bass	bass guitar	A gritty, hard-picked low riff to put under distorted guitars	4	9		0.03	0.13	-12.8	-14.5	0.38	2.97			0.21	0.31
+Dub Bass Guitar	Bass	bass guitar	Almost only the fundamental: dub, deep and round	5	9		1.34	0.15	-15.0	-14.5	0.51	3.35			0.36	0.56
+Fingered Electric Bass	Bass	bass guitar	The all-round bass, played with the fingers	2	9		1.08	0.13	-12.8	-14.5	0.27	3.17			0.15	0.50
+Flatwound Bass	Bass	bass guitar	Old flat strings, no treble: soul and early reggae	2	9		1.85	0.15	-14.3	-14.5	0.61	2.90			0.28	0.58
+Fretless Guitar Bass	Bass	bass guitar	No frets: long singing notes and soft slides	5	9		2.20	0.16	-13.8	-14.5	0.00	3.36			0.34	0.52
+Fuzz Bass Guitar	Bass	bass guitar	Fuzz with the mids pushed: a bass hook that carries the song	2	9		1.77	0.16	-12.9	-14.5	0.53	2.22			0.10	0.30
+Hip Hop Bass Guitar	Bass	bass guitar	Short and warm through tape: loops under a beat	3	9		0.70	0.15	-12.2	-14.5	0.27	2.24			0.10	0.30
+Muted Electric Bass	Bass	bass guitar	The dead-tight one: funk, reggae and soul lines	4	9		0.01	0.04	-11.5	-14.5	0.23	3.24			0.09	0.44
+Nylon Low Strings	Bass	bass guitar	Round and soft, dying away early: bossa, lo-fi and acoustic songs	1	9		0.78	0.09	-16.2	-14.5	0.40	3.17			0.00	0.47
+Octave Bass Guitar	Bass	bass guitar	The octave above mixed in: one-note hooks and busy lines	2	9		2.04	0.16	-13.0	-14.5	0.66	2.36			0.06	0.38
+Palm Mute Bass	Bass	bass guitar	Short picked notes under the palm: tight eighths in pop and rock	4	9		0.00	0.09	-11.8	-14.5	0.53	3.87			0.05	0.46
+Pick Electric Bass	Bass	bass guitar	A pick close to the neck: steady rock and punk eighths	2	9		1.09	0.16	-12.9	-14.5	0.17	2.69			0.06	0.33
+Stoner Fuzz	Bass	bass guitar	A thick, dark fuzz bass: slow riffs on their own	1	8	heard as Bass guitar 0.23, itself 0.23	1.73	0.16	-11.8	-14.5	0.31	1.98			0.08	0.23
+Synthwave Pick Bass	Bass	bass guitar	Picked, slightly damped and a touch of chorus: driving eighties eighths	1	9		1.03	0.13	-11.8	-14.5	0.51	2.80			0.07	0.36
+Banjo Rain	FX & Risers	banjo	Banjo drops and echo: an odd, bright texture	7	9		0.91	1.06	-14.7	-16.9	0.78	3.15	11	5	0.01	0.36
+Banjo Lead	Lead	banjo	A banjo melody, one note at a time	7	9		0.02	0.04	-13.3	-13.3	0.06	2.36			0.00	0.06
+Banjo	Plucks	banjo	The all-round five-string banjo, played with bare fingers	6	9		0.02	0.03	-17.9	-16.2	0.15	1.74			0.00	0.02
+Banjo Pick	Plucks	banjo	Fingerpicks close to the bridge: loud, bright leads	5	9		0.00	0.03	-17.8	-16.0	0.19	2.26			0.01	0.02
+Banjo Roll	Plucks	banjo	Plays its own forward and backward rolls around a melody	5	9		0.02	0.04	-15.1	-17.6	0.18	1.83	100	13	0.00	0.27
+Bluegrass Banjo	Plucks	banjo	Plays its own full-speed bluegrass break	5	9		0.02	0.03	-15.0	-16.6	0.19	1.88	37	18	0.00	0.19
+Clawhammer Banjo	Plucks	banjo	Played over the neck with a nail: round old-time rhythm	7	9		0.00	0.04	-19.4	-16.3	0.16	1.79			0.02	0.04
+Muted Banjo	Plucks	banjo	Damped banjo: a dry, plucky rhythm sound for pop	6	9		0.00	0.00	-19.2	-19.8	0.40	1.63			0.01	0.02
+Feedback Howl	FX & Risers	humbucker	A guitar starting to feed back: tension before a drop	6	9		2.20	2.05	-15.7	-14.5	1.53	1.96			0.07	0.18
+Guitar Dive Bomb	FX & Risers	humbucker	A whammy-bar dive: a downer	6	9		1.46	1.44	-14.1	-14.5	0.54	2.08			0.03	0.05
+Guitar Wall Riser	FX & Risers	humbucker	A driven chord climbing an octave: a riser	6	9		2.20	2.20	-15.9	-14.5	1.44	1.51			0.02	0.16
+Pick Scrape Riser	FX & Risers	humbucker	A pick dragged along the strings: a riser	7	9		1.21	0.35	-15.7	-16.5	2.47	1.59	27	0	0.01	0.03
+Hard Rock Lead	Lead	humbucker	Plays its own hard rock solo		9			0.17		-16.5		1.72		1		0.20
+Metal Lead Run	Lead	humbucker	Plays its own metal lead run		9			0.17		-16.5		1.70		2		0.30
+Overdriven Lead	Lead	humbucker	A light overdrive that cleans up under soft fingers: melodic solos	3	9		1.37	0.17	-13.8	-13.3	0.24	1.30			0.10	0.33
+Screaming Lead	Lead	humbucker	The bridge pickup, a hard pick and the most gain: metal and rock solos	4	9		1.54	0.18	-12.1	-13.3	0.21	1.97			0.05	0.16
+Shred Arpeggios	Lead	humbucker	Plays its own fast arpeggios		9			0.16		-16.5		1.58		8		0.28
+Singing Lead	Lead	humbucker	The neck pickup with long sustain and a slow vibrato: ballad solos	3	9		1.73	0.17	-13.5	-13.3	1.32	1.25			0.12	0.32
+Skate Punk Lead	Lead	humbucker	Plays its own skate punk lead		9			0.13		-16.5		1.51		8		0.25
+Volume Swell Lead	Lead	humbucker	Notes that fade in like a violin	7	9		1.68	0.09	-13.1	-13.3	0.72	2.86			0.15	0.39
+Driven Guitar Wall	Pad	humbucker	A soft wall of overdriven guitars behind everything	7	9		2.20	2.20	-14.5	-14.5	1.67	1.14			0.10	0.14
+Guitar Swell Pad	Pad	humbucker	Clean chords that swell in: a guitar in place of a pad	8	9		2.20	2.20	-14.6	-14.5	1.84	3.31			0.05	0.12
+Tremolo Guitar Bed	Pad	humbucker	A slow, trembling pad of clean guitar	8	9		2.20	2.20	-14.1	-14.5	2.03	2.16			0.06	0.17
+Alternative Rock Riff	Plucks	humbucker	Plays its own alternative rock chords		9			0.16		-16.5		2.36		20		0.20
+Ambient Clean	Plucks	humbucker	Clean notes in a big, slow room	7	9		1.99	1.94	-12.9	-14.0	2.08	3.23			0.23	0.27
+Ambient Guitar Arp	Plucks	humbucker	Plays its own sparse arpeggio into echo	6	9		2.20	2.20	-15.1	-16.4	1.98	3.47	10	0	0.30	0.36
+Bias Crunch	Plucks	humbucker	A starved, spitting amp: lo-fi rock riffs	5	9		0.01	0.07	-15.5	-14.0	0.62	2.07			0.00	0.15
+Black Metal Tremolo	Plucks	humbucker	Plays its own fast tremolo-picked chords		9			0.17		-16.5		2.14		6		0.21
+Boogie Rock Riff	Plucks	humbucker	Plays its own boogie		9			0.16		-16.5		2.32		9		0.21
+Breakdown Riff	Plucks	humbucker	Plays its own breakdown: few notes, all weight		9			0.13		-16.5		2.10		24		0.16
+British Crunch	Plucks	humbucker	A chiming amp turned up: open-chord rock rhythm	4	9		0.27	0.17	-15.4	-14.0	0.59	1.80			0.10	0.19
+Crunch Rhythm	Plucks	humbucker	The all-round rock rhythm: chords with a bark	5	9		0.37	0.16	-13.8	-14.0	0.87	1.52			0.10	0.24
+DNB Guitar Stab	Plucks	humbucker	Plays its own stabs and a lick between them, at drum and bass speed	4	9		0.38	0.11	-16.5	-16.5	1.51	2.36	100	1	0.04	0.25
+Djent Chug	Plucks	humbucker	Plays its own syncopated low-string riff		9			0.13		-16.5		2.09		21		0.16
+Doom Riff	Plucks	humbucker	Plays its own slow, heavy riff		9			0.19		-16.5		2.16		4		0.15
+Drop D Chug	Plucks	humbucker	Drop D power chords under one finger: heavy, low riffs	5	9		0.27	0.13	-15.2	-14.0	2.09	1.58			0.09	0.10
+Dubstep Guitar Riff	Plucks	humbucker	Plays its own half-time riff with big gaps	4	9		0.05	0.11	-15.8	-16.5	0.09	3.07	100	10	0.14	0.06
+Glam Rock Stomp	Plucks	humbucker	Plays its own stomping glam rock part		9			0.15		-16.6		2.97		19		0.18
+Groove Metal Riff	Plucks	humbucker	Plays its own groove metal riff		9			0.13		-16.5		1.77		16		0.21
+Grunge Rhythm	Plucks	humbucker	A dark, thick fuzz pedal: grunge choruses	5	9		0.13	0.18	-15.5	-14.0	1.26	3.41			0.20	0.24
+Grunge Riff	Plucks	humbucker	Plays its own quiet-loud grunge riff		9			0.18		-16.6		1.78		28		0.15
+Hard Rock Riff	Plucks	humbucker	Plays its own hard rock riff		9			0.14		-16.5		2.56		15		0.21
+Hardcore Riff	Plucks	humbucker	Plays its own hardcore riff		9			0.13		-16.5		2.40		17		0.15
+Humbucker Clean	Plucks	humbucker	Full, even and clean: jazz-pop, neo soul and worship chords	7	9		0.32	0.09	-14.5	-14.0	1.65	2.46			0.23	0.27
+Jungle Guitar Chop	Plucks	humbucker	Plays its own chopped soul chords over a jungle break	7	9		0.19	0.08	-18.4	-16.7	1.68	2.71	100	19	0.15	0.05
+Metal Gallop	Plucks	humbucker	Plays its own gallop with a harmony line at the end	3	9		0.05	0.11	-14.4	-16.5	0.87	2.39	100	20	0.01	0.20
+Metal Rhythm	Plucks	humbucker	A dry, tight wall of distortion: metal riffs	4	9		0.24	0.13	-15.5	-14.0	0.49	1.54			0.21	0.13
+Neck Pickup Warm	Plucks	humbucker	The darkest clean humbucker: soft soul and gospel chords	7	9		0.34	0.10	-14.1	-14.0	1.98	2.40			0.29	0.32
+Neo Soul Clean	Plucks	humbucker	A soft pick, a warm amp and a little chorus: neo soul chords and slides	4	9		0.60	0.14	-12.7	-14.0	1.92	2.86			0.24	0.28
+Nu Metal Riff	Plucks	humbucker	Plays its own bouncing nu metal riff		9			0.10		-16.5		3.82		23		0.26
+Overdriven Rhythm	Plucks	humbucker	An overdrive pedal in front of a clean amp: pop-rock chords	5	9		0.37	0.17	-14.2	-14.0	1.10	2.75			0.14	0.27
+Palm Mute Chug	Plucks	humbucker	Tight, squeezed palm mutes: modern metal verses	5	9		0.18	0.12	-13.9	-14.0	0.90	1.47			0.01	0.06
+Palm Mute Eighths	Plucks	humbucker	Plays its own palm-muted eighths that open up in the last bar	4	9		0.04	0.10	-15.3	-16.5	1.51	2.90	100	17	0.04	0.11
+Pedal Tone Riff	Plucks	humbucker	Plays its own riff around a palm-muted low string		9			0.13		-16.5		2.32		16		0.18
+Phaser Clean	Plucks	humbucker	A phaser on a clean amp: seventies chords	5	9		0.04	0.09	-15.5	-14.0	2.21	1.90			0.03	0.28
+Pop Punk Riff	Plucks	humbucker	Plays its own pop punk verse and lift		9			0.12		-16.5		1.99		4		0.20
+Power Chord Stack	Plucks	humbucker	Big, wide power chords: arena rock choruses	5	9		0.46	0.12	-14.3	-14.0	0.69	1.92			0.08	0.12
+Punk Downstrokes	Plucks	humbucker	Tight and bright with a lot of gain: fast downstrokes	5	9		0.17	0.12	-16.1	-14.0	1.12	2.42			0.28	0.16
+Punk Riff	Plucks	humbucker	Plays its own three-chord punk part		9			0.12		-16.5		2.20		11		0.20
+Shimmer Clean	Plucks	humbucker	Clean chords with a high shimmer in a big room	8	9		1.87	1.72	-13.4	-14.0	3.56	2.99			0.19	0.29
+Southern Rock Riff	Plucks	humbucker	Plays its own southern rock riff with an answer up high		9			0.14		-16.5		2.96		10		0.19
+Stacked Lead	Plucks	humbucker	A wide wall of doubled lead: big choruses and solos	4	9		1.25	0.20	-14.8	-14.0	0.23	1.98			0.08	0.31
+Stoner Riff	Plucks	humbucker	Plays its own slow fuzz riff		9			0.17		-16.5		1.64		20		0.17
+Thrash Riff	Plucks	humbucker	Plays its own thrash riff		9			0.13		-16.5		1.99		8		0.12
+Warm Tube Rhythm	Plucks	humbucker	The neck pickup into a small warm amp: smoky blues and soul rhythm	5	9		0.38	0.15	-14.0	-14.0	0.73	1.16			0.15	0.30
+Jazz Box Resonance	FX & Risers	jazz box	One jazz chord ringing in a big space	8	9		2.20	2.20	-11.8	-14.5	2.32	1.95			0.28	0.27
+Jazz Lead	Lead	jazz box	A mellow jazz solo voice, one note at a time	6	9		2.03	0.10	-12.6	-13.3	0.10	3.97			0.32	0.45
+Jazz Box Haze	Pad	jazz box	A slow, dark pad of jazz chords	7	9		2.20	2.20	-14.6	-14.5	1.18	3.12			0.13	0.15
+Driven Jazz Box	Plucks	jazz box	A hollow body pushed into a small amp: blues and early rock and roll	4	9		2.20	0.12	-14.7	-14.0	0.98	3.35			0.23	0.30
+Hip Hop Guitar Loop	Plucks	jazz box	Plays its own chopped jazz loop	4	9		1.06	0.10	-16.4	-16.5	0.23	2.91	100	4	0.19	0.25
+Hollow Body Dark	Plucks	jazz box	The bare wooden guitar without its amp: soft swing rhythm	5	9		1.92	0.07	-14.0	-14.0	1.57	3.05			0.29	0.20
+Jazz Box Ballad	Plucks	jazz box	Slow, hanging chords with a little chorus: modern ballads	5	9		2.09	0.15	-14.4	-14.0	1.46	2.52			0.32	0.26
+Jazz Box Bright	Plucks	jazz box	A pick by the bridge: fast lines that must be heard over a band	4	9		2.20	0.10	-13.7	-14.0	0.97	2.24			0.15	0.31
+Jazz Comping	Plucks	jazz box	Short, damped chords behind a soloist	5	9		1.12	0.07	-14.5	-14.0	0.70	2.58			0.23	0.27
+Jazz Guitar	Plucks	jazz box	Played with the thumb: warm octaves and bebop lines	5	9		1.97	0.11	-14.2	-14.0	1.23	1.71			0.30	0.27
+Jazz Hollow Body	Plucks	jazz box	The all-round jazz guitar: a pick, both pickups, chords and lines	5	9		2.20	0.11	-14.4	-14.0	1.29	2.23			0.25	0.29
+Lo-fi Electric	Plucks	jazz box	Worn, wobbling jazz chords for a lo-fi beat	5	9		1.18	0.07	-14.0	-14.0	0.32	3.14			0.29	0.29
+Mellow Jazz Tone	Plucks	jazz box	The tone knob at zero: woolly, late-night lines	5	9		1.92	0.10	-14.7	-14.0	1.42	1.89			0.34	0.30
+One Drop Skank	Plucks	jazz box	Plays its own one-drop reggae rhythm	6	9		0.12	0.09	-16.9	-16.5	0.43	3.97	100	23	0.06	0.05
+Rockabilly Slap	Plucks	jazz box	A driven hollow body with slapback echo: rockabilly	4	9		2.20	0.19	-14.2	-14.0	1.20	2.92			0.12	0.28
+Mandolin Lead	Lead	mandolin	A mandolin melody, one note at a time	6	9		0.42	0.19	-8.4	-13.3	0.31	2.86			0.02	0.26
+Cinematic Mandolin	Plucks	mandolin	Lonely mandolin over the neck: lines above a film pad	6	9		0.90	0.25	-16.9	-16.0	2.39	2.48			0.07	0.31
+Mandolin	Plucks	mandolin	The all-round mandolin: folk tunes and doubled melodies	8	9		0.01	0.08	-16.5	-16.0	2.81	3.24			0.07	0.34
+Mandolin Chop	Plucks	mandolin	Damped chords: the backbeat of a string band	7	9		0.00	0.00	-18.5	-17.9	2.40	3.35			0.00	0.04
+Mandolin Offbeat Chop	Plucks	mandolin	Plays its own chop on two and four with a run into the next bar	5	9		0.00	0.10	-20.6	-16.5	1.91	4.33	100	16	0.00	0.04
+Mandolin Ostinato	Plucks	mandolin	Plays its own turning figure: folk-pop hooks	4	9		0.93	0.14	-13.9	-16.5	5.32	2.33	100	20	0.33	0.70
+Mandolin Pick	Plucks	mandolin	A hard pick: fast fiddle tunes	7	9		0.01	0.10	-15.0	-16.5	3.10	3.61			0.04	0.36
+Mandolin Soft	Plucks	mandolin	A soft pick: slow airs	6	9		0.23	0.15	-16.2	-16.0	1.87	2.60			0.02	0.24
+Mandolin Tremolo	Plucks	mandolin	Plays its own tremolo melody, the strokes uneven as a wrist makes them	5	9		0.03	0.11	-14.5	-16.5	5.16	2.94	100	15	0.00	0.46
+Guitar Rain	FX & Risers	nylon	Scattered nylon drops and echo: an ambient texture	7	9		1.68	1.90	-12.1	-16.5	1.03	3.07	13	7	0.01	0.10
+Nylon Harmonic Lead	Lead	nylon	A high, glassy melody in harmonics	5	9		0.71	0.34	-7.7	-13.3	0.26	2.77			0.03	0.35
+Nylon Lead	Lead	nylon	A legato nylon melody, one note at a time	6	9		0.62	0.34	-9.4	-13.3	0.19	2.99			0.17	0.42
+Nylon Cloud	Pad	nylon	A slow nylon pad: chords that fade in and hang	8	9		2.20	2.20	-10.3	-14.5	1.98	3.06			0.08	0.21
+Chillout Nylon Arp	Plucks	nylon	Plays its own open arpeggio: the guitar of a chillout track	2	9		0.60	0.27	-11.3	-16.6	0.57	2.75	11	9	0.02	0.33
+Cinematic Nylon	Plucks	nylon	Wide, soft nylon with a hint of a pad: calm film cues	4	9		2.08	0.35	-9.8	-14.0	1.14	2.51			0.24	0.40
+Classical Hall Nylon	Plucks	nylon	Solo classical pieces in a small hall	7	9		0.91	0.42	-11.8	-14.0	1.13	2.95			0.18	0.43
+Deep House Guitar	Plucks	nylon	Short, dark offbeat stabs that sit behind a deep house groove	5	9		0.58	0.16	-12.2	-14.2	0.63	2.75			0.09	0.19
+Drifting Nylon	Plucks	nylon	A few notes and a lot of echo: the slow opening of an ambient track	6	9		1.98	2.20	-9.6	-14.0	1.03	2.05			0.24	0.49
+Echo Nylon	Plucks	nylon	A nylon line that answers itself: sparse melodies in chillout and downtempo	7	9		0.76	1.01	-13.2	-14.0	1.30	1.87			0.10	0.49
+Fingerpicked Nylon	Plucks	nylon	Plays its own thumb-and-fingers part: a warm folk or indie backing	4	9		0.47	0.27	-10.1	-16.5	0.69	3.96	100	3	0.14	0.32
+Fingerstyle Nylon	Plucks	nylon	Soft fingertips: intimate chords behind a voice	5	9		0.38	0.20	-11.2	-14.0	0.85	4.09			0.06	0.40
+Flamenco Nylon	Plucks	nylon	Nails close to the bridge: fast runs and hard, dry chords	6	9		0.44	0.17	-14.5	-14.0	0.47	3.56			0.04	0.29
+Flamenco Rasgueado	Plucks	nylon	Plays its own rasgueado: fanned strums, taps and a turn at the end	4	9		0.30	0.16	-13.6	-18.0	0.23	3.53	100	20	0.00	0.28
+Hip Hop Nylon Loop	Plucks	nylon	Plays its own dusty two-chord loop: the sample under a beat	4	9		0.33	0.21	-10.7	-16.5	0.50	3.01	100	4	0.09	0.28
+Lo-fi Guitar	Plucks	nylon	Sampled-from-tape chords for a lo-fi beat, with a little wow	6	9		0.05	0.20	-12.8	-14.0	0.85	3.63			0.02	0.45
+Lo-fi Guitar Loop	Plucks	nylon	Plays its own sleepy loop: ready for a lo-fi beat	5	9		0.11	0.21	-11.3	-16.5	0.48	4.00	100	5	0.10	0.31
+Muted Nylon	Plucks	nylon	Short, palmed nylon notes: a quiet rhythm part under a voice	7	9		0.00	0.06	-11.9	-14.0	1.21	3.26			0.02	0.15
+Nylon Arp	Plucks	nylon	Plays its own fingerpicked chord figure: a bed for a verse	3	9		0.53	0.23	-11.3	-16.5	0.44	2.96	11	10	0.04	0.42
+Nylon Bossa	Plucks	nylon	Plays its own bossa: thumb on the bass, chords pushed ahead of the beat	3	9		0.18	0.21	-15.7	-16.5	0.51	2.93	100	14	0.01	0.43
+Nylon Dead Notes	Plucks	nylon	Damped strings only: percussion between the chords	7	9		0.00	0.01	-14.6	-18.5	0.92	3.44			0.03	0.01
+Nylon Guitar	Plucks	nylon	The all-round classical guitar: chords, arpeggios and melodies in anything unplugged	5	9		0.52	0.21	-12.1	-14.0	0.77	2.60			0.08	0.43
+Nylon Harmonics	Plucks	nylon	Bell-like harmonics: single notes over a pad	3	9		0.75	0.44	-9.1	-14.0	1.28	2.50			0.06	0.27
+Nylon Over The Neck	Plucks	nylon	Played over the fingerboard: round, harp-like arpeggios	5	9		0.27	0.19	-12.5	-14.0	1.37	2.91			0.04	0.29
+Nylon Reverb Wash	Plucks	nylon	Dark, distant nylon as a background: hold chords and let them blur	6	9		1.55	1.92	-9.6	-14.0	1.22	2.59			0.22	0.35
+Nylon Waltz	Plucks	nylon	Plays its own waltz: bass note, two soft chords and a melody on top	5	9		0.46	0.23	-13.2	-16.5	0.50	3.97	0	7	0.06	0.36
+Nylon and Saws	Plucks	nylon	Nylon plucks with a quiet octave of saws above: trance and progressive breakdowns	4	9		0.63	0.34	-10.7	-14.0	1.13	4.04			0.01	0.18
+Progressive Guitar Pluck	Plucks	nylon	Plays its own rolling eighths: the plucked line of a progressive house track	2	9		0.55	0.21	-16.6	-16.5	0.54	2.48	100	19	0.03	0.40
+Studio Nylon	Plucks	nylon	Up-front nylon lines and hooks played with the nails: a pop or R&B intro that has to be heard	5	9		0.57	0.19	-11.3	-14.0	0.60	2.64			0.09	0.29
+Warm Nylon Close	Plucks	nylon	A close microphone and a soft thumb: slow, low melodies	4	9		0.44	0.19	-10.5	-14.0	0.89	3.88			0.09	0.49
+Parlour Blues	Plucks	parlour	The small guitar played harder, worn like an old record: front-porch blues	6	9		0.28	0.21	-14.1	-14.0	0.24	3.13			0.05	0.32
+Parlour Fingerstyle	Plucks	parlour	The small guitar with bare fingers: quiet ragtime and lullabies	4	9		0.68	0.23	-12.6	-14.0	0.32	2.49			0.06	0.37
+Parlour Guitar	Plucks	parlour	A small old guitar: boxy, honest folk and country chords	5	9		0.62	0.22	-13.0	-14.0	0.27	2.06			0.06	0.26
+Resonator Steel	Plucks	parlour	A metal-bodied resonator: loud, nasal blues riffs	5	9		0.64	0.21	-13.1	-14.0	0.24	4.01			0.05	0.39
+Travel Guitar	Plucks	parlour	Thin and bright with little bass: strums that leave room for everything else	5	9		0.18	0.21	-13.6	-14.0	0.22	4.22			0.02	0.25
+Reverse Guitar	FX & Risers	single coil	Single notes that swell backwards into a beat	8	9		1.24	1.12	-10.9	-14.5	2.29	3.24			0.05	0.18
+Blues Lead	Lead	single coil	A singing, half-driven neck pickup: blues solos	4	9		0.73	0.19	-11.8	-13.3	0.19	1.13			0.11	0.27
+Blues Rock Lead	Lead	single coil	Plays its own blues rock solo		9			0.16		-16.5		1.24		5		0.16
+Clean Delay Lead	Lead	single coil	A clean solo voice with an echo behind it	7	9		2.01	2.00	-12.3	-13.3	0.24	1.96			0.20	0.33
+Country Bender	Lead	single coil	A squeezed bridge pickup with a short echo: country solos	2	9		0.79	0.20	-10.8	-13.3	0.29	3.51			0.04	0.30
+Fuzz Solo	Lead	single coil	A thick fuzz solo voice	4	9		1.04	0.15	-12.4	-13.3	0.31	1.58			0.12	0.28
+Lap Steel	Lead	single coil	Slow, sliding notes with vibrato: country and dream pop	4	9		1.53	0.14	-12.6	-13.3	0.31	1.55			0.04	0.28
+Slide Guitar	Lead	single coil	Electric slide melodies: notes that glide on purpose	4	9		1.10	0.09	-11.3	-13.3	0.19	2.86			0.20	0.37
+Reverse Guitar Pad	Pad	single coil	Chords that swell backwards	8	9		1.67	1.67	-15.1	-14.5	1.73	3.12			0.04	0.20
+Shimmer Guitar Pad	Pad	single coil	A clean guitar pad with a high shimmer	8	9		2.20	2.20	-13.6	-14.5	4.06	2.97			0.03	0.04
+Afrobeat Guitar	Plucks	single coil	Plays its own interlocking tenor-guitar line	5	9		0.02	0.08	-18.2	-16.5	1.59	3.28	100	7	0.09	0.28
+Auto Wah Funk	Plucks	single coil	The wah follows your touch: squelchy funk lines	6	9		0.04	0.08	-15.9	-14.0	1.22	2.56			0.03	0.15
+Blues Rock Riff	Plucks	single coil	Plays its own blues rock riff		9			0.14		-16.5		2.73		14		0.36
+Bridge Pickup Twang	Plucks	single coil	The bridge pickup alone: country, surf and spy-film lines	5	9		0.68	0.15	-13.4	-14.0	1.19	3.22			0.14	0.28
+Chicken Picking	Plucks	single coil	Plays its own chicken-pickin' break, snapped and damped by turns	6	9		0.02	0.19	-19.1	-18.0	2.86	3.25	100	4	0.01	0.13
+Chorus Guitar	Plucks	single coil	Watery arpeggios: a wide, slowly turning chorus	6	9		0.34	0.10	-12.9	-14.0	2.08	4.00			0.15	0.29
+Clean Dotted Echo	Plucks	single coil	Dotted-eighth echoes that play along: stadium-size arpeggios	8	9		2.01	1.99	-13.2	-14.0	1.60	3.43			0.20	0.30
+Clean Single Coil	Plucks	single coil	The all-round clean electric: both pickups, chords and lines	5	9		0.66	0.14	-13.2	-14.0	1.07	3.59			0.15	0.28
+Compressed Clean	Plucks	single coil	Every note at one level: clean pop picking that stays put in a mix	5	9		0.26	0.08	-13.6	-14.0	1.30	3.19			0.16	0.27
+Compressed Country	Plucks	single coil	Squeezed and snappy: chicken-pickin' and fast country rhythm	6	9		0.18	0.20	-15.9	-14.0	1.07	3.74			0.13	0.22
+Country Twang	Plucks	single coil	Bridge twang with a short slapback echo: country lead and train rhythms	6	9		0.18	0.20	-15.4	-14.0	1.02	3.23			0.07	0.26
+Disco Scratch	Plucks	single coil	Plays its own disco rhythm: octaves and scratches	6	9		0.00	0.07	-17.3	-19.6	2.93	1.87	100	23	0.00	0.04
+Dream Pop Clean	Plucks	single coil	Chorus, echo and a big room: dream pop and shoegaze verses	8	9		1.90	1.72	-13.7	-14.0	2.44	2.81			0.14	0.19
+Dub Guitar Skank	Plucks	single coil	Plays its own offbeat skank into a tape echo, with gaps for it to answer	6	9		1.28	2.20	-19.3	-16.5	1.47	2.59	100	21	0.02	0.07
+Eighties Chorus Clean	Plucks	single coil	Bright, squeezed and wide: eighties ballads and pop arpeggios	5	9		0.71	0.15	-14.3	-14.0	1.74	2.97			0.12	0.19
+Electric Dead Notes	Plucks	single coil	Damped electric strings only: scratches between chords	8	9		0.00	0.00	-21.3	-18.7	2.29	4.26			0.01	0.02
+Electric Harmonics	Plucks	single coil	Clean harmonics: chimes and endings	5	9		1.36	0.12	-9.9	-14.0	1.61	4.06			0.19	0.28
+Exciter Sparkle	Plucks	single coil	All air and sparkle: a high layer over darker guitars	6	9		1.51	0.15	-13.8	-14.0	2.00	2.14			0.22	0.28
+Funk Guitar Chops	Plucks	single coil	Plays its own funk part: sixteenths with ghost strokes, stops and a lick	6	9		0.02	0.08	-18.0	-16.7	2.08	1.93	100	14	0.05	0.11
+Funk Single Coil	Plucks	single coil	Damped, squeezed sixteenths: play your own funk rhythm	5	9		0.03	0.08	-15.1	-14.0	1.19	3.15			0.01	0.15
+Funk Sixteenths	Plucks	single coil	Plays its own busy sixteenth-note funk with a double-stop answer	6	9		0.02	0.08	-17.2	-18.0	2.56	1.64	100	31	0.02	0.09
+Fuzz Guitar	Plucks	single coil	A fuzz box into a clean amp: sixties riffs and power chords	5	9		0.45	0.16	-15.1	-14.0	1.80	2.64			0.15	0.25
+Fuzz Riff	Plucks	single coil	Plays its own fuzz riff		9			0.11		-16.5		3.24		8		0.19
+Garage Fuzz	Plucks	single coil	Raw, buzzing fuzz: two-chord garage rock	5	9		0.47	0.16	-14.9	-14.0	1.72	3.12			0.08	0.21
+Garage Rock Riff	Plucks	single coil	Plays its own garage rock riff		9			0.15		-16.4		3.74		12		0.16
+Highlife Guitar	Plucks	single coil	Straight into the desk, no amp: bubbling highlife and afropop lines	6	9		0.02	0.08	-17.6	-16.6	1.50	2.50	100	5	0.12	0.33
+House Guitar Chop	Plucks	single coil	Plays its own chopped house chords with a light phaser	6	9		0.02	0.08	-17.7	-16.5	1.64	1.74	100	41	0.06	0.03
+Indie Arp	Plucks	single coil	Plays its own arpeggio with a moving top note	3	9		0.68	0.14	-13.9	-16.5	2.10	3.55	100	23	0.27	0.30
+Indie Jangle	Plucks	single coil	A bright amp just past clean: indie strumming	4	9		0.68	0.16	-12.4	-14.0	1.26	2.75			0.12	0.25
+Midnight Guitar	Plucks	single coil	The neck pickup, soft, in a slow chorus: late single notes	5	9		1.17	0.13	-13.6	-14.0	1.37	3.37			0.15	0.25
+New Wave Pick Arp	Plucks	single coil	Plays its own eighth-note figure: eighties new wave	6	9		0.02	0.14	-14.8	-16.5	2.23	3.27	0	12	0.02	0.25
+Octave Fuzz	Plucks	single coil	Fuzz with an octave on top: psychedelic single-note riffs	5	9		0.40	0.13	-13.9	-14.0	2.00	1.87			0.08	0.15
+Overdriven Single Coil	Plucks	single coil	A bright amp turned up: garage rock and blues chords	5	9		0.46	0.16	-14.3	-14.0	1.38	1.64			0.04	0.15
+Palm Muted Clean	Plucks	single coil	Tight clean notes under the palm: pop verses and new wave	8	9		0.02	0.06	-16.7	-18.0	1.83	2.75			0.02	0.04
+Post Punk Drive	Plucks	single coil	Plays its own driving post-punk eighths		9			0.12		-16.5		3.57		10		0.12
+Post Rock Arp	Plucks	single coil	Plays its own slow-building arpeggio into echo and a big room	6	9		2.20	2.10	-13.2	-16.4	1.90	3.56	0	25	0.24	0.18
+Reggae Skank	Plucks	single coil	Thin and short: chords on the offbeat	6	9		0.03	0.06	-15.7	-14.0	1.44	3.26			0.01	0.06
+Single Coil Clean	Plucks	single coil	The neck pickup, round and glassy: ballad chords and soul fills	4	9		0.67	0.15	-12.5	-14.0	1.27	2.87			0.12	0.26
+Surf Guitar	Plucks	single coil	Spring reverb and tremolo: surf instrumentals	7	9		0.91	0.37	-14.1	-14.0	1.05	2.84			0.10	0.23
+Surf Tremolo Picking	Plucks	single coil	Plays its own double-picked surf melody	6	9		0.02	0.16	-15.0	-16.5	2.13	3.22	100	3	0.00	0.31
+Synthwave Guitar Arp	Plucks	single coil	Plays its own muted, chorused eighths: neon and drum machines	3	9		1.27	0.14	-14.3	-16.5	1.89	3.49	0	25	0.08	0.22
+Techno Guitar Loop	Plucks	single coil	Plays its own dry, tight figure: a hook for techno	5	9		0.52	0.06	-17.0	-16.5	1.58	3.49	100	18	0.02	0.16
+Transformer Crunch	Plucks	single coil	Grit without fizz: thick rhythm for soul and rock	6	9		0.04	0.09	-14.4	-14.0	1.34	2.63			0.01	0.19
+Tremolo Clean	Plucks	single coil	An amp's deep tremolo: slow, dark americana chords	5	9		0.65	0.09	-12.3	-14.0	1.62	1.94			0.09	0.16
+Tube Edge Clean	Plucks	single coil	Clean when played softly, breaks up when dug into: blues and soul rhythm	4	9		0.67	0.16	-13.0	-14.0	1.14	1.92			0.14	0.24
+Twangy Pick	Plucks	single coil	Hard picking an octave up: a small, bright hook	4	9		0.68	0.19	-9.5	-14.0	1.24	2.76			0.12	0.28
+Wah Guitar	Plucks	single coil	A slow wah: funk and blaxploitation chords	6	9		0.02	0.08	-13.7	-14.0	5.95	4.41			0.01	0.15
+Harmonics Rain	FX & Risers	steel	Falling harmonics with echo: an ambient texture	7	9		2.05	1.95	-16.3	-16.6	0.63	1.68	13	6	0.00	0.07
+Steel Shimmer Drone	FX & Risers	steel	Endless shimmering steel: hold one chord as a drone	7	9		2.20	2.20	-7.7	-14.5	0.94	2.33			0.14	0.31
+Steel Slide	Lead	steel	A bottleneck melody: notes that glide into each other on purpose	6	9		1.36	0.48	-8.1	-13.3	0.10	4.54			0.09	0.46
+Harmonics Halo	Pad	steel	A pad of harmonics: light above a mix	8	9		2.20	2.20	-6.6	-14.5	1.63	1.68			0.00	0.04
+Big Body Steel	Plucks	steel	A big dreadnought with its whole box: solo strumming with a full low end	5	9		1.44	0.20	-10.9	-14.0	0.57	2.83			0.25	0.36
+Bright Steel Strum	Plucks	steel	Strummed with a hard pick: bright pop choruses that cut through	5	9		1.29	0.20	-11.3	-14.0	0.42	3.64			0.06	0.34
+Campfire Strum	Plucks	steel	A soft pick over the soundhole: easy strumming behind singing	5	9		1.21	0.20	-11.7	-14.0	0.45	2.47			0.17	0.40
+DADGAD Drone	Plucks	steel	Open DADGAD strings ringing against a tune: folk and film	7	9		1.49	0.48	-11.6	-14.0	0.42	1.90			0.15	0.40
+Dusty Steel	Plucks	steel	An old record's guitar: narrow, a little worn, for loops	5	9		0.93	0.20	-11.4	-14.0	0.38	3.04			0.08	0.37
+Echo Steel	Plucks	steel	Steel notes with a clear echo: spacious intros	7	9		1.42	1.35	-11.3	-14.0	0.81	1.95			0.15	0.37
+Fingerstyle Steel	Plucks	steel	Bare fingers on steel strings: singer-songwriter picking	5	9		1.37	0.20	-13.0	-14.0	0.36	1.95			0.09	0.35
+Harmonics Arp	Plucks	steel	Plays its own arpeggio in harmonics: a music-box intro	2	9		1.93	0.48	-10.3	-16.5	0.37	2.82	11	3	0.00	0.18
+Pop Strum Pattern	Plucks	steel	Plays its own strummed four-chord part with pushes and ghost strokes	2	9		1.24	0.24	-17.3	-16.7	0.44	3.13	100	46	0.03	0.38
+Steel Arp	Plucks	steel	Plays its own picked arpeggio over four chords: a pop verse	3	9		1.29	0.24	-14.3	-16.4	0.31	2.24	0	13	0.05	0.25
+Steel Dead Notes	Plucks	steel	Damped steel strings only: a shaker made of a guitar	6	8	heard as Keyboard (musical) 0.05, itself 0.01	0.00	0.00	-13.5	-16.8	0.67	2.94			0.04	0.01
+Steel Fingerpicked	Plucks	steel	A soft thumb: gentle, dark steel picking	5	9		1.21	0.19	-11.7	-14.0	0.46	2.21			0.21	0.35
+Steel Guitar	Plucks	steel	The all-round steel-string: strums, picking and single lines	4	9		1.23	0.20	-9.2	-14.0	0.34	2.83			0.12	0.31
+Steel Harmonics	Plucks	steel	Ringing steel harmonics: accents and endings	3	9		1.92	0.32	-8.1	-14.0	1.42	1.94			0.03	0.14
+Steel Near The Bridge	Plucks	steel	Hard and wiry: single lines that must stand out in a full mix	4	9		1.33	0.19	-12.0	-14.0	0.33	4.01			0.03	0.28
+Steel Palm Muted	Plucks	steel	Short, chunky steel notes: the driving low part of a verse	7	9		0.00	0.08	-11.5	-14.2	0.24	2.31			0.03	0.09
+Steel Shimmer	Plucks	steel	Bright steel through a slow chorus: wide pop arpeggios	6	9		1.34	0.32	-8.8	-14.0	0.97	3.57			0.12	0.37
+Steel Shuffle	Plucks	steel	Plays its own blues shuffle in twelve-eight feel	4	9		1.04	0.19	-15.1	-16.8	0.24	2.81	100	14	0.11	0.20
+Supersaw Strum	Plucks	steel	Steel strums with a thin supersaw above: dance-pop choruses	4	9		1.28	0.30	-8.1	-14.0	0.45	2.83			0.03	0.19
+Trance Guitar Arp	Plucks	steel	Plays its own rolling sixteenths with a touch of supersaw: trance breakdowns	3	9		1.56	0.21	-14.3	-16.5	0.95	1.97	0	13	0.00	0.28
+Travis Picking	Plucks	steel	Plays its own Travis picking: steady thumb, melody on top	4	9		1.21	0.20	-13.3	-16.5	0.22	2.57	100	12	0.10	0.31
+Twelve String Drone	FX & Risers	twelve-string	One held twelve-string chord that never quite stands still	8	9		2.20	2.20	-9.6	-14.5	2.31	2.85			0.04	0.07
+Twelve String Bed	Pad	twelve-string	A slow twelve-string pad	8	9		2.20	2.20	-8.4	-14.5	2.22	6.91			0.02	0.03
+Twelve String	Plucks	twelve-string	The all-round twelve-string: full, rich strumming	5	9		0.51	0.22	-11.5	-14.0	2.42	2.66			0.03	0.19
+Twelve String Arp	Plucks	twelve-string	Plays its own picked twelve-string figure: a jangling intro	2	9		0.64	0.28	-12.0	-16.8	1.27	2.97	11	13	0.01	0.09
+Twelve String Jangle	Plucks	twelve-string	Squeezed and bright: sixties pop arpeggios	3	9		0.68	0.22	-10.3	-14.0	1.19	3.19			0.02	0.13
+Twelve String Soft	Plucks	twelve-string	Fingers on twelve strings: a soft, wide bed under a voice	6	9		0.54	0.26	-11.2	-14.0	2.58	2.60			0.11	0.21
+Twelve String Wash	Plucks	twelve-string	Twelve strings in a big room: ambient chords	7	9		1.81	2.10	-10.3	-14.0	2.35	2.61			0.05	0.09
+Twelve-String Chime	Plucks	twelve-string	A hard pick near the bridge: jangling twelve-string hooks	5	9		0.62	0.21	-13.7	-14.0	1.81	3.14			0.02	0.12
+Island Ukulele	Plucks	ukulele	Plays its own island strum over four chords	5	9		0.02	0.09	-17.3	-17.3	0.36	2.83	100	37	0.00	0.34
+Muted Ukulele	Plucks	ukulele	Palmed ukulele: a ticking rhythm part	7	9		0.00	0.00	-16.4	-18.1	1.25	2.80			0.00	0.08
+Ukulele	Plucks	ukulele	The all-round ukulele: happy strums and plucks	7	9		0.03	0.09	-16.1	-16.0	0.58	2.75			0.03	0.44
+Ukulele Soft	Plucks	ukulele	A thumb on the ukulele: small, tender melodies	7	9		0.02	0.09	-16.1	-16.0	0.55	2.04			0.02	0.25
+Ukulele Strum	Plucks	ukulele	A harder, brighter strum: adverts, children's songs, pop hooks	7	9		0.02	0.07	-16.3	-16.0	0.68	3.05			0.03	0.47

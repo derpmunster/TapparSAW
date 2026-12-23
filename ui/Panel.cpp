@@ -1250,7 +1250,7 @@ private:
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.15.0\n\nA free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph. MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.\nTypeface: IBM Plex Sans Condensed, SIL Open Font License.");
+        else if (r == 4) win->message(L"TapparSAW 1.16.0\n\nA free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph. MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.\nTypeface: IBM Plex Sans Condensed, SIL Open Font License.");
         changed(); dirty();
     }
 

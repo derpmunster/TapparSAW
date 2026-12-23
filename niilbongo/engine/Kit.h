@@ -358,7 +358,7 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
     for (int m = 0; m < kNumMaster; ++m) k.master[m] = std::clamp(k.master[m], kMasterFields[m].lo, kMasterFields[m].hi);
     for (Pad& p : k.pad) {
         for (int f = 0; f < PadFx::kCount; ++f) p.fx.f()[f] = std::clamp(p.fx.f()[f], kPadFields[f].lo, kPadFields[f].hi);
-        for (Sound& s : p.layer) for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = std::clamp(s.f()[f], kSoundFields[f].lo, kSoundFields[f].hi);
+        for (Sound& s : p.layer) for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = std::clamp(s.f()[f], kSoundFields[f].lo, f == 8 && (int)std::lround(s.model) == Bronze ? 255.f : kSoundFields[f].hi); // 1.0.14: a bronze cymbal's Pitch is its number in the list, which goes on past 48
     }
     k.deriveFx(); /* 1.0.8: the effects as saved are its Mix; a chunk after the kit (getFx) brings its own four */
     out = k; if (used) *used = at;

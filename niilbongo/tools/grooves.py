@@ -476,7 +476,7 @@ G(12, 9, "Latin Guiro Son", 92, .05, {27: "x--- ---- x--- ----", 13: "---- x-x- 
 # 16 Orchestral
 G(16, 3, "Orchestral Battle", 120, 0, {2: "X--- x--- X--- x-o-", 3: "---- ---- ---- ---- ---- ---- --o- x-X-", 0: "X--- ---- ---- ---- X--- ---- ---- ----", 4: "x... o..x x... o.xx", 6: "o--- ---- ---- ---- ---- ---- ---- ----", 23: "---- ---- ---- ---- ---- ---- ---- --ox"})
 G(16, 4, "Orchestral Waltz", 90, 0, {0: "X--- ---- ---- " * 4, 4: "---- o--- o-.- " * 4, 10: "---- .--- ---- ---- ---- .--- " * 2, 2: "x--- ---- ---- ---- ---- --o- " * 2})
-G(16, 5, "Orchestral Suspense", 70, 0, {2: "x--- ---- ---- ---- o--- ---- ---- --.-", 1: "---- ---- x--- ---- ---- ---- ---- ----", 15: "o--- .--- o--- .---", ROLL(5): "---- ---- ---- ---- ---- ---- ---- ..oo", 7: "---- ---- ---- ---- ---- ---- ---- .---"})
+G(16, 5, "Orchestral Suspense", 70, 0, {2: "x--- ---- ---- ---- o--- ---- ---- --.-", 1: "---- ---- x--- ---- ---- ---- ---- ----", 15: "o--- .--- o--- .---", ROLL(5): "---- ---- ---- ---- ---- ---- ---- ..oo", 7: "---- ---- ---- ---- ---- ---- ---. ----"}) # 1.0.14: the new soft roll takes 1.1 s to its peak, five sixteenths here, so it starts that much before the one
 G(16, 6, "Orchestral Bolero", 76, T, {4: "x--. o--x x--. o-ox", 0: "X--- ---- ---- ----", 2: "---- ---- x--- ---- ---- ---- o--- ----", 16: "---- ---- ---- ---- ---- ---- ---- o-x-"})
 # 17 Foley
 G(17, 3, "Foley Office", 100, .08, {2: "X--- ---- X--- ----", 12: "---- X--- ---- X---", 24: "x.x. x.x. x.x. x.x.", 4: "---x ---- --x- ----", 14: "---- ---- ---- ---- ---- ---- ---x ----"})
@@ -753,6 +753,7 @@ def kind_of(kit, pad):
 def rowfeel(kit, pad, feel_):
     """(push ms, drift ms) for a row: percussion leans ahead and wanders, a brush's sweeps wander; nothing in a tight groove."""
     if feel_ <= 0: return 0, 0
+    if kit == 16 and pad == 7: return -60, 5 # 1.0.14: a swell sounds loudest a moment after its peak, so the roll starts a little sooner still
     if kit == 21 and 200 <= pad < 300 and 32 <= pad % 100 < 48: return 0, 12
     if KITPADS[kit][1] == 1 and pad < 200 and kind_of(kit, pad % 100) in ("anchor", "perc"): return -3, 5 # 1.0.13: the drums of a percussion kit lean ahead together, a hand apart
     if pad < 200 and kind_of(kit, pad % 100) in ("shaker", "tamb", "perc"): return -8, 4

@@ -96,6 +96,7 @@ struct ModelIn {
     bool up = false;      // the key (and pedal) let go, or the pattern's gate closed
     float k[6] = {.5f, .5f, .5f, .5f, .5f, .5f}; // the knobs, 0..1
     float pedal = 0;      // the sustain pedal, 0 or 1
+    int mics = 2;         // the acoustic pianos (1.16): where the microphones stand, by kMics
     float expr = 1;       // breath and expression (CC 2 and CC 11) together, 0..1: held instruments fade to silence with them
     bool low = false;     // the guitars (1.13): Osc 1 plays an octave down, so this is a bass
     int string = -1;      // the guitars (1.12): which string a strum put the note on, -1 for the guitarist's own choice
@@ -125,11 +126,13 @@ struct Modes {
     alignas(16) float re[kMax], im[kMax], cr[kMax], ci[kMax], side[kMax];
     float ratio[kMax], held[kMax], gone[kMax]; // pitch over the note's; decay in nepers a second while held, and after the key is let go
     int wait[kMax / 4] = {}, later = 0; // samples before each group of four starts: a section's players come in one after another
+    float up[kMax / 4] = {}, upBy[kMax / 4] = {}, rising = 0, risen = 0; // the piano (1.16): each group of four starts at `risen` of its level and closes in on the whole of it by `rising` a sample; with rising 0 it stands there at once
     int n = 0, live = 0; float tunedHz = 0; bool damped = false, fading = false; double sr = 0;
-    void clear() { n = live = later = 0; tunedHz = 0; damped = fading = false; std::fill(side, side + kMax, 0.f); }
+    void clear() { n = live = later = 0; tunedHz = 0; damped = fading = false; rising = risen = 0; std::fill(side, side + kMax, 0.f); }
     // Lets every partial die away within about `seconds` from now, key or no key: a string struck again stops swinging the old way.
     void fadeOut(float seconds) { for (int i = 0; i < live; ++i) gone[i] = std::max(gone[i], 6.9f / seconds); fading = true; tunedHz = 0; }
     void slower(float mul) { for (int i = 0; i < live; ++i) gone[i] = std::max(held[i], gone[i] * mul); tunedHz = 0; } // the fade after the key is let go, scaled: a finger lifting slowly or quickly (1.12 round 3)
+    void wake() { live = (n + 3) & ~3; tunedHz = 0; } // struck again after some of it had died away: everything listens once more
     void startLater(int samples) { while (n & 3) add(1, 1e-30f, 0, 0); later = samples; } // the partials added from now on start this much later
     void shiftStart(int samples) { for (int g = 0; g < (n + 3) / 4; ++g) wait[g] += samples; } // the partials added so far start this much later still (1.13: a pair's main string reached after the thin one)
     // A partial ratio times the note, `level` loud, starting at the top of a sine. Rates in nepers a second (6.9 / seconds to fade 60 dB).
@@ -137,6 +140,7 @@ struct Modes {
     // `phase` (the piano's bass and middle): where in its swing the partial starts, in turns.
     void add(float r, float level, float heldRate, float goneRate, float pan = 0, float phase = 0) {
         if (n >= kMax || !(std::fabs(level) > 0)) return; // a negative level starts the partial upside down
+        if (!(n & 3)) { up[n / 4] = rising > 0 ? risen : 1.f; upBy[n / 4] = rising; }
         side[n] = pan; ratio[n] = r; held[n] = heldRate; gone[n] = std::max(heldRate, goneRate); re[n] = phase != 0 ? level * std::cos(6.2831853f * phase) : level; im[n] = phase != 0 ? level * std::sin(6.2831853f * phase) : 0; cr[n] = ci[n] = 0; wait[n / 4] = later; ++n; live = (n + 3) & ~3; tunedHz = 0;
         for (int k = n; k < live; ++k) { re[k] = im[k] = cr[k] = ci[k] = side[k] = 0; ratio[k] = 1; held[k] = gone[k] = 0; }
     }
@@ -171,7 +175,8 @@ struct Modes {
         for (int k = 0; k < live; k += 4) {
             int from = 0; if (int& w = wait[k / 4]) { if (w >= len) { w -= len; continue; } from = w; w = 0; }
             F4 a = F4::load(re + k), b = F4::load(im + k); const F4 c = F4::load(cr + k), s = F4::load(ci + k), p = F4::load(side + k);
-            for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; acc[i] = acc[i] + b; accS[i] = accS[i] + b * p; }
+            if (up[k / 4] < 1) { float e = up[k / 4]; const float by = upBy[k / 4]; for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; e += (1 - e) * by; const F4 x = b * F4(e); acc[i] = acc[i] + x; accS[i] = accS[i] + x * p; } up[k / 4] = e > .9995f ? 1.f : e; }
+            else for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; acc[i] = acc[i] + b; accS[i] = accS[i] + b * p; }
             a.store(re + k); b.store(im + k);
         }
         for (int i = 0; i < len; ++i) { alignas(16) float t[4], u[4]; acc[i].store(t); accS[i].store(u); m[i] += gain * (t[0] + t[1] + t[2] + t[3]); sd[i] += gain * (u[0] + u[1] + u[2] + u[3]); }

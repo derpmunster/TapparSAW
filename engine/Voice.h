@@ -387,7 +387,7 @@ private:
         const float* v = p.v; const int model = (int)v[InsModel]; const float vel = std::clamp(in.velocity * velNow, .05f, 1.f);
         float want = vel; if (heldModel(model)) want = std::clamp((vel + (1 - vel) * p.wheel) * p.expr + .5f * std::clamp(in.modX + in.modY, -1.f, 1.f), 0.f, 1.f);
         dynNow = dynNow < 0 ? want : dynNow + (want - dynNow) * std::min(1.f, n / (.02f * (float)p.sr)); // 20 ms: the controllers move it smoothly
-        ModelIn m; m.sr = p.sr; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal; m.expr = p.expr;
+        ModelIn m; m.sr = p.sr; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal; m.expr = p.expr; m.mics = (int)v[Mics];
         for (int k = 0; k < 6; ++k) m.k[k] = v[Ins1 + k];
         m.low = v[O1Oct] < 1.5f; m.string = gString; m.tuning = (int8_t)std::lround(p.v[Tuning]); m.vel = std::clamp(vel * strumVel, .05f, 1.f); m.hand = p.hand; m.harm = harm; m.slideRate = slideRate; m.sweep = strumSweep; m.scrape = scrapeS; m.stop = stopMul; m.reach = handReach; m.loose = handLoose; if (palmOver >= 0) m.k[2] = std::max(m.k[2], palmOver);
         if (chokeWait > 0) { chokeWait -= n; if (chokeWait <= 0) { ins.choke(); if (!released) release(); } }

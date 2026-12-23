@@ -481,3 +481,55 @@ target on every third note. All 67 presets at ten keys: 1.68 cents before, .60 n
 6. **Cost**: a stroke 5.5 to 15 microseconds, a held note as before, ten held notes 5.0 to 3.4 % of a core, because the recorded layer is gone.
 
 Undone or left: motion slowed to an eighth (no help); the first yardstick. Not a gain anywhere else: other instruments are the same to the last sample (2,722 of 2,722 lines).
+
+### Part 2: hammer and felt
+
+Measured first (`dev/bench/pianos116.cpp`, columns q62 to q7936: the sound between the overtones by octave in the first 50 ms, r62 to r7936 the 100 ms after). Under a recorded C5 the knock through the
+soundboard lies 16 to 26 dB under the note, comes up over .01 to .04 s and takes half a second to fall 60 dB. Ours was 5 to 8 dB under it and gone after .04 s: a thump. Above 2 kHz ours hissed 10 to 20 dB
+too much, and in the bass it had 5 dB too little of everything. Recorded overtones need 5 to 15 ms to come within 3 dB of their peak, ours stood at full level at once.
+
+| Sound between the overtones, first 50 ms, dB against the note (Concert Grand, normal force) | recorded pianos | 1.15.0 | now |
+| --- | --- | --- | --- |
+| A0 to E1 | -12 (one piano) | -19.1 | -18.0 |
+| C2 to F2 | -12 to -17 | -18.9 | -17.6 |
+| C3 to F3 | -12 to -18 | -18.4 | -16.7 |
+| C4 to F4 | -13 to -16 | -14.9 | -12.5 |
+| C5 to F5 | -7 to -12 | -12.2 | -12.6 |
+
+The total had been about right by accident: by octave the mean distance to the recorded pianos' own range is 2.0 dB now over soft, normal and loud (`bands.py` in the working notes: ours soft at 62 to 125 Hz
+under C5 was 20 dB too strong). The lowest octave stays 6 dB short of the one recording there is: that Steinway rings lengthwise around 1.4 kHz as loud as its note.
+
+1. **The knock**: sixteen broad resonances of the board (54 to 1650 Hz, an upright's a quarter higher), the same for every key; where the blow lands on them rises by an octave every 19 keys. A key has its own mix
+   of them, a stroke moves each by up to 3 dB. Two strokes on one key differ by 1.0 to 1.7 dB in it, neighbours by 1.0 to 1.5 overall and 2.0 to 2.8 by octave (part 4 adds to that).
+2. **The strings come up**: each overtone starts at .45 of its level and closes in on the whole of it within 1 to 5 ms, slower low down and when struck softly. The note is within 20 dB of its peak after .3 to
+   1.9 ms and within 10 dB after 1.6 to 4.5 ms (a recorded Steinway 2.0 to 2.6, other pianos up to 16), so nothing feels later.
+3. **The bass rings lengthwise**: three lines around 1.35 kHz at key 22, higher up the keys, gone by F sharp 3, more the harder it is struck. 
+4. **Felt**: a short hiss, darker and softer than before; a brush of felt 44 to 50 dB under the note, pitched by key; on the felt piano a pat and a little cloth.
+5. **Soft to loud**: `packed` = v^(3 * 2^(1.2 (.5 - Hardness))): a soft hammer stays round for longer, a hard one is bright soon; the same at Hardness .5. The heavy bass hammers never sound quite as dull (soft low
+   notes were 200 Hz too dark by their centre).
+6. **Left pedal**: a grand's Hardness under .38 takes the hammer off the third string step by step, at .24 it only sings along (Soft Grand).
+
+### Part 3: hands and mechanism, and Mics
+
+Measured first: the key-release and pedal noises that come with a recorded grand. Low wooden thuds: 62 Hz -9 dB, 125 -3, 250 -8, 500 -12, 1k -19, 2k -30, 4k -43 against the whole, 10 dB down after 50 ms, 20 after
+140, 30 after 210. The pedal going down is a rumble at 62 Hz that the strings carry on for seconds, coming up a thud around 125 Hz with some felt.
+
+`Mics` (the last setting, "Microphones": Close, Player, Open lid, Across the room; Open lid by default, so older projects open with the quietest hands and low keys on the right as they had). `MicPlace` in
+`engine/Piano.h` holds what each place hears, `Piano::thud` strikes the board's resonances again (key bed, key coming up), `Puff` is a breath of noise (felt, skin, cloth), `PianoCase::pedal` the pedal, once
+for the whole piano.
+
+| dB under a normal note at C4 | Close | Player | Open lid | Across |
+| --- | --- | --- | --- | --- |
+| fingertip, normal / loud (none under a third of the force) | -31 / -24 | -37 / -29 | -45 / -38 | -59 / -51 |
+| key bed, 10 ms after a soft note, with a normal one | -31 | -37 | -49 | -63 |
+| hammer falling back, 50 to 80 ms later | -38 | -50 | -64 | -78 |
+| key coming up (recorded close by: -28 to -36) | -31 | -37 | -43 | -51 |
+| pedal down / up (recorded: -32 / -38) | -32 / -39 | -38 / -46 | -44 / -51 | -52 / -60 |
+
+The key coming up lies within 3 dB of the recorded ones in every octave, and falls as they do. When the pedal lets a note go only its damper is heard.
+
+**The stereo picture** (`side.py`): recorded pianos lean by 1.6 to 3.3 dB at the ends of the keyboard, single notes by up to 9, single overtones by 6 to 8 either way. Ours leaned by 9.5 at the low end, and since
+part 1 some high keys by 17. Now 3 to 6 at the ends, no key over 7.6. Close and Player hear low keys on the left, as the player does (the code had said so since 1.11.2 and done the opposite), Open lid and Across on
+the right, as an audience does.
+
+Presets: `tools/pianos_116.py --presets` gives each of the 67 its place, and the Noise knob goes back to about its middle where it had stood in for a place. Ten held notes cost 3.5 % of a core (1.15.0: 5.0).

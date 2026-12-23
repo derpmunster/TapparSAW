@@ -49,7 +49,7 @@ public:
     void resetControllers() { breath.store(1); expression.store(1); }
     float bendNow() const { return bend; }
     float wheelNow() const { return wheel; }
-    bool asleep() const { return quietFor > 5 * patch.sr && !anyActive(); }
+    bool asleep() const { return quietFor > 5 * patch.sr && !anyActive() && pedalDown.load(std::memory_order_relaxed) == (patch.pedal > .5f); } // a pedal moved: a piano's is heard (1.16)
     float takePeak(int c) { return peak[c].exchange(0); } // loudest sample since the last call, for the meter
     static constexpr int kScope = 4096; uint32_t scopeAt() const { return scopeW.load(std::memory_order_acquire); } // the last samples that left the synth, for the picture behind the equalizer
     void readScope(float* to) const { const uint32_t w = scopeAt(); for (int i = 0; i < kScope; ++i) to[i] = scope[(w + (uint32_t)i) & (kScope - 1)].load(std::memory_order_relaxed); }
@@ -195,7 +195,7 @@ public:
 
     // Overwrites L and R. Host values in setInput() are reached at the end of the call.
     void render(float* L, float* R, int n) {
-        if (quietFor > 5 * patch.sr && !anyActive() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
+        if (asleep() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
         const FlushDenormals guard;
         chopTake(); hearTake();
         for (int pos = 0; pos < n;) { // the arpeggiator's steps and the phrases' notes fall on block edges, to the sample
@@ -598,7 +598,7 @@ private:
         for (int i = 0; i < n; ++i) { L[i] = mixBuf[0][0][i]; R[i] = mixBuf[0][1][i]; }
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
         bool body = false; for (int l = 0; l < used; ++l) body |= bodies[l];
-        pianoCase.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins2], patch.sr, steps[0].v[Ins6]); // the piano's case, one for all its strings (1.11.2)
+        pianoCase.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins2], patch.sr, steps[0].v[Ins6], (int)steps[0].v[Mics], steps[0].v[O1Level] * steps[0].v[Ins5] / Piano::kind((int)steps[0].v[InsModel]).noise, patch.pedal > .5f); // the piano's case, one for all its strings (1.11.2)
         guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], steps[0].v[Ins3], patch.sr, &fretHand, steps[0].v[O1Oct] < 1.5f); // the guitar's box and its other strings ringing along, once for all its voices (1.12, round 5)
         // 3. effects and volume
         for (int s = 0; s < count; ++s) {

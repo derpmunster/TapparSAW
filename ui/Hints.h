@@ -63,6 +63,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"How the guitar is tuned: standard, drop D with the low string down a tone for riffs on a low D, or DADGAD with the two top strings down too for drones",
     L"A clean, steady sub under the note, always in the centre and never through the effects. It adds only what the sound is missing", L"Where that sub plays: on the key itself, or one or two octaves under it. It never goes below a low B",
     L"How much a guitarist's playing changes from one time round to the next: 0 % not at all, 50 % as a session player's, 100 % never twice the same. For guitars and basses",
+    L"Where the microphones stand: close over the strings, at the player's ears, by the open lid or across the room. The nearer, the more you hear of fingers, keys and felt",
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.
@@ -80,8 +81,8 @@ inline const wchar_t* insHint(int model, int k) {
         {FamPiano, "Hardness", L"How hard the hammers are: soft and round to the left, bright and percussive to the right"},
         {FamPiano, "Body", L"The size and warmth of the soundboard"},
         {FamPiano, "Decay", L"How long a held note rings. Low notes ring longer, as on the real instrument"},
-        {FamPiano, "Shimmer", L"The beat between the strings of one note: pure to the left, lively in the middle, a honky-tonk to the right"},
-        {FamPiano, "Noise", L"The hammer's thump, and the dampers' felt when you let go"},
+        {FamPiano, "Shimmer", L"How the strings of one key are tuned to each other: pure to the left, a well-tuned piano in the middle, a honky-tonk to the right"},
+        {FamPiano, "Noise", L"The hammers' felt and knock, fingers, keys, dampers and pedal. Mics decides how much of it reaches you"},
         {FamPiano, "Resonance", L"How much the other strings ring along, more with the sustain pedal down"},
         {FamPluck, "Pick", L"A soft finger to the left, a hard pick to the right"},
         {FamPluck, "Position", L"Where the string is plucked: round and hollow near the middle, thin and bright near the end"},

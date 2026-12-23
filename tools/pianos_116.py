@@ -26,9 +26,22 @@ def rooms(r):
         if n in HALLS or d < 1.7: continue
         r.put(n, RvDecay=round(d * (.62 if felt else .85), 2), RvMix=round(m * (.75 if felt else .85), 3))
 
+# where each preset's microphones stand (the Mics setting): over the strings, at the player's ears, across the room; every other one by the open lid
+CLOSE = {'Grand Close Mics', 'Felt Close Mics', 'Upright Panel Off', 'Upright Open Top', 'Intimate Felt', 'Dusty Upright'}
+PLAYER = {'Grand Player Seat', 'Pop Grand', 'Ballad Grand', 'Pop Ballad Piano', 'Bright Studio Grand', 'Radio Grand', 'Soft Grand', 'Lo-fi Grand', 'Toy Grand', 'Piano Bass', 'Piano Ostinato', 'Upright Piano', 'Upright Bounce', 'Honky-Tonk', 'Tack Piano',
+          'Lo-fi Upright', 'Disco Upright', 'Felt Piano', 'Felt Low Keys', 'Felt Pulse', 'Felt Pluck', 'Felt Arp', 'Felt Lullaby', 'Rainy Felt', 'Study Felt', 'Cinematic Felt', 'Glass Felt', 'Trap Felt'}
+ACROSS = {'Grand Hall Seat', 'Hall of Keys', 'Stadium Piano', 'Upright Across Room', 'Felt Across Room', 'Distant Felt'}
+
+def places(r):
+    for n in pianos(r): r.put(n, Mics=0 if n in CLOSE else 1 if n in PLAYER else 3 if n in ACROSS else None)
+    assert all(n in r.r and r.model(n) in PIANOS for n in CLOSE | PLAYER | ACROSS)
+
 CHANGES = {
     # out of tune on purpose: Shimmer now counts in real cents between the strings of a key, from pure over a well-tuned piano (one cent, the middle) to a honky-tonk (14 cents)
-    'Toy Grand': dict(Ins4=.82), 'Tack Piano': dict(Ins4=.85),
+    'Toy Grand': dict(Ins4=.82), 'Tack Piano': dict(Ins4=.85, Ins5=.7),
+    # the place decides how much of the hands is heard now, so the Noise knob goes back to about its middle where it stood in for a place
+    'Grand Close Mics': dict(Ins5=.4), 'Felt Close Mics': dict(Ins5=.7), 'Upright Panel Off': dict(Ins5=.5), 'Upright Open Top': dict(Ins5=.45), 'Intimate Felt': dict(Ins5=.65), 'Dusty Upright': dict(Ins5=.55), 'Rainy Felt': dict(Ins5=.6),
+    'Grand Hall Seat': dict(Ins5=.35), 'Upright Back Mics': dict(Ins5=.35), 'Upright Across Room': dict(Ins5=.4), 'Felt Across Room': dict(Ins5=.55), 'Distant Felt': dict(Ins5=.55), 'Soft Grand': dict(Ins5=.3), 'Frozen Felt': dict(Ins5=.5),
 }
 
 def level(r, then, now):
@@ -41,7 +54,7 @@ if __name__ == '__main__':
     r = Rows(); v = sys.argv[1:]; print(len(pianos(r)), 'acoustic pianos')
     if v and v[0] == '--layer': layer_off(r)
     elif v and v[0] == '--rooms': rooms(r)
-    elif v and v[0] == '--presets': [r.put(n, **c) for n, c in CHANGES.items()]
+    elif v and v[0] == '--presets': [r.put(n, **c) for n, c in CHANGES.items()]; places(r)
     elif len(v) == 3 and v[0] == '--level': level(r, v[1], v[2])
     else: raise SystemExit(__doc__)
     print(r.save(), 'rows changed')

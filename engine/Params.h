@@ -41,6 +41,7 @@ enum Param {
     Tuning, // 1.13: the six-string guitars' tuning
     LowEnd, LowNote, // 1.16: a clean tone under the note, and its octave
     Variance, // 1.16: how much a guitarist's playing changes in the phrases and licks of Axechops
+    Mics, // 1.16: where the microphones stand around an acoustic piano
     NumParams
 };
 
@@ -85,6 +86,7 @@ inline const char* const kOffOn[] = {"Off", "On"};
 // The real instruments (1.11), in the order of the Instrument choice. Off keeps Osc 1. Saved as a position in this list: only ever add to the end.
 inline const char* const kTunings[] = {"Standard", "Drop D", "DADGAD"};
 inline const int8_t kTuningOffsets[3][6] = {{0, 0, 0, 0, 0, 0}, {-2, 0, 0, 0, 0, 0}, {-2, 0, 0, 0, -2, -2}}; // each tuning's six strings against standard, low to high, in semitones
+inline const char* const kMics[] = {"Close", "Player", "Open lid", "Across the room"}; // an acoustic piano's microphones (1.16)
 inline const char* const kLowNotes[] = {"Same note", "Octave down", "2 octaves"}; // the low end's tone against the key (1.16)
 inline const char* const kInstruments[] = {"Off", "Tine Piano", "Reed Piano", "FM Piano", "Grand Piano", "Upright Piano", "Felt Piano", "Nylon Guitar", "Steel Guitar", "Harp", "Plucked Bass", "Pizzicato",
                                            "Trumpet", "Muted Trumpet", "Trombone", "French Horn", "Brass Section", "Violin", "Cello", "Double Bass", "Strings", "Flute", "Clarinet", "Oboe", "Saxophone",
@@ -299,6 +301,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Low End", "Low end", Kind::Percent, 0, 1, 0, "%", nullptr}, // 1.16
     {"Low End Note", "Low note", Kind::Choice, 0, 2, 0, "", kLowNotes},
     {"Variance", "Variance", Kind::Percent, 0, 1, .5f, "%", nullptr},
+    {"Microphones", "Mics", Kind::Choice, 0, 3, 2, "", kMics},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.

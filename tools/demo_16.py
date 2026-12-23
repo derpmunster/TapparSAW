@@ -445,16 +445,14 @@ def demos():
              (33, '0- . 0! 0 0- 0 0! . 0- . 0! 0 0- . 3! 0'), (33, '0- . 0! 0 0- . 12! 0 0- . 0! 0 7 5 3! -2'), (29, '0- . 0! 0 0- . 0! 12 0- . 4! 0 0- . 7! 4'), (28, '0- . 0! 0 0- . 0! 0 3 . 7! 3 8 7 3! 0')]
         for i, (root, text) in enumerate(A): bar(s, t, i * 4, root, text, .7, (80, 120, 170, 230, 150, 210, 270, 330)[i])
         s.note(t, 32, 1.5, 33, .95); s.set(t, 32, 'FDec', 900)
-        s.lfo(t, 0, 32, 'FEnv', .38, .62, 16, 0); s.wob(t, 0, 32, 'Cutoff', 210, 420, 8, 1.35)
+        s.lfo(t, 0, 32, 'FEnv', .55, .8, 16, 0); s.wob(t, 0, 32, 'Cutoff', 130, 340, 8, 1.35)
         k = kit(s, 7, clap=-2, hat=1, ohat=1); house_drums(s, k, 8, 32, 16, 16); hit(s, k, 'kick', 32, .9)
-        c = s.track('Trance Pluck', -10, 0); C = {2: (57, 60, 65, 69), 3: (55, 59, 62, 67), 4: (57, 60, 64, 69), 5: (57, 60, 64, 72), 6: (57, 60, 65, 69), 7: (55, 59, 64, 67)}
-        for i, ch_ in C.items(): [s.note(c, i * 4 + b, .22, x, v) for b, v in ((.5, .8), (1.25, .6), (2.5, .8), (3.25, .65)) for x in ch_]
-        [s.note(c, 32, .4, x, .85) for x in (57, 60, 64, 69)]
-        l = s.track('Classic Trance', -9.5, 0)
-        for b in range(8, 32): s.duck(t, b, .5, .45); s.duck(c, b, .45, .7); s.duck(l, b, .25, .6)  # the bass and the chords make room for the kick
-        phrase(s, l, 16, [(76, 1.5), (74, .5), (72, 1), (71, 1), (69, 1.5), (72, .5), (76, 2), (77, 1.5), (76, .5), (72, 1), (74, 1), (76, 1), (74, 1), (71, 2), (69, 1.5)], .8, .92)
+        c = s.track('Stab 91', -7.5, 0)  # one stab in a bar, two in every other: minor sevenths, from one key each
+        for i in range(2, 8): [s.note(c, i * 4 + b, .2, 52 if i in (3, 7) else 57, v) for b, v in ((1.5, .9),) + (((2.75, .7),) if i % 2 else ())]
+        s.note(c, 32, .3, 57, .9)
+        for b in range(8, 32): s.duck(t, b, .5, .45)  # the bass makes room for the kick
     def halftime(s):  # the wobble opens on the beat and changes its speed with the drums: quarters, eighths and triplets, nothing faster
-        t = s.track('Halftime Wobble', 0, 0, L2Amt=0); alone(s, t, 8); T = 1 / 3; R = [(1, 1, .5, .5), (1, .5, T, T), (1, 1, .5, .5), (.5, .5, T, 1), (1, 1, .5, .5), (1, .5, T, T), (1, .5, 1, .5), (.5, .5, 1, 1)]
+        t = s.track('Halftime Wobble', 0, 0, L2Amt=0, MGrain=0); alone(s, t, 8); T = 1 / 3; R = [(1, 1, .5, .5), (1, .5, T, T), (1, 1, .5, .5), (.5, .5, T, 1), (1, 1, .5, .5), (1, .5, T, T), (1, .5, 1, .5), (.5, .5, 1, 1)]
         for i, key in enumerate((38, 34, 36, 33, 38, 34, 36, 33)):
             s.note(t, i * 4, 3.92, key, .9)
             for q, r in enumerate(R[i]): s.lfo(t, i * 4 + q, i * 4 + q + 1, 'Cutoff', 150, (1500, 1050, 1300, 1050)[q] * (1 + .05 * i), r, .5)
@@ -490,9 +488,13 @@ def demos():
         for i, ch_ in enumerate(C):
             for x in ch_: bar(s, t, i * 4, x, '0! 12- 0 12 0! 0- 12 0- 0! 12- 0 12 0! 12 0- 12', .55)
         [s.note(t, 32, .3, x, .95) for x in (57, 64, 69, 72, 76)]
-        s.wob(t, 0, 28, 'Cutoff', 900, 3600, 4, 1.5); s.ramp(t, 28, 34, 'Cutoff', 3600, 1400); s.ramp(t, 0, 28, 'FDec', 130, 420); s.ramp(t, 16, 32, 'DlMix', .28, .42)
+        s.wob(t, 0, 10, 'Cutoff', 900, 3000, 4, 1.4); s.ramp(t, 10, 14.5, 'Cutoff', 3000, 210); s.ramp(t, 14.5, 17, 'Cutoff', 210, 210); s.ramp(t, 17, 23, 'Cutoff', 210, 4200); s.wob(t, 23, 28, 'Cutoff', 4200, 4200, 4, 1.4); s.ramp(t, 28, 34, 'Cutoff', 4200, 1400)  # down low in the middle, and up again
+        s.ramp(t, 10, 14.5, 'FEnv', .45, .12); s.ramp(t, 14.5, 17, 'FEnv', .12, .12); s.ramp(t, 17, 23, 'FEnv', .12, .5)  # the filter's own envelope would hold it open
+        s.ramp(t, 0, 28, 'FDec', 130, 420); s.ramp(t, 16, 32, 'DlMix', .28, .42)
     def piano_drums(s):  # for a piano that plays by itself (tools/site_116.py lays them under it): two bars nothing, then a kick, then hats too
-        k = kit(s, 0); house_drums(s, k, 8, 32, 16); hit(s, k, 'kick', 32, .9)
+        soft = dict(O1Level=0, NoiseLevel=1, FType=1, Reso=.05)  # noise instead of metal, without the thin top
+        k = kit(s, 0, tweak={'kick body': dict(PEnv=17, FDec=60, ADec=320, Cutoff=1100, DistMix=.35, DistDrive=.4, DistType=4), 'kick click': dict(NoiseLevel=0, O2Level=0), 'hat': dict(soft, Cutoff=8000, HiPass=4500, ADec=45), 'ohat': dict(soft, Cutoff=7000, HiPass=3500, ADec=190, ARel=90)})  # a thump without a click, and hats with a body
+        house_drums(s, k, 8, 32, 16); hit(s, k, 'kick', 32, .9)
     band('Tech Roller', 130, 32, 2, roller)
     band('Halftime Wobble', 140, 32, 3, halftime)
     band('Mouth Bass', 174, 32, 3, mouth_band)
@@ -500,7 +502,7 @@ def demos():
     if only: band('House drums', 124, 32, 1, piano_drums)
     # ---- the running order: no two neighbours of a kind, the tempo and the register keep changing
     old('Arctic Supersaw', 16, 32, 32, 2)
-    real('Concert Grand', 100, 17, 3, grand, Ins1=.78, Cutoff=20000, EHiF=3500, EHiG=4, RvMix=.27, RvDecay=4.2, RvSize=.95, RvAir=1)  # 1.11: the real instruments join the reel, one after every two of the others
+    real('Concert Grand', 100, 17, 3, grand, Ins1=.78, Cutoff=20000, EHiF=3500, EHiG=4, RvMix=.27, RvDecay=4.2, RvSize=.95, RvAir=1, CMix=.45, CLow=220, CHigh=2400, CKnee=12, C1Thr=-18, C1Ratio=2, C1Att=30, C1Rel=260, C1Gain=5, C2Thr=-18, C2Ratio=2, C2Att=20, C2Rel=200, C2Gain=6.5, C3Thr=0, C3Ratio=1)  # 1.11: the real instruments join the reel, one after every two of the others
     if os.environ.get('PIANOS'):  # 1.11.2: the theme on the pianos by microphone place and lid (not in the reel; PIANOS=1 ONLY=... for a demo)
         for nm in ('Grand Close Mics', 'Grand Player Seat', 'Grand Hall Seat', 'Grand Lid Closed'): real(nm, 100, 17, 1, grand)
         for nm in ('Upright Piano', 'Upright Open Top', 'Upright Back Mics', 'Upright Across Room', 'Upright Panel Off'): real(nm, 100, 17, 1, grand, -16)

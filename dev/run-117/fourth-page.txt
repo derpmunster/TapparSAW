@@ -1,0 +1,9 @@
+# fourth versions, from the owner's words of 2026-12-23, 21:54 to 22:01 UTC: sound|phrase|what is played|what he wrote and what changed
++Hollow Box|hollow four|Its own line, alone, then with a kick, then with hats|You wrote: go lower on the filter more frequently. Now: it closes almost completely every two bars, and the sound itself does that without any knob being touched.
++Round Box|round four|The same line|You wrote: don't be afraid to go a bit lower on the filter, variation highlights the sound. Now: the same slow dive every two bars, and a wide opening after each.
++Acid Floor|floor four|The floor by itself, then with a kick, then with hats|You wrote: remove the higher sound, vary to a lower cutoff more often. Now: only the floor, and its filter dives every two bars.
+Acid Wire|wire four|The same line|You wrote: a bit more distortion, to add some roughness to the higher frequencies. New: the filter and the distortion are both driven harder and the top end is lifted, so the highs rasp.
++Circular Saw|saw four|The same riff|You wrote: great, just vary to a bit lower in the cutoff. Now: the same sound with a filter that dives every two bars.
++Cooling Tower|chip four|A much simpler line|You wrote: a lower cutoff as the base, a more dramatic envelope, more grit, a simpler melody. Now: all four. Mostly one note, with a leap in every bar.
++Control Room|chip low four|The same bass line|You wrote: a more dramatic filter envelope. Now: every note snaps open and falls shut again, about twice as far as before, and the filter rests much lower.
++Turbine Hall|rave four|The same tune|You wrote: more filter variation, start lower. Now: it starts dark, opens step by step, and dives every two bars.

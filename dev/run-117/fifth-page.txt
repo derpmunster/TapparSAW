@@ -1,0 +1,10 @@
+# fifth versions, from the owner's words of 2026-12-23, 22:06 to 22:13 UTC: sound|phrase|what is played|what he wrote and what changed
++Hollow Box|hollow five|A steady line in eighths, alone, then with a kick, then with hats|You wrote: lose the bounce on the melody, a few % higher on the cutoff bottom, a slower LFO on the filter. Now: straight eighths in D minor, the lowest point a little higher, and one wave of the filter takes four bars instead of two.
++Round Box|round five|The same line|You wrote: 2% more drop on the filter, keep the peak the same. Now: the dips go 2% lower on the Cutoff knob, and the peaks stay where they were.
++Acid Floor|floor four|The same line|You wrote: a bit of a delay, with its lows cut off. Now: a dotted eighth echo with nothing under 800 Hz.
+Acid Wire|wire five|The same line, three keys lower|You wrote: go 3 keys lower. New: the same sound and line, from F sharp instead of A.
++Turbine Hall|rave five|The same tune|You wrote: 2% lower filter cutoff, slower filter change. Now: both, one wave of the filter takes four bars instead of two.
+*Hoover Classic|hoover five|A simpler line with pauses, then with drums|You wrote: leave a few pauses, too busy, too bendy. Now: four notes in two bars and a rest after them, no slides in between, about half the bend at the start of a note, and one fall at the very end.
+*Chord Machine|one key|One key held all the way, then with drums|You wrote: a bit more filter variation, with a slow LFO. Now: LFO 1 opens and closes the filter over four bars.
+*Suspended Stab|sus stabs two|The stabs with low notes between them, then with drums|You wrote: make the lower parts single notes, in a lower register, less frequent. Now: two single bass notes in a bar, two octaves under the stabs. They are a second sound, because each key of this preset plays a whole chord.
+*Fifth Stack|power five|A F C G, then with drums and higher octaves|You wrote: more conservative on the second voicing. Now: the second time round only adds the octaves above, no thirds.

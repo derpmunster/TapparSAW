@@ -181,13 +181,13 @@ inline const ParamInfo kParams[NumParams] = {
     {"Pitch Bend Range", "Bend", Kind::Linear, 1, 24, 2, "st", nullptr},
     {"Osc 1 Voices", "Voices", Kind::Linear, 1, 16, 7, "", nullptr},
     {"Osc 1 Spread", "Spread", Kind::Choice, 0, 3, 0, "", kSpreads},
-    {"Osc 1 Stack", "Stack", Kind::Choice, 0, 8, 0, "", kStacks},
+    {"Osc 1 Stack", "Stack", Kind::Choice, 0, 12, 0, "", kStacks},
     {"Osc 2 Voices", "Voices", Kind::Linear, 1, 16, 1, "", nullptr},
     {"Osc 2 Detune", "Detune", Kind::Percent, 0, 1, .35f, "%", nullptr},
     {"Osc 2 Mix", "Mix", Kind::Percent, 0, 1, .7f, "%", nullptr},
     {"Osc 2 Width", "Width", Kind::Percent, 0, 1, .7f, "%", nullptr},
     {"Osc 2 Spread", "Spread", Kind::Choice, 0, 3, 0, "", kSpreads},
-    {"Osc 2 Stack", "Stack", Kind::Choice, 0, 8, 0, "", kStacks},
+    {"Osc 2 Stack", "Stack", Kind::Choice, 0, 12, 0, "", kStacks},
     {"Unison Phase Lock", "Phase lock", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Unison Drift", "Voice drift", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Unison Bass Focus", "Bass focus", Kind::Percent, 0, 1, 0, "%", nullptr},
@@ -226,7 +226,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Osc 3 Mix", "Mix", Kind::Percent, 0, 1, .7f, "%", nullptr},
     {"Osc 3 Width", "Width", Kind::Percent, 0, 1, .7f, "%", nullptr},
     {"Osc 3 Spread", "Spread", Kind::Choice, 0, 3, 0, "", kSpreads},
-    {"Osc 3 Stack", "Stack", Kind::Choice, 0, 8, 0, "", kStacks},
+    {"Osc 3 Stack", "Stack", Kind::Choice, 0, 12, 0, "", kStacks},
     {"Osc 1 Separation", "Separate", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Osc 2 Separation", "Separate", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Osc 3 Separation", "Separate", Kind::Percent, 0, 1, 0, "%", nullptr},
@@ -348,8 +348,11 @@ inline float from14(int p, float n) {
 inline float from1112(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments111 - 1))) : n; }
 // The same for 1.12 to 1.15 (33 instruments): 1.16 added the Bass Guitar at the end.
 inline float from115(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments115 - 1))) : n; }
-// The same for 1.10 to 1.16 (19 types): 1.17 added the Acid filter at the end, and Output at the end of what LFO 2 and 3 can move.
-inline float from116(int p, float n) { return p == FType || p == L2To || p == L2To2 || p == L3To || p == L3To2 ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * ((p == FType ? kFilters116 : kTargets116) - 1))) : n; }
+// The same for 1.10 to 1.16 (19 types): 1.17 added to the end of three lists, the Acid filter, Output among what LFO 2 and 3 can move, and the chords that stay in the key.
+inline float from116(int p, float n) {
+    const int had = p == FType ? kFilters116 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : 0;
+    return had ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (had - 1))) : n;
+}
 inline float from19(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters19 - 1))) : n; }
 // Turns a distortion type saved by 1.5 to 1.12 (18 types) into today's: 1.13 added the four amps at the end of the list.
 inline float from112(int p, float n) { return p == DistType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kDist112 - 1))) : n; }

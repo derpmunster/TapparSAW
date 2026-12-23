@@ -1,0 +1,13 @@
+# 1.17: super saws worked over from the owner's words on round 2 (2026-12-23, 21:10 to 21:25 UTC)
+Hoover Classic@new|O1Width=1|O1Sep=.5|O3Voices=5|O3Width=1|O3Sep=.9|VelFilter=.35|UDrift=.2|RvMix=.2|RvDecay=2.4|VMode=2|Glide=80
+Paper Planes@new|O1Voices=7|O1Width=1|O1Sep=.5|O2Voices=1|DistMix=.1|O3Wave=3|O3Oct=1|O3Level=.18|RvMix=.2|RvDecay=2.2|NoiseLevel=.03|Volume+=-0.6|O1Detune=0.2|L2Amt=0.06
+Parallel Majors@new|O1Width=1|O1Sep=.7|O1Detune=.24|Cutoff=1900|VelFilter=.4|DlFilter=3|DlCut=500|EHiG=0|Volume+=0.2|O2Wave=0|O2Oct=2|O2Semi=11|O2Level=0.36|O2Voices=5|O2Detune=0.24|O2Width=1|O2Sep=0.7|O3Wave=0|O3Oct=3|O3Semi=2|O3Level=0.3|O3Voices=5|O3Detune=0.24|O3Width=1|O3Sep=0.7|SubLevel=0.3|Pattern=0! . . 0 . . 0! . . . -2 . 0! . . .
+Chord Machine@new|O1Sep=.8|O2Wave=3|O2Oct=1|O2Level=.22|O3Width=1|O3Detune=.3|VelFilter=.4|DlFilter=3|DlCut=600|Cutoff=3700|Volume+=0.1|O1Stack=9|SeqRate=1|SeqGate=62|Pattern=0! . 0 0 -4! . -4 -4 3! . 3 3 -2! . -2 -2
+Suspended Stab@new|O1Width=1|O1Sep=.8|Cutoff=3000|VelFilter=.4|DlMix=.24|DlFilter=3|DlCut=500|RvMix=.28|RvDecay=2.6|Volume+=-0.2
+Midnight Stabs@new|O1Sep=.7|O1Detune=.25|Cutoff=1900|DistMix=.1|RvMix=.26|RvDecay=3.2|O3Wave=0|O3Oct=3|O3Level=.14|O3Voices=5|O3Detune=.3|O3Width=1|O3Sep=1|Volume+=0.2
+Fifth Stack@new|O1Voices=12|O1Sep=.7|O3Wave=0|O3Oct=3|O3Level=.18|O3Voices=5|O3Detune=.3|O3Width=1|O3Sep=1|RvMix=.18|RvDecay=1.9|Volume+=-0.2
+Init@Hat|Volume=-6|O1Level=0|NoiseLevel=1|FType=3|Cutoff=8500|Reso=.1|FEnv=0|FKey=0|AAtt=0|ADec=42|ASus=0|ARel=30|RvMix=0
+Init@Open Hat|Volume=-6|O1Level=0|NoiseLevel=1|FType=3|Cutoff=7000|Reso=.1|FEnv=0|FKey=0|AAtt=0|ADec=240|ASus=0|ARel=120|RvMix=.05
+Init@Snare|Volume=-6|O1Level=0|O2Wave=2|O2Oct=2|O2Level=.6|NoiseLevel=.75|FType=1|Cutoff=8500|Reso=0|FEnv=.1|FAtt=0|FDec=50|FSus=0|FRel=50|PEnv=8|FKey=0|AAtt=0|ADec=210|ASus=0|ARel=160|HiPass=150|FDrive=.3|DistType=3|DistDrive=.4|DistMix=.35|RvMix=.14|RvDecay=.9|RvSize=.4
+Init@Clap|Volume=-6|O1Level=0|NoiseLevel=1|FType=2|Cutoff=1500|Reso=.12|FEnv=0|FKey=0|AAtt=0|ADec=170|ASus=0|ARel=140|HiPass=500|DistType=1|DistDrive=.3|DistMix=.3|RvMix=.2|RvDecay=1|RvSize=.5
+Init@Kick|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|Cutoff=20000|FEnv=0|FAtt=0|FDec=60|FSus=0|FRel=60|PEnv=24|FKey=0|AAtt=0|ADec=260|ASus=0|ARel=100|VMode=1|FDrive=.3|DistType=0|DistDrive=.35|DistMix=.4

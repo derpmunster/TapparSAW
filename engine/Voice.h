@@ -345,11 +345,12 @@ public:
             }
             if (v[q.invert] > .5f) gain = -gain;
             const float det = detuneCurve(v[q.detune]) * focus, wobble = v[UDrift] * .0081f, sep = v[q.sep]; const bool edge = form == Saw || form == Pulse; float *l = edge ? sharpL : outL, *r = edge ? sharpR : outR; sharp |= edge;
-            if (sep <= 0) render(osc[o], 0, *p.stack[o], form, gain, gain, pw, f, det, wobble, p.wave[o], l, r, n);
+            Stack own; const Stack& stack = stackOf(p, o, own);
+            if (sep <= 0) render(osc[o], 0, stack, form, gain, gain, pw, f, det, wobble, p.wave[o], l, r, n);
             else { // separate: the left keeps its copy, the right turns towards a second one, a few cents apart
                 const float turn = sep * 1.5707963f, apart = .0046f * sep;
-                render(osc[o], 0, *p.stack[o], form, gain, gain * std::cos(turn), pw, f * (1 - apart), det, wobble, p.wave[o], l, r, n);
-                render(osc[o], 1, *p.stack[o], form, 0, gain * std::sin(turn), 1 - pw, f * (1 + apart), det, wobble, p.wave[o], l, r, n);
+                render(osc[o], 0, stack, form, gain, gain * std::cos(turn), pw, f * (1 - apart), det, wobble, p.wave[o], l, r, n);
+                render(osc[o], 1, stack, form, 0, gain * std::sin(turn), 1 - pw, f * (1 + apart), det, wobble, p.wave[o], l, r, n);
             }
             if (o == 0 && w != kDrawn1) { // drawn waves stay as drawn
                 const float hpStack = 1 - std::exp(-6.2832f * (float)std::min(.4, f1) * .7f);
@@ -474,6 +475,7 @@ private:
         } else if (s.on && !(next.on && next.slide) && frac > length * p.v[SeqGate] * .01) amp.stage = env.stage = 2;
         seqPos += n * p.bpm / 60 * perBeat[(int)p.v[SeqRate]] / p.sr;
     }
+    const Stack& stackOf(const Patch& p, int o, Stack& own) const { const int chord = (int)p.v[kOsc[o].stack]; return chord < kKeyStacks ? *p.stack[o] : inKey(*p.stack[o], chord, (int)std::lround(seqTarget / 100), own); } // the step decides which chord the key has there
     static uint32_t newest(const HeldKeys& h) { uint32_t a = 0; for (int i = 0; i < h.n; ++i) a = std::max(a, h.k[i].age); return a; }
     void follow(const HeldKeys::Key& k) { if (key != k.slot || keyAge != k.age) { key = k.slot; keyAge = k.age; switched = true; } }
     // Chooses the held key for step i and returns the distance to play from it, in cents.
@@ -553,7 +555,7 @@ private:
         Cf sum[kClasses][kT][kM + 1][2]; float normal[kClasses][kM + 1] = {}; int tone[kClasses], tones = 0; const double root = 440 * std::exp2((base - 6900) / 1200 + low / 12.);
         float rel[kOscs * 2][kMaxUnison]; const double key = 440 * std::exp2((base - 6900) / 1200);
         for (int k = 0; k < parts; ++k) {
-            const Part& a = part[k]; const Stack& s = *p.stack[a.o]; Osc& o = osc[a.o]; Cf drift_[kT][kMaxUnison], shape[kH + 1]; int cls[kMaxUnison], mult[kMaxUnison]; float gl[kMaxUnison], gr[kMaxUnison];
+            const Part& a = part[k]; Stack own; const Stack& s = stackOf(p, a.o, own); Osc& o = osc[a.o]; Cf drift_[kT][kMaxUnison], shape[kH + 1]; int cls[kMaxUnison], mult[kMaxUnison]; float gl[kMaxUnison], gr[kMaxUnison];
             for (int h = 1; h <= kH; ++h) { // what each wave's harmonics look like next to a saw's
                 Cf c{0, 1.f / h}; if (a.form == Pulse) { const Cf e = turn(-h * a.pw); c = mul(c, {e.r - 1, e.i}); } else if (a.form == Tri) c = h & 1 ? Cf{-1.2732f / (h * h), 0} : Cf{}; else if (a.form == Sine) c = h == 1 ? Cf{0, -1.5708f} : Cf{};
                 if (a.o == 0 && a.form != Table) { const float d = h * h + .49f; c = mul(c, {h * h / d, .7f * h / d}); } shape[h] = c; }

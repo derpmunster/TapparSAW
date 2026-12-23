@@ -9,9 +9,16 @@ namespace engine {
 constexpr int kMaxUnison = 16;
 enum class Spread { Classic, Even, Tight, Random };
 inline const char* const kSpreads[] = {"Classic", "Even", "Tight", "Random"};
-inline const char* const kStacks[] = {"Unison", "Octave", "Wide octaves", "Fifth", "Power", "Major", "Minor", "Sus 4", "Minor 7"};
+inline const char* const kStacks[] = {"Unison", "Octave", "Wide octaves", "Fifth", "Power", "Major", "Minor", "Sus 4", "Minor 7",
+                                      "Minor key", "Major key", "Minor key 7", "Major key 7"}; // 1.17: chords that stay in the key
+constexpr int kStacks116 = 9, kKeyStacks = 9; // 1.2 to 1.16 had the first nine; from here on they follow the key
 struct ChordNotes { int count; int semi[4]; };
-inline const ChordNotes kChords[] = {{1, {0}}, {2, {0, 12}}, {3, {0, 12, -12}}, {2, {0, 7}}, {3, {0, 7, 12}}, {3, {0, 4, 7}}, {3, {0, 3, 7}}, {3, {0, 5, 7}}, {4, {0, 3, 7, 10}}};
+inline const ChordNotes kChords[] = {{1, {0}}, {2, {0, 12}}, {3, {0, 12, -12}}, {2, {0, 7}}, {3, {0, 7, 12}}, {3, {0, 4, 7}}, {3, {0, 3, 7}}, {3, {0, 5, 7}}, {4, {0, 3, 7, 10}}, {3, {0, 3, 7}}, {3, {0, 4, 7}}, {4, {0, 3, 7, 10}}, {4, {0, 4, 7, 11}}};
+// In the key of the note held down, a pattern's step gets the chord that belongs there: with "Minor key" on A, the steps 0, -4, 3 and -2 are
+// A minor, F, C and G. Third, fifth and seventh for each of the twelve steps; the ones outside the key get the chord songs usually borrow.
+struct KeyChord { int third, fifth, seventh; };
+inline constexpr KeyChord kKeyChords[2][12] = {{{3, 7, 10}, {4, 7, 11}, {3, 6, 10}, {4, 7, 11}, {3, 6, 9}, {3, 7, 10}, {3, 6, 9}, {3, 7, 10}, {4, 7, 11}, {3, 6, 10}, {4, 7, 10}, {3, 6, 9}},
+                                               {{4, 7, 11}, {4, 7, 11}, {3, 7, 10}, {4, 7, 11}, {3, 7, 10}, {4, 7, 11}, {3, 6, 10}, {4, 7, 10}, {4, 7, 11}, {3, 7, 10}, {4, 7, 10}, {3, 6, 10}}};
 
 struct alignas(16) Stack {
     int n = 0; bool random = false;
@@ -50,6 +57,12 @@ inline void layoutStack(Stack& s, int n, Spread shape, int chord, float mix, flo
         put(odd + pairs - 1 - r, a, lo, pan, g); put(odd + pairs + r, b, hi, -pan, g);
     }
     for (int i = n; i < kMaxUnison; ++i) { s.semi[i] = s.spread[i] = s.gl[i] = s.gr[i] = 0; s.ratio[i] = 1; }
+}
+// The same stack with the notes that the key asks for at this step.
+inline const Stack& inKey(const Stack& s, int chord, int step, Stack& own) {
+    const KeyChord& c = kKeyChords[(chord - kKeyStacks) & 1][((step % 12) + 12) % 12]; own = s;
+    for (int i = 0; i < s.n; ++i) if (const int was = (int)std::lround(s.semi[i]); was) { const int is = was < 5 ? c.third : was < 9 ? c.fifth : c.seventh; if (is != was) { own.semi[i] = (float)is; own.ratio[i] = std::exp2(is / 12.f); } }
+    return own;
 }
 inline float detuneCurve(float d) { return .12f * d + .25f * d * d + .63f * d * d * d * d; } // gentle for most of the knob
 

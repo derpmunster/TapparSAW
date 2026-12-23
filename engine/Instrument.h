@@ -95,7 +95,7 @@ struct Instrument {
         for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, !std::isfinite(x) ? defaultNorm(i) : upgrade(head[2], i, x)); }
         if (head[2] > SeqMode && !(head[3] & 8) && std::isfinite(v[FType])) synth.set(FType, from19(FType, v[FType])); // saved by 1.5 to 1.9, before the Vowel filters
         else if (head[2] > SeqMode && !(head[3] & 256) && std::isfinite(v[FType])) synth.set(FType, from116(FType, v[FType])); // saved by 1.10 to 1.16, before the Acid filter
-        if (!(head[3] & 256)) for (int p : {L2To, L2To2, L3To, L3To2}) if (p < head[2] && std::isfinite(v[p])) synth.set(p, from116(p, v[p])); // before 1.17 an LFO could not move the finished sound
+        if (!(head[3] & 256)) for (int p : {L2To, L2To2, L3To, L3To2, O1Stack, O2Stack, O3Stack}) if (p < head[2] && std::isfinite(v[p])) synth.set(p, from116(p, v[p])); // before 1.17 an LFO could not move the finished sound, and no chord stayed in the key
         if (head[2] > InsModel && !(head[3] & 16) && std::isfinite(v[InsModel])) synth.set(InsModel, from1112(InsModel, v[InsModel])); // saved by 1.11, before the guitars
         else if (head[2] > InsModel && !(head[3] & 64) && std::isfinite(v[InsModel])) synth.set(InsModel, from115(InsModel, v[InsModel])); // saved by 1.12 to 1.15, before the Bass Guitar
         if (head[2] > SeqMode && !(head[3] & 32) && std::isfinite(v[DistType])) synth.set(DistType, from112(DistType, v[DistType])); // saved by 1.5 to 1.12, before the amps

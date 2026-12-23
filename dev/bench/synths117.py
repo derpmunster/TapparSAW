@@ -55,7 +55,7 @@ def measure(x, one):
 def build():  # the big tables are compiled once, the rest when something in the engine changed
     O = '/tmp/synths117-o/'; os.makedirs(O, exist_ok=True); src = ['engine/Imprints.cpp', 'engine/Bodies.cpp', 'engine/AudioFile.cpp', 'dev/bench/synths117.cpp']; heads = max(os.path.getmtime('engine/' + f) for f in os.listdir('engine') if f.endswith('.h')); jobs = []
     for s in src:
-        o = O + os.path.basename(s) + '.o'; need = max(os.path.getmtime(s), heads if 'bench' in s else os.path.getmtime('engine/Imprint.h'))
+        o = O + os.path.basename(s) + '.o'; need = max(os.path.getmtime(s), max(heads, os.path.getmtime('dev/bench/versions117.h')) if 'bench' in s else os.path.getmtime('engine/Imprint.h'))
         if not os.path.exists(o) or os.path.getmtime(o) < need: jobs.append(subprocess.Popen(['g++', '-std=c++17', '-O3', '-march=native', '-w', '-I.', '-c', s, '-o', o]))
     assert all(j.wait() == 0 for j in jobs)
     if jobs or not os.path.exists('/tmp/synths117'): subprocess.run('g++ %s*.o -lpthread -o /tmp/synths117' % O, shell=True, check=True)

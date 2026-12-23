@@ -1,0 +1,15 @@
+# second versions, from the owner's words of 2026-12-23: sound|phrase|what is played|what he wrote and what changed
++Silver Box|silver two|Its own 16-step line. A kick joins in the middle|You wrote: add some delay and reverb, and a bit more filter variation. Now: an echo, a small hall, a filter that wanders over four bars, longer decays towards the end, and more grit in the resonance.
++Hollow Box|box two|Its own line. A kick joins in the middle|You wrote: more filter variation, more drive. Now: the filter drives hard, every step lands a little differently, and the whole line opens and closes.
++Warehouse Box|warehouse two|Its own line at 138, with a kick from the third bar|You wrote: a less plucky filter envelope, more filter variation. Now: the filter swells instead of clicking, holds longer, and two slow movements open and close it.
++Round Box|round two|A new line at 134 with slides and accents. A kick joins in the middle|You wrote: more filter variation, a faster and more acid melody. Now: a new 16th-note line with octave slides, and a filter that opens from dark to bright.
++Acid Floor|floor two|The bass alone, then a second acid line, then a kick|You wrote: more filter variation and an accompanying acid line. Now: Silver Box joins above it after two bars, and both filters open together.
++Acid Pad|acid pad|Four long chords|You wrote: less resonance. Now: half of it, and a little more open.
+Acid Wire|wire|The line from the reel. A kick joins in the middle|You wrote: more grit on the filter, maybe a bit more distorted. New: a filter that growls when it is driven, driven hard, and twice the distortion.
++Circular Saw|saw riff|The same riff|You wrote: more grit, less whine. Now: a fuzz in the filter and after it, almost no resonance, and a saw an octave below.
++Belt Sander|belt two|The bassline. A kick joins in the middle|You wrote: easier on the resonance, more variation to the cutoff. Now: no resonance to speak of, a filter that closes on every note and opens over the bars.
++Jigsaw|jig two|Its own pattern. A kick joins in the middle|You wrote: more resonance, start low on the filter, more dramatic variation. Now: it starts almost closed and opens over five bars, with much more resonance.
++Cooling Tower|chip tune|The same tune|You wrote: more unison and grit, more decay and release, sustain at 20 to 35 %. Now: seven saws, three pulses, a fuzz in the filter, sustain at 25 %, and notes that fall and ring out.
++Control Room|chip low two|A new riff with glides. A kick joins in the middle|You wrote: more filter variation, a more interesting riff, mono with some glides. Now: all three.
++Turbine Hall|chip tune|The same tune|You wrote: a bit more noise, less brassy. Now: noise in every note, nine wider saws, the brassy middle turned down and more air on top.
++Meltdown|house melody|A new house melody at 125. Kick and clap, then hats|You wrote: more filter variation, a more classic house melody. Now: a new melody, and a filter that opens over six bars.

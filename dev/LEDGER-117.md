@@ -102,6 +102,13 @@ Every kind starts from one base (resonance, decay, low end, hall), so that a wor
   (five now, over the whole phrase); `Glass Squelch` played its envelope on the first note of a phrase only (Mono instead of Legato); two of the synth strings stood still and now have a slow LFO on the filter.
 - `Kind=` in a file of changes (`dev/bench/versions117.h`) says what a new sound is, so that the benches play a bass as a bass: until then every new sound got a chord in the middle of the keyboard.
 
+### Axechops on an acid sound, and a fault hunt (2026-12-23, late evening)
+
+- A phrase on an acid sound in Mono or Legato slid into every note, also after a rest, and 71 % of the notes of the 284 bass phrases are written over 80 % velocity, so most of them were accents. Now a phrase slides where its notes overlap, as keys do, and its accents are the notes louder than its median
+  (`chopUsual`; 13 points above it is a full accent, because most phrases are written at 75 and 88 or at 81 and 94). Tests: "a phrase slides like that too", "in a phrase the accents are the notes louder than most of it".
+- Random playing for faults: a throwaway program loads presets and the new sounds, turns random knobs (the new filter and the new pump above all), plays, bends, jumps in the song, changes the tempo, the block size, the sample rate and the phrase, saves and loads, then lets go. 391 sessions of 20 seconds, and 174 shorter ones in a build that
+  finds memory faults and undefined behaviour: no number that is not one, nothing over the output stage's ceiling, nothing that goes on after the keys are up.
+
 ## Gritty saws, part of the super saws (2026-12-23, 20:26 UTC)
 
 His words: "Let's also add gritty saw sounds something from the soundscape of benny Benassi's "Satisfaction", and Kernkraft 400", "This is part of the Supersaw additions". New sounds with names and tunes of our own, never those melodies or titles.

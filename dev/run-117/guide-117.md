@@ -27,7 +27,7 @@ Choose **Acid 24 LP** as the filter type, one saw or one square as the sound, an
 - **Decay** in the filter's envelope is the length of the squelch. An accented note always has the shortest one.
 - **Cutoff** is the knob to play while the line runs. Record it as automation, or move it with your controller.
 
-In a pattern or an arpeggio, the steps decide which notes are accents, not how hard you hold the key.
+In a pattern or an arpeggio, the steps decide which notes are accents, not how hard you hold the key. A phrase of the Sequencer works the same way: the notes that are louder than the rest of it are its accents, and it slides where its notes overlap.
 
 To start from a finished line, search the presets for **acid**. The ones under Sequences play their own 16 steps from one key.
 

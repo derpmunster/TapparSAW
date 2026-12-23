@@ -421,9 +421,86 @@ def demos():
             for i, x in enumerate(hits): hands(s, t, b * 4 + x, .32, c, .74 if i else .88, .004)
             press(s, t, b * 4 + hits[0], .5, lo + 12, .78); press(s, t, b * 4 + hits[0], .5, lo, .7)
         hands(s, t, 16, 1.5, [57, 60, 64, 67], .9, .004); press(s, t, 16, 1.5, 45, .8); press(s, t, 16, 1.5, 33, .74)
+    # ---- parts for the reel that play with others (1.16.0's reel, after the owner's notes of 2026-12-23): the sound alone first, then a kick, hats, chords or a lead join in.
+    # A bar is written as steps, as in Presets.h: ! accent, - soft, . rest, ~ slides into this step
+    def band(name, bpm, n, ring, play):
+        if only and name not in only: return
+        s = Song(bpm, tail(bpm, n + ring), -15); play(s); f = 'demo %02d - %s' % (len(parts) + 1, name); s.render(f); parts.append((f, (n + ring) * 60 / bpm))
+    def bar(s, t, b, root, text, gate=.62, dec=None):  # dec: the filter's decay, longer for accents, shorter for soft steps
+        w = text.split()
+        for q, x in enumerate(w):
+            if x == '.': continue
+            v = .97 if '!' in x else .5 if x[-1] == '-' else .74; slid = q + 1 < len(w) and '~' in w[q + 1]
+            s.note(t, b + q * .25, .27 if slid else gate * .25, root + int(x.rstrip('!~-')), v)
+            if dec: s.set(t, b + q * .25, 'FDec', dec * (2.2 if '!' in x else .6 if x[-1] == '-' else 1))
+    def house_drums(s, k, b0, b1, hats=None, claps=None):  # four on the floor, open hats between, small hats and claps from their own beat on
+        for b in range(b0, b1):
+            hit(s, k, 'kick', b, .9)
+            if hats is not None and b >= hats: hit(s, k, 'ohat', b + .5, .62); [hit(s, k, 'hat', b + q, v) for q, v in ((.25, .32), (.75, .42))]
+            if claps is not None and b >= claps and b % 2: clap(s, k, b, .6)
+    def alone(s, t, b, db=2.5): s.vol(t, 0, b - .1, db, db); s.vol(t, b - .1, b, db, 0)  # a little louder until the others join in, so that the whole is even
+    def roller(s):  # locked to the kick, with the accents between its strokes, and every bar ends in another way; accents ring longer than soft steps, and the filter's decay grows from bar to bar
+        t = s.track('Tech Roller', 0, 0, SeqOn=0); alone(s, t, 8)
+        A = [(33, '0- . 0! 0 0- . 0! 0 0- . 0! 0 0- . 3! 0'), (33, '0- . 0! 0 0- . 0! 0 0- . 12! 0 0- . 7! 5'), (29, '0- . 0! 0 0- . 0! 0 0- . 4! 0 0- . 7! 4'), (31, '0- . 0! 0 0- . 0! . 0- . 0! 0 10 7 4! 2'),
+             (33, '0- . 0! 0 0- 0 0! . 0- . 0! 0 0- . 3! 0'), (33, '0- . 0! 0 0- . 12! 0 0- . 0! 0 7 5 3! -2'), (29, '0- . 0! 0 0- . 0! 12 0- . 4! 0 0- . 7! 4'), (28, '0- . 0! 0 0- . 0! 0 3 . 7! 3 8 7 3! 0')]
+        for i, (root, text) in enumerate(A): bar(s, t, i * 4, root, text, .7, (80, 120, 170, 230, 150, 210, 270, 330)[i])
+        s.note(t, 32, 1.5, 33, .95); s.set(t, 32, 'FDec', 900)
+        s.lfo(t, 0, 32, 'FEnv', .38, .62, 16, 0); s.wob(t, 0, 32, 'Cutoff', 210, 420, 8, 1.35)
+        k = kit(s, 7, clap=-2, hat=1, ohat=1); house_drums(s, k, 8, 32, 16, 16); hit(s, k, 'kick', 32, .9)
+        c = s.track('Trance Pluck', -10, 0); C = {2: (57, 60, 65, 69), 3: (55, 59, 62, 67), 4: (57, 60, 64, 69), 5: (57, 60, 64, 72), 6: (57, 60, 65, 69), 7: (55, 59, 64, 67)}
+        for i, ch_ in C.items(): [s.note(c, i * 4 + b, .22, x, v) for b, v in ((.5, .8), (1.25, .6), (2.5, .8), (3.25, .65)) for x in ch_]
+        [s.note(c, 32, .4, x, .85) for x in (57, 60, 64, 69)]
+        l = s.track('Classic Trance', -9.5, 0)
+        for b in range(8, 32): s.duck(t, b, .5, .45); s.duck(c, b, .45, .7); s.duck(l, b, .25, .6)  # the bass and the chords make room for the kick
+        phrase(s, l, 16, [(76, 1.5), (74, .5), (72, 1), (71, 1), (69, 1.5), (72, .5), (76, 2), (77, 1.5), (76, .5), (72, 1), (74, 1), (76, 1), (74, 1), (71, 2), (69, 1.5)], .8, .92)
+    def halftime(s):  # the wobble opens on the beat and changes its speed with the drums: quarters, eighths and triplets, nothing faster
+        t = s.track('Halftime Wobble', 0, 0, L2Amt=0); alone(s, t, 8); T = 1 / 3; R = [(1, 1, .5, .5), (1, .5, T, T), (1, 1, .5, .5), (.5, .5, T, 1), (1, 1, .5, .5), (1, .5, T, T), (1, .5, 1, .5), (.5, .5, 1, 1)]
+        for i, key in enumerate((38, 34, 36, 33, 38, 34, 36, 33)):
+            s.note(t, i * 4, 3.92, key, .9)
+            for q, r in enumerate(R[i]): s.lfo(t, i * 4 + q, i * 4 + q + 1, 'Cutoff', 150, (1500, 1050, 1300, 1050)[q] * (1 + .05 * i), r, .5)
+        s.note(t, 32, 3, 38, .95); s.ramp(t, 32, 35, 'Cutoff', 1200, 130)
+        s.ramp(t, 0, 28, 'MAmount', .2, .8); s.ramp(t, 0, 32, 'DistMix', .21, .4)
+        k = kit(s, 5.5, hat=3)
+        for i in range(2, 8):
+            b = i * 4; [hit(s, k, 'kick', b + q, .92) for q in ((0, 1.75) if i % 2 == 0 else (0, .75, 3.5))]; hit(s, k, 'snare', b + 2, .9)
+            for q in range(8): hit(s, k, 'hat', b + q * .5, .55 if q % 2 == 0 else .38)
+            if i % 2: hit(s, k, 'ghost', b + 3.75, .5)
+        hit(s, k, 'kick', 32, .95); hit(s, k, 'crash', 8, .4)
+        c = s.track('Hollow PWM Strings', -10.5, 0)
+        for i, ch_ in enumerate(((57, 62, 65, 69), (58, 62, 65, 69), (55, 60, 64, 67), (57, 61, 64, 67)) * 2):
+            if i >= 2: [s.note(c, i * 4, 3.9, x, .7) for x in ch_]
+        [s.note(c, 32, 3, x, .7) for x in (57, 62, 65, 69)]
+    def mouth_band(s):  # the vowel changes with every note, the filter opens on the note and closes behind it; the drums come in after two bars
+        t = s.track('Mouth Bass', 0, 0, L2Amt=0, SubLevel=.7); alone(s, t, 8); riff = [(41, 0, 1.5), (41, 1.5, .5), (44, 2, 1), (39, 3, 1), (41, 4, 1), (53, 5, .5), (41, 5.5, .5), (36, 6, 1), (39, 7, 1)]; tones = (-6, 3, 6, -3, 0, 7, -2, -6, 4)
+        for rep in range(4):
+            for i, (key, b, l) in enumerate(riff):
+                b += rep * 8; top = (1500, 1000, 1700, 1100, 1500, 2100, 1000, 1500, 1200)[i] * (1 + .08 * rep); s.note(t, b, l * .96, key, .9)
+                s.ramp(t, b, b + l * .3, 'Cutoff', top, top * .8); s.ramp(t, b + l * .3, b + l - .03, 'Cutoff', top * .8, 380); s.ramp(t, b, b + l * .8, 'MShift', tones[i], tones[(i + 1) % 9], 2)
+        s.ramp(t, 0, 24, 'MAmount', .35, .9); s.note(t, 32, 2, 41, .95); s.ramp(t, 32, 34, 'Cutoff', 1500, 250); s.ramp(t, 32, 34, 'MShift', 4, -4)
+        k = kit(s, 5.5, hat=3)
+        for i in range(2, 8):
+            b = i * 4; [hit(s, k, 'kick', b + q, .92) for q in ((0, 2.5) if i % 2 == 0 else (0, 1.5, 2.5))]; [hit(s, k, 'snare', b + q, .88) for q in (1, 3)]
+            for q in range(8): hit(s, k, 'hat', b + q * .5, .5 if q % 2 == 0 else .36)
+            [hit(s, k, 'ghost', b + q, .45) for q in ((1.75,) if i % 2 == 0 else (1.75, 3.75))]
+        hit(s, k, 'kick', 32, .95); hit(s, k, 'crash', 8, .4)
+        c = s.track('Hollow PWM Strings', -10.5, 0)
+        for b, l, ch_ in ((8, 7.9, (56, 60, 63, 67)), (16, 7.9, (56, 60, 65, 68)), (24, 4, (56, 60, 63, 67)), (28, 3.9, (55, 58, 63, 67)), (32, 2, (56, 60, 65, 68))): [s.note(c, b, l, x, .7) for x in ch_]
+    def engine_chords(s):  # the preset's own rhythm, on chords that lead into each other; every step is an octave, so that any chord stays what it is
+        t = s.track('Trance Engine', 0, 0, SeqOn=0); C = [(57, 64, 69, 72), (53, 60, 69, 72), (55, 64, 72, 76), (55, 62, 71, 74), (57, 64, 72, 76), (57, 65, 72, 77), (57, 65, 69, 74), (55, 62, 67, 71)]
+        for i, ch_ in enumerate(C):
+            for x in ch_: bar(s, t, i * 4, x, '0! 12- 0 12 0! 0- 12 0- 0! 12- 0 12 0! 12 0- 12', .55)
+        [s.note(t, 32, .3, x, .95) for x in (57, 64, 69, 72, 76)]
+        s.wob(t, 0, 28, 'Cutoff', 900, 3600, 4, 1.5); s.ramp(t, 28, 34, 'Cutoff', 3600, 1400); s.ramp(t, 0, 28, 'FDec', 130, 420); s.ramp(t, 16, 32, 'DlMix', .28, .42)
+    def piano_drums(s):  # for a piano that plays by itself (tools/site_116.py lays them under it): two bars nothing, then a kick, then hats too
+        k = kit(s, 0); house_drums(s, k, 8, 32, 16); hit(s, k, 'kick', 32, .9)
+    band('Tech Roller', 130, 32, 2, roller)
+    band('Halftime Wobble', 140, 32, 3, halftime)
+    band('Mouth Bass', 174, 32, 3, mouth_band)
+    band('Trance Engine', 138, 32, 3, engine_chords)
+    if only: band('House drums', 124, 32, 1, piano_drums)
     # ---- the running order: no two neighbours of a kind, the tempo and the register keep changing
     old('Arctic Supersaw', 16, 32, 32, 2)
-    real('Concert Grand', 100, 17, 1, grand)  # 1.11: the real instruments join the reel, one after every two of the others
+    real('Concert Grand', 100, 17, 3, grand, Ins1=.78, Cutoff=20000, EHiF=3500, EHiG=4, RvMix=.27, RvDecay=4.2, RvSize=.95, RvAir=1)  # 1.11: the real instruments join the reel, one after every two of the others
     if os.environ.get('PIANOS'):  # 1.11.2: the theme on the pianos by microphone place and lid (not in the reel; PIANOS=1 ONLY=... for a demo)
         for nm in ('Grand Close Mics', 'Grand Player Seat', 'Grand Hall Seat', 'Grand Lid Closed'): real(nm, 100, 17, 1, grand)
         for nm in ('Upright Piano', 'Upright Open Top', 'Upright Back Mics', 'Upright Across Room', 'Upright Panel Off'): real(nm, 100, 17, 1, grand, -16)
@@ -434,7 +511,6 @@ def demos():
     old('Dusk', 8, 16, 16, 2)
     real('Suitcase Tines', 80, 9, 1.5, suitcase)
     old('Glass Sky', 12, 23, 22.9, 2)
-    old('Mouth Bass', 16, 32, 32, 2)
     real('Solo Violin', 88, 11, 1, violin)
     seg('Warm Electric', 88, 8, 1.5, electric, 'chord', 67, 'wave')
     seg('Flute Lead', 88, 12, 2, flute, 'lead', 67, 'wave')
@@ -449,7 +525,6 @@ def demos():
     old('Endless Arp', 16, 32, 32, 1)
     real('French Horns', 80, 9.4, .6, horns)
     old('Living Strings', 8, 16, 16, 2)
-    old('Halftime Wobble', 16, 28, 32, 2)
     real('Tenor Sax', 92, 9, 1, sax)
     old('Vowel Machine', 12, 32, 32, 2)
     old('Real Kalimba', 12, 32, 32, 1.5)
@@ -469,7 +544,6 @@ def demos():
     seg('Tenor Breath', 92, 12, 2, tenor, 'lead', 62, 'wave')
     seg('Afro Marimba', 112, 12, 2, marimba, 'arp', 64, 'open')
     real('Pizzicato Strings', 112, 13, 1, pizz)
-    seg('Trance Engine', 138, 16, 2, engine, 'arp', 57, 'open')
     seg('Talk Box', 104, 16, 1, talk, 'lead', 55, 'wave')  # back with the 1.8.1 sound, which the owner called great
     real('House Grand', 124, 17, 1, house, -16)
     seg('Square Hero', 120, 16, 2, hero, 'lead', 71, 'open')

@@ -188,6 +188,8 @@ inline void chopOnLine(ChopNote* out, int n, float beats, float step, float soon
         if (first < line) { moved = true; for (int i = 0; i < n; ++i) if (out[i].at >= first && out[i].at < line + soon) out[i].at += line - first; } }
     if (moved) std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
 }
+// How loud most of a pass's notes are.
+inline float chopUsual(const ChopNote* n, int count) { float v[kChopMost]; int k = 0; for (int i = 0; i < count && k < kChopMost; ++i) if (n[i].str != kChopFoot) v[k++] = n[i].vel; if (!k) return .8f; std::nth_element(v, v + (k - 1) / 2, v + k); return v[(k - 1) / 2]; }
 inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true, int tuning = 0, const ChopNeck* neck = nullptr, int minor = -1, uint32_t held = 1, float vary = .5f) {
     const int heldPc = rootPc; if (neck) rootPc += neck->shape; // a baritone's A shape sounds E
     const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index]; const long take = vary < .005f ? 0 : pass; // with no variance every time round is the first one again; Flair still counts its bars

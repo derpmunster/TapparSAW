@@ -16,7 +16,7 @@ struct VoiceInput {          // per-note values from the host, re-read for every
     float modY = 0;          // -1..1, shifts resonance
     float gainL = 0, gainR = 0;
     float velocity = .78f;   // 0..1, read at note start; .78 is FL Studio's default
-    float step = -1;         // how much of an accent the arpeggiator's step is, 0..1; -1 where no arpeggio plays
+    float step = -1;         // how much of an accent the arpeggiator's step or the phrase's note is, 0..1; -1 where neither plays
 };
 
 // One sequencer step, packed so it can be swapped atomically.
@@ -100,19 +100,22 @@ public:
         static const float lift[4][3] = {{1, 0, 0}, {1.02f, 0, .88f}, {.71f, .26f, 1}, {.28f, .19f, 1.56f}}; const float* m = lift[shape & 3]; c.makeup *= m[0] + drive * (m[1] + drive * m[2]); // the drive types about as loud as each other
         c.dcA = 1 - std::exp(-6.2831853f * 7 / fs); c.hiA = 1 - std::exp(-6.2831853f * 900 / fs);
         c.fb = 1 / (1 + c.k * c.G * c.G * c.G * c.G); c.a1 = 1 / (1 + g * (g + c.k)); c.a2 = g * c.a1; c.a3 = g * c.a2;
-        if (type == Acid24) acid(c, hz, reso, fs); else if (type >= VowelBass) vowel(c, std::min(type - VowelBass, 3), hz, reso, sr, noteHz);
+        if (type == Acid24) acid(c, hz, reso, fs, drive, shape & 3); else if (type >= VowelBass) vowel(c, std::min(type - VowelBass, 3), hz, reso, sr, noteHz);
         return c;
     }
     // The 303's ladder: y1' = w (x - y1 + y2), y2' = w/2 (y1 - 2 y2 + y3), y3' = w/2 (y2 - 2 y3 + y4), y4' = w/2 (y3 - 2 y4). Fed back 17 times over it sings, at .707 w.
     // Without resonance it is a very gentle, dark filter; it opens a little there, so that Cutoff means about what it does on the others. The feedback goes through a high-pass, so the lows never hear
     // the resonance; what that takes from the resonance and its pitch (x) is given back down to a cutoff of 375 Hz, and under it the resonance fades, as it does in a 303.
-    static void acid(Coef& c, float hz, float reso, float fs) {
+    // The drive sits behind the ladder here, where a 303's pedal would: before it, four poles would take away what it adds. So it bites into the resonance, and does so in every voice by itself.
+    static void acid(Coef& c, float hz, float reso, float fs, float drive, int shape) {
         const float shut = 1 - reso, x = std::min(kAcidHp / hz, .4f), g = std::tan(3.14159265f * std::clamp(hz * 1.4142f * (1 + kAcidOpen * shut * shut) / (1 + .7f * x), 16.f, .4f * fs) / fs), gh = std::tan(3.14159265f * kAcidHp / fs);
         c.G = g / (1 + g); c.b = 1 - c.G; const float H = .5f * c.G; c.e3 = 1 / (1 - H * H); c.e2 = 1 / (1 - H * H * c.e3); c.e1 = 1 / (1 - c.G * H * c.e2);
         c.a1 = gh / (1 + gh); c.k = 17 * kAcidReso * acidPot(reso) * (1 + x * (1.42f + .35f * x)) * (1 - c.a1); c.fb = 1 / (1 + c.k * c.G * H * H * H * c.e1 * c.e2 * c.e3);
-        c.makeup *= 1 + kAcidLift * 17 * acidPot(reso); c.comp = 1;
+        const float in = std::min(drive, kAcidClean), over = drive - in; const float* m = kAcidLevel[shape];
+        c.drive = .5f * std::exp2(5 * in); c.comp = kAcidBite * std::exp2(5 * over); c.makeup = 2 / kAcidBite * std::exp2(m[0] - 2.6f * in + over * (m[1] + over * m[2])) * (1 + kAcidLift * 17 * acidPot(reso));
     }
-    static constexpr float kAcidOpen = .8f, kAcidHp = 150, kAcidReso = .99f, kAcidLift = .4f;
+    static constexpr float kAcidOpen = .8f, kAcidHp = 150, kAcidReso = .99f, kAcidLift = .4f, kAcidClean = .12f, kAcidBite = 8.f;
+    static constexpr float kAcidLevel[4][3] = {{0.02f, -5.24f, 2.53f}, {0.04f, -4.93f, 2.53f}, {-0.48f, -4.32f, 2.51f}, {-1.69f, -1.22f, 0.79f}}; // Soft, Warm, Bite and Fuzz about as loud as each other, and all the way up as loud as at its start
     static float acidPot(float reso) { return reso * (2 - reso); } // how far a 303's own Resonance knob would be turned: its squelch lives in the last third, here in the last half
     // Where each vowel lies on the Cutoff: U at 200 Hz, then O, A, E and I an octave apart, so opening the filter brightens the vowel.
     static float vowelAt(float hz) { return std::log2(std::max(hz, 1.f) / 200.f) * .25f; } // 0 = U, 1 = I
@@ -162,18 +165,21 @@ private:
         const F4 half(.5f), two(2.f), dcA(c.dcA), hiA(c.hiA); const int shape = c.shape;
         const F4 hpA(c.a1); F4 zh = get(f.vz[0], h.vz[0]); // the high-pass in the 303's loop
         F4 z0 = get(f.z[0], h.z[0]), z1 = get(f.z[1], h.z[1]), z2 = get(f.z[2], h.z[2]), z3 = get(f.z[3], h.z[3]), z4 = get(f.z[4], h.z[4]), last = get(f.last, h.last);
-        auto tick = [&](F4 x) {
-            x = x * rDrive.v; const F4 k = rK.v;
+        auto bite = [&](F4 x) {
             if (shape == Warm) { x = pickPositive(x, F4(1.25f) * tanh4(x * F4(.8f)), F4(.75f) * tanh4(x * F4(1.3333f))); z4 = z4 + (x - z4) * dcA; x = x - z4; } // lopsided like a tube: even harmonics
             else if (shape == Bite) { z4 = z4 + (x - z4) * hiA; x = tanh4(F4(1.3f) * x + F4(1.4f) * (x - z4)) * F4(.9f); } // the highs clip first: edge
             else if (shape == Fuzz) { x = x * F4(3.5f); x = pickPositive(x, F4(.95f) * tanh4(x * F4(2.f)), F4(.6f) * tanh4(x * F4(3.f))); z4 = z4 + (x - z4) * dcA; x = x - z4; } // nearly square, one side lower
-            x = x * rComp.v;
+            return x;
+        };
+        auto tick = [&](F4 x) {
+            x = x * rDrive.v; const F4 k = rK.v;
+            if constexpr (T != Acid24) x = bite(x) * rComp.v;
             if constexpr (T == Acid24) { const F4 G = rA.v, H = half * G, b = rC.v; // the loop is solved for this very sample: from the last stage up what each is owed, then from the first one down
                 const F4 s4 = b * z3, s3 = e3.v * (b * z2 + H * s4), s2 = e2.v * (b * z1 + H * s3), s1 = e1.v * (b * z0 + G * s2);
                 const F4 u = F4(1.6f) * tanh4((x - k * (s4 + H * (s3 + H * e3.v * (s2 + H * e2.v * s1)) - zh)) * rB.v * F4(.625f));
                 const F4 y1 = e1.v * G * u + s1, y2 = e2.v * H * y1 + s2, y3 = e3.v * H * y2 + s3, y4 = H * y3 + s4;
                 z0 = two * y1 - z0; z1 = two * y2 - z1; z2 = two * y3 - z2; z3 = two * y4 - z3; zh = zh + two * hpA * (y4 - zh);
-                return y4;
+                return shape == Soft ? F4(1.25f) * tanh4(y4 * rComp.v * F4(.8f)) : bite(y4 * rComp.v);
             } else if constexpr (poles) { const F4 G = rA.v, fb = rB.v, b = rC.v; // four one-pole stages with a saturating feedback loop
                 F4 u = (x - k * (b * (z3 + G * (z2 + G * (z1 + G * z0))))) * fb;
                 if constexpr (T <= PolyHP || T == Regal24) u = F4(1.6f) * tanh4(u * F4(.625f));

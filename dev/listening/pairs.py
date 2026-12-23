@@ -3,7 +3,8 @@
     python3 dev/listening/pairs.py <folder of the page> <round> <title> <what it is about> <changes file> <page file>
 
 Changes file: `Name@new|Setting=value|...`, see dev/bench/versions117.h. Page file: `Name|phrase|what is played|what is different`, phrases from phrases.py.
-A sound that is all new has no now: `Init@Its Name|...` in the changes, `+Its Name|...` in the page file, and Good, Nearly or No on the page.
+A sound that is all new has no now: `Init@Its Name|...` in the changes, `+Its Name|...` in the page file, and Good, Nearly or No on the page. `*Name|...` plays a preset's @new alone, for a new phrase on it,
+and `=Name|a.wav;b.wav|...` takes finished files (two are now and new, one is new).
 Both versions play the same phrase through dev/listening/play.cpp and are made equally loud (BS.1770), then they go into one file, first now, then new, so that the page only has to jump inside it.
 The round goes to the top of <folder>/rounds.json. Afterwards publish the folder as make.py says; in `verdicts` such a sound has now, new or neither."""
 import json, os, re, shutil, subprocess, sys, tempfile, numpy as np
@@ -20,13 +21,14 @@ def player():  # built once, then only when the engine or the player changed
     if jobs or not os.path.exists('/tmp/listening-play'): subprocess.run('g++ %s*.o -lpthread -o /tmp/listening-play' % O, shell=True, check=True)
 def slug(s): return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')
 def render(jobs, changes, out):  # [(preset or version, phrase)] -> arrays
-    t = []; beat = {k: len(jobs) + i for i, k in enumerate(k for k, (n, ph) in enumerate(jobs) if len(PHRASES[ph]) > 5)}  # a phrase with a sixth part gets a kick drum from that beat on, made by the synth too: `Init@Kick` in the changes file
-    for k, (n, ph) in enumerate(jobs + [('Init@Kick', jobs[k][1]) for k in beat]):
-        bpm, beats, tail, notes, moves, *kick = PHRASES[ph]
-        if k >= len(jobs): notes, moves = [(b, .35, 1, 33) for b in range(kick[0], int(beats))], []
-        t += ['clip %s/%d.f32 %g %s' % (out, k, bpm, n)] + ['n %.4f %.4f %.3f %g' % x for x in notes] + ['k %g %g %s %g %g' % x for x in moves] + ['end %g %g' % (beats, tail)]
-    subprocess.run(['/tmp/listening-play'], input='\n'.join(t).encode(), env=dict(os.environ, SYNTHS117=os.path.abspath(changes)), check=True); X = [np.fromfile('%s/%d.f32' % (out, k), np.float32).reshape(-1, 2).astype(float) for k in range(len(jobs) + len(beat))]
-    for k, d in beat.items(): X[k] = X[k] * 10 ** ((-18 - lufs(X[k])) / 20) + X[d] * .42 / np.abs(X[d]).max()
+    t = []; along = []; clips = [(n, PHRASES[ph][0], PHRASES[ph][1], PHRASES[ph][2], PHRASES[ph][3], PHRASES[ph][4]) for n, ph in jobs]
+    for k, (n, ph) in enumerate(jobs):  # what plays along (phrases.py) is made by the synth too, each part by itself
+        bpm, beats, tail, _, _, *more = PHRASES[ph]
+        for sound, level, notes, moves in (([('Init@Kick', .42, [(b, .35, 1, 33) for b in range(more[0], int(beats))], [])] if isinstance(more[0], (int, float)) else more[0]) if more and not os.environ.get('ALONE') else []): along.append((k, level)); clips.append((sound, bpm, beats, tail, notes, moves))
+    for k, (n, bpm, beats, tail, notes, moves) in enumerate(clips): t += ['clip %s/%d.f32 %g %s' % (out, k, bpm, n)] + ['n %.4f %.4f %.3f %g' % x for x in notes] + ['k %g %g %s %g %g' % x for x in moves] + ['end %g %g' % (beats, tail)]
+    subprocess.run(['/tmp/listening-play'], input='\n'.join(t).encode(), env=dict(os.environ, SYNTHS117=os.path.abspath(changes)), check=True); X = [np.fromfile('%s/%d.f32' % (out, k), np.float32).reshape(-1, 2).astype(float) for k in range(len(clips))]
+    for k in {k for k, _ in along}: X[k] = X[k] * 10 ** ((-18 - lufs(X[k])) / 20)
+    for (k, level), x in zip(along, X[len(jobs):]): X[k] = X[k] + x * (level / np.abs(x).max() if level > 0 else 10 ** ((-18 + level - lufs(x)) / 20))
     return X[:len(jobs)]
 def lufs(x):  # BS.1770 with its gate
     k = kw(x); n = int(.4 * SR); e = np.array([(k[i:i + n] ** 2).mean(0).sum() for i in range(0, len(k) - n, n // 4)]); l = -.691 + db(e); r = -.691 + db(e[l > -70].mean()) - 10; return -.691 + db(e[l > r].mean())
@@ -35,9 +37,12 @@ if __name__ == '__main__':
     page, rid, title, about, changes, texts = sys.argv[1:7]; player(); rows = [l.rstrip('\n').split('|') for l in open(texts, encoding='utf-8') if '|' in l and l[0] != '#']
     os.makedirs(f'{page}/audio/{rid}', exist_ok=True); shutil.copy(f'{here}/index.html', f'{page}/index.html'); out = []
     with tempfile.TemporaryDirectory() as tmp:
-        clips = iter(render([(v, ph) for n, ph, *_ in rows for v in (('Init@' + n[1:],) if n[0] == '+' else (n, n + '@new'))], changes, tmp))
+        lone = lambda n: 'Init@' + n[1:] if n[0] == '+' else n[1:] + '@new'  # what a sound without a now plays
+        clips = iter(render([(v, ph) for n, ph, *_ in rows if n[0] != '=' for v in ((lone(n),) if n[0] in '+*' else (n, n + '@new'))], changes, tmp)); wav = lambda f: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(float)
         for k, (name, ph, what, change) in enumerate(rows):
-            fresh = name[0] == '+'; name = name.lstrip('+'); two = [x * 10 ** ((LOUD - lufs(x)) / 20) for x in [next(clips) for _ in range(1 if fresh else 2)]]; low = min(1, 10 ** (TOP / 20) / max(np.abs(x).max() for x in two)); fade = np.linspace(1, 0, int(.35 * SR))[:, None]
+            files = ph.split(';') if name[0] == '=' else None; fresh = len(files) < 2 if files else name[0] in '+*'; name = name.lstrip('+*='); two = [x * 10 ** ((LOUD - lufs(x)) / 20) for x in ([wav(f) for f in files] if files else [next(clips) for _ in range(1 if fresh else 2)])]
+            if len(two) > 1: n = max(len(x) for x in two); two = [np.concatenate([x, np.zeros((n - len(x), 2))]) for x in two]
+            low = min(1, 10 ** (TOP / 20) / max(np.abs(x).max() for x in two)); fade = np.linspace(1, 0, int(.3 * SR))[:, None]
             for x in two: x *= low; x[-len(fade):] *= fade
             gap = np.zeros((int(.25 * SR), 2)); whole = np.concatenate([y for x in two for y in (x, gap)]).astype(np.float32); part = len(two[0]) / SR + .25; f = f'audio/{rid}/{k + 1:02d}-{slug(name)}.mp3'
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-i', '-', '-b:a', '160k', f'{page}/{f}'], input=whole.tobytes(), check=True); p = np.concatenate([bars(x) for x in two]) if not fresh else bars(two[0]); p = np.round(100 * p / p.max()).astype(int).tolist()

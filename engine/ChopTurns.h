@@ -1,4 +1,4 @@
-// What a player does with a lick when it comes round again (1.16, dev/LEDGER-116.md). The first time it is as written; after that nobody who plays for a living plays it quite the same:
+// What a player does with a lick when it comes round again (1.16, dev/LEDGER-116.md). The first time it is as written, but for the bars that repeat one before them; after that nobody who plays for a living plays it quite the same:
 // a chug becomes two, a weak stroke is let go, a note gets a hammer-on from the fret below, two steps lead back to the top. The Variance knob says how many of these a bar gets, the style which
 // ones it likes, and the bar itself which ones fit. Bends, vibrato and slides are only ever where the lick has them written.
 // Everything comes from the seed, the lick, the time round and the bar, so a song plays the same way every time.
@@ -129,11 +129,16 @@ struct ChopTurns {
     // the lowest string touched in the beats before this stroke, if the hand still holds it
     int thumbFor(int k) { const ChopNote& x = note(k); int low = -1; const float top = bar * std::floor((x.at + .05f) / bar); for (int j = k - 1; j >= 0 && hit[j].at >= top - .05f; --j) if (one(j) && (low < 0 || note(j).str < note(low).str)) low = j; if (low < 0 || note(low).str >= x.str - 1 || chopKind(note(low)) != kPlayPick) return -1; const int a = note(low).deg, b = x.deg; return a && b && std::abs(a - b) > 4 ? -1 : low; }
 
-    // `often`: how many changes a bar gets on average; `room`: how many times as many of one kind it may be.
-    void play(long pass, uint32_t seed, int index, float often, float room) {
-        const int bars = (int)std::lround(end / bar); int had[kTurns] = {}; const char* likes = kTurnLikes[std::clamp((int)info.sub, 0, 10)];
+    // Does this bar say what an earlier one has said? Three strokes in four at the same place, on the same string and fret.
+    bool repeats(int b) const { for (int c = 0; c < b; ++c) { int mine = 0, same = 0, theirs = 0; const float a0 = b * bar - .05f, c0 = c * bar - .05f; for (int j = 0; j < n; ++j) theirs += out[j].at >= c0 && out[j].at < c0 + bar;
+            for (int i = 0; i < n; ++i) if (out[i].at >= a0 && out[i].at < a0 + bar) { ++mine; for (int j = 0; j < n; ++j) if (out[j].str == out[i].str && out[j].deg == out[i].deg && std::fabs((out[j].at - c0) - (out[i].at - a0)) < .3f) { ++same; break; } } if (mine > 2 && same * 4 >= 3 * std::max(mine, theirs)) return true; } return false; }
+
+    // `often`: how many changes a bar gets on average; the first time round `first`, but a bar that repeats an earlier one gets some then too: nobody plays the same bar twice. `room`: how many times as many of one kind it may be.
+    void play(long pass, uint32_t seed, int index, float often, float first, float room) {
+        const int bars = std::min(64, (int)std::lround(end / bar)); int had[kTurns] = {}; const char* likes = kTurnLikes[std::clamp((int)info.sub, 0, 10)]; bool again[64] = {}; if (!pass) for (int b = 1; b < bars; ++b) again[b] = repeats(b);
         for (int b = 0; b < bars; ++b) {
-            d.s = chopHash(seed, (uint32_t)index, (uint32_t)(pass * bars + b), 601); d.next(); const bool last = b == bars - 1, four = (b & 3) == 3; int k = (int)(often * (last ? 1.35f : four ? 1.15f : 1.f) + d.next()); uint32_t here = 0;
+            const float want = pass ? often : again[b] ? std::max(first, .6f * often) : first; if (want < .01f) continue;
+            d.s = chopHash(seed, (uint32_t)index, (uint32_t)(pass * bars + b), 601); d.next(); const bool last = b == bars - 1, four = (b & 3) == 3; int k = (int)(want * (last ? 1.35f : four ? 1.15f : 1.f) + d.next()); uint32_t here = 0;
             for (int tries = 0; k > 0 && tries < 16; ++tries) { float w[kTurns], sum = 0; for (int q = 0; q < kTurns; ++q) { w[q] = (room < 1.5f && here >> q & 1) || had[q] >= kTurnMost[q] * room || (q == kTurnStop && !four && !last) || (q == kTurnWalk && !(b & 1)) ? 0.f : (float)(likes[q] - '0') * (q == kTurnWalk && (four || last) ? 2.5f : 1.f); sum += w[q]; }
                 if (sum <= 0) break; float r = d.next() * sum; int q = 0; while (q < kTurns - 1 && (r -= w[q]) >= 0) ++q; here |= 1u << q; if (!turn(q, b * bar, (b + 1) * bar)) continue; ++had[q]; --k; gather(); } }
     }

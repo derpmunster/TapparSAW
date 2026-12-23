@@ -7,10 +7,22 @@
 // (included by Chops.h, inside namespace engine, after ChopNote and the scales)
 
 struct ChopFeel { float loose, ghosts, late; }; // how many ms a stroke strays, dead notes a bar, and how far behind the beat the off-beats sit (ms)
-inline ChopFeel chopFeel(int genre, int sub) { // machine music is tight, a groove breathes, jazz walks, slow songs drift
-    static const char* const kind[7] = {"mmmmmm", "gmmmgggmgg", "gmmlgmmg", "gjjgjj", "gggg", "gggg", "mmmssg"}; static const ChopFeel f[5] = {{12, .35f, 3}, {20, .8f, 7}, {22, .5f, 4}, {24, .7f, 15}, {22, .2f, 7}};
-    const char* k = kind[std::clamp(genre, 0, 6)]; int i = 0; while (i < sub && k[i + 1]) ++i; return f[k[i] == 'm' ? 0 : k[i] == 'g' ? 1 : k[i] == 'j' ? 2 : k[i] == 'l' ? 3 : 4];
+// A style as a player hears it: m a machine's music, straight and tight; h heavy; g a groove; j jazz; l lo-fi, behind the beat; s slow.
+inline char chopStyle(int genre, int sub) {
+    static const char* const kind[8] = {"mmmmmm", "gmmmgggmgg", "gmmlgmmg", "gjjgjj", "hggh", "gggg", "mmmssg", "gjghhggllsm"};
+    const char* k = kind[std::clamp(genre, 0, 7)]; while (sub-- > 0 && k[1]) ++k; return *k;
 }
+inline char chopStyle(const ChopInfo& c) { return chopStyle(c.genre, c.sub); }
+inline ChopFeel chopFeel(int genre, int sub) { // machine music is tight, a groove breathes, jazz walks, slow songs drift
+    switch (chopStyle(genre, sub)) { case 'm': return {12, .35f, 3}; case 'j': return {22, .5f, 4}; case 'l': return {24, .7f, 15}; case 's': return {22, .2f, 7}; default: return {20, .8f, 7}; }
+}
+// Does a player have a bass phrase on a sound without strings (1.16), and how much of one? The owner, 2026-12-23: synth basses "need less of this and some synth bass line should and can be robotic in nature", and "many synth lines, especially
+// for more straightforward genres like trance, can ignore humanization". So a machine's music plays exactly as written up to the middle of the Variance knob and only then loosens, and a groove gets half of what a bass guitar would.
+inline float chopKeysVary(const ChopSettings& s, float vary) {
+    const ChopInfo& c = kChops[std::clamp((int)s.chop, 0, kNumChops - 1)]; if (c.role != 0 || (!s.player && vary == .5f)) return 0;
+    const float much = chopStyle(c) == 'm' ? vary - .5f : .5f * vary; return much > .005f ? much : 0;
+}
+inline bool chopOnKeys(const ChopSettings& s, float vary) { return chopKeysVary(s, vary) > 0; }
 
 // The plan of four bars and the Variance knob: under its middle more and more bars stay as written, over it the first of the four gets a change as well.
 inline int chopPlan(int g, uint32_t seed, int index, long bar, float vary) {
@@ -72,7 +84,7 @@ inline void chopBassFeel(ChopNote* out, int n, int bars, long pass, const ChopIn
         const float gap = i + 1 < n ? out[i + 1].at - x.at : bars * 48.f - x.at, was = x.at; const bool ghost = chopKind(x) == kPlayChk;
         x.vel = std::clamp(x.vel * (1 + (d.next() + d.next() - 1) * .2f * h), .12f, 1.f);
         if (x.at > .5f) x.at = std::max(.5f, x.at + (x.push + (drift + (d.next() + d.next() - 1) * feel.loose) * chopWander(vary)) * h0 * tick);
-        if (ghost) continue; const float held = x.len >= gap - 1.2f ? gap * (.91f + .14f * (d.next() - .5f) * std::min(wide, 1.3f)) : x.len * (.98f + .2f * (d.next() - .5f) * wide); x.len = std::max(.8f, std::min(held, gap - (x.at - was) - .1f)); }
+        if (ghost) continue; const float held = x.len >= gap - 1.2f ? gap * (.95f + .1f * (d.next() - .5f) * std::min(wide, 1.3f)) : std::min(x.len * (1.22f + .34f * (d.next() - .5f) * wide), std::max(x.len, gap * .94f)); x.len = std::max(.8f, std::min(held, gap - (x.at - was) - .1f)); } // recorded players let a bass note sound for nine tenths of the way to the next (the owner, 2026-12-23: "all notes just a smidge more sustain or decay to make it more human like")
 }
 
 // The same line on a synth sound (the owner on the phrase Eclipse Bass, 2026-12-23: "needs more variance and maybe all notes just a smidge more sustain or decay to make it more human like"). There is no string to deaden or to
@@ -151,7 +163,8 @@ inline int chopLickFeel(ChopNote* out, int n, int bars, long pass, const ChopInf
         if (j >= 0 && end >= was[j] - .3f) { const int k = chopKind(out[j]); x.endBy = 1;
             if (k == kPlayHammer || k == kPlaySlide) { x.len = gap + 1; x.endBy = 0; } // the hand takes over a string that still rings
             else x.len = gap - (k == kPlayChk ? 0 : chopStrummed(x) ? out[j].deg == x.deg ? 4 + 8 * (d.next() - .5f) * wide : 32 + 35 * (d.next() - .5f) * wide : 20 + 24 * (d.next() - .5f) * std::min(wide, 1.6f)) * h0 * tick; } // the finger lands on it, or the hand lifts for the next chord
-        else { x.len = std::min(x.len + dice() * 22 * h * tick, gap - .1f); x.endBy = 2; }
+        else { if (info.inst == kLickBass) { float room = bars * 48.f + was[0] - was[i]; for (int k = 0; k < n; ++k) if (was[k] > was[i] + .01f) room = std::min(room, was[k] - was[i]); x.len = std::max(x.len, std::min(1.22f * x.len, .94f * room)); } // a bass note sounds a little longer than it is written, up to the next one
+            x.len = std::min(x.len + dice() * 22 * h * tick, gap - .1f); x.endBy = 2; }
         x.len = std::max(.4f, x.len); }
     return n;
 }

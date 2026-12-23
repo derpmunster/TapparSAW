@@ -71,7 +71,7 @@ footer{height:40px}
 <body>
 <header><div>
   <h1>TapparSAW listening</h1>
-  <p>Play a sound and tap what you think of it. A few words help most, such as &ldquo;too long&rdquo; or &ldquo;too bright&rdquo;. The newest round is on top.</p>
+  <p>Play a sound and tap what you think of it. A few words help most, such as &ldquo;too long&rdquo; or &ldquo;too bright&rdquo;. The new ones are on top.</p>
   <div class="deck"><button id="all" type="button">Play all</button><span id="count">Loading the sounds&hellip;</span></div>
 </div></header>
 <main id="rounds"></main>
@@ -90,7 +90,7 @@ footer{height:40px}
   try { for (const [id, v] of JSON.parse(localStorage.getItem(KEEP) || '[]')) { waiting.set(id, v); said.set(id, v); } } catch {}
   const tell = text => { $('state').textContent = text; };
   const done = ids => ids.filter(id => said.get(id)?.verdict).length;
-  const counted = () => { $('count').textContent = newest.length ? `${done(newest)} of ${newest.length} answered in the newest round` : 'No sounds yet'; for (const [box, ids] of counts) box.textContent = `${done(ids)} of ${ids.length}`; };
+  const counted = () => { $('count').textContent = newest.length ? `${done(newest)} of ${newest.length} new sounds answered` : 'No sounds yet'; for (const [box, ids] of counts) box.textContent = `${done(ids)} of ${ids.length}`; };
   async function store() {
     if (!db || busy || !waiting.size) return; busy = true;
     try {
@@ -142,8 +142,9 @@ footer{height:40px}
   const run = () => { if (now) wave(now); if (!audio.paused) requestAnimationFrame(run); };
   function draw(data) {
     order = []; newest = []; counts = []; rows.clear(); const root = $('rounds'); root.replaceChildren();
+    const fresh = []; // the rounds that are new: the first one, and any that says so
     for (const round of data.rounds) {
-      const part = make('details'), head = make('summary'), count = make('span'), ids = []; part.open = round === data.rounds[0]; head.append(make('h2', '', round.title), count); part.append(head, make('p', 'about', round.about)); counts.push([count, ids]); if (part.open) newest = ids; let group = '';
+      const part = make('details'), head = make('summary'), count = make('span'), ids = []; part.open = round === data.rounds[0] || !!round.fresh; head.append(make('h2', '', round.title), count); part.append(head, make('p', 'about', round.about)); counts.push([count, ids]); if (part.open) fresh.push(ids); let group = '';
       for (const s of round.sounds) {
         const id = round.id + '--' + s.id; s.round = round.id; order.push(id); ids.push(id); if (s.group && s.group !== group) part.append(make('h3', '', group = s.group));
         const box = make('article'), line = make('div', 'line'), play_ = make('button', 'play'), name = make('button', 'name'), mark = make('span', 'mark'), more = make('div', 'more'), canvas = make('canvas', 'wave'), probe = make('span'), row = make('div', 'say'), words = make('input');
@@ -156,7 +157,7 @@ footer{height:40px}
       }
       root.append(part);
     }
-    counted();
+    newest = fresh.flat(); counted();
   }
   fetch('rounds.json').then(r => r.json()).then(draw).catch(() => { $('count').textContent = 'The sounds did not load. Open the page again.'; });
   addEventListener('resize', () => { if (open) wave(open); }); $('rounds').addEventListener('toggle', () => { if (open) wave(open); }, true);

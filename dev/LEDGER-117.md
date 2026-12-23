@@ -79,7 +79,15 @@ with `from116()` and flag 256), and what it brings along: the Velocity knob is t
   files can be read out of its zip with range requests). Only for measuring, nothing of them ships. The line was read out of them (134 BPM, gate half a step, slides of 23 ms) and played on our synth.
   - The ladder's curve fits their overtones within 0.5 to 0.9 dB, up to 48 of them. Resonance at 50, 75 and 100 % is a feedback of 8.4, 11.3 and about 17: our knob gets there at 29, 43 and 100 %, so a 303's squelch has the upper half of the knob. The accent circuit follows the same scale (`acidPot`).
   - The filter's way through all ten bars follows from the circuit within 0.034 octaves (median), with only the knob positions free. Decay at 50, 75 and 100 % is 500, 1,090 and 2,150 ms on our knob; Env Mod at 50 and 75 % is 1.2 and 1.4 octaves, at 100 % about 4.
-  - An accent starts 4.4 dB louder at 50 % of their knob, 6.3 at 75 and about 8 at 100. It opens the filter not at all at 50 %, then steeply. Our knob: 6 dB in the middle (their 75 %), their full at about 70 %, and twice as far at the top.
+  - An accent starts 4.4 dB louder at 50 % of their knob, 6.3 at 75 and about 8 at 100. It opens the filter not at all at 50 %, then steeply. Our knob: 6 dB in the middle (their 75 %; 1.5 of them are what an accented step gets on every sound), their full at about 70 %, and twice as far at the top.
+  - In a pattern or an arpeggio the steps are the accents, however hard the key is hit (`VoiceInput::step`). Without one it is the key: over 80 % velocity a note becomes an accent, more and more up to 100 %.
   - Before, every new note in Mono and Legato glided from the last one. With this filter it only does when the notes overlap. That is what makes a line from the piano roll sound like a 303's.
   - What we leave out: the 303's output loses the lows (a high-pass of about 230 Hz). Ours keeps them, he wants low end under basses.
 - For comparing, 24 acid patches of Surge XT by a dozen sound designers: the resonance starts at 1.5 to 8 kHz, is down to 0.7 to 2.6 kHz after 120 ms and 330 to 590 Hz after half a second, and stands 12 to 19 dB over the lows. Almost all are mono and dry.
+
+### A first taste (2026-12-24)
+
+Ten drafts, one or more of each kind he asked for, on the listening page as "Acid, a first taste": `dev/run-117/acid-taste.txt`, the words in `acid-taste-page.txt`, the phrases in `dev/listening/phrases.py`. They are not in the preset list. Four are
+303 lines with their own 16 steps (`Silver Box`, `Hollow Box` with the square, `Filter Ride`, `Warehouse Box`), two are basses for the piano roll (`Round Box`, `Acid Floor`), then a lead, a stab, a pad and synth strings. Set so that the resonance starts, moves and
+ends where the reference patches have it (3.1 to 1.5 kHz, 0.4 to 0.3 after half a second, 10 to 18 dB high), Low end as on 1.16's synth basses, no distortion except a little on the hard one, the lead and the floor. The Cutoff is turned in the phrases, because that is
+how such a line is played, and the root moves, because a line on one note was too monotonous for him in 1.16's reel.

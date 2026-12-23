@@ -1,0 +1,10 @@
++Silver Box|acid line|Its own 16-step line. The Cutoff opens in the middle and closes again|The classic: one saw through the 303's filter, with accents and slides. Dry.
++Hollow Box|acid box|Its own line. First the filter's decay gets longer, then the Cutoff opens|The same machine with its square wave: hollow and woody, with a little echo.
++Filter Ride|acid ride|Its own line. The Cutoff opens over six bars, then closes|More resonance and an echo. Made for turning the Cutoff.
++Warehouse Box|acid hard|Its own line at 138|Hard techno: short, loud accents and a light overdrive.
++Round Box|acid round|A bassline played on keys|Little resonance, a warm and round bass. Notes that overlap slide, hard notes are accents.
++Acid Floor|acid floor|A bassline played on keys|A bigger acid bass: three saws and a square.
++Acid Soloist|acid solo|A lead played on keys|Slides, accents, an echo and a small hall.
++Acid Stab|acid stabs|Chords off the beat while the Cutoff opens|Five saws through the 303's filter. Every other chord is an accent.
++Acid Pad|acid pad|Four long chords|The filter swells in and sweeps slowly. No distortion.
++Acid Strings|acid pad|Four long chords|Synth strings with a little bite from the filter.

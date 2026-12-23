@@ -249,7 +249,7 @@ private:
     // its own voice, silent (parked) while it waits; in Mono and Legato one note sounds and passes from key to key.
     bool arpOn() const { return !chopsOn() && norm[SeqOn] > .5f && norm[SeqMode] > .5f; }
     struct Arp { bool was = false, running = false; double pos = 0, offAt = -1; long at = -1; int turn = 0, rep = 0, last = -1, lastSlot = -1, lastOct = 0, sounding[kVoices] = {}, sounds = 0; uint32_t sig = 0; };
-    VoiceInput heard(int i) const { VoiceInput x = target[i]; x.pitchCents += arpCents[i]; x.gainL *= arpGain[i]; x.gainR *= arpGain[i]; x.velocity = std::min(1.f, x.velocity * arpVel[i]); return x; }
+    VoiceInput heard(int i) const { VoiceInput x = target[i]; x.pitchCents += arpCents[i]; x.gainL *= arpGain[i]; x.gainR *= arpGain[i]; x.velocity = std::min(1.f, x.velocity * arpVel[i]); if (arpOn()) x.step = 8 * (arpVel[i] - 1); return x; }
     bool arpSounds(int i) const { for (int j = 0; j < arp.sounds; ++j) if (arp.sounding[j] == i) return true; return false; }
     void arpKey(int i) {
         if (norm[ArpHold] > .5f) { bool held3 = false; for (int k = 0; k < kVoices; ++k) held3 |= isKey[k] && keyDown[k]; if (!held3) { for (int k = 0; k < kVoices; ++k) if (isKey[k]) arpForget(k); arp.turn = arp.rep = 0; arp.last = arp.lastSlot = -1; } } // a new chord replaces the held one

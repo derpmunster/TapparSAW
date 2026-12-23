@@ -16,6 +16,7 @@ struct VoiceInput {          // per-note values from the host, re-read for every
     float modY = 0;          // -1..1, shifts resonance
     float gainL = 0, gainR = 0;
     float velocity = .78f;   // 0..1, read at note start; .78 is FL Studio's default
+    float step = -1;         // how much of an accent the arpeggiator's step is, 0..1; -1 where no arpeggio plays
 };
 
 // One sequencer step, packed so it can be swapped atomically.
@@ -357,7 +358,8 @@ public:
 
         // filter
         const bool acid = (int)v[FType] == Filter::Acid24; // there Velocity is a 303's Accent: notes and steps harder than usual go through its own circuit, softer ones close the filter as on the others
-        hard = acid ? std::clamp(std::max(5 * (in.velocity - .8f), 2.5f * (accent - 1)), 0.f, 1.f) : 0; if (sweep < 0) sweep = p.charge;
+        hard = acid ? std::clamp(in.step >= 0 ? in.step : seqPlaying ? 2.5f * (accent - 1) : 5 * (in.velocity - .8f), 0.f, 1.f) : 0; // where a pattern plays its steps are the accents, not how hard the key was hit
+        if (sweep < 0) sweep = p.charge;
         const float oct = v[FEnv] * (acid ? std::min(accent, 1.f) : accent) * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * v[LFilter] + p.modOct + p.wheelOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (acid ? std::min(in.velocity - .78f, 0.f) : in.velocity - .78f) + (acid ? kSweepOct * sweepNow(v[VelFilter] * v[VelFilter] * hard * ev, Filter::acidPot(std::clamp(v[Reso], 0.f, 1.f)), 1000 * dt) : 0);
         const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f));
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
@@ -380,7 +382,7 @@ public:
         const float vel0 = velNow; velNow += (seqVel - velNow) * .5f; float last = 0;
         // Morph goes from the synth to the instrument: the synth steps back as the body comes forward, at equal power
         const float morph = v[MMode] > .5f ? v[MAmount] * v[MBody] : 0; const bool hasBody = p.body && p.body->modes && morph > 0; alignas(16) float drive[kStep]; if (strikeDue) snap = 1; const float s0 = snap * p.punch, s1 = (snap *= std::exp(-n / (.028f * (float)p.sr))) * p.punch, keep = hasBody ? std::cos(1.5707963f * morph) : 1;
-        const double rose = env.v; const bool rising = env.stage == 0; const float fd = p.fd + (std::max(p.fd, p.fdHard) - p.fd) * hard, push0 = push, push1 = push = v[VelFilter] * (3.4f - .95f * v[VelFilter]) * hard * (float)env.v; // an accent is short and loud (the Acid filter): 6 dB at its start with the knob in the middle, as on a 303 at three quarters
+        const double rose = env.v; const bool rising = env.stage == 0; const float fd = p.fd + (std::max(p.fd, p.fdHard) - p.fd) * hard, push0 = push, push1 = push = v[VelFilter] * (2.4f - .45f * v[VelFilter]) * hard * (float)env.v; // an accent is short and loud (the Acid filter): with what a pattern's accented step gets anyway, 6 dB at its start with the knob in the middle, as on a 303 at three quarters
         for (int i = 0; i < n; ++i) {
             float x = w.l[i], y = w.r[i];
             if (hp > 0) { x = lowCut(cut[0], x, hp, hpA); y = lowCut(cut[1], y, hp, hpA); }

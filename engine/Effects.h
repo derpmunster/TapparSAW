@@ -92,8 +92,8 @@ public:
         sr = (float)rate;
         for (auto& l : ch) l.size((int)(.05f * sr));
         for (auto& l : dl) l.size((int)(4.1f * sr));
-        static const float ms[8] = {31.7f, 37.3f, 41.9f, 47.1f, 53.9f, 59.3f, 67.1f, 73.7f};
-        for (int i = 0; i < 8; ++i) { base[i] = ms[i] * .001f * sr; rv[i].size((int)(base[i] * 1.7f) + 64); }
+        static const float ms[8] = {31.7f, 37.3f, 41.9f, 47.1f, 53.9f, 59.3f, 67.1f, 73.7f}, ms2[8] = {34.9f, 39.7f, 44.3f, 50.7f, 56.9f, 63.1f, 70.3f, 78.9f};
+        for (int i = 0; i < 8; ++i) { base[i] = ms[i] * .001f * sr; rv[i].size((int)(base[i] * 1.7f) + 64); base2[i] = ms2[i] * .001f * sr; rv2[i].size((int)(base2[i] * 1.7f) + 64); }
         for (int k = 0; k < kRounds; ++k) diff[k].size((int)(kSpan[k] * 1.65f * .001f * sr) + 2);
         pre[0].size((int)(.03f * sr)); pre[1].size((int)(.03f * sr)); comp.prepare(rate);
         flush();
@@ -132,7 +132,7 @@ public:
                 case FxChorus: chorus(L, R, n, (int)v[ChType], v[ChRate], v[ChDepth], mx[f]); break;
                 case FxDelay: delay(L, R, n, v, mx[f], bpm); break;
                 case FxEq: equalize(L, R, n, v, mx[f]); break;
-                default: reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], v[RvAir], mx[f], stillRoom((int)v[InsModel]) ? std::clamp((v[RvDecay] - 1.5f) / 2.5f, 0.f, 1.f) : 1.f);
+                default: reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], v[RvAir], mx[f], swayOf((int)v[InsModel], v[RvDecay]), familyOf((int)v[InsModel]) == FamPiano);
             }
         }
         if (change || dip < 1) { // a new order takes over in a 5 ms dip, so it never clicks
@@ -142,9 +142,10 @@ public:
 
     float sendTo = 1; // how much of the sound goes into the echo: 1, except that a dub lick opens it for one chop at a time (1.16)
     // `drift`: how far the echoes sway, which keeps a long tail from ringing like metal. A room's echoes stand still around a string that rings (1.16): moving ones detune it by up
-    // to two cents and make a piano or a guitar shimmer like a chorus. Only a hall, from a second and a half up, starts to move.
-    static bool stillRoom(int model) { return familyOf(model) == FamGuitar; }
-    void reverb(float* L, float* R, int n, float size, float decay, float damp, float air, float mix, float drift = 1) {
+    // to two cents and make a piano or a guitar shimmer like a chorus. Around a guitar only a hall, from a second and a half up, starts to move. Around an acoustic piano nothing does,
+    // apart from a trace in the longest halls. `dense`: a piano's room has twice as many echoes in place of the sway, or its long tail would ring on a few pitches.
+    static float swayOf(int model, float decay) { return familyOf(model) == FamGuitar ? std::clamp((decay - 1.5f) / 2.5f, 0.f, 1.f) : familyOf(model) == FamPiano ? std::clamp((decay - 3.5f) / 8, 0.f, .25f) : 1.f; }
+    void reverb(float* L, float* R, int n, float size, float decay, float damp, float air, float mix, float drift = 1, bool dense = false) {
         // Air: a low shelf on the reverb alone, down to -30 dB, its corner moving from 200 to 500 Hz
         const bool shelf = air > .001f; const float A = std::pow(10.f, -.75f * air), sg = std::tan(3.14159265f * 200 * std::exp2(1.32f * air) / sr) / std::sqrt(A), sa = 1 / (1 + sg * (sg + 1.4142f)), m1 = 1.4142f * (A - 1), m2 = A * A - 1;
         const float sc = .4f + 1.2f * size, a = 1 - std::exp(-6.2832f * (14000 * std::exp2(-damp * 3.6f)) / sr), soft = 1 - std::exp(-6.2832f * std::min(9000 * std::exp2(-damp * 1.9f), .45f * sr) / sr), rumble = 6.2832f * 35 / sr;
@@ -157,6 +158,7 @@ public:
         float len[8], g[8], add[8]; rvPos += .41f * n / sr; rvPos -= std::floor(rvPos); rvPos2 += .67f * n / sr; rvPos2 -= std::floor(rvPos2);
         const float s1 = std::sin(6.2832f * rvPos), c1 = std::cos(6.2832f * rvPos), s2 = std::sin(6.2832f * rvPos2), c2 = std::cos(6.2832f * rvPos2), sway[8] = {s1, c2, -c1, -s2, c1, s2, -s1, -c2};
         for (int i = 0; i < 8; ++i) { const float to = base[i] * rvSize + sway[i] * .00034f * drift * sr; if (rvFresh) rvLen[i] = to; len[i] = rvLen[i]; add[i] = (to - rvLen[i]) / n; rvLen[i] = to; g[i] = std::pow(10.f, -3 * base[i] * rvSize / (decay * sr)); }
+        float len2[8], g2[8]; if (dense) { if (!wasDense) { for (auto& l : rv2) l.clear(); std::fill(lp2, lp2 + 8, 0.f); } for (int i = 0; i < 8; ++i) { len2[i] = base2[i] * rvSize - sway[i] * .00034f * drift * sr; g2[i] = std::pow(10.f, -3 * base2[i] * rvSize / (decay * sr)); } } wasDense = dense;
         rvFresh = false; static const float turn1[4] = {1, -1, -1, 1}, turn2[4] = {-1, -1, 1, 1}; const F4 t1 = F4::load(turn1), t2 = F4::load(turn2);
         for (int i = 0; i < n; ++i) {
             pre[0].push(L[i]); pre[1].push(R[i]); float x[2] = {pre[0].at(rvPre), pre[1].at(rvPre)};
@@ -169,10 +171,14 @@ public:
             }
             alignas(16) float e[8], s[8]; p.store(e); q.store(e + 4);
             for (int j = 0; j < 8; ++j) { const float d = rv[j].read(len[j]); len[j] += add[j]; lp[j] += (d - lp[j]) * a; s[j] = lp[j] * g[j]; }
+            alignas(16) float s2[8]; if (dense) for (int j = 0; j < 8; ++j) { const float d = rv2[j].read(len2[j]); lp2[j] += (d - lp2[j]) * a; s2[j] = lp2[j] * g2[j]; }
             float w[2] = {s[0] - s[2] + s[4] - s[6] + (e[0] + e[3] - e[4] + e[7]) * .4f, s[1] - s[3] + s[5] - s[7] + (e[1] - e[2] + e[5] + e[6]) * .4f};
+            if (dense) w[0] += s2[1] - s2[3] + s2[4] - s2[6], w[1] += s2[0] - s2[2] + s2[7] - s2[5];
             if (shelf) for (int c = 0; c < 2; ++c) { float* z = rvShelf[c]; const float v3 = w[c] - z[1], v1 = sa * (z[0] + sg * v3), v2 = z[1] + sg * v1; z[0] = 2 * v1 - z[0]; z[1] = 2 * v2 - z[1]; w[c] += m1 * v1 + m2 * v2; }
             p = F4::load(s); q = F4::load(s + 4); mix8(p, q); p.store(s); q.store(s + 4);
-            for (int j = 0; j < 8; ++j) rv[j].push(s[j] + e[j] * .5f);
+            if (dense) { F4 p2 = F4::load(s2), q2 = F4::load(s2 + 4); mix8(p2, q2); const F4 h(.70710678f); const F4 a1 = (p + p2) * h, b1 = (q + q2) * h, a2 = (p - p2) * h, b2 = (q - q2) * h; a1.store(s); b1.store(s + 4); a2.store(s2); b2.store(s2 + 4);
+                for (int j = 0; j < 8; ++j) rv[j].push(s[j] + e[j] * .35355f), rv2[j].push(s2[j] + e[7 - j] * (j & 1 ? -.35355f : .35355f)); }
+            else for (int j = 0; j < 8; ++j) rv[j].push(s[j] + e[j] * .5f);
             L[i] += (w[0] * kRoom - .35f * L[i]) * mix; R[i] += (w[1] * kRoom - .35f * R[i]) * mix;
         }
     }
@@ -513,7 +519,7 @@ private:
     float phPos = 0, phA[2] = {}, phFb[2] = {}, apz[2][6] = {};
     Line ch[2]; float chPos = 0, chFast = 0, chAt[4] = {-1, -1, -1, -1}, chLp[4] = {}, chDip = 1, chMix = 0; int chType = 0;
     Line dl[2]; float dlNow = -1, dlLp[2] = {}, dlHp[2] = {}, dlDip = 1, dlMix0 = 0; int dlRoute = 0, dlFilter = 0; Echo echo[2][2];
-    Line rv[8], pre[2]; Lanes diff[kRounds]; float base[8] = {}, lp[8] = {}, rvPos = 0, rvPos2 = .3f, rvSize = 1, rvShelf[2][2] = {}, rvLen[8] = {}, rvIn[2] = {}, rvCut[2] = {}; int reach[kRounds][8] = {}, rvPre = 1; bool rvFresh = true;
+    Line rv[8], rv2[8], pre[2]; float base2[8] = {}, lp2[8] = {}; bool wasDense = false; Lanes diff[kRounds]; float base[8] = {}, lp[8] = {}, rvPos = 0, rvPos2 = .3f, rvSize = 1, rvShelf[2][2] = {}, rvLen[8] = {}, rvIn[2] = {}, rvCut[2] = {}; int reach[kRounds][8] = {}, rvPre = 1; bool rvFresh = true;
 };
 
 } // namespace engine

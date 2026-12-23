@@ -436,3 +436,48 @@ Tried and dropped: only cutting the low end of the difference (still a lean of .
 235 of the 237 pass all ten checks. The other two stay as they are on purpose: Stoner Fuzz (the owner likes the sound; a fuzz this thick is heard as a bass guitar with .23, not .30) and Steel Dead Notes
 (damped strings only: a listening program hears a keyboard's clack). Solos that play by themselves are levelled with the other playing presets, not with the lead voices.
 The hammer-on test listened to the left channel only; it takes both together now (hammer-on x1.2, a new pluck x2.9).
+
+A third look at the whole table (237 presets, ten checks) found nothing new: 235 pass, the same two stay on purpose. One more full table belongs before the release.
+
+## Run B: the acoustic pianos
+
+Prompt: "TapparSAW 1.16 prompt: acoustic pianos" (Claude Doc and project files). Asked for by the owner after testing 1.15.0: a "chorus-like" electric piano sound in the low and middle keys, probably in the
+high ones too; very subtle felt noise that differs; hands on the keys as the microphones would catch them; subtle character for each key.
+
+### Step 0: the baseline
+
+One yardstick for our pianos and recorded ones: `dev/bench/pianos116.cpp`. All 88 keys of Concert Grand, Upright Piano and Felt Piano, soft, normal and loud, and the 67 presets at ten keys, as 1.15.0 plays
+them: `dev/run-116/pianos-keys-1.15.0.tsv`, `pianos-presets-1.15.0.tsv`. 126 notes of three recorded grands and an upright, measured the same way: `pianos-recorded.tsv`. Six test pieces, written for the
+run: `tools/pieces_116.py`, played by `dev/bench/play116.cpp`.
+
+The first yardstick (the prompt's) had a window whose skirts let the next overtone leak in: in the lowest octaves it read wobble where there was none, on recordings too. The new one has skirts 92 dB down, and
+each overtone counts as much as it is heard (`swimP`; `swimA` is the plain mean over twelve overtones, as in the prompt). At the very top the note is over before a wobble can be read (key 104: 40 dB down in
+half a second): numbers above key 100 say nothing.
+
+### Part 1: the chorus out
+
+| Wobble of the overtones, cents, with the room | recorded pianos | 1.15.0 grand, upright, felt | now | target |
+| --- | --- | --- | --- | --- |
+| below C3 | .9 to 1.4 | 1.6, 1.3, 1.4 | .44, .31, .37 | 1.0 |
+| C3 to B3 | .33 to .60 | 1.2, 1.0, 1.3 | .42, .24, .41 | .6 |
+| C4 to C5 | .43 to .70 | 1.8, 2.0, 1.7 | .45, .24, .57 | .7 |
+| the 5th overtone's beat, middle C to A4 | about .6 to 1.1 a second | 4.8, 6.3, 1.9 | .65, .85, .55 | about once a second |
+
+(Medians, normal force; soft and loud lie within .1.) Of 3 x 88 keys x 3 forces a few keys between C4 and C5 still lie between .7 and 1.0, on the felt piano most. The recorded pianos themselves miss the
+target on every third note. All 67 presets at ten keys: 1.68 cents before, .60 now.
+
+1. **Strings** (`Bridge` in `engine/Piano.h`, a file of its own now, moved first without changing a sample). A key has one string in the deep bass, two from F1 (grand) or G1 (upright), three from F2 or C3.
+   Each string has one tuning for all its overtones. They hang on one bridge that gives way a little (Weinreich 1977): solved per overtone as two or three coupled modes (closed form for two, the cubic's
+   roots for three; checked against the strings stepped through time, difference under .001). In tune they fade fast together and leave a slow tail; apart they beat, high overtones faster. Every string
+   also swings along the bridge, which hardly moves the board: a weak, slow second mode. Until 1.15 every overtone of every string had a tuning drawn by lot.
+   Set by the recordings: how deep the overtones' level sways (dry: 2.0, 2.0, 2.5, 3.9 dB from C2 up; recorded 1.7 to 2.6, 1.3 to 3.0, 2.8 to 4.0, 3.1 to 3.9), how fast they fade, how long 20 dB takes
+   (3.4, 1.8, .93, .61 s; recorded 2.8 to 3.6, 1.5 to 1.9, .72 to 1.0, .46 to .68). The top keeps 1.15's length, because the owner likes it.
+2. **Shimmer** counts in real cents between the strings: .2 pure, 1.2 in the middle (a well-tuned piano), 5 at three quarters, 14 at .95. The bass gets a little more, the top less, as tuners leave them.
+3. **Stereo**: a key has one place and the soundboard's pattern is a matter of pitch, the same for every key. Left and right wander apart by .1 to .4 dB dry, before by up to 3.6.
+4. **The room** (`engine/Effects.h`): the reverb's echoes stand still under an acoustic piano. Still echoes alone would ring on a few pitches (the fine spectrum of a tail scatters by 7.6 to 9.3 dB, a real
+   room's by 5.6, the moving one 6.2), so a piano's room has sixteen echo lines instead of eight: 6.4. Slow motion instead of none was tried and dropped: it rings as much as no motion.
+5. **The recorded layer** is off in all 67 presets (`tools/pianos_116.py --layer`); old projects keep theirs. Rooms a little shorter and quieter (`--rooms`), because a felt note that has died away went on in
+   the hall alone; presets whose idea is the long hall keep it. Levels as before (`--level`, K-weighted over the same bars, within .2 dB).
+6. **Cost**: a stroke 5.5 to 15 microseconds, a held note as before, ten held notes 5.0 to 3.4 % of a core, because the recorded layer is gone.
+
+Undone or left: motion slowed to an eighth (no help); the first yardstick. Not a gain anywhere else: other instruments are the same to the last sample (2,722 of 2,722 lines).

@@ -34,6 +34,7 @@ struct ChopNote { float at, len; int8_t deg, alt; float vel; uint8_t str = 0, ho
 // `key` (1.16): on a guitar or a bass, the key whose note this is, on the instrument's own strings (ChopNeck); -1 on anything else.
 enum { kPlayPick, kPlayDown, kPlayUp, kPlayChk, kPlayHammer, kPlaySlide, kPlayHarmonic, kPlayBend };
 inline int chopKind(const ChopNote& x) { return x.how & 7; }
+inline bool chopScrapes(const ChopNote& x) { return (x.how & 31) == (kPlayChk | 2 << 3); } // in a lick: the edge of the pick along a damped string, for as long as the note is
 inline bool chopStrummed(const ChopNote& x) { const int k = chopKind(x); return k == kPlayDown || k == kPlayUp || k == kPlayChk; }
 // The pitch a performance's note arrives at: its string, fret and capo, a bend's goal, a harmonic's partial. The picture, the piano roll and the MIDI file show it (1.14).
 inline int chopPitch(const ChopNote& x, int tuning = 0) {
@@ -65,6 +66,8 @@ inline int chopCode(char c) { if (c >= 'A' && c <= 'Z') return c - 'A'; if (c >=
 // A lick (1.16) is a performance and nothing else: 48 ticks a beat, its pushes in steps of 3 ms, and 32 on the kind marks the one stroke that goes into the echo.
 inline bool chopIsLick(int index) { return index >= kNumPhrases; }
 inline int chopBars(const ChopInfo& c, bool guitar) { const int k = guitar && c.play ? chopCode(c.play[0]) : 0; return std::max(1, k > 32 ? k - 32 : (int)c.bars); }
+inline int chopMeter(const ChopInfo& c) { return c.genre == kLicks && c.bars == 6 ? 3 : 4; } // beats in a bar: a waltz is eight bars of three, as long as six of four (1.16)
+inline int chopBarCount(const ChopInfo& c, bool guitar) { return chopBars(c, guitar) * 4 / chopMeter(c); } // the bars a player counts
 inline int decodePlay(int index, ChopNote* out, int most) {
     if (index < 0 || index >= kNumChops || !kChops[index].play) return 0;
     const bool lick = chopIsLick(index); const float fine = lick ? .25f : 1.f; const int lean = lick ? 3 : 1;
@@ -93,7 +96,7 @@ inline int decodeChop(int index, ChopNote* out, int most) {
     if (index < 0 || index >= kNumChops) return 0;
     if (chopIsLick(index)) { // a lick on a sound that has no strings: its notes, without the hand's noises
         const ChopInfo& c = kChops[index]; const int root = chopRootNote(c.role, c.root), n = decodePlay(index, out, most); int k = 0;
-        for (int i = 0; i < n; ++i) { ChopNote x = out[i]; if (chopKind(x) == kPlayChk) continue; const int q = chopLickKey(c, x, true) - root, o = q >= 0 ? q / 12 : -((11 - q) / 12), r = q - 12 * o; int d = 6; while (d > 0 && kChopSteps[c.scale][d] > r) --d;
+        for (int i = 0; i < n; ++i) { ChopNote x = out[i]; if (chopKind(x) == kPlayChk && !chopScrapes(x)) continue; const int q = chopLickKey(c, x, true) - root, o = q >= 0 ? q / 12 : -((11 - q) / 12), r = q - 12 * o; int d = 6; while (d > 0 && kChopSteps[c.scale][d] > r) --d;
             out[k++] = {x.at, x.len, (int8_t)std::clamp(d + 7 * o, -24, 39), (int8_t)(r - kChopSteps[c.scale][d]), x.vel}; }
         return k;
     }
@@ -347,7 +350,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
 }
 inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, uint32_t held, const ChopNeck& neck) {
     const int lo = neck.lo(), top = neck.top();
-    if (perf && chopIsLick(std::clamp((int)s.chop, 0, kNumChops - 1))) chopLickOnNeck(out, n, s, info, minor, held, neck);
+    if (perf && chopIsLick(std::clamp((int)s.chop, 0, kNumChops - 1))) n = chopLickOnNeck(out, n, s, info, minor, held, neck);
     else if (!perf) { // notes in scale steps: the phrase as a whole goes to the octave where the instrument has it, and what still lies outside moves by an octave of its own
         const int scale = chopScaleFor(s, info.scale, minor), home = chopHome(s, info, rootPc, neck);
         for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; x.key = (int16_t)neck.inside(home + chopSemis(x.deg, scale, x.alt)); if (info.role == 0 && neck.bass) x.str = (uint8_t)(std::max(neck.stringFor(x.key), 0) + 1); } // a bass player's note has a string

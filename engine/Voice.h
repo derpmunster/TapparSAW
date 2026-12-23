@@ -244,7 +244,7 @@ public:
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
         scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0;
-        ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = 0; palmOver = glideMs = -1; harm = false; stopMul = 1;
+        ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1;
     }
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
@@ -252,10 +252,11 @@ public:
         *this = o; age = newAge; released = false; parked = orphan = switched = false; active = true; turning = false; known = 0;
         cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = glideTotal = from - in.pitchCents; if (dead) first = true;
         if (restart || wasReleased) { strikeDue = true; amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; if (lock > 0) scatter(lock); }
-        strumWait = chokeWait = 0; strumArmed = false; strumVel = 1; strumSweep = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; // a note taken over legato is not strummed
+        strumWait = chokeWait = 0; strumArmed = false; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; // a note taken over legato is not strummed
     }
     // A guitar performance (1.12, Axechops) says how a note is played: the palm on the string (-1: the Mute knob alone), a harmonic, and how long a slide takes.
     void playAs(float palm, bool harmonic, float slideMs, float stop = 1) { palmOver = palm; harm = harmonic; glideMs = slideMs; stopMul = stop; }
+    void scrapeFor(float seconds) { scrapeS = seconds; } // no note: the edge of the pick goes along the string (1.16)
     // The guitars' strum (1.12): the synth tells the note how long to wait for the hand to reach its string, which string that is, and how hard an up stroke plays.
     void strumAt(int samples, int string, float vel, float sweepMs = 0) { strumWait = samples; gString = (int8_t)string; strumVel = vel; strumSweep = sweepMs; }
     void chokeIn(int samples) { chokeWait = std::max(1, samples); } // the hand strums this voice's string again: the string stops when the pick lands
@@ -385,7 +386,7 @@ private:
         dynNow = dynNow < 0 ? want : dynNow + (want - dynNow) * std::min(1.f, n / (.02f * (float)p.sr)); // 20 ms: the controllers move it smoothly
         ModelIn m; m.sr = p.sr; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal; m.expr = p.expr;
         for (int k = 0; k < 6; ++k) m.k[k] = v[Ins1 + k];
-        m.low = v[O1Oct] < 1.5f; m.string = gString; m.tuning = (int8_t)std::lround(p.v[Tuning]); m.vel = std::clamp(vel * strumVel, .05f, 1.f); m.hand = p.hand; m.harm = harm; m.slideRate = slideRate; m.sweep = strumSweep; m.stop = stopMul; if (palmOver >= 0) m.k[2] = std::max(m.k[2], palmOver);
+        m.low = v[O1Oct] < 1.5f; m.string = gString; m.tuning = (int8_t)std::lround(p.v[Tuning]); m.vel = std::clamp(vel * strumVel, .05f, 1.f); m.hand = p.hand; m.harm = harm; m.slideRate = slideRate; m.sweep = strumSweep; m.scrape = scrapeS; m.stop = stopMul; if (palmOver >= 0) m.k[2] = std::max(m.k[2], palmOver);
         if (chokeWait > 0) { chokeWait -= n; if (chokeWait <= 0) { ins.choke(); if (!released) release(); } }
         if (strikeDue) { if (strumWait > 0 && amp.stage != 2) strumArmed = true; else { strumArmed = false; ins.strike(model, m, strokeSeed(model)); } } // a strum reaches this string a little later
         else if (strumArmed) { strumWait -= n; if (strumWait <= 0 || amp.stage == 2) { strumArmed = false; ins.strike(model, m, strokeSeed(model)); } }
@@ -578,7 +579,7 @@ private:
     Filter filter;
     ModelVoice ins; float dynNow = -1; // the real instrument in place of Osc 1, and how hard it plays now (1.11)
     int strumWait = 0, chokeWait = 0; bool strumArmed = false; int8_t gString = -1; float strumVel = 1, strumSweep = 0; // the guitars' strum (1.12; 1.13 the stroke's sweep in ms, for the pick scrape)
-    float palmOver = -1, glideMs = -1, stopMul = 1; bool harm = false; // a performance's say (1.12)
+    float palmOver = -1, glideMs = -1, stopMul = 1, scrapeS = 0; bool harm = false; // a performance's say (1.12)
     VoiceInput cur;
     Rng rng, more; // `more` feeds what came after 1.1, so older sounds keep their noise
 };

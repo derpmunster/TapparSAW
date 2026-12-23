@@ -79,7 +79,7 @@ inline int chopTurned(int semis, int from, int to) { if (from == to) return 0; c
 inline uint32_t chopFrom12(uint32_t held, int up) { return ((held >> up) | (held << (12 - up))) & 0xFFF; }
 inline int chopChordRoot(uint32_t held) { for (int up = 0; up < 12; ++up) if (held >> up & 1) { const uint32_t h = chopFrom12(held, up); if ((h >> 7 & 1) && (h & 0x18)) return up; } return 0; }
 inline bool chopLickOwn(const ChopInfo& info, const ChopNeck& neck) { return info.inst == kLickGuitar ? neck.six != 0 : info.inst == kLickBass ? neck.bass != 0 : neck.strings == kLickStrings[info.inst] && !neck.six && !neck.bass && (neck.std[0] - kLickOpen[info.inst][0]) % 12 == 0; } // the instrument it was written for
-inline void chopLickOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, int minor, uint32_t held, const ChopNeck& neck) {
+inline int chopLickOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, int minor, uint32_t held, const ChopNeck& neck) {
     // a chosen scale, or a held chord of the other kind: a lick in a minor key plays in Mixolydian over a major chord, one in a major key in Dorian over a minor one, and one in the Spanish scale (Phrygian under a major chord) only changes its third
     const bool other = s.scale == 0 && minor >= 0 && (minor == 0) != (info.major != 0), spanish = info.scale == 3; const int to = s.scale > 0 ? s.scale - 1 : other && !spanish ? minor == 1 ? 2 : 4 : info.scale;
     // the rest of the chord you hold: a fourth or a second in place of the third, a fifth that is flat or sharp, its seventh or its sixth
@@ -92,19 +92,25 @@ inline void chopLickOnNeck(ChopNote* out, int n, const ChopSettings& s, const Ch
     const int lo = neck.lo(), top = neck.top(), up = own ? neck.std[0] - kLickOpen[info.inst][0] : 0; int best = 0, wrong[9] = {};
     for (int i = 0; i < n; ++i) { out[i].key = (int16_t)(turned(chopLickKey(info, out[i])) + out[i].alt + up); for (int k = -4; k <= 4; ++k) wrong[k + 4] += out[i].key + 12 * (k + s.octave) < lo || out[i].key + 12 * (k + s.octave) > top; }
     if (!own) for (int d = 0; d <= 4; ++d) for (int k : {-d, d}) if (wrong[k + 4] < wrong[best + 4]) best = k; // another instrument: whole octaves that leave the fewest notes off its strings, the nearest first
-    for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; int key = x.key + 12 * (best + s.octave); const int str = x.str - 1; const bool harm = chopKind(x) == kPlayHarmonic;
-        if (own && s.octave == 0) { x.key = (int16_t)key; if (harm || str >= neck.strings || (key - neck.open[str] >= -4 && key - neck.open[str] <= neck.frets)) continue; } // as written: its string, its fret, open strings and all
-        key = harm && key <= top + 12 && key >= lo ? key : neck.inside(key); x.key = (int16_t)key; int taken = 0; for (int j = 0; j < i; ++j) if (std::fabs(out[j].at - x.at) < .02f && out[j].str) taken |= 1 << (out[j].str - 1);
-        int t = neck.stringFor(key, taken); if (t < 0) t = neck.stringFor(key); x.str = (uint8_t)(std::max(t, 0) + 1); }
+    static thread_local bool placed[kChopMost]; int m = 0;
+    for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; const int key = x.key + 12 * (best + s.octave), str = x.str - 1; x.key = (int16_t)key;
+        placed[i] = own && s.octave == 0 && (chopKind(x) == kPlayHarmonic || str >= neck.strings || (key - neck.open[str] >= -4 && key - neck.open[str] <= neck.frets)); } // as written: its string, its fret, open strings and all
+    for (int i = 0; i < n; ++i) if (!placed[i]) { ChopNote& x = out[i]; const bool harm = chopKind(x) == kPlayHarmonic; const int key = harm && x.key <= top + 12 && x.key >= lo ? x.key : neck.inside(x.key);
+        int taken = 0; for (int j = 0; j < n; ++j) if (placed[j] && std::fabs(out[j].at - x.at) < .02f && out[j].str) taken |= 1 << (out[j].str - 1); // another string, one that nothing else in the stroke needs
+        const int t = neck.stringFor(key, taken); x.key = (int16_t)key; if (t < 0) x.str = 0; else { x.str = (uint8_t)(t + 1); placed[i] = true; } }
+    for (int i = 0; i < n; ++i) if (out[i].str) out[m++] = out[i]; // more notes than strings: the last ones stay out
+    return m;
 }
 // Where each stroke lands, how hard, and when the string stops. In ticks, after the swing. `fingers`: plucked, not picked, so a chord's strings leave the hand one after the other.
 inline void chopLickFeel(ChopNote* out, int n, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, float human, bool fingers) {
     ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 307)}; d.next(); const float tick = info.bpm / 5000.f, h = .35f + 1.5f * human, loose = info.loose; auto dice = [&] { return d.next() + d.next() - 1; }; // ms to ticks; how far a stroke strays
-    static thread_local float was[kChopMost]; float drift = 0, stroke = 0, weight = 1, finger = 0, last = -1; int bar = 0;
+    static thread_local float was[kChopMost]; float drift = 0, stroke = 0, weight = 1, finger = 0, last = -1; int bar = 0, below = 0;
     for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; was[i] = x.at;
         if (x.at != last) { last = x.at; finger = 0; while (bar < bars && x.at >= bar * 48.f) { drift = std::clamp(drift + (d.next() - .5f) * loose, -loose * .5f, loose * .5f); ++bar; }
             stroke = x.push + (drift + dice() * loose) * h; weight = 1 + dice() * .18f * h; }
         else if (fingers && !chopStrummed(x)) finger += 2 + 6 * d.next(); // thumb first, then the fingers
+        else if (!chopStrummed(x)) finger += (x.how >> 6 & 1 ? -1.f : 1.f) * (x.str - below == 1 ? 5 + 7 * d.next() : 4 * d.next()); // a double stop: the pick goes through one string, then the next; strings further apart take the pick and a finger
+        below = x.str;
         x.vel = std::clamp(x.vel * weight * (1 + (d.next() - .5f) * .12f * h), .08f, 1.f);
         if (x.at > .5f) x.at = std::max(.5f, x.at + (stroke + finger * h) * tick); else x.at += finger * h * tick; }
     for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; if (chopKind(x) == kPlayChk) continue; int j = -1; for (int k = 0; k < n; ++k) if (out[k].str == x.str && was[k] > was[i] + .01f && (j < 0 || was[k] < was[j])) j = k; // the next on this string

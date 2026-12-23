@@ -495,6 +495,7 @@ private:
                 delay = sweep * (1 - std::pow(1 - order / 5.f, 1.5f)) * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2; sweepMs = kind == kPlayUp ? -sweep : sweep; // the hand gets faster across the strings; the sweep goes to the string for the pick scrape (1.13)
             }
             voices[v].strumAt((int)delay, six ? s : -1, velMul, sweepMs); voices[v].playAs(palm, kind == kPlayHarmonic, -1, x.endBy == 1 && (info.role == 2 || info.role == 1 && info.genre == 4 || info.genre == kLicks) ? 2.2f : 1.f);
+            if (chopScrapes(x) && lickNow()) voices[v].scrapeFor((float)(x.len * 60 / bpm));
             for (int j = 0; j < chop.sounds; ++j) { const int c = chop.sound[j]; if (c != v && chopStr[c - kVoices] == x.str && voices[c].active && !voices[c].parked) voices[c].chokeIn((int)delay); } // the pick lands on a string that still rings: it stops
         }
         target[v] = in; from[v] = in; arpCents[v] = 0; arpGain[v] = arpVel[v] = 1; voices[v].age = counter; own(v); lastPitch = in.pitchCents; haveLast = true;

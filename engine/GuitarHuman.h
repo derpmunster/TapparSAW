@@ -14,6 +14,10 @@
 
 namespace engine {
 
+struct Zip { // a short ring that a click sets off
+    float re = 0, im = 0, c = 0, s = 0; void tune(float hz, float tau, float sr) { const float r = std::exp(-1 / (tau * sr)), w = 6.2832f * std::min(hz, .4f * sr) / sr; c = r * std::cos(w); s = r * std::sin(w); }
+    float next(float kick) { re += kick; const float a = re * c - im * s; im = re * s + im * c; re = a; return im; }
+};
 struct Humanizer {
 #ifdef TAPPARSAW_BENCH
     float kThud = std::getenv("GTHUD") ? (float)std::atof(std::getenv("GTHUD")) : .8f;
@@ -26,6 +30,7 @@ struct Humanizer {
     float slide = 0, slideTo = 0, slideMax = 0, slHz = 1500, slTo = 1500, slPh = 0, slJit = 0, slNoiseG = 0, slow = 0; bool slideUp = false; // the finger sliding along a wound string: a whistle that rises with the speed, wavering with the pressure
     float slidePos = 0, slideScale = 1, slideLevel = 1, bump = 0, bumpFall = 0, bumpG = 0; bool sliding = false; NoiseBand nbBump;   // every slide its own (pitch, loudness), and a bump as the finger crosses each fret
     float buzz = 0, buzzFall = 0, buzzPer = 0, buzzAt = 0, bzr = 0, bzi = 0, bcr = 0, bci = 0;      // a fret buzz: the string slapping a fret at twice its rate, each slap a short clack (a 1.13 resonator; it was a lowpassed impulse, 40 dB too quiet to hear)
+    float rakeA = 0, rakeT = 0, rakeStep = 0, rakePh = 0, rakeLo = 0, rakeUp = 0, rakeBend = 1, rakeHz = 0, rakeJit = 0, rakeG = 0; Zip rakeZip[2]; // 1.16: a pick scrape, the edge of the pick along a wound string: a click for every turn of the winding, faster and faster
     float scrape = 0, scrapeFall = 0, scrapeG = 0; NoiseBand nbScrape;                              // 1.13: the pick's edge raking the winding on a fast, hard down stroke, a short zip before the string lets go
     float damp = 0, dampFall = 0, lpB = 0, dampK = 0;                                             // the fingers coming off the strings; dampK: on a bass a soft thud under 200 Hz (1.16)
     float wob = 0, wobTo = 0, wobCents = 0; int wobLeft = 0;                                      // the pitch wobble, in cents
@@ -55,12 +60,15 @@ struct Humanizer {
         // 1.13: the pick scrape: on a fast down stroke (six strings in under 16 ms) the pick's edge rakes the winding of a wound string, a zip around 3 to 4.5 kHz over the few ms it drags, before the string lets go
         scrape = 0;
         if (hard && wound && sweepMs > 0 && sweepMs < 16 && v > .6f && human > 0 && muted < .5f) { scrape = x0 * 2.0f * human * v * (elec ? .6f : 1.f) * (.8f + .4f * std::fabs(rng.bi())); scrapeFall = std::exp(-1 / ((.003f + .001f * pre / std::max(1.f, .001f * sr)) * sr)); scrapeG = NoiseBand::coefG(3000 + 1500 * std::fabs(rng.bi()), sr); }
-        slide = slideTo = 0; slideMax = x0 * .03f * human * (wound ? 1.f : .3f) * (elec ? .5f : 1.f); slHz = slTo = wound ? 1600 : 2400; slPh = 0; slNoiseG = NoiseBand::coefG(slHz, sr);
+        rakeA = 0; slide = slideTo = 0; slideMax = x0 * .03f * human * (wound ? 1.f : .3f) * (elec ? .5f : 1.f); slHz = slTo = wound ? 1600 : 2400; slPh = 0; slNoiseG = NoiseBand::coefG(slHz, sr);
         slidePos = 0; sliding = false; bump = 0; bumpG = NoiseBand::coefG(wound ? 3000 : 4000, sr); bumpFall = std::exp(-1 / (.003f * sr));
         damp = 0; solid = K.loss > 0; dampK = K.electric == 4 ? 1 - std::exp(-6.2832f * 170 / sr) : 0; dampFall = std::exp(-1 / ((dampK > 0 ? .02f : solid ? .01f : .03f) * sr));
         wobCents = 3 * human; wob = wobTo = 0; wobLeft = 0;
         return pre;
     }
+    // The edge of the pick goes along the string for so many seconds, each time at a speed of its own: 60 to 110 turns of the winding a second at first, 700 to 1,200 as it leaves.
+    void rakeFor(float seconds, float level, float hz, Rng& r) {
+        rakeA = level * 1.5f; rakeT = 0; rakeStep = 1 / (std::max(seconds, .1f) * sr); rakePh = 0; rakeLo = 85 * std::exp2(.4f * r.bi()); rakeUp = std::log2(930 * std::exp2(.4f * r.bi()) / rakeLo); rakeBend = 1.5f * std::exp2(.5f * r.bi()); rakeHz = hz; rakeJit = 0; rakeG = NoiseBand::coefG(3200, sr); rakeZip[0] = rakeZip[1] = {}; }
     void clack(float hz, float tau) { const float r = std::exp(-1 / (tau * sr)), w = 6.2832f * std::min(hz, .4f * sr) / sr; bcr = r * std::cos(w); bci = r * std::sin(w); bzr = bzi = 0; } // the fret slap's clack: a short ring, kicked at every slap
     static float thump(float v, float human) { return 1 + 2.5f * std::clamp((v - .86f) / .14f, 0.f, 1.f) * human; } // a very hard hit lands on the top too
     // At the start of a block: the pitch moved `octaves` since the last block (a slide whistles while it moves), the key is `up`.
@@ -73,12 +81,13 @@ struct Humanizer {
             const float before = slidePos; slidePos += octaves * 12; if (std::floor(slidePos) != std::floor(before)) { bump = x0 * (woundString ? .04f : .025f) * human * slideLevel * (.7f + .6f * std::fabs(rng.bi())); slJit += 1.5f * rng.bi(); } } // the finger crosses a fret: a bump, the whistle stumbles
         else sliding = false;
         slideTo = slideMax * std::min(1.f, speed * 1.5f) * slideLevel;
+        if (rakeA > 0) { if (up) rakeA *= std::exp(-n / (.012f * sr)); rakeZip[0].tune(2100 + 1500 * rakeT, .0005f, sr); rakeZip[1].tune(rakeHz * (2 + 6 * rakeT * rakeT), .006f, sr); if (rakeA < 1e-5f) rakeA = 0; } // the piece of string between the pick and the bridge gets shorter and rings higher
         if (wobLeft <= 0) { wobTo = wobCents * rng.bi(); wobLeft = (int)((.15f + .25f * std::fabs(rng.bi())) * sr); } wobLeft -= n;
         wob += (wobTo - wob) * std::min(1.f, 4.f * n / sr);
     }
     float pitchRatio() const { return wob != 0 ? std::exp2(wob / 1200) : 1.f; }
     bool ringing() const { return std::fabs(zr[0]) + std::fabs(zi[0]) + std::fabs(zr[1]) + std::fabs(zi[1]) > 1e-5f; }
-    bool quiet() const { return !clickDue && !ringing() && rub <= 1e-5f && slide <= 1e-5f && slideTo <= 1e-5f && bump <= 1e-5f && buzz <= 1e-5f && std::fabs(bzr) + std::fabs(bzi) <= 1e-6f && damp <= 1e-5f && scrape <= 1e-5f; }
+    bool quiet() const { return !clickDue && !ringing() && rub <= 1e-5f && slide <= 1e-5f && slideTo <= 1e-5f && bump <= 1e-5f && buzz <= 1e-5f && std::fabs(bzr) + std::fabs(bzi) <= 1e-6f && damp <= 1e-5f && scrape <= 1e-5f && rakeA <= 0; }
     // Adds the hand's noises to `x` for `len` samples.
     void render(float* x, int len, Rng& rng) {
         if (clickDue || ringing() || rub > 1e-5f) for (int i = 0; i < len; ++i) {
@@ -90,6 +99,10 @@ struct Humanizer {
         if (slide > 1e-5f || slideTo > 1e-5f) for (int i = 0; i < len; ++i) { slide += (slideTo - slide) * 2e-3f; slHz += (slTo - slHz) * 1e-3f; slJit += (rng.bi() - slJit) * .004f; slow += (rng.bi() - slow) * .0025f;
             slPh += 6.2832f * slHz * (1 + .1f * slJit) / sr; if (slPh > 6.2832f) slPh -= 6.2832f; slNoiseG = NoiseBand::coefG(slHz, sr);
             x[i] += slide * std::clamp(1 + 16 * slow, .15f, 2.2f) * (.8f * (std::sin(slPh) + .12f * std::sin(2 * slPh) + .15f * std::sin(3 * slPh)) + .2f * nbSlide.next(rng.bi(), slNoiseG, .1f)); } // thin and tinny: the whistle and its third // the pressure wavers: the whistle comes and goes
+        if (rakeA > 0) for (int i = 0; i < len; ++i) { rakeT += rakeStep; if (rakeT >= 1) { rakeA = 0; break; } rakeJit += (rng.bi() - rakeJit) * .002f;
+            const float rate = rakeLo * std::exp2(rakeUp * std::pow(rakeT, rakeBend)) * std::max(.3f, 1 + 6 * rakeJit), loud = rakeA * (.35f + .65f * rakeT) * std::min(1.f, 80 * (1 - rakeT)); rakePh += rate / sr; float kick = 0;
+            if (rakePh >= 1) { rakePh -= 1; kick = loud * (.5f + std::fabs(rng.bi())); } // no two turns of the winding catch the pick alike
+            x[i] += rakeZip[0].next(kick) + .35f * rakeZip[1].next(kick) + .12f * loud * std::sqrt(rate * .001f) * nbScrape.next(rng.bi(), rakeG, .5f); }
         if (bump > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += bump * nbBump.next(rng.bi(), bumpG, .8f); bump *= bumpFall; }
         if (scrape > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += scrape * nbScrape.next(rng.bi(), scrapeG, .35f); scrape *= scrapeFall; }
         if (buzz > 1e-5f || std::fabs(bzr) + std::fabs(bzi) > 1e-6f) for (int i = 0; i < len; ++i) { buzzAt += 1; if (buzz > 1e-5f && buzzAt >= buzzPer) { buzzAt -= buzzPer; bzr += buzz * (.7f + .3f * rng.bi()); } const float a = bzr * bcr - bzi * bci; bzi = bzr * bci + bzi * bcr; bzr = a; x[i] += bzi; buzz *= buzzFall; }

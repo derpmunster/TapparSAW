@@ -20,7 +20,7 @@ inline std::vector<ChopEvent> chopNotes(const ChopSettings& s, int rootPc, int c
     for (int p = 0; p < passes; ++p) {
         const int n = buildChopPass(s, p, buf, kChopMost, guitar, pc, .35f, true, tuning, guitar ? neck : nullptr, chordMinor); // a bass phrase with its player's hands too (1.16)
         for (int i = 0; i < n; ++i) {
-            if (guitar && chopKind(buf[i]) == kPlayChk) continue;
+            if (guitar && chopKind(buf[i]) == kPlayChk && !chopScrapes(buf[i])) continue;
             const double at = p * len + buf[i].at; const int note = buf[i].key >= 0 ? buf[i].key : perf ? chopPitch(buf[i], tuning) + 12 * s.octave : root + chopSemis(buf[i].deg, scale, buf[i].alt);
             if (at < end) out.push_back({at, std::max(1 / 96., std::min((double)buf[i].len, end - at)), std::clamp(note, 0, 127), buf[i].vel});
         }

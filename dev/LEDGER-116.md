@@ -167,3 +167,22 @@ when it looks for steps to borrow.
 Listening file 2 (`Licks-116.mp3`) went to him at 05:20 UTC.
 Checked: engine test 207 passed after two fixes (preset text, one level), Mac window test 0 failed, what isn't a guitar or a bass
 identical to 1.15.0 (2,854 lines).
+
+### 3c. Licks for the other 35 presets that play by themselves
+
+Every one of the 48 plays eight bars of its own by its brief in the prompt's appendix; the 13 above and these 35 are `tools/licks_116.txt`. Grooves and
+arpeggios stay on one chord (the player's own chords move them), loops, the waltz and rock riffs move by themselves. New in the tab: `p` (a voicing
+plucked by the fingers at once), `z` (a pick scrape), `time 3` (eight bars of three, shown as such in the window).
+
+| What | Hypothesis | Change | Before | Now |
+| --- | --- | --- | --- | --- |
+| Double stops | two strings hit at exactly the same time sound like a keyboard | a pick crosses to the next string in 5 to 12 ms, fingers land 0 to 4 ms apart | 0 ms | as real players |
+| Pick Scrape Riser | a riser was a filtered note, heard as a synthesizer | the edge of the pick along the winding: a click for each turn, 85 to 930 a second, no note under it, through a lead amp | centre 360 to 1,200 Hz | 800 to 3,100 Hz, rising |
+| Clean electrics | the pickup sat near the bridge: thin, plucked-synth like | pickup nearer the neck (Place .30 to .42) | guitar score up on 10 of 16 | kept |
+| A lick in another key | two notes of a chord could need the same string | a moved note takes a string that the rest of the stroke leaves free | 41 clashes in 48 licks and 12 keys | 0 |
+
+On their own lick all 48 are at -16.5 LUFS (damped riffs -17 to -17.5). Bars alike 0 to 58 % (most: Pop Strum Pattern, Island Ukulele, Travis Picking,
+which repeat on purpose), 2 to 8 rhythms, 4 to 18 dB between the softest and the loudest stroke (driven riffs 2 to 5).
+The listening program is surer of the instrument in 30 of 48 than with 1.15.0; the short chops stay low, but it is just as unsure of recorded
+reggae and ska chops (.05 and .01), so chops are judged by their strokes. Open for Part 4: Highlife, Synthwave, New Wave, Progressive, Techno.
+Checked: engine test 207 passed, Mac window test 0 failed, the rest identical to 1.15.0 (2,854 lines).

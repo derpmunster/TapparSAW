@@ -75,8 +75,10 @@ struct Guitar : GuitarKind {
         const float bodyAmt = K.electric ? 1.f : 2 * k[3], xp = K.electric ? GuitarPickup::place(k[1], fret) : 0;
         if (K.electric) gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarPickup::shape(K, f); }, [&](int n) { return K.loss > 0 ? GuitarPickup::combSigned(n, xp, K.electric == 2 ? .009f * std::exp2(fret / 12) : 0) : GuitarPickup::comb(n, xp); }, dead, x0);
         else gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarBody::shape(K, f, bodyAmt); }, [](int) { return 1.f; }, dead, x0);
+        if (in.scrape > 0) gs.parts = 0; // no note, only the pick on the winding
         // the hand: the string waits while the pick drags over it, then lets go
         const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f), in.sweep); // a string reached in a strum clicks lighter
+        if (in.scrape > 0) human.rakeFor(in.scrape, x0, in.hz, stroke);
         md.startLater(pre);
         if (K.loss > 0) { // 1.14: the solid electrics. The palm's grip: light at .58, firm at .71, heavy at .84, a dead note above
             const float grip = std::exp2(2.2f * (palm - 1)) * std::min(1.f, palm / .15f), rung = std::max(byKey(note, K.tau, K.per) * (mute < .3f ? std::exp2((.3f - mute) / .3f * .5f) : 1.f) * (open ? 1.25f : 1.f), .05f) * (1 + .15f * stroke.bi()) * (in.harm ? 1.5f : 1.f);

@@ -17,6 +17,7 @@ A lick in the text:
 A step:
     E7        string and fret. Strings: E A D G B H (guitar), D G B H F (banjo, F the short fifth), G D A E (mandolin), G C E A (ukulele), E A D G L (bass, L the low B)
     G9+B10    together
+    E5!+Am7p' a voicing plucked by the fingers, all of its strings at once, here with the thumb's bass note
     E9v E9^   a voicing strummed down or up; v or ^ alone: the last voicing; v3 ^3: only the first three strings the stroke meets
     xv x^ xA  the same with the left hand lifted: a damped stroke, or one damped string
     -         it rings on       .  everything is damped       .A0 ;A0  damped, then this note
@@ -24,9 +25,10 @@ A step:
   after a note or a stroke:
     ! accent   ' soft   , ghost   :80 its strength in per cent   _ short, two thirds of a step   = rings on under what follows
     m palm mute (n light, M heavy)   h hammer-on or pull-off   s slide   bq bh bf br bend (a quarter, a half, a whole tone, up and back)   ~ vibrato   o harmonic
+    z the edge of the pick scrapes along the string for as long as it lasts, faster and faster: no note
     t tremolo for as long as it rings   < early   > late   d u the pick's way   * into the echo
 
-A header may also say: ring over (every string rings until it is used again), hand fingers, palm m, vel .7, grid 12, dyn 1:.8 5:1 8:.9 (louder and softer by bar), rate 12 (tremolo strokes a second)
+A header may also say: ring over (every string rings until it is used again), hand fingers, palm m, vel .7, grid 12, dyn 1:.8 5:1 8:.9 (louder and softer by bar), rate 12 (tremolo strokes a second), time 3 (eight bars of three beats)
 """
 import re, sys
 ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
@@ -40,12 +42,12 @@ SCALES = {'minor': 0, 'major': 1, 'dorian': 2, 'phrygian': 3, 'mixolydian': 4, '
 STEPS = [[0, 2, 3, 5, 7, 8, 10], [0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 9, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 5, 7, 9, 10], [0, 2, 4, 6, 7, 9, 11], [0, 2, 3, 5, 7, 8, 11], [0, 2, 3, 5, 7, 9, 11]]
 PCS = {'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11}
 STRUM = {'fast': 1, 'even': 0, 'slow': 2, 'brush': 3}
-MARKS = re.compile(r"!|'|,|:\d+|_|=|m|n|M|h|s|bq|bh|bf|br|~|o|\*|t|<|>|d|u")
+MARKS = re.compile(r"!|'|,|:\d+|_|=|m|n|M|h|s|bq|bh|bf|br|~|o|\*|t|z|<|>|d|u")
 PICK, DOWN, UP, CHK, HAMMER, SLIDE, HARM, BEND = range(8)
-TICKS = 192  # a bar
+TICKS = 192  # a bar of four beats
 
 class Lick:
-    def __init__(k, name): k.name = name; k.head = dict(strum='even', loose=10, late=6, ring='line', hand='pick', palm=0, vel=.74, grid=16, swing=0, rate=12, dyn=None, major=None); k.voice = {}; k.bars = {}; k.notes = []; k.warn = []
+    def __init__(k, name): k.name = name; k.head = dict(strum='even', loose=10, late=6, ring='line', hand='pick', palm=0, vel=.74, grid=16, swing=0, rate=12, dyn=None, major=None, time=4); k.voice = {}; k.bars = {}; k.notes = []; k.warn = []
 
 def read(path):
     out = []; k = None
@@ -72,7 +74,7 @@ def header(k, line):
         elif w in ROLES: h['role'] = w
         elif a[0] in PCS: h['root'] = PCS[a[0]]; h['scale'] = SCALES[a[1]]; h['major'] = (a[2] == 'major') if len(a) > 2 else STEPS[SCALES[a[1]]][2] == 4
         elif a[-1] == 'bpm': h['bpm'] = int(a[0])
-        elif a[0] in ('swing', 'loose', 'late', 'grid', 'rate'): h[a[0]] = int(a[1])
+        elif a[0] in ('swing', 'loose', 'late', 'grid', 'rate', 'time'): h[a[0]] = int(a[1])
         elif a[0] == 'vel': h['vel'] = float(a[1])
         elif a[0] == 'palm': h['palm'] = {'n': 1, 'm': 2, 'M': 3}[a[1]]
         elif a[0] in ('strum', 'ring', 'hand'): h[a[0]] = a[1]
@@ -99,7 +101,7 @@ def marks(s):
 
 def play(k):
     """The strokes: a dict per string that sounds: at, len (ticks), str, fret, kind, palm, stag, vel, push, throw."""
-    h = k.head; names = STRINGS[h['inst']]; N = []; ringing = {}; last = [None]; grid0 = [16]
+    h = k.head; names = STRINGS[h['inst']]; N = []; ringing = {}; last = [None]; grid0 = [16]; TICKS = 48 * h['time']
     def end(t, strings=None, soft=False):
         for s in list(ringing if strings is None else strings):
             x = ringing.get(s)
@@ -152,10 +154,12 @@ def play(k):
             return
         parts = w.split('+'); got = []
         for q in parts:
+            m = re.match(r'(.+)p([^p]*)$', q)
+            if m and m[1] in k.voice: got += [(i, f, marks(m[2])) for i, f in enumerate(k.voice[m[1]]) if f is not None]; continue
             m = re.match(r'([A-Z])(\d+)(.*)$', q)
             if not m or m[1] not in names: raise ValueError('what is %r?' % w)
             got.append((names.index(m[1]), int(m[2]), marks(m[3])))
-        if len(got) > 1 and got[-1][2] and not any(g[2] for g in got[:-1]): got = [(a, b, got[-1][2]) for a, b, _ in got]
+        if len(parts) > 1 and len(got) == len(parts) and got[-1][2] and not any(g[2] for g in got[:-1]): got = [(a, b, got[-1][2]) for a, b, _ in got]
         legato = any(q in ('h', 's') for g in got for q in g[2])
         if not legato:
             if h['ring'] == 'line': end(t, soft=True)
@@ -173,6 +177,7 @@ def play(k):
                 if b: kind = BEND; palm = 'qhfr'.index(b[1]); stag |= 0; k.warn.append('bend')
                 elif h['hand'] == 'pick' and ('u' in mk or ('d' not in mk and (t % TICKS) % max(1, 2 * TICKS // grid0[0]) >= TICKS // grid0[0] and grid0[0] in (16, 8, 24, 32))): stag |= 2
             if '~' in mk: k.warn.append('vibrato')
+            if 'z' in mk: kind = CHK; palm = 2; stag = 0
             x = add(t, s, fret, kind, mk, level(mk, t, h['vel'] * (.9 if kind == HAMMER else 1)), width, palm, stag)
             if 't' in mk: x['trem'] = True
     for no in sorted(k.bars):
@@ -200,7 +205,7 @@ def play(k):
     k.notes = sorted(out, key=lambda x: (x['at'], x['str'])); return k.notes
 
 def check(k):
-    h = k.head; bars = len(k.bars); say = []
+    h = k.head; bars = len(k.bars); say = []; TICKS = 48 * h['time']
     if sorted(k.bars) != list(range(1, bars + 1)) or bars not in (2, 4, 8): say.append('%d bars' % bars)
     for v, fr in k.voice.items():
         f = [x for x in fr if x]
@@ -221,7 +226,7 @@ def check(k):
     orn = len(k.warn)
     if orn > max(2, bars // 4): say.append('%d ornaments (%s)' % (orn, ', '.join(sorted(set(k.warn)))))
     live = [x for x in k.notes if x['kind'] != CHK]; pcs = STEPS[h['scale']]; out = [x for x in live if (OPEN[h['inst']][x['str']] + x['fret'] - h['root']) % 12 not in pcs and x['kind'] != HARM]
-    v = sorted(x['vel'] for x in live); import math
+    v = sorted(x['vel'] for x in live or k.notes); import math
     k.stat = dict(bars=bars, strokes=len(by) / bars, dyn=20 * math.log10(v[int(.97 * (len(v) - 1))] / v[int(.03 * (len(v) - 1))]), dead=100 * sum(1 for t in by if by[t][0]['kind'] == CHK) / len(by), out=100 * len(out) / max(1, len(live)), kinds=len(seen))
     return say
 
@@ -247,7 +252,7 @@ def text(k):
 def write(L, path='engine/LickLibrary.h'):
     o = ['    // The licks (TapparSAW 1.16): written by tools/licks_116.py from tools/licks_116.txt. Do not edit by hand; run the script again.']
     for k in L:
-        h = k.head; o.append('    {"%s", kLicks, %d, %d, %d, %d, %d, %d, nullptr, "%s", %d, %d, %d, %d},' % (k.name, STYLES.index(h['style']), ROLES.index(h['role']), len(k.bars), h['scale'], h['bpm'], h['swing'], text(k), KINDS.index(h['inst']), h['root'], int(h['major']), h['loose']))
+        h = k.head; o.append('    {"%s", kLicks, %d, %d, %d, %d, %d, %d, nullptr, "%s", %d, %d, %d, %d},' % (k.name, STYLES.index(h['style']), ROLES.index(h['role']), len(k.bars) * h['time'] // 4, h['scale'], h['bpm'], h['swing'], text(k), KINDS.index(h['inst']), h['root'], int(h['major']), h['loose']))
     open(path, 'w').write('\n'.join(o) + '\n')
 
 if __name__ == '__main__':
@@ -255,7 +260,7 @@ if __name__ == '__main__':
     for k in L:
         assert k.name not in names, k.name; names.add(k.name); play(k); k.say = check(k)
     if '--tab' in sys.argv:
-        k = next(k for k in L if k.name == sys.argv[sys.argv.index('--tab') + 1]); s = STRINGS[k.head['inst']]
+        k = next(k for k in L if k.name == sys.argv[sys.argv.index('--tab') + 1]); s = STRINGS[k.head['inst']]; TICKS = 48 * k.head['time']
         for b in range(len(k.bars)):
             print('%d |' % (b + 1), end='')
             by = {}

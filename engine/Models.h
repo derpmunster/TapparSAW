@@ -104,6 +104,7 @@ struct ModelIn {
     float slideRate = 0;  // the guitars (1.12): a finger sliding along the string, in semitones a second (0: not sliding)
     float stop = 1;       // the guitars (1.14): how much faster than a lifting finger the note is stopped (the pick landing on the string)
     float sweep = 0;      // the guitars (1.13): the stroke's sweep across six strings in ms, negative for an up stroke, 0 when the note is not strummed
+    float scrape = 0;     // the guitars (1.16): the edge of the pick scrapes along the string for so many seconds
     int8_t tuning = 0;    // the guitars (1.13): 0 standard, 1 drop D, 2 DADGAD (kTuningOffsets); only six-string guitars listen
 };
 

@@ -23,7 +23,7 @@ int main(int c, char** a) {
         else if (s == "drag") { std::vector<POINT> p; while (strcmp(a[i + 1], "end")) { LONG x = xy(), y = xy(); p.push_back({x, y}); } ++i; dragTo(e, p); pump(40); }
         else if (s == "shot") shot(e, a[2], a[++i]);
         else if (s == "pump") pump(n());
-        else if (s == "on") { P[0] = {}; P[0].InitLevels = {0, .9f, n() * 100.f - kC5, 0, 0}; auto v = plug->TriggerVoice(&P[0], notes++ % 3); if (v > 0) plug->Voice_Release(v); }
+        else if (s == "on") { voice(0, .9f, n() * 100.f); auto v = plug->TriggerVoice(&P[0], notes++ % 3); if (v > 0) plug->Voice_Release(v); }
         else if (s == "rename") { const int p = n(); Kit kt = saved(); snprintf(kt.pad[p].name, sizeof kt.pad[p].name, "%s", a[++i]); load(kt); pump(150); }
         else if (s == "time") { int x = xy(), y = xy(); printf("%s %.2f ms\n", a[++i], timed([&](int) { click(e, x, y); }, 25)); }
         else if (s == "turn") { int x = xy(), y = xy(); SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y)); printf("%s %.2f ms\n", a[i + 1], timed([&](int k) { SendMessageA(e, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(x, y - 1 - k % 40)); }, 61)); ++i; SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(x, y)); }

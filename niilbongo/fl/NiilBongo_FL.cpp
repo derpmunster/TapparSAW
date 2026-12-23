@@ -19,7 +19,7 @@
 
 using namespace nb;
 static const int kScale = 65536;
-static const float kC5 = 6000; // FL sends pitch relative to C5 (MIDI note 60)
+static const int32_t kNotesTag = 0x31544F4E; // "NOT1", see lowNotes
 static TFruityPlugInfo gInfo;  // filled in at run time: the SDK packs it to 4 bytes, which Apple's linker refuses as constant data
 static TFruityPlugInfo* plugInfo() {
     gInfo.SDKVersion = CurrentSDKVersion;
@@ -60,10 +60,12 @@ public:
     void _stdcall Idle_Public() override {}
     void _stdcall SaveRestoreState(IStream* s, BOOL save) override {
         ULONG n = 0;
-        if (save) { const auto data = saveState(d); const int32_t size = (int32_t)data.size(); s->Write(&size, 4, &n); s->Write(data.data(), size, &n); return; }
+        if (save) { auto data = saveState(d); const int32_t mark[2] = {kNotesTag, lowNotes}; const auto* b = (const uint8_t*)mark; data.insert(data.end(), b, b + sizeof mark);
+                    const int32_t size = (int32_t)data.size(); s->Write(&size, 4, &n); s->Write(data.data(), size, &n); return; }
         int32_t size = 0; if (s->Read(&size, 4, &n) != S_OK || n != 4 || size <= 0 || size > 1 << 22) return;
         std::vector<uint8_t> data(size); s->Read(data.data(), size, &n);
-        loadState(d, data.data(), n);
+        if (!loadState(d, data.data(), n)) return;
+        int32_t mark[2] = {}; if (n >= sizeof mark) std::memcpy(mark, data.data() + n - sizeof mark, sizeof mark); lowNotes = mark[0] != kNotesTag || mark[1]; // no mark: saved by 1.0.13 or older
     }
     void _stdcall GetName(int section, int index, int value, char* name) override {
         if (!name) return;
@@ -106,7 +108,7 @@ public:
     }
     TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
         Lock l(m);
-        const int note = (int)std::lround((kC5 + p->InitLevels.Pitch) / 100); d.tapNote(note, std::clamp(p->InitLevels.Vol, 0.f, 1.f)); // played at the start of the render that follows
+        const int note = noteOf(*p); d.tapNote(note, std::clamp(p->InitLevels.Vol, 0.f, 1.f)); // played at the start of the render that follows
         for (int i = 0; i < kLive; ++i) if (!live[i].handle) { live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false}; return live[i].handle; } // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
         return FVH_Null;
     }
@@ -163,6 +165,14 @@ private:
     static constexpr int kChunk = 512, kLive = 64;
     static Kit factoryKitOrEmpty() { return factoryKit(0); }
     int toInt(int p) const { return (int)std::lround(d.get(p) * kScale); }
+    // The key a voice was drawn on. InitLevels holds the note itself, 100 a semitone from C0 (MIDI 0); only FinalLevels counts from C5 and moves
+    // with the channel's pitch. Up to 1.0.13 InitLevels was read as counted from C5 too: a note on a pad's own key was silent and played five
+    // octaves lower (Eetu, 2026-12-23). A project from then may have its notes down there, so in one a key without a pad plays the pad five octaves up.
+    int noteOf(const TVoiceParams& p) const {
+        const int note = (int)std::lround(p.InitLevels.Pitch / 100); if (!lowNotes) return note;
+        for (const Pad& q : d.kit.pad) if ((int)q.fx.note == note && !q.empty()) return note;
+        return note + 60;
+    }
     void hint(int p) { char val[48], s[128]; formatParam(p, d.real(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", paramName(p).c_str(), val); fl->OnHint(HostTag, s); }
     void openEditor(void* parent) { if (panel) closeEditor(); panel = DrumPanel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
@@ -170,6 +180,7 @@ private:
     TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<int> moved{0}; std::atomic<bool> playing{false}; std::atomic<int> ppq{96};
     float buf[kOutputs * 2][kChunk]; float* outs[kOutputs * 2];
     struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; int note = -1; bool released = false; }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
+    bool lowNotes = false; // a project from 1.0.13 or older: its notes five octaves under the pads still play (noteOf)
     Drums d;
     struct Init { Init(FLDrums& f) { for (int i = 0; i < kOutputs * 2; ++i) f.outs[i] = f.buf[i]; } } init{*this};
 };

@@ -7,12 +7,15 @@
 // So here are all of them, some 1,400 a hit. Every 10 ms each puts its few bins into a spectrum, and one inverse FFT makes left and
 // right at once. The modes never hold quite still (they waver by a few Hz, widely while the metal is still shaking), which keeps the
 // tail a shimmer. Every band of the spectrum has its own level, its own swell after the stick, and two rates of fall.
+// Heard, that was still "a metallic, machine-like drone" with "too much of a sustained tonality": what rang on for seconds were tones, however
+// many. So now most of a cymbal is noise, in the very shape of its modes (same bands, same swell, same falls, same power); the
+// modes that are left are the metal in it.
 #pragma once
 #include "Dsp.h"
 
 namespace nb {
 
-struct BronzeBand { float hz, level, dip, swell, fall, ring, down; }; // Hz; dB; dB missing at the strike, and the s it takes to come; s to fall by 60 dB at first and later on; dB down where the later rate takes over
+struct BronzeBand { float hz, level, dip, swell, fall, ring, down, air; }; // Hz; dB; dB missing at the strike, and the s it takes to come; s to fall by 60 dB at first and later on; dB down where the later rate takes over; how much of the band is noise (0 all metal, 1 all noise)
 struct BronzeKind { // one cymbal. Levels and times typed in by hand, set against measurements of real cymbals and drum machines
     const char* name;
     float gap, uneven;              // Hz from one mode to the next, and how unequal they are (0: all alike)
@@ -23,7 +26,7 @@ struct BronzeKind { // one cymbal. Levels and times typed in by hand, set agains
     int bands; BronzeBand band[9];
 };
 
-struct BronzeHit { float tune = 1, decay = 1, tone = 0, stick = 1, splash = 1, splashTime = 1, swell = 1, swellTime = 1, width = 1, soft = 0, vary = 0; }; // tune to swellTime: times the kind's own; tone: -1..1; soft: 0 a full hit, 1 the softest
+struct BronzeHit { float tune = 1, decay = 1, tone = 0, air = 0, stick = 1, splash = 1, splashTime = 1, swell = 1, swellTime = 1, width = 1, soft = 0; }; // tune to swellTime: times the kind's own, but tone and air: -1..1, 0 as the kind has it; soft: 0 a full hit, 1 the softest
 
 class BronzeBank {
 public:
@@ -31,7 +34,7 @@ public:
     void prepare(float rate) {
         sr = rate; n = rate > 100000 ? 4096 : rate > 50000 ? 2048 : 1024; hop = n / 2; fft = &Fft::of(n); noise = noiseTable(); lobe();
         for (auto* v : {&bin, &rr, &ri, &gain, &qr, &qi, &pr, &pi, &was}) v->assign(kMost, 0.f);
-        for (auto* v : {&re, &im}) v->assign(n, 0.f); for (auto& v : spec) v.assign(n / 2 + 2 * kPad + 2, 0.f); for (auto& v : acc) v.assign(n, 0.f);
+        for (auto* v : {&re, &im}) v->assign(n, 0.f); arch.resize(n); for (int i = 0; i < n; ++i) arch[i] = std::sin(3.14159265f * (i + .5f) / n); for (auto& v : spec) v.assign(n / 2 + 2 * kPad + 2, 0.f); for (auto& v : acc) v.assign(n, 0.f);
         made = nullptr; pos = 0;
     }
     void start(const BronzeKind& kind, const BronzeHit& h, Rng& hit) {
@@ -39,6 +42,7 @@ public:
         if (made != &kind || madeTune != h.tune || madeWidth != h.width) build(kind, h.tune, h.width);
         end = kind.end > 0 ? kind.end * h.decay : 0; time = 0;
         for (int z = 0; z <= kZones; ++z) { zone[z] = zoneOf(kind, h, z); zone[z].a *= scale; zone[z].b *= scale; }
+        airy = false; for (int z = 0; z <= kZones; ++z) airy |= zone[z].air > 0;
         for (int i = 0; i < count; ++i) { const float ph = 3.14159265f * hit.next(); pr[i] = std::cos(ph); pi[i] = std::sin(ph); was[i] = 0; }
         const float bins = n / sr; waver = kind.waver * (1 - .6f * h.soft) * bins; settled = kind.settled * bins; calm = std::exp(-frame / kind.calm);
         sway = .1f * (1 - h.soft); for (int g = 0; g < 4; ++g) { swayAt[g] = 3.14159265f * hit.next(); swayBy[g] = kTau * (1.7f + 1.1f * hit.next()) * frame; } // it swings on its stand
@@ -53,7 +57,7 @@ public:
     bool over() const { return end > 0 && time > end + 2 * hop / sr; }
 
 private:
-    struct Zone { float a, b, ka, kb, dip, kd; };
+    struct Zone { float a, b, ka, kb, dip, kd, metal, air; };
     static const float* lobe() { // the Hann window seen from the frequency side: 8 bins for each of kFine places a mode can have between two bins
         static const std::vector<float> t = [] { std::vector<float> v((kFine + 1) * 2 * kLobe); auto sinc = [](double x) { return std::fabs(x) < 1e-9 ? 1. : std::sin(3.14159265358979 * x) / (3.14159265358979 * x); };
             for (int f = 0; f <= kFine; ++f) for (int j = 0; j < 2 * kLobe; ++j) { const double x = j - (kLobe - 1) - (double)f / kFine; v[f * 2 * kLobe + j] = (float)((j & 1 ? -1 : 1) * (.5 * sinc(x) + .25 * sinc(x - 1) + .25 * sinc(x + 1))); } return v; }();
@@ -67,7 +71,8 @@ private:
         const float level = lin(lo.level, hi.level) + 3 * h.tone * std::log2(f / 2500) - 9 * h.soft * up; // a soft hit is darker, the more the higher up
         const float dip = lin(lo.dip, hi.dip) * h.swell * (1 - .8f * h.soft), down = std::pow(10.f, -lin(lo.down, hi.down) / 20), first = 1 + (h.splash - 1) * low, g = std::pow(10.f, level / 20) / (1 + down);
         const float fall = geo(lo.fall, hi.fall) * (low * h.splashTime + (1 - low) * h.decay), ring = geo(lo.ring, hi.ring) * h.decay;
-        return {g * first, g * down, std::exp(-6.908f * frame / fall), std::exp(-6.908f * frame / ring), 1 - std::pow(10.f, -std::max(0.f, dip) / 20), std::exp(-frame / std::max(1e-4f, geo(lo.swell, hi.swell) * h.swellTime * (1 + .5f * h.soft)))};
+        const float own = lin(lo.air, hi.air), air = std::clamp(h.air < 0 ? own * (1 + h.air) : own + (1 - own) * h.air, 0.f, 1.f); // metal and noise share the power, so the cymbal keeps its level and its shape whatever the share
+        return {g * first, g * down, std::exp(-6.908f * frame / fall), std::exp(-6.908f * frame / ring), 1 - std::pow(10.f, -std::max(0.f, dip) / 20), std::exp(-frame / std::max(1e-4f, geo(lo.swell, hi.swell) * h.swellTime * (1 + .5f * h.soft))), std::sqrt(1 - air), std::sqrt(air)};
     }
     void build(const BronzeKind& kind, float tune, float width) { // what stays the same from hit to hit: the cymbal
         made = &kind; madeTune = tune; madeWidth = width; Rng m; m.s = 0x9E3779B9u ^ ((uint32_t)std::lround(kind.gap * 1000) * 2654435761u + (uint32_t)std::lround(kind.band[1].level * 77 + kind.band[2].ring * 991)); if (!m.s) m.s = 1; for (int i = 0; i < 8; ++i) m.next();
@@ -84,7 +89,8 @@ private:
             const float ph = 3.14159265f * width * std::clamp((f - 150) / 350, 0.f, 1.f) * m.next(), g = std::exp(.2f * width * m.next()); qr[i] = g * std::cos(ph); qi[i] = g * std::sin(ph); // the same mode, heard from the other side
         }
         while (z < kZones) from[++z] = count;
-        stereo = width > .001f;
+        stereo = width > .001f; const float u = 2 * kind.uneven, spread = u > .001f ? std::sinh(u) / u : 1; // the modes' power is the same in every Hz, so the noise's is too
+        hiss = std::sqrt(1.5f * spread * spread * spread / (gap * warp) * sr / n); both = std::sqrt(1 - .45f * width); apart = std::sqrt(.45f * width);
         double sum = 1e-9; BronzeHit plain; plain.tune = tune; const int frames = std::max(1, (int)(.4f * sr / hop)); // every kind is about as loud over its first .4 s as it is written
         for (int q = 0; q < kZones; ++q) { Zone w = zoneOf(kind, plain, q); for (int t = 0; t < frames; ++t) { const double e = (w.a + w.b) * (1 - w.dip); sum += e * e * power[q] / frames; w.a *= w.ka; w.b *= w.kb; w.dip *= w.kd; } }
         scale = .16f / (float)std::sqrt(sum);
@@ -95,8 +101,8 @@ private:
         float *ar = spec[0].data() + kPad, *ai = spec[1].data() + kPad, *br = spec[2].data() + kPad, *bi = spec[3].data() + kPad; const float* table = lobe();
         float sw[4]; for (int g = 0; g < 4; ++g) { sw[g] = 1 + sway * std::sin(swayAt[g]); swayAt[g] += swayBy[g]; }
         const float far = settled + (waver - settled) * 1.f; waver = settled + (waver - settled) * calm; shake = shake * 1664525u + 1013904223u; const float* rnd = noise + (shake >> 8) % (kNoiseTab - kMost);
-        float edge[kZones + 1]; bool rings[kZones + 1]; // how loud the modes are now at every zone's edge; in between they follow a straight line
-        for (int z = 0; z <= kZones; ++z) { Zone& q = zone[z]; edge[z] = (q.a + q.b) * (1 - q.dip) * sw[z & 3]; rings[z] = q.a + q.b > 2e-7f; q.a *= q.ka; q.b *= q.kb; q.dip *= q.kd; }
+        float edge[kZones + 1]; bool rings[kZones + 1]; float wash[kZones + 1]; // how loud the modes are now at every zone's edge; in between they follow a straight line
+        for (int z = 0; z <= kZones; ++z) { Zone& q = zone[z]; const float e = (q.a + q.b) * (1 - q.dip) * sw[z & 3]; edge[z] = e * q.metal; wash[z] = e * q.air; rings[z] = q.metal * (q.a + q.b) > 2e-7f; q.a *= q.ka; q.b *= q.kb; q.dip *= q.kd; }
         for (int z = 0; z < kZones; ++z) {
             const int here = from[z + 1] - from[z]; if (!here || !(rings[z] || rings[z + 1])) continue; float e = edge[z]; const float up = (edge[z + 1] - e) / here; e += .5f * up;
             for (int i = from[z]; i < from[z + 1]; ++i, e += up) {
@@ -107,12 +113,22 @@ private:
                 if (stereo) { const float dr = cr * qr[i] - ci * qi[i], di = cr * qi[i] + ci * qr[i]; R = br + first; I = bi + first; for (int j = 0; j < 2 * kLobe; ++j) R[j] += dr * h[j]; for (int j = 0; j < 2 * kLobe; ++j) I[j] += di * h[j]; }
             }
         }
-        // both sides in one inverse FFT: left comes out as its real part, right as its imaginary one
+        turn(); for (int i = 0; i < n; ++i) { acc[0][i] += re[i]; acc[1][i] += (stereo ? im : re)[i]; }
+        if (airy) { // the air: noise in the same shape. Its frames have nothing in common, so they meet under a sine window, which keeps their power level
+            for (auto& v : spec) std::fill(v.begin(), v.end(), 0.f); shake = shake * 1664525u + 1013904223u; rnd = noise + (shake >> 8) % (kNoiseTab - 4 * half);
+            for (int z = 0; z < kZones; ++z) {
+                const int a = std::clamp((int)(mid[z] * n / sr + .5f), 1, half), b = std::clamp((int)(mid[z + 1] * n / sr + .5f), 1, half); if (a == b) continue; float e = hiss * wash[z]; const float up = (hiss * wash[z + 1] - e) / (b - a); e += .5f * up;
+                for (int i = a; i < b; ++i, e += up) { const float *r = rnd + 4 * i; ar[i] = e * r[0]; ai[i] = e * r[1]; if (stereo) { const float x = e * apart * r[2], y = e * apart * r[3]; br[i] = both * ar[i] - x; bi[i] = both * ai[i] - y; ar[i] = both * ar[i] + x; ai[i] = both * ai[i] + y; } }
+            }
+            turn(); for (int i = 0; i < n; ++i) { acc[0][i] += arch[i] * re[i]; acc[1][i] += arch[i] * (stereo ? im : re)[i]; }
+        }
+    }
+    void turn() { // both sides in one inverse FFT: left comes out as its real part, right as its imaginary one
+        const int half = n / 2; const float *ar = spec[0].data() + kPad, *ai = spec[1].data() + kPad, *br = spec[2].data() + kPad, *bi = spec[3].data() + kPad;
         re[0] = im[0] = re[half] = im[half] = 0;
         if (stereo) for (int i = 1; i < half; ++i) { re[i] = .5f * (ar[i] - bi[i]); im[i] = .5f * (ai[i] + br[i]); re[n - i] = .5f * (ar[i] + bi[i]); im[n - i] = .5f * (br[i] - ai[i]); }
         else { std::copy(ar + 1, ar + half, re.begin() + 1); std::copy(ai + 1, ai + half, im.begin() + 1); std::fill(re.begin() + half, re.end(), 0.f); std::fill(im.begin() + half, im.end(), 0.f); }
         fft->inverse(re.data(), im.data());
-        const float* right = stereo ? im.data() : re.data(); for (int i = 0; i < n; ++i) { acc[0][i] += re[i]; acc[1][i] += right[i]; }
     }
     void grains() { // the hop about to be heard, through the sampler: few bits, which follow the level as they did there, and the end of its chip
         if (k->bits > 0) { const float steps = std::exp2(k->bits - 1), fall = std::exp(-1 / (.03f * sr));
@@ -120,20 +136,20 @@ private:
         if (end > 0) for (int i = 0; i < hop; ++i) { const float t = time + i / sr, g = std::clamp((end - t) / (.25f * end), 0.f, 1.f); acc[0][i] *= g; acc[1][i] *= g; }
         time += hop / sr;
     }
-    const BronzeKind *k = nullptr, *made = nullptr; float madeTune = 0, madeWidth = 0, sr = 44100, scale = 1, waver = 0, settled = 0, calm = 1, sway = 0, swayAt[4] = {}, swayBy[4] = {}, mid[kZones + 1] = {}, level[2] = {}, end = 0, time = 0;
-    int n = 1024, hop = 512, pos = 0, count = 0, from[kZones + 1] = {}; bool stereo = false; uint32_t shake = 1; const Fft* fft = nullptr; const float* noise = nullptr; Zone zone[kZones + 1] = {};
-    std::vector<float> bin, rr, ri, gain, qr, qi, pr, pi, was, re, im, spec[4], acc[2]; // one entry a mode; then one a bin or a sample
+    const BronzeKind *k = nullptr, *made = nullptr; float madeTune = 0, madeWidth = 0, hiss = 0, both = 1, apart = 0, sr = 44100, scale = 1, waver = 0, settled = 0, calm = 1, sway = 0, swayAt[4] = {}, swayBy[4] = {}, mid[kZones + 1] = {}, level[2] = {}, end = 0, time = 0;
+    int n = 1024, hop = 512, pos = 0, count = 0, from[kZones + 1] = {}; bool stereo = false, airy = false; uint32_t shake = 1; const Fft* fft = nullptr; const float* noise = nullptr; Zone zone[kZones + 1] = {};
+    std::vector<float> bin, rr, ri, gain, qr, qi, pr, pi, was, re, im, arch, spec[4], acc[2]; // one entry a mode; then one a bin or a sample
 };
 
 // The cymbals. Saved by number (a sound's Pitch): never change one once it has been released, add new ones at the end.
 // Bands: Hz, level dB, dB missing at the strike, s to come up, s to fall by 60 dB at first, and later, dB down where the later fall takes over
 inline const BronzeKind kBronzes[] = {
-    {"17 inch", 12.6f, .36f, 14, 6, .35f, 7, .6f, .11f, .13f, 3400, 1.5f, 0, 18000, 0, 8, {
-        {250, -14, 4, .15f, .5f, 6, 19.5f}, {500, -4.5f, 0, .15f, .6f, 6, 20}, {1000, -8, 5, .12f, .6f, 6, 20}, {1700, -15, 13, .12f, .7f, 7, 16},
-        {3000, -11.5f, 17, .1f, 1.4f, 7.5f, 10}, {5500, -12.5f, 17, .1f, 2, 7, 10}, {9000, -17, 13, .11f, 1.9f, 6, 11}, {16000, -23.5f, 9, .12f, 1.7f, 5, 12}}},
-    {"Machine", 12.6f, .4f, 14, 5, .35f, 3.2f, .2f, .05f, .1f, 5000, 1.5f, 6, 15800, 1.35f, 8, {
-        {250, -5, 3, .05f, .19f, 4.5f, 22}, {500, 0, 0, .05f, .21f, 4.5f, 23}, {1000, -3.5f, 2, .05f, .19f, 3.5f, 20}, {1700, -9, 5, .05f, .35f, 3.2f, 14},
-        {3000, -10, 6, .05f, 1.3f, 3.6f, 7}, {5500, -8, 5, .05f, 1.9f, 3, 7}, {9000, -13.5f, 5, .05f, 1.9f, 2.6f, 7}, {15800, -20.5f, 5, .05f, 1.8f, 2.4f, 7}}},
+    {"17 inch", 12.6f, .36f, 14, 6, .35f, 4, .42f, .09f, .13f, 3600, 1.5f, 0, 18000, 0, 8, {
+        {250, -15, 4, .12f, .34f, 2.4f, 25, .6f}, {500, -5, 0, .12f, .42f, 2.6f, 24, .6f}, {1000, -7, 3, .1f, .44f, 2.8f, 23, .65f}, {1700, -12, 9, .09f, .55f, 3.2f, 19.5f, .7f},
+        {3000, -11.5f, 14, .085f, 1.2f, 4, 11, .8f}, {5500, -11.5f, 15, .085f, 1.7f, 4.2f, 9, .85f}, {9000, -16.5f, 12, .09f, 1.7f, 3.7f, 9, .9f}, {16000, -24, 8, .1f, 1.5f, 3, 10, .95f}}},
+    {"Machine", 12.6f, .4f, 14, 5, .35f, 3, .19f, .05f, .1f, 5000, 1.5f, 6, 15800, 1.6f, 8, {
+        {250, -9, 3, .05f, .17f, 2, 25, .6f}, {500, -1, 0, .05f, .19f, 2.2f, 26, .6f}, {1000, -4, 2, .05f, .19f, 2.2f, 24, .65f}, {1700, -8.5f, 5, .05f, .32f, 2.4f, 17, .7f},
+        {3000, -9.5f, 7, .05f, 1.1f, 3, 8.5f, .8f}, {5500, -7.5f, 7, .05f, 1.8f, 3, 7, .85f}, {9000, -12.5f, 6, .05f, 1.9f, 2.7f, 7, .9f}, {15800, -19.5f, 5, .05f, 1.8f, 2.4f, 7, .95f}}},
 };
 constexpr int kNumBronzes = sizeof kBronzes / sizeof *kBronzes;
 } // namespace nb

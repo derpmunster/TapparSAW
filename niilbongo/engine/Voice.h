@@ -158,7 +158,7 @@ public:
     void hold(int samples) { gate = samples; if (stroke && samples > 0) strokeLen = std::max(samples / sr, p.attack + .02f); }
     void release() {
         if (!on || relK < 1 || (p.attack > .1f && noiseMode != NoiseBrush && noiseMode != NoiseSweep && model != Bronze)) return; // risers and swells play out whole
-        const float sec = model == Bronze ? std::clamp(.5f * p.decay, .3f, 4.f) /* a cymbal is not damped when the stick leaves it: a short note rings shorter, but still into the air */ : noiseMode == NoiseBrush ? .09f : noiseMode == NoiseSweep ? std::clamp(p.noiseDecay, .05f, 1.5f) : std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
+        const float sec = model == Bronze ? std::clamp(.8f * p.decay, .3f, 4.f) /* a cymbal is not damped when the stick leaves it: a short note rings shorter, but still into the air */ : noiseMode == NoiseBrush ? .09f : noiseMode == NoiseSweep ? std::clamp(p.noiseDecay, .05f, 1.5f) : std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
         // 1.0.11: a sweep lifts off the head over its noise decay (150 to 300 ms), as a brush does
         // 1.0.10: a brush stroke lasts as long as its note: the brush lifts off the head when the note ends
         relK = std::exp(-6.9f / (sec * sr));
@@ -243,18 +243,18 @@ public:
     float rel = 1, relK = 1; int gate = 0; // the note's release (see release())
 private:
     // 1.0.14: a bronze cymbal (Bronze.h). Pitch picks which one, Tune sizes it (1 kHz as made), Decay is how long its air rings, Tone tilts it,
-    // Snap is the stick, Noise its splash and Noise decay how long that lasts, Char how far the highs swell in and Attack how long they
-    // take, Spread how wide it sounds. At .5 the levels are the cymbal's own.
+    // Snap is the stick, Body its splash and Noise decay how long that lasts, Noise how much of it is white noise and how much ringing
+    // metal, Char how far the highs swell in and Attack how long they take, Spread how wide it sounds. At .5 it is the cymbal's own.
     void setBronze(const Sound& s, float vel) {
         const BronzeKind& kind = kBronzes[std::clamp((int)std::lround(s.pitch), 0, kNumBronzes - 1)]; BronzeHit h;
-        h.tune = s.tune / 1000; h.decay = std::max(.02f, p.decay / kind.decay); h.soft = s.velTone * (1 - vel); h.tone = 2 * std::clamp(s.tone + s.vary * .03f * rng.next(), 0.f, 1.f) - 1; h.stick = 2 * s.snap;
-        h.splash = std::pow(2 * s.noise, 1.5f); h.splashTime = std::max(.05f, p.noiseDecay / kind.splash); h.swell = 2 * s.chr; h.swellTime = s.attack / kind.swell; h.width = s.spread;
+        h.tune = s.tune / 1000; h.decay = std::max(.02f, p.decay / kind.decay); h.soft = s.velTone * std::pow(1 - vel, 1.5f); h.tone = 2 * std::clamp(s.tone + s.vary * .03f * rng.next(), 0.f, 1.f) - 1; h.stick = 2 * s.snap;
+        h.splash = std::pow(2 * s.body, 1.5f); h.air = 2 * s.noise - 1; h.splashTime = std::max(.05f, p.noiseDecay / kind.splash); h.swell = 2 * s.chr; h.swellTime = s.attack / kind.swell; h.width = s.spread;
         bronze.start(kind, h, rng);
     }
     bool renderBronze(float* out, float* right, int n) {
         const float g = 1 + p.drive * p.drive * 14, back = p.drive > 0 ? (1 + .5f * p.drive) / std::tanh(g) : 1;
         for (int i = 0; i < n; ++i, ++t) {
-            float x, y; bronze.get(x, y); x *= p.body; y *= p.body;
+            float x, y; bronze.get(x, y);
             if (p.drive > 0) { x = std::tanh(g * x) * back; y = std::tanh(g * y) * back; }
             float a = gain; if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } a *= fade; }
             if (relK < 1) { a *= rel; rel *= relK; if (rel < 1e-4f) { on = false; return false; } }

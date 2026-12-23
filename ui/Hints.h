@@ -116,6 +116,14 @@ inline const wchar_t* insHint(int model, int k) {
         {FamWind, "Growl", L"Humming into the instrument for a gritty edge"},
         {FamWind, "Players", L"One player to the left, a section to the right, each a little apart in time and tune"},
     };
+    static const wchar_t* const bass[6] = { // the Bass Guitar's knobs mean a bass player's things (1.16)
+        L"What plucks the string: a soft thumb to the left, two fingers around a third, a hard pick to the right",
+        L"Which pickup you hear: round and deep at the neck, both in the middle, tight and nasal at the bridge",
+        L"Ringing strings up to a third, then the palm on them: short and punchy, dead notes at the top",
+        L"The strings: old flatwounds to the left, round and dull, new roundwounds to the right, bright and growling",
+        L"The player: every note alike to the left, a hand's own differences from note to note to the right",
+        L"More weight under 100 Hz from the amp: natural to the left, heavy to the right"};
+    if (model == MBass) return bass[k < 0 || k > 5 ? 0 : k];
     const ModelInfo& m = kModels[model < 0 || model >= kNumInstruments ? 0 : model];
     for (const auto& e : h) if (e.family == m.family && std::strcmp(e.knob, m.knob[k < 0 || k > 5 ? 0 : k]) == 0) return e.hint;
     return kHints[engine::Ins1 + (k < 0 || k > 5 ? 0 : k)];

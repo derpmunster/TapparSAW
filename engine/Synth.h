@@ -96,7 +96,7 @@ public:
             for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked) { if (voices[k].releasing() || voices[k].orphan) voices[k].active = false; else voices[k].parked = true; }
         } else { voices[i].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock); voices[i].age = counter; }
         own(i); lastPitch = in.pitchCents; haveLast = true;
-        strumPending[i] = prev < 0 && norm[Ins6] > .005f && familyOf((int)std::lround(norm[InsModel] * (kNumInstruments - 1))) == FamGuitar; // a guitar with Strum up: settle() places it in the chord
+        strumPending[i] = prev < 0 && strums(); // a guitar with Strum up: settle() places it in the chord
     }
     // The guitars' strum (1.12, dev/GUITAR.md). Notes that arrive within 45 ms are one chord. With Strum up the chord is played as a
     // guitarist would: the notes go on the strings a guitarist would use, the chord is voiced out over the guitar's other strings
@@ -110,7 +110,7 @@ public:
     void strumAssign() {
         int idx[kAll], c = 0; for (int i = 0; i < kAll; ++i) if (strumPending[i]) { strumPending[i] = false; if (voices[i].active && !voices[i].parked) idx[c++] = i; }
         if (!c) return;
-        const int model = (int)std::lround(norm[InsModel] * (kNumInstruments - 1)); if (familyOf(model) != FamGuitar) return;
+        const int model = modelNow(); if (familyOf(model) != FamGuitar || model == MBass) return;
         const Guitar::Kind& K = Guitar::kind(model, toReal(O1Oct, norm[O1Oct]) < 1.5f); const float sr = (float)patch.sr, oct = 12 * (toReal(O1Oct, norm[O1Oct]) - 2), amount = norm[Ins6], humanAmt = norm[Ins5]; const int tn = tuningNow(); auto openS = [&](int s) { return Guitar::openOf(K, s, tn); };
         if (clock - strum.at > (int64_t)(.045f * sr)) { strum.up = clock - strum.at < (int64_t)(.8f * sr) ? !strum.up : false; strum.at = clock; strum.n = 0; }
         std::sort(idx, idx + c, [&](int a, int b) { return target[a].pitchCents < target[b].pitchCents; });
@@ -212,8 +212,9 @@ public:
     // The strings a phrase is played on (1.16): the instrument's own, as keys, so that a phrase stays where it has notes. The keys you play yourself always sound as pressed.
     ChopNeck neck() const {
         ChopNeck k; const int model = modelNow(); if (familyOf(model) != FamGuitar) return k;
-        const int oct = std::min((int)std::lround(toReal(O1Oct, norm[O1Oct])), 2); const GuitarKind::Kind& K = GuitarKind::kind(model, oct < 2); k.strings = K.strings; k.frets = GuitarKind::frets(model); k.six = K.strings == 6; k.tuning = tuningNow();
-        for (int s = 0; s < K.strings; ++s) { k.std[s] = (int)std::lround(K.open[s]) + 12 * (2 - oct); k.open[s] = (int)std::lround(Guitar::openOf(K, s, k.tuning)) + 12 * (2 - oct); } // an octave up (Osc 1's Octave at 3 or 4) the guitarist's hands stay where they are
+        const int oct = std::min((int)std::lround(toReal(O1Oct, norm[O1Oct])), 2); const GuitarKind::Kind& K = GuitarKind::kind(model, oct < 2); k.bass = model == MBass; k.strings = k.bass ? 4 : K.strings; k.frets = GuitarKind::frets(model); k.six = K.strings == 6; // a phrase stays on a bass's four strings; the low B is for your own keys
+        k.tuning = tuningNow();
+        for (int s = 0; s < k.strings; ++s) { k.std[s] = (int)std::lround(K.open[s]) + 12 * (2 - oct); k.open[s] = (int)std::lround(Guitar::openOf(K, s, k.tuning)) + 12 * (2 - oct); } // an octave up (Osc 1's Octave at 3 or 4) the guitarist's hands stay where they are
         k.shape = k.six ? ((40 - (int)std::lround(K.open[0])) % 12 + 12) % 12 : 0; return k;
     }
 
@@ -447,7 +448,7 @@ private:
             if (v < 0) { uint64_t best = ~0ull; for (int k = kVoices; k < kChopEnd; ++k) { const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } } // the oldest, fading ones first
             for (int j = 0; j < chop.sounds; ++j) if (chop.sound[j] == v) { chop.sound[j] = chop.sound[--chop.sounds]; chop.ends[j] = chop.ends[chop.sounds]; break; }
             voices[v].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock);
-            strumPending[v] = norm[Ins6] > .005f && familyOf((int)std::lround(norm[InsModel] * (kNumInstruments - 1))) == FamGuitar; // a guitar's chord in a phrase is strummed too (1.12)
+            strumPending[v] = strums(); // a guitar's chord in a phrase is strummed too (1.12)
         }
         target[v] = in; from[v] = in; arpCents[v] = 0; arpGain[v] = arpVel[v] = 1; voices[v].age = counter; own(v); lastPitch = in.pitchCents; haveLast = true;
         chopTie[v - kVoices] = {key, chop.keyNote, key >= 0 ? voices[key].age : 0, 100.f * note, g, x.vel};
@@ -457,6 +458,7 @@ private:
     }
 
     bool guitarNow() const { return familyOf(modelNow()) == FamGuitar; }
+    bool strums() const { return norm[Ins6] > .005f && guitarNow() && modelNow() != MBass; } // the bass has Low where the guitars have Strum
     int tuningNow() const { return std::clamp((int)std::lround(toReal(Tuning, norm[Tuning])), 0, 2); } // the six-string guitars' tuning (1.13)
     int modelNow() const { return (int)std::lround(norm[InsModel] * (kNumInstruments - 1)); }
     // A guitar performance's note (1.12, dev/GUITAR.md): the string and the fret as written, the capo for the key, the stroke's own
@@ -560,7 +562,7 @@ private:
     static constexpr int kBlock = 512, kSteps = kBlock / kStep;
 
     void block(float* L, float* R, int n, int remaining) {
-        settle(); rendered = counter; clock += n;
+        settle(); rendered = counter; clock += n; fretHand.rest += (float)(n / patch.sr);
         const ImprintSlot::Play& map = imprint.use(); patch.body = map.body.get();
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
@@ -723,6 +725,7 @@ private:
                 case RScoop: to = s + .2f * motion; break;
                 case RResonance: to = s + .3f * space; break;
                 case RMute: to = s - .2f * length; break; case RStrum: to = s + .25f * motion; break; case RPickup: to = s + .2f * tone; break; // the guitars (1.12)
+                case RLow: to = s + .35f * weight; break;
             }
             return std::clamp(to, 0.f, 1.f);
         }

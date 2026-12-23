@@ -5,7 +5,7 @@
   python3 dev/bench/guitars116.py check <now.tsv> [before.tsv] [--heard heard.json]            the ten checks a preset, the worst first
   python3 dev/bench/guitars116.py hears <folder of wavs> <out.json> <table.tsv>                the listening program (YAMNet) on every test line
 The numbers: tail_* seconds until 40 dB down after letting go (low key, higher keys), left1s what is left a second later, f0_* the deepest tone under
-the strongest overtone at E1 and A1, low_off the farthest any of seven low notes is from a real bass under 120 Hz, clack 800 to 1,600 Hz in the
+the strongest overtone at E1 and A1, low_off how far seven low notes are from a real bass under 120 Hz (the thinnest if any is over 3 dB under it, else the fattest), drive the distortion's Mix (0 for the clean amp), clack 800 to 1,600 Hz in the
 note, sub a guitar's share under 70 Hz, squeaks and buzz on a plain low line, vel_* soft to hard, same_* the same note again (dB), and for a pattern:
 bars alike in %, how many different rhythms in eight bars, loudest to softest stroke, ms off the grid, strokes a bar."""
 import csv, json, os, subprocess, sys
@@ -16,7 +16,7 @@ def build(root=ROOT, prog=PROG):
 def rows(out, wav=None, prog=PROG, only=None, names=None):
     if wav: os.makedirs(wav, exist_ok=True)
     if names: ps = [subprocess.Popen([prog, 'one', n] + ([wav] if wav else []), stdout=subprocess.PIPE, text=True) for n in names[:4]]; rest = names[4:]
-    else: ps = [subprocess.Popen([prog, 'rows', str(i), '4'] + ([wav] if wav else []), stdout=subprocess.PIPE, text=True) for i in range(4)]; rest = []
+    else: ps = [subprocess.Popen([prog, 'rows', str(i), '4', wav or ''] + ([only] if only else []), stdout=subprocess.PIPE, text=True) for i in range(4)]; rest = []
     head, body = None, []
     while ps:
         p = ps.pop(0); t = p.communicate()[0].splitlines()

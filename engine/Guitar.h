@@ -9,12 +9,14 @@
 // open strings ringing along, run once per synth; Stage 3 the amp and the cabinet.
 // The acoustics are measured against FluidR3's GM guitars (MIT; nothing of them ships): dev/bench/guitar_cmp.py. The solid electrics
 // are measured against real players' raw signals since 1.14 (dev/bench/realguitar.py): a sound font's single notes are steady and
-// all alike, and an amp turns that into an organ. An electric played an octave down is a bass and keeps 1.13's strings.
+// all alike, and an amp turns that into an organ. An electric played an octave down keeps 1.13's heavy strings; the Bass Guitar (1.16)
+// has strings, hands and an amp of its own (GuitarBass.h).
 #pragma once
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include "GuitarString.h"
+#include "GuitarBass.h"
 #include "GuitarBody.h"
 #include "GuitarPickup.h"
 #include "GuitarHuman.h"
@@ -42,9 +44,11 @@ struct Guitar : GuitarKind {
     }
     float sharp = 0; // this note's own cents, from the finger that presses it (1.14)
     bool rings = false, wasUp = false, solid = false; float liftMul = 1; // the lift's fade against the string's own (1.12 round 3)
+    bool bass = false; // the electric bass (1.16)
     int riseWait = 0; float riseT = 1, riseStep = 0; // the stroke's rise (1.12, round 2): the string comes up over 4 to 15 ms on an eased curve, not in a sample
     void strike(int m, const ModelIn& in, uint32_t seed, bool again) {
-        const Kind& K = kind(m, in.low); model = m; solid = K.loss > 0; const float note = noteOf(in.hz), v = std::clamp(in.vel, 0.f, 1.f), *k = in.k;
+        const Kind& K = kind(m, in.low); model = m; bass = K.electric == 4; if (bass) { strikeBass(K, in, seed, again); return; }
+        solid = K.loss > 0; const float note = noteOf(in.hz), v = std::clamp(in.vel, 0.f, 1.f), *k = in.k;
         const int s = in.string >= 0 && in.string < K.strings ? in.string : K.loss > 0 ? leadString(K, note, in.tuning) : stringFor(K, note, 0, 0, in.tuning); const float fret = std::max(note - openOf(K, s, in.tuning), 0.f); const bool open = fret < .5f && note >= openOf(K, 0, in.tuning) - .5f;
         // a string at a fret is the same every time it is played: its beats and fades come from it; only the stroke differs a little, more the harder
         rng.s = (uint32_t)(std::lround(note * 4) + 1000 * m + 97 * s) * 2654435761u | 1; Rng stroke; stroke.s = seed * 1664525u + 1013904223u | 1;
@@ -94,6 +98,24 @@ struct Guitar : GuitarKind {
         rings = true;
         if (in.hand) in.hand->jolt = std::max(in.hand->jolt, (.3f + .7f * v) * (1 - palm)); // the pick and the landing finger shake the other strings too (1.14)
     }
+    // 1.16: the electric bass. Two fingers take turns, the second a shade softer and rounder; after a rest the first one starts. Human sets how far two strokes lie apart.
+    void strikeBass(const Kind& K, const ModelIn& in, uint32_t seed, bool again) {
+        const float note = noteOf(in.hz), v = std::clamp(in.vel, 0.f, 1.f), *k = in.k; const int s = in.string >= 0 && in.string < K.strings ? in.string : stringFor(K, note); const float fret = std::max(note - K.open[s], 0.f);
+        rng.s = (uint32_t)(std::lround(note * 4) + 1000 * MBass + 97 * s) * 2654435761u | 1; Rng stroke; stroke.s = seed * 1664525u + 1013904223u | 1; auto dice = [&] { return stroke.bi() + stroke.bi() + stroke.bi(); };
+        if (again && !str[cur].quiet()) { str[cur].fadeOut(.03f); cur ^= 1; }
+        Modes& md = str[cur]; md.clear(); knock.clear(); hp = 0; wasUp = false; solid = true; lastHz = struckHz = in.hz; lastOct = 0; tap = 0; bite = 0; cents = resting = worn = 0; shelfG = wornG = 1;
+        const float pick = k[0], mute = k[2], palm = std::clamp((mute - .3f) / .45f, 0.f, 1.f), dead = std::clamp((mute - .75f) / .25f, 0.f, 1.f), loose = .4f + 1.2f * k[4]; humanAmt = k[4];
+        int turn = 0; if (in.hand) { FretHand& h = *in.hand; turn = h.rest > .45f ? 0 : h.finger; h.finger = (uint8_t)(turn ^ 1); h.rest = 0; }
+        const float second = turn && pick < .55f ? 1.f : 0.f, up = turn && pick >= .55f && in.sweep == 0 ? 1.f : 0.f; // the other finger, or the pick coming back up
+        x0 = std::pow(.1f + .9f * v, 1.25f) * K.level * std::exp2(.8f * loose * dice() - (.12f * second + .08f * up) * std::min(1.f, 2.5f * humanAmt)) * (1 - .5f * dead);
+        const BassString::Hand hand = BassString::Hand::of(pick, k[1], v, palm, std::exp2(.15f * loose * dice() + .05f * second), .5f * loose * dice() - .2f * second + .12f * up, .15f * loose * dice(), s);
+        sharp = fret < .5f ? 0 : std::clamp(2.5f * loose * dice(), -8.f, 8.f);
+        const float grip = 105 * std::pow(palm / .667f, 1.5f) + 900 * dead * dead;
+        const int pre = human.strike(K, x0, pick, v, humanAmt, true, true, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), 1 - .7f * palm); md.startLater(pre); // under the palm the tap is all but gone
+        BassString::pluck(md, K, in.hz, s, fret, .46f * (float)in.sr, x0, hand, k[3], palm, grip, std::exp2(.4f * stroke.bi()), rng); liftMul = 1;
+        riseWait = pre; riseT = 0; riseStep = 1 / ((pick >= .55f ? 1.2f : 6 + 3 * (1 - v)) * (1 + 3.2f * palm * hand.pads) * .001f * (float)in.sr); // a pick lets go at once, a finger rolls off the string, and a finger under the palm slower still: too sharp a start is what gives a modelled bass away
+        nbTap = {}; lowCut = 1 - std::exp(-6.2832f * 10 / (float)in.sr); lpK = 1; rings = true;
+    }
     void render(float* out, int len, const ModelIn& in, float gain) {
         alignas(16) float x[16] = {};
         // a hammer-on or pull-off: the note jumped under the hand within one step (not a slide, which moves a little every step), the string keeps ringing at the new length with a tap
@@ -104,7 +126,7 @@ struct Guitar : GuitarKind {
         human.block(oct, in.up, wasUp, len, in.sr, rng, in.slideRate, in.stop); lastHz = in.hz; lastOct = oct; wasUp = in.up;
         const float hz = in.hz * human.pitchRatio() * std::exp2(sharp / 1200);
         for (int b = 0; b < 2; ++b) { str[b].tune(hz, in.sr, in.up); str[b].run(x, len, 1); }
-        if (solid && struckHz > 0) shake(x, len, in.hz, (float)in.sr);
+        if (solid && !bass && struckHz > 0) shake(x, len, in.hz, (float)in.sr);
         if (riseT < 1) for (int i = 0; i < len; ++i) { if (riseWait > 0) { --riseWait; continue; } const float u = 1 - riseT; x[i] *= 1 - u * u * u * u * u; riseT = std::min(1.f, riseT + riseStep); } // ease-out quint: fast at first, easing into full level
         knock.tune(in.hz, in.sr, in.up); knock.run(x, len, 1);
         human.render(x, len, rng);

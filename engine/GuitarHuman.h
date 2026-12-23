@@ -27,7 +27,7 @@ struct Humanizer {
     float slidePos = 0, slideScale = 1, slideLevel = 1, bump = 0, bumpFall = 0, bumpG = 0; bool sliding = false; NoiseBand nbBump;   // every slide its own (pitch, loudness), and a bump as the finger crosses each fret
     float buzz = 0, buzzFall = 0, buzzPer = 0, buzzAt = 0, bzr = 0, bzi = 0, bcr = 0, bci = 0;      // a fret buzz: the string slapping a fret at twice its rate, each slap a short clack (a 1.13 resonator; it was a lowpassed impulse, 40 dB too quiet to hear)
     float scrape = 0, scrapeFall = 0, scrapeG = 0; NoiseBand nbScrape;                              // 1.13: the pick's edge raking the winding on a fast, hard down stroke, a short zip before the string lets go
-    float damp = 0, dampFall = 0;                                                                 // the fingers coming off the strings
+    float damp = 0, dampFall = 0, lpB = 0, dampK = 0;                                             // the fingers coming off the strings; dampK: on a bass a soft thud under 200 Hz (1.16)
     float wob = 0, wobTo = 0, wobCents = 0; int wobLeft = 0;                                      // the pitch wobble, in cents
     float human = 0, x0 = 0, sr = 48000; bool woundString = false, electric = false, solid = false;
     // Strum timing slop: how many samples early (negative) or late this string's stroke lands, 3 to 8 ms at Human 1.
@@ -57,7 +57,7 @@ struct Humanizer {
         if (hard && wound && sweepMs > 0 && sweepMs < 16 && v > .6f && human > 0 && muted < .5f) { scrape = x0 * 2.0f * human * v * (elec ? .6f : 1.f) * (.8f + .4f * std::fabs(rng.bi())); scrapeFall = std::exp(-1 / ((.003f + .001f * pre / std::max(1.f, .001f * sr)) * sr)); scrapeG = NoiseBand::coefG(3000 + 1500 * std::fabs(rng.bi()), sr); }
         slide = slideTo = 0; slideMax = x0 * .03f * human * (wound ? 1.f : .3f) * (elec ? .5f : 1.f); slHz = slTo = wound ? 1600 : 2400; slPh = 0; slNoiseG = NoiseBand::coefG(slHz, sr);
         slidePos = 0; sliding = false; bump = 0; bumpG = NoiseBand::coefG(wound ? 3000 : 4000, sr); bumpFall = std::exp(-1 / (.003f * sr));
-        damp = 0; solid = K.loss > 0; dampFall = std::exp(-1 / ((solid ? .01f : .03f) * sr));
+        damp = 0; solid = K.loss > 0; dampK = K.electric == 4 ? 1 - std::exp(-6.2832f * 170 / sr) : 0; dampFall = std::exp(-1 / ((dampK > 0 ? .02f : solid ? .01f : .03f) * sr));
         wobCents = 3 * human; wob = wobTo = 0; wobLeft = 0;
         return pre;
     }
@@ -66,7 +66,7 @@ struct Humanizer {
     // At the start of a block: the pitch moved `octaves` since the last block (a slide whistles while it moves), the key is `up`.
     // `slideSemis`: a finger slide under way, in semitones a second (the pitch then steps fret by fret; the whistle follows the finger's speed, not the steps).
     void block(float octaves, bool up, bool wasUp, int n, double sampleRate, Rng& rng, float slideSemis = 0, float stop = 1) {
-        sr = (float)sampleRate; if (up && !wasUp) damp = solid ? x0 * (stop > 1 ? kThud : .5f * kThud) * (.5f + .7f * human) : x0 * .015f * human; // 1.14, a solid electric: the pick or the palm landing on the string is a dull thud in the pickup, 12 to 15 dB under the note
+        sr = (float)sampleRate; if (up && !wasUp) damp = dampK > 0 ? x0 * 1.1f * human : solid ? x0 * (stop > 1 ? kThud : .5f * kThud) * (.5f + .7f * human) : x0 * .015f * human; // 1.14, a solid electric: the pick or the palm landing on the string is a dull thud in the pickup, 12 to 15 dB under the note
         const float speed = slideSemis > 0 ? slideSemis / 12 : std::fabs(octaves) * sr / n; // octaves a second: a slide of a fourth in 100 ms is 4
         if (speed > .02f) { if (!sliding) { sliding = true; slideScale = .75f + .5f * std::fabs(rng.bi()); slideLevel = .6f + .7f * std::fabs(rng.bi()); slidePos = 0; } // a new slide: its own pitch and pressure
             if (octaves != 0) slideUp = octaves > 0; slTo = std::clamp((woundString ? 1300.f : 2000.f) * std::pow(speed * .5f, .7f) * slideScale * (slideUp ? 1.1f : 1.f), 600.f, 4500.f); // the whistle's pitch follows the speed of the hand along the winding
@@ -93,7 +93,8 @@ struct Humanizer {
         if (bump > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += bump * nbBump.next(rng.bi(), bumpG, .8f); bump *= bumpFall; }
         if (scrape > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += scrape * nbScrape.next(rng.bi(), scrapeG, .35f); scrape *= scrapeFall; }
         if (buzz > 1e-5f || std::fabs(bzr) + std::fabs(bzi) > 1e-6f) for (int i = 0; i < len; ++i) { buzzAt += 1; if (buzz > 1e-5f && buzzAt >= buzzPer) { buzzAt -= buzzPer; bzr += buzz * (.7f + .3f * rng.bi()); } const float a = bzr * bcr - bzi * bci; bzi = bzr * bci + bzi * bcr; bzr = a; x[i] += bzi; buzz *= buzzFall; }
-        if (damp > 1e-5f) for (int i = 0; i < len; ++i) { lp += (rng.bi() - lp) * .08f; x[i] += damp * lp; damp *= dampFall; }
+        if (damp > 1e-5f && dampK > 0) for (int i = 0; i < len; ++i) { lp += (rng.bi() - lp) * dampK; lpB += (lp - lpB) * dampK; x[i] += damp * lpB; damp *= dampFall; }
+        else if (damp > 1e-5f) for (int i = 0; i < len; ++i) { lp += (rng.bi() - lp) * .08f; x[i] += damp * lp; damp *= dampFall; }
     }
 };
 

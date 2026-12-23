@@ -60,3 +60,27 @@ a synthesizer.
 After Part 1 (`dev/run-116/part1.tsv`): stops 5, low end 19, noises 0, room 2, loudness 99, soft to hard 86, same note 184, pattern 48,
 heard as itself 91 (five more than before: without the rooms some sounds are barer; Parts 2 to 4 are about those).
 What isn't a guitar: `dev/bench/same116.cpp`, 1,054 presets and 1,800 phrases on synth sounds, identical to 1.15.0 bit for bit.
+
+## Part 2: the Bass Guitar (`engine/GuitarBass.h`, `tools/basses_116.py`), all kept
+
+Measured against 192 single notes of three basses (fingers, pick, palm) and 17 recorded lines played again on ours, note for note.
+The listening program's score for "Bass guitar" on those lines, median: recorded .49, ours .12 at first and .33 now, first of all
+instruments in every line. Lines put together from single recorded notes score .24 to .53 with fingers (ours .27 to .39), .17 to .30
+with a pick (ours .30 to .33), .11 to .25 under the palm (ours .22 to .33), so what is left is mostly in what players do between notes.
+
+| Step | Hypothesis | Change | Result |
+| --- | --- | --- | --- |
+| 2.1 | A bass is geometry: two fixed places, the hand's and the pickup's, decide every partial, and a fret only moves the partials along that curve | A new instrument with five strings (a low B under the four), up to 88 partials to 7 kHz, stiffness per string, the pluck and the pickup as places | Partials follow the recordings within a few dB; .12 |
+| 2.2 | The highs ring too long and too evenly | Fades fitted to the recordings: 3 dB a second at the bottom, 15 at 500 Hz, then with the cube of the frequency, by the age of the strings (Tone) | .25 |
+| 2.3 | A note's end clicks | A bass's note ends in a soft thud under 170 Hz | .30 |
+| 2.4 | Starts are too sharp, and every stroke is the same | A finger rolls off in 6 to 9 ms (slower under the palm), a pick in 1.2; two fingers take turns; dice for loudness, brightness and place | .33 |
+| 2.5 | A fuzz eats the bottom it stands on | What lies under 130 Hz goes past the distortion clean, crossed over in step (`BassRig::bottom`) | Low E's deepest tone under the fuzz -18 to -6 dB under the strongest; soft to hard 2.6 to 3.6 dB |
+| 2.6 | A muted string's highs are gone at once, so notes made equal at the start are not equal | Made equal over the first half second | Steps between neighbouring semitones, low B up two octaves: 2 dB or less on 15 presets, 2.5 on Palm Mute Bass (C#2 to D2, onto the next string) |
+
+The amp (`BassRig`): a light compressor, Low (a shelf under 100 Hz, 0 to 10 dB), a bass speaker. Low at 0 gives the recorded balance
+(E1 +3.9, G1 +.5, A1 -.5, B1 -1.3, C2 +5.3, D2 -.9, E2 +.9 dB under 120 Hz). He asked for more bottom, so the presets turn Low up, and the
+low-end check asks for no less than a real bass and allows 9 dB more. Asked of a driven amp in the checks: soft to hard 1.5 dB and the
+same note .3 dB apart, since an overdriven amp levels strokes on a real one too.
+
+What a voice costs: .53 to .79 % of a core (a guitar's .78 to .95, the bass presets of 1.15.0 .80 to .92). Projects from 1.12 to 1.15
+keep their instrument (flag 64 in the state's header). What isn't a guitar: identical to 1.15.0 bit for bit.

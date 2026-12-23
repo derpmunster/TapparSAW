@@ -2,6 +2,8 @@
 //   guitars116 rows <from> <step> [wav folder]    one line of numbers a preset (tab separated, the names on the first line), and its test line as a wav
 //   guitars116 one "<preset>" [wav folder]        the same for one preset
 //   guitars116 range [from step]                  every phrase in every key on every guitar and bass: notes outside the instrument
+//   guitars116 notes "<preset>" <wav folder> [vel]  single notes from the lowest string up two octaves, 1.2 s each, as wavs named by the note they sound
+//   guitars116 line "<preset>" <notes.txt> <out.wav>  plays a list of notes (seconds on, seconds off, note as it sounds, velocity 0..1), one a line
 //   guitars116 low "<preset>"                     every semitone from low B up two octaves, three velocities: loudness, deepest tone
 // Compile from the repository root: g++ -std=c++17 -O2 -w dev/bench/guitars116.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/g116
 #include <algorithm>
@@ -90,7 +92,8 @@ static void line(int preset, const char* folder) {
         if (!K.bass && !i) { const Spec q = spec(m, .05, .5); sub = dB(q.band(16, 70)) - dB(q.band(16, 16000)); } }
     double lowOff = 0, clack = 0; if (K.bass) { static const int st[7] = {0, 3, 5, 7, 8, 10, 12}; static const double fing[7] = {-5.4, -2.0, -2.0, -3.6, -8.5, -8.0, -6.2}, pick[7] = {-10.1, -5.3, -4.5, -9.0, -14.6, -12.2, -11.1}; double lo[7], tot = 0;
         for (int i = 0; i < 7; ++i) { Rig r(preset); plain(r); r.run(.05); r.on(K.low + st[i], .75f); r.run(.6); const Spec q = spec(r.mono(), .08, .47); lo[i] = q.band(20, 120); if (i == 2) tot = q.band(20, 10000); if (!i) clack = dB(q.band(800, 1600)) - dB(q.band(20, 10000)); }
-        double o1 = 0, o2 = 0; for (int i = 0; i < 7; ++i) { const double v = dB(lo[i]) - dB(tot), a = v - fing[i], b = v - pick[i]; if (std::fabs(a) > std::fabs(o1)) o1 = a; if (std::fabs(b) > std::fabs(o2)) o2 = b; } lowOff = std::fabs(o1) < std::fabs(o2) ? o1 : o2; }
+        double n1 = 99, x1 = -99, n2 = 99, x2 = -99; for (int i = 0; i < 7; ++i) { const double v = dB(lo[i]) - dB(tot); n1 = std::min(n1, v - fing[i]); x1 = std::max(x1, v - fing[i]); n2 = std::min(n2, v - pick[i]); x2 = std::max(x2, v - pick[i]); }
+        const double o1 = n1 < -3 ? n1 : x1, o2 = n2 < -3 ? n2 : x2; lowOff = std::fabs(o1) < std::fabs(o2) ? o1 : o2; } // the thinnest of the seven notes if it is too thin, or else the fattest
     std::printf("\t%.2f\t%.2f\t%.0f\t%.1f\t%.1f\t%.1f\t%.1f\t%.1f", worst[0], worst[1], left, K.bass ? f0[0] : 0., K.bass ? f0[1] : 0., K.bass ? lowOff : 0., K.bass ? clack : 0., K.bass ? 0. : sub);
     // squeaks and buzz: a plain low line of 32 eighths, normal, then hard
     static const int jump[32] = {0, 3, 5, 7, 0, 7, 10, 5, 0, 5, 3, 8, 7, 3, 0, 7, 12, 17, 13, 20, 15, 12, 19, 14, 12, 18, 15, 24, 19, 12, 16, 13}; int sq = 0, bzN = 0, bzH = 0; double bzT = -99, sqT = -99;
@@ -115,11 +118,11 @@ static void line(int preset, const char* folder) {
           else { const int b = K.model == MUkulele ? 0 : K.model == MMandolin ? 5 : K.model == MBanjo ? 5 : 0; static const int c[4][4] = {{5, 12, 17, 20}, {1, 13, 17, 20}, {8, 12, 15, 20}, {3, 10, 15, 19}}; for (int q = 0; q < 4; ++q) { const int k0 = K.low + b; play({k0 + c[q][0] + (K.model == MUkulele ? 0 : 0), k0 + c[q][1], k0 + c[q][2], k0 + c[q][3]}, .9, .1, .75f); play({k0 + c[q][2]}, .23, .02, .7f); play({k0 + c[q][3]}, .23, .02, .75f); play({k0 + c[q][3] + 2}, .23, .02, .65f); play({k0 + c[q][3] + 4}, .23, .02, .8f); } }
           r.run(1); std::printf("\t\t\t\t\t");
       }
-      double top = 0; for (size_t i = 0; i < r.L.size(); ++i) top = std::max(top, (double)std::max(std::fabs(r.L[i]), std::fabs(r.R[i]))); std::printf("\t%.1f\t%.2f\n", loudness(r.L, r.R), top);
+      double top = 0; for (size_t i = 0; i < r.L.size(); ++i) top = std::max(top, (double)std::max(std::fabs(r.L[i]), std::fabs(r.R[i]))); const int dt = (int)std::lround(toReal(DistType, r.s.norm[DistType])); std::printf("\t%.1f\t%.2f\t%.2f\n", loudness(r.L, r.R), top, dt == Effects::CleanAmp ? 0. : toReal(DistMix, r.s.norm[DistMix]));
       if (folder) { std::string n = P.name; for (char& ch : n) if (ch == ' ' || ch == '/') ch = '_'; wav(std::string(folder) + "/" + n + ".wav", r.L, r.R); } }
     std::fflush(stdout);
 }
-static const char* kHead = "name\tcat\tmodel\toct\tmute\trv\trvdec\tdl\tpat\ttail_lo\ttail_mid\tleft1s\tf0_E1\tf0_A1\tlow_off\tclack\tsub\tsqueaks\tsqueak_db\tbuzz_n\tbuzz_h\tbuzz_db\tvel_lev\tvel_bri\tsame_lev\tsame_bri\talike\trhythms\tdyn\ttiming\tstrokes\tloud\tpeak";
+static const char* kHead = "name\tcat\tmodel\toct\tmute\trv\trvdec\tdl\tpat\ttail_lo\ttail_mid\tleft1s\tf0_E1\tf0_A1\tlow_off\tclack\tsub\tsqueaks\tsqueak_db\tbuzz_n\tbuzz_h\tbuzz_db\tvel_lev\tvel_bri\tsame_lev\tsame_bri\talike\trhythms\tdyn\ttiming\tstrokes\tloud\tpeak\tdrive";
 
 // Every phrase in every key: what the synth would play on each guitar and bass, without making the sound.
 static int range(int from, int step) {
@@ -138,8 +141,13 @@ static void low(int preset) { Rig a(preset); const Use K = kindOf(preset, a.s); 
 
 int main(int argc, char** argv) {
     const std::string mode = argc > 1 ? argv[1] : ""; if (mode == "range") return range(argc > 3 ? atoi(argv[2]) : 0, argc > 3 ? atoi(argv[3]) : 1); if (mode == "low" && argc > 2) return low(find(argv[2])), 0;
+    if (mode == "notes" && argc > 3) { const int p = find(argv[2]); Rig a(p); const Use K = kindOf(p, a.s); const int oct = 12 * (2 - (int)std::lround(toReal(O1Oct, a.s.norm[O1Oct])));
+        for (int n = K.low - (K.model == 33 ? 5 : 0); n <= K.low + 24; ++n) { Rig r(p); r.s.set(SeqOn, 0); r.run(.05); r.on(n, argc > 4 ? atof(argv[4]) : .7f); r.run(1.2); wav(std::string(argv[3]) + "/" + std::to_string(n - oct) + ".wav", r.L, r.R); } return 0; }
+    if (mode == "line" && argc > 4) { const int p = find(argv[2]); Rig r(p); const int oct = 12 * (2 - (int)std::lround(toReal(O1Oct, r.s.norm[O1Oct]))); struct N { double a, b; float n, v; int id = -1; }; std::vector<N> q; if (FILE* f = std::fopen(argv[3], "r")) { N x; while (std::fscanf(f, "%lf %lf %f %f", &x.a, &x.b, &x.n, &x.v) == 4) q.push_back(x); std::fclose(f); }
+        r.s.set(SeqOn, 0); double end = 0; for (auto& x : q) end = std::max(end, x.b); const long total = (long)((end + 1) * SR); for (long i = 0; i < total; i += 96) { const double t = i / SR; for (auto& x : q) if (x.id >= 0 && t >= x.b) { r.s.noteOff(x.id); x.id = -2; } for (auto& x : q) if (x.id == -1 && t >= x.a) x.id = r.on((int)x.n + oct, x.v); r.run(96 / SR); }
+        wav(argv[4], r.L, r.R); return 0; }
     if (mode == "one" && argc > 2) { std::puts(kHead); line(find(argv[2]), argc > 3 ? argv[3] : nullptr); return 0; }
     if (mode != "rows" || argc < 4) return std::fprintf(stderr, "see the head of dev/bench/guitars116.cpp\n"), 2;
     const int from = atoi(argv[2]), step = atoi(argv[3]); std::puts(kHead); int k = 0;
-    for (int i = 0; i < kNumPresets; ++i) { float m = 0; for (auto& q : kPresets[i].set) if (q.first == InsModel) m = q.second; if (familyOf((int)m) == FamGuitar && k++ % step == from) line(i, argc > 4 ? argv[4] : nullptr); }
+    for (int i = 0; i < kNumPresets; ++i) { float m = 0; for (auto& q : kPresets[i].set) if (q.first == InsModel) m = q.second; if (familyOf((int)m) == FamGuitar && (argc <= 5 || !std::strcmp(kCategories[kPresets[i].category], argv[5])) && k++ % step == from) line(i, argc > 4 && argv[4][0] ? argv[4] : nullptr); }
 }

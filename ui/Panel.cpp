@@ -523,7 +523,7 @@ private:
     }
     std::vector<MenuItem> instrumentMenu() const {
         static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars", {MNylon, MSteel, MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo}},
-            {L"Harp and bass", {MHarp, MPluckBass}}, {L"Strings", {MViolin, MCello, MDouble, MStrings, MPizz}}, {L"Brass", {MTrumpet, MMuted, MTrombone, MHorn, MBrass}}, {L"Woodwinds", {MFlute, MClarinet, MOboe, MSax}}};
+            {L"Basses and harp", {MBass, MPluckBass, MHarp}}, {L"Strings", {MViolin, MCello, MDouble, MStrings, MPizz}}, {L"Brass", {MTrumpet, MMuted, MTrombone, MHorn, MBrass}}, {L"Woodwinds", {MFlute, MClarinet, MOboe, MSax}}};
         std::vector<MenuItem> out; const int now = model();
         for (const auto& g : groups) { MenuItem f{0, g.name}; for (int m : g.models) { MenuItem it{200 + m, wideText(kInstruments[m]), m == now}; it.grayed = !modelBuilt(m); f.sub.push_back(it); } out.push_back(f); }
         return out;
@@ -1730,7 +1730,8 @@ private:
             const float ky = fam == FamPiano ? y : y + 26, kh = y + h - ky, kw = w / 21; g.DrawRectangle(&p, x + 1, ky, w - 2, kh - 1); for (int i = 1; i < 21; ++i) { const bool low = i % 7 != 3 && i % 7 != 0; const float from = low ? kh * .6f : 0; fill(g, {x + kw * i - .5f, ky + from, 1, kh - from}, ink); if (low) fill(g, {x + kw * i - kw * .3f, ky, kw * .6f, kh * .6f}, ink); }
             if (fam == FamEPiano) for (int i = 0; i < 21; ++i) { const float len = 20 - i * .6f, cx = x + kw * (i + .5f); g.DrawLine(&p, cx, ky - 3, cx, ky - 3 - len); }
         } else if (fam == FamGuitar) { // the neck: as many strings as it has, heavy to light, and frets that close up towards the body
-            const int n = std::clamp(Guitar::kind(model()).strings, 2, 12); for (int i = 0; i < n; ++i) { const float sy = y + 6 + (h - 12) * i / (n - 1); fill(g, {x, sy - 1, w, 1 + std::floor(3.f * i / n)}, ink); } float at = 0, gap = 62; fill(g, {x, y, 4, h}, ink); for (int i = 0; i < 9 && at + gap < w; ++i) { at += gap; gap *= .9439f * .94f; fill(g, {x + at, y, 1, h}, skin().quiet); }
+            const bool bass = model() == MBass; const int n = bass ? 4 : std::clamp(Guitar::kind(model()).strings, 2, 12); for (int i = 0; i < n; ++i) { const float sy = y + 6 + (h - 12) * i / (n - 1); fill(g, {x, sy - 1, w, (bass ? 2 : 1) + std::floor(3.f * i / n)}, ink); } float at = 0, gap = bass ? 78 : 62; // a bass has four, thicker, over longer frets
+             fill(g, {x, y, 4, h}, ink); for (int i = 0; i < 9 && at + gap < w; ++i) { at += gap; gap *= .9439f * .94f; fill(g, {x + at, y, 1, h}, skin().quiet); }
         } else if (fam == FamPluck) { // one string of four is plucked
             for (int i = 0; i < 4; ++i) { const float sy = y + 8 + (h - 16) * i / 3; if (i == 1) { g.DrawBezier(&p, PointF(x, sy), PointF(x + w * .2f, sy - 26), PointF(x + w * .3f, sy - 14), PointF(x + w, sy)); g.DrawBezier(&thin, PointF(x, sy), PointF(x + w * .2f, sy + 26), PointF(x + w * .3f, sy + 14), PointF(x + w, sy)); } else g.DrawLine(&p, x, sy, x + w, sy); }
         } else if (fam == FamBowed) { // four strings and the bow across them

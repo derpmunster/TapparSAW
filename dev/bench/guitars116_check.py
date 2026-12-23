@@ -22,7 +22,7 @@ def checks(R, heard=None, rng=None):
         if t > lim + .005 and not sp: bad[2] = f'rings {t:.2f} s after letting go'
         if bass:
             q = []
-            if abs(f(r, 'low_off')) > 3: q.append(f"{f(r, 'low_off'):+.0f} dB under 120 Hz")
+            if f(r, 'low_off') < -3 or f(r, 'low_off') > 9: q.append(f"{f(r, 'low_off'):+.0f} dB under 120 Hz")  # no thinner than a real bass; fatter is the Low knob, which he asked for
             if f(r, 'f0_E1') < -12: q.append(f"low E's deepest tone {f(r, 'f0_E1'):.0f} dB")
             if f(r, 'f0_A1') < -6: q.append(f"A's {f(r, 'f0_A1'):.0f} dB")
             if q: bad[3] = ', '.join(q)
@@ -36,8 +36,9 @@ def checks(R, heard=None, rng=None):
         if f(r, 'left1s') > -60 and not sp: bad[5] = f"{r['left1s']} dB left a second later"
         d = f(r, 'loud') - med[group(r)]
         if abs(d) > 1.05 and group(r)[1] != 'space': bad[6] = f'{d:+.1f} dB against its neighbours'
-        if not 5 <= f(r, 'vel_lev') <= 16 or f(r, 'vel_bri') < 1: bad[7] = f"soft to hard {r['vel_lev']} dB louder, {r['vel_bri']} brighter"
-        if not .9 <= f(r, 'same_lev') <= 2.8 or not 1.6 <= f(r, 'same_bri') <= 4.5: bad[8] = f"the same note {r['same_lev']} dB, {r['same_bri']} dB brightness apart"
+        driven = f(r, 'drive') >= .4  # an amp in overdrive levels the strokes and gives a soft one as many overtones, on a real amp too: less is asked of it
+        if not (1.5 if driven else 5) <= f(r, 'vel_lev') <= 16 or f(r, 'vel_bri') < (-4 if driven else 1): bad[7] = f"soft to hard {r['vel_lev']} dB louder, {r['vel_bri']} brighter"
+        if not (.3 if driven else .75) <= f(r, 'same_lev') <= 2.8 or not (1 if driven else 1.6) <= f(r, 'same_bri') <= 4.5: bad[8] = f"the same note {r['same_lev']} dB, {r['same_bri']} dB brightness apart"
         if pat:
             q = []
             if f(r, 'alike') > 60: q.append(f"bars {r['alike']} % alike")

@@ -22,11 +22,12 @@ namespace engine {
 
 enum Family { FamOff, FamEPiano, FamPiano, FamPluck, FamBrass, FamBowed, FamWind, FamGuitar }; // FamGuitar since 1.12: the guitars of Guitar.h (Nylon and Steel Guitar moved there from FamPluck)
 enum ModelId { MOff, MTine, MReed, MFm, MGrand, MUpright, MFelt, MNylon, MSteel, MHarp, MPluckBass, MPizz, MTrumpet, MMuted, MTrombone, MHorn, MBrass, MViolin, MCello, MDouble, MStrings, MFlute, MClarinet, MOboe, MSax,
-                 MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo }; // 1.12: more guitars, appended (saved projects count on the order)
-static_assert(MBanjo + 1 == kNumInstruments, "every instrument has a model");
+                 MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo, // 1.12: more guitars, appended (saved projects count on the order)
+                 MBass };                                                                 // 1.16: the electric bass
+static_assert(MBass + 1 == kNumInstruments, "every instrument has a model");
 
 // What a knob does, so the Shape knobs under the window can turn the right ones on any instrument.
-enum KnobRole : uint8_t { RTone, RBody, RDecay, RNoise, RRelease, RVibrato, RAttack, RPlayers, RShimmer, RBell, RScoop, RTremolo, RResonance, RPosition, RGrowl, RMute, RStrum, RPickup }; // RMute, RStrum, RPickup: the guitars (1.12)
+enum KnobRole : uint8_t { RTone, RBody, RDecay, RNoise, RRelease, RVibrato, RAttack, RPlayers, RShimmer, RBell, RScoop, RTremolo, RResonance, RPosition, RGrowl, RMute, RStrum, RPickup, RLow }; // RMute, RStrum, RPickup: the guitars (1.12); RLow: the bass's low end (1.16)
 struct ModelInfo { int family; const char* knob[6]; KnobRole role[6]; float def[6]; };
 inline const ModelInfo kModels[kNumInstruments] = {
     {FamOff, {"", "", "", "", "", ""}, {RTone, RTone, RTone, RTone, RTone, RTone}, {.5f, .5f, .5f, .5f, .5f, .5f}},
@@ -62,6 +63,7 @@ inline const ModelInfo kModels[kNumInstruments] = {
     {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.35f, .5f, .3f, .5f, .3f, .4f}},  // Ukulele
     {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.7f, .5f, .3f, .5f, .35f, .35f}}, // Mandolin
     {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.75f, .5f, .3f, .5f, .4f, .3f}},  // Banjo
+    {FamGuitar, {"Pick", "Pickup", "Mute", "Tone", "Human", "Low"}, {RTone, RPickup, RMute, RTone, RNoise, RLow}, {.35f, .5f, .3f, .5f, .35f, .4f}},     // Bass Guitar (1.16): Low in the place of Strum
 };
 inline int familyOf(int model) { return kModels[std::clamp(model, 0, kNumInstruments - 1)].family; }
 inline bool modelBuilt(int model) { return familyOf(model) != FamOff; } // every family is made (the window greyed the ones still to come while 1.11 was built)
@@ -83,7 +85,7 @@ inline float exp2Fast(float x) {
 
 // The guitarist's fret hand, one per synth and shared by its voices (1.12). `jolt` is how hard the hands have just moved (0 to 1), which sets the strings that are not
 // played ringing (GuitarChamber), and `holding` whether any string is held now: between phrases the player keeps a hand on all of them (1.14).
-struct FretHand { float jolt = 0; bool holding = false; };
+struct FretHand { float jolt = 0; bool holding = false; uint8_t finger = 0; float rest = 9; }; // `finger`: whose turn it is of a bassist's two; `rest`: seconds since the last stroke (1.16)
 
 // What the voice tells a model every control step.
 struct ModelIn {

@@ -22,12 +22,12 @@ struct GuitarKind {
         float tau, per, fd, aft, aftTau;             // the fade at middle C in s (60 dB), halving every per semitones; Hz above which partials fade faster; the slow swing's share and its longer fade
         float pickHz, place, noiseHz, level, hpHz, radHz; // the pick's brightness, where it plucks (from the bridge, of the length), its scrape, the model's level, where the body stops radiating, up to where it radiates better the higher the partial
         float body[6][3];                            // Hz, Q, dB: the body's resonances, or for an electric the pickup's (body[0]) and the hollow body's
-        int electric;                                // 0 acoustic, 1 single coil, 2 humbucker, 3 hollow body
+        int electric;                                // 0 acoustic, 1 single coil, 2 humbucker, 3 hollow body, 4 the electric bass
         int courses;                                 // 1 single strings, 2 pairs in unison, 3 the twelve-string's octave pairs on the lower four
         float tilt = 0;                              // how much brighter each string is plucked than the one below it, in octaves of pickHz (1.13): heavy wound strings are dark, thin ones bright
         float loss = 0;                              // 1.14, the solid electrics: how much faster a partial fades per Hz, in nepers a second (0: the older fd law)
     };
-    enum { KNylon, KSteel, KParlour, KTwelve, KSingle, KHumbucker, KJazz, KUkulele, KMandolin, KBanjo, KSingleBass, KHumbuckerBass, kKinds };
+    enum { KNylon, KSteel, KParlour, KTwelve, KSingle, KHumbucker, KJazz, KUkulele, KMandolin, KBanjo, KSingleBass, KHumbuckerBass, KBass, kKinds };
     static const Kind& kindAt(int i) {
         static const Kind k[kKinds] = {
             {6, {40, 45, 50, 55, 59, 64}, {4e-5f, 3e-5f, 2.5e-5f, 1.5e-5f, 1.2e-5f, 1e-5f}, 1.52f, 33, 7100, .14f, 3.72f, 3440, .157f, 2575, 1.11f, 41, 195, {{100, 7, 8.5f}, {200, 5, 5}, {420, 5, -4.8f}, {1050, 2, -4.4f}, {1700, 3, -4}, {2800, 3, 4.5f}}, 0, 1, .45f},      // nylon: the classical guitar (fitted again in 1.13 cycle 23: 20.8 -> 18.3; level 1.25 -> 1.11 keeps the presets where they were; cycle 51: tilt .45, 18.3 -> 16.7)
@@ -42,6 +42,7 @@ struct GuitarKind {
             {5, {50, 55, 59, 62, 67, 0}, {4e-5f, 3e-5f, 2.5e-5f, 2e-5f, 2e-5f, 0}, .58f, 21, 9620, .273f, 2.5f, 6740, .109f, 3500, 1.9f, 49, 877, {{330, 2.5f, 7.5f}, {650, 2, 3}, {1300, 2, -3.7f}, {2600, 2, -1.2f}, {4500, 2, 2}, {0, 1, 0}}, 0, 1},             // banjo: a drum head for a body (fitted; refitted 1.13 cycle 16, 19.68 -> 18.2)
             {6, {28, 33, 38, 43, 47, 52}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.15f, 29.9f, 8450, .062f, 2.73f, 3000, .155f, 3000, 1.06f, 42, 266, {{4085, 2.18f, 9.2f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1, .8f}, // a bass on the single coil and on the humbucker, an octave down: heavy strings of its own, as 1.13 fitted them; since 1.16 they start at a bass's low E, and no longer play every note under E2 as one open string
             {6, {28, 33, 38, 43, 47, 52}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.8f, 33, 5500, .12f, 3.5f, 3600, .12f, 2800, 1.26f, 45, 380, {{2700, 1.1f, 6.5f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 2, 1, .8f},
+            {5, {28, 33, 38, 43, 23, 0}, {1.2e-4f, .9e-4f, .45e-4f, .3e-4f, 1.5e-4f, 0}, 3, 30, 3000, .15f, 2, 2000, .142f, 2000, 1.f, 12, 1, {{0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 4, 1, 0, 1e-3f}, // the electric bass (1.16): E A D G and, last, a low B for the keys under E; its tone is made in GuitarBass.h
         };
 #ifdef TAPPARSAW_BENCH // dev/bench/guitar_fit.py tries values from GKIND="<kind> name=value ..." without a rebuild
         static Kind b[kKinds]; static bool init = false;
@@ -56,13 +57,13 @@ struct GuitarKind {
         return k[std::clamp(i, 0, kKinds - 1)];
 #endif
     }
-    static int kindOf(int model) { return model == MNylon ? KNylon : model == MSteel ? KSteel : std::clamp(model - MParlour + (int)KParlour, (int)KParlour, (int)KBanjo); }
+    static int kindOf(int model) { return model == MBass ? KBass : model == MNylon ? KNylon : model == MSteel ? KSteel : std::clamp(model - MParlour + (int)KParlour, (int)KParlour, (int)KBanjo); }
     // `low`: played an octave down. The electrics become a bass; a steel-string becomes a baritone, B to B; the others get strings an octave under their own (1.16: until then they kept a guitar's, and all the notes under E2 were the open low E).
     static const Kind& kind(int model, bool low = false) {
-        const int k = kindOf(model); if (!low) return kindAt(k); if (k == KSingle || k == KHumbucker) return kindAt(k == KSingle ? KSingleBass : KHumbuckerBass);
+        const int k = kindOf(model); if (!low || k == KBass) return kindAt(k); if (k == KSingle || k == KHumbucker) return kindAt(k == KSingle ? KSingleBass : KHumbuckerBass);
         static const struct Low { Kind k[kKinds]; Low() { for (int i = 0; i < kKinds; ++i) { k[i] = kindAt(i); for (int s = 0; s < k[i].strings; ++s) k[i].open[s] -= i == KSteel ? 5 : 12; } } } deep; return deep.k[k];
     }
-    static int frets(int model) { switch (model) { case MNylon: case MParlour: case MTwelve: return 19; case MSteel: case MJazzGuitar: case MMandolin: return 20; case MUkulele: return 15; case MBanjo: return 17; default: return 22; } } // the banjo's short fifth string is its highest: its 17th fret is the others' 22nd
+    static int frets(int model) { switch (model) { case MNylon: case MParlour: case MTwelve: return 19; case MSteel: case MJazzGuitar: case MMandolin: case MBass: return 20; case MUkulele: return 15; case MBanjo: return 17; default: return 22; } } // the banjo's short fifth string is its highest: its 17th fret is the others' 22nd
     // The string a guitarist plays the note on: the one with the lowest fret, among strings `from` and up, leaving `keep` higher
     // strings for the higher notes of a chord. Below the lowest string the lowest plays it anyway.
     static float openOf(const Kind& K, int s, int tuning) { return K.open[s] + (K.strings == 6 && tuning > 0 && tuning < 3 ? kTuningOffsets[tuning][s] : 0); } // the string's open pitch in the tuning (1.13)
@@ -77,7 +78,7 @@ struct GuitarKind {
         for (int s = K.strings - 1; s >= 0 && least > 0; --s) { const float fret = note - openOf(K, s, tuning); if (fret > least - .5f && fret < 20.5f) return s; }
         return stringFor(K, note, 0, 0, tuning);
     }
-    static bool wound(const Kind& K, int s) { return K.strings == 6 ? s < 3 : K.strings == 5 ? s == 3 : K.strings == 4 && K.open[0] < 58 ? s < 2 : false; } // the strings with a winding, which squeak under a sliding finger
+    static bool wound(const Kind& K, int s) { return K.electric == 4 ? true : K.strings == 6 ? s < 3 : K.strings == 5 ? s == 3 : K.strings == 4 && K.open[0] < 58 ? s < 2 : false; } // the strings with a winding, which squeak under a sliding finger
 };
 
 // The hand on the string: where and with what it plucks, and how hard. `pick` runs from a thumb (0) through a finger, a nail and

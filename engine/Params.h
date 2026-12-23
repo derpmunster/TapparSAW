@@ -85,8 +85,9 @@ inline const char* const kTunings[] = {"Standard", "Drop D", "DADGAD"};
 inline const int8_t kTuningOffsets[3][6] = {{0, 0, 0, 0, 0, 0}, {-2, 0, 0, 0, 0, 0}, {-2, 0, 0, 0, -2, -2}}; // each tuning's six strings against standard, low to high, in semitones
 inline const char* const kInstruments[] = {"Off", "Tine Piano", "Reed Piano", "FM Piano", "Grand Piano", "Upright Piano", "Felt Piano", "Nylon Guitar", "Steel Guitar", "Harp", "Plucked Bass", "Pizzicato",
                                            "Trumpet", "Muted Trumpet", "Trombone", "French Horn", "Brass Section", "Violin", "Cello", "Double Bass", "Strings", "Flute", "Clarinet", "Oboe", "Saxophone",
-                                           "Parlour Guitar", "Twelve-String", "Single Coil Guitar", "Humbucker Guitar", "Jazz Guitar", "Ukulele", "Mandolin", "Banjo"}; // the guitars of 1.12, appended
-constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[0]), kInstruments111 = 25; // how many 1.11 had: its saved projects count the choice out of 25
+                                           "Parlour Guitar", "Twelve-String", "Single Coil Guitar", "Humbucker Guitar", "Jazz Guitar", "Ukulele", "Mandolin", "Banjo", // the guitars of 1.12, appended
+                                           "Bass Guitar"}; // 1.16
+constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[0]), kInstruments111 = 25, kInstruments115 = 33; // how many 1.11 and 1.12 to 1.15 had: their saved projects count the choice out of so many
 inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
 inline const char* const kModes[] = {"Poly", "Mono", "Legato"};
 inline const char* const kSync[] = {"Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4 D", "1/4", "1/4 T", "1/8", "1/8 T", "1/16"};
@@ -333,6 +334,8 @@ inline float from14(int p, float n) {
 // ones in the 0 to 1 range. A project knows it is from before 1.10 by a flag in its header (Instrument::load).
 // Turns an Instrument choice saved by 1.11 (25 instruments) into today's: the list grew by the guitars in 1.12.
 inline float from1112(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments111 - 1))) : n; }
+// The same for 1.12 to 1.15 (33 instruments): 1.16 added the Bass Guitar at the end.
+inline float from115(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments115 - 1))) : n; }
 inline float from19(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters19 - 1))) : n; }
 // Turns a distortion type saved by 1.5 to 1.12 (18 types) into today's: 1.13 added the four amps at the end of the list.
 inline float from112(int p, float n) { return p == DistType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kDist112 - 1))) : n; }

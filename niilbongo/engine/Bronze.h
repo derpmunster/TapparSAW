@@ -100,13 +100,13 @@ private:
         const int half = n / 2; for (auto& v : spec) std::fill(v.begin(), v.end(), 0.f);
         float *ar = spec[0].data() + kPad, *ai = spec[1].data() + kPad, *br = spec[2].data() + kPad, *bi = spec[3].data() + kPad; const float* table = lobe();
         float sw[4]; for (int g = 0; g < 4; ++g) { sw[g] = 1 + sway * std::sin(swayAt[g]); swayAt[g] += swayBy[g]; }
-        const float far = settled + (waver - settled) * 1.f; waver = settled + (waver - settled) * calm; shake = shake * 1664525u + 1013904223u; const float* rnd = noise + (shake >> 8) % (kNoiseTab - kMost);
+        const float roam = waver; waver = settled + (waver - settled) * calm; shake = shake * 1664525u + 1013904223u; const float* rnd = noise + (shake >> 8) % (kNoiseTab - kMost);
         float edge[kZones + 1]; bool rings[kZones + 1]; float wash[kZones + 1]; // how loud the modes are now at every zone's edge; in between they follow a straight line
         for (int z = 0; z <= kZones; ++z) { Zone& q = zone[z]; const float e = (q.a + q.b) * (1 - q.dip) * sw[z & 3]; edge[z] = e * q.metal; wash[z] = e * q.air; rings[z] = q.metal * (q.a + q.b) > 2e-7f; q.a *= q.ka; q.b *= q.kb; q.dip *= q.kd; }
         for (int z = 0; z < kZones; ++z) {
             const int here = from[z + 1] - from[z]; if (!here || !(rings[z] || rings[z + 1])) continue; float e = edge[z]; const float up = (edge[z + 1] - e) / here; e += .5f * up;
             for (int i = from[z]; i < from[z + 1]; ++i, e += up) {
-                const float d = far * rnd[i], x = 1.5707963f * (was[i] + d), xx = x * x, co = 1 - xx * (.5f - xx * (1 / 24.f)), si = x * (1 - xx * (1 / 6.f - xx * (1 / 120.f))); was[i] = d; // the phase follows the wavering frequency, so frames meet without a dip
+                const float d = roam * rnd[i], x = 1.5707963f * (was[i] + d), xx = x * x, co = 1 - xx * (.5f - xx * (1 / 24.f)), si = x * (1 - xx * (1 / 6.f - xx * (1 / 120.f))); was[i] = d; // the phase follows the wavering frequency, so frames meet without a dip
                 const float tr = rr[i] * co - ri[i] * si, ti = rr[i] * si + ri[i] * co; float a = pr[i] * tr - pi[i] * ti, b = pr[i] * ti + pi[i] * tr; const float g = 1.5f - .5f * (a * a + b * b); pr[i] = a *= g; pi[i] = b *= g;
                 const float at = bin[i] + d; const int whole = (int)at, first = whole - (kLobe - 1); const float* h = table + 2 * kLobe * (int)((at - whole) * kFine + .5f); const float amp = first & 1 ? -e * gain[i] : e * gain[i];
                 const float cr = amp * a, ci = amp * b; float *R = ar + first, *I = ai + first; for (int j = 0; j < 2 * kLobe; ++j) R[j] += cr * h[j]; for (int j = 0; j < 2 * kLobe; ++j) I[j] += ci * h[j];

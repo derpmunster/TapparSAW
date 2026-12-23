@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapparSAW listening</title>
+<meta name="claude:search" content="A listening page for the synth TapparSAW. It plays short sound clips one by one or all in a row, and under each one you say Good, Nearly or No and write a few words. The answers are kept, so the next round of sound work starts from them. Deep blue with orange, made for a phone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#e7ecf5,#10266b);--ink:light-dark(#0c1c56,#ffffff);--quiet:light-dark(#3e4e80,#b8caf2);--rule:light-dark(#aab8d6,#3a54a2);
+  --well:light-dark(#ffffff,#060d2c);--control:light-dark(#cad5eb,#224096);--accent:light-dark(#be4b00,#f78220);--on:light-dark(#ffffff,#081440)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 "IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:var(--control);min-height:44px;border-radius:3px;padding:0 16px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:#09164a;color:#fff;border-bottom:3px solid #fff}
+header>div,main{max-width:760px;margin:0 auto;padding-inline:16px}
+header>div{padding-block:26px 20px}
+h1{font-size:clamp(32px,9vw,46px);line-height:1.05;margin:0 0 10px;font-weight:700}
+header p{margin:0 0 18px;max-width:56ch;color:#d3def8}
+.deck{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.deck button{background:#f78220;color:#081440;font-weight:700}
+.deck span{color:#d3def8}
+h2{font-size:26px;line-height:1.1;margin:34px 0 4px;font-weight:700}
+.about{margin:0 0 6px;color:var(--quiet);max-width:62ch}
+h3{font-size:18px;margin:22px 0 4px;font-weight:600;color:var(--quiet)}
+article{border-top:1px solid var(--rule);padding-block:8px}
+article:last-child{border-bottom:1px solid var(--rule)}
+.line{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center}
+.play{width:48px;height:48px;padding:0;display:grid;place-items:center}
+.play svg{width:20px;height:20px;fill:currentColor}
+.on .play{background:var(--accent);color:var(--on)}
+.name{background:none;text-align:start;padding:4px 0;line-height:1.25}
+.name b{display:block;font-weight:600;font-size:19px}
+.name small{font-size:15px;color:var(--quiet)}
+.mark{font-weight:600;font-size:16px;color:var(--quiet);white-space:nowrap}
+.mark.set{color:var(--ink)}
+.more{padding:8px 0 8px 60px}
+.wave{display:block;width:100%;height:54px;background:var(--well);border-radius:3px;cursor:pointer;touch-action:manipulation}
+.say{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.say button{padding:0 6px;font-weight:600}
+.say button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.more input{width:100%;min-height:46px;margin-top:8px;padding:0 12px;border:1px solid var(--rule);border-radius:3px;background:var(--well)}
+.more input::placeholder{color:var(--quiet);opacity:1}
+#state{position:sticky;bottom:0;background:#09164a;color:#fff;border-top:1px solid var(--rule);text-align:center;padding:9px 16px;font-size:16px}
+#state:empty{display:none}
+footer{height:40px}
+@media(max-width:480px){.more{padding-inline-start:0}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header><div>
+  <h1>TapparSAW listening</h1>
+  <p>Play a sound and tap what you think of it. The next round starts with the ones marked Nearly or No, and a few words help most, such as &ldquo;too long&rdquo; or &ldquo;too bright&rdquo;.</p>
+  <div class="deck"><button id="all" type="button">Play all</button><span id="count">Loading the sounds&hellip;</span></div>
+</div></header>
+<main id="rounds"></main>
+<footer></footer>
+<div id="state" role="status"></div>
+<script>
+{
+  const SAY = [['good', 'Good'], ['nearly', 'Nearly'], ['no', 'No']], PLAY = 'M5 3l13 8-13 8z', PAUSE = 'M5 3h4v16H5zM13 3h4v16h-4z';
+  const $ = id => document.getElementById(id), make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const icon = path => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 22 22'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', path); s.append(p); return s; };
+  const audio = new Audio(), rows = new Map(), said = new Map(), waiting = new Map(), KEEP = 'tapparsaw-listening';
+  let db = null, order = [], now = null, open = null, all = false, busy = false, tick = 0;
+  audio.preload = 'auto';
+  // What was said is kept on this phone first and in the page's own store as soon as it answers.
+  const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify([...waiting])); } catch {} };
+  try { for (const [id, v] of JSON.parse(localStorage.getItem(KEEP) || '[]')) { waiting.set(id, v); said.set(id, v); } } catch {}
+  const tell = text => { $('state').textContent = text; };
+  const counted = () => { const n = order.filter(id => said.get(id)?.verdict).length; $('count').textContent = order.length ? `${n} of ${order.length} sounds judged` : 'No sounds yet'; };
+  async function store() {
+    if (!db || busy || !waiting.size) return; busy = true;
+    try {
+      while (waiting.size) { const [id, v] = waiting.entries().next().value; await db.doc('verdicts/' + id).set(v); if (waiting.get(id) === v) waiting.delete(id); keep(); }
+      tell('Saved'); setTimeout(() => { if ($('state').textContent === 'Saved') tell(''); }, 1600);
+    } catch { tell('Not saved yet. It is kept on this device and sent when the page is opened again.'); }
+    busy = false;
+  }
+  function say(id, part) {
+    const s = rows.get(id).sound, v = { verdict: '', words: '', ...said.get(id), ...part, round: s.round, name: s.name, at: new Date().toISOString() };
+    said.set(id, v); waiting.set(id, v); keep(); show(id); counted(); clearTimeout(tick); tick = setTimeout(store, part.words == null ? 0 : 700);
+  }
+  function wave(id) {
+    const r = rows.get(id); if (!r || r.more.hidden) return; const c = r.wave, w = c.clientWidth, h = c.clientHeight, k = Math.min(3, devicePixelRatio || 1), g = c.getContext('2d'), css = getComputedStyle(document.documentElement);
+    if (!w) return; if (c.width !== Math.round(w * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); const p = r.sound.peaks, done = now === id && audio.duration ? audio.currentTime / audio.duration : 0, step = w / p.length, probe = getComputedStyle(r.more);
+    const played = getComputedStyle(r.probe).color, rest = probe.color; for (let i = 0; i < p.length; ++i) { const y = Math.max(1.5, p[i] / 100 * (h / 2 - 4)); g.fillStyle = (i + .5) / p.length < done ? played : rest; g.globalAlpha = (i + .5) / p.length < done ? 1 : .55; g.fillRect(i * step + step * .15, h / 2 - y, step * .7, 2 * y); } g.globalAlpha = 1;
+  }
+  function show(id) {
+    const r = rows.get(id), v = said.get(id) || {}, on = now === id && !audio.paused; if (!r) return; r.box.classList.toggle('on', on); r.play.replaceChildren(icon(on ? PAUSE : PLAY)); r.play.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + r.sound.name);
+    r.more.hidden = open !== id; r.name.setAttribute('aria-expanded', open === id); r.mark.textContent = v.verdict ? SAY.find(s => s[0] === v.verdict)?.[1] || '' : ''; r.mark.classList.toggle('set', !!v.verdict);
+    for (const b of r.say) b.setAttribute('aria-pressed', b.dataset.v === v.verdict); if (document.activeElement !== r.words) r.words.value = v.words || ''; wave(id);
+  }
+  function unfold(id) { const was = open; open = id; if (was && was !== id) show(was); if (id) show(id); }
+  function play(id, from) {
+    const r = rows.get(id); if (now === id && from == null) { if (audio.paused) start(); else { all = false; audio.pause(); } return; }
+    const was = now; now = id; if (was !== id) { audio.src = r.sound.file; if (was) show(was); } if (from != null && audio.duration && was === id) audio.currentTime = from * audio.duration; unfold(id); start();
+  }
+  // A tap is needed before the first sound. Where the player can't read the file straight from the page, it gets the whole of it first.
+  function start() { audio.play().catch(e => { if (e.name === 'NotAllowedError') tell('Tap the sound once more to hear it.'); }); }
+  audio.onerror = async () => {
+    const id = now; if (!id) return;
+    try { if (audio.src.startsWith('blob:')) throw 0; const r = await fetch(rows.get(id).sound.file); if (!r.ok) throw 0; const b = await r.blob(); if (now !== id) return; audio.src = URL.createObjectURL(b); start(); } catch { tell('This sound did not load. Tap it once more.'); now = null; show(id); deck(); }
+  };
+  function deck() { $('all').textContent = all && !audio.paused ? 'Pause' : now && all ? 'Go on' : 'Play all'; }
+  $('all').onclick = () => { if (all && !audio.paused) audio.pause(); else { if (all && now) start(); else { all = true; const next = order.find(id => !said.get(id)?.verdict) || order[0]; if (next) { play(next, now === next ? 0 : null); rows.get(next).box.scrollIntoView({ block: 'center' }); } } } deck(); };
+  audio.onplay = audio.onpause = () => { if (now) show(now); deck(); if (!audio.paused) run(); };
+  audio.onended = () => { const was = now, next = order[order.indexOf(was) + 1]; if (!all || !next || rows.get(was).words === document.activeElement) { if (!next) all = false; show(was); deck(); return; } play(next); rows.get(next).box.scrollIntoView({ block: 'center' }); };
+  const run = () => { if (now) wave(now); if (!audio.paused) requestAnimationFrame(run); };
+  function draw(data) {
+    order = []; rows.clear(); const root = $('rounds'); root.replaceChildren();
+    for (const round of data.rounds) {
+      const part = make('section'); part.append(make('h2', '', round.title), make('p', 'about', round.about)); let group = '';
+      for (const s of round.sounds) {
+        const id = round.id + '--' + s.id; s.round = round.id; order.push(id); if (s.group && s.group !== group) part.append(make('h3', '', group = s.group));
+        const box = make('article'), line = make('div', 'line'), play_ = make('button', 'play'), name = make('button', 'name'), mark = make('span', 'mark'), more = make('div', 'more'), canvas = make('canvas', 'wave'), probe = make('span'), row = make('div', 'say'), words = make('input');
+        play_.type = name.type = 'button'; name.append(make('b', '', s.name), make('small', '', s.what || Math.round(s.seconds) + ' seconds')); line.append(play_, name, mark); probe.style.color = 'var(--accent)'; probe.hidden = true;
+        const say_ = SAY.map(([v, text]) => { const b = make('button', '', text); b.type = 'button'; b.dataset.v = v; b.onclick = () => say(id, { verdict: said.get(id)?.verdict === v ? '' : v }); return b; }); row.append(...say_);
+        words.id = 'w-' + id; words.type = 'text'; words.maxLength = 400; words.placeholder = 'A few words, if you like'; words.setAttribute('aria-label', 'Your words on ' + s.name); words.oninput = () => say(id, { words: words.value }); words.onkeydown = e => { if (e.key === 'Enter') words.blur(); };
+        more.append(canvas, probe, row, words); box.append(line, more); part.append(box); rows.set(id, { sound: s, box, play: play_, name, mark, more, wave: canvas, probe, say: say_, words });
+        play_.onclick = () => { if (now !== id) all = false; play(id); }; name.onclick = () => unfold(open === id ? null : id); canvas.onclick = e => { const b = canvas.getBoundingClientRect(); play(id, now === id ? (e.clientX - b.left) / b.width : null); }; show(id);
+      }
+      root.append(part);
+    }
+    counted();
+  }
+  fetch('rounds.json').then(r => r.json()).then(draw).catch(() => { $('count').textContent = 'The sounds did not load. Open the page again.'; });
+  addEventListener('resize', () => { if (open) wave(open); });
+  (async () => {
+    db = await window.claude?.use?.('db') || null; if (!db) { tell('What you tap is kept on this device only, because the page has no connection to its store here.'); return; }
+    db.collection('verdicts').onSnapshot(snap => { for (const d of snap.docs) if (!waiting.has(d.id)) said.set(d.id, d.data()); for (const id of rows.keys()) show(id); counted(); }, () => tell('The earlier answers did not load. New ones are still kept.')); store();
+  })();
+}
+</script>
+</body>
+</html>

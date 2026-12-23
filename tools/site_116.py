@@ -42,5 +42,5 @@ f = int(1.5 * SR); x[-f:] *= np.linspace(1, 0, f)[:, None] ** 2; x, down = reel.
 name = f'TapparSAW-{ver}-Demo-reel'; end = stamp(len(x) / SR)
 with wave.open(f'{src}/{name}.wav', 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767 + np.random.default_rng(1).triangular(-1, 0, 1, x.shape)).round().clip(-32768, 32767).astype(np.int16).tobytes())
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{src}/{name}.wav', '-b:a', '192k', f'{out}/{name}.mp3'], check=True)
-open(f'{out}/{name}-timings.txt', 'w', encoding='utf-8').write(f'TapparSAW {ver} demo reel: synths, and a best of the guitars and pianos, {end}\nEvery sound is one preset and nothing else. The synths play with their knobs moving.\n' + '\n'.join(lines) + '\n')
+open(f'{out}/{name}-timings.txt', 'w', encoding='utf-8').write(f'TapparSAW {ver} demo reel: synths, and a best of the guitars and pianos, {end}\nEvery sound is one preset and nothing else, unless its line says more. The synths play with their knobs moving.\n' + '\n'.join(lines) + '\n')
 print(f'{len(starts)} sounds, {end}, peak {np.abs(x).max():.2f}; the most a peak was held is {most:.1f} dB in one sound and {-down:.1f} dB where two meet')

@@ -1,7 +1,7 @@
 # The 1.16 demo reel, one line a section:  what you hear | preset | what it plays | bars
 # What it plays: `own`, the lick, riff, part or pattern the preset carries itself; the name of one from the Sequencer tab; or `piece` and a name from tools/pieces_116.py.
 # Bars: how many; the sound ends on the first stroke of the next one, or with `fade` fades out over it. 0: all of a piece.
-# A band is several sounds with ` + ` between them, each as `preset, what it plays, level in dB`. tools/reel_116.cpp plays this, tools/reel_116.py puts it together.
+# A band is several sounds with ` + ` between them, each as `preset, what it plays, level in dB`, and if it joins later the bar it does so after; `opens` after that lets its cutoff rise. tools/reel_116.cpp plays this, tools/reel_116.py puts it together.
 
 == The basses: a new Bass Guitar, a player for synth basses, and real low end
 Fingered Electric Bass, funk | Fingered Electric Bass | Finger Funk Bass | 4

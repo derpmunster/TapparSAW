@@ -37,6 +37,7 @@ inline void chopSway(ChopNote* out, int n, float beats, float u, long pass, cons
     for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; const float at = x.at, end = at + x.len; while (k > 0 && on[k] > at) --k; while (k + 1 < m && on[k + 1] <= at) ++k; int j = of[i] < 0 ? k : of[i]; // the pedal moves with the hands
         auto bent = [&](float when) { while (j < m && on[j + 1] <= when) ++j; if (j >= m) return by[m]; const float a = std::max(on[j], std::min(last[j], when)), w = std::clamp((when - a) / std::max(1e-4f, on[j + 1] - a), 0.f, 1.f); return by[j] + (by[j + 1] - by[j]) * w; };
         const float s0 = of[i] < 0 ? bent(at) : by[j], s1 = bent(end); x.at = std::clamp(at + s0, 0.f, std::max(at, beats - .01f * u)); x.len = std::max(.02f * u, end + s1 - x.at); if (x.str == kChopFoot) continue;
-        const float v = x.vel * std::pow(std::max(.05f, loud[of[i]] > 0 ? loud[of[i]] : x.vel) / mean, apart * much) * along(swell, at / bar, whole); x.vel = std::clamp(v, .05f, 1.f); }
+        const bool dead = x.str && chopKind(x) == kPlayChk; // a dead stroke is soft enough as it is, and what is soft already is only a little softer
+        const float v = x.vel * (dead ? 1.f : std::pow(std::max(.7f, loud[of[i]] / mean), apart * much)) * along(swell, at / bar, whole); x.vel = std::clamp(v, .05f, 1.f); }
     std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
 }

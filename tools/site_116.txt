@@ -1,5 +1,6 @@
 # The reel that goes out with 1.16.0 and stands on the website: mostly synths, with a best of the guitars and pianos (the owner, 2026-12-23). One line a sound, in the order they play.
 # `sound | synth`: a synth with its knobs moving, written in tools/demo_16.py. The others are lines as in tools/reel_116.txt: what you hear | preset | what it plays | bars.
+# A sound that is made for backing plays alone first and then with others (the owner on Tech Roller, 2026-12-23: "let's do a dry run, then accompaniment"): a band, where each may have the bar it joins in after its level.
 
 == Super saws, leads and basses
 Arctic Supersaw | synth
@@ -11,7 +12,7 @@ Polysynth Brass | synth
 Concrete Reese | synth
 Stadium Lead | synth
 Endless Arp | synth
-Tech Roller | Tech Roller | Eclipse Bass | 4
+Tech Roller, alone and then under chords and a lead | Tech Roller, Aurora Bass, 0, 0, opens + Trance Pluck, Aurora Chords, -9, 2 + Classic Trance, Aurora Lead, -8.5, 4 | | 8
 Square Hero | synth
 Halftime Wobble | synth
 Detroit Chord | synth

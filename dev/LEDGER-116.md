@@ -667,3 +667,76 @@ A click on a lick plays it in the key it was written in (the picture and the sav
 
 Guitars and basses: 237 presets, 235 pass all ten checks (`after.tsv`, `after-heard.json`, both versions side by side with a line on each preset's job in `guitars-before-after.md`). Pianos: 67 of 67 pass all nine, after the voice change too
 (`pianos-after.tsv`; the change moved six numbers by .004 dB at most), 88 keys of the three pianos before and after in `pianos-keys-1.15.0.tsv` and `pianos-keys-1.16.0.tsv`.
+
+## After the listening files: the evening of 23 December
+
+The owner's notes, in his words, and how each was read:
+
+- 16:10 UTC on file 3: "at 6:10 the bass line needs more variance and maybe all notes just a smidge more sustain or decay to make it more human like". At 6:10 played Tech Roller, a synth bass with steps, so the first answer (4ccd957, file 6) gave
+  all 459 bass phrases a player on synth basses too. That was the wrong reading:
+- 16:56: "The bass notes were for bass guitars specifically, although synths are good to humanize a bit as well, they need less of this and some synth bass line should and can be robotic in nature."
+- 16:58: "So sequences designed for bass guitars and other guitars/pianos should take the human effect into use much more dramatically, and many synth lines, especially for more straightforward genres like trance, can ignore humanization."
+- 17:21: "Why does the Pizzicato Strings section in the demo reel have a distorted sound?"
+- 17:59 on file 7, the stronger hands: "marked improvement on the guitars and pianos, they sound great".
+- 18:08 on the release's reel: "The bass at 1:10 is too monotonous, doesn't sound worthy of the reel, but it can be useful for backing. If we feature stuff like this, let's do a dry run, then accompaniment." and "Other than that, the reel is good to go".
+
+### A player's own time (`engine/ChopTime.h`)
+
+Until now each stroke lay 3 to 7 ms from its place, each for itself. Six recorded guitarists are 17 to 30 ms from it, a bass player 18, and 10 to 16 of those ms come slowly, from bar to bar: a player carries the beat. So the finished pass is bent as a
+whole: a slow walk from half bar to half bar, a small stray per stroke, a little behind the beat by style, four bars that swell and sink, and louder and softer strokes further apart (on driven guitars less: recorded players keep those within 2 dB). What
+sounds at one stroke moves as one, no stroke overtakes another, the first one is where the key was pressed. Measured by the test over every phrase, lick and part ("a player's own time"), at Variance 50 % and 100 %, and the loudness in the sound itself:
+
+| | ms from its place, 50 % / 100 % | loudest to softest, dB, before | now |
+|---|---|---|---|
+| Bass licks | 12 / 19 | 11.0 | 11.8 |
+| Bass phrases | 10 / 17 | 9.7 | 10.4 |
+| Guitar licks | 12 / 19 | 8.4 | 9.6 |
+| Guitar performances | 10 / 16 | 9.1 | 10.3 |
+| Plain phrases on guitars | 11 / 18 | 6.9 | 8.2 |
+| Piano parts | 15 / 21 | 8.4 | 10.3 |
+| Plain phrases on pianos | 11 / 17 | 5.8 | 9.3 |
+| Recorded players | 17 to 30 | | 7.7 to 13.8 |
+
+The "smidge more sustain": a bass note sounds for 88 % of the way to the next one, it was 76 %. Recorded basses: about 90 %.
+
+### A pianist for every phrase on a piano (`chopPianoPart`)
+
+A plain phrase on an acoustic or electric piano was played key by key, exactly as written. Now the left hand takes the bass and what the right can't span, the top note of a chord sings, no chord goes down as one block, and where chords are meant to ring the
+pedal carries them. All 1,800 phrases, 129,564 keys: none off the keyboard, none struck twice at once, no stretch too wide, 4,807 changes of the pedal. One fault found on the way: a part that opens under the pedal was silent for half a beat after the key
+(`chopFirst` counted the pedal as the first note).
+
+### Synth lines
+
+`chopKeysVary`: a machine's music (all of Trance, Tech, Progressive, Melodic and Bass house, Trap, Drill, Phonk, Melodic trap, Synthwave, Techno, Drum & Bass: 161 bass phrases) plays exactly as written up to the middle of Variance and loosens only above
+it. The other 298 are grooves and get half of what a bass guitar gets; their notes are 8 % longer in the middle. Chords, leads and arps on synth sounds have no player.
+
+`ChopSettings::player` marks a project of 1.16 or a phrase picked in it. Without it (older projects) a phrase on a synth or a piano plays as it did, until Variance moves.
+
+### Pizzicato Strings
+
+A chord went 6 dB over full scale into the output stage, and the reel's mastering bent the peaks again. `Pizzicato Strings` and `Solo Pizz` are 4 dB softer. The same chord at velocity .8 takes 69 presets (without basses and leads) more than 3 dB over, most
+of them for 1 to 3 ms: Dub Chord 9.1, Koto Wire 7.2, Metal Pluck 6.9, Wide Reed 6.7, Sky Pluck 6.0. Left as they are in 1.16; a list for the next round.
+
+### The keyboard under the window, in FL Studio
+
+It never lit there. FL counts `InitLevels.Pitch` from C0 (key = value / 100) and `FinalLevels.Pitch` from C5; the window read the first as if it counted from C5. Found by the NiilBongo thread, fixed in `fl/`. The sound was always right.
+
+### The release's reel
+
+"For the site demo reel, let's make it synth heavy and only include a "best of" of the guitars and pianos." `tools/site_116.txt` and `.py`: 39 sounds in 5:33, 31 synths, five guitars and basses, three pianos, no peak clipped (at most 3 dB of limiting).
+The reel of only new sounds is still there: `bash dev/reel.sh <folder> reel_116`.
+
+At 1:10 Tech Roller played Eclipse Bass: one note for four bars. A sound that is made for backing now gets what the owner asked for, "a dry run, then accompaniment": two bars alone on Aurora Bass, which moves through four chords, then Trance Pluck
+plays the chords, then Classic Trance the lead, and its cutoff opens over the eight bars. In `tools/reel_116.cpp` a part of a band can join at a later bar and open its filter: `preset, what it plays, dB, bar it joins, opens`. -17.8 LUFS alone, -16.0 with
+the chords, -15.3 with all three.
+
+### The whole table once more
+
+The ten checks on the day's code: 229 of 237 passed instead of 235. In six licks (Funk Sixteenths, House Guitar Chop, Jungle Guitar Chop, Mandolin Offbeat Chop, Steel Shuffle, Techno Guitar Loop) the loudest and the softest stroke lay 16.3 to 19.0 dB
+apart, more than the 16 dB of recorded players: the player's louder and softer strokes had pushed the dead ones down too, and a dead stroke is soft by nature. They stay as written now, and a stroke that is soft already gets only a little softer. Techno
+Guitar Loop had its dead strokes written soft on top of that, they are at normal strength. Now 14.0 to 15.7 dB.
+
+### What didn't change
+
+`same116.cpp` against 1.15.0: of the 987 presets that are neither guitars nor acoustic pianos, 778 are the same to the last sample. The other 209 are the 207 synth basses with the Low end the owner asked for, `Pizzicato Strings` and `Solo Pizz`.
+Phrases on a synth sound in an older project differ only where the first note was lost.

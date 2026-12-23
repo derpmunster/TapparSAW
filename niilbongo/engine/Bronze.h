@@ -26,6 +26,7 @@ struct BronzeKind { // one cymbal. Levels and times typed in by hand, set agains
     int bands; BronzeBand band[9];
     float melt = 0;                 // s in which its metal melts into air: it rings at the stick and leaves no note behind (0: the share stays as it is)
     float grain = 0;                // dB: fine hills and valleys in its air, a 24th of an octave apart and the same at every hit, as a plate's are. Even noise is a hiss; with them the ear hears metal, and still no note
+    float rise = 0;                 // s it plays backwards first, up to its strike: a tape turned round. Below 0: s that soft mallets roll up to it, the middle first and the highs last (0: it starts with the strike)
 };
 
 struct BronzeHit { float tune = 1, decay = 1, tone = 0, air = 0, stick = 1, splash = 1, splashTime = 1, swell = 1, swellTime = 1, width = 1, soft = 0; }; // tune to swellTime: times the kind's own, but tone and air: -1..1, 0 as the kind has it; soft: 0 a full hit, 1 the softest
@@ -42,8 +43,8 @@ public:
     void start(const BronzeKind& kind, const BronzeHit& h, Rng& hit) {
         k = &kind; const float frame = hop / sr;
         if (made != &kind || madeTune != h.tune || madeWidth != h.width) build(kind, h.tune, h.width);
-        end = kind.end > 0 ? kind.end * h.decay : 0; time = 0;
-        for (int z = 0; z <= kZones; ++z) { zone[z] = zoneOf(kind, h, z); zone[z].a *= scale; zone[z].b *= scale; }
+        ahead = rolls = kind.rise != 0 ? std::max(1, (int)std::lround(std::fabs(kind.rise) * h.decay * h.swellTime / frame)) : -1; cut = .25f * kind.end * h.decay; end = kind.end > 0 ? kind.end * h.decay + std::max(0, ahead) * frame : 0; time = 0;
+        for (int z = 0; z <= kZones; ++z) { zone[z] = zoneOf(kind, h, z); zone[z].a *= scale; zone[z].b *= scale; struck[z] = zone[z]; }
         melts = kind.melt > 0 ? std::exp(-frame / kind.melt) : 1; airy = melts < 1; for (int z = 0; z <= kZones; ++z) airy |= zone[z].air > 0;
         for (int i = 0; i < count; ++i) { const float ph = 3.14159265f * hit.next(); pr[i] = std::cos(ph); pi[i] = std::sin(ph); was[i] = 0; }
         const float bins = n / sr; waver = kind.waver * (1 - .6f * h.soft) * bins; settled = kind.settled * bins; calm = std::exp(-frame / kind.calm);
@@ -56,6 +57,7 @@ public:
         grains();
     }
     void get(float& l, float& r) { if (pos == hop) { next(); pos = 0; grains(); } l = acc[0][pos]; r = acc[1][pos++]; }
+    int left() const { return ahead >= 0 ? (ahead + 2) * hop - pos : 0; } // samples until the strike of one that is still on its way up
     bool over() const { return end > 0 && time > end + 2 * hop / sr; }
 
 private:
@@ -110,7 +112,14 @@ private:
         float sw[4]; for (int g = 0; g < 4; ++g) { sw[g] = 1 + sway * std::sin(swayAt[g]); swayAt[g] += swayBy[g]; }
         const float roam = waver; waver = settled + (waver - settled) * calm; shake = shake * 1664525u + 1013904223u; const float* rnd = noise + (shake >> 8) % (kNoiseTab - kMost);
         float edge[kZones + 1]; bool rings[kZones + 1]; float wash[kZones + 1]; // how loud the modes are now at every zone's edge; in between they follow a straight line
-        for (int z = 0; z <= kZones; ++z) { Zone& q = zone[z]; const float e = (q.a + q.b) * (1 - q.dip) * sw[z & 3]; edge[z] = e * q.metal; wash[z] = e * q.air; rings[z] = q.metal * (q.a + q.b) > 2e-7f; q.a *= q.ka; q.b *= q.kb; q.dip *= q.kd; if (melts < 1 && q.metal > 0) { q.metal *= melts; if (q.metal < .03f) q.metal = 0; q.air = std::sqrt(1 - q.metal * q.metal); } }
+        if (ahead >= 0) { // on the way up. Backwards: every zone where it will be as many frames after the strike. A roll: the higher, the later, and in the middle each stroke of the mallets can be heard
+            const float left = ahead / (float)rolls;
+            for (int z = 0; z <= kZones; ++z) { const Zone& q = struck[z]; Zone& w = zone[z];
+                if (k->rise > 0) { w.a = q.a * std::pow(q.ka, (float)ahead); w.b = q.b * std::pow(q.kb, (float)ahead); w.dip = q.dip * std::pow(q.kd, (float)ahead); }
+                else { const float g = std::exp2(-left * (3.5f + 1.7f * std::max(0.f, std::log2(mid[z] / 500)))) * (1 + .09f * left * (ahead % 7) * std::clamp(3 - mid[z] / 1000, 0.f, 1.f)); w.a = q.a * g; w.b = q.b * g; w.dip = q.dip; } }
+            --ahead;
+        }
+        for (int z = 0; z <= kZones; ++z) { Zone& q = zone[z]; const float e = (q.a + q.b) * (1 - q.dip) * sw[z & 3]; edge[z] = e * q.metal; wash[z] = e * q.air; rings[z] = q.metal * (q.a + q.b) > 2e-7f; q.a *= q.ka; q.b *= q.kb; q.dip *= q.kd; if (melts < 1 && ahead < 0 && q.metal > 0) { q.metal *= melts; if (q.metal < .03f) q.metal = 0; q.air = std::sqrt(1 - q.metal * q.metal); } }
         for (int z = 0; z < kZones; ++z) {
             const int here = from[z + 1] - from[z]; if (!here || !(rings[z] || rings[z + 1])) continue; float e = edge[z]; const float up = (edge[z + 1] - e) / here; e += .5f * up;
             for (int i = from[z]; i < from[z + 1]; ++i, e += up) {
@@ -141,11 +150,11 @@ private:
     void grains() { // the hop about to be heard, through the sampler: few bits, which follow the level as they did there, and the end of its chip
         if (k->bits > 0) { const float steps = std::exp2(k->bits - 1), fall = std::exp(-1 / (.03f * sr));
             for (int c = 0; c < 2; ++c) { float lv = level[c]; for (int i = 0; i < hop; ++i) { float& x = acc[c][i]; lv = std::max(std::fabs(x), lv * fall); const float g = steps / std::max(lv, 1e-6f); x = std::round(x * g) / g; } level[c] = lv; } }
-        if (end > 0) for (int i = 0; i < hop; ++i) { const float t = time + i / sr, g = std::clamp((end - t) / (.25f * end), 0.f, 1.f); acc[0][i] *= g; acc[1][i] *= g; }
+        if (end > 0) for (int i = 0; i < hop; ++i) { const float t = time + i / sr, g = std::clamp((end - t) / cut, 0.f, 1.f); acc[0][i] *= g; acc[1][i] *= g; }
         time += hop / sr;
     }
-    const BronzeKind *k = nullptr, *made = nullptr; float madeTune = 0, madeWidth = 0, hiss = 0, both = 1, apart = 0, sr = 44100, scale = 1, waver = 0, settled = 0, calm = 1, melts = 1, sway = 0, swayAt[4] = {}, swayBy[4] = {}, mid[kZones + 1] = {}, level[2] = {}, end = 0, time = 0;
-    int n = 1024, hop = 512, pos = 0, count = 0, from[kZones + 1] = {}; bool stereo = false, airy = false; uint32_t shake = 1; const Fft* fft = nullptr; const float* noise = nullptr; Zone zone[kZones + 1] = {};
+    const BronzeKind *k = nullptr, *made = nullptr; float madeTune = 0, madeWidth = 0, hiss = 0, both = 1, apart = 0, sr = 44100, scale = 1, waver = 0, settled = 0, calm = 1, melts = 1, sway = 0, swayAt[4] = {}, swayBy[4] = {}, mid[kZones + 1] = {}, level[2] = {}, end = 0, cut = 1, time = 0;
+    int n = 1024, hop = 512, pos = 0, count = 0, ahead = -1, rolls = -1, from[kZones + 1] = {}; bool stereo = false, airy = false; uint32_t shake = 1; const Fft* fft = nullptr; const float* noise = nullptr; Zone zone[kZones + 1] = {}, struck[kZones + 1] = {};
     std::vector<float> bin, rr, ri, gain, qr, qi, pr, pi, was, re, im, arch, rough, spec[4], acc[2]; // one entry a mode; then one a bin or a sample
 };
 
@@ -243,6 +252,76 @@ inline const BronzeKind kBronzes[] = {
     {"Bright ride", 12.5f, .36f, 14, 6, .35f, 4, .1f, .05f, 8.7f, 7500, 2.4f, 0, 18500, 0, 8, {
         {250, -27.5f, 0, .02f, .53f, 4.4f, .5f, .71f}, {500, -22.5f, 0, .02f, .56f, 4.7f, 0, .71f}, {1000, -13, 0, .02f, .63f, 5, 0, .71f}, {1700, -4.5f, 0, .02f, .6f, 4.5f, 0, .71f},
         {3000, -1.5f, 0, .02f, .5f, 4.5f, 0, .71f}, {5500, -2.5f, 0, .02f, .46f, 4.6f, 0, .71f}, {9000, -3.5f, 0, .02f, .44f, 3.8f, 0, .71f}, {16000, -4.5f, 0, .02f, .43f, 3.6f, 0, .71f}}, .14f, 5.7f},
+    // the rest: second crashes (another plate of the same make as the kit's first one), chinas, splashes, a stack, a crash caught by hand, the orchestra's pair and its soft roll, two crashes on a tape turned round
+    {"18 inch", 12.9f, .36f, 14, 6, .35f, 4.6f, .45f, .11f, .13f, 3200, 1.7f, 0, 18000, 0, 8, {
+        {273, -17.5f, 4, .18f, .48f, 3.5f, 25, .61f}, {545, -7.5f, 0, .18f, .6f, 3.8f, 24, .61f}, {1091, -7.5f, 3, .15f, .63f, 4.1f, 23, .61f}, {1854, -12, 9, .135f, .78f, 4.7f, 19.5f, .61f},
+        {3272, -10, 17, .128f, 1.71f, 5.8f, 11, .61f}, {5998, -10, 18, .128f, 2.42f, 6.1f, 9, .61f}, {9815, -15, 15, .135f, 2.42f, 5.4f, 9, .61f}, {17448, -23, 11, .15f, 2.14f, 4.4f, 10, .61f}}, .44f, 6},
+    {"17 inch thin", 13, .36f, 14, 6, .35f, 3, .36f, .11f, .143f, 3000, 1.5f, 0, 18000, 0, 8, {
+        {250, -23, 1.5f, .036f, .7f, 4.1f, 29, .7f}, {500, -16, 0, .035f, .74f, 4.3f, 30, .7f}, {1000, -10, 2.5f, .039f, .8f, 3.4f, 30, .7f}, {1700, -12.5f, 12.5f, .064f, .84f, 5, 30, .7f},
+        {3000, -11.5f, 13.5f, .128f, 2.17f, 3.6f, 28.5f, .7f}, {5500, -8, 17, .13f, 2.93f, 2.7f, 27.5f, .7f}, {9000, -12, 17, .138f, 2.76f, 2.4f, 27, .7f}, {16000, -18.5f, 17, .144f, 2.76f, 2.4f, 27, .7f}}, .32f, 5.5f},
+    {"Bright 19", 12.1f, .36f, 14, 6, .35f, 5, .38f, .12f, .117f, 4600, 1.9f, 0, 18500, 0, 8, {
+        {265, -26.5f, 1, .192f, .3f, 1.6f, 21.5f, .71f}, {530, -18.5f, 0, .192f, .28f, 1.8f, 21, .71f}, {1059, -14, .5f, .192f, .28f, 2.2f, 20, .71f}, {1801, -14.5f, 7, .195f, .37f, 2.3f, 19.5f, .71f},
+        {3178, -8, 14, .211f, 1.18f, 4.3f, 11, .71f}, {5827, -8.5f, 13.5f, .315f, 1.42f, 5.9f, 6, .71f}, {9535, -10.5f, 14.5f, .33f, 2.05f, 4.1f, 6, .71f}, {16951, -13, 15, .314f, 2.46f, 3.4f, 6.5f, .71f}}, .21f, 5.8f},
+    {"Dark 20", 12, .36f, 14, 6, .35f, 5.5f, .45f, .2f, .063f, 2300, 3.1f, 0, 15000, 0, 8, {
+        {216, -15, 6, .264f, .33f, 6, 27.5f, .93f}, {433, -8.5f, 2.5f, .259f, .39f, 5.4f, 26.5f, .93f}, {866, -10, 9, .262f, .55f, 5.8f, 24.5f, .93f}, {1471, -15, 18.5f, .242f, .7f, 7.5f, 25, .93f},
+        {2597, -8, 24, .182f, 2.67f, 8.8f, 24.5f, .93f}, {4760, -9, 23, .262f, 4.13f, 9.1f, 24, .93f}, {7790, -13.5f, 21.5f, .301f, 3.53f, 9, 24.5f, .93f}, {13849, -19, 20, .31f, 3.3f, 8.8f, 24.5f, .93f}}, .32f, 5.1f},
+    {"Endless air", 12.8f, .36f, 14, 6, .35f, 6.5f, .24f, .2f, .083f, 7000, 1.1f, 0, 18500, 0, 8, {
+        {265, -30, 0, .235f, .25f, 4.3f, 30, .87f}, {530, -19.5f, 0, .235f, .19f, 5.9f, 30, .87f}, {1059, -11.5f, 0, .235f, .18f, 2.5f, 30, .87f}, {1801, -12.5f, 0, .235f, .22f, 4.8f, 30, .87f},
+        {3178, -10, 9, .218f, .87f, 5, 19, .87f}, {5827, -8, 14.5f, .205f, 1.27f, 6.7f, 7, .87f}, {9535, -9.5f, 16.5f, .189f, 1.55f, 6.6f, 3.5f, .87f}, {16951, -13, 16.5f, .182f, 1.62f, 5.8f, 3.5f, .87f}}, .41f, 5.6f},
+    {"Tight 14", 13.1f, .36f, 14, 6, .35f, 1.1f, .2f, .05f, .156f, 5200, 1.8f, 0, 18500, 0, 8, {
+        {250, -24.5f, 3.5f, .03f, .14f, 1.3f, 29.5f, .78f}, {500, -18, 2.5f, .03f, .14f, 1.2f, 29.5f, .78f}, {1000, -11, 0, .031f, .17f, 1, 30, .78f}, {1700, -9.5f, 0, .031f, .22f, 1.4f, 30, .78f},
+        {3000, -9.5f, 5.5f, .034f, .43f, 2.2f, 30, .78f}, {5500, -10, 11.5f, .045f, .79f, 2.8f, 29, .78f}, {9000, -12, 13, .047f, .76f, 2.8f, 29.5f, .78f}, {16000, -13, 12.5f, .047f, .7f, 2.8f, 29.5f, .78f}}, .53f, 5.2f},
+    {"Dusty 16", 12.3f, .4f, 14, 5, .35f, 1.8f, .4f, .06f, .164f, 2800, 2.6f, 7, 12000, 0, 8, {
+        {281, -4, 8, .017f, .19f, 1.9f, 24.5f, .72f}, {561, -.5f, 4.5f, .015f, .24f, 1.7f, 30, .72f}, {1122, -5.5f, 6, .016f, .29f, 2.8f, 30, .72f}, {1908, -13, 9, .029f, .39f, 3, 27.5f, .72f},
+        {3367, -12.5f, .5f, .064f, 1.42f, 3.2f, 21, .72f}, {6174, -15.5f, 4.5f, .13f, 2.26f, 2.7f, 17, .72f}, {10102, -18, 11, .128f, .96f, 1.9f, 14.5f, .72f}, {12000, -17, 12.5f, .12f, .95f, 1.7f, 13.5f, .72f}}, .42f, 5.2f},
+    {"Shimmer", 12.7f, .36f, 16, 8, .5f, 4, .42f, .24f, .039f, 5200, 1.5f, 0, 17500, 0, 8, {
+        {281, -14.5f, 9.5f, .208f, .26f, 5.3f, 21, .84f}, {561, -10, 2.5f, .231f, .37f, 5.5f, 27.5f, .84f}, {1122, -11.5f, 2, .269f, .44f, 8.7f, 30, .84f}, {1908, -18.5f, 14.5f, .287f, .59f, 8.4f, 26.5f, .84f},
+        {3367, -12.5f, 21.5f, .325f, 2.06f, 7.7f, 23.5f, .84f}, {6174, -12, 24, .293f, 3.29f, 7.1f, 21.5f, .84f}, {10102, -13, 24, .268f, 2.89f, 6.6f, 20, .84f}, {15714, -15, 24, .256f, 2.68f, 6.6f, 19.5f, .84f}}, .37f, 5},
+    {"Choked 18", 12.6f, .36f, 14, 6, .35f, 4, .38f, .05f, .17f, 4200, 1.4f, 0, 18500, .3f, 8, {
+        {250, -22, 1, .077f, .41f, 2, 21.5f, .6f}, {500, -14.5f, 0, .077f, .38f, 2.2f, 21, .6f}, {1000, -10.5f, .5f, .077f, .39f, 2.7f, 20, .65f}, {1700, -11.5f, 7, .078f, .51f, 2.8f, 19.5f, .7f},
+        {3000, -8.5f, 2, .085f, 1.08f, 5.3f, 11, .8f}, {5500, -9.5f, 1.5f, .126f, 1.3f, 7.3f, 6, .85f}, {9000, -12, 2.5f, .132f, 1.88f, 5.1f, 6, .9f}, {16000, -14.5f, 3, .125f, 2.25f, 4.2f, 6.5f, .95f}}, 0, 3},
+    {"China 18", 12.2f, .45f, 18, 8, .5f, 3.2f, .5f, .07f, .118f, 3400, 1.5f, 0, 17500, 0, 8, {
+        {250, -29.5f, 0, .071f, .39f, 4.3f, 17.5f, .83f}, {500, -18, 0, .071f, .44f, 4.2f, 16, .83f}, {1000, -7.5f, 1.5f, .071f, .63f, 3.5f, 10, .83f}, {1700, -5.5f, 5, .07f, .72f, 3.2f, 9, .83f},
+        {3000, -3.5f, 6.5f, .071f, 1, 4.6f, 5.5f, .83f}, {5500, -7, 8, .078f, 1.28f, 4, 5, .83f}, {9000, -12.5f, 6.5f, .082f, 1.41f, 3.1f, 5, .83f}, {16000, -18.5f, 5.5f, .083f, 1.44f, 2.9f, 5.5f, .83f}}, .55f, 5.7f},
+    {"China thin", 12.35f, .45f, 18, 8, .5f, 2.8f, .4f, .1f, .131f, 4200, 1.3f, 0, 18000, 0, 8, {
+        {273, -24.5f, 0, .116f, .27f, 3.3f, 17, .53f}, {545, -15, 0, .116f, .3f, 3.2f, 15.5f, .53f}, {1091, -8, 1, .117f, .41f, 3, 11.5f, .53f}, {1854, -7, 6, .116f, .48f, 3.1f, 10, .53f},
+        {3272, -5.5f, 7.5f, .108f, .73f, 3.3f, 8.5f, .53f}, {5998, -5.5f, 9, .1f, 1.28f, 3.1f, 7, .53f}, {9815, -10, 8.5f, .103f, 1.35f, 2.8f, 7.5f, .53f}, {17448, -16.5f, 7.5f, .106f, 1.3f, 2.6f, 7.5f, .53f}}, .26f, 5},
+    {"China loud", 12.45f, .45f, 18, 8, .5f, 3.6f, .5f, .16f, .178f, 4400, 1.4f, 0, 18500, 0, 8, {
+        {250, -28, 0, .163f, .28f, 2.9f, 17, .71f}, {500, -15.5f, 0, .163f, .35f, 2.8f, 16, .71f}, {1000, -5.5f, 0, .163f, .71f, 2.5f, 11, .71f}, {1700, -5, 4.5f, .166f, .79f, 2.3f, 9, .71f},
+        {3000, -7, 8.5f, .173f, .87f, 3, 5.5f, .71f}, {5500, -6.5f, 10, .159f, 1.21f, 3.9f, 1.5f, .71f}, {9000, -9, 8, .163f, 1.25f, 3.1f, 1.5f, .71f}, {16000, -12.5f, 6.5f, .167f, 1.21f, 2.7f, 2, .71f}}, .39f, 5.3f},
+    {"Splash 10", 12.55f, .4f, 16, 6, .3f, 2, .25f, .05f, .131f, 5200, 1.8f, 0, 18000, 0, 8, {
+        {250, -30.5f, 2, .05f, .27f, 1.7f, 14.5f, .68f}, {500, -19, 1, .051f, .27f, 1.9f, 13.5f, .68f}, {1000, -7.5f, 0, .051f, .26f, 2.3f, 11.5f, .68f}, {1700, -5.5f, 6.5f, .049f, .28f, 1.8f, 12.5f, .68f},
+        {3000, -3, 13, .042f, .49f, 2, 10.5f, .68f}, {5500, -6.5f, 18.5f, .049f, .67f, 2.2f, 10.5f, .68f}, {9000, -10.5f, 19, .049f, .71f, 2, 11.5f, .68f}, {16000, -11.5f, 18, .048f, .71f, 1.8f, 12, .68f}}, .24f, 5.3f},
+    {"Splash 11", 12.65f, .4f, 16, 6, .3f, 1.8f, .25f, .05f, .122f, 3800, 2.5f, 0, 18500, 0, 8, {
+        {250, -32, 2.5f, .09f, .29f, 2, 19, .75f}, {500, -17.5f, 2.5f, .091f, .31f, 2.1f, 18, .75f}, {1000, -4, 1, .091f, .43f, 2.2f, 13, .75f}, {1700, -1, 3.5f, .093f, .4f, 1.5f, 12, .75f},
+        {3000, -6, 11, .091f, .37f, 2, 12, .75f}, {5500, -8.5f, 15.5f, .068f, .67f, 2.1f, 10.5f, .75f}, {9000, -10, 18.5f, .054f, .78f, 2, 11, .75f}, {16000, -10, 19.5f, .05f, .74f, 1.8f, 12, .75f}}, .42f, 4.1f},
+    {"Splash 8 thin", 12.75f, .4f, 16, 6, .3f, 2, .3f, .05f, .064f, 3400, 1.5f, 0, 16000, 0, 8, {
+        {265, -25.5f, 4, .043f, .17f, 3, 20.5f, .82f}, {530, -11.5f, 4, .042f, .18f, 2.7f, 19.5f, .82f}, {1059, -2, 6, .042f, .2f, 2.1f, 15.5f, .82f}, {1801, -3, 12.5f, .047f, .23f, 1.9f, 15.5f, .82f},
+        {3178, -3.5f, 17, .049f, .48f, 2.7f, 13.5f, .82f}, {5827, -7, 18, .06f, .59f, 2.6f, 13.5f, .82f}, {9535, -12, 16.5f, .059f, .6f, 2.3f, 14, .82f}, {16000, -16.5f, 14.5f, .058f, .6f, 2.2f, 14, .82f}}, .42f, 6.1f},
+    {"Splash 8", 12.85f, .4f, 16, 6, .3f, 1.5f, .2f, .04f, .145f, 6500, .8f, 0, 19000, 0, 8, {
+        {250, -34.5f, 3.5f, .058f, .28f, 2.3f, 16, .6f}, {500, -21.5f, 2.5f, .057f, .3f, 2.2f, 17, .6f}, {1000, -10.5f, 0, .053f, .4f, 1.9f, 19, .6f}, {1700, -7, 3.5f, .049f, .42f, 2.1f, 19.5f, .6f},
+        {3000, -4.5f, 6.5f, .043f, .66f, 2.1f, 17.5f, .6f}, {5500, -5.5f, 12.5f, .042f, 1.04f, 2.4f, 16.5f, .6f}, {9000, -8.5f, 14, .039f, 1.02f, 2.2f, 17, .6f}, {16000, -9, 14, .038f, .94f, 2.1f, 17, .6f}}, .34f, 5.5f},
+    {"Funk splash", 12.95f, .4f, 16, 5, .3f, 1.6f, .25f, .05f, .136f, 3600, 1.9f, 8, 12800, 0, 8, {
+        {223, -28.5f, 5, .049f, .48f, 2.8f, 19.5f, .85f}, {445, -16, 5, .047f, .53f, 2.9f, 19.5f, .85f}, {891, -6, 5, .045f, .67f, 2.8f, 18.5f, .85f}, {1515, -6, 9.5f, .052f, .68f, 2.5f, 18.5f, .85f},
+        {2673, -7.5f, 14.5f, .054f, 1.08f, 3.3f, 18, .85f}, {4900, -8.5f, 17.5f, .053f, 1.4f, 3.5f, 18, .85f}, {8018, -11.5f, 17.5f, .054f, 1.41f, 3.3f, 18.5f, .85f}, {11404, -15.5f, 16.5f, .055f, 1.4f, 3.2f, 19, .85f}}, .2f, 4.8f},
+    {"Stack", 13.05f, .5f, 20, 10, .5f, .8f, .2f, .04f, .176f, 4800, 2.4f, 0, 18000, 0, 8, {
+        {250, -18, 9, .085f, .29f, 1.7f, 21, .84f}, {500, -9, 9, .08f, .37f, 1.5f, 22, .84f}, {1000, -4, 9.5f, .072f, .58f, 1.2f, 23.5f, .84f}, {1700, -6.5f, 12.5f, .082f, .52f, 1.4f, 24, .84f},
+        {3000, -6.5f, 14, .078f, .66f, 1.3f, 25, .84f}, {5500, -8, 14.5f, .074f, .71f, 1.2f, 25.5f, .84f}, {9000, -11, 15, .071f, .64f, 1.2f, 25.5f, .84f}, {16000, -15, 14.5f, .071f, .62f, 1.2f, 25.5f, .84f}}, .44f, 5.7f},
+    {"Trash break", 12.15f, .45f, 18, 8, .5f, 1.8f, .3f, .05f, .165f, 4200, 1.7f, 7, 13500, 0, 8, {
+        {250, -35.5f, 0, .056f, .47f, 4, 19.5f, .8f}, {500, -24.5f, 0, .056f, .53f, 4.1f, 19, .8f}, {1000, -10, 0, .056f, .75f, 4.2f, 18.5f, .8f}, {1700, -2, 1, .056f, .92f, 3.9f, 18.5f, .8f},
+        {3000, -1.5f, 5, .057f, 1.35f, 4.8f, 17.5f, .8f}, {5500, -4.5f, 7, .063f, 1.58f, 4.7f, 17.5f, .8f}, {9000, -7.5f, 7, .066f, 1.66f, 4.1f, 18, .8f}, {13500, -10.5f, 6.5f, .067f, 1.69f, 3.8f, 18, .8f}}, .34f, 5.3f},
+    {"Clash pair", 12.25f, .4f, 14, 6, .35f, 3.4f, .3f, .05f, .062f, 6000, 3.4f, 0, 18500, 0, 8, {
+        {250, -10, 6.5f, .037f, .39f, 2.5f, 20, .66f}, {500, -9.5f, 10.5f, .04f, .54f, 3.1f, 18, .66f}, {1000, -8.5f, 16.5f, .043f, 1.01f, 4.4f, 15.5f, .66f}, {1700, -9, 20, .051f, 1.16f, 4.5f, 17, .66f},
+        {3000, -6.5f, 22, .062f, 2.45f, 5, 16.5f, .66f}, {5500, -9, 21, .057f, 2.53f, 5.6f, 17, .66f}, {9000, -10.5f, 20, .042f, 1.34f, 4.6f, 19, .66f}, {16000, -10.5f, 19, .035f, 1.07f, 4.2f, 20, .66f}}, .4f, 5.1f},
+    {"Soft roll", 12.05f, .7f, 9, 3, .35f, 5, .5f, .05f, 0, 3000, 2.1f, 0, 17000, 0, 8, {
+        {250, -12.5f, 1.5f, .246f, 1.6f, 9.3f, 1.5f, .5f}, {500, -13, 1.5f, .246f, 1.6f, 9.6f, 1, .5f}, {1000, -15, 2, .25f, 1.48f, 9, 2, .5f}, {1700, -14, 3, .25f, 1.47f, 8.5f, 2, .5f},
+        {3000, -8.5f, 3, .234f, 2.03f, 10, 0, .5f}, {5500, -11, 4.5f, .218f, 2.02f, 7.4f, .5f, .5f}, {9000, -19, 4.5f, .205f, 1.69f, 4.8f, 1.5f, .5f}, {16000, -27.5f, 4, .202f, 1.62f, 4.4f, 2, .5f}}, .5f, 6.5f, -1.1f},
+    {"Chip backwards", 12.6f, .4f, 14, 5, .35f, 2.2f, .22f, .06f, 0, 5500, 1, 6, 12500, .05f, 8, {
+        {250, -24, 0, .05f, .35f, 2.2f, 22, .75f}, {500, -15, 0, .05f, .4f, 2.4f, 20, .75f}, {1000, -9, 0, .05f, .5f, 2.6f, 18, .78f}, {1700, -7, 0, .05f, .8f, 2.8f, 15, .8f},
+        {3000, -5, 0, .05f, 1.2f, 3, 12, .85f}, {5500, -4, 0, .05f, 1.5f, 3, 11, .9f}, {9000, -7, 0, .05f, 1.4f, 2.8f, 11, .92f}, {12500, -10, 0, .05f, 1.3f, 2.6f, 11, .95f}}, 0, 3.5f, 1.05f},
+    {"Air backwards", 12.6f, .4f, 14, 6, .35f, 3, .2f, .09f, 0, 7000, 1, 0, 18000, .05f, 8, {
+        {250, -30, 0, .05f, .3f, 2.2f, 24, .75f}, {500, -22, 0, .05f, .35f, 2.4f, 22, .75f}, {1000, -14, 0, .05f, .5f, 2.8f, 18, .78f}, {1700, -9, 0, .05f, .9f, 3.2f, 14, .8f},
+        {3000, -5.5f, 0, .05f, 1.5f, 3.8f, 11, .85f}, {5500, -3.5f, 0, .05f, 1.9f, 4, 9, .9f}, {9000, -4.5f, 0, .05f, 1.9f, 3.8f, 9, .92f}, {16000, -8, 0, .05f, 1.7f, 3.4f, 9, .95f}}, 0, 3.5f, 1.25f},
 };
 constexpr int kNumBronzes = sizeof kBronzes / sizeof *kBronzes;
 } // namespace nb

@@ -284,3 +284,29 @@ Downstrokes .03): Part 4.
 Checked: engine test 209 passed (one limit was for the old number of bends), Mac window test 0 failed, the rest identical to 1.15.0.
 
 ### Part 4: all 210 presets
+
+First round. All 210 rendered on the same lines (notes, scales, one note 33 times, eleven notes from soft to hard, their own pattern), ten checks each:
+`python3 dev/bench/guitars116.py rows|hears|check`. Reasons for each preset's change stand beside it in `tools/presets_116.py`.
+
+| | 1.15.0 | Start of Part 4 | Now |
+| --- | --- | --- | --- |
+| Presets that pass all ten checks | 0 | 55 | 207 of 210 |
+
+What the round found:
+
+1. **Too loud.** The synth's plucks, keys, pads and leads read -13.8, -13.9, -14.4 and -13.1 LUFS on the same line; the acoustic guitars read -7.5 to -12 and stood at
+   the 1.5 ceiling on hard strums. Now -14 (chords and patterns -16.5 to -14, leads -13.3, the small ones -16), peak 1.3 at most.
+2. **Mute.** On the solid electrics .31 to .4 already took 5 dB and most of the ring away, and a third of the clean and country presets stood there: "guitar" .28 at
+   .30, .14 at .31, .04 at .35. It eases in now (.27, .23) and is unchanged from .58 up. Lo-fi Guitar .08 to .44, Wah .02 to .16, Phaser .07 to .30.
+3. **Two equal notes** differed by .24 to .5 dB on leads and by the drift of the overtones alone on the others. A stroke's strength and lean (more treble or less) are
+   drawn for each stroke: acoustics 1.0 to 2.1 dB and 1.6 to 4.1 dB of brightness, leads .7 to 1.4 dB, mandolins 2.2 to 3.3 dB.
+4. **Drive.** Real driven amps make a soft and a hard stroke almost equally loud (12 dB softer in, .3 dB softer out of a small valve amp; a fuzz even louder; an
+   overdrive pedal 9 dB in, 2.7 out), so that check asks only what a real amp does. The crunch presets have less drive: "guitar" .07 to .15 before, .20 to .25 now.
+5. **Mandolin.** Two strings of a pair 1.5 to 4 cents and .1 to .3 ms apart, strokes 2.2 to 3.3 dB apart; level .92 for the same loudness as before.
+6. Twelve licks written again (more movement, fewer steps): Trance Guitar Arp, Pop Strum Pattern, Indie Arp, Nylon Arp, Highlife Guitar, Palm Mute Eighths, Mandolin
+   Ostinato, Progressive Guitar Pluck, Synthwave Guitar Arp, New Wave Pick Arp, Techno Guitar Loop, Afrobeat Guitar.
+
+Left on purpose: Stoner Fuzz (heard as a bass guitar .23, it is a fuzz), Steel Dead Notes (dead strings have no pitch: recorded ones read .02 too).
+Recorded muted and dead electric notes read .02 to .19 as a plucked string, single banjo notes .02: the limits follow them.
+Also: GitHub's Windows build of 3g failed on a variable named `near` (windows.h has a macro of that name); it is `together` now.
+Checked: engine test 209 passed, Mac window test 0 failed, what isn't a guitar or a bass identical to 1.15.0 (2,854 lines).

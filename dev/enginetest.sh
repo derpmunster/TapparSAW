@@ -32,5 +32,5 @@ P=(); for i in $(seq "$(nproc)"); do $D/et > $D/end.$i 2> $D/err.$i & P+=($!); d
 bad=0; for p in "${P[@]}"; do wait "$p"; r=$?; [ $r -gt 128 ] && { echo "a process stopped with exit $r"; bad=1; }; done
 ET_LAST=1 $D/et > $D/end.last 2> $D/err.last
 cat $D/err.* | head; F=$(ls $D | grep -E '^[0-9]+\.txt$' | sort -n)
-(cd $D; cat $F) > $D/all.txt; echo "$(grep -c '^PASS' $D/all.txt) passed, $(grep -c '^FAIL' $D/all.txt) failed, $(echo "$F" | wc -l) blocks"; grep '^FAIL' $D/all.txt; grep -hE '^\s+\[line' $D/all.txt $D/end.* | sort -t: -k2 -rn | head -5
+(cd $D; cat $F < /dev/null) > $D/all.txt; echo "$(grep -c '^PASS' $D/all.txt) passed, $(grep -c '^FAIL' $D/all.txt) failed, $(echo "$F" | wc -l) blocks"; grep '^FAIL' $D/all.txt; grep -hE '^\s+\[line' $D/all.txt $D/end.* | sort -t: -k2 -rn | head -5
 [ $bad = 0 ] && ! grep -q '^FAIL' $D/all.txt

@@ -25,7 +25,7 @@ def main():
     stamp = lambda: f'{int(t // 60)}:{int(t % 60):02d}'
     for f, label in (l.rstrip('\n').split('\t') for l in open(f'{src}/reel.txt', encoding='utf-8')):
         if not f: lines += ['', label]; continue
-        a = read(f'{src}/{f}'); own = loudness(a); want = LEVEL + max(-3., min(0., (own + 20) * .25)); gain = min(want - own, 20 * np.log10(CEIL / np.abs(a).max()) + 3); a, held = limit(a * 10 ** (gain / 20))
+        a = read(f'{src}/{f}'); own = loudness(a); want = LEVEL + max(-3., min(0., (own + 29) * .25)); gain = min(want - own, 20 * np.log10(CEIL / np.abs(a).max()) + 3); a, held = limit(a * 10 ** (gain / 20))
         print(f'{stamp():>5}  {len(a) / SR:5.1f} s  {own:6.1f} -> {own + gain:6.1f} LUFS, peaks held {-held:.1f} dB  {label}')
         lines.append(f'{stamp()}  {label}'); parts += [a, np.zeros((SR, 2), np.float32)]; t += len(a) / SR + 1
     x = np.concatenate(parts[:-1])
@@ -33,4 +33,4 @@ def main():
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{src}/{name}.wav', '-b:a', '192k', f'{out}/{name}.mp3'], check=True)
     open(f'{out}/{name}-timings.txt', 'w', encoding='utf-8').write(f'TapparSAW {ver} demo reel: basses, licks and riffs, and acoustic pianos, {stamp()}\nEvery sound is a preset as it opens. No Flair, no other instruments.\n' + '\n'.join(lines) + '\n')
     print(stamp(), 'peak %.2f' % np.abs(x).max())
-main()
+if __name__ == '__main__': main()

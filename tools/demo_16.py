@@ -5,6 +5,7 @@ side-chain pumping, risers, fills and effect rides. Every sound is TapparSAW, th
 no recorded breaks), and every effect on a track is the synth's own. tools/render_16.cpp plays the song files and masters them.
 Usage: python3 tools/demo_16.py [folder] [what ...]   what: demos trance jungle chill newwave (default all). Needs ffmpeg for the MP3s.
 STEMS=folder also writes every track, for dev/bench/mix16.py. ONLY="name,name" renders just those sounds of the reel, for checking.
+1.16: tools/site_116.py takes its synths from here.
 1.11: sixteen of the real instruments (pianos, electric pianos, brass, strings, woodwinds, guitar, harp) join the sound reel, played with the
 sustain and expression pedals; the reel is now "TapparSAW 1.11 - Sound Demos" with a timings list. Kept as a record."""
 import math, os, random, re, subprocess, sys, wave
@@ -474,6 +475,7 @@ def demos():
     seg('Square Hero', 120, 16, 2, hero, 'lead', 71, 'open')
     seg('White Lift', 128, 8, 0, lift, 'fx', 60, 'none')
     seg('Festival Stack', 128, 16, 6, festival, 'chord', 57, 'open')
+    if only: seg('Cathedral Aahs', 76, 8, 2, choir, 'pad', 60, 'none')  # 1.16: for the website's reel (tools/site_116.py)
     return parts
 
 # ============================================================== every sound moves, all the time

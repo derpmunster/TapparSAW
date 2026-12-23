@@ -1,0 +1,51 @@
+# The reel that goes out with 1.16.0 and stands on the website: mostly synths, with a best of the guitars and pianos (the owner, 2026-12-23). One line a sound, in the order they play.
+# `sound | synth`: a synth with its knobs moving, written in tools/demo_16.py. The others are lines as in tools/reel_116.txt: what you hear | preset | what it plays | bars.
+
+== Super saws, leads and basses
+Arctic Supersaw | synth
+Night Drive | synth
+Classic Trance | synth
+Sky Pluck | synth
+Acid Wire | synth
+Polysynth Brass | synth
+Concrete Reese | synth
+Stadium Lead | synth
+Endless Arp | synth
+Tech Roller | Tech Roller | Eclipse Bass | 4
+Square Hero | synth
+Halftime Wobble | synth
+Detroit Chord | synth
+Mouth Bass | synth
+
+== Best of the guitars: one held key each
+Fingerpicked Nylon | Fingerpicked Nylon | own | 4
+Funk Guitar Chops | Funk Guitar Chops | own | 4
+Fingered Electric Bass | Fingered Electric Bass | Finger Funk Bass | 4
+Hard Rock Riff | Hard Rock Riff | own | 4
+Blues Rock Lead | Blues Rock Lead | own | 4
+
+== Pads, voices and plucks
+Dusk | synth
+Glass Sky | synth
+Cathedral Aahs | synth
+Real Kalimba | synth
+Vowel Machine | synth
+Hollow PWM Strings | synth
+Warm Electric | synth
+Living Strings | synth
+Afro Marimba | synth
+Velvet Solo | synth
+Drifting Harp | synth
+Talk Box | synth
+
+== Best of the pianos
+Concert Grand | synth
+House Piano Chords | House Piano Chords | own | 4
+Felt Lullaby | Felt Lullaby | own | 4 fade
+
+== The big finish
+Italo Runner | synth
+Bell Lead | synth
+Trance Engine | synth
+White Lift | synth
+Festival Stack | synth

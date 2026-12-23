@@ -19,6 +19,7 @@
 //   sendvol <track or bus> <bus> <beat from> <beat to> <dB from> <dB to>       rides that send (a delay throw)
 //   out <track or bus> <bus>                                                   its output goes to that bus instead of the master
 //   width <times>   the side signal above 250 Hz times this (1 leaves the mix as it is)
+//   clean           before the tracks: every track 9 dB softer, so that no chord reaches the synth's own ceiling, and no master: the mix goes out as raw 32-bit floats L R, for a reel that levels its own parts (tools/site_116.py)
 //   Bus 63, when there is one, is the master bus: the whole mix runs through it before the mastering below. A ramp on a bus moves that bus's knob (real values).
 //   balance <most dB> <nine dB values>                                         the tonal balance the master is brought towards: the level of the octaves at 63 Hz to 16 kHz
 //                                                                              against the average of 250 Hz to 2 kHz; no octave is moved by more than the first number
@@ -66,7 +67,7 @@ static double loudness(const std::vector<float>& L, const std::vector<float>& R)
 
 int main(int argc, char** argv) {
     if (argc < 3) { std::fprintf(stderr, "usage: render_16 song.txt out.wav [stems]\n"); return 1; }
-    std::ifstream in(argv[1]); std::string line; double bpm = 120, beats = 0, target = -14; std::vector<Track> tracks(64); float most = 0, aim[9] = {}, wide = 1; bool matching = false;
+    std::ifstream in(argv[1]); std::string line; double bpm = 120, beats = 0, target = -14; std::vector<Track> tracks(64); float most = 0, aim[9] = {}, wide = 1; bool matching = false, clean = false;
     while (std::getline(in, line)) {
         std::istringstream s(line); std::string what; s >> what;
         if (what == "song") s >> bpm >> beats >> target;
@@ -78,6 +79,7 @@ int main(int argc, char** argv) {
             if (!at && parts[0] != "Init") { std::fprintf(stderr, "no preset %s\n", parts[0].c_str()); return 1; }
             t.ins->loadPreset(at); Synth& y = t.ins->synth; y.setMulticore(false); y.setSampleRate(sr); y.setTempo(bpm);
             for (size_t k = 1; k < parts.size(); ++k) { const int p = std::atoi(parts[k].c_str()); const float v = (float)std::atof(parts[k].c_str() + parts[k].find('=') + 1); y.set(p, toNorm(p, v)); }
+            if (clean) t.ins->synth.set(Volume, toNorm(Volume, toReal(Volume, t.ins->synth.get(Volume)) - 9)); // clear of the synth's own ceiling, whatever is played
         } else if (what == "note") { int id; Note n; s >> id >> n.beat >> n.len >> n.key >> n.vel; tracks[id].notes.push_back(n); }
         else if (what == "ramp") { int id; Ramp m; s >> id >> m.b0 >> m.b1 >> m.p >> m.v0 >> m.v1 >> m.shape; tracks[id].ramps.push_back(m); }
         else if (what == "pedal") { int id, down; double b; s >> id >> b >> down; tracks[id].pedals.push_back({b, down}); }
@@ -90,6 +92,7 @@ int main(int argc, char** argv) {
         else if (what == "send") { int id; Send x; s >> id >> x.to >> x.db; if (x.to <= id || x.to < 40) { std::fprintf(stderr, "send %d to %d: a send goes to a bus with a higher id\n", id, x.to); return 1; } tracks[id].sends.push_back(x); }
         else if (what == "sendvol") { int id, to; Vol v; s >> id >> to >> v.b0 >> v.b1 >> v.d0 >> v.d1; for (Send& x : tracks[id].sends) if (x.to == to) x.vols.push_back(v); }
         else if (what == "width") s >> wide;
+        else if (what == "clean") clean = true;
         else if (what == "balance") { s >> most; for (float& x : aim) s >> x; matching = true; }
         else if (what == "out") { int id, to; s >> id >> to; tracks[id].out = to; }
         else if (what == "duck") { int id; Duck d; s >> id >> d.beat >> d.depth >> d.len; tracks[id].ducks.push_back(d); }
@@ -188,6 +191,7 @@ int main(int argc, char** argv) {
             const float m = std::pow(10.f, g / 20); A[k] *= m; B[k] *= m; if (k && k < M / 2) { A[M - k] *= m; B[M - k] *= m; } }
         fft(A, true); fft(B, true); for (size_t i = 0; i < N; ++i) { L[i] = A[i].real() / M; R[i] = B[i].real() / M; }
     }
+    if (clean) { size_t last = N; while (last > 0 && std::fabs(L[last - 1]) < 1e-5f && std::fabs(R[last - 1]) < 1e-5f) --last; FILE* f = std::fopen(argv[2], "wb"); if (!f) return 1; for (size_t i = 0; i < last; ++i) { const float x[2] = {L[i], R[i]}; std::fwrite(x, 4, 2, f); } std::fclose(f); return 0; }
     // master. First to the loudness asked for, so that the settings below mean the same for every song
     auto lift = [&](double to) { const float k = (float)std::pow(10., (to - loudness(L, R)) / 20); for (size_t i = 0; i < N; ++i) { L[i] *= k; R[i] *= k; } };
     lift(target);

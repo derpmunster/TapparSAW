@@ -1,0 +1,44 @@
+"""The reel of a release, and of the website: mostly synths, with a best of the guitars and pianos (the owner, 2026-12-23). tools/site_116.txt says what plays, in order.
+
+    python3 tools/site_116.py <empty folder for the parts> <out dir> <version>      (from the repository's root; dev/reel.sh runs it)
+
+The synths are written in tools/demo_16.py (one preset each, its knobs moving) and played by tools/render_16.cpp, the guitars, basses and pianos by tools/reel_116.cpp from one held key.
+Every sound starts as the one before lets go, which rings out under it. The levels come from tools/reel_116.py: equally loud to the ear, and no peak is held by more than 3 dB. Nothing is
+clipped or compressed: until 1.15 this reel had a soft clip, which could be heard on clean sounds (the owner on Pizzicato Strings: "a distorted sound").
+"""
+import os, subprocess, sys, wave, numpy as np
+from concurrent.futures import ThreadPoolExecutor
+src, out, ver = sys.argv[1:4]; sys.argv = sys.argv[:1] + [src]; sys.path.insert(0, 'tools'); import demo_16 as demo, reel_116 as reel
+SR = reel.SR; CORES = os.cpu_count() or 2; RING = .8  # how long the last stroke of a lick still sounds under the next one
+rows = [l.strip() for l in open('tools/site_116.txt', encoding='utf-8') if l.strip() and l[0] != '#']; synths = [r.split(' | ')[0] for r in rows if r.endswith('| synth')]
+
+jobs = []
+def later(song, name):  # demo_16 writes one song a sound; they are played together further down, without its master and clear of the synth's own ceiling
+    f = f'{src}/{name}.txt'; open(f, 'w').write('song %g %g %g\nclean\n' % (song.bpm, song.bars * 4, song.lufs) + '\n'.join(song.lines) + '\n'); jobs.append(['/tmp/render_16', f, f'{src}/{name}.f32'])
+demo.Song.render = later; os.environ['ONLY'] = ','.join(synths); lasts = {f.split(' - ', 1)[1]: (f, seconds) for f, seconds in demo.demos()}
+missing = [n for n in synths if n not in lasts]; assert not missing, missing
+with open(f'{src}/held.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(r for r in rows if not r.endswith('| synth')) + '\n')
+subprocess.run(['g++', '-std=c++17', '-O2', '-w', 'tools/reel_116.cpp', 'engine/Imprints.cpp', 'engine/Bodies.cpp', 'engine/AudioFile.cpp', '-lpthread', '-o', f'{src}/held'], check=True)
+subprocess.run([f'{src}/held', src, f'{src}/held.txt'], check=True)
+with ThreadPoolExecutor(CORES) as crew: list(crew.map(lambda j: subprocess.run(j, check=True, stdout=subprocess.DEVNULL), jobs))
+held = dict(reversed(l.rstrip('\n').split('\t')) for l in open(f'{src}/reel.txt', encoding='utf-8') if l[0] != '\t')
+
+def level(a, body):  # as loud as the others where it plays, without what rings out under the next one; what is played softly (a lullaby) stays up to 3 dB softer
+    own = reel.loudness(a[:body]); want = reel.LEVEL + max(-3., min(0., (own + 29) * .25)); return own, min(want - own, 20 * np.log10(reel.CEIL / np.abs(a).max()) + 3)
+starts, lines, t, most = [], [], 0., 0.; stamp = lambda s: f'{int(s // 60)}:{int(s % 60):02d}'
+for r in rows:
+    if r.startswith('== '): lines += ['', r[3:]]; continue
+    name = r.split(' | ')[0]
+    if name in lasts: f, seconds = lasts[name]; a = np.fromfile(f'{src}/{f}.f32', dtype=np.float32).reshape(-1, 2)
+    else: a = reel.read(f'{src}/{held[name]}'); seconds = len(a) / SR - RING
+    own, gain = level(a, int(seconds * SR)); a, down = reel.limit(a * 10 ** (gain / 20)); most = max(most, -down)
+    print(f'{stamp(t):>5}  {seconds:5.1f} s  {own:6.1f} -> {own + gain:6.1f} LUFS, peaks held {-down:.1f} dB  {name}'); lines.append(f'{stamp(t)}  {name}'); starts.append((int(t * SR), a)); t += seconds
+n = max(i + len(a) for i, a in starts); x = np.zeros((min(n, int((t + 5) * SR)), 2))
+for (i, a), j in zip(starts, [i for i, _ in starts[1:]] + [n]):  # what rings out makes room for the next sound, and is gone after three seconds
+    k = min(len(a), len(x) - i); b = j - i; e = np.ones(len(a)); u = np.arange(max(0, len(a) - b)) / (3 * SR); e[b:] = .75 * np.maximum(0, 1 - u) ** 2; r = min(b, 960); e[b - r:b] = np.minimum(e[b - r:b], np.linspace(1, .75, r)) if len(a) > b else e[b - r:b]; x[i:i + k] += a[:k] * e[:k, None]
+f = int(1.5 * SR); x[-f:] *= np.linspace(1, 0, f)[:, None] ** 2; x, down = reel.limit(x)  # only where a tail and the next first stroke add up
+name = f'TapparSAW-{ver}-Demo-reel'; end = stamp(len(x) / SR)
+with wave.open(f'{src}/{name}.wav', 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767 + np.random.default_rng(1).triangular(-1, 0, 1, x.shape)).round().clip(-32768, 32767).astype(np.int16).tobytes())
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{src}/{name}.wav', '-b:a', '192k', f'{out}/{name}.mp3'], check=True)
+open(f'{out}/{name}-timings.txt', 'w', encoding='utf-8').write(f'TapparSAW {ver} demo reel: synths, and a best of the guitars and pianos, {end}\nEvery sound is one preset and nothing else. The synths play with their knobs moving.\n' + '\n'.join(lines) + '\n')
+print(f'{len(starts)} sounds, {end}, peak {np.abs(x).max():.2f}; the most a peak was held is {most:.1f} dB in one sound and {-down:.1f} dB where two meet')

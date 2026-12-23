@@ -1,6 +1,6 @@
 // The 1.16 reel: plays every line of tools/reel_116.txt (tools/reel_116.py puts them in order, levels them and writes the timings; dev/reel.sh runs both).
 //   g++ -std=c++17 -O2 -w tools/reel_116.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/reel116
-//   /tmp/reel116 <directory>      (from the repository's root; the pianist's pieces come from tools/pieces_116.py)
+//   /tmp/reel116 <directory> [another list like reel_116.txt]      (from the repository's root; the pianist's pieces come from tools/pieces_116.py)
 // Every sound is a preset as it opens, no Flair.
 #include <algorithm>
 #include <atomic>
@@ -27,11 +27,12 @@ static int chop(const std::string& n) { for (int i = 0; i < kNumChops; ++i) if (
 static int phraseOf(const Part& p) { return chop(p.plays == "own" ? p.sound : p.plays); } // -1: the preset's own pattern of steps
 static bool isPiece(const Part& p) { return !p.plays.compare(0, 6, "piece "); }
 
+static void clear(Synth& s) { s.set(Volume, toNorm(Volume, toReal(Volume, s.get(Volume)) - 9)); } // 9 dB softer, so that no stroke reaches the synth's own ceiling: tools/reel_116.py levels every sound anyway
 // A phrase, a lick, a part or the preset's own pattern, from one held key. It goes on into the next bar: there it ends on that bar's first stroke, or fades out over the bar.
 static Sound held(const Part& p, int bars, double bpm, bool fades) {
     const double beat = 60 / bpm * sr, line = bars * 4 * beat; const int c = phraseOf(p);
     auto play = [&](double off, double seconds, Sound* o) { // with no sound to fill: the moment before the second stroke after the line
-        auto ins = std::make_unique<Instrument>(); Synth& s = ins->synth; s.setSampleRate(sr); ins->loadPreset(preset(p.sound)); s.setTempo(bpm);
+        auto ins = std::make_unique<Instrument>(); Synth& s = ins->synth; s.setSampleRate(sr); ins->loadPreset(preset(p.sound)); clear(s); s.setTempo(bpm);
         if (p.plays != "own") { s.set(SeqOn, 0); ChopSettings cs; cs.on = 1; cs.chop = c; cs.seed = 19; s.setChops(cs); }
         const long end = (long)off, total = end + (long)(seconds * sr); std::vector<float> l(256), r(256); if (o) o->L.assign(total, 0), o->R.assign(total, 0); s.setTransport(true, 0);
         VoiceInput v; v.pitchCents = 100.f * (c < 0 ? 36 : 48 + kChops[c].root); v.gainL = v.gainR = .7f; v.velocity = .8f; const int id = s.noteOn(v); bool on = true; double first = -1, last = 0; long had = 0;
@@ -45,7 +46,7 @@ static Sound held(const Part& p, int bars, double bpm, bool fades) {
 static Sound piece(const Part& p, const std::string& dir) {
     struct Event { double at; std::string what; int key; float vel; }; std::vector<Event> ev; std::string name = p.plays.substr(6); std::replace(name.begin(), name.end(), ' ', '_');
     std::ifstream f(dir + "/" + name + ".txt"); for (Event e; f >> e.at >> e.what >> e.key >> e.vel;) ev.push_back(e);
-    auto ins = std::make_unique<Instrument>(); Synth& s = ins->synth; s.setSampleRate(sr); ins->loadPreset(preset(p.sound)); s.set(SeqOn, 0); ChopSettings none; none.on = 0; s.setChops(none);
+    auto ins = std::make_unique<Instrument>(); Synth& s = ins->synth; s.setSampleRate(sr); ins->loadPreset(preset(p.sound)); clear(s); s.set(SeqOn, 0); ChopSettings none; none.on = 0; s.setChops(none);
     const long total = ev.empty() ? 0 : (long)((ev.back().at + 2.5) * sr); Sound o; o.L.resize(total + 64); o.R.resize(total + 64); struct Key { int key; bool held, hung; }; std::vector<Key> keys(Synth::kVoices, Key{-1, false, false}); bool pedal = false; size_t at = 0;
     for (long i = 0; i < total;) {
         for (; at < ev.size() && (long)(ev[at].at * sr) <= i; ++at) { const Event& e = ev[at];
@@ -68,7 +69,7 @@ static void render(const std::string& dir, const Section& s) {
 int main(int argc, char** argv) {
     if (argc < 2) return 1;
     const std::string dir = argv[1]; if (std::system(("python3 tools/pieces_116.py \"" + dir + "\" > /dev/null").c_str())) { std::puts("!! no pieces"); return 1; }
-    std::ifstream in("tools/reel_116.txt"); std::ofstream list(dir + "/reel.txt"); std::vector<Section> all; std::string l; int bad = 0;
+    std::ifstream in(argc > 2 ? argv[2] : "tools/reel_116.txt"); std::ofstream list(dir + "/reel.txt"); std::vector<Section> all; std::string l; int bad = 0;
     while (std::getline(in, l)) {
         l = trim(l); if (l.empty() || l[0] == '#') continue;
         if (!l.compare(0, 3, "== ")) { list << "\t" << l.substr(3) << "\n"; continue; }

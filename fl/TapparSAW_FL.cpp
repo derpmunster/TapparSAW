@@ -115,7 +115,7 @@ public:
                 Lock l(m);
                 tidy();
                 const int i = freeSlot();
-                if (i >= 0) { const float vel = std::clamp(p->InitLevels.Vol, 0.f, 1.f); const int note = keyOf(*p); ins.synth.noteOnAt(i, input(p->FinalLevels, vel)); v[i] = {p, tag, false, vel, note}; ins.light(note, true); return i + 1; }
+                if (i >= 0) { const float vel = strengthOf(p->InitLevels.Vol); const int note = keyOf(*p); ins.synth.noteOnAt(i, input(p->FinalLevels, vel)); v[i] = {p, tag, false, vel, note}; ins.light(note, true); return i + 1; }
                 const int o = ins.synth.oldest(); Slot& s = v[o];
                 if (s.panel) { ins.synth.kill(o); s = {}; continue; } // a note from the window's keyboard makes room at once
                 if (!s.dying) { s.dying = true; steal = s.tag; }
@@ -163,7 +163,11 @@ public:
         if (ev.empty()) return false; const int q = ppq.load();
         std::vector<char> mem(sizeof(TNotesParams) + sizeof(TNoteParams) * ev.size()); auto* np = reinterpret_cast<PNotesParams>(mem.data());
         np->Target = 1; np->Flags = 0; np->PatNum = -1; np->ChanNum = -1; np->Count = (int)ev.size(); // Flags 0: added to what is there, nothing deleted
-        for (size_t i = 0; i < ev.size(); ++i) { TNoteParams& n = np->NoteParams[i]; n = {}; n.Position = (int)std::lround(ev[i].at * q); n.Length = std::max(1, (int)std::lround(ev[i].len * q)); n.Vol = std::clamp((int)std::lround(ev[i].vel * 128), 1, 128); n.Note = (short)ev[i].note; }
+        double last = 0; for (const auto& e : ev) last = std::max(last, e.at); const int end = 4 * q * ((int)(last / 4 + 1e-6) + 1); // the bar line after the last note: one that rings a tick past it would make FL's pattern a bar longer
+        for (size_t i = 0; i < ev.size(); ++i) {
+            TNoteParams& n = np->NoteParams[i]; n = {}; n.Position = std::min((int)std::lround(ev[i].at * q), end - 1); n.Length = std::max(1, std::min((int)std::lround((ev[i].at + ev[i].len) * q), end) - n.Position); n.Note = (short)ev[i].note;
+            const float vel = std::clamp(ins.velocities ? ev[i].vel : velocityOf(ev[i].vel), 1 / 128.f, 1.f); std::memcpy(&n.Vol, &vel, sizeof n.Vol); // a number from 0 to 1, whatever the header calls it: whole numbers arrived as velocity 0. Where the old reading holds, the velocity that it plays this hard
+        }
         fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np);
         return true;
     }
@@ -201,6 +205,10 @@ private:
     int toInt(int p) const { return (int)std::lround(ins.synth.get(p) * kScale); }
     // The key a note was played on, for the window's keyboard. InitLevels.Pitch is counted from C0 (seen in FL Studio 2026; until 1.15 it was read as counted from C5, so no key lit). Whichever count lies nearer to what sounds is the right one, so it also holds where both start at C5.
     static int keyOf(const TVoiceParams& p) { const float key = p.InitLevels.Pitch, sounds = kC5 + p.FinalLevels.Pitch; return (int)std::lround((std::fabs(key - sounds) <= std::fabs(key + kC5 - sounds) ? key : key + kC5) / 100); }
+    // How hard a note is played, 0 to 1. InitLevels.Vol is not that but the level FL Studio makes of it: (11^(velocity / 100) - 1) / 10, which is 1 at the usual velocity of 100 and 2.05 at the hardest, 128.
+    // Until 1.16 it was taken for the velocity itself: every note from 100 up was as hard as can be and a soft one far too soft. A sound saved then keeps that.
+    static float velocityOf(float level) { return std::clamp(std::log1p(10 * std::max(level, 0.f)) / (1.28f * std::log(11.f)), 0.f, 1.f); }
+    float strengthOf(float level) const { return ins.velocities ? velocityOf(level) : std::clamp(level, 0.f, 1.f); }
     VoiceInput input(const TLevelParams& f, float velocity) { VoiceInput i; i.velocity = velocity; i.pitchCents = kC5 + f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }
     void hint(int p) { char val[48], s[128]; formatValue(p, ins.synth.get(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", kParams[p].id, val); fl->OnHint(HostTag, s); }
     void openEditor(void* parent) { if (panel) closeEditor(); panel = Panel::create(parent, *this); EditorHandle = (HWND)panel->window(); }

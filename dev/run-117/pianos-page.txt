@@ -1,0 +1,9 @@
+# the light multiband compression of the reel's Concert Grand on eight piano presets (made by a fit per preset, dev/run-117/pianos-comp.json)
+=Concert Grand|/tmp/work/pno/Concert_Grand.now.wav;/tmp/work/pno/Concert_Grand.new.wav|The theme, with the preset as it is|The low notes come up about 2 dB and the middle about 1 dB against the treble.
+=Ballad Grand|/tmp/work/pno/Ballad_Grand.now.wav;/tmp/work/pno/Ballad_Grand.new.wav|The same theme, softer and wider|The low notes come up about 2 dB and the middle about 1 dB against the treble.
+=Soft Grand|/tmp/work/pno/Soft_Grand.now.wav;/tmp/work/pno/Soft_Grand.new.wav|The same theme, the hammers in felt|The low notes come up about 2 dB and the middle about 1 dB against the treble.
+=Stadium Piano|/tmp/work/pno/Stadium_Piano.now.wav;/tmp/work/pno/Stadium_Piano.new.wav|The same theme in a big place|The low notes come up about 2 dB and the middle about 1 dB against the treble.
+=Upright Piano|/tmp/work/pno/Upright_Piano.now.wav;/tmp/work/pno/Upright_Piano.new.wav|The same theme on an upright|The low notes come up about 2 dB and the middle about 1 dB against the treble.
+=Honky-Tonk|/tmp/work/pno/Honky-Tonk.now.wav;/tmp/work/pno/Honky-Tonk.new.wav|Stride: a bass and chords in the left hand|The low notes come up about 2 dB and the middle about 1 dB against the treble.
+=Felt Piano|/tmp/work/pno/Felt_Piano.now.wav;/tmp/work/pno/Felt_Piano.new.wav|A slow line with the pedal down|The low notes come up about 2 dB and the middle about 1 dB against the treble.
+=Intimate Felt|/tmp/work/pno/Intimate_Felt.now.wav;/tmp/work/pno/Intimate_Felt.new.wav|The same line, close to the strings|The low notes come up about 2 dB and the middle about 1 dB against the treble.

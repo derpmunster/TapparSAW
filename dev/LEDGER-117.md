@@ -134,3 +134,11 @@ The owner listened as fast as new versions came: 166 answers in ninety minutes, 
 - **Noise in a bass**: the edges of a 27 to 55 Hz wave through a wide open filter are heard as clicks, and distortion or an upward compressor lifts them. A 24 dB filter, the warmth in front of it (Drive, not Distortion) and a high shelf took 16 dB off them and left the body as it was.
 - **Drums around a sound**: a thump and no click under house, a driven kick with a long fall under rave, a little to the left; few soft hats on the right, moved by a slow pan (`pairs.py` places what plays along: a number, or the middle, the swing and its length in beats). Chords strike only where the sound's own rhythm opens.
 
+## Two faults in FL Studio (2026-12-23, 22:54 UTC on)
+
+Found by the NiilBongo thread on its own plugin and checked here: both were in TapparSAW too, and no test could see them, because the pretend host handed over what its author believed.
+
+- **How hard a note is played.** FL gives a plugin a level, not the velocity: 1.0 at velocity 100 and 2.05 at 128. Read as the velocity, everything from 100 up was a full hit. On a sound with Velocity at 50 % the harmonics over the cutoff were 16 dB louder than they should be at 100, the same as at 128; now 50, 100 and 128 are three different notes. So in FL the sounds
+  are now as on the listening page, in the reel and in the VST3 version, all of which had it right. An older project keeps the old reading (flag 512), also when it is saved again, until a preset is picked in it.
+- **To piano roll** (Axechops, since 1.9) sent every note with velocity 0. Now each arrives with its own, .62 to 1.00 on the phrase of the test, and none rings past the last bar line.
+- The pretend host uses FL's own curve for levels and the channel's volume knob where it usually stands. One of its older checks leaned on the sound being bright (it counted zero crossings through a resonance): it uses one plain wave now. 135 checks pass.

@@ -16,6 +16,7 @@ struct Instrument {
     char name[32] = "Init";          // window / host thread only
     std::atomic<int> revision{0};    // bumped when many things change at once, so the window redraws
     std::atomic<bool> knobs{false};  // the controller's knobs are mapped in this project (since 1.5): off until the user maps them
+    std::atomic<bool> velocities{true}; // FL Studio plays a note as hard as its velocity says (1.17). Off in a sound saved before: it keeps the reading it was made with
     std::atomic<uint32_t> lit[4] = {}; // the keys held now, for the window's keyboard (since 1.6). Each version sets them as notes come and go
 
     std::atomic<int> steps{0};       // preset steps asked for by a controller's Next and Previous buttons (since 1.8): the window takes them, or the plugin itself while no window is open
@@ -60,14 +61,14 @@ struct Instrument {
         synth.setFxOrder(n ? fillOrder(some, n) : kFxDefault);
         if (p.morph) synth.imprint.set(builtInImprint(p.morph - 1));
         if (p.wave) for (int o = 0; o < 2; ++o) synth.waves[o].set(presetWave(p.wave));
-        std::snprintf(name, sizeof name, "%s", kPresets[i].name); synth.leaning = false; synth.taps = true; lend(lickNamed(kPresets[i].name), ChopSettings());
+        std::snprintf(name, sizeof name, "%s", kPresets[i].name); synth.leaning = false; synth.taps = true; velocities = true; lend(lickNamed(kPresets[i].name), ChopSettings());
         ++revision;
     }
 
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> o;
         auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
-        const int32_t head[4] = {0x57415354, 1, NumParams, (synth.isMulticore() ? 1 : 0) | (synth.leaning ? 2 : 0) | (knobs ? 4 : 0) | 8 | 16 | 32 | 64 | (synth.taps ? 128 : 0) | 256}; // "TSAW", version; flag 8: the filter list of 1.10; flag 16: the instrument list of 1.12; flag 32: the distortion list of 1.13; flag 64: the instrument list of 1.16; flag 128: a quick tap sounds on every instrument (1.17); flag 256: the filter list of 1.17
+        const int32_t head[4] = {0x57415354, 1, NumParams, (synth.isMulticore() ? 1 : 0) | (synth.leaning ? 2 : 0) | (knobs ? 4 : 0) | 8 | 16 | 32 | 64 | (synth.taps ? 128 : 0) | 256 | (velocities ? 512 : 0)}; // "TSAW", version; flag 8: the filter list of 1.10; flag 16: the instrument list of 1.12; flag 32: the distortion list of 1.13; flag 64: the instrument list of 1.16; flag 128: a quick tap sounds on every instrument (1.17); flag 256: the filter list of 1.17; flag 512: FL Studio's velocities read right (1.17)
         put(head, sizeof head); put(name, sizeof name);
         for (int i = 0; i < NumParams; ++i) { const float v = synth.get(i); put(&v, 4); }
         auto putWave = [&](const WaveSlot& slot) {
@@ -115,7 +116,7 @@ struct Instrument {
             synth.imprint.set(im);
         }
         if (head[2] <= SeqKeys) for (int p : {MBody, MStrike, MGrain}) synth.set(p, 0); // Morph as it was
-        synth.leaning = head[2] <= SeqKeys || (head[3] & 2); synth.taps = (head[3] & 128) != 0;
+        synth.leaning = head[2] <= SeqKeys || (head[3] & 2); synth.taps = (head[3] & 128) != 0; velocities = (head[3] & 512) != 0;
         { ChopSettings c; int32_t tail[2]; // a project's own: a preset or an undo step leaves the phrase you chose as it is, and brings its own lick if it has one (1.16)
             if (size >= 8 + 4) { std::memcpy(tail, d + size - 8, 8); if (tail[1] == 0x31455841 && tail[0] >= 4 && tail[0] <= 4096 && (size_t)tail[0] + 8 <= size) { std::vector<int32_t> v((size_t)tail[0] / 4); std::memcpy(v.data(), d + size - 8 - tail[0], v.size() * 4); if (!v.empty() && v[0] > 0) c.fromInts(v.data() + 1, std::min<int>(v[0], (int)v.size() - 1)); } }
             if (knobsOut) synth.setChops(c); else lend(c.on && c.lent && chopIsLick(c.chop) ? c.chop : -1, c); }

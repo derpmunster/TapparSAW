@@ -13,6 +13,10 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | LFO 2 and LFO 3 can move the finished sound: Output, for a pump that takes the hall and the echo with it | Synth, LFO 2 and 3 |
 | A loud chord stays clean on <73> presets that were a little too loud | everywhere |
 | A very quick tap on a key always sounds | everywhere |
+| In FL Studio a note plays exactly as hard as its velocity. Until now every note from 100 up was the hardest there is | the FL Studio plugin |
+| To piano roll sends every note with its own velocity, and FL Studio's pattern keeps the phrase's length | Sequencer, Axechops, in FL Studio |
+| Stacks that stay in the key: Minor key, Major key, and both with a 7th. One held key plays a progression that fits | Synth, Stack |
+| A filter's Drive on Acid 24 bites into the resonance itself | Synth, Filter |
 
 ## Filter types (a row at the end of the table with Silk 24 LP, block .5448)
 
@@ -26,10 +30,19 @@ Choose **Acid 24 LP** as the filter type, one saw or one square as the sound, an
 - **Slides** happen only when two notes overlap. In the piano roll, let a note reach into the next one and it slides there; leave a gap and it starts anew. In a pattern, use Slide on a step.
 - **Decay** in the filter's envelope is the length of the squelch. An accented note always has the shortest one.
 - **Cutoff** is the knob to play while the line runs. Record it as automation, or move it with your controller.
+- **Drive** sits behind the filter here, so it bites into the squelch itself. Soft and Warm thicken it, Bite and Fuzz make it scream.
 
 In a pattern or an arpeggio, the steps decide which notes are accents, not how hard you hold the key. A phrase of the Sequencer works the same way: the notes that are louder than the rest of it are its accents, and it slides where its notes overlap.
 
 To start from a finished line, search the presets for **acid**. The ones under Sequences play their own 16 steps from one key.
+
+## Stack (after the list of stacks in the Oscillators chapter)
+
+**Minor key**, **Major key**, **Minor key 7** and **Major key 7** build a chord on every note, but only from the notes of the key you hold. Hold one key and let a pattern move: each step plays the chord that belongs to its place in the key, a minor one here and a major one there, as a pianist would. The other stacks keep the same shape on every note.
+
+## Velocity in FL Studio (in the chapter on FL Studio, after the paragraph on the piano roll)
+
+FL Studio writes a note's velocity from 0 to 128, and a new note has 100. TapparSAW plays it just that hard: 100 is a firm, ordinary note, 128 is the hardest. On a piano or a guitar you hear it in the tone, on a synth sound the filter's **Velocity** knob says how much.
 
 ## LFO 2 and LFO 3 (after the paragraph on wobble basses, block .44835)
 
@@ -43,4 +56,8 @@ While your song plays, the pump follows the song's beat, wherever your first not
 
 ## Projects from older versions
 
-They open and sound as they did. One thing to know: if a song automates the filter type or an LFO target, check that automation once, because both lists have become longer.
+They open and sound as they did. Three things to know:
+
+- If a song automates the filter type, an LFO target or a stack, check that automation once, because these lists have become longer.
+- In FL Studio, an older project keeps playing its notes as hard as it did. Pick the preset once more from the list, and it follows the velocities as a new project does.
+- Notes that an older version sent to FL Studio's piano roll with **To piano roll** have velocity 0 and are silent. Delete them and send the phrase again.

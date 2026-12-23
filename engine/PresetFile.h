@@ -162,7 +162,7 @@ inline bool decodeText(const std::string& code, std::vector<uint8_t>& state) {
     const int morph = d[at++]; if (morph > kNumBuiltIns) return false;
     ins->synth.imprint.set(morph ? builtInImprint(morph - 1) : Imprint());
     if (need(2)) if (const int lick = d[at] | d[at + 1] << 8; lick > 0 && kNumPhrases + lick <= kNumChops) ins->lend(kNumPhrases + lick - 1, ChopSettings());
-    ins->synth.leaning = flags & 2; ins->synth.taps = true;
+    ins->synth.leaning = flags & 2; ins->synth.taps = true; ins->velocities = true;
     state = ins->save(); return true;
 }
 } // namespace pf

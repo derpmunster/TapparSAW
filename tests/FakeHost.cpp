@@ -13,7 +13,7 @@
 #include <vector>
 #include "fp_plugclass.h"
 
-static double songBeats = 0; static int prCount = -1, prNote = -1;
+static double songBeats = 0; static std::vector<TNoteParams> roll; // what a plugin has put into the piano roll
 static TFruityPlug* plug; static TVoiceHandle handles[16], extra[120]; static int kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
 struct Host : TFruityPlugHost {
     intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override { // offers the same kind of right-click menu as FL
@@ -21,7 +21,7 @@ struct Host : TFruityPlugHost {
         if (id == FHD_GetParamMenuEntry) return value < 4 ? (intptr_t)&e[value] : 0;
         if (id == FHD_ParamMenu) { menuParam = (int)index; menuItem = (int)value; }
         if (id == FHD_GetMixingTime && index == 0) { ((TFPTime*)value)->t = songBeats; ((TFPTime*)value)->t2 = songBeats; }
-        if (id == FHD_AddNotesToPR) { const auto* np = (const TNotesParams*)value; prCount = np->Count; prNote = np->Count ? np->NoteParams[0].Note : -1; }
+        if (id == FHD_AddNotesToPR) { const auto* np = (const TNotesParams*)value; roll.assign(np->NoteParams, np->NoteParams + np->Count); }
         return 0;
     }
     void _stdcall OnParamChanged(TPluginTag, int, int) override { ++changes; }
@@ -61,7 +61,9 @@ static TVoiceParams P[3]; static int bad = 0;
 static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
 // cents is a note number x 100; FL hands plugins that number in InitLevels, and what sounds in FinalLevels as its distance from C5 (note 60)
 static const float kC5 = 6000;
-static void on(int i, float cents) { P[i] = {}; P[i].InitLevels = {0, .8f, cents, 0, 0}; P[i].FinalLevels = {0, .8f, cents - kC5, 0, 0}; handles[i] = plug->TriggerVoice(&P[i], i); }
+// FL hands over levels, never the velocity (0 to 128, usually 100): the note's own, and that times the channel's volume, .551 where its knob usually stands
+static float flLevel(float velocity) { return (std::pow(11.f, velocity / 100) - 1) / 10; }
+static void on(int i, float cents, float velocity = 100) { P[i] = {}; P[i].InitLevels = {0, flLevel(velocity), cents, 0, 0}; P[i].FinalLevels = {0, .551f * flLevel(velocity), cents - kC5, 0, 0}; handles[i] = plug->TriggerVoice(&P[i], i); }
 
 static const int kCats = 8; // built-in preset categories (Voices since 1.10, Keys since 1.11)
 static void rclick(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_RBUTTONDOWN, MK_RBUTTON, p); SendMessageA(w, WM_RBUTTONUP, 0, p); }
@@ -76,6 +78,10 @@ static void shot(HWND w, const char* dir, const char* name) { // saves a 24-bit 
 static int param(const char* n) { char b[256]; for (int i = 0; i < plug->Info->NumParams; ++i) { plug->GetName(FPN_Param, i, 0, b); if (!strcmp(b, n)) return i; } return -1; }
 static int getp(int i) { return plug->ProcessParam(i, 0, REC_GetValue); }
 static void setp(const char* n, float v) { plug->ProcessParam(param(n), (int)(v * 65536), REC_UpdateValue); }
+static void reopen(int set, int clear) { // the project saved and opened again, with other flags in its header, as another version would have written them
+    IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); HGLOBAL hg; GetHGlobalFromStream(t, &hg); char* raw = (char*)GlobalLock(hg); int flags; memcpy(&flags, raw + 16, 4); flags = (flags | set) & ~clear; memcpy(raw + 16, &flags, 4); GlobalUnlock(hg);
+    t->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(t, FALSE); t->Release();
+}
 
 int main(int argc, char** argv) {
     const char* dir = argc > 2 ? argv[2] : nullptr;
@@ -104,6 +110,14 @@ int main(int argc, char** argv) {
         auto play = [](float pan, float cut) { static TVoiceParams q; q = {}; q.InitLevels = {pan, .8f, -300, cut, 0}; q.FinalLevels = q.InitLevels; const size_t o = out.size(); extra[0] = plug->TriggerVoice(&q, 1000); render(60); double l = 0, r = 0, hi = level(2640, o + 4000, 8192) / level(440, o + 4000, 8192); for (size_t i = o; i < out.size(); ++i) { l += out[i] * out[i]; r += outR[i] * outR[i]; } plug->Voice_Release(extra[0]); render(200); struct R { double l, r, hi; }; return R{l, r, hi}; };
         setp("Filter Cutoff", .6f); const auto left = play(-1, 0), right = play(1, 0), dark = play(0, -.5f), open = play(0, .5f); check(left.l > 1000 * left.r && right.r > 1000 * right.l, "note pan from the piano roll"); check(open.hi > 4 * dark.hi, "note cutoff from the piano roll");
     }
+    { // how hard a note is played: the usual velocity of 100 is not the hardest there is (1.17), but an older project keeps hearing it so
+        auto bright = [](float velocity) { const size_t o = out.size(); on(0, 5700, velocity); render(60); const double x = level(2640, o + 4000, 8192) / level(220, o + 4000, 8192); plug->Voice_Release(handles[0]); render(200); return x; };
+        IStream* keep; CreateStreamOnHGlobal(nullptr, TRUE, &keep); plug->SaveRestoreState(keep, TRUE); setp("Filter Cutoff", .5f); setp("Velocity to Filter", .5f);
+        const double soft = bright(50), usual = bright(100), hard = bright(128); reopen(0, 512); const double usual16 = bright(100), hard16 = bright(128); reopen(0, 0); const double again = bright(100);
+        printf("      brightness at velocity 50, 100 and 128: %.4f %.4f %.4f; in an older project 100 and 128: %.4f %.4f, saved again %.4f\n", soft, usual, hard, usual16, hard16, again);
+        check(usual > 2 * soft && hard > 2 * usual, "a note plays as hard as its velocity in FL"); check(std::fabs(usual16 / hard - 1) < .05 && std::fabs(hard16 / hard - 1) < .05 && std::fabs(again / hard - 1) < .05, "an older project sounds as it did, also when it is saved again");
+        keep->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(keep, FALSE); keep->Release();
+    }
     { // a chord through a mono pattern: every key is heard, and every voice goes back to FL
         setp("Filter Cutoff", 1); setp("Voice Mode", .5f); setp("Sequencer", 1); setp("Sequencer Gate", 1); setp("Osc 1 Voices", 0); const int k0 = kills; const size_t o = out.size(); on(0, 6900); on(1, 7300); on(2, 7600); for (auto& q : P) (void)q; render(24000 / 256 + 1);
         auto at = [&](int step, double hz) { return level(hz, o + 6000 * step + 1200, 4096); }; bool ok = true; const double f[3] = {440, 554.37, 659.26}; for (int k = 0; k < 3; ++k) for (int j = 0; j < 3; ++j) if (j != k) ok &= at(k, f[k]) > 8 * at(k, f[j]); check(ok, "a chord plays through a mono pattern");
@@ -112,8 +126,7 @@ int main(int argc, char** argv) {
     { // knobs and faders: the A-PRO is the one switched on in FL's settings
         auto cc = [](int n, int v) { int m = 0xB0 | n << 8 | v << 16; plug->MIDIIn(m); plug->Idle_Public(); return m; }; auto near2 = [](int a, int b) { return std::abs(a - b) < 700; }; const int c0 = changes;
         setp("Filter Cutoff", .5f); cc(74, 10); cc(74, 20); check(getp(param("Filter Cutoff")) == 32768 && changes == c0, "a new project leaves the controller alone until its knobs are mapped");
-        { IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); HGLOBAL hg; GetHGlobalFromStream(t, &hg); char* raw = (char*)GlobalLock(hg); int flags; memcpy(&flags, raw + 16, 4); flags |= 4; memcpy(raw + 16, &flags, 4); GlobalUnlock(hg); // a project saved with its knobs mapped
-          t->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(t, FALSE); t->Release(); }
+        reopen(4, 0); // a project saved with its knobs mapped
         setp("Filter Cutoff", .5f); cc(74, 64); cc(74, 80); const int a = getp(param("Filter Cutoff")); cc(74, 127); check(near2(a, 80 * 65536 / 127) && getp(param("Filter Cutoff")) == 65536 && changes > c0, "in a project with mapped knobs, FL Studio's controller is found and its first knob moves the cutoff");
         setp("Amp Release", .2f); cc(95, 100); const int b = getp(param("Amp Release")); cc(95, 30); check(near2(b, 100 * 65536 / 127) && near2(getp(param("Amp Release")), 30 * 65536 / 127), "a fader sets its value at once"); setp("Amp Release", .4f);
         TFruityPlug* other = make(&h, 45); int m = 0xB0 | 71 << 8 | 90 << 16; setp("Filter Resonance", 0); plug->MIDIIn(m); other->MIDIIn(m); plug->MIDIIn(m); check(getp(param("Filter Resonance")) == 0, "only the channel in use follows the controller"); plug->Dispatcher(FPD_MIDIIn, 0, 0x90 | 60 << 8 | 90 << 16); cc(71, 1); cc(71, 60); check(near2(getp(param("Filter Resonance")), 60 * 65536 / 127), "and playing a key makes a channel the one in use"); other->DestroyObject();
@@ -181,15 +194,21 @@ int main(int argc, char** argv) {
       plug->Voice_Release(handles[0]); render(400); at = out.size(); render(100); const double after = sum(at); printf("      Axechops: %.3g before a key, %.3g while held, %.3g after\n", quiet, played, after);
       check(quiet < 1e-6 && played > 1 && after < 1e-6, "a held key plays the phrase, letting go stops it");
       { // the held note's own values from FL reach the phrase while it plays: a slide or per-note pitch, volume, Mod X
-        struct R { double e, d; int z; }; const int cut0 = getp(param("Filter Cutoff")); setp("Filter Cutoff", .6f);
-        auto pass = [&](float pitch, float vol, float cut) { on(0, 5700); render(1); P[0].FinalLevels.Pitch += pitch; P[0].FinalLevels.Vol = vol; P[0].FinalLevels.FCut = cut; render(9); const size_t o = out.size(); render(150);
+        struct R { double e, d; int z; }; IStream* keep; CreateStreamOnHGlobal(nullptr, TRUE, &keep); plug->SaveRestoreState(keep, TRUE); setp("Filter Cutoff", .6f);
+        for (const char* p : {"Osc 2 Level", "Sub Level", "Morph Amount", "Filter Resonance", "Filter Drive", "Distortion Mix"}) setp(p, 0); // one plain wave, so that the zero crossings tell the pitch
+        auto pass = [&](float pitch, float vol, float cut) { on(0, 5700); render(1); P[0].FinalLevels.Pitch += pitch; P[0].FinalLevels.Vol *= vol; P[0].FinalLevels.FCut = cut; render(9); const size_t o = out.size(); render(150);
             double e = 0, d = 0; int z = 0; for (size_t i = o + 1; i < out.size(); ++i) { e += out[i] * out[i]; d += (out[i] - out[i - 1]) * (out[i] - out[i - 1]); z += (out[i - 1] < 0) != (out[i] < 0); } plug->Voice_Release(handles[0]); render(400); return R{e, d, z}; };
-        const R a = pass(0, .8f, 0), up = pass(1200, .8f, 0), soft = pass(0, .4f, 0), dark = pass(0, .8f, -1);
+        const R a = pass(0, 1, 0), up = pass(1200, 1, 0), soft = pass(0, .5f, 0), dark = pass(0, 1, -1);
         printf("      a held note bent an octave: %d zero crossings against %d; at half volume %.2f of the energy; Mod X -1: %.2f of the brightness\n", up.z, a.z, soft.e / a.e, (dark.d / dark.e) / (a.d / a.e));
-        check(up.z > 1.6 * a.z && up.z < 2.5 * a.z && soft.e < .6 * a.e && soft.e > .1 * a.e && dark.d / dark.e < .5 * (a.d / a.e), "the phrase follows its note's slides, per-note pitch, volume and Mod X from FL"); setp("Filter Cutoff", cut0 / 65536.f);
+        check(up.z > 1.6 * a.z && up.z < 2.5 * a.z && soft.e < .6 * a.e && soft.e > .1 * a.e && dark.d / dark.e < .5 * (a.d / a.e), "the phrase follows its note's slides, per-note pitch, volume and Mod X from FL"); keep->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(keep, FALSE); keep->Release();
       }
       songBeats = 16; plug->Dispatcher(FPD_SetPlaying, 0, 1); on(0, 5700); render(100); at = out.size(); render(200); const double song = sum(at); plug->Voice_Release(handles[0]); plug->Dispatcher(FPD_SetPlaying, 0, 0); render(400); check(song > 1, "and plays with the song running");
-      click(e, 14 + 954 + 60, 114); pump(30); printf("      To piano roll: %d notes, first %d\n", prCount, prNote); c = chops(); check(prCount > 0 && prNote > 20 && prNote < 110 && c.size() > 3 && c[1] == 0, "To piano roll puts the phrase into FL's piano roll and switches Axechops off, so the notes play as written"); click(e, 558, 118); pump(30);
+      { // a note's Vol is a number from 0 to 1, though the header calls it an int (FL reads a whole number there as velocity 0)
+        auto sent = [&] { roll.clear(); click(e, 14 + 954 + 60, 114); pump(30); struct R { size_t n; float soft, hard; int from, to; } r{roll.size(), 9, 0, 0, 0}; for (const auto& n : roll) { float v; memcpy(&v, &n.Vol, 4); r.soft = std::min(r.soft, v); r.hard = std::max(r.hard, v); r.from = std::max(r.from, n.Position); r.to = std::max(r.to, n.Position + n.Length); } return r; };
+        const auto a = sent(); const int note = roll.empty() ? -1 : roll[0].Note; c = chops(); printf("      To piano roll: %d notes, first %d, velocities %.2f to %.2f, the last starts at %d and all have ended at %d\n", (int)a.n, note, a.soft, a.hard, a.from, a.to);
+        check(a.n > 0 && note > 20 && note < 110 && c.size() > 3 && c[1] == 0, "To piano roll puts the phrase into FL's piano roll and switches Axechops off, so the notes play as written");
+        check(a.soft > .2f && a.hard <= 1 && a.hard > .6f, "each note arrives with its velocity"); check(a.to <= (a.from / 384 + 1) * 384, "and none rings past the phrase's last bar line, so FL's pattern loops with it");
+        click(e, 558, 118); pump(30); reopen(0, 512); const auto b = sent(); check(std::fabs(flLevel(128 * b.hard) - a.hard) < .01f && b.n == a.n, "in an older project the notes arrive with the velocities that it plays as hard"); reopen(512, 0); click(e, 558, 118); pump(30); }
       { // Play, Pause and Stop (1.9.3): the phrase plays with no key, and stops
         auto loud = [&](int n) { render(60); const size_t a = out.size(); render(n); return sum(a); };
         const double still = loud(100); click(e, 640, 108); pump(30); const double played = loud(200); pump(60); shot(e, dir, "deck"); click(e, 684, 108); pump(30); const double paused = loud(100);

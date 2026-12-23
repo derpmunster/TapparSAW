@@ -134,6 +134,10 @@ int main(int argc, char** argv) {
       for (int t = 0; t < (int)(sizeof kStacks / sizeof kStacks[0]); ++t) { auto a = std::make_unique<Instrument>(); a->synth.set(O1Stack, toNorm(O1Stack, (float)t)); auto s = a->save(); auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)toReal(O1Stack, b->synth.get(O1Stack)) == t; }
       for (int t = 0; t <= Filter::Acid24; ++t) { auto a = std::make_unique<Instrument>(); a->synth.set(FType, toNorm(FType, (float)t)); auto s = a->save(); auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)toReal(FType, b->synth.get(FType)) == t; }
       check(ok, "projects from 1.5 to 1.16 keep their filter type, what an LFO moves and their chord stacks, and every one saved now comes back as saved"); }
+    { // how FL Studio's velocities are read (1.17): right in a new project and with every preset picked from now on. A project or a preset file from before keeps its reading, also when it is saved again
+      bool ok = true; for (const char* file : {"tests/state-v1.bin", "tests/state-13.bin", "tests/state-19.bin", "tests/state-111.bin"}) { std::ifstream in(file, std::ios::binary); std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), {}); auto a = std::make_unique<Instrument>(), b = std::make_unique<Instrument>();
+          ok &= a->velocities && a->load(d.data(), d.size()) && !a->velocities; auto s = a->save(); ok &= b->load(s.data(), s.size()) && !b->velocities; b->loadPreset(1); s = b->save(); ok &= b->velocities && a->load(s.data(), s.size()) && a->velocities; }
+      check(ok, "a project from before 1.17 keeps how hard its notes are played in FL Studio, a preset picked today plays them right"); }
     { // the vowel waves (1.10): clean single cycles, each with its strongest low harmonic on its vowel's first formant
       bool ok = true; double worst = 0; static const int order[5] = {kA, kE, kI, kO, kU};
       for (int i = 0; i < kVowelWaves; ++i) {

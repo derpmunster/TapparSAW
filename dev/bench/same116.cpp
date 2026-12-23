@@ -20,7 +20,7 @@ int main(int argc, char** argv) {
         int a = s.noteOn(note(base)); run(s, h, 9000); s.noteOff(a); run(s, h, 3000);
         for (int j = 0; j < 3; ++j) { a = s.noteOn(note(base + 3 * j, .5f + .1f * j)); run(s, h, 4000 + 100 * j); s.noteOff(a); if (j & 1) run(s, h, 900); }
         int v[4]; for (int j = 0; j < 4; ++j) v[j] = s.noteOn(note(48.f + 4 * j)); run(s, h, 6000); for (int j = 0; j < 4; ++j) { s.noteOff(v[j]); run(s, h, 500); } run(s, h, 2000); std::printf("preset %s %016llx\n", kPresets[p].name, (unsigned long long)h.h); }
-    for (int c = from; c < kNumPhrases; c += step) { ChopSettings a; a.on = 1; a.chop = c; a.flair = c & 1; Hash h; for (int key = 0; key < 12; key += 5) { a.key = key; for (const ChopEvent& e : chopNotes(a, key, -1, 2)) h.add(&e.at, 8), h.add(&e.len, 8), h.add(&e.note, 4), h.add(&e.vel, 4); }
+    for (int c = from; c < kNumPhrases; c += step) { ChopSettings a; a.on = 1; a.chop = c; a.flair = c & 1; a.player = 0; /* as a project from before 1.16 has it */ Hash h; for (int key = 0; key < 12; key += 5) { a.key = key; for (const ChopEvent& e : chopNotes(a, key, -1, 2)) h.add(&e.at, 8), h.add(&e.len, 8), h.add(&e.note, 4), h.add(&e.vel, 4); }
         if (c % 40 < 4) { auto i = make(1 + c % 60); a.key = -1; i->synth.setChops(a); i->synth.setTempo(128); const int v = i->synth.noteOn(note(45)); run(i->synth, h, 48000); i->synth.noteOff(v); run(i->synth, h, 4000); }
         std::printf("phrase %s %016llx\n", kChops[c].name, (unsigned long long)h.h); }
 }

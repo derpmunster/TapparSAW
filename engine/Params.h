@@ -40,7 +40,7 @@ enum Param {
     InsModel, Ins1, Ins2, Ins3, Ins4, Ins5, Ins6, // 1.11: a real instrument in place of Osc 1, and its six knobs
     Tuning, // 1.13: the six-string guitars' tuning
     LowEnd, LowNote, // 1.16: a clean tone under the note, and its octave
-    Variance, // 1.16: how much a guitarist's or a pianist's playing changes in the phrases and licks of Axechops
+    Variance, // 1.16: how much the player of a guitar part, a piano part or a bass line changes in the phrases and licks of Axechops
     Mics, // 1.16: where the microphones stand around an acoustic piano
     NumParams
 };

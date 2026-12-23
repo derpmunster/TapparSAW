@@ -387,12 +387,14 @@ private:
     // A phrase keeps to the song. A lick (1.16) starts where its key was pressed, on the nearest sixteenth, as a sung line would; chords played back to back carry it on.
     bool lickNow() const { return chopIsLick(chopLive.chop); }
     bool pianistNow() const { return chopByPiano(chopLive.chop) && !guitarNow(); } // a lick written for two hands and the pedal
+    bool bassNow() const { return !guitarNow() && kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)].role == 0; } // a bass phrase on a synth sound,
+    bool bassistNow() const { return bassNow() && chopOnKeys(chopLive, norm[Variance]); } // and a player on the keys (1.16)
     bool handsNow() const { return lickNow() || (!kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)].play && !chop.neck.bass); } // a lick, or a phrase that got a guitarist's hands (1.16)
     void chopJump(double song) { chopRelease(); chopFrom(song); chop.left = -1e9; }
     void chopFrom(double song) { chop.origin = lickNow() ? std::round(song * 4) / 4 : 0; chop.take = std::max(0l, std::lround(chop.origin / 4)); /* the same place in a song is always played the same */ chop.beat = song - chop.origin; chop.loop = LONG_MIN; chop.fresh = lickNow(); }
     // Without a song to follow, a phrase starts at its first note, so a key sounds at once even when the phrase opens with a rest.
     // Builds the first pass and leaves it ready to play from that note.
-    void chopBuild(long loop) { chop.vary = norm[Variance]; chop.loose = chop.vary == .5f ? 1.f : .35f + 1.3f * chop.vary; chop.neck = neck(); chop.builtPc = chop.rootPc; chop.builtMinor = chop.minor; chop.builtHeld = lickNow() ? chop.held : 1; const bool g = chop.neck.strings > 0; const long pass = loop + (g || pianistNow() ? chop.take * (lickNow() ? 1 : 8) : 0); /* eight, so that a phrase starts on the first of its four bars and Flair keeps its count */ chop.count = buildChopPass(chopLive, pass, chopPass, kChopMost, g, chop.rootPc, norm[Ins5], norm[Ins1] < .5f, chop.neck.tuning, g ? &chop.neck : nullptr, chop.minor, chop.builtHeld, chop.vary); chopRound.store((int)pass, std::memory_order_relaxed); chop.throws = false; if (lickNow()) for (int i = 0; i < chop.count; ++i) chop.throws |= chopPass[i].how >> 7; if (!chop.throws) fx.sendTo = 1; }
+    void chopBuild(long loop) { chop.vary = norm[Variance]; chop.player = bassistNow(); chop.loose = chop.vary == .5f ? 1.f : .35f + 1.3f * chop.vary; chop.neck = neck(); chop.builtPc = chop.rootPc; chop.builtMinor = chop.minor; chop.builtHeld = lickNow() ? chop.held : 1; const bool g = chop.neck.strings > 0; const long pass = loop + (g || pianistNow() || chop.player ? chop.take * (lickNow() ? 1 : 8) : 0); /* eight, so that a phrase starts on the first of its four bars and Flair keeps its count */ chop.count = buildChopPass(chopLive, pass, chopPass, kChopMost, g, chop.rootPc, norm[Ins5], norm[Ins1] < .5f, chop.neck.tuning, g ? &chop.neck : nullptr, chop.minor, chop.builtHeld, chop.vary); chopRound.store((int)pass, std::memory_order_relaxed); chop.throws = false; if (lickNow()) for (int i = 0; i < chop.count; ++i) chop.throws |= chopPass[i].how >> 7; if (!chop.throws) fx.sendTo = 1; }
     double chopFirst() { chop.take = chop.done + 1; chopBuild(0); chop.loop = 0; chop.next = 0; return chop.count ? chopPass[0].at : 0; }
     void chopRestart() { chopRelease(); chop.beat = chopFirst(); chop.kept = -1; }
     void chopKey(int i) {
@@ -429,7 +431,7 @@ private:
             long L = (long)std::floor((chop.beat + 1e-6) / len); if (L < 0 && lickNow()) L = 0; // a lick whose key came early waits for its sixteenth
             const bool begun = chop.loop != LONG_MIN; if (begun && L == chop.loop - 1 && chop.beat > chop.loop * len - .02) L = chop.loop; const double pos = chop.beat - L * len; // the host's clock a hair behind ours: the round that has begun goes on
             const bool hands = guitarNow() || pianistNow(), moved = hands && (chop.builtPc != chop.rootPc || chop.builtMinor != chop.minor || chop.builtHeld != (lickNow() ? chop.held : 1));
-            if (L != chop.loop || moved || (hands && (!(chop.neck == neck()) || (chop.vary != norm[Variance] && chopBetween(pos, len))))) { const double late = chop.back ? .14 : .06 * bpm / 60; const bool turn = hands && (chop.back || (moved && L == chop.loop)); chop.back = false; const bool on = begun && L == chop.loop + 1 && pos < .02; /* the phrase starts over: the line falls between two samples, and until 1.15 its first note was lost there in every other round */ chopBuild(L); chop.loop = L; chop.next = 0; while (!chop.fresh && !on && chop.next < chop.count && chopPass[chop.next].at < pos - 1e-6) ++chop.next; chop.fresh = false; if (turn) chopTurn(pos, L * len, late); } // on a guitar the hands follow the key, the held chord and the instrument as they change
+            if (L != chop.loop || moved || (hands && !(chop.neck == neck())) || (chop.vary != norm[Variance] && (hands || bassNow()) && chopBetween(pos, len))) { const double late = chop.back ? .14 : .06 * bpm / 60; const bool turn = hands && (chop.back || (moved && L == chop.loop)); chop.back = false; const bool on = begun && L == chop.loop + 1 && pos < .02; /* the phrase starts over: the line falls between two samples, and until 1.15 its first note was lost there in every other round */ chopBuild(L); chop.loop = L; chop.next = 0; while (!chop.fresh && !on && chop.next < chop.count && chopPass[chop.next].at < pos - 1e-6) ++chop.next; chop.fresh = false; if (turn) chopTurn(pos, L * len, late); } // on a guitar the hands follow the key, the held chord and the instrument as they change
             if (chop.next < chop.count && chopPass[chop.next].at <= pos + 1e-6) { chopPlay(chopPass[chop.next], L * len); ++chop.next; ++chop.struck; continue; }
             break;
         }
@@ -443,7 +445,7 @@ private:
         for (int j = 0; j < kChopVoices; ++j) {
             const int v = kVoices + j; const ChopTie& t = chopTie[j];
             if (!voices[v].active || t.key < 0 || !voices[t.key].active || voices[t.key].age != t.age) continue;
-            VoiceInput in = target[t.key]; in.pitchCents = t.base + in.pitchCents - 100.f * t.note; in.velocity = t.vel; in.gainL *= t.gain; in.gainR *= t.gain; target[v] = in;
+            VoiceInput in = target[t.key]; in.pitchCents = t.base + in.pitchCents - 100.f * t.note; in.velocity = t.vel; in.modX += t.touch; in.gainL *= t.gain; in.gainR *= t.gain; target[v] = in;
         }
     }
     double chopRate() const { return bpm / 60 / patch.sr; } // beats per sample
@@ -474,8 +476,9 @@ private:
         if (x.str && (chopKind(x) != kPlayPick || (int)toReal(VMode, norm[VMode]) == 0 || !chop.neck.bass)) { chopPerform(x, passStart); return; } // a bass line's notes too (1.16), except on a bass that glides from one to the next
         const ChopInfo& info = kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)]; const int mode = (int)toReal(VMode, norm[VMode]);
         const int note = x.key >= 0 ? x.key : std::clamp(chopRootNote(info.role, chop.rootPc) + 12 * chopLive.octave + chopSemis(x.deg, chopScaleFor(chopLive, info.scale, chop.minor), x.alt), 12, 120);
-        const int key = chop.keyVoice; VoiceInput in = key >= 0 ? (VoiceInput)target[key] : deckIn; const float g = .4f + .6f * x.vel; // no key: Play's own
+        const int key = chop.keyVoice; VoiceInput in = key >= 0 ? (VoiceInput)target[key] : deckIn; const float g = chop.player ? .24f + .86f * x.vel : .4f + .6f * x.vel; // no key: Play's own
         in.pitchCents = 100.f * note + (key >= 0 ? in.pitchCents - 100.f * chop.keyNote : 0); in.velocity = x.vel; in.gainL *= g; in.gainR *= g; // the key's bend (a slide, fine pitch) comes along
+        const float touch = chop.player ? x.reach / 256.f : 0; in.modX += touch; // a synth bass under a hand: no two notes equally bright (1.16)
         const double end = passStart + x.at + x.len; const float lock = norm[UPhase]; ++counter;
         const int prev = chop.line >= 0 && voices[chop.line].active && !voices[chop.line].parked ? chop.line : -1; const bool overlap = prev >= 0 && !voices[prev].releasing();
         int v = -1;
@@ -490,7 +493,7 @@ private:
             strumPending[v] = strums(); // a guitar's chord in a phrase is strummed too (1.12)
         }
         target[v] = in; from[v] = in; arpCents[v] = 0; arpGain[v] = arpVel[v] = 1; voices[v].age = counter; own(v); lastPitch = in.pitchCents; haveLast = true;
-        chopTie[v - kVoices] = {key, chop.keyNote, key >= 0 ? voices[key].age : 0, 100.f * note, g, x.vel};
+        chopTie[v - kVoices] = {key, chop.keyNote, key >= 0 ? voices[key].age : 0, 100.f * note, g, x.vel, touch};
         if (norm[MMode] < .75f) bank.trigger();
         if (chop.sounds < kChopVoices) { chop.sound[chop.sounds] = v; chop.ends[chop.sounds++] = end; }
         if (chopLine(info.role) || mode != 0) chop.line = v;
@@ -858,10 +861,10 @@ private:
     int64_t downAt[kVoices] = {}; bool early[kVoices] = {}, anyEarly = false; // see earlyOff()
     Arp arp; bool isKey[kVoices] = {}, keyDown[kVoices] = {}; uint32_t pressed[kVoices] = {}; float arpCents[kAll] = {}, arpGain[kAll], arpVel[kAll];
     std::atomic<float> scope[kScope] = {}; std::atomic<uint32_t> scopeW{0}; std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0, rest[2] = {}, over = 1; double quietFor = 0;
-    struct ChopRun { bool was = false, running = false, synced = false; int deck = kDeckStop; double beat = 0, kept = -1, foot = -1; /* until when the pianist's pedal is down */ bool back = false; /* a new key took over from one just let go */ long loop = LONG_MIN; int next = 0, count = 0, sounds = 0, line = -1, rootPc = 9, minor = -1, keyVoice = -1, keyNote = 60; int sound[kChopVoices] = {}; double ends[kChopVoices] = {}; int builtPc = 9, builtMinor = -1; uint32_t held = 1, builtHeld = 1; ChopNeck neck; double origin = 0, left = -1e9; bool fresh = false, throws = false; long take = 0, done = -1, struck = 0; float vary = .5f, loose = 1; }; // held: the chord under the hand, a bit for each semitone over its root; origin: the song's beat a lick started on; left: where its last key was let go; fresh: its first stroke still sounds if the key came a little late; throws: one of its strokes goes into the echo and the rest stay out; take: how often it has been played before this start, so that a guitarist never starts it quite the same; done: the last time round that sounded; vary: the Variance it was built with; loose: what that leaves each stroke to stray; struck: strokes played so far
+    struct ChopRun { bool was = false, running = false, synced = false; int deck = kDeckStop; double beat = 0, kept = -1, foot = -1; /* until when the pianist's pedal is down */ bool back = false; /* a new key took over from one just let go */ long loop = LONG_MIN; int next = 0, count = 0, sounds = 0, line = -1, rootPc = 9, minor = -1, keyVoice = -1, keyNote = 60; int sound[kChopVoices] = {}; double ends[kChopVoices] = {}; int builtPc = 9, builtMinor = -1; uint32_t held = 1, builtHeld = 1; ChopNeck neck; double origin = 0, left = -1e9; bool fresh = false, throws = false; long take = 0, done = -1, struck = 0; float vary = .5f, loose = 1; bool player = false; }; // held: the chord under the hand, a bit for each semitone over its root; origin: the song's beat a lick started on; left: where its last key was let go; fresh: its first stroke still sounds if the key came a little late; throws: one of its strokes goes into the echo and the rest stay out; take: how often it has been played before this start, so that a guitarist never starts it quite the same; done: the last time round that sounded; vary: the Variance it was built with; loose: what that leaves each stroke to stray; player: a bass phrase on a synth sound has one; struck: strokes played so far
     struct ChopBend { bool on = false, release = false; uint32_t age = 0; int64_t at = 0; float to = 0, rise = .4f, hold = 0, vibHz = 0, vibDepth = 0, vibAfter = 0; }; // a performance note's bend and vibrato (1.12)
     ChopBend chopBend[kChopVoices]; int8_t chopStr[kChopVoices] = {}; // and which string each phrase voice plays
-    struct ChopTie { int key = -1, note = 60; uint32_t age = 0; float base = 6000, gain = 1, vel = .8f; }; // the key a phrase note follows, and the note's own pitch, loudness and velocity
+    struct ChopTie { int key = -1, note = 60; uint32_t age = 0; float base = 6000, gain = 1, vel = .8f, touch = 0; }; // the key a phrase note follows, and the note's own pitch, loudness, velocity and brightness
     ChopTie chopTie[kChopVoices]; int keyNote[kVoices] = {}; uint32_t keyNoteAge[kVoices] = {}; // the note each held key was pressed as
     ChopRun chop; ChopSettings chopLive, chopShared; ChopNote chopPass[kChopMost]; mutable std::atomic<bool> chopBusy{false}; std::atomic<uint32_t> chopVersion{0}; uint32_t chopSeen = 0;
     int chopAsk = 0; std::atomic<int> chopDeckNow{0}; VoiceInput deckIn = [] { VoiceInput i; i.velocity = .8f; i.gainL = i.gainR = .15f + .65f * .64f; return i; }(); // Play's own key: a velocity of .8, as the window's keyboard plays it

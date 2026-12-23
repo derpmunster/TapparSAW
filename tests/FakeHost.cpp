@@ -59,9 +59,9 @@ static double level(double hz, size_t from, size_t n) { double re = 0, im = 0; f
 static double band(double hz, size_t from, size_t n) { double e = 0; for (double c = -18; c <= 18; c += 3) { double l = level(hz * exp2(c / 1200), from, n); e += l * l; } return sqrt(e); }
 static TVoiceParams P[3]; static int bad = 0;
 static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
-// cents is a note number x 100; FL hands plugins the distance from C5 (note 60)
+// cents is a note number x 100; FL hands plugins that number in InitLevels, and what sounds in FinalLevels as its distance from C5 (note 60)
 static const float kC5 = 6000;
-static void on(int i, float cents) { cents -= kC5; P[i] = {}; P[i].InitLevels = {0, .8f, cents, 0, 0}; P[i].FinalLevels = P[i].InitLevels; handles[i] = plug->TriggerVoice(&P[i], i); }
+static void on(int i, float cents) { P[i] = {}; P[i].InitLevels = {0, .8f, cents, 0, 0}; P[i].FinalLevels = {0, .8f, cents - kC5, 0, 0}; handles[i] = plug->TriggerVoice(&P[i], i); }
 
 static const int kCats = 8; // built-in preset categories (Voices since 1.10, Keys since 1.11)
 static void rclick(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_RBUTTONDOWN, MK_RBUTTON, p); SendMessageA(w, WM_RBUTTONUP, 0, p); }
@@ -351,8 +351,9 @@ int main(int argc, char** argv) {
         SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(669, 742)); render(300); o = out.size(); render(40); double tail = 0; for (size_t i = o; i < out.size(); ++i) tail = std::max(tail, (double)std::fabs(out[i]));
         printf("      C4 %.3f, then D4 %.3f with C4 at %.4f, after letting go %.5f\n", c4, d4, c4after, tail); check(c4 > .01 && d4 > .01 && c4after < d4 / 8 && tail < 1e-3 && kills == k0, "a click plays a key, sliding plays the next, letting go ends it, and FL's voices are left alone");
         auto px = [&](int x, int y) { UpdateWindow(e); HDC dc = GetDC(e); const COLORREF c = GetPixel(dc, x, y); ReleaseDC(e, dc); return c; };
+        on(1, 6400); P[1].InitLevels.Pitch = 400; P[1].FinalLevels.Pitch = 400; plug->Voice_Kill(handles[1]); handles[1] = plug->TriggerVoice(&P[1], 1); render(10); SendMessageA(e, WM_TIMER, 1, 0); pump(60); const COLORREF both = px(701, 762); plug->Voice_Release(handles[1]); render(300); // both counted from C5
         on(1, 6400); render(10); SendMessageA(e, WM_TIMER, 1, 0); pump(60); const COLORREF lit = px(701, 762); plug->Voice_Release(handles[1]); render(10); SendMessageA(e, WM_TIMER, 1, 0); pump(60); const COLORREF unlit = px(701, 762); render(300);
-        printf("      E4 key while FL plays it %06lx, after %06lx\n", lit, unlit); const COLORREF accent = argc > 3 && atoi(argv[3]) == 2 ? RGB(190, 75, 0) : RGB(247, 130, 32); /* the look's own accent, ui/Skins.h */ check(lit == accent && GetBValue(unlit) > 200, "a note FL plays lights its key");
+        printf("      E4 key while FL plays it %06lx, after %06lx\n", lit, unlit); const COLORREF accent = argc > 3 && atoi(argv[3]) == 2 ? RGB(190, 75, 0) : RGB(247, 130, 32); /* the look's own accent, ui/Skins.h */ check(lit == accent && both == accent && GetBValue(unlit) > 200, "a note FL plays lights its key");
         setp("Filter Cutoff", .3f); on(1, 6900); render(60); o = out.size(); render(40); const double shut = level(2640, o, 8192); dragTo(e, {{65, 750}, {65, 720}, {65, 690}}); render(60); o = out.size(); render(40); const double open = level(2640, o, 8192);
         SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(31, 748)); SendMessageA(e, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(31, 718)); render(60); o = out.size(); render(40); const double bent = level(493.88, o, 8192), straight = level(440, o, 8192);
         SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(31, 718)); render(60); o = out.size(); render(40); const double back = level(440, o, 8192);

@@ -17,7 +17,7 @@
 
 using namespace engine;
 static const int kScale = 65536; // same as FromMIDI_Max, so controller values need no conversion
-static const float kC5 = 6000; // FL sends pitch relative to C5 (MIDI note 60), not as a note number
+static const float kC5 = 6000; // FL counts FinalLevels.Pitch, which the sound follows, from C5 (MIDI note 60)
 // The SDK packs this struct to 4 bytes, so its pointers are unaligned and Apple's linker
 // refuses to build it as constant data. Filling it in at run time keeps the layout FL expects.
 static TFruityPlugInfo gInfo;
@@ -115,7 +115,7 @@ public:
                 Lock l(m);
                 tidy();
                 const int i = freeSlot();
-                if (i >= 0) { const float vel = std::clamp(p->InitLevels.Vol, 0.f, 1.f); const int note = (int)std::lround((kC5 + p->InitLevels.Pitch) / 100); ins.synth.noteOnAt(i, input(p->FinalLevels, vel)); v[i] = {p, tag, false, vel, note}; ins.light(note, true); return i + 1; }
+                if (i >= 0) { const float vel = std::clamp(p->InitLevels.Vol, 0.f, 1.f); const int note = keyOf(*p); ins.synth.noteOnAt(i, input(p->FinalLevels, vel)); v[i] = {p, tag, false, vel, note}; ins.light(note, true); return i + 1; }
                 const int o = ins.synth.oldest(); Slot& s = v[o];
                 if (s.panel) { ins.synth.kill(o); s = {}; continue; } // a note from the window's keyboard makes room at once
                 if (!s.dying) { s.dying = true; steal = s.tag; }
@@ -199,6 +199,8 @@ private:
     void tidy() { for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params && !v[i].panel && ins.synth.active(i)) ins.synth.kill(i); } // a slot is free only when the synth is done with it and FL has let go of it
     bool valid(TVoiceHandle h) const { return h >= 1 && h <= Synth::kVoices && v[h - 1].params; }
     int toInt(int p) const { return (int)std::lround(ins.synth.get(p) * kScale); }
+    // The key a note was played on, for the window's keyboard. InitLevels.Pitch is counted from C0 (seen in FL Studio 2026; until 1.15 it was read as counted from C5, so no key lit). Whichever count lies nearer to what sounds is the right one, so it also holds where both start at C5.
+    static int keyOf(const TVoiceParams& p) { const float key = p.InitLevels.Pitch, sounds = kC5 + p.FinalLevels.Pitch; return (int)std::lround((std::fabs(key - sounds) <= std::fabs(key + kC5 - sounds) ? key : key + kC5) / 100); }
     VoiceInput input(const TLevelParams& f, float velocity) { VoiceInput i; i.velocity = velocity; i.pitchCents = kC5 + f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }
     void hint(int p) { char val[48], s[128]; formatValue(p, ins.synth.get(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", kParams[p].id, val); fl->OnHint(HostTag, s); }
     void openEditor(void* parent) { if (panel) closeEditor(); panel = Panel::create(parent, *this); EditorHandle = (HWND)panel->window(); }

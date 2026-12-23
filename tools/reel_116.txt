@@ -3,14 +3,15 @@
 # Bars: how many; the sound ends on the first stroke of the next one, or with `fade` fades out over it. 0: all of a piece.
 # A band is several sounds with ` + ` between them, each as `preset, what it plays, level in dB`. tools/reel_116.cpp plays this, tools/reel_116.py puts it together.
 
-== The basses: a new Bass Guitar, and real low end
+== The basses: a new Bass Guitar, a player for synth basses, and real low end
 Fingered Electric Bass, funk | Fingered Electric Bass | Finger Funk Bass | 4
 Pick Electric Bass, rock | Pick Electric Bass | Rock Bass Line | 4
 Flatwound Bass, soul | Flatwound Bass | Soul Bass Line | 4
 Driven Bass Guitar, metal | Driven Bass Guitar | Metal Bass Gallop | 4
 Fretless Guitar Bass, a ballad | Fretless Guitar Bass | Fretless Ballad | 4
 Bright Pick Bass, the phrase Eclipse Bass | Bright Pick Bass | Eclipse Bass | 4
-Tech Roller, a synth bass with the new Low end | Tech Roller | own | 4 fade
+Tech Roller, a synth bass, the same phrase | Tech Roller | Eclipse Bass | 8
+Night Drive, a synth bass, the phrase Hyperdrive Bass | Night Drive | Hyperdrive Bass | 4
 
 == Licks and riffs: hold one key and the preset plays
 Funk Guitar Chops | Funk Guitar Chops | own | 8

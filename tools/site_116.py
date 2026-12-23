@@ -31,6 +31,8 @@ for r in rows:
     name = r.split(' | ')[0]
     if name in lasts: f, seconds = lasts[name]; a = np.fromfile(f'{src}/{f}.f32', dtype=np.float32).reshape(-1, 2)
     else: a = reel.read(f'{src}/{held[name]}'); seconds = len(a) / SR - RING
+    power = lambda b, e: (a[int(b * SR):int(e * SR)] ** 2).mean()
+    while seconds > 4 and power(seconds - .25, seconds) < power(0, seconds) / 1000: seconds -= .25  # the sound is gone: no waiting for the next one
     own, gain = level(a, int(seconds * SR)); a, down = reel.limit(a * 10 ** (gain / 20)); most = max(most, -down)
     print(f'{stamp(t):>5}  {seconds:5.1f} s  {own:6.1f} -> {own + gain:6.1f} LUFS, peaks held {-down:.1f} dB  {name}'); lines.append(f'{stamp(t)}  {name}'); starts.append((int(t * SR), a)); t += seconds
 n = max(i + len(a) for i, a in starts); x = np.zeros((min(n, int((t + 5) * SR)), 2))

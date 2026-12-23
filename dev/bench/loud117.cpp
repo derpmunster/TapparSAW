@@ -13,12 +13,12 @@
 #include "dev/bench/versions117.h"
 using namespace engine;
 constexpr int SR = 48000, N = SR * 5 / 4; static const float hard = std::getenv("HARD") ? (float)std::atof(std::getenv("HARD")) : 1.f;
-static std::vector<int> keysOf(const Preset& q, const Synth& s) {
+static std::vector<int> keysOf(const Preset& q, int kind, const Synth& s) {
     bool stack = false; for (int p : {O1Stack, O2Stack, O3Stack}) stack |= toReal(p, s.get(p)) > .5f; const bool one = toReal(VMode, s.get(VMode)) > .5f; const std::string sub = q.sub ? q.sub : "";
-    if (q.category == 0) return {36}; if (one) return {60}; if (s.chops().on) return {57}; if (stack) return {57, 69}; if (q.category == 2) return {57, 69}; return {45, 57, 60, 64, 69};
+    if (kind == 0) return {36}; if (one) return {60}; if (s.chops().on) return {57}; if (stack) return {57, 69}; if (kind == 2) return {57, 69}; return {45, 57, 60, 64, 69};
 }
 static std::vector<float> play(const std::string& v, float down, std::vector<int>& keys) {
-    auto i = std::make_unique<Instrument>(); Synth& s = i->synth; const int p = versions::preset(v); s.setSampleRate(SR); s.setTempo(128); s.setMulticore(false); i->loadPreset(p); versions::put(s, v); keys = keysOf(kPresets[p], s);
+    auto i = std::make_unique<Instrument>(); Synth& s = i->synth; const int p = versions::preset(v); s.setSampleRate(SR); s.setTempo(128); s.setMulticore(false); i->loadPreset(p); versions::put(s, v); keys = keysOf(kPresets[p], versions::kind(v), s);
     s.set(Volume, toNorm(Volume, toReal(Volume, s.get(Volume)) - down)); std::vector<float> o(2 * N); float l[256], r[256];
     for (int k = 0; k < 8; ++k) s.render(l, r, 256); // the volume knob has arrived
     for (int k : keys) { VoiceInput in; in.pitchCents = k * 100.f; in.velocity = hard; in.gainL = in.gainR = .15f + .65f * hard * hard; s.noteOn(in); }
@@ -33,6 +33,6 @@ int main(int argc, char** argv) {
         Ear ea[2], eb[2]; std::vector<double> A(a.size()), B(b.size()); for (size_t i = 0; i < a.size(); ++i) { A[i] = ea[i & 1].go(a[i]); B[i] = eb[i & 1].go(b[i] * up); }
         // the limiter's slow turning down is not roughness: levels are matched every 5 ms, and what is left inside them counts
         double err = 0, all = 0, least = 1; const size_t W = 2 * SR / 200; for (size_t i = 0; i + W <= A.size(); i += W) { double ab = 0, bb = 0, aa = 0; for (size_t j = i; j < i + W; ++j) { ab += A[j] * B[j]; bb += B[j] * B[j]; aa += A[j] * A[j]; } const double g = bb > 0 ? ab / bb : 1; if (aa > 1e-4 * W) least = std::min(least, g); for (size_t j = i; j < i + W; ++j) { const double d = A[j] - g * B[j]; err += d * d; } all += aa; }
-        char line[240]; const int p = versions::preset(todo[k]); snprintf(line, sizeof line, "%s|%d|%d|%.1f|%.1f|%.1f", todo[k].c_str(), kPresets[p].category, (int)keys.size(), 20 * std::log10(top * up + 1e-9), 10 * std::log10(err / (all + 1e-12) + 1e-9), 20 * std::log10(least)); out[k] = line; } });
+        char line[240]; const int p = versions::preset(todo[k]); snprintf(line, sizeof line, "%s|%d|%d|%.1f|%.1f|%.1f", todo[k].c_str(), versions::kind(todo[k]), (int)keys.size(), 20 * std::log10(top * up + 1e-9), 10 * std::log10(err / (all + 1e-12) + 1e-9), 20 * std::log10(least)); out[k] = line; } });
     for (auto& t : th) t.join(); for (auto& l : out) puts(l.c_str());
 }

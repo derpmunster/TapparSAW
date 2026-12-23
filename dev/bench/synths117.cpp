@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
         if (seen++ % lanes != lane) continue;
         auto fresh = [&] { auto i = std::make_unique<Instrument>(); i->synth.setSampleRate(SR); i->synth.setTempo(128); i->synth.setMulticore(false); i->loadPreset(p); versions::put(i->synth, version); return i; };
         std::vector<float> all; auto run = [&](Synth& s, double sec) { int n = (int)std::lround(sec * SR); float l[256], r[256]; while (n > 0) { const int m = std::min(n, 256); s.render(l, r, m); for (int k = 0; k < m; ++k) { all.push_back(l[k]); all.push_back(r[k]); } n -= m; } };
-        const bool bass = q.category == 0, one = bass || q.category == 2 || q.category == 5; const std::vector<int> chord = bass ? std::vector<int>{36} : one ? std::vector<int>{69} : std::vector<int>{57, 60, 64, 69};
+        const int kind = versions::kind(version); const bool bass = kind == 0, one = bass || kind == 2 || kind == 5; const std::vector<int> chord = bass ? std::vector<int>{36} : one ? std::vector<int>{69} : std::vector<int>{57, 60, 64, 69};
         auto on = [&](Synth& s, const std::vector<int>& keys, float vel, int up = 0) { std::vector<int> v; for (int k : keys) { int a = s.noteOn(note((float)(k + up), vel)); if (a < 0) { s.kill(s.oldest()); a = s.noteOn(note((float)(k + up), vel)); } v.push_back(a); } return v; };
         auto off = [&](Synth& s, const std::vector<int>& v) { for (int a : v) if (a >= 0) s.noteOff(a); };
         { auto i = fresh(); Synth& s = i->synth; run(s, .05); auto v = on(s, chord, .78f); run(s, 7.95); off(s, v); run(s, 3); }                                        // 0: held for eight seconds, then let go: 11 s
@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
         { auto i = fresh(); Synth& s = i->synth; s.set(DistMix, 0.f); if (s.get(FDrive) > toNorm(FDrive, .15f)) s.set(FDrive, toNorm(FDrive, .15f)); s.set(FDriveType, 0.f); run(s, .05); auto v = on(s, chord, .78f); run(s, 1.95); off(s, v); }              // 7: without its distortion: 2 s
         { auto i = fresh(); Synth& s = i->synth; s.set(DlMix, 0.f); s.set(RvMix, 0.f); run(s, .05); auto v = on(s, chord, .78f); run(s, 1.95); off(s, v); }              // 8: without echo and hall: 2 s
         { auto i = fresh(); Synth& s = i->synth; run(s, .05); auto v = on(s, chord, .78f); run(s, .01); off(s, v); run(s, .94); }                                       // 9: a tap of 10 ms: 1 s
-        printf("%d|%s|%d|%d|%s|%d|%zu\n", p, version.c_str(), q.category, (int)q.sequence, q.sub ? q.sub : "", (int)one, all.size() / 2); fwrite(all.data(), 4, all.size(), stdout); fflush(stdout);
+        printf("%d|%s|%d|%d|%s|%d|%zu\n", p, version.c_str(), kind, (int)q.sequence, q.sub ? q.sub : "", (int)one, all.size() / 2); fwrite(all.data(), 4, all.size(), stdout); fflush(stdout);
         }
     }
 }

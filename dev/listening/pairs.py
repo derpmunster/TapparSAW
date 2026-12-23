@@ -14,7 +14,7 @@ BARS, LOUD, TOP = 46, -16, -1.0  # bars of the picture for each version, LUFS, d
 def player():  # built once, then only when the engine or the player changed
     O = '/tmp/listening-play-o/'; os.makedirs(O, exist_ok=True); heads = max(os.path.getmtime('engine/' + f) for f in os.listdir('engine') if f.endswith('.h')); jobs = []
     for s in ('engine/Imprints.cpp', 'engine/Bodies.cpp', 'engine/AudioFile.cpp', 'dev/listening/play.cpp'):
-        o = O + os.path.basename(s) + '.o'; need = max(os.path.getmtime(s), heads if 'play' in s else os.path.getmtime('engine/Imprint.h'))
+        o = O + os.path.basename(s) + '.o'; need = max(os.path.getmtime(s), max(heads, os.path.getmtime('dev/bench/versions117.h')) if 'play' in s else os.path.getmtime('engine/Imprint.h'))
         if not os.path.exists(o) or os.path.getmtime(o) < need: jobs.append(subprocess.Popen(['g++', '-std=c++17', '-O3', '-march=native', '-w', '-I.', '-c', s, '-o', o]))
     assert all(j.wait() == 0 for j in jobs)
     if jobs or not os.path.exists('/tmp/listening-play'): subprocess.run('g++ %s*.o -lpthread -o /tmp/listening-play' % O, shell=True, check=True)

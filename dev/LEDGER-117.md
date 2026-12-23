@@ -92,6 +92,16 @@ Ten drafts, one or more of each kind he asked for, on the listening page as "Aci
 ends where the reference patches have it (3.1 to 1.5 kHz, 0.4 to 0.3 after half a second, 10 to 18 dB high), Low end as on 1.16's synth basses, no distortion except a little on the hard one, the lead and the floor. The Cutoff is turned in the phrases, because that is
 how such a line is played, and the root moves, because a line on one note was too monotonous for him in 1.16's reel.
 
+### The rest of the pack as drafts (2026-12-23, evening)
+
+48 more in `dev/run-117/acid-pack.txt`, their words in `acid-pack-page.txt`: twelve lines with their own pattern, eight basses, seven leads, five stabs, five pads, three synth strings, five plucks, three effects. Not on the page yet and not in the preset list: they wait for what he says about the first ten.
+Every kind starts from one base (resonance, decay, low end, hall), so that a word of his about a kind can go into all of it at once.
+
+- Checked: a loud chord stays under -42 dB on all of them, the Cutoff is useful over at least three and a half octaves, the low end of the lines and basses is that of the first ten, and their spectrograms were looked at one by one.
+- Corrected on the way: eleven with too little or too much resonance; `Squelch Drop` jumped open again when the key was let go exactly after four bars, because its fall was an LFO tied to the tempo (it is the filter's envelope now, with the pitch on the same envelope); `Slow Burn` opened within a second and a half
+  (five now, over the whole phrase); `Glass Squelch` played its envelope on the first note of a phrase only (Mono instead of Legato); two of the synth strings stood still and now have a slow LFO on the filter.
+- `Kind=` in a file of changes (`dev/bench/versions117.h`) says what a new sound is, so that the benches play a bass as a bass: until then every new sound got a chord in the middle of the keyboard.
+
 ## Gritty saws, part of the super saws (2026-12-23, 20:26 UTC)
 
 His words: "Let's also add gritty saw sounds something from the soundscape of benny Benassi's "Satisfaction", and Kernkraft 400", "This is part of the Supersaw additions". New sounds with names and tunes of our own, never those melodies or titles.

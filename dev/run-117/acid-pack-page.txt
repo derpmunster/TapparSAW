@@ -1,0 +1,49 @@
+# +name|phrase of dev/listening/phrases.py|what is played|what it is
++Rubber Line|acid line|Its own 16 steps while the Cutoff opens|Long slides that bend from step to step. Softer than the Silver Box.
++Night Bus|acid slow|Its own 16 steps at 112, slow and low|Late, dark and roomy, with long tails.
++Goa Spiral|acid goa|Its own 16 steps at 145 while the Cutoff opens|Fast eastern steps, short and wet, for psytrance.
++Fifteen Steps|acid fifteen|Its own 15 steps, so it falls differently in every bar|The square, and a line that never sits still.
++Basement Box|acid dub|Its own sparse steps, with the Cutoff opening and closing|A dub line: few notes, a long echo and a hall.
++Triplet Trip|acid three|Its own 12 steps in triplets|The machine in threes.
++Sunday Acid|acid house|Its own easy steps at 122|Mellow and round, with little resonance and a soft chorus.
++Mirror Ball Acid|acid house|Its own octave steps at 122|Disco octaves with a slow phaser.
++Breakbeat Box|acid break|Its own broken steps at 132|Made to sit between breakbeats, a little worn.
++Two Machines|acid two|Its own 16 steps while the Cutoff opens|A saw and a square an octave higher, like two machines on one line.
++Hard Turn|acid hard two|Its own full steps at 145|Hard and close, with a bite on the accents.
++Ghost Notes|acid quiet|Its own steps, most of them soft|Quiet notes that whisper, and four accents that don't.
++Deep Box|bass deep|A slow bassline|Dark and heavy, with only a little squelch.
++Wooden Box|bass wood|A short, dry bassline|The square, damped like wood.
++Acid Reese|bass slow|Long notes with slides|Detuned saws that growl slowly through the 303's filter.
++Drip Bass|bass wood|A short bassline|A drop on every note.
++Octave Box|bass funk|A funk line in octaves|A saw and a pulse an octave up, tight and round.
++Sub Acid|bass techno|Rolling sixteenths while the Cutoff opens|A big clean low end with the squelch on top.
++Biting Acid|bass techno|Rolling sixteenths while the Cutoff opens|Soft when you play softly, and it bites when you hit hard.
++Phased Box|bass deep|A slow bassline|The square through a slow phaser.
++Goa Soloist|lead goa|Fast eastern runs at 145|Thin, wet and sharp, for psytrance.
++Screaming Box|acid solo|A lead played on keys|Through a guitar amp, so that the accents scream.
++Glass Squelch|lead slow|A slow tune with slides|The square, clean and clear, with a soft chorus.
++Acid Fifths|lead trance|A trance tune at 136|Two saws a fifth apart, so every note is a small chord.
++Wide Acid Lead|lead trance|A trance tune at 136|A super saw through the 303's filter, wide and bright.
++Slow Burn|lead slow|A slow tune with slides|The filter opens while you hold the note. A little vibrato.
++Acid Siren|one key twice|Two long notes|The filter swings up and down with the beat, like an alarm.
++Rave Box|rave stabs|One finger at 136|Saws with a fifth and a low octave, for old rave stabs.
++Basement Chord|house stabs|One finger plays a minor chord|A dub chord: short, then a long echo and a hall.
++House Acid Stab|acid stabs|Chords off the beat while the Cutoff opens|Hollow squares, short and woody.
++Square Acid Stab|acid stabs|Chords off the beat while the Cutoff opens|Wide squares with a lot of squelch.
++Hard Acid Stab|rave stabs|One finger at 136|Dirty saws that hit hard.
++Slow Squelch|pad long|Four long chords|The resonance wanders through the chord, four bars at a time.
++Acid Sunrise|pad open|Two very long chords|Each chord opens for eight seconds.
++Stepped Field|pad long|Four long chords|The filter jumps to a new place on every eighth.
++Liquid Acid|acid pad|Four long chords|Soft triangles and a breath of noise, bubbling in time.
++Deep Field|pad long|Four long chords|Dark and calm, the least acid of them.
++Silver Strings|strings move|Chords with a tune on top|Bright synth strings with a string machine's chorus and a silver edge.
++Moving Strings|strings move|Chords with a tune on top|The filter breathes twice in every bar.
++Hollow Strings|strings move|Chords with a tune on top|Squares instead of saws: darker and hollow.
++Corner Pluck|pluck line|A syncopated line|Short and springy, with an echo.
++Drip|pluck line|A syncopated line|Water drops: almost only the resonance.
++Pinball|pluck line|A syncopated line|A thin pulse that pings from side to side.
++Bubble Box|pluck chords|Short chords|Each note starts closed, opens for a moment and closes.
++Acid Rain|pluck chords|Short chords|Wide drops that ring out in a big hall.
++Acid Riser|one key long|One key held for four bars|Sixteenths that climb and open for four bars.
++Squelch Drop|one key long|One key held for four bars|The other way: from wide open down to a rumble.
++Box Alarm|one key twice|Two long notes|Two tones that take turns, with the filter sweeping over them.

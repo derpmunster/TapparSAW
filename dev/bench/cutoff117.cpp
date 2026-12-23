@@ -11,7 +11,7 @@
 #include "dev/bench/versions117.h"
 using namespace engine;
 static void hear(const std::string& v, float knob, double& loud, double& bright, float* own = nullptr) {
-    auto ins = std::make_unique<Instrument>(); Synth& s = ins->synth; const int p = versions::preset(v), kind = kPresets[p].category; ins->loadPreset(p); versions::put(s, v); s.setMulticore(false); s.setSampleRate(48000); s.setTempo(124); if (own) *own = s.get(Cutoff); else s.set(Cutoff, knob);
+    auto ins = std::make_unique<Instrument>(); Synth& s = ins->synth; const int p = versions::preset(v), kind = versions::kind(v); ins->loadPreset(p); versions::put(s, v); s.setMulticore(false); s.setSampleRate(48000); s.setTempo(124); if (own) *own = s.get(Cutoff); else s.set(Cutoff, knob);
     const bool seq = s.get(SeqOn) > .5f, one = kind == 0 || kind == 2 || kind == 5; const size_t n = 48000 / 256 * 256 * (seq ? 2 : 1); std::vector<float> L(n), R(n); VoiceInput in; in.velocity = .78f;
     for (int st : {0, 3, 7}) { if (st && one) break; in.pitchCents = 100.f * ((kind == 0 ? 36 : 60) + st); in.gainL = in.gainR = one ? .7f : .45f; s.noteOn(in); }
     for (size_t k = 0; k < n; k += 256) s.render(&L[k], &R[k], 256);

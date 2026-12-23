@@ -17,13 +17,13 @@ SOUNDS = {
     'Fuzz Bass Guitar':       (.75, .60, .30, .55, .35, .50, {'DistMix': .7, 'DistDrive': .55, 'DistType': 7, 'DistTone': .5}),
     'Stoner Fuzz':            (.70, .35, .30, .35, .35, .60, {'DistMix': .85, 'DistDrive': .7, 'DistType': 7, 'DistTone': .35}),
     'Dub Bass Guitar':        (.05, .10, .42, .15, .25, .75, {'Cutoff': 2500}),
-    'Hip Hop Bass Guitar':    (.35, .30, .50, .45, .30, .85, {'DistMix': .22, 'DistDrive': .35, 'DistType': 4, 'DistTone': .5}),
+    'Hip Hop Bass Guitar':    (.35, .30, .45, .50, .30, .85, {}),
     'Synthwave Pick Bass':    (.85, .60, .45, .75, .30, .45, {'ChMix': .25, 'ChType': 3}),
     'Disco Bass Guitar':      (.52, .80, .42, .80, .35, .35, {'CMix': .5, 'CPush': 2, 'COut': 2, 'CKnee': 12, 'C1Ratio': 2, 'C2Ratio': 2, 'C3Ratio': 2}),
     'Octave Bass Guitar':     (.60, .75, .30, .70, .30, .50, {'DistMix': .55, 'DistDrive': .35, 'DistType': 8, 'DistTone': .6}),
     'Fretless Guitar Bass':   (.30, .85, .30, .80, .35, .35, {'VMode': 2, 'Glide': 70, 'Cutoff': 450, 'Reso': .3, 'FEnv': .3, 'FAtt': 140, 'FDec': 900, 'FSus': .3}), # the filter opens after the stroke, as the string swells against bare wood
-    'Palm Mute Bass':         (.80, .60, .73, .65, .35, .55, {'ARel': 120}),
-    'Drop Riff':              (.95, .75, .62, .75, .40, .45, {'DistMix': .6, 'DistDrive': .5, 'DistType': 19, 'DistTone': .5, 'ARel': 160}),
+    'Palm Mute Bass':         (.65, .60, .57, .70, .35, .55, {'ARel': 120}),
+    'Drop Riff':              (.95, .75, .42, .80, .40, .45, {'DistMix': .75, 'DistDrive': .65, 'DistType': 21, 'DistTone': .5, 'ARel': 160}),
 }
 def write(rows):
     for name, (pick, pickup, mute, tone, human, low, more) in SOUNDS.items():

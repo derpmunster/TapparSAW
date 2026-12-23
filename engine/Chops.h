@@ -132,16 +132,24 @@ inline uint32_t chopHash(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
 }
 struct ChopDice { uint32_t s; float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >> 8) / 16777216.f; } int below(int n) { return std::min(n - 1, (int)(next() * n)); } };
 
+#include "ChopHands.h"
+
 // One pass of a phrase: the notes in beats from the start of the pass, sorted by start. `pass` counts passes from the start
 // of the song (or from the key press), so Flair falls on the same bars every time. Returns the count.
 // With `guitar` set, a phrase written as a guitar performance plays that way (its strings, frets, strokes), the capo shift for the
 // key of pitch class `rootPc` in each note's `alt`; otherwise, and for any other instrument, its notes.
 // `neck` puts the notes on the instrument's strings (1.16): then every note knows its key, for a held chord that is major (0), minor (1) or neither (-1).
+// The key a phrase of plain notes has its root on, on these strings: a bass within an octave of its lowest string, the rest where the whole phrase fits.
+inline int chopHome(const ChopSettings& s, const ChopInfo& info, int rootPc, const ChopNeck& neck) {
+    const int lo = neck.lo(), top = neck.top(); int home = chopRootNote(info.role, rootPc); if (info.role == 0) return std::max(lo, lo + ((home - lo) % 12 + 12) % 12 + 12 * s.octave);
+    ChopNote w[kChopMost]; const int m = decodeChop(std::clamp((int)s.chop, 0, kNumChops - 1), w, kChopMost); int under = 99, over = -99; for (int i = 0; i < m; ++i) { const int q = chopSemis(w[i].deg, info.scale, w[i].alt); under = std::min(under, q); over = std::max(over, q); }
+    home += 12 * s.octave; while (home + over > top && home + under - 12 >= lo) home -= 12; while (home + under < lo && home + over + 12 <= top) home += 12; return home;
+}
 inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, const ChopNeck& neck);
 inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true, int tuning = 0, const ChopNeck* neck = nullptr, int minor = -1) {
     const int heldPc = rootPc; if (neck) rootPc += neck->shape; // a baritone's A shape sounds E
     const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index];
-    const bool perf = guitar && info.play; const int bars = chopBars(info, perf), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role) && !perf;
+    const bool perf = guitar && info.play && !(neck && neck->bass && info.role == 0); /* a bass line on a bass goes through a bass player's hands, written performance or not */ const int bars = chopBars(info, perf), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role) && !perf;
     int n = perf ? decodePlay(index, out, most) : decodeChop(index, out, most); if (!n) return 0;
     int lo = 99, hi = -99; for (int i = 0; i < n; ++i) { lo = std::min(lo, (int)out[i].deg); hi = std::max(hi, (int)out[i].deg); }
     if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12;
@@ -233,11 +241,13 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
         }
     }
 
+    const bool bassist = guitar && !perf && role == 0 && neck && neck->bass; // a bass phrase that is only notes, on a bass guitar (1.16): a player makes a line of it
+    if (bassist) n = chopBassLine(out, n, most, bars, pass, info, (uint32_t)s.seed, index, chopHome(s, info, heldPc, *neck), neck->lo(), neck->top(), chopScaleFor(s, info.scale, minor), !(s.flair && s.part[0].every > 0 && s.part[0].amount > 0));
     std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at != b.at ? a.at < b.at : a.deg < b.deg; });
     if (line) { // one at a time: a note ends where the next begins (a written overlap of a tick is a slide and stays)
         int k = 0; for (int i = 0; i < n; ++i) { if (k && out[k - 1].at == out[i].at) { out[k - 1] = out[i]; continue; } out[k++] = out[i]; } n = k;
         for (int i = 0; i + 1 < n; ++i) if (out[i].at + out[i].len > out[i + 1].at + 1.01f) out[i].len = std::max(.5f, out[i + 1].at - out[i].at);
-        for (int i = 0; i < n; ++i) { while (out[i].deg > hi + 3) out[i].deg = (int8_t)(out[i].deg - 7); while (out[i].deg < lo - 3) out[i].deg = (int8_t)(out[i].deg + 7); }
+        if (!bassist) for (int i = 0; i < n; ++i) { while (out[i].deg > hi + 3) out[i].deg = (int8_t)(out[i].deg - 7); while (out[i].deg < lo - 3) out[i].deg = (int8_t)(out[i].deg + 7); }
     } else { // the same note twice at once is one note
         int k = 0; for (int i = 0; i < n; ++i) { bool twice = false; for (int j = k - 1; j >= 0 && out[j].at == out[i].at; --j) twice |= out[j].deg == out[i].deg && out[j].alt == out[i].alt && out[j].str == out[i].str; if (!twice) out[k++] = out[i]; } n = k;
     }
@@ -306,6 +316,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
         auto shift = [&](float t) { const float q = t / grid, r = std::round(q); return std::fabs(q - r) < .02f && ((long)r & 1) ? t + late : t; };
         for (int i = 0; i < n; ++i) { const float a = shift(out[i].at), e = shift(out[i].at + out[i].len); out[i].at = a; out[i].len = std::max(.5f, e - a); }
     }
+    if (bassist) chopBassFeel(out, n, bars, pass, info, (uint32_t)s.seed, index, human);
     if (s.loose) { ChopDice d{chopHash((uint32_t)s.seed, (uint32_t)index, (uint32_t)pass, 99)}; for (int i = 0; i < n; ++i) { const float j = (d.next() - .5f) * .5f, v = (d.next() - .5f) * .16f; if (out[i].at > .5f) out[i].at += j; out[i].vel = std::clamp(out[i].vel + v, 1 / 16.f, 1.f); } }
     const float beat = (s.speed == 0 ? 2.f : s.speed == 2 ? .5f : 1.f) / kChopTicks; // ticks to beats
     for (int i = 0; i < n; ++i) { out[i].at = std::max(0.f, out[i].at) * beat; out[i].len *= beat; }
@@ -315,12 +326,8 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
 inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, const ChopNeck& neck) {
     const int lo = neck.lo(), top = neck.top();
     if (!perf) { // notes in scale steps: the phrase as a whole goes to the octave where the instrument has it, and what still lies outside moves by an octave of its own
-        ChopNote w[kChopMost]; const int m = decodeChop(std::clamp((int)s.chop, 0, kNumChops - 1), w, kChopMost), scale = chopScaleFor(s, info.scale, minor); int under = 99, over = -99;
-        for (int i = 0; i < m; ++i) { const int q = chopSemis(w[i].deg, info.scale, w[i].alt); under = std::min(under, q); over = std::max(over, q); }
-        int home = chopRootNote(info.role, rootPc);
-        if (info.role == 0) home = std::max(lo, lo + ((home - lo) % 12 + 12) % 12 + 12 * s.octave); // the root within an octave of the lowest string
-        else { home += 12 * s.octave; while (home + over > top && home + under - 12 >= lo) home -= 12; while (home + under < lo && home + over + 12 <= top) home += 12; }
-        for (int i = 0; i < n; ++i) out[i].key = (int16_t)neck.inside(home + chopSemis(out[i].deg, scale, out[i].alt));
+        const int scale = chopScaleFor(s, info.scale, minor), home = chopHome(s, info, rootPc, neck);
+        for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; x.key = (int16_t)neck.inside(home + chopSemis(x.deg, scale, x.alt)); if (info.role == 0 && neck.bass) x.str = (uint8_t)(std::max(neck.stringFor(x.key), 0) + 1); } // a bass player's note has a string
     } else { // a guitar performance: strings and frets as written for six strings in A, the capo in `alt`
         static const int kGuitar[6] = {40, 45, 50, 55, 59, 64}; const bool turn = s.scale == 0 && minor >= 0 && chopMinor(info.scale) != (minor == 1); // a held minor chord under a major phrase, or the reverse, moves the third
         auto written = [&](const ChopNote& x) { const int str = std::clamp(x.str - 1, 0, 5), base = str < neck.strings && (neck.six || neck.bass) ? neck.std[str] : kGuitar[str] + (neck.bass ? neck.std[0] - 40 : 0);

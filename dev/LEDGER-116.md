@@ -84,3 +84,44 @@ same note .3 dB apart, since an overdriven amp levels strokes on a real one too.
 
 What a voice costs: .53 to .79 % of a core (a guitar's .78 to .95, the bass presets of 1.15.0 .80 to .92). Projects from 1.12 to 1.15
 keep their instrument (flag 64 in the state's header). What isn't a guitar: identical to 1.15.0 bit for bit.
+
+After Part 2 (`dev/run-116/part2.tsv`): 14 presets pass everything (9 after Part 1, none before). Failing: stops 5, low end 10, noises 0,
+room 2, loudness 92, soft to hard 73, same note 162, pattern 48, heard as itself 86.
+
+## Part 3: phrases that a player plays
+
+### 3a. The 459 bass phrases on a bass (`engine/ChopHands.h`)
+
+Hypothesis: a bass phrase is a synth's line, one bar of notes copied, so no sound can save it. A bass player who is handed it keeps the
+harmony and the rhythm and makes a line of it. `chopBassLine` plans four bars at a time from the phrase's own notes: as written; an octave
+answers (a fifth where the line jumps octaves already); a breath, one weak note only touched, and a short push into the next bar; a walk
+of up to four strokes back to the top. A line that moves already keeps its notes and only leans on the bar that follows. Dead notes where
+the line is silent, more in soul and funk than in trance. `chopBassFeel`, after the swing: the weight of a stroke by its place in the
+beat and the bar, a lean behind the beat by style, small dice for time, loudness and length, all of it more with Human.
+
+Measured over all 459 on Fingered Electric Bass (`dev/bench/chops116.cpp audit bass`), eight bars each, medians:
+
+| | 1.15.0's phrases | Through the hands | Recorded lines |
+| --- | --- | --- | --- |
+| Different rhythms in 8 bars | 1 | 4 | - |
+| Loudest to softest stroke | 3.4 dB | 6.9 dB | - |
+| Timing, spread | 0 ms | 8.2 ms | 17.8 ms |
+| Dead notes | 0 % | 8 % | about 3 % |
+| Phrases whose bars are more than 60 % alike | 42 | 9, all riffs written that way | - |
+| Notes outside the scale | 0 % | 0 % | - |
+
+Decision (mine): the 175 bass phrases that had a written performance go through the same hands, because those were two bars repeated.
+A bass that glides from note to note (Fretless) keeps its own legato. A guitar playing a bass phrase isn't changed yet.
+Eclipse Bass: bar 1 three weights after each kick, bar 2 the A an octave up answers, bar 3 a breath, bar 4 A E C B back to A.
+
+Three basses were still taken for a synthesizer on their line, by the listening program ("Bass guitar" against before):
+
+| Preset | Change | Score |
+| --- | --- | --- |
+| Palm Mute Bass | Mute .73 to .57, softer pick, a little more Tone: under a palm that heavy only a thud was left | .01 to .12 |
+| Hip Hop Bass Guitar | The tape is gone, Mute .50 to .45 | .05 to .31 |
+| Drop Riff | A bass amp in place of the crunch amp, Mute .62 to .42 | .01 to .09 (Iron Bass), .02 to .24 (Renegade Bass) |
+
+Left as they are: Octave Bass Guitar (an octave pedal does make a bass sound like a synth) and the two fuzzes, heard as "Distortion".
+Listening file 1 (`Basses-116.mp3`, every bass, a scale and a line) went to him at 04:14 UTC.
+Checked: engine test 202 passed, Mac window test 0 failed, what isn't a guitar or bass identical to 1.15.0 (2,854 lines).

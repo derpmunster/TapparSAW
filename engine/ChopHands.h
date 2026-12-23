@@ -1,0 +1,69 @@
+// A player's hands for the phrases that are only notes (1.16, dev/LEDGER-116.md). 1,110 of the 1,800 phrases were written for any sound: a start, a length, a step of the
+// scale, a loudness. A synth plays them as they stand. A bass or a guitar that did the same sounded like a sequencer, bar for bar the same, so on their strings a phrase
+// goes through here first. What it does is what a bass player or a guitarist does with a part someone hands them on paper: keeps its harmony and its rhythm, answers it,
+// lets a note go, walks back to the top, leans on some notes and only touches others.
+// Everything comes from the seed, the phrase and the bar, so a song plays the same way every time; each group of four bars has a plan of its own.
+#pragma once
+// (included by Chops.h, inside namespace engine, after ChopNote and the scales)
+
+struct ChopFeel { float loose, ghosts, late; }; // how many ms a stroke strays, dead notes a bar, and how far behind the beat the off-beats sit (ms)
+inline ChopFeel chopFeel(int genre, int sub) { // machine music is tight, a groove breathes, jazz walks, slow songs drift
+    static const char* const kind[7] = {"mmmmmm", "gmmmgggmgg", "gmmlgmmg", "gjjgjj", "gggg", "gggg", "mmmssg"}; static const ChopFeel f[5] = {{12, .35f, 3}, {20, .8f, 7}, {22, .5f, 4}, {24, .7f, 15}, {22, .2f, 7}};
+    const char* k = kind[std::clamp(genre, 0, 6)]; int i = 0; while (i < sub && k[i + 1]) ++i; return f[k[i] == 'm' ? 0 : k[i] == 'g' ? 1 : k[i] == 'j' ? 2 : k[i] == 'l' ? 3 : 4];
+}
+
+// A bass line from a bass phrase. `home` is the key of the phrase's root on this neck, `lo` and `top` the neck's ends. Works on the grid, in ticks: the swing comes after.
+// The plan of four bars: as written; an answer an octave up; a breath and a push; a walk back to the top. A bar that already moves (a walking line, a melody) keeps its
+// notes and only leads into what follows. Returns the count.
+inline int chopBassLine(ChopNote* out, int n, int most, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, int home, int lo, int top, int scale, bool walks) {
+    const ChopFeel feel = chopFeel(info.genre, info.sub); auto key = [&](int deg, int alt = 0) { return home + chopSemis(deg, scale, alt); };
+    std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
+    auto put = [&](float at, float len, int deg, int alt, float vel, int how) { if (n < most) { ChopNote x{at, len, (int8_t)std::clamp(deg, -24, 39), (int8_t)std::clamp(alt, -1, 2), std::clamp(vel, 1 / 16.f, 1.f)}; x.how = (uint8_t)how; out[n++] = x; } };
+    for (int b = 0; b < bars; ++b) {
+        const long bar = pass * bars + b; const int g = (int)(bar & 3); ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)(bar >> 2), 211 + (uint32_t)g)}; d.next(); const float b0 = b * 48.f;
+        int at[64], m = 0; for (int i = 0; i < n && m < 64; ++i) if (out[i].at >= b0 - .01f && out[i].at < b0 + 47.99f && chopKind(out[i]) != kPlayChk) at[m++] = i;
+        if (!m) continue;
+        int next = -1; for (int i = 0; i < n; ++i) if (out[i].at >= b0 + 47.99f && (next < 0 || out[i].at < out[next].at)) next = i;
+        const int goal = next >= 0 ? out[next].deg : out[0].deg; // what the next bar, or the next time round, starts with
+        int seen[7] = {}, kinds = 0, lowest = 99, highest = -99; for (int k = 0; k < m; ++k) { const int q = ((out[at[k]].deg % 7) + 7) % 7; kinds += !seen[q]++; lowest = std::min(lowest, (int)out[at[k]].deg); highest = std::max(highest, (int)out[at[k]].deg); }
+        const bool still = kinds <= 2, octaves = highest - lowest >= 7; const bool dense = m >= 8;
+        if (still && g == 1) { // the answer, in the second half of the bar: an octave up, or on a line that jumps octaves already the fifth
+            const int first = dense ? m / 2 - 1 : m - 1 - (int)(m > 3 && d.next() < .5f), second = dense ? m - 2 : -1;
+            for (int k : {first, second}) if (k > 0 && k < m) { ChopNote& x = out[at[k]]; const int up = octaves ? (x.deg - lowest >= 7 ? -3 : 4) : 7; if (key(x.deg + up) <= top - 5 && key(x.deg + up) >= lo) x.deg = (int8_t)(x.deg + up); else if (key(x.deg + 4) <= top) x.deg = (int8_t)(x.deg + 4); x.vel = std::min(1.f, x.vel + .08f); }
+        } else if ((g == 2 && (still || dense) || g == 0 && dense && (bar >> 2 & 1)) && m >= 5) { // a breath: one weak note is only touched
+            const int k = 1 + (int)(d.next() * (m - 2)); ChopNote& x = out[at[k]]; x.how = kPlayChk; x.vel = .36f; x.len = 1.5f;
+        } else if (still && g == 3 && walks) { // the way back: the last strokes of the bar step down or up into what comes next
+            int k0 = m; while (k0 > 1 && m - k0 < 4 && out[at[k0 - 1]].at >= b0 + (dense ? 32.5f : 23.5f)) --k0;
+            if (m - k0 < 3) for (float t : {30.f, 36.f, 42.f}) { bool free = t > out[at[0]].at + 2; for (int k = 0; k < m; ++k) free &= std::fabs(out[at[k]].at - t) > 2.5f; if (free && m < 63) { put(t, 5, goal, 0, .74f, 0); at[m++] = n - 1; } } // a line with few notes gets quarter and eighth steps to walk on
+            std::sort(at, at + m, [&](int a, int c) { return out[a].at < out[c].at; }); k0 = m; while (k0 > 1 && m - k0 < 4 && out[at[k0 - 1]].at >= b0 + (dense ? 32.5f : 23.5f)) --k0;
+            const int steps = m - k0; static const int8_t way[4][4] = {{-4, -3, -2, -1}, {4, 3, 2, 1}, {7, 4, 2, 1}, {-3, -2, -1, -1}}; int w = (int)(d.next() * 4) & 3; if ((w == 0 || w == 3) && key(goal - (w == 0 ? 4 : 3)) < lo) w = d.next() < .5f ? 1 : 2; if (key(goal + way[w][4 - std::max(steps, 1)]) > top) w = key(goal - 4) >= lo ? 0 : 1;
+            for (int k = 0; k < steps; ++k) { ChopNote& x = out[at[k0 + k]]; const int s = 4 - steps + k; x.deg = (int8_t)(goal + way[w][s]); x.alt = (int8_t)(w == 3 && s == 3 && chopSemis(goal, scale, 0) - chopSemis(goal - 1, scale, 0) == 2 ? 1 : 0); x.vel = std::clamp(.7f + .06f * k, .5f, .95f); x.len = std::max(x.len, 2.f); }
+            for (int k = 0; k + 1 < m; ++k) if (out[at[k]].at + out[at[k]].len > out[at[k + 1]].at) out[at[k]].len = out[at[k + 1]].at - out[at[k]].at;
+        } else if (!still && g == 3 && out[at[m - 1]].at >= b0 + 35.5f && std::abs(out[at[m - 1]].deg - goal) > 1 && std::abs(out[at[m - 1]].deg - goal) < 7) { // a line that moves: its last note leans on the first of the next bar, a step or a half step away
+            ChopNote& x = out[at[m - 1]]; const int side = x.deg < goal && key(goal - 1) >= lo ? -1 : 1; x.deg = (int8_t)(goal + side); x.alt = (int8_t)(side < 0 && chopSemis(goal, scale, 0) - chopSemis(goal - 1, scale, 0) == 2 && d.next() < .5f ? 1 : 0); }
+        if (g == 2 && !dense) { // a push into the next bar: a short note a step away from its first, after a last note that makes room for it
+            int z = 0; for (int k = 1; k < m; ++k) if (out[at[k]].at > out[at[z]].at) z = k; ChopNote& x = out[at[z]]; const float t = x.at <= b0 + 40 ? b0 + (info.swing >= 40 ? 42 : 45) : x.at + 3; const bool under = key(goal - 1) >= lo;
+            if (t < b0 + 46.5f && t - x.at > 2.5f && chopKind(x) != kPlayChk) { x.len = std::min(x.len, t - x.at - .4f); put(t, 2.5f, m <= 5 && x.at > b0 + 40 ? x.deg : under ? goal - 1 : goal + 1, 0, .62f, 0); } }
+        // dead notes: the hand touches the string where the line is silent, mostly just before a note that matters
+        float want = feel.ghosts * (g == 0 ? .6f : 1.f); for (int tries = 0; tries < 12 && want > 0; ++tries) { if (d.next() > want && want < 1) break; want -= 1;
+            const bool triplets = info.swing >= 40 && m <= 5; const float t = b0 + (triplets ? 6.f + 12 * (float)d.below(4) : 3.f * (float)(1 + d.below(15))); bool free = t < b0 + 47; float before = b0 - 48; for (int i = 0; i < n; ++i) { free &= std::fabs(out[i].at - t) > 2.5f; if (out[i].at < t && out[i].at > before) before = out[i].at; }
+            if (!free) continue; int from = -1; for (int i = 0; i < n; ++i) if (out[i].at == before) from = i; if (from >= 0 && out[from].at + out[from].len > t) { if (out[from].len > 14) continue; out[from].len = std::max(1.5f, t - out[from].at - .5f); } // a long note is not cut for it
+            put(t, 1.5f, from >= 0 ? out[from].deg : goal, 0, .3f + .08f * d.next(), kPlayChk); }
+    }
+    // the weight of every stroke, from where it stands in the beat, the bar and the phrase, and how it leans in time
+    static const float weigh[4] = {1, .7f, .93f, .78f}, beatW[4] = {1.04f, .9f, 1, .94f};
+    for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; if (chopKind(x) == kPlayChk) { x.push = -3; continue; }
+        const int q = (int)std::lround(x.at / 3) & 3, bar = (int)(x.at / 48), beat = ((int)(x.at / 12) + (int)((pass * bars + bar) & 2)) & 3; /* the weight moves on every second bar */ x.vel = std::clamp(x.vel < .02f ? .02f : weigh[q] * beatW[beat] * (x.vel >= .84f ? 1.02f : x.vel < .6f ? .82f : .93f) * .95f, .3f, 1.f); x.push = (int8_t)std::lround(q == 0 ? -1.f : q == 2 ? feel.late * .5f : feel.late); }
+    return n;
+}
+
+// What no two bars, and no two times round, have in common: a stroke lands a little early or late, a little louder or softer, and is held a little longer or shorter. After the swing.
+inline void chopBassFeel(ChopNote* out, int n, int bars, long pass, const ChopInfo& info, uint32_t seed, int index, float human) {
+    const ChopFeel feel = chopFeel(info.genre, info.sub); ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)pass, 233)}; d.next(); const float tick = info.bpm / 5000.f, h = .35f + 1.5f * human; // ms to ticks
+    float drift = 0; int bar = 0;
+    for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; while (bar < bars && x.at >= bar * 48.f) { drift = std::clamp(drift + (d.next() - .5f) * feel.loose, -feel.loose * .6f, feel.loose * .6f); ++bar; }
+        const float gap = i + 1 < n ? out[i + 1].at - x.at : bars * 48.f - x.at, was = x.at; const bool ghost = chopKind(x) == kPlayChk;
+        x.vel = std::clamp(x.vel * (1 + (d.next() + d.next() - 1) * .2f * h), .12f, 1.f);
+        if (x.at > .5f) x.at = std::max(.5f, x.at + (x.push + drift + (d.next() + d.next() - 1) * feel.loose) * tick * h);
+        if (ghost) continue; const float held = x.len >= gap - 1.2f ? gap * (.84f + .14f * d.next()) : x.len * (.88f + .2f * d.next()); x.len = std::max(.8f, std::min(held, gap - (x.at - was) - .1f)); }
+}

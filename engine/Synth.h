@@ -432,7 +432,7 @@ private:
     }
     void chopMove(int n) { chop.beat += n * chopRate(); }
     void chopPlay(const ChopNote& x, double passStart) {
-        if (x.str) { chopPerform(x, passStart); return; }
+        if (x.str && (chopKind(x) != kPlayPick || (int)toReal(VMode, norm[VMode]) == 0 || !chop.neck.bass)) { chopPerform(x, passStart); return; } // a bass line's notes too (1.16), except on a bass that glides from one to the next
         const ChopInfo& info = kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)]; const int mode = (int)toReal(VMode, norm[VMode]);
         const int note = x.key >= 0 ? x.key : std::clamp(chopRootNote(info.role, chop.rootPc) + 12 * chopLive.octave + chopSemis(x.deg, chopScaleFor(chopLive, info.scale, chop.minor), x.alt), 12, 120);
         const int key = chop.keyVoice; VoiceInput in = key >= 0 ? (VoiceInput)target[key] : deckIn; const float g = .4f + .6f * x.vel; // no key: Play's own

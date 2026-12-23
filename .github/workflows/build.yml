@@ -1,16 +1,19 @@
 name: build
 # This branch is NiilBongo's. Builds and tests on Windows and macOS on every push, and by hand (Actions > build > Run workflow).
 # The repository is public, so GitHub's standard runners cost nothing.
-# Each run's artifacts hold NiilBongo's two release zips, NiilBongo-<version>-Windows.zip and NiilBongo-<version>-Mac.zip (niilbongo/dev/zips.sh).
-# The reel job makes the groove reel and its timings (niilbongo/dev/reel.sh).
-# Run by hand with "release" ticked, it puts zips, reel and timings on a draft release of that version (tag niilbongo-v<version>): only the owner
-# sees it until he publishes it.
+#   windows, mac                build and test the plugins and the app
+#   mac-open, mac-silicon       open the finished files on other Macs than the one that built them
+#   reel                        the groove reel and its timings (niilbongo/dev/reel.sh)
+#   zips                        gathers one folder for each system and packs it: NiilBongo-<version>-Windows.zip and -Mac.zip (niilbongo/dev/zips.sh)
+#   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
+#   release                     run by hand with "release" ticked: zips, installers, reel and timings on a draft release of that version (tag
+#                               niilbongo-v<version>), all or nothing. Only the owner sees it until it is published
 on:
   push:
   workflow_dispatch:
     inputs:
       release:
-        description: Put the two NiilBongo zips, the groove reel and its timings on a draft release of this version
+        description: Put the installers, the zips, the groove reel and its timings on a draft release of this version
         type: boolean
         default: false
 concurrency:
@@ -45,6 +48,8 @@ jobs:
       - run: Remove-Item build/out-niilbongo -Recurse -Include *.pdb,*.lib,*.exp,*.ilk
         shell: pwsh
       - uses: actions/upload-artifact@v4
+        with: { name: nb-windows-open-test, path: build/niilbongo/Release/NBOpenTest.exe, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
         with: { name: nb-windows-out, path: build/out-niilbongo }
   mac:
     # Xcode 16 is the last that Apple supports for macOS 10.15, which is also FL Studio's oldest (Xcode 26 starts at 11). On an Intel machine, for both
@@ -68,7 +73,7 @@ jobs:
           zip -qry ../nb-mac-out.zip "FL Studio" VST3
       - uses: actions/upload-artifact@v4
         with: { name: nb-mac-out, path: build/nb-mac-out.zip }
-      - run: zip -qj build/nb-mac-open-test.zip build/niilbongo/NBMacOpenTest build/niilbongo/NBEngineTest
+      - run: zip -qj build/nb-mac-open-test.zip build/niilbongo/NBOpenTest build/niilbongo/NBEngineTest
       - uses: actions/upload-artifact@v4
         with: { name: nb-mac-open-test, path: build/nb-mac-open-test.zip }
       - uses: actions/upload-artifact@v4
@@ -82,7 +87,7 @@ jobs:
         with: { pattern: 'nb-mac-o*', path: dl }
       - run: |
           sw_vers; uname -m; unzip -q dl/nb-mac-out/nb-mac-out.zip -d out; unzip -q dl/nb-mac-open-test/nb-mac-open-test.zip
-          ./NBMacOpenTest "out/FL Studio/NiilBongo/NiilBongo_x64.dylib" out/VST3/NiilBongo.vst3
+          ./NBOpenTest "out/FL Studio/NiilBongo/NiilBongo_x64.dylib" out/VST3/NiilBongo.vst3
           ./NBEngineTest > engine.txt || { grep FAIL engine.txt; exit 1; }; tail -1 engine.txt
   mac-silicon: # and on Apple Silicon, with an older and the newest macOS. The zips do not wait for these (see mac): look at them before a release goes out
     needs: mac
@@ -116,31 +121,122 @@ jobs:
   zips:
     needs: [windows, mac, mac-open, reel]
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    outputs: { version: '${{ steps.pack.outputs.version }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: 'nb-*-out', path: dl }
-      - uses: actions/download-artifact@v4
-        with: { name: groove-reel, path: reel }
-      - run: |
+      - id: pack
+        run: |
           unzip -q dl/nb-mac-out/nb-mac-out.zip -d nb-mac-out
           bash niilbongo/dev/zips.sh zips dl/nb-windows-out nb-mac-out
-          echo "V=$(sed -n 's/.*CFBundleShortVersionString<\/key><string>\([0-9.]*\)<.*/\1/p' niilbongo/vst3/Info.plist.in)" >> "$GITHUB_ENV"
+          echo "version=$(sed -n 's/.*CFBundleShortVersionString<\/key><string>\([0-9.]*\)<.*/\1/p' niilbongo/vst3/Info.plist.in)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
-        with: { name: 'NiilBongo-${{ env.V }}-Windows', path: 'zips/NiilBongo-${{ env.V }}-Windows.zip', compression-level: 0 }
+        with: { name: 'NiilBongo-${{ steps.pack.outputs.version }}-Windows', path: 'zips/*-Windows.zip', compression-level: 0 }
       - uses: actions/upload-artifact@v4
-        with: { name: 'NiilBongo-${{ env.V }}-Mac', path: 'zips/NiilBongo-${{ env.V }}-Mac.zip', compression-level: 0 }
-      - name: Draft release
-        if: github.event_name == 'workflow_dispatch' && inputs.release
-        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        with: { name: 'NiilBongo-${{ steps.pack.outputs.version }}-Mac', path: 'zips/*-Mac.zip', compression-level: 0 }
+  setup-windows:
+    needs: zips
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env: { V: '${{ needs.zips.outputs.version }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: 'NiilBongo-${{ env.V }}-Windows', path: zip }
+      - uses: actions/download-artifact@v4
+        with: { name: nb-windows-open-test, path: test }
+      - &signing
+        name: Signing
+        shell: bash
+        env: { CERTIFICATE: '${{ secrets.WINDOWS_CERTIFICATE }}${{ secrets.MAC_CERTIFICATE }}' }
         run: |
+          [ -z "$CERTIFICATE" ] && { echo "Not signed: GitHub's secrets hold no certificate."; exit 0; }
+          echo "::error::There is a certificate now. Write the signing and try it with that: installer/README.md says where"; exit 1
+      - name: Make the installer
+        shell: pwsh
+        run: |
+          Expand-Archive zip/*.zip files
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DSynth=$pwd\niilbongo\installer" "/DVersion=$env:V" "/DFiles=$pwd\files" "/O$pwd\setup" installer\windows\setup.iss
+      - run: bash installer/last.sh niilbongo-v Windows old
+        shell: bash
+      - name: Install, update and remove it
+        shell: pwsh
+        run: |
+          $last = Get-Item old/*-Setup.exe -ErrorAction Ignore # there is none before the first release with an installer
+          installer/windows/test.ps1 -Setup (Get-Item setup/*.exe) -Files files -Synth niilbongo/installer -FLHost test/NBOpenTest.exe -Vst3Host test/NBOpenTest.exe -OldZip (Get-Item old/*.zip) -OldSetup $last
+      - uses: actions/upload-artifact@v4
+        with: { name: 'NiilBongo-${{ env.V }}-Windows-Setup', path: setup, compression-level: 0 }
+      - name: Pictures of every page, for a release or when the commit's message asks for them with [pictures]
+        if: inputs.release || contains(github.event.head_commit.message, '[pictures]')
+        shell: pwsh
+        run: | # they also go into the log as text, for dev/logpics.py
+          foreach ($s in 100, 150) { pwsh installer/windows/pictures.ps1 -Setup (Get-Item setup/*.exe) -Synth niilbongo/installer -Out pictures -Scale $s; $bad += $LASTEXITCODE }
+          foreach ($f in Get-ChildItem pictures -Filter *.png) { "@@IMG $($f.BaseName)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName), 'InsertLineBreaks'); '@@END' }
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        with: { name: windows-setup-pictures, path: pictures/*.png, if-no-files-found: ignore }
+  setup-mac:
+    needs: zips
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env: { V: '${{ needs.zips.outputs.version }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: 'NiilBongo-${{ env.V }}-Mac', path: zip }
+      - uses: actions/download-artifact@v4
+        with: { name: nb-mac-open-test, path: test }
+      - *signing
+      - name: Make the package
+        run: |
+          sw_vers; uname -m; unzip -q zip/*.zip -d files; unzip -q test/*.zip -d test
+          bash installer/mac/build.sh niilbongo/installer "$V" files setup
+      - run: bash installer/last.sh niilbongo-v Mac old
+      - name: Install, update and remove it
+        run: bash installer/mac/test.sh setup/*.pkg files niilbongo/installer test/NBOpenTest old/*.zip $(ls old/*.pkg 2> /dev/null)
+      - uses: actions/upload-artifact@v4
+        with: { name: 'NiilBongo-${{ env.V }}-Mac-pkg', path: setup, compression-level: 0 }
+      - name: Pictures of every page, for a release or when the commit's message asks for them with [pictures]
+        if: inputs.release || contains(github.event.head_commit.message, '[pictures]')
+        run: |
+          bash installer/mac/pictures.sh setup/*.pkg pictures || bad=1
+          for f in pictures/*.png; do echo "@@IMG $(basename "$f" .png)"; base64 -b 120 -i "$f"; echo "@@END"; done
+          exit ${bad:-0}
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-setup-pictures, path: pictures/*.png, if-no-files-found: ignore }
+  setup-mac-silicon: # the same package on Apple Silicon and on the newest macOS. A release does not wait for it, because GitHub can be out of such
+    needs: [zips, setup-mac] #  machines for half an hour: look at it before the release is published
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env: { V: '${{ needs.zips.outputs.version }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: '*[Mm]ac*', path: dl }
+      - run: |
+          sw_vers; uname -m; unzip -q "dl/NiilBongo-$V-Mac/"*.zip -d files; unzip -q dl/nb-mac-open-test/*.zip -d test
+          bash installer/mac/test.sh "dl/NiilBongo-$V-Mac-pkg/"*.pkg files niilbongo/installer test/NBOpenTest "dl/NiilBongo-$V-Mac/"*.zip
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: [zips, reel, setup-windows, setup-mac] # one of them failed, and there is no release
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { V: '${{ needs.zips.outputs.version }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'NiilBongo-*', path: all, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { name: groove-reel, path: all }
+      - run: |
+          ls -la all; for f in Windows-Setup.exe Mac.pkg Windows.zip Mac.zip Groove-reel.mp3 Groove-reel-timings.txt; do [ -s "all/NiilBongo-$V-$f" ] || { echo "::error::NiilBongo-$V-$f is missing"; exit 1; }; done
           T="niilbongo-v$V"
           if ! gh release view "$T" > /dev/null 2>&1; then
-            gh release create "$T" --draft --target "$GITHUB_SHA" --title "NiilBongo $V" \
-              --notes "NiilBongo $V for Windows and for macOS (Intel and Apple Silicon). How to install: READ ME.txt and the user's guide in each zip."
+            sed "s/@V@/$V/g" niilbongo/dev/release-notes.md > notes.md; gh release create "$T" --draft --target "$GITHUB_SHA" --title "NiilBongo $V" --notes-file notes.md
           elif [ "$(gh release view "$T" --json isDraft --jq .isDraft)" != true ]; then
             echo "::error::$T is already published: give the next build a new version"; exit 1
           fi
           gh release edit "$T" --target "$GITHUB_SHA"
-          gh release upload "$T" zips/*.zip reel/* --clobber
+          gh release upload "$T" all/* --clobber

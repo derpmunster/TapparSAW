@@ -76,22 +76,29 @@ endif()
 add_test(NAME niilbongo_engine COMMAND NBEngineTest)
 add_executable(NBStickerTest tests/StickerTest.cpp) # 1.0.13: every factory pad name whole on its sticker
 add_test(NAME niilbongo_stickers COMMAND NBStickerTest)
+if(APPLE OR WIN32) # the finished files open as in a host: here, on other Macs, and where the installers put them
+  add_executable(NBOpenTest tests/OpenTest.cpp ${S}/pluginterfaces/base/coreiids.cpp ${S}/pluginterfaces/base/funknown.cpp ${S}/public.sdk/source/vst/vstinitiids.cpp)
+  target_include_directories(NBOpenTest PRIVATE ${S})
+  target_compile_definitions(NBOpenTest PRIVATE $<IF:$<CONFIG:Debug>,DEVELOPMENT=1,RELEASE=1>)
+  if(APPLE)
+    target_link_libraries(NBOpenTest PRIVATE "-framework CoreFoundation")
+    add_test(NAME niilbongo_opens COMMAND NBOpenTest $<TARGET_FILE:nb_fl> $<TARGET_BUNDLE_DIR:nb_vst3>)
+  else()
+    target_link_libraries(NBOpenTest PRIVATE shell32 ole32)
+    add_test(NAME niilbongo_opens COMMAND NBOpenTest $<TARGET_FILE:nb_fl> ${NOUT}/VST3/NiilBongo.vst3)
+  endif()
+endif()
 if(APPLE)
   add_executable(NBPanelTest tests/MacPanelTest.mm)
   add_drum_ui(NBPanelTest)
   target_include_directories(NBPanelTest PRIVATE ${R})
   add_test(NAME niilbongo_window COMMAND NBPanelTest ${CMAKE_BINARY_DIR}/nbshot_)
-  add_executable(NBMacOpenTest tests/MacOpenTest.cpp ${S}/pluginterfaces/base/coreiids.cpp ${S}/pluginterfaces/base/funknown.cpp ${S}/public.sdk/source/vst/vstinitiids.cpp)
-  target_include_directories(NBMacOpenTest PRIVATE ${S})
-  target_compile_definitions(NBMacOpenTest PRIVATE $<IF:$<CONFIG:Debug>,DEVELOPMENT=1,RELEASE=1>)
-  target_link_libraries(NBMacOpenTest PRIVATE "-framework CoreFoundation")
-  add_test(NAME niilbongo_opens COMMAND NBMacOpenTest $<TARGET_FILE:nb_fl> $<TARGET_BUNDLE_DIR:nb_vst3>)
 else()
   add_executable(NBFakeHost tests/FakeHost.cpp)
   target_include_directories(NBFakeHost PRIVATE ${R}/third_party/flsdk ${R})
   target_link_libraries(NBFakeHost PRIVATE gdi32 user32 ole32 shell32 advapi32)
   add_test(NAME niilbongo_fl_plugin COMMAND NBFakeHost $<TARGET_FILE:nb_fl>)
-  if(WIN32) # 1.0.14: the VST3 in a stand-in host, here and in the installer's tests
+  if(WIN32) # 1.0.14: the VST3 in a stand-in host
     add_executable(NBVst3Host tests/Vst3Host.cpp ${S}/pluginterfaces/base/coreiids.cpp ${S}/pluginterfaces/base/funknown.cpp
       ${S}/public.sdk/source/common/commonstringconvert.cpp ${S}/public.sdk/source/common/memorystream.cpp ${S}/public.sdk/source/common/threadchecker_win32.cpp
       ${S}/public.sdk/source/vst/hosting/connectionproxy.cpp ${S}/public.sdk/source/vst/hosting/eventlist.cpp ${S}/public.sdk/source/vst/hosting/hostclasses.cpp

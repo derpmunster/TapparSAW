@@ -1,0 +1,11 @@
+# +name|phrase of dev/listening/phrases.py|what is played|what it is
++Goa Spiral|goa|Its own sixteenths at 145: alone, then with a rave kick, then with hats|One low note that rolls, and an eastern turn at the end of each bar.
++Sunday Acid|sunday|Its own steps at 121: alone, then with a kick, then with hats|The mellow one: long notes, a fifth and a seventh, little resonance and a soft chorus.
++Two Machines|two machines|Its own steps at 126: alone, then with a kick, then with hats|A saw and a square an octave higher. The square comes and goes over eight bars, like a second machine.
++Deep Box|deep box|A slow bassline at 118: alone, then with a kick, then with hats|Dark and heavy, between the kicks. A lot of low end, a little squelch.
++Acid Reese|reese|Long low notes with slides at 128: alone, then with a kick, then with hats|Detuned saws that growl through the 303's filter.
++Acid Fifths|fifths|A slow tune at 136: alone, then with a kick, then with hats|Two saws a fifth apart, so every note is a small chord.
++Basement Chord|dub chord|One finger plays a minor chord at 118: alone, then with a kick, then with hats|A dub chord: short, then an echo without lows and a hall.
++Acid Sunrise|sunrise|Two very long chords at 96, alone|Every chord opens for eight seconds.
++Hollow Strings|hollow|Chords with a tune on top at 112, a soft kick from the middle|Synth strings from squares: darker and hollow.
++Acid Rain|rain|Four falling notes in a bar at 118: alone, then with a kick, then with hats|Wide drops that ring out in a big hall.

@@ -20,10 +20,14 @@ def player():  # built once, then only when the engine or the player changed
     if jobs or not os.path.exists('/tmp/listening-play'): subprocess.run('g++ %s*.o -lpthread -o /tmp/listening-play' % O, shell=True, check=True)
 def slug(s): return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')
 def render(jobs, changes, out):  # [(preset or version, phrase)] -> arrays
-    t = []
-    for k, (n, ph) in enumerate(jobs):
-        bpm, beats, tail, notes, moves = PHRASES[ph]; t += ['clip %s/%d.f32 %g %s' % (out, k, bpm, n)] + ['n %.4f %.4f %.3f %g' % x for x in notes] + ['k %g %g %s %g %g' % x for x in moves] + ['end %g %g' % (beats, tail)]
-    subprocess.run(['/tmp/listening-play'], input='\n'.join(t).encode(), env=dict(os.environ, SYNTHS117=os.path.abspath(changes)), check=True); return [np.fromfile('%s/%d.f32' % (out, k), np.float32).reshape(-1, 2).astype(float) for k in range(len(jobs))]
+    t = []; beat = {k: len(jobs) + i for i, k in enumerate(k for k, (n, ph) in enumerate(jobs) if len(PHRASES[ph]) > 5)}  # a phrase with a sixth part gets a kick drum from that beat on, made by the synth too: `Init@Kick` in the changes file
+    for k, (n, ph) in enumerate(jobs + [('Init@Kick', jobs[k][1]) for k in beat]):
+        bpm, beats, tail, notes, moves, *kick = PHRASES[ph]
+        if k >= len(jobs): notes, moves = [(b, .35, 1, 33) for b in range(kick[0], int(beats))], []
+        t += ['clip %s/%d.f32 %g %s' % (out, k, bpm, n)] + ['n %.4f %.4f %.3f %g' % x for x in notes] + ['k %g %g %s %g %g' % x for x in moves] + ['end %g %g' % (beats, tail)]
+    subprocess.run(['/tmp/listening-play'], input='\n'.join(t).encode(), env=dict(os.environ, SYNTHS117=os.path.abspath(changes)), check=True); X = [np.fromfile('%s/%d.f32' % (out, k), np.float32).reshape(-1, 2).astype(float) for k in range(len(jobs) + len(beat))]
+    for k, d in beat.items(): X[k] = X[k] * 10 ** ((-18 - lufs(X[k])) / 20) + X[d] * .42 / np.abs(X[d]).max()
+    return X[:len(jobs)]
 def lufs(x):  # BS.1770 with its gate
     k = kw(x); n = int(.4 * SR); e = np.array([(k[i:i + n] ** 2).mean(0).sum() for i in range(0, len(k) - n, n // 4)]); l = -.691 + db(e); r = -.691 + db(e[l > -70].mean()) - 10; return -.691 + db(e[l > r].mean())
 def bars(x): a = np.abs(x).max(1); k = len(a) // BARS; return a[:k * BARS].reshape(BARS, k).max(1)

@@ -1,0 +1,14 @@
+# +name|phrase of dev/listening/phrases.py|what is played|what it is, for the listening page
++Table Saw|saw riff|A riff with slides. A kick joins in the middle while the Cutoff opens|One distorted saw that pumps with the beat, in a big hall. Meant to be the closest to Satisfaction.
++Circular Saw|saw riff|The same riff|The filter goes round and round, twice in every bar.
++Chainsaw|saw riff|The same riff|The harshest one: fuzz, with the hall in front of it, so that the echoes get dirty too.
++Belt Sander|saw low|A bassline. A kick joins in the middle|The bass to go with them: dirty on top, a clean low end underneath.
++Jigsaw|saw pattern|Its own 16-step pattern. A kick joins in the middle|Plays a riff by itself, with slides and accents.
++Chop Saw|saw chops|Short chords. A kick joins in the middle|Seven saws, chopped and pumping.
++Power Tool|saw anthem|Long chords. A kick joins in the middle|A wide wall of saws with the grit in every voice. It pumps the most.
++Sawmill|saw wall|Low chords|Eleven saws, low and rough. No pump in this one.
++Cooling Tower|chip tune|A tune of our own|A raw sound chip: two saws and a pulse, dry and a little distorted. Meant to be the closest to Kernkraft 400.
++Control Room|chip low|A bassline|The same sound through a closed filter, which is how the original got its bass.
++Meltdown|chip tune|The same tune|The filter closes on every note, with more distortion.
++Chain Reaction|chip pattern|Its own pattern while the Cutoff opens|Quick octaves and fifths from the sound chip.
++Turbine Hall|chip tune|The same tune|The stadium version: seven saws, wide, in a hall.

@@ -70,11 +70,12 @@ inline const char* const kDriveTypes[] = {"Soft", "Warm", "Bite", "Fuzz"};
 inline const char* const kWheelTargets[] = {"Cutoff", "Vibrato"};
 inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random"};
 // What LFO 2 and 3 can move. `depth` is how far 100 % goes, in knob travel, for those that are plain knobs.
-enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, kNumTargets };
-inline const char* const kTargetNames[] = {"Off", "Pitch", "Osc 2 pitch", "Osc 3 pitch", "Cutoff", "Resonance", "Filter drive", "Hi-pass", "Pulse width", "Detune", "Stack mix", "Osc 1 level", "Osc 2 level", "Osc 3 level", "Sub", "Noise", "Volume", "Pan", "Distort drive", "Phaser mix", "Chorus mix", "Delay mix", "Reverb mix", "Morph tone", "LFO 1 rate"};
+enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, TOutput, kNumTargets };
+constexpr int kTargets116 = 25; // 1.4 to 1.16 had the first 25
+inline const char* const kTargetNames[] = {"Off", "Pitch", "Osc 2 pitch", "Osc 3 pitch", "Cutoff", "Resonance", "Filter drive", "Hi-pass", "Pulse width", "Detune", "Stack mix", "Osc 1 level", "Osc 2 level", "Osc 3 level", "Sub", "Noise", "Volume", "Pan", "Distort drive", "Phaser mix", "Chorus mix", "Delay mix", "Reverb mix", "Morph tone", "LFO 1 rate", "Output"};
 struct TargetKnobs { int param[3]; float depth; };
 inline constexpr TargetKnobs kTargets[kNumTargets] = {{{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{Reso, -1, -1}, .5f}, {{FDrive, -1, -1}, .5f}, {{HiPass, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{O1Detune, O2Detune, O3Detune}, .5f}, {{O1Mix, O2Mix, O3Mix}, .5f},
-    {{O1Level, -1, -1}, .5f}, {{O2Level, -1, -1}, .5f}, {{O3Level, -1, -1}, .5f}, {{SubLevel, -1, -1}, .5f}, {{NoiseLevel, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{DistDrive, -1, -1}, .5f}, {{PhMix, -1, -1}, .5f}, {{ChMix, -1, -1}, .5f}, {{DlMix, -1, -1}, .5f}, {{RvMix, -1, -1}, .5f}, {{MShift, -1, -1}, .5f}, {{LRate, -1, -1}, .5f}};
+    {{O1Level, -1, -1}, .5f}, {{O2Level, -1, -1}, .5f}, {{O3Level, -1, -1}, .5f}, {{SubLevel, -1, -1}, .5f}, {{NoiseLevel, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{DistDrive, -1, -1}, .5f}, {{PhMix, -1, -1}, .5f}, {{ChMix, -1, -1}, .5f}, {{DlMix, -1, -1}, .5f}, {{RvMix, -1, -1}, .5f}, {{MShift, -1, -1}, .5f}, {{LRate, -1, -1}, .5f}, {{-1, -1, -1}, 0}};
 inline const char* const kLfoNames[] = {"LFO 1", "LFO 2", "LFO 3"};
 inline const char* const kDist[] = {"Warm", "Hard", "Fold", "Tube", "Tape", "Diode", "Overdrive", "Fuzz", "Octave", "Zigzag", "Bitcrush", "Lo-fi", "Console", "Transformer", "Exciter", "Rectify", "Bias", "Squash", "Clean Amp", "Crunch Amp", "Lead Amp", "Bass Amp"};
 constexpr int kDist14 = 12, kDist112 = 18; // 1.4 had the first 12, 1.12 the first 18: 1.13 added the four amps
@@ -347,8 +348,8 @@ inline float from14(int p, float n) {
 inline float from1112(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments111 - 1))) : n; }
 // The same for 1.12 to 1.15 (33 instruments): 1.16 added the Bass Guitar at the end.
 inline float from115(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments115 - 1))) : n; }
-// The same for 1.10 to 1.16 (19 types): 1.17 added the Acid filter at the end.
-inline float from116(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters116 - 1))) : n; }
+// The same for 1.10 to 1.16 (19 types): 1.17 added the Acid filter at the end, and Output at the end of what LFO 2 and 3 can move.
+inline float from116(int p, float n) { return p == FType || p == L2To || p == L2To2 || p == L3To || p == L3To2 ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * ((p == FType ? kFilters116 : kTargets116) - 1))) : n; }
 inline float from19(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters19 - 1))) : n; }
 // Turns a distortion type saved by 1.5 to 1.12 (18 types) into today's: 1.13 added the four amps at the end of the list.
 inline float from112(int p, float n) { return p == DistType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kDist112 - 1))) : n; }

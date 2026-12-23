@@ -60,7 +60,7 @@ public:
     // at its next block. The host's song position comes in before render(): playing, and the beat at the block's start.
     void setChops(const ChopSettings& c) { while (chopBusy.exchange(true, std::memory_order_acquire)) {} chopShared = c; chopVersion.fetch_add(1, std::memory_order_relaxed); chopBusy.store(false, std::memory_order_release); }
     ChopSettings chops() const { while (chopBusy.exchange(true, std::memory_order_acquire)) {} const ChopSettings c = chopShared; chopBusy.store(false, std::memory_order_release); return c; }
-    void setTransport(bool playing, double beat) { transBeat = beat; transPlaying = playing; transFresh = true; }
+    void setTransport(bool playing, double beat) { transBeat = beat; transPlaying = playing; transFresh = true; songFresh = true; }
     float chopPosition() const { return chopAt.load(std::memory_order_relaxed); } // beats into the pass that plays now, or -1
     long chopRoundNow() const { return chopRound.load(std::memory_order_relaxed); } // which time round that pass is
     void restartChops() { chopAgain = true; } // the next key starts the phrase from its first note, unless the song is playing
@@ -209,6 +209,7 @@ public:
         if (asleep() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
         const FlushDenormals guard;
         chopTake(); hearTake();
+        if (songFresh.exchange(false)) { const double off = transBeat - songAt; songOn = transPlaying; if (songOn) songAt += std::fabs(off) > .05 ? off : .1 * off; } // hosts round the position, so small differences are only leaned on
         for (int pos = 0; pos < n;) { // the arpeggiator's steps and the phrases' notes fall on block edges, to the sample
             int m = std::min(kBlock, n - pos); if (!hearList.empty()) { hearDue(); m = std::min(m, hearWait()); }
             if (arp.was || arpOn()) { arpDue(); m = std::min(m, arpWait()); }
@@ -644,7 +645,7 @@ private:
             if (body) for (int l = 0; l < used; ++l) if (bodies[l]) for (int i = pos; i < pos + m; ++i) { L[i] += mixBuf[l][2][i]; R[i] += mixBuf[l][3][i]; }
             fx.process(L + pos, R + pos, m, steps[s], bpm);
             if (v[LowEnd] > 0 || low.sounding()) lowEnd(L + pos, R + pos, m, s);
-            const float vol = steps[s].v[Volume], g = vol <= -35.9f ? 0 : .6f * std::pow(10.f, vol / 20);
+            const float vol = steps[s].v[Volume], g = vol <= -35.9f ? 0 : .6f * std::pow(10.f, vol / 20) * steps[s].pump;
             for (int i = 0; i < m; ++i) { const float a = gain + (g - gain) * (i + 1) / m; L[pos + i] *= a; R[pos + i] *= a; }
             gain = g;
         }
@@ -709,10 +710,12 @@ private:
     // LFO 2 and 3. Most targets are plain knobs: those are turned for this step only and fall back by themselves.
     void modulate(int n) {
         patch.modCents = patch.modOct = patch.modPw = 0; for (float& c : patch.modOsc) c = 0;
-        const float* v = patch.v; float vol = 0, pan = 0; int used = 0, which[12]; float sum[12];
+        const float* v = patch.v; float vol = 0, pan = 0, all = 0; int used = 0, which[12]; float sum[12];
         for (int k = 0; k < 2; ++k) {
             const int at = k ? L3Wave : L2Wave; const bool on = (v[at + 3] > 0 && v[at + 4] != 0) || (v[at + 5] > 0 && v[at + 6] != 0) || (int)v[FLfo] == k + 1; float& out = k ? patch.lfo3 : patch.lfo2;
-            auto& pos = lfoPos2[k]; const int wave = (int)v[at], sync = (int)v[at + 1]; pos += (sync ? bpm / 60 / kSyncBeats[sync] : v[at + 2]) * n / patch.sr; if (pos >= 1) { pos -= std::floor(pos); held2[k] = dice.bi(); } if (!on) { out = 0; continue; }
+            auto& pos = lfoPos2[k]; const int wave = (int)v[at], sync = (int)v[at + 1]; pos += (sync ? bpm / 60 / kSyncBeats[sync] : v[at + 2]) * n / patch.sr;
+            if (songOn && sync && ((int)v[at + 3] == TOutput || (int)v[at + 5] == TOutput)) { const double at1 = songAt / kSyncBeats[sync], was = pos; pos = at1 - std::floor(at1); if (pos < was - .5) pos += 1; } // a pump falls on the song's beat, wherever the first note came
+            if (pos >= 1) { pos -= std::floor(pos); held2[k] = dice.bi(); } if (!on) { out = 0; continue; }
             const float p = (float)pos, x = wave == 0 ? std::sin(6.2831853f * p) : wave == 1 ? (p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4) : wave == 2 ? 1 - 2 * p : wave == 3 ? (p < .5f ? 1.f : -1.f) : held2[k];
             out += (x - out) * std::min(1.f, n / (.001f * (float)patch.sr));
             for (int slot = 0; slot < 2; ++slot) {
@@ -722,7 +725,7 @@ private:
                     case TPitch2: patch.modOsc[1] += 1200 * m * std::fabs(v[at + 4 + 2 * slot]); break;
                     case TPitch3: patch.modOsc[2] += 1200 * m * std::fabs(v[at + 4 + 2 * slot]); break;
                     case TCutoff: patch.modOct += 4 * m; break; case TPulse: patch.modPw += .45f * m; break;
-                    case TVolume: vol += m - std::fabs(v[at + 4 + 2 * slot]); break; case TPan: pan += m; break;
+                    case TVolume: vol += m - std::fabs(v[at + 4 + 2 * slot]); break; case TPan: pan += m; break; case TOutput: all += m - std::fabs(v[at + 4 + 2 * slot]); break;
                     default: for (int q : kTargets[to].param) if (q >= 0) { int i = 0; while (i < used && which[i] != q) ++i; if (i == used) { which[used] = q; sum[used++] = 0; } sum[i] += m * kTargets[to].depth; }
                 }
             }
@@ -731,7 +734,7 @@ private:
         if (const float m = shape[5]; m > 0) { // Motion: two slow tides that never line up
             tide[0] += .11 * n / patch.sr; tide[1] += .27 * n / patch.sr; for (double& t : tide) t -= std::floor(t); const float x = std::sin(6.2831853f * (float)tide[0]), y = std::sin(6.2831853f * (float)tide[1]);
             patch.modOct += 1.1f * m * (.65f * x + .35f * y); patch.modPw += .12f * m * y; pan += .28f * m * (.4f * x - .6f * y); }
-        const float loud = std::max(0.f, 1 + .5f * vol); pan = std::clamp(pan, -1.f, 1.f);
+        const float loud = std::max(0.f, 1 + .5f * vol); pan = std::clamp(pan, -1.f, 1.f); patch.pump = std::max(0.f, 1 + .5f * all); songAt += n * bpm / 60 / patch.sr;
         patch.swell[0][0] = patch.swell[0][1]; patch.swell[1][0] = patch.swell[1][1]; patch.swell[0][1] = loud * (1 - std::max(0.f, pan)); patch.swell[1][1] = loud * (1 + std::min(0.f, pan));
     }
     void control(int n) {
@@ -876,7 +879,8 @@ private:
     ChopTie chopTie[kChopVoices]; int keyNote[kVoices] = {}; uint32_t keyNoteAge[kVoices] = {}; // the note each held key was pressed as
     ChopRun chop; ChopSettings chopLive, chopShared; ChopNote chopPass[kChopMost]; mutable std::atomic<bool> chopBusy{false}; std::atomic<uint32_t> chopVersion{0}; uint32_t chopSeen = 0;
     int chopAsk = 0; std::atomic<int> chopDeckNow{0}; VoiceInput deckIn = [] { VoiceInput i; i.velocity = .8f; i.gainL = i.gainR = .15f + .65f * .64f; return i; }(); // Play's own key: a velocity of .8, as the window's keyboard plays it
-    std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, chopAgain{false}; std::atomic<float> chopAt{-1}; std::atomic<int> chopRound{0};
+    std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; // the song's beat now, for a pump
+    std::atomic<float> chopAt{-1}; std::atomic<int> chopRound{0};
     Workers workers; // last member: stops before anything it uses is destroyed
 };
 

@@ -32,6 +32,7 @@ struct Patch {               // real-unit values for the current control step
     float lfo = 0, lfo2 = 0, lfo3 = 0; // -1..1
     float filterLfo = 0;     // the one the filter listens to
     float modCents = 0, modOsc[3] = {}, modOct = 0, modPw = 0, swell[2][2] = {{1, 1}, {1, 1}}; // from LFO 2 and 3: pitch, cutoff, pulse width, and loudness left and right at the start and end of the step
+    float pump = 1;          // the same for the finished sound, after the effects (1.17)
     float bendCents = 0, vibratoCents = 0, wheelOct = 0; // wheelOct: the mod wheel opening the filter (since 1.6)
     float wheel = 0, expr = 1, pedal = 0; // the mod wheel, breath times expression (CC 2 and 11), and the sustain pedal, for the real instruments (1.11)
     double sr = 44100;

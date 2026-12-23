@@ -91,3 +91,16 @@ Ten drafts, one or more of each kind he asked for, on the listening page as "Aci
 303 lines with their own 16 steps (`Silver Box`, `Hollow Box` with the square, `Filter Ride`, `Warehouse Box`), two are basses for the piano roll (`Round Box`, `Acid Floor`), then a lead, a stab, a pad and synth strings. Set so that the resonance starts, moves and
 ends where the reference patches have it (3.1 to 1.5 kHz, 0.4 to 0.3 after half a second, 10 to 18 dB high), Low end as on 1.16's synth basses, no distortion except a little on the hard one, the lead and the floor. The Cutoff is turned in the phrases, because that is
 how such a line is played, and the root moves, because a line on one note was too monotonous for him in 1.16's reel.
+
+## Gritty saws, part of the super saws (2026-12-23, 20:26 UTC)
+
+His words: "Let's also add gritty saw sounds something from the soundscape of benny Benassi's "Satisfaction", and Kernkraft 400", "This is part of the Supersaw additions". New sounds with names and tunes of our own, never those melodies or titles.
+
+- **How the two were made.** Satisfaction (2002): one saw, mono legato, a glide of about 130 ms, a band-pass that moves ("bending"), distortion, a big hall, and a compressor that makes everything pump (Syntorial's recipe of the lead; 12edit's story of the track).
+  Kernkraft 400 (1999): an Elektron SidStation, the sound chip of the Commodore 64, sampled into an Akai MPC2000. The bass is the same patch "through a filter ... without any resonance", after the chorus the melody gets an envelope on the filter, and "it distorted a little bit" (Florian Senfter in Sound on Sound).
+- **New in the engine: LFO 2 and 3 can move `Output`**, the finished sound after all effects (`TOutput`, last in the list of targets; `from116()` and flag 256 read older projects; `Patch::pump`). `Volume` moves each voice before the effects, so the hall and the echo went on under a pump:
+  on a hall, a pump now dips 27 dB where Volume's dips 6. While the song plays, an LFO on Output that is tied to the tempo follows the song's beat, wherever the first note came (`Synth::songAt`), and only that one, so older projects keep theirs. A Saw at 1/4 with a minus amount is the sidechain pump.
+- **Thirteen drafts** in `dev/run-117/gritty-saws.txt`, their words in `gritty-saws-page.txt`. Electro house: `Table Saw` (the riff), `Circular Saw` (its band goes round twice a bar), `Chainsaw` (fuzz, the hall in front of it), `Belt Sander` (the bass), `Jigsaw` (its own pattern), `Chop Saw` and `Power Tool` (chords), `Sawmill` (low
+  chords, no pump). The sound chip: `Cooling Tower` (two saws and a pulse, dry), `Control Room` (its bass, a low-pass without resonance), `Meltdown` (the filter's envelope), `Chain Reaction` (its own pattern), `Turbine Hall` (wide). Grit on chords sits in every voice (Filter drive), with only a little distortion after them, so that a chord doesn't turn to mud.
+  The limiter stays asleep on loud chords, the Cutoff is useful over a quarter to over 80 % of its way, a sound chip lead starts nearly open.
+- Under the pumping phrases a kick joins in the middle: his rule from today, "let's do a dry run, then accompaniment". The kick is the synth's own (`Init@Kick`; a phrase with a sixth part, `dev/listening/pairs.py`). A phrase can now turn a knob from where the sound has it (`'Cutoff*', 1, 1.8`).

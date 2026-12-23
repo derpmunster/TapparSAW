@@ -646,6 +646,19 @@ does the same. `Voice::hushed()` frees the voice of an acoustic piano when a who
 The sound is the same (-122 to -149 dB of difference), all 67 presets still pass the nine checks, and nothing that isn't an acoustic piano changed by a sample. Guitars, electric pianos and the rest keep theirs .5 to 1 s; they were left alone.
 The earlier demo "Hands and felt" was made with the old player, so its loud chords may lack notes.
 
+### A tap inside one audio block
+
+With a large audio buffer a quick tap can go down and up inside one block, and the synth hears "note on" and "note off" with nothing rendered in between. The loudness envelope then began its release at zero. How loud such a tap was (peak in dB, key C5,
+`Concert Grand`, `Nylon Guitar`, `Fingered Electric Bass`):
+
+| Key up after | 1.15.0 | 1.16 so far | 1.16 now |
+|---|---|---|---|
+| 0 samples | -22, silent, silent | silent, silent, silent | -16, -18, -10 |
+| 20 ms | -9, -10, -10 | -16, -18, -10 | -16, -18, -10 |
+
+`Synth::earlyOff`: on acoustic pianos, guitars and basses a key that comes up within a thousandth of a second counts as the shortest tap a finger makes, 20 ms. Every preset and phrase renders the same as before, sample by sample (3,091 lines compared), because no note is that short
+otherwise. The other sounds stay silent on such a tap, as in every version so far: 1.16 promised not to touch them. Two tests: the tap sounds and no voice hangs, and a tap that is cut off doesn't end the note after it.
+
 ### Play and a lick's own key
 
 A click on a lick plays it in the key it was written in (the picture and the saved file too), but the Play button took A, as for the phrases. Play does what the click does now; a test holds it.

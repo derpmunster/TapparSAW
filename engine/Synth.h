@@ -38,7 +38,7 @@ public:
     float get(int p) const { return norm[p]; }
 
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); for (auto& v : voices) v.active = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1) bpm = b; }
     void setBend(float amount) { bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
@@ -84,7 +84,7 @@ public:
         return -1;
     }
     void noteOnAt(int i, const VoiceInput& in) {
-        if (asleep()) fx.settle();
+        early[i] = false; downAt[i] = clock; if (asleep()) fx.settle();
         const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]); bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * norm[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
         if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); if (norm[LSync] > 0) lfoPos = 0; if (norm[L2Sync] > 0) lfoPos2[0] = 0; if (norm[L3Sync] > 0) lfoPos2[1] = 0; } // silent: jump straight to the new patch
         ++counter; target[i] = in;
@@ -171,6 +171,7 @@ public:
         return best;
     }
     void noteOff(int i) {
+        if (clock - downAt[i] < (int64_t)(.001 * patch.sr) && fingers()) { early[i] = anyEarly = true; return; }
         if (arp.was && !arpOn()) arpOff();
         if (isKey[i]) { keyDown[i] = false; if (!(chopsOn() ? chopLive.hold != 0 : norm[ArpHold] > .5f)) arpForget(i); return; } // Hold keeps it in the arpeggio or the phrase
         if (!voices[i].active) return;
@@ -178,8 +179,12 @@ public:
         if (chords() && waiting(i)) { voices[i].orphan = true; return; }
         if (!giveBack(i)) voices[i].release();
     }
+    // A quick tap can go down and up inside one audio block, with nothing rendered in between: the note was over before it had begun, and silent. On a piano, a guitar or a bass it is as long as the
+    // shortest tap a finger makes, 20 ms (1.16). The other sounds stay as they were, to the sample.
+    bool fingers() const { const int f = familyOf(modelNow()); return f == FamPiano || f == FamGuitar; }
+    void earlyOff() { anyEarly = false; for (int i = 0; i < kVoices; ++i) if (early[i]) { if (clock - downAt[i] < (int64_t)(.02 * patch.sr)) anyEarly = true; else { early[i] = false; noteOff(i); } } }
     void kill(int i) {
-        if (isKey[i] || arpSounds(i)) { isKey[i] = keyDown[i] = false; voices[i].active = false; arpTidy(); return; }
+        early[i] = false; if (isKey[i] || arpSounds(i)) { isKey[i] = keyDown[i] = false; voices[i].active = false; arpTidy(); return; }
         if (voices[i].active && !voices[i].parked && !voices[i].releasing()) { if (chords() || voices[i].orphan) handOver(i); else giveBack(i); }
         voices[i].active = false; alone();
     }
@@ -205,7 +210,7 @@ public:
             int m = std::min(kBlock, n - pos); if (!hearList.empty()) { hearDue(); m = std::min(m, hearWait()); }
             if (arp.was || arpOn()) { arpDue(); m = std::min(m, arpWait()); }
             if (chop.was || chopsOn()) { chopDue(); if (chop.was) chopFollow(); m = std::min(m, chopWait()); }
-            block(L + pos, R + pos, m, n - pos); if (arp.was) { arpMove(m); arpTidy(); }
+            block(L + pos, R + pos, m, n - pos); if (anyEarly) earlyOff(); if (arp.was) { arpMove(m); arpTidy(); }
             if (chop.was) chopMove(m);
             if (!hearList.empty()) hearPos += m * bpm / 60 / patch.sr;
             pos += m;
@@ -850,6 +855,7 @@ private:
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};
     float held = 0, lastPitch = 6000, gain = 0; std::atomic<float> bend{0}, wheel{0}, breath{1}, expression{1}; std::atomic<bool> pedalDown{false};
     bool haveLast = false;
+    int64_t downAt[kVoices] = {}; bool early[kVoices] = {}, anyEarly = false; // see earlyOff()
     Arp arp; bool isKey[kVoices] = {}, keyDown[kVoices] = {}; uint32_t pressed[kVoices] = {}; float arpCents[kAll] = {}, arpGain[kAll], arpVel[kAll];
     std::atomic<float> scope[kScope] = {}; std::atomic<uint32_t> scopeW{0}; std::atomic<float> peak[2] = {}; float lowS[2] = {}, lowAmt = 0, rest[2] = {}, over = 1; double quietFor = 0;
     struct ChopRun { bool was = false, running = false, synced = false; int deck = kDeckStop; double beat = 0, kept = -1, foot = -1; /* until when the pianist's pedal is down */ bool back = false; /* a new key took over from one just let go */ long loop = LONG_MIN; int next = 0, count = 0, sounds = 0, line = -1, rootPc = 9, minor = -1, keyVoice = -1, keyNote = 60; int sound[kChopVoices] = {}; double ends[kChopVoices] = {}; int builtPc = 9, builtMinor = -1; uint32_t held = 1, builtHeld = 1; ChopNeck neck; double origin = 0, left = -1e9; bool fresh = false, throws = false; long take = 0, done = -1, struck = 0; float vary = .5f, loose = 1; }; // held: the chord under the hand, a bit for each semitone over its root; origin: the song's beat a lick started on; left: where its last key was let go; fresh: its first stroke still sounds if the key came a little late; throws: one of its strokes goes into the echo and the rest stay out; take: how often it has been played before this start, so that a guitarist never starts it quite the same; done: the last time round that sounded; vary: the Variance it was built with; loose: what that leaves each stroke to stray; struck: strokes played so far

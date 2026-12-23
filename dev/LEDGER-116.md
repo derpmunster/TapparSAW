@@ -597,3 +597,60 @@ The engine side is `engine/ChopPiano.h`:
 sounded in the old key, for as long as it rang. With one chord a bar that was 47 % of the first strokes, and all of them when the hand on the keyboard came 20 or 40 ms late. Two cures: on a bar line and in the middle of a bar no hand is
 early any more (`chopOnLine`: the whole stroke moves onto the line), and a chord that changes in the middle of a phrase gets the stroke it only just missed (`Synth::chopTurn`; what both chords have in common goes on sounding, a
 pianist lifts the pedal and strikes the bass again). Now none in 188, at 0, 20 and 40 ms. A chord whose keys come 12 ms apart ends up exactly as one pressed at once.
+
+## The end of both runs: his notes, one by one
+
+Both prompts end with the owner's test notes, word for word. Every one of them measured again on the finished version (1.15.0 → now):
+
+| His note (2026-12-23, 01:24 and 01:28 UTC) | 1.15.0 | 1.16.0 |
+| --- | --- | --- |
+| Eclipse Bass: "no variance", "tuned to a way too low" (Baritone Guitar, Bright Pick Bass) | held in A its lowest note was 27.5 Hz; one bar, repeated; one pitch | 55 Hz (in E 41.2, the bass's own low string); four different bars of four, five pitches, force .49 to 1.00 |
+| "too much reverb/decay": sound left after letting go, s | Disco 1.03, Driven 2.00, Dub 1.34, Fingered 1.08, Flatwound 1.85, Fretless 2.20, Fuzz 1.77, Hip Hop .70, Nylon Low Strings .78, Octave 2.04, Pick 1.09, Stoner Fuzz 1.73, Synthwave 1.03, Bright Pick 1.21, Baritone 1.98 | .09 to .16, every one of them; no bass has a reverb or an echo |
+| "best sounding bass guitar so far": Muted Electric Bass, Palm Mute Bass | .01, .00 (cut off as by a gate) | .04, .09 (a palm) |
+| "Not enough low end": under 120 Hz against recorded basses | 7 to 12 dB too little | 6 to 8 dB more than a recorded bass, because he asked for it (Low end) |
+| "the lower the note, the worse they sound": the fundamental of a low E against its strongest overtone | 12 to 28 dB under it | the strongest tone itself |
+| the same: the click over the note | -8 to -23 dB | -23 to -89 dB |
+| "Why is Nylon Low Strings playing a slide noise when I'm not sliding?", New Wave Pick Arp: squeaks in the test lines | 10, 16 | 0, 0, and none on any preset |
+| "monotonous", "robotic morse-code": bars alike, % | Banjo Roll 100, Bluegrass Banjo 37, Disco Scratch 100, DNB Guitar Stab 100, Chillout Nylon Arp 11, Dub Guitar Skank 100, Dubstep Guitar Riff 100, Fingerpicked Nylon 100, Flamenco Rasgueado 100, Funk Guitar Chops 100, Funk Sixteenths 100, Mandolin Tremolo 100, New Wave Pick Arp 0 | 13, 18, 23, 1, 9, 21, 10, 3, 20, 14, 31, 15, 12 |
+| the same: different rhythms in eight bars | 1 | 4 to 8 |
+| "more human variance and touches there to dynamics": loudest to softest stroke, dB, same order | 3.0, 3.4, 4.7, 1.9, 3.3, 1.6, .5, 4.2, 4.4, 3.4, 6.3, 1.1, 3.5 | 9.4, 12.0, 12.1, 7.0, 6.9, 9.7, 3.2, 7.5, 13.5, 14.1, 13.7, 10.5, 5.2 |
+| the same note twice on a bass: brightness | .0 to .7 dB apart | 2.0 to 3.9 dB |
+| "licks should definitely be a part of the palette" | none | 96, and 75 presets open with one of their own |
+| "chorus-like sound in the lower and mid register": how far the pitch of one key wobbles, cents, median | grand 1.17 to 1.66, upright .99 to 1.77, felt 1.31 to 2.19 | .38 to .47, .25 to .32, .36 to .63 |
+| "very subtle felt noise difference, hands striking keys based on ... the mic setup" | no fingers, keys or pedal; the key coming up 25 to 35 dB too quiet | from close by 14 to 27 dB under the music, from the open lid 27 to 38, across the room 35 to 42; none at Noise 0 |
+| "subtle changes to the character of each key" | neighbours two to four times too alike | as far apart as on recorded pianos, and a scale stays even |
+
+A bass voice's cost (the prompt's limit is a guitar voice of 1.15.0): kept, see Part 2.
+
+### The first stroke of a phrase that starts over
+
+Found while listening to the reel's numbers: with a song running, a phrase that started over sometimes had no first note, on any sound, since 1.9. The host's clock falls between two samples, so the round that began at beat 16.0000
+was asked for at 15.9998 or at 16.0003, and the engine took the first stroke for one that had gone by. In 1.15.0, 40 phrases of 194 lost or doubled strokes on one of three clocks; Tech Roller had its first note 46 times in 80 rounds and not
+34 times. Now a round that has begun goes on when the clock is a hair behind (`Synth::chopDue`), and `phraseStrokes()` in the test counts every stroke of every round: 0 of 194 lose or double one. It reaches every sound, also in
+older projects: a phrase there now starts each round with its first note.
+
+### A piano's voice is free when its string is still
+
+GitHub's reel job died of a segmentation fault (run 51362719914): "loud chords" needs more than the synth's 48 voices, `noteOn` said so with -1, and the reel's own player then let go of voice -1. The plug-ins make room first
+(`kill(oldest())`), so nothing but the player was wrong. It plays as they do now, and so does `play116.cpp`. The whole reel ran under `-fsanitize=address,undefined`: 36 sounds, nothing found.
+
+It showed something else: **a piano note that has been let go kept its voice for 2.6 s (median) after it had fallen silent**, because the voice waited for the preset's release envelope (1.6 s) and the instrument was still long before. 1.15.0
+does the same. `Voice::hushed()` frees the voice of an acoustic piano when a whole block of it is under 1e-6 and nothing else plays in it.
+
+| | before | now |
+| --- | --- | --- |
+| a piano voice kept after silence, median | 2.60 s | .03 s |
+| "loud chords" (230 notes): notes that push out another, on most of the 67 presets | 128 | 0 |
+| Concert Grand, time to play the six pieces: loud chords, repeated notes, nocturne, chorale, low fifths, short notes | 1.80, .51, 1.63, .77, .62, .23 s | 1.06, .23, 1.15, .56, .50, .16 s |
+
+The sound is the same (-122 to -149 dB of difference), all 67 presets still pass the nine checks, and nothing that isn't an acoustic piano changed by a sample. Guitars, electric pianos and the rest keep theirs .5 to 1 s; they were left alone.
+The earlier demo "Hands and felt" was made with the old player, so its loud chords may lack notes.
+
+### Play and a lick's own key
+
+A click on a lick plays it in the key it was written in (the picture and the saved file too), but the Play button took A, as for the phrases. Play does what the click does now; a test holds it.
+
+### The last look at the tables
+
+Guitars and basses: 237 presets, 235 pass all ten checks (`after.tsv`, `after-heard.json`, both versions side by side with a line on each preset's job in `guitars-before-after.md`). Pianos: 67 of 67 pass all nine, after the voice change too
+(`pianos-after.tsv`; the change moved six numbers by .004 dB at most), 88 keys of the three pianos before and after in `pianos-keys-1.15.0.tsv` and `pianos-keys-1.16.0.tsv`.

@@ -412,8 +412,8 @@ private:
             if (chop.running && chop.deck == kDeckPause && !chop.synced) chop.kept = chop.beat;
             if (chop.running && chop.synced) chop.left = chop.beat + chop.origin;
             chopRelease(); chop.running = false; chopAt = chop.deck == kDeckPause && chop.kept >= 0 ? (float)(chop.kept - std::floor(chop.kept / len) * len) : -1.f; return; }
-        const int lowNote = n ? keyNote[low] : 60; chop.keyVoice = low; chop.keyNote = lowNote; // Play with no key: the chosen key, or A
-        chop.rootPc = chopLive.key >= 0 ? chopLive.key : n ? ((lowNote % 12) + 12) % 12 : 9;
+        const int lowNote = n ? keyNote[low] : 60; chop.keyVoice = low; chop.keyNote = lowNote; // Play with no key: the chosen key, or A, and a lick the key it was written in, as a click on it does (1.16)
+        chop.rootPc = chopLive.key >= 0 ? chopLive.key : n ? ((lowNote % 12) + 12) % 12 : lickNow() ? kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)].root : 9;
         chop.minor = -1; chop.held = 1; const bool finds = lickNow() && chopLive.key < 0; // a lick finds the chord you hold, whichever way up you play it (1.16)
         for (int k = 0; k < kVoices; ++k) if (isKey[k] && voices[k].active && k != low) { const int d = ((keyNote[k] - lowNote) % 12 + 12) % 12; chop.held |= 1u << d; if (d == 3) chop.minor = 1; else if (d == 4 && chop.minor < 0) chop.minor = 0; }
         if (finds) { const int up = chopChordRoot(chop.held); if (up) { chop.held = chopFrom12(chop.held, up); chop.rootPc = (chop.rootPc + up) % 12; } chop.minor = chop.held >> 4 & 1 ? 0 : chop.held >> 3 & 1 ? 1 : -1; }

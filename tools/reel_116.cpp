@@ -9,7 +9,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
-#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -42,17 +41,17 @@ static Sound held(const Part& p, int bars, double bpm, bool fades) {
     Sound o; if (fades) { play(line + 4 * beat, 0, &o); const long n = (long)o.L.size(), from = (long)line; for (long i = from; i < n; ++i) { const float g = (float)std::pow(10., -2.2 * (i - from) / (n - from)); o.L[i] *= g; o.R[i] *= g; } return o; }
     play(c < 0 ? line + .5 * beat : std::max(line + .08 * sr, play(line + beat, 0, nullptr) - .01 * sr), 1.8, &o); return o;
 }
-// a written piece, as dev/bench/play116.cpp plays it: a key let go under the pedal rings until the pedal comes up
+// a written piece, as dev/bench/play116.cpp plays it: a key let go under the pedal rings until the pedal comes up, and with no voice free the oldest note makes room, as in the plugins
 static Sound piece(const Part& p, const std::string& dir) {
     struct Event { double at; std::string what; int key; float vel; }; std::vector<Event> ev; std::string name = p.plays.substr(6); std::replace(name.begin(), name.end(), ' ', '_');
     std::ifstream f(dir + "/" + name + ".txt"); for (Event e; f >> e.at >> e.what >> e.key >> e.vel;) ev.push_back(e);
     auto ins = std::make_unique<Instrument>(); Synth& s = ins->synth; s.setSampleRate(sr); ins->loadPreset(preset(p.sound)); s.set(SeqOn, 0); ChopSettings none; none.on = 0; s.setChops(none);
-    const long total = ev.empty() ? 0 : (long)((ev.back().at + 2.5) * sr); Sound o; o.L.resize(total + 64); o.R.resize(total + 64); std::multimap<int, int> down; std::vector<int> hung; bool pedal = false; size_t at = 0;
+    const long total = ev.empty() ? 0 : (long)((ev.back().at + 2.5) * sr); Sound o; o.L.resize(total + 64); o.R.resize(total + 64); struct Key { int key; bool held, hung; }; std::vector<Key> keys(Synth::kVoices, Key{-1, false, false}); bool pedal = false; size_t at = 0;
     for (long i = 0; i < total;) {
         for (; at < ev.size() && (long)(ev[at].at * sr) <= i; ++at) { const Event& e = ev[at];
-            if (e.what == "on") { VoiceInput v; v.pitchCents = e.key * 100.f; v.gainL = v.gainR = .15f + .65f * e.vel * e.vel; v.velocity = e.vel; down.emplace(e.key, s.noteOn(v)); }
-            else if (e.what == "off") { const auto it = down.find(e.key); if (it != down.end()) { if (pedal) hung.push_back(it->second); else s.noteOff(it->second); down.erase(it); } }
-            else { pedal = e.key != 0; s.setPedal(pedal); if (!pedal) { for (int id : hung) s.noteOff(id); hung.clear(); } } }
+            if (e.what == "on") { VoiceInput v; v.pitchCents = e.key * 100.f; v.gainL = v.gainR = .15f + .65f * e.vel * e.vel; v.velocity = e.vel; int id = s.noteOn(v); if (id < 0) { s.kill(s.oldest()); id = s.noteOn(v); } if (id >= 0) keys[id] = {e.key, true, false}; }
+            else if (e.what == "off") { for (int id = 0; id < Synth::kVoices; ++id) if (keys[id].held && keys[id].key == e.key) { keys[id].held = false; if (pedal) keys[id].hung = true; else s.noteOff(id); break; } }
+            else { pedal = e.key != 0; s.setPedal(pedal); if (!pedal) for (int id = 0; id < Synth::kVoices; ++id) if (keys[id].hung) { keys[id].hung = false; s.noteOff(id); } } }
         const long next = at < ev.size() ? std::min(total, std::max(i + 1, (long)(ev[at].at * sr) + 1)) : total; const int n = (int)std::min<long>(64, next - i); s.render(&o.L[i], &o.R[i], n); i += n;
     }
     return o;

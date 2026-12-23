@@ -318,6 +318,18 @@ The owner heard "MIDI files" in every driven guitar. The electrics had been fitt
 - **A second pair of ears:** `realsolo.py hears` runs a classifier trained on real recordings. Real solos through our Lead amp get .11 to .19 for "Electric guitar", 1.13's leads got .05, the new ones .13 to .19.
 - Preset levels are 1.13's (`gmoment.cpp`: the loudest 400 ms of a phrase in both versions).
 
+## 1.16 as built (2026-12-23): a bass of its own, licks, and hands that let go
+
+The owner on 1.15.0: basses that ring on and get worse the lower they go, squeaks without a slide, patterns "like Morse code", and "licks should definitely be a part of the palette". The log with every number is `dev/LEDGER-116.md`.
+
+- **Bass Guitar** (`GuitarBass.h`): the places of the hand and the pickup decide every partial, five strings from a low B, fades by the age of the strings, a neck and a bridge pickup, a palm, a thumb, two fingers and a pick.
+- **Letting go stops the strings**: an electric or a bass within .16 s, an acoustic within a third of a second. The box no longer rings on under a bass or a solid electric.
+- **Strokes differ** in every overtone by 3 to 6 dB, as recorded ones do (they used to share one mix), wound strings lose their treble two to five times faster than plain ones, and the pick's click is 15 dB softer.
+- **Squeaks** only on a slide and on a real jump of the hand along a wound string; a buzz only on the hardest low notes.
+- **Licks** are written stroke by stroke (`tools/licks_116.txt` explains its own notation), and the hands add what a page can't hold: which string, how long the finger stays, what a repeat does otherwise. Muted strokes die under the palm by themselves: write "-" after them, not ".".
+- **Driven riffs**: a player picks a driven guitar far more evenly than a clean one (2 dB between strokes, not 8).
+- The box of an acoustic leaned single notes to one side by up to 14 dB. The two channels are alike by .92 to .97 now, as on recordings.
+
 ## Measuring
 
 `dev/bench/guitar_cmp.py` scores a guitar against recordings (partials over time, attack, noise, brightness), `guitar_fit.py`

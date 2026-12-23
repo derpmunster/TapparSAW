@@ -375,11 +375,17 @@ public:
         }
         if (v[LowEnd] > 0) { lowAmp = last * .5f * (g1[0] + g1[1]) * (v[InsModel] >= .5f && v[O1Level] > 0 ? std::min(1.5f, std::sqrt(2 * lowPow) / kLowRef) : 1.f); lowHit = strikeDue; } // what the low end follows: the note's loudness, and a real instrument's own fading (1.16)
         strikeDue = false; cur = in;
-        if (released && amp.v < 3e-5f && !(hasBody && ring.ringing())) active = false;
+        if (released && (amp.v < 3e-5f || hushed(p, drive, n)) && !(hasBody && ring.ringing())) active = false;
         return hasBody;
     }
 
 private:
+    // A piano's string is still under its damper within a second, long before the envelope gets there. When nothing else plays in the voice, it is free for the next note (1.16: until then each note let go
+    // held its voice 2.6 seconds longer than it sounded, and fast playing ran out of voices).
+    bool hushed(const Patch& p, const float* out, int n) const {
+        const float* v = p.v; if (familyOf((int)v[InsModel]) != FamPiano || ins.struck || v[O2Level] + v[O3Level] + v[SubLevel] + v[NoiseLevel] > 0) return false;
+        float most = 0; for (int i = 0; i < n; ++i) most = std::max(most, std::fabs(out[i])); return most < 1e-6f;
+    }
     // The instrument plays Osc 1's part: at its pitch and level, struck when a note or a step starts. Held instruments (brass, strings,
     // woodwinds) follow how hard the note plays now: the velocity, raised by the mod wheel, times breath and expression, plus the note's
     // own Mod X and Y (FL Studio), brightness (VST3 note expression) or key pressure. The others keep the velocity they were struck with.

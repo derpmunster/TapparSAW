@@ -62,7 +62,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"The instrument's first knob", L"The instrument's second knob", L"The instrument's third knob", L"The instrument's fourth knob", L"The instrument's fifth knob", L"The instrument's sixth knob",
     L"How the guitar is tuned: standard, drop D with the low string down a tone for riffs on a low D, or DADGAD with the two top strings down too for drones",
     L"A clean, steady sub under the note, always in the centre and never through the effects. It adds only what the sound is missing", L"Where that sub plays: on the key itself, or one or two octaves under it. It never goes below a low B",
-    L"How much a guitarist's playing changes from one time round to the next: not at all, like a session player's in the middle, never twice the same",
+    L"How much a guitarist or a pianist changes from one time round to the next: nothing, as much as a session player in the middle, never twice the same",
     L"Close over the strings, at the player's ears, by the open lid or across the room. The nearer, the more fingers and felt you hear",
 };
 

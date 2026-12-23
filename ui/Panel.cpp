@@ -844,7 +844,9 @@ private:
     Box chopRoll() const { return {kChX, 188, 552, 98}; }
     Box chopSet(int i) const { return {kChX + 79.f * i, 316, 75, 24}; }
     Box flairBox(int part, int f) const { return {kChX + 84 + 92.f * f, 404 + 24.f * part, 88, 20}; }
-    bool chopByHand() const { return ins.synth.guitar() && kChops[cs.chop].play && (chopIsLick(cs.chop) || !(ins.synth.neck().bass && kChops[cs.chop].role == 0)); } // written stroke by stroke for these strings: Flair's Fills and Variations leave it alone, Variance is its player's
+    bool keyboard() const { const int f = familyOf(model()); return f == FamPiano || f == FamEPiano; } // a piano or an electric piano: its licks are the piano parts (1.16)
+    bool pianist() const { return chopByPiano(cs.chop) && !ins.synth.guitar(); } // a piano part, on whatever has no strings: two hands and the pedal play it (1.16)
+    bool chopByHand() const { return pianist() || (ins.synth.guitar() && kChops[cs.chop].play && !chopByPiano(cs.chop) && (chopIsLick(cs.chop) || !(ins.synth.neck().bass && kChops[cs.chop].role == 0))); } // written stroke by stroke for these hands: Flair's Fills and Variations leave it alone, Variance is its player's
     void chopLayout() {
         const bool fl = host.insideFL(); const float sy = 92; // the row beside the mode cards
         for (int k = 0; k < 3; ++k) btn[BChopPlay + k] = {620 + 44.f * k, sy, 40, 32}; // Play, Pause and Stop (1.9.3)
@@ -870,9 +872,9 @@ private:
     bool chopFav(int i) const { return std::find(chopFavs.begin(), chopFavs.end(), kChops[i].name) != chopFavs.end(); }
     void toggleChopFav(int i) { auto at = std::find(chopFavs.begin(), chopFavs.end(), kChops[i].name); if (at == chopFavs.end()) chopFavs.push_back(kChops[i].name); else chopFavs.erase(at); std::ofstream f(fs::u8path(chopFavFile()), std::ios::binary); for (const auto& n : chopFavs) f << n << "\n"; chopRefilter(); dirty(); }
     void chopRefilter() {
-        chopFound.clear(); const std::string q = browse::lower(chopQuery); const ChopNeck neck = ins.synth.neck();
+        chopFound.clear(); const std::string q = browse::lower(chopQuery); const ChopNeck neck = ins.synth.neck(); const bool keys = keyboard();
         for (int i = 0; i < kNumChops; ++i) {
-            if (chopIsLick(i) && (neck.strings ? !chopLickOwn(kChops[i], neck) : cs.genre != kLicks)) continue; // a guitar, a banjo, a bass: each its own licks; other sounds when they ask for them (1.16)
+            if (chopIsLick(i) && !(neck.strings ? chopLickOwn(kChops[i], neck) : keys ? chopByPiano(i) : cs.genre == kLicks)) continue; // a guitar, a banjo, a bass, a piano: each its own; other sounds all of them, when they ask (1.16)
             const ChopInfo& c = kChops[i]; if ((cs.genre >= 0 && c.genre != cs.genre) || (cs.sub >= 0 && c.sub != cs.sub) || (cs.role >= 0 && c.role != cs.role) || (chopFavOnly && !chopFav(i))) continue;
             if (!q.empty()) { const std::string all = browse::lower(std::string(c.name) + " " + kChopSubNames[c.genre][c.sub] + " " + kChopGenreNames[c.genre]); if (all.find(q) == std::string::npos) continue; }
             chopFound.push_back(i);
@@ -966,13 +968,13 @@ private:
         static const wchar_t* part[4] = {L"Fills: a run into the next note, or the chord struck again", L"Variations: the same idea said another way: neighbour notes, octaves, inversions, added sevenths", L"Hits: accents and quick repeats", L"Pauses: some notes rest, or the note before holds on"};
         static const wchar_t* field[4] = {L"how often, in bars", L"how long, in part of a bar", L"where in the bar", L"how far it goes from the phrase"};
         if (a < 7) return set[a];
-        if (a >= 10 && a < 18 && chopByHand()) return a < 14 ? L"Fills: a guitarist plays their own. Variance says how many" : L"Variations: a guitarist plays their own. Variance says how many";
+        if (a >= 10 && a < 18 && chopByHand()) return std::wstring(a < 14 ? L"Fills: a " : L"Variations: a ") + (pianist() ? L"pianist" : L"guitarist") + L" plays their own. Variance says how many";
         if (a >= 10 && a < 26) return std::wstring(part[(a - 10) / 4]) + L". This box sets " + field[(a - 10) % 4];
         if (a >= 200) return L"Click the star to make this phrase a favourite, or to take it away";
-        if (a >= 100) { const ChopInfo& c = kChops[chopFound[cs.page + a - 100]]; wchar_t t[240]; if (c.genre == kLicks) { std::swprintf(t, 240, L"Click to choose this lick and hear it. %d bars, written at %d BPM. It starts when you press a key, and it follows the chord you hold", chopBarCount(c, true), (int)c.bpm); return t; } std::swprintf(t, 160, L"Click to choose it and hear one pass. %d bars, written at %d BPM. Up and Down in the search box step through the list", chopBars(c, ins.synth.guitar()), (int)c.bpm); return t; }
+        if (a >= 100) { const ChopInfo& c = kChops[chopFound[cs.page + a - 100]]; wchar_t t[240]; if (c.genre == kLicks) { std::swprintf(t, 240, L"Click to choose this %ls and hear it. %d bars, written at %d BPM. It starts when you press a key, and it follows the chord you hold", c.inst == kLickKeys ? L"piano part" : L"lick", chopBarCount(c, true), (int)c.bpm); return t; } std::swprintf(t, 160, L"Click to choose it and hear one pass. %d bars, written at %d BPM. Up and Down in the search box step through the list", chopBars(c, ins.synth.guitar()), (int)c.bpm); return t; }
         return L"";
     }
-    std::vector<ChopEvent> chopEvents() const { const ChopNeck k = ins.synth.neck(); const float vary = ins.synth.get(Variance); return chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : k.strings && vary > 0 ? chopBars(kChops[cs.chop], true) > 4 ? 2 : 4 : 1, ins.synth.guitar(), ins.synth.tuning(), k.strings ? &k : nullptr, vary); } // the notes as this sound plays them: a guitar's or a bass's stay on its strings (1.16)
+    std::vector<ChopEvent> chopEvents() const { const ChopNeck k = ins.synth.neck(); const float vary = ins.synth.get(Variance); return chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : (k.strings || pianist()) && vary > 0 ? chopBars(kChops[cs.chop], true) > 4 ? 2 : 4 : 1, ins.synth.guitar(), ins.synth.tuning(), k.strings ? &k : nullptr, vary); } // the notes as this sound plays them: a guitar's or a bass's stay on its strings (1.16)
     void saveChopMidi() {
         const ChopInfo& c = kChops[cs.chop]; static const char* keys[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale; const std::string name = std::string(c.name) + " (" + keys[chopRootPc()] + " " + browse::lower(kChopScaleNames[sc]) + ")";
@@ -983,7 +985,7 @@ private:
     // The three modes of the Sequencer tab, big since 1.9.3
     static constexpr int kModes[3] = {BModeSeq, BModeArp, BModeChop};
     void modeCards(Graphics& g, int lit) {
-        static const wchar_t* const name[3] = {L"Sequence", L"Arpeggiator", L"Axechops"}, * const what[3] = {L"A pattern from your key", L"Held keys take turns", L"Phrases and guitar licks"};
+        static const wchar_t* const name[3] = {L"Sequence", L"Arpeggiator", L"Axechops"}, * const what[3] = {L"A pattern from your key", L"Held keys take turns", L"Phrases, licks, piano parts"};
         for (int k = 0; k < 3; ++k) {
             const Box& b = btn[kModes[k]]; if (!inDamage(b)) continue; const bool on = k == lit; fill(g, b, on ? skin().accent : hover == 1000 + kModes[k] ? skin().controlHot : skin().control);
             text(g, name[k], {b.x + 12, b.y + 4, b.w - 16, 20}, type::Title, on ? skin().onAccent : skin().words, StringAlignmentNear, FontStyleBold); text(g, what[k], {b.x + 12, b.y + 23, b.w - 16, 16}, type::Body, on ? skin().onAccent : skin().quiet, StringAlignmentNear);
@@ -1009,7 +1011,7 @@ private:
         }
         scroll(g, chopList(), kChRows, (int)chopFound.size(), cs.page); searchField(g, chopFind());
         if (chopFound.empty()) text(g, L"Nothing matches. Choose All in a filter, or clear the search.", {kLeft, kChTop + 40, 504, 40}, type::Body, skin().words);
-        left(g, L"Search", {kLeft, chopFind().y, 52, 26}, skin().quiet); left(g, counted(chopFound.size()) + (cs.genre == kLicks ? chopFound.size() == 1 ? L" lick" : L" licks" : chopFound.size() == 1 ? L" phrase" : L" phrases"), {288, chopFind().y, 130, 26}, skin().quiet);
+        left(g, L"Search", {kLeft, chopFind().y, 52, 26}, skin().quiet); left(g, counted(chopFound.size()) + (cs.genre == kLicks ? keyboard() ? chopFound.size() == 1 ? L" piano part" : L" piano parts" : chopFound.size() == 1 ? L" lick" : L" licks" : chopFound.size() == 1 ? L" phrase" : L" phrases"), {288, chopFind().y, 130, 26}, skin().quiet);
         for (int b : {BChopUp, BChopDown}) { button(g, b, L""); chevron(g, btn[b].x + btn[b].w / 2, btn[b].y + btn[b].h / 2, b == BChopUp, skin().words); } button(g, BChopPrev, L"\u2039"); button(g, BChopNext, L"\u203A");
         // the chosen phrase
         const ChopInfo& c = kChops[cs.chop]; const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale; const float x = kChX, w = kRight - kChX;
@@ -1024,10 +1026,10 @@ private:
     // the phrase as a small piano roll: one pass as it plays, with the place it plays now
     void chopPicture(Graphics& g) {
         const Box q = chopRoll(); fill(g, q, skin().well);
-        const bool guitar = ins.synth.guitar(); // a guitar plays the phrase its own way, and a solo runs longer than its phrase (1.14)
-        const ChopNeck neck = ins.synth.neck(); const int pc = guitar ? chopRootPc() : 0; // where the phrase lies on the neck depends on the key (1.16)
-        const float at = ins.synth.chopPosition(), vary = shown[Variance]; const long round = neck.strings && at >= 0 && cs.on ? ins.synth.chopRoundNow() : 0; // no two times round alike: the one that plays now (1.16)
-        if (!drawnOk || drawnFor != cs || !(drawnNeck == neck) || drawnPc != pc || drawnRound != round || drawnVary != vary) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, round, drawn.data(), kChopMost, guitar, guitar ? pc : 9, .35f, true, neck.tuning, guitar ? &neck : nullptr, -1, 1, vary)); drawnRound = round; drawnVary = vary; drawnFor = cs; drawnNeck = neck; drawnPc = pc; drawnOk = true; }
+        const bool guitar = ins.synth.guitar(), hands = guitar || pianist(); // a guitar plays the phrase its own way, and a solo runs longer than its phrase (1.14)
+        const ChopNeck neck = ins.synth.neck(); const int pc = hands ? chopRootPc() : 9; // where the phrase lies on the neck, or on the keys, depends on the key (1.16)
+        const float at = ins.synth.chopPosition(), vary = shown[Variance]; const long round = hands && at >= 0 && cs.on ? ins.synth.chopRoundNow() : 0; // no two times round alike: the one that plays now (1.16)
+        if (!drawnOk || drawnFor != cs || !(drawnNeck == neck) || drawnPc != pc || drawnRound != round || drawnVary != vary) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, round, drawn.data(), kChopMost, guitar, pc, .35f, true, neck.tuning, guitar ? &neck : nullptr, -1, 1, vary)); drawn.erase(std::remove_if(drawn.begin(), drawn.end(), [](const ChopNote& n) { return n.str == kChopFoot; }), drawn.end()); drawnRound = round; drawnVary = vary; drawnFor = cs; drawnNeck = neck; drawnPc = pc; drawnOk = true; }
         const ChopInfo& c = kChops[cs.chop]; const double len = chopPassBeats(cs, guitar); const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale;
         auto height = [&](const ChopNote& n) { return n.key >= 0 ? (int)n.key : n.str ? chopPitch(n) : chopSemis(n.deg, sc, n.alt); };
         int lo = 999, hi = -999; for (const auto& n : drawn) { const int p = height(n); lo = std::min(lo, p); hi = std::max(hi, p); } if (drawn.empty()) return;
@@ -1562,7 +1564,7 @@ private:
             case BChopUp: case BChopDown: cs.page = std::clamp(cs.page + (b == BChopUp ? -kChRows : kChRows), 0, std::max(0, (int)chopFound.size() - kChRows)); dirty(); break;
             case BChopPrev: case BChopNext: chopStep(b == BChopNext ? 1 : -1); break;
             case BFlairOn: cs.flair = !cs.flair; pushChops(); break;
-            case BFlairRoll: cs.seed = (int32_t)(platform::ticks() * 2654435761u >> 1) | 1; if (!ins.synth.neck().strings || ins.synth.get(Variance) <= 0) cs.flair = 1; pushChops(); say(cs.flair ? L"Flair rolled again: the passes change in new ways" : L"Rolled again: the player changes other things each time round"); break;
+            case BFlairRoll: cs.seed = (int32_t)(platform::ticks() * 2654435761u >> 1) | 1; if (!(ins.synth.guitar() || pianist()) || ins.synth.get(Variance) <= 0) cs.flair = 1; pushChops(); say(cs.flair ? L"Flair rolled again: the passes change in new ways" : L"Rolled again: the player changes other things each time round"); break;
             case BChopMidi: saveChopMidi(); break;
             case BChopPlay: deck(Synth::kDeckPlay); break;
             case BChopPause: deck(Synth::kDeckPause); break;
@@ -1718,7 +1720,7 @@ private:
         if (b.w < 70) { text(g, word, {b.x - 4, b.y, b.w + 8, b.h}, type::Body, ink); return; } // short words, no arrow
         text(g, fit(word, type::Body, b.w - 28), {b.x + 8, b.y, b.w - 24, b.h}, type::Body, ink, StringAlignmentNear); chevron(g, b.x + b.w - 12, b.y + b.h / 2, false, dim ? skin().off : skin().quiet);
     }
-    bool idle(int p) const { return p == LowNote ? shown[LowEnd] <= 0 : p == Variance ? !ins.synth.neck().strings : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
+    bool idle(int p) const { return p == LowNote ? shown[LowEnd] <= 0 : p == Variance ? !(ins.synth.guitar() || pianist()) : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(b) || c.t == Ruler || c.t == Split) return; // those two are drawn with the steps and the bands
         if (c.t == Fader) { fader(g, c, hot); return; } char t[40]; formatValue(c.p, v, t, sizeof t);

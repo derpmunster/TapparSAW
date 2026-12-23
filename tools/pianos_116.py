@@ -56,8 +56,13 @@ CHANGES = {
     **{n: dict(C1Att=20, C2Att=12, C3Att=5) for n in ('House Grand', 'Rave Piano', 'House Piano Chords', 'Bright Studio Grand', 'Upright Bounce')}, 'Jungle Piano': dict(C1Att=8, C2Att=5, C3Att=2), 'Garage Piano': dict(C1Att=8, C2Att=5, C3Att=2),
 }
 # the same presets named twice above: the first and the second line together
-for n, c in (('Intimate Felt', dict(Ins4=.5)), ('Distant Felt', dict(Ins4=.56)), ('Rainy Felt', dict(Ins4=.53)), ('Felt Close Mics', dict(Ins4=.53)), ('Felt Across Room', dict(Ins4=.55, RvMix=.3, E1G=-3)), ('Dusty Upright', dict(Ins4=.66)),
+for n, c in (('Intimate Felt', dict(Ins4=.5)), ('Distant Felt', dict(Ins4=.56)), ('Rainy Felt', dict(Ins4=.53)), ('Felt Close Mics', dict(Ins4=.53)), ('Felt Across Room', dict(Ins4=.55, RvMix=.3, E1F=230, E1G=-2)), ('Dusty Upright', dict(Ins4=.63)),
     ('Bright Studio Grand', dict(Ins1=.8))): CHANGES[n].update(c)  # so hard a hammer made its low keys an effect to the listening program
+
+# the eight that play by themselves play a part for two hands (tools/keys_116.txt), not a row of steps, each at the loudness of the guitars that play by themselves (-18.6 LUFS; the felt ones 1 to 2 dB under it, the rain is sparse), and with room for what you play on them yourself. Projects saved with the old rows keep their steps
+PARTS = {'Piano Arp': -.7, 'Piano Ostinato': -2.4, 'House Piano Chords': -2, 'Upright Bounce': 1, 'Felt Pulse': -.7, 'Felt Arp': .8, 'Piano Rain': .4, 'Felt Lullaby': .4}
+def parts(r):
+    for n, dB in PARTS.items(): r.put(n, **{k: None for k in ('SeqOn', 'SeqRate', 'SeqSteps', 'SeqGate', 'SeqSwing', 'SeqMode', 'ArpOrder', 'ArpOctaves', 'ArpRepeat')}); r.r[n]['pattern'] = ''; r.trim(n, dB)  # the flag stays: it plays by itself
 
 # one loudness for what a player swaps one for the other: every piano of the Keys, and the chord hit. Quieter ones come up as far as their peaks allow, louder ones come down; what lies between stays
 LOW, HIGH, PEAK = -17.9, -16.4, 1.15
@@ -78,7 +83,7 @@ if __name__ == '__main__':
     r = Rows(); v = sys.argv[1:]; print(len(pianos(r)), 'acoustic pianos')
     if v and v[0] == '--layer': layer_off(r)
     elif v and v[0] == '--rooms': rooms(r)
-    elif v and v[0] == '--presets': [r.put(n, **c) for n, c in CHANGES.items()]; places(r)
+    elif v and v[0] == '--presets': [r.put(n, **c) for n, c in CHANGES.items()]; places(r); parts(r)
     elif len(v) == 2 and v[0] == '--even': even(r, v[1])
     elif len(v) == 3 and v[0] == '--level': level(r, v[1], v[2])
     else: raise SystemExit(__doc__)

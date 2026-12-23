@@ -68,6 +68,7 @@ inline int chopCode(char c) { if (c >= 'A' && c <= 'Z') return c - 'A'; if (c >=
 // A solo may be longer than its phrase (1.14), eight bars over the phrase's two bars of chords: its text then starts with 32 + its bars.
 // A lick (1.16) is a performance and nothing else: 48 ticks a beat, its pushes in steps of 3 ms, and 32 on the kind marks the one stroke that goes into the echo.
 inline bool chopIsLick(int index) { return index >= kNumPhrases; }
+inline bool chopByPiano(int index); // written for a pianist's two hands (1.16, ChopPiano.h)
 inline int chopBars(const ChopInfo& c, bool guitar) { const int k = guitar && c.play ? chopCode(c.play[0]) : 0; return std::max(1, k > 32 ? k - 32 : (int)c.bars); }
 inline int chopMeter(const ChopInfo& c) { return c.genre == kLicks && c.bars == 6 ? 3 : 4; } // beats in a bar: a waltz is eight bars of three, as long as six of four (1.16)
 inline int chopBarCount(const ChopInfo& c, bool guitar) { return chopBars(c, guitar) * 4 / chopMeter(c); } // the bars a player counts
@@ -80,15 +81,16 @@ inline int decodePlay(int index, ChopNote* out, int most) {
         const int at = chopCode(s[0]) << 6 | chopCode(s[1]), len = chopCode(s[2]) << 6 | chopCode(s[3]), c = chopCode(s[4]), mask = chopCode(s[5]); const float vel = (chopCode(s[6]) + 1) / 64.f;
         const int kp = chopCode(s[7]), ps = chopCode(s[8]); const uint8_t how = (uint8_t)((kp & 7) | ((kp >> 3) & 3) << 3 | (ps >> 4 & 3) << 5 | (kp >> 5) << 7); const int8_t push = (int8_t)(((ps & 15) - 8) * lean);
         if ((kp & 7) == kPlayDown || (kp & 7) == kPlayUp || (kp & 7) == kPlayChk) { if (c >= nv) continue; for (int k = 0; k < 6 && n < most; ++k) if ((mask >> k & 1) && fret[c][k] >= 0) out[n++] = {at * fine, len * fine, fret[c][k], 0, vel, (uint8_t)(k + 1), how, push}; }
-        else { int k = 0; while (k < 5 && !(mask >> k & 1)) ++k; out[n++] = {at * fine, len * fine, (int8_t)std::min(c, 24), 0, vel, (uint8_t)(k + 1), how, push}; }
+        else { int k = 0; while (k < 5 && !(mask >> k & 1)) ++k; out[n++] = {at * fine, len * fine, (int8_t)(chopByPiano(index) ? c : std::min(c, 24)), 0, vel, (uint8_t)(k + 1), how, push}; }
     }
     return n;
 }
 // Lowest note of a phrase's root for each role, by pitch class: bass from A1, chords and arps from A3, leads from E4.
 inline int chopRootNote(int role, int pc) { const int r = ((pc % 12) + 12) % 12; return role == 0 ? 33 + (r - 9 + 12) % 12 : role == 2 ? 64 + (r - 4 + 12) % 12 : 57 + (r - 9 + 12) % 12; }
-// The strings a lick is written for (ChopInfo::inst), low to high, as the keys that sound them: guitar, banjo (its short fifth string last), mandolin, ukulele, bass (the low B last).
-enum { kLickGuitar, kLickBanjo, kLickMandolin, kLickUkulele, kLickBass, kLickKinds };
-inline constexpr int kLickOpen[kLickKinds][6] = {{40, 45, 50, 55, 59, 64}, {50, 55, 59, 62, 67, 67}, {55, 62, 69, 76, 76, 76}, {60, 64, 67, 69, 69, 69}, {40, 45, 50, 55, 35, 35}}, kLickStrings[kLickKinds] = {6, 5, 4, 4, 5};
+// The strings a lick is written for (ChopInfo::inst), low to high, as the keys that sound them: guitar, banjo (its short fifth string last), mandolin, ukulele, bass (the low B last). And a piano's two hands: what the left and the right count their keys from.
+enum { kLickGuitar, kLickBanjo, kLickMandolin, kLickUkulele, kLickBass, kLickKeys, kLickKinds };
+inline constexpr int kLickOpen[kLickKinds][6] = {{40, 45, 50, 55, 59, 64}, {50, 55, 59, 62, 67, 67}, {55, 62, 69, 76, 76, 76}, {60, 64, 67, 69, 69, 69}, {40, 45, 50, 55, 35, 35}, {24, 45, 0, 0, 0, 0}}, kLickStrings[kLickKinds] = {6, 5, 4, 4, 5, 0};
+inline bool chopByPiano(int index) { return chopIsLick(index) && kChops[index].inst == kLickKeys; }
 // The key a lick's note sounds, as written: a harmonic's partial and a bend's goal included.
 inline int chopLickKey(const ChopInfo& c, const ChopNote& x, bool goal = false) {
     const int s = std::clamp(x.str - 1, 0, 5), k = chopKind(x), o = kLickOpen[c.inst][s], b = x.how >> 3 & 3;
@@ -99,7 +101,7 @@ inline int decodeChop(int index, ChopNote* out, int most) {
     if (index < 0 || index >= kNumChops) return 0;
     if (chopIsLick(index)) { // a lick on a sound that has no strings: its notes, without the hand's noises
         const ChopInfo& c = kChops[index]; const int root = chopRootNote(c.role, c.root), n = decodePlay(index, out, most); int k = 0;
-        for (int i = 0; i < n; ++i) { ChopNote x = out[i]; if (chopKind(x) == kPlayChk && !chopScrapes(x)) continue; const int q = chopLickKey(c, x, true) - root, o = q >= 0 ? q / 12 : -((11 - q) / 12), r = q - 12 * o; int d = 6; while (d > 0 && kChopSteps[c.scale][d] > r) --d;
+        for (int i = 0; i < n; ++i) { ChopNote x = out[i]; if ((chopKind(x) == kPlayChk && !chopScrapes(x)) || (c.inst == kLickKeys && x.str > 2)) continue; const int q = chopLickKey(c, x, true) - root, o = q >= 0 ? q / 12 : -((11 - q) / 12), r = q - 12 * o; int d = 6; while (d > 0 && kChopSteps[c.scale][d] > r) --d;
             out[k++] = {x.at, x.len, (int8_t)std::clamp(d + 7 * o, -24, 39), (int8_t)(r - kChopSteps[c.scale][d]), x.vel}; }
         return k;
     }
@@ -158,6 +160,7 @@ inline uint32_t chopHash(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
 struct ChopDice { uint32_t s; float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >> 8) / 16777216.f; } int below(int n) { return std::min(n - 1, (int)(next() * n)); } };
 
 #include "ChopHands.h"
+#include "ChopPiano.h"
 #include "ChopTurns.h"
 #include "ChopGuitarist.h"
 
@@ -175,13 +178,21 @@ inline int chopHome(const ChopSettings& s, const ChopInfo& info, int rootPc, con
     home += 12 * s.octave; while (home + over > top && home + under - 12 >= lo) home -= 12; while (home + under < lo && home + over + 12 <= top) home += 12; return home;
 }
 inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, uint32_t held, const ChopNeck& neck);
+// A song changes its chord on a bar line or in the middle of a bar, and what a hand strikes a few milliseconds before that would sound in the old one, for as long as it rings. There no hand is early (1.16): the whole stroke moves onto the line. In beats.
+inline void chopOnLine(ChopNote* out, int n, float beats, float step, float soon) {
+    bool moved = false; for (float line = step; line < beats - .01f; line += step) { float first = line; for (int i = 0; i < n; ++i) if (out[i].str != kChopFoot && (!out[i].str || chopKind(out[i]) != kPlayChk) && out[i].at > line - soon) first = std::min(first, out[i].at);
+        if (first < line) { moved = true; for (int i = 0; i < n; ++i) if (out[i].at >= first && out[i].at < line + soon) out[i].at += line - first; } }
+    if (moved) std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
+}
 inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true, int tuning = 0, const ChopNeck* neck = nullptr, int minor = -1, uint32_t held = 1, float vary = .5f) {
     const int heldPc = rootPc; if (neck) rootPc += neck->shape; // a baritone's A shape sounds E
     const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index]; const long take = vary < .005f ? 0 : pass; // with no variance every time round is the first one again; Flair still counts its bars
-    const bool lick = chopIsLick(index), perf = guitar && info.play && (lick || !(neck && neck->bass && info.role == 0)); /* a bass line on a bass goes through a bass player's hands, written performance or not */ const int bars = chopBars(info, perf), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role) && !perf;
+    const bool lick = chopIsLick(index), keys = !guitar && chopByPiano(index), perf = keys || (guitar && info.play && !chopByPiano(index) && (lick || !(neck && neck->bass && info.role == 0))); /* a bass line on a bass goes through a bass player's hands, written performance or not */ const int bars = chopBars(info, perf), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role) && !perf;
     int n = perf ? decodePlay(index, out, most) : decodeChop(index, out, most); if (!n) return 0;
     int lo = 99, hi = -99; for (int i = 0; i < n; ++i) { lo = std::min(lo, (int)out[i].deg); hi = std::max(hi, (int)out[i].deg); }
-    int reach = 5; if (perf && lick) { reach = chopReach(out, n);
+    static thread_local ChopNote foot[64]; int feet = 0; // a pianist's pedal: nothing changes it but the hands' own time
+    if (keys) { int k = 0; for (int i = 0; i < n; ++i) if (out[i].str != kRightFoot) out[k++] = out[i]; else if (feet < 64) foot[feet++] = out[i]; n = chopPianoTurns(out, k, most - 64, info, take, (uint32_t)s.seed, index, vary); }
+    int reach = 5; if (keys) {} else if (perf && lick) { reach = chopReach(out, n);
         if (const float over = std::max(0.f, vary - .5f), often = take > 0 ? 3.2f * std::min(vary, .5f) + 7 * over : 4 * over; often > .01f) { ChopTurns t(out, n, most, info, (float)end); t.play(take, (uint32_t)s.seed, index, often, 1 + 4 * over); n = t.n; } // the first time as written, then what a player changes
         const int shift = chopLickShift(info, rootPc); for (int i = 0; i < n; ++i) out[i].alt = (int8_t)shift; }
     else if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12;
@@ -202,7 +213,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
         } else if (low + shift < 0) shift += 12;
         for (int i = 0; i < n; ++i) out[i].alt = (int8_t)shift; } // written in A: the capo moves it to the key, as low on the neck as the phrase allows (a riff on the open E string stays there)
     auto remove = [&](int i) { out[i] = out[--n]; };
-    auto add = [&](float at, float len, int deg, int alt, float vel, const ChopNote* like = nullptr) { if (n < most && len > 0 && at < end) { out[n] = {at, std::min(len, end - at), (int8_t)std::clamp(deg, -24, 39), (int8_t)std::clamp(alt, -1, 2), std::clamp(vel, 1 / 16.f, 1.f)}; if (like) { out[n].alt = like->alt; out[n].str = like->str; out[n].how = like->how; out[n].push = like->push; } ++n; } };
+    auto add = [&](float at, float len, int deg, int alt, float vel, const ChopNote* like = nullptr) { if (n < most && len > 0 && at < end) { out[n] = {at, std::min(len, end - at), (int8_t)std::clamp(deg, -24, 39), (int8_t)std::clamp(alt, -1, 2), std::clamp(vel, 1 / 16.f, 1.f)}; if (like) { out[n].deg = like->deg; out[n].alt = like->alt; out[n].str = like->str; out[n].how = like->how; out[n].push = like->push; } ++n; } };
     auto sounding = [&](float t, int* got, int max) { int k = 0; for (int i = 0; i < n && k < max; ++i) if (out[i].at <= t && out[i].at + out[i].len > t) got[k++] = i; return k; };
     auto keep = [&](int i) { return out[i].at < .5f; }; // the first note (or chord) of the phrase never changes
 
@@ -349,17 +360,19 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
         for (int i = 0; i < n; ++i) { const float a = shift(out[i].at), e = shift(out[i].at + out[i].len); out[i].at = a; out[i].len = std::max(.5f, e - a); }
     }
     if (bassist) chopBassFeel(out, n, bars, take, info, (uint32_t)s.seed, index, human, vary);
-    if (perf && lick) n = chopLickFeel(out, n, bars, take, info, (uint32_t)s.seed, index, human, fingers, vary);
+    if (keys) n = chopPianoFeel(out, n, most, foot, feet, s, info, rootPc, minor, held, take, (uint32_t)s.seed, index, vary);
+    else if (perf && lick) n = chopLickFeel(out, n, bars, take, info, (uint32_t)s.seed, index, human, fingers, vary);
     if (s.loose) { ChopDice d{chopHash((uint32_t)s.seed, (uint32_t)index, (uint32_t)pass, 99)}; for (int i = 0; i < n; ++i) { const float j = (d.next() - .5f) * .5f, v = (d.next() - .5f) * .16f; if (out[i].at > .5f) out[i].at += j; out[i].vel = std::clamp(out[i].vel + v, 1 / 16.f, 1.f); } }
     const float beat = (s.speed == 0 ? 2.f : s.speed == 2 ? .5f : 1.f) / kChopTicks; // ticks to beats
     for (int i = 0; i < n; ++i) { out[i].at = std::max(0.f, out[i].at) * beat; out[i].len *= beat; }
     std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
-    if (perf && lick) chopOneHand(out, n, reach, .03f * info.bpm / 60);
-    if (!neck || !neck->strings) return n;
+    if (perf && lick && !keys) chopOneHand(out, n, reach, .03f * info.bpm / 60);
+    const float soon = 45 * info.bpm / 5000.f * beat, half = chopMeter(info) == 3 ? 3.f : 2.f, all = end * beat;
+    if (keys) chopOnLine(out, n, all, half, soon); if (!neck || !neck->strings) return n;
     n = chopOnNeck(out, n, s, info, perf, heldPc, minor, held, *neck);
     if (perf && !lick) n = chopPerfHands(out, n, most, (float)bars, beat * kChopTicks, take, info, (uint32_t)s.seed, index, human, *neck, vary); // written stroke by stroke
     else if (!perf && !(neck->bass && role < 2)) n = chopGuitarHands(out, n, most, (float)bars, beat * kChopTicks, take, info, (uint32_t)s.seed, index, human, fingers, chopScaleFor(s, info.scale, minor), *neck, vary);
-    chopTouch(out, n, beat * kChopTicks, take, info, (uint32_t)s.seed, index, vary); return n;
+    chopOnLine(out, n, all, half, soon); chopTouch(out, n, beat * kChopTicks, take, info, (uint32_t)s.seed, index, vary); return n;
 }
 inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, uint32_t held, const ChopNeck& neck) {
     const int lo = neck.lo(), top = neck.top();

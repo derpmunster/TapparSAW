@@ -86,15 +86,21 @@ inline int chopTurned(int semis, int from, int to) { if (from == to) return 0; c
 inline uint32_t chopFrom12(uint32_t held, int up) { return ((held >> up) | (held << (12 - up))) & 0xFFF; }
 inline int chopChordRoot(uint32_t held) { for (int up = 0; up < 12; ++up) if (held >> up & 1) { const uint32_t h = chopFrom12(held, up); if ((h >> 7 & 1) && (h & 0x18)) return up; } return 0; }
 inline bool chopLickOwn(const ChopInfo& info, const ChopNeck& neck) { return info.inst == kLickGuitar ? neck.six != 0 : info.inst == kLickBass ? neck.bass != 0 : neck.strings == kLickStrings[info.inst] && !neck.six && !neck.bass && (neck.std[0] - kLickOpen[info.inst][0]) % 12 == 0; } // the instrument it was written for
-inline int chopLickOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, int minor, uint32_t held, const ChopNeck& neck) {
-    // a chosen scale, or a held chord of the other kind: a lick in a minor key plays in Mixolydian over a major chord, one in a major key in Dorian over a minor one, and one in the Spanish scale (Phrygian under a major chord) only changes its third
-    const bool other = s.scale == 0 && minor >= 0 && (minor == 0) != (info.major != 0), spanish = info.scale == 3; const int to = s.scale > 0 ? s.scale - 1 : other && !spanish ? minor == 1 ? 2 : 4 : info.scale;
-    // the rest of the chord you hold: a fourth or a second in place of the third, a fifth that is flat or sharp, its seventh or its sixth
-    auto has = [&](int q) { return held >> q & 1; }; const bool whole = s.scale == 0 && (held & (held - 1)); const int third = has(3) || has(4) ? -1 : has(5) ? 5 : has(2) ? 2 : -1, fifth = has(7) ? -1 : has(6) ? 6 : has(8) ? 8 : -1, seventh = has(10) ? 10 : has(11) ? 11 : has(9) ? 9 : -1;
-    int deep = 999, high = -1; bool sevens = false; if (whole && seventh > 0) { for (int i = 0; i < n; ++i) if (chopKind(out[i]) != kPlayChk) { const int key = chopLickKey(info, out[i]), q = ((key - info.root) % 12 + 12) % 12; sevens |= q == 10 || q == 11; if (q == 0) { deep = std::min(deep, key); high = std::max(high, key); } } } // a part without a seventh gives it to its highest root
-    auto turned = [&](int key) { const int q = ((key - info.root) % 12 + 12) % 12;
+// A lick's notes as they fit what you hold. A chosen scale, or a held chord of the other kind: a lick in a minor key plays in Mixolydian over a major chord, one in a major key in Dorian over a minor one, and one in the Spanish scale (Phrygian under a
+// major chord) only changes its third. And the rest of the chord: a fourth or a second in place of the third, a fifth that is flat or sharp, its seventh or its sixth.
+struct ChopFit {
+    const ChopInfo& info; const int minor; bool other, whole, sevens = false; int to, third, fifth, seventh, deep = 999, high = -1;
+    ChopFit(const ChopNote* out, int n, const ChopSettings& s, const ChopInfo& i, int m, uint32_t held) : info(i), minor(m) {
+        other = s.scale == 0 && minor >= 0 && (minor == 0) != (info.major != 0); to = s.scale > 0 ? s.scale - 1 : other && info.scale != 3 ? minor == 1 ? 2 : 4 : info.scale;
+        auto has = [&](int q) { return held >> q & 1; }; whole = s.scale == 0 && (held & (held - 1)); third = has(3) || has(4) ? -1 : has(5) ? 5 : has(2) ? 2 : -1; fifth = has(7) ? -1 : has(6) ? 6 : has(8) ? 8 : -1; seventh = has(10) ? 10 : has(11) ? 11 : has(9) ? 9 : -1;
+        if (whole && seventh > 0) for (int k = 0; k < n; ++k) if (chopKind(out[k]) != kPlayChk) { const int key = chopLickKey(info, out[k]), q = ((key - info.root) % 12 + 12) % 12; sevens |= q == 10 || q == 11; if (q == 0) { deep = std::min(deep, key); high = std::max(high, key); } } // a part without a seventh gives it to its highest root
+    }
+    int operator()(int key) const { const int q = ((key - info.root) % 12 + 12) % 12;
         if (whole) { if (q == (info.major ? 4 : 3) && third > 0) return key + third - q; if (q == 7 && fifth > 0) return key + fifth - q; if ((q == 10 || q == 11) && seventh > 0) return key + seventh - q; if (q == 0 && seventh > 0 && !sevens && info.role != 2 && key == high && high > deep) return key + seventh - 12; }
-        if (other && minor == 1 && q == 4) return key - 1; return key + chopTurned(q, info.scale, to); };
+        if (other && minor == 1 && q == 4) return key - 1; return key + chopTurned(q, info.scale, to); }
+};
+inline int chopLickOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, int minor, uint32_t held, const ChopNeck& neck) {
+    const ChopFit turned(out, n, s, info, minor, held);
     const bool own = chopLickOwn(info, neck);
     const int lo = neck.lo(), top = neck.top(), up = own ? neck.std[0] - kLickOpen[info.inst][0] : 0; int best = 0, wrong[9] = {};
     for (int i = 0; i < n; ++i) { out[i].key = (int16_t)(turned(chopLickKey(info, out[i])) + out[i].alt + up); for (int k = -4; k <= 4; ++k) wrong[k + 4] += out[i].key + 12 * (k + s.octave) < lo || out[i].key + 12 * (k + s.octave) > top; }

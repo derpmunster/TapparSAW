@@ -1,6 +1,6 @@
 // 1.16: plays an event file (tools/pieces_116.py) on a preset, as a player would have it: a key let go under the pedal rings until the pedal comes up.
 //   g++ -std=c++17 -O3 -march=native -ffast-math -w dev/bench/play116.cpp engine/{Imprints,Bodies,AudioFile}.cpp -lpthread -o /tmp/play116
-//   [SET="53=0"] /tmp/play116 "<preset>" <events.txt> <out.wav> [seconds after the last event, 3]
+//   [SET="53=0"] [PATTERN=1: what the preset plays by itself] /tmp/play116 "<preset>" <events.txt> <out.wav> [seconds after the last event, 3]
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
     if (argc < 4) { std::puts("play116 <preset> <events.txt> <out.wav> [seconds after the last event]"); return 1; }
     int p = 0; while (p < kNumPresets && std::strcmp(kPresets[p].name, argv[1])) ++p; if (p == kNumPresets) { std::printf("no preset %s\n", argv[1]); return 1; }
     std::vector<Event> ev; { std::FILE* f = std::fopen(argv[2], "r"); if (!f) return 1; double t; char w[16]; int k; float v; while (std::fscanf(f, "%lf %15s %d %f", &t, w, &k, &v) == 4) ev.push_back({t, w, k, v}); std::fclose(f); }
-    auto ins = std::make_unique<Instrument>(); ins->loadPreset(p); Synth& s = ins->synth; const double sr = 48000; s.setSampleRate(sr); if (!std::getenv("PATTERN")) { s.set(SeqOn, 0); ChopSettings none; none.on = 0; s.setChops(none); }
+    auto ins = std::make_unique<Instrument>(); ins->loadPreset(p); Synth& s = ins->synth; const double sr = 48000; s.setSampleRate(sr); if (!std::getenv("PATTERN")) { s.set(SeqOn, 0); ChopSettings none; none.on = 0; s.setChops(none); } else if (s.chops().on) s.setTempo(kChops[s.chops().chop].bpm); // its own lick or piano part, at the tempo it was written in
     if (const char* set = std::getenv("SET")) { std::stringstream q(set); std::string one; while (q >> one) { const size_t e = one.find('='); if (e != std::string::npos) { const int id = std::atoi(one.c_str()); s.set(id, toNorm(id, (float)std::atof(one.c_str() + e + 1))); } } }
     const long total = (long)((ev.empty() ? 0 : ev.back().at) * sr + (argc > 4 ? std::atof(argv[4]) : 3) * sr); std::vector<float> L(total + 64), R(total + 64); { std::vector<float> a(4800), b(4800); s.render(a.data(), b.data(), 4800); }
     std::multimap<int, int> down; std::vector<int> hung; bool pedal = false; size_t at = 0;

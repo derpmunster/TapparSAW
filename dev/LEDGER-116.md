@@ -564,3 +564,36 @@ the same. Every preset is within .06 dB of its loudness in 1.15.0; older project
 
 **No finger or key stands out** (`stand.py`, A-weighted, 40 ms, four of the test pieces with the hands and without): from the open lid the loudest hundredth of the time lies 27 to 38 dB under the music, across the room 35 to 42, at the player's 21 to 32, close by
 14 to 27. The only moments nearer than 20 dB are dampers and pedal between two soft chords, where the music has just been stopped.
+
+### Part 5: all 67 presets
+
+The bench is `dev/bench/pianos116.py` (the prompt's nine checks, 100 s for all presets, `SHIFT=1` for the same on other keys) and `pianos116_check.py` (the limits, and which presets may do what for their idea).
+1.15.0 through the same checks: `dev/run-116/pianos-before.tsv`, now: `pianos-after.tsv`.
+
+What the table found, and what was done:
+
+1. **A bass overtone 11 dB louder or softer from stroke to stroke.** The hammer wandered along the string by up to 2.5 %, which moves the places where a string can't be struck. A recorded Yamaha: .04 to .3 dB, at most 1.3. The hammer
+   finds its place now (`kWander` .004), and every overtone differs by a little instead (`kStroke` .8): .2 to .5 dB. The growl between low fifths (-23 to -26 dB on the uprights) went with it: every plain preset is at -43 dB or under.
+2. **The pedal worked only when it was down before the key.** A pianist presses it just after the chord. The other strings now take up what the note still sounds (`Piano::freed`: a swell of .15 s, -18 dB after half a second, -10 after 2.5),
+   and the dampers land on them when it comes up.
+3. **Felt pianos faded as straight as an electric piano**: their few overtones wavered by 1.2 dB, recorded ones by 2.6 to 4.1. A felt piano is an old upright: Shimmer at .53 to .58 gives 3 dB, and the pitch still wobbles by no more than .6 cents.
+4. **Loudness spread over 8 dB.** The compressors of the bright grands let the first 15 to 40 ms of every blow through, so they peaked like the others and were 4 to 6 dB softer. Faster ones, and every plain Keys piano lies
+   between -18 and -16.3 now; four can't get there because of their peaks (Jungle, Garage, Lo-fi, Toy).
+5. **The halls**: what still moved in them moves in an ideal hall of the same length. Nothing to fix.
+6. Single presets: Piano Bass had an old sub oscillator an octave under the note, at 18 to 27 Hz; Bright Studio Grand's hammer was so hard that its low keys were an effect to the listening program; Felt Across Room had 12 dB of low
+   middle; Dusty Upright's low strings swam by 1.05 cents on one key.
+
+**The eight that play by themselves** repeated one bar of steps. Each has a part of its own now, eight bars for two hands and a foot (`tools/keys_116.txt`, read by `keys_116.py`, put at the end of the licks by `licks_116.py`).
+The engine side is `engine/ChopPiano.h`:
+
+- The writing has everything a grid has not: the highest key of a chord sings and comes 4 to 16 ms ahead, inner ones are lighter, a line grows as it climbs, the pedal comes up as the new chord lands and goes down a tenth of a second later.
+- The first time round is as written. Then .6 changes a bar at the middle of Variance: a weak note let go, two neighbours in a broken chord swapped, a chord rolled, a grace note, the bass with or without its lower octave.
+- It follows the key you hold and its chord, as the guitars' licks do (`ChopFit`). In twelve keys and under three kinds of chord: 85,188 keys struck, none off the keyboard, none twice at once, no stretch over 17 semitones, no wrong third.
+- They work on every sound without strings. A piano lists only them on the Axechops page.
+- The listening program calls the felt ones "Piano" and "Electric piano" about equally (.27 and .33). The same parts cut from recorded soft notes of a concert grand: .44 and .41, but without the recordings' own hiss
+  .32 and .35, and ours without added hiss .07 and .10. The same leaning in both, so nothing to fix.
+
+**A fault in the phrases for guitars and basses, found on the way.** A stroke written on a bar line came 5 to 7 ms early in half of the bars, which is human, but a song changes its chord exactly on that line: the stroke then
+sounded in the old key, for as long as it rang. With one chord a bar that was 47 % of the first strokes, and all of them when the hand on the keyboard came 20 or 40 ms late. Two cures: on a bar line and in the middle of a bar no hand is
+early any more (`chopOnLine`: the whole stroke moves onto the line), and a chord that changes in the middle of a phrase gets the stroke it only just missed (`Synth::chopTurn`; what both chords have in common goes on sounding, a
+pianist lifts the pedal and strikes the bass again). Now none in 188, at 0, 20 and 40 ms. A chord whose keys come 12 ms apart ends up exactly as one pressed at once.

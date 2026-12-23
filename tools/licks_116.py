@@ -1,5 +1,5 @@
 """1.16: the licks. Reads tools/licks_116.txt, which is written by hand the way a guitarist writes tab, checks that a hand can play it, and
-writes engine/LickLibrary.h. Run from the repository root:
+writes engine/LickLibrary.h, with the piano parts of tools/keys_116.txt after them. Run from the repository root:
 
     python3 tools/licks_116.py            writes the library and lists what it found
     python3 tools/licks_116.py --tab "Funk Guitar Chops"    one lick, bar by bar, with every stroke's time, strings and strength
@@ -32,6 +32,7 @@ A header may also say: ring over (every string rings until it is used again), ha
 accents 45 (how far ! and ' go, in per cent: a driven guitar is picked far more evenly than an acoustic one)
 """
 import re, sys
+import keys_116
 ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 KINDS = ['guitar', 'banjo', 'mandolin', 'ukulele', 'bass']
 STRINGS = {'guitar': 'EADGBH', 'banjo': 'DGBHF', 'mandolin': 'GDAE', 'ukulele': 'CEGA', 'bass': 'EADGL'}
@@ -250,10 +251,11 @@ def text(k):
     assert len(V) <= 16, '%s has %d voicings' % (k.name, len(V))
     ev.sort(key=lambda e: e[0]); return ALPHA[len(V)] + ''.join(ALPHA[f] for v in V for f in v) + ''.join(e[1]() for e in ev)
 
-def write(L, path='engine/LickLibrary.h'):
-    o = ['    // The licks (TapparSAW 1.16): written by tools/licks_116.py from tools/licks_116.txt. Do not edit by hand; run the script again.']
+def write(L, keys=(), path='engine/LickLibrary.h'):
+    o = ['    // The licks (TapparSAW 1.16): written by tools/licks_116.py from tools/licks_116.txt and tools/keys_116.txt. Do not edit by hand; run the script again.']
     for k in L:
         h = k.head; o.append('    {"%s", kLicks, %d, %d, %d, %d, %d, %d, nullptr, "%s", %d, %d, %d, %d},' % (k.name, STYLES.index(h['style']), ROLES.index(h['role']), len(k.bars) * h['time'] // 4, h['scale'], h['bpm'], h['swing'], text(k), KINDS.index(h['inst']), h['root'], int(h['major']), h['loose']))
+    o += [keys_116.row(k) for k in keys]  # the piano parts
     open(path, 'w').write('\n'.join(o) + '\n')
 
 if __name__ == '__main__':
@@ -270,5 +272,5 @@ if __name__ == '__main__':
             for t in sorted(by): xs = by[t]; print(' %g:%s%s' % (round(t / 12 + 1, 2), '+'.join(('x' if x['kind'] == CHK else '') + s[x['str']] + ('' if x['kind'] == CHK else str(x['fret'])) for x in xs) + {DOWN: 'v', UP: '^', HAMMER: 'h', SLIDE: 's', BEND: 'b', HARM: 'o'}.get(xs[0]['kind'], ''), '(%d)' % round(100 * xs[0]['vel'])), end='')
             print()
         sys.exit()
-    write(L); print('%d licks' % len(L))
+    K = keys_116.parts(); assert not names & {k.name for k in K}, 'a name twice'; write(L, K); print('%d licks and %d piano parts' % (len(L), len(K)))
     for k in L: print('  %-26s %-9s %-18s %d bars %3d bpm  %4.1f strokes a bar  %4.1f dB  damped %2.0f %%  off the scale %2.0f %%  %s' % (k.name, k.head['inst'], k.head['style'], k.stat['bars'], k.head['bpm'], k.stat['strokes'], k.stat['dyn'], k.stat['dead'], k.stat['out'], '; '.join(k.say)))

@@ -15,12 +15,12 @@ struct ChopEvent { double at, len; int note; float vel; }; // beats, MIDI note, 
 // the notes lie where that guitar or bass has them (1.16).
 inline std::vector<ChopEvent> chopNotes(const ChopSettings& s, int rootPc, int chordMinor = -1, int passes = 1, bool guitar = false, int tuning = 0, const ChopNeck* neck = nullptr, float vary = .5f) {
     std::vector<ChopEvent> out; ChopNote buf[kChopMost]; const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index];
-    const bool perf = guitar && info.play; const int pc = s.key >= 0 ? s.key : rootPc;
+    const bool perf = guitar && info.play && !chopByPiano(index); const int pc = s.key >= 0 ? s.key : rootPc;
     const double len = chopPassBeats(s, perf), end = len * passes; const int scale = chopScaleFor(s, info.scale, chordMinor), root = chopRootNote(info.role, pc) + 12 * s.octave;
     for (int p = 0; p < passes; ++p) {
         const int n = buildChopPass(s, p, buf, kChopMost, guitar, pc, .35f, true, tuning, guitar ? neck : nullptr, chordMinor, 1, vary); // a bass phrase with its player's hands too (1.16)
         for (int i = 0; i < n; ++i) {
-            if (guitar && chopKind(buf[i]) == kPlayChk && !chopScrapes(buf[i])) continue;
+            if (buf[i].str == kChopFoot || (guitar && chopKind(buf[i]) == kPlayChk && !chopScrapes(buf[i]))) continue; // a pianist's notes are as long as the pedal holds them
             const double at = p * len + buf[i].at; const int note = buf[i].key >= 0 ? buf[i].key : perf ? chopPitch(buf[i], tuning) + 12 * s.octave : root + chopSemis(buf[i].deg, scale, buf[i].alt);
             if (at < end) out.push_back({at, std::max(1 / 96., std::min((double)buf[i].len, end - at)), std::clamp(note, 0, 127), buf[i].vel});
         }

@@ -12,7 +12,8 @@ import numpy as np
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), 'tools']
 BENCH, PLAY, W = os.environ.get('BENCH', '/tmp/p116k'), os.environ.get('PLAY', '/tmp/play116'), os.environ.get('PIANOS_TMP', '/tmp/work/p116/five')
 SR = 48000
-WOBBLE, FORCE = [26, 33, 40, 47, 50, 53, 57, 60, 64, 67, 71, 79], [36, 48, 60, 72]
+UP = int(os.environ.get('SHIFT', 0))  # SHIFT=2: the whole table on other keys, for a second round that is not the first one again
+WOBBLE, FORCE = [k + UP for k in (26, 33, 40, 47, 50, 53, 57, 60, 64, 67, 71, 79)], [k + UP for k in (36, 48, 60, 72)]
 STILL = '53=0 49=0 45=0'  # no room, no echo, no chorus: an echo is a second stroke, and a long hall moves like any hall
 def wav(f):
     b = open(f, 'rb').read(); return np.frombuffer(b[44:], '<f4').reshape(-1, 2).astype(float)
@@ -26,7 +27,7 @@ def play(name, events, tag, tail=2, set_=''):
     subprocess.run([PLAY, name, e, o, str(tail)], env=dict(os.environ, SET=set_), check=True); return o
 def db(x): return 10 * np.log10((np.asarray(x) ** 2).mean() + 1e-15)
 def ev(L): return '\n'.join(f'{t:.4f} {w} {k} {v:.3f}' for t, w, k, v in sorted(L)) + '\n'
-CHORD = lambda ks, at, off, v: [(at + .002 * i, 'on', k, v) for i, k in enumerate(ks)] + [(off, 'off', k, 0) for k in ks]
+CHORD = lambda ks, at, off, v: [(at + .002 * i, 'on', k + UP, v) for i, k in enumerate(ks)] + [(off, 'off', k + UP, 0) for k in ks]
 def growl(x, at, alone, to):
     """What a chord sounds between 25 and 2000 Hz that none of its notes sounds alone, dB against all of it: no string plays that, only something bent makes it. `at`: where the chord starts, `alone`: where each of its notes starts."""
     n = int(to * SR); w = np.hanning(n)[:, None]; P = lambda t: (abs(np.fft.rfft(x[int((t + .3) * SR):int((t + .3) * SR) + n] * w, axis=0)) ** 2).sum(1); f = np.fft.rfftfreq(n, 1 / SR); ok = (f > 25) & (f < 2000); r = int(5 / f[1])
@@ -48,7 +49,7 @@ def mud(x):
     f = np.fft.rfftfreq(len(x), 1 / SR); P = sum(abs(np.fft.rfft(x[:, c])) ** 2 for c in range(x.shape[1])); q = lambda a, b: P[(f >= a) & (f < b)].sum(); return 10 * np.log10(q(110, 330) / q(330, 3000))
 def measure(names, model, mics, cat, own, hear):
     import pieces_116 as P
-    for t in ('low', 'middle', 'high'): open(f'{W}/{t}_chords.txt', 'w').write('\n'.join('%.4f %s %d %.3f' % e for e in P.play(t + ' chords')) + '\n')
+    for t in ('low', 'middle', 'high'): open(f'{W}/{t}_chords.txt', 'w').write('\n'.join('%.4f %s %d %.3f' % (a, w, k if w == 'pedal' else k + UP, v) for a, w, k, v in P.play(t + ' chords')) + '\n')
     R = {n: dict(name=n, model=model[n], mics=mics[n], cat=cat[n], own=own[n]) for n in names}
     for r in bench('presets', .7, ','.join(map(str, WOBBLE)), SET=STILL): R[r['name']].setdefault('sw', []).append((float(r['key']), float(r['swimP'])))
     soft, loud = bench('presets', .4, ','.join(map(str, FORCE))), bench('presets', 1, ','.join(map(str, FORCE)))
@@ -57,11 +58,11 @@ def measure(names, model, mics, cat, own, hear):
         if l: n, a, b = l.split('\t'); R[n]['loud'], R[n]['peak'] = float(a), float(b)
     with ThreadPoolExecutor(4) as ex:
         for n, r in zip(names, ex.map(one, names)): R[n].update(r)
-        S = dict(zip(names, ex.map(lambda n: bench('strokes', n, .7, 4, 48, 72, 12), names)))
-        N = dict(zip(names, ex.map(lambda n: [r for r in csv.DictReader(subprocess.run([BENCH, 'keys', n, '.7', '55', '65', '5'], capture_output=True, text=True).stdout.split('\n'), delimiter='\t')], names)))
+        S = dict(zip(names, ex.map(lambda n: bench('strokes', n, .7, 4, 48 + UP, 72 + UP, 12), names)))
+        N = dict(zip(names, ex.map(lambda n: [r for r in csv.DictReader(subprocess.run([BENCH, 'keys', n, '.7', str(55 + UP), str(65 + UP), '5'], capture_output=True, text=True).stdout.split('\n'), delimiter='\t')], names)))
     for n, r in R.items():
         d, e = [], []
-        for k in ('48', '60', '72'):
+        for k in (str(48 + UP), str(60 + UP), str(72 + UP)):
             q = [s for s in S[n] if s['key'] == k]
             for i in range(len(q)):
                 for j in range(i): o = [abs(float(q[i][f'lev{h}']) - float(q[j][f'lev{h}'])) for h in range(2, 8) if float(q[i][f'lev{h}']) > -45]; d.append(st.mean(o) if o else 0); e.append(abs(float(q[i]['loud']) - float(q[j]['loud'])))

@@ -1,0 +1,219 @@
+# The piano parts of TapparSAW 1.16, written for two hands and the right foot. tools/keys_116.py says how to read them. New ones go to the end: a project remembers a part's number.
+# The bass stays on the key you hold, or near it, so that the chords you play yourself still lead.
+
+== Piano Arp
+# one long wave a bar, from hand to hand and back; the highest key of each wave is the tune: E G A G | B A F D
+Dance, arp, A minor, 122 bpm, loose 7, vel .58, shape .009, lead 8, dyn 1:.9 3:1.02 4:.95 5:1.02 6:1.1 7:1 8:.9
+1 L | A2! E3 A3' .  . . . .  . . . .  . . A3' E3'
+1 R | . . . C4  E4 A4 B4 C5  E5! C5 B4 A4  E4 C4' . .
+1 P | x - - -  - - - -  - - - -  - - - -
+2 L | A2! E3 G3' .  . . . .  . . . .  . . C4' G3'
+2 R | . . . C4  E4 G4 C5 E5  G5! E5 C5 E5  C5 G4' . .
+2 P | x - - -  - - - -  - - - -  - - - -
+3 L | A2! F3 A3' .  . . . .  . . . .  . . A3' F3'
+3 R | . . . C4  F4 A4 C5 F5  A5! F5 C5 A4  F4 C4' . .
+3 P | x - - -  - - - -  - - - -  - - - -
+4 L | A2! D3 G3' .  . . . .  . . . .  . . . B3'
+4 R | . . . B3  D4 G4 B4 D5  G5! D5 B4 D5!  B4 G4 D4' .
+4 P | x - - -  - - - -  - - - -  - - - -
+5 L | A2! E3 C4' .  . . . .  . . . .  . . . A3'
+5 R | . . . E4  A4 C5 E5 A5  B5! A5 E5 C5  A4 E4 C4' .
+5 P | x - - -  - - - -  - - - -  - - - -
+6 L | A2! F3 A3' .  . . . .  . . . .  . . . A3'
+6 R | . . . D4  F4 A4 D5 F5  A5! F5 D5 F5!  D5 A4 F4' .
+6 P | x - - -  - - - -  - - - -  - - - -
+7 L | A2! E3 A3' .  . . . .  . . . .  . . C4' A3'
+7 R | . . . C4  E4 A4 C5 E5  F5! E5 C5 A4  E5! C5 . .
+7 P | x - - -  - - - -  - - - -  - - - -
+8 L | A2! D3 G3' .  . . . .  . . . .  E3' . . .
+8 R | . . . B3  D4 G4 B4 G4  D5! B4 G4 D4  . B4 C5 D5
+8 P | x - - -  - - - -  - - - -  x - - -
+
+== Piano Ostinato
+# the right hand in groups of three, three and two over a slow bass in octaves; the first key of every group is the tune
+Pop and indie, arp, A minor, 116 bpm, loose 7, vel .56, shape .004, lead 8, dyn 1:.88 3:1 4:.94 5:.98 7:1.1 8:.95
+1 R | E5! A4 C5 E5  A4 C5 E5! C5  F5! A4 C5 E5  A4 C5 D5! C5
+1 L | A1+A2! - - -  - - - -  - - - -  - - A1+A2' -
+1 P | x - - -  - - - -  x - - -  - - - -
+2 R | E5! A4 C5 E5  A4 C5 E5! C5  G5! C5 E5 F5  C5 D5 E5! C5
+2 L | A1+A2 - - -  - - E2' -  A1+A2! - - -  - - G1+G2' -
+2 P | x - - -  - - - -  x - - -  - - - -
+3 R | A5! C5 F5 A5  C5 F5 G5! F5  F5! A4 C5 F5  A4 C5 E5! C5
+3 L | F1+F2! - - -  - - - -  - - F1+F2' -  - - C2 -
+3 P | x - - -  - - - -  x - - -  - - - -
+4 R | F5! A4 C5 F5  A4 C5 E5! C5  D5! G4 B4 D5  G4 B4 E5! D5
+4 L | F1+F2 - - -  - - F1+F2' -  G1+G2! - - -  - - B1+B2' -
+4 P | x - - -  - - - -  x - - -  - - - -
+5 R | E5! G4 C5 E5  G4 C5 D5! C5  E5! G4 C5 G5  C5 E5 D5! C5
+5 L | C2+C3! - - -  - - - -  - - - -  - - C2+C3' -
+5 P | x - - -  - - - -  x - - -  - - - -
+6 R | D5! G4 B4 D5  G4 B4 C5! B4  D5! G4 B4 G5  B4 D5 C5! B4
+6 L | B1+B2! - - -  - - - -  G1+G2! - - -  - - G1+G2' -
+6 P | x - - -  - - - -  x - - -  - - - -
+7 R | C5! E4 A4 C5  E4 A4 B4! A4  C5! F4 A4 C5  F4 A4 D5! C5
+7 L | A1+A2! - - -  - - A2' -  F1+F2! - - -  - - F1+F2' -
+7 P | x - - -  - - - -  x - - -  - - - -
+8 R | B4! E4 A4 B4  E4 A4 C5! B4  B4! E4 G#4 B4  E4 G#4 D5! B4
+8 L | E1+E2! - - -  - - - -  E1+E2 - - -  - - G#1+G#2' -
+8 P | x - - -  - - - -  x - - -  - - - -
+
+== House Piano Chords
+# both hands off the beat; bars two and seven come early into the next chord; bar eight runs down in octaves
+Dance, chords, A minor, 124 bpm, loose 6, swing 12, vel .72, lead 4, dyn 1:.94 3:1 4:.96 5:1 7:1.06 8:1.02
+1 R | A4+C5+E5+A5! - . A4+C5+E5+A5'  . . A4+C5+E5+A5! -  . . G4+C5+E5+G5 -  . A4+C5+E5+A5! - .
+1 L | A1+A2! - . .  . . A1+A2 -  . A1+A2' . .  . . G1+G2' .
+2 R | . . A4+C5+E5+A5! -  . A4+C5+E5+A5' . .  A4+C5+E5+A5! - . G4+B4+D5+G5!  - . G4+B4+D5+G5' A4+C5+F5+A5!
+2 L | A1+A2! - . .  . . . A1+A2'  . . A1+A2' G1+G2!  - . E1+E2' F1+F2!
+3 R | - - . A4+C5+F5+A5  - . A4+C5+F5+A5! -  . . F4+A4+C5+F5 -  . A4+C5+F5+A5! - .
+3 L | - - . .  . . F1+F2 -  . F1+F2' . .  . . F1+F2' F#1+F#2'
+4 R | G4+B4+D5+G5! - . G4+B4+D5+G5'  . G4+B4+D5+G5! - .  . B4+D5+G5+B5! - .  G4+B4+E5+G5 - . G4+B4+E5+G5'
+4 L | G1+G2! - . .  . G1+G2' . .  . G1+G2 - .  E1+E2! - . G1+G2'
+5 R | A4+C5+E5+A5! - . A4+C5+E5+A5'  - . A4+C5+E5+A5! -  . A4+C5+E5+A5' . C5+E5+A5+C6!  - . B4+E5+G5+B5' .
+5 L | A1+A2! - . .  . . A1+A2 -  . A1+A2' . .  A1+A2 . B1+B2' .
+6 R | G4+C5+E5+G5! - . G4+C5+E5+G5'  - . G4+C5+E5+G5! -  . . G4+B4+D5+G5! -  . G4+B4+D5+G5! - .
+6 L | C2+C3! - . .  . . C2+C3 -  . . G1+G2! -  . G1+G2 - .
+7 R | . . F4+A4+C5+F5! -  . F4+A4+D5+F5' . .  A4+C5+F5+A5! - . A4+C5+F5+A5!  - . G4+C5+E5+G5' A4+B4+E5+A5!
+7 L | D2+D3! - . .  . D2+D3' . .  F1+F2! - . F1+F2  . . D2+D3' E1+E2!
+8 R | - - . A4+B4+E5+A5'  - . G#4+B4+E5+G#5! -  . . E5+E6! .  D5+D6' C5+C6 B4+B5' G#4+G#5'
+8 L | - - . .  . . E1+E2! -  . E1+E2' . .  E1+E2 . E1+E2' G#1+G#2'
+
+== Upright Bounce
+# the left hand walks from bass to chord and back, the right hand comes in between and crushes a note here and there
+Funk and soul, chords, C major, 112 bpm, loose 9, swing 45, vel .68, lead 6, dyn 1:.96 3:1 4:1.04 5:.98 7:1.06 8:1
+1 R | E4+G4+C5! - . .  E4+G4+C5' . . G4+C5+E5!  - . . E4+G4+C5  . A4' G4 .
+1 L | C2+C3! . . .  E3+G3 . . .  G2 . . .  E3+G3 . . B2'
+2 R | E4+A4+C5! - . .  E4+A4+C5' . . A4+C5+E5!  - . D5' C5  . A4 G4' .
+2 L | A2! . . .  C3+E3+G3 . . .  E2 . . .  C3+E3+G3 . . E2'
+3 R | F4+A4+C5! - . .  F4+A4+C5' . . A4+C5+F5!  - . E5' D5  . C5 A4' .
+3 L | F2! . . .  C3+F3+A3 . . .  C2 . . .  C3+F3+A3 . . F#2'
+4 R | F4+B4+D5! - . F4+B4+D5'  . . G4+B4+D5! .  . {A#4' B4}1 D5! -  . B4 A4' G4'
+4 L | G2! . . .  D3+F3+B3 . . .  D2 . . .  D3+F3+B3 . G2' B2'
+5 R | G4+C5+E5! - . .  G4+C5+E5' . . C5+E5+G5!  - . E5' D#5'  E5 . C5 .
+5 L | C2+C3! . . .  E3+G3 . . .  G2 . . .  E3+G3 . D2' D#2'
+6 R | G#4+B4+E5! - . G#4+B4+E5'  . . G#4+D5+E5! -  . . B4 C5  B4' G#4 E4' .
+6 L | E2! . . .  D3+G#3 . . .  B1 . . .  D3+G#3+B3 . . G#2'
+7 R | A4+C5+E5! - . .  A4+C5+E5' . . A4+C5+F#5!  - . E5' D5  . C5 A4 .
+7 L | A2! . . .  C3+E3+G3 . . .  D2! . . .  C3+F#3 . . F#2'
+8 R | G4+C5+D5! - . G4+C5+D5'  . . G4+B4+F5! -  . . G4' A4'  B4 . D5 B4'
+8 L | G2! . . .  D3+F3+C4 . . .  G1 . . .  D3+F3+B3 . A2' B2'
+
+== Felt Pulse
+# one soft chord, eight times a bar; only its highest key moves, and the bass turns over once a bar
+Pop and indie, chords, A minor, 88 bpm, grid 8, loose 9, vel .56, lead 5, dyn 1:.84 3:.98 4:.9 5:.96 6:1.1 7:1 8:.84
+1 R | E4+A4+C5 E4+A4+C5 E4+A4+C5 E4+A4+C5  E4+A4+C5 E4+A4+C5 E4+A4+B4! E4+A4+B4
+1 L | A1+A2 - - -  E3' - - -
+1 P | x - - -  - - - -
+2 R | E4+A4+C5 E4+A4+C5 E4+A4+C5 E4+A4+C5  E4+A4+D5! E4+A4+D5 E4+A4+C5 E4+A4+B4
+2 L | A1+A2 - - -  E3' - G2' -
+2 P | x - - -  - - x -
+3 R | F4+A4+C5 F4+A4+C5 F4+A4+C5 F4+A4+C5  F4+A4+C5 F4+A4+C5 E4+A4+C5! E4+A4+C5
+3 L | F1+F2 - - -  C3' - - -
+3 P | x - - -  - - - -
+4 R | E4+G4+C5 E4+G4+C5 E4+G4+C5 E4+G4+C5  D4+G4+B4! D4+G4+B4 D4+G4+B4 D4+G4+C5
+4 L | G1+G2 - - -  D3' - - -
+4 P | x - - -  x - - -
+5 R | E4+A4+C5 E4+A4+C5 E4+A4+C5 E4+A4+E5!  E4+A4+E5 E4+A4+E5 E4+A4+D5 E4+A4+C5
+5 L | A1+A2 - - -  E3' - C3' -
+5 P | x - - -  - - - -
+6 R | F4+A4+D5 F4+A4+D5 F4+A4+D5 F4+A4+D5  F4+A4+D5 F4+A4+E5! F4+A4+D5 F4+A4+C5
+6 L | D2+D3 - - -  A2' - - -
+6 P | x - - -  - - - -
+7 R | F4+A4+C5 F4+A4+C5 F4+A4+C5 F4+A4+C5  E4+A4+C5 E4+A4+C5 F4+A4+D5! F4+A4+C5
+7 L | F1+F2 - - -  C3' - - -
+7 P | x - - -  - - - -
+8 R | E4+A4+B4 E4+A4+B4 E4+A4+B4 E4+A4+B4  E4+G#4+B4! E4+G#4+B4 E4+G#4+B4 E4+G#4+D5
+8 L | E1+E2 - - -  B2' - - -
+8 P | x - - -  x - - -
+
+== Felt Arp
+# broken tenths in the left hand, and a slow tune in the right that starts where the left hand's wave ends
+Pop and indie, arp, C major, 80 bpm, loose 11, vel .57, shape .005, lead 14, dyn 1:.86 3:1 4:.92 5:1.02 7:1.1 8:.86
+1 L | C3 - G3' -  E4 - G3' -  D4 - G3' -  E4' - G3' -
+1 R | . . . .  . . . .  . . G4' C5'  D5! - - E5
+1 P | x - - -  - - - -  - - - -  - - - -
+2 L | A2 - E3' -  C4 - E3' -  B3 - E3' -  C4' - E3' -
+2 R | - - - -  - - C5' -  B4! - - -  A4' - G4 -
+2 P | x - - -  - - - -  - - - -  - - - -
+3 L | F2 - C3' -  A3 - C3' -  G3 - C3' -  A3' - C3' -
+3 R | A4! - - -  - - . .  . . E4' G4'  C5! - - D5
+3 P | x - - -  - - - -  - - - -  - - - -
+4 L | G2 - D3' -  B3 - D3' -  A3 - D3' -  B3' - D3' -
+4 R | - - - -  B4' - A4! -  - - - -  G4' - A4' B4'
+4 P | x - - -  - - - -  - - - -  - - - -
+5 L | E2 - C3' -  G3 - C3' -  E3 - C3' -  G3' - C3' -
+5 R | C5! - - -  - - . .  G4' C5' E5' G5!  - - E5' -
+5 P | x - - -  - - - -  - - - -  - - - -
+6 L | A2 - E3' -  C4 - E3' -  G3 - E3' -  C4' - E3' -
+6 R | - - - -  D5' - C5! -  - - - -  A4' C5' E5 -
+6 P | x - - -  - - - -  - - - -  - - - -
+7 L | D2 - A2' -  F3 - A2' -  E3 - A2' -  F3' - A2' -
+7 R | F5! - - E5'  - - D5 -  - - A4' D5'  E5! - C5' -
+7 P | x - - -  - - - -  - - - -  - - - -
+8 L | G2 - D3' -  C4 - D3' -  F3 - D3' -  B3' - D3' -
+8 R | D5 - - -  - - - -  G4' A4' B4 -  D5' - - -
+8 P | x - - -  - - - -  - - - -  - - - -
+
+== Piano Rain
+# drops: high keys that never fall on the same place twice, some alone, some two close together, over a low chord that is hardly there
+Pop and indie, arp, A minor, 72 bpm, grid 24, loose 16, vel .54, shape 0, lead 0, dyn 1:.8 3:1 5:.86 6:1.05 8:.72
+1 L | . . . . . .  A5' - - - - -  . . . . . .  . . G5' - - -
+1 R | E6 - - - - -  - - - C6' - -  - - - G6 - -  - - - - D6' E6'
+1 l | A2+E3, - - - - -  - - - - - -  - - - - - -  - - - - - -
+1 P | x - - - - -  - - - - - -  - - - - - -  - - - - - -
+2 L | - - - - - -  - G5' - - - -  - - - - A5' -  - - - - - -
+2 R | - - A6! - - -  - - - C7' - -  - - - - - -  E6 - - - D6' -
+2 l | - - - - - -  - - - - - -  - - - - - -  - - - - - -
+2 P | - - - - - -  - - - - - -  - - - - - -  - - - - - -
+3 L | - - - - - C6'  - - - - - -  - - - - - A5'  - - - - - -
+3 R | G6 - - - - -  E6' - - - - -  - D6 - - - -  - - - E7' - -
+3 l | F2+C3, - - - - -  - - - - - -  - - - - - -  - - - - - -
+3 P | x - - - - -  - - - - - -  - - - - - -  - - - - - -
+4 L | - - - G5' - -  - - - - - C6'  - - - - - -  - G5' - - - -
+4 R | - - - - E6! -  - - - - - -  A6' - - - - -  - - - - - D6
+4 l | - - - - - -  - - - - - -  - - - - - -  - - - - - -
+4 P | - - - - - -  - - - - - -  - - - - - -  - - - - - -
+5 L | - - - - - -  - - A5' - - -  - - C6' - - -  - - - - - A5'
+5 R | - D6' - - - -  G6! - - - - -  - - - E6' - -  - C7 - - - -
+5 l | A2+E3, - - - - -  - - - - - -  - - - - - -  - - - - - -
+5 P | x - - - - -  - - - - - -  - - - - - -  - - - - - -
+6 L | - - - - - -  - - - - A5' -  - - - - - -  - - - G5' - -
+6 R | - - - - E6' -  - - - D6 - -  - - - - - G6'  - - A6! - - -
+6 l | - - - - - -  - - - - - -  - - - - - -  - - - - - -
+6 P | - - - - - -  - - - - - -  - - - - - -  - - - - - -
+7 L | - - - - - -  - - - - - -  C6' - - - G5' -  - - - - - -
+7 R | C7' - A6 - - -  - E6' - - - -  - - - - - -  - - D6 E6' - -
+7 l | D2+A2, - - - - -  - - - - - -  - - - - - -  - - - - - -
+7 P | x - - - - -  - - - - - -  - - - - - -  - - - - - -
+8 L | - - - - - -  - - - - - -  - - C6' - - -  - A5' - - - -
+8 R | - - - - - G6'  - - - - - E6  - - - - - -  - - - - - -
+8 l | E2+B2, - - - - -  - - - - - -  - - - - - -  - - - - - -
+8 P | x - - - - -  - - - - - -  - - - - - -  - - - - - -
+
+== Felt Lullaby
+# a tune to sing, in three; the left hand rocks from the bass to the tenth and back
+Pop and indie, arp, C major, 80 bpm, time 3, grid 12, loose 12, vel .58, shape .004, lead 16, dyn 1:.9 3:1 4:.92 5:1 6:1.08 8:.84
+1 L | C3 - G3' -  E4 - G3' -  E4' - G3' -
+1 R | . . . .  . . . .  . . . .
+1 r | . . . .  . . . .  . . . .
+1 P | x - - -  - - - -  - - - -
+2 L | C3 - G3' -  E4 - G3' -  E4' - G3' -
+2 R | G5! - - -  - - - -  E5 - - -
+2 P | x - - -  - - - -  - - - -
+3 L | F2 - C3' -  A3 - C3' -  A3' - C3' -
+3 R | F5! - - -  - - E5' -  D5 - - -
+3 P | x - - -  - - - -  - - - -
+4 L | G2 - D3' -  B3 - D3' -  F3' - D3' -
+4 R | E5! - - -  D5 - - -  B4' - - -
+4 P | x - - -  - - - -  - - - -
+5 L | A2 - E3' -  C4 - E3' -  C4' - E3' -
+5 R | C5! - - -  - - - -  E5 - A5' -
+5 P | x - - -  - - - -  - - - -
+6 L | F2 - C3' -  A3 - C3' -  E3' - C3' -
+6 R | A5! - - -  - - G5' -  F5 - E5' -
+6 P | x - - -  - - - -  - - - -
+7 L | D2 - A2' -  F3 - A2' -  G2 - D3' -
+7 R | D5! - - -  F5 - E5' -  D5 - B4' -
+7 P | x - - -  - - - -  x - - -
+8 L | C3 - G3' -  E4 - G3' -  C3' - B2' -
+8 R | C5! - - -  - - - -  - - - -
+8 P | x - - -  - - - -  - - x -

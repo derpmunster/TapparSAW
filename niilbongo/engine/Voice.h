@@ -187,6 +187,9 @@ public:
     void choke() { if (on && fading == 0) fading = 1 / (.004f * sr); } // a choke group or a new hit on a cutting pad: out in 4 ms
 
     bool wide() const { return model == Bronze && p.spread > .001f; } // 1.0.14: this voice has a left and a right of its own
+    // 1.0.14: where this hit stands beside its pad's place, -1 left .. 1 right, as loud wherever it is. Call it after start().
+    float toLeft = 1, toRight = 1; bool placed = false;
+    void stand(float place) { placed = std::fabs(place) > .001f; const float a = (std::clamp(place, -1.f, 1.f) + 1) * .785398f; toLeft = placed ? std::cos(a) * 1.41421f : 1.f; toRight = placed ? std::sin(a) * 1.41421f : 1.f; }
     // Adds n samples to out. Returns false when the voice has ended. right: the other side of a wide voice.
     bool render(float* out, int n, float* right = nullptr) {
         if (!on) return false;

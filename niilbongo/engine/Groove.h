@@ -12,7 +12,7 @@
 namespace nb {
 
 constexpr int kMaxHits = 1024; // 1.0.13: was 512; Flair lays a groove out over eight bars, and a hand drum's bar holds many light touches
-struct GrooveHit { float at; uint8_t pad; uint8_t step; float vel; float len = 2; }; // at, len: in sixteenths (at from the start, swing and feel included)
+struct GrooveHit { float at; uint8_t pad; uint8_t step; float vel; float len = 2; float pan = 0; }; // at, len: in sixteenths (at from the start, swing and feel included); pan: how far beside its pad's place it lands, -1 left .. 1 right (placeHits)
 struct Pattern {
     int number = -1, kit = -1, steps = 0, count = 0; float bpm = 120, swing = 0, feel = 0; char name[32] = "No groove";
     float push[64] = {}, drift[64] = {}; // 1.0.13 (B6): where the groove's player puts each pad, in sixteenths (its row's pad@push~drift), for Flair's own notes
@@ -325,12 +325,28 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
     }
 }
 
+// 1.0.14 (Eetu, 2026-12-23: FL Studio loops a pattern, so a groove must fit its bars): where a hit's note starts and ends in ticks once the
+// groove leaves for a piano roll or a MIDI file. No note starts or ends after the last bar line: one that hangs over it, even by a tick, makes
+// FL's pattern a whole bar longer, and the loop has a hole there. The plugin's own playing keeps the lengths as written.
+// wholeBars: a one-bar groove at double speed lasts half a bar, so it is written out twice; the other half of FL's bar would be silent.
+inline void wholeBars(Pattern& p) {
+    while (p.steps > 0 && p.steps % 16 && p.count * 2 <= kMaxHits) {
+        for (int i = 0; i < p.count; ++i) { GrooveHit h = p.hit[i]; h.at += p.steps; h.step = (uint8_t)std::min(255, h.step + p.steps); p.hit[p.count + i] = h; }
+        p.count *= 2; p.steps *= 2;
+    }
+}
+struct NoteSpan { int from, length; };
+inline NoteSpan noteSpan(const Pattern& p, const GrooveHit& h, int ppq) {
+    const int end = std::max(1, p.steps * ppq / 4), from = std::clamp((int)std::lround(h.at * ppq / 4), 0, end - 1);
+    return {from, std::clamp((int)std::lround(h.len * ppq / 4), 1, end - from)};
+}
+
 // A standard MIDI file of the pattern, once through: notes[pad] is the note each pad answers to. Drum channel 10.
 inline std::vector<uint8_t> grooveMidi(const Pattern& p, const int* notes, double bpm) {
     struct Ev { int t; int order; uint8_t b[3]; }; std::vector<Ev> ev; const int ppq = 480;
     for (int i = 0; i < p.count; ++i) {
-        const GrooveHit& h = p.hit[i]; const int t = (int)std::lround(h.at * ppq / 4), n = std::clamp(notes[h.pad], 0, 127);
-        ev.push_back({t, 1, {0x99, (uint8_t)n, (uint8_t)std::clamp((int)std::lround(h.vel * 127), 1, 127)}}); ev.push_back({t + std::max(1, (int)std::lround(h.len * ppq / 4)), 0, {0x89, (uint8_t)n, 0}});
+        const GrooveHit& h = p.hit[i]; const NoteSpan at = noteSpan(p, h, ppq); const int n = std::clamp(notes[h.pad], 0, 127);
+        ev.push_back({at.from, 1, {0x99, (uint8_t)n, (uint8_t)std::clamp((int)std::lround(h.vel * 127), 1, 127)}}); ev.push_back({at.from + at.length, 0, {0x89, (uint8_t)n, 0}});
     }
     std::stable_sort(ev.begin(), ev.end(), [](const Ev& a, const Ev& b) { return a.t < b.t || (a.t == b.t && a.order < b.order); });
     std::vector<uint8_t> trk; auto var = [&](uint32_t v) { uint8_t b[5]; int n = 0; b[n++] = v & 127; while (v >>= 7) b[n++] = (uint8_t)(v & 127) | 128; while (n) trk.push_back(b[--n]); };

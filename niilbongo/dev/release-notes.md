@@ -1,7 +1,7 @@
 NiilBongo @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
 **New since 1.0.11** (1.0.12 and 1.0.13 were never released)
-- **In FL Studio:** every pad plays on the key that shows its name, so a groove sent to the piano roll sounds as it should. A new Track button, on every page, sends a pad to its own mixer track.
+- **In FL Studio:** every pad plays on the key that shows its name. A groove sent to the piano roll plays there as it does in NiilBongo, with the velocity and the pan of every note, and loops without a gap. A new Track button, on every page, sends a pad to its own mixer track.
 - **Sounds:** 71 new cymbals, nine toms in every drum kit, hand drums played by hands, percussion that sounds more like wood, skin and metal, and a new reverb.
 - **Knobs:** Note/Noise takes any pad from a clear note to noise, and five knobs tune the kicks, the snares, the hats, the toms and the percussion.
 - **Mixes:** dry electronic kits, and new Room, Mix and Big settings.

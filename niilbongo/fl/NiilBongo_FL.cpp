@@ -108,7 +108,7 @@ public:
     }
     TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
         Lock l(m);
-        const int note = noteOf(*p); d.tapNote(note, std::clamp(p->InitLevels.Vol, 0.f, 1.f)); // played at the start of the render that follows
+        const int note = noteOf(*p); d.tapNote(note, std::clamp(p->InitLevels.Vol, 0.f, 1.f), d.places ? p->InitLevels.Pan : 0.f); // played at the start of the render that follows
         for (int i = 0; i < kLive; ++i) if (!live[i].handle) { live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false}; return live[i].handle; } // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
         return FVH_Null;
     }
@@ -132,14 +132,14 @@ public:
     Drums& drums() override { return d; }
     bool insideFL() const override { return true; }
     bool toPianoRoll() override { // the groove into this channel's piano roll, at the start of the current pattern, once through
-        Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; }
+        Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); if (!d.places) { d.places = true; d.readTouched(d.groove.number); } p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; }
         if (!p.count) return false;
-        const int q = ppq.load(), step = q / 4;
+        wholeBars(p); const int q = ppq.load();
         std::vector<char> mem(sizeof(TNotesParams) + sizeof(TNoteParams) * (size_t)p.count); auto* np = reinterpret_cast<PNotesParams>(mem.data());
         np->Target = 1; np->Flags = 0; np->PatNum = -1; np->ChanNum = -1; np->Count = p.count; // Flags 0: added to what is there, nothing deleted
-        for (int i = 0; i < p.count; ++i) { TNoteParams& n = np->NoteParams[i]; const GrooveHit& h = p.hit[i];
-            n = {}; n.Position = (int)std::lround(h.at * step); n.Length = std::max(1, (int)std::lround(h.len * step)); n.Vol = std::clamp((int)std::lround(h.vel * 128), 1, 128); n.Note = (short)notes[h.pad]; }
-        fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np);
+        for (int i = 0; i < p.count; ++i) { TNoteParams& n = np->NoteParams[i]; const GrooveHit& h = p.hit[i]; const NoteSpan at = noteSpan(p, h, q); // no note crosses the last bar line, so the pattern loops
+            n = {}; n.Position = at.from; n.Length = at.length; n.Pan = (int)std::lround(h.pan * 64); std::memcpy(&n.Vol, &h.vel, sizeof n.Vol); n.Note = (short)notes[h.pad]; }
+        fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np); // 1.0.14: Vol is a float, 0 to 1, whatever the C++ header says (int): FL is written in Delphi, whose header has "Vol: Single; // default=100/128". Read as FL does, 1 to 128 in an int is 0: every note came in silent (Eetu, 2026-12-23)
         return true;
     }
     void edit(int p, float n) override { d.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); if (p == kFxParam) kitChanged(); } // 1.0.8: a state moves the master's and the pads' knobs too

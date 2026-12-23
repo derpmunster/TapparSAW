@@ -172,6 +172,32 @@ inline int oneHat(Pattern& p, const Kit& kit, float window = .3f) {
     const int gone = p.count - n; p.count = n; return gone;
 }
 
+// 1.0.14 (Eetu, 2026-12-23: "incorporate fluctuations in panning at least for grooves which are supposed to emulate a real drummer"): how far
+// beside its pad's place each hit lands. Two hands never meet a drum on one spot. The strokes of a hand drum or a shaker go from side to side;
+// a stick wanders over the hats, the cymbals, the snare and the toms, and quick strokes take turns; a foot always plays the same spot. As wide
+// as recorded drums are in their overheads, where one stroke after another lands .3 to 1 dB apart. The same each time a groove is read, and even
+// to both sides, so that no drum leaves the place its Pan knob gives it. Machine grooves (Techno, Trance, Trap, Synthwave, Electro, Synthetic)
+// have none, and House only in its percussion. humanize: the Touch page's knob, 0 none, 1 as written, 2 twice.
+inline void placeHits(Pattern& p, const Kit& kit, float humanize) {
+    const int k = p.kit; if (p.feel <= 0 || humanize <= 0 || k == 1 || k == 2 || k == 6 || k == 7 || k == 8 || k == 19) return;
+    enum { Foot, Stick, Cymbals, Hands, Shaken, Struck }; int what[kPads]; float sum[kPads] = {}; int hits[kPads] = {};
+    for (int i = 0; i < kPads; ++i) {
+        const Pad& pd = kit.pad[i]; const int group = (int)std::lround(pd.fx.group); bool hand = false, beads = false, cymbal = false;
+        for (const Sound& s : pd.layer) if (s.on > .5f) { const int m = (int)std::lround(s.model); hand |= m == Hand; cymbal |= m == Bronze || m == Cymbal; beads |= (int)std::lround(s.noiseMode) == NoiseBeads && s.noise > 0; }
+        what[i] = group == 1 + TuneKick || std::strstr(pd.name, "Pedal") || std::strstr(pd.name, "Foot") ? Foot : hand ? Hands : beads ? Shaken : cymbal ? Cymbals : group == 1 + TunePerc ? Struck : group ? Stick : Foot;
+        if (k == 0 && group != 1 + TunePerc) what[i] = Foot;
+    }
+    struct Turn { float at = -1e9f; bool left = false; } turn[kPads + kChokes + 1]; const float sec = 15 / std::max(20.f, p.bpm);
+    for (int lap = 0; lap < 2; ++lap) for (int i = 0; i < p.count; ++i) { // the second lap knows which hand the loop ends with
+        GrooveHit& h = p.hit[i]; if (h.pad >= kPads || what[h.pad] == Foot) continue; const int w = what[h.pad], choke = (int)kit.pad[h.pad].fx.choke;
+        Turn& t = turn[w == Hands && choke ? kPads + choke : h.pad]; const float at = (h.at + lap * p.steps) * sec; t.left = at - t.at < (w == Hands || w == Shaken ? .4f : .15f) && !t.left; t.at = at; if (!lap) continue; // a hand drum's hands: as in Drums::trigger
+        uint32_t x = (uint32_t)p.number * 2654435761u ^ ((uint32_t)std::lround(h.at * 8) * 64u + h.pad + 1) * 1597334677u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; const float r = (int)(x >> 8 & 0xFFFF) / 32767.5f - 1;
+        const float side = w == Hands ? .1f : w == Shaken ? .07f : w == Struck ? 0.f : .03f, stray = w == Hands || w == Shaken ? .04f : h.vel < .36f ? .08f : .06f; // a ghost stroke wanders a little more
+        h.pan = ((t.left ? -side : side) + stray * r) * humanize; sum[h.pad] += h.pan; ++hits[h.pad];
+    }
+    for (int i = 0; i < p.count; ++i) { GrooveHit& h = p.hit[i]; if (h.pad < kPads && hits[h.pad]) h.pan = std::clamp(h.pan - sum[h.pad] / hits[h.pad], -1.f, 1.f); }
+}
+
 class Drums {
 public:
     Kit kit;                       // change it with `edit` held, or through set() for one value
@@ -199,14 +225,16 @@ public:
 
     // A hit from any thread: played at the start of the next render call. velocity 0..1
     // held: a note that will be let go with release(), so the sound rings while it is held (see Voice::release)
-    void tap(int padIndex, float velocity, bool held = false) { if (padIndex >= 0 && padIndex < kPads) queue[w.fetch_add(1) & (kQueue - 1)] = 0x80000000u | (held ? 1u << 30 : 0u) | (uint32_t)padIndex << 16 | (uint32_t)std::lround(std::clamp(velocity, 0.f, 1.f) * 65535); }
-    void tapNote(int note, float velocity) { for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) tap(i, velocity, true); }
+    // place (1.0.14): how far beside the pad's own place it lands, -1 left .. 1 right (a note's pan in FL's piano roll)
+    void tap(int padIndex, float velocity, bool held = false, float place = 0) {
+        if (padIndex >= 0 && padIndex < kPads) queue[w.fetch_add(1) & (kQueue - 1)] = 0x80000000u | (held ? 1u << 30 : 0u) | (uint32_t)(128 + std::lround(std::clamp(place, -1.f, 1.f) * 127)) << 22 | (uint32_t)padIndex << 16 | (uint32_t)std::lround(std::clamp(velocity, 0.f, 1.f) * 65535); }
+    void tapNote(int note, float velocity, float place = 0) { for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) tap(i, velocity, true, place); }
     void releaseNote(int note) { queue[w.fetch_add(1) & (kQueue - 1)] = 1u << 30 | (uint32_t)(note & 127); } // the note was let go
     // On the audio thread, inside the host's own lock: a note from MIDI
     void noteOn(int note, float velocity) {
         for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) trigger(i, velocity);
     }
-    void trigger(int padIndex, float velocity, int gate = 0) { // gate: samples until the hit lets go by itself (0: a held note's release, or never)
+    void trigger(int padIndex, float velocity, int gate = 0, float place = 0) { // gate: samples until the hit lets go by itself (0: a held note's release, or never); place: see tap
         const Pad& pd = kit.pad[padIndex]; if (pd.fx.mute > .5f) return;
         const float vel = 1 - kit.master[MVelocity] * (1 - velocity); // Velocity at 0: every hit full
         const int choke = (int)pd.fx.choke;
@@ -229,7 +257,7 @@ public:
             }
             Sound t = s; t.tune *= std::exp2((pd.fx.tune + moved) / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
             aggroSound(t); touchSound(t);
-            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr) : 0.f; v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
+            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr) : 0.f; v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate); v.stand(place);
         }
         ++played;
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
@@ -262,7 +290,7 @@ public:
         std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
         if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts])) regroove(); // 1.0.11: Humanize or Ghost notes moved
         for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r;
-            if (e & 0x80000000u) { const int pd = e >> 16 & 0x3FFF; trigger(pd, (e & 0xFFFF) / 65535.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && v.born > clock - kLayers) v.held = true; }
+            if (e & 0x80000000u) { const int pd = e >> 16 & 63; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && v.born > clock - kLayers) v.held = true; }
             else for (auto& v : voices) if (v.on && v.held && (int)kit.pad[v.pad].fx.note == (int)(e & 127)) { v.held = false; v.release(); } }
         // the groove: with the song when the host plays and "With song" is on, otherwise on its own Play button
         const bool led = follow.load() && hostPlaying, run = groove.count > 0 && (led || grooveOn.load());
@@ -278,7 +306,7 @@ public:
             int m = std::min(kBlock, n - at);
             if (run) {
                 const double wait = (glap + groove.hit[gnext].at - gpos) / rate;
-                if (wait < .5) { const GrooveHit& h = groove.hit[gnext]; if (h.pad < kPads) trigger(h.pad, h.vel, std::max(1, (int)(h.len / rate))); /* held as long as in its MIDI file */ if (++gnext == groove.count) { gnext = 0; glap += len; } continue; }
+                if (wait < .5) { const GrooveHit& h = groove.hit[gnext]; if (h.pad < kPads) trigger(h.pad, h.vel, std::max(1, (int)(h.len / rate)), h.pan); /* held as long as in its MIDI file */ if (++gnext == groove.count) { gnext = 0; glap += len; } continue; }
                 m = std::min(m, (int)std::ceil(wait - .5));
             }
             block(outs, pairs, at, m); at += m; now += m;
@@ -292,10 +320,11 @@ public:
     int gSpeed = 1; float gSwing = kAsWritten, gFeel = kAsWritten; // 1.0.4: how the groove is played, see readGroove. Change with shapeGroove.
     Flair flair; // 1.0.5: change it inside the edit lock, then setGroove(groove.number)
     float gTouch[2] = {.5f, .5f}; // 1.0.11: the Humanize and Ghost notes the groove was read with
+    bool places = true; // 1.0.14: hits land beside their pads' places (a groove's, see placeHits, and notes with a pan). Off in a project from before, which plays as it did until a groove is picked or sent to the piano roll
     void setGroove(int number) { readTouched(number); running = false; }
     uint64_t padMask() const { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; return mask; }
     void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1]);
-        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); }
+        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (places) placeHits(groove, kit, 2 * gTouch[0]); }
     // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was, no hit twice
     void regroove() {
         readTouched(groove.number); if (!running || groove.count == 0) return;
@@ -327,11 +356,15 @@ private:
             PadChain& c = chain[i]; if (c.tail <= 0) continue;
             live = true;
             std::fill(pad, pad + n, 0.f); bool any = false, two = twin[i]; // two: 1.0.14, a pad with a wide cymbal on it has a right side of its own, until its effects have rung out
-            for (auto& v : voices) two |= v.on && v.pad == i && v.wide();
+            for (auto& v : voices) two |= v.on && v.pad == i && (v.wide() || v.placed);
             if (!two) { for (auto& v : voices) if (v.on && v.pad == i) any |= v.render(pad, n); }
             else {
                 if (!twin[i]) { twin[i] = true; chain2[i] = c; } std::fill(other, other + n, 0.f); float one[kBlock];
-                for (auto& v : voices) if (v.on && v.pad == i) { if (v.wide()) any |= v.render(pad, n, other); else { std::fill(one, one + n, 0.f); any |= v.render(one, n); for (int s = 0; s < n; ++s) { pad[s] += one[s]; other[s] += one[s]; } } }
+                for (auto& v : voices) if (v.on && v.pad == i) {
+                    if (v.wide() && !v.placed) { any |= v.render(pad, n, other); continue; }
+                    std::fill(one, one + n, 0.f); if (!v.wide()) { any |= v.render(one, n); for (int s = 0; s < n; ++s) { pad[s] += one[s] * v.toLeft; other[s] += one[s] * v.toRight; } continue; }
+                    float side[kBlock] = {}; any |= v.render(one, n, side); for (int s = 0; s < n; ++s) { pad[s] += one[s] * v.toLeft; other[s] += side[s] * v.toRight; } // 1.0.14: a hit beside its pad's place
+                }
             }
             if (!any) c.tail -= n; else c.tail = (int)(sr * .3f);
             const PadFx& f = kit.pad[i].fx;
@@ -412,7 +445,8 @@ inline std::vector<uint8_t> saveState(Drums& d) {
     const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); // "AGR1", 1.0.1
     const struct { int32_t tag, speed; float swing, feel; } gs{0x31435247, d.gSpeed, d.gSwing, d.gFeel}; b = (const uint8_t*)&gs; o.insert(o.end(), b, b + sizeof gs); // "GRC1", 1.0.4
     const struct { int32_t tag; Flair f; } fl{0x31524C46, d.flair}; b = (const uint8_t*)&fl; o.insert(o.end(), b, b + sizeof fl); // "FLR1", 1.0.5
-    putRest(o, *k); return o; // "FXS1" (1.0.8), "TCH1" (1.0.11), "TUN1" and "AGT1" (1.0.13)
+    putRest(o, *k); // "FXS1" (1.0.8), "TCH1" (1.0.11), "TUN1" and "AGT1" (1.0.13)
+    const int32_t pl[2] = {0x31434C50, d.places}; b = (const uint8_t*)pl; o.insert(o.end(), b, b + sizeof pl); return o; // "PLC1", 1.0.14
 }
 inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;
@@ -422,7 +456,8 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     if (size - used >= sizeof tail + 8 + sizeof gs) { std::memcpy(&gs, data + used + sizeof tail + 8, sizeof gs); if (gs.tag != 0x31435247 || gs.speed < 0 || gs.speed > 2 || !(gs.swing >= 0) || !(gs.feel >= 0)) gs = {0, 1, kAsWritten, kAsWritten}; }
     struct { int32_t tag; Flair f; } fl{}; if (size - used >= sizeof tail + 8 + sizeof gs + sizeof fl) { std::memcpy(&fl, data + used + sizeof tail + 8 + sizeof gs, sizeof fl); if (fl.tag != 0x31524C46 || !flairOk(fl.f)) fl.f = Flair(); } // older projects: no flair
     { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at) getRest(*k, data + at, size - at); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs, 1.0.13: then the tuning knobs
-    { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
+    int32_t pl[2] = {}; { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl + kRestChunks; if (size >= at + sizeof pl) std::memcpy(pl, data + at, sizeof pl); } // 1.0.14; older projects: every hit on its pad's own place
+    { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.places = pl[0] == 0x31434C50 && pl[1]; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     ++d.revision; return true;
 }
 

@@ -437,7 +437,7 @@ private:
     void useKit(const Kit& k) { switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; }
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
-    void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove
+    void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.places = true; d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove
     // ---------- flair (1.0.5) ----------
     template <class F> void flairEdit(F change) { // a groove is needed to hear it: the kit's first one if none is chosen
         if (!d.groove.count) useGroove(ownGroove());
@@ -478,7 +478,7 @@ private:
             shapeGroove(r < 13 ? r - 10 : d.gSpeed, r >= 20 && r < 25 ? sw[r - 20] : d.gSwing, r >= 30 && r < 34 ? fe[r - 30] : d.gFeel); }
     }
     void dragGroove() { // the groove as a MIDI file with this kit's notes, handed to whatever it is dropped on
-        nb::Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; } if (!p.count) return;
+        nb::Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; } if (!p.count) return; nb::wholeBars(p);
         const auto data = grooveMidi(p, notes, d.tempo()); std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "NiilBongo"; fs::create_directories(dir, ec);
         const fs::path f = dir / fs::u8path(safeName(p.name) + ".mid"); { std::ofstream o(f, std::ios::binary); o.write((const char*)data.data(), (std::streamsize)data.size()); if (!o.good()) return; }
         win->dragFile(f.u8string());
@@ -858,7 +858,7 @@ private:
         } else if (tab == TabTouch) { // 1.0.11 (Eetu's brief): the whole kit's touch, 50 % as made
             title(g, L"Brushes and toms", x, y0, w); title(g, L"Grooves", x, y1, w); title(g, L"Tuning", x, y2, w);
             para(g, L"Every brush sweep and every tom in the kit. 50 % is the kit as made.", freeSpace(0, 4));
-            para(g, L"How far the percussion leans ahead of the beat and drifts, and how loud the ghost strokes are. In the piano roll and MIDI too.", freeSpace(1, 2));
+            para(g, L"How far the playing drifts, in time and from side to side, and how loud the ghost strokes are. The piano roll gets it too.", freeSpace(1, 2));
             para(g, L"Each group of pads, set on the Pad tab. Cymbals stay as made.", freeSpace(2, 5));
         } else if (tab == TabFlair) { // 1.0.5 (Eetu): fills, variations, hits and pauses for the groove, each with how often, how long, where and how much
             button(g, BFlairOn, d.flair.on ? L"Flair on" : L"Flair off", d.flair.on != 0); button(g, BFlairRoll, L"Roll again");

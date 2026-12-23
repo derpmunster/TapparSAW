@@ -24,6 +24,8 @@ struct BronzeKind { // one cymbal. Levels and times typed in by hand, set agains
     float stick, stickHz, stickMs;  // the stick: level, Hz, ms
     float bits, top, end;           // a sampler's grain: bits (0: none), the highest Hz, and the s after which the sound is cut (0: never)
     int bands; BronzeBand band[9];
+    float melt = 0;                 // s in which its metal melts into air: it rings at the stick and leaves no note behind (0: the share stays as it is)
+    float grain = 0;                // dB: fine hills and valleys in its air, a 24th of an octave apart and the same at every hit, as a plate's are. Even noise is a hiss; with them the ear hears metal, and still no note
 };
 
 struct BronzeHit { float tune = 1, decay = 1, tone = 0, air = 0, stick = 1, splash = 1, splashTime = 1, swell = 1, swellTime = 1, width = 1, soft = 0; }; // tune to swellTime: times the kind's own, but tone and air: -1..1, 0 as the kind has it; soft: 0 a full hit, 1 the softest
@@ -34,7 +36,7 @@ public:
     void prepare(float rate) {
         sr = rate; n = rate > 100000 ? 4096 : rate > 50000 ? 2048 : 1024; hop = n / 2; fft = &Fft::of(n); noise = noiseTable(); lobe();
         for (auto* v : {&bin, &rr, &ri, &gain, &qr, &qi, &pr, &pi, &was}) v->assign(kMost, 0.f);
-        for (auto* v : {&re, &im}) v->assign(n, 0.f); arch.resize(n); for (int i = 0; i < n; ++i) arch[i] = std::sin(3.14159265f * (i + .5f) / n); for (auto& v : spec) v.assign(n / 2 + 2 * kPad + 2, 0.f); for (auto& v : acc) v.assign(n, 0.f);
+        for (auto* v : {&re, &im}) v->assign(n, 0.f); arch.resize(n); for (int i = 0; i < n; ++i) arch[i] = std::sin(3.14159265f * (i + .5f) / n); for (auto& v : spec) v.assign(n / 2 + 2 * kPad + 2, 0.f); rough.assign(n / 2 + 1, 1.f); for (auto& v : acc) v.assign(n, 0.f);
         made = nullptr; pos = 0;
     }
     void start(const BronzeKind& kind, const BronzeHit& h, Rng& hit) {
@@ -42,7 +44,7 @@ public:
         if (made != &kind || madeTune != h.tune || madeWidth != h.width) build(kind, h.tune, h.width);
         end = kind.end > 0 ? kind.end * h.decay : 0; time = 0;
         for (int z = 0; z <= kZones; ++z) { zone[z] = zoneOf(kind, h, z); zone[z].a *= scale; zone[z].b *= scale; }
-        airy = false; for (int z = 0; z <= kZones; ++z) airy |= zone[z].air > 0;
+        melts = kind.melt > 0 ? std::exp(-frame / kind.melt) : 1; airy = melts < 1; for (int z = 0; z <= kZones; ++z) airy |= zone[z].air > 0;
         for (int i = 0; i < count; ++i) { const float ph = 3.14159265f * hit.next(); pr[i] = std::cos(ph); pi[i] = std::sin(ph); was[i] = 0; }
         const float bins = n / sr; waver = kind.waver * (1 - .6f * h.soft) * bins; settled = kind.settled * bins; calm = std::exp(-frame / kind.calm);
         sway = .1f * (1 - h.soft); for (int g = 0; g < 4; ++g) { swayAt[g] = 3.14159265f * hit.next(); swayBy[g] = kTau * (1.7f + 1.1f * hit.next()) * frame; } // it swings on its stand
@@ -75,7 +77,7 @@ private:
         return {g * first, g * down, std::exp(-6.908f * frame / fall), std::exp(-6.908f * frame / ring), 1 - std::pow(10.f, -std::max(0.f, dip) / 20), std::exp(-frame / std::max(1e-4f, geo(lo.swell, hi.swell) * h.swellTime * (1 + .5f * h.soft))), std::sqrt(1 - air), std::sqrt(air)};
     }
     void build(const BronzeKind& kind, float tune, float width) { // what stays the same from hit to hit: the cymbal
-        made = &kind; madeTune = tune; madeWidth = width; Rng m; m.s = 0x9E3779B9u ^ ((uint32_t)std::lround(kind.gap * 1000) * 2654435761u + (uint32_t)std::lround(kind.band[1].level * 77 + kind.band[2].ring * 991)); if (!m.s) m.s = 1; for (int i = 0; i < 8; ++i) m.next();
+        made = &kind; madeTune = tune; madeWidth = width; Rng m; m.s = 0x9E3779B9u ^ ((uint32_t)std::lround(kind.gap * 1000) * 2654435761u + (uint32_t)std::lround(kind.band[1].level * 77 + kind.band[2].ring * 991)); if (!m.s) m.s = 1; for (int i = 0; i < 8; ++i) m.next(); const uint32_t own = m.s;
         auto bell = [&] { return (m.next() + m.next() + m.next()) * 1.0f; }; // about normal, sigma 1
         const float lo = std::max(120.f, kind.band[0].hz * tune), hi = std::min({kind.top * std::max(1.f, tune), .46f * sr, 19500.f}), warp = 9000; // the modes stand a little wider apart towards the top, where the ear takes them together anyway
         const float c0 = std::log(1 + lo / warp), c1 = std::log(1 + hi / warp); float gap = kind.gap * tune / warp; count = (int)((c1 - c0) / gap); if (count > kMost) { count = kMost; } gap = (c1 - c0) / count;
@@ -91,6 +93,12 @@ private:
         while (z < kZones) from[++z] = count;
         stereo = width > .001f; const float u = 2 * kind.uneven, spread = u > .001f ? std::sinh(u) / u : 1; // the modes' power is the same in every Hz, so the noise's is too
         hiss = std::sqrt(1.5f * spread * spread * spread / (gap * warp) * sr / n); both = std::sqrt(1 - .45f * width); apart = std::sqrt(.45f * width);
+        std::fill(rough.begin(), rough.end(), 1.f);
+        if (kind.grain > 0) { // the hills: a level for every 24th of an octave above 60 Hz and a line from each to the next. Every third of an octave keeps its power, so they stay a grain and never whistle
+            Rng g; g.s = (own ^ 0x5BD1E995u) | 1; float hill[204], relief[204]; for (auto& v : hill) v = std::exp((g.next() + g.next() + g.next()) * kind.grain * .1405f);
+            for (int j = 0; j < 204; ++j) { float e = 0; const int a = std::max(0, j - 4), b = std::min(203, j + 4); for (int i = a; i <= b; ++i) e += hill[i] * hill[i]; relief[j] = std::log(hill[j] / std::sqrt(e / (b - a + 1))); }
+            for (int i = 1; i <= n / 2; ++i) { const float u = std::clamp(24 * std::log2(i * sr / n / (60 * tune)), 0.f, 202.f); const int j = (int)u; rough[i] = std::exp(relief[j] + (relief[j + 1] - relief[j]) * (u - j)); }
+        }
         double sum = 1e-9; BronzeHit plain; plain.tune = tune; const int frames = std::max(1, (int)(.4f * sr / hop)); // every kind is about as loud over its first .4 s as it is written
         for (int q = 0; q < kZones; ++q) { Zone w = zoneOf(kind, plain, q); for (int t = 0; t < frames; ++t) { const double e = (w.a + w.b) * (1 - w.dip); sum += e * e * power[q] / frames; w.a *= w.ka; w.b *= w.kb; w.dip *= w.kd; } }
         scale = .16f / (float)std::sqrt(sum);
@@ -102,7 +110,7 @@ private:
         float sw[4]; for (int g = 0; g < 4; ++g) { sw[g] = 1 + sway * std::sin(swayAt[g]); swayAt[g] += swayBy[g]; }
         const float roam = waver; waver = settled + (waver - settled) * calm; shake = shake * 1664525u + 1013904223u; const float* rnd = noise + (shake >> 8) % (kNoiseTab - kMost);
         float edge[kZones + 1]; bool rings[kZones + 1]; float wash[kZones + 1]; // how loud the modes are now at every zone's edge; in between they follow a straight line
-        for (int z = 0; z <= kZones; ++z) { Zone& q = zone[z]; const float e = (q.a + q.b) * (1 - q.dip) * sw[z & 3]; edge[z] = e * q.metal; wash[z] = e * q.air; rings[z] = q.metal * (q.a + q.b) > 2e-7f; q.a *= q.ka; q.b *= q.kb; q.dip *= q.kd; }
+        for (int z = 0; z <= kZones; ++z) { Zone& q = zone[z]; const float e = (q.a + q.b) * (1 - q.dip) * sw[z & 3]; edge[z] = e * q.metal; wash[z] = e * q.air; rings[z] = q.metal * (q.a + q.b) > 2e-7f; q.a *= q.ka; q.b *= q.kb; q.dip *= q.kd; if (melts < 1 && q.metal > 0) { q.metal *= melts; if (q.metal < .03f) q.metal = 0; q.air = std::sqrt(1 - q.metal * q.metal); } }
         for (int z = 0; z < kZones; ++z) {
             const int here = from[z + 1] - from[z]; if (!here || !(rings[z] || rings[z + 1])) continue; float e = edge[z]; const float up = (edge[z + 1] - e) / here; e += .5f * up;
             for (int i = from[z]; i < from[z + 1]; ++i, e += up) {
@@ -118,7 +126,7 @@ private:
             for (auto& v : spec) std::fill(v.begin(), v.end(), 0.f); shake = shake * 1664525u + 1013904223u; rnd = noise + (shake >> 8) % (kNoiseTab - 4 * half);
             for (int z = 0; z < kZones; ++z) {
                 const int a = std::clamp((int)(mid[z] * n / sr + .5f), 1, half), b = std::clamp((int)(mid[z + 1] * n / sr + .5f), 1, half); if (a == b) continue; float e = hiss * wash[z]; const float up = (hiss * wash[z + 1] - e) / (b - a); e += .5f * up;
-                for (int i = a; i < b; ++i, e += up) { const float *r = rnd + 4 * i; ar[i] = e * r[0]; ai[i] = e * r[1]; if (stereo) { const float x = e * apart * r[2], y = e * apart * r[3]; br[i] = both * ar[i] - x; bi[i] = both * ai[i] - y; ar[i] = both * ar[i] + x; ai[i] = both * ai[i] + y; } }
+                for (int i = a; i < b; ++i, e += up) { const float *r = rnd + 4 * i, w = e * rough[i]; ar[i] = w * r[0]; ai[i] = w * r[1]; if (stereo) { const float x = w * apart * r[2], y = w * apart * r[3]; br[i] = both * ar[i] - x; bi[i] = both * ai[i] - y; ar[i] = both * ar[i] + x; ai[i] = both * ai[i] + y; } }
             }
             turn(); for (int i = 0; i < n; ++i) { acc[0][i] += arch[i] * re[i]; acc[1][i] += arch[i] * (stereo ? im : re)[i]; }
         }
@@ -136,9 +144,9 @@ private:
         if (end > 0) for (int i = 0; i < hop; ++i) { const float t = time + i / sr, g = std::clamp((end - t) / (.25f * end), 0.f, 1.f); acc[0][i] *= g; acc[1][i] *= g; }
         time += hop / sr;
     }
-    const BronzeKind *k = nullptr, *made = nullptr; float madeTune = 0, madeWidth = 0, hiss = 0, both = 1, apart = 0, sr = 44100, scale = 1, waver = 0, settled = 0, calm = 1, sway = 0, swayAt[4] = {}, swayBy[4] = {}, mid[kZones + 1] = {}, level[2] = {}, end = 0, time = 0;
+    const BronzeKind *k = nullptr, *made = nullptr; float madeTune = 0, madeWidth = 0, hiss = 0, both = 1, apart = 0, sr = 44100, scale = 1, waver = 0, settled = 0, calm = 1, melts = 1, sway = 0, swayAt[4] = {}, swayBy[4] = {}, mid[kZones + 1] = {}, level[2] = {}, end = 0, time = 0;
     int n = 1024, hop = 512, pos = 0, count = 0, from[kZones + 1] = {}; bool stereo = false, airy = false; uint32_t shake = 1; const Fft* fft = nullptr; const float* noise = nullptr; Zone zone[kZones + 1] = {};
-    std::vector<float> bin, rr, ri, gain, qr, qi, pr, pi, was, re, im, arch, spec[4], acc[2]; // one entry a mode; then one a bin or a sample
+    std::vector<float> bin, rr, ri, gain, qr, qi, pr, pi, was, re, im, arch, rough, spec[4], acc[2]; // one entry a mode; then one a bin or a sample
 };
 
 // The cymbals. Saved by number (a sound's Pitch): never change one once it has been released, add new ones at the end.
@@ -189,6 +197,52 @@ inline const BronzeKind kBronzes[] = {
     {"Bright 18", 12.6f, .36f, 14, 6, .35f, 4, .38f, .08f, .17f, 4200, 1.4f, 0, 18500, 0, 8, {
         {250, -22, 1, .128f, .41f, 2, 21.5f, .6f}, {500, -14.5f, 0, .128f, .38f, 2.2f, 21, .6f}, {1000, -10.5f, .5f, .128f, .39f, 2.7f, 20, .65f}, {1700, -11.5f, 7, .13f, .51f, 2.8f, 19.5f, .7f},
         {3000, -8.5f, 11, .141f, 1.08f, 5.3f, 11, .8f}, {5500, -9.5f, 10.5f, .21f, 1.3f, 7.3f, 6, .85f}, {9000, -12, 11.5f, .22f, 1.88f, 5.1f, 6, .9f}, {16000, -14.5f, 12, .209f, 2.25f, 4.2f, 6.5f, .95f}}},
+    // rides: a clear stick over an airy wash. A little metal rings under the stick and melts away; what stays is air with the hills and valleys of a plate in it, no note
+    {"Machine ride", 12.4f, .4f, 14, 5, .35f, 2.6f, .1f, .05f, 1.36f, 6500, 2.3f, 6, 15800, 1.7f, 8, {
+        {250, -22.5f, 0, .02f, .64f, 2.5f, 1, .71f}, {500, -16, 0, .02f, .53f, 2.6f, 1.5f, .71f}, {1000, -10.5f, 0, .02f, .43f, 2.9f, 1, .71f}, {1700, -8.5f, 0, .02f, .68f, 2.8f, 0, .71f},
+        {3000, -4, 0, .02f, 1.01f, 2.8f, 0, .71f}, {5500, 0, 0, .02f, 1.14f, 2.6f, 0, .71f}, {9000, .5f, 0, .02f, .99f, 2.5f, 0, .71f}, {15800, -1, 0, .02f, .9f, 2.5f, 0, .71f}}, .17f, 5.2f},
+    {"Dry chip ride", 12.7f, .4f, 14, 5, .35f, 1.8f, .1f, .05f, .71f, 5000, 2, 6, 14500, 1.3f, 8, {
+        {250, -15, 0, .02f, .51f, 3.2f, 23, .55f}, {500, -13, 0, .02f, .62f, 3.2f, 23, .55f}, {1000, -9, 0, .02f, .75f, 3.2f, 23, .55f}, {1700, -3.5f, 0, .02f, .71f, 2.9f, 23, .55f},
+        {3000, -1.5f, 0, .02f, 1.04f, 1.9f, 23.5f, .55f}, {5500, 1, 0, .02f, .96f, 1.6f, 23.5f, .55f}, {9000, 2, 0, .02f, .81f, 1.7f, 23, .55f}, {14500, 2, 0, .02f, .74f, 2, 23, .55f}}, .22f, 4.9f},
+    {"High ride", 12.6f, .36f, 14, 6, .35f, 5.9f, .1f, .05f, 1.59f, 8500, 2.5f, 0, 18000, 0, 8, {
+        {250, -29, 0, .02f, .6f, 5.9f, 11, .49f}, {500, -23.5f, 0, .02f, .65f, 5.5f, 11.5f, .49f}, {1000, -18.5f, 0, .02f, .87f, 5.3f, 12, .49f}, {1700, -14, 0, .02f, 1.33f, 5.7f, 10.5f, .49f},
+        {3000, -7, 0, .02f, 1.45f, 5.5f, 11, .49f}, {5500, -2.5f, 0, .02f, 1.85f, 5.9f, 10.5f, .49f}, {9000, 0, 0, .02f, 2.04f, 6, 10, .49f}, {16000, 1.5f, 0, .02f, 2.01f, 5.9f, 10, .49f}}, .18f, 4.4f},
+    {"Clear 8-bit ride", 12.7f, .4f, 14, 5, .35f, 4.8f, .1f, .05f, 6.55f, 8000, 2.3f, 8, 16000, 2.6f, 8, {
+        {250, -13, 0, .02f, .77f, 5.6f, 1.5f, .51f}, {500, -11.5f, 0, .02f, 1.14f, 4.8f, 1, .51f}, {1000, -9, 0, .02f, 2.42f, 4.5f, 0, .51f}, {1700, -6.5f, 0, .02f, 3.3f, 5.5f, 0, .51f},
+        {3000, -2.5f, 0, .02f, 3.3f, 5, 0, .51f}, {5500, 0, 0, .02f, 3.1f, 4.9f, 0, .51f}, {9000, 0, 0, .02f, 2.16f, 4.1f, 1.5f, .51f}, {16000, -.5f, 0, .02f, 1.75f, 3.6f, 2.5f, .51f}}, .2f, 5.5f},
+    {"Electric ride", 12.9f, .4f, 14, 6, .35f, 1.8f, .1f, .05f, .38f, 7500, 1.9f, 0, 18000, 0, 8, {
+        {250, -37.5f, 0, .02f, .58f, 2.8f, 9.5f, .79f}, {500, -26.5f, 0, .02f, .5f, 2.7f, 10.5f, .79f}, {1000, -16, 0, .02f, .43f, 2.2f, 12.5f, .79f}, {1700, -10, 0, .02f, .63f, 2.1f, 12.5f, .79f},
+        {3000, -4, 0, .02f, .9f, 2, 12.5f, .79f}, {5500, .5f, 0, .02f, 1.17f, 1.5f, 13.5f, .79f}, {9000, 0, 0, .02f, .98f, 1.6f, 14, .79f}, {16000, -1.5f, 0, .02f, .88f, 1.9f, 14.5f, .79f}}, .32f, 4.6f},
+    {"Spark ride", 12.9f, .4f, 14, 6, .35f, 1.7f, .1f, .05f, .93f, 10000, 1.4f, 0, 19000, 0, 8, {
+        {250, -35.5f, 0, .02f, .4f, 3.7f, 13.5f, .9f}, {500, -29, 0, .02f, .39f, 3.6f, 14, .9f}, {1000, -22.5f, 0, .02f, .46f, 3.3f, 14.5f, .9f}, {1700, -17, 0, .02f, .79f, 2.9f, 13.5f, .9f},
+        {3000, -11.5f, 0, .02f, 1.17f, 2.8f, 11.5f, .9f}, {5500, -4, 0, .02f, 1.46f, 1.7f, 11.5f, .9f}, {9000, 0, 0, .02f, 1.54f, 1.5f, 11, .9f}, {16000, 1.5f, 0, .02f, 1.55f, 1.5f, 10.5f, .9f}}, .2f, 4.5f},
+    {"Dusty ride", 12.9f, .4f, 14, 5, .35f, 4.3f, .1f, .05f, 6.18f, 3600, 3.3f, 8, 14000, 0, 8, {
+        {250, -27.5f, 0, .02f, 1.6f, 7.2f, 14, .48f}, {500, -27, 0, .02f, 2.28f, 7.5f, 13, .48f}, {1000, -16, 0, .02f, 3.81f, 7.3f, 12, .48f}, {1700, -6, 0, .02f, 4.02f, 5.9f, 12.5f, .48f},
+        {3000, -1.5f, 0, .02f, 4.25f, 5.3f, 13, .48f}, {5500, -1, 0, .02f, 3.62f, 5.4f, 14, .48f}, {9000, -2, 0, .02f, 2.72f, 5.3f, 14, .48f}, {14000, -3.5f, 0, .02f, 2.43f, 5.2f, 14, .48f}}, .17f, 5.5f},
+    {"Funk ride", 12.5f, .4f, 14, 5, .35f, 2.6f, .1f, .05f, 6.78f, 3600, 3.9f, 8, 14500, 0, 8, {
+        {250, -19.5f, 0, .02f, .45f, 3.5f, 12.5f, .7f}, {500, -18.5f, 0, .02f, .6f, 3.3f, 10.5f, .7f}, {1000, -12.5f, 0, .02f, .91f, 3.1f, 7.5f, .7f}, {1700, -5, 0, .02f, .87f, 2.8f, 6.5f, .7f},
+        {3000, -3, 0, .02f, .9f, 2.7f, 5.5f, .7f}, {5500, -2, 0, .02f, .9f, 2.6f, 5.5f, .7f}, {9000, -1, 0, .02f, .76f, 2.4f, 5.5f, .7f}, {14500, -.5f, 0, .02f, .71f, 2.3f, 6, .7f}}, .23f, 5.1f},
+    {"Old break ride", 12.2f, .4f, 14, 5, .35f, 2.4f, .1f, .05f, 2.24f, 5500, 2.8f, 8, 15500, 0, 8, {
+        {250, -28.5f, 0, .02f, .43f, 2.2f, 12, .71f}, {500, -21.5f, 0, .02f, .45f, 2.5f, 11, .71f}, {1000, -12.5f, 0, .02f, .59f, 2.5f, 9.5f, .71f}, {1700, -4, 0, .02f, .86f, 2, 9.5f, .71f},
+        {3000, 0, 0, .02f, .89f, 2.2f, 9.5f, .71f}, {5500, .5f, 0, .02f, .97f, 2.1f, 10.5f, .71f}, {9000, -.5f, 0, .02f, .97f, 2.4f, 11.5f, .71f}, {15500, -2, 0, .02f, .96f, 2.6f, 11.5f, .71f}}, .28f, 4.7f},
+    {"Tight ride", 12.6f, .36f, 14, 6, .35f, 4.8f, .1f, .05f, 6, 8500, 2.8f, 0, 18000, 0, 8, {
+        {250, -10, 0, .02f, .08f, 3, 15, .73f}, {500, -9, 0, .02f, .13f, 3.6f, 18, .73f}, {1000, -7.5f, 0, .02f, .38f, 5.1f, 21, .73f}, {1700, -6, 0, .02f, .64f, 4.3f, 22.5f, .73f},
+        {3000, 0, 0, .02f, .72f, 3.6f, 23.5f, .73f}, {5500, 2.5f, 0, .02f, .8f, 3.6f, 23, .73f}, {9000, 1.5f, 0, .02f, .74f, 3.9f, 22, .73f}, {16000, .5f, 0, .02f, .67f, 4, 22, .73f}}, .26f, 5.8f},
+    {"Tape ride", 12.3f, .36f, 14, 5, .35f, 3.6f, .1f, .05f, 8.62f, 3000, 2.4f, 0, 12500, 0, 8, {
+        {250, -21.5f, 0, .02f, .36f, 3.6f, 2, .62f}, {500, -19.5f, 0, .02f, .39f, 4.4f, 1, .62f}, {1000, -12.5f, 0, .02f, .63f, 5.6f, .5f, .62f}, {1700, -7, 0, .02f, 1.47f, 5.7f, .5f, .62f},
+        {3000, -6.5f, 0, .02f, 2.07f, 5.7f, .5f, .62f}, {5000, -8.5f, 0, .02f, 1.99f, 4.9f, 1.5f, .62f}, {7000, -9.5f, 0, .02f, 1.82f, 4.9f, 2, .62f}, {12500, -10.5f, 0, .02f, 1.71f, 5.3f, 2, .62f}}, .13f, 6.1f},
+    {"22 inch ride", 12.2f, .36f, 14, 6, .35f, 6.6f, .1f, .05f, 5.9f, 7500, 1.5f, 0, 18000, 0, 8, {
+        {250, -3.5f, 0, .02f, .17f, 8, 0, .81f}, {500, -2.5f, 0, .02f, .23f, 7.4f, 0, .81f}, {1000, -3, 0, .02f, .47f, 8, 0, .81f}, {1700, -3.5f, 0, .02f, .87f, 8, 0, .81f},
+        {3000, -1.5f, 0, .02f, 1.46f, 8, 0, .81f}, {5500, -.5f, 0, .02f, 1.86f, 8, 0, .81f}, {9000, -1, 0, .02f, 1.59f, 5.9f, .5f, .81f}, {16000, -.5f, 0, .02f, 1.43f, 4.8f, 2, .81f}}, .44f, 4.5f},
+    {"20 inch ride", 12.2f, .36f, 14, 6, .35f, 3.1f, .1f, .05f, 6.42f, 8500, 2.6f, 0, 18000, 0, 8, {
+        {250, -7.5f, 0, .02f, .24f, 4, 2, .68f}, {500, -6.5f, 0, .02f, .23f, 4.1f, 2.5f, .68f}, {1000, -4, 0, .02f, .2f, 4.4f, 4, .68f}, {1700, -2, 0, .02f, .15f, 4.5f, 2.5f, .68f},
+        {3000, -.5f, 0, .02f, .13f, 4.2f, 2, .68f}, {5500, 0, 0, .02f, .17f, 4.4f, 2, .68f}, {9000, -.5f, 0, .02f, .2f, 3.6f, 3, .68f}, {16000, -1, 0, .02f, .22f, 3.1f, 4, .68f}}, .47f, 4.5f},
+    {"Dark 21 ride", 12.3f, .36f, 14, 5, .35f, 3.8f, .1f, .05f, 3.19f, 6000, 2.2f, 0, 16500, 0, 8, {
+        {250, -16.5f, 0, .02f, .4f, 8, 5, .83f}, {500, -16.5f, 0, .02f, .38f, 8, 5, .83f}, {1000, -11, 0, .02f, .32f, 8, 4, .83f}, {1700, -5.5f, 0, .02f, .25f, 8, 2.5f, .83f},
+        {3000, -4, 0, .02f, .27f, 8, 1.5f, .83f}, {5500, -5, 0, .02f, .4f, 7.8f, 2, .83f}, {9000, -6, 0, .02f, .46f, 5.7f, 3, .83f}, {16000, -6.5f, 0, .02f, .52f, 3.9f, 3.5f, .83f}}, .39f, 5},
+    {"Bright ride", 12.5f, .36f, 14, 6, .35f, 4, .1f, .05f, 8.7f, 7500, 2.4f, 0, 18500, 0, 8, {
+        {250, -27.5f, 0, .02f, .53f, 4.4f, .5f, .71f}, {500, -22.5f, 0, .02f, .56f, 4.7f, 0, .71f}, {1000, -13, 0, .02f, .63f, 5, 0, .71f}, {1700, -4.5f, 0, .02f, .6f, 4.5f, 0, .71f},
+        {3000, -1.5f, 0, .02f, .5f, 4.5f, 0, .71f}, {5500, -2.5f, 0, .02f, .46f, 4.6f, 0, .71f}, {9000, -3.5f, 0, .02f, .44f, 3.8f, 0, .71f}, {16000, -4.5f, 0, .02f, .43f, 3.6f, 0, .71f}}, .14f, 5.7f},
 };
 constexpr int kNumBronzes = sizeof kBronzes / sizeof *kBronzes;
 } // namespace nb

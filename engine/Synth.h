@@ -29,6 +29,7 @@ public:
     void setStep(int i, const Step& s) { seq[i] = s.pack(); }
 
     std::atomic<bool> leaning{false}; // see Patch: set for projects from before 1.4, saved with them
+    std::atomic<bool> taps{true};     // see noteOff(): off for projects from before 1.17, saved with them
     FxOrder fxOrder() const { return unpackOrder(fx.order); }
     void setFxOrder(const FxOrder& o) { if (validOrder(o)) fx.order = packOrder(o); }
     Compressor& compressor() { return fx.comp; } // solo and meters
@@ -171,7 +172,7 @@ public:
         return best;
     }
     void noteOff(int i) {
-        if (clock - downAt[i] < (int64_t)(.001 * patch.sr) && fingers()) { early[i] = anyEarly = true; return; }
+        if (clock - downAt[i] < (int64_t)(.001 * patch.sr) && (fingers() || taps.load(std::memory_order_relaxed))) { early[i] = anyEarly = true; return; }
         if (arp.was && !arpOn()) arpOff();
         if (isKey[i]) { keyDown[i] = false; if (!(chopsOn() ? chopLive.hold != 0 : norm[ArpHold] > .5f)) arpForget(i); return; } // Hold keeps it in the arpeggio or the phrase
         if (!voices[i].active) return;
@@ -179,8 +180,8 @@ public:
         if (chords() && waiting(i)) { voices[i].orphan = true; return; }
         if (!giveBack(i)) voices[i].release();
     }
-    // A quick tap can go down and up inside one audio block, with nothing rendered in between: the note was over before it had begun, and silent. On a piano, a guitar or a bass it is as long as the
-    // shortest tap a finger makes, 20 ms (1.16). The other sounds stay as they were, to the sample.
+    // A quick tap can go down and up inside one audio block, with nothing rendered in between: the note was over before it had begun, and silent. It is as long as the shortest tap a finger makes, 20 ms:
+    // on pianos, guitars and basses since 1.16, on every sound since 1.17. A project from before that stays silent there, so it plays as it did, until a preset is picked in it.
     bool fingers() const { const int f = familyOf(modelNow()); return f == FamPiano || f == FamGuitar; }
     void earlyOff() { anyEarly = false; for (int i = 0; i < kVoices; ++i) if (early[i]) { if (clock - downAt[i] < (int64_t)(.02 * patch.sr)) anyEarly = true; else { early[i] = false; noteOff(i); } } }
     void kill(int i) {

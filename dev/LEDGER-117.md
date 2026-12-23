@@ -49,3 +49,20 @@ velocity. Then each its own: see the words on the page. Level with the preset wi
 |---|---|---|---|---|
 | as they are | -10.6 to -4.9 dB | 0.4 to 1.1 dB | 0.13 to 0.75 oct | 0.40 down, 0.14 to 0.35 up |
 | suggestions | -6.7 to -2.5 dB | 0.9 to 2.0 dB | 0.13 to 0.85 oct | 0.40 down, 0.11 to 0.37 up |
+
+Round 2 is drafted: `dev/run-117/round2-draft.txt` (22 presets: stabs, chord patterns and the rest of the Synth group's super saws) with their phrases in `round2-phrases.txt`.
+It waits for the picks in round 1. `Arctic Supersaw` and `Festival Stack` are in 1.16's reel, which he approved, and stay.
+
+## Fault 1: a loud chord ran into the limiter (2026-12-23)
+
+The limiter's gain follows every peak at once, so a chord far over 1.0 gets rough in its first milliseconds: `Pizzicato Strings` in the first reel of 1.16. `dev/bench/loud117.cpp` plays five keys on
+every preset (two where a preset builds the chord by itself, one on basses) at its level and 12 dB quieter, and gives what the limiter added. At velocity .8 the pizzicato he heard as distorted had -35 dB.
+73 presets were over -42 dB. Tried first: a limiter that eases in over 0.2 to 2 ms. It gains 1 to 8 dB on some presets, loses as much on others, and lets peaks of +7 dB out, so the limiter stays as it is.
+Done: these presets are 0.5 to 4 dB quieter (`dev/run-117/loud-chords.txt`, `tools/loud_117.py`), 45 of them by 1.5 dB or less. All synth presets are under -42 dB now, except `Hard Pluck` and `Exact Pluck` (-38, they were at -24 and -21;
+more than 4 dB would make them too quiet next to the others). Guitars and acoustic pianos were not touched. A project saves its own level, so older ones are as loud as they were.
+**For a new preset:** `HARD=.8 /tmp/loud117 "Name"` must stay under -42.
+
+## Fault 2: a very quick tap was silent on synth sounds (2026-12-23)
+
+A key that goes down and up inside one audio block had ended before anything was rendered. 1.16 gave such a tap 20 ms on pianos, guitars and basses; now every sound has it (`Synth::noteOff`, `taps`). Older projects have it off
+(flag 128 in the header is missing) and play such a note as before, silent, until a preset is picked in them. Test: "a tap shorter than an audio block sounds on the synth's own sounds too".

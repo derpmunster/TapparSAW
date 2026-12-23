@@ -1,0 +1,22 @@
+Future Chord@new|O1Voices=9|O1Detune=.28|O1Mix=.9|O1Sep=.9|O2Wave=0|O2Voices=7|O2Detune=.32|O2Width=1|O2Sep=1|O2Level=.3|O3Wave=3|O3Oct=1|O3Level=.24|MAmount=.3|Cutoff=4200|FEnv=.3|EHiF=9000|EHiG=1.5|RvMix=.24|RvDecay=2.4
+Rave Pattern@new|O1Sep=.7|O1Width=1|O2Voices=5|O2Detune=.3|O2Width=1|O2Sep=1|DistMix=.16|Cutoff=1900|VelFilter=.4
+Filter House Chord@new|O1Voices=9|O1Width=1|O1Sep=.6|O2Voices=5|O2Detune=.25|O2Width=1|O2Sep=.8|Cutoff=850|DistMix=.07|RvMix=.1|RvDecay=1.4|RvSize=.5|RvAir=.5|L2To=4|L2Amt=.3|L2Wave=0|L2Rate=.12|BassMono=1
+French Touch@new|O1Voices=9|O1Width=1|O1Sep=.7|O2Voices=3|O2Detune=.2|O2Width=1|O2Sep=.6|O3Width=1|O3Sep=1|DistMix=.14|E2G=-3|Reso=.3|RvMix=.08|RvDecay=1.2|RvSize=.4|VelFilter=.3
+Hoover Classic@new|O1Width=1|O1Sep=.5|O3Voices=5|O3Width=1|O3Sep=.9|VelFilter=.35|UDrift=.2|RvMix=.2|RvDecay=2.4
+Paper Planes@new|O1Voices=7|O1Width=1|O1Sep=.5|O2Voices=3|O2Detune=.14|O2Width=1|O2Sep=.8|DistMix=.1|O3Wave=3|O3Oct=1|O3Level=.18|RvMix=.2|RvDecay=2.2|NoiseLevel=.03
+Neon Boulevard@new|O1Sep=.5|O2Voices=3|O2Detune=.15|O2Width=1|O2Sep=.7|O3Wave=0|O3Oct=1|O3Level=.2|O3Voices=2|O3Detune=.12|DlMix=.14|RvMix=.24|RvDecay=2.8|L2To=4|L2Amt=.2|L2Wave=0|L2Rate=.09
+Stab Pattern Two@new|O1Voices=9|O1Width=1|O1Sep=.7|O2Voices=5|O2Detune=.3|O2Width=1|O2Sep=.9|O3Wave=3|O3Oct=1|O3Level=.22|DistMix=.08|RvSize=.6|RvDecay=2|BassMono=1
+Phase Locked Keys@new|O1Width=1|O1Sep=.5|O2Voices=3|O2Detune=.1|O2Width=1|O2Sep=.6|ChMix=.35|RvMix=.18|RvDecay=1.8
+Hyper Chop@new|O1Sep=.7|O2Voices=5|O2Detune=.35|O2Width=1|O2Sep=1|DistMix=.1|VelFilter=.35|FEnv=.22|FDec=140|FSus=.3|DlMix=.1|DlTime=3|DlFeed=.3|DlFilter=3|DlCut=700
+Chord Gate@new|O1Voices=9|O1Width=1|O1Sep=.8|O2Voices=5|O2Detune=.35|O2Width=1|O2Sep=1|O3Wave=3|O3Oct=1|O3Level=.2|FEnv=.22|FDec=160|FSus=.3|VelFilter=.35|L2To=4|L2Amt=.3|L2Wave=0|L2Rate=.08|DlFilter=3|DlCut=600
+Rising Tide Chords@new|O1Sep=.7|O2Width=1|O2Sep=1|O3Wave=3|O3Oct=1|O3Level=.2|RvMix=.26|RvDecay=3|DlFilter=3|DlCut=600
+Parallel Majors@new|O1Width=1|O1Sep=.7|O1Detune=.24|Cutoff=1900|VelFilter=.4|DlFilter=3|DlCut=500|EHiG=0
+Chord Machine@new|O1Sep=.8|O2Wave=3|O2Oct=1|O2Level=.22|O3Width=1|O3Detune=.3|VelFilter=.4|DlFilter=3|DlCut=600|Cutoff=3700
+Suspended Stab@new|O1Width=1|O1Sep=.8|Cutoff=3000|VelFilter=.4|DlMix=.24|DlFilter=3|DlCut=500|RvMix=.28|RvDecay=2.6
+Pulse of the City@new|O1Sep=.7|O2Width=1|O2Sep=.7|O3Wave=3|O3Oct=1|O3Level=.2|VelFilter=.35|L2To=4|L2Amt=.3|L2Wave=0|L2Rate=.1|RvMix=.2|RvDecay=2.8
+Midnight Stabs@new|O1Sep=.7|O1Detune=.25|Cutoff=1900|DistMix=.1|RvMix=.26|RvDecay=3.2|O3Wave=0|O3Oct=3|O3Level=.14|O3Voices=5|O3Detune=.3|O3Width=1|O3Sep=1
+Reverb Crusher@new|O1Voices=9|O1Sep=.6|O2Voices=5|O2Width=1|O2Sep=1|DistMix=.22|VelFilter=.4|O3Wave=3|O3Oct=1|O3Level=.2
+Glass Skyline@new|O1Voices=11|O1Sep=.8|O2Voices=3|O2Detune=.12|O2Width=1|O2Sep=.8|O3Wave=3|O3Oct=1|O3Level=.2|MAmount=.32|RvMix=.3|EHiF=9000|EHiG=2|L2To=4|L2Amt=.2|L2Wave=0|L2Rate=.09
+Fifth Stack@new|O1Voices=12|O1Sep=.7|O3Wave=0|O3Oct=3|O3Level=.18|O3Voices=5|O3Detune=.3|O3Width=1|O3Sep=1|RvMix=.18|RvDecay=1.9
+Neon Stutter@new|O1Sep=.8|O2Voices=5|O2Width=1|O2Sep=1|O3Wave=3|O3Oct=1|O3Level=.18|RvMix=.18|RvDecay=2|VelFilter=.35
+Five Against Four@new|O1Width=1|O1Sep=.8|O2Voices=3|O2Detune=.15|O2Width=1|O2Sep=.8|VelFilter=.4|O3Wave=3|O3Oct=1|O3Level=.2|DlFilter=3|DlCut=500

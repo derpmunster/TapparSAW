@@ -1,0 +1,74 @@
+# name|dB quieter: presets whose loud chord (five keys at velocity .8) ran into the limiter, measured with HARD=.8 loud117
+Acid Pluck|0.5
+Afro Call|2.0
+Afro Marimba|1.0
+Ascension|2.0
+Boom Bap Horns|3.5
+Brass Ostinato|0.5
+Brass Pluck|1.5
+Brass Stabs|2.0
+Bright Harp Pluck|1.5
+Clarinet Bounce|1.0
+Daybreak Pluck|2.5
+Eventide|1.0
+Exact Pluck|4.0
+FM Chord Stabs|1.0
+First Light|0.5
+Flute Stab|4.0
+Funk Horns|0.5
+Funky Reed Chops|2.5
+Future Pluck|1.5
+Garage Organ Reed|2.0
+Garage Pizz|1.5
+Glide Path|0.5
+Hard Pluck|4.0
+Hey Pluck|4.0
+Highland Air|0.5
+House Horn Stab|4.0
+Jungle Horn Stab|3.5
+Jungle Pizz|0.5
+Left Hand Right Hand|2.5
+Lucid Pluck|0.5
+Metal Pluck|2.0
+Minimal Blips|1.5
+Minimal Pizz|2.5
+Minor Drop|1.0
+Morning Star|0.5
+Muted Harp|1.0
+Muted Horn Stab|1.5
+Neon Rain|0.5
+Noise Tick|2.5
+Offbeat Horns|2.0
+Oh Chop|2.0
+Organ Bounce Reed|2.5
+Phase Locked Keys|0.5
+Piano House Rhythm|1.0
+Pizzicato|1.0
+Pop Brass Hits|0.5
+Prism Pluck|2.0
+Progressive Pluck|0.5
+Pulse Brass Stab|2.5
+Ragga Brass|1.5
+Rapture Pluck|0.5
+Reed Piano|1.5
+Reed Pluck|2.5
+Reed Riff|0.5
+Saw Brass Stab|0.5
+Sax Stab|2.5
+Scat Pluck|2.0
+Shard Burst|2.0
+Short Pluck|0.5
+Silver Rain|2.0
+Sky Pluck|2.0
+Soul Reed|0.5
+Squashed Echo|2.5
+Stadium Pluck|4.0
+Tidal Light|1.0
+Tropical Flute Pluck|1.5
+Trumpet Shots|3.0
+Vox Chop|1.5
+Water Drop|3.0
+Wide Reed|0.5
+Wood Block|0.5
+Yeah Stab|3.0
+Zap|0.5

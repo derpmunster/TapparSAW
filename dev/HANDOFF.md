@@ -241,11 +241,11 @@ The owner on 1.13's reel: "especially the distorted guitars still sound like mid
 - `dev/enginetest.sh` runs the whole engine test in three minutes on four cores; `dev/enginetest.sh 455 533` only the blocks that start between those lines.
 - Heard by the classifier only, for the next round: Compressed Country and Country Twang (bridge pickup, no amp) and the nylon guitars high on the neck read as banjo or mandolin as often as guitar, in 1.13 as well.
 
-## 1.15.0: installers (made 2026-12-22, the draft on the 23rd)
+## 1.15.0: installers (published 2026-12-23)
 The owner's brief, "make it a core deliverable for all future builds", as the prompt `installer/Installer prompt.md` in the project files, and "Run it". "Releases", "The installers" above says how it works now. 1.15.0 sounds exactly like 1.14.0.
 - The first whole build is run 51191186622 (4211ab2): every check passed on Windows, on an Intel Mac and on Apple Silicon.
 - The draft is from run 51200352785 on 8fa1929 (the first try lost its connection while fetching the VST3 kit, which now tries three times). Checked on the six files themselves: versions, guide, 1,800 MIDI files, macOS 10.15 and 11, and that each installer holds exactly its zip's files. The Mac package passed on macOS 15 (Intel) and 26 (Apple Silicon).
-- The owner chose "Make the draft now" on 2026-12-23, before any guitar changes. So 1.15.0 has 1.14.0's sounds and its reel (`FOR=1.15` with `reel_114`), and he tries the Windows installer on his own PC from the draft before he publishes.
+- The owner chose "Make the draft now" on 2026-12-23, before any guitar changes. So 1.15.0 has 1.14.0's sounds and its reel (`FOR=1.15` with `reel_114`). He published it at 00:19 UTC. The next x.y version needs a reel of its own again, and a new "New in this version" line in `dev/release-notes.md`.
 - Windows: one page with a line for each FL Studio, the VST3, the app and a desktop shortcut, then Install and Finish. It remembers the choices, and running it again is how a new FL Studio gets the plugin. A line that is unticked leaves an older copy where it is. If a program holds one of our files, it says which program and changes nothing.
 - Mac: Continue, Install, the password, Close; the choices are behind Customize. The page that asks where to install is left out by `rootVolumeOnly` without a `domains` element in `installer/mac/distribution.xml`.
 - Found on the way: every GitHub Mac, Intel and Apple Silicon, has System Integrity Protection off, so what App Management does to a package cannot be tried there. Removing 1,800 files with a `sudo rm` each took a minute, with one `xargs` a second. GitHub's Mac build itself moved to `macos-15-intel`, which gets a machine at once and builds both kinds.

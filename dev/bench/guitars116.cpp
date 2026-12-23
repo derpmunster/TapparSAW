@@ -119,7 +119,7 @@ static void line(int preset, const char* folder) {
           else { const int b = K.model == MUkulele ? 0 : K.model == MMandolin ? 5 : K.model == MBanjo ? 5 : 0; static const int c[4][4] = {{5, 12, 17, 20}, {1, 13, 17, 20}, {8, 12, 15, 20}, {3, 10, 15, 19}}; for (int q = 0; q < 4; ++q) { const int k0 = K.low + b; play({k0 + c[q][0] + (K.model == MUkulele ? 0 : 0), k0 + c[q][1], k0 + c[q][2], k0 + c[q][3]}, .9, .1, .75f); play({k0 + c[q][2]}, .23, .02, .7f); play({k0 + c[q][3]}, .23, .02, .75f); play({k0 + c[q][3] + 2}, .23, .02, .65f); play({k0 + c[q][3] + 4}, .23, .02, .8f); } }
           r.run(1); std::printf("\t\t\t\t\t");
       }
-      double top = 0; for (size_t i = 0; i < r.L.size(); ++i) top = std::max(top, (double)std::max(std::fabs(r.L[i]), std::fabs(r.R[i]))); const int dt = (int)std::lround(toReal(DistType, r.s.norm[DistType])); std::printf("\t%.1f\t%.2f\t%.2f\n", loudness(r.L, r.R), top, dt == Effects::CleanAmp ? 0. : toReal(DistMix, r.s.norm[DistMix]));
+      double top = 0; for (size_t i = 0; i < r.L.size(); ++i) top = std::max(top, (double)std::max(std::fabs(r.L[i]), std::fabs(r.R[i]))); const int dt = (int)std::lround(toReal(DistType, r.s.norm[DistType])); std::printf("\t%.1f\t%.2f\t%.2f\n", loudness(r.L, r.R), top, dt == Effects::CleanAmp ? (toReal(DistDrive, r.s.norm[DistDrive]) >= .55f ? .25 : 0.) /* turned up: on the edge */ : toReal(DistMix, r.s.norm[DistMix]));
       if (folder) { std::string n = P.name; for (char& ch : n) if (ch == ' ' || ch == '/') ch = '_'; wav(std::string(folder) + "/" + n + ".wav", r.L, r.R); } }
     std::fflush(stdout);
 }

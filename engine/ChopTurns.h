@@ -6,10 +6,10 @@
 // (included by Chops.h, inside namespace engine, after ChopHands.h)
 
 enum { kTurnDouble, kTurnDrop, kTurnGrace, kTurnPair, kTurnScratch, kTurnEarly, kTurnStop, kTurnWalk, kTurnLean, kTurnLift, kTurnThumb, kTurnRake, kTurnMordent, kTurnSlur, kTurnPush, kTurnLate, kTurnOther, kTurnOctave, kTurns };
-// How readily each of the ten styles does it, 0 to 9: a stroke in two, a weak stroke let go, a hammer-on into a note, a second string along with it, strokes over damped strings, a chord that comes
+// How readily each of the eleven styles does it, 0 to 9: a stroke in two, a weak stroke let go, a hammer-on into a note, a second string along with it, strokes over damped strings, a chord that comes
 // early, a stop, a walk to the top, an accent moved, the palm lifted, the thumb along with a treble string, a rake over dead strings, a quick turn, a hammer-on in place of a stroke, a note that
 // comes early, one that hangs back, another string of the same grip, a bass note's octave
-inline const char* const kTurnLikes[10] = {"242232124002044225", "216422341216333422", "422322342603133223", "611000463900241012", "136220072030152252", "332031342030025243", "030030223000012311", "035222222030233442", "333232133230024253", "320031304220012144"};
+inline const char* const kTurnLikes[11] = {"242232124002044225", "216422341216333422", "422322342603133223", "420244346501013123", "611000463900241012", "136220072030152252", "332031342030025243", "030030223000012311", "035222222030233442", "333232133230024253", "320031304220012144"};
 inline const int8_t kTurnMost[kTurns] = {9, 9, 3, 2, 3, 2, 1, 2, 9, 3, 3, 1, 1, 4, 3, 2, 6, 3}; // in one time round, up to the middle of the knob
 
 struct ChopTurns {
@@ -68,7 +68,7 @@ struct ChopTurns {
                 if (i < 0) return false; ChopNote& x = note(i); const int key = chopLickKey(info, x); by = x.deg > 1 && fits(key - 2) && !(fits(key - 1) && d.next() < .5f) ? 2 : 1; const float g = (56 + 24 * d.next()) * ms;
                 ChopNote y = x; y.at -= g; y.len = g; y.deg = (int8_t)(x.deg - by); y.vel *= .94f; x.how = as(x.how & 0x80, kPlayHammer); x.vel *= .92f; for (int k = 0; k < n; ++k) if (out[k].str == y.str && out[k].at < y.at && out[k].at + out[k].len > y.at) out[k].len = y.at - out[k].at; put(y); return true; }
             case kTurnPair: { // the string next to it, a third or a fourth higher, under the same hand
-                if (info.inst == kLickBass) return false; auto mate = [&](const ChopNote& x) { const int s = x.str + 1; if (s > strings || (info.inst == kLickBanjo && s == 5)) return -1; int best = -1; for (int f = std::max(0, x.deg - 2); f <= x.deg + 2; ++f) { const int step = open(s) + f - chopLickKey(info, x); if (step < 3 || step > 5 || !fits(open(s) + f) || (f == 0 && x.deg > 3)) continue; if (best < 0 || (info.sub == 1 || info.sub == 2 || info.sub == 3) == (step == 5)) best = f; } return best; };
+                if (info.inst == kLickBass) return false; auto mate = [&](const ChopNote& x) { const int s = x.str + 1; if (s > strings || (info.inst == kLickBanjo && s == 5)) return -1; int best = -1; for (int f = std::max(0, x.deg - 2); f <= x.deg + 2; ++f) { const int step = open(s) + f - chopLickKey(info, x); if (step < 3 || step > 5 || !fits(open(s) + f) || (f == 0 && x.deg > 3)) continue; if (best < 0 || (info.sub >= 1 && info.sub <= 4) == (step == 5)) best = f; } return best; };
                 const int i = pick(from, to, [&](int k) { return one(k) && still(k) && chopKind(note(k)) == kPlayPick && (note(k).how >> 3 & 3) == 0 && note(k).str >= 3 - (strings == 4) && hit[k].vel > .75f * loud && std::min(note(k).len, gap(k)) / ms > 120 && mate(note(k)) >= 0; });
                 if (i < 0) return false; ChopNote y = note(i); const int f = mate(y); y.deg = (int8_t)f; ++y.str; y.vel *= .88f; for (int k = 0; k < n; ++k) if (out[k].str == y.str && out[k].at < y.at && out[k].at + out[k].len > y.at) out[k].len = y.at - out[k].at; put(y); return true; }
             case kTurnScratch: { // the hand keeps moving where the chord is silent, and brushes the damped strings
@@ -85,7 +85,7 @@ struct ChopTurns {
             case kTurnWalk: { // two steps lead into the first note of what follows
                 int top = -1; for (int i = 0; i < m && top < 0; ++i) if (std::fabs(hit[i].at - (after > end - .1f ? 0 : after)) < .1f) top = i; if (top < 0 || hit[top].dead || hit[top].harm) return false;
                 const ChopNote goal = out[hit[top].from]; if (goal.str < 1) return false; const float step = 6 / ms < 265 ? 6 : 3, t = after - 2 * step; int in = 0, line = 0, palm = 0; for (int i = 0; i < m; ++i) if (hit[i].at >= t - .05f && hit[i].at < after - .05f) { ++in; if (hit[i].tied || hit[i].harm) return false; line += one(i); palm = std::max(palm, hit[i].palm ? out[hit[i].from].how >> 3 & 3 : 0); }
-                if (line > 1 || (i0(t) >= 0 && hit[i0(t)].tied)) return false; const int key = chopLickKey(info, goal); int f[2]; const bool chromatic = d.next() < (info.sub == 1 || info.sub == 2 || info.sub == 3 ? .3f : .12f);
+                if (line > 1 || (i0(t) >= 0 && hit[i0(t)].tied)) return false; const int key = chopLickKey(info, goal); int f[2]; const bool chromatic = d.next() < (info.sub >= 1 && info.sub <= 4 ? .3f : .12f);
                 auto way = [&](int side) { int at = key, k = 0; while (k < 2) { at += side; if (std::abs(at - key) > 5) return false; if (chromatic || fits(at)) f[1 - k++] = at - open(goal.str); } return std::min(f[0], f[1]) >= 0 && std::max(f[0], f[1]) <= 15 && std::abs(f[0] - goal.deg) <= 4; };
                 const int first = d.next() < .62f ? -1 : 1; if (!way(first) && !way(-first)) return false; lift(t, after); quiet(t);
                 for (int k = 0; k < 2; ++k) { ChopNote y{t + k * step, step * .93f, (int8_t)f[k], 0, std::clamp(goal.vel * (.8f + .08f * k), .1f, 1.f)}; y.str = goal.str; y.how = (uint8_t)(kPlayPick | palm << 3 | (k && step < 4 ? 2 << 5 : 0)); put(y); }
@@ -131,7 +131,7 @@ struct ChopTurns {
 
     // `often`: how many changes a bar gets on average; `room`: how many times as many of one kind it may be.
     void play(long pass, uint32_t seed, int index, float often, float room) {
-        const int bars = (int)std::lround(end / bar); int had[kTurns] = {}; const char* likes = kTurnLikes[std::clamp((int)info.sub, 0, 9)];
+        const int bars = (int)std::lround(end / bar); int had[kTurns] = {}; const char* likes = kTurnLikes[std::clamp((int)info.sub, 0, 10)];
         for (int b = 0; b < bars; ++b) {
             d.s = chopHash(seed, (uint32_t)index, (uint32_t)(pass * bars + b), 601); d.next(); const bool last = b == bars - 1, four = (b & 3) == 3; int k = (int)(often * (last ? 1.35f : four ? 1.15f : 1.f) + d.next()); uint32_t here = 0;
             for (int tries = 0; k > 0 && tries < 16; ++tries) { float w[kTurns], sum = 0; for (int q = 0; q < kTurns; ++q) { w[q] = (room < 1.5f && here >> q & 1) || had[q] >= kTurnMost[q] * room || (q == kTurnStop && !four && !last) || (q == kTurnWalk && !(b & 1)) ? 0.f : (float)(likes[q] - '0') * (q == kTurnWalk && (four || last) ? 2.5f : 1.f); sum += w[q]; }

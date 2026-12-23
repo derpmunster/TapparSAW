@@ -28,7 +28,8 @@ A step:
     z the edge of the pick scrapes along the string for as long as it lasts, faster and faster: no note
     t tremolo for as long as it rings   < early   > late   d u the pick's way   * into the echo
 
-A header may also say: ring over (every string rings until it is used again), hand fingers, palm m, vel .7, grid 12, dyn 1:.8 5:1 8:.9 (louder and softer by bar), rate 12 (tremolo strokes a second), time 3 (eight bars of three beats)
+A header may also say: ring over (every string rings until it is used again), hand fingers, palm m, vel .7, grid 12, dyn 1:.8 5:1 8:.9 (louder and softer by bar), rate 12 (tremolo strokes a second), time 3 (eight bars of three beats),
+accents 45 (how far ! and ' go, in per cent: a driven guitar is picked far more evenly than an acoustic one)
 """
 import re, sys
 ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
@@ -36,7 +37,7 @@ KINDS = ['guitar', 'banjo', 'mandolin', 'ukulele', 'bass']
 STRINGS = {'guitar': 'EADGBH', 'banjo': 'DGBHF', 'mandolin': 'GDAE', 'ukulele': 'CEGA', 'bass': 'EADGL'}
 OPEN = {'guitar': [40, 45, 50, 55, 59, 64], 'banjo': [50, 55, 59, 62, 67], 'mandolin': [55, 62, 69, 76], 'ukulele': [60, 64, 67, 69], 'bass': [40, 45, 50, 55, 35]}
 FRETS = {'guitar': 15, 'banjo': 14, 'mandolin': 14, 'ukulele': 10, 'bass': 14}  # as written: a capo may add seven
-STYLES = ['Funk and soul', 'Blues', 'Rock', 'Metal', 'Country and folk', 'Latin', 'Reggae and dub', 'Hip-Hop and lo-fi', 'Pop and indie', 'Dance']
+STYLES = ['Funk and soul', 'Blues', 'Rock', 'Punk', 'Metal', 'Country and folk', 'Latin', 'Reggae and dub', 'Hip-Hop and lo-fi', 'Pop and indie', 'Dance']
 ROLES = ['bass', 'chords', 'lead', 'arp']
 SCALES = {'minor': 0, 'major': 1, 'dorian': 2, 'phrygian': 3, 'mixolydian': 4, 'lydian': 5, 'harmonic': 6, 'melodic': 7}
 STEPS = [[0, 2, 3, 5, 7, 8, 10], [0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 9, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 5, 7, 9, 10], [0, 2, 4, 6, 7, 9, 11], [0, 2, 3, 5, 7, 8, 11], [0, 2, 3, 5, 7, 9, 11]]
@@ -47,7 +48,7 @@ PICK, DOWN, UP, CHK, HAMMER, SLIDE, HARM, BEND = range(8)
 TICKS = 192  # a bar of four beats
 
 class Lick:
-    def __init__(k, name): k.name = name; k.head = dict(strum='even', loose=10, late=6, ring='line', hand='pick', palm=0, vel=.74, grid=16, swing=0, rate=12, dyn=None, major=None, time=4); k.voice = {}; k.bars = {}; k.notes = []; k.warn = []
+    def __init__(k, name): k.name = name; k.head = dict(strum='even', loose=10, late=6, ring='line', hand='pick', palm=0, vel=.74, grid=16, swing=0, rate=12, dyn=None, major=None, time=4, accents=100); k.voice = {}; k.bars = {}; k.notes = []; k.warn = []
 
 def read(path):
     out = []; k = None
@@ -74,7 +75,7 @@ def header(k, line):
         elif w in ROLES: h['role'] = w
         elif a[0] in PCS: h['root'] = PCS[a[0]]; h['scale'] = SCALES[a[1]]; h['major'] = (a[2] == 'major') if len(a) > 2 else STEPS[SCALES[a[1]]][2] == 4
         elif a[-1] == 'bpm': h['bpm'] = int(a[0])
-        elif a[0] in ('swing', 'loose', 'late', 'grid', 'rate', 'time'): h[a[0]] = int(a[1])
+        elif a[0] in ('swing', 'loose', 'late', 'grid', 'rate', 'time', 'accents'): h[a[0]] = int(a[1])
         elif a[0] == 'vel': h['vel'] = float(a[1])
         elif a[0] == 'palm': h['palm'] = {'n': 1, 'm': 2, 'M': 3}[a[1]]
         elif a[0] in ('strum', 'ring', 'hand'): h[a[0]] = a[1]
@@ -110,8 +111,8 @@ def play(k):
             ringing.pop(s, None)
     def level(mk, t, base):
         v = base
-        if '!' in mk: v = min(1., v * 1.36)
-        if "'" in mk: v *= .76
+        if '!' in mk: v = min(1., v * (1 + .36 * h['accents'] / 100))
+        if "'" in mk: v *= 1 - .24 * h['accents'] / 100
         if ',' in mk: v *= .48
         for m in mk:
             if m[0] == ':': v = int(m[1:]) / 100

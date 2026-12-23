@@ -135,6 +135,17 @@ inline int chopLickFeel(ChopNote* out, int n, int bars, long pass, const ChopInf
     return n;
 }
 
+// The fretting hand is in one place at a time (1.16): a stroke on far frets ends what it was holding until then, on whichever strings. `reach`: how far the lick itself makes it stretch, 5 frets at least.
+inline bool chopPressed(const ChopNote& x) { return x.deg > 0 && chopKind(x) != kPlayHarmonic && chopKind(x) != kPlayChk; }
+template <class F> void chopGrips(ChopNote* out, int n, float together, F&& each) { // sorted by time; each(first note of the stroke, the one after its last, lowest and highest fret of the stroke, and of everything still held)
+    for (int i = 0; i < n;) { int j = i, a = 99, b = 0; for (; j < n && out[j].at < out[i].at + together; ++j) if (chopPressed(out[j])) { a = std::min(a, (int)out[j].deg); b = std::max(b, (int)out[j].deg); }
+        int lo = a, hi = b; if (b) for (int k = 0; k < i; ++k) if (chopPressed(out[k]) && out[k].at + out[k].len > out[i].at + .1f * together) { lo = std::min(lo, (int)out[k].deg); hi = std::max(hi, (int)out[k].deg); } if (b) each(i, a, b, lo, hi); i = j; }
+}
+inline int chopReach(ChopNote* out, int n) { int reach = 5; chopGrips(out, n, .5f, [&](int, int, int, int lo, int hi) { reach = std::max(reach, hi - lo); }); return reach; }
+inline void chopOneHand(ChopNote* out, int n, int reach, float together) {
+    chopGrips(out, n, together, [&](int i, int a, int b, int lo, int hi) { if (hi - lo > reach) for (int k = 0; k < i; ++k) { ChopNote& x = out[k]; if (chopPressed(x) && x.at + x.len > out[i].at && (x.deg < b - reach || x.deg > a + reach)) x.len = std::max(.03f, out[i].at - x.at); } });
+}
+
 // Where along the strings the picking hand is, and how fast it crosses them (1.16). It wanders from bar to bar, digs in nearer the bridge for an accent, rests nearer the neck for a soft stroke, and
 // tears through the strings when it means it. On the finished pass, in beats: `u` is a beat as written.
 inline void chopTouch(ChopNote* out, int n, float u, long pass, const ChopInfo& info, uint32_t seed, int index, float vary) {

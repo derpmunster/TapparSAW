@@ -5,7 +5,7 @@ Writes engine/PresetTags.h. Run again after adding presets; the table at the bot
 import re, sys
 
 STYLES = ["Trance", "Progressive", "Drum & Bass", "Jungle", "Dubstep", "House", "Techno", "Hardstyle",
-          "Synthwave", "New Wave", "Disco & Funk", "Chillout", "Ambient", "Cinematic", "Pop", "Hip Hop"]
+          "Synthwave", "New Wave", "Disco & Funk", "Chillout", "Ambient", "Cinematic", "Pop", "Hip Hop", "Rock", "Metal"]  # the last two since 1.16
 LIKES = ["Supersaw", "Brass", "Strings", "Piano & Keys", "Organ", "Bells & Mallets", "Voice & Choir", "Woodwind", "Plucked", "Pure Synth", "Guitar"]  # Guitar since 1.12
 
 STYLE_WORDS = {
@@ -104,6 +104,12 @@ for name, t in named_113.TAGS.items():
 import tunings_113  # 1.13: the two tuning sounds (drop D, DADGAD)
 for name, t in tunings_113.TAGS.items():
     st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
+
+import riffs_116  # 1.16: the driven guitars with a riff of their own, and Rock and Metal for the older ones
+for name, t in riffs_116.TAGS.items():
+    st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
+for name, new in riffs_116.OLDER.items():
+    st, like = HAND[name].split(";"); new = [x.strip() for x in new.split(",")]; HAND[name] = ", ".join((new + [x.strip() for x in st.split(",") if x.strip() not in new])[:3]) + ";" + like
 
 def presets(path):
     s = open(path, encoding="utf-8").read()

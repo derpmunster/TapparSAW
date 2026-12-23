@@ -665,7 +665,7 @@ bass, Rock, bass, E minor, 126 bpm, loose 5, late 2, vel .76
 8 | A3! - A3' - | A3_ . A2 - | A2! - - - | D0_ . D1_ . |
 
 == Punk Bass Line
-bass, Rock, bass, A major, 178 bpm, loose 5, late 0, vel .8
+bass, Punk, bass, A major, 178 bpm, loose 5, late 0, vel .8
 1 | E5! - E5' - | E5 - E5' - | E5! - E5' - | E5 - E5' - |
 2 | E5! - E5' - | E5 - E5' - | E5! - E5' - | A2 - A4 - |
 3 | A5! - A5' - | A5 - A5' - | A5! - A5' - | A5 - A5' - |
@@ -817,3 +817,405 @@ bass, Dance, bass, E minor, 174 bpm, hand fingers, loose 5, late 3, vel .76
 6 | A0! - - - | - - . A2' | A3_ . D0_ . | D2 - - . |
 7 | D5! - - - | D4 - D2 - | D0_ . D2 - | - - . . |
 8 | A3! - - - | A2 - - . | D0_ D2_ . D0' | A2_ A0_ E3_ . |
+
+# ---- driven guitars (1.16, asked for on 2026-12-23): metal, punk and rock. Riffs breathe: what the palm holds down is quiet and short, what comes out from under it rings, and the hand scratches where it waits ----
+
+== Thrash Riff
+guitar, Metal, chords, E phrygian, 176 bpm, strum fast, loose 9, late 0, vel .78, accents 45
+E5  0 2 2 x x x
+F5  1 3 3 x x x
+F#5 2 4 4 x x x
+G5  3 5 5 x x x
+A5  5 7 7 x x x
+Bb5 6 8 8 x x x
+1 | E0M! - E0M' E0M' | E0M - F5v_! . | E0M! - E0M' E0M' | G5v_! . F5v_ . |
+2 | E0M! - E0M' E0M' | E0M - E0M' E0M' | Bb5v! - - . | A5v_! . G5v_ . |
+3 | E0M! - E0M' E0M' | E0M E0M' F5v_! . | E0M! - E0M' E0M' | G5v_! . A5v_ . |
+4 | G5v! - - . | F#5v! - - . | F5v! - - - | - . E0M' E0M' |
+5 | E0M! - E0M' E0M' | F5v_! . E0M' E0M' | E0M! E0M' E0M - | G5v_! . F5v_ . |
+6 | Bb5v! - - . | E0M! - E0M' E0M' | A5v! - - . | E0M! - xv' x^' |
+7 | G5v! - E0M' E0M' | F#5v! - E0M' E0M' | F5v! - E0M' E0M' | E0M! - F5v_! . |
+8 | E0M! E1M' E0M E3M' | E0M! E1M' E0M E6M' | E5M! E3M' E1M E0M' | E5v_! . . xv' |
+
+== Pedal Tone Riff
+guitar, Metal, chords, E minor, 132 bpm, strum fast, loose 11, late 0, vel .76, accents 45
+E5  0 2 2 x x x
+F#5 2 4 4 x x x
+G5  3 5 5 x x x
+B5  x 2 4 4 x x
+C5  x 3 5 5 x x
+D5  x 5 7 7 x x
+1 | E0M! E0M' A7! E0M' | E0M A9! E0M' E0M' | A10! E0M' E0M A9! | E0M' A7! E0M' A5 |
+2 | E0M! E0M' A7! E0M' | E0M A9! E0M' E0M' | A10! - A9 - | A7! - A5_ . |
+3 | A0M! A0M' D7! A0M' | A0M D9! A0M' A0M' | D10! A0M' A0M D9! | A0M' D7! A0M' D5 |
+4 | A0M! A0M' D7! A0M' | A0M D5! A0M' A0M' | D5v! - - - | - . E0M' E0M' |
+5 | E0M! E0M' A7! E0M' | E0M A9! E0M' A10! | E0M' E0M A12! E0M' | A10! E0M' A9 E0M' |
+6 | E0M! E0M' A7! E0M' | E0M A9! E0M' E0M' | G5v! - - . | F#5v! - xv' x^' |
+7 | A0M! A0M' D7! A0M' | A0M D9! A0M' A0M' | C5v! - - . | D5v! - - . |
+8 | E5v! - - . | D5v_! . C5v_ . | B5v! - - - | - . A2M' A2M' |
+
+== Breakdown Riff
+guitar, Metal, chords, E phrygian, 126 bpm, strum fast, loose 8, late 3, vel .8, accents 60
+E5  0 2 2 x x x
+F5  1 3 3 x x x
+G5  3 5 5 x x x
+Eb5 0 1 2 x x x
+1 | E0M! - - E0M! | - - E0M - | E0M! E0M' - E0M! | - . E0M - |
+2 | E0M! - - E0M! | - - E0M - | Eb5v! - - - | - - . . |
+3 | E0M! - - E0M! | - - E0M E0M' | E0M! - E0M E0M' | - E0M! - . |
+4 | F5v! - - . | E0M! E0M' - E0M! | - . Eb5v! - | - - - . |
+5 | E0M! E0M' - E0M! | - E0M E0M' - | E0M! - - E0M! | E0M' - E0M - |
+6 | E0M! - - E0M! | - - E0M - | G5v! - . F5v_! | . . E0M - |
+7 | {E0M! E0M' E0M}2 - E0M! | - - E0M - | {E0M! E0M' E0M}2 - E0M! | - . Eb5v_! . |
+8 | E5v! - - - | - - - - | - - . . | xv' x^' E0M' E0M |
+
+== Djent Chug
+guitar, Metal, chords, E phrygian, 104 bpm, strum fast, loose 10, late 3, vel .78, accents 60
+E5  0 2 2 x x x
+F5  1 3 3 x x x
+G5  3 5 5 x x x
+Bb5 6 8 8 x x x
+1 | E0M! E0M' - E0M! | E0M' - E0M! E0M' | - E0M! E0M' - | A7o! - . . |
+2 | E0M! E0M' - E0M! | E0M' - E0M! E0M' | . F5v! - - | - . E0M! E0M' |
+3 | - E0M! E0M' - | E0M! E0M' - E0M! | E0M' - E0M! E0M' | . G5v_! . F5v_ |
+4 | E0M! E0M' - E0M! | E0M' . Bb5v! - | - . E0M! E0M' | - E0M! E0M' - |
+5 | E0M! E0M' E0M - | E0M! E0M' E0M - | E0M! E0M' - E0M! | E0M' . A7o! - |
+6 | - . E0M! E0M' | - E0M! E0M' . | F5v! - - . | E0M! xv' E0M! E0M' |
+7 | G5v! - . E0M! | E0M' . F5v! - | . E0M! E0M' - | E0M! E0M' xv' E0M' |
+8 | E0M! - E1M! - | E0M! E0M' - E3M! | - E1M! - E0M | E5v_! . . . |
+
+== Black Metal Tremolo
+guitar, Metal, lead, E harmonic minor, 168 bpm, loose 8, late 0, vel .74, rate 11, accents 55
+1 | B5t! - - - | - - - - | B8t - - - | B7t' - - - |
+2 | B5t! - - - | - - - - | G8t - - - | G9t' - - - |
+3 | B8t! - - - | - - - - | B10t - - - | B8t' - B7t - |
+4 | B7t! - - - | - - - - | - - . . | B5t' - B7t - |
+5 | H5t! - - - | - - - - | H8t - - - | H7t' - - - |
+6 | H7t! - - - | - - B10' - | B8t - - - | B7t' - - - |
+7 | H5t! - - - | B8t - - - | B7t! - - - | B5' - B4' - |
+8 | B7t! - - - | - - - - | G8! - - - | - - . . |
+
+== Doom Riff
+guitar, Metal, chords, E minor, 62 bpm, strum fast, loose 14, late 8, vel .78, accents 40
+E5  0 2 2 x x x
+F5  1 3 3 x x x
+F#5 2 4 4 x x x
+G5  3 5 5 x x x
+A5  5 7 7 x x x
+Bb5 6 8 8 x x x
+1 | E5v! - - - | - - - - | - - G5v! - | - - - . |
+2 | Bb5v! - - - | - - - - | A5v! - - - | G5v' - - . |
+3 | E5v! - - - | - - - - | E0' - E3! - | E0 - E5' E6 |
+4 | A5v! - - - | - - - - | G5v! - F#5v' - | F5v! - - . |
+5 | E5v! - - - | - - E0M' E0M' | G5v! - - - | - - . . |
+6 | Bb5v! - - - | - - - - | A5v! - - G5v' | - - F5v! - |
+7 | E0! - - E0' | E3 - E5 - | E6! - E5' - | E3 - E0' - |
+8 | F5v! - - - | - - - - | E5v! - - - | - - - - |
+
+== Groove Metal Riff
+guitar, Metal, chords, E minor, 106 bpm, swing 12, strum fast, loose 10, late 6, vel .78, accents 50
+E5  0 2 2 x x x
+F5  1 3 3 x x x
+F#5 2 4 4 x x x
+G5  3 5 5 x x x
+1 | E0M! - E0M' E3 | - E0M' E0M E5 | - E0M' E6! - | E5 E3 E0M' E0M |
+2 | E0M! - E0M' E3 | - E0M' E0M E5 | - . A7o! - | - - xv' x^' |
+3 | E0M! - E0M' E3 | - E0M' E0M E5 | - E0M' E6! - | E5 E3 E0M' E3 |
+4 | E5v! - - . | xv' x^' G5v_! . | F#5v_! . F5v_ . | E0M! E0M' E0M E0M' |
+5 | E0M! - E0M' E3 | - E0M' E3 - | E0M! - E0M' E6 | - E5 E3 - |
+6 | G5v! - x^' E0M' | E0M - F#5v! - | x^' E0M' E0M - | F5v_! . E0M' E0M |
+7 | E0M! - E0M' E3 | - E0M' E0M E5 | - E0M' E6! - | E5 E3h E0 - |
+8 | {E0M! E0M' E0M}2 E3! - | {E0M! E0M' E0M}2 E5! - | E6! E5 E3 E0M' | E5v_! . xv' x^' |
+
+== Nu Metal Riff
+guitar, Metal, chords, E phrygian, 94 bpm, swing 16, strum fast, loose 11, late 8, vel .78, accents 50
+E5  0 2 2 x x x
+F5  1 3 3 x x x
+G5  3 5 5 x x x
+1 | E5v! - - E0M' | - E0M E3 - | E5v! - xv' x^' | F5v_! . E0M - |
+2 | E5v! - - E0M' | - E0M E1 - | E0M! - G7o! - | - - xv' x^' |
+3 | E5v! - - E0M' | - E0M E3 - | E5v! - G5v! - | - . F5v_! E0M' |
+4 | - E0M! E0M' - | E5v! - - . | xv x^' xv' x^' | G5v_! . F5v_ . |
+5 | E5v! - xv' x^' | E0M - E3 E1 | - E0M! - x^' | F5v! - - E0M' |
+6 | E5v! - xv' x^' | xv E0M E3 - | D7o! - - . | xv' x^' E1 E0 |
+7 | G5v! - - E3M' | - E3M F5v! - | - E1M' E1M - | E5v! - xv' x^' |
+8 | E0M! E0M' - E3 | - E1 - E0M' | E5v! - - - | - . xv x^' |
+
+== Metal Lead Run
+guitar, Metal, lead, E harmonic minor, 132 bpm, loose 9, late 0, vel .76, accents 80
+1 | H12! H8h' H7h B10' | B8 B10h B7' G9 | B7! B8h B10' H7 | H8! - H7' - |
+2 | B10! B8h' B7h G9' | G8 G9h B7' B8 | B10! - - - | - - B8' B10 |
+3 | H7! H8h H7h' B10' | B8 B10h H7' H8 | H11! - H12 - | H8' H7h B10 B8' |
+4 | B7! - - - | - - - . | G9' B7 B8 B7h' | G9! - . . |
+5 | G9! B7' B8 B10' | B7! B8' B10 H7' | B8! B10' H7 H8' | B10! H7' H8 H11' |
+6 | H12! - - - | - - - H11' | H12! H11h' H8 H7h' | B10! - - . |
+7 | {H8! H7h' B10'}2 H7 B8' | {H7! B10' B8'}2 B10 B7' | {B10! B8h' B7h'}2 B8 G9' | B7! - G8' - |
+8 | G9~! - - - | - - - - | - - - . | . . . . |
+
+== Shred Arpeggios
+guitar, Metal, lead, E harmonic minor, 116 bpm, loose 9, late 0, vel .74, grid 24, accents 85
+1 | G9! B8' H7 H12h H7h' B8' | G9 B8' H7 H12h H7h' B8' | H12! - - H11 - - | H12 - - H7' - - |
+2 | G9! B10' H8 H12h H8h' B10' | G9 B10' H8 H12h H8h' B10' | H8! - - H7 - - | H8 - - B10' - - |
+3 | G8! B7' H8 H11h H8h' B7' | G8 B7' H8 H11h H8h' B7' | H11! - - H8 - - | H7 - - B10' - - |
+4 | H7! - - - - - | - - - B8' - B10' | H7 - - - - - | - - - . . . |
+5 | G9! B8' H8 H12h H8h' B8' | G9 B8' H8 H12h H8h' B8' | B8! - - B10 - - | H8' - - H7 - - |
+6 | G9! B10' H8 H12h H8h' B10' | G9! B8' H7 H12h H7h' B8' | H12! - - - - - | - - - H11' - H12' |
+7 | G8! B7' H8 H11h H8h' B7' | G8 B7' H8 H11h H8h' B7' | B10! - - B8' - - | B7 - - G8' - - |
+8 | G9~! - - - - - | - - - - - - | - - - - - - | . . . . . . |
+
+== Punk Riff
+guitar, Punk, chords, A major, 178 bpm, grid 8, strum fast, loose 11, late 0, vel .8, accents 65
+A5  5 7 7 x x x
+D5  x 5 7 7 x x
+E5  x 7 9 9 x x
+F#5 2 4 4 x x x
+1 | A5v! A5v' | A5v A5v' | A5v! A5v' | A5v D5v! |
+2 | D5v D5v' | D5v! D5v' | E5v! . | E5v! E5v' |
+3 | A5v! A5v' | A5v A5v' | A5v! A5v' | A5v F#5v! |
+4/16 | F#5v! - F#5v' - | F#5v - xv' x^' | E5v! - - - | - . xv' x^' |
+5 | D5v! D5v' | D5v D5v' | D5v! D5v' | D5v A5v! |
+6 | A5v A5v' | A5v! A5v' | F#5v! F#5v' | F#5v E5v! |
+7/16 | D5v! - D5v' - | E5v! - E5v' - | D5v! - xv' x^' | E5v! - E5v' E5^' |
+8/16 | A5v! - - . | xv' x^' A5v_! . | E5v! - E5^' - | E5v! - - . |
+
+== Hardcore Riff
+guitar, Punk, chords, E minor, 204 bpm, strum fast, loose 10, late 0, vel .8, accents 55
+E5  0 2 2 x x x
+G5  3 5 5 x x x
+A5  5 7 7 x x x
+Bb5 6 8 8 x x x
+C5  x 3 5 5 x x
+D5  x 5 7 7 x x
+1 | E5v! - E5v' E5^' | E5v - E5v' E5^' | G5v! - G5v' G5^' | A5v! - - . |
+2 | E5v! - E5v' E5^' | E5v - E5v' E5^' | Bb5v! - A5v - | G5v! - - . |
+3 | E5v! - E5v' E5^' | E5v - G5v! - | G5v' - A5v! - | A5v' - Bb5v! - |
+4 | A5v! - - - | - . E0M' E0M' | G5v! - - . | xv' x^' xv x^' |
+5 | C5v! - C5v' C5^' | C5v - C5v' C5^' | D5v! - D5v' D5^' | D5v - - . |
+6 | E5v! - E5v' E5^' | E5v! - - . | G5v_! . G5v_ . | A5v_! . Bb5v_ . |
+7 | C5v! - C5v' C5^' | D5v! - D5v' D5^' | C5v! - C5v' C5^' | D5v! - Bb5v - |
+8 | E5v_! . . . | E5v_! . . . | E5v! E5^' E5v E5^' | E5v! E5^' E5v_! . |
+
+== Pop Punk Riff
+guitar, Punk, chords, G major, 168 bpm, strum fast, loose 12, late 0, vel .78, accents 50
+G5  3 5 5 x x x
+C5  x 3 5 5 x x
+D5  x 5 7 7 x x
+E5  x 7 9 9 x x
+oD  x 5 x 7 x x
+oE  x 7 x 9 x x
+oF# x 9 x 11 x x
+oG  x 10 x 12 x x
+oA  x 12 x 14 x x
+1/8 | G5v! E3m' | E3m E3m' | E3m! E3m' | E3m E3m' |
+2/8 | D5v! A5m' | A5m A5m' | A5m! A5m' | A5m D5v |
+3/8 | E5v! A7m' | A7m A7m' | A7m! A7m' | A7m A7m |
+4/8 | C5v! A3m' | A3m C5v! | - - | D5v! - |
+5 | oGv! - oGv' oG^' | oF#v! - oGv - | oAv! - oGv' oG^' | oF#v - oDv - |
+6 | oDv! - oDv' oD^' | oDv - oF#v! - | oEv! - - - | - . xv' x^' |
+7 | oEv! - oEv' oE^' | oDv - oEv! - | oGv! - oGv' oG^' | oF#v - oGv - |
+8 | C5v! - - - | D5v! - - - | G5v! - - - | - . E3m' E3m |
+
+== Skate Punk Lead
+guitar, Punk, lead, A major, 176 bpm, loose 11, late 0, vel .78, accents 90
+1 | B10! - B10' B9 | B7 - G9 - | B7! - B10 - | B9' - B7 - |
+2 | G9! - - - | G9' - B7 - | B9! - - - | - - B10' - |
+3 | H7! - H5 - | B7 - H5' - | B10! - B9 B10' | B9 - B7 - |
+4 | G9! - - - | - - . . | G6' - G7 - | G9! - B7 - |
+5 | B10! - B10' B9 | B10 - H7! - | H9 - H7 - | H5' - B7 - |
+6 | H5! - - - | H5' - H7 - | H9! - - - | - - H7' - |
+7 | H9! H7h' H5 B9' | H7! H5h' B9 B7' | H5! B9' B7 G9' | B9! B7h' G9 G7' |
+8 | G9~! - - - | - - - - | - - - . | - - B7' B9' |
+
+== Garage Rock Riff
+guitar, Punk, chords, E mixolydian, 136 bpm, strum fast, loose 14, late 5, vel .78, accents 55
+E   0 2 2 1 0 0
+G   3 5 5 4 3 3
+A   5 7 7 6 5 5
+D   x 5 7 7 7 x
+1 | Ev! - - . | xv' x^' Gv_! . | Av! - - . | G^_ . Ev - |
+2 | Ev! - xv' x^' | Gv! - - . | Av! - Dv! - | - - A^' . |
+3 | Ev! - - . | xv' x^' Gv_! . | Av! - A^' - | Gv_ . Ev_! . |
+4 | E0! - E3 E4h | A2 - E0' - | A2! - A4 - | A5 A4h' A2 - |
+5 | Av! - - . | xv' x^' Dv_! . | Av! - - . | xv' x^' Gv_ . |
+6 | Ev! - E^' - | Ev - - . | xv x^' Gv! - | - x^' Av_! . |
+7 | Dv! - - D^' | Av! - - A^' | Gv! - - G^' | Av_! . Gv_ . |
+8 | Ev! - - - | - - xv' x^' | E0' - E3 E4h | A2! - E3 E4h |
+
+== Hard Rock Riff
+guitar, Rock, chords, A mixolydian, 112 bpm, strum fast, loose 9, late 5, vel .78, accents 55
+A   x 0 2 2 2 x
+C   x 3 2 0 1 x
+D   x x 0 2 3 2
+G   3 2 0 0 3 x
+1 | Av! - - . | . . Dv_! . | Av_! . xv' x^' | A0 - A3 - |
+2 | Gv! - - . | . . Dv_! . | Gv_! . xv' x^' | E3 - A0! - |
+3 | Av! - - . | . . Cv! - | - . Gv_! . | A0' A0 A3 A4h |
+4 | Dv! - - - | - . Cv_! . | D0 - A3 A2h | A0! - - . |
+5 | Av! - - . | . . Dv_! . | Av_! . D2 D0h | A3 - A0' - |
+6 | Gv! - - . | . . Dv! - | - . Gv_! . | E3 E0h E3' A0 |
+7 | Cv! - - . | Gv_! . Dv! - | - - . . | Cv_! . Dv_! . |
+8 | Av! - - - | - - . . | D2! D0h A3 A0' | E3 - E0' - |
+
+== Boogie Rock Riff
+guitar, Rock, chords, A mixolydian, 132 bpm, grid 8, swing 86, strum fast, loose 11, late 4, vel .76, accents 55
+A5 x 0 2 x x x
+A6 x 0 4 x x x
+A7 x 0 5 x x x
+D5 x x 0 2 x x
+D6 x x 0 4 x x
+D7 x x 0 5 x x
+E5 0 2 x x x x
+E6 0 4 x x x x
+E7 0 5 x x x x
+1 | A5v! A5v' | A6v A5v' | A7v! A5v' | A6v A5v' |
+2 | A5v! A5v' | A6v A5v' | A0! A3 | A4h E3' |
+3 | D5v! D5v' | D6v D5v' | D7v! D5v' | D6v D5v' |
+4 | A5v! A5v' | A6v A5v' | A7v! xv' | D2 D0' |
+5 | E5v! E5v' | E6v E5v' | E7v! E5v' | E6v E5v' |
+6 | D5v! D5v' | D6v D5v' | D7v! xv' | D6v D5v |
+7 | A5v! A5v' | A6v A5v' | A7v! A5v' | A6v_ . |
+8 | A0! A3 | A4h D2' | E0! E3 | E4h E2' |
+
+== Grunge Riff
+guitar, Rock, chords, E minor, 108 bpm, strum fast, loose 12, late 8, vel .76, dyn 1:.86 4:.94 5:1 8:1, accents 55
+E5  0 2 2 x x x
+G5  3 5 5 x x x
+A5  5 7 7 x x x
+Bb5 6 8 8 x x x
+C5  x 3 5 5 x x
+1 | E5v! - E5v' . | . E5^' G5v! - | - . A5v_! . | xv x^' G5v_ . |
+2 | E5v! - E5v' . | . E5^' Bb5v! - | - - A5v! - | - - G5v' - |
+3 | E5v! - E5v' . | . E5^' G5v! - | - . xv' x^' | C5v! - Bb5v - |
+4 | A5v! - - - | - . xv' x^' | G5v! - - - | - . E0m' E0m |
+5 | E5v! - E5v' E5^' | xv E5^' G5v! - | G5v' - A5v! - | xv x^' G5v! - |
+6 | E5v! - E5v' E5^' | xv E5^' Bb5v! - | Bb5v' - A5v! - | A5v' A5^' G5v - |
+7 | C5v! - C5v' C5^' | xv C5^' Bb5v! - | - . A5v! - | A5v' - G5v - |
+8 | E5v! - - - | - - - - | - . xv' x^' | xv x^' xv x^ |
+
+== Stoner Riff
+guitar, Rock, chords, E minor, 84 bpm, swing 26, strum fast, loose 14, late 10, vel .78, accents 55
+E5  0 2 2 x x x
+G5  3 5 5 x x x
+A5  5 7 7 x x x
+D5  x 5 7 7 x x
+1 | E0! - - E3 | E0' - E3 E5h | - . E0 - | E3bq! - E0' . |
+2 | E0! - - E3 | E0' - A5 - | A7! - A5 A7' | E3 - E0' . |
+3 | E0! - - E3 | E0' - E3 E5h | - . G5v! - | - - A5v' - |
+4 | E5v! - - - | - . xv' x^' | D5v! - A5v - | G5v - - . |
+5 | E0! - E0' E3 | - E0' A5 - | A7! A5h E3 - | E5 E3h E0' - |
+6 | E5v! - - . | E3 E5h A5 - | A7 - A5! - | E5 E3h E0' - |
+7 | G5v! - - G5^' | - - A5v! - | - - D5v! - | A5v - G5v' - |
+8 | E5v! - - - | - - - - | . . E0' E3 | E5 - E3 - |
+
+== Alternative Rock Riff
+guitar, Rock, chords, E minor, 124 bpm, strum fast, loose 11, late 5, vel .74, accents 80
+Eo  x 7 9 9 0 0
+Do  x 5 7 7 0 0
+Co  x 3 5 5 0 0
+Go  3 5 5 0 0 x
+Ao  5 7 7 0 0 x
+1 | Eov! - Eov' Eo^' | - Eo^ Eov' Eo^' | Dov! - Dov' Do^' | - Do^ Dov' - |
+2 | Cov! - Cov' Co^' | - Co^ Cov' Co^' | Gov! - - - | - . xv' x^' |
+3 | Eov! - Eov' Eo^' | - Eo^ xv' x^' | Dov! - Dov' Do^' | xv' Do^ Dov' - |
+4 | Aov! - Aov' Ao^' | - Ao^ Aov' - | Cov! - - Co^' | - - xv' x^' |
+5 | Eov! Eo^' Eov' Eo^ | xv' Eo^ Eov' - | Dov! Do^' Dov' Do^ | xv' Do^ Dov' - |
+6 | Cov! Co^' Cov' Co^ | xv' Co^ Cov' Co^' | Gov! - Gov' Go^' | - Go^ Gov' - |
+7 | Aov! - - Ao^' | - - Cov! - | - - Dov! - | - - xv' x^' |
+8 | Eov! - - - | - - - - | A7! - A5 - | E3 - E5' - |
+
+== Southern Rock Riff
+guitar, Rock, chords, G major, 104 bpm, swing 14, strum fast, loose 10, late 6, vel .74, accents 55
+G   3 2 0 0 3 x
+C   x 3 2 0 1 x
+D   x x 0 2 3 2
+F   1 3 3 2 x x
+1 | Gv! - - . | G4+B3 G5h - G4+B3' | Dv! - - . | G2+B3 - A0' A2 |
+2 | Cv! - - . | G5+B5 - G4+B3' - | Gv_! . E3 A0 | A2 - D0' - |
+3 | Gv! - - . | G4+B3 G5h - G4+B3' | Fv! - - . | D3 D2h D0 - |
+4 | Cv! - - - | - . G0' G2h | Dv! - - . | xv' x^' D^_ . |
+5 | Gv! - xv' x^' | G4+B3! - B3' - | Dv! - xv' x^' | G2+B3! - A0' A2 |
+6 | Cv! - - . | G5+B5! - G4+B3' - | Gv! - - . | E3' - A0 A2h |
+7 | Fv! - - . | Cv! - - . | Gv! - xv' x^' | G^_' . D0 - |
+8 | E3! A0' A2 D0' | D2 G0' G2 - | G4+B3! - - - | - - . . |
+
+== Glam Rock Stomp
+guitar, Rock, chords, E major, 126 bpm, grid 8, swing 92, strum fast, loose 10, late 4, vel .78, accents 55
+E  0 2 2 1 0 x
+A  x 0 2 2 2 x
+D  x x 0 2 3 2
+B  x 2 4 4 4 x
+G  3 2 0 0 3 x
+1 | Ev! . | E0' E^! | . E0 | Gv_! Av |
+2 | Ev! . | E0' E^! | - . | E3 E4h |
+3 | Ev! . | E0' E^! | . E0 | Dv_! Av |
+4 | Av! - | - A^' | xv A^! | . x^' |
+5 | Bv! . | A2' B^! | . A2 | Av_! Bv |
+6 | Av! . | A0' A^! | - . | Gv_! A^ |
+7 | Ev! xv' | E^ xv' | Gv! xv' | Av! x^' |
+8 | Ev! - | - . | E0 E3 | E4h E2' |
+
+== Fuzz Riff
+guitar, Rock, chords, A minor, 116 bpm, strum fast, loose 11, late 6, vel .76, accents 55
+A5  5 7 7 x x x
+C5  x 3 5 5 x x
+D5  x 5 7 7 x x
+1 | E5! - - - | E5' - A3 - | A5! - A3' - | E5 - E3 - |
+2 | E5! - - - | . . E5' E5 | A3! - A5 A6 | A5' - A3 - |
+3 | D5! - - - | D5' - G5' - | A5! - A3' - | E5 - E3 - |
+4 | E5! - - . | C5v! - - . | D5v! - - - | - . E5' E3 |
+5 | E5! - E5' E8 | E5 - A3 - | A5! - A6 A5h' | A3 - E8' - |
+6 | A5v! - - . | . . E8' E7h | E5! - E3 - | E5 - - . |
+7 | D5v! - - . | C5v! - - . | A5! A3h E5 - | E8 E5h E3 - |
+8 | E5! - - - | - - - . | A5v_! . xv' x^' | A5v_! . . . |
+
+== Post Punk Drive
+guitar, Punk, chords, E minor, 148 bpm, strum fast, loose 11, late 0, vel .74, accents 60
+Em x x 9 9 8 x
+D  x x 7 7 7 x
+C  x x 5 5 5 x
+G  x x 5 4 3 x
+Bm x x 9 7 7 x
+1 | Emv! - Emv' - | Emv - Emv' - | Emv! - Emv' - | Emv - xv' x^' |
+2 | Emv! - Emv' - | Emv - Dv! - | - - Dv' - | Dv - Dv' D^' |
+3 | Cv! - Cv' - | Cv - Cv' - | Cv! - Cv' - | Cv - Gv! - |
+4 | - - Gv' - | Gv! - Gv' - | Dv! - - - | - . xv' x^' |
+5 | Emv! - Emv' - | Emv - B8' - | Emv! - Emv' - | B10 - B8' - |
+6 | Bmv! - Bmv' - | Bmv - Dv! - | - - Dv' - | B10 - B8' - |
+7 | Cv! - Cv' - | Cv - B8' - | Cv! - Cv' C^' | B7 - B5' - |
+8 | Dv! - Dv' - | Dv - Dv' - | Emv! - - - | - . xv' x^' |
+
+== Blues Rock Riff
+guitar, Blues, chords, E minor, 98 bpm, swing 34, strum fast, loose 12, late 9, vel .76, accents 55
+E7  x 7 6 7 8 x
+A7  x 0 2 0 2 x
+B7  x 2 1 2 0 x
+1 | E0! - E3 E0' | A2 - A0' - | E3bq! - E0 - | . . E7v_! . |
+2 | E0! - E3 E0' | A2 - A3 A4h | A5! - A2' - | . . E7v_! E7^' |
+3 | A0! - A3 A0' | D2 - D0' - | A3bq! - A0 - | . . A7v_! . |
+4 | E0! - E3 E0' | A2 A0h E3 - | E0! - - . | xv' x^' E7v_ . |
+5 | B7v! - - . | xv' x^' B7^_ . | A7v! - - . | xv' x^' A7^_ . |
+6 | E0! - E3 E0' | A2 - G0+B0! - | - . E3' E4h | A2 - - . |
+7 | E0! E0' E3 E4h | A2 - A5! A4h' | A2 - E3 - | E0 - xv' x^' |
+8 | A0! - A3 A4h | D2 - D0' - | B7v! - - - | - . E2' E3 |
+
+== Blues Rock Lead
+guitar, Blues, lead, A minor, 94 bpm, swing 44, loose 15, late 11, vel .74, accents 55
+1 | . . H5' - | B8bf! - - - | B8 B5h' G7 - | B5 - G7~! - |
+2 | - - - . | . . G5' G7h | G7! G5h' D7 - | G5' - D7 - |
+3 | . . B5' - | B8! - B5' H5 | - H8! H5h' B8 | - - B5 - |
+4 | G7! - - - | - . . . | D7' G5 G7h - | B5! - G7' - |
+5 | H8! - H5' - | B8 - H5' - | {H8 H5h' B8'}4 | B5 - G7 - |
+6 | G9! - B5 - | G9' - G7 - | G5! - G6h - | D7 - - . |
+7 | B5+H5! - - . | B5+H5' - B8+H8! - | - . B5+H5' - | G7! G5h' D7 - |
+8 | G5 G7h D7' G5 | - D7 A7! - | - - - - | . . . . |
+
+== Hard Rock Lead
+guitar, Rock, lead, E minor, 126 bpm, loose 11, late 4, vel .76, accents 55
+1 | B15bf! - - - | - - H12' - | H15 H12h' B15 B12h' | G14! - - - |
+2 | - - G12' G14h | B12 - G14' - | B12! - B15 - | B12' - G14 - |
+3 | H12! - B15' H12 | - B15' H12 - | H15! - H12' - | B15 - B12 - |
+4 | G14~! - - - | - - . . | D14' G12 G14h - | B12! - . . |
+5 | B12! G14' B12 B15' | H12! B15' H12 H15' | - - - - | H12' - B15 - |
+6 | B15! B12h' G14 - | B12' - G14 G12h' | D14! - - - | - - G12' - |
+7 | {H15! H12h' B15'}2 {H12 B15' B12h'}2 | {B15! B12h' G14'}2 {B12 G14' G12h'}2 | G14! - B12' - | G12 - G14' - |
+8 | D14! - - - | - - - - | - - - . | . . B12' B15 |

@@ -370,3 +370,34 @@ Found on the way: plain chord phrases on a guitar let 47 notes ring on while the
 GitHub's Windows job of the low end had failed on one click of the window test: the new knob had moved the Shape row, the test still clicked its old place. Spots fixed in
 `tests/FakeHost.cpp`, and the FL window test (Wine, `dev/buildfl.sh`, `dev/fltest.sh 0`) now runs here before each push.
 Checked: engine test 216 passed, the FL window 130, the Mac window 29, what isn't a guitar or a bass identical to 1.15.0 (2,854 lines).
+
+### Metal, punk and the other distorted guitars (asked for on 2026-12-23)
+
+"[...] make sure we include metal, punk, and other distorted ones as well while keeping the premise of each touch producing sound being a human hand with the variance
+of a professional guitarist."
+
+27 licks more (`tools/licks_116.txt`, the last part), 96 in all, and a preset for each with its own guitar and amp (`tools/riffs_116.py`): 1,290 presets. Metal: Thrash
+Riff, Pedal Tone Riff, Breakdown Riff, Djent Chug, Black Metal Tremolo, Doom Riff, Groove Metal Riff, Nu Metal Riff, Metal Lead Run, Shred Arpeggios. Punk (a style of
+its own now): Punk Riff, Hardcore Riff, Pop Punk Riff, Skate Punk Lead, Garage Rock Riff, Post Punk Drive. Rock: Hard Rock, Boogie Rock, Grunge, Stoner, Alternative
+Rock, Southern Rock and Fuzz Riff, Glam Rock Stomp, Hard Rock Lead. Blues: Blues Rock Riff, Blues Rock Lead. All original. The preset browser has Rock and Metal as styles;
+the older driven guitars, filed under Synthwave and Hardstyle until now, carry them too.
+
+Measured against 48 recorded metal and rock performances (IDMT-SMT-Guitar 4, the guitar's own signal; `dev/bench/chugs116.py`), before the amp:
+
+| | recorded metal | recorded rock | our first drafts | now |
+| --- | --- | --- | --- | --- |
+| two strokes in a row on one note, level | 2.3 dB | 1.4 dB | 7.9 dB | 4.9 dB |
+| brightness | 5.9 dB | 1.9 dB | 6.3 dB | 7.4 dB |
+| loudest to softest (10th to 90th stroke) | 13.0 dB | 12.7 dB | 15.3 dB | 14.4 dB |
+| the same through our lead amp | 2.3 dB (1.3 to 3.9) | | | 2.3 dB |
+
+1. **Accents three times too strong.** A driven guitar is picked far more evenly than an acoustic one. A lick says now how far its accents go (`accents 45`).
+2. **Muted strings cut off.** Palm-muted notes that ended after a sixteenth made riffs sound like a synth: "guitar" .04 (Breakdown) and .05 (Djent). A recorded palm-muted
+   low string is 7 dB down after a tenth of a second and 13 after three tenths, and dies under the palm by itself. Left to ring: .11 and .12.
+3. The palm itself fits: heavy (.84) falls 3, 7, 11, 14, 19 dB after 50, 100, 150, 200, 300 ms, 59 recorded notes 4, 7, 9, 11, 13 (from 6 to 24 at the tenth). The balance of
+   low, middle and high on our strings lies within 1 to 3 dB of the recordings, through the same amp within 2 dB.
+4. Open chords with a third turn to mush in a high-gain amp, on record too: hard rock, glam, southern and blues riffs run a clean amp turned up (.6 to .8) instead.
+5. Real metal playing through our lead amp is heard as a guitar with .16 on average (.09 to .25). Ours: .12 to .37, .19 on average. All 27 pass the ten checks (limits for a clean amp
+   that is turned up and for a high-gain amp's evenness come from these recordings).
+6. With the Variance knob up a hand could be in two places: the next chord came early while the bass note of the old one rang on. A stroke on far frets ends now what
+   the hand was holding (`chopOneHand`).

@@ -28,7 +28,7 @@ struct Guitar : GuitarKind {
     float x0 = 0, hp = 0, lowCut = 0, lpK = 1, tone = 0, tap = 0, tapFall = 0, lastHz = 0, lastOct = 0, humanAmt = 0;
 #ifdef TAPPARSAW_BENCH
     static float benchOf(const char* n, float d) { const char* e = std::getenv(n); return e ? (float)std::atof(e) : d; }
-    float kPlaceVar = benchOf("GPLACE", .28f), kPickVar = benchOf("GPICK", .5f), kLoudVar = benchOf("GLOUD", .15f), kFleshVar = benchOf("GFLESH", .5f), kSharp = benchOf("GSHARP", 4), kDull = benchOf("GDULL", 2.5f), kWorn = benchOf("GWORN", 45), kWaver = benchOf("GWAVER", .12f), kBite = benchOf("GBITE", 1.5f), kSpot = benchOf("GSPOT", .3f), kTouch = benchOf("GTOUCH", .75f);
+    float kPlaceVar = benchOf("GPLACE", .28f), kPickVar = benchOf("GPICK", .5f), kLoudVar = benchOf("GLOUD", .15f), kFleshVar = benchOf("GFLESH", .5f), kLoudBody = benchOf("GBODY", .25f), kLean = benchOf("GLEAN", .3f), kSharp = benchOf("GSHARP", 4), kDull = benchOf("GDULL", 2.5f), kWorn = benchOf("GWORN", 45), kWaver = benchOf("GWAVER", .12f), kBite = benchOf("GBITE", 1.5f), kSpot = benchOf("GSPOT", .3f), kTouch = benchOf("GTOUCH", .75f);
 #else
     static constexpr float kPlaceVar = .28f, kPickVar = .5f, kLoudVar = .15f, kFleshVar = .5f, kLoudBody = .25f, kLean = .3f, kSharp = 4, kDull = 2.5f, kWorn = 45, kWaver = .12f, kBite = 1.5f, kSpot = .3f, kTouch = .75f; // two notes in a row on a solid electric: octaves of the pick's place, its edge, the loudness, the finger's flesh, and cents; on every guitar (1.16) how far the hand wanders along the strings, in octaves, and how far one partial strays from one stroke to the next, in doublings
 #endif

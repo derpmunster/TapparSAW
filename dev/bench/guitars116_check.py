@@ -10,7 +10,7 @@ def f(r, k):
     except (ValueError, TypeError, KeyError): return float('nan')
 def group(r):  # neighbours: what a player would swap one for the other
     m = int(r['model']); fam = 'bass' if r['cat'] == 'Bass' else 'electric' if m in ELECTRIC else 'small' if m in (30, 31, 32) and r['cat'] == 'Plucks' and r['pat'] != '1' else 'acoustic'
-    return (fam, 'pattern' if r['pat'] == '1' else 'lead' if r['cat'] == 'Lead' else 'space' if r['cat'] in ('Pad', 'FX & Risers') else 'plain')
+    return (fam, 'lead' if r['cat'] == 'Lead' else 'pattern' if r['pat'] == '1' else 'space' if r['cat'] in ('Pad', 'FX & Risers') else 'plain')
 def checks(R, heard=None, rng=None):
     med = {}
     for r in R.values(): med.setdefault(group(r), []).append(f(r, 'loud'))
@@ -38,16 +38,16 @@ def checks(R, heard=None, rng=None):
         d = f(r, 'loud') - med[group(r)]
         if abs(d) > 1.05 and group(r)[1] != 'space' and not (d < 0 and f(r, 'peak') > 1.15): bad[6] = f'{d:+.1f} dB against its neighbours'
         # brighter with force: a recorded classical guitar only by .3 dB from pp to ff, a banjo not at all
-        fam = group(r)[0]; driven = f(r, 'drive') >= .4  # a driven amp levels the strokes: a recorded valve amp gave back .2 dB of 9, a fuzz pedal nothing or a little more for the softer stroke, an overdrive pedal 2.7
+        fam = group(r)[0]; driven = f(r, 'drive') >= .4; pushed = .2 <= f(r, 'drive') < .4  # a clean amp turned up is halfway there; a driven amp levels the strokes: a recorded valve amp gave back .2 dB of 9, a fuzz pedal nothing or a little more for the softer stroke, an overdrive pedal 2.7
         if r['cat'] == 'FX & Risers' and driven: pass  # a scrape or a howl through an amp has one strength
-        elif not (-1.2 if driven else 5) <= f(r, 'vel_lev') <= 16 or f(r, 'vel_bri') < (-4 if driven else -.5 if fam in ('acoustic', 'small') else 1): bad[7] = f"soft to hard {r['vel_lev']} dB louder, {r['vel_bri']} brighter"
+        elif not (-1.2 if driven else 2.7 if pushed else 5) <= f(r, 'vel_lev') <= 16 or f(r, 'vel_bri') < (-4 if driven else -.5 if fam in ('acoustic', 'small') else 1): bad[7] = f"soft to hard {r['vel_lev']} dB louder, {r['vel_bri']} brighter"
         wide = 9 if r['cat'] == 'Pad' else 0  # under a pad's slow start, echo and chorus the last notes still sound; a pair of strings struck down and up in turn differs more than one string
-        if not (.3 if driven else .7) <= f(r, 'same_lev') <= (3.4 if m in (26, 31) else 2.85) + wide or not (1 if driven else 1.6) <= f(r, 'same_bri') <= 4.6 + wide: bad[8] = f"the same note {r['same_lev']} dB, {r['same_bri']} dB brightness apart"
+        if not (.3 if driven else .5 if pushed else .7) <= f(r, 'same_lev') <= (3.4 if m in (26, 31) else 2.85) + wide or not (1 if driven else 1.6) <= f(r, 'same_bri') <= 4.6 + wide: bad[8] = f"the same note {r['same_lev']} dB, {r['same_bri']} dB brightness apart"
         if pat and r['cat'] != 'FX & Risers':  # rain and scrapes are effects, not riffs
-            q = []
+            q = []  # loudest to softest: 24 recorded metal pieces through our lead amp keep 1.3 to 3.9 dB of it
             if f(r, 'alike') > 60: q.append(f"bars {r['alike']} % alike")
             if f(r, 'rhythms') < 4: q.append(f"{r['rhythms']} rhythms in 8 bars")
-            if not (2 if driven else 5) <= f(r, 'dyn') <= 16: q.append(f"{r['dyn']} dB loudest to softest")
+            if not (1.5 if driven else 3.5 if pushed else 5) <= f(r, 'dyn') <= 16: q.append(f"{r['dyn']} dB loudest to softest")
             if not 4 <= f(r, 'timing') <= 60: q.append(f"{r['timing']} ms off the grid")
             if q: bad[9] = ', '.join(q)
         if heard:

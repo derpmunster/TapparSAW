@@ -181,7 +181,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
     const bool lick = chopIsLick(index), perf = guitar && info.play && (lick || !(neck && neck->bass && info.role == 0)); /* a bass line on a bass goes through a bass player's hands, written performance or not */ const int bars = chopBars(info, perf), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role) && !perf;
     int n = perf ? decodePlay(index, out, most) : decodeChop(index, out, most); if (!n) return 0;
     int lo = 99, hi = -99; for (int i = 0; i < n; ++i) { lo = std::min(lo, (int)out[i].deg); hi = std::max(hi, (int)out[i].deg); }
-    if (perf && lick) {
+    int reach = 5; if (perf && lick) { reach = chopReach(out, n);
         if (const float over = std::max(0.f, vary - .5f), often = take > 0 ? 3.2f * std::min(vary, .5f) + 7 * over : 4 * over; often > .01f) { ChopTurns t(out, n, most, info, (float)end); t.play(take, (uint32_t)s.seed, index, often, 1 + 4 * over); n = t.n; } // the first time as written, then what a player changes
         const int shift = chopLickShift(info, rootPc); for (int i = 0; i < n; ++i) out[i].alt = (int8_t)shift; }
     else if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12;
@@ -354,6 +354,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
     const float beat = (s.speed == 0 ? 2.f : s.speed == 2 ? .5f : 1.f) / kChopTicks; // ticks to beats
     for (int i = 0; i < n; ++i) { out[i].at = std::max(0.f, out[i].at) * beat; out[i].len *= beat; }
     std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
+    if (perf && lick) chopOneHand(out, n, reach, .03f * info.bpm / 60);
     if (!neck || !neck->strings) return n;
     n = chopOnNeck(out, n, s, info, perf, heldPc, minor, held, *neck);
     if (perf && !lick) n = chopPerfHands(out, n, most, (float)bars, beat * kChopTicks, take, info, (uint32_t)s.seed, index, human, *neck, vary); // written stroke by stroke

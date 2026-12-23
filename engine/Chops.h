@@ -49,6 +49,7 @@ struct ChopNeck {
     int std[6] = {}, open[6] = {};            // every open string as the key that sounds it: in standard tuning, which written frets count from, and as it is tuned
     int shape = 0;                            // a baritone's strings lie five semitones under a guitar's: its player fingers a phrase that much higher
     int six = 0, bass = 0;                    // a guitar's six strings, a fourth and a third apart; a bass: four strings, one note at a time
+    int hot = 0;                              // through an amp in overdrive, where a whole chord is mud: its player takes the root and the fifth
     int lo() const { int l = 127; for (int s = 0; s < strings; ++s) l = std::min(l, open[s]); return l; }
     int top() const { int t = 0; for (int s = 0; s < strings; ++s) t = std::max(t, open[s]); return t + frets; }
     int inside(int key) const { while (key < lo()) key += 12; while (key > top()) key -= 12; return key; }
@@ -155,6 +156,7 @@ inline uint32_t chopHash(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
 struct ChopDice { uint32_t s; float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >> 8) / 16777216.f; } int below(int n) { return std::min(n - 1, (int)(next() * n)); } };
 
 #include "ChopHands.h"
+#include "ChopGuitarist.h"
 
 // One pass of a phrase: the notes in beats from the start of the pass, sorted by start. `pass` counts passes from the start
 // of the song (or from the key press), so Flair falls on the same bars every time. Returns the count.
@@ -265,7 +267,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
         }
     }
 
-    const bool bassist = guitar && !perf && role == 0 && neck && neck->bass; // a bass phrase that is only notes, on a bass guitar (1.16): a player makes a line of it
+    const bool bassist = guitar && !perf && role == 0 && neck && neck->strings; // a bass phrase that is only notes, on a bass or on a guitar's low strings (1.16): a player makes a line of it
     if (bassist) n = chopBassLine(out, n, most, bars, pass, info, (uint32_t)s.seed, index, chopHome(s, info, heldPc, *neck), neck->lo(), neck->top(), chopScaleFor(s, info.scale, minor), !(s.flair && s.part[0].every > 0 && s.part[0].amount > 0));
     std::sort(out, out + n, [lick](const ChopNote& a, const ChopNote& b) { return a.at != b.at ? a.at < b.at : lick && a.str != b.str ? a.str < b.str : a.deg < b.deg; });
     if (line) { // one at a time: a note ends where the next begins (a written overlap of a tick is a slide and stays)
@@ -346,7 +348,9 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
     const float beat = (s.speed == 0 ? 2.f : s.speed == 2 ? .5f : 1.f) / kChopTicks; // ticks to beats
     for (int i = 0; i < n; ++i) { out[i].at = std::max(0.f, out[i].at) * beat; out[i].len *= beat; }
     std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
-    return neck && neck->strings ? chopOnNeck(out, n, s, info, perf, heldPc, minor, held, *neck) : n;
+    if (!neck || !neck->strings) return n;
+    n = chopOnNeck(out, n, s, info, perf, heldPc, minor, held, *neck);
+    return perf || (neck->bass && role < 2) ? n : chopGuitarHands(out, n, most, (float)bars, beat * kChopTicks, pass, info, (uint32_t)s.seed, index, human, fingers, chopScaleFor(s, info.scale, minor), *neck);
 }
 inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, uint32_t held, const ChopNeck& neck) {
     const int lo = neck.lo(), top = neck.top();

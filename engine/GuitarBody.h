@@ -22,7 +22,7 @@ struct GuitarBody {
     }
     // The pick or the finger meets the string and the top takes the blow: the body's resonances ring briefly, louder when the strings give little (muted, dead).
     static void knock(Modes& md, const GuitarKind::Kind& K, float hz, float thump, Rng& rng) {
-        for (const auto& b : K.body) { if (b[0] <= 0 || b[2] <= 0) continue; md.add(b[0] / hz, thump * b[2] * (rng.bi() < 0 ? -1 : 1), 3.14159265f * b[0] / b[1] * 1.5f, 3.14159265f * b[0] / b[1] * 1.5f); }
+        for (const auto& b : K.body) { if (b[0] <= 0 || b[2] <= 0) continue; const float fall = 3.14159265f * b[0] / (K.blow[2] > 0 ? K.blow[2] : b[1] / 1.5f); md.add(b[0] / hz, thump * b[2] * (rng.bi() < 0 ? -1 : 1), fall, fall); } // the wood rings on for a tenth of a second (1.16, as recorded)
     }
 };
 
@@ -63,7 +63,7 @@ struct GuitarChamber {
         // 1.16: on a bass and on every electric the hands lie on the strings that are not played, on a bass always and on an electric as soon as nothing is held: until then a bass
         // kept six guitar strings ringing for up to two seconds after every note, which sounded like reverb. An acoustic's ring along as long as a chord is held and fade with it in
         // a third of a second; to the left of Mute's .3 the hand comes down later and later, and at 0 they ring out for five seconds.
-        const bool solid = K.loss > 0, bass = low || K.electric == 4; const float open = bass ? 0.f : mute < .3f ? 1 + .6f * (.3f - mute) / .3f : std::max(0.f, 1 - (mute - .3f) / .3f), symp = .22f * open * (acoustic ? .6f + .8f * body : .6f), modes = acoustic ? .5f + body : 0;
+        const bool solid = K.loss > 0, bass = low || K.electric == 4; const float open = bass ? 0.f : mute < .3f ? 1 + .6f * (.3f - mute) / .3f : std::max(0.f, 1 - (mute - .3f) / .3f), symp = .22f * open * (acoustic ? .6f + .8f * body : solid ? .2f : .6f) /* 1.16: 50 dB under the note on three recorded electrics, not 40 */, modes = acoustic ? .5f + body : 0;
         // 1.14: a solid electric's other strings ring from the hands more than from the note: every pick and every landing or lifting finger shakes them
         // (in a real player's raw signal the open A, G and B sit 35 to 45 dB under the note), and when nothing is held a hand lies on all of them, so
         // that behind an amp a rest is a rest

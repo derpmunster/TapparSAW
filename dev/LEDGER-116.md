@@ -206,3 +206,55 @@ Two findings from comparing them with recorded lines:
   added (-50 dB, only for the test) our lines score .35 to .66 for "Bass guitar", recorded players .32 to .66. `guitars116_hear.py` adds it to everything of ours
   from now on; `before-heard.json` was made again the same way. Short disco and house notes are heard as a synthesizer even when they are cut from recorded
   single notes (.00 to .05; ours .01 to .19), so those are judged by their strokes.
+
+### 3e. A guitarist's hands for the plain phrases
+
+826 chord, lead and arp phrases have only plain notes. On a guitar each of them now goes through `engine/ChopGuitarist.h` (on a synth nothing changes, on a
+bass see 3a): chords become grips a hand can take (open strings near the nut, two or three notes for short chops, a power chord behind a driven amp), rolled in
+10 to 30 ms, with strokes back up, lighter strokes between long chords and damped ones between short ones; an arpeggio is one grip a bar whose strings ring on;
+a melody stays in one place on the neck, with a hammer-on here and there and one vibrato in four bars at most. What is heard again is never played the same:
+a stroke doubled, a weak note let go, two quick steps into the next line. No slides, no bends.
+
+| Median over eight bars | 1.15.0 | Now | Real players |
+| --- | --- | --- | --- |
+| Chords: bars alike, softest to loudest, off the grid | 100 %, 0 to 4 dB, 0 ms | 20 %, 9 dB, 7 ms | 0 to 40 %, 8 to 14 dB, 7 to 20 ms |
+| Arps | 100 %, 3 dB, 0 ms | 13 %, 9 dB, 10 ms | |
+| Leads | 100 %, 3 dB, 0 ms | 19 %, 7 dB, 7 ms | |
+| "Guitar" for the listening program, 30 phrases (with 3f) | .10 | .25 | .01 to .40 |
+
+A test plays all 826 on six guitars, eight bars each (484,000 notes): none off the strings, none twice on one string, no grip over five frets, none late. It found
+double strokes 10 ms apart and strokes after the last bar in the first version; both are gone.
+
+### 3f. The strings themselves
+
+Strummed chords were heard as a keyboard, whatever the rhythm. The same rhythm built from recorded single chords and from ours took that apart: recorded Strat
+.35, recorded single Strat notes strummed by us .17, ours .04 to .09. Not the rhythm, not the tone, not the open strings: three things in each note.
+
+| What | Recorded | 1.15.0 | Now |
+| --- | --- | --- | --- |
+| The same overtone one fret higher | 3 to 5 dB apart | 1.6 dB | 3 to 5 dB: the hand picks at a fixed place, the string gets shorter under it |
+| The same note again, each overtone for itself | 0.7 dB (first), 3, 4, 5, 6 dB (from the fifth) | 0.5 dB | as recorded (`touch` in `Guitar::strike`), more with Human |
+| How fast overtones fade at 0.5, 1, 2, 4 kHz (steel) | 17, 25, 45, 88 dB a second | 22, 22, 24, 35 | 17, 30, 43, 57; wound strings two to five times faster than plain ones |
+| The same on three electrics | 14, 25, 40, 40 | 3, 7, 20, 38 | 10, 20, 41, 63 |
+| The pick's click, 3 to 5 kHz in the first 10 ms | 21 dB under the note (steel), 43 (nylon), 31 (banjo) | 5, 8, 8 | 21, 32, 11 |
+| Unplayed strings of an electric, 0.2 s after the pick | 52 dB down | 40 | 48 |
+
+Set against (measuring only, nothing of it ships): GuitarSet's microphone (2,239 single notes, six players), 45 scales of a classical guitar from the University of
+Iowa, single notes of four electrics (IDMT-SMT-Guitar), a guitar banjo (56 notes, CC0). Where no recording is at hand (ukulele, mandolin) the values follow
+from the nylon's and the steel's and were chosen by ear of the listening program.
+
+The banjo's missing part was the ring of its head around 650 Hz: with it the same roll scores .14, recorded notes .08, before .01. The ukulele is strummed
+where the neck meets the body (a third of the string, not a fifth): heard as a ukulele (.26) instead of a piano. Clean electrics want the middle or neck
+pickup: .21 against .10 at the bridge, for their presets in Part 4.
+
+| 48 licks | Before 3f | Now | | Before 3f | Now |
+| --- | --- | --- | --- | --- | --- |
+| Flamenco Rasgueado | .04 | .29 | Nylon Bossa | .11 | .37 |
+| Pop Strum Pattern | .07 | .28 | Bluegrass Banjo ("banjo") | .03 | .15 |
+| Travis Picking | .07 | .31 | Island Ukulele ("ukulele") | .00 | .26 |
+| Chillout Nylon Arp | .06 | .35 | Mandolin Ostinato ("mandolin") | .34 | .5 |
+
+Every guitar was brought back to its loudness of 1.15.0 (`level` of each kind), so old projects stay balanced. Harder strokes are 9 dB louder and 1 to 2 dB brighter
+on the acoustics (a recorded classical guitar 9.5 and 0.3).
+All 210 presets with no preset touched yet: 47 pass every measured check (14 after Part 2). Open for Part 4: loudness among neighbours, soft to hard, stops.
+Checked: engine test 208 passed, Mac window test 0 failed, what isn't a guitar or a bass identical to 1.15.0 (2,854 lines).

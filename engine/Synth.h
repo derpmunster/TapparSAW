@@ -215,7 +215,9 @@ public:
         const int oct = std::min((int)std::lround(toReal(O1Oct, norm[O1Oct])), 2); const GuitarKind::Kind& K = GuitarKind::kind(model, oct < 2); k.bass = model == MBass; k.strings = k.bass ? 4 : K.strings; k.frets = GuitarKind::frets(model); k.six = K.strings == 6; // a phrase stays on a bass's four strings; the low B is for your own keys
         k.tuning = tuningNow();
         for (int s = 0; s < k.strings; ++s) { k.std[s] = (int)std::lround(K.open[s]) + 12 * (2 - oct); k.open[s] = (int)std::lround(Guitar::openOf(K, s, k.tuning)) + 12 * (2 - oct); } // an octave up (Osc 1's Octave at 3 or 4) the guitarist's hands stay where they are
-        k.shape = k.six ? ((40 - (int)std::lround(K.open[0])) % 12 + 12) % 12 : 0; return k;
+        k.shape = k.six ? ((40 - (int)std::lround(K.open[0])) % 12 + 12) % 12 : 0;
+        const int dist = (int)std::lround(toReal(DistType, norm[DistType])); const bool mild = dist == 0 || dist == 3 || dist == 4 || dist == 12 || dist == 13 || dist == 14 || dist == 18; k.hot = !k.bass && !mild && toReal(DistMix, norm[DistMix]) > .4f && toReal(DistDrive, norm[DistDrive]) > (dist == 19 ? .42f : .28f); // warmth, tape, a desk and a clean amp keep a chord clear
+        return k;
     }
 
 private:
@@ -374,6 +376,7 @@ private:
     }
     // A phrase keeps to the song. A lick (1.16) starts where its key was pressed, on the nearest sixteenth, as a sung line would; chords played back to back carry it on.
     bool lickNow() const { return chopIsLick(chopLive.chop); }
+    bool handsNow() const { return lickNow() || (!kChops[std::clamp((int)chopLive.chop, 0, kNumChops - 1)].play && !chop.neck.bass); } // a lick, or a phrase that got a guitarist's hands (1.16)
     void chopJump(double song) { chopRelease(); chopFrom(song); chop.left = -1e9; }
     void chopFrom(double song) { chop.origin = lickNow() ? std::round(song * 4) / 4 : 0; chop.beat = song - chop.origin; chop.loop = LONG_MIN; chop.fresh = lickNow(); }
     // Without a song to follow, a phrase starts at its first note, so a key sounds at once even when the phrase opens with a rest.
@@ -489,12 +492,12 @@ private:
             if (v < 0) { uint64_t best = ~0ull; for (int k = kVoices; k < kChopEnd; ++k) { const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } } // the oldest, fading ones first
             drop(v); voices[v].start(in, counter, in.pitchCents, lock); strumPending[v] = false; chopStr[v - kVoices] = x.str;
             if (chop.throws) fx.sendTo = x.how >> 7 ? 1.f : 0.f;
-            float delay = 0, velMul = kind == kPlayPick && (stagger & 2) && lickNow() ? .93f : 1 /* the pick on its way back */, sweepMs = 0, palm = kind == kPlayChk ? 1.f : kind == kPlayBend || !bits ? -1.f : .45f + .13f * bits; // the palm: light, firm, heavy; a muted hit is dead
+            float delay = 0, velMul = kind == kPlayPick && (stagger & 2) && handsNow() ? .93f : 1 /* the pick on its way back */, sweepMs = 0, palm = kind == kPlayChk ? 1.f : kind == kPlayBend || !bits ? -1.f : .45f + .13f * bits; // the palm: light, firm, heavy; a muted hit is dead
             if (chopStrummed(x)) { // the stroke reaches the strings one after the other, down from the low string, up from the high one, never quite the same (six strings: 7 ms punk and funk, 42 ms the acoustic styles' 26 to 62 ms, 70 ms ambient, all times .5 + Strum)
-                static const float kMs[4] = {0, 9, 42, 90}; /* the fast class 7 -> 9 ms in 1.13 cycle 24: a real fast downstroke across six strings (punk 5 to 12 ms, house 7 to 15 at Strum .35); the slow class 70 -> 90 in cycle 36: an ambient brush of 60 to 100 ms at the presets' Strum */ const float sweep = stagger ? (stagger == 1 && lickNow() ? 20 : kMs[stagger]) * (.5f + norm[Ins6]) : 6 + 100 * std::pow(norm[Ins6], 1.5f); /* a lick's fast stroke: 14 to 30 ms, as funk and ska players take (1.16) */ const int order = kind == kPlayUp ? 5 - s : s;
+                static const float kMs[4] = {0, 9, 42, 90}; /* the fast class 7 -> 9 ms in 1.13 cycle 24: a real fast downstroke across six strings (punk 5 to 12 ms, house 7 to 15 at Strum .35); the slow class 70 -> 90 in cycle 36: an ambient brush of 60 to 100 ms at the presets' Strum */ const float sweep = stagger ? (stagger == 1 && handsNow() ? 20 : kMs[stagger]) * (.5f + norm[Ins6]) : 6 + 100 * std::pow(norm[Ins6], 1.5f); /* a lick's fast stroke: 14 to 30 ms, as funk and ska players take (1.16) */ const int order = kind == kPlayUp ? 5 - s : s;
                 delay = sweep * (1 - std::pow(1 - order / 5.f, 1.5f)) * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2; sweepMs = kind == kPlayUp ? -sweep : sweep; // the hand gets faster across the strings; the sweep goes to the string for the pick scrape (1.13)
             }
-            voices[v].strumAt((int)delay, six ? s : -1, velMul, sweepMs); voices[v].playAs(palm, kind == kPlayHarmonic, -1, x.endBy == 1 && (info.role == 2 || info.role == 1 && info.genre == 4 || info.genre == kLicks) ? 2.2f : 1.f);
+            voices[v].strumAt((int)delay, six ? s : -1, velMul, sweepMs); voices[v].playAs(palm, kind == kPlayHarmonic, -1, x.endBy == 1 && (info.role == 2 || info.role == 1 && info.genre == 4 || handsNow()) ? 2.2f : 1.f);
             if (chopScrapes(x) && lickNow()) voices[v].scrapeFor((float)(x.len * 60 / bpm));
             for (int j = 0; j < chop.sounds; ++j) { const int c = chop.sound[j]; if (c != v && chopStr[c - kVoices] == x.str && voices[c].active && !voices[c].parked) voices[c].chokeIn((int)delay); } // the pick lands on a string that still rings: it stops
         }
@@ -502,7 +505,7 @@ private:
         chopTie[v - kVoices] = {key, chop.keyNote, key >= 0 ? voices[key].age : 0, 100.f * note, g, x.vel};
         ChopBend& b = chopBend[v - kVoices]; b = ChopBend{}; const float seconds = (float)(x.len * 60 / bpm);
         if (kind == kPlayBend) { b.on = true; b.age = counter; b.at = clock; b.to = bits == 1 ? 100 : bits == 0 ? 50 : 200; b.rise = stagger & 1 ? .1f : K.loss > 0 ? .26f : .4f; b.release = bits == 3; b.hold = std::max(b.rise, seconds * .6f); } // a quarter, a half, a whole tone, up and back
-        if ((info.role == 2 || lickNow()) && !chopStrummed(x) && seconds >= .4f && (kind == kPlayBend ? !(stagger & 2) : (stagger & 1))) { // vibrato is the player's decision (round 4): only where the performance asks, never twice the same
+        if ((info.role == 2 || handsNow()) && !chopStrummed(x) && seconds >= .4f && (kind == kPlayBend ? !(stagger & 2) : (stagger & 1))) { // vibrato is the player's decision (round 4): only where the performance asks, never twice the same
             b.on = true; b.age = counter; b.at = clock; const float settle = kind == kPlayBend ? b.rise : 0;
             if (K.loss > 0) { b.vibHz = 4.7f + .5f * (1 + dice); b.vibDepth = (seconds >= .7f ? 52 : 34) + 16 * (1 + dice2); b.vibAfter = settle + .08f + .04f * (1 + dice2); } // 1.14: a rock player's, as measured: about five a second, 50 to 110 cents up from the note, the first swell a fifth of a second after the pick
             else { b.vibHz = 4 + 1.2f * (1 + dice); b.vibDepth = (seconds >= 1 ? 16 : 10) + 7 * (1 + dice2); b.vibAfter = settle + .2f + .15f * (1 + dice); } } // an acoustic's and a jazz box's: narrow, once the note has settled

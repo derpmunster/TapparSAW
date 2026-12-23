@@ -28,9 +28,9 @@ struct Guitar : GuitarKind {
     float x0 = 0, hp = 0, lowCut = 0, lpK = 1, tone = 0, tap = 0, tapFall = 0, lastHz = 0, lastOct = 0, humanAmt = 0;
 #ifdef TAPPARSAW_BENCH
     static float benchOf(const char* n, float d) { const char* e = std::getenv(n); return e ? (float)std::atof(e) : d; }
-    float kPlaceVar = benchOf("GPLACE", .28f), kPickVar = benchOf("GPICK", .5f), kLoudVar = benchOf("GLOUD", .15f), kFleshVar = benchOf("GFLESH", .5f), kSharp = benchOf("GSHARP", 4), kDull = benchOf("GDULL", 2.5f), kWorn = benchOf("GWORN", 45), kWaver = benchOf("GWAVER", .12f), kBite = benchOf("GBITE", 1.5f);
+    float kPlaceVar = benchOf("GPLACE", .28f), kPickVar = benchOf("GPICK", .5f), kLoudVar = benchOf("GLOUD", .15f), kFleshVar = benchOf("GFLESH", .5f), kSharp = benchOf("GSHARP", 4), kDull = benchOf("GDULL", 2.5f), kWorn = benchOf("GWORN", 45), kWaver = benchOf("GWAVER", .12f), kBite = benchOf("GBITE", 1.5f), kSpot = benchOf("GSPOT", .3f), kTouch = benchOf("GTOUCH", .75f);
 #else
-    static constexpr float kPlaceVar = .28f, kPickVar = .5f, kLoudVar = .15f, kFleshVar = .5f, kSharp = 4, kDull = 2.5f, kWorn = 45, kWaver = .12f, kBite = 1.5f; // two notes in a row on a solid electric: octaves of the pick's place, its edge, the loudness, the finger's flesh, and cents
+    static constexpr float kPlaceVar = .28f, kPickVar = .5f, kLoudVar = .15f, kFleshVar = .5f, kSharp = 4, kDull = 2.5f, kWorn = 45, kWaver = .12f, kBite = 1.5f, kSpot = .3f, kTouch = .75f; // two notes in a row on a solid electric: octaves of the pick's place, its edge, the loudness, the finger's flesh, and cents; on every guitar (1.16) how far the hand wanders along the strings, in octaves, and how far one partial strays from one stroke to the next, in doublings
 #endif
     // 1.14: a finger that shakes or bends the string: the treble dips as the string is pushed up (1 to 3 dB at 2 kHz for half a semitone, in real playing) and wears away twice as fast as under a finger that holds still
     float cents = 0, resting = 0, worn = 0, waver = 0, waverB = 0, bite = 0, biteLow = 0, wornG = 1, shelfLow = 0, shelfG = 1, struckHz = 0;
@@ -60,7 +60,7 @@ struct Guitar : GuitarKind {
         const float pick = k[0], position = K.electric ? .5f : k[1]; // Pick: a thumb, a finger, a nail, a pick; Position (acoustics): over the neck to the bridge
         GuitarPluck pl = GuitarPluck::of(K, pick, position, v, s, open, K.loss > 0 ? .2f * palm : palm, stroke.bi()); // a muted electric string starts as bright as an open one (1.16)
         if (!in.low) pl.fc *= std::exp2(K.tilt * (s - .5f * (K.strings - 1))); // each string its own brightness (1.13: the recorded single coil climbs from 470 Hz on the low E to 2600 on the high E); a bass, played an octave down, has strings of its own
-        float B = K.stiff[s] * std::exp2(fret / 6), tau1 = std::max(byKey(note, K.tau, K.per) * ring * (open ? 1.25f : 1.f), .05f), fd = K.fd * (open ? 1.2f : 1.f) * std::exp2(-1.5f * palm) * (K.electric ? std::exp2(3 * (k[3] - kModels[m].def[3])) : 1.f); // 1.13: on an electric, Tone is the strings' age too: at the model's default Tone the strings as fitted, old strings (Tone down) lose their treble fast, new ones (Tone up) ring bright for longer
+        const float palmed = std::exp2(-1.5f * palm); float B = K.stiff[s] * std::exp2(fret / 6), tau1 = std::max(byKey(note, K.tau, K.per) * ring * (open ? 1.25f : 1.f), .05f), fd = K.fd * (open ? 1.2f : 1.f) * palmed * (K.electric ? std::exp2(3 * (k[3] - kModels[m].def[3])) : 1.f); // 1.13: on an electric, Tone is the strings' age too: at the model's default Tone the strings as fitted, old strings (Tone down) lose their treble fast, new ones (Tone up) ring bright for longer
         float own = 1; bite = sharp = cents = resting = worn = 0; shelfG = wornG = 1; struckHz = in.hz;
         if (K.loss > 0) { x0 *= std::exp2(.45f * palm * (1 - dead)); /* a muted string is struck as loud as an open one, though it gives less (1.16) */ // 1.14: how much two notes in a row differ on a real electric: 5 dB in how bright they start (ours differed by 0.8, and sounded like a sequencer), 2 dB in loudness, 5 cents in pitch. The pick lands nearer the bridge or the neck, flatter or on its edge; a finger presses the string sharp or lies flatter and dulls it
             auto dice = [&] { return stroke.bi() + stroke.bi() + stroke.bi(); }; const float loose = (in.string >= 0 && in.sweep != 0 ? .6f : 1.f) * (.5f + 1.45f * humanAmt), flat = dice(); // a chord's grip holds its strings more alike than single notes are
@@ -71,10 +71,16 @@ struct Guitar : GuitarKind {
           liftMul = 51 / (40 + 80 * (.5f + .5f * stroke.bi()) * (s <= 2 ? 1.2f : 1.f)); } // the fade once the finger lets go: 40 to 120 ms, the bass strings slower
         if (in.harm) { pl.fc *= .5f; pl.soft += .3f; tau1 *= 1.5f; x0 *= .7f; } // a natural harmonic: the finger lets only the node's partials through, pure and bell-like, and it rings long
         const float ny = .46f * (float)in.sr, rg = 6.9f / .08f; // let go: the finger or palm stops the string in 80 ms
+        // 1.16: the hand that picks stays where it is while the other one shortens the string, so the pluck lies nearer the middle of what still sounds on every higher fret, and every fret gets
+        // an uneven mix of partials of its own. And no two strokes are alike: on six recorded players the same partial of the same note, played again, came 3 dB (the second) to 6 dB (from the
+        // seventh up) louder or softer, each for itself. Until then all frets had one mix and two strokes differed by half a decibel, which is what a sampled keyboard does (dev/LEDGER-116.md, 3f).
+        const float loose = .35f + 1.3f * humanAmt; { float p = pl.place * std::exp2(fret / 12); if (K.loss <= 0) p *= std::exp2(kSpot * loose * (stroke.bi() + stroke.bi())); pl.place = std::max(p > .5f ? 1 - p : p, .03f); }
+        float touch[GuitarString::kParts + 1]; for (int n = 1; n <= GuitarString::kParts; ++n) touch[n] = std::exp2(kTouch * loose * std::min(1.f, .1f + .2f * (n - 1)) * (stroke.bi() + stroke.bi() + stroke.bi()));
+        float lin = 0, quad = 6.9f / (tau1 * fd * fd); if (K.wear[0] + K.wear[1] > 0) { const float w = std::pow(K.wear[2], (float)s) * (open ? .8f : 1.f) / (palmed * palmed); lin = K.wear[0] * w * 1.151e-4f; quad = K.wear[1] * w * 1.151e-7f; } // the finger that holds the string takes some too
         // what the body or the pickup does to each partial
         const float bodyAmt = K.electric ? 1.f : 2 * k[3], xp = K.electric ? GuitarPickup::place(k[1], fret) : 0;
-        if (K.electric) gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarPickup::shape(K, f); }, [&](int n) { return K.loss > 0 ? GuitarPickup::combSigned(n, xp, K.electric == 2 ? .009f * std::exp2(fret / 12) : 0) : GuitarPickup::comb(n, xp); }, dead, x0);
-        else gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarBody::shape(K, f, bodyAmt); }, [](int) { return 1.f; }, dead, x0);
+        if (K.electric) gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarPickup::shape(K, f); }, [&](int n) { return touch[n] * (K.loss > 0 ? GuitarPickup::combSigned(n, xp, K.electric == 2 ? .009f * std::exp2(fret / 12) : 0) : GuitarPickup::comb(n, xp)); }, dead, x0);
+        else gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarBody::shape(K, f, bodyAmt); }, [&](int n) { return touch[n]; }, dead, x0);
         if (in.scrape > 0) gs.parts = 0; // no note, only the pick on the winding
         // the hand: the string waits while the pick drags over it, then lets go
         const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f), in.sweep); // a string reached in a strum clicks lighter
@@ -82,16 +88,16 @@ struct Guitar : GuitarKind {
         md.startLater(pre);
         if (K.loss > 0) { // 1.14: the solid electrics. The palm's grip: light at .58, firm at .71, heavy at .84, a dead note above
             const float grip = std::exp2(2.2f * (palm - 1)) * std::min(1.f, palm / .15f), rung = std::max(byKey(note, K.tau, K.per) * (mute < .3f ? std::exp2((.3f - mute) / .3f * .5f) : 1.f) * (open ? 1.25f : 1.f), .05f) * (1 + .15f * stroke.bi()) * (in.harm ? 1.5f : 1.f);
-            gs.solid(md, K, in.hz, rung, grip, dead, wound(K, s), std::exp2(.4f * stroke.bi()), rng, in.harm ? 5 : GuitarString::kParts, own); liftMul = 1;
-        } else gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 1, 1, 1, in.harm ? 5 : GuitarString::kParts);
+            gs.solid(md, K, in.hz, rung, K.wear[0] > 0 ? K.wear[0] * std::pow(K.wear[2], (float)s) * 1.151e-4f : K.loss, grip, dead, wound(K, s), std::exp2(.4f * stroke.bi()), rng, in.harm ? 5 : GuitarString::kParts, own); liftMul = 1;
+        } else gs.course(md, K, in.hz, B, note, tau1, lin, quad, rg, rng, stroke, 1, 1, 1, in.harm ? 5 : GuitarString::kParts);
         if (K.courses >= 2) { // 1.13: each pair is tuned its own way, as on a real twelve-string (3 to 8 cents, the octave strings a shade sharp), and the stroke reaches the second string of the pair 1 to 3 ms after the first: the thin octave string sits above and goes first on a down stroke, last on an up stroke
             const uint32_t hs = (uint32_t)(s * 2654435761u + m * 40503u); const float cents = 3 + 5 * ((hs >> 8) % 1000) / 999.f, sign = K.courses == 3 && s < 4 ? 1.f : ((hs >> 20) & 1 ? 1.f : -1.f);
             const float gap = (1 + 2 * std::fabs(stroke.bi())) * .001f * (float)in.sr; const bool pairFirst = in.sweep > 0; const int dPair = pairFirst ? 0 : (int)gap, dMain = pairFirst ? (int)gap : 0;
             if (dMain > 0) md.shiftStart(dMain); // the main string was added above: it waits when the pair's string goes first
-            if (K.courses == 2 || s >= 4) { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, std::exp2(sign * cents / 1200.f), K.courses == 2 ? 1.f : .8f, 1, 24, false); } // the unison pair
-            else { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, fd, rg, rng, 2 * std::exp2(cents / 1200.f), .55f, .4f, 20, false); } } /* 1.13 cycle 34: the second string of a pair has no swell doubles, the pair beats by itself (a fifth of the twelve-string's modes) */ // the octave string: thinner, brighter
+            if (K.courses == 2 || s >= 4) { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, lin, quad, rg, rng, stroke, std::exp2(sign * cents / 1200.f), K.courses == 2 ? 1.f : .8f, 1, 24, false); } // the unison pair
+            else { md.startLater(pre + dPair); gs.course(md, K, in.hz, B, note, tau1, lin, quad, rg, rng, stroke, 2 * std::exp2(cents / 1200.f), .55f, .4f, 20, false); } } /* 1.13 cycle 34: the second string of a pair has no swell doubles, the pair beats by itself (a fifth of the twelve-string's modes) */ // the octave string: thinner, brighter
         // the pick meets the string, the body or the pickup takes the blow: louder muted and dead, where the strings give little, and on a very hard hit
-        const float thump = x0 * (.35f + .45f * v) * std::exp2(.3f * v * stroke.bi()) * (1 + 1.5f * palm + 2.5f * dead) * (K.electric ? .5f : bodyAmt) * .05f * Humanizer::thump(v, humanAmt);
+        const float thump = x0 * (K.blow[2] > 0 ? .63f + .1f * v : .35f + .45f * v) * std::exp2(.3f * v * stroke.bi()) * (1 + 1.5f * palm + 2.5f * dead) * (K.electric ? .5f : bodyAmt * K.blow[1]) * .05f * Humanizer::thump(v, humanAmt);
         knock.startLater(pre);
         { const float riseMs = (std::max(palm, dead) > .3f ? 3 + 6 * (1 - v) : pick > .5f ? 4 + 12 * (1 - v) : 14 + 24 * (1 - v)) * (s < 2 ? 1.25f : 1.f) * (K.electric ? .6f : 1.f); riseWait = pre; riseT = 0; riseStep = 1 / (riseMs * .001f * (float)in.sr); } // a pick rises faster than a finger, a soft stroke and a bass string slower, a muted one quickest
         if (K.electric) knock.add(130 / in.hz, thump * 1.5f, 6.9f / .03f, 6.9f / .03f); else GuitarBody::knock(knock, K, in.hz, thump, rng);

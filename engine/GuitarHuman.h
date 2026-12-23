@@ -48,6 +48,7 @@ struct Humanizer {
         // the click as the string lets go: the pick's own ring, higher and shorter the harder the pick and the stroke; a finger's pad a dull tap
         clickHz = hard ? (2500 + 3000 * (pick - .5f) * 2) * (.9f + .2f * v) : 350 + 700 * pick * 2;
         clickA = x0 / std::max(K.level, 1.2f) * (hard ? (.5f + 1.f * v) * 1.f : (.3f + .5f * v) * .5f) * clickMul * (1 + .3f * human * stroke.bi()) * (elec ? .6f : 1.f) * (1 - .6f * muted) * std::clamp(std::sqrt(hz / 220), .7f, 1.6f); // the palm on the strings takes the click down too; a loud kind (the banjo) does not click louder; a strum's strings click lighter than a single pick
+        clickA *= K.blow[0]; // 1.16: on a recorded steel-string the click lies 20 dB under the note at 3 to 5 kHz, on a classical guitar 35 dB or more, on a banjo 30; ours was almost as loud as the note
         if (K.loss > 0) { clickHz *= .35f; clickA *= .28f; } // 1.14: a pickup hears the string, not the pick: in a real raw signal the moment before a note is a dull knock (-21 dB at 1 to 2 kHz, -33 at 2 to 4), and behind an amp a click is what gives a sample away
         clickFall = hard ? .0009f + .0004f * (1 - v) : .003f; clickDue = true;
         if (pre > 0 && hard) { ring(0, clickHz * 1.3f, clickA * .25f, clickFall); ring(1, clickHz * 2.1f, clickA * .08f, clickFall * .7f); } // the pick touches the string first

@@ -20,6 +20,13 @@ A free super saw synth plugin: a native FL Studio plugin and a VST3, for Windows
 - The repository stays private until the owner decides to publish.
 - Commit as `derpmunster <44649858+derpmunster@users.noreply.github.com>`; add `[skip ci]` for notes, docs and unfinished work, since every other push builds Windows and Mac.
 
+## NiilBongo
+The drum and percussion synth in `niilbongo/`: its own engine, window, kits and grooves. It shares `installer/`, `fetch_sdk.cmake`, the build and a few files of `ui/` with TapparSAW. Its notes are in `dev/HANDOFF.md`, in the sections that begin with "NiilBongo".
+- It ships no recordings: every sound is synthesized. No brand or drum machine names anywhere in it.
+- Its IDs never change: the VST3 ID `0xFDD78CC9,0xD999436C,0xAACBF327,0x4BAAEF2D`, and the installers' IDs, by which Windows and macOS know an installed version: Windows `{06D01360-4432-4D6D-90C4-E30E733BA475}`, Mac `com.niilbongo.pkg`.
+- Kit, groove and pad numbers, models, the fields of a layer and a pad, and host parameters are only ever appended to, and an existing model or groove keeps its sound: old projects must play as they did.
+- A release is six files made by GitHub: the installers `NiilBongo-<version>-Windows-Setup.exe` and `NiilBongo-<version>-Mac.pkg` (the owner's rule since 2026-12-22: in every release), `NiilBongo-<version>-Windows.zip` and `-Mac.zip` with the same files, and the version's groove reel with its timings. The build makes a draft; the owner publishes it.
+
 ## Quick checks
 ```
 g++ -std=c++17 -O2 -w tests/EngineTest.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/et && /tmp/et     # from the repository root, about 90 s

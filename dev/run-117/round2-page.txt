@@ -1,0 +1,23 @@
+# name|phrase of dev/listening/phrases.py|what is played|what the new version does differently, for the listening page
+Future Chord|pop chords|Pop chords|Wider, a second layer of saws, a sub under the chord, and a brighter opening.
+Rave Pattern|one finger gate|Its own rhythm, one key at a time|Wider, less distortion, and brighter when you hit harder.
+Filter House Chord|filter house|House chords|Wide now, in a small room, and the filter opens and closes slowly by itself.
+French Touch|filter house|House chords|Wide, less distortion, a small room, and brighter when you hit harder.
+Hoover Classic|hoover|A rave line|Wider, a little drift between the voices, a longer hall.
+Paper Planes|progressive|Progressive chords|Wider, a soft low octave, a breath of noise, less distortion.
+Neon Boulevard|progressive|Progressive chords|Wider, a low octave, a slow glow in the filter and a longer hall.
+Stab Pattern Two|gate|Its own rhythm on chords|Wider, a sub under the chord, less distortion and a smaller hall.
+Phase Locked Keys|soul|Soul chords|Wide at the sides, as tight as before in the middle, a little more hall.
+Hyper Chop|gate|Its own rhythm on chords|Wider, each chord bites more sharply, a quiet echo, less distortion.
+Chord Gate|gate|Its own rhythm on chords|Wider, a sub, each hit bites, and the sound slowly opens and closes.
+Rising Tide Chords|gate|Its own rhythm on chords|Wider, a sub under the chord and a longer hall.
+Parallel Majors|one finger gate|Its own rhythm, one key at a time|Wider, and brighter when you hit harder.
+Chord Machine|one finger gate|Its own rhythm, one key at a time|Wider, a sub, and brighter when you hit harder.
+Suspended Stab|house stabs|House stabs|Wider, with more echo and a longer hall.
+Pulse of the City|gate|Its own rhythm on chords|Wider, a sub, and a filter that slowly moves.
+Midnight Stabs|house stabs|House stabs|Wider, a quiet high layer, a longer hall, less distortion.
+Reverb Crusher|trance chords|Trance chords|Wider, a sub, and less distortion, so that the hall is heard better.
+Glass Skyline|progressive|Progressive chords|Wider and more open, a sub, air on top and a slow glow.
+Fifth Stack|power riff|A riff of power chords|Wider, a quiet high layer and a small hall.
+Neon Stutter|gate|Its own rhythm on chords|Wider, a sub and a little hall.
+Five Against Four|one finger gate|Its own rhythm, one key at a time|Wider, a sub, and brighter when you hit harder.

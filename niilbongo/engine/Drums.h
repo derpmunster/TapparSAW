@@ -178,6 +178,9 @@ inline int oneHat(Pattern& p, const Kit& kit, float window = .3f) {
 // as recorded drums are in their overheads, where one stroke after another lands .3 to 1 dB apart. The same each time a groove is read, and even
 // to both sides, so that no drum leaves the place its Pan knob gives it. Machine grooves (Techno, Trance, Trap, Synthwave, Electro, Synthetic)
 // have none, and House only in its percussion. humanize: the Touch page's knob, 0 none, 1 as written, 2 twice.
+// 1.0.15: a brush that stirs finds its own way round the head (Voice::moveBrush), its taps wander like a stick's.
+inline bool brushed(const Sound& s, int mode = -1) { const int m = (int)std::lround(s.noiseMode); return s.on > .5f && s.noise > 0 && (mode < 0 ? m == NoiseStir || m == NoiseWires : m == mode); } // 1.0.15: a layer that a wire brush plays
+inline bool brushed(const Pad& pd, int mode = -1) { for (const Sound& s : pd.layer) if (brushed(s, mode)) return true; return false; }
 inline void placeHits(Pattern& p, const Kit& kit, float humanize) {
     const int k = p.kit; if (p.feel <= 0 || humanize <= 0 || k == 1 || k == 2 || k == 6 || k == 7 || k == 8 || k == 19) return;
     enum { Foot, Stick, Cymbals, Hands, Shaken, Struck }; int what[kPads]; float sum[kPads] = {}; int hits[kPads] = {};
@@ -185,6 +188,7 @@ inline void placeHits(Pattern& p, const Kit& kit, float humanize) {
         const Pad& pd = kit.pad[i]; const int group = (int)std::lround(pd.fx.group); bool hand = false, beads = false, cymbal = false;
         for (const Sound& s : pd.layer) if (s.on > .5f) { const int m = (int)std::lround(s.model); hand |= m == Hand; cymbal |= m == Bronze || m == Cymbal; beads |= (int)std::lround(s.noiseMode) == NoiseBeads && s.noise > 0; }
         what[i] = group == 1 + TuneKick || std::strstr(pd.name, "Pedal") || std::strstr(pd.name, "Foot") ? Foot : hand ? Hands : beads ? Shaken : cymbal ? Cymbals : group == 1 + TunePerc ? Struck : group ? Stick : Foot;
+        if (brushed(pd)) what[i] = brushed(pd, NoiseStir) ? Foot : Stick;
         if (k == 0 && group != 1 + TunePerc) what[i] = Foot;
     }
     struct Turn { float at = -1e9f; bool left = false; } turn[kPads + kChokes + 1]; const float sec = 15 / std::max(20.f, p.bpm);
@@ -241,14 +245,23 @@ public:
         const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = group ? kit.tuning[group - 1] : 0.f; // 1.0.13: the kit's tuning knob for this pad
         // 1.0.13: a hand drum is one skin under two hands (its strokes share a choke group). A stroke within .4 s of the last one is the other
         // hand's; a whole hand on the skin stops what still rings there, softly, and one finger that bounces off leaves most of it ringing.
-        const Sound* hand = nullptr; for (const Sound& s : pd.layer) if (!hand && s.on > .5f && (int)std::lround(s.model) == Hand) hand = &s;
+        const bool brushes = brushed(pd);
+        const Sound* hand = nullptr; for (const Sound& s : pd.layer) if (!hand && !brushes && s.on > .5f && (int)std::lround(s.model) == Hand) hand = &s;
         const float damp = hand && hand->attack < .0004f && (hand->decay > .12f || hand->spread > .6f) ? .25f : .03f; bool left = false; // a short touch away from the rim is one that stays: the heel of the hand, a closed ti
         if (hand) { auto& h = hands[choke ? kPads + choke : padIndex]; h.left = h.used && now - h.at < (uint64_t)(.4f * sr) && !h.left; h.at = now; h.used = true; left = h.left; }
-        if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) { if (hand) v.damp(damp); else v.choke(); }
+        // 1.0.15: a jazz drummer holds a brush in each hand. The pads of one hand share a choke group: a stroke on one of them carries on the brush
+        // that is on the head (Voice::steer), a tap lifts it, and nothing is cut off. The other hand's brush lying on the head deadens a tap.
+        float lasts = 0; bool deadened = false;
+        if (brushes) {
+            auto& h = hands[choke ? kPads + choke : padIndex]; const float since = h.used ? (now - h.at) / sr : 9.f; h.at = now; h.used = true; lasts = since > .11f && since < 1.21f ? since : (float)std::clamp(60 / bpm, .3, 1.2);
+            for (auto& v : voices) deadened |= v.onHead() && !oneHand(v.pad, padIndex) && kit.pad[v.pad].fx.group == pd.fx.group;
+        }
+        if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) { if (brushes) { if (v.stirring() && !v.leaving()) v.release(); } else if (hand) v.damp(damp); else v.choke(); }
         bool body = false; for (const Sound& s : pd.layer) body |= s.on > .5f && s.body > 0; // 1.0.14: does the pad have a note, or is it all noise? (Voice::setCharacter)
         for (int l = 0; l < kLayers; ++l) {
             const Sound& s = pd.layer[l]; if (s.on < .5f || vel < s.velLo - 1e-4f || vel > s.velHi + 1e-4f) continue;
-            if (hand) { for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.damp(std::min(damp, .08f)); }
+            if (brushes) {} // every tap rings on under the next
+            else if (hand) { for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.damp(std::min(damp, .08f)); }
             else if (choke) for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.choke(); // a choked pad also cuts itself, like a hi-hat
             if ((int)s.model == Cymbal || (int)s.model == Bronze) { // a cymbal rings for seconds: four hits of it sound at once, the oldest bows out under the new one
                 Voice* old = nullptr; int ringing = 0;
@@ -256,13 +269,19 @@ public:
                 if (ringing >= 4) old->leave(.08f);
             }
             Sound t = s; t.tune *= std::exp2((pd.fx.tune + moved) / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
-            aggroSound(t); touchSound(t);
-            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr) : 0.f; v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate); v.stand(place);
+            aggroSound(t); touchSound(t); if (deadened && (int)std::lround(t.noiseMode) == NoiseWires) { t.decay *= .6f; t.noiseDecay *= .8f; }
+            Voice* down = nullptr; if ((int)std::lround(t.noiseMode) == NoiseStir) for (auto& v : voices) if (v.stirring() && !v.leaving() && oneHand(v.pad, padIndex)) down = &v; // this hand's brush, already on the head
+            const bool same = down && down->pad == padIndex && down->layer == l;
+            Voice& v = same ? *down : free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr) : 0.f;
+            v.haste = std::exp2(2 * (kit.touch[TSweep] - .5f)); v.lasts = lasts;
+            if (same) v.steer(t, vel, ++clock); else { v.start(t, vel, padIndex, l, ++seed, ++clock); if (down && down != &v) { v.takeOver(*down); down->leave(.02f); } }
+            v.hold(gate); if (!same) v.stand(place);
         }
         ++played;
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
         chain[padIndex].tail = (int)(sr * .3f);
     }
+    bool oneHand(int a, int b) const { return a == b || (kit.pad[a].fx.choke > .5f && (int)kit.pad[a].fx.choke == (int)kit.pad[b].fx.choke); } // 1.0.15: two pads of the hand that holds one brush
     // AGGRO (1.0.1, Eetu): 50 is the kit as made. Up from there every hit is driven harder, clickier, brighter and
     // shorter, with a deeper pitch drop; the master squeezes, saturates and clips. Down from there the drive and the
     // click go, the sounds darken and ring a little longer, and the master opens up and rolls off the top.
@@ -290,8 +309,8 @@ public:
         std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
         if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts])) regroove(); // 1.0.11: Humanize or Ghost notes moved
         for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r;
-            if (e & 0x80000000u) { const int pd = e >> 16 & 63; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && v.born > clock - kLayers) v.held = true; }
-            else for (auto& v : voices) if (v.on && v.held && (int)kit.pad[v.pad].fx.note == (int)(e & 127)) { v.held = false; v.release(); } }
+            if (e & 0x80000000u) { const int pd = e >> 16 & 63; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && (v.stirring() ? v.born + kLayers > clock : v.born > clock - kLayers)) { v.held = true; ++v.holds; } }
+            else for (auto& v : voices) if (v.on && v.held && (int)kit.pad[v.pad].fx.note == (int)(e & 127)) { if (v.stirring() && --v.holds > 0) continue; /* 1.0.15: the next note is down already, so the brush stays on the head */ v.held = false; v.release(); } }
         // the groove: with the song when the host plays and "With song" is on, otherwise on its own Play button
         const bool led = follow.load() && hostPlaying, run = groove.count > 0 && (led || grooveOn.load());
         const double len = groove.steps, inc = bpm / 15 / sr; double rate = inc; // sixteenths a sample

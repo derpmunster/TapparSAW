@@ -288,6 +288,39 @@ int main() {
             check(brushOnly && fillHits > 0, "Flair fills on the brush grooves play brush strokes, no stick snare, toms or crash");
         }
     }
+    { // 1.0.15: the wire brush. Notes that touch are one brush that stays on the head, a gap lifts it, and a jazz drummer has two hands
+        enum { Left = 38, LeftTap = 18, Right = 32 };
+        struct Note { int pad; double on, off; float vel; };
+        auto play = [&](const std::vector<Note>& notes, double secs, bool overlap, int* most = nullptr) { // overlap: the next key goes down a moment before the last one comes up, as fingers do
+            auto d = std::make_unique<Drums>(); d->setSampleRate(sr);
+            { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(21);
+              for (int pad : {(int)Left, (int)LeftTap, (int)Right}) { Pad& q = d->kit.pad[pad]; for (auto& l : q.layer) l.on = 0; Sound& l = q.layer[0]; l = Sound(); l.on = 1; l.model = Membrane; l.tune = 199; l.snap = 0; l.noise = pad == Left ? 1.f : .33f; l.noiseMode = (float)(pad == Left ? NoiseStir : NoiseWires); l.body = .6f; l.spread = pad == Left ? 1.f : .3f;
+                  l.attack = pad == Left ? .03f : .008f; l.decay = .6f; l.noiseDecay = pad == Left ? .09f : .3f; l.vary = .4f; q.fx.choke = pad == Right ? 6.f : 5.f; q.fx.level = pad == Left ? -26.f : -10.f; q.fx.reverb = q.fx.delay = 0; } }
+            struct Event { long at; bool on; int pad; float vel; }; std::vector<Event> ev;
+            for (const Note& n : notes) { ev.push_back({std::lround(n.on * sr / 64) * 2 + (overlap ? 0 : 1), true, n.pad, n.vel}); ev.push_back({std::lround(n.off * sr / 64) * 2 + (overlap ? 1 : 0), false, n.pad, 0}); }
+            std::sort(ev.begin(), ev.end(), [](const Event& a, const Event& b) { return a.at < b.at; });
+            std::vector<float> L(64), R(64), out; float* o[2] = {L.data(), R.data()}; size_t e = 0; if (most) *most = 0;
+            for (long b = 0; b < (long)(secs * sr / 64); ++b) {
+                for (; e < ev.size() && ev[e].at / 2 <= b; ++e) { if (ev[e].on) d->tap(ev[e].pad, ev[e].vel, true); else d->releaseNote((int)d->kit.pad[ev[e].pad].fx.note); }
+                d->render(o, 1, 64); out.insert(out.end(), L.begin(), L.end()); if (most) *most = std::max(*most, d->activeVoices());
+            }
+            return out; };
+        auto levels = [](const std::vector<float>& x, double a, double b) { // the wires' level (the highs) in steps of 20 ms, dB
+            std::vector<double> v; for (size_t i = std::max<size_t>(1, (size_t)(a * 48000)); i + 960 <= std::min(x.size(), (size_t)(b * 48000)); i += 960) { double q = 1e-14; for (size_t k = i; k < i + 960; ++k) q += (x[k] - x[k - 1]) * (x[k] - x[k - 1]); v.push_back(10 * std::log10(q)); } return v; };
+        auto middle = [](std::vector<double> v) { std::sort(v.begin(), v.end()); return v[v.size() / 2]; }; auto least = [](const std::vector<double>& v) { return *std::min_element(v.begin(), v.end()); };
+        std::vector<Note> on; for (int i = 0; i < 6; ++i) on.push_back({Left, i * .45, (i + 1) * .45, i % 2 ? .6f : .5f});
+        for (bool overlap : {true, false}) { int most = 0; const auto v = levels(play(on, 2.7, overlap, &most), .15, 2.65); check(least(v) > middle(v) - 12 && most == 1, overlap ? "brush notes that overlap are one brush that never leaves the head" : "brush notes that touch are one brush that never leaves the head"); }
+        const auto gap = play({{Left, 0, .3, .5f}, {Left, .5, 1.1, .5f}}, 2, false); const double moving = middle(levels(gap, .12, .28));
+        check(middle(levels(gap, .42, .49)) < moving - 40 && middle(levels(gap, .6, 1.05)) > moving - 5 && middle(levels(gap, 1.4, 1.95)) < moving - 40, "a gap between the notes lifts the brush, and the next note puts it down again");
+        const std::vector<Note> stay = {{Left, 0, 2, .5f}};
+        auto with = [&](int pad) { auto n = stay; n.push_back({pad, .6, .8, .5f}); return play(n, 2, false); };
+        const double before = middle(levels(play(stay, 2, false), 1.3, 1.9));
+        check(std::fabs(middle(levels(with(Right), 1.3, 1.9)) - before) < 3, "the right hand's tap leaves the left hand's brush on the head");
+        check(middle(levels(with(LeftTap), 1.3, 1.9)) < before - 20, "a tap of the same hand takes its brush off the head");
+        auto crossings = [](const std::vector<float>& x) { int c = 0; for (size_t i = 24000; i < x.size(); ++i) c += (x[i - 1] < 0) != (x[i] < 0); return c / (double)(x.size() - 24000); };
+        std::vector<Note> slow, fast; for (int i = 0; i < 2; ++i) slow.push_back({Left, (double)i, i + 1., .5f}); for (int i = 0; i < 5; ++i) fast.push_back({Left, i * .4, (i + 1) * .4, .5f});
+        const auto a = play(slow, 2, true), b = play(fast, 2, true); check(crossings(b) > 1.25 * crossings(a) && middle(levels(b, .5, 1.9)) > middle(levels(a, .5, 1.9)) + 3, "a shorter stroke moves the brush faster: brighter and louder");
+    }
     { // 1.0.11: the Touch page's six knobs: 50 % is the kit as made; saved with the project and the kit file; the groove ones reshape a playing groove
         auto padOf = [](const Kit& k, const char* name) { for (int i = 0; i < kPads; ++i) if (!std::strcmp(k.pad[i].name, name)) return i; return -1; };
         auto take = [&](int kit, const char* name, int knob, float value, float vel, int gate, int len) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(kit); if (knob >= 0) d->kit.touch[knob] = value; }

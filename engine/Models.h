@@ -81,13 +81,11 @@ inline float exp2Fast(float x) {
     int32_t i; std::memcpy(&i, &p, 4); i += (int32_t)fl * (1 << 23); float r; std::memcpy(&r, &i, 4); return r;
 }
 
-// What the voice tells a model every control step.
-// The guitarist's fret hand (1.12), one per synth and shared by its voices: where it last held each string and when, so that a note
-// that comes along the same wound string a moment later squeaks (Guitar.h), whichever voice plays it.
-// 1.14: `jolt` is how hard the hands have just moved (0 to 1), which sets the strings that are not played ringing (GuitarChamber), and
-// `holding` whether any string is held now: between phrases the player keeps a hand on all of them.
-struct FretHand { float fret[6] = {-1, -1, -1, -1, -1, -1}; int64_t at[6] = {}; int64_t now = 0; float jolt = 0; bool holding = false; };
+// The guitarist's fret hand, one per synth and shared by its voices (1.12). `jolt` is how hard the hands have just moved (0 to 1), which sets the strings that are not
+// played ringing (GuitarChamber), and `holding` whether any string is held now: between phrases the player keeps a hand on all of them (1.14).
+struct FretHand { float jolt = 0; bool holding = false; };
 
+// What the voice tells a model every control step.
 struct ModelIn {
     double sr = 44100;
     float hz = 261.6f;    // the note's pitch now: bends, glide and Osc 1's octave included

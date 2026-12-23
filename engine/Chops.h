@@ -23,7 +23,7 @@ inline bool chopMinor(int scale) { return kChopSteps[std::clamp(scale, 0, kChopS
 inline int chopSemis(int deg, int scale, int alt) { const int q = deg >= 0 ? deg / 7 : -((6 - deg) / 7), r = deg - 7 * q; return kChopSteps[std::clamp(scale, 0, kChopScales - 1)][r] + 12 * q + alt; }
 inline bool chopLine(int role) { return role == 0 || role == 2; } // bass and lead are one note at a time
 
-struct ChopNote { float at, len; int8_t deg, alt; float vel; uint8_t str = 0, how = 0; int8_t push = 0; uint8_t endBy = 0; }; // in ticks while written, in beats once a pass is built
+struct ChopNote { float at, len; int8_t deg, alt; float vel; uint8_t str = 0, how = 0; int8_t push = 0; uint8_t endBy = 0; int16_t key = -1; }; // in ticks while written, in beats once a pass is built
 // A guitar performance's note (1.12, dev/GUITAR.md): `str` 1 to 6 is the string (low E first) and `deg` the fret, `alt` the capo shift
 // for the key, `how` = kind | palm << 3 | stagger << 5, `push` ms off the beat as written. Kinds: 0 picked, 1 strum down, 2 strum up,
 // 3 a muted hit, 4 hammer-on or pull-off, 5 slide, 6 harmonic, 7 bend (palm bits: quarter, half, full, bend and release; stagger bit 0: fast,
@@ -31,6 +31,7 @@ struct ChopNote { float at, len; int8_t deg, alt; float vel; uint8_t str = 0, ho
 // `endBy` (1.12 round 3) says what ended the note once the pass is built: 0 as written, 1 the next pluck on the string (the finger
 // landing damps it first), 2 the hand lifting for the next chord, 3 a late lift that rings into the next note, 4 a brushed string, 5 an
 // open string left to ring.
+// `key` (1.16): on a guitar or a bass, the key whose note this is, on the instrument's own strings (ChopNeck); -1 on anything else.
 enum { kPlayPick, kPlayDown, kPlayUp, kPlayChk, kPlayHammer, kPlaySlide, kPlayHarmonic, kPlayBend };
 inline int chopKind(const ChopNote& x) { return x.how & 7; }
 inline bool chopStrummed(const ChopNote& x) { const int k = chopKind(x); return k == kPlayDown || k == kPlayUp || k == kPlayChk; }
@@ -40,6 +41,20 @@ inline int chopPitch(const ChopNote& x, int tuning = 0) {
     if (k == kPlayHarmonic) return kStd[s] + (tuning > 0 && tuning < 3 ? (int)kTuningOffsets[tuning][s] : 0) + (x.deg == 5 ? 24 : x.deg == 7 ? 19 : x.deg == 4 || x.deg == 9 ? 28 : 12) + x.alt;
     return kStd[s] + x.deg + x.alt + (k == kPlayBend ? bend == 3 ? 2 : bend : 0);
 }
+// The strings a phrase is played on (1.16; Synth::neck makes it). A guitar or a bass plays a phrase where it has notes: a bass line has its root within an octave of the
+// lowest string, and nothing goes under that string or over the last fret. Until 1.15 a bass line in A went to 27.5 Hz on a bass guitar, whose lowest string is 41 Hz.
+struct ChopNeck {
+    int strings = 0, frets = 22, tuning = 0;  // no strings: not a guitar
+    int std[6] = {}, open[6] = {};            // every open string as the key that sounds it: in standard tuning, which written frets count from, and as it is tuned
+    int shape = 0;                            // a baritone's strings lie five semitones under a guitar's: its player fingers a phrase that much higher
+    int six = 0, bass = 0;                    // a guitar's six strings, a fourth and a third apart; a bass: four strings, one note at a time
+    int lo() const { int l = 127; for (int s = 0; s < strings; ++s) l = std::min(l, open[s]); return l; }
+    int top() const { int t = 0; for (int s = 0; s < strings; ++s) t = std::max(t, open[s]); return t + frets; }
+    int inside(int key) const { while (key < lo()) key += 12; while (key > top()) key -= 12; return key; }
+    // The string for a note: the lowest fret, among the strings `taken` leaves free (a bit each); -1 if none has it.
+    int stringFor(int key, int taken = 0) const { int best = -1, bestFret = 99; for (int s = 0; s < strings; ++s) { const int f = key - open[s]; if (f >= 0 && f <= frets && f < bestFret && !(taken >> s & 1)) { best = s; bestFret = f; } } return best; }
+    bool operator==(const ChopNeck& o) const { return !std::memcmp(this, &o, sizeof o); }
+};
 constexpr int kChopMost = 1024; // notes in one pass, Flair included; the longest phrase has about 300
 
 inline int chopCode(char c) { if (c >= 'A' && c <= 'Z') return c - 'A'; if (c >= 'a' && c <= 'z') return c - 'a' + 26; if (c >= '0' && c <= '9') return c - '0' + 52; return c == '-' ? 62 : 63; }
@@ -121,7 +136,10 @@ struct ChopDice { uint32_t s; float next() { s ^= s << 13; s ^= s >> 17; s ^= s 
 // of the song (or from the key press), so Flair falls on the same bars every time. Returns the count.
 // With `guitar` set, a phrase written as a guitar performance plays that way (its strings, frets, strokes), the capo shift for the
 // key of pitch class `rootPc` in each note's `alt`; otherwise, and for any other instrument, its notes.
-inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true, int tuning = 0) {
+// `neck` puts the notes on the instrument's strings (1.16): then every note knows its key, for a held chord that is major (0), minor (1) or neither (-1).
+inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, const ChopNeck& neck);
+inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int most, bool guitar = false, int rootPc = 9, float human = .35f, bool fingers = true, int tuning = 0, const ChopNeck* neck = nullptr, int minor = -1) {
+    const int heldPc = rootPc; if (neck) rootPc += neck->shape; // a baritone's A shape sounds E
     const int index = std::clamp((int)s.chop, 0, kNumChops - 1); const ChopInfo& info = kChops[index];
     const bool perf = guitar && info.play; const int bars = chopBars(info, perf), end = bars * 4 * kChopTicks, role = info.role; const bool line = chopLine(role) && !perf;
     int n = perf ? decodePlay(index, out, most) : decodeChop(index, out, most); if (!n) return 0;
@@ -292,7 +310,32 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
     const float beat = (s.speed == 0 ? 2.f : s.speed == 2 ? .5f : 1.f) / kChopTicks; // ticks to beats
     for (int i = 0; i < n; ++i) { out[i].at = std::max(0.f, out[i].at) * beat; out[i].len *= beat; }
     std::sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
-    return n;
+    return neck && neck->strings ? chopOnNeck(out, n, s, info, perf, heldPc, minor, *neck) : n;
+}
+inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInfo& info, bool perf, int rootPc, int minor, const ChopNeck& neck) {
+    const int lo = neck.lo(), top = neck.top();
+    if (!perf) { // notes in scale steps: the phrase as a whole goes to the octave where the instrument has it, and what still lies outside moves by an octave of its own
+        ChopNote w[kChopMost]; const int m = decodeChop(std::clamp((int)s.chop, 0, kNumChops - 1), w, kChopMost), scale = chopScaleFor(s, info.scale, minor); int under = 99, over = -99;
+        for (int i = 0; i < m; ++i) { const int q = chopSemis(w[i].deg, info.scale, w[i].alt); under = std::min(under, q); over = std::max(over, q); }
+        int home = chopRootNote(info.role, rootPc);
+        if (info.role == 0) home = std::max(lo, lo + ((home - lo) % 12 + 12) % 12 + 12 * s.octave); // the root within an octave of the lowest string
+        else { home += 12 * s.octave; while (home + over > top && home + under - 12 >= lo) home -= 12; while (home + under < lo && home + over + 12 <= top) home += 12; }
+        for (int i = 0; i < n; ++i) out[i].key = (int16_t)neck.inside(home + chopSemis(out[i].deg, scale, out[i].alt));
+    } else { // a guitar performance: strings and frets as written for six strings in A, the capo in `alt`
+        static const int kGuitar[6] = {40, 45, 50, 55, 59, 64}; const bool turn = s.scale == 0 && minor >= 0 && chopMinor(info.scale) != (minor == 1); // a held minor chord under a major phrase, or the reverse, moves the third
+        auto written = [&](const ChopNote& x) { const int str = std::clamp(x.str - 1, 0, 5), base = str < neck.strings && (neck.six || neck.bass) ? neck.std[str] : kGuitar[str] + (neck.bass ? neck.std[0] - 40 : 0);
+            if (chopKind(x) == kPlayHarmonic) { const int o = str < neck.strings && (neck.six || neck.bass) ? neck.open[str] : base; return o + (x.deg == 5 ? 24 : x.deg == 7 ? 19 : x.deg == 4 || x.deg == 9 ? 28 : 12) + x.alt; } // it rings where the string is; the touched fret says which
+            int third = 0; if (turn) { const int semi = ((kGuitar[str] + x.deg - 9) % 12 + 12) % 12; third = minor == 1 && semi == 4 ? -1 : minor == 0 && semi == 3 ? 1 : 0; }
+            return base + x.deg + x.alt + third; };
+        int out0[7] = {}, best = 0; if (n) for (int i = 0; i < n; ++i) { const int q = written(out[i]) + 12 * s.octave, over = chopKind(out[i]) == kPlayHarmonic ? top + 12 : top; for (int k = -3; k <= 3; ++k) out0[k + 3] += q + 12 * k < lo || q + 12 * k > over; } // whole octaves that leave the fewest notes outside, the nearest first
+        for (int d = 0; d <= 3; ++d) for (int k : {-d, d}) if (out0[k + 3] < out0[best + 3]) best = k;
+        for (int i = 0; i < n; ++i) { const int q = written(out[i]) + 12 * (s.octave + best); const bool harm = chopKind(out[i]) == kPlayHarmonic; const int key = harm && q <= top + 12 && q >= lo ? q : neck.inside(q); out[i].key = (int16_t)key;
+            const int str = out[i].str - 1; if (harm && str < neck.strings) continue; const int f = str < neck.strings ? key - neck.open[str] : -1; if (f >= 0 && f <= neck.frets && (neck.six || neck.bass)) continue; // the string and the fret as written
+            int taken = 0; for (int j = 0; j < i; ++j) if (std::fabs(out[j].at - out[i].at) < .02f && out[j].str) taken |= 1 << (out[j].str - 1); // another string, one this stroke leaves free
+            int to = neck.stringFor(key, taken); if (to < 0) to = neck.stringFor(key); out[i].str = (uint8_t)(std::max(to, 0) + 1); }
+    }
+    int k = 0; for (int i = 0; i < n; ++i) { bool twice = false; for (int j = k - 1; j >= 0 && out[i].at - out[j].at < .02f && !twice; --j) twice = out[j].key == out[i].key && (!perf || chopKind(out[i]) != kPlayChk); if (!twice) out[k++] = out[i]; } // two notes of a chord that have come together are one
+    return k;
 }
 inline double chopPassBeats(const ChopSettings& s, bool guitar = false) { const int i = std::clamp((int)s.chop, 0, kNumChops - 1); return chopBars(kChops[i], guitar) * 4.0 * (s.speed == 0 ? 2 : s.speed == 2 ? .5 : 1); }
 

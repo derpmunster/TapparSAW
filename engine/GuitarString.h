@@ -40,8 +40,8 @@ struct GuitarKind {
             {4, {60, 64, 67, 69, 0, 0}, {2e-5f, 1.5e-5f, 1.2e-5f, 1e-5f, 0, 0}, .9f, 33, 4300, .2f, 4.f, 2200, .2f, 2500, 1.9f, 180, 800, {{250, 6, 6}, {500, 4, 4}, {1100, 3, 1}, {2500, 3, 2}, {0, 1, 0}, {0, 1, 0}}, 0, 1},                          // ukulele: nylon, tiny body (from the nylon fit)
             {4, {55, 62, 69, 76, 0, 0}, {2e-4f, 1.5e-4f, 1e-4f, 7e-5f, 0, 0}, .9f, 28, 7400, .2f, 3.f, 6000, .12f, 3500, 1.5f, 180, 1200, {{240, 5, 6}, {480, 4, 4}, {900, 3, 1}, {2200, 3, 2}, {4000, 3, 3}, {0, 1, 0}}, 0, 2},                          // mandolin: steel pairs, short scale (from the steel fit)
             {5, {50, 55, 59, 62, 67, 0}, {4e-5f, 3e-5f, 2.5e-5f, 2e-5f, 2e-5f, 0}, .58f, 21, 9620, .273f, 2.5f, 6740, .109f, 3500, 1.9f, 49, 877, {{330, 2.5f, 7.5f}, {650, 2, 3}, {1300, 2, -3.7f}, {2600, 2, -1.2f}, {4500, 2, 2}, {0, 1, 0}}, 0, 1},             // banjo: a drum head for a body (fitted; refitted 1.13 cycle 16, 19.68 -> 18.2)
-            {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.15f, 29.9f, 8450, .062f, 2.73f, 3000, .155f, 3000, 1.06f, 42, 266, {{4085, 2.18f, 9.2f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1, .8f}, // a bass on the single coil and on the humbucker, an octave down: heavy strings of its own, as 1.13 fitted them
-            {6, {40, 45, 50, 55, 59, 64}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.8f, 33, 5500, .12f, 3.5f, 3600, .12f, 2800, 1.26f, 45, 380, {{2700, 1.1f, 6.5f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 2, 1, .8f},
+            {6, {28, 33, 38, 43, 47, 52}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.15f, 29.9f, 8450, .062f, 2.73f, 3000, .155f, 3000, 1.06f, 42, 266, {{4085, 2.18f, 9.2f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1, .8f}, // a bass on the single coil and on the humbucker, an octave down: heavy strings of its own, as 1.13 fitted them; since 1.16 they start at a bass's low E, and no longer play every note under E2 as one open string
+            {6, {28, 33, 38, 43, 47, 52}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.8f, 33, 5500, .12f, 3.5f, 3600, .12f, 2800, 1.26f, 45, 380, {{2700, 1.1f, 6.5f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 2, 1, .8f},
         };
 #ifdef TAPPARSAW_BENCH // dev/bench/guitar_fit.py tries values from GKIND="<kind> name=value ..." without a rebuild
         static Kind b[kKinds]; static bool init = false;
@@ -57,7 +57,12 @@ struct GuitarKind {
 #endif
     }
     static int kindOf(int model) { return model == MNylon ? KNylon : model == MSteel ? KSteel : std::clamp(model - MParlour + (int)KParlour, (int)KParlour, (int)KBanjo); }
-    static const Kind& kind(int model, bool low = false) { const int k = kindOf(model); return kindAt(low && k == KSingle ? KSingleBass : low && k == KHumbucker ? KHumbuckerBass : k); } // `low`: played an octave down, a bass
+    // `low`: played an octave down. The electrics become a bass; a steel-string becomes a baritone, B to B; the others get strings an octave under their own (1.16: until then they kept a guitar's, and all the notes under E2 were the open low E).
+    static const Kind& kind(int model, bool low = false) {
+        const int k = kindOf(model); if (!low) return kindAt(k); if (k == KSingle || k == KHumbucker) return kindAt(k == KSingle ? KSingleBass : KHumbuckerBass);
+        static const struct Low { Kind k[kKinds]; Low() { for (int i = 0; i < kKinds; ++i) { k[i] = kindAt(i); for (int s = 0; s < k[i].strings; ++s) k[i].open[s] -= i == KSteel ? 5 : 12; } } } deep; return deep.k[k];
+    }
+    static int frets(int model) { switch (model) { case MNylon: case MParlour: case MTwelve: return 19; case MSteel: case MJazzGuitar: case MMandolin: return 20; case MUkulele: return 15; case MBanjo: return 17; default: return 22; } } // the banjo's short fifth string is its highest: its 17th fret is the others' 22nd
     // The string a guitarist plays the note on: the one with the lowest fret, among strings `from` and up, leaving `keep` higher
     // strings for the higher notes of a chord. Below the lowest string the lowest plays it anyway.
     static float openOf(const Kind& K, int s, int tuning) { return K.open[s] + (K.strings == 6 && tuning > 0 && tuning < 3 ? kTuningOffsets[tuning][s] : 0); } // the string's open pitch in the tuning (1.13)

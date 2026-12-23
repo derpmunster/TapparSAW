@@ -1,7 +1,7 @@
 // 1.16: the measuring bench for every guitar and bass preset. guitars116.py runs it on four cores, writes the table and compares runs.
 //   guitars116 rows <from> <step> [wav folder]    one line of numbers a preset (tab separated, the names on the first line), and its test line as a wav
 //   guitars116 one "<preset>" [wav folder]        the same for one preset
-//   guitars116 range                              every phrase in every key on every guitar and bass: notes outside the instrument
+//   guitars116 range [from step]                  every phrase in every key on every guitar and bass: notes outside the instrument
 //   guitars116 low "<preset>"                     every semitone from low B up two octaves, three velocities: loudness, deepest tone
 // Compile from the repository root: g++ -std=c++17 -O2 -w dev/bench/guitars116.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/g116
 #include <algorithm>
@@ -41,15 +41,18 @@ static Spec spec(const Vec& x, double from, double len, size_t pad = 0) { // a H
 }
 static double dB(double p) { return 10 * std::log10(p + 1e-14); }
 
+template <class H> auto squeakOf(H& h, int) -> decltype(h.squeak) { return h.squeak; } // up to 1.15 the hand squeaked at every jump
+template <class H> float squeakOf(H&, long) { return 0; }
 struct Rig {
     std::unique_ptr<Instrument> ins = std::make_unique<Instrument>(); Synth& s = ins->synth; Vec L, R; uint32_t last[Synth::kAll] = {}, sq[Synth::kAll] = {}, bz[Synth::kAll] = {}; float hit[Synth::kAll]; 
     int squeaks = 0, buzzes = 0; double buzzTop = -99, squeakTop = -99; struct On { double t; float cents, vel; int v; }; std::vector<On> ons;
-    Rig(int preset) { std::fill(hit, hit + Synth::kAll, 1.f); s.setSampleRate(SR); ins->loadPreset(preset); s.setMulticore(false); s.set(ModWheel, 0); }
+    Rig(int preset) { std::fill(hit, hit + Synth::kAll, 1.f); s.setSampleRate(SR); ins->loadPreset(preset); s.setMulticore(false); s.set(ModWheel, 0);
+        if (const char* e = std::getenv("SET")) { int p, k; float v; while (std::sscanf(e, " %d=%f%n", &p, &v, &k) == 2) { s.set(p, toNorm(p, v)); e += k; } } } // SET="53=.1 54=.6": settings by their place in the list, tried on without a preset
     void run(double seconds) { const long from = (long)L.size(), n = std::lround(seconds * SR); L.resize(from + n); R.resize(from + n);
         for (long i = from; i < from + n; i += 48) { s.render(&L[i], &R[i], (int)std::min<long>(48, from + n - i)); look(i / SR); } }
     void look(double t) { for (int v = 0; v < Synth::kAll; ++v) { Voice& x = s.voices[v]; if (!x.active || x.parked) continue; auto& h = x.ins.gt.human;
         const float rise = x.ins.gt.riseT, was = hit[v]; hit[v] = rise; if (rise >= was) continue; ons.push_back({t, 6900 + 1200 * std::log2(std::max(x.ins.gt.struckHz, 1.f) / 440), x.ins.gt.x0, v}); // a stroke: the string comes up again from nothing
-        const float ref = std::max(1e-6f, h.x0); if (h.squeak > 1e-4f) { ++squeaks; squeakTop = std::max(squeakTop, 20 * std::log10((double)h.squeak / ref)); } if (h.buzz > 1e-4f) { ++buzzes; buzzTop = std::max(buzzTop, 20 * std::log10((double)h.buzz / ref)); } } }
+        const float ref = std::max(1e-6f, h.x0); if (const float q = squeakOf(h, 0); q > 1e-4f) { ++squeaks; squeakTop = std::max(squeakTop, 20 * std::log10((double)q / ref)); } if (h.buzz > 1e-4f) { ++buzzes; buzzTop = std::max(buzzTop, 20 * std::log10((double)h.buzz / ref)); } } }
     int on(int key, float vel) { VoiceInput v; v.pitchCents = 100.f * key; v.gainL = v.gainR = .7f; v.velocity = vel; return s.noteOn(v); }
     Vec mono() const { Vec m(L.size()); for (size_t i = 0; i < m.size(); ++i) m[i] = .5f * (L[i] + R[i]); return m; }
     Vec env() const { const size_t h = 480; Vec e(L.size() / h); for (size_t k = 0; k < e.size(); ++k) { double p = 0; for (size_t i = k * h; i < (k + 1) * h; ++i) p += .5 * ((double)L[i] * L[i] + (double)R[i] * R[i]); e[k] = (float)dB(p / h); } return e; }
@@ -119,12 +122,12 @@ static void line(int preset, const char* folder) {
 static const char* kHead = "name\tcat\tmodel\toct\tmute\trv\trvdec\tdl\tpat\ttail_lo\ttail_mid\tleft1s\tf0_E1\tf0_A1\tlow_off\tclack\tsub\tsqueaks\tsqueak_db\tbuzz_n\tbuzz_h\tbuzz_db\tvel_lev\tvel_bri\tsame_lev\tsame_bri\talike\trhythms\tdyn\ttiming\tstrokes\tloud\tpeak";
 
 // Every phrase in every key: what the synth would play on each guitar and bass, without making the sound.
-static int range() {
-    int out = 0; struct T { const char* name; const char* preset; int lo, hi; }; static const T t[] = {{"Nylon", "Nylon Guitar", 40, 40 + 24 + 19}, {"Steel", "Steel Guitar", 40, 40 + 24 + 20}, {"Bass (fingers)", "Fingered Electric Bass", 28, 43 + 20}, {"Bass (pick)", "Bright Pick Bass", 28, 43 + 20}, {"Baritone", "Baritone Guitar", 35, 59 + 20}, {"Nylon low", "Nylon Low Strings", 28, 64 + 19}, {"Ukulele", "Ukulele", 60, 69 + 15}, {"Mandolin", "Mandolin", 55, 76 + 20}, {"Banjo", "Banjo", 50, 62 + 22}, {"Jazz box", "Jazz Box Ballad", 40, 64 + 20}, {"Single coil", "Funk Single Coil", 40, 64 + 22}};
-    for (const T& q : t) { int p = -1; for (int i = 0; i < kNumPresets; ++i) if (!std::strcmp(kPresets[i].name, q.preset)) p = i; if (p < 0) { std::printf("%s: no preset %s\n", q.name, q.preset); continue; }
+static int range(int from, int step) {
+    int out = 0; struct T { const char* name; const char* preset; int lo, hi; }; static const T t[] = {{"Nylon", "Nylon Guitar", 40, 40 + 24 + 19}, {"Steel", "Steel Guitar", 40, 40 + 24 + 20}, {"Bass (fingers)", "Fingered Electric Bass", 28, 52 + 22}, {"Bass (jazz box)", "Flatwound Bass", 28, 52 + 20}, {"Baritone", "Baritone Guitar", 35, 59 + 20}, {"Nylon low", "Nylon Low Strings", 28, 52 + 19}, {"Ukulele", "Ukulele", 60, 69 + 15}, {"Mandolin", "Mandolin", 55, 76 + 20}, {"Banjo", "Banjo", 50, 62 + 22}, {"Jazz box", "Jazz Box Ballad", 40, 64 + 20}, {"Single coil", "Funk Single Coil", 40, 64 + 22}};
+    int at = 0; for (const T& q : t) { if (at++ % step != from) continue; int p = -1; for (int i = 0; i < kNumPresets; ++i) if (!std::strcmp(kPresets[i].name, q.preset)) p = i; if (p < 0) { std::printf("%s: no preset %s\n", q.name, q.preset); continue; }
         Rig r(p); r.s.set(SeqOn, 0); const int oct = 12 * (2 - (int)std::lround(toReal(O1Oct, r.s.norm[O1Oct]))); long notes = 0, under = 0, over = 0; int lowest = 999, highest = 0; std::set<int> bad;
         for (int c = 0; c < kNumChops; ++c) for (int key = 0; key < 12; ++key) { for (int v = 0; v < Synth::kAll; ++v) r.s.voices[v].active = false; for (int v = 0; v < Synth::kVoices; ++v) r.s.isKey[v] = r.s.keyDown[v] = false; r.s.chop = {}; ChopSettings cs; cs.on = 1; cs.chop = c; r.s.setChops(cs); r.s.setTransport(false, 0); r.s.chopTake(); r.on(48 + key, .8f); 
-            const double len = chopPassBeats(r.s.chopLive, true); for (double b = 0; b < len; b += 1 / 24.) { r.s.chopDue(); for (int v = Synth::kVoices; v < Synth::kChopEnd; ++v) if (r.s.voices[v].active && r.s.voices[v].age != r.last[v]) { r.last[v] = r.s.voices[v].age; const int n = (int)std::lround(r.s.target[v].pitchCents / 100) - oct; ++notes; lowest = std::min(lowest, n); highest = std::max(highest, n); if (n < q.lo) ++under, bad.insert(c); if (n > q.hi) ++over, bad.insert(c); } r.s.chop.beat += 1 / 24.; } }
+            const double len = chopPassBeats(r.s.chopLive, true); for (double b = 0; b < len; b += 1 / 24.) { r.s.chopDue(); for (int v = Synth::kVoices; v < Synth::kChopEnd; ++v) if (r.s.voices[v].active && r.s.voices[v].age != r.last[v]) { r.last[v] = r.s.voices[v].age; const int n = (int)std::lround(r.s.target[v].pitchCents / 100) - oct; ++notes; lowest = std::min(lowest, n); highest = std::max(highest, n); if (n < q.lo) ++under, bad.insert(c); if (n > q.hi + (chopKind(r.s.chopPass[std::max(0, r.s.chop.next - 1)]) == kPlayHarmonic ? 12 : 0)) ++over, bad.insert(c); } r.s.chop.beat += 1 / 24.; } }
         std::printf("%-16s %8ld notes, lowest %d highest %d (range %d to %d): under %ld, over %ld, in %d phrases\n", q.name, notes, lowest, highest, q.lo, q.hi, under, over, (int)bad.size()); out += under + over > 0; std::fflush(stdout); }
     return out;
 }
@@ -134,7 +137,7 @@ static void low(int preset) { Rig a(preset); const Use K = kindOf(preset, a.s); 
         static const char* nm[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}; std::printf("%2s%d  %6.1f %6.1f %6.1f  %+5.1f  %6.1f  %6.1f  %6.1f\n", nm[n % 12], n / 12 - 1, lv[0], lv[1], lv[2], n > 23 ? lv[1] - was : 0., f, lo, cl); was = lv[1]; } }
 
 int main(int argc, char** argv) {
-    const std::string mode = argc > 1 ? argv[1] : ""; if (mode == "range") return range(); if (mode == "low" && argc > 2) return low(find(argv[2])), 0;
+    const std::string mode = argc > 1 ? argv[1] : ""; if (mode == "range") return range(argc > 3 ? atoi(argv[2]) : 0, argc > 3 ? atoi(argv[3]) : 1); if (mode == "low" && argc > 2) return low(find(argv[2])), 0;
     if (mode == "one" && argc > 2) { std::puts(kHead); line(find(argv[2]), argc > 3 ? argv[3] : nullptr); return 0; }
     if (mode != "rows" || argc < 4) return std::fprintf(stderr, "see the head of dev/bench/guitars116.cpp\n"), 2;
     const int from = atoi(argv[2]), step = atoi(argv[3]); std::puts(kHead); int k = 0;

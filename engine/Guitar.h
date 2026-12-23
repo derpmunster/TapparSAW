@@ -46,9 +46,6 @@ struct Guitar : GuitarKind {
     void strike(int m, const ModelIn& in, uint32_t seed, bool again) {
         const Kind& K = kind(m, in.low); model = m; solid = K.loss > 0; const float note = noteOf(in.hz), v = std::clamp(in.vel, 0.f, 1.f), *k = in.k;
         const int s = in.string >= 0 && in.string < K.strings ? in.string : K.loss > 0 ? leadString(K, note, in.tuning) : stringFor(K, note, 0, 0, in.tuning); const float fret = std::max(note - openOf(K, s, in.tuning), 0.f); const bool open = fret < .5f && note >= openOf(K, 0, in.tuning) - .5f;
-        // the fret hand (shared by the synth's voices): did it come along this string from another fret a moment ago (a squeak), and how far
-        int jump = 0; bool recent = false;
-        if (FretHand* h = in.hand) { if (h->fret[s] >= 0 && h->now - h->at[s] < (int64_t)(.6f * in.sr)) { jump = (int)std::lround(fret - h->fret[s]); recent = true; } h->fret[s] = fret; h->at[s] = h->now; }
         // a string at a fret is the same every time it is played: its beats and fades come from it; only the stroke differs a little, more the harder
         rng.s = (uint32_t)(std::lround(note * 4) + 1000 * m + 97 * s) * 2654435761u | 1; Rng stroke; stroke.s = seed * 1664525u + 1013904223u | 1;
         if (again && !str[cur].quiet()) { str[cur].fadeOut(.03f); cur ^= 1; } // plucked again while ringing: the old swing gives way
@@ -75,7 +72,7 @@ struct Guitar : GuitarKind {
         if (K.electric) gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarPickup::shape(K, f); }, [&](int n) { return K.loss > 0 ? GuitarPickup::combSigned(n, xp, K.electric == 2 ? .009f * std::exp2(fret / 12) : 0) : GuitarPickup::comb(n, xp); }, dead, x0);
         else gs.partials(in.hz, B, ny, pl, [&](float f) { return GuitarBody::shape(K, f, bodyAmt); }, [](int) { return 1.f; }, dead, x0);
         // the hand: the string waits while the pick drags over it, then lets go
-        const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, jump, recent, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f), in.sweep); // a string reached in a strum clicks lighter
+        const int pre = human.strike(K, x0, pick, v, humanAmt, wound(K, s), K.electric != 0, in.hz, note, rng, stroke, in.sr, std::max(palm, dead), (in.string >= 0 ? .7f : 1.f) * (in.harm ? .3f : 1.f), in.sweep); // a string reached in a strum clicks lighter
         md.startLater(pre);
         if (K.loss > 0) { // 1.14: the solid electrics. The palm's grip: light at .58 (100 dB a second at 250 Hz), firm at .71, heavy at .84, a dead note above
             const float palmDb = 40 * std::exp2(2.2f * (palm + dead * dead)) * std::min(1.f, palm / .15f), rung = std::max(byKey(note, K.tau, K.per) * (mute < .3f ? std::exp2((.3f - mute) / .3f * .5f) : 1.f) * (open ? 1.25f : 1.f), .05f) * (1 + .15f * stroke.bi()) * (in.harm ? 1.5f : 1.f);

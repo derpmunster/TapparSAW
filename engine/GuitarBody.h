@@ -60,12 +60,15 @@ struct GuitarChamber {
         const GuitarKind::Kind& K = GuitarKind::kind(model, low); const bool acoustic = K.electric == 0 || K.electric == 3; const int is = model + (low ? (int)kNumInstruments : 0); // a bass has strings of its own
         if (is != was || sr != wasSr) { std::fill(line.begin(), line.end(), 0.f); setup(K, model, sr); was = is; wasSr = sr; }
         // the other strings: open and ringing to the left of Mute, as they are at .3, stilled by the palm from there on
-        const bool solid = K.loss > 0; const float open = mute < .3f ? 1 + .6f * (.3f - mute) / .3f : std::max(0.f, 1 - (mute - .3f) / .3f), symp = .22f * open * (acoustic ? .6f + .8f * body : .6f), modes = acoustic ? .5f + body : 0;
+        // 1.16: on a bass and on every electric the hands lie on the strings that are not played, on a bass always and on an electric as soon as nothing is held: until then a bass
+        // kept six guitar strings ringing for up to two seconds after every note, which sounded like reverb. An acoustic's ring along as long as a chord is held and fade with it in
+        // a third of a second; to the left of Mute's .3 the hand comes down later and later, and at 0 they ring out for five seconds.
+        const bool solid = K.loss > 0, bass = low; const float open = bass ? 0.f : mute < .3f ? 1 + .6f * (.3f - mute) / .3f : std::max(0.f, 1 - (mute - .3f) / .3f), symp = .22f * open * (acoustic ? .6f + .8f * body : .6f), modes = acoustic ? .5f + body : 0;
         // 1.14: a solid electric's other strings ring from the hands more than from the note: every pick and every landing or lifting finger shakes them
         // (in a real player's raw signal the open A, G and B sit 35 to 45 dB under the note), and when nothing is held a hand lies on all of them, so
         // that behind an amp a rest is a rest
         float jolt = 0; bool held = true; if (hand) { jolt = solid ? hand->jolt : 0; held = hand->holding; hand->jolt = 0; hand->holding = false; } if (jolt > 0) shake = std::max(shake, jolt);
-        const float still = solid && !held ? std::exp(-1 / (.05f * (float)sr)) : 1.f, shakeFall = std::exp(-1 / (.012f * (float)sr));
+        const float lift = K.electric ? .03f : .07f * std::exp2(4 * std::max(0.f, .3f - mute) / .3f), still = !held ? std::exp(-1 / (lift * (float)sr)) : 1.f, shakeFall = std::exp(-1 / (.012f * (float)sr)); // the hand comes down: 40 dB in a seventh of a second on an electric, a third on an acoustic
         // what kicks them is the stroke, not the held tone: the drive follows the signal only while it rises (a fast envelope over a slow one), with a
         // little of the steady tone left in, so a partial that lands on another string's pumps it a bit, as it does, without running away
         const float fa = 1 - std::exp(-1 / (.001f * (float)sr)), fr = 1 - std::exp(-1 / (.008f * (float)sr)), sl = 1 - std::exp(-1 / (.06f * (float)sr));

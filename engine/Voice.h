@@ -244,7 +244,7 @@ public:
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
         scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0;
-        ins.stop(); dynNow = -1; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = 0; palmOver = glideMs = -1; harm = false; stopMul = 1;
+        ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = 0; palmOver = glideMs = -1; harm = false; stopMul = 1;
     }
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
@@ -387,10 +387,13 @@ private:
         for (int k = 0; k < 6; ++k) m.k[k] = v[Ins1 + k];
         m.low = v[O1Oct] < 1.5f; m.string = gString; m.tuning = (int8_t)std::lround(p.v[Tuning]); m.vel = std::clamp(vel * strumVel, .05f, 1.f); m.hand = p.hand; m.harm = harm; m.slideRate = slideRate; m.sweep = strumSweep; m.stop = stopMul; if (palmOver >= 0) m.k[2] = std::max(m.k[2], palmOver);
         if (chokeWait > 0) { chokeWait -= n; if (chokeWait <= 0) { ins.choke(); if (!released) release(); } }
-        if (strikeDue) { if (strumWait > 0 && amp.stage != 2) strumArmed = true; else { strumArmed = false; ins.strike(model, m, more.s ^ 0x9E3779B9u); } } // a strum reaches this string a little later
-        else if (strumArmed) { strumWait -= n; if (strumWait <= 0 || amp.stage == 2) { strumArmed = false; ins.strike(model, m, more.s ^ 0x9E3779B9u); } }
+        if (strikeDue) { if (strumWait > 0 && amp.stage != 2) strumArmed = true; else { strumArmed = false; ins.strike(model, m, strokeSeed(model)); } } // a strum reaches this string a little later
+        else if (strumArmed) { strumWait -= n; if (strumWait <= 0 || amp.stage == 2) { strumArmed = false; ins.strike(model, m, strokeSeed(model)); } }
         ins.render(l, r, n, m, v[O1Level] * (v[O1Inv] > .5f ? -1.f : 1.f));
     }
+    // What makes this stroke differ from the last one. A guitar rolls again for every stroke (1.16): in a pattern all strokes of a voice had the same dice, so the hand's
+    // differences were drawn once and repeated for ever, like Morse code. The first stroke of a note is the one it has always been.
+    uint32_t strokeSeed(int model) { return (more.s ^ 0x9E3779B9u) + (familyOf(model) == FamGuitar ? 0x6C8E9CF5u * strokes++ : 0u); }
     // The pattern runs inside each held note, starting when the note starts, so chords play it
     // together and slides from the host still work on top.
     void sequence(int n, const Patch& p, const HeldKeys* held) {
@@ -570,7 +573,7 @@ private:
     bool first = true, released = false, sliding = false, seqPlaying = false;
     double seqPos = 0; long seqAt = -1; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
     HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met
-    float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0;
+    uint32_t strokes = 0; float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0;
     Adsr amp, env; double land = 0; // and where the pitch envelope is
     Filter filter;
     ModelVoice ins; float dynNow = -1; // the real instrument in place of Osc 1, and how hard it plays now (1.11)

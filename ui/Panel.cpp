@@ -833,7 +833,7 @@ private:
 
     // ---------- Axechops (1.9): a phrase library on the Sequencer tab ----------
     ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2; int seenDeck = -1;
-    int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false, drawnGuitar = false;
+    int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false; ChopNeck drawnNeck; int drawnPc = -1;
     static constexpr int kChRows = 13; static constexpr float kChTop = 180, kChRow = 21, kChX = 552;
     Box chopList() const { return {0, kChTop, 536, kChRow * kChRows}; }
     Box chopRow(int k) const { return {0, kChTop + kChRow * k, 526, kChRow}; }
@@ -957,11 +957,12 @@ private:
         if (a >= 100) { const ChopInfo& c = kChops[chopFound[cs.page + a - 100]]; wchar_t t[160]; std::swprintf(t, 160, L"Click to choose it and hear one pass. %d bars, written at %d BPM. Up and Down in the search box step through the list", chopBars(c, ins.synth.guitar()), (int)c.bpm); return t; }
         return L"";
     }
+    std::vector<ChopEvent> chopEvents() const { const ChopNeck k = ins.synth.neck(); return chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : 1, ins.synth.guitar(), ins.synth.tuning(), k.strings ? &k : nullptr); } // the notes as this sound plays them: a guitar's or a bass's stay on its strings (1.16)
     void saveChopMidi() {
         const ChopInfo& c = kChops[cs.chop]; static const char* keys[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale; const std::string name = std::string(c.name) + " (" + keys[chopRootPc()] + " " + browse::lower(kChopScaleNames[sc]) + ")";
         const std::string f = win->askSave(platform::desktop(), name, "mid"); if (f.empty()) return;
-        if (!writeFile(f, chopMidiFile(chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : 1, ins.synth.guitar(), ins.synth.tuning()), ins.synth.tempo(), c.name))) { win->message(L"The MIDI file could not be saved there. Try another folder."); return; }
+        if (!writeFile(f, chopMidiFile(chopEvents(), ins.synth.tempo(), c.name))) { win->message(L"The MIDI file could not be saved there. Try another folder."); return; }
         say(L"Saved as a MIDI file. Drag it into a piano roll. On this channel, switch Axechops off so the notes play as written");
     }
     // The three modes of the Sequencer tab, big since 1.9.3
@@ -1009,9 +1010,10 @@ private:
     void chopPicture(Graphics& g) {
         const Box q = chopRoll(); fill(g, q, skin().well);
         const bool guitar = ins.synth.guitar(); // a guitar plays the phrase its own way, and a solo runs longer than its phrase (1.14)
-        if (!drawnOk || drawnFor != cs || drawnGuitar != guitar) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, 0, drawn.data(), kChopMost, guitar)); drawnFor = cs; drawnGuitar = guitar; drawnOk = true; }
+        const ChopNeck neck = ins.synth.neck(); const int pc = guitar ? chopRootPc() : 0; // where the phrase lies on the neck depends on the key (1.16)
+        if (!drawnOk || drawnFor != cs || !(drawnNeck == neck) || drawnPc != pc) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, 0, drawn.data(), kChopMost, guitar, guitar ? pc : 9, .35f, true, neck.tuning, guitar ? &neck : nullptr)); drawnFor = cs; drawnNeck = neck; drawnPc = pc; drawnOk = true; }
         const ChopInfo& c = kChops[cs.chop]; const double len = chopPassBeats(cs, guitar); const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale;
-        auto height = [&](const ChopNote& n) { return n.str ? chopPitch(n) : chopSemis(n.deg, sc, n.alt); };
+        auto height = [&](const ChopNote& n) { return n.key >= 0 ? (int)n.key : n.str ? chopPitch(n) : chopSemis(n.deg, sc, n.alt); };
         int lo = 999, hi = -999; for (const auto& n : drawn) { const int p = height(n); lo = std::min(lo, p); hi = std::max(hi, p); } if (drawn.empty()) return;
         lo -= 1; hi += 1; const float rowH = std::min(10.f, (q.h - 8) / (hi - lo + 1)), top2 = q.y + (q.h - rowH * (hi - lo + 1)) / 2;
         for (int b = 1; b < (int)std::lround(len); ++b) fill(g, {q.x + q.w * (float)(b / len), q.y, 1, q.h}, b % 4 ? skin().grid : skin().rule);
@@ -1549,7 +1551,7 @@ private:
             case BChopPlay: deck(Synth::kDeckPlay); break;
             case BChopPause: deck(Synth::kDeckPause); break;
             case BChopStop: deck(Synth::kDeckStop); break;
-            case BChopRoll: { const auto ev = chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : 1, ins.synth.guitar(), ins.synth.tuning()); if (host.toPianoRoll(ev)) { cs.on = 0; pushChops(); say(L"The phrase is in the piano roll. Axechops is off, so the notes play as written"); } else say(L"The piano roll did not take the notes"); break; } // left on, every note there would start a phrase of its own
+            case BChopRoll: { const auto ev = chopEvents(); if (host.toPianoRoll(ev)) { cs.on = 0; pushChops(); say(L"The phrase is in the piano roll. Axechops is off, so the notes play as written"); } else say(L"The piano roll did not take the notes"); break; } // left on, every note there would start a phrase of its own
             case BSeqClear: snapshot(); for (int i = 0; i < kSeqSteps; ++i) ins.synth.setStep(i, Step{}); host.stateChanged(); break;
             case BSynth: go(VSynth); break;
             case BSeq: go(VSeq); break;

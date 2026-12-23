@@ -10,12 +10,14 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
 #include "fp_plugclass.h"
 #include "../engine/Voice.h"
 #include "../engine/Factory.h"
+#include "../engine/Drums.h"
 #include "../engine/Groove.h"
 
 static float track[17][256][2]; static int asked = 0; // the mixer tracks after the channel's own
@@ -71,7 +73,10 @@ static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL
 // cents is a note number x 100. That is what FL gives in InitLevels; FinalLevels is the distance from C5 (note 60), and the channel's own pitch moves it.
 // Until 1.0.14 this host gave the distance from C5 in both, and so did the plugin: every check passed while FL played the pads five octaves too low.
 static const float kC5 = 6000;
-static void voice(int i, float vol, float cents, float channel = 0) { P[i] = {}; P[i].InitLevels = {0, vol, cents, 0, 0}; P[i].FinalLevels = {0, vol, cents - kC5 + channel, 0, 0}; }
+// The same with velocity (vel, 0 to 1 for 0 to 128): FL hands over the level it stands for on its volume curve, and in FinalLevels that times the
+// channel's volume, .551 at the knob's default. Until 1.0.14 this host gave the velocity itself, and so the plugin's mistake went unseen.
+static float flLevel(float vel) { return (std::pow(11.f, 1.28f * vel) - 1) / 10; }
+static void voice(int i, float vel, float cents, float channel = 0) { P[i] = {}; P[i].InitLevels = {0, flLevel(vel), cents, 0, 0}; P[i].FinalLevels = {0, flLevel(vel) * .5510106f, cents - kC5 + channel, 0, 0}; }
 static void on(int i, float cents, float channel = 0) { voice(i, .8f, cents, channel); handles[i] = plug->TriggerVoice(&P[i], i); if (handles[i] > 0) plug->Voice_Release(handles[i]); } // a short note, let go at once
 static const float kShift = (nb::kFirstNote - 36) * 100.f; // the checks below were written for 1.0, whose pads began at note 36
 
@@ -93,7 +98,7 @@ static void play(int blocks) { // renders, and adds up what reached each mixer t
     for (int b = 0; b < blocks; ++b) { memset(track, 0, sizeof track); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); if (songOn) songBeats += 256 * 2. / 48000;
         for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); trackSum[0] += fabsf(f[0]) + fabsf(f[1]); } for (int t = 1; t <= 16; ++t) for (auto& f : track[t]) trackSum[t] += fabsf(f[0]) + fabsf(f[1]); }
 }
-static const int32_t kNotesMark[2] = {0x31544F4E, 0}; static const int kMark = sizeof kNotesMark; // the end of a project from 1.0.14 on: "NOT1", and whether its notes may lie five octaves under the pads
+static const int32_t kNotesMark[2] = {0x31544F4E, 2}; static const int kMark = sizeof kNotesMark; // the end of a project from 1.0.14 on: "NOT1", then 1 if its notes may lie five octaves under the pads, 2 if its velocities are read right
 static void load(const Kit& k, bool old = false) { auto d = saveKit(k); if (!old) d.insert(d.end(), (const uint8_t*)kNotesMark, (const uint8_t*)kNotesMark + kMark); IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); const int32_t n = (int32_t)d.size(); ULONG w; s->Write(&n, 4, &w); s->Write(d.data(), n, &w); LARGE_INTEGER z{}; s->Seek(z, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(s, FALSE); s->Release(); }
 static Kit saved() { IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); plug->SaveRestoreState(s, TRUE); HGLOBAL hg; GetHGlobalFromStream(s, &hg); const uint8_t* raw = (const uint8_t*)GlobalLock(hg); int32_t n; memcpy(&n, raw, 4); Kit k; loadKit(k, raw + 4, n); GlobalUnlock(hg); s->Release(); return k; }
 static std::vector<uint8_t> project() { IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); plug->SaveRestoreState(s, TRUE); HGLOBAL hg; GetHGlobalFromStream(s, &hg); const uint8_t* raw = (const uint8_t*)GlobalLock(hg); int32_t n; memcpy(&n, raw, 4); std::vector<uint8_t> v(raw, raw + 4 + n); GlobalUnlock(hg); s->Release(); return v; }
@@ -132,7 +137,18 @@ int main(int argc, char** argv) {
       check(low && kick && own, "a project from 1.0.13 or older still plays the notes five octaves under the pads, and now those on their own keys"); openProject(project()); check(sounds(kFirstNote - 60) && sounds(kFirstNote), "also after it is saved again");
       openProject(fresh); check(!sounds(kFirstNote - 60), "a new project does not"); play(100); }
     // velocity
-    { size_t at = out.size(); voice(0, .2f, 3600 + kShift); { auto v = plug->TriggerVoice(&P[0], 0); if (v > 0) plug->Voice_Release(v); } play(60); const float soft = sumOf(at); at = out.size(); P[0].InitLevels.Vol = 1; { auto v = plug->TriggerVoice(&P[0], 0); if (v > 0) plug->Voice_Release(v); } play(60); check(sumOf(at) > soft * 2, "a harder hit is louder"); play(300); }
+    { size_t at = out.size(); voice(0, .2f, 3600 + kShift); { auto v = plug->TriggerVoice(&P[0], 0); if (v > 0) plug->Voice_Release(v); } play(60); const float soft = sumOf(at); at = out.size(); P[0].InitLevels.Vol = flLevel(1); { auto v = plug->TriggerVoice(&P[0], 0); if (v > 0) plug->Voice_Release(v); } play(60); check(sumOf(at) > soft * 2, "a harder hit is louder"); play(300); }
+    // 1.0.14: a note's velocity is the strength it plays with, as in the other versions; a project from before keeps the strengths it had
+    { Kit k = factoryKit(0); for (Pad& p : k.pad) for (Sound& l : p.layer) l.vary = 0; const auto fresh = project(), bytes = saveKit(k); auto own = std::make_unique<Drums>(); own->setSampleRate(48000); loadState(*own, bytes.data(), bytes.size());
+      for (int i = 0; i < 8; ++i) own->tap(0, 1); /* the very first hits after opening ring on past their notes, here as in the plugin; compare later ones */
+      { float L[256], R[256]; float* o[2] = {L, R}; own->flush(); for (int b = 0; b < 40; ++b) own->render(o, 1, 256); }
+      auto loud = [&](size_t from) { double e = 1e-12; for (size_t i = from; i < out.size(); ++i) e += out[i] * out[i] + outR[i] * outR[i]; return 10 * std::log10(e); };
+      auto played = [&](float vel) { plug->Dispatcher(FPD_Flush, 0, 0); play(4); const size_t at = out.size(); voice(0, vel, kC5); const TVoiceHandle v = plug->TriggerVoice(&P[0], 0); if (v > 0) plug->Voice_Release(v); play(60); return loud(at); };
+      auto meant = [&](float vel) { own->flush(); const size_t at = out.size(); own->tap(0, vel, true); own->releaseNote((int)k.pad[0].fx.note); float L[256], R[256]; float* o[2] = {L, R}; for (int b = 0; b < 60; ++b) { own->render(o, 1, 256); for (int i = 0; i < 256; ++i) { out.push_back(L[i]); outR.push_back(R[i]); } } return loud(at); };
+      load(k); double off = 0; for (float vel : {.15f, .4f, 100 / 128.f, 1.f}) off = std::max(off, std::fabs(played(vel) - meant(vel))); printf("      a note's strength against the synth's own hit: %.2f dB apart at most\n", off); check(off < .3, "a note plays as hard as its velocity says");
+      auto was = bytes; const int32_t mark[2] = {0x31544F4E, 0}; was.insert(was.end(), (const uint8_t*)mark, (const uint8_t*)mark + 8); const int32_t n = (int32_t)was.size(); was.insert(was.begin(), (const uint8_t*)&n, (const uint8_t*)&n + 4); openProject(was);
+      const double full = meant(1), half = meant(flLevel(.5f)); check(std::fabs(played(100 / 128.f) - full) < .3 && std::fabs(played(1) - full) < .3 && std::fabs(played(.5f) - half) < .3, "in a project from before, FL's default velocity is a full hit, as it was"); openProject(project());
+      check(std::fabs(played(100 / 128.f) - full) < .3, "also after it is saved again"); openProject(fresh); play(100); }
     // choke: the closed hat cuts the open hat
     { size_t at = out.size(); on(0, (4600 + kShift)); play(60); const float ring = sumOf(out.size() - 256 * 20); (void)at; play(400); at = out.size(); on(0, (4600 + kShift)); play(8); on(1, (4200 + kShift)); play(52); play(40); const float cut = sumOf(out.size() - 256 * 20);
       at = out.size(); on(0, (4600 + kShift)); play(100); const float open = sumOf(out.size() - 256 * 20); check(open > cut * 4 && ring > 0, "the closed hat chokes the open hat"); play(400); }
@@ -217,6 +233,19 @@ int main(int argc, char** argv) {
         auto sides = [&](float pan) { plug->Dispatcher(FPD_Flush, 0, 0); play(4); voice(0, .8f, kC5); P[0].InitLevels.Pan = pan; const size_t from = out.size(); const TVoiceHandle v = plug->TriggerVoice(&P[0], 0); if (v > 0) plug->Voice_Release(v); play(40); P[0].InitLevels.Pan = 0;
             double l = 1e-12, r = 1e-12; for (size_t i = from; i < out.size(); ++i) { l += out[i] * out[i]; r += outR[i] * outR[i]; } plug->Dispatcher(FPD_Flush, 0, 0); play(4); return 10 * std::log10(l / r); };
         const double mid = sides(0), left = sides(-1), right = sides(1), bit = sides(.25f); check(std::fabs(mid) < .01 && left > 40 && right < -40 && bit < -2 && bit > -6, "a note's pan in the piano roll moves its hit from the pad's place"); }
+      { // and how hard: FL plays the notes back as loud, beat by beat, as NiilBongo plays the groove itself
+        nb::Pattern g; nb::readGroove(0, g); const int length = g.steps / 4; /* beats */
+        auto beats = [&](bool notes) { std::vector<double> sum; std::vector<TVoiceParams> v(prNotes.size()); std::vector<TVoiceHandle> h(prNotes.size(), 0); plug->Dispatcher(FPD_Flush, 0, 0); play(8); const double perBlock = 256 * 2. / 48000; const int blocks = (int)std::lround(length / perBlock);
+            if (!notes) { click(e, 396 + 38, 604 + 16); songBeats = 0; songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); } const size_t from = out.size();
+            for (int b = 0; b < blocks; ++b) { if (notes) for (size_t i = 0; i < v.size(); ++i) { const TNoteParams& n = prNotes[i]; const double at = n.Position / 96., end = (n.Position + n.Length) / 96., now = b * perBlock; float vel; memcpy(&vel, &n.Vol, 4);
+                    if (at >= now && at < now + perBlock) { v[i] = {}; v[i].InitLevels = {n.Pan / 64.f, flLevel(vel), n.Note * 100.f, 0, 0}; v[i].FinalLevels = {n.Pan / 64.f, flLevel(vel) * .5510106f, n.Note * 100.f - kC5, 0, 0}; h[i] = plug->TriggerVoice(&v[i], (intptr_t)(100 + i)); }
+                    if (h[i] > 0 && end >= now && end < now + perBlock) { plug->Voice_Release(h[i]); h[i] = 0; } } play(1); }
+            if (!notes) { songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); click(e, 396 + 38, 604 + 16); } plug->Dispatcher(FPD_Flush, 0, 0); play(8);
+            for (int k = 0; k < length; ++k) { double s = 1e-9; for (size_t i = from + k * 24000; i < from + (k + 1) * 24000; ++i) s += out[i] * out[i] + outR[i] * outR[i]; sum.push_back(10 * std::log10(s)); } return sum; };
+        auto alike = [&](const char* what) { const auto own = beats(false), fl = beats(true); double off = 0, worst = 0; for (int k = 0; k < length; ++k) { off += std::fabs(own[k] - fl[k]) / length; worst = std::max(worst, std::fabs(own[k] - fl[k])); }
+            printf("      the groove from FL's piano roll against NiilBongo's own, %s: %.2f dB apart, beat by beat, %.2f at most\n", what, off, worst); return off < .5 && worst < 1.2; }; // read as a straight line, as up to 1.0.13: .88 and 1.92
+        check(alike("a new project"), "FL plays the notes as loud as NiilBongo plays the groove");
+        const auto fresh = project(); auto old = fresh; old[old.size() - 4] = 0; openProject(old); click(e, 912 + 56, 604 + 16); check(alike("a project from before"), "also in a project from before, which reads velocities as it always did"); openProject(fresh); click(e, 912 + 56, 604 + 16); }
       songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(200); check(sumOf(at) < 1e-3f, "and switches With song off, so it does not play twice"); songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(400); }
     { // 1.0.6: the window keeps its background and redraws only what changed; the result must be the picture a whole redraw gives
       auto grabPixels = [&] { RECT r; GetClientRect(e, &r); HDC dc = GetDC(e), m = CreateCompatibleDC(dc); BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, r.right, -r.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0}; void* bits; HBITMAP b = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); HGDIOBJ old = SelectObject(m, b); BitBlt(m, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); std::vector<uint32_t> v((uint32_t*)bits, (uint32_t*)bits + (size_t)r.right * r.bottom); SelectObject(m, old); DeleteDC(m); DeleteObject(b); ReleaseDC(e, dc); return v; };

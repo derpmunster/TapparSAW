@@ -60,12 +60,13 @@ public:
     void _stdcall Idle_Public() override {}
     void _stdcall SaveRestoreState(IStream* s, BOOL save) override {
         ULONG n = 0;
-        if (save) { auto data = saveState(d); const int32_t mark[2] = {kNotesTag, lowNotes}; const auto* b = (const uint8_t*)mark; data.insert(data.end(), b, b + sizeof mark);
+        if (save) { auto data = saveState(d); const int32_t mark[2] = {kNotesTag, (lowNotes ? 1 : 0) | (oldStrengths ? 0 : 2)}; const auto* b = (const uint8_t*)mark; data.insert(data.end(), b, b + sizeof mark);
                     const int32_t size = (int32_t)data.size(); s->Write(&size, 4, &n); s->Write(data.data(), size, &n); return; }
         int32_t size = 0; if (s->Read(&size, 4, &n) != S_OK || n != 4 || size <= 0 || size > 1 << 22) return;
         std::vector<uint8_t> data(size); s->Read(data.data(), size, &n);
         if (!loadState(d, data.data(), n)) return;
-        int32_t mark[2] = {}; if (n >= sizeof mark) std::memcpy(mark, data.data() + n - sizeof mark, sizeof mark); lowNotes = mark[0] != kNotesTag || mark[1]; // no mark: saved by 1.0.13 or older
+        int32_t mark[2] = {}; if (n >= sizeof mark) std::memcpy(mark, data.data() + n - sizeof mark, sizeof mark);
+        const int32_t knows = mark[0] == kNotesTag ? mark[1] : 1; lowNotes = knows & 1; oldStrengths = !(knows & 2); // no mark: saved by 1.0.13 or older
     }
     void _stdcall GetName(int section, int index, int value, char* name) override {
         if (!name) return;
@@ -108,7 +109,7 @@ public:
     }
     TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
         Lock l(m);
-        const int note = noteOf(*p); d.tapNote(note, std::clamp(p->InitLevels.Vol, 0.f, 1.f), d.places ? p->InitLevels.Pan : 0.f); // played at the start of the render that follows
+        const int note = noteOf(*p); d.tapNote(note, strengthOf(p->InitLevels.Vol), d.places ? p->InitLevels.Pan : 0.f); // played at the start of the render that follows
         for (int i = 0; i < kLive; ++i) if (!live[i].handle) { live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false}; return live[i].handle; } // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
         return FVH_Null;
     }
@@ -138,7 +139,8 @@ public:
         std::vector<char> mem(sizeof(TNotesParams) + sizeof(TNoteParams) * (size_t)p.count); auto* np = reinterpret_cast<PNotesParams>(mem.data());
         np->Target = 1; np->Flags = 0; np->PatNum = -1; np->ChanNum = -1; np->Count = p.count; // Flags 0: added to what is there, nothing deleted
         for (int i = 0; i < p.count; ++i) { TNoteParams& n = np->NoteParams[i]; const GrooveHit& h = p.hit[i]; const NoteSpan at = noteSpan(p, h, q); // no note crosses the last bar line, so the pattern loops
-            n = {}; n.Position = at.from; n.Length = at.length; n.Pan = (int)std::lround(h.pan * 64); std::memcpy(&n.Vol, &h.vel, sizeof n.Vol); n.Note = (short)notes[h.pad]; }
+            const float vel = oldStrengths ? velocityOf(h.vel) : h.vel; // in an old project: the velocity that it plays this hard
+            n = {}; n.Position = at.from; n.Length = at.length; n.Pan = (int)std::lround(h.pan * 64); std::memcpy(&n.Vol, &vel, sizeof n.Vol); n.Note = (short)notes[h.pad]; }
         fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np); // 1.0.14: Vol is a float, 0 to 1, whatever the C++ header says (int): FL is written in Delphi, whose header has "Vol: Single; // default=100/128". Read as FL does, 1 to 128 in an int is 0: every note came in silent (Eetu, 2026-12-23)
         return true;
     }
@@ -173,6 +175,11 @@ private:
         for (const Pad& q : d.kit.pad) if ((int)q.fx.note == note && !q.empty()) return note;
         return note + 60;
     }
+    // How hard a note is played, 0 to 1. FL does not hand over a note's velocity but the level it stands for on FL's volume curve,
+    // (11 ^ (velocity / 100) - 1) / 10: 1 at 100, the default, 2 at 128, a third at 64. Up to 1.0.13 that was taken for the velocity, so every note
+    // from 100 up was a full hit and soft ones were far too soft. A project from then keeps the strengths it was made with.
+    static float velocityOf(float level) { return std::clamp(std::log1p(10 * std::max(level, 0.f)) / (1.28f * std::log(11.f)), 0.f, 1.f); }
+    float strengthOf(float level) const { return oldStrengths ? std::clamp(level, 0.f, 1.f) : velocityOf(level); }
     void hint(int p) { char val[48], s[128]; formatParam(p, d.real(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", paramName(p).c_str(), val); fl->OnHint(HostTag, s); }
     void openEditor(void* parent) { if (panel) closeEditor(); panel = DrumPanel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
@@ -181,6 +188,7 @@ private:
     float buf[kOutputs * 2][kChunk]; float* outs[kOutputs * 2];
     struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; int note = -1; bool released = false; }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
     bool lowNotes = false; // a project from 1.0.13 or older: its notes five octaves under the pads still play (noteOf)
+    bool oldStrengths = false; // and its velocities are read as they were then (strengthOf)
     Drums d;
     struct Init { Init(FLDrums& f) { for (int i = 0; i < kOutputs * 2; ++i) f.outs[i] = f.buf[i]; } } init{*this};
 };

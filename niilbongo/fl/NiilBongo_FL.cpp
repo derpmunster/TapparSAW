@@ -24,7 +24,10 @@ static TFruityPlugInfo gInfo;  // filled in at run time: the SDK packs it to 4 b
 static TFruityPlugInfo* plugInfo() {
     gInfo.SDKVersion = CurrentSDKVersion;
     gInfo.LongName = gInfo.ShortName = (char*)"NiilBongo";
-    gInfo.Flags = FPF_Type_FullGen | FPF_MIDIOut; // 1.1.0: with the second, FL tells a plugin when its channel's volume, panning or pitch turns (FPE_MIDI_Vol and so on); NiilBongo sends no MIDI
+    // 1.1.0. FPF_MIDIOut: FL tells the plugin when its channel's volume, panning or pitch turns (FPE_MIDI_Vol and so on); NiilBongo sends no MIDI.
+    // FPF_CantSmartDisable: FL's Smart disable stops asking a plugin for sound while it gets no notes, and a groove that NiilBongo plays by
+    // itself, or a click on a pad, would stay silent. While it is silent NiilBongo costs next to nothing anyway.
+    gInfo.Flags = FPF_Type_FullGen | FPF_MIDIOut | FPF_CantSmartDisable;
 #ifdef __APPLE__
     gInfo.Flags |= 1 << 27; // FPF_MacNeedsNSView: newer than the public SDK header we build with
 #endif
@@ -116,12 +119,13 @@ public:
     }
     TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
         Lock l(m);
-        listen(p); const int note = noteOf(*p); d.tapNote(note, strengthOf(p->InitLevels.Vol), d.places ? p->InitLevels.Pan : 0.f); // played at the start of the render that follows
-        for (int i = 0; i < kLive; ++i) if (!live[i].handle) { live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false, p}; return live[i].handle; } // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
-        return FVH_Null;
+        int i = 0; while (i < kLive && live[i].handle) ++i; const bool room = i < kLive; // without room FL gets no handle, so it can't tell when the note ends: it plays like a tap on the pad
+        listen(p); const int note = noteOf(*p); d.tapNote(note, strengthOf(p->InitLevels.Vol), d.places ? p->InitLevels.Pan : 0.f, room); // played at the start of the render that follows
+        if (!room) return FVH_Null;
+        live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false, p}; return live[i].handle; // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
     }
     void _stdcall Voice_Release(TVoiceHandle h) override { Lock l(m); if (h > 0) { const Live& v = live[(h - 1) % kLive]; if (v.handle == h && !v.released) { d.releaseNote(v.note); live[(h - 1) % kLive].released = true; } } } // the note let go: a long sound fades out sooner
-    void _stdcall Voice_Kill(TVoiceHandle h) override { Lock l(m); if (h > 0) { Live& v = live[(h - 1) % kLive]; if (v.handle == h) v = {}; } } // FL let go of it first: its tag must not be used again
+    void _stdcall Voice_Kill(TVoiceHandle h) override { Lock l(m); if (h > 0) { Live& v = live[(h - 1) % kLive]; if (v.handle == h) { if (!v.released) d.dropNote(v.note); v = {}; } } } // FL let go of it first: its tag must not be used again
     int _stdcall Voice_ProcessEvent(TVoiceHandle, int, int, int) override { return 0; }
     int _stdcall Voice_Render(TVoiceHandle, PWAV32FS, int&) override { return FVR_NoMoreData; }
     void _stdcall NewTick() override {}
@@ -171,7 +175,7 @@ public:
 
 private:
     using Lock = std::lock_guard<std::recursive_mutex>;
-    static constexpr int kChunk = 512, kLive = 64;
+    static constexpr int kChunk = 512, kLive = 256;
     static Kit factoryKitOrEmpty() { return factoryKit(0); }
     int toInt(int p) const { return (int)std::lround(d.get(p) * kScale); }
     // The key a voice was drawn on. InitLevels holds the note itself, 100 a semitone from C0 (MIDI 0); only FinalLevels counts from C5 and moves

@@ -47,7 +47,7 @@ public:
         for (int z = 0; z <= kZones; ++z) { zone[z] = zoneOf(kind, h, z); zone[z].a *= scale; zone[z].b *= scale; struck[z] = zone[z]; }
         melts = kind.melt > 0 ? std::exp(-frame / kind.melt) : 1; airy = melts < 1; for (int z = 0; z <= kZones; ++z) airy |= zone[z].air > 0;
         for (int i = 0; i < count; ++i) { const float ph = 3.14159265f * hit.next(); pr[i] = std::cos(ph); pi[i] = std::sin(ph); was[i] = 0; }
-        const float bins = n / sr; waver = kind.waver * (1 - .6f * h.soft) * bins; settled = kind.settled * bins; calm = std::exp(-frame / kind.calm);
+        const float bins = n / sr; waver = std::min(1.f, kind.waver * (1 - .6f * h.soft) * bins); settled = std::min(1.f, kind.settled * bins); /* past one bin the steps in next() no longer hold: sample rates under 24 kHz */ calm = std::exp(-frame / kind.calm);
         sway = .1f * (1 - h.soft); for (int g = 0; g < 4; ++g) { swayAt[g] = 3.14159265f * hit.next(); swayBy[g] = kTau * (1.7f + 1.1f * hit.next()) * frame; } // it swings on its stand
         level[0] = level[1] = 0; shake = hit.s; for (auto& v : acc) std::fill(v.begin(), v.end(), 0.f); next(); next(); pos = 0; // the frame centred on the hit, and the one after it
         if (h.stick > 0 && kind.stick > 0) { // the stick itself: a few ms of noise, duller when it comes down softly
@@ -82,8 +82,8 @@ private:
     void build(const BronzeKind& kind, float tune, float width) { // what stays the same from hit to hit: the cymbal
         made = &kind; madeTune = tune; madeWidth = width; Rng m; m.s = 0x9E3779B9u ^ ((uint32_t)std::lround(kind.gap * 1000) * 2654435761u + (uint32_t)std::lround(kind.band[1].level * 77 + kind.band[2].ring * 991)); if (!m.s) m.s = 1; for (int i = 0; i < 8; ++i) m.next(); const uint32_t own = m.s;
         auto bell = [&] { return (m.next() + m.next() + m.next()) * 1.0f; }; // about normal, sigma 1
-        const float lo = std::max(120.f, kind.band[0].hz * tune), hi = std::min({kind.top * std::max(1.f, tune), .46f * sr, 19500.f}), warp = 9000; // the modes stand a little wider apart towards the top, where the ear takes them together anyway
-        const float c0 = std::log(1 + lo / warp), c1 = std::log(1 + hi / warp); float gap = kind.gap * tune / warp; count = (int)((c1 - c0) / gap); if (count > kMost) { count = kMost; } gap = (c1 - c0) / count;
+        const float hi = std::min({kind.top * std::max(1.f, tune), .46f * sr, 19500.f}), lo = std::min(std::max(120.f, kind.band[0].hz * tune), hi - 500) /* 1.1.0: however high it is tuned, some modes are left */, warp = 9000; // the modes stand a little wider apart towards the top, where the ear takes them together anyway
+        const float c0 = std::log(1 + lo / warp), c1 = std::log(1 + hi / warp); float gap = kind.gap * tune / warp; count = std::clamp((int)((c1 - c0) / gap), 1, kMost); gap = (c1 - c0) / count;
         std::vector<float>& at = was; { float sum = 0; for (int i = 0; i < count; ++i) { const float u = .5f + .4999f * m.next(), step = std::sqrt(-std::log(1 - u)); at[i] = sum + .5f * step; sum += step; } for (int i = 0; i < count; ++i) at[i] *= count / sum; } // the gaps are as uneven as a plate's: modes set out like the teeth of a comb would beat together, a flutter
         const float turn = kTau * hop / sr; double power[kZones] = {}; int z = 0; const float l0 = std::log2(lo), per = kZones / (std::log2(hi) - l0); from[0] = 0;
         for (int q = 0; q <= kZones; ++q) mid[q] = std::exp2(l0 + q / per);

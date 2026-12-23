@@ -183,11 +183,24 @@ template <class R> inline int drummerFill(FillNote* o, int maxNotes, int kit, ui
     return m;
 }
 
+// 1.1.0: a list with all its room from the start. Humanize and Ghost notes read the groove again while the audio runs, and there
+// nothing may ask the system for memory: it can keep the sound waiting.
+template <class T, int N> struct Few {
+    T item[N]; int n = 0;
+    void push_back(const T& x) { if (n < N) item[n++] = x; }
+    void cut(const T* from) { n = (int)(from - item); } // from here on nothing stays
+    T* begin() { return item; }
+    T* end() { return item + n; }
+    size_t size() const { return (size_t)n; }
+    bool empty() const { return n == 0; }
+    T& operator[](size_t i) { return item[i]; }
+};
+
 // mask: the pads the kit has. drums: the groove is written for the drum kits' pad layout (kick 0, snare 2, toms 5 7 9 11 12 14 and 1.0.12 C1-C3, crash 13).
 inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, float swing) {
     if (!f.on || p.count == 0 || p.steps < 16 || p.steps % 16) return;
     const int reps = std::max(1, std::min((128 + p.steps - 1) / p.steps, 240 / p.steps)), total = p.steps * reps, bars = total / 16;
-    std::vector<GrooveHit> v; for (int r = 0; r < reps; ++r) for (int i = 0; i < p.count; ++i) { GrooveHit h = p.hit[i]; h.at += r * p.steps; h.step = (uint8_t)std::min(255, (int)h.step + r * p.steps); v.push_back(h); }
+    Few<GrooveHit, 2 * kMaxHits> v; for (int r = 0; r < reps; ++r) for (int i = 0; i < p.count; ++i) { GrooveHit h = p.hit[i]; h.at += r * p.steps; h.step = (uint8_t)std::min(255, (int)h.step + r * p.steps); v.push_back(h); }
     uint32_t seed = f.seed * 2654435761u + (uint32_t)p.number * 97u + 1; auto rnd = [&] { seed = seed * 1664525u + 1013904223u; return (seed >> 8 & 0xFFFF) / 65536.f; }; // 0..1
     uint64_t used = 0; for (int i = 0; i < p.count; ++i) used |= 1ull << (p.hit[i].pad & 63);
     const bool brush = drums && p.kit == 21 && (used >> 32 & 0xFFFF) != 0; // 1.0.11 (Eetu: the toms in the brush fills sound bad): a brush groove (the Jazz kit's bank C) fills with brush strokes, no sticks or toms. 1.0.12: only the Jazz kit's bank C, the other kits' C1 to C3 are toms
@@ -199,9 +212,9 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
     const float* accMap = p.kit >= 0 && p.kit < 23 ? kPlayerAccent[p.kit] : nullptr; const float jit = p.kit >= 0 && p.kit < 23 ? kPlayerJitter[p.kit] : 0.f;
     uint32_t ps = seed ^ 0x27D4EB2Fu; auto pr = [&] { ps = ps * 1664525u + 1013904223u; return (int)(ps >> 9 & 0xFFFF) / 32767.5f - 1; }; // -1..1
     auto acc = [&](int s) { return accMap ? accMap[s & 15] : 1.f; };
-    std::vector<int> extra; for (int pad = 0; pad < 64; ++pad) if ((used & mask) >> pad & 1 && !(drums && (pad == 0 || pad == 13 || pad == 15 || pad == 47))) extra.push_back(pad); // ghost hits: what the groove plays, not the kick or the big cymbals
+    Few<int, 72> extra, run; for (int pad = 0; pad < 64; ++pad) if ((used & mask) >> pad & 1 && !(drums && (pad == 0 || pad == 13 || pad == 15 || pad == 47))) extra.push_back(pad); // ghost hits: what the groove plays, not the kick or the big cymbals
     if (drums && !brush && (mask >> 2 & 1) && !(used >> 2 & 1)) extra.push_back(2);
-    std::vector<int> run; if (brush) { for (int pad : {32, 33, 33, 34}) if (mask >> pad & 1) run.push_back(pad); } /* tap, accents, a slap */ else if (drums) { for (int pad : {2, 2, 14, 11, 9, 7, 5}) if (mask >> pad & 1) run.push_back(pad); } if (run.empty()) run = extra; if (run.empty()) for (int pad = 0; pad < 64; ++pad) if (used >> pad & 1) run.push_back(pad);
+    if (brush) { for (int pad : {32, 33, 33, 34}) if (mask >> pad & 1) run.push_back(pad); } /* tap, accents, a slap */ else if (drums) { for (int pad : {2, 2, 14, 11, 9, 7, 5}) if (mask >> pad & 1) run.push_back(pad); } if (run.empty()) run = extra; if (run.empty()) for (int pad = 0; pad < 64; ++pad) if (used >> pad & 1) run.push_back(pad);
     auto stepOf = [](const GrooveHit& h) { return (int)h.step; };
     auto put = [&](int s, int pad, float vel) { if (s < 0 || s >= total || s > 255) return; for (auto& h : v) if (stepOf(h) == s && h.pad == pad) { h.vel = std::max(h.vel, vel); return; } v.push_back({std::max(0.f, s + (s & 1 ? swing : 0.f) + p.lilt[s & 3]), (uint8_t)pad, (uint8_t)s, std::clamp(vel, .05f, 1.f)}); };
     auto played = [&](int s, int pad, float vel) { if (s < 0 || s >= total || s > 255) return; for (auto& h : v) if (stepOf(h) == s && h.pad == pad) { h.vel = std::max(h.vel, vel); return; }
@@ -227,7 +240,7 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
                 for (auto& h : v) if (stepOf(h) >= w0 && stepOf(h) < w1 && tomPad(h.pad)) h.vel = 0; // 1.0.13: the groove's own fill makes way (two fills never mix)
                 for (auto& h : v) { if (h.at < from || stepOf(h) >= w1) continue;
                     if (h.pad != 0) h.vel = 0; /* hats, snare, toms: the hands are on the fill */ else if (h.at >= first - 1e-3f && (kicks || (h.step % 4 && (a > .5f || trip)))) h.vel = 0; } /* the kick keeps the quarter notes, unless the fill plays it (1.0.13: and never a straight eighth under triplets) */
-                v.erase(std::remove_if(v.begin(), v.end(), [](const GrooveHit& h) { return h.vel <= 0; }), v.end());
+                v.cut(std::remove_if(v.begin(), v.end(), [](const GrooveHit& h) { return h.vel <= 0; }));
                 // 1.0.13 (Eetu on the batch 1 demo: Flair's fills "too machine-like", "not akin to real playing, change dynamics"): two hands
                 // play it. The strokes alternate, the second hand some 15 % softer and a touch late, a move to another drum lands a little
                 // harder, no two strokes alike; and where the groove has a feel the notes sit where a drummer puts them, some 5 ms either
@@ -256,7 +269,7 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
                     if (s + stride >= w1) put(s, run[std::max(0, at)], 1.f); else played(s, run[std::max(0, at)], .55f + .4f * t); }
                 if (drums && q.pos == 2 && a >= .5f) { const int next = w1 % total; if (mask >> crash & 1) put(next, crash, .9f); if (mask & 1) put(next, 0, brush ? .6f : 1.f); } } // out of a big fill: crash and kick on the one
             else for (auto& h : v) if (in(h)) { const float r = rnd(); if (a >= 1 || (drums ? h.pad != 0 : r > (1 - a) * .5f)) h.vel = 0; } /* 1.0.7: below 100 % a drum groove's pause keeps the kick going and drops the rest */
-            v.erase(std::remove_if(v.begin(), v.end(), [](const GrooveHit& h) { return h.vel <= 0; }), v.end());
+            v.cut(std::remove_if(v.begin(), v.end(), [](const GrooveHit& h) { return h.vel <= 0; }));
         } }
     std::sort(v.begin(), v.end(), [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });
     p.count = (int)std::min(v.size(), (size_t)kMaxHits); p.steps = total; for (int i = 0; i < p.count; ++i) { p.hit[i] = v[i]; p.hit[i].at = std::clamp(p.hit[i].at, 0.f, total - .01f); }

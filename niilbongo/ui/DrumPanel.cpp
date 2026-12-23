@@ -221,7 +221,7 @@ public:
     }
     void onMove(float x, float y, bool shift) override {
         x /= scale(); y /= scale();
-        if (grab >= 0) { const SoundField& f = field(grab); const float per = f.steps ? 3.2f / std::max(1, f.steps) * 60 : 170; set(grab, std::clamp(grabStart + (downY - y) / (shift ? per * 6 : per), 0.f, 1.f)); return; }
+        if (grab >= 0) { const SoundField& f = field(grab); const float per = f.steps ? f.steps * std::clamp(300.f / f.steps, 3.f, 24.f) : 170; /* 1.1.0: 24 pixels a step where there are few, never under 3 (the more steps a knob had, the fewer pixels the whole of it took) */ set(grab, std::clamp(grabStart + (downY - y) / (shift ? per * 6 : per), 0.f, 1.f)); return; }
         if (grabPad >= 0) { if (std::fabs(x - downX) + std::fabs(y - downY) > 10) { moved = true; win->cursor(PanelWindow::Move); const int over = padAt(x, y); const int to = over >= 0 ? bank * kPadsPerBank + over : -1; if (to != dropPad) { if (dropPad >= 0) hurt(padBox(dropPad % kPadsPerBank)); dropPad = to; if (to >= 0) hurt(padBox(over)); show(); } } return; }
         if (grabWave) { if (std::fabs(x - downX) + std::fabs(y - downY) > 6) { grabWave = false; win->capture(false); dragOut(); } return; }
         if (grabGroove) { if (std::fabs(x - downX) + std::fabs(y - downY) > 6) { grabGroove = false; win->capture(false); dragGroove(); } return; }

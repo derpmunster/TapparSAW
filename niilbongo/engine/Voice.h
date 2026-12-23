@@ -32,11 +32,11 @@ inline const float kMetal[6] = {1, 1.4827f, 1.8003f, 2.5461f, 2.6303f, 3.8968f};
 class CymbalBank {
 public:
     static constexpr int kPartials = 384, kLobe = 4, kFine = 32;
-    void prepare(float rate) { sr = rate; n = rate > 100000 ? 4096 : rate > 50000 ? 2048 : 1024; hop = n / 2; fft = &Fft::of(n); re.assign(n, 0.f); im.assign(n, 0.f); acc.assign(n, 0.f); part.resize(kPartials); pos = 0; }
+    void prepare(float rate) { sr = rate; n = rate > 100000 ? 4096 : rate > 50000 ? 2048 : 1024; hop = n / 2; fft = &Fft::of(n); re.assign(n, 0.f); im.assign(n, 0.f); acc.assign(n, 0.f); part.resize(kPartials); pos = 0; lobe(); }
     // tune: where the body begins. fixed: the same number for every hit of one cymbal, so its modes stay where they are.
     void start(float tune, float decay, float tone, float wash, float edge, float hard, float velocity, float vary, uint32_t fixed, Rng& hit) {
         Rng mode; mode.s = fixed * 2654435761u + 977u; if (!mode.s) mode.s = 1;
-        const float lo = .5f * tune, hi = std::min(18000.f, .46f * sr), frame = hop / sr;
+        const float hi = std::min(18000.f, .46f * sr), lo = std::min(.5f * tune, hi - 500), frame = hop / sr; // 1.1.0: tuned past the highest mode, there is still room for some
         // one mode every 16 Hz at the bottom, further apart higher up, where the ear takes them together anyway
         const float warp = 3000, c0 = warp * std::log(1 + lo / warp), c1 = warp * std::log(1 + hi / warp);
         const float fc = 2000 * std::exp2(3.2f * tone) * (.55f + .45f * edge), fc0 = 700 * std::exp2(3.6f * hard); // where the highs fall away, when ringing and under the stick (the very top answers the stick at once)
@@ -116,7 +116,7 @@ public:
     float haste = 1;     // 1.1.0: set before start() and steer(): the Touch page's Sweep speed, how much faster a brush moves (.5 to 2)
     float lasts = .5f;   // 1.1.0: set before start() and steer(): seconds a brush's stroke takes where nobody knows yet when its note will end
     int holds = 0;       // 1.1.0: how many held notes keep this brush on the head
-    void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); bronze.prepare(rate); noise = noiseTable(); }
+    void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); bronze.prepare(rate); noise = noiseTable(); float re, im; push(0, re, im); /* 1.1.0: every table is made now, not in the middle of the first hit that needs it */ }
 
     // 1.0.14 Character towards the note: a pad that was mostly noise (a snare, a side stick) has that noise step back, so to stay as loud its
     // note has to rise to where the noise was. This is what each layer with a note takes over (set as `others` before start()). It counts
@@ -313,7 +313,8 @@ private:
         const HitKind& kind = kHits[std::clamp((int)std::lround(s.pitch), 0, kHitCount - 1)]; const auto turned = [](float x) { return 2 * std::clamp(x, 0.f, 1.f) - 1; }; HitKnobs q;
         q.size = turned(s.chr); q.weight = turned(s.body); q.impact = turned(s.snap); q.tail = turned(s.noise); q.drive = turned(s.drive); q.tone = turned(s.tone); q.tight = turned(s.noiseRes); q.spread = turned(s.spread);
         q.length = std::clamp(s.decay / kind.length(), .02f, 8.f); q.vary = s.vary; q.players = (int)std::lround(s.players);
-        HitRecipe recipe(*strike, kind, 1 - (1 - vel) * 2 * s.velTone, 12 * std::log2(s.tune / kind.body.hz), rng, q); recipe.strike();
+        const float semitones = std::clamp(12 * std::log2(s.tune / kind.body.hz), -36.f, 36.f); // three octaves either way: more than the 32 semitones a tonal hit is played over, and further off its sub leaves what its oscillators can play
+        HitRecipe recipe(*strike, kind, 1 - (1 - vel) * 2 * s.velTone, semitones, rng, q); recipe.strike();
     }
     bool renderHit(float* out, float* right, int n) {
         for (int i = 0; i < n;) {
@@ -539,7 +540,7 @@ public:
     bool onHead() const { return stirring() && touch > .3f; }
     // The hand's next stroke. s: the layer with the pad's tune applied, as for start()
     void steer(const Sound& s, float velocity, uint64_t when) {
-        p = s; p.attack = std::max(.004f, p.attack); born = when; down = true; held = false; gate = 0; at = 0; from = place; side = -side; lean = 1 + .25f * p.vary * rng.next();
+        p = s; p.attack = std::max(.004f, p.attack); born = when; down = true; held = holds > 0; gate = 0; at = 0; from = place; side = -side; lean = 1 + .25f * p.vary * rng.next();
         const float v = p.vary; bearsTo = p.level * p.noise * std::pow(std::max(velocity, .02f), p.velLevel * 1.6f) * std::exp2(v * .3f * rng.next()) * std::pow(pressure, .8f); drumTo = 2 * p.body * std::pow(pressure, .5f);
         off = std::max(.02f, p.decay) * sr; pace(lasts); uneven = 1 + .12f * v * rng.next();
         for (int k = 0; k < 4; ++k) tuneHead(k, kDrumQ[k]);
@@ -591,7 +592,7 @@ private:
                 if (right) { out[i] += x * sideL; right[i] += x * sideR; } else out[i] += x;
             }
         }
-        t += n; if (gate > 0 && (gate -= n) <= 0) { gate = 0; down = false; } else if (gate == 0 && down && !held && (off -= n) <= 0) down = false; // no note holds it: a tap on the pad keeps it moving for Decay
+        t += n; if (gate > 0 && (gate -= n) <= 0) { gate = 0; down = held; } else if (gate == 0 && down && !held && (off -= n) <= 0) down = false; // no note holds it: a tap on the pad keeps it moving for Decay
         loud = 1; return true; // never the quietest voice, or a full house would take the brush off the head
     }
     Mode headNote[4]; Drift sway, shiver, tick; bool down = false;

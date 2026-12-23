@@ -264,9 +264,10 @@ public:
     // held: a note that will be let go with release(), so the sound rings while it is held (see Voice::release)
     // place (1.0.14): how far beside the pad's own place it lands, -1 left .. 1 right (a note's pan in FL's piano roll)
     void tap(int padIndex, float velocity, bool held = false, float place = 0) {
-        if (padIndex >= 0 && padIndex < kPads) queue[w.fetch_add(1) & (kQueue - 1)] = 0x80000000u | (held ? 1u << 30 : 0u) | (uint32_t)(128 + std::lround(std::clamp(place, -1.f, 1.f) * 127)) << 22 | (uint32_t)padIndex << 16 | (uint32_t)std::lround(std::clamp(velocity, 0.f, 1.f) * 65535); }
-    void tapNote(int note, float velocity, float place = 0) { for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) tap(i, velocity, true, place); }
-    void releaseNote(int note) { queue[w.fetch_add(1) & (kQueue - 1)] = 1u << 30 | (uint32_t)(note & 127); } // the note was let go
+        if (padIndex >= 0 && padIndex < kPads) post(0x80000000u | (held ? 1u << 30 : 0u) | (uint32_t)(128 + std::lround(std::clamp(place, -1.f, 1.f) * 127)) << 22 | (uint32_t)padIndex << 16 | (uint32_t)std::lround(std::clamp(velocity, 0.f, 1.f) * 65535), (int)kit.pad[padIndex].fx.note); }
+    void tapNote(int note, float velocity, float place = 0, bool held = true) { for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) tap(i, velocity, held, place); }
+    void releaseNote(int note) { post(1u << 30, note); } // the note was let go
+    void dropNote(int note) { post(1u << 30 | 1u << 29, note); } // 1.1.0: the host forgot the note without letting it go. What it struck rings on by itself, but a brush leaves the head
     // On the audio thread, inside the host's own lock: a note from MIDI
     void noteOn(int note, float velocity) {
         for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) trigger(i, velocity);
@@ -346,9 +347,12 @@ public:
         for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c], outs[c] + n, 0.f);
         std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
         if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts])) regroove(); // 1.0.11: Humanize or Ghost notes moved
-        for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r;
-            if (e & 0x80000000u) { const int pd = e >> 16 & 63; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && (v.stirring() ? v.born + kLayers > clock : v.born > clock - kLayers)) { v.held = true; ++v.holds; } }
-            else for (auto& v : voices) if (v.on && v.held && (int)kit.pad[v.pad].fx.note == (int)(e & 127)) { if (v.stirring() && --v.holds > 0) continue; /* 1.1.0: the next note is down already, so the brush stays on the head */ v.held = false; v.release(); } }
+        // 1.1.0: with the audio stopped, more can wait here than there is room for. The newest count then, a brush doesn't wait for the end of
+        // a note that may be lost, and of the hits only the last kBurst are played: nobody wants a hundred at once.
+        if (const uint32_t waiting = w.load() - r; waiting > (uint32_t)kQueue) { r += waiting - kQueue; for (auto& v : voices) if (v.stirring()) { v.holds = 0; v.held = false; v.release(); } }
+        for (int i = 0; i < kQueue; ++i) { const uint64_t both = queue[r & (kQueue - 1)].exchange(0); if (!both) break; ++r; const uint32_t e = (uint32_t)both; const int note = (int)(both >> 32);
+            if (e & 0x80000000u) { if (w.load() - r >= (uint32_t)kBurst) continue; const int pd = e >> 16 & 63; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && (v.stirring() ? v.born + kLayers > clock : v.born > clock - kLayers)) { if (v.note != note) v.holds = 0; v.held = true; v.note = note; ++v.holds; } }
+            else for (auto& v : voices) if (v.on && v.held && v.note == note && (v.stirring() || !(e & 1u << 29))) { /* the note it began with: the pad may have another by now */ if (v.stirring() && --v.holds > 0) continue; /* 1.1.0: the next note is down already, so the brush stays on the head */ v.held = false; v.release(); } }
         // the groove: with the song when the host plays and "With song" is on, otherwise on its own Play button
         const bool led = follow.load() && hostPlaying, run = groove.count > 0 && (led || grooveOn.load());
         const double len = groove.steps, inc = bpm / 15 / sr; double rate = inc; // sixteenths a sample
@@ -372,7 +376,7 @@ public:
         grooveAt = run ? (float)std::fmod(gpos, len) : -1.f; hostBeats += n * bpm / 60 / sr; // until the host says otherwise
     }
     // ---- grooves. setGroove: inside the edit lock. transport: on the audio thread before render, when the host tells where the song is.
-    uint32_t played = 0; // hits so far, for the tests
+    uint32_t played = 0, mended = 0; // for the tests: hits so far, and how often a broken sample was caught (block)
     Pattern groove; std::atomic<bool> grooveOn{false}, follow{true}; std::atomic<float> grooveAt{-1};
     int gSpeed = 1; float gSwing = kAsWritten, gFeel = kAsWritten; // 1.0.4: how the groove is played, see readGroove. Change with shapeGroove.
     Flair flair; // 1.0.5: change it inside the edit lock, then setGroove(groove.number)
@@ -390,7 +394,7 @@ public:
     }
     void shapeGroove(int speed, float swing, float feel) { gSpeed = std::clamp(speed, 0, 2); gSwing = swing; gFeel = feel; setGroove(groove.number); }
     double tempo() const { return bpm; }
-    void transport(bool playing, double beats) { hostPlaying = playing; hostBeats = beats; }
+    void transport(bool playing, double beats) { hostPlaying = playing; if (std::isfinite(beats)) hostBeats = beats; }
     float rate() const { return sr; }
     int latency() const { return lim.latency(); } // what the host is told, so the drums land on the grid
     int activeVoices() const { int c = 0; for (auto& v : voices) c += v.on; return c; }
@@ -431,6 +435,8 @@ private:
             if (!any) c.tail -= n; else c.tail = (int)(sr * .3f);
             const PadFx& f = kit.pad[i].fx;
             c.process(pad, n, f, sr); const float* right = pad; if (two) { chain2[i].process(other, n, f, sr); right = other; if (c.tail <= 0) twin[i] = false; }
+            { float sum = 0; for (int s = 0; s < n; ++s) sum += pad[s] + right[s]; // 1.1.0: should a sound ever break, only its own hit is lost: a sample that is no number would stay in every filter and echo it reaches
+              if (!std::isfinite(sum)) { for (auto& v : voices) if (v.pad == i) v.on = false; c.clear(); chain2[i].clear(); c.tail = 0; twin[i] = false; ++mended; continue; } }
             const float g = (f.level <= -59.9f || (solo && f.solo < .5f)) ? 0 : std::pow(10.f, f.level / 20);
             const float pan = std::clamp(f.pan, -1.f, 1.f), gl = g * std::cos((pan + 1) * .785398f) * 1.41421f, gr = g * std::sin((pan + 1) * .785398f) * 1.41421f;
             const int o = std::clamp((int)f.output, 0, kOutputs - 1), pair = o < pairs ? o : 0;
@@ -483,6 +489,7 @@ private:
         for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
         sub.process(L, R, n);
         lim.process(L, R, n, m[MLimit] > .5f); limiting = lim.reduction();
+        { float sum = 0; for (int s = 0; s < n; ++s) sum += L[s] + R[s]; if (!std::isfinite(sum)) { flushLocked(); ++mended; for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c] + at, outs[c] + at + n, 0.f); return; } } // 1.1.0: and nothing broken leaves
         { const int dl = lim.latency(), mask = kLate - 1; /* 1.0.4: the other outputs wait as long as the main pair's limiter, so every pad stays in line */
           for (int c = 2; c < pairs * 2 && c < kOutputs * 2; ++c) { float* o = outs[c] + at; float* b = late[c - 2]; int w = lw; for (int s = 0; s < n; ++s) { b[w] = o[s]; o[s] = b[(w - dl) & mask]; w = (w + 1) & mask; } }
           lw = (lw + n) & mask; }
@@ -491,7 +498,8 @@ private:
         quiet = live || std::max(pl, pr) > 1e-6f ? 0 : quiet + n; asleep = quiet > (int)(sr * .5f);
     }
 
-    static constexpr int kQueue = 64; std::atomic<uint32_t> queue[kQueue] = {}; std::atomic<uint32_t> w{0}; uint32_t r = 0;
+    static constexpr int kQueue = 256, kBurst = 64; std::atomic<uint64_t> queue[kQueue] = {}; std::atomic<uint32_t> w{0}; uint32_t r = 0; // taps and let-go notes that wait for the next render: what (tap, releaseNote), and above it the note
+    void post(uint32_t what, int note) { queue[w.fetch_add(1) & (kQueue - 1)] = (uint64_t)(note & 127) << 32 | what; }
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
     struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;

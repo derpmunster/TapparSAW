@@ -2,6 +2,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <new>
 #include <set>
 #include <thread>
 #include "../engine/Drums.h"
@@ -9,6 +11,10 @@
 #include "../engine/KitFile.h"
 #include "../engine/KitSwitch.h"
 using namespace nb;
+static bool audio = false; static long asked = 0; // 1.1.0: is the audio running, and how often did it ask the system for memory? See the fault hunt's block
+void* operator new(size_t n) { if (audio) ++asked; if (void* p = std::malloc(n ? n : 1)) return p; throw std::bad_alloc(); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, size_t) noexcept { std::free(p); }
 static int failed = 0;
 static void check(bool ok, const char* what) { std::printf("%s  %s\n", ok ? "PASS" : "FAIL", what); failed += !ok; }
 static float run(Drums& d, int n, bool* finite = nullptr) { // peak of n samples
@@ -584,6 +590,41 @@ int main() {
             Kit k = hall, back; k.pad[2].layer[0].players = 9; const auto bytes = saveKit(k); bool ok = loadKit(back, bytes.data(), bytes.size()) && back.pad[2].layer[0].players == 9 && back.pad[3].layer[0].players == 0; for (int i = 0; i < pads; ++i) ok &= !std::memcmp(back.pad[i].layer, k.pad[i].layer, sizeof k.pad[i].layer);
             const Kit f = factoryKit(4); std::vector<uint8_t> o; auto put = [&](const void* q, size_t size) { auto* b = (const uint8_t*)q; o.insert(o.end(), b, b + size); }; const int32_t head[4] = {0x4F47424E, 1, kPads, f.kind}; put(head, sizeof head); put(f.name, sizeof f.name); putF(o, f.master, kNumMaster);
             for (const Pad& q : f.pad) { put(q.name, sizeof q.name); putF(o, q.fx.f(), PadFx::kCount); const int32_t layers = kLayers; put(&layers, 4); for (const Sound& l : q.layer) putF(o, l.f(), 24); } Kit old; ok &= loadKit(old, o.data(), o.size()); for (int i = 0; i < kPads; ++i) ok &= !std::memcmp(old.pad[i].layer, f.pad[i].layer, sizeof f.pad[i].layer); check(ok, "a kit with hits comes back as it was, and one from before the hits too"); }
+    }
+    { // 1.1.0: what the fault hunt found (dev/soak.cpp plays, turns and loads things at random). Each of these went wrong once, but for the last, a safeguard
+        const engine::FlushDenormals quick; char say[200]; float L[4096], R[4096]; float* o[2] = {L, R};
+        auto fresh = [&](int rate = 48000) { auto d = std::make_unique<Drums>(); d->setSampleRate(rate); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); } for (int i = 0; i < 8; ++i) d->tap(i, 1); d->render(o, 1, 64); d->flush(); return d; };
+        auto put = [&](Drums& d, int at, const Sound& s) { std::lock_guard<std::mutex> g(d.edit); Pad& p = d.kit.pad[at]; const float note = p.fx.note; p = Pad{}; p.fx.note = note; for (Sound& l : p.layer) l.on = 0; p.layer[0] = s; p.layer[0].on = 1; };
+        // tuned to the end of the range, at every sample rate a host may use, no sound breaks: no sample that is not a number, and none that had to be caught
+        { int broken = 0, tried = 0; for (int rate : {22050, 44100, 48000, 96000}) { auto d = fresh(rate); d->kit.tuning[2] = 12; auto one = [&](Sound s) { put(*d, 6, s); d->kit.pad[6].fx.tune = 24; d->kit.pad[6].fx.group = 3; const uint32_t before = d->mended; bool fine = true; run(*d, 1, &fine); d->tap(6, 1); run(*d, rate / 4, &fine); d->flush(); ++tried; broken += !fine || d->mended != before; };
+              for (float tune : {20.f, 1000.f, 4500.f, 8000.f}) for (float tone : {0.f, 1.f}) { Sound s; s.model = Cymbal; s.tune = tune; s.tone = tone; s.decay = 2; one(s); s = Sound(); s.model = Bronze; s.tune = tune; s.tone = tone; s.pitch = 3; s.decay = 2; s.noiseMode = 0; s.snap = .5f; one(s); s.pitch = 20; one(s); }
+              for (int hit : {0, 6, 9, 15, 16}) for (float tune : {20.f, 2000.f, 8000.f}) for (float drive : {.5f, 1.f}) { Sound s = hitSound(hit, 0); s.tune = tune; s.drive = drive; s.level = 2; one(s); } }
+          std::snprintf(say, sizeof say, "tuned to either end of the range, no cymbal and no cinematic hit breaks its sound (%d of %d broke)", broken, tried); check(broken == 0, say); }
+        // a broken sample costs its own hit, not the kit
+        { auto d = fresh(); Sound s; s.model = Sine; s.tune = 200; s.decay = 3; s.vary = 0; put(*d, 1, s); d->tap(1, .8f); run(*d, 4800); s.tune = NAN; put(*d, 2, s); d->tap(2, 1); bool fine = true; const float ring = run(*d, 9600, &fine); d->tap(0, 1); const float kick = run(*d, 9600, &fine);
+          check(fine && d->mended == 1 && ring > .01f && kick > .1f, "should a sound ever break, only its own hit is lost: the others ring on and the next hit plays"); }
+        // more notes at once than there is room for: the last ones play, and nothing comes late
+        { auto d = fresh(); const uint32_t before = d->played; for (int i = 0; i < 1000; ++i) d->tap(i % 16, .5f); d->render(o, 1, 64); const uint32_t burst = d->played - before; bool each = true; for (int i = 0; i < 300; ++i) { d->tap(i % 16, .5f); d->render(o, 1, 64); each &= d->played - before == burst + i + 1; }
+          std::snprintf(say, sizeof say, "a thousand hits while the audio is stopped: the last %u play when it starts, and from then on every hit comes at once", burst); check(burst > 0 && burst <= 64 && each, say); }
+        // the audio never waits for the system's memory: every kit, a hit on every pad, and the knobs that read a playing groove again
+        { long most = 0, sum = 0; const char* where = ""; auto d = fresh(); std::fill(d->flair.part, d->flair.part + 4, FlairPart{1, 8, 2, .7f}); d->flair.on = 1;
+          for (int k = 0; k < kNumFactoryKits; ++k) { switchKit(*d, factoryKit(k)); { std::lock_guard<std::mutex> g(d->edit); d->setGroove(k * 16); } d->setTempo(d->groove.bpm); d->follow = false; d->grooveOn = true; asked = 0;
+              for (int b = 0; b < 192; ++b) { if (b % 3 == 0) d->tap(b / 3, .7f); if (b % 48 == 20) d->kit.touch[THumanize] = b / 192.f; if (b % 48 == 40) d->kit.touch[TGhosts] = b / 192.f; audio = true; d->render(o, 1, 256); audio = false; } sum += asked; if (asked > most) { most = asked; where = kFactoryKits[k].name; } }
+          std::snprintf(say, sizeof say, "the audio never asks for memory while it runs, in no kit, nor when Humanize and Ghost notes turn under a groove with Flair (%ld times%s%s)", sum, most ? ", most in " : "", where); check(sum == 0, say); }
+        // a brush stays on the head as long as its notes, whatever happens to them
+        { Sound s; s.model = Membrane; s.tune = 200; s.body = .5f; s.noise = .8f; s.noiseMode = NoiseStir; s.spread = 1; s.noiseDecay = .1f; s.decay = .3f; auto d = fresh(); const int n = (int)d->kit.pad[5].fx.note; put(*d, 5, s); { std::lock_guard<std::mutex> g(d->edit); d->kit.pad[6] = d->kit.pad[5]; d->kit.pad[6].fx.note = n + 1; d->kit.pad[5].fx.choke = d->kit.pad[6].fx.choke = 6; }
+          auto down = [&] { run(*d, 24000); return run(*d, 9600) > .003f; }; auto up = [&] { run(*d, 48000); const bool still = run(*d, 9600) < 1e-3f; d->flush(); return still; };
+          d->tapNote(n, .7f); bool stays = down(); { std::lock_guard<std::mutex> g(d->edit); d->kit.pad[5].fx.note = 20; } d->releaseNote(n); const bool moved = stays && up(); { std::lock_guard<std::mutex> g(d->edit); d->kit.pad[5].fx.note = (float)n; }
+          d->tapNote(n, .7f); run(*d, 4800); { std::lock_guard<std::mutex> g(d->edit); d->trigger(5, .6f, 9600); } stays = down(); d->releaseNote(n); const bool shared = stays && up();
+          d->tapNote(n, .7f); run(*d, 4800); d->tapNote(n, .7f); d->releaseNote(n); stays = down(); d->releaseNote(n); const bool touching = stays && up();
+          d->tapNote(n, .7f); stays = down(); d->dropNote(n); const bool dropped = stays && up();
+          d->tapNote(n, .7f); run(*d, 4800); for (int i = 0; i < 700; ++i) d->tap(12, .1f); run(*d, 4800); const bool lost = up();
+          d->tapNote(n, .7f); run(*d, 4800); d->tapNote(n + 1, .7f); d->releaseNote(n); stays = down(); d->releaseNote(n + 1); const bool other = stays && up();
+          std::printf("      note moved %d, shared with a groove %d, touching %d, dropped %d, lost %d, two pads %d\n", moved, shared, touching, dropped, lost, other);
+          check(moved && shared && touching && dropped && lost && other, "a brush leaves the head when its last note ends: also if the pad's note has changed, a groove used the brush meanwhile, or the host lost the note"); }
+        // a host that doesn't know where its song is
+        { auto d = fresh(); { std::lock_guard<std::mutex> g(d->edit); d->setGroove(0); } d->follow = true; const uint32_t before = d->played; double beat = 0; bool fine = true; for (int b = 0; b < 400; ++b) { d->transport(true, b % 50 == 7 ? NAN : b % 50 == 8 ? INFINITY : beat); run(*d, 512, &fine); beat += 512 * d->tempo() / 60 / 48000; }
+          check(fine && d->played - before > 10 && d->grooveAt >= 0, "a song position that is not a number is passed over, and the groove plays on"); }
     }
     { // 1.1.0: the hall of the cinematic kits (Hall.h)
         engine::FlushDenormals quick; struct Answer { std::vector<float> l, r; int rate; };

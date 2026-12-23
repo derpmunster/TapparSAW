@@ -533,3 +533,34 @@ part 1 some high keys by 17. Now 3 to 6 at the ends, no key over 7.6. Close and 
 the right, as an audience does.
 
 Presets: `tools/pianos_116.py --presets` gives each of the 67 its place, and the Noise knob goes back to about its middle where it had stood in for a place. Ten held notes cost 3.5 % of a core (1.15.0: 5.0).
+
+### Part 4: every key its own character
+
+The yardstick (`measuring/keys.py`, now over all 88 keys): what is left of a key after the trend of its six neighbours. Recorded are the two grands of step 0, ours are the Concert Grand, the Upright Piano and
+the Felt Piano, normal force, with their room.
+
+| Between neighbouring keys | recorded grands | 1.15.0 | now | target |
+| --- | --- | --- | --- | --- |
+| Overtones, dB | 6.1 to 6.8 | 1.8 to 3.6 | 3.1 to 4.2 (above C5 2.4 to 3.2) | 3 to 4 |
+| Fades, dB a second | 3.9 to 4.9 | 2.2 to 5.3 | 3.2 to 4.2 | 4 |
+| Loudness, both channels, dB | .7 to 3.8 | .5 to 1.7 | .6 to 1.2 | 1 to 1.5 |
+| Tuning, cents | 1.2 to 2.6 | .2 to 1.7 | .9 to 1.5 | 1 |
+| The key that stands out most over both its neighbours, dB | 9 (a bad take) | 2.6 to 3.9 | 1.5 to 1.7 | under 2 |
+
+1. **`own88`** in `Piano::strike`: drawn from the key's number and the piano's own seed, the same every time in every project. How the hammer is voiced (its corner up or down by a quarter), where it strikes (3 %),
+   how the key is tuned (1.7 cents either way) and how much it gives (1.7 dB either way). The strings' own draws stay as part 1 left them.
+2. **`boardFine`**: the soundboard's many small resonances as a pattern over pitch, 1.5 dB on the average and up to 3.7, the same for every key of one piano, half as strong above C5. One overtone lands on a peak and
+   the same overtone of the next key in a dip; that alone brings the overtones from 2 to 3.5 dB. What the board takes readily is loud and soon gone (recorded: 3 dB louder fades half a dB a second faster).
+3. **Fades** spread by an octave either way instead of seven tenths.
+4. **The seams.** On the upright and the felt piano the first plain strings (C3, C sharp 3, D3) are stiffer and duller, B 2.5, 2 and 1.5 times, and the last wound pair stands out a little: C3's overtones lie three times as wide
+   as B2's, its centre falls from 780 to 590 Hz. On the grand the same place hides within what neighbours differ anyway.
+5. **Evened out.** Found on the way: strings that pull on each other made some keys up to 5.9 dB louder than both neighbours (C sharp 6 on the grand), 1.15 had 2 to 4 dB. `heard` works out what each overtone gives over the first
+   .4 s with all its ways to swing, `CaseWalls::lift` what the case adds or swallows at that pitch and place (checked against the case itself: within .6 dB), and the key's level makes up for it. What is left is .3 dB from key to key
+   dry and .5 with the room, and then `give` comes on top. The seeds (`Kind::keys`) are the best of 60,000 by the measured rest: no key stands out, no drift in tuning or loudness (`seed2.py` in the working notes).
+   Side effect, a good one: the Shimmer knob no longer changes the loudness.
+
+Part 1's numbers hold: medians .24 to .51 cents, 7 of 264 strokes between C4 and C5 over .7. Two strokes on one key differ by .3 to .6 dB in their overtones and .1 to .24 in loudness, more the harder. A stroke costs 16 to 20 microseconds, a held note
+the same. Every preset is within .06 dB of its loudness in 1.15.0; older projects within 1 dB in the median of each kind (`Kind::give`).
+
+**No finger or key stands out** (`stand.py`, A-weighted, 40 ms, four of the test pieces with the hands and without): from the open lid the loudest hundredth of the time lies 27 to 38 dB under the music, across the room 35 to 42, at the player's 21 to 32, close by
+14 to 27. The only moments nearer than 20 dB are dampers and pedal between two soft chords, where the music has just been stopped.

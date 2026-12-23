@@ -134,7 +134,8 @@ static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"Drive warms, Crush lowers the bit depth and sample rate, Fold wraps the wave over itself.", L"How much grit.", L"Transient shaper: more or less of the hit's start.", L"Transient shaper: more or less of its tail.",
     L"Low shelf at 110 Hz.", L"The middle band, at the frequency of the next knob.", L"Centre of the middle band.", L"High shelf at 7 kHz.", L"Send to the reverb bus.", L"Send to the delay bus.", L"",
     L"Pads in the same group cut each other, as a closed hat cuts the open one.", L"The note that plays this pad.", L"", L"", L"",
-    L"Which tuning knob on the Touch tab moves this pad: Kick, Snare, Hats, Toms or Perc. None keeps it as it is."}; // 1.0.13
+    L"Which tuning knob on the Touch tab moves this pad: Kick, Snare, Hats, Toms or Perc. None keeps it as it is.", // 1.0.13
+    L"Left: a clear note. Right: the note dissolves into noise. The strike, the length and the loudness stay."}; // 1.0.14
 static const wchar_t* const kTouchHints[kTouch] = { // 1.0.11
     L"How hard the brush presses into the head: lighter and airier to the left, more head and wires to the right.", L"How fast the brush moves across the head: a slower swell to the left, a quicker, brighter sweep to the right.",
     L"How far a tom falls in pitch after the hit: none at 0, twice as far at 100.", L"How much the toms' shells ring with the head: none at 0, twice as much at 100.",
@@ -293,7 +294,8 @@ private:
         if (tab == TabQuick) { // 1.0.1 (Eetu: simpler, each sound easy to tweak with knobs that say what they do): the pad's character on a few knobs
             grid(OfPad, {{2, L"Pitch"}, {3, L"Length"}, {9, L"Punch"}, {10, L"Tail"}, {15, L"Room"}, {16, L"Echo"}, {0, L"Volume"}});
             Ctl ag{OfAggro, 0, {kPageX + kPageW - 224, kPageY + 2 * kRow - 4, 224, 184}, L"AGGRO"}; ag.cell = ag.b; ctls.push_back(ag); // the whole kit, from mellow to max
-            grid(OfEvery, {{-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {5, L"Body"}, {3, L"Bright"}, {4, L"Snap"}, {6, L"Rattle"}, {7, L"Dirt"}, {15, L"Swell"}, {18, L"Vary"}}); // the second row
+            grid(OfEvery, {{-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {5, L"Body"}, {3, L"Bright"}, {4, L"Snap"}, {-1, nullptr}, {7, L"Dirt"}, {15, L"Swell"}, {18, L"Vary"}}); // the second row
+            grid(OfPad, {{-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {kCharacterField, L"Note/Noise"}}); // 1.0.14, in the gap: from a clear note to noise
         }
         else if (tab == TabSound) grid(OfSound, {{0, L"Model"}, {1, L"Tune"}, {8, L"Pitch"}, {9, L"Pitch time"}, {2, L"Decay"}, {10, nullptr}, {11, nullptr},
                                             {5, L"Body"}, {4, L"Snap"}, {3, L"Tone"}, {7, L"Drive"}, {15, L"Attack"}, {19, L"Level"}, {18, L"Vary"},
@@ -344,6 +346,17 @@ private:
         waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();
     }
     std::wstring noteName(int n) const { static const wchar_t* k[] = {L"C", L"C#", L"D", L"D#", L"E", L"F", L"F#", L"G", L"G#", L"A", L"A#", L"B"}; return std::wstring(k[n % 12]) + std::to_wstring(n / 12 - (host.insideFL() ? 0 : 2)); }
+    std::wstring padNote() { // 1.0.14: the note the pad sounds at, to tune it to a song; empty for a sound without one
+        const Pad& p = pad(); if (p.fx.character > .45f) return L"";
+        for (const Sound& l : p.layer) {
+            const int m = (int)std::lround(l.model); if (l.on < .5f || l.body <= 0 || m == Metal || m == Cymbal || m == Bronze) continue;
+            if (l.pitch * std::exp(-l.decay / 3 / std::max(l.pitchTime, .001f)) > 1) return L""; // a sound that is still falling when it fades (a drop, a zap) has none
+            const int group = (int)std::lround(p.fx.group); const float at = 69 + 12 * std::log2(l.tune / 440) + p.fx.tune + (group > 0 ? d.kit.tuning[std::min(group, (int)kTunes) - 1] : 0.f);
+            const int n = (int)std::lround(at), cents = (int)std::lround((at - n) * 100); if (n < 0 || n > 127) return L"";
+            return noteName(n) + (cents == 0 ? L"" : (cents > 0 ? L" +" : L" ") + std::to_wstring(cents) + L" cents");
+        }
+        return L"";
+    }
     std::wstring valueText(int c) {
         const Ctl& k = ctls[c]; const float v = *value(c); const int n = (int)std::lround(v); char t[48];
         if (k.of == OfSound) { if (k.field == 0) return toWide(kModelNames[std::clamp(n, 0, kNumModels - 1)]); if (k.field == 13) return toWide(kNoiseModeNames[std::clamp(n, 0, kNumNoiseModes - 1)]); if (k.field == 8 && bronze()) return toWide(kBronzes[std::clamp(n, 0, kNumBronzes - 1)].name); if (k.field == 20 || k.field == 21) return std::to_wstring((int)std::lround(v * 127)); }
@@ -352,6 +365,7 @@ private:
             if (k.field == 17) return n == 0 ? L"Main" : (host.insideFL() ? L"Track +" : L"Out ") + std::to_wstring(n);
             if (k.field == 18) return n == 0 ? L"Off" : L"Group " + std::to_wstring(n); if (k.field == 19) return noteName(n); if (k.field == kGroupField) return toWide(kGroupNames[std::clamp(n, 0, (int)kTunes)]);
             if (k.field == 1) { formatParam(kNumMaster + PPan, v, t, sizeof t); return toWide(t); }
+            if (k.field == kCharacterField) { const int much = (int)std::lround(std::fabs(v) * 100); return much == 0 ? L"0" : (v < 0 ? L"Note " : L"Noise ") + std::to_wstring(much) + L" %"; }
         }
         if (k.of == OfMaster || k.of == OfAggro || k.of == OfTouch) { formatParam(k.of == OfAggro ? kAggroParam : k.of == OfTouch ? kTouchParam + k.field : k.field, v, t, sizeof t); return toWide(t); }
         formatField(field(c), v, t, sizeof t); return toWide(t);
@@ -590,7 +604,9 @@ private:
             Pad p = pad(); std::snprintf(p.name, sizeof p.name, "%s", name.c_str()); if (!savePadFile(soundsFolder() + (c.empty() ? "" : "/" + safeName(c.c_str())) + "/" + safeName(p.name) + ".niilpad", p)) win->message(L"The sound could not be saved in Documents/NiilBongo/Sounds."); dirty(); }
         else if (what == Value && typeCtl >= 0 && typeCtl < (int)ctls.size()) { // "1.2 kHz", "450", "-3"
             const bool range = ctls[typeCtl].of == OfSound && (ctls[typeCtl].field == 20 || ctls[typeCtl].field == 21); float v; // a velocity range is typed as 0 to 127
-            if (range) { char* e; v = std::strtof(t.c_str(), &e) / 127; if (e != t.c_str()) setReal(typeCtl, v); } else if (parseField(field(typeCtl), t.c_str(), v)) setReal(typeCtl, v);
+            if (range) { char* e; v = std::strtof(t.c_str(), &e) / 127; if (e != t.c_str()) setReal(typeCtl, v); } else if (ctls[typeCtl].of == OfPad && ctls[typeCtl].field == kCharacterField) { // "Note 30 %", "Noise 50", "-30"
+                const size_t at = t.find_first_of("-+0123456789"); if (at != std::string::npos) { v = std::strtof(t.c_str() + at, nullptr) / 100; setReal(typeCtl, t.find("ote") != std::string::npos ? -std::fabs(v) : v); } }
+            else if (parseField(field(typeCtl), t.c_str(), v)) setReal(typeCtl, v);
             dirty(); }
     }
 
@@ -871,7 +887,6 @@ private:
             case 5: return L"The drum's own tone: the boom of a kick, the ring of a tom.";
             case 3: return L"Darker and softer to the left, brighter and harder to the right.";
             case 4: return L"The stick or beater: more click at the start of each hit.";
-            case 6: return L"The noise in it: snare wires, a cymbal's wash, a clap's air.";
             case 7: return L"Drives the sound into saturation, from warm to broken.";
             case 15: return m == Hand ? kFingersHint : L"A slower start: the hit fades in instead of striking.";
             case 18: return L"Each hit a little different, as a player's are.";
@@ -880,6 +895,8 @@ private:
         if (k.of == OfMaster) return kMasterHints[k.field];
         if (k.of == OfTouch) return k.field < kTouch ? kTouchHints[k.field] : kTuneHints[std::min(k.field - kTouch, kTunes - 1)];
         if (k.field == 17) return host.insideFL() ? L"The mixer track this pad plays on, counted from the channel's own track." : host.outputs() > 1 ? L"The output this pad plays on." : L"The app has one output: pads play on Main.";
+        if (k.field == kCharacterField && (int)std::lround(pad().layer[firstLayer()].model) == Bronze) return L"Left: more ringing metal. Right: more white noise. The splash, the length and the loudness stay.";
+        if (k.field == 2) { const std::wstring note = padNote(); return kPadHints[2] + (note.empty() ? std::wstring() : L" Its note is " + note + L"."); }
         return kPadHints[k.field];
     }
     std::wstring hintText() {

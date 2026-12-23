@@ -217,6 +217,7 @@ public:
         const float damp = hand && hand->attack < .0004f && (hand->decay > .12f || hand->spread > .6f) ? .25f : .03f; bool left = false; // a short touch away from the rim is one that stays: the heel of the hand, a closed ti
         if (hand) { auto& h = hands[choke ? kPads + choke : padIndex]; h.left = h.used && now - h.at < (uint64_t)(.4f * sr) && !h.left; h.at = now; h.used = true; left = h.left; }
         if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) { if (hand) v.damp(damp); else v.choke(); }
+        bool body = false; for (const Sound& s : pd.layer) body |= s.on > .5f && s.body > 0; // 1.0.14: does the pad have a note, or is it all noise? (Voice::setCharacter)
         for (int l = 0; l < kLayers; ++l) {
             const Sound& s = pd.layer[l]; if (s.on < .5f || vel < s.velLo - 1e-4f || vel > s.velHi + 1e-4f) continue;
             if (hand) { for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l) v.damp(std::min(damp, .08f)); }
@@ -228,7 +229,7 @@ public:
             }
             Sound t = s; t.tune *= std::exp2((pd.fx.tune + moved) / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
             aggroSound(t); touchSound(t);
-            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
+            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr) : 0.f; v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate);
         }
         ++played;
         hit[padIndex >> 5] |= 1u << (padIndex & 31);

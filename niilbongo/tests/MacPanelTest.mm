@@ -33,6 +33,8 @@ int main(int argc, char** argv) {
     auto knobAt = [](int i) { return NSMakePoint(492 + (i % 7) * 76 + 38, 184 + (i / 7) * 120 + 24); }; // the i-th place of a page's grid
     shot("main");
     click(padAt(2).x, padAt(2).y); check(run(4800) > .01f, "a click on a pad plays it"); shot("hit"); run(96000);
+    { const float was = d.kit.pad[2].fx.character; const int dirty = h.dirty; drag({knobAt(10), {knobAt(10).x, knobAt(10).y - 20}, {knobAt(10).x, knobAt(10).y - 40}}); shot("character"); // 1.0.14, on the Quick page
+      check(d.kit.pad[2].fx.character > was + .1f && h.dirty > dirty, "dragging Note/Noise moves the pad's character"); d.kit.pad[2].fx.character = was; }
     click(tabAt(1).x, tabAt(1).y); // the Sound tab (the window opens on Quick)
     { const float was = d.kit.pad[2].layer[0].tune; drag({{knobAt(1).x, knobAt(1).y + 14}, {knobAt(1).x, knobAt(1).y - 4}, {knobAt(1).x, knobAt(1).y - 34}}); check(d.kit.pad[2].layer[0].tune > was * 1.05f && h.dirty > 0, "dragging the Tune knob retunes the selected pad"); }
     click(tabAt(2).x, tabAt(2).y); shot("pad"); click(tabAt(3).x, tabAt(3).y); shot("master");

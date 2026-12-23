@@ -89,7 +89,8 @@ struct PadFx {
     float mute = 0, solo = 0;
     float width = 1;      // 0..1, how wide layers with their own pan spread
     float group = 0;      // 1.0.13: which of the kit's tuning knobs moves the pad: 0 none, then Kick and bass, Snare, Hats, Toms, Percussion
-    static constexpr int kCount = 24;
+    float character = 0;  // 1.0.14: -1..1, from a clear note to noise in the sound's own shape; 0 is the sound as made (see Voice::setCharacter)
+    static constexpr int kCount = 25;
     float* f() { return &level; }
     const float* f() const { return &level; }
 };
@@ -100,8 +101,8 @@ inline const SoundField kPadFields[PadFx::kCount] = {
     {"Grit", 0, kNumGrits - 1, false, kNumGrits - 1, ""}, {"Grit amount", 0, 1, false, 0, "%"}, {"Punch", -1, 1, false, 0, ""}, {"Sustain", -1, 1, false, 0, ""},
     {"Low", -15, 15, false, 0, "dB"}, {"Mid", -15, 15, false, 0, "dB"}, {"Mid freq", 100, 10000, true, 0, "Hz"}, {"High", -15, 15, false, 0, "dB"},
     {"Reverb", 0, 1, false, 0, "%"}, {"Delay", 0, 1, false, 0, "%"}, {"Output", 0, kOutputs - 1, false, kOutputs - 1, ""}, {"Choke", 0, kChokes, false, kChokes, ""},
-    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}, {"Tuning", 0, 5, false, 5, ""}};
-constexpr int kGroupField = 23; // PadFx::group
+    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}, {"Tuning", 0, 5, false, 5, ""}, {"Character", -1, 1, false, 0, ""}};
+constexpr int kGroupField = 23, kCharacterField = 24; // PadFx::group, PadFx::character
 
 // 1.0.13 (Eetu, the long run: tuning controls for the kick and bass, snares, hats, toms and percussion): five knobs on the
 // Touch page, each moving its group of pads up to 12 semitones either way, in cents. 0 is the kit as made. Cymbals, rides,

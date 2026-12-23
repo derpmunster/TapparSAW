@@ -331,24 +331,25 @@ int main() {
     }
     { // 1.0.13: hand drums are played by two hands on one skin
         using Stroke = std::pair<double, const char*>;
-        auto play = [&](int kit, const std::vector<Stroke>& strokes, double seconds) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(kit); }
+        auto play = [&](int kit, const std::vector<Stroke>& strokes, double seconds, float character = 2) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(kit); if (character < 2) for (auto& p : d->kit.pad) p.fx.character = character; }
             std::vector<float> L(64), R(64), out; float* o[2] = {L.data(), R.data()}; size_t next = 0;
             for (int at = 0; at < (int)(seconds * sr); at += 64) { for (; next < strokes.size() && strokes[next].first * sr <= at; ++next) for (int i = 0; i < kPads; ++i) if (!std::strcmp(d->kit.pad[i].name, strokes[next].second)) d->trigger(i, .8f);
                 d->render(o, 1, 64); out.insert(out.end(), L.begin(), L.end()); } return out; };
         auto rms = [](const std::vector<float>& x, double a, double b) { double e = 0; int n = 0; for (size_t i = (size_t)(a * 48000); i < (size_t)(b * 48000) && i < x.size(); ++i, ++n) e += x[i] * x[i]; return n ? std::sqrt(e / n) : 0.0; };
         auto bright = [](const std::vector<float>& x, double a, double b) { double e = 0, d = 0; for (size_t i = (size_t)(a * 48000) + 1; i < (size_t)(b * 48000) && i < x.size(); ++i) { e += x[i] * x[i]; d += (x[i] - x[i - 1]) * (x[i] - x[i - 1]); } return 10 * std::log10(d / (e + 1e-12) + 1e-12); };
         bool turns = true, slow = true;
-        for (Stroke drum : {Stroke(12, "Conga Open"), Stroke(13, "Djembe Tone"), Stroke(14, "Darbuka Tek"), Stroke(15, "Tabla Na")}) for (double gap : {.25, .5}) { // forty strokes: every second one against the others
-            std::vector<Stroke> run40; for (int i = 0; i < 40; ++i) run40.push_back({i * gap, drum.second}); const auto x = play((int)drum.first, run40, 40 * gap); double b[2] = {}; for (int i = 0; i < 40; ++i) b[i & 1] += bright(x, i * gap, i * gap + .1) / 20;
-            if (gap < .4) turns &= b[1] < b[0] - .4; else slow &= std::fabs(b[1] - b[0]) < .5; }
+        for (Stroke drum : {Stroke(12, "Conga Open"), Stroke(13, "Djembe Tone"), Stroke(14, "Darbuka Tek"), Stroke(15, "Tabla Na")}) for (double gap : {.25, .5}) { // two hundred strokes: every second one against the others
+            std::vector<Stroke> many; for (int i = 0; i < 200; ++i) many.push_back({i * gap, drum.second}); const auto x = play((int)drum.first, many, 200 * gap); double b[2] = {}; for (int i = 0; i < 200; ++i) b[i & 1] += bright(x, i * gap, i * gap + .1) / 100;
+            if (gap < .4) turns &= b[1] < b[0] - .7; else slow &= std::fabs(b[1] - b[0]) < .4; }
         check(turns && slow, "a run on a hand drum takes turns between two hands, the left one darker; slow strokes are all the right hand's");
         const Stroke open(0, "Conga Open"), doum(0, "Darbuka Doum"); auto left = [&](int kit, std::vector<Stroke> strokes) { return rms(play(kit, strokes, .5), .2, .3); }; // what still sounds a moment after the second stroke
         const double ring = left(12, {open}), low = left(14, {doum});
         check(left(12, {open, {.12, "Conga Heel"}}) < .3 * ring && left(12, {open, {.12, "Conga Tips"}}) < .3 * ring && left(12, {open, {.12, "Bongo Macho"}}) > .8 * ring && left(14, {doum, {.12, "Darbuka Tek"}}) > .4 * low && left(14, {doum, {.12, "Darbuka Slap"}}) < .3 * low,
               "a hand on the skin stops what rings there; one finger at the rim, or a stroke on another drum, does not");
-        auto lands = [&](const char* name) { const auto x = play(12, {{0, name}}, .3); std::vector<double> e; double top = 0; int n = 0; for (int k = 0; k < 20; ++k) { double v = 0; for (int i = std::max(2, k * 240); i < (k + 1) * 240; ++i) { const double c = x[i] - 2 * x[i - 1] + x[i - 2]; v += c * c; } e.push_back(v); top = std::max(top, v); }
+        auto lands = [&](const char* name, float character = 2) { const auto x = play(12, {{0, name}}, .3, character); std::vector<double> e; double top = 0; int n = 0; for (int k = 0; k < 20; ++k) { double v = 0; for (int i = std::max(2, k * 240); i < (k + 1) * 240; ++i) { const double c = x[i] - 2 * x[i - 1] + x[i - 2]; v += c * c; } e.push_back(v); top = std::max(top, v); }
             for (int k = 0; k < 20; ++k) n += e[k] > .3 * top && (!k || e[k - 1] < e[k]) && (k == 19 || e[k + 1] <= e[k]); return n; }; // how many times something touches the skin in 100 ms
         check(lands("Conga Fingers") >= 4 && lands("Conga Slap") == 1, "Conga Fingers rolls five fingers off one by one; a slap lands at once");
+        check(lands("Conga Fingers", 0) >= 4 && lands("Conga Fingers", 1) >= 4 && lands("Conga Fingers", -1) >= 4, "every finger lands, from a clear note to noise");
         auto ahead = [](const Pattern& q, float lo, float hi) { int n = 0; for (int i = 0; i < q.count; ++i) { const float off = q.hit[i].at - std::floor(q.hit[i].at); n += off > lo && off < hi; } return n; };
         Pattern flam, roll; readGroove(192, flam, 1, 0, 0); readGroove(224, roll, 1, 0, 0);
         check(ahead(flam, .75f, .9f) == 2 && ahead(roll, .4f, .6f) == 2 && ahead(flam, .01f, .99f) == 2, "in a tight groove a flam's first touch still leads its stroke and a roll's second stroke still falls halfway");
@@ -414,6 +415,50 @@ int main() {
         std::printf("      an old project's crash:"); for (auto& r : level) for (double& v : r) { v = 10 * std::log10(v + 1e-20); std::printf(" %.2f", v); } std::printf("\n");
         const double want[2][4] = {{32.35, 36.83, 34.01, 28.71}, {23.94, 31.33, 26.36, 17.38}}; bool same = loads; for (int s = 0; s < 2; ++s) for (int c = 0; c < 4; ++c) same &= std::fabs(level[s][c] - want[s][c]) < .1;
         check(same, "a project from before 1.0.14 keeps its cymbals as they were");
+    }
+    { // and a project from before 1.0.14 keeps its percussion: a cowbell, a conga and a slap as 1.0.13 saved them (levels in dB at four frequencies, as 1.0.13 gives them)
+        const char* rows[3][2] = {{"0=3 1=560 2=0.32 3=0.55 4=0.2 8=0 10=0 11=0.48 17=0.6", ""}, {"0=13 1=262 2=0.45 3=0.28 4=0.22 8=0.4 9=0.025 10=0.05 11=0.43 15=0.002 17=0.6 18=0.5", ""}, {"0=4 1=363 2=0.1 3=0.8 4=0.85 8=2.4 9=0.012 10=0.45 11=0.45 17=0.6 18=0.35", "3=0.37 4=0 5=0 6=1 12=0.045 14=0.35 15=0.001 17=0.6 18=0.4 19=0.9"}};
+        const double centres[4] = {300, 600, 1500, 5000}, want[3][4] = {{52.53, 55.70, 41.44, 18.30}, {63.76, 55.87, 38.51, 17.78}, {48.49, 44.51, 32.75, 9.40}}; bool same = true; std::printf("      an old project's cowbell, conga and slap:");
+        for (int n = 0; n < 3; ++n) {
+            Kit old = factoryKit(0); Pad& p = old.pad[0]; for (auto& l : p.layer) l.on = 0; for (int l = 0; l < 2; ++l) if (rows[n][l][0]) { p.layer[l] = Sound(); readFields(rows[n][l], rows[n][l] + std::strlen(rows[n][l]), p.layer[l].f(), Sound::kCount); }
+            p.fx = PadFx(); p.fx.note = (float)kFirstNote; p.fx.level = -8; old.applyFx(0, false); const auto x = renderPad(old, 0, .9f, sr, .5f);
+            for (int c = 0; c < 4; ++c) { double a1 = 0, a2 = 0, e = 0; const double w = 2 * 3.14159265358979 * centres[c] / sr, r = .98; for (size_t j = 0; j + 1 < x.size(); j += 2) { const double y = x[j] + 2 * r * std::cos(w) * a1 - r * r * a2; a2 = a1; a1 = y; e += y * y; }
+                e = 10 * std::log10(e + 1e-20); same &= std::fabs(e - want[n][c]) < .1; std::printf(" %.2f", e); } }
+        std::printf("\n"); check(same, "a project from before 1.0.14 keeps its percussion as it was");
+    }
+    { // 1.0.14 Character: one knob a pad, from a clear note (-1) over as made (0) to noise (1), as loud all the way and never off its note
+        auto hit = [&](const Kit& kit, int i, float c, float st, float seconds) { Kit k = kit; for (auto& l : k.pad[i].layer) l.vary = 0; auto& f = k.pad[i].fx; f.pan = f.reverb = f.delay = 0; f.character = c; f.tune += st; return renderPad(k, i, 1, sr, seconds); };
+        auto loud = [&](const std::vector<float>& x) { std::vector<double> e; double a1 = 0, a2 = 0, b1 = 0, b2 = 0; const size_t step = sr / 50; // to the ear: the loudest tenth of a second
+            for (size_t j = 0; j + 1 < x.size(); j += 2) { const double v = x[j] + 1.69065929318241 * a1 - .73248077421585 * a2, y = 1.53512485958697 * v - 2.69169618940638 * a1 + 1.19839281085285 * a2; a2 = a1; a1 = v;
+                const double w = y + 1.99004745483398 * b1 - .99007225036621 * b2, z = w - 2 * b1 + b2; b2 = b1; b1 = w; if (j / 2 / step >= e.size()) e.push_back(0); e[j / 2 / step] += z * z; }
+            double top = 1e-20; for (size_t j = 0; j < e.size(); ++j) { double q = 0; for (size_t z = j; z < std::min(j + 5, e.size()); ++z) q += e[z]; top = std::max(top, q); } return 10 * std::log10(top); };
+        const int N = 8192; const Fft fft(N); std::vector<float> re(N), im(N); std::vector<double> p(N / 2);
+        auto spectrum = [&](const std::vector<float>& x) { for (int j = 0; j < N; ++j) { re[j] = 2 * (size_t)j < x.size() ? x[2 * j] * (.5f + .5f * (float)std::cos(3.14159265358979 * j / N)) : 0; im[j] = 0; } fft.inverse(re.data(), im.data()); for (int b = 0; b < N / 2; ++b) p[b] = (double)re[b] * re[b] + (double)im[b] * im[b]; };
+        auto strongest = [&](int from, int to) { int top = from; for (int b = from; b < to; ++b) if (p[b] > p[top]) top = b; return top; };
+        auto pure = [&](int at) { double line = 0, all = 1e-20; for (int b = (int)(at / 1.41); b < std::min(N / 2, (int)(at * 1.41) + 1); ++b) { all += p[b]; if (std::abs(b - at) <= 2) line += p[b]; } return line / all; }; // how much of the octave around a line is that line
+        auto middle = [&](double hz) { double a = 0, b = 1e-20; for (int j = (int)(hz / 1.3 * N / sr); j <= hz * 1.3 * N / sr; ++j) a += p[j] * std::log2(j * (double)sr / N / hz), b += p[j]; return 12 * a / b; }; // semitones from hz to the middle of what is there
+        int own = 0, notes = 0, tuned = 0, n = 0; int all = 0; double sum[4] = {}, most[4] = {}, line[3] = {}, off = 0; bool ends = true; std::string worst[4], offPad;
+        for (int k = 0; k < kNumFactoryKits; ++k) { std::string roles[kPads]; const Kit kit = factoryKit(k, roles); for (int i = 0; i < kPads; ++i) {
+            const Pad& pad = kit.pad[i]; if (!pad.layers()) continue; const float made = pad.fx.character; if (made != 0) { ++own; ends &= made > 0 && made <= 1; } const bool perc = roles[i] == "perc"; if (++all % (perc ? 3 : 7) || roles[i] == "cym" || roles[i] == "ride") continue; // every third percussion pad, and some of the others
+            ++n;
+            const auto x = hit(kit, i, 0, 0, .5f); const double was = loud(x); const float way[4] = {-1, -.5f, .5f, 1};
+            for (int c = 0; c < 4; ++c) { const auto y = hit(kit, i, way[c], 0, .5f); const double d = loud(y) - was; sum[c] += d; if (std::fabs(d) > std::fabs(most[c])) most[c] = d, worst[c] = std::string(kit.name) + " " + pad.name; }
+            if (!perc) continue;
+            spectrum(x); const int at = strongest(100 * N / sr, 6000 * N / sr); if (pure(at) < .7) continue; ++notes; line[0] += pure(at); spectrum(hit(kit, i, .5f, 0, .5f)); line[1] += pure(at); spectrum(hit(kit, i, 1, 0, .5f)); line[2] += pure(at);
+            double hz = 0; for (const Sound& l : pad.layer) if (!hz && l.on > .5f && l.body > 0) hz = l.tune * std::exp2(pad.fx.tune / 12.); // the note, as the window names it
+            if (made <= 0 || made > .4f || std::fabs(12 * std::log2(at * (double)sr / N / hz)) > 1) continue; ++tuned; // (a deep drum's shell can be stronger than its note, and stays where it is.) A pad with a note, as the kit has it, half an octave down and up: the note goes where it should
+            for (int st : {-6, 0, 6}) { double mean = 0; for (int h = 0; h < 4; ++h) { Kit q = kit; q.pad[i].fx.character = made + .001f * h; spectrum(hit(q, i, q.pad[i].fx.character, (float)st, .5f)); mean += middle(hz * std::exp2(st / 12.)) / 4; } if (std::fabs(mean) > std::fabs(off)) off = mean, offPad = std::string(kit.name) + " " + pad.name; }
+        } }
+        std::printf("      Character: %d pads have one. %d pads at -1, -.5, .5, 1: %+.1f %+.1f %+.1f %+.1f dB to the ear on average, at most %+.1f (%s) %+.1f (%s) %+.1f (%s) %+.1f (%s)\n", own, n, sum[0] / n, sum[1] / n, sum[2] / n, sum[3] / n, most[0], worst[0].c_str(), most[1], worst[1].c_str(), most[2], worst[2].c_str(), most[3], worst[3].c_str());
+        std::printf("      %d with a note: it is %.0f %% of its octave as made, %.0f %% halfway to noise, %.0f %% at noise; %d of them tuned half an octave down and up: at most %+.2f semitones off (%s)\n", notes, 100 * line[0] / notes, 100 * line[1] / notes, 100 * line[2] / notes, tuned, off, offPad.c_str());
+        bool even = true, never = true; for (int c = 0; c < 4; ++c) { even &= std::fabs(sum[c] / n) < 1.2; never &= std::fabs(most[c]) < 6; }
+        check(even && never, "a pad stays about as loud along the whole knob"); check(notes > 20 && line[0] / notes > .8 && line[2] / notes < .25 && line[1] < line[0] && line[2] < line[1], "its note dissolves into noise step by step");
+        check(own > 150 && ends, "the kits' percussion has a character of its own"); check(tuned > 10 && std::fabs(off) < 1, "a pad with a note keeps it, also tuned half an octave down and up");
+        // a kit as 1.0.13 saved it: 24 fields a pad, no Character, so its pads sound as they did; a Character set by hand is saved
+        Kit k = factoryKit(12); std::vector<uint8_t> o; auto put = [&](const void* q, size_t size) { auto* b = (const uint8_t*)q; o.insert(o.end(), b, b + size); }; const int32_t head[4] = {0x4F47424E, 1, kPads, k.kind}; put(head, sizeof head); put(k.name, sizeof k.name); putF(o, k.master, kNumMaster);
+        for (const Pad& q : k.pad) { put(q.name, sizeof q.name); putF(o, q.fx.f(), kCharacterField); const int32_t layers = kLayers; put(&layers, 4); for (const Sound& l : q.layer) putF(o, l.f(), Sound::kCount); }
+        Kit old; bool same = loadKit(old, o.data(), o.size()); int had = 0; for (int i = 0; i < kPads; ++i) { had += k.pad[i].fx.character != 0; same &= old.pad[i].fx.character == 0 && old.pad[i].fx.group == k.pad[i].fx.group && !std::memcmp(old.pad[i].layer, k.pad[i].layer, sizeof k.pad[i].layer); }
+        Kit mine = factoryKit(0); mine.pad[3].fx.character = -.35f; const auto now = saveKit(mine); Kit again; check(same && had > 10 && loadKit(again, now.data(), now.size()) && again.pad[3].fx.character == -.35f && again.pad[4].fx.character == mine.pad[4].fx.character, "a kit from before 1.0.14 has it at 0; one set by hand is saved with the kit");
     }
     std::printf("%d failed\n", failed); return failed != 0;
 }

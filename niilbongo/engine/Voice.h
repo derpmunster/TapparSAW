@@ -101,9 +101,25 @@ public:
     float pressure = 1; // 1.0.11: set before start(): the Touch page's Brush pressure, 1 as made (.5 to 2)
     float shift = 1;    // 1.0.13: set before start(): the kit's tuning knob for this pad, as a ratio. The pad's tune has it already;
                         // the filters that shape its noise, click and metal (which Tune leaves alone) move with it, so the whole sound moves
+    float character = 0; // 1.0.14: set before start(): the pad's Character, -1 a clear note .. 0 as made .. 1 noise (see setCharacter)
+    bool alone = true;   // 1.0.14: set before start(): no other layer of the pad has a body, so this one's noise is the whole sound
+    float others = 0;    // 1.0.14: set before start(): how much noise this layer's note is to take over (noiseToTakeOver)
     bool left = false;  // 1.0.13: set before start(): this stroke is the left hand's (the Hand model; Drums::trigger takes turns)
     void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); bronze.prepare(rate); noise = noiseTable(); }
 
+    // 1.0.14 Character towards the note: a pad that was mostly noise (a snare, a side stick) has that noise step back, so to stay as loud its
+    // note has to rise to where the noise was. This is what each layer with a note takes over (set as `others` before start()). It counts
+    // the noise of the layers that are nothing else, and that of the analog models; the struck ones settle their own (clearModes)
+    static float noiseToTakeOver(const Pad& pd, float velocity, float sr) {
+        float air = 0; int notes = 0;
+        for (const Sound& s : pd.layer) {
+            if (s.on < .5f || velocity < s.velLo - 1e-4f || velocity > s.velHi + 1e-4f) continue;
+            const int kind = (int)std::lround(s.noiseMode); notes += s.body > 0;
+            if (s.noise > 0 && kind <= NoiseClap && (s.body <= 0 || (int)std::lround(s.model) <= Pair)) air += s.level * s.level * s.noise * s.noise * noisePower(kind, 200 * std::exp2(s.tone * 6.3f), s.noiseRes, sr) * heardFor(s.noiseDecay);
+        }
+        return notes ? air / notes : 0.f;
+    }
+    static float heardFor(float decay) { return std::min(decay / 13.8f, .1f); } // seconds of a decay that count: an ear adds up about a tenth of a second
     // s: the layer with the pad's tune and decay already applied
     void start(const Sound& s, float velocity, int padIndex, int layerIndex, uint32_t seed, uint64_t when) {
         p = s; pad = padIndex; layer = layerIndex; on = true; born = when; t = 0; fade = 1; fading = 0; quiet = 0; peak = 0; loud = 1; rel = 1; relK = 1; gate = 0; held = false;
@@ -129,13 +145,14 @@ public:
         else if (model <= Pair && p.body > 0) { // the analog and FM drums, like a drum machine's accent: more snap noise, drive and sweep when hit hard
             p.noise *= 1 - vt * soft * .55f; p.noiseDecay *= 1 - vt * soft * .35f; p.drive *= 1 - vt * soft * .7f; p.pitchTime *= 1 - vt * soft * .3f; }
         else if (p.body <= 0) { p.attack *= 1 + vt * soft * .8f; p.noiseDecay *= 1 - vt * soft * .25f; } // noise alone (shakers, claps, brushes): a gentler, shorter shake
+        noiseMode = std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1);
+        if (character != 0 && model != Bronze) setCharacter(); else haze = false;
         ph[0] = ph[1] = 0; for (int i = 0; i < 6; ++i) mph[i] = rng.next() * .5f + .5f;
         for (auto& m : mode) m = {};
         nf.clear(); cf.clear(); bp[0].clear(); bp[1].clear(); hp = 0; lp = 0; fr = sr / shift;
         nf.tune(200 * std::exp2(p.tone * 6.3f), .5f + 7.5f * p.noiseRes * p.noiseRes, fr);
         brushHz = 200 * std::exp2(p.tone * 6.3f); grain = 0; wob = kTau * (rng.next() * .5f + .5f); wobRate = 1; brushAt = 0;
         cf.tune(model == Tom ? 1500 + 1500 * hard : 1800 + 2600 * hard, .6f, fr); // 1.0.11: a tom's stick clicks at 1.5-3 kHz, for 2-5 ms
-        noiseMode = std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1);
         brushHold = (noiseMode == NoiseBrush || noiseMode == NoiseSweep) && p.body <= 0 && p.decay > .011f ? p.decay : 0; // 1.0.10: a brush stroke with no body uses Decay as how long it keeps moving at full strength (after noiseMode is set for this note)
         stroke = noiseMode == NoiseSweep && p.body <= 0; // 1.0.11: a sweep with no body lasts as long as its note
         if (noiseMode == NoiseSweep) setSweep(std::clamp(velocity, 0.f, 1.f));
@@ -147,6 +164,7 @@ public:
         if (model == Tom) setTom(std::clamp(velocity, 0.f, 1.f));
         if (model == Block) setBlock();
         if (model == Hand) setHand(std::clamp(velocity, 0.f, 1.f));
+        if (character < 0 && p.body > 0 && (model == Tom || model == Hand || model == Block || (model >= Membrane && model <= Bell))) clearModes();
         if (noiseMode == NoiseBeads) setBeads(std::clamp(velocity, 0.f, 1.f));
         if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng); // pads tuned alike are the same cymbal
         if (model == Bronze) setBronze(s, std::clamp(velocity, 0.f, 1.f));
@@ -211,7 +229,7 @@ public:
                 case Hand: x = runHand(time); break;
                 default: { float sum = 0; const float kick = t == 0 ? 1.f : 0.f; for (int k = 0; k < nModes; ++k) sum += runMode(mode[k], kick * mode[k].in); x = sum; }
             }
-            x *= p.body;
+            x *= p.body; if (haze) x = inHaze(x);
             // noise
             if (p.noise > 0 && noiseMode == NoiseSweep) { const float a = p.attack > .0005f ? std::min(1.f, time / p.attack) : 1.f; const float e = nenv * a * a * (3 - 2 * a); if (e > 1e-5f || wenv > 1e-5f) x += sweep(e, time) * p.noise; }
             else if (p.noise > 0 && noiseMode == NoiseBeads) {
@@ -249,7 +267,7 @@ private:
     void setBronze(const Sound& s, float vel) {
         const BronzeKind& kind = kBronzes[std::clamp((int)std::lround(s.pitch), 0, kNumBronzes - 1)]; BronzeHit h;
         h.tune = s.tune / 1000; h.decay = std::max(.02f, p.decay / kind.decay); h.soft = s.velTone * std::pow(1 - vel, 1.5f); h.tone = 2 * std::clamp(s.tone + s.vary * .03f * rng.next(), 0.f, 1.f) - 1; h.stick = 2 * s.snap;
-        h.splash = std::pow(2 * s.body, 1.5f); h.air = 2 * s.noise - 1; h.splashTime = std::max(.05f, p.noiseDecay / kind.splash); h.swell = 2 * s.chr; h.swellTime = s.attack / kind.swell; h.width = s.spread;
+        h.splash = std::pow(2 * s.body, 1.5f); h.air = std::clamp(2 * s.noise - 1 + character, -1.f, 1.f); h.splashTime = std::max(.05f, p.noiseDecay / kind.splash); h.swell = 2 * s.chr; h.swellTime = s.attack / kind.swell; h.width = s.spread;
         bronze.start(kind, h, rng);
     }
     bool renderBronze(float* out, float* right, int n) {
@@ -266,6 +284,59 @@ private:
         if (bronze.over()) on = false; peak = 0; return on;
     }
     struct Mode { float a1 = 0, a2 = 0, y1 = 0, y2 = 0, in = 0, ratio = 1, r = 0, w = 0, norm = 1; };
+    // 1.0.14 Character (Eetu on the cinematic hits: what should be atonal needs "more noise like character and less of a total done"; and a minute
+    // later: "Let's also add similar tone and character options to percussion sounds"). One knob from a clear note to noise. Measured on CC0
+    // recordings: a real cowbell, conga or wood block is a third note and two thirds noise that hugs its partials, where a struck model is all
+    // note. So the body is multiplied by a noise that is slow against its own note: every partial turns into a band of noise of its own width,
+    // with the colour, the strike and the decay it had. The overtones go first, the note itself last; the strike stays as made.
+    void setCharacter() {
+        const float c = std::clamp(character, -1.f, 1.f), less = std::max(0.f, -c); clear = 1 - .9f * less; haze = c > 0 && p.body > 0;
+        if (p.body <= 0) { // a sound that is all noise: its filter begins to whistle, or opens. A brush has none
+            if (c == 0 || noiseMode == NoiseBrush || noiseMode == NoiseSweep) return;
+            if (c < 0 && !alone) { p.noise *= 1 - less; return; } // beside a layer that has the note, the noise steps back
+            const float was = noisePower(p.noiseRes); p.noiseRes = c < 0 ? p.noiseRes + (1 - p.noiseRes) * .9f * less : p.noiseRes * (1 - c); p.noise *= std::sqrt(was / noisePower(p.noiseRes)); return; }
+        spare = 0;
+        if (less > 0) { // towards the note: no noise, a softer click, fewer overtones, a longer ring
+            const bool brush = noiseMode == NoiseBrush || noiseMode == NoiseSweep; // a brush stays one
+            if (p.noise > 0 && !brush) spare = 4 * noisePower(p.noiseRes) * p.noise * p.noise * less * (2 - less) * p.noiseDecay * sr / 13.8f; // what the noise gives up, the note takes over
+            if (!brush) p.noise *= 1 - less; p.snap *= 1 - .7f * less; p.decay *= 1 + .4f * less;
+            if (model == Sine) p.chr *= 1 - less; if (model == FM) p.chr *= 1 - .8f * less; if (model == Pair) p.chr += (1 - p.chr) * less;
+            others *= less * (2 - less) / std::max(p.level * p.level, 1e-6f); if (model <= Pair) p.body *= std::sqrt(std::clamp(others / (.5f * p.body * p.body * keen(p.tune) * heardFor(p.decay) + 1e-12f), 1.f, 16.f)); return; }
+        if (!haze) return;
+        const bool skin = model == Membrane || model == Hand || model == Tom || model == Sine;
+        auto ease = [](float u) { u = std::clamp(u, 0.f, 1.f); return u * u * (3 - 2 * u); };
+        const float u = std::pow(c, 1.6f), share[2] = {ease((u - .1f) / .9f), ease(1.6f * u)}, wide[2] = {std::clamp(.5f * p.tune, 45.f, 700.f), std::clamp(1.2f * p.tune, skin ? 90.f : 250.f, 900.f)}, up = 1 + .15f * u;
+        splitA = 1 - std::exp(-kTau * std::min(1.7f * p.tune, .4f * sr) / sr); splitLow = 0; under.clear(); under.tune(std::min((skin ? .35f : .65f) * p.tune, .3f * sr), .7f, sr);
+        for (int b = 0; b < 2; ++b) { const float a = 1 - std::exp(-kTau * std::min(wide[b], .2f * sr) / sr), r2 = (1 - a) * (1 - a);
+            unit[b] = 1 / std::sqrt(a * a * a * a * (1 + r2) / ((1 - r2) * (1 - r2) * (1 - r2)) / 3); // white noise through two one-pole filters, brought back to a level of 1
+            slowA[b] = a; keep[b] = std::sqrt(1 - share[b]) * up; add[b] = std::sqrt(share[b]) * 1.703f * up; slow[b][0] = slow[b][1] = .725f / unit[b]; } // it starts at 1, so the strike comes through
+        through = 0; throughK = std::exp(-1 / (.004f * sr));
+    }
+    // How strong a layer's noise is behind its filter (white noise of +-1 in), heard by an ear, which is keener over 1 kHz
+    float noisePower(float res) const { return noisePower(noiseMode, 200 * std::exp2(p.tone * 6.3f) * shift, res, sr); }
+    static float noisePower(int kind, float hz, float res, float sr) {
+        const float q = .5f + 7.5f * res * res, top = .5f * sr, wide = 1.57f * std::min(hz, .45f * sr);
+        return (kind == NoiseLow ? wide * q : kind == NoiseHigh ? std::max(.1f * top, top - hz) + wide * q : (1 + 1.5f * res) * (1 + 1.5f * res) * wide / q) / top / 3 * keen(kind == NoiseHigh ? 2 * hz : hz);
+    }
+    static float keen(float hz) { return 1 + 1.3f * std::clamp(std::log2(hz / 1000), 0.f, 1.f); }
+    void clearModes() { // the overtones step back, and the note takes their place, and that of the noise that went: as loud as before
+        const int own = model == Bell ? 1 : 0, count = model == Tom ? 3 : nModes; float before = spare, after = 0;
+        for (int k = 0; k < count; ++k) {
+            const float a = model == Tom ? ta[k] : mode[k].in / std::max(.01f, std::sin(mode[k].w)), ring = model == Tom ? 1 / (1 - tk[k]) : 1 / (1 - mode[k].r), e = (model == Hand ? heard[k] : a * a) * ring * keen(p.tune * (model == Tom ? 1 : mode[k].ratio));
+            before += e; after += k == own ? e : e * clear * clear; }
+        before = std::max(before, 4 * sr * others);
+        const float g = std::min(8.f, std::sqrt(before / std::max(after, 1e-12f)));
+        for (int k = 0; k < count; ++k) { const float by = g * (k == own ? 1.f : clear); if (model == Tom) ta[k] *= by; else if (model == Hand) for (auto& f : finger) f.in[k] *= by; else mode[k].in *= by; }
+    }
+    float inHaze(float x) {
+        splitLow += (x - splitLow) * splitA; const float part[2] = {splitLow, x - splitLow}; float note = 0, air = 0;
+        for (int b = 0; b < 2; ++b) { slow[b][0] += (rng.next() - slow[b][0]) * slowA[b]; slow[b][1] += (slow[b][0] - slow[b][1]) * slowA[b];
+            const float n = slow[b][1] * unit[b]; note += part[b] * keep[b]; air += part[b] * add[b] * n / std::sqrt(1 + n * n); } // held in, so it neither crackles nor peaks
+        const float y = note + under.high(air); // and nothing under the note that was not there
+        if (model != Hand || nFingers < kFingers) return y;
+        through *= throughK; return y + (x - y) * through; // fingers rolled off one by one: each of them lands as made (runHand)
+    }
+    bool haze = false; float spare = 0, heard[kModes] = {}, clear = 1, splitA = 1, splitLow = 0, slowA[2] = {}, slow[2][2] = {}, unit[2] = {}, keep[2] = {}, add[2] = {}, through = 0, throughK = 0; Svf under;
     static float runMode(Mode& m, float x) { const float y = m.a1 * m.y1 - m.a2 * m.y2 + x; m.y2 = m.y1; m.y1 = y; return y; }
     void setModes() {
         const float* ratio = kRatios[model - Membrane];
@@ -471,11 +542,17 @@ private:
         float total = 0; const float start = p.tune * std::exp2(p.pitch * std::exp(-.5f * landed / std::max(p.pitchTime, .001f)) / 12);
         for (int k = 0; k < nModes; ++k) {
             float re = 0, im = 0, each = 0; for (int c = 0; c < nFingers; ++c) { const Finger& f = finger[c]; const float hz = start * mode[k].ratio, ph = kTau * hz * f.at, co = std::cos(ph), si = std::sin(ph); float a, b; push(hz / f.rate, a, b); re += (a * co - b * si) * amp[k] * f.amp; im += (a * si + b * co) * amp[k] * f.amp; each += (a * a + b * b) * amp[k] * amp[k] * f.amp * f.amp; }
-            total += std::sqrt(.9f * (re * re + im * im) + .1f * each) * (k ? .6f : 1.f);
+            heard[k] = .9f * (re * re + im * im) + .1f * each; total += std::sqrt(heard[k]) * (k ? .6f : 1.f);
         }
         const float scale = .95f / std::max(total, .02f) * std::exp2(live * .25f * rng.next() - .12f * other); for (int c = 0; c < nFingers; ++c) for (int k = 0; k < nModes; ++k) finger[c].in[k] *= scale;
+        for (int k = 0; k < nModes; ++k) heard[k] *= scale * scale;
         // the skin's rustle under the fingers, and what lingers of it
         cf.tune(700 * std::exp2(2.7f * hard + .4f * live * rng.next()), .5f, fr); cenv = 0; linger = 0; rustle = 3 * p.snap * (.6f + p.snap) * std::exp2(live * .7f * rng.next() - .4f * other);
+        if (character < 0) { // towards the note (see clearModes): what the rustle gave up
+            const float less = std::min(1.f, -character), was = p.snap / (1 - .7f * less), full = 3 * was * (.6f + was), hz = 700 * std::exp2(2.7f * hard); float push = 0;
+            for (int c = 0; c < nFingers; ++c) { const Finger& f = finger[c]; push += f.amp * f.amp * (.257f / f.rate + .51f * (.0008f + .25f * flesh)); }
+            spare += 4 * std::max(0.f, full * full - rustle * rustle) * push * sr * kTau * hz / sr / 3 * keen(hz);
+        }
         fastK = std::exp(-1 / ((.0008f + .25f * flesh) * sr)); slowK = std::exp(-6.9f / ((.06f + .45f * p.decay) * sr));
     }
     // One push: slow in and quick out (the flesh gives, then leaves), so a stroke swells and still ends bright. shape: its force at u of
@@ -492,7 +569,7 @@ private:
         float force[kModes] = {}, touch = 0;
         if (time < landed + .001f) for (int c = 0; c < nFingers; ++c) {
             Finger& f = finger[c]; const float u = (time - f.at) * f.rate, v = u > 0 && u < 1 ? shape(u) : 0.f, dv = v - f.last; if (dv == 0) continue;
-            f.last = v; touch = std::max(touch, v * .35f * f.amp); for (int k = 0; k < nModes; ++k) force[k] += dv * f.in[k]; // the change, so the push itself (the skin pressed down, no sound) does not show
+            f.last = v; through = std::max(through, std::min(1.f, 2 * v)); touch = std::max(touch, v * .35f * f.amp); for (int k = 0; k < nModes; ++k) force[k] += dv * f.in[k]; // the change, so the push itself (the skin pressed down, no sound) does not show
         }
         float sum = 0; for (int k = 0; k < nModes; ++k) sum += runMode(mode[k], force[k]);
         if (rustle > 0) {

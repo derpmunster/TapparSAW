@@ -142,6 +142,9 @@ int main(int argc, char** argv) {
       const int after = getp(kFxParam); if (big != 65536 || rev <= 0 || after != was) std::printf("      FX was %d, Big %d, reverb %d, after Undo %d\n", was, big, rev, after);
       check(big == 65536 && rev > 0 && after == was, "the FX switch picks Big, its reverb comes in, Undo takes it back"); click(e, 530, 440); pump(200); check(getp(kFxParam) == 0 && getp(MRevLevel) == 0, "and Dry has no reverb"); }
     { size_t at = out.size(); const POINT p = padAt(2); click(e, p.x, p.y); play(60); check(sumOf(at) > 20, "clicking a pad plays it"); pump(80); shot(e, dir, "hit"); play(300); }
+    // 1.0.14: Note/Noise on the Quick page is the selected pad's Character; the project keeps it and Undo takes it back
+    { pump(900); const float was = saved().pad[2].fx.character; dragTo(e, {knobAt(10), {knobAt(10).x, knobAt(10).y - 38}}); const float now = saved().pad[2].fx.character; pump(900); shot(e, dir, "character"); click(e, 928, 32); pump(200);
+      check(now > was + .1f && now <= 1 && saved().pad[2].fx.character == was, "the Note/Noise knob moves the pad's character, Undo takes it back"); }
     click(e, tabAt(1).x, tabAt(1).y); shot(e, dir, "sound"); click(e, tabAt(2).x, tabAt(2).y); shot(e, dir, "pad"); click(e, tabAt(3).x, tabAt(3).y); shot(e, dir, "master");
     { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);
     // 1.0.3: Undo and Redo: a knob's drag is one step

@@ -8,7 +8,7 @@ Afro|Conga|-6.2
 Afro|Dundun Bell|-7.1
 Afro|Kalimba|-11.2
 Afro|Log Drum|-2.4
-Afro|Seed Rattle|-3.9
+Afro|Seed Rattle|-4.4
 Afro|Shekere|-0.6
 Afro|Talking Drum|-0.9
 Afro|Talking Drum Hi|-1
@@ -72,8 +72,8 @@ Jungle|Gunshot|-5.7
 Jungle|Siren Zap|-11.2
 Jungle|Snare|-0.8
 Jungle|Timbale|-5.3
-Latin|Agogo Hi|-2.1
-Latin|Agogo Lo|-3.5
+Latin|Agogo Hi|-3.1
+Latin|Agogo Lo|-4.2
 Latin|Chimes|-9.3
 Latin|Conga Open|-3.4
 Latin|Cowbell Hi|-6
@@ -82,7 +82,7 @@ Latin|Cuica Hi|-1.1
 Latin|Guiro|-3.2
 Latin|Guiro Long|-7
 Latin|Quinto|-2.9
-Latin|Timbale Hi|-1.7
+Latin|Timbale Hi|-2.5
 Latin|Timbale Lo|-1.9
 Latin|Triangle|-8.3
 Latin|Whistle|-7.1

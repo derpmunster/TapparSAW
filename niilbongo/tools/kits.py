@@ -14,8 +14,8 @@ import math, os, re
 
 SOUND = "model tune decay tone snap body noise drive pitch pitchTime chr spread noiseDecay noiseMode noiseRes attack velLevel velTone vary level velLo velHi pan on".split()
 SOUND_DEF = [0, 55, .4, .5, .3, 1, 0, 0, 24, .04, .5, .5, .15, 1, .2, 0, .7, .5, .2, 1, 0, 1, 0, 1]
-FX = "level pan tune decay filter cutoff reso grit gritAmt punch sustain eqLow eqMid eqMidHz eqHigh reverb delay output choke note mute solo width".split()
-FX_DEF = [0, 0, 0, 1, 0, 18000, .1, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 0, None, 0, 0, 1]
+FX = "level pan tune decay filter cutoff reso grit gritAmt punch sustain eqLow eqMid eqMidHz eqHigh reverb delay output choke note mute solo width group character".split()
+FX_DEF = [0, 0, 0, 1, 0, 18000, .1, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 0, None, 0, 0, 1, None, 0]
 MASTER = "volume revSize revDecay revTone revLevel dlyTime dlyFeed dlyTone dlyLevel dlyPing comp compPunch tape glue limit velocity".split()
 MASTER_DEF = [0, .45, 1.6, .5, 1, 2, .35, .5, 1, 1, 0, .5, 0, 0, 1, 1]
 MODELS = {m: i for i, m in enumerate("analog fm metal pair membrane plate bar bell tube string cymbal tom block hand bronze".split())}
@@ -910,6 +910,30 @@ def trimOf(kit, pname, role, layers):
     return t
 AUTO = []
 # 1.0.8: the sound check's cuts (soundcheck.py: loudness as an ear weighs it, against the rest of the kit)
+# 1.0.14 Character: from a clear note (-1) over the sound as made (0) to noise in the sound's own shape (1). Eetu, 2026-12-23, on the cinematic
+# hits: "sounds that should be atonal, have more noise like character and less of a total done and that tonal sound have at least half an octave
+# of tone selection", and a minute later: "Let's also add similar tone and character options to percussion sounds." Measured against 180 CC0
+# recordings (tools/audit/note.py): a struck model was 55 to 95 % note where the real thing is 5 to 50, and .3 to .4 is where a drum, a bell or
+# a block comes closest to its recordings. So what has a note keeps it, with a real one's share of noise; what should have none goes further.
+CHARACTER = {n: v for v, names in {
+    # no note: sticks and rims, clappers, slaps and closed strokes, struck metal
+    .85: "Side Stick|Cross Stick|Rim Click|Rim Soft|Rim|Rim Delay|Stick Click|Pencil Tap|Castanets|Castanets Flair|Kasik|Khartal|Bak",
+    .7: "Rim Shot|Brush Rim|Robot Click",
+    .6: "Industrial Clank|Oil Drum|Tank Hit|Door Knock|Window Tap|Darbuka Ka|Paila",
+    .5: "Conga Slap|Conga Mute|Conga Heel|Conga Tips|Conga Backhand|Conga Fingers|Mute Hi Conga|Bongo Tap|Djembe Slap|Djembe Touch|Djembe Backhand|Ashiko Slap|Ashiko Touch|Bata Slap|Udu Tap|"
+        "Darbuka Slap|Darbuka Roll|Darbuka Touch|Davul Stick|Tombak Bak|Tombak Riz|Bendir Slap|Bendir Finger|Daf Tek|Daf Backhand|Tabla Te|Tabla Ti|Bayan Ke|Dholak Slap|Mridangam Tha|Mridangam Ta|"
+        "Dhol Tilli|Chimta|Anvil|Brake Drum|Pipe Hit|Rail Hit|Pan Hit|Metal Thud|Coin Drop|Spoon Tap|Wood Knock|Table Thump|Box Hit|Footstep",
+    # a note, with a real one's noise around it
+    .4: "Cowbell|Cowbell Lo|Cowbell Hi|Dundun Bell|Agogo Hi|Agogo Lo|High Agogo|Woodblock|Clave|Tamborim|Triangle|Triangle Muted|Sagat Muted|Manjira Muted|Glass Clink|Iron Bell|Timbale|Timbale Hi|"
+        "Timbale Lo|Hi Timbale|Low Timbale|Darbuka Tek|Ghatam Hi|Damru|Temple Block Hi|Temple Block Lo",
+    .3: "Conga|Conga Open|Conga Soft|Tumba|Quinto|Low Conga|Open Hi Conga|Bongo|Bongo Hi|Bongo Lo|Bongo Macho|Bongo Hembra|Hi Bongo|Low Bongo|Djembe Tone|Ashiko Tone|Bata Open|Atumpan Hi|Log Drum Hi|"
+        "Kenkeni|Tabla Na|Tabla Tin|Tabla Tun|Dholak Hi|Mridangam Dhi|Mridangam Num|Pakhawaj Hi|Ghatam|Bell Tree|Wind Chimes|Zills|Manjira",
+    .2: "Conga Bass|Atumpan Lo|Log Drum|Dundun|Sangban|Surdo Open|Surdo Mute|Darbuka Doum|Doum Deep|Davul Boom|Tabl Baladi|Tar Frame|Dhol Dagga|Khol",
+}.items() for n in names.split("|")}
+# the machines' own notes stay as pure as a machine's (a cowbell of two square waves, a clave that is one short beep); House's hand drums are wooden and dry on Eetu's word
+KIT_CHARACTER = {"House": {"Conga Hi": .5, "Conga Lo": .5, "Bongo": .5, "Cowbell": .15, "Clave": .3}, "Synthwave": {"Cowbell": 0, "Clave": .3}, "Electro": {"Clave": .3}, "Hip-Hop": {"Cowbell": .15},
+                 "Trance": {"Cowbell": 0}}
+def characterOf(kit, pad): return KIT_CHARACTER.get(kit, {}).get(pad, CHARACTER.get(pad, 0))
 SOUNDCHECK = {}
 if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "soundcheck.txt")):
     for _l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "soundcheck.txt")):
@@ -1031,8 +1055,8 @@ def main():
     lf = os.path.join(here, "levels.txt")
     if os.path.exists(lf):
         for line in open(lf):
-            m = re.match(r"(\d+) (\d+) (-?[\d.]+) (-?[\d.]+)(?: (-?[\d.]+))?", line)
-            if m: levels[(int(m[1]), int(m[2]))] = (float(m[3]), float(m[4]), float(m[5] or 0))
+            m = re.match(r"(\d+) (\d+) (-?[\d.]+) (-?[\d.]+)(?: (-?[\d.]+))?(?: c(-?[\d.]+))?", line)
+            if m: levels[(int(m[1]), int(m[2]))] = (float(m[3]), float(m[4]), float(m[5] or 0), float(m[6] or 0))
     rows, fxrows, trims = [], [], {}
     tf = os.path.join(here, "fxtrims.txt") # written by fxlevel.cpp: each state's trim, so that switching keeps the loudness
     if os.path.exists(tf):
@@ -1055,9 +1079,10 @@ def main():
             if send: fx["reverb"] = send
             measured = levels.get((k, i))
             if measured is not None: # the role's loudness, but never peaking above -1 dBFS
-                loud, peak, ear = measured
+                loud, peak, ear, more = measured # more: what the pad's Character adds to the ear
                 if pname in CYM_LOUD.get(name, {}): fx["level"] = round(min(CYM_LOUD[name][pname] - ear, -1 - peak) + SOUNDCHECK.get((name, pname), 0), 1)
-                else: fx["level"] = round(max(-30, min(12, min(ROLE_TARGET[role] - loud, -1 - peak) + fx.get("level", 0))) + trimOf(name, pname, role, layers) + HEADROOM.get(name, 0), 1)
+                else: fx["level"] = round(max(-30, min(12, min(ROLE_TARGET[role] - loud, -1 - peak) + fx.get("level", 0))) + trimOf(name, pname, role, layers) + HEADROOM.get(name, 0) - more, 1)
+            if characterOf(name, pname): fx["character"] = characterOf(name, pname)
             s = pname + "|" + role + "|f " + encode(FX, FX_DEF, fx)
             for l in layers: s += "|s " + encode(SOUND, SOUND_DEF, l)
             enc.append('"%s"' % s)

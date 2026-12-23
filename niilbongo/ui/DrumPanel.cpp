@@ -106,28 +106,35 @@ static const wchar_t* const kSoundHints[Sound::kCount] = {
     L"Level of the noise: snare wires, hat sizzle, claps, breath.", L"Warm overdrive inside the sound.", L"How far above its tune the hit starts before it falls.", L"How fast the pitch falls.", L"", L"",
     L"How long the noise lasts.", L"Low, band or high noise, the bursts of a clap, a brush on the head (Sweep: a stroke that swells and moves), or a shaker's beads.", L"Sharpness of the noise filter.", L"Fade-in time: zero for drums, longer for swells and risers.",
     L"How much louder a harder hit is.", L"How much brighter a harder hit is.", L"Small changes from hit to hit, so repeats do not sound like a machine.", L"Level of this layer.",
-    L"This layer plays for hits from this strength (0 to 127)...", L"...up to this strength.", L"", L""};
+    L"This layer plays for hits from this strength (0 to 127)...", L"...up to this strength.", L"", L"", L"How many strike together."};
 static const wchar_t* const kCharHints[kNumModels] = {
     L"From a round sine to a triangle with more edge.", L"How much the second oscillator bends the first: clean to clangy.", L"Adds ring modulation between the six oscillators: more clang.", L"From square waves to softer triangles.",
     L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.",
     L"More breath noise and a shorter ring.", L"How fast the string loses its brightness.", L"How much the highs swell in after the stick lands: a ride's ping to the left, a crash's wash to the right.",
     L"How much the drum's shell rings with the head: none to the left, a lot to the right.", L"From wood (a wood block, a clave) to metal (a cowbell, an agogo).",
     L"The drum: deep and open with low air to the left, small and closed in the middle, a skin tuned to a note (tabla) to the right.",
-    L"How far the highs swell in after the stick: all there at once to the left, a slow bloom to the right."};
+    L"How far the highs swell in after the stick: all there at once to the left, a slow bloom to the right.",
+    L"The size of what is struck: smaller and quicker to the left, larger and slower to the right. The middle is as made."};
 static const wchar_t* const kSpreadHints[kNumModels] = {
     L"The curve of the pitch fall: lingering to the left, dropping at once to the right.", L"The pitch of the second oscillator against the first, from half to eight times.", L"Pulls the six oscillators together or apart.", L"The distance between the two oscillators, from unison to an octave.",
     L"Where the mallet strikes: the edge to the left, the middle to the right.", L"Where the mallet strikes: the edge to the left, the middle to the right.", L"Where the mallet strikes: the end to the left, the middle to the right.", L"Where the mallet strikes: the rim to the left, the waist to the right.",
     L"Moves the breath to higher harmonics, like blowing harder.", L"Where the string is plucked: near its end to the left, the middle to the right.", L"Where the stick lands: the bell to the left, the edge to the right.",
     L"Where the stick lands: the middle of the head to the left (round), towards the edge to the right (more overtones).", L"Where the stick lands: the middle to the left (the note), the edge to the right (more overtones).",
     L"Where the hand lands: the middle of the skin to the left (deep), the rim to the right (it rings).",
-    L"How wide the cymbal sounds: the same in both ears to the left, a left and a right of its own to the right."};
-// 1.0.14: a bronze cymbal has a splash and a swell where a drum has a body and a noise, so some of its knobs have names and hints of their own
-struct BronzeKnob { int field; const wchar_t *name, *hint; };
-static const SoundField kBronzeField = {"Cymbal", 0, kNumBronzes - 1, false, kNumBronzes - 1, ""}; // Pitch says which cymbal it is
-static const BronzeKnob kBronzeKnobs[] = {
+    L"How wide the cymbal sounds: the same in both ears to the left, a left and a right of its own to the right.",
+    L"How far apart the players stand. The bass stays in the middle, wherever they are."};
+// 1.0.14: a bronze cymbal has a splash and a swell where a drum has a body and a noise, so some of its knobs have names and hints of their own. 1.1.0: so has a cinematic hit
+struct OwnKnob { int field; const wchar_t *name, *hint; };
+static const SoundField kBronzeField = {"Cymbal", 0, kNumBronzes - 1, false, kNumBronzes - 1, ""}, kHitField = {"Hit", 0, kHitCount - 1, false, kHitCount - 1, ""}; // Pitch says which cymbal or hit it is
+static const OwnKnob kBronzeKnobs[] = {
     {1, nullptr, L"The cymbal's size: larger and lower to the left, smaller and higher to the right. 1000 Hz is as made."}, {2, nullptr, L"How long the air rings. A short note fades sooner than a held one."}, {4, nullptr, L"The stick landing on the metal."},
     {5, L"Splash", L"The short, dense middle right after the stick."}, {6, nullptr, L"How much of the cymbal is white noise and how much ringing metal."}, {8, L"Cymbal", L"Which cymbal it is."}, {9, nullptr, L"Not used by a bronze cymbal."},
     {12, L"Splash time", L"How long the splash lasts."}, {13, nullptr, L"Not used by a bronze cymbal."}, {14, nullptr, L"Not used by a bronze cymbal."}, {15, L"Swell time", L"How long the highs take to swell in."}};
+static const OwnKnob kHitOwnKnobs[] = {
+    {1, nullptr, L"The hit's pitch. A lower one is a larger thing: slower, darker, longer."}, {2, nullptr, L"How long it rings on. A hit rings out, however short its note."}, {3, nullptr, L"Darker to the left, brighter to the right. The middle is as made."},
+    {4, L"Impact", L"The strike itself, on top of the boom. The middle is as made."}, {5, L"Weight", L"The low end: the boom and the sub. The middle is as made."}, {6, L"Tail", L"What follows the strike: short and dry to the left, long and full to the right."},
+    {7, nullptr, L"Drives the hit: rounder to the left, denser and rougher to the right. The sub stays clean."}, {8, L"Hit", L"Which hit it is."}, {kPlayersField, L"Players", L"How many strike together, up to sixteen."},
+    {12, nullptr, L"Not used by a cinematic hit."}, {13, nullptr, L"Not used by a cinematic hit."}, {14, L"Tightness", L"How closely the players strike together: loose to the left, as one to the right."}, {15, nullptr, L"Not used by a cinematic hit."}};
 static const wchar_t* const kFingersHint = L"From the first finger to the last: one finger at zero, two to four up to 15 ms, all five rolled off beyond."; // 1.0.13: Attack on a hand drum
 static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"The pad's volume.", L"Left or right.", L"Tunes the whole pad, in semitones.", L"Makes the whole pad shorter or longer.", L"The pad's filter: off, low pass, band pass or high pass.", L"Where the filter works.", L"Emphasis at the cutoff.",
@@ -180,7 +187,7 @@ public:
         for (int i = 0; i < kPadsPerBank; ++i) { float& l = lit[bank * kPadsPerBank + i]; if (l > 0) { hurt(padBox(i)); l = l < .06f ? 0 : l * .78f; } }
         for (int i = 0; i < kPads; ++i) if (i / kPadsPerBank != bank && lit[i] > 0) { lit[i] = lit[i] < .06f ? 0 : lit[i] * .78f; hurt(btn[BBank + i / kPadsPerBank]); } // a hit in another bank blinks its letter
         const float m = std::max(d.outMeter[0].load(), d.outMeter[1].load()), lim = d.limiting.load(); if (std::fabs(m - seenMeter) > .003f || lim != seenLimit) { seenMeter = m; seenLimit = lim; hurt(meterBox); }
-        if (d.revision != seenRevision) { seenRevision = d.revision; waveDirty = true; waveAt = 0; dirty(); }
+        if (d.revision != seenRevision) { seenRevision = d.revision; d.makeReady(); waveDirty = true; waveAt = 0; dirty(); }
         if (waveDirty && platform::ticks() - waveAt > 140) drawWave();
         watchUndo();
         // 1.0.3: a knob the host moves (automation, a controller, another window) follows on the screen
@@ -320,19 +327,22 @@ private:
     // ---------- values ----------
     Pad& pad() { return d.kit.pad[sel]; }
     Sound& sound() { return pad().layer[layer]; }
-    bool bronze() { return (int)std::lround(sound().model) == Bronze; }
-    const BronzeKnob* bronzeKnob(int c) {
-        const Ctl& k = ctls[c]; if (k.of == OfSound ? !bronze() : k.of != OfEvery || (int)std::lround(pad().layer[firstLayer()].model) != Bronze) return nullptr;
-        for (const auto& b : kBronzeKnobs) if (b.field == k.field) return &b; return nullptr; }
-    const SoundField& field(int c) { const Ctl& k = ctls[c]; if (k.of == OfSound && k.field == 8 && bronze()) return kBronzeField; if (k.of == OfAggro) return kAggroField; if (k.of == OfTouch) return paramField(kTouchParam + k.field); return k.of == OfSound || k.of == OfEvery ? kSoundFields[k.field] : k.of == OfPad ? kPadFields[k.field] : kMasterFields[k.field]; }
+    bool plays(int model) { return (int)std::lround(sound().model) == model; }
+    int at(const Ctl& k) { return k.of == OfSound && k.field == 9 && plays(Hit) ? kPlayersField : k.field; } // 1.1.0: a hit has no pitch time, its players stand there
+    const OwnKnob* ownKnob(int c) { // the name and the hint a knob has for a cymbal or a hit, if they are its own
+        const Ctl& k = ctls[c]; if (k.of != OfSound && k.of != OfEvery) return nullptr; const int m = (int)std::lround((k.of == OfSound ? sound() : pad().layer[firstLayer()]).model);
+        if (m == Bronze) for (const auto& b : kBronzeKnobs) if (b.field == k.field) return &b;
+        if (m == Hit) for (const auto& b : kHitOwnKnobs) if (b.field == at(k)) return &b;
+        return nullptr; }
+    const SoundField& field(int c) { const Ctl& k = ctls[c]; if (k.of == OfSound && k.field == 8 && plays(Bronze)) return kBronzeField; if (k.of == OfSound && k.field == 8 && plays(Hit)) return kHitField; if (k.of == OfAggro) return kAggroField; if (k.of == OfTouch) return paramField(kTouchParam + k.field); return k.of == OfSound || k.of == OfEvery ? kSoundFields[at(k)] : k.of == OfPad ? kPadFields[k.field] : kMasterFields[k.field]; }
     int firstLayer() { for (int l = 0; l < kLayers; ++l) if (pad().layer[l].on > .5f) return l; return 0; } // the layer the Quick tab's knobs show
-    float* value(int c) { const Ctl& k = ctls[c]; if (k.of == OfAggro) return &d.kit.aggro; if (k.of == OfTouch) return paramPtr(d.kit, kTouchParam + k.field); return k.of == OfEvery ? &pad().layer[firstLayer()].f()[k.field] : k.of == OfSound ? &sound().f()[k.field] : k.of == OfPad ? &pad().fx.f()[k.field] : &d.kit.master[k.field]; }
+    float* value(int c) { const Ctl& k = ctls[c]; if (k.of == OfAggro) return &d.kit.aggro; if (k.of == OfTouch) return paramPtr(d.kit, kTouchParam + k.field); return k.of == OfEvery ? &pad().layer[firstLayer()].f()[k.field] : k.of == OfSound ? &sound().f()[at(k)] : k.of == OfPad ? &pad().fx.f()[k.field] : &d.kit.master[k.field]; }
     int param(int c) const { // the host parameter behind a control, or -1
         const Ctl& k = ctls[c]; if (k.of == OfAggro) return kAggroParam; if (k.of == OfTouch) return kTouchParam + k.field; if (k.of == OfMaster) return k.field; if (k.of == OfSound || k.of == OfEvery) return -1;
         for (int i = 0; i < kPadParams; ++i) if (kPadParamField[i] == k.field) return kNumMaster + sel * kPadParams + i;
         return -1;
     }
-    float defaultOf(int c) const { const Ctl& k = ctls[c]; if (k.of == OfTouch) return paramDefault(kTouchParam + k.field); if (k.of == OfAggro) return .5f; if (k.of == OfSound || k.of == OfEvery) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
+    float defaultOf(int c) { const Ctl& k = ctls[c]; if (k.of == OfSound && plays(Hit)) return k.field == 0 || k.field == 8 ? *value(c) : hitSound((int)std::lround(sound().pitch)).f()[at(k)]; if (k.of == OfTouch) return paramDefault(kTouchParam + k.field); if (k.of == OfAggro) return .5f; if (k.of == OfSound || k.of == OfEvery) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
     void set(int c, float norm) { setReal(c, fromNorm(field(c), norm)); }
     void setReal(int c, float real) {
         const SoundField& f = field(c); real = std::clamp(real, f.lo, f.hi);
@@ -342,17 +352,23 @@ private:
             for (auto& l : pad().layer) if (l.on > .5f) l.f()[ctls[c].field] = std::clamp(l.f()[ctls[c].field] + by, f.lo, f.hi);
             host.stateChanged();
         }
-        else if (const int p = param(c); p >= 0) host.edit(p, toNorm(f, real)); else { *value(c) = real; host.stateChanged(); }
-        if (ctls[c].of == OfSound && ctls[c].field == 0) hurt(kPage); // another model: some knobs change their names
+        else if (const int p = param(c); p >= 0) host.edit(p, toNorm(f, real)); else { const Sound was = sound(); *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); host.stateChanged(); }
+        if (ctls[c].of == OfSound && (ctls[c].field == 0 || ctls[c].field == 8)) hurt(kPage); // another model: some knobs change their names
         if (ctls[c].of == OfPad && ctls[c].field == 17) { hurt(btn[BOut]); hurt(padBox(sel % kPadsPerBank)); } // the button and the pad's line say it too
         waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();
+    }
+    void becomeHit(const Sound& was) { // 1.1.0: a layer that becomes a cinematic hit starts as that was made; another hit keeps the knobs where they are, with its own pitch and length
+        Sound& s = sound(); const int now = (int)std::lround(s.pitch), before = (int)std::lround(was.pitch); if ((int)std::lround(was.model) == Hit && now == before) return;
+        { std::lock_guard<std::mutex> g(d.edit); const HitKind &a = kHits[std::clamp(before, 0, kHitCount - 1)], &b = kHits[std::clamp(now, 0, kHitCount - 1)];
+          if ((int)std::lround(was.model) == Hit) { s.tune *= b.body.hz / a.body.hz; s.decay *= b.length() / a.length(); } else { s = hitSound(0); s.level = was.level; s.velLo = was.velLo; s.velHi = was.velHi; s.on = was.on; } }
+        d.makeReady();
     }
     std::wstring noteName(int n) const { static const wchar_t* k[] = {L"C", L"C#", L"D", L"D#", L"E", L"F", L"F#", L"G", L"G#", L"A", L"A#", L"B"}; return std::wstring(k[n % 12]) + std::to_wstring(n / 12 - (host.insideFL() ? 0 : 2)); }
     std::wstring padNote() { // 1.0.14: the note the pad sounds at, to tune it to a song; empty for a sound without one
         const Pad& p = pad(); if (p.fx.character > .45f) return L"";
         for (const Sound& l : p.layer) {
-            const int m = (int)std::lround(l.model); if (l.on < .5f || l.body <= 0 || m == Metal || m == Cymbal || m == Bronze) continue;
-            if (l.pitch * std::exp(-l.decay / 3 / std::max(l.pitchTime, .001f)) > 1) return L""; // a sound that is still falling when it fades (a drop, a zap) has none
+            const int m = (int)std::lround(l.model); if (l.on < .5f || l.body <= 0 || m == Metal || m == Cymbal || m == Bronze || (m == Hit && !kHits[std::clamp((int)std::lround(l.pitch), 0, kHitCount - 1)].tonal())) continue;
+            if (m != Hit && l.pitch * std::exp(-l.decay / 3 / std::max(l.pitchTime, .001f)) > 1) return L""; // a sound that is still falling when it fades (a drop, a zap) has none
             const int group = (int)std::lround(p.fx.group); const float at = 69 + 12 * std::log2(l.tune / 440) + p.fx.tune + (group > 0 ? d.kit.tuning[std::min(group, (int)kTunes) - 1] : 0.f);
             const int n = (int)std::lround(at), cents = (int)std::lround((at - n) * 100); if (n < 0 || n > 127) return L"";
             return noteName(n) + (cents == 0 ? L"" : (cents > 0 ? L" +" : L" ") + std::to_wstring(cents) + L" cents");
@@ -362,7 +378,7 @@ private:
     std::wstring outName(int n) const { return n == 0 ? L"Main" : (host.insideFL() ? L"Track +" : L"Out ") + std::to_wstring(n); } // where a pad plays
     std::wstring valueText(int c) {
         const Ctl& k = ctls[c]; const float v = *value(c); const int n = (int)std::lround(v); char t[48];
-        if (k.of == OfSound) { if (k.field == 0) return toWide(kModelNames[std::clamp(n, 0, kNumModels - 1)]); if (k.field == 13) return toWide(kNoiseModeNames[std::clamp(n, 0, kNumNoiseModes - 1)]); if (k.field == 8 && bronze()) return toWide(kBronzes[std::clamp(n, 0, kNumBronzes - 1)].name); if (k.field == 20 || k.field == 21) return std::to_wstring((int)std::lround(v * 127)); }
+        if (k.of == OfSound) { if (k.field == 0) return toWide(kModelNames[std::clamp(n, 0, kNumModels - 1)]); if (k.field == 13) return toWide(kNoiseModeNames[std::clamp(n, 0, kNumNoiseModes - 1)]); if (k.field == 8 && plays(Bronze)) return toWide(kBronzes[std::clamp(n, 0, kNumBronzes - 1)].name); if (k.field == 8 && plays(Hit)) return toWide(kHits[std::clamp(n, 0, kHitCount - 1)].name); if (at(k) == kPlayersField) return n ? std::to_wstring(n) : L"As made"; if (k.field == 20 || k.field == 21) return std::to_wstring((int)std::lround(v * 127)); }
         if (k.of == OfPad) {
             if (k.field == 4) return toWide(kFilterNames[std::clamp(n, 0, kNumFilters - 1)]); if (k.field == 7) return toWide(kGritNames[std::clamp(n, 0, kNumGrits - 1)]);
             if (k.field == 17) return outName(n);
@@ -373,7 +389,7 @@ private:
         if (k.of == OfMaster || k.of == OfAggro || k.of == OfTouch) { formatParam(k.of == OfAggro ? kAggroParam : k.of == OfTouch ? kTouchParam + k.field : k.field, v, t, sizeof t); return toWide(t); }
         formatField(field(c), v, t, sizeof t); return toWide(t);
     }
-    std::wstring labelOf(int c) { const Ctl& k = ctls[c]; if (const auto* b = bronzeKnob(c); b && b->name && (k.of == OfSound || k.field == 5)) return b->name; if (k.label) return k.label; const int m = std::clamp((int)std::lround(sound().model), 0, kNumModels - 1); return k.field == 10 ? toWide(kCharNames[m]) : k.field == 11 ? toWide(kSpreadNames[m]) : L""; }
+    std::wstring labelOf(int c) { const Ctl& k = ctls[c]; if (const auto* b = ownKnob(c); b && b->name && (k.of == OfSound || k.field == 5)) return b->name; if (k.label) return k.label; const int m = std::clamp((int)std::lround(sound().model), 0, kNumModels - 1); return k.field == 10 ? toWide(kCharNames[m]) : k.field == 11 ? toWide(kSpreadNames[m]) : L""; }
 
     // ---------- actions ----------
     void select(int index) {
@@ -901,7 +917,7 @@ private:
     std::wstring hintOf(int c) { // one line on what the control under the mouse does
         const Ctl& k = ctls[c]; const int m = std::clamp((int)std::lround(sound().model), 0, kNumModels - 1);
         if (k.of == OfAggro) return L"The whole kit: 50 as made, down mellow, up driven and clipped.";
-        if (const auto* b = bronzeKnob(c)) return b->hint;
+        if (const auto* b = ownKnob(c)) return b->hint;
         if (k.of == OfEvery) switch (k.field) {
             case 5: return L"The drum's own tone: the boom of a kick, the ring of a tom.";
             case 3: return L"Darker and softer to the left, brighter and harder to the right.";
@@ -919,7 +935,7 @@ private:
         return kPadHints[k.field];
     }
     std::wstring hintText() {
-        if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfAggro ? L"Aggro" : k.of == OfTouch ? toWide(paramName(kTouchParam + k.field)) : k.of == OfMaster ? toWide(kMasterFields[k.field].name) : (k.of == OfEvery || tab == TabQuick) && !bronzeKnob(hover) ? std::wstring(k.label) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
+        if (hover >= 0 && hover < (int)ctls.size()) { const Ctl& k = ctls[hover]; std::wstring l = k.of == OfAggro ? L"Aggro" : k.of == OfTouch ? toWide(paramName(kTouchParam + k.field)) : k.of == OfMaster ? toWide(kMasterFields[k.field].name) : (k.of == OfEvery || tab == TabQuick) && !ownKnob(hover) ? std::wstring(k.label) : k.of == OfSound && k.field >= 20 ? L"Vel range" : labelOf(hover); return l + L": " + valueText(hover) + L"\n" + hintOf(hover); }
         if (hover >= 1000 && hover < 2000) { const int i = hover - 1000; const Pad& p = d.kit.pad[bank * kPadsPerBank + i]; std::wstring id = std::wstring(1, L'A' + bank) + std::to_wstring(i + 1); // 1.0.13: the name in full, whatever the sticker could hold
             return id + (p.empty() ? std::wstring(L": an empty pad.") : L" " + toWide(p.name) + L".") + L" Click a pad to hear and select it: higher up is harder.\nDrag it onto another pad to swap them. Right-click for more."; }
         if (hover == 3000) return L"The selected pad's hit.\nDrag it out of the window to get it as a WAV file.";

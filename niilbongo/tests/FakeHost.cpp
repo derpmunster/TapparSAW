@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 #include "fp_plugclass.h"
+#include "../engine/Voice.h"
 #include "../engine/Factory.h"
 #include "../engine/Groove.h"
 
@@ -180,6 +181,12 @@ int main(int argc, char** argv) {
     { click(e, tabAt(4).x, tabAt(4).y); pump(60); shot(e, dir, "touch"); const int gh = kTouchParam + TGhosts, was = getp(gh); /* 1.0.11: the Touch page */
       dragTo(e, {knobAt(8), {knobAt(8).x, knobAt(8).y - 38}}); check(getp(gh) > was, "on Touch, dragging Ghost notes up tells FL"); plug->ProcessParam(gh, was, REC_UpdateValue); pump(900); }
     click(e, tabAt(1).x, tabAt(1).y); // back to Sound
+    { pump(900); const Kit was = saved(); click(e, padAt(0).x, padAt(0).y); /* 1.1.0: a layer becomes a cinematic hit: as that was made, with knobs of its own */
+      auto wheel = [&](int knob, int notches) { POINT p = knobAt(knob); ClientToScreen(e, &p); for (int i = 0; i < std::abs(notches); ++i) SendMessageA(e, WM_MOUSEWHEEL, MAKEWPARAM(0, notches > 0 ? 120 : -120), MAKELPARAM(p.x, p.y)); };
+      wheel(0, kNumModels); const Sound first = saved().pad[0].layer[0]; wheel(2, 1); wheel(3, 9); const Sound a = saved().pad[0].layer[0]; const float hz = kHits[1].body.hz;
+      check((int)first.model == Hit && first.pitch == 0 && std::fabs(first.tune - kHits[0].body.hz) < .01f && first.tone == .5f && first.body == .5f && first.level == was.pad[0].layer[0].level, "on the Sound page a layer turns into a cinematic hit as it was made");
+      check((int)a.pitch == 1 && std::fabs(a.tune - hz) < .01f && (int)a.players == 9, "the next hit comes with its own pitch, and the knob beside it sets its players"); pump(300); shot(e, dir, "cinematic");
+      plug->Dispatcher(FPD_Flush, 0, 0); on(0, kC5); render(40); const size_t at = out.size() - 256 * 8; double ring = 0; for (size_t i = at; i < out.size(); ++i) ring += (double)out[i] * out[i]; check(ring > 1e-3, "and it rings on after a short note"); plug->Dispatcher(FPD_Flush, 0, 0); load(was); }
     { const Kit a = saved(); dragTo(e, {padAt(0), {padAt(0).x + 20, padAt(0).y}, padAt(5)}); const Kit b = saved(); check(!strcmp(b.pad[5].name, a.pad[0].name) && !strcmp(b.pad[0].name, a.pad[5].name) && b.pad[5].fx.note == a.pad[5].fx.note, "dragging a pad onto another swaps their sounds, not their notes"); shot(e, dir, "swapped"); load(a); }
     click(e, 16 + 44 + 20, 566); shot(e, dir, "bank_b"); click(e, 16 + 20, 566);
     // grooves

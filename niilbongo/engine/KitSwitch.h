@@ -15,7 +15,7 @@ inline int stepKit(int kit, int by) { const int p = placeOfKit(kit); return kitA
 // Puts a kit in. A kit's own groove makes way for the new kit's groove in the same place (a variation keeps its place
 // in the family); a groove picked from another kit stays.
 inline void switchKit(Drums& d, const Kit& k) {
-    std::lock_guard<std::mutex> g(d.edit);
+    std::unique_lock<std::mutex> g(d.edit);
     const int was = factoryIndexOf(d.kit), to = factoryIndexOf(k); int groove = d.groove.number;
     if (groove >= 0 && was >= 0 && to >= 0 && d.groove.kit == was) {
         // a variation is 4096 + groove * 8 + place, or (1.0.2) 16384 + groove * 16 + place
@@ -31,7 +31,7 @@ inline void switchKit(Drums& d, const Kit& k) {
     Kit in = k; if (in.fxIndex() != d.kit.fxIndex() && factoryIndexOf(k) >= 0) in.applyFx(d.kit.fxIndex(), false); // 1.0.8: a factory kit comes in with the FX state picked
     if (routed) for (int i = 0; i < kPads; ++i) { in.pad[i].fx.output = d.kit.pad[i].fx.output; in.pad[i].fx.note = d.kit.pad[i].fx.note; }
     d.kit = in; if (groove != d.groove.number) { d.places = true; d.setGroove(groove); }
-    ++d.revision;
+    g.unlock(); d.makeReady(); ++d.revision; // 1.1.0: a kit with cinematic hits finds their engines ready
 }
 
 } // namespace nb

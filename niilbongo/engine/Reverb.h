@@ -86,6 +86,11 @@ public:
         }
     }
 
+    static void mix8(engine::F4& a, engine::F4& b) { // every channel into every other, at equal power
+        using engine::F4; auto four = [](F4 v) { alignas(16) float t[4]; v.store(t); const float p = t[0] + t[1], q = t[0] - t[1], r = t[2] + t[3], s = t[2] - t[3]; alignas(16) const float o[4] = {p + r, q + s, p - r, q - s}; return F4::load(o); };
+        a = four(a); b = four(b); const F4 k(.35355339f), s = (a + b) * k; b = (a - b) * k; a = s;
+    }
+
 private:
     static constexpr int kRounds = 3, kLines = 16; static constexpr float kMost = 1.65f, kLevel = .8f;
     static constexpr float kSpan[kRounds] = {5, 13, 31}; // ms at medium size
@@ -100,10 +105,6 @@ private:
         static float eq(const engine::EqBand& b, float* q, float x) { const float v3 = x - q[1], v1 = b.a1 * q[0] + b.a2 * v3, v2 = q[1] + b.a2 * q[0] + b.a3 * v3; q[0] = 2 * v1 - q[0]; q[1] = 2 * v2 - q[1]; return b.m0 * x + b.m1 * v1 + b.m2 * v2; }
         float run(float x) { const float y = eq(dip, z[1], eq(cut, z[0], x)); h += (y - h) * k; return h + (y - h) * up; }
     };
-    static void mix8(engine::F4& a, engine::F4& b) { // every channel into every other, at equal power
-        using engine::F4; auto four = [](F4 v) { alignas(16) float t[4]; v.store(t); const float p = t[0] + t[1], q = t[0] - t[1], r = t[2] + t[3], s = t[2] - t[3]; alignas(16) const float o[4] = {p + r, q + s, p - r, q - s}; return F4::load(o); };
-        a = four(a); b = four(b); const F4 k(.35355339f), s = (a + b) * k; b = (a - b) * k; a = s;
-    }
     float read(int j, float d) const { // between the samples, through four of them: two would dull the highs on every round
         const int i = (int)d; const float f = d - i; const engine::Lanes& t = tank[j >> 3]; const int c = j & 7; if (f == 0) return t.at(c, i);
         const float ym = t.at(c, i - 1), y0 = t.at(c, i), y1 = t.at(c, i + 1), y2 = t.at(c, i + 2);

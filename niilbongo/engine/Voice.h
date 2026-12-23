@@ -10,6 +10,7 @@
 #include "Kit.h"
 #include "Dsp.h"
 #include "Bronze.h"
+#include "Hits.h"
 
 namespace nb {
 
@@ -95,6 +96,12 @@ private:
     std::vector<float> re, im, acc; std::vector<P> part;
 };
 
+// 1.1.0: a layer that plays a cinematic hit as it was made, `semitones` above its own pitch. Its knobs stand in the middle
+inline Sound hitSound(int which, float semitones = 0) {
+    const HitKind& kind = kHits[std::clamp(which, 0, kHitCount - 1)]; Sound s; s.model = Hit; s.pitch = (float)(&kind - kHits); s.tune = kind.body.hz * std::exp2(semitones / 12); s.decay = kind.length();
+    s.tone = s.snap = s.body = s.noise = s.drive = s.chr = s.spread = s.noiseRes = .5f; s.velLevel = 1; return s;
+}
+
 class Voice {
 public:
     int pad = -1, layer = 0, note = -1; bool on = false, held = false; uint64_t born = 0; float loud = 0; // loud: recent peak, for stealing; held: its note is down
@@ -104,6 +111,7 @@ public:
     float character = 0; // 1.0.14: set before start(): the pad's Character, -1 a clear note .. 0 as made .. 1 noise (see setCharacter)
     bool alone = true;   // 1.0.14: set before start(): no other layer of the pad has a body, so this one's noise is the whole sound
     float others = 0;    // 1.0.14: set before start(): how much noise this layer's note is to take over (noiseToTakeOver)
+    HitSound* strike = nullptr; // 1.1.0: set before start(): the engine a cinematic hit plays on, one of Drums' pool; nothing for all other sounds
     bool left = false;  // 1.0.13: set before start(): this stroke is the left hand's (the Hand model; Drums::trigger takes turns)
     void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); bronze.prepare(rate); noise = noiseTable(); }
 
@@ -131,7 +139,7 @@ public:
         p.tune *= std::exp2(v * .25f * r() / 12); p.decay *= 1 + v * .12f * r(); p.tone = std::clamp(p.tone + v * .05f * r(), 0.f, 1.f);
         // velocity: softer is quieter, darker and bends less
         const float soft = 1 - std::clamp(velocity, 0.f, 1.f), vt = p.velTone;
-        gain = p.level * std::pow(std::max(velocity, .02f), p.velLevel * 1.6f) * std::exp2(v * .2f * r());
+        gain = p.level * (model == Hit ? std::pow(10.f, -1.3f * soft * p.velLevel) : std::pow(std::max(velocity, .02f), p.velLevel * 1.6f)) * std::exp2(v * .2f * r()); // a cinematic hit: 2.6 dB for every tenth, so a soft one keeps out of the way
         p.tone = std::clamp(p.tone - vt * soft * .35f, 0.f, 1.f); p.pitch *= 1 - vt * soft * .5f;
         hard = std::clamp(.15f + .45f * p.tone + .4f * p.snap, 0.f, 1.f) * (1 - vt * soft * (model == Hand ? .25f : .5f)); // a finger gives as much in a soft stroke as in a hard one, or nearly
         // 1.0.10 (Eetu: hats, snares, kicks and percussion should change their sound with velocity, like real drums, and in their
@@ -146,7 +154,7 @@ public:
             p.noise *= 1 - vt * soft * .55f; p.noiseDecay *= 1 - vt * soft * .35f; p.drive *= 1 - vt * soft * .7f; p.pitchTime *= 1 - vt * soft * .3f; }
         else if (p.body <= 0) { p.attack *= 1 + vt * soft * .8f; p.noiseDecay *= 1 - vt * soft * .25f; } // noise alone (shakers, claps, brushes): a gentler, shorter shake
         noiseMode = std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1);
-        if (character != 0 && model != Bronze) setCharacter(); else haze = false;
+        if (character != 0 && model != Bronze && model != Hit) setCharacter(); else haze = false;
         ph[0] = ph[1] = 0; for (int i = 0; i < 6; ++i) mph[i] = rng.next() * .5f + .5f;
         for (auto& m : mode) m = {};
         nf.clear(); cf.clear(); bp[0].clear(); bp[1].clear(); hp = 0; lp = 0; fr = sr / shift;
@@ -168,6 +176,7 @@ public:
         if (noiseMode == NoiseBeads) setBeads(std::clamp(velocity, 0.f, 1.f));
         if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng); // pads tuned alike are the same cymbal
         if (model == Bronze) setBronze(s, std::clamp(velocity, 0.f, 1.f));
+        if (model == Hit) setHit(s, std::clamp(velocity, 0.f, 1.f));
         retune = 0;
     }
     // 1.0.1 (Eetu: simpler and punchier, but long sounds play out when the note is held): a hit that comes with a note
@@ -175,7 +184,7 @@ public:
     // gate: samples until the hit lets go by itself (a groove's hits), 0: when release() comes, or never (a tap on a pad).
     void hold(int samples) { gate = samples; if (stroke && samples > 0) strokeLen = std::max(samples / sr, p.attack + .02f); }
     void release() {
-        if (!on || relK < 1 || (p.attack > .1f && noiseMode != NoiseBrush && noiseMode != NoiseSweep && model != Bronze)) return; // risers and swells play out whole
+        if (!on || relK < 1 || model == Hit || (p.attack > .1f && noiseMode != NoiseBrush && noiseMode != NoiseSweep && model != Bronze)) return; // risers and swells play out whole, and (1.1.0) a cinematic hit however short its note
         if (model == Bronze && bronze.left() > 0) { gate = bronze.left(); return; } // a crash played backwards and a roll run up to their strike, however short the note
         const float sec = model == Bronze ? std::clamp(.8f * p.decay, .3f, 4.f) /* a cymbal is not damped when the stick leaves it: a short note rings shorter, but still into the air */ : noiseMode == NoiseBrush ? .09f : noiseMode == NoiseSweep ? std::clamp(p.noiseDecay, .05f, 1.5f) : std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
         // 1.0.11: a sweep lifts off the head over its noise decay (150 to 300 ms), as a brush does
@@ -184,9 +193,9 @@ public:
     }
     void leave(float seconds) { if (on && fading == 0) fading = 1 / (seconds * sr); } bool leaving() const { return fading > 0; }
     void damp(float seconds) { if (on) fading = std::max(fading, 1 / (seconds * sr)); } // 1.0.13: a hand on the skin; a firmer one after a lighter one counts too
-    void choke() { if (on && fading == 0) fading = 1 / (.004f * sr); } // a choke group or a new hit on a cutting pad: out in 4 ms
+    void choke() { if (on && fading == 0) fading = 1 / ((model == Hit ? .035f : .004f) * sr); } // a choke group or a new hit on a cutting pad: out in 4 ms (1.1.0: a cinematic hit in 35, or its sub would click)
 
-    bool wide() const { return model == Bronze && p.spread > .001f; } // 1.0.14: this voice has a left and a right of its own
+    bool wide() const { return model == Hit || (model == Bronze && p.spread > .001f); } // 1.0.14: this voice has a left and a right of its own
     // 1.0.14: where this hit stands beside its pad's place, -1 left .. 1 right, as loud wherever it is. Call it after start().
     float toLeft = 1, toRight = 1; bool placed = false;
     void stand(float place) { placed = std::fabs(place) > .001f; const float a = (std::clamp(place, -1.f, 1.f) + 1) * .785398f; toLeft = placed ? std::cos(a) * 1.41421f : 1.f; toRight = placed ? std::sin(a) * 1.41421f : 1.f; }
@@ -195,6 +204,7 @@ public:
         if (!on) return false;
         if (gate > 0 && (gate -= n) <= 0) release();
         if (model == Bronze) return renderBronze(out, right, n);
+        if (model == Hit) return renderHit(out, right, n);
         const float dt = 1 / sr;
         const float curve = std::exp2((p.spread - .5f) * 3);
         const float ampK = std::exp(-6.9f * dt / std::max(p.decay, .005f)), noiseK = std::exp(-6.9f * dt / std::max(p.noiseDecay, .003f));
@@ -285,6 +295,28 @@ private:
         }
         loud = peak; if (peak < 3e-5f && t > (uint64_t)(.3f * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0; // its highs may still be on their way for the first moments
         if (bronze.over()) on = false; peak = 0; return on;
+    }
+    // 1.1.0: a cinematic hit (Hits.h): its players, their sub, the first echoes of a hall and a tail of noise, all mixed on a small desk of its
+    // own. Pitch picks which one, Tune is its main pitch or its note, Decay how long it lasts. Char is its size, Body the weight of its sub, Snap
+    // the strike, Noise the tail, Noise reso how tightly its players strike together and Players how many they are; Tone, Drive and Spread are
+    // what they are everywhere. At .5 all of them leave it as it was made.
+    void setHit(const Sound& s, float vel) {
+        const HitKind& kind = kHits[std::clamp((int)std::lround(s.pitch), 0, kHitCount - 1)]; const auto turned = [](float x) { return 2 * std::clamp(x, 0.f, 1.f) - 1; }; HitKnobs q;
+        q.size = turned(s.chr); q.weight = turned(s.body); q.impact = turned(s.snap); q.tail = turned(s.noise); q.drive = turned(s.drive); q.tone = turned(s.tone); q.tight = turned(s.noiseRes); q.spread = turned(s.spread);
+        q.length = std::clamp(s.decay / kind.length(), .02f, 8.f); q.vary = s.vary; q.players = (int)std::lround(s.players);
+        HitRecipe recipe(*strike, kind, 1 - (1 - vel) * 2 * s.velTone, 12 * std::log2(s.tune / kind.body.hz), rng, q); recipe.strike();
+    }
+    bool renderHit(float* out, float* right, int n) {
+        for (int i = 0; i < n;) {
+            float l[64], r[64]; const int m = std::min(n - i, 64); strike->get(l, r, m); t += m;
+            for (int k = 0; k < m; ++k, ++i) {
+                float a = gain; if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } a *= fade; }
+                const float x = l[k] * a, y = r[k] * a; if (right) { out[i] += x; right[i] += y; } else out[i] += .5f * (x + y);
+                peak = std::max(peak, std::max(std::fabs(x), std::fabs(y)));
+            }
+        }
+        loud = peak; if (peak < 3e-5f && t > (uint64_t)(.3f * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0;
+        peak = 0; return on;
     }
     struct Mode { float a1 = 0, a2 = 0, y1 = 0, y2 = 0, in = 0, ratio = 1, r = 0, w = 0, norm = 1; };
     // 1.0.14 Character (Eetu on the cinematic hits: what should be atonal needs "more noise like character and less of a total done"; and a minute

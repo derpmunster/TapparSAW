@@ -56,6 +56,7 @@ public:
         }
         grains();
     }
+    void forget() { made = nullptr; } // for a kind that has changed under the same address
     void get(float& l, float& r) { if (pos == hop) { next(); pos = 0; grains(); } l = acc[0][pos]; r = acc[1][pos++]; }
     int left() const { return ahead >= 0 ? (ahead + 2) * hop - pos : 0; } // samples until the strike of one that is still on its way up
     bool over() const { return end > 0 && time > end + 2 * hop / sr; }
@@ -120,17 +121,18 @@ private:
             --ahead;
         }
         for (int z = 0; z <= kZones; ++z) { Zone& q = zone[z]; const float e = (q.a + q.b) * (1 - q.dip) * sw[z & 3]; edge[z] = e * q.metal; wash[z] = e * q.air; rings[z] = q.metal * (q.a + q.b) > 2e-7f; q.a *= q.ka; q.b *= q.kb; q.dip *= q.kd; if (melts < 1 && ahead < 0 && q.metal > 0) { q.metal *= melts; if (q.metal < .03f) q.metal = 0; q.air = std::sqrt(1 - q.metal * q.metal); } }
+        bool rung = false; // once only the air is left, there is nothing here to turn into sound
         for (int z = 0; z < kZones; ++z) {
             const int here = from[z + 1] - from[z]; if (!here || !(rings[z] || rings[z + 1])) continue; float e = edge[z]; const float up = (edge[z + 1] - e) / here; e += .5f * up;
             for (int i = from[z]; i < from[z + 1]; ++i, e += up) {
                 const float d = roam * rnd[i], x = 1.5707963f * (was[i] + d), xx = x * x, co = 1 - xx * (.5f - xx * (1 / 24.f)), si = x * (1 - xx * (1 / 6.f - xx * (1 / 120.f))); was[i] = d; // the phase follows the wavering frequency, so frames meet without a dip
                 const float tr = rr[i] * co - ri[i] * si, ti = rr[i] * si + ri[i] * co; float a = pr[i] * tr - pi[i] * ti, b = pr[i] * ti + pi[i] * tr; const float g = 1.5f - .5f * (a * a + b * b); pr[i] = a *= g; pi[i] = b *= g;
                 const float at = bin[i] + d; const int whole = (int)at, first = whole - (kLobe - 1); const float* h = table + 2 * kLobe * (int)((at - whole) * kFine + .5f); const float amp = first & 1 ? -e * gain[i] : e * gain[i];
-                const float cr = amp * a, ci = amp * b; float *R = ar + first, *I = ai + first; for (int j = 0; j < 2 * kLobe; ++j) R[j] += cr * h[j]; for (int j = 0; j < 2 * kLobe; ++j) I[j] += ci * h[j];
-                if (stereo) { const float dr = cr * qr[i] - ci * qi[i], di = cr * qi[i] + ci * qr[i]; R = br + first; I = bi + first; for (int j = 0; j < 2 * kLobe; ++j) R[j] += dr * h[j]; for (int j = 0; j < 2 * kLobe; ++j) I[j] += di * h[j]; }
+                const float cr = amp * a, ci = amp * b; lay(ar + first, cr, h); lay(ai + first, ci, h); rung = true;
+                if (stereo) { const float dr = cr * qr[i] - ci * qi[i], di = cr * qi[i] + ci * qr[i]; lay(br + first, dr, h); lay(bi + first, di, h); }
             }
         }
-        turn(); for (int i = 0; i < n; ++i) { acc[0][i] += re[i]; acc[1][i] += (stereo ? im : re)[i]; }
+        if (rung) { turn(); for (int i = 0; i < n; ++i) { acc[0][i] += re[i]; acc[1][i] += (stereo ? im : re)[i]; } }
         if (airy) { // the air: noise in the same shape. Its frames have nothing in common, so they meet under a sine window, which keeps their power level
             for (auto& v : spec) std::fill(v.begin(), v.end(), 0.f); shake = shake * 1664525u + 1013904223u; rnd = noise + (shake >> 8) % (kNoiseTab - 4 * half);
             for (int z = 0; z < kZones; ++z) {
@@ -140,6 +142,7 @@ private:
             turn(); for (int i = 0; i < n; ++i) { acc[0][i] += arch[i] * re[i]; acc[1][i] += arch[i] * (stereo ? im : re)[i]; }
         }
     }
+    static void lay(float* bins, float level, const float* lobe) { using engine::F4; const F4 g(level); for (int j = 0; j < 2 * kLobe; j += 4) (F4::load(bins + j) + g * F4::load(lobe + j)).store(bins + j); }
     void turn() { // both sides in one inverse FFT: left comes out as its real part, right as its imaginary one
         const int half = n / 2; const float *ar = spec[0].data() + kPad, *ai = spec[1].data() + kPad, *br = spec[2].data() + kPad, *bi = spec[3].data() + kPad;
         re[0] = im[0] = re[half] = im[half] = 0;

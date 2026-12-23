@@ -19,11 +19,11 @@ constexpr int kChokes = 8;
 constexpr int kFirstNote = 60; // bank A starts at C5 in FL Studio (MIDI 60), where its piano roll draws notes; 1.0 had 36, the General MIDI drum map, which kits saved by 1.0 keep
 
 // The tonal part of a sound. Analog ones are oscillators, the rest are physical models struck by a mallet.
-enum Model { Sine, FM, Metal, Pair, Membrane, Plate, Bar, Bell, Tube, String, Cymbal, Tom, Block, Hand, Bronze, kNumModels }; // saved by number: add new ones at the end
-inline const char* const kModelNames[kNumModels] = {"Analog", "FM", "Metal", "Pair", "Membrane", "Plate", "Bar", "Bell", "Tube", "String", "Cymbal", "Tom", "Block", "Hand", "Bronze"}; // 1.0.11: Tom, a drum head with a falling pitch, its shell and the snare beside it; Block, a cowbell or wood block (four partials). 1.0.13: Hand, a drum played with bare hands. 1.0.14: Bronze, a cymbal with all of its modes (Bronze.h)
+enum Model { Sine, FM, Metal, Pair, Membrane, Plate, Bar, Bell, Tube, String, Cymbal, Tom, Block, Hand, Bronze, Hit, kNumModels }; // saved by number: add new ones at the end
+inline const char* const kModelNames[kNumModels] = {"Analog", "FM", "Metal", "Pair", "Membrane", "Plate", "Bar", "Bell", "Tube", "String", "Cymbal", "Tom", "Block", "Hand", "Bronze", "Hit"}; // 1.0.11: Tom, a drum head with a falling pitch, its shell and the snare beside it; Block, a cowbell or wood block (four partials). 1.0.13: Hand, a drum played with bare hands. 1.0.14: Bronze, a cymbal with all of its modes (Bronze.h). 1.1.0: Hit, a cinematic hit with its players, its sub and its hall (Hits.h)
 // What Char and Spread mean for each model, for the window
-inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", "Shape", "Material", "Material", "Material", "Material", "Breath", "Damping", "Wash", "Shell", "Material", "Shell", "Swell"};
-inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick", "Edge", "Position", "Position", "Position", "Width"};
+inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", "Shape", "Material", "Material", "Material", "Material", "Breath", "Damping", "Wash", "Shell", "Material", "Shell", "Swell", "Size"};
+inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick", "Edge", "Position", "Position", "Position", "Width", "Spread"};
 enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, NoiseBrush, NoiseSweep, NoiseBeads, kNumNoiseModes }; // saved by number: add new ones at the end
 inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap", "Brush", "Sweep", "Beads"}; // 1.0.10: Brush, wires dragged over a head. 1.0.11: Sweep, a brush stroke; Beads, a shaker's beads hitting its wall
 
@@ -52,20 +52,22 @@ struct Sound {
     float velLo = 0, velHi = 1; // the velocity range this layer plays in (0..1)
     float pan = 0;          // -1..1, added to the pad's
     float on = 1;           // a layer that is switched off keeps its settings
-    static constexpr int kCount = 24;
+    float players = 0;      // 1.1.0: 1..16, how many strike a cinematic hit together; 0 is as many as it was made with
+    static constexpr int kCount = 25;
     float* f() { return &model; }
     const float* f() const { return &model; }
 };
 static_assert(sizeof(Sound) == Sound::kCount * sizeof(float), "Sound is a list of floats");
 
 struct SoundField { const char* name; float lo, hi; bool log; int steps; const char* unit; };
+constexpr int kPlayersField = 24; // Sound::players
 inline const SoundField kSoundFields[Sound::kCount] = {
     {"Model", 0, kNumModels - 1, false, kNumModels - 1, ""}, {"Tune", 20, 8000, true, 0, "Hz"}, {"Decay", .01f, 12, true, 0, "s"}, {"Tone", 0, 1, false, 0, "%"},
     {"Snap", 0, 1, false, 0, "%"}, {"Body", 0, 1, false, 0, "%"}, {"Noise", 0, 1, false, 0, "%"}, {"Drive", 0, 1, false, 0, "%"},
     {"Pitch", 0, 48, false, 0, "st"}, {"Pitch time", .002f, 1, true, 0, "s"}, {"Char", 0, 1, false, 0, "%"}, {"Spread", 0, 1, false, 0, "%"},
     {"Noise decay", .005f, 4, true, 0, "s"}, {"Noise type", 0, kNumNoiseModes - 1, false, kNumNoiseModes - 1, ""}, {"Noise reso", 0, 1, false, 0, "%"}, {"Attack", 0, 4, false, 0, "s"},
     {"Vel level", 0, 1, false, 0, "%"}, {"Vel tone", 0, 1, false, 0, "%"}, {"Vary", 0, 1, false, 0, "%"}, {"Level", 0, 2, false, 0, ""},
-    {"Vel low", 0, 1, false, 0, ""}, {"Vel high", 0, 1, false, 0, ""}, {"Pan", -1, 1, false, 0, ""}, {"On", 0, 1, false, 1, ""}};
+    {"Vel low", 0, 1, false, 0, ""}, {"Vel high", 0, 1, false, 0, ""}, {"Pan", -1, 1, false, 0, ""}, {"On", 0, 1, false, 1, ""}, {"Players", 0, 16, false, 16, ""}};
 
 enum FilterType { FilterOff, FilterLow, FilterBand, FilterHigh, kNumFilters };
 inline const char* const kFilterNames[kNumFilters] = {"Off", "Low pass", "Band pass", "High pass"};
@@ -185,7 +187,7 @@ struct Kit {
     float fx = 2;           // which of them is in; a kit from before 1.0.8 is its own Mix
     float touch[kTouch] = {.5f, .5f, .5f, .5f, .5f, .5f}; // 1.0.11: the Touch knobs, 50 % the kit as made
     float tuning[kTunes] = {}; // 1.0.13: the tuning knobs, semitones, 0 the kit as made
-    int room = 1; // 1.0.13: which reverb it plays through: 0 the one up to 1.0.12, 1 the airier one (Reverb.h). A kit from before keeps the old one
+    int room = 1; // 1.0.13: which reverb it plays through: 0 the one up to 1.0.12, 1 the airier one (Reverb.h), 2 since 1.1.0 the cinematic kits' hall (Hall.h). A kit from before keeps the old one
     float aggroTrim[kFxStates][kAggroSteps] = {}; // 1.0.13: dB that keep this kit as loud at every AGGRO setting as at 50, in each FX state (tools/aggrotrim.py). A kit from before has none and plays as it did
     Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } deriveFx(); }
     int fxIndex() const { return std::clamp((int)std::lround(fx), 0, kFxStates - 1); }
@@ -247,7 +249,7 @@ inline bool getFx(Kit& k, const uint8_t* d, size_t size) { // false (and the kit
 // 1.0.13: which reverb, after the AGGRO levels: "RVB1" and its number
 constexpr size_t kRoomChunk = 8;
 inline void putRoom(std::vector<uint8_t>& o, const Kit& k) { const int32_t c[2] = {0x31425652, k.room}; const auto* b = (const uint8_t*)c; o.insert(o.end(), b, b + sizeof c); }
-inline bool getRoom(Kit& k, const uint8_t* d, size_t size) { int32_t c[2]; if (size < kRoomChunk) return false; std::memcpy(c, d, sizeof c); if (c[0] != 0x31425652) return false; k.room = c[1] != 0; return true; } // false (and it keeps the old reverb) if there is no chunk here
+inline bool getRoom(Kit& k, const uint8_t* d, size_t size) { int32_t c[2]; if (size < kRoomChunk) return false; std::memcpy(c, d, sizeof c); if (c[0] != 0x31425652) return false; k.room = c[1] == 2 ? 2 : c[1] != 0; return true; } // false (and it keeps the old reverb) if there is no chunk here
 // Everything that follows a kit in a file, and the groove's settings in a project. An older one stops somewhere along the way.
 constexpr size_t kRestChunks = kFxChunk + kTouchChunk + kTuneChunk + kAggroChunk + kRoomChunk;
 constexpr size_t kPlaceChunk = 8, kAfterFlair = kRestChunks + kPlaceChunk; // 1.0.14: "PLC1", only in a project and after all of those (saveState); and all that follows a project's Flair chunk
@@ -360,7 +362,7 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
     for (int m = 0; m < kNumMaster; ++m) k.master[m] = std::clamp(k.master[m], kMasterFields[m].lo, kMasterFields[m].hi);
     for (Pad& p : k.pad) {
         for (int f = 0; f < PadFx::kCount; ++f) p.fx.f()[f] = std::clamp(p.fx.f()[f], kPadFields[f].lo, kPadFields[f].hi);
-        for (Sound& s : p.layer) for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = std::clamp(s.f()[f], kSoundFields[f].lo, f == 8 && (int)std::lround(s.model) == Bronze ? 255.f : kSoundFields[f].hi); // 1.0.14: a bronze cymbal's Pitch is its number in the list, which goes on past 48
+        for (Sound& s : p.layer) for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = std::clamp(s.f()[f], kSoundFields[f].lo, f == 8 && ((int)std::lround(s.model) == Bronze || (int)std::lround(s.model) == Hit) ? 255.f : kSoundFields[f].hi); // 1.0.14: a bronze cymbal's Pitch is its number in the list, which goes on past 48. 1.1.0: a hit's too
     }
     k.deriveFx(); /* 1.0.8: the effects as saved are its Mix; a chunk after the kit (getFx) brings its own four */
     out = k; if (used) *used = at;

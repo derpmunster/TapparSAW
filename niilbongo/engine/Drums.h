@@ -6,6 +6,7 @@
 #include <mutex>
 #include "../../engine/Effects.h" // TapparSAW's reverb drives the reverb bus of kits from before 1.0.13
 #include "Reverb.h"               // and this one theirs since
+#include "Hall.h"
 #include "Voice.h"
 #include "Groove.h"
 
@@ -198,6 +199,35 @@ inline void placeHits(Pattern& p, const Kit& kit, float humanize) {
     for (int i = 0; i < p.count; ++i) { GrooveHit& h = p.hit[i]; if (h.pad < kPads && hits[h.pad]) h.pan = std::clamp(h.pan - sum[h.pad] / hits[h.pad], -1.f, 1.f); }
 }
 
+// 1.1.0: what only the cinematic kits need is made when the first of them comes in, away from the audio thread, and costs no memory before.
+// Several threads may ask for it at once: the first one done wins.
+template <class T> class OnDemand {
+public:
+    OnDemand() = default; OnDemand(const OnDemand&) = delete; OnDemand& operator=(const OnDemand&) = delete;
+    ~OnDemand() { delete made.load(); }
+    void prepare(float sr) { rate = sr; if (T* t = made.load()) t->prepare(sr); } // while nothing plays
+    T* get() const { return made.load(std::memory_order_acquire); } // null until it is made
+    T* make() {
+        T* t = get(); if (t) return t;
+        auto fresh = std::make_unique<T>(); float r; do fresh->prepare(r = rate); while (r != rate); // the host may change its rate meanwhile
+        return made.compare_exchange_strong(t, fresh.get()) ? fresh.release() : t;
+    }
+private:
+    std::atomic<T*> made{nullptr}; std::atomic<float> rate{44100};
+};
+
+// The engines of the cinematic hits. A HitSound takes some 400 kB, so there are twelve for all 32 voices.
+class HitPool {
+public:
+    static constexpr int kMost = 12, kRing = 10; // so many there are, and so many ring on: past those, the quietest bows out under a new one
+    void prepare(float sr) { for (auto& h : made) h.prepare(sr); }
+    void ready() { HitRecipe::warm(); for (auto& h : made) h.make(); }
+    bool complete() const { return made[kMost - 1].get() != nullptr; }
+    HitSound* at(int i) { return made[i].make(); } // one that is still missing when a hit comes is made then
+private:
+    OnDemand<HitSound> made[kMost];
+};
+
 class Drums {
 public:
     Kit kit;                       // change it with `edit` held, or through set() for one value
@@ -210,12 +240,14 @@ public:
     Drums() { reverbPatch = std::make_unique<engine::Patch>(); std::memset(reverbPatch->v, 0, sizeof reverbPatch->v); reverbPatch->v[engine::ELoCut] = 10; reverbPatch->v[engine::EHiCut] = 20000; setSampleRate(44100); }
     void setSampleRate(double rate) {
         std::lock_guard<std::mutex> g(edit); sr = (float)rate;
-        for (auto& v : voices) v.prepare(sr);
+        for (auto& v : voices) v.prepare(sr); hits.prepare(sr); hall.prepare(sr);
         verb = std::make_unique<engine::Effects>(); verb->prepare(rate); room.prepare(sr); echo.prepare(sr); lim.prepare(sr); sub.prepare(sr);
         flushLocked();
     }
     void setTempo(double b) { if (b > 10 && b < 1000) bpm = b; }
     void flush() { std::lock_guard<std::mutex> g(edit); flushLocked(); }
+    // 1.1.0: call it after a kit has come in, on any thread but the audio thread and without the lock: a kit with cinematic hits gets their engines
+    void makeReady() { if (kit.room == 2) hall.make(); if (hits.complete()) return; for (const Pad& p : kit.pad) for (const Sound& s : p.layer) if (s.on > .5f && (int)std::lround(s.model) == Hit) { hits.ready(); return; } }
 
     // Host parameters, 0..1
     void set(int p, float norm) { if (p == kFxParam) { const int to = (int)std::lround(fromNorm(kFxField, norm)); if (to != kit.fxIndex()) { kit.applyFx(to); ++revision; } return; } /* 1.0.8: a state brings its effects in */
@@ -255,9 +287,13 @@ public:
                 for (auto& v : voices) if (v.on && v.pad == padIndex && v.layer == l && !v.leaving()) { ++ringing; if (!old || v.born < old->born) old = &v; }
                 if (ringing >= 4) old->leave(.08f);
             }
+            const bool big = (int)std::lround(s.model) == Hit; if (big) { // 1.1.0: cinematic hits ring over each other, ten of them; past that the quietest makes room
+                Voice* old = nullptr; int ringing = 0; for (auto& v : voices) if (v.on && v.strike && !v.leaving()) { ++ringing; if (!old || v.loud < old->loud) old = &v; }
+                if (ringing >= HitPool::kRing) old->leave(.08f);
+            }
             Sound t = s; t.tune *= std::exp2((pd.fx.tune + moved) / 12); t.decay *= pd.fx.decay; t.noiseDecay *= pd.fx.decay;
             aggroSound(t); touchSound(t);
-            Voice& v = free(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr) : 0.f; v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate); v.stand(place);
+            Voice& v = free(); v.strike = nullptr; if (big) v.strike = freeHit(); v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr) : 0.f; v.start(t, vel, padIndex, l, ++seed, ++clock); v.hold(gate); v.stand(place);
         }
         ++played;
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
@@ -269,9 +305,9 @@ public:
     void aggroSound(Sound& t) const {
         const float a = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), m = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); if (a == 0 && m == 0) return;
         t.drive = std::clamp(t.drive * (1 - m) + a * (.3f + .5f * a), 0.f, 1.f); // 1.0.2 (Eetu: a bigger effect both ways)
-        t.snap = std::clamp(t.snap * (1 - .9f * m) + .5f * a, 0.f, 1.f); if ((int)std::lround(t.model) != Hand) t.attack = std::max(t.attack, .008f * m); // 1.0.1b (Eetu: mellow more): a softer start (a hand's Attack is its fingers)
+        t.snap = std::clamp(t.snap * (1 - .9f * m) + .5f * a, 0.f, 1.f); if ((int)std::lround(t.model) != Hand && (int)std::lround(t.model) != Hit) t.attack = std::max(t.attack, .008f * m); // 1.0.1b (Eetu: mellow more): a softer start (a hand's Attack is its fingers; a cinematic hit has its own way, see HitBody::turn)
         t.tone = std::clamp(t.tone - .5f * m + .2f * a, 0.f, 1.f);
-        if ((int)std::lround(t.model) != Bronze) t.pitch *= 1 + .9f * a - .6f * m; // a bronze cymbal's Pitch says which cymbal it is
+        if ((int)std::lround(t.model) != Bronze && (int)std::lround(t.model) != Hit) t.pitch *= 1 + .9f * a - .6f * m; // a bronze cymbal's Pitch says which cymbal it is, a cinematic hit's which hit
         const float len = 1 - .35f * a + .3f * m; t.decay *= len; t.noiseDecay *= len;
     }
     // 1.0.11 (Eetu's brief): the Touch page's sound knobs, 50 % the kit as made. Tom glide scales how far a tom falls in pitch
@@ -343,9 +379,13 @@ private:
         Voice* best = &voices[0]; for (auto& v : voices) if (v.loud * 1e6f - v.born < best->loud * 1e6f - best->born) best = &v; // the quietest, else the oldest
         return *best;
     }
+    HitSound* freeHit() { // an engine no voice plays on; if there is none, the quietest hit gives up its own
+        for (int i = 0; i < HitPool::kMost; ++i) { HitSound* h = hits.at(i); bool taken = false; for (const auto& v : voices) taken |= v.on && v.strike == h; if (!taken) return h; }
+        Voice* best = nullptr; for (auto& v : voices) if (v.on && v.strike && (!best || v.loud < best->loud)) best = &v; best->on = false; return best->strike;
+    }
     void flushLocked() {
         for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; } twin.fill(false); for (auto& h : hands) h = {};
-        if (verb) verb->flush(); room.flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
+        if (verb) verb->flush(); room.flush(); if (Hall* h = hall.get()) h->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], other[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
@@ -382,13 +422,15 @@ private:
         }
         if (!live && asleep) { outMeter[0] = outMeter[1] = 0; limiting = 1; for (auto& mt : meter) if (mt.load() != 0) mt = 0; return; } /* 1.0.6: nothing rings any more: no work at all until the next hit */
         float* L = outs[0] + at; float* R = outs[1] + at; const float* m = kit.master;
-        // the reverb bus, fully wet: the kit's room, or TapparSAW's reverb for a kit from before 1.0.13
+        // the reverb bus, fully wet: the kit's room or hall, or TapparSAW's reverb for a kit from before 1.0.13
         if (kit.room && m[MRevLevel] <= 0) roomIn = -1; // switched off (Dry): the tail ends there, and does not come back when a state brings the room in again
         bool feed = false; if (live) for (int s = 0; s < n && !feed; ++s) feed = std::fabs(sendL[s]) + std::fabs(sendR[s]) > 1e-7f;
         if (m[MRevLevel] > 0 && (feed || verbQuiet < (int)(sr * .25f))) { // 1.0.6: the reverb rests once its tail has died away
             float wl[kBlock], wr[kBlock]; std::copy(sendL, sendL + n, wl); std::copy(sendR, sendR + n, wr); const float size = std::min(1.f, m[MRevSize] + .2f * mellow);
-            if (kit.room != roomIn) { roomIn = kit.room; verb->flush(); room.flush(); } // no tail left over from the last time it played
-            if (kit.room) room.process(wl, wr, n, size, m[MRevDecay], m[MRevTone]);
+            Hall* const h = kit.room == 2 ? hall.get() : nullptr; // the room stands in for a hall that is not made yet
+            if (kit.room != roomIn) { roomIn = kit.room; verb->flush(); room.flush(); if (h) h->flush(); } // no tail left over from the last time it played
+            if (h) h->process(wl, wr, n, size, m[MRevDecay], m[MRevTone]);
+            else if (kit.room) room.process(wl, wr, n, size, m[MRevDecay], m[MRevTone]);
             else {
                 float* v = reverbPatch->v; v[engine::RvSize] = size; v[engine::RvDecay] = m[MRevDecay]; v[engine::RvDamp] = .1f + .8f * (1 - m[MRevTone]); v[engine::RvAir] = .35f; v[engine::RvMix] = 1;
                 verb->process(wl, wr, n, *reverbPatch, bpm); for (int s = 0; s < n; ++s) { wl[s] -= .65f * sendL[s]; wr[s] -= .65f * sendR[s]; } // less the dry sound that is still in it
@@ -431,8 +473,8 @@ private:
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
     struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
-    std::array<Voice, kVoices> voices; std::array<PadChain, kPads> chain, chain2; std::array<bool, kPads> twin{}; // chain2: the right side of a pad with a wide cymbal on it
-    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; int roomIn = 1; Echo echo; bool echoOff = false; Compress comp, glue; Limiter lim; SubCut sub; float tape[2] = {}, mlp[2] = {};
+    std::array<Voice, kVoices> voices; HitPool hits; std::array<PadChain, kPads> chain, chain2; std::array<bool, kPads> twin{}; // chain2: the right side of a pad with a wide cymbal on it
+    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; OnDemand<Hall> hall; int roomIn = 1; Echo echo; bool echoOff = false; Compress comp, glue; Limiter lim; SubCut sub; float tape[2] = {}, mlp[2] = {};
     int verbQuiet = 0, quiet = 0; bool asleep = false;
     static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;
 };
@@ -458,7 +500,7 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at) getRest(*k, data + at, size - at); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs, 1.0.13: then the tuning knobs
     int32_t pl[2] = {}; { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl + kRestChunks; if (size >= at + sizeof pl) std::memcpy(pl, data + at, sizeof pl); } // 1.0.14; older projects: every hit on its pad's own place
     { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.places = pl[0] == 0x31434C50 && pl[1]; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
-    ++d.revision; return true;
+    d.makeReady(); ++d.revision; return true;
 }
 
 // One pad, played once and rendered until it has faded, as the kit plays it (its effects, sends and the master chain).

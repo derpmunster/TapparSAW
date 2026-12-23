@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 #include <algorithm>
+#include "../../engine/Simd.h"
 
 namespace nb {
 
@@ -32,24 +33,48 @@ struct Svf { // Simper's trapezoidal state variable filter
     void clear() { z1 = z2 = 0; }
 };
 
-// An inverse FFT of 1024, 2048 or 4096 points, for the cymbals
+// An inverse FFT of 1024, 2048 or 4096 points, for the cymbals and the tails of the big hits
 struct Fft {
     int n; std::vector<int> rev; std::vector<float> c, s;
     explicit Fft(int size) : n(size), rev(size), c(size / 2), s(size / 2) {
         int bits = 0; while ((1 << bits) < n) ++bits;
         for (int i = 0; i < n; ++i) { int r = 0; for (int b = 0; b < bits; ++b) if (i >> b & 1) r |= 1 << (bits - 1 - b); rev[i] = r; }
         for (int i = 0; i < n / 2; ++i) { c[i] = std::cos(kTau * i / n); s[i] = std::sin(kTau * i / n); }
+        for (int len = 8; len <= n; len <<= 2) { // the factors in the order in which inverse() reads them
+            const int half = len / 2, step = n / len; auto put = [&](const std::vector<float>& from, int first, int by) { for (int j = 0; j < half; ++j) turns.push_back(from[first + j * by]); };
+            put(c, 0, step); put(s, 0, step); if (2 * len <= n) { put(c, 0, step / 2); put(s, 0, step / 2); put(c, n / 4, step / 2); put(s, n / 4, step / 2); }
+        }
     }
-    void inverse(float* re, float* im) const { // in place, not scaled
-        for (int i = 0; i < n; ++i) if (rev[i] > i) { std::swap(re[i], re[rev[i]]); std::swap(im[i], im[rev[i]]); }
-        for (int len = 2; len <= n; len <<= 1) {
-            const int half = len / 2, step = n / len;
-            for (int i = 0; i < n; i += len) for (int j = 0, k = 0; j < half; ++j, k += step) {
-                const int a = i + j, b = a + half; const float xr = re[b] * c[k] - im[b] * s[k], xi = re[b] * s[k] + im[b] * c[k];
-                re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+    // In place, not scaled. Two rounds of butterflies in one go and four numbers at a time, but every sum is the one a plain loop would make, in the same order: the cymbals of older versions keep every bit
+    void inverse(float* re, float* im) const {
+        using engine::F4; float tr[kMost], ti[kMost]; const bool fits = n <= kMost; std::vector<float> br, bi; if (!fits) br.resize(n), bi.resize(n); float *xr = fits ? tr : br.data(), *xi = fits ? ti : bi.data();
+        const float c1 = c[n / 4], s1 = s[n / 4]; // the first two rounds, picking the numbers up where they belong
+        for (int i = 0; i < n; i += 4) {
+            const int *q = rev.data() + i; const float r0 = re[q[0]], r1 = re[q[1]], r2 = re[q[2]], r3 = re[q[3]], i0 = im[q[0]], i1 = im[q[1]], i2 = im[q[2]], i3 = im[q[3]];
+            const float ar = r0 + r1, ai = i0 + i1, br_ = r0 - r1, bi_ = i0 - i1, cr = r2 + r3, ci = i2 + i3, dr = r2 - r3, di = i2 - i3, er = dr * c1 - di * s1, ei = dr * s1 + di * c1;
+            xr[i] = ar + cr; xi[i] = ai + ci; xr[i + 1] = br_ + er; xi[i + 1] = bi_ + ei; xr[i + 2] = ar - cr; xi[i + 2] = ai - ci; xr[i + 3] = br_ - er; xi[i + 3] = bi_ - ei;
+        }
+        const float* w = turns.data();
+        for (int len = 8; len <= n; len <<= 2) {
+            const int h = len / 2;
+            if (2 * len <= n) {
+                for (int i = 0; i < n; i += 2 * len) for (int j = 0; j < h; j += 4) {
+                    const int a = i + j, b = a + h, d = b + h, e = d + h; const F4 c0 = F4::load(w + j), s0 = F4::load(w + h + j), c2 = F4::load(w + 2 * h + j), s2 = F4::load(w + 3 * h + j), c3 = F4::load(w + 4 * h + j), s3 = F4::load(w + 5 * h + j);
+                    const F4 ar = F4::load(xr + a), ai = F4::load(xi + a), br_ = F4::load(xr + b), bi_ = F4::load(xi + b), dr = F4::load(xr + d), di = F4::load(xi + d), er = F4::load(xr + e), ei = F4::load(xi + e);
+                    const F4 pr = br_ * c0 - bi_ * s0, pi = br_ * s0 + bi_ * c0, qr = er * c0 - ei * s0, qi = er * s0 + ei * c0, Ar = ar + pr, Ai = ai + pi, Br = ar - pr, Bi = ai - pi, Dr = dr + qr, Di = di + qi, Er = dr - qr, Ei = di - qi;
+                    const F4 ur = Dr * c2 - Di * s2, ui = Dr * s2 + Di * c2, vr = Er * c3 - Ei * s3, vi = Er * s3 + Ei * c3;
+                    (Ar + ur).store(re + a); (Ai + ui).store(im + a); (Ar - ur).store(re + d); (Ai - ui).store(im + d); (Br + vr).store(re + b); (Bi + vi).store(im + b); (Br - vr).store(re + e); (Bi - vi).store(im + e);
+                }
+                w += 6 * h;
+            } else for (int j = 0; j < h; j += 4) {
+                const F4 c0 = F4::load(w + j), s0 = F4::load(w + h + j), ar = F4::load(xr + j), ai = F4::load(xi + j), br_ = F4::load(xr + j + h), bi_ = F4::load(xi + j + h), pr = br_ * c0 - bi_ * s0, pi = br_ * s0 + bi_ * c0;
+                (ar + pr).store(re + j); (ai + pi).store(im + j); (ar - pr).store(re + j + h); (ai - pi).store(im + j + h);
             }
+            xr = re; xi = im;
         }
     }
     static const Fft& of(int size) { static const Fft a(1024), b(2048), c(4096); return size <= 1024 ? a : size <= 2048 ? b : c; }
+private:
+    static constexpr int kMost = 4096; std::vector<float> turns;
 };
 } // namespace nb

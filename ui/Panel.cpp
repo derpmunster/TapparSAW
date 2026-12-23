@@ -88,20 +88,21 @@ public:
 
     void onTimer() override { if (previewNote >= 0 && (int32_t)(platform::ticks() - previewUntil) >= 0) previewStop(); show(); if (mic && mic->full()) stopRecording(true); }
     void onDown(float x, float y, bool shift, bool ctrl, bool twice) override {
-        x /= scale(); y /= scale(); twiceNow = twice; if (ctrl) { typeValue(x, y); return; }
+        x /= scale(); y /= scale(); twiceNow = twice; if (handBusy()) up(); if (ctrl) { typeValue(x, y); return; } // the end of the last drag can get lost, when something else takes the mouse
         endTyping(false); if (!twice || !dbl(x, y)) down(x, y, shift);
     }
     void onMove(float x, float y, bool shift) override { move(x / scale(), y / scale(), shift); }
     void onUp() override { up(); }
     void onLeave() override { const bool plain = plainHover(hover) && !overEq; hover = -1; overEq = false; if (plain) show(); else dirty(); }
-    void onRight(float x, float y) override { right(x / scale(), y / scale()); }
+    void onRight(float x, float y) override { if (!handBusy()) right(x / scale(), y / scale()); }
     void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); }
-    void onDrop(const std::string& f) override { std::string x = fs::u8path(f).extension().u8string(); for (char& c : x) c = (char)std::tolower((unsigned char)c); if (x == ".tapparsaw") addFrom(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); }
+    void onDrop(const std::string& f) override { if (handBusy()) up(); std::string x = fs::u8path(f).extension().u8string(); for (char& c : x) c = (char)std::tolower((unsigned char)c); if (x == ".tapparsaw") addFrom(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); }
     void onTyped(bool ok) override { endTyping(ok); }
     void onSearchKey(int k) override { searchKey(k); }
     Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
 
 private:
+    bool handBusy() const { return drag >= 0 || grab >= 0 || eqDrag || drawing || kbDrag != NoDrag; } // something is being dragged
     // ---------- layout ----------
     // Every page is built the same way (1.13). Its real display hangs from the header's edge in a dark band (background() draws the bands), what works on it
     // sits in that band's top row, and the controls follow below on the page's own ground, in groups under a hairline. The margins are 16, the step is 4.
@@ -247,7 +248,11 @@ private:
     bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid || model() != laidModel || acid() != laidAcid; } // the layout no longer fits the settings
     bool acid() const { return (int)toReal(FType, ins.synth.get(FType)) == Filter::Acid24; } // there the Velocity knob is a 303's Accent (1.17)
     void reorder() { if (moved()) relayout(); } // at once, so the next click lands where it looks
-    void relayout() { layout(); back.reset(); hover = -1; dirty(); }
+    void relayout() {
+        const Ctl was = drag >= 0 ? ctls[drag] : Ctl{-1, Knob, {}}; layout();
+        if (was.p >= 0) { drag = -1; for (int i = 0; i < (int)ctls.size(); ++i) if (ctls[i].p == was.p && ctls[i].t == was.t && ctls[i].view == was.view) drag = i; if (drag < 0) host.endEdit(was.p); } // the knob in the hand stays there, if the new page still has it
+        back.reset(); hover = -1; dirty();
+    }
     bool changed() {
         bool c = made(); if (drag < 0 && moved()) { relayout(); c = true; }
         for (int d = ins.steps.exchange(0); d; d += d > 0 ? -1 : 1) { if (!stepFound(d > 0 ? 1 : -1)) stepMenu(d > 0 ? 1 : -1); c = true; } // the controller's Next and Previous buttons: the same as the arrows beside the name
@@ -1637,7 +1642,7 @@ private:
         if (toReal(p, ins.synth.get(p)) != (osc ? kDrawn2 : kDrawn1)) bare(p, 1);
         editing = osc; relayout(); wave = slot.get(); spectrumOf(); host.stateChanged();
     }
-    void commit() { ins.synth.waves[editing].set(wave); spectrumOf(); dirty(); }
+    void commit() { if (!waveOpen()) return; ins.synth.waves[editing].set(wave); spectrumOf(); dirty(); }
     void draw(float x, float y, bool shift) {
         if (harm) {
             const int from = barAt(lastX), to = barAt(x);

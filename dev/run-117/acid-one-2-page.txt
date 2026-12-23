@@ -1,0 +1,10 @@
+# the second versions of the first ten, by his notes of 23:28 to 23:34 UTC; +name|phrase|what is played|what changed
++Rubber Line|rubber two|Its own steps at 124: alone, then with a kick, then with hats|You wrote: two notes up, the lowest notes are a bit too low. The whole line is two notes up, and its lowest note is four up. The kick is shorter and softer, in the key of the line.
++Night Bus|night bus two|Its own steps at 112: alone, then with a rave kick, then with hats|Your notes: the line is five notes up, the cutoff's peak 5 % higher with the same bottom, and the filter wave takes two bars instead of four. A classic rave kick, short and further back.
++Basement Box|basement two|Its own steps at 120: alone, then with a kick, then with hats|No reverb now. The line has ten notes in a bar instead of four, with an octave and a slide, in the low register, and more low end.
++Hard Turn|hard turn two|Its own sixteenths at 142: alone, then with a rave kick, then with hats|Only the kick changed: less punch, darker, and gone in half the time.
++Sub Acid|sub roll two|A rolling bass at 128: alone, then with a kick, then with hats|The kick is quieter and half as long, so it makes room for the bass. New is an echo without lows, from side to side.
++Rave Box|rave box two|One finger at 136: alone, then with a kick, then with hats|The cutoff goes 4 % lower at the bottom, the peak is the same. A short thump instead of the rave kick, further back, and less echo.
++Square Acid Stab|square stabs two|Four chords at 124: alone, then with a kick, then with hats|The kick is half as long and softer.
++Silver Strings|silver two|Four chords with a tune on top at 120, without drums|Half as long, no kick. The filter goes from high to low and back once in these four bars.
+=Ballad Grand|/tmp/work/pno/Ballad_two.now.wav;/tmp/work/pno/Ballad_two.new.wav|The theme softly, then the same notes played hard|A smidgeon brighter when you play softly, and clearly brighter the harder you play. With the light compression of the others.

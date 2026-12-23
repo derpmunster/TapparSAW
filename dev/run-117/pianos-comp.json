@@ -105,7 +105,7 @@
 },
 "Ballad Grand": {
 "piece": "grand",
-"trim": -1.57358519023267,
+"trim": 0.5855178349241719,
 "CMix": 0.45,
 "CPush": 0,
 "CLow": 220,
@@ -127,7 +127,13 @@
 "C3Thr": 0,
 "C3Ratio": 1,
 "C3Up": 0,
-"C3Gain": 0
+"C3Gain": 0,
+"Ins1": 0.34,
+"Cutoff": 5000,
+"VelFilter": 0.5,
+"EOn": 1,
+"EHiF": 1800,
+"EHiG": 4.5
 },
 "Soft Grand": {
 "piece": "grand",

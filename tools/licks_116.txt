@@ -584,3 +584,236 @@ guitar, Rock, lead, E minor, 120 bpm, loose 4, late 0, vel .8
 6 | - - - - | - - - - | - - - - | - - - . |
 7 | E6z - - - | - - - - | - - - - | - - - - |
 8 | A3z! - - - | - - - - | - - - - | - - - . |
+
+# ---- the bass's own licks. They stay on one chord unless the line itself moves: hold the next key, and the line goes on there ----
+
+== Soul Bass Line
+bass, Funk and soul, bass, G mixolydian, 104 bpm, swing 6, hand fingers, loose 7, late 4, vel .74
+1 | E3! - . E3' | A2_ A3_ A4 - | A5! - D2_ . | A5 . A2_ E3' |
+2 | E3! - . E3' | A2_ A3_ A4 - | A5! . D3 - | D2_ A5_ A2_ . |
+3 | E3! - xE E3' | A2_ A3_ A4 - | A5! - D2_ A5' | D3 - D2 A5_ |
+4 | E3! - . D5' | D3_ . D2 - | A5_ . A2 A1_ | A0 . E1 E2 |
+5 | E3! - . E3' | A2_ A3_ A4 - | A5! - D2_ . | D5! - D3_ A5' |
+6 | E3! - . E3' | A5_ . D2 D3 | - . D5! - | D3_ D2_ A5_ A2' |
+7 | E3! - xE E3' | A2_ A3_ A4 - | A5! - . A5' | D2_ D3_ D4 - |
+8 | D5! - D3_ D2 | - . A5_ A2_ | E3! - . . | A2_ A3_ A4_ A5_ |
+
+== Finger Funk Bass
+bass, Funk and soul, bass, E dorian, 102 bpm, swing 8, hand fingers, loose 6, late 5, vel .72
+1 | E0! - xE' E0' | . D2! xA' E0_ | . E3 - E0' | xE' D0_ D2! . |
+2 | E0! - xE' E0' | . D2! xA' E0_ | A0_ . A1 A2 | - xA' D0_ . |
+3 | E0! - xE' E0_ | xE' D2! . E0' | . E3 - E0' | xE' D0_ D2! xD' |
+4 | G4! - G2_ D5_ | D2_ . D0 A2_ | A0_ xA' E3 - | E0_ xE' D0_ D2_ |
+5 | E0! - xE' E0' | . D2! xA' E0_ | . E3_ E5 - | xE' D0_ D2! . |
+6 | E0! - xE' E0' | . D2! xA' E0_ | A0_ A1_ A2 - | A5_ xA' D2! . |
+7 | E0! - xE' E0' | xA' D2! xA' E0_ | xE' E3_ E5 - | D0_ xA' D2! . |
+8 | E0! - . G4 | - G2_ D5_ D2_ | . D2 D0_ A2_ | A0_ E3_ E5_ D0_ |
+
+== Disco Bass Line
+bass, Funk and soul, bass, A dorian, 118 bpm, hand fingers, loose 6, late 3, vel .74
+1 | E5! . D7_ . | E5_ xE' D7_ E5' | E5! . D7_ . | E3_ E4_ D7_ . |
+2 | E5! . D7_ . | E5_ . D7_ E5' | A3! . G5_ . | A2_ . G4_ . |
+3 | E5! . D7_ . | E5_ xE' D7_ E5' | E5! . D7_ D7' | E7_ . A7_ . |
+4 | A5! . G7_ . | A5_ xA' G7_ A5' | A4_ . A5_ . | A7! . E8_ E7_ |
+5 | E5! . D7_ . | E5_ xE' D7_ E5' | E8_ . E5_ . | E3_ E4_ D7_ . |
+6 | E5! xE' D7_ . | E5_ . D7_ E5' | A3! . G5_ . | A2_ . G4_ A2' |
+7 | E5! . D7_ . | E5_ xE' D7_ E5' | E5! . A7_ . | D5_ . D7_ . |
+8 | A5! . G7_ . | A5_ . A6_ . | A7! - D5_ D7_ | . A7_ E8_ E7_ |
+
+== Afrobeat Bass Line
+bass, Funk and soul, bass, E dorian, 110 bpm, swing 6, hand fingers, loose 6, late 4, vel .72
+1 | E0! . E0_ . | E3_ . A0 - | . . A2_ A0_ | E3_ . . . |
+2 | E0! . E0_ . | E3_ . A0 - | . . D0_ . | A2_ A0_ E3_ . |
+3 | E0! . E0_ . | E3_ . A0 - | . . A2_ A0_ | E3_ . E2_ . |
+4 | E0! . . . | D2! . D0_ . | A2_ . A0 - | . E3_ E2_ . |
+5 | E0! . E0_ . | E3_ . A0 - | . A2_ . A0_ | E3_ . . . |
+6 | E0! . E0_ E0' | E3_ . A0 - | . . D0_ D2' | . A2_ A0_ . |
+7 | E0! . E0_ . | E3_ . A0_ A2_ | . . A2_ A0_ | E3_ . . E2' |
+8 | D2! . . D0' | . A2_ . A0' | . E3_ . E2' | E0 - . . |
+
+== Walking Bass
+bass, Blues, bass, A mixolydian, 116 bpm, hand fingers, loose 7, late 3, vel .72, grid 12
+1 | E5! - - | A4 - - | A7 - - | D4 - . |
+2 | D5! - - | D4 - - | A7 - - | A4 - A3' |
+3 | A2! - - | A4 - - | A5 - - | A6 - - |
+4 | A7! - - | D5 - D4' | A7 - - | A3 - E4' |
+5 | E5! - - | E7 - - | A3 - - | A4 - - |
+6 | A7! - - | D4 - - | D5 - xD' | D6 - - |
+7 | D7! - - | D5 - - | D4 - D3' | A7 - - |
+8 | A5! - - | A4 - - | A2 - xA' | A1 - - |
+
+== Boogie Bass
+bass, Blues, bass, A mixolydian, 122 bpm, hand fingers, loose 7, late 3, vel .72, grid 12
+1 | E5! - E5' | A4 - A4' | A7 - A7' | D4 - A7' |
+2 | D5! - D5' | D4 - D4' | A7 - A7' | A4 - A4' |
+3 | E5! - E5' | A4 - A4' | A7 - D4' | D5 - D4' |
+4 | D7! - . | D5 - D4' | A7 - A4' | A3_ . A4' |
+5 | E5! - E5' | A4 - A4' | A7 - A7' | D4 - D4' |
+6 | D5! - D5' | D4 - A7' | A5 - A5' | A4 - A2' |
+7 | E5! - E5' | A4 - A7' | D4 - A7' | A4 - A7' |
+8 | E5! - A4' | A7 - D4' | D5 - - | D6_ . E4' |
+
+== Rock Bass Line
+bass, Rock, bass, E minor, 126 bpm, loose 5, late 2, vel .76
+1 | E0! - E0' - | E0 - E0' - | E3! - E0' - | D0 - A2 - |
+2 | E0! - E0' - | E0 - E0_ . | A3! - A3' - | A2 - E3 - |
+3 | E0! - E0' - | E0 - E0' - | E3! - E0' - | A2 - D0 - |
+4 | D2! - D2' - | D0 - A2 - | A0! - A0' - | E3 - E2 - |
+5 | E0! - E0' - | E0 - E0_ E0' | E3! - E0' - | D0 - A2 - |
+6 | E0! - E0' - | E0_ . E0 - | A3! - A3' - | A3 - A4 - |
+7 | A5! - A5' - | A5 - A5' - | D5! - D4 - | D2 - D0 - |
+8 | A3! - A3' - | A3_ . A2 - | A2! - - - | D0_ . D1_ . |
+
+== Punk Bass Line
+bass, Rock, bass, A major, 178 bpm, loose 5, late 0, vel .8
+1 | E5! - E5' - | E5 - E5' - | E5! - E5' - | E5 - E5' - |
+2 | E5! - E5' - | E5 - E5' - | E5! - E5' - | A2 - A4 - |
+3 | A5! - A5' - | A5 - A5' - | A5! - A5' - | A5 - A5' - |
+4 | A5! - A5' - | A5 - A5' - | D4! - A5' - | A4 - A2 - |
+5 | E2! - E2' - | E2 - E2' - | E2! - E2' - | E2 - E4 - |
+6 | A5! - A5' - | A5 - A5' - | A5 - A5' - | A6! - A6' - |
+7 | A7! - A7' - | A7 - A7' - | A7! - A7' - | A7 - A7' - |
+8 | A7! - A7' - | A7 - A7' - | A7! - - . | E2 - E4 - |
+
+== Metal Bass Gallop
+bass, Metal, bass, E minor, 152 bpm, loose 4, late 0, vel .78
+1 | E0! - E0' E0' | E0 - E0' E0' | E0! - E0' E0' | E3 - E2 - |
+2 | E0! - E0' E0' | E0 - E0' E0' | A3! - A3' A3' | A2 - D0 - |
+3 | E0! - E0' E0' | E0 - E0' E0' | E0! - E0' E0' | E3 - A0 - |
+4 | A1! - - - | A0 - - - | E3! - - . | E2 - . . |
+5 | E0! - E0' E0' | E0 - E0' E0' | E3! - E3' E3' | E2 - E3 - |
+6 | E0! - E0' E0' | D2 - E0' E0' | A3! - A3' A3' | A2 - A3 - |
+7 | A5! - A5' A5' | A5 - A5' A5' | A3! - A3' A3' | A3 - A2 - |
+8 | E0! - . . | D2! - . . | E0' E0' E0 - | E0' E0' E0! . |
+
+== Country Two-Step Bass
+bass, Country and folk, bass, G major, 112 bpm, hand fingers, loose 6, late 2, vel .74
+1 | E3! - - . | . . . . | D0 - - . | . . . . |
+2 | E3! - - . | . . . . | D0 - - . | A2 - - . |
+3 | A3! - - . | . . . . | E3 - - . | . . . . |
+4 | A3! - - . | . . . . | A2 - - . | A0 - - . |
+5 | E3! - - . | . . E3_ . | D0 - - . | . . . . |
+6 | E0! - - . | . . . . | A2 - - . | . . . . |
+7 | A0! - - . | . . . . | D0 - - . | . . D0_ . |
+8 | E3! - - . | A5 - - . | E0 - - . | E2 - - . |
+
+== Bossa Bass Line
+bass, Latin, bass, D dorian, 132 bpm, hand fingers, loose 7, late 3, vel .68, grid 8
+1 | A5! - | - E5' | E5 - | - A5' |
+2 | A5! - | - E5' | E5 - | A3 - |
+3 | A5! - | - E5' | E5 - | - E5' |
+4 | A3! - | - E3' | E3 - | E4 - |
+5 | A5! - | - E5' | D3 - | - E5' |
+6 | A5! - | - E8' | E7 - | E5 - |
+7 | E3! - | - A5' | A5 - | - E3' |
+8 | E5! - | - E5' | A7 - | A4 - |
+
+== Salsa Tumbao Bass
+bass, Latin, bass, A minor, 96 bpm, hand fingers, loose 6, late 0, vel .74
+1 | . . . A7' | - - E5! - | - - . A7' | - - E5! - |
+2 | - - . E5' | - - A5! - | - - . E5' | - - A5! - |
+3 | - - . A2' | - - A7! - | - - . A2' | - - A7! - |
+4 | - - . A7' | - - E5! - | - - . . | A7_ . E8_ E7_ |
+5 | E5! - . A7' | - - E5! - | - . A7_ A7' | - - E5! - |
+6 | - - . E5' | - - A5! - | - . D7_ D7' | - - A5! - |
+7 | - - . A2' | - - A7! - | - . D6_ A7' | - - A2 - |
+8 | - - . A7' | - - E5! - | . . E8_ . | E7_ . E8_ . |
+
+== Dub Bass Line
+bass, Reggae and dub, bass, A minor, 72 bpm, swing 10, hand fingers, loose 7, late 9, vel .78
+1 | . . E5! - | - . E5_ . | E8 - A5 - | - . . . |
+2 | . . E5! - | - - . . | A7_ . A5 - | E8 - . . |
+3 | . . E5! - | - . E5_ . | E8 - A5 - | - . A7' - |
+4 | A5! - - - | . . E8_ . | E3 - E5 - | - - . . |
+5 | . . E5! - | - . E5_ E5' | E8 - A5 - | - . . . |
+6 | . . D5! - | A7_ . A5 - | E8 - - . | E5_ . . . |
+7 | . . E5! - | - . E5_ . | E8_ . A5_ . | A7 - - . |
+8 | A5! - A7 - | A5_ . E8 - | E5 - - - | . . . . |
+
+== One Drop Bass
+bass, Reggae and dub, bass, C major, 76 bpm, swing 12, hand fingers, loose 7, late 9, vel .76
+1 | . . A3' - | A3_ . E3 - | A3! - - - | A2' - E5 - |
+2 | . . A3' - | A3_ . E3 - | D2! - - . | D0 - A3_ . |
+3 | . . A3' - | A3_ . E3 - | A3! - - - | . . E3_ . |
+4 | E1! - - - | A0_ . A3 - | E3! - - . | A0 - A2 - |
+5 | . . A3' - | A3_ . E3_ E3' | A3! - - - | A2' - E5 - |
+6 | . . A3' - | D2_ . D0 - | A3! - - . | E3_ . E5_ . |
+7 | . . A3' - | A3_ . E3 - | D2! - D0 - | A3 - - . |
+8 | E1! - - - | A0_ . E1 - | E3! - - - | . . . . |
+
+== Hip Hop Bass Line
+bass, Hip-Hop and lo-fi, bass, E minor, 88 bpm, swing 14, hand fingers, loose 8, late 12, vel .74
+1 | E0! - - - | . . E3_ A0 | - - . . | A2_ . D0_ . |
+2 | D2! - . E0' | . . E3_ A0 | - - . . | E3_ . E2_ . |
+3 | E0! - - - | . . E3_ A0 | - - . A2' | D0_ . A2_ . |
+4 | A0! - - . | E3_ . E2_ . | E0 - - - | . . . . |
+5 | E0! - - - | . . E3_ A0 | - - . . | A2_ . D0_ D2' |
+6 | D2! - . E0' | . . E3_ A0 | A1 A2 - . | D0_ . A2_ . |
+7 | E0! - - - | . . E3_ A0 | - - . A2' | D0_ . D2_ . |
+8 | A3! - - . | A2_ . A0_ . | E0 - - - | . . E2' E3' |
+
+== Lo-fi Bass Line
+bass, Hip-Hop and lo-fi, bass, D major, 78 bpm, swing 14, hand fingers, loose 9, late 14, vel .7
+1 | A5! - - . | . . A5_ . | E5 - . A4' | A5_ . . . |
+2 | A2! - - . | . . A2_ . | E2 - . A2' | A4_ . . . |
+3 | D2! - - . | . . D2_ . | A2 - . D0' | D2_ . . . |
+4 | E5! - - . | . . A7_ . | A2 - . A4' | - . . . |
+5 | A5! - - . | . . A5_ D4' | E5 - . A4' | A5_ . . . |
+6 | A2! - - . | . . A2_ A5' | A4 - . A2' | E2_ . . . |
+7 | D2! - - . | . . D5_ . | D4 - . D2' | A2_ . . . |
+8 | E5! - - - | . . E5_ . | A4 - - . | A0_ A2_ A4_ . |
+
+== Indie Bass Line
+bass, Pop and indie, bass, C major, 128 bpm, loose 5, late 2, vel .74
+1 | A3! - A3' - | A3 - A3' - | D2! - D2' - | D0 - A3 - |
+2 | A3! - A3' - | A3 - A2' - | E3! - E3' - | E3 - A2 - |
+3 | A0! - A0' - | A0 - A0' - | A3! - A3' - | A2 - E3 - |
+4 | E1! - E1' - | E1 - E1' - | A0! - A0' - | A2 - A2' - |
+5 | A3! - A3' - | A3 - A3' - | D2! - D3 - | D2 - D0 - |
+6 | A3! - A3' - | A3 - D0 - | D2! - D0' - | A2 - E3 - |
+7 | A0! - A0' - | A0 - A0' - | D2! - D0 - | A3 - A2 - |
+8 | E1! - E1' - | E1 - A0 - | E3! - - - | E3_ . A0_ A2_ |
+
+== Synthwave Bass Line
+bass, Pop and indie, bass, A minor, 100 bpm, palm n, loose 4, late 0, vel .74
+1 | E5! - E5' E5' | E5 - D7_ E5' | E5! - E5' E5' | E3 - E5 - |
+2 | E5! - E5' E5' | E5 - D7_ E5' | E5! - E5' E5' | A7 - D5_ . |
+3 | E1! - E1' E1' | E1 - D3_ E1' | E1! - E1' E1' | A0 - A3 - |
+4 | E3! - E3' E3' | E3 - D5_ E3' | E3! - E3' E3' | A2 - D0_ . |
+5 | E5! - E5' E5' | E5 - D7_ E5' | E5! - E5' E5' | E8 - E7 - |
+6 | E5! - E5' E5' | E5_ D7_ E5_ D7_ | E5! - E5' E5' | D5 - A7_ . |
+7 | E1! - E1' E1' | E1 - D3_ E1' | E1! - A3' A3' | E1 - D3 - |
+8 | E3! - E3' E3' | E3 - D5_ E3' | E3! - - - | E3_ . E4_ . |
+
+== Fretless Ballad
+bass, Pop and indie, bass, D major, 66 bpm, hand fingers, loose 9, late 8, vel .68
+1 | A5! - - - | - - - . | . . D4_ . | D7~ - - - |
+2 | D4 - D2 - | - - - - | - . . . | A4' - . . |
+3 | A2! - - - | - - - . | . . A5' - | D4 - - . |
+4 | E3! - - - | - - A2' - | A5 - - - | - . . . |
+5 | A5! - - - | - - - . | . . D4_ D7 | - - D9s - |
+6 | D7 - - - | D4 - - . | D2 - - - | - . . . |
+7 | E3! - - - | - . A2' - | E5! - - - | - . A4' - |
+8 | A5! - - - | - - - - | - . . . | . . A2_ A4_ |
+
+== House Bass Line
+bass, Dance, bass, G minor, 124 bpm, hand fingers, loose 5, late 3, vel .76
+1 | E3! . . E3' | . . D5_ . | E3_ . . A1 | . A3_ . . |
+2 | E3! . . E3' | . . D5_ . | D3_ . A5_ . | A3_ . A1_ . |
+3 | E3! . . E3' | . . D5_ . | E3_ . . A1 | . A3_ . A5_ |
+4 | A3! . . A3' | . . A1_ . | E3 - . E3' | E1_ . E2_ . |
+5 | E3! . . E3' | . . D5_ E3' | E3_ . . A1 | . A3_ . . |
+6 | E3! . . E3' | . . D5_ . | D3_ . D5_ . | D3_ A5_ A3_ . |
+7 | E3! . . E3' | . D5_ . . | E3_ . . A1 | . A3_ . A5_ |
+8 | D5! . . D3' | . . A5_ . | A3_ . A1 . | E3 - . . |
+
+== DNB Bass Line
+bass, Dance, bass, E minor, 174 bpm, hand fingers, loose 5, late 3, vel .76
+1 | E0! - - - | - - - . | . . E0_ . | E3 - - . |
+2 | A0! - - - | - - . . | A2_ . A3 - | A2 - - . |
+3 | E0! - - - | - - - . | . . D2_ . | D0 - - . |
+4 | A3! - - - | - - . . | A2 - A0 - | E3 - E2 - |
+5 | E0! - - - | - - - . | . . E0_ . | E3 - A2_ . |
+6 | A0! - - - | - - . A2' | A3_ . D0_ . | D2 - - . |
+7 | D5! - - - | D4 - D2 - | D0_ . D2 - | - - . . |
+8 | A3! - - - | A2 - - . | D0_ D2_ . D0' | A2_ A0_ E3_ . |

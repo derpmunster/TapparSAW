@@ -186,3 +186,23 @@ which repeat on purpose), 2 to 8 rhythms, 4 to 18 dB between the softest and the
 The listening program is surer of the instrument in 30 of 48 than with 1.15.0; the short chops stay low, but it is just as unsure of recorded
 reggae and ska chops (.05 and .01), so chops are judged by their strokes. Open for Part 4: Highlife, Synthwave, New Wave, Progressive, Techno.
 Checked: engine test 207 passed, Mac window test 0 failed, the rest identical to 1.15.0 (2,854 lines).
+
+### 3d. Licks for the bass, and how a stopped string ends
+
+21 licks for the Bass Guitar at the end of `tools/licks_116.txt`, two or three a style: soul, funk, disco, afrobeat, walking, boogie, rock, punk, metal,
+country, bossa, salsa, dub, one drop, hip-hop, lo-fi, indie, synthwave, a fretless ballad, house, drum and bass. They stay on one chord unless the line
+itself moves, so the next key you hold carries the line on there. Loudest to softest stroke 6 to 11 dB.
+
+Two findings from comparing them with recorded lines:
+
+| What | Recorded | Before | Now |
+| --- | --- | --- | --- |
+| A stopped bass note, 40, 100, 200, 300 ms after it is 15 dB down | -21, -26, -33, -38 dB | -38, -73, -121, silence | -27, -36, -50, -65 |
+
+- A finger stops most of the string, not all of it: `BassString::pluck` leaves its second plane (18 dB down) to fade in half a second, and the bass
+  presets' own release (200 ms) no longer cuts that off. Electric guitars were right already (-32, -45, -55, -60 recorded, -32, -40, -46, -56 ours).
+  The stop check for basses asks for 40 dB in .3 s now, not .15: no recorded bass did that.
+- The listening program takes dead silence for a synthesizer. Every recording has a floor of noise 45 to 60 dB down, a synth has none, and with that floor
+  added (-50 dB, only for the test) our lines score .35 to .66 for "Bass guitar", recorded players .32 to .66. `guitars116_hear.py` adds it to everything of ours
+  from now on; `before-heard.json` was made again the same way. Short disco and house notes are heard as a synthesizer even when they are cut from recorded
+  single notes (.00 to .05; ours .01 to .19), so those are judged by their strokes.

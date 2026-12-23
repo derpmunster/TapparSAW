@@ -11,10 +11,15 @@ OWN = {7: ['Acoustic guitar', 'Guitar'], 8: ['Acoustic guitar', 'Guitar', 'Steel
 PLAYED = ['Guitar', 'Electric guitar', 'Bass guitar', 'Acoustic guitar', 'Steel guitar, slide guitar', 'Tapping (guitar technique)', 'Strum', 'Banjo', 'Sitar', 'Mandolin', 'Zither', 'Ukulele', 'Piano', 'Electric piano', 'Organ', 'Electronic organ', 'Synthesizer',
           'Sampler', 'Harpsichord', 'Double bass', 'Harp', 'Marimba, xylophone', 'Vibraphone', 'Glockenspiel', 'Steelpan', 'Plucked string instrument', 'Bowed string instrument', 'Violin, fiddle', 'Cello', 'Brass instrument', 'Trumpet', 'Saxophone', 'Flute', 'Clarinet', 'Bell', 'Chime', 'Drum', 'Bass drum', 'Timpani', 'Musical instrument']
 _net = None
+FLOOR = not os.environ.get('NOFLOOR')  # NOFLOOR=1 for recordings, which have their own
+def floor(x, sr, db=-50):
+    """Under every recording lies a little noise, 45 to 60 dB down; a synth ends in dead silence, and that alone made half the basses \"Synthesizer\". So ours gets the same floor (pink, `db` under the loud moments) before it is judged."""
+    n = np.fft.rfft(np.random.default_rng(1).standard_normal(len(x))) / np.sqrt(np.maximum(np.fft.rfftfreq(len(x), 1 / sr), 40)); n = np.fft.irfft(n, len(x)); e = np.convolve(x * x, np.ones(480) / 480, 'same')[::240]
+    return x + n / np.sqrt((n * n).mean()) * np.sqrt(np.percentile(e, 95)) * 10 ** (db / 20)
 def one(p):
     global _net
     if _net is None: _net = classifier()
-    names, net = _net; x, sr = sf.read(p); x = x if x.ndim == 1 else x.mean(1); return os.path.basename(p)[:-4], scores(net, x, sr)
+    names, net = _net; x, sr = sf.read(p); x = x if x.ndim == 1 else x.mean(1); return os.path.basename(p)[:-4], scores(net, floor(x, sr) if FLOOR else x, sr)
 def hear(files, own):
     names = classifier()[0]; with_ = {}
     with Pool(4) as pool: R = pool.map(one, files, chunksize=4)

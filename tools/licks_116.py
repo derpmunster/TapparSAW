@@ -69,7 +69,7 @@ def header(k, line):
     h = k.head
     for w in [x.strip() for x in line.split(',') if x.strip()]:
         a = w.split()
-        if w in KINDS: h['inst'] = w
+        if w in KINDS and 'inst' not in h: h['inst'] = w
         elif w in STYLES: h['style'] = w
         elif w in ROLES: h['role'] = w
         elif a[0] in PCS: h['root'] = PCS[a[0]]; h['scale'] = SCALES[a[1]]; h['major'] = (a[2] == 'major') if len(a) > 2 else STEPS[SCALES[a[1]]][2] == 4

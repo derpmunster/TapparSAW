@@ -45,7 +45,7 @@ struct BassString {
             const float beat = (.12f + .4f * std::fabs(rng.bi())) * (1 + .15f * i) / hz, up = rng.bi(); if (std::fabs(a[i]) < least) continue;
             const float f = hz * r[i], held = d[i], gone = held + 70 * std::pow(std::max(f, 60.f) / 250, .3f) * lift;
             const float aft = i < 12 && grip < 60 ? .13f : 0; // the string's second plane, a little weaker and slower, makes a held note swell
-            md.add(r[i], g * a[i] * (1 - aft), held, gone); if (aft > 0) md.add(r[i] + (up < 0 ? -beat : beat), g * a[i] * aft, held * .5f, gone, 0, rng.bi());
+            md.add(r[i], g * a[i] * (1 - aft), held, gone); if (aft > 0) md.add(r[i] + (up < 0 ? -beat : beat), g * a[i] * aft, held * .5f, held * .5f + 10 * std::pow(std::max(f, 60.f) / 100, .35f) * std::exp2(.4f * up), 0, rng.bi()); // and a little of it is left under the finger that stops the string: 20 dB down and gone in half a second. Without it every note ended in dead silence
         }
     }
 };

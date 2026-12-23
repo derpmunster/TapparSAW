@@ -17,7 +17,7 @@ def checks(R, heard=None, rng=None):
     med = {k: st.median(v) for k, v in med.items()}; out = {}
     for n, r in R.items():
         bass, m, sp, pat = r['cat'] == 'Bass', int(r['model']), spacious(r), r['pat'] == '1'; bad = {}
-        lim = .15 if bass else .2 if m in ELECTRIC else .5
+        lim = .3 if bass else .2 if m in ELECTRIC else .5  # a recorded bass is 33 dB down .2 s after its stop and 40 dB after .33: the string is never dead at once
         t = max(f(r, 'tail_lo'), f(r, 'tail_mid'))
         if t > lim + .005 and not sp: bad[2] = f'rings {t:.2f} s after letting go'
         if bass:

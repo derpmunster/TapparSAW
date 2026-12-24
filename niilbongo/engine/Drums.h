@@ -260,6 +260,7 @@ class Drums {
 public:
     Kit kit;                       // change it with `edit` held, or through set() for one value
     std::mutex edit;               // held while rendering; take it to change many things at once
+    std::mutex stepping;           // 1.1.0: held by set() for the moment that an FX state needs to come in
     std::atomic<bool> offline{false}; // 1.1.0: the host renders a file, faster or slower than it sounds
     std::atomic<int> revision{0};  // bumped when much changes, so a window redraws
     std::atomic<uint32_t> hit[2] = {}; // pads hit since the window last looked (bit per pad), for lighting them
@@ -283,7 +284,8 @@ public:
     void makeReady() { if (kit.room == 2) hall.make(); if (hits.complete()) return; for (const Pad& p : kit.pad) for (const Sound& s : p.layer) if (s.on > .5f && (int)std::lround(s.model) == Hit) { hits.ready(); return; } }
 
     // Host parameters, 0..1
-    void set(int p, float norm) { if (p == kFxParam) { const int to = (int)std::lround(fromNorm(kFxField, norm)); if (to != kit.fxIndex()) { kit.applyFx(to); ++revision; } return; } /* 1.0.8: a state brings its effects in */
+    void set(int p, float norm) { if (p == kFxParam) { const int to = (int)std::lround(fromNorm(kFxField, norm)); /* 1.1.0: a VST3 host sets it from two threads at once; the second one took the new state for the old one and wrote the old one's effects over it */ const std::lock_guard<std::mutex> g(stepping);
+                                                       if (to != kit.fxIndex()) { kit.applyFx(to); ++revision; } return; } /* 1.0.8: a state brings its effects in */
                                  if (p >= 0 && p < kNumParams) *paramPtr(kit, p) = fromNorm(paramField(p), norm); }
     float get(int p) const { return p >= 0 && p < kNumParams ? toNorm(paramField(p), *paramPtr(const_cast<Kit&>(kit), p)) : 0; }
     float real(int p) const { return *paramPtr(const_cast<Kit&>(kit), p); }

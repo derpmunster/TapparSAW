@@ -14,6 +14,7 @@
 #include "../engine/Factory.h"
 #include "../engine/KitSwitch.h"
 #include "../ui/DrumPanel.h"
+#include <chrono>
 #include <mutex>
 
 using namespace Steinberg;
@@ -104,13 +105,13 @@ public:
     static constexpr int kLines = nb::kNumParams + 1, kPiece = 64; // a knob that moves is set anew every 64 samples, and at every note
     Line lines[kLines]; uint32_t blocks = 1, movedIn[nb::kNumParams] = {};
     static bool glides(int p) { return p >= 0 && !nb::paramField(p).steps && p != nb::kTouchParam + nb::THumanize && p != nb::kTouchParam + nb::TGhosts; } // those two write the whole groove anew
-    void turn(ParamID id, float v) { if (pid(id) >= 0) d.set(pid(id), v); else pick(kitOf(v)); } // the window redraws by itself
+    void turn(ParamID id, float v) { if (pid(id) >= 0) d.set(pid(id), v); else if (const int k = kitOf(v); k != listed) pick(k); } // the window redraws by itself. A kit that another thread is bringing in is no work for this one
     void play(const Event& e) {
         if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) d.tapNote(e.noteOn.pitch, e.noteOn.velocity); // played at the start of the next render call
         else if (e.type == Event::kNoteOffEvent || e.type == Event::kNoteOnEvent) d.releaseNote(e.type == Event::kNoteOffEvent ? e.noteOff.pitch : e.noteOn.pitch); // let go: a long sound fades out sooner
     }
     tresult PLUGIN_API process(ProcessData& data) override {
-        Lock l(m); const int total = data.numSamples > 0 ? (int)data.numSamples : 0; int moving = 0; ++blocks;
+        Lock l(m); const int total = data.numSamples > 0 ? (int)data.numSamples : 0; int moving = 0; ++blocks; ran = clock();
         if (data.inputParameterChanges) for (int rank = 0; rank < 3; ++rank) for (int32 i = 0, n = data.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = data.inputParameterChanges->getParameterData(i)) {
             Line x{q, q->getParameterId(), -1, q->getPointCount(), -1}; const int p = pid(x.id); if (p < 0 && x.id != kKitParam) continue;
             if (rank != (x.id == kKitParam ? 0 : x.id == kFxId ? 1 : 2)) continue; // a kit first, then an FX state, then the knobs: at the same sample a knob goes where it is drawn, not where the kit had it
@@ -123,11 +124,12 @@ public:
         // 1.1.0: some hosts loop in the middle of a block and only say where the loop begins and ends. The groove goes back there at that very sample; until then it did with the next block, and the loop's first hits were lost
         double loop = 0, wrap = 1e18; if (playing && (c->state & ProcessContext::kCycleValid) && (c->state & ProcessContext::kCycleActive)) { const double beat = 60 / d.tempo() * rate; loop = (c->cycleEndMusic - c->cycleStartMusic) * beat; const double left = (c->cycleEndMusic - c->projectTimeMusic) * beat; if (loop >= 64 && left > .5) wrap = left; } // in samples from the block's start
         // the outputs the host listens to: every buffer it hands over starts out silent
+        const int given = data.numOutputs > nb::kOutputs ? 1 : data.numOutputs; // 1.1.0: Carla 2.5.10's own VST3 part counts channels here, 34 of them, and hands over one bus
         float* out[nb::kOutputs][2] = {}; bool loud[nb::kOutputs] = {};
-        for (int o = 0; o < data.numOutputs; ++o) {
+        for (int o = 0; o < given; ++o) {
             AudioBusBuffers& b = data.outputs[o]; if (!b.channelBuffers32) continue;
             bool whole = b.numChannels >= 2; for (int32 c = 0; c < b.numChannels; ++c) { if (b.channelBuffers32[c]) std::fill(b.channelBuffers32[c], b.channelBuffers32[c] + total, 0.f); else whole = false; }
-            if (whole && o < nb::kOutputs && active[o]) { out[o][0] = b.channelBuffers32[0]; out[o][1] = b.channelBuffers32[1]; }
+            if (whole && active[o]) { out[o][0] = b.channelBuffers32[0]; out[o][1] = b.channelBuffers32[1]; }
         }
         const int32 count = data.inputEvents ? data.inputEvents->getEventCount() : 0; int32 k = 0; Event e; auto more = [&] { while (k < count && data.inputEvents->getEvent(k, e) != kResultOk) ++k; return k < count; };
         for (int pos = 0;;) { // what is due at this sample, knobs first and then notes, so that a hit starts on its exact sample with the knobs as they stand there; then on to the next thing that happens
@@ -149,7 +151,7 @@ public:
             }
             pos = to;
         }
-        for (int o = 0; o < data.numOutputs; ++o) { const int32 c = data.outputs[o].numChannels; data.outputs[o].silenceFlags = o < nb::kOutputs && loud[o] ? 0 : c >= 64 ? ~0ull : (1ull << c) - 1; }
+        for (int o = 0; o < given; ++o) { const int32 c = data.outputs[o].numChannels; data.outputs[o].silenceFlags = loud[o] ? 0 : c >= 64 ? ~0ull : (1ull << c) - 1; }
         played += (uint64_t)total; return kResultOk;
     }
 
@@ -167,7 +169,8 @@ public:
         return kResultOk;
     }
     tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override { // the host's own list and knobs, and what its automation did
-        if (!std::isfinite(v)) return kInvalidArgument; if (id != kKitParam && id != kFxId) return SingleComponentEffect::setParamNormalized(id, v);
+        if (!std::isfinite(v)) return kInvalidArgument;
+        if (id != kKitParam && id != kFxId) { if (pid(id) >= 0 && resting() && std::fabs(v - getParamNormalized(id)) > 1e-6) d.set(pid(id), (float)v); return SingleComponentEffect::setParamNormalized(id, v); }
         // A kit or an FX state brings every other value along, so (1.0.14) the host reads them all again, whoever put it in: its list here, or its automation in process, which may have been first
         if (synced == d.revision) { if (id == kKitParam) pick(kitOf(v)); else d.set(nb::kFxParam, (float)v); }
         const tresult r = SingleComponentEffect::setParamNormalized(id, v); bool old = synced != d.revision; for (int i = 0; i < nb::kNumParams && !old; ++i) old = std::fabs(getParamNormalized(vid(i)) - d.get(i)) > 1e-4;
@@ -198,13 +201,20 @@ private:
     void settle() { for (int p = 0; p < nb::kNumParams; ++p) if (Told& t = told[p]; t.any) { t.any = false; if (const float v = d.get(p); played - t.at < (uint64_t)rate && std::fabs(v - t.value) > 1e-6f) { beginEdit(p); SingleComponentEffect::setParamNormalized(vid(p), v); performEdit(vid(p), v); endEdit(p); } } }
     void readAgain() { sync(); if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); }
     void sync() { // the host's copy of every value, and the kit that its list shows
-        synced = d.revision; for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(vid(i), d.get(i));
+        const std::lock_guard<std::mutex> g(picking); synced = d.revision; for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(vid(i), d.get(i));
         if (const int f = nb::factoryIndexOf(d.kit); f >= 0) listed = f;
         SingleComponentEffect::setParamNormalized(kKitParam, nb::placeOfKit(listed) / double(nb::kNumFactoryKits - 1));
     }
     // 1.0.14: some hosts send every value back that they know, after opening a project for one. The kit that the list shows already is no wish for that kit then, and a kit of your own stays in
-    void pick(int k) { if (listed.exchange(k) == k) return; bool other; { std::lock_guard<std::mutex> g(d.edit); other = k != nb::factoryIndexOf(d.kit); } if (other) nb::switchKit(d, nb::factoryKit(k)); }
+    // 1.1.0: one at a time. Hosts send the same kit to process and to setParamNormalized at once, and the second one went on before the first had it in: the host was not told to read the new kit's values then
+    std::mutex picking;
+    void pick(int k) { const std::lock_guard<std::mutex> one(picking); if (listed.exchange(k) == k) return; bool other; { std::lock_guard<std::mutex> g(d.edit); other = k != nb::factoryIndexOf(d.kit); } if (other) nb::switchKit(d, nb::factoryKit(k)); }
     static int kitOf(ParamValue v) { return nb::kitAt(std::clamp((int)std::lround(v * (nb::kNumFactoryKits - 1)), 0, nb::kNumFactoryKits - 1)); }
+
+    // 1.1.0: a host that asks for no sound just now keeps a knob that it turned for the next block. A project saved before that would miss it, so it goes in at once
+    bool resting() const { return clock() - ran > 500; } // ms
+    static int64_t clock() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+    std::atomic<int64_t> ran{-1000};
 
     static constexpr int32_t kListTag = 0x3154534C; // "LST1"
     std::atomic<int> listed{0}; int synced = -1; // the kit that the host's list shows: the one that is in, or the last factory kit before your own. And the drums' revision when the host last read every value

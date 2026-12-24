@@ -15,6 +15,7 @@ The window and your host
 - **Another kit takes over cleanly.** What still rings of the last kit rings on as it was, and leaves with the new kit's first hit.
 - **Automation in a VST3 host plays as you drew it.** A sweep is smooth whatever the size of the host's audio buffer, and a jump counts from its own place: the hit before it has the old setting, the hit on it the new one.
 - **With song follows a VST3 host's loop exactly.** Some hosts jump back in the middle of an audio buffer; the groove now jumps with them, and no loop misses its first hits.
+- **A knob turned while a VST3 host stands still is saved with the project**, also when its audio is off.
 - **All open windows match.** With several NiilBongos open, a look or a window size picked in one is taken over by the others at once.
 - **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.
 - **Saving over a kit is safe.** The old file stays until the new one is written whole, also when the disk is full.
@@ -24,6 +25,15 @@ The window and your host
 
 **The channel's knobs in FL Studio**
 Volume and Panning turn the whole kit, on every mixer track that its pads play on, so the balance between the drums stays as it is. Pitch tunes every hit that follows, by as much as the knob shows; what rings already keeps its note. At rest, the knobs change nothing.
+
+## In "Pads on their own mixer tracks or outputs", at the end of "In FL Studio"
+
+The number counts tracks, so it doesn't follow a track that moves. When you add, delete or move mixer tracks between the channel's own track and a pad's, look at the pads' tracks again. *(Try in the real FL Studio first, also whether FL Studio 2026.2 keeps the tracks of the VST3 version in place.)*
+
+## A sentence to put right, at the end of "The Pad page"
+
+Now: "Each pad is mono and sits in the stereo picture with its Pan knob."
+Then: "Most pads are mono and sit in the stereo picture with their Pan knob. A Bronze cymbal has a left and a right of its own, as wide as its Width knob on the Sound page says." *(True since 1.0.14: the cymbals of Pop Rock, GM Acoustic, Jazz, Metal and Orchestral.)*
 
 ## Automation, after "their own automation and MIDI learn"
 

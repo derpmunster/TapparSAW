@@ -27,6 +27,9 @@ inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", 
 inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick", "Edge", "Position", "Position", "Position", "Width", "Spread"};
 enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, NoiseBrush, NoiseSweep, NoiseBeads, NoiseStir, NoiseWires, kNumNoiseModes }; // saved by number: add new ones at the end
 inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap", "Brush", "Sweep", "Beads", "Stir", "Wires"}; // 1.0.10: Brush, wires dragged over a head. 1.0.11: Sweep, a brush stroke; Beads, a shaker's beads hitting its wall. 1.1.0: Stir, a brush that stays on the head from note to note; Wires, a brush landing on it
+// 1.1.0: how many of each list the window's knobs offer. The last ones are made and play, but they come to the window with their kits and not before.
+// A sound that has one shows it, with its own knobs. kNumModels and kNumNoiseModes offer them all
+constexpr int kModelsOffered = Hit, kNoisesOffered = NoiseStir;
 
 // One sound: what plays when a pad is hit within a velocity range. All values in real units.
 struct Sound {

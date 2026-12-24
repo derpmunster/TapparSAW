@@ -13,8 +13,10 @@
 #include "pluginterfaces/vst/ivstunits.h"
 #include "pluginterfaces/vst/ivstcontextmenu.h"
 #include <windows.h>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <thread>
 #include "../engine/Factory.h"
 #include "../engine/KitSwitch.h"
 using namespace Steinberg; using namespace Steinberg::Vst;
@@ -80,6 +82,10 @@ int main(int, char** argv) {
           MemoryStream st; comp->getState(&st); st.seek(0, IBStream::kIBSeekSet, nullptr); check(load(nb::factoryKit(12)) == kResultOk && comp->setState(&st) == kResultOk, "state saves and reloads");
           at = heard[0].size(); hit(nb::kFirstNote); run(60); check(sum(3, at) > 5, "with the kit and its routing"); run(300); reactivate(3, false);
           uint8_t junk[64] = {9, 9, 9}; MemoryStream js; int32 n = 60, w; js.write(&n, 4, &w); js.write(junk, 60, &w); js.seek(0, IBStream::kIBSeekSet, nullptr); check(comp->setState(&js) != kResultOk, "a state that is not ours is refused"); load(nb::factoryKit(0)); run(2); }
+        // 1.1.0: a host that counts channels where the number of outputs belongs (Carla 2.5.10's own VST3 part: 34) and hands over one. What lies behind it in memory is none of ours
+        { static float big[2][512]; float* two[2] = {big[0], big[1]}; AudioBusBuffers row[34]; std::memset((void*)row, 0xCC, sizeof row); row[0] = AudioBusBuffers(); row[0].numChannels = 2; row[0].channelBuffers32 = two; ProcessData x = d; x.numSamples = 512; x.numOutputs = 34; x.outputs = row;
+          run(300); hit(nb::kFirstNote, .9f); float loud = 0; for (int i = 0; i < 20; ++i) { au->process(x); ev.clear(); for (float v : big[0]) loud = std::max(loud, std::fabs(v)); } bool kept = true; for (size_t i = sizeof row[0]; i < sizeof row; ++i) kept &= ((const uint8_t*)row)[i] == 0xCC;
+          check(loud > .05f && kept, "a host that says 34 outputs and hands over one hears the kit on it"); run(300); }
         // 1.1.0: a groove that goes with a looping song. A host may end its block where the loop ends, or loop in the middle of one and say where the loop is: both must sound the same
         { static float big[2][2048]; float* two[2] = {big[0], big[1]}; AudioBusBuffers one{}; one.numChannels = 2; one.channelBuffers32 = two; ProcessData x = d; x.numOutputs = 1; x.outputs = &one; ProcessContext song{}; x.processContext = &song;
           auto project = std::make_unique<nb::Drums>(); project->kit = nb::factoryKit(20); project->setGroove(20 * 16); project->follow = true; const auto data = nb::saveState(*project); bool same = true; int hits = 0;
@@ -138,6 +144,15 @@ int main(int, char** argv) {
                 stays &= !strcmp(kit().name, "My own kit") && now->kit.pad[0].layer[0].tune == 61 && same(); }
             check(stays, "a host that puts back every value it knows after opening a project leaves a kit of your own in"); ctl->setParamNormalized(list, 9 / 22.); check(nb::factoryIndexOf(kit()) == nb::kitAt(9) && same(), "and picking another kit from its list still brings that one in"); }
           { String128 t; check(ctl->getParamStringByValue(list, -.2, t) == kResultOk && t[0] == 'H' && ctl->getParamStringByValue(list, NAN, t) == kResultOk, "the kit list has a name for a value below its first"); param(level, NAN); param(list, NAN); run(2); check(nb::factoryIndexOf(kit()) == nb::kitAt(9) && same(), "a value that is no number changes nothing"); }
+          { load(nb::factoryKit(3)); run(2); const float was = now->get((int)level); auto is = [&](double v) { kit(); return std::fabs(now->get((int)level) - v) < 1e-3; }; Sleep(700); ctl->setParamNormalized(level, .42); const bool rests = is(.42); // the project as it would be saved now
+            param(level, .42); run(1); ctl->setParamNormalized(level, .77); check(rests && was != .42f && is(.42), "a knob that the host turns while it asks for no sound is in the project at once; while sound runs, it comes with the block (1.1.0)"); param(level, .77); run(1); }
+          { // 1.1.0: a kit picked in the host's own list goes to process, in the audio's thread, and to the controller at the same moment. Whoever is first, the host is told to read the new kit's values
+            struct Reads : Handler { IEditController* from; std::vector<double> all; tresult PLUGIN_API restartComponent(int32 f) override { if (f & kParamValuesChanged) for (int p = 0; p < nb::kNumParams; ++p) all[p] = from->getParamNormalized(p >= nb::kFxParam ? p + 1 : p); return Handler::restartComponent(f); } } reads; reads.from = ctl; reads.all.resize(nb::kNumParams); ctl->setComponentHandler(&reads);
+            static float mine[kBuses][2][64]; float* two[kBuses][2]; AudioBusBuffers out[kBuses]; for (int b = 0; b < kBuses; ++b) { two[b][0] = mine[b][0]; two[b][1] = mine[b][1]; out[b].numChannels = 2; out[b].channelBuffers32 = two[b]; }
+            std::atomic<int> go{0}, done{0}; std::atomic<double> to{0}; const int times = 400; std::thread audio([&] { ParameterChanges knobs; ProcessData x = d; x.numSamples = 64; x.outputs = out; x.inputEvents = nullptr; x.inputParameterChanges = &knobs;
+                for (int seen = 1; seen <= times; ++seen) { while (go < seen) {} for (volatile int i = 0; i < seen * 37 % 3000; ++i) {} int32 at; if (auto* q = knobs.addParameterData(list, at)) q->addPoint(0, to, at); au->process(x); knobs.clearQueue(); done = seen; } });
+            int old = 0, wrong = 0; for (int i = 1; i <= times; ++i) { const int place = i * 7 % 23; to = place / 22.; go = i; for (volatile int k = 0; k < i * 53 % 3000; ++k) {} ctl->setParamNormalized(list, place / 22.); while (done < i) {} kit(); wrong += nb::factoryIndexOf(now->kit) != nb::kitAt(place); int off = 0; for (int p = 0; p < nb::kNumParams; ++p) off += std::fabs(reads.all[p] - now->get(p)) > 1e-4; old += off > 0; }
+            audio.join(); ctl->setComponentHandler(&says); if (old || wrong) printf("      of %d kits, %d wrong, and %d times the host kept the last kit's values\n", times, wrong, old); check(!old && !wrong, "a kit that comes from two of the host's threads at once: the host reads its values (1.1.0)"); }
           { au->setProcessing(false); comp->setActive(false); says.starts = 0; au->setupProcessing(ps); check(says.starts == 0, "set up again as it was, it doesn't ask the host to start over"); ps.sampleRate = 96000; au->setupProcessing(ps); check(says.starts == 1, "with another delay it does, once");
             ps.sampleRate = 48000; au->setupProcessing(ps); comp->setActive(true); au->setProcessing(true); }
           IPlugView* v = ctl->createView(ViewType::kEditor); v->attached(w, kPlatformTypeHWND); HWND c = GetWindow(w, GW_CHILD); auto at = [&](UINT m, int x, int y, WPARAM k = 0) { SendMessageA(c, m, k, MAKELPARAM(x, y)); };

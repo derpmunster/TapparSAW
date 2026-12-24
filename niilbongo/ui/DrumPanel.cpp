@@ -126,6 +126,7 @@ static const wchar_t* const kSpreadHints[kNumModels] = {
 // 1.0.14: a bronze cymbal has a splash and a swell where a drum has a body and a noise, so some of its knobs have names and hints of their own. 1.1.0: so has a cinematic hit
 struct OwnKnob { int field; const wchar_t *name, *hint; };
 static const SoundField kBronzeField = {"Cymbal", 0, kNumBronzes - 1, false, kNumBronzes - 1, ""}, kHitField = {"Hit", 0, kHitCount - 1, false, kHitCount - 1, ""}; // Pitch says which cymbal or hit it is
+static const SoundField kModelField = {"Model", 0, kModelsOffered - 1, false, kModelsOffered - 1, ""}, kNoiseField = {"Noise type", 0, kNoisesOffered - 1, false, kNoisesOffered - 1, ""};
 static const OwnKnob kBronzeKnobs[] = {
     {1, nullptr, L"The cymbal's size: larger and lower to the left, smaller and higher to the right. 1000 Hz is as made."}, {2, nullptr, L"How long the air rings. A short note fades sooner than a held one."}, {4, nullptr, L"The stick landing on the metal."},
     {5, L"Splash", L"The short, dense middle right after the stick."}, {6, nullptr, L"How much of the cymbal is white noise and how much ringing metal."}, {8, L"Cymbal", L"Which cymbal it is."}, {9, nullptr, L"Not used by a bronze cymbal."},
@@ -354,7 +355,8 @@ private:
         if (m == Bronze) for (const auto& b : kBronzeKnobs) if (b.field == k.field) return &b;
         if (m == Hit) for (const auto& b : kHitOwnKnobs) if (b.field == at(k)) return &b;
         return nullptr; }
-    const SoundField& field(int c) { const Ctl& k = ctls[c]; if (k.of == OfSound && k.field == 8 && plays(Bronze)) return kBronzeField; if (k.of == OfSound && k.field == 8 && plays(Hit)) return kHitField; if (k.of == OfAggro) return kAggroField; if (k.of == OfTouch) return paramField(kTouchParam + k.field); return k.of == OfSound || k.of == OfEvery ? kSoundFields[at(k)] : k.of == OfPad ? kPadFields[k.field] : kMasterFields[k.field]; }
+    const SoundField& field(int c) { const Ctl& k = ctls[c]; if (k.of == OfSound && k.field == 0 && sound().model < kModelsOffered) return kModelField; if (k.of == OfSound && k.field == 13 && sound().noiseMode < kNoisesOffered) return kNoiseField;
+                                     if (k.of == OfSound && k.field == 8 && plays(Bronze)) return kBronzeField; if (k.of == OfSound && k.field == 8 && plays(Hit)) return kHitField; if (k.of == OfAggro) return kAggroField; if (k.of == OfTouch) return paramField(kTouchParam + k.field); return k.of == OfSound || k.of == OfEvery ? kSoundFields[at(k)] : k.of == OfPad ? kPadFields[k.field] : kMasterFields[k.field]; }
     int firstLayer() { for (int l = 0; l < kLayers; ++l) if (pad().layer[l].on > .5f) return l; return 0; } // the layer the Quick tab's knobs show
     float* value(int c) { const Ctl& k = ctls[c]; if (k.of == OfAggro) return &d.kit.aggro; if (k.of == OfTouch) return paramPtr(d.kit, kTouchParam + k.field); return k.of == OfEvery ? &pad().layer[firstLayer()].f()[k.field] : k.of == OfSound ? &sound().f()[at(k)] : k.of == OfPad ? &pad().fx.f()[k.field] : &d.kit.master[k.field]; }
     int param(int c) const { // the host parameter behind a control, or -1

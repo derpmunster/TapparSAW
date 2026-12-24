@@ -248,8 +248,12 @@ int main(int argc, char** argv) {
     click(e, tabAt(1).x, tabAt(1).y); // back to Sound
     { pump(900); const Kit was = saved(); click(e, padAt(0).x, padAt(0).y); /* 1.1.0: a layer becomes a cinematic hit: as that was made, with knobs of its own */
       auto wheel = [&](int knob, int notches) { POINT p = knobAt(knob); ClientToScreen(e, &p); for (int i = 0; i < std::abs(notches); ++i) SendMessageA(e, WM_MOUSEWHEEL, MAKEWPARAM(0, notches > 0 ? 120 : -120), MAKELPARAM(p.x, p.y)); };
-      wheel(0, kNumModels); const Sound first = saved().pad[0].layer[0]; wheel(2, 1); wheel(3, 9); const Sound a = saved().pad[0].layer[0]; const float hz = kHits[1].body.hz;
-      check((int)first.model == Hit && first.pitch == 0 && std::fabs(first.tune - kHits[0].body.hz) < .01f && first.tone == .5f && first.body == .5f && first.level == was.pad[0].layer[0].level, "on the Sound page a layer turns into a cinematic hit as it was made");
+      wheel(0, kNumModels); Sound first = saved().pad[0].layer[0]; const float level = was.pad[0].layer[0].level;
+      if (kModelsOffered <= Hit) { const int last = (int)first.model; Kit k = was; Sound& l = k.pad[0].layer[0]; l = was.pad[0].layer[0]; l.model = Membrane; l.noiseMode = 0; load(k); wheel(16, kNumNoiseModes); const int noise = (int)saved().pad[0].layer[0].noiseMode;
+          check(last == kModelsOffered - 1 && noise == kNoisesOffered - 1, "the window offers no model and no noise that waits for its kit"); // a kit that has a hit shows it all the same
+          l = hitSound(0); l.level = level; load(k); wheel(0, 1); first = saved().pad[0].layer[0]; }
+      wheel(2, 1); wheel(3, 9); const Sound a = saved().pad[0].layer[0]; const float hz = kHits[1].body.hz;
+      check((int)first.model == Hit && first.pitch == 0 && std::fabs(first.tune - kHits[0].body.hz) < .01f && first.tone == .5f && first.body == .5f && first.level == level, kModelsOffered > Hit ? "on the Sound page a layer turns into a cinematic hit as it was made" : "a kit that has a cinematic hit shows it as it was made");
       check((int)a.pitch == 1 && std::fabs(a.tune - hz) < .01f && (int)a.players == 9, "the next hit comes with its own pitch, and the knob beside it sets its players"); pump(300); shot(e, dir, "cinematic");
       plug->Dispatcher(FPD_Flush, 0, 0); on(0, kC5); render(40); const size_t at = out.size() - 256 * 8; double ring = 0; for (size_t i = at; i < out.size(); ++i) ring += (double)out[i] * out[i]; check(ring > 1e-3, "and it rings on after a short note"); plug->Dispatcher(FPD_Flush, 0, 0); load(was); }
     { pump(900); const Kit was = saved(); click(e, padAt(0).x, padAt(0).y); /* 1.1.0: a knob with steps walks through them under the mouse; it used to run through all of them within a few pixels, the more steps the faster */

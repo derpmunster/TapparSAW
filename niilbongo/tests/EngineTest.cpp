@@ -757,6 +757,12 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); d->kit = factoryKit(0); run(*d, sr / 4); for (int i = 0; i < 40; ++i) d->tap(i % 16, 1); std::this_thread::sleep_for(std::chrono::milliseconds(1200)); const float old = run(*d, sr / 2);
         d->tap(0, 1); std::this_thread::sleep_for(std::chrono::milliseconds(250)); const float fresh = run(*d, sr / 4); check(old == 0 && fresh > .1f, "hits that waited a second for the audio are not played any more, one that waited a moment is");
     }
+    { // an FX state from two threads at once (1.1.0): a VST3 host sends a change of its list to process and to the controller. The second one wrote the old state's effects into the new state
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); d->kit = factoryKit(11); float own[kFxStates][kNumMaster], to = 0; for (int s = 0; s < kFxStates; ++s) { d->set(kFxParam, toNorm(kFxField, (float)s)); std::memcpy(own[s], d->kit.master, sizeof own[s]); }
+        std::atomic<int> go{0}, done{0}; std::thread host([&] { for (int seen = 1; seen <= 20000; ++seen) { while (go < seen) std::this_thread::yield(); for (volatile int i = 0; i < seen % 40; ++i) {} d->set(kFxParam, to); done = seen; } });
+        int broken = 0; for (int i = 1; i <= 20000; ++i) { const int s = (i * 7 + i / 3) % kFxStates; to = toNorm(kFxField, (float)s); go = i; for (volatile int k = 0; k < i / 40 % 60; ++k) {} d->set(kFxParam, to); while (done < i) std::this_thread::yield(); broken += std::memcmp(d->kit.master, own[s], sizeof own[s]) != 0; }
+        host.join(); check(!broken, "an FX state that two threads bring in at once leaves every state its own effects");
+    }
     { // several NiilBongos in one project: a host renders them at the same time, each in a thread of its own. Each must sound as it does alone
         auto plays = [](int seed) { engine::FlushDenormals quick; std::mt19937 g(seed); auto pick = [&](int n) { return (int)(g() % (unsigned)n); }; auto d = std::make_unique<Drums>(); d->setSampleRate(48000); switchKit(*d, factoryKit(seed * 5 % kNumFactoryKits));
             { std::lock_guard<std::mutex> l(d->edit); d->setGroove(seed * 5 % kNumFactoryKits * 16 + seed); } d->setTempo(d->groove.bpm); d->follow = false; d->grooveOn = true; float L[256], R[256]; float* o[2] = {L, R}; uint64_t h = 1469598103934665603ull;

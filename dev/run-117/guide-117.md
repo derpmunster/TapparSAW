@@ -24,6 +24,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | LFO 1 can come in late: Fade, for a vibrato that starts after the note does | Synth, LFO 1 |
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 | A light runs along the steps while a pattern or an arpeggio plays | Sequencer |
+| Knobs answer as FL Studio's own do: Ctrl and a drag for fine steps, Alt and a click to set one back. The Variance knob on the Axechops page turns with the mouse, which it did not in 1.16 | everywhere |
 | Saving under a name that another preset of yours has asks first. A full disk no longer costs you the old preset | Save |
 | The standalone app plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again | Standalone app |
 | Patterns, arpeggios, synced echoes, LFOs and phrases follow the song's tempo also in programs that hand it over only when a plug-in asks for it, as Cubase, Nuendo and Dorico may | VST3 |
@@ -211,4 +212,11 @@ The other way round this works from 1.17 on. TapparSAW 1.16 and older may show a
 | Step a value | Scroll the mouse wheel over it, or two fingers on a touchpad. Up is more | Two fingers up or down on the trackpad, or the wheel. Up is more, whatever you have set under System Settings > Trackpad > Natural scrolling |
 | Move through a list of presets or phrases | Scroll over it | Two fingers. The list goes with them |
 
-The row "Adjust finely" stays as it is: hold Shift while dragging or scrolling, on both systems.
+## Setting a knob back, and fine steps (in "Mouse controls", instead of the rows "Adjust finely" and "Go back to the default")
+
+| To do this | Windows | Mac |
+|---|---|---|
+| Adjust finely | Hold Shift or Ctrl while dragging or scrolling | Hold Shift or Command while dragging or scrolling |
+| Go back to the default | Double-click, Alt+click or the middle mouse button | Double-click, Option+click or the middle mouse button |
+
+Under the table: "Ctrl with a drag, and Alt with a click, are FL Studio's own ways with a knob, so your hand need not think about which window it is in." The row "Type an exact value" stays: Ctrl+click without moving the mouse.

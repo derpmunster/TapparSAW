@@ -80,7 +80,7 @@ static void play(Host& h, std::atomic<bool>& stop, uint32_t seed, std::atomic<in
 }
 
 static const wchar_t* const kTyped[] = {L"12", L"-5", L"0", L"1e9", L"-1e30", L"nan", L"inf", L"", L"   ", L"440 Hz", L"3 st", L"50 %", L"1/8", L"C#4", L"Song 4 bars", L"My own sound", L"a/b\\c:d*?", L"..", L"\u00c4\u00f6 \u4f60\u597d", L"x"};
-static const wchar_t* const kSought[] = {L"", L"acid", L"piano", L"a", L"zzz", L"bass zither", L"  ", L"%s%n", L"supersaw trance"};
+static const wchar_t* const kSought[] = {L"", L"acid", L"piano", L"a", L"zzz", L"bass zither", L"  ", L"%s%n", L"supersaw trance", L"pads", L"hip-hop", L"-", L"drum and bass", L"&", L"303 lines", L"\u00c4\u00e4 s", L"ssss", L"e-piano  chords and"};
 int main(int argc, char** argv) {
     const int sessions = argc > 1 ? atoi(argv[1]) : 20; const uint32_t seed = argc > 2 ? (uint32_t)atoi(argv[2]) : 1u; const int events = argc > 3 ? atoi(argv[3]) : 4000; home = getenv("HOME") ? getenv("HOME") : "/tmp";
     for (const char* d : {"/Documents", "/Desktop"}) fs::create_directories(home + d); { std::ofstream(home + "/Desktop/broken.tapparsaw") << "not a preset"; std::ofstream(home + "/Desktop/broken.wav") << "RIFF....WAVEfmt "; }
@@ -98,12 +98,12 @@ int main(int argc, char** argv) {
             if (beside && dice.one(4)) { beside->ev.onTimer(); beside->ev.onPaint(g, false); if (beside->w != Panel::width() || beside->h != Panel::height(h->app)) { printf("FAIL  the other window is %d x %d, not %d x %d\n", beside->w, beside->h, Panel::width(), Panel::height(h->app)); ++bad; } }
             try {
             switch (dice.n(20)) {
-            case 0: case 1: case 2: case 3: case 4: case 5: place(); did("click", x / sc, y / sc); ev.onMove(x, y, false); ev.onDown(x, y, dice.one(9), dice.one(14), dice.one(12)); ev.onUp(); break;
-            case 6: case 7: case 8: { place(); did("drag", x / sc, y / sc); ev.onDown(x, y, dice.one(8), false, false); const float dx = (dice.f() - .5f) * 90, dy = (dice.f() - .5f) * 90; for (int k = 0, n = 1 + dice.n(14); k < n; ++k) { x += dx; y += dy; ev.onMove(x, y, dice.one(8)); if (dice.one(6)) { now += 33; ev.onTimer(); ev.onPaint(g, false); } } if (!dice.one(25)) ev.onUp(); break; }
+            case 0: case 1: case 2: case 3: case 4: case 5: place(); did("click", x / sc, y / sc); ev.onMove(x, y, false); if (dice.one(20)) { ev.onReset(x, y); break; } ev.onDown(x, y, dice.one(9), dice.one(9), dice.one(12)); ev.onUp(dice.one(40)); break;
+            case 6: case 7: case 8: { place(); did("drag", x / sc, y / sc); ev.onDown(x, y, dice.one(8), dice.one(6), false); const float dx = (dice.f() - .5f) * 90, dy = (dice.f() - .5f) * 90; for (int k = 0, n = 1 + dice.n(14); k < n; ++k) { x += dx; y += dy; ev.onMove(x, y, dice.one(8)); if (dice.one(6)) { now += 33; ev.onTimer(); ev.onPaint(g, false); } } if (!dice.one(25)) ev.onUp(); break; }
             case 9: case 10: place(); did("right-click", x / sc, y / sc); ev.onRight(x, y); break;
             case 11: case 12: { place(); const float d = dice.f() * 8 - 4; did("wheel", x / sc, y / sc, d); if (dice.one(3)) for (int k = 0; k < 9; ++k) { if (!ev.onScroll(x, y, d * 12)) ev.onWheel(x, y, d * .12f, false); } else ev.onWheel(x, y, d, dice.one(4)); break; } // a wheel, or two fingers on a trackpad
             case 13: ev.onMove(dice.f() * W, dice.f() * H, false); if (dice.one(6)) ev.onLeave(); break;
-            case 14: { if (window->find) window->inFind = kSought[dice.n(9)]; const int k = dice.n(7); did("key", (float)k); ev.onKey(k); break; } // from the search box, or straight to the window
+            case 14: { if (window->find) window->inFind = kSought[dice.n((int)std::size(kSought))]; const int k = dice.n(7); did("key", (float)k); ev.onKey(k); break; } // from the search box, or straight to the window
             case 15: now += 9000; break; // a while without anything
             case 16: if (dice.one(12)) { const std::string f = someFile(dice.one(2) ? ".tapparsaw" : ".wav"); did(("drops " + f.substr(f.size() > 40 ? f.size() - 40 : 0)).c_str()); ev.onDrop(f); } break;
             case 17: if (dice.one(6)) { did("a preset comes from the host"); h->ins.loadPreset(dice.n(kNumPresets)); } else if (dice.one(6)) { const auto d = h->ins.save(); h->ins.load(d.data(), d.size()); did("the host loads the project"); } else { const int q = dice.n(NumParams); h->ins.synth.set(q, dice.f()); did("the host turns", (float)q); } break;

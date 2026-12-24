@@ -30,6 +30,7 @@ static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate da
 - (BOOL)isDirectionInvertedFromDevice { return natural; } // the Mac's "natural" scrolling, on from the start: it turns every number round
 - (NSUInteger)modifierFlags { return held; }
 - (NSUInteger)momentumPhase { return rolls; }
+- (NSInteger)buttonNumber { return 2; } // as a press of the middle button
 @end
 @interface Paper : NSView // something else to draw on, top down like the window's own view
 @end

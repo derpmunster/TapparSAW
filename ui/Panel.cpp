@@ -90,14 +90,19 @@ public:
 
     void onTimer() override { if (ins.newer.exchange(false)) say(L"Made with a later TapparSAW. What this version doesn't know is left out, so it may sound different here"); if (previewNote >= 0 && (int32_t)(platform::ticks() - previewUntil) >= 0) previewStop(); show(); if (mic && mic->full()) stopRecording(true); }
     void onDown(float x, float y, bool shift, bool ctrl, bool twice) override { // a click beside the search box: the keys go back to playing and to the host, on every page (1.17; until then only on Presets)
-        win->searchBlur(); x /= scale(); y /= scale(); if (twice && downOn >= 0 && editing != downOn) return; downOn = editing; // the second click of two belongs to what the first one hit, not to the page it opened (1.17)
-        twiceNow = twice; if (handBusy()) up(); if (ctrl) { typeValue(x, y); return; } // the end of the last drag can get lost, when something else takes the mouse
-        endTyping(false); if (!twice || !dbl(x, y)) down(x, y, shift); settled();
+        win->searchBlur(); x /= scale(); y /= scale(); waits = false; if (twice && downOn >= 0 && editing != downOn) return; downOn = editing; // the second click of two belongs to what the first one hit, not to the page it opened (1.17)
+        twiceNow = twice; if (handBusy()) up(); endTyping(false); // the end of the last drag can get lost, when something else takes the mouse
+        if (ctrl && takesNumber(x, y)) { waits = true; waitX = x; waitY = y; win->capture(true); return; } // a click types a value, a drag turns in fine steps, as FL Studio's own knobs do (1.17). Anywhere else Ctrl changes nothing
+        if (!twice || !dbl(x, y)) down(x, y, shift); settled();
     }
-    void onMove(float x, float y, bool shift) override { move(x / scale(), y / scale(), shift); }
-    void onUp() override { up(); settled(); }
+    void onMove(float x, float y, bool fine) override {
+        x /= scale(); y /= scale(); if (waits) { if (std::hypot(x - waitX, y - waitY) < 3) return; waits = false; win->capture(false); down(waitX, waitY, false); }
+        move(x, y, fine);
+    }
+    void onUp(bool lost) override { const bool click = waits && !lost; waits = false; up(); if (click) typeValue(waitX, waitY); settled(); }
+    bool onReset(float x, float y) override { if (waits || handBusy()) return true; win->searchBlur(); endTyping(false); const bool had = reset(x / scale(), y / scale(), true); settled(); return had; }
     void onLeave() override { under(-1, false); }
-    void onRight(float x, float y) override { win->searchBlur(); if (!handBusy()) right(x / scale(), y / scale()); settled(); }
+    void onRight(float x, float y) override { win->searchBlur(); if (!waits && !handBusy()) right(x / scale(), y / scale()); settled(); }
     void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); settled(); }
     bool onScroll(float x, float y, float way) override { // row for row under the fingers (1.17): until 1.16 a list ran six times as far
         x /= scale(); y /= scale(); const int l = listAt(x, y); if (l < 0 || handBusy()) return false; scrollList(l, way / scale() / (l ? kBrRow : kChRow)); return true;
@@ -478,11 +483,13 @@ private:
         if (drawing) { drawing = false; host.stateChanged(); dirty(); }
         win->capture(false);
     }
-    bool dbl(float x, float y) {
-        if (kbShown && y >= H) { if (modBox().has(x, y)) { ins.synth.setWheel(0); show(); return true; } if (host.standalone() && tempoBox().has(x, y)) { askTempo(tempoBox()); return true; } return false; }
-        if ((waveOpen() && plot.has(x, y)) || (editing == VSeq && (chopPage || grid.has(x, y))) || buttonAt(x, y) >= 0) return false;
+    bool dbl(float x, float y) { if (typesTempo(x, y)) { askTempo(tempoBox()); return true; } return reset(x, y, false); }
+    // Sets back what is under the mouse. Not `all`: only where a second click is no part of the work, as it is on a slider that goes to the mouse, a marker or a list.
+    bool reset(float x, float y, bool all) {
+        if (kbShown && y >= H) { if (!modBox().has(x, y)) return false; ins.synth.setWheel(0); show(); return true; }
+        if ((waveOpen() && plot.has(x, y)) || (editing == VSeq && !chopPage && grid.has(x, y)) || buttonAt(x, y) >= 0) return false;
         if (editing == VFx && eq.has(x, y)) { const int k = pointAt(x, y); if (k < 0) return false; resetPoint(k); return true; }
-        const int c = ctlAt(x, y); if (c < 0 || ctls[c].t == Select || ctls[c].t == Ruler || ctls[c].t == Fader) return false;
+        const int c = ctlAt(x, y); if (c < 0 || (!all && (ctls[c].t == Select || ctls[c].t == Ruler || ctls[c].t == Fader))) return false;
         once(ctls[c].p, defaultNorm(ctls[c].p)); return true;
     }
     // The parameter behind whatever is under the mouse, or -1. Buttons that switch a parameter count too.
@@ -517,7 +524,7 @@ private:
     void wheel(float x, float y, float d, bool fine) {
         if (drag >= 0 || drawing || eqDrag || kbDrag) return;
         if (kbShown && y >= H) { if (modBox().has(x, y)) ins.synth.setWheel(std::clamp(ins.synth.wheelNow() + d * .05f, 0.f, 1.f)); else if (host.standalone() && tempoBox().has(x, y)) host.setTempo(std::clamp(std::round((host.tempo() + d * (fine ? .1 : 1)) * 10) / 10, 20., 300.)); show(); return; }
-        if (const int l = listAt(x, y); l >= 0) { scrollList(l, d * 3); return; } if (editing == VSeq && chopPage) return;
+        if (const int l = listAt(x, y); l >= 0) { scrollList(l, d * 3); return; }
         if (editing == VFx && eq.has(x, y)) { int k = pointAt(x, y); if (k < 0) k = eqPick; if (kEqPoints[k].q >= 0) { if (k != eqPick) { eqPick = k; relayout(); } once(kEqPoints[k].q, ins.synth.get(kEqPoints[k].q) - d * (fine ? .01f : .05f)); } return; }
         const int c = ctlAt(x, y); if (c < 0) return;
         const int p = ctls[c].p; const ParamInfo& i = kParams[p];
@@ -662,7 +669,8 @@ private:
     struct Row { int preset = 0; std::string file, name; Tags tags; int coll = 1; const Character* ch = nullptr; }; // preset > 0: built in; else an own file. coll: 1 factory, 2 my presets, 3 and up own categories. ch: measured (built-in presets)
     std::vector<Row> rows; std::vector<int> found; std::vector<std::string> colls; // colls: All, Factory, My presets, then own categories
     BrowseFilter bf; int coll = 0, pick = -1, top = 0, nearTo = -1; int counts[4][32] = {}; std::vector<std::string> favs, recents; Tags tagsNow; bool hearAll = false;
-    bool browsed = false, /* presets are being tried: the newest step for Undo is the sound from before */ trying = false, noUndo = false, twiceNow = false;
+    bool browsed = false, /* presets are being tried: the newest step for Undo is the sound from before */ trying = false, noUndo = false, twiceNow = false, waits = false; float waitX = 0, waitY = 0; // waits: Ctrl and a press on a control, not yet a click or a drag
+   
     static constexpr int kBrRows = 15, kChipHover = 5000, kRowHover = 5600; static constexpr float kBrTop = 144, kBrRow = 23, kFindX = kLeft, kFindW = 300, kListX = 332, kListW = 460, kHereX = 812;
     struct Chip { int list, i; Box b; }; std::vector<Chip> chips; float chipHead[4] = {}; // list: ByRole, ByStyle, ByLike or ByTrait
     Box listBox() const { return {kListX, kBrTop, kListW, kBrRow * kBrRows}; }
@@ -1005,7 +1013,7 @@ private:
         pushChops();
     }
     bool chopDown(float x, float y) {
-        const int a = chopAt(x, y); if (a < 0) return page.has(x, y);
+        const int a = chopAt(x, y); if (a < 0) return page.has(x, y) && ctlAt(x, y) < 0; // Variance is a knob like all others: in 1.16.0 a press on it ended here, and neither the mouse nor its wheel could turn it
         if (a >= 200) { toggleChopFav(chopFound[cs.page + a - 200]); return true; }
         if (a >= 100) { const int i = chopFound[cs.page + a - 100]; if (i == cs.chop && previewNote >= 0 && !twiceNow) { previewStop(); dirty(); } else chopTry(i); return true; }
         chopChoose(a); return true;
@@ -1332,8 +1340,10 @@ private:
     }
 
     // ---------- typing a value (Ctrl+click, Command+click on a Mac) ----------
+    bool typesTempo(float x, float y) const { return kbShown && host.standalone() && tempoBox().has(x, y); }
+    bool takesNumber(float x, float y) const { const int c = buttonAt(x, y) >= 0 ? -1 : ctlAt(x, y); return typesTempo(x, y) || (c >= 0 && ctls[c].t != Select); }
     void typeValue(float x, float y) {
-        if (kbShown && host.standalone() && tempoBox().has(x, y)) { askTempo(tempoBox()); return; }
+        if (typesTempo(x, y)) { askTempo(tempoBox()); return; }
         const int c = buttonAt(x, y) >= 0 ? -1 : ctlAt(x, y); if (c < 0 || ctls[c].t == Select) return;
         endTyping(false); typing = ctls[c].p; isTyping = true; char t[64]; formatValue(typing, ins.synth.get(typing), t, sizeof t); const Box& b = ctls[c].b;
         const float mid = ctls[c].t == Ruler ? std::clamp(x, b.x + 36, b.x + b.w - 36) : b.x + b.w / 2;

@@ -1,0 +1,46 @@
+// Every control on every page has to answer to everything a hand does with a knob: a drag, the wheel, a double click, Ctrl and a click to type, Ctrl and a drag for fine steps,
+// Alt and a click or the middle button to set it back, and the right button for the host's menu. Until 1.16 the Variance knob on the Axechops page knew neither the wheel nor the double click.
+//   dev/fuzz/run.sh builds and runs it, with a copy of ui/Panel.cpp whose class is open (Open.cpp)
+#define main windowMain
+#include "PanelFuzz.cpp" // a window that is not there
+#undef main
+#include "Open.cpp"
+struct Asked : Host { int asked = -1; bool paramMenu(int p, PanelWindow&, int, int) override { asked = p; return true; } };
+int main() {
+    home = getenv("HOME") ? getenv("HOME") : "/tmp"; for (const char* d : {"/Documents", "/Desktop"}) fs::create_directories(home + d); canClose = false; kept["Scale"] = 100; kept["Keyboard"] = 1; using P = PanelImpl;
+    auto h = std::make_unique<Asked>(); Synth& s = h->ins.synth; panel = Panel::create(nullptr, *h); auto* w = static_cast<P*>(panel); std::map<std::string, std::string> wrong; long tried = 0; std::map<int, int> seen;
+    for (int model : {0, 4, 12, 27}) for (int mode = 0; mode < 2; ++mode) for (int view : {P::VBrowse, P::VSynth, P::VSeq, P::VMorph, P::VFx, P::VUnison, P::VComp, P::VCtl, P::VOsc1, P::VOsc2, P::VOsc3}) for (int chop = 0; chop < (view == P::VSeq ? 2 : 1); ++chop) {
+        s.set(InsModel, toNorm(InsModel, (float)model)); s.set(SeqMode, (float)mode); w->changed(); w->endTyping(false); w->chopPage = chop; w->editing = view; w->relayout(); const auto all = w->ctls;
+        for (int i = 0; i < (int)all.size(); ++i) {
+            const auto& c = all[i]; if (c.view != view && c.view != P::VStrip) continue; const int p = c.p; float x = c.b.x + c.b.w / 2; const float y = c.b.y + c.b.h / 2, home = s.get(p); auto start = [&](float v) { s.set(p, v); w->changed(); if (c.t == P::Split) x = w->splitX(c); return s.get(p); }; if (c.t == P::Split) x = w->splitX(c); if (w->ctlAt(x, y) < 0) continue; // out of use now
+            const std::string who = "page " + std::to_string(view) + (chop ? ", Axechops" : "") + ", " + kParams[p].id; auto fail = [&](const char* what) { wrong.emplace(who + ": " + what, ""); }; if (w->ctlAt(x, y) != i || w->buttonAt(x, y) >= 0) { fail("something else lies over it"); continue; }
+            PanelEvents& ev = window->ev; const ParamInfo& k = kParams[p]; const bool list = c.t == P::Select, steps = k.kind == Kind::Choice || isCount(p) || p == O2Semi || p == O3Semi || P::isSync(p); const float mid = k.kind == Kind::Choice ? std::ceil(k.hi / 2) / k.hi : .43f, def = defaultNorm(p);
+            auto click = [&](bool ctrl, bool twice) { ev.onDown(x, y, false, ctrl, twice); ev.onUp(); }; auto drag = [&](bool ctrl) { ev.onDown(x, y, false, ctrl, false); for (int j = 1; j < 6; ++j) ev.onMove(x + j * 5, y - j * 5, ctrl); ev.onUp(); }; auto shut = [&] { const bool open = window->box; w->endTyping(false); window->box = false; return open; };
+            ++tried; ++seen[p]; now += 1000; float a = start(mid); ev.onWheel(x, y, 1, false); const float coarse = std::fabs(s.get(p) - a); if (coarse < 1e-5f) fail("the wheel does nothing");
+            if (!steps) { a = start(mid); ev.onWheel(x, y, 1, true); const float fine = std::fabs(s.get(p) - a); if (fine < 1e-6f || fine > coarse * .5f) fail("no fine steps on the wheel"); }
+            float way = 0; if (!list) { a = start(mid); drag(false); way = std::fabs(s.get(p) - a); if (way < 1e-5f) fail("a drag does nothing"); if (shut()) fail("a drag opens the box for typing"); }
+            if (!list && c.t != P::Ruler && c.t != P::Fader) { start(mid); click(false, false); click(false, true); if (std::fabs(s.get(p) - def) > 1e-4f) fail("a double click does not set it back"); shut(); }
+            now += 1000; start(mid); h->asked = -1; ev.onRight(x, y); if (h->asked != p) fail("the right button asks for another menu");
+            if (!list) { start(mid); click(true, false); if (!window->box || w->typing != p) fail("Ctrl and a click does not let you type"); shut(); }
+#ifndef BEFORE_117
+            if (!list) { a = start(mid); drag(true); const float slow = std::fabs(s.get(p) - a); if (shut()) fail("Ctrl and a drag opens the box for typing"); if (!steps && (c.t == P::Knob || c.t == P::Slider) && (slow < 1e-6f || slow > way * .5f)) fail("Ctrl and a drag is not finer"); }
+            start(mid); if (!ev.onReset(x, y) || std::fabs(s.get(p) - def) > 1e-4f) fail("Alt and a click does not set it back");
+#endif
+            if (w->ctls.size() != all.size()) { w->changed(); w->relayout(); } // a list may bring other knobs
+            start(home); if (w->editing != view) { fail("the page has changed"); w->editing = view; w->relayout(); }
+        }
+    }
+    { // the points of the equalizer, the mod wheel under the window and the app's tempo have habits of their own
+        w->endTyping(false); w->editing = P::VFx; w->relayout(); PanelEvents& ev = window->ev; auto at = [&](int k) { w->changed(); return std::make_pair(w->pointX(k), w->pointY(k)); }; auto freq = [&](int k) { return s.get(P::kEqPoints[k].freq); };
+        for (int k = 0; k < P::kPoints6; ++k) for (int way = 0; way < 3; ++way) {
+            const int f = P::kEqPoints[k].freq; s.set(f, k < 3 ? .3f + .05f * k : .6f + .05f * k); auto [x, y] = at(k); if (w->pointAt(x, y) != k) { s.set(f, defaultNorm(f)); continue; } const float a = freq(k); ++tried; const std::string who = "point " + std::to_string(k) + " of the equalizer: ";
+            ev.onDown(x, y, false, false, false); ev.onMove(x + 20, y - 10, false); ev.onUp(); if (std::fabs(freq(k) - a) < 1e-4f) wrong.emplace(who + "a drag does nothing", ""); std::tie(x, y) = at(k); now += 1000;
+            if (way == 0) { ev.onDown(x, y, false, false, false); ev.onUp(); ev.onDown(x, y, false, false, true); ev.onUp(); } else if (way == 1) ev.onDown(x, y, false, true, false), ev.onUp();
+#ifndef BEFORE_117
+            else ev.onReset(x, y);
+#endif
+            if (way != 1 && std::fabs(freq(k) - defaultNorm(f)) > 1e-4f) wrong.emplace(who + (way ? "Alt and a click does" : "a double click does") + " not set it back", ""); s.set(f, defaultNorm(f));
+        }
+    }
+    for (auto& f : wrong) printf("FAIL  %s\n", f.first.c_str()); printf("%ld controls tried, %zu different ones, %zu failed\n", tried, seen.size(), wrong.size()); return !wrong.empty();
+}

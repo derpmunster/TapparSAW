@@ -9,6 +9,7 @@
 #define NSShiftKeyMask NSEventModifierFlagShift
 #define NSControlKeyMask NSEventModifierFlagControl
 #define NSCommandKeyMask NSEventModifierFlagCommand
+#define NSAlternateKeyMask NSEventModifierFlagOption
 #define NSLeftMouseDown NSEventTypeLeftMouseDown
 #define NSLeftMouseUp NSEventTypeLeftMouseUp
 #define NSLeftMouseDragged NSEventTypeLeftMouseDragged

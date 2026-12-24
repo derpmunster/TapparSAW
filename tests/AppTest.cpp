@@ -131,6 +131,9 @@ int main() {
     { std::lock_guard<std::mutex> l(a.audio); a.player.ins.loadPreset(3); } a.midiNames = {"A keyboard that is gone"}; a.midiOn = {1}; a.midiOpen = {0}; a.inputs = {nullptr};
     a.player.midi(0xB0 | 64 << 8 | 127 << 16); a.player.midi(0x90 | 60 << 8 | 110 << 16); a.player.midi(0x80 | 60 << 8); Sleep(200); const bool down = a.player.pedalDown; tell(WM_DEVICECHANGE); const double t4 = within(1.5, [&] { return !a.player.pedalDown; });
     printf("      pedal down %d, up %.1f s after the keyboard was pulled out\n", (int)down, t4); bool rest = true; for (auto& n : a.player.notes) rest &= !n.held && !n.sustained; check(down && t4 >= 0 && rest, "a keyboard pulled out with the pedal down leaves no note hanging");
+    { // Alt pressed and let go, as after Alt and a click on a knob: the next key plays (1.17)
+      const HWND w = (HWND)a.panel->window(); auto key = [&](UINT m, int k, int scan, LPARAM more) { PostMessageW(w, m, k, 1 | scan << 16 | more); }; key(WM_SYSKEYDOWN, VK_MENU, 0x38, 1 << 29); key(WM_SYSKEYUP, VK_MENU, 0x38, (LPARAM)3 << 30); Sleep(300); key(WM_KEYDOWN, 'Z', 0x2C, 0); const bool plays = within(2, [&] { return a.held[0x2C] >= 0; }) >= 0;
+      key(WM_KEYUP, 'Z', 0x2C, (LPARAM)3 << 30); within(1, [&] { return a.held[0x2C] < 0; }); if (!plays) tell(WM_CANCELMODE); check(plays, "Alt alone does not take the next key from the notes"); }
     tell(WM_CLOSE); ui.join(); wchar_t f[MAX_PATH]; pretendFolder(nullptr, 0, nullptr, 0, f); const std::filesystem::path kept = std::filesystem::path(f) / L"TapparSAW" / L"Standalone.state";
     std::error_code e; check(!a.thread.joinable() && std::filesystem::file_size(kept, e) > 1000 && !std::filesystem::exists(std::filesystem::path(kept) += L".new", e), "it closes, and what was playing is kept");
     std::filesystem::remove(kept, e); return bad;

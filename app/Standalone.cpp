@@ -145,6 +145,7 @@ private:
         switch (m) {
             case WM_CREATE: wnd = h; panel = Panel::create(h, *this); return panel ? 0 : -1;
             case WM_SETFOCUS: if (panel) SetFocus((HWND)panel->window()); return 0;
+            case WM_SYSCOMMAND: if ((wp & 0xFFF0) == SC_KEYMENU && !lp) return 0; break; // Alt alone, or F10, would wait for a letter of a menu that this window doesn't have, and swallow the next note. Alt and the space bar still open the window's own (1.17)
             case WM_ACTIVATE: if (LOWORD(wp) == WA_INACTIVE) keysUp(); break;
             case WM_TIMER:
                 if (wp == 1) { scanMidi(); caption(); if (++beats % 5 == 0) saveState(); if (over.exchange(false)) startAudio(true); } // every 2 s; the sound is kept every 10 s. Windows doesn't tell when an output is free again, so one that could not be opened is tried anew (1.17)

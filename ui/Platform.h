@@ -22,11 +22,12 @@ struct PanelEvents {
     virtual void onPaintPart(Gdiplus::Graphics&, const Area& part) = 0; // for a system that keeps the picture itself: draws what is in this part, and nothing outside it counts as drawn (1.17)
     virtual void onTimer() = 0;
     virtual void onDown(float x, float y, bool shift, bool ctrl, bool twice) = 0;
-    virtual void onMove(float x, float y, bool shift) = 0;
-    virtual void onUp() = 0;
+    virtual void onMove(float x, float y, bool fine) = 0; // fine: Shift or Ctrl is held, on a Mac Shift or Command (Ctrl since 1.17, FL Studio's own key for it)
+    virtual void onUp(bool lost = false) = 0; // lost: the button is still down, but something else has taken the mouse
+    virtual bool onReset(float x, float y) = 0; // Alt and a click (Option on a Mac) or the middle button, FL Studio's ways to set a control back (1.17). False: nothing there that has a value
     virtual void onLeave() = 0;
     virtual void onRight(float x, float y) = 0;
-    virtual void onWheel(float x, float y, float steps, bool shift) = 0;
+    virtual void onWheel(float x, float y, float steps, bool fine) = 0;
     virtual bool onScroll(float, float, float) { return false; } // two fingers on a Mac's trackpad, how far they went, up is more than 0. True: a list under the mouse goes along with them. False: it is as good as a wheel
     virtual void onDrop(const std::string& path) = 0;
     virtual void onTyped(bool accepted) = 0;

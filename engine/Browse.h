@@ -64,7 +64,7 @@ struct Typed {
     struct Word { std::string as, one, close, here; };
     std::vector<Word> words;
     template <class Own> Typed(const std::string& query, Own own) {
-        const std::string q = plain(query); size_t a = 0;
+        std::string q = plain(query); size_t a = q.find("8 bit"); if (a != std::string::npos) q.erase(a + 1, 1); a = 0; // one word in two
         while (a < q.size()) {
             size_t b = q.find(' ', a); if (b == std::string::npos) b = q.size();
             Word w; w.as = q.substr(a, b - a); a = b + 1; if (w.as.empty()) continue;

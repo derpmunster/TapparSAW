@@ -395,20 +395,20 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     const ParamInfo& i = kParams[p];
     float v = toReal(p, n);
     if (i.kind == Kind::Choice) { std::snprintf(out, size, "%s", i.choices[(int)v]); return; }
-    if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { std::snprintf(out, size, i.kind == Kind::Bipolar ? "%+.0f %%" : "%.0f %%", v * 100); return; }
+    if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { v *= 100; std::snprintf(out, size, i.kind == Kind::Bipolar && std::fabs(v) > .5f ? "%+.0f %%" : "%.0f %%", std::fabs(v) > .5f ? v : 0.f); return; } // no sign before a 0 (1.17; it was "+0 %" and "-0 %")
     if (p == BendRange) { std::snprintf(out, size, "%.0f st", v); return; }
     if (p == SeqSteps) { std::snprintf(out, size, v < 1.5f ? "%.0f step" : "%.0f steps", v); return; }
     if (p == ArpOctaves) { std::snprintf(out, size, v < 1.5f ? "%.0f octave" : "%.0f octaves", v); return; }
     if (p == ArpRepeat) { std::snprintf(out, size, v < 1.5f ? "%.0f time" : "%.0f times", v); return; }
     if (isCount(p)) { std::snprintf(out, size, v < 1.5f ? "%.0f voice" : "%.0f voices", v); return; }
-    if (p == O2Semi || p == O3Semi) { std::snprintf(out, size, "%+.0f st", v); return; }
+    if (p == O2Semi || p == O3Semi) { std::snprintf(out, size, std::fabs(v) > .5f ? "%+.0f st" : "0 st", v); return; }
     const char* unit = i.unit;
     if (unit[0] == ':') { std::snprintf(out, size, "%.1f:1", v); return; }
-    if (v >= 1000 && unit[0] == 'H') { v /= 1000; unit = "kHz"; }
-    if (v >= 1000 && unit[0] == 'm') { v /= 1000; unit = "s"; }
-    const float a = std::fabs(v);
+    if (v >= 999.5f && unit[0] == 'H') { v /= 1000; unit = "kHz"; } // what rounds to 1000 Hz is 1.00 kHz, and the digits below change where the rounded number does
+    if (v >= 999.5f && unit[0] == 'm') { v /= 1000; unit = "s"; }
+    const float a = std::fabs(v); if (a < .005f) v = 0;
     if (i.kind == Kind::Time && a < .005f) { std::snprintf(out, size, "0 ms"); return; }
-    std::snprintf(out, size, a < 10 ? "%.2f %s" : a < 100 ? "%.1f %s" : "%.0f %s", v, unit);
+    std::snprintf(out, size, a < 9.995f ? "%.2f%s%s" : a < 99.95f ? "%.1f%s%s" : "%.0f%s%s", v, *unit ? " " : "", unit);
 }
 
 // Reads "1.2 kHz", "450", "-3 dB", "Saw". Returns false when it makes no sense.

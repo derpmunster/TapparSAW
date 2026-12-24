@@ -1,7 +1,7 @@
 #!/bin/bash
 # The VST3 (built by dev/vsttest.sh) in two real hosts, under Wine and without a sound card: Carla's engine (dev/carla.cpp) with three block sizes, and pluginval, Tracktion's tester that many
 # plugin makers use: bash dev/realhosts.sh [strictness 1-10] [first seed] [rounds]. All of it side by side in about 40 s. The Wine home is the one of the VST3 test, so not at the same time as dev/vsttest.sh or dev/fltest.sh 0.
-# Both are free programs under the GPL. They are fetched once into $HOSTS, by their hashes, and are no part of the repository. pluginval 1.0.3 and not 1.0.4: the newer one draws its own window in a way that hangs under Wine.
+# Both are free programs under the GPL. They are fetched once into $HOSTS, by their hashes, and are no part of the repository. pluginval 1.0.3 and not 1.0.4: the newer one draws its own window in a way that hangs under Wine. It may crash by itself once in a hundred runs (dev/pluginval.sh says why).
 cd "$(dirname "$0")/.." || exit 1; ROOT=$PWD level=${1:-10} first=${2:-1} rounds=${3:-2}; T=${HOSTS:-/tmp/realhosts}; home=/tmp/fl0; mkdir -p "$T/pluginval" "$T/carla/inc" "$T/out" "$T/dl"
 get() { [ -s "$2" ] || { curl -sSfL -o "$2.part" "$1" && echo "$3  $2.part" | sha256sum -c --quiet && mv "$2.part" "$2"; }; } # address, file, its sha256
 if [ ! -e "$T/pluginval/pluginval.exe" ]; then get https://github.com/Tracktion/pluginval/releases/download/v1.0.3/pluginval_Windows.zip "$T/dl/pluginval.zip" 4d83bde21aebaf4d52ec0ca6d9f0c7119ad4181288eb82da103fade31a8523ad || exit 1

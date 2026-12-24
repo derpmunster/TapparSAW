@@ -64,7 +64,7 @@ jobs:
       - run: ctest --test-dir build --output-on-failure -R niilbongo
       - if: always() # what the window did on a real Mac, also when all is well: menus and typing can only be seen here
         run: |
-          sed -n '/Testing: niilbongo_window/,/end time/p' build/Testing/Temporary/LastTest.log
+          sed -n '/Testing: niilbongo_window/,/end time/p; /Testing: niilbongo_fl_plugin/,/end time/p' build/Testing/Temporary/LastTest.log
       - run: |
           cd build/out-niilbongo
           codesign --force --sign - "FL Studio/NiilBongo/NiilBongo_x64.dylib"
@@ -77,7 +77,7 @@ jobs:
           zip -qry ../nb-mac-out.zip "FL Studio" VST3
       - uses: actions/upload-artifact@v4
         with: { name: nb-mac-out, path: build/nb-mac-out.zip }
-      - run: zip -qj build/nb-mac-open-test.zip build/niilbongo/NBOpenTest build/niilbongo/NBEngineTest
+      - run: zip -qj build/nb-mac-open-test.zip build/niilbongo/NBOpenTest build/niilbongo/NBMacHost build/niilbongo/NBEngineTest
       - uses: actions/upload-artifact@v4
         with: { name: nb-mac-open-test, path: build/nb-mac-open-test.zip }
       - uses: actions/upload-artifact@v4
@@ -92,6 +92,7 @@ jobs:
       - run: |
           sw_vers; uname -m; unzip -q dl/nb-mac-out/nb-mac-out.zip -d out; unzip -q dl/nb-mac-open-test/nb-mac-open-test.zip
           ./NBOpenTest "out/FL Studio/NiilBongo/NiilBongo_x64.dylib" out/VST3/NiilBongo.vst3
+          ./NBMacHost "$PWD/out/FL Studio/NiilBongo/NiilBongo_x64.dylib"
           ./NBEngineTest > engine.txt || { grep FAIL engine.txt; exit 1; }; tail -1 engine.txt
   mac-silicon: # and on Apple Silicon, with an older and the newest macOS. The zips do not wait for these (see mac): look at them before a release goes out
     needs: mac

@@ -14,6 +14,7 @@
 #include "../engine/Factory.h"
 #include "../engine/KitSwitch.h"
 #include "../ui/DrumPanel.h"
+#include <chrono>
 #include <mutex>
 
 using namespace Steinberg;
@@ -95,11 +96,12 @@ public:
     tresult PLUGIN_API setActive(TBool on) override { if (!on) { Lock l(m); d.flush(); } return SingleComponentEffect::setActive(on); }
 
     tresult PLUGIN_API process(ProcessData& data) override {
-        Lock l(m);
+        Lock l(m); if (fresh > 0) { fresh -= std::max((int)data.numSamples, 64); opened = clock(); }
+        const bool playing = data.processContext && (data.processContext->state & ProcessContext::kPlaying);
         if (data.inputParameterChanges) for (int32 i = 0, n = data.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = data.inputParameterChanges->getParameterData(i)) {
             int32 at; ParamValue v; const int32 c = q->getPointCount(); if (c <= 0 || q->getPoint(c - 1, at, v) != kResultOk || !std::isfinite(v)) continue;
             if (pid(q->getParameterId()) >= 0) d.set(pid(q->getParameterId()), (float)v);
-            else if (q->getParameterId() == kKitParam) pick(kitOf(v)); // the window redraws by itself
+            else if (q->getParameterId() == kKitParam && (playing || !justOpened())) pick(kitOf(v)); // the window redraws by itself
         }
         if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid)) d.setTempo(data.processContext->tempo);
         if (auto* c = data.processContext) d.transport((c->state & ProcessContext::kPlaying) && (c->state & ProcessContext::kProjectTimeMusicValid), c->projectTimeMusic); else d.transport(false, 0); // where the song is, for the groove
@@ -147,14 +149,14 @@ public:
         std::vector<uint8_t> data(size); const TSize got = r.readRaw(data.data(), size);
         if (got <= 0 || !nb::loadState(d, data.data(), (size_t)got)) return kResultFalse;
         int32_t list[2] = {}; if (got >= (TSize)sizeof list) std::memcpy(list, data.data() + got - sizeof list, sizeof list); if (list[0] == kListTag && list[1] >= 0 && list[1] < nb::kNumFactoryKits) listed = list[1];
-        sync();
+        fresh = (int)rate; opened = clock(); sync();
         if (componentHandler) componentHandler->restartComponent(kParamValuesChanged);
         return kResultOk;
     }
     tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override { // the host's own list and knobs, and what its automation did
         if (!std::isfinite(v)) return kInvalidArgument; if (id != kKitParam && id != kFxId) return SingleComponentEffect::setParamNormalized(id, v);
         // A kit or an FX state brings every other value along, so (1.0.14) the host reads them all again, whoever put it in: its list here, or its automation in process, which may have been first
-        if (synced == d.revision) { if (id == kKitParam) pick(kitOf(v)); else d.set(nb::kFxParam, (float)v); }
+        if (synced == d.revision) { if (id == kKitParam) { if (justOpened()) return kResultOk; pick(kitOf(v)); } else d.set(nb::kFxParam, (float)v); }
         const tresult r = SingleComponentEffect::setParamNormalized(id, v); bool old = synced != d.revision; for (int i = 0; i < nb::kNumParams && !old; ++i) old = std::fabs(getParamNormalized(vid(i)) - d.get(i)) > 1e-4;
         if (old) kitChanged(); return r;
     }
@@ -186,6 +188,12 @@ private:
     // 1.0.14: some hosts send every value back that they know, after opening a project for one. The kit that the list shows already is no wish for that kit then, and a kit of your own stays in
     void pick(int k) { if (listed.exchange(k) == k) return; bool other; { std::lock_guard<std::mutex> g(d.edit); other = k != nb::factoryIndexOf(d.kit); } if (other) nb::switchKit(d, nb::factoryKit(k)); }
     static int kitOf(ParamValue v) { return nb::kitAt(std::clamp((int)std::lround(v * (nb::kNumFactoryKits - 1)), 0, nb::kNumFactoryKits - 1)); }
+
+    // 1.0.14: Cubase sends an instrument a program of its own accord once it has opened a project, and others do so too. It needn't be the kit the project was saved with, and it would replace your own. So while the
+    // song stands a kit from the host counts for nothing in the first second of sound after a project was opened, and for a second behind it, when the same value comes to setParamNormalized. In a song that plays it counts always
+    bool justOpened() const { return clock() - opened < 1000; }
+    static int64_t clock() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+    std::atomic<int64_t> opened{-100000}; std::atomic<int> fresh{0}; // ms, and the samples that are left of that first second
 
     static constexpr int32_t kListTag = 0x3154534C; // "LST1"
     std::atomic<int> listed{0}; int synced = -1; // the kit that the host's list shows: the one that is in, or the last factory kit before your own. And the drums' revision when the host last read every value

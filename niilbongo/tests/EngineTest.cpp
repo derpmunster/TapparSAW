@@ -343,8 +343,8 @@ int main() {
         auto play = [&](const std::vector<Note>& notes, double secs, bool overlap, int* most = nullptr) { // overlap: the next key goes down a moment before the last one comes up, as fingers do
             auto d = std::make_unique<Drums>(); d->setSampleRate(sr);
             { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(21);
-              for (int pad : {(int)Left, (int)LeftTap, (int)Right}) { Pad& q = d->kit.pad[pad]; for (auto& l : q.layer) l.on = 0; Sound& l = q.layer[0]; l = Sound(); l.on = 1; l.model = Membrane; l.tune = 199; l.snap = 0; l.noise = pad == Left ? 1.f : .33f; l.noiseMode = (float)(pad == Left ? NoiseStir : NoiseWires); l.body = .6f; l.spread = pad == Left ? 1.f : .3f;
-                  l.attack = pad == Left ? .03f : .008f; l.decay = .6f; l.noiseDecay = pad == Left ? .09f : .3f; l.vary = .4f; q.fx.choke = pad == Right ? 6.f : 5.f; q.fx.level = pad == Left ? -26.f : -10.f; q.fx.reverb = q.fx.delay = 0; } }
+              for (int pad : {(int)Left, (int)LeftTap, (int)Right}) { Pad& q = d->kit.pad[pad]; for (auto& l : q.layer) l.on = 0; Sound& l = q.layer[0]; l = Sound(); l.on = 1; l.model = Membrane; l.tune = 199; l.snap = 0; l.noise = pad == Left ? 1.f : .0825f; l.noiseMode = (float)(pad == Left ? NoiseStir : NoiseWires); l.body = .6f; l.spread = pad == Left ? 1.f : .3f;
+                  l.attack = pad == Left ? .03f : .008f; l.decay = .6f; l.noiseDecay = pad == Left ? .09f : .3f; l.vary = .4f; q.fx.choke = pad == Right ? 6.f : 5.f; q.fx.level = pad == Left ? -26.f : 11.f; l.level = pad == Left ? 1.f : 2.f; q.fx.reverb = q.fx.delay = 0; } }
             struct Event { long at; bool on; int pad; float vel; }; std::vector<Event> ev;
             for (const Note& n : notes) { ev.push_back({std::lround(n.on * sr / 64) * 2 + (overlap ? 0 : 1), true, n.pad, n.vel}); ev.push_back({std::lround(n.off * sr / 64) * 2 + (overlap ? 1 : 0), false, n.pad, 0}); }
             std::sort(ev.begin(), ev.end(), [](const Event& a, const Event& b) { return a.at < b.at; });
@@ -369,6 +369,10 @@ int main() {
         auto crossings = [](const std::vector<float>& x) { int c = 0; for (size_t i = 24000; i < x.size(); ++i) c += (x[i - 1] < 0) != (x[i] < 0); return c / (double)(x.size() - 24000); };
         std::vector<Note> slow, fast; for (int i = 0; i < 2; ++i) slow.push_back({Left, (double)i, i + 1., .5f}); for (int i = 0; i < 5; ++i) fast.push_back({Left, i * .4, (i + 1) * .4, .5f});
         const auto a = play(slow, 2, true), b = play(fast, 2, true); check(crossings(b) > 1.25 * crossings(a) && middle(levels(b, .5, 1.9)) > middle(levels(a, .5, 1.9)) + 3, "a shorter stroke moves the brush faster: brighter and louder");
+        { // whatever a layer is made of, its noise can be changed without a shock: the taps were 20 to 40 dB louder than any other sound on every model
+          float top = 0, low = 9; int worst = 0; for (int c = 0; c < Hit * kNumNoiseModes; ++c) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); Pad& q = d->kit.pad[0]; for (auto& l : q.layer) l.on = 0; Sound& l = q.layer[0]; l = Sound(); l.on = 1; l.noise = 1; l.model = (float)(c / kNumNoiseModes); l.noiseMode = (float)(c % kNumNoiseModes); q.fx.output = 1; }
+              std::vector<float> out[4]; float* o[4]; for (int k = 0; k < 4; ++k) out[k].resize(256), o[k] = out[k].data(); float x = 0; d->tap(0, 1); for (int b = 0; b < 48; ++b) { d->render(o, 2, 256); for (int k = 2; k < 4; ++k) for (float v : out[k]) x = std::max(x, std::fabs(v)); } if (x > top) top = x, worst = c; low = std::min(low, x); }
+          char say[200]; std::snprintf(say, sizeof say, "every model plays with every kind of noise at a sane level (peaks %.2f to %.2f, the loudest model %d with noise %d)", low, top, worst / kNumNoiseModes, worst % kNumNoiseModes); check(top < 3.5f && low > .2f, say); }
     }
     { // 1.0.11: the Touch page's six knobs: 50 % is the kit as made; saved with the project and the kit file; the groove ones reshape a playing groove
         auto padOf = [](const Kit& k, const char* name) { for (int i = 0; i < kPads; ++i) if (!std::strcmp(k.pad[i].name, name)) return i; return -1; };
@@ -499,6 +503,14 @@ int main() {
         auto free = [](const std::string& name, const std::vector<std::string>& there, size_t most = 31) { return freeName(name, most, [&](const std::string& n) { return std::find(there.begin(), there.end(), n) != there.end(); }); };
         check(free("House", {}) == "House" && free("House", {"House"}) == "House (2)" && free("House", {"House", "House (2)"}) == "House (3)" && free("House (2)", {"House (2)"}) == "House (3)" && free("Kick (808)", {"Kick (808)"}) == "Kick (808) (2)" && free("(2)", {"(2)"}) == "(2) (2)", "the next kit of a name gets the next number");
         std::string dots; for (int i = 0; i < 15; ++i) dots += "\xC3\xA4"; const std::string cut = free(dots, {dots}); check(cut.size() <= 31 && isText(cut.c_str()) && cut.substr(cut.size() - 4) == " (2)" && freeName("House", 31, [](const std::string&) { return true; }).empty(), "a long name makes room for it by whole letters, and where every number is taken there is none");
+    }
+    { // a kit made with a newer version (1.1.0): what this one doesn't have is silent, and is counted, so that the window can say so. The nearest model would be another sound
+        Kit k = factoryKit(0); for (int i = 0; i < 6; ++i) for (int l = 1; l < kLayers; ++l) k.pad[i].layer[l].on = 0; const Kit was = k; auto one = [&](int i) -> Sound& { Sound& s = k.pad[i].layer[0]; s.on = 1; return s; };
+        one(0).model = kNumModels; one(1).noiseMode = kNumNoiseModes; one(1).noise = .5f; one(1).model = Sine; one(2).model = Bronze; one(2).pitch = kNumBronzes; one(3).model = Hit; one(3).pitch = kHitCount; // four of the future
+        one(4).model = Hit; one(4).pitch = kHitCount - 1; one(4).noiseMode = kNumNoiseModes - 1; one(5).model = Bronze; one(5).pitch = kNumBronzes - 1; // and two of today
+        Kit in; int newer = 0; const auto d = saveKitAll(k); const bool read = loadKitAll(in, d.data(), d.size(), &newer); bool rest = true; for (int i = 6; i < kPads; ++i) rest &= !std::memcmp(in.pad[i].layer, was.pad[i].layer, sizeof was.pad[i].layer);
+        check(read && newer == 4 && in.pad[0].layer[0].on == 0 && in.pad[1].layer[0].on == 1 && in.pad[1].layer[0].noise == 0 && in.pad[2].layer[0].on == 0 && in.pad[3].layer[0].on == 0 && in.pad[4].layer[0].on == 1 && in.pad[5].layer[0].on == 1 && rest, "what a newer version has added to a kit is silent, and the rest plays");
+        newer = 0; for (int i = 0; i < kNumFactoryKits; ++i) { const auto f = saveKitAll(factoryKit(i)); loadKitAll(in, f.data(), f.size(), &newer); } Pad p; int alone = 0; const bool nothing = !padFromText(padToText(k.pad[0]), p, &alone); check(newer == 0 && nothing && alone == 1, "no kit of this version is newer than itself, and a sound with nothing left to play isn't taken");
     }
     { // 1.0.13: hand drums are played by two hands on one skin
         using Stroke = std::pair<double, const char*>;

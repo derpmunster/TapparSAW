@@ -89,5 +89,6 @@ static void filesOnTheDesk() {
     std::error_code ec; fs::create_directories(fs::u8path(home + "/files"), ec); auto put = [&](const char* name, const std::string& s) { std::ofstream(home + "/files/" + name, std::ios::binary) << s; };
     for (int k : {0, 5, 21}) { saveKitFile(home + "/files/kit" + std::to_string(k) + ".niilbongo", factoryKit(k)); savePadFile(home + "/files/pad" + std::to_string(k) + ".niilpad", factoryKit(k).pad[2]); }
     savePackFile(home + "/files/pack.niilkits", "A pack", {home + "/files/kit0.niilbongo", home + "/files/kit5.niilbongo"}); put("empty.niilbongo", ""); put("noise.niilbongo", std::string(5000, '\x7f')); put("text.txt", "NIILBONGO:AAAA"); std::string half; { std::ifstream f(home + "/files/kit5.niilbongo", std::ios::binary); half.assign(std::istreambuf_iterator<char>(f), {}); } put("half.niilbongo", half.substr(0, half.size() / 2)); put("half.niilpad", half.substr(0, 900)); put("half.niilkits", half);
+    Kit k = factoryKit(3); for (int i = 0; i < kPads; i += 3) k.pad[i].layer[0].model = kNumModels + i; saveKitFile(home + "/files/newer.niilbongo", k); savePadFile(home + "/files/newer.niilpad", k.pad[0]); // made with a version to come
 }
     

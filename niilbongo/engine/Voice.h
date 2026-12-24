@@ -13,6 +13,7 @@
 #include "Hits.h"
 
 namespace nb {
+static_assert(kNumBronzes == kCymbalsMade && kHitCount == kHitsMade, "loadKit has to know how many cymbals and hits there are (Kit.h)");
 
 // Mode frequencies as ratios of the lowest. Membrane: the zeros of Bessel functions; Plate: a thin square plate;
 // Bar: a free bar (xylophone without tuning); Bell: a church bell's hum, prime, tierce, quint, nominal and above.
@@ -159,7 +160,7 @@ public:
         else if (p.body <= 0) { p.attack *= 1 + vt * soft * .8f; p.noiseDecay *= 1 - vt * soft * .25f; } // noise alone (shakers, claps, brushes): a gentler, shorter shake
         noiseMode = model == Hit ? (int)NoiseBand : std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1); holds = 0; // a cinematic hit brings its own noise
         if (noiseMode == NoiseStir) { land(s, velocity); return; } // 1.1.0: a brush that stays on the head has a life of its own
-        if (noiseMode == NoiseWires) p.body *= kHead * std::pow(std::max(velocity, .02f), 1.8f * vt); // 1.1.0: a soft tap of a brush is mostly its wires, a firm one opens the drum
+        if (noiseMode == NoiseWires) p.body *= ((model >= Membrane && model <= Bell) || model == Block ? kHead : 1.f) * std::pow(std::max(velocity, .02f), 1.8f * vt); // 1.1.0: a soft tap of a brush is mostly its wires, a firm one opens the drum
         if (character != 0 && model != Bronze && model != Hit) setCharacter(); else haze = false;
         ph[0] = ph[1] = 0; for (int i = 0; i < 6; ++i) mph[i] = rng.next() * .5f + .5f;
         for (auto& m : mode) m = {};
@@ -605,7 +606,7 @@ private:
     // a moment, falls over Noise decay, and the last wires whisper on. Body is the drum (a soft tap is mostly wires, see start()), Noise the wires,
     // Noise reso how rough the landing is. Measured on a jazz drummer's strokes, from the skip notes to the accents, in seven octaves and six steps
     // of time, and in the notes his snare drum rings in.
-    static constexpr float kHead = 67; // the head's notes share one stroke between them
+    static constexpr float kHead = 2.09375f; // the models that the wires push: the head's notes share one stroke between them. So a tap is about as loud as another sound of the same settings
     void setWires(float vel) {
         clearWires(); auto u = [&] { return rng.next() * .5f + .5f; }; const float over = std::max(.002f, p.attack) * (1.25f - .35f * vel); auto fall = [&](float seconds) { return std::exp(-1 / (seconds * sr)); };
         nLand = landing = 5 + (int)(u() * 3.99f); float sum = 0;
@@ -613,7 +614,7 @@ private:
         for (int i = 0; i < nLand; ++i) landAmp[i] /= sum;
         contact = tip = whisper = 0; tipK = fall(.0016f); dragK = fall(std::max(.01f, p.noiseDecay) / 6.9f); whisperK = fall(std::max(.04f, 4 * p.noiseDecay) / 6.9f);
         dragAt = (int)(sr * (1.2f * over + std::min(.01f, .12f * p.noiseDecay))); // the splash falls from here
-        wireH = 1 - std::exp(-kTau * 95 / fr); wireG = 4.4f; brushAt = 0; sway = {}; nf.clear(); nf.tune(.7f * p.tune, .7f, fr);
+        wireH = 1 - std::exp(-kTau * 95 / fr); wireG = .55f; brushAt = 0; sway = {}; nf.clear(); nf.tune(.7f * p.tune, .7f, fr);
     }
     float landWires() { float a = 0; for (; landing > 0 && t >= (uint64_t)landAt[nLand - landing]; --landing) a += landAmp[nLand - landing]; contact += a; tip += a * (1 + 2 * p.noiseRes); return a; } // the push of the wires that land now
     float tapWires() {

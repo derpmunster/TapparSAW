@@ -30,6 +30,7 @@ inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High
 // 1.1.0: how many of each list the window's knobs offer. The last ones are made and play, but they come to the window with their kits and not before.
 // A sound that has one shows it, with its own knobs. kNumModels and kNumNoiseModes offer them all
 constexpr int kModelsOffered = Hit, kNoisesOffered = NoiseStir;
+constexpr int kCymbalsMade = 53, kHitsMade = 17; // how many cymbals (Bronze.h) and hits (FactoryHits.h) there are, for loadKit. Voice.h checks it
 
 // One sound: what plays when a pad is hit within a velocity range. All values in real units.
 struct Sound {
@@ -351,8 +352,8 @@ inline std::vector<uint8_t> saveKit(const Kit& k) {
     for (const Pad& p : k.pad) { put(p.name, sizeof p.name); putF(o, p.fx.f(), PadFx::kCount); const int32_t n = kLayers; put(&n, 4); for (const Sound& s : p.layer) putF(o, s.f(), Sound::kCount); }
     return o;
 }
-// Returns false and leaves the kit alone if the data is not a kit.
-inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = nullptr) {
+// Returns false and leaves the kit alone if the data is not a kit. newer: how many of its sounds only a newer version has (they are added to the count).
+inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = nullptr, int* newer = nullptr) {
     size_t at = 0; auto get = [&](void* p, size_t n) { if (size - at < n || at > size) return false; if (n) std::memcpy(p, d + at, n); at += n; return true; };
     int32_t last = 0; // how many fields the list just read had
     auto getF = [&](float* f, int n) { int32_t c; if (!get(&c, 4) || c < 0 || c > 4096) return false; last = c; std::vector<float> t(c); if (!get(t.data(), (size_t)c * 4)) return false; for (int i = 0; i < std::min(c, n); ++i) if (std::isfinite(t[i])) f[i] = t[i]; return true; };
@@ -367,6 +368,11 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
         for (int l = 0; l < n; ++l) { Sound s; if (!getF(s.f(), Sound::kCount)) return false; if (l < kLayers) p.layer[l] = s; }
         if (i < kPads) k.pad[i] = p;
     }
+    // 1.1.0: a model, a noise, a cymbal or a hit that a newer version has added is silent here. The nearest number that this version knows would be another sound
+    for (Pad& p : k.pad) for (Sound& s : p.layer) if (s.on > .5f) {
+        const auto past = [](float number, int count) { return number > count - .5f; }; const auto is = [&s](int model) { return std::fabs(s.model - model) < .5f; };
+        const bool sound = past(s.model, kNumModels) || (is(Bronze) && past(s.pitch, kCymbalsMade)) || (is(Hit) && past(s.pitch, kHitsMade)), noise = s.noise > 0 && past(s.noiseMode, kNumNoiseModes);
+        if (sound) s.on = 0; if (noise) s.noise = 0; if (newer) *newer += sound || noise; }
     // keep every value in range, whatever the file says
     for (int m = 0; m < kNumMaster; ++m) k.master[m] = std::clamp(k.master[m], kMasterFields[m].lo, kMasterFields[m].hi);
     for (Pad& p : k.pad) {

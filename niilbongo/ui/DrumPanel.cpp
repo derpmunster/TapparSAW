@@ -276,17 +276,20 @@ public:
     }
     // A kit, a whole category of kits or a pad's sound, from a file dropped on the window or picked in the menu (1.0.3). What is kept goes beside your own (1.1.0)
     void openFile(const std::string& path, bool keep) {
-        std::string category; std::vector<Kit> pack; Kit k; Pad snd;
-        if (loadPackFile(path, category, pack)) {
+        std::string category; std::vector<Kit> pack; Kit k; Pad snd; int newer = 0;
+        if (loadPackFile(path, category, pack, &newer)) {
             int n = 0, second = 0; bool first = false; for (Kit& one : pack) { const std::string was = one.name; const bool in = settleKit(one, category, false, false) && !install(one, category).empty(); n += in; second += in && was != one.name; if (&one == &pack[0]) first = in; }
             useKit(pack[0]); if (first) kitIsIn(category);
             std::wstring say = std::to_wstring(n) + (n == 1 ? L" kit is" : L" kits are") + L" now under My kits > " + toWide(category) + L"."; if (second) say += L" " + std::to_wstring(second) + L" of them got a number behind the name, because you have another kit of that name.";
-            if (const int left = (int)pack.size() - n) say += L" " + std::to_wstring(left) + L" could not be saved. Is the disk full?"; message(say.c_str());
+            if (const int left = (int)pack.size() - n) say += L" " + std::to_wstring(left) + L" could not be saved. Is the disk full?"; message(say.c_str()); tellNewer(newer);
         }
-        else if (fs::u8path(path).extension() == ".niilpad") { if (loadPadFile(path, snd)) { if (keep && !under(soundsFolder(), path, category)) saveSound(snd, "", false); useSound(snd); } else message(L"This file is not a NiilBongo sound."); }
-        else if (loadKitFile(path, k)) { bool mine = under(folder(), path, category), lost = false; if (keep && !mine) { mine = settleKit(k, "", false, false) && !install(k).empty(); lost = !mine; } useKit(k); if (mine) kitIsIn(category); if (lost) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); }
+        else if (fs::u8path(path).extension() == ".niilpad") { if (loadPadFile(path, snd, &newer)) { if (keep && !under(soundsFolder(), path, category)) saveSound(snd, "", false); useSound(snd); tellNewer(newer); } else message(newer ? kNeedsNewer : L"This file is not a NiilBongo sound."); }
+        else if (loadKitFile(path, k, &newer)) { bool mine = under(folder(), path, category), lost = false; if (keep && !mine) { mine = settleKit(k, "", false, false) && !install(k).empty(); lost = !mine; } useKit(k); if (mine) kitIsIn(category); if (lost) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); tellNewer(newer); }
         else message(L"This file is not a NiilBongo kit, category or sound.");
     }
+    // 1.1.0: a kit or a sound that somebody made with a newer version
+    static constexpr const wchar_t* kNeedsNewer = L"This sound was made with a newer NiilBongo, and this version cannot play it.";
+    void tellNewer(int sounds) { if (sounds) message(L"This was made with a newer NiilBongo. The sounds that this version does not have stay silent."); }
     void useSound(const Pad& snd) { { std::lock_guard<std::mutex> g(d.edit); putSound(pad(), snd); } host.kitChanged(); changed(); }
     Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
 
@@ -593,14 +596,14 @@ private:
         if (r >= 5000 && (r - 5000) / 2 < (int)cats.size()) { const std::string& c = cats[(r - 5000) / 2];
             if ((r - 5000) % 2 == 0) saveKitAs(d.kit.name, c, L"The kit could not be saved there.");
             else { std::vector<std::string> in; for (const auto& f : files) if (f.category == c) in.push_back(f.path); const std::string f = platform::documents() + "/NiilBongo/Shared/" + safeName(c.c_str()) + ".niilbongo"; if (savePackFile(f, c, in)) platform::revealFile(f); else message(L"The category could not be written to Documents/NiilBongo/Shared."); } }
-        else if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; if (loadKitFile(files[r - 1000].path, k)) { useKit(k); kitCategory = files[r - 1000].category; kitFile = files[r - 1000].name; } else message(L"This file is not a NiilBongo kit, category or sound."); }
+        else if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; int newer = 0; if (loadKitFile(files[r - 1000].path, k, &newer)) { useKit(k); kitCategory = files[r - 1000].category; kitFile = files[r - 1000].name; tellNewer(newer); } else message(L"This file is not a NiilBongo kit, category or sound."); }
         else if (r == 8) startTyping(CategoryName, L"New category", btn[BKit]);
         else if (r >= 100 && r < 100 + kNumFactoryKits) useKit(factoryKit(r - 100));
         else if (r == 1) startTyping(KitName, toWide(d.kit.name), btn[BKit]);
         else if (r == 2) { const std::string f = askOpen({"niilbongo", "niilpad", "txt"}); if (!f.empty()) openFile(f, false); }
         else if (r == 3) { std::error_code ec; fs::create_directories(fs::u8path(folder()), ec); platform::reveal(folder()); }
         else if (r == 4) platform::copyText(kitToText(d.kit));
-        else if (r == 5) { Kit k; if (kitFromText(platform::clipboardText(), k)) useKit(k); else message(L"The clipboard does not hold a NiilBongo kit. Copy the whole text that starts with NIILBONGO: and try again."); }
+        else if (r == 5) { Kit k; int newer = 0; if (kitFromText(platform::clipboardText(), k, &newer)) { useKit(k); tellNewer(newer); } else message(L"The clipboard does not hold a NiilBongo kit. Copy the whole text that starts with NIILBONGO: and try again."); }
         else if (r == 6) { Kit k; std::snprintf(k.name, sizeof k.name, "New kit"); useKit(k); }
         else if (r == 7) { Kit k = d.kit; if (k.kind != UserKit && factoryIndex() >= 0) k.kind = UserKit; const std::string f = settleKit(k, kitCategory, true, false) ? install(k, kitCategory) : ""; if (f.empty()) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); else platform::revealFile(f); }
     }
@@ -662,11 +665,11 @@ private:
         else if (r == 5) { tab = TabPad; layout(); dirty(); startTyping(SoundName, toWide(pad().name), btn[BName]); }
         else if (r == 6) { std::string f; if (saveSound(pad(), "", false, &f)) platform::revealFile(f); }
         else if (r == 7) platform::copyText(padToText(pad()));
-        else if (r == 8) { Pad p; if (padFromText(platform::clipboardText(), p)) useSound(p); else message(L"The clipboard does not hold a NiilBongo sound. Copy the whole text that starts with NIILPAD: and try again."); }
+        else if (r == 8) { Pad p; int newer = 0; if (padFromText(platform::clipboardText(), p, &newer)) { useSound(p); tellNewer(newer); } else message(newer ? kNeedsNewer : L"The clipboard does not hold a NiilBongo sound. Copy the whole text that starts with NIILPAD: and try again."); }
         else if (r >= 100 && r < 100 + host.outputs()) sendPad(r - 100);
         else if (r == 9) { std::error_code ec; fs::create_directories(fs::u8path(soundsFolder()), ec); platform::reveal(soundsFolder()); }
         else if (r >= 10000 && r < 10000 + kNumFactoryKits * kPads) { const Kit kit = factoryKit((r - 10000) / kPads); useSound(kit.pad[(r - 10000) % kPads]); }
-        else if (r >= 1000 && r - 1000 < (int)files.size()) { Pad p; if (loadPadFile(files[r - 1000].path, p)) useSound(p); else message(L"This file is not a NiilBongo sound."); }
+        else if (r >= 1000 && r - 1000 < (int)files.size()) { Pad p; int newer = 0; if (loadPadFile(files[r - 1000].path, p, &newer)) { useSound(p); tellNewer(newer); } else message(newer ? kNeedsNewer : L"This file is not a NiilBongo sound."); }
     }
     void layerMenu(int x, int y) {
         std::vector<MenuItem> m = {{1, L"Copy layer"}, {2, L"Paste layer"}, {3, L"Split velocity evenly between the layers"}}; m[1].grayed = !haveLayer;

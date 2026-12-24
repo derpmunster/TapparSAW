@@ -10,7 +10,7 @@ namespace fs = std::filesystem;
 
 // 1.0.8: a kit with its four FX states after it. Versions before 1.0.8 read the kit and leave the rest.
 inline std::vector<uint8_t> saveKitAll(const Kit& k) { auto o = saveKit(k); putRest(o, k); return o; } // 1.0.11: and the Touch knobs, 1.0.13: and the tuning knobs and AGGRO's levels
-inline bool loadKitAll(Kit& out, const uint8_t* d, size_t size) { size_t used = 0; Kit k; if (!loadKit(k, d, size, &used)) return false; getRest(k, d + used, size - used); out = k; return true; }
+inline bool loadKitAll(Kit& out, const uint8_t* d, size_t size, int* newer = nullptr) { size_t used = 0; Kit k; if (!loadKit(k, d, size, &used, newer)) return false; getRest(k, d + used, size - used); out = k; return true; }
 // A whole file, or what was there before (1.1.0): it is written beside the old one and then takes its place. Until then a
 // disk that was full emptied the kit that was being saved again, and the last bytes could be missing without a word
 inline bool writeFile(const fs::path& path, const std::vector<uint8_t>& d) {
@@ -44,13 +44,13 @@ inline std::string kitToText(const Kit& k) {
     for (size_t i = 0; i < z.size(); i += 3) { const uint32_t v = z[i] << 16 | (i + 1 < z.size() ? z[i + 1] << 8 : 0) | (i + 2 < z.size() ? z[i + 2] : 0); s += t[v >> 18]; s += t[v >> 12 & 63]; s += i + 1 < z.size() ? t[v >> 6 & 63] : '='; s += i + 2 < z.size() ? t[v & 63] : '='; }
     return s;
 }
-inline bool kitFromText(const std::string& text, Kit& out) {
+inline bool kitFromText(const std::string& text, Kit& out, int* newer = nullptr) {
     const size_t at = text.find("NIILBONGO:"); if (at == std::string::npos) return false;
     std::vector<uint8_t> z; uint32_t v = 0; int bits = 0;
     for (size_t i = at + 10; i < text.size(); ++i) { const char c = text[i]; int x; if (c >= 'A' && c <= 'Z') x = c - 'A'; else if (c >= 'a' && c <= 'z') x = c - 'a' + 26; else if (c >= '0' && c <= '9') x = c - '0' + 52; else if (c == '+') x = 62; else if (c == '/') x = 63; else if (c == '=' ) break; else continue;
         v = v << 6 | (uint32_t)x; bits += 6; if (bits >= 8) { bits -= 8; z.push_back((uint8_t)(v >> bits)); } }
     std::vector<uint8_t> d; for (size_t i = 0; i < z.size(); ++i) { if (z[i] == 0) { if (++i >= z.size()) return false; d.insert(d.end(), z[i], (uint8_t)0); } else d.push_back(z[i]); if (d.size() > (1u << 22)) return false; }
-    return loadKitAll(out, d.data(), d.size());
+    return loadKitAll(out, d.data(), d.size(), newer);
 }
 
 // Interleaved stereo as a 24-bit WAV
@@ -67,10 +67,10 @@ inline std::vector<uint8_t> readFile(const std::string& path, uintmax_t most) {
     std::error_code ec; const fs::path p = fs::u8path(path); const uintmax_t size = fs::file_size(p, ec); if (ec || size > most) return {};
     std::vector<uint8_t> d((size_t)size); std::ifstream f(p, std::ios::binary); f.read((char*)d.data(), (std::streamsize)size); d.resize((size_t)f.gcount()); return d;
 }
-inline bool loadKitFile(const std::string& path, Kit& out) {
+inline bool loadKitFile(const std::string& path, Kit& out, int* newer = nullptr) { // newer: see loadKit
     const std::vector<uint8_t> d = readFile(path, 1u << 23);
-    if (d.size() > 10 && !std::memcmp(d.data(), "NIILBONGO:", 10)) { return kitFromText(std::string(d.begin(), d.end()), out); }
-    return loadKitAll(out, d.data(), d.size());
+    if (d.size() > 10 && !std::memcmp(d.data(), "NIILBONGO:", 10)) { return kitFromText(std::string(d.begin(), d.end()), out, newer); }
+    return loadKitAll(out, d.data(), d.size(), newer);
 }
 
 // ---- the library (1.0.3, Eetu: file-based presets, easy to collect and share) --------------------------------
@@ -102,11 +102,11 @@ inline void splitCategory(const std::string& typed, std::string& category, std::
 // A pad's sound as a file: a kit whose first pad is the sound, so it is saved and versioned exactly as kits are
 inline Kit padAsKit(const Pad& p) { Kit k; k.pad[0] = p; k.pad[0].fx.note = (float)kFirstNote; setName(k.name, p.name[0] ? p.name : "Sound"); return k; }
 inline bool savePadFile(const std::string& path, const Pad& p) { return saveKitFile(path, padAsKit(p)); }
-inline bool loadPadFile(const std::string& path, Pad& out) { Kit k; if (!loadKitFile(path, k) || k.pad[0].layers() == 0) return false; out = k.pad[0]; return true; }
+inline bool loadPadFile(const std::string& path, Pad& out, int* newer = nullptr) { Kit k; if (!loadKitFile(path, k, newer) || k.pad[0].layers() == 0) return false; out = k.pad[0]; return true; }
 inline std::string padToText(const Pad& p) { return "NIILPAD:" + kitToText(padAsKit(p)).substr(10); }
-inline bool padFromText(const std::string& text, Pad& out) {
+inline bool padFromText(const std::string& text, Pad& out, int* newer = nullptr) {
     const size_t at = text.find("NIILPAD:"); if (at == std::string::npos) return false;
-    Kit k; if (!kitFromText("NIILBONGO:" + text.substr(at + 8), k) || k.pad[0].layers() == 0) return false; out = k.pad[0]; return true;
+    Kit k; if (!kitFromText("NIILBONGO:" + text.substr(at + 8), k, newer) || k.pad[0].layers() == 0) return false; out = k.pad[0]; return true;
 }
 // ---- a file of yours is never replaced by accident (1.1.0) ----
 // Until 1.1.0 a kit or a sound that was saved, shared or dropped on the window took the place of any other that had its name, without a word: every kit has a pad called Kick.
@@ -136,13 +136,13 @@ inline bool savePackFile(const std::string& path, const std::string& category, c
     std::error_code ec; fs::create_directories(fs::u8path(path).parent_path(), ec);
     return writeFile(fs::u8path(path), o);
 }
-inline bool loadPackFile(const std::string& path, std::string& category, std::vector<Kit>& kits) {
+inline bool loadPackFile(const std::string& path, std::string& category, std::vector<Kit>& kits, int* newer = nullptr) {
     const std::vector<uint8_t> d = readFile(path, 1u << 28); size_t at = 8;
     if (d.size() < 16 || std::memcmp(d.data(), "NBPACK1\n", 8)) return false;
     auto u32 = [&](uint32_t& v) { if (at + 4 > d.size()) return false; v = d[at] | d[at + 1] << 8 | d[at + 2] << 16 | (uint32_t)d[at + 3] << 24; at += 4; return true; };
     uint32_t len, n; if (!u32(len) || len > 200 || at + len > d.size()) return false; category.assign((const char*)d.data() + at, len); at += len; if (!u32(n) || n > 2000) return false;
     category = safeName(category.c_str());
-    for (uint32_t i = 0; i < n; ++i) { if (!u32(len) || at + len > d.size()) return false; Kit k; if (loadKitAll(k, d.data() + at, len)) kits.push_back(k); at += len; }
+    for (uint32_t i = 0; i < n; ++i) { if (!u32(len) || at + len > d.size()) return false; Kit k; if (loadKitAll(k, d.data() + at, len, newer)) kits.push_back(k); at += len; }
     return !kits.empty();
 }
 

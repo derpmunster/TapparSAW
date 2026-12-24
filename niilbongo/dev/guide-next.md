@@ -25,6 +25,7 @@ The window and your host
 - **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.
 - **Two fingers on a touchpad turn them too.** Scroll over a knob with steps, and it moves on by one for each notch, however slowly you scroll.
 - **Your own kits and sounds stay yours.** Save a kit or a sound under a name that another one has, and NiilBongo asks: replace it, keep both, or press Esc for neither. A kit, category or sound that you drop on the window goes beside your own, with a number behind its name. Until now the older one was replaced without a word.
+- **Kits from a newer NiilBongo.** A kit or a sound that a friend made with a later version opens: what your version doesn't have stays silent, and a message says so.
 - **Saving over a kit is safe.** The old file stays until the new one is written whole, also when the disk is full.
 - **A right click elsewhere ends typing**, as a click does, and the name goes to its own pad.
 - **The standalone app finds its sound output again** (Windows). When another program has the output for itself, NiilBongo plays again within two seconds after it is free.
@@ -44,6 +45,8 @@ The number counts tracks, so it doesn't follow a track that moves. When you add,
 If another kit has that name, a small menu asks: Replace it, Keep both (the new one gets a number, House (2)), or Esc for neither. The kit that plays is saved over its own file without asking. Sounds work the same way.
 
 After "You can also drop a kit file on the window: it is added to My kits and opened": If you have another kit of that name, the new one gets a number behind its name and yours stays as it is.
+
+At the end of the same part: A kit that was made with a newer version of NiilBongo can hold sounds that yours doesn't have. They stay silent and a message says so; the rest of the kit plays. Get the newest version to hear them.
 
 ## In "The window", after "Drag a knob up or down. Hold Shift for fine steps."
 

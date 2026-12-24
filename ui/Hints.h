@@ -64,6 +64,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"A clean, steady sub under the note, always in the centre and never through the effects. It adds only what the sound is missing", L"Where that sub plays: on the key itself, or one or two octaves under it. It never goes below a low B",
     L"How much the player of a guitar, a piano or a bass line changes each time round: nothing, as much as a session player in the middle, never twice the same",
     L"Close over the strings, at the player's ears, by the open lid or across the room. The nearer, the more fingers and felt you hear",
+    L"The last two beats of every 2, 4 or 8 bars go their own way: octaves, a roll, slides, then a short breath. They use only the pattern's own notes",
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.

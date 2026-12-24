@@ -296,7 +296,12 @@ private:
         for (int k = 0; k < kVoices; ++k) if (isKey[k] && voices[k].active) { int j = n++; for (; j > 0 && (order == ArpPlayed ? pressed[key[j - 1]] > pressed[k] : target[key[j - 1]].pitchCents > target[k].pitchCents || (target[key[j - 1]].pitchCents == target[k].pitchCents && pressed[key[j - 1]] > pressed[k])); --j) key[j] = key[j - 1]; key[j] = k; }
         if (!n) { arpRelease(); arp.running = false; arp.offAt = -1; return; } // nothing held: the next key starts over
         const int len = std::clamp((int)std::lround(toReal(SeqSteps, norm[SeqSteps])), 1, kSeqSteps), octs = std::clamp((int)std::lround(toReal(ArpOctaves, norm[ArpOctaves])), 1, 4), reps = std::clamp((int)std::lround(toReal(ArpRepeat, norm[ArpRepeat])), 1, 4);
-        const Step s = step((int)(arp.at % len)), next = step((int)((arp.at + 1) % len)); const double gate = toReal(SeqGate, norm[SeqGate]) * .01, length = (arp.at & 1) ? 1 - late : 1 + late;
+        Step s = step((int)(arp.at % len)), next = step((int)((arp.at + 1) % len));
+        if (const int every = kFillBars[(int)toReal(SeqFill, norm[SeqFill])]) { // 1.17: the same fills as in a sequence
+            static const int perBeat[6] = {1, 2, 3, 4, 6, 8}; const int per = perBeat[std::clamp((int)toReal(SeqRate, norm[SeqRate]), 0, 5)]; Step all[kSeqSteps]; for (int i = 0; i < kSeqSteps; ++i) all[i] = step(i);
+            const long g = songOn ? std::lround((songAt + songLoops) * per - (arp.pos - arp.at)) : arp.at; s = filled(all, len, arp.at, g, per, every); next = filled(all, len, arp.at + 1, g + 1, per, every);
+        }
+        const double gate = toReal(SeqGate, norm[SeqGate]) * .01, length = (arp.at & 1) ? 1 - late : 1 + late;
         if (!s.on) { arpRelease(); arp.offAt = -1; return; }
         const bool mono = (int)toReal(VMode, norm[VMode]) != 0, tie = s.slide && arp.sounds > 0;
         const float cents = 100.f * s.semi;
@@ -763,7 +768,7 @@ private:
             patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], familyOf((int)v[InsModel]) == FamGuitar ? 300.f : 1.f), sr, 5); // at 0: instant to the ear, yet no tick; a guitar's string ends its own notes (1.12), the envelope never cuts them
             patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);
         }
-        patch.bpm = bpm; patch.leaning = leaning.load(std::memory_order_relaxed); if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
+        patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; patch.leaning = leaning.load(std::memory_order_relaxed); if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
         for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
         auto turn = [&](double& pos, float& keep, int wave, int sync, float rate) {
             pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (sync >= kSongSync) withSong(pos, sync, songAt + songLoops); if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }

@@ -175,3 +175,13 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - Levels: every new one plays its own phrase against eight ordinary presets of its kind with the same notes (trims from -3 to +7.5 dB). The limiter stays below -87 dB on all of them. A single hard chord on a compressed piano is 1 to 3 dB softer than before, a whole piece is equally loud.
 - The whole engine test: 256 passed, 0 failed.
 - **The third ten** (`acid-three.txt`): Mirror Ball Acid, Breakbeat Box, Ghost Notes, Octave Box, Biting Acid, Wide Acid Lead, Glass Squelch, House Acid Stab, Moving Strings, Corner Pluck.
+
+### 2026-12-24, 00:20 to 00:45 UTC: 215 answers, seven more taken, a pattern that changes by itself
+
+- **1.16.0's new draft** is ready and checked: six files, both installers tested, the reel level and in every octave the same as my own render, version 1.16.0 everywhere, no 1.17 filter in it.
+- **His eight answers**: `Rubber Line`, `Night Bus`, `Sunday Acid`, `Acid Fifths`, `Silver Strings`, `Hollow Strings` ("let's not use this sequence anywhere but the sound is good to go") and the `Ballad Grand` with less compression ("sound is great now") are taken and in the presets: 1,332 now. Levels by each one's own phrase against eight ordinary presets of its kind (-.6 to +7.8 dB), the limiter below -89 dB on the six acid sounds.
+- **Rave Box** nearly: "let's get rid of some of the distortion artifacts at the top end". A drive on a stack of notes makes sums and differences of their partials, a hiss between the notes that a single line does not have. Measured on a held chord as what stands between the partials (`rave/between.py` of that night): Bite .45 with Overdrive .18 had it at -31.9 dB (5 to 9 kHz) and -31.7 dB (over 9 kHz); Bite .28 with Tape .12 at -41.3 and -46.1. It is on the page again. **Rule: on chords little drive, on single lines more.**
+- **Fill** (new, his to take or leave): `Sequencer Fill`, Off, 2, 4 or 8 bars. The last two beats of every 2nd, 4th or 8th bar are played another way, only with the pattern's own notes struck again or an octave away: octaves in threes, a roll, two leaps that slide back, a breath; the four take turns. In a song the bars are the song's own, otherwise they count from the key. It answers what he asked for four times in one evening ("a bit of variation every 4 bars").
+  Off in every preset: with it off all 337 presets with a pattern play bit for bit as before. On the page as four pairs (`fill.txt`, `fill-page.txt`).
+- The whole engine test: 257 passed, 0 failed. The FL window: 135 passed. The Mac window: 29 passed.
+- **The last eighteen** of the acid pack are drafted (`acid-four.txt`) and not yet checked.

@@ -1,3 +1,4 @@
++Rave Box|rave box three|The same notes as before|You wrote: get rid of some of the distortion artifacts at the top end. Now: a milder drive, so far less fizz between the notes above 5 kHz, and the grit stays
 # +name|phrase of dev/listening/phrases.py|what is played|what it is
 +Mirror Ball Acid|mirror ball|One held key at 122: alone, then with a kick, then with hats|Disco octaves with the accents between the kicks and a slow phaser. Every four bars the line jumps an octave for two beats.
 +Breakbeat Box|breakbeat|One held key at 130: alone, then with a breakbeat, then with hats|Made to sit in a breakbeat: broken accents, slides and a worn, gritty edge.

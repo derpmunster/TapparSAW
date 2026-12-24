@@ -1,0 +1,7 @@
+# The Fill switch (1.17) on four presets with a pattern: the same key held for eight bars, without and with fills
+Tech Roller@new|SeqFill=2
+Basement Box@new|SeqFill=1
+Trance Arp@new|SeqFill=2
+Chord Gate@new|SeqFill=2
+Init@Short Thump|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1000|Reso=0|FEnv=0|FAtt=0|FDec=60|FSus=0|FRel=50|PEnv=17|FKey=0|AAtt=0|ADec=190|ASus=0|ARel=60|VMode=1|DistType=4|DistDrive=.5|DistMix=.5|LowEnd=.15
+Init@Soft Hat|Volume=-6|O1Level=0|NoiseLevel=1|FType=1|Cutoff=8000|Reso=.05|HiPass=4500|FEnv=0|FKey=0|AAtt=0|ADec=45|ASus=0|ARel=30|RvMix=0

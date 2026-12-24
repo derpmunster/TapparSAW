@@ -128,8 +128,8 @@ private:
         if (chopPage) add(Variance, Knob, {kRight - 84, 392, 84, 104}, VSeq); // 1.16
         else {
             add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq); float x = grid.x; auto put = [&](int p, float w) { add(p, fits(p), {x, 428, w, 68}, VSeq); x += w + 36; };
-            if (arpLaid) for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, ArpOrder, ArpOctaves, ArpRepeat, ArpHold}) put(p, p == ArpOrder ? 112.f : 78.f);
-            else for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, SeqKeys, SeqFit}) put(p, p == SeqKeys ? 112.f : 78.f);
+            if (arpLaid) for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, ArpOrder, ArpOctaves, ArpRepeat, ArpHold, SeqFill}) put(p, p == ArpOrder ? 112.f : 78.f);
+            else for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, SeqKeys, SeqFit, SeqFill}) put(p, p == SeqKeys ? 112.f : 78.f);
         }
 
         // Morph: choose, slide, or turn it into something

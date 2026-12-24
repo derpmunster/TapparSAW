@@ -27,6 +27,20 @@ struct Step {
 };
 constexpr int kSeqSteps = 16;
 
+// Fill (1.17): the last two beats of every second, fourth or eighth bar go their own way, so that one held key does not repeat the same bar for ever. A fill
+// plays only the pattern's own notes, struck again or an octave away, so it fits every key and chord. Four of them take turns: octaves in threes, a roll,
+// two leaps that slide back, and a breath before the next bar. By how many notes two beats have: O own note, U an octave away (capitals hit hard, s soft), ~ slid into, . rest, = as the pattern has it.
+constexpr int kFillBars[] = {0, 2, 4, 8};
+constexpr const char* kFillLines[4][4] = {{"o U ", "O O ", "U o~", "O . "}, {"O o U o~", "= = o O ", "O u O u ", "O . U . "}, {"O o u O o u~", "= = = s o O ", "O U o~O U o~", "O . . U o~. "}, {"O o u O o u O u~", "= = = = s o o O ", "O o U o~O o U o~", "O o . . U o~. . "}};
+inline Step filled(const Step* seq, int len, long at, long g, int per, int every) { // at: the step counted from the pattern's start, g: the same step counted in bars of four beats, per: steps in a beat
+    Step s = seq[at % len]; if (!every || g < 0) return s;
+    const int k = (int)(g % (4 * per)) - 2 * per; const long bar = g / (4 * per) + 1; if (k < 0 || bar % every) return s;
+    const int unit = per > 4 ? 2 : 1; const char* x = kFillLines[per / unit - 1][(bar / every - 1) % 4] + k / unit * 2; if (*x == '=') return s; // at the fastest rates two steps make one note
+    int j = 0; while (j < len && !seq[(at + len - j) % len].on) ++j; if (*x == '.' || j == len) { s.on = false; return s; }
+    s.semi = seq[(at + len - j) % len].semi; if (*x == 'u' || *x == 'U') s.semi += s.semi < 12 ? 12 : -12; // where the pattern rests, a fill plays the note before
+    s.on = true; s.vel = *x == 's' ? .5f : *x < 'a' ? 1.f : .8f; s.slide = x[1] == '~' || k % unit; return s;
+}
+
 struct Patch {               // real-unit values for the current control step
     float v[NumParams];
     float lfo = 0, lfo2 = 0, lfo3 = 0; // -1..1
@@ -42,7 +56,7 @@ struct Patch {               // real-unit values for the current control step
     float fa = 0, fd = 0, fr = 0, aa = 0, ad = 0, ar = 0, hp = 0; // envelope and low-cut speeds, worked out once for all notes
     float fdHard = 0, charge = 0; // the Acid filter's accents (1.17): how fast an accented note's envelope falls, and what earlier accents have left for a new note
     Step seq[kSeqSteps];
-    double bpm = 120;
+    double bpm = 120, songBeat = -1; // songBeat: where the song is, or -1 while it stands still (1.17)
     const BodyModel* body = nullptr; // what the Morph recording rings with
     float punch = 0;                 // how much louder a note starts, for a few hundredths of a second
     bool leaning = false;            // projects from before 1.4: the pitch envelope stayed off the note by the filter's sustain
@@ -462,16 +476,18 @@ private:
         const double late = p.v[SeqSwing] * .01;             // swing holds back every second step
         if ((at & 1) && frac < late) { --at; frac += 1; }
         const double length = (at & 1) ? 1 - late : 1 + late; if (at & 1) frac -= late;
-        const Step& s = p.seq[at % len]; const Step& next = p.seq[(at + 1) % len];
+        const int per = (int)perBeat[(int)p.v[SeqRate]], every = kFillBars[(int)p.v[SeqFill]];
+        if (every && at != seqAt) seqGrid = p.songBeat >= 0 ? std::lround(p.songBeat * per - (seqPos - at)) : at; // bars are the song's own; without a song they count from the key
+        const Step s = filled(p.seq, len, at, seqGrid, per, every), next = filled(p.seq, len, at + 1, seqGrid + 1, per, every);
         if (at != seqAt) {
             const bool tied = s.on && s.slide && seqAt >= 0 && amp.stage != 2;
             seqAt = at;
             if (s.on) {
-                seqTarget = held ? pick(*held, p, at % len, len) : 100.f * s.semi; sliding = tied; seqVel = .25f + .9375f * s.vel; accent = 1 + (s.vel - .8f) * 2;
+                seqTarget = held ? pick(*held, p, s, at % len, len) : 100.f * s.semi; sliding = tied; seqVel = .25f + .9375f * s.vel; accent = 1 + (s.vel - .8f) * 2;
                 if (!tied) { amp.stage = env.stage = 0; struck = true; }
             } else amp.stage = env.stage = 2;
         } else if (held && at == 0 && s.on && (int)p.v[SeqKeys] < 3 && held->n > 1 && newest(*held) > known && seqPos < .03 * p.bpm / 60 * perBeat[(int)p.v[SeqRate]]) {
-            turning = false; sliding = false; seqTarget = pick(*held, p, 0, len); // fingers never land together: the chord's first note settles within 30 ms
+            turning = false; sliding = false; seqTarget = pick(*held, p, s, 0, len); // fingers never land together: the chord's first note settles within 30 ms
         } else if (s.on && !(next.on && next.slide) && frac > length * p.v[SeqGate] * .01) amp.stage = env.stage = 2;
         seqPos += n * p.bpm / 60 * perBeat[(int)p.v[SeqRate]] / p.sr;
     }
@@ -481,11 +497,11 @@ private:
     // Chooses the held key for step i and returns the distance to play from it, in cents.
     // Steps at 0 or whole octaves take turns through the keys. Steps with a pitch of their own count from the
     // lowest key and land on the chord's nearest note, so the pattern keeps its shape in any harmony.
-    float pick(const HeldKeys& h, const Patch& p, int i, int len) {
-        const float own = 100.f * p.seq[i].semi; const uint32_t last = known; known = newest(h);
+    float pick(const HeldKeys& h, const Patch& p, const Step& s, int i, int len) {
+        const float own = 100.f * s.semi; const uint32_t last = known; known = newest(h);
         if (h.n == 1) { follow(h.k[0]); turning = true; turn = h.k[0]; return own; }
         const bool fit = p.v[SeqFit] > .5f;
-        if (fit && p.seq[i].semi % 12) {
+        if (fit && s.semi % 12) {
             bool chord = false; for (int j = 1; j < h.n; ++j) { const float d = (h.k[j].cents - h.k[0].cents) / 1200; chord |= (std::fabs(d - std::round(d)) > .025f); }
             known = last; if (!chord) { follow(h.k[0]); return own; } // one note in several octaves: nothing to fit to
             const float want = h.k[0].cents + own; float best = 1e9f, at = 0; int who = 0;
@@ -627,7 +643,7 @@ private:
     float hpL = 0, hpR = 0, edge[2][2] = {}, cut[2][2] = {};
     bool first = true, released = false, sliding = false, seqPlaying = false;
     float sweep = -1, hard = 0, push = 0; // the Acid filter's accents (1.17): the capacitor's charge (-1: not asked for yet), how hard this note is, how much louder that makes it now
-    double seqPos = 0; long seqAt = -1; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
+    double seqPos = 0; long seqAt = -1, seqGrid = 0; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
     HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met
     uint32_t strokes = 0; float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0;
     Adsr amp, env; double land = 0; // and where the pitch envelope is

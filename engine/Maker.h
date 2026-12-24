@@ -76,7 +76,7 @@ inline Part partOf(int p) {
     if ((p >= AAtt && p <= ARel) || p == Glide || p == VMode) return PAmp;
     if ((p >= LWave && p <= LPwm) || p == LSync || (p >= FLfo && p <= L3Amt2)) return PMove;
     if ((p >= DistType && p <= RvMix) || (p >= CPush && p <= C3Gain) || (p >= DistTone && p <= RvAir) || p == PhPan || p == BassMono || (p >= EOn && p <= EHiCut)) return PFx;
-    if ((p >= SeqOn && p <= SeqSwing) || p == SeqKeys || p == SeqFit || (p >= SeqMode && p <= ArpHold)) return PPattern;
+    if ((p >= SeqOn && p <= SeqSwing) || p == SeqKeys || p == SeqFit || p == SeqFill || (p >= SeqMode && p <= ArpHold)) return PPattern;
     if ((p >= MMode && p <= MSmooth) || (p >= MBody && p <= MGrain)) return PMorph;
     return PNone; // loudness, bend range and the shape knobs
 }

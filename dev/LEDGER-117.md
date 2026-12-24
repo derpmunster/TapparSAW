@@ -1,7 +1,7 @@
-# The 1.17 run: synths, while the owner is away
+# The 1.17 run: synths
 
-The owner left for Christmas on 2026-12-23 and has only a phone for a couple of days. The plan he approved is a Claude Doc (copied in
-short in the project's notes). This file is the run's diary: what was measured, what was tried, what was kept and why.
+A long run of its own, by a plan the owner approved on 2026-12-23 (a Claude Doc, copied in short in the project's notes). This file is the
+run's diary: what was measured, what was tried, what was kept and why.
 
 **What holds for the whole run**
 - One message a day, with sounds to play on a phone and one thing to pick. Nothing is published or installed, his website and NiilBongo stay
@@ -201,7 +201,7 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **1.16.0 as it was made anew** (d8791c9) is merged into this branch: its reel, guide, release notes and words on FL Studio's velocities. The code of 1.17 stayed as it was, so no sound changed.
 - **The second twelve leads** (`leads-two.txt`, `leads-two-page.txt`), by the recipe of the first twelve. Their filters move .9 to 1.4 octaves within a phrase (before: .1 to .4), except `Silk Triangle`, which has no overtones for a filter to move.
 
-### 2026-12-24, 01:06 to 01:30 UTC: the third ten of the acid pack and Fill are taken; no previews until he is back
+### 2026-12-24, 01:06 to 01:30 UTC: the third ten of the acid pack and Fill are taken; no more previews for now
 
 - **His answers**: Rave Box, Mirror Ball Acid, Breakbeat Box, Ghost Notes, Octave Box, Wide Acid Lead, Glass Squelch and Moving Strings are taken (the lines of Wide Acid Lead and Glass Squelch are not to be used again, only the sounds). All four pairs with Fill: new, so **Fill stays**. Three were nearly there, and he asked to finish them with his notes, without another preview (`acid-three-2.txt`).
 - **House Acid Stab, Corner Pluck**: "find a way to reduce the distortion clicks/noise especially when at a lower cutoff". The drive sits behind this filter, so what it adds is not filtered, and where the filter is low nothing covers it. The way: no Distort, and LFO 2 moves the filter's drive with the same wave over four bars that moves the filter. While the filter is low there is no grit, while it is open there is all of it. In the half bars where the filter is lowest the energy from 5 to 9 kHz falls from -42.7 to -57.1 dB on the stab and from -37.6 to -47.1 dB on the pluck, the loudest millisecond over 4 kHz from -14.6 to -23.4 and from -12.1 to -19.4 dB against the level. With the Cutoff turned down by hand it is 10 to 20 dB better too. The start of a note takes 2 ms instead of 0.
@@ -209,3 +209,17 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **A yardstick for the eighteen that are left**: the loudest millisecond over 4 kHz in the lowest half bars lies at -16 to -26 dB in the sounds he took and at -10 to -15 in those he complained about. Goa Soloist (-10.7), Hard Acid Stab (-11.5), Pinball (-5.9), Box Alarm (-14.5), Bubble Box (-15.3) and Drip (-16.1) need the same treatment before he hears them.
 - **All eleven in the presets**: 1,343 now, with levels from their own phrases, styles by hand, nothing for the limiter to do (-50.8 to -90 dB), the Cutoff knob's range as in the ones he took before.
 - **The whole window under a random hand** with Fade and Fill in it: 36 sessions, 144,000 events, 645 dropped files, 0 failed.
+
+### 2026-12-24, 01:20 to 02:00 UTC: his notes as a check on every synth preset, pads against other people's, all drafts once more
+
+- **The two sounds with a grit that follows the filter, settled lower**: with a drive of .3 in the middle of the wave, turning the Cutoff knob down by hand still added 5 to 6 dB from 5 to 9 kHz. At .15 with .6 on LFO 2 it does not: `House Acid Stab` -57.6 dB there in its lowest half bars, loudest millisecond over 4 kHz -23.9; `Corner Pluck` -48.5 and -20.0. `Biting Acid` keeps more bite, .3 with .7.
+- **An audit of all 774 synth presets** (`dev/bench/clean117.cpp`, 37 s) by what he has said in 230 answers: noise of a drive while the filter is low, clicks at the end of a note, a hiss with the filter closed, notes that run into each other, patterns without a rest; and the range of the Cutoff knob (`cutoff117.cpp`). Grit at a low cutoff shows up in 22. Seventeen of them are gritty sounds he took himself, the other five promise dirt by name or style (`Lo-Fi Chord`, `Talking Roller`, `Knuckle`, `Twin Pulse Grind`, `Hard Screech`). The two clicks it named (`Jump Up`, `Widescreen Wobble`) are their LFO opening after the key is let go. Six lead sequences run their notes together, by style. No preset has a narrow Cutoff knob. **So nothing to repair there.**
+- **Pads, basses and plucks against 1,024 patches** by other sound designers for Surge XT (404, 408 and 212), measured with the same takes:
+  - Pads: ours answer to the hand (9.9 dB from soft to hard against 1.3), but stand stiller (.32 octaves of slow movement against .49, 2.3 dB of swell against 4.8) and ring out a second sooner (1.74 s against 2.74).
+  - Basses: more under 80 Hz (-.7 dB against -2.0) and less from 80 to 200 Hz (-11 against -7). That is the Low end he asked for. Left alone.
+  - Plucks: shorter tails (1.7 s against 2.9), otherwise alike, ours wider. Left alone: a pluck with a long tail gets in the way of the next chord, and he asked for less of that twice.
+- **Fifteen pads and synth strings** as pairs (`pads-one.txt`, `pads-one-page.txt`): the ones that stood stillest and are neither in the site reel nor a likeness of an acoustic instrument. A slow filter wave that follows the song (.9 to 1.6 octaves, before .1 to .3), a longer and airier hall, and an answer to the touch where they were squeezed flat (`Pressure Front` 4.5 to 6.9 dB, `Velvet Fog` 7.1 to 8.8, `Minor Nebula` 6.1 to 8.4). Pads stay clean: `Vinyl Pad` has half its crackle, `Tape Memories` and `Cloud Nine Saws` less hiss.
+- **The 24 leads dive lower**: he has asked for a wave that can be heard again and again, and theirs turned round at 1.7 to 2.9 kHz. Sixteen start half an octave lower now and open to where they did (`Cutoff` × .7 with .125 more on the LFO, or × .8 with .08). Slow movement 1.35 to 2.2 octaves, before .1 to .4, loudest millisecond over 4 kHz in the lowest half bars from -3 to -12 dB down to -10 to -22.
+- **Their tunes are simpler** (`phrases.py`): one short figure that comes back and ends on the root, with rests. "Not a fan of the sequence" was about roaming lines, in a lead's demo too.
+- **The last eighteen of the acid pack** have the same grit that comes with the open filter instead of a Distort behind it: `Goa Soloist`, `Hard Acid Stab`, `Pinball`, `Bubble Box`, `Drip`; `Box Alarm` and `Acid Siren` a milder drive. `Triplet Trip` has three rests, `Goa Soloist` stays on its root.
+- **Waiting for his ear**, 57 sounds: 18 of the acid pack, 24 leads, 15 pads and synth strings. All rendered, none shown.

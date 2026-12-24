@@ -106,9 +106,15 @@ public:
     Line lines[kLines]; uint32_t blocks = 1, movedIn[nb::kNumParams] = {};
     static bool glides(int p) { return p >= 0 && !nb::paramField(p).steps && p != nb::kTouchParam + nb::THumanize && p != nb::kTouchParam + nb::TGhosts; } // those two write the whole groove anew
     void turn(ParamID id, float v) { if (pid(id) >= 0) d.set(pid(id), v); else if (const int k = kitOf(v); k != listed) pick(k); } // the window redraws by itself. A kit that another thread is bringing in is no work for this one
+    // 1.1.0: the notes that are down, for hosts that number them: then a note's end ends its own hit, also when the next note on that pad has begun. Without
+    // numbers (-1), or with one that is still in use on the same pad, it lets every hit of the pad go, as a MIDI keyboard does.
+    struct Down { int32 id = -1; int pitch = 0; int64_t hit = -1; } down[128]; int nextDown = 0;
+    Down* held(int32 id, int pitch) { if (id >= 0) for (Down& x : down) if (x.id == id && x.pitch == pitch) return &x; return nullptr; }
     void play(const Event& e) {
-        if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) d.tapNote(e.noteOn.pitch, e.noteOn.velocity); // played at the start of the next render call
-        else if (e.type == Event::kNoteOffEvent || e.type == Event::kNoteOnEvent) d.releaseNote(e.type == Event::kNoteOffEvent ? e.noteOff.pitch : e.noteOn.pitch); // let go: a long sound fades out sooner
+        const bool on = e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0; if (!on && e.type != Event::kNoteOffEvent && e.type != Event::kNoteOnEvent) return;
+        const int pitch = e.type == Event::kNoteOffEvent ? e.noteOff.pitch : e.noteOn.pitch; const int32 id = e.type == Event::kNoteOffEvent ? e.noteOff.noteId : e.noteOn.noteId; Down* const was = held(id, pitch);
+        if (on) { const uint32_t hit = d.tapNote(pitch, e.noteOn.velocity); /* played at the start of the next render call */ if (was) was->hit = -1; else if (id >= 0) down[nextDown++ % 128] = {id, pitch, (int64_t)hit}; }
+        else { if (was && was->hit >= 0) d.releaseNote(pitch, (uint32_t)was->hit); else d.releaseNote(pitch); /* let go: a long sound fades out sooner */ if (was) *was = {}; }
     }
     tresult PLUGIN_API process(ProcessData& data) override {
         Lock l(m); const int total = data.numSamples > 0 ? (int)data.numSamples : 0; int moving = 0; ++blocks; ran = clock();

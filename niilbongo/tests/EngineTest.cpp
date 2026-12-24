@@ -120,12 +120,14 @@ int main() {
             check(same && off * 2 > q.count && vels.size() >= 8, "a dragged groove keeps its feel (Breakbeat Main: places off the grid, strengths as played)"); }
     }
     { // 1.0.14 (Eetu, 2026-12-23): what leaves for FL's piano roll or a MIDI file fits its bars, so that a loop has no hole, and drummers' grooves move a little
-        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); auto p = std::make_unique<Pattern>(); int over = 0, part = 0, empty = 0, twice = 0; float widest = 0, off = 0, kick = 0; int moving = 0, machine = 0, humans = 0; bool tight = true;
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); auto p = std::make_unique<Pattern>(); int over = 0, part = 0, empty = 0, twice = 0, lapped = 0, struck = 0, moved = 0, doubles = 0, keys[kPads]; for (int i = 0; i < kPads; ++i) keys[i] = kFirstNote + i; float widest = 0, off = 0, kick = 0; int moving = 0, machine = 0, humans = 0; bool tight = true;
         for (int i = 0; i < kNumFactoryGrooves; ++i) {
             const FactoryGroove& g = kFactoryGrooves[i]; if (!i || kFactoryGrooves[i - 1].kit != g.kit) d->kit = factoryKit(g.kit);
             for (int speed = 1; speed < (i % 5 ? 2 : 3); ++speed) {
                 readGroove(g.number, *p, speed); const int was = p->steps; wholeBars(*p); twice += p->steps != was; part += p->steps % 16 != 0;
-                for (int ppq : {96, 480}) { int end = 0; for (int h = 0; h < p->count; ++h) { const NoteSpan s = noteSpan(*p, p->hit[h], ppq); over += s.from < 0 || s.length < 1 || s.from + s.length > p->steps * ppq / 4; end = std::max(end, s.from + s.length); } empty += end <= (p->steps - 16) * ppq / 4; }
+                for (int ppq : {96, 480}) { int end = 0; for (int h = 0; h < p->count; ++h) { const NoteSpan s = noteSpan(*p, p->hit[h], ppq); over += s.from < 0 || s.length < 1 || s.from + s.length > p->steps * ppq / 4; end = std::max(end, s.from + s.length); } empty += end <= (p->steps - 16) * ppq / 4;
+                    const auto cut = noteSpans(*p, keys, ppq); int last[kPads]; std::fill(last, last + kPads, -1); // 1.1.0: and no note is still down when its pad is struck again
+                    for (int h = 0; h < p->count; ++h) { const NoteSpan s = noteSpan(*p, p->hit[h], ppq); int& before = last[p->hit[h].pad]; if (!cut[h].length) { ++doubles; continue; } moved += cut[h].from != s.from || cut[h].length > s.length; if (before >= 0) { ++struck; lapped += cut[before].from + cut[before].length > cut[h].from; } before = h; } }
             }
             d->setGroove(g.number); float most = 0, sum[kPads] = {}; int n[kPads] = {};
             for (int h = 0; h < d->groove.count; ++h) { const GrooveHit& q = d->groove.hit[h]; most = std::max(most, std::fabs(q.pan)); sum[q.pad] += q.pan; ++n[q.pad]; if ((int)std::lround(d->kit.pad[q.pad].fx.group) == 1 + TuneKick) kick = std::max(kick, std::fabs(q.pan)); }
@@ -133,12 +135,13 @@ int main() {
             widest = std::max(widest, most); if (g.kit == 1 || g.kit == 2 || g.kit == 6 || g.kit == 7 || g.kit == 8 || g.kit == 19) machine += most > 0; else if (g.feel > 0) { ++humans; moving += most > 0; } else tight &= most == 0;
         }
         check(over == 0 && part == 0 && empty == 0 && twice > 50, "every groove leaves in whole bars: no note crosses the last bar line, and half a bar is written twice");
+        check(lapped == 0 && moved == 0 && struck > 100000 && doubles < 100, "and no note overlaps the next one on its pad (1.1.0)");
         check(widest > .08f && widest < .25f && off < 1e-4f && kick == 0, "a drummer's hits land a little beside their pads' places, evenly to both sides, and the kick stays put");
         check(moving > humans * 9 / 10 && machine == 0 && tight, "in the grooves people play, not in the machines' or a tight one");
         { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(12); d->setGroove(12 * 16); d->kit.touch[THumanize] = 0; d->setGroove(12 * 16); } float still = 0; for (int h = 0; h < d->groove.count; ++h) still += std::fabs(d->groove.hit[h].pan); check(still == 0, "Humanize at 0 keeps every hit in place");
         { std::lock_guard<std::mutex> g(d->edit); d->kit.touch[THumanize] = .5f; d->setGroove(12 * 16); } const auto now = saveState(*d); auto o = std::make_unique<Drums>(); o->setSampleRate(sr); float in = 0, before = 0;
         const bool ok = loadState(*o, now.data(), now.size()) && o->places; for (int h = 0; h < o->groove.count; ++h) in += std::fabs(o->groove.hit[h].pan);
-        const bool old = loadState(*o, now.data(), now.size() - kPlaceChunk) && !o->places; for (int h = 0; h < o->groove.count; ++h) before += std::fabs(o->groove.hit[h].pan);
+        const bool old = loadState(*o, now.data(), now.size() - kEndChunk - kPlaceChunk) && !o->places; for (int h = 0; h < o->groove.count; ++h) before += std::fabs(o->groove.hit[h].pan);
         check(ok && in > 0 && old && before == 0, "a project keeps them, and one from before 1.0.14 plays every hit on its pad's own place, as it did");
         // a hit's own place: as loud wherever it is, and one in the middle is the same sound as ever
         auto hit = [&](float place) { auto q = std::make_unique<Drums>(); q->setSampleRate(sr); { std::lock_guard<std::mutex> g(q->edit); q->kit = factoryKit(20); q->kit.pad[2].fx.pan = 0; } std::vector<float> l(256), r(256); float* out[2] = {l.data(), r.data()}; q->tap(2, .8f, false, place); std::pair<double, double> e{};
@@ -253,7 +256,7 @@ int main() {
             for (int e : {0, 1}) if (std::fabs(off[e]) > std::fabs(worst)) { worst = off[e]; at = k; end = e; } }
         std::printf("      AGGRO moves %s the most: %+.1f dB at %d\n", factoryKit(at).name, worst, end * 100); check(std::fabs(worst) < 2, "AGGRO at 0 and at 100: every kit as loud as at 50, within 2 dB");
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(14); } const float own = d->kit.aggroTrim[0][10]; const auto st = saveState(*d); auto e = std::make_unique<Drums>(), old = std::make_unique<Drums>(); e->setSampleRate(sr); old->setSampleRate(sr);
-        bool none = loadState(*old, st.data(), st.size() - kPlaceChunk - kRoomChunk - kAggroChunk); for (auto& s : old->kit.aggroTrim) for (float x : s) none &= x == 0;
+        bool none = loadState(*old, st.data(), st.size() - kEndChunk - kPlaceChunk - kRoomChunk - kAggroChunk); for (auto& s : old->kit.aggroTrim) for (float x : s) none &= x == 0;
         check(own != 0 && loadState(*e, st.data(), st.size()) && e->kit.aggroTrim[0][10] == own && none && old->kit.tuning[0] == d->kit.tuning[0], "a project keeps its kit's AGGRO levels; one from before 1.0.13 has none and plays as it did");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.aggroTrim[0][10] == own && kitFromText(kitToText(d->kit), back) && back.aggroTrim[0][10] == own, "a kit file and a shared kit keep them too");
     }
@@ -393,7 +396,7 @@ int main() {
         check(d->kit.touch[TGhosts] == .5f && during > 10 && during < d->played - b2, "turning Ghost notes down while a groove plays: it carries on, with fewer hits");
         { std::lock_guard<std::mutex> g(d->edit); d->kit.touch[TGlide] = .2f; d->kit.touch[THumanize] = .9f; } const auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(loadState(*e, st.data(), st.size()) && e->kit.touch[TGlide] == .2f && e->kit.touch[THumanize] == .9f, "a project keeps the Touch knobs");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kPlaceChunk - kRoomChunk - kAggroChunk - kTuneChunk - kTouchChunk) && f->kit.touch[TGlide] == .5f && f->kit.fxIndex() == d->kit.fxIndex(), "a project from before 1.0.11 has them at 50 %");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kEndChunk - kPlaceChunk - kRoomChunk - kAggroChunk - kTuneChunk - kTouchChunk) && f->kit.touch[TGlide] == .5f && f->kit.fxIndex() == d->kit.fxIndex(), "a project from before 1.0.11 has them at 50 %");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.touch[TGlide] == .2f, "a kit file keeps them too");
         char t[32]; formatParam(kTouchParam + TShell, .75f, t, sizeof t); check(kTuneParam == kTouchParam + 6 && paramName(kTouchParam + TGhosts) == "Ghost notes" && !std::strcmp(t, "75 %"), "they are host parameters, after FX");
     }
@@ -424,7 +427,7 @@ int main() {
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(5); } d->set(kTuneParam + TuneSnare, toNorm(kTuneFields[TuneSnare], -2.37f));
         const auto st = saveState(*d); auto e = std::make_unique<Drums>(); e->setSampleRate(sr);
         check(std::fabs(d->kit.tuning[TuneSnare] + 2.37f) < 1e-4f && loadState(*e, st.data(), st.size()) && e->kit.tuning[TuneSnare] == d->kit.tuning[TuneSnare] && e->kit.tuning[TuneKick] == 0, "a project keeps the tuning knobs, to the cent");
-        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kPlaceChunk - kRoomChunk - kAggroChunk - kTuneChunk) && f->kit.tuning[TuneSnare] == 0 && f->kit.touch[TGlide] == d->kit.touch[TGlide], "a project from before 1.0.13 has them at 0");
+        auto f = std::make_unique<Drums>(); f->setSampleRate(sr); check(loadState(*f, st.data(), st.size() - kEndChunk - kPlaceChunk - kRoomChunk - kAggroChunk - kTuneChunk) && f->kit.tuning[TuneSnare] == 0 && f->kit.touch[TGlide] == d->kit.touch[TGlide], "a project from before 1.0.13 has them at 0");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.tuning[TuneSnare] == d->kit.tuning[TuneSnare] && kitFromText(kitToText(d->kit), back) && back.tuning[TuneSnare] == d->kit.tuning[TuneSnare], "a kit file and a shared kit keep them too");
         { // a kit as 1.0.12 saved it: 23 fields a pad, no group
             Kit k = factoryKit(21); k.pad[padOf(k, "Mid Tom")].fx.group = 0; std::vector<uint8_t> o; auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
@@ -528,7 +531,7 @@ int main() {
         { auto r = std::make_unique<Room>(); r->prepare(sr); uint32_t s = 1; double early = 0, late = 0; bool fine = true; for (int at = 0; at < sr * 4; at += 64) { float L[64], R[64]; for (int i = 0; i < 64; ++i) { s = s * 1664525u + 1013904223u; L[i] = R[i] = at < sr ? (int32_t)s / 2147483648.f : 0; } r->process(L, R, 64, 1, 10, 1); for (float x : L) { fine &= std::isfinite(x) != 0; (at < sr * 2 ? early : late) += at < sr ? 0 : x * x; } } check(fine && late < early, "the longest and brightest room dies away"); }
         auto d = std::make_unique<Drums>(), kept = std::make_unique<Drums>(), older = std::make_unique<Drums>(); for (Drums* q : {d.get(), kept.get(), older.get()}) q->setSampleRate(sr);
         { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(11); d->kit.applyFx(3, false); } const int snare = [&] { for (int i = 0; i < kPads; ++i) if (std::strstr(d->kit.pad[i].name, "Snare")) return i; return 0; }(); const auto st = saveState(*d);
-        check(loadState(*kept, st.data(), st.size()) && kept->kit.room == 1 && loadState(*older, st.data(), st.size() - kPlaceChunk - kRoomChunk) && older->kit.room == 0, "a project keeps the new reverb; one from before 1.0.13 keeps the one it was made with");
+        check(loadState(*kept, st.data(), st.size()) && kept->kit.room == 1 && loadState(*older, st.data(), st.size() - kEndChunk - kPlaceChunk - kRoomChunk) && older->kit.room == 0, "a project keeps the new reverb; one from before 1.0.13 keeps the one it was made with");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.room == 1 && kitFromText(kitToText(d->kit), back) && back.room == 1 && loadKitAll(back, bytes.data(), bytes.size() - kRoomChunk) && back.room == 0, "so do a kit file and a shared kit");
         auto energy = [&](Drums& q, double seconds) { std::vector<float> L(64), R(64); float* o[2] = {L.data(), R.data()}; double e = 0; for (int at = 0; at < seconds * sr; at += 64) { q.render(o, 1, 64); for (float x : L) e += x * x; } return e; };
         d->tap(snare, 1); energy(*d, .8); const double tail = energy(*d, .1); for (int s : {0, 3}) { { std::lock_guard<std::mutex> g(d->edit); d->kit.applyFx(s); } if (!s) energy(*d, .8); } check(tail > 1e-4 && energy(*d, 1) < tail * 1e-5, "Dry ends the reverb and the echo: nothing old comes back with the next state");
@@ -756,6 +759,21 @@ int main() {
     { // what was hit while no audio ran (1.1.0): the app without an output, a host that stands still. It came all at once when the audio started, up to 64 hits
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); d->kit = factoryKit(0); run(*d, sr / 4); for (int i = 0; i < 40; ++i) d->tap(i % 16, 1); std::this_thread::sleep_for(std::chrono::milliseconds(1200)); const float old = run(*d, sr / 2);
         d->tap(0, 1); std::this_thread::sleep_for(std::chrono::milliseconds(250)); const float fresh = run(*d, sr / 4); check(old == 0 && fresh > .1f, "hits that waited a second for the audio are not played any more, one that waited a moment is");
+    }
+    { // a note's end ends the hit it began (1.1.0). Until then the first of two notes that overlap on one pad cut the second one short as well
+        auto fresh = [](bool ends) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(20); d->ends = ends; for (Pad& p : d->kit.pad) for (Sound& s : p.layer) s.vary = 0; return d; };
+        const Kit kit = factoryKit(20); int crash = 0; while (std::strcmp(kit.pad[crash].name, "Crash")) ++crash; const int note = (int)kit.pad[crash].fx.note;
+        auto level = [](Drums& d, double from, double to) { run(d, (int)(from * sr)); double e = 1e-12; float L[64], R[64]; float* o[2] = {L, R}; for (int at = 0; at < (to - from) * sr; at += 64) { d.render(o, 1, 64); for (int i = 0; i < 64; ++i) e += L[i] * L[i] + R[i] * R[i]; } return 10 * std::log10(e); };
+        auto second = [&](bool lapped, bool ends, bool numbered) { // how loud a crash that is held rings, 1 to 2 s after it was struck; lapped: a note before it on the same pad ends .2 s after it began
+            auto d = fresh(ends); for (int i = 0; i < 6; ++i) { d->tap(0, .01f); run(*d, 2000); } uint32_t one = 0; if (lapped) one = d->tapNote(note, .3f); run(*d, sr / 2); d->tapNote(note, .9f); run(*d, sr / 5);
+            if (lapped) { if (numbered) d->releaseNote(note, one); else d->releaseNote(note); } return level(*d, .8, 1.8); };
+        const double alone = second(false, true, true), now = second(true, true, true), all = second(true, true, false), before = second(true, false, true), then = second(true, false, false); std::printf("      A crash under a note, 1 to 2 s on: %.1f dB alone, %.1f when the note before it has ended, %.1f in an older project\n", alone, now, before);
+        check(std::fabs(now - alone) < 1, "the end of a note leaves the next hit of the same pad alone"); check(all < alone - 6, "a key that is let go ends every hit it holds"); check(before == then && before < alone - 6, "an older project plays such notes as it did");
+        auto first = [&](bool ends, bool letGo) { auto d = fresh(ends); const uint32_t hit = d->tapNote(note, .9f); run(*d, sr / 5); if (letGo) d->releaseNote(note, hit); return level(*d, .8, 1.8); }; // the very first hit of all
+        check(first(true, true) < first(true, false) - 6, "the very first hit ends with its note too"); check(first(false, true) == first(false, false), "and rings on in an older project, as it did");
+        { auto d = fresh(true); run(*d, 2000); bool none = true; for (int key : {note + 128, note - 128, note + 256, -1, 131}) { d->tapNote(key, 1); none &= run(*d, 2000) == 0; } d->tapNote(note, .9f); run(*d, 2000); for (int key : {note + 128, note - 128}) d->releaseNote(key); check(none && level(*d, .8, 1.8) > alone - 1, "a key that no pad can have strikes none and ends none"); }
+        auto d = fresh(true), o = fresh(true); const auto st = saveState(*d); const bool keeps = loadState(*o, st.data(), st.size()) && o->ends, older = loadState(*o, st.data(), st.size() - kEndChunk) && !o->ends && o->places, stays = !loadState(*d, st.data(), 3) && d->ends;
+        const auto st2 = saveState(*o); check(keeps && older && stays && loadState(*d, st2.data(), st2.size()) && !d->ends && d->places, "a project remembers which of the two it is");
     }
     { // an FX state from two threads at once (1.1.0): a VST3 host sends a change of its list to process and to the controller. The second one wrote the old state's effects into the new state
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); d->kit = factoryKit(11); float own[kFxStates][kNumMaster], to = 0; for (int s = 0; s < kFxStates; ++s) { d->set(kFxParam, toNorm(kFxField, (float)s)); std::memcpy(own[s], d->kit.master, sizeof own[s]); }

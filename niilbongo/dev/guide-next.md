@@ -10,6 +10,9 @@ In FL Studio
 - **Smart disable can stay on.** NiilBongo's own groove and a click on a pad sound with it too. *(Try in the real FL Studio first.)*
 - **Stop without a click.** What rings when you press Stop dies away in a few milliseconds.
 
+Notes that overlap, in every host
+- **A note ends only its own hit.** Draw a second crash while the first note is still down, and it rings until its own note ends. Up to 1.0.14 the first note's end cut it short. In a project from an earlier version it still does, so it sounds as it did; put NiilBongo on a new channel to have it.
+
 The window and your host
 - **Settings change without a click.** Turn a knob, type a value, press Solo, pick another kit or FX state while a sound rings: it goes over smoothly.
 - **Another kit takes over cleanly.** What still rings of the last kit rings on as it was, and leaves with the new kit's first hit.

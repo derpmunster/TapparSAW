@@ -121,11 +121,11 @@ public:
     TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
         Lock l(m);
         int i = 0; while (i < kLive && live[i].handle) ++i; const bool room = i < kLive; // without room FL gets no handle, so it can't tell when the note ends: it plays like a tap on the pad
-        listen(p); const int note = noteOf(*p); d.tapNote(note, strengthOf(p->InitLevels.Vol), d.places ? p->InitLevels.Pan : 0.f, room); // played at the start of the render that follows
+        listen(p); const int note = noteOf(*p); const uint32_t hit = d.tapNote(note, strengthOf(p->InitLevels.Vol), d.places ? p->InitLevels.Pan : 0.f, room); // played at the start of the render that follows
         if (!room) return FVH_Null;
-        live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false, p}; return live[i].handle; // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
+        live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false, p, hit}; return live[i].handle; // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
     }
-    void _stdcall Voice_Release(TVoiceHandle h) override { Lock l(m); if (h > 0) { const Live& v = live[(h - 1) % kLive]; if (v.handle == h && !v.released) { d.releaseNote(v.note); live[(h - 1) % kLive].released = true; } } } // the note let go: a long sound fades out sooner
+    void _stdcall Voice_Release(TVoiceHandle h) override { Lock l(m); if (h > 0) { const Live& v = live[(h - 1) % kLive]; if (v.handle == h && !v.released) { d.releaseNote(v.note, v.hit); live[(h - 1) % kLive].released = true; } } } // the note let go: a long sound fades out sooner
     void _stdcall Voice_Kill(TVoiceHandle h) override { Lock l(m); if (h > 0) { Live& v = live[(h - 1) % kLive]; if (v.handle == h) { if (!v.released) d.dropNote(v.note); v = {}; } } } // FL let go of it first: its tag must not be used again
     int _stdcall Voice_ProcessEvent(TVoiceHandle, int, int, int) override { return 0; }
     int _stdcall Voice_Render(TVoiceHandle, PWAV32FS, int&) override { return FVR_NoMoreData; }
@@ -147,10 +147,10 @@ public:
     bool toPianoRoll() override { // the groove into this channel's piano roll, at the start of the current pattern, once through
         Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); if (!d.places) { d.places = true; d.readTouched(d.groove.number); } p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; }
         if (!p.count) return false;
-        wholeBars(p); const int q = ppq.load();
+        wholeBars(p); const std::vector<NoteSpan> spans = noteSpans(p, notes, ppq.load()); // no note crosses the last bar line, so the pattern loops
         std::vector<char> mem(sizeof(TNotesParams) + sizeof(TNoteParams) * (size_t)p.count); auto* np = reinterpret_cast<PNotesParams>(mem.data());
-        np->Target = 1; np->Flags = 0; np->PatNum = -1; np->ChanNum = -1; np->Count = p.count; // Flags 0: added to what is there, nothing deleted
-        for (int i = 0; i < p.count; ++i) { TNoteParams& n = np->NoteParams[i]; const GrooveHit& h = p.hit[i]; const NoteSpan at = noteSpan(p, h, q); // no note crosses the last bar line, so the pattern loops
+        np->Target = 1; np->Flags = 0; np->PatNum = -1; np->ChanNum = -1; np->Count = 0; // Flags 0: added to what is there, nothing deleted
+        for (int i = 0; i < p.count; ++i) { const GrooveHit& h = p.hit[i]; const NoteSpan at = spans[i]; if (!at.length) continue; TNoteParams& n = np->NoteParams[np->Count++];
             const float vel = oldStrengths ? velocityOf(h.vel) : h.vel; // in an old project: the velocity that it plays this hard
             n = {}; n.Position = at.from; n.Length = at.length; n.Pan = (int)std::lround(h.pan * 64); std::memcpy(&n.Vol, &vel, sizeof n.Vol); n.Note = (short)notes[h.pad]; }
         fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np); // 1.0.14: Vol is a float, 0 to 1, whatever the C++ header says (int): FL is written in Delphi, whose header has "Vol: Single; // default=100/128". Read as FL does, 1 to 128 in an int is 0: every note came in silent (Eetu, 2026-12-23)
@@ -236,7 +236,7 @@ private:
     TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<int> moved{0}; std::atomic<bool> playing{false}; std::atomic<int> ppq{96};
     float buf[kOutputs * 2][kChunk]; float* outs[kOutputs * 2];
     Knobs knobs; float turned[2] = {1, 1}, way[kChunk]; bool ringing = false, hidden = false; // where the channel's knobs stand, and how far the sound has followed them
-    struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; int note = -1; bool released = false; const TVoiceParams* levels = nullptr; /* FL keeps them up to date until the voice is killed */ }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
+    struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; int note = -1; bool released = false; const TVoiceParams* levels = nullptr; /* FL keeps them up to date until the voice is killed */ uint32_t hit = 0; /* what it struck, see Drums::tapNote */ }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
     bool lowNotes = false; // a project from 1.0.13 or older: its notes five octaves under the pads still play (noteOf)
     bool oldStrengths = false; // and its velocities are read as they were then (strengthOf)
     bool deafToKnobs = false;  // a project from before 1.1.0, whose channel's knobs did nothing: they still don't (Knobs)

@@ -256,7 +256,7 @@ inline void putRoom(std::vector<uint8_t>& o, const Kit& k) { const int32_t c[2] 
 inline bool getRoom(Kit& k, const uint8_t* d, size_t size) { int32_t c[2]; if (size < kRoomChunk) return false; std::memcpy(c, d, sizeof c); if (c[0] != 0x31425652) return false; k.room = c[1] == 2 ? 2 : c[1] != 0; return true; } // false (and it keeps the old reverb) if there is no chunk here
 // Everything that follows a kit in a file, and the groove's settings in a project. An older one stops somewhere along the way.
 constexpr size_t kRestChunks = kFxChunk + kTouchChunk + kTuneChunk + kAggroChunk + kRoomChunk;
-constexpr size_t kPlaceChunk = 8, kAfterFlair = kRestChunks + kPlaceChunk; // 1.0.14: "PLC1", only in a project and after all of those (saveState); and all that follows a project's Flair chunk
+constexpr size_t kPlaceChunk = 8, kEndChunk = 8, kAfterFlair = kRestChunks + kPlaceChunk + kEndChunk; // 1.0.14: "PLC1", and 1.1.0: "END1", only in a project and after all of those (saveState); and all that follows a project's Flair chunk
 inline void putRest(std::vector<uint8_t>& o, const Kit& k) { putFx(o, k); putTouch(o, k); putTune(o, k); putAggro(o, k); putRoom(o, k); }
 inline void getRest(Kit& k, const uint8_t* d, size_t size) {
     auto next = [&](bool (*get)(Kit&, const uint8_t*, size_t), size_t n) { if (!get(k, d, size)) return false; d += n; size -= n; return true; };

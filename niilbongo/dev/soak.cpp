@@ -31,9 +31,9 @@ struct Soak {
     std::vector<float> room = std::vector<float>(kOutputs * 2 * 4096); float* outs[kOutputs * 2];
     explicit Soak(uint32_t s) : g(s), seed(s) { for (int i = 0; i < kOutputs * 2; ++i) outs[i] = &room[(size_t)i * 4096]; }
 
-    int down[128] = {}; // how often each note is held: a host lets go of every note it has started
-    void press(int n, float v) { ++down[n & 127]; d->tapNote(n, v); }
-    void letGo(int n) { if (down[n & 127] > 0) --down[n & 127]; d->releaseNote(n); }
+    std::vector<uint32_t> down[128]; // the hits that each note holds: a host lets go of every note it has started, by its number or by its key alone
+    void press(int n, float v) { down[n & 127].push_back(d->tapNote(n, v)); }
+    void letGo(int n) { auto& h = down[n & 127]; if (h.empty()) { d->releaseNote(n); return; } const auto one = h.begin() + pick((int)h.size()); if (chance(.7f)) d->releaseNote(n, *one); else d->releaseNote(n); h.erase(one); }
     int pick(int n) { return (int)(g() % (uint32_t)n); }
     float unit() { return (g() >> 8) / 16777215.f; }
     bool chance(float p) { return unit() < p; }
@@ -67,7 +67,7 @@ struct Soak {
     void act() {
         const int a = pick(1000);
         if (a < 420) { const int n = block(), pairs = chance(.5f) ? 1 : kOutputs; note("render %d, %d pairs", n, pairs); render(n, pairs); }
-        else if (a < 560) { const int p = pick(kPads); const bool held = chance(.3f); const float v = edge(), at = chance(.2f) ? edge() * 2 - 1 : 0; note("tap %d %.2f%s", p, v, held ? " held" : ""); if (held) ++down[(int)d->kit.pad[p].fx.note & 127]; d->tap(p, v, held, at); }
+        else if (a < 560) { const int p = pick(kPads); const bool held = chance(.3f); const float v = edge(), at = chance(.2f) ? edge() * 2 - 1 : 0; note("tap %d %.2f%s", p, v, held ? " held" : ""); const uint32_t hit = d->tap(p, v, held, at); if (held) down[(int)d->kit.pad[p].fx.note & 127].push_back(hit); }
         else if (a < 640) { const int n = chance(.8f) ? kFirstNote + pick(64) : pick(128); const float v = edge(); note("note %d %.2f", n, v); press(n, v); }
         else if (a < 700) { const int n = chance(.8f) ? kFirstNote + pick(64) : pick(128); note("let %d go", n); letGo(n); }
         else if (a < 750) { const int p = pick(kNumParams); const float v = chance(.05f) ? edge() * 6 - 3 : edge(); note("%s to %.2f", paramName(p).c_str(), v); d->set(p, v); }
@@ -98,7 +98,7 @@ struct Soak {
         else quiet();
     }
     void quiet() { // everything let go: does it end? Reverb and echo can be long, but not without end
-        note("let everything ring out"); d->grooveOn = false; d->transport(false, 0); render(4096, 1); for (int n = 0, sent = 0; n < 128; ++n) while (down[n]) { letGo(n); if (++sent % 64 == 0) render(64, 1); }
+        note("let everything ring out"); d->grooveOn = false; d->transport(false, 0); render(4096, 1); for (int n = 0, sent = 0; n < 128; ++n) while (!down[n].empty()) { letGo(n); if (++sent % 64 == 0) render(64, 1); }
         double at = 0; float peak = 1; const double most = 120; while (at < most && (peak > 1e-4f || d->activeVoices())) { peak = 0; for (int i = 0; i < 16; ++i) { peak = std::max(peak, render(1024, 1)); at += 1024 / rate; } }
         longestTail = std::max(longestTail, at); if (at >= most) { char s[100]; std::snprintf(s, sizeof s, "after two minutes it still sounds: %d voices, peak %.5f", d->activeVoices(), peak); fault(s); d->flush(); }
         sane(d->kit, "a knob is out of its range");

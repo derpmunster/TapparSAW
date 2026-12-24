@@ -354,12 +354,25 @@ inline NoteSpan noteSpan(const Pattern& p, const GrooveHit& h, int ppq) {
     const int end = std::max(1, p.steps * ppq / 4), from = std::clamp((int)std::lround(h.at * ppq / 4), 0, end - 1);
     return {from, std::clamp((int)std::lround(h.len * ppq / 4), 1, end - from)};
 }
+// 1.1.0: all of them, in the pattern's order. A note ends a tick before its key is struck again: hosts and samplers disagree about notes that
+// overlap on one key, and here the first one's end cut the second one short. Of two hits on one key and one tick (the end of a roll on the
+// next stroke, in 16 grooves) only the harder one is a note, the other one's length is 0. notes[pad] is the key each pad answers to.
+inline std::vector<NoteSpan> noteSpans(const Pattern& p, const int* notes, int ppq) {
+    std::vector<NoteSpan> s; for (int i = 0; i < p.count; ++i) s.push_back(noteSpan(p, p.hit[i], ppq));
+    for (int i = 0; i < p.count; ++i) for (int k = i + 1; k < p.count && s[i].length > 0; ++k) {
+        if (notes[p.hit[k].pad] != notes[p.hit[i].pad]) continue;
+        if (s[k].from > s[i].from) { s[i].length = std::min(s[i].length, std::max(1, s[k].from - s[i].from - 1)); break; }
+        s[p.hit[k].vel > p.hit[i].vel ? i : k].length = 0;
+    }
+    return s;
+}
 
 // A standard MIDI file of the pattern, once through: notes[pad] is the note each pad answers to. Drum channel 10.
 inline std::vector<uint8_t> grooveMidi(const Pattern& p, const int* notes, double bpm) {
     struct Ev { int t; int order; uint8_t b[3]; }; std::vector<Ev> ev; const int ppq = 480;
+    const std::vector<NoteSpan> spans = noteSpans(p, notes, ppq);
     for (int i = 0; i < p.count; ++i) {
-        const GrooveHit& h = p.hit[i]; const NoteSpan at = noteSpan(p, h, ppq); const int n = std::clamp(notes[h.pad], 0, 127);
+        const GrooveHit& h = p.hit[i]; const NoteSpan at = spans[i]; if (!at.length) continue; const int n = std::clamp(notes[h.pad], 0, 127);
         ev.push_back({at.from, 1, {0x99, (uint8_t)n, (uint8_t)std::clamp((int)std::lround(h.vel * 127), 1, 127)}}); ev.push_back({at.from + at.length, 0, {0x89, (uint8_t)n, 0}});
     }
     std::stable_sort(ev.begin(), ev.end(), [](const Ev& a, const Ev& b) { return a.t < b.t || (a.t == b.t && a.order < b.order); });

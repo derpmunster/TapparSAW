@@ -116,6 +116,7 @@ public:
     float haste = 1;     // 1.1.0: set before start() and steer(): the Touch page's Sweep speed, how much faster a brush moves (.5 to 2)
     float lasts = .5f;   // 1.1.0: set before start() and steer(): seconds a brush's stroke takes where nobody knows yet when its note will end
     int holds = 0;       // 1.1.0: how many held notes keep this brush on the head
+    uint32_t hit = 0;    // 1.1.0: the number of the hit that a held note began (Drums::tapNote)
     void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); bronze.prepare(rate); noise = noiseTable(); float re, im; push(0, re, im); /* 1.1.0: every table is made now, not in the middle of the first hit that needs it */ }
 
     // 1.0.14 Character towards the note: a pad that was mostly noise (a snare, a side stick) has that noise step back, so to stay as loud its

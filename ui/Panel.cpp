@@ -95,7 +95,8 @@ public:
     void onDrop(const std::string& f) override { std::string x = fs::u8path(f).extension().u8string(); for (char& c : x) c = (char)std::tolower((unsigned char)c); if (x == ".tapparsaw") addFrom(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); }
     void onTyped(bool ok) override { endTyping(ok); }
     void onSearchKey(int k) override { searchKey(k); }
-    Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
+    std::vector<Area> onPaint(Graphics& g, bool fresh) override { const Area a = paint(g, fresh); return a.w > 0 ? std::vector<Area>{a} : std::vector<Area>{}; }
+    void onPaintPart(Graphics& g, const Area&) override { paint(g, true); } // a Mac: all of it, so show() asks for all of it there
 
 private:
     // ---------- layout ----------
@@ -194,7 +195,12 @@ private:
     int px(float v) const { return (int)std::lround(v * scale()); }
     void dirty() { all = true; damage.clear(); if (win) win->redraw(); } // everything again
     // Only what changed is drawn again: a knob that turned, the hint line, the level meter. Anything else that changes draws everything.
-    void show() { if (!win) return; if (changed()) { dirty(); return; } for (const Box& d : damage) win->redrawArea(device(d)); }
+    void show() { if (!win) return; if (changed()) { dirty(); return; }
+#ifdef _WIN32
+        for (const Box& d : damage) win->redrawArea(device(d)); }
+#else
+        if (!damage.empty()) win->redraw(); }
+#endif
     void hurt(const Box& b) { if (!all) damage.push_back({b.x - 3, b.y - 3, b.w + 6, b.h + 6}); }
     bool inDamage(const Box& b) const { if (all) return true; for (const Box& d : damage) if (b.x - 4 < d.x + d.w && d.x < b.x + b.w + 4 && b.y - 4 < d.y + d.h && d.y < b.y + b.h + 4) return true; return false; }
     Area device(const Box& b) const { const int x = std::max(0, (int)std::floor(b.x * scale())), y = std::max(0, (int)std::floor(b.y * scale())); return {x, y, std::min(width(), (int)std::ceil((b.x + b.w) * scale())) - x, std::min(height(), (int)std::ceil((b.y + b.h) * scale())) - y}; }

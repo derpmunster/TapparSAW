@@ -53,7 +53,7 @@ public:
     void redrawArea(const Area& a) override { RECT r{a.x, a.y, a.x + a.w, a.y + a.h}; InvalidateRect(hwnd, &r, FALSE); }
     void capture(bool on) override { if (on) SetCapture(hwnd); else if (GetCapture() == hwnd) ReleaseCapture(); }
     void cursor(Cursor c) override { SetCursor(LoadCursor(nullptr, c == Hand ? IDC_HAND : c == Cross ? IDC_CROSS : c == Sides ? IDC_SIZEWE : c == Move ? IDC_SIZEALL : IDC_ARROW)); }
-    void resize(int w, int h) override { dropCanvas(); SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER); }
+    void resize(int w, int h) override { SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER); }
     int popup(const std::vector<MenuItem>& items, int x, int y) override {
         HMENU m = build(items); POINT p{x, y}; ClientToScreen(hwnd, &p);
         const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r;
@@ -106,20 +106,19 @@ private:
         const float x = (float)GET_X_LPARAM(lp), y = (float)GET_Y_LPARAM(lp); const bool shift = wp & MK_SHIFT, ctrl = wp & MK_CONTROL;
         switch (m) {
             case WM_PAINT: {
-                // The picture lives in a DIB that GDI+ draws into and GDI copies to the screen: only what changed is drawn, only what is uncovered is copied.
-                PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); RECT r; GetClientRect(hwnd, &r); Area drawn;
-                if (r.right > 0 && r.bottom > 0) {
-                    const bool fresh = !canvas || cw != r.right || ch != r.bottom; if (fresh) makeCanvas(dc, r.right, r.bottom);
-                    { Gdiplus::Graphics g(canvas.get()); drawn = ev.onPaint(g, fresh); }
-                    BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top, ps.rcPaint.right - ps.rcPaint.left, ps.rcPaint.bottom - ps.rcPaint.top, mem, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
+                // The picture lives in a DIB that GDI+ draws into and GDI copies to the screen: only what changed is drawn, only that and what is uncovered is copied.
+                // It is brought up to date before BeginPaint: afterwards Windows lets nothing through that was not asked for, and some things are only found to have changed in here (1.17; such a part could stay as it was on the screen).
+                for (int round = 0; round < 2; ++round) { // twice when the window has followed another one's size in here. Its old picture must last until then: something still draws into it (1.17)
+                    RECT r; GetClientRect(hwnd, &r); const bool fresh = !canvas || cw != r.right || ch != r.bottom; if (r.right <= 0 || r.bottom <= 0 || (round && !fresh)) break;
+                    if (fresh) { HDC own = GetDC(hwnd); makeCanvas(own, r.right, r.bottom); ReleaseDC(hwnd, own); if (!canvas) break; }
+                    Gdiplus::Graphics g(canvas.get()); for (const Area& a : ev.onPaint(g, fresh)) redrawArea(a);
                 }
-                EndPaint(hwnd, &ps);
-                if (drawn.w > 0 && (drawn.x < ps.rcPaint.left || drawn.y < ps.rcPaint.top || drawn.x + drawn.w > ps.rcPaint.right || drawn.y + drawn.h > ps.rcPaint.bottom)) redrawArea(drawn); // more changed than was asked for: copy that too
-                return 0;
+                PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); if (canvas) BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top, ps.rcPaint.right - ps.rcPaint.left, ps.rcPaint.bottom - ps.rcPaint.top, mem, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
+                EndPaint(hwnd, &ps); return 0;
             }
             case WM_ERASEBKGND: return 1;
             case WM_CTLCOLOREDIT: if (!fieldBrush) break; SetTextColor((HDC)wp, fieldWords); SetBkColor((HDC)wp, fieldGround); return (LRESULT)fieldBrush;
-            case WM_TIMER: ev.onTimer(); return 0;
+            case WM_TIMER: if (!canvas) RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN); ev.onTimer(); return 0;
             case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
             case WM_APP + 1: if ((HWND)lp == search) ev.onSearchKey((int)wp); return 0;
             case WM_KEYDOWN: case WM_KEYUP: if (HWND p = GetParent(hwnd)) PostMessageW(p, m, wp, lp); break; // this window has no use for keys: where a host hands them to it, they go on to the host. It makes the letters of them itself, so WM_CHAR stays here
@@ -129,7 +128,7 @@ private:
             case WM_MOUSELEAVE: tracking = false; ev.onLeave(); return 0;
             case WM_RBUTTONDOWN: ev.onRight(x, y); return 0;
             case WM_MOUSEWHEEL: { POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; ScreenToClient(hwnd, &p); ev.onWheel((float)p.x, (float)p.y, GET_WHEEL_DELTA_WPARAM(wp) / 120.f, GET_KEYSTATE_WPARAM(wp) & MK_SHIFT); return 0; }
-            case WM_DROPFILES: { wchar_t f[1024]; if (DragQueryFileW((HDROP)wp, 0, f, 1024)) ev.onDrop(u8(f)); DragFinish((HDROP)wp); return 0; }
+            case WM_DROPFILES: { wchar_t f[1024]; const bool one = DragQueryFileW((HDROP)wp, 0, f, 1024) != 0; DragFinish((HDROP)wp); if (one) ev.onDrop(u8(f)); return 0; }
         }
         return DefWindowProcW(hwnd, m, wp, lp);
     }
@@ -167,9 +166,9 @@ private:
         if (m == WM_NCDESTROY) RemovePropW(w, L"old");
         return CallWindowProcW(old, w, m, wp, lp);
     }
-    void makeCanvas(HDC dc, int w, int h) {
+    void makeCanvas(HDC dc, int w, int h) { // none when Windows has no drawing handles left. The timer asks again until it has; until 1.16 such a window stayed empty (1.17)
         dropCanvas(); BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
-        void* bits = nullptr; dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0); mem = CreateCompatibleDC(dc); old = SelectObject(mem, dib);
+        void* bits = nullptr; dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0); mem = CreateCompatibleDC(dc); if (!dib || !mem) { dropCanvas(); return; } old = SelectObject(mem, dib);
         canvas.reset(new Gdiplus::Bitmap(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits)); cw = w; ch = h;
     }
     void dropCanvas() { canvas.reset(); if (mem) { SelectObject(mem, old); DeleteDC(mem); mem = nullptr; } if (dib) { DeleteObject(dib); dib = nullptr; } cw = ch = 0; }
@@ -212,7 +211,8 @@ std::vector<std::string> flMidiInputs() { // Software\\Image-Line\\FL Studio <n>
     }
     RegCloseKey(root); return best;
 }
-std::string documents() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, p); return u8(p); }
+// Not verified: for a Documents folder on a drive or server that is away right now Windows otherwise answers with nothing, and presets went to a folder beside whatever the host had open last (1.17). Now saving says that it didn't work.
+std::string documents() { for (int id : {CSIDL_PERSONAL, CSIDL_PROFILE}) if (wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, id | CSIDL_FLAG_DONT_VERIFY, nullptr, 0, p) == S_OK && p[0]) return u8(p); return {}; }
 void reveal(const std::string& f) { ShellExecuteW(nullptr, L"open", w16(f).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 // Explorer reads its own command line, and takes a path there with backslashes only: with the others it opened, it showed another folder.
 void revealFile(const std::string& f) { std::wstring w = w16(f); std::replace(w.begin(), w.end(), L'/', L'\\'); const std::wstring a = L"/select,\"" + w + L"\""; ShellExecuteW(nullptr, L"open", L"explorer.exe", a.c_str(), nullptr, SW_SHOWNORMAL); }

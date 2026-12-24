@@ -17,6 +17,7 @@ struct Instrument {
     Synth synth;
     char name[32] = "Init";          // window / host thread only
     std::atomic<int> revision{0};    // bumped when many things change at once, so the window redraws
+    std::atomic<bool> newer{false};  // what was loaded comes from a later version and has something in it that this one doesn't know (1.17): the window says so once
     std::atomic<bool> knobs{false};  // the controller's knobs are mapped in this project (since 1.5): off until the user maps them
     std::atomic<bool> velocities{true}; // FL Studio plays a note as hard as its velocity says (1.16). Off in a sound saved before: it keeps the reading it was made with
     std::atomic<uint32_t> lit[4] = {}; // the keys held now, for the window's keyboard (since 1.6). Each version sets them as notes come and go
@@ -74,10 +75,11 @@ struct Instrument {
         synth.setFxOrder(n ? fillOrder(some, n) : kFxDefault);
         if (p.morph) synth.imprint.set(builtInImprint(p.morph - 1));
         if (p.wave) for (int o = 0; o < 2; ++o) synth.waves[o].set(presetWave(p.wave));
-        std::snprintf(name, sizeof name, "%s", kPresets[i].name); synth.leaning = false; synth.taps = true; velocities = true; lend(lickNamed(kPresets[i].name), ChopSettings());
+        std::snprintf(name, sizeof name, "%s", kPresets[i].name); synth.leaning = false; synth.taps = true; velocities = true; newer = false; lend(lickNamed(kPresets[i].name), ChopSettings());
         ++revision;
     }
 
+    static constexpr int32_t kChopMark = 0x31455841, kListMark = 0x3154534C;
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> o;
         auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
@@ -94,7 +96,8 @@ struct Instrument {
         const FxOrder fx = synth.fxOrder(); put(fx.data(), fx.size()); putWave(synth.waves[2]); // since 1.3
         const BodyModel* b = im.body.get(); int32_t kind = b && b->modes ? 2 : 0; if (const int i = builtInBodyIndex(b); i >= 0 && i < kNumBuiltIns) kind = 100 + i; // since 1.4: 0 none, 2 in full, 100 and up built in
         put(&kind, 4); if (kind == 2) { const int32_t modes = b->modes; put(&modes, 4); put(&b->held, 4); put(&b->knock, 4); put(&b->breath, 4); put(&b->swell, 4); put(&b->fade, 4); put(&b->ref, 4); put(b->tone, sizeof b->tone); put(b->ratio, modes * 4); put(b->gain, modes * 4); put(b->ring, modes * 4); put(b->noise.data(), b->noise.size()); }
-        { int32_t c[ChopSettings::kFields + 1]; c[0] = ChopSettings::kFields; synth.chops().toInts(c + 1); put(c, sizeof c); const int32_t tail[2] = {(int32_t)sizeof c, 0x31455841}; put(tail, sizeof tail); } // since 1.9, at the very end: Axechops, then its size and "AXE1"
+        { uint8_t last[NumParams]; for (int i = 0; i < NumParams; ++i) last[i] = (uint8_t)lastOf(i); put(last, sizeof last); const int32_t tail[2] = {(int32_t)sizeof last, kListMark}; put(tail, sizeof tail); } // since 1.17: how long each list is, its size and "LST1"
+        { int32_t c[ChopSettings::kFields + 1]; c[0] = ChopSettings::kFields; synth.chops().toInts(c + 1); put(c, sizeof c); const int32_t tail[2] = {(int32_t)sizeof c, kChopMark}; put(tail, sizeof tail); } // since 1.9, at the very end: Axechops, then its size and "AXE1"
         return o;
     }
     // Accepts states from older versions with fewer parameters. Returns false and changes nothing if it is not ours.
@@ -108,6 +111,9 @@ struct Instrument {
         int other = 0; for (int i = 0; i < NumParams; ++i) other += (i < head[2] ? v[i] : defaultNorm(i)) != synth.get(i);
         std::optional<Synth::Change> all; if (other > 12) all.emplace(synth); // another sound (1.17). An undo step, or a host's, moves a knob or two, and those glide
         nm[31] = 0; std::snprintf(name, sizeof name, "%s", wholeText(nm, 31).c_str());
+        // What stands at the end, last first: Axechops (1.9), and how long each list was (1.17), each with its size and its mark behind it
+        size_t end = size, chopSize = 0, listSize = 0; auto piece = [&](int32_t mark, size_t& n) -> const uint8_t* { int32_t t[2]; if (end < 8) return nullptr; std::memcpy(t, d + end - 8, 8); if (t[1] != mark || t[0] < 4 || t[0] > 4096 || (size_t)t[0] + 8 > end) return nullptr; n = (size_t)t[0]; end -= n + 8; return d + end; };
+        const uint8_t* const chopAt = piece(kChopMark, chopSize); const uint8_t* const lists = head[3] & 256 ? piece(kListMark, listSize) : nullptr;
         for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, !std::isfinite(x) ? defaultNorm(i) : upgrade(head[2], i, x)); }
         if (head[2] > SeqMode && !(head[3] & 8) && std::isfinite(v[FType])) synth.set(FType, from19(FType, v[FType])); // saved by 1.5 to 1.9, before the Vowel filters
         else if (head[2] > SeqMode && !(head[3] & 256) && std::isfinite(v[FType])) synth.set(FType, from116(FType, v[FType])); // saved by 1.10 to 1.16, before the Acid filter
@@ -115,6 +121,8 @@ struct Instrument {
         if (head[2] > InsModel && !(head[3] & 16) && std::isfinite(v[InsModel])) synth.set(InsModel, from1112(InsModel, v[InsModel])); // saved by 1.11, before the guitars
         else if (head[2] > InsModel && !(head[3] & 64) && std::isfinite(v[InsModel])) synth.set(InsModel, from115(InsModel, v[InsModel])); // saved by 1.12 to 1.15, before the Bass Guitar
         if (head[2] > SeqMode && !(head[3] & 32) && std::isfinite(v[DistType])) synth.set(DistType, from112(DistType, v[DistType])); // saved by 1.5 to 1.12, before the amps
+        bool later = head[2] > NumParams; if (lists) for (int p = 0; p < std::min({(int)NumParams, (int)head[2], (int)listSize}); ++p) if (const int last = lists[p]; last && jumps(p) && last != lastOf(p) && std::isfinite(v[p])) { float x; later |= !fromList(p, v[p], last, x); synth.set(p, x); } // a list that has grown since, or one of a later version
+        newer = later;
         auto getWave = [&](WaveSlot& slot) {
             int32_t e = 0; int16_t q[kPoints];
             if (get(&e, 4) && get(q, sizeof q) && e) { Wave w; for (int i = 0; i < kPoints; ++i) w[i] = q[i] / 32767.f; slot.set(w); } else slot.clear(); // until 1.16 the last sound's wave stayed in it, and was heard when Drawn was picked, but not in the saved project
@@ -132,8 +140,8 @@ struct Instrument {
         }
         if (head[2] <= SeqKeys) for (int p : {MBody, MStrike, MGrain}) synth.set(p, 0); // Morph as it was
         synth.leaning = head[2] <= SeqKeys || (head[3] & 2); synth.taps = (head[3] & 128) != 0; velocities = (head[3] & 512) != 0;
-        { ChopSettings c; int32_t tail[2]; // a project's own: a preset or an undo step leaves the phrase you chose as it is, and brings its own lick if it has one (1.16)
-            if (size >= 8 + 4) { std::memcpy(tail, d + size - 8, 8); if (tail[1] == 0x31455841 && tail[0] >= 4 && tail[0] <= 4096 && (size_t)tail[0] + 8 <= size) { std::vector<int32_t> v((size_t)tail[0] / 4); std::memcpy(v.data(), d + size - 8 - tail[0], v.size() * 4); if (!v.empty() && v[0] > 0) c.fromInts(v.data() + 1, std::min<int>(v[0], (int)v.size() - 1)); } }
+        { ChopSettings c; // a project's own: a preset or an undo step leaves the phrase you chose as it is, and brings its own lick if it has one (1.16)
+            if (chopAt) { std::vector<int32_t> v(chopSize / 4); std::memcpy(v.data(), chopAt, v.size() * 4); if (v[0] > 0) c.fromInts(v.data() + 1, std::min<int>(v[0], (int)v.size() - 1)); }
             if (knobsOut) synth.setChops(c); else lend(c.on && c.lent && chopIsLick(c.chop) ? c.chop : -1, c); }
         if (multicoreOut) *multicoreOut = head[3] & 1;
         if (knobsOut) *knobsOut = (head[3] & 4) != 0;

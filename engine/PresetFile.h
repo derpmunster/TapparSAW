@@ -150,7 +150,7 @@ inline bool decodeText(const std::string& code, std::vector<uint8_t>& state) {
     const size_t bytes = ((size_t)count + 7) / 8; if (!need(bytes)) return false; const size_t mask = at; at += bytes;
     for (int i = 0; i < count; ++i) if (d[mask + i / 8] >> (i % 8) & 1) {
         if (i >= NumParams) return false; // made by a newer version
-        if (kParams[i].kind == Kind::Choice) { if (!need(1)) return false; ins->synth.set(i, toNorm(i, d[at++])); continue; }
+        if (kParams[i].kind == Kind::Choice) { if (!need(1) || d[at] > lastOf(i)) return false; ins->synth.set(i, toNorm(i, d[at++])); continue; } // the same: a filter or a tempo that this version doesn't know
         if (!need(4)) return false; const uint32_t u = get32(d.data() + at); at += 4; float v; std::memcpy(&v, &u, 4);
         if (std::isfinite(v)) ins->synth.set(i, upgrade(count, i, std::clamp(v, 0.f, 1.f)));
     }

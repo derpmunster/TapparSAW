@@ -135,7 +135,7 @@ public:
     // stroke low to high, fuller and louder; when chords follow each other quickly, up and down in turn, an up stroke softer,
     // brighter and leaving the lowest strings alone. Strum sets the sweep (8 to 100 ms over six strings, quicker the harder), Human
     // adds slop per string and keeps any two strokes from being alike. At Strum 0 the notes play as they come, on their strings.
-    struct StrumState { int64_t at = -(int64_t)1 << 50; int n = 0; bool up = false; } strum; int64_t clock = 0; bool strumPending[kAll] = {}; // the keys' voices and Axechops' own
+    struct StrumState { int64_t at = -((int64_t)1 << 50); int n = 0; bool up = false; } strum; int64_t clock = 0; bool strumPending[kAll] = {}; // the keys' voices and Axechops' own
     struct Ghost { int owner = -1; uint32_t age = 0; float base = 0, ownerBase = 0; } ghost[kGhosts]; // a voiced string: which chord note it follows, and its pitch against that note's
     void strumAssign() {
         int idx[kAll], c = 0; for (int i = 0; i < kAll; ++i) if (strumPending[i]) { strumPending[i] = false; if (voices[i].active && !voices[i].parked) idx[c++] = i; }
@@ -456,7 +456,7 @@ private:
     void chopFrom(double song) { chop.origin = lickNow() ? std::round(song * 4) / 4 : 0; chop.take = std::max(0l, std::lround(chop.origin / 4)); /* the same place in a song is always played the same */ chop.beat = song - chop.origin; chop.loop = LONG_MIN; chop.fresh = lickNow(); }
     // Without a song to follow, a phrase starts at its first note, so a key sounds at once even when the phrase opens with a rest.
     // Builds the first pass and leaves it ready to play from that note.
-    void chopBuild(long loop) { chop.vary = norm[Variance]; chop.player = bassistNow(); chop.pianist = pianistNow(); chop.hand = chop.player ? std::min(1.f, 2 * chopKeysVary(chopLive, chop.vary)) : 0; chop.loose = chop.vary == .5f ? 1.f : .35f + 1.3f * chop.vary; chop.neck = neck(); chop.builtPc = chop.rootPc; chop.builtMinor = chop.minor; chop.builtHeld = lickNow() ? chop.held : 1; const bool g = chop.neck.strings > 0; const long pass = loop + (g || pianistNow() || chop.player ? chop.take * (lickNow() ? 1 : 8) : 0); /* eight, so that a phrase starts on the first of its four bars and Flair keeps its count */ chop.count = buildChopPass(chopLive, pass, chopPass, kChopMost, g, chop.rootPc, norm[Ins5], norm[Ins1] < .5f, chop.neck.tuning, &chop.neck, chop.minor, chop.builtHeld, chop.vary); chop.usual = chopUsual(chopPass, chop.count); chopRound.store((int)pass, std::memory_order_relaxed); chop.throws = false; if (lickNow()) for (int i = 0; i < chop.count; ++i) chop.throws |= chopPass[i].how >> 7; if (!chop.throws) fx.sendTo = 1; }
+    void chopBuild(long loop) { chop.vary = norm[Variance]; chop.player = bassistNow(); chop.pianist = pianistNow(); chop.hand = chop.player ? std::min(1.f, 2 * chopKeysVary(chopLive, chop.vary)) : 0; chop.loose = chop.vary == .5f ? 1.f : .35f + 1.3f * chop.vary; chop.neck = neck(); chop.builtPc = chop.rootPc; chop.builtMinor = chop.minor; chop.builtHeld = lickNow() ? chop.held : 1; const bool g = chop.neck.strings > 0; const long pass = loop + (g || pianistNow() || chop.player ? chop.take * (lickNow() ? 1 : 8) : 0); /* eight, so that a phrase starts on the first of its four bars and Flair keeps its count */ chop.count = buildChopPass(chopLive, pass, chopPass, kChopMost, g, chop.rootPc, norm[Ins5], norm[Ins1] < .5f, chop.neck.tuning, &chop.neck, chop.minor, chop.builtHeld, chop.vary); chop.usual = chopUsual(chopPass, chop.count); chopRound.store((int)pass, std::memory_order_relaxed); chop.throws = false; if (lickNow()) for (int i = 0; i < chop.count; ++i) chop.throws |= chopPass[i].how >> 7 != 0; if (!chop.throws) fx.sendTo = 1; }
     double chopFirst() { chop.take = chop.done + 1; chopBuild(0); chop.loop = 0; chop.next = 0; int i = 0; while (i + 1 < chop.count && chopPass[i].str == kChopFoot) ++i; /* a key sounds at once, whatever the pedal does before it */ return chop.count ? chopPass[i].at : 0; }
     void chopRestart() { chopRelease(); chop.beat = chopFirst(); chop.kept = -1; }
     void chopKey(int i) {
@@ -836,7 +836,7 @@ private:
     // A knob that keeps moving (a hand, a controller with its 127 steps, automation) comes as a row of small steps, and each would be a bump in a filter sweep. Since 1.17 the knob walks in a
     // straight line from step to step, for as long as they are apart (`least`: a wheel's messages come unevenly). A single large change, such as a drawn jump or a gate, still counts at once.
     struct Hand {
-        float want = 0, goal = 0; int left = 0; int64_t since = -1 << 30;
+        float want = 0, goal = 0; int left = 0; int64_t since = -(1 << 30);
         float at(float to, int n, int64_t moment, float sr, float least = 0) {
             if (to != want) { const float gap = (float)(moment - since) / sr, step = std::fabs(to - want), time = step < .02f ? std::clamp(gap, least, .05f) : gap < .025f ? gap : 0; left = (int)(time * sr); want = to; since = moment; }
             if (left <= 0) return goal = to;

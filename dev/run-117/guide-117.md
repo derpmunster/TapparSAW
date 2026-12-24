@@ -177,6 +177,12 @@ They open and sound as they did. Three things to know:
 - In FL Studio, an older project keeps playing its notes as hard as it did. Pick the preset once more from the list, and it follows the velocities as a new project does.
 - Notes that an older version sent to FL Studio's piano roll with **To piano roll** have velocity 0 and are silent. Delete them and send the phrase again.
 
+## Projects and presets from a later version (after "Projects from older versions")
+
+A project or a preset file made with a later TapparSAW opens too. If it uses a filter, a wave or a tempo that your version does not have, that one is left at its plain setting, and the window says so once. Install the newest version before you save the project, or it stays that way.
+
+The other way round this works from 1.17 on. TapparSAW 1.16 and older may show another filter type or LFO target in a project saved with 1.17, so do not go back to them with it.
+
 ## Scrolling over a knob or a list (in "Mouse controls", instead of the row "Step a value")
 
 | To do this | Windows | Mac |

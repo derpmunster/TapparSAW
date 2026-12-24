@@ -376,6 +376,14 @@ inline float from13(int p, float n) {
     const float lo = p == FAtt || p == AAtt ? 1.f : 2.f; return toNorm(p, lo * std::pow(10000 / lo, std::clamp(n, 0.f, 1.f)));
 }
 inline float defaultNorm(int p) { return toNorm(p, kParams[p].def); }
+// A choice and a whole number are saved as their place between the first and the last one, 0 to 1, so in a list that has grown the same place is another entry. That is what all the functions above put right, one for
+// each version. Since 1.17 a project also says how long each list was (Instrument::save), and lists may grow at their end without another one of these: an older project finds its entries in the longer list, and a
+// project or a preset from a later version finds here what this version knows.
+inline int lastOf(int p) { return jumps(p) ? (int)std::lround(kParams[p].hi) : 0; }
+inline bool fromList(int p, float n, int last, float& out) { // false: a later version's, which this one doesn't know
+    const int first = (int)std::lround(kParams[p].lo), v = first + (int)std::lround(std::clamp(n, 0.f, 1.f) * (last - first)); if (v <= lastOf(p)) { out = toNorm(p, (float)v); return true; }
+    out = isCount(p) ? 1.f : defaultNorm(p); return false;
+}
 inline bool playersChoice(int p) { return p == ModWheel || p == Variance; } // what the wheel does and how much a performance changes: a preset leaves them as they are
 // A value saved by a version that had `count` parameters, as today's.
 inline float upgrade(int count, int p, float n) {

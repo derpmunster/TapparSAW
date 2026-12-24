@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Measures CC0 piano recordings for the 1.11 piano models (Grand, Upright; Felt follows from them). Nothing of the recordings
-ships: these numbers set the model's curves in engine/Models.h (Piano), and the summary is kept in dev/HANDOFF.md.
+ships: these numbers set the model's curves in engine/Models.h (Piano), and the summary is kept in dev/HISTORY.md.
 
 For each take (one key, one loudness): the pitch, the stretch of the partials (B in f_n = n f0 sqrt(1 + B n^2)), each partial's
 level at the attack (the strongest in the first 150 ms, dB under full scale) and how fast it falls early (0.15 to 1 s) and late

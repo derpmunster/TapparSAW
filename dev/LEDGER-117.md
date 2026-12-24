@@ -519,3 +519,28 @@ GitHub built e2dd2e5: every test passed on Windows and on the Mac. A note of Nii
 - The file is as long as the phrase's bars, also when the phrase ends with a rest. It ended with the last note before, so a loop made of it could come round too early.
 - FL Studio's piano roll gets the notes as they are: each is a voice of its own there.
 - The MIDI files in the zips are made with the same code. All 1,904 checked: 143,609 notes, none struck while it is down.
+
+### 2026-12-24, 12:16 to 12:27 UTC: lists that will grow again
+
+- A choice is saved as its place between the first and the last of its list. So a filter type picked in 1.17 shows as another one in 1.16, because 1.17's list is longer (Regal 24 becomes Howl 12). That can't be helped any more, but the same would happen again between 1.17 and every later version whose lists are longer.
+- A saved state now says how long each of its 56 lists was: 1 byte for each parameter, their size and "LST1", right before Axechops at the very end. Older versions never look there: 36 states saved by this version open in 1.16.0 with the same knobs, waves, Morph recording and phrase.
+- When a list's length differs from today's, the entry is found by its number. What only a later version knows gets its default, and the window says so once: "Made with a later TapparSAW. What this version doesn't know is left out, so it may sound different here". The same line comes when a state has more parameters than this version.
+- Preset text stores choices by number already. One with an entry this version doesn't have is refused now, as one with an unknown parameter was; before, it got the last entry of the list.
+- So a list may grow at its end from now on without a function like `from116()`.
+- Tested: 744 entries in shorter and longer lists found again, 56 of 56 unknown ones at their default and told, none told for nothing.
+
+### 2026-12-24, 12:26 to 12:32 UTC: the effects at half their Mix
+
+Does a mix of dry and wet thin out what neither of them lacks? Noise through every effect, dry, wet and half and half, in third octaves.
+
+- **Compressor**: no hole. Mix weighs the gains, not two signals, so its crossovers can't cancel anything. EQ, reverb and phaser: nothing beyond their purpose.
+- **Distortion**: with Tone below 100 % the half mix lies up to 2.7 dB under the sum of both between 2 and 8 kHz (22 types, 132 settings): the wet side is turned by its own tone filter. Left as it is.
+- **Chorus**: its delay lines of 3 to 9 ms take from the lowest tone of some keys, as in the hardware they are modelled on (the quick June I+II around D3 most). Over all 286 presets with a chorus that sound at these keys: basses lose nothing on average (-0.1 dB, 2 of 40 have one key with 6 dB less), pads 1.5 dB. Left alone: this is the colour of a chorus, and the presets were chosen by ear with it.
+- The effects may be given 16 samples at a time at most (`kStep`): the compressor's buffers end there.
+
+### 2026-12-24, 12:30 to 12:34 UTC: a real host for the VST3
+
+- `dev/realhosts.sh` runs the VST3 in pluginval 1.0.3, the tester that many plugin makers use, at its strictest setting (level 10) and with two seeds: 25 groups of tests each, passed. It opens and closes the window, moves every knob from several threads, changes sample rates and block sizes, and saves and loads while it does so.
+- Four lines tidied that the compilers warn about: a bool mixed with a number, a negative number shifted, a field nobody used. No sound changes by it.
+- Tests with the lists' lengths in: engine 293, FL window 157, Mac window 56, VST3 32 and the validator's 47, player 22, the app 16 and 15, 3,000 damaged projects, every tool.
+- The handoff had grown to 135 KB, most of it about versions long published. It is 32 KB now, with a table that says where to look; the rest stands word for word in `dev/HISTORY.md`, and `CLAUDE.md` is half as long.

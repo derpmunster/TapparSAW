@@ -375,7 +375,7 @@ private:
     // a side at different times, so the box sits in a space and the two sides differ. The reflections are an LTI stage, so they
     // change nothing between a held note's partials (the ledger's halo), only the attack and the width.
     BassRig bassRig; // the Bass Guitar's own amp (1.16)
-    Bq cabC[5]; float cabZ[2][5][2] = {}; int cabKind = 0; float cabSr = 0, cabGain = 1, cabDry = 0;
+    Bq cabC[5]; float cabZ[2][5][2] = {}; int cabKind = 0; float cabSr = 0, cabGain = 1;
     int cabLen = 2048; std::vector<float> cabLine[2] = {std::vector<float>(2048), std::vector<float>(2048)}; /* 26 ms of room, too short from 88.2 kHz on until 1.16 */ bool even = true, cabEven = true; int cabPos = 0, cabTap[2] = {}; float cabTapG[2] = {};
     float cabMic = -1, cabLpK = 1, cabLp[2] = {}, cabFar = 0; Bq cabProx; float cabProxZ[2][2] = {}; int cabRoom[2][4] = {}; float cabRoomG[2][4] = {};
     void cabinet(float* L, float* R, int n, const float* v) {

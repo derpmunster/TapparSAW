@@ -819,6 +819,16 @@ int main() {
         int broken = 0; for (int i = 1; i <= 20000; ++i) { const int s = (i * 7 + i / 3) % kFxStates; to = toNorm(kFxField, (float)s); go = i; for (volatile int k = 0; k < i / 40 % 60; ++k) {} d->set(kFxParam, to); while (done < i) std::this_thread::yield(); broken += std::memcmp(d->kit.master, own[s], sizeof own[s]) != 0; }
         host.join(); check(!broken, "an FX state that two threads bring in at once leaves every state its own effects");
     }
+    { // another sample rate while NiilBongo is open (1.1.0): another audio device, or an export at another rate. A pad's EQ and the room's tone stayed as they were worked out for the old one, up to 4.6 dB off
+        const engine::FlushDenormals quick; float L[512], R[512]; float* o[2] = {L, R};
+        for (int room : {0, 1, 2}) { bool same = true; for (const auto& [before, now] : {std::pair<int, int>{44100, 48000}, {48000, 96000}, {96000, 44100}}) {
+            auto after = [&, now = now](int rate) { auto d = std::make_unique<Drums>(); d->setSampleRate(rate); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(11); d->kit.room = room; d->kit.applyFx(3); }
+                std::vector<int> pads; for (int i = 0; i < kPads && pads.size() < 5; ++i) { bool old = d->kit.pad[i].empty(); for (const Sound& l : d->kit.pad[i].layer) old |= l.on > .5f && (int)l.model == Cymbal; /* its dice go on from hit to hit */ if (!old) pads.push_back(i); }
+                for (int i : pads) { PadFx& f = d->kit.pad[i].fx; f.eqLow = 6; f.eqMid = -8; f.eqHigh = 5; f.filter = FilterHigh; f.cutoff = 200; f.punch = .4f; f.reverb = .5f; f.delay = .4f; }
+                std::vector<float> heard; auto play = [&](bool keep) { for (int i : pads) { d->tap(i, .8f); for (int b = 0; b < 16; ++b) { d->render(o, 1, 512); if (keep) { heard.insert(heard.end(), L, L + 512); heard.insert(heard.end(), R, R + 512); } } } }; play(false); d->setSampleRate(now); play(true); return heard; };
+            same &= after(before) == after(now); }
+          char say[160]; std::snprintf(say, sizeof say, "after a change of the sample rate a kit sounds as if it had never known another one (%s)", room == 0 ? "the reverb of before 1.0.13" : room == 1 ? "the room" : "the hall"); check(same, say); }
+    }
     { // several NiilBongos in one project: a host renders them at the same time, each in a thread of its own. Each must sound as it does alone
         auto plays = [](int seed) { engine::FlushDenormals quick; std::mt19937 g(seed); auto pick = [&](int n) { return (int)(g() % (unsigned)n); }; auto d = std::make_unique<Drums>(); d->setSampleRate(48000); switchKit(*d, factoryKit(seed * 5 % kNumFactoryKits));
             { std::lock_guard<std::mutex> l(d->edit); d->setGroove(seed * 5 % kNumFactoryKits * 16 + seed); } d->setTempo(d->groove.bpm); d->follow = false; d->grooveOn = true; float L[256], R[256]; float* o[2] = {L, R}; uint64_t h = 1469598103934665603ull;

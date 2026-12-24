@@ -16,7 +16,7 @@ public:
         for (int k = 0; k < kRounds; ++k) diff[k].size((int)(std::max(kSpan[k], k ? kTapMs[k * kTaps / 2 - 1] : 0) * kMost * ms) + 2); // the first echoes are read from the second and the third
         for (auto& t : tank) t.size((int)((kMs[kLines - 1] * kMost + 1) * ms) + 4);
         for (int s = 0; s < 2; ++s) cut[s] = engine::EqBand::make(engine::EqBand::LowCut, 150, 0, s ? 1.3066f : .5412f, sr);
-        flush();
+        turn[0] = turn[1] = 0; flush();
     }
     void flush() {
         for (auto& p : pre) p.clear();

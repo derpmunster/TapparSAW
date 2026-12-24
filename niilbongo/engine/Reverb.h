@@ -19,6 +19,7 @@ public:
         sr = rate; for (int k = 0; k < kRounds; ++k) diff[k].size((int)(kSpan[k] * kMost * .001f * sr) + 2);
         for (auto& t : tank) t.size((int)(kMs[kLines - 1] * kMost * .001f * sr) + 64);
         for (auto& p : pre) p.size((int)(.03f * sr));
+        turn = 0; for (auto& e : ear) e.hz = 0; // at another sample rate its filters are worked out anew
         flush();
     }
     void flush() {
@@ -29,7 +30,7 @@ public:
         for (float& x : lo) x = 0;
         for (float& x : top) x = 0;
         for (auto& e : ear) { e.h = 0; std::memset(e.z, 0, sizeof e.z); }
-        fresh = true;
+        soft[0] = soft[1] = 0; fresh = true;
     }
     // L and R: what the pads send in, the room alone out. size and tone 0..1, decay in seconds (at 1 kHz)
     void process(float* L, float* R, int n, float size, float decay, float tone) {

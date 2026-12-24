@@ -210,9 +210,9 @@ struct Kit {
         FxState mix; captureFx(mix); mix.trim = 0; fxs[2] = mix;
         FxState dry = mix; dry.master[MRevLevel - kFxFirst] = dry.master[MDlyLevel - kFxFirst] = 0; dry.master[MComp - kFxFirst] = dry.master[MTape - kFxFirst] = dry.master[MGlue - kFxFirst] = 0;
         for (auto& sd : dry.send) sd[0] = sd[1] = 0; fxs[0] = dry;
-        FxState room = mix; float* m = room.master - kFxFirst; m[MRevSize] = .3f; m[MRevDecay] = .7f; m[MRevLevel] = 1; m[MDlyLevel] = 0; m[MTape] = 0; m[MGlue] = std::max(m[MGlue], .15f);
+        FxState room = mix; float* m = room.master; auto at = [&](int k) -> float& { return m[k - kFxFirst]; }; at(MRevSize) = .3f; at(MRevDecay) = .7f; at(MRevLevel) = 1; at(MDlyLevel) = 0; at(MTape) = 0; at(MGlue) = std::max(at(MGlue), .15f);
         for (int i = 0; i < kPads; ++i) { room.send[i][0] = std::max(mix.send[i][0] * .6f, pad[i].empty() ? 0.f : .12f); room.send[i][1] = 0; } fxs[1] = room;
-        FxState big = mix; m = big.master - kFxFirst; m[MRevSize] = std::max(m[MRevSize], .8f); m[MRevDecay] = std::max(m[MRevDecay], 2.4f); m[MRevLevel] = 1; m[MDlyLevel] = std::max(m[MDlyLevel], .7f); m[MGlue] = std::min(1.f, m[MGlue] + .15f);
+        FxState big = mix; m = big.master; at(MRevSize) = std::max(at(MRevSize), .8f); at(MRevDecay) = std::max(at(MRevDecay), 2.4f); at(MRevLevel) = 1; at(MDlyLevel) = std::max(at(MDlyLevel), .7f); at(MGlue) = std::min(1.f, at(MGlue) + .15f);
         for (int i = 0; i < kPads; ++i) { big.send[i][0] = std::max(mix.send[i][0], pad[i].empty() ? 0.f : .28f); big.send[i][1] = std::max(mix.send[i][1], pad[i].empty() ? 0.f : .06f); } fxs[3] = big;
         fx = 2;
     }

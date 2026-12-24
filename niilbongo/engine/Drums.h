@@ -34,7 +34,7 @@ struct Biquad { // RBJ shelves and peak
 struct PadChain {
     float dc = 0, fast = 0, slow = 0, hold = 0, crushPos = 0, crushHeld = 0; Svf filt; Biquad eq[3]; float eqKey[4] = {-1, -1, -1, -1};
     int tail = 0; // samples left to run after the last voice, so filters and EQ ring out
-    void clear() { dc = fast = slow = hold = crushPos = crushHeld = 0; filt.clear(); for (auto& b : eq) b.z1 = b.z2 = 0; }
+    void clear() { dc = fast = slow = hold = crushPos = crushHeld = 0; filt.clear(); for (auto& b : eq) b.z1 = b.z2 = 0; for (float& k : eqKey) k = -1; } // the EQ is worked out anew: the sample rate may be another one
     void process(float* x, int n, const PadFx& f, float sr) {
         const float dcK = kTau * 12 / sr;
         const bool shape = std::fabs(f.punch) > .01f || std::fabs(f.sustain) > .01f;

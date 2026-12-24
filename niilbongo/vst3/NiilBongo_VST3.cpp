@@ -119,7 +119,9 @@ public:
             if (moving < kLines) lines[moving++] = x; else { while (x.open()) x.next(); turn(x.id, x.from); }
         }
         if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid)) d.setTempo(data.processContext->tempo);
-        if (auto* c = data.processContext) d.transport((c->state & ProcessContext::kPlaying) && (c->state & ProcessContext::kProjectTimeMusicValid), c->projectTimeMusic); else d.transport(false, 0); // where the song is, for the groove
+        const ProcessContext* const c = data.processContext; const bool playing = c && (c->state & ProcessContext::kPlaying) && (c->state & ProcessContext::kProjectTimeMusicValid); d.transport(playing, playing ? c->projectTimeMusic : 0); // where the song is, for the groove
+        // 1.1.0: some hosts loop in the middle of a block and only say where the loop begins and ends. The groove goes back there at that very sample; until then it did with the next block, and the loop's first hits were lost
+        double loop = 0, wrap = 1e18; if (playing && (c->state & ProcessContext::kCycleValid) && (c->state & ProcessContext::kCycleActive)) { const double beat = 60 / d.tempo() * rate; loop = (c->cycleEndMusic - c->cycleStartMusic) * beat; const double left = (c->cycleEndMusic - c->projectTimeMusic) * beat; if (loop >= 64 && left > .5) wrap = left; } // in samples from the block's start
         // the outputs the host listens to: every buffer it hands over starts out silent
         float* out[nb::kOutputs][2] = {}; bool loud[nb::kOutputs] = {};
         for (int o = 0; o < data.numOutputs; ++o) {
@@ -130,6 +132,7 @@ public:
         const int32 count = data.inputEvents ? data.inputEvents->getEventCount() : 0; int32 k = 0; Event e; auto more = [&] { while (k < count && data.inputEvents->getEvent(k, e) != kResultOk) ++k; return k < count; };
         for (int pos = 0;;) { // what is due at this sample, knobs first and then notes, so that a hit starts on its exact sample with the knobs as they stand there; then on to the next thing that happens
             const int due = pos < total ? pos : INT32_MAX; int to = std::min(total, pos + kChunk);
+            if (pos < total && wrap < total - .5) { const int at = (int)std::lround(wrap); if (pos >= at) { d.transport(true, c->cycleStartMusic + (pos - wrap) * d.tempo() / 60 / rate); wrap += loop; } else to = std::min(to, at); }
             for (int i = 0; i < moving; ++i) { Line& x = lines[i]; if (!x.open()) continue;
                 if (x.glides) { while (x.open() && x.at <= due) x.next(); turn(x.id, x.value(pos)); if (x.open()) to = std::min(to, pos + kPiece); }
                 else { while (x.open() && x.at <= due) { x.next(); turn(x.id, x.from); } if (x.open()) to = std::min(to, (int)x.at); } }

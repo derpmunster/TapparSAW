@@ -275,6 +275,8 @@ public:
         flushLocked();
     }
     void setTempo(double b) { if (b > 10 && b < 1000) bpm = b; }
+    // 1.1.0: another kit comes in (with `edit` held). What still rings belongs to the kit before: it goes on with that kit's settings, and leaves within 50 ms at the new kit's first hit. Through the new kit's settings it came out up to 11 dB louder
+    void bringIn(const Kit& k) { kit = k; if (still) return; parting = true; for (int i = 0; i < kPads; ++i) way[i].old |= chain[i].tail > 0; }
     // Silence, at once. softly (1.1.0): the host goes on asking for sound, as FL does after Stop, and what rang is not cut in the middle of a wave: the last sample dies away in a few ms
     void flush(bool softly = false) { std::lock_guard<std::mutex> g(edit); flushLocked(); if (softly) std::copy(std::begin(last), std::end(last), rest); else std::fill(std::begin(rest), std::end(rest), 0.f); }
     // 1.1.0: call it after a kit has come in, on any thread but the audio thread and without the lock: a kit with cinematic hits gets their engines
@@ -318,6 +320,8 @@ public:
         }
         if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) { if (brushes) { if (v.stirring() && !v.leaving()) v.release(); } else if (hand) v.damp(damp); else v.choke(); }
         bool body = false; for (const Sound& s : pd.layer) body |= s.on > .5f && s.body > 0; // 1.0.14: does the pad have a note, or is it all noise? (Voice::setCharacter)
+        if (parting) { parting = false; for (auto& v : voices) if (v.on) v.leave(.05f); } // the kit before leaves, see bringIn, and sooner still where this hit is
+        if (way[padIndex].old) { way[padIndex].old = false; for (auto& v : voices) if (v.on && v.pad == padIndex) v.damp(.005f); }
         for (int l = 0; l < kLayers; ++l) {
             const Sound& s = pd.layer[l]; if (s.on < .5f || vel < s.velLo - 1e-4f || vel > s.velHi + 1e-4f) continue;
             if (brushes) {} // every tap rings on under the next
@@ -342,7 +346,7 @@ public:
             if (same) v.steer(t, vel, ++clock); else { v.start(t, vel, padIndex, l, ++seed, ++clock); if (down && down != &v) { v.takeOver(*down); down->leave(.02f); } }
             v.hold(gate); if (!same) v.stand(place);
         }
-        ++played; way[padIndex].left = deskLeft = -1; // a hit's start is never softened, see Way
+        ++played; still = false; way[padIndex].left = deskLeft = -1; // a hit's start is never softened, see Way
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
         chain[padIndex].tail = (int)(sr * .3f);
     }
@@ -443,12 +447,13 @@ private:
     }
     void flushLocked() {
         for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; } twin.fill(false); for (auto& h : hands) h = {};
-        if (verb) verb->flush(); room.flush(); if (Hall* h = hall.get()) h->flush(); echo.clear(); strip.clear(); for (auto& x : way) x.left = -1; deskLeft = -1; lim.prepare(sr); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
+        if (verb) verb->flush(); room.flush(); if (Hall* h = hall.get()) h->flush(); echo.clear(); strip.clear(); for (auto& x : way) x.left = -1; deskLeft = -1; still = true; parting = false; lim.prepare(sr); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], other[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
         bool solo = false; for (auto& p : kit.pad) solo |= p.fx.solo > .5f;
-        const float mellow = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO below 50
+        if (!parting) bus = busOf(kit); const Bus& k = bus;
+        const float mellow = std::clamp((.5f - k.aggro) * 2, 0.f, 1.f); // AGGRO below 50
         bool live = false; const int over = std::max(1, (int)(.005f * sr)); // samples a change of settings takes, see Way
         for (int i = 0; i < kPads; ++i) {
             PadChain& c = chain[i]; if (c.tail <= 0) continue;
@@ -468,8 +473,9 @@ private:
             Heard want; want.fx = kit.pad[i].fx; const PadFx& f = want.fx; want.level = (f.level <= -59.9f || (solo && f.solo < .5f)) ? 0 : std::pow(10.f, f.level / 20);
             { const float pan = std::clamp(f.pan, -1.f, 1.f); want.left = want.level * std::cos((pan + 1) * .785398f) * 1.41421f; want.right = want.level * std::sin((pan + 1) * .785398f) * 1.41421f; }
             { const int o = std::clamp((int)f.output, 0, kOutputs - 1); want.pair = o < pairs ? o : 0; }
-            want.room = std::min(1.f, kit.room ? f.reverb * (1 + mellow) : f.reverb + (kit.fxIndex() ? .4f * mellow : 0.f)); // AGGRO down: more room (1.0.8: but Dry stays dry; 1.0.13: twice what the state has, so a dry Mix stays a dry one and the kick stays out of it)
-            Way& w = way[i]; if (w.left < 0) { w.now = want; w.left = 0; } else if (w.left == 0 && std::memcmp(&w.now, &want, sizeof want)) { w.was = w.now; w.now = want; w.chain[0] = c; w.chain[1] = chain2[i]; w.left = over; } // see Way
+            want.room = std::min(1.f, k.room ? f.reverb * (1 + mellow) : f.reverb + (k.state ? .4f * mellow : 0.f)); // AGGRO down: more room (1.0.8: but Dry stays dry; 1.0.13: twice what the state has, so a dry Mix stays a dry one and the kick stays out of it)
+            Way& w = way[i]; if (w.left < 0) w.old = false; if (w.old) { want = w.now; if (solo && f.solo < .5f) want.level = want.left = want.right = 0; } // the last kit's sound, see bringIn
+            if (w.left < 0) { w.now = want; w.left = 0; } else if (w.left == 0 && std::memcmp(&w.now, &want, sizeof want)) { w.was = w.now; w.now = want; w.chain[0] = c; w.chain[1] = chain2[i]; w.left = over; } // see Way
             const float* right = pad; float wasL[kBlock], wasR[kBlock]; const float* wasRight = wasL; const bool both = w.left > 0;
             if (both) { std::copy(pad, pad + n, wasL); w.chain[0].process(wasL, n, w.was.fx, sr); if (two) { std::copy(other, other + n, wasR); w.chain[1].process(wasR, n, w.was.fx, sr); wasRight = wasR; } }
             c.process(pad, n, w.now.fx, sr); if (two) { chain2[i].process(other, n, w.now.fx, sr); right = other; if (c.tail <= 0) twin[i] = false; }
@@ -483,13 +489,13 @@ private:
             if (both) { cross(wasL, pad, n, w.left, over); if (two) cross(wasR, other, n, w.left, over); add(w.was, wasL, wasRight); w.left = std::max(0, w.left - n); }
             add(w.now, pad, right); meter[i] = std::max(pk, meter[i].load() * .97f);
         }
-        if (!live && asleep) { outMeter[0] = outMeter[1] = 0; limiting = 1; for (auto& mt : meter) if (mt.load() != 0) mt = 0; return; } /* 1.0.6: nothing rings any more: no work at all until the next hit */
-        float* L = outs[0] + at; float* R = outs[1] + at; const float* m = kit.master;
+        if (!live && asleep) { still = true; parting = false; outMeter[0] = outMeter[1] = 0; limiting = 1; for (auto& mt : meter) if (mt.load() != 0) mt = 0; return; } /* 1.0.6: nothing rings any more: no work at all until the next hit */
+        float* L = outs[0] + at; float* R = outs[1] + at; const float* m = k.m;
         // the reverb bus, fully wet: the kit's room or hall, or TapparSAW's reverb for a kit from before 1.0.13
         const float most = deskLeft < 0 ? 1e9f : (float)n / over; auto go = [&](float& level, float to) { const float was = level; level = std::fabs(to - was) <= most ? to : was + std::clamp(to - was, -most, most); return deskLeft < 0 ? level : was; }; // how far a bus's level goes in a block, at most, see Way
-        const bool moving = deskLeft >= 0 && roomIn >= 0 && kit.room != roomIn && roomLevel > 0; const int kind = moving ? roomIn : kit.room; // another kind of room comes in: the old one leaves first, as fast as a level goes
+        const bool moving = deskLeft >= 0 && roomIn >= 0 && k.room != roomIn && roomLevel > 0; const int kind = moving ? roomIn : k.room; // another kind of room comes in: the old one leaves first, as fast as a level goes
         const float room0 = go(roomLevel, moving ? 0 : m[MRevLevel]), echo0 = go(echoLevel, m[MDlyLevel]); // at the block's start
-        if ((kit.room || moving) && room0 <= 0 && roomLevel <= 0) roomIn = -1; // switched off (Dry): the tail ends there, and does not come back when a state brings the room in again
+        if ((k.room || moving) && room0 <= 0 && roomLevel <= 0) roomIn = -1; // switched off (Dry): the tail ends there, and does not come back when a state brings the room in again
         bool feed = false; if (live) for (int s = 0; s < n && !feed; ++s) feed = std::fabs(sendL[s]) + std::fabs(sendR[s]) > 1e-7f;
         if ((room0 > 0 || roomLevel > 0) && (feed || verbQuiet < (int)(sr * .25f))) { // 1.0.6: the reverb rests once its tail has died away
             float wl[kBlock], wr[kBlock]; std::copy(sendL, sendL + n, wl); std::copy(sendR, sendR + n, wr); const float size = std::min(1.f, m[MRevSize] + .2f * mellow);
@@ -505,21 +511,21 @@ private:
             for (int s = 0; s < n; ++s) { const float lv = room0 + (roomLevel - room0) * (s + 1) / n; L[s] += wl[s] * lv; R[s] += wr[s] * lv; }
         }
         if (echo0 > 0 || echoLevel > 0) { if (echoOff) { echoOff = false; echo.restart(); } echo.process(dsL, dsR, L, R, n, m, bpm, echo0, echoLevel); }
-        else if (kit.room) echoOff = true; // as with the room: no old repeats when it comes back
-        const float ag = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), mel = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO, see aggroSound
-        Desk want{std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), m[MCompPunch], std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag), ag, mel, 0, 0, kit.room ? 0.f : 1.f};
+        else if (k.room) echoOff = true; // as with the room: no old repeats when it comes back
+        const float ag = std::clamp((k.aggro - .5f) * 2, 0.f, 1.f), mel = std::clamp((.5f - k.aggro) * 2, 0.f, 1.f); // AGGRO, see aggroSound
+        Desk want{std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), m[MCompPunch], std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag), ag, mel, 0, 0, k.room ? 0.f : 1.f};
         { // AGGRO changes the sound, not the loudness (Eetu): a curve that fits the average kit, and since 1.0.13 what each kit needs
           // on top of it (Kit::aggroTrim, tools/aggrotrim.py). Kits and projects from before keep the curve of 1.0.11
             static const float before[2][11] = {{0.80f, 0.03f, -0.03f, -0.09f, -0.08f, 0, -6.26f, -8.08f, -10.00f, -10.61f, -9.67f}, {1.38f, 0.42f, 0.15f, -0.03f, -0.10f, 0, -3.03f, -4.45f, -6.13f, -6.65f, -5.74f}};
             static const float trims[2][11] = {{1.30f, 0.50f, 0.41f, 0.32f, 0.15f, 0, -5.73f, -7.69f, -9.74f, -10.48f, -9.65f}, {1.97f, 0.94f, 0.61f, 0.35f, 0.14f, 0, -2.55f, -4.07f, -5.86f, -6.50f, -5.69f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
-            const float *trim = (kit.room ? trims : before)[kit.fxIndex() == 0 ? 0 : 1], *own = kit.aggroTrim[kit.fxIndex()]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * (kAggroSteps - 1); const int i = std::min(kAggroSteps - 2, (int)x);
+            const float *trim = (k.room ? trims : before)[k.state == 0 ? 0 : 1], *own = k.own; const float x = std::clamp(k.aggro, 0.f, 1.f) * (kAggroSteps - 1); const int i = std::min(kAggroSteps - 2, (int)x);
             want.trim = trim[i] + own[i] + (trim[i + 1] + own[i + 1] - trim[i] - own[i]) * (x - i);
         }
-        want.volume = m[MVolume] <= -59.9f ? -999 : m[MVolume] + kit.fxs[kit.fxIndex()].trim; // 1.0.8: each FX state as loud as the others
+        want.volume = m[MVolume] <= -59.9f ? -999 : m[MVolume] + k.trim; // 1.0.8: each FX state as loud as the others
         if (deskLeft < 0) { desk = want; deskLeft = 0; } else if (deskLeft == 0 && std::memcmp(&desk, &want, sizeof want)) { deskWas = desk; stripWas = strip; desk = want; deskLeft = over; } // as with a pad, see Way
         if (deskLeft > 0) { float l[kBlock], r[kBlock]; std::copy(L, L + n, l); std::copy(R, R + n, r); stripWas.process(l, r, n, deskWas, sr); strip.process(L, R, n, desk, sr); cross(l, L, n, deskLeft, over); cross(r, R, n, deskLeft, over); for (int s = 0; s < n; ++s) { L[s] += l[s]; R[s] += r[s]; } deskLeft = std::max(0, deskLeft - n); }
         else strip.process(L, R, n, desk, sr);
-        lim.process(L, R, n, m[MLimit] > .5f, !kit.room); limiting = lim.reduction();
+        lim.process(L, R, n, m[MLimit] > .5f, !k.room); limiting = lim.reduction();
         { float sum = 0; for (int s = 0; s < n; ++s) sum += L[s] + R[s]; if (!std::isfinite(sum)) { flushLocked(); ++mended; for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c] + at, outs[c] + at + n, 0.f); return; } } // 1.1.0: and nothing broken leaves
         { const int dl = lim.latency(), mask = kLate - 1; /* 1.0.4: the other outputs wait as long as the main pair's limiter, so every pad stays in line */
           for (int c = 2; c < pairs * 2 && c < kOutputs * 2; ++c) { float* o = outs[c] + at; float* b = late[c - 2]; int w = lw; for (int s = 0; s < n; ++s) { b[w] = o[s]; o[s] = b[(w - dl) & mask]; w = (w + 1) & mask; } }
@@ -539,7 +545,9 @@ private:
     // wave, a click 8 to 25 dB under the sound. Now the pad plays with its old and its new settings for 5 ms, and one fades into the other; so
     // does the master section. A hit takes the settings as they are from its first sample, and while nothing changes not a sample is different.
     struct Heard { PadFx fx; float level, left, right, room; int pair; }; // a pad's settings, and what they come to
-    struct Way { Heard now, was; PadChain chain[2]; int left = -1; }; std::array<Way, kPads> way; // left: samples still to go, -1 where a hit takes what is there
+    struct Way { Heard now, was; PadChain chain[2]; int left = -1; bool old = false; }; std::array<Way, kPads> way; // left: samples still to go, -1 where a hit takes what is there. old: what rings on the pad is the last kit's, see bringIn
+    struct Bus { float m[kNumMaster], own[kAggroSteps], aggro, trim; int room, state; } bus{}; bool still = true, parting = false; // what the reverb, the echo and the master section read from the kit. still: nothing has sounded since the last silence. parting: the last kit rings, and no hit of the new one yet
+    static Bus busOf(const Kit& k) { Bus b; b.state = k.fxIndex(); std::copy(std::begin(k.master), std::end(k.master), b.m); std::copy(std::begin(k.aggroTrim[b.state]), std::end(k.aggroTrim[b.state]), b.own); b.aggro = k.aggro; b.trim = k.fxs[b.state].trim; b.room = k.room; return b; }
     static void cross(float* was, float* now, int n, int left, int over) { for (int s = 0; s < n; ++s) { const float w = std::max(0.f, (float)(left - s - 1) / over); was[s] *= w; now[s] *= 1 - w; } }
     Desk desk{}, deskWas{}; Strip strip, stripWas; int deskLeft = -1; float roomLevel = 0, echoLevel = 0;
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; OnDemand<Hall> hall; int roomIn = 1; Echo echo; bool echoOff = false; Limiter lim;
@@ -567,7 +575,7 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     struct { int32_t tag; Flair f; } fl{}; if (size - used >= sizeof tail + 8 + sizeof gs + sizeof fl) { std::memcpy(&fl, data + used + sizeof tail + 8 + sizeof gs, sizeof fl); if (fl.tag != 0x31524C46 || !flairOk(fl.f)) fl.f = Flair(); } // older projects: no flair
     { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at) getRest(*k, data + at, size - at); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs, 1.0.13: then the tuning knobs
     int32_t pl[2] = {}; { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl + kRestChunks; if (size >= at + sizeof pl) std::memcpy(pl, data + at, sizeof pl); } // 1.0.14; older projects: every hit on its pad's own place
-    { std::lock_guard<std::mutex> g(d.edit); d.kit = *k; d.places = pl[0] == 0x31434C50 && pl[1]; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
+    { std::lock_guard<std::mutex> g(d.edit); d.bringIn(*k); d.places = pl[0] == 0x31434C50 && pl[1]; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     d.makeReady(); ++d.revision; return true;
 }
 

@@ -76,7 +76,7 @@ static void block(int n, EventList* events, ParameterChanges* changes, ProcessCo
     for (int o = 0; o < count; ++o) for (int c = 0; c < bus[o].numChannels; ++c) if (const float* x = at[o][c]) { bool fine = true, quiet = true; for (int i = 0; i < n; ++i) { fine &= std::isfinite(x[i]) && std::fabs(x[i]) < 1000; quiet &= x[i] == 0; }
         if (!fine) fault("the sound is broken"); if (!quiet && bus[o].silenceFlags >> c & 1) fault("an output is called silent that isn't"); if (!quiet && !heard[o]) fault("sound on an output that is off"); }
 }
-static std::vector<int16> keys; static double beats = 0, tempo = 120; static bool playing = false;
+static std::vector<int16> keys; static double beats = 0, tempo = 120, loopFrom = 0, loopTo = 4; static bool playing = false, loops = false;
 static void mixer() { // the next block, with whatever the host has for it
     Audio l(audio); if (!on) return; const int n = chance(.04f) ? 0 : chance(.08f) ? 1 + pick(6000) : chance(.5f) ? 512 : 1 + pick(1200);
     EventList events(400); const int many = chance(.03f) ? pick(300) : pick(4); int at = 0;
@@ -96,6 +96,8 @@ static void mixer() { // the next block, with whatever the host has for it
     if (!now.empty() || junk) told = true; if (chance(.05f)) { playing = !playing; if (chance(.5f)) beats = chance(.3f) ? 0 : chance(.1f) ? -4 : 64 * unit(); } if (chance(.02f)) tempo = 20 + 300 * unit();
     ProcessContext c{}; c.state = (playing ? ProcessContext::kPlaying : 0) | (chance(.95f) ? ProcessContext::kTempoValid : 0) | (chance(.95f) ? ProcessContext::kProjectTimeMusicValid : 0); c.sampleRate = plan.sampleRate; c.tempo = tempo; c.projectTimeMusic = beats;
     if (chance(.005f)) { static const double odd[] = {0, -120, NAN, INFINITY, 1e9, 1e-9}; c.tempo = odd[pick(6)]; c.projectTimeMusic = odd[pick(6)]; } if (playing) beats += n / plan.sampleRate * tempo / 60;
+    if (chance(.02f)) { loops = !loops; loopFrom = pick(40) * .25; loopTo = loopFrom + (chance(.1f) ? .01 * unit() : .25 * (1 + pick(40))); } // a loop, that the host goes round in the middle of its blocks, says nothing of, or says nonsense of
+    if (loops) { if (chance(.95f)) c.state |= ProcessContext::kCycleValid | ProcessContext::kCycleActive; c.cycleStartMusic = loopFrom; c.cycleEndMusic = loopTo; if (chance(.01f)) { static const double odd[] = {-1e9, NAN, INFINITY, -INFINITY, 1e300, 0}; (chance(.5f) ? c.cycleStartMusic : c.cycleEndMusic) = odd[pick(6)]; } if (playing && beats >= loopTo && loopTo > loopFrom) beats = loopFrom + std::fmod(beats - loopTo, loopTo - loopFrom); }
     block(n, chance(.05f) && !events.getEventCount() ? nullptr : &events, now.empty() && !junk && chance(.3f) ? nullptr : &changes, chance(.03f) ? nullptr : &c);
     if (!two && !junk) for (size_t i = 0; i < now.size(); ++i) if (const int p = pid(now[i].first); p >= 0 && now[i].first != kFxId && ends[i] >= kitAtLast && !(std::fabs(drums().get(p) - step1(p, now[i].second)) < 1e-4f)) { char t[160]; std::snprintf(t, sizeof t, "the automation says %.4f for %s, and it is %.4f", now[i].second, paramName(p).c_str(), drums().get(p)); fault(t); }
     if (!junk) { std::lock_guard<std::mutex> p(post); for (size_t i = 0; i < now.size(); ++i) if (ends[i] >= kitAtLast || now[i].first == kKitParam || now[i].first == kFxId) say(toWindow, now[i].first, now[i].second); }

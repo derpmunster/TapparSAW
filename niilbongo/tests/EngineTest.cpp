@@ -729,6 +729,17 @@ int main() {
         { auto d = fresh(); Sound s; s.model = Sine; s.tune = 220; s.decay = 12; s.vary = 0; put(*d, 1, s); d->tap(1, .9f); run(*d, 4800); int gaps[2] = {}; for (int mode = 0; mode < 2; ++mode) { d->offline = mode == 1; for (int b = 0; b < 10; ++b) { std::atomic<bool> looks{false}; std::thread window([&] { std::lock_guard<std::mutex> g(d->edit); looks = true; std::this_thread::sleep_for(std::chrono::milliseconds(5)); }); while (!looks) std::this_thread::yield(); d->render(o, 1, 64); bool any = false; for (int i = 0; i < 64; ++i) any |= L[i] != 0; gaps[mode] += !any; window.join(); } }
           std::snprintf(say, sizeof say, "a file that a host renders has no gap, even if the window is slow (%d gaps in 10 looks of 5 ms, %d while it plays)", gaps[1], gaps[0]); check(gaps[1] == 0, say); }
     }
+    { // another kit comes in while the last one rings (1.1.0): what rings goes on as if nothing had happened, until the new kit is struck. Through the new kit's settings it came out up to 11 dB louder
+        engine::FlushDenormals quick; char say[160]; float L[256], R[256]; float* o[2] = {L, R}; int differ = 0, stay = 0, silent = 0;
+        for (int k = 0; k < kNumFactoryKits; ++k) { std::vector<float> heard[2]; for (int change = 0; change < 2; ++change) {
+            auto d = std::make_unique<Drums>(); d->setSampleRate(48000); switchKit(*d, factoryKit(k)); d->set(kFxParam, k % 4 / 3.f); for (int p = 0; p < 16; ++p) d->tap(p, .9f); for (int b = 0; b < 30; ++b) d->render(o, 1, 256);
+            if (change) { Kit in = factoryKit((k + 7) % kNumFactoryKits); for (Sound& l : in.pad[31].layer) l.on = 0; in.pad[31].fx.mute = 0; switchKit(*d, in); }
+            for (int b = 0; b < 60; ++b) { d->render(o, 1, 256); heard[change].insert(heard[change].end(), L, L + 256); heard[change].insert(heard[change].end(), R, R + 256); }
+            if (change) { silent += !d->activeVoices(); d->tap(31, .5f); for (int b = 0; b < 12; ++b) d->render(o, 1, 256); stay += d->activeVoices(); } } // an empty pad of the new kit: a hit, and nothing of its own to hear
+            differ += heard[0] != heard[1]; }
+        std::snprintf(say, sizeof say, "another kit leaves what still rings as it was (%d of 23 kits differ, %d had fallen silent)", differ, silent); check(differ == 0 && silent < 5, say);
+        std::snprintf(say, sizeof say, "and with the new kit's first hit the last one leaves (%d voices stay)", stay); check(stay == 0, say);
+    }
     { // several NiilBongos in one project: a host renders them at the same time, each in a thread of its own. Each must sound as it does alone
         auto plays = [](int seed) { engine::FlushDenormals quick; std::mt19937 g(seed); auto pick = [&](int n) { return (int)(g() % (unsigned)n); }; auto d = std::make_unique<Drums>(); d->setSampleRate(48000); switchKit(*d, factoryKit(seed * 5 % kNumFactoryKits));
             { std::lock_guard<std::mutex> l(d->edit); d->setGroove(seed * 5 % kNumFactoryKits * 16 + seed); } d->setTempo(d->groove.bpm); d->follow = false; d->grooveOn = true; float L[256], R[256]; float* o[2] = {L, R}; uint64_t h = 1469598103934665603ull;

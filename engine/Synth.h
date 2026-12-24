@@ -649,7 +649,7 @@ private:
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
         bool body = false; for (int l = 0; l < used; ++l) body |= bodies[l];
         pianoCase.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins2], patch.sr, steps[0].v[Ins6], (int)steps[0].v[Mics], steps[0].v[O1Level] * steps[0].v[Ins5] / Piano::kind((int)steps[0].v[InsModel]).noise, patch.pedal > .5f); // the piano's case, one for all its strings (1.11.2)
-        guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], steps[0].v[Ins3], patch.sr, &fretHand, steps[0].v[O1Oct] < 1.5f); // the guitar's box and its other strings ringing along, once for all its voices (1.12, round 5)
+        guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], steps[0].v[Ins3], patch.sr, &fretHand, steps[0].v[O1Oct] < 1.5f, steps[0].clean); // the guitar's box and its other strings ringing along, once for all its voices (1.12, round 5)
         // 3. effects and volume
         for (int s = 0; s < count; ++s) {
             const int pos = s * kStep, m = std::min(kStep, n - pos); const float* v = steps[s].v;
@@ -753,11 +753,11 @@ private:
     }
     static void withSong(double& pos, int sync, double beat) { const double at = beat / kSyncBeats[sync], was = pos; pos = at - std::floor(at); if (pos < was - .5) pos += 1; } // where an LFO is at this beat of the song; past 1 it begins its next turn
     // A knob that keeps moving (a hand, a controller with its 127 steps, automation) comes as a row of small steps, and each would be a bump in a filter sweep. Since 1.17 the knob walks in a
-    // straight line from step to step, for as long as they are apart. A single large change, such as a drawn jump or a gate, still counts at once.
+    // straight line from step to step, for as long as they are apart (`least`: a wheel's messages come unevenly). A single large change, such as a drawn jump or a gate, still counts at once.
     struct Hand {
         float want = 0, goal = 0; int left = 0; int64_t since = -1 << 30;
-        float at(float to, int n, int64_t moment, float sr) {
-            if (to != want) { const float gap = (float)(moment - since) / sr, step = std::fabs(to - want), time = step < .02f ? std::clamp(gap, .015f, .05f) : gap < .025f ? gap : 0; left = (int)(time * sr); want = to; since = moment; }
+        float at(float to, int n, int64_t moment, float sr, float least = 0) {
+            if (to != want) { const float gap = (float)(moment - since) / sr, step = std::fabs(to - want), time = step < .02f ? std::clamp(gap, least, .05f) : gap < .025f ? gap : 0; left = (int)(time * sr); want = to; since = moment; }
             if (left <= 0) return goal = to;
             goal += (to - goal) * std::min(1.f, (float)n / left); left -= n; return goal;
         }
@@ -781,7 +781,7 @@ private:
             patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], familyOf((int)v[InsModel]) == FamGuitar ? 300.f : 1.f), sr, 5); // at 0: instant to the ear, yet no tick; a guitar's string ends its own notes (1.12), the envelope never cuts them
             patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);
         }
-        patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; patch.leaning = leaning.load(std::memory_order_relaxed); patch.clean = taps.load(std::memory_order_relaxed); if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
+        patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; patch.leaning = leaning.load(std::memory_order_relaxed); patch.clean = taps.load(std::memory_order_relaxed); patch.hiss = patch.clean ? std::sqrt((float)patch.sr / 48000) : 1; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
         for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
         auto turn = [&](double& pos, float& keep, int wave, int sync, float rate) {
             pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (withTheSong(sync)) withSong(pos, sync, songAt + songLoops); if (wave == kRise && !withTheSong(sync)) pos = std::min(pos, 1.); else if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }
@@ -789,7 +789,7 @@ private:
         const float x = turn(lfoPos, held, (int)patch.v[LWave], (int)patch.v[LSync], patch.v[LRate]);
         patch.lfo += (x - patch.lfo) * std::min(1.f, n / (.001f * (float)patch.sr)); // 1 ms: rounds hard edges
         patch.filterLfo = patch.v[FLfo] < .5f ? patch.lfo : patch.v[FLfo] < 1.5f ? patch.lfo2 : patch.lfo3;
-        const float pulled = bendHand.at(bend, n, moment, (float)patch.sr), turned = wheelHand.at(wheel, n, moment, (float)patch.sr); patch.bendCents += (pulled * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
+        const float pulled = bendHand.at(bend, n, moment, (float)patch.sr), turned = wheelHand.at(wheel, n, moment, (float)patch.sr, .015f); patch.bendCents += (pulled * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
         const bool cutoff = patch.v[ModWheel] < .5f; // the mod wheel opens the filter (since 1.6), or adds vibrato as it did before
         patch.vibratoCents += ((cutoff ? 0 : turned * 50) - patch.vibratoCents) * a; patch.wheelOct += ((cutoff ? turned * 4 : 0) - patch.wheelOct) * a;
         patch.wheel += (turned - patch.wheel) * a; patch.expr += (breath.load(std::memory_order_relaxed) * expression.load(std::memory_order_relaxed) - patch.expr) * a; patch.pedal = pedalDown.load(std::memory_order_relaxed) || (chop.running && chop.foot > chop.beat) ? 1.f : 0.f;

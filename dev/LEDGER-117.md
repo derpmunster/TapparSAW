@@ -250,7 +250,7 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - Each demo leads into a beat, so that it can be heard whether the riser arrives on time.
 - **Waiting for his ear**: 97 sounds in seven rounds.
 
-### 2026-12-24, 02:25 to 03:00 UTC: Bite and Fuzz without false tones
+### 2026-12-24, 02:25 to 02:35 UTC: Bite and Fuzz without false tones
 
 - **Where they came from**: the filter runs at twice the sample rate, but a straight line between two samples on the way up and a two-point mean on the way down let mirror images through, and Bite and Fuzz are steep enough to bend them, and their own overtones over 48 kHz, down under the note.
 - **What was done** (`engine/Voice.h`): the two curves give their mean between the last sample and this one, from the area under them (`Filter::Bend`), and two short chains of all-pass stages take the mirror images out on both ways (`Filter::Twice`, 60 dB). Each alone helps by half: the chains leave the lowest tones, the mean leaves those over the note. The gentle fall in the treble of the old way is kept on purpose. Soft and Warm stay as they were.
@@ -260,10 +260,19 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **Older projects** keep the old way to the sample (flag 128 in the saved state, `taps`; 2,840 renders compared) until a preset is picked anew.
 - **Four riser drafts** had their second LFO target one line off (Pan where the phaser was meant): corrected, and the round made again.
 
-### 2026-12-24, 03:00 to 03:30 UTC: knobs that glide, and automation as it is drawn
+### 2026-12-24, 02:35 to 02:52 UTC: knobs that glide, and automation as it is drawn
 
 - **Measured** (a clean saw at G#5, what is heard between its partials while a knob moves): automation in steps of 5 ms, as FL Studio hands it to the native plugin, leaves -60 dB in a sweep of nearly five octaves in a second, which nobody hears. In steps of a whole audio block, as the VST3 took them, it is -46 dB with blocks of 512 samples, -34 with 1,024 and -30 with 2,048: an audible row of steps. And a **hardware knob** sends 127 steps for the whole turn, eight cents short of a semitone each on the Cutoff knob: -37 dB, with some resonance -25.
-- **The knob glides** (`Synth::Hand`): a value that keeps changing walks in a straight line from step to step, for as long as the steps are apart (15 to 50 ms for small ones). A single large change, a drawn jump or a gate, still counts at once (a jump of 24 dB is there after 30 ms, as before). The same for the mod wheel and the pitch wheel. Now: -57 to -61 dB for the hardware knob, -79 to -81 for automation in blocks of up to 1,024 samples.
+- **The knob glides** (`Synth::Hand`): a value that keeps changing walks in a straight line from step to step, for as long as the steps are apart (up to 50 ms for small ones). A single large change, a drawn jump or a gate, still counts at once (a jump of 24 dB is there after 30 ms, as before). The same for the mod wheel and the pitch wheel. Now: -57 to -61 dB for the hardware knob, -79 to -81 for automation in blocks of up to 1,024 samples.
 - **The VST3 takes automation as it is drawn** (`Line` in `vst3/TapparSAW_VST3.cpp`): every point a host sends counts at its own sample, with a straight line between them, as Steinberg's rules have it. Until 1.16 only the last point of a block counted, from the block's start. A host that sends one value for each block gets a glide over the block.
 - **The sustain pedal in the VST3** and all other controllers count at their own sample too. A pedal lifted and put down again within one block never came up before, so the old notes rang on into the next chord, above all when a song is exported in large blocks.
 - **Tests**: two in the engine test, six in the VST3's stand-in host (four of them fail on the VST3 as it was), 47 of 47 in Steinberg's validator. New: `bash dev/vsttest.sh`. Every preset sounds as before, to the sample (2,840 renders).
+
+### 2026-12-24, 02:52 to 03:15 UTC: the same sound at every sample rate, and memory
+
+- **Every preset at 44.1, 96 and 192 kHz against 48** (`dev/bench/rates117.cpp`, a chord for 1.6 s and its end). At 44.1 the 1,344 sounds are as loud as at 48 within a hundredth of a dB in the middle. At 96 two things were not: **noise** was 3 dB softer (white noise spreads over twice the width), and an **acoustic guitar's body and other strings** rang twice as loud, 1.3 to 2.5 dB in the whole sound, at 192 kHz up to 8.8 (`Steel Arp`), because a resonance adds up sample by sample and gets twice the kicks.
+- **Repaired** (`Patch::hiss`, `GuitarChamber::setup`): noise within .05 dB, the guitars within .2 in the middle, `Steel Arp` at 192 kHz +.6. At 48 kHz every factor is exactly 1. Projects from before 1.17 keep the old levels. An engine test for both. Everything else differs by less than .7 dB and stays as it is.
+- **Knobs in the VST3** follow a drawn line without the 15 ms they lagged behind it in the first version; only the mod wheel keeps them, because its messages come unevenly.
+- **Random playing into the VST3** (`tests/Vst3Host.cpp`): 1,500 blocks of 0 to 4,800 samples with 5,700 points of automation on every knob, the pedal, the wheels and program changes, in any order and some beyond the block's end. No harm done.
+- **Memory**: 5 MB for each instance that plays, whatever the preset.
+- **The test script** compiles in parts and only what is asked for: one block of the engine test is there in 20 s instead of 40, all of it in 2:10 instead of 3 minutes.

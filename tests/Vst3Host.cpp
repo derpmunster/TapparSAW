@@ -71,7 +71,16 @@ int main(int, char** argv) {
             point(foot, 0, 1); block(); ev.addEvent(off); block(); block(); const double held = loud(4320) - soft; point(foot, 100, 0); point(foot, 300, 1); block(); for (int i = 0; i < 40; ++i) block(); const double gone = loud(4320) - soft; point(foot, 0, 0); block();
             printf("      a note under the pedal %.1f dB, after the pedal was lifted for 200 samples within a block %.0f dB\n", held, gone); check(std::fabs(held) < 1 && gone < -60, "a pedal lifted and put down within one block ends the notes it held");
             point(vol, 4799, .75); a.sampleOffset = 1234; ev.addEvent(a); block(); bool quiet = true; for (int i = 0; i < 1234; ++i) quiet &= std::fabs(BL[i]) < 1e-6f; check(quiet && std::fabs(BL[1234 + 60]) > 1e-6f, "a note starts on its sample while a line moves");
-            off.sampleOffset = 0; ev.addEvent(off); block(); ob.channelBuffers32 = ch; d.numSamples = 480;
+            off.sampleOffset = 0; ev.addEvent(off); block();
+            // anything a host might send: blocks of 0 to 4,800 samples, points and notes in any order, some beyond the block's end, every knob, the pedal, the wheels and program changes
+            uint32_t dice = 7; auto rnd = [&](int n) { dice = dice * 1664525u + 1013904223u; return (int)((dice >> 8) % (uint32_t)n); }; ParamID wheel = 0, prog = 0; mm->getMidiControllerAssignment(0, 0, kCtrlModWheel, wheel); mm->getMidiControllerAssignment(0, 0, kCtrlProgramChange, prog);
+            bool finite = true; float peak = 0; int points = 0; const int knobs = ctl->getParameterCount();
+            for (int k = 0; k < 1500; ++k) { const int n = rnd(12) ? 1 + rnd(rnd(5) ? 300 : 4800) : 0; d.numSamples = n;
+                for (int j = rnd(4); j--;) { ParameterInfo pi; ctl->getParameterInfo(rnd(knobs), pi); const int which = rnd(12); const ParamID id = which == 0 ? foot : which == 1 ? bend : which == 2 ? wheel : which == 3 && k % 9 == 0 ? prog : pi.id; for (int c = 1 + rnd(4), at = 0; c--; at += rnd(n / 2 + 20)) { point(id, at, rnd(1001) / 1000.); ++points; } }
+                for (int j = rnd(3); j--;) { Event x{}; x.sampleOffset = rnd(n + 9); if (rnd(2)) { x.type = Event::kNoteOnEvent; x.noteOn.pitch = (int16)(30 + rnd(60)); x.noteOn.velocity = rnd(100) / 99.f; x.noteOn.noteId = -1; } else { x.type = Event::kNoteOffEvent; x.noteOff.pitch = (int16)(30 + rnd(60)); x.noteOff.noteId = -1; } ev.addEvent(x); }
+                block(); for (int i = 0; i < n; ++i) { finite &= std::isfinite(BL[i]) && std::isfinite(BR[i]); peak = std::max(peak, std::max(std::fabs(BL[i]), std::fabs(BR[i]))); } }
+            printf("      random playing: 1,500 blocks, %d points of automation, peak %.2f\n", points, peak); check(finite && peak > .01f && peak < 8, "random automation, notes and block sizes do no harm");
+            point(foot, 0, 0); d.numSamples = 4800; block(); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); ob.channelBuffers32 = ch; d.numSamples = 480;
         }
         au->setProcessing(false); comp->setActive(false);
     }

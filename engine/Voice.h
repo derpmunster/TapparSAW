@@ -61,6 +61,7 @@ struct Patch {               // real-unit values for the current control step
     float punch = 0;                 // how much louder a note starts, for a few hundredths of a second
     bool leaning = false;            // projects from before 1.4: the pitch envelope stayed off the note by the filter's sustain
     bool clean = true;               // the filter's Bite and Fuzz without false tones (1.17), off for projects from before
+    float hiss = 1;                  // the noise at this sample rate: white noise spreads over twice the width at 96 kHz and was 3 dB softer there until 1.16
 };
 
 constexpr int kStep = 16;    // control rate, in samples
@@ -360,7 +361,7 @@ public:
         const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] * fade + p.vibratoCents);
         noteHz = (float)freq(base); const double f1 = freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
         const double incS = std::min(.45, f1 * .5); if (v[LowEnd] > 0) { const float low = in.pitchCents + seqTarget - 1200 * v[LowNote]; lowHz = (float)freq(base - 1200 * (v[LowNote] - (low < 2280 ? std::ceil((2280 - low) / 1200) : 0))); } // the low end's tone: never under a low B, where it plays an octave higher
-        const float gs = v[SubLevel] * .6f, gn = v[NoiseLevel] * .35f;
+        const float gs = v[SubLevel] * .6f, gn = v[NoiseLevel] * .35f * p.hiss;
 
         // unison stacks, rendered four voices at a time into l and r
         if (v[UDrift] > 0) { Osc& o = osc[wander / 16 % kOscs]; float& d = o.drift[wander & 15]; ++wander; d += (more.bi() * 13.7f - d) * (612.f / (float)p.sr); } // one voice per control step keeps this free

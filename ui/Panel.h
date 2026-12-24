@@ -15,6 +15,7 @@ struct PanelHost {
     virtual void edit(int param, float norm) = 0;    // must also set the value in the synth
     virtual void endEdit(int param) = 0;
     virtual void stateChanged() = 0;                 // something that is not a parameter changed
+    virtual void loaded() {}                         // another preset is there, and its name (since 1.17)
     virtual void setMulticore(bool on) = 0;
     virtual void resized(int w, int h) = 0;
     virtual bool usesPitchWheel() const { return false; }

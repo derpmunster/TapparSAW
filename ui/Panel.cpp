@@ -576,7 +576,7 @@ private:
         { const Synth::Change all(ins.synth); ins.loadPresetExtras(i);
           // through the host, so automation recording and undo see it
           applyPreset(i, [&](int p, float v) { if (!playersChoice(p) && v != ins.synth.get(p)) bare(p, v); }); }
-        reorder(); host.stateChanged(); follow(); dirty();
+        reorder(); host.stateChanged(); host.loaded(); follow(); dirty();
     }
     void follow() { if (editing == VBrowse && !trying) { pick = rowNow(); showPick(); } } // the Presets page lights what was loaded some other way
     int presetIndex() const { for (int i = 0; i < kNumPresets; ++i) if (!std::strcmp(ins.name, kPresets[i].name)) return i; return 0; }
@@ -1153,7 +1153,7 @@ private:
     void openPreset(const std::string& file) {
         std::vector<uint8_t> d; readFile(file, d, kMostFile); PresetMeta m; const size_t n = splitPreset(d.data(), d.size(), m); d.resize(n); snapshot();
         if (!apply(d, true)) { past.pop_back(); win->message(L"That file is not a TapparSAW preset."); return; }
-        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); ownFile = file; tagsNow = parseTags(m.tags); remember(fileKey(file)); follow(); dirty();
+        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); ownFile = file; tagsNow = parseTags(m.tags); remember(fileKey(file)); host.loaded(); follow(); dirty();
     }
 
     // ---------- sharing ----------

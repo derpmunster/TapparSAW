@@ -15,7 +15,9 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **Sound:** loud chords stay clean on 73 more presets, the filter's Bite and Fuzz drives leave no false tones under high notes, a very quick tap on a key always sounds, the bass rings on under a pedal however many notes you play over it, the first note after you pick another preset has all its effects, and the acoustic pianos have a little more body. A delay or a reverb that you automate up from nothing starts empty, without old echoes. A phrase on Play is in the file when you export at another sample rate. Noise, pianos and guitars sound at 96 and 192 kHz as they do at 48.
 - **Window:** all open windows follow when you pick another size or look, a typed value takes a point or a comma, saving under a name you already use asks first, and a full disk never costs you a preset. After you have typed a value or a search, the space bar and the typing keyboard work in your music program again at once.
 - **Standalone app:** it plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again. Morph also plays through a headset that is used as a phone. The computer keyboard plays phrases on the Axechops page too.
-- **VST3:** a stop or panic button that sends "all notes off" or "all sound off" ends every note.
+- **FL Studio:** automation clips and linked controllers move every knob over its whole way. The hint bar names the preset when you step through them from your keyboard, also with the window closed, and a panic button ends a phrase on Play too.
+- **VST3:** a stop or panic button that sends "all notes off" or "all sound off" ends every note, a song's loop stays in time wherever it ends, and a knob you turn in a stopped program is in the project you save.
+- **Mac:** a value or a preset's name can be typed. The box for it used to close by itself.
 
 1,343 presets.
 

@@ -46,6 +46,7 @@ template <class Call> static void hand(PanelEvents* ev, Call call) { if (!ev) re
     [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:why == NSReturnTextMovement] afterDelay:0]; // not from inside its own event
 }
 - (void)cancelOperation:(id)sender { (void)sender; [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:NO] afterDelay:0]; }
+- (BOOL)control:(NSControl*)c textView:(NSTextView*)t doCommandBySelector:(SEL)s { (void)c; (void)t; if (!sel_isEqual(s, @selector(cancelOperation:))) return NO; [self cancelOperation:nil]; return YES; } // Esc: the text view asks here first, and might have a use of its own for it
 @end
 
 // the search box of the preset browser: stays open, hands the keys for moving to the panel
@@ -55,8 +56,9 @@ template <class Call> static void hand(PanelEvents* ev, Call call) { if (!ev) re
 - (void)report:(NSNumber*)k { hand(ev, [&](PanelEvents& p) { p.onKey([k intValue]); }); }
 - (BOOL)control:(NSControl*)c textView:(NSTextView*)t doCommandBySelector:(SEL)s {
     (void)c; (void)t; int k = 0;
-    if (s == @selector(moveUp:)) k = PanelEvents::Up; else if (s == @selector(moveDown:)) k = PanelEvents::Down; else if (s == @selector(insertNewline:)) k = PanelEvents::Enter;
-    else if (s == @selector(cancelOperation:)) k = PanelEvents::Escape; else if (s == @selector(pageUp:) || s == @selector(scrollPageUp:)) k = PanelEvents::PageUp; else if (s == @selector(pageDown:) || s == @selector(scrollPageDown:)) k = PanelEvents::PageDown;
+    auto is = [s](SEL a) { return sel_isEqual(s, a); };
+    if (is(@selector(moveUp:))) k = PanelEvents::Up; else if (is(@selector(moveDown:))) k = PanelEvents::Down; else if (is(@selector(insertNewline:))) k = PanelEvents::Enter;
+    else if (is(@selector(cancelOperation:))) k = PanelEvents::Escape; else if (is(@selector(pageUp:)) || is(@selector(scrollPageUp:))) k = PanelEvents::PageUp; else if (is(@selector(pageDown:)) || is(@selector(scrollPageDown:))) k = PanelEvents::PageDown;
     if (!k) return NO;
     [self performSelector:@selector(report:) withObject:[NSNumber numberWithInt:k] afterDelay:0]; return YES; // not from inside its own event
 }
@@ -158,7 +160,8 @@ public:
         auto c = [](uint32_t v) { return Gdiplus::Color(255, v >> 16 & 255, v >> 8 & 255, v & 255).ns(); }; [f setTextColor:c(inkWords)]; [f setBackgroundColor:c(inkGround)]; [f setBordered:NO]; [f setBezeled:NO]; [f setDrawsBackground:YES]; [f setFocusRingType:NSFocusRingTypeNone];
     }
     void typeStart(const std::wstring& t, int x, int y, int w, int h) override {
-        typeEnd(); [view look]; box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
+        typeEnd(); [view look]; box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setDelegate:(id)box]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box];
+        [[box currentEditor] selectAll:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:box]; // not the box's own selectText:, which on a real Mac first ends the typing that has just begun. Until 1.16 it was there: the box closed at once, and no value or name could be typed
     }
     void searchStart(const std::wstring& t, int x, int y, int w, int h, const std::wstring& cue) override {
         searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; ink(search, h); if (inked) { const int line = std::min(h, (int)std::ceil([[search cell] cellSize].height)); [search setFrame:NSMakeRect(x, y + (h - line) / 2, w, line)]; } // one line high, in the middle of the panel's own field
@@ -171,7 +174,7 @@ public:
     }
     std::wstring typeEnd() override {
         if (!box) return L"";
-        TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; if ([view ours] || [[view window] firstResponder] == [view window]) [view giveBack]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b removeFromSuperview]; [b release]; return t;
+        TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; if ([view ours] || [[view window] firstResponder] == [view window]) [view giveBack]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b setDelegate:nil]; [b removeFromSuperview]; [b release]; return t;
     }
     static NSArray* types(const std::vector<std::string>& e) { NSMutableArray* a = [NSMutableArray array]; for (auto& s : e) [a addObject:[NSString stringWithUTF8String:s.c_str()]]; return a; }
     std::string askOpen(const std::vector<std::string>& ext) override {

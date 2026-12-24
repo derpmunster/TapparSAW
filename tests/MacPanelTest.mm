@@ -1,7 +1,13 @@
 // Opens the panel in a window, works it with synthetic mouse events and saves pictures. Runs on macOS and on GNUstep.
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
+#include <unistd.h>
+#include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <thread>
+#include "../engine/Files.h"
+#include "../engine/PresetFile.h"
 #include "../ui/MacGdi.h"
 #include "../ui/Panel.h"
 using namespace engine;
@@ -13,7 +19,22 @@ static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate da
 @implementation HostKeys
 - (BOOL)acceptsFirstResponder { return YES; }
 @end
+@interface Wheel : NSObject { @public NSPoint at; CGFloat dy; } // an event that nobody can make without a mouse: only what the window asks of it
+@end
+@implementation Wheel
+- (NSPoint)locationInWindow { return at; }
+- (CGFloat)deltaY { return dy; }
+- (CGFloat)scrollingDeltaY { return dy; }
+- (BOOL)hasPreciseScrollingDeltas { return NO; }
+- (NSUInteger)modifierFlags { return 0; }
+@end
+@interface Dragged : NSObject { @public NSPasteboard* board; } // a file held over the window
+@end
+@implementation Dragged
+- (NSPasteboard*)draggingPasteboard { return board; }
+@end
 int main(int argc, char** argv) {
+    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(240)); printf("FAIL  the test hangs\n"); fflush(stdout); _exit(98); }).detach(); // a menu or a box that waits for a hand must not hold GitHub's machine
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
     NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 20, 1120, 672) styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]; [w makeKeyAndOrderFront:nil];
     if (argc > 2) platform::remember("Skin", atoi(argv[2]));
@@ -66,6 +87,34 @@ int main(int argc, char** argv) {
         bool ok = type(); click(700, 60); pump(.1); ok &= !box() && [w firstResponder] == host; check(ok, "after a typed value the keys go back to the host's view");
         ok = type(); [w makeFirstResponder:nil]; pump(.1); ok &= !box(); HostKeys* other = [[HostKeys alloc] initWithFrame:NSMakeRect(20, 0, 10, 10)]; [[w contentView] addSubview:other]; ok &= type(); [w makeFirstResponder:other]; pump(.1); ok &= !box() && [w firstResponder] == other; check(ok, "and stay where a click on the host took them");
         auto search = [&] { [w makeFirstResponder:host]; pump(.1); if (box()) [w makeFirstResponder:box()]; pump(.1); return box() && [box() currentEditor] && [w firstResponder] == [box() currentEditor]; };
+        auto put = [&](const char* t) { [(NSTextView*)[box() currentEditor] insertText:[NSString stringWithUTF8String:t]]; }; auto press = [&](SEL k) { [(NSTextView*)[box() currentEditor] doCommandBySelector:k]; pump(.15); };
+        { // the box itself: it stays open with its text marked, Return takes what is typed, Esc doesn't (until 1.16 it closed by itself on a real Mac)
+          auto hz = [&] { return toReal(Cutoff, s.get(Cutoff)); };
+          const bool open = type(); pump(.2); const bool stays = box() && [box() currentEditor]; const NSRange marked = stays ? [[box() currentEditor] selectedRange] : NSMakeRange(0, 0); const int letters = stays ? (int)[[[box() currentEditor] string] length] : 0; if (stays) { put("440"); press(@selector(insertNewline:)); }
+          const float one = hz(); const bool shut = !box() && [w firstResponder] == host; printf("      a value box: %s, %s, %d of %d letters marked, 440 typed gives %.1f Hz\n", open ? "opens" : "does not open", stays ? "stays" : "closes by itself", (int)marked.length, letters, one);
+          check(open && stays && letters > 0 && (int)marked.length == letters && std::fabs(one - 440) < 2 && shut, "a value can be typed"); type(); if (box()) { put("9000"); press(@selector(cancelOperation:)); } check(!box() && std::fabs(hz() - one) < .01f && [w firstResponder] == host, "and Esc leaves the old one"); }
+        { // the wheel over a knob, and a preset file dropped on the window
+          Wheel* turn = [Wheel new]; turn->at = [v convertPoint:NSMakePoint(96, 400) toView:nil]; turn->dy = 1; const float was = s.get(Cutoff); [v scrollWheel:(NSEvent*)turn]; pump(.1); const float up = s.get(Cutoff); turn->dy = -1; [v scrollWheel:(NSEvent*)turn]; pump(.1); check(up > was && std::fabs(s.get(Cutoff) - was) < 1e-3f, "the wheel turns a knob up and down"); [turn release];
+          namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "tapparsaw window test"; std::error_code e; fs::create_directories(dir, e); const std::string file = (dir / fs::u8path("\u00c4\u00e4ni testi.tapparsaw")).u8string(); s.set(Cutoff, .123f); const auto bytes = presetFile(h.ins.save(), {"Mac test", "", "", ""}); const bool wrote = writeFile(fs::u8path(file), bytes.data(), bytes.size()); s.set(Cutoff, .8f);
+          Dragged* held = [Dragged new]; held->board = [NSPasteboard pasteboardWithName:@"TapparSAW test"];
+#ifdef GNUSTEP
+          [held->board declareTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil]; [held->board setPropertyList:[NSArray arrayWithObject:[NSString stringWithUTF8String:file.c_str()]] forType:NSFilenamesPboardType];
+#else
+          [held->board clearContents]; [held->board writeObjects:@[[NSURL fileURLWithPath:[NSString stringWithUTF8String:file.c_str()]]]];
+#endif
+          const bool taken = [v performDragOperation:(id<NSDraggingInfo>)held]; pump(.2); const fs::path mine = fs::u8path(platform::documents()) / "TapparSAW" / "Presets" / "Mac test"; const bool kept = fs::exists(mine / fs::u8path("\u00c4\u00e4ni testi.tapparsaw"), e); printf("      a dropped preset: %s, \"%s\", %s\n", taken ? "taken" : "refused", h.ins.name, kept ? "in the own presets" : "not in the own presets");
+          check(wrote && taken && kept && std::fabs(s.get(Cutoff) - .123f) < 1e-3f && !std::strcmp(h.ins.name, "\u00c4\u00e4ni testi"), "a preset file dropped on the window plays, and is in your presets"); fs::remove(mine / fs::u8path("\u00c4\u00e4ni testi.tapparsaw"), e); fs::remove(mine, e); fs::remove(fs::u8path(file), e); fs::remove(dir, e); [held release]; click(757, 36); pump(.1); }
+#ifndef GNUSTEP
+        { // Save: a category from the menu, then the name, typed over the preset's. Menus need a real Mac, GNUstep's wait for a hand
+          __block int menus = 0; id watch = [[NSNotificationCenter defaultCenter] addObserverForName:NSMenuDidBeginTrackingNotification object:nil queue:nil usingBlock:^(NSNotification* n) { NSMenu* m = [n object]; ++menus; CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ [m performActionForItemAtIndex:0]; [m cancelTracking]; }); CFRunLoopWakeUp(CFRunLoopGetMain()); }];
+          namespace fs = std::filesystem; std::error_code e; const fs::path file = fs::u8path(platform::documents()) / "TapparSAW" / "Presets" / fs::u8path("M\u00e4c testi.tapparsaw"); [w makeFirstResponder:host]; click(569, 36); pump(.3); const bool asks = box() && [box() currentEditor]; if (asks) { put("M\u00e4c testi"); press(@selector(insertNewline:)); }
+          [[NSNotificationCenter defaultCenter] removeObserver:watch]; const bool there = fs::exists(file, e); printf("      Save: %d menu, %s, \"%s\", %s\n", menus, asks ? "asks for a name" : "asks nothing", h.ins.name, there ? "in the own presets" : "not in the own presets");
+          check(menus == 1 && asks && there && !box() && !std::strcmp(h.ins.name, "M\u00e4c testi") && [w firstResponder] == host, "Save asks for a category and a name, and the preset is there"); fs::remove(file, e); }
+#endif
+        { // the search box and its keys
+          click(757, 36); click(414, 36); pump(.1); const std::string was = h.ins.name; bool words = search(); if (words) { put("rubber acid"); pump(.2); press(@selector(moveDown:)); } const std::string first = h.ins.name; if (box()) press(@selector(cancelOperation:)); const std::string esc = h.ins.name;
+          words &= search(); if (words) press(@selector(moveDown:)); const std::string second = h.ins.name; if (words) press(@selector(insertNewline:)); const std::string kept = h.ins.name; printf("      searched for rubber acid: Down plays \"%s\", Esc goes back to \"%s\", Down and Return keep \"%s\"\n", first.c_str(), esc.c_str(), kept.c_str());
+          check(words && first != was && first.find("Acid") != std::string::npos && esc == was && second != was && kept == second, "the search finds a preset, Down plays it, Esc puts the old sound back and Return keeps the new one"); click(757, 36); pump(.1); }
         [w makeFirstResponder:host]; click(414, 36); pump(.1); ok = box() && [w firstResponder] == host; ok &= search(); click(420, 163); pump(.1); ok &= [w firstResponder] == host; ok &= search(); click(757, 36); pump(.1); ok &= !box() && [w firstResponder] == host;
         click(845, 36); click(558, 118); pump(.1); ok &= box() && [w firstResponder] == host; ok &= search(); click(150, 190 + 21 * 3); pump(.1); ok &= [w firstResponder] == host; check(ok, "a search box takes the keys when it is clicked, on Presets and on Axechops, and gives them back after a click elsewhere");
         ok = search(); [host removeFromSuperview]; [host release]; click(757, 36); pump(.1); ok &= !box() && [w firstResponder] == w; check(ok, "nobody gets them if that view has gone meanwhile"); [other removeFromSuperview]; [other release]; }

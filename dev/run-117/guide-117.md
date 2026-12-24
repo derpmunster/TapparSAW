@@ -134,6 +134,10 @@ In "Finding a phrase" on the Axechops page, instead of "Up and Down step through
 
 | A note or an echo goes on and on | Press the stop or panic button of your music program, or of your keyboard. All sound off ends every note, echo, arpeggio and phrase at once. A phrase on **Play** also stops with **Stop** on the Axechops page |
 
+## Stepping through presets in FL Studio (where the guide speaks of Next and Previous on a keyboard)
+
+FL Studio's hint bar, at the top left, shows the name of each preset as you step through them, also with TapparSAW's window closed.
+
 ## Automating an effect's Mix (in the chapter on effects, after the paragraph on the order)
 
 A **Mix** at 0 switches an effect off, and it needs no processor time then. When you bring the Mix up again, by hand or in automation, the effect starts empty: a delay echoes only what you play from then on.

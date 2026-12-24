@@ -14,6 +14,7 @@
 #include "public.sdk/source/main/pluginfactory.h"
 #include "../ui/Controls.h"
 #include "../ui/Panel.h"
+#include <chrono>
 #include <mutex>
 
 using namespace Steinberg;
@@ -90,6 +91,30 @@ public:
     static constexpr int kLines = engine::NumParams + 160, kPiece = 128; // a moving knob is set anew every 128 samples, and the engine glides between them
     Line lines[kLines]; uint32_t blocks = 1, movedIn[engine::NumParams] = {};
 
+    // What the window turns comes back from the host with a later block, like automation. The synth has had it since, and maybe something newer. Until 1.16 a knob turned quickly went back and forth a little, and of two
+    // presets picked one after the other the first one's knobs came once more over the second. So a value that was sent from here less than a second ago is passed over, once, as long as nothing else has moved that knob since.
+    struct Told { std::atomic<int> p{-1}; std::atomic<float> v{0}; std::atomic<uint32_t> at{0}; }; static constexpr uint32_t kTold = 1024; Told told[kTold]; std::atomic<uint32_t> tells{0}, passed{0}; uint32_t heard = 0; // up to `heard` everything has come back or is too old; `passed`: samples
+    void tell(int p, float v) { const uint32_t k = tells.load(std::memory_order_relaxed); Told& t = told[k % kTold]; t.p.store(p, std::memory_order_relaxed); t.v.store(v, std::memory_order_relaxed); t.at.store(passed.load(std::memory_order_relaxed), std::memory_order_relaxed); tells.store(k + 1, std::memory_order_release); }
+    bool ours(int p, float v) {
+        const uint32_t to = tells.load(std::memory_order_acquire), now = passed.load(std::memory_order_relaxed); if (to - heard > kTold) heard = to - kTold; bool newest = true, found = false;
+        while (heard != to && (told[heard % kTold].p.load(std::memory_order_relaxed) < 0 || now - told[heard % kTold].at.load(std::memory_order_relaxed) > ins.synth.sampleRate())) ++heard;
+        for (uint32_t k = to; k != heard;) {
+            Told& t = told[--k % kTold]; if (t.p.load(std::memory_order_relaxed) != p) continue; const float was = t.v.load(std::memory_order_relaxed);
+            if (newest && was != ins.synth.get(p)) break; // something else moved it since
+            newest = false; found |= was == v; if (found) t.p.store(-1, std::memory_order_relaxed); // it, and what was sent before it
+        }
+        return found;
+    }
+
+    // A host at rest (stopped, or its audio is off) asks for no block, and what is turned in its own list of knobs waits for the next one: a project saved before that had the old value (until 1.16). So a knob
+    // that the host moves counts at once when no block has come for half a second. The block brings it again, which changes nothing.
+    std::atomic<int64_t> lastBlock{-1000}; static int64_t ms() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+    tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override {
+        const tresult r = SingleComponentEffect::setParamNormalized(id, v);
+        if (r == kResultOk && id < (ParamID)engine::NumParams && std::isfinite(v) && processSetup.processMode != kOffline && ms() - lastBlock.load(std::memory_order_relaxed) > 500) ins.synth.set((int)id, (float)v);
+        return r;
+    }
+
     void turn(ParamID id, float v, ProcessData& d) {
         if (id < (ParamID)engine::NumParams) ins.synth.set((int)id, v);
         else if (id == kBend) ins.synth.setBend((v - .5f) * 2);
@@ -112,18 +137,23 @@ public:
         Lock l(m); const int total = std::max(0, (int)d.numSamples); int moving = 0; ++blocks;
         if (d.inputParameterChanges) for (int32 i = 0, n = d.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = d.inputParameterChanges->getParameterData(i)) {
             Line x{}; ParamValue v = 0; x.q = q; x.id = q->getParameterId(); x.count = q->getPointCount(); x.was = -1; const int p = x.id < (ParamID)engine::NumParams ? (int)x.id : -1;
-            while (x.k < x.count && q->getPoint(x.k, x.at, v) != kResultOk) ++x.k;
+            while (x.k < x.count && (q->getPoint(x.k, x.at, v) != kResultOk || (p >= 0 && ours(p, (float)v)))) ++x.k;
             if (!x.open()) continue;
             x.to = (float)v; x.glides = p >= 0 && !engine::jumps(p);
             if (x.glides) { x.from = ins.synth.get(p); if (x.count == 1 && x.at <= 0 && movedIn[p] == blocks - 1) x.at = total - 1; movedIn[p] = blocks; } // a host that sends one value for each block: while they keep coming, the knob arrives at the block's end
             if (moving < kLines) lines[moving++] = x; else { while (x.open()) x.next(); turn(x.id, x.from, d); }
         }
-        if (d.processContext && (d.processContext->state & ProcessContext::kTempoValid)) ins.synth.setTempo(d.processContext->tempo);
-        if (d.processContext) { const auto st = d.processContext->state; ins.synth.setTransport((st & ProcessContext::kPlaying) && (st & ProcessContext::kProjectTimeMusicValid), d.processContext->projectTimeMusic); } // Axechops follows the song (since 1.9)
+        int loop = INT_MAX; double round = 0; // a host may jump back to the start of its loop in the middle of a block, and says only where the loop is (1.17)
+        if (d.processContext) { // Axechops follows the song (since 1.9), LFOs and Fill too (1.17)
+            const ProcessContext& c = *d.processContext; const auto has = [&](uint32 bits) { return (c.state & bits) == bits; }; if (has(ProcessContext::kTempoValid)) ins.synth.setTempo(c.tempo);
+            ins.synth.setTransport(has(ProcessContext::kPlaying | ProcessContext::kProjectTimeMusicValid), c.projectTimeMusic);
+            if (has(ProcessContext::kPlaying | ProcessContext::kProjectTimeMusicValid | ProcessContext::kCycleActive | ProcessContext::kCycleValid | ProcessContext::kTempoValid) && c.tempo > 1 && processSetup.processMode != kOffline) {
+                const double beat = ins.synth.sampleRate() * 60 / c.tempo, left = (c.cycleEndMusic - c.projectTimeMusic) * beat; round = (c.cycleEndMusic - c.cycleStartMusic) * beat; if (left > 0 && left < total && round >= 64) loop = (int)std::lround(left); }
+        }
         const bool out = d.numOutputs > 0 && d.outputs[0].numChannels >= 2 && d.outputs[0].channelBuffers32 && total > 0;
         const int32 count = d.inputEvents ? d.inputEvents->getEventCount() : 0; int32 k = 0; Event e; auto more = [&] { while (k < count && d.inputEvents->getEvent(k, e) != kResultOk) ++k; return k < count; };
         for (int pos = 0;;) { // what is due at this sample, controls first, then notes; then on to the next thing that happens
-            const int due = pos < total ? pos : INT32_MAX; int to = total;
+            const int due = pos < total ? pos : INT32_MAX; int to = total; if (pos >= loop && pos < total) { ins.synth.setTransport(true, d.processContext->cycleEndMusic); ins.synth.setTransport(true, d.processContext->cycleStartMusic); loop = (int)std::min(1e9, loop + round); } if (loop > pos) to = std::min(to, loop);
             for (int i = 0; i < moving; ++i) { Line& x = lines[i]; if (!x.open()) continue;
                 if (x.glides) { bool here = false; while (x.open() && x.at <= due) { x.next(); here = true; } if (here) turn(x.id, x.from, d); if (x.open()) to = std::min(to, pos + kPiece); }
                 else { while (x.open() && x.at <= due) { x.next(); turn(x.id, x.from, d); } if (x.open()) to = std::min(to, (int)x.at); } }
@@ -138,7 +168,7 @@ public:
             if (out) ins.synth.render(d.outputs[0].channelBuffers32[0] + pos, d.outputs[0].channelBuffers32[1] + pos, to - pos);
             pos = to;
         }
-        if (out) d.outputs[0].silenceFlags = ins.synth.asleep() ? 3 : 0;
+        passed.fetch_add((uint32_t)total, std::memory_order_relaxed); lastBlock.store(ms(), std::memory_order_relaxed); if (out) d.outputs[0].silenceFlags = ins.synth.asleep() ? 3 : 0;
         return kResultOk;
     }
 
@@ -191,7 +221,7 @@ public:
     // --- window calls ---
     engine::Instrument& instrument() override { return ins; }
     void beginEdit(int p) override { SingleComponentEffect::beginEdit(p); }
-    void edit(int p, float n) override { ins.synth.set(p, n); setParamNormalized(p, n); performEdit(p, n); }
+    void edit(int p, float n) override { tell(p, n); ins.synth.set(p, n); setParamNormalized(p, n); performEdit(p, n); }
     void endEdit(int p) override { SingleComponentEffect::endEdit(p); }
     void stateChanged() override { if (componentHandler2) componentHandler2->setDirty(true); }
     void setMulticore(bool on) override { Lock l(m); ins.synth.setMulticore(on); ++ins.revision; }

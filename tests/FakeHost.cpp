@@ -13,7 +13,7 @@
 #include <vector>
 #include "fp_plugclass.h"
 
-static double songBeats = 0; static std::vector<TNoteParams> roll; // what a plugin has put into the piano roll
+static std::string said; /* what FL's hint bar shows */ static double songBeats = 0; static std::vector<TNoteParams> roll; // what a plugin has put into the piano roll
 static TFruityPlug* plug; static TVoiceHandle handles[16], extra[120]; static int kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
 struct Host : TFruityPlugHost {
     intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override { // offers the same kind of right-click menu as FL
@@ -25,7 +25,7 @@ struct Host : TFruityPlugHost {
         return 0;
     }
     void _stdcall OnParamChanged(TPluginTag, int, int) override { ++changes; }
-    void _stdcall OnHint(TPluginTag, char*) override {}
+    void _stdcall OnHint(TPluginTag, char* t) override { said = t ? t : ""; }
     void _stdcall ComputeLRVol_Old(float&, float&, int, float) override {}
     void _stdcall Voice_Release(intptr_t) override {}
     void _stdcall Voice_Kill(intptr_t s, BOOL k) override { ++kills; TVoiceHandle& v = s >= 1000 ? extra[s - 1000] : handles[s]; if (k && v > 0) { plug->Voice_Kill(v); } v = -1; }
@@ -157,6 +157,7 @@ int main(int argc, char** argv) {
         { IStream* keep; CreateStreamOnHGlobal(nullptr, TRUE, &keep); plug->SaveRestoreState(keep, TRUE); auto every = [&] { std::vector<int> v; for (int i = 0; i < plug->Info->NumParams; ++i) v.push_back(getp(i)); return v; };
           auto pc = [](int n) { int m = 0xC0 | n << 8; plug->MIDIIn(m); render(2); plug->Idle_Public(); }; const auto was = every(); const int c1 = changes; pc(5); const auto first = every(); const int c2 = changes; pc(6); const auto second = every(); pc(5); const auto back = every(); pc(5);
           printf("      program change: FL told of %d values\n", c2 - c1); check(first != was && second != first && back == first && every() == first && c2 > c1, "program change up and down gives the next and the previous preset with the window closed");
+          const std::string one = said; pc(6); const std::string two = said; pc(5); printf("      FL's hint bar: \"%s\", then \"%s\"\n", one.c_str(), two.c_str()); check(one != two && said == one && !one.compare(0, 8, "Preset: ") && one.size() > 9, "FL's hint bar names the preset");
           LARGE_INTEGER z{}; keep->Seek(z, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(keep, FALSE); keep->Release(); render(2); plug->Idle_Public(); check(every() == was, "and the sound from before comes back with the project"); }
     }
     WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "H"; RegisterClassA(&wc);
@@ -199,7 +200,7 @@ int main(int argc, char** argv) {
       const int k1 = param("Instrument Knob 1"), det = param("Osc 1 Detune"); setp("Instrument", 1.f / 24); pump(60); UpdateWindow(e); shot(e, dir, "instrument"); const int a = getp(k1), d = getp(det);
       dragTo(e, {{82, 229}, {82, 209}, {82, 179}}); const bool own = getp(k1) > a + 3000 && getp(det) == d; setp("Instrument", 0); pump(60); UpdateWindow(e); dragTo(e, {{82, 229}, {82, 209}, {82, 179}});
       check(own && getp(det) != d, "an instrument puts its own knobs where Osc 1's stack was, and Off brings the stack back"); }
-    for (int i = 0; i < 20; ++i) click(e, 526, 36); shot(e, dir, "preset"); check(getp(param("Osc 1 Level")) >= 0 && changes > 20, "preset arrows work");
+    for (int i = 0; i < 20; ++i) click(e, 526, 36); shot(e, dir, "preset"); check(getp(param("Osc 1 Level")) >= 0 && changes > 20 && !said.compare(0, 8, "Preset: "), "preset arrows work, and FL's hint bar names the preset");
     click(e, 100, 170); std::vector<POINT> pts; for (int x = 40; x < 1080; x += 12) pts.push_back({x, (int)(279 - 100 * sin(x * .012) - 24 * sin(x * .05))}); dragTo(e, pts); shot(e, dir, "wave"); check(getp(param("Osc 1 Wave")) == 65536, "drawing switches the oscillator to the drawn wave");
     click(e, 344, 94); dragTo(e, {{48, 170}, {80, 230}, {115, 200}, {180, 320}, {280, 330}}); shot(e, dir, "harmonics"); click(e, 1068, 94);
     click(e, 845, 36); dragTo(e, {{105, 225}, {170, 200}, {235, 180}, {300, 225}, {360, 172}}); click(e, 230, 375); shot(e, dir, "sequencer"); check(getp(param("Sequencer")) == 65536, "sequencer switches on");
@@ -236,7 +237,8 @@ int main(int argc, char** argv) {
         const double still = loud(100); click(e, 640, 108); pump(30); const double played = loud(200); pump(60); shot(e, dir, "deck"); click(e, 684, 108); pump(30); const double paused = loud(100);
         click(e, 640, 108); pump(30); const double again = loud(200); click(e, 728, 108); pump(30); const double stopped = loud(100);
         printf("      Play, Pause and Stop: %.3g before, %.3g playing, %.3g paused, %.3g playing again, %.3g stopped\n", still, played, paused, again, stopped);
-        check(still < 1e-6 && played > 1 && paused < played * 1e-6 && again > 1 && stopped < again * 1e-6, "Play plays the phrase without a key, Pause and Stop stop it"); }
+        check(still < 1e-6 && played > 1 && paused < played * 1e-6 && again > 1 && stopped < again * 1e-6, "Play plays the phrase without a key, Pause and Stop stop it");
+        click(e, 640, 108); pump(30); const double once = loud(200); int panic = 0xB0 | 120 << 8; plug->Dispatcher(FPD_SetFocus, 0, 1); plug->MIDIIn(panic); const double cut = loud(100); printf("      a panic button: %.3g before, %.3g after\n", once, cut); check(once > 1 && cut < once * 1e-3, "a keyboard's panic button ends a phrase on Play"); }
       click(e, 184, 114); pump(30); c = chops(); auto under2 = [&](int x, int y) { menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(x, y)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(x, y)); return menuParam; };
       check(c.size() > 3 && c[1] == 0 && under2(584, 450) == param("Sequencer Keys"), "the Sequence button switches Axechops off and shows the steps again"); }
     { // pattern length: the marker above the steps, and everything else that works on a control
@@ -291,8 +293,13 @@ int main(int argc, char** argv) {
         click(e, 998, 36); all({{743, 103, "Reverb Mix", "effect tile"}, {60, 140, "Distortion Mix", "effect title"}, {93, 182, "Distortion Type", "effect selector"}, {202, 452, "Reverb Mix", "reverb mix"}, {569, 182, "Chorus Type", "chorus type"}, {56, 452, "Reverb Air", "air"}, {294, 262, "Phaser Pan", "phaser pan"}, {807, 256, "Delay Filter", "delay filter"}, {1026, 182, "Delay Routing", "delay routing"}, {916, 452, "Comp Push", "push"}});
         click(e, 933, 36); all({{560, 330, "Morph Amount", "Morph slider"}, {604, 445, "Morph Strike", "strike"}}); click(e, 757, 36); check(ok, "right-click offers FL automation on knobs, sliders, selectors, tabs and tiles");
         menuParam = -1; SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(1071, 36)); check(menuParam == -1, "no menu where nothing can be automated");
-        const int v = plug->ProcessParam(cut, 20000, REC_UpdateValue | REC_FromMIDI | REC_UpdateControl); check(v == 20000 && std::abs(getp(cut) - 20000) < 2, "an automation clip moves the knob");
-        float prev = 0, worst = 0; on(2, 4500); render(40); size_t o = out.size(); render(200, [](int i) { plug->ProcessParam(param("Filter Cutoff"), 10000 + (i & 1 ? 45000 : 0), REC_UpdateValue | REC_FromMIDI); }); for (size_t i = o; i < out.size(); ++i) { worst = std::max(worst, std::fabs(out[i] - prev)); prev = out[i]; } plug->Voice_Release(handles[2]); printf("      largest step under violent cutoff automation: %.2f\n", worst); check(worst < .8f, "fast automation does not crackle");
+        { // automation: since FL Studio 20 a clip or a linked controller speaks in 0 to 2^30, before it was 0 to 65,536. FL also asks that way how far a knob goes
+          const int was = getp(cut), least = plug->ProcessParam(cut, 0, REC_FromMIDI), most = plug->ProcessParam(cut, 1 << 30, REC_FromMIDI); const bool asked = least == 0 && most == 65536 && getp(cut) == was;
+          const int v = plug->ProcessParam(cut, 20000 << 14, REC_UpdateValue | REC_FromMIDI | REC_UpdateControl), at = getp(cut); plug->ProcessParam(cut, 30000, REC_UpdateValue); const int own = getp(cut); plug->ProcessParam(cut, 40000 << 14, REC_UpdateValue); const int old = getp(cut), over = (plug->ProcessParam(cut, 65600, REC_UpdateValue), getp(cut));
+          h.HostVersion = 12005001; const int v12 = plug->ProcessParam(cut, 20000, REC_UpdateValue | REC_FromMIDI), at12 = getp(cut); h.HostVersion = 26001007;
+          printf("      a knob goes from %d to %d for FL. A clip at 20000 of 65536 gives %d, FL's own number 30000 %d, one recorded with 1.16 at 40000 %d, FL Studio 12's 20000 %d\n", least, most, at, own, old, at12);
+          check(asked && v == 20000 && at == 20000 && own == 30000 && old == 40000 && over == 65536 && v12 == 20000 && at12 == 20000, "an automation clip puts the knob where it is drawn, and FL learns how far a knob goes"); }
+        float prev = 0, worst = 0; on(2, 4500); render(40); size_t o = out.size(); render(200, [](int i) { plug->ProcessParam(param("Filter Cutoff"), (10000 + (i & 1 ? 45000 : 0)) << 14, REC_UpdateValue | REC_FromMIDI); }); for (size_t i = o; i < out.size(); ++i) { worst = std::max(worst, std::fabs(out[i] - prev)); prev = out[i]; } plug->Voice_Release(handles[2]); printf("      largest step under violent cutoff automation: %.2f\n", worst); check(worst < .8f, "fast automation does not crackle");
         char nm[256]; bool named = true; for (int i = 0; i < plug->Info->NumParams; ++i) { plug->GetName(FPN_Param, i, 0, nm); named &= nm[0] != 0; plug->GetName(FPN_ParamValue, i, 30000, nm); named &= nm[0] != 0; } check(named, "every parameter has a name and readable values in FL's event editor");
     }
     { // the Presets page (1.11: the window opens on it): search, try a sound, Esc puts the old one back; arrows and Enter keep one

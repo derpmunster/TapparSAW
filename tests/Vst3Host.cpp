@@ -1,4 +1,5 @@
 // Loads the VST3, plays it, bends it, opens its window. Exit code = failed checks.
+#include <vector>
 #include "public.sdk/source/vst/hosting/module.h"
 #include "public.sdk/source/vst/hosting/plugprovider.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
@@ -19,6 +20,13 @@ void* moduleHandle = nullptr;
 static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
 static std::vector<float> out;
 static double level(double hz, size_t from, size_t n) { double re = 0, im = 0; for (size_t i = 0; i < n; ++i) { double w = .5 - .5 * cos(6.283185307 * i / n), p = 6.283185307 * hz * i / 48000; re += out[from + i] * w * cos(p); im += out[from + i] * w * sin(p); } return 4 * hypot(re, im) / n; }
+struct Hands : IComponentHandler { // the host's side of the window's knobs: it keeps what was turned
+    std::vector<std::pair<ParamID, double>> turned; std::vector<std::pair<ParamID, double>> take() { auto t = turned; turned.clear(); return t; }
+    tresult PLUGIN_API beginEdit(ParamID) override { return kResultOk; } tresult PLUGIN_API endEdit(ParamID) override { return kResultOk; } tresult PLUGIN_API restartComponent(int32) override { return kResultOk; }
+    tresult PLUGIN_API performEdit(ParamID id, ParamValue v) override { turned.push_back({id, v}); return kResultOk; }
+    tresult PLUGIN_API queryInterface(const TUID iid, void** to) override { if (FUnknownPrivate::iidEqual(iid, FUnknown::iid) || FUnknownPrivate::iidEqual(iid, IComponentHandler::iid)) { *to = this; return kResultOk; } *to = nullptr; return kNoInterface; }
+    uint32 PLUGIN_API addRef() override { return 1; } uint32 PLUGIN_API release() override { return 1; }
+};
 int main(int, char** argv) {
     std::string err; auto mod = VST3::Hosting::Module::create(argv[1], err); if (!mod) { printf("load: %s\n", err.c_str()); return 99; }
     HostApplication app; PluginContextFactory::instance().setPluginContext(&app);
@@ -82,15 +90,35 @@ int main(int, char** argv) {
                 // switched off while notes ring on the pedal: when it is on again nothing old comes out, and the pedal is up
                 point(foot, 0, 1); ev.addEvent(n); block(); ev.addEvent(off); block(); const double was = loud(4320); au->setProcessing(false); comp->setActive(false); comp->setActive(true); au->setProcessing(true); block(); const double start = loud(0); ev.addEvent(n); block(); const double plays = loud(4320); ev.addEvent(off); calm(); const double ends = loud(4320);
                 printf("      ringing on the pedal %.0f dB, switched off and on: its first moment %.0f dB, the next note %.0f and let go %.0f\n", was, start, plays, ends); check(was > -60 && start < -120 && plays > -60 && ends < -90, "switched off and on with the pedal down, it is silent, plays, and the pedal is up"); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); block(); }
+            { // a host may jump back to the start of its loop in the middle of a block, and only says where the loop is (1.17). Three beats at 117 BPM, and a wave that falls through every bar of the song, on the volume: it starts over 1,846 samples into the 16th block
+                auto choice = [&](const char* name, int k) { ParameterInfo pi{}; const ParamID id = find(name); for (int32 i = 0; i < ctl->getParameterCount(); ++i) if (ctl->getParameterInfo(i, pi) == kResultOk && pi.id == id) break; point(id, 0, (double)k / pi.stepCount); };
+                choice("LFO 3 Wave", 2); choice("LFO 3 Sync", 14); choice("LFO 3 Target A", 16); point(find("LFO 3 Amount A"), 0, 1); point(find("Amp Sustain"), 0, 1); point(vol, 0, .5); Event n = a; n.sampleOffset = 0; ev.addEvent(n);
+                const double beat = 48000 * 60 / 117.; const int home = (int)std::lround(3 * beat); cx.tempo = 117; cx.state = ProcessContext::kTempoValid | ProcessContext::kPlaying | ProcessContext::kProjectTimeMusicValid | ProcessContext::kCycleActive | ProcessContext::kCycleValid; cx.cycleStartMusic = 0; cx.cycleEndMusic = 3;
+                double at = 0; std::vector<float> heard; for (int i = 0; i < 18; ++i) { cx.projectTimeMusic = at; block(); heard.insert(heard.end(), BL, BL + 4800); at += 4800 / beat; if (at >= 3) at -= 3; }
+                auto size = [&](int from) { double s = 0; for (int i = 0; i < 1100; ++i) s += heard[from + i] * heard[from + i]; return 10 * std::log10(s / 1100 + 1e-20); }; const double end = size(home - 1300), start = size(home + 200), next = size(home + 3400);
+                printf("      a loop that ends inside a block: %.1f dB at its end, %.1f right after, %.1f in the next block\n", end, start, next); check(start > end + 4 && std::fabs(next - start) < 1, "the song's place jumps back at the loop's own sample, also inside a block");
+                cx = {}; cx.state = ProcessContext::kTempoValid; cx.tempo = 120; ev.addEvent(off); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); for (int i = 0; i < 40; ++i) block(); }
+            { // what the window turns comes back from the host with a later block, like automation. The plugin has it already, and maybe something newer: of two presets picked quickly the first one's knobs came once more over the second (until 1.16)
+                Hands hands; ctl->setComponentHandler(&hands); IPlugView* v = ctl->createView(ViewType::kEditor); v->attached(w, kPlatformTypeHWND); HWND c = GetWindow(w, GW_CHILD); MSG m; auto pump = [&] { for (int i = 0; i < 10; ++i) { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageA(&m); Sleep(5); } };
+                auto next = [&] { SendMessageA(c, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(526, 36)); SendMessageA(c, WM_LBUTTONUP, 0, MAKELPARAM(526, 36)); pump(); return hands.take(); };
+                auto sound = [&] { MemoryStream s; comp->getState(&s); return std::vector<char>(s.getData(), s.getData() + s.getSize()); }; auto comes = [&](const std::vector<std::pair<ParamID, double>>& t) { for (auto& x : t) point(x.first, 0, x.second); block(); return sound(); };
+                const auto one = next(), two = next(); const auto want = sound(); const bool first = comes(one) == want, second = comes(two) == want; const ParamID cut = find("Filter Cutoff"); const auto moved = comes({{cut, .1234}}); double old = .5; for (auto& x : one) if (x.first == cut) old = x.second; const auto again = comes({{cut, old}});
+                printf("      two presets, %d and %d knobs: what comes back of the first %s, of the second %s\n", (int)one.size(), (int)two.size(), first ? "changes nothing" : "changes the sound", second ? "changes nothing" : "changes the sound");
+                check(one.size() > 20 && two.size() > 20 && first && second && moved != want && again != moved, "the window's own knobs change nothing when the host sends them back, and automation still does");
+                v->removed(); v->release(); ctl->setComponentHandler(nullptr); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); block(); }
+            { // a host at rest (stopped, or its audio off): a knob turned in its own list is in a project saved right then. Until 1.16 it waited for the next block. While blocks come only the block's own word counts
+                auto sound = [&] { MemoryStream s; comp->getState(&s); return std::vector<char>(s.getData(), s.getData() + s.getSize()); }; const ParamID cut = find("Filter Cutoff"); block(); const auto was = sound(); ctl->setParamNormalized(cut, .77); const auto busy = sound();
+                Sleep(700); ctl->setParamNormalized(cut, .77); const auto rest = sound(); point(cut, 0, .77); block(); const auto after = sound(); printf("      a knob in the host's own list: while it plays %s, at rest %s, the next block %s\n", busy == was ? "waits for the block" : "counts at once", rest == was ? "is lost in a saved project" : "counts at once", after == rest ? "changes nothing more" : "changes the sound again");
+                check(busy == was && rest != was && after == rest, "a knob turned in a resting host is in the project it saves"); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); block(); }
             // anything a host might send: blocks of 0 to 4,800 samples, points and notes in any order, some beyond the block's end, every knob, the pedal, the wheels and program changes
             uint32_t dice = 7; auto rnd = [&](int n) { dice = dice * 1664525u + 1013904223u; return (int)((dice >> 8) % (uint32_t)n); }; ParamID wheel = 0, prog = 0; mm->getMidiControllerAssignment(0, 0, kCtrlModWheel, wheel); mm->getMidiControllerAssignment(0, 0, kCtrlProgramChange, prog);
             bool finite = true; float peak = 0; int points = 0; const int knobs = ctl->getParameterCount();
-            for (int k = 0; k < 1500; ++k) { const int n = rnd(12) ? 1 + rnd(rnd(5) ? 300 : 4800) : 0; d.numSamples = n;
+            for (int k = 0; k < 1500; ++k) { const int n = rnd(12) ? 1 + rnd(rnd(5) ? 300 : 4800) : 0; d.numSamples = n; if (!rnd(9)) { cx.state = (uint32)rnd(1 << 14); const double odd[6] = {0, -3, 1e300, NAN, .001, 4}; cx.tempo = rnd(9) ? 40 + rnd(300) : odd[rnd(6)]; cx.projectTimeMusic = rnd(9) ? rnd(6400) / 100. : odd[rnd(6)]; cx.cycleStartMusic = rnd(9) ? rnd(64) : odd[rnd(6)]; cx.cycleEndMusic = rnd(9) ? cx.projectTimeMusic + rnd(100) / 100. : odd[rnd(6)]; }
                 for (int j = rnd(4); j--;) { ParameterInfo pi; ctl->getParameterInfo(rnd(knobs), pi); const int which = rnd(12); const ParamID id = which == 0 ? foot : which == 1 ? bend : which == 2 ? wheel : which == 3 && k % 9 == 0 ? prog : pi.id; for (int c = 1 + rnd(4), at = 0; c--; at += rnd(n / 2 + 20)) { point(id, at, rnd(1001) / 1000.); ++points; } }
                 for (int j = rnd(3); j--;) { Event x{}; x.sampleOffset = rnd(n + 9); if (rnd(2)) { x.type = Event::kNoteOnEvent; x.noteOn.pitch = (int16)(30 + rnd(60)); x.noteOn.velocity = rnd(100) / 99.f; x.noteOn.noteId = -1; } else { x.type = Event::kNoteOffEvent; x.noteOff.pitch = (int16)(30 + rnd(60)); x.noteOff.noteId = -1; } ev.addEvent(x); }
                 block(); for (int i = 0; i < n; ++i) { finite &= std::isfinite(BL[i]) && std::isfinite(BR[i]); peak = std::max(peak, std::max(std::fabs(BL[i]), std::fabs(BR[i]))); } }
             printf("      random playing: 1,500 blocks, %d points of automation, peak %.2f\n", points, peak); check(finite && peak > .01f && peak < 8, "random automation, notes and block sizes do no harm");
-            point(foot, 0, 0); d.numSamples = 4800; block(); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); ob.channelBuffers32 = ch; d.numSamples = 480;
+            cx = {}; cx.state = ProcessContext::kTempoValid; cx.tempo = 120; point(foot, 0, 0); d.numSamples = 4800; block(); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); ob.channelBuffers32 = ch; d.numSamples = 480;
         }
         au->setProcessing(false); comp->setActive(false);
     }

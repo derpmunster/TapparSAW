@@ -16,7 +16,7 @@
 #include "../ui/Panel.h"
 
 using namespace engine;
-static const int kScale = 65536; // same as FromMIDI_Max, so controller values need no conversion
+static const int kScale = 65536; // a knob as FL Studio sees it goes from 0 to this
 static const float kC5 = 6000; // FL counts FinalLevels.Pitch, which the sound follows, from C5 (MIDI note 60)
 // The SDK packs this struct to 4 bytes, so its pointers are unaligned and Apple's linker
 // refuses to build it as constant data. Filling it in at run time keeps the layout FL expects.
@@ -60,8 +60,10 @@ public:
         return 0;
     }
     void _stdcall Idle_Public() override { // tell FL what a controller has moved, from the thread it expects
-        for (int i = 0; i < NumParams; ++i) if (moved[i].exchange(false)) { fl->OnParamChanged(HostTag, i, toInt(i)); hint(i); }
+        const bool preset = stepped.exchange(false); for (int i = 0; i < NumParams; ++i) if (moved[i].exchange(false)) { fl->OnParamChanged(HostTag, i, toInt(i)); if (!preset) hint(i); }
+        if (preset) loaded();
     }
+    void loaded() override { char s[64]; { Lock l(m); std::snprintf(s, sizeof s, "Preset: %s", ins.name); } fl->OnHint(HostTag, s); } // FL's hint bar says which one, also with the window closed (1.17). Until then it stopped at whichever knob came last
     void _stdcall SaveRestoreState(IStream* s, BOOL save) override {
         ULONG n = 0;
         if (save) { const auto d = ins.save(); const int32_t size = (int32_t)d.size(); s->Write(&size, 4, &n); s->Write(d.data(), size, &n); return; }
@@ -80,8 +82,13 @@ public:
         if (id == FPE_Tempo) { float bpm; std::memcpy(&bpm, &value, 4); ins.synth.setTempo(bpm); }
         return 0;
     }
+    // With REC_FromMIDI an automation clip, one of FL's own LFOs or a linked controller says where it puts a knob, from 0 to FromMIDI_Max. FL also asks that way how far a knob goes, without moving it, so our own number always goes back.
+    // FromMIDI_Max was 65,536 until FL Studio 12 and is 2^30 since 20: FL's pages on Python scripts and the source of Dplug, which ships plugins of this kind, say so, our older header doesn't. Until 1.16 it was taken for 65,536, and
+    // then all of a clip but its lowest ten-thousandth puts the knob at its top (repaired in 1.17, not tried in FL Studio itself yet). What FL recorded or drew with such a version is still in the long numbers, without the flag.
+    int own(int value, bool fromMidi) const { return (fromMidi && (value > kScale || fl->HostVersion >= 20000000)) || value > 1 << 20 ? (int)((std::max(value, 0) + 8192LL) >> 14) : value; }
     int _stdcall ProcessParam(int p, int value, int flags) override {
         if (p < 0 || p >= NumParams) return 0;
+        value = own(value, flags & REC_FromMIDI);
         if (flags & REC_UpdateValue) ins.synth.set(p, value / (float)kScale);
         else if (flags & REC_GetValue) value = toInt(p);
         if (flags & REC_ShowHint) hint(p);
@@ -96,7 +103,7 @@ public:
             intptr_t dead[Synth::kVoices]; int deadCount = 0;
             {
                 Lock l(m);
-                if (!ins.window) if (const int d = ins.steps.exchange(0)) { ins.step(d); for (auto& x : moved) x = true; } // with the window closed the presets step here; FL hears of the new values in Idle
+                if (!ins.window) if (const int d = ins.steps.exchange(0)) { ins.step(d); for (auto& x : moved) x = true; stepped = true; } // with the window closed the presets step here; FL hears of the new values in Idle
                 for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params) ins.synth.setInput(i, input(v[i].params->FinalLevels, v[i].velocity));
                 ins.synth.render(L, R, n);
                 for (int i = 0; i < Synth::kVoices; ++i) if (v[i].params && !ins.synth.active(i) && !v[i].dying) { v[i].dying = true; dead[deadCount++] = v[i].tag; }
@@ -141,7 +148,8 @@ public:
         if (cc == 1 && !taken) ins.synth.setWheel(value); // the mod wheel
         else if ((cc == 2 || cc == 11) && !taken) ins.synth.setExpression(cc, value); // breath and expression play the real instruments softer and louder
         else if (cc == 64) ins.synth.setPedal(value >= .5f); // FL holds the notes itself; the pianos' strings still hear the pedal
-        else if (cc == 121) ins.synth.resetControllers();
+        else if (cc == 120) { Lock l(m); ins.synth.silence(); } // all sound off, a panic button: what FL knows nothing of too, an echo, a phrase on Play, the window's keyboard (1.17)
+        else if (cc == 121) { ins.synth.resetControllers(); ins.synth.setWheel(0); ins.synth.setPedal(false); } // the wheel and the pedal too since 1.17
     }
     void _stdcall MsgIn(intptr_t) override {}
     int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }
@@ -217,7 +225,7 @@ private:
     TFruityPlugHost* fl; Panel* panel = nullptr;
     std::recursive_mutex m; std::atomic<bool> threadSafe{false}, playing{false}; std::atomic<int> ppq{96};
     Slot v[Synth::kVoices]; float L[kChunk], R[kChunk];
-    KnobPickup pickup; ProgramSteps programs; std::atomic<bool> moved[NumParams] = {};
+    KnobPickup pickup; ProgramSteps programs; std::atomic<bool> moved[NumParams] = {}, stepped{false};
     Instrument ins;
 };
 

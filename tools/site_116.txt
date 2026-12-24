@@ -1,22 +1,23 @@
 # The reel that goes out with 1.16.0 and stands on the website: mostly synths, with a best of the guitars and pianos (the owner, 2026-12-23). One line a sound, in the order they play.
 # `sound | synth`: a synth with its knobs moving, written in tools/demo_16.py. The others are lines as in tools/reel_116.txt: what you hear | preset | what it plays | bars.
-# A sound that is made for backing plays alone first and then with others (the owner on Tech Roller, 2026-12-23: "let's do a dry run, then accompaniment"): a band, where each may have the bar it joins in after its level.
+# A sound that is made for backing plays alone first and then with others (the owner on Tech Roller, 2026-12-23: "let's do a dry run, then accompaniment"): those parts are written in tools/demo_16.py too.
+# What stands behind a synth, or behind the bars of a held phrase, goes into the timings; the number behind it lays the house drums of tools/demo_16.py under the phrase, so many dB against it.
 
 == Super saws, leads and basses
 Arctic Supersaw | synth
 Night Drive | synth
 Classic Trance | synth
 Sky Pluck | synth
-Acid Wire | synth
+Acid Wire | synth | alone, then with a kick and hats
 Polysynth Brass | synth
 Concrete Reese | synth
 Stadium Lead | synth
 Endless Arp | synth
-Tech Roller, alone and then under chords and a lead | Tech Roller, Aurora Bass, 0, 0, opens + Trance Pluck, Aurora Chords, -9, 2 + Classic Trance, Aurora Lead, -8.5, 4 | | 8
+Tech Roller | synth | alone, then with drums and stabs
 Square Hero | synth
-Halftime Wobble | synth
+Halftime Wobble | synth | alone, then with drums and an electric piano
 Detroit Chord | synth
-Mouth Bass | synth
+Mouth Bass | synth | alone, then with drums and chords
 
 == Best of the guitars: one held key each
 Fingerpicked Nylon | Fingerpicked Nylon | own | 4
@@ -41,7 +42,7 @@ Talk Box | synth
 
 == Best of the pianos
 Concert Grand | synth
-House Piano Chords | House Piano Chords | own | 4
+House Piano Chords | House Piano Chords | own | 8 | alone, then with a kick and hats, -3
 Felt Lullaby | Felt Lullaby | own | 4 fade
 
 == The big finish

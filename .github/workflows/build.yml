@@ -200,10 +200,11 @@ jobs:
         with: { name: demo-reel, path: all }
       - run: |
           ls -la all; for f in Windows-Setup.exe Mac.pkg Windows.zip Mac.zip Demo-reel.mp3 Demo-reel-timings.txt; do [ -s "all/TapparSAW-$V-$f" ] || { echo "::error::TapparSAW-$V-$f is missing"; exit 1; }; done
+          sed "s/@V@/$V/g" dev/release-notes.md > notes.md
           if ! gh release view "v$V" > /dev/null 2>&1; then
-            sed "s/@V@/$V/g" dev/release-notes.md > notes.md; gh release create "v$V" --draft --target "$GITHUB_SHA" --title "TapparSAW $V" --notes-file notes.md
+            gh release create "v$V" --draft --target "$GITHUB_SHA" --title "TapparSAW $V" --notes-file notes.md
           elif [ "$(gh release view "v$V" --json isDraft --jq .isDraft)" != true ]; then
             echo "::error::v$V is already published: give the next build a new version"; exit 1
           fi
-          gh release edit "v$V" --target "$GITHUB_SHA"
+          gh release edit "v$V" --target "$GITHUB_SHA" --notes-file notes.md # a draft that is made again gets the notes of today too
           gh release upload "v$V" all/* --clobber

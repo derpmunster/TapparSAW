@@ -9,7 +9,7 @@ struct Host : DrumHost {
     Drums& drums() override { return *d; } bool insideFL() const override { return fl; } bool standalone() const override { return app; } int outputs() const override { return pairs; }
     void right(int p) { if (p < 0 || p >= kNumParams) fault("a parameter that doesn't exist"); }
     void beginEdit(int p) override { right(p); ++open[p]; } void endEdit(int p) override { right(p); if (--open[p] < 0) { fault("an edit ends that never began"); open[p] = 0; } }
-    void edit(int p, float n) override { right(p); if (!(n >= 0 && n <= 1)) fault("the host is told a value outside 0 to 1"); d->set(p, n); }
+    void edit(int p, float n) override { right(p); if (open[p] < 1) fault("a knob is turned without a beginning"); if (!(n >= 0 && n <= 1)) fault("the host is told a value outside 0 to 1"); d->set(p, n); }
     void stateChanged() override {} void kitChanged() override {} void resized(int, int) override {} void appMenu(std::vector<MenuItem>& m) override { m.insert(m.begin(), {{20000, L"Audio"}, {20001, L"MIDI"}}); } void appPick(int) override {}
     bool paramMenu(int, PanelWindow& w, int x, int y) override { if (chance(.5f)) return false; w.popup({{1, L"Link"}, {2, L"Reset"}}, x, y); return true; }
     bool toPianoRoll() override { Pattern p; { std::lock_guard<std::mutex> l(d->edit); p = d->groove; } wholeBars(p); return p.count > 0; }

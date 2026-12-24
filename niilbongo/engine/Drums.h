@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include "../../engine/Effects.h" // TapparSAW's reverb drives the reverb bus of kits from before 1.0.13
 #include "Reverb.h"               // and this one theirs since
@@ -345,7 +346,11 @@ public:
     void render(float* const* outs, int pairs, int n) {
         const engine::FlushDenormals guard; /* 1.0.6: fading tails made numbers so small the processor crawled; they are zero now */
         for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c], outs[c] + n, 0.f);
-        std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
+        std::unique_lock<std::mutex> g(edit, std::try_to_lock);
+        if (!g.owns_lock()) { // the window looks at the kit, changes a pad or brings a kit in: a few microseconds, a tenth of a millisecond at most. Wait for that long, a block of silence would be a click
+            const auto late = std::chrono::steady_clock::now() + std::chrono::microseconds(300); while (!g.try_lock() && std::chrono::steady_clock::now() < late) {}
+            if (!g.owns_lock()) return; // 1.1.0; until then it never waited, and an open window cost the sound a block now and then
+        }
         if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts])) regroove(); // 1.0.11: Humanize or Ghost notes moved
         // 1.1.0: with the audio stopped, more can wait here than there is room for. The newest count then, a brush doesn't wait for the end of
         // a note that may be lost, and of the hits only the last kBurst are played: nobody wants a hundred at once.

@@ -11,16 +11,32 @@
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstunits.h"
+#include "pluginterfaces/vst/ivstcontextmenu.h"
 #include <windows.h>
 #include <cmath>
 #include <cstdio>
 #include "../engine/Factory.h"
+#include "../engine/KitSwitch.h"
 using namespace Steinberg; using namespace Steinberg::Vst;
 void* moduleHandle = nullptr;
 static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
 static const int kBuses = 17, kLen = 480;
 static float chan[kBuses][2][kLen]; static std::vector<float> heard[kBuses]; // what came out of each output
 static float sum(int bus, size_t from) { float s = 0; for (size_t i = from; i < heard[bus].size(); ++i) s += std::fabs(heard[bus][i]); return s; }
+
+// The host's side of the knobs: what it is told, in order, and the knob and the window that its own menu is wanted for
+struct HostMenu : IContextMenu {
+    tresult PLUGIN_API queryInterface(const TUID, void** o) override { *o = nullptr; return kNoInterface; } uint32 PLUGIN_API addRef() override { return 1; } uint32 PLUGIN_API release() override { return 1; }
+    int32 PLUGIN_API getItemCount() override { return 0; } tresult PLUGIN_API getItem(int32, Item&, IContextMenuTarget**) override { return kResultFalse; } tresult PLUGIN_API addItem(const Item&, IContextMenuTarget*) override { return kResultOk; }
+    tresult PLUGIN_API removeItem(const Item&, IContextMenuTarget*) override { return kResultOk; } tresult PLUGIN_API popup(UCoord, UCoord) override { return kResultOk; }
+};
+struct Handler : IComponentHandler, IComponentHandler3 {
+    std::string log; ParamID turned = kNoParamId, asked = kNoParamId; IPlugView* window = nullptr; int starts = 0; HostMenu menu; // log: b, p and e for the beginning of an edit, a value and the end
+    tresult PLUGIN_API queryInterface(const TUID iid, void** o) override { QUERY_INTERFACE(iid, o, IComponentHandler::iid, IComponentHandler) QUERY_INTERFACE(iid, o, IComponentHandler3::iid, IComponentHandler3) *o = nullptr; return kNoInterface; }
+    uint32 PLUGIN_API addRef() override { return 1; } uint32 PLUGIN_API release() override { return 1; } IContextMenu* PLUGIN_API createContextMenu(IPlugView* v, const ParamID* id) override { window = v; asked = id ? *id : kNoParamId; return &menu; }
+    tresult PLUGIN_API beginEdit(ParamID id) override { log += 'b'; turned = id; return kResultOk; } tresult PLUGIN_API performEdit(ParamID id, ParamValue) override { log += id == turned ? 'p' : '?'; return kResultOk; }
+    tresult PLUGIN_API endEdit(ParamID id) override { log += id == turned ? 'e' : '?'; return kResultOk; } tresult PLUGIN_API restartComponent(int32 flags) override { starts += (flags & kLatencyChanged) != 0; return kResultOk; }
+};
 
 int main(int, char** argv) {
     { DWORD s = 100; RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\NiilBongo", "Scale", REG_DWORD, &s, 4); }
@@ -72,6 +88,27 @@ int main(int, char** argv) {
                   MemoryStream st; comp->getState(&st); int32 n; memcpy(&n, st.getData(), 4); nb::Kit is; nb::loadKit(is, (const uint8_t*)st.getData() + 4, n); check(is.pad[2].fx.output == 2 && is.pad[1].fx.output == 0, "the Out button sends the selected pad to an output"); } }
             if (v) { v->removed(); v->release(); } if (k == 4) check(ok && !GetWindow(w, GW_CHILD), "the window survives reopening");
         }
+        // 1.1.0: what the fault hunt found (dev/vstmonkey.cpp)
+        { Handler says; ctl->setComponentHandler(&says); const ParamID list = find("Kit"), fx = find("FX"), level = find("Pad A1 Level"); auto now = std::make_unique<nb::Drums>();
+          auto kit = [&]() -> const nb::Kit& { MemoryStream st; comp->getState(&st); int32 n; memcpy(&n, st.getData(), 4); nb::loadState(*now, (const uint8_t*)st.getData() + 4, n); return now->kit; };
+          auto same = [&] { kit(); int off = 0; for (int p = 0; p < nb::kNumParams; ++p) off += std::fabs(ctl->getParamNormalized(p >= nb::kFxParam ? p + 1 : p) - now->get(p)) > 1e-4; return off == 0; }; // the host reads what is in
+          auto values = [&] { std::vector<std::pair<ParamID, double>> v; for (int32 i = 0; i < ctl->getParameterCount(); ++i) { ParameterInfo pi; ctl->getParameterInfo(i, pi); v.push_back({pi.id, ctl->getParamNormalized(pi.id)}); } return v; };
+          load(nb::factoryKit(0)); run(2); param(list, 5 / 22.); run(1); ctl->setParamNormalized(list, 5 / 22.); check(nb::factoryIndexOf(kit()) == nb::kitAt(5) && same(), "after a kit was picked by automation, the host reads the new kit's values");
+          param(fx, 2 / 3.); run(1); ctl->setParamNormalized(fx, 2 / 3.); check(kit().fxIndex() == 2 && same(), "and after an FX state, the new state's"); ctl->setParamNormalized(fx, 0); check(kit().fxIndex() == 0 && same(), "an FX state picked in the host's own list is in at once");
+          { nb::Kit own = nb::factoryKit(7); strcpy(own.name, "My own kit"); own.pad[0].layer[0].tune = 61; load(own); MemoryStream st; comp->getState(&st); const auto all = values(); bool stays = true;
+            for (int way = 0; way < 3; ++way) { load(nb::factoryKit(12)); run(1); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); if (way != 1) for (auto& v : all) param(v.first, v.second); run(1); if (way != 0) for (auto& v : all) ctl->setParamNormalized(v.first, v.second);
+                stays &= !strcmp(kit().name, "My own kit") && now->kit.pad[0].layer[0].tune == 61 && same(); }
+            check(stays, "a host that puts back every value it knows after opening a project leaves a kit of your own in"); ctl->setParamNormalized(list, 9 / 22.); check(nb::factoryIndexOf(kit()) == nb::kitAt(9) && same(), "and picking another kit from its list still brings that one in"); }
+          { String128 t; check(ctl->getParamStringByValue(list, -.2, t) == kResultOk && t[0] == 'H' && ctl->getParamStringByValue(list, NAN, t) == kResultOk, "the kit list has a name for a value below its first"); param(level, NAN); param(list, NAN); run(2); check(nb::factoryIndexOf(kit()) == nb::kitAt(9) && same(), "a value that is no number changes nothing"); }
+          { au->setProcessing(false); comp->setActive(false); says.starts = 0; au->setupProcessing(ps); check(says.starts == 0, "set up again as it was, it doesn't ask the host to start over"); ps.sampleRate = 96000; au->setupProcessing(ps); check(says.starts == 1, "with another delay it does, once");
+            ps.sampleRate = 48000; au->setupProcessing(ps); comp->setActive(true); au->setProcessing(true); }
+          IPlugView* v = ctl->createView(ViewType::kEditor); v->attached(w, kPlatformTypeHWND); HWND c = GetWindow(w, GW_CHILD); auto at = [&](UINT m, int x, int y, WPARAM k = 0) { SendMessageA(c, m, k, MAKELPARAM(x, y)); };
+          auto right = [&](int x, int y) { says.window = nullptr; says.asked = kNoParamId; PostMessageA(c, WM_KEYDOWN, VK_ESCAPE, 0); at(WM_RBUTTONDOWN, x, y); at(WM_RBUTTONUP, x, y); MSG m; while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageA(&m); }; // Escape: should a menu of NiilBongo's own open, it closes
+          at(WM_LBUTTONDOWN, 769, 32, MK_LBUTTON); at(WM_LBUTTONUP, 769, 32); const int x = 530, y = 208; // the first knob of the Touch page
+          right(x, y); says.log.clear(); at(WM_LBUTTONDOWN, x, y, MK_LBUTTON); at(WM_MOUSEMOVE, x, y - 20, MK_LBUTTON); at(WM_MOUSEMOVE, x, y - 40, MK_LBUTTON); at(WM_LBUTTONUP, x, y - 40); check(says.log == "bppe" && says.turned == find("Brush pressure"), "a drag on the Touch page is one edit of that knob");
+          check(says.asked == says.turned && says.window == v, "and a right click there opens the host's menu for the same one"); says.log.clear(); at(WM_LBUTTONDBLCLK, x, y, MK_LBUTTON); at(WM_LBUTTONUP, x, y); check(says.log == "bpe", "a double click is a whole edit, with its beginning and end");
+          { IPlugView* second = ctl->createView(ViewType::kEditor); ViewRect r; second->getSize(&r); second->release(); right(x, y); check(says.window == v, "a second window, made only to ask its size, doesn't cut the first one off"); }
+          v->removed(); v->release(); ctl->setComponentHandler(nullptr); }
         au->setProcessing(false); comp->setActive(false);
     }
     printf("%d failed\n", bad); fflush(stdout); return bad;

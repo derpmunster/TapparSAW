@@ -203,7 +203,7 @@ public:
         if (typing != NoTyping) endTyping(true);
         downX = x; downY = y; moved = false;
         if (const int c = ctlAt(x, y); c >= 0) {
-            if (ctls[c].kind == Switch) { const int p = param(c); if (p >= 0) host.beginEdit(p); setReal(c, *value(c) > .5f ? 0.f : 1.f); if (p >= 0) host.endEdit(p); return; }
+            if (ctls[c].kind == Switch) { setReal(c, *value(c) > .5f ? 0.f : 1.f); return; }
             if (ctrl) { typeValue(c); return; }
             if (twice) { setReal(c, defaultOf(c)); return; }
             grab = c; grabStart = toNorm(field(c), *value(c)); if (const int p = param(c); p >= 0) host.beginEdit(p); win->capture(true); return;
@@ -244,8 +244,7 @@ public:
     }
     void onWheel(float x, float y, float steps, bool fine) override {
         const int c = ctlAt(x / scale(), y / scale()); if (c < 0) return;
-        const SoundField& f = field(c); const int p = param(c); if (p >= 0) host.beginEdit(p);
-        set(c, std::clamp(toNorm(f, *value(c)) + steps * (f.steps ? 1.f / f.steps : fine ? .004f : .02f), 0.f, 1.f)); if (p >= 0) host.endEdit(p);
+        const SoundField& f = field(c); set(c, std::clamp(toNorm(f, *value(c)) + steps * (f.steps ? 1.f / f.steps : fine ? .004f : .02f), 0.f, 1.f));
     }
     void onDrop(const std::string& path) override { openFile(path, true); }
     // A kit, a whole category of kits or a pad's sound, from a file dropped on the window or picked in the menu (1.0.3)
@@ -352,7 +351,7 @@ private:
             for (auto& l : pad().layer) if (l.on > .5f) l.f()[ctls[c].field] = std::clamp(l.f()[ctls[c].field] + by, f.lo, f.hi);
             host.stateChanged();
         }
-        else if (const int p = param(c); p >= 0) host.edit(p, toNorm(f, real)); else { const Sound was = sound(); *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); host.stateChanged(); }
+        else if (const int p = param(c); p >= 0) { const bool whole = grab != c; if (whole) host.beginEdit(p); host.edit(p, toNorm(f, real)); if (whole) host.endEdit(p); } /* 1.1.0: a typed value, a double click and Reset are whole edits too, with a beginning and an end; while a knob is dragged, the drag is the edit */ else { const Sound was = sound(); *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); host.stateChanged(); }
         if (ctls[c].of == OfSound && (ctls[c].field == 0 || ctls[c].field == 8)) hurt(kPage); // another model: some knobs change their names
         if (ctls[c].of == OfPad && ctls[c].field == 17) { hurt(btn[BOut]); hurt(padBox(sel % kPadsPerBank)); } // the button and the pad's line say it too
         waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();
@@ -431,19 +430,20 @@ private:
     static std::vector<uint8_t> image(const Kit& k) { std::vector<uint8_t> v = saveKit(k); const auto* a = (const uint8_t*)&k.aggro; v.insert(v.end(), a, a + sizeof k.aggro); const auto* f = (const uint8_t*)&k.fx; v.insert(v.end(), f, f + sizeof k.fx); putTouch(v, k); return v; } /* 1.0.11: and a Touch knob */ /* 1.0.8: a state change is a step too */
     void watchUndo() {
         if (++undoTick % 6 || grab >= 0 || typing != NoTyping) return;
-        std::vector<uint8_t> now; { std::lock_guard<std::mutex> g(d.edit); now = image(d.kit); }
-        if (heldImage.empty()) { heldImage = now; held = d.kit; return; }
+        look(); const std::vector<uint8_t> now = image(seen);
+        if (heldImage.empty()) { heldImage = now; held = seen; return; }
         if (now == heldImage) { pendingImage.clear(); return; }
         if (now != pendingImage) { pendingImage = now; return; } // still moving: wait until two looks agree
-        newStep(); heldImage = now; { std::lock_guard<std::mutex> g(d.edit); held = d.kit; } pendingImage.clear(); hurt(btn[BUndo]); hurt(btn[BRedo]);
+        newStep(); heldImage = now; held = seen; pendingImage.clear(); hurt(btn[BUndo]); hurt(btn[BRedo]);
     }
     void step(std::vector<Kit>& from, std::vector<Kit>& to) {
         watchFlush(); if (from.empty()) return; // in this order: a change made a moment ago leaves nothing to redo (asked the other way round, Redo took a kit from an empty list and could crash the host)
-        { std::lock_guard<std::mutex> g(d.edit); to.push_back(d.kit); d.kit = from.back(); from.pop_back(); held = d.kit; heldImage = image(d.kit); ++d.revision; } pendingImage.clear();
+        look(); to.push_back(seen); held = from.back(); from.pop_back(); { std::lock_guard<std::mutex> g(d.edit); d.kit = held; ++d.revision; } heldImage = image(held); pendingImage.clear();
         host.kitChanged(); changed();
     }
     void newStep() { undo.push_back(held); if (undo.size() > 50) undo.erase(undo.begin()); redo.clear(); }
-    void watchFlush() { std::vector<uint8_t> now; std::lock_guard<std::mutex> g(d.edit); now = image(d.kit); if (!heldImage.empty() && now != heldImage) { newStep(); heldImage = now; held = d.kit; } } // a change not yet taken as a step
+    void watchFlush() { look(); const std::vector<uint8_t> now = image(seen); if (!heldImage.empty() && now != heldImage) { newStep(); heldImage = now; held = seen; } } // a change not yet taken as a step
+    void look() { std::lock_guard<std::mutex> g(d.edit); seen = d.kit; } // 1.1.0: a copy and nothing more while the sound waits (its picture was made meanwhile, five times a second)
     void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
     void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const std::string dir = platform::documents() + "/NiilBongo/Exports/" + safeName(k.name); std::error_code ec; fs::create_directories(fs::u8path(dir), ec); int n = 0;
@@ -1018,7 +1018,7 @@ private:
 #endif
     std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1, seenFx = -1, seenTempo = -1; bool grabGroove = false;
     int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping;
-    std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0;
+    std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0;
     float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
     std::vector<float> wave; Pad clip; Sound layerClip;
     bool all = true; std::vector<Box> damage;

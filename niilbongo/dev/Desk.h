@@ -18,9 +18,9 @@ using namespace nb;
 
 static thread_local std::mt19937 g; static int pick(int n) { return n < 1 ? 0 : (int)(g() % (uint32_t)n); } static float unit() { return (g() >> 8) / 16777215.f; } static bool chance(float p) { return unit() < p; }
 static std::string home; static uint32_t now = 1000; static std::map<std::string, int> settings; static std::string board;
-static std::deque<std::string> story; static long step = 0; static int faults = 0; static uint32_t seed = 1;
-template <class... A> static void note(const char* f, A... a) { static std::mutex m; std::lock_guard<std::mutex> l(m); char s[300]; std::snprintf(s, sizeof s, f, a...); static const bool all = std::getenv("MONKEY_TELLS") != nullptr; if (all) std::printf("%ld %s\n", step, s); story.push_back(s); if (story.size() > 30) story.pop_front(); }
-static void fault(const char* what) { if (++faults > 3) return; std::printf("FAULT  seed %u, step %ld: %s\n", seed, step, what); for (auto& l : story) std::printf("         %s\n", l.c_str()); std::fflush(stdout); }
+static std::deque<std::string> story; static std::mutex storyLock; static long step = 0; static int faults = 0; static uint32_t seed = 1;
+template <class... A> static void note(const char* f, A... a) { std::lock_guard<std::mutex> l(storyLock); char s[300]; std::snprintf(s, sizeof s, f, a...); static const bool all = std::getenv("MONKEY_TELLS") != nullptr; if (all) std::printf("%ld %s\n", step, s); story.push_back(s); if (story.size() > 30) story.pop_front(); }
+static void fault(const char* what) { std::lock_guard<std::mutex> l(storyLock); if (++faults > 3) return; std::printf("FAULT  seed %u, step %ld: %s\n", seed, step, what); for (auto& line : story) std::printf("         %s\n", line.c_str()); std::fflush(stdout); }
 static void outside(); // something that the host or the clock does by itself
 static void meanwhile() { static int deep = 0; if (deep > 1) return; ++deep; for (int i = pick(6); i > 0; --i) outside(); --deep; } // what else happens while a menu or a box is open
 

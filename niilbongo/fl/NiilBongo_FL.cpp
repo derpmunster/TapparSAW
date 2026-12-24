@@ -195,11 +195,11 @@ private:
     // with the channel's knobs in them, kept up to date while the voice lives, and events tell of the knobs when no voice does (NiilBongo's own
     // groove). Volume and panning turn the finished sound, after the limiter, on every mixer track a pad goes to; pitch tunes the hits that follow.
     // Knobs at rest change no sample: FL's volume knob stands at 78 % by default, and that is a gain of 1 here.
-    struct Knobs {
+    struct Knobs { // a value that is no number counts as a knob at rest
         float gain = 1, pan = 0, cents = 0;
-        void level(float v) { gain = std::clamp(v / .5510106f, 0.f, 4.f); if (std::fabs(gain - 1) < .0005f) gain = 1; }
-        void place(float p) { pan = std::clamp(p, -1.f, 1.f); if (std::fabs(pan) < .0005f) pan = 0; }
-        void tune(float c) { cents = std::fabs(c) < .5f || std::fabs(c) > 4800 ? 0 : c; } // more than the knob can turn is a channel with a root note of its own
+        void level(float v) { gain = std::isfinite(v) ? std::clamp(v / .5510106f, 0.f, 4.f) : 1; if (std::fabs(gain - 1) < .0005f) gain = 1; }
+        void place(float p) { pan = std::isfinite(p) ? std::clamp(p, -1.f, 1.f) : 0; if (std::fabs(pan) < .0005f) pan = 0; }
+        void tune(float c) { cents = std::fabs(c) >= .5f && std::fabs(c) <= 4800 ? c : 0; } // more than the knob can turn is a channel with a root note of its own
         float bend() const { return std::clamp(cents / 100, -24.f, 24.f); }
     };
     void listen(const TVoiceParams* p = nullptr) { // to a new voice, or to the newest one that lives

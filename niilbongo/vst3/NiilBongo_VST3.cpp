@@ -86,15 +86,19 @@ public:
     tresult PLUGIN_API canProcessSampleSize(int32 s) override { return s == kSample32 ? kResultTrue : kResultFalse; }
     uint32 PLUGIN_API getLatencySamples() override { return (uint32)d.latency(); } // 1.0.4: the limiter's 1.5 ms, so the host puts the drums on the grid
     uint32 PLUGIN_API getTailSamples() override { return (uint32)(rate * 12); }
-    tresult PLUGIN_API setupProcessing(ProcessSetup& s) override { { Lock l(m); rate = s.sampleRate; d.setSampleRate(s.sampleRate); } if (componentHandler) componentHandler->restartComponent(kLatencyChanged); return SingleComponentEffect::setupProcessing(s); }
+    tresult PLUGIN_API setupProcessing(ProcessSetup& s) override {
+        const uint32 was = getLatencySamples(); { Lock l(m); rate = s.sampleRate; d.setSampleRate(s.sampleRate); }
+        if (componentHandler && getLatencySamples() != was) componentHandler->restartComponent(kLatencyChanged); // 1.1.0: only when it has changed. A host may set everything up anew because of it, and would never come to an end
+        return SingleComponentEffect::setupProcessing(s);
+    }
     tresult PLUGIN_API setActive(TBool on) override { if (!on) { Lock l(m); d.flush(); } return SingleComponentEffect::setActive(on); }
 
     tresult PLUGIN_API process(ProcessData& data) override {
         Lock l(m);
         if (data.inputParameterChanges) for (int32 i = 0, n = data.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = data.inputParameterChanges->getParameterData(i)) {
-            int32 at; ParamValue v; const int32 c = q->getPointCount(); if (c <= 0 || q->getPoint(c - 1, at, v) != kResultOk) continue;
+            int32 at; ParamValue v; const int32 c = q->getPointCount(); if (c <= 0 || q->getPoint(c - 1, at, v) != kResultOk || !std::isfinite(v)) continue;
             if (pid(q->getParameterId()) >= 0) d.set(pid(q->getParameterId()), (float)v);
-            else if (q->getParameterId() == kKitParam) { const int k = kitOf(v); if (k != nb::factoryIndexOf(d.kit)) nb::switchKit(d, nb::factoryKit(k)); } // the window redraws by itself
+            else if (q->getParameterId() == kKitParam) pick(kitOf(v)); // the window redraws by itself
         }
         if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid)) d.setTempo(data.processContext->tempo);
         if (auto* c = data.processContext) d.transport((c->state & ProcessContext::kPlaying) && (c->state & ProcessContext::kProjectTimeMusicValid), c->projectTimeMusic); else d.transport(false, 0); // where the song is, for the groove
@@ -134,27 +138,32 @@ public:
     }
 
     tresult PLUGIN_API getState(IBStream* s) override {
-        const auto data = nb::saveState(d); IBStreamer w(s, kLittleEndian);
+        auto data = nb::saveState(d); const int32_t list[2] = {kListTag, listed}; const auto* b = (const uint8_t*)list; data.insert(data.end(), b, b + sizeof list); IBStreamer w(s, kLittleEndian); // the last 8 bytes, 1.1.0: what the host's list shows
         return w.writeInt32((int32)data.size()) && w.writeRaw(data.data(), (TSize)data.size()) == (TSize)data.size() ? kResultOk : kResultFalse;
     }
     tresult PLUGIN_API setState(IBStream* s) override {
         IBStreamer r(s, kLittleEndian); int32 size = 0; if (!r.readInt32(size) || size <= 0 || size > 1 << 22) return kResultFalse;
         std::vector<uint8_t> data(size); const TSize got = r.readRaw(data.data(), size);
         if (got <= 0 || !nb::loadState(d, data.data(), (size_t)got)) return kResultFalse;
+        int32_t list[2] = {}; if (got >= (TSize)sizeof list) std::memcpy(list, data.data() + got - sizeof list, sizeof list); if (list[0] == kListTag && list[1] >= 0 && list[1] < nb::kNumFactoryKits) listed = list[1];
         sync();
         if (componentHandler) componentHandler->restartComponent(kParamValuesChanged);
         return kResultOk;
     }
-    tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override { // the host picked a kit (program) on the controller side
-        if (id == kKitParam) { const int k = kitOf(v); bool other; { std::lock_guard<std::mutex> g(d.edit); other = k != nb::factoryIndexOf(d.kit); } if (other) { nb::switchKit(d, nb::factoryKit(k)); kitChanged(); } }
-        return SingleComponentEffect::setParamNormalized(id, v);
+    tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override { // the host's own list and knobs, and what its automation did
+        if (!std::isfinite(v)) return kInvalidArgument; if (id != kKitParam && id != kFxId) return SingleComponentEffect::setParamNormalized(id, v);
+        // A kit or an FX state brings every other value along, so (1.1.0) the host reads them all again, whoever put it in: its list here, or its automation in process, which may have been first
+        if (synced == d.revision) { if (id == kKitParam) pick(kitOf(v)); else d.set(nb::kFxParam, (float)v); }
+        const tresult r = SingleComponentEffect::setParamNormalized(id, v); bool old = synced != d.revision; for (int i = 0; i < nb::kNumParams && !old; ++i) old = std::fabs(getParamNormalized(vid(i)) - d.get(i)) > 1e-4;
+        if (old) kitChanged(); return r;
     }
+    tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue v, String128 s) override { return SingleComponentEffect::getParamStringByValue(id, v >= 0 ? std::min(v, 1.) : 0, s); } // 1.1.0: the SDK's list of kits throws at a value below 0, or at none
     IPlugView* PLUGIN_API createView(FIDString name) override;
 
     // --- window calls ---
     nb::Drums& drums() override { return d; }
     void beginEdit(int p) override { SingleComponentEffect::beginEdit(vid(p)); }
-    void edit(int p, float n) override { d.set(p, n); setParamNormalized(vid(p), n); performEdit(vid(p), n); if (p == nb::kFxParam) kitChanged(); }
+    void edit(int p, float n) override { d.set(p, n); SingleComponentEffect::setParamNormalized(vid(p), n); performEdit(vid(p), n); if (p == nb::kFxParam) kitChanged(); }
     void endEdit(int p) override { SingleComponentEffect::endEdit(vid(p)); }
     void stateChanged() override { if (componentHandler2) componentHandler2->setDirty(true); }
     void kitChanged() override { sync(); if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); }
@@ -168,12 +177,17 @@ private:
     using Lock = std::lock_guard<std::recursive_mutex>;
     static constexpr int kChunk = 512;
     static void title(String128 name, const char* format, int n) { char t[32]; std::snprintf(t, sizeof t, format, n); UString(name, str16BufferSize(String128)).fromAscii(t); }
-    void sync() { // the host's copy of every value, and which kit is in
-        for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(vid(i), d.get(i));
-        const int f = nb::factoryIndexOf(d.kit); if (f >= 0) SingleComponentEffect::setParamNormalized(kKitParam, nb::placeOfKit(f) / double(nb::kNumFactoryKits - 1));
+    void sync() { // the host's copy of every value, and the kit that its list shows
+        synced = d.revision; for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(vid(i), d.get(i));
+        if (const int f = nb::factoryIndexOf(d.kit); f >= 0) listed = f;
+        SingleComponentEffect::setParamNormalized(kKitParam, nb::placeOfKit(listed) / double(nb::kNumFactoryKits - 1));
     }
+    // 1.1.0: some hosts send every value back that they know, after opening a project for one. The kit that the list shows already is no wish for that kit then, and a kit of your own stays in
+    void pick(int k) { if (listed.exchange(k) == k) return; bool other; { std::lock_guard<std::mutex> g(d.edit); other = k != nb::factoryIndexOf(d.kit); } if (other) nb::switchKit(d, nb::factoryKit(k)); }
     static int kitOf(ParamValue v) { return nb::kitAt(std::clamp((int)std::lround(v * (nb::kNumFactoryKits - 1)), 0, nb::kNumFactoryKits - 1)); }
 
+    static constexpr int32_t kListTag = 0x3154534C; // "LST1"
+    std::atomic<int> listed{0}; int synced = -1; // the kit that the host's list shows: the one that is in, or the last factory kit before your own. And the drums' revision when the host last read every value
     std::recursive_mutex m; nb::Drums d; double rate = 44100; bool active[nb::kOutputs] = {true};
     float buf[nb::kOutputs * 2][kChunk]; float* outs[nb::kOutputs * 2];
 };
@@ -185,16 +199,17 @@ static const FIDString kWindowType = kPlatformTypeNSView;
 #endif
 
 struct Plugin::View : CPluginView {
-    explicit View(Plugin* o) : owner(o) { owner->addRef(); owner->view = this; rect = ViewRect(0, 0, w(), h()); }
-    ~View() override { if (panel) panel->destroy(); if (owner->view == this) owner->view = nullptr; owner->release(); }
+    explicit View(Plugin* o) : owner(o) { owner->addRef(); rect = ViewRect(0, 0, w(), h()); }
+    ~View() override { close(); owner->release(); }
+    void close() { if (panel) panel->destroy(); panel = nullptr; if (owner->view == this) owner->view = nullptr; }
     static int w() { return DrumPanel::width(); }
     static int h() { return DrumPanel::height(); }
     tresult PLUGIN_API isPlatformTypeSupported(FIDString t) override { return t && !std::strcmp(t, kWindowType) ? kResultTrue : kResultFalse; }
     tresult PLUGIN_API attached(void* parent, FIDString t) override {
         if (isPlatformTypeSupported(t) != kResultTrue || panel) return kResultFalse;
-        panel = DrumPanel::create(parent, *owner); return CPluginView::attached(parent, t);
+        owner->view = this; panel = DrumPanel::create(parent, *owner); return CPluginView::attached(parent, t); // 1.1.0: from here on, not from its making. A host may make a second one only to ask its size
     }
-    tresult PLUGIN_API removed() override { if (panel) panel->destroy(); panel = nullptr; return CPluginView::removed(); }
+    tresult PLUGIN_API removed() override { close(); return CPluginView::removed(); }
     tresult PLUGIN_API getSize(ViewRect* s) override { if (!s) return kInvalidArgument; *s = ViewRect(0, 0, w(), h()); return kResultTrue; }
     IPlugFrame* getFrame() { return plugFrame; }
     Plugin* owner; DrumPanel* panel = nullptr;
@@ -204,7 +219,7 @@ void Plugin::resized(int w, int h) { if (view && view->getFrame()) { ViewRect r(
 
 bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own menu, where it has one
     FUnknownPtr<IComponentHandler3> h(componentHandler); if (!h || !view) return false;
-    const ParamID id = p; IContextMenu* menu = h->createContextMenu(view, &id); if (!menu) return false;
+    const ParamID id = vid(p); IContextMenu* menu = h->createContextMenu(view, &id); if (!menu) return false;
     const bool ok = menu->popup(x, y) == kResultOk; menu->release(); return ok;
 }
 

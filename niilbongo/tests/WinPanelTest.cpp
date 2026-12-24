@@ -139,6 +139,8 @@ int main() {
             if (!here.drops) { POINT p; GetCursorPos(&p); std::printf("      the mouse moves: %d, from %s over %s, held by %s, seen there %d times, now at %ld, %ld\n", real, from.c_str(), over.c_str(), held.c_str(), here.overs, p.x, p.y); } std::fflush(stdout); return here.drops == 1 ? here.head : ""; };
         const fs::path own = fs::u8path(platform::documents()) / "NiilBongo" / "Dragged out"; const bool sound = drag(124) == "RIFF"; const fs::path first = here.file; const auto was = readFile(textOf(first), 1u << 26); { std::lock_guard<std::mutex> g(w.h.d->edit); w.h.d->setGroove(0); } const bool groove = drag(620) == "MThd";
         if (how == Ole) { check(sound, "a pad is dragged out of the window as a sound"); check(groove, "and a groove as MIDI"); { std::lock_guard<std::mutex> g(w.h.d->edit); w.h.d->kit.pad[0].fx.tune = 5; } pump(300); const bool again = drag(124) == "RIFF"; const fs::path second = here.file;
-            check(again && fs::equivalent(first.parent_path(), own, ec) && first != second && fs::equivalent(second.parent_path(), own, ec) && readFile(textOf(first), 1u << 26) == was, "a sound that was dragged out stays as it is when its pad is dragged once more"); fs::remove(second, ec); fs::remove(first, ec); } }
+            check(again && fs::equivalent(first.parent_path(), own, ec) && first != second && fs::equivalent(second.parent_path(), own, ec) && readFile(textOf(first), 1u << 26) == was, "a sound that was dragged out stays as it is when its pad is dragged once more"); fs::remove(second, ec); }
+        else check(sound && groove, how == ComOnly ? "both also out of NiilBongo's own app" : "and out of a program that has set up nothing"); // until 1.0.14 nothing could be dragged out of either
+        if (!first.empty()) fs::remove(first, ec); }
     OleUninitialize(); std::printf("%d failed\n", bad); return bad;
 }

@@ -67,6 +67,11 @@ int main() {
     { Rig r; r.p->midi(msg(0x90, 69, 100)); r.p->midi(msg(0x91, 76, 100)); r.run(4800); r.p->midi(msg(0xB0, 123, 0)); r.run(96000);
       check(rms(r.out, r.at() - 4800, 4800) < 1e-4, "All notes off lets every note go"); }
 
+    { Rig r; const double then = Player::now() - 2; for (int k = 40; k < 64; ++k) { r.p->midi(msg(0x90, k, 110), then); r.p->midi(msg(0x80, k), then); } r.p->midi(msg(0xE0, 127, 127), then); r.p->midi(msg(0x90, 69, 110), then); r.run(9600); const double late = rms(r.out, 0, 9600);
+      r.p->midi(msg(0x90, 69, 100)); r.run(24000); const size_t from = r.at() - 8192; printf("      after two seconds without an output: old notes %.5f, a new one bent up %.3f, unbent %.4f\n", late, level(r.out, 493.88, from, 8192), level(r.out, 440, from, 8192));
+      check(late < 1e-6 && level(r.out, 493.88, from, 8192) > 10 * level(r.out, 440, from, 8192), "notes that waited for an output stay silent, the bend that came with them counts");
+      r.p->midi(msg(0xB0, 64, 127)); for (int i = 0; i < 3000; ++i) r.p->midi(msg(0x90, 40 + i % 40, 90)); r.p->midi(msg(0xB0, 64, 0)); r.run(96000); const double left = rms(r.out, r.at() - 4800, 4800); printf("      after a queue that ran over %.6f\n", left); check(left < 1e-4, "and a queue that ran over leaves no note and no pedal hanging"); }
+
     { Rig r; const double t0 = 1000; r.p->tempo = 100;
       for (int i = 0; i < 96; ++i) r.p->midi(0xF8, t0 + i * 60. / 128 / 24);
       const double heard = r.p->clockTempo(t0 + 96 * 60. / 128 / 24), later = r.p->tempoNow(t0 + 10);

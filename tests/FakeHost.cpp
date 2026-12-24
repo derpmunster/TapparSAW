@@ -367,6 +367,15 @@ int main(int argc, char** argv) {
           const std::string cutName = named("Half\xC3\xA4\xC3"), device = named("Con"); setp("Filter Cutoff", .7f);
           writeAll(L"C:\\Odd names.tapparsaw", "TSPK" + u32(1) + txt("Aux") + txt("") + txt("") + u32(2) + u32((uint32_t)cutName.size()) + cutName + u32((uint32_t)device.size()) + device); drop(L"C:\\Odd names.tapparsaw");
           check(exists(lib + L"\\Aux_\\Half\u00e4.tapparsaw") && exists(lib + L"\\Aux_\\Con_.tapparsaw") && getp(cut) == want, "names cut in a letter, and names Windows keeps for its devices, still make files"); }
+        { // a name that another preset of yours has: a menu asks before anything is replaced (1.17). Up from nowhere is its last line
+          auto at = [&](const wchar_t* more) { return lib + L"\\\u00c4\u00e4ni testi" + more + L".tapparsaw"; };
+          auto bytes = [&](const wchar_t* more) { std::vector<char> b(65536); DWORD k = 0; HANDLE h = CreateFileW(at(more).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr); if (h != INVALID_HANDLE_VALUE) { ReadFile(h, b.data(), (DWORD)b.size(), &k, nullptr); CloseHandle(h); } return std::string(b.data(), k); };
+          auto save = [&](std::initializer_list<int> keys) { PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 569, 36); HWND n = GetWindow(e, GW_CHILD); if (!n) return false; // into My presets
+              const UINT_PTR guard = SetTimer(nullptr, 0, 3000, [](HWND, UINT, UINT_PTR, DWORD) { EndMenu(); }); // a menu nobody expects must not hold the test up
+              SetWindowTextW(n, L"\u00c4\u00e4ni testi"); SendMessageA(n, WM_KEYDOWN, VK_RETURN, 0); for (int k : keys) PostMessageA(e, WM_KEYDOWN, k, 0); pump(60); KillTimer(nullptr, guard); return !GetWindow(e, GW_CHILD); };
+          const std::string mine = bytes(L""); click(e, 526, 36); bool ok = !mine.empty() && save({VK_ESCAPE}) && bytes(L"") == mine && !exists(at(L" 2")); ok &= save({VK_UP, VK_RETURN}) && bytes(L"") == mine && bytes(L" 2").size() > 100;
+          check(ok, "a name another preset has: Esc saves nothing, and Save as gives the new one a number"); click(e, 526, 36); const bool over = save({VK_UP, VK_UP, VK_RETURN}); const std::string now = bytes(L""); setp("Filter Cutoff", .33f); const bool own = save({});
+          check(over && now != mine && own && bytes(L"") != now && !exists(at(L" 3")), "Replace it replaces it, and a preset's own name asks nothing"); DeleteFileW(at(L" 2").c_str()); }
     }
     { // the keyboard under the window: its button, notes from the mouse, keys that light for FL's notes, the two wheels, and drawing in parts
         RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard octave"); SetWindowPos(w, nullptr, 0, 0, 1120, 780, SWP_NOMOVE | SWP_NOZORDER);

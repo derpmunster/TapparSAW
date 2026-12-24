@@ -12,7 +12,12 @@
 #include <set>
 #include <thread>
 #include <vector>
+#ifndef _WIN32
+#include <csignal>
+#include <sys/resource.h>
+#endif
 #include "../engine/ChopMidi.h"
+#include "../engine/Files.h"
 #include "../engine/Controllers.h"
 #include "../engine/Maker.h"
 #include "../engine/PresetFile.h"
@@ -805,6 +810,15 @@ int main(int argc, char** argv) {
       for (int c : {0, 700, 1500, kNumChops - 3}) for (double at : {-1e12, -1000.37, -4.01, -1e-9, 1e9, 1e30, (double)NAN, (double)INFINITY}) { ChopSettings ch; ch.on = c > 0; ch.chop = c; s.setChops(ch); s.setTransport(true, at); const int v = s.noteOn(Rig::note(45)); for (int k = 0; k < 4096; k += 256) s.render(&L[k], &R[k], 256); if (v >= 0) s.noteOff(v); for (float x : L) ok &= std::isfinite(x); }
       check(ok, "tempos and places no song has do no harm");
       Rig r; r.plain(); VoiceInput v = Rig::note(57); v.gainL = v.gainR = NAN; const int k = r.s.noteOn(v); r.run(4800); ok = true; for (float x : r.L) ok &= std::isfinite(x); r.s.noteOff(k); r.s.noteOn(Rig::note(57)); r.run(9600); for (float x : r.L) ok &= std::isfinite(x); ok &= Synth::rescued.exchange(0) > 0; check(ok && rms(r.L, 9600, 4800) > .01, "a sample that is no number never leaves the synth, and the next note plays"); }
+    { // files (1.17): written whole beside the old one, which gives its place only then
+      namespace fs = std::filesystem; std::error_code e; const fs::path dir = fs::temp_directory_path() / ("tapparsaw files " + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())), f = dir / fs::u8path("\xC3\x84\xC3\xA4ni.tapparsaw"); fs::create_directories(dir, e);
+      auto now = [&] { std::ifstream i(f, std::ios::binary); std::string s((std::istreambuf_iterator<char>(i)), std::istreambuf_iterator<char>()); int n = 0; for (auto& x : fs::directory_iterator(dir)) { (void)x; ++n; } return s + (n == 1 ? "" : " and more"); };
+      check(writeFile(f, "old", 3) && now() == "old" && writeFile(f, "newer", 5) && now() == "newer", "a file is replaced whole, and nothing is left beside it");
+#ifndef _WIN32
+      struct rlimit was, little; getrlimit(RLIMIT_FSIZE, &was); little = was; little.rlim_cur = 65536; std::signal(SIGXFSZ, SIG_IGN); fflush(stdout); setrlimit(RLIMIT_FSIZE, &little); // no file may grow past 64 kB: what a full disk looks like
+      const std::string big(200000, 'x'); const bool wrote = writeFile(f, big.data(), big.size()); setrlimit(RLIMIT_FSIZE, &was); check(!wrote && now() == "newer", "on a full disk the old file stays as it was");
+#endif
+      fs::permissions(f, fs::perms::owner_read, e); const bool kept = !writeFile(f, "no", 2) && now() == "newer"; fs::permissions(f, fs::perms::owner_all, e); check(kept, "a file its owner has locked is left alone"); fs::remove(f, e); fs::remove(dir, e); }
     { // the effects' new sides, through the whole synth
       auto fx = [](std::initializer_list<std::pair<int, float>> set, float key = 57, int n = 72000) { auto r = std::make_unique<Rig>(); r->plain(); for (auto& p : set) r->set(p.first, p.second); r->s.noteOn(Rig::note(key)); r->run(n); return r; }; auto differs = [](Rig& a, Rig& b) { double d = 0, e = 1e-12; for (size_t i = 9600; i < a.L.size(); ++i) { d += pow(a.L[i] - b.L[i], 2) + pow(a.R[i] - b.R[i], 2); e += pow(a.L[i], 2) + pow(a.R[i], 2); } return 10 * log10(d / e + 1e-12); };
       double closest = -99, loud = -99, quiet = 99; std::vector<std::unique_ptr<Rig>> all; const int nd = (int)kParams[DistType].hi + 1; for (int t = 0; t < nd; ++t) { all.push_back(fx({{DistMix, 1}, {DistType, (float)t}, {DistDrive, .5f}})); const double l = db(rms(all.back()->L, 9600, 60000)); loud = std::max(loud, l); quiet = std::min(quiet, l); double dc = 0; for (size_t i = 9600; i < 72000; ++i) dc += all.back()->L[i] / 62400; if (fabs(dc) > .01) quiet = -99; } for (int a = 0; a < nd; ++a) for (int b = 0; b < a; ++b) closest = std::max(closest, -differs(*all[a], *all[b])); printf("      %d distortions: loudness within %.1f dB, the closest pair differs by %.0f dB\n", nd, loud - quiet, -closest); check(loud - quiet < 13 && closest < 24, "every distortion has its own sound and no offset");

@@ -19,6 +19,7 @@ namespace Gdiplus { using std::max; using std::min; }
 #include "../engine/PresetFile.h"
 #include "../engine/Browse.h"
 #include "../engine/ChopMidi.h"
+#include "../engine/Files.h"
 #include "Fonts.h"
 #include "Controls.h"
 #include "Hints.h"
@@ -557,7 +558,7 @@ private:
     }
     void saveWave() {
         const std::string f = win->askSave(waveFolder(), "My wave", "wav"); if (f.empty()) return;
-        const auto d = waveToWav(wave); std::ofstream o(fs::u8path(f), std::ios::binary); o.write((const char*)d.data(), (std::streamsize)d.size()); o.close(); if (!o) win->message(L"The wave could not be saved there. Try another folder.");
+        if (!writeFile(f, waveToWav(wave))) win->message(L"The wave could not be saved there. Try another folder.");
     }
 
     void choose(int c) {
@@ -665,12 +666,16 @@ private:
     std::string favKey(const Row& r) const { if (r.preset) return std::string("Factory/") + r.name; return fileKey(r.file); }
     static std::string fileKey(const std::string& f) { std::error_code e; return fs::relative(fs::u8path(f), fs::u8path(presetFolder()), e).generic_u8string(); }
     bool isFav(const Row& r) const { const std::string k = favKey(r); return std::find(favs.begin(), favs.end(), k) != favs.end(); }
-    static void readList(const std::string& file, std::vector<std::string>& to) { to.clear(); std::ifstream f(fs::u8path(file)); std::string l; while (std::getline(f, l) && to.size() < 5000) { if (!l.empty() && l.back() == '\r') l.pop_back(); if (!l.empty()) to.push_back(l); } }
-    static void writeList(const std::string& file, const std::vector<std::string>& v) { std::ofstream f(fs::u8path(file), std::ios::binary); for (const auto& s : v) f << s << "\n"; }
+    // The lists are shared by every TapparSAW that is open, so one that is about to change is read again first, or it would lose what another window put there (1.17)
+    static void readList(const std::string& file, std::vector<std::string>& to) { std::ifstream f(fs::u8path(file)); if (!f) return; to.clear(); std::string l; while (std::getline(f, l) && to.size() < 5000) { if (!l.empty() && l.back() == '\r') l.pop_back(); if (!l.empty()) to.push_back(l); } }
+    static void writeList(const std::string& file, const std::vector<std::string>& v) { std::vector<uint8_t> d; for (const auto& s : v) { d.insert(d.end(), s.begin(), s.end()); d.push_back('\n'); } writeFile(file, d); }
+    static void toggle(const std::string& file, std::vector<std::string>& list, const std::string& key) { // as the window showed it when it was clicked
+        const bool was = std::find(list.begin(), list.end(), key) != list.end(); readList(file, list); list.erase(std::remove(list.begin(), list.end(), key), list.end()); if (!was) list.push_back(key); writeList(file, list);
+    }
     void loadFavs() { readList(favFile(), favs); readList(recentFile(), recents); }
-    void toggleFav(const Row& r) { const std::string k = favKey(r); auto at = std::find(favs.begin(), favs.end(), k); if (at == favs.end()) favs.push_back(k); else favs.erase(at); writeList(favFile(), favs); refilter(); dirty(); }
+    void toggleFav(const Row& r) { toggle(favFile(), favs, favKey(r)); refilter(); dirty(); }
     void remember(const std::string& key) { // Recent: the presets loaded lately, newest first
-        if (recents.empty()) readList(recentFile(), recents); if (!recents.empty() && recents.front() == key) return;
+        if (!recents.empty() && recents.front() == key) return; readList(recentFile(), recents);
         recents.erase(std::remove(recents.begin(), recents.end(), key), recents.end()); recents.insert(recents.begin(), key); if (recents.size() > 40) recents.resize(40); writeList(recentFile(), recents);
     }
     int recentAt(const Row& r) const { const auto at = std::find(recents.begin(), recents.end(), favKey(r)); return at == recents.end() ? -1 : (int)(at - recents.begin()); }
@@ -883,9 +888,9 @@ private:
         chopPage = cs.on != 0; if (editing != VSeq) return; if (!chopPage) win->searchEnd(); relayout(); if (chopPage) chopSearch();
     }
     static std::string chopFavFile() { return (fs::u8path(presetFolder()).parent_path() / "Axechops favourites.txt").u8string(); }
-    void loadChopFavs() { chopFavs.clear(); std::ifstream f(fs::u8path(chopFavFile())); std::string l; while (std::getline(f, l) && chopFavs.size() < 2000) { if (!l.empty() && l.back() == '\r') l.pop_back(); if (!l.empty()) chopFavs.push_back(l); } }
+    void loadChopFavs() { readList(chopFavFile(), chopFavs); }
     bool chopFav(int i) const { return std::find(chopFavs.begin(), chopFavs.end(), kChops[i].name) != chopFavs.end(); }
-    void toggleChopFav(int i) { auto at = std::find(chopFavs.begin(), chopFavs.end(), kChops[i].name); if (at == chopFavs.end()) chopFavs.push_back(kChops[i].name); else chopFavs.erase(at); std::ofstream f(fs::u8path(chopFavFile()), std::ios::binary); for (const auto& n : chopFavs) f << n << "\n"; chopRefilter(); dirty(); }
+    void toggleChopFav(int i) { toggle(chopFavFile(), chopFavs, kChops[i].name); chopRefilter(); dirty(); }
     void chopRefilter() {
         chopFound.clear(); const std::string q = browse::lower(chopQuery); const ChopNeck neck = ins.synth.neck(); const bool keys = keyboard();
         for (int i = 0; i < kNumChops; ++i) {
@@ -1088,6 +1093,7 @@ private:
         for (fs::directory_iterator i(fs::u8path(folder), e), end; !e && i != end && v.size() < 1000; i.increment(e)) { const std::string f = textOf(i->path()); std::string x = textOf(i->path().extension()); for (char& ch : x) ch = (char)std::tolower((unsigned char)ch); if (x == extension && !f.empty()) v.push_back(f); }
         std::sort(v.begin(), v.end(), [](const std::string& a, const std::string& b) { return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(), [](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); }); }); return v;
     }
+    static std::string numbered(const std::string& name, int k) { return k == 1 ? name : name + " " + std::to_string(k); } // the second one of a name, the third and so on
     static std::string stem(const std::string& path, size_t max) { // file name without extension, cut between characters
         std::string n = fs::u8path(path).stem().u8string(); if (n.size() < max) return n;
         size_t k = max - 1; while (k && ((unsigned char)n[k] & 0xC0) == 0x80) --k;
@@ -1098,7 +1104,7 @@ private:
         f.seekg(0, std::ios::end); const auto size = f.tellg(); if (size < 0) return false;
         f.seekg(0); d.resize((size_t)std::min<long long>((long long)size, (long long)most)); f.read((char*)d.data(), (std::streamsize)d.size()); d.resize((size_t)f.gcount()); return true;
     }
-    static bool writeFile(const std::string& path, const std::vector<uint8_t>& d) { std::ofstream f(fs::u8path(path), std::ios::binary); f.write((const char*)d.data(), (std::streamsize)d.size()); f.close(); return (bool)f; }
+    static bool writeFile(const std::string& path, const std::vector<uint8_t>& d) { return engine::writeFile(fs::u8path(path), d.data(), d.size()); }
     // The category the sound on screen belongs to: the folder of your own file, or the built-in preset's.
     std::string categoryNow() const {
         if (!ownFile.empty()) { const fs::path dir = fs::u8path(ownFile).parent_path(); if (dir == fs::u8path(presetFolder())) return kMine; if (dir.parent_path() == fs::u8path(presetFolder())) return dir.filename().u8string(); }
@@ -1131,7 +1137,13 @@ private:
         const int what = naming; naming = NotNaming; const std::string n = cleanName(utf8(typed), what == NameCategory ? 40 : 31);
         if (n.empty()) { platform::beep(); return; }
         if (what == NameCategory) { const int b = builtIn(n); askName(NameSound, b >= 0 ? std::string(kCategories[b]) : n); return; }
-        std::error_code e; const fs::path dir = folderOf(saveTo); fs::create_directories(dir, e); writePreset((dir / fs::u8path(n + ".tapparsaw")).u8string(), saveTo);
+        std::error_code e; const fs::path dir = folderOf(saveTo); fs::create_directories(dir, e); auto at = [&](int k) { return dir / fs::u8path(numbered(n, k) + ".tapparsaw"); }; int k = 1;
+        if (fs::exists(at(1), e) && (ownFile.empty() || !fs::equivalent(at(1), fs::u8path(ownFile), e))) { // another preset has that name: ask, and never just write over it (1.17)
+            int spare = 2; while (spare < 1000 && fs::exists(at(spare), e)) ++spare;
+            MenuItem head{0, L"\u201C" + wideText(n.c_str()) + L"\u201D is in " + wideText(saveTo.c_str()) + L" already"}; head.grayed = true;
+            k = popup({head, MenuItem::line(), {1, L"Replace it"}, {spare, L"Save as \u201C" + wideText(numbered(n, spare).c_str()) + L"\u201D"}}, btn[BSave]); if (!k) return;
+        }
+        writePreset(at(k).u8string(), saveTo);
         if (!ownFile.empty()) say(L"Saved in " + wideText(saveTo.c_str()) + L". Find it on the Presets page and in the preset menu");
     }
     void writePreset(const std::string& file, const std::string& category) {
@@ -1181,7 +1193,7 @@ private:
         if (file.size() < 48) return ""; std::string name = cleanName(called.empty() ? std::string((const char*)file.data() + 16, strnlen((const char*)file.data() + 16, 32)) : called, 31); if (name.empty()) name = "Preset";
         std::error_code e; const fs::path dir = folderOf(category); fs::create_directories(dir, e);
         for (int k = 1; k < 1000; ++k) {
-            const fs::path f = dir / fs::u8path((k == 1 ? name : name + " " + std::to_string(k)) + ".tapparsaw"); std::vector<uint8_t> there;
+            const fs::path f = dir / fs::u8path(numbered(name, k) + ".tapparsaw"); std::vector<uint8_t> there;
             if (!fs::exists(f, e)) return writeFile(f.u8string(), file) ? f.u8string() : "";
             if (readFile(f.u8string(), there, kMostFile) && there == file) return f.u8string();
         }

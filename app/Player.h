@@ -15,13 +15,13 @@ public:
     engine::Instrument ins;
     std::atomic<double> tempo{120}; // the user's own; a MIDI clock overrides it while it runs
 
-    // status | first data byte << 8 | second << 16, as Windows hands MIDI over. `seconds`: when it arrived, for the clock
+    // status | first data byte << 8 | second << 16, as Windows hands MIDI over. `seconds`: when it arrived, for the clock and for notes that waited too long
     void midi(uint32_t m, double seconds = now()) {
         const uint32_t status = m & 0xFF;
         if (status >= 0xF0) { if (status == 0xF8) tick(seconds); return; } // the clock, 24 times a beat; other system messages are not for us
         Spin s(lock);
         const uint32_t w = wr.load(std::memory_order_relaxed);
-        if (w - rd.load(std::memory_order_acquire) < kQueue) { q[w % kQueue] = m; wr.store(w + 1, std::memory_order_release); }
+        if (w - rd.load(std::memory_order_acquire) < kQueue) { q[w % kQueue] = m; came[w % kQueue] = seconds; wr.store(w + 1, std::memory_order_release); } else spilled = true;
     }
     // The tempo a MIDI clock is sending, or 0 when none has been heard for a second
     double clockTempo(double at = now()) const { const double b = clockBpm.load(); return b > 0 && at - lastTick.load() < 1 ? b : 0; }
@@ -31,7 +31,7 @@ public:
     void start(double sampleRate) { ins.synth.setSampleRate(sampleRate); for (auto& n : notes) n = {}; pedalDown = false; ins.synth.setBend(0); ins.synth.setWheel(0); ins.unlight(); }
     // Interleaved, `channels` wide: the synth goes to the first two, the rest stay silent. A one-channel device gets both sides mixed.
     void render(float* out, int frames, int channels, double at = now()) {
-        drain();
+        drain(at);
         if (!ins.window) if (const int s = ins.steps.exchange(0)) ins.step(s); // no window (a test, or the app closing): the presets step here
         ins.synth.setTempo(tempoNow(at));
         for (int pos = 0; pos < frames;) {
@@ -53,8 +53,12 @@ private:
     struct Spin { std::atomic_flag& f; explicit Spin(std::atomic_flag& x) : f(x) { while (f.test_and_set(std::memory_order_acquire)) {} } ~Spin() { f.clear(std::memory_order_release); } };
     struct Note { int channel = -1, pitch = 0; bool held = false, sustained = false; engine::VoiceInput in; };
 
-    void drain() {
-        for (uint32_t r = rd.load(std::memory_order_relaxed); r != wr.load(std::memory_order_acquire); rd.store(++r, std::memory_order_release)) play(q[r % kQueue]);
+    // Without an output nobody takes the messages away. When it is back, the notes played meanwhile would all come at once: a key struck too long ago is passed over, and a queue
+    // that ran over, which may lack the end of a note or the pedal's way up, is thrown away whole (1.17).
+    void drain(double at) {
+        const bool all = spilled.exchange(false);
+        for (uint32_t r = rd.load(std::memory_order_relaxed); r != wr.load(std::memory_order_acquire); rd.store(++r, std::memory_order_release)) { const uint32_t m = q[r % kQueue]; if (!all && ((m & 0xF0) != 0x90 || !(m >> 16 & 127) || at - came[r % kQueue] < .3)) play(m); }
+        if (all) { play(0xB0 | 123 << 8); play(0xB0 | 121 << 8); }
     }
     void play(uint32_t m) {
         const int kind = m & 0xF0, ch = m & 0x0F, a = m >> 8 & 127, b = m >> 16 & 127;
@@ -107,7 +111,7 @@ private:
     }
 
     std::atomic_flag lock = ATOMIC_FLAG_INIT;
-    uint32_t q[kQueue] = {}; std::atomic<uint32_t> wr{0}, rd{0};
+    uint32_t q[kQueue] = {}; double came[kQueue] = {}; std::atomic<uint32_t> wr{0}, rd{0}; std::atomic<bool> spilled{false};
     Note notes[engine::Synth::kVoices]; bool pedalDown = false; engine::KnobPickup pickup; engine::ProgramSteps programs;
     double ticks[25] = {}; int nTicks = 0; std::atomic<double> lastTick{-100}, clockBpm{0};
     float L[kChunk], R[kChunk];

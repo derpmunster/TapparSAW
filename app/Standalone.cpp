@@ -18,6 +18,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include "../engine/Files.h"
 #include "../ui/Panel.h"
 #include "Player.h"
 
@@ -146,16 +147,18 @@ private:
             case WM_SETFOCUS: if (panel) SetFocus((HWND)panel->window()); return 0;
             case WM_ACTIVATE: if (LOWORD(wp) == WA_INACTIVE) keysUp(); break;
             case WM_TIMER:
-                if (wp == 1) { scanMidi(); caption(); if (++beats % 5 == 0) saveState(); } // every 2 s; the sound is kept every 10 s
-                else if (wp == 2) { KillTimer(h, 2); startAudio(); }
+                if (wp == 1) { scanMidi(); caption(); if (++beats % 5 == 0) saveState(); if (over.exchange(false)) startAudio(true); } // every 2 s; the sound is kept every 10 s. Windows doesn't tell when an output is free again, so one that could not be opened is tried anew (1.17)
+                else { KillTimer(h, wp); if (wp == 2) startAudio(); else if (wp == 3) { scanMidi(); if (!running || (want && playing && playingHash != want && found(want))) startAudio(); } else if (wp == 4) { midiNames.clear(); scanMidi(); } }
                 return 0;
             case AudioLost: SetTimer(h, 2, 1000, nullptr); return 0; // the output went away: try again in a second, on the default if it stays gone
-            case DefaultChanged: if (want == 0) SetTimer(h, 2, 300, nullptr); return 0;
-            case DevicesChanged: if (!playing || (want && playingHash != want)) SetTimer(h, 2, 300, nullptr); return 0;
+            case DefaultChanged: if (!want || !playingHash) SetTimer(h, 2, 300, nullptr); return 0; // also when the chosen one is gone and the default stands in for it
+            case DevicesChanged: SetTimer(h, 3, 300, nullptr); return 0; // start anew only when nothing plays or the chosen output is back: every start is a cut in the sound
+            case WM_DEVICECHANGE: SetTimer(h, 3, 300, nullptr); break; // a keyboard came or went: look now, so that one pulled out and put back at once is opened again
+            case WM_POWERBROADCAST: if (wp == PBT_APMRESUMEAUTOMATIC) SetTimer(h, 4, 1500, nullptr); break; // after sleep the inputs are opened anew: the old ones may be dead
             case WM_EXITSIZEMOVE: { RECT r; if (!IsIconic(h) && GetWindowRect(h, &r)) { platform::remember("App x", r.left); platform::remember("App y", r.top); } break; }
             case WM_CLOSE: case WM_ENDSESSION:
                 if (m == WM_ENDSESSION && !wp) return 0;
-                saveState(); stopAudio(); closeMidi();
+                ShowWindow(h, SW_HIDE); saveState(); stopAudio(); closeMidi(); // hidden first: whoever starts it again now sees no window and waits for this one to end
                 if (panel) { panel->destroy(); panel = nullptr; }
                 if (m == WM_CLOSE) DestroyWindow(h);
                 return 0;
@@ -203,6 +206,7 @@ private:
     void scanMidi() {
         const auto now = platform::midiInputs();
         if (now == midiNames && !inputs.empty()) { for (size_t i = 0; i < now.size(); ++i) if (midiOn[i] && !midiOpen[i]) openMidi(i); return; } // one another program had may be free now
+        for (const auto& n : midiNames) if (std::find(now.begin(), now.end(), n) == now.end()) gone = true; // its pedal and wheels can't come back up by themselves
         closeMidi(); midiNames = now; midiOn.assign(now.size(), 1); midiOpen.assign(now.size(), 0); inputs.assign(now.size(), nullptr);
         for (size_t i = 0; i < now.size(); ++i) {
             midiOn[i] = platform::setting(("App MIDI off " + std::to_string(hashOf(w16(now[i])))).c_str(), 0) == 0; if (!midiOn[i]) continue;
@@ -214,28 +218,30 @@ private:
     void openMidi(size_t i) { if (midiInOpen(&inputs[i], (UINT)i, (DWORD_PTR)&midiIn, (DWORD_PTR)&player, CALLBACK_FUNCTION) == MMSYSERR_NOERROR) { midiInStart(inputs[i]); midiOpen[i] = 1; } else inputs[i] = nullptr; }
     void closeMidi() {
         for (auto& h : inputs) if (h) { midiInStop(h); midiInReset(h); midiInClose(h); }
-        inputs.clear(); for (int c = 0; c < 16; ++c) player.midi(0xB0 | c | 123 << 8); // notes held on a keyboard that went away
+        inputs.clear(); for (int c = 0; c < 16; ++c) { player.midi(0xB0 | c | 123 << 8); if (gone) player.midi(0xB0 | c | 121 << 8); } gone = false; // notes held on a keyboard that went away, its pedal and its wheels
     }
 
     // ---------- audio out ----------
-    void startAudio() {
-        stopAudio(); say(L""); std::wstring id;
+    static bool found(int hash) { for (auto& o : outputs()) if (hashOf(o.id) == hash) return true; return false; }
+    void startAudio(bool again = false) { // again: the same try once more, the title keeps saying what is wrong
+        KillTimer(wnd, 2); stopAudio(); over = false; if (!again) say(L""); std::wstring id;
         if (want) for (auto& o : outputs()) if (hashOf(o.id) == want) id = o.id;
-        stop = false; thread = std::thread([this, id, size = buffer] { play(id, size); });
+        stop = false; running = true; thread = std::thread([this, id, size = buffer] { play(id, size); });
     }
     void stopAudio() { stop = true; if (thread.joinable()) thread.join(); playing = false; }
     void say(const std::wstring& s) { std::lock_guard<std::mutex> l(statusLock); status = s; }
     void play(const std::wstring& id, int size) {
         CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        IMMDeviceEnumerator* en = nullptr; IMMDevice* dev = nullptr; IAudioClient* ac = nullptr; IAudioRenderClient* out = nullptr; WAVEFORMATEX* f = nullptr; HANDLE ready = CreateEventW(nullptr, FALSE, FALSE, nullptr); bool lost = false;
+        IMMDeviceEnumerator* en = nullptr; IMMDevice* dev = nullptr; IAudioClient* ac = nullptr; IAudioRenderClient* out = nullptr; WAVEFORMATEX* f = nullptr; HANDLE ready = CreateEventW(nullptr, FALSE, FALSE, nullptr); bool lost = false, never = false;
+        auto shut = [&](HRESULT r) { say((uint32_t)r == 0x8889000A ? L"Another program has the audio output to itself. TapparSAW plays when it is free" : L"The audio output could not be opened. Trying again"); }; // AUDCLNT_E_DEVICE_IN_USE
         [&] {
             if (FAILED(CoCreateInstance(kEnumeratorClass, nullptr, CLSCTX_ALL, kEnumeratorId, (void**)&en))) { say(L"Windows audio is not available"); return; }
             if (!id.empty()) en->GetDevice(id.c_str(), &dev);
             if (!dev && FAILED(en->GetDefaultAudioEndpoint(eRender, eConsole, &dev))) { say(L"No audio output found. Connect one and it is used at once"); return; }
-            if (FAILED(dev->Activate(kClientId, CLSCTX_ALL, nullptr, (void**)&ac)) || FAILED(ac->GetMixFormat(&f))) { say(L"The audio output could not be opened"); return; }
+            HRESULT r; if (FAILED(r = dev->Activate(kClientId, CLSCTX_ALL, nullptr, (void**)&ac)) || FAILED(r = ac->GetMixFormat(&f))) { shut(r); return; }
             const auto* x = (const WAVEFORMATEXTENSIBLE*)f; const bool isFloat = f->wFormatTag == WAVE_FORMAT_IEEE_FLOAT || (f->wFormatTag == WAVE_FORMAT_EXTENSIBLE && x->SubFormat.Data1 == 3);
             const int bits = f->wBitsPerSample, ch = f->nChannels, rate = (int)f->nSamplesPerSec;
-            if ((isFloat && bits != 32) || (!isFloat && bits != 16 && bits != 24 && bits != 32) || ch < 1) { say(L"The audio output uses a sample format TapparSAW does not know"); return; }
+            if ((isFloat && bits != 32) || (!isFloat && bits != 16 && bits != 24 && bits != 32) || ch < 1) { say(L"The audio output uses a sample format TapparSAW does not know"); never = true; return; }
             // Windows 10 and later let a program ask for a shorter period than the usual 10 ms: Short takes the shortest the
             // output allows, Medium about 5 ms. Long, and outputs that cannot, use the old way with 10 or 40 ms.
             bool open = false;
@@ -244,11 +250,11 @@ private:
                     UINT32 want = least; if (size == Medium) want = std::clamp((UINT32)std::lround(rate * .005 / unit) * unit, least, std::max(least, def));
                     if (SUCCEEDED(a3->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK, want, f, nullptr))) open = true; }
                 drop(a3);
-                if (!open) { drop(ac); if (FAILED(dev->Activate(kClientId, CLSCTX_ALL, nullptr, (void**)&ac))) { say(L"The audio output could not be opened"); return; } } }
+                if (!open) { drop(ac); if (FAILED(r = dev->Activate(kClientId, CLSCTX_ALL, nullptr, (void**)&ac))) { shut(r); return; } } }
             static const REFERENCE_TIME kLength[3] = {30000, 100000, 400000}; // 3, 10 and 40 ms; Windows rounds up to what it can do
-            if (!open && FAILED(ac->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, kLength[size], 0, f, nullptr))) { say(L"The audio output could not be opened"); return; }
+            if (!open && FAILED(r = ac->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, kLength[size], 0, f, nullptr))) { shut(r); return; }
             UINT32 frames = 0; BYTE* data = nullptr;
-            if (FAILED(ac->SetEventHandle(ready)) || FAILED(ac->GetBufferSize(&frames)) || FAILED(ac->GetService(kRenderId, (void**)&out))) { say(L"The audio output could not be opened"); return; }
+            if (FAILED(r = ac->SetEventHandle(ready)) || FAILED(r = ac->GetBufferSize(&frames)) || FAILED(r = ac->GetService(kRenderId, (void**)&out))) { shut(r); return; }
             // The whole buffer stays filled: Windows makes it about two periods long, and some outputs take two periods at once
             { std::lock_guard<std::mutex> l(audio); player.start(rate); }
             if (SUCCEEDED(out->GetBuffer(frames, &data))) out->ReleaseBuffer(frames, AUDCLNT_BUFFERFLAGS_SILENT);
@@ -256,7 +262,7 @@ private:
             playingHash = id.empty() ? 0 : hashOf(id); playing = true;
             DWORD task = 0; HANDLE pro = AvSetMmThreadCharacteristicsW(L"Pro Audio", &task); // Windows gives the thread what audio needs
             std::vector<float> mix(isFloat ? 0 : (size_t)frames * ch);
-            if (FAILED(ac->Start())) { say(L"The audio output could not be started"); playing = false; return; }
+            if (FAILED(r = ac->Start())) { shut(r); playing = false; return; }
             while (!stop) {
                 WaitForSingleObject(ready, 200); if (stop) break;
                 UINT32 busy = 0; if (FAILED(ac->GetCurrentPadding(&busy))) { lost = true; break; }
@@ -275,7 +281,8 @@ private:
             if (lost) say(L"The audio output went away. Trying again");
         }();
         playing = false; drop(out); drop(ac); drop(dev); drop(en); if (f) CoTaskMemFree(f); CloseHandle(ready); CoUninitialize();
-        if (lost) PostMessageW(wnd, AudioLost, 0, 0);
+        if (lost) PostMessageW(wnd, AudioLost, 0, 0); else if (!stop && !never) over = true;
+        running = false;
     }
 
     // ---------- what was playing last time, in %APPDATA%\TapparSAW ----------
@@ -287,24 +294,24 @@ private:
     }
     void saveState() {
         const auto d = player.ins.save(); if (d == kept) return;
-        const std::wstring file = stateFile(), temp = file + L".new"; // written whole, then swapped in, so a crash never leaves half a file
-        { std::ofstream f(std::filesystem::path(temp), std::ios::binary); f.write((const char*)d.data(), (std::streamsize)d.size()); if (!f) return; }
-        if (MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) kept = d;
+        if (engine::writeFile(stateFile(), d.data(), d.size())) kept = d; // written whole, then swapped in, so a crash or a full disk never leaves half a file
     }
 
     Player player; Panel* panel = nullptr; HWND wnd = nullptr; IMMDeviceEnumerator* watcher = nullptr;
-    std::mutex audio, statusLock; std::thread thread; std::atomic<bool> stop{false}, playing{false}; std::atomic<int> playingHash{0}; std::wstring status;
-    std::wstring title = L"TapparSAW"; int want = 0, buffer = Medium, skinShown = -1, beats = 0, octave = 48, velocity = 4; bool keysOn = true, holding = false; std::vector<Output> shown; std::vector<uint8_t> kept;
+    std::mutex audio, statusLock; std::thread thread; std::atomic<bool> stop{false}, playing{false}, running{false}, over{false}; // running: an output is being opened or plays. over: it could not be opened, try again
+    std::atomic<int> playingHash{0}; std::wstring status;
+    std::wstring title = L"TapparSAW"; int want = 0, buffer = Medium, skinShown = -1, beats = 0, octave = 48, velocity = 4; bool keysOn = true, holding = false, gone = false; std::vector<Output> shown; std::vector<uint8_t> kept;
     std::vector<std::string> midiNames; std::vector<char> midiOn, midiOpen; std::vector<HMIDIIN> inputs; int held[256];
 public:
     App() { for (auto& k : held) k = -1; }
 };
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
-    CreateMutexW(nullptr, TRUE, L"TapparSAW standalone");
+    const HANDLE one = CreateMutexW(nullptr, TRUE, L"TapparSAW standalone");
     if (GetLastError() == ERROR_ALREADY_EXISTS) { // one at a time, since a MIDI input opens in only one program: bring the open one forward
-        if (HWND w = FindWindowW(kClass, nullptr)) { if (IsIconic(w)) ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); }
-        return 0;
+        const HWND w = FindWindowW(kClass, nullptr);
+        if (w && IsWindowVisible(w)) { if (IsIconic(w)) ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); return 0; }
+        if (!one || WaitForSingleObject(one, 5000) == WAIT_TIMEOUT) return 0; // closed a moment ago and still on its way out: take its place when it has gone (1.17)
     }
     SetProcessDPIAware(); // also in the manifest; the window scales itself
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);

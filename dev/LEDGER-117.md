@@ -362,7 +362,7 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **Projects of the published versions** (`dev/old.sh <tag>`, `dev/bench/old117.cpp`: both engines in one program): every preset of 1.10.2, 1.11.1, 1.12.0, 1.13.0, 1.14.0, 1.15.0 and 1.16.0, saved by that version and opened by both, plays a note with a bend and the wheel, short notes, a chord under the pedal, and a phrase saved with it. **1.16.0: all 1,291 the same to the sample**, also with the song running. Before 1.16 all 987 presets that are not guitars, basses or acoustic pianos are the same too (1.10.2: all 718); those three were changed on purpose in 1.16.
 - Tests: engine 274, FL window 142, Mac window 29, VST3 23 and 47, player 17.
 
-### 2026-12-24, 07:10 to 07:50 UTC: edges of time, and several cores at once
+### 2026-12-24, 07:10 to 07:37 UTC: edges of time, and several cores at once
 
 - **Real Windows and Macs**: the window's repairs of 06:15 passed on GitHub's Windows and on its Macs with Intel and Apple chips.
 - **Below 20 kHz Morph gave no numbers at all** (NaN from the first sample): at 8, 11 and 16 kHz all 227 presets with Morph were silent for good. The bands above .44 of the sample rate have no place there, all fell on the same frequency, and the sum that shares the sound out among the bands had no answer. They get no bell now (`MorphBank::solve()` in `engine/Imprint.h`). A headset used as a phone runs at 16 kHz, so this could happen in the standalone app; from 22.05 kHz up nothing changes, to the sample.
@@ -374,3 +374,17 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
   - What guitar strings leave for each other (`FretHand`: how hard the hand moved, whose turn it is of a bassist's fingers) was written from several cores at once. It is atomic now, and the hardest move counts, as before.
   - How many helpers there are was read while they were being started. FL Studio, the VST3 and the app hold a lock there, only the test's own host did not; it does now, and the count is atomic too.
 - **1.16.0's projects**: all 1,291 the same to the sample with all of this. Tests: engine 277, FL window 142, Mac window 29, VST3 23 and 47, player 17, every tool fits.
+
+### 2026-12-24, 07:37 to 07:57 UTC: the standalone app's outputs and keyboards, and saving
+
+NiilBongo's thread had found these in its app, which is built the same way. All of them were in 1.16.0 too.
+
+- **An output another program has to itself** was tried once, and then the app stayed silent until somebody picked an output: Windows doesn't tell when an output is free again. The title says what is wrong now, and the app tries every two seconds (`over` in `app/Standalone.cpp`).
+- **With the chosen output unplugged**, every message about any device started the sound anew, a cut each time. It starts anew only when nothing plays or the chosen output is there. While it is away the app follows the Windows default.
+- **Notes played without an output** waited, up to 1,024 messages, and came all at once when it was back. A key struck more than .3 s ago is passed over, and a queue that ran over is thrown away whole (`Player::drain()`).
+- **A keyboard pulled out** with the pedal down left notes hanging and every later note held: its pedal and wheels go back now. The list of keyboards is read .3 s after Windows says that something changed, not only every two seconds, so one that is pulled out and put back is opened again, and after sleep all are opened anew.
+- **Closed and started again at once**, the second start found the first still on its way out and ended itself. It waits for it now, up to five seconds.
+- **Saving** (`engine/Files.h`): a file was emptied first and then written, so a full disk cost the old preset. It is written whole beside the old one now and takes its place only then. The app's own sound was kept like that already, but asked whether the writing had failed before the last bytes were out.
+- **Saving under another preset's name** replaced it without a word. A small menu asks now: replace it, or save with a number behind the name. A preset's own name asks nothing.
+- **Favourites and the recent presets** are one list for all windows and the app, but each window wrote the list it had read when it opened, so stars set in two windows cost each other. The list is read again before it changes (`toggle()`, `remember()` in `ui/Panel.cpp`).
+- `tests/AppTest.cpp` is new: the app's own source with a pretend sound card, also on GitHub's Windows. The app before fails it at nine places. Tests: engine 280, FL window 144, Mac window 29, player 19, the app under Wine 15 and 15.

@@ -89,6 +89,10 @@ int main() {
     const std::string name = savedName(); printf("      kept: \"%s\"\n", name.c_str());
     check(closed && !name.empty() && name != "Init", "it closes and keeps the sound you were playing");
 
+    app = start(); w = find(15000); Sleep(2500); if (w) PostMessageW(w, WM_CLOSE, 0, 0); PROCESS_INFORMATION soon = start(); // closed, and started again in the same moment
+    const bool went = WaitForSingleObject(app.hProcess, 10000) == WAIT_OBJECT_0; HWND fresh = nullptr; for (int t = 0; t < 10000 && !fresh; t += 100) { Sleep(100); if (HWND x = FindWindowW(L"TapparSAWApp", nullptr)) { DWORD p2 = 0; GetWindowThreadProcessId(x, &p2); if (p2 == soon.dwProcessId && IsWindowVisible(x)) fresh = x; } }
+    check(went && fresh, "closed and started again at once, it opens again"); Sleep(1500); if (fresh) PostMessageW(fresh, WM_CLOSE, 0, 0); WaitForSingleObject(soon.hProcess, 10000);
+
     app = start(); w = find(15000); Sleep(1500); const std::string again2 = savedName();
     if (w) PostMessageW(w, WM_CLOSE, 0, 0); WaitForSingleObject(app.hProcess, 10000);
     check(w && savedName() == name && again2 == name, "and opens with it next time");

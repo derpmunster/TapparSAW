@@ -22,6 +22,8 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | Rise, an LFO shape that goes up once and stays: a riser is at its top exactly on the bar, at any tempo. And 8 bars among the LFOs' tempos | Synth, LFO 1, 2 and 3 |
 | LFO 1 can come in late: Fade, for a vibrato that starts after the note does | Synth, LFO 1 |
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
+| Saving under a name that another preset of yours has asks first. A full disk no longer costs you the old preset | Save |
+| The standalone app plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again | Standalone app |
 
 ## Filter types (a row at the end of the table with Silk 24 LP, block .5448)
 
@@ -109,6 +111,16 @@ Up to 48 notes sound at once, including ones that are fading. Beyond that, the s
 ## Trying presets with a chord held (in the chapter on the Presets page, after the paragraph on the arrows)
 
 You can keep a chord down while you step through presets with the arrows, the Presets page or your keyboard's Next button. The old sound fades out in a blink and the chord plays on in the new one: a piano is struck, a pattern or an arpeggio starts, and a slow pad is there at once. A phrase from Axechops goes on in time. This is the same on Windows and on the Mac.
+
+## Saving your own (after the three steps)
+
+If another preset of yours in that category has the name already, a small menu asks: **Replace it**, or save yours with a number behind the name. A preset saved again under its own name is replaced at once. This is the same on Windows and on the Mac.
+
+## The standalone app (instead of the paragraph that begins "The sound goes through Windows audio in shared mode")
+
+The sound goes through Windows audio in shared mode, so other programs can play at the same time. The title bar says when there is a problem with the audio output, for example when none is connected or when another program has it to itself. TapparSAW goes on trying and plays as soon as it can; what you play meanwhile stays silent. If you unplug the output you picked, the Windows default takes over until yours is back.
+
+In the help table at the end, the row "The standalone app makes no sound" begins: Read its title bar: it says when the audio output is missing or when another program has it to itself.
 
 ## Projects from older versions
 

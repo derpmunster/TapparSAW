@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include "Text.h"
 #include "Unison.h"
 
 namespace engine {
@@ -408,9 +409,8 @@ inline bool parseValue(int p, const char* s, float& norm) {
     auto same = [](const char* a, const char* b) { for (; *a && *b; ++a, ++b) if ((*a | 32) != (*b | 32)) return false; return !*a && !*b; };
     while (*s == ' ') ++s;
     if (i.kind == Kind::Choice) { for (int k = 0; k <= (int)i.hi; ++k) if (same(s, i.choices[k])) { norm = toNorm(p, (float)k); return true; } return false; }
-    char t[32]; int n = 0; for (; s[n] && n < 31; ++n) t[n] = s[n] == ',' ? '.' : s[n];
-    t[n] = 0; char* end; float x = std::strtof(t, &end);
-    if (end == t || !std::isfinite(x)) return false;
+    double read; const char* end = readNumber(s, read); if (!end || !(std::fabs(read) < 1e30)) return false;
+    float x = (float)read;
     while (*end == ' ') ++end;
     if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) x /= 100;
     if ((*end | 32) == 'k' || (i.unit[0] == 'm' && (*end | 32) == 's')) x *= 1000;

@@ -33,6 +33,9 @@ static std::string someFile(const char* ext) { // one that is there, a broken on
 struct Take : Microphone { std::vector<int16_t> d; uint32_t from = now; Take() { d.resize(44100 * 12); for (auto& x : d) x = (int16_t)(dice.u() >> 17); } size_t recorded() const override { return std::min<size_t>(d.size(), size_t(now - from) * 44); } const int16_t* data() const override { return d.data(); } bool full() const override { return recorded() == d.size(); } void stop() override {} };
 std::unique_ptr<Microphone> Microphone::start() { if (dice.one(3)) return nullptr; return std::make_unique<Take>(); }
 
+static Panel* panel = nullptr; static long closed = 0; // the window under test
+static void maybeClose() { if (panel && dice.one(40)) { ++closed; did("  the host closes the window meanwhile"); Panel* p = panel; panel = nullptr; p->destroy(); throw PanelGone(); } } // while a menu or a question is open, as PlatformWin.cpp and PlatformMac.mm tell it
+
 struct Blank : PanelWindow { // a window that is not there
     PanelEvents& ev; int w, h; bool box = false, find = false; std::wstring inBox, inFind;
     Blank(PanelEvents& e, int w_, int h_) : ev(e), w(w_), h(h_) {}
@@ -40,16 +43,16 @@ struct Blank : PanelWindow { // a window that is not there
     int popup(const std::vector<MenuItem>& m, int x, int y) override {
         ++menus; std::vector<const MenuItem*> all; std::vector<const std::vector<MenuItem>*> open{&m};
         for (size_t i = 0; i < open.size(); ++i) for (auto& e : *open[i]) { if (e.text.size() > 400) { printf("FAIL  a menu entry of %zu letters\n", e.text.size()); abort(); } if (!e.sub.empty()) open.push_back(&e.sub); else if (!e.separator && !e.grayed && e.id) all.push_back(&e); }
-        if (all.empty() || dice.one(8)) return 0; const MenuItem* e = all[dice.n((int)all.size())]; did("  picks", (float)e->id, (float)x, (float)y); ++picks; return e->id;
+        maybeClose(); if (all.empty() || dice.one(8)) return 0; const MenuItem* e = all[dice.n((int)all.size())]; did("  picks", (float)e->id, (float)x, (float)y); ++picks; return e->id;
     }
     void typeStart(const std::wstring& t, int, int, int, int) override { box = true; inBox = t; }
     std::wstring typeEnd() override { box = false; return inBox; }
     void searchStart(const std::wstring& t, int, int, int, int, const std::wstring&, bool) override { find = true; inFind = t; } std::wstring searchText() const override { return inFind; } void searchBlur() override {} void searchEnd() override { find = false; }
-    std::string askOpen(const std::vector<std::string>& e) override { return dice.one(5) ? "" : someFile(("." + (e.empty() ? std::string("wav") : e[dice.n((int)e.size())])).c_str()); }
-    std::string askSave(const std::string&, const std::string&, const std::string& e) override { return dice.one(4) ? "" : dice.one(9) ? home + "/no such folder/x." + e : home + "/Desktop/" + std::to_string(dice.n(6)) + "." + e; }
-    void message(const wchar_t*) override {}
+    std::string askOpen(const std::vector<std::string>& e) override { maybeClose(); return dice.one(5) ? "" : someFile(("." + (e.empty() ? std::string("wav") : e[dice.n((int)e.size())])).c_str()); }
+    std::string askSave(const std::string&, const std::string&, const std::string& e) override { maybeClose(); return dice.one(4) ? "" : dice.one(9) ? home + "/no such folder/x." + e : home + "/Desktop/" + std::to_string(dice.n(6)) + "." + e; }
+    void message(const wchar_t*) override { maybeClose(); }
 };
-static Blank* window = nullptr; struct Closing : Blank { using Blank::Blank; ~Closing() override { window = nullptr; } };
+static Blank* window = nullptr; struct Closing : Blank { using Blank::Blank; ~Closing() override { if (window == this) window = nullptr; } }; // the one opened last
 std::unique_ptr<PanelWindow> PanelWindow::open(void*, int w, int h, PanelEvents& e) { auto b = std::make_unique<Closing>(e, w, h); window = b.get(); return b; }
 
 struct Host : PanelHost {
@@ -86,10 +89,14 @@ int main(int argc, char** argv) {
     for (int r = 0; r < sessions && !bad; ++r) {
         dice.s = seed * 7919u + (uint32_t)r * 104729u + 1; kept.clear(); kept["Scale"] = (const int[]){100, 100, 125, 150, 200}[dice.n(5)]; kept["Skin"] = dice.n(4); kept["Keyboard"] = dice.one(2);
         auto h = std::make_unique<Host>(); h->fl = dice.one(2); h->app = !h->fl && dice.one(2); h->ins.synth.setSampleRate((const double[]){44100, 48000, 96000}[dice.n(3)]); h->ins.synth.setTempo(60 + dice.n(140)); if (dice.one(2)) h->ins.loadPreset(dice.n(kNumPresets));
-        std::atomic<bool> stop{false}; std::thread audio(play, std::ref(*h), std::ref(stop), dice.u(), std::ref(bad)); Panel* p = Panel::create(nullptr, *h); Gdiplus::Graphics g; float x = 100, y = 100;
+        std::atomic<bool> stop{false}; std::thread audio(play, std::ref(*h), std::ref(stop), dice.u(), std::ref(bad)); Gdiplus::Graphics g; float x = 100, y = 100;
+        auto h2 = std::make_unique<Host>(); h2->fl = h->fl; h2->app = h->app; Panel* second = dice.one(2) ? Panel::create(nullptr, *h2) : nullptr; Blank* beside = second ? window : nullptr; // another TapparSAW with its window open, that nobody touches
+        panel = Panel::create(nullptr, *h);
         for (int e = 0; e < events && !bad; ++e, ++did_) {
             PanelEvents& ev = window->ev; const float W = (float)window->w, H = (float)window->h, sc = Panel::scale(); auto place = [&] { if (dice.one(4)) { static const int tabs[] = {715, 789, 870, 953, 1013, 1073, 415, 303, 526}; x = tabs[dice.n(9)] * sc; y = 36 * sc; } else { x = dice.f() * (W + 40) - 20; y = dice.f() * (H + 40) - 20; } };
             now += (uint32_t)dice.n(dice.one(20) ? 4000 : 60);
+            if (beside && dice.one(4)) { beside->ev.onTimer(); beside->ev.onPaint(g, false); if (beside->w != Panel::width() || beside->h != Panel::height(h->app)) { printf("FAIL  the other window is %d x %d, not %d x %d\n", beside->w, beside->h, Panel::width(), Panel::height(h->app)); ++bad; } }
+            try {
             switch (dice.n(20)) {
             case 0: case 1: case 2: case 3: case 4: case 5: place(); did("click", x / sc, y / sc); ev.onMove(x, y, false); ev.onDown(x, y, dice.one(9), dice.one(14), dice.one(12)); ev.onUp(); break;
             case 6: case 7: case 8: { place(); did("drag", x / sc, y / sc); ev.onDown(x, y, dice.one(8), false, false); const float dx = (dice.f() - .5f) * 90, dy = (dice.f() - .5f) * 90; for (int k = 0, n = 1 + dice.n(14); k < n; ++k) { x += dx; y += dy; ev.onMove(x, y, dice.one(8)); if (dice.one(6)) { now += 33; ev.onTimer(); ev.onPaint(g, false); } } if (!dice.one(25)) ev.onUp(); break; }
@@ -102,11 +109,13 @@ int main(int argc, char** argv) {
             case 17: if (dice.one(6)) { did("a preset comes from the host"); h->ins.loadPreset(dice.n(kNumPresets)); } else if (dice.one(6)) { const auto d = h->ins.save(); h->ins.load(d.data(), d.size()); did("the host loads the project"); } else { const int q = dice.n(NumParams); h->ins.synth.set(q, dice.f()); did("the host turns", (float)q); } break;
             default: ev.onTimer(); ev.onPaint(g, dice.one(6)); }
             if (window->box && !dice.one(5)) { const int k = dice.n(20); window->inBox = kTyped[k]; const bool ok = !dice.one(6); did(ok ? "types and presses Enter" : "types and gives up", (float)k); ++typed; ev.onTyped(ok); }
-            if (dice.one(900)) { did("closes and opens again"); p->destroy(); if (window) { printf("FAIL  the window stays after closing\n"); ++bad; break; } p = Panel::create(nullptr, *h); }
+            } catch (const PanelGone&) {} // it was closed under a menu or a question
+            if (dice.one(900) && panel) { did("closes and opens again"); Panel* p = panel; panel = nullptr; p->destroy(); if (window) { printf("FAIL  the window stays after closing\n"); ++bad; break; } }
+            if (!panel) panel = Panel::create(nullptr, *h);
         }
-        p->destroy(); stop = true; audio.join(); const auto d = h->ins.save(); auto two = std::make_unique<Instrument>(); if (!two->load(d.data(), d.size())) { printf("FAIL  session %d: its project does not load\n", r); ++bad; }
+        { Panel* p = panel; panel = nullptr; p->destroy(); } if (second) second->destroy(); stop = true; audio.join(); const auto d = h->ins.save(); auto two = std::make_unique<Instrument>(); if (!two->load(d.data(), d.size())) { printf("FAIL  session %d: its project does not load\n", r); ++bad; }
         for (int q = 0; q < NumParams; ++q) if (!std::isfinite(h->ins.synth.get(q)) || two->synth.get(q) != h->ins.synth.get(q)) { printf("FAIL  session %d: parameter %d is %g, saved %g\n", r, q, h->ins.synth.get(q), two->synth.get(q)); ++bad; break; }
         if (bad) for (auto& t : trace) printf("        %s\n", t.c_str());
     }
-    printf("%d sessions, %ld events, %ld menus with %ld choices, %ld values typed, %ld files, %ld shapes drawn, %d failed\n", sessions, did_, menus, picks, typed, files, Gdiplus::drawn, (int)bad); return bad;
+    printf("%d sessions, %ld events, %ld menus with %ld choices, %ld values typed, %ld files, %ld windows closed under a menu, %ld shapes drawn, %d failed\n", sessions, did_, menus, picks, typed, files, closed, Gdiplus::drawn, (int)bad); return bad;
 }

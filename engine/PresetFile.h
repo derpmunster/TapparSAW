@@ -34,12 +34,18 @@ inline bool getText(const uint8_t* d, size_t size, size_t& at, std::string& s) {
 inline uint32_t crc32(const uint8_t* d, size_t n) { uint32_t c = 0xFFFFFFFFu; for (size_t i = 0; i < n; ++i) { c ^= d[i]; for (int k = 0; k < 8; ++k) c = c >> 1 ^ (0xEDB88320u & (0u - (c & 1))); } return ~c; }
 } // namespace pf
 
-// A name that works as a file or folder name on Windows and macOS: no path characters, no dots or spaces at the ends.
+// A name that works as a file or folder name on Windows and macOS: whole letters, no path characters, no dots or spaces at the ends, and none of the names Windows keeps for its devices,
+// whatever follows their first dot.
 inline std::string cleanName(std::string s, size_t most = 40) {
+    s = wholeText(s.c_str(), s.size());
     for (char& c : s) if (std::strchr("\\/:*?\"<>|", c) || (unsigned char)c < 32) c = ' ';
     while (!s.empty() && (s.back() == ' ' || s.back() == '.')) s.pop_back();
     size_t a = 0; while (a < s.size() && (s[a] == ' ' || s[a] == '.')) ++a; s.erase(0, a);
-    if (s.size() > most) { size_t k = most; while (k && ((unsigned char)s[k] & 0xC0) == 0x80) --k; s.resize(k); while (!s.empty() && s.back() == ' ') s.pop_back(); }
+    const size_t dot = std::min(s.find('.'), s.size()); std::string first = s.substr(0, dot); while (!first.empty() && first.back() == ' ') first.pop_back(); for (char& c : first) if (c >= 'a' && c <= 'z') c -= 32;
+    for (const char* d : {"CON", "PRN", "AUX", "NUL", "COM", "LPT"}) if (first.compare(0, 3, d) == 0) {
+        const std::string n = first.substr(3); const bool port = d[0] == 'L' || d[2] == 'M'; // these two have numbers, also small raised ones
+        if (port ? (n.size() == 1 && n[0] >= '0' && n[0] <= '9') || n == "\xC2\xB9" || n == "\xC2\xB2" || n == "\xC2\xB3" : n.empty()) { s.insert(dot, "_"); break; } }
+    if (s.size() > most) { size_t k = most; while (k && ((unsigned char)s[k] & 0xC0) == 0x80) --k; s.resize(k); while (!s.empty() && (s.back() == ' ' || s.back() == '.')) s.pop_back(); }
     return s;
 }
 

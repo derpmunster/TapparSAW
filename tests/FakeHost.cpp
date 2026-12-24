@@ -339,6 +339,7 @@ int main(int argc, char** argv) {
         auto drop = [&](const wchar_t* path) { const size_t b = sizeof(DROPFILES) + (wcslen(path) + 2) * 2; HGLOBAL g = GlobalAlloc(GHND, b); auto* x = (DROPFILES*)GlobalLock(g); x->pFiles = sizeof(DROPFILES); x->fWide = TRUE; wcscpy((wchar_t*)(x + 1), path); GlobalUnlock(g); SendMessageA(e, WM_DROPFILES, (WPARAM)g, 0); pump(10); };
         auto writeAll = [](const wchar_t* path, const std::string& d) { HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD k; WriteFile(h, d.data(), (DWORD)d.size(), &k, nullptr); CloseHandle(h); };
         check(exists(lib + L"\\\u00c4\u00e4ni testi.tapparsaw"), "a dropped preset is added to My presets");
+        const std::wstring half = lib + L"\\Half \xD800 letter.tapparsaw"; writeAll(half.c_str(), "x"); if (exists(half)) printf("      a file whose name is no text lies among the presets from here on\n"); // Windows allows it (Wine doesn't) and C++'s own text can't hold it: every menu and list must pass it over
         { // Save > New category..., then the name
           for (int k = 0; k < kCats + 2; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 569, 36); // My presets, the built-in categories, New category
           HWND box = GetWindow(e, GW_CHILD); bool ok = box != nullptr; if (box) { SetWindowTextW(box, L"Test Pads"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); }
@@ -362,7 +363,10 @@ int main(int argc, char** argv) {
           check(exists(lib + L"\\Neon Friends\\Shared One.tapparsaw") && exists(lib + L"\\Neon Friends\\Shared Two.tapparsaw") && getp(cut) == want, "dropping a category file adds all its sounds under their category and plays the first");
           drop(L"C:\\Friends.tapparsaw"); check(!exists(lib + L"\\Neon Friends\\Shared One 2.tapparsaw"), "dropping it again adds nothing twice");
           const std::string meta = txt("bass") + txt("") + txt(""); writeAll(L"C:\\Deep One.tapparsaw", state + meta + u32((uint32_t)meta.size()) + "TSMT"); drop(L"C:\\Deep One.tapparsaw");
-          check(exists(lib + L"\\Bass\\Deep One.tapparsaw"), "a shared Bass sound lands with your own Bass sounds"); shot(e, dir, "shared"); }
+          check(exists(lib + L"\\Bass\\Deep One.tapparsaw"), "a shared Bass sound lands with your own Bass sounds"); shot(e, dir, "shared");
+          const std::string cutName = named("Half\xC3\xA4\xC3"), device = named("Con"); setp("Filter Cutoff", .7f);
+          writeAll(L"C:\\Odd names.tapparsaw", "TSPK" + u32(1) + txt("Aux") + txt("") + txt("") + u32(2) + u32((uint32_t)cutName.size()) + cutName + u32((uint32_t)device.size()) + device); drop(L"C:\\Odd names.tapparsaw");
+          check(exists(lib + L"\\Aux_\\Half\u00e4.tapparsaw") && exists(lib + L"\\Aux_\\Con_.tapparsaw") && getp(cut) == want, "names cut in a letter, and names Windows keeps for its devices, still make files"); }
     }
     { // the keyboard under the window: its button, notes from the mouse, keys that light for FL's notes, the two wheels, and drawing in parts
         RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard octave"); SetWindowPos(w, nullptr, 0, 0, 1120, 780, SWP_NOMOVE | SWP_NOZORDER);
@@ -401,6 +405,22 @@ int main(int argc, char** argv) {
         TFruityPlug* other = make(&h, 44);
         for (int i = 0; i < 10; ++i) { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); other->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); (i & 1 ? plug : other)->Dispatcher(FPD_ShowEditor, 0, 0); auto* left = i & 1 ? other : plug; RedrawWindow(left->EditorHandle, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); left->Dispatcher(FPD_ShowEditor, 0, 0); }
         other->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); other->DestroyObject(); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); RedrawWindow(plug->EditorHandle, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); plug->Dispatcher(FPD_ShowEditor, 0, 0); check(true, "two channels open and close their windows independently");
+    }
+    { // several windows open at once: the size, the look and the keyboard belong to all of them. And FL may close a window while one of its menus is open (1.17)
+        TFruityPlug* other = make(&h, 45); HWND w2 = CreateWindowA("H", "host 2", WS_POPUP | WS_VISIBLE, 40, 40, 1120, 672, 0, 0, 0, 0);
+        plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); other->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w2); HWND a = plug->EditorHandle, b = other->EditorHandle; pump(80);
+        auto wide = [](HWND p) { RECT r; GetClientRect(p, &r); return (int)r.right; };
+        auto field = [](HWND p) { HWND f = GetWindow(p, GW_CHILD); RECT r{}; if (f) { GetWindowRect(f, &r); MapWindowPoints(nullptr, p, (POINT*)&r, 2); } return r; }; // the search box of the Presets page
+        auto size = [&](HWND on, float now, int place) { for (int k : {VK_DOWN, VK_DOWN, VK_RIGHT}) PostMessageA(on, WM_KEYDOWN, k, 0); for (int k = 0; k < place; ++k) PostMessageA(on, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(on, WM_KEYDOWN, VK_RETURN, 0); click(on, (int)(1073 * now), (int)(36 * now)); pump(120); };
+        const RECT was = field(a); size(a, 1, 2); const RECT fa = field(a), fb = field(b); auto grown = [&](const RECT& r) { return std::abs(r.left - was.left * 1.5) < 2 && std::abs(r.top - was.top * 1.5) < 4 && std::abs((r.right - r.left) - (was.right - was.left) * 1.5) < 3; };
+        printf("      150 %% picked in one window: %d and %d wide; the search box from %ld to %ld and %ld\n", wide(a), wide(b), (long)was.left, (long)fa.left, (long)fb.left); shot(b, dir, "other150");
+        check(wide(a) == 1680 && wide(b) == 1680, "a size picked in one window is every open window's"); check(grown(fa) && grown(fb), "and their search boxes go along");
+        size(b, 1.5f, 0); const RECT ga = field(a); check(wide(a) == 1120 && wide(b) == 1120 && ga.left == was.left && ga.right == was.right, "and back");
+        static TFruityPlug* closing; closing = other; bool gone = true;
+        for (int k = 0; k < 6; ++k) { const int spot[6][3] = {{1073, 36, 0}, {526, 36, 0}, {303, 36, 0}, {400, 163, 1}, {526, 36, 0}, {1073, 36, 0}}; // the settings, Save, the kind, a preset's own menu
+            SetTimer(nullptr, 0, 40, [](HWND, UINT, UINT_PTR id, DWORD) { KillTimer(nullptr, id); closing->Dispatcher(FPD_ShowEditor, 0, 0); });
+            (spot[k][2] ? rclick : click)(b, spot[k][0], spot[k][1]); pump(80); gone &= !other->EditorHandle && !IsWindow(b); other->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w2); b = other->EditorHandle; pump(30); }
+        check(gone, "FL can close the window while one of its menus is open"); RedrawWindow(b, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); other->DestroyObject(); DestroyWindow(w2); plug->Dispatcher(FPD_ShowEditor, 0, 0);
     }
     
     bool fin = true; float pk = 0; for (float x : out) { fin &= std::isfinite(x); pk = std::max(pk, std::fabs(x)); } check(fin && pk <= 2.01f, "output stays finite and limited");

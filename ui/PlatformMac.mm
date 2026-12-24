@@ -23,6 +23,9 @@
 static std::string u8(NSString* s) { const char* c = [s UTF8String]; return c ? c : ""; }
 static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [s length]; for (NSUInteger i = 0; i < n; ++i) { uint32_t c = [s characterAtIndex:i]; if (c >= 0xD800 && c < 0xDC00 && i + 1 < n) c = 0x10000 + ((c - 0xD800) << 10) + ([s characterAtIndex:++i] - 0xDC00); r += (wchar_t)c; } return r; }
 
+// Hands an event to the panel. The host may close the window while a menu or a question of ours is open (PanelGone, Platform.h): then there is nothing left to do.
+template <class Call> static void hand(PanelEvents* ev, Call call) { if (!ev) return; try { call(*ev); } catch (const PanelGone&) {} catch (...) {} } // nor may a mistake of ours end the program it is in
+
 @interface TAPPARSAW_VIEW : NSView { @public PanelEvents* ev; int chosen; PanelWindow::Cursor shape; NSTimer* timer; NSTrackingArea* area; }
 - (void)pick:(id)sender;
 - (void)tick:(NSTimer*)t;
@@ -33,7 +36,7 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 @interface TAPPARSAW_FIELD : NSTextField { @public PanelEvents* ev; }
 @end
 @implementation TAPPARSAW_FIELD
-- (void)report:(NSNumber*)ok { if (ev) ev->onTyped([ok boolValue]); }
+- (void)report:(NSNumber*)ok { hand(ev, [&](PanelEvents& p) { p.onTyped([ok boolValue]); }); }
 - (void)textDidEndEditing:(NSNotification*)n {
     const int why = [[[n userInfo] objectForKey:@"NSTextMovement"] intValue]; [super textDidEndEditing:n];
     [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:why == NSReturnTextMovement] afterDelay:0]; // not from inside its own event
@@ -45,7 +48,7 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 @interface TAPPARSAW_SEARCH : NSTextField { @public PanelEvents* ev; }
 @end
 @implementation TAPPARSAW_SEARCH
-- (void)report:(NSNumber*)k { if (ev) ev->onSearchKey([k intValue]); }
+- (void)report:(NSNumber*)k { hand(ev, [&](PanelEvents& p) { p.onSearchKey([k intValue]); }); }
 - (BOOL)control:(NSControl*)c textView:(NSTextView*)t doCommandBySelector:(SEL)s {
     (void)c; (void)t; int k = 0;
     if (s == @selector(moveUp:)) k = PanelEvents::Up; else if (s == @selector(moveDown:)) k = PanelEvents::Down; else if (s == @selector(insertNewline:)) k = PanelEvents::Enter;
@@ -60,8 +63,8 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 - (BOOL)isOpaque { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { (void)e; return YES; }
 - (BOOL)mouseDownCanMoveWindow { return NO; }
-- (void)drawRect:(NSRect)r { (void)r; if (!ev) return; Gdiplus::Graphics g; [NSGraphicsContext saveGraphicsState]; ev->onPaint(g, true); [NSGraphicsContext restoreGraphicsState]; }
-- (void)tick:(NSTimer*)t { (void)t; if (ev) ev->onTimer(); }
+- (void)drawRect:(NSRect)r { (void)r; if (!ev) return; Gdiplus::Graphics g; [NSGraphicsContext saveGraphicsState]; hand(ev, [&](PanelEvents& p) { p.onPaint(g, true); }); [NSGraphicsContext restoreGraphicsState]; }
+- (void)tick:(NSTimer*)t { (void)t; hand(ev, [](PanelEvents& p) { p.onTimer(); }); }
 - (void)pick:(id)sender { chosen = (int)[sender tag]; }
 - (void)quiet { ev = nullptr; [timer invalidate]; timer = nil; }
 #ifdef GNUSTEP // has no tracking areas; hovering is not part of the test
@@ -76,14 +79,14 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 - (NSPoint)at:(NSEvent*)e { return [self convertPoint:[e locationInWindow] fromView:nil]; }
 - (void)mouseDown:(NSEvent*)e {
     const NSPoint p = [self at:e]; const NSUInteger f = [e modifierFlags]; if (!ev) return;
-    if (f & NSControlKeyMask) { ev->onRight(p.x, p.y); return; } // Control+click is a right-click on a Mac
-    ev->onDown(p.x, p.y, f & NSShiftKeyMask, f & NSCommandKeyMask, [e clickCount] == 2);
+    if (f & NSControlKeyMask) { hand(ev, [&](PanelEvents& q) { q.onRight(p.x, p.y); }); return; } // Control+click is a right-click on a Mac
+    const bool twice = [e clickCount] == 2; hand(ev, [&](PanelEvents& q) { q.onDown(p.x, p.y, f & NSShiftKeyMask, f & NSCommandKeyMask, twice); });
 }
 - (void)mouseDragged:(NSEvent*)e { const NSPoint p = [self at:e]; if (ev) ev->onMove(p.x, p.y, [e modifierFlags] & NSShiftKeyMask); }
 - (void)mouseMoved:(NSEvent*)e { [self mouseDragged:e]; }
-- (void)mouseUp:(NSEvent*)e { (void)e; if (ev) ev->onUp(); }
+- (void)mouseUp:(NSEvent*)e { (void)e; hand(ev, [](PanelEvents& p) { p.onUp(); }); }
 - (void)mouseExited:(NSEvent*)e { (void)e; if (ev) ev->onLeave(); [[NSCursor arrowCursor] set]; }
-- (void)rightMouseDown:(NSEvent*)e { const NSPoint p = [self at:e]; if (ev) ev->onRight(p.x, p.y); }
+- (void)rightMouseDown:(NSEvent*)e { const NSPoint p = [self at:e]; hand(ev, [&](PanelEvents& q) { q.onRight(p.x, p.y); }); }
 - (void)scrollWheel:(NSEvent*)e {
     const NSPoint p = [self at:e]; float d = (float)[e deltaY]; if (!ev) return;
 #ifndef GNUSTEP
@@ -94,9 +97,9 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)s { (void)s; return NSDragOperationCopy; }
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)s {
 #ifdef GNUSTEP
-    NSArray* f = [[s draggingPasteboard] propertyListForType:NSFilenamesPboardType]; if (!ev || ![f count]) return NO; ev->onDrop(u8([f objectAtIndex:0])); return YES;
+    NSArray* f = [[s draggingPasteboard] propertyListForType:NSFilenamesPboardType]; if (!ev || ![f count]) return NO; const std::string path = u8([f objectAtIndex:0]); hand(ev, [&](PanelEvents& p) { p.onDrop(path); }); return YES;
 #else
-    NSArray* f = [[s draggingPasteboard] readObjectsForClasses:@[[NSURL class]] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}]; if (!ev || ![f count]) return NO; ev->onDrop(u8([[f objectAtIndex:0] path])); return YES;
+    NSArray* f = [[s draggingPasteboard] readObjectsForClasses:@[[NSURL class]] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}]; if (!ev || ![f count]) return NO; const std::string path = u8([[f objectAtIndex:0] path]); hand(ev, [&](PanelEvents& p) { p.onDrop(path); }); return YES;
 #endif
 }
 @end
@@ -114,16 +117,21 @@ public:
         // "common modes" keeps meters moving while a menu is open or a knob is held
         view->timer = [NSTimer timerWithTimeInterval:1 / 30. target:view selector:@selector(tick:) userInfo:nil repeats:YES]; [[NSRunLoop currentRunLoop] addTimer:view->timer forMode:NSRunLoopCommonModes]; [view updateTrackingAreas];
     }
-    ~MacPanel() override { typeEnd(); searchEnd(); [NSObject cancelPreviousPerformRequestsWithTarget:view]; [view quiet]; [view removeFromSuperview]; [view release]; }
+    ~MacPanel() override {
+        *life = false;
+#ifndef GNUSTEP
+        [menu cancelTracking];
+#endif
+        typeEnd(); searchEnd(); [NSObject cancelPreviousPerformRequestsWithTarget:view]; [view quiet]; [view removeFromSuperview]; [view release]; }
     void* native() const override { return view; }
     void redraw() override { [view setNeedsDisplay:YES]; }
     void capture(bool) override {} // AppKit keeps sending drags to the view that was pressed
     void cursor(Cursor c) override { if (c == view->shape && c == Arrow) return; view->shape = c; [(c == Hand ? [NSCursor pointingHandCursor] : c == Cross ? [NSCursor crosshairCursor] : c == Sides ? [NSCursor resizeLeftRightCursor] : c == Move ? [NSCursor openHandCursor] : [NSCursor arrowCursor]) set]; }
     void resize(int w, int h) override { [view setFrameSize:NSMakeSize(w, h)]; redraw(); }
     int popup(const std::vector<MenuItem>& items, int x, int y) override {
-        NSMenu* m = build(items); view->chosen = 0; [view retain];
-        [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(x, y) inView:view];
-        const int r = view->chosen; [view release]; return r;
+        NSMenu* m = build(items); TAPPARSAW_VIEW* v = view; v->chosen = 0; [v retain]; menu = m; const auto here = life;
+        [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(x, y) inView:v];
+        const int r = v->chosen; [v release]; if (!*here) throw PanelGone(); menu = nil; return r;
     }
     NSMenu* build(const std::vector<MenuItem>& items) {
         NSMenu* m = [[[NSMenu alloc] initWithTitle:@""] autorelease]; [m setAutoenablesItems:NO];
@@ -159,14 +167,17 @@ public:
     static NSArray* types(const std::vector<std::string>& e) { NSMutableArray* a = [NSMutableArray array]; for (auto& s : e) [a addObject:[NSString stringWithUTF8String:s.c_str()]]; return a; }
     std::string askOpen(const std::vector<std::string>& ext) override {
         NSOpenPanel* p = [NSOpenPanel openPanel]; [p setAllowedFileTypes:types(ext)]; [p setAllowsMultipleSelection:NO]; [p setCanChooseDirectories:NO];
-        return [p runModal] == NSFileHandlingPanelOKButton && [p URL] ? u8([[p URL] path]) : "";
+        return wait([&] { return [p runModal] == NSFileHandlingPanelOKButton && [p URL] ? u8([[p URL] path]) : std::string(); });
     }
     std::string askSave(const std::string& folder, const std::string& name, const std::string& ext) override {
         NSSavePanel* p = [NSSavePanel savePanel]; [p setAllowedFileTypes:types({ext})]; [p setDirectoryURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:folder.c_str()]]]; [p setNameFieldStringValue:[NSString stringWithUTF8String:name.c_str()]];
-        return [p runModal] == NSFileHandlingPanelOKButton && [p URL] ? u8([[p URL] path]) : "";
+        return wait([&] { return [p runModal] == NSFileHandlingPanelOKButton && [p URL] ? u8([[p URL] path]) : std::string(); });
     }
-    void message(const wchar_t* t) override { NSAlert* a = [[[NSAlert alloc] init] autorelease]; [a setMessageText:@"TapparSAW"]; [a setInformativeText:Gdiplus::nsText(t)]; [a addButtonWithTitle:@"OK"]; [a runModal]; }
+    void message(const wchar_t* t) override { NSAlert* a = [[[NSAlert alloc] init] autorelease]; [a setMessageText:@"TapparSAW"]; [a setInformativeText:Gdiplus::nsText(t)]; [a addButtonWithTitle:@"OK"]; wait([&] { return (int)[a runModal]; }); }
 private:
+    // While one of these is open the host's own events go on, so it may close the window, and delete this object, before the answer comes.
+    std::shared_ptr<bool> life = std::make_shared<bool>(true); NSMenu* menu = nil;
+    template <class Ask> auto wait(Ask ask) -> decltype(ask()) { const auto here = life; auto r = ask(); if (!*here) throw PanelGone(); return r; }
     TAPPARSAW_VIEW* view; TAPPARSAW_FIELD* box = nil; TAPPARSAW_SEARCH* search = nil; uint32_t inkWords = 0, inkGround = 0; bool inked = false;
 };
 std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<MacPanel>((NSView*)parent, w, h, e); }

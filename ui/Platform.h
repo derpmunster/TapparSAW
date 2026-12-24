@@ -32,6 +32,10 @@ struct PanelEvents {
     virtual void onSearchKey(int) {} // a key the search box does not use itself
 };
 
+// The host closed the window while a menu, a question or a file dialog of ours was open (1.17). popup(), askOpen(), askSave() and message() throw it then: the panel is
+// gone, so whatever was waiting for the answer ends without touching it. PlatformWin.cpp and PlatformMac.mm catch it where the system called them.
+struct PanelGone {};
+
 struct PanelWindow {
     enum Cursor { Arrow, Hand, Cross, Sides, Move }; // Sides: drag left or right. Move: drag anywhere
     virtual ~PanelWindow() = default; // closes it

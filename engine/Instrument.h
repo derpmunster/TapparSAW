@@ -95,7 +95,7 @@ struct Instrument {
         if (!get(v.data(), v.size() * 4)) return false;
         int other = 0; for (int i = 0; i < NumParams; ++i) other += (i < head[2] ? v[i] : defaultNorm(i)) != synth.get(i);
         std::optional<Synth::Change> all; if (other > 12) all.emplace(synth); // another sound (1.17). An undo step, or a host's, moves a knob or two, and those glide
-        nm[31] = 0; std::memcpy(name, nm, 32);
+        nm[31] = 0; std::snprintf(name, sizeof name, "%s", wholeText(nm, 31).c_str());
         for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, !std::isfinite(x) ? defaultNorm(i) : upgrade(head[2], i, x)); }
         if (head[2] > SeqMode && !(head[3] & 8) && std::isfinite(v[FType])) synth.set(FType, from19(FType, v[FType])); // saved by 1.5 to 1.9, before the Vowel filters
         else if (head[2] > SeqMode && !(head[3] & 256) && std::isfinite(v[FType])) synth.set(FType, from116(FType, v[FType])); // saved by 1.10 to 1.16, before the Acid filter
@@ -109,7 +109,7 @@ struct Instrument {
         };
         getWave(synth.waves[0]); getWave(synth.waves[1]);
         for (int i = 0; i < kSeqSteps; ++i) { uint32_t u; if (!get(&u, 4)) break; synth.setStep(i, Step::unpack(u)); }
-        Imprint im; { int32_t frames; if (get(im.name, sizeof im.name) && get(&frames, 4) && frames >= 0 && frames <= kMaxFrames) { im.name[sizeof im.name - 1] = 0; im.frames = frames; im.level.resize((size_t)frames * kBands); if (!get(im.level.data(), im.level.size())) im.frames = 0; } else im.frames = 0; }
+        Imprint im; { int32_t frames; if (get(im.name, sizeof im.name) && get(&frames, 4) && frames >= 0 && frames <= kMaxFrames) { im.name[sizeof im.name - 1] = 0; const std::string whole = wholeText(im.name, sizeof im.name - 1); std::snprintf(im.name, sizeof im.name, "%s", whole.c_str()); im.frames = frames; im.level.resize((size_t)frames * kBands); if (!get(im.level.data(), im.level.size())) im.frames = 0; } else im.frames = 0; }
         { uint8_t some[kNumFx]; const int n = head[2] <= SeqKeys ? kNumFx13 : kNumFx; synth.setFxOrder(get(some, n) ? fillOrder(some, n) : kFxDefault); } getWave(synth.waves[2]);
         if (im.frames) { // the body, or one worked out from the map for older projects
             int32_t kind = -1, modes = 0; if (get(&kind, 4) && kind >= 100 && kind < 100 + kNumBuiltIns) im.body = builtInBody(kind - 100);

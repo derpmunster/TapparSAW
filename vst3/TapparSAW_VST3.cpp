@@ -176,7 +176,7 @@ public:
     }
     tresult PLUGIN_API getNoteExpressionValueByString(int32 bus, int16, NoteExpressionTypeID id, const TChar* s, NoteExpressionValue& v) override {
         if (bus != 0 || (id != kTuningTypeID && id != kBrightnessTypeID && id != kPanTypeID)) return kInvalidArgument;
-        char t[128]; UString(const_cast<TChar*>(s), 128).toAscii(t, 128); char* e; const double x = std::strtod(t, &e); if (e == t) return kResultFalse; v = std::clamp(x / (id == kTuningTypeID ? 240 : 200) + .5, 0., 1.); return kResultTrue;
+        char t[128]; UString(const_cast<TChar*>(s), 128).toAscii(t, 128); double x; if (!engine::readNumber(t, x)) return kResultFalse; v = std::clamp(x / (id == kTuningTypeID ? 240 : 200) + .5, 0., 1.); return kResultTrue;
     }
     tresult PLUGIN_API getPhysicalUIMapping(int32 bus, int16, PhysicalUIMapList& l) override {
         if (bus != 0) return kInvalidArgument;

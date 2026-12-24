@@ -76,11 +76,11 @@ class PanelImpl : public Panel, public PanelEvents {
 
 public:
     PanelImpl(void* parent, PanelHost& h) : host(h), ins(h.instrument()) {
-        hints = platform::setting("Hints", 1) != 0; controls::refresh(host.insideFL()); ins.window = true; kbShown = keysShown(h.standalone()); kbBase = std::clamp(platform::setting("Keyboard octave", 36) / 12 * 12, 0, kTopBase); cs = ins.synth.chops(); chopPage = cs.on != 0; loadChopFavs(); chopRefilter(); layout();
+        hints = platform::setting("Hints", 1) != 0; controls::refresh(host.insideFL()); ins.window = true; kbShown = keysShown(h.standalone()); sized = scale(); kbBase = std::clamp(platform::setting("Keyboard octave", 36) / 12 * 12, 0, kTopBase); cs = ins.synth.chops(); chopPage = cs.on != 0; loadChopFavs(); chopRefilter(); layout();
         win = PanelWindow::open(parent, width(), height(), *this); homeOpen(); // the window opens on the Presets page (1.11)
     }
     void* window() const override { return win->native(); }
-    void destroy() override { previewStop(); hearStop(); ins.synth.chopDeck(Synth::kDeckStop); ins.window = false; ins.synth.compressor().solo = -1; letGo(); mic.reset(); endTyping(false); back.reset(); heat.reset();
+    void destroy() override { *alive = false; previewStop(); hearStop(); ins.synth.chopDeck(Synth::kDeckStop); ins.window = false; ins.synth.compressor().solo = -1; letGo(); mic.reset(); endTyping(false); back.reset(); heat.reset();
 #ifdef _WIN32
         fonts.clear(); for (auto& f : formats) f.reset();
 #endif
@@ -264,14 +264,14 @@ private:
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; if (i == InsModel || i == O1Oct) chopRefilter(); /* another instrument, other licks */ if (editing != VSynth && editing != VBrowse) c = true; } } // on the Synth and Presets pages only what shows it is drawn again
         if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); chopsCame(); if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
         if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
-        if (kbShown != keysShown(host.standalone())) { applyKeys(); c = true; } // another window showed or hid the keyboard
+        if (kbShown != keysShown(host.standalone()) || sized != scale()) { refit(); c = true; } // another window showed or hid the keyboard, or was given another size
         if (const int v = host.typingVelocity(); v != seenVelocity) { if (seenVelocity > 0 && v > 0) say(L"The computer keyboard plays at velocity " + std::to_wstring(v) + L" now. Up and Down change it"); seenVelocity = v; } // the app's Up and Down (C and V until 1.10.2)
         if (kbShown) {
             if (const uint32_t k = keysLook(); k != seenKeys) { seenKeys = k; hurt(keysArea()); }
             if (const float b = ins.synth.bendNow(); b != seenBend) { seenBend = b; hurt(bendBox()); } if (const float m = ins.synth.wheelNow(); m != seenMod) { seenMod = m; hurt(modBox()); }
             if (host.standalone()) if (const uint32_t t = (uint32_t)std::lround(host.tempo() * 10) | (uint32_t)host.midiClock() << 31; t != seenTempo) { seenTempo = t; hurt(tempoArea()); }
         }
-        if (&skin() != look) { look = &skin(); back.reset(); heat.reset(); c = true; if (editing == VBrowse) homeSearch(); else if (editing == VSeq && chopPage) chopSearch(); } // also when another window changed it
+        if (&skin() != look) { look = &skin(); back.reset(); heat.reset(); c = true; placeSearch(); } // also when another window changed it
         for (int k = 0; k < 2; ++k) { const float now = std::max(ins.synth.takePeak(k), meter[k] * .86f), v = now < .002f ? 0 : now; if (std::fabs(v - meter[k]) > .004f || (v == 0) != (meter[k] == 0)) hurt(meterBox()); meter[k] = v; }
         if (!c && !all) {
             if (looked.size() != ctls.size() || others() != seenOthers) return true;
@@ -344,8 +344,11 @@ private:
         const uint32_t t = platform::ticks(); if (!taps.empty() && t - taps.back() > 2000) taps.clear(); taps.push_back(t); if (taps.size() > 6) taps.erase(taps.begin());
         if (taps.size() >= 2) { const double beat = (taps.back() - taps.front()) / 1000. / (taps.size() - 1); if (beat > 0) host.setTempo(std::clamp(std::round(600 / beat) / 10, 20., 300.)); }
     }
-    void applyKeys() { letGo(); kbShown = keysShown(host.standalone()); back.reset(); hover = -1; win->resize(width(), height()); host.resized(width(), height()); }
-    void showKeys(bool on) { gKeys[host.standalone()] = on; platform::remember(host.standalone() ? "App keyboard" : "Keyboard", on); applyKeys(); } // other windows follow at their next look
+    void refit() { // size and keyboard belong to every open window; the boxes for typing go along with what they stand on
+        letGo(); endTyping(false); kbShown = keysShown(host.standalone()); sized = scale(); back.reset(); hover = -1; win->resize(width(), height()); host.resized(width(), height()); placeSearch();
+    }
+    void placeSearch() { if (editing == VBrowse) homeSearch(); else if (editing == VSeq && chopPage) chopSearch(false); }
+    void showKeys(bool on) { gKeys[host.standalone()] = on; platform::remember(host.standalone() ? "App keyboard" : "Keyboard", on); refit(); } // other windows follow at their next look
     void wheelDraw(Graphics& g, const Box& b, float v, bool centred) { // a wheel as a wide slider: a slot, the value, the cap
         if (!inDamage(b)) return; const float span = b.h - 12, y = centred ? b.y + b.h / 2 - v * span / 2 : b.y + b.h - 6 - v * span, from = centred ? b.y + b.h / 2 : b.y + b.h;
         fill(g, b, skin().field); fill(g, {b.x, std::min(y, from), b.w, std::fabs(from - y)}, skin().accent); if (centred) fill(g, {b.x - 5, b.y + b.h / 2 - 1, 4, 2}, skin().quiet); cap(g, b.x + b.w / 2, y, b.w, false);
@@ -479,7 +482,7 @@ private:
         if (buttonAt(x, y) == BName) { presetMenu(); return; } // the quick menu
         if (editing == VCtl && page.has(x, y)) { const int at = hardwareAt(x, y); if (at >= 0 && win->popup({{1, L"Back to the factory number"}}, px(x), px(y)) == 1) controls::number(at, -1); dirty(); return; }
         const int param = paramAt(x, y); if (param < 0 || drag >= 0 || grab >= 0 || drawing || eqDrag) return;
-        if (host.paramMenu(param, *win, px(x), px(y))) return;
+        const auto here = alive; if (host.paramMenu(param, *win, px(x), px(y)) || !*here) return; // the host's own menu: it may close the window under it
         if (win->popup({{1, L"Reset to default"}}, px(x), px(y)) == 1) once(param, defaultNorm(param));
     }
     void wheel(float x, float y, float d, bool fine) {
@@ -868,7 +871,7 @@ private:
         btn[BFlairOn] = {kChX + 52, 352, 56, 24}; btn[BFlairRoll] = {kChX + 112, 352, 96, 24};
     }
     Box chopFind() const { return {72, 464, 200, 26}; }
-    void chopSearch() { if (!win) return; inkFields(); openSearch(chopFind(), chopQuery); }
+    void chopSearch(bool focus = true) { if (!win) return; inkFields(); openSearch(chopFind(), chopQuery, L"", focus); }
     void openSearch(const Box& s, const std::string& q, const wchar_t* cue = L"", bool focus = true) { win->searchStart(wideText(q.c_str()), px(s.x + 6), px(s.y + 2), px(s.w - 12), px(s.h - 4), cue, focus); } // inside the field that searchField() draws
     void pushChops() { ins.synth.setChops(cs); host.stateChanged(); dirty(); }
     int chopRootPc() const { return cs.key >= 0 ? cs.key : chopIsLick(cs.chop) ? kChops[cs.chop].root : 9; } // what a file or the piano roll gets while the keys choose: A, and a lick the key it was written in
@@ -1072,16 +1075,17 @@ private:
     static std::string presetFolder() { std::error_code e; const fs::path d = fs::u8path(platform::documents()) / "TapparSAW" / "Presets"; fs::create_directories(d, e); return d.u8string(); }
     static int builtIn(const std::string& c) { for (int i = 0; i < kNumCategories; ++i) { const char* k = kCategories[i]; if (c.size() == std::strlen(k) && std::equal(c.begin(), c.end(), k, [](char a, char b) { return std::tolower((unsigned char)a) == std::tolower((unsigned char)b); })) return i; } return -1; }
     static fs::path folderOf(const std::string& category) { return category == kMine ? fs::u8path(presetFolder()) : fs::u8path(presetFolder()) / fs::u8path(category); }
+    static std::string textOf(const fs::path& p) { try { return p.u8string(); } catch (const std::exception&) { return ""; } } // Windows allows a file name with half a letter in it, which no text can hold: passed over
     static std::vector<Shelf> library() { // My presets first, then every category folder
         std::vector<Shelf> v{{kMine, filesIn(presetFolder(), ".tapparsaw")}}; std::vector<std::string> cats; std::error_code e;
-        for (fs::directory_iterator i(fs::u8path(presetFolder()), e), end; !e && i != end && cats.size() < 200; i.increment(e)) { std::error_code f; if (i->is_directory(f)) cats.push_back(i->path().filename().u8string()); }
+        for (fs::directory_iterator i(fs::u8path(presetFolder()), e), end; !e && i != end && cats.size() < 200; i.increment(e)) { std::error_code f; const std::string name = textOf(i->path().filename()); if (!name.empty() && i->is_directory(f)) cats.push_back(name); }
         std::sort(cats.begin(), cats.end(), [](const std::string& a, const std::string& b) { return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(), [](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); }); });
         for (const auto& c : cats) if (c != kMine) v.push_back({c, filesIn(folderOf(c).u8string(), ".tapparsaw")});
         return v;
     }
     static std::vector<std::string> filesIn(const std::string& folder, const char* extension) {
         std::vector<std::string> v; std::error_code e;
-        for (fs::directory_iterator i(fs::u8path(folder), e), end; !e && i != end && v.size() < 1000; i.increment(e)) { std::string x = i->path().extension().u8string(); for (char& ch : x) ch = (char)std::tolower((unsigned char)ch); if (x == extension) v.push_back(i->path().u8string()); }
+        for (fs::directory_iterator i(fs::u8path(folder), e), end; !e && i != end && v.size() < 1000; i.increment(e)) { const std::string f = textOf(i->path()); std::string x = textOf(i->path().extension()); for (char& ch : x) ch = (char)std::tolower((unsigned char)ch); if (x == extension && !f.empty()) v.push_back(f); }
         std::sort(v.begin(), v.end(), [](const std::string& a, const std::string& b) { return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(), [](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); }); }); return v;
     }
     static std::string stem(const std::string& path, size_t max) { // file name without extension, cut between characters
@@ -1123,7 +1127,7 @@ private:
         inkFields(); win->typeStart(t, px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
     }
     void named(const std::wstring& typed) {
-        if (naming == NameTempo) { naming = NotNaming; const double t = std::wcstod(typed.c_str(), nullptr); if (t >= 20 && t <= 300) host.setTempo(t); else platform::beep(); return; }
+        if (naming == NameTempo) { naming = NotNaming; double t = 0; readNumber(ascii(typed).c_str(), t); if (t >= 20 && t <= 300) host.setTempo(t); else platform::beep(); return; }
         const int what = naming; naming = NotNaming; const std::string n = cleanName(utf8(typed), what == NameCategory ? 40 : 31);
         if (n.empty()) { platform::beep(); return; }
         if (what == NameCategory) { const int b = builtIn(n); askName(NameSound, b >= 0 ? std::string(kCategories[b]) : n); return; }
@@ -1197,7 +1201,7 @@ private:
     bool noting() const { return !toast.empty() && (int32_t)(toastUntil - platform::ticks()) > 0; }
 
     // ---------- settings, remembered for every window ----------
-    void resize(int percent) { gScale = percent / 100.f; platform::remember("Scale", percent); back.reset(); win->resize(width(), height()); host.resized(width(), height()); }
+    void resize(int percent) { gScale = percent / 100.f; platform::remember("Scale", percent); refit(); } // other windows follow at their next look
     MenuItem controllerMenu() {
         controls::refresh(host.insideFL()); auto& k = controls::state(); MenuItem m{0, L"MIDI controller"};
         std::wstring a = L"Automatic"; if (k.choice == controls::Automatic) a += L" (" + controls::name(k, wideText) + L")";
@@ -1885,7 +1889,8 @@ private:
     bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls
     int laidModel = 0;    // the instrument the Synth and Presets pages are laid out for (1.11)
     bool laidAcid = false; // and whether for the Acid filter (1.17)
-    bool kbShown = false; int kbBase = 36, kbNote = -1, kbDrag = NoDrag; float grabY = 0, grabV = 0, seenBend = 0, seenMod = 0; uint32_t seenKeys = 0, seenTempo = 0; int seenVelocity = -1; std::vector<uint32_t> taps; // the keyboard: its lowest C, the note the mouse holds
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true); // false once the host has closed the window
+    bool kbShown = false; float sized = 0; /* the scale this window was last fitted to */ int kbBase = 36, kbNote = -1, kbDrag = NoDrag; float grabY = 0, grabV = 0, seenBend = 0, seenMod = 0; uint32_t seenKeys = 0, seenTempo = 0; int seenVelocity = -1; std::vector<uint32_t> taps; // the keyboard: its lowest C, the note the mouse holds
     FxOrder shownOrder = kFxDefault, startOrder = kFxDefault; Box fxBox[kNumFx] = {}; int grab = -1, over = -1; bool grabbed = false, byPanel = false; float seen[3][2] = {};
     int row = 0; bool flag = false, drawing = false, harm = false;
     std::vector<float> source; double sourceRate = 44100; float sourceAt = 0; std::string sourceName;

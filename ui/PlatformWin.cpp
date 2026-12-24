@@ -41,7 +41,7 @@ public:
         hwnd = CreateWindowExW(WS_EX_ACCEPTFILES, kClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, w, h, parent, nullptr, gInst, this);
         SetTimer(hwnd, 1, 33, nullptr);
     }
-    ~WinPanel() override { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); if (searchFont) DeleteObject(searchFont); if (fieldBrush) DeleteObject(fieldBrush); dropCanvas(); }
+    ~WinPanel() override { *life = false; if (asking == Menu) EndMenu(); SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); DestroyWindow(hwnd); if (searchFont) DeleteObject(searchFont); if (fieldBrush) DeleteObject(fieldBrush); dropCanvas(); }
     void* native() const override { return hwnd; }
     void redraw() override { InvalidateRect(hwnd, nullptr, FALSE); }
     void redrawArea(const Area& a) override { RECT r{a.x, a.y, a.x + a.w, a.y + a.h}; InvalidateRect(hwnd, &r, FALSE); }
@@ -50,7 +50,7 @@ public:
     void resize(int w, int h) override { dropCanvas(); SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER); }
     int popup(const std::vector<MenuItem>& items, int x, int y) override {
         HMENU m = build(items); POINT p{x, y}; ClientToScreen(hwnd, &p);
-        const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r;
+        return wait(Menu, [&] { const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r; });
     }
     void fieldColours(uint32_t words, uint32_t ground) override { auto bgr = [](uint32_t c) { return RGB(c >> 16 & 255, c >> 8 & 255, c & 255); }; fieldWords = bgr(words); fieldGround = bgr(ground); if (fieldBrush) DeleteObject(fieldBrush); fieldBrush = CreateSolidBrush(fieldGround); for (HWND e : {box, search}) if (e) InvalidateRect(e, nullptr, TRUE); }
     void typeStart(const std::wstring& text, int x, int y, int w, int h) override {
@@ -74,22 +74,26 @@ public:
         std::wstring pat, filter; for (auto& e : ext) pat += (pat.empty() ? L"*." : L";*.") + w16(e);
         filter = pat; filter.push_back(0); filter += pat; filter.push_back(0); filter.push_back(0);
         wchar_t file[1024] = L""; OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = hwnd; o.lpstrFile = file; o.nMaxFile = 1024; o.lpstrFilter = filter.c_str(); o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
-        return GetOpenFileNameW(&o) ? u8(file) : "";
+        return wait(Question, [&] { return GetOpenFileNameW(&o) ? u8(file) : std::string(); });
     }
     std::string askSave(const std::string& folder, const std::string& name, const std::string& extension) override {
         const std::wstring dir = w16(folder), ext = w16(extension); std::wstring filter = L"*." + ext; filter.push_back(0); filter += L"*." + ext; filter.push_back(0); filter.push_back(0);
         wchar_t file[1024]; lstrcpynW(file, w16(name).c_str(), 1024); OPENFILENAMEW o{}; o.lStructSize = sizeof o; o.hwndOwner = hwnd; o.lpstrFile = file; o.nMaxFile = 1024; o.lpstrInitialDir = dir.c_str(); o.lpstrFilter = filter.c_str(); o.lpstrDefExt = ext.c_str(); o.Flags = OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
-        return GetSaveFileNameW(&o) ? u8(file) : "";
+        return wait(Question, [&] { return GetSaveFileNameW(&o) ? u8(file) : std::string(); });
     }
-    void message(const wchar_t* t) override { MessageBoxW(hwnd, t, L"TapparSAW", MB_OK); }
+    void message(const wchar_t* t) override { wait(Question, [&] { return MessageBoxW(hwnd, t, L"TapparSAW", MB_OK); }); }
 
     static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         if (m == WM_NCCREATE) { auto* self = (WinPanel*)((CREATESTRUCTW*)lp)->lpCreateParams; self->hwnd = w; SetWindowLongPtrW(w, GWLP_USERDATA, (LONG_PTR)self); }
         auto* p = (WinPanel*)GetWindowLongPtrW(w, GWLP_USERDATA);
-        return p ? p->handle(m, wp, lp) : DefWindowProcW(w, m, wp, lp);
+        try { return p ? p->handle(m, wp, lp) : DefWindowProcW(w, m, wp, lp); } catch (const PanelGone&) { return 0; }
+        catch (...) { if (m == WM_PAINT) ValidateRect(w, nullptr); return 0; } // a mistake in our window must not end the program it is in
     }
 
 private:
+    // While one of these is open Windows goes on handing out messages, so the host may close the window, and delete this object, before the answer comes.
+    enum Asking { Nothing, Menu, Question }; Asking asking = Nothing; std::shared_ptr<bool> life = std::make_shared<bool>(true);
+    template <class Ask> auto wait(Asking what, Ask ask) -> decltype(ask()) { const auto here = life; const Asking before = asking; asking = what; auto r = ask(); if (!*here) throw PanelGone(); asking = before; return r; }
     LRESULT handle(UINT m, WPARAM wp, LPARAM lp) {
         const float x = (float)GET_X_LPARAM(lp), y = (float)GET_Y_LPARAM(lp); const bool shift = wp & MK_SHIFT, ctrl = wp & MK_CONTROL;
         switch (m) {
@@ -117,7 +121,7 @@ private:
             case WM_MOUSELEAVE: tracking = false; ev.onLeave(); return 0;
             case WM_RBUTTONDOWN: ev.onRight(x, y); return 0;
             case WM_MOUSEWHEEL: { POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; ScreenToClient(hwnd, &p); ev.onWheel((float)p.x, (float)p.y, GET_WHEEL_DELTA_WPARAM(wp) / 120.f, GET_KEYSTATE_WPARAM(wp) & MK_SHIFT); return 0; }
-            case WM_DROPFILES: { wchar_t f[1024]; if (DragQueryFileW((HDROP)wp, 0, f, 1024)) ev.onDrop(u8(f)); DragFinish((HDROP)wp); return 0; }
+            case WM_DROPFILES: { wchar_t f[1024]; const bool one = DragQueryFileW((HDROP)wp, 0, f, 1024) != 0; DragFinish((HDROP)wp); if (one) ev.onDrop(u8(f)); return 0; }
         }
         return DefWindowProcW(hwnd, m, wp, lp);
     }

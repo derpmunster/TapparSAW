@@ -343,8 +343,21 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **The largest saved sound**: a Morph recording is kept as 12 seconds of 24 bands, 29 kB, far under the megabyte that a project may bring.
 
 
-### 2026-12-24, 06:10 to 06:40 UTC: the answers as a measure for the drafts
+### 2026-12-24, 06:00 to 06:15 UTC: the answers as a measure for the drafts
 
 - **All 230 answers against the sound itself**: 19 measures of every clip's first eight seconds (brightness and how it moves, low end, notes a second, rests, pitches, how much rings between the notes, width), 206 of them synth sounds, 124 of those taken. The taken ones use fewer pitches and change pitch less, are a little wider and have a little room between the notes. A simple model of these measures guesses a round it has not seen right seven times in ten, and on single lines only six: it is a hint, not a judge.
 - **The clearest single thing is room**: of 16 single lines without any reverb or echo 3 were taken, of 108 with a little 54. Eight of the waiting patterns were bone dry (Rolling Sixteenths, Trance Bassline, Octave Disco, Offbeat Bounce, Bass Chase, Jump Up Bounce, Electro Robot, Disco Chops). They have the light room of the acid basses that were taken now, 6 % and 1.4 seconds, with its lows out, so the low end stays dry.
 - **The demos of 17 leads still wandered** through four chords or over eight different notes. They stay on one root now, the same bar three times and a small change in the fourth, four or five different notes in all (`dev/listening/phrases.py`).
+
+### 2026-12-24, 06:15 to 07:10 UTC: the window, names, and projects of the published versions
+
+- **1.16.0 is published** (01:05 UTC), so nothing waits for that any more.
+- **Four faults of the window**, looked for after NiilBongo's thread had found their like, all of them in the published versions:
+  - A new window size picked on the Presets page left the search box where it was (`refit()`, `placeSearch()` in `ui/Panel.cpp`).
+  - With several windows open, a size, a look or the keyboard picked in one left the others half drawn: these three belong to all windows. Each looks at every tick now if they changed (`changed()`).
+  - FL Studio may close the window while one of its menus, questions or file dialogs is open. The menu stayed on the screen, and what it was opened from read memory that was gone (shown with AddressSanitizer, `maybeClose()` in `dev/fuzz/PanelFuzz.cpp`). The platform's four waiting calls end by `PanelGone` now (`ui/Platform.h`), and the menu closes with the window.
+  - Numbers were read with the C library, which a plugin on a Mac shares with its host: once a host has set Finnish or German, "0.5" was 0 (shown with a real Finnish locale). `readNumber()` in `engine/Text.h` takes a point or a comma, also in the app's tempo box, which read 128,5 as 128.
+- **Names** (`wholeText()` in `engine/Text.h`, `cleanName()`): New sound cut a recording's name after 22 bytes, which can halve an ä; the Mac makes no text of that and its save dialog raises an error, and Windows' file library throws at it. Names out of files and projects are in whole letters now, a name Windows keeps for a device ("Aux", "Con", "Com1") gets a mark behind it, and a file whose name is no text at all is passed over. The damaged-files test reads 60,000 made-up names with C++'s own reader.
+- **A net at the window's edge**: any error thrown in the window ends there (`proc()` in `ui/PlatformWin.cpp`, `hand()` in `ui/PlatformMac.mm`) and no longer ends the host.
+- **Projects of the published versions** (`dev/old.sh <tag>`, `dev/bench/old117.cpp`: both engines in one program): every preset of 1.10.2, 1.11.1, 1.12.0, 1.13.0, 1.14.0, 1.15.0 and 1.16.0, saved by that version and opened by both, plays a note with a bend and the wheel, short notes, a chord under the pedal, and a phrase saved with it. **1.16.0: all 1,291 the same to the sample**, also with the song running. Before 1.16 all 987 presets that are not guitars, basses or acoustic pianos are the same too (1.10.2: all 718); those three were changed on purpose in 1.16.
+- Tests: engine 274, FL window 142, Mac window 29, VST3 23 and 47, player 17.

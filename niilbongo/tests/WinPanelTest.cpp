@@ -30,17 +30,19 @@ static bool wait(int ms, const std::function<bool()>& till) { for (const DWORD t
 static std::wstring answer(HWND m) { wchar_t t[300] = L""; if (!m) return t; GetDlgItemTextW(m, 0xFFFF, t, 300); if (const HWND b = FindWindowExW(m, nullptr, L"Button", nullptr)) PostMessageW(m, WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(b), BN_CLICKED), (LPARAM)b); return wait(5000, [&] { return !IsWindow(m); }) ? t : L"it stays open: " + std::wstring(t); }
 template <class T> struct Com { T* p = nullptr; ~Com() { if (p) p->Release(); } T* operator->() const { return p; } T** operator&() { return &p; } explicit operator bool() const { return p != nullptr; } };
 
-// A window that takes files dropped on it, as a folder does. Windows drops what is dragged where the pointer is as soon as no button is held, so it is
-// enough to put the pointer here and to start the drag with messages.
+// A hand on the mouse: Windows itself moves what is dragged, and asks the real button and the real pointer.
+static bool mouse(DWORD what, int x = 0, int y = 0) { INPUT i = {}; i.type = INPUT_MOUSE; i.mi.dwFlags = what; if (what & MOUSEEVENTF_MOVE) { i.mi.dwFlags |= MOUSEEVENTF_ABSOLUTE; i.mi.dx = (LONG)((x + .5) * 65536 / GetSystemMetrics(SM_CXSCREEN)); i.mi.dy = (LONG)((y + .5) * 65536 / GetSystemMetrics(SM_CYSCREEN)); } const bool sent = SendInput(1, &i, sizeof i) == 1; pump(60); return sent; }
+
+// A window that takes files dropped on it, as a folder does.
 struct DropHere : IDropTarget {
-    HWND window; int drops = 0; std::wstring file; std::string head; // what came, and how the file begins
+    HWND window; int drops = 0, overs = 0; std::wstring file; std::string head; // what came, and how the file begins
     DropHere() { WNDCLASSW c{}; c.lpfnWndProc = DefWindowProcW; c.hInstance = GetModuleHandleW(nullptr); c.lpszClassName = L"NBDropHere"; c.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); RegisterClassW(&c);
         window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, c.lpszClassName, L"drop here", WS_POPUP, 300, 300, 120, 120, nullptr, nullptr, c.hInstance, nullptr); RegisterDragDrop(window, this); }
     ~DropHere() { RevokeDragDrop(window); DestroyWindow(window); }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID r, void** p) override { if (r == IID_IUnknown || r == IID_IDropTarget) { *p = this; return S_OK; } *p = nullptr; return E_NOINTERFACE; }
     ULONG STDMETHODCALLTYPE AddRef() override { return 1; } ULONG STDMETHODCALLTYPE Release() override { return 1; }
     HRESULT STDMETHODCALLTYPE DragEnter(IDataObject*, DWORD, POINTL, DWORD* e) override { *e = DROPEFFECT_COPY; return S_OK; }
-    HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL, DWORD* e) override { *e = DROPEFFECT_COPY; return S_OK; } HRESULT STDMETHODCALLTYPE DragLeave() override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL, DWORD* e) override { ++overs; *e = DROPEFFECT_COPY; return S_OK; } HRESULT STDMETHODCALLTYPE DragLeave() override { return S_OK; }
     HRESULT STDMETHODCALLTYPE Drop(IDataObject* d, DWORD, POINTL, DWORD* e) override {
         FORMATETC f = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL}; STGMEDIUM m = {}; ++drops; *e = DROPEFFECT_COPY;
         if (SUCCEEDED(d->GetData(&f, &m))) { wchar_t t[MAX_PATH] = L""; DragQueryFileW((HDROP)m.hGlobal, 0, t, MAX_PATH); file = t; ReleaseStgMedium(&m); if (FILE* in = _wfopen(t, L"rb")) { char h[5] = ""; std::fread(h, 1, 4, in); std::fclose(in); head = h; } }
@@ -122,13 +124,17 @@ int main() {
             const fs::path all = kits.parent_path() / "Exports" / mine.stem(); fs::remove_all(all, ec); there = w.choose(1004, 32, L"Export every pad"); const bool shown = shows(all, {}); size_t files = 0, pads = 0; for (fs::directory_iterator it(all, ec), end; !ec && it != end; it.increment(ec)) files += it->path().extension() == ".wav" && it->file_size() > 44; for (const auto& p : own.pad) pads += p.layers() > 0;
             check(there && shown && files == pads, "Export every pad as a WAV file writes them all and shows their folder"); fs::remove_all(all, ec); }
         fs::remove(mine, ec);
+        // FL Studio minimised, or a host that hides the windows of its plugins, while a song plays: nothing is drawn, and the window's clock goes on. A tick has to cost the same after a while as at first
+        const HWND program = GetParent(w.e); ShowWindow(program, SW_HIDE); pump(100); LARGE_INTEGER hz, t0, t1; QueryPerformanceFrequency(&hz); auto ticks = [&](int n) { QueryPerformanceCounter(&t0); for (int i = 0; i < n; ++i) { w.h.d->hit[0] = 0xFFFF; SendMessageW(w.e, WM_TIMER, 1, 0); } QueryPerformanceCounter(&t1); return (t1.QuadPart - t0.QuadPart) * 1000. / hz.QuadPart / n; };
+        ticks(20); const double early = ticks(20); ticks(400); const double late = ticks(20); ShowWindow(program, SW_SHOWNA); pump(100); std::printf("      a tick of the window's clock while nobody sees it: %.2f ms at first, %.2f ms later\n", early, late); check(late < 3 * early + .5, "a window that nobody sees doesn't slow its program down");
     }
     // A pad's sound and the groove, dragged out of the window into another program. The sound lies where the player finds it, and stays as it is when the pad is dragged once more with another sound: a song may only have noted its place
     if (wine) std::printf("      Wine's shell starts no drag: that part is for a real Windows\n");
     else for (const Setup how : {Ole, ComOnly, Nothing}) {
-        static const char* const kHow[3] = {"in a program without COM", "in a program with COM alone, as NiilBongo's own app", "in a program that takes dropped files, as FL Studio"}; Opened w(how); DropHere here; ShowWindow(here.window, SW_SHOWNOACTIVATE); pump(200);
-        auto drag = [&](int y) { here.drops = 0; here.file.clear(); here.head.clear(); RECT r; GetWindowRect(here.window, &r); SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2); w.press(600, y); w.move(640, y + 8); wait(10000, [&] { return here.drops > 0; }); pump(300);
-            std::printf("      dragged out %s: %d dropped, \"%s\", begins with \"%s\"\n", kHow[how], here.drops, plain(here.file).c_str(), here.head.c_str()); std::fflush(stdout); w.letGo(640, y + 8); pump(100); return here.drops == 1 ? here.head : ""; };
+        static const char* const kHow[3] = {"in a program without COM", "in a program with COM alone, as NiilBongo's own app", "in a program that takes dropped files, as FL Studio"}; Opened w(how); SetWindowPos(GetParent(w.e), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); DropHere here; ShowWindow(here.window, SW_SHOWNOACTIVATE); pump(200);
+        auto drag = [&](int y) { here.drops = here.overs = 0; here.file.clear(); here.head.clear(); RECT r; GetWindowRect(here.window, &r); const int x1 = (r.left + r.right) / 2, y1 = (r.top + r.bottom) / 2; bool real = mouse(MOUSEEVENTF_MOVE, 600, y); const bool ours = WindowFromPoint({600, y}) == w.e;
+            real &= mouse(MOUSEEVENTF_LEFTDOWN); for (int i = 1; i < 9; ++i) mouse(MOUSEEVENTF_MOVE, 600 + (x1 - 600) * i / 8, y + (y1 - y) * i / 8); mouse(MOUSEEVENTF_MOVE, x1 + 3, y1); mouse(MOUSEEVENTF_LEFTUP); wait(5000, [&] { return here.drops > 0; }); pump(300);
+            std::printf("      dragged out %s: %d dropped, \"%s\", begins with \"%s\"\n", kHow[how], here.drops, plain(here.file).c_str(), here.head.c_str()); if (!here.drops) { POINT p; GetCursorPos(&p); std::printf("      the mouse moves %d, on our window %d, over the other one %d times, now at %ld, %ld\n", real, ours, here.overs, p.x, p.y); } std::fflush(stdout); return here.drops == 1 ? here.head : ""; };
         const fs::path own = fs::u8path(platform::documents()) / "NiilBongo" / "Dragged out"; const bool sound = drag(124) == "RIFF"; const fs::path first = here.file; const auto was = readFile(textOf(first), 1u << 26); { std::lock_guard<std::mutex> g(w.h.d->edit); w.h.d->setGroove(0); } const bool groove = drag(620) == "MThd";
         if (how == Ole) { check(sound, "a pad is dragged out of the window as a sound"); check(groove, "and a groove as MIDI"); { std::lock_guard<std::mutex> g(w.h.d->edit); w.h.d->kit.pad[0].fx.tune = 5; } pump(300); const bool again = drag(124) == "RIFF"; const fs::path second = here.file;
             check(again && fs::equivalent(first.parent_path(), own, ec) && first != second && fs::equivalent(second.parent_path(), own, ec) && readFile(textOf(first), 1u << 26) == was, "a sound that was dragged out stays as it is when its pad is dragged once more"); fs::remove(second, ec); fs::remove(first, ec); } }

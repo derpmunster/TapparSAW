@@ -649,7 +649,9 @@ private:
 
     // ---------- what to draw again ----------
     void dirty() { all = true; damage.clear(); if (win) win->redraw(); }
-    void hurt(const Box& b) { if (!all) damage.push_back({b.x - 3, b.y - 3, b.w + 6, b.h + 6}); }
+    void hurt(const Box& b) { // once, however often it changes before somebody looks. 1.0.14: a window that nobody sees is never drawn, and until then its list grew for as long as something sounded, gone through thirty times a second
+        if (all) return; const Box k{b.x - 3, b.y - 3, b.w + 6, b.h + 6}; for (const Box& o : damage) if (o.x == k.x && o.y == k.y && o.w == k.w && o.h == k.h) return;
+        damage.push_back(k); if (damage.size() > 64) dirty(); }
     void hurtHover() { if (hover < 0) return; if (hover < 1000) { if (hover < (int)ctls.size()) hurt(ctls[hover].cell); } else if (hover < 2000) hurt(padBox(hover - 1000)); else if (hover < 3000) hurt(btn[hover - 2000]); else hurt(hover == 3001 ? grooveBox : waveBox); }
     bool inDamage(const Box& b) const { if (all) return true; for (const Box& k : damage) if (b.x < k.x + k.w && k.x < b.x + b.w && b.y < k.y + k.h && k.y < b.y + b.h) return true; return false; }
     Area device(const Box& b) const { const int x = std::max(0, (int)std::floor(b.x * scale())), y = std::max(0, (int)std::floor(b.y * scale())); return {x, y, std::min(width(), (int)std::ceil((b.x + b.w) * scale())) - x, std::min(height(), (int)std::ceil((b.y + b.h) * scale())) - y}; }

@@ -4,6 +4,7 @@ name: build
 #   windows, mac                build and test the plugins and the app
 #   mac-open, mac-silicon       open the finished files on other Macs than the one that built them
 #   hosts-windows, hosts-mac    the finished VST3 in pluginval, a real host, on the real systems (niilbongo/dev/pluginval.sh). Nothing waits for them, and a release build leaves them out
+#   look-windows, look-mac      by hand with "windows" or "mac" as the look, instead of all the others: only the window test on that real system, in a few minutes. For what neither Wine nor GNUstep can tell
 #   reel                        the groove reel and its timings (niilbongo/dev/reel.sh)
 #   zips                        gathers one folder for each system and packs it: NiilBongo-<version>-Windows.zip and -Mac.zip (niilbongo/dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
@@ -17,11 +18,35 @@ on:
         description: Put the installers, the zips, the groove reel and its timings on a draft release of this version
         type: boolean
         default: false
+      look:
+        description: 'Only build the window test and run it on one real system: windows or mac'
+        type: string
+        default: ''
 concurrency:
-  group: build-${{ github.ref }}-${{ github.event_name }}-${{ inputs.release && 'release' || 'check' }}
+  group: build-${{ github.ref }}-${{ github.event_name }}-${{ inputs.release && 'release' || inputs.look || 'check' }}
   cancel-in-progress: true
 jobs:
+  look-windows:
+    if: ${{ inputs.look == 'windows' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -A x64
+      - run: cmake --build build --config Release --parallel --target NBWinPanelTest
+      - run: ctest --test-dir build -C Release -R niilbongo_window --verbose
+  look-mac:
+    if: ${{ inputs.look == 'mac' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_16.4.app
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel --target NBPanelTest
+      - run: ctest --test-dir build -R niilbongo_window --verbose
   windows:
+    if: ${{ !inputs.look }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +82,7 @@ jobs:
   mac:
     # Xcode 16 is the last that Apple supports for macOS 10.15, which is also FL Studio's oldest (Xcode 26 starts at 11). On an Intel machine, for both
     # kinds of Mac: GitHub had no free Apple Silicon one four times in a row on 2026-12-22, and drops a job that waits for more than 15 minutes
+    if: ${{ !inputs.look }}
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
@@ -123,6 +149,7 @@ jobs:
         with: { name: nb-mac-out, path: out }
       - run: unzip -q out/nb-mac-out.zip -d out && bash niilbongo/dev/pluginval.sh macOS out/VST3/NiilBongo.vst3
   reel: # every release carries a groove reel of its own version (the owner, 2026-12-22): a release build stops here on an older one
+    if: ${{ !inputs.look }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

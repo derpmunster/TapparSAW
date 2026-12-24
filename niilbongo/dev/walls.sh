@@ -5,9 +5,9 @@
 #   checked   built with the compiler's checks for memory and undefined behaviour
 #   leaks     what nobody holds on to at the end, with the place that made it
 cd "$(dirname "$0")/../.." || exit 1
-tests="NBPanelTest NBMacHost"; checks="-g -fno-omit-frame-pointer -fsanitize=address,undefined"
+tests="NBPanelTest NBMacHost"; checks="-g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize=vptr" # (vptr would need the insides of the plugin's classes in the test)
 recipe() { cmake -S . -B "$1" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_OSX_ARCHITECTURES="$(uname -m)" -DCMAKE_CXX_FLAGS="$2" -DCMAKE_OBJCXX_FLAGS="$2" > "$1.txt" 2>&1 || { echo "$1: no recipe"; tail -n 20 "$1.txt"; }; } # <folder> <compiler's flags>
-build() { cmake --build "$1" --parallel 2 --target $tests nb_fl >> "$1.txt" 2>&1 || { echo "$1: not built"; grep -a "error" "$1.txt" | head -20; }; }
+build() { cmake --build "$1" --parallel 2 --target $tests nb_fl >> "$1.txt" 2>&1 || { echo "$1: not built"; grep -a -B 12 "error" "$1.txt" | head -60; }; }
 command_of() { command=("$1/niilbongo/$2"); [ "$2" = NBMacHost ] && command+=("$PWD/$1/out-niilbongo/FL Studio/NiilBongo/NiilBongo_x64.dylib") || command+=("$PWD/shot_"); }
 run() { # <what> <build folder> <NAME=value>...
     local what=$1 b=$2; shift 2
@@ -21,5 +21,5 @@ build plain & build checked & wait
 run zombies plain NSZombieEnabled=YES MallocScribble=1 MallocPreScribble=1
 run walls plain DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib NB_SLOW=10
 run checked checked UBSAN_OPTIONS=print_stacktrace=1 NB_SLOW=3
-for t in $tests; do command_of plain $t; MallocStackLogging=1 leaks --atExit -- "${command[@]}" > leaks.txt 2>&1; echo "== leaks, $t"; grep -a "leaks for" leaks.txt; grep -a -A 40 "^STACK OF" leaks.txt | cut -c1-200 | head -120; done
+for t in $tests; do command_of plain $t; MallocStackLogging=1 leaks --atExit -- "${command[@]}" > leaks.txt 2>&1; echo "== leaks, $t"; grep -a "leaks for" leaks.txt; sed '/^Binary Images/,$d' leaks.txt | grep -a -A 40 "^STACK OF" | cut -c1-200 | head -120; done
 exit 0

@@ -61,6 +61,7 @@ public:
 
     tresult PLUGIN_API initialize(FUnknown* ctx) override {
         const tresult r = SingleComponentEffect::initialize(ctx); if (r != kResultOk) return r;
+        processContextRequirements.needTempo().needTransportState().needProjectTimeMusic(); // 1.0.14: a host may leave out what a plugin doesn't ask for (VST 3.7), and until then NiilBongo asked for nothing: the groove would not go with the song there, nor the echo with its tempo
         addEventInput(STR16("Notes"), 16);
         addAudioOutput(STR16("Main"), SpeakerArr::kStereo);
         for (int o = 1; o < nb::kOutputs; ++o) { String128 name; title(name, "Out %d", o); addAudioOutput(name, SpeakerArr::kStereo, kMain, 0); } // off until the host switches them on

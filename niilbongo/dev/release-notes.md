@@ -7,6 +7,7 @@ NiilBongo @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **Mixes:** dry electronic kits, and new Room, Mix and Big settings.
 - **Grooves:** 3,988 of them, played more like drummers play, with fills like real ones. The MIDI files in the download have the same feel now.
 - **Window and installing:** a new look, and installers for Windows and Mac. On a Mac, values and names can be typed now.
+- **In other music programs (VST3):** your own kit stays in when you open a project, a pad you click is heard after a long silence too, and grooves and the echo follow the song also in programs that hand over its tempo and place only when a plugin asks for them.
 
 The user's guide lists every change under New in @V@.
 

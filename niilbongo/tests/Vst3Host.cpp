@@ -24,6 +24,17 @@ static const int kBuses = 17, kLen = 480;
 static float chan[kBuses][2][kLen]; static std::vector<float> heard[kBuses]; // what came out of each output
 static float sum(int bus, size_t from) { float s = 0; for (size_t i = from; i < heard[bus].size(); ++i) s += std::fabs(heard[bus][i]); return s; }
 
+// Of the song's tempo, place and state, this host hands over only what the plugin asks for, as VST 3.7 lets it
+static tresult process(IAudioProcessor* au, ProcessData& d) {
+    using Need = IProcessContextRequirements; FUnknownPtr<Need> asks(au); const uint32 needs = asks ? asks->getProcessContextRequirements() : 0;
+    ProcessContext all = *d.processContext, c{}; c.sampleRate = all.sampleRate; c.projectTimeSamples = all.projectTimeSamples; // these two are always there
+    if (needs & Need::kNeedTransportState) c.state |= all.state & (ProcessContext::kPlaying | ProcessContext::kCycleActive | ProcessContext::kRecording);
+    if (needs & Need::kNeedTempo) { c.state |= all.state & ProcessContext::kTempoValid; c.tempo = all.tempo; }
+    if (needs & Need::kNeedProjectTimeMusic) { c.state |= all.state & ProcessContext::kProjectTimeMusicValid; c.projectTimeMusic = all.projectTimeMusic; }
+    if (needs & Need::kNeedCycleMusic) { c.state |= all.state & ProcessContext::kCycleValid; c.cycleStartMusic = all.cycleStartMusic; c.cycleEndMusic = all.cycleEndMusic; }
+    auto* const was = d.processContext; d.processContext = &c; const tresult r = au->process(d); d.processContext = was; return r;
+}
+
 // The host's side of the knobs: what it is told, in order, and the knob and the window that its own menu is wanted for
 struct HostMenu : IContextMenu {
     tresult PLUGIN_API queryInterface(const TUID, void** o) override { *o = nullptr; return kNoInterface; } uint32 PLUGIN_API addRef() override { return 1; } uint32 PLUGIN_API release() override { return 1; }
@@ -54,7 +65,7 @@ int main(int, char** argv) {
         float* ptr[kBuses][2]; AudioBusBuffers ob[kBuses]; for (int b = 0; b < kBuses; ++b) { ptr[b][0] = chan[b][0]; ptr[b][1] = chan[b][1]; ob[b].numChannels = 2; ob[b].channelBuffers32 = ptr[b]; }
         EventList ev; ParameterChanges pc; ProcessContext cx{}; cx.state = ProcessContext::kTempoValid; cx.tempo = 120;
         ProcessData d; d.symbolicSampleSize = kSample32; d.numSamples = kLen; d.numOutputs = kBuses; d.outputs = ob; d.inputEvents = &ev; d.inputParameterChanges = &pc; d.processContext = &cx;
-        auto run = [&](int n) { while (n--) { for (auto& b : chan) for (auto& c : b) for (float& x : c) x = 7; au->process(d); for (int b = 0; b < kBuses; ++b) for (int i = 0; i < kLen; ++i) heard[b].push_back(.5f * (chan[b][0][i] + chan[b][1][i])); ev.clear(); pc.clearQueue(); } }; // buffers start out dirty: the plugin must write all of them
+        auto run = [&](int n) { while (n--) { for (auto& b : chan) for (auto& c : b) for (float& x : c) x = 7; process(au, d); for (int b = 0; b < kBuses; ++b) for (int i = 0; i < kLen; ++i) heard[b].push_back(.5f * (chan[b][0][i] + chan[b][1][i])); ev.clear(); pc.clearQueue(); } }; // buffers start out dirty: the plugin must write all of them
         auto param = [&](ParamID id, double v) { int32 i; if (auto* q = pc.addParameterData(id, i)) q->addPoint(0, v, i); };
         auto find = [&](const char* name) { for (int32 i = 0; i < ctl->getParameterCount(); ++i) { ParameterInfo pi; ctl->getParameterInfo(i, pi); std::string s; for (auto* c = pi.title; *c; ++c) s += (char)*c; if (s == name) return pi.id; } return (ParamID)-1; };
         auto hit = [&](int note, float vel = .8f, int at = 0) { Event e{}; e.type = Event::kNoteOnEvent; e.noteOn.pitch = (int16)note; e.noteOn.velocity = vel; e.noteOn.noteId = -1; e.sampleOffset = at; ev.addEvent(e); };
@@ -80,6 +91,15 @@ int main(int, char** argv) {
           MemoryStream st; comp->getState(&st); st.seek(0, IBStream::kIBSeekSet, nullptr); check(load(nb::factoryKit(12)) == kResultOk && comp->setState(&st) == kResultOk, "state saves and reloads");
           at = heard[0].size(); hit(nb::kFirstNote); run(60); check(sum(3, at) > 5, "with the kit and its routing"); run(300); reactivate(3, false);
           uint8_t junk[64] = {9, 9, 9}; MemoryStream js; int32 n = 60, w; js.write(&n, 4, &w); js.write(junk, 60, &w); js.seek(0, IBStream::kIBSeekSet, nullptr); check(comp->setState(&js) != kResultOk, "a state that is not ours is refused"); load(nb::factoryKit(0)); run(2); }
+        // 1.0.14: a groove goes with the song and the echo with its tempo, in a host that hands over only what it is asked for
+        { auto song = std::make_unique<nb::Drums>(); { std::lock_guard<std::mutex> g(song->edit); song->kit = nb::factoryKit(20); song->setGroove(20 * 16); } song->follow = true; const auto data = nb::saveState(*song);
+          MemoryStream st; int32 n = (int32)data.size(), w; st.write(&n, 4, &w); st.write((void*)data.data(), n, &w); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); run(300);
+          size_t at = heard[0].size(); run(200); const float stands = sum(0, at); cx.state |= ProcessContext::kPlaying | ProcessContext::kProjectTimeMusicValid; at = heard[0].size(); for (int i = 0; i < 200; ++i) { run(1); cx.projectTimeMusic += kLen / 48000. * cx.tempo / 60; } const float plays = sum(0, at);
+          cx.state = ProcessContext::kTempoValid; cx.projectTimeMusic = 0; check(stands == 0 && plays > 100, "a groove begins with the song");
+          nb::Kit k = nb::factoryKit(0); for (nb::Sound& s : k.pad[0].layer) s.on = 0; nb::Sound& s = k.pad[0].layer[0]; s = nb::Sound(); s.tune = 1000; s.decay = .01f; k.pad[0].fx.delay = 1; k.master[nb::MDlyTime] = 2; k.master[nb::MDlyLevel] = 1; load(k); double off = 0; // an eighth note
+          for (const double bpm : {90., 150.}) { cx.tempo = bpm; run(300); at = heard[0].size(); hit(nb::kFirstNote, 1); run(50); size_t first = at, echo = at + 7200; for (size_t i = at; i < heard[0].size(); ++i) { size_t& loudest = i < at + 4800 ? first : echo; if ((i < at + 4800 || i >= at + 7200) && std::fabs(heard[0][i]) > std::fabs(heard[0][loudest])) loudest = i; }
+            std::printf("      at %.0f BPM the echo comes %.1f ms after its hit\n", bpm, (echo - first) / 48.); off = std::max(off, std::fabs((echo - first) / 48000. - 30 / bpm)); }
+          check(off < .002, "and the echo keeps the song's tempo"); cx.tempo = 120; load(nb::factoryKit(0)); run(300); }
         // the window
         WNDCLASSA wc{}; wc.lpfnWndProc = DefWindowProcA; wc.lpszClassName = "V"; RegisterClassA(&wc); HWND w = CreateWindowA("V", "", WS_POPUP | WS_VISIBLE, 0, 0, 1040, 708, 0, 0, 0, 0);
         for (int k = 0; k < 5; ++k) {

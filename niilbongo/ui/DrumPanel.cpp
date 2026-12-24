@@ -625,7 +625,14 @@ private:
 
     // ---------- typing ----------
     void startTyping(Typing what, const std::wstring& text, const Box& b) { typing = what; win->typeStart(text, (int)((b.x + 4) * scale()), (int)((b.y + 4) * scale()), (int)((b.w - 8) * scale()), (int)((b.h - 8) * scale())); }
-    void typeValue(int c) { if (ctls[c].kind == Switch || field(c).steps > 0) return; typeCtl = c; std::wstring t = valueText(c); Box b = ctls[c].b; if (ctls[c].kind != Number) b = {b.x - 4, b.y + 60, b.w + 8, 30}; else { b.x -= 4; b.w += 8; b.y -= 4; b.h += 8; } startTyping(Value, t, b); }
+    bool readTyped(int c, const char* s, float& v) { // the other way of valueText, and what a person would type
+        const Ctl& k = ctls[c]; while (*s == ' ') ++s;
+        if (k.of == OfSound && (k.field == 20 || k.field == 21)) { if (!readNumber(s, v)) return false; v /= 127; return true; } // a velocity range is typed as 0 to 127
+        if (k.of == OfPad && k.field == 1) return parsePan(s, v);
+        if (k.of == OfPad && k.field == kCharacterField) { const bool note = says(s, "note"); s += std::strcspn(s, "+-.,0123456789"); if (!readNumber(s, v)) return false; v = (note ? -std::fabs(v) : v) / 100; return true; } // "Note 30 %", "Noise 50", "-30"
+        return parseField(field(c), s, v, *value(c));
+    }
+    void typeValue(int c) { if (ctls[c].kind == Switch || field(c).steps > 0) return; typeCtl = c; const std::wstring t = typeWas = valueText(c); Box b = ctls[c].b; if (ctls[c].kind != Number) b = {b.x - 4, b.y + 60, b.w + 8, 30}; else { b.x -= 4; b.w += 8; b.y -= 4; b.h += 8; } startTyping(Value, t, b); }
     void endTyping(bool accepted) {
         if (typing == NoTyping) return; const Typing what = typing; typing = NoTyping; const std::wstring w = win->typeEnd(); if (!accepted) { dirty(); return; }
         std::string t = utf8(w); while (!t.empty() && t.back() == ' ') t.pop_back();
@@ -636,11 +643,8 @@ private:
         else if (what == CategoryName && !t.empty()) { std::string c, name; splitCategory(t + "/x", c, name); Kit k = d.kit; k.kind = UserKit; if (c.empty() || install(k, c).empty()) win->message(L"The category could not be made in Documents/NiilBongo/Kits."); else { d.kit.kind = UserKit; kitCategory = c; } changed(); }
         else if (what == SoundName && !t.empty()) { std::string c, name; splitCategory(t, c, name); if (name.empty()) { dirty(); return; }
             Pad p = pad(); std::snprintf(p.name, sizeof p.name, "%s", name.c_str()); if (!savePadFile(soundsFolder() + (c.empty() ? "" : "/" + safeName(c.c_str())) + "/" + safeName(p.name) + ".niilpad", p)) win->message(L"The sound could not be saved in Documents/NiilBongo/Sounds."); dirty(); }
-        else if (what == Value && typeCtl >= 0 && typeCtl < (int)ctls.size()) { // "1.2 kHz", "450", "-3"
-            const bool range = ctls[typeCtl].of == OfSound && (ctls[typeCtl].field == 20 || ctls[typeCtl].field == 21); float v; // a velocity range is typed as 0 to 127
-            if (range) { char* e; v = std::strtof(t.c_str(), &e) / 127; if (e != t.c_str()) setReal(typeCtl, v); } else if (ctls[typeCtl].of == OfPad && ctls[typeCtl].field == kCharacterField) { // "Note 30 %", "Noise 50", "-30"
-                const size_t at = t.find_first_of("-+0123456789"); if (at != std::string::npos) { v = std::strtof(t.c_str() + at, nullptr) / 100; setReal(typeCtl, t.find("ote") != std::string::npos ? -std::fabs(v) : v); } }
-            else if (parseField(field(typeCtl), t.c_str(), v)) setReal(typeCtl, v);
+        else if (what == Value && typeCtl >= 0 && typeCtl < (int)ctls.size()) { // "1.2 kHz", "450", "-3"; a box that is left as it opened changes nothing
+            float v; if (w != typeWas) { if (readTyped(typeCtl, t.c_str(), v)) setReal(typeCtl, v); else platform::beep(); }
             dirty(); }
     }
 
@@ -1017,7 +1021,7 @@ private:
     std::map<int, std::unique_ptr<Font>> fonts; std::unique_ptr<StringFormat> formats[3];
 #endif
     std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1, seenFx = -1, seenTempo = -1; bool grabGroove = false;
-    int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping;
+    int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping; std::wstring typeWas;
     std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0;
     float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
     std::vector<float> wave; Pad clip; Sound layerClip;

@@ -1,5 +1,6 @@
 // Opens NiilBongo's window, works it with synthetic mouse events and saves pictures. Runs on macOS and on GNUstep.
 #import <AppKit/AppKit.h>
+#include <clocale>
 #include <cstdio>
 #include "../../ui/MacGdi.h"
 #include "../ui/DrumPanel.h"
@@ -10,6 +11,13 @@ struct Host : DrumHost { std::unique_ptr<Drums> d{new Drums}; int edits = 0, dir
 static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
 int main(int argc, char** argv) {
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
+    { char half[16]; setlocale(LC_ALL, "fi_FI.UTF-8"); std::snprintf(half, sizeof half, "%.1f", .5); // the whole test runs in a host that has set a language with a decimal comma: a plugin shares the C library with it
+#ifdef GNUSTEP
+      if (half[1] != ',') printf("      no Finnish language on this machine\n");
+#else
+      check(half[1] == ',', "this host writes 0,5");
+#endif
+    }
     NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 20, 1040, 708) styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]; [w makeKeyAndOrderFront:nil];
     platform::remember("Skin", argc > 2 ? atoi(argv[2]) : 0); platform::remember("Scale", 100);
     Host h; Drums& d = *h.d; d.setSampleRate(48000); { std::lock_guard<std::mutex> g(d.edit); d.kit = factoryKit(0); }
@@ -37,7 +45,13 @@ int main(int argc, char** argv) {
       check(d.kit.pad[2].fx.character > was + .1f && h.dirty > dirty, "dragging Note/Noise moves the pad's character"); d.kit.pad[2].fx.character = was; }
     click(tabAt(1).x, tabAt(1).y); // the Sound tab (the window opens on Quick)
     { const float was = d.kit.pad[2].layer[0].tune; drag({{knobAt(1).x, knobAt(1).y + 14}, {knobAt(1).x, knobAt(1).y - 4}, {knobAt(1).x, knobAt(1).y - 34}}); check(d.kit.pad[2].layer[0].tune > was * 1.05f && h.dirty > 0, "dragging the Tune knob retunes the selected pad"); }
-    click(tabAt(2).x, tabAt(2).y); shot("pad"); click(tabAt(3).x, tabAt(3).y); shot("master");
+    click(tabAt(2).x, tabAt(2).y); shot("pad");
+    { auto type = [&](int knob, const char* text) { [v mouseDown:ev(NSLeftMouseDown, knobAt(knob).x, knobAt(knob).y, NSCommandKeyMask, 1)]; [v mouseUp:ev(NSLeftMouseUp, knobAt(knob).x, knobAt(knob).y, NSCommandKeyMask, 1)]; // Cmd+click opens the box
+          NSTextField* box = nil; for (NSUInteger i = 0; i < [[v subviews] count]; ++i) if ([[[v subviews] objectAtIndex:i] isKindOfClass:[NSTextField class]]) box = [[v subviews] objectAtIndex:i];
+          if (box) [box setStringValue:[NSString stringWithUTF8String:text]]; click(tabAt(2).x, tabAt(2).y); return box != nil; };
+      const PadFx was = d.kit.pad[2].fx; const bool pan = type(1, "30% left"), cutoff = type(8, "1,5"); const PadFx now = d.kit.pad[2].fx; type(8, "450");
+      check(pan && cutoff && std::fabs(now.pan + .3f) < 1e-4f && std::fabs(now.cutoff - 1500) < 1 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < .5f, "values typed into knobs are read as the knobs show them, with a point or a comma"); d.kit.pad[2].fx = was; }
+    click(tabAt(3).x, tabAt(3).y); shot("master");
     { const float was = d.kit.master[MVolume]; drag({knobAt(20), {knobAt(20).x, knobAt(20).y + 20}, {knobAt(20).x, knobAt(20).y + 40}}); check(d.kit.master[MVolume] < was - 1 && h.edits > 0, "dragging the Volume knob tells the host"); }
     { click(tabAt(4).x, tabAt(4).y); const int was = h.edits; drag({knobAt(17), {knobAt(17).x, knobAt(17).y - 20}, {knobAt(17).x, knobAt(17).y - 40}}); shot("touch"); /* 1.0.13: the tuning row */
       check(d.kit.tuning[TuneToms] > .5f && d.kit.tuning[TuneKick] == 0 && h.edits > was, "on Touch, dragging Toms up tunes the toms and tells the host"); d.kit.tuning[TuneToms] = 0; }

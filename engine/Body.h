@@ -41,12 +41,13 @@ namespace bodyscan {
 using Cx = std::complex<double>;
 inline double window(size_t i, size_t n) { const double p = 6.283185307179586 * i / n; return .35875 - .48829 * std::cos(p) + .14128 * std::cos(2 * p) - .01168 * std::cos(3 * p); } // Blackman-Harris: no skirts to mistake for modes
 
-// Pitch of one frame in Hz, or 0. `sure` is how periodic it is, 0..1.
+// Pitch of one frame in Hz, or 0. `sure` is how periodic it is, 0..1. Deeper than 55 Hz, down to a piano's lowest key, it looks only when nothing above repeats itself.
 inline double pitchAt(const std::vector<float>& x, size_t from, double sr, double& sure) {
     const int W = (int)(sr * .035), lo = (int)(sr / 1400), hi = (int)(sr / 55); sure = 0; if (from + W + hi >= x.size()) return 0;
-    std::vector<double> d(hi + 2, 1.); double run = 0, best = 1; int at = 0;
-    for (int t = 1; t <= hi; ++t) { double s = 0; for (int i = 0; i < W; i += 2) { const double q = x[from + i] - x[from + i + t]; s += q * q; } run += s; d[t] = run > 0 ? s * t / run : 1; }
-    for (int t = std::max(2, lo); t < hi; ++t) if (d[t] < .16 && d[t] <= d[t - 1] && d[t] <= d[t + 1]) { best = d[t]; at = t; break; }
+    const int deep = std::max(hi, (int)std::min(sr / 27, (double)(x.size() - from - W - 1))); std::vector<double> d(deep + 2, 1.); double run = 0, best = 1; int at = 0;
+    auto look = [&](int a, int b, int from2) { for (int t = a; t <= b; ++t) { double s = 0; for (int i = 0; i < W; i += 2) { const double q = x[from + i] - x[from + i + t]; s += q * q; } run += s; d[t] = run > 0 ? s * t / run : 1; }
+        for (int t = from2; t < b; ++t) if (d[t] < .16 && d[t] <= d[t - 1] && d[t] <= d[t + 1]) { best = d[t]; at = t; return; } };
+    look(1, hi, std::max(2, lo)); if (!at) look(hi + 1, deep, hi);
     if (!at) for (int t = std::max(2, lo); t < hi; ++t) if (d[t] < best && d[t] <= d[t - 1] && d[t] <= d[t + 1]) { best = d[t]; at = t; }
     if (!at) return 0;
     sure = std::max(0., 1 - best); const double a = d[at - 1], b = d[at], c = d[at + 1], den = a - 2 * b + c; return sr / (at + (den > 1e-12 ? .5 * (a - c) / den : 0));
@@ -73,7 +74,8 @@ inline BodyModel analyseBody(const float* in, size_t count, double rate, bool bl
     for (size_t i = 0; i < len; ++i) x[i] = lookup(src, i * rate / sr);
     { // a phrase or a loop holds several sounds: the body is taken from the fullest one, not from all of them at once
         const int F = 441; const int rows = (int)(len / F); std::vector<double> e(rows); double most = 1e-9; for (int t = 0; t < rows; ++t) { double s = 0; for (int i = 0; i < F; ++i) s += x[(size_t)t * F + i] * x[(size_t)t * F + i]; most = std::max(most, e[t] = s); }
-        std::vector<int> cut; double low = 0, lift = 1e9; for (int t = 0; t < rows; ++t) { if (cut.empty()) { if (e[t] > most * .003) { cut.push_back(t); low = e[t]; lift = e[t]; } continue; } low = std::max(low * .97, e[t]); lift = std::min(lift, e[t] + most * 1e-6);
+        std::vector<int> cut; double low = 0, lift = 1e9; for (int t = 0; t < rows; ++t) { if (cut.empty()) { if (e[t] > most * .003) { cut.push_back(t); low = e[t]; lift = e[t]; } continue; } low = std::max(low * .97, e[t]);
+            lift = std::min(lift, std::max({e[t], e[t - 1], e[std::max(t - 2, cut.back())]}) + most * 1e-6); // three rows in a row: a deep note is quiet between any two of its swings, too
             if (e[t] > lift * 25 && e[t] > most * .02 && t - cut.back() > 8) { int at = t; while (at > cut.back() + 1 && e[at - 1] < e[at] * .7) --at; cut.push_back(at); lift = e[t]; } } // 14 dB up from the quietest moment since the last one
         if (cut.size() > 1 && !blown) { cut.push_back(rows); int best = 0; double top2 = -1; for (size_t k = 0; k + 1 < cut.size(); ++k) { double s = 0; for (int t = cut[k]; t < cut[k + 1]; ++t) s += e[t]; if (cut[k + 1] - cut[k] >= 6 && s > top2) top2 = s, best = (int)k; }
             const size_t a = (size_t)cut[best] * F, b = std::min(len, (size_t)cut[best + 1] * F); if (top2 > 0 && b > a + 2646) { x.erase(x.begin() + (long)b, x.end()); x.erase(x.begin(), x.begin() + (long)a); } }
@@ -84,15 +86,22 @@ inline BodyModel analyseBody(const float* in, size_t count, double rate, bool bl
     const int hop = 882; std::vector<double> f0, sure; std::vector<double> loud;
     for (size_t t = 0; t + 2500 < len; t += hop) { double s, e = 0; const double f = pitchAt(x, t, sr, s); for (int i = 0; i < hop; ++i) e += x[t + i] * x[t + i]; f0.push_back(f); sure.push_back(s); loud.push_back(e); }
     double top = 1e-12; for (double e : loud) top = std::max(top, e);
-    std::vector<double> clear; double total = 0, good = 0; for (size_t i = 0; i < f0.size(); ++i) if (loud[i] > top * 1e-3) { total += std::sqrt(loud[i]); if (f0[i] > 0 && sure[i] > .8) { good += std::sqrt(loud[i]); clear.push_back(f0[i]); } }
-    double ref = 0; const bool pitched = total > 0 && good > .6 * total && clear.size() >= 3; double sway = 0;
-    if (pitched) { std::vector<double> s = clear; std::nth_element(s.begin(), s.begin() + (long)s.size() / 2, s.end()); ref = s[s.size() / 2]; std::sort(s.begin(), s.end()); sway = 1200 * std::log2(s[s.size() * 9 / 10] / s[s.size() / 10]); }
+    std::vector<std::pair<double, double>> clear; double total = 0, good = 0; for (size_t i = 0; i < f0.size(); ++i) if (loud[i] > top * 1e-3) { const double w = std::sqrt(loud[i]); total += w; if (f0[i] > 0 && sure[i] > .8) { good += w; clear.push_back({f0[i], w}); } }
+    double ref = 0; bool pitched = total > 0 && good > .6 * total && clear.size() >= 3; double sway = 0;
+    if (pitched) { std::sort(clear.begin(), clear.end()); auto at = [&](double part) { double w = 0; for (auto& c : clear) if ((w += c.second) >= part * good) return c.first; return clear.back().first; }; ref = at(.5); sway = 1200 * std::log2(at(.9) / at(.1)); } // the loud moments count most
     // 2. a note that bends or shivers is straightened first, so its partials stand still
+    auto focus = [&](const std::vector<float>& v) { // how sharp the lines of one long spectrum are
+        size_t N = 2048; while (N * 2 <= v.size() && N < 131072) N *= 2; std::vector<Cx> g(N); for (size_t i = 0; i < N; ++i) g[i] = i < v.size() ? v[i] * window(i, N) : 0.; fft(g, false);
+        double two = 0, four = 0; for (size_t k = 1; k < N / 2; ++k) { const double e = std::norm(g[k]); two += e; four += e * e; } return four / (two * two + 1e-30); };
     if (pitched && sway > 12 && sway < 2600) {
-        std::vector<double> r(f0.size(), 1.); double last = 1; bool any = false; for (size_t i = 0; i < f0.size(); ++i) { if (f0[i] > 0 && sure[i] > .75 && loud[i] > top * 1e-4) { double q = f0[i] / ref; while (q > last * 1.6) q /= 2; while (q < last / 1.6) q *= 2; if (!any) { for (size_t k = 0; k < i; ++k) r[k] = q; any = true; } last = q; } r[i] = last; }
+        std::vector<double> r(f0.size(), 1.); size_t mid = 0; double off = 9, last = 1; auto known = [&](size_t i) { return f0[i] > 0 && sure[i] > .75 && loud[i] > top * 1e-4; };
+        for (size_t i = 0; i < f0.size(); ++i) if (known(i) && std::fabs(std::log2(f0[i] / ref)) < off) off = std::fabs(std::log2(f0[i] / ref)), mid = i;
+        auto walk = [&](size_t i) { if (known(i)) { double q = f0[i] / ref; while (q > last * 1.6) q /= 2; while (q < last / 1.6) q *= 2; last = q; } r[i] = last; }; // a jump of an octave is a mistake, a slow fall of one is not
+        for (size_t i = mid; i < f0.size(); ++i) walk(i); last = 1; for (size_t i = mid + 1; i-- > 0;) walk(i); // from where it stands on its note, both ways
         std::vector<double> sm(r); for (size_t i = 1; i + 1 < r.size(); ++i) sm[i] = .25 * r[i - 1] + .5 * r[i] + .25 * r[i + 1];
-        std::vector<float> y; y.reserve(len); for (double at = 0; at < (double)len - 2 && y.size() < len; ) { y.push_back(lookup(x, at)); const double c = at / hop; const size_t i = std::min((size_t)c, sm.size() - 1), j = std::min(i + 1, sm.size() - 1); at += 1 / std::clamp(sm[i] + (sm[j] - sm[i]) * (c - i), .2, 5.); }
-        x.swap(y);
+        const double late = .0175 * sr + .5 * sr / ref; // a frame tells the pitch of its middle, not of its start
+        std::vector<float> y; y.reserve(len); for (double at = 0; at < (double)len - 2 && y.size() < len; ) { y.push_back(lookup(x, at)); const double c = std::max(0., (at - late) / hop); const size_t i = std::min((size_t)c, sm.size() - 1), j = std::min(i + 1, sm.size() - 1); at += 1 / std::clamp(sm[i] + (sm[j] - sm[i]) * (c - i), .2, 5.); }
+        if (focus(y) > .85 * focus(x)) x.swap(y); // a chord or a bell can look as if it moved: then it stays as it is
     }
     const size_t n = x.size(); if (n < 2048) return m;
     bool falls = false; { // loud at once and quieter ever after: struck, however long it rings
@@ -103,19 +112,29 @@ inline BodyModel analyseBody(const float* in, size_t count, double rate, bool bl
     size_t N = 16384; while (N > n * 2 && N > 2048) N >>= 1; const size_t half = N / 2; std::vector<double> mag(half, 0.); std::vector<Cx> f(N);
     double wsum = 0; for (size_t i = 0; i < N; ++i) wsum += window(i, N); const size_t step = N / 4, frames = n > N ? (n - N) / step + 1 : 1;
     for (size_t t = 0; t < std::min<size_t>(frames, 60); ++t) { for (size_t i = 0; i < N; ++i) { const size_t k = t * step + i; f[i] = k < n ? x[k] * window(i, N) : 0.; } fft(f, false); for (size_t k = 1; k < half; ++k) mag[k] = std::max(mag[k], 2 * std::abs(f[k]) / wsum); }
-    const double bin = sr / N; std::vector<Peak> found; double big = 0; for (size_t k = 2; k < half; ++k) if (k * bin > 45 && k * bin < 14000) big = std::max(big, mag[k]);
+    const double bin = sr / N; std::vector<Peak> found; const double least = ref > 0 ? std::min(45., ref * .8) : 45; double big = 0; for (size_t k = 2; k < half; ++k) if (k * bin > least && k * bin < 14000) big = std::max(big, mag[k]);
     if (big <= 0) return m;
     std::vector<double> calm(half); { const int w = (int)std::max(12., 60 / bin); std::vector<double> q; for (size_t k = 0; k < half; k += 4) { q.clear(); for (long j = (long)k - w * 2; j <= (long)k + w * 2; j += 2) if (j > 0 && j < (long)half) q.push_back(mag[j]); std::nth_element(q.begin(), q.begin() + (long)q.size() / 2, q.end()); for (size_t j = k; j < std::min(k + 4, half); ++j) calm[j] = q[q.size() / 2]; } }
     for (size_t k = 3; k + 3 < half; ++k) {
-        const double hz = k * bin; if (hz < 45 || hz > 14000 || mag[k] < big * 1.2e-3 || mag[k] <= mag[k - 1] || mag[k] < mag[k + 1] || mag[k] < mag[k - 2] || mag[k] < mag[k + 2] || mag[k] < calm[k] * 3.2) continue;
+        const double hz = k * bin; if (hz < least || hz > 14000 || mag[k] < big * 1.2e-3 || mag[k] <= mag[k - 1] || mag[k] < mag[k + 1] || mag[k] < mag[k - 2] || mag[k] < mag[k + 2] || mag[k] < calm[k] * 3.2) continue;
         { double left = mag[k], right = mag[k]; for (size_t j = k; j-- > 1 && mag[j] <= mag[k] && k - j < 400;) left = std::min(left, mag[j]); for (size_t j = k + 1; j < half && mag[j] <= mag[k] && j - k < 400; ++j) right = std::min(right, mag[j]); if (mag[k] < 3 * std::max(left, right)) continue; } // ripples on a strong partial's skirt are not partials
         const double a = std::log(mag[k - 1] + 1e-12), b = std::log(mag[k]), c = std::log(mag[k + 1] + 1e-12), den = a - 2 * b + c, d = den < 0 ? std::clamp(.5 * (a - c) / den, -.5, .5) : 0;
         found.push_back({(k + d) * bin, std::exp(b - .25 * (a - c) * d), 0});
     }
+    auto has = [&](int m) { for (auto& p : found) if (p.amp > big * .008 && std::fabs(p.hz - m * ref) < std::max(.018 * m * ref, 1.2 * bin)) return true; return false; };
+    if (pitched) for (int h = 1; h <= 3; ++h) if (!has(h)) { // those of a short, deep note are too wide to look like lines
+        size_t at = 0; for (size_t k = std::max<size_t>(2, (size_t)(h * ref * .97 / bin)); k <= (size_t)(h * ref * 1.03 / bin) + 1 && k + 1 < half; ++k) if (mag[k] >= mag[k - 1] && mag[k] >= mag[k + 1] && (!at || mag[k] > mag[at])) at = k;
+        if (at && mag[at] > big * .1) found.push_back({h * ref, mag[at], 0}); }
     if (found.empty()) return m;
-    if (!ref) { // no clear pitch: the ear takes the loudest partial. A bell far up the keyboard stays an octave or two above the key
-        double best = 0; for (auto& p : found) { const double w = p.amp * std::sqrt(p.hz / 1000) / (1 + std::pow(p.hz / 4500, 2)) / (1 + std::pow(70 / p.hz, 4)); if (w > best) { best = w; ref = p.hz; } } while (ref > 1000) ref /= 2; }
-    else { double best = 1e9, at = ref; for (auto& p : found) if (p.amp > big * .03 && std::fabs(std::log2(p.hz / ref)) < best) { best = std::fabs(std::log2(p.hz / ref)); at = p.hz; } if (best < .03) ref = at; }
+    double loudest = 0, stand = 0; for (auto& p : found) loudest = std::max(loudest, p.amp); for (auto& p : found) if (p.amp > loudest * .1 && (!stand || p.hz < stand)) stand = p.hz; // the deepest of the loud partials
+    // One note has its own partial, or, without its deepest ones, the fifth and the seventh. If it is too high to follow, all that is loud stands on whole multiples of the deepest partial.
+    // The partials of a chord or a bell only share a beat far below: there the deepest one goes to the key, so that a chord rings on the note it stands on. High up it stays an octave or two above the key.
+    if (pitched && !has(1) && !(has(5) && has(7))) { for (auto& p : found) pitched &= p.amp < loudest * .1 || std::fabs(p.hz / stand / std::round(p.hz / stand) - 1) < .018; ref = 0; }
+    if (!ref) { // a deep string's first partial is often weak: its fifth and seventh tell of it
+        auto heard = [&](double hz) { for (auto& p : found) if (p.amp > loudest * .03 && std::fabs(p.hz / hz - 1) < .008) return true; return false; };
+        if (!pitched) for (auto& p : found) if (p.amp > loudest * .1) for (int h = 2; h <= 3; ++h) if (const double f = p.hz / h; f > 27 && f < stand && heard(5 * f) && heard(7 * f)) stand = f;
+        ref = stand; while (ref > 1400) ref /= 2; }
+    else { double best = 1e9, at = ref, amp = 0; for (auto& p : found) if (p.amp > big * .03 && std::fabs(std::log2(p.hz / ref)) < best) { best = std::fabs(std::log2(p.hz / ref)); at = p.hz; amp = p.amp; } if (best < .03 || (best < .08 && amp > big * .25)) ref = at; }
     if (pitched) { double w = 0, sum2 = 0; for (auto& p : found) { const double h = std::round(p.hz / ref); if (h < 1 || h > 8 || std::fabs(p.hz / ref / h - 1) > .022) continue; const double q = p.amp / (1 + .15 * h); sum2 += q * std::log2(p.hz / h); w += q; } if (w > 0) ref = std::exp2(sum2 / w); } // a plucked string starts sharp, so no single partial tells its pitch
     if (given > 0) ref = given;
     for (auto& p : found) p.score = p.amp * std::pow(std::max(p.hz, 100.) / 1000, .35);

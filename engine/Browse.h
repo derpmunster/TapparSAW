@@ -35,7 +35,18 @@ struct Tags {
 };
 
 namespace browse {
-inline std::string lower(std::string s) { for (char& c : s) c = (char)std::tolower((unsigned char)c); return s; }
+inline std::string lower(std::string s) { for (char& c : s) if (c >= 'A' && c <= 'Z') c += 32; return s; } // no tolower(): a host's language must not touch the bytes of an ä
+// What a name is searched by (1.17): small letters without their marks. So "äijä" finds "Äijä Bass", which it did not, "aija" does too, and it is the same whether the file's name has an ä as one letter or, from a Mac, as an a and its dots.
+inline std::string plain(const std::string& s) {
+    static const char base[] = "aaaaaaaceeeeiiiidnooooo*ouuuuytsaaaaaaaceeeeiiiidnooooo/ouuuuyty" // U+00C0 to U+00FF
+        "aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiiiiijjkkkllllllllllnnnnnnnnnoooooooorrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs"; // to U+017F
+    static_assert(sizeof base == 193); std::string o; for (size_t i = 0; i < s.size(); ++i) {
+        const unsigned char c = (unsigned char)s[i], d = i + 1 < s.size() ? (unsigned char)s[i + 1] : 0; const bool pair = (d & 0xC0) == 0x80;
+        if (pair && (c == 0xCC || (c == 0xCD && d < 0xB0))) ++i; // a mark by itself: it belongs to the letter before
+        else if (pair && c >= 0xC3 && c <= 0xC5) o += base[(c - 0xC3) * 64 + (d - 0x80)], ++i;
+        else o += c >= 'A' && c <= 'Z' ? (char)(c + 32) : (char)c; }
+    return o;
+}
 inline bool same(const std::string& a, const char* b) { return lower(a) == lower(b); }
 }
 
@@ -97,7 +108,7 @@ struct BrowseFilter {
     bool recent = false;                       // only what was loaded lately (since 1.11)
     int played = 0;                            // 0 both, 1 played only, 2 sequences only
     bool favourites = false;
-    std::string query;                         // in the name or any tag, letters in any case
+    std::string query;                         // in the name or any tag, letters in any case, with or without their marks
     bool any() const { return roles || styles || likes || traits || recent || played || favourites || !query.empty(); }
 };
 enum BrowseList { ByRole, ByStyle, ByLike, ByTrait };
@@ -112,11 +123,11 @@ inline bool browseMatch(const std::string& name, const Tags& t, bool favourite, 
     if (f.played == 2 && !t.sequence) return false;
     if (f.favourites && !favourite) return false;
     if (!f.query.empty()) {
-        const std::string q = browse::lower(f.query); size_t a = 0; // every word must be found
+        const std::string q = browse::plain(f.query), n = browse::plain(name), tags = browse::lower(tagsText(t)); size_t a = 0; // every word must be found
         while (a < q.size()) {
             size_t b = q.find(' ', a); if (b == std::string::npos) b = q.size();
             const std::string w = q.substr(a, b - a); a = b + 1; if (w.empty()) continue;
-            if (browse::lower(name).find(w) == std::string::npos && browse::lower(tagsText(t)).find(w) == std::string::npos) return false;
+            if (n.find(w) == std::string::npos && tags.find(w) == std::string::npos) return false;
         }
     }
     return true;

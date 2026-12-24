@@ -439,3 +439,29 @@ A new random test (`dev/fuzz/UndoFuzz.cpp`): the real window without a screen, a
 - **Result**: 63,000 random actions in 42 sessions, 9,983 changes, all of them back and forth to the byte, 0 failed. The test is part of `dev/fuzz/run.sh`.
 - GitHub's Mac did not build 207fcdd: `sel_isEqual()` wants `<objc/runtime.h>` there. The typing box still waits for its proof.
 
+
+### 2026-12-24, 09:55 to 10:58 UTC: GitHub's answers, and the note of a recording
+
+**GitHub on fd149c1.** Windows stopped at the engine test after half a second: one new check put a whole `Instrument` on the stack, which has 1 MB there. Mac: the typing boxes are proven at last ("a value box: opens, stays, 6 of 6 letters marked, 440 typed gives 440.0 Hz", "Save: asks for a name"), and two new checks failed. One had been fitted to the stand-in Mac here, where the text of a box comes late. The other was real: a Mac gives the name of a dropped file with its marks apart ("a" and two dots), a typed name has them in one letter.
+
+- **The search** took Ä and ä for two letters, so "äijä" did not find an own preset called Äijä Bass. It compares letters without case and marks now (`browse::plain()`), and "aija" finds it too. Names of dropped files are put together (`platform::composed()`).
+- **An arrow key right after the last typed letter** stepped through the list from before that letter. The window looks at the box first (`words()`).
+
+**Which note does a recording sit on in Morph?** Measured with recordings whose notes are known: 491 of pianos, guitars, basses and strings, a real Stratocaster's 88 chords, 97 chords mixed from single notes of pianos and guitars, and 1,330 made-up ones (chords, deep basses, 808s, bells, vibrato, noise). In tune and in their own octave, before and now:
+
+| | before | now |
+|---|---|---|
+| real recordings, in tune | 432 of 491 | 480 |
+| the same, in their own octave | 329 of 491 | 480 |
+| a Stratocaster's chords | 56 of 88 | 88 |
+| chords mixed from real notes | 36 of 97 | 93 |
+| made-up chords, basses, drums, bells | 427 of 842 | 790 |
+
+- **Deep notes**: the pitch was looked for down to 55 Hz only, so the open E of a bass sat an octave or a twelfth off. A second look goes down to 27 Hz when nothing above repeats itself. The cut into single sounds took the quiet moment between two swings of a deep string for a pause.
+- **Chords**: the loudest partial of any note gave the key. It is the deepest partial louder than a tenth of the loudest now, and a still deeper one when its 5th and 7th partial are heard. All the chord's notes stay in the body.
+- **Falling pitch** (808s, toms): the pitch is followed from the note it settles on, in both directions, and the recording is straightened only if that makes its lines sharper.
+- **Vibrato**: what the straightening missed went into knock and breath. A sung note with vibrato had a breath of .90; it has .02 now.
+- Not solved: four piano chords on C2 or with a weak lowest note, and dead notes, which have no pitch.
+- Projects keep the body they have, and the built-in instruments are ready-made: only a recording dropped into 1.17 is heard anew. 121 ms instead of 107 for each.
+
+Tests: engine 289, FL window 151, Mac window here 52, VST3 28 and the validator's 47.

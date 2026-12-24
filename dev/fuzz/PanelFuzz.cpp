@@ -20,7 +20,7 @@ namespace platform {
 int setting(const char* n, int def) { auto i = kept.find(n); return i == kept.end() ? def : i->second; }
 void remember(const char* n, int v) { kept[n] = v; }
 int displayPercent() { return 100; } uint32_t ticks() { return now; }
-std::string documents() { return home + "/Documents"; } std::string desktop() { return home + "/Desktop"; }
+std::string documents() { return home + "/Documents"; } std::string composed(const std::string& name) { return name; } std::string desktop() { return home + "/Desktop"; }
 void reveal(const std::string&) {} void revealFile(const std::string&) {} void beep() {}
 static std::string board; std::string clipboardText() { return dice.one(4) ? std::string("TapparSAW preset\nCutoff = nan") : board; } bool copyText(const std::string& t) { board = t; return true; }
 std::vector<std::string> midiInputs() { if (dice.one(3)) return {}; return {"A-PRO 1", "Something else"}; } std::vector<std::string> flMidiInputs() { return midiInputs(); }

@@ -142,6 +142,21 @@ FL Studio's hint bar, at the top left, shows the name of each preset as you step
 
 A **Mix** at 0 switches an effect off, and it needs no processor time then. When you bring the Mix up again, by hand or in automation, the effect starts empty: a delay echoes only what you play from then on.
 
+## Morph with your own recordings (in the Morph chapter, after the table that says what kind a recording is)
+
+**Every key is in tune.** TapparSAW finds the note in your recording and tunes it, so it doesn't matter which note you recorded.
+
+- **One note**, from a deep bass to a small bell, plays as the key you press.
+- **A chord that is struck or plucked** sits with its lowest note on the key you press, and its other notes come along. Record C minor, press D, and you hear D minor.
+- **A drum or an 808 whose pitch falls** sits on the note it falls to.
+- **A chord that is held, a noise or a voice that talks** has no single note. It gives your synth its tone colour, and the sound stays in tune.
+
+For the clearest result, record one note or one chord and let it ring to its end. A recording in a project of an older version keeps the note it had. Load the file again to have it found anew.
+
+## Finding a preset or a phrase with ä, ö or é in its name (in "Browsing the list", and in "Finding a phrase" on the Axechops page)
+
+The search takes letters with and without their marks: **aija** and **äijä** both find Äijä Bass.
+
 ## Undo and Redo (in the chapter on the window, after "Undo steps back through every kind of change")
 
 A step is something that changed. If you only click a knob without turning it, there is nothing to undo, and Redo keeps what it had. All presets you try in a row are one step. After an Undo the next one you try is a step of its own.

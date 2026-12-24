@@ -206,6 +206,7 @@ std::vector<std::string> flMidiInputs() { // Software\\Image-Line\\FL Studio <n>
     }
     RegCloseKey(root); return best;
 }
+std::string composed(const std::string& name) { return name; }
 std::string documents() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, p); return u8(p); }
 void reveal(const std::string& f) { ShellExecuteW(nullptr, L"open", w16(f).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 void revealFile(const std::string& f) { const std::wstring a = L"/select,\"" + w16(f) + L"\""; ShellExecuteW(nullptr, L"open", L"explorer.exe", a.c_str(), nullptr, SW_SHOWNORMAL); }

@@ -254,11 +254,15 @@ private:
         if (was.p >= 0) { drag = -1; for (int i = 0; i < (int)ctls.size(); ++i) if (ctls[i].p == was.p && ctls[i].t == was.t && ctls[i].view == was.view) drag = i; if (drag < 0) host.endEdit(was.p); } // the knob in the hand stays there, if the new page still has it
         back.reset(); hover = -1; dirty();
     }
+    bool words() { // what was typed into the search box since the last look
+        if (editing == VSeq && chopPage) { const std::string q = utf8(win->searchText()); if (q == chopQuery) return false; chopQuery = q; cs.page = 0; chopRefilter(); return true; }
+        if (editing == VBrowse) { const std::string q = utf8(win->searchText()); if (q == bf.query) return false; bf.query = q; refilter(); top = 0; showPick(); return true; }
+        return false;
+    }
     bool changed() {
         bool c = made(); if (drag < 0 && moved()) { relayout(); c = true; }
         for (int d = ins.steps.exchange(0); d; d += d > 0 ? -1 : 1) { if (!stepFound(d > 0 ? 1 : -1)) stepMenu(d > 0 ? 1 : -1); c = true; } // the controller's Next and Previous buttons: the same as the arrows beside the name
-        if (editing == VSeq && chopPage) { const std::string q = utf8(win->searchText()); if (q != chopQuery) { chopQuery = q; cs.page = 0; chopRefilter(); c = true; } const float at = ins.synth.chopPosition(); if (at != seenChopAt) { seenChopAt = at; hurt(chopRoll()); } const int dk = ins.synth.chopDeckState(); if (dk != seenDeck) { seenDeck = dk; hurt(btn[BChopPlay]); hurt(btn[BChopPause]); } }
-        if (editing == VBrowse) { const std::string q = utf8(win->searchText()); if (q != bf.query) { bf.query = q; refilter(); top = 0; showPick(); c = true; } }
+        c |= words(); if (editing == VSeq && chopPage) { const float at = ins.synth.chopPosition(); if (at != seenChopAt) { seenChopAt = at; hurt(chopRoll()); } const int dk = ins.synth.chopDeckState(); if (dk != seenDeck) { seenDeck = dk; hurt(btn[BChopPlay]); hurt(btn[BChopPause]); } }
         if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { if (k.teach >= controls::TeachPrevious) controls::button(k.teach - controls::TeachPrevious, k.taught); else controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (const int u = k.unheard.exchange(-1); u >= 0 && ins.knobs && controls::learn(u)) c = true; if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
         if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; if (std::fabs(l - seen[b][0]) > .2f || std::fabs(m - seen[b][1]) > .1f) { seen[b][0] = l; seen[b][1] = m; if (editing == VFx) hurt(bandBar(VFx)); else { hurt(bandBar(VComp)); hurt(compBox(b)); } } }
@@ -736,6 +740,7 @@ private:
         const Row& r = rows[found[k]]; if (r.preset) preset(r.preset); else openPreset(r.file); pick = k; if (hearAll) hear(); return true;
     }
     bool key(int k) { // one of PanelEvents::SearchKey. False: it has no use here
+        if (words()) dirty(); // an arrow right after the last letter goes by all of them
         if (editing == VSeq && chopPage) { chopKey(k); return true; }
         if (editing != VBrowse) return false;
         if (k == PanelEvents::Enter || k == PanelEvents::Escape) { const bool had = browsed; endTrying(k == PanelEvents::Enter); win->searchBlur(); return had; } // done with looking: the keys play again
@@ -1100,7 +1105,7 @@ private:
     }
     static std::string numbered(const std::string& name, int k) { return k == 1 ? name : name + " " + std::to_string(k); } // the second one of a name, the third and so on
     static std::string stem(const std::string& path, size_t max) { // file name without extension, cut between characters
-        std::string n = fs::u8path(path).stem().u8string(); if (n.size() < max) return n;
+        std::string n = platform::composed(fs::u8path(path).stem().u8string()); if (n.size() < max) return n;
         size_t k = max - 1; while (k && ((unsigned char)n[k] & 0xC0) == 0x80) --k;
         return n.substr(0, k);
     }

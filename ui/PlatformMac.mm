@@ -168,7 +168,7 @@ public:
         searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; ink(search, h); if (inked) { const int line = std::min(h, (int)std::ceil([[search cell] cellSize].height)); [search setFrame:NSMakeRect(x, y + (h - line) / 2, w, line)]; } // one line high, in the middle of the panel's own field
         [search setStringValue:Gdiplus::nsText(t.c_str())]; if (!cue.empty()) [[search cell] setPlaceholderString:Gdiplus::nsText(cue.c_str())]; [view addSubview:search];
     }
-    std::wstring searchText() const override { return search ? wideOf([search stringValue]) : L""; }
+    std::wstring searchText() const override { NSText* now = search ? [search currentEditor] : nil; return now ? wideOf([now string]) : search ? wideOf([search stringValue]) : L""; }
     void searchBlur() override { if (search && [search currentEditor] && [[view window] firstResponder] == [search currentEditor]) [view giveBack]; }
     void searchEnd() override {
         if (!search) return; searchBlur(); TAPPARSAW_SEARCH* s = search; search = nil; s->ev = nullptr; [NSObject cancelPreviousPerformRequestsWithTarget:s]; [s setDelegate:nil]; [s removeFromSuperview]; [s release];
@@ -237,6 +237,7 @@ std::vector<std::string> flMidiInputs() { // FL Studio for Mac keeps a copy of i
     NSString* f = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Preferences/Image-Line/reg.xml"]; NSData* d = [NSData dataWithContentsOfFile:f];
     return d && [d length] < (64u << 20) ? engine::flInputs(std::string((const char*)[d bytes], [d length])) : std::vector<std::string>();
 }
+std::string composed(const std::string& name) { NSString* s = [NSString stringWithUTF8String:name.c_str()]; return s ? u8([s precomposedStringWithCanonicalMapping]) : name; }
 std::string documents() { NSArray* a = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES); return [a count] ? u8([a objectAtIndex:0]) : u8(NSHomeDirectory()); }
 void reveal(const std::string& f) { [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:f.c_str()]]]; }
 void revealFile(const std::string& f) {

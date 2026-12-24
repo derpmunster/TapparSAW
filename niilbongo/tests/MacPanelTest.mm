@@ -20,14 +20,18 @@ static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate da
 @implementation HostKeys
 - (BOOL)acceptsFirstResponder { return YES; }
 @end
-@interface Wheel : NSObject { @public NSPoint at; CGFloat dy; } // events that nobody can make without a mouse: only what the window asks of them
+@interface Wheel : NSObject { @public NSPoint at; CGFloat dy, dx; NSUInteger held, rolls; BOOL soft, natural; } // events that nobody can make without a mouse: only what the window asks of them
 @end
 @implementation Wheel
 - (NSPoint)locationInWindow { return at; }
 - (CGFloat)deltaY { return dy; }
 - (CGFloat)scrollingDeltaY { return dy; }
-- (BOOL)hasPreciseScrollingDeltas { return NO; }
-- (NSUInteger)modifierFlags { return 0; }
+- (CGFloat)deltaX { return dx; }
+- (CGFloat)scrollingDeltaX { return dx; }
+- (BOOL)hasPreciseScrollingDeltas { return soft; } // a trackpad
+- (BOOL)isDirectionInvertedFromDevice { return natural; } // the Mac's "natural" scrolling, on from the start: it turns every number round
+- (NSUInteger)modifierFlags { return held; }
+- (NSUInteger)momentumPhase { return rolls; }
 @end
 @interface Dragged : NSObject { @public NSPasteboard* board; }
 @end
@@ -101,8 +105,14 @@ int main(int argc, char** argv) {
       bool ok = type(); put("450", @selector(insertNewline:)); ok &= with(host); ok &= type(); put("9", @selector(cancelOperation:)); ok &= with(host); ok &= type(); click(6, 300); ok &= with(host); check(ok, "after a typed value the computer's keys go back to the host's view: Return, Esc or a click beside the box");
       ok = type(); [w makeFirstResponder:other]; ok &= with(other); check(ok, "and stay where a click on the host took them");
       ok = type(); [host removeFromSuperview]; [host release]; click(6, 300); ok &= with(w); check(ok, "nobody gets them if that view has gone meanwhile"); [other removeFromSuperview]; [other release]; d.kit.pad[2] = was; }
-    { const Pad was = d.kit.pad[2]; d.kit.pad[2].fx.cutoff = 450; Wheel* turn = [Wheel new]; turn->at = [v convertPoint:knobAt(8) toView:nil]; turn->dy = 1; [v scrollWheel:(NSEvent*)turn]; const float up = d.kit.pad[2].fx.cutoff; turn->dy = -1; [v scrollWheel:(NSEvent*)turn]; [turn release];
-      check(up > 455 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < 1, "the wheel turns the knob under it, up and down"); d.kit.pad[2] = was; }
+    { const Pad was = d.kit.pad[2]; d.kit.pad[2].fx.cutoff = 450; Wheel* turn = [Wheel new]; turn->at = [v convertPoint:knobAt(8) toView:nil]; turn->dy = 1; [v scrollWheel:(NSEvent*)turn]; const float up = d.kit.pad[2].fx.cutoff; turn->dy = -1; [v scrollWheel:(NSEvent*)turn];
+      check(up > 455 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < 1, "the wheel turns the knob under it, up and down");
+      // 1.1.0: what macOS makes of a wheel and a trackpad
+      const SoundField& f = kPadFields[5]; auto by = [&](float dy, float dx) { d.kit.pad[2].fx.cutoff = 1000; turn->dy = dy; turn->dx = dx; [v scrollWheel:(NSEvent*)turn]; return toNorm(f, d.kit.pad[2].fx.cutoff) - toNorm(f, 1000); }; // how far the knob goes, of its whole way
+      const float whole = by(1, 0), sideways = by(0, 1); turn->held = NSShiftKeyMask; const float fine = by(0, 1), back = by(0, -1); turn->held = 0; turn->natural = YES; const float mouse = by(-1, 0); turn->soft = YES; const float fingers = by(-5, 0); turn->natural = NO; const float plain = by(5, 0); turn->rolls = NSEventPhaseChanged; const float rolls = by(5, 0); [turn release];
+      printf("      a step of the wheel: %.3f of the knob's way, %.3f with Shift. Natural scrolling: %.3f, a trackpad's fingers %.3f, and %.3f after they have left it\n", whole, fine, mouse, fingers, rolls);
+      check(fine > .001f && fine < .4f * whole && std::fabs(fine + back) < 1e-3f && sideways == 0, "with Shift, which turns a Mac's wheel sideways, it goes in fine steps, and sideways alone does nothing");
+      check(std::fabs(mouse - whole) < 1e-3f && std::fabs(fingers - plain) < 1e-3f && fingers > .004f, "with natural scrolling up is still up"); check(rolls == 0, "and a knob stays where the fingers left it"); d.kit.pad[2] = was; }
     const Kit house = d.kit; namespace fs = std::filesystem; std::error_code e; const fs::path mine = fs::u8path(platform::documents()) / "NiilBongo" / "Kits";
     { const char* name = "Pudotettu \xC3\xA4\xC3\xA4ni"; Kit k = factoryKit(3); std::snprintf(k.name, sizeof k.name, "%s", name); k.kind = UserKit; const fs::path file = fs::temp_directory_path() / "niilbongo window test.niilbongo", kept = mine / fs::u8path(std::string(name) + ".niilbongo"); const bool wrote = saveKitFile(file.u8string(), k);
       Dragged* held = [Dragged new]; held->board = [NSPasteboard pasteboardWithName:@"NiilBongo test"];

@@ -24,6 +24,7 @@ The window and your host
 - **All open windows match.** With several NiilBongos open, a look or a window size picked in one is taken over by the others at once.
 - **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.
 - **Two fingers on a touchpad turn them too.** Scroll over a knob with steps, and it moves on by one for each notch, however slowly you scroll.
+- **The wheel on a Mac.** Up turns a knob up now, also with "natural" scrolling, which is on from the start on a Mac. Hold Shift for fine steps, and a knob stays where your fingers leave it on the trackpad.
 - **Your own kits and sounds stay yours.** Save a kit or a sound under a name that another one has, and NiilBongo asks: replace it, keep both, or press Esc for neither. A kit, category or sound that you drop on the window goes beside your own, with a number behind its name. Until now the older one was replaced without a word.
 - **Kits from a newer NiilBongo.** A kit or a sound that a friend made with a later version opens: what your version doesn't have stays silent, and a message says so.
 - **Saving over a kit is safe.** The old file stays until the new one is written whole, also when the disk is full.
@@ -50,7 +51,7 @@ At the end of the same part: A kit that was made with a newer version of NiilBon
 
 ## In "The window", after "Drag a knob up or down. Hold Shift for fine steps."
 
-The mouse wheel, or two fingers on a touchpad, turns the knob under the mouse. *(It always did; the guide never said so.)*
+The mouse wheel, or two fingers on a touchpad, turns the knob under the mouse, with Shift in fine steps. *(It always did on Windows; the guide never said so.)*
 
 ## A sentence to put right, at the end of "The Pad page"
 

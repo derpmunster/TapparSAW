@@ -5,6 +5,13 @@
 #ifndef GNUSTEP
 #import <AudioToolbox/AudioToolbox.h>
 #import <CoreMIDI/CoreMIDI.h>
+#else
+@interface NSObject (Trackpad) // GNUstep knows no trackpad. The test's own events do
+- (BOOL)hasPreciseScrollingDeltas;
+- (BOOL)isDirectionInvertedFromDevice;
+- (CGFloat)scrollingDeltaX;
+- (CGFloat)scrollingDeltaY;
+@end
 #endif
 #include <atomic>
 #include <chrono>
@@ -108,11 +115,14 @@ static BOOL holds(NSView* v, id one) { if ((id)v == one) return YES; for (NSUInt
 - (void)mouseExited:(NSEvent*)e { (void)e; if (ev) ev->onLeave(); [[NSCursor arrowCursor] set]; }
 - (void)rightMouseDown:(NSEvent*)e { const NSPoint p = [self at:e]; if (ev) ev->onRight(p.x, p.y); }
 - (void)scrollWheel:(NSEvent*)e {
-    const NSPoint p = [self at:e]; float d = (float)[e deltaY]; if (!ev) return;
-#ifndef GNUSTEP
-    if ([e hasPreciseScrollingDeltas]) d = (float)[e scrollingDeltaY] * .08f; // trackpads send many small steps
-#endif
-    if ((d = std::clamp(d, -3.f, 3.f))) ev->onWheel(p.x, p.y, d, [e modifierFlags] & NSShiftKeyMask);
+    const NSPoint p = [self at:e]; if (!ev) return; const bool fine = [e modifierFlags] & NSShiftKeyMask; float d = (float)[e deltaY], across = (float)[e deltaX];
+    if ([e respondsToSelector:@selector(hasPreciseScrollingDeltas)] && [e hasPreciseScrollingDeltas]) { // a trackpad: many small steps, in points
+        if ([e momentumPhase] != NSEventPhaseNone) return; // the fingers are off it, and a page would roll on for a while: a knob stays where it was left (NiilBongo 1.1.0; until then it went on turning)
+        d = (float)[e scrollingDeltaY] * .08f; across = (float)[e scrollingDeltaX] * .08f;
+    }
+    if (fine && std::fabs(across) > std::fabs(d)) d = across; // with Shift held macOS turns the wheel sideways, and fine steps never came (1.1.0)
+    if ([e respondsToSelector:@selector(isDirectionInvertedFromDevice)] && [e isDirectionInvertedFromDevice]) d = -d; // "natural" scrolling is for pages: a knob goes up when the fingers or the wheel go up (1.1.0; until then it went down)
+    if ((d = std::clamp(d, -3.f, 3.f))) ev->onWheel(p.x, p.y, d, fine);
 }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)s { (void)s; return NSDragOperationCopy; }
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)s {
@@ -144,9 +154,9 @@ public:
     void cursor(Cursor c) override { if (c == view->shape && c == Arrow) return; view->shape = c; [(c == Hand ? [NSCursor pointingHandCursor] : c == Cross ? [NSCursor crosshairCursor] : c == Sides ? [NSCursor resizeLeftRightCursor] : c == Move ? [NSCursor openHandCursor] : [NSCursor arrowCursor]) set]; }
     void resize(int w, int h) override { [view setFrameSize:NSMakeSize(w, h)]; redraw(); }
     int popup(const std::vector<MenuItem>& items, int x, int y) override {
-        NSMenu* m = build(items); view->chosen = 0; [view retain];
-        [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(x, y) inView:view];
-        const int r = view->chosen; [view release]; return r;
+        NSMenu* m = build(items); TAPPARSAW_VIEW* v = view; v->chosen = 0; [v retain]; // the host may close the window, and delete this object, while the menu is open: then the view is all that is left
+        [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(x, y) inView:v];
+        const int r = v->chosen; [v release]; return r;
     }
     NSMenu* build(const std::vector<MenuItem>& items) {
         NSMenu* m = [[[NSMenu alloc] initWithTitle:@""] autorelease]; [m setAutoenablesItems:NO];

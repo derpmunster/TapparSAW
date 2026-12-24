@@ -86,12 +86,13 @@ class Limiter { // 1.5 ms look-ahead: the gain is already down when a peak arriv
 public:
     void prepare(float rate) { sr = rate; n = std::clamp((int)(.0015f * sr), 8, kMax - 1); for (auto& b : buf) std::fill(b, b + kMax, 0.f); std::fill(need, need + kMax, 1.f); w = 0; g = 1; least = 1; }
     int latency() const { return n - 1; } // samples: the same whether it limits or not, so switching it never moves the drums in time
-    void process(float* L, float* R, int count, bool on = true) {
+    void process(float* L, float* R, int count, bool on = true, bool asBefore = false) { // asBefore: how it was up to 1.0.12, for a kit from then
         const float ceil = on ? .891f : 1e9f, att = 1 - std::exp(-4.f / n), rel = 1 - std::exp(-1 / (.09f * sr)); const int mask = kMax - 1;
         for (int i = 0; i < count; ++i) {
             buf[0][w] = L[i]; buf[1][w] = R[i]; float a = std::max(std::fabs(L[i]), std::fabs(R[i]));
             float between = 0; // 1.0.13: the peak between two samples can be higher than both (up to 3 dB on a crushed sound): the four
-            for (auto& b : buf) for (const auto& t : kBetween) { // points a quarter apart between samples w-8 and w-7, as a true-peak meter reads them
+            if (asBefore) for (auto& b : buf) a = std::max(a, std::fabs(.5625f * (b[(w - 1) & mask] + b[(w - 2) & mask]) - .0625f * (b[w] + b[(w - 3) & mask]))); // (up to 1.0.12: one point half way, by four samples)
+            else for (auto& b : buf) for (const auto& t : kBetween) { // points a quarter apart between samples w-8 and w-7, as a true-peak meter reads them
                 float v = 0; for (int k = 0; k < 16; ++k) v += t[k] * b[(w - 15 + k) & mask]; between = std::max(between, std::fabs(v)); }
             need[w] = a > ceil ? ceil / a : 1; need[(w - 1) & mask] = std::min(need[(w - 1) & mask], need[w]); need[(w - 2) & mask] = std::min(need[(w - 2) & mask], need[w]);
             if (between > ceil) for (int k = 4; k <= 11; ++k) need[(w - k) & mask] = std::min(need[(w - k) & mask], ceil / between); // every sample that makes it
@@ -413,17 +414,18 @@ private:
         }
         if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
         if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
-        { // AGGRO changes the sound, not the loudness (Eetu): a curve that fits the average kit (kept as it was in 1.0.12, for kits
-          // and projects from before), and since 1.0.13 what each kit needs on top of it (Kit::aggroTrim, tools/aggrotrim.py)
+        { // AGGRO changes the sound, not the loudness (Eetu): a curve that fits the average kit, and since 1.0.13 what each kit needs
+          // on top of it (Kit::aggroTrim, tools/aggrotrim.py). Kits and projects from before keep the curve of 1.0.11
+            static const float before[2][11] = {{0.80f, 0.03f, -0.03f, -0.09f, -0.08f, 0, -6.26f, -8.08f, -10.00f, -10.61f, -9.67f}, {1.38f, 0.42f, 0.15f, -0.03f, -0.10f, 0, -3.03f, -4.45f, -6.13f, -6.65f, -5.74f}};
             static const float trims[2][11] = {{1.30f, 0.50f, 0.41f, 0.32f, 0.15f, 0, -5.73f, -7.69f, -9.74f, -10.48f, -9.65f}, {1.97f, 0.94f, 0.61f, 0.35f, 0.14f, 0, -2.55f, -4.07f, -5.86f, -6.50f, -5.69f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
-            const float *trim = trims[kit.fxIndex() == 0 ? 0 : 1], *own = kit.aggroTrim[kit.fxIndex()]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * (kAggroSteps - 1); const int i = std::min(kAggroSteps - 2, (int)x);
+            const float *trim = (kit.room ? trims : before)[kit.fxIndex() == 0 ? 0 : 1], *own = kit.aggroTrim[kit.fxIndex()]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * (kAggroSteps - 1); const int i = std::min(kAggroSteps - 2, (int)x);
             const float db = trim[i] + own[i] + (trim[i + 1] + own[i + 1] - trim[i] - own[i]) * (x - i);
             if (db != 0) { const float g = std::pow(10.f, db / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
         }
         const float vol = m[MVolume] <= -59.9f ? 0 : std::pow(10.f, (m[MVolume] + kit.fxs[kit.fxIndex()].trim) / 20); // 1.0.8: each FX state as loud as the others
         for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
-        sub.process(L, R, n);
-        lim.process(L, R, n, m[MLimit] > .5f); limiting = lim.reduction();
+        if (kit.room) sub.process(L, R, n); else sub.clear(); // a kit from before 1.0.13 keeps its lows, and the limiter it was made with
+        lim.process(L, R, n, m[MLimit] > .5f, !kit.room); limiting = lim.reduction();
         { const int dl = lim.latency(), mask = kLate - 1; /* 1.0.4: the other outputs wait as long as the main pair's limiter, so every pad stays in line */
           for (int c = 2; c < pairs * 2 && c < kOutputs * 2; ++c) { float* o = outs[c] + at; float* b = late[c - 2]; int w = lw; for (int s = 0; s < n; ++s) { b[w] = o[s]; o[s] = b[(w - dl) & mask]; w = (w + 1) & mask; } }
           lw = (lw + n) & mask; }

@@ -533,6 +533,16 @@ int main() {
                 e = 10 * std::log10(e + 1e-20); same &= std::fabs(e - want[n][c]) < .1; std::printf(" %.2f", e); } }
         std::printf("\n"); check(same, "a project from before 1.0.14 keeps its percussion as it was");
     }
+    { // and the whole master section of 1.0.11, the last version published before 1.0.14: its lows, its limiter and AGGRO's levels
+      // (dB of three sounds at three AGGRO settings, as 1.0.11 gives them; niilbongo/dev/old.sh compares whole projects sample by sample)
+        static const char* rows[3] = {"1=22 2=1 5=1 8=0", "1=185 2=0.16 3=0.55 4=0.35 5=0.65 6=0.75 7=0.3 8=10 9=0.02 10=0.2 12=0.2 13=2 14=0.1 17=0.65", "1=45 2=2.5 4=0.12 7=0.75 8=14 9=0.045 10=0.05 17=0.3"}; // a low sine, a snare, a long distorted kick
+        static const double want[3][3] = {{32.21, 29.86, 32.70}, {27.57, 25.78, 24.42}, {42.68, 37.99, 36.88}}; bool same = true; std::printf("      an old project's lows, limiter and AGGRO:");
+        for (int n = 0; n < 3; ++n) for (int a = 0; a < 3; ++a) {
+            Kit old; old.room = 0; Pad& p = old.pad[0]; for (auto& l : p.layer) l.on = 0; p.layer[0] = Sound(); readFields(rows[n], rows[n] + std::strlen(rows[n]), p.layer[0].f(), Sound::kCount); p.layer[0].vary = 0;
+            p.fx = PadFx(); p.fx.note = (float)kFirstNote; p.fx.level = n == 1 ? -6.4f : -9; old.master[MComp] = old.master[MCompPunch] = old.master[MGlue] = .4f; old.master[MTape] = .45f; old.master[MRevLevel] = old.master[MDlyLevel] = 0; old.aggro = a == 0 ? .5f : a == 1 ? .1f : .9f;
+            double e = 1e-20; for (float v : renderPad(old, 0, 1, sr, 1)) e += (double)v * v; e = 10 * std::log10(e); same &= std::fabs(e - want[n][a]) < .05; std::printf(" %.2f", e); }
+        std::printf("\n"); check(same, "a project from before 1.0.13 keeps its lows, its limiter and AGGRO's levels");
+    }
     { // 1.0.14 Character: one knob a pad, from a clear note (-1) over as made (0) to noise (1), as loud all the way and never off its note
         auto hit = [&](const Kit& kit, int i, float c, float st, float seconds) { Kit k = kit; for (auto& l : k.pad[i].layer) l.vary = 0; auto& f = k.pad[i].fx; f.pan = f.reverb = f.delay = 0; f.character = c; f.tune += st; return renderPad(k, i, 1, sr, seconds); };
         auto loud = [&](const std::vector<float>& x) { std::vector<double> e; double a1 = 0, a2 = 0, b1 = 0, b2 = 0; const size_t step = sr / 50; // to the ear: the loudest tenth of a second

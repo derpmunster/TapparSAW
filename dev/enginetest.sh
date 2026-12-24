@@ -33,6 +33,7 @@ for k in range(parts):
 P
 B=(); for f in "$D"/part*.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp; do g++ -std=c++17 -O2 -w -I tests -I . -c "$f" -o "$D/$(basename "$f" .cpp).o" & B+=($!); done
 for b in "${B[@]}"; do wait "$b" || exit 1; done; g++ "$D"/*.o -lpthread -o $D/et || exit 1
+ulimit -s 1024 # a program on Windows has 1 MB for what stands on its stack: a whole Instrument there (3 MB) must fall over here too, not only at GitHub's
 export ET_DIR=$D
 export ET_ALONE=",$(grep -n '^    { // voices on several cores' tests/EngineTest.cpp | cut -d: -f1),"
 P=(); for i in $(seq "$N"); do $D/et > $D/end.$i 2> $D/err.$i & P+=($!); done

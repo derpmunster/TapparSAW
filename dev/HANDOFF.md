@@ -66,7 +66,7 @@ pip install ziglang --break-system-packages;  apt install wine xvfb imagemagick 
 bash dev/wintest.sh        # builds the FL and VST3 plugins into /tmp/b, runs both stand-in hosts and the validator under Wine
 bash dev/fltest.sh "0 1 2" # FL stand-in host in all skins, pictures /tmp/b/n<skin>_*.png
 bash dev/vsttest.sh        # the VST3 in its stand-in host and in the validator; needs third_party/vst3sdk (in a second worktree a link to it is enough)
-bash dev/realhosts.sh      # after it: the VST3 in pluginval at its strictest, two rounds side by side, half a minute; fetches pluginval once, by its hash
+bash dev/realhosts.sh      # after it: the VST3 in two real hosts, Carla (dev/carla.cpp, three block sizes) and pluginval at its strictest, 40 s; fetches both once, by their hashes
 bash dev/mactest.sh        # the Mac window through GNUstep; it shows the end of the list and counts all of it
 bash dev/ci.sh <run id>    # waits for a GitHub build; id: gh api "repos/derpmunster/TapparSAW/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[0].id'
 ```

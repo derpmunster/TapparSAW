@@ -544,3 +544,10 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - Four lines tidied that the compilers warn about: a bool mixed with a number, a negative number shifted, a field nobody used. No sound changes by it.
 - Tests with the lists' lengths in: engine 293, FL window 157, Mac window 56, VST3 32 and the validator's 47, player 22, the app 16 and 15, 3,000 damaged projects, every tool.
 - The handoff had grown to 135 KB, most of it about versions long published. It is 32 KB now, with a table that says where to look; the rest stands word for word in `dev/HISTORY.md`, and `CLAUDE.md` is half as long.
+
+### 2026-12-24, 12:38 to 12:52 UTC: everything read again, a second real host, and a test too big for Windows
+
+- All code that 1.17 has changed since 1.16.0 (engine, both plugins, the app, the window on Windows and Mac) read once more, line by line. Nothing found.
+- `dev/carla.cpp`: the VST3 inside Carla 2.5.10, a real host program, driven as a person would: put in, played, a knob turned, the next preset and Undo in the window, the keyboard under it, the project saved and opened again, in a new TapparSAW too, a pattern at 90 and 180 BPM, a phrase on Play before, during and after the song, put in and taken out six times. 31 checks each with blocks of 64, 512 and 4,096 samples, all passed. `dev/realhosts.sh` runs it beside pluginval, 40 s together.
+- Two things there are Carla's own: it shows every knob of any plugin at 0 until a state comes in (its copy of the values starts at 0), and without a sound card it waits whole milliseconds only, so with blocks of 64 samples the song runs a third too fast.
+- GitHub's Windows stopped at the start of the engine test: the newest block had a whole `Instrument` on the stack, 3 MB where a program on Windows has 1. The same mistake as in the night before, so `dev/enginetest.sh` runs with a stack of 1 MB from now on: it falls over here too, before anything is pushed. All 293 pass with it.

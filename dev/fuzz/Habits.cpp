@@ -1,4 +1,4 @@
-// Every control on every page has to answer to everything a hand does with a knob: a drag, the wheel, a double click, Ctrl and a click to type, Ctrl and a drag for fine steps,
+// Every button has to have a hint, and every control on every page has to answer to everything a hand does with a knob: a drag, the wheel, a double click, Ctrl and a click to type, Ctrl and a drag for fine steps,
 // Alt and a click or the middle button to set it back, and the right button for the host's menu. Until 1.16 the Variance knob on the Axechops page knew neither the wheel nor the double click.
 //   dev/fuzz/run.sh builds and runs it, with a copy of ui/Panel.cpp whose class is open (Open.cpp)
 #define main windowMain
@@ -8,9 +8,12 @@
 struct Asked : Host { int asked = -1; bool paramMenu(int p, PanelWindow&, int, int) override { asked = p; return true; } };
 int main() {
     home = getenv("HOME") ? getenv("HOME") : "/tmp"; for (const char* d : {"/Documents", "/Desktop"}) fs::create_directories(home + d); canClose = false; kept["Scale"] = 100; kept["Keyboard"] = 1; using P = PanelImpl;
-    auto h = std::make_unique<Asked>(); Synth& s = h->ins.synth; panel = Panel::create(nullptr, *h); auto* w = static_cast<P*>(panel); std::map<std::string, std::string> wrong; long tried = 0; std::map<int, int> seen;
+    auto h = std::make_unique<Asked>(); Synth& s = h->ins.synth; panel = Panel::create(nullptr, *h); auto* w = static_cast<P*>(panel); std::map<std::string, std::string> wrong; long tried = 0, buttons = 0; std::map<int, int> seen;
     for (int model : {0, 4, 12, 27}) for (int mode = 0; mode < 2; ++mode) for (int view : {P::VBrowse, P::VSynth, P::VSeq, P::VMorph, P::VFx, P::VUnison, P::VComp, P::VCtl, P::VOsc1, P::VOsc2, P::VOsc3}) for (int chop = 0; chop < (view == P::VSeq ? 2 : 1); ++chop) {
         s.set(InsModel, toNorm(InsModel, (float)model)); s.set(SeqMode, (float)mode); w->changed(); w->endTyping(false); w->chopPage = chop; w->editing = view; w->relayout(); const auto all = w->ctls;
+        for (int b = 0; b < P::BCount; ++b) if (w->visible(b) && w->btn[b].w > 0) { // every button can be hit in its middle, and the line at the bottom says what it does
+            const Box& q = w->btn[b]; ++buttons; const std::string who = "page " + std::to_string(view) + (chop ? ", Axechops" : "") + ", button " + std::to_string(b); if (w->buttonAt(q.x + q.w / 2, q.y + q.h / 2) != b) wrong.emplace(who + ": something else lies over it", ""); w->hover = 1000 + b; if (w->hintText().empty()) wrong.emplace(who + ": no hint", ""); w->hover = -1;
+        }
         for (int i = 0; i < (int)all.size(); ++i) {
             const auto& c = all[i]; if (c.view != view && c.view != P::VStrip) continue; const int p = c.p; float x = c.b.x + c.b.w / 2; const float y = c.b.y + c.b.h / 2, home = s.get(p); auto start = [&](float v) { s.set(p, v); w->changed(); if (c.t == P::Split) x = w->splitX(c); return s.get(p); }; if (c.t == P::Split) x = w->splitX(c); if (w->ctlAt(x, y) < 0) continue; // out of use now
             const std::string who = "page " + std::to_string(view) + (chop ? ", Axechops" : "") + ", " + kParams[p].id; auto fail = [&](const char* what) { wrong.emplace(who + ": " + what, ""); }; if (w->ctlAt(x, y) != i || w->buttonAt(x, y) >= 0) { fail("something else lies over it"); continue; }
@@ -42,5 +45,5 @@ int main() {
             if (way != 1 && std::fabs(freq(k) - defaultNorm(f)) > 1e-4f) wrong.emplace(who + (way ? "Alt and a click does" : "a double click does") + " not set it back", ""); s.set(f, defaultNorm(f));
         }
     }
-    for (auto& f : wrong) printf("FAIL  %s\n", f.first.c_str()); printf("%ld controls tried, %zu different ones, %zu failed\n", tried, seen.size(), wrong.size()); return !wrong.empty();
+    for (auto& f : wrong) printf("FAIL  %s\n", f.first.c_str()); printf("%ld controls tried, %zu different ones, and %ld buttons looked at, %zu failed\n", tried, seen.size(), buttons, wrong.size()); return !wrong.empty();
 }

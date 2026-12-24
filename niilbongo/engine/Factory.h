@@ -9,7 +9,7 @@ namespace nb {
 inline void readFields(const char* s, const char* end, float* f, int count) { // "3=0.5 12=2"
     while (s < end) {
         char* e; const long i = std::strtol(s, &e, 10); if (e == s || *e != '=') break;
-        const float v = std::strtof(e + 1, &e); if (i >= 0 && i < count) f[i] = v; s = e; while (s < end && *s == ' ') ++s;
+        s = e + 1; float v; if (!readNumber(s, v)) break; if (i >= 0 && i < count) f[i] = v; while (s < end && *s == ' ') ++s;
     }
 }
 // role: what the pad is (kick, snare, hat ...), for the demos and the window's colours
@@ -37,8 +37,8 @@ inline Kit factoryKit(int index, std::string* roles = nullptr) {
         const char* s = st == 1 ? ff.room : ff.big; const char* bar = std::strchr(s, '|'); FxState& f = k.fxs[st]; f = k.fxs[2];
         float m[kNumMaster]; std::memcpy(m, k.master, sizeof m); readFields(s, bar ? bar : s + std::strlen(s), m, kNumMaster); std::memcpy(f.master, m + kFxFirst, sizeof f.master);
         for (auto& sd : f.send) sd[0] = sd[1] = 0;
-        for (const char* a = bar ? bar + 1 : ""; *a;) { char* e; const long i = std::strtol(a, &e, 10); if (e == a || *e != ':') break; const float r = std::strtof(e + 1, &e); if (*e != ':') break; const float dl = std::strtof(e + 1, &e);
-            if (i >= 0 && i < kPads) { f.send[i][0] = r; f.send[i][1] = dl; } a = e; while (*a == ' ') ++a; }
+        for (const char* a = bar ? bar + 1 : ""; *a;) { char* e; const long i = std::strtol(a, &e, 10); if (e == a || *e != ':') break; a = e + 1; float r, dl; if (!readNumber(a, r) || *a++ != ':' || !readNumber(a, dl)) break;
+            if (i >= 0 && i < kPads) { f.send[i][0] = r; f.send[i][1] = dl; } while (*a == ' ') ++a; }
     }
     for (int st = 0; st < kFxStates; ++st) k.fxs[st].trim = ff.trim[st];
     static_assert(sizeof k.aggroTrim == sizeof ff.aggro, "one level for each FX state and AGGRO step"); std::memcpy(k.aggroTrim, ff.aggro, sizeof k.aggroTrim); // 1.0.13

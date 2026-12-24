@@ -49,7 +49,7 @@ public:
     }
     bool fromString(const TChar* s, ParamValue& v) const override { // "1.2 kHz", "-3", "35 %"
         char t[128]; UString(const_cast<TChar*>(s), 128).toAscii(t, 128);
-        const int p = pid(info.id); float real; if (!nb::parseParam(p, t, real)) return false;
+        const int p = pid(info.id); float real; if (!nb::parseParam(p, t, real, nb::fromNorm(nb::paramField(p), (float)getNormalized()))) return false;
         v = nb::toNorm(nb::paramField(p), real); return true;
     }
     OBJ_METHODS(DrumParam, Parameter)

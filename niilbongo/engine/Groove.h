@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "Grooves.h"
+#include "Text.h"
 
 namespace nb {
 
@@ -282,10 +283,10 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
     if (g.feel > 0 && swingAs == kAsWritten) for (int i = 0; i < 4; ++i) p.lilt[i] = kLilt[g.lilt][i] * std::min(1.f, humanize);
     for (const char* s = g.hits; *s;) {
         char* e; int pad = (int)std::strtol(s, &e, 10); float push = 0, drift = 0;
-        if (*e == '@') push = std::strtof(e + 1, &e);
-        if (*e == '~') drift = std::strtof(e + 1, &e);
-        const int hand = *e == '^' ? (int)std::strtol(e + 1, &e, 10) : 0;
-        if (*e != ':') break; s = e + 1;
+        s = e; if (*s == '@') readNumber(++s, push);
+        if (*s == '~') readNumber(++s, drift);
+        const int hand = *s == '^' ? (int)std::strtol(s + 1, &e, 10) : 0; if (hand) s = e;
+        if (*s != ':') break; ++s;
         const bool roll = pad >= 100 && pad < 200, legato = pad >= 200 && pad < 300, trip = pad >= 300; pad %= 100; /* 1.0.7: a row numbered pad + 100 is a roll, two thirty-second notes a step */
         const int limit = trip ? p.steps * 3 / 2 : p.steps; /* 1.0.12: a row numbered pad + 300 is on the triplet grid, 24 steps a bar (fills in triplets) */
         const bool fixed = std::fabs(push) >= 20;

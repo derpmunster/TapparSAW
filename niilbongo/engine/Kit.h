@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 #include "FactoryKits.h" // 1.0.13: an older kit's pads find their tuning group by the factory pads' names
+#include "Text.h"
 
 namespace nb {
 
@@ -300,35 +301,40 @@ inline void formatField(const SoundField& f, float v, char* out, int size) {
     else if (u == "x") std::snprintf(out, size, "x%.2f", v);
     else std::snprintf(out, size, "%.2f", v);
 }
-// A typed value in real units: "1.2 kHz", "450", "-3 dB", "35 %", "80 ms". False if there is no number in it.
-inline bool parseField(const SoundField& f, const char* text, float& out) {
-    char* e; float v = std::strtof(text, &e); if (e == text || std::isnan(v)) return false; // "nan" is a number to strtof
-    const std::string rest = e, unit = f.unit;
-    if (rest.find('k') != std::string::npos) v *= 1000;
-    if (rest.find("ms") != std::string::npos) v /= 1000; else if (unit == "%") v /= 100;
+// A typed value in real units: "1.2 kHz", "450", "-3 dB", "35 %", "80 ms", "x1.5", "Off". False if there is no number in it. A number without a unit
+// has the unit that the knob showed (for the value shown), or the other one where only that fits: over "1.20 kHz", "1.5" is 1.5 kHz and "450" is 450 Hz.
+inline bool parseField(const SoundField& f, const char* s, float& out, float shown) {
+    const std::string unit = f.unit; while (*s == ' ') ++s; if ((*s | 32) == 'x') ++s;
+    float v; if (!readNumber(s, v)) { if (unit != "dB" || !says(s, "off")) return false; out = f.lo; return true; }
+    const auto either = [&](float a, float b) { const auto fits = [&](float x) { return x >= f.lo && x <= f.hi; }; return fits(a) || !fits(b) ? a : b; };
+    if (says(s, "k")) v *= 1000;
+    else if (says(s, "ms")) v /= 1000;
+    else if (unit == "Hz" && !says(s, "hz")) v = shown >= 1000 ? either(v * 1000, v) : either(v, v * 1000);
+    else if (unit == "s" && !says(s, "s") && (v == 0 || v >= 1)) v = shown < 1 ? either(v / 1000, v) : either(v, v / 1000); // "0.4" is never a part of a millisecond
+    else if (unit == "%" || says(s, "%") || (unit == "st" && says(s, "c"))) v /= 100; // "-150 cents"
     out = std::clamp(v, f.lo, f.hi); return true;
 }
+inline bool parsePan(const char* s, float& v) { // "30% left", "R 30", "-30", "Centre"
+    const bool left = says(s, "l"), right = says(s, "r"), centre = says(s, "cent"); s += std::strcspn(s, "+-.,0123456789");
+    if (!readNumber(s, v)) { v = 0; return centre; }
+    v = std::clamp((left ? -std::fabs(v) : right ? std::fabs(v) : v) / 100, -1.f, 1.f); return true;
+}
+inline bool isPan(int p) { return p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan; }
 inline void formatParam(int p, float v, char* out, int size) {
     if (p == MDlyTime) { std::snprintf(out, size, "%s", kDelayTimes[std::clamp((int)std::lround(v), 0, 7)]); return; }
     if (p == MLimit || p == MDlyPing) { std::snprintf(out, size, "%s", v > .5f ? "On" : "Off"); return; }
     if (p == kAggroParam) { std::snprintf(out, size, "%d", (int)std::lround(v * 100)); return; }
     if (p == kFxParam) { std::snprintf(out, size, "%s", kFxNames[std::clamp((int)std::lround(v), 0, kFxStates - 1)]); return; }
     if (p >= kTuneParam) { const int c = (int)std::lround(v * 100); if (!c) std::snprintf(out, size, "0 st"); else if (c % 100 == 0) std::snprintf(out, size, "%+d st", c / 100); else std::snprintf(out, size, "%+.2f st", c / 100.f); return; } // 1.0.13: semitones, to the cent
-    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Centre"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
+    if (isPan(p)) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Centre"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
     formatField(paramField(p), v, out, size);
 }
 
-// The other way: what formatParam writes, and what a person would type
-inline bool parseParam(int p, const char* text, float& v) {
-    const SoundField& f = paramField(p); while (*text == ' ') ++text;
-    if (f.steps > 0) for (int i = 0; i <= f.steps; ++i) { char t[64]; const float x = f.lo + (f.hi - f.lo) * i / f.steps; formatParam(p, x, t, sizeof t); if (!std::strcmp(t, text)) { v = x; return true; } }
-    if (!std::strcmp(text, "Centre")) { v = 0; return true; }
-    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "left")) { const float a = (float)std::atof(text); if (std::isnan(a)) return false; v = std::clamp(-a / 100, -1.f, 0.f); return true; }
-    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "right")) { const float a = (float)std::atof(text); if (std::isnan(a)) return false; v = std::clamp(a / 100, 0.f, 1.f); return true; }
-    if (*text == 'x') ++text;
-    if (p == kAggroParam) { char* e; const float a = std::strtof(text, &e); if (e == text || std::isnan(a)) return false; v = std::clamp(a / 100, 0.f, 1.f); return true; }
-    if (p >= kTuneParam) { char* e; const float a = std::strtof(text, &e); if (e == text || std::isnan(a)) return false; v = std::clamp(std::strchr(e, 'c') ? a / 100 : a, -12.f, 12.f); return true; } // "3", "+2.5 st", "-150 ct" or "-150 cents"
-    return parseField(f, text, v);
+// The other way: what formatParam writes, and what a person would type. shown: the value that the knob has now
+inline bool parseParam(int p, const char* s, float& v, float shown) {
+    const SoundField& f = paramField(p); while (*s == ' ') ++s;
+    if (f.steps > 0) for (int i = 0; i <= f.steps; ++i) { char t[64]; const float x = f.lo + (f.hi - f.lo) * i / f.steps; formatParam(p, x, t, sizeof t); if (same(t, s)) { v = x; return true; } }
+    return isPan(p) ? parsePan(s, v) : parseField(f, s, v, shown);
 }
 
 // ---- saving. "NBGO", version, then each list as a count and that many floats, so a newer version can add fields.

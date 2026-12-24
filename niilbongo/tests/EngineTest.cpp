@@ -1,6 +1,7 @@
 // NiilBongo's engine checks, portable: g++ -std=c++17 -O2 niilbongo/tests/EngineTest.cpp -lpthread (from the repository root)
 #include <atomic>
 #include <chrono>
+#include <clocale>
 #include <cstdio>
 #include <set>
 #include <thread>
@@ -282,7 +283,7 @@ int main() {
         check(loadState(*o, st.data(), st.size() - kAfterFlair) && o->kit.fxIndex() == 2 && o->kit.master[MDlyFeed] == .61f && o->kit.fxs[2].trim == 0 && o->kit.fxs[0].master[MRevLevel - kFxFirst] == 0, "a project from before 1.0.8 keeps its effects as they were, as its Mix");
         Kit back; const auto bytes = saveKitAll(d->kit); check(loadKitAll(back, bytes.data(), bytes.size()) && back.fxIndex() == 3 && back.fxs[1].master[MRevSize - kFxFirst] == .12f, "a kit file keeps its four states");
         auto u = std::make_unique<Drums>(); u->setSampleRate(sr); { std::lock_guard<std::mutex> g(u->edit); u->kit = factoryKit(0); } u->set(kFxParam, toNorm(kFxField, 2)); const bool viaHost = u->kit.fxIndex() == 2 && u->kit.master[MRevLevel] > 0;
-        char t[32]; formatParam(kFxParam, 3, t, sizeof t); float back3 = -1; check(viaHost && !std::strcmp(t, "Big") && parseParam(kFxParam, "Room", back3) && back3 == 1, "the host's FX parameter picks a state by name");
+        char t[32]; formatParam(kFxParam, 3, t, sizeof t); float back3 = -1; check(viaHost && !std::strcmp(t, "Big") && parseParam(kFxParam, "Room", back3, 3) && back3 == 1, "the host's FX parameter picks a state by name");
         auto loud = [&](int state) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.applyFx(state); d->setGroove(0); } d->grooveOn = true;
             std::vector<float> L(512), R(512); float* o2[2] = {L.data(), R.data()}; double e2 = 0; for (int at = 0; at < sr * 8; at += 512) { d->render(o2, 1, 512); for (int i = 0; i < 512; ++i) e2 += L[i] * L[i] + R[i] * R[i]; } return 10 * std::log10(e2 + 1e-12); };
         const double l0 = loud(0), l1 = loud(1), l2 = loud(2), l3 = loud(3);
@@ -374,10 +375,33 @@ int main() {
             Kit mine = made; mine.pad[padOf(mine, "Mid Tom")].fx.group = 0; const auto now = saveKit(mine); Kit again; check(same && loadKit(again, now.data(), now.size()) && groupOf(again, "Mid Tom") == 0, "a kit from before 1.0.13 gets its pads' groups; a group set by hand stays as set"); }
         char a[32], b[32], c[32]; formatParam(kTuneParam + TuneToms, 2.5f, a, sizeof a); formatParam(kTuneParam + TuneKick, -3, b, sizeof b); formatParam(kTuneParam + TunePerc, 0, c, sizeof c); float v1 = 0, v2 = 0;
         check(kNumParams == kTuneParam + 5 && kTuneParam == kTouchParam + 6 && paramName(kTuneParam + TuneToms) == "Toms tune" && !std::strcmp(a, "+2.50 st") && !std::strcmp(b, "-3 st") && !std::strcmp(c, "0 st")
-              && parseParam(kTuneParam, "-150 ct", v1) && v1 == -1.5f && parseParam(kTuneParam, "+7", v2) && v2 == 7 && paramDefault(kTuneParam + TuneHats) == 0, "they are host parameters, after the Touch knobs, shown and typed in semitones and cents");
+              && parseParam(kTuneParam, "-150 ct", v1, 0) && v1 == -1.5f && parseParam(kTuneParam, "+7", v2, 0) && v2 == 7 && paramDefault(kTuneParam + TuneHats) == 0, "they are host parameters, after the Touch knobs, shown and typed in semitones and cents");
         { int odd = 0; for (const char* word : {"nan", "-nan", "NAN", "nan %", "nan left", "nan right", "nan ct", "inf", "-inf"}) { // to strtof all of these are numbers
-              for (int p = 0; p < kNumParams; ++p) { float v = 0; if (parseParam(p, word, v)) odd += !(v >= paramField(p).lo && v <= paramField(p).hi); } for (const SoundField& f : kSoundFields) { float v = 0; if (parseField(f, word, v)) odd += !(v >= f.lo && v <= f.hi); } }
+              for (int p = 0; p < kNumParams; ++p) { float v = 0; if (parseParam(p, word, v, 1)) odd += !(v >= paramField(p).lo && v <= paramField(p).hi); } for (const SoundField& f : kSoundFields) { float v = 0; if (parseField(f, word, v, 1)) odd += !(v >= f.lo && v <= f.hi); } }
           check(odd == 0, "whatever is typed into a knob, it stays a number within the knob's range"); }
+    }
+    { // a host may have set a language that writes "0,5", and on a Mac its C library is the plugin's too: until 1.0.14 every kit was cut at its points there
+        const auto all = [] { std::vector<uint8_t> o; for (int k = 0; k < kNumFactoryKits; ++k) { const auto b = saveKitAll(factoryKit(k)); o.insert(o.end(), b.begin(), b.end()); }
+            auto p = std::make_unique<Pattern>(); for (const FactoryGroove& g : kFactoryGrooves) { readGroove(g.number, *p); for (int i = 0; i < p->count; ++i) for (float f : {p->hit[i].at, p->hit[i].vel, p->hit[i].len, (float)p->hit[i].pad}) { const auto* b = (const uint8_t*)&f; o.insert(o.end(), b, b + 4); } } return o; };
+        // a knob set to whatever it can show, shown, and typed back
+        const auto typed = [] { int odd = 0; char a[64], b[64]; for (int p = 0; p < kNumParams; ++p) for (int i = 0; i <= 20; ++i) { const float x = fromNorm(paramField(p), i / 20.f); float v = -1e9f; formatParam(p, x, a, sizeof a); odd += !parseParam(p, a, v, paramDefault(p)); formatParam(p, v, b, sizeof b); odd += std::strcmp(a, b) && std::fabs(v - x) > .001f * std::fabs(x); } return odd; };
+        const auto here = all(); const int oddHere = typed(); const std::string was = std::setlocale(LC_ALL, nullptr); char half[16] = "";
+        for (const char* name : {"fi_FI.UTF-8", "de_DE.UTF-8", "fr_FR.UTF-8", "fi-FI", "German"}) { if (std::setlocale(LC_ALL, name)) std::snprintf(half, sizeof half, "%.1f", .5); if (half[1] == ',') break; }
+        const bool comma = half[1] == ','; const auto there = all(); const int oddThere = typed(); std::setlocale(LC_ALL, was.c_str());
+        if (!comma) std::printf("      no language with a decimal comma on this machine: the next check says little\n");
+        check(!here.empty() && here == there, "a host in a language that writes 0,5 gets the same kits and grooves"); check(!oddHere && !oddThere, "what a knob shows can be typed back, in every language");
+    }
+    { // values as people type them. A number without a unit has the one that the knob shows, or the other one where only that fits
+        struct Typed { const SoundField& f; float shown; const char* text; float want; }; const SoundField &cutoff = kPadFields[5], &decay = kSoundFields[2], &attack = kSoundFields[15], &level = kPadFields[0], &tune = kPadFields[2], &times = kPadFields[3], &reso = kPadFields[6], &punch = kPadFields[9];
+        const Typed list[] = {{cutoff, 20000, "1,5", 1500}, {cutoff, 20000, "1.2k", 1200}, {cutoff, 20000, "450", 450}, {cutoff, 450, "2", 2000}, {cutoff, 450, "300", 300}, {cutoff, 450, "1.2 kHz", 1200}, {cutoff, 5000, "80 Hz", 80},
+            {decay, .35f, "400", .4f}, {decay, .35f, "2", 2}, {decay, .35f, "0,5", .5f}, {decay, 1.5f, "400", .4f}, {decay, 1.5f, "3", 3}, {decay, 1.5f, "80 ms", .08f}, {decay, .35f, "1.2 s", 1.2f}, {attack, 0, "5", .005f}, {attack, .02f, "0", 0},
+            {level, 0, "Off", -60}, {level, 0, "-3,5", -3.5f}, {level, 0, "+2 dB", 2}, {times, 1, "x1,5", 1.5f}, {times, 1, "2", 2}, {tune, 0, "-150 cents", -1.5f}, {reso, 0, "35", .35f}, {punch, 0, "-30 %", -.3f}, {punch, 0, "0,25", .25f}};
+        int odd = 0; for (const Typed& t : list) { float v = -1e9f; const bool read = parseField(t.f, t.text, v, t.shown); if (!read || std::fabs(v - t.want) > 1e-4f * std::max(1.f, std::fabs(t.want))) { ++odd; std::printf("      %s over %g: \"%s\" is %g\n", t.f.name, t.shown, t.text, v); } }
+        { float a = -1, b = -1, c = -1; odd += !parseParam(MDlyTime, "1/8", a, 0) || a != 2 || !parseParam(MDlyTime, "1/8 d", b, 0) || b != 3 || !parseParam(kFxParam, "big", c, 0) || c != 3; } // a knob with steps takes its words, in any letters
+        const std::pair<const char*, float> pans[] = {{"30% left", -.3f}, {"30 left", -.3f}, {"L30", -.3f}, {"r 45", .45f}, {"-20", -.2f}, {"100% right", 1}, {"Centre", 0}, {"center", 0}, {"0", 0}};
+        for (auto& t : pans) { float v = -1e9f; if (!parseParam(kNumMaster + PPan, t.first, v, 0) || std::fabs(v - t.second) > 1e-4f) { ++odd; std::printf("      Pan: \"%s\" is %g\n", t.first, v); } }
+        for (const char* t : {"", " ", "-", ".", ",", "abc", "left"}) { float v; for (int p : {(int)MVolume, kNumMaster + PPan, kNumMaster + PCutoff, kAggroParam, kTuneParam}) if (parseParam(p, t, v, 0)) { ++odd; std::printf("      %s: \"%s\" is a value\n", paramName(p).c_str(), t); } }
+        check(!odd, "typed values are read as people write them");
     }
     { // 1.0.13: hand drums are played by two hands on one skin
         using Stroke = std::pair<double, const char*>;

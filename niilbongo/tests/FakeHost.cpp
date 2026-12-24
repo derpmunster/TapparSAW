@@ -187,6 +187,14 @@ int main(int argc, char** argv) {
     // 1.0.14: Note/Noise on the Quick page is the selected pad's Character; the project keeps it and Undo takes it back
     { pump(900); const float was = saved().pad[2].fx.character; dragTo(e, {knobAt(10), {knobAt(10).x, knobAt(10).y - 38}}); const float now = saved().pad[2].fx.character; pump(900); shot(e, dir, "character"); click(e, 928, 32); pump(200);
       check(now > was + .1f && now <= 1 && saved().pad[2].fx.character == was, "the Note/Noise knob moves the pad's character, Undo takes it back"); }
+    { // values typed into knobs: as the knob shows them, as people write them, and nothing at all when the box is left as it opened
+      pump(900); const auto was = project(); click(e, padAt(0).x, padAt(0).y); click(e, tabAt(2).x, tabAt(2).y); const int cutoff = kNumMaster + PCutoff;
+      auto type = [&](int knob, const wchar_t* text) { const LPARAM at = MAKELPARAM(knobAt(knob).x, knobAt(knob).y); SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON | MK_CONTROL, at); SendMessageA(e, WM_LBUTTONUP, MK_CONTROL, at);
+          const HWND box = FindWindowExW(e, nullptr, L"EDIT", nullptr); if (!box) return PadFx(); if (text) SetWindowTextW(box, text); SendMessageW(box, WM_KEYDOWN, VK_RETURN, 0); pump(80); return saved().pad[0].fx; };
+      const float left = type(1, L"30% left").pan, again = type(1, nullptr).pan, centre = type(1, L"Centre").pan; check(std::fabs(left + .3f) < 1e-4f && again == left && centre == 0, "a panning typed as it is shown goes to its side, and stays when the box is left as it opened");
+      const float comma = type(8, L"1,5").cutoff, bare = type(8, L"450").cutoff, times = type(3, L"x1.5").decay; check(std::fabs(comma - 1500) < 1 && std::fabs(bare - 450) < .5f && std::fabs(times - 1.5f) < 1e-3f, "typed values are read as the knob shows them, with a point or a comma");
+      plug->ProcessParam(cutoff, 40001, REC_UpdateValue | REC_UpdateControl); pump(60); const float odd = saved().pad[0].fx.cutoff; const int before = changes; check(type(8, nullptr).cutoff == odd && changes == before, "Enter in a box that was not changed changes nothing");
+      openProject(was); click(e, tabAt(0).x, tabAt(0).y); play(300); }
     click(e, tabAt(1).x, tabAt(1).y); shot(e, dir, "sound"); click(e, tabAt(2).x, tabAt(2).y); shot(e, dir, "pad"); click(e, tabAt(3).x, tabAt(3).y); shot(e, dir, "master");
     { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);
     // 1.0.3: Undo and Redo: a knob's drag is one step

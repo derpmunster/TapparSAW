@@ -393,7 +393,7 @@ inline float upgrade(int count, int p, float n) {
 
 inline void formatValue(int p, float n, char* out, size_t size) {
     const ParamInfo& i = kParams[p];
-    float v = toReal(p, n);
+    float v = toReal(p, n == n ? n : 0); // a host may ask for the text of what is no number: a list has no entry there
     if (i.kind == Kind::Choice) { std::snprintf(out, size, "%s", i.choices[(int)v]); return; }
     if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { v *= 100; std::snprintf(out, size, i.kind == Kind::Bipolar && std::fabs(v) > .5f ? "%+.0f %%" : "%.0f %%", std::fabs(v) > .5f ? v : 0.f); return; } // no sign before a 0 (1.17; it was "+0 %" and "-0 %")
     if (p == BendRange) { std::snprintf(out, size, "%.0f st", v); return; }

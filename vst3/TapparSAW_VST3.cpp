@@ -118,6 +118,7 @@ public:
     }
 
     void turn(ParamID id, float v, ProcessData& d) {
+        if (v != v) return; v = std::clamp(v, 0.f, 1.f); // here, in noteOn(), express() and press(): what no host should send must not get into the sound
         if (id < (ParamID)engine::NumParams) ins.synth.set((int)id, v);
         else if (id == kBend) ins.synth.setBend((v - .5f) * 2);
         else if (id == kWheel) { if (!knob(1, v, d)) ins.synth.setWheel(v); } // some small keyboards send the wheel's number from a knob
@@ -166,7 +167,7 @@ public:
             for (; more() && e.sampleOffset <= due; ++k) play(e);
             if (pos >= total) break;
             if (more()) to = std::min(to, (int)e.sampleOffset);
-            for (int i = 0; i < moving; ++i) if (Line& x = lines[i]; x.glides && x.open()) { while (x.open() && x.at < to) x.next(); turn(x.id, x.open() ? x.from + (x.to - x.from) * (float)(to - 1 - x.was) / (float)(x.at - x.was) : x.from, d); }
+            for (int i = 0; i < moving; ++i) if (Line& x = lines[i]; x.glides && x.open()) { while (x.open() && x.at < to) x.next(); turn(x.id, x.open() ? x.from + (x.to - x.from) * ((float)(to - 1) - (float)x.was) / ((float)x.at - (float)x.was) : x.from, d); }
             if (out) ins.synth.render(d.outputs[0].channelBuffers32[0] + pos, d.outputs[0].channelBuffers32[1] + pos, to - pos);
             pos = to;
         }
@@ -247,16 +248,17 @@ private:
     static constexpr int kPanelChannel = 16; // past the host's 16 channels, so its notes and the window's never mix
     void clearNotes() { for (auto& n : notes) n = {}; pedalDown = false; ins.synth.setPedal(false); ins.unlight(); }
     void noteOn(int ch, int pitch, int id, float vel, float cents) {
-        engine::VoiceInput in; in.pitchCents = 100.f * pitch + cents; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
+        vel = std::min(vel, 1.f); if (!(std::fabs(cents) < 12000)) cents = 0;
+        engine::VoiceInput in; in.pitchCents = 100.f * std::clamp(pitch, 0, 127) + cents; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
         int v = ins.synth.noteOn(in);
         if (v < 0) { ins.synth.kill(ins.synth.quietest()); v = ins.synth.noteOn(in); }
         if (v >= 0) notes[v] = {ch, pitch, id, true, false, in, in, ++struck};
         ins.light(pitch, true); // for the window's keyboard
     }
     void express(const NoteExpressionValueEvent& e) {
+        if (e.value != e.value) return; const float x = (float)(std::clamp(e.value, 0., 1.) - .5) * 2;
         for (int i = 0; i < Synth::kVoices; ++i) {
             Note& n = notes[i]; if (n.channel < 0 || n.id != e.noteId || n.id == -1 || !ins.synth.active(i)) continue;
-            const float x = (float)(e.value - .5) * 2;
             if (e.typeId == kTuningTypeID) n.now.pitchCents = n.base.pitchCents + x * 12000;
             else if (e.typeId == kBrightnessTypeID) n.now.modX = x;
             else if (e.typeId == kPanTypeID) { n.now.gainL = n.base.gainL * std::min(1.f, 1 - x); n.now.gainR = n.base.gainR * std::min(1.f, 1 + x); }
@@ -264,6 +266,7 @@ private:
         }
     }
     void press(int ch, int pitch, int id, float amount) { // key pressure opens the filter. FL Studio can send a note's Mod X this way
+        if (amount != amount) return; amount = std::clamp(amount, 0.f, 1.f);
         for (int i = 0; i < Synth::kVoices; ++i) { Note& n = notes[i]; if (n.channel != ch || n.pitch != pitch || !(id == -1 || n.id == -1 || n.id == id) || !ins.synth.active(i)) continue; n.now.modX = amount; ins.synth.setInput(i, n.now); }
     }
     bool knob(int cc, float v, ProcessData& d) { // true if the controller's layout has a use for this number

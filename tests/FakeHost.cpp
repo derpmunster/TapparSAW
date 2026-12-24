@@ -21,7 +21,7 @@ static std::string said; /* what FL's hint bar shows */ static double songBeats 
 static TFruityPlug* plug; static TVoiceHandle handles[16], extra[120]; static int kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
 struct Host : TFruityPlugHost {
     intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override { // offers the same kind of right-click menu as FL
-        static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Create automation clip", 0}, {(char*)"Link to controller...", 0}};
+        static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Cr\xC3\xA9" "er un clip d'automation", 0}, {(char*)"Mit Controller verkn\xFCpfen", 0}}; // an FL Studio in another language: in UTF-8, or in Windows' old letters
         if (id == FHD_GetParamMenuEntry) return value < 4 ? (intptr_t)&e[value] : 0;
         if (id == FHD_ParamMenu) { menuParam = (int)index; menuItem = (int)value; }
         if (id == FHD_GetMixingTime && index == 0) { ((TFPTime*)value)->t = songBeats; ((TFPTime*)value)->t2 = songBeats; }
@@ -331,6 +331,10 @@ int main(int argc, char** argv) {
         click(e, 998, 36); all({{743, 103, "Reverb Mix", "effect tile"}, {60, 140, "Distortion Mix", "effect title"}, {93, 182, "Distortion Type", "effect selector"}, {202, 452, "Reverb Mix", "reverb mix"}, {569, 182, "Chorus Type", "chorus type"}, {56, 452, "Reverb Air", "air"}, {294, 262, "Phaser Pan", "phaser pan"}, {807, 256, "Delay Filter", "delay filter"}, {1026, 182, "Delay Routing", "delay routing"}, {916, 452, "Comp Push", "push"}});
         click(e, 933, 36); all({{560, 330, "Morph Amount", "Morph slider"}, {604, 445, "Morph Strike", "strike"}}); click(e, 757, 36); check(ok, "right-click offers FL automation on knobs, sliders, selectors, tabs and tiles");
         menuParam = -1; SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(1071, 36)); check(menuParam == -1, "no menu where nothing can be automated");
+        { static std::wstring words[2]; struct Look { static VOID CALLBACK at(HWND, UINT, UINT_PTR id, DWORD) { // while the menu is open
+              KillTimer(nullptr, id); if (HWND w = FindWindowA("#32768", nullptr)) for (int k : {0, 1}) { wchar_t t[80] = L""; GetMenuStringW((HMENU)SendMessageA(w, 0x01E1 /* MN_GETHMENU */, 0, 0), k + 2, t, 80, MF_BYPOSITION); words[k] = t; } EndMenu(); } };
+          SetTimer(nullptr, 0, 60, Look::at); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(96, 400)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(96, 400));
+          check(words[0] == L"Cr\u00E9er un clip d'automation" && words[1] == L"Mit Controller verkn\u00FCpfen", "FL Studio's own words in a knob's menu read right in other languages too"); }
         { // automation, as FL does it: since version 20 it asks each plugin whether it takes finer numbers (50, FPD_UseIncreasedMIDIResolution), and a clip or a linked controller goes from 0 to 2^30 for one that says yes, and to 65,536 for all others. It also asks that way how far a knob goes
           clipTop = plug->Dispatcher(50, 0, 0) == 1 ? 1 << 30 : 65536; const int was = getp(cut), least = plug->ProcessParam(cut, 0, REC_FromMIDI), most = plug->ProcessParam(cut, clipTop, REC_FromMIDI); const bool asked = least == 0 && most == 65536 && getp(cut) == was;
           bool right = true; int half = 0; for (int i = 0; i <= 100; ++i) { const int v = plug->ProcessParam(cut, clipAt(i / 100.), REC_UpdateValue | REC_FromMIDI | REC_UpdateControl), at = getp(cut); right &= std::abs(at - (int)std::lround(655.36 * i)) < 2 && v == at; if (i == 50) half = at; }

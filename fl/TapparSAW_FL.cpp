@@ -195,7 +195,7 @@ public:
         for (int n = 0; n < 100; ++n) {
             auto* e = (PParamMenuEntry)fl->Dispatcher(HostTag, FHD_GetParamMenuEntry, p, n);
             if (!e || !e->Name) break;
-            MenuItem i{n + 1, std::wstring(e->Name, e->Name + std::strlen(e->Name)), (e->Flags & FHP_Checked) != 0, (e->Flags & FHP_Disabled) != 0}; i.separator = i.text == L"-"; menu.push_back(i);
+            MenuItem i{n + 1, platform::fromHost(e->Name), (e->Flags & FHP_Checked) != 0, (e->Flags & FHP_Disabled) != 0}; i.separator = i.text == L"-"; menu.push_back(i);
         }
         if (menu.empty()) return false;
         menu.push_back(MenuItem::line()); menu.push_back({1000, L"Reset to default"});

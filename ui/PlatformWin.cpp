@@ -206,6 +206,10 @@ std::vector<std::string> flMidiInputs() { // Software\\Image-Line\\FL Studio <n>
     RegCloseKey(root); return best;
 }
 std::string composed(const std::string& name) { return name; }
+std::wstring fromHost(const char* s) {
+    for (const UINT page : {(UINT)CP_UTF8, (UINT)CP_ACP}) if (const int n = MultiByteToWideChar(page, page == CP_UTF8 ? MB_ERR_INVALID_CHARS : 0, s, -1, nullptr, 0); n > 0) { std::wstring w((size_t)n, 0); MultiByteToWideChar(page, 0, s, -1, &w[0], n); w.pop_back(); return w; }
+    return {};
+}
 // Not verified: for a Documents folder on a drive or server that is away right now Windows otherwise answers with nothing, and presets went to a folder beside whatever the host had open last (1.17). Now saving says that it didn't work.
 std::string documents() { for (int id : {CSIDL_PERSONAL, CSIDL_PROFILE}) if (wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, id | CSIDL_FLAG_DONT_VERIFY, nullptr, 0, p) == S_OK && p[0]) return u8(p); return {}; }
 void reveal(const std::string& f) { ShellExecuteW(nullptr, L"open", w16(f).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }

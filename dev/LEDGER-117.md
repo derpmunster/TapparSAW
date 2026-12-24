@@ -629,3 +629,13 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - A sleeping TapparSAW takes .05 millionths of a second for each block: .0005 % of a core at 512 samples.
 - **Another compiler for Windows?** The same engine built by clang (`"speed v1.16.0 here+ClangCL"`) takes 5 % less than by Microsoft's compiler on the same machine: 1.71 % of a core for a chord, 1.80, and 2.22 with 1.16.0. Not worth a change of what every release was built and tested with. Apple Silicon again: 20.0 % less than 1.16.0.
 - **Many in one song**: 24 instances that take turns cost 10 % more each than one alone (their memory no longer fits into the nearest cache). Nothing to win there.
+
+### 2026-12-24, 19:10 to 19:45 UTC: careless hosts under a memory checker
+- **The code between a host and the synth** had only met polite hosts and pluginval. `dev/fuzz/hosts.sh` builds the VST3 and the FL Studio version on Linux with the address and undefined-behaviour checks and puts each into the hands of a careless host: blocks of 0 to 9,000 samples up to the very end of their memory, outputs that are missing, notes ended in any order or twice, places in a block before its start and after its end, numbers that are none, projects cut short or damaged, and the window opened, clicked and closed meanwhile, while another thread asks for sound.
+- What it found, all in the VST3 and all from numbers that no real host should send:
+  - *A note with an endless velocity or a tuning that is no number* went into the sound. The net at the end of the synth caught it (`Synth::rescued`), which costs a moment of silence. Knobs, tempo and place in the song were guarded already; velocity, tuning, key, per-note expression and key pressure are now.
+  - *The text of a value that is no number* was looked up outside of a list of names, and a host that asks for it could have crashed.
+  - Two automation points further apart than a whole number can say made an overflow, without any harm.
+- The FL Studio version: nothing. A fault put back on purpose (a note's levels read after FL has taken them back) is found at once.
+- **FL Studio in French, German or Chinese**: its own entries in a knob's right-click menu went letter by letter from bytes to characters, so "Créer" came out broken. They are read as UTF-8 now, or as Windows' old letters where they are not. (FL Studio's own words, seen only in the stand-in: which of the two it sends is not known here.)
+- pluginval 1.0.4 on GitHub's Windows, sixty runs at level 10 with Microsoft's debugger beside each: none ended badly.

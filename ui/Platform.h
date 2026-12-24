@@ -80,6 +80,7 @@ void remember(const char* name, int value);
 int displayPercent();
 uint32_t ticks(); // ms
 std::string documents();
+std::wstring fromHost(const char* text); // a host's own words, in whatever language it runs: UTF-8, or else the system's old letters
 std::string composed(const std::string& name); // a Mac gives a file's "ä" as an a and its dots: as one letter
 void reveal(const std::string& folder);
 void revealFile(const std::string& file); // shows the file, selected, in Explorer or the Finder

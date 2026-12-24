@@ -251,6 +251,7 @@ std::vector<std::string> flMidiInputs() { // FL Studio for Mac keeps a copy of i
     NSString* f = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Preferences/Image-Line/reg.xml"]; NSData* d = [NSData dataWithContentsOfFile:f];
     return d && [d length] < (64u << 20) ? engine::flInputs(std::string((const char*)[d bytes], [d length])) : std::vector<std::string>();
 }
+std::wstring fromHost(const char* text) { NSString* s = [NSString stringWithUTF8String:text]; return wideOf(s ? s : [NSString stringWithCString:text encoding:NSISOLatin1StringEncoding]); }
 std::string composed(const std::string& name) { NSString* s = [NSString stringWithUTF8String:name.c_str()]; return s ? u8([s precomposedStringWithCanonicalMapping]) : name; }
 std::string documents() { NSArray* a = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES); return [a count] ? u8([a objectAtIndex:0]) : u8(NSHomeDirectory()); }
 void reveal(const std::string& f) { [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:f.c_str()]]]; }

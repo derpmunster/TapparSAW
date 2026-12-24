@@ -4,9 +4,11 @@
 #import <AppKit/AppKit.h>
 #include <dlfcn.h>
 #include <unistd.h>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <thread>
@@ -16,7 +18,8 @@
 #include "../engine/KitSwitch.h"
 using namespace nb;
 static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
-static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
+static const int slow = std::getenv("NB_SLOW") ? std::max(1, std::atoi(std::getenv("NB_SLOW"))) : 1; // only for niilbongo/dev/walls.sh, where everything takes many times as long
+static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s * slow]]; }
 
 static float track[17][256][2]; static TFruityPlug* plug = nullptr; static TVoiceHandle handles[64]; static int changes = 0, lastChanged = -1, resizes = 0, presets = 0, locks = 0; static std::string hinted; static std::vector<TNoteParams> notes;
 struct FL : TFruityPlugHost {
@@ -78,7 +81,7 @@ static int param(const char* name) { char b[256]; for (int i = 0; i < plug->Info
 
 int main(int argc, char** argv) {
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
-    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(120)); printf("FAIL  it hangs\n"); fflush(stdout); _exit(1); }).detach();
+    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(120 * slow)); printf("FAIL  it hangs\n"); fflush(stdout); _exit(1); }).detach();
     void* file = argc > 1 ? dlopen(argv[1], RTLD_NOW | RTLD_LOCAL) : nullptr; if (!file) { printf("FAIL  the plugin opens: %s\n", dlerror()); return 1; }
     auto make = (TFruityPlug * (*)(TFruityPlugHost*, TPluginTag))dlsym(file, "CreatePlugInstance"); static FL fl; plug = make ? make(&fl, 77) : nullptr;
     check(plug && plug->HostTag == 77 && plug->Info && !std::strcmp(plug->Info->LongName, "NiilBongo") && plug->Info->NumParams == kNumParams && presets == kNumFactoryKits, "FL makes an instrument of it"); if (!plug) return 1;
@@ -108,7 +111,8 @@ int main(int argc, char** argv) {
     { const int before = changes, p = param("Pad A3 Cutoff"); [v mouseDown:ev(NSLeftMouseDown, knobAt(8).x, knobAt(8).y, 0)]; for (int y = 0; y <= 60; y += 10) [v mouseDragged:ev(NSLeftMouseDragged, knobAt(8).x, knobAt(8).y + y, 0)]; [v mouseUp:ev(NSLeftMouseUp, knobAt(8).x, knobAt(8).y + 60, 0)];
       check(p >= 0 && changes > before && lastChanged == p && hinted.find("Cutoff") != std::string::npos, "FL hears of a knob that is turned, and shows it in its hint bar");
       click(knobAt(8).x, knobAt(8).y, NSCommandKeyMask); pump(.3); NSTextView* e = box() ? (NSTextView*)[box() currentEditor] : nil; const bool open = e != nil; if (e) { [e insertText:@"1,5 kHz"]; [e doCommandBySelector:@selector(insertNewline:)]; pump(.2); }
-      check(open && !box() && std::fabs(kitOf(project()).pad[2].fx.cutoff - 1500) < 1, "a value can be typed into it, and FL saves it"); }
+      const float typed = kitOf(project()).pad[2].fx.cutoff; printf("      a value's box: %s, %s, 1,5 kHz and Return give %.0f Hz\n", open ? "opens" : "does not open", box() ? "is still there" : "closes", typed);
+      check(open && !box() && std::fabs(typed - 1500) < 1, "a value can be typed into it, and FL saves it"); }
     { click(36, 620); render(200); const float groove = sum[0]; click(36, 620); notes.clear(); click(968, 620); int on = 0; float strong = 0; for (const TNoteParams& n : notes) { float vel; std::memcpy(&vel, &n.Vol, 4); on += n.Note >= kFirstNote && n.Note < kFirstNote + kPads && n.Length > 0 && vel > 0 && vel <= 1; strong = std::max(strong, vel); }
       check(groove > 10 && notes.size() > 10 && on == (int)notes.size() && strong > .5f, "Play starts a groove, and To piano roll hands FL its notes"); }
     show(false); check(!v && [[parent subviews] count] == 0, "FL closes the window, and nothing stays in its own");

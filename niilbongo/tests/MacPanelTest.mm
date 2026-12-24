@@ -2,9 +2,11 @@
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 #include <unistd.h>
+#include <algorithm>
 #include <chrono>
 #include <clocale>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <thread>
 #include "../../ui/MacGdi.h"
@@ -14,7 +16,8 @@
 using namespace nb;
 static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
 struct Host : DrumHost { std::unique_ptr<Drums> d{new Drums}; int edits = 0, dirty = 0; Drums& drums() override { return *d; } void edit(int p, float n) override { d->set(p, n); ++edits; } void stateChanged() override { ++dirty; } void resized(int, int) override {} };
-static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
+static const int slow = std::getenv("NB_SLOW") ? std::max(1, std::atoi(std::getenv("NB_SLOW"))) : 1; // only for niilbongo/dev/walls.sh, where everything takes many times as long
+static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s * slow]]; }
 @interface HostKeys : NSView // a view of the host's that has the computer's keys: the space bar starts its song
 @end
 @implementation HostKeys
@@ -51,7 +54,7 @@ static NSButton* button(NSView* v, NSString* title) { if ([v isKindOfClass:[NSBu
 #endif
 int main(int argc, char** argv) {
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
-    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(240)); printf("FAIL  a menu or a message still waits for somebody\n"); fflush(stdout); _exit(1); }).detach();
+    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(240 * slow)); printf("FAIL  a menu or a message still waits for somebody\n"); fflush(stdout); _exit(1); }).detach();
     { char half[16]; setlocale(LC_ALL, "fi_FI.UTF-8"); std::snprintf(half, sizeof half, "%.1f", .5); // the whole test runs in a host that has set a language with a decimal comma: a plugin shares the C library with it
 #ifdef GNUSTEP
       if (half[1] != ',') printf("      no Finnish language on this machine\n");
@@ -82,6 +85,7 @@ int main(int argc, char** argv) {
     auto knobAt = [](int i) { return NSMakePoint(492 + (i % 7) * 76 + 38, 184 + (i / 7) * 120 + 24); }; // the i-th place of a page's grid
     auto box = [&]() -> NSTextField* { for (NSUInteger i = 0; i < [[v subviews] count]; ++i) if ([[[v subviews] objectAtIndex:i] isKindOfClass:[NSTextField class]]) return [[v subviews] objectAtIndex:i]; return nil; }; // for typing a value or a name
     shot("main");
+    { double least = 1e9; for (int i = 0; i < 10; ++i) { [v setNeedsDisplay:YES]; const auto t = std::chrono::steady_clock::now(); [v display]; least = std::min(least, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count()); } printf("      the whole window is drawn in %.1f ms\n", least); }
     click(padAt(2).x, padAt(2).y); check(run(4800) > .01f, "a click on a pad plays it"); shot("hit"); run(96000);
     { const float was = d.kit.pad[2].fx.character; const int dirty = h.dirty; drag({knobAt(10), {knobAt(10).x, knobAt(10).y - 20}, {knobAt(10).x, knobAt(10).y - 40}}); shot("character"); // 1.0.14, on the Quick page
       check(d.kit.pad[2].fx.character > was + .1f && h.dirty > dirty, "dragging Note/Noise moves the pad's character"); d.kit.pad[2].fx.character = was; }

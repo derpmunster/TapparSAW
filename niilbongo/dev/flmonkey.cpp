@@ -1,7 +1,8 @@
 // The fault hunt in FL Studio's place: the whole plugin for FL (fl/NiilBongo_FL.cpp), its window included, with a pretend FL that plays, stops, drops
 // notes, automates, saves, opens and renders whenever it likes, and a player who can't leave the window alone. It looks for what monkey.cpp looks for,
 // and for what FL would trip over: a voice that is never given back or given back twice, a note's data read after its end (every note has memory of its
-// own, freed with it), sound past the end of a buffer, a value or a note outside its range, a project that is not the same after opening and saving.
+// own, freed with it), sound past the end of a buffer, a value or a note outside its range, other names in its piano roll than the pads have, a call
+// while the kit is locked, a project that is not the same after opening and saving.
 // The project has one to four NiilBongos, which come and go, each with its window open or not; they play into the same mixer tracks.
 // flmonkey <seed> <steps> <folder of its own> [two]: with "two", notes and sound come from a thread of their own, as in FL; such a run can't be repeated.
 #include "Desk.h"
@@ -20,19 +21,23 @@ using Mix = std::lock_guard<std::recursive_mutex>;
 
 struct Note { TVoiceHandle handle; std::unique_ptr<TVoiceParams> says; TFruityPlug* of; bool let = false; };
 static std::map<intptr_t, Note> notes; static intptr_t tags = 0; // the notes FL plays now, by the tag it gave each
+struct Roll { TFruityPlug* of = nullptr; std::string name[128]; void read() { for (int k = 0; k < 128; ++k) { char t[256]; of->GetName(FPN_Semitone, k, 0, t); if (!two) name[k] = t; } } }; static std::map<TPluginTag, Roll> rolls; static int channels = 0; // the names that FL's piano roll shows for each channel: read when the channel comes, and whenever FL hears that they have changed
+static void unlocked(TPluginTag tag) { // FL may save the project or ask for names whenever it is told something, so the kit can't be locked then
+    const auto it = two ? rolls.end() : rolls.find(tag); if (it == rolls.end()) return; std::mutex& m = drums(it->second.of).edit; if (m.try_lock()) m.unlock(); else fault("FL is told something while the kit is locked"); }
 static double beats = 0; static std::atomic<bool> playing{false}; static int tracks = 16; static std::map<int, std::vector<float>> track;
 
 struct FL : TFruityPlugHost {
-    intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override {
-        static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Create automation clip", FHP_Disabled}, {(char*)"Link to controller...", FHP_Checked}};
+    intptr_t _stdcall Dispatcher(TPluginTag tag, intptr_t id, intptr_t index, intptr_t value) override {
+        unlocked(tag); static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Create automation clip", FHP_Disabled}, {(char*)"Link to controller...", FHP_Checked}};
         if (id == FHD_GetParamMenuEntry) { if (index < 0 || index >= kNumParams) fault("a menu for a parameter that doesn't exist"); return value < 4 ? (intptr_t)&e[value] : 0; }
+        if (id == FHD_NamesChanged && value == FPN_Semitone) if (const auto it = rolls.find(tag); it != rolls.end()) it->second.read();
         if (id == FHD_GetMixingTime && index == 0) { auto* t = (TFPTime*)value; t->t = t->t2 = beats; }
         if (id == FHD_AddNotesToPR) { const auto* np = (const TNotesParams*)value; note("  %d notes to the piano roll", np->Count);
             for (int i = 0; i < np->Count; ++i) { const TNoteParams& n = np->NoteParams[i]; float vol; std::memcpy(&vol, &n.Vol, 4); if (n.Position < 0 || n.Length <= 0 || n.Note < 0 || n.Note > 131 || !(vol >= 0 && vol <= 1) || n.Pan < -64 || n.Pan > 64) { fault("a note that FL can't take is sent to the piano roll"); break; } } }
         return 0;
     }
-    void _stdcall OnParamChanged(TPluginTag, int p, int v) override { if (p < 0 || p >= kNumParams || v < 0 || v > 65536) fault("FL is told a parameter or a value that doesn't exist"); }
-    void _stdcall OnHint(TPluginTag, char* s) override { if (!s || std::strlen(s) > 250) fault("a hint FL can't show"); }
+    void _stdcall OnParamChanged(TPluginTag tag, int p, int v) override { unlocked(tag); if (p < 0 || p >= kNumParams || v < 0 || v > 65536) fault("FL is told a parameter or a value that doesn't exist"); }
+    void _stdcall OnHint(TPluginTag tag, char* s) override { unlocked(tag); if (!s || std::strlen(s) > 250) fault("a hint FL can't show"); }
     void _stdcall ComputeLRVol_Old(float&, float&, int, float) override {}
     void _stdcall Voice_Release(intptr_t) override {}
     void _stdcall Voice_Kill(intptr_t tag, BOOL handleToo) override { Mix l(mix); const auto it = notes.find(tag); if (it == notes.end()) { fault("a voice is given back that FL doesn't have"); return; } Note n = std::move(it->second); notes.erase(it); if (n.of != plug) fault("a channel gives back a voice of another"); if (handleToo) n.of->Voice_Kill(n.handle); }
@@ -109,12 +114,12 @@ static void open(const std::vector<uint8_t>& v) { Tape t; t.v = v; plug->SaveRes
 static std::vector<uint8_t> save(TFruityPlug* p) { Tape t; p->SaveRestoreState(&t, 1); return t.v; }
 static void shut() { plug->Dispatcher(FPD_ShowEditor, 0, 0); if (plug->EditorHandle) fault("FL is not told that the window is closed"); }
 static void another() { // a new channel: empty, or a copy of the one in use
-    note("FL adds a NiilBongo"); TFruityPlug* const p = CreatePlugInstance(&fl, (TPluginTag)(plugs.size() + 1)); p->Dispatcher(FPD_SetSampleRate, 0, 48000); if (plug && chance(.5f)) { Tape t; t.v = save(plug); p->SaveRestoreState(&t, 0); } else p->Dispatcher(FPD_SetPreset, pick(kNumFactoryKits), 0);
-    Mix l(mix); plugs.push_back(p); turnTo(p);
+    note("FL adds a NiilBongo"); const TPluginTag tag = (TPluginTag)(1000 + ++channels); TFruityPlug* const p = CreatePlugInstance(&fl, tag); p->Dispatcher(FPD_SetSampleRate, 0, 48000); if (plug && chance(.5f)) { Tape t; t.v = save(plug); p->SaveRestoreState(&t, 0); } else p->Dispatcher(FPD_SetPreset, pick(kNumFactoryKits), 0);
+    Mix l(mix); rolls[tag].of = p; rolls[tag].read(); plugs.push_back(p); turnTo(p);
 }
 static void away() { // the channel in use is deleted, its notes first
     note("FL deletes a NiilBongo"); Mix l(mix); for (auto it = notes.begin(); it != notes.end();) if (it->second.of == plug) { plug->Voice_Kill(it->second.handle); it = notes.erase(it); } else ++it;
-    plugs.erase(std::find(plugs.begin(), plugs.end(), plug)); plug->DestroyObject(); if (Paper::last) fault("the window is still there after the plugin"); if (!plugs.empty()) turnTo(plugs[pick((int)plugs.size())]);
+    plugs.erase(std::find(plugs.begin(), plugs.end(), plug)); rolls.erase(plug->HostTag); plug->DestroyObject(); if (Paper::last) fault("the window is still there after the plugin"); if (!plugs.empty()) turnTo(plugs[pick((int)plugs.size())]);
 }
 static void act() {
     if (plugs.size() > 1 && chance(.1f)) turnTo(plugs[pick((int)plugs.size())]);
@@ -141,7 +146,8 @@ int main(int argc, char** argv) {
     std::thread other; if (two) other = std::thread([] { g.seed(seed + 1000); while (!done) mixer(); });
     for (; step < steps && faults < 3; ++step) { act();
         for (TFruityPlug* p : plugs) { Drums& d = drums(p); if (two) { std::lock_guard<std::mutex> l(d.edit); if (!sane(d.kit)) fault("a knob is out of its range"); continue; }
-            if (!d.edit.try_lock()) { fault("the lock was not given back"); faults = 3; break; } d.edit.unlock(); if (!sane(d.kit)) { fault("a knob is out of its range"); switchKit(d, factoryKit(0)); } } }
+            if (!d.edit.try_lock()) { fault("the lock was not given back"); faults = 3; break; } d.edit.unlock(); if (!sane(d.kit)) { fault("a knob is out of its range"); switchKit(d, factoryKit(0)); }
+            Roll& r = rolls[p->HostTag]; for (int k = 0; k < 128; ++k) if (r.name[k] != keyName(d.kit, k)) { char t[160]; std::snprintf(t, sizeof t, "FL's piano roll shows \"%s\" on key %d, and it is \"%s\"", r.name[k].c_str(), k, keyName(d.kit, k)); fault(t); r.read(); break; } } }
     done = true; if (other.joinable()) other.join();
     note("the end: every note is let go"); { Mix l(mix); for (auto& n : notes) if (!n.second.let) { n.second.let = true; n.second.of->Voice_Release(n.second.handle); } } sound(); sound(); if (!notes.empty()) { char t[80]; std::snprintf(t, sizeof t, "%d voices were never given back to FL", (int)notes.size()); fault(t); }
     while (!plugs.empty()) away(); if (Paper::here) fault("a window is still there after the plugins"); std::printf("seed %u: %ld steps, %d notes, %ld drawing calls, %d faults\n", seed, step, (int)tags, Gdiplus::drawn, faults); return faults != 0;

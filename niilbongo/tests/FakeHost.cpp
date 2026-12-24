@@ -26,6 +26,7 @@ static TFruityPlug* plug; static TVoiceHandle handles[2048], *const extra = hand
 static int prCount = 0, prNote = -1, prPos = -1; static std::vector<TNoteParams> prNotes; // what reached the piano roll
 static int numPresets = 0; // how many presets the plugin told FL it has
 static double songBeats = 0; static bool songOn = false; // the song's place, as FL tells it
+static int namesTold = 0; static std::string roll[128]; // how often FL was told of new names for its piano roll, and the names that it read then
 struct Host : TFruityPlugHost {
     intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override { // offers the same kind of right-click menu as FL
         static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Create automation clip", 0}, {(char*)"Link to controller...", 0}};
@@ -33,6 +34,7 @@ struct Host : TFruityPlugHost {
         if (id == FHD_ParamMenu) { menuParam = (int)index; menuItem = (int)value; }
         if (id == FHD_SetNumPresets) numPresets = (int)value;
         if (id == FHD_AddNotesToPR) { const auto* np = (const TNotesParams*)value; prCount = np->Count; prNote = np->Count ? np->NoteParams[0].Note : -1; prPos = np->Count ? np->NoteParams[np->Count - 1].Position : -1; prNotes.assign(np->NoteParams, np->NoteParams + np->Count); }
+        if (id == FHD_NamesChanged && value == FPN_Semitone) { ++namesTold; for (int k = 0; k < 128; ++k) { char t[256]; plug->GetName(FPN_Semitone, k, 0, t); roll[k] = t; } } // it may read them at once
         if (id == FHD_GetMixingTime && index == 0) { ((TFPTime*)value)->t = songBeats; ((TFPTime*)value)->t2 = songBeats; }
         return 0;
     }
@@ -230,6 +232,14 @@ int main(int argc, char** argv) {
       const float comma = type(8, L"1,5").cutoff, bare = type(8, L"450").cutoff, times = type(3, L"x1.5").decay; check(std::fabs(comma - 1500) < 1 && std::fabs(bare - 450) < .5f && std::fabs(times - 1.5f) < 1e-3f, "typed values are read as the knob shows them, with a point or a comma");
       plug->ProcessParam(cutoff, 40001, REC_UpdateValue | REC_UpdateControl); pump(60); const float odd = saved().pad[0].fx.cutoff; const int before = changes; check(type(8, nullptr).cutoff == odd && changes == before, "Enter in a box that was not changed changes nothing");
       openProject(was); click(e, tabAt(0).x, tabAt(0).y); play(300); }
+    { // 1.1.0: FL hears when a key of its piano roll has another name. Until then it heard only of a kit that was picked in the window: a pad kept its old name there when it was renamed or got another note, and so did a whole kit when a project was opened
+      pump(900); const auto was = project(); bool all = true; click(e, padAt(0).x, padAt(0).y); click(e, tabAt(2).x, tabAt(2).y); namesTold = 0;
+      auto heard = [&](const char* after, int times = 1) { const Kit k = saved(); int off = 0; for (int key = 0; key < 128; ++key) off += roll[key] != keyName(k, key); if (namesTold != times || off) { all = false; printf("      after %s FL was told %d times, and shows %d wrong names\n", after, namesTold, off); } namesTold = 0; };
+      auto turn = [&](int knob) { POINT p = knobAt(knob); ClientToScreen(e, &p); SendMessageA(e, WM_MOUSEWHEEL, MAKEWPARAM(0, 120), MAKELPARAM(p.x, p.y)); pump(20); };
+      click(e, 520, 86); if (const HWND box = FindWindowExW(e, nullptr, L"EDIT", nullptr)) { SetWindowTextW(box, L"Hyv\u00e4"); SendMessageW(box, WM_KEYDOWN, VK_RETURN, 0); } pump(80); heard("a pad was renamed"); all &= roll[kFirstNote] == "Hyv\xC3\xA4";
+      turn(19); heard("a pad got another note"); all &= roll[kFirstNote].empty() && roll[kFirstNote + 1] == "Hyv\xC3\xA4"; turn(0); click(e, tabAt(0).x, tabAt(0).y); turn(1); heard("two knobs were turned", 0);
+      dragTo(e, {padAt(0), {padAt(0).x + 20, padAt(0).y}, padAt(5)}); pump(20); heard("two pads changed places"); click(e, 460, 32); pump(900); heard("the next kit"); click(e, 928, 32); pump(200); heard("Undo"); int program = 0xC0 | 5 << 8; plug->MIDIIn(program); heard("a program change"); openProject(was); heard("a project was opened");
+      check(all, "FL's piano roll shows the pads' names as they are now, and is told once for each change"); }
     { // 1.1.0: the computer's keys are the host's. A box for typing borrows them and gives them back to whoever had them; until then they fell to NiilBongo's window, and the host's space bar was dead until a click on it
       const auto was = project(); const HWND song = CreateWindowA("H", "song", WS_CHILD | WS_VISIBLE, 0, 0, 8, 8, w, 0, 0, 0), desk = CreateWindowA("H", "desk", WS_CHILD | WS_VISIBLE, 8, 0, 8, 8, w, 0, 0, 0); click(e, tabAt(2).x, tabAt(2).y);
       auto box = [&] { return FindWindowExW(e, nullptr, L"EDIT", nullptr); }; auto type = [&] { SetFocus(song); const LPARAM at = MAKELPARAM(knobAt(8).x, knobAt(8).y); SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON | MK_CONTROL, at); SendMessageA(e, WM_LBUTTONUP, MK_CONTROL, at); pump(40); return box() && GetFocus() == box(); };

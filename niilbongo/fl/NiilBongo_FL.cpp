@@ -72,6 +72,7 @@ public:
         int32_t mark[2] = {}; if (n >= sizeof mark) std::memcpy(mark, data.data() + n - sizeof mark, sizeof mark);
         const int32_t knows = mark[0] == kNotesTag ? mark[1] : 1; lowNotes = knows & 1; oldStrengths = !(knows & 2); deafToKnobs = !(knows & 4); // no mark: saved by 1.0.13 or older
         if (deafToKnobs) { Lock l(m); knobs = {}; d.bend = 0; }
+        tellNames(); // FL's own Undo and its presets come this way too, with the piano roll open
     }
     void _stdcall GetName(int section, int index, int value, char* name) override {
         if (!name) return;
@@ -79,7 +80,7 @@ public:
         if (section == FPN_Preset && index >= 0 && index < kNumFactoryKits) std::snprintf(name, 64, "%s", kFactoryKits[kitAt(index)].name);
         else if (section == FPN_Param && index >= 0 && index < kNumParams) std::strcpy(name, paramName(index).c_str());
         else if (section == FPN_ParamValue && index >= 0 && index < kNumParams) formatParam(index, fromNorm(paramField(index), value / (float)kScale), name, 64);
-        else if (section == FPN_Semitone && index >= 0 && index < 128) { for (const Pad& p : d.kit.pad) if ((int)p.fx.note == index && !p.empty()) { std::snprintf(name, 24, "%s", p.name); break; } } // pad names in the piano roll
+        else if (section == FPN_Semitone && index >= 0 && index < 128) { std::lock_guard<std::mutex> g(d.edit); std::snprintf(name, 24, "%s", keyName(d.kit, index)); } // pad names in the piano roll
     }
     int _stdcall ProcessEvent(int id, int value, int flags) override {
         if (id == FPE_Tempo) { float bpm; std::memcpy(&bpm, &value, 4); d.setTempo(bpm); }
@@ -157,8 +158,9 @@ public:
         return true;
     }
     void edit(int p, float n) override { d.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); if (p == kFxParam) kitChanged(); } // 1.0.8: a state moves the master's and the pads' knobs too
-    void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); }
-    void kitChanged() override { for (int p = 0; p < kNumParams; ++p) fl->OnParamChanged(HostTag, p, toInt(p)); fl->Dispatcher(HostTag, FHD_NamesChanged, 0, FPN_Semitone); }
+    void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); tellNames(); }
+    void kitChanged() override { for (int p = 0; p < kNumParams; ++p) fl->OnParamChanged(HostTag, p, toInt(p)); tellNames(); }
+    void tellNames() { if (names.changed(d)) fl->Dispatcher(HostTag, FHD_NamesChanged, 0, FPN_Semitone); } // 1.1.0: until then FL heard of another kit picked here, but not of a pad that was renamed or given another note
     void resized(int, int) override { fl->Dispatcher(HostTag, FHD_EditorResized, 0, 0); }
     bool paramMenu(int p, PanelWindow& w, int x, int y) override { // FL's own entries: automation clip, link to controller, ...
         std::vector<MenuItem> menu;
@@ -240,6 +242,7 @@ private:
     bool lowNotes = false; // a project from 1.0.13 or older: its notes five octaves under the pads still play (noteOf)
     bool oldStrengths = false; // and its velocities are read as they were then (strengthOf)
     bool deafToKnobs = false;  // a project from before 1.1.0, whose channel's knobs did nothing: they still don't (Knobs)
+    KeyNames names; // the pads' names as FL was told last
     Drums d;
     struct Init { Init(FLDrums& f) { for (int i = 0; i < kOutputs * 2; ++i) f.outs[i] = f.buf[i]; } } init{*this};
 };

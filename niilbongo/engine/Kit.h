@@ -217,6 +217,10 @@ struct Kit {
         fx = 2;
     }
 };
+
+// What a host's piano roll calls a key: the name of the first pad on that note that has one, or nothing
+inline const char* keyName(const Kit& k, int note) { for (const Pad& p : k.pad) if ((int)p.fx.note == note && p.name[0]) return p.name; return ""; }
+
 // The states in a file or a project, after the kit: "FXS1", which is in, then the four. The current one is taken from the kit as it stands.
 inline void putFx(std::vector<uint8_t>& o, const Kit& k) {
     struct { int32_t tag, in; FxState s[kFxStates]; } c; c.tag = 0x31535846; c.in = k.fxIndex(); std::memcpy(c.s, k.fxs, sizeof c.s); k.captureFx(c.s[c.in]);

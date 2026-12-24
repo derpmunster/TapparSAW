@@ -34,4 +34,15 @@ inline void switchKit(Drums& d, const Kit& k) {
     g.unlock(); d.makeReady(); ++d.revision; // 1.1.0: a kit with cinematic hits finds their engines ready
 }
 
+// 1.1.0: whether a key of the host's piano roll has another name (keyName in Kit.h) since the last time this was asked: another kit,
+// or a pad that was renamed, moved or given another note. Then the wrapper tells its host. Not while d.edit is held
+struct KeyNames {
+    std::string last; // the pads' notes and names
+    bool changed(Drums& d) {
+        const std::lock_guard<std::mutex> g(d.edit); std::string now;
+        for (const Pad& p : d.kit.pad) if (p.name[0]) { now += std::to_string((int)p.fx.note); now += p.name; now += '\n'; }
+        if (now == last) return false; last.swap(now); return true;
+    }
+};
+
 } // namespace nb

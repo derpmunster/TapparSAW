@@ -173,7 +173,7 @@ public:
         if (got <= 0 || !nb::loadState(d, data.data(), (size_t)got)) return kResultFalse;
         int32_t list[2] = {}; if (got >= (TSize)sizeof list) std::memcpy(list, data.data() + got - sizeof list, sizeof list); if (list[0] == kListTag && list[1] >= 0 && list[1] < nb::kNumFactoryKits) listed = list[1];
         fresh = (int)rate; opened = clock(); sync();
-        if (componentHandler) componentHandler->restartComponent(kParamValuesChanged);
+        if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); tellNames();
         return kResultOk;
     }
     tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override { // the host's own list and knobs, and what its automation did
@@ -184,6 +184,16 @@ public:
         const tresult r = SingleComponentEffect::setParamNormalized(id, v); bool old = synced != d.revision; for (int i = 0; i < nb::kNumParams && !old; ++i) old = std::fabs(getParamNormalized(vid(i)) - d.get(i)) > 1e-4;
         if (old) readAgain(); return r;
     }
+    // 1.1.0: the pads' names, for the piano roll of a host that shows them. They are those of the kit that plays, whichever program the host asks about: some only ever ask about the first
+    tresult PLUGIN_API hasProgramPitchNames(ProgramListID list, int32 program) override { return list == (ProgramListID)kKitParam && program >= 0 && program < nb::kNumFactoryKits ? kResultTrue : kResultFalse; }
+    tresult PLUGIN_API getProgramPitchName(ProgramListID list, int32 program, int16 key, String128 name) override {
+        name[0] = 0; if (hasProgramPitchNames(list, program) != kResultTrue) return kResultFalse;
+        std::string is; { std::lock_guard<std::mutex> g(d.edit); is = nb::keyName(d.kit, key); } letters(name, is.c_str()); return is.empty() ? kResultFalse : kResultTrue;
+    }
+    // 1.1.0: whose programs a MIDI program change turns: on every channel the kits. Some hosts send none until they are told
+    tresult PLUGIN_API getUnitByBus(MediaType type, BusDirection dir, int32 bus, int32 channel, UnitID& unit) override {
+        if (type != kEvent || dir != kInput || bus != 0 || channel < 0 || channel > 15) return kResultFalse; unit = kRootUnitId; return kResultTrue;
+    }
     tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue v, String128 s) override { return SingleComponentEffect::getParamStringByValue(id, v >= 0 ? std::min(v, 1.) : 0, s); } // 1.0.14: the SDK's list of kits throws at a value below 0, or at none
     IPlugView* PLUGIN_API createView(FIDString name) override;
 
@@ -192,7 +202,7 @@ public:
     void beginEdit(int p) override { SingleComponentEffect::beginEdit(vid(p)); }
     void edit(int p, float n) override { d.set(p, n); SingleComponentEffect::setParamNormalized(vid(p), n); performEdit(vid(p), n); told[p] = {n, played, true}; if (p == nb::kFxParam) kitChanged(); }
     void endEdit(int p) override { SingleComponentEffect::endEdit(vid(p)); }
-    void stateChanged() override { if (componentHandler2) componentHandler2->setDirty(true); }
+    void stateChanged() override { if (componentHandler2) componentHandler2->setDirty(true); tellNames(); }
     void kitChanged() override { settle(); readAgain(); }
     void resized(int w, int h) override;
     bool paramMenu(int p, PanelWindow& w, int x, int y) override;
@@ -212,7 +222,15 @@ private:
     // 1.1.0: a knob turned in the window goes to the host, and from there to the sound with one of the next blocks. A kit that comes in meanwhile (a value typed, and taken by the click on Undo or
     // on the next kit) would get the old kit's value then. So the host is told the new kit's value too, right behind it: for the knobs turned within the last second of sound, however long ago that is
     void settle() { for (int p = 0; p < nb::kNumParams; ++p) if (Told& t = told[p]; t.any) { t.any = false; if (const float v = d.get(p); played - t.at < (uint64_t)rate && std::fabs(v - t.value) > 1e-6f) { beginEdit(p); SingleComponentEffect::setParamNormalized(vid(p), v); performEdit(vid(p), v); endEdit(p); } } }
-    void readAgain() { sync(); if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); }
+    void readAgain() { sync(); if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); tellNames(); }
+    void tellNames() { if (componentHandler && names.changed(d)) notifyProgramListChange(kKitParam, kAllProgramInvalid); }
+    static void letters(String128 to, const char* s) { // a text (UTF-8) as the host wants it (UTF-16). The SDK's own way takes every byte for a letter
+        int n = 0; for (int k; n < 126 && (k = nb::letterAt(s)) > 0; s += k) {
+            uint32_t c = (uint8_t)*s; if (k > 1) { c &= 0x7F >> k; for (int i = 1; i < k; ++i) c = c << 6 | ((uint8_t)s[i] & 0x3F); }
+            if (c > 0xFFFF) { c -= 0x10000; to[n++] = (TChar)(0xD800 | c >> 10); c = 0xDC00 | (c & 0x3FF); } to[n++] = (TChar)c;
+        }
+        to[n] = 0;
+    }
     void sync() { // the host's copy of every value, and the kit that its list shows
         const std::lock_guard<std::mutex> g(picking); synced = d.revision; for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(vid(i), d.get(i));
         if (const int f = nb::factoryIndexOf(d.kit); f >= 0) listed = f;
@@ -230,6 +248,7 @@ private:
     std::atomic<int64_t> ran{-1000};
     static constexpr int32_t kListTag = 0x3154534C; // "LST1"
     std::atomic<int> listed{0}; int synced = -1; // the kit that the host's list shows: the one that is in, or the last factory kit before your own. And the drums' revision when the host last read every value
+    nb::KeyNames names; // the pads' names as the host was told last
     struct Told { float value; uint64_t at; bool any; }; Told told[nb::kNumParams] = {}; std::atomic<uint64_t> played{0}; // what the window told the host last, for each knob, and when: in samples of sound since the start
     std::recursive_mutex m; nb::Drums d; double rate = 44100; bool active[nb::kOutputs] = {true};
     float buf[nb::kOutputs * 2][kChunk]; float* outs[nb::kOutputs * 2];

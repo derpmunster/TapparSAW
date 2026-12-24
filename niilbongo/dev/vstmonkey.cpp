@@ -2,8 +2,9 @@
 // automates, switches outputs and sample rates, saves, opens, shows menus of its own and tells values back whenever it likes, and a player who can't
 // leave the window alone. It looks for what monkey.cpp looks for, and for what a host would trip over: sound past the end of a buffer or on an output
 // that is off, an output called silent that isn't, an edit of a knob that doesn't exist or never ends, a value that the host shows and NiilBongo
-// doesn't have, a change that the host doesn't hear of, the host's menu for another knob, a call from the thread that makes the sound, a wish to start
-// over that never ends, and a project that is not the same after saving and opening, also when the host puts back every value it knows.
+// doesn't have, a change that the host doesn't hear of, other names in its piano roll than the pads have, the host's menu for another knob, a call from
+// the thread that makes the sound or while the kit is locked, a wish to start over that never ends, and a project that is not the same after saving and
+// opening, also when the host puts back every value it knows.
 // vstmonkey <seed> <steps> <folder of its own> [two]: with "two", the sound comes from a thread of its own, as in a host; such a run can't be repeated.
 #include "Desk.h"
 #include <array>
@@ -32,18 +33,27 @@ struct Menu : IContextMenu {
     tresult PLUGIN_API addItem(const Item&, IContextMenuTarget*) override { return kResultOk; } tresult PLUGIN_API removeItem(const Item&, IContextMenuTarget*) override { return kResultOk; }
     tresult PLUGIN_API popup(UCoord, UCoord) override { meanwhile(); if (gone()) return kResultFalse; return chance(.5f) ? kResultOk : kResultFalse; }
 };
-static struct Host : IComponentHandler, IComponentHandler2, IComponentHandler3, IHostApplication, IPlugFrame {
+static std::string roll[128]; // the names that the host's piano roll shows
+static void readNames() { // as hosts do: some ask about the program that is in, and some about the first one, whatever is in
+    const int program = chance(.5f) ? 0 : pick(kNumFactoryKits); for (int k = 0; k < 128; ++k) { String128 t; for (auto& c : t) c = 'x'; const bool named = plug->hasProgramPitchNames(kKitParam, program) == kResultTrue && plug->getProgramPitchName(kKitParam, program, (int16)k, t) == kResultOk; std::string s;
+        if (std::find(std::begin(t), std::end(t), 0) == std::end(t)) { fault("a pad's name has no end"); return; }
+        for (int i = 0; named && t[i]; ++i) { uint32 c = t[i]; if (c >= 0xD800 && c < 0xDC00 && t[i + 1] >= 0xDC00 && t[i + 1] < 0xE000) c = 0x10000 + ((c - 0xD800) << 10) + (t[++i] - 0xDC00); else if (c >= 0xD800 && c < 0xE000) fault("half a letter in a pad's name");
+            if (c < 0x80) s += (char)c; else { const int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3; s += (char)((0xF0 << (3 - more) & 0xFF) | c >> 6 * more); for (int m = more - 1; m >= 0; --m) s += (char)(0x80 | (c >> 6 * m & 0x3F)); } }
+        if (!two) roll[k] = s; } }
+static struct Host : IComponentHandler, IComponentHandler2, IComponentHandler3, IUnitHandler, IHostApplication, IPlugFrame {
     tresult PLUGIN_API queryInterface(const TUID iid, void** o) override {
         QUERY_INTERFACE(iid, o, IComponentHandler::iid, IComponentHandler) QUERY_INTERFACE(iid, o, IHostApplication::iid, IHostApplication) QUERY_INTERFACE(iid, o, IPlugFrame::iid, IPlugFrame)
-        if (!simple) { QUERY_INTERFACE(iid, o, IComponentHandler2::iid, IComponentHandler2) QUERY_INTERFACE(iid, o, IComponentHandler3::iid, IComponentHandler3) } *o = nullptr; return kNoInterface; }
+        if (!simple) { QUERY_INTERFACE(iid, o, IComponentHandler2::iid, IComponentHandler2) QUERY_INTERFACE(iid, o, IComponentHandler3::iid, IComponentHandler3) QUERY_INTERFACE(iid, o, IUnitHandler::iid, IUnitHandler) } *o = nullptr; return kNoInterface; }
     uint32 PLUGIN_API addRef() override { return 1; } uint32 PLUGIN_API release() override { return 1; }
-    void here() { if (std::this_thread::get_id() != player) fault("the host is called from the thread that makes the sound"); } void right(ParamID id) { here(); if (!ids.count(id)) fault("the host is told of a knob that doesn't exist"); }
+    void here() { if (std::this_thread::get_id() != player) fault("the host is called from the thread that makes the sound"); if (two || !plug) return; std::mutex& m = plug->drums().edit; if (m.try_lock()) m.unlock(); else fault("the host is told something while the kit is locked"); } // it may save the project then, or ask for names
+    void right(ParamID id) { here(); if (!ids.count(id)) fault("the host is told of a knob that doesn't exist"); }
     tresult PLUGIN_API beginEdit(ParamID id) override { right(id); ++begun[id]; edited = id; return kResultOk; }
     tresult PLUGIN_API performEdit(ParamID id, ParamValue v) override { right(id); told = true; if (!(v >= 0 && v <= 1)) fault("the host is told a value outside 0 to 1"); if (begun[id] < 1) fault("a knob is turned without a beginning");
         if (!(std::fabs(plug->getParamNormalized(id) - v) < 1e-6)) fault("the host is told another value than the one it can read"); std::lock_guard<std::mutex> l(post); say(toSound, id, v); return kResultOk; }
     tresult PLUGIN_API endEdit(ParamID id) override { right(id); if (--begun[id] < 0) { fault("an edit ends that never began"); begun[id] = 0; } return kResultOk; }
     tresult PLUGIN_API restartComponent(int32 flags) override { here(); told = true; if (flags & kLatencyChanged) again = true; return kResultOk; }
     tresult PLUGIN_API setDirty(TBool) override { here(); told = true; return kResultOk; } tresult PLUGIN_API requestOpenEditor(FIDString) override { return kResultOk; } tresult PLUGIN_API startGroupEdit() override { return kResultOk; } tresult PLUGIN_API finishGroupEdit() override { return kResultOk; }
+    tresult PLUGIN_API notifyUnitSelection(UnitID) override { here(); return kResultOk; } tresult PLUGIN_API notifyProgramListChange(ProgramListID list, int32) override { here(); if (list != (ProgramListID)kKitParam) fault("the host is told of a list that doesn't exist"); readNames(); return kResultOk; }
     IContextMenu* PLUGIN_API createContextMenu(IPlugView* v, const ParamID* id) override { here(); if (!v || v != view) fault("a menu for a window that isn't there"); if (id) { right(*id); asked = *id; } return chance(.1f) ? nullptr : new Menu; }
     tresult PLUGIN_API getName(String128 name) override { UString(name, 128).fromAscii("Pretend host"); return kResultOk; } tresult PLUGIN_API createInstance(TUID, TUID, void** o) override { *o = nullptr; return kResultFalse; }
     tresult PLUGIN_API resizeView(IPlugView* v, ViewRect* r) override { here(); if (v != view || !r) { fault("a new size for a window that isn't there"); return kResultFalse; } frameW = r->getWidth(); frameH = r->getHeight(); return v->onSize(r); }
@@ -64,7 +74,8 @@ static bool alike(const Kit& a, const Kit& b) { // the same kit, give or take th
 static void same(const char* when) { // what the host can read is what NiilBongo has
     if (two) return; const Kit k = kitNow(); char t[200];
     for (int p = 0; p < kNumParams; ++p) { const float has = step1(p, toNorm(paramField(p), *paramPtr(const_cast<Kit&>(k), p))), says = step1(p, plug->getParamNormalized(vid(p))); if (!(std::fabs(has - says) < 1e-4f)) { std::snprintf(t, sizeof t, "%s, the host reads %.4f for %s, and it is %.4f", when, says, paramName(p).c_str(), has); fault(t); return; } }
-    const int in = factoryIndexOf(k), list = kitAt((int)std::lround(plug->getParamNormalized(kKitParam) * (kNumFactoryKits - 1))); if (in >= 0 && in != list) { std::snprintf(t, sizeof t, "%s, the host's list shows the kit %s, and %s is in", when, kFactoryKits[list].name, k.name); fault(t); } }
+    const int in = factoryIndexOf(k), list = kitAt((int)std::lround(plug->getParamNormalized(kKitParam) * (kNumFactoryKits - 1))); if (in >= 0 && in != list) { std::snprintf(t, sizeof t, "%s, the host's list shows the kit %s, and %s is in", when, kFactoryKits[list].name, k.name); fault(t); }
+    if (!simple) for (int key = 0; key < 128; ++key) if (roll[key] != keyName(k, key)) { std::snprintf(t, sizeof t, "%s, the host's piano roll shows \"%s\" on key %d, and it is \"%s\"", when, roll[key].c_str(), key, keyName(k, key)); fault(t); readNames(); return; } }
 
 // ---- the sound's side: notes, automation, buffers
 static ParamID someId() { return chance(.03f) ? (ParamID)(chance(.5f) ? g() : (uint32_t)(kNumParams - 2 + pick(8))) : chance(.06f) ? kKitParam : chance(.08f) ? kFxId : vid(pick(kNumParams)); }
@@ -122,7 +133,7 @@ static void show() { if (view) return; view = plug->createView(ViewType::kEditor
     framed = chance(.95f); if (framed) view->setFrame(&host); if (view->attached(&x, "Somewhere else") == kResultOk) fault("a window in a place it doesn't know"); if (view->attached((void*)0x1234, kWindowType) != kResultOk || !Paper::last) { fault("the window doesn't open"); return; } Paper::last->paint(); }
 static void putIn() { void* o = nullptr; IPluginFactory* f = GetPluginFactory(); PClassInfo c; f->getClassInfo(0, &c); if (f->createInstance(c.cid, IComponent::iid, &o) != kResultOk || !o) { fault("the plugin doesn't start"); std::exit(1); } f->release();
     plug = static_cast<Plugin*>((IComponent*)o); if (plug->initialize((IHostApplication*)&host) != kResultOk) fault("the plugin doesn't start"); plug->setComponentHandler(&host); ids.clear(); for (auto& v : values()) if (!ids.insert(v.first).second) fault("two knobs with one number");
-    for (int i = 0; i < kOutputs; ++i) { heard[i] = i == 0 || chance(.3f); plug->activateBus(kAudio, kOutput, i, heard[i]); } plug->activateBus(kEvent, kInput, 0, true); keys.clear(); numbers = pick(4); setUp(true); same("when the plugin has just been put in"); }
+    for (int i = 0; i < kOutputs; ++i) { heard[i] = i == 0 || chance(.3f); plug->activateBus(kAudio, kOutput, i, heard[i]); } plug->activateBus(kEvent, kInput, 0, true); keys.clear(); numbers = pick(4); setUp(true); readNames(); same("when the plugin has just been put in"); }
 static void takeOut() { const bool windowFirst = chance(.7f); if (windowFirst) close(); { Audio l(audio); if (on) { plug->setProcessing(false); plug->setActive(false); on = false; } plug->setComponentHandler(nullptr); plug->terminate(); plug->release(); if (!windowFirst) close(); plug = nullptr; } if (Paper::last) fault("the window is still there after the plugin"); { std::lock_guard<std::mutex> p(post); toSound.clear(); toWindow.clear(); } begun.clear(); }
 
 struct Project { std::vector<uint8_t> state; Values values; }; static std::deque<Project> projects;
@@ -141,7 +152,7 @@ static void menuOfAKnob() { // the host's menu belongs to the knob under the mou
 static void words() { // what the host writes beside a value, and what is typed into its own box
     const ParamID id = someId(); std::unique_ptr<String128> s(new String128[1]); for (auto& c : *s) c = 'x'; if (plug->getParamStringByValue(id, chance(.05f) ? NAN : 1.4 * unit() - .2, *s) == kResultOk && std::find(std::begin(*s), std::end(*s), 0) == std::end(*s)) fault("a value's text has no end");
     std::vector<TChar> t; for (wchar_t c : chance(.1f) ? std::wstring((size_t)pick(400), L'9') : someText()) t.push_back((TChar)c); t.push_back(0); ParamValue v = 0; if (plug->getParamValueByString(id, t.data(), v) == kResultOk && !(v >= 0 && v <= 1)) fault("a typed value outside 0 to 1");
-    plug->normalizedParamToPlain(id, unit()); plug->plainParamToNormalized(id, 100 * unit()); String128 name; const int32 i = pick(30) - 3; plug->getProgramName(chance(.8f) ? (ProgramListID)kKitParam : pick(9), i, name); ProgramListInfo pl; plug->getProgramListInfo(pick(4) - 1, pl); UnitInfo u; plug->getUnitInfo(pick(9) - 1, u); UnitID in; plug->getUnitByBus(kEvent, kInput, pick(3) - 1, pick(18) - 1, in); BusInfo b; plug->getBusInfo(kAudio, kOutput, pick(20) - 1 < 0 ? 0 : pick(20), b); ParameterInfo pi; plug->getParameterInfo(pick(500) - 20, pi); }
+    plug->normalizedParamToPlain(id, unit()); plug->plainParamToNormalized(id, 100 * unit()); String128 name; const int32 i = pick(30) - 3; plug->getProgramName(chance(.8f) ? (ProgramListID)kKitParam : pick(9), i, name); plug->hasProgramPitchNames(chance(.8f) ? (ProgramListID)kKitParam : pick(9), i); plug->getProgramPitchName(chance(.8f) ? (ProgramListID)kKitParam : pick(9), i, (int16)(pick(400) - 150), name); ProgramListInfo pl; plug->getProgramListInfo(pick(4) - 1, pl); UnitInfo u; plug->getUnitInfo(pick(9) - 1, u); UnitID in; plug->getUnitByBus(kEvent, kInput, pick(3) - 1, pick(18) - 1, in); BusInfo b; plug->getBusInfo(kAudio, kOutput, pick(20) - 1 < 0 ? 0 : pick(20), b); ParameterInfo pi; plug->getParameterInfo(pick(500) - 20, pi); }
 static void otherViews() { note("the host asks for a second window, and lets it go"); IPlugView* v = plug->createView(ViewType::kEditor); ViewRect r; if (v) { v->getSize(&r); v->getSize(nullptr); v->canResize(); v->checkSizeConstraint(&r); v->isPlatformTypeSupported("X"); v->isPlatformTypeSupported(nullptr); v->release(); } if (plug->createView("generic") || plug->createView(nullptr)) fault("a window it doesn't have"); }
 
 static void shut() { close(); }

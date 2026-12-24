@@ -8,7 +8,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)
 V=$(sed -n 's/.*CFBundleShortVersionString<\/key><string>\([0-9.]*\)<.*/\1/p' "$ROOT/niilbongo/vst3/Info.plist.in")
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-# The MIDI files come from the synth's own writer (since 1.1.0), so they are what dragging a groove out of the window gives: with its feel, notes as long as
+# The MIDI files come from the synth's own writer, so they are what dragging a groove out of the window gives: with its feel, notes as long as
 # its hits, and no closed hat on an open one. grooves.py wrote them from 1.0.9 on without all that.
 g++ -std=c++17 -O2 -w -I"$ROOT" "$ROOT/niilbongo/tools/midifiles.cpp" -lpthread -o "$T/midifiles"
 N=$("$T/midifiles" "$T/MIDI grooves" | sed -n 's/^\([0-9]*\) files$/\1/p')

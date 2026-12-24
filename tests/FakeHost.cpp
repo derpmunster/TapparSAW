@@ -448,7 +448,7 @@ int main(int argc, char** argv) {
     { // the keyboard under the window: its button, notes from the mouse, keys that light for FL's notes, the two wheels, and drawing in parts
         RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard octave"); SetWindowPos(w, nullptr, 0, 0, 1120, 780, SWP_NOMOVE | SWP_NOZORDER);
         RECT a; GetClientRect(e, &a); click(e, 1060, 658); pump(60); RECT b; GetClientRect(e, &b); printf("      window height %ld, with the keyboard %ld\n", a.bottom, b.bottom); check(a.bottom == 672 && b.bottom == 780, "the Keyboard button opens the keyboard under the window");
-        clean->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(clean, FALSE); clean->Release(); render(200); const int k0 = kills;
+        clean->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(clean, FALSE); render(200); const int k0 = kills;
         size_t o = out.size(); SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(637, 742)); render(60); const double c4 = band(261.63, o + 6000, 8192);
         o = out.size(); SendMessageA(e, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(669, 742)); render(60); const double d4 = band(293.66, o + 6000, 8192), c4after = band(261.63, o + 6000, 8192);
         SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(669, 742)); render(300); o = out.size(); render(40); double tail = 0; for (size_t i = o; i < out.size(); ++i) tail = std::max(tail, (double)std::fabs(out[i]));

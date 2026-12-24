@@ -54,7 +54,7 @@ public:
     float takePeak(int c) { return peak[c].exchange(0); } // loudest sample since the last call, for the meter
     static constexpr int kScope = 4096; uint32_t scopeAt() const { return scopeW.load(std::memory_order_acquire); } // the last samples that left the synth, for the picture behind the equalizer
     void readScope(float* to) const { const uint32_t w = scopeAt(); for (int i = 0; i < kScope; ++i) to[i] = scope[(w + (uint32_t)i) & (kScope - 1)].load(std::memory_order_relaxed); }
-    void flush() { fx.flush(); bank.reset(); low.reset(); }
+    void flush() { fx.flush(); bank.reset(); low.reset(); pianoCase.clear(); guitarChamber.clear(); }
 
     // A whole new sound while the old one still rings (1.17): a preset, a project or an undo step. It comes from another thread, knob by knob, and the old sound's filters, echoes and loudness under the new knobs
     // could burst or click for a moment. Whoever brings one holds a Change until all of it is there. Meanwhile the old knobs stay and the old sound fades out, within 5 ms; then the audio thread takes

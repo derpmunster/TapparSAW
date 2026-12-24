@@ -310,3 +310,14 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **Not touched**: a single knob, one step of Undo or a host's (up to 12 knobs) glides as before; a phrase of the player's own goes on in time; where nothing sounds the new preset is there at once, to the sample. Older projects 0 of 2,840 differ.
 - **Two more, found on the way**: switching the arpeggiator off under a held chord left the key silent whose turn had just been, and switching it on let the chord drone on until new keys came. A piano's hall kept its second set of lines when a host asked for silence.
 - **Tests**: five more in the engine test, 271 in all; 1,492 changes from one thread while another plays, under ThreadSanitizer, and 1,817 under AddressSanitizer: nothing.
+
+### 2026-12-24, 05:00 to 05:20 UTC: every preset over the keys
+
+- **The bench** (`dev/bench/keys117.cpp`): nine keys over the range that suits the kind of sound, for every preset but the effects: is it in tune, does it stand in the middle, does it come in time, and are its low keys as loud as the high ones. New drafts can go through it too.
+- **In tune**: 1,263 of 1,282 within 8 cents once a fall at the start is over; the rest are tape wobbles, vibratos, sirens and scoops that are meant. One fault: `Steel Pan` (and `Steel Sunset`, the pattern made of it) starts 90 cents sharp and is still 36 too high after 150 ms, because its pitch envelope of a semitone has the filter's long decay. Ten more fall by more than a semitone at the start, which is what a drop, a log drum or a hoover does.
+- **Low keys**: `Liquid Tines`, `Cassette Keys` and `Roller Keys` lose 11 to 14 dB towards the left hand, `Male Choir` 7: their high-pass stands at 160 to 300 Hz. A dub chord, a bubble and two frosty pads do the same, and there it belongs to the sound.
+- **In the middle**: super saws, basses, leads and pads within half a decibel to one. Seven kalimbas and wood bars lean 2 to 2.5 dB to the right, because one strong tone of theirs stands there (`Body::tune`); swapping sides does not help, and it is little. The pianos have their low strings on one side, as a player or an audience hears them: 3 to 5 dB in the lower half, nothing over the whole keyboard (recorded ones 1 to 3). Left as they are.
+- **In time**: 41 come later than 45 ms (pads 150), all of them swells, bows and choirs.
+- **Six repairs wait as pairs** (`dev/run-117/repairs-one.txt`): Steel Pan and Steel Sunset with a fall of 20 cents, the three electric pianos with the high-pass at 90 Hz, Male Choir at 80. No preset changes before the owner has picked.
+- **An echo while the tempo changes**, at once or as a ramp: no click with any route.
+- **From one piano or guitar to the next** something of the old one's case and open strings rang on at -50 dB. `flush()` clears them too now, and the test has two more pairs.

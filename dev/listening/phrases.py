@@ -287,6 +287,11 @@ PHRASES = {
     'hall pad': (84, 16, 5.0, held([(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], 4, .75, 1.6), []),
     'hall lead': (100, 16, 4.5, line([(0, 1.5, 69, .9), (4, 1.5, 69, .9), (8, .9, 69, .85), (9, 1.4, 81, 1), (12, 2.4, 69, .9)]), []),
     'seq gate': (126, 32, 3.4, held([(57, 60, 64), (53, 57, 60)], beats=16, vel=.7), [], [short(16, 32), tips(16, 32)]),
+    # repairs: two hands on the keys, low chords, and a tune with a chord in tune under its second half
+    'two hands': (92, 16, 3.0, [n for b, (low, fifth, ch) in enumerate([(45, 52, (60, 64, 67)), (41, 48, (57, 60, 64)), (48, 55, (60, 64, 67)), (43, 50, (59, 62, 67))]) for n in [(b * 4, 1.9, .8, low), (b * 4 + 2, 1.7, .72, fifth)] + [(b * 4 + at, .8, .72, k) for at in (1, 3) for k in ch]], []),
+    'low choir': (80, 16, 4.0, held([(45, 52, 57), (41, 48, 57), (43, 50, 55), (45, 52, 57)], 4, .78, .6), []),
+    'pan tune': (100, 16, 3.0, line([(b * 4 + t, d, k, v) for b in range(4) for t, d, k, v in [(0, .9, 69, 1), (1, .45, 76, .85), (1.5, .45, 72, .8), (2.5, .45, 76, .85), (3, .9, 69, .9)]]), [], [('Suitcase Tines', -7, [(b, 3.7, .6, k) for b in (8, 12) for k in (45, 57, 60, 64)], [], 0)]),
+    'pan key': (104, 16, 3.0, line([(0, 15.95, 57, .8)]), [], [('Suitcase Tines', -7, [(b, 3.7, .6, k) for b in (8, 12) for k in (45, 57, 60, 64)], [], 0)]),
 }
 for n, k in (('hard turn', quick), ('sub roll', short), ('rave box', short), ('square stabs', short)):  # the same notes with the shorter kicks
     t = PHRASES[n]; PHRASES[n + ' two'] = (*t[:5], [k(8, 32, 33, .3 if n == 'sub roll' else .34 if k is short else .4), t[5][1]])

@@ -1,0 +1,7 @@
+# preset|phrase|what is played|what the new one does differently
+Steel Pan|pan tune|A few notes on A, then an electric piano plays the chord under them|Each note starts in tune. Before, it began almost a semitone too high and came down over a third of a second
+Steel Sunset|pan key|One key held, then an electric piano plays the chord under it|In tune from the start, like Steel Pan
+Liquid Tines|two hands|Low notes in the left hand, chords in the right|The left hand is as loud as the right
+Cassette Keys|two hands|Low notes in the left hand, chords in the right|The left hand is as loud as the right
+Roller Keys|two hands|Low notes in the left hand, chords in the right|The left hand is as loud as the right
+Male Choir|low choir|Four low chords|The lowest voices are there

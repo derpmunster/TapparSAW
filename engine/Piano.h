@@ -235,6 +235,7 @@ struct PianoCase {
     static constexpr int kLen = 2048; std::vector<float> line = std::vector<float>(4 * kLen, 0.f); int pos = 0; float lp[4] = {}, mid[2] = {}, quiet = 0;
     static constexpr int kFree = 16; float zr[kFree] = {}, zi[kFree] = {}; // the undamped strings, MIDI 93 to 108
     Modes murmur, wood; Puff breath; Rng rng; bool pedalWas = false; // the pedal
+    void clear() { std::fill(line.begin(), line.end(), 0.f); std::fill(lp, lp + 4, 0.f); mid[0] = mid[1] = quiet = 0; std::fill(zr, zr + kFree, 0.f); std::fill(zi, zi + kFree, 0.f); murmur.clear(); wood.clear(); breath = Puff(); }
     void pedal(bool down, float level, int model, double sr) {
         if (down) { murmur.clear(); for (int j = 0; j < 8; ++j) { const float hz = 33 * std::exp2(.4f * j + .15f * rng.bi()), o = std::log2(hz / 62); murmur.rising = 1 - std::exp(-1 / (.03f * (float)sr)); murmur.add(hz / 440, level * kDown * std::pow(10.f, -(o < 0 ? 9 : 6) * std::fabs(o) / 20) * std::exp2(.8f * rng.bi()), 6.9f / 4, 6.9f / .3f, .5f * rng.bi(), .5f * rng.bi()); }
             breath.start(level * kBreath, 420 * std::exp2(.2f * rng.bi()), .7f, .025f, .09f, 0, sr); }

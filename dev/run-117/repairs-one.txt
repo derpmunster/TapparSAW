@@ -1,0 +1,7 @@
+# Faults found by measuring all presets (2026-12-24): one that starts out of tune, and four whose low keys were cut away by their own high-pass
+Steel Pan@new|PEnv=.2
+Steel Sunset@new|PEnv=.2
+Liquid Tines@new|HiPass=90
+Cassette Keys@new|HiPass=90
+Roller Keys@new|HiPass=90
+Male Choir@new|HiPass=80|ELoCut=60

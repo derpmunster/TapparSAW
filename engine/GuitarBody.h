@@ -42,6 +42,7 @@ struct GuitarChamber {
     static constexpr float kShake = 25;
     static constexpr float kSymp = 7e-4f, kModes = 4e-4f; // a stroke's kick into the other strings and into the body's modes (an impulse: not scaled by the decay)
 #endif
+    void clear() { std::fill(line.begin(), line.end(), 0.f); std::fill(lp, lp + kLines, 0.f); std::fill(zr, zr + kRes, 0.f); std::fill(zi, zi + kRes, 0.f); mid = under = envFast = envSlow = shake = 0; busy = false; }
     void setup(const GuitarKind::Kind& K, int model, double sr, bool even) { // a resonance adds up sample by sample, so at 96 kHz it gets twice the kicks of 48: `even` weighs them (1.17), projects from before keep it as it was
         const float each = even ? 48000 / (float)sr : 1; nStr = nBody = 0; const bool acoustic = K.electric == 0 || K.electric == 3;
         for (int s = 0; s < K.strings; ++s) { const float hz = 440 * std::exp2((K.open[s] - 69) / 12), B = K.stiff[s], tau = K.loss > 0 ? 1.2f : byKey(K.open[s], K.tau, K.per) * (K.electric ? .6f : 1.2f); // open: it rings a little longer than a fretted note; on an electric, the jazz box too, the hand and the bridge still it sooner

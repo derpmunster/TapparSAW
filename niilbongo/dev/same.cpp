@@ -33,10 +33,10 @@ static void grooves(int k, std::string& out) {
     Player p(out); { std::lock_guard<std::mutex> g(p.d->edit); p.d->kit = factoryKit(k); }
     for (int g : {0, 7, 15}) { p.d->flush(); p.groove(k * 16 + g); p.line(p.blocks(1200), "kit %d groove %d", k, g); p.d->grooveOn = false; }
 }
-static void rooms(int k, std::string& out) { // every ninth kit also with the reverb from before 1.0.13; the room grows while it plays
-    for (int room : {1, 0}) if (room || k % 9 == 0) for (int fx : {1, 2, 3}) for (float aggro : {.5f, .1f}) {
-        Player p(out); { std::lock_guard<std::mutex> g(p.d->edit); p.d->kit = factoryKit(k); p.d->kit.room = room; p.d->kit.applyFx(fx, false); p.d->kit.aggro = aggro; } p.groove(k * 16 + 3);
-        const uint64_t first = p.blocks(400); { std::lock_guard<std::mutex> g(p.d->edit); p.d->kit.master[MRevSize] = .9f; } p.line(first ^ p.blocks(300) * 3, "kit %d room %d fx %d aggro %.1f", k, room, fx, aggro);
+static void rooms(int k, std::string& out) { // the room grows while it plays (kits from before 1.0.13, with the reverb of then: old.sh)
+    for (int fx : {1, 2, 3}) for (float aggro : {.5f, .1f}) {
+        Player p(out); { std::lock_guard<std::mutex> g(p.d->edit); p.d->kit = factoryKit(k); p.d->kit.applyFx(fx, false); p.d->kit.aggro = aggro; } p.groove(k * 16 + 3);
+        const uint64_t first = p.blocks(400); { std::lock_guard<std::mutex> g(p.d->edit); p.d->kit.master[MRevSize] = .9f; } p.line(first ^ p.blocks(300) * 3, "kit %d room 1 fx %d aggro %.1f", k, fx, aggro);
     }
 }
 

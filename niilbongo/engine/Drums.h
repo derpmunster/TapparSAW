@@ -88,12 +88,13 @@ class Limiter { // 1.5 ms look-ahead: the gain is already down when a peak arriv
 public:
     void prepare(float rate) { sr = rate; n = std::clamp((int)(.0015f * sr), 8, kMax - 1); for (auto& b : buf) std::fill(b, b + kMax, 0.f); std::fill(need, need + kMax, 1.f); w = 0; g = 1; least = 1; }
     int latency() const { return n - 1; } // samples: the same whether it limits or not, so switching it never moves the drums in time
-    void process(float* L, float* R, int count, bool on = true) {
+    void process(float* L, float* R, int count, bool on = true, bool asBefore = false) { // asBefore: how it was up to 1.0.12, for a kit from then
         const float ceil = on ? .891f : 1e9f, att = 1 - std::exp(-4.f / n), rel = 1 - std::exp(-1 / (.09f * sr)); const int mask = kMax - 1;
         for (int i = 0; i < count; ++i) {
             buf[0][w] = L[i]; buf[1][w] = R[i]; float a = std::max(std::fabs(L[i]), std::fabs(R[i]));
             float between = 0; // 1.0.13: the peak between two samples can be higher than both (up to 3 dB on a crushed sound): the four
-            for (auto& b : buf) for (const auto& t : kBetween) { // points a quarter apart between samples w-8 and w-7, as a true-peak meter reads them
+            if (asBefore) for (auto& b : buf) a = std::max(a, std::fabs(.5625f * (b[(w - 1) & mask] + b[(w - 2) & mask]) - .0625f * (b[w] + b[(w - 3) & mask]))); // (up to 1.0.12: one point half way, by four samples)
+            else for (auto& b : buf) for (const auto& t : kBetween) { // points a quarter apart between samples w-8 and w-7, as a true-peak meter reads them
                 float v = 0; for (int k = 0; k < 16; ++k) v += t[k] * b[(w - 15 + k) & mask]; between = std::max(between, std::fabs(v)); }
             need[w] = a > ceil ? ceil / a : 1; need[(w - 1) & mask] = std::min(need[(w - 1) & mask], need[w]); need[(w - 2) & mask] = std::min(need[(w - 2) & mask], need[w]);
             if (between > ceil) for (int k = 4; k <= 11; ++k) need[(w - k) & mask] = std::min(need[(w - k) & mask], ceil / between); // every sample that makes it
@@ -114,9 +115,23 @@ private:
     float sr = 44100, g = 1, least = 1, buf[2][kMax] = {}, need[kMax] = {}; int n = 64, w = 0;
 };
 
-struct Desk { float comp, punch, glue, tape, hard, mellow, trim, volume; }; // the master section's settings, with AGGRO (hard over 50, mellow under it) worked in; trim and volume in dB
-struct Strip { // the master section: compressor, glue, tape, and AGGRO's clip and mellow top
-    Compress comp, glue; float tape[2] = {}, top[2] = {};
+class SubCut { // 1.0.13 (long-run C2, room for the bass): the main pair loses what no speaker plays, under 25 Hz (4th order Butterworth at 24 Hz:
+public:         // -7 dB at 20 Hz, -0.7 at 30, nothing from 40 up), so an 808 or a kick's tail keeps its note and the headroom goes to the drums
+    void prepare(float sr) { const float q[2] = {.5412f, 1.3066f}; for (int k = 0; k < 2; ++k) { const float w = 2 * 3.14159265f * 24 / sr, c = std::cos(w), al = std::sin(w) / (2 * q[k]), a0 = 1 + al;
+            b0[k] = (1 + c) / 2 / a0; b1[k] = -(1 + c) / a0; a1[k] = -2 * c / a0; a2[k] = (1 - al) / a0; } clear(); }
+    void clear() { for (auto& z : st) z[0] = z[1] = 0; }
+    void process(float* L, float* R, int n) {
+        for (int c = 0; c < 2; ++c) { float* x = c ? R : L; for (int k = 0; k < 2; ++k) { float* z = st[c * 2 + k]; // transposed direct form II
+            for (int i = 0; i < n; ++i) { const float in = x[i], y = b0[k] * in + z[0]; z[0] = b1[k] * in - a1[k] * y + z[1]; z[1] = b0[k] * in - a2[k] * y; x[i] = y; } } }
+    }
+private:
+    float b0[2] = {}, b1[2] = {}, a1[2] = {}, a2[2] = {}, st[4][2] = {};
+};
+
+struct Desk { float comp, punch, glue, tape, hard, mellow, trim, volume, lows; }; // the master section's settings, with AGGRO (hard over 50, mellow under it) worked in; trim and volume in dB; lows 1: a kit from before 1.0.13, it keeps what lies under 25 Hz
+struct Strip { // the master section: compressor, glue, tape, AGGRO's clip and mellow top, and the low cut
+    Compress comp, glue; SubCut sub; float tape[2] = {}, top[2] = {};
+    void clear() { comp = glue = {}; sub.clear(); for (int c = 0; c < 2; ++c) tape[c] = top[c] = 0; }
     void process(float* L, float* R, int n, const Desk& k, float sr) {
         comp.process(L, R, n, k.comp, 4, .0005f + .025f * k.punch, .12f, 1, sr);
         glue.process(L, R, n, k.glue, 2, .01f, .3f, .9f, sr);
@@ -129,20 +144,8 @@ struct Strip { // the master section: compressor, glue, tape, and AGGRO's clip a
         if (mel > .001f) { const float c = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { top[0] += (L[s] - top[0]) * c; top[1] += (R[s] - top[1]) * c; L[s] = top[0]; R[s] = top[1]; } } // the top rolled off
         if (k.trim != 0) { const float g = std::pow(10.f, k.trim / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
         const float vol = k.volume <= -900 ? 0 : std::pow(10.f, k.volume / 20); for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
+        if (k.lows) sub.clear(); else sub.process(L, R, n);
     }
-};
-
-class SubCut { // 1.0.13 (long-run C2, room for the bass): the main pair loses what no speaker plays, under 25 Hz (4th order Butterworth at 24 Hz:
-public:         // -7 dB at 20 Hz, -0.7 at 30, nothing from 40 up), so an 808 or a kick's tail keeps its note and the headroom goes to the drums
-    void prepare(float sr) { const float q[2] = {.5412f, 1.3066f}; for (int k = 0; k < 2; ++k) { const float w = 2 * 3.14159265f * 24 / sr, c = std::cos(w), al = std::sin(w) / (2 * q[k]), a0 = 1 + al;
-            b0[k] = (1 + c) / 2 / a0; b1[k] = -(1 + c) / a0; a1[k] = -2 * c / a0; a2[k] = (1 - al) / a0; } clear(); }
-    void clear() { for (auto& z : st) z[0] = z[1] = 0; }
-    void process(float* L, float* R, int n) {
-        for (int c = 0; c < 2; ++c) { float* x = c ? R : L; for (int k = 0; k < 2; ++k) { float* z = st[c * 2 + k]; // transposed direct form II
-            for (int i = 0; i < n; ++i) { const float in = x[i], y = b0[k] * in + z[0]; z[0] = b1[k] * in - a1[k] * y + z[1]; z[1] = b0[k] * in - a2[k] * y; x[i] = y; } } }
-    }
-private:
-    float b0[2] = {}, b1[2] = {}, a1[2] = {}, a2[2] = {}, st[4][2] = {};
 };
 
 class Echo { // the delay bus: tempo-synced, the repeats darken; ping-pong crosses sides
@@ -268,7 +271,7 @@ public:
     void setSampleRate(double rate) {
         std::lock_guard<std::mutex> g(edit); sr = (float)rate;
         for (auto& v : voices) v.prepare(sr); hits.prepare(sr); hall.prepare(sr);
-        verb = std::make_unique<engine::Effects>(); verb->prepare(rate); room.prepare(sr); echo.prepare(sr); lim.prepare(sr); sub.prepare(sr);
+        verb = std::make_unique<engine::Effects>(); verb->prepare(rate); room.prepare(sr); echo.prepare(sr); lim.prepare(sr); strip.sub.prepare(sr);
         flushLocked();
     }
     void setTempo(double b) { if (b > 10 && b < 1000) bpm = b; }
@@ -440,7 +443,7 @@ private:
     }
     void flushLocked() {
         for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; } twin.fill(false); for (auto& h : hands) h = {};
-        if (verb) verb->flush(); room.flush(); if (Hall* h = hall.get()) h->flush(); echo.clear(); strip = {}; for (auto& x : way) x.left = -1; deskLeft = -1; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
+        if (verb) verb->flush(); room.flush(); if (Hall* h = hall.get()) h->flush(); echo.clear(); strip.clear(); for (auto& x : way) x.left = -1; deskLeft = -1; lim.prepare(sr); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], other[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
@@ -504,19 +507,19 @@ private:
         if (echo0 > 0 || echoLevel > 0) { if (echoOff) { echoOff = false; echo.restart(); } echo.process(dsL, dsR, L, R, n, m, bpm, echo0, echoLevel); }
         else if (kit.room) echoOff = true; // as with the room: no old repeats when it comes back
         const float ag = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), mel = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO, see aggroSound
-        Desk want{std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), m[MCompPunch], std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag), ag, mel, 0, 0};
-        { // AGGRO changes the sound, not the loudness (Eetu): a curve that fits the average kit (kept as it was in 1.0.12, for kits
-          // and projects from before), and since 1.0.13 what each kit needs on top of it (Kit::aggroTrim, tools/aggrotrim.py)
+        Desk want{std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), m[MCompPunch], std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag), ag, mel, 0, 0, kit.room ? 0.f : 1.f};
+        { // AGGRO changes the sound, not the loudness (Eetu): a curve that fits the average kit, and since 1.0.13 what each kit needs
+          // on top of it (Kit::aggroTrim, tools/aggrotrim.py). Kits and projects from before keep the curve of 1.0.11
+            static const float before[2][11] = {{0.80f, 0.03f, -0.03f, -0.09f, -0.08f, 0, -6.26f, -8.08f, -10.00f, -10.61f, -9.67f}, {1.38f, 0.42f, 0.15f, -0.03f, -0.10f, 0, -3.03f, -4.45f, -6.13f, -6.65f, -5.74f}};
             static const float trims[2][11] = {{1.30f, 0.50f, 0.41f, 0.32f, 0.15f, 0, -5.73f, -7.69f, -9.74f, -10.48f, -9.65f}, {1.97f, 0.94f, 0.61f, 0.35f, 0.14f, 0, -2.55f, -4.07f, -5.86f, -6.50f, -5.69f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
-            const float *trim = trims[kit.fxIndex() == 0 ? 0 : 1], *own = kit.aggroTrim[kit.fxIndex()]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * (kAggroSteps - 1); const int i = std::min(kAggroSteps - 2, (int)x);
+            const float *trim = (kit.room ? trims : before)[kit.fxIndex() == 0 ? 0 : 1], *own = kit.aggroTrim[kit.fxIndex()]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * (kAggroSteps - 1); const int i = std::min(kAggroSteps - 2, (int)x);
             want.trim = trim[i] + own[i] + (trim[i + 1] + own[i + 1] - trim[i] - own[i]) * (x - i);
         }
         want.volume = m[MVolume] <= -59.9f ? -999 : m[MVolume] + kit.fxs[kit.fxIndex()].trim; // 1.0.8: each FX state as loud as the others
         if (deskLeft < 0) { desk = want; deskLeft = 0; } else if (deskLeft == 0 && std::memcmp(&desk, &want, sizeof want)) { deskWas = desk; stripWas = strip; desk = want; deskLeft = over; } // as with a pad, see Way
         if (deskLeft > 0) { float l[kBlock], r[kBlock]; std::copy(L, L + n, l); std::copy(R, R + n, r); stripWas.process(l, r, n, deskWas, sr); strip.process(L, R, n, desk, sr); cross(l, L, n, deskLeft, over); cross(r, R, n, deskLeft, over); for (int s = 0; s < n; ++s) { L[s] += l[s]; R[s] += r[s]; } deskLeft = std::max(0, deskLeft - n); }
         else strip.process(L, R, n, desk, sr);
-        sub.process(L, R, n);
-        lim.process(L, R, n, m[MLimit] > .5f); limiting = lim.reduction();
+        lim.process(L, R, n, m[MLimit] > .5f, !kit.room); limiting = lim.reduction();
         { float sum = 0; for (int s = 0; s < n; ++s) sum += L[s] + R[s]; if (!std::isfinite(sum)) { flushLocked(); ++mended; for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c] + at, outs[c] + at + n, 0.f); return; } } // 1.1.0: and nothing broken leaves
         { const int dl = lim.latency(), mask = kLate - 1; /* 1.0.4: the other outputs wait as long as the main pair's limiter, so every pad stays in line */
           for (int c = 2; c < pairs * 2 && c < kOutputs * 2; ++c) { float* o = outs[c] + at; float* b = late[c - 2]; int w = lw; for (int s = 0; s < n; ++s) { b[w] = o[s]; o[s] = b[(w - dl) & mask]; w = (w + 1) & mask; } }
@@ -539,7 +542,7 @@ private:
     struct Way { Heard now, was; PadChain chain[2]; int left = -1; }; std::array<Way, kPads> way; // left: samples still to go, -1 where a hit takes what is there
     static void cross(float* was, float* now, int n, int left, int over) { for (int s = 0; s < n; ++s) { const float w = std::max(0.f, (float)(left - s - 1) / over); was[s] *= w; now[s] *= 1 - w; } }
     Desk desk{}, deskWas{}; Strip strip, stripWas; int deskLeft = -1; float roomLevel = 0, echoLevel = 0;
-    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; OnDemand<Hall> hall; int roomIn = 1; Echo echo; bool echoOff = false; Limiter lim; SubCut sub;
+    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; OnDemand<Hall> hall; int roomIn = 1; Echo echo; bool echoOff = false; Limiter lim;
     int verbQuiet = 0, quiet = 0; bool asleep = false; float last[kOutputs * 2] = {}, rest[kOutputs * 2] = {}; // the last sample of each output, and what is left of the one that a flush cut
     static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;
 };

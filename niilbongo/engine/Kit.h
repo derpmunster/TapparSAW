@@ -188,7 +188,7 @@ struct Kit {
     float fx = 2;           // which of them is in; a kit from before 1.0.8 is its own Mix
     float touch[kTouch] = {.5f, .5f, .5f, .5f, .5f, .5f}; // 1.0.11: the Touch knobs, 50 % the kit as made
     float tuning[kTunes] = {}; // 1.0.13: the tuning knobs, semitones, 0 the kit as made
-    int room = 1; // 1.0.13: which reverb it plays through: 0 the one up to 1.0.12, 1 the airier one (Reverb.h), 2 since 1.1.0 the cinematic kits' hall (Hall.h). A kit from before keeps the old one
+    int room = 1; // 1.0.13: which reverb it plays through: 0 the one up to 1.0.12, 1 the airier one (Reverb.h), 2 since 1.1.0 the cinematic kits' hall (Hall.h). A kit from before keeps the old one, and since 1.0.14 the rest of its master section too (the lows, the limiter, AGGRO's levels), so that its projects play as they did
     float aggroTrim[kFxStates][kAggroSteps] = {}; // 1.0.13: dB that keep this kit as loud at every AGGRO setting as at 50, in each FX state (tools/aggrotrim.py). A kit from before has none and plays as it did
     Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } deriveFx(); }
     int fxIndex() const { return std::clamp((int)std::lround(fx), 0, kFxStates - 1); }

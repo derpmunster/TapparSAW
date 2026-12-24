@@ -1,7 +1,7 @@
 #!/bin/bash
 # The VST3 in pluginval, Tracktion's tester that many plugin makers use, on a real Windows or a real Mac: bash dev/pluginval.sh Windows|macOS <TapparSAW.vst3> [fetch, to fetch it and no more]
 # For GitHub's machines (build.yml, "hosts"). Here it runs under Wine: dev/realhosts.sh. A crash that comes once in many runs: dev/pluginval.ps1. pluginval is free under the GPL, fetched by its hash and no part of the repository.
-# 1.0.4, not 1.0.3 as under Wine: once in a hundred runs or so the older one crashes by itself while it goes through a plugin's knobs. A lock of JUCE's, the library it is built with, was used after its end until May 2023:
+# 1.0.4, not 1.0.3 as under Wine: once in some hundred runs the older one crashes by itself while it goes through a plugin's knobs, whatever plugin it is. A lock of JUCE's, the library it is built with, was used after its end until May 2023:
 # https://forum.juce.com/t/race-condition-i-e-crash-in-messagemanager-lock-with-fix/55870. It stopped one of our builds on 2026-12-24.
 plugin=$(cd "$(dirname "$2")" && pwd)/$(basename "$2"); [ -e "$plugin" ] || { echo "no $2"; exit 1; }
 case $1 in

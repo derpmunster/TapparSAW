@@ -100,12 +100,14 @@ int main() {
             check(same && off * 2 > q.count && vels.size() >= 8, "a dragged groove keeps its feel (Breakbeat Main: places off the grid, strengths as played)"); }
     }
     { // 1.0.14 (Eetu, 2026-12-23): what leaves for FL's piano roll or a MIDI file fits its bars, so that a loop has no hole, and drummers' grooves move a little
-        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); auto p = std::make_unique<Pattern>(); int over = 0, part = 0, empty = 0, twice = 0; float widest = 0, off = 0, kick = 0; int moving = 0, machine = 0, humans = 0; bool tight = true;
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); auto p = std::make_unique<Pattern>(); int over = 0, part = 0, empty = 0, twice = 0, lapped = 0, struck = 0, moved = 0, doubles = 0, keys[kPads]; for (int i = 0; i < kPads; ++i) keys[i] = kFirstNote + i; float widest = 0, off = 0, kick = 0; int moving = 0, machine = 0, humans = 0; bool tight = true;
         for (int i = 0; i < kNumFactoryGrooves; ++i) {
             const FactoryGroove& g = kFactoryGrooves[i]; if (!i || kFactoryGrooves[i - 1].kit != g.kit) d->kit = factoryKit(g.kit);
             for (int speed = 1; speed < (i % 5 ? 2 : 3); ++speed) {
                 readGroove(g.number, *p, speed); const int was = p->steps; wholeBars(*p); twice += p->steps != was; part += p->steps % 16 != 0;
-                for (int ppq : {96, 480}) { int end = 0; for (int h = 0; h < p->count; ++h) { const NoteSpan s = noteSpan(*p, p->hit[h], ppq); over += s.from < 0 || s.length < 1 || s.from + s.length > p->steps * ppq / 4; end = std::max(end, s.from + s.length); } empty += end <= (p->steps - 16) * ppq / 4; }
+                for (int ppq : {96, 480}) { int end = 0; for (int h = 0; h < p->count; ++h) { const NoteSpan s = noteSpan(*p, p->hit[h], ppq); over += s.from < 0 || s.length < 1 || s.from + s.length > p->steps * ppq / 4; end = std::max(end, s.from + s.length); } empty += end <= (p->steps - 16) * ppq / 4;
+                    const auto cut = noteSpans(*p, keys, ppq); int last[kPads]; std::fill(last, last + kPads, -1); // and no note is still down when its pad is struck again
+                    for (int h = 0; h < p->count; ++h) { const NoteSpan s = noteSpan(*p, p->hit[h], ppq); int& before = last[p->hit[h].pad]; if (!cut[h].length) { ++doubles; continue; } moved += cut[h].from != s.from || cut[h].length > s.length; if (before >= 0) { ++struck; lapped += cut[before].from + cut[before].length > cut[h].from; } before = h; } }
             }
             d->setGroove(g.number); float most = 0, sum[kPads] = {}; int n[kPads] = {};
             for (int h = 0; h < d->groove.count; ++h) { const GrooveHit& q = d->groove.hit[h]; most = std::max(most, std::fabs(q.pan)); sum[q.pad] += q.pan; ++n[q.pad]; if ((int)std::lround(d->kit.pad[q.pad].fx.group) == 1 + TuneKick) kick = std::max(kick, std::fabs(q.pan)); }
@@ -113,6 +115,7 @@ int main() {
             widest = std::max(widest, most); if (g.kit == 1 || g.kit == 2 || g.kit == 6 || g.kit == 7 || g.kit == 8 || g.kit == 19) machine += most > 0; else if (g.feel > 0) { ++humans; moving += most > 0; } else tight &= most == 0;
         }
         check(over == 0 && part == 0 && empty == 0 && twice > 50, "every groove leaves in whole bars: no note crosses the last bar line, and half a bar is written twice");
+        check(lapped == 0 && moved == 0 && struck > 100000 && doubles < 100, "and no note overlaps the next one on its pad");
         check(widest > .08f && widest < .25f && off < 1e-4f && kick == 0, "a drummer's hits land a little beside their pads' places, evenly to both sides, and the kick stays put");
         check(moving > humans * 9 / 10 && machine == 0 && tight, "in the grooves people play, not in the machines' or a tight one");
         { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(12); d->setGroove(12 * 16); d->kit.touch[THumanize] = 0; d->setGroove(12 * 16); } float still = 0; for (int h = 0; h < d->groove.count; ++h) still += std::fabs(d->groove.hit[h].pan); check(still == 0, "Humanize at 0 keeps every hit in place");

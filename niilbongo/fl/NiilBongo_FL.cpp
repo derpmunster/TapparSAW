@@ -135,10 +135,10 @@ public:
     bool toPianoRoll() override { // the groove into this channel's piano roll, at the start of the current pattern, once through
         Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); if (!d.places) { d.places = true; d.readTouched(d.groove.number); } p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; }
         if (!p.count) return false;
-        wholeBars(p); const int q = ppq.load();
+        wholeBars(p); const std::vector<NoteSpan> spans = noteSpans(p, notes, ppq.load()); // no note crosses the last bar line, so the pattern loops
         std::vector<char> mem(sizeof(TNotesParams) + sizeof(TNoteParams) * (size_t)p.count); auto* np = reinterpret_cast<PNotesParams>(mem.data());
-        np->Target = 1; np->Flags = 0; np->PatNum = -1; np->ChanNum = -1; np->Count = p.count; // Flags 0: added to what is there, nothing deleted
-        for (int i = 0; i < p.count; ++i) { TNoteParams& n = np->NoteParams[i]; const GrooveHit& h = p.hit[i]; const NoteSpan at = noteSpan(p, h, q); // no note crosses the last bar line, so the pattern loops
+        np->Target = 1; np->Flags = 0; np->PatNum = -1; np->ChanNum = -1; np->Count = 0; // Flags 0: added to what is there, nothing deleted
+        for (int i = 0; i < p.count; ++i) { const GrooveHit& h = p.hit[i]; const NoteSpan at = spans[i]; if (!at.length) continue; TNoteParams& n = np->NoteParams[np->Count++];
             const float vel = oldStrengths ? velocityOf(h.vel) : h.vel; // in an old project: the velocity that it plays this hard
             n = {}; n.Position = at.from; n.Length = at.length; n.Pan = (int)std::lround(h.pan * 64); std::memcpy(&n.Vol, &vel, sizeof n.Vol); n.Note = (short)notes[h.pad]; }
         fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np); // 1.0.14: Vol is a float, 0 to 1, whatever the C++ header says (int): FL is written in Delphi, whose header has "Vol: Single; // default=100/128". Read as FL does, 1 to 128 in an int is 0: every note came in silent (Eetu, 2026-12-23)

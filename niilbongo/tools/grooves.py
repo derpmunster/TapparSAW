@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """The groove library: drum patterns for every factory kit, in its genre's idiom.
 
-    python3 niilbongo/tools/grooves.py [folder for .mid files]
+    python3 niilbongo/tools/grooves.py [-v]
 
-Writes niilbongo/engine/Grooves.h, and with a folder one MIDI file per groove (notes from MIDI 60, C5 in FL Studio,
-as the pads have them when a kit is fresh).
+Writes niilbongo/engine/Grooves.h. The release's MIDI files are made from it by midifiles.cpp, with the synth's own writer (dev/zips.sh).
 Patterns are 16 steps a bar: X accent, x normal, o soft, . ghost, - rest, and (1.0.11) the digits 1 to 9 for velocities .1 to .9. A shorter line repeats to fill the groove.
 A groove's number is its kit times 16 plus its place: it is what a project saves, so never renumber, only add.
 """
-import collections, math, os, random, struct, sys
+import collections, math, os, random, sys
 
 V = {"X": 1.0, "x": .8, "o": .6, ".": .35, **{str(d): d / 10 for d in range(1, 10)}} # 1.0.11: the digits 1 to 9 are velocities .1 to .9
 KICK, STICK, SNARE, CLAP, SNARE2, LTOM2, CHAT, LTOM, PHAT, MTOM2, OHAT, MTOM, HTOM2, CRASH, HTOM, RIDE = range(16)
@@ -1948,42 +1947,6 @@ LILT = {g[0]: lilt_of(g) for g in GROOVES} # before the pass: the written swing 
 GROOVES[:] = [touches(g) for g in GROOVES]
 
 # ---------------------------------------------------------------- writing
-def events(g): # (step, pad, velocity, length in sixteenths or 0 for a short hit, lean in ms)
-    num, kit, name, bpm, swing, steps, parts = g
-    ev = []; fl = feel_of(num, kit, name, swing)
-    for p, s in parts.items():
-        at = [i for i, c in enumerate(s) if c in V]; push, drift = rowfeel(kit, p, fl); rnd = random.Random(num * 1000 + p)
-        for n, i in enumerate(at):
-            ln = 0 if p < 200 or p >= 300 else min(16, max(1, (at[n + 1] if n + 1 < len(at) else at[0] + steps) - i - .25))
-            lean = push + drift * rnd.uniform(-1, 1) if push or drift else 0
-            ev.append((i / 1.5 if p >= 300 else i, p % 100, V[s[i]], ln, lean)) # 1.0.12: a triplet row's step is a third of a beat
-            if 100 <= p < 200: ev.append((i + .5, p % 100, V[s[i]] * .88, 0, lean))
-    for p, push, drift, s in EXTRA.get(num, ()):
-        for i, c in enumerate(s):
-            if c in V: ev.append((i, p, V[c], 0, push if fl > 0 or push > 0 else 0))
-    return sorted(ev)
-
-def vlq(n):
-    assert n >= 0, n # a negative time would never end the loop below
-    out = [n & 127]; n >>= 7
-    while n: out.insert(0, n & 127 | 128); n >>= 7
-    return bytes(out)
-
-def midi(g):
-    num, kit, name, bpm, swing, steps, parts = g
-    ppq, ev = 480, []
-    for i, p, v, ln, lean in events(g):
-        t = max(0, int(round((i + (swing if i % 2 and i == int(i) else 0) + ((0,) + LILTS[LILT.get(num, 0)][1:])[int(i) % 4]) * ppq / 4 + lean * ppq * bpm / 60000)))
-        off = min(t + (int(round(ln * ppq / 4)) if ln else ppq // 10), steps * ppq // 4) # 1.0.10: a held (legato) note ends with the pattern at the latest
-        ev.append((t, 1, bytes([0x99, 60 + p, max(1, int(round(v * 127)))]))); ev.append((off, 0, bytes([0x89, 60 + p, 0])))
-    ev.sort(key=lambda e: (e[0], e[1]))
-    tn = name.encode()
-    trk = b"\x00\xff\x03" + vlq(len(tn)) + tn + b"\x00\xff\x51\x03" + struct.pack(">I", int(round(60000000 / bpm)))[1:] + b"\x00\xff\x58\x04\x04\x02\x18\x08"
-    last = 0
-    for t, _, b in ev: trk += vlq(t - last) + b; last = t
-    trk += vlq(steps * ppq // 4 - last) + b"\xff\x2f\x00"
-    return b"MThd" + struct.pack(">IHHH", 6, 0, 1, ppq) + b"MTrk" + struct.pack(">I", len(trk)) + trk
-
 # ---------------------------------------------------------------- 1.0.12 checks: the toms are playable and every kit uses them
 def tom_checks(verbose=False):
     """every tom note keeps the speed rules (100 ms to move to another drum, 75 ms on the same one, two hands at once allowed),
@@ -2066,10 +2029,5 @@ def main():
             "constexpr float kPlayerAccent[%d][16] = {" % len(KITPADS)] + acc + ["};", "constexpr float kPlayerJitter[%d] = {%s};" % (len(KITPADS), ", ".join(jit)), "} // namespace nb", ""]
     open(os.path.join(here, "..", "engine", "Grooves.h"), "w").write("\n".join(out))
     print("%d grooves" % len(GROOVES))
-    if len(sys.argv) > 1 and sys.argv[1] != "-v":
-        kits = ["House", "Techno", "Trance", "DnB", "Jungle", "Hip-Hop", "Trap", "Synthwave", "Electro", "Breakbeat", "Lo-fi Chill", "Pop Rock", "Latin", "Afro", "Middle Eastern", "Indian", "Orchestral", "Foley", "Metal and Bells", "Synthetic", "GM Acoustic", "Jazz", "Metal"]
-        for g in GROOVES:
-            d = os.path.join(sys.argv[1], kits[g[1]]); os.makedirs(d, exist_ok=True)
-            open(os.path.join(d, "%s %d bpm.mid" % (g[2], g[3])), "wb").write(midi(g))
 
 main()

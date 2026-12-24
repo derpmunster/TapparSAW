@@ -26,6 +26,7 @@ struct PanelEvents {
     virtual void onLeave() = 0;
     virtual void onRight(float x, float y) = 0;
     virtual void onWheel(float x, float y, float steps, bool shift) = 0;
+    virtual bool onScroll(float, float, float) { return false; } // two fingers on a Mac's trackpad, how far they went, up is more than 0. True: a list under the mouse goes along with them. False: it is as good as a wheel
     virtual void onDrop(const std::string& path) = 0;
     virtual void onTyped(bool accepted) = 0;
     enum SearchKey { Up = 1, Down, Enter, Escape, PageUp, PageDown };

@@ -101,7 +101,7 @@ int main(int argc, char** argv) {
             case 0: case 1: case 2: case 3: case 4: case 5: place(); did("click", x / sc, y / sc); ev.onMove(x, y, false); ev.onDown(x, y, dice.one(9), dice.one(14), dice.one(12)); ev.onUp(); break;
             case 6: case 7: case 8: { place(); did("drag", x / sc, y / sc); ev.onDown(x, y, dice.one(8), false, false); const float dx = (dice.f() - .5f) * 90, dy = (dice.f() - .5f) * 90; for (int k = 0, n = 1 + dice.n(14); k < n; ++k) { x += dx; y += dy; ev.onMove(x, y, dice.one(8)); if (dice.one(6)) { now += 33; ev.onTimer(); ev.onPaint(g, false); } } if (!dice.one(25)) ev.onUp(); break; }
             case 9: case 10: place(); did("right-click", x / sc, y / sc); ev.onRight(x, y); break;
-            case 11: case 12: { place(); const float d = dice.f() * 8 - 4; did("wheel", x / sc, y / sc, d); ev.onWheel(x, y, d, dice.one(4)); break; }
+            case 11: case 12: { place(); const float d = dice.f() * 8 - 4; did("wheel", x / sc, y / sc, d); if (dice.one(3)) for (int k = 0; k < 9; ++k) { if (!ev.onScroll(x, y, d * 12)) ev.onWheel(x, y, d * .12f, false); } else ev.onWheel(x, y, d, dice.one(4)); break; } // a wheel, or two fingers on a trackpad
             case 13: ev.onMove(dice.f() * W, dice.f() * H, false); if (dice.one(6)) ev.onLeave(); break;
             case 14: { if (window->find) window->inFind = kSought[dice.n(9)]; const int k = dice.n(7); did("key", (float)k); ev.onKey(k); break; } // from the search box, or straight to the window
             case 15: now += 9000; break; // a while without anything

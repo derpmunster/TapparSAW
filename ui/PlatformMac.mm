@@ -5,6 +5,13 @@
 #import <AudioToolbox/AudioToolbox.h>
 #import <CoreMIDI/CoreMIDI.h>
 #include <objc/runtime.h> // sel_isEqual()
+#else
+@interface NSObject (Trackpad) // GNUstep knows no trackpad. The test's own events do
+- (BOOL)hasPreciseScrollingDeltas;
+- (BOOL)isDirectionInvertedFromDevice;
+- (CGFloat)scrollingDeltaX;
+- (CGFloat)scrollingDeltaY;
+@end
 #endif
 #include <atomic>
 #include <chrono>
@@ -101,11 +108,15 @@ static BOOL holds(NSView* v, id one) { if ((id)v == one) return YES; for (NSUInt
 - (void)mouseExited:(NSEvent*)e { (void)e; if (ev) ev->onLeave(); [[NSCursor arrowCursor] set]; }
 - (void)rightMouseDown:(NSEvent*)e { const NSPoint p = [self at:e]; hand(ev, [&](PanelEvents& q) { q.onRight(p.x, p.y); }); }
 - (void)scrollWheel:(NSEvent*)e {
-    const NSPoint p = [self at:e]; float d = (float)[e deltaY]; if (!ev) return;
-#ifndef GNUSTEP
-    if ([e hasPreciseScrollingDeltas]) d = (float)[e scrollingDeltaY] * .08f; // trackpads send many small steps
-#endif
-    if ((d = std::clamp(d, -3.f, 3.f))) ev->onWheel(p.x, p.y, d, [e modifierFlags] & NSShiftKeyMask);
+    const NSPoint p = [self at:e]; if (!ev) return; const bool fine = [e modifierFlags] & NSShiftKeyMask; float d = (float)[e deltaY], across = (float)[e deltaX];
+    if ([e respondsToSelector:@selector(hasPreciseScrollingDeltas)] && [e hasPreciseScrollingDeltas]) { // a trackpad: many small steps, in points
+        if (!fine && ev->onScroll(p.x, p.y, (float)[e scrollingDeltaY])) return;
+        if ([e momentumPhase] != NSEventPhaseNone) return; // the fingers are off it, and the page would roll on for a while: a list may, a knob stays where it was left (until 1.16 it went on turning)
+        d = (float)[e scrollingDeltaY] * .08f; across = (float)[e scrollingDeltaX] * .08f;
+    }
+    if (fine && std::fabs(across) > std::fabs(d)) d = across; // with Shift held macOS turns the wheel sideways, and fine steps never came (until 1.16)
+    if ([e respondsToSelector:@selector(isDirectionInvertedFromDevice)] && [e isDirectionInvertedFromDevice] && !ev->onScroll(p.x, p.y, 0)) d = -d; // "natural" scrolling is for pages: a knob goes up when the fingers or the wheel go up (until 1.16 it went down)
+    if ((d = std::clamp(d, -3.f, 3.f))) ev->onWheel(p.x, p.y, d, fine);
 }
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)s { (void)s; return NSDragOperationCopy; }
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)s {

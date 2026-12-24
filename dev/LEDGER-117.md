@@ -492,3 +492,14 @@ Undo brings back the whole sound as it was, so it put a knob that the song's aut
 - **Tests**: in FL's window and in the VST3 (156 and 29), and the random test lets a song move knobs before, between and after everything else: 8,366 changes with 5,000 such moves, 0 failed.
 - **Two lines of tests were asleep**: a comment in the middle of a long line hid the rest of it (`tests/FakeHost.cpp`, found by NiilBongo's thread, and one more in `tests/EngineTest.cpp`). Awake again, both pass. A search through all sources found no other.
 - Tests: engine 291, FL window 156, Mac window here 52, VST3 29 and the validator's 47, the app 21, 16 and 15, threads 4 times without a warning.
+
+### 2026-12-24, 11:45 to 11:58 UTC: the mouse wheel and the trackpad
+
+NiilBongo's thread had left two notes on the file both windows share (`ui/PlatformMac.mm`); a look at the rest of it found three more. All are in the published versions.
+
+- **A touchpad's small steps.** A touchpad or a freely spinning wheel sends one notch in many parts. The lists of presets and phrases and the LFOs' tempos rounded each part by itself, to nothing, so they did not move at all. The parts add up now (`notches()` in `ui/Panel.cpp`).
+- **Lists on a Mac's trackpad** ran about six times as far as the fingers. They go row for row with them now, and roll out when the fingers leave (`PanelEvents::onScroll()`).
+- **Knobs on a Mac's trackpad** went on turning after the fingers had left it: macOS lets a page roll out. A knob stays where it was left (`momentumPhase`).
+- **Up was down.** With "natural" scrolling, which is on from the start on every Mac, two fingers up turned a knob down. Apple gives an event a mark for that (`isDirectionInvertedFromDevice`), so a knob goes up when fingers or wheel go up now, and a list still goes the way the player has set.
+- **Shift for fine steps** did nothing with the wheel: macOS turns the wheel sideways while Shift is held. That sideways turn is taken now.
+- Tests: one more in FL's window (157) and four in the Mac's (56). The stand-in events answer what a real trackpad's do, so all of this also runs here, without a Mac. The random hand scrolls with two fingers too: 8,000 events in the window and 3,600 with Undo under the memory checks, 0 failed.

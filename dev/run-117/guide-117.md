@@ -24,6 +24,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 | Saving under a name that another preset of yours has asks first. A full disk no longer costs you the old preset | Save |
 | The standalone app plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again | Standalone app |
+| The lists of presets and phrases move with a laptop's touchpad. On a Mac's trackpad they go with your fingers, two fingers up turn a knob up, and a knob stays where you leave it | everywhere |
 
 ## Filter types (a row at the end of the table with Silk 24 LP, block .5448)
 
@@ -174,3 +175,12 @@ They open and sound as they did. Three things to know:
 - If a song automates the filter type, an LFO's shape, target or Sync, or a stack, check that automation once, because these lists have become longer.
 - In FL Studio, an older project keeps playing its notes as hard as it did. Pick the preset once more from the list, and it follows the velocities as a new project does.
 - Notes that an older version sent to FL Studio's piano roll with **To piano roll** have velocity 0 and are silent. Delete them and send the phrase again.
+
+## Scrolling over a knob or a list (in "Mouse controls", instead of the row "Step a value")
+
+| To do this | Windows | Mac |
+|---|---|---|
+| Step a value | Scroll the mouse wheel over it, or two fingers on a touchpad. Up is more | Two fingers up or down on the trackpad, or the wheel. Up is more, whatever you have set under System Settings > Trackpad > Natural scrolling |
+| Move through a list of presets or phrases | Scroll over it | Two fingers. The list goes with them |
+
+The row "Adjust finely" stays as it is: hold Shift while dragging or scrolling, on both systems.

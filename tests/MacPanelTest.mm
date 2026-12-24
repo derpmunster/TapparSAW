@@ -19,14 +19,18 @@ static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate da
 @implementation HostKeys
 - (BOOL)acceptsFirstResponder { return YES; }
 @end
-@interface Wheel : NSObject { @public NSPoint at; CGFloat dy; } // an event that nobody can make without a mouse: only what the window asks of it
+@interface Wheel : NSObject { @public NSPoint at; CGFloat dy, dx; NSUInteger held, rolls; BOOL soft, natural; } // an event that nobody can make without a mouse: only what the window asks of it
 @end
 @implementation Wheel
 - (NSPoint)locationInWindow { return at; }
 - (CGFloat)deltaY { return dy; }
 - (CGFloat)scrollingDeltaY { return dy; }
-- (BOOL)hasPreciseScrollingDeltas { return NO; }
-- (NSUInteger)modifierFlags { return 0; }
+- (CGFloat)deltaX { return dx; }
+- (CGFloat)scrollingDeltaX { return dx; }
+- (BOOL)hasPreciseScrollingDeltas { return soft; }
+- (BOOL)isDirectionInvertedFromDevice { return natural; } // the Mac's "natural" scrolling, on from the start: it turns every number round
+- (NSUInteger)modifierFlags { return held; }
+- (NSUInteger)momentumPhase { return rolls; }
 @end
 @interface Dragged : NSObject { @public NSPasteboard* board; } // a file held over the window
 @end
@@ -94,7 +98,8 @@ int main(int argc, char** argv) {
           const float one = hz(); const bool shut = !box() && [w firstResponder] == host; printf("      a value box: %s, %s, %d of %d letters marked, 440 typed gives %.1f Hz\n", open ? "opens" : "does not open", stays ? "stays" : "closes by itself", (int)marked.length, letters, one);
           check(open && stays && letters > 0 && (int)marked.length == letters && std::fabs(one - 440) < 2 && shut, "a value can be typed"); type(); if (box()) { put("9000"); press(@selector(cancelOperation:)); } check(!box() && std::fabs(hz() - one) < .01f && [w firstResponder] == host, "and Esc leaves the old one"); }
         { // the wheel over a knob, and a preset file dropped on the window
-          Wheel* turn = [Wheel new]; turn->at = [v convertPoint:NSMakePoint(96, 400) toView:nil]; turn->dy = 1; const float was = s.get(Cutoff); [v scrollWheel:(NSEvent*)turn]; pump(.1); const float up = s.get(Cutoff); turn->dy = -1; [v scrollWheel:(NSEvent*)turn]; pump(.1); check(up > was && std::fabs(s.get(Cutoff) - was) < 1e-3f, "the wheel turns a knob up and down"); [turn release];
+          Wheel* turn = [Wheel new]; turn->at = [v convertPoint:NSMakePoint(96, 400) toView:nil]; turn->dy = 1; const float was = s.get(Cutoff); [v scrollWheel:(NSEvent*)turn]; pump(.1); const float up = s.get(Cutoff); turn->dy = -1; [v scrollWheel:(NSEvent*)turn]; pump(.1); check(up > was && std::fabs(s.get(Cutoff) - was) < 1e-3f, "the wheel turns a knob up and down");
+          turn->dy = 0; turn->dx = 1; turn->held = NSShiftKeyMask; [v scrollWheel:(NSEvent*)turn]; pump(.1); const float fine = s.get(Cutoff); turn->dx = -1; [v scrollWheel:(NSEvent*)turn]; turn->held = 0; turn->dx = 1; pump(.1); const float back = s.get(Cutoff); [v scrollWheel:(NSEvent*)turn]; pump(.1); printf("      a turn of the wheel: %.3f of the knob's way, %.3f with Shift, which macOS turns sideways\n", up - was, fine - was); check(fine > was && fine - was < .4f * (up - was) && std::fabs(back - was) < 1e-3f && s.get(Cutoff) == back, "with Shift it goes in fine steps, and sideways alone does nothing"); [turn release];
           namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "tapparsaw window test"; std::error_code e; fs::create_directories(dir, e); const std::string file = (dir / fs::u8path("\u00c4\u00e4ni testi.tapparsaw")).u8string(); s.set(Cutoff, .123f); const auto bytes = presetFile(h.ins.save(), {"Mac test", "", "", ""}); const bool wrote = writeFile(fs::u8path(file), bytes.data(), bytes.size()); s.set(Cutoff, .8f);
           Dragged* held = [Dragged new]; held->board = [NSPasteboard pasteboardWithName:@"TapparSAW test"];
 #ifdef GNUSTEP
@@ -115,6 +120,13 @@ int main(int argc, char** argv) {
           click(757, 36); click(414, 36); pump(.1); const std::string was = h.ins.name; bool words = search(); if (words) { put("rubber acid"); pump(.2); press(@selector(moveDown:)); } const std::string first = h.ins.name; if (box()) press(@selector(cancelOperation:)); const std::string esc = h.ins.name;
           words &= search(); if (words) press(@selector(moveDown:)); const std::string second = h.ins.name; if (words) press(@selector(insertNewline:)); const std::string kept = h.ins.name; printf("      searched for rubber acid: Down plays \"%s\", Esc goes back to \"%s\", Down and Return keep \"%s\"\n", first.c_str(), esc.c_str(), kept.c_str());
           check(words && first == "Rubber Line" && esc == was && second == first && kept == second, "the search finds a preset, Down plays it, Esc puts the old sound back and Return keeps the new one"); click(757, 36); pump(.1); }
+        { // two fingers on a trackpad: a list goes along with them, row for row, and rolls out when they leave it. A knob does not
+          click(845, 36); click(558, 118); pump(.1); auto at = [&](int row) { click(150, 190 + 21 * row); pump(.05); return s.chops().chop; }; const int first = at(0), fourth = at(3); Wheel* turn = [Wheel new]; turn->soft = YES; turn->at = [v convertPoint:NSMakePoint(150, 260) toView:nil]; turn->dy = -5.25; for (int i = 0; i < 12; ++i) [v scrollWheel:(NSEvent*)turn]; pump(.1); const int now = at(0);
+          printf("      two fingers up by three rows: phrase %d on top, then %d, which was the fourth (%d)\n", first, now, fourth); check(first != fourth && now == fourth, "a trackpad moves a list row for row under the fingers");
+          turn->rolls = NSEventPhaseChanged; turn->dy = 5.25; for (int i = 0; i < 12; ++i) [v scrollWheel:(NSEvent*)turn]; pump(.1); const int rolled = at(0); click(757, 36); pump(.1); turn->at = [v convertPoint:NSMakePoint(96, 400) toView:nil]; const float was = s.get(Cutoff); for (int i = 0; i < 4; ++i) [v scrollWheel:(NSEvent*)turn]; pump(.1); const float left = s.get(Cutoff); turn->rolls = 0; for (int i = 0; i < 4; ++i) [v scrollWheel:(NSEvent*)turn]; pump(.1);
+          printf("      the fingers off it: the list rolls back to %d, a knob moves by %.3f, and by %.3f with the fingers on it\n", rolled, left - was, s.get(Cutoff) - left); check(rolled == first && left == was && std::fabs(s.get(Cutoff) - left - .0504f) < 2e-3f, "a list rolls out, a knob stays where the fingers left it");
+          turn->natural = YES; auto by = [&](float dy, bool soft) { turn->soft = soft; turn->dy = dy; const float from = s.get(Cutoff); [v scrollWheel:(NSEvent*)turn]; pump(.05); return s.get(Cutoff) - from; }; const float wheel = by(-1, false), fingers = by(-5.25f, true); click(845, 36); pump(.1); turn->at = [v convertPoint:NSMakePoint(150, 260) toView:nil]; turn->soft = NO; turn->dy = -1; [v scrollWheel:(NSEvent*)turn]; pump(.1); const int listed = at(0); turn->dy = 1; [v scrollWheel:(NSEvent*)turn]; click(757, 36); pump(.1);
+          printf("      natural scrolling: the wheel up moves a knob by %.3f, fingers up by %.3f, and the list goes to phrase %d\n", wheel, fingers, listed); check(std::fabs(wheel - .03f) < 1e-3f && std::fabs(fingers - .0126f) < 1e-3f && listed == fourth, "with natural scrolling up is still up on a knob, and a list goes with the fingers"); [turn release]; }
         [w makeFirstResponder:host]; click(414, 36); pump(.1); ok = box() && [w firstResponder] == host; ok &= search(); click(420, 163); pump(.1); ok &= [w firstResponder] == host; ok &= search(); click(757, 36); pump(.1); ok &= !box() && [w firstResponder] == host;
         click(845, 36); click(558, 118); pump(.1); ok &= box() && [w firstResponder] == host; ok &= search(); click(150, 190 + 21 * 3); pump(.1); ok &= [w firstResponder] == host; check(ok, "a search box takes the keys when it is clicked, on Presets and on Axechops, and gives them back after a click elsewhere");
         ok = search(); [host removeFromSuperview]; [host release]; click(757, 36); pump(.1); ok &= !box() && [w firstResponder] == w; check(ok, "nobody gets them if that view has gone meanwhile"); [other removeFromSuperview]; [other release]; }

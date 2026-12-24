@@ -99,6 +99,9 @@ public:
     void onLeave() override { const bool plain = plainHover(hover) && !overEq; hover = -1; overEq = false; if (plain) show(); else dirty(); }
     void onRight(float x, float y) override { win->searchBlur(); if (!handBusy()) right(x / scale(), y / scale()); settled(); }
     void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); settled(); }
+    bool onScroll(float x, float y, float way) override { // row for row under the fingers (1.17): until 1.16 a list ran six times as far
+        x /= scale(); y /= scale(); const int l = listAt(x, y); if (l < 0 || handBusy()) return false; scrollList(l, way / scale() / (l ? kBrRow : kChRow)); return true;
+    }
     void onDrop(const std::string& f) override { if (handBusy()) up(); std::string x = fs::u8path(f).extension().u8string(); for (char& c : x) c = (char)std::tolower((unsigned char)c); if (x == ".tapparsaw") addFrom(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); settled(); }
     void onTyped(bool ok) override { endTyping(ok); settled(); }
     bool onKey(int k) override { const bool mine = k && key(k); settled(); return mine || host.standalone(); } // the app has no host to hand a key on to
@@ -491,15 +494,19 @@ private:
         const auto here = alive; if (host.paramMenu(param, *win, px(x), px(y)) || !*here) return; // the host's own menu: it may close the window under it
         if (win->popup({{1, L"Reset to default"}}, px(x), px(y)) == 1) once(param, defaultNorm(param));
     }
+    // Whole steps out of what the wheel turned. A touchpad and a freely spinning wheel send many small parts of one: rounded one by one they moved nothing (until 1.16).
+    float rolled = 0; int rolledOn = -1;
+    int notches(int on, float d) { if (on != rolledOn || rolled * d < 0) rolled = 0; rolledOn = on; rolled += d; const int n = (int)(rolled + (rolled < 0 ? -.001f : .001f)); rolled -= (float)n; return n; }
+    int listAt(float x, float y) const { return kbShown && y >= H ? -1 : editing == VSeq && chopPage && chopList().has(x, y) ? 0 : editing == VBrowse && listBox().has(x, y) ? 1 : -1; } // the phrases, the presets, or no list
+    void scrollList(int l, float rows) { const int n = notches(NumParams + l, rows); int& at = l ? top : cs.page; const int was = at; at = std::clamp(at - n, 0, std::max(0, l ? (int)found.size() - kBrRows : (int)chopFound.size() - kChRows)); if (at != was) dirty(); }
     void wheel(float x, float y, float d, bool fine) {
         if (drag >= 0 || drawing || eqDrag || kbDrag) return;
         if (kbShown && y >= H) { if (modBox().has(x, y)) ins.synth.setWheel(std::clamp(ins.synth.wheelNow() + d * .05f, 0.f, 1.f)); else if (host.standalone() && tempoBox().has(x, y)) host.setTempo(std::clamp(std::round((host.tempo() + d * (fine ? .1 : 1)) * 10) / 10, 20., 300.)); show(); return; }
-        if (editing == VSeq && chopPage) { if (chopList().has(x, y)) { cs.page = std::clamp(cs.page - (int)std::lround(d * 3), 0, std::max(0, (int)chopFound.size() - kChRows)); dirty(); } return; }
-        if (editing == VBrowse && listBox().has(x, y)) { top = std::clamp(top - (int)std::lround(d * 3), 0, std::max(0, (int)found.size() - kBrRows)); dirty(); return; }
+        if (const int l = listAt(x, y); l >= 0) { scrollList(l, d * 3); return; } if (editing == VSeq && chopPage) return;
         if (editing == VFx && eq.has(x, y)) { int k = pointAt(x, y); if (k < 0) k = eqPick; if (kEqPoints[k].q >= 0) { if (k != eqPick) { eqPick = k; relayout(); } once(kEqPoints[k].q, ins.synth.get(kEqPoints[k].q) - d * (fine ? .01f : .05f)); } return; }
         const int c = ctlAt(x, y); if (c < 0) return;
         const int p = ctls[c].p; const ParamInfo& i = kParams[p];
-        if (isSync(p)) { int k = 0; while (k < kNumSyncs - 1 && shownAt(p, k) != (int)toReal(p, ins.synth.get(p))) ++k; once(p, toNorm(p, (float)shownAt(p, std::clamp(k - (int)std::lround(d), 0, kNumSyncs - 1)))); return; }
+        if (isSync(p)) { const int n = notches(p, d); if (!n) return; int k = 0; while (k < kNumSyncs - 1 && shownAt(p, k) != (int)toReal(p, ins.synth.get(p))) ++k; once(p, toNorm(p, (float)shownAt(p, std::clamp(k - n, 0, kNumSyncs - 1)))); return; }
         const float step = i.kind == Kind::Choice ? 1 / i.hi : p == O2Semi || p == O3Semi ? 1 / 24.f : isCount(p) ? 1 / 15.f : fine ? .005f : .03f;
         once(p, ins.synth.get(p) + d * (i.kind == Kind::Choice ? -step : step));
     }

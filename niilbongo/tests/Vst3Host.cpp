@@ -26,6 +26,17 @@ static const int kBuses = 17, kLen = 480;
 static float chan[kBuses][2][kLen]; static std::vector<float> heard[kBuses]; // what came out of each output
 static float sum(int bus, size_t from) { float s = 0; for (size_t i = from; i < heard[bus].size(); ++i) s += std::fabs(heard[bus][i]); return s; }
 
+// Of the song's tempo, place and state, this host hands over only what the plugin asks for, as VST 3.7 lets it
+static tresult process(IAudioProcessor* au, ProcessData& d) {
+    using Need = IProcessContextRequirements; FUnknownPtr<Need> asks(au); const uint32 needs = asks ? asks->getProcessContextRequirements() : 0;
+    ProcessContext all = *d.processContext, c{}; c.sampleRate = all.sampleRate; c.projectTimeSamples = all.projectTimeSamples; // these two are always there
+    if (needs & Need::kNeedTransportState) c.state |= all.state & (ProcessContext::kPlaying | ProcessContext::kCycleActive | ProcessContext::kRecording);
+    if (needs & Need::kNeedTempo) { c.state |= all.state & ProcessContext::kTempoValid; c.tempo = all.tempo; }
+    if (needs & Need::kNeedProjectTimeMusic) { c.state |= all.state & ProcessContext::kProjectTimeMusicValid; c.projectTimeMusic = all.projectTimeMusic; }
+    if (needs & Need::kNeedCycleMusic) { c.state |= all.state & ProcessContext::kCycleValid; c.cycleStartMusic = all.cycleStartMusic; c.cycleEndMusic = all.cycleEndMusic; }
+    auto* const was = d.processContext; d.processContext = &c; const tresult r = au->process(d); d.processContext = was; return r;
+}
+
 // The host's side of the knobs: what it is told, in order, and the knob and the window that its own menu is wanted for
 struct HostMenu : IContextMenu {
     tresult PLUGIN_API queryInterface(const TUID, void** o) override { *o = nullptr; return kNoInterface; } uint32 PLUGIN_API addRef() override { return 1; } uint32 PLUGIN_API release() override { return 1; }
@@ -56,7 +67,7 @@ int main(int, char** argv) {
         float* ptr[kBuses][2]; AudioBusBuffers ob[kBuses]; for (int b = 0; b < kBuses; ++b) { ptr[b][0] = chan[b][0]; ptr[b][1] = chan[b][1]; ob[b].numChannels = 2; ob[b].channelBuffers32 = ptr[b]; }
         EventList ev; ParameterChanges pc; ProcessContext cx{}; cx.state = ProcessContext::kTempoValid; cx.tempo = 120;
         ProcessData d; d.symbolicSampleSize = kSample32; d.numSamples = kLen; d.numOutputs = kBuses; d.outputs = ob; d.inputEvents = &ev; d.inputParameterChanges = &pc; d.processContext = &cx;
-        auto run = [&](int n) { while (n--) { for (auto& b : chan) for (auto& c : b) for (float& x : c) x = 7; au->process(d); for (int b = 0; b < kBuses; ++b) for (int i = 0; i < kLen; ++i) heard[b].push_back(.5f * (chan[b][0][i] + chan[b][1][i])); ev.clear(); pc.clearQueue(); } }; // buffers start out dirty: the plugin must write all of them
+        auto run = [&](int n) { while (n--) { for (auto& b : chan) for (auto& c : b) for (float& x : c) x = 7; process(au, d); for (int b = 0; b < kBuses; ++b) for (int i = 0; i < kLen; ++i) heard[b].push_back(.5f * (chan[b][0][i] + chan[b][1][i])); ev.clear(); pc.clearQueue(); } }; // buffers start out dirty: the plugin must write all of them
         auto param = [&](ParamID id, double v) { int32 i; if (auto* q = pc.addParameterData(id, i)) q->addPoint(0, v, i); };
         auto find = [&](const char* name) { for (int32 i = 0; i < ctl->getParameterCount(); ++i) { ParameterInfo pi; ctl->getParameterInfo(i, pi); std::string s; for (auto* c = pi.title; *c; ++c) s += (char)*c; if (s == name) return pi.id; } return (ParamID)-1; };
         auto hit = [&](int note, float vel = .8f, int at = 0) { Event e{}; e.type = Event::kNoteOnEvent; e.noteOn.pitch = (int16)note; e.noteOn.velocity = vel; e.noteOn.noteId = -1; e.sampleOffset = at; ev.addEvent(e); };
@@ -82,9 +93,18 @@ int main(int, char** argv) {
           MemoryStream st; comp->getState(&st); st.seek(0, IBStream::kIBSeekSet, nullptr); check(load(nb::factoryKit(12)) == kResultOk && comp->setState(&st) == kResultOk, "state saves and reloads");
           at = heard[0].size(); hit(nb::kFirstNote); run(60); check(sum(3, at) > 5, "with the kit and its routing"); run(300); reactivate(3, false);
           uint8_t junk[64] = {9, 9, 9}; MemoryStream js; int32 n = 60, w; js.write(&n, 4, &w); js.write(junk, 60, &w); js.seek(0, IBStream::kIBSeekSet, nullptr); check(comp->setState(&js) != kResultOk, "a state that is not ours is refused"); load(nb::factoryKit(0)); run(2); }
+        // 1.0.14: a groove goes with the song and the echo with its tempo, in a host that hands over only what it is asked for
+        { auto song = std::make_unique<nb::Drums>(); { std::lock_guard<std::mutex> g(song->edit); song->kit = nb::factoryKit(20); song->setGroove(20 * 16); } song->follow = true; const auto data = nb::saveState(*song);
+          MemoryStream st; int32 n = (int32)data.size(), w; st.write(&n, 4, &w); st.write((void*)data.data(), n, &w); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); run(300);
+          size_t at = heard[0].size(); run(200); const float stands = sum(0, at); cx.state |= ProcessContext::kPlaying | ProcessContext::kProjectTimeMusicValid; at = heard[0].size(); for (int i = 0; i < 200; ++i) { run(1); cx.projectTimeMusic += kLen / 48000. * cx.tempo / 60; } const float plays = sum(0, at);
+          cx.state = ProcessContext::kTempoValid; cx.projectTimeMusic = 0; check(stands == 0 && plays > 100, "a groove begins with the song");
+          nb::Kit k = nb::factoryKit(0); for (nb::Sound& s : k.pad[0].layer) s.on = 0; nb::Sound& s = k.pad[0].layer[0]; s = nb::Sound(); s.tune = 1000; s.decay = .01f; k.pad[0].fx.delay = 1; k.master[nb::MDlyTime] = 2; k.master[nb::MDlyLevel] = 1; load(k); double off = 0; // an eighth note
+          for (const double bpm : {90., 150.}) { cx.tempo = bpm; run(300); at = heard[0].size(); hit(nb::kFirstNote, 1); run(50); size_t first = at, echo = at + 7200; for (size_t i = at; i < heard[0].size(); ++i) { size_t& loudest = i < at + 4800 ? first : echo; if ((i < at + 4800 || i >= at + 7200) && std::fabs(heard[0][i]) > std::fabs(heard[0][loudest])) loudest = i; }
+            std::printf("      at %.0f BPM the echo comes %.1f ms after its hit\n", bpm, (echo - first) / 48.); off = std::max(off, std::fabs((echo - first) / 48000. - 30 / bpm)); }
+          check(off < .002, "and the echo keeps the song's tempo"); cx.tempo = 120; load(nb::factoryKit(0)); run(300); }
         // 1.1.0: a host that counts channels where the number of outputs belongs (Carla 2.5.10's own VST3 part: 34) and hands over one. What lies behind it in memory is none of ours
         { static float big[2][512]; float* two[2] = {big[0], big[1]}; AudioBusBuffers row[34]; std::memset((void*)row, 0xCC, sizeof row); row[0] = AudioBusBuffers(); row[0].numChannels = 2; row[0].channelBuffers32 = two; ProcessData x = d; x.numSamples = 512; x.numOutputs = 34; x.outputs = row;
-          run(300); hit(nb::kFirstNote, .9f); float loud = 0; for (int i = 0; i < 20; ++i) { au->process(x); ev.clear(); for (float v : big[0]) loud = std::max(loud, std::fabs(v)); } bool kept = true; for (size_t i = sizeof row[0]; i < sizeof row; ++i) kept &= ((const uint8_t*)row)[i] == 0xCC;
+          run(300); hit(nb::kFirstNote, .9f); float loud = 0; for (int i = 0; i < 20; ++i) { process(au, x); ev.clear(); for (float v : big[0]) loud = std::max(loud, std::fabs(v)); } bool kept = true; for (size_t i = sizeof row[0]; i < sizeof row; ++i) kept &= ((const uint8_t*)row)[i] == 0xCC;
           check(loud > .05f && kept, "a host that says 34 outputs and hands over one hears the kit on it"); run(300); }
         { // 1.1.0: two notes that overlap on one pad. Where the host numbers its notes, the end of one leaves the next one alone; without numbers it ends both, as it always did
           auto song = std::make_unique<nb::Drums>(); { std::lock_guard<std::mutex> g(song->edit); song->kit = nb::factoryKit(20); } int pad = 0; while (std::strcmp(song->kit.pad[pad].name, "Crash")) ++pad; const int note = (int)song->kit.pad[pad].fx.note; const auto now = nb::saveState(*song); song->ends = false; const auto before = nb::saveState(*song);
@@ -101,7 +121,7 @@ int main(int, char** argv) {
               ProcessSetup setup = ps; setup.maxSamplesPerBlock = 2048; au->setupProcessing(setup); comp->activateBus(kAudio, kOutput, 0, true); comp->setActive(true); au->setProcessing(true);
               MemoryStream st; int32 n = (int32)data.size(), w; st.write(&n, 4, &w); st.write((void*)data.data(), n, &w); st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); song.state = ProcessContext::kTempoValid; song.tempo = l.bpm;
               const double sample = l.bpm / 60 / 48000; double beat = l.from; song.state |= ProcessContext::kPlaying | ProcessContext::kProjectTimeMusicValid | (way ? ProcessContext::kCycleValid | ProcessContext::kCycleActive : 0); song.cycleStartMusic = l.from; song.cycleEndMusic = l.to;
-              for (int at = 0; at < 48000 * 6; at += l.block) for (int done = 0; done < l.block;) { const int left = (int)std::lround((l.to - beat) / sample), now = way ? l.block : std::min(l.block - done, left); song.projectTimeMusic = beat; x.numSamples = now; au->process(x); for (int i = 0; i < now; ++i) tape[way].push_back(big[0][i]);
+              for (int at = 0; at < 48000 * 6; at += l.block) for (int done = 0; done < l.block;) { const int left = (int)std::lround((l.to - beat) / sample), now = way ? l.block : std::min(l.block - done, left); song.projectTimeMusic = beat; x.numSamples = now; process(au, x); for (int i = 0; i < now; ++i) tape[way].push_back(big[0][i]);
                 done += now; beat += now * sample; while (std::lround((l.to - beat) / sample) <= 0) beat -= l.to - l.from; }
               au->setProcessing(false); comp->setActive(false); }
             same &= tape[0] == tape[1]; for (float v : tape[0]) hits += std::fabs(v) > .1f; }
@@ -111,11 +131,11 @@ int main(int, char** argv) {
           nb::Kit k = nb::factoryKit(0); for (int i = 1; i < nb::kLayers; ++i) k.pad[0].layer[i].on = 0; nb::Sound& s = k.pad[0].layer[0]; s = nb::Sound(); s.tune = 220; s.decay = 12; s.vary = s.snap = 0; s.level = .4f; const auto note = k.pad[0].fx.note; k.pad[0].fx = nb::PadFx(); k.pad[0].fx.note = note;
           struct Point { int at; double v; }; enum How { AsDrawn, EachBlock }; // the points of a knob's line in the song. EachBlock: a host that hands over one value for each block, at its first sample
           auto song = [&](int block, int length, std::vector<int> notes, ParamID id, std::vector<Point> line, How how = AsDrawn) {
-              au->setProcessing(false); comp->setActive(false); ps.maxSamplesPerBlock = block; au->setupProcessing(ps); comp->setActive(true); au->setProcessing(true); load(k); x.numSamples = block; au->process(x); std::vector<float> tape;
+              au->setProcessing(false); comp->setActive(false); ps.maxSamplesPerBlock = block; au->setupProcessing(ps); comp->setActive(true); au->setProcessing(true); load(k); x.numSamples = block; process(au, x); std::vector<float> tape;
               auto drawn = [&](int t) { if (t <= line[0].at) return line[0].v; for (size_t i = 1; i < line.size(); ++i) if (t <= line[i].at) return line[i - 1].v + (line[i].v - line[i - 1].v) * (t - line[i - 1].at) / (line[i].at - line[i - 1].at); return line.back().v; };
               for (int at = 0; at < length; at += block) { const int end = at + block - 1; for (int n : notes) if (n >= at && n <= end) hit(nb::kFirstNote, .8f, n - at);
                   if (int32 i; end >= line[0].at && at <= line.back().at) { auto* q = pc.addParameterData(id, i); if (how == EachBlock) q->addPoint(0, drawn(at), i); else { for (const Point& p : line) if (p.at >= at && p.at < end) q->addPoint(p.at - at, p.v, i); q->addPoint(block - 1, drawn(end), i); } } // a line that goes on is handed over as the point where the block ends
-                  au->process(x); for (int i = 0; i < block; ++i) tape.push_back(big[0][i]); ev.clear(); pc.clearQueue(); }
+                  process(au, x); for (int i = 0; i < block; ++i) tape.push_back(big[0][i]); ev.clear(); pc.clearQueue(); }
               return tape; };
           auto apart = [](const std::vector<float>& a, const std::vector<float>& b) { double e = 0, d2 = 1e-12; for (size_t i = 0; i < a.size() && i < b.size(); ++i) { e += a[i] * a[i]; d2 += (a[i] - b[i]) * (a[i] - b[i]); } return 10 * std::log10(d2 / (e + 1e-12)); }; // dB
           const ParamID level = find("Pad A1 Level"), tune = find("Pad A1 Tune"), fx = find("FX"); char say[200]; auto at = [](const char* format, double v) { static char t[200]; snprintf(t, sizeof t, format, v); return t; };
@@ -157,7 +177,7 @@ int main(int, char** argv) {
             struct Reads : Handler { IEditController* from; std::vector<double> all; tresult PLUGIN_API restartComponent(int32 f) override { if (f & kParamValuesChanged) for (int p = 0; p < nb::kNumParams; ++p) all[p] = from->getParamNormalized(p >= nb::kFxParam ? p + 1 : p); return Handler::restartComponent(f); } } reads; reads.from = ctl; reads.all.resize(nb::kNumParams); ctl->setComponentHandler(&reads);
             static float mine[kBuses][2][64]; float* two[kBuses][2]; AudioBusBuffers out[kBuses]; for (int b = 0; b < kBuses; ++b) { two[b][0] = mine[b][0]; two[b][1] = mine[b][1]; out[b].numChannels = 2; out[b].channelBuffers32 = two[b]; }
             std::atomic<int> go{0}, done{0}; std::atomic<double> to{0}; const int times = 400; std::thread audio([&] { ParameterChanges knobs; ProcessData x = d; x.numSamples = 64; x.outputs = out; x.inputEvents = nullptr; x.inputParameterChanges = &knobs;
-                for (int seen = 1; seen <= times; ++seen) { while (go < seen) {} for (volatile int i = 0; i < seen * 37 % 3000; ++i) {} int32 at; if (auto* q = knobs.addParameterData(list, at)) q->addPoint(0, to, at); au->process(x); knobs.clearQueue(); done = seen; } });
+                for (int seen = 1; seen <= times; ++seen) { while (go < seen) {} for (volatile int i = 0; i < seen * 37 % 3000; ++i) {} int32 at; if (auto* q = knobs.addParameterData(list, at)) q->addPoint(0, to, at); process(au, x); knobs.clearQueue(); done = seen; } });
             int old = 0, wrong = 0; for (int i = 1; i <= times; ++i) { const int place = i * 7 % 23; to = place / 22.; go = i; for (volatile int k = 0; k < i * 53 % 3000; ++k) {} ctl->setParamNormalized(list, place / 22.); while (done < i) {} kit(); wrong += nb::factoryIndexOf(now->kit) != nb::kitAt(place); int off = 0; for (int p = 0; p < nb::kNumParams; ++p) off += std::fabs(reads.all[p] - now->get(p)) > 1e-4; old += off > 0; }
             audio.join(); ctl->setComponentHandler(&says); if (old || wrong) printf("      of %d kits, %d wrong, and %d times the host kept the last kit's values\n", times, wrong, old); check(!old && !wrong, "a kit that comes from two of the host's threads at once: the host reads its values (1.1.0)"); }
           { au->setProcessing(false); comp->setActive(false); says.starts = 0; au->setupProcessing(ps); check(says.starts == 0, "set up again as it was, it doesn't ask the host to start over"); ps.sampleRate = 96000; au->setupProcessing(ps); check(says.starts == 1, "with another delay it does, once");

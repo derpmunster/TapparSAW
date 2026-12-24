@@ -1,0 +1,11 @@
+# +name|phrase of dev/listening/phrases.py|what is played|what it is. The fourth round, ten sounds
++Fifteen Steps|fifteen|One held key at 132: alone, then with a kick, then with hats|A line of fifteen steps against the bar's sixteen, so it turns a little in every bar while the root and the beat stay.
++Triplet Trip|triplet|One held key at 138: alone, then with a kick, then with hats|Triplets instead of sixteenths, with octave slides. The last two beats of every fourth bar go up an octave.
++Wooden Box|wooden|Played on the keys at 122: alone, then with a kick, then with hats|A short, woody square, almost a plucked bass. A run down to the root ends every fourth bar.
++Drip Bass|drip bass|One held key at 116: alone, then with a kick, then with hats|Few notes and long rests, with a resonance that falls like a drop of water in each.
++Phased Box|phased|One held key at 124: alone, then with a kick, then with hats|Long and short notes on one root, through a slow phaser.
++Goa Soloist|soloist|A line on one root at 145: alone, then with a kick, then with hats|For the line on top at a fast tempo: two saws, accents that scream and octave slides.
++Slow Burn|burn|Five long notes at 112: alone, then with a soft kick and hats|Each note starts closed and burns open for as long as you hold it.
++Acid Siren|siren|A slow tune with slides at 128: alone, then with a kick and hats|The filter calls on every beat, while the slow wave takes it high and low.
++Hard Acid Stab|hard stab|Four chords at 134: alone, then with a kick, then with hats|A harder stab with the milder drive of the new Rave Box, so the chords stay clean at the top.
++Stepped Field|stepped|Four long chords at 108, soft kick and hats from the middle|A pad whose filter jumps to another place on every half beat.

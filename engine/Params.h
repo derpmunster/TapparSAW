@@ -43,6 +43,7 @@ enum Param {
     Variance, // 1.16: how much the player of a guitar part, a piano part or a bass line changes in the phrases and licks of Axechops
     Mics, // 1.16: where the microphones stand around an acoustic piano
     SeqFill, // 1.17: how often the pattern plays its last beat another way
+    LFade, // 1.17: how slowly LFO 1 comes in over each note
     NumParams
 };
 
@@ -310,6 +311,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Variance", "Variance", Kind::Percent, 0, 1, .5f, "%", nullptr},
     {"Microphones", "Mics", Kind::Choice, 0, 3, 2, "", kMics},
     {"Sequencer Fill", "Fill", Kind::Choice, 0, 3, 0, "", kFills},
+    {"LFO Fade", "Fade", Kind::Time, 0, 60000, 0, "ms", nullptr},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.

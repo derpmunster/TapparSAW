@@ -65,6 +65,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"How much the player of a guitar, a piano or a bass line changes each time round: nothing, as much as a session player in the middle, never twice the same",
     L"Close over the strings, at the player's ears, by the open lid or across the room. The nearer, the more fingers and felt you hear",
     L"The last two beats of every 2, 4 or 8 bars go their own way: octaves, a roll, slides, then a short breath. They use only the pattern's own notes",
+    L"How slowly LFO 1 comes in over each note. A held note then gets its vibrato late, as a singer's does, and quick notes stay straight. 0 is at once",
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.

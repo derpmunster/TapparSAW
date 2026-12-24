@@ -1,0 +1,13 @@
+# preset|phrase|what is played|what the new one does differently
+Future Rave|lead future|A riff on one root at 126: alone, then with a kick, then with hats|Wider, with a quiet octave below. The filter opens and dives with the song, over four bars. Rougher, less echo
+Euro Anthem|lead euro|A riff over four chords at 138: alone, then with a kick, then with hats|Wider and fuller, the filter moves over four bars, long notes get their vibrato late
+Big Room Saw|lead big|A riff on one root at 128: alone, then with a kick, then with hats|More weight below, wider, no hiss in it, a bigger and airier hall
+Hands Up|lead hands|Fast eighths at 142: alone, then with a kick, then with hats|Less detune and less distortion, so the notes stand clear, and the filter moves over four bars
+Progressive Saw|lead long|Long notes at 122: alone, then with a kick, then with hats|The slow filter wave goes deeper and follows the song. Late vibrato, an octave below, less echo
+Mainstage Mono|lead stage|A riff with octaves at 128: alone, then with a kick, then with hats|Wider, more weight, the fifth further back, the filter dives over four bars
+Portamento Hero|lead slides|Long slides at 116: alone, then with a kick, then with hats|Slides arrive sooner, the vibrato comes in late on long notes, more warmth
+Ladder Solo|lead solo|A solo at 100: alone, then with a kick, then with hats|A square an octave below, warmer drive, late and deeper vibrato, more answer to your touch
+PWM Lead|lead synthpop|A tune at 118: alone, then with a kick, then with hats|The pulses move at their own slow pace, the vibrato comes in late, wider and less echo
+Nasal Pulse|lead stage|The riff with octaves again|The pulse width and the filter wander, more body, late vibrato
+Afterhours Solo|lead night|A quiet solo at 92: alone, then with a soft kick and hats|Softer from the start, opens as you play harder, late vibrato, a long airy hall
+Sad Saw|lead sad|A slow tune at 84: alone, then with a soft kick and hats|Three saws in place of one, a late and deep vibrato, the filter breathes over four bars

@@ -18,6 +18,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | Stacks that stay in the key: Minor key, Major key, and both with a 7th. One held key plays a progression that fits | Synth, Stack |
 | A filter's Drive on Acid 24 bites into the resonance itself | Synth, Filter |
 | An LFO can follow the song: Song 8 bars, 4 bars, 2 bars and 1 bar. A slow wave on a filter goes on through the pauses of a line | Synth, LFO 1, 2 and 3, Sync |
+| LFO 1 can come in late: Fade, for a vibrato that starts after the note does | Synth, LFO 1 |
 
 ## Filter types (a row at the end of the table with Silk 24 LP, block .5448)
 
@@ -50,6 +51,12 @@ FL Studio writes a note's velocity from 0 to 128, and a new note has 100. Tappar
 With **4 bars**, **1/4** and the other tempo settings an LFO starts over with the first note after a silence, so a wobble begins the same way every time. A slow wave never gets far like that in a line with pauses. Choose **Song 8 bars**, **Song 4 bars**, **Song 2 bars** or **Song 1 bar** instead: the wave is always where the song is, however few notes you play. In a pattern that loops, it goes on into the next round. When the song is stopped it keeps running at the song's tempo.
 
 A good start on a bass or an acid line: LFO 1 on **Triangle**, Sync on **Song 4 bars**, and the filter's **LFO** at about 35 %.
+
+## Fade: a vibrato that comes in late (in the LFO chapter, after the paragraph on the song settings)
+
+A singer or a violinist starts a note straight and lets it shake after a moment. **Fade** beside LFO 1's Rate does that on every note: with 800 ms quick notes stay straight, and a long one gets its vibrato on the way. It works on all three of LFO 1's knobs, Pitch, Filter and PWM. At 0 the LFO is there from the start, as before.
+
+A good start on a lead: Rate about 5.4 Hz, Pitch about 12 cents, Fade 800 ms. In Legato the fade starts over with each new note.
 
 ## LFO 2 and LFO 3 (after the paragraph on wobble basses, block .44835)
 

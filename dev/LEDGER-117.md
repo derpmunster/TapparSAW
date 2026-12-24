@@ -185,3 +185,13 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
   Off in every preset: with it off all 337 presets with a pattern play bit for bit as before. On the page as four pairs (`fill.txt`, `fill-page.txt`).
 - The whole engine test: 257 passed, 0 failed. The FL window: 135 passed. The Mac window: 29 passed.
 - **The last eighteen** of the acid pack are drafted (`acid-four.txt`) and not yet checked.
+
+### 2026-12-24, 00:45 to 01:00 UTC: the pack's last eighteen checked, and the leads begun
+
+- **The last eighteen** of the acid pack against the 19 he has approved, each alone in its own phrase. The approved ones: basses travel from 530 to 690 Hz up to 4.4 to 10 kHz (2.5 to 3.2 octaves, the middle of the treble-weighted spectrum of each half bar), leads from 950 to 1,700 Hz up to 7.3 to 8.3 kHz, pads from 290 to 660 Hz up to 1.8 to 3 kHz.
+  `Goa Soloist`, `Pinball`, `Wooden Box` and `Drip` stood still too high (1.0 to 1.5 octaves) and dive now (2.4 to 2.6), `Hard Acid Stab` has the milder drive of the new Rave Box, `Wooden Box` plays a third higher. `acid-four-page.txt` (ten) and `acid-five-page.txt` (eight): 48 sounds in all, ready for the page.
+- **Leads: ours against 401 lead patches** by about 28 sound designers for Surge XT, measured with the takes of `synths117.py`. Ours answer to the hand (9.3 dB from soft to hard against .3), are as wide (-10 dB against -13.8) and ring as long. What they lack: their filters stand still (.23 octaves of slow movement in the middle and .34 in the livelier quarter, against .28 and .65), the brightness is much the same on all of them (1.2 to 3.1 kHz, theirs .5 to 3.3), and 25 of the 84 shake from the first moment of a note.
+- **Fade** (new): `LFO Fade` for LFO 1, 0 to 60 s, after Fill at the end of the list. The LFO comes in over each note, on Pitch, Filter and PWM, and starts over with a new note in Legato. 2,829 checks of all presets give the same samples as before with it at 0. On the Synth page beside Rate.
+  Found on the way: on LFO 2 and 3 the first target hid the name under the Rate knob (since the new look, 1.13). The knob stands a little higher there now.
+- **The first twelve leads** as pairs (`leads-one.txt`, `leads-one-page.txt`): a filter wave over four bars that follows the song (1.7 to 2.7 octaves, before: 0 to .4, but Progressive Saw), late vibrato, a quiet octave below, Separation, half the echo and that without lows, a lighter hall with more air. Six leads of the site reel are approved and stay (`Stadium Lead`, `Square Hero`, `Classic Trance`, `Velvet Solo`, `Talk Box`, `Bell Lead`), and so do seven that imitate acoustic instruments.
+- The whole engine test: 258 passed, 0 failed. The FL window 135, the Mac window 29.

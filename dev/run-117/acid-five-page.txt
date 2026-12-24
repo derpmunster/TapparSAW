@@ -1,0 +1,9 @@
+# +name|phrase of dev/listening/phrases.py|what is played|what it is. The fifth round, the last eight of the pack
++Liquid Acid|liquid|Four long chords and a tune at 104, no drums|A soft pad whose filter opens once in every bar, a little further in some bars than in others.
++Deep Field|deep field|Three long, low chords at 96, no drums|A deep pad with a sub under it. The filter opens slowly over each chord.
++Drip|drip|A broken chord at 120: alone, then with a kick, then with hats|Small drops of resonance with an echo from side to side.
++Pinball|pinball|Fast notes at 128: alone, then with a kick, then with hats|Short, springy notes that bounce between the octaves, with a triplet echo.
++Bubble Box|bubble|A line on one root at 118: alone, then with a kick, then with hats|Round bubbles: a triangle and a saw, closing fast.
++Acid Riser|acid rise|One held key for four bars at 128, with a kick and hats|The line rises out of the dark for four bars. Hold one key and let go where the drop comes.
++Squelch Drop|acid drop|One long note at 128|A long fall with a squelch that slows down on the way.
++Box Alarm|acid alarm|Three calls at 126, no drums|Two notes in turns, eight a bar, while the filter goes up and down.

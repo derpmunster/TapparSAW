@@ -283,7 +283,7 @@ public:
         subPhase = 0; cur = in; glide = glideTotal = glideFromCents - in.pitchCents; glideHeard = slideRate = 0;
         amp.start(); env.start(); land = 0; filter.reset();
         hpL = hpR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = cut[c][0] = cut[c][1] = 0; ring.reset(); strikeDue = true; active = true; first = true; parked = orphan = switched = false; turning = false; known = 0;
-        released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false;
+        released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false; sung = 0;
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
         scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0; sweep = -1; hard = push = 0;
@@ -292,7 +292,7 @@ public:
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
         const float from = o.pitchNow(); const bool wasReleased = o.released, dead = o.amp.v < 1e-3f; const float g[2] = {o.cur.gainL, o.cur.gainR};
-        *this = o; age = newAge; released = false; parked = orphan = switched = false; active = true; turning = false; known = 0;
+        *this = o; age = newAge; released = false; parked = orphan = switched = false; active = true; turning = false; known = 0; sung = 0;
         cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = glideTotal = from - in.pitchCents; if (dead) first = true;
         if (restart || wasReleased) { strikeDue = true; amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; if (lock > 0) scatter(lock); }
         strumWait = chokeWait = 0; strumArmed = false; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; // a note taken over legato is not strummed
@@ -327,6 +327,7 @@ public:
     void begin(Work& w, int n, const VoiceInput& in, const Patch& p) {
         const float* v = p.v;
         const float dt = n / (float)p.sr;
+        if (struck) sung = 0; sung += dt; const float swell = v[LFade] > 0 ? std::min(1.f, sung * 1000 / v[LFade]) : 1, fade = swell * swell * (3 - 2 * swell); // LFO 1 comes in over each note, a new one in Legato too
 
         // pitch
         { const float gl = glideMs > 0 ? glideMs : v[Glide] > .5f ? v[Glide] : 0; const bool gtr = familyOf((int)v[InsModel]) == FamGuitar; // a performance's slide has its own time
@@ -337,7 +338,7 @@ public:
         if (v[SeqOn] > .5f) strikeDue = struck;
         if (env.stage == 0 && p.fa >= 1) { env.v = 1; env.stage = 1; land = 1; } // no attack: the filter is open from the first sample
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
-        const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] + p.vibratoCents);
+        const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] * fade + p.vibratoCents);
         noteHz = (float)freq(base); const double f1 = freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
         const double incS = std::min(.45, f1 * .5); if (v[LowEnd] > 0) { const float low = in.pitchCents + seqTarget - 1200 * v[LowNote]; lowHz = (float)freq(base - 1200 * (v[LowNote] - (low < 2280 ? std::ceil((2280 - low) / 1200) : 0))); } // the low end's tone: never under a low B, where it plays an octave higher
         const float gs = v[SubLevel] * .6f, gn = v[NoiseLevel] * .35f;
@@ -355,7 +356,7 @@ public:
             else {
                 form = w == 0 ? Saw : w == 1 ? Pulse : w == 2 ? Tri : w == 3 ? Sine : Table; gain = w == 2 ? 1.3f : w == 3 ? 1.2f : 1.f;
                 f = (float)(freq(base + p.modOsc[o] + 1200 * (v[q.oct] - 2) + 100 * std::round(v[q.semi]) + v[q.fine] + drift[o - 1 ? 0 : 1] * v[Drift] * (o == 1 ? 12 : -10)) / p.sr);
-                pw = (float)std::clamp(v[q.pw] * .01 + .45 * p.lfo * v[LPwm] + p.modPw, .03, .97);
+                pw = (float)std::clamp(v[q.pw] * .01 + .45 * p.lfo * fade * v[LPwm] + p.modPw, .03, .97);
             }
             if (v[q.invert] > .5f) gain = -gain;
             const float det = detuneCurve(v[q.detune]) * focus, wobble = v[UDrift] * .0081f, sep = v[q.sep]; const bool edge = form == Saw || form == Pulse; float *l = edge ? sharpL : outL, *r = edge ? sharpR : outR; sharp |= edge;
@@ -382,7 +383,7 @@ public:
         const bool acid = (int)v[FType] == Filter::Acid24; // there Velocity is a 303's Accent: notes and steps harder than usual go through its own circuit, softer ones close the filter as on the others
         hard = acid ? std::clamp(in.step >= 0 ? in.step : seqPlaying ? 2.5f * (accent - 1) : 5 * (in.velocity - .8f), 0.f, 1.f) : 0; // where a pattern plays its steps are the accents, not how hard the key was hit
         if (sweep < 0) sweep = p.charge;
-        const float oct = v[FEnv] * (acid ? std::min(accent, 1.f) : accent) * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * v[LFilter] + p.modOct + p.wheelOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (acid ? std::min(in.velocity - .78f, 0.f) : in.velocity - .78f) + (acid ? kSweepOct * sweepNow(v[VelFilter] * v[VelFilter] * hard * ev, Filter::acidPot(std::clamp(v[Reso], 0.f, 1.f)), 1000 * dt) : 0);
+        const float oct = v[FEnv] * (acid ? std::min(accent, 1.f) : accent) * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * (v[FLfo] < .5f ? fade : 1) * v[LFilter] + p.modOct + p.wheelOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (acid ? std::min(in.velocity - .78f, 0.f) : in.velocity - .78f) + (acid ? kSweepOct * sweepNow(v[VelFilter] * v[VelFilter] * hard * ev, Filter::acidPot(std::clamp(v[Reso], 0.f, 1.f)), 1000 * dt) : 0);
         const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f));
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }
@@ -641,7 +642,7 @@ private:
     Osc osc[kOscs]; double subPhase = 0; uint32_t wander = 0;
     float drift[2] = {}, glide = 0, glideTotal = 0, glideHeard = 0, slideRate = 0, cutoffNow = 1000;
     float hpL = 0, hpR = 0, edge[2][2] = {}, cut[2][2] = {};
-    bool first = true, released = false, sliding = false, seqPlaying = false;
+    bool first = true, released = false, sliding = false, seqPlaying = false; float sung = 0; // how long this note has sounded, s, for LFO 1's fade (1.17)
     float sweep = -1, hard = 0, push = 0; // the Acid filter's accents (1.17): the capacitor's charge (-1: not asked for yet), how hard this note is, how much louder that makes it now
     double seqPos = 0; long seqAt = -1, seqGrid = 0; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
     HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met

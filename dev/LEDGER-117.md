@@ -512,3 +512,10 @@ GitHub built e2dd2e5: every test passed on Windows and on the Mac. A note of Nii
 - **Sleep.** Cubase and its family stop asking an instrument for sound when it is silent and the time it names has passed (12 s until 1.16), until their next note. A key clicked in the window, a preset's notes on the Presets page or a phrase on Play then stayed silent. The answer is "for ever" now, as Steinberg says for plugins that sound by themselves. It costs nothing: a synth without a sound sleeps by itself.
 - **One key twice.** When two notes of one key overlap and the host gives them no numbers, the first end took the note in the lower voice, often the newer one. It takes the older one now, also in the app.
 - Tests: the pretend host leaves out whatever was not asked for. On the plugin as it was five of its checks fail, on the new one none (32, and the validator's 47). The app's player has 22.
+
+### 2026-12-24, 12:12 to 12:17 UTC: a phrase as a MIDI file
+
+- In 124 of the 1,904 phrases a key is struck again before its last note has ended: a chord's common notes last a little into the next chord. In Axechops both sound, each in a voice of its own. In a MIDI file one key is one note, and a program that takes the first of the two ends for the new note's cuts that one down to nothing: the chord lost its common notes. A note ends where its key is struck again now (`chopMidiFile()`).
+- The file is as long as the phrase's bars, also when the phrase ends with a rest. It ended with the last note before, so a loop made of it could come round too early.
+- FL Studio's piano roll gets the notes as they are: each is a voice of its own there.
+- The MIDI files in the zips are made with the same code. All 1,904 checked: 143,609 notes, none struck while it is down.

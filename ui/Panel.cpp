@@ -1006,12 +1006,13 @@ private:
         if (a >= 100) { const ChopInfo& c = kChops[chopFound[cs.page + a - 100]]; wchar_t t[240]; if (c.genre == kLicks) { std::swprintf(t, 240, L"Click to choose this %ls and hear it. %d bars, written at %d BPM. It starts when you press a key, and it follows the chord you hold", c.inst == kLickKeys ? L"piano part" : L"lick", chopBarCount(c, true), (int)c.bpm); return t; } std::swprintf(t, 160, L"Click to choose it and hear one pass. %d bars, written at %d BPM. Up and Down in the search box step through the list", chopBars(c, ins.synth.guitar()), (int)c.bpm); return t; }
         return L"";
     }
-    std::vector<ChopEvent> chopEvents() const { const ChopNeck k = ins.synth.neck(); const float vary = ins.synth.get(Variance); return chopNotes(cs, chopRootPc(), -1, cs.flair ? 4 : (k.strings || k.piano || pianist() || chopOnKeys(cs, vary)) && vary > 0 ? chopBars(kChops[cs.chop], true) > 4 ? 2 : 4 : 1, ins.synth.guitar(), ins.synth.tuning(), &k, vary); } // the notes as this sound plays them: a guitar's or a bass's stay on its strings (1.16)
+    int chopPasses() const { const ChopNeck k = ins.synth.neck(); const float vary = ins.synth.get(Variance); return cs.flair ? 4 : (k.strings || k.piano || pianist() || chopOnKeys(cs, vary)) && vary > 0 ? chopBars(kChops[cs.chop], true) > 4 ? 2 : 4 : 1; }
+    std::vector<ChopEvent> chopEvents() const { const ChopNeck k = ins.synth.neck(); const float vary = ins.synth.get(Variance); return chopNotes(cs, chopRootPc(), -1, chopPasses(), ins.synth.guitar(), ins.synth.tuning(), &k, vary); } // the notes as this sound plays them: a guitar's or a bass's stay on its strings (1.16)
     void saveChopMidi() {
         const ChopInfo& c = kChops[cs.chop]; static const char* keys[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
         const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale; const std::string name = std::string(c.name) + " (" + keys[chopRootPc()] + " " + browse::lower(kChopScaleNames[sc]) + ")";
         const std::string f = win->askSave(platform::desktop(), name, "mid"); if (f.empty()) return;
-        if (!writeFile(f, chopMidiFile(chopEvents(), ins.synth.tempo(), c.name))) { win->message(L"The MIDI file could not be saved there. Try another folder."); return; }
+        if (!writeFile(f, chopMidiFile(chopEvents(), ins.synth.tempo(), c.name, chopBeats(cs, ins.synth.guitar(), chopPasses())))) { win->message(L"The MIDI file could not be saved there. Try another folder."); return; }
         say(L"Saved as a MIDI file. Drag it into a piano roll. On this channel, switch Axechops off so the notes play as written");
     }
     // The three modes of the Sequencer tab, big since 1.9.3

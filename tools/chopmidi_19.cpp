@@ -12,7 +12,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < kNumChops; ++i) {
         const ChopInfo& c = kChops[i]; ChopSettings s; s.player = 0; /* as written */ s.chop = i;
         const fs::path dir = root / kChopGenreNames[c.genre] / kChopSubNames[c.genre][c.sub]; fs::create_directories(dir);
-        const auto f = chopMidiFile(chopNotes(s, 9), c.bpm, c.name); std::string scale = kChopScaleNames[c.scale]; for (auto& ch : scale) ch = (char)std::tolower((unsigned char)ch);
+        const auto f = chopMidiFile(chopNotes(s, 9), c.bpm, c.name, chopBeats(s, false, 1)); std::string scale = kChopScaleNames[c.scale]; for (auto& ch : scale) ch = (char)std::tolower((unsigned char)ch);
         std::ofstream o(dir / (std::string(c.name) + " (A " + scale + ").mid"), std::ios::binary); o.write((const char*)f.data(), (std::streamsize)f.size()); ++n;
     }
     std::ofstream r(root / "Read me.txt"); r << "Axechops: " << n << " phrases, licks and piano parts from TapparSAW as MIDI files, by genre and style.\n"

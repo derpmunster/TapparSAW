@@ -6,7 +6,7 @@ Three Headed Saw@new|Cutoff=3000|FEnv=.28|O2Level=.42|L2To=4|L2Wave=1|L2Sync=12|
 Swarm@new|Cutoff=2600|FEnv=.3|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.36|UDrift=.6|AAtt=6|FDrive=.2|FDriveType=1|RvMix=.23|RvSize=.8|RvAir=.8|VelFilter=.45
 Octave Cannon@new|O1Sep=.5|Cutoff=3000|FEnv=.32|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.32|DistType=4|DistMix=.12|DistDrive=.4|DlMix=.1|RvMix=.22|RvDecay=2.8|RvSize=.8|RvAir=.8|VelFilter=.5
 Thin Cutter@new|O1Sep=.5|FDrive=0.2|FDriveType=2|FEnv=.28|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.32|ChMix=.1|LPitch=10|LRate=5.6|LFade=700|DlMix=.12|DlFilter=3|DlCut=1000|RvSize=.75|RvAir=.8
-Happy Hardcore@new|O1Sep=.5|Cutoff=3600|FEnv=.28|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.3|DlMix=.09|RvDecay=2.4|RvSize=.75|RvAir=.8|O3Wave=0|O3Oct=1|O3Level=.2
+Happy Hardcore@new|O1Sep=.5|Cutoff=2600|FEnv=.24|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.42|DlMix=.09|RvDecay=2.4|RvSize=.75|RvAir=.8|O3Wave=0|O3Oct=1|O3Level=.2
 Sync Style@new|O1Sep=.4|O3Wave=0|O3Oct=1|O3Level=.25|FDrive=0.24|FDriveType=2|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.3|LPitch=10|LRate=5.5|LFade=700|DistMix=.14|DlMix=.12|RvDecay=2.6|RvSize=.75|RvAir=.8|VelFilter=.5
 Night Solo@new|Cutoff=1300|FDrive=.45|FDriveType=1|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.26|LPitch=15|LRate=5.3|LFade=900|ChMix=.15|DlMix=0.18|DlFilter=3|DlCut=700|RvMix=.24|RvDecay=3.4|RvSize=.8|RvAir=.8|VelFilter=.55|O1Sep=0.45
 Tape Lead@new|LWave=1|LSync=12|LFilter=.26|Cutoff=1900|DistType=4|DistMix=0.15|O1Sep=.4|O3Wave=0|O3Oct=1|O3Level=.22|DlMix=.14|DlFilter=5|DlCut=1500|RvDecay=2.8|RvSize=.75|RvAir=.7|VelFilter=.5|DistDrive=0.35

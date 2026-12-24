@@ -1,0 +1,4 @@
+# +name|phrase of dev/listening/phrases.py|what is played|what it is. Never shown: he asked for no more previews
++Biting Acid|biting two|Sixteenths with rests on the keys at 130|He wrote: pauses needed, shorter release decay so the sounds don't overlap. Now four rests in every bar, and each note is gone before the next one comes.
++House Acid Stab|house acid|Four jazzy chords at 124|He wrote: reduce the distortion clicks and noise at a lower cutoff. Now the grit follows the filter: none while it is low, full when it is open.
++Corner Pluck|corner|A broken chord at 122|The same.

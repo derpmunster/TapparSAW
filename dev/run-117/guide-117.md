@@ -17,6 +17,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | A filter's Drive on Acid 24 bites into the resonance itself | Synth, Filter |
 | An LFO can follow the song: Song 8 bars, 4 bars, 2 bars and 1 bar. A slow wave on a filter goes on through the pauses of a line | Synth, LFO 1, 2 and 3, Sync |
 | LFO 1 can come in late: Fade, for a vibrato that starts after the note does | Synth, LFO 1 |
+| A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 
 ## Filter types (a row at the end of the table with Silk 24 LP, block .5448)
 
@@ -39,6 +40,16 @@ To start from a finished line, search the presets for **acid**. The ones under S
 ## Stack (after the list of stacks in the Oscillators chapter)
 
 **Minor key**, **Major key**, **Minor key 7** and **Major key 7** build a chord on every note, but only from the notes of the key you hold. Hold one key and let a pattern move: each step plays the chord that belongs to its place in the key, a minor one here and a major one there, as a pianist would. The other stacks keep the same shape on every note.
+
+## Fill: a pattern that changes by itself (in the Sequencer chapter, after the table with Rate, Length, Gate and Swing; a row "Fill" goes into both tables, Sequence and Arpeggiator)
+
+A line that goes round for minutes needs a small change now and then. **Fill** makes it for you: the last two beats of every second, fourth or eighth bar go another way, and then the pattern is back as you wrote it. A fill uses only the pattern's own notes and their octaves, so it always fits. There are four of them, and they come in turn: jumps between the octaves, a roll that grows louder, slides, and a short breath before the next bar.
+
+While your song plays, the bars are the song's: with **4 bars** the fill comes at the end of every fourth bar, wherever the note began. When you play without the song, the bars count from the key.
+
+Fill is off in every preset. On an acid line or an arpeggio, begin with **4 bars**.
+
+| Fill | How often the last two beats go another way: Off, 2 bars, 4 bars or 8 bars |
 
 ## Velocity in FL Studio (in the chapter on FL Studio, after the paragraph on the piano roll)
 

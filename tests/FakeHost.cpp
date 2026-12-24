@@ -6,6 +6,7 @@
 #include <mmsystem.h>
 #include <mmreg.h>
 #include <psapi.h>
+#include <dbghelp.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -111,7 +112,26 @@ static void keys(TFruityPlug* p) {
     check(space == 1 && made == 1 && down == 1 && inList == 0, "a key our window has no use for goes on to FL, once"); p->Dispatcher(FPD_ShowEditor, 0, 0); DestroyWindow(desk);
 }
 
+// A crash says where it was: the place in its module and the way there, with names where they lie beside it (cmake -DNAMES=ON). All that GitHub's Windows said until then was "SegFault"
+static const char* step = ""; // what is being tried
+static LONG CALLBACK crashed(EXCEPTION_POINTERS* x) {
+    static int told = 0; const EXCEPTION_RECORD& r = *x->ExceptionRecord; const DWORD code = r.ExceptionCode; if ((code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_STACK_OVERFLOW && code != EXCEPTION_ILLEGAL_INSTRUCTION && code != EXCEPTION_INT_DIVIDE_BY_ZERO && code != 0xC0000374 /* the heap is damaged */) || told++) return EXCEPTION_CONTINUE_SEARCH;
+    printf("CRASH %08lX", code); if (code == EXCEPTION_ACCESS_VIOLATION && r.NumberParameters > 1) printf(", %s %p", r.ExceptionInformation[0] == 1 ? "writing" : r.ExceptionInformation[0] == 8 ? "running" : "reading", (void*)r.ExceptionInformation[1]); printf(", thread %lu, %s\n", GetCurrentThreadId(), step); fflush(stdout);
+    const HMODULE help = LoadLibraryA("dbghelp.dll"); const HANDLE me = GetCurrentProcess(); if (!help) return EXCEPTION_CONTINUE_SEARCH; const auto from = [&](const char* n) { return (void*)GetProcAddress(help, n); };
+    const auto walk = (decltype(&StackWalk64))from("StackWalk64"); const auto table = (decltype(&SymFunctionTableAccess64))from("SymFunctionTableAccess64"); const auto base = (decltype(&SymGetModuleBase64))from("SymGetModuleBase64"); const auto name = (decltype(&SymFromAddr))from("SymFromAddr"); const auto line = (decltype(&SymGetLineFromAddr64))from("SymGetLineFromAddr64");
+    ((decltype(&SymSetOptions))from("SymSetOptions"))(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME); ((decltype(&SymInitialize))from("SymInitialize"))(me, nullptr, TRUE);
+    CONTEXT c = *x->ContextRecord; STACKFRAME64 f{}; f.AddrPC.Offset = c.Rip; f.AddrStack.Offset = c.Rsp; f.AddrFrame.Offset = c.Rbp; f.AddrPC.Mode = f.AddrStack.Mode = f.AddrFrame.Mode = AddrModeFlat;
+    for (int i = 0; i < 48 && walk(IMAGE_FILE_MACHINE_AMD64, me, GetCurrentThread(), &f, &c, nullptr, table, base, nullptr) && f.AddrPC.Offset; ++i) {
+        const DWORD64 at = f.AddrPC.Offset, b = base(me, at); char file[MAX_PATH] = "?"; if (b) GetModuleFileNameA((HMODULE)(uintptr_t)b, file, MAX_PATH); const char* m = strrchr(file, '\\'); printf("      %s+%llx", m ? m + 1 : file, (unsigned long long)(at - b));
+        alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 256] = {}; auto* s = (SYMBOL_INFO*)room; s->SizeOfStruct = sizeof *s; s->MaxNameLen = 255; DWORD64 off = 0; if (name(me, at, &off, s)) printf("  %s + %llu", s->Name, (unsigned long long)off);
+        IMAGEHLP_LINE64 l{}; l.SizeOfStruct = sizeof l; DWORD col = 0; if (line(me, at - (i > 0), &col, &l)) printf("  line %lu", l.LineNumber); printf("\n"); fflush(stdout);
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 int main(int argc, char** argv) {
+    AddVectoredExceptionHandler(1, crashed); { ULONG room = 1 << 16; SetThreadStackGuarantee(&room); } // room to tell of a full stack too
+    SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* x) -> LONG { TerminateProcess(GetCurrentProcess(), x->ExceptionRecord->ExceptionCode); return EXCEPTION_EXECUTE_HANDLER; }); // and then the end, without a debugger that waits
     const char* dir = argc > 2 ? argv[2] : nullptr;
     if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
     RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard"); // the plugins open without the keyboard until it is asked for
@@ -487,7 +507,7 @@ int main(int argc, char** argv) {
         struct { const char* name; std::vector<POINT> to; bool live; } const pages[] = {{"Presets", {{715, 36}}}, {"Synth", {{789, 36}}}, {"a wave", {{789, 36}, {450, 140}}}, {"Unison", {{789, 36}, {336, 81}}}, {"Morph", {{940, 36}}}, {"FX", {{1005, 36}}, true}, {"the bands", {{1005, 36}, {792, 474}}, true}, {"Sequence", {{845, 36}, {156, 108}}}, {"Arpeggiator", {{845, 36}, {328, 108}}}, {"Axechops", {{845, 36}, {558, 118}}}};
         std::string costs, wrong; double most = 0; HWND e = nullptr; auto tick = [&] { SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); };
         for (auto& p : pages) {
-            auto open = [&] { plug->Dispatcher(FPD_ShowEditor, 0, 0); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); e = plug->EditorHandle; pump(10); for (auto& q : p.to) { click(e, q.x, q.y); pump(10); } pump(40); }; auto rest = [&] { for (int i = 0; i < 60; ++i) tick(); pump(p.live ? 1300 : 40); }; const bool phrase = &p == pages + 9;
+            step = p.name; auto open = [&] { plug->Dispatcher(FPD_ShowEditor, 0, 0); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); e = plug->EditorHandle; pump(10); for (auto& q : p.to) { click(e, q.x, q.y); pump(10); } pump(40); }; auto rest = [&] { for (int i = 0; i < 60; ++i) tick(); pump(p.live ? 1300 : 40); }; const bool phrase = &p == pages + 9;
             open(); if (phrase) click(e, 640, 108); for (int s = 0; s < 3; ++s) on(s, s ? 6000.f + 300 * s : 4800.f); double busy = 0; LARGE_INTEGER f, a, b; QueryPerformanceFrequency(&f);
             for (int i = 0; i < 40; ++i) { render(6); QueryPerformanceCounter(&a); tick(); QueryPerformanceCounter(&b); if (i > 9) busy += (double)(b.QuadPart - a.QuadPart) / f.QuadPart; if (p.live) Sleep(12); } busy = busy / 30 * 30 * 100; most = std::max(most, busy); char c[90]; snprintf(c, sizeof c, "%s%s %.1f", costs.empty() ? "" : ", ", p.name, busy); costs += c;
             for (int k = 0; k < 230; ++k) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(20 + 37 * (k * 3 % 29), 20 + 31 * (k * 3 / 29))); UpdateWindow(e); if (k % 20 == 0) { render(6); tick(); } } SendMessageA(e, WM_MOUSELEAVE, 0, 0); rest(); const auto part = grab(e); open(); rest(); const auto whole = grab(e);

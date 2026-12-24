@@ -3,6 +3,7 @@ name: build
 # The repository is public, so GitHub's standard runners cost nothing.
 #   windows, mac                build and test the plugins and the app
 #   hosts-windows, hosts-mac    the VST3 in pluginval, a real host, on the real systems (dev/pluginval.sh). Nothing waits for them, and a release build leaves them out
+#   look                        by hand with "look" ticked, instead of all the others: only FL Studio's version and its window test on Windows, three times. For a crash that only a real Windows shows
 #   reel                        the demo reel and its timings (dev/reel.sh)
 #   zips                        gathers one folder for each system and packs it: TapparSAW-<version>-Windows.zip and -Mac.zip (dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
@@ -16,16 +17,30 @@ on:
         description: Put the installers, the zips, the demo reel and its timings on a draft release of this version
         type: boolean
         default: false
+      look:
+        description: Only build FL Studio's version on Windows and run its window test three times
+        type: boolean
+        default: false
 concurrency:
-  group: build-${{ github.ref }}-${{ github.event_name }}-${{ inputs.release && 'release' || 'check' }}
+  group: build-${{ github.ref }}-${{ github.event_name }}-${{ inputs.release && 'release' || inputs.look && 'look' || 'check' }}
   cancel-in-progress: true
 jobs:
+  look:
+    if: ${{ inputs.look }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -A x64 -DNAMES=ON
+      - run: cmake --build build --config Release --parallel --target fl FakeHost
+      - run: ctest --test-dir build -C Release -R fl_plugin --verbose --repeat until-fail:3
   windows:
+    if: ${{ !inputs.look }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S . -B build -A x64
+      - run: cmake -S . -B build -A x64 -DNAMES=${{ inputs.release && 'OFF' || 'ON' }}
       - run: cmake --build build --config Release --parallel
       - run: ctest --test-dir build -C Release --output-on-failure
       - name: Pictures of the window in its three looks, when the commit's message asks for them with [pictures]
@@ -54,6 +69,7 @@ jobs:
   mac:
     # Xcode 16 is the last that Apple supports for macOS 10.15, which is also FL Studio's oldest (Xcode 26 starts at 11). On an Intel machine,
     # because GitHub runs short of the others and drops a job that waits 15 minutes for one. It builds for both kinds of Mac
+    if: ${{ !inputs.look }}
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
@@ -102,6 +118,7 @@ jobs:
         with: { name: mac-out, path: out }
       - run: unzip -q out/mac-out.zip -d out && bash dev/pluginval.sh macOS out/VST3/TapparSAW.vst3
   reel:
+    if: ${{ !inputs.look }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

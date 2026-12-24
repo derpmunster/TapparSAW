@@ -212,15 +212,18 @@ std::vector<std::string> flMidiInputs() { // Software\\Image-Line\\FL Studio <n>
 }
 std::string documents() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, p); return u8(p); }
 void reveal(const std::string& f) { ShellExecuteW(nullptr, L"open", w16(f).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
-void revealFile(const std::string& f) { const std::wstring a = L"/select,\"" + w16(f) + L"\""; ShellExecuteW(nullptr, L"open", L"explorer.exe", a.c_str(), nullptr, SW_SHOWNORMAL); }
+// Explorer reads its own command line, and takes a path there with backslashes only: with the others it opened, it showed another folder.
+void revealFile(const std::string& f) { std::wstring w = w16(f); std::replace(w.begin(), w.end(), L'/', L'\\'); const std::wstring a = L"/select,\"" + w + L"\""; ShellExecuteW(nullptr, L"open", L"explorer.exe", a.c_str(), nullptr, SW_SHOWNORMAL); }
 std::string desktop() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, p); return p[0] ? u8(p) : documents(); }
+// Only one program at a time can have the clipboard open, and Windows' own clipboard history looks into it after every copy: so it is tried for half a second.
+static bool openClipboard() { for (int i = 0; i < 50; ++i) { if (OpenClipboard(nullptr)) return true; Sleep(10); } return false; }
 std::string clipboardText() {
-    std::string r; if (!OpenClipboard(nullptr)) return r;
+    std::string r; if (!openClipboard()) return r;
     if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) if (const wchar_t* p = (const wchar_t*)GlobalLock(h)) { r = u8(p); GlobalUnlock(h); }
     CloseClipboard(); return r;
 }
 bool copyText(const std::string& t) {
-    const std::wstring w = w16(t); if (!OpenClipboard(nullptr)) return false; EmptyClipboard(); bool ok = false;
+    const std::wstring w = w16(t); if (!openClipboard()) return false; EmptyClipboard(); bool ok = false;
     if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, (w.size() + 1) * sizeof(wchar_t))) { std::memcpy(GlobalLock(h), w.c_str(), (w.size() + 1) * sizeof(wchar_t)); GlobalUnlock(h); ok = SetClipboardData(CF_UNICODETEXT, h) != nullptr; if (!ok) GlobalFree(h); }
     CloseClipboard(); return ok;
 }

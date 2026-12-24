@@ -54,18 +54,38 @@ inline bool kitFromText(const std::string& text, Kit& out, int* newer = nullptr)
 }
 
 // Interleaved stereo as a 24-bit WAV
-inline bool writeWav(const std::string& path, const std::vector<float>& stereo, int rate) {
+inline std::vector<uint8_t> wavOf(const std::vector<float>& stereo, int rate) {
     const uint32_t frames = (uint32_t)stereo.size() / 2, bytes = frames * 6; std::vector<uint8_t> o; o.reserve(44 + bytes);
     auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); }; auto u32 = [&](uint32_t v) { put(&v, 4); }; auto u16 = [&](uint16_t v) { put(&v, 2); };
     put("RIFF", 4); u32(36 + bytes); put("WAVEfmt ", 8); u32(16); u16(1); u16(2); u32((uint32_t)rate); u32((uint32_t)rate * 6); u16(6); u16(24); put("data", 4); u32(bytes);
     for (float x : stereo) { const int32_t v = (int32_t)std::lround(std::clamp(x, -1.f, 1.f) * 8388607); const uint8_t b[3] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16)}; put(b, 3); }
-    return writeFile(fs::u8path(path), o);
+    return o;
 }
+inline bool writeWav(const std::string& path, const std::vector<float>& stereo, int rate) { return writeFile(fs::u8path(path), wavOf(stereo, rate)); }
 
 // A whole file, or nothing if it is larger than any of ours: a film dropped on the window by mistake would fill the memory
 inline std::vector<uint8_t> readFile(const std::string& path, uintmax_t most) {
     std::error_code ec; const fs::path p = fs::u8path(path); const uintmax_t size = fs::file_size(p, ec); if (ec || size > most) return {};
     std::vector<uint8_t> d((size_t)size); std::ifstream f(p, std::ios::binary); f.read((char*)d.data(), (std::streamsize)size); d.resize((size_t)f.gcount()); return d;
+}
+// 1.0.14: sounds for songs to use. FL Studio and others don't copy a sound into the song, they note where it lies. So a file that is there stays as it is: the same
+// sound again is that file, and another one of its name gets a number ("House - Kick (2).wav").
+struct SoundFile { std::string name; std::vector<uint8_t> data; };
+inline std::string numbered(const std::string& name, int n) { return n > 1 ? name + " (" + std::to_string(n) + ")" : name; }
+inline int fileHolds(const fs::path& p, const std::vector<uint8_t>& data) { std::error_code ec; return !fs::exists(fs::symlink_status(p, ec)) ? 0 : readFile(textOf(p), data.size()) == data ? 1 : -1; } // no such file, just this, something else
+inline std::string keepSound(const fs::path& in, const std::string& name, const std::vector<uint8_t>& data) { // the file, or "" if it can't be written
+    std::error_code ec; fs::create_directories(in, ec);
+    for (int n = 1; n < 1000; ++n) { const fs::path p = in / fs::u8path(numbered(name, n) + ".wav"); const int is = fileHolds(p, data); if (is >= 0) return is || writeFile(p, data) ? textOf(p) : ""; }
+    return "";
+}
+// The same for all the sounds of a kit, in a folder of their own: here the folder has the number ("House (2)"). The folder, or "" if none of them could be written; `missed`: how many could not.
+inline std::string keepSounds(const fs::path& in, const std::string& name, const std::vector<SoundFile>& all, int* missed = nullptr) {
+    if (missed) *missed = (int)all.size();
+    for (int n = 1; n < 1000; ++n) {
+        const fs::path dir = in / fs::u8path(numbered(name, n)); auto is = [&](const SoundFile& s) { return fileHolds(dir / fs::u8path(s.name), s.data); }; if (std::any_of(all.begin(), all.end(), [&](const SoundFile& s) { return is(s) < 0; })) continue;
+        std::error_code ec; fs::create_directories(dir, ec); int good = 0; for (const auto& s : all) good += is(s) || writeFile(dir / fs::u8path(s.name), s.data); if (missed) *missed -= good; return good ? textOf(dir) : "";
+    }
+    return "";
 }
 inline bool loadKitFile(const std::string& path, Kit& out, int* newer = nullptr) { // newer: see loadKit
     const std::vector<uint8_t> d = readFile(path, 1u << 23);

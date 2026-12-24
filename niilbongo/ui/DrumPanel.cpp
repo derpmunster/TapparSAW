@@ -516,11 +516,12 @@ private:
         heldImage = image(held);
     }
     void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
-    void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>
-        Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const std::string dir = platform::documents() + "/NiilBongo/Exports/" + safeName(k.name); std::error_code ec; fs::create_directories(fs::u8path(dir), ec); int n = 0, all = 0;
-        for (int i = 0; i < kPads; ++i) { if (k.pad[i].layers() == 0) continue; char name[96]; std::snprintf(name, sizeof name, "%c%02d %s.wav", 'A' + i / kPadsPerBank, i % kPadsPerBank + 1, safeName(k.pad[i].name).c_str()); ++all; n += writeWav(dir + "/" + name, renderPad(k, i, 1, 48000), 48000); }
-        if (n < all) message((std::to_wstring(all - n) + L" of " + std::to_wstring(all) + L" sounds could not be written to Documents/NiilBongo/Exports. Is the disk full?").c_str());
-        if (n) platform::reveal(dir);
+    void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>. 1.0.14: a kit that has changed since goes into <kit> (2), so that a song keeps the sounds it has
+        Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } std::vector<SoundFile> all;
+        for (int i = 0; i < kPads; ++i) { if (k.pad[i].layers() == 0) continue; char name[96]; std::snprintf(name, sizeof name, "%c%02d %s.wav", 'A' + i / kPadsPerBank, i % kPadsPerBank + 1, safeName(k.pad[i].name).c_str()); all.push_back({name, wavOf(renderPad(k, i, 1, 48000), 48000)}); }
+        int missed = 0; const std::string dir = keepSounds(fs::u8path(platform::documents()) / "NiilBongo" / "Exports", safeName(k.name), all, &missed);
+        if (missed) message((std::to_wstring(missed) + L" of " + std::to_wstring(all.size()) + L" sounds could not be written to Documents/NiilBongo/Exports. Is the disk full?").c_str());
+        if (!dir.empty()) platform::reveal(dir);
     }
     int factoryIndex() const { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, d.kit.name) && d.kit.kind == kFactoryKits[i].kind) return i; return -1; }
     void useKit(const Kit& k) { look(); if (!std::strcmp(seen.name, held.name)) watchFlush(); /* 1.1.0: a knob turned a moment ago, here or by the song, belongs to the kit that goes */ switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; kitCategory.clear(); kitFile.clear(); }
@@ -604,6 +605,7 @@ private:
         if (!savePadFile(path(name), p)) { message(L"The sound could not be saved in Documents/NiilBongo/Sounds."); return false; }
         if (where) *where = path(name); return true;
     }
+    void toClipboard(const std::string& text) { if (!platform::copyText(text)) message(L"The clipboard is in use by another program. Try again in a moment."); }
     void kitMenu() {
         std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, mine{0, L"My kits"}; const int now = factoryIndex();
         for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : perc).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now}); }
@@ -627,7 +629,7 @@ private:
         else if (r == 1) startTyping(KitName, toWide(d.kit.name), btn[BKit]);
         else if (r == 2) { const std::string f = askOpen({"niilbongo", "niilpad", "txt"}); if (!f.empty()) openFile(f, false); }
         else if (r == 3) { std::error_code ec; fs::create_directories(fs::u8path(folder()), ec); platform::reveal(folder()); }
-        else if (r == 4) platform::copyText(kitToText(d.kit));
+        else if (r == 4) toClipboard(kitToText(d.kit));
         else if (r == 5) { Kit k; int newer = 0; if (kitFromText(platform::clipboardText(), k, &newer)) { useKit(k); tellNewer(newer); } else message(L"The clipboard does not hold a NiilBongo kit. Copy the whole text that starts with NIILBONGO: and try again."); }
         else if (r == 6) { Kit k; std::snprintf(k.name, sizeof k.name, "New kit"); useKit(k); }
         else if (r == 7) { Kit k = d.kit; if (k.kind != UserKit && factoryIndex() >= 0) k.kind = UserKit; const std::string f = settleKit(k, kitCategory, true, false) ? install(k, kitCategory) : ""; if (f.empty()) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); else platform::revealFile(f); }
@@ -689,7 +691,7 @@ private:
         else if (r == 4) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = Pad(); for (auto& l : pad().layer) l.on = 0; pad().fx.note = note; } host.kitChanged(); changed(); }
         else if (r == 5) { tab = TabPad; layout(); dirty(); startTyping(SoundName, toWide(pad().name), btn[BName]); }
         else if (r == 6) { std::string f; if (saveSound(pad(), "", false, &f)) platform::revealFile(f); }
-        else if (r == 7) platform::copyText(padToText(pad()));
+        else if (r == 7) toClipboard(padToText(pad()));
         else if (r == 8) { Pad p; int newer = 0; if (padFromText(platform::clipboardText(), p, &newer)) { useSound(p); tellNewer(newer); } else message(newer ? kNeedsNewer : L"The clipboard does not hold a NiilBongo sound. Copy the whole text that starts with NIILPAD: and try again."); }
         else if (r >= 100 && r < 100 + host.outputs()) sendPad(r - 100);
         else if (r == 9) { std::error_code ec; fs::create_directories(fs::u8path(soundsFolder()), ec); platform::reveal(soundsFolder()); }
@@ -718,9 +720,11 @@ private:
     }
     void dragOut() { // the hit as a WAV file, handed to whatever it is dropped on
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; }
-        std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "NiilBongo"; fs::create_directories(dir, ec);
-        const std::string f = textOf(dir / fs::u8path(safeName((std::string(k.name) + " - " + k.pad[sel].name).c_str()) + ".wav"));
-        if (f.empty()) return; if (writeWav(f, renderPad(k, sel, 1, 48000), 48000)) dragFile(f); else message(L"The file to drag could not be written. Is the disk full?");
+        // 1.0.14: into a folder of the player's own, where no sound takes the place of an earlier one. Until then it was the system's folder for temporary files, which is emptied now and then,
+        // and a pad dragged once more changed the sound that a song had from it already: FL Studio and others only note where a dropped file lies
+        const std::string name = safeName((std::string(k.name) + " - " + k.pad[sel].name).c_str()); const auto sound = wavOf(renderPad(k, sel, 1, 48000), 48000); std::error_code ec;
+        std::string f = keepSound(fs::u8path(platform::documents()) / "NiilBongo" / "Dragged out", name, sound); if (f.empty()) f = keepSound(fs::temp_directory_path(ec) / "NiilBongo", name, sound);
+        if (!f.empty()) dragFile(f); else message(L"The file to drag could not be written. Is the disk full?");
     }
 
     // ---------- typing ----------
@@ -750,7 +754,9 @@ private:
 
     // ---------- what to draw again ----------
     void dirty() { all = true; damage.clear(); if (win) win->redraw(); }
-    void hurt(const Box& b) { if (!all) damage.push_back({b.x - 3, b.y - 3, b.w + 6, b.h + 6}); }
+    void hurt(const Box& b) { // once, however often it changes before somebody looks. 1.0.14: a window that nobody sees is never drawn, and until then its list grew for as long as something sounded, gone through thirty times a second
+        if (all) return; const Box k{b.x - 3, b.y - 3, b.w + 6, b.h + 6}; for (const Box& o : damage) if (o.x == k.x && o.y == k.y && o.w == k.w && o.h == k.h) return;
+        damage.push_back(k); if (damage.size() > 64) dirty(); }
     void hurtHover() { if (hover < 0) return; if (hover < 1000) { if (hover < (int)ctls.size()) hurt(ctls[hover].cell); } else if (hover < 2000) hurt(padBox(hover - 1000)); else if (hover < 3000) hurt(btn[hover - 2000]); else hurt(hover == 3001 ? grooveBox : waveBox); }
     bool inDamage(const Box& b) const { if (all) return true; for (const Box& k : damage) if (b.x < k.x + k.w && k.x < b.x + b.w && b.y < k.y + k.h && k.y < b.y + b.h) return true; return false; }
     Area device(const Box& b) const { const int x = std::max(0, (int)std::floor(b.x * scale())), y = std::max(0, (int)std::floor(b.y * scale())); return {x, y, std::min(width(), (int)std::ceil((b.x + b.w) * scale())) - x, std::min(height(), (int)std::ceil((b.y + b.h) * scale())) - y}; }

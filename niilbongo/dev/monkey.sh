@@ -6,7 +6,7 @@
 cd "$(dirname "$0")/../.." || exit 1
 steps=${1:-3000} first=${2:-1} runs=${3:-8} what=${4:-monkey} how=$5; out=${TMPDIR:-/tmp}/niilbongo-$what; rm -rf "$out/src"; mkdir -p "$out/src/niilbongo" "$out/sdk"
 for d in engine third_party niilbongo/engine niilbongo/dev; do ln -s "$PWD/$d" "$out/src/$d"; done; cp -rL ui "$out/src/ui"; cp -rL niilbongo/ui niilbongo/fl niilbongo/vst3 "$out/src/niilbongo/"; cp niilbongo/dev/NoGdi.h "$out/src/ui/MacGdi.h"
-S=$PWD/third_party/vst3sdk; flags="-std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS -DRELEASE=1 -DPRODUCT_NAME=\"NiilBongo\" -I$out/src -I$PWD/third_party/flsdk -I$S"
+S=$PWD/third_party/vst3sdk; flags="-std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS -DRELEASE=1 -DNB_NO_NET -DPRODUCT_NAME=\"NiilBongo\" -I$out/src -I$PWD/third_party/flsdk -I$S"
 sdk=; if [ "$what" = vstmonkey ]; then # the parts of Steinberg's SDK that a VST3 plugin and a small host need, built once
     sdk=$(printf '%s ' base/source/{baseiids,fbuffer,fdebug,fobject,fstreamer,fstring,updatehandler,timer} base/thread/source/flock pluginterfaces/base/{conststringtable,coreiids,funknown,ustring} public.sdk/source/common/{commoniids,memorystream,pluginview} public.sdk/source/main/{moduleinit,pluginfactory} public.sdk/source/vst/{vstbus,vstcomponentbase,vstinitiids,vstparameters,vstsinglecomponenteffect} public.sdk/source/vst/hosting/{eventlist,parameterchanges})
     printf '%s\n' $sdk | xargs -P 4 -I{} sh -c 'o="$1/sdk/$(basename "{}").o"; [ "$o" -nt "$2/{}.cpp" ] || g++ $3 -c "$2/{}.cpp" -o "$o"' _ "$out" "$S" "$flags" || exit 1; fi

@@ -22,6 +22,8 @@ The window and your host
 - **A knob turned while a VST3 host stands still is saved with the project**, also when its audio is off.
 - **The pads' names in a VST3 host's piano roll.** A music program that shows the names an instrument gives its keys now shows Kick, Snare and the rest, and follows when you pick another kit or rename a pad. Windows and Mac. *(Not tried in a real host yet; REAPER and Waveform are said to show them.)*
 - **A MIDI program change picks a kit in more VST3 hosts.** Some of them send none until a plugin says what its programs are for. *(Not tried in a real host yet.)*
+- **The window comes back as you left it.** Close it, or look at another plugin in between, and it opens with the same pad on the same page, and Undo and Redo go on where they were. Until now every step was gone. Windows and Mac.
+- **Copy a pad from one NiilBongo to another.** Copy pad in one window, Paste pad in the other's, in the same project. Layers go the same way.
 - **Undo while the song plays.** Automation is no longer a step of its own: Undo and Redo take back what you did in the window, and leave the knobs that the song moves where it has them. The tuning knobs on the Touch page are steps of their own now.
 - **After typing, the keys belong to your music program again.** Type a value or a name, and the space bar plays and stops the song at once, without a click on the host first. Windows and Mac.
 - **All open windows match.** With several NiilBongos open, a look or a window size picked in one is taken over by the others at once.
@@ -60,6 +62,14 @@ The mouse wheel, or two fingers on a touchpad, turns the knob under the mouse, w
 
 Now: "Each pad is mono and sits in the stereo picture with its Pan knob."
 Then: "Most pads are mono and sit in the stereo picture with their Pan knob. A Bronze cymbal has a left and a right of its own, as wide as its Width knob on the Sound page says." *(True since 1.0.14: the cymbals of Pop Rock, GM Acoustic, Jazz, Metal and Orchestral.)*
+
+## In "Undo and Redo", instead of "Fifty steps are kept while the window is open"
+
+Fifty steps are kept as long as the project is open, also while the window is closed. They are not saved with the project.
+
+## In "The pads", at "Copy and paste"
+
+Copy pad and Paste pad work between two NiilBongos in the same project, too, and so do Copy layer and Paste layer.
 
 ## Automation, after "their own automation and MIDI learn"
 

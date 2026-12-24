@@ -38,6 +38,14 @@ static void outside() { // what the host and the clock do by themselves
 }
 
 static void shut() { panel->destroy(); panel = nullptr; }
+// The host closes the window, now and then in the middle of a turn, and opens the next one, which goes on where the last one was
+static void reopen(bool held, bool sings, bool elsewhere = false) {
+    note("the window closes%s and opens again", held ? " in the middle of a turn" : ""); const int bank = panel->bankShown(); if (Paper* w = held ? Paper::last : nullptr) { const float s = DrumPanel::scale(), x = (530 + 76 * pick(7)) * s, y = (208 + 120 * pick(3)) * s; w->to.onDown(x, y, false, false, false); if (Paper::last == w) w->to.onMove(x, y - 100 * unit() * s, false); }
+    if (!panel) { panel = DrumPanel::create(nullptr, host); return; } // a message was open, and the host has closed the window by itself
+    panel->destroy(); for (auto& o : host.open) if (o.second) { fault("the window closes in the middle of an edit"); o.second = 0; }
+    if (elsewhere) { host.fl = chance(.5f); host.app = !host.fl && chance(.5f); host.pairs = host.app ? 1 : kOutputs; }
+    if (sings) sing(); panel = DrumPanel::create(nullptr, host); if (panel->bankShown() != bank) fault("the next window shows another bank");
+}
 // Whatever the hand did, Undo leads back to where the kit was, to the byte, and Redo to where it went. What the song moves meanwhile (automation) is no
 // step of its own: both ends have it.
 static std::string apart(Kit a, Kit b) { // what differs between two kits, for the report
@@ -46,15 +54,16 @@ static std::string apart(Kit a, Kit b) { // what differs between two kits, for t
     std::snprintf(t, sizeof t, "%d knobs in all", n); return s + t;
 }
 static void thereAndBack() {
-    Paper* const w = Paper::last; if (!w || w->typing || w->searching) return;
+    Paper* w = Paper::last; if (!w || w->typing || w->searching) return;
     auto here = [&] { return Paper::last == w && !w->typing && !w->searching; }; auto rest = [&] { now += 4000; for (int i = 0; i < 14; ++i) { now += 33; w->to.onTimer(); } }; // the window looks at the kit at every sixth tick, and takes a step once two looks agree
     auto button = [&](float x) { const float s = DrumPanel::scale(); w->to.onDown(x * s, 32 * s, false, false, false); w->to.onUp(); }; auto is = [](const Kit& k) { Kit a = host.d->kit, b = k; a.captureFx(a.fxs[a.fxIndex()]); b.captureFx(b.fxs[b.fxIndex()]); return !std::memcmp(&a, &b, sizeof a); };
     rest(); if (!here()) return; Kit a = host.d->kit, b; minded = {&a}; sung.clear(); host.turned.clear(); brought = false; note("there and back:"); hands(); if (Paper::last == w && w->typing) w->to.onTyped(chance(.8f));
+    auto again = [&] { if (chance(.1f) && here()) { reopen(false, chance(.3f)); w = Paper::last; } }; // Undo and Redo outlive the window
     bool plain = here() && (sung.empty() || !brought); for (int p : sung) { plain &= std::find(host.turned.begin(), host.turned.end(), p) == host.turned.end() && (p != kFxParam || sung.size() == 1); } // a knob that hand and song turned at the same moment is nobody's, nor is one that the song turned right before another kit came
     if (plain) {
         rest(); b = host.d->kit; minded.push_back(&b); for (int i = pick(4); i > 0; --i) { sing(); rest(); }
-        int back = 0; for (; back < 20 && !is(a); ++back) { button(928); if (chance(.3f)) { sing(); rest(); } }
-        if (is(a)) { for (int i = 0; i < back; ++i) { button(964); if (chance(.3f)) { sing(); rest(); } } if (back && !is(b)) { note("  the kit and where it went: %s", apart(host.d->kit, b).c_str()); fault("Redo doesn't lead to where the kit went"); } }
+        again(); int back = 0; for (; back < 20 && !is(a); ++back) { button(928); again(); if (chance(.3f)) { sing(); rest(); } }
+        if (is(a)) { for (int i = 0; i < back; ++i) { button(964); again(); if (chance(.3f)) { sing(); rest(); } } if (back && !is(b)) { note("  the kit and where it went: %s", apart(host.d->kit, b).c_str()); fault("Redo doesn't lead to where the kit went"); } }
         else { int on = 0; for (; on < 70 && !is(a); ++on) button(964); if (!is(a)) { note("  the kit and where it was: %s", apart(host.d->kit, a).c_str()); fault("neither Undo nor Redo leads back to where the kit was"); } } // the hand itself may have pressed Undo
     }
     minded.clear();
@@ -70,7 +79,7 @@ static void act() {
     const int a = pick(100);
     if (a < 5) thereAndBack(); else if (a < 83) hands();
     else if (a < 85) { const int by = chance(.5f) ? 1 : -1; if (chance(.5f)) panel->moveKit(by); else panel->moveBank(by); note("the next kit or bank"); }
-    else if (a < 86) { note("the window closes and opens again"); panel->destroy(); for (auto& o : host.open) if (o.second) { fault("the window closes in the middle of an edit"); o.second = 0; } if (chance(.3f)) { host.fl = chance(.5f); host.app = !host.fl && chance(.5f); host.pairs = host.app ? 1 : kOutputs; } panel = DrumPanel::create(nullptr, host); }
+    else if (a < 86) reopen(chance(.3f), chance(.3f), chance(.3f));
     else for (int i = 1 + pick(5); i > 0; --i) outside();
     after();
 }

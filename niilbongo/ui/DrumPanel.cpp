@@ -171,18 +171,28 @@ class DrumPanelImpl : public DrumPanel, public PanelEvents {
     // A menu, a message, a dialog and a file dragged out wait for the player. The host goes on meanwhile, and it can close this window: then nothing here exists any more when the
     // wait is over, and what was going on is dropped, back to the event that began it (1.0.14).
     struct Gone {}; bool* gone = nullptr; bool told = false; // where the innermost wait hears of it; whether a message was shown
-    template <class F> auto wait(F asks) { bool closed = false; bool* const outer = gone; gone = &closed; const auto r = asks(); if (closed) { if (outer) *outer = true; throw Gone(); } gone = outer; return r; }
-    template <class F> static void event(F f) { try { f(); } catch (const Gone&) {} }
+    template <class F> auto wait(F asks) {
+        struct Here { DrumPanelImpl* p; bool* outer; bool closed; ~Here() { if (!closed) p->gone = outer; else if (outer) *outer = true; } } here{this, gone, false}; gone = &here.closed;
+        const auto r = asks(); if (here.closed) throw Gone(); return r;
+    }
+    // Everything that the system tells the window comes through here. 1.1.0: any other error ends here as well, so a mistake in the window doesn't end the program it is in. The random
+    // runs are compiled without this net (NB_NO_NET), to find such a mistake
+    template <class F> static void event(F f) {
+        try { f(); } catch (const Gone&) {}
+#ifndef NB_NO_NET
+        catch (...) {}
+#endif
+    }
     int popup(const std::vector<MenuItem>& m, int x, int y) { return wait([&] { return win->popup(m, x, y); }); }
     void message(const wchar_t* t) { wait([&] { win->message(t); return 0; }); told = true; }
     void dragFile(const std::string& f) { wait([&] { win->dragFile(f); return 0; }); }
     std::string askOpen(const std::vector<std::string>& kinds) { return wait([&] { return win->askOpen(kinds); }); }
 
 public:
-    DrumPanelImpl(void* parent, DrumHost& h) : host(h), d(h.drums()) { layout(); win = PanelWindow::open(parent, width(), height(), *this); }
+    DrumPanelImpl(void* parent, DrumHost& h) : host(h), d(h.drums()) { comeBack(); layout(); win = PanelWindow::open(parent, width(), height(), *this); }
     void* window() const override { return win->native(); }
     void destroy() override {
-        if (gone) *gone = true; endTyping(false);
+        if (gone) *gone = true; endTyping(false); leave();
 #ifdef _WIN32
         fonts.clear(); for (auto& f : formats) f.reset();
 #endif
@@ -203,7 +213,12 @@ public:
     }
 
     // ---------- events ----------
-    void onTimer() override {
+    void onTimer() override { event([&] { tick(); }); }
+    void onUp() override { event([&] { up(); }); }
+    void onLeave() override { event([&] { if (hover >= 0) { hurtHover(); hover = -1; hurt(hintBox); show(); } }); }
+    void onWheel(float x, float y, float steps, bool fine) override { event([&] { wheel(x / scale(), y / scale(), steps, fine); }); }
+    Area onPaint(Graphics& g, bool fresh) override { Area a; event([&] { a = paint(g, fresh); }); return a; }
+    void tick() {
         if (follow()) return;
         for (int w = 0; w < 2; ++w) { const uint32_t bits = d.hit[w].exchange(0); for (int b = 0; b < 32; ++b) if (bits >> b & 1) lit[w * 32 + b] = 1; }
         for (int i = 0; i < kPadsPerBank; ++i) { float& l = lit[bank * kPadsPerBank + i]; if (l > 0) { hurt(padBox(i)); l = l < .06f ? 0 : l * .78f; } }
@@ -253,13 +268,12 @@ public:
         int h = -1; if (const int c = ctlAt(x, y); c >= 0) h = c; else if (const int p = padAt(x, y); p >= 0) h = 1000 + p; else if (waveBox.has(x, y)) h = 3000; else if (grooveBox.has(x, y)) h = 3001; else for (int i = 0; i < kNumBtns; ++i) if (shown(i) && btn[i].has(x, y)) h = 2000 + i;
         if (h != hover) { hurtHover(); hover = h; hurtHover(); hurt(hintBox); win->cursor(h >= 0 && h < 1000 ? PanelWindow::Hand : h == 3000 || (h == 3001 && d.groove.count) ? PanelWindow::Move : PanelWindow::Arrow); show(); }
     }
-    void onUp() override {
+    void up() {
         win->capture(false);
         if (grab >= 0) { if (const int p = param(grab); p >= 0) host.endEdit(p); grab = -1; }
         if (grabPad >= 0) { if (moved && dropPad >= 0 && dropPad != grabPad) swapPads(grabPad, dropPad); if (dropPad >= 0) hurt(padBox(dropPad % kPadsPerBank)); grabPad = dropPad = -1; win->cursor(PanelWindow::Arrow); show(); }
         grabWave = grabGroove = false;
     }
-    void onLeave() override { if (hover >= 0) { hurtHover(); hover = -1; hurt(hintBox); show(); } }
     void right(float x, float y) {
         told = false; if (typing != NoTyping) { endTyping(true); if (told) return; } // 1.1.0: as a click does. Until then the box stayed open, and a name typed for one pad went to the next that was right-clicked
         if (const int c = ctlAt(x, y); c >= 0) { const int p = param(c); if (p < 0 || !wait([&] { return host.paramMenu(p, *win, (int)(x * scale()), (int)(y * scale())); })) { std::vector<MenuItem> m = {{1, L"Reset to default"}, {2, L"Type a value"}}; m[1].grayed = ctls[c].kind == Switch || field(c).steps > 0; const int r = popup(m, (int)(x * scale()), (int)(y * scale())); if (r == 1) setReal(c, defaultOf(c)); else if (r == 2) { typeValue(c); return; } } dirty(); return; }
@@ -267,8 +281,8 @@ public:
         for (int c = 0; c < 16; ++c) if (tab == TabFlair && btn[BFlairCell + c].has(x, y)) { flairStep(c, -1); return; }
         for (int l = 0; l < kLayers; ++l) if (tab == TabSound && btn[BLayer + l].has(x, y)) { layer = l; layerMenu((int)(x * scale()), (int)(y * scale())); return; }
     }
-    void onWheel(float x, float y, float steps, bool fine) override {
-        const int c = ctlAt(x / scale(), y / scale()); if (c < 0) return; const SoundField& f = field(c);
+    void wheel(float x, float y, float steps, bool fine) {
+        const int c = ctlAt(x, y); if (c < 0) return; const SoundField& f = field(c);
         if (f.steps) { // 1.1.0: a touchpad sends parts of a step. They add up; one by one they were rounded away, and the knob stood still
             const uint32_t now = platform::ticks(); if (c != wheelOn || now - wheelAt > 700 || steps * wheelRest < 0) wheelRest = 0; wheelOn = c; wheelAt = now;
             wheelRest += steps; steps = std::trunc(wheelRest + (wheelRest < 0 ? -.01f : .01f)); wheelRest -= steps; if (!steps) return; }
@@ -291,7 +305,6 @@ public:
     static constexpr const wchar_t* kNeedsNewer = L"This sound was made with a newer NiilBongo, and this version cannot play it.";
     void tellNewer(int sounds) { if (sounds) message(L"This was made with a newer NiilBongo. The sounds that this version does not have stay silent."); }
     void useSound(const Pad& snd) { { std::lock_guard<std::mutex> g(d.edit); putSound(pad(), snd); } host.kitChanged(); changed(); }
-    Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
 
 private:
     // ---------- layout (1.0.13) ----------
@@ -461,7 +474,7 @@ private:
     void changed() { handAt = platform::ticks(); host.stateChanged(); waveDirty = true; waveAt = 0; dirty(); }
     // ---------- undo (1.0.3) ----------
     // Every change to the kit, whatever made it, becomes one step once the kit has stood still for a moment: a knob's
-    // whole drag is one step, so is a kit picked from the menu or a pad pasted. Fifty steps, for this window only.
+    // whole drag is one step, so is a kit picked from the menu or a pad pasted. Fifty steps.
     static std::vector<uint8_t> image(const Kit& k) { std::vector<uint8_t> v = saveKit(k); const auto* a = (const uint8_t*)&k.aggro; v.insert(v.end(), a, a + sizeof k.aggro); putRest(v, k); return v; } // all that a project keeps of a kit. 1.1.0: with the tuning knobs, which were no step of their own
     void watchUndo() {
         if (++undoTick % 6 || grab >= 0 || typing != NoTyping) return;
@@ -476,6 +489,18 @@ private:
         look(); { const std::vector<uint8_t> now = image(seen); while (!from.empty() && image(from.back()) == now) from.pop_back(); } if (from.empty()) { dirty(); return; } /* 1.1.0: a knob turned here that the song has moved since: nothing is left of that step */
         to.push_back(seen); held = from.back(); from.pop_back(); { std::lock_guard<std::mutex> g(d.edit); if (std::strcmp(d.kit.name, held.name)) d.bringIn(held); else d.kit = held; ++d.revision; } heldImage = image(held); pendingImage.clear();
         host.kitChanged(); changed();
+    }
+    // 1.1.0: a host closes the window whenever another plugin is looked at. What it knows stays with the drums, and the next one goes on from there: the pad and the page, the
+    // steps of Undo and Redo, and the file that the kit came from. Until then all of it was gone. What the host changed meanwhile is a step like any other (watchUndo).
+    struct Left { int tab, bank, sel, layer; std::vector<Kit> undo, redo; Kit held; std::vector<uint8_t> heldImage; std::vector<uint32_t> turnedAt; uint32_t handAt; std::string kitCategory, kitFile; };
+    void leave() {
+        if (grab >= 0) { if (const int p = param(grab); p >= 0) host.endEdit(p); grab = -1; } // closed in the middle of a turn: the host hears that the knob was let go
+        watchFlush(); d.left = std::make_shared<Left>(Left{tab, bank, sel, layer, std::move(undo), std::move(redo), held, std::move(heldImage), {std::begin(turnedAt), std::end(turnedAt)}, handAt, kitCategory, kitFile});
+    }
+    void comeBack() {
+        const auto l = std::static_pointer_cast<Left>(d.left); d.left.reset(); if (!l) return;
+        tab = l->tab; bank = l->bank; sel = l->sel; layer = l->layer; undo = std::move(l->undo); redo = std::move(l->redo); held = l->held; heldImage = std::move(l->heldImage); std::copy(l->turnedAt.begin(), l->turnedAt.end(), turnedAt); handAt = l->handAt;
+        if (!std::strcmp(d.kit.name, held.name)) { kitCategory = l->kitCategory; kitFile = l->kitFile; } else layer = 0; // another kit came in
     }
     void newStep() { undo.push_back(held); if (undo.size() > 50) undo.erase(undo.begin()); redo.clear(); }
     void watchFlush() { look(); const std::vector<uint8_t> now = image(seen); if (!heldImage.empty() && now != heldImage) { newStep(); heldImage = now; held = seen; } } // a change not yet taken as a step
@@ -675,7 +700,7 @@ private:
         std::vector<MenuItem> m = {{1, L"Copy layer"}, {2, L"Paste layer"}, {3, L"Split velocity evenly between the layers"}}; m[1].grayed = !haveLayer;
         const int r = popup(m, x, y);
         if (r == 1) { layerClip = sound(); haveLayer = true; }
-        else if (r == 2) { sound() = layerClip; sound().on = 1; changed(); }
+        else if (r == 2) { { std::lock_guard<std::mutex> g(d.edit); sound() = layerClip; sound().on = 1; } changed(); }
         else if (r == 3) { int n = 0; for (auto& l : pad().layer) n += l.on > .5f; int k = 0; for (auto& l : pad().layer) if (l.on > .5f) { l.velLo = (float)k / n; l.velHi = (float)(k + 1) / n; ++k; } changed(); }
         else dirty();
     }
@@ -1098,8 +1123,8 @@ private:
     std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1, seenFx = -1, seenTempo = -1; bool grabGroove = false;
     int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping; std::wstring typeWas;
     std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0; uint32_t turnedAt[kNumParams] = {}, handAt = 0; /* when a knob that the host knows, and anything at all, was last changed here */
-    float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0, wheelRest = 0; int wheelOn = -1; uint32_t wheelAt = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
-    std::vector<float> wave; Pad clip; Sound layerClip;
+    float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0, wheelRest = 0; int wheelOn = -1; uint32_t wheelAt = 0; bool moved = false, grabWave = false, waveDirty = true; uint32_t waveAt = 0;
+    std::vector<float> wave; static inline Pad clip; static inline Sound layerClip; static inline bool haveClip = false, haveLayer = false; // 1.1.0: one clipboard for every window, so a pad copied in one NiilBongo can be pasted into another
     bool all = true; std::vector<Box> damage;
 #ifdef _WIN32
     std::unique_ptr<Bitmap> back; int backSkin = -1, backW = 0, backH = 0;

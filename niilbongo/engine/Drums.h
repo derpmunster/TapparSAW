@@ -263,6 +263,7 @@ public:
     std::mutex stepping;           // 1.1.0: held by set() for the moment that an FX state needs to come in
     std::atomic<bool> offline{false}; // 1.1.0: the host renders a file, faster or slower than it sounds
     std::atomic<int> revision{0};  // bumped when much changes, so a window redraws
+    std::shared_ptr<void> left;    // 1.1.0: what a closed window leaves for the next one. Only the window knows what is in it (Left in DrumPanel.cpp)
     std::atomic<uint32_t> hit[2] = {}; // pads hit since the window last looked (bit per pad), for lighting them
     std::atomic<float> meter[kPads] = {}; // each pad's recent peak, for the window
     std::atomic<float> outMeter[2] = {}; std::atomic<float> limiting{1};

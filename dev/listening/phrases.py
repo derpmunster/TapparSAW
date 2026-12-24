@@ -40,6 +40,8 @@ def tips(a, b, level=.09): return ('Init@Soft Hat', level, loop((a, b), 1, (.5, 
 def rave(a, b, level=.6): return ('Init@Rave Kick', level, loop((a, b), 1, (0, .4, 1, 35)), [], -.35)  # and a driven one for rave
 def short(a, b, key=33, level=.34): return ('Init@Short Thump', level, loop((a, b), 1, (0, .5, 1, key)), [], -.2)  # both kicks again, shorter and further back, so that they leave the bass alone
 def quick(a, b, key=33, level=.4): return ('Init@Short Rave', level, loop((a, b), 1, (0, .4, 1, key)), [], -.35)
+def broken(a, b, key=33, level=.34): return ('Init@Short Thump', level, loop((a, b), 4, (0, .5, 1, key), (1.75, .5, .7, key), (2.5, .5, .9, key)), [], -.2)  # a break instead of four on the floor; 'soft snare' has its other half
+def snare(a, b, level=.15): return ('Init@Soft Snare', level, loop((a, b), 2, (1, .3, 1, 57)), [], .1)
 def ride(*points, what='Cutoff*'): return [(a, b, what, x, y) for (a, x), (b, y) in zip(points, points[1:])]  # a knob that wanders from one place to the next
 FOURS = ride((0, .9), (4, 1.5), (12, 1.1), (20, 2.4), (28, 1.05), (32, 1.6))  # along with a filter LFO of four bars: the second top is higher, the bottoms stay low
 TWOS = ride((0, 1), (10, 1.5), (18, 2.4), (26, 1.1), (32, 1.7))  # the same for a wave of two bars
@@ -196,6 +198,29 @@ PHRASES = {
     'night bus two': (112, 32, 2.8, line([(0, 15.95, 36, .78), (16, 7.95, 32, .78), (24, 7.95, 36, .78)]), TWOS, [quick(8, 32, 36, .36), tips(16, 32, .07)]),
     'basement two': (120, 32, 1.8, line([(0, 15.95, 33, .78), (16, 7.95, 38, .78), (24, 7.95, 33, .78)]), FOURS, [short(8, 32), tips(16, 32)]),
     'silver two': (120, 16, 3.2, held([(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], 4, .74, .1) + line([(0, 3.9, 72, .95), (4, 2.9, 69, 1), (7, .9, 72, .9), (8, 3.9, 76, 1), (12, 3.8, 74, .95)], vel=.78), []),
+    # classic acid, after his words of 12-23, 23:50 UTC: one root all the way, sixteenths with few rests, the octave and back in slides, accents beside the kick or on it, short notes against held ones
+    'rubber three': (126, 32, 1.8, line([(0, 31.95, 35, .78)]), FOURS, [short(8, 32, 35), tips(16, 32)]),
+    'night bus three': (120, 32, 2.4, line([(0, 31.95, 36, .78)]), TWOS, [quick(8, 32, 36, .36), tips(16, 32, .07)]),
+    'sunday two': (121, 32, 2.4, line([(0, 31.95, 33, .78)]), FOURS + ride((0, 1), (12, 1.8), (16, .9), (28, 2.2), (32, 1.2), what='FDec*'), [short(8, 32), tips(16, 32, .07)]),
+    'fifths two': (136, 32, 2.6, steps(*[(57, x) for x in ('0! 0~ . 0 12! 12~ 12~ 0~ . 0 . 3! 0~ . 0 .', '0! 0~ . 0 15! 15~ 12~ 12~ . 0 . 10! 7~ 7~ 7~ .', '0! 0~ . 0 12! 12~ 12~ 0~ . 0 . 3! 0~ . 0 .', '0! . 0 . 12! 12~ 10~ 7~ . 3 5! 3~ 0~ 0~ 0~ .') * 2], gate=.6), FOURS, [short(8, 32), tips(16, 32)]),
+    'rave box three': (136, 32, 2.2, line([(b * 4 + at, .28 if at % .5 else .32, k, h) for b, bar in enumerate((
+        ((.5, 57, 1), (.75, 57, .55), (1.5, 57, .85), (2.5, 57, 1), (2.75, 57, .55), (3.5, 60, .9)), ((.5, 57, 1), (.75, 57, .55), (1.5, 57, .85), (2.5, 55, 1), (3.25, 55, .6), (3.5, 52, .9)),
+        ((.5, 53, 1), (.75, 53, .55), (1.5, 53, .85), (2.5, 53, 1), (2.75, 53, .55), (3.5, 57, .9)), ((.5, 55, .8), (1, 55, .6), (1.5, 57, .85), (2, 57, .65), (2.5, 60, .9), (2.75, 60, .7), (3, 62, .95), (3.25, 62, .75), (3.5, 64, 1), (3.75, 64, .8)),
+        ((.5, 57, 1), (.75, 57, .55), (1.5, 69, .9), (2.5, 57, 1), (3.25, 60, .7), (3.5, 57, .9)), ((.5, 57, 1), (.75, 57, .55), (1.5, 67, .9), (2.5, 55, 1), (3.25, 55, .7), (3.5, 52, .9)),
+        ((.5, 53, 1), (.75, 53, .55), (1.5, 65, .9), (2.5, 53, 1), (3.25, 57, .7), (3.5, 53, .9)), ((.5, 64, 1), (.75, 64, .6), (1.25, 62, .9), (1.5, 62, .6), (2, 60, .95), (2.25, 60, .6), (2.75, 55, .9), (3.5, 52, 1)))) for at, k, h in bar]), FOURS, [short(8, 32), tips(16, 32)]),
+    'hollow two': (108, 24, 3.4, held([(57, 60, 64, 71)], 8, .74, .1) + [(8, 5.9, .74, k) for k in (57, 62, 65, 70)] + [(14, 9.9, .74, k) for k in (56, 59, 64, 71)], []),
+    # the third ten: one root, and every four bars something small happens: two beats an octave higher, a run, a longer note
+    'mirror ball': (122, 32, 1.8, line([(0, 13.95, 33, .78), (14, 1.95, 45, .78), (16, 13.95, 33, .78), (30, 1.95, 45, .78)]), FOURS, [short(8, 32), tips(16, 32)]),
+    'breakbeat': (130, 32, 1.8, line([(0, 13.95, 36, .78), (14, 1.95, 48, .78), (16, 13.95, 36, .78), (30, 1.95, 48, .78)]), FOURS, [broken(8, 32, 36), snare(8, 32), tips(16, 32)]),
+    'ghosts': (126, 32, 1.8, line([(0, 14.95, 33, .78), (15, .95, 45, .78), (16, 14.95, 33, .78), (31, .95, 45, .78)]), FOURS, [short(8, 32), tips(16, 32)]),
+    'octave funk': (118, 32, 1.6, steps(*[(33, x) for x in ('0! . 12 0 . 0 12! . 0 . 10 12~ . 0 3! 0~',) * 3 + ('0! . 12 0 . 0 12! . 15! 12~ 10 7~ . 5 3! 0~',)] * 2, gate=.6), FOURS, [short(8, 32), tips(16, 32)]),
+    'biting': (130, 32, 1.6, steps(*[(33, x) for x in ('0- 0 0- 0! 0- 0 0- 0 0- 0! 0- 0 0- 0! 12 0~',) * 3 + ('0- 0 0- 0! 0- 0 0- 0 0! 0- 3! 0- 12 0~ 10 7~',)] * 2, vel=.72, gate=.62), FOURS, [short(8, 32), tips(16, 32)]),
+    'wide lead': (136, 32, 2.6, steps(*[(57, x) for x in ('0! . 0 12~ . 0 10! 12~ . 0 7! . 5 7~ . 3', '0! . 0 12~ . 0 10! 12~ . 0 7! . 3 5~ 3 0~', '0! . 0 12~ . 0 10! 12~ . 0 7! . 5 7~ . 3', '15! . 12 15~ . 12 10! 12~ . 7 10! . 7 5~ 3 0~')] * 2, gate=.75), FOURS, [short(8, 32), tips(16, 32)]),
+    'glass tune': (104, 32, 3.4, line([(0, 2.06, 69, 1), (2, 1.06, 72, .85), (3, .95, 71, .8), (4, 2.95, 67, 1), (7, .95, 64, .8), (8, 2.06, 69, 1), (10, 1.06, 76, .9), (11, .95, 74, .85), (12, 3.8, 72, 1),
+                               (16, 2.06, 69, 1), (18, 1.06, 72, .85), (19, .95, 74, .85), (20, 2.95, 76, 1), (23, .95, 72, .8), (24, 2.06, 71, 1), (26, 1.06, 67, .85), (27, .95, 71, .85), (28, 3.8, 69, 1)]), FOURS, [short(16, 32, 33, .28), tips(16, 32, .06)]),
+    'house acid': (124, 32, 2.2, [(b * 4 + at, l, round(.8 * h, 3), k) for b, ch in enumerate([(53, 57, 60, 64), (55, 59, 62, 64), (57, 60, 64, 67), (57, 60, 64, 67)] * 2) for at, l, h in ([(.5, .3, 1), (1.75, .22, .75), (2.5, .35, .95)] if b % 4 != 3 else [(.5, .3, 1), (1.25, .2, .75), (1.75, .22, .85), (2.5, .3, .95), (3.25, .2, .75), (3.5, .35, 1)]) for k in ch], FOURS, [short(8, 32), tips(16, 32)]),
+    'moving': (112, 16, 3.2, held([(57, 60, 65), (55, 59, 62), (55, 59, 64), (57, 60, 64)], 4, .74, .1) + line([(0, 3.9, 72, .95), (4, 2.9, 74, 1), (7, .9, 71, .85), (8, 1.9, 71, .95), (10, 1.9, 67, .9), (12, 3.8, 69, 1)], vel=.78), []),
+    'corner': (122, 32, 2.8, line([(b * 4 + at, .3, k, h) for b, ks in enumerate([(69, 64, 72, 69, 76, 72), (69, 64, 72, 69, 74, 72), (69, 65, 72, 69, 77, 72), (67, 62, 71, 67, 74, 71)] * 2) for (at, h), k in zip([(0, 1), (.75, .8), (1.5, .95), (2.25, .75), (3, .95), (3.5, .8)], ks) if b != 7] + [(28 + i * .5, .3, k, (1, .75)[i % 2]) for i, k in enumerate((67, 71, 74, 79, 76, 74, 71, 67))]), FOURS, [short(8, 32), tips(16, 32)]),
 }
 for n, k in (('hard turn', quick), ('sub roll', short), ('rave box', short), ('square stabs', short)):  # the same notes with the shorter kicks
     t = PHRASES[n]; PHRASES[n + ' two'] = (*t[:5], [k(8, 32, 33, .3 if n == 'sub roll' else .34 if k is short else .4), t[5][1]])

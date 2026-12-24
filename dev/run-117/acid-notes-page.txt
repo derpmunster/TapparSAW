@@ -1,0 +1,9 @@
+# the owner's notes of 12-23, 23:50 to 23:57 UTC, worked in
++Rubber Line|rubber three|One held key, then a kick and hats join|You wrote: rework the sequence, classic acid lines. Now: sixteenths on one root, the octave and back in slides, accents beside the kick, shorter notes that bubble.
++Night Bus|night bus three|One held key, then a rave kick and hats join|You wrote: it doesn't scream classic acid. Now: a dense line on one root with its accents on every beat, a sharper squelch and more resonance. A little faster, 120 instead of 112.
++Sunday Acid|sunday two|One held key, then a kick and hats join|You wrote: more movement, one base note with bassline variation. Now: one root all the way, long and short notes, the octave in the middle and a small walk back at the end, and the filter moves further.
++Acid Fifths|fifths two|Alone, then with a kick and hats|You wrote: a few pauses, more variation in how long the notes are held, classic acid. Now: a line of four bars with held notes that slide, short ones and rests.
++Rave Box|rave box three|Alone, then with a kick and hats|You wrote: variation every 4 bars, liven it up. Now: double strokes between the beats, a run upwards at the end of the first four bars, the octave on top in the next four, and a fall at the end.
++Silver Strings|silver two|Four chords and a melody, no drums|You wrote: resonance down by 5%. Exactly that, the rest is the same.
++Hollow Strings|hollow two|Three chords, no drums|You wrote: less resonance and noise on the high end, three suspenseful chords. Now: A minor 9, B flat over A, and an E chord that stays open. A quarter less resonance and a softer top.
+=Ballad Grand|/tmp/work/pno/Ballad_two.now.wav;/tmp/work/pno/Ballad_two.new.wav|The theme softly, then the same notes played hard|You wrote: tone down the compressor a bit, shorter decay. Now: about a third less compression, and the notes and the hall fade a little sooner. Still brighter the harder you play.

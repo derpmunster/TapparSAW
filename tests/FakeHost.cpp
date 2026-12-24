@@ -195,7 +195,7 @@ int main(int argc, char** argv) {
       check(quiet < 1e-6 && played > 1 && after < 1e-6, "a held key plays the phrase, letting go stops it");
       { // the held note's own values from FL reach the phrase while it plays: a slide or per-note pitch, volume, Mod X
         struct R { double e, d; int z; }; IStream* keep; CreateStreamOnHGlobal(nullptr, TRUE, &keep); plug->SaveRestoreState(keep, TRUE); setp("Filter Cutoff", .6f);
-        for (const char* p : {"Osc 2 Level", "Sub Level", "Morph Amount", "Filter Resonance", "Filter Drive", "Distortion Mix"}) setp(p, 0); // one plain wave, so that the zero crossings tell the pitch
+        for (const char* p : {"Osc 2 Level", "Osc 3 Level", "Noise Level", "Sub Level", "Low End", "Morph Amount", "Filter Resonance", "Filter Drive", "Distortion Mix"}) setp(p, 0); // one plain wave, so that the zero crossings tell the pitch
         auto pass = [&](float pitch, float vol, float cut) { on(0, 5700); render(1); P[0].FinalLevels.Pitch += pitch; P[0].FinalLevels.Vol *= vol; P[0].FinalLevels.FCut = cut; render(9); const size_t o = out.size(); render(150);
             double e = 0, d = 0; int z = 0; for (size_t i = o + 1; i < out.size(); ++i) { e += out[i] * out[i]; d += (out[i] - out[i - 1]) * (out[i] - out[i - 1]); z += (out[i - 1] < 0) != (out[i] < 0); } plug->Voice_Release(handles[0]); render(400); return R{e, d, z}; };
         const R a = pass(0, 1, 0), up = pass(1200, 1, 0), soft = pass(0, .5f, 0), dark = pass(0, 1, -1);

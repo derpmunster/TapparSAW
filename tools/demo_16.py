@@ -440,7 +440,7 @@ def demos():
             if claps is not None and b >= claps and b % 2: clap(s, k, b, .6)
     def alone(s, t, b, db=2.5): s.vol(t, 0, b - .1, db, db); s.vol(t, b - .1, b, db, 0)  # a little louder until the others join in, so that the whole is even
     def roller(s):  # locked to the kick, with the accents between its strokes, and every bar ends in another way; accents ring longer than soft steps, and the filter's decay grows from bar to bar
-        t = s.track('Tech Roller', 0, 0, SeqOn=0, FType=13, Reso=.3, FDrive=.6, FDriveType=1, DistMix=.35, DistTone=.4, CMix=.6, COut=4.5, AAtt=4, FAtt=4, EHiF=1800, EHiG=-14, DlMix=1, DlTime=3, DlFeed=.45, DlRoute=0, DlFilter=3, DlCut=1500, DlRes=.6); alone(s, t, 8)  # the accents open the filter far: a steeper one, and nothing behind it that would lift the edges into clicks; the echo goes from side to side and keeps only what is over 1.5 kHz, so it stays far under the bass
+        t = s.track('Tech Roller', 1, 0, SeqOn=0, FType=13, Reso=.3, FDrive=.6, FDriveType=1, DistMix=.35, DistTone=.4, CMix=.6, COut=4.5, AAtt=4, FAtt=4, EHiF=1800, EHiG=-14, DlMix=1, DlTime=3, DlFeed=.45, DlRoute=0, DlFilter=3, DlCut=1500, DlRes=.6); alone(s, t, 8)  # the accents open the filter far: a steeper one, and nothing behind it that would lift the edges into clicks; the echo goes from side to side and keeps only what is over 1.5 kHz, so it stays far under the bass
         A = [(33, '0- . 0! 0 0- . 0! 0 0- . 0! 0 0- . 3! 0'), (33, '0- . 0! 0 0- . 0! 0 0- . 12! 0 0- . 7! 5'), (29, '0- . 0! 0 0- . 0! 0 0- . 4! 0 0- . 7! 4'), (31, '0- . 0! 0 0- . 0! . 0- . 0! 0 10 7 4! 2'),
              (33, '0- . 0! 0 0- 0 0! . 0- . 0! 0 0- . 3! 0'), (33, '0- . 0! 0 0- . 12! 0 0- . 0! 0 7 5 3! -2'), (29, '0- . 0! 0 0- . 0! 12 0- . 4! 0 0- . 7! 4'), (28, '0- . 0! 0 0- . 0! 0 3 . 7! 3 8 7 3! 0')]
         for i, (root, text) in enumerate(A): bar(s, t, i * 4, root, text, .7, (80, 120, 170, 230, 150, 210, 270, 330)[i])
@@ -495,7 +495,7 @@ def demos():
         for b in range(8, 33): hit(s, k, 'kick', b, .9)
         for b in range(16, 32): hit(s, k, 'ohat', b + .5, .6)
     def wire(s):  # a simple line on one low key, and a filter that takes four bars down to almost nothing and back
-        t = s.track('Acid Wire', 0, 0, FType=12, Reso=.72, FDrive=.75, FDriveType=3, DistType=6, DistDrive=.75, DistMix=.6, DistTone=1, DlMix=.09, EHiF=4500, EHiG=4)
+        t = s.track('Acid Wire', 5.5, 0, LFilter=0, FType=12, Reso=.72, FDrive=.75, FDriveType=3, DistType=6, DistDrive=.75, DistMix=.6, DistTone=1, DlMix=.09, EHiF=4500, EHiG=4)
         for i in range(8):
             w = ('0 0 12! 0 3~ 0 12! 0 0 0 15! 12~ 0 0 10! 7~', '0 0 12! 0 3~ 0 12! 0 0 0 17! 15~ 12 0 10! 7~')[i % 2].split()
             for q, x in enumerate(w): s.note(t, i * 4 + q * .25, .31 if q < 15 and '~' in w[q + 1] else .1375, 39 + int(x.rstrip('!~')), 1 if '!' in x else .6)

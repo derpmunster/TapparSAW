@@ -55,6 +55,8 @@ HAND = {
     "Chainsaw": "House, Hardstyle; Pure Synth", "Sawmill": "House, Hardstyle; Supersaw", "Power Tool": "House, Trance; Supersaw", "Turbine Hall": "Techno, Trance; Supersaw", "Meltdown": "Techno, House; Pure Synth",  # the gritty saws and acid sounds of 1.17
     "Cooling Tower": "Techno, New Wave; Pure Synth", "Chain Reaction": "Techno, New Wave; Pure Synth", "Control Room": "Techno, New Wave; Pure Synth",
     "Round Box": "Acid, House; Pure Synth", "Acid Stab": "Acid, House; Supersaw", "Acid Soloist": "Acid, Trance; Pure Synth", "Acid Pad": "Acid, Ambient, Chillout; Pure Synth", "Acid Strings": "Acid, Trance; Strings",
+    "Goa Spiral": "Acid, Trance; Pure Synth", "Deep Box": "Acid, House, Techno; Pure Synth", "Two Machines": "Acid, House, Techno; Pure Synth", "Acid Reese": "Acid, Drum & Bass; Pure Synth", "Square Acid Stab": "Acid, House, Techno; Supersaw",
+    "Basement Chord": "Acid, House, Techno; Pure Synth", "Screaming Box": "Acid, Techno, Trance; Pure Synth", "Slow Squelch": "Acid, Ambient, Chillout; Supersaw", "Acid Sunrise": "Acid, Trance, Ambient; Supersaw", "Acid Rain": "Acid, Ambient, Chillout; Supersaw",
     "Theremin": "Cinematic, Synthwave; Pure Synth",
     "G Whistle": "Hip Hop, Disco & Funk; Pure Synth",
     "Growl Morph": "Dubstep, Drum & Bass; Pure Synth",

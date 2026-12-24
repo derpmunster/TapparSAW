@@ -1,0 +1,11 @@
+# +name|phrase of dev/listening/phrases.py|what is played|what it is
++Mirror Ball Acid|mirror ball|One held key at 122: alone, then with a kick, then with hats|Disco octaves with the accents between the kicks and a slow phaser. Every four bars the line jumps an octave for two beats.
++Breakbeat Box|breakbeat|One held key at 130: alone, then with a breakbeat, then with hats|Made to sit in a breakbeat: broken accents, slides and a worn, gritty edge.
++Ghost Notes|ghosts|One held key at 126: alone, then with a kick, then with hats|Soft sixteenths that whisper, and four accents that open the filter wide.
++Octave Box|octave funk|Played on the keys at 118: alone, then with a kick, then with hats|A saw and a pulse an octave higher, tight and round, for a funk line in octaves.
++Biting Acid|biting|Rolling sixteenths on the keys at 130: alone, then with a kick, then with hats|Soft when you play softly, and it bites when you hit hard.
++Wide Acid Lead|wide lead|A trance line on one root at 136: alone, then with a kick, then with hats|A super saw through the 303's filter: wide, with octave slides.
++Glass Squelch|glass tune|A slow tune with slides at 104: alone, then with a soft kick and hats|A square, clean and clear, that squelches slowly. No distortion.
++House Acid Stab|house acid|Four jazzy chords at 124: alone, then with a kick, then with hats|Hollow squares, short and woody.
++Moving Strings|moving|Four chords and a tune at 112, no drums|Synth strings whose filter breathes twice in every bar, while a slower wave opens and closes it.
++Corner Pluck|corner|A broken chord at 122: alone, then with a kick, then with hats|Short and springy, with an echo from side to side.

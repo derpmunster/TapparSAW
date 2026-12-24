@@ -53,7 +53,7 @@ static std::wstring someName() { static const wchar_t* t[] = {L"House", L"Mine",
 struct Paper : PanelWindow {
     PanelEvents& to; bool fresh = true, held = false, typing = false, searching = false; std::wstring typed, looked; Gdiplus::Graphics page; explicit Paper(PanelEvents& e) : to(e) { last = this; ++here; } ~Paper() override { --here; if (last == this) last = nullptr; }
     static Paper* last; static int here; // the window that is used now, and how many there are
-    void paint() { const Area a = to.onPaint(page, fresh); fresh = false; if (a.w < 0 || a.h < 0) fault("it says it drew less than nothing"); if (Gdiplus::lost) { Gdiplus::lost = 0; fault("something is drawn at a place that doesn't exist"); } }
+    void paint() { for (const Area& a : to.onPaint(page, fresh)) if (a.w < 0 || a.h < 0) fault("it says it drew less than nothing"); fresh = false; if (Gdiplus::lost) { Gdiplus::lost = 0; fault("something is drawn at a place that doesn't exist"); } }
     void* native() const override { return (void*)this; } void redraw() override {} void redrawArea(const Area& a) override { if (a.w < 0 || a.h < 0 || a.w > 20000 || a.h > 20000) fault("an odd area to draw"); }
     void capture(bool on) override { held = on; } void cursor(Cursor) override {} void resize(int, int) override { fresh = true; }
     static void leaves(const std::vector<MenuItem>& m, std::vector<const MenuItem*>& out) { for (auto& i : m) if (i.separator || i.grayed) continue; else if (!i.sub.empty()) leaves(i.sub, out); else out.push_back(&i); }

@@ -427,7 +427,7 @@ public:
     }
     // ---- grooves. setGroove: inside the edit lock. transport: on the audio thread before render, when the host tells where the song is.
     uint32_t played = 0, mended = 0; // for the tests: hits so far, and how often a broken sample was caught (block)
-    Pattern groove; std::atomic<bool> grooveOn{false}, follow{true}; std::atomic<float> grooveAt{-1};
+    Pattern groove; std::atomic<bool> grooveOn{false}, follow{true}; std::atomic<float> grooveAt{-1}; std::atomic<int> written{0}; // written: counts how often `groove` was, for the window that shows it
     int gSpeed = 1; float gSwing = kAsWritten, gFeel = kAsWritten; // 1.0.4: how the groove is played, see readGroove. Change with shapeGroove.
     Flair flair; // 1.0.5: change it inside the edit lock, then setGroove(groove.number)
     float gTouch[2] = {.5f, .5f}; // 1.0.11: the Humanize and Ghost notes the groove was read with
@@ -436,7 +436,7 @@ public:
     void setGroove(int number) { readTouched(number); running = false; }
     uint64_t padMask() const { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; return mask; }
     void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1]);
-        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (places) placeHits(groove, kit, 2 * gTouch[0]); }
+        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (places) placeHits(groove, kit, 2 * gTouch[0]); ++written; }
     // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was, no hit twice
     void regroove() {
         readTouched(groove.number); if (!running || groove.count == 0) return;

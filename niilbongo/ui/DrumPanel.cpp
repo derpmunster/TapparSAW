@@ -128,7 +128,7 @@ struct OwnKnob { int field; const wchar_t *name, *hint; };
 static const SoundField kBronzeField = {"Cymbal", 0, kNumBronzes - 1, false, kNumBronzes - 1, ""}, kHitField = {"Hit", 0, kHitCount - 1, false, kHitCount - 1, ""}; // Pitch says which cymbal or hit it is
 static const SoundField kModelField = {"Model", 0, kModelsOffered - 1, false, kModelsOffered - 1, ""}, kNoiseField = {"Noise type", 0, kNoisesOffered - 1, false, kNoisesOffered - 1, ""};
 static const OwnKnob kBronzeKnobs[] = {
-    {1, nullptr, L"The cymbal's size: larger and lower to the left, smaller and higher to the right. 1000 Hz is as made."}, {2, nullptr, L"How long the air rings. A short note fades sooner than a held one."}, {4, nullptr, L"The stick landing on the metal."},
+    {1, nullptr, L"The cymbal's size: larger and lower to the left, smaller and higher to the right. 1.00 kHz is as made."}, {2, nullptr, L"How long the air rings. A short note fades sooner than a held one."}, {4, nullptr, L"The stick landing on the metal."},
     {5, L"Splash", L"The short, dense middle right after the stick."}, {6, nullptr, L"How much of the cymbal is white noise and how much ringing metal."}, {8, L"Cymbal", L"Which cymbal it is."}, {9, nullptr, L"Not used by a bronze cymbal."},
     {12, L"Splash time", L"How long the splash lasts."}, {13, nullptr, L"Not used by a bronze cymbal."}, {14, nullptr, L"Not used by a bronze cymbal."}, {15, L"Swell time", L"How long the highs take to swell in."}};
 static const OwnKnob kHitOwnKnobs[] = {
@@ -171,13 +171,13 @@ class DrumPanelImpl : public DrumPanel, public PanelEvents {
     // A menu, a message, a dialog and a file dragged out wait for the player. The host goes on meanwhile, and it can close this window: then nothing here exists any more when the
     // wait is over, and what was going on is dropped, back to the event that began it (1.0.14).
     struct Gone {}; bool* gone = nullptr; bool told = false; // where the innermost wait hears of it; whether a message was shown
-    template <class F> auto wait(F asks) {
+    template <typename F> auto wait(F asks) {
         struct Here { DrumPanelImpl* p; bool* outer; bool closed; ~Here() { if (!closed) p->gone = outer; else if (outer) *outer = true; } } here{this, gone, false}; gone = &here.closed;
         const auto r = asks(); if (here.closed) throw Gone(); return r;
     }
     // Everything that the system tells the window comes through here. 1.1.0: any other error ends here as well, so a mistake in the window doesn't end the program it is in. The random
     // runs are compiled without this net (NB_NO_NET), to find such a mistake
-    template <class F> static void event(F f) {
+    template <typename F> static void event(F f) {
         try { f(); } catch (const Gone&) {}
 #ifndef NB_NO_NET
         catch (...) {}
@@ -218,24 +218,29 @@ public:
     void onUp() override { event([&] { up(); }); }
     void onLeave() override { event([&] { if (hover >= 0) { hurtHover(); hover = -1; hurt(hintBox); show(); } }); }
     void onWheel(float x, float y, float steps, bool fine) override { event([&] { wheel(x / scale(), y / scale(), steps, fine); }); }
-    Area onPaint(Graphics& g, bool fresh) override { Area a; event([&] { a = paint(g, fresh); }); return a; }
+    std::vector<Area> onPaint(Graphics& g, bool fresh) override { std::vector<Area> a; event([&] { a = paint(g, fresh); }); return a; }
+    void onPaintPart(Graphics& g, const Area& part) override { event([&] { paintPart(g, part); }); }
     void tick() {
         if (follow()) return;
         for (int w = 0; w < 2; ++w) { const uint32_t bits = d.hit[w].exchange(0); for (int b = 0; b < 32; ++b) if (bits >> b & 1) lit[w * 32 + b] = 1; }
         for (int i = 0; i < kPadsPerBank; ++i) { float& l = lit[bank * kPadsPerBank + i]; if (l > 0) { hurt(padBox(i)); l = l < .06f ? 0 : l * .78f; } }
         for (int i = 0; i < kPads; ++i) if (i / kPadsPerBank != bank && lit[i] > 0) { lit[i] = lit[i] < .06f ? 0 : lit[i] * .78f; hurt(btn[BBank + i / kPadsPerBank]); } // a hit in another bank blinks its letter
         const float m = std::max(d.outMeter[0].load(), d.outMeter[1].load()), lim = d.limiting.load(); if (std::fabs(m - seenMeter) > .003f || lim != seenLimit) { seenMeter = m; seenLimit = lim; hurt(meterBox); }
-        if (d.revision != seenRevision) { seenRevision = d.revision; d.makeReady(); waveDirty = true; waveAt = 0; dirty(); }
+        if (d.revision != seenRevision) { seenRevision = d.revision; d.makeReady(); waveDirty = true; waveAt = 0; dirty(); } // another kit, or another FX state (1.0.8: automation picks one, too)
         if (waveDirty && platform::ticks() - waveAt > 140) drawWave();
         watchUndo();
-        // 1.0.3: a knob the host moves (automation, a controller, another window) follows on the screen
-        if (seenValue.size() != ctls.size()) seenValue.assign(ctls.size(), 0.f);
-        for (size_t c = 0; c < ctls.size(); ++c) { const float v = *value((int)c); if (v != seenValue[c]) { seenValue[c] = v; if ((int)c != grab) { hurt(ctls[c].cell); if (ctls[c].of != OfAggro && ctls[c].of != OfMaster) waveDirty = true; } } }
-        if (const int f = d.kit.fxIndex(); f != seenFx) { seenFx = f; for (int i = 0; i < kFxStates; ++i) hurt(btn[BFx + i]); hurt(fxSay()); } /* 1.0.8: automation picks another state */
+        noteKnobs(); // 1.0.3: a knob the host moves (automation, a controller, another window) follows on the screen
         if (const int t = (int)std::lround(d.tempo()); t != seenTempo) { seenTempo = t; hurt(btn[BKit]); } // 1.0.13: the scoreboard shows the tempo
-        { const float at = d.grooveAt.load(); const int step = at < 0 ? -1 : (int)(at * 2); if (step != seenStep) { if ((step < 0) != (seenStep < 0)) hurt(btn[BGPlay]); seenStep = step; hurt(grooveBox); } }
+        if (const int s = stepOf(d.grooveAt), w = d.written; s != seenStep || w != seenGroove) { seenStep = s; seenGroove = w; hurt(grooveBox); }
+        if (const int go = going(); go != seenGoing) { seenGoing = go; hurt(btn[BGPlay]); }
         show();
     }
+    // 1.1.0: what the window shows of things that move by themselves is noted here, before it is asked for, and never while it is drawn: of a knob maybe only an edge is drawn then, because of its neighbour. And where something else is
+    // drawn than what was noted (it moved between two ticks, and may be back at the next), the note becomes kUnknown, so the next tick asks again. Until then a knob, the pattern or the Play button could keep an old look.
+    static constexpr int kUnknown = -9;
+    void noteKnobs() { for (size_t c = 0; c < std::min(seenValue.size(), ctls.size()); ++c) if (const float v = *value((int)c); v != seenValue[c]) {
+        seenValue[c] = v; if ((int)c == hover) hurt(hintBox); if ((int)c != grab) { hurt(ctls[c].cell); if (ctls[c].of != OfAggro && ctls[c].of != OfMaster) waveDirty = true; } } }
+    void shows(int c) { if ((size_t)c < seenValue.size() && seenValue[c] != *value(c)) seenValue[c] = (float)kUnknown * 1e6f; } // whoever draws a knob's value: the knob itself, or the line at the bottom
     void onDown(float x, float y, bool, bool ctrl, bool twice) override { event([&] { down(x / scale(), y / scale(), ctrl, twice); }); }
     void onMove(float x, float y, bool shift) override { event([&] { move(x / scale(), y / scale(), shift); }); }
     void onRight(float x, float y) override { event([&] { right(x / scale(), y / scale()); }); }
@@ -273,7 +278,7 @@ public:
     }
     void up() {
         win->capture(false);
-        if (grab >= 0) { if (const int p = param(grab); p >= 0) host.endEdit(p); grab = -1; }
+        if (grab >= 0) { if (const int p = param(grab); p >= 0) host.endEdit(p); hurt(ctls[grab].cell); grab = -1; show(); }
         if (grabPad >= 0) { if (moved && dropPad >= 0 && dropPad != grabPad) swapPads(grabPad, dropPad); if (dropPad >= 0) hurt(padBox(dropPad % kPadsPerBank)); grabPad = dropPad = -1; win->cursor(PanelWindow::Arrow); show(); }
         grabWave = grabGroove = false;
     }
@@ -321,7 +326,7 @@ private:
     Box padBox(int i) const { return {kPadX + (i % 4) * (kPadSize + kPadGap), kPadY + (3 - i / 4) * (kPadSize + kPadGap), kPadSize, kPadSize}; } // pad 1 bottom left, like a drum machine
     Box fxSay() const { return {kPageX, kPageY + 2 * kRow + 104, 280, 40}; } // what the chosen FX state does, under its buttons
     void layout() {
-        ctls.clear();
+        noteKnobs(); ctls.clear();
         btn[BPrev] = {200, 10, 24, 44}; btn[BKit] = {224, 10, 224, 44}; btn[BNext] = {448, 10, 24, 44}; meterBox = {btn[BKit].x + 84, 42, 96, 5}; // the scoreboard
         { const int order[6] = {BQuick, BSound, BPadTab, BMaster, BTouchTab, BFlairTab}; for (int i = 0; i < 6; ++i) btn[order[i]] = {kPageX + i * 62.f, 18, 58, 28}; } /* 1.0.11: Touch joined the tabs */
         btn[BUndo] = {912, 16, 32, 32}; btn[BRedo] = {948, 16, 32, 32}; btn[BMenu] = {988, 16, 36, 32}; /* 1.0.3: Undo and Redo beside the menu */
@@ -368,6 +373,7 @@ private:
                                                      {MComp, L"Compressor"}, {MCompPunch, L"Punch"}, {MGlue, L"Glue"}, {MTape, L"Tape"}, {MLimit, L"Limiter"}, {MVelocity, L"Velocity"}, {MVolume, L"Volume"}});
         // Vel range is two numbers sharing a cell: where the layer's velocity range starts and ends
         for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].of == OfSound && ctls[i].field == 20) { Ctl& lo = ctls[i]; lo.kind = Number; lo.b = {lo.cell.x + 6, lo.cell.y + 2, kCol - 12, 22}; Ctl hi = lo; hi.field = 21; hi.label = nullptr; hi.b.y += 26; ctls.push_back(hi); break; }
+        seenValue.clear(); for (size_t c = 0; c < ctls.size(); ++c) seenValue.push_back(*value((int)c)); // whoever comes here draws the page
     }
     bool shown(int b) const { if (b >= BFlairOn && b <= BFlairLast) return tab == TabFlair; if (b >= BFx && b <= BFxLast) return tab == TabQuick; if (b >= BLayer && b <= BLayerOn) return tab == TabSound; if (b == BMute || b == BSolo) return tab == TabPad || tab == TabQuick; if (b == BGSong) return !host.standalone(); if (b == BGRoll) return host.insideFL(); if (b == BOut) return host.outputs() > 1; return true; } // the app has no song to follow
     int ctlAt(float x, float y) const { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].b.has(x, y)) return (int)i; return -1; }
@@ -404,8 +410,8 @@ private:
         }
         else if (const int p = param(c); p >= 0) { const bool whole = grab != c; if (whole) host.beginEdit(p); host.edit(p, toNorm(f, real)); if (whole) host.endEdit(p); } /* 1.0.14: a typed value, a double click and Reset are whole edits too, with a beginning and an end; while a knob is dragged, the drag is the edit */ else { const Sound was = sound(); *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); host.stateChanged(); }
         if (ctls[c].of == OfSound && (ctls[c].field == 0 || ctls[c].field == 8)) hurt(kPage); // another model: some knobs change their names
-        if (ctls[c].of == OfPad && ctls[c].field == 17) { hurt(btn[BOut]); hurt(padBox(sel % kPadsPerBank)); } // the button and the pad's line say it too
-        waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();
+        if (ctls[c].of == OfPad && (ctls[c].field == 17 || ctls[c].field == 19)) { hurt(btn[BOut]); hurt(padBox(sel % kPadsPerBank)); } // the output or the note: the button and the pad's line say it too
+        noteKnobs(); waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();
     }
     void becomeHit(const Sound& was) { // 1.1.0: a layer that becomes a cinematic hit starts as that was made; another hit keeps the knobs where they are, with its own pitch and length
         Sound& s = sound(); const int now = (int)std::lround(s.pitch), before = (int)std::lround(was.pitch); if ((int)std::lround(was.model) == Hit && now == before) return;
@@ -443,7 +449,7 @@ private:
 
     // ---------- actions ----------
     void select(int index) {
-        if (index == sel) return; hurt(padBox(sel % kPadsPerBank)); sel = index; layer = 0; hurt(padBox(sel % kPadsPerBank)); hurt(kPage); hurt(kBand); waveDirty = true; waveAt = 0; show();
+        if (index == sel) return; hurt(padBox(sel % kPadsPerBank)); sel = index; layer = 0; hurt(padBox(sel % kPadsPerBank)); hurt(kPage); hurt(kBand); hurt(hintBox); noteKnobs(); waveDirty = true; waveAt = 0; show();
     }
     void press(int b) {
         if (b >= BBank && b < BBank + kBanks) { bank = b - BBank; sel = bank * kPadsPerBank + sel % kPadsPerBank; layer = 0; waveDirty = true; waveAt = 0; dirty(); }
@@ -532,7 +538,7 @@ private:
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
     void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.places = true; d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove
     // ---------- flair (1.0.5) ----------
-    template <class F> void flairEdit(F change) { // a groove is needed to hear it: the kit's first one if none is chosen
+    template <typename F> void flairEdit(F change) { // a groove is needed to hear it: the kit's first one if none is chosen
         if (!d.groove.count) useGroove(ownGroove());
         { std::lock_guard<std::mutex> g(d.edit); change(d.flair); d.setGroove(d.groove.number); }
         host.stateChanged(); hurt(kPage); hurt(btn[BFlairTab]); hurt(btn[BGroove]); hurt(grooveBox); show(); }
@@ -586,7 +592,7 @@ private:
         std::error_code ec; const fs::path in = fs::u8path(path).parent_path(), all = fs::u8path(library); category.clear(); if (fs::equivalent(in, all, ec)) return true; if (!fs::equivalent(in.parent_path(), all, ec)) return false; category = textOf(in.filename()); return true; }
     // 1.1.0: a file of yours is only replaced when you say so. Looks whether another kit or sound has this name. If so, `ask` lets you choose at `at`; without it the new one gets a number behind its name.
     // False: you changed your mind, and nothing is saved.
-    template <class Taken> bool settle(std::string& name, size_t most, Taken taken, bool ask, const wchar_t* what, const Box& at) {
+    template <typename Taken> bool settle(std::string& name, size_t most, Taken taken, bool ask, const wchar_t* what, const Box& at) {
         if (!taken(name)) return true; const std::string free = freeName(name, most, taken); int r = 2;
         if (ask) { MenuItem say{0, std::wstring(L"You have another ") + what + L" called " + toWide(name)}, both{2, L"Keep both, and save this one as " + toWide(free)}; say.grayed = true; both.grayed = free.empty();
                    r = popup({say, MenuItem::line(), {1, L"Replace it"}, both}, (int)(at.x * scale()), (int)((at.y + at.h) * scale())); told = true; }
@@ -756,14 +762,14 @@ private:
     }
 
     // ---------- what to draw again ----------
-    void dirty() { all = true; damage.clear(); if (win) win->redraw(); }
+    void dirty() { all = true; damage.clear(); asked = 0; noteKnobs(); if (win) win->redraw(); }
     void hurt(const Box& b) { // once, however often it changes before somebody looks. 1.0.14: a window that nobody sees is never drawn, and until then its list grew for as long as something sounded, gone through thirty times a second
-        if (all) return; const Box k{b.x - 3, b.y - 3, b.w + 6, b.h + 6}; for (const Box& o : damage) if (o.x == k.x && o.y == k.y && o.w == k.w && o.h == k.h) return;
+        if (all) return; const Box k{b.x - 3, b.y - 3, b.w + 6, b.h + 6}; for (const Box& o : damage) if (o.x <= k.x && o.y <= k.y && o.x + o.w >= k.x + k.w && o.y + o.h >= k.y + k.h) return;
         damage.push_back(k); if (damage.size() > 64) dirty(); }
     void hurtHover() { if (hover < 0) return; if (hover < 1000) { if (hover < (int)ctls.size()) hurt(ctls[hover].cell); } else if (hover < 2000) hurt(padBox(hover - 1000)); else if (hover < 3000) hurt(btn[hover - 2000]); else hurt(hover == 3001 ? grooveBox : waveBox); }
     bool inDamage(const Box& b) const { if (all) return true; for (const Box& k : damage) if (b.x < k.x + k.w && k.x < b.x + b.w && b.y < k.y + k.h && k.y < b.y + b.h) return true; return false; }
     Area device(const Box& b) const { const int x = std::max(0, (int)std::floor(b.x * scale())), y = std::max(0, (int)std::floor(b.y * scale())); return {x, y, std::min(width(), (int)std::ceil((b.x + b.w) * scale())) - x, std::min(height(), (int)std::ceil((b.y + b.h) * scale())) - y}; }
-    void show() { if (!win || all) return; for (const Box& k : damage) win->redrawArea(device(k)); }
+    void show() { if (!win || all) return; for (const Box& k : damage) win->redrawArea(device(k)); asked = damage.size(); }
 
     // ---------- drawing (1.0.13, the design pass) ----------
     // One system for every page: colours by job (Skin), five type sizes (type), a 4 px step, and the pieces below that every page
@@ -816,7 +822,7 @@ private:
     bool layerOff() { return tab == TabSound && sound().on < .5f; } // nothing on the Sound page sounds: its knobs are drawn as unavailable
     // A control's cell: the knob, its name under it and its value under that, both always readable; the name brightens under the mouse.
     void knob(Graphics& g, int c) {
-        const Ctl& k = ctls[c]; if (!inDamage(k.cell)) return; const SoundField& f = field(c); if ((size_t)c < seenValue.size()) seenValue[c] = *value(c); /* 1.0.6: drawn now, so the timer need not draw it again */
+        const Ctl& k = ctls[c]; if (!inDamage(k.cell)) return; const SoundField& f = field(c); shows(c);
         const float n = toNorm(f, *value(c)); const bool hot = hover == c || grab == c, dim = layerOff(); const Skin& s = skin(); const Box& b = k.cell;
         if (k.of == OfAggro) { aggro(g, c, n, hot); return; }
         if (k.kind == Number) { // a number to drag: where the layer's velocity range starts, or ends
@@ -895,7 +901,7 @@ private:
     }
     // The name on a sticker of its own, yellow with black letters, as the stickers on the sheet are made. The letters are outlines, not a font.
     void nameSticker(Graphics& g) {
-        const Skin& s = skin(); const float cap = 20, x = 30, y = 42; const Box b{x - 12, y - cap - 8, nbmark::kWidth * cap + 24, cap + 16};
+        const Skin& s = skin(); const float cap = 20, x = 30, y = 42; const Box b{x - 12, y - cap - 8, nbmark::kWidth * cap + 24, cap + 16}; if (!inDamage({b.x - 4, b.y - 4, b.w + 11, b.h + 12})) return;
         if (s.lift.GetA()) { GraphicsPath o; rounded(o, {b.x + 2, b.y + 3, b.w, b.h}, 5); Pen pl(s.lift, 6); pl.SetLineJoin(LineJoinRound); SolidBrush bl(s.lift); g.DrawPath(&pl, &o); g.FillPath(&bl, &o); }
         GraphicsPath p; rounded(p, b, 5); Pen edge(s.cut, 6); edge.SetLineJoin(LineJoinRound); g.DrawPath(&edge, &p); SolidBrush f(kYellow); g.FillPath(&f, &p);
         GraphicsPath m; nbmark::add(m, x, y, cap); SolidBrush ink(kBlack); g.FillPath(&ink, &m);
@@ -917,7 +923,7 @@ private:
         const Box nameBox{k.x + 8, k.y + 2, k.w - 60, 22}, kindBox{k.x + 8, k.y + 26, 72, 16}, tempoBox{k.x + k.w - 52, k.y + 2, 44, 22}, bpmBox{k.x + k.w - 52, k.y + 26, 44, 16};
         if (inDamage(nameBox)) { const std::wstring name = fit(upper(toWide(d.kit.name)), type::Lead, nameBox.w - 16, true); const float nw = type::width(name, type::Lead, true);
             text(g, name, {nameBox.x, nameBox.y, nw + 4, nameBox.h}, type::Lead, s.words, StringAlignmentNear, FontStyleBold); chevron(g, nameBox.x + nw + 10, nameBox.y + 12, hot ? s.words : s.quiet); }
-        if (inDamage(tempoBox)) text(g, std::to_wstring((int)std::lround(d.tempo())), tempoBox, type::Lead, s.words, StringAlignmentFar, FontStyleBold);
+        if (inDamage(tempoBox)) { const int t = (int)std::lround(d.tempo()); if (t != seenTempo) seenTempo = kUnknown; text(g, std::to_wstring(t), tempoBox, type::Lead, s.words, StringAlignmentFar, FontStyleBold); }
         if (inDamage(kindBox)) text(g, factoryIndex() < 0 ? L"My kit" : d.kit.kind == DrumKit ? L"Drum kit" : L"Percussion kit", kindBox, type::Small, s.quiet, StringAlignmentNear);
         if (inDamage(bpmBox)) text(g, L"bpm", bpmBox, type::Small, s.quiet, StringAlignmentFar);
         if (inDamage(meterBox)) { // level in lamps: all of them is the limiter's ceiling; the last one lights red while the limiter works
@@ -976,7 +982,7 @@ private:
         const Skin& s = skin(); const float x = kPageX, w = kPageW, y0 = kPageY, y1 = kPageY + kRow, y2 = kPageY + 2 * kRow;
         if (tab == TabQuick) {
             title(g, L"Pad", x, y0, w, L"Every detail is on Sound and Pad"); title(g, L"Character", x, y1, w, L"On every layer of the pad"); title(g, L"FX", x, y2, 280, L"The whole kit");
-            for (int i = 0; i < kFxStates; ++i) button(g, BFx + i, toWide(kFxNames[i]), d.kit.fxIndex() == i);
+            const int fx = d.kit.fxIndex(); for (int i = 0; i < kFxStates; ++i) button(g, BFx + i, toWide(kFxNames[i]), fx == i);
             if (const Box say = fxSay(); inDamage(say)) { static const wchar_t* const what[kFxStates][2] = {{L"Dry: no reverb or echo,", L"ready for your own effects"}, {L"Room: a short natural", L"room with light glue"}, {L"Mix: a finished, dry mix,", L"with light glue and tape"}, {L"Big: a large space,", L"longer echo, more glue"}};
                 const int i = d.kit.fxIndex(); text(g, what[i][0], {say.x, say.y, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); text(g, what[i][1], {say.x, say.y + 18, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); }
         } else if (tab == TabSound) {
@@ -1004,9 +1010,11 @@ private:
         }
     }
     // The foot: play, the groove and its pattern, and the line that says what is under the mouse.
+    bool going() const { return d.grooveAt >= 0 || d.grooveOn; }
+    static int stepOf(float at) { return at < 0 ? -1 : (int)(at * 2); } // where the line in the pattern stands: it moves by halves of a sixteenth
     void foot(Graphics& g) {
-        const Skin& s = skin(); const bool going = d.grooveAt.load() >= 0 || d.grooveOn.load();
-        if (const Box& q = btn[BGPlay]; inDamage(q)) { button(g, BGPlay, L"", going); SolidBrush ink(going ? s.onAccent : s.words); const float cx = q.x + q.w / 2, cy = q.y + q.h / 2;
+        const Skin& s = skin(); const bool going = this->going();
+        if (const Box& q = btn[BGPlay]; inDamage(q)) { if (going != seenGoing) seenGoing = kUnknown; button(g, BGPlay, L"", going); SolidBrush ink(going ? s.onAccent : s.words); const float cx = q.x + q.w / 2, cy = q.y + q.h / 2;
             if (going) g.FillRectangle(&ink, cx - 5, cy - 5, 10.f, 10.f); else { PointF t[3] = {PointF(cx - 4, cy - 7), PointF(cx + 7, cy), PointF(cx - 4, cy + 7)}; g.FillPolygon(&ink, t, 3); } }
         arrow(g, BGPrev, L"\x2039"); arrow(g, BGNext, L"\x203A");
         if (shown(BGRoll)) button(g, BGRoll, L"To piano roll");
@@ -1018,15 +1026,16 @@ private:
             if (tw > 0) text(g, bpm, {q.x + q.w - 22 - tw, q.y, tw, q.h}, type::Small, s.quiet, StringAlignmentFar);
             chevron(g, q.x + q.w - 12, q.y + q.h / 2, s.quiet); }
         if (const Box& q = grooveBox; inDamage(q)) { // the pattern: a row for each pad it plays, a column for each sixteenth
+            const float at = d.grooveAt; if (stepOf(at) != seenStep || d.written != seenGroove) seenStep = kUnknown;
             fill(g, q, hover == 3001 ? s.controlHot : s.control); const nb::Pattern& p = d.groove; // a field like the groove's name beside it: it can be dragged out
             if (!p.count) text(g, L"Grooves: drum patterns for every kit. Click to pick one.", q, type::Body, s.quiet);
             else { int rows[kPads], n = 0; bool used[kPads] = {}; for (int i = 0; i < p.count; ++i) used[p.hit[i].pad % kPads] = true; for (int i = 0; i < kPads; ++i) rows[i] = used[i] ? n++ : -1;
-                const float x0 = q.x + 6, w = q.w - 12, cw = w / p.steps, y0 = q.y + 4, rh = (q.h - 8) / std::max(n, 4), at = d.grooveAt.load();
+                const float x0 = q.x + 6, w = q.w - 12, cw = w / p.steps, y0 = q.y + 4, rh = (q.h - 8) / std::max(n, 4);
                 SolidBrush bar(s.rule); for (int b = 4; b < p.steps; b += 4) g.FillRectangle(&bar, x0 + b * cw - .5f, b % 16 ? q.y + q.h - 7 : q.y + 3, 1.f, b % 16 ? 4.f : q.h - 6);
-                for (int i = 0; i < p.count; ++i) { const GrooveHit& h = p.hit[i]; SolidBrush dot(at >= 0 && (int)at == h.step ? s.lamp : mixColour(s.control, s.words, .35f + .65f * std::clamp(h.vel, 0.f, 1.f))); /* soft hits faint, accents bright */ g.FillRectangle(&dot, x0 + h.at * cw + 1, y0 + (n - 1 - rows[h.pad % kPads]) * rh, std::max(2.f, cw - 2), std::max(1.5f, rh - 1)); }
+                for (int i = 0; i < p.count; ++i) { const GrooveHit& h = p.hit[i]; SolidBrush dot(at >= 0 && (int)at == h.step ? s.lamp : mixColour(s.control, s.words, .35f + .65f * std::clamp(h.vel, 0.f, 1.f))); /* soft hits faint, accents bright */ const float x = std::min(x0 + h.at * cw + 1, q.x + q.w - 3); g.FillRectangle(&dot, x, y0 + (n - 1 - rows[h.pad % kPads]) * rh, std::min(std::max(2.f, cw - 2), q.x + q.w - 1 - x), std::max(1.5f, rh - 1)); /* 1.1.0: a late last hit ends with the field; it stood out of it, and stayed there when another groove came */ }
                 if (at >= 0) { SolidBrush head(s.lamp); g.FillRectangle(&head, x0 + at * cw, q.y + 2, 1.5f, q.h - 4); } }
         }
-        if (inDamage(hintBox)) { const std::wstring t = hintText(); const size_t nl = t.find(L'\n'); left(g, t.substr(0, nl), {hintBox.x, hintBox.y + 4, hintBox.w, 20}, s.words);
+        if (inDamage(hintBox)) { if (hover >= 0 && hover < (int)ctls.size()) shows(hover); const std::wstring t = hintText(); const size_t nl = t.find(L'\n'); left(g, t.substr(0, nl), {hintBox.x, hintBox.y + 4, hintBox.w, 20}, s.words);
             if (nl != std::wstring::npos) left(g, t.substr(nl + 1), {hintBox.x, hintBox.y + 24, hintBox.w, 20}, s.quiet); }
     }
     std::wstring grooveTempo() const { char t[24]; std::snprintf(t, sizeof t, "%d bpm%s", (int)std::lround(d.groove.bpm), d.gSpeed == 0 ? " /2" : d.gSpeed == 2 ? " x2" : ""); return toWide(t); }
@@ -1094,11 +1103,21 @@ private:
                 Box& a = damage[i]; const Box& b = damage[j]; const float x1 = std::max(a.x + a.w, b.x + b.w), y1 = std::max(a.y + a.h, b.y + b.h); a.x = std::min(a.x, b.x); a.y = std::min(a.y, b.y); a.w = x1 - a.x; a.h = y1 - a.y;
                 damage.erase(damage.begin() + j); merged = true; break; } }
     }
-    Area paint(Graphics& g, bool fresh) {
-        if (!face) face.open();
+    std::vector<Area> paint(Graphics& g, bool fresh) { // what has changed, into a picture that is kept
         if (fresh) { all = true; damage.clear(); }
         if (!all && damage.empty()) return {};
-        tidyDamage(); const Skin& s = skin();
+        tidyDamage(); std::vector<Area> drawn; if (all) drawn.push_back({0, 0, width(), height()}); else for (const Box& k : damage) drawn.push_back(device(k));
+        draw(g); all = false; damage.clear(); asked = 0; return drawn;
+    }
+    // 1.1.0: a Mac keeps the picture itself, remembers all that it was asked for, and lets nothing through beside it. So everything in the part that it wants now is drawn, and only what it was not asked for yet stays on
+    // the list. Until then all of the window was drawn there for every move of the level meter.
+    void paintPart(Graphics& g, const Area& a) {
+        const float s = scale(); std::vector<Box> later(damage.begin() + (std::ptrdiff_t)asked, damage.end());
+        all = false; damage.assign(1, {a.x / s, a.y / s, a.w / s, a.h / s}); draw(g); damage.swap(later); asked = 0;
+    }
+    void draw(Graphics& g) { // what is in `damage`, or everything
+        if (!face) face.open();
+        const Skin& s = skin();
 #ifdef _WIN32
         { const int bw = width(), bh = height();
           if (!back || backSkin != gSkin || backW != bw || backH != bh) { back = std::make_unique<Bitmap>(bw, bh, PixelFormat32bppPARGB); backSkin = gSkin; backW = bw; backH = bh; Graphics bg(back.get());
@@ -1109,13 +1128,11 @@ private:
           g.SetCompositingMode(CompositingModeSourceOver); }
 #endif
         g.SetSmoothingMode(SmoothingModeAntiAlias); g.SetPixelOffsetMode(PixelOffsetModeHalf); g.SetTextRenderingHint(TextRenderingHintAntiAlias); g.ScaleTransform(scale(), scale());
-        Area a{0, 0, width(), height()}; if (!all) { Box u = damage[0]; for (const Box& k : damage) { const float x1 = std::max(u.x + u.w, k.x + k.w), y1 = std::max(u.y + u.h, k.y + k.h); u.x = std::min(u.x, k.x); u.y = std::min(u.y, k.y); u.w = x1 - u.x; u.h = y1 - u.y; } a = device(u); }
 #ifdef _WIN32
         if (!all) { const float sc = scale(); const std::vector<Box> pieces = damage; for (const Box& k : pieces) { const Area c = device(k); g.SetClip(RectF(c.x / sc, c.y / sc, c.w / sc, c.h / sc)); damage = {k}; parts(g); } g.ResetClip(); } else parts(g);
 #else
         backdrop(g, s); parts(g);
 #endif
-        all = false; damage.clear(); return a;
     }
     void parts(Graphics& g) { // everything over the backdrop; each part draws only where it meets the damage
         scoreboard(g); tools(g);
@@ -1131,12 +1148,12 @@ private:
 #ifdef _WIN32
     std::map<int, std::unique_ptr<Font>> fonts; std::unique_ptr<StringFormat> formats[3];
 #endif
-    std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1, seenFx = -1, seenTempo = -1; bool grabGroove = false;
+    std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = kUnknown, seenGroove = -1, seenTempo = kUnknown, seenGoing = kUnknown; bool grabGroove = false;
     int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping; std::wstring typeWas;
     std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0; uint32_t turnedAt[kNumParams] = {}, handAt = 0; /* when a knob that the host knows, and anything at all, was last changed here */
     float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0, wheelRest = 0; int wheelOn = -1; uint32_t wheelAt = 0; bool moved = false, grabWave = false, waveDirty = true; uint32_t waveAt = 0;
     std::vector<float> wave; static inline Pad clip; static inline Sound layerClip; static inline bool haveClip = false, haveLayer = false; // 1.1.0: one clipboard for every window, so a pad copied in one NiilBongo can be pasted into another
-    bool all = true; std::vector<Box> damage;
+    bool all = true; std::vector<Box> damage; size_t asked = 0; // how many of them the system knows of
 #ifdef _WIN32
     std::unique_ptr<Bitmap> back; int backSkin = -1, backW = 0, backH = 0;
 #endif

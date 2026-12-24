@@ -116,7 +116,7 @@ public:
                 tidy();
                 const int i = freeSlot();
                 if (i >= 0) { const float vel = strengthOf(p->InitLevels.Vol); const int note = keyOf(*p); ins.synth.noteOnAt(i, input(p->FinalLevels, vel)); v[i] = {p, tag, false, vel, note}; ins.light(note, true); return i + 1; }
-                const int o = ins.synth.oldest(); Slot& s = v[o];
+                const int o = ins.synth.quietest(); Slot& s = v[o];
                 if (s.panel) { ins.synth.kill(o); s = {}; continue; } // a note from the window's keyboard makes room at once
                 if (!s.dying) { s.dying = true; steal = s.tag; }
             }

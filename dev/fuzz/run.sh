@@ -1,15 +1,16 @@
 #!/bin/bash
 # Damaged project data, preset files, preset text and audio files against the engine, under the address and undefined-behaviour
-# sanitizers. From the repository root: bash dev/fuzz/run.sh   (about five minutes). Every line must end in "0 failed".
-cd "$(dirname "$0")/../.." || exit; mkdir -p /tmp/fz
-for t in State File Audio; do
-  g++ -std=c++17 -O1 -g -w -I. -fsanitize=address,undefined -fno-sanitize-recover=undefined dev/fuzz/${t}Fuzz.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/fz/$t || exit 1
-done
-UBSAN_OPTIONS=print_stacktrace=1 /tmp/fz/State 1500 7 tests/state-*.bin | tail -3
-UBSAN_OPTIONS=print_stacktrace=1 /tmp/fz/File 6000 | tail -3
-UBSAN_OPTIONS=print_stacktrace=1 /tmp/fz/Audio 20000 | tail -3
-# The window under random clicks, drags, menus, typing and dropped files: ui/ as it is, but with drawing calls that need no screen (NullGdi.h).
-T=/tmp/fz/panel; mkdir -p $T/ui $T/home; ln -sfn "$PWD/engine" $T/engine; for f in Panel.cpp Panel.h Platform.h Controls.h Fonts.h FontData.h Hints.h Skins.h Wordmark.h; do ln -sf "$PWD/ui/$f" $T/ui/$f; done; ln -sf "$PWD/dev/fuzz/NullGdi.h" $T/ui/MacGdi.h
-for f in $T/ui/Panel.cpp dev/fuzz/PanelFuzz.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp; do g++ -std=c++17 -O1 -g -w -I$T -I. -fsanitize=address,undefined -fno-sanitize-recover=undefined -c $f -o $T/$(basename $f).o & done; wait
-g++ -fsanitize=address,undefined $T/*.o -lpthread -o /tmp/fz/Panel || exit 1
-for s in 1 2 3; do mkdir -p $T/home/$s; HOME=$T/home/$s UBSAN_OPTIONS=print_stacktrace=1 /tmp/fz/Panel 12 $s | tail -3 & done; wait
+# sanitizers, and the whole window under a random hand. From the repository root: bash dev/fuzz/run.sh [seed]   (two to three minutes on four cores).
+# Every line must end in "0 failed".
+cd "$(dirname "$0")/../.." || exit; O=/tmp/fz; T=$O/panel; mkdir -p $T/ui $T/home; S=${1:-7}
+export UBSAN_OPTIONS=print_stacktrace=1; F="-std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=undefined"
+# The window: ui/ as it is, but with drawing calls that need no screen (NullGdi.h).
+ln -sfn "$PWD/engine" $T/engine; for f in Panel.cpp Panel.h Platform.h Controls.h Fonts.h FontData.h Hints.h Skins.h Wordmark.h; do ln -sf "$PWD/ui/$f" $T/ui/$f; done; ln -sf "$PWD/dev/fuzz/NullGdi.h" $T/ui/MacGdi.h
+B=()
+one() { g++ $F $3 -I. -c "$1" -o "$O/$2.o"; }
+one $T/ui/Panel.cpp Panel "-I$T" & B+=($!); one dev/fuzz/PanelFuzz.cpp PanelFuzz "-I$T" & B+=($!); one dev/fuzz/StateFuzz.cpp StateFuzz & B+=($!)
+{ for f in engine/AudioFile engine/Bodies engine/Imprints dev/fuzz/FileFuzz dev/fuzz/AudioFuzz; do one $f.cpp "$(basename $f)" || exit 1; done; } & B+=($!)
+for b in "${B[@]}"; do wait "$b" || exit 1; done
+E="$O/Imprints.o $O/Bodies.o $O/AudioFile.o -lpthread"; for t in State File Audio; do g++ -fsanitize=address,undefined $O/${t}Fuzz.o $E -o $O/$t || exit 1; done; g++ -fsanitize=address,undefined $O/Panel.o $O/PanelFuzz.o $E -o $O/PanelRun || exit 1
+( $O/State 3000 "$S" tests/state-*.bin 2>&1 | tail -3 ) & ( $O/State 3000 $((S + 1)) tests/state-*.bin 2>&1 | tail -3 ) & ( $O/File 6000 2>&1 | tail -3 ) & ( $O/Audio 20000 2>&1 | tail -3 ) & wait
+for s in 1 2 3; do mkdir -p $T/home/$s; HOME=$T/home/$s $O/PanelRun 12 $s 2>&1 | tail -3 & done; wait

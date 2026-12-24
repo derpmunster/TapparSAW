@@ -75,7 +75,7 @@ private:
     void noteOn(int ch, int pitch, float vel) { // the same as the VST3 version, so a sound plays the same in both
         engine::VoiceInput in; in.pitchCents = 100.f * pitch; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
         int v = ins.synth.noteOn(in);
-        if (v < 0) { ins.synth.kill(ins.synth.oldest()); v = ins.synth.noteOn(in); }
+        if (v < 0) { ins.synth.kill(ins.synth.quietest()); v = ins.synth.noteOn(in); }
         if (v >= 0) notes[v] = {ch, pitch, true, false, in};
         ins.light(pitch, true); // for the window's keyboard
     }

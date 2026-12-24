@@ -16,7 +16,7 @@ namespace engine {
 class Synth {
 public:
     static constexpr int kVoices = 48;      // the host's notes: wrappers use these slots
-    static constexpr int kChopVoices = 16, kChopEnd = kVoices + kChopVoices, kGhosts = 12, kAll = kChopEnd + kGhosts; // Axechops plays its own notes in voices no host knows of, and a strummed chord's other strings (1.12) in a few more
+    static constexpr int kChopVoices = 16, kChopEnd = kVoices + kChopVoices, kGhosts = 12, kSounding = kChopEnd + kGhosts, kLeaving = 6, kAll = kSounding + kLeaving; // Axechops plays its own notes in voices no host knows of, a strummed chord's other strings (1.12) in a few more, and notes whose place is taken fade out in the last (1.17)
 
     Synth() { for (int i = 0; i < kAll; ++i) arpGain[i] = arpVel[i] = 1; for (auto& s : seq) s = Step{}.pack(); for (int i = 0; i < NumParams; ++i) { norm[i] = defaultNorm(i); smooth[i] = norm[i]; cached[i] = -1; } setSampleRate(44100); }
 
@@ -35,17 +35,17 @@ public:
     Compressor& compressor() { return fx.comp; } // solo and meters
 
     // any thread
-    void set(int p, float n) { if (p >= 0 && p < NumParams) norm[p] = std::clamp(n, 0.f, 1.f); }
+    void set(int p, float n) { if (p >= 0 && p < NumParams && n == n) norm[p] = std::clamp(n, 0.f, 1.f); } // what is no number changes nothing: it would never leave the sound again
     float get(int p) const { return norm[p]; }
 
     // audio thread
     void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1) bpm = b; }
-    void setBend(float amount) { bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
-    void setWheel(float w) { wheel = w; } // 0..1, adds vibrato
+    void setBend(float amount) { if (std::isfinite(amount)) bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
+    void setWheel(float w) { if (std::isfinite(w)) wheel = w; } // 0..1, adds vibrato
     // Breath (CC 2) and expression (CC 11), 0..1: they play the held instruments softer and louder (1.11). Both are full until a controller sends them.
-    void setExpression(int cc, float x) { (cc == 2 ? breath : expression).store(std::clamp(x, 0.f, 1.f), std::memory_order_relaxed); }
+    void setExpression(int cc, float x) { if (x == x) (cc == 2 ? breath : expression).store(std::clamp(x, 0.f, 1.f), std::memory_order_relaxed); }
     void setPedal(bool down) { pedalDown.store(down, std::memory_order_relaxed); } // the sustain pedal, for the pianos' string resonance
     void resetControllers() { breath.store(1); expression.store(1); }
     float bendNow() const { return bend; }
@@ -89,7 +89,7 @@ public:
     }
     void noteOnAt(int i, const VoiceInput& in) {
         early[i] = false; downAt[i] = clock; if (asleep()) fx.settle();
-        const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]); bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * norm[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
+        const bool quiet = !sounding(); const int mode = (int)toReal(VMode, norm[VMode]); bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * norm[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
         if (quiet) { for (int i = 0; i < NumParams; ++i) { smooth[i] = hands[i].want = hands[i].goal = norm[i]; hands[i].left = 0; } auto anew = [&](int p) { const int s = (int)toReal(p, norm[p]); return s > 0 && !withTheSong(s); }; if (anew(LSync)) lfoPos = 0; if (anew(L2Sync)) lfoPos2[0] = 0; if (anew(L3Sync)) lfoPos2[1] = 0; } // silent: jump straight to the new patch
         if (auto rises = [&](int p) { return (int)toReal(p, norm[p]) == kRise; }; rises(LWave) || rises(L2Wave) || rises(L3Wave)) { // the first key after all were up starts a rise (1.17), whatever still rings
             bool down = false; for (const Voice& v : voices) down |= v.active && !v.releasing();
@@ -145,8 +145,7 @@ public:
                     bool dup = false; for (int t = 0; t < nt; ++t) dup |= taken[t] == note; if (dup) continue; // no string doubles a note already there
                     const float d = reach(f); if (d > 3.5f) continue; if (d < bestD) { bestD = d; bestF = f; } }
                 if (bestF < 0) continue;
-                taken[nt++] = (int)openS(s) + bestF; int v = -1; for (int g = 0; g < kGhosts && v < 0; ++g) if (!voices[kChopEnd + g].active) v = kChopEnd + g;
-                if (v < 0) { uint64_t best = ~0ull; for (int g = 0; g < kGhosts; ++g) { const int k = kChopEnd + g; const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } }
+                taken[nt++] = (int)openS(s) + bestF; const int v = room(kChopEnd, kSounding);
                 const int owner = idx[0]; VoiceInput in = target[owner]; in.pitchCents = 100.f * (openS(s) + bestF - oct) + (in.pitchCents - 100.f * std::round(in.pitchCents * .01f)); in.velocity = vel;
                 ++counter; voices[v].start(in, counter, in.pitchCents, lock); target[v] = in; from[v] = in; arpCents[v] = 0; arpGain[v] = arpVel[v] = 1; voices[v].age = counter; own(v); seen[v] = counter;
                 ghost[v - kChopEnd] = {owner, voices[owner].age, in.pitchCents, target[owner].pitchCents}; onString[s] = v; }
@@ -174,10 +173,22 @@ public:
             if (gone || voices[t.owner].releasing()) { if (!voices[v].releasing()) voices[v].release(); continue; }
             VoiceInput in = target[t.owner]; in.pitchCents = t.base + in.pitchCents - t.ownerBase; in.velocity = target[v].velocity; target[v] = in; }
     }
-    int oldest() const { // prefers notes that are already fading
-        int best = 0; uint64_t score = ~0ull;
-        for (int i = 0; i < kVoices; ++i) { const uint64_t s = voices[i].age + (voices[i].releasing() ? 0 : 1ull << 33); if (s < score) { score = s; best = i; } }
-        return best;
+    // Which note makes room when all voices are in use: the softest, a held one counting twice, and none that is still on its way up. So under a pedal the bass rings on and what goes is what nobody
+    // hears any more. In a project from before 1.17 it is the oldest, those let go first.
+    int quietest() const { return least(0, kVoices); }
+    int least(int from, int to) const {
+        int best = -1; float low = 0; if (taps.load(std::memory_order_relaxed)) for (int i = from; i < to; ++i) { const Voice& v = voices[i]; if (!v.active || v.parked || v.young()) continue; const float x = v.loud * (v.releasing() ? 1 : 2); if (best < 0 || x < low) { low = x; best = i; } }
+        if (best < 0) { uint64_t score = ~0ull; for (int i = from; i < to; ++i) if (voices[i].active) { const uint64_t s = voices[i].age + (voices[i].releasing() ? 0 : 1ull << 33); if (s < score) { score = s; best = i; } } }
+        return std::max(best, from);
+    }
+    // A voice for a note the host knows nothing of: a free one, or else one whose note is missed least.
+    int room(int from, int to) { for (int k = from; k < to; ++k) if (!voices[k].active) return k; const int v = least(from, to); lay(v); return v; }
+    // A note whose place is taken, or that the host cuts off, goes on in a voice of its own and fades out in 10 ms, instead of stopping dead with a click (1.17).
+    void lay(int i) {
+        Voice& v = voices[i]; if (v.active && !v.parked && v.loud > 1e-4f && taps.load(std::memory_order_relaxed)) {
+            int to = kSounding; for (int k = kSounding; k < kAll; ++k) { if (!voices[k].active) { to = k; break; } if (voices[k].loud < voices[to].loud) to = k; }
+            voices[to] = v; voices[to].leave((int)(.01 * patch.sr)); own(to); from[to] = target[to] = from[i]; arpCents[to] = 0; arpGain[to] = arpVel[to] = 1; seen[to] = v.age; }
+        v.active = false;
     }
     void noteOff(int i) {
         if (clock - downAt[i] < (int64_t)(.001 * patch.sr) && (fingers() || taps.load(std::memory_order_relaxed))) { early[i] = anyEarly = true; return; }
@@ -193,12 +204,13 @@ public:
     bool fingers() const { const int f = familyOf(modelNow()); return f == FamPiano || f == FamGuitar; }
     void earlyOff() { anyEarly = false; for (int i = 0; i < kVoices; ++i) if (early[i]) { if (clock - downAt[i] < (int64_t)(.02 * patch.sr)) anyEarly = true; else { early[i] = false; noteOff(i); } } }
     void kill(int i) {
-        early[i] = false; if (isKey[i] || arpSounds(i)) { isKey[i] = keyDown[i] = false; voices[i].active = false; arpTidy(); return; }
+        early[i] = false; if (isKey[i] || arpSounds(i)) { isKey[i] = keyDown[i] = false; lay(i); arpTidy(); return; }
         if (voices[i].active && !voices[i].parked && !voices[i].releasing()) { if (chords() || voices[i].orphan) handOver(i); else giveBack(i); }
-        voices[i].active = false; alone();
+        lay(i); alone();
     }
     bool active(int i) const { return voices[i].active; }
     bool anyActive() const { for (auto& v : voices) if (v.active) return true; return false; }
+    bool sounding() const { for (int i = 0; i < kSounding; ++i) if (voices[i].active) return true; return false; } // but for those that fade out because their place was taken
     int performedStrings(int* out) const { int n = 0; for (int j = 0; j < kChopVoices; ++j) if (voices[kVoices + j].active && !voices[kVoices + j].releasing() && chopStr[j] > 0) out[n++] = chopStr[j]; return n; } // a performance's strings sounding now, 1 to 6 (1.12, tests)
     int phraseKeys(int* key, int* from) const { int n = 0; for (int j = 0; j < kChopVoices; ++j) if (voices[kVoices + j].active && !voices[kVoices + j].releasing()) { key[n] = (int)std::lround(chopTie[j].base / 100); from[n++] = chopTie[j].note; } return n; } // the keys a phrase sounds now, and which of yours each one follows (1.16, tests)
     long phraseStrokes() const { return chop.struck; } // how many a phrase has played since it was switched on (1.16, tests)
@@ -372,7 +384,7 @@ private:
         for (int k = 0; k < hearOns;) if (hearOn[k].end <= hearPos + e) { noteOff(hearOn[k].voice); hearOn[k] = hearOn[--hearOns]; } else ++k;
         for (; hearNext < hearList.size() && hearList[hearNext].at <= hearPos + e; ++hearNext) {
             const HearNote& h = hearList[hearNext]; VoiceInput in = deckIn; const float vel = std::clamp(h.vel, .05f, 1.f), d = deckIn.velocity, g = (.15f + .65f * vel * vel) / (.15f + .65f * d * d); in.pitchCents = 100.f * h.note; in.velocity = vel; in.gainL *= g; in.gainR *= g; // as loud as this host plays that velocity
-            int v = noteOn(in); if (v < 0) { kill(oldest()); v = noteOn(in); } if (v < 0) continue;
+            int v = noteOn(in); if (v < 0) { kill(quietest()); v = noteOn(in); } if (v < 0) continue;
             if (hearOns < kHearMost) hearOn[hearOns++] = {v, h.at + std::max(h.len, 1 / 96.)}; else noteOff(v);
         }
         inHear = false;
@@ -505,8 +517,7 @@ private:
             v = prev; const Voice old = voices[v]; voices[v].takeOver(old, in, counter, mode == 1 && !overlap, lock);
             for (int j = 0; j < chop.sounds; ++j) if (chop.sound[j] == v) { chop.sound[j] = chop.sound[--chop.sounds]; chop.ends[j] = chop.ends[chop.sounds]; break; }
         } else {
-            for (int k = kVoices; k < kChopEnd && v < 0; ++k) if (!voices[k].active) v = k;
-            if (v < 0) { uint64_t best = ~0ull; for (int k = kVoices; k < kChopEnd; ++k) { const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } } // the oldest, fading ones first
+            v = room(kVoices, kChopEnd);
             for (int j = 0; j < chop.sounds; ++j) if (chop.sound[j] == v) { chop.sound[j] = chop.sound[--chop.sounds]; chop.ends[j] = chop.ends[chop.sounds]; break; }
             voices[v].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock);
             strumPending[v] = strums(); // a guitar's chord in a phrase is strummed too (1.12)
@@ -541,8 +552,7 @@ private:
             const Voice old = voices[v]; const float frets = std::fabs(in.pitchCents - old.pitchNow()) / 100; drop(v);
             voices[v].takeOver(old, in, counter, false, lock); voices[v].playAs(-1, false, kind == kPlaySlide ? 40 + 18 * std::min(frets, 7.f) : 3);
         } else {
-            for (int k = kVoices; k < kChopEnd && v < 0; ++k) if (!voices[k].active) v = k;
-            if (v < 0) { uint64_t best = ~0ull; for (int k = kVoices; k < kChopEnd; ++k) { const uint64_t sc = voices[k].age + (voices[k].releasing() ? 0 : 1ull << 33); if (sc < best) { best = sc; v = k; } } } // the oldest, fading ones first
+            v = room(kVoices, kChopEnd);
             drop(v); voices[v].start(in, counter, in.pitchCents, lock); strumPending[v] = false; chopStr[v - kVoices] = x.str;
             if (chop.throws) fx.sendTo = x.how >> 7 ? 1.f : 0.f;
             float delay = 0, velMul = kind == kPlayPick && (stagger & 2) && handsNow() ? .93f : 1 /* the pick on its way back */, sweepMs = 0, palm = kind == kPlayChk ? 1.f : kind == kPlayBend || !bits ? -1.f : .45f + .13f * bits; // the palm: light, firm, heavy; a muted hit is dead

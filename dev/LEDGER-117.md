@@ -276,3 +276,10 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **Random playing into the VST3** (`tests/Vst3Host.cpp`): 1,500 blocks of 0 to 4,800 samples with 5,700 points of automation on every knob, the pedal, the wheels and program changes, in any order and some beyond the block's end. No harm done.
 - **Memory**: 5 MB for each instance that plays, whatever the preset.
 - **The test script** compiles in parts and only what is asked for: one block of the engine test is there in 20 s instead of 40, all of it in 2:10 instead of 3 minutes.
+
+### 2026-12-24, 03:15 to 03:35 UTC: more notes than voices, and what a block costs at worst
+
+- **More notes than voices**: two bars of sixteenths on `Concert Grand` with the pedal down want 76 voices, a pad with a long release 130. With all 48 in use the **oldest** note was cut off from one sample to the next: under a pedal that is the bass, and it clicked (over 5 kHz up to 17 dB more than the music itself in those 2 ms). Now the **softest** makes room and fades out in 10 ms. In the piano piece the loudest click went from -15 dB to -52 against the level, and what is lost of the music from -20 to -30 dB. Costs .1 to .3 % of a preset's processor time and .3 MB. On pads nothing was to be heard before either.
+- **What one block costs at worst** (a quarter of the presets, blocks of 128 samples): the first block of a chord of six is the dearest, 19 % of the time there is on one core at most (`Alternative Rock Riff`), 14 on the pianos, and less than twice the usual everywhere else. The first instance is made in 4 ms, the next in 1, a preset is loaded in 3.5 at most.
+- **The open window** draws nothing while nothing sounds and nothing moves, but for the effects page, whose spectrum was drawn 15 times a second over silence: repaired.
+- **Random tests** (`dev/fuzz/run.sh`, now side by side and with knobs that move, five sample rates and values that are no numbers): nothing found in project data, presets, audio files and 144,000 events in the window. One value that is no number, sent to a knob by a host, would have silenced an instance for good; such values are left out now.

@@ -1440,7 +1440,7 @@ private:
         const uint32_t t = platform::ticks(), at = ins.synth.scopeAt(); if (t - scopeTime < 60) return false; scopeTime = t; if (at == scopeSeen && quiet) return false; const bool still = at == scopeSeen; scopeSeen = at;
         constexpr int N = Synth::kScope; std::vector<float> x(N); ins.synth.readScope(x.data()); std::vector<std::complex<double>> f(N); for (int i = 0; i < N; ++i) f[i] = x[i] * (.5 - .5 * std::cos(6.283185307 * i / N)); fft(f, false); const float sr = (float)ins.synth.sampleRate(); bool any = false;
         for (int k = 0; k < kSpecBars; ++k) { const float lo = hzAt((float)k / kSpecBars), hi = hzAt((k + 1.f) / kSpecBars); int a = std::max(1, (int)(lo * N / sr)), b = std::max(a + 1, (int)std::ceil(hi * N / sr)); double m = 0; for (int i = a; i < std::min(b, N / 2); ++i) m = std::max(m, std::norm(f[i])); const float db = still ? -120.f : (float)(10 * std::log10(m * 16 / ((double)N * N) + 1e-12)) + 1.5f * octave10(lo) * 9.97f, v = std::clamp((db + 66) / 66, 0.f, 1.f); spectrum[k] = std::max(v, spectrum[k] - .06f); any |= spectrum[k] > 0; }
-        quiet = !any; return true;
+        const bool was = quiet; quiet = !any; return any || !was; // while nothing sounds there is nothing to draw again
     }
     void equalizer(Graphics& g) {
         SolidBrush w(skin().well); g.FillRectangle(&w, eq.x, eq.y, eq.w, eq.h); Pen grid(skin().grid, 1), zero(skin().rule, 1); for (float hz : {50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f}) { const float x = eq.x + eq.w * octave10(hz); g.DrawLine(&grid, x, eq.y, x, eq.y + eq.h); } for (float db : {-12.f, 12.f}) g.DrawLine(&grid, eq.x, dbY(db), eq.x + eq.w, dbY(db)); g.DrawLine(&zero, eq.x, dbY(0), eq.x + eq.w, dbY(0));

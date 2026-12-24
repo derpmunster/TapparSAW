@@ -213,7 +213,7 @@ private:
     void noteOn(int ch, int pitch, int id, float vel, float cents) {
         engine::VoiceInput in; in.pitchCents = 100.f * pitch + cents; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
         int v = ins.synth.noteOn(in);
-        if (v < 0) { ins.synth.kill(ins.synth.oldest()); v = ins.synth.noteOn(in); }
+        if (v < 0) { ins.synth.kill(ins.synth.quietest()); v = ins.synth.noteOn(in); }
         if (v >= 0) notes[v] = {ch, pitch, id, true, false, in, in};
         ins.light(pitch, true); // for the window's keyboard
     }

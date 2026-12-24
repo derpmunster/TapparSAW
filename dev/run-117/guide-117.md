@@ -14,6 +14,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | A knob on your keyboard, the mod wheel and automation move the filter without steps. The VST3 follows an automation line exactly as you drew it | everywhere |
 | A loud chord stays clean on <73> presets that were a little too loud | everywhere |
 | A very quick tap on a key always sounds | everywhere |
+| With more than 48 notes at once, as under a pedal, the softest makes room and fades out. Before, it was the oldest, often the bass | everywhere |
 | Stacks that stay in the key: Minor key, Major key, and both with a 7th. One held key plays a progression that fits | Synth, Stack |
 | A filter's Drive on Acid 24 bites into the resonance itself | Synth, Filter |
 | An LFO can follow the song: Song 8 bars, 4 bars, 2 bars and 1 bar. A slow wave on a filter goes on through the pauses of a line | Synth, LFO 1, 2 and 3, Sync |
@@ -99,6 +100,10 @@ While your song plays, the pump follows the song's beat, wherever your first not
 A knob on a keyboard sends 127 steps for its whole turn. TapparSAW joins them, so a slow sweep of **Cutoff** has no steps in it. A single large change, such as a jump you draw in automation, counts at once.
 
 In a music program that uses the VST3, automation follows the line you drew, whatever the program's buffer size, also when you export a song. The sustain pedal counts at its exact moment, so a quick change of pedal between two chords is heard.
+
+## Up to 48 notes (at the end, instead of the sentence "Up to 48 notes sound at once")
+
+Up to 48 notes sound at once, including ones that are fading. Beyond that, the softest note makes room and fades out.
 
 ## Projects from older versions
 

@@ -294,6 +294,7 @@ public:
     bool struck = false; // the sequencer started a note in this control step
     int key = 0; uint32_t keyAge = 0; bool switched = false; // the held key this note follows: its own, unless a pattern runs through a chord
     bool orphan = false; // its own key was let go, but the pattern goes on with the others
+    float loud = 0, lived = 0; // how loud the note is now, its own fading away included, and for how many seconds it has been there: the synth asks when a new note needs the room of an old one (1.17)
     float lowHz = 0, lowAmp = 0; bool lowHit = false; // for the low end's tone (1.16): its pitch, how loud the note is now, and whether it started in this step
 
     void start(const VoiceInput& in, uint32_t seed, float glideFromCents, float lock) {
@@ -307,7 +308,7 @@ public:
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
         scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0; sweep = -1; hard = push = 0;
-        lowLp = lowPow = 0; ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; handReach = 0; handLoose = 1;
+        lowLp = lowPow = loud = lived = 0; leaving = leavingOf = 0; ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; handReach = 0; handLoose = 1;
     }
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
@@ -328,11 +329,13 @@ public:
     bool parked = false; // still held by the player, silent because a newer note has taken over
     void wait(uint32_t newAge) { active = parked = true; released = orphan = false; age = newAge; } // held, for the pattern to use
     void release() { released = true; orphan = false; amp.stage = env.stage = 2; }
-    bool releasing() const { return released; }
+    bool releasing() const { return released || leavingOf > 0; }
+    bool young() const { return lived < .05f || (!released && amp.stage == 0); } // still on its way up
+    void leave(int samples) { leaving = leavingOf = std::max(1, samples); parked = orphan = false; gString = -1; } // its place is taken: it goes on as it is and fades out, whatever its release says
     float pitchNow() const { return cur.pitchCents + glide; }
 
     // Moves the pattern on by n samples. Call before begin(). `held` is null when only this note's own key counts.
-    void advance(int n, const Patch& p, const HeldKeys* held) { struck = false; if (!released) sequence(n, p, held); }
+    void advance(int n, const Patch& p, const HeldKeys* held) { struck = false; if (!releasing()) sequence(n, p, held); }
     // The followed key changed: keeps the pitch where it was, so slides and glides start from there.
     void shifted(float cents) { (seqAt == 0 ? glide : seqCents) += cents; glideTotal = glide; switched = false; }
     // The arpeggiator ties into this note: it slides from `cents` away in 22 ms, as a sequencer slide does, whatever the glide time.
@@ -421,7 +424,8 @@ public:
     bool finish(Work& w, float* L, float* R, float* BL, float* BR, int n, const VoiceInput& in, const Patch& p) {
         const float* v = p.v;
         const float hp = p.hp, hpA = 1 / (1 + hp * (hp + 1.4142f)), k = 1.f / n;
-        const float g0[2] = {cur.gainL * p.swell[0][0], cur.gainR * p.swell[1][0]}, g1[2] = {in.gainL * p.swell[0][1], in.gainR * p.swell[1][1]};
+        float out0 = 1, out1 = 1; if (leavingOf) { auto at = [&](int left) { const float x = (float)left / leavingOf; return x * x * (3 - 2 * x); }; out0 = at(leaving); leaving = std::max(0, leaving - n); out1 = at(leaving); }
+        const float g0[2] = {cur.gainL * p.swell[0][0] * out0, cur.gainR * p.swell[1][0] * out0}, g1[2] = {in.gainL * p.swell[0][1] * out1, in.gainR * p.swell[1][1] * out1};
         const float vel0 = velNow; velNow += (seqVel - velNow) * .5f; float last = 0;
         // Morph goes from the synth to the instrument: the synth steps back as the body comes forward, at equal power
         const float morph = v[MMode] > .5f ? v[MAmount] * v[MBody] : 0; const bool hasBody = p.body && p.body->modes && morph > 0; alignas(16) float drive[kStep]; if (strikeDue) snap = 1; const float s0 = snap * p.punch, s1 = (snap *= std::exp(-n / (.028f * (float)p.sr))) * p.punch, keep = hasBody ? std::cos(1.5707963f * morph) : 1;
@@ -435,14 +439,16 @@ public:
             L[i] += x * a * keep * (g0[0] + (g1[0] - g0[0]) * t);
             R[i] += y * a * keep * (g0[1] + (g1[1] - g0[1]) * t);
         }
+        float most = 0; for (int i = 0; i < n; ++i) most = std::max(most, std::fabs(drive[i])); most *= keep;
         if (v[PEnv] != 0) land = !rising ? land * std::pow(1 - p.fd, n) : env.stage ? 1 : land + (1 - land) * (env.v - rose) / (1 - rose); // the pitch leaves and comes back at the filter envelope's speed, but always lands on the note
         if (hasBody) { // the note plays a body: every attack strikes it, or its own sound drives it
             alignas(16) float bodyL[kStep] = {}, bodyR[kStep] = {}; if (strikeDue) ring.strike(*p.body, std::clamp(in.velocity * velNow, .05f, 1.f), more, p.sr);
             ring.process(*p.body, drive, bodyL, bodyR, n, noteHz, p.sr, std::sin(1.5707963f * morph), v[MStrike], v[MGrain], (float)amp.v * velNow, amp.stage == 2 ? std::max(.04f, v[ARel] * .0011f) : 99.f, v[MShift], more);
-            for (int i = 0; i < n; ++i) { const float t = (i + 1) * k; BL[i] += bodyL[i] * (g0[0] + (g1[0] - g0[0]) * t); BR[i] += bodyR[i] * (g0[1] + (g1[1] - g0[1]) * t); }
+            for (int i = 0; i < n; ++i) { const float t = (i + 1) * k; BL[i] += bodyL[i] * (g0[0] + (g1[0] - g0[0]) * t); BR[i] += bodyR[i] * (g0[1] + (g1[1] - g0[1]) * t); most = std::max(most, .5f * std::fabs(bodyL[i] + bodyR[i])); }
         }
         if (v[LowEnd] > 0) { lowAmp = last * .5f * (g1[0] + g1[1]) * (v[InsModel] >= .5f && v[O1Level] > 0 ? std::min(1.5f, std::sqrt(2 * lowPow) / kLowRef) : 1.f); lowHit = strikeDue; } // what the low end follows: the note's loudness, and a real instrument's own fading (1.16)
-        strikeDue = false; cur = in;
+        loud = std::max(loud * (1 - 20.f * n / (float)p.sr), most * (g1[0] + g1[1])); lived += n / (float)p.sr;
+        strikeDue = false; cur = in; if (leavingOf && !leaving) active = false;
         if (released && (amp.v < 3e-5f || hushed(p, drive, n)) && !(hasBody && ring.ringing())) active = false;
         return hasBody;
     }
@@ -450,6 +456,7 @@ public:
     float charge() const { return std::max(sweep, 0.f); }
 
 private:
+    int leaving = 0, leavingOf = 0; // samples until it is gone, of how many
     // A 303's accent (1.17, the Acid filter): the filter envelope goes through a diode, 47 kilo-ohms and the second half of the resonance pot into a capacitor of 1 uF, and the filter follows the pot's wiper.
     // With little resonance a hard note jumps open; with a lot of it the note swells open; and what the capacitor still holds from the last accent adds to the next one.
     float sweepNow(float drive, float reso, float ms) { // in kilo-ohms, which 1 uF makes milliseconds, and in parts of the envelope's 12 volts, of which the diode keeps .6

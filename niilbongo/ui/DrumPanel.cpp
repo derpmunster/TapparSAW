@@ -345,7 +345,7 @@ private:
     float defaultOf(int c) { const Ctl& k = ctls[c]; if (k.of == OfSound && plays(Hit)) return k.field == 0 || k.field == 8 ? *value(c) : hitSound((int)std::lround(sound().pitch)).f()[at(k)]; if (k.of == OfTouch) return paramDefault(kTouchParam + k.field); if (k.of == OfAggro) return .5f; if (k.of == OfSound || k.of == OfEvery) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
     void set(int c, float norm) { setReal(c, fromNorm(field(c), norm)); }
     void setReal(int c, float real) {
-        const SoundField& f = field(c); real = std::clamp(real, f.lo, f.hi);
+        const SoundField& f = field(c); if (std::isnan(real)) return; real = std::clamp(real, f.lo, f.hi);
         if (ctls[c].of == OfSound) { if (ctls[c].field == 20) real = std::min(real, sound().velHi); if (ctls[c].field == 21) real = std::max(real, sound().velLo); }
         if (ctls[c].of == OfEvery) { // every layer moves by as much as the first, so the layers keep their balance
             std::lock_guard<std::mutex> g(d.edit); const float by = real - *value(c);
@@ -435,14 +435,15 @@ private:
         if (heldImage.empty()) { heldImage = now; held = d.kit; return; }
         if (now == heldImage) { pendingImage.clear(); return; }
         if (now != pendingImage) { pendingImage = now; return; } // still moving: wait until two looks agree
-        undo.push_back(held); if (undo.size() > 50) undo.erase(undo.begin()); redo.clear(); heldImage = now; { std::lock_guard<std::mutex> g(d.edit); held = d.kit; } pendingImage.clear(); hurt(btn[BUndo]); hurt(btn[BRedo]);
+        newStep(); heldImage = now; { std::lock_guard<std::mutex> g(d.edit); held = d.kit; } pendingImage.clear(); hurt(btn[BUndo]); hurt(btn[BRedo]);
     }
     void step(std::vector<Kit>& from, std::vector<Kit>& to) {
-        if (from.empty()) return; watchFlush();
+        watchFlush(); if (from.empty()) return; // in this order: a change made a moment ago leaves nothing to redo (asked the other way round, Redo took a kit from an empty list and could crash the host)
         { std::lock_guard<std::mutex> g(d.edit); to.push_back(d.kit); d.kit = from.back(); from.pop_back(); held = d.kit; heldImage = image(d.kit); ++d.revision; } pendingImage.clear();
         host.kitChanged(); changed();
     }
-    void watchFlush() { std::vector<uint8_t> now; { std::lock_guard<std::mutex> g(d.edit); now = image(d.kit); } if (!heldImage.empty() && now != heldImage) { undo.push_back(held); redo.clear(); heldImage = now; held = d.kit; } } // a change not yet taken as a step
+    void newStep() { undo.push_back(held); if (undo.size() > 50) undo.erase(undo.begin()); redo.clear(); }
+    void watchFlush() { std::vector<uint8_t> now; std::lock_guard<std::mutex> g(d.edit); now = image(d.kit); if (!heldImage.empty() && now != heldImage) { newStep(); heldImage = now; held = d.kit; } } // a change not yet taken as a step
     void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
     void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const std::string dir = platform::documents() + "/NiilBongo/Exports/" + safeName(k.name); std::error_code ec; fs::create_directories(fs::u8path(dir), ec); int n = 0;

@@ -1,0 +1,85 @@
+// A desk for the fault hunt's two programs (monkey.cpp, flmonkey.cpp): chance, a diary of the last things done, and a computer made up for the window,
+// with its menus, files, boxes to type in, clipboard and clock. Nothing is drawn (NoGdi.h), but everything is looked at.
+#pragma once
+#include "NoGdi.h"
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <fstream>
+#include <map>
+#include <mutex>
+#include <random>
+#include "niilbongo/ui/DrumPanel.h"
+#include "niilbongo/engine/Factory.h"
+#include "niilbongo/engine/KitFile.h"
+#include "niilbongo/engine/KitSwitch.h"
+#include "Sane.h"
+using namespace nb;
+
+static thread_local std::mt19937 g; static int pick(int n) { return n < 1 ? 0 : (int)(g() % (uint32_t)n); } static float unit() { return (g() >> 8) / 16777215.f; } static bool chance(float p) { return unit() < p; }
+static std::string home; static uint32_t now = 1000; static std::map<std::string, int> settings; static std::string board;
+static std::deque<std::string> story; static long step = 0; static int faults = 0; static uint32_t seed = 1;
+template <class... A> static void note(const char* f, A... a) { static std::mutex m; std::lock_guard<std::mutex> l(m); char s[300]; std::snprintf(s, sizeof s, f, a...); static const bool all = std::getenv("MONKEY_TELLS") != nullptr; if (all) std::printf("%ld %s\n", step, s); story.push_back(s); if (story.size() > 30) story.pop_front(); }
+static void fault(const char* what) { if (++faults > 3) return; std::printf("FAULT  seed %u, step %ld: %s\n", seed, step, what); for (auto& l : story) std::printf("         %s\n", l.c_str()); std::fflush(stdout); }
+static void outside(); // something that the host or the clock does by itself
+static void meanwhile() { static int deep = 0; if (deep > 1) return; ++deep; for (int i = pick(6); i > 0; --i) outside(); --deep; } // what else happens while a menu or a box is open
+
+static std::string someFile() { std::vector<std::string> v; std::error_code ec; for (fs::recursive_directory_iterator it(fs::u8path(home), ec), end; !ec && it != end; it.increment(ec)) if (it->is_regular_file(ec)) v.push_back(it->path().u8string()); std::sort(v.begin(), v.end()); return v.empty() || chance(.1f) ? home + "/no such file.niilbongo" : v[pick((int)v.size())]; }
+static std::wstring someText() { static const wchar_t* t[] = {L"", L"kick", L"My kit", L"C5", L"0", L"-6", L"100", L"1e9", L"nan", L"Drums/Loud: \"one\"", L"a name that is a good deal longer than the room there is for one", L"\u00e4\u00f6\u00c5\u4e2d\u6587", L"   ", L"../../up", L"50 %", L"440 Hz", L"."}; return t[pick(17)]; }
+
+namespace platform {
+int setting(const char* name, int otherwise) { const auto it = settings.find(name); return it == settings.end() ? otherwise : it->second; }
+void remember(const char* name, int value) { settings[name] = value; }
+int displayPercent() { static const int p[] = {100, 125, 150, 200, 75}; return p[pick(5)]; }
+uint32_t ticks() { return now; }
+std::string documents() { return home; } std::string desktop() { return home; }
+void reveal(const std::string&) {} void revealFile(const std::string&) {} void beep() {}
+std::string clipboardText() { return board; }
+bool copyText(const std::string& t) { board = t; if (chance(.2f) && !board.empty()) board[pick((int)board.size())] = (char)g(); return true; }
+std::vector<std::string> midiInputs() { return {}; } std::vector<std::string> flMidiInputs() { return {}; }
+extern const wchar_t* const kFonts[] = {L"Sans", nullptr};
+}
+
+struct Paper : PanelWindow {
+    PanelEvents& to; bool fresh = true, held = false, typing = false, searching = false; std::wstring typed, looked; Gdiplus::Graphics page; explicit Paper(PanelEvents& e) : to(e) { last = this; } ~Paper() override { if (last == this) last = nullptr; }
+    static Paper* last;
+    void paint() { const Area a = to.onPaint(page, fresh); fresh = false; if (a.w < 0 || a.h < 0) fault("it says it drew less than nothing"); if (Gdiplus::lost) { Gdiplus::lost = 0; fault("something is drawn at a place that doesn't exist"); } }
+    void* native() const override { return (void*)this; } void redraw() override {} void redrawArea(const Area& a) override { if (a.w < 0 || a.h < 0 || a.w > 20000 || a.h > 20000) fault("an odd area to draw"); }
+    void capture(bool on) override { held = on; } void cursor(Cursor) override {} void resize(int, int) override { fresh = true; }
+    static void leaves(const std::vector<MenuItem>& m, std::vector<const MenuItem*>& out) { for (auto& i : m) if (i.separator || i.grayed) continue; else if (!i.sub.empty()) leaves(i.sub, out); else out.push_back(&i); }
+    int popup(const std::vector<MenuItem>& m, int, int) override { meanwhile(); std::vector<const MenuItem*> v; leaves(m, v); if (v.empty() || chance(.15f)) { note("  a menu, closed"); return 0; } const MenuItem* i = v[pick((int)v.size())]; note("  a menu: %d \"%s\"", i->id, std::string(i->text.begin(), i->text.end()).c_str()); return i->id; }
+    void typeStart(const std::wstring& t, int, int, int, int) override { typing = true; typed = t; note("  a box to type in opens"); } std::wstring typeEnd() override { if (!typing) return L""; typing = false; return chance(.8f) ? someText() : typed; }
+    void searchStart(const std::wstring& t, int, int, int, int) override { searching = true; looked = t; } std::wstring searchText() const override { return searching ? looked : L""; } void searchFocus() override {} void searchEnd() override { searching = false; }
+    std::string askOpen(const std::vector<std::string>&) override { meanwhile(); const std::string f = chance(.2f) ? "" : someFile(); note("  opens \"%s\"", f.c_str()); return f; }
+    std::string askSave(const std::string& folder, const std::string& name, const std::string& ext) override { meanwhile(); const std::string f = chance(.2f) ? "" : home + "/saved/" + (chance(.5f) ? safeName(name.c_str()) : std::to_string(pick(20))) + "." + ext; (void)folder; note("  saves \"%s\"", f.c_str()); std::error_code ec; fs::create_directories(fs::u8path(home + "/saved"), ec); return f; }
+    void message(const wchar_t* t) override { note("  a message: %s", std::string(t, t + std::wcslen(t)).c_str()); meanwhile(); }
+    void dragFile(const std::string& f) override { note("  drags out \"%s\"", f.c_str()); std::error_code ec; if (!fs::exists(fs::u8path(f), ec)) fault("the file that is dragged out isn't there"); meanwhile(); }
+};
+Paper* Paper::last = nullptr;
+std::unique_ptr<PanelWindow> PanelWindow::open(void*, int, int, PanelEvents& e) { return std::unique_ptr<PanelWindow>(new Paper(e)); }
+static void place(float& x, float& y) { static std::deque<std::pair<float, float>> been; if (!been.empty() && chance(.25f)) { const auto& b = been[pick((int)been.size())]; x = b.first + pick(5) - 2; y = b.second + pick(5) - 2; return; } const float s = DrumPanel::scale(); x = unit() * DrumPanel::W * s; y = unit() * DrumPanel::H * s; been.push_back({x, y}); if (been.size() > 12) been.pop_front(); }
+
+// The player's hands on the window: a click, a drag, a right click, the wheel, a hover or a file dropped
+static void hands() {
+    Paper* w = Paper::last; if (!w) return; const int a = pick(83); float x, y; place(x, y); const bool shift = chance(.15f), ctrl = chance(.1f);
+    if (a < 55) { const bool twice = chance(.1f); note("click at %.0f %.0f%s%s%s", x, y, shift ? " shift" : "", ctrl ? " ctrl" : "", twice ? " twice" : ""); w->to.onDown(x, y, shift, ctrl, twice);
+        if (chance(.45f)) for (int i = 1 + pick(6); i > 0 && Paper::last == w; --i) { if (chance(.3f)) x = unit() * 1700 - 300, y = unit() * 1300 - 300; else x += pick(81) - 40, y += pick(121) - 60; note("  moves to %.0f %.0f", x, y); w->to.onMove(x, y, chance(.1f)); if (chance(.2f)) outside(); }
+        if (Paper::last == w) w->to.onUp(); }
+    else if (a < 63) { note("right click at %.0f %.0f", x, y); w->to.onRight(x, y); }
+    else if (a < 72) { const float n = (pick(9) - 4) * (chance(.2f) ? .25f : 1.f); note("wheel %.2f at %.0f %.0f", n, x, y); w->to.onWheel(x, y, n, shift); }
+    else if (a < 80) { w->to.onMove(x, y, shift); if (chance(.2f)) w->to.onLeave(); }
+    else { const std::string f = someFile(); note("drops \"%s\"", f.c_str()); w->to.onDrop(f); }
+}
+// Afterwards: what was typed is kept or dropped, a search goes on, the window is drawn
+static void after() {
+    Paper* w = Paper::last; if (w && w->typing && chance(.6f)) { const bool yes = chance(.7f); note("typing ends, %s", yes ? "kept" : "dropped"); w->to.onTyped(yes); }
+    if (w && w->searching && chance(.7f)) { w->looked = someText(); w->to.onTimer(); w->paint(); if (chance(.5f)) w->to.onSearchKey(1 + pick(6)); }
+    if (w && chance(.6f)) w->paint();
+}
+// Files a player may drop on the window, good and bad
+static void filesOnTheDesk() {
+    std::error_code ec; fs::create_directories(fs::u8path(home + "/files"), ec); auto put = [&](const char* name, const std::string& s) { std::ofstream(home + "/files/" + name, std::ios::binary) << s; };
+    for (int k : {0, 5, 21}) { saveKitFile(home + "/files/kit" + std::to_string(k) + ".niilbongo", factoryKit(k)); savePadFile(home + "/files/pad" + std::to_string(k) + ".niilpad", factoryKit(k).pad[2]); }
+    savePackFile(home + "/files/pack.niilkits", "A pack", {home + "/files/kit0.niilbongo", home + "/files/kit5.niilbongo"}); put("empty.niilbongo", ""); put("noise.niilbongo", std::string(5000, '\x7f')); put("text.txt", "NIILBONGO:AAAA"); std::string half; { std::ifstream f(home + "/files/kit5.niilbongo", std::ios::binary); half.assign(std::istreambuf_iterator<char>(f), {}); } put("half.niilbongo", half.substr(0, half.size() / 2)); put("half.niilpad", half.substr(0, 900)); put("half.niilkits", half);
+}
+    

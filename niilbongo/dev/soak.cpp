@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <memory>
 #include <new>
@@ -15,6 +16,7 @@
 #include "niilbongo/engine/Factory.h"
 #include "niilbongo/engine/KitFile.h"
 #include "niilbongo/engine/KitSwitch.h"
+#include "Sane.h"
 using namespace nb;
 
 static bool audio = false; static long asked = 0; // is the audio running, and how often did it ask for memory?
@@ -52,14 +54,7 @@ struct Soak {
     int block() { static const int sizes[] = {1, 7, 32, 64, 128, 441, 480, 512, 1024, 2048, 4096}; return chance(.8f) ? sizes[pick(11)] : 1 + pick(4096); }
     void field(float* f, const SoundField* fields, int count, const char* of) { const int i = pick(count); const float v = fromNorm(fields[i], edge()); f[i] = v; note("%s %s = %g", of, fields[i].name, v); }
 
-    void sane(const Kit& k, const char* where) {
-        bool fine = true; auto in = [&](float v, const SoundField& f) { fine &= v >= f.lo && v <= f.hi; };
-        for (int m = 0; m < kNumMaster; ++m) in(k.master[m], kMasterFields[m]); for (int i = 0; i < kTouch; ++i) in(k.touch[i], kTouchFields[i]); for (int i = 0; i < kTunes; ++i) in(k.tuning[i], kTuneFields[i]);
-        for (const Pad& p : k.pad) { for (int f = 0; f < PadFx::kCount; ++f) in(p.fx.f()[f], kPadFields[f]); for (const Sound& s : p.layer) for (int f = 0; f < Sound::kCount; ++f) if (f != 8) in(s.f()[f], kSoundFields[f]); else fine &= s.pitch >= 0 && s.pitch <= 255; }
-        for (const FxState& s : k.fxs) { fine &= std::isfinite(s.trim) && std::fabs(s.trim) <= 60; for (int m = 0; m < kFxFields; ++m) in(s.master[m], kMasterFields[m + kFxFirst]); for (auto& sd : s.send) fine &= sd[0] >= 0 && sd[0] <= 1 && sd[1] >= 0 && sd[1] <= 1; }
-        for (auto& t : k.aggroTrim) for (float v : t) fine &= std::isfinite(v) && std::fabs(v) <= 60; fine &= k.aggro >= 0 && k.aggro <= 1 && k.fx >= 0 && k.fx <= kFxStates - 1 && k.room >= 0 && k.room <= 2 && std::memchr(k.name, 0, sizeof k.name);
-        if (!fine) fault(where);
-    }
+    void sane(const Kit& k, const char* where) { if (!::sane(k)) fault(where); }
     void spoil(std::vector<uint8_t>& s) { // what a damaged file looks like
         const int how = pick(5); if (s.empty()) return;
         if (how == 0) s.resize(pick((int)s.size()));
@@ -108,9 +103,29 @@ struct Soak {
         longestTail = std::max(longestTail, at); if (at >= most) { char s[100]; std::snprintf(s, sizeof s, "after two minutes it still sounds: %d voices, peak %.5f", d->activeVoices(), peak); fault(s); d->flush(); }
         sane(d->kit, "a knob is out of its range");
     }
+    void every(int part, int of) { // nothing left to chance: each groove once through and a bar more, each pad at three strengths, each knob from end to end under a groove
+        rate = 48000; d->setSampleRate(rate); int most = 0, full = 0, grooves = 0, pads = 0, knobs = 0;
+        auto start = [&](int g) { const auto& f = kFactoryGrooves[g]; switchKit(*d, factoryKit(f.kit)); { std::lock_guard<std::mutex> q(d->edit); d->setGroove(f.number); } d->follow = false; d->setTempo(f.bpm); d->grooveOn = true; note("kit %d, groove %d", f.kit, f.number); };
+        for (int g = part; g < kNumFactoryGrooves && faults < 3; g += of, ++grooves) {
+            log.clear(); start(g); int voices = 0; const double length = (d->groove.steps + 16) * 15 / d->tempo();
+            for (double t = 0; t < length; t += 512 / rate) { render(512, 1); voices = std::max(voices, d->activeVoices()); }
+            if (voices >= kVoices) { ++full; std::printf("groove %d of kit %d takes every voice there is\n", kFactoryGrooves[g].number, kFactoryGrooves[g].kit); } most = std::max(most, voices); quiet();
+        }
+        for (int i = part; i < kNumFactoryKits * kPads && faults < 3; i += of, ++pads) {
+            log.clear(); if (i / kPads != factoryIndexOf(d->kit)) switchKit(*d, factoryKit(i / kPads)); note("kit %d, pad %d", i / kPads, i % kPads); for (float v : {.1f, .6f, 1.f}) { d->tap(i % kPads, v); for (int b = 0; b < 40; ++b) render(512, 1); } quiet();
+        }
+        auto sweep = [&](auto turn) { for (int b = 0; b < 400; ++b) { turn(b < 200 ? b / 199.f : (399 - b) / 199.f); render(512, kOutputs); } quiet(); ++knobs; };
+        for (int k = part; k < kNumParams + Sound::kCount + PadFx::kCount && faults < 3; k += of) { // a knob of a layer or a pad is turned on all pads at once
+            log.clear(); start(firstGrooveOf(k % kNumFactoryKits) + k % 16); const int s = k - kNumParams, f = s - Sound::kCount; note("knob %s", k < kNumParams ? paramName(k).c_str() : f < 0 ? kSoundFields[s].name : kPadFields[f].name);
+            if (k < kNumParams) sweep([&](float v) { d->set(k, v); });
+            else sweep([&](float v) { { std::lock_guard<std::mutex> q(d->edit); for (Pad& p : d->kit.pad) if (f >= 0) p.fx.f()[f] = fromNorm(kPadFields[f], v); else for (Sound& l : p.layer) if (s != 8 || l.model != Bronze) l.f()[s] = fromNorm(kSoundFields[s], v); } d->makeReady(); });
+        }
+        std::printf("part %d: %d grooves, %d pads, %d knobs, %.0f s of sound, longest tail %.0f s, at most %d voices, %d grooves need more, %d faults\n", part, grooves, pads, knobs, seconds, longestTail, most, full, faults);
+    }
 };
 
 int main(int argc, char** argv) {
+    if (argc > 3 && !std::strcmp(argv[1], "every")) { auto s = std::make_unique<Soak>(1); s->every(std::atoi(argv[2]), std::atoi(argv[3])); return s->faults != 0; } // soak every <part> <of so many>
     const uint32_t seed = argc > 1 ? (uint32_t)std::strtoul(argv[1], nullptr, 10) : 1; const long steps = argc > 2 ? std::atol(argv[2]) : 5000;
     auto s = std::make_unique<Soak>(seed); { std::lock_guard<std::mutex> q(s->d->edit); s->d->kit = factoryKit(s->pick(kNumFactoryKits)); }
     for (; s->step < steps && s->faults < 3; ++s->step) s->act(); s->quiet();

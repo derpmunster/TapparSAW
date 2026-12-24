@@ -1,0 +1,131 @@
+// The fault hunt in FL Studio's place: the whole plugin for FL (fl/NiilBongo_FL.cpp), its window included, with a pretend FL that plays, stops, drops
+// notes, automates, saves, opens and renders whenever it likes, and a player who can't leave the window alone. It looks for what monkey.cpp looks for,
+// and for what FL would trip over: a voice that is never given back or given back twice, a note's data read after its end (every note has memory of its
+// own, freed with it), sound past the end of a buffer, a value or a note outside its range, a project that is not the same after opening and saving.
+// flmonkey <seed> <steps> <folder of its own> [two]: with "two", notes and sound come from a thread of their own, as in FL; such a run can't be repeated.
+#include "Desk.h"
+#include <atomic>
+#include <thread>
+#include "niilbongo/fl/NiilBongo_FL.cpp"
+#include "fp_plugclass.cpp"
+
+static TFruityPlug* plug = nullptr; static bool two = false; static std::atomic<bool> done{false};
+static Drums& drums() { return static_cast<FLDrums*>(plug)->drums(); }
+static std::recursive_mutex mix; // FL's own lock: notes begin and end inside it, and so does the sound
+using Mix = std::lock_guard<std::recursive_mutex>;
+
+struct Note { TVoiceHandle handle; std::unique_ptr<TVoiceParams> says; bool let = false; };
+static std::map<intptr_t, Note> notes; static intptr_t tags = 0; // the notes FL plays now, by the tag it gave each
+static double beats = 0; static std::atomic<bool> playing{false}; static int tracks = 16; static std::map<int, std::vector<float>> track;
+
+struct FL : TFruityPlugHost {
+    intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override {
+        static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Create automation clip", FHP_Disabled}, {(char*)"Link to controller...", FHP_Checked}};
+        if (id == FHD_GetParamMenuEntry) { if (index < 0 || index >= kNumParams) fault("a menu for a parameter that doesn't exist"); return value < 4 ? (intptr_t)&e[value] : 0; }
+        if (id == FHD_GetMixingTime && index == 0) { auto* t = (TFPTime*)value; t->t = t->t2 = beats; }
+        if (id == FHD_AddNotesToPR) { const auto* np = (const TNotesParams*)value; note("  %d notes to the piano roll", np->Count);
+            for (int i = 0; i < np->Count; ++i) { const TNoteParams& n = np->NoteParams[i]; float vol; std::memcpy(&vol, &n.Vol, 4); if (n.Position < 0 || n.Length <= 0 || n.Note < 0 || n.Note > 131 || !(vol >= 0 && vol <= 1) || n.Pan < -64 || n.Pan > 64) { fault("a note that FL can't take is sent to the piano roll"); break; } } }
+        return 0;
+    }
+    void _stdcall OnParamChanged(TPluginTag, int p, int v) override { if (p < 0 || p >= kNumParams || v < 0 || v > 65536) fault("FL is told a parameter or a value that doesn't exist"); }
+    void _stdcall OnHint(TPluginTag, char* s) override { if (!s || std::strlen(s) > 250) fault("a hint FL can't show"); }
+    void _stdcall ComputeLRVol_Old(float&, float&, int, float) override {}
+    void _stdcall Voice_Release(intptr_t) override {}
+    void _stdcall Voice_Kill(intptr_t tag, BOOL handleToo) override { Mix l(mix); const auto it = notes.find(tag); if (it == notes.end()) { fault("a voice is given back that FL doesn't have"); return; } Note n = std::move(it->second); notes.erase(it); if (handleToo) plug->Voice_Kill(n.handle); }
+    int _stdcall Voice_ProcessEvent(intptr_t, intptr_t, intptr_t, intptr_t) override { return 0; }
+    void _stdcall LockMix() override { mix.lock(); } void _stdcall UnlockMix() override { mix.unlock(); }
+    void _stdcall MIDIOut_Delayed(TPluginTag, intptr_t) override {} void _stdcall MIDIOut(TPluginTag, intptr_t) override {}
+    void _stdcall AddWave_32FM_32FS_Ramp(void*, void*, int, float, float, float&, float&) override {}
+    void _stdcall AddWave_32FS_32FS_Ramp(void*, void*, int, float, float, float&, float&) override {}
+    bool _stdcall LoadSample(TSampleHandle&, char*, PWaveFormatExtensible, int) override { return false; }
+    void* _stdcall GetSampleData(TSampleHandle, int&) override { return nullptr; } void _stdcall CloseSample(TSampleHandle) override {}
+    int _stdcall GetSongMixingTime() override { return 0; } double _stdcall GetSongMixingTime_A() override { return 0; } double _stdcall GetSongPlayingTime() override { return 0; }
+    void _stdcall OnControllerChanged(TPluginTag, intptr_t, intptr_t) override {} void* _stdcall GetSendBuffer(intptr_t) override { return nullptr; }
+    void _stdcall PlugMsg_Delayed(TPluginTag, intptr_t) override {} void _stdcall PlugMsg_Kill(TPluginTag, intptr_t) override {}
+    void _stdcall GetSampleInfo(TSampleHandle, PSampleInfo) override {} void _stdcall DistWave_32FM(int, int, void*, int, float, float, float) override {}
+    void* _stdcall GetMixBuffer(int n) override { if (n < 1) fault("a mixer track before the channel's own"); return n <= tracks ? track[n].data() : nullptr; } void* _stdcall GetInsBuffer(TPluginTag, int) override { return nullptr; }
+    bool _stdcall PromptEdit(int, int, char*, char*, int&) override { return false; } void _stdcall SuspendOutput() override {} void _stdcall ResumeOutput() override {}
+    void _stdcall GetSampleRegion(TSampleHandle, int, PSampleRegion) override {}
+    void _stdcall ComputeLRVol(float& l, float& r, float pan, float vol) override { l = vol * std::cos((1 + pan) * .7853982f); r = vol * std::sin((1 + pan) * .7853982f); }
+    void _stdcall LockPlugin(TPluginTag) override {} void _stdcall UnlockPlugin(TPluginTag) override {}
+    void _stdcall LockMix_Shared_Old() override {} void _stdcall UnlockMix_Shared_Old() override {}
+    void _stdcall GetInBuffer(TPluginTag, intptr_t, PIOBuffer) override {} void _stdcall GetOutBuffer(TPluginTag, intptr_t, PIOBuffer) override {}
+    TOutVoiceHandle _stdcall TriggerOutputVoice(TVoiceParams*, intptr_t, intptr_t) override { return -1; } void _stdcall OutputVoice_Release(TOutVoiceHandle) override {}
+    void _stdcall OutputVoice_Kill(TOutVoiceHandle) override {} int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, intptr_t, intptr_t, intptr_t) override { return 0; }
+} fl;
+
+// A project file in memory. FL reads and writes it through this
+struct Tape : IStream {
+    std::vector<uint8_t> v; size_t at = 0;
+    HRESULT Read(void* p, ULONG n, ULONG* got) override { const size_t k = std::min((size_t)n, v.size() - std::min(at, v.size())); if (k) std::memcpy(p, v.data() + at, k); at += k; if (got) *got = (ULONG)k; return 0; }
+    HRESULT Write(const void* p, ULONG n, ULONG* put) override { v.insert(v.end(), (const uint8_t*)p, (const uint8_t*)p + n); if (put) *put = n; return 0; }
+    void QueryInterface() override {} ULONG AddRef() override { return 1; } ULONG Release() override { return 1; } HRESULT Seek(LARGE_INTEGER, DWORD, ULARGE_INTEGER*) override { return 1; } HRESULT SetSize(ULARGE_INTEGER) override { return 1; }
+    HRESULT CopyTo(IStream*, ULARGE_INTEGER, ULARGE_INTEGER*, ULARGE_INTEGER*) override { return 1; } HRESULT Commit(DWORD) override { return 1; } HRESULT Revert() override { return 1; } HRESULT LockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return 1; }
+    HRESULT UnlockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return 1; } HRESULT Stat(void*, DWORD) override { return 1; } HRESULT Clone(IStream**) override { return 1; }
+};
+static std::vector<std::vector<uint8_t>> projects;
+
+// ---- the mixer's side: notes, sound, automation
+static intptr_t someNote() { auto it = notes.begin(); std::advance(it, pick((int)notes.size())); return it->first; }
+static void strike() {
+    Mix l(mix); if (notes.size() > 300) return; auto p = std::make_unique<TVoiceParams>(); std::memset(p.get(), 0, sizeof *p); const float key = chance(.85f) ? kFirstNote + pick(64) : pick(132);
+    p->InitLevels.Pitch = 100 * key + (chance(.1f) ? 100 * unit() - 50 : 0); p->InitLevels.Vol = chance(.1f) ? 0 : 2.05f * unit(); p->InitLevels.Pan = chance(.7f) ? 0 : 2 * unit() - 1; p->FinalLevels = p->InitLevels; p->FinalLevels.Pitch += 2400 * unit() - 7200; p->FinalLevels.Vol *= unit();
+    const intptr_t tag = ++tags; TVoiceParams* says = p.get(); const TVoiceHandle h = plug->TriggerVoice(says, tag); if (h == FVH_Null) return; notes[tag] = {h, std::move(p)}; }
+static void letGo() { Mix l(mix); if (notes.empty()) return; Note& n = notes[someNote()]; if (n.let) return; n.let = true; plug->Voice_Release(n.handle); }
+static void drop() { Mix l(mix); if (notes.empty()) return; const intptr_t tag = someNote(); const TVoiceHandle h = notes[tag].handle; plug->Voice_Kill(h); notes.erase(tag); } // FL forgets a note without letting go of it first
+static void sound() {
+    Mix l(mix); const int n = chance(.03f) ? 0 : chance(.1f) ? 1 + pick(5000) : chance(.5f) ? 512 : 1 + pick(1200); std::vector<float> out((size_t)n * 2, 0.f); for (int i = 1; i <= tracks; ++i) track[i].assign((size_t)n * 2, 0.f);
+    for (auto& v : notes) { auto& f = v.second.says->FinalLevels; if (chance(.2f)) f.Vol = 2.05f * unit(); if (chance(.1f)) f.Pan = 2 * unit() - 1; if (chance(.1f)) f.Pitch += 100 * unit() - 50; } // the channel's knobs reach into every note
+    int length = n; plug->Gen_Render((PWAV32FS)out.data(), length); if (length != n) fault("the length of a render is changed"); if (playing) beats += n / 48000. * 2;
+    bool fine = true; for (float x : out) fine &= std::isfinite(x) && std::fabs(x) < 1000; for (auto& t : track) for (float x : t.second) fine &= std::isfinite(x) && std::fabs(x) < 1000; if (!fine) fault("the sound is broken");
+}
+static int bits(float x) { int i; std::memcpy(&i, &x, 4); return i; }
+static void mixer() { // one thing the mixer's thread does
+    const int a = pick(40);
+    if (a < 9) for (int i = chance(.04f) ? 1 + pick(200) : 1 + pick(4); i > 0; --i) strike();
+    else if (a < 17) for (int i = 1 + pick(3); i > 0; --i) letGo();
+    else if (a < 19) drop();
+    else if (a < 31) sound();
+    else if (a == 31) plug->ProcessEvent(FPE_Tempo, bits(10 + 512 * unit()), 0);
+    else if (a == 32) { const int e = pick(8); plug->ProcessEvent(e, e == FPE_MIDI_Vol ? pick(128) : e == FPE_MIDI_Pitch ? pick(9600) - 4800 : pick(128), e == FPE_MIDI_Vol ? bits(unit()) : e == FPE_MIDI_Pan ? pick(129) - 64 : 0); }
+    else if (a == 33) { playing = chance(.6f); plug->Dispatcher(FPD_SetPlaying, 0, playing); if (chance(.5f)) beats = chance(.3f) ? 0 : 64 * unit(); plug->Dispatcher(FPD_SongPosChanged, 0, 0); }
+    else if (a == 34) { TTimeSigInfo t{1 + pick(64), 1 + pick(16), 24 * (1 + pick(40))}; plug->Dispatcher(FPD_SetTimeSig, 0, (intptr_t)&t); }
+    else if (a < 38) { const int p = pick(kNumParams + 4) - 2; const int v = plug->ProcessParam(p, chance(.05f) ? pick(200000) - 60000 : pick(65537), REC_UpdateValue | (chance(.3f) ? REC_GetValue : 0) | (chance(.2f) ? REC_ShowHint : 0)); (void)v; }
+    else if (a == 38) { int m = (chance(.3f) ? 0xC0 : 0x80 + 16 * pick(7)) | pick(16) | pick(128) << 8 | pick(128) << 16; if (chance(.1f)) plug->MIDIIn(m); plug->Dispatcher(FPD_MIDIIn, 0, m); }
+    else { plug->NewTick(); plug->MIDITick(); if (chance(.1f)) plug->Dispatcher(FPD_Flush, 0, 0); if (chance(.2f)) plug->Dispatcher(FPD_KillAVoice, 0, 0); }
+}
+static void outside() { // what FL and the clock do by themselves, a menu open or not
+    const int a = pick(10); if (a < 4) { now += 15 + pick(chance(.1f) ? 5000 : 40); if (Paper::last) Paper::last->to.onTimer(); plug->Idle_Public(); } else if (a < 5) { if (Paper::last) Paper::last->paint(); } else if (!two) mixer();
+}
+
+// ---- the main thread's side: the window, projects, presets
+static void open(const std::vector<uint8_t>& v) { Tape t; t.v = v; plug->SaveRestoreState(&t, 0); }
+static std::vector<uint8_t> save(TFruityPlug* p) { Tape t; p->SaveRestoreState(&t, 1); return t.v; }
+static void act() {
+    const int a = pick(100);
+    if (a < 45) { hands(); after(); }
+    else if (a < 48) { const bool on = chance(.8f); note("FL %s the window", on ? "opens" : "closes"); plug->Dispatcher(FPD_ShowEditor, 0, on ? 0x1234 : 0); if (on != (plug->EditorHandle != 0)) fault("FL is not told where the window is"); if (on && Paper::last) Paper::last->paint(); }
+    else if (a < 51) { note("FL saves the project"); projects.push_back(save(plug)); if (projects.size() > 6) projects.erase(projects.begin()); }
+    else if (a < 53 && !projects.empty()) { note("FL opens a project"); open(projects[pick((int)projects.size())]); }
+    else if (a == 53 && !projects.empty()) { note("FL opens a damaged project"); auto v = projects[pick((int)projects.size())]; const int how = pick(3); if (how == 0) v.resize(pick((int)v.size())); else if (how == 1) for (int i = 1 + pick(30); i > 0; --i) v[pick((int)v.size())] = (uint8_t)g(); else v.insert(v.begin() + pick((int)v.size()), 1 + pick(40), (uint8_t)g()); open(v); }
+    else if (a == 54 && !projects.empty()) { note("a second NiilBongo opens the same project"); const auto& v = projects[pick((int)projects.size())]; TFruityPlug* other = CreatePlugInstance(&fl, 77); Tape t; t.v = v; other->SaveRestoreState(&t, 0); const auto once = save(other); t = Tape(); t.v = once; other->SaveRestoreState(&t, 0); if (save(other) != once) fault("a project is not the same after opening and saving it"); other->DestroyObject(); }
+    else if (a == 55) { const int k = pick(kNumFactoryKits + 2) - 1; note("FL picks preset %d", k); plug->Dispatcher(FPD_SetPreset, k, 0); }
+    else if (a == 56) { static const int r[] = {44100, 48000, 88200, 96000, 176400, 192000, 0}; const int x = r[pick(7)]; note("FL plays at %d Hz", x); plug->Dispatcher(FPD_SetSampleRate, 0, x); plug->Dispatcher(FPD_SetBlockSize, 0, 512); }
+    else if (a < 60) { char s[300]; std::memset(s, 'x', sizeof s); const int kind = pick(11), i = pick(chance(.1f) ? 2000 : 500) - 5; plug->GetName(kind, i, chance(.1f) ? pick(200000) - 60000 : pick(65537), s); if (!std::memchr(s, 0, 256)) fault("a name longer than FL has room for"); plug->GetName(kind, i, 0, nullptr); }
+    else if (a == 60) plug->Dispatcher(FPD_SetFocus, 0, pick(2)); else if (a == 61) plug->Dispatcher(pick(2) ? FPD_SetEnabled : FPD_ProjLoaded, 0, pick(2));
+    else for (int i = 1 + pick(12); i > 0; --i) { if (two || chance(.15f)) outside(); else mixer(); }
+    if (two && chance(.3f)) std::this_thread::sleep_for(std::chrono::microseconds(pick(400)));
+}
+
+int main(int argc, char** argv) {
+    seed = argc > 1 ? (uint32_t)std::strtoul(argv[1], nullptr, 10) : 1; const long steps = argc > 2 ? std::atol(argv[2]) : 3000; home = argc > 3 ? argv[3] : "/tmp/niilbongo-monkey/home"; two = argc > 4 && !std::strcmp(argv[4], "two"); g.seed(seed);
+    filesOnTheDesk(); tracks = pick(2) ? 16 : pick(17); fl.Flags = 0; plug = CreatePlugInstance(&fl, 1); if (!plug || !plug->Info || plug->Info->NumParams != kNumParams) { fault("the plugin doesn't start"); return 1; }
+    plug->Dispatcher(FPD_SetSampleRate, 0, 48000); plug->Dispatcher(FPD_SetPreset, pick(kNumFactoryKits), 0); plug->Dispatcher(FPD_ShowEditor, 0, 0x1234);
+    std::thread other; if (two) other = std::thread([] { g.seed(seed + 1000); while (!done) mixer(); });
+    for (; step < steps && faults < 3; ++step) { act();
+        Drums& d = drums(); if (two) { std::lock_guard<std::mutex> l(d.edit); if (!sane(d.kit)) { fault("a knob is out of its range"); break; } continue; }
+        if (!d.edit.try_lock()) { fault("the lock was not given back"); break; } d.edit.unlock(); if (!sane(d.kit)) { fault("a knob is out of its range"); switchKit(d, factoryKit(0)); } }
+    done = true; if (other.joinable()) other.join();
+    note("the end: every note is let go"); { Mix l(mix); for (auto& n : notes) if (!n.second.let) { n.second.let = true; plug->Voice_Release(n.second.handle); } } sound(); sound(); if (!notes.empty()) { char t[80]; std::snprintf(t, sizeof t, "%d voices were never given back to FL", (int)notes.size()); fault(t); }
+    plug->DestroyObject(); if (Paper::last) fault("the window is still there after the plugin"); std::printf("seed %u: %ld steps, %d notes, %ld drawing calls, %d faults\n", seed, step, (int)tags, Gdiplus::drawn, faults); return faults != 0;
+}

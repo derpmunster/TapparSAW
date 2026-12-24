@@ -304,7 +304,7 @@ inline void formatField(const SoundField& f, float v, char* out, int size) {
 }
 // A typed value in real units: "1.2 kHz", "450", "-3 dB", "35 %", "80 ms". False if there is no number in it.
 inline bool parseField(const SoundField& f, const char* text, float& out) {
-    char* e; float v = std::strtof(text, &e); if (e == text) return false;
+    char* e; float v = std::strtof(text, &e); if (e == text || std::isnan(v)) return false; // "nan" is a number to strtof
     const std::string rest = e, unit = f.unit;
     if (rest.find('k') != std::string::npos) v *= 1000;
     if (rest.find("ms") != std::string::npos) v /= 1000; else if (unit == "%") v /= 100;
@@ -325,11 +325,11 @@ inline bool parseParam(int p, const char* text, float& v) {
     const SoundField& f = paramField(p); while (*text == ' ') ++text;
     if (f.steps > 0) for (int i = 0; i <= f.steps; ++i) { char t[64]; const float x = f.lo + (f.hi - f.lo) * i / f.steps; formatParam(p, x, t, sizeof t); if (!std::strcmp(t, text)) { v = x; return true; } }
     if (!std::strcmp(text, "Centre")) { v = 0; return true; }
-    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "left")) { v = std::clamp(-(float)std::atof(text) / 100, -1.f, 0.f); return true; }
-    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "right")) { v = std::clamp((float)std::atof(text) / 100, 0.f, 1.f); return true; }
+    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "left")) { const float a = (float)std::atof(text); if (std::isnan(a)) return false; v = std::clamp(-a / 100, -1.f, 0.f); return true; }
+    if (p >= kNumMaster && p < kAggroParam && (p - kNumMaster) % kPadParams == PPan && std::strstr(text, "right")) { const float a = (float)std::atof(text); if (std::isnan(a)) return false; v = std::clamp(a / 100, 0.f, 1.f); return true; }
     if (*text == 'x') ++text;
-    if (p == kAggroParam) { char* e; const float a = std::strtof(text, &e); if (e == text) return false; v = std::clamp(a / 100, 0.f, 1.f); return true; }
-    if (p >= kTuneParam) { char* e; const float a = std::strtof(text, &e); if (e == text) return false; v = std::clamp(std::strchr(e, 'c') ? a / 100 : a, -12.f, 12.f); return true; } // "3", "+2.5 st", "-150 ct" or "-150 cents"
+    if (p == kAggroParam) { char* e; const float a = std::strtof(text, &e); if (e == text || std::isnan(a)) return false; v = std::clamp(a / 100, 0.f, 1.f); return true; }
+    if (p >= kTuneParam) { char* e; const float a = std::strtof(text, &e); if (e == text || std::isnan(a)) return false; v = std::clamp(std::strchr(e, 'c') ? a / 100 : a, -12.f, 12.f); return true; } // "3", "+2.5 st", "-150 ct" or "-150 cents"
     return parseField(f, text, v);
 }
 

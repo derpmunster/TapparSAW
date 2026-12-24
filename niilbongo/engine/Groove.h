@@ -15,7 +15,7 @@ namespace nb {
 constexpr int kMaxHits = 1024; // 1.0.13: was 512; Flair lays a groove out over eight bars, and a hand drum's bar holds many light touches
 struct GrooveHit { float at; uint8_t pad; uint8_t step; float vel; float len = 2; float pan = 0; }; // at, len: in sixteenths (at from the start, swing and feel included); pan: how far beside its pad's place it lands, -1 left .. 1 right (placeHits)
 struct Pattern {
-    int number = -1, kit = -1, steps = 0, count = 0; float bpm = 120, swing = 0, feel = 0; char name[32] = "No groove";
+    int number = -1, kit = -1, steps = 0, count = 0; float bpm = 120, swing = 0, feel = 0; char name[48] = "No groove";
     float push[64] = {}, drift[64] = {}; // 1.0.13 (B6): where the groove's player puts each pad, in sixteenths (its row's pad@push~drift), for Flair's own notes
     float lilt[4] = {}; // 1.0.13: how far the beat's four sixteenths sit off the grid (kLilt), in sixteenths
     GrooveHit hit[kMaxHits];

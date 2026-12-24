@@ -22,8 +22,8 @@ static DrumPanel* panel = nullptr;
 static void sound(int blocks) { static float out[kOutputs * 2][512]; float* o[kOutputs * 2]; for (int i = 0; i < kOutputs * 2; ++i) o[i] = out[i]; for (int b = 0; b < blocks; ++b) host.d->render(o, chance(.5f) ? 1 : kOutputs, 1 + pick(512)); }
 static std::vector<Kit*> minded; static std::vector<int> sung; static bool brought = false; // kits of thereAndBack that the song's automation counts for, the knobs that moved, and whether the host brought a whole kit
 static void sing() { // the song moves a knob
-    const int p = chance(.15f) ? kFxParam : pick(kNumParams); const float v = unit(); host.d->transport(true, unit() * 64); host.d->setByHost(p, v); sung.push_back(p); note("  (the song moves %s to %.3f)", paramName(p).c_str(), v);
-    for (Kit* k : minded) if (p == kFxParam) k->applyFx((int)std::lround(fromNorm(kFxField, v))); else *paramPtr(*k, p) = fromNorm(paramField(p), v);
+    const int p = chance(.15f) ? kFxParam : pick(kNumParams); const float v = unit(); host.d->transport(true, unit() * 64); const float was = host.d->real(p); host.d->setByHost(p, v); sung.push_back(p); /* a value that changes nothing is not noticed: many hosts send every value again and again */ note("  (the song moves %s to %.3f)", paramName(p).c_str(), v);
+    if (host.d->real(p) != was) for (Kit* k : minded) if (p == kFxParam) k->applyFx((int)std::lround(fromNorm(kFxField, v))); else *paramPtr(*k, p) = fromNorm(paramField(p), v);
 }
 static void outside() { // what the host and the clock do by themselves
     Drums& d = *host.d; const int a = pick(20);

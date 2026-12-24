@@ -97,6 +97,9 @@ int main() {
         bool each = true, sane = true; for (int k = 0; k < kNumFactoryKits; ++k) each &= firstGrooveOf(k) >= 0;
         for (int i = 0; i < kNumFactoryGrooves; ++i) { Pattern p; readGroove(kFactoryGrooves[i].number, p); sane &= p.count > 3 && p.steps >= 16 && p.steps % 16 == 0 && p.number == kFactoryGrooves[i].number; Kit kit = factoryKit(p.kit); for (int h = 0; h < p.count; ++h) sane &= (p.hit[h].pad < 48 || (p.kit == 21 && p.hit[h].pad <= 50)) && !kit.pad[p.hit[h].pad].empty() && p.hit[h].at < p.steps; }
         check(each, "every kit has grooves"); check(sane, "every groove plays pads its kit has");
+        { bool whole = true; auto p = std::make_unique<Pattern>(); for (const FactoryGroove& g : kFactoryGrooves) { readGroove(g.number, *p); std::string want = g.name; if (g.number >= 4096) for (const FactoryGroove& m : kFactoryGrooves) if (m.number == g.family) want = std::string(m.name) + " " + g.label;
+              if (want != g.name || want != p->name) { if (whole) std::printf("      \"%s\" should be \"%s\"\n", p->name, want.c_str()); whole = false; } }
+          check(whole, "and its whole name: a variation has its groove's name and its own (1.1.0)"); }
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); } d->setTempo(120);
         const int hits = d->groove.count, lap = (int)(d->groove.steps / 4 * .5 * sr); // samples a time through at 120
         run(*d, sr); check(d->played == 0, "a groove waits for Play");

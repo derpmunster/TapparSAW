@@ -35,7 +35,8 @@ struct FontFamily {
     bool IsAvailable() const { return true; } bool IsStyleAvailable(int) const { return true; }
     static FontFamily* GenericSansSerif() { static FontFamily f(L""); return &f; } FontFamily* Clone() const { return new FontFamily(*this); }
 };
-struct Font { Font(const FontFamily*, float size, int, int) { see({size}); } };
+struct Font { float size; int style; Font(const FontFamily*, float z, int st, int) : size(z), style(st) { see({z}); } };
+inline void (*textSeen)(const wchar_t*, float size, int style, float room) = nullptr; // told of every text that is drawn, and of the room it has
 struct StringFormat { StringFormat() = default; static const StringFormat* GenericTypographic() { static StringFormat f; return &f; } explicit StringFormat(const StringFormat*) {} void SetAlignment(StringAlignment) {} void SetLineAlignment(StringAlignment) {} void SetFormatFlags(int) {} };
 struct ImageAttributes { void SetWrapMode(int) {} };
 struct Bitmap {
@@ -52,7 +53,7 @@ struct Graphics {
     void DrawBezier(const Pen*, PointF a, PointF b, PointF c, PointF d) { see({a.X, a.Y, b.X, b.Y, c.X, c.Y, d.X, d.Y}); }
     void FillPolygon(const Brush*, const PointF* v, int n) { for (int i = 0; i < n; ++i) see({v[i].X, v[i].Y}); } void DrawPolygon(const Pen*, const PointF* v, int n) { FillPolygon(nullptr, v, n); } void DrawLines(const Pen*, const PointF* v, int n) { FillPolygon(nullptr, v, n); }
     void DrawLine(const Pen*, float a, float b, float c, float d) { see({a, b, c, d}); }
-    void DrawString(const wchar_t* s, int, const Font*, RectF r, const StringFormat*, const SolidBrush*) { see({r.X, r.Y, r.Width, r.Height, s ? 0.f : 1e9f}); }
+    void DrawString(const wchar_t* s, int, const Font* f, RectF r, const StringFormat*, const SolidBrush*) { if (s && textSeen) textSeen(s, f->size, f->style, r.Width); see({r.X, r.Y, r.Width, r.Height, s ? 0.f : 1e9f}); }
     void DrawImage(const Bitmap* b, RectF d, float x, float y, float w, float h, int, const ImageAttributes*) { see({d.X, d.Y, d.Width, d.Height, x, y, w, h, b ? 0.f : 1e9f}); }
 };
 } // namespace Gdiplus

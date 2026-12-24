@@ -866,9 +866,11 @@ private:
         else sticker(g, p, familyOf(p), cx, cy, r, lit[index], hot, p.fx.mute > .5f);
         const Box foot{b.x, b.y + 92, b.w, 16}; if (chosen) fill(g, foot, s.accent);
         const std::wstring key = host.padKey(i); const float keyW = key.empty() ? 0 : 18;
-        text(g, std::wstring(1, L'A' + bank) + std::to_wstring(i + 1) + L"  " + noteName((int)p.fx.note), {foot.x + 4, foot.y, 64, foot.h}, type::Small, chosen ? s.onAccent : s.quiet, StringAlignmentNear, chosen ? FontStyleBold : FontStyleRegular);
-        std::wstring right; if (const int o = (int)p.fx.output) right = (host.insideFL() ? L"+" : L"Out ") + std::to_wstring(o); if (p.fx.mute > .5f || p.fx.solo > .5f) right += std::wstring(right.empty() ? L"" : L"  ") + (p.fx.mute > .5f ? L"Mute" : L"Solo");
-        if (!right.empty()) text(g, right, {foot.x + 60, foot.y, foot.w - 64 - keyW, foot.h}, type::Small, chosen ? s.onAccent : s.words, StringAlignmentFar, FontStyleBold);
+        const std::wstring left = std::wstring(1, L'A' + bank) + std::to_wstring(i + 1) + L"  " + noteName((int)p.fx.note); const float leftW = std::ceil(type::width(left, type::Small, chosen) * type::kSpare), room = foot.w - keyW - leftW - 14;
+        text(g, left, {foot.x + 4, foot.y, leftW, foot.h}, type::Small, chosen ? s.onAccent : s.quiet, StringAlignmentNear, chosen ? FontStyleBold : FontStyleRegular);
+        std::wstring right; if (const int o = (int)p.fx.output; o && host.outputs() > 1) right = (host.insideFL() ? L"+" : L"Out ") + std::to_wstring(o);
+        if (p.fx.mute > .5f || p.fx.solo > .5f) { const std::wstring way = p.fx.mute > .5f ? L"Mute" : L"Solo", both = right.empty() ? way : right + L"  " + way; right = type::width(both, type::Small, true) * type::kSpare <= room ? both : way; } // 1.1.0: "Out 3  Mute" had less room than it needs, and was cut off in a letter
+        if (!right.empty()) text(g, right, {foot.x + foot.w - 4 - keyW - room, foot.y, room, foot.h}, type::Small, chosen ? s.onAccent : s.words, StringAlignmentFar, FontStyleBold);
         if (!key.empty()) { const Box kb{b.x + b.w - 17, foot.y + 1, 14, 14}; fill(g, kb, chosen ? s.onAccent : s.control); text(g, key, kb, type::Small, chosen ? s.accent : s.words, StringAlignmentCenter, FontStyleBold); } /* 1.0.10: the computer key that plays it, in the standalone */
         if (drop) frame(g, b, s.words, 2);
     }

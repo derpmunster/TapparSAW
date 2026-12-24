@@ -10,6 +10,7 @@
 #include <mutex>
 #include <random>
 #include "niilbongo/ui/DrumPanel.h"
+#include "niilbongo/ui/Stickers.h"
 #include "niilbongo/engine/Factory.h"
 #include "niilbongo/engine/KitFile.h"
 #include "niilbongo/engine/KitSwitch.h"
@@ -21,6 +22,9 @@ static std::string home; static uint32_t now = 1000; static std::map<std::string
 static std::deque<std::string> story; static std::mutex storyLock; static long step = 0; static int faults = 0; static uint32_t seed = 1;
 template <class... A> static void note(const char* f, A... a) { std::lock_guard<std::mutex> l(storyLock); char s[300]; std::snprintf(s, sizeof s, f, a...); static const bool all = std::getenv("MONKEY_TELLS") != nullptr; if (all) std::printf("%ld %s\n", step, s); story.push_back(s); if (story.size() > 30) story.pop_front(); }
 static void fault(const char* what) { std::lock_guard<std::mutex> l(storyLock); if (++faults > 3) return; std::printf("FAULT  seed %u, step %ld: %s\n", seed, step, what); for (auto& line : story) std::printf("         %s\n", line.c_str()); std::fflush(stdout); }
+// Every text of the window has the room it needs (1.1.0): GDI+ cuts what is wider off at the edge of its box, in the middle of a letter
+static void fits(const wchar_t* t, float size, int style, float room) { const float need = type::width(t, size, style != 0) * type::kSpare; if (need > room + .5f) { note("  the text \"%s\" is %.0f wide and has room for %.0f", std::string(t, t + std::wcslen(t)).c_str(), need, room); fault("a text is cut off"); } }
+static const bool watched = (Gdiplus::textSeen = fits, true);
 static void outside(); // something that the host or the clock does by itself
 static void shut(); // the host closes the window
 static bool gone() { if (!chance(.03f)) return false; note("  the host closes the window meanwhile"); shut(); return true; } // while a menu or a box waits for the player. Nothing of the window may be touched after that

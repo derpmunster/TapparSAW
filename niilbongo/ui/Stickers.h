@@ -17,12 +17,13 @@
 namespace type {
 static constexpr float Small = 11, Body = 13, Title = 15, Lead = 18, Figure = 22;
 // How wide a line comes out, so a page can fit it before drawing: the Medium weight's own letter widths, in thousandths of the size (SemiBold is 1 % wider).
+// 1.1.0: Chinese, Japanese and Korean letters are as wide as they are high, and so is a sign that Windows keeps in two halves (a smiley).
 static const uint16_t kWide[95] = {212, 272, 411, 605, 537, 857, 637, 230, 303, 303, 475, 540, 263, 360, 264, 380, 540, 540, 540, 540, 540, 540, 540, 540, 540, 540, 278, 278, 540, 540, 540, 440, 808, 596, 595, 573, 617, 536, 515, 635, 644, 377, 481, 598, 465, 735, 645, 640, 568, 640, 592, 538, 521, 619, 570, 840, 578, 553, 534, 293, 380, 293, 540, 505, 540, 497, 535, 460, 535, 501, 314, 486, 525, 244, 245, 497, 260, 796, 525, 506, 535, 535, 347, 446, 328, 525, 464, 723, 477, 470, 440, 322, 323, 322, 540};
-inline float width(const std::wstring& s, float size, bool bold = false) { int n = 0; for (wchar_t c : s) n += c >= 32 && c < 127 ? kWide[c - 32] : c == 0xB7 ? 308 : c == 0x2026 ? 766 : c == 0x2039 || c == 0x203A ? 300 : 600; return n * size / 1000 * (bold ? 1.01f : 1.f); }
+inline float width(const std::wstring& s, float size, bool bold = false) { int n = 0; for (wchar_t c : s) n += c >= 32 && c < 127 ? kWide[c - 32] : c == 0xB7 ? 308 : c == 0x2026 ? 766 : c == 0x2039 || c == 0x203A ? 300 : c < 0x1100 ? 600 : c >= 0xD800 && c < 0xE000 ? 500 : 1000; return n * size / 1000 * (bold ? 1.01f : 1.f); }
 static constexpr float kSpare = 1.04f; // what a line is given to spare: hinting can widen small letters a little
 }
 inline std::wstring fit(const std::wstring& s, float size, float w, bool bold = false) { // cuts what cannot fit, with an ellipsis
-    w /= type::kSpare; if (type::width(s, size, bold) <= w) return s; std::wstring t = s; while (!t.empty() && type::width(t, size, bold) + size * .77f > w) t.pop_back(); while (!t.empty() && t.back() == L' ') t.pop_back(); return t + L"\x2026"; }
+    w /= type::kSpare; if (type::width(s, size, bold) <= w) return s; std::wstring t = s; while (!t.empty() && type::width(t, size, bold) + size * .77f > w) t.pop_back(); while (!t.empty() && (t.back() == L' ' || (t.back() >= 0xD800 && t.back() < 0xDC00))) t.pop_back(); return t + L"\x2026"; } // never half a sign
 
 namespace stickers {
 enum Family { FKick, FSnare, FHat, FTom, FCymbal, FPerc, FEffect, FOwn, kFamilies };

@@ -31,6 +31,9 @@ int main(int argc, char** argv) {
     // the longest name a user can type (23 letters) still makes a sticker of at most three lines that fit
     for (int fam = 0; fam < kFamilies; ++fam) { const Lettering L = lettering(L"BOOMING LOW FLOOR TOM 32", fam, r); if (L.lines < 1 || L.lines > 3) fail("user name lines", std::to_string(fam));
         const Lettering M = lettering(L"ABCDEFGHIJKLMNOPQRSTUVW", fam, r); if (!M.cut || M.line[0].back() != L'\x2026') fail("a long user name is not cut with an ellipsis", std::to_string(fam)); }
+    // 1.1.0: letters that are as wide as they are high (a big drum in Japanese), and a sign that Windows keeps in two halves is never cut in two
+    for (float w = 20; w < 120; w += 1) { const std::wstring t = fit(L"\u5927\u592a\u9f13\u4f4e\u97f3\u9f13", type::Body, w); float real = 0; for (wchar_t c : t) real += c == 0x2026 ? .766f * type::Body : type::Body; if (t.size() > 1 && real > w) fail("a Japanese name is wider than its room", std::to_string((int)w));
+        const std::wstring e = fit(L"Kick \U0001F600\U0001F600\U0001F600\U0001F600", type::Body, w); int open = 0; for (wchar_t c : e) { const bool first = c >= 0xD800 && c < 0xDC00, second = c >= 0xDC00 && c < 0xE000; if (open != (second ? 1 : 0)) open = 9; else open = first; } if (open) fail("a smiley is cut in half", std::to_string((int)w)); }
     std::printf("%d pad names:", names); for (auto& z : sizes) std::printf(" %d at %.0f px", z.second, z.first); std::printf(";"); for (auto& l : lines) std::printf(" %d on %d line%s", l.second, l.first, l.first > 1 ? "s" : ""); std::printf("\n");
     std::printf(failed ? "%d failed\n" : "PASS stickers: every factory name whole\n", failed); return failed ? 1 : 0;
 }

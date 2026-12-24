@@ -1149,7 +1149,7 @@ for g in list(GROOVES):
         if not v: continue
         n = 4096 + num * 8 + k; label = LABELS[k]
         full = name + " " + label
-        if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
+        assert len(full) < 48, full # Pattern::name. 1.1.0: until then a long name lost its last letters ("Techno Monday Machi Ghost notes")
         v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
         if num in FILLWIN and k not in (3, 5): v = restore_window(v, parts, kit, steps, swing, bpm, FILLWIN[num]) # 1.0.12: the family's fill stays clean
         if kit < 12 or kit >= 20: v = {p: r for p, r in make_room(v, parts, kit, steps, swing, bpm).items() if hits(r)}
@@ -1268,7 +1268,7 @@ for g in list(GROOVES):
         if k == 0 and base == 0: continue # a machine groove is tight already
         n = 16384 + num * 16 + k; label = "Ride bell" if k == 5 and kit == 21 else LABELS2[k]
         full = name + " " + label
-        if len(full) > 31: full = name[:31 - len(label) - 1].rstrip() + " " + label
+        assert len(full) < 48, full # Pattern::name. 1.1.0: until then a long name lost its last letters ("Techno Monday Machi Ghost notes")
         v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
         if num in FILLWIN: v = restore_window(v, parts, kit, steps, swing, bpm, FILLWIN[num]) # 1.0.12
         if kit < 12 or kit >= 20: v = {p: r for p, r in make_room(v, parts, kit, steps, swing, bpm).items() if hits(r)}

@@ -77,7 +77,9 @@ template <class Call> static void hand(PanelEvents* ev, Call call) { if (!ev) re
 - (BOOL)isOpaque { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { (void)e; return YES; }
 - (BOOL)mouseDownCanMoveWindow { return NO; }
-- (void)drawRect:(NSRect)r { (void)r; if (!ev) return; Gdiplus::Graphics g; [NSGraphicsContext saveGraphicsState]; hand(ev, [&](PanelEvents& p) { p.onPaint(g, true); }); [NSGraphicsContext restoreGraphicsState]; }
+- (void)drawRect:(NSRect)r { // only the part that AppKit asks for (1.17)
+    if (!ev) return; Gdiplus::Graphics g; const int x = (int)std::floor(r.origin.x), y = (int)std::floor(r.origin.y); const Area part{x, y, (int)std::ceil(r.origin.x + r.size.width) - x, (int)std::ceil(r.origin.y + r.size.height) - y};
+    [NSGraphicsContext saveGraphicsState]; hand(ev, [&](PanelEvents& p) { p.onPaintPart(g, part); }); [NSGraphicsContext restoreGraphicsState]; }
 - (void)tick:(NSTimer*)t { (void)t; [self look]; hand(ev, [](PanelEvents& p) { p.onTimer(); }); }
 // Whoever has the keys, a view of the host's as a rule, gets them back when one of our boxes is done with them (1.17). Until 1.16 the host's window itself got them, and a host whose view listens for the space bar went without
 // until the next click. `before` may be gone by then: it is only compared with the views that are there, never used before it is found.
@@ -149,6 +151,7 @@ public:
         typeEnd(); searchEnd(); [NSObject cancelPreviousPerformRequestsWithTarget:view]; [view quiet]; [view removeFromSuperview]; [view release]; }
     void* native() const override { return view; }
     void redraw() override { [view setNeedsDisplay:YES]; }
+    void redrawArea(const Area& a) override { [view setNeedsDisplayInRect:NSMakeRect(a.x, a.y, a.w, a.h)]; }
     void capture(bool) override {} // AppKit keeps sending drags to the view that was pressed
     void cursor(Cursor c) override { if (c == view->shape && c == Arrow) return; view->shape = c; [(c == Hand ? [NSCursor pointingHandCursor] : c == Cross ? [NSCursor crosshairCursor] : c == Sides ? [NSCursor resizeLeftRightCursor] : c == Move ? [NSCursor openHandCursor] : [NSCursor arrowCursor]) set]; }
     void resize(int w, int h) override { [view setFrameSize:NSMakeSize(w, h)]; redraw(); }

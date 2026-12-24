@@ -1,5 +1,6 @@
 # The standalone app under Wine: tests/PlayerTest natively, then tests/AppSmoke against the real exe and tests/AppTest with a pretend sound card. See dev/HANDOFF.md
 cd "$(dirname "$0")/.." || exit; ROOT=$PWD; mkdir -p /tmp/b
+rm -f /tmp/b/PlayerTest /tmp/b/AppSmoke.exe /tmp/b/AppTest.exe # what does not compile must not run as it was before
 g++ -std=c++17 -O2 -w tests/PlayerTest.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/b/PlayerTest && /tmp/b/PlayerTest | grep -E "FAIL|^ " ; echo "-- player: $(/tmp/b/PlayerTest | grep -c PASS) passed"
 bash dev/buildapp.sh
 python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 tests/AppSmoke.cpp -luser32 -lgdi32 -ladvapi32 -o /tmp/b/AppSmoke.exe 2>&1 | grep -A3 error

@@ -96,7 +96,7 @@ public:
     }
     void onMove(float x, float y, bool shift) override { move(x / scale(), y / scale(), shift); }
     void onUp() override { up(); settled(); }
-    void onLeave() override { const bool plain = plainHover(hover) && !overEq; hover = -1; overEq = false; if (plain) show(); else dirty(); }
+    void onLeave() override { under(-1, false); }
     void onRight(float x, float y) override { win->searchBlur(); if (!handBusy()) right(x / scale(), y / scale()); settled(); }
     void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); settled(); }
     bool onScroll(float x, float y, float way) override { // row for row under the fingers (1.17): until 1.16 a list ran six times as far
@@ -105,7 +105,8 @@ public:
     void onDrop(const std::string& f) override { if (handBusy()) up(); std::string x = fs::u8path(f).extension().u8string(); for (char& c : x) c = (char)std::tolower((unsigned char)c); if (x == ".tapparsaw") addFrom(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); settled(); }
     void onTyped(bool ok) override { endTyping(ok); settled(); }
     bool onKey(int k) override { const bool mine = k && key(k); settled(); return mine || host.standalone(); } // the app has no host to hand a key on to
-    Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
+    std::vector<Area> onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
+    void onPaintPart(Graphics& g, const Area& part) override { paintPart(g, part); }
 
 private:
     bool handBusy() const { return drag >= 0 || grab >= 0 || eqDrag || drawing || kbDrag != NoDrag; } // something is being dragged
@@ -215,12 +216,16 @@ private:
     int px(float v) const { return (int)std::lround(v * scale()); }
     void dirty() { all = true; damage.clear(); if (win) win->redraw(); } // everything again
     // Only what changed is drawn again: a knob that turned, the hint line, the level meter. Anything else that changes draws everything.
-    void show() { if (!win) return; if (changed()) { dirty(); return; } for (const Box& d : damage) win->redrawArea(device(d)); }
-    void hurt(const Box& b) { if (!all) damage.push_back({b.x - 3, b.y - 3, b.w + 6, b.h + 6}); }
+    void show() { if (!win) return; if (changed() || rest) { rest = false; dirty(); return; } for (const Box& d : damage) win->redrawArea(device(d)); }
+    void hurt(const Box& b) { // once, however often it changes before somebody looks: a window that nobody sees is never drawn, and until 1.16 its list grew for as long as something sounded (1.17)
+        if (all || b.w <= 0) return; const Box d{b.x - 3, b.y - 3, b.w + 6, b.h + 6}; for (const Box& o : damage) if (o.x == d.x && o.y == d.y && o.w == d.w && o.h == d.h) return;
+        if (damage.size() < 64) damage.push_back(d); else rest = true; // too many: everything with the next tick
+    }
     bool inDamage(const Box& b) const { if (all) return true; for (const Box& d : damage) if (b.x - 4 < d.x + d.w && d.x < b.x + b.w + 4 && b.y - 4 < d.y + d.h && d.y < b.y + b.h + 4) return true; return false; }
     Area device(const Box& b) const { const int x = std::max(0, (int)std::floor(b.x * scale())), y = std::max(0, (int)std::floor(b.y * scale())); return {x, y, std::min(width(), (int)std::ceil((b.x + b.w) * scale())) - x, std::min(height(), (int)std::ceil((b.y + b.h) * scale())) - y}; }
     static uint32_t mix(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
     static uint32_t bits(float v) { uint32_t u; std::memcpy(&u, &v, 4); return u; }
+    static Box reach(const Ctl& c) { const float d = c.t == Mini ? 0.f : c.t == Fader || c.t == Split || c.t == Ruler ? 6.f : 12.f; return {c.b.x - d, c.b.y, c.b.w + 2 * d, c.b.h + (c.t == Ruler ? 6 : 0)}; } // all that a control may draw on: a name can be wider than its knob, and what is held at the end of a line stands half over it (1.17: such an edge was left behind)
     uint32_t lookOf(int i) const { // everything a control's picture depends on
         const Ctl& c = ctls[i]; return mix(mix(2166136261u, bits(shown[c.p])), (drag == i) | (hover == i) << 1 | idle(c.p) << 2 | (shown[FLfo] > 0) << 3 | (shown[EOn] < .5f) << 4 | (shown[LSync] > 0) << 5 | (shown[L2Sync] > 0) << 6 | (shown[L3Sync] > 0) << 7);
     }
@@ -230,6 +235,7 @@ private:
     }
     uint32_t hintLook() const { return hints || noting() || naming ? (uint32_t)std::hash<std::wstring>()(hintText()) : 0; }
     Box hintBox() const { return {16, H - 23, W - 132, 20}; } // the Keyboard button sits at its end
+    float meterLength(int k) const { return std::clamp(((meter[k] > 0 ? 20 * std::log10(meter[k]) : -60) + 48) / 48, 0.f, 1.f) * meterBox().w; }
     Box meterBox() const { return {out.x + 40, out.y + 12, 38, 10}; } // beside the word Out
     bool visible(int b) const {
         if (b <= BPolish || b == BQuick || b == BKeys || b == BHome) return true;
@@ -267,13 +273,17 @@ private:
     bool changed() {
         bool c = made(); if (drag < 0 && moved()) { relayout(); c = true; }
         for (int d = ins.steps.exchange(0); d; d += d > 0 ? -1 : 1) { if (!stepFound(d > 0 ? 1 : -1)) stepMenu(d > 0 ? 1 : -1); c = true; } // the controller's Next and Previous buttons: the same as the arrows beside the name
-        c |= words(); if (editing == VSeq && chopPage) { const float at = ins.synth.chopPosition(); if (at != seenChopAt) { seenChopAt = at; hurt(chopRoll()); } const int dk = ins.synth.chopDeckState(); if (dk != seenDeck) { seenDeck = dk; hurt(btn[BChopPlay]); hurt(btn[BChopPause]); } }
+        c |= words(); if (editing == VSeq && chopPage) { const float at = ins.synth.chopPosition(); if (at != seenChopAt) { const long round = pictureRound(at); if (at < 0 || seenChopAt < 0 || round != seenRound || pictureKey() != drawnPc) hurt(chopRoll()); else { hurt(playLine(seenChopAt)); hurt(playLine(at)); } seenChopAt = at; seenRound = round; } const int dk = ins.synth.chopDeckState(); if (dk != seenDeck) { seenDeck = dk; hurt(btn[BChopPlay]); hurt(btn[BChopPause]); } }
         if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { if (k.teach >= controls::TeachPrevious) controls::button(k.teach - controls::TeachPrevious, k.taught); else controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (const int u = k.unheard.exchange(-1); u >= 0 && ins.knobs && controls::learn(u)) c = true; if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
-        if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; if (std::fabs(l - seen[b][0]) > .2f || std::fabs(m - seen[b][1]) > .1f) { seen[b][0] = l; seen[b][1] = m; if (editing == VFx) hurt(bandBar(VFx)); else { hurt(bandBar(VComp)); hurt(compBox(b)); } } }
+        if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { // the compressor's meters: every step one can see, and the exact place once they rest
+            auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; const bool rests = l == last[b][0] && m == last[b][1]; last[b][0] = l; last[b][1] = m;
+            if (rests ? l == seen[b][0] && m == seen[b][1] : std::fabs(l - seen[b][0]) <= .2f && std::fabs(m - seen[b][1]) <= .1f) continue;
+            seen[b][0] = l; seen[b][1] = m; hurt(bandBar(editing)); if (editing == VComp) { const Box c = compBox(b); hurt({c.x, c.y + 34, 108, 106}); hurt({c.x + 128, c.y + 40, c.w - 128, 82}); }
+        }
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; if (i == InsModel || i == O1Oct) chopRefilter(); /* another instrument, other licks */ if (editing != VSynth && editing != VBrowse) c = true; } } // on the Synth and Presets pages only what shows it is drawn again
-        if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); chopsCame(); if (!ownFile.empty() && stem(ownFile, sizeof ins.name) != ins.name) ownFile.clear(); /* another sound came from the host */ if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
-        if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
+        if (ins.revision != rev) { rev = ins.revision; c = true; cold(); chopsCame(); if (!ownFile.empty() && stem(ownFile, sizeof ins.name) != ins.name) ownFile.clear(); /* another sound came from the host */ if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
+        if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { if (mic) hurt(map); hurt(morphLine(lastPos)); lastPos = ins.synth.morphPosition(); hurt(morphLine(lastPos)); } // the line that shows the place, or the recording as it grows
         if (kbShown != keysShown(host.standalone()) || sized != scale()) { refit(); c = true; } // another window showed or hid the keyboard, or was given another size
         if (const int v = host.typingVelocity(); v != seenVelocity) { if (seenVelocity > 0 && v > 0) say(L"The computer keyboard plays at velocity " + std::to_wstring(v) + L" now. Up and Down change it"); seenVelocity = v; } // the app's Up and Down (C and V until 1.10.2)
         if (kbShown) {
@@ -282,10 +292,10 @@ private:
             if (host.standalone()) if (const uint32_t t = (uint32_t)std::lround(host.tempo() * 10) | (uint32_t)host.midiClock() << 31; t != seenTempo) { seenTempo = t; hurt(tempoArea()); }
         }
         if (&skin() != look) { look = &skin(); back.reset(); heat.reset(); c = true; placeSearch(); } // also when another window changed it
-        for (int k = 0; k < 2; ++k) { const float now = std::max(ins.synth.takePeak(k), meter[k] * .86f), v = now < .002f ? 0 : now; if (std::fabs(v - meter[k]) > .004f || (v == 0) != (meter[k] == 0)) hurt(meterBox()); meter[k] = v; }
+        for (int k = 0; k < 2; ++k) { const float now = std::max(ins.synth.takePeak(k), meter[k] * .86f); meter[k] = now < .002f ? 0 : now; if (const int look = (int)std::ceil(meterLength(k) * scale() * 4) * 2 + (meter[k] >= 1); look != seenMeter[k]) { seenMeter[k] = look; hurt(meterBox()); } } // whenever its length has changed. Until 1.16 it stood still while a quiet sound faded slowly
         if (!c && !all) {
             if (looked.size() != ctls.size() || others() != seenOthers) return true;
-            for (size_t i = 0; i < ctls.size(); ++i) if ((ctls[i].view == editing || ctls[i].view == VStrip) && lookOf((int)i) != looked[i]) { looked[i] = lookOf((int)i); hurt(ctls[i].b); }
+            for (size_t i = 0; i < ctls.size(); ++i) if ((ctls[i].view == editing || ctls[i].view == VStrip) && lookOf((int)i) != looked[i]) { looked[i] = lookOf((int)i); hurt(reach(ctls[i])); }
             if (const uint32_t h = hintLook(); h != seenHint) { seenHint = h; hurt(hintBox()); }
         }
         return c;
@@ -343,6 +353,10 @@ private:
     void letGo() { if (kbNote >= 0) { host.playNote(kbNote, 0); kbNote = -1; } if (kbDrag == BendDrag) ins.synth.setBend(0); kbDrag = NoDrag; } // the pitch wheel springs back
     int stripAt(float x, float y) const { return keyAt(x, y) >= 0 ? 3000 : bendBox().has(x, y) ? 3001 : modBox().has(x, y) ? 3002 : host.standalone() && tempoBox().has(x, y) ? 3003 : -1; }
     static bool plainHover(int h) { return h < 1000 || h >= 3000; } // nothing on the keyboard lights up under the mouse: only the hint line changes
+    Box hoverBox(int h) const { return editing == VBrowse ? homeBox(h) : editing == VSeq && chopPage && h >= 4000 && h < 4026 ? h < 4010 ? chopSet(h - 4000) : flairBox((h - 4010) / 4, (h - 4010) % 4) : Box{}; } // what lights up under the mouse by itself (1.17: on Axechops it did so only when something else was drawn, and on Presets a row stayed lit when the mouse left the window)
+    void under(int h, bool inEq) { // the mouse is over something else now, or over nothing
+        if (h == hover && inEq == overEq) return; const bool plain = plainHover(h) && plainHover(hover) && !inEq && !overEq; if (plain) { hurt(hoverBox(hover)); hurt(hoverBox(h)); } hover = h; overEq = inEq; if (plain) show(); else dirty();
+    }
     std::wstring stripHint(int h) const {
         if (h == 3000) return host.typingKeys() >= 0 ? L"Click a key to play it. Or type the letters on the keys: Left and Right move an octave, Up and Down set the velocity (" + std::to_wstring(host.typingVelocity()) + L"), Tab holds the notes"
                                                      : L"Click a key to play it, softer near its back, louder at its front. Slide across the keys to play one after another";
@@ -452,7 +466,7 @@ private:
             lastX = x; lastY = y; if (ctls[drag].p == DlFree) freeTime(); setParam(ctls[drag].p, dragV); return;
         }
         const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), panel = b >= 0 || c >= 0 || title >= 0 ? -1 : panelAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : panel >= 0 ? 2100 + panel : c >= 0 ? c : kbShown && y >= H ? stripAt(x, y) : editing == VSeq && chopPage && chopAt(x, y) >= 0 ? 4000 + chopAt(x, y) : editing == VBrowse ? homeAt(x, y) : -1;
-        const bool inEq = editing == VFx && h < 0 && eq.has(x, y); if (h != hover || inEq != overEq) { const bool plain = plainHover(h) && plainHover(hover) && !inEq && !overEq; if (editing == VBrowse && plain) { hurt(homeBox(hover)); hurt(homeBox(h)); } hover = h; overEq = inEq; if (plain) show(); else dirty(); }
+        const bool inEq = editing == VFx && h < 0 && eq.has(x, y); under(h, inEq);
         win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : panel >= 0 ? PanelWindow::Move : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && !chopPage && grid.has(x, y)) || (editing == VSeq && chopPage && chopAt(x, y) >= 0) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && (ctls[c].t == Select || ctls[c].t == Mini)) ? PanelWindow::Hand : PanelWindow::Arrow);
     }
     void up() {
@@ -781,8 +795,8 @@ private:
     // of its own, or an effect, holds a chord or a note instead.
     void hear() {
         const int r = rowOf(); const Tags t = r >= 0 ? rows[r].tags : tagsNow; const int role = t.role; std::vector<Synth::HearNote> v;
-        const ChopSettings now = ins.synth.chops(); const bool own = ins.synth.get(SeqOn) > .5f || now.on, line = role == 0 || role == 2 || role == 5; int beats = 8; // Bass, Lead, FX & Risers: one note at a time
-        if (now.on && now.lent) { beats = 16; v.push_back({0, 15.5, 48 + (now.key >= 0 ? now.key : (int)kChops[now.chop].root), .8f}); } // half of its own lick, in the key it was written in (1.16)
+        const ChopSettings now = ins.synth.chops(); const bool own = ins.synth.get(SeqOn) > .5f || now.on, line = role == 0 || role == 2 || role == 5; // Bass, Lead, FX & Risers: one note at a time
+        if (now.on && now.lent) { v.push_back({0, 15.5, 48 + (now.key >= 0 ? now.key : (int)kChops[now.chop].root), .8f}); } // half of its own lick, in the key it was written in (1.16)
         else if (own || role == 5 || role == 3) { const int root = role == 0 ? 33 : role == 2 || role == 5 ? 57 : 45; if (line) v.push_back({0, 7.5, root, .8f}); else for (int k : {0, 7, 12, 15}) v.push_back({0, 7.5, root + k, .75f}); }
         else {
             static const int8_t genreOf[kNumStyles] = {0, 0, 2, 2, 2, 1, 1, 0, 1, 1, 1, 3, 3, 3, 1, 2, 4, 4, 1}; int genre = 1; for (int s = 0; s < kNumStyles; ++s) if (t.styles >> s & 1) { genre = genreOf[s]; break; }
@@ -792,10 +806,9 @@ private:
             ChopSettings p; p.chop = fit.empty() ? 0 : fit[hash % fit.size()]; p.key = 9; p.flair = 0;
             for (const ChopEvent& e : chopNotes(p, 9)) if (e.at < 8) v.push_back({e.at, std::min(e.len, 8 - e.at), e.note, e.vel});
         }
-        ins.synth.hear(v); hearUntil = platform::ticks() + (uint32_t)(beats * 60000 / std::max(40., ins.synth.tempo())) + 1500;
+        ins.synth.hear(v);
     }
     void hearStop() { if (ins.synth.hearing()) ins.synth.hear({}); }
-    uint32_t hearUntil = 0;
     void tagMenu(int i, float x, float y) { // a favourite, and the tags of own presets
         Row& r = rows[i]; std::vector<MenuItem> m{{1, isFav(r) ? L"Remove from favourites" : L"Add to favourites"}};
         if (!r.preset) {
@@ -815,7 +828,7 @@ private:
     // the tags a sound saved now gets: those of the sound it came from, its category and whether it plays a sequence
     Tags tagsFor(const std::string& category) const { Tags t = tagsNow; const int b = builtIn(category); if (b >= 0) t.role = b; t.sequence = ins.synth.get(SeqOn) > .5f || (cs.on && cs.lent); return t; }
     void star(Graphics& g, float cx, float cy, float r, bool filled, Color c) { // drawn: fonts do not all have the star
-        PointF v[10]; for (int i = 0; i < 10; ++i) { const float a = -1.5707963f + i * .62831853f, q = i % 2 ? r * .45f : r; v[i] = PointF(cx + q * std::cos(a), cy + q * std::sin(a)); }
+        if (!inDamage({cx - r, cy - r, 2 * r, 2 * r})) return; PointF v[10]; for (int i = 0; i < 10; ++i) { const float a = -1.5707963f + i * .62831853f, q = i % 2 ? r * .45f : r; v[i] = PointF(cx + q * std::cos(a), cy + q * std::sin(a)); }
         GraphicsPath p; p.AddPolygon(v, 10); if (filled) { SolidBrush b(c); g.FillPath(&b, &p); } else { Pen o(c, 1.1f); g.DrawPath(&o, &p); }
     }
     static std::string kindLine(const Tags& t, bool styles) { // "Lead · Supersaw · Trance, Progressive"
@@ -867,7 +880,7 @@ private:
     void controls2(Graphics& g) { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == editing) control(g, (int)i); }
 
     // ---------- Axechops (1.9): a phrase library on the Sequencer tab ----------
-    ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2, drawnVary = -1; int seenDeck = -1; long drawnRound = 0;
+    ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2, drawnVary = -1; int seenDeck = -1; long drawnRound = 0, seenRound = 0;
     int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false; ChopNeck drawnNeck; int drawnPc = -1;
     static constexpr int kChRows = 13; static constexpr float kChTop = 180, kChRow = 21, kChX = 552;
     Box chopList() const { return {0, kChTop, 536, kChRow * kChRows}; }
@@ -1057,11 +1070,13 @@ private:
         for (int p = 0; p < 4; ++p) { const Box b0 = flairBox(p, 0); const bool lit = cs.flair && !(p < 2 && chopByHand()); left(g, wideText(kFlairParts[p]), {x, b0.y, 80, b0.h}, lit ? skin().words : skin().quiet); for (int f = 0; f < 4; ++f) value(g, flairBox(p, f), chopValue(10 + p * 4 + f), hover == 4010 + p * 4 + f, lit); }
     }
     // the phrase as a small piano roll: one pass as it plays, with the place it plays now
+    int pictureKey() const { return played() ? chopRootPc() : 9; } // where the phrase lies on the neck, or on the keys, depends on the key (1.16)
+    long pictureRound(float at) const { return played() && at >= 0 && cs.on ? ins.synth.chopRoundNow() : 0; } // no two times round alike: the one that plays now (1.16)
+    Box playLine(float at) const { const Box q = chopRoll(); return {q.x + q.w * std::clamp(at / (float)chopPassBeats(cs, ins.synth.guitar()), 0.f, 1.f) - 1, q.y, 2, q.h}; }
     void chopPicture(Graphics& g) {
-        const Box q = chopRoll(); fill(g, q, skin().well);
-        const bool guitar = ins.synth.guitar(), hands = played(); // a guitar plays the phrase its own way, and a solo runs longer than its phrase (1.14)
-        const ChopNeck neck = ins.synth.neck(); const int pc = hands ? chopRootPc() : 9; // where the phrase lies on the neck, or on the keys, depends on the key (1.16)
-        const float at = ins.synth.chopPosition(), vary = shown[Variance]; const long round = hands && at >= 0 && cs.on ? ins.synth.chopRoundNow() : 0; // no two times round alike: the one that plays now (1.16)
+        const Box q = chopRoll(); if (!inDamage(q)) return; fill(g, q, skin().well);
+        const bool guitar = ins.synth.guitar(); const ChopNeck neck = ins.synth.neck(); const int pc = pictureKey(); // a guitar plays the phrase its own way, and a solo runs longer than its phrase (1.14)
+        const float at = seenChopAt, vary = shown[Variance]; const long round = seenRound; // as changed() saw them: only that part of the picture is asked for
         if (!drawnOk || drawnFor != cs || !(drawnNeck == neck) || drawnPc != pc || drawnRound != round || drawnVary != vary) { drawn.resize(kChopMost); drawn.resize((size_t)buildChopPass(cs, round, drawn.data(), kChopMost, guitar, pc, .35f, true, neck.tuning, &neck, -1, 1, vary)); drawn.erase(std::remove_if(drawn.begin(), drawn.end(), [](const ChopNote& n) { return n.str == kChopFoot; }), drawn.end()); drawnRound = round; drawnVary = vary; drawnFor = cs; drawnNeck = neck; drawnPc = pc; drawnOk = true; }
         const ChopInfo& c = kChops[cs.chop]; const double len = chopPassBeats(cs, guitar); const int sc = cs.scale > 0 ? cs.scale - 1 : c.scale;
         auto height = [&](const ChopNote& n) { return n.key >= 0 ? (int)n.key : n.str ? chopPitch(n) : chopSemis(n.deg, sc, n.alt); };
@@ -1070,7 +1085,7 @@ private:
         for (int b = 1; b < (int)std::lround(len); ++b) fill(g, {q.x + q.w * (float)(b / len), q.y, 1, q.h}, b % chopMeter(c) ? skin().grid : skin().rule);
         const Color a = skin().grid, z = skin().words; auto loud = [&](float v) { auto m = [&](BYTE p, BYTE q2) { return (BYTE)(p + (q2 - p) * (.35f + .65f * v)); }; return Color(255, m(a.GetR(), z.GetR()), m(a.GetG(), z.GetG()), m(a.GetB(), z.GetB())); }; // louder notes stand out more
         for (const auto& n : drawn) fill(g, {q.x + q.w * (float)(n.at / len), top2 + rowH * (hi - height(n)), std::max(2.f, q.w * (float)(n.len / len) - 1), std::max(2.f, rowH - 1)}, loud(n.vel));
-        if (at >= 0 && cs.on) fill(g, {q.x + q.w * std::clamp(at / (float)len, 0.f, 1.f) - 1, q.y, 2, q.h}, skin().lamp);
+        if (at >= 0 && cs.on) fill(g, playLine(at), skin().lamp);
     }
 
     // ---------- history and own presets ----------
@@ -1329,7 +1344,7 @@ private:
         if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
     std::wstring hintText() const {
-        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BCPrev, L"Click, then press the button on your controller that should give the previous preset. Program change down does the same without teaching. A second click while it waits takes the button away"}, {BCNext, L"Click, then press the button on your controller that should give the next preset. Program change up does the same without teaching. A second click while it waits takes the button away"}, {BName, L"The sound you hear now. Click for the Presets page, where it is lit in the list"}, {BHome, L"Find, hear and load a sound, and shape it, on one page. The other tabs hold all of its settings"}, {BRecent, L"Only the presets you loaded lately, newest first"}, {BHear, L"Plays a short phrase that suits the sound: a bass line for basses, chords for keys and pads, a line for leads. While it is lit, every preset you pick plays its phrase"}, {BLikeThis, L"The presets closest to this one: its role and kind light up, and the list starts with the sounds that measure most like it"}, {BQuick, L"Quick menu: every preset by category, your own presets and sharing"}, {BColl, L"All presets, the factory ones, yours, or one of your categories and the ones others shared with you"}, {BPlayed, L"Sounds you play, sequences that play a pattern of their own, or both"}, {BFavs, L"Only your favourites. Click the star in front of a preset to make it one"}, {BShowAll, L"Clear every filter and the search"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BModeChop, L"Axechops: 1,800 written phrases, 96 licks and 8 piano parts that play from the key you hold, in time with the song"}, {BChopMidi, L"Save the phrase as a MIDI file, as it plays now: key, scale, swing, speed, and up to four times round where Flair or the player changes it"}, {BChopRoll, L"Put the phrase into this channel's piano roll in FL Studio, as it plays now. Axechops then switches off, so the notes play as written"}, {BChopPlay, L"Play the phrase without holding a key, in the chosen key or A. A key you hold leads while it is down"}, {BChopPause, L"Stop the sound and keep the place: Play goes on from there"}, {BChopStop, L"Stop the phrase and go back to its start"}, {BChopGenre, L"Show one genre's phrases, or all"}, {BChopSub, L"Show one style within the genre"}, {BChopRole, L"Bass, chords, lead or arp"}, {BChopFav, L"Only your favourite phrases. Click the star in front of a phrase to make it one"}, {BChopUp, L"The page before"}, {BChopDown, L"The next page"}, {BChopPrev, L"The phrase before in the list"}, {BChopNext, L"The next phrase in the list"}, {BFlairOn, L"Flair changes each pass a little: fills, variations, hits and pauses, on the bars you choose"}, {BFlairRoll, L"A new seed: Flair makes its changes in new ways. The same seed always plays the same, so a song sounds the same each time"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BMap, L"Use your controller's knobs in this project, or stop using them. Links you made in the host are never changed"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"},
+        static const struct { int b; const wchar_t* t; } k[] = {{BPrev, L"Previous preset"}, {BNext, L"Next preset"}, {BCPrev, L"Click, then press the button on your controller for the previous preset. Program change down does the same without teaching. A second click while it waits takes the button away"}, {BCNext, L"Click, then press the button on your controller for the next preset. Program change up does the same without teaching. A second click while it waits takes the button away"}, {BName, L"The sound you hear now. Click for the Presets page, where it is lit in the list"}, {BHome, L"Find, hear and load a sound, and shape it, on one page. The other tabs hold all of its settings"}, {BRecent, L"Only the presets you loaded lately, newest first"}, {BHear, L"Plays a short phrase that suits the sound: a bass line for basses, chords for keys and pads, a line for leads. While it is lit, every preset you pick plays its phrase"}, {BLikeThis, L"The presets closest to this one: its role and kind light up, and the list starts with the sounds that measure most like it"}, {BQuick, L"Quick menu: every preset by category, your own presets and sharing"}, {BColl, L"All presets, the factory ones, yours, or one of your categories and the ones others shared with you"}, {BPlayed, L"Sounds you play, sequences that play a pattern of their own, or both"}, {BFavs, L"Only your favourites. Click the star in front of a preset to make it one"}, {BShowAll, L"Clear every filter and the search"}, {BSave, L"Save this sound as your own preset, in a category you choose or a new one"}, {BUndoAll, L"Undo the last change of any kind"}, {BRedo, L"Bring back what you undid"}, {BSynth, L"Oscillators, filter, envelopes and LFOs"}, {BSeq, L"The step sequencer and arpeggiator, 1 to 16 steps long"}, {BModeSeq, L"The steps play as a pattern from the key you hold"}, {BModeArp, L"The keys you hold take turns, with the steps as the rhythm"}, {BModeChop, L"Axechops: 1,800 written phrases, 96 licks and 8 piano parts that play from the key you hold, in time with the song"}, {BChopMidi, L"Save the phrase as a MIDI file, as it plays now: key, scale, swing, speed, and up to four times round where Flair or the player changes it"}, {BChopRoll, L"Put the phrase into this channel's piano roll in FL Studio, as it plays now. Axechops then switches off, so the notes play as written"}, {BChopPlay, L"Play the phrase without holding a key, in the chosen key or A. A key you hold leads while it is down"}, {BChopPause, L"Stop the sound and keep the place: Play goes on from there"}, {BChopStop, L"Stop the phrase and go back to its start"}, {BChopGenre, L"Show one genre's phrases, or all"}, {BChopSub, L"Show one style within the genre"}, {BChopRole, L"Bass, chords, lead or arp"}, {BChopFav, L"Only your favourite phrases. Click the star in front of a phrase to make it one"}, {BChopUp, L"The page before"}, {BChopDown, L"The next page"}, {BChopPrev, L"The phrase before in the list"}, {BChopNext, L"The next phrase in the list"}, {BFlairOn, L"Flair changes each pass a little: fills, variations, hits and pauses, on the bars you choose"}, {BFlairRoll, L"A new seed: Flair makes its changes in new ways. The same seed always plays the same, so a song sounds the same each time"}, {BMorph, L"Blend the synth with any recording, or build a sound around one"}, {BFx, L"Distortion, phaser, chorus, delay, reverb, equalizer and compressor"}, {BKind, L"What kind of sound to make"}, {BNature, L"The character the new sound should have"}, {BHeld, L"Played: for your own notes. Sequence: the new sound brings its own pattern"}, {BNew, L"Makes a new sound of this kind. Undo brings back the one before"}, {BVary, L"Makes a relative of the sound you have now"}, {BPolish, L"Finishes the sound you have now: takes off sharp edges and mud with the EQ and sets its loudness"}, {BEqReset, L"Sets this point back to zero"}, {BRole1, L"Builds a finished bass around the recording"}, {BRole1 + 1, L"Builds a finished keyboard sound around the recording"}, {BRole1 + 2, L"Builds a finished pluck around the recording"}, {BRole1 + 3, L"Builds a finished lead around the recording"}, {BRole1 + 4, L"Builds a finished pad around the recording"}, {BRole6, L"Builds a slowly moving drone around the recording"}, {BMOff, L"Only the synth"}, {BMStab, L"Each note plays the recording's tone once"}, {BMLoop, L"The recording's tone moves back and forth all the time"}, {BComp, L"Every setting of the three bands"}, {BStyles, L"Ready-made compressor settings"}, {BPick, L"Choose your MIDI controller, or let TapparSAW find it"}, {BMap, L"Use your controller's knobs in this project, or stop using them. Links you made in the host are never changed"}, {BSuper, L"Seven saws caught in one wave"}, {BFlip, L"Turns the wave upside down"}, {BWLoad, L"Your saved waves, or one cycle from any WAV or MP3"}, {BWSave, L"Saves this wave as a WAV other synths can open too"}, {BSolo1, L"Hear only the lows"}, {BSolo2, L"Hear only the mids"}, {BSolo3, L"Hear only the highs"}, {BSettings, L"Window size, multicore, hints and more"}, {BLfo1, L"Shows LFO 1: vibrato, filter and pulse width"}, {BLfo2, L"Shows LFO 2, which can move two things of your choice"}, {BLfo3, L"Shows LFO 3, which can move two things of your choice"}, {BUni1, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni2, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BUni3, L"Stack up to 16 voices of each oscillator, detuned or as a chord"}, {BEdit3, L"Click to draw your own wave for oscillator 3"}, {BEdit1, L"Click to draw your own wave for oscillator 1"}, {BEdit2, L"Click to draw your own wave for oscillator 2"}, {BSmooth, L"Rounds off corners for a softer tone"}, {BNorm, L"Stretches the wave to full height"}, {BSeqClear, L"Sets every step back to the note you play"}, {BLibrary, L"Choose a built-in recording"}, {BLoad, L"Load a WAV or MP3"}, {BRecord, L"Record up to 12 seconds from your microphone"}, {BEarlier, L"Use an earlier part of the file"}, {BLater, L"Use a later part of the file"},
             {BKeys, L"Shows or hides the keyboard under the window, with the pitch and mod wheels"}, {BOctDown, L"Moves the keyboard down an octave"}, {BOctUp, L"Moves the keyboard up an octave"}, {BTap, L"Click in time with the music, four times or more, to set the tempo"}};
         if (naming == NameTempo) return L"Type the tempo in beats per minute, 20 to 300, and press Enter. Esc cancels. A MIDI clock from your keyboard or another program sets it too";
         if (naming) return naming == NameCategory ? L"Type a name for the new category and press Enter. Esc cancels" : L"Type a name for your preset and press Enter. It goes into " + wideText(saveTo.c_str()) + L". Esc cancels";
@@ -1427,7 +1442,7 @@ private:
     Box compBox(int b) const { return {kLeft + kCol * b, 184, kColW, 144}; }
     // Where low, mid and high meet. The two borders can be dragged; each band shows how loud it is and how far it is held back.
     void bands(Graphics& g, const Box& b) {
-        const bool off = shown[CMix] <= 0, tall = b.h > 50; auto& comp = ins.synth.compressor(); fill(g, b, skin().well);
+        if (!inDamage({b.x - 6, b.y, b.w + 12, b.h})) return; const bool off = shown[CMix] <= 0, tall = b.h > 50; auto& comp = ins.synth.compressor(); fill(g, b, skin().well);
         for (float hz : {50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f}) fill(g, {b.x + b.w * octave10(hz), b.y, 1, 6}, skin().quiet); // a ruler along the top, clear of the words
         const float at[4] = {b.x, splitX({CLow, Split, b}), splitX({CHigh, Split, b}), b.x + b.w}; static const wchar_t* names[3] = {L"Low", L"Mid", L"High"};
         for (int k = 0; k < 3; ++k) {
@@ -1454,12 +1469,12 @@ private:
         static const wchar_t* names[3] = {L"Low", L"Mid", L"High"}; char lo[24], hi[24]; formatValue(CLow, shown[CLow], lo, sizeof lo); formatValue(CHigh, shown[CHigh], hi, sizeof hi); const std::wstring range[3] = {L"below " + wideText(lo), wideText(lo) + L" to " + wideText(hi), L"above " + wideText(hi)};
         Pen grid2(skin().grid, 1), line(off ? skin().off : skin().words, 2); line.SetLineJoin(LineJoinRound);
         for (int b = 0; b < 3; ++b) {
-            const Box c = compBox(b); fill(g, {c.x, c.y, c.w, 1}, skin().rule); title(g, names[b], c.x, c.y + 6); left(g, range[b], {c.x + 44, c.y + 6, 220, 21}, skin().quiet); button(g, BSolo1 + b, L"Solo", comp.solo == b);
+            const Box c = compBox(b); if (!inDamage(c)) continue; fill(g, {c.x, c.y, c.w, 1}, skin().rule); title(g, names[b], c.x, c.y + 6); left(g, range[b], {c.x + 44, c.y + 6, 220, 21}, skin().quiet); button(g, BSolo1 + b, L"Solo", comp.solo == b);
             auto real = [&](int i) { return toReal(C1Thr + b * Compressor::kSettings + i, shown[C1Thr + b * Compressor::kSettings + i]); }; const float thr = real(0), knee = toReal(CKnee, shown[CKnee]);
             const Box q{c.x, c.y + 34, 108, 106}; auto X = [&](float db) { return q.x + q.w * std::clamp((db + 60) / 72, 0.f, 1.f); }; auto Y = [&](float db) { return q.y + q.h * (1 - std::clamp((db + 60) / 72, 0.f, 1.f)); }; // -60 to +12 dB, in to the right, out upwards
             fill(g, q, skin().well); g.DrawLine(&grid2, q.x, q.y + q.h, q.x + q.w, q.y); fill(g, {X(thr) - 1, q.y, 2, q.h}, off ? skin().off : skin().accent);
             std::vector<PointF> v; for (float db = -60; db <= 12; db += 2) v.push_back(PointF(X(db), Y(db + Compressor::change(db, thr, real(1), knee, real(4)) + real(5)))); g.DrawLines(&line, v.data(), (int)v.size());
-            const float level = comp.level[b], moved = comp.moved[b]; if (!off && level > -60) { SolidBrush dot(skin().lamp); const float x = X(level), y = Y(level + moved + real(5)); g.FillEllipse(&dot, x - 4, y - 4, 8.f, 8.f); }
+            const float level = comp.level[b], moved = comp.moved[b]; if (!off && level > -60) { SolidBrush dot(skin().lamp); const float x = std::clamp(X(level), q.x + 4, q.x + q.w - 4), y = std::clamp(Y(level + moved + real(5)), q.y + 4, q.y + q.h - 4); g.FillEllipse(&dot, x - 4, y - 4, 8.f, 8.f); } // whole, inside its square
             const float mx = c.x + 128, mw = c.w - 128, at = mx + mw * (thr + 60) / 72, mid = mx + mw / 2, d = off ? 0 : std::clamp(moved / 24, -1.f, 1.f) * mw / 2; wchar_t t[32]; left(g, L"Level", {mx, c.y + 42, 100, 18}, skin().quiet); left(g, L"Change", {mx, c.y + 90, 100, 18}, skin().quiet);
             meterBar(g, {mx, c.y + 64, mw, 4}, 0, off ? 0 : std::clamp((level + 60) / 72, 0.f, 1.f), skin().lamp); fill(g, {at - 1, c.y + 59, 2, 14}, off ? skin().off : skin().accent); // the threshold
             fill(g, {mx, c.y + 112, mw, 4}, skin().track); fill(g, {d < 0 ? mid + d : mid, c.y + 112, std::fabs(d), 4}, skin().lamp); fill(g, {mid - 1, c.y + 107, 2, 14}, skin().quiet);
@@ -1473,14 +1488,14 @@ private:
     void effects(Graphics& g) {
         left(g, L"Signal path", {kLeft, fxTile[shownOrder[0]].y, 80, 32}, skin().quiet); static const wchar_t* names[kNumFx] = {L"Distortion", L"Phaser", L"Chorus", L"Delay", L"Reverb", L"Compressor", L"EQ"};
         for (int i = 0; i < kNumFx; ++i) { // one at work has a tooth and bold words, one that rests is only its name
-            const int f = shownOrder[i]; const Box& b = fxTile[f]; const bool lit = fxLit(f), hot = hover == 2000 + f || grab == f; fill(g, b, hot ? skin().controlHot : lit ? skin().control : skin().wellAlt); if (grab == f) frame(g, b, skin().words);
+            const int f = shownOrder[i]; const Box& b = fxTile[f]; if (!inDamage({b.x, b.y, b.w + 8, b.h})) continue; const bool lit = fxLit(f), hot = hover == 2000 + f || grab == f; fill(g, b, hot ? skin().controlHot : lit ? skin().control : skin().wellAlt); if (grab == f) frame(g, b, skin().words);
             if (lit) tooth(g, b.x + 10, b.y + 12, skin().lamp); text(g, names[f], {b.x + 26, b.y, b.w - 42, b.h}, type::Title, lit ? skin().words : skin().quiet, StringAlignmentNear, lit ? FontStyleBold : FontStyleRegular); grip(g, b.x + b.w - 16, b.y + 11, hot);
             if (i + 1 < kNumFx) { SolidBrush a(skin().quiet); const float x = b.x + b.w + 1.5f, y = b.y + b.h / 2; PointF t[3] = {PointF(x, y - 4), PointF(x + 5, y), PointF(x, y + 4)}; g.FillPolygon(&a, t, 3); }
         }
         if (grab >= 0 && byPanel) { auto around = [&](int f, Color c) { const Box& b = fxBox[f]; frame(g, {b.x - 8, b.y, b.w + 16, b.h}, c); }; around(grab, skin().words); if (over >= 0 && over != grab) around(over, skin().quiet); }
         controls2(g); button(g, BStyles, L"Presets"); button(g, BComp, L"All settings"); button(g, BEqReset, L"Reset");
-        { // what the distortion does to a wave
-            const Box b{fxBox[FxDistort].x + 156, fxBox[FxDistort].y + 34, 66, 56}; fill(g, b, skin().well); fill(g, {b.x, b.y + b.h / 2, b.w, 1}, skin().grid); fill(g, {b.x + b.w / 2, b.y, 1, b.h}, skin().grid); Pen l(shown[DistMix] > 0 ? skin().words : skin().off, 2); l.SetLineJoin(LineJoinRound);
+        if (const Box b{fxBox[FxDistort].x + 156, fxBox[FxDistort].y + 34, 66, 56}; inDamage(b)) { // what the distortion does to a wave
+            fill(g, b, skin().well); fill(g, {b.x, b.y + b.h / 2, b.w, 1}, skin().grid); fill(g, {b.x + b.w / 2, b.y, 1, b.h}, skin().grid); Pen l(shown[DistMix] > 0 ? skin().words : skin().off, 2); l.SetLineJoin(LineJoinRound);
             std::vector<PointF> v; for (int i = 0; i <= 60; ++i) { const float x = i / 30.f - 1; v.push_back(PointF(b.x + b.w * i / 60, b.y + b.h * (.5f - .42f * std::clamp(Effects::curveAt((int)toReal(DistType, shown[DistType]), shown[DistDrive], x * .6f), -1.15f, 1.15f)))); } g.DrawLines(&l, v.data(), (int)v.size()); }
         equalizer(g); bands(g, bandBar(VFx));
     }
@@ -1490,8 +1505,11 @@ private:
         for (int k = 0; k < kSpecBars; ++k) { const float lo = hzAt((float)k / kSpecBars), hi = hzAt((k + 1.f) / kSpecBars); int a = std::max(1, (int)(lo * N / sr)), b = std::max(a + 1, (int)std::ceil(hi * N / sr)); double m = 0; for (int i = a; i < std::min(b, N / 2); ++i) m = std::max(m, std::norm(f[i])); const float db = still ? -120.f : (float)(10 * std::log10(m * 16 / ((double)N * N) + 1e-12)) + 1.5f * octave10(lo) * 9.97f, v = std::clamp((db + 66) / 66, 0.f, 1.f); spectrum[k] = std::max(v, spectrum[k] - .06f); any |= spectrum[k] > 0; }
         const bool was = quiet; quiet = !any; return any || !was; // while nothing sounds there is nothing to draw again
     }
+    void eqGrid(Graphics& g) { // one of the page's still parts
+        if (!inDamage(eq)) return; fill(g, eq, skin().well); Pen grid(skin().grid, 1), zero(skin().rule, 1); for (float hz : {50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f}) { const float x = eq.x + eq.w * octave10(hz); g.DrawLine(&grid, x, eq.y, x, eq.y + eq.h); } for (float db : {-12.f, 12.f}) g.DrawLine(&grid, eq.x, dbY(db), eq.x + eq.w, dbY(db)); g.DrawLine(&zero, eq.x, dbY(0), eq.x + eq.w, dbY(0));
+    }
     void equalizer(Graphics& g) {
-        SolidBrush w(skin().well); g.FillRectangle(&w, eq.x, eq.y, eq.w, eq.h); Pen grid(skin().grid, 1), zero(skin().rule, 1); for (float hz : {50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f}) { const float x = eq.x + eq.w * octave10(hz); g.DrawLine(&grid, x, eq.y, x, eq.y + eq.h); } for (float db : {-12.f, 12.f}) g.DrawLine(&grid, eq.x, dbY(db), eq.x + eq.w, dbY(db)); g.DrawLine(&zero, eq.x, dbY(0), eq.x + eq.w, dbY(0));
+        if (!inDamage({eq.x - 10, eq.y - 10, kRight - eq.x + 10, eq.h + 20})) return; // its points reach over the edge, and the name of the chosen one stands beside it
         if (!quiet) { std::vector<PointF> v; v.push_back(PointF(eq.x, eq.y + eq.h)); for (int k = 0; k < kSpecBars; ++k) v.push_back(PointF(eq.x + eq.w * (k + .5f) / kSpecBars, eq.y + eq.h - spectrum[k] * (eq.h - 4))); v.push_back(PointF(eq.x + eq.w, eq.y + eq.h)); const Color c = skin().lamp; SolidBrush f(Color(70, c.GetR(), c.GetG(), c.GetB())); g.FillPolygon(&f, v.data(), (int)v.size()); }
         float v[NumParams]; for (int p = EOn; p <= EHiCut; ++p) v[p] = toReal(p, shown[p]); const bool on = v[EOn] > .5f; v[EOn] = 1; const float sr = (float)ins.synth.sampleRate(); EqBand b[kEqBands]; int id[kEqBands]; const int n = eqStages(v, sr, b, id); std::vector<PointF> c;
         for (int i = 0; i <= 150; ++i) { const float hz = hzAt(i / 150.f); float a = 1; for (int k = 0; k < n; ++k) a *= b[k].gainAt(hz, sr); c.push_back(PointF(eq.x + eq.w * i / 150, std::min(eq.y + eq.h - 1, dbY(20 * std::log10(std::max(a, 1e-4f)))))); }
@@ -1511,13 +1529,14 @@ private:
     }
     bool made() { // the window's timer brings the result in as one step for Undo
         if (!making || !making->done) return false; making->t.join(); const auto d = std::move(making->out); const bool late = making->hands != hands || making->rev != ins.revision; making.reset(); busy = -1; if (late) return true; // a knob, a preset or an Undo meanwhile: the later word counts (1.17)
-        snapshot(); apply(d); heat.reset(); settled(); return true;
+        snapshot(); apply(d); cold(); settled(); return true;
     }
     void drop(Graphics& g, int b, const std::wstring& t) { const Box& q = btn[b]; if (!inDamage(q)) return; fill(g, q, hover == 1000 + b ? skin().controlHot : skin().control); left(g, t, {q.x + 8, q.y, q.w - 26, q.h}, skin().words); chevron(g, q.x + q.w - 12, q.y + q.h / 2, false, skin().quiet); }
     void stripDraw(Graphics& g) {
         drop(g, BKind, wideText(kCategories[kind])); drop(g, BNature, wideText(kCharacters[nature])); button(g, BHeld, heldNotes ? L"Played" : L"Sequence", !heldNotes);
         if (inDamage(btn[BNew])) { fill(g, btn[BNew], hover == 1000 + BNew || busy == BNew ? skin().discHot : skin().controlHot); text(g, busy == BNew ? L"Listening..." : L"New sound", btn[BNew], type::Body, skin().words, StringAlignmentCenter, FontStyleBold); } button(g, BVary, busy == BVary ? L"..." : L"Vary"); button(g, BPolish, busy == BPolish ? L"..." : L"Polish");
         for (int i = 0; i < (int)ctls.size(); ++i) if (ctls[i].view == VStrip) control(g, i);
+        const Box& k = btn[BKeys]; if (inDamage(k)) { if (hover == 1000 + BKeys) fill(g, k, skin().control); text(g, L"Keyboard", {k.x + 6, k.y, k.w - 22, k.h}, type::Body, skin().quiet); chevron(g, k.x + k.w - 14, k.y + k.h / 2, kbShown, skin().quiet); } // points the way the keyboard goes
     }
 
     // ---------- morph ----------
@@ -1526,7 +1545,7 @@ private:
     void morphOn() { if (ins.synth.get(MMode) < .25f) told([&] { fitMorph(ins, real(ins, MAmount)); }); } // touching the slider is enough: the rest is set to suit the recording
     void useImprint(const Imprint& i, bool keepSource = false) {
         snapshot(); if (!keepSource) { source.clear(); source.shrink_to_fit(); }
-        ins.synth.imprint.set(i); told([&] { const float a = real(ins, MAmount); fitMorph(ins, ins.synth.get(MMode) < .25f || a < .2f ? .7f : a); }); heat.reset(); note.clear(); host.stateChanged(); dirty();
+        ins.synth.imprint.set(i); told([&] { const float a = real(ins, MAmount); fitMorph(ins, ins.synth.get(MMode) < .25f || a < .2f ? .7f : a); }); cold(); note.clear(); host.stateChanged(); dirty();
     }
     void imprintMenu() { // by the way they are played
         static const struct { const wchar_t* name; std::vector<const char*> of; } groups[] = {{L"Strings and keys", {"Grand Piano", "Harpsichord", "Concert Harp", "Zither Bend", "Pizzicato", "Upright Bass"}}, {L"Mallets and bells", {"Marimba", "Vibraphone", "Glockenspiel", "Tubular Bell", "Hand Chime", "Wood Bars", "Thumb Piano", "Log Drum", "Temple Gong"}}, {L"Bowed and blown", {"Violins", "Cellos", "Bowed Shiver", "Bowed Vibes", "Wine Glass", "Flute", "Clarinet", "Reed Breath", "French Horn", "Trumpet", "Muted Brass", "Cathedral Pipe"}}, {L"Unusual", {"Deep Drone", "Growl", "Hand Wah", "Falling Brass", "Wobble Metal", "Hand Siren"}}, {L"Textures", {"Tape Warmth", "Vinyl Dust", "Grain Cloud", "Tube Glow", "Soft Air", "Analog Drift"}}, {L"Drum & Bass", {"Reese Tear", "Neuro Grind", "Hoover Rasp", "Talking Bass", "Metal Snarl", "Liquid Round", "Foghorn"}}, {L"Voices", {"Choir Aah", "Choir Ooh", "Angel Eeh", "Solo Aah", "Bass Ooh", "Vowel Walk", "Hum", "Breathy Aah"}}};
@@ -1560,25 +1579,31 @@ private:
         mic.reset(); dirty(); if (!keep) return;
         Imprint im; if (analyse(m.data(), n, 44100, "My recording", im)) useImprint(im); else note = L"Nothing was heard. Check the microphone level and try again.";
     }
+    void cold() { heat.reset(); if (editing == VMorph) back.reset(); } // another recording
+    void heatDraw(Graphics& g) { // the recording in Morph, one of the page's still parts (1.17)
+        const Imprint im = ins.synth.imprint.get(); if (im.frames < 2 || !inDamage(map)) return;
+        if (!heat) { // time runs right, low tones at the bottom
+            const int cols = std::min(im.frames, 528); heat.reset(new Bitmap(cols, kBands, PixelFormat32bppARGB));
+            for (int x = 0; x < cols; ++x) for (int b = 0; b < kBands; ++b) {
+                const float v = std::clamp((im.level[(size_t)(x * (im.frames - 1) / std::max(1, cols - 1)) * kBands + b] - 70) / 160.f, 0.f, 1.f); const Color* c = skin().heat; auto mix = [&](BYTE lo, BYTE mid, BYTE hi) { return (BYTE)(v < .55f ? lo + (mid - lo) * v / .55f : mid + (hi - mid) * (v - .55f) / .45f); };
+                heat->SetPixel(x, kBands - 1 - b, Color(255, mix(c[0].GetR(), c[1].GetR(), c[2].GetR()), mix(c[0].GetG(), c[1].GetG(), c[2].GetG()), mix(c[0].GetB(), c[1].GetB(), c[2].GetB())));
+            }
+        }
+        g.SetInterpolationMode(InterpolationModeHighQualityBilinear); ImageAttributes ia; ia.SetWrapMode(WrapModeTileFlipXY);
+        g.DrawImage(heat.get(), RectF(map.x, map.y, map.w, map.h), 0, 0, (REAL)heat->GetWidth(), (REAL)heat->GetHeight(), UnitPixel, &ia);
+    }
+    Box morphLine(float at) const { return {map.x + map.w * at - 1, map.y, 2, map.h}; }
     void morph(Graphics& g) {
         overlay(g); const int mode = (int)toReal(MMode, shown[MMode]); static const wchar_t* names[] = {L"Off", L"Stab", L"Loop"}; for (int i = 0; i < 3; ++i) button(g, BMOff + i, names[i], mode == i);
         const Imprint im = ins.synth.imprint.get(); const Nature n = natureOf(im); drop(g, BLibrary, wideText(im.name)); button(g, BLoad, L"Load file"); button(g, BRecord, mic ? L"Stop" : L"Record", mic != nullptr);
         text(g, !n.rings ? L"No clear tone in it: colours the synth" : n.restless ? L"Speech or a growl: its tone keeps moving" : n.held ? L"Blown or bowed: sounds while you hold the key" : L"Struck or plucked: rings and dies away", {btn[BRecord].x + 96, btn[BRecord].y, 420, 28}, type::Body, skin().quiet, StringAlignmentNear);
-        if (mic) {
-            const size_t at = mic->recorded(), all = 44100 * 12; const float sec = at / 44100.f; SolidBrush on(skin().words);
+        if (!inDamage(map)) {}
+        else if (mic) {
+            fill(g, map, skin().well); const size_t at = mic->recorded(), all = 44100 * 12; const float sec = at / 44100.f; SolidBrush on(skin().words);
             for (int i = 0; i < 264; ++i) { const size_t c = (size_t)(i * all / 264); if (c >= at) break; int pk = 0; for (size_t k = c; k < std::min(at, c + all / 264); k += 8) pk = std::max(pk, std::abs((int)mic->data()[k])); const float h = std::max(2.f, map.h * pk / 32768.f); g.FillRectangle(&on, map.x + map.w * i / 264, map.y + (map.h - h) / 2, map.w / 264 - 1, h); }
             wchar_t t[48]; swprintf(t, 48, L"Recording %.1f s of 12 s", sec); text(g, t, {map.x + 10, map.y + 6, 240, 20}, type::Body, skin().words, StringAlignmentNear);
         } else if (im.frames > 1) {
-            if (!heat) { // time runs right, low tones at the bottom
-                const int cols = std::min(im.frames, 528); heat.reset(new Bitmap(cols, kBands, PixelFormat32bppARGB));
-                for (int x = 0; x < cols; ++x) for (int b = 0; b < kBands; ++b) {
-                    const float v = std::clamp((im.level[(size_t)(x * (im.frames - 1) / std::max(1, cols - 1)) * kBands + b] - 70) / 160.f, 0.f, 1.f); const Color* c = skin().heat; auto mix = [&](BYTE lo, BYTE mid, BYTE hi) { return (BYTE)(v < .55f ? lo + (mid - lo) * v / .55f : mid + (hi - mid) * (v - .55f) / .45f); };
-                    heat->SetPixel(x, kBands - 1 - b, Color(255, mix(c[0].GetR(), c[1].GetR(), c[2].GetR()), mix(c[0].GetG(), c[1].GetG(), c[2].GetG()), mix(c[0].GetB(), c[1].GetB(), c[2].GetB())));
-                }
-            }
-            g.SetInterpolationMode(InterpolationModeHighQualityBilinear); ImageAttributes ia; ia.SetWrapMode(WrapModeTileFlipXY);
-            g.DrawImage(heat.get(), RectF(map.x, map.y, map.w, map.h), 0, 0, (REAL)heat->GetWidth(), (REAL)heat->GetHeight(), UnitPixel, &ia);
-            if (mode) { const float x = map.x + map.w * ins.synth.morphPosition(); fill(g, {x - 1, map.y, 2, map.h}, skin().accent); }
+            if (mode) fill(g, morphLine(lastPos), skin().accent);
             wchar_t t[32]; swprintf(t, 32, L"%.1f s", im.frames / kFrameRate); text(g, t, {map.x + map.w - 70, map.y + 4, 62, 18}, type::Body, skin().words, StringAlignmentFar);
         }
         left(g, L"High", {kLeft, map.y, 40, 18}, skin().quiet); left(g, L"Low", {kLeft, map.y + map.h - 18, 40, 18}, skin().quiet);
@@ -1742,29 +1767,29 @@ private:
     // The pieces every page is built from (1.13). Text that could run out of its box goes through fit().
     static std::wstring fit(const std::wstring& s, float size, float w) { if (type::width(s, size) <= w) return s; std::wstring t = s; while (!t.empty() && type::width(t, size) + size * .77f > w) t.pop_back(); while (!t.empty() && t.back() == L' ') t.pop_back(); return t + L"\x2026"; }
     void title(Graphics& g, const std::wstring& s, float x, float y, bool lit = true) { text(g, s, {x, y, 300, 20}, type::Title, lit ? skin().words : skin().quiet, StringAlignmentNear, FontStyleBold); }
-    void left(Graphics& g, const std::wstring& s, const Box& b, Color c, float size = type::Body) { text(g, fit(s, size, b.w), b, size, c, StringAlignmentNear); }
-    void value(Graphics& g, const Box& b, const std::wstring& t, bool hot, bool lit = true) { fill(g, b, hot ? skin().controlHot : skin().control); const float s = type::width(t, type::Body) > b.w - 8 ? type::Small : type::Body; text(g, fit(t, s, b.w - 4), b, s, lit ? skin().words : skin().off); } // a box that opens a menu
+    void left(Graphics& g, const std::wstring& s, const Box& b, Color c, float size = type::Body) { if (inDamage(b)) text(g, fit(s, size, b.w), b, size, c, StringAlignmentNear); }
+    void value(Graphics& g, const Box& b, const std::wstring& t, bool hot, bool lit = true) { if (!inDamage(b)) return; fill(g, b, hot ? skin().controlHot : skin().control); const float s = type::width(t, type::Body) > b.w - 8 ? type::Small : type::Body; text(g, fit(t, s, b.w - 4), b, s, lit ? skin().words : skin().off); } // a box that opens a menu
     void scroll(Graphics& g, const Box& l, int rows, int of, int from) { if (of <= rows) return; const float h = std::max(16.f, l.h * rows / of), y = l.y + (l.h - h) * from / std::max(1, of - rows); fill(g, {l.x + l.w - 6, l.y, 6, l.h}, skin().wellAlt); fill(g, {l.x + l.w - 6, y, 6, h}, skin().quiet); }
     void listRow(Graphics& g, const Box& b, bool on, bool hot) { if (on || hot) fill(g, b, on ? skin().accent : skin().control); }
     void meterBar(Graphics& g, const Box& b, float from, float to, Color c) { fill(g, b, skin().track); if (to > from) fill(g, {b.x + b.w * from, b.y, b.w * (to - from), b.h}, c); }
     void searchField(Graphics& g, const Box& s) { fill(g, s, skin().field); frame(g, {s.x - 1, s.y - 1, s.w + 2, s.h + 2}, skin().off); }
-    void fill(Graphics& g, const Box& b, Color c) { SolidBrush f(c); g.FillRectangle(&f, b.x, b.y, b.w, b.h); }
-    void frame(Graphics& g, const Box& b, Color c) { Pen o(c, 1); g.DrawRectangle(&o, b.x + .5f, b.y + .5f, b.w - 1, b.h - 1); } // inside its box, on whole pixels
-    void chevron(Graphics& g, float cx, float cy, bool up, Color c) { SolidBrush f(c); const float d = up ? -1.f : 1.f; PointF v[3] = {PointF(cx - 4, cy - 2 * d), PointF(cx + 4, cy - 2 * d), PointF(cx, cy + 3 * d)}; g.FillPolygon(&f, v, 3); }
-    void tooth(Graphics& g, float x, float y, Color c) { SolidBrush f(c); PointF v[3] = {PointF(x, y), PointF(x + 8, y), PointF(x + 8, y + 8)}; g.FillPolygon(&f, v, 3); } // the lamp: one saw tooth, only where something is at work
+    void fill(Graphics& g, const Box& b, Color c) { if (!inDamage(b)) return; SolidBrush f(c); g.FillRectangle(&f, b.x, b.y, b.w, b.h); }
+    void frame(Graphics& g, const Box& b, Color c) { if (!inDamage(b)) return; Pen o(c, 1); g.DrawRectangle(&o, b.x + .5f, b.y + .5f, b.w - 1, b.h - 1); } // inside its box, on whole pixels
+    void chevron(Graphics& g, float cx, float cy, bool up, Color c) { if (!inDamage({cx - 4, cy - 3, 8, 6})) return; SolidBrush f(c); const float d = up ? -1.f : 1.f; PointF v[3] = {PointF(cx - 4, cy - 2 * d), PointF(cx + 4, cy - 2 * d), PointF(cx, cy + 3 * d)}; g.FillPolygon(&f, v, 3); }
+    void tooth(Graphics& g, float x, float y, Color c) { if (!inDamage({x, y, 8, 8})) return; SolidBrush f(c); PointF v[3] = {PointF(x, y), PointF(x + 8, y), PointF(x + 8, y + 8)}; g.FillPolygon(&f, v, 3); } // the lamp: one saw tooth, only where something is at work
 
     void background(Graphics& g) { // the still parts, drawn once: the header and its edge, the page's band, the foot
         fill(g, {0, 0, W, H}, skin().ground); fill(g, {0, 0, W, kHead}, skin().band); fill(g, {0, kHead, W, 2}, skin().edge); fill(g, {0, kFoot, W, H - kFoot}, skin().band); nameDraw(g);
         auto band = [&](float to) { fill(g, {0, kTop, W, to - kTop}, skin().well); };
         switch (editing) {
             case VSynth: band(198); break; case VSeq: if (chopPage) { band(138); fill(g, {0, 138, 536, kFoot - 138}, skin().well); } else band(420); break;
-            case VMorph: band(304); break; case VFx: band(124); break; case VUnison: band(240); break; case VComp: band(172); break; case VCtl: band(118); break;
+            case VMorph: band(304); heatDraw(g); break; case VFx: band(124); eqGrid(g); break; case VUnison: band(240); break; case VComp: band(172); break; case VCtl: band(118); break;
             case VBrowse: fill(g, {kListX, kTop, kListW, kFoot - kTop}, skin().well); break; default: band(446);
         }
         if (kbShown) { fill(g, {0, H, W, KB}, skin().band); fill(g, {0, H, W, 1}, skin().rule); }
     }
     void nameDraw(Graphics& g) { // the only ornament in the window: the name, its saw teeth set to the letters over them
-        const float x = 18, y = 47, cap = 31; SolidBrush a(skin().logo), b(skin().accent); GraphicsPath p, q; wordmark::add(p, wordmark::kTappar, x, y, cap); wordmark::add(q, wordmark::kSaw, x, y, cap); wordmark::add(q, wordmark::kTeeth, x, y, cap); g.FillPath(&a, &p); g.FillPath(&b, &q);
+        if (!inDamage({0, 0, btn[BPrev].x, kHead})) return; const float x = 18, y = 47, cap = 31; SolidBrush a(skin().logo), b(skin().accent); GraphicsPath p, q; wordmark::add(p, wordmark::kTappar, x, y, cap); wordmark::add(q, wordmark::kSaw, x, y, cap); wordmark::add(q, wordmark::kTeeth, x, y, cap); g.FillPath(&a, &p); g.FillPath(&b, &q);
     }
 
     void knobDraw(Graphics& g, float cx, float cy, float r, float v, bool bipolar, bool hot, bool dim = false) { // flat: an arc for the value, a disc, a pointer
@@ -1785,7 +1810,7 @@ private:
     }
     bool idle(int p) const { return p == LowNote ? shown[LowEnd] <= 0 : p == Variance ? !played() : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
     void control(Graphics& g, int i) {
-        const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(b) || c.t == Ruler || c.t == Split) return; // those two are drawn with the steps and the bands
+        const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(reach(c)) || c.t == Ruler || c.t == Split) return; // those two are drawn with the steps and the bands
         if (c.t == Fader) { fader(g, c, hot); return; } char t[40]; formatValue(c.p, v, t, sizeof t);
         const bool dim = (idle(c.p) || (c.p == LFilter && c.view == VSynth && c.b.x > 700 && shown[FLfo] > 0) || (c.view == VFx && c.p >= ELoCut && c.p <= EHiCut && shown[EOn] < .5f)) && !hot; // no use at the moment
         const bool synced = (c.p == LRate && shown[LSync] > 0) || (c.p == L2Rate && shown[L2Sync] > 0) || (c.p == L3Rate && shown[L3Sync] > 0); const std::wstring label = synced ? L"Synced" : (hot && c.t != Select) || c.p == Variance ? wideText(t) : c.label ? c.label : wideText(kParams[c.p].label); const Color lc = dim ? skin().off : hot ? skin().words : skin().quiet;
@@ -1848,7 +1873,6 @@ private:
         const wchar_t* n[] = {L"Synth", cs.on ? L"Axechops" : L"Sequencer", L"Morph", L"FX"}; bool fx = false; for (int f = 0; f < kNumFx; ++f) fx |= fxLit(f); const bool on[] = {false, shown[SeqOn] > .5f || cs.on, shown[MMode] > .25f, fx}; // while Axechops is on, its tab says so from every tab
         word(g, BHome, L"Presets", tab == VBrowse); for (int i = 0; i < 4; ++i) { word(g, BSynth + i, n[i], tab == VSynth + i); if (on[i]) { const Box& b = btn[BSynth + i]; tooth(g, b.x + b.w - 12, b.y + 4, tab == VSynth + i ? skin().onAccent : skin().lamp); } } // a tooth on the tab: something in there is at work
         word(g, BSettings, L"Settings");
-        const Box& k = btn[BKeys]; if (inDamage(k)) { if (hover == 1000 + BKeys) fill(g, k, skin().control); text(g, L"Keyboard", {k.x + 6, k.y, k.w - 22, k.h}, type::Body, skin().quiet); chevron(g, k.x + k.w - 14, k.y + k.h / 2, kbShown, skin().quiet); } // points the way the keyboard goes
     }
     void turnArrow(Graphics& g, int b, bool back, bool enabled) { // Undo and Redo (1.11): an arch with its head where the step goes
         button(g, b, L"", false, enabled); const Box& q = btn[b]; if (!inDamage(q)) return; const float cx = q.x + q.w / 2, cy = q.y + q.h / 2 + 3, r = 7; const Color c = enabled ? skin().words : skin().off;
@@ -1873,14 +1897,28 @@ private:
             for (int k = 0; k < kBars; ++k) { const float a = std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)), h = a * (plot.h - 22); g.FillRectangle(&slot, plot.x + bw * k + 3, plot.y, bw - 6, plot.h); g.FillRectangle(&br, plot.x + bw * k + 3, plot.y + plot.h - h, bw - 6, h); if (k < 9 || k % 4 == 3) text(g, std::to_wstring(k + 1), {plot.x + bw * k, plot.y + 2, bw, 16}, type::Small, skin().quiet); }
         }
     }
-    Area paint(Graphics& g, bool fresh) {
+    std::vector<Area> paint(Graphics& g, bool fresh) {
         if (!face) face.open();
         if (changed() || fresh) { all = true; damage.clear(); }
         if (!all && damage.empty()) return {}; // only uncovered: the kept picture is enough
+        draw(g); std::vector<Area> drawn; if (all) drawn.push_back({0, 0, width(), height()}); else for (const Box& d : damage) drawn.push_back(device(d));
+        all = rest = false; damage.clear(); return drawn;
+    }
+    // A Mac keeps the picture itself and lets nothing through outside the part it asks for (1.17; until then all of the window was drawn for every move of the level meter).
+    // What has changed somewhere else, or only now, is noted and comes with the next tick.
+    void paintPart(Graphics& g, const Area& a) {
+        if (a.x <= 0 && a.y <= 0 && a.x + a.w >= width() && a.y + a.h >= height()) { paint(g, true); return; }
+        if (!face) face.open(); const size_t asked = damage.size(); if (changed() || all) rest = true; const float s = scale(); std::vector<Box> later;
+        for (size_t i = 0; i < damage.size(); ++i) { const Area q = device(damage[i]); if (q.w <= 0 || q.h <= 0) continue; if (i >= asked || q.x < a.x || q.y < a.y || q.x + q.w > a.x + a.w || q.y + q.h > a.y + a.h) later.push_back(damage[i]); }
+        all = false; damage.assign(1, {a.x / s, a.y / s, a.w / s, a.h / s}); draw(g); damage.swap(later);
+    }
+    void draw(Graphics& g) { // what is in `damage`, or everything
+        if (all) { looked.resize(ctls.size()); for (size_t i = 0; i < ctls.size(); ++i) looked[i] = lookOf((int)i); seenOthers = others(); seenHint = hintLook(); } // noted first, so that what changes meanwhile (a message whose time is up) comes with the next tick. For a part changed() has done it
+        const bool inHead = inDamage({0, 0, W, kHead + 2}), inPage = inDamage(page), inFoot = inDamage({0, kFoot, W, H - kFoot}); // most of the time only the level meter moves, in the foot
         auto setup = [&](Graphics& t) { t.SetSmoothingMode(SmoothingModeAntiAlias); t.SetPixelOffsetMode(PixelOffsetModeHalf); t.SetTextRenderingHint(TextRenderingHintAntiAlias); t.ScaleTransform(scale(), scale()); };
         {
 #ifdef _WIN32 // GDI+ is slow enough that the still parts are worth keeping
-            if (!back) { back.reset(new Bitmap(width(), height(), PixelFormat32bppPARGB)); Graphics b(back.get()); setup(b); background(b); }
+            if (!back) { back.reset(new Bitmap(width(), height(), PixelFormat32bppPARGB)); Graphics b(back.get()); setup(b); const bool was = all; all = true; background(b); all = was; }
             const InterpolationMode im = g.GetInterpolationMode(); g.SetCompositingMode(CompositingModeSourceCopy); g.SetInterpolationMode(InterpolationModeNearestNeighbor); // a plain copy
             if (all) g.DrawImage(back.get(), 0, 0, width(), height()); else for (const Box& d : damage) { const Area a = device(d); g.DrawImage(back.get(), Rect(a.x, a.y, a.w, a.h), a.x, a.y, a.w, a.h, UnitPixel); }
             g.SetCompositingMode(CompositingModeSourceOver); g.SetInterpolationMode(im); setup(g);
@@ -1889,32 +1927,29 @@ private:
             setup(g); background(g);
 #endif
             for (auto& s : secs) { // titles under their hairlines; on the effects a tooth says it is at work
-                if (s.view != VStrip && s.view != editing) continue; const bool lit = s.fx < 0 || fxLit(s.fx);
+                if (s.view == VStrip ? !inFoot : s.view != editing || !inPage) continue; const bool lit = s.fx < 0 || fxLit(s.fx);
                 if (s.rule) fill(g, {s.b.x, s.b.y, s.b.w, 1}, skin().rule); title(g, wideText(s.title), s.b.x, s.b.y + 6, lit);
                 if (s.fx >= 0) { if (lit) tooth(g, s.b.x + s.b.w - 30, s.b.y + 12, skin().lamp); grip(g, s.b.x + s.b.w - 10, s.b.y + 11, hover == 2100 + s.fx || grab == s.fx); }
             }
-            if (tab == VSynth && editing == VSynth) {
+            if (inPage && tab == VSynth && editing == VSynth) {
                 for (int o = 0; o < kOscs; ++o) {
-                    const Box& b = waveBox[o]; const bool hot = hover == 1000 + BEdit1 + o; if (hot) frame(g, b, skin().quiet);
+                    const Box& b = waveBox[o]; if (!inDamage(b)) continue; const bool hot = hover == 1000 + BEdit1 + o; if (hot) frame(g, b, skin().quiet);
                     if (o == 0 && model()) { insPicture(g, familyOf(model()), b); continue; }
                     Wave w = superSaw(o) ? makeShape(Shape::SuperSaw) : builtIn(ins.synth, o); if (ins.synth.get(kOsc[o].invert) > .5f) for (float& q : w) q = -q; curve(g, w, {b.x, b.y + 4, b.w, b.h - 8}, 2, 3);
                     text(g, L"Edit", editWord(o), type::Body, hot ? skin().words : skin().quiet);
                 }
                 controls2(g); for (int o = 0; o < kOscs; ++o) if (o || !model()) button(g, BUni1 + o, L"Unison"); { static const wchar_t* n[] = {L"1", L"2", L"3"}; for (int i = 0; i < 3; ++i) button(g, BLfo1 + i, n[i], lfoTab == i); }
             }
-            header(g); stripDraw(g);
+            if (inHead) header(g); if (inFoot) stripDraw(g);
             if (kbShown) keyboard(g);
-            for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, in the warning colour once it works
-                const float db = meter[k] > 0 ? 20 * std::log10(meter[k]) : -60, f = std::clamp((db + 48) / 48, 0.f, 1.f); const Box mb = meterBox(); const float x = mb.x, y = mb.y + 6.f * k, w = mb.w; SolidBrush tr(skin().track), lv(meter[k] >= 1 ? skin().warn : skin().lamp); g.FillRectangle(&tr, x, y, w, 4.f); g.FillRectangle(&lv, x, y, w * f, 4.f);
+            if (inDamage(meterBox())) for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, in the warning colour once it works
+                const float f = meterLength(k) / meterBox().w; const Box mb = meterBox(); const float x = mb.x, y = mb.y + 6.f * k, w = mb.w; SolidBrush tr(skin().track), lv(meter[k] >= 1 ? skin().warn : skin().lamp); g.FillRectangle(&tr, x, y, w, 4.f); g.FillRectangle(&lv, x, y, w * f, 4.f);
             }
-            if (hints || noting() || naming) text(g, hintText(), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
-            if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (editing == VBrowse) browserPage(g); else if (waveOpen()) editor(g);
+            if ((hints || noting() || naming) && inDamage(hintBox())) text(g, fit(hintText(), type::Body, hintBox().w), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
+            if (inPage) { if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (editing == VBrowse) browserPage(g); else if (waveOpen()) editor(g); }
         }
-        looked.resize(ctls.size()); for (size_t i = 0; i < ctls.size(); ++i) looked[i] = lookOf((int)i); seenOthers = others(); seenHint = hintLook();
-        Area a{0, 0, width(), height()}; if (!all) { Box u = damage[0]; for (const Box& d : damage) { const float x1 = std::max(u.x + u.w, d.x + d.w), y1 = std::max(u.y + u.h, d.y + d.h); u.x = std::min(u.x, d.x); u.y = std::min(u.y, d.y); u.w = x1 - u.x; u.h = y1 - u.y; } a = device(u); }
-        all = false; damage.clear(); return a;
     }
-    bool all = true; std::vector<Box> damage; std::vector<uint32_t> looked; uint32_t seenOthers = 0, seenHint = 0;
+    bool all = true, rest = false; /* more has changed than a Mac let through */ std::vector<Box> damage; std::vector<uint32_t> looked; uint32_t seenOthers = 0, seenHint = 0;
 
     int lfoTab = 0; bool soft = true; int heardCount = 0; uint32_t heardAt = 0;
     static constexpr int kBars = 32;
@@ -1929,14 +1964,14 @@ private:
     Box eq{}, fxTile[kNumFx] = {}; int eqPick = 2; bool eqDrag = false, overEq = false; float eqOff[2] = {}, grabX = 0, lastMix[kNumFx] = {}; static constexpr int kSpecBars = 75; float spectrum[kSpecBars] = {}; uint32_t scopeSeen = 0, scopeTime = 0; bool quiet = true;
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = VBrowse; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
     std::vector<Was> past, future, lost; bool fresh = false; int lastOnce = -1; uint32_t lastTime = 0; // lost: what Redo had before the newest step, until that step has changed something
-    Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false; int naming = NotNaming; std::string saveTo, ownFile; std::wstring toast; uint32_t toastUntil = 0;
+    Box out{}; float meter[2] = {}; int seenMeter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false; int naming = NotNaming; std::string saveTo, ownFile; std::wstring toast; uint32_t toastUntil = 0;
     const Skin* look = &skin();
     bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls
     int laidModel = 0;    // the instrument the Synth and Presets pages are laid out for (1.11)
     bool laidAcid = false; // and whether for the Acid filter (1.17)
     std::shared_ptr<bool> alive = std::make_shared<bool>(true); // false once the host has closed the window
     bool kbShown = false; float sized = 0; /* the scale this window was last fitted to */ int kbBase = 36, kbNote = -1, kbDrag = NoDrag; float grabY = 0, grabV = 0, seenBend = 0, seenMod = 0; uint32_t seenKeys = 0, seenTempo = 0; int seenVelocity = -1; std::vector<uint32_t> taps; // the keyboard: its lowest C, the note the mouse holds
-    FxOrder shownOrder = kFxDefault, startOrder = kFxDefault; Box fxBox[kNumFx] = {}; int grab = -1, over = -1; bool grabbed = false, byPanel = false; float seen[3][2] = {};
+    FxOrder shownOrder = kFxDefault, startOrder = kFxDefault; Box fxBox[kNumFx] = {}; int grab = -1, over = -1; bool grabbed = false, byPanel = false; float seen[3][2] = {}, last[3][2] = {};
     int row = 0; bool flag = false, drawing = false, harm = false;
     std::vector<float> source; double sourceRate = 44100; float sourceAt = 0; std::string sourceName;
     std::unique_ptr<Bitmap> heat; std::wstring note; float lastPos = 0;

@@ -9,7 +9,7 @@ case $1 in
 esac
 mkdir -p pluginval && cd pluginval || exit 1
 curl -sSfL --retry 3 -o p.zip "https://github.com/Tracktion/pluginval/releases/download/v1.0.3/pluginval_$1.zip" || exit 1
-[ "$( (sha256sum p.zip 2> /dev/null || shasum -a 256 p.zip) | cut -d' ' -f1)" = $sum ] && unzip -qo p.zip || { echo "that is not the pluginval we know"; exit 1; }
+[ "$( (sha256sum p.zip 2> /dev/null || shasum -a 256 p.zip) | cut -d' ' -f1)" = $sum ] && if [ "$1" = Windows ]; then "$SYSTEMROOT/System32/tar.exe" -xf p.zip; else unzip -qo p.zip; fi || { echo "that is not the pluginval we know"; exit 1; }
 bad=0
 for seed in 1 2; do
     $run --strictness-level 10 --random-seed $seed --timeout-ms 120000 --verbose --validate "$plugin" > log$seed.txt 2>&1; r=$?

@@ -47,7 +47,7 @@ public:
     void redrawArea(const Area& a) override { RECT r{a.x, a.y, a.x + a.w, a.y + a.h}; InvalidateRect(hwnd, &r, FALSE); }
     void capture(bool on) override { if (on) SetCapture(hwnd); else if (GetCapture() == hwnd) ReleaseCapture(); }
     void cursor(Cursor c) override { SetCursor(LoadCursor(nullptr, c == Hand ? IDC_HAND : c == Cross ? IDC_CROSS : c == Sides ? IDC_SIZEWE : c == Move ? IDC_SIZEALL : IDC_ARROW)); }
-    void resize(int w, int h) override { dropCanvas(); SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER); }
+    void resize(int w, int h) override { SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER); }
     int popup(const std::vector<MenuItem>& items, int x, int y) override {
         HMENU m = build(items); POINT p{x, y}; ClientToScreen(hwnd, &p);
         return wait(Menu, [&] { const int r = TrackPopupMenu(m, TPM_RETURNCMD, p.x, p.y, 0, hwnd, nullptr); DestroyMenu(m); return r; });
@@ -98,16 +98,15 @@ private:
         const float x = (float)GET_X_LPARAM(lp), y = (float)GET_Y_LPARAM(lp); const bool shift = wp & MK_SHIFT, ctrl = wp & MK_CONTROL;
         switch (m) {
             case WM_PAINT: {
-                // The picture lives in a DIB that GDI+ draws into and GDI copies to the screen: only what changed is drawn, only what is uncovered is copied.
-                PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); RECT r; GetClientRect(hwnd, &r); Area drawn;
-                if (r.right > 0 && r.bottom > 0) {
-                    const bool fresh = !canvas || cw != r.right || ch != r.bottom; if (fresh) makeCanvas(dc, r.right, r.bottom);
-                    { Gdiplus::Graphics g(canvas.get()); drawn = ev.onPaint(g, fresh); }
-                    BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top, ps.rcPaint.right - ps.rcPaint.left, ps.rcPaint.bottom - ps.rcPaint.top, mem, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
+                // The picture lives in a DIB that GDI+ draws into and GDI copies to the screen: only what changed is drawn, only that and what is uncovered is copied.
+                // It is brought up to date before BeginPaint: afterwards Windows lets nothing through that was not asked for, and some things are only found to have changed in here (1.17; such a part could stay as it was on the screen).
+                for (int round = 0; round < 2; ++round) { // twice when the window has followed another one's size in here. Its old picture must last until then: something still draws into it (1.17)
+                    RECT r; GetClientRect(hwnd, &r); const bool fresh = !canvas || cw != r.right || ch != r.bottom; if (r.right <= 0 || r.bottom <= 0 || (round && !fresh)) break;
+                    if (fresh) { HDC own = GetDC(hwnd); makeCanvas(own, r.right, r.bottom); ReleaseDC(hwnd, own); }
+                    Gdiplus::Graphics g(canvas.get()); for (const Area& a : ev.onPaint(g, fresh)) redrawArea(a);
                 }
-                EndPaint(hwnd, &ps);
-                if (drawn.w > 0 && (drawn.x < ps.rcPaint.left || drawn.y < ps.rcPaint.top || drawn.x + drawn.w > ps.rcPaint.right || drawn.y + drawn.h > ps.rcPaint.bottom)) redrawArea(drawn); // more changed than was asked for: copy that too
-                return 0;
+                PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); if (canvas) BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top, ps.rcPaint.right - ps.rcPaint.left, ps.rcPaint.bottom - ps.rcPaint.top, mem, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
+                EndPaint(hwnd, &ps); return 0;
             }
             case WM_ERASEBKGND: return 1;
             case WM_CTLCOLOREDIT: if (!fieldBrush) break; SetTextColor((HDC)wp, fieldWords); SetBkColor((HDC)wp, fieldGround); return (LRESULT)fieldBrush;

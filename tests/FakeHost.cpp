@@ -5,6 +5,7 @@
 #include <shlobj.h>
 #include <mmsystem.h>
 #include <mmreg.h>
+#include <psapi.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -70,6 +71,10 @@ static void rclick(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); Se
 static void click(HWND w, int x, int y) { const LPARAM p = MAKELPARAM(x, y); SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, p); SendMessageA(w, WM_LBUTTONUP, 0, p); }
 static void dragTo(HWND w, std::vector<POINT> p) { SendMessageA(w, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(p[0].x, p[0].y)); for (auto& q : p) SendMessageA(w, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(q.x, q.y)); SendMessageA(w, WM_LBUTTONUP, 0, MAKELPARAM(p.back().x, p.back().y)); }
 static void pump(int ms) { MSG m; DWORD t = GetTickCount(); do { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); } Sleep(5); } while (GetTickCount() - t < (DWORD)ms); }
+static std::vector<uint32_t> grab(HWND w) { // what stands on the screen
+    RECT r; GetClientRect(w, &r); HDC dc = GetDC(w), m = CreateCompatibleDC(dc); BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, r.right, -r.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0}; void* bits; HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); HGDIOBJ old = SelectObject(m, bm); BitBlt(m, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
+    std::vector<uint32_t> v((uint32_t*)bits, (uint32_t*)bits + r.right * r.bottom); SelectObject(m, old); DeleteDC(m); DeleteObject(bm); ReleaseDC(w, dc); for (auto& x : v) x &= 0xFFFFFF; return v;
+}
 static void shot(HWND w, const char* dir, const char* name) { // saves a 24-bit BMP of the window
     if (!dir) return;
     pump(120); RECT r; GetClientRect(w, &r); HDC dc = GetDC(w), m = CreateCompatibleDC(dc); BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, r.right, -r.bottom, 1, 24, BI_RGB, 0, 0, 0, 0, 0}; void* bits; HBITMAP b = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); SelectObject(m, b); BitBlt(m, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
@@ -174,8 +179,6 @@ int main(int argc, char** argv) {
         printf("      window: whole redraw %.1f ms, knob drag %.1f ms a step, level meter while playing %.1f ms a frame\n", whole, knob, meter);
     }
     { // drawing only what changed leaves the same picture as drawing everything
-        auto grab = [](HWND w) { RECT r; GetClientRect(w, &r); HDC dc = GetDC(w), m = CreateCompatibleDC(dc); BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, r.right, -r.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0}; void* bits; HBITMAP b = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); HGDIOBJ o = SelectObject(m, b); BitBlt(m, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
-            std::vector<uint32_t> px((uint32_t*)bits, (uint32_t*)bits + r.right * r.bottom); SelectObject(m, o); DeleteDC(m); DeleteObject(b); ReleaseDC(w, dc); return px; };
         const int c0 = getp(param("Filter Cutoff")), d0 = getp(param("Amp Decay")), t0 = getp(param("Shape Tone"));
         for (int y : {170, 240, 330, 430}) for (int x = 20; x < 1100; x += 37) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(S(x), S(y))); UpdateWindow(e); } // hover over everything
         dragS({{96, 400}, {96, 380}, {96, 350}}); dragS({{719, 380}, {719, 420}}); dragS({{387, 575}, {387, 560}}); for (int x : {200, 500, 900}) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(S(x), S(600))); UpdateWindow(e); }
@@ -369,7 +372,6 @@ int main(int argc, char** argv) {
         pick(356, 13); const int song = getp(tempo); printf("      wave %d, tempo %d, then %d and %d\n", getp(wave), last, next, song); check(last && next == 65536 / 15 && std::abs(song - 11 * 65536 / 15) < 2, "an LFO's menus have Rise at the end of the waves, 8 bars right after Free and the song's bars below"); setp("LFO 2 Wave", 0);
         { // a touchpad sends one notch of a wheel in many small parts: rounded one by one they moved no list (until 1.16)
           auto roll = [&](int x, int y, int parts, int by) { POINT at{x, y}; ClientToScreen(e, &at); for (int i = 0; i < parts; ++i) SendMessageA(e, WM_MOUSEWHEEL, MAKEWPARAM(0, by), MAKELPARAM(at.x, at.y)); }; setp("LFO 2 Sync", 0); roll(778, 356, 1, -120); const int whole = getp(tempo); setp("LFO 2 Sync", 0); roll(778, 356, 9, -12); const int almost = getp(tempo); roll(778, 356, 1, -12); const int parts = getp(tempo); setp("LFO 2 Sync", 0);
-          auto grab = [](HWND w) { RECT r; GetClientRect(w, &r); HDC dc = GetDC(w), m = CreateCompatibleDC(dc); BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, r.right, -r.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0}; void* bits; HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); HGDIOBJ old = SelectObject(m, bm); BitBlt(m, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY); std::vector<uint32_t> v((uint32_t*)bits, (uint32_t*)bits + r.right * 400); SelectObject(m, old); DeleteDC(m); DeleteObject(bm); ReleaseDC(w, dc); return v; };
           auto list = [&](int n, int by) { roll(700, 300, 200, 120); roll(700, 300, n, by); SendMessageA(e, WM_MOUSELEAVE, 0, 0); pump(60); UpdateWindow(e); return grab(e); }; click(e, 716, 36); const auto top = list(0, 0), one = list(1, -120), ten = list(10, -12); click(e, 789, 36);
           printf("      a notch of the wheel in ten parts: a tempo goes from 0 to %d after nine, %d after ten (%d in one), the list %s\n", almost, parts, whole, ten == one ? "goes as far as with one notch" : ten == top ? "stays" : "goes somewhere else"); check(almost == 0 && parts == whole && whole > 0 && one != top && ten == one, "a touchpad's small steps add up"); }
         click(e, 864, 299); // 1.17
@@ -442,8 +444,6 @@ int main(int argc, char** argv) {
         check(open > 3 * shut, "the mod wheel opens the filter"); check(bent > 10 * straight && back > .01, "the pitch wheel bends two semitones and springs back when let go");
         SendMessageA(e, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(65, 750)); SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(65, 750)); render(60); o = out.size(); render(40); check(level(2640, o, 8192) < 1.5 * shut, "a double-click puts the mod wheel back to zero"); plug->Voice_Release(handles[1]); render(200);
         click(e, 143, 728); pump(30); shot(e, dir, "keyboard"); // an octave up
-        auto grab = [](HWND w) { RECT r; GetClientRect(w, &r); HDC dc = GetDC(w), m = CreateCompatibleDC(dc); BITMAPINFO bi{}; bi.bmiHeader = {sizeof bi.bmiHeader, r.right, -r.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0}; void* bits; HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); HGDIOBJ old = SelectObject(m, bm); BitBlt(m, 0, 0, r.right, r.bottom, dc, 0, 0, SRCCOPY);
-            std::vector<uint32_t> v((uint32_t*)bits, (uint32_t*)bits + r.right * r.bottom); SelectObject(m, old); DeleteDC(m); DeleteObject(bm); ReleaseDC(w, dc); return v; };
         pump(6500); for (int x = 20; x < 1100; x += 41) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(x, 740)); UpdateWindow(e); } on(1, 6200); /* after the last note on the hint line has gone */ for (int i = 0; i < 8; ++i) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); } plug->Voice_Release(handles[1]); for (int i = 0; i < 200; ++i) { render(6); SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); }
         SendMessageA(e, WM_MOUSELEAVE, 0, 0); pump(60); UpdateWindow(e); const auto part = grab(e); shot(e, dir, "kbpart"); click(e, 104, 728); click(e, 143, 728); pump(60); UpdateWindow(e); const auto whole = grab(e); shot(e, dir, "kbwhole"); // octave down and up: all of it drawn again
         size_t diff = 0; int x0 = 9999, y0 = 9999, x1 = -1, y1 = -1; for (size_t i = 0; i < std::min(part.size(), whole.size()); ++i) if ((part[i] & 0xFFFFFF) != (whole[i] & 0xFFFFFF) && !((i % 1120) >= 600 && (i % 1120) < 660 && i / 1120 < 56)) { ++diff; const int x = (int)(i % 1120), y = (int)(i / 1120); x0 = std::min(x0, x); y0 = std::min(y0, y); x1 = std::max(x1, x); y1 = std::max(y1, y); }
@@ -471,6 +471,9 @@ int main(int argc, char** argv) {
         printf("      150 %% picked in one window: %d and %d wide; the search box from %ld to %ld and %ld\n", wide(a), wide(b), (long)was.left, (long)fa.left, (long)fb.left); shot(b, dir, "other150");
         check(wide(a) == 1680 && wide(b) == 1680, "a size picked in one window is every open window's"); check(grown(fa) && grown(fb), "and their search boxes go along");
         size(b, 1.5f, 0); const RECT ga = field(a); check(wide(a) == 1120 && wide(b) == 1120 && ga.left == was.left && ga.right == was.right, "and back");
+        // The keyboard is hidden or shown in one window, and the other has to draw itself before its own next look at things. Until 1.16 it threw its picture away while it was still drawing into it
+        bool same = true; for (int k = 0; k < 4; ++k) { click(a, 1060, 658); RedrawWindow(b, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); RECT ra, rb; GetClientRect(a, &ra); GetClientRect(b, &rb); same &= ra.bottom == rb.bottom; const auto kept = grab(b); other->Dispatcher(FPD_ShowEditor, 0, 0); other->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w2); b = other->EditorHandle; pump(60); same &= kept == grab(b); }
+        check(same, "a window that has to draw itself just when another one hid the keyboard draws all of itself at its new size");
         static TFruityPlug* closing; closing = other; bool gone = true;
         for (int k = 0; k < 6; ++k) { const int spot[6][3] = {{1073, 36, 0}, {526, 36, 0}, {303, 36, 0}, {400, 163, 1}, {526, 36, 0}, {1073, 36, 0}}; // the settings, Save, the kind, a preset's own menu
             SetTimer(nullptr, 0, 40, [](HWND, UINT, UINT_PTR id, DWORD) { KillTimer(nullptr, id); closing->Dispatcher(FPD_ShowEditor, 0, 0); });
@@ -478,6 +481,29 @@ int main(int argc, char** argv) {
         check(gone, "FL can close the window while one of its menus is open"); RedrawWindow(b, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); other->DestroyObject(); DestroyWindow(w2); plug->Dispatcher(FPD_ShowEditor, 0, 0);
     }
     { TFruityPlug* other = make(&h, 46); keys(other); other->DestroyObject(); }
+
+    { // on every page, drawing only what changed leaves the same picture as drawing everything, after a chord, a phrase and the mouse have moved things in it; and what that costs (1.17: until then nearly all of the page was drawn for every move of the level meter)
+        clean->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(clean, FALSE); setp("Reverb Mix", .3f); setp("Chorus Mix", .3f); setp("Comp Mix", .6f); setp("Osc 2 Level", .5f); setp("Morph Mode", 1); SetCursorPos(1390, 890); render(400);
+        struct { const char* name; std::vector<POINT> to; bool live; } const pages[] = {{"Presets", {{715, 36}}}, {"Synth", {{789, 36}}}, {"a wave", {{789, 36}, {450, 140}}}, {"Unison", {{789, 36}, {336, 81}}}, {"Morph", {{940, 36}}}, {"FX", {{1005, 36}}, true}, {"the bands", {{1005, 36}, {792, 474}}, true}, {"Sequence", {{845, 36}, {156, 108}}}, {"Arpeggiator", {{845, 36}, {328, 108}}}, {"Axechops", {{845, 36}, {558, 118}}}};
+        std::string costs, wrong; double most = 0; HWND e = nullptr; auto tick = [&] { SendMessageA(e, WM_TIMER, 1, 0); UpdateWindow(e); };
+        for (auto& p : pages) {
+            auto open = [&] { plug->Dispatcher(FPD_ShowEditor, 0, 0); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); e = plug->EditorHandle; pump(10); for (auto& q : p.to) { click(e, q.x, q.y); pump(10); } pump(40); }; auto rest = [&] { for (int i = 0; i < 60; ++i) tick(); pump(p.live ? 1300 : 40); }; const bool phrase = &p == pages + 9;
+            open(); if (phrase) click(e, 640, 108); for (int s = 0; s < 3; ++s) on(s, s ? 6000.f + 300 * s : 4800.f); double busy = 0; LARGE_INTEGER f, a, b; QueryPerformanceFrequency(&f);
+            for (int i = 0; i < 40; ++i) { render(6); QueryPerformanceCounter(&a); tick(); QueryPerformanceCounter(&b); if (i > 9) busy += (double)(b.QuadPart - a.QuadPart) / f.QuadPart; if (p.live) Sleep(12); } busy = busy / 30 * 30 * 100; most = std::max(most, busy); char c[90]; snprintf(c, sizeof c, "%s%s %.1f", costs.empty() ? "" : ", ", p.name, busy); costs += c;
+            for (int k = 0; k < 230; ++k) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(20 + 37 * (k * 3 % 29), 20 + 31 * (k * 3 / 29))); UpdateWindow(e); if (k % 20 == 0) { render(6); tick(); } } SendMessageA(e, WM_MOUSELEAVE, 0, 0); rest(); const auto part = grab(e); open(); rest(); const auto whole = grab(e);
+            size_t diff = part.size() != whole.size(), first = 0; for (size_t i = 0; i < std::min(part.size(), whole.size()); ++i) if (part[i] != whole[i] && !diff++) first = i; if (diff) { snprintf(c, sizeof c, " %s %zu, the first at %d,%d", p.name, diff, (int)(first % 1120), (int)(first / 1120)); wrong += c; } if (phrase) click(e, 728, 108); for (int s = 0; s < 3; ++s) plug->Voice_Release(handles[s]); render(200);
+        }
+        printf("      the open window while a chord sounds, %% of a core at thirty pictures a second: %s\n", costs.c_str()); if (!wrong.empty()) printf("      pixels that differ:%s\n", wrong.c_str()); check(wrong.empty(), "on every page, drawing what changed leaves the same picture as drawing everything"); check(most < (GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") ? 80 : 30), "the open window draws only what moves"); // Wine's GDI+ is several times slower than Windows' own
+        // a window that nobody sees, because FL Studio is minimised, is never drawn. Until 1.16 it kept a note of every move of the meter, and each tick went through all of them
+        on(0, 4800); ShowWindow(w, SW_HIDE); pump(50); auto ticks = [&](int n) { LARGE_INTEGER f, a, b; QueryPerformanceFrequency(&f); double t = 0; for (int i = 0; i < n; ++i) { render(1); QueryPerformanceCounter(&a); SendMessageA(e, WM_TIMER, 1, 0); QueryPerformanceCounter(&b); t += (double)(b.QuadPart - a.QuadPart) / f.QuadPart; } return t / n * 1000; };
+        const double t0 = ticks(200); ticks(600); const double t1 = ticks(200); ShowWindow(w, SW_SHOW); LARGE_INTEGER fq, a, b; QueryPerformanceFrequency(&fq); QueryPerformanceCounter(&a); UpdateWindow(e); QueryPerformanceCounter(&b); const double back = (double)(b.QuadPart - a.QuadPart) / fq.QuadPart * 1000; plug->Voice_Release(handles[0]); render(200); plug->Dispatcher(FPD_ShowEditor, 0, 0);
+        printf("      unseen while a note sounds: %.3f ms for a tick, %.3f after 800 more, and %.0f ms for the first picture afterwards\n", t0, t1, back); check(t1 < 3 * t0 + .2, "a window that nobody sees costs no more after a while"); clean->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(clean, FALSE); }
+
+    { // a long day in FL Studio: the window opened and closed a hundred times and thirty channels put in and taken out leave nothing behind. (Wine doesn't count Windows' handles, a real Windows does)
+        auto handles = [] { return (int)(GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS) + GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS)); }; auto memory = [] { PROCESS_MEMORY_COUNTERS m{}; m.cb = sizeof m; K32GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof m); return m.PagefileUsage / 1048576.; };
+        auto look = [&](TFruityPlug* p) { p->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(1); UpdateWindow(p->EditorHandle); p->Dispatcher(FPD_ShowEditor, 0, 0); pump(1); }; for (int i = 0; i < 10; ++i) look(plug); int n[3]; double m[3]; n[0] = handles(); m[0] = memory();
+        for (int i = 0; i < 100; ++i) look(plug); n[1] = handles(); m[1] = memory(); for (int i = 0; i < 30; ++i) { TFruityPlug* p = make(&h, 60 + i); look(p); p->DestroyObject(); } n[2] = handles(); m[2] = memory();
+        printf("      handles %d, after a hundred windows %d, after thirty channels %d; memory %.1f, %.1f and %.1f MB\n", n[0], n[1], n[2], m[0], m[1], m[2]); check(n[1] <= n[0] + 3 && n[2] <= n[1] + 3 && m[1] < m[0] + 3 && m[2] < m[1] + 6, "windows and channels that are gone leave nothing behind"); }
 
     bool fin = true; float pk = 0; for (float x : out) { fin &= std::isfinite(x); pk = std::max(pk, std::fabs(x)); } check(fin && pk <= 2.01f, "output stays finite and limited");
     plug->DestroyObject(); check(locks == 0, "shared mix lock always released"); FreeLibrary(dll); printf("%d failed\n", bad); return bad;

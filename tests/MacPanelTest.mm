@@ -1,36 +1,10 @@
 // Opens the panel in a window, works it with synthetic mouse events and saves pictures. Runs on macOS and on GNUstep.
-#import <AppKit/AppKit.h>
-#import <objc/runtime.h>
-#include <unistd.h>
-#include <chrono>
-#include <cstdio>
-#include <filesystem>
-#include <thread>
-#include "../engine/Files.h"
-#include "../engine/PresetFile.h"
-#include "../ui/MacGdi.h"
-#include "../ui/Panel.h"
-using namespace engine;
+#include "MacWindow.h"
 static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
-struct Host : PanelHost { Instrument ins; int edits = 0, dirty = 0, played = -1; void playNote(int n, float vel) override { played = vel > 0 ? n : -1; } Instrument& instrument() override { return ins; } void beginEdit(int) override {} void edit(int p, float n) override { ins.synth.set(p, n); ++edits; } void endEdit(int) override {} void stateChanged() override { ++dirty; } void setMulticore(bool on) override { ins.synth.setMulticore(on); } void resized(int, int) override {} bool usesPitchWheel() const override { return true; } };
-static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
 @interface HostKeys : NSView // a view of the host's that has the computer's keys: the space bar starts its song
 @end
 @implementation HostKeys
 - (BOOL)acceptsFirstResponder { return YES; }
-@end
-@interface Wheel : NSObject { @public NSPoint at; CGFloat dy, dx; NSUInteger held, rolls; BOOL soft, natural; } // an event that nobody can make without a mouse: only what the window asks of it
-@end
-@implementation Wheel
-- (NSPoint)locationInWindow { return at; }
-- (CGFloat)deltaY { return dy; }
-- (CGFloat)scrollingDeltaY { return dy; }
-- (CGFloat)deltaX { return dx; }
-- (CGFloat)scrollingDeltaX { return dx; }
-- (BOOL)hasPreciseScrollingDeltas { return soft; }
-- (BOOL)isDirectionInvertedFromDevice { return natural; } // the Mac's "natural" scrolling, on from the start: it turns every number round
-- (NSUInteger)modifierFlags { return held; }
-- (NSUInteger)momentumPhase { return rolls; }
 @end
 @interface Dragged : NSObject { @public NSPasteboard* board; } // a file held over the window
 @end
@@ -130,6 +104,21 @@ int main(int argc, char** argv) {
         [w makeFirstResponder:host]; click(414, 36); pump(.1); ok = box() && [w firstResponder] == host; ok &= search(); click(420, 163); pump(.1); ok &= [w firstResponder] == host; ok &= search(); click(757, 36); pump(.1); ok &= !box() && [w firstResponder] == host;
         click(845, 36); click(558, 118); pump(.1); ok &= box() && [w firstResponder] == host; ok &= search(); click(150, 190 + 21 * 3); pump(.1); ok &= [w firstResponder] == host; check(ok, "a search box takes the keys when it is clicked, on Presets and on Axechops, and gives them back after a click elsewhere");
         ok = search(); [host removeFromSuperview]; [host release]; click(757, 36); pump(.1); ok &= !box() && [w firstResponder] == w; check(ok, "nobody gets them if that view has gone meanwhile"); [other removeFromSuperview]; [other release]; }
+    { // The window draws only what has moved, and AppKit keeps the rest: one call for the box around all the parts that were asked for, and nothing gets through beside them. After a chord, a phrase and the mouse
+      // it must look like one that is drawn as a whole. Until 1.16 a Mac drew all of the window for every move of the level meter
+        Parts parts(v); auto render = [&] { float l[512], r[512]; for (int i = 0; i < 3; ++i) s.render(l, r, 512); }; auto ms = [] { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
+        struct { const char* name; std::vector<NSPoint> to; } const pages[] = {{"Presets", {{715, 36}}}, {"Synth", {{789, 36}}}, {"a wave", {{789, 36}, {450, 140}}}, {"Unison", {{789, 36}, {336, 81}}}, {"Morph", {{940, 36}}}, {"FX", {{1005, 36}}}, {"the bands", {{1005, 36}, {792, 474}}}, {"Sequence", {{845, 36}, {156, 108}}}, {"Arpeggiator", {{845, 36}, {328, 108}}}, {"Axechops", {{845, 36}, {558, 118}}}};
+        std::string costs, wrong, edges; s.set(CMix, .6f); s.set(RvMix, .3f); s.set(O2Level, .5f); s.set(MMode, 1); int voices[3];
+        for (auto& p : pages) {
+            Sheet kept(v), once(v); for (auto& q : p.to) { click(q.x, q.y); parts.paint(kept); } const bool phrase = &p == pages + 9, live = &p == pages + 5; if (phrase) click(640, 108); for (int k = 0; k < 3; ++k) { VoiceInput in; in.pitchCents = k ? 6000.f + 300 * k : 4800.f; in.gainL = in.gainR = .7f; voices[k] = s.noteOn(in); }
+            double busy = 0; for (int i = 0; i < 40; ++i) { render(); const double t = ms(); parts.tick(kept); if (i > 9) busy += ms() - t; if (live) usleep(12000); }
+            for (int k = 0; k < 230; ++k) { [v mouseMoved:ev(NSMouseMoved, 20 + 37 * (k * 3 % 29), 20 + 31 * (k * 3 / 29), 0, 0)]; parts.paint(kept); if (k % 20 == 0) { render(); parts.tick(kept); } } [v mouseExited:ev(NSMouseMoved, 0, 0, 0, 0)]; for (int i = 0; i < 60; ++i) { parts.tick(kept); if (live) usleep(25000); }
+            const double t = ms(); parts.fresh(once); const double full = ms() - t; const int n = kept.apart(once); char line[120]; snprintf(line, sizeof line, "%s%s %.1f of %.1f", costs.empty() ? "" : ", ", p.name, busy / 30, full); costs += line; if (kept.single && argc > 1) { kept.save(argv[1] + std::string(p.name) + " in parts.png"); once.save(argv[1] + std::string(p.name) + " as a whole.png"); } // to look at
+            if (kept.single) { snprintf(line, sizeof line, " %s %d (%d alone) in %d..%d x %d..%d", p.name, n, kept.single, kept.box[0], kept.box[2], kept.box[1], kept.box[3]); (n ? wrong : edges) += line; }
+            if (phrase) click(728, 108); for (int k : voices) s.noteOff(k); for (int i = 0; i < 60; ++i) render(); Parts::asked.clear();
+        }
+        printf("      what moves while a chord sounds, in ms, and all of the page: %s\n", costs.c_str()); if (!edges.empty()) printf("      single pixels that differ:%s\n", edges.c_str()); if (!wrong.empty()) printf("      squares of pixels that differ:%s\n", wrong.c_str()); check(wrong.empty(), "on every page, drawing what changed leaves the same picture as drawing everything");
+        s.set(CMix, 0); s.set(RvMix, 0); s.set(MMode, 0); click(789, 36); } [v setNeedsDisplay:YES]; pump(.1);
     { // FL's version, the VST3 and other plugins of ours may be loaded together, and Objective-C knows a class by its name alone: ours all have the plugin's own name in them
         int n = objc_getClassList(nullptr, 0), shared = 0; Class* all = (Class*)std::calloc(n, sizeof(Class)); n = std::min(n, objc_getClassList(all, n)); for (int i = 0; i < n; ++i) if (!std::strncmp(class_getName(all[i]), "TAPPARSAW", 9)) { ++shared; printf("      %s\n", class_getName(all[i])); } std::free(all); check(n > 100 && !shared, "no class of the window has a name that another plugin of ours uses"); }
     p->destroy(); check([[[w contentView] subviews] count] == 0, "closes"); for (int i = 0; i < 20; ++i) { Panel* q = Panel::create([w contentView], h); pump(.04); q->destroy(); } check(true, "20 reopenings"); pump(.2);

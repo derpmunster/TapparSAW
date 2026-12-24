@@ -18,7 +18,8 @@ struct Area { int x = 0, y = 0, w = 0, h = 0; }; // window pixels
 struct PanelEvents {
     virtual ~PanelEvents() = default;
     // Draws what changed into a picture that is kept between calls. `fresh`: the picture is new, so all of it. Returns what it drew.
-    virtual Area onPaint(Gdiplus::Graphics&, bool fresh) = 0;
+    virtual std::vector<Area> onPaint(Gdiplus::Graphics&, bool fresh) = 0;
+    virtual void onPaintPart(Gdiplus::Graphics&, const Area& part) = 0; // for a system that keeps the picture itself: draws what is in this part, and nothing outside it counts as drawn (1.17)
     virtual void onTimer() = 0;
     virtual void onDown(float x, float y, bool shift, bool ctrl, bool twice) = 0;
     virtual void onMove(float x, float y, bool shift) = 0;

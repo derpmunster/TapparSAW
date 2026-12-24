@@ -602,3 +602,19 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
   - *No drawing handles left.* Windows gives a program 10,000 of them, which a project with a great many plugin windows can use up. A window opened just then stayed black for good, even when others had been closed. It asks again at every tick until it has its picture now. The window test takes all handles away and gives them back.
 - **Documents on a drive or a server that is away**: Windows checks the folder, fails and gives no name at all, so own presets went to `TapparSAW\Presets` beside whatever the host had open last. The name is taken unchecked now, and saving says that it didn't work.
 - Three small warnings of Microsoft's compiler are gone.
+
+### 2026-12-24, 16:50 to 18:10 UTC: a lighter synth, the same to the sample
+
+"Keep CPU and memory low" is one of the project's rules, and 1.17 had grown 3.5 % heavier than 1.16. A profile over all presets said where the time goes: the filters 17 %, the reverb 9 %, the maths library 11 %, and 6 % only to look which of the knobs had moved. Fourteen steps, after each one a sum over every bit of what all 1,343 presets play (four sample rates, blocks of any length, bends, moving knobs, note ends): always the same as before.
+
+- **Four notes of a chord go through the filter side by side**, until now two. The low cut goes with them, in the same loop.
+- **The knobs are gone through only when one was turned**, not 3,000 times a second.
+- **The reverb** writes and reads its eight long lines a whole step at a time, and works its settings out again only when a knob has moved: 36 to 21 billionths of a second for each sample, 52 to 30 for the pianos' denser one.
+- **Oscillators** make four samples of one copy at a time, so numbers no longer have to be gathered from four places.
+- **Brass, strings and winds, the partials of pianos and plucked instruments, a guitar's other strings that ring along, a Morph recording's body**: eight at a time. Each sample of theirs waits for the one before, and the processor did nothing meanwhile.
+- **Four numbers from four places** were written one by one and loaded together all over the engine, which makes an Intel processor wait. They go straight into the vector now.
+- Two things that promised more were not worth their code: the 24 bells of a Morph recording in a wave of four (a tenth of a percent of a core), and keeping each partial's fade while only the pitch moves (a tenth more memory).
+- **What it comes to**, built with the flags of a release, over 156 presets that both versions have, a chord held for a second: 1.85 % of a core with 1.16.0, 1.39 % now, a quarter less; the dearest 3.6 % then and 3.0 % now. `bash dev/speed.sh v1.16.0` measures it, with any version and whatever compiler the machine has.
+- **Apple's processors run other code** (NEON), which until now nobody saw before GitHub's Mac. `bash dev/arm.sh` plays the presets on an ARM processor that qemu imitates and on this one: all 1,343 the same to the last bit. On a real Mac the last digit is another one, because Apple's compiler joins a times b plus c into one step.
+- Projects saved by 1.16.0: 1,291 the same to the sample, 0 not.
+- Microsoft's address sanitizer is out of the workflow's look again: it takes 15 minutes to build and slows the tests so much that they fail for it, and the walls see the same.

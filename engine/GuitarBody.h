@@ -34,7 +34,7 @@ struct GuitarBody {
 // the energy between the partials from .15 to .8 s): real guitars keep -25 to -35 dB there, the model had -40 to -55.
 struct GuitarChamber {
     static constexpr int kLines = 8; int len = 512; std::vector<float> line = std::vector<float>(kLines * 512, 0.f); int pos = 0; float lp[kLines] = {}, mid = 0, under = 0; bool busy = false, wasEven = true; int was = -1; double wasSr = 0;
-    static constexpr int kStrParts = 7, kRes = 6 * kStrParts + 6; // six strings' partials, then the body's modes
+    static constexpr int kStrParts = 7, kModeAt = 44, kRes = kModeAt + 8; // six strings' partials, then the body's modes, in fours
     float zr[kRes] = {}, zi[kRes] = {}, cr[kRes] = {}, ci[kRes] = {}, drive[kRes] = {}, side[kRes] = {}; int nStr = 0, nBody = 0; float envFast = 0, envSlow = 0, shake = 0; uint32_t dice = 1;
 #ifdef TAPPARSAW_BENCH
     float kSymp = std::getenv("GSYMP") ? (float)std::atof(std::getenv("GSYMP")) : 7e-4f, kModes = std::getenv("GMODES") ? (float)std::atof(std::getenv("GMODES")) : 4e-4f, kShake = std::getenv("GSHAKE") ? (float)std::atof(std::getenv("GSHAKE")) : 25;
@@ -45,7 +45,7 @@ struct GuitarChamber {
     void prepare(double sr) { int n = 512; while (n < .0061 * sr) n *= 2; if (n != len) { len = n; line.assign(kLines * n, 0.f); pos = 0; } } // the longest path is 6 ms: until 1.16 it was cut at 512 samples, which made a steel guitar at 192 kHz hollow and 6 dB quieter
     void clear() { std::fill(line.begin(), line.end(), 0.f); std::fill(lp, lp + kLines, 0.f); std::fill(zr, zr + kRes, 0.f); std::fill(zi, zi + kRes, 0.f); mid = under = envFast = envSlow = shake = 0; busy = false; }
     void setup(const GuitarKind::Kind& K, int model, double sr, bool even) { // a resonance adds up sample by sample, so at 96 kHz it gets twice the kicks of 48: `even` weighs them (1.17), projects from before keep it as it was
-        const float each = even ? 48000 / (float)sr : 1; nStr = nBody = 0; const bool acoustic = K.electric == 0 || K.electric == 3;
+        const float each = even ? 48000 / (float)sr : 1; nStr = nBody = 0; for (float* a : {cr, ci, drive, side}) std::fill(a, a + kRes, 0.f); const bool acoustic = K.electric == 0 || K.electric == 3;
         for (int s = 0; s < K.strings; ++s) { const float hz = 440 * std::exp2((K.open[s] - 69) / 12), B = K.stiff[s], tau = K.loss > 0 ? 1.2f : byKey(K.open[s], K.tau, K.per) * (K.electric ? .6f : 1.2f); // open: it rings a little longer than a fretted note; on an electric, the jazz box too, the hand and the bridge still it sooner
             for (int p = 1; p <= kStrParts; ++p) { const float f = hz * p * std::sqrt((1 + B * p * p) / (1 + B)); if (f > .45f * sr) break;
                 const float rate = 6.9f / tau * (1 + (f / K.fd) * (f / K.fd)), r = std::exp(-rate / (float)sr), w = 6.2832f * f / (float)sr;
@@ -53,9 +53,25 @@ struct GuitarChamber {
                 const float couple = acoustic ? std::min(GuitarBody::shape(K, f, 1), 1.4f) : .7f; // the bridge passes what the body passes (capped: the air resonance must not boom); a solid body a little of everything
                 drive[i] = each * kSymp * couple / std::sqrt((float)p); side[i] = (s - (K.strings - 1) * .5f) / (K.strings - 1) * .6f; } } // the low strings a little left, the high ones right
         if (acoustic) for (int b = 0; b < 6 && nBody < 6; ++b) { const float f = K.body[b][0], q = K.body[b][1], dB = K.body[b][2]; if (f <= 0 || dB <= 0 || f > .45f * sr) continue;
-            const float r = std::exp(-3.14159f * f / (3 * q) / (float)sr), w = 6.2832f * f / (float)sr; const int i = 6 * kStrParts + nBody++; // the mode rings three times longer than its width in the per-voice filter says: wood, not an equalizer
+            const float r = std::exp(-3.14159f * f / (3 * q) / (float)sr), w = 6.2832f * f / (float)sr; const int i = kModeAt + nBody++; // the mode rings three times longer than its width in the per-voice filter says: wood, not an equalizer
             cr[i] = r * std::cos(w); ci[i] = r * std::sin(w); drive[i] = each * kModes * (std::exp2(dB / 6.02f) - 1); side[i] = 0; }
         std::fill(zr, zr + kRes, 0.f); std::fill(zi, zi + kRes, 0.f);
+    }
+    static constexpr int kSome = 64; // samples at a time
+    // `count` resonances from `at` on, each turning and fading, kicked by x; their sum on the left and on the right. Eight go side by side, since each sample waits for the one before.
+    void ring(int at, int count, const float* x, float still, float* L, float* R, int n) {
+        for (int i = 0; i < n; i += 4) { F4(0.f).store(L + i); F4(0.f).store(R + i); } const F4 keep(still);
+        struct Four { F4 a, b; const F4 c, s, k; F4 next(F4 x, F4 keep) { const F4 a2 = (a * c - b * s) * keep + k * x; b = (a * s + b * c) * keep; a = a2; return b; } };
+        auto four = [&](int j) { return Four{F4::load(zr + j), F4::load(zi + j), F4::load(cr + j), F4::load(ci + j), F4::load(drive + j)}; };
+        for (int j = at; j < at + count; j += 8) {
+            const bool both = j + 4 < at + count; Four p = four(j), q = both ? four(j + 4) : p;
+            for (int i = 0; i < n; i += 4) { // four samples of eight resonances, turned round into eight rows of four samples, which are added up one after the other
+                F4 y[8] = {}; const int m = std::min(4, n - i); for (int k = 0; k < m; ++k) { const F4 in(x[i + k]); y[k] = p.next(in, keep); if (both) y[4 + k] = q.next(in, keep); }
+                F4 l = F4::load(L + i), r = F4::load(R + i); turn4(y[0], y[1], y[2], y[3]); if (both) turn4(y[4], y[5], y[6], y[7]);
+                for (int k = 0; k < (both ? 8 : 4); ++k) { l = l + y[k] * F4(1 - side[j + k]); r = r + y[k] * F4(1 + side[j + k]); } l.store(L + i); r.store(R + i);
+            }
+            p.a.store(zr + j); p.b.store(zi + j); if (both) { q.a.store(zr + j + 4); q.b.store(zi + j + 4); }
+        }
     }
     void process(float* L, float* R, int n, int model, float body, float mute, double sr, FretHand* hand = nullptr, bool low = false, bool even = true) {
         const bool guitar = familyOf(model) == FamGuitar; if (!guitar || model == MBass) { if (hand && guitar) hand->holding = false; if (busy) { std::fill(line.begin(), line.end(), 0.f); std::fill(lp, lp + kLines, 0.f); mid = under = 0; std::fill(zr, zr + kRes, 0.f); std::fill(zi, zi + kRes, 0.f); busy = false; } return; }
@@ -74,12 +90,14 @@ struct GuitarChamber {
         // what kicks them is the stroke, not the held tone: the drive follows the signal only while it rises (a fast envelope over a slow one), with a
         // little of the steady tone left in, so a partial that lands on another string's pumps it a bit, as it does, without running away
         const float fa = 1 - std::exp(-1 / (.001f * (float)sr)), fr = 1 - std::exp(-1 / (.008f * (float)sr)), sl = 1 - std::exp(-1 / (.06f * (float)sr));
-        if (symp > 0 || modes > 0) for (int i = 0; i < n; ++i) { const float x = .5f * (L[i] + R[i]), ax = std::fabs(x);
-            envFast += (ax - envFast) * (ax > envFast ? fa : fr); envSlow += (envFast - envSlow) * sl; const float kick = std::min(1.f, .05f + 3 * std::max(0.f, envFast - envSlow) / (envFast + 1e-5f)); float xd = x * (solid ? .1f * kick : kick), oL = 0, oR = 0;
-            if (shake > 1e-3f) { dice = dice * 1664525u + 1013904223u; xd += kShake * hiss * shake * envFast * ((int32_t)dice * 4.6566e-10f); shake *= shakeFall; }
-            for (int j = 0; j < nStr; ++j) { const float a = (zr[j] * cr[j] - zi[j] * ci[j]) * still + drive[j] * xd; zi[j] = (zr[j] * ci[j] + zi[j] * cr[j]) * still; zr[j] = a; oL += zi[j] * (1 - side[j]); oR += zi[j] * (1 + side[j]); }
-            L[i] += symp * oL; R[i] += symp * oR;
-            if (nBody) { float o = 0; for (int j = 6 * kStrParts; j < 6 * kStrParts + nBody; ++j) { const float a = zr[j] * cr[j] - zi[j] * ci[j] + drive[j] * xd; zi[j] = zr[j] * ci[j] + zi[j] * cr[j]; zr[j] = a; o += zi[j]; } L[i] += modes * o; R[i] += modes * o; } }
+        if (symp > 0 || modes > 0) for (int from = 0; from < n; from += kSome) {
+            const int m = std::min(kSome, n - from); float *l = L + from, *r = R + from; alignas(16) float kicks[kSome] = {}, oL[kSome], oR[kSome];
+            for (int i = 0; i < m; ++i) { const float x = .5f * (l[i] + r[i]), ax = std::fabs(x);
+                envFast += (ax - envFast) * (ax > envFast ? fa : fr); envSlow += (envFast - envSlow) * sl; const float kick = std::min(1.f, .05f + 3 * std::max(0.f, envFast - envSlow) / (envFast + 1e-5f)); kicks[i] = x * (solid ? .1f * kick : kick);
+                if (shake > 1e-3f) { dice = dice * 1664525u + 1013904223u; kicks[i] += kShake * hiss * shake * envFast * ((int32_t)dice * 4.6566e-10f); shake *= shakeFall; } }
+            ring(0, nStr, kicks, still, oL, oR, m); for (int i = 0; i < m; ++i) { l[i] += symp * oL[i]; r[i] += symp * oR[i]; }
+            if (nBody) { ring(kModeAt, nBody, kicks, 1, oL, oR, m); for (int i = 0; i < m; ++i) { l[i] += modes * oL[i]; r[i] += modes * oL[i]; } }
+        }
         if (!acoustic) { busy = true; return; }
         const int k = GuitarKind::kindOf(model); // size (of a dreadnought), ring in s, where it dulls, how full below 400 Hz, and how much at Body 1
         static const float size[GuitarKind::kKinds] = {1.f, 1.05f, .8f, 1.05f, 1, 1, 1.1f, .5f, .55f, .6f}, rt[GuitarKind::kKinds] = {.35f, .33f, .25f, .33f, 0, 0, .3f, .13f, .14f, .1f},

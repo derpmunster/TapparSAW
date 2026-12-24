@@ -73,8 +73,7 @@ inline const char* const kFamilies[] = {"", "Electric piano", "Piano", "Plucked"
 
 // sin(2 pi t) for t in cycles, four at once. Odd polynomial on a quarter wave: error under 2e-6.
 inline F4 sinCycles(F4 t) {
-    alignas(16) float a[4]; t.store(a); for (float& x : a) x -= std::floor(x + .5f); // -0.5..0.5
-    const F4 u = F4::load(a) * F4(2.f), au = abs4(u), q = withSign(min4(au, F4(1.f) - au), u), z = q * q; // sin(pi u) = sin(pi q)
+    const F4 u = (t - floor4(t + F4(.5f))) * F4(2.f), au = abs4(u), q = withSign(min4(au, F4(1.f) - au), u), z = q * q; // sin(pi u) = sin(pi q)
     return q * (F4(3.14159265f) + z * (F4(-5.16771278f) + z * (F4(2.55016404f) + z * (F4(-.59926453f) + z * F4(.08214589f)))));
 }
 inline float sinCycles1(float t) { alignas(16) float a[4] = {t, 0, 0, 0}; sinCycles(F4::load(a)).store(a); return a[0]; }
@@ -160,41 +159,49 @@ struct Modes {
         if (hz == tunedHz && up == damped && rate == sr) return;
         tunedHz = hz; damped = up; sr = rate; const float per = (float)(1 / rate), top = .46f, share = (float)(48000 / rate); even = even && rate > 48001;
         for (int k = 0; k < live; k += 4) {
-            alignas(16) float t[4], d[4];
-            for (int j = 0; j < 4; ++j) { const int i = k + j; t[j] = std::min(hz * ratio[i] * per, top); d[j] = std::exp(-(up ? gone[i] : held[i]) * per) * (hz * ratio[i] * per < top ? 1.f : 0.f); }
-            const F4 w = F4::load(t), c = sinCycles(w + F4(.25f)), s = sinCycles(w); F4 r = F4::load(d);
+            auto stays = [&](int i) { return hz * ratio[i] * per < top ? std::exp(-(up ? gone[i] : held[i]) * per) : 0.f; }; // of its size, from sample to sample; what lies too high is silent
+            const F4 w = min4(F4(hz) * F4::load(ratio + k) * F4(per), F4(top)), c = sinCycles(w + F4(.25f)), s = sinCycles(w); F4 r = F4::of(stays(k), stays(k + 1), stays(k + 2), stays(k + 3));
             if (even) { const F4 v = w * F4(1 / share), c2 = sinCycles(v + F4(.25f)), s2 = sinCycles(v); r = r * (F4(1.5f) - F4(.5f) * (c * c + s * s)) * (F4(1.f) + F4(.5f * share) * (c2 * c2 + s2 * s2 - F4(1.f))); } // as long as it should be, times what 48 kHz adds in the same time
             (r * c).store(cr + k); (r * s).store(ci + k);
         }
     }
-    // Adds the partials' sum to out, times gain. Every 64 samples the top ones that have died away are dropped.
+    // Adds the partials' sum to out, times gain. The top ones that have died away are dropped. Each sample needs the one before it, so eight partials go side by side for the price of four.
     void run(float* out, int len, float gain) {
         if (!live) return;
-        alignas(16) F4 acc[16] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)};
+        F4 acc[16] = {};
         for (int k = 0; k < live; k += 4) {
+            if (k + 4 < live && !wait[k / 4] && !wait[k / 4 + 1]) { Turning<F8> t(*this, k); for (int i = 0; i < len; ++i) addTo(acc[i], t.next()); t.keep(*this, k); k += 4; continue; }
             int from = 0; if (int& w = wait[k / 4]) { if (w >= len) { w -= len; continue; } from = w; w = 0; }
-            F4 a = F4::load(re + k), b = F4::load(im + k); const F4 c = F4::load(cr + k), s = F4::load(ci + k);
-            for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; acc[i] = acc[i] + b; }
-            a.store(re + k); b.store(im + k);
+            Turning<F4> t(*this, k); for (int i = from; i < len; ++i) addTo(acc[i], t.next()); t.keep(*this, k);
         }
-        for (int i = 0; i < len; ++i) { alignas(16) float t[4]; acc[i].store(t); out[i] += gain * (t[0] + t[1] + t[2] + t[3]); }
-        while (live > 0) { float e = 0; for (int j = live - 4; j < live; ++j) e = std::max(e, re[j] * re[j] + im[j] * im[j]); if (e > 1e-12f) break; live -= 4; }
+        alignas(16) float sum[16]; across(acc, sum, len); for (int i = 0; i < len; ++i) out[i] += gain * sum[i];
+        drop();
     }
     // As run, with each partial placed by its pan: mid into m, side into sd (left = m + sd, right = m - sd).
     void runStereo(float* m, float* sd, int len, float gain) {
         if (!live) return;
-        alignas(16) F4 acc[16] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)}, accS[16] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)};
+        F4 acc[16] = {}, accS[16] = {};
         for (int k = 0; k < live; k += 4) {
+            const F4 p = F4::load(side + k);
+            if (k + 4 < live && !wait[k / 4] && !wait[k / 4 + 1] && up[k / 4] == 1 && up[k / 4 + 1] == 1) { const F8 both = F8::load(side + k); Turning<F8> t(*this, k); for (int i = 0; i < len; ++i) { const F8 y = t.next(); addTo(acc[i], y); addTo(accS[i], y * both); } t.keep(*this, k); k += 4; continue; }
             int from = 0; if (int& w = wait[k / 4]) { if (w >= len) { w -= len; continue; } from = w; w = 0; }
-            F4 a = F4::load(re + k), b = F4::load(im + k); const F4 c = F4::load(cr + k), s = F4::load(ci + k), p = F4::load(side + k);
-            if (up[k / 4] != 1) { float e = up[k / 4]; const float by = upBy[k / 4]; for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; e += (1 - e) * by; const F4 x = b * F4(e); acc[i] = acc[i] + x; accS[i] = accS[i] + x * p; } up[k / 4] = std::fabs(e - 1) < .0005f ? 1.f : e; }
-            else for (int i = from; i < len; ++i) { const F4 a2 = a * c - b * s; b = a * s + b * c; a = a2; acc[i] = acc[i] + b; accS[i] = accS[i] + b * p; }
-            a.store(re + k); b.store(im + k);
+            Turning<F4> t(*this, k);
+            if (up[k / 4] != 1) { float e = up[k / 4]; const float by = upBy[k / 4]; for (int i = from; i < len; ++i) { const F4 b = t.next(); e += (1 - e) * by; const F4 x = b * F4(e); addTo(acc[i], x); addTo(accS[i], x * p); } up[k / 4] = std::fabs(e - 1) < .0005f ? 1.f : e; }
+            else for (int i = from; i < len; ++i) { const F4 b = t.next(); addTo(acc[i], b); addTo(accS[i], b * p); }
+            t.keep(*this, k);
         }
-        for (int i = 0; i < len; ++i) { alignas(16) float t[4], u[4]; acc[i].store(t); accS[i].store(u); m[i] += gain * (t[0] + t[1] + t[2] + t[3]); sd[i] += gain * (u[0] + u[1] + u[2] + u[3]); }
-        while (live > 0) { float e = 0; for (int j = live - 4; j < live; ++j) e = std::max(e, re[j] * re[j] + im[j] * im[j]); if (e > 1e-12f) break; live -= 4; }
+        alignas(16) float sum[16], sumS[16]; across(acc, sum, len); across(accS, sumS, len); for (int i = 0; i < len; ++i) { m[i] += gain * sum[i]; sd[i] += gain * sumS[i]; }
+        drop();
     }
     bool quiet() const { return live == 0; }
+
+private:
+    template <class V> struct Turning { // four or eight partials on their way
+        V a, b; const V c, s; Turning(const Modes& m, int k) : a(V::load(m.re + k)), b(V::load(m.im + k)), c(V::load(m.cr + k)), s(V::load(m.ci + k)) {}
+        V next() { const V a2 = a * c - b * s; b = a * s + b * c; a = a2; return b; }
+        void keep(Modes& m, int k) const { a.store(m.re + k); b.store(m.im + k); }
+    };
+    void drop() { while (live > 0) { float e = 0; for (int j = live - 4; j < live; ++j) e = std::max(e, re[j] * re[j] + im[j] * im[j]); if (e > 1e-12f) break; live -= 4; } }
 };
 
 // A small noise source: white noise through a state-variable band-pass, for hammers, picks, bows and breath.
@@ -401,12 +408,14 @@ struct Held {
             if (fam == FamWind && k[4] > 0) g *= 1 - .45f * k[4] * (.5f + .5f * std::sin(6.2832f * K.wobbleHz * t + q.trem)); // Flutter or Growl
             if (model == MFlute) g *= 1 + .04f * vibIn * k[3] * std::sin(q.vib); // a flute's vibrato is in its breath, so in its loudness too
             const double inc = f0 * std::exp2(cents / 1200) * per; const int n = p ? std::min(top, 16) : top; // the other players carry the lower harmonics
-            for (int i = 0; i < len; i += 4) {
-                alignas(16) float th[4]; for (int j = 0; j < 4; ++j) th[j] = (float)(q.ph + (i + j) * inc - std::floor(q.ph + (i + j) * inc));
-                const F4 ph = F4::load(th), s1 = sinCycles(ph), c2 = sinCycles(ph + F4(.25f)) * F4(2.f); F4 sPrev(0.f), sNow = s1, acc = s1 * F4(amp[0]);
-                for (int h = 1; h < n; ++h) { const F4 next = c2 * sNow - sPrev; sPrev = sNow; sNow = next; acc = acc + next * F4(amp[h]); }
-                alignas(16) float a4[4]; acc.store(a4); for (int j = 0; j < 4 && i + j < len; ++j) x[i + j] += g * a4[j];
-            }
+            struct Four { // four samples: each harmonic comes from the two below it, which takes the processor a while, so all sixteen samples of a step go through them side by side
+                F4 now, twice, before, sum;
+                Four(F4 ph, float a) : now(sinCycles(ph)), twice(sinCycles(ph + F4(.25f)) * F4(2.f)), before(0.f), sum(now * F4(a)) {}
+                void next(F4 a) { const F4 y = twice * now - before; before = now; now = y; sum = sum + y * a; }
+            };
+            auto turns = [&](int i) { auto turn = [&](int j) { const double at = q.ph + (i + j) * inc; return (float)(at - (int)at); }; return F4::of(turn(0), turn(1), turn(2), turn(3)); }; // never below 0
+            Four a(turns(0), amp[0]), b(turns(4), amp[0]), c(turns(8), amp[0]), d(turns(12), amp[0]); for (int h = 1; h < n; ++h) { const F4 by(amp[h]); a.next(by); b.next(by); c.next(by); d.next(by); }
+            const F4 all(g); int i = 0; for (const F4 y : {a.sum, b.sum, c.sum, d.sum}) { (F4::load(x + i) + all * y).store(x + i); i += 4; }
             q.ph += len * inc; q.ph -= std::floor(q.ph);
         }
         // breath or bow noise, louder at the start

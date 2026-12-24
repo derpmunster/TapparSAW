@@ -35,7 +35,7 @@ public:
     Compressor& compressor() { return fx.comp; } // solo and meters
 
     // any thread
-    void set(int p, float n) { if (p >= 0 && p < NumParams && n == n) norm[p] = std::clamp(n, 0.f, 1.f); } // what is no number changes nothing: it would never leave the sound again
+    void set(int p, float n) { if (p >= 0 && p < NumParams && n == n) { norm[p] = std::clamp(n, 0.f, 1.f); turns.fetch_add(1, std::memory_order_release); } } // what is no number changes nothing: it would never leave the sound again
     float get(int p) const { return norm[p]; }
 
     static inline std::atomic<int> rescued{0}; // how often startOver() was needed, in all synths: the tests want none
@@ -683,8 +683,9 @@ private:
         const bool parallel = lanes > 1 && jobs >= 4 && jobs * n >= 1024; // below that, waking helpers costs more than it saves
         const int used = parallel ? lanes : 1;
         for (int l = 0; l < used; ++l) { std::memset(mixBuf[l], 0, sizeof(float) * kBlock * (bodies[l] ? 4 : 2)); bodies[l] = false; } // synth left and right, then the bodies
-        auto job = [](void* c, int index, int lane) { static_cast<Synth*>(c)->pair(index * 2, lane); };
-        const int pairs = (jobs + 1) / 2; if (parallel) workers.run(job, this, pairs); else for (int j = 0; j < pairs; ++j) pair(j * 2, 0);
+        together = parallel && jobs < 4 * lanes ? 2 : Voice::kTogether; // notes that go through the filter side by side; with few of them every helper gets some
+        auto job = [](void* c, int index, int lane) { static_cast<Synth*>(c)->group(index, lane); };
+        const int groups = (jobs + together - 1) / together; if (parallel) workers.run(job, this, groups); else for (int j = 0; j < groups; ++j) group(j, 0);
         if ((int)steps[0].v[FType] == Filter::Acid24 || patch.charge > 0) { patch.charge *= std::exp(-n / (.001f * (200 - 100 * Filter::acidPot(steps[0].v[Reso])) * (float)patch.sr)); if (patch.charge < 1e-4f) patch.charge = 0; for (int j = 0; j < jobs; ++j) patch.charge = std::max(patch.charge, voices[list[j]].charge()); } // what accents have left behind, for the next note
         for (int i = 0; i < n; ++i) { L[i] = mixBuf[0][0][i]; R[i] = mixBuf[0][1][i]; }
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
@@ -742,7 +743,7 @@ private:
         int all = 1; if (!change.compare_exchange_strong(all, 0, std::memory_order_acq_rel)) return waits ? std::min(m, 64) : m; // not all of it is there yet
         if (waits) { waits = false; take(); } return m;
     }
-    void jump() { for (int i = 0; i < NumParams; ++i) { smooth[i] = hands[i].want = hands[i].goal = norm[i]; hands[i].left = 0; } } // every knob is where it should be, at once
+    void jump() { for (int i = 0; i < NumParams; ++i) { smooth[i] = hands[i].want = hands[i].goal = norm[i]; hands[i].left = 0; } atRest = false; } // every knob is where it should be, at once
     // Nothing is heard now, and from here on it is the new sound. The keys still down are played anew in the order they were pressed, so its pianos are struck, its arpeggio or its phrase begins and a lead keeps to one
     // note; but a synth's note starts from the loudness it had, so a slow pad is there at once. What was fading away, and what a strum or the arpeggiator had added, belonged to the old sound.
     void take() {
@@ -770,11 +771,11 @@ private:
             if (at >= 0) now = lowOf[at][s]; }
         lowHz = now.hz; low.process(L, R, n, now.hz, LowTone::amount(v[LowEnd]) * LowTone::taper(now.hz) * now.amp, now.hit, (float)patch.sr);
     }
-    void pair(int first, int lane) { // one or two notes
-        const int count = std::min(2, jobs - first); VoiceInput now[2]; Voice::Work w[2];
+    void group(int index, int lane) { // a few notes, up to `together`
+        constexpr int kMost = Voice::kTogether; const int first = index * together, count = std::min(together, jobs - first); VoiceInput now[kMost]; Voice::Work w[kMost];
         for (int q = 0; q < count; ++q) { const int i = list[first + q]; now[q] = from[i]; if (seen[i] != voices[i].age) { now[q] = heard(i); seen[i] = voices[i].age; } }
         for (int s = 0, pos = 0; pos < blockN; ++s, pos += kStep) {
-            const int m = std::min(kStep, blockN - pos); const float t = (float)m / (blockRemaining - pos); int on[2], k = 0;
+            const int m = std::min(kStep, blockN - pos); const float t = (float)m / (blockRemaining - pos); int on[kMost], k = 0;
             for (int q = 0; q < count; ++q) if (voices[list[first + q]].active) on[k++] = q;
             if (!k) break;
             for (int j = 0; j < k; ++j) {
@@ -787,8 +788,8 @@ private:
                 a.gainL += (to.gainL - a.gainL) * g; a.gainR += (to.gainR - a.gainR) * g;
                 voices[i].begin(w[j], m, a, steps[s]); if (voices[i].struck) struck[s].store(true, std::memory_order_relaxed);
             }
-            Voice& v0 = voices[list[first + on[0]]]; Voice* v1 = k > 1 ? &voices[list[first + on[1]]] : nullptr;
-            Voice::filterNotes(v0, w[0], v1, v1 ? &w[1] : nullptr, m);
+            Filter::Note notes[kMost]; for (int j = 0; j < k; ++j) notes[j] = Voice::filtered(voices[list[first + on[j]]], w[j]);
+            Filter::run(notes, k, m, steps[s].hp);
             for (int j = 0; j < k; ++j) bodies[lane] |= voices[list[first + on[j]]].finish(w[j], mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, mixBuf[lane][2] + pos, mixBuf[lane][3] + pos, m, now[on[j]], steps[s]);
             if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit}; }
         }
@@ -825,7 +826,7 @@ private:
                 }
             }
         }
-        for (int i = 0; i < used; ++i) { const int q = which[i]; patch.v[q] = toReal(q, std::clamp(knob[q] + sum[i], 0.f, 1.f)); cached[q] = -1; if (stacked(q)) fresh = true; if (q == HiPass) shaped = false; }
+        for (int i = 0; i < used; ++i) { const int q = which[i]; patch.v[q] = toReal(q, std::clamp(knob[q] + sum[i], 0.f, 1.f)); if (cached[q] != -1) { cached[q] = -1; lent[numLent++] = (uint16_t)q; } if (stacked(q)) fresh = true; if (q == HiPass) shaped = false; }
         if (const float m = shape[5]; m > 0) { // Motion: two slow tides that never line up
             tide[0] += .11 * n / patch.sr; tide[1] += .27 * n / patch.sr; for (double& t : tide) t -= std::floor(t); const float x = std::sin(6.2831853f * (float)tide[0]), y = std::sin(6.2831853f * (float)tide[1]);
             patch.modOct += 1.1f * m * (.65f * x + .35f * y); patch.modPw += .12f * m * y; pan += .28f * m * (.4f * x - .6f * y); }
@@ -847,12 +848,20 @@ private:
         const float a = 1 - std::exp(-n / (.006f * (float)patch.sr)); moment += n;
         const bool keep = waiting(); if (!keep) { // while a new sound comes in, the old one keeps its knobs until it has faded out
             bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * smooth[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
-            for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
-                const float t = norm[i];
-                if (jumps(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (hands[i].at(t, n, moment, (float)patch.sr) - smooth[i]) * a; if (hands[i].left <= 0 && std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
-                const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType], (int)std::lround(smooth[InsModel] * (kNumInstruments - 1))) : smooth[i];
-                if (e != cached[i]) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); }
+            auto put = [&](int i, float e) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); };
+            // Nearly always every knob is at rest: they are gone through when one was turned, and again until a whole round has changed nothing. In between only those come back that an LFO had for the last step
+            if (const uint32_t now = turns.load(std::memory_order_acquire); atRest && now == turnsSeen) { for (int k = 0; k < numLent; ++k) put(lent[k], knob[lent[k]]); }
+            else {
+                turnsSeen = now; atRest = true;
+                for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
+                    const float t = norm[i], was = smooth[i];
+                    if (jumps(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (hands[i].at(t, n, moment, (float)patch.sr) - smooth[i]) * a; if (hands[i].left <= 0 && std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
+                    const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType], (int)std::lround(smooth[InsModel] * (kNumInstruments - 1))) : smooth[i];
+                    if (e != cached[i]) { if (cached[i] != -1) atRest = false; put(i, e); } // one that an LFO had comes back and is no turn
+                    if (smooth[i] != was || smooth[i] != t) atRest = false;
+                }
             }
+            numLent = 0;
             patch.v[SeqOn] = arpOn() || chopsOn() ? 0.f : toReal(SeqOn, knob[SeqOn]); // the arpeggiator plays the steps itself, and Axechops pauses them
             patch.punch = std::max(0.f, shape[2]) * .75f;
             for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);
@@ -957,13 +966,14 @@ private:
     std::atomic<uint32_t> seq[kSeqSteps];
     std::atomic<float> norm[NumParams];
     static constexpr int kShapes = XSpace - XTone + 1; float shape[kShapes] = {}; bool bent = false; double tide[2] = {.2, .6}; float tilt[2][2] = {}, lean[4] = {1, 1, 0, 1}; // the shape knobs, and what they do to the finished sound: lows, highs, weight, sides
+    std::atomic<uint32_t> turns{0}; uint32_t turnsSeen = 0; bool atRest = false; uint16_t lent[NumParams]; int numLent = 0; // how often a knob was turned, and what an LFO has for this step
     float smooth[NumParams] = {}, knob[NumParams] = {}, cached[NumParams]; Hand hands[NumParams], bendHand, wheelHand; int64_t moment = 0;
     Patch patch{};
     FretHand fretHand;       // the guitars' fret hand (1.12): patch.hand points here
     Voice voices[kAll];
     Patch steps[kSteps];
     alignas(64) float mixBuf[Workers::kMax + 1][4][kBlock] = {}; bool bodies[Workers::kMax + 1] = {};
-    int list[kAll] = {}, jobs = 0, blockN = 0, blockRemaining = 0;
+    int list[kAll] = {}, jobs = 0, together = 1, blockN = 0, blockRemaining = 0;
     bool multicore = false;
     struct alignas(64) Input : VoiceInput { Input& operator=(const VoiceInput& v) { VoiceInput::operator=(v); return *this; } };
     Input from[kAll], target[kAll];

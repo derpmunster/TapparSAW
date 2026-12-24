@@ -80,7 +80,7 @@ private:
     struct Svf { F4 p{0.f}, q{0.f}; Out tick(const Coef& c, F4 x) { const F4 v3 = x - q, v1 = F4(c.a1) * p + F4(c.a2) * v3, v2 = q + F4(c.a2) * p + F4(c.a3) * v3; p = F4(2.f) * v1 - p; q = F4(2.f) * v2 - q; return {v2, v1, x - F4(c.k) * v1 - v2}; } };
     struct Band { float wait = 0, env = 0, db = 0, gain = 1; };
     void tune(Coef& c, float hz) { const float g = std::tan(3.14159265f * std::min(hz / sr, .45f)); c.a1 = 1 / (1 + g * (g + c.k)); c.a2 = g * c.a1; c.a3 = g * c.a2; }
-    static F4 pairs(float a, float b, float c, float d) { const float t[4] = {a, b, c, d}; return F4::load(t); }
+    static F4 pairs(float a, float b, float c, float d) { return F4::of(a, b, c, d); }
     static F4 mixLanes(F4 a, F4 b) { float x[4], y[4]; a.store(x); b.store(y); return pairs(x[0], x[1], y[2], y[3]); } // first half of a, second half of b
     static F4 mixHigh(F4 a, F4 b) { float x[4], y[4]; a.store(x); b.store(y); return pairs(x[2], x[3], y[2], y[3]); }
     Svf f4[4]; Coef one, two; Band band[3]; float sr = 44100, low = 0, high = 0, in = 0; bool running = false, anew = false;

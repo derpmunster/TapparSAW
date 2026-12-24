@@ -113,7 +113,7 @@ public:
     enum Mode { Off, Stab, Loop };
     float position() const { return shownPos; } // 0..1 for the display
     void prepare(double rate) { if (sr != (float)rate || !ready) { sr = (float)rate; solve(); } shiftNow = 99; reset(); }
-    void reset() { std::memset(z, 0, sizeof z); std::memset(lift, 0, sizeof lift); std::memset(put, 0, sizeof put); amt = wet = 0; carry[0] = carry[1] = 0; eIn = eOut = 0; even = evenNow = 0; for (auto& e : ear) e[0] = e[1] = 0; }
+    void reset() { std::memset(z, 0, sizeof z); std::memset(lift, 0, sizeof lift); std::memset(put, 0, sizeof put); amt = wet = 0; carry[0] = carry[1] = 0; even = evenNow = 0; std::memset(ear, 0, sizeof ear); }
     void trigger() { pos = 0; fresh = true; }
 
     // `grain` breaks the map into small pieces: every band reads its own spot near the playhead and keeps jumping to new ones.
@@ -143,33 +143,34 @@ public:
         const float c = 1 - std::exp(-n / ((fresh ? 1.5f : .5f * smoothMs * (1 - .7f * grain)) * .001f * sr)); fresh = false;
         for (int b = 0; b < kBands; ++b) lift[b] += (target[b] - lift[b]) * c;
         alignas(16) float set[kBands] = {}; for (int q = 0; q < kBands; ++q) { const F4 v(lift[q] * amt); for (int b = 0; b < kBands; b += 4) (F4::load(set + b) + F4::load(mend[q] + b) * v).store(set + b); }
-        alignas(16) float step[4][kBands]; const float per = 1.f / n;
+        alignas(16) float step[4][kHalf][4]; const float per = 1.f / n; auto of = [](float (*x)[4], int b) { return &x[b % kHalf][b / kHalf * 2]; }; // a bell's own two places, left and right
         for (int b = 0; b < kBands; ++b) {
             const float s = std::clamp(set[b], -6.f, 4.f), A = std::exp2(.5f * s), k = kWidth / A, a1 = 1 / (1 + g[b] * (g[b] + k)), a2 = g[b] * a1, to[4] = {a1, a2, g[b] * a2, k * (A * A - 1)};
-            if (wet <= 0 && put[0][b] == 0) for (int j = 0; j < 3; ++j) put[j][b] = to[j];
-            for (int j = 0; j < 4; ++j) step[j][b] = (to[j] - put[j][b]) * per;
+            if (wet <= 0 && *of(put[0], b) == 0) for (int j = 0; j < 3; ++j) of(put[j], b)[0] = of(put[j], b)[1] = to[j];
+            for (int j = 0; j < 4; ++j) of(step[j], b)[0] = of(step[j], b)[1] = (to[j] - *of(put[j], b)) * per;
         }
         // 3. the sound. The upper twelve bells run beside the lower twelve, one sample behind.
-        const float toWet = (on ? 1.f : -1.f) / (.004f * sr), ec = 1 - std::exp(-1 / (.06f * sr)), evenStep = (even - evenNow) * per; constexpr int kHalf = kBands / 2;
+        const float toWet = (on ? 1.f : -1.f) / (.004f * sr), ec = 1 - std::exp(-1 / (.06f * sr)), evenStep = (even - evenNow) * per; F4 low = F4::load(ear[0]), high = F4::load(ear[1]), loud = F4::load(ear[2]);
         for (int i = 0; i < n; ++i) {
-            F4 x = [&] { const float t[4] = {L[i], R[i], carry[0], carry[1]}; return F4::load(t); }(); const F4 two(2.f);
+            F4 x = F4::of(L[i], R[i], carry[0], carry[1]); const F4 two(2.f);
             for (int b = 0; b < kHalf; ++b) {
-                auto pick = [&](int j) { float& lo = put[j][b]; float& hi = put[j][b + kHalf]; lo += step[j][b]; hi += step[j][b + kHalf]; const float t[4] = {lo, lo, hi, hi}; return F4::load(t); };
+                auto pick = [&](int j) { const F4 now = F4::load(put[j][b]) + F4::load(step[j][b]); now.store(put[j][b]); return now; };
                 const F4 a1 = pick(0), a2 = pick(1), a3 = pick(2), m1 = pick(3), s1 = F4::load(z[0][b]), s2 = F4::load(z[1][b]), v3 = x - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
                 (two * v1 - s1).store(z[0][b]); (two * v2 - s2).store(z[1][b]); x = x + m1 * v1;
             }
-            alignas(16) float o[4]; x.store(o); const float in = .5f * (carry[2] + carry[3]), out = .5f * (o[2] + o[3]); eIn += (hear(0, in) - eIn) * ec; eOut += (hear(1, out) - eOut) * ec;
+            alignas(16) float o[4]; x.store(o); const F4 heard = pair4(.5f * (carry[2] + carry[3]), .5f * (o[2] + o[3])); // what goes in and what comes out, about how the ear weighs it
+            low = low + (heard - low) * F4(.0075f); const F4 y = heard - low; high = high + (y - high) * F4(.18f); const F4 q = y + F4(.6f) * (y - high); loud = loud + (q * q - loud) * F4(ec);
             carry[0] = o[0]; carry[1] = o[1]; carry[2] = L[i]; carry[3] = R[i]; evenNow += evenStep; wet = std::clamp(wet + toWet, 0.f, 1.f); const float gain = evenGain(evenNow);
             L[i] += (o[2] * gain - L[i]) * wet; R[i] += (o[3] * gain - R[i]) * wet;
         }
         // 4. as loud as it came in, give or take the recording's own contour
+        low.store(ear[0]); high.store(ear[1]); loud.store(ear[2]); const float eIn = ear[2][0], eOut = ear[2][1];
         if (eIn > 1e-9f) { const float off = std::clamp(.5f * std::log2(eIn / std::max(eOut, eIn * 1e-5f)) + contour * amt, -3.f, 3.f); even += (off - even) * (1 - std::exp(-n / (.03f * sr))); }
     }
 
 private:
-    static constexpr float kWidth = 1 / 3.f;
+    static constexpr float kWidth = 1 / 3.f; static constexpr int kHalf = kBands / 2;
     static float evenGain(float octaves) { return std::exp2(octaves); }
-    float hear(int k, float x) { float* e = ear[k]; e[0] += (x - e[0]) * .0075f; const float y = x - e[0]; e[1] += (y - e[1]) * .18f; const float q = y + .6f * (y - e[1]); return q * q; } // about how the ear weighs it
     void tune(float shift) { for (int b = 0; b < kBands; ++b) g[b] = std::tan(3.14159265f * std::min(bandHz(b) * std::exp2(shift / 12), .44f * sr) / sr); }
     // How much each bell adds at every other bell's place, turned around: which settings give the wanted heights.
     void solve() {
@@ -182,7 +183,7 @@ private:
     }
     struct Piece { float left = 0, len = .05f, away = 0, lift = 0; } piece[kBands][2]; uint32_t dice = 77; float roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return (int32_t)dice / 2147483648.f; }
     float sr = 44100, amt = 0, wet = 0, shiftNow = 99; std::atomic<float> shownPos{0}; double pos = 0; bool fresh = false, ready = false;
-    alignas(16) float mend[kBands][kBands] = {}, z[2][kBands / 2][4] = {}, put[4][kBands] = {}; float g[kBands] = {}, lift[kBands] = {}, carry[4] = {}, ear[2][2] = {}, eIn = 0, eOut = 0, even = 0, evenNow = 0;
+    alignas(16) float mend[kBands][kBands] = {}, z[2][kHalf][4] = {}, put[4][kHalf][4] = {}, ear[3][4] = {}; float g[kBands] = {}, lift[kBands] = {}, carry[4] = {}, even = 0, evenNow = 0;
 };
 
 struct BuiltIn { const char* name; int frames; const char* data; }; // one frame per 20 ms

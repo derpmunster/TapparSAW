@@ -22,11 +22,6 @@ if(MSVC)
     add_compile_options(/Z7)
     add_link_options(/DEBUG /OPT:REF /OPT:ICF) # as small and as fast as without
   endif()
-  option(WATCH "Microsoft's address sanitizer in everything, for a test" OFF)
-  if(WATCH)
-    add_compile_options(/fsanitize=address /Od) # with its usual speed the compiler needs longer than anybody waits
-    add_link_options(/STACK:16777216)
-  endif()
 endif()
 if(WIN32)
   add_compile_definitions(_CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES NOMINMAX)

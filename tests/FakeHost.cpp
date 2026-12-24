@@ -132,16 +132,11 @@ static LONG CALLBACK crashed(EXCEPTION_POINTERS* x) {
 }
 
 static ULONG heapFlags() { static const auto f = (ULONG(NTAPI*)())(void*)GetProcAddress(GetModuleHandleA("ntdll.dll"), "RtlGetNtGlobalFlags"); return f ? f() : 0; } // 70: freed memory is marked (dev/mark.sh). 2000000: page heap, a wall behind every piece of memory (GitHub's "look")
-#ifdef __SANITIZE_ADDRESS__ // Microsoft's own, also there
-static constexpr bool watched = true;
-#else
-static constexpr bool watched = false;
-#endif
-static bool slow() { return watched || (heapFlags() & 0x2000000); } // time and memory say nothing then
+static bool slow() { return heapFlags() & 0x2000000; } // time and memory say nothing then
 
 int main(int argc, char** argv) {
-    if (!watched) AddVectoredExceptionHandler(1, crashed); { ULONG room = 1 << 16; SetThreadStackGuarantee(&room); } // room to tell of a full stack too
-    if (!watched) SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* x) -> LONG { TerminateProcess(GetCurrentProcess(), x->ExceptionRecord->ExceptionCode); return EXCEPTION_EXECUTE_HANDLER; }); // and then the end, without a debugger that waits
+    AddVectoredExceptionHandler(1, crashed); { ULONG room = 1 << 16; SetThreadStackGuarantee(&room); } // room to tell of a full stack too
+    SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* x) -> LONG { TerminateProcess(GetCurrentProcess(), x->ExceptionRecord->ExceptionCode); return EXCEPTION_EXECUTE_HANDLER; }); // and then the end, without a debugger that waits
     const char* dir = argc > 2 ? argv[2] : nullptr;
     printf("      heap flags %lx\n", heapFlags()); if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
     RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard"); // the plugins open without the keyboard until it is asked for

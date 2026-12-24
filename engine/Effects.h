@@ -22,12 +22,18 @@ struct Line { // delay line with interpolated reads
     float read(float d) const { const int i = (int)d; const float f = d - i; return at(i) + (at(i + 1) - at(i)) * f; }
 };
 
-struct Lanes { // eight channels side by side, read at eight different distances
-    static constexpr int kN = 8; std::unique_ptr<float[], Line::Free> b; int w = 0, mask = 0; bool used = false;
-    void size(int n) { int s = 1; while (s < n + 2) s <<= 1; if (b && mask == s - 1) { clear(); w = 0; return; } b.reset((float*)std::calloc((size_t)s * kN, sizeof(float))); if (!b) throw std::bad_alloc(); mask = s - 1; w = 0; used = false; }
-    void clear() { if (used) std::memset(b.get(), 0, (size_t)(mask + 1) * kN * sizeof(float)); used = false; }
-    void push(F4 x, F4 y) { used = true; float* at = b.get() + (size_t)w * kN; x.store(at); y.store(at + 4); w = (w + 1) & mask; }
-    float at(int lane, int d) const { return b[(size_t)((w - d) & mask) * kN + lane]; }
+using Step8 = float[8][kStep]; // one control step of eight channels
+struct Rows { // eight delay lines of one length, written and read a whole step at a time. The first samples of each stand once more behind its end, so a step's samples always lie in one piece
+    static constexpr int kN = 8, kOver = 2 * kStep; std::unique_ptr<float[], Line::Free> b; int len = 0, w = 0; bool used = false;
+    void size(int n) { n += 2 * kStep; if (b && len == n) { clear(); w = 0; return; } b.reset((float*)std::calloc((size_t)(n + kOver) * kN, sizeof(float))); if (!b) throw std::bad_alloc(); len = n; w = 0; used = false; }
+    void clear() { if (used) std::memset(b.get(), 0, (size_t)(len + kOver) * kN * sizeof(float)); used = false; }
+    const float* from(int row, int d) const { int at = w - d; if (at < 0) at += len; return b.get() + (size_t)row * (len + kOver) + at; } // the sample that came d before the next one, and those after it
+    void push(const float* const* x, int n) {
+        used = true;
+        if (w >= kOver && w + kStep <= len) for (int j = 0; j < kN; ++j) { float* to = b.get() + (size_t)j * (len + kOver) + w; for (int i = 0; i < n; i += 4) F4::load(x[j] + i).store(to + i); } // what lies ahead is too old to be heard again
+        else for (int j = 0; j < kN; ++j) { float* row = b.get() + (size_t)j * (len + kOver); for (int i = 0; i < n; ++i) { int at = w + i; if (at >= len) at -= len; row[at] = x[j][i]; if (at < kOver) row[len + at] = x[j][i]; } }
+        w += n; if (w >= len) w -= len;
+    }
 };
 
 // ---- equalizer: low cut, low shelf, two bells, high shelf, high cut. The window draws its curve with the same numbers.
@@ -90,12 +96,12 @@ public:
     void wake() { settle(); rested = true; } // the first note after a rest: nothing glides over from the sound before it
 
     void prepare(double rate) {
-        sr = (float)rate;
+        sr = (float)rate; room = {};
         for (auto& l : ch) l.size((int)(.05f * sr));
         for (auto& l : dl) l.size((int)(4.1f * sr));
         { int n = 2048; while (n < .0264f * sr) n *= 2; if (n != cabLen) { cabLen = n; for (auto& l : cabLine) l.assign(n, 0.f); cabPos = 0; } }
         static const float ms[8] = {31.7f, 37.3f, 41.9f, 47.1f, 53.9f, 59.3f, 67.1f, 73.7f}, ms2[8] = {34.9f, 39.7f, 44.3f, 50.7f, 56.9f, 63.1f, 70.3f, 78.9f};
-        for (int i = 0; i < 8; ++i) { base[i] = ms[i] * .001f * sr; rv[i].size((int)(base[i] * 1.7f) + 64); base2[i] = ms2[i] * .001f * sr; rv2[i].size((int)(base2[i] * 1.7f) + 64); }
+        for (int i = 0; i < 8; ++i) { base[i] = ms[i] * .001f * sr; base2[i] = ms2[i] * .001f * sr; } rv.size((int)(base[7] * 1.7f) + 64); rv2.size((int)(base2[7] * 1.7f) + 64);
         for (int k = 0; k < kRounds; ++k) diff[k].size((int)(kSpan[k] * 1.65f * .001f * sr) + 2);
         pre[0].size((int)(.03f * sr)); pre[1].size((int)(.03f * sr)); comp.prepare(rate);
         flush();
@@ -112,7 +118,7 @@ public:
             case FxPhaser: zero(phFb); for (auto& s : apz) for (float& x : s) x = 0; break;
             case FxChorus: for (auto& l : ch) l.clear(); for (float& x : chLp) x = 0; for (float& x : chAt) x = -1; break;
             case FxDelay: for (auto& l : dl) l.clear(); zero(dlLp, dlHp); for (auto& c : echo) for (Echo& e : c) e = Echo(); dlNow = -1; break;
-            case FxReverb: for (auto& l : rv) l.clear(); for (auto& l : diff) l.clear(); for (auto& l : pre) l.clear(); for (float& x : lp) x = 0; for (auto& q : rvShelf) q[0] = q[1] = 0; zero(rvIn, rvCut); rvFresh = true; wasDense = false; break;
+            case FxReverb: rv.clear(); for (auto& l : diff) l.clear(); for (auto& l : pre) l.clear(); for (float& x : lp) x = 0; for (auto& q : rvShelf) q[0] = q[1] = 0; zero(rvIn, rvCut); rvFresh = true; wasDense = false; break;
             case FxEq: for (auto& z : eqZ) z = {}; break;
             default: comp.reset();
         }
@@ -153,50 +159,66 @@ public:
     // apart from a trace in the longest halls. `dense`: a piano's room has twice as many echoes in place of the sway, or its long tail would ring on a few pitches.
     static float swayOf(int model, float decay) { return familyOf(model) == FamGuitar ? std::clamp((decay - 1.5f) / 2.5f, 0.f, 1.f) : familyOf(model) == FamPiano ? std::clamp((decay - 3.5f) / 8, 0.f, .25f) : 1.f; }
     void reverb(float* L, float* R, int n, float size, float decay, float damp, float air, float mix, float drift = 1, bool dense = false) {
-        // Air: a low shelf on the reverb alone, down to -30 dB, its corner moving from 200 to 500 Hz
-        const bool shelf = air > .001f; const float A = std::pow(10.f, -.75f * air), sg = std::tan(3.14159265f * 200 * std::exp2(1.32f * air) / sr) / std::sqrt(A), sa = 1 / (1 + sg * (sg + 1.4142f)), m1 = 1.4142f * (A - 1), m2 = A * A - 1;
-        const float sc = .4f + 1.2f * size, a = 1 - std::exp(-6.2832f * (14000 * std::exp2(-damp * 3.6f)) / sr), soft = 1 - std::exp(-6.2832f * std::min(9000 * std::exp2(-damp * 1.9f), .45f * sr) / sr), rumble = 6.2832f * 35 / sr;
+        // What the knobs come to is worked out again only when one of them has moved
+        if (air != room.air) { // Air: a low shelf on the reverb alone, down to -30 dB, its corner moving from 200 to 500 Hz
+            const float A = std::pow(10.f, -.75f * air); room.air = air; room.sg = std::tan(3.14159265f * 200 * std::exp2(1.32f * air) / sr) / std::sqrt(A); room.sa = 1 / (1 + room.sg * (room.sg + 1.4142f)); room.m1 = 1.4142f * (A - 1); room.m2 = A * A - 1;
+        }
+        if (damp != room.damp) { room.damp = damp; room.dark = 1 - std::exp(-6.2832f * (14000 * std::exp2(-damp * 3.6f)) / sr); room.soft = 1 - std::exp(-6.2832f * std::min(9000 * std::exp2(-damp * 1.9f), .45f * sr) / sr); }
+        const bool shelf = air > .001f; const float sg = room.sg, sa = room.sa, m1 = room.m1, m2 = room.m2, soft = room.soft, rumble = 6.2832f * 35 / sr, sc = .4f + 1.2f * size;
         if (rvFresh) rvSize = sc;
         rvSize += (sc - rvSize) * .02f;
+        if (rvSize != room.size || decay != room.decay) { room.size = rvSize; room.decay = decay; for (int i = 0; i < 8; ++i) { room.g[i] = std::pow(10.f, -3 * base[i] * rvSize / (decay * sr)); room.g2[i] = std::pow(10.f, -3 * base2[i] * rvSize / (decay * sr)); } }
         // where every echo of the spreading rounds falls: one per eighth of the span. While Size moves they walk there sample by sample.
         static const float place[kRounds][8] = {{.052f, .187f, .334f, .441f, .588f, .672f, .851f, .964f}, {.031f, .214f, .289f, .467f, .541f, .738f, .806f, .991f}, {.083f, .146f, .371f, .402f, .617f, .693f, .874f, .942f}};
-        for (int k = 0; k < kRounds; ++k) for (int j = 0; j < 8; ++j) { const int to = std::max(1, (int)(place[k][(j * 5 + 3 * k) & 7] * kSpan[k] * sc * .001f * sr)); int& d = reach[k][j]; d = rvFresh ? to : d + (to > d) - (to < d); }
+        if (rvFresh || room.walks || sc != room.walked) { room.walks = false; room.walked = sc; for (int k = 0; k < kRounds; ++k) for (int j = 0; j < 8; ++j) { const int to = std::max(1, (int)(place[k][(j * 5 + 3 * k) & 7] * kSpan[k] * sc * .001f * sr)); int& d = reach[k][j]; d = rvFresh ? to : d + (to > d) - (to < d); room.walks |= d != to; } }
         { const int to = (int)((3 + 9 * size) * .001f * sr) + 1; rvPre = rvFresh ? to : rvPre + (to > rvPre) - (to < rvPre); }
-        float len[8], g[8], add[8]; rvPos += .41f * n / sr; rvPos -= std::floor(rvPos); rvPos2 += .67f * n / sr; rvPos2 -= std::floor(rvPos2);
+        alignas(16) float len[8], add[8], len2[8]; rvPos += .41f * n / sr; if (rvPos >= 1) rvPos -= 1; rvPos2 += .67f * n / sr; if (rvPos2 >= 1) rvPos2 -= 1;
         const float s1 = std::sin(6.2832f * rvPos), c1 = std::cos(6.2832f * rvPos), s2 = std::sin(6.2832f * rvPos2), c2 = std::cos(6.2832f * rvPos2), sway[8] = {s1, c2, -c1, -s2, c1, s2, -s1, -c2};
-        for (int i = 0; i < 8; ++i) { const float to = base[i] * rvSize + sway[i] * .00034f * drift * sr; if (rvFresh) rvLen[i] = to; len[i] = rvLen[i]; add[i] = (to - rvLen[i]) / n; rvLen[i] = to; g[i] = std::pow(10.f, -3 * base[i] * rvSize / (decay * sr)); }
-        float len2[8], g2[8]; if (dense) { if (!wasDense) { for (auto& l : rv2) l.clear(); std::fill(lp2, lp2 + 8, 0.f); } for (int i = 0; i < 8; ++i) { len2[i] = base2[i] * rvSize - sway[i] * .00034f * drift * sr; g2[i] = std::pow(10.f, -3 * base2[i] * rvSize / (decay * sr)); } } wasDense = dense;
-        rvFresh = false; static const float turn1[4] = {1, -1, -1, 1}, turn2[4] = {-1, -1, 1, 1}; const F4 t1 = F4::load(turn1), t2 = F4::load(turn2);
-        for (int i = 0; i < n; ++i) {
-            pre[0].push(L[i]); pre[1].push(R[i]); float x[2] = {pre[0].at(rvPre), pre[1].at(rvPre)};
-            for (int c = 0; c < 2; ++c) { rvIn[c] += (x[c] - rvIn[c]) * soft; rvCut[c] += (rvIn[c] - rvCut[c]) * rumble; x[c] = rvIn[c] - rvCut[c]; }
-            alignas(16) const float in[4] = {x[0], x[1], x[0], x[1]}; F4 p = F4::load(in), q = p * t1;
-            for (int k = 0; k < kRounds; ++k) {
-                diff[k].push(p, q); const int* d = reach[k]; const Lanes& b = diff[k];
-                alignas(16) const float u[8] = {b.at(0, d[0]), b.at(1, d[1]), b.at(2, d[2]), b.at(3, d[3]), b.at(4, d[4]), b.at(5, d[5]), b.at(6, d[6]), b.at(7, d[7])};
-                p = F4::load(u); q = F4::load(u + 4); mix8(p, q); if (k & 1) p = p * t2, q = q * t1; else p = p * t1, q = q * t2;
-            }
-            alignas(16) float e[8], s[8]; p.store(e); q.store(e + 4);
-            for (int j = 0; j < 8; ++j) { const float d = rv[j].read(len[j]); len[j] += add[j]; lp[j] += (d - lp[j]) * a; s[j] = lp[j] * g[j]; }
-            alignas(16) float s2[8]; if (dense) for (int j = 0; j < 8; ++j) { const float d = rv2[j].read(len2[j]); lp2[j] += (d - lp2[j]) * a; s2[j] = lp2[j] * g2[j]; }
-            float w[2] = {s[0] - s[2] + s[4] - s[6] + (e[0] + e[3] - e[4] + e[7]) * .4f, s[1] - s[3] + s[5] - s[7] + (e[1] - e[2] + e[5] + e[6]) * .4f};
-            if (dense) w[0] += s2[1] - s2[3] + s2[4] - s2[6], w[1] += s2[0] - s2[2] + s2[7] - s2[5];
-            if (shelf) for (int c = 0; c < 2; ++c) { float* z = rvShelf[c]; const float v3 = w[c] - z[1], v1 = sa * (z[0] + sg * v3), v2 = z[1] + sg * v1; z[0] = 2 * v1 - z[0]; z[1] = 2 * v2 - z[1]; w[c] += m1 * v1 + m2 * v2; }
-            p = F4::load(s); q = F4::load(s + 4); mix8(p, q); p.store(s); q.store(s + 4);
-            if (dense) { F4 p2 = F4::load(s2), q2 = F4::load(s2 + 4); mix8(p2, q2); const F4 h(.70710678f); const F4 a1 = (p + p2) * h, b1 = (q + q2) * h, a2 = (p - p2) * h, b2 = (q - q2) * h; a1.store(s); b1.store(s + 4); a2.store(s2); b2.store(s2 + 4);
-                for (int j = 0; j < 8; ++j) rv[j].push(s[j] + e[j] * .35355f), rv2[j].push(s2[j] + e[7 - j] * (j & 1 ? -.35355f : .35355f)); }
-            else for (int j = 0; j < 8; ++j) rv[j].push(s[j] + e[j] * .5f);
-            L[i] += (w[0] * kRoom - .35f * L[i]) * mix; R[i] += (w[1] * kRoom - .35f * R[i]) * mix;
+        for (int i = 0; i < 8; ++i) { const float to = base[i] * rvSize + sway[i] * .00034f * drift * sr; if (rvFresh) rvLen[i] = to; len[i] = rvLen[i]; add[i] = (to - rvLen[i]) / n; rvLen[i] = to; }
+        if (dense) { if (!wasDense) { rv2.clear(); std::fill(lp2, lp2 + 8, 0.f); } for (int i = 0; i < 8; ++i) len2[i] = base2[i] * rvSize - sway[i] * .00034f * drift * sr; } wasDense = dense;
+        rvFresh = false; const F4 dark(room.dark); static constexpr float even[8] = {1, 1, 1, 1, 1, 1, 1, 1}, turned[2][8] = {{1, -1, -1, 1, -1, -1, 1, 1}, {-1, -1, 1, 1, 1, -1, -1, 1}};
+        // in: a little later, without the harshest highs and the rumble, on eight channels
+        alignas(16) float in[4][kStep], w[2][kStep]; alignas(16) Step8 e, first, again; const float* row[8];
+        for (int i = 0; i < n; ++i) { pre[0].push(L[i]); pre[1].push(R[i]); in[0][i] = pre[0].at(rvPre); in[1][i] = pre[1].at(rvPre); }
+        { F4 a = pair4(rvIn[0], rvIn[1]), b = pair4(rvCut[0], rvCut[1]); const F4 ka(soft), kb(rumble); for (int i = 0; i < n; ++i) { a = a + (pair4(in[0][i], in[1][i]) - a) * ka; b = b + (a - b) * kb; unpair4(a - b, in[0][i], in[1][i]); } unpair4(a, rvIn[0], rvIn[1]); unpair4(b, rvCut[0], rvCut[1]); }
+        for (int q = n; q & 3; ++q) in[0][q] = in[1][q] = 0;
+        for (int q = 0; q < n; q += 4) { (F4(0.f) - F4::load(in[0] + q)).store(in[2] + q); (F4(0.f) - F4::load(in[1] + q)).store(in[3] + q); }
+        for (int j = 0; j < 8; ++j) row[j] = in[j < 5 ? j & 1 : j == 5 ? 3 : j == 6 ? 2 : 1];
+        // the rounds that spread it, half of the channels upside down after each
+        for (int k = 0; k < kRounds; ++k) { diff[k].push(row, n); for (int j = 0; j < 8; ++j) row[j] = diff[k].from(j, n - 1 + reach[k][j]); mix8(row, n, e, turned[k & 1]); for (int j = 0; j < 8; ++j) row[j] = e[j]; }
+        // the tail: read, darker, weaker, then every echo into every other and round again
+        tail(rv, len, add, lp, room.g, dark, first, n); const F4 less(.4f); auto of = [](const Step8& x, int j, int q) { return F4::load(x[j] + q); };
+        for (int q = 0; q < n; q += 4) {
+            (of(first, 0, q) - of(first, 2, q) + of(first, 4, q) - of(first, 6, q) + (of(e, 0, q) + of(e, 3, q) - of(e, 4, q) + of(e, 7, q)) * less).store(w[0] + q);
+            (of(first, 1, q) - of(first, 3, q) + of(first, 5, q) - of(first, 7, q) + (of(e, 1, q) - of(e, 2, q) + of(e, 5, q) + of(e, 6, q)) * less).store(w[1] + q);
         }
+        for (int j = 0; j < 8; ++j) row[j] = first[j]; mix8(row, n, first, even);
+        if (dense) {
+            alignas(16) static const float still[8] = {}; tail(rv2, len2, still, lp2, room.g2, dark, again, n);
+            for (int q = 0; q < n; q += 4) { (F4::load(w[0] + q) + (of(again, 1, q) - of(again, 3, q) + of(again, 4, q) - of(again, 6, q))).store(w[0] + q); (F4::load(w[1] + q) + (of(again, 0, q) - of(again, 2, q) + of(again, 7, q) - of(again, 5, q))).store(w[1] + q); }
+            for (int j = 0; j < 8; ++j) row[j] = again[j]; mix8(row, n, again, even);
+            const F4 h(.70710678f), into(.35355f), off(-.35355f);
+            for (int j = 0; j < 8; ++j) for (int q = 0; q < n; q += 4) { const F4 a = of(first, j, q), b = of(again, j, q); ((a + b) * h + of(e, j, q) * into).store(first[j] + q); ((a - b) * h + of(e, 7 - j, q) * (j & 1 ? off : into)).store(again[j] + q); }
+            rv2.push(row, n);
+        } else { const F4 into(.5f); for (int j = 0; j < 8; ++j) for (int q = 0; q < n; q += 4) (of(first, j, q) + of(e, j, q) * into).store(first[j] + q); }
+        for (int j = 0; j < 8; ++j) row[j] = first[j]; rv.push(row, n);
+        if (shelf) {
+            F4 z0 = pair4(rvShelf[0][0], rvShelf[1][0]), z1 = pair4(rvShelf[0][1], rvShelf[1][1]); const F4 g(sg), a(sa), k1(m1), k2(m2), two(2.f);
+            for (int i = 0; i < n; ++i) { const F4 x = pair4(w[0][i], w[1][i]), v1 = a * (z0 + g * (x - z1)), v2 = z1 + g * v1; z0 = two * v1 - z0; z1 = two * v2 - z1; unpair4(x + (k1 * v1 + k2 * v2), w[0][i], w[1][i]); }
+            unpair4(z0, rvShelf[0][0], rvShelf[1][0]); unpair4(z1, rvShelf[0][1], rvShelf[1][1]);
+        }
+        const F4 room4(kRoom), dry(.35f), mix4x(mix); int i = 0;
+        for (; i + 4 <= n; i += 4) { const F4 l = F4::load(L + i), r = F4::load(R + i); (l + (F4::load(w[0] + i) * room4 - dry * l) * mix4x).store(L + i); (r + (F4::load(w[1] + i) * room4 - dry * r) * mix4x).store(R + i); }
+        for (; i < n; ++i) { L[i] += (w[0][i] * kRoom - .35f * L[i]) * mix; R[i] += (w[1][i] * kRoom - .35f * R[i]) * mix; }
     }
 
 private:
     void equalize(float* L, float* R, int n, const float* v, float mix) {
-        EqBand b[kEqBands]; int id[kEqBands]; const int stages = eqStages(v, sr, b, id); unsigned used = 0; alignas(16) float x[4] = {};
+        EqBand b[kEqBands]; int id[kEqBands]; const int stages = eqStages(v, sr, b, id); unsigned used = 0;
         for (int s = 0; s < stages; ++s) used |= 1u << id[s];
         for (int s = 0; s < kEqBands; ++s) if (!(used >> s & 1)) eqZ[s] = {}; // a stage that went flat starts clean next time
         for (int i = 0; i < n; ++i) {
-            x[0] = L[i]; x[1] = R[i]; F4 y = F4::load(x); const F4 two(2.f);
+            F4 y = F4::of(L[i], R[i], 0, 0); const F4 two(2.f);
             for (int s = 0; s < stages; ++s) { const EqBand& c = b[s]; EqState& z = eqZ[id[s]]; const F4 v3 = y - z.q, v1 = F4(c.a1) * z.p + F4(c.a2) * v3, v2 = z.q + F4(c.a2) * z.p + F4(c.a3) * v3; z.p = two * v1 - z.p; z.q = two * v2 - z.q; y = F4(c.m0) * y + F4(c.m1) * v1 + F4(c.m2) * v2; }
             alignas(16) float o[4]; y.store(o); L[i] += (o[0] - L[i]) * mix; R[i] += (o[1] - R[i]) * mix;
         }
@@ -515,9 +537,33 @@ private:
     // ---- reverb. Three rounds of "spread in time, then mix" turn a sound into hundreds of soft echoes within its first
     // 50 ms, so even a click blends at once. A loop of eight slowly moving delays then carries the tail.
     static constexpr int kRounds = 3; static constexpr float kSpan[kRounds] = {5, 13, 31}; // ms at medium size
-    static void mix8(F4& a, F4& b) { // every channel into every other, at equal power
-        auto four = [](F4 v) { alignas(16) float t[4]; v.store(t); const float p = t[0] + t[1], q = t[0] - t[1], r = t[2] + t[3], s = t[2] - t[3]; alignas(16) const float o[4] = {p + r, q + s, p - r, q - s}; return F4::load(o); };
-        a = four(a); b = four(b); const F4 k(.35355339f), s = (a + b) * k; b = (a - b) * k; a = s;
+    // Every channel into every other, at equal power, and `sign` at the end: 1, or -1 for upside down.
+    static void mix8(const float* const* x, int n, Step8& out, const float* sign) {
+        const F4 g0(.35355339f * sign[0]), g1(.35355339f * sign[1]), g2(.35355339f * sign[2]), g3(.35355339f * sign[3]), g4(.35355339f * sign[4]), g5(.35355339f * sign[5]), g6(.35355339f * sign[6]), g7(.35355339f * sign[7]);
+        for (int q = 0; q < n; q += 4) {
+            const F4 x0 = F4::load(x[0] + q), x1 = F4::load(x[1] + q), x2 = F4::load(x[2] + q), x3 = F4::load(x[3] + q), x4 = F4::load(x[4] + q), x5 = F4::load(x[5] + q), x6 = F4::load(x[6] + q), x7 = F4::load(x[7] + q);
+            const F4 p0 = x0 + x1, p1 = x0 - x1, p2 = x2 + x3, p3 = x2 - x3, p4 = x4 + x5, p5 = x4 - x5, p6 = x6 + x7, p7 = x6 - x7;
+            const F4 a0 = p0 + p2, a1 = p1 + p3, a2 = p0 - p2, a3 = p1 - p3, b0 = p4 + p6, b1 = p5 + p7, b2 = p4 - p6, b3 = p5 - p7;
+            ((a0 + b0) * g0).store(out[0] + q); ((a1 + b1) * g1).store(out[1] + q); ((a2 + b2) * g2).store(out[2] + q); ((a3 + b3) * g3).store(out[3] + q); ((a0 - b0) * g4).store(out[4] + q); ((a1 - b1) * g5).store(out[5] + q); ((a2 - b2) * g6).store(out[6] + q); ((a3 - b3) * g7).store(out[7] + q);
+        }
+    }
+    // One step of eight long echoes: each read between two samples at a distance that sways, then darker and weaker.
+    static void tail(const Rows& b, const float* len, const float* add, float* lp, const float* gain, F4 dark4, Step8& out, int n) {
+        alignas(16) float at[kStep][8], x[8][kStep], y[8][kStep]; const float *px[8], *py[8]; // the samples themselves, and the ones before them
+        F8 l = F8::load(len), low = F8::load(lp); const F8 step = F8::load(add), g = F8::load(gain), dark(dark4, dark4); for (int i = 0; i < n; ++i) { l.store(at[i]); l = l + step; }
+        for (int j = 0; j < 8; ++j) {
+            const int d = (int)at[0][j]; if (d == (int)at[n - 1][j]) { py[j] = b.from(j, d + 1); px[j] = py[j] + 1; continue; }
+            for (int i = 0; i < kStep; ++i) { const float* p = b.from(j, (int)at[std::min(i, n - 1)][j] + 1 - i); y[j][i] = p[0]; x[j][i] = p[1]; } px[j] = x[j]; py[j] = y[j]; // the distance goes over a whole number on the way
+        }
+        struct Square { F4 v[4]; Square(const float* const* p, int q) : v{F4::load(p[0] + q), F4::load(p[1] + q), F4::load(p[2] + q), F4::load(p[3] + q)} { turn4(v[0], v[1], v[2], v[3]); } };
+        for (int q = 0; q < n; q += 4) {
+            Square c(px, q), c2(px + 4, q); const Square d(py, q), d2(py + 4, q);
+            for (int i = 0; i < 4 && q + i < n; ++i) {
+                const F8 a = F8::load(at[q + i]), now(c.v[i], c2.v[i]), was(d.v[i], d2.v[i]); low = low + (now + (was - now) * (a - F8(toFloat(toInt(a.a)), toFloat(toInt(a.b)))) - low) * dark; const F8 y8 = low * g; c.v[i] = y8.a; c2.v[i] = y8.b;
+            }
+            turn4(c.v[0], c.v[1], c.v[2], c.v[3]); turn4(c2.v[0], c2.v[1], c2.v[2], c2.v[3]); for (int k = 0; k < 4; ++k) { c.v[k].store(out[k] + q); c2.v[k].store(out[4 + k] + q); }
+        }
+        low.store(lp);
     }
     static constexpr float kRoom = .78f;
 
@@ -526,7 +572,8 @@ private:
     float phPos = 0, phA[2] = {}, phFb[2] = {}, apz[2][6] = {};
     Line ch[2]; float chPos = 0, chFast = 0, chAt[4] = {-1, -1, -1, -1}, chLp[4] = {}, chDip = 1, chMix = 0; int chType = 0;
     Line dl[2]; float dlNow = -1, dlLp[2] = {}, dlHp[2] = {}, dlDip = 1, dlMix0 = 0; int dlRoute = 0, dlFilter = 0; Echo echo[2][2];
-    Line rv[8], rv2[8], pre[2]; float base2[8] = {}, lp2[8] = {}; bool wasDense = false; Lanes diff[kRounds]; float base[8] = {}, lp[8] = {}, rvPos = 0, rvPos2 = .3f, rvSize = 1, rvShelf[2][2] = {}, rvLen[8] = {}, rvIn[2] = {}, rvCut[2] = {}; int reach[kRounds][8] = {}, rvPre = 1; bool rvFresh = true;
+    Rows rv, rv2, diff[kRounds]; Line pre[2]; float base2[8] = {}, lp2[8] = {}; bool wasDense = false; float base[8] = {}, lp[8] = {}, rvPos = 0, rvPos2 = .3f, rvSize = 1, rvShelf[2][2] = {}, rvLen[8] = {}, rvIn[2] = {}, rvCut[2] = {}; int reach[kRounds][8] = {}, rvPre = 1; bool rvFresh = true;
+    struct Room { bool walks = false; float walked = -1, air = -1, damp = -1, size = -1, decay = -1, sg = 0, sa = 1, m1 = 0, m2 = 0, dark = 1, soft = 1, g[8] = {}, g2[8] = {}; } room; // what the reverb's knobs came to at the last look
 };
 
 } // namespace engine

@@ -245,7 +245,7 @@ public:
         if (grain > 0 && air > 1e-4f) while (grainIn < n) { for (Grain& g : grains) if (g.left <= 0) { // small pieces of the recording, each from another place
                 const float ms = 22 + 70 * (.5f + .5f * r.bi()); g.len = g.left = (int)(ms * .001f * (float)sr); g.rate = BodyModel::kRate / (float)sr * (1 + .12f * r.bi()); const float room = BodyModel::kBreath - g.len * g.rate - 4; g.at = BodyModel::kStrike + std::max(0.f, room) * (.5f + .499f * r.bi()); g.pan = .5f + .42f * r.bi(); g.gain = .7f + .3f * r.bi(); g.wait = grainIn; break; }
             grainIn += (int)((.010f + .012f * (1 + r.bi())) * (float)sr); }
-        grainIn -= n;
+        grainIn -= n; const bool struck = hit > 0;
         for (int i = 0; i < n; ++i) {
             float k = 0; if (knockAt < kEnd) { const int a = (int)knockAt; const float f = knockAt - a; const float v = table()[m.noise[a]] + (table()[m.noise[a + 1]] - table()[m.noise[a]]) * f; knockLp += (v - knockLp) * knockDark; k = knockLp * knockGain; knockAt += knockRate; }
             float gl = 0, gr = 0; if (grain > 0) for (Grain& g : grains) { if (g.wait > 0) { --g.wait; continue; } if (g.left <= 0) continue; const float p = (float)g.left / g.len, w = 4 * p * (1 - p); const int a = (int)g.at; const float f = g.at - a, v = (table()[m.noise[a]] + (table()[m.noise[std::min(a + 1, BodyModel::kNoise - 1)]] - table()[m.noise[a]]) * f) * w * w * g.gain; gl += v * (1 - g.pan); gr += v * g.pan; g.at += g.rate; --g.left; }
@@ -253,13 +253,10 @@ public:
             in[i] = drive[i] * push + (gl + gr) * 1.4f + k * .5f; direct[0][i] = k * .5f + gl; direct[1][i] = k * .5f + gr;
             float h = 0; if (hit > 0) { const float p = 1 - (float)hit / hitLen; h = (1 - std::cos(6.2831853f * p)) * .5f; --hit; } hitIn[i] = h * hitGain;
         }
-        alignas(16) float sl[kStepMax2 * 4] = {}, sr2[kStepMax2 * 4] = {};
-        for (int k = 0; k < m.modes; k += 4) {
-            F4 a = F4::load(re + k), b = F4::load(im + k); const F4 c = F4::load(cr + k), s = F4::load(ci + k), d = F4::load(gDrive + k), q = F4::load(gHit + k), q2 = F4::load(gHit2 + k), pl = F4::load(panL + k), pr = F4::load(panR + k);
-            for (int i = 0; i < n; ++i) { const F4 na = a * c - b * s + F4(in[i]) * d + F4(hitIn[i]) * q2, nb = a * s + b * c + F4(hitIn[i]) * q; a = na; b = nb; const F4 y = a + b; (F4::load(sl + 4 * i) + y * pl).store(sl + 4 * i); (F4::load(sr2 + 4 * i) + y * pr).store(sr2 + 4 * i); }
-            a.store(re + k); b.store(im + k);
-        }
-        for (int i = 0; i < n; ++i) { const float l = sl[4 * i] + sl[4 * i + 1] + sl[4 * i + 2] + sl[4 * i + 3] + direct[0][i], q = sr2[4 * i] + sr2[4 * i + 1] + sr2[4 * i + 2] + sr2[4 * i + 3] + direct[1][i]; L[i] += l * body; R[i] += q * body; most = std::max(most, std::fabs(l) + std::fabs(q)); }
+        F4 left[kStepMax2] = {}, right[kStepMax2] = {}; alignas(16) float sl[kStepMax2], sr2[kStepMax2];
+        for (int k = 0; k < m.modes; k += 8) if (k + 4 < m.modes) sing<F8>(k, in, struck ? hitIn : nullptr, left, right, n); else sing<F4>(k, in, struck ? hitIn : nullptr, left, right, n);
+        across(left, sl, n); across(right, sr2, n);
+        for (int i = 0; i < n; ++i) { const float l = sl[i] + direct[0][i], q = sr2[i] + direct[1][i]; L[i] += l * body; R[i] += q * body; most = std::max(most, std::fabs(l) + std::fabs(q)); }
         alive = std::max(most * body, alive * .9f);
     }
     static constexpr int kStepMax2 = 16;
@@ -267,6 +264,12 @@ public:
 private:
     static constexpr float kEnd = BodyModel::kStrike - 2;
     static const float* table() { static const struct T { float v[256]; T() { for (int i = 0; i < 256; ++i) v[i] = BodyModel::unpack((uint8_t)i); } } t; return t.v; }
+    // Four or eight modes side by side, since each sample waits for the one before: driven by `in`, struck by `hits` if there are any.
+    template <class V> void sing(int k, const float* in, const float* hits, F4* left, F4* right, int n) {
+        V a = V::load(re + k), b = V::load(im + k); const V c = V::load(cr + k), s = V::load(ci + k), d = V::load(gDrive + k), q = V::load(gHit + k), q2 = V::load(gHit2 + k), pl = V::load(panL + k), pr = V::load(panR + k);
+        for (int i = 0; i < n; ++i) { V na = a * c - b * s + V(in[i]) * d, nb = a * s + b * c; if (hits) { na = na + V(hits[i]) * q2; nb = nb + V(hits[i]) * q; } a = na; b = nb; const V y = a + b; addTo(left[i], y * pl); addTo(right[i], y * pr); }
+        a.store(re + k); b.store(im + k);
+    }
     static float toneAt(const BodyModel& m, float hz) { const float at = std::clamp(std::log2(std::max(hz, 20.f) / 90) * ((kBands - 1) / 6.9334f), 0.f, kBands - 1.001f); const int i = (int)at; return m.tone[i] + (m.tone[i + 1] - m.tone[i]) * (at - i); }
     // A voice, a horn or a string keeps its tone colour when the note changes: partials that move to another place in the spectrum take the loudness that belongs there.
     void colour(const BodyModel& m, float hz, float shift) {

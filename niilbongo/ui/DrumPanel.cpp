@@ -521,7 +521,7 @@ private:
         if (!any || heldImage.empty()) return;
         const uint32_t t = platform::ticks(); auto song = [&](int p) { return (bits[p / 32] >> p % 32 & 1) && t - turnedAt[p] > 3000; }; // a knob turned here comes back from a VST3 host a moment later: still the hand's
         auto take = [&](Kit& k) { if (song(kFxParam)) k.applyFx(seen.fxIndex()); for (int p = 0; p < kNumParams; ++p) if (p != kFxParam && song(p)) *paramPtr(k, p) = *paramPtr(seen, p); };
-        for (Kit& k : undo) take(k); for (Kit& k : redo) take(k); take(held); if (song(kFxParam) && t - handAt > 3000) std::copy(std::begin(seen.fxs), std::end(seen.fxs), std::begin(held.fxs)); // effects that moved before the state did
+        for (Kit& k : undo) take(k); for (Kit& k : redo) take(k); take(held); if (song(kFxParam) && t - handAt > 3000 && !std::strcmp(seen.name, held.name)) std::copy(std::begin(seen.fxs), std::end(seen.fxs), std::begin(held.fxs)); // effects that moved before the state did; never those of another kit that came in a moment ago
         heldImage = image(held);
     }
     void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
@@ -533,7 +533,7 @@ private:
         if (!dir.empty()) platform::reveal(dir);
     }
     int factoryIndex() const { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, d.kit.name) && d.kit.kind == kFactoryKits[i].kind) return i; return -1; }
-    void useKit(const Kit& k) { look(); if (!std::strcmp(seen.name, held.name)) watchFlush(); /* 1.1.0: a knob turned a moment ago, here or by the song, belongs to the kit that goes */ switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; kitCategory.clear(); kitFile.clear(); }
+    void useKit(const Kit& k) { look(); if (!std::strcmp(seen.name, held.name)) watchFlush(); /* 1.1.0: a knob turned a moment ago, here or by the song, belongs to the kit that goes */ handAt = platform::ticks(); switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; kitCategory.clear(); kitFile.clear(); }
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
     void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.places = true; d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove

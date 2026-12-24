@@ -195,3 +195,8 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
   Found on the way: on LFO 2 and 3 the first target hid the name under the Rate knob (since the new look, 1.13). The knob stands a little higher there now.
 - **The first twelve leads** as pairs (`leads-one.txt`, `leads-one-page.txt`): a filter wave over four bars that follows the song (1.7 to 2.7 octaves, before: 0 to .4, but Progressive Saw), late vibrato, a quiet octave below, Separation, half the echo and that without lows, a lighter hall with more air. Six leads of the site reel are approved and stay (`Stadium Lead`, `Square Hero`, `Classic Trance`, `Velvet Solo`, `Talk Box`, `Bell Lead`), and so do seven that imitate acoustic instruments.
 - The whole engine test: 258 passed, 0 failed. The FL window 135, the Mac window 29.
+
+### 2026-12-24, 01:00 to 01:15 UTC: 1.16.0 merged in, the second twelve leads
+
+- **1.16.0 as it was made anew** (d8791c9) is merged into this branch: its reel, guide, release notes and words on FL Studio's velocities. The code of 1.17 stayed as it was, so no sound changed.
+- **The second twelve leads** (`leads-two.txt`, `leads-two-page.txt`), by the recipe of the first twelve. Their filters move .9 to 1.4 octaves within a phrase (before: .1 to .4), except `Silk Triangle`, which has no overtones for a filter to move.

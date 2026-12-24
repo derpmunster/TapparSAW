@@ -1,20 +1,20 @@
 # patterns: of 224 presets that play their own, these repeat the same bar most (their brightness moves .00 to .12 octaves over eight bars; in the ones the owner has taken .42).
-# A slow filter wave that follows the song, less echo and that without lows, and Fill every four bars, which he took on all four sounds he heard with it
-Rolling Sixteenths@new|Pattern=0- 0 0! 0- 0- 0 0! 0- 0- 0 0! 0- 0- 0 12! 0-|Cutoff=165|FEnv=.42|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|SeqFill=2
-Trance Bassline@new|Pattern=. 0 0! 0 . 0 0! 0 . 0 0! 0 . 12 0! 0|Cutoff=540|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
-Octave Disco@new|Cutoff=300|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
-Offbeat Bounce@new|Cutoff=190|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
-Bass Chase@new|Cutoff=430|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.36|SeqFill=2
+# A slow filter wave that follows the song, less echo and that without lows, and Fill every four bars, which he took on all four sounds he heard with it. The eight that had no room at all get the light one of the acid basses he took: 6 %, without lows
+Rolling Sixteenths@new|Pattern=0- 0 0! 0- 0- 0 0! 0- 0- 0 0! 0- 0- 0 12! 0-|Cutoff=165|FEnv=.42|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
+Trance Bassline@new|Pattern=. 0 0! 0 . 0 0! 0 . 0 0! 0 . 12 0! 0|Cutoff=540|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
+Octave Disco@new|Cutoff=300|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
+Offbeat Bounce@new|Cutoff=190|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
+Bass Chase@new|Cutoff=430|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.36|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
 Night Arp Bass@new|Cutoff=620|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|DlMix=.14|SeqFill=2
-Jump Up Bounce@new|Cutoff=370|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|SeqFill=2
-Electro Robot@new|Cutoff=1150|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
+Jump Up Bounce@new|Cutoff=370|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
+Electro Robot@new|Cutoff=1150|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
 Pulse Runner@new|Cutoff=1750|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DlMix=.15|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.176
 Uplift Two@new|Cutoff=1820|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|O1Sep=.5|DlMix=.16|DlFilter=3|DlCut=600|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.282
 Rave Riff@new|Cutoff=1610|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DistMix=.18|DlMix=.14|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.22
 Chord Runner@new|O1Stack=9|Cutoff=2030|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.22
 Euro Riff@new|Cutoff=1960|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.475|O1Sep=.5|DlMix=.15|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.176
 Arcade Run@new|Cutoff=2900|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
-Disco Chops@new|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
+Disco Chops@new|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
 Future Bounce@new|Cutoff=1600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|RvAir=.8|SeqFill=2|RvDamp=.2|RvMix=.14
 Clean Arp@new|Cutoff=203|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.106
 Orbit Run@new|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|O1Sep=.5|DlMix=.16|DlFilter=3|DlCut=600|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.264

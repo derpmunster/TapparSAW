@@ -1,19 +1,19 @@
 # preset|phrase|what is played|what the new one does differently
-Rolling Sixteenths|seq trance|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. The accents fall between the kicks, an octave at the end of the bar
-Trance Bassline|seq trance|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. It leaves room for the kick
-Octave Disco|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
-Offbeat Bounce|seq trance|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
-Bass Chase|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Rolling Sixteenths|seq trance|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. The accents fall between the kicks, an octave at the end of the bar. A touch of light room, and the low end stays dry
+Trance Bassline|seq trance|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. It leaves room for the kick. A touch of light room, and the low end stays dry
+Octave Disco|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. A touch of light room, and the low end stays dry
+Offbeat Bounce|seq trance|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. A touch of light room, and the low end stays dry
+Bass Chase|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. A touch of light room, and the low end stays dry
 Night Arp Bass|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Less echo
-Jump Up Bounce|seq jump|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
-Electro Robot|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Jump Up Bounce|seq jump|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. A touch of light room, and the low end stays dry
+Electro Robot|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. A touch of light room, and the low end stays dry
 Pulse Runner|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Half the echo, without lows
 Uplift Two|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Wider, half the echo, without lows
 Rave Riff|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Less dirt, half the echo
 Chord Runner|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Every step plays the chord that belongs to the key: minor, major, major, minor
 Euro Riff|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Wider, half the echo, without lows
 Arcade Run|seq chop|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
-Disco Chops|seq chop|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Disco Chops|seq chop|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. A touch of light room, and the low end stays dry
 Future Bounce|seq chop|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
 Clean Arp|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
 Orbit Run|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Wider, less echo

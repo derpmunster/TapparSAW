@@ -342,3 +342,9 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **The synth presets at 96 kHz against 48**: 13 of 772 differ by more than 1.5 dB in the mean of the thirds, and that is chance: two notes at the same rate with another random start differ as much.
 - **The largest saved sound**: a Morph recording is kept as 12 seconds of 24 bands, 29 kB, far under the megabyte that a project may bring.
 
+
+### 2026-12-24, 06:10 to 06:40 UTC: the answers as a measure for the drafts
+
+- **All 230 answers against the sound itself**: 19 measures of every clip's first eight seconds (brightness and how it moves, low end, notes a second, rests, pitches, how much rings between the notes, width), 206 of them synth sounds, 124 of those taken. The taken ones use fewer pitches and change pitch less, are a little wider and have a little room between the notes. A simple model of these measures guesses a round it has not seen right seven times in ten, and on single lines only six: it is a hint, not a judge.
+- **The clearest single thing is room**: of 16 single lines without any reverb or echo 3 were taken, of 108 with a little 54. Eight of the waiting patterns were bone dry (Rolling Sixteenths, Trance Bassline, Octave Disco, Offbeat Bounce, Bass Chase, Jump Up Bounce, Electro Robot, Disco Chops). They have the light room of the acid basses that were taken now, 6 % and 1.4 seconds, with its lows out, so the low end stays dry.
+- **The demos of 17 leads still wandered** through four chords or over eight different notes. They stay on one root now, the same bar three times and a small change in the fourth, four or five different notes in all (`dev/listening/phrases.py`).

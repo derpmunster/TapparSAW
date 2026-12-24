@@ -1,6 +1,6 @@
 # preset|phrase|what is played|what the new one does differently
 Future Rave|lead future|A riff on one root at 126: alone, then with a kick, then with hats|Wider, with a quiet octave below. The filter opens and dives with the song, over four bars. Rougher, less echo
-Euro Anthem|lead euro|A riff over four chords at 138: alone, then with a kick, then with hats|Wider and fuller, the filter moves over four bars, long notes get their vibrato late
+Euro Anthem|lead euro|A riff on one root at 138: alone, then with a kick, then with hats|Wider and fuller, the filter moves over four bars, long notes get their vibrato late
 Big Room Saw|lead big|A riff on one root at 128: alone, then with a kick, then with hats|More weight below, wider, no hiss in it, a bigger and airier hall
 Hands Up|lead hands|Fast eighths at 142: alone, then with a kick, then with hats|Less detune and less distortion, so the notes stand clear, and the filter moves over four bars
 Progressive Saw|lead long|Long notes at 122: alone, then with a kick, then with hats|The slow filter wave goes deeper and follows the song. Late vibrato, an octave below, less echo

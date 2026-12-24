@@ -27,6 +27,7 @@ The window and your host
 - **Undo while the song plays.** Automation is no longer a step of its own: Undo and Redo take back what you did in the window, and leave the knobs that the song moves where it has them. The tuning knobs on the Touch page are steps of their own now.
 - **After typing, the keys belong to your music program again.** Type a value or a name, and the space bar plays and stops the song at once, without a click on the host first. Windows and Mac.
 - **All open windows match.** With several NiilBongos open, a look or a window size picked in one is taken over by the others at once.
+- **A controller's panic button** (MIDI's "all sound off") stops everything that NiilBongo plays, its own groove too, in FL Studio and in the standalone app. FL Studio's hint bar names the kit that a controller's buttons pick.
 - **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.
 - **Two fingers on a touchpad turn them too.** Scroll over a knob with steps, and it moves on by one for each notch, however slowly you scroll.
 - **The wheel on a Mac.** Up turns a knob up now, also with "natural" scrolling, which is on from the start on a Mac. Hold Shift for fine steps, and a knob stays where your fingers leave it on the trackpad.
@@ -70,6 +71,10 @@ Fifty steps are kept as long as the project is open, also while the window is cl
 ## In "The pads", at "Copy and paste"
 
 Copy pad and Paste pad work between two NiilBongos in the same project, too, and so do Copy layer and Paste layer.
+
+## In "The kits", after "In the app, a program change from any MIDI input picks a kit."
+
+A controller's panic button (MIDI's "all sound off") stops the groove on Play and everything that rings, in FL Studio and in the app.
 
 ## Automation, after "their own automation and MIDI learn"
 

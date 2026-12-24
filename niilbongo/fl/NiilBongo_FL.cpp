@@ -133,11 +133,12 @@ public:
     void _stdcall NewTick() override {}
     void _stdcall MIDITick() override {}
     void _stdcall MIDIIn(int& msg) override { // status, number, value, port. A program change (a controller's program buttons) picks a kit in the menu's order
+        if ((msg & 0xF0) == 0xB0 && (msg >> 8 & 127) == 120) d.panic(); // 1.1.0: a controller's panic button. FL ends its own notes, but it knows nothing of a groove on Play, a pad struck in the window and what still rings
         if ((msg & 0xF0) != 0xC0) return;
         FLDrums* none = nullptr; gActive.compare_exchange_strong(none, this); if (gActive != this) return;
         usePreset((msg >> 8 & 127) % kNumFactoryKits);
     }
-    void usePreset(int place) { switchKit(d, factoryKit(kitAt(place))); kitChanged(); stateChanged(); }
+    void usePreset(int place) { const Kit k = factoryKit(kitAt(place)); switchKit(d, k); kitChanged(); stateChanged(); char s[64]; std::snprintf(s, sizeof s, "Kit: %s", k.name); fl->OnHint(HostTag, s); } // 1.1.0: FL's hint bar names the kit, also with the window closed
     void _stdcall MsgIn(intptr_t) override {}
     int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }
     void _stdcall OutputVoice_Kill(TVoiceHandle) override {}

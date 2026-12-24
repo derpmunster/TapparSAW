@@ -100,7 +100,7 @@ static void mixer() { // one thing the mixer's thread does
     else if (a == 33) { playing = chance(.6f); if (chance(.5f)) beats = chance(.3f) ? 0 : 64 * unit(); for (TFruityPlug* p : plugs) { p->Dispatcher(FPD_SetPlaying, 0, playing); p->Dispatcher(FPD_SongPosChanged, 0, 0); } }
     else if (a == 34) { TTimeSigInfo t{1 + pick(64), 1 + pick(16), 24 * (1 + pick(40))}; plug->Dispatcher(FPD_SetTimeSig, 0, (intptr_t)&t); }
     else if (a < 38) { const int p = pick(kNumParams + 4) - 2; const int v = plug->ProcessParam(p, chance(.05f) ? pick(200000) - 60000 : pick(65537), REC_UpdateValue | (chance(.3f) ? REC_GetValue : 0) | (chance(.2f) ? REC_ShowHint : 0)); (void)v; }
-    else if (a == 38) { int m = (chance(.3f) ? 0xC0 : 0x80 + 16 * pick(7)) | pick(16) | pick(128) << 8 | pick(128) << 16; if (chance(.1f)) plug->MIDIIn(m); plug->Dispatcher(FPD_MIDIIn, 0, m); }
+    else if (a == 38) { int m = (chance(.3f) ? 0xC0 : 0x80 + 16 * pick(7)) | pick(16) | pick(128) << 8 | pick(128) << 16; if (chance(.1f)) plug->MIDIIn(m); if (int panic = 0xB0 | 120 << 8; chance(.1f)) plug->MIDIIn(panic); plug->Dispatcher(FPD_MIDIIn, 0, m); }
     else { plug->NewTick(); plug->MIDITick(); if (chance(.1f)) plug->Dispatcher(FPD_Flush, 0, 0); if (chance(.2f)) plug->Dispatcher(FPD_KillAVoice, 0, 0); }
 }
 static void outside() { // what FL and the clock do by themselves, a menu open or not

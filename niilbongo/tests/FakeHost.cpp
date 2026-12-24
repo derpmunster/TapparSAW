@@ -26,7 +26,7 @@ static TFruityPlug* plug; static TVoiceHandle handles[2048], *const extra = hand
 static int prCount = 0, prNote = -1, prPos = -1; static std::vector<TNoteParams> prNotes; // what reached the piano roll
 static int numPresets = 0; // how many presets the plugin told FL it has
 static double songBeats = 0; static bool songOn = false; // the song's place, as FL tells it
-static int namesTold = 0; static std::string roll[128]; // how often FL was told of new names for its piano roll, and the names that it read then
+static std::string hinted; static int namesTold = 0; static std::string roll[128]; // how often FL was told of new names for its piano roll, and the names that it read then
 struct Host : TFruityPlugHost {
     intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override { // offers the same kind of right-click menu as FL
         static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Create automation clip", 0}, {(char*)"Link to controller...", 0}};
@@ -39,7 +39,7 @@ struct Host : TFruityPlugHost {
         return 0;
     }
     void _stdcall OnParamChanged(TPluginTag, int, int) override { ++changes; }
-    void _stdcall OnHint(TPluginTag, char*) override {}
+    void _stdcall OnHint(TPluginTag, char* s) override { hinted = s ? s : ""; }
     void _stdcall ComputeLRVol_Old(float&, float&, int, float) override {}
     void _stdcall Voice_Release(intptr_t) override {}
     void _stdcall Voice_Kill(intptr_t s, BOOL k) override { ++kills; if (s < 0 || s >= 2048) { ++strays; return; } TVoiceHandle& v = handles[s]; if (k && v > 0) { plug->Voice_Kill(v); } v = -1; }
@@ -441,7 +441,10 @@ int main(int argc, char** argv) {
     // 1.0.1: the kits as FL's presets, for its arrows and a controller's Next and Previous buttons; a program change picks one too
     { char nm[256] = ""; plug->GetName(FPN_Preset, 12, 0, nm); check(numPresets == kNumFactoryKits && !strcmp(nm, "GM Acoustic"), "FL lists the kits as presets, in the kit menu's order");
       plug->Dispatcher(FPD_SetPreset, 13, 0); check(!strcmp(saved().name, "Jazz"), "FL's next preset changes the kit"); check(reverbOf() == 1, "a kit picked now plays through the new reverb");
-      int msg = 0xC0 | 14 << 8; plug->MIDIIn(msg); check(!strcmp(saved().name, "Metal"), "a program change from a controller changes the kit"); }
+      int msg = 0xC0 | 14 << 8; plug->MIDIIn(msg); check(!strcmp(saved().name, "Metal"), "a program change from a controller changes the kit"); check(hinted == "Kit: Metal", "and FL's hint bar names it (1.1.0)"); }
+    // 1.1.0: a controller's panic button. FL ends its own notes; a groove on Play, a pad struck in the window and what still rings are NiilBongo's
+    { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); const HWND e = plug->EditorHandle; pump(60); size_t at = out.size(); click(e, 16 + 20, 604 + 16); play(300); const double was = sumOf(at); int panic = 0xB0 | 120 << 8; plug->MIDIIn(panic); play(10); at = out.size(); play(400);
+      printf("      the groove on Play %.0f, after the panic button %.6f\n", was, sumOf(at)); check(was > 100 && sumOf(at) == 0, "a controller's panic button ends the groove and all that rings (1.1.0)"); plug->Dispatcher(FPD_ShowEditor, 0, 0); }
     // 1.0.1: a long sound fades sooner when its note is let go early, and rings while the note is held
     { load(factoryKit(11)); play(200); voice(0, .9f, (kFirstNote + 13) * 100.f);
       TVoiceHandle h = plug->TriggerVoice(&P[0], 0); play(8); plug->Voice_Release(h); play(80); size_t at = out.size(); play(80); const float early = sumOf(at); play(1500);

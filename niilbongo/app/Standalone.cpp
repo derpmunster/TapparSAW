@@ -195,6 +195,8 @@ private:
     static void CALLBACK midiIn(HMIDIIN, UINT msg, DWORD_PTR me, DWORD_PTR data, DWORD_PTR) { // a note on is a hit, on any channel; its note off lets a long sound fade sooner
         if (msg == MIM_DATA && (data & 0xF0) == 0x90 && (data >> 16 & 127) > 0) ((nb::Drums*)me)->tapNote((int)(data >> 8 & 127), (float)(data >> 16 & 127) / 127);
         if (msg == MIM_DATA && ((data & 0xF0) == 0x80 || ((data & 0xF0) == 0x90 && (data >> 16 & 127) == 0))) ((nb::Drums*)me)->releaseNote((int)(data >> 8 & 127));
+        if (msg == MIM_DATA && (data & 0xF0) == 0xB0 && (data >> 8 & 127) == 120) ((nb::Drums*)me)->panic(); // 1.1.0: a keyboard's panic button, all sound off
+        if (msg == MIM_DATA && (data & 0xF0) == 0xB0 && (data >> 8 & 127) == 123) for (int n = 0; n < 128; ++n) ((nb::Drums*)me)->releaseNote(n); // and all notes off: every key counts as let go
         if (msg == MIM_DATA && (data & 0xF0) == 0xC0) nb::switchKit(*(nb::Drums*)me, nb::factoryKit(nb::kitAt((int)(data >> 8 & 127) % nb::kNumFactoryKits))); } // a program change (a controller's program buttons): a kit in the menu's order
     static std::string offName(const std::string& input) { return "App MIDI off " + std::to_string(hashOf(w16(input))); } // the setting that keeps an input switched off
     void scanMidi() {

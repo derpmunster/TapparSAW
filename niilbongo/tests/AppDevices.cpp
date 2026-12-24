@@ -189,6 +189,9 @@ int main() {
     send(0x90, nb::kFirstNote, 90); rest(2500); a.clear(); rest(500); const float held = peak(a.take()); plug({}); rest(3500); a.clear(); rest(500); const float gone = peak(a.take());
     printf("      a brush held by a key: %.4f, after its keyboard was unplugged: %.4f\n", held, gone); check(held > .001f && gone < 1e-5f, "a brush leaves the head when the keyboard that holds it is unplugged");
     plug({"Keyboard"}); rest(2500); a.clear(); send(0x90, nb::kFirstNote, 90); rest(400); check(peak(a.take()) > .001f, "and plugged in again it plays"); send(0x80, nb::kFirstNote, 0);
+    // a keyboard's panic button sends one of these two, or both
+    const auto after = [&](int number) { rest(900); send(0x90, nb::kFirstNote, 90); rest(400); a.clear(); rest(300); const float on = peak(a.take()); send(0xB0, number, 0); rest(number == 120 ? 100 : 900); a.clear(); rest(300); const float off = peak(a.take()); printf("      the brush held again: %.4f, after controller %d: %.6f\n", on, number, off); return on > .001f && off < 1e-5f; };
+    check(after(123), "all notes off lifts the brush that a key holds"); check(after(120), "and all sound off ends everything at once");
 
     // its plug pulled out and put back at once, and a night's sleep of the computer: the list is the same as before, but the input that was open is dead
     if (nb::Drums* d = drums) { std::lock_guard<std::mutex> g(d->edit); d->kit = nb::factoryKit(0); }

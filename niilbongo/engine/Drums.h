@@ -281,6 +281,8 @@ public:
     void bringIn(const Kit& k) { kit = k; if (still) return; parting = true; for (int i = 0; i < kPads; ++i) way[i].old |= chain[i].tail > 0; }
     // Silence, at once. softly (1.1.0): the host goes on asking for sound, as FL does after Stop, and what rang is not cut in the middle of a wave: the last sample dies away in a few ms
     void flush(bool softly = false) { std::lock_guard<std::mutex> g(edit); flushLocked(); if (softly) std::copy(std::begin(last), std::end(last), rest); else std::fill(std::begin(rest), std::end(rest), 0.f); }
+    // 1.1.0: a controller's panic button (MIDI's "all sound off"): what sounds, what waits and the groove that plays by itself end. A groove that plays with the song goes on with its next hit
+    void panic() { grooveOn = false; { std::lock_guard<std::mutex> g(edit); while (queue[r & (kQueue - 1)].exchange(0)) ++r; } flush(true); }
     // 1.1.0: call it after a kit has come in, on any thread but the audio thread and without the lock: a kit with cinematic hits gets their engines
     void makeReady() { if (kit.room == 2) hall.make(); if (hits.complete()) return; for (const Pad& p : kit.pad) for (const Sound& s : p.layer) if (s.on > .5f && (int)std::lround(s.model) == Hit) { hits.ready(); return; } }
 

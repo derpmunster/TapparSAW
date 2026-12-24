@@ -61,6 +61,7 @@ struct Patch {               // real-unit values for the current control step
     float punch = 0;                 // how much louder a note starts, for a few hundredths of a second
     bool leaning = false;            // projects from before 1.4: the pitch envelope stayed off the note by the filter's sustain
     bool clean = true;               // the filter's Bite and Fuzz without false tones (1.17), off for projects from before
+    uint32_t lists = 0;              // goes up when a wave, an octave, a stack, an instrument or the filter's type is another one (1.17)
     float hiss = 1;                  // the noise at this sample rate: white noise spreads over twice the width at 96 kHz and was 3 dB softer there until 1.16
 };
 
@@ -158,6 +159,8 @@ public:
     // Filters n samples of one to four notes in place. All of them use the same filter type.
     // `cut` over 0 takes the lows away behind it (tan of half the corner's angle, the same for all of them).
     struct Note { Filter* f; const Coef* c; float *l, *r; }; // a note's filter, its settings and its samples
+    bool other(const Coef& c) const { return was.type != c.type || was.shape != c.shape; } // is this another filter than the last samples went through?
+    const Coef& used() const { return was; }
     static void run(const Note* a, int count, int n, float cut = 0) { if (count > 2) typed<F8>(a, count, n, cut); else typed<F4>(a, count, n, cut); }
     float process(const Coef& c, float x) { float r = x; const Note a{this, &c, &x, &r}; run(&a, 1, 1); return x; } // one sample, for tests
 
@@ -316,7 +319,7 @@ public:
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false; sung = 0;
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
-        scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0; sweep = -1; hard = push = 0;
+        scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0; crossing = 0; sweep = -1; hard = push = 0;
         lowLp = lowPow = loud = lived = 0; leaving = leavingOf = 0; ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; handReach = 0; handLoose = 1;
     }
     // Where the envelopes are, so that a key played anew in another sound goes on from there (1.17).
@@ -325,7 +328,7 @@ public:
     void goOn(const Level& l) { amp.v = l.amp; env.v = l.env; }
     // The sound changed under a note of a running phrase (1.17, Synth::Change): it goes on, its filters from nothing, or is struck anew if another instrument plays it now.
     void renew(int model) {
-        filter.reset(); ring.reset(); first = true; hpL = hpR = tailL = tailR = tickL = tickR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = 0;
+        filter.reset(); ring.reset(); first = true; crossing = 0; hpL = hpR = tailL = tailR = tickL = tickR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = 0;
         if (!model || !ins.struck || ins.model != model) { ins.stop(); dynNow = -1; strikeDue = true; amp.stage = env.stage = 0; }
     }
     // Mono and legato: this note continues from where another one is, without a click.
@@ -362,7 +365,7 @@ public:
     void slideFrom(float cents) { glide = 0; seqCents = cents; seqTarget = 0; sliding = true; }
 
     // One control step of at most kStep stereo samples, in three stages so notes can share the filter.
-    struct Work { alignas(16) float l[kStep], r[kStep]; Filter::Coef c; };
+    struct Work { alignas(16) float l[kStep], r[kStep], oldL[kStep], oldR[kStep]; Filter::Coef c; };
     static constexpr int kTogether = 4; // so many notes share it
     static Filter::Note filtered(Voice& v, Work& w) { return {&v.filter, &w.c, w.l, w.r}; }
 
@@ -370,6 +373,7 @@ public:
     void begin(Work& w, int n, const VoiceInput& in, const Patch& p) {
         const float* v = p.v;
         const float dt = n / (float)p.sr;
+        seam = !first && p.clean && lists != p.lists; lists = p.lists; // another wave or filter under a held note (1.17): where the old sound stops and the new one goes on, the step between them slides away instead of clicking
         if (struck) sung = 0; sung += dt; const float swell = v[LFade] > 0 ? std::min(1.f, sung * 1000 / v[LFade]) : 1, fade = swell * swell * (3 - 2 * swell); // LFO 1 comes in over each note, a new one in Legato too
 
         // pitch
@@ -418,7 +422,7 @@ public:
         if (sharp || edge[0][0] != 0 || edge[1][0] != 0) for (int i = 0; i < n; ++i) { // smoothing the jumps also dulls the top a little: this gives it back
             l[i] += 1.21f * edge[0][0] - .105f * (sharpL[i] + edge[0][1]); edge[0][1] = edge[0][0]; edge[0][0] = sharpL[i];
             r[i] += 1.21f * edge[1][0] - .105f * (sharpR[i] + edge[1][1]); edge[1][1] = edge[1][0]; edge[1][0] = sharpR[i]; }
-        if (fresh) { tickL = tailL - l[0]; tickR = tailR - r[0]; } // a pattern's next note starts its waves anew: what is left of the old one slides away within a millisecond
+        if (fresh || seam) { tickL = tailL - l[0]; tickR = tailR - r[0]; } // a pattern's next note starts its waves anew: what is left of the old one slides away within a millisecond
         if (tickL != 0 || tickR != 0) { const float fade = std::exp(-1 / (.0008f * (float)p.sr)); for (int i = 0; i < n; ++i) { l[i] += tickL; r[i] += tickR; tickL *= fade; tickR *= fade; } if (std::fabs(tickL) + std::fabs(tickR) < 1e-5f) tickL = tickR = 0; }
         tailL = l[n - 1]; tailR = r[n - 1];
 
@@ -441,10 +445,16 @@ public:
             l[i] += m; r[i] += m;
         }
     }
+    // Another filter under a held note (1.17): the old one goes on beside it and makes room within 6 ms, so nothing clicks or jumps.
+    void change(Work& w, int n, const Patch& p) {
+        if (seam && filter.other(w.c)) { before = filter; crossingOf = crossing = std::max(1, (int)(.006 * p.sr)); }
+        if (crossing) { std::copy(w.l, w.l + n, w.oldL); std::copy(w.r, w.r + n, w.oldR); const Filter::Coef c = before.used(); const Filter::Note a{&before, &c, w.oldL, w.oldR}; Filter::run(&a, 1, n, p.hp); }
+    }
     // Low cut, loudness, envelopes. The synth goes to L and R, the body it plays in Morph to BL and BR. Returns whether there was one.
     bool finish(Work& w, float* L, float* R, float* BL, float* BR, int n, const VoiceInput& in, const Patch& p) {
         const float* v = p.v;
         const float k = 1.f / n;
+        for (int i = 0; crossing > 0 && i < n; ++i) { const float x = (float)--crossing / crossingOf, old = x * x * (3 - 2 * x); w.l[i] += (w.oldL[i] - w.l[i]) * old; w.r[i] += (w.oldR[i] - w.r[i]) * old; }
         float out0 = 1, out1 = 1; if (leavingOf) { auto at = [&](int left) { const float x = (float)left / leavingOf; return x * x * (3 - 2 * x); }; out0 = at(leaving); leaving = std::max(0, leaving - n); out1 = at(leaving); }
         const float g0[2] = {cur.gainL * p.swell[0][0] * out0, cur.gainR * p.swell[1][0] * out0}, g1[2] = {in.gainL * p.swell[0][1] * out1, in.gainR * p.swell[1][1] * out1};
         const float vel0 = velNow; velNow += (seqVel - velNow) * .5f; float last = 0;
@@ -694,7 +704,7 @@ private:
     float sweep = -1, hard = 0, push = 0; // the Acid filter's accents (1.17): the capacitor's charge (-1: not asked for yet), how hard this note is, how much louder that makes it now
     double seqPos = 0; long seqAt = -1, seqGrid = 0; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
     HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met
-    uint32_t strokes = 0; float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0;
+    uint32_t strokes = 0; float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0; uint32_t lists = 0; bool seam = false; Filter before; int crossing = 0, crossingOf = 1; // the filter that was there until now, and for how many samples it is still heard
     Adsr amp, env; double land = 0; // and where the pitch envelope is
     Filter filter;
     ModelVoice ins; float dynNow = -1; // the real instrument in place of Osc 1, and how hard it plays now (1.11)

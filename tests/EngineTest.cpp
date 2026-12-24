@@ -957,6 +957,15 @@ int main(int argc, char** argv) {
           return std::array<double, 2>{db(rms(r.L, at - 9600, 9600)), db(rms(r.L, at + 24000, 72000))}; };
       bool ok = true; for (int mix : {DlMix, RvMix}) { const auto now = again(mix, true), then = again(mix, false); printf("      %s rings at %.0f dB; its mix at 0 for half a second and up again: %.0f dB, in a project from before 1.17 %.0f\n", mix == DlMix ? "a delay" : "a reverb", now[0], now[1], then[1]); ok &= now[0] > -40 && now[1] < -100 && then[1] > -50; }
       check(ok, "a delay or a reverb that goes on again starts empty, and in an older project as it did"); }
+    { // another wave, filter, drive or cut of the EQ while a dark sound is held: the old and the new one blend (1.17). Until then the step from one to the other clicked, up to 17 dB under the sound
+      auto click = [](int p, float from, float to, bool now) { Rig r; r.plain(); r.s.taps = now; r.set(O1Level, 0); r.set(O2Level, .8f); r.set(O2Wave, 3); r.set(Cutoff, p == O2Wave || p == O2Inv ? 20000.f : 500.f); r.set(Reso, .3f); r.set(FDrive, .2f); r.set(EOn, 1); r.set(E1G, 3); r.set(p, from);
+          for (float st : {45.f, 57.f}) r.s.noteOn(Rig::note(st, .5f)); r.run(24112); r.set(p, to); r.run(24000); r.set(p, from); r.run(24000); // a quarter of a wave past the full ones: where the step is largest
+          float z[3] = {}; double e = 0, most = 0; for (size_t i = 0; i < r.L.size(); ++i) { float x = r.L[i]; for (float& q : z) { q += (x - q) * .54f; x -= q; } e += x * x; if (i % 48 == 47) { if (i > 19200) most = std::max(most, std::sqrt(e / 48)); e = 0; } } // the loudest millisecond over 6 kHz
+          return db(most / rms(r.L, 4800, 14400)); };
+      struct Turn { int p; float from, to; const char* name; }; bool ok = true; double worst = -200;
+      for (const Turn& t : {Turn{FType, 0, 19, "the filter from Poly 24 LP to Acid 24 LP"}, {FType, 4, 1, "from Ladder 24 LP to Poly 12 LP"}, {FType, 8, 15, "from State LP to a vowel"}, {FDriveType, 0, 3, "its drive from Soft to Fuzz"}, {O2Wave, 3, 2, "a sine to a triangle"}, {O2Inv, 0, 1, "a wave upside down"}, {EHiCut, 20000, 1000, "the EQ's High Cut from its end to 1 kHz"}, {ELoCut, 10, 1000, "its Low Cut to 1 kHz"}}) {
+          const double now = click(t.p, t.from, t.to, true), then = click(t.p, t.from, t.to, false); printf("      %s and back: %.0f dB under the sound, in a project from before 1.17 %.0f\n", t.name, -now, -then); ok &= now < -55 && then > now + 10; worst = std::max(worst, now); }
+      check(ok, "changing a wave, the filter or the EQ under a held note does not click"); }
     { // the reverb is dense: no single echoes after the first moments
       Rig r; r.plain(); r.set(ADec, 1); r.set(ASus, 0); r.set(ARel, 1); r.set(RvMix, 1); r.set(RvDecay, 3); r.set(RvSize, .8f); int v = r.s.noteOn(Rig::note(81)); r.run(240); r.s.noteOff(v); r.run(48000);
       double m2 = 0, m4 = 0; const size_t a = 9600, n = 14400; for (size_t i = a; i < a + n; ++i) { const double x = r.L[i]; m2 += x * x; m4 += x * x * x * x; } const double kurt = m4 * n / (m2 * m2);

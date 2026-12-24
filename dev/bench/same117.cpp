@@ -1,5 +1,5 @@
 // What the presets play, as one number each: a sum over every bit that comes out. For two builds of the same engine (another processor, before and after a change that nobody may hear).
-//   same117 <every how manyth preset> <first>
+//   same117 <every how manyth preset> <first> [calm: no wave, octave, stack or filter picked anew and no EQ moved under the held keys, which blend since 1.17]
 // At four sample rates, with blocks of any length, keys that come one by one, bends, the wheel, knobs that move, notes that end, and a playing song for every fifth.
 #include <cstdio>
 #include <cstring>
@@ -9,7 +9,9 @@
 #include "engine/Instrument.h"
 using namespace engine;
 
+static bool blends(int i) { for (auto& q : kOsc) if (i == q.wave || i == q.oct || i == q.voices || i == q.stack || i == q.invert) return true; return i == O1Oct || i == FType || i == FDriveType || (i >= EOn && i <= EHiCut); }
 int main(int argc, char** argv) {
+    const bool calm = argc > 3;
     const int step = argc > 1 ? atoi(argv[1]) : 1, first = argc > 2 ? atoi(argv[2]) : 0; static const int rates[4] = {48000, 44100, 96000, 88200};
     for (int p = first; p < kNumPresets; p += step) {
         std::mt19937 dice(p * 7919 + 13); auto any = std::make_unique<Instrument>(); Synth& s = any->synth; const int sr = rates[p % 4]; uint64_t sum = 1469598103934665603ull; std::vector<float> l(512), r(512);
@@ -22,7 +24,7 @@ int main(int argc, char** argv) {
         play(sr / 5);
         for (int k = 0; k < 6; ++k) { // the hand bends all keys, moves the wheel and one knob or other
             for (size_t q = 0; q < voice.size(); ++q) { in[q].pitchCents += 25; s.setInput(voice[q], in[q]); }
-            s.setWheel(k / 6.f); if (const int knob = (int)(dice() % NumParams); knob != InsModel) s.set(knob, (dice() % 1000) / 999.f); play(sr / 30); }
+            s.setWheel(k / 6.f); if (const int knob = (int)(dice() % NumParams); knob != InsModel && !(calm && blends(knob))) s.set(knob, (dice() % 1000) / 999.f); play(sr / 30); }
         for (int k : {RvSize, RvDecay, RvDamp, RvMix, Cutoff, DlTime}) { s.set(k, (dice() % 1000) / 999.f); play(sr / 40); }
         for (int v : voice) s.noteOff(v); play(sr / 4); if (p % 5 == 0) { s.setTransport(true, 3.5); play(sr / 10); }
         printf("%d %016llx %s\n", p, (unsigned long long)sum, kPresets[p].name);

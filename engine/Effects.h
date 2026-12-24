@@ -119,7 +119,7 @@ public:
             case FxChorus: for (auto& l : ch) l.clear(); for (float& x : chLp) x = 0; for (float& x : chAt) x = -1; break;
             case FxDelay: for (auto& l : dl) l.clear(); zero(dlLp, dlHp); for (auto& c : echo) for (Echo& e : c) e = Echo(); dlNow = -1; break;
             case FxReverb: rv.clear(); for (auto& l : diff) l.clear(); for (auto& l : pre) l.clear(); for (float& x : lp) x = 0; for (auto& q : rvShelf) q[0] = q[1] = 0; zero(rvIn, rvCut); rvFresh = true; wasDense = false; break;
-            case FxEq: for (auto& z : eqZ) z = {}; break;
+            case FxEq: for (auto& z : eq.z) z = {}; eqOf = -1; break;
             default: comp.reset();
         }
     }
@@ -213,17 +213,20 @@ public:
     }
 
 private:
+    struct Eq {
+        EqBand b[kEqBands]; int id[kEqBands] = {}, stages = 0; struct { F4 p{0.f}, q{0.f}; } z[kEqBands];
+        F4 run(F4 y) { const F4 two(2.f); for (int s = 0; s < stages; ++s) { const EqBand& c = b[s]; auto& m = z[id[s]]; const F4 v3 = y - m.q, v1 = F4(c.a1) * m.p + F4(c.a2) * v3, v2 = m.q + F4(c.a2) * m.p + F4(c.a3) * v3; m.p = two * v1 - m.p; m.q = two * v2 - m.q; y = F4(c.m0) * y + F4(c.m1) * v1 + F4(c.m2) * v2; } return y; }
+    } eq, eqWas; int eqOf = -1, eqLeft = 0, eqBlend = 1; // the stages in use, and the ones before with the samples they are still heard for
     void equalize(float* L, float* R, int n, const float* v, float mix) {
-        EqBand b[kEqBands]; int id[kEqBands]; const int stages = eqStages(v, sr, b, id); unsigned used = 0;
-        for (int s = 0; s < stages; ++s) used |= 1u << id[s];
-        for (int s = 0; s < kEqBands; ++s) if (!(used >> s & 1)) eqZ[s] = {}; // a stage that went flat starts clean next time
+        EqBand b[kEqBands]; int id[kEqBands]; const int stages = eqStages(v, sr, b, id); int used = 0; for (int s = 0; s < stages; ++s) used |= 1 << id[s];
+        if (used != eqOf) { eqLeft = 0; if (even && eqOf >= 0) { eqWas = eq; eqLeft = eqBlend = std::max(1, (int)(.006f * sr)); } eqOf = used; } // a cut or a band comes or goes while something sounds: both ways blend for 6 ms (1.17), until then the step between them clicked
+        std::copy(b, b + stages, eq.b); std::copy(id, id + stages, eq.id); eq.stages = stages;
+        for (int s = 0; s < kEqBands; ++s) if (!(used >> s & 1)) eq.z[s] = {}; // a stage that went flat starts clean next time
         for (int i = 0; i < n; ++i) {
-            F4 y = F4::of(L[i], R[i], 0, 0); const F4 two(2.f);
-            for (int s = 0; s < stages; ++s) { const EqBand& c = b[s]; EqState& z = eqZ[id[s]]; const F4 v3 = y - z.q, v1 = F4(c.a1) * z.p + F4(c.a2) * v3, v2 = z.q + F4(c.a2) * z.p + F4(c.a3) * v3; z.p = two * v1 - z.p; z.q = two * v2 - z.q; y = F4(c.m0) * y + F4(c.m1) * v1 + F4(c.m2) * v2; }
+            const F4 x = F4::of(L[i], R[i], 0, 0); F4 y = eq.run(x); if (eqLeft > 0) { const float t = (float)--eqLeft / eqBlend; y = y + (eqWas.run(x) - y) * F4(t * t * (3 - 2 * t)); }
             alignas(16) float o[4]; y.store(o); L[i] += (o[0] - L[i]) * mix; R[i] += (o[1] - R[i]) * mix;
         }
     }
-    struct EqState { F4 p{0.f}, q{0.f}; } eqZ[kEqBands];
 
     // ---- distortion. Every curve is applied through its antiderivative, which keeps aliasing down without oversampling.
     enum Dist { Warm, Hard, Fold, Tube, Tape, Diode, Over, Fuzz, Octave, Zigzag, Crush, LoFi, Console, Transformer, Exciter, Rectify, Bias, Squash, CleanAmp, CrunchAmp, LeadAmp, BassAmp };

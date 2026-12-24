@@ -797,7 +797,7 @@ private:
                 a.gainL += (to.gainL - a.gainL) * g; a.gainR += (to.gainR - a.gainR) * g;
                 voices[i].begin(w[j], m, a, steps[s]); if (voices[i].struck) struck[s].store(true, std::memory_order_relaxed);
             }
-            Filter::Note notes[kMost]; for (int j = 0; j < k; ++j) notes[j] = Voice::filtered(voices[list[first + on[j]]], w[j]);
+            Filter::Note notes[kMost]; for (int j = 0; j < k; ++j) { Voice& v = voices[list[first + on[j]]]; v.change(w[j], m, steps[s]); notes[j] = Voice::filtered(v, w[j]); }
             Filter::run(notes, k, m, steps[s].hp);
             for (int j = 0; j < k; ++j) bodies[lane] |= voices[list[first + on[j]]].finish(w[j], mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, mixBuf[lane][2] + pos, mixBuf[lane][3] + pos, m, now[on[j]], steps[s]);
             if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit}; }
@@ -858,7 +858,7 @@ private:
         const float a = 1 - std::exp(-n / (.006f * (float)patch.sr)); moment += n;
         const bool keep = waiting(); if (!keep) { // while a new sound comes in, the old one keeps its knobs until it has faded out
             bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * smooth[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
-            auto put = [&](int i, float e) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); };
+            auto put = [&](int i, float e) { if (cached[i] != -1 && sewn(i)) ++patch.lists; if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); };
             // Nearly always every knob is at rest: they are gone through when one was turned, and again until a whole round has changed nothing. In between only those come back that an LFO had for the last step
             if (const uint32_t now = turns.load(std::memory_order_acquire); atRest && now == turnsSeen) { for (int k = 0; k < numLent; ++k) put(lent[k], knob[lent[k]]); }
             else {
@@ -958,6 +958,7 @@ private:
         }
     }
 
+    static bool sewn(int i) { if (!jumps(i)) return false; for (auto& q : kOsc) if (i == q.wave || i == q.oct || i == q.voices || i == q.stack || i == q.invert) return true; return i == O1Oct || i == FType || i == FDriveType || i == InsModel; } // a list that a held note's sound jumps with
     static bool stacked(int i) { for (auto& q : kOsc) if (i == q.mix || i == q.width || i == q.level || i == q.voices || i == q.shape || i == q.stack || i == q.pan) return true; return false; }
     // Places the unison stacks. Only runs when one of their settings moves, and notes share the result.
     void restack(int o, float a, int n) {

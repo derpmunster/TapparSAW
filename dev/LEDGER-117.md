@@ -465,3 +465,30 @@ A new random test (`dev/fuzz/UndoFuzz.cpp`): the real window without a screen, a
 - Projects keep the body they have, and the built-in instruments are ready-made: only a recording dropped into 1.17 is heard anew. 121 ms instead of 107 for each.
 
 Tests: engine 289, FL window 151, Mac window here 52, VST3 28 and the validator's 47.
+
+### 2026-12-24, 10:58 to 11:02 UTC: a wave out of a recording
+
+The wave editor takes one cycle out of a recording dropped on it. It cut out the samples of one cycle, between 40 and 1,200 Hz: whatever was deeper or higher came out in another octave, the cut left a jump at the seam, and a cycle of 50 samples stretched over 512 points gave steps. All of that buzzes on low keys.
+
+- Now (`engine/Cycle.h`): the note that most of two dozen loud places agree on, then the harmonics of four cycles at the clearest of them, put together again to one cycle.
+- Made-up notes from A0 to C8, seven kinds at four sample rates: 834 of 840 in their own octave (525 before). 491 real recordings: the tone is off by -25 dB instead of -18.5, and what the wave has and the recording has not went from -31 to -70 dB (middle value of all; in the worst tenth from -15 to -47).
+- Single cycles and wavetables from other synths are read as before, and own saved waves come back exactly.
+- A random test for both analyses (`dev/fuzz/SoundFuzz.cpp`, part of `dev/fuzz/run.sh`): 600 sounds nobody would record, at odd rates, under the memory checks: 0 failed.
+
+### 2026-12-24, 11:06 to 11:30 UTC: two clicks in the window
+
+GitHub built 1f1f810: every test passed on Windows and on the Mac, the typing boxes and the search included.
+
+- **A double click on an oscillator's wave** opened the wave editor with its first click and drew a dent into the wave with its second, or hit the editor's Undo, whatever lay there. The random test for Undo came across it. The second of two clicks belongs to what the first one hit now: if that opened another page, it does nothing (`downOn` in `ui/Panel.cpp`).
+- **New sound, Vary, Polish and Turn it into** listen for .2 to .8 s in the background. A knob turned or a preset picked meanwhile was lost when their sound came in. The later word counts now (`hands`): what was done by hand stays, and the sound that comes late is let go.
+- Tests: two more in FL's window (154), and in one of two such moments the random test picks another preset while a sound is being made. 24,000 actions, 0 failed.
+
+### 2026-12-24, 11:30 to 11:45 UTC: Undo beside an automation clip
+
+Undo brings back the whole sound as it was, so it put a knob that the song's automation had moved since then back too. The next point of the clip moved it again, but where a clip stands still for some bars the knob stayed wrong that long. NiilBongo's thread had seen the same there.
+
+- **Now**: a knob that the song moves while it plays is left where the song has it, by Undo, by Redo and by Esc after trying presets (`Instrument::bySong()`, `withSong()`). While the song stands still one Undo brings the whole sound back, as before. What the window turned in the last three seconds counts as the player's own, because a host may hand it back.
+- A click on a knob while a clip moves another one is no step for Undo either.
+- **Tests**: in FL's window and in the VST3 (156 and 29), and the random test lets a song move knobs before, between and after everything else: 8,366 changes with 5,000 such moves, 0 failed.
+- **Two lines of tests were asleep**: a comment in the middle of a long line hid the rest of it (`tests/FakeHost.cpp`, found by NiilBongo's thread, and one more in `tests/EngineTest.cpp`). Awake again, both pass. A search through all sources found no other.
+- Tests: engine 291, FL window 156, Mac window here 52, VST3 29 and the validator's 47, the app 21, 16 and 15, threads 4 times without a warning.

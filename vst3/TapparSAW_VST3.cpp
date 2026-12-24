@@ -168,6 +168,7 @@ public:
             if (out) ins.synth.render(d.outputs[0].channelBuffers32[0] + pos, d.outputs[0].channelBuffers32[1] + pos, to - pos);
             pos = to;
         }
+        if (d.processContext && (d.processContext->state & ProcessContext::kPlaying)) for (int i = 0; i < moving; ++i) if (lines[i].id < (ParamID)engine::NumParams) ins.bySong((int)lines[i].id);
         passed.fetch_add((uint32_t)total, std::memory_order_relaxed); lastBlock.store(ms(), std::memory_order_relaxed); if (out) d.outputs[0].silenceFlags = ins.synth.asleep() ? 3 : 0;
         return kResultOk;
     }
@@ -221,7 +222,7 @@ public:
     // --- window calls ---
     engine::Instrument& instrument() override { return ins; }
     void beginEdit(int p) override { SingleComponentEffect::beginEdit(p); }
-    void edit(int p, float n) override { tell(p, n); ins.synth.set(p, n); setParamNormalized(p, n); performEdit(p, n); }
+    void edit(int p, float n) override { tell(p, n); ins.byHand(p); ins.synth.set(p, n); setParamNormalized(p, n); performEdit(p, n); }
     void endEdit(int p) override { SingleComponentEffect::endEdit(p); }
     void stateChanged() override { if (componentHandler2) componentHandler2->setDirty(true); }
     void setMulticore(bool on) override { Lock l(m); ins.synth.setMulticore(on); ++ins.revision; }

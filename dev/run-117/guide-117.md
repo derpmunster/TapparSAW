@@ -157,9 +157,15 @@ For the clearest result, record one note or one chord and let it ring to its end
 
 The search takes letters with and without their marks: **aija** and **äijä** both find Äijä Bass.
 
+## A wave from a recording (in "Drawing your own waveforms", after the list)
+
+**A recording in the wave editor.** Drop a WAV or an MP3 on the editor, or choose **Load > Open a file**. TapparSAW looks for a loud, clear place, takes the tone of a few cycles there and draws one cycle from it. The wave has the recording's own note: what you recorded on C2 sounds like itself on C2. It works best with a single note.
+
 ## Undo and Redo (in the chapter on the window, after "Undo steps back through every kind of change")
 
 A step is something that changed. If you only click a knob without turning it, there is nothing to undo, and Redo keeps what it had. All presets you try in a row are one step. After an Undo the next one you try is a step of its own.
+
+Undo takes back your own changes. A knob that your song's automation moves while it plays stays with the song.
 
 ## Projects from older versions
 

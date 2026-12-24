@@ -2,6 +2,7 @@
 #pragma once
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -26,6 +27,17 @@ struct Instrument {
     void light(int note, bool on) { if (note < 0 || note > 127) return; const uint32_t b = 1u << (note & 31); if (on) lit[note >> 5] |= b; else lit[note >> 5] &= ~b; }
     bool isLit(int note) const { return note >= 0 && note < 128 && (lit[note >> 5] >> (note & 31) & 1); }
     void unlight() { for (auto& l : lit) l = 0; }
+
+    // Knobs the song moves while it plays (automation). Undo takes back the player's work, and leaves these where the song has them (1.17).
+    // A value that comes back from the host within three seconds of a turn in the window is the player's own.
+    struct Song { std::atomic<uint32_t> at{0}; std::atomic<float> to{0}; std::atomic<int64_t> hand{-10000}; }; Song song[NumParams]; std::atomic<uint32_t> songMoves{0};
+    static int64_t ms() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+    void byHand(int p) { song[p].hand.store(ms(), std::memory_order_relaxed); }
+    void bySong(int p) { Song& s = song[p]; if (ms() - s.hand.load(std::memory_order_relaxed) < 3000) return; s.to.store(synth.get(p), std::memory_order_relaxed); s.at.store(songMoves.fetch_add(1) + 1, std::memory_order_release); }
+    std::vector<uint8_t> withSong(std::vector<uint8_t> state, uint32_t since) const { // what save() gave when `songMoves` was at `since`, with the knobs the song has moved after that
+        for (int p = 0; p < NumParams; ++p) if ((int32_t)(song[p].at.load(std::memory_order_acquire) - since) > 0) { const float v = song[p].to.load(std::memory_order_relaxed); std::memcpy(state.data() + 16 + sizeof name + (size_t)p * 4, &v, 4); }
+        return state;
+    }
 
     Instrument() { synth.imprint.set(builtInImprint(15)); } // the piano
 

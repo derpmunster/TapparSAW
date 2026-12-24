@@ -60,28 +60,7 @@ inline bool wavePoints(const uint8_t* d, size_t size, Wave& w) {
     for (size_t p = 12; p + 8 <= size;) { const size_t len = d[p + 4] | d[p + 5] << 8 | d[p + 6] << 16 | (size_t)d[p + 7] << 24; if (!std::memcmp(d + p, "tsaw", 4) && len == kPoints * 2 && p + 8 + len <= size) { for (int i = 0; i < kPoints; ++i) w[i] = (int16_t)(d[p + 8 + 2 * i] | d[p + 9 + 2 * i] << 8) / 32767.f; return true; } if (len > size) return false; p += 8 + len + (len & 1); }
     return false;
 }
-// Any other sound: short files are one cycle, long ones made of 2048-sample frames are wavetables and give their first frame,
-// and from a recording one cycle is cut out where it is loudest.
-inline bool waveFromAudio(const std::vector<float>& x, double rate, Wave& w) {
-    size_t from = 0, n = x.size(); if (n < 8) return false;
-    if (n > 4096) {
-        if (n % 2048 == 0 && n <= 2048 * 256) n = 2048;
-        else {
-            const size_t win = 4096; double top = -1; size_t at = 0; for (size_t i = 0; i + win < x.size() && i < (size_t)(rate * 30); i += 1024) { double e = 0; for (size_t k = 0; k < win; k += 4) e += x[i + k] * x[i + k]; if (e > top) top = e, at = i; }
-            const int lo = (int)(rate / 1200), hi = std::min(2000, (int)(rate / 40)); double best = 0; int period = lo; std::vector<double> r(hi + 1);
-            for (int t = lo; t <= hi; ++t) { double s = 0, e = 1e-9; for (size_t k = 0; k + hi < win; k += 2) { s += x[at + k] * x[at + k + t]; e += x[at + k + t] * x[at + k + t]; } r[t] = s / std::sqrt(e); best = std::max(best, r[t]); }
-            for (int t = lo + 1; t < hi; ++t) if (r[t] > .9 * best && r[t] >= r[t - 1] && r[t] >= r[t + 1]) { period = t; break; }
-            from = at; for (int k = 1; k < period; ++k) if (x[at + k - 1] < 0 && x[at + k] >= 0) { from = at + k; break; }
-            n = (size_t)period;
-        }
-    }
-    double mean = 0; for (size_t i = 0; i < n; ++i) mean += x[from + i] / (double)n; float top = 0;
-    for (int i = 0; i < kPoints; ++i) { // the average of what falls into each point
-        const double a = (double)i * n / kPoints, b = (double)(i + 1) * n / kPoints; double s = 0; for (size_t k = (size_t)a; k < n && k < b; ++k) s += (x[from + k] - mean) * (std::min(b, k + 1.) - std::max(a, (double)k)); w[i] = (float)(s / (b - a)); top = std::max(top, std::fabs(w[i])); }
-    if (top < 1e-4f) return false;
-    for (float& v : w) v /= top;
-    return true;
-}
+// Any other sound: see Cycle.h.
 
 struct WaveStack {
     static constexpr int kSize = 2048, kLevels = 20;

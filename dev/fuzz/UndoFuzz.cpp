@@ -36,14 +36,17 @@ int main(int argc, char** argv) {
     for (int r = 0; r < sessions; ++r) {
         dice.s = seed * 7919u + (uint32_t)r * 104729u + 1; kept.clear(); kept["Scale"] = 100; kept["Keyboard"] = dice.one(2); gScale = 0; gKeys[0] = gKeys[1] = -1;
         auto h = std::make_unique<Told>(); h->fl = dice.one(2); h->ins.loadPreset(dice.n(kNumPresets)); h->heard(); panel = Panel::create(nullptr, *h); auto* w = static_cast<PanelImpl*>(panel); std::vector<State> row; // what was there before each change
-        auto settle = [&] { for (int i = 0; i < 4000 && w->making; ++i) { window->ev.onTimer(); if (w->making) std::this_thread::sleep_for(std::chrono::milliseconds(2)); } window->ev.onTimer(); };
+        auto settle = [&] { for (int i = 0; i < 30000 && w->making; ++i) { window->ev.onTimer(); if (w->making) std::this_thread::sleep_for(std::chrono::milliseconds(2)); } window->ev.onTimer(); };
         auto click = [&](float x, float y) { x *= Panel::scale(); y *= Panel::scale(); PanelEvents& ev = window->ev; ev.onMove(x, y, false); ev.onDown(x, y, false, false, false); ev.onUp(); };
         auto drawn = [&](const char* when) { if (!w->waveOpen()) return; const Wave a = h->ins.synth.waves[w->editing].get(); float far = 0; for (int i = 0; i < kPoints; ++i) far = std::max(far, std::fabs(a[i] - w->wave[i])); if (far > 1e-4f) fail(std::string("the wave editor shows another wave than the one that sounds, ") + when, std::to_string(far)); };
+        // the song's automation moves a knob: every sound that is held for Undo has it there from now on
+        std::vector<State*> held; auto song = [&] { const int p = dice.n(NumParams); const float v = dice.one(4) ? h->ins.synth.get(p) : dice.f(); h->ins.synth.set(p, v); h->ins.bySong(p); const float at = h->ins.synth.get(p); h->told[p] = at; ++kinds["(a knob moved by the song)"]; auto put = [&](State& s) { if (s.size() > 48 + NumParams * 4) std::memcpy(s.data() + 48 + p * 4, &at, 4); }; for (State& s : row) put(s); for (State* s : held) put(*s); };
         for (int e = 0; e < events; ++e, ++did_) {
+            held.clear(); if (dice.one(12)) song();
             PanelEvents& ev = window->ev; const float W2 = (float)window->w, H2 = (float)window->h; const float sc = Panel::scale(); float x = dice.f() * W2, y = dice.f() * H2; now += 1000; // later than any joined turn
             if (dice.one(6)) { static const int tabs[] = {715, 789, 870, 953, 1013, 1073, 415, 303, 526}; x = tabs[dice.n(9)] * sc; y = 36 * sc; } else if (y < 56 * sc && x > 598 * sc && x < 672 * sc) continue; // Undo and Redo have their turn below
             if (w->waveOpen() && Box{952, 80, 72, 32}.has(x / sc, y / sc)) continue; // and so has the wave editor's own
-            State s0 = h->ins.save(); size_t deep = w->past.size(); bool trying = w->browsed; State tried = trying && deep ? w->past.back().state : State(); size_t redo = w->future.size(); std::string file = w->ownFile; const int page = w->editing; 
+            State s0 = h->ins.save(); size_t deep = w->past.size(); bool trying = w->browsed; auto first2 = [&] { const auto& b = w->past.back(); return h->ins.withSong(b.state, b.song); }; State tried = trying && deep ? first2() : State(); size_t redo = w->future.size(); std::string file = w->ownFile; const int page = w->editing; 
             switch (dice.n(12)) {
             case 0: case 1: case 2: case 3: case 4: did("click", x, y, (float)page); ev.onMove(x, y, false); ev.onDown(x, y, dice.one(9), dice.one(14), dice.one(12)); ev.onUp(); break;
             case 5: case 6: { did("drag", x, y, (float)page); ev.onDown(x, y, dice.one(8), false, false); const float dx = (dice.f() - .5f) * 90, dy = (dice.f() - .5f) * 90; for (int k = 0, n = 1 + dice.n(9); k < n; ++k) { x += dx; y += dy; ev.onMove(x, y, dice.one(8)); if (dice.one(6)) ev.onTimer(); } ev.onUp(); break; }
@@ -51,11 +54,13 @@ int main(int argc, char** argv) {
             case 8: did("wheel", x, y, (float)page); ev.onWheel(x, y, dice.f() * 8 - 4, dice.one(4)); break;
             case 9: { if (window->find) window->inFind = kSought[dice.n(9)]; const int k = dice.n(7); did("key", (float)k, 0, (float)page); ev.onKey(k); break; }
             case 10: if (dice.one(5)) { const std::string f = someFile(dice.one(2) ? ".tapparsaw" : ".wav"); did(("drops " + f.substr(f.size() > 40 ? f.size() - 40 : 0)).c_str()); ev.onDrop(f); } break;
-            default: did("a double click", x, y, (float)page); ev.onDown(x, y, false, false, false); ev.onUp(); settle(); now += 1000; { const State half = h->ins.save(); if (unlike(s0, half) >= 0) { if (!(trying && w->browsed) && unlike(s0, half) > 0) row.push_back(s0); s0 = half; } } deep = w->past.size(); trying = w->browsed; tried = trying && deep ? w->past.back().state : State(); redo = w->future.size(); file = w->ownFile; if (window->box) break; ev.onDown(x, y, false, false, true); ev.onUp(); // its first click may be a change of its own
+            default: did("a double click", x, y, (float)page); ev.onDown(x, y, false, false, false); ev.onUp(); settle(); now += 1000; { const State half = h->ins.save(); if (unlike(s0, half) >= 0) { if (!(trying && w->browsed) && unlike(s0, half) > 0) row.push_back(s0); s0 = half; } } deep = w->past.size(); trying = w->browsed; tried = trying && deep ? first2() : State(); redo = w->future.size(); file = w->ownFile; { const float s2 = Panel::scale(); if (window->box || (y < 56 * s2 && x > 598 * s2 && x < 672 * s2) || (w->waveOpen() && Box{952, 80, 72, 32}.has(x / s2, y / s2))) break; } ev.onDown(x, y, false, false, true); ev.onUp(); // its first click may be a change of its own, also of the window's size
             }
+            if (w->making && dice.one(2)) { // the next preset while a sound is being made: that counts, and the sound is let go
+                now += 1000; click(526, 36); const State mine = h->ins.save(); settle(); ++kinds["(another preset while a sound was being made)"]; if (unlike(mine, h->ins.save()) >= 0) fail("a sound came in late, over what was done meanwhile", ""); }
             if (window->box) { const int k = dice.n(20); window->inBox = kTyped[k]; did("  types", (float)k); ev.onTyped(!dice.one(6)); }
             settle();
-            const State s1 = h->ins.save(); const int what = unlike(s0, s1);
+            State s1 = h->ins.save(); const int what = unlike(s0, s1); held = {&s0, &s1, &tried};
             for (int p = 0; p < NumParams; ++p) if (h->told[p] != h->ins.synth.get(p)) { fail("the host was not told", std::string(kParams[p].id) + " is " + std::to_string(h->ins.synth.get(p)) + ", it heard " + std::to_string(h->told[p])); h->heard(); break; }
             drawn("after a change");
             { const int k = w->rowOf(); if (k >= 0 && w->rows[(size_t)k].name != h->ins.name) fail("the Presets page takes one preset for another", w->rows[(size_t)k].name + " for " + h->ins.name); }
@@ -64,12 +69,12 @@ int main(int argc, char** argv) {
             ++changes; const bool more = trying && w->browsed; // one Undo covers all the presets tried in a row
             if (what == 0 && part(s0, 1) == part(s1, 1) && part(s0, 2) == part(s1, 2) && part(s0, 3) == part(s1, 3)) { ++kinds["(only the name changed)"]; if (w->past.size() == deep) continue; } // saved under another name
             const State& want = more ? tried : s0; if (!more) { row.push_back(s0); ++rows; if (row.size() > 90) row.erase(row.begin()); }
-            click(615, 36); settle(); const State back = h->ins.save(); int no = unlike(want, back); drawn("after Undo");
+            if (dice.one(5)) song(); click(615, 36); settle(); const State back = h->ins.save(); int no = unlike(want, back); drawn("after Undo");
             if (no < 0 && !more && w->ownFile != file) fail("after Undo it is another of your own presets", w->ownFile + " for " + file);
             if (no >= 0) { fail(std::string("one Undo leaves ") + kParts[no] + " other than before", (more ? "(while trying) " : "") + knobsOf(want, back)); row.clear(); w->past.clear(); w->future.clear(); h->heard(); continue; }
             for (int p = 0; p < NumParams; ++p) if (h->told[p] != h->ins.synth.get(p)) { fail("after Undo the host was not told", kParams[p].id); h->heard(); break; }
             if (dice.one(4)) { if (!row.empty()) row.pop_back(); ++steps; continue; } // and on from there, without Redo
-            click(653, 36); settle(); const State again = h->ins.save(); no = unlike(s1, again); drawn("after Redo");
+            if (dice.one(5)) song(); click(653, 36); settle(); const State again = h->ins.save(); no = unlike(s1, again); drawn("after Redo");
             if (no >= 0) { fail(std::string("Redo leaves ") + kParts[no] + " other than after the change", knobsOf(s1, again)); row.clear(); w->past.clear(); w->future.clear(); h->heard(); continue; }
             ++steps;
             if (dice.one(25) && w->past.size() == row.size()) { // all the way back, and forth again

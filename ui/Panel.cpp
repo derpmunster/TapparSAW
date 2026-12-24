@@ -20,6 +20,7 @@ namespace Gdiplus { using std::max; using std::min; }
 #include "../engine/Browse.h"
 #include "../engine/ChopMidi.h"
 #include "../engine/Files.h"
+#include "../engine/Cycle.h"
 #include "Fonts.h"
 #include "Controls.h"
 #include "Hints.h"
@@ -89,7 +90,8 @@ public:
 
     void onTimer() override { if (previewNote >= 0 && (int32_t)(platform::ticks() - previewUntil) >= 0) previewStop(); show(); if (mic && mic->full()) stopRecording(true); }
     void onDown(float x, float y, bool shift, bool ctrl, bool twice) override { // a click beside the search box: the keys go back to playing and to the host, on every page (1.17; until then only on Presets)
-        win->searchBlur(); x /= scale(); y /= scale(); twiceNow = twice; if (handBusy()) up(); if (ctrl) { typeValue(x, y); return; } // the end of the last drag can get lost, when something else takes the mouse
+        win->searchBlur(); x /= scale(); y /= scale(); if (twice && downOn >= 0 && editing != downOn) return; downOn = editing; // the second click of two belongs to what the first one hit, not to the page it opened (1.17)
+        twiceNow = twice; if (handBusy()) up(); if (ctrl) { typeValue(x, y); return; } // the end of the last drag can get lost, when something else takes the mouse
         endTyping(false); if (!twice || !dbl(x, y)) down(x, y, shift); settled();
     }
     void onMove(float x, float y, bool shift) override { move(x / scale(), y / scale(), shift); }
@@ -1065,17 +1067,18 @@ private:
 
     // ---------- history and own presets ----------
     // Every change starts with a snapshot of the whole sound, so one Undo covers knobs, presets, waves, steps and Morph.
-    struct Was { std::vector<uint8_t> state; std::string file; Tags tags; }; // a sound as it was: also which of your own presets it came from
-    Was asNow() const { return {ins.save(), ownFile, tagsNow}; }
-    void snapshot() { if (!trying) browsed = false; if (noUndo) return; past.push_back(asNow()); if (past.size() > 100) past.erase(past.begin()); lost.swap(future); future.clear(); fresh = true; lastOnce = -1; }
-    void unstep() { if (!fresh) return; past.pop_back(); future.swap(lost); lost.clear(); fresh = false; lastOnce = -1; } // the newest step came to nothing, and Redo keeps what it had
+    struct Was { std::vector<uint8_t> state; std::string file; Tags tags; uint32_t song = 0; }; // a sound as it was: also which of your own presets it came from, and how far the song's automation was
+    Was asNow() const { const uint32_t song = ins.songMoves; return {ins.save(), ownFile, tagsNow, song}; }
+    long hands = 0; // goes up with every change by hand
+    void snapshot() { ++hands; if (!trying) browsed = false; if (noUndo) return; past.push_back(asNow()); if (past.size() > 100) past.erase(past.begin()); lost.swap(future); future.clear(); fresh = true; lastOnce = -1; }
+    void unstep() { if (!fresh) return; --hands; past.pop_back(); future.swap(lost); lost.clear(); fresh = false; lastOnce = -1; } // the newest step came to nothing, and Redo keeps what it had
     void settled() { // the hand has let go: a knob that was only touched, or a sound that is the same again, is no step (1.17)
-        if (!(fresh || browsed) || past.empty() || handBusy()) return; if (past.back().state == ins.save()) { if (fresh) unstep(); else past.pop_back(); browsed = false; } fresh = false; lost.clear();
+        if (!(fresh || browsed) || past.empty() || handBusy()) return; if (ins.withSong(past.back().state, past.back().song) == ins.save()) { if (fresh) unstep(); else past.pop_back(); browsed = false; } fresh = false; lost.clear();
     }
-    void comeBack(const Was& w) { apply(w.state); ownFile = w.file; tagsNow = w.tags; lastOnce = -1; }
+    void comeBack(const Was& w) { apply(ins.withSong(w.state, w.song)); ownFile = w.file; tagsNow = w.tags; lastOnce = -1; }
     void travel(std::vector<Was>& from, std::vector<Was>& to) {
         if (from.empty()) return;
-        to.push_back(asNow()); const Was w = std::move(from.back()); from.pop_back(); comeBack(w); browsed = false; follow(); // trying presets ends here: the next one is a step of its own (1.17)
+        ++hands; to.push_back(asNow()); const Was w = std::move(from.back()); from.pop_back(); comeBack(w); browsed = false; follow(); // trying presets ends here: the next one is a step of its own (1.17)
     }
     bool apply(const std::vector<uint8_t>& d, bool sound = false) { // sound: a preset, which leaves the player's own choices alone
         float was[NumParams]; for (int i = 0; i < NumParams; ++i) was[i] = ins.synth.get(i);
@@ -1482,13 +1485,14 @@ private:
     }
 
     // ---------- making sounds: works in the background, so nothing stops while it listens ----------
-    struct Making { std::thread t; std::atomic<bool> done{false}; std::vector<uint8_t> out; ~Making() { if (t.joinable()) t.join(); } };
+    struct Making { std::thread t; std::atomic<bool> done{false}; std::vector<uint8_t> out; long hands = 0; int rev = 0; ~Making() { if (t.joinable()) t.join(); } };
     template <class F> void make(F job, int from) {
-        if (making) return; busy = from; making = std::make_unique<Making>(); Making* m = making.get(); const uint32_t seed = platform::ticks() * 2654435761u + ++made2; const auto state = ins.save(); // plain captures: GCC's Objective-C++ reads [x = ...] as a message
+        if (making) return; busy = from; making = std::make_unique<Making>(); Making* m = making.get(); m->hands = hands; m->rev = ins.revision; const uint32_t seed = platform::ticks() * 2654435761u + ++made2; const auto state = ins.save(); // plain captures: GCC's Objective-C++ reads [x = ...] as a message
         m->t = std::thread([m, job, seed, state] { auto i = std::make_unique<Instrument>(); i->load(state.data(), state.size()); job(*i, seed); m->out = i->save(); m->done = true; });
     }
     bool made() { // the window's timer brings the result in as one step for Undo
-        if (!making || !making->done) return false; making->t.join(); const auto d = std::move(making->out); making.reset(); busy = -1; const bool multi = ins.synth.isMulticore(); snapshot(); apply(d); (void)multi; heat.reset(); settled(); return true;
+        if (!making || !making->done) return false; making->t.join(); const auto d = std::move(making->out); const bool late = making->hands != hands || making->rev != ins.revision; making.reset(); busy = -1; if (late) return true; // a knob, a preset or an Undo meanwhile: the later word counts (1.17)
+        snapshot(); apply(d); heat.reset(); settled(); return true;
     }
     void drop(Graphics& g, int b, const std::wstring& t) { const Box& q = btn[b]; if (!inDamage(q)) return; fill(g, q, hover == 1000 + b ? skin().controlHot : skin().control); left(g, t, {q.x + 8, q.y, q.w - 26, q.h}, skin().words); chevron(g, q.x + q.w - 12, q.y + q.h / 2, false, skin().quiet); }
     void stripDraw(Graphics& g) {
@@ -1902,7 +1906,7 @@ private:
 #endif
     std::vector<Ctl> ctls; std::vector<Section> secs; Box btn[BCount] = {}, waveBox[kOscs] = {};
     const Box page{0, kTop, W, kFoot - kTop}, plot{kLeft, 120, kRight - kLeft, 320}, grid{72, 166, 1032, kPitchH + kVelH + 2 * kRowH}, map{56, 120, kRight - 56, 176};
-    int tab = VBrowse, kind = KSynth, nature = 0, busy = -1; bool heldNotes = true; uint32_t made2 = 0; std::unique_ptr<Making> making;
+    int tab = VBrowse, kind = KSynth, nature = 0, busy = -1, downOn = -1; bool heldNotes = true; uint32_t made2 = 0; std::unique_ptr<Making> making;
     Box eq{}, fxTile[kNumFx] = {}; int eqPick = 2; bool eqDrag = false, overEq = false; float eqOff[2] = {}, grabX = 0, lastMix[kNumFx] = {}; static constexpr int kSpecBars = 75; float spectrum[kSpecBars] = {}; uint32_t scopeSeen = 0, scopeTime = 0; bool quiet = true;
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = VBrowse; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
     std::vector<Was> past, future, lost; bool fresh = false; int lastOnce = -1; uint32_t lastTime = 0; // lost: what Redo had before the newest step, until that step has changed something

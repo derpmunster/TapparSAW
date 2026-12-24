@@ -89,7 +89,7 @@ public:
     int _stdcall ProcessParam(int p, int value, int flags) override {
         if (p < 0 || p >= NumParams) return 0;
         value = own(value);
-        if (flags & REC_UpdateValue) ins.synth.set(p, value / (float)kScale);
+        if (flags & REC_UpdateValue) { ins.synth.set(p, value / (float)kScale); if (playing) ins.bySong(p); }
         else if (flags & REC_GetValue) value = toInt(p);
         if (flags & REC_ShowHint) hint(p);
         return value;
@@ -179,7 +179,7 @@ public:
         fl->Dispatcher(HostTag, FHD_AddNotesToPR, 0, (intptr_t)np);
         return true;
     }
-    void edit(int p, float n) override { gActive = this; ins.synth.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
+    void edit(int p, float n) override { gActive = this; ins.byHand(p); ins.synth.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); }
     void endEdit(int) override {}
     void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); }
     void setMulticore(bool on) override {

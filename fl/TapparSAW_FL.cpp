@@ -82,13 +82,13 @@ public:
         if (id == FPE_Tempo) { float bpm; std::memcpy(&bpm, &value, 4); ins.synth.setTempo(bpm); }
         return 0;
     }
-    // With REC_FromMIDI an automation clip, one of FL's own LFOs or a linked controller says where it puts a knob, from 0 to FromMIDI_Max. FL also asks that way how far a knob goes, without moving it, so our own number always goes back.
-    // FromMIDI_Max was 65,536 until FL Studio 12 and is 2^30 since 20: FL's pages on Python scripts and the source of Dplug, which ships plugins of this kind, say so, our older header doesn't. Until 1.16 it was taken for 65,536, and
-    // then all of a clip but its lowest ten-thousandth puts the knob at its top (repaired in 1.17, not tried in FL Studio itself yet). What FL recorded or drew with such a version is still in the long numbers, without the flag.
-    int own(int value, bool fromMidi) const { return (fromMidi && (value > kScale || fl->HostVersion >= 20000000)) || value > 1 << 20 ? (int)((std::max(value, 0) + 8192LL) >> 14) : value; }
+    // With REC_FromMIDI an automation clip, one of FL's own LFOs or a linked controller says where it puts a knob, from 0 to 65,536 as our own numbers go. FL also asks that way how far a knob goes, without moving it, so our number always goes back.
+    // Since version 20 FL Studio has finer numbers, 0 to 2^30, but only for a plugin that says yes when asked (Dispatcher 50, FPD_UseIncreasedMIDIResolution in headers newer than ours). We say no: nobody hears a 65,536th of a knob's way.
+    // A number far above our range can only be one of those, and is read as one.
+    static int own(int value) { return value > 1 << 20 ? (int)((value + 8192LL) >> 14) : value; }
     int _stdcall ProcessParam(int p, int value, int flags) override {
         if (p < 0 || p >= NumParams) return 0;
-        value = own(value, flags & REC_FromMIDI);
+        value = own(value);
         if (flags & REC_UpdateValue) ins.synth.set(p, value / (float)kScale);
         else if (flags & REC_GetValue) value = toInt(p);
         if (flags & REC_ShowHint) hint(p);

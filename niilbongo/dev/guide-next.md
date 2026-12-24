@@ -19,6 +19,7 @@ The window and your host
 - **Automation in a VST3 host plays as you drew it.** A sweep is smooth whatever the size of the host's audio buffer, and a jump counts from its own place: the hit before it has the old setting, the hit on it the new one.
 - **With song follows a VST3 host's loop exactly.** Some hosts jump back in the middle of an audio buffer; the groove now jumps with them, and no loop misses its first hits.
 - **A knob turned while a VST3 host stands still is saved with the project**, also when its audio is off.
+- **Undo while the song plays.** Automation is no longer a step of its own: Undo and Redo take back what you did in the window, and leave the knobs that the song moves where it has them. The tuning knobs on the Touch page are steps of their own now.
 - **After typing, the keys belong to your music program again.** Type a value or a name, and the space bar plays and stops the song at once, without a click on the host first. Windows and Mac.
 - **All open windows match.** With several NiilBongos open, a look or a window size picked in one is taken over by the others at once.
 - **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.

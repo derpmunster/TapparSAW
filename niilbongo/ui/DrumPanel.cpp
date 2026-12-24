@@ -367,7 +367,7 @@ private:
     float defaultOf(int c) { const Ctl& k = ctls[c]; if (k.of == OfSound && plays(Hit)) return k.field == 0 || k.field == 8 ? *value(c) : hitSound((int)std::lround(sound().pitch)).f()[at(k)]; if (k.of == OfTouch) return paramDefault(kTouchParam + k.field); if (k.of == OfAggro) return .5f; if (k.of == OfSound || k.of == OfEvery) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
     void set(int c, float norm) { setReal(c, fromNorm(field(c), norm)); }
     void setReal(int c, float real) {
-        const SoundField& f = field(c); if (std::isnan(real)) return; real = std::clamp(real, f.lo, f.hi);
+        const SoundField& f = field(c); if (std::isnan(real)) return; real = std::clamp(real, f.lo, f.hi); handAt = platform::ticks(); if (const int p = param(c); p >= 0) turnedAt[p] = handAt;
         if (ctls[c].of == OfSound) { if (ctls[c].field == 20) real = std::min(real, sound().velHi); if (ctls[c].field == 21) real = std::max(real, sound().velLo); }
         if (ctls[c].of == OfEvery) { // every layer moves by as much as the first, so the layers keep their balance
             std::lock_guard<std::mutex> g(d.edit); const float by = real - *value(c);
@@ -423,7 +423,7 @@ private:
         else if (b == BFlairOn) flairEdit([](Flair& f) { f.on = !f.on; });
         else if (b == BFlairRoll) flairEdit([](Flair& f) { f.seed = f.seed * 1664525u + 1013904223u; f.on = 1; });
         else if (b >= BFlairCell && b <= BFlairLast) flairStep(b - BFlairCell, 1);
-        else if (b >= BFx && b <= BFxLast) { const int i = b - BFx; if (i != d.kit.fxIndex()) { host.beginEdit(kFxParam); host.edit(kFxParam, toNorm(kFxField, (float)i)); host.endEdit(kFxParam); host.stateChanged(); } dirty(); } /* 1.0.8: the master's and pads' knobs move with it */
+        else if (b >= BFx && b <= BFxLast) { const int i = b - BFx; if (i != d.kit.fxIndex()) { turnedAt[kFxParam] = handAt = platform::ticks(); host.beginEdit(kFxParam); host.edit(kFxParam, toNorm(kFxField, (float)i)); host.endEdit(kFxParam); host.stateChanged(); } dirty(); } /* 1.0.8: the master's and pads' knobs move with it */
         else if (b == BSound || b == BPadTab || b == BMaster || b == BQuick) { tab = b == BSound ? TabSound : b == BPadTab ? TabPad : b == BMaster ? TabMaster : TabQuick; layout(); hurt(kPage); hurt(kTabs); hurt(kBandRow); hurt(hintBox); show(); } /* 1.0.6: a tab only redraws its page */
         else if (b >= BLayer && b < BLayer + kLayers) { layer = b - BLayer; dirty(); }
         else if (b == BLayerOn) { Sound& s = sound(); const bool on = s.on < .5f; if (on && pad().empty()) { s = Sound(); std::snprintf(pad().name, sizeof pad().name, "Pad %d", sel % kPadsPerBank + 1); } s.on = on ? 1.f : 0.f; changed(); }
@@ -446,11 +446,11 @@ private:
         else if (b == BGRoll) { if (!d.groove.count) { grooveMenu(); return; } if (host.toPianoRoll()) { d.follow = false; d.grooveOn = false; host.stateChanged(); hurt(btn[BGSong]); hurt(btn[BGPlay]); show(); } }
         else if (b == BGSong) { d.follow = !d.follow.load(); host.stateChanged(); hurt(btn[BGSong]); show(); }
     }
-    void changed() { host.stateChanged(); waveDirty = true; waveAt = 0; dirty(); }
+    void changed() { handAt = platform::ticks(); host.stateChanged(); waveDirty = true; waveAt = 0; dirty(); }
     // ---------- undo (1.0.3) ----------
     // Every change to the kit, whatever made it, becomes one step once the kit has stood still for a moment: a knob's
     // whole drag is one step, so is a kit picked from the menu or a pad pasted. Fifty steps, for this window only.
-    static std::vector<uint8_t> image(const Kit& k) { std::vector<uint8_t> v = saveKit(k); const auto* a = (const uint8_t*)&k.aggro; v.insert(v.end(), a, a + sizeof k.aggro); const auto* f = (const uint8_t*)&k.fx; v.insert(v.end(), f, f + sizeof k.fx); putTouch(v, k); return v; } /* 1.0.11: and a Touch knob */ /* 1.0.8: a state change is a step too */
+    static std::vector<uint8_t> image(const Kit& k) { std::vector<uint8_t> v = saveKit(k); const auto* a = (const uint8_t*)&k.aggro; v.insert(v.end(), a, a + sizeof k.aggro); putRest(v, k); return v; } // all that a project keeps of a kit. 1.1.0: with the tuning knobs, which were no step of their own
     void watchUndo() {
         if (++undoTick % 6 || grab >= 0 || typing != NoTyping) return;
         look(); const std::vector<uint8_t> now = image(seen);
@@ -461,12 +461,23 @@ private:
     }
     void step(std::vector<Kit>& from, std::vector<Kit>& to) {
         watchFlush(); if (from.empty()) return; // in this order: a change made a moment ago leaves nothing to redo (asked the other way round, Redo took a kit from an empty list and could crash the host)
-        look(); to.push_back(seen); held = from.back(); from.pop_back(); { std::lock_guard<std::mutex> g(d.edit); if (std::strcmp(d.kit.name, held.name)) d.bringIn(held); else d.kit = held; ++d.revision; } heldImage = image(held); pendingImage.clear();
+        look(); { const std::vector<uint8_t> now = image(seen); while (!from.empty() && image(from.back()) == now) from.pop_back(); } if (from.empty()) { dirty(); return; } /* 1.1.0: a knob turned here that the song has moved since: nothing is left of that step */
+        to.push_back(seen); held = from.back(); from.pop_back(); { std::lock_guard<std::mutex> g(d.edit); if (std::strcmp(d.kit.name, held.name)) d.bringIn(held); else d.kit = held; ++d.revision; } heldImage = image(held); pendingImage.clear();
         host.kitChanged(); changed();
     }
     void newStep() { undo.push_back(held); if (undo.size() > 50) undo.erase(undo.begin()); redo.clear(); }
     void watchFlush() { look(); const std::vector<uint8_t> now = image(seen); if (!heldImage.empty() && now != heldImage) { newStep(); heldImage = now; held = seen; } } // a change not yet taken as a step
-    void look() { std::lock_guard<std::mutex> g(d.edit); seen = d.kit; } // 1.0.14: a copy and nothing more while the sound waits (its picture was made meanwhile, five times a second)
+    // The kit as it is now. 1.1.0: what the host moved while the song played (automation) is no step. It goes into every step there is, so Undo and Redo
+    // bring back what was done here and leave those knobs where the song has them. Until then a song with automation filled the fifty steps by itself.
+    void look() {
+        uint32_t bits[Drums::kKnobWords], any = 0; for (int w = 0; w < Drums::kKnobWords; ++w) any |= bits[w] = d.automated[w].exchange(0); // first the names, then the values: one that moves in between is told of at the next look
+        { std::lock_guard<std::mutex> g(d.edit); seen = d.kit; } // 1.0.14: a copy and nothing more while the sound waits (its picture was made meanwhile, five times a second)
+        if (!any || heldImage.empty()) return;
+        const uint32_t t = platform::ticks(); auto song = [&](int p) { return (bits[p / 32] >> p % 32 & 1) && t - turnedAt[p] > 3000; }; // a knob turned here comes back from a VST3 host a moment later: still the hand's
+        auto take = [&](Kit& k) { if (song(kFxParam)) k.applyFx(seen.fxIndex()); for (int p = 0; p < kNumParams; ++p) if (p != kFxParam && song(p)) *paramPtr(k, p) = *paramPtr(seen, p); };
+        for (Kit& k : undo) take(k); for (Kit& k : redo) take(k); take(held); if (song(kFxParam) && t - handAt > 3000) std::copy(std::begin(seen.fxs), std::end(seen.fxs), std::begin(held.fxs)); // effects that moved before the state did
+        heldImage = image(held);
+    }
     void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
     void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const std::string dir = platform::documents() + "/NiilBongo/Exports/" + safeName(k.name); std::error_code ec; fs::create_directories(fs::u8path(dir), ec); int n = 0;
@@ -1045,7 +1056,7 @@ private:
 #endif
     std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1, seenFx = -1, seenTempo = -1; bool grabGroove = false;
     int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping; std::wstring typeWas;
-    std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0;
+    std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0; uint32_t turnedAt[kNumParams] = {}, handAt = 0; /* when a knob that the host knows, and anything at all, was last changed here */
     float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
     std::vector<float> wave; Pad clip; Sound layerClip;
     bool all = true; std::vector<Box> damage;

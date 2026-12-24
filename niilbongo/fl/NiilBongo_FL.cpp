@@ -91,7 +91,7 @@ public:
     }
     int _stdcall ProcessParam(int p, int value, int flags) override {
         if (p < 0 || p >= kNumParams) return 0;
-        if (flags & REC_UpdateValue) { d.set(p, value / (float)kScale); ++moved; }
+        if (flags & REC_UpdateValue) { d.setByHost(p, value / (float)kScale); ++moved; }
         else if (flags & REC_GetValue) value = toInt(p);
         if (flags & REC_ShowHint) hint(p);
         return value;

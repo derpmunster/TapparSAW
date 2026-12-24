@@ -105,7 +105,7 @@ public:
     static constexpr int kLines = nb::kNumParams + 1, kPiece = 64; // a knob that moves is set anew every 64 samples, and at every note
     Line lines[kLines]; uint32_t blocks = 1, movedIn[nb::kNumParams] = {};
     static bool glides(int p) { return p >= 0 && !nb::paramField(p).steps && p != nb::kTouchParam + nb::THumanize && p != nb::kTouchParam + nb::TGhosts; } // those two write the whole groove anew
-    void turn(ParamID id, float v) { if (pid(id) >= 0) d.set(pid(id), v); else if (const int k = kitOf(v); k != listed) pick(k); } // the window redraws by itself. A kit that another thread is bringing in is no work for this one
+    void turn(ParamID id, float v) { if (pid(id) >= 0) d.setByHost(pid(id), v); else if (const int k = kitOf(v); k != listed) pick(k); } // the window redraws by itself. A kit that another thread is bringing in is no work for this one
     // 1.1.0: the notes that are down, for hosts that number them: then a note's end ends its own hit, also when the next note on that pad has begun. Without
     // numbers (-1), or with one that is still in use on the same pad, it lets every hit of the pad go, as a MIDI keyboard does.
     struct Down { int32 id = -1; int pitch = 0; int64_t hit = -1; } down[128]; int nextDown = 0;
@@ -178,7 +178,7 @@ public:
         if (!std::isfinite(v)) return kInvalidArgument;
         if (id != kKitParam && id != kFxId) { if (pid(id) >= 0 && resting() && std::fabs(v - getParamNormalized(id)) > 1e-6) d.set(pid(id), (float)v); return SingleComponentEffect::setParamNormalized(id, v); }
         // A kit or an FX state brings every other value along, so (1.0.14) the host reads them all again, whoever put it in: its list here, or its automation in process, which may have been first
-        if (synced == d.revision) { if (id == kKitParam) pick(kitOf(v)); else d.set(nb::kFxParam, (float)v); }
+        if (synced == d.revision) { if (id == kKitParam) pick(kitOf(v)); else d.setByHost(nb::kFxParam, (float)v); }
         const tresult r = SingleComponentEffect::setParamNormalized(id, v); bool old = synced != d.revision; for (int i = 0; i < nb::kNumParams && !old; ++i) old = std::fabs(getParamNormalized(vid(i)) - d.get(i)) > 1e-4;
         if (old) readAgain(); return r;
     }

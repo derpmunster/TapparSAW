@@ -175,7 +175,13 @@ int main(int, char** argv) {
             nb::Kit next = nb::factoryKit(nb::kitAt(22)); typed("100"); click(460, 32); arrive(); right &= same() && nb::factoryIndexOf(kit()) == nb::kitAt(22) && std::fabs(ctl->getParamNormalized(knob) - nb::toNorm(nb::paramField(nb::kTouchParam), *nb::paramPtr(next, nb::kTouchParam))) < 1e-4;
             if (!right) printf("      after Undo %d, knob %.3f, it was %.3f\n", undone, ctl->getParamNormalized(knob), was);
             typed("0"); at(WM_LBUTTONDOWN, 700, 700, MK_LBUTTON); at(WM_LBUTTONUP, 700, 700); arrive(); run(100); click(200 + 12, 32); const bool quiet = says.edits.empty(); arrive(); right &= quiet && same(); // a knob turned long ago has arrived: nothing to tell
-            check(right, "a value typed and taken by the click on Undo or on the next kit stays out of the kit that comes in (1.1.0)"); }
+            check(right, "a value typed and taken by the click on Undo or on the next kit stays out of the kit that comes in (1.1.0)");
+            // while a song plays, what it automates is no step for Undo. What was turned here is one, also when the host hands every value of the drag back later
+            const ParamID sung = find("Reverb size"); const double first = ctl->getParamNormalized(knob); const auto still = cx.state; cx.state |= ProcessContext::kPlaying | ProcessContext::kProjectTimeMusicValid; run(1); rest(); says.edits.clear();
+            at(WM_LBUTTONDOWN, x, y, MK_LBUTTON); at(WM_MOUSEMOVE, x, y - 20, MK_LBUTTON); at(WM_MOUSEMOVE, x, y - 40, MK_LBUTTON); at(WM_LBUTTONUP, x, y - 40); const double turned = ctl->getParamNormalized(knob); run(2); for (auto& e : says.edits) { param(e.first, e.second); run(1); } says.edits.clear(); rest();
+            for (double v : {.2, .5, .9}) { param(sung, v); run(1); ctl->setParamNormalized(sung, v); rest(); } auto stands = [&](double v) { return same() && std::fabs(ctl->getParamNormalized(knob) - v) < 1e-4 && std::fabs(ctl->getParamNormalized(sung) - .9) < 1e-3; };
+            click(928, 32); arrive(); const bool back = stands(first); click(964, 32); arrive(); const bool again = stands(turned); cx.state = still; run(1); if (!back || !again) printf("      it was %.3f, turned %.3f, after Undo %d, after Redo %d: %.3f and %.3f\n", first, turned, back, again, ctl->getParamNormalized(knob), ctl->getParamNormalized(sung));
+            check(turned != first && back && again, "while a song automates another knob, Undo and Redo take what was turned here and leave that one alone (1.1.0)"); }
           { IPlugView* second = ctl->createView(ViewType::kEditor); ViewRect r; second->getSize(&r); second->release(); right(x, y); check(says.window == v, "a second window, made only to ask its size, doesn't cut the first one off"); }
           v->removed(); v->release(); ctl->setComponentHandler(nullptr); }
         au->setProcessing(false); comp->setActive(false);

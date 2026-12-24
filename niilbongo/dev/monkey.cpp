@@ -1,6 +1,7 @@
 // The fault hunt's other half: NiilBongo's window used at random, by an impatient player with a host that never keeps still. The window's own
 // code runs without a screen (NoGdi.h); menus, files, boxes and the clock are made up here. It looks for crashes, memory errors (monkey.sh checks
 // always), knobs out of their range, edits the host was never told the end of, a lock that was not given back, and drawing at places that don't exist.
+// Now and then it looks at Undo and Redo: they lead there and back to the byte, whatever the song automates meanwhile (thereAndBack).
 // Every run is told by its seed: monkey <seed> <steps> <folder of its own>. With MONKEY_TELLS set it prints everything it does.
 #include "Desk.h"
 
@@ -9,7 +10,7 @@ struct Host : DrumHost {
     Drums& drums() override { return *d; } bool insideFL() const override { return fl; } bool standalone() const override { return app; } int outputs() const override { return pairs; }
     void right(int p) { if (p < 0 || p >= kNumParams) fault("a parameter that doesn't exist"); }
     void beginEdit(int p) override { right(p); ++open[p]; } void endEdit(int p) override { right(p); if (--open[p] < 0) { fault("an edit ends that never began"); open[p] = 0; } }
-    void edit(int p, float n) override { right(p); if (open[p] < 1) fault("a knob is turned without a beginning"); if (!(n >= 0 && n <= 1)) fault("the host is told a value outside 0 to 1"); d->set(p, n); }
+    std::vector<int> turned; void edit(int p, float n) override { right(p); turned.push_back(p); if (open[p] < 1) fault("a knob is turned without a beginning"); if (!(n >= 0 && n <= 1)) fault("the host is told a value outside 0 to 1"); d->set(p, n); }
     void stateChanged() override {} void kitChanged() override {} void resized(int, int) override {} void appMenu(std::vector<MenuItem>& m) override { m.insert(m.begin(), {{20000, L"Audio"}, {20001, L"MIDI"}}); } void appPick(int) override {}
     bool paramMenu(int, PanelWindow& w, int x, int y) override { if (chance(.5f)) return false; w.popup({{1, L"Link"}, {2, L"Reset"}}, x, y); return true; }
     bool toPianoRoll() override { Pattern p; { std::lock_guard<std::mutex> l(d->edit); p = d->groove; } wholeBars(p); return p.count > 0; }
@@ -18,22 +19,48 @@ struct Host : DrumHost {
 static DrumPanel* panel = nullptr;
 
 static void sound(int blocks) { static float out[kOutputs * 2][512]; float* o[kOutputs * 2]; for (int i = 0; i < kOutputs * 2; ++i) o[i] = out[i]; for (int b = 0; b < blocks; ++b) host.d->render(o, chance(.5f) ? 1 : kOutputs, 1 + pick(512)); }
+static std::vector<Kit*> minded; static std::vector<int> sung; static bool brought = false; // kits of thereAndBack that the song's automation counts for, the knobs that moved, and whether the host brought a whole kit
+static void sing() { // the song moves a knob
+    const int p = chance(.15f) ? kFxParam : pick(kNumParams); const float v = unit(); host.d->transport(true, unit() * 64); host.d->setByHost(p, v); sung.push_back(p); note("  (the song moves %s to %.3f)", paramName(p).c_str(), v);
+    for (Kit* k : minded) if (p == kFxParam) k->applyFx((int)std::lround(fromNorm(kFxField, v))); else *paramPtr(*k, p) = fromNorm(paramField(p), v);
+}
 static void outside() { // what the host and the clock do by themselves
     Drums& d = *host.d; const int a = pick(20);
     if (a < 8) { now += 15 + pick(chance(.1f) ? 5000 : 40); if (Paper::last) Paper::last->to.onTimer(); }
     else if (a < 13) sound(1 + pick(4));
     else if (a < 15) { if (Paper::last) Paper::last->paint(); }
-    else if (a == 15) { const int k = pick(kNumFactoryKits); note("  (the host picks kit %d)", k); switchKit(d, factoryKit(k)); }
-    else if (a == 16) { note("  (the host opens a project)"); static std::vector<uint8_t> kept; if (kept.empty() || chance(.4f)) kept = saveState(d); loadState(d, kept.data(), kept.size()); }
-    else if (a == 17) { const int p = pick(kNumParams); d.set(p, unit()); }
+    else if (a == 15) { const int k = pick(kNumFactoryKits); note("  (the host picks kit %d)", k); switchKit(d, factoryKit(k)); brought = true; }
+    else if (a == 16) { note("  (the host opens a project)"); brought = true; static std::vector<uint8_t> kept; if (kept.empty() || chance(.4f)) kept = saveState(d); loadState(d, kept.data(), kept.size()); }
+    else if (a == 17) { if (chance(.5f)) sing(); else { d.transport(false, 0); const int p = pick(kNumParams); note("  (the host turns %s)", paramName(p).c_str()); d.setByHost(p, unit()); } }
     else if (a == 18) { d.transport(chance(.5f), unit() * 64); d.tapNote(kFirstNote + pick(64), unit()); }
     else d.setTempo(60 + pick(140));
 }
 
 static void shut() { panel->destroy(); panel = nullptr; }
+// Whatever the hand did, Undo leads back to where the kit was, to the byte, and Redo to where it went. What the song moves meanwhile (automation) is no
+// step of its own: both ends have it.
+static std::string apart(Kit a, Kit b) { // what differs between two kits, for the report
+    std::string s = std::strcmp(a.name, b.name) ? std::string(a.name) + " or " + b.name + "; " : ""; char t[120]; int n = 0; for (int p = 0; p < kNumParams; ++p) if (const float x = *paramPtr(a, p), y = *paramPtr(b, p); x != y && ++n < 6) { std::snprintf(t, sizeof t, "%s %g or %g; ", paramName(p).c_str(), x, y); s += t; }
+    for (int f = 0; f < kFxStates; ++f) if (std::memcmp(&a.fxs[f], &b.fxs[f], sizeof a.fxs[f])) { std::snprintf(t, sizeof t, "the effects kept for state %d; ", f); s += t; }
+    std::snprintf(t, sizeof t, "%d knobs in all", n); return s + t;
+}
+static void thereAndBack() {
+    Paper* const w = Paper::last; if (!w || w->typing || w->searching) return;
+    auto here = [&] { return Paper::last == w && !w->typing && !w->searching; }; auto rest = [&] { now += 4000; for (int i = 0; i < 14; ++i) { now += 33; w->to.onTimer(); } }; // the window looks at the kit at every sixth tick, and takes a step once two looks agree
+    auto button = [&](float x) { const float s = DrumPanel::scale(); w->to.onDown(x * s, 32 * s, false, false, false); w->to.onUp(); }; auto is = [](const Kit& k) { Kit a = host.d->kit, b = k; a.captureFx(a.fxs[a.fxIndex()]); b.captureFx(b.fxs[b.fxIndex()]); return !std::memcmp(&a, &b, sizeof a); };
+    rest(); if (!here()) return; Kit a = host.d->kit, b; minded = {&a}; sung.clear(); host.turned.clear(); brought = false; note("there and back:"); hands(); if (Paper::last == w && w->typing) w->to.onTyped(chance(.8f));
+    bool plain = here() && (sung.empty() || !brought); for (int p : sung) { plain &= std::find(host.turned.begin(), host.turned.end(), p) == host.turned.end() && (p != kFxParam || sung.size() == 1); } // a knob that hand and song turned at the same moment is nobody's, nor is one that the song turned right before another kit came
+    if (plain) {
+        rest(); b = host.d->kit; minded.push_back(&b); for (int i = pick(4); i > 0; --i) { sing(); rest(); }
+        int back = 0; for (; back < 20 && !is(a); ++back) { button(928); if (chance(.3f)) { sing(); rest(); } }
+        if (is(a)) { for (int i = 0; i < back; ++i) { button(964); if (chance(.3f)) { sing(); rest(); } } if (back && !is(b)) { note("  the kit and where it went: %s", apart(host.d->kit, b).c_str()); fault("Redo doesn't lead to where the kit went"); } }
+        else { int on = 0; for (; on < 70 && !is(a); ++on) button(964); if (!is(a)) { note("  the kit and where it was: %s", apart(host.d->kit, a).c_str()); fault("neither Undo nor Redo leads back to where the kit was"); } } // the hand itself may have pressed Undo
+    }
+    minded.clear();
+}
 static void act() {
     const int a = pick(100);
-    if (a < 83) hands();
+    if (a < 5) thereAndBack(); else if (a < 83) hands();
     else if (a < 85) { const int by = chance(.5f) ? 1 : -1; if (chance(.5f)) panel->moveKit(by); else panel->moveBank(by); note("the next kit or bank"); }
     else if (a < 86) { note("the window closes and opens again"); panel->destroy(); for (auto& o : host.open) if (o.second) { fault("the window closes in the middle of an edit"); o.second = 0; } if (chance(.3f)) { host.fl = chance(.5f); host.app = !host.fl && chance(.5f); host.pairs = host.app ? 1 : kOutputs; } panel = DrumPanel::create(nullptr, host); }
     else for (int i = 1 + pick(5); i > 0; --i) outside();

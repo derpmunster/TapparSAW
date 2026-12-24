@@ -287,6 +287,9 @@ public:
     void set(int p, float norm) { if (p == kFxParam) { const int to = (int)std::lround(fromNorm(kFxField, norm)); /* 1.1.0: a VST3 host sets it from two threads at once; the second one took the new state for the old one and wrote the old one's effects over it */ const std::lock_guard<std::mutex> g(stepping);
                                                        if (to != kit.fxIndex()) { kit.applyFx(to); ++revision; } return; } /* 1.0.8: a state brings its effects in */
                                  if (p >= 0 && p < kNumParams) *paramPtr(kit, p) = fromNorm(paramField(p), norm); }
+    // 1.1.0: the same from the host. While the song plays that is automation, and the window has to know which knobs it moved: they are no step for Undo (DrumPanel::look)
+    static constexpr int kKnobWords = kNumParams / 32 + 1; std::atomic<uint32_t> automated[kKnobWords] = {}; // a bit for each knob, taken by the window
+    void setByHost(int p, float norm) { if (p < 0 || p >= kNumParams) return; const float was = real(p); set(p, norm); if (hostPlaying && real(p) != was) automated[p / 32] |= 1u << p % 32; }
     float get(int p) const { return p >= 0 && p < kNumParams ? toNorm(paramField(p), *paramPtr(const_cast<Kit&>(kit), p)) : 0; }
     float real(int p) const { return *paramPtr(const_cast<Kit&>(kit), p); }
 
@@ -555,7 +558,7 @@ private:
     static constexpr uint32_t kStamps = (1u << 24) - 1; static uint32_t stamp() { return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() & kStamps; } // ms, so that a hit that waited a second for the audio to start is not played any more
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
     struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
-    bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
+    std::atomic<bool> hostPlaying{false}; bool running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
     std::array<Voice, kVoices> voices; HitPool hits; std::array<PadChain, kPads> chain, chain2; std::array<bool, kPads> twin{}; // chain2: the right side of a pad with a wide cymbal on it
     // 1.1.0: a setting that jumps under a ringing sound (a typed value, a step of automation, Solo, another kit or FX state) was a step in the
     // wave, a click 8 to 25 dB under the sound. Now the pad plays with its old and its new settings for 5 ms, and one fades into the other; so

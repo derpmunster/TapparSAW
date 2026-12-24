@@ -534,6 +534,11 @@ int main(int argc, char** argv) {
         auto look = [&](TFruityPlug* p) { p->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(1); UpdateWindow(p->EditorHandle); p->Dispatcher(FPD_ShowEditor, 0, 0); pump(1); }; for (int i = 0; i < 10; ++i) look(plug); int n[3]; double m[3]; n[0] = handles(); m[0] = memory();
         for (int i = 0; i < 100; ++i) look(plug); n[1] = handles(); m[1] = memory(); for (int i = 0; i < 30; ++i) { TFruityPlug* p = make(&h, 60 + i); look(p); p->DestroyObject(); } n[2] = handles(); m[2] = memory();
         printf("      handles %d, after a hundred windows %d, after thirty channels %d; memory %.1f, %.1f and %.1f MB\n", n[0], n[1], n[2], m[0], m[1], m[2]); check(n[1] <= n[0] + 3 && n[2] <= n[1] + 3 && m[1] < m[0] + 3 && (m[2] < m[1] + 10 /* with freed memory marked Wine keeps a little more of it */ || slow()), "windows and channels that are gone leave nothing behind"); }
+    { // Windows has no drawing handles left while the window opens: it draws itself as soon as there are some (until 1.16 it stayed empty)
+        step = "no handles"; auto open = [&] { HDC dc = GetDC(w); PatBlt(dc, 0, 0, 1120, 780, BLACKNESS); ReleaseDC(w, dc); plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(100); }; open(); auto list = [&] { pump(1300); auto v = grab(plug->EditorHandle); v.erase(v.begin(), v.begin() + 1120 * 150); return v; }; const auto usual = list(); plug->Dispatcher(FPD_ShowEditor, 0, 0); // without the search box, which is Windows' own and stays plain
+        std::vector<HGDIOBJ> all; for (int i = 0; i < 70000; ++i) { const HGDIOBJ one = CreateSolidBrush(i); if (!one) break; all.push_back(one); } const HDC more = CreateCompatibleDC(nullptr); if (more) DeleteDC(more); open(); for (HGDIOBJ one : all) DeleteObject(one);
+        check(!more && list() == usual, "a window that opens while Windows has no drawing handles left draws itself when it has"); plug->Dispatcher(FPD_ShowEditor, 0, 0);
+    }
 
     bool fin = true; float pk = 0; for (float x : out) { fin &= std::isfinite(x); pk = std::max(pk, std::fabs(x)); } check(fin && pk <= 2.01f, "output stays finite and limited");
     plug->DestroyObject(); check(locks == 0, "shared mix lock always released"); FreeLibrary(dll); printf("%d failed\n", bad); return bad;

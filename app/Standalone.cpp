@@ -286,7 +286,7 @@ private:
     }
 
     // ---------- what was playing last time, in %APPDATA%\TapparSAW ----------
-    static std::wstring stateFile() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, 0, p); std::wstring d = std::wstring(p) + L"\\TapparSAW"; CreateDirectoryW(d.c_str(), nullptr); return d + L"\\Standalone.state"; }
+    static std::wstring stateFile() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_APPDATA | CSIDL_FLAG_DONT_VERIFY, nullptr, 0, p); std::wstring d = std::wstring(p) + L"\\TapparSAW"; CreateDirectoryW(d.c_str(), nullptr); return d + L"\\Standalone.state"; }
     bool loadState() {
         std::ifstream f(std::filesystem::path(stateFile()), std::ios::binary); std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
         int mc = 1; bool knobs = true; if (d.empty() || !player.ins.load(d.data(), d.size(), &mc, &knobs)) return false;

@@ -102,7 +102,7 @@ private:
                 // It is brought up to date before BeginPaint: afterwards Windows lets nothing through that was not asked for, and some things are only found to have changed in here (1.17; such a part could stay as it was on the screen).
                 for (int round = 0; round < 2; ++round) { // twice when the window has followed another one's size in here. Its old picture must last until then: something still draws into it (1.17)
                     RECT r; GetClientRect(hwnd, &r); const bool fresh = !canvas || cw != r.right || ch != r.bottom; if (r.right <= 0 || r.bottom <= 0 || (round && !fresh)) break;
-                    if (fresh) { HDC own = GetDC(hwnd); makeCanvas(own, r.right, r.bottom); ReleaseDC(hwnd, own); }
+                    if (fresh) { HDC own = GetDC(hwnd); makeCanvas(own, r.right, r.bottom); ReleaseDC(hwnd, own); if (!canvas) break; }
                     Gdiplus::Graphics g(canvas.get()); for (const Area& a : ev.onPaint(g, fresh)) redrawArea(a);
                 }
                 PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps); if (canvas) BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top, ps.rcPaint.right - ps.rcPaint.left, ps.rcPaint.bottom - ps.rcPaint.top, mem, ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
@@ -110,7 +110,7 @@ private:
             }
             case WM_ERASEBKGND: return 1;
             case WM_CTLCOLOREDIT: if (!fieldBrush) break; SetTextColor((HDC)wp, fieldWords); SetBkColor((HDC)wp, fieldGround); return (LRESULT)fieldBrush;
-            case WM_TIMER: ev.onTimer(); return 0;
+            case WM_TIMER: if (!canvas) RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN); ev.onTimer(); return 0;
             case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
             case WM_APP + 1: if ((HWND)lp == search) ev.onKey((int)wp); return 0;
             case WM_KEYDOWN: case WM_KEYUP: // the arrows go through the Presets list (1.11). The rest is the host's, where it hands its keys to this window; it makes the letters of them itself, so WM_CHAR stays here (1.17)
@@ -160,9 +160,9 @@ private:
         if (m == WM_NCDESTROY) RemovePropW(w, L"old");
         return CallWindowProcW(old, w, m, wp, lp);
     }
-    void makeCanvas(HDC dc, int w, int h) {
+    void makeCanvas(HDC dc, int w, int h) { // none when Windows has no drawing handles left. The timer asks again until it has; until 1.16 such a window stayed empty (1.17)
         dropCanvas(); BITMAPINFO bi{}; bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
-        void* bits = nullptr; dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0); mem = CreateCompatibleDC(dc); old = SelectObject(mem, dib);
+        void* bits = nullptr; dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0); mem = CreateCompatibleDC(dc); if (!dib || !mem) { dropCanvas(); return; } old = SelectObject(mem, dib);
         canvas.reset(new Gdiplus::Bitmap(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits)); cw = w; ch = h;
     }
     void dropCanvas() { canvas.reset(); if (mem) { SelectObject(mem, old); DeleteDC(mem); mem = nullptr; } if (dib) { DeleteObject(dib); dib = nullptr; } cw = ch = 0; }
@@ -206,7 +206,8 @@ std::vector<std::string> flMidiInputs() { // Software\\Image-Line\\FL Studio <n>
     RegCloseKey(root); return best;
 }
 std::string composed(const std::string& name) { return name; }
-std::string documents() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, p); return u8(p); }
+// Not verified: for a Documents folder on a drive or server that is away right now Windows otherwise answers with nothing, and presets went to a folder beside whatever the host had open last (1.17). Now saving says that it didn't work.
+std::string documents() { for (int id : {CSIDL_PERSONAL, CSIDL_PROFILE}) if (wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, id | CSIDL_FLAG_DONT_VERIFY, nullptr, 0, p) == S_OK && p[0]) return u8(p); return {}; }
 void reveal(const std::string& f) { ShellExecuteW(nullptr, L"open", w16(f).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 void revealFile(const std::string& f) { const std::wstring a = L"/select,\"" + w16(f) + L"\""; ShellExecuteW(nullptr, L"open", L"explorer.exe", a.c_str(), nullptr, SW_SHOWNORMAL); }
 std::string desktop() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0, p); return p[0] ? u8(p) : documents(); }

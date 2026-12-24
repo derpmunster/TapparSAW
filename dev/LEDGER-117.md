@@ -593,3 +593,12 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Freed memory is marked here too** (`dev/mark.sh`): Wine fills it with FEEEFEEE and new memory with BAADF00D when a program's `GlobalFlag` asks for it. With the marks: FL window 163, VST3 33 and the validator's 47, app 31, Carla 3 × 31, pluginval twice; nothing found.
 - **A quick look at Windows alone** (the workflow's "look"): the window's tests on GitHub's Windows, as they are and with a wall behind every piece of memory.
 - **A program change that a host sends by itself.** Other makers report that Cubase picks a program number once more after it has opened a project, which throws the project's sound away. TapparSAW offers no program list to a host, only its own reading of a keyboard's program change, by a number that hosts don't ask for: nothing to repair.
+
+### 2026-12-24, 16:20 to 16:50 UTC: a real Windows with walls, and Microsoft's reading of the code
+
+- **With a wall behind every piece of memory** (full page heap) on GitHub's Windows: the window test 163, the app's tests and pluginval at level 10 twice, nothing found.
+- **Our test programs have 1 MB of stack** as programs on Windows do (zig gives 16): all pass.
+- **Microsoft's own reading of the code** (`/analyze`, "read" in the workflow's look): 170 remarks, read one by one. Most are guesses about numbers it can't follow, names that hide others on purpose, and the tests. One was a real gap:
+  - *No drawing handles left.* Windows gives a program 10,000 of them, which a project with a great many plugin windows can use up. A window opened just then stayed black for good, even when others had been closed. It asks again at every tick until it has its picture now. The window test takes all handles away and gives them back.
+- **Documents on a drive or a server that is away**: Windows checks the folder, fails and gives no name at all, so own presets went to `TapparSAW\Presets` beside whatever the host had open last. The name is taken unchecked now, and saving says that it didn't work.
+- Three small warnings of Microsoft's compiler are gone.

@@ -88,7 +88,7 @@ public:
     uint32 PLUGIN_API getTailSamples() override { return (uint32)(rate * 12); }
     tresult PLUGIN_API setupProcessing(ProcessSetup& s) override {
         const uint32 was = getLatencySamples(); { Lock l(m); rate = s.sampleRate; d.setSampleRate(s.sampleRate); }
-        if (componentHandler && getLatencySamples() != was) componentHandler->restartComponent(kLatencyChanged); // 1.1.0: only when it has changed. A host may set everything up anew because of it, and would never come to an end
+        if (componentHandler && getLatencySamples() != was) componentHandler->restartComponent(kLatencyChanged); // 1.0.14: only when it has changed. A host may set everything up anew because of it, and would never come to an end
         return SingleComponentEffect::setupProcessing(s);
     }
     tresult PLUGIN_API setActive(TBool on) override { if (!on) { Lock l(m); d.flush(); } return SingleComponentEffect::setActive(on); }
@@ -138,7 +138,7 @@ public:
     }
 
     tresult PLUGIN_API getState(IBStream* s) override {
-        auto data = nb::saveState(d); const int32_t list[2] = {kListTag, listed}; const auto* b = (const uint8_t*)list; data.insert(data.end(), b, b + sizeof list); IBStreamer w(s, kLittleEndian); // the last 8 bytes, 1.1.0: what the host's list shows
+        auto data = nb::saveState(d); const int32_t list[2] = {kListTag, listed}; const auto* b = (const uint8_t*)list; data.insert(data.end(), b, b + sizeof list); IBStreamer w(s, kLittleEndian); // the last 8 bytes, 1.0.14: what the host's list shows
         return w.writeInt32((int32)data.size()) && w.writeRaw(data.data(), (TSize)data.size()) == (TSize)data.size() ? kResultOk : kResultFalse;
     }
     tresult PLUGIN_API setState(IBStream* s) override {
@@ -152,12 +152,12 @@ public:
     }
     tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override { // the host's own list and knobs, and what its automation did
         if (!std::isfinite(v)) return kInvalidArgument; if (id != kKitParam && id != kFxId) return SingleComponentEffect::setParamNormalized(id, v);
-        // A kit or an FX state brings every other value along, so (1.1.0) the host reads them all again, whoever put it in: its list here, or its automation in process, which may have been first
+        // A kit or an FX state brings every other value along, so (1.0.14) the host reads them all again, whoever put it in: its list here, or its automation in process, which may have been first
         if (synced == d.revision) { if (id == kKitParam) pick(kitOf(v)); else d.set(nb::kFxParam, (float)v); }
         const tresult r = SingleComponentEffect::setParamNormalized(id, v); bool old = synced != d.revision; for (int i = 0; i < nb::kNumParams && !old; ++i) old = std::fabs(getParamNormalized(vid(i)) - d.get(i)) > 1e-4;
         if (old) kitChanged(); return r;
     }
-    tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue v, String128 s) override { return SingleComponentEffect::getParamStringByValue(id, v >= 0 ? std::min(v, 1.) : 0, s); } // 1.1.0: the SDK's list of kits throws at a value below 0, or at none
+    tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue v, String128 s) override { return SingleComponentEffect::getParamStringByValue(id, v >= 0 ? std::min(v, 1.) : 0, s); } // 1.0.14: the SDK's list of kits throws at a value below 0, or at none
     IPlugView* PLUGIN_API createView(FIDString name) override;
 
     // --- window calls ---
@@ -182,7 +182,7 @@ private:
         if (const int f = nb::factoryIndexOf(d.kit); f >= 0) listed = f;
         SingleComponentEffect::setParamNormalized(kKitParam, nb::placeOfKit(listed) / double(nb::kNumFactoryKits - 1));
     }
-    // 1.1.0: some hosts send every value back that they know, after opening a project for one. The kit that the list shows already is no wish for that kit then, and a kit of your own stays in
+    // 1.0.14: some hosts send every value back that they know, after opening a project for one. The kit that the list shows already is no wish for that kit then, and a kit of your own stays in
     void pick(int k) { if (listed.exchange(k) == k) return; bool other; { std::lock_guard<std::mutex> g(d.edit); other = k != nb::factoryIndexOf(d.kit); } if (other) nb::switchKit(d, nb::factoryKit(k)); }
     static int kitOf(ParamValue v) { return nb::kitAt(std::clamp((int)std::lround(v * (nb::kNumFactoryKits - 1)), 0, nb::kNumFactoryKits - 1)); }
 
@@ -207,7 +207,7 @@ struct Plugin::View : CPluginView {
     tresult PLUGIN_API isPlatformTypeSupported(FIDString t) override { return t && !std::strcmp(t, kWindowType) ? kResultTrue : kResultFalse; }
     tresult PLUGIN_API attached(void* parent, FIDString t) override {
         if (isPlatformTypeSupported(t) != kResultTrue || panel) return kResultFalse;
-        owner->view = this; panel = DrumPanel::create(parent, *owner); return CPluginView::attached(parent, t); // 1.1.0: from here on, not from its making. A host may make a second one only to ask its size
+        owner->view = this; panel = DrumPanel::create(parent, *owner); return CPluginView::attached(parent, t); // 1.0.14: from here on, not from its making. A host may make a second one only to ask its size
     }
     tresult PLUGIN_API removed() override { close(); return CPluginView::removed(); }
     tresult PLUGIN_API getSize(ViewRect* s) override { if (!s) return kInvalidArgument; *s = ViewRect(0, 0, w(), h()); return kResultTrue; }

@@ -250,6 +250,15 @@ int main() {
             for (int at = 0; at < size * 3; at += 64) { std::fill(l, l + 64, 0.f); std::fill(r, r + 64, 0.f); e->process(in, in, l, r, 64, m, bpm); if (at > size + rate / 2) for (float x : l) odd = std::max(odd, (double)std::fabs(x)); } }
         char say[120]; std::snprintf(say, sizeof say, "the echo stays inside its memory at every sample rate (a steady sound strays by %.4f)", odd); check(odd < .001, say);
     }
+    { // 1.0.14: the window looks at the kit five times a second, for a few microseconds, and the sound waits for it. Until then it left out a block instead: a click now and then
+        const engine::FlushDenormals quick; float L[64], R[64]; float* o[2] = {L, R}; auto d = std::make_unique<Drums>(); d->setSampleRate(48000); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); Pad& p = d->kit.pad[1]; const float note = p.fx.note; p = Pad{}; p.fx.note = note; for (Sound& l : p.layer) l.on = 0; Sound& s = p.layer[0]; s.on = 1; s.model = Sine; s.tune = 220; s.decay = 12; s.vary = 0; }
+        d->tap(1, .9f); run(*d, 4800); std::atomic<int> look{0}; std::thread window([&] { for (;;) { const int now = look; if (now < 0) return; if (now != 1) { std::this_thread::yield(); continue; } std::lock_guard<std::mutex> g(d->edit); look = 2; const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(30); while (std::chrono::steady_clock::now() < until) {} } });
+        int gaps = 0; for (int b = 0; b < 300; ++b) { look = 1; while (look != 2) std::this_thread::yield(); d->render(o, 1, 64); bool any = false; for (int i = 0; i < 64; ++i) any |= L[i] != 0; gaps += !any; } look = -1; window.join();
+        char say[120]; std::snprintf(say, sizeof say, "the window's looks at the kit leave no gap in the sound (%d gaps in 300 looks)", gaps); check(gaps <= 15, say); // a busy computer may stop the window in the middle of a look
+        d = std::make_unique<Drums>(); d->setSampleRate(48000); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); } d->follow = true; const uint32_t before = d->played; double beat = 0; bool fine = true;
+        for (int b = 0; b < 400; ++b) { d->transport(true, b % 50 == 7 ? NAN : b % 50 == 8 ? INFINITY : beat); run(*d, 512, &fine); beat += 512 * d->tempo() / 60 / 48000; }
+        check(fine && d->played - before > 10 && d->grooveAt >= 0, "a song position that is not a number is passed over, and the groove plays on");
+    }
     { // 1.0.13 (Eetu: "a more dry mix", with the space settings for showing space): how far the reverb and echo alone sit under each kit's main groove
         auto space = [&](int k, int state, float aggro) { double drums = 0, room = 0; std::vector<float> dry;
             for (int wet = 0; wet < 2; ++wet) { auto d = std::make_unique<Drums>(); d->setSampleRate(48000); Kit kit = factoryKit(k); kit.applyFx(state, false); kit.aggro = aggro; kit.master[MComp] = kit.master[MTape] = kit.master[MGlue] = kit.master[MLimit] = 0;
@@ -601,7 +610,7 @@ int main() {
             const Kit f = factoryKit(4); std::vector<uint8_t> o; auto put = [&](const void* q, size_t size) { auto* b = (const uint8_t*)q; o.insert(o.end(), b, b + size); }; const int32_t head[4] = {0x4F47424E, 1, kPads, f.kind}; put(head, sizeof head); put(f.name, sizeof f.name); putF(o, f.master, kNumMaster);
             for (const Pad& q : f.pad) { put(q.name, sizeof q.name); putF(o, q.fx.f(), PadFx::kCount); const int32_t layers = kLayers; put(&layers, 4); for (const Sound& l : q.layer) putF(o, l.f(), 24); } Kit old; ok &= loadKit(old, o.data(), o.size()); for (int i = 0; i < kPads; ++i) ok &= !std::memcmp(old.pad[i].layer, f.pad[i].layer, sizeof f.pad[i].layer); check(ok, "a kit with hits comes back as it was, and one from before the hits too"); }
     }
-    { // 1.1.0: what the fault hunt found (dev/soak.cpp plays, turns and loads things at random). Each of these went wrong once, but for the last, a safeguard
+    { // 1.1.0: what the fault hunt found (dev/soak.cpp plays, turns and loads things at random). Each of these went wrong once
         const engine::FlushDenormals quick; char say[200]; float L[4096], R[4096]; float* o[2] = {L, R};
         auto fresh = [&](int rate = 48000) { auto d = std::make_unique<Drums>(); d->setSampleRate(rate); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); } for (int i = 0; i < 8; ++i) d->tap(i, 1); d->render(o, 1, 64); d->flush(); return d; };
         auto put = [&](Drums& d, int at, const Sound& s) { std::lock_guard<std::mutex> g(d.edit); Pad& p = d.kit.pad[at]; const float note = p.fx.note; p = Pad{}; p.fx.note = note; for (Sound& l : p.layer) l.on = 0; p.layer[0] = s; p.layer[0].on = 1; };
@@ -632,10 +641,6 @@ int main() {
           d->tapNote(n, .7f); run(*d, 4800); d->tapNote(n + 1, .7f); d->releaseNote(n); stays = down(); d->releaseNote(n + 1); const bool other = stays && up();
           std::printf("      note moved %d, shared with a groove %d, touching %d, dropped %d, lost %d, two pads %d\n", moved, shared, touching, dropped, lost, other);
           check(moved && shared && touching && dropped && lost && other, "a brush leaves the head when its last note ends: also if the pad's note has changed, a groove used the brush meanwhile, or the host lost the note"); }
-        // the window looks at the kit five times a second, for a few microseconds, and the sound waits for it. Until 1.1.0 it left out a block instead: a click now and then
-        { auto d = fresh(); Sound s; s.model = Sine; s.tune = 220; s.decay = 12; s.vary = 0; put(*d, 1, s); d->tap(1, .9f); run(*d, 4800); std::atomic<int> look{0}; std::thread window([&] { for (;;) { const int now = look; if (now < 0) return; if (now != 1) { std::this_thread::yield(); continue; } std::lock_guard<std::mutex> g(d->edit); look = 2; const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(30); while (std::chrono::steady_clock::now() < until) {} } });
-          int gaps = 0; for (int b = 0; b < 300; ++b) { look = 1; while (look != 2) std::this_thread::yield(); d->render(o, 1, 64); bool any = false; for (int i = 0; i < 64; ++i) any |= L[i] != 0; gaps += !any; } look = -1; window.join();
-          std::snprintf(say, sizeof say, "the window's looks at the kit leave no gap in the sound (%d gaps in 300 looks)", gaps); check(gaps <= 15, say); } // a busy computer may stop the window in the middle of a look
         // a setting that jumps under a ringing sound goes over in 5 ms and makes no click. A low sine rings, and all over 5 kHz that is louder than what the sound has there by itself is the click (until 1.1.0: 19 to 43 dB over it)
         { struct High { double b, a1, a2, x = 0, y = 0; High(double q) { const double w = 2 * 3.14159265 * 5000 / 48000, al = std::sin(w) / (2 * q), a0 = 1 + al; b = (1 + std::cos(w)) / 2 / a0; a1 = -2 * std::cos(w) / a0; a2 = (1 - al) / a0; } double run(double in) { const double out = b * in + x; x = -2 * b * in - a1 * out + y; y = b * in - a2 * out; return out; } };
           struct Jump { const char* what; void (*first)(Kit&); void (*then)(Kit&); }; const Jump jumps[] = {
@@ -647,9 +652,6 @@ int main() {
               for (int b = 0; b < 400 + phase + 60; ++b) { if (b == 400 + phase) { std::lock_guard<std::mutex> g(d->edit); j.then(d->kit); } d->render(o, 1, 64); const int since = b - 400 - phase; for (int i = 0; i < 64; ++i) { const double y = std::fabs(two.run(one.run(L[i]))); if (since >= 0 && since < 20) click = std::max(click, y); else if (since > 40 || (b > 300 && since < 0)) own = std::max(own, y); } }
               if (const double over = 20 * std::log10(click / own); over > worst) { worst = over; which = j.what; } }
           std::snprintf(say, sizeof say, "a setting that jumps under a ringing sound makes no click (%s: %.1f dB over what the sound has up there)", which, worst); check(worst < 12, say); }
-        // a host that doesn't know where its song is
-        { auto d = fresh(); { std::lock_guard<std::mutex> g(d->edit); d->setGroove(0); } d->follow = true; const uint32_t before = d->played; double beat = 0; bool fine = true; for (int b = 0; b < 400; ++b) { d->transport(true, b % 50 == 7 ? NAN : b % 50 == 8 ? INFINITY : beat); run(*d, 512, &fine); beat += 512 * d->tempo() / 60 / 48000; }
-          check(fine && d->played - before > 10 && d->grooveAt >= 0, "a song position that is not a number is passed over, and the groove plays on"); }
     }
     { // 1.1.0: the hall of the cinematic kits (Hall.h)
         engine::FlushDenormals quick; struct Answer { std::vector<float> l, r; int rate; };

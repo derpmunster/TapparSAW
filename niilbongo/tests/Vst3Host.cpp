@@ -88,7 +88,7 @@ int main(int, char** argv) {
                   MemoryStream st; comp->getState(&st); int32 n; memcpy(&n, st.getData(), 4); nb::Kit is; nb::loadKit(is, (const uint8_t*)st.getData() + 4, n); check(is.pad[2].fx.output == 2 && is.pad[1].fx.output == 0, "the Out button sends the selected pad to an output"); } }
             if (v) { v->removed(); v->release(); } if (k == 4) check(ok && !GetWindow(w, GW_CHILD), "the window survives reopening");
         }
-        // 1.1.0: what the fault hunt found (dev/vstmonkey.cpp)
+        // 1.0.14: what the fault hunt found (dev/vstmonkey.cpp)
         { Handler says; ctl->setComponentHandler(&says); const ParamID list = find("Kit"), fx = find("FX"), level = find("Pad A1 Level"); auto now = std::make_unique<nb::Drums>();
           auto kit = [&]() -> const nb::Kit& { MemoryStream st; comp->getState(&st); int32 n; memcpy(&n, st.getData(), 4); nb::loadState(*now, (const uint8_t*)st.getData() + 4, n); return now->kit; };
           auto same = [&] { kit(); int off = 0; for (int p = 0; p < nb::kNumParams; ++p) off += std::fabs(ctl->getParamNormalized(p >= nb::kFxParam ? p + 1 : p) - now->get(p)) > 1e-4; return off == 0; }; // the host reads what is in

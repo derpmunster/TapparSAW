@@ -29,6 +29,8 @@ jobs:
       - run: cmake --build build --config Release --parallel
       # TapparSAW's tests run on its own branch (here its timing tests fail now and then on the runners)
       - run: ctest --test-dir build -C Release --output-on-failure -R niilbongo
+      - run: sed -n '/Testing. niilbongo_window/,/end time/p' build/Testing/Temporary/LastTest.log # what the window test saw: messages, Explorer, sounds dragged out
+        shell: bash
       - name: Pictures of the window in its three looks, when the commit's message asks for them with [pictures]
         if: contains(github.event.head_commit.message, '[pictures]')
         timeout-minutes: 8

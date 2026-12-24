@@ -3,6 +3,7 @@ name: build
 # The repository is public, so GitHub's standard runners cost nothing.
 #   windows, mac                build and test the plugins and the app
 #   mac-open, mac-silicon       open the finished files on other Macs than the one that built them
+#   hosts-windows, hosts-mac    the finished VST3 in pluginval, a real host, on the real systems (niilbongo/dev/pluginval.sh). Nothing waits for them, and a release build leaves them out
 #   reel                        the groove reel and its timings (niilbongo/dev/reel.sh)
 #   zips                        gathers one folder for each system and packs it: NiilBongo-<version>-Windows.zip and -Mac.zip (niilbongo/dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
@@ -97,6 +98,27 @@ jobs:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
     runs-on: ${{ matrix.os }}
     steps: *open
+  hosts-windows: # the finished VST3 in a real host at its strictest level, as on TapparSAW's branch
+    needs: windows
+    if: ${{ !inputs.release }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: nb-windows-out, path: out }
+      - run: bash niilbongo/dev/pluginval.sh Windows out/VST3/NiilBongo.vst3
+        shell: bash
+  hosts-mac:
+    needs: mac
+    if: ${{ !inputs.release }}
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: nb-mac-out, path: out }
+      - run: unzip -q out/nb-mac-out.zip -d out && bash niilbongo/dev/pluginval.sh macOS out/VST3/NiilBongo.vst3
   reel: # every release carries a groove reel of its own version (the owner, 2026-12-22): a release build stops here on an older one
     runs-on: ubuntu-latest
     steps:

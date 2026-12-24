@@ -85,7 +85,7 @@ public:
     }
     tresult PLUGIN_API canProcessSampleSize(int32 s) override { return s == kSample32 ? kResultTrue : kResultFalse; }
     uint32 PLUGIN_API getLatencySamples() override { return (uint32)d.latency(); } // 1.0.4: the limiter's 1.5 ms, so the host puts the drums on the grid
-    uint32 PLUGIN_API getTailSamples() override { return (uint32)(rate * 12); }
+    uint32 PLUGIN_API getTailSamples() override { return kInfiniteTail; } // 1.0.14: until then 12 seconds. A host may stop asking a silent plugin for sound once its tail is over, Cubase and Nuendo do unless told otherwise, and nothing from the host announces a click on a pad or a groove started in the window
     tresult PLUGIN_API setupProcessing(ProcessSetup& s) override {
         const uint32 was = getLatencySamples(); { Lock l(m); rate = s.sampleRate; d.setSampleRate(s.sampleRate); }
         if (componentHandler && getLatencySamples() != was) componentHandler->restartComponent(kLatencyChanged); // 1.0.14: only when it has changed. A host may set everything up anew because of it, and would never come to an end

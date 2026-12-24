@@ -153,6 +153,9 @@ int main(int argc, char** argv) {
       at = out.size(); on(0, (4600 + kShift)); play(100); const float open = sumOf(out.size() - 256 * 20); check(open > cut * 4 && ring > 0, "the closed hat chokes the open hat"); play(400); }
     // parameters
     { const int p = kNumMaster + 0 * kPadParams + PLevel; plug->ProcessParam(p, 0, REC_UpdateValue); size_t at = out.size(); on(0, (3600 + kShift)); play(60); check(sumOf(at) < 1e-3f, "Pad A1 Level at zero silences the kick"); plug->ProcessParam(p, (int)(toNorm(kPadFields[0], 0) * 65536), REC_UpdateValue); play(200); }
+    { // an automation clip: FL asks which numbers a plugin wants (question 50, since its version 20; no answer means 0 to 65,536), then how far the knob goes, and moves it
+      const int p = MVolume, was = getp(p); const bool plain = !plug->Dispatcher(50, 0, 0) && plug->ProcessParam(p, 0, REC_FromMIDI) == 0 && plug->ProcessParam(p, 65536, REC_FromMIDI) == 65536 && getp(p) == was;
+      plug->ProcessParam(p, 65536, REC_UpdateValue | REC_FromMIDI); const int top = getp(p); plug->ProcessParam(p, 0, REC_UpdateValue | REC_FromMIDI); const int bottom = getp(p); plug->ProcessParam(p, was, REC_UpdateValue); check(plain && top == 65536 && bottom == 0 && getp(p) == was, "an automation clip reaches both ends of a knob"); }
     { plug->GetName(FPN_ParamValue, MDlyTime, (int)(toNorm(kMasterFields[MDlyTime], 3) * 65536), name); check(!strcmp(name, "1/8 D"), "values read in words"); }
     // outputs: pads on their own mixer tracks
     { Kit k = factoryKit(0); k.applyFx(2, false); /* 1.0.8: Dry has no reverb bus to reach */ k.pad[0].fx.output = 3; k.pad[0].fx.reverb = 0; /* 1.0.13: in Mix every pad has a little */ k.pad[2].fx.output = 16; k.pad[2].fx.reverb = .5f; load(k); play(4); std::fill(trackSum.begin(), trackSum.end(), 0.f); on(0, (3600 + kShift)); play(60);

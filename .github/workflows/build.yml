@@ -61,6 +61,9 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
       - run: cmake --build build --parallel -- -k
       - run: ctest --test-dir build --output-on-failure -R niilbongo
+      - if: always() # what the window did on a real Mac, also when all is well: menus and typing can only be seen here
+        run: |
+          sed -n '/Testing: niilbongo_window/,/end time/p' build/Testing/Temporary/LastTest.log
       - run: |
           cd build/out-niilbongo
           codesign --force --sign - "FL Studio/NiilBongo/NiilBongo_x64.dylib"

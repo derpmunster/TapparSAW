@@ -1,16 +1,43 @@
 // Opens NiilBongo's window, works it with synthetic mouse events and saves pictures. Runs on macOS and on GNUstep.
 #import <AppKit/AppKit.h>
+#include <unistd.h>
+#include <chrono>
 #include <clocale>
 #include <cstdio>
+#include <filesystem>
+#include <thread>
 #include "../../ui/MacGdi.h"
 #include "../ui/DrumPanel.h"
 #include "../engine/Factory.h"
+#include "../engine/KitFile.h"
 using namespace nb;
 static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
 struct Host : DrumHost { std::unique_ptr<Drums> d{new Drums}; int edits = 0, dirty = 0; Drums& drums() override { return *d; } void edit(int p, float n) override { d->set(p, n); ++edits; } void stateChanged() override { ++dirty; } void resized(int, int) override {} };
 static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
+@interface Wheel : NSObject { @public NSPoint at; CGFloat dy; } // events that nobody can make without a mouse: only what the window asks of them
+@end
+@implementation Wheel
+- (NSPoint)locationInWindow { return at; }
+- (CGFloat)deltaY { return dy; }
+- (CGFloat)scrollingDeltaY { return dy; }
+- (BOOL)hasPreciseScrollingDeltas { return NO; }
+- (NSUInteger)modifierFlags { return 0; }
+@end
+@interface Dragged : NSObject { @public NSPasteboard* board; }
+@end
+@implementation Dragged
+- (NSPasteboard*)draggingPasteboard { return board; }
+@end
+#ifndef GNUSTEP
+@interface Ended : NSTextField { @public int times; } // counts how often its typing has ended
+@end
+@implementation Ended
+- (void)textDidEndEditing:(NSNotification*)n { ++times; [super textDidEndEditing:n]; }
+@end
+#endif
 int main(int argc, char** argv) {
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
+    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(240)); printf("FAIL  a menu or a message still waits for somebody\n"); fflush(stdout); _exit(1); }).detach();
     { char half[16]; setlocale(LC_ALL, "fi_FI.UTF-8"); std::snprintf(half, sizeof half, "%.1f", .5); // the whole test runs in a host that has set a language with a decimal comma: a plugin shares the C library with it
 #ifdef GNUSTEP
       if (half[1] != ',') printf("      no Finnish language on this machine\n");
@@ -39,6 +66,7 @@ int main(int argc, char** argv) {
     auto padAt = [](int i) { return NSMakePoint(16 + (i % 4) * 116 + 54, 80 + (3 - i / 4) * 116 + 30); }; // 1.0.13: the window's grid moved with its new look
     auto tabAt = [](int i) { return NSMakePoint(492 + i * 62 + 29, 32); };   // Quick, Sound, Pad, Master, Touch, Flair
     auto knobAt = [](int i) { return NSMakePoint(492 + (i % 7) * 76 + 38, 184 + (i / 7) * 120 + 24); }; // the i-th place of a page's grid
+    auto box = [&]() -> NSTextField* { for (NSUInteger i = 0; i < [[v subviews] count]; ++i) if ([[[v subviews] objectAtIndex:i] isKindOfClass:[NSTextField class]]) return [[v subviews] objectAtIndex:i]; return nil; }; // for typing a value or a name
     shot("main");
     click(padAt(2).x, padAt(2).y); check(run(4800) > .01f, "a click on a pad plays it"); shot("hit"); run(96000);
     { const float was = d.kit.pad[2].fx.character; const int dirty = h.dirty; drag({knobAt(10), {knobAt(10).x, knobAt(10).y - 20}, {knobAt(10).x, knobAt(10).y - 40}}); shot("character"); // 1.0.14, on the Quick page
@@ -47,13 +75,40 @@ int main(int argc, char** argv) {
     { const float was = d.kit.pad[2].layer[0].tune; drag({{knobAt(1).x, knobAt(1).y + 14}, {knobAt(1).x, knobAt(1).y - 4}, {knobAt(1).x, knobAt(1).y - 34}}); check(d.kit.pad[2].layer[0].tune > was * 1.05f && h.dirty > 0, "dragging the Tune knob retunes the selected pad"); }
     click(tabAt(2).x, tabAt(2).y); shot("pad");
     { auto type = [&](int knob, const char* text) { [v mouseDown:ev(NSLeftMouseDown, knobAt(knob).x, knobAt(knob).y, NSCommandKeyMask, 1)]; [v mouseUp:ev(NSLeftMouseUp, knobAt(knob).x, knobAt(knob).y, NSCommandKeyMask, 1)]; // Cmd+click opens the box
-          NSTextField* box = nil; for (NSUInteger i = 0; i < [[v subviews] count]; ++i) if ([[[v subviews] objectAtIndex:i] isKindOfClass:[NSTextField class]]) box = [[v subviews] objectAtIndex:i];
-          if (box) [box setStringValue:[NSString stringWithUTF8String:text]]; click(tabAt(2).x, tabAt(2).y); return box != nil; };
+          const bool open = box(); if (open) [box() setStringValue:[NSString stringWithUTF8String:text]]; click(tabAt(2).x, tabAt(2).y); return open; };
       const PadFx was = d.kit.pad[2].fx; const bool pan = type(1, "30% left"), cutoff = type(8, "1,5"); const PadFx now = d.kit.pad[2].fx; type(8, "450");
       check(pan && cutoff && std::fabs(now.pan + .3f) < 1e-4f && std::fabs(now.cutoff - 1500) < 1 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < .5f, "values typed into knobs are read as the knobs show them, with a point or a comma"); d.kit.pad[2].fx = was; }
-    { const Pad was = d.kit.pad[2]; click(520, 86); NSTextField* box = nil; for (NSUInteger i = 0; i < [[v subviews] count]; ++i) if ([[[v subviews] objectAtIndex:i] isKindOfClass:[NSTextField class]]) box = [[v subviews] objectAtIndex:i];
-      std::string dots, fits; for (int i = 0; i < 40; ++i) { dots += "\xC3\xA4"; if (i < 11) fits += "\xC3\xA4"; } if (box) [box setStringValue:[NSString stringWithUTF8String:dots.c_str()]]; click(tabAt(2).x, tabAt(2).y);
-      check(box && fits == d.kit.pad[2].name && [NSString stringWithUTF8String:d.kit.pad[2].name] != nil, "a name too long for a pad ends with a whole letter"); d.kit.pad[2] = was; }
+    { const Pad was = d.kit.pad[2]; click(520, 86); const bool open = box(); std::string dots, fits; for (int i = 0; i < 40; ++i) { dots += "\xC3\xA4"; if (i < 11) fits += "\xC3\xA4"; } if (open) [box() setStringValue:[NSString stringWithUTF8String:dots.c_str()]]; click(tabAt(2).x, tabAt(2).y);
+      check(open && fits == d.kit.pad[2].name && [NSString stringWithUTF8String:d.kit.pad[2].name] != nil, "a name too long for a pad ends with a whole letter"); d.kit.pad[2] = was; }
+    // The box as a person uses it: it waits with its text marked, what is typed goes over it, Return takes it and Esc doesn't. Until 1.0.14 it closed by itself on a real Mac, as soon as it had opened.
+    auto waits = [&] { pump(.3); NSText* e = box() ? [box() currentEditor] : nil; return e && [[e string] length] > 0 && [e selectedRange].length == [[e string] length]; };
+    auto put = [&](const char* t, SEL end) { NSTextView* e = box() ? (NSTextView*)[box() currentEditor] : nil; if (!e) return; [e insertText:[NSString stringWithUTF8String:t]]; [e doCommandBySelector:end]; pump(.2); };
+    { const Pad was = d.kit.pad[2]; auto open = [&] { [v mouseDown:ev(NSLeftMouseDown, knobAt(8).x, knobAt(8).y, NSCommandKeyMask, 1)]; [v mouseUp:ev(NSLeftMouseUp, knobAt(8).x, knobAt(8).y, NSCommandKeyMask, 1)]; return box() != nil; };
+      const bool one = open(), stays = waits(); put("450", @selector(insertNewline:)); const float typed = d.kit.pad[2].fx.cutoff; printf("      a value's box: %s, %s, 450 and Return give %.0f Hz\n", one ? "opens" : "does not open", stays ? "waits" : "does not wait", typed);
+      check(one && stays && !box() && std::fabs(typed - 450) < .5f, "a value can be typed over the old one, and Return takes it");
+      const bool two = open() && waits(); put("9000", @selector(cancelOperation:)); check(two && !box() && d.kit.pad[2].fx.cutoff == typed, "and Esc leaves it as it was");
+      click(520, 86); const bool three = box() && waits(); put("Hyv\xC3\xA4 rumpu", @selector(insertNewline:)); check(three && !box() && !std::strcmp(d.kit.pad[2].name, "Hyv\xC3\xA4 rumpu"), "a name can be typed for a pad"); d.kit.pad[2] = was; }
+    { const Pad was = d.kit.pad[2]; d.kit.pad[2].fx.cutoff = 450; Wheel* turn = [Wheel new]; turn->at = [v convertPoint:knobAt(8) toView:nil]; turn->dy = 1; [v scrollWheel:(NSEvent*)turn]; const float up = d.kit.pad[2].fx.cutoff; turn->dy = -1; [v scrollWheel:(NSEvent*)turn]; [turn release];
+      check(up > 455 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < 1, "the wheel turns the knob under it, up and down"); d.kit.pad[2] = was; }
+    const Kit house = d.kit; namespace fs = std::filesystem; std::error_code e; const fs::path mine = fs::u8path(platform::documents()) / "NiilBongo" / "Kits";
+    { const char* name = "Pudotettu \xC3\xA4\xC3\xA4ni"; Kit k = factoryKit(3); std::snprintf(k.name, sizeof k.name, "%s", name); k.kind = UserKit; const fs::path file = fs::temp_directory_path() / "niilbongo window test.niilbongo", kept = mine / fs::u8path(std::string(name) + ".niilbongo"); const bool wrote = saveKitFile(file.u8string(), k);
+      Dragged* held = [Dragged new]; held->board = [NSPasteboard pasteboardWithName:@"NiilBongo test"];
+#ifdef GNUSTEP
+      [held->board declareTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil]; [held->board setPropertyList:[NSArray arrayWithObject:[NSString stringWithUTF8String:file.u8string().c_str()]] forType:NSFilenamesPboardType];
+#else
+      [held->board clearContents]; [held->board writeObjects:@[[NSURL fileURLWithPath:[NSString stringWithUTF8String:file.u8string().c_str()]]]];
+#endif
+      const bool taken = [v performDragOperation:(id<NSDraggingInfo>)held]; pump(.2); const bool there = fs::exists(kept, e); printf("      a dropped kit: %s, \"%s\", %s\n", taken ? "taken" : "refused", d.kit.name, there ? "kept in My kits" : "not in My kits");
+      check(wrote && taken && there && !std::strcmp(d.kit.name, name), "a kit file dropped on the window plays, and is kept in My kits"); fs::remove(kept, e); fs::remove(file, e); [held release]; }
+#ifndef GNUSTEP // menus need a real Mac: GNUstep's wait for a hand
+    { __block int menus = 0, pick = 1; id watch = [[NSNotificationCenter defaultCenter] addObserverForName:NSMenuDidBeginTrackingNotification object:nil queue:nil usingBlock:^(NSNotification* n) { NSMenu* m = [n object]; ++menus; const int at = pick; CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ [m performActionForItemAtIndex:at]; [m cancelTracking]; }); CFRunLoopWakeUp(CFRunLoopGetMain()); }];
+      { const Pad was = d.kit.pad[2]; [v rightMouseDown:ev(NSRightMouseDown, knobAt(8).x, knobAt(8).y, 0, 1)]; const bool asks = box() && waits(); put("1,2 kHz", @selector(insertNewline:)); printf("      a knob's menu: %d menu, %s, %.0f Hz\n", menus, asks ? "asks for a value" : "asks nothing", d.kit.pad[2].fx.cutoff); check(menus == 1 && asks && !box() && std::fabs(d.kit.pad[2].fx.cutoff - 1200) < 1, "Type a value, from a knob's menu"); d.kit.pad[2] = was; }
+      const char* name = "M\xC3\xA4" "c testi"; const fs::path file = mine / fs::u8path(std::string(name) + ".niilbongo"); menus = 0; pick = 4; click(300, 32); const bool asks = box() && waits(); put(name, @selector(insertNewline:)); [[NSNotificationCenter defaultCenter] removeObserver:watch];
+      Kit back; const bool there = fs::exists(file, e) && loadKitFile(file.u8string(), back); printf("      Save kit as...: %d menu, %s, \"%s\", %s\n", menus, asks ? "asks for a name" : "asks nothing", d.kit.name, there ? "in My kits" : "not in My kits");
+      check(menus == 1 && asks && !box() && there && !std::strcmp(d.kit.name, name) && !std::strcmp(back.name, name), "Save kit as... asks for a name, and the kit is in My kits"); fs::remove(file, e); }
+    { Ended* old = [[Ended alloc] initWithFrame:NSMakeRect(0, 0, 80, 20)]; [old setStringValue:@"440"]; [[w contentView] addSubview:old]; [w makeFirstResponder:old]; const int began = old->times; [old selectText:nil]; printf("      a box's own selectText: ends the typing that has begun: %s\n", old->times > began ? "yes, so the window must not call it" : "no"); [w makeFirstResponder:nil]; [old removeFromSuperview]; [old release]; }
+#endif
+    { std::lock_guard<std::mutex> g(d.edit); d.kit = house; } pump(.1);
     click(tabAt(3).x, tabAt(3).y); shot("master");
     { const float was = d.kit.master[MVolume]; drag({knobAt(20), {knobAt(20).x, knobAt(20).y + 20}, {knobAt(20).x, knobAt(20).y + 40}}); check(d.kit.master[MVolume] < was - 1 && h.edits > 0, "dragging the Volume knob tells the host"); }
     { click(tabAt(4).x, tabAt(4).y); const int was = h.edits; drag({knobAt(17), {knobAt(17).x, knobAt(17).y - 20}, {knobAt(17).x, knobAt(17).y - 40}}); shot("touch"); /* 1.0.13: the tuning row */

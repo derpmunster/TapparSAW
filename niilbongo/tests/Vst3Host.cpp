@@ -63,7 +63,7 @@ int main(int, char** argv) {
 
         hit(nb::kFirstNote, .8f, 100); run(50);
         { bool silent = true, clean = true; for (int i = 0; i < 100; ++i) silent &= heard[0][i] == 0; for (int b = 1; b < kBuses; ++b) for (float x : heard[b]) clean &= x == 0; int first = 0; while (first < (int)heard[0].size() && heard[0][first] == 0) ++first; check(silent && first >= 100 && first < 180, "a hit starts on its sample, after the limiter's 1.5 ms look-ahead"); check(clean, "the other outputs are silent and written"); }
-        run(400); check(std::fabs(heard[0].back()) < 1e-4f && ob[0].silenceFlags == 3 && ob[4].silenceFlags == 3, "the hit ends and the outputs are flagged silent");
+        run(400); check(std::fabs(heard[0].back()) < 1e-4f && ob[0].silenceFlags == 3 && ob[4].silenceFlags == 3, "the hit ends and the outputs are flagged silent"); check(au->getTailSamples() == kInfiniteTail, "and the host is asked to go on asking for sound: a pad clicked in the window plays at any time");
         { size_t at = heard[0].size(); hit(nb::kFirstNote, .2f); run(60); const float soft = sum(0, at); at = heard[0].size(); hit(nb::kFirstNote, 1); run(60); check(sum(0, at) > soft * 2, "a harder hit is louder"); run(300); }
         { const ParamID lvl = find("Pad A1 Level"); check(lvl != (ParamID)-1 && find("Pad D16 Reverb") != (ParamID)-1 && find("Volume") == 0, "parameters are named by bank and pad"); const double was = ctl->getParamNormalized(lvl);
           param(lvl, 0); run(1); size_t at = heard[0].size(); hit(nb::kFirstNote); run(60); check(sum(0, at) < 1e-3f, "Pad A1 Level at zero silences the kick"); param(lvl, was); run(200);

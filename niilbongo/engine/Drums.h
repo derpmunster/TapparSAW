@@ -134,7 +134,7 @@ public:
         const float fb = m[MDlyFeed], a = 1 - std::exp(-kTau * 900 * std::exp2(m[MDlyTone] * 4) / sr), h = kTau * 150 / sr, lv = m[MDlyLevel]; const bool ping = m[MDlyPing] > .5f;
         for (int i = 0; i < n; ++i) {
             now += (want - now) * .0005f;
-            float rp = w - now; if (rp < 0) rp += size; const int i0 = (int)rp; const float fr = rp - i0; const int i1 = (i0 + 1) % size;
+            float rp = w - now; if (rp < 0) rp += size; if (rp >= size) rp = 0; /* a hair under 0, plus size, is rounded to size itself: one sample past the end */ const int i0 = (int)rp; const float fr = rp - i0; const int i1 = (i0 + 1) % size;
             const bool heard = since > now + 1; since += since < 1 << 30;
             float y[2]; for (int c = 0; c < 2; ++c) { y[c] = heard ? line[c][i0] + (line[c][i1] - line[c][i0]) * fr : 0; lp[c] += (y[c] - lp[c]) * a; hp[c] += (lp[c] - hp[c]) * h; y[c] = lp[c] - hp[c]; }
             if (ping) { line[0][w] = std::tanh(.5f * (inL[i] + inR[i]) + y[1] * fb); line[1][w] = std::tanh(y[0] * fb); }

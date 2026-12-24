@@ -234,6 +234,13 @@ int main() {
         const auto a = hitAfter(0), b = hitAfter(sr * 4); double diff = 0, sum = 0; bool finite = true; for (size_t i = 0; i < a.size(); ++i) { diff += std::fabs(a[i] - b[i]); sum += std::fabs(a[i]); finite &= std::isfinite(b[i]); }
         check(finite && sum > 10 && diff < sum * 1e-3, "a hit after a long silence sounds as it does on a fresh engine");
     }
+    { // 1.0.14: the echo never reads past the end of its memory. A delay a hair longer than a whole number of samples did so once a round, at every tempo that isn't a round one
+        double odd = 0; for (int rate : {44100, 48000, 96000, 176400, 192000}) { // a steady input comes back steady, whatever the place in the memory: any step is a sample that isn't the echo's
+            auto e = std::make_unique<Echo>(); e->prepare((float)rate); float m[kNumMaster]; std::copy(kMasterDefaults, kMasterDefaults + kNumMaster, m); m[MDlyTime] = 3; m[MDlyFeed] = 0; m[MDlyTone] = 1; m[MDlyLevel] = 1; m[MDlyPing] = 0;
+            const double bpm = kDelayBeats[3] * 60 * rate / 20000.002; const int size = (int)(rate * 4.2f) + 8; float in[64], l[64], r[64]; std::fill(in, in + 64, 1.f);
+            for (int at = 0; at < size * 3; at += 64) { std::fill(l, l + 64, 0.f); std::fill(r, r + 64, 0.f); e->process(in, in, l, r, 64, m, bpm); if (at > size + rate / 2) for (float x : l) odd = std::max(odd, (double)std::fabs(x)); } }
+        char say[120]; std::snprintf(say, sizeof say, "the echo stays inside its memory at every sample rate (a steady sound strays by %.4f)", odd); check(odd < .001, say);
+    }
     { // 1.0.13 (Eetu: "a more dry mix", with the space settings for showing space): how far the reverb and echo alone sit under each kit's main groove
         auto space = [&](int k, int state, float aggro) { double drums = 0, room = 0; std::vector<float> dry;
             for (int wet = 0; wet < 2; ++wet) { auto d = std::make_unique<Drums>(); d->setSampleRate(48000); Kit kit = factoryKit(k); kit.applyFx(state, false); kit.aggro = aggro; kit.master[MComp] = kit.master[MTape] = kit.master[MGlue] = kit.master[MLimit] = 0;
@@ -356,6 +363,9 @@ int main() {
         char a[32], b[32], c[32]; formatParam(kTuneParam + TuneToms, 2.5f, a, sizeof a); formatParam(kTuneParam + TuneKick, -3, b, sizeof b); formatParam(kTuneParam + TunePerc, 0, c, sizeof c); float v1 = 0, v2 = 0;
         check(kNumParams == kTuneParam + 5 && kTuneParam == kTouchParam + 6 && paramName(kTuneParam + TuneToms) == "Toms tune" && !std::strcmp(a, "+2.50 st") && !std::strcmp(b, "-3 st") && !std::strcmp(c, "0 st")
               && parseParam(kTuneParam, "-150 ct", v1) && v1 == -1.5f && parseParam(kTuneParam, "+7", v2) && v2 == 7 && paramDefault(kTuneParam + TuneHats) == 0, "they are host parameters, after the Touch knobs, shown and typed in semitones and cents");
+        { int odd = 0; for (const char* word : {"nan", "-nan", "NAN", "nan %", "nan left", "nan right", "nan ct", "inf", "-inf"}) { // to strtof all of these are numbers
+              for (int p = 0; p < kNumParams; ++p) { float v = 0; if (parseParam(p, word, v)) odd += !(v >= paramField(p).lo && v <= paramField(p).hi); } for (const SoundField& f : kSoundFields) { float v = 0; if (parseField(f, word, v)) odd += !(v >= f.lo && v <= f.hi); } }
+          check(odd == 0, "whatever is typed into a knob, it stays a number within the knob's range"); }
     }
     { // 1.0.13: hand drums are played by two hands on one skin
         using Stroke = std::pair<double, const char*>;

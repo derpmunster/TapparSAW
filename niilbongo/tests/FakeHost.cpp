@@ -191,7 +191,10 @@ int main(int argc, char** argv) {
     { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);
     // 1.0.3: Undo and Redo: a knob's drag is one step
     { const int vol = MVolume; pump(900); const int was = getp(vol); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); const int moved = getp(vol); pump(900);
-      click(e, 928, 32); pump(200); const int back = getp(vol); click(e, 964, 32); pump(200); check(moved != was && back == was && getp(vol) == moved, "Undo takes a knob's drag back, Redo brings it again"); plug->ProcessParam(vol, was, REC_UpdateValue); pump(900); }
+      click(e, 928, 32); pump(200); const int back = getp(vol); click(e, 964, 32); pump(200); check(moved != was && back == was && getp(vol) == moved, "Undo takes a knob's drag back, Redo brings it again"); plug->ProcessParam(vol, was, REC_UpdateValue); pump(900);
+      /* a change right after Undo leaves nothing to redo; pressed within half a second, Redo used to take a kit from an empty list */
+      const Kit before = saved(); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); pump(900); click(e, 928, 32); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 20}}); const int turned = getp(vol); click(e, 964, 32); const Kit after = saved(); const int kept = getp(vol); click(e, 928, 32); pump(200);
+      check(kept == turned && !memcmp(after.pad, before.pad, sizeof before.pad) && getp(vol) == was, "a change right after Undo leaves nothing to redo, and can be taken back at once"); plug->ProcessParam(vol, was, REC_UpdateValue); pump(900); }
       const int lim = getp(MLimit); click(e, knobAt(18).x, knobAt(18).y); const int off = getp(MLimit); click(e, knobAt(18).x, knobAt(18).y); check(lim == 65536 && off == 0 && getp(MLimit) == 65536, "a click flips the Limiter switch"); }
     { click(e, tabAt(4).x, tabAt(4).y); pump(60); shot(e, dir, "touch"); const int gh = kTouchParam + TGhosts, was = getp(gh); /* 1.0.11: the Touch page */
       dragTo(e, {knobAt(8), {knobAt(8).x, knobAt(8).y - 38}}); check(getp(gh) > was, "on Touch, dragging Ghost notes up tells FL"); plug->ProcessParam(gh, was, REC_UpdateValue); pump(900); }

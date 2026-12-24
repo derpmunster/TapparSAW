@@ -7,7 +7,7 @@ name: build
 #                                 plain     as they are
 #                                 walls     with a wall behind every piece of memory (full page heap): a use beyond its end or after it stops at that very line. The VST3 in pluginval too
 #                                 read      no tests: Microsoft's own reading of the code (/analyze), its remarks are in the build's log
-#                                 pluginval 48       the VST3 in pluginval that many times, for a crash that comes once in many runs, and where it was (dev/pluginval.ps1). "walls pluginval 24": with the walls
+#                                 pluginval 48       the VST3 in pluginval that many times, for a crash that comes once in many runs, and where it was (dev/pluginval.ps1). "walls pluginval 24 100 2": with the walls, from seed 100 on, two at once
 #                                 speed v1.16.0      no tests: how long the presets take with the engine of that version, or of several, and with this one (dev/speed.sh)
 #                                 mac-speed v1.16.0  the same on Apple Silicon
 #   reel                        the demo reel and its timings (dev/reel.sh)
@@ -64,7 +64,7 @@ jobs:
         env: { HOW: "${{ matrix.how }}" }
         run: |
           bash dev/pluginval.sh Windows build/out/VST3/TapparSAW.vst3 fetch
-          ./dev/pluginval.ps1 build/out/VST3/TapparSAW.vst3 ($env:HOW -replace '.*pluginval', '')
+          $more = @(-split ($env:HOW -replace '.*pluginval', '')); ./dev/pluginval.ps1 build/out/VST3/TapparSAW.vst3 @more
   windows:
     if: ${{ !inputs.look }}
     runs-on: windows-latest

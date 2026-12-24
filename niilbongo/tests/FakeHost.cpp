@@ -195,6 +195,14 @@ int main(int argc, char** argv) {
       const float comma = type(8, L"1,5").cutoff, bare = type(8, L"450").cutoff, times = type(3, L"x1.5").decay; check(std::fabs(comma - 1500) < 1 && std::fabs(bare - 450) < .5f && std::fabs(times - 1.5f) < 1e-3f, "typed values are read as the knob shows them, with a point or a comma");
       plug->ProcessParam(cutoff, 40001, REC_UpdateValue | REC_UpdateControl); pump(60); const float odd = saved().pad[0].fx.cutoff; const int before = changes; check(type(8, nullptr).cutoff == odd && changes == before, "Enter in a box that was not changed changes nothing");
       openProject(was); click(e, tabAt(0).x, tabAt(0).y); play(300); }
+    { // names typed in letters of two bytes, longer than their place: the last letter was cut in half until 1.0.14, and Windows throws at half a letter in the name of a file, which ended the host
+      pump(900); const auto was = project(); click(e, padAt(0).x, padAt(0).y); click(e, tabAt(2).x, tabAt(2).y); auto keys = [&](int downs) { for (int i = 0; i < downs; ++i) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); };
+      auto enter = [&](const wchar_t* t) { const HWND box = FindWindowExW(e, nullptr, L"EDIT", nullptr); if (!box) return false; SetWindowTextW(box, t); SendMessageW(box, WM_KEYDOWN, VK_RETURN, 0); pump(80); return true; };
+      const std::wstring dots(1, (wchar_t)0xE4); std::wstring longName, fits; std::vector<uint8_t> bytes; for (int i = 0; i < 40; ++i) { longName += dots; if (i < 11) { fits += dots; bytes.push_back(0xC3); bytes.push_back(0xA4); } } // a pad's name has room for 23 bytes: eleven letters
+      click(e, 520, 86); const bool named = enter(longName.c_str()); const auto now = project(); const auto at = std::search(now.begin(), now.end(), bytes.begin(), bytes.end()); check(named && now.end() - at > 22 && at[22] == 0, "a name too long for a pad ends with a whole letter");
+      wchar_t docs[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, docs); const std::wstring file = std::wstring(docs) + L"\\NiilBongo\\Sounds\\" + fits + L".niilpad"; DeleteFileW(file.c_str());
+      keys(8); rclick(e, padAt(0).x, padAt(0).y); pump(20); const bool asked = enter(longName.c_str()); check(asked && GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES, "and a sound saved under such a name is there"); DeleteFileW(file.c_str()); // Rename, Copy, Paste, Clear, Mixer track, My sounds, Sound from a kit, Save sound as
+      openProject(was); click(e, tabAt(0).x, tabAt(0).y); play(300); }
     click(e, tabAt(1).x, tabAt(1).y); shot(e, dir, "sound"); click(e, tabAt(2).x, tabAt(2).y); shot(e, dir, "pad"); click(e, tabAt(3).x, tabAt(3).y); shot(e, dir, "master");
     { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);
     // 1.0.3: Undo and Redo: a knob's drag is one step
@@ -264,6 +272,13 @@ int main(int argc, char** argv) {
       for (int t : {1, 2, 5, 4, 3}) { click(e, tabAt(t).x, tabAt(t).y); pump(60); } check(differ("tabs") == 0, "and after stepping through the tabs"); click(e, tabAt(0).x, tabAt(0).y); pump(60); }
     plug->Dispatcher(FPD_ShowEditor, 0, 0); check(!plug->EditorHandle && !IsWindow(e), "window closes");
     for (int i = 0; i < 20; ++i) { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(5); RedrawWindow(plug->EditorHandle, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); plug->Dispatcher(FPD_ShowEditor, 0, 0); } check(true, "window survives 20 reopenings");
+    { // a host can close the window while one of its menus is open, or a name is being typed: the wait then ends in a window that is gone (1.0.14)
+      static bool closed; auto closes = [](HWND h, UINT, UINT_PTR id, DWORD) { KillTimer(h, id); plug->Dispatcher(FPD_ShowEditor, 0, 0); closed = true; EndMenu(); }; bool all = true;
+      const POINT at[] = {padAt(0), knobAt(0), {300, 32}, {1004, 32}}; /* a pad's menu, a knob's, the kits', the main menu */
+      for (int i = 0; i < 12; ++i) { closed = false; plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); const HWND e = plug->EditorHandle; pump(5); SetTimer(w, 77, 60, closes); const POINT p = at[i % 4];
+          if (i % 4 < 2) rclick(e, p.x, p.y); else click(e, p.x, p.y); for (int k = 0; k < 40 && !closed; ++k) pump(10); all &= closed && !IsWindow(e); }
+      for (int i = 0; i < 4; ++i) { plug->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); const HWND e = plug->EditorHandle; pump(5); click(e, tabAt(2).x, tabAt(2).y); click(e, 520, 86); all &= FindWindowExW(e, nullptr, L"EDIT", nullptr) != nullptr; plug->Dispatcher(FPD_ShowEditor, 0, 0); pump(20); }
+      check(all, "the window can be closed while a menu is open or a name is typed"); }
     // 1.0.1: the kits as FL's presets, for its arrows and a controller's Next and Previous buttons; a program change picks one too
     { char nm[256] = ""; plug->GetName(FPN_Preset, 12, 0, nm); check(numPresets == kNumFactoryKits && !strcmp(nm, "GM Acoustic"), "FL lists the kits as presets, in the kit menu's order");
       plug->Dispatcher(FPD_SetPreset, 13, 0); check(!strcmp(saved().name, "Jazz"), "FL's next preset changes the kit"); check(reverbOf() == 1, "a kit picked now plays through the new reverb");

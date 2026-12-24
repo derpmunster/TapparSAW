@@ -51,6 +51,12 @@ int main() {
             std::vector<std::string> in = {files[1].path, files[2].path}; std::vector<Kit> back; std::string got;
             check(savePackFile(root + "/Shared/Live sets.niilbongo", "Live sets", in) && loadPackFile(root + "/Shared/Live sets.niilbongo", got, back) && got == "Live sets" && back.size() == 2 && saveKit(back[1]) == saveKit(jazz), "a category travels as one file");
             Kit no; check(!loadPackFile(root + "/Kits/Loose.niilbongo", got, back) && !loadKitFile(root + "/Shared/Live sets.niilbongo", no), "a kit is not a category, a category is not a kit");
+            { std::ofstream(fs::u8path(root + "/film.niilbongo"), std::ios::binary) << "NBPACK1\n"; fs::resize_file(fs::u8path(root + "/film.niilbongo"), 600u << 20, ec); // 600 MB of nothing
+              const auto from = std::chrono::steady_clock::now(); const bool taken = loadPackFile(root + "/film.niilbongo", got, back) || loadKitFile(root + "/film.niilbongo", no); const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+              check(!ec && !taken && took < 1, "a file larger than any kit is not read at all"); fs::remove(fs::u8path(root + "/film.niilbongo"), ec); }
+#ifndef _WIN32
+            fs::create_directory_symlink(dir / "nowhere", dir / "Kits" / "0 gone", ec); check(libraryFiles(root + "/Kits", ".niilbongo").size() == 3 && libraryCategories(root + "/Kits").size() == 1, "a link to nowhere among the kits hides nothing"); fs::remove(dir / "Kits" / "0 gone", ec);
+#endif
             Pad snare = house.pad[2], p1, p2; check(savePadFile(root + "/Sounds/Snare.niilpad", snare) && loadPadFile(root + "/Sounds/Snare.niilpad", p1) && !std::memcmp(p1.layer, snare.layer, sizeof snare.layer) && !std::strcmp(p1.name, snare.name), "a pad's sound saves and loads");
             check(padFromText("look: " + padToText(snare) + "\n", p2) && !std::memcmp(p2.layer, snare.layer, sizeof snare.layer) && !padFromText(kitToText(house), p2), "a sound as text loads back the same");
             Pad to = house.pad[40]; to.fx.note = 77; to.fx.output = 3; putSound(to, snare); check(to.fx.note == 77 && to.fx.output == 3 && !std::memcmp(to.layer, snare.layer, sizeof snare.layer), "a sound keeps the pad's note and output");
@@ -402,6 +408,33 @@ int main() {
         for (auto& t : pans) { float v = -1e9f; if (!parseParam(kNumMaster + PPan, t.first, v, 0) || std::fabs(v - t.second) > 1e-4f) { ++odd; std::printf("      Pan: \"%s\" is %g\n", t.first, v); } }
         for (const char* t : {"", " ", "-", ".", ",", "abc", "left"}) { float v; for (int p : {(int)MVolume, kNumMaster + PPan, kNumMaster + PCutoff, kAggroParam, kTuneParam}) if (parseParam(p, t, v, 0)) { ++odd; std::printf("      %s: \"%s\" is a value\n", paramName(p).c_str(), t); } }
         check(!odd, "typed values are read as people write them");
+    }
+    { // names as people type them, in any letters and too long for their place. A letter cut in half is no text, and Windows throws at it in the name of a file: until 1.0.14 that ended the host
+        const std::string dots = "\xC3\xA4", euro = "\xE2\x82\xAC", face = "\xF0\x9F\xA5\x81"; char pad[24], kit[32]; bool whole = true, most = true; // letters of two, three and four bytes
+        auto times = [](const std::string& s, int n) { std::string r; while (n-- > 0) r += s; return r; };
+        for (const std::string& letter : {dots, euro, face}) for (int lead = 0; lead < 4; ++lead) for (int n = 0; n < 40; ++n) {
+            auto fits = [&](int bytes) { return std::string(lead, 'x') + times(letter, std::min(n, (bytes - 1 - lead) / (int)letter.size())); }; const std::string t = fits(1000);
+            setName(pad, t); setName(kit, t); whole &= isText(pad) && isText(kit); most &= fits(24) == pad && fits(32) == kit; }
+        check(whole && most, "a name too long for its place ends with a whole letter");
+        const char* good[] = {"\xC2\x80", "\xDF\xBF", "\xE0\xA0\x80", "\xED\x9F\xBF", "\xEE\x80\x80", "\xF0\x90\x80\x80", "\xF4\x8F\xBF\xBF"}; bool all = true, none = false; for (const char* t : good) all &= isText(t);
+        const char* bad[] = {"\xC3", "\x80", "\xC0\x80", "\xE0\x9F\xBF", "\xE2\x82", "\xED\xA0\x80", "\xF0\x8F\xBF\xBF", "\xF0\x9F\xA5", "\xF4\x90\x80\x80", "\xF5\x80\x80\x80", "\xFF"}; for (const char* t : bad) none |= isText(t); check(all && !none, "text is told from bytes that are none");
+        uint32_t seed = 5; auto any = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 8) % n); }; bool text = true, path = true;
+        try { for (int i = 0; i < 20000; ++i) { std::string t; for (int n = any(40); n > 0; --n) { const int k = any(6); if (k > 2) t += (char)(1 + any(255)); else t += k == 0 ? dots : k == 1 ? euro : face; }
+            const std::string f = safeName(t.c_str()); text &= !f.empty() && isText(f.c_str()); path &= fs::u8path(f + ".niilbongo").u8string() == f + ".niilbongo"; } } catch (const std::exception&) { path = false; }
+        check(text && path, "any bytes at all give a name that a file can have");
+        check(safeName("Con") == "_Con" && safeName("aux.low") == "_aux.low" && safeName("LPT1") == "_LPT1" && safeName("Conga") == "Conga" && safeName("Com") == "Com" && safeName("a/b:c. ") == "a_b_c" && safeName("..") == "Kit", "and none that Windows keeps for itself");
+        std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "nb-names-test"; fs::remove_all(dir, ec); const std::string root = dir.u8string(); Kit k = factoryKit(0), back; Pad sound; const std::string category = times(dots, 60);
+        setName(k.name, times(dots, 40)); setName(k.pad[0].name, times(dots, 40)); const bool saved = saveKitFile(root + "/" + safeName(category.c_str()) + "/" + safeName(k.name) + ".niilbongo", k) && savePadFile(root + "/" + safeName(k.pad[0].name) + ".niilpad", k.pad[0]);
+        const auto files = libraryFiles(root, ".niilbongo"), sounds = libraryFiles(root, ".niilpad"); check(saved && files.size() == 1 && files[0].name == k.name && files[0].category == category && libraryCategories(root) == std::vector<std::string>{category} && loadKitFile(files[0].path, back) && !std::strcmp(back.name, k.name)
+            && sounds.size() == 1 && loadPadFile(sounds[0].path, sound) && !std::strcmp(sound.name, k.pad[0].name), "a kit, a category and a sound with long names are saved and found again");
+#ifdef _WIN32
+        const fs::path odd = dir / (std::wstring(1, (wchar_t)0xD83E) + L".niilbongo");
+#else
+        const fs::path odd = dir / "\xC3.niilbongo"; /* a Mac refuses to make it */
+#endif
+        { std::ofstream f(odd, std::ios::binary); f << "x"; } bool passed = false; try { passed = libraryFiles(root, ".niilbongo").size() == 1 && kitFiles(root).empty(); } catch (const std::exception&) {} check(passed, "a file whose name is no text is passed over"); fs::remove_all(dir, ec);
+        std::memcpy(k.name, times(dots, 16).c_str(), 31); k.name[31] = 0; std::memcpy(k.pad[0].name, times(dots, 12).c_str(), 23); k.pad[0].name[23] = 0; const auto old = saveKitAll(k); // as versions before 1.0.14 cut them
+        check(loadKitAll(back, old.data(), old.size()) && back.name == times(dots, 15) && back.pad[0].name == times(dots, 11), "a project that has such a name gets it whole");
     }
     { // 1.0.13: hand drums are played by two hands on one skin
         using Stroke = std::pair<double, const char*>;

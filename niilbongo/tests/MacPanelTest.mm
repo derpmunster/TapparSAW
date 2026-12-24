@@ -51,6 +51,9 @@ int main(int argc, char** argv) {
           if (box) [box setStringValue:[NSString stringWithUTF8String:text]]; click(tabAt(2).x, tabAt(2).y); return box != nil; };
       const PadFx was = d.kit.pad[2].fx; const bool pan = type(1, "30% left"), cutoff = type(8, "1,5"); const PadFx now = d.kit.pad[2].fx; type(8, "450");
       check(pan && cutoff && std::fabs(now.pan + .3f) < 1e-4f && std::fabs(now.cutoff - 1500) < 1 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < .5f, "values typed into knobs are read as the knobs show them, with a point or a comma"); d.kit.pad[2].fx = was; }
+    { const Pad was = d.kit.pad[2]; click(520, 86); NSTextField* box = nil; for (NSUInteger i = 0; i < [[v subviews] count]; ++i) if ([[[v subviews] objectAtIndex:i] isKindOfClass:[NSTextField class]]) box = [[v subviews] objectAtIndex:i];
+      std::string dots, fits; for (int i = 0; i < 40; ++i) { dots += "\xC3\xA4"; if (i < 11) fits += "\xC3\xA4"; } if (box) [box setStringValue:[NSString stringWithUTF8String:dots.c_str()]]; click(tabAt(2).x, tabAt(2).y);
+      check(box && fits == d.kit.pad[2].name && [NSString stringWithUTF8String:d.kit.pad[2].name] != nil, "a name too long for a pad ends with a whole letter"); d.kit.pad[2] = was; }
     click(tabAt(3).x, tabAt(3).y); shot("master");
     { const float was = d.kit.master[MVolume]; drag({knobAt(20), {knobAt(20).x, knobAt(20).y + 20}, {knobAt(20).x, knobAt(20).y + 40}}); check(d.kit.master[MVolume] < was - 1 && h.edits > 0, "dragging the Volume knob tells the host"); }
     { click(tabAt(4).x, tabAt(4).y); const int was = h.edits; drag({knobAt(17), {knobAt(17).x, knobAt(17).y - 20}, {knobAt(17).x, knobAt(17).y - 40}}); shot("touch"); /* 1.0.13: the tuning row */

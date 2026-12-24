@@ -1,6 +1,6 @@
 #!/bin/bash
 # Damaged project data, preset files, preset text and audio files against the engine, under the address and undefined-behaviour
-# sanitizers, and the whole window under a random hand. From the repository root: bash dev/fuzz/run.sh [seed]   (two to three minutes on four cores).
+# sanitizers, and the whole window under a random hand. From the repository root: bash dev/fuzz/run.sh [seed]   (about six minutes on four cores, nearly all of them for the window).
 # Every line must end in "0 failed".
 cd "$(dirname "$0")/../.." || exit; O=/tmp/fz; T=$O/panel; mkdir -p $T/ui $T/home; S=${1:-7}
 export UBSAN_OPTIONS=print_stacktrace=1; F="-std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=undefined"

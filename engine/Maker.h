@@ -49,6 +49,14 @@ inline float trouble(Instrument& i, const Heard& h, int kind) {
     float t = 0; for (int o = 0; o < kOctaves9; ++o) t += std::max(0.f, excess(h, kind, o)); const float lift = kLoudness[kind] - h.loud, volume = real(i, Volume) + lift;
     if (!std::isfinite(h.loud) || h.loud < -70) return 999; if (volume > 12) t += 2 * (volume - 12); t += 3 * std::max(0.f, h.side + 1); t += 12 * std::max(0.f, h.peak * std::exp2(lift / 6.02f) - 1.1f); return t;
 }
+// The peak of the loudest thing people play with it, five keys struck hard, in dB over the point where the output is held back (1.17). Over 3.6 that gets rough, so the factory presets stay under it.
+inline float hardChord(Instrument& i, int kind) {
+    Synth& s = i.synth; const bool stack = real(i, O1Stack) + real(i, O2Stack) + real(i, O3Stack) > .5f; const float was = s.get(Volume); put(i, Volume, real(i, Volume) - 20); const float down = was - s.get(Volume); // quiet enough to pass untouched
+    std::vector<int> keys = kind == KBass ? std::vector<int>{36} : real(i, VMode) > .5f ? std::vector<int>{60} : stack || kind == KLead ? std::vector<int>{57, 69} : std::vector<int>{45, 57, 60, 64, 69}; std::vector<int> on; float L[256], R[256], peak = 1e-6f;
+    s.setMulticore(false); s.setSampleRate(48000); for (int k : keys) { VoiceInput v; v.pitchCents = 100.f * k; v.velocity = .8f; v.gainL = v.gainR = .566f; on.push_back(s.noteOn(v)); }
+    for (int b = 0; b < 160; ++b) { s.render(L, R, 256); for (int k = 0; k < 256; ++k) peak = std::max(peak, std::max(std::fabs(L[k]), std::fabs(R[k]))); } for (int v : on) s.noteOff(v);
+    s.set(Volume, was); return 20 * std::log10(peak) + down * (kParams[Volume].hi - kParams[Volume].lo);
+}
 // Takes off sharp edges and mud with the equalizer, keeps the lows in the middle, and brings the loudness to where every other sound of its kind is.
 inline Heard polish(Instrument& i, int kind, bool equalizer = true) {
     Heard h = listen(i, kind);
@@ -65,6 +73,7 @@ inline Heard polish(Instrument& i, int kind, bool equalizer = true) {
     if (h.lowSide > -9) put(i, BassMono, 1);
     for (int round = 0; round < 3; ++round) { h = listen(i, kind); { float sum = std::pow(10.f, h.loud / 10), lo = h.loud, hi = h.loud; int n = 1; // slow free-running movement makes one take louder than the next: listen until two agree, four at most
             while (n < 2 || (n < 4 && hi - lo > 1)) { const Heard again = listen(i, kind); sum += std::pow(10.f, again.loud / 10); lo = std::min(lo, again.loud); hi = std::max(hi, again.loud); h.peak = std::max(h.peak, again.peak); ++n; } h.loud = 10 * std::log10(sum / n); } float d = kLoudness[kind] - h.loud; const float room = 20 * std::log10(1.1f / std::max(h.peak, 1e-3f)); if (d > room) d = room; if (!std::isfinite(d) || std::fabs(d) < .25f) break; put(i, Volume, std::clamp(real(i, Volume) + d, -30.f, 12.f)); }
+    if (const float over = hardChord(i, kind) - 3.6f; over > 0) put(i, Volume, real(i, Volume) - std::min(over, 4.f));
     return h;
 }
 

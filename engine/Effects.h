@@ -87,6 +87,7 @@ public:
             case CleanAmp: case CrunchAmp: case LeadAmp: case BassAmp: { const AmpVoice& a = kAmps[type - CleanAmp]; return shape(Tube, x * a.gain * std::exp2(drive * a.span) * .5f) * 1.2f; }
             case Over: return .75f * shape(Over, x * g * 1.6f); case Tape: return shape(Tape, x * g * 1.4f); case Fuzz: return shape(Fuzz, x * g * 1.5f); case Zigzag: return shape(Zigzag, x * g * .8f) * .8f; case Octave: return shape(Octave, x * g) * .7f; case Fold: return shape(Fold, x * g) * .9f; default: return shape(type, x * g); } }
     void settle() { now = unpackOrder(order); dip = 1; } // silent: take a new order at once
+    void wake() { settle(); rested = true; } // the first note after a rest: nothing glides over from the sound before it
 
     void prepare(double rate) {
         sr = (float)rate;
@@ -113,14 +114,16 @@ public:
         for (auto& q : rvShelf) q[0] = q[1] = 0;
         cabKind = -1; // the cabinet starts afresh too
         dType = -1; // the next block starts the distortion's memory afresh: its curve integral is not 0 at 0 for every type
-        for (auto& z : eqZ) z = {}; rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; dlNow = -1; comp.reset();
+        for (auto& z : eqZ) z = {}; rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; dlNow = -1; comp.reset(); rested = true;
     }
 
     void process(float* L, float* R, int n, const Patch& p, double bpm) {
         const float* v = p.v;
-        // mixes glide, so automation and preset changes do not click
+        // mixes glide, so automation and preset changes do not click. After silence they are there at once (1.17): until then the first note after another preset was picked came in without its effects,
+        // up to 5 dB softer or louder than the next ones for its first 25 ms
         auto ease = [&](float& m, float target) { m += (target - m) * (1 - std::exp(-n / (.01f * sr))); if (m < 1e-4f && target == 0) m = 0; return m; };
-        static const int mixes[kNumFx13] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; bool any = false; for (int f = 0; f < kNumFx13; ++f) any |= ease(mx[f], v[mixes[f]]) > 0;
+        static const int mixes[kNumFx13] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; bool any = false; if (rested) { rested = false; if (p.clean) { for (int f = 0; f < kNumFx13; ++f) mx[f] = v[mixes[f]]; mx[FxEq] = eqActive(v) ? 1.f : 0.f; comp.wake(v[CMix] > 0); } }
+        for (int f = 0; f < kNumFx13; ++f) any |= ease(mx[f], v[mixes[f]]) > 0;
         any |= ease(mx[FxEq], eqActive(v) ? 1.f : 0.f) > 0; if (mx[FxEq] > .9999f) mx[FxEq] = 1;
         const uint32_t want = order; const bool change = want != packOrder(now); if (change && !any) settle();
         for (uint8_t f : now) {
@@ -140,6 +143,7 @@ public:
         }
     }
 
+    bool rested = true; // nothing has sounded yet, or not for a while
     float sendTo = 1; // how much of the sound goes into the echo: 1, except that a dub lick opens it for one chop at a time (1.16)
     // `drift`: how far the echoes sway, which keeps a long tail from ringing like metal. A room's echoes stand still around a string that rings (1.16): moving ones detune it by up
     // to two cents and make a piano or a guitar shimmer like a chorus. Around a guitar only a hall, from a second and a half up, starts to move. Around an acoustic piano nothing does,

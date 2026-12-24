@@ -39,7 +39,7 @@ public:
     float get(int p) const { return norm[p]; }
 
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; rested = true; patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1) bpm = b; }
     void setBend(float amount) { if (std::isfinite(amount)) bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
@@ -88,7 +88,7 @@ public:
         return -1;
     }
     void noteOnAt(int i, const VoiceInput& in) {
-        early[i] = false; downAt[i] = clock; if (asleep()) fx.settle();
+        early[i] = false; downAt[i] = clock; if (asleep()) { fx.wake(); rested = true; }
         const bool quiet = !sounding(); const int mode = (int)toReal(VMode, norm[VMode]); bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * norm[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
         if (quiet) { for (int i = 0; i < NumParams; ++i) { smooth[i] = hands[i].want = hands[i].goal = norm[i]; hands[i].left = 0; } auto anew = [&](int p) { const int s = (int)toReal(p, norm[p]); return s > 0 && !withTheSong(s); }; if (anew(LSync)) lfoPos = 0; if (anew(L2Sync)) lfoPos2[0] = 0; if (anew(L3Sync)) lfoPos2[1] = 0; } // silent: jump straight to the new patch
         if (auto rises = [&](int p) { return (int)toReal(p, norm[p]) == kRise; }; rises(LWave) || rises(L2Wave) || rises(L3Wave)) { // the first key after all were up starts a rise (1.17), whatever still rings
@@ -660,7 +660,8 @@ private:
         bool body = false; for (int l = 0; l < used; ++l) body |= bodies[l];
         pianoCase.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins2], patch.sr, steps[0].v[Ins6], (int)steps[0].v[Mics], steps[0].v[O1Level] * steps[0].v[Ins5] / Piano::kind((int)steps[0].v[InsModel]).noise, patch.pedal > .5f); // the piano's case, one for all its strings (1.11.2)
         guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], steps[0].v[Ins3], patch.sr, &fretHand, steps[0].v[O1Oct] < 1.5f, steps[0].clean); // the guitar's box and its other strings ringing along, once for all its voices (1.12, round 5)
-        // 3. effects and volume
+        // 3. effects and volume. After a rest nothing glides over from the sound before (1.17): a preset with a lower volume began with a tick
+        const bool anew = rested && steps[0].clean; rested = false;
         for (int s = 0; s < count; ++s) {
             const int pos = s * kStep, m = std::min(kStep, n - pos); const float* v = steps[s].v;
             if (struck[s].load(std::memory_order_relaxed) && (int)v[MMode] == MorphBank::Stab) bank.trigger();
@@ -669,18 +670,19 @@ private:
             fx.process(L + pos, R + pos, m, steps[s], bpm);
             if (v[LowEnd] > 0 || low.sounding()) lowEnd(L + pos, R + pos, m, s);
             const float vol = steps[s].v[Volume], g = vol <= -35.9f ? 0 : .6f * std::pow(10.f, vol / 20) * steps[s].pump;
+            if (anew && s == 0) gain = g;
             for (int i = 0; i < m; ++i) { const float a = gain + (g - gain) * (i + 1) / m; L[pos + i] *= a; R[pos + i] *= a; }
             gain = g;
         }
         // 4. the shape knobs' share in the finished sound: a tilt around 1 kHz, the lowest octaves, and the sides
-        const float goal[4] = {std::exp2(-.25f * shape[0]), std::exp2(.9f * shape[0]), std::exp2(.8f * shape[1]) - 1, shape[4] > 0 ? 1 + .35f * shape[4] : 1 + shape[4]};
+        const float goal[4] = {std::exp2(-.25f * shape[0]), std::exp2(.9f * shape[0]), std::exp2(.8f * shape[1]) - 1, shape[4] > 0 ? 1 + .35f * shape[4] : 1 + shape[4]}; if (anew) std::copy(goal, goal + 4, lean);
         if (bent || std::fabs(lean[0] - 1) + std::fabs(lean[1] - 1) + std::fabs(lean[2]) + std::fabs(lean[3] - 1) > 1e-4f) {
             const float mid2 = 1 - std::exp(-6.2832f * 1000 / (float)patch.sr), low2 = 1 - std::exp(-6.2832f * 130 / (float)patch.sr), ease = std::min(1.f, n / (.02f * (float)patch.sr)); float add[4]; for (int k = 0; k < 4; ++k) add[k] = (goal[k] - lean[k]) * ease / n;
             for (int i = 0; i < n; ++i) { for (int k = 0; k < 4; ++k) lean[k] += add[k]; for (int c = 0; c < 2; ++c) { float& x = c ? R[i] : L[i]; float* z = tilt[c]; z[0] += (x - z[0]) * mid2; z[1] += (x - z[1]) * low2; x = z[0] * lean[0] + (x - z[0]) * lean[1] + z[1] * lean[2]; }
                 const float m = .5f * (L[i] + R[i]), s = .5f * (L[i] - R[i]) * lean[3]; L[i] = m + s; R[i] = m - s; }
         } else { lean[0] = lean[1] = lean[3] = 1; lean[2] = 0; }
         // 5. lows in the middle: the stereo difference loses everything under 120 Hz
-        const float want = steps[count - 1].v[BassMono], hp = 1 - std::exp(-6.2832f * 120 / (float)patch.sr), dcK = 6.2832f * 3 / (float)patch.sr, back = std::exp(-1 / (.12f * (float)patch.sr)); float pk[2] = {0, 0}, loud = 0;
+        const float want = steps[count - 1].v[BassMono], hp = 1 - std::exp(-6.2832f * 120 / (float)patch.sr), dcK = 6.2832f * 3 / (float)patch.sr, back = std::exp(-1 / (.12f * (float)patch.sr)); float pk[2] = {0, 0}, loud = 0; if (anew) lowAmt = want;
         for (int i = 0; i < n; ++i) {
             lowAmt += (want - lowAmt) * .002f;
             if (lowAmt > 1e-4f) { const float mid = .5f * (L[i] + R[i]), side = .5f * (L[i] - R[i]); lowS[0] += (side - lowS[0]) * hp; const float h = side - lowS[0]; lowS[1] += (h - lowS[1]) * hp; const float s2 = side + (h - lowS[1] - side) * lowAmt; L[i] = mid + s2; R[i] = mid - s2; }
@@ -902,7 +904,7 @@ private:
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};
-    float held = 0, lastPitch = 6000, gain = 0; std::atomic<float> bend{0}, wheel{0}, breath{1}, expression{1}; std::atomic<bool> pedalDown{false};
+    float held = 0, lastPitch = 6000, gain = 0; bool rested = true; std::atomic<float> bend{0}, wheel{0}, breath{1}, expression{1}; std::atomic<bool> pedalDown{false};
     bool haveLast = false;
     int64_t downAt[kVoices] = {}; bool early[kVoices] = {}, anyEarly = false; // see earlyOff()
     Arp arp; bool isKey[kVoices] = {}, keyDown[kVoices] = {}; uint32_t pressed[kVoices] = {}; float arpCents[kAll] = {}, arpGain[kAll], arpVel[kAll];

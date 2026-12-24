@@ -38,6 +38,7 @@ public:
 
     void prepare(double rate) { sr = (float)rate; low = high = 0; reset(); }
     void reset() { for (auto& f : f4) f = {}; for (auto& b : band) b = {}; in = 0; }
+    void wake(bool on) { if (on != (in > 0)) reset(); in = on ? 1.f : 0.f; anew = true; } // after silence it is in the circuit at once
 
     void process(float* L, float* R, int n, const float* v, bool on, float mix) {
         if (!on && in <= 0) { if (running) { running = false; reset(); for (auto& x : level) x = -90; for (auto& x : moved) x = 0; } return; }
@@ -62,9 +63,10 @@ public:
             const float db = 20 * std::log10(std::max(c.env, 1e-6f)), want = change(db, q[0], q[1], v[CKnee], q[4]);
             c.db += (want - c.db) * (1 - std::exp(-n * 1000.f / ((want < c.db ? q[2] : q[3]) * sr)));
             from[k] = c.gain; const float wet = std::pow(10.f, (c.db + q[5]) / 20) * push * out;
-            to[k] = c.gain = (1 + mix * (wet - 1)) * (alone < 0 || alone == k ? 1.f : 0.f); if (in <= 0) from[k] = to[k];
+            to[k] = c.gain = (1 + mix * (wet - 1)) * (alone < 0 || alone == k ? 1.f : 0.f); if (in <= 0 || anew) from[k] = to[k];
             level[k].store(db, std::memory_order_relaxed); moved[k].store(c.db, std::memory_order_relaxed);
         }
+        anew = false;
         for (int i = 0; i < n; ++i) {
             const float t = (i + 1.f) / n, g0 = from[0] + (to[0] - from[0]) * t, g1 = from[1] + (to[1] - from[1]) * t, g2 = from[2] + (to[2] - from[2]) * t;
             in = std::clamp(in + (on ? step : -step), 0.f, 1.f);
@@ -81,7 +83,7 @@ private:
     static F4 pairs(float a, float b, float c, float d) { const float t[4] = {a, b, c, d}; return F4::load(t); }
     static F4 mixLanes(F4 a, F4 b) { float x[4], y[4]; a.store(x); b.store(y); return pairs(x[0], x[1], y[2], y[3]); } // first half of a, second half of b
     static F4 mixHigh(F4 a, F4 b) { float x[4], y[4]; a.store(x); b.store(y); return pairs(x[2], x[3], y[2], y[3]); }
-    Svf f4[4]; Coef one, two; Band band[3]; float sr = 44100, low = 0, high = 0, in = 0; bool running = false;
+    Svf f4[4]; Coef one, two; Band band[3]; float sr = 44100, low = 0, high = 0, in = 0; bool running = false, anew = false;
 };
 
 } // namespace engine

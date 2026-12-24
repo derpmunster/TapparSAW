@@ -13,7 +13,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | LFO 2 and LFO 3 can move the finished sound: Output, for a pump that takes the hall and the echo with it | Synth, LFO 2 and 3 |
 | A knob on your keyboard, the mod wheel and automation move the filter without steps. The VST3 follows an automation line exactly as you drew it | everywhere |
 | A loud chord stays clean on <73> presets that were a little too loud | everywhere |
-| A very quick tap on a key always sounds | everywhere |
+| A very quick tap on a key always sounds, and the first note after you pick another preset has all its effects from the start | everywhere |
 | With more than 48 notes at once, as under a pedal, the softest makes room and fades out. Before, it was the oldest, often the bass | everywhere |
 | Stacks that stay in the key: Minor key, Major key, and both with a 7th. One held key plays a progression that fits | Synth, Stack |
 | A filter's Drive on Acid 24 bites into the resonance itself | Synth, Filter |

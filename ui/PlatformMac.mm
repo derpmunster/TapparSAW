@@ -1,6 +1,7 @@
 // The macOS side of the window. Built without ARC. Also builds on GNUstep, which is how it is tested on Linux.
 #ifndef _WIN32
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 #ifndef GNUSTEP
 #import <AudioToolbox/AudioToolbox.h>
 #import <CoreMIDI/CoreMIDI.h>
@@ -47,6 +48,7 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
     [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:why == NSReturnTextMovement] afterDelay:0]; // not from inside its own event
 }
 - (void)cancelOperation:(id)sender { (void)sender; [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:NO] afterDelay:0]; }
+- (BOOL)control:(NSControl*)c textView:(NSTextView*)t doCommandBySelector:(SEL)s { (void)c; (void)t; if (!sel_isEqual(s, @selector(cancelOperation:))) return NO; [self cancelOperation:nil]; return YES; } // Esc: the text view asks here first, and might have a use of its own for it
 @end
 
 // the search box of the preset browser: stays open, hands the keys for moving to the panel
@@ -151,7 +153,8 @@ public:
         auto c = [](uint32_t v) { return Gdiplus::Color(255, v >> 16 & 255, v >> 8 & 255, v & 255).ns(); }; [f setTextColor:c(inkWords)]; [f setBackgroundColor:c(inkGround)]; [f setBordered:NO]; [f setBezeled:NO]; [f setDrawsBackground:YES]; [f setFocusRingType:NSFocusRingTypeNone];
     }
     void typeStart(const std::wstring& t, int x, int y, int w, int h) override {
-        typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
+        typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setDelegate:(id)box]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box];
+        [[box currentEditor] selectAll:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:box]; // not the box's own selectText:, which on a real Mac first ends the typing that has just begun. Until then it was there: the box closed at once, and no value or name could be typed
     }
     void searchStart(const std::wstring& t, int x, int y, int w, int h) override {
         searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; ink(search, h);
@@ -165,7 +168,7 @@ public:
     }
     std::wstring typeEnd() override {
         if (!box) return L"";
-        TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; [[view window] makeFirstResponder:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b removeFromSuperview]; [b release]; return t;
+        TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; [[view window] makeFirstResponder:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b setDelegate:nil]; [b removeFromSuperview]; [b release]; return t;
     }
     static NSArray* types(const std::vector<std::string>& e) { NSMutableArray* a = [NSMutableArray array]; for (auto& s : e) [a addObject:[NSString stringWithUTF8String:s.c_str()]]; return a; }
     std::string askOpen(const std::vector<std::string>& ext) override {

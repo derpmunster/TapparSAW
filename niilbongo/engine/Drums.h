@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include "../../engine/Effects.h" // TapparSAW's reverb drives the reverb bus of kits from before 1.0.13
 #include "Reverb.h"               // and this one theirs since
@@ -287,7 +288,11 @@ public:
     void render(float* const* outs, int pairs, int n) {
         const engine::FlushDenormals guard; /* 1.0.6: fading tails made numbers so small the processor crawled; they are zero now */
         for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c], outs[c] + n, 0.f);
-        std::unique_lock<std::mutex> g(edit, std::try_to_lock); if (!g.owns_lock()) return; // a kit is being loaded: one block of silence
+        std::unique_lock<std::mutex> g(edit, std::try_to_lock);
+        if (!g.owns_lock()) { // the window looks at the kit, changes a pad or brings a kit in: a few microseconds, a tenth of a millisecond at most. Wait for that long, a block of silence would be a click
+            const auto late = std::chrono::steady_clock::now() + std::chrono::microseconds(300); while (!g.try_lock() && std::chrono::steady_clock::now() < late) {}
+            if (!g.owns_lock()) return; // 1.0.14; until then it never waited, and an open window cost the sound a block now and then
+        }
         if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts])) regroove(); // 1.0.11: Humanize or Ghost notes moved
         for (int i = 0; i < kQueue; ++i) { const uint32_t e = queue[r & (kQueue - 1)].exchange(0); if (!e) break; ++r;
             if (e & 0x80000000u) { const int pd = e >> 16 & 63; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && v.born > clock - kLayers) v.held = true; }
@@ -333,7 +338,7 @@ public:
     }
     void shapeGroove(int speed, float swing, float feel) { gSpeed = std::clamp(speed, 0, 2); gSwing = swing; gFeel = feel; setGroove(groove.number); }
     double tempo() const { return bpm; }
-    void transport(bool playing, double beats) { hostPlaying = playing; hostBeats = beats; }
+    void transport(bool playing, double beats) { hostPlaying = playing; if (std::isfinite(beats)) hostBeats = beats; }
     int latency() const { return lim.latency(); } // what the host is told, so the drums land on the grid
     int activeVoices() const { int c = 0; for (auto& v : voices) c += v.on; return c; }
 

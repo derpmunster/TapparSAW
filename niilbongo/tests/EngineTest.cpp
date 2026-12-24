@@ -1,6 +1,9 @@
 // NiilBongo's engine checks, portable: g++ -std=c++17 -O2 niilbongo/tests/EngineTest.cpp -lpthread (from the repository root)
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <set>
+#include <thread>
 #include "../engine/Drums.h"
 #include "../engine/Factory.h"
 #include "../engine/KitFile.h"
@@ -240,6 +243,15 @@ int main() {
             const double bpm = kDelayBeats[3] * 60 * rate / 20000.002; const int size = (int)(rate * 4.2f) + 8; float in[64], l[64], r[64]; std::fill(in, in + 64, 1.f);
             for (int at = 0; at < size * 3; at += 64) { std::fill(l, l + 64, 0.f); std::fill(r, r + 64, 0.f); e->process(in, in, l, r, 64, m, bpm); if (at > size + rate / 2) for (float x : l) odd = std::max(odd, (double)std::fabs(x)); } }
         char say[120]; std::snprintf(say, sizeof say, "the echo stays inside its memory at every sample rate (a steady sound strays by %.4f)", odd); check(odd < .001, say);
+    }
+    { // 1.0.14: the window looks at the kit five times a second, for a few microseconds, and the sound waits for it. Until then it left out a block instead: a click now and then
+        const engine::FlushDenormals quick; float L[64], R[64]; float* o[2] = {L, R}; auto d = std::make_unique<Drums>(); d->setSampleRate(48000); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); Pad& p = d->kit.pad[1]; const float note = p.fx.note; p = Pad{}; p.fx.note = note; for (Sound& l : p.layer) l.on = 0; Sound& s = p.layer[0]; s.on = 1; s.model = Sine; s.tune = 220; s.decay = 12; s.vary = 0; }
+        d->tap(1, .9f); run(*d, 4800); std::atomic<int> look{0}; std::thread window([&] { for (;;) { const int now = look; if (now < 0) return; if (now != 1) { std::this_thread::yield(); continue; } std::lock_guard<std::mutex> g(d->edit); look = 2; const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(30); while (std::chrono::steady_clock::now() < until) {} } });
+        int gaps = 0; for (int b = 0; b < 300; ++b) { look = 1; while (look != 2) std::this_thread::yield(); d->render(o, 1, 64); bool any = false; for (int i = 0; i < 64; ++i) any |= L[i] != 0; gaps += !any; } look = -1; window.join();
+        char say[120]; std::snprintf(say, sizeof say, "the window's looks at the kit leave no gap in the sound (%d gaps in 300 looks)", gaps); check(gaps <= 15, say); // a busy computer may stop the window in the middle of a look
+        d = std::make_unique<Drums>(); d->setSampleRate(48000); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); } d->follow = true; const uint32_t before = d->played; double beat = 0; bool fine = true;
+        for (int b = 0; b < 400; ++b) { d->transport(true, b % 50 == 7 ? NAN : b % 50 == 8 ? INFINITY : beat); run(*d, 512, &fine); beat += 512 * d->tempo() / 60 / 48000; }
+        check(fine && d->played - before > 10 && d->grooveAt >= 0, "a song position that is not a number is passed over, and the groove plays on");
     }
     { // 1.0.13 (Eetu: "a more dry mix", with the space settings for showing space): how far the reverb and echo alone sit under each kit's main groove
         auto space = [&](int k, int state, float aggro) { double drums = 0, room = 0; std::vector<float> dry;

@@ -20,7 +20,7 @@
 #include "../engine/Groove.h"
 
 static float track[17][256][2]; static int asked = 0; // the mixer tracks after the channel's own
-static TFruityPlug* plug; static TVoiceHandle handles[16], extra[120]; static int kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
+static TFruityPlug* plug; static TVoiceHandle handles[2048], *const extra = handles + 1000; static int strays = 0, kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
 static int prCount = 0, prNote = -1, prPos = -1; static std::vector<TNoteParams> prNotes; // what reached the piano roll
 static int numPresets = 0; // how many presets the plugin told FL it has
 static double songBeats = 0; static bool songOn = false; // the song's place, as FL tells it
@@ -38,7 +38,7 @@ struct Host : TFruityPlugHost {
     void _stdcall OnHint(TPluginTag, char*) override {}
     void _stdcall ComputeLRVol_Old(float&, float&, int, float) override {}
     void _stdcall Voice_Release(intptr_t) override {}
-    void _stdcall Voice_Kill(intptr_t s, BOOL k) override { ++kills; TVoiceHandle& v = s >= 1000 ? extra[s - 1000] : handles[s]; if (k && v > 0) { plug->Voice_Kill(v); } v = -1; }
+    void _stdcall Voice_Kill(intptr_t s, BOOL k) override { ++kills; if (s < 0 || s >= 2048) { ++strays; return; } TVoiceHandle& v = handles[s]; if (k && v > 0) { plug->Voice_Kill(v); } v = -1; }
     int _stdcall Voice_ProcessEvent(intptr_t, intptr_t, intptr_t, intptr_t) override { return 0; }
     void _stdcall LockMix() override {} void _stdcall UnlockMix() override {}
     void _stdcall MIDIOut_Delayed(TPluginTag, intptr_t) override {} void _stdcall MIDIOut(TPluginTag, intptr_t) override {}
@@ -236,7 +236,7 @@ int main(int argc, char** argv) {
             for (int b = 0; b < blocks; ++b) { if (notes) for (size_t i = 0; i < v.size(); ++i) { const TNoteParams& n = prNotes[i]; const double at = n.Position / 96., end = (n.Position + n.Length) / 96., now = b * perBlock; float vel; memcpy(&vel, &n.Vol, 4);
                     if (at >= now && at < now + perBlock) { v[i] = {}; v[i].InitLevels = {n.Pan / 64.f, flLevel(vel), n.Note * 100.f, 0, 0}; v[i].FinalLevels = {n.Pan / 64.f, flLevel(vel) * .5510106f, n.Note * 100.f - kC5, 0, 0}; h[i] = plug->TriggerVoice(&v[i], (intptr_t)(100 + i)); }
                     if (h[i] > 0 && end >= now && end < now + perBlock) { plug->Voice_Release(h[i]); h[i] = 0; } } play(1); }
-            if (!notes) { songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); click(e, 396 + 38, 604 + 16); } plug->Dispatcher(FPD_Flush, 0, 0); play(8);
+            if (!notes) { songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); click(e, 396 + 38, 604 + 16); } for (const TVoiceHandle q : h) if (q > 0) plug->Voice_Release(q); /* those that end with the last bar: FL lets go of a note before its data goes */ plug->Dispatcher(FPD_Flush, 0, 0); play(8);
             for (int k = 0; k < length; ++k) { double s = 1e-9; for (size_t i = from + k * 24000; i < from + (k + 1) * 24000; ++i) s += out[i] * out[i] + outR[i] * outR[i]; sum.push_back(10 * std::log10(s)); } return sum; };
         auto alike = [&](const char* what) { const auto own = beats(false), fl = beats(true); double off = 0, worst = 0; for (int k = 0; k < length; ++k) { off += std::fabs(own[k] - fl[k]) / length; worst = std::max(worst, std::fabs(own[k] - fl[k])); }
             printf("      the groove from FL's piano roll against NiilBongo's own, %s: %.2f dB apart, beat by beat, %.2f at most\n", what, off, worst); return off < .5 && worst < 1.2; }; // read as a straight line, as up to 1.0.13: .88 and 1.92
@@ -265,5 +265,5 @@ int main(int argc, char** argv) {
       TVoiceHandle h = plug->TriggerVoice(&P[0], 0); play(8); plug->Voice_Release(h); play(80); size_t at = out.size(); play(80); const float early = sumOf(at); play(1500);
       h = plug->TriggerVoice(&P[0], 0); play(88); at = out.size(); play(80); const float held = sumOf(at); plug->Voice_Release(h); play(1500);
       check(early < held * .5f && early > 0, "a short note lets the crash fade sooner, a held one lets it ring"); }
-    plug->DestroyObject(); printf("%d failed\n", bad); return bad ? 1 : 0;
+    check(!strays, "FL hears of no voice that it doesn't know"); plug->DestroyObject(); printf("%d failed\n", bad); return bad ? 1 : 0;
 }

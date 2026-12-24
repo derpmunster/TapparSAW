@@ -23,6 +23,7 @@
 #define JOIN2(a, b) a##b
 #define JOIN(a, b) JOIN2(a, b)
 #define TAPPARSAW_FIELD JOIN(TAPPARSAW_VIEW, Field)
+#define TAPPARSAW_SEARCH JOIN(TAPPARSAW_VIEW, Search)
 
 static std::string u8(NSString* s) { const char* c = [s UTF8String]; return c ? c : ""; }
 static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [s length]; for (NSUInteger i = 0; i < n; ++i) { uint32_t c = [s characterAtIndex:i]; if (c >= 0xD800 && c < 0xDC00 && i + 1 < n) c = 0x10000 + ((c - 0xD800) << 10) + ([s characterAtIndex:++i] - 0xDC00); r += (wchar_t)c; } return r; }
@@ -32,10 +33,13 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 #else
 @interface TAPPARSAW_VIEW : NSView <NSDraggingSource> {
 #endif
-    @public PanelEvents* ev; int chosen; PanelWindow::Cursor shape; NSTimer* timer; NSTrackingArea* area; }
+    @public PanelEvents* ev; int chosen; PanelWindow::Cursor shape; NSTimer* timer; NSTrackingArea* area; id before; }
 - (void)pick:(id)sender;
 - (void)tick:(NSTimer*)t;
 - (void)quiet;
+- (BOOL)ours;
+- (void)look;
+- (void)giveBack;
 @end
 
 // the box for typing a value
@@ -71,7 +75,13 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { (void)e; return YES; }
 - (BOOL)mouseDownCanMoveWindow { return NO; }
 - (void)drawRect:(NSRect)r { (void)r; if (!ev) return; Gdiplus::Graphics g; [NSGraphicsContext saveGraphicsState]; ev->onPaint(g, true); [NSGraphicsContext restoreGraphicsState]; }
-- (void)tick:(NSTimer*)t { (void)t; if (ev) ev->onTimer(); }
+- (void)tick:(NSTimer*)t { (void)t; [self look]; if (ev) ev->onTimer(); }
+// Whoever has the keys, a view of the host's as a rule, gets them back when one of our boxes is done with them (NiilBongo 1.1.0). Until then the host's window itself got them, and a host whose view listens for the
+// space bar went without until the next click. `before` may be gone by then: it is only compared with the views that are there, never used before it is found.
+static BOOL holds(NSView* v, id one) { if ((id)v == one) return YES; for (NSUInteger i = 0; i < [[v subviews] count]; ++i) if (holds([[v subviews] objectAtIndex:i], one)) return YES; return NO; }
+- (BOOL)ours { id r = [[self window] firstResponder]; if (![r isKindOfClass:[NSText class]]) return NO; id d = [(NSText*)r delegate]; return [d isKindOfClass:[TAPPARSAW_FIELD class]] || [d isKindOfClass:[TAPPARSAW_SEARCH class]]; } // the text view that a window lends to the box in use
+- (void)look { id r = [[self window] firstResponder]; if ([self ours]) return; before = [r isKindOfClass:[NSView class]] && ![r isKindOfClass:[NSText class]] ? r : nil; }
+- (void)giveBack { NSView* top = self; while ([top superview]) top = [top superview]; [[self window] makeFirstResponder:before && holds(top, before) ? before : nil]; }
 - (void)pick:(id)sender { chosen = (int)[sender tag]; }
 - (void)quiet { ev = nullptr; [timer invalidate]; timer = nil; }
 #ifdef GNUSTEP // has no tracking areas; hovering is not part of the test
@@ -153,7 +163,7 @@ public:
         auto c = [](uint32_t v) { return Gdiplus::Color(255, v >> 16 & 255, v >> 8 & 255, v & 255).ns(); }; [f setTextColor:c(inkWords)]; [f setBackgroundColor:c(inkGround)]; [f setBordered:NO]; [f setBezeled:NO]; [f setDrawsBackground:YES]; [f setFocusRingType:NSFocusRingTypeNone];
     }
     void typeStart(const std::wstring& t, int x, int y, int w, int h) override {
-        typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setDelegate:(id)box]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box];
+        typeEnd(); [view look]; box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setDelegate:(id)box]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box];
         [[box currentEditor] selectAll:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:box]; // not the box's own selectText:, which on a real Mac first ends the typing that has just begun. Until then it was there: the box closed at once, and no value or name could be typed
     }
     void searchStart(const std::wstring& t, int x, int y, int w, int h) override {
@@ -164,11 +174,11 @@ public:
     void searchFocus() override { if (search && [[view window] firstResponder] != [search currentEditor]) [[view window] makeFirstResponder:search]; }
     void searchEnd() override {
         if (!search) return; TAPPARSAW_SEARCH* s = search; search = nil; s->ev = nullptr; [NSObject cancelPreviousPerformRequestsWithTarget:s]; [s setDelegate:nil];
-        if ([[view window] firstResponder] == [s currentEditor]) [[view window] makeFirstResponder:nil]; [s removeFromSuperview]; [s release];
+        if ([[view window] firstResponder] == [s currentEditor]) [view giveBack]; [s removeFromSuperview]; [s release];
     }
     std::wstring typeEnd() override {
         if (!box) return L"";
-        TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; [[view window] makeFirstResponder:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b setDelegate:nil]; [b removeFromSuperview]; [b release]; return t;
+        TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; if ([view ours] || [[view window] firstResponder] == [view window]) [view giveBack]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b setDelegate:nil]; [b removeFromSuperview]; [b release]; return t;
     }
     static NSArray* types(const std::vector<std::string>& e) { NSMutableArray* a = [NSMutableArray array]; for (auto& s : e) [a addObject:[NSString stringWithUTF8String:s.c_str()]]; return a; }
     std::string askOpen(const std::vector<std::string>& ext) override {

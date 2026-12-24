@@ -64,7 +64,7 @@ public:
         SetPropW(box, L"old", (HANDLE)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)boxProc));
         font = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(box, WM_SETFONT, (WPARAM)font, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
     }
-    std::wstring typeEnd() override { if (!box) return L""; HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); DestroyWindow(w); DeleteObject(font); return t; }
+    std::wstring typeEnd() override { if (!box) return L""; HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); giveBack(w); DestroyWindow(w); DeleteObject(font); return t; }
     void searchStart(const std::wstring& text, int x, int y, int w, int h) override {
         searchEnd(); search = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | (fieldBrush ? 0 : WS_BORDER) | ES_LEFT | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
         SetPropW(search, L"old", (HANDLE)SetWindowLongPtrW(search, GWLP_WNDPROC, (LONG_PTR)searchProc));
@@ -72,7 +72,7 @@ public:
     }
     std::wstring searchText() const override { if (!search) return L""; wchar_t t[80]; GetWindowTextW(search, t, 80); return t; }
     void searchFocus() override { if (search && GetFocus() != search) SetFocus(search); }
-    void searchEnd() override { if (!search) return; DestroyWindow(search); search = nullptr; DeleteObject(searchFont); searchFont = nullptr; }
+    void searchEnd() override { if (!search) return; giveBack(search); DestroyWindow(search); search = nullptr; DeleteObject(searchFont); searchFont = nullptr; }
     std::string askOpen(const std::vector<std::string>& ext) override {
         std::wstring pat, filter; for (auto& e : ext) pat += (pat.empty() ? L"*." : L";*.") + w16(e);
         filter = pat; filter.push_back(0); filter += pat; filter.push_back(0); filter.push_back(0);
@@ -120,6 +120,7 @@ private:
             case WM_TIMER: ev.onTimer(); return 0;
             case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
             case WM_APP + 1: if ((HWND)lp == search) ev.onSearchKey((int)wp); return 0;
+            case WM_KEYDOWN: case WM_KEYUP: if (HWND p = GetParent(hwnd)) PostMessageW(p, m, wp, lp); break; // this window has no use for keys: where a host hands them to it, they go on to the host. It makes the letters of them itself, so WM_CHAR stays here
             case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: ev.onDown(x, y, shift, ctrl, m == WM_LBUTTONDBLCLK); return 0;
             case WM_MOUSEMOVE: if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; } ev.onMove(x, y, shift); return 0;
             case WM_LBUTTONUP: case WM_CAPTURECHANGED: ev.onUp(); return 0;
@@ -140,9 +141,14 @@ private:
         }
         return m;
     }
+    // Whoever has the keys when a box takes them gets them back: the host's window, or this one in the app. Until 1.1.0 they fell to this window, and the host's space bar was dead until a click on the host.
+    HWND before = nullptr;
+    static void took(HWND box, HWND from) { if (auto* p = (WinPanel*)GetWindowLongPtrW(GetParent(box), GWLP_USERDATA)) if (from != p->box && from != p->search) p->before = from; }
+    void giveBack(HWND from) { for (HWND w : {before, GetParent(hwnd), hwnd}) if (GetFocus() == from && IsWindowVisible(w)) SetFocus(w); } // where a click has taken them elsewhere, they stay there
     static LRESULT CALLBACK searchProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         auto old = (WNDPROC)GetPropW(w, L"old");
         if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
+        if (m == WM_SETFOCUS) took(w, (HWND)wp);
         if (m == WM_KEYDOWN) { const int k = wp == VK_UP ? PanelEvents::Up : wp == VK_DOWN ? PanelEvents::Down : wp == VK_RETURN ? PanelEvents::Enter : wp == VK_ESCAPE ? PanelEvents::Escape : wp == VK_PRIOR ? PanelEvents::PageUp : wp == VK_NEXT ? PanelEvents::PageDown : 0;
             if (k) { PostMessageW(GetParent(w), WM_APP + 1, k, (LPARAM)w); return 0; } }
         if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
@@ -152,6 +158,7 @@ private:
     static LRESULT CALLBACK boxProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         auto old = (WNDPROC)GetPropW(w, L"old");
         if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
+        if (m == WM_SETFOCUS) took(w, (HWND)wp);
         if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE)) { PostMessageW(GetParent(w), WM_APP, wp == VK_RETURN, (LPARAM)w); return 0; }
         if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
         if (m == WM_KILLFOCUS) PostMessageW(GetParent(w), WM_APP, 0, (LPARAM)w);

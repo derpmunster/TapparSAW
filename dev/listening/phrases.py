@@ -287,6 +287,7 @@ PHRASES = {
     'hall pad': (84, 16, 5.0, held([(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], 4, .75, 1.6), []),
     'hall lead': (100, 16, 4.5, line([(0, 1.5, 69, .9), (4, 1.5, 69, .9), (8, .9, 69, .85), (9, 1.4, 81, 1), (12, 2.4, 69, .9)]), []),
     'seq gate': (126, 32, 3.4, held([(57, 60, 64), (53, 57, 60)], beats=16, vel=.7), [], [short(16, 32), tips(16, 32)]),
+    'arp keys': (136, 32, 3.4, held([(57, 60, 64), (53, 57, 60)], beats=16, vel=.7), [], [short(16, 32), tips(16, 32)]),  # the same for the trance arps
     # repairs: two hands on the keys, low chords, and a tune with a chord in tune under its second half
     'two hands': (92, 16, 3.0, [n for b, (low, fifth, ch) in enumerate([(45, 52, (60, 64, 67)), (41, 48, (57, 60, 64)), (48, 55, (60, 64, 67)), (43, 50, (59, 62, 67))]) for n in [(b * 4, 1.9, .8, low), (b * 4 + 2, 1.7, .72, fifth)] + [(b * 4 + at, .8, .72, k) for at in (1, 3) for k in ch]], []),
     'low choir': (80, 16, 4.0, held([(45, 52, 57), (41, 48, 57), (43, 50, 55), (45, 52, 57)], 4, .78, .6), []),

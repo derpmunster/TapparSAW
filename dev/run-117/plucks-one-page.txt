@@ -1,0 +1,13 @@
+# preset|phrase|what is played|what the new one does differently
+Star Chaser|arp keys|Two chords held, four bars each, alone first|A thin, bright pulse, every note somewhere else between left and right
+Cascade Run|arp keys|Two chords held, four bars each, alone first|A pulse whose width moves, through an old Japanese chorus: soft and wide
+Rising Arp|arp keys|Two chords held, four bars each, alone first|It does what its name says: dark at first, open after four bars, then again
+Sunset Arp|arp keys|Two chords held, four bars each, alone first|Warm and round, a triangle with a little saw
+Moon Runner|arp keys|Two chords held, four bars each, alone first|Hollow, with a second pulse an octave below, and a filter that dives slowly
+Highway Lights|arp keys|Two chords held, four bars each, alone first|Punchy and dry, as the synths of the eighties
+Waterfall Arp|arp keys|Two chords held, four bars each, alone first|Drops of water: two pure tones and a splash of noise in a long, airy hall
+Eternal Run|arp keys|Two chords held, four bars each, alone first|A small organ, plucked
+Comet Tail|hall pluck|Four notes in each bar, then a rest|Each note starts full and gets thinner while it rings, like the tail of its name
+Open Sky|hall pluck|Four notes in each bar, then a rest|Wide and light, nearly no lows, a long and airy hall
+Morning Star|hall pluck|Four notes in each bar, then a rest|It sings a vowel that closes while the note fades
+Silver Rain|hall pluck|Four notes in each bar, then a rest|Small metallic drops with quick echoes

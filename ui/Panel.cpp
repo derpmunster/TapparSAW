@@ -570,9 +570,9 @@ private:
     static int shownAt(int p, int place) { return !isSync(p) || !place ? place : place == 1 ? kNumSyncs - 1 : place - 1; }
     void preset(int i) {
         i = (i + kNumPresets) % kNumPresets; snapshot(); if (i) { kind = kPresets[i].category; heldNotes = !kPresets[i].sequence; remember(std::string("Factory/") + kPresets[i].name); } tagsNow = builtInTags(i);
-        ins.loadPresetExtras(i);
-        // through the host, so automation recording and undo see it
-        applyPreset(i, [&](int p, float v) { if (!playersChoice(p) && v != ins.synth.get(p)) bare(p, v); });
+        { const Synth::Change all(ins.synth); ins.loadPresetExtras(i);
+          // through the host, so automation recording and undo see it
+          applyPreset(i, [&](int p, float v) { if (!playersChoice(p) && v != ins.synth.get(p)) bare(p, v); }); }
         reorder(); host.stateChanged(); follow(); dirty();
     }
     void follow() { if (editing == VBrowse && !trying) { pick = rowNow(); showPick(); } } // the Presets page lights what was loaded some other way
@@ -1061,7 +1061,7 @@ private:
     }
     bool apply(const std::vector<uint8_t>& d, bool sound = false) { // sound: a preset, which leaves the player's own choices alone
         float was[NumParams]; for (int i = 0; i < NumParams; ++i) was[i] = ins.synth.get(i);
-        if (!ins.load(d.data(), d.size())) return false;
+        std::optional<Synth::Change> all; if (sound) all.emplace(ins.synth); if (!ins.load(d.data(), d.size())) return false;
         if (sound) for (int i = 0; i < NumParams; ++i) if (playersChoice(i)) ins.synth.set(i, was[i]);
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != was[i]) bare(i, v); } // tell the host
         reorder(); host.stateChanged(); dirty(); return true;

@@ -39,7 +39,7 @@ public:
     float get(int p) const { return norm[p]; }
 
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; rested = true; patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; rested = true; sounds = waits = false; dark = 0; std::fill(late, late + kAll, false); patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1) bpm = b; }
     void setBend(float amount) { if (std::isfinite(amount)) bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
@@ -55,6 +55,15 @@ public:
     static constexpr int kScope = 4096; uint32_t scopeAt() const { return scopeW.load(std::memory_order_acquire); } // the last samples that left the synth, for the picture behind the equalizer
     void readScope(float* to) const { const uint32_t w = scopeAt(); for (int i = 0; i < kScope; ++i) to[i] = scope[(w + (uint32_t)i) & (kScope - 1)].load(std::memory_order_relaxed); }
     void flush() { fx.flush(); bank.reset(); low.reset(); }
+
+    // A whole new sound while the old one still rings (1.17): a preset, a project or an undo step. It comes from another thread, knob by knob, and the old sound's filters, echoes and loudness under the new knobs
+    // could burst or click for a moment. Whoever brings one holds a Change until all of it is there. Meanwhile the old knobs stay and the old sound fades out, within 5 ms; then the audio thread takes
+    // everything at once, with empty effects, and plays the held keys in the new sound (take()). Where nothing sounds, nothing waits.
+    struct Change {
+        std::atomic<int>& c; explicit Change(Synth& s) : c(s.change) { int was = c.load(std::memory_order_relaxed); while (!c.compare_exchange_weak(was, (was + 2) | 1, std::memory_order_acq_rel)) {} }
+        ~Change() { c.fetch_sub(2, std::memory_order_release); }
+        Change(const Change&) = delete; Change& operator=(const Change&) = delete;
+    };
 
     // Axechops (since 1.9). The window and project loading set the choices from any thread; the audio thread takes them
     // at its next block. The host's song position comes in before render(): playing, and the beat at the block's start.
@@ -88,9 +97,11 @@ public:
         return -1;
     }
     void noteOnAt(int i, const VoiceInput& in) {
-        early[i] = false; downAt[i] = clock; if (asleep()) { fx.wake(); rested = true; }
+        early[i] = late[i] = false; downAt[i] = clock; if (asleep()) { fx.wake(); rested = true; }
+        if (int all = 1; !sounds) change.compare_exchange_strong(all, 0, std::memory_order_acq_rel);
+        const bool soon = sounds && change.load(std::memory_order_acquire) != 0; // the old sound is about to fade out: the note starts right after it, in the new one
         const bool quiet = !sounding(); const int mode = (int)toReal(VMode, norm[VMode]); bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * norm[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
-        if (quiet) { for (int i = 0; i < NumParams; ++i) { smooth[i] = hands[i].want = hands[i].goal = norm[i]; hands[i].left = 0; } auto anew = [&](int p) { const int s = (int)toReal(p, norm[p]); return s > 0 && !withTheSong(s); }; if (anew(LSync)) lfoPos = 0; if (anew(L2Sync)) lfoPos2[0] = 0; if (anew(L3Sync)) lfoPos2[1] = 0; } // silent: jump straight to the new patch
+        if (quiet) { if (!soon) jump(); auto anew = [&](int p) { const int s = (int)toReal(p, norm[p]); return s > 0 && !withTheSong(s); }; if (anew(LSync)) lfoPos = 0; if (anew(L2Sync)) lfoPos2[0] = 0; if (anew(L3Sync)) lfoPos2[1] = 0; } // silent: jump straight to the new patch
         if (auto rises = [&](int p) { return (int)toReal(p, norm[p]) == kRise; }; rises(LWave) || rises(L2Wave) || rises(L3Wave)) { // the first key after all were up starts a rise (1.17), whatever still rings
             bool down = false; for (const Voice& v : voices) down |= v.active && !v.releasing();
             auto start = [&](int p, double& pos, float& now) { if (!down && rises(p)) { pos = 0; if (quiet) now = -1; } }; start(LWave, lfoPos, patch.lfo); start(L2Wave, lfoPos2[0], patch.lfo2); start(L3Wave, lfoPos2[1], patch.lfo3); }
@@ -104,7 +115,7 @@ public:
         if (prev >= 0) {
             voices[i].takeOver(voices[prev], in, counter, mode == 1, lock); carry(i, prev);
             for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && !voices[k].parked) { if (voices[k].releasing() || voices[k].orphan) voices[k].active = false; else voices[k].parked = true; }
-        } else { voices[i].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock); voices[i].age = counter; }
+        } else { voices[i].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock); voices[i].age = counter; late[i] = soon; }
         if (apart && slidesOnly()) voices[i].arrive();
         own(i); lastPitch = in.pitchCents; haveLast = true;
         strumPending[i] = prev < 0 && strums(); // a guitar with Strum up: settle() places it in the chord
@@ -226,12 +237,12 @@ public:
     void render(float* L, float* R, int n) {
         if (asleep() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
         const FlushDenormals guard;
-        chopTake(); hearTake();
+        if (!waiting()) { chopTake(); hearTake(); }
         if (songFresh.exchange(false)) { const double off = transBeat - songAt; songOn = transPlaying; if (songOn) songAt += std::fabs(off) > .05 ? off : .1 * off; } // hosts round the position, so small differences are only leaned on
         for (int pos = 0; pos < n;) { // the arpeggiator's steps and the phrases' notes fall on block edges, to the sample
-            int m = std::min(kBlock, n - pos); if (!hearList.empty()) { hearDue(); m = std::min(m, hearWait()); }
-            if (arp.was || arpOn()) { arpDue(); m = std::min(m, arpWait()); }
-            if (chop.was || chopsOn()) { chopDue(); if (chop.was) chopFollow(); m = std::min(m, chopWait()); }
+            int m = turn(std::min(kBlock, n - pos)); if (!hearList.empty() && !waits) { hearDue(); m = std::min(m, hearWait()); }
+            if ((arp.was || arpOn()) && !waits) { arpDue(); m = std::min(m, arpWait()); }
+            if ((chop.was || chopsOn()) && !waits) { chopDue(); if (chop.was) chopFollow(); m = std::min(m, chopWait()); }
             block(L + pos, R + pos, m, n - pos); if (anyEarly) earlyOff(); if (arp.was) { arpMove(m); arpTidy(); }
             if (chop.was) chopMove(m);
             if (!hearList.empty()) hearPos += m * bpm / 60 / patch.sr;
@@ -288,8 +299,14 @@ private:
         for (int i = 0; i < kVoices; ++i) if (isKey[i] && !voices[i].active) voices[i].wait(voices[i].age);
         int k = 0; for (int j = 0; j < arp.sounds; ++j) { const int i = arp.sounding[j]; if (voices[i].active && !voices[i].parked) arp.sounding[k++] = i; } arp.sounds = k;
     }
+    void join() { // keys already down join the arpeggio or the phrase, and their own notes fade out; a note whose key is already up ends
+        for (int k = 0; k < kVoices; ++k) if (voices[k].active && !isKey[k]) {
+            if (voices[k].orphan) { if (voices[k].parked) voices[k].active = false; else voices[k].release(); }
+            else if (voices[k].parked || !voices[k].releasing()) { const uint32_t age = voices[k].age; lay(k); isKey[k] = keyDown[k] = true; pressed[k] = age; voices[k].wait(age); } }
+    }
     void arpDue() {
         if (!arpOn()) { if (arp.was) arpOff(); return; }
+        if (!arp.was && taps.load(std::memory_order_relaxed)) { join(); for (int k = 0; k < kVoices; ++k) arp.running |= isKey[k]; } // switched on under a chord (1.17): until then the chord droned on and the arpeggio waited for new keys
         arp.was = true; if (norm[ArpHold] < .5f) for (int k = 0; k < kVoices; ++k) if (isKey[k] && !keyDown[k]) arpForget(k); // Hold was switched off
         const double late = toReal(SeqSwing, norm[SeqSwing]) * .01;
         if (arp.offAt >= 0 && arp.pos >= arp.offAt - 1e-9) { arpRelease(); arp.offAt = -1; }
@@ -301,7 +318,8 @@ private:
         for (int k = 0; k < kVoices; ++k) {
             arpCents[k] = 0; arpGain[k] = arpVel[k] = 1; if (!isKey[k]) continue; const bool down2 = keyDown[k]; isKey[k] = keyDown[k] = false;
             if (!down2) { if (voices[k].parked) voices[k].active = false; else voices[k].release(); continue; }
-            if (mono && k != newest) { voices[k].wait(pressed[k]); continue; }
+            if (mono && k != newest) { lay(k); voices[k].wait(pressed[k]); continue; }
+            if (taps.load(std::memory_order_relaxed) && (!voices[k].active || voices[k].releasing())) { lay(k); voices[k].parked = true; } // its note in the pattern is over, but the key is still down (1.17): it stayed silent
             if (voices[k].parked) { voices[k].start(target[k], ++counter, target[k].pitchCents, norm[UPhase]); voices[k].age = counter; own(k); }
         }
         arp = Arp{};
@@ -434,9 +452,7 @@ private:
     void chopOff() { chopRelease(); chop = ChopRun{}; chopAt = -1; fx.sendTo = 1; if (!arpOn()) { arp.was = true; arpOff(); } } // keys still held play as plain notes, or go to the arpeggiator
     void chopDue() {
         if (!chopsOn()) { if (chop.was) chopOff(); return; }
-        if (!chop.was) for (int k = 0; k < kVoices; ++k) if (voices[k].active && !isKey[k]) { // keys already down join in; a note whose key is already up ends
-            if (voices[k].orphan) { if (voices[k].parked) voices[k].active = false; else voices[k].release(); }
-            else if (voices[k].parked || !voices[k].releasing()) { isKey[k] = keyDown[k] = true; pressed[k] = voices[k].age; voices[k].wait(voices[k].age); } }
+        if (!chop.was) join();
         chop.was = true;
         if (!chopLive.hold) for (int k = 0; k < kVoices; ++k) if (isKey[k] && !keyDown[k]) arpForget(k); // Hold was switched off
         int low = -1, n = 0; for (int k = 0; k < kVoices; ++k) if (isKey[k] && voices[k].active) { // each key counts by the note it was pressed as, so a slide or a bend moves the phrase instead of changing its key
@@ -639,14 +655,14 @@ private:
 
     void block(float* L, float* R, int n, int remaining) {
         settle(); rendered = counter; clock += n; fretHand.rest += (float)(n / patch.sr);
-        const ImprintSlot::Play& map = imprint.use(); patch.body = map.body.get();
+        const ImprintSlot::Play& map = imprint.use(!waits); patch.body = map.body.get();
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
         for (int o = 0; o < kOscs; ++o) if (at[o]) { pool[o][0] = pool[o][at[o]]; patch.stack[o] = &pool[o][0]; at[o] = 0; }
         for (int s = 0; s < count; ++s) { control(std::min(kStep, n - s * kStep)); steps[s] = patch; struck[s].store(false, std::memory_order_relaxed); }
         // 2. voices are independent, so they can run side by side
         jobs = 0;
-        for (int i = 0; i < kAll; ++i) if (voices[i].active && !voices[i].parked) list[jobs++] = i;
+        for (int i = 0; i < kAll; ++i) if (voices[i].active && !voices[i].parked && !late[i]) list[jobs++] = i;
         blockN = n; blockRemaining = remaining; if (steps[0].v[LowEnd] > 0 || steps[count - 1].v[LowEnd] > 0) for (int j = 0; j < jobs; ++j) std::fill(lowOf[j], lowOf[j] + count, LowNow{});
         const int lanes = workers.lanes();
         const bool parallel = lanes > 1 && jobs >= 4 && jobs * n >= 1024; // below that, waking helpers costs more than it saves
@@ -689,9 +705,40 @@ private:
             for (int c = 0; c < 2; ++c) { float& x = c ? R[i] : L[i]; rest[c] += (x - rest[c]) * dcK; x -= rest[c]; } // nothing below hearing leaves the plugin
             hold(L[i], R[i], back); pk[0] = std::max(pk[0], std::fabs(L[i])); pk[1] = std::max(pk[1], std::fabs(R[i]));
         }
+        if (waits || dark > 0) for (int i = 0, all = veil(); i < n; ++i) { dark = std::clamp(dark + (waits ? 1 : -1), 0, all); const float x = 1 - (float)dark / all, g = x * x * (3 - 2 * x); L[i] *= g; R[i] *= g; } // from one sound to the next
         { uint32_t w = scopeW.load(std::memory_order_relaxed); for (int i = 0; i < n; ++i) scope[w++ & (kScope - 1)].store(.5f * (L[i] + R[i]), std::memory_order_relaxed); scopeW.store(w, std::memory_order_release); }
         for (int c = 0; c < 2; ++c) { loud = std::max(loud, pk[c]); if (pk[c] > peak[c].load(std::memory_order_relaxed)) peak[c].store(pk[c], std::memory_order_relaxed); }
-        quietFor = jobs == 0 && loud < 3e-6f ? quietFor + n : 0;
+        quietFor = jobs == 0 && loud < 3e-6f ? quietFor + n : 0; sounds = quietFor == 0; for (bool l : late) sounds |= l;
+    }
+    // From one sound to the next, see Change.
+    std::atomic<int> change{0}; bool sounds = false, waits = false, late[kAll] = {}; int dark = 0; // change: 1 while a new sound is waiting, and 2 more for everyone who is still bringing one; dark: how far the old one has faded, in samples
+    bool waiting() const { return sounds && change.load(std::memory_order_acquire) != 0; }
+    int veil() const { return std::max(1, (int)(.005 * patch.sr)); }
+    int turn(int m) { // before each block, and how long it may be
+        const bool any = change.load(std::memory_order_acquire) != 0; waits = any && sounds; if (!any) return m;
+        if (waits && dark < veil()) return std::min(m, veil() - dark);
+        int all = 1; if (!change.compare_exchange_strong(all, 0, std::memory_order_acq_rel)) return waits ? std::min(m, 64) : m; // not all of it is there yet
+        if (waits) { waits = false; take(); } return m;
+    }
+    void jump() { for (int i = 0; i < NumParams; ++i) { smooth[i] = hands[i].want = hands[i].goal = norm[i]; hands[i].left = 0; } } // every knob is where it should be, at once
+    // Nothing is heard now, and from here on it is the new sound. The keys still down are played anew in the order they were pressed, so its pianos are struck, its arpeggio or its phrase begins and a lead keeps to one
+    // note; but a synth's note starts from the loudness it had, so a slow pad is there at once. What was fading away, and what a strum or the arpeggiator had added, belonged to the old sound.
+    void take() {
+        const bool phrase = chop.was; chopTake(); hearTake(); const bool goesOn = phrase && chopsOn(); // a phrase of your own plays on, in time
+        jump(); flush(); fx.wake(); bank.trigger(); fresh = rested = true; over = 1; for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; } for (int c = 0; c < 2; ++c) lowS[c] = rest[c] = tilt[c][0] = tilt[c][1] = 0;
+        const int model = modelNow(); const bool holds = arpOn() && norm[ArpHold] > .5f; struct Key { int slot; uint32_t age; bool up, tap; Voice::Level level; } key[kVoices]; int n = 0; bool sings = false;
+        for (int i = 0; i < kAll; ++i) { Voice& v = voices[i]; late[i] = false; if (!v.active) continue;
+            if (goesOn && i < kChopEnd && (i >= kVoices ? !v.releasing() : (bool)isKey[i])) { if (i >= kVoices) { v.renew(model); sings = true; } continue; }
+            if (i < kVoices && (isKey[i] ? keyDown[i] || holds : !v.releasing() && !v.orphan)) { const Key k{i, isKey[i] ? pressed[i] : v.age, isKey[i] && !keyDown[i], early[i], v.level()}; int j = n++; for (; j > 0 && key[j - 1].age > k.age; --j) key[j] = key[j - 1]; key[j] = k; }
+            v.active = false; }
+        if (!goesOn) {
+            arp = Arp{}; if (phrase) { chop = ChopRun{}; chopAt = -1; fx.sendTo = 1; }
+            for (int i = 0; i < kVoices; ++i) { isKey[i] = keyDown[i] = false; arpCents[i] = 0; arpGain[i] = arpVel[i] = 1; }
+            for (int j = 0; j < n; ++j) { const Key& k = key[j]; noteOnAt(k.slot, target[k.slot]); if (k.tap) early[k.slot] = anyEarly = true; }
+            for (int j = 0; j < n; ++j) if (key[j].up) keyDown[key[j].slot] = false; // held by Hold alone
+            if (!model) for (int j = 0; j < n; ++j) if (Voice& v = voices[key[j].slot]; v.active && !v.parked && key[j].level.amp > 1e-3f) { v.goOn(key[j].level); sings = true; }
+        }
+        if (!sings) dark = 0; // every note starts from nothing: its attack stays as crisp as it is
     }
     // The low end's tone follows one note: the lowest one held, or the loudest one fading when none is.
     void lowEnd(float* L, float* R, int n, int s) {
@@ -776,16 +823,18 @@ private:
     };
     void control(int n) {
         const float a = 1 - std::exp(-n / (.006f * (float)patch.sr)); moment += n;
-        bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * smooth[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
-        for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
-            const float t = norm[i];
-            if (jumps(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (hands[i].at(t, n, moment, (float)patch.sr) - smooth[i]) * a; if (hands[i].left <= 0 && std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
-            const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType], (int)std::lround(smooth[InsModel] * (kNumInstruments - 1))) : smooth[i];
-            if (e != cached[i]) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); }
+        const bool keep = waiting(); if (!keep) { // while a new sound comes in, the old one keeps its knobs until it has faded out
+            bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * smooth[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
+            for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
+                const float t = norm[i];
+                if (jumps(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (hands[i].at(t, n, moment, (float)patch.sr) - smooth[i]) * a; if (hands[i].left <= 0 && std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
+                const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType], (int)std::lround(smooth[InsModel] * (kNumInstruments - 1))) : smooth[i];
+                if (e != cached[i]) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); }
+            }
+            patch.v[SeqOn] = arpOn() || chopsOn() ? 0.f : toReal(SeqOn, knob[SeqOn]); // the arpeggiator plays the steps itself, and Axechops pauses them
+            patch.punch = std::max(0.f, shape[2]) * .75f;
+            for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);
         }
-        patch.v[SeqOn] = arpOn() || chopsOn() ? 0.f : toReal(SeqOn, knob[SeqOn]); // the arpeggiator plays the steps itself, and Axechops pauses them
-        patch.punch = std::max(0.f, shape[2]) * .75f;
-        for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);
         modulate(n);
         if (!shaped) {
             const float* v = patch.v; const double sr = patch.sr; shaped = true;
@@ -793,8 +842,8 @@ private:
             patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], familyOf((int)v[InsModel]) == FamGuitar ? 300.f : 1.f), sr, 5); // at 0: instant to the ear, yet no tick; a guitar's string ends its own notes (1.12), the envelope never cuts them
             patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);
         }
-        patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; patch.leaning = leaning.load(std::memory_order_relaxed); patch.clean = taps.load(std::memory_order_relaxed); patch.hiss = patch.clean ? std::sqrt((float)patch.sr / 48000) : 1; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
-        for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
+        patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; if (!keep) { patch.leaning = leaning.load(std::memory_order_relaxed); patch.clean = taps.load(std::memory_order_relaxed); } patch.hiss = patch.clean ? std::sqrt((float)patch.sr / 48000) : 1; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
+        if (!keep) for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(rested && patch.clean ? 1 : n / (.008f * (float)patch.sr));
         auto turn = [&](double& pos, float& keep, int wave, int sync, float rate) {
             pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (withTheSong(sync)) withSong(pos, sync, songAt + songLoops); if (wave == kRise && !withTheSong(sync)) pos = std::min(pos, 1.); else if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }
             const float p = (float)pos; switch (wave) { case 0: return std::sin(6.2831853f * p); case 1: return p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4; case 2: return 1 - 2 * p; case 3: return p < .5f ? 1.f : -1.f; case 4: return keep; default: return 2 * p - 1; } };

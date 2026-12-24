@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 #include "Presets.h"
@@ -42,7 +43,7 @@ struct Instrument {
         int now = 0; for (int i = 1; i < kNumPresets; ++i) if (!std::strcmp(name, kPresets[i].name)) now = i;
         const std::vector<int> order = presetOrder(); const int n = (int)order.size(); if (!n) return 0;
         const auto at = std::find(order.begin(), order.end(), now); const int to = at == order.end() ? order[d > 0 ? 0 : (size_t)n - 1] : order[(size_t)((((int)(at - order.begin()) + d) % n + n) % n)];
-        const float wheel = synth.get(ModWheel), vary = synth.get(Variance); loadPreset(to); synth.set(ModWheel, wheel); synth.set(Variance, vary); return to;
+        const Synth::Change all(synth); const float wheel = synth.get(ModWheel), vary = synth.get(Variance); loadPreset(to); synth.set(ModWheel, wheel); synth.set(Variance, vary); return to;
     }
     // Some guitars and basses open with a lick of their own (1.16): it comes with the preset and leaves with it. A phrase you have chosen yourself stays, whatever sound you load.
     ChopSettings chosen; // what Axechops had before a preset lent it a lick
@@ -51,7 +52,7 @@ struct Instrument {
         if (lick >= 0) { c = as; c.on = c.lent = 1; c.chop = lick; c.genre = kLicks; c.sub = c.role = -1; c.page = 0; } else if (c.lent) { c = chosen; c.on = c.lent = 0; } else return;
         synth.setChops(c);
     }
-    void loadPreset(int i) { applyPreset(i, [&](int p, float v) { synth.set(p, v); }); loadPresetExtras(i); }
+    void loadPreset(int i) { const Synth::Change all(synth); applyPreset(i, [&](int p, float v) { synth.set(p, v); }); loadPresetExtras(i); }
     // everything in a preset that is not a parameter
     void loadPresetExtras(int i) {
         const Preset& p = kPresets[i];
@@ -92,6 +93,8 @@ struct Instrument {
         if (!get(head, sizeof head) || head[0] != 0x57415354 || head[2] < 0 || head[2] > 10000 || !get(nm, sizeof nm)) return false;
         std::vector<float> v(head[2]);
         if (!get(v.data(), v.size() * 4)) return false;
+        int other = 0; for (int i = 0; i < NumParams; ++i) other += (i < head[2] ? v[i] : defaultNorm(i)) != synth.get(i);
+        std::optional<Synth::Change> all; if (other > 12) all.emplace(synth); // another sound (1.17). An undo step, or a host's, moves a knob or two, and those glide
         nm[31] = 0; std::memcpy(name, nm, 32);
         for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, !std::isfinite(x) ? defaultNorm(i) : upgrade(head[2], i, x)); }
         if (head[2] > SeqMode && !(head[3] & 8) && std::isfinite(v[FType])) synth.set(FType, from19(FType, v[FType])); // saved by 1.5 to 1.9, before the Vowel filters

@@ -114,7 +114,7 @@ public:
         for (auto& q : rvShelf) q[0] = q[1] = 0;
         cabKind = -1; // the cabinet starts afresh too
         dType = -1; // the next block starts the distortion's memory afresh: its curve integral is not 0 at 0 for every type
-        for (auto& z : eqZ) z = {}; rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; dlNow = -1; comp.reset(); rested = true;
+        for (auto& z : eqZ) z = {}; rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; wasDense = false; dlNow = -1; comp.reset(); rested = true;
     }
 
     void process(float* L, float* R, int n, const Patch& p, double bpm) {

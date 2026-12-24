@@ -310,6 +310,15 @@ public:
         scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0; sweep = -1; hard = push = 0;
         lowLp = lowPow = loud = lived = 0; leaving = leavingOf = 0; ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; handReach = 0; handLoose = 1;
     }
+    // Where the envelopes are, so that a key played anew in another sound goes on from there (1.17).
+    struct Level { float amp = 0, env = 0; };
+    Level level() const { return parked ? Level{} : Level{(float)amp.v, (float)env.v}; }
+    void goOn(const Level& l) { amp.v = l.amp; env.v = l.env; }
+    // The sound changed under a note of a running phrase (1.17, Synth::Change): it goes on, its filters from nothing, or is struck anew if another instrument plays it now.
+    void renew(int model) {
+        filter.reset(); ring.reset(); first = true; hpL = hpR = tailL = tailR = tickL = tickR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = cut[c][0] = cut[c][1] = 0;
+        if (!model || !ins.struck || ins.model != model) { ins.stop(); dynNow = -1; strikeDue = true; amp.stage = env.stage = 0; }
+    }
     // Mono and legato: this note continues from where another one is, without a click.
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
         const float from = o.pitchNow(); const bool wasReleased = o.released, dead = o.amp.v < 1e-3f; const float g[2] = {o.cur.gainL, o.cur.gainR};

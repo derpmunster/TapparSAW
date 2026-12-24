@@ -8,6 +8,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **Risers that land on the bar:** a new LFO shape, Rise, goes up once and is at its top exactly four or eight bars after the key, at any tempo.
 - **LFOs that follow the song,** so a slow wave goes on through the pauses of a line. LFO 1 can fade in on every note, for a vibrato that comes in late, and LFO 2 and 3 can pump the finished sound, hall and echo included.
 - **Smooth sweeps:** a knob on your keyboard, the mod wheel and automation move the filter without steps. In other music programs than FL Studio, the VST3 now follows an automation line exactly as you drew it, and the sustain pedal counts at its exact moment.
+- **Clean changes of preset:** the arrows, the Presets page or the Next button of your keyboard can come while a sound still rings. It fades out in a blink instead of bursting now and then, and the keys you hold play on in the new sound: a piano is struck, an arpeggio starts.
 - **Chords that stay in the key:** one held key and a pattern play a progression that fits.
 
 Loud chords stay clean on 73 more presets, the filter's Bite and Fuzz drives leave no false tones under high notes, a very quick tap on a key always sounds, the bass rings on under a pedal however many notes you play over it, the first note after you pick another preset has all its effects, noise and acoustic guitars are as loud at 96 kHz as at 48, and the acoustic pianos have a little more body. 1,343 presets.

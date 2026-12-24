@@ -99,7 +99,7 @@ public:
     }
     Imprint get() const { std::lock_guard<std::mutex> g(m); return cur; }
     struct Play { int frames = 0; std::vector<float> lift, loud; std::shared_ptr<const BodyModel> body; }; // per frame: every band, and the whole, in octaves of gain
-    const Play& use() { for (;;) { const int w = latest; hold = w; if (latest == w) return play[w]; } }
+    const Play& use(bool newest = true) { if (!newest) return play[hold]; for (;;) { const int w = latest; hold = w; if (latest == w) return play[w]; } }
 private:
     mutable std::mutex m; Imprint cur; Play play[4]; std::atomic<int> latest{0}, hold{0};
 };

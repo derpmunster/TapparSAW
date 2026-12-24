@@ -1,0 +1,9 @@
+# preset|phrase|what is played|what the new one does differently
+Starfall|hall pluck|Four notes in each bar, then a rest|The hall rings on longer in the treble
+Dream Pluck|hall pluck|Four notes in each bar, then a rest|The hall rings on longer in the treble
+Soft Focus Saws|hall chords|One short chord in each bar, then a rest|The hall rings on longer in the treble
+Major Skyline|hall chords|One short chord in each bar, then a rest|The hall rings on longer in the treble
+Trance Wash|hall pad|Four chords with a rest after each|The hall rings on longer in the treble
+Sunrise Trance|hall pad|Four chords with a rest after each|The hall rings on longer in the treble
+Minor Mode Lead|hall lead|A few notes on A, with rests|The hall rings on longer in the treble
+Heaven Gate|hall pad|Four chords with a rest after each|The hall rings on longer in the treble

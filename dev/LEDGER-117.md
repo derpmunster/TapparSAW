@@ -292,3 +292,11 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **What a preset leaves behind** (every third one): all are asleep 5 to 26 s after the keys are up, none leaves a constant voltage, and none costs more while it fades.
 - **Tests**: three more in the engine test, 266 in all.
 - **The demo reel** did not build on GitHub: `tools/render_16.cpp` still called `oldest()`, which is `quietest()` since the night's work on many notes. Repaired there and in four other players, and `dev/toolcheck.sh` reads all 83 tools against the engine now.
+
+### 2026-12-24, 04:05 to 04:25 UTC: our hall against others'
+
+- **Measured**: a click through our Reverb, through both reverbs of Surge XT and through Vital's, at the settings our pads, leads and plucks use, and the reverb settings of 735 of Surge's patches by about 25 sound designers.
+- **The treble dies too soon**: at 4 kHz our hall rings .42 times as long as at 1 kHz, at 8 kHz .2 times. Theirs, at the middle of what the designers chose, .65 to .76 and .38 to .5; the darkest tenth of theirs is where ours always is. The reason is simple: all 1,094 presets with a reverb have Damp where the knob starts, at 40 %. At 10 % ours is .63 and .34.
+- **What was done**: the 62 waiting drafts with a hall have Damp at 10 % (20 % on strings, driven and very resonant sounds) and 7 to 12 % less of the hall. While a note is held nothing changes (.1 dB), a second after it the tail is 4 to 10 dB brighter between 2 and 8 kHz. The presets themselves stay as they are: `dev/run-117/halls-one.txt` is a round of eight pairs that asks.
+- **Ringing** (how far single tones of a late tail stand out, 2.0 for a perfectly even one): ours 2.4, Surge's 2.5, Vital's 2.04. With the acoustic pianos' second set of eight lines ours comes to 2.15, with longer ones to 2.05, for .1 % of a core. Left as it is: it is a fine point, and it would change every sound with a hall.
+- **How soon it is dense**: 60 to 95 ms, like Vital's.

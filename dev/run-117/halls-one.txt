@@ -1,0 +1,9 @@
+# the same presets with a hall whose treble rings on longer (Damp .1 where it was .4), and a little less of it so that notes and hall stay in balance
+Starfall@new|RvDamp=.1|RvMix=.308
+Dream Pluck@new|RvDamp=.1|RvMix=.334
+Soft Focus Saws@new|RvDamp=.1|RvMix=.264
+Major Skyline@new|RvDamp=.1|RvMix=.264
+Trance Wash@new|RvDamp=.1|RvMix=.334
+Sunrise Trance@new|RvDamp=.1|RvMix=.246
+Minor Mode Lead@new|RvDamp=.1|RvMix=.246
+Heaven Gate@new|RvDamp=.1|RvMix=.326

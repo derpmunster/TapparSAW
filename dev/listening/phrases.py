@@ -281,6 +281,11 @@ PHRASES = {
     'build': (132, 40, 2.6, line([(0, 31.95, 57, .8)]), [], [short(16, 28), *drop(32, 40)]),  # builds: eight bars, the kick from the middle on and out before the drop
     'build low': (132, 40, 2.6, line([(0, 31.95, 33, .8)]), [], [short(16, 28), *drop(32, 40)]),
     'build chord': (132, 40, 2.6, held([(57, 60, 64)], beats=32, vel=.75, gap=.05), [], [short(16, 28), *drop(32, 40)]),
+    # a hall by itself: a few notes or a chord in each bar, then a rest
+    'hall chords': (112, 16, 4.5, hits([(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], [(0, .9, 1)]), []),
+    'hall pluck': (104, 16, 4.5, line([(b * 4 + q * .5, .45, k, 1 if q == 0 else .85) for b, ch in enumerate([(57, 60, 64, 69), (53, 57, 60, 65), (55, 60, 64, 67), (55, 59, 62, 67)]) for q, k in enumerate(ch)]), []),
+    'hall pad': (84, 16, 5.0, held([(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], 4, .75, 1.6), []),
+    'hall lead': (100, 16, 4.5, line([(0, 1.5, 69, .9), (4, 1.5, 69, .9), (8, .9, 69, .85), (9, 1.4, 81, 1), (12, 2.4, 69, .9)]), []),
     'seq gate': (126, 32, 3.4, held([(57, 60, 64), (53, 57, 60)], beats=16, vel=.7), [], [short(16, 32), tips(16, 32)]),
 }
 for n, k in (('hard turn', quick), ('sub roll', short), ('rave box', short), ('square stabs', short)):  # the same notes with the shorter kicks

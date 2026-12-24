@@ -440,10 +440,11 @@ private:
     void watchFlush() { look(); const std::vector<uint8_t> now = image(seen); if (!heldImage.empty() && now != heldImage) { newStep(); heldImage = now; held = seen; } } // a change not yet taken as a step
     void look() { std::lock_guard<std::mutex> g(d.edit); seen = d.kit; } // 1.0.14: a copy and nothing more while the sound waits (its picture was made meanwhile, five times a second)
     void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
-    void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>
-        Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const std::string dir = platform::documents() + "/NiilBongo/Exports/" + safeName(k.name); std::error_code ec; fs::create_directories(fs::u8path(dir), ec); int n = 0;
-        for (int i = 0; i < kPads; ++i) { if (k.pad[i].layers() == 0) continue; char name[96]; std::snprintf(name, sizeof name, "%c%02d %s.wav", 'A' + i / kPadsPerBank, i % kPadsPerBank + 1, safeName(k.pad[i].name).c_str()); n += writeWav(dir + "/" + name, renderPad(k, i, 1, 48000), 48000); }
-        if (n) platform::reveal(dir); else message(L"The sounds could not be written to Documents/NiilBongo/Exports.");
+    void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>. 1.0.14: a kit that has changed since goes into <kit> (2), so that a song keeps the sounds it has
+        Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } std::vector<SoundFile> all;
+        for (int i = 0; i < kPads; ++i) { if (k.pad[i].layers() == 0) continue; char name[96]; std::snprintf(name, sizeof name, "%c%02d %s.wav", 'A' + i / kPadsPerBank, i % kPadsPerBank + 1, safeName(k.pad[i].name).c_str()); all.push_back({name, wavOf(renderPad(k, i, 1, 48000), 48000)}); }
+        const std::string dir = keepSounds(fs::u8path(platform::documents()) / "NiilBongo" / "Exports", safeName(k.name), all);
+        if (!dir.empty()) platform::reveal(dir); else message(L"The sounds could not be written to Documents/NiilBongo/Exports.");
     }
     int factoryIndex() const { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, d.kit.name) && d.kit.kind == kFactoryKits[i].kind) return i; return -1; }
     void useKit(const Kit& k) { switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; }
@@ -499,6 +500,7 @@ private:
     std::string soundsFolder() const { return platform::documents() + "/NiilBongo/Sounds"; }
     std::string install(const Kit& k, const std::string& category = "") { const std::string f = folder() + (category.empty() ? "" : "/" + safeName(category.c_str())) + "/" + safeName(k.name) + ".niilbongo"; return saveKitFile(f, k) ? f : ""; }
     std::string kitCategory; // where the kit in use was saved or opened from, for Share
+    void toClipboard(const std::string& text) { if (!platform::copyText(text)) message(L"The clipboard is in use by another program. Try again in a moment."); }
     void kitMenu() {
         std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, mine{0, L"My kits"}; const int now = factoryIndex();
         for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : perc).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now}); }
@@ -522,7 +524,7 @@ private:
         else if (r == 1) startTyping(KitName, toWide(d.kit.name), btn[BKit]);
         else if (r == 2) { const std::string f = askOpen({"niilbongo", "niilpad", "txt"}); if (!f.empty()) openFile(f, false); }
         else if (r == 3) { std::error_code ec; fs::create_directories(fs::u8path(folder()), ec); platform::reveal(folder()); }
-        else if (r == 4) platform::copyText(kitToText(d.kit));
+        else if (r == 4) toClipboard(kitToText(d.kit));
         else if (r == 5) { Kit k; if (kitFromText(platform::clipboardText(), k)) useKit(k); else message(L"The clipboard does not hold a NiilBongo kit. Copy the whole text that starts with NIILBONGO: and try again."); }
         else if (r == 6) { Kit k; std::snprintf(k.name, sizeof k.name, "New kit"); useKit(k); }
         else if (r == 7) { Kit k = d.kit; if (k.kind != UserKit && factoryIndex() >= 0) k.kind = UserKit; const std::string f = install(k, kitCategory); if (!f.empty()) platform::revealFile(f); }
@@ -584,7 +586,7 @@ private:
         else if (r == 4) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = Pad(); for (auto& l : pad().layer) l.on = 0; pad().fx.note = note; } host.kitChanged(); changed(); }
         else if (r == 5) { tab = TabPad; layout(); dirty(); startTyping(SoundName, toWide(pad().name), btn[BName]); }
         else if (r == 6) { const std::string f = soundsFolder() + "/" + safeName(pad().name) + ".niilpad"; if (savePadFile(f, pad())) platform::revealFile(f); }
-        else if (r == 7) platform::copyText(padToText(pad()));
+        else if (r == 7) toClipboard(padToText(pad()));
         else if (r == 8) { Pad p; if (padFromText(platform::clipboardText(), p)) useSound(p); else message(L"The clipboard does not hold a NiilBongo sound. Copy the whole text that starts with NIILPAD: and try again."); }
         else if (r >= 100 && r < 100 + host.outputs()) sendPad(r - 100);
         else if (r == 9) { std::error_code ec; fs::create_directories(fs::u8path(soundsFolder()), ec); platform::reveal(soundsFolder()); }
@@ -613,9 +615,11 @@ private:
     }
     void dragOut() { // the hit as a WAV file, handed to whatever it is dropped on
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; }
-        std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "NiilBongo"; fs::create_directories(dir, ec);
-        const std::string f = textOf(dir / fs::u8path(safeName((std::string(k.name) + " - " + k.pad[sel].name).c_str()) + ".wav"));
-        if (!f.empty() && writeWav(f, renderPad(k, sel, 1, 48000), 48000)) dragFile(f);
+        // 1.0.14: into a folder of the player's own, where no sound takes the place of an earlier one. Until then it was the system's folder for temporary files, which is emptied now and then,
+        // and a pad dragged once more changed the sound that a song had from it already: FL Studio and others only note where a dropped file lies
+        const std::string name = safeName((std::string(k.name) + " - " + k.pad[sel].name).c_str()); const auto sound = wavOf(renderPad(k, sel, 1, 48000), 48000); std::error_code ec;
+        std::string f = keepSound(fs::u8path(platform::documents()) / "NiilBongo" / "Dragged out", name, sound); if (f.empty()) f = keepSound(fs::temp_directory_path(ec) / "NiilBongo", name, sound);
+        if (!f.empty()) dragFile(f);
     }
 
     // ---------- typing ----------

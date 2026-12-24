@@ -439,6 +439,14 @@ int main() {
         std::memcpy(k.name, times(dots, 16).c_str(), 31); k.name[31] = 0; std::memcpy(k.pad[0].name, times(dots, 12).c_str(), 23); k.pad[0].name[23] = 0; const auto old = saveKitAll(k); // as versions before 1.0.14 cut them
         check(loadKitAll(back, old.data(), old.size()) && back.name == times(dots, 15) && back.pad[0].name == times(dots, 11), "a project that has such a name gets it whole");
     }
+    { // a sound dragged or exported for a song stays there as it is. Until 1.0.14 the next one of its name was written over it, and a song that only notes where a sound lies changed with it
+        std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / fs::u8path("nb-sounds-j\xC3\xA4\xC3\xA4"); fs::remove_all(dir, ec); Kit k = factoryKit(0); auto sound = [&](int i) { return wavOf(renderPad(k, i, 1, sr), sr); }; const auto kick = sound(0), clap = sound(3); k.pad[0].fx.tune = 5; const auto higher = sound(0);
+        auto drag = [&](const std::vector<uint8_t>& w) { return keepSound(dir / "Dragged out", "House - Kick", w); }; const std::string a = drag(kick), b = drag(higher), c = drag(higher), e = drag(kick);
+        check(kick != higher && a == e && b == c && fs::u8path(a).filename() == "House - Kick.wav" && fs::u8path(b).filename() == "House - Kick (2).wav" && readFile(a, 1u << 24) == kick && readFile(b, 1u << 24) == higher, "a sound dragged out stays as it is, another one gets a number, and the same one again is the file that is there");
+        const auto first = keepSounds(dir, "House", {{"A01 Kick.wav", kick}, {"A04 Clap.wav", clap}}), other = keepSounds(dir, "House", {{"A01 Kick.wav", higher}, {"A04 Clap.wav", clap}}), again = keepSounds(dir, "House", {{"A01 Kick.wav", kick}, {"A04 Clap.wav", clap}});
+        check(first == again && fs::u8path(first).filename() == "House" && fs::u8path(other).filename() == "House (2)" && readFile(first + "/A01 Kick.wav", 1u << 24) == kick && readFile(other + "/A01 Kick.wav", 1u << 24) == higher && readFile(other + "/A04 Clap.wav", 1u << 24) == clap, "and so do all the sounds of a kit");
+        { std::ofstream f(dir / "a file"); f << "x"; } check(keepSound(dir / "a file", "House - Kick", kick).empty() && keepSounds(dir / "a file", "House", {{"A01 Kick.wav", kick}}).empty() && keepSounds(dir, "Empty", {}).empty(), "and where nothing can be written, that is told"); fs::remove_all(dir, ec);
+    }
     { // 1.0.13: hand drums are played by two hands on one skin
         using Stroke = std::pair<double, const char*>;
         auto play = [&](int kit, const std::vector<Stroke>& strokes, double seconds, float character = 2) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(kit); if (character < 2) for (auto& p : d->kit.pad) p.fx.character = character; }

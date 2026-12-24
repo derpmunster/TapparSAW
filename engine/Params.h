@@ -70,7 +70,8 @@ constexpr int kFilters19 = 15; // 1.5 to 1.9 had the first 15
 constexpr int kFilters116 = 19; // 1.10 to 1.16 had the first 19
 inline const char* const kDriveTypes[] = {"Soft", "Warm", "Bite", "Fuzz"};
 inline const char* const kWheelTargets[] = {"Cutoff", "Vibrato"};
-inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random"};
+inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random", "Rise"};
+constexpr int kWaves116 = 5, kRise = 5; // 1.0 to 1.16 had the first five. Rise goes up once, over the time of its rate, and stays there until all keys are up and a new note comes
 // What LFO 2 and 3 can move. `depth` is how far 100 % goes, in knob travel, for those that are plain knobs.
 enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, TOutput, kNumTargets };
 constexpr int kTargets116 = 25; // 1.4 to 1.16 had the first 25
@@ -102,9 +103,10 @@ constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[
 inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
 inline const char* const kModes[] = {"Poly", "Mono", "Legato"};
 // The first ones start over with the first note after silence. The Song ones (1.17) are where the song is: a slow wave goes on through the pauses of a line.
-inline const char* const kSync[] = {"Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4 D", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "Song 8 bars", "Song 4 bars", "Song 2 bars", "Song 1 bar"};
-inline const double kSyncBeats[] = {0, 16, 8, 4, 2, 1.5, 1, 2 / 3., .5, 1 / 3., .25, 32, 16, 8, 4};
+inline const char* const kSync[] = {"Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4 D", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "Song 8 bars", "Song 4 bars", "Song 2 bars", "Song 1 bar", "8 bars"};
+inline const double kSyncBeats[] = {0, 16, 8, 4, 2, 1.5, 1, 2 / 3., .5, 1 / 3., .25, 32, 16, 8, 4, 32};
 constexpr int kSyncs116 = 11, kSongSync = 11, kNumSyncs = sizeof kSync / sizeof kSync[0]; // 1.0 to 1.16 had the first eleven
+inline bool withTheSong(int sync) { return sync >= kSongSync && sync < kSongSync + 4; }
 inline const char* const kKeyOrders[] = {"Up", "Down", "Up + down", "As played", "Random", "Last key"};
 inline const char* const kSeqModes[] = {"Sequence", "Arpeggiator"};
 inline const char* const kArpOrders[] = {"Up", "Down", "Up + down", "Down + up", "Inward", "Outward", "As played", "Random", "Chord"};
@@ -144,7 +146,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Amp Decay", "D", Kind::Time, 0, 60000, 600, "ms", nullptr},
     {"Amp Sustain", "S", Kind::Percent, 0, 1, .85f, "%", nullptr},
     {"Amp Release", "R", Kind::Time, 0, 60000, 250, "ms", nullptr},
-    {"LFO Wave", "Wave", Kind::Choice, 0, 4, 0, "", kLfoWaves},
+    {"LFO Wave", "Wave", Kind::Choice, 0, kRise, 0, "", kLfoWaves},
     {"LFO Rate", "Rate", Kind::Log, .05f, 20, 5, "Hz", nullptr},
     {"LFO to Pitch", "Pitch", Kind::Square, 0, 1200, 0, "ct", nullptr},
     {"LFO to Filter", "Filter", Kind::Percent, 0, 1, 0, "%", nullptr},
@@ -256,14 +258,14 @@ inline const ParamInfo kParams[NumParams] = {
     {"Osc 2 Invert", "Invert", Kind::Choice, 0, 1, 0, "", kOffOn},
     {"Osc 3 Invert", "Invert", Kind::Choice, 0, 1, 0, "", kOffOn},
     {"Filter LFO", "LFO", Kind::Choice, 0, 2, 0, "", kLfoNames},
-    {"LFO 2 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kLfoWaves},
+    {"LFO 2 Wave", "Wave", Kind::Choice, 0, kRise, 0, "", kLfoWaves},
     {"LFO 2 Sync", "Sync", Kind::Choice, 0, kNumSyncs - 1, 0, "", kSync},
     {"LFO 2 Rate", "Rate", Kind::Log, .05f, 20, .5f, "Hz", nullptr},
     {"LFO 2 Target A", "Target", Kind::Choice, 0, kNumTargets - 1, 0, "", kTargetNames},
     {"LFO 2 Amount A", "Amount", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"LFO 2 Target B", "Target", Kind::Choice, 0, kNumTargets - 1, 0, "", kTargetNames},
     {"LFO 2 Amount B", "Amount", Kind::Bipolar, -1, 1, 0, "%", nullptr},
-    {"LFO 3 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kLfoWaves},
+    {"LFO 3 Wave", "Wave", Kind::Choice, 0, kRise, 0, "", kLfoWaves},
     {"LFO 3 Sync", "Sync", Kind::Choice, 0, kNumSyncs - 1, 0, "", kSync},
     {"LFO 3 Rate", "Rate", Kind::Log, .05f, 20, 3, "Hz", nullptr},
     {"LFO 3 Target A", "Target", Kind::Choice, 0, kNumTargets - 1, 0, "", kTargetNames},
@@ -355,9 +357,9 @@ inline float from14(int p, float n) {
 inline float from1112(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments111 - 1))) : n; }
 // The same for 1.12 to 1.15 (33 instruments): 1.16 added the Bass Guitar at the end.
 inline float from115(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments115 - 1))) : n; }
-// The same for 1.10 to 1.16 (19 types): 1.17 added to the end of four lists, the Acid filter, Output among what LFO 2 and 3 can move, the chords that stay in the key, and the LFOs that follow the song.
+// The same for 1.10 to 1.16 (19 types): 1.17 added to the end of five lists, the Acid filter, Output among what LFO 2 and 3 can move, the chords that stay in the key, the LFOs that follow the song, and the wave that rises once.
 inline float from116(int p, float n) {
-    const int had = p == FType ? kFilters116 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : 0;
+    const int had = p == FType ? kFilters116 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : 0;
     return had ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (had - 1))) : n;
 }
 inline float from19(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters19 - 1))) : n; }

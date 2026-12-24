@@ -21,7 +21,7 @@ TapparSAW is a free synthesizer for FL Studio and VST3 hosts on Windows and Mac,
 - 1,343 presets in eight categories with a browser (role, style, sounds like, search, favourites), your own categories, and sharing as one file or a short text
 - A keyboard under the window for the mouse, with pitch and mod wheels; the mod wheel opens the filter or adds vibrato
 - Undo for everything
-- Mono, legato and poly modes, three LFOs that can follow the song, a vibrato that comes in late, a pump on the finished sound, envelopes up to 60 seconds, per-note expression in VST3
+- Mono, legato and poly modes, three LFOs that can follow the song or rise once and land on the bar, a vibrato that comes in late, a pump on the finished sound, envelopes up to 60 seconds, per-note expression in VST3
 - MIDI controllers found automatically, mapped per project when you choose, with a page that shows and teaches every knob
 - Classic, Dark and Light looks
 - Voices spread over several processor cores

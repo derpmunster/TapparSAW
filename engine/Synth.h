@@ -90,7 +90,10 @@ public:
     void noteOnAt(int i, const VoiceInput& in) {
         early[i] = false; downAt[i] = clock; if (asleep()) fx.settle();
         const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]); bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * norm[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
-        if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); auto anew = [&](int p) { const int s = (int)toReal(p, norm[p]); return s > 0 && s < kSongSync; }; if (anew(LSync)) lfoPos = 0; if (anew(L2Sync)) lfoPos2[0] = 0; if (anew(L3Sync)) lfoPos2[1] = 0; } // silent: jump straight to the new patch
+        if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); auto anew = [&](int p) { const int s = (int)toReal(p, norm[p]); return s > 0 && !withTheSong(s); }; if (anew(LSync)) lfoPos = 0; if (anew(L2Sync)) lfoPos2[0] = 0; if (anew(L3Sync)) lfoPos2[1] = 0; } // silent: jump straight to the new patch
+        if (auto rises = [&](int p) { return (int)toReal(p, norm[p]) == kRise; }; rises(LWave) || rises(L2Wave) || rises(L3Wave)) { // the first key after all were up starts a rise (1.17), whatever still rings
+            bool down = false; for (const Voice& v : voices) down |= v.active && !v.releasing();
+            auto start = [&](int p, double& pos, float& now) { if (!down && rises(p)) { pos = 0; if (quiet) now = -1; } }; start(LWave, lfoPos, patch.lfo); start(L2Wave, lfoPos2[0], patch.lfo2); start(L3Wave, lfoPos2[1], patch.lfo3); }
         ++counter; target[i] = in;
         int prev = -1; const float lock = bent ? shapeKnob(UPhase, norm[UPhase], shape, 0) : norm[UPhase].load(); if (quiet) { for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; } fresh = true; }
         arpCents[i] = 0; arpGain[i] = arpVel[i] = 1; if (chopsOn()) { chopKey(i); return; } if (arpOn()) { arpKey(i); return; } if (arp.was) arpOff();
@@ -724,10 +727,10 @@ private:
         for (int k = 0; k < 2; ++k) {
             const int at = k ? L3Wave : L2Wave; const bool on = (v[at + 3] > 0 && v[at + 4] != 0) || (v[at + 5] > 0 && v[at + 6] != 0) || (int)v[FLfo] == k + 1; float& out = k ? patch.lfo3 : patch.lfo2;
             auto& pos = lfoPos2[k]; const int wave = (int)v[at], sync = (int)v[at + 1]; pos += (sync ? bpm / 60 / kSyncBeats[sync] : v[at + 2]) * n / patch.sr;
-            if (sync >= kSongSync) withSong(pos, sync, songAt + songLoops);
+            if (withTheSong(sync)) withSong(pos, sync, songAt + songLoops);
             else if (songOn && sync && ((int)v[at + 3] == TOutput || (int)v[at + 5] == TOutput)) withSong(pos, sync, songAt); // a pump falls on the song's beat, wherever the first note came
-            if (pos >= 1) { pos -= std::floor(pos); held2[k] = dice.bi(); } if (!on) { out = 0; continue; }
-            const float p = (float)pos, x = wave == 0 ? std::sin(6.2831853f * p) : wave == 1 ? (p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4) : wave == 2 ? 1 - 2 * p : wave == 3 ? (p < .5f ? 1.f : -1.f) : held2[k];
+            if (wave == kRise && !withTheSong(sync)) pos = std::min(pos, 1.); else if (pos >= 1) { pos -= std::floor(pos); held2[k] = dice.bi(); } if (!on) { out = 0; continue; }
+            const float p = (float)pos, x = wave == 0 ? std::sin(6.2831853f * p) : wave == 1 ? (p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4) : wave == 2 ? 1 - 2 * p : wave == 3 ? (p < .5f ? 1.f : -1.f) : wave == 4 ? held2[k] : 2 * p - 1;
             out += (x - out) * std::min(1.f, n / (.001f * (float)patch.sr));
             for (int slot = 0; slot < 2; ++slot) {
                 const int to = (int)v[at + 3 + 2 * slot]; const float m = v[at + 4 + 2 * slot] * out; if (!to || m == 0) continue;
@@ -771,8 +774,8 @@ private:
         patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; patch.leaning = leaning.load(std::memory_order_relaxed); if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
         for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(n / (.008f * (float)patch.sr));
         auto turn = [&](double& pos, float& keep, int wave, int sync, float rate) {
-            pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (sync >= kSongSync) withSong(pos, sync, songAt + songLoops); if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }
-            const float p = (float)pos; switch (wave) { case 0: return std::sin(6.2831853f * p); case 1: return p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4; case 2: return 1 - 2 * p; case 3: return p < .5f ? 1.f : -1.f; default: return keep; } };
+            pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (withTheSong(sync)) withSong(pos, sync, songAt + songLoops); if (wave == kRise && !withTheSong(sync)) pos = std::min(pos, 1.); else if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }
+            const float p = (float)pos; switch (wave) { case 0: return std::sin(6.2831853f * p); case 1: return p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4; case 2: return 1 - 2 * p; case 3: return p < .5f ? 1.f : -1.f; case 4: return keep; default: return 2 * p - 1; } };
         const float x = turn(lfoPos, held, (int)patch.v[LWave], (int)patch.v[LSync], patch.v[LRate]);
         patch.lfo += (x - patch.lfo) * std::min(1.f, n / (.001f * (float)patch.sr)); // 1 ms: rounds hard edges
         patch.filterLfo = patch.v[FLfo] < .5f ? patch.lfo : patch.v[FLfo] < 1.5f ? patch.lfo2 : patch.lfo3;

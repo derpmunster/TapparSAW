@@ -5,12 +5,13 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **Super saws made anew:** 34 of them are wider and move more, with a clearer hall.
 - **Gritty saws:** 13 sounds for electro house and old sound chips.
 - **Fill:** a pattern or an arpeggio changes by itself at the end of every 2nd, 4th or 8th bar.
+- **Risers that land on the bar:** a new LFO shape, Rise, goes up once and is at its top exactly four or eight bars after the key, at any tempo.
 - **LFOs that follow the song,** so a slow wave goes on through the pauses of a line. LFO 1 can fade in on every note, for a vibrato that comes in late, and LFO 2 and 3 can pump the finished sound, hall and echo included.
 - **Chords that stay in the key:** one held key and a pattern play a progression that fits.
 
 Loud chords stay clean on 73 more presets, a very quick tap on a key always sounds, and the acoustic pianos have a little more body. 1,343 presets.
 
-Projects from earlier versions sound as they did. If a song automates the filter type, a stack, or an LFO's target or tempo, check that automation once: these lists are longer now.
+Projects from earlier versions sound as they did. If a song automates the filter type, a stack, or an LFO's shape, target or tempo, check that automation once: these lists are longer now.
 
 **Install it**
 - **Windows:** download `TapparSAW-@V@-Windows-Setup.exe` and open it. Windows SmartScreen may say it doesn't know the program: click **More info**, then **Run anyway**.

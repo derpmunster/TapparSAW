@@ -324,6 +324,9 @@ int main(int argc, char** argv) {
     }
     { // LFO 2 and 3 behind their tabs
         click(e, 888, 299); dragTo(e, {{778, 445}, {778, 410}}); check(getp(param("LFO 2 Amount A")) > 36000, "LFO 2 has its own page"); setp("LFO 2 Target A", 4 / 24.f); pump(60); shot(e, dir, "lfo2"); click(e, 912, 299); dragTo(e, {{878, 445}, {878, 480}}); check(getp(param("LFO 3 Amount B")) < 28000, "and so has LFO 3"); click(e, 864, 299); setp("LFO 2 Target A", 0); setp("LFO 2 Amount A", .5f); setp("LFO 3 Amount B", .5f);
+        auto pick = [&](int y, int nth) { for (int i = 0; i < nth; ++i) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 778, y); }; const int wave = param("LFO 2 Wave"), tempo = param("LFO 2 Sync");
+        click(e, 888, 299); pick(328, 6); pick(356, 2); const bool last = getp(wave) == 65536 && getp(tempo) == 65536; POINT m{778, 356}; ClientToScreen(e, &m); SendMessageA(e, WM_MOUSEWHEEL, MAKEWPARAM(0, -120), MAKELPARAM(m.x, m.y)); const int next = getp(tempo); shot(e, dir, "rise");
+        pick(356, 13); const int song = getp(tempo); printf("      wave %d, tempo %d, then %d and %d\n", getp(wave), last, next, song); check(last && next == 65536 / 15 && std::abs(song - 11 * 65536 / 15) < 2, "an LFO's menus have Rise at the end of the waves, 8 bars right after Free and the song's bars below"); setp("LFO 2 Wave", 0); setp("LFO 2 Sync", 0); click(e, 864, 299); // 1.17
     }
     { // undo, redo, typed values, preset files
         const int c0 = getp(cut); dragTo(e, {{96, 400}, {96, 390}, {96, 430}}); const int c1 = getp(cut); click(e, 629, 36); const int c2 = getp(cut); click(e, 653, 36); check(c1 != c0 && std::abs(c2 - c0) < 2 && std::abs(getp(cut) - c1) < 2, "undo and redo a knob");

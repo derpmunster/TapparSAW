@@ -490,6 +490,7 @@ private:
         if (editing == VFx && eq.has(x, y)) { int k = pointAt(x, y); if (k < 0) k = eqPick; if (kEqPoints[k].q >= 0) { if (k != eqPick) { eqPick = k; relayout(); } once(kEqPoints[k].q, ins.synth.get(kEqPoints[k].q) - d * (fine ? .01f : .05f)); } return; }
         const int c = ctlAt(x, y); if (c < 0) return;
         const int p = ctls[c].p; const ParamInfo& i = kParams[p];
+        if (isSync(p)) { int k = 0; while (k < kNumSyncs - 1 && shownAt(p, k) != (int)toReal(p, ins.synth.get(p))) ++k; once(p, toNorm(p, (float)shownAt(p, std::clamp(k - (int)std::lround(d), 0, kNumSyncs - 1)))); return; }
         const float step = i.kind == Kind::Choice ? 1 / i.hi : p == O2Semi || p == O3Semi ? 1 / 24.f : isCount(p) ? 1 / 15.f : fine ? .005f : .03f;
         once(p, ins.synth.get(p) + d * (i.kind == Kind::Choice ? -step : step));
     }
@@ -559,10 +560,14 @@ private:
     void choose(int c) {
         for (int o = 0; o < kOscs; ++o) if (ctls[c].p == kOsc[o].wave) { waveMenu(o, selectBox(ctls[c])); return; }
         const int p = ctls[c].p; if (kParams[p].hi == 1) { once(p, ins.synth.get(p) > .5f ? 0.f : 1.f); return; } // on or off needs no menu
-        std::vector<std::wstring> v; for (int i = 0; i <= (int)kParams[p].hi; ++i) v.push_back(wideText(kParams[p].choices[i]));
-        const int r = menuAt(selectBox(ctls[c]), v, (int)toReal(p, ins.synth.get(p)));
+        std::vector<MenuItem> m; const int now = (int)toReal(p, ins.synth.get(p));
+        for (int k = 0; k <= (int)kParams[p].hi; ++k) { const int i = shownAt(p, k); if (isSync(p) && i == kSongSync) m.push_back(MenuItem::line()); m.push_back({i + 1, wideText(kParams[p].choices[i]), i == now}); }
+        const int r = popup(m, selectBox(ctls[c])) - 1;
         if (r >= 0) once(p, toNorm(p, (float)r));
     }
+    // An LFO's tempos: 8 bars came last (1.17), so it is saved as the last one, and stands where it belongs, after Free.
+    static bool isSync(int p) { return p == LSync || p == L2Sync || p == L3Sync; }
+    static int shownAt(int p, int place) { return !isSync(p) || !place ? place : place == 1 ? kNumSyncs - 1 : place - 1; }
     void preset(int i) {
         i = (i + kNumPresets) % kNumPresets; snapshot(); if (i) { kind = kPresets[i].category; heldNotes = !kPresets[i].sequence; remember(std::string("Factory/") + kPresets[i].name); } tagsNow = builtInTags(i);
         ins.loadPresetExtras(i);

@@ -1,0 +1,17 @@
+# The page file of the round "Risers that land on the bar": name|phrase|what|change
+White Lift|riser|One key held for four bars at 128, then the beat comes in|Rises all the way to the bar at any tempo. Now it is at its top after three bars and waits
+Saw Ascent|riser|One key held for four bars, then the beat|Climbs two octaves in exactly four bars and ends an octave above your key
+Tension Spiral|riser|One key held for four bars, then the beat|Two octaves up in exactly four bars, and the phaser comes in on the way
+Gated Climb|riser|One key held for four bars, then the beat|The gate stays, the climb lasts exactly four bars
+Reverse Swell|riser two|One key held for two bars, then the beat|Swells for exactly two bars, dark at first and open at the end
+Storm Front|riser|One key held for four bars, then the beat|The storm grows until the bar line. Now it is there after two bars
+Laser Climb|riser|One key held for four bars, then the beat|Two octaves up in exactly four bars. Now it is at the top in the first bar
+Air Uplifter|riser|One key held for four bars, then the beat|Exactly four bars, with a phaser and more hall towards the end
+Down Shifter|fall|Two bars of the beat, then the fall with the bass|Falls two octaves in exactly two bars and is gone at the end
+Noise Fall|fall|Two bars of the beat, then the fall with the bass|Falls in exactly two bars, with a phaser on the way
+Falling Floor|fall|Two bars of the beat, then the fall with the bass|Falls two octaves in exactly two bars
++Acid Build|build low|One low key held for eight bars, then the beat|New: a 303 line on one root whose filter opens over eight bars, grit only at the end
++Gate Build|build chord|One chord held for eight bars, then the beat|New: a super saw gate that opens and grows over eight bars
++Shaker Build|build|One key held for eight bars, then the beat|New: sixteenths of noise that get brighter and louder over eight bars
++Snare Build|build|One key held for eight bars, then the beat|New: a snare roll that climbs an octave in eight bars
++Siren Build|build|One key held for eight bars, then the beat|New: a siren that turns faster and faster over eight bars

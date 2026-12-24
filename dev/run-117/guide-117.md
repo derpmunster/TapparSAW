@@ -16,6 +16,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | Stacks that stay in the key: Minor key, Major key, and both with a 7th. One held key plays a progression that fits | Synth, Stack |
 | A filter's Drive on Acid 24 bites into the resonance itself | Synth, Filter |
 | An LFO can follow the song: Song 8 bars, 4 bars, 2 bars and 1 bar. A slow wave on a filter goes on through the pauses of a line | Synth, LFO 1, 2 and 3, Sync |
+| Rise, an LFO shape that goes up once and stays: a riser is at its top exactly on the bar, at any tempo. And 8 bars among the LFOs' tempos | Synth, LFO 1, 2 and 3 |
 | LFO 1 can come in late: Fade, for a vibrato that starts after the note does | Synth, LFO 1 |
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 
@@ -63,7 +64,20 @@ With **4 bars**, **1/4** and the other tempo settings an LFO starts over with th
 
 A good start on a bass or an acid line: LFO 1 on **Triangle**, Sync on **Song 4 bars**, and the filter's **LFO** at about 35 %.
 
-## Fade: a vibrato that comes in late (in the LFO chapter, after the paragraph on the song settings)
+## Rise: a riser that lands on the bar (in the LFO chapter, after the paragraph on the song settings)
+
+The other shapes go round and round. **Rise** goes up once and stays at the top until you let go of all keys and press a new one. Set Sync to **4 bars** or **8 bars** and hold a key: the sound is at its top exactly when the bars are over, at any tempo.
+
+To make a riser from any sound:
+
+1. On LFO 2, choose **Rise** and Sync **4 bars**.
+2. Choose **Cutoff** as its first target and turn **Amount** to about 70 %. Set the filter's Cutoff to the middle, about 2 kHz: the rise starts below it and ends above it.
+3. Choose **Pitch** as its second target and turn Amount all the way up. The note now climbs from an octave below your key to an octave above it.
+4. On LFO 3, choose **Rise**, **4 bars** and **Volume** at about 80 %, so that it starts quietly.
+
+Let the note end where the drop begins. With Amount to the left everything goes the other way, for a sound that falls. With a Song setting, Rise climbs through every 8, 4 or 2 bars of the song and starts over.
+
+## Fade: a vibrato that comes in late (in the LFO chapter, after the part on Rise)
 
 A singer or a violinist starts a note straight and lets it shake after a moment. **Fade** beside LFO 1's Rate does that on every note: with 800 ms quick notes stay straight, and a long one gets its vibrato on the way. It works on all three of LFO 1's knobs, Pitch, Filter and PWM. At 0 the LFO is there from the start, as before.
 
@@ -83,6 +97,6 @@ While your song plays, the pump follows the song's beat, wherever your first not
 
 They open and sound as they did. Three things to know:
 
-- If a song automates the filter type, an LFO's target or Sync, or a stack, check that automation once, because these lists have become longer.
+- If a song automates the filter type, an LFO's shape, target or Sync, or a stack, check that automation once, because these lists have become longer.
 - In FL Studio, an older project keeps playing its notes as hard as it did. Pick the preset once more from the list, and it follows the velocities as a new project does.
 - Notes that an older version sent to FL Studio's piano roll with **To piano roll** have velocity 0 and are silent. Delete them and send the phrase again.

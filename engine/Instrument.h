@@ -16,7 +16,7 @@ struct Instrument {
     char name[32] = "Init";          // window / host thread only
     std::atomic<int> revision{0};    // bumped when many things change at once, so the window redraws
     std::atomic<bool> knobs{false};  // the controller's knobs are mapped in this project (since 1.5): off until the user maps them
-    std::atomic<bool> velocities{true}; // FL Studio plays a note as hard as its velocity says (1.17). Off in a sound saved before: it keeps the reading it was made with
+    std::atomic<bool> velocities{true}; // FL Studio plays a note as hard as its velocity says (1.16). Off in a sound saved before: it keeps the reading it was made with
     std::atomic<uint32_t> lit[4] = {}; // the keys held now, for the window's keyboard (since 1.6). Each version sets them as notes come and go
 
     std::atomic<int> steps{0};       // preset steps asked for by a controller's Next and Previous buttons (since 1.8): the window takes them, or the plugin itself while no window is open

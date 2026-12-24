@@ -110,7 +110,7 @@ int main(int argc, char** argv) {
         auto play = [](float pan, float cut) { static TVoiceParams q; q = {}; q.InitLevels = {pan, .8f, -300, cut, 0}; q.FinalLevels = q.InitLevels; const size_t o = out.size(); extra[0] = plug->TriggerVoice(&q, 1000); render(60); double l = 0, r = 0, hi = level(2640, o + 4000, 8192) / level(440, o + 4000, 8192); for (size_t i = o; i < out.size(); ++i) { l += out[i] * out[i]; r += outR[i] * outR[i]; } plug->Voice_Release(extra[0]); render(200); struct R { double l, r, hi; }; return R{l, r, hi}; };
         setp("Filter Cutoff", .6f); const auto left = play(-1, 0), right = play(1, 0), dark = play(0, -.5f), open = play(0, .5f); check(left.l > 1000 * left.r && right.r > 1000 * right.l, "note pan from the piano roll"); check(open.hi > 4 * dark.hi, "note cutoff from the piano roll");
     }
-    { // how hard a note is played: the usual velocity of 100 is not the hardest there is (1.17), but an older project keeps hearing it so
+    { // how hard a note is played: the usual velocity of 100 is not the hardest there is (1.16), but an older project keeps hearing it so
         auto bright = [](float velocity) { const size_t o = out.size(); on(0, 5700, velocity); render(60); const double x = level(2640, o + 4000, 8192) / level(220, o + 4000, 8192); plug->Voice_Release(handles[0]); render(200); return x; };
         IStream* keep; CreateStreamOnHGlobal(nullptr, TRUE, &keep); plug->SaveRestoreState(keep, TRUE); setp("Filter Cutoff", .5f); setp("Velocity to Filter", .5f);
         const double soft = bright(50), usual = bright(100), hard = bright(128); reopen(0, 512); const double usual16 = bright(100), hard16 = bright(128); reopen(0, 0); const double again = bright(100);

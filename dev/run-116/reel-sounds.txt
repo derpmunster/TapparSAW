@@ -1,0 +1,11 @@
+# 1.16.0: the sounds the owner tuned for its reel, in the presets too (2026-12-24, his choice). Written by: python3 tools/sounds_117.py dev/run-116/reel-sounds.txt
+# Tech Roller: a steeper filter with its warmth in front of it instead of the click of the wide open one, the accents between the kick's strokes, an echo without lows from side to side
+Tech Roller|FType=13|Reso=0.3|FDrive=0.6|FDriveType=1|DistMix=0.35|DistTone=0.4|CMix=0.6|COut=4.5|AAtt=4|FAtt=4|EHiF=1800|EHiG=-14|DlMix=1|DlTime=3|DlFeed=0.45|DlFilter=3|DlCut=1500|DlRes=0.6|Cutoff=420|FEnv=0.75|FDec=230|SeqGate=70|Pattern=0- . 0! 0 0- . 0! 0 0- . 12! 0 0- . 7! 5|Trim=0.5
+# Halftime Wobble: no Grain, which was the white noise in its echoes
+Halftime Wobble|MGrain=0
+# Acid Wire: a filter that growls, driven hard into a fuzz, more distortion, less echo
+Acid Wire|FType=12|Reso=0.72|FDrive=0.75|FDriveType=3|DistType=6|DistDrive=0.75|DistMix=0.6|DistTone=1|DlMix=0.09|EHiF=4500|EHiG=4|Cutoff=360|FEnv=0.36|FDec=300|Trim=-2
+# Trance Engine: every step is the chord or its octave, so any chord stays what it is
+Trance Engine|Pattern=0! 12- 0 12 0! 0- 12 0- 0! 12- 0 12 0! 12 0- 12
+# Concert Grand: a light multiband compression, the low notes up by 2 dB and the middle by 1 against the treble
+Concert Grand|CMix=0.45|CLow=220|CHigh=2400|CKnee=12|C1Thr=-18|C1Ratio=2|C1Att=30|C1Rel=260|C1Gain=5|C2Thr=-18|C2Ratio=2|C2Att=20|C2Rel=200|C2Gain=6.5|C3Thr=0|C3Ratio=1|Trim=-3.36

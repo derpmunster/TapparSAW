@@ -206,7 +206,7 @@ private:
     // The key a note was played on, for the window's keyboard. InitLevels.Pitch is counted from C0 (seen in FL Studio 2026; until 1.15 it was read as counted from C5, so no key lit). Whichever count lies nearer to what sounds is the right one, so it also holds where both start at C5.
     static int keyOf(const TVoiceParams& p) { const float key = p.InitLevels.Pitch, sounds = kC5 + p.FinalLevels.Pitch; return (int)std::lround((std::fabs(key - sounds) <= std::fabs(key + kC5 - sounds) ? key : key + kC5) / 100); }
     // How hard a note is played, 0 to 1. InitLevels.Vol is not that but the level FL Studio makes of it: (11^(velocity / 100) - 1) / 10, which is 1 at the usual velocity of 100 and 2.05 at the hardest, 128.
-    // Until 1.16 it was taken for the velocity itself: every note from 100 up was as hard as can be and a soft one far too soft. A sound saved then keeps that.
+    // Until 1.15 it was taken for the velocity itself: every note from 100 up was as hard as can be and a soft one far too soft. A sound saved then keeps that.
     static float velocityOf(float level) { return std::clamp(std::log1p(10 * std::max(level, 0.f)) / (1.28f * std::log(11.f)), 0.f, 1.f); }
     float strengthOf(float level) const { return ins.velocities ? velocityOf(level) : std::clamp(level, 0.f, 1.f); }
     VoiceInput input(const TLevelParams& f, float velocity) { VoiceInput i; i.velocity = velocity; i.pitchCents = kC5 + f.Pitch; i.modX = f.FCut; i.modY = f.FRes; fl->ComputeLRVol(i.gainL, i.gainR, f.Pan, f.Vol); return i; }

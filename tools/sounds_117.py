@@ -4,12 +4,12 @@
     Name|Sub=Acid                                                 a preset that moves to a subcategory of the menu
     +Name|Kind=0|Sub=Acid|Order=RDPCEX|Setting=value|Trim=1.5      a new preset, at the end of its category (Kind); Trim is its level in dB
 
-Run from the repository root; safe to run again. Then: tools/tags_15.py (styles), tools/character_111.py (what each preset measures like)."""
+Run from the repository root; safe to run again. Another list can be named: dev/run-116/reel-sounds.txt has the sounds that the owner tuned for 1.16.0's reel. Then: tools/tags_15.py (styles), tools/character_111.py (what each preset measures like)."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rows_116 as R
 
-LIST = 'dev/run-117/taken.txt'
+LIST = sys.argv[1] if len(sys.argv) > 1 else 'dev/run-117/taken.txt'
 def dB(v): s = ('%.2f' % float(v)).rstrip('0'); return s + '0' if s.endswith('.') else s
 def value(v): x = float(v); return str(int(x)) if x == int(x) else ('%.4f' % x).rstrip('0') + 'f'
 

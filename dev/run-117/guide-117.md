@@ -1,6 +1,6 @@
 # The user's guide, what 1.17 adds
 
-The online guide stays as it is for 1.16 until 1.17 is built. These are the new parts, ready to go in, with their places (rev 300). The same text holds for Windows and Mac. The numbers in angle brackets are filled in when the preset list is final.
+The online guide stays as it is for 1.16 until 1.17 is built. These are the new parts, ready to go in, with their places (rev 300; the guide of 1.16.0 is rev 303 and has the two FL Studio changes already). The same text holds for Windows and Mac. The numbers in angle brackets are filled in when the preset list is final.
 
 ## New in 1.17 (a table near the front, before "New in 1.16")
 
@@ -13,8 +13,6 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | LFO 2 and LFO 3 can move the finished sound: Output, for a pump that takes the hall and the echo with it | Synth, LFO 2 and 3 |
 | A loud chord stays clean on <73> presets that were a little too loud | everywhere |
 | A very quick tap on a key always sounds | everywhere |
-| In FL Studio a note plays exactly as hard as its velocity. Until now every note from 100 up was the hardest there is | the FL Studio plugin |
-| To piano roll sends every note with its own velocity, and FL Studio's pattern keeps the phrase's length | Sequencer, Axechops, in FL Studio |
 | Stacks that stay in the key: Minor key, Major key, and both with a 7th. One held key plays a progression that fits | Synth, Stack |
 | A filter's Drive on Acid 24 bites into the resonance itself | Synth, Filter |
 | An LFO can follow the song: Song 8 bars, 4 bars, 2 bars and 1 bar. A slow wave on a filter goes on through the pauses of a line | Synth, LFO 1, 2 and 3, Sync |

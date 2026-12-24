@@ -166,10 +166,10 @@ int main(int argc, char** argv) {
       const double f[3] = {open(0, 1000), open(0, 0), open(1, 1000)};
       printf("      a vibrato of 50 cents that fades in over a second: %.1f cents in the first fifth, %.1f later; the next note in Legato %.1f, then %.1f; without a fade %.1f and %.1f. The filter at the start against later: %.3f, without a fade %.3f, on LFO 2 %.3f\n", v[0], v[1], v[2], v[3], v[4], v[5], f[0], f[1], f[2]);
       check(v[0] < 12 && std::fabs(v[1] - 50) < 5 && v[2] < 12 && std::fabs(v[3] - 50) < 5 && std::fabs(v[4] - v[5]) < 5 && f[0] < .2 && std::fabs(f[1] - 1) < .1 && std::fabs(f[2] - 1) < .1, "LFO 1 fades in over each note, and at 0 is there at once"); }
-    { // how FL Studio's velocities are read (1.17): right in a new project and with every preset picked from now on. A project or a preset file from before keeps its reading, also when it is saved again
+    { // how FL Studio's velocities are read (1.16): right in a new project and with every preset picked from now on. A project or a preset file from before keeps its reading, also when it is saved again
       bool ok = true; for (const char* file : {"tests/state-v1.bin", "tests/state-13.bin", "tests/state-19.bin", "tests/state-111.bin"}) { std::ifstream in(file, std::ios::binary); std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), {}); auto a = std::make_unique<Instrument>(), b = std::make_unique<Instrument>();
           ok &= a->velocities && a->load(d.data(), d.size()) && !a->velocities; auto s = a->save(); ok &= b->load(s.data(), s.size()) && !b->velocities; b->loadPreset(1); s = b->save(); ok &= b->velocities && a->load(s.data(), s.size()) && a->velocities; }
-      check(ok, "a project from before 1.17 keeps how hard its notes are played in FL Studio, a preset picked today plays them right"); }
+      check(ok, "a project from before 1.16 keeps how hard its notes are played in FL Studio, a preset picked today plays them right"); }
     { // the vowel waves (1.10): clean single cycles, each with its strongest low harmonic on its vowel's first formant
       bool ok = true; double worst = 0; static const int order[5] = {kA, kE, kI, kO, kU};
       for (int i = 0; i < kVowelWaves; ++i) {

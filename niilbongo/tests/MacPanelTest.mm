@@ -1,5 +1,6 @@
 // Opens NiilBongo's window, works it with synthetic mouse events and saves pictures. Runs on macOS and on GNUstep.
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 #include <unistd.h>
 #include <chrono>
 #include <clocale>
@@ -14,6 +15,11 @@ using namespace nb;
 static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
 struct Host : DrumHost { std::unique_ptr<Drums> d{new Drums}; int edits = 0, dirty = 0; Drums& drums() override { return *d; } void edit(int p, float n) override { d->set(p, n); ++edits; } void stateChanged() override { ++dirty; } void resized(int, int) override {} };
 static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
+@interface HostKeys : NSView // a view of the host's that has the computer's keys: the space bar starts its song
+@end
+@implementation HostKeys
+- (BOOL)acceptsFirstResponder { return YES; }
+@end
 @interface Wheel : NSObject { @public NSPoint at; CGFloat dy; } // events that nobody can make without a mouse: only what the window asks of them
 @end
 @implementation Wheel
@@ -88,6 +94,13 @@ int main(int argc, char** argv) {
       check(one && stays && !box() && std::fabs(typed - 450) < .5f, "a value can be typed over the old one, and Return takes it");
       const bool two = open() && waits(); put("9000", @selector(cancelOperation:)); check(two && !box() && d.kit.pad[2].fx.cutoff == typed, "and Esc leaves it as it was");
       click(520, 86); const bool three = box() && waits(); put("Hyv\xC3\xA4 rumpu", @selector(insertNewline:)); check(three && !box() && !std::strcmp(d.kit.pad[2].name, "Hyv\xC3\xA4 rumpu"), "a name can be typed for a pad"); d.kit.pad[2] = was; }
+    { // 1.1.0: the computer's keys are the host's. A box borrows them and gives them back to whoever had them
+      const Pad was = d.kit.pad[2]; HostKeys* host = [[HostKeys alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)]; HostKeys* other = [[HostKeys alloc] initWithFrame:NSMakeRect(20, 0, 10, 10)]; [[w contentView] addSubview:host]; [[w contentView] addSubview:other];
+      auto type = [&] { [w makeFirstResponder:host]; [v mouseDown:ev(NSLeftMouseDown, knobAt(8).x, knobAt(8).y, NSCommandKeyMask, 1)]; [v mouseUp:ev(NSLeftMouseUp, knobAt(8).x, knobAt(8).y, NSCommandKeyMask, 1)]; pump(.2); return box() && [box() currentEditor] && [w firstResponder] == [box() currentEditor]; };
+      auto with = [&](id one) { pump(.1); return !box() && [w firstResponder] == one; };
+      bool ok = type(); put("450", @selector(insertNewline:)); ok &= with(host); ok &= type(); put("9", @selector(cancelOperation:)); ok &= with(host); ok &= type(); click(6, 300); ok &= with(host); check(ok, "after a typed value the computer's keys go back to the host's view: Return, Esc or a click beside the box");
+      ok = type(); [w makeFirstResponder:other]; ok &= with(other); check(ok, "and stay where a click on the host took them");
+      ok = type(); [host removeFromSuperview]; [host release]; click(6, 300); ok &= with(w); check(ok, "nobody gets them if that view has gone meanwhile"); [other removeFromSuperview]; [other release]; d.kit.pad[2] = was; }
     { const Pad was = d.kit.pad[2]; d.kit.pad[2].fx.cutoff = 450; Wheel* turn = [Wheel new]; turn->at = [v convertPoint:knobAt(8) toView:nil]; turn->dy = 1; [v scrollWheel:(NSEvent*)turn]; const float up = d.kit.pad[2].fx.cutoff; turn->dy = -1; [v scrollWheel:(NSEvent*)turn]; [turn release];
       check(up > 455 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < 1, "the wheel turns the knob under it, up and down"); d.kit.pad[2] = was; }
     const Kit house = d.kit; namespace fs = std::filesystem; std::error_code e; const fs::path mine = fs::u8path(platform::documents()) / "NiilBongo" / "Kits";
@@ -117,6 +130,9 @@ int main(int argc, char** argv) {
     { char a[24], b[24]; std::snprintf(a, 24, "%s", d.kit.pad[0].name); std::snprintf(b, 24, "%s", d.kit.pad[5].name); drag({padAt(0), NSMakePoint(padAt(0).x + 20, padAt(0).y), padAt(5)}); check(!std::strcmp(d.kit.pad[5].name, a) && !std::strcmp(d.kit.pad[0].name, b), "dragging a pad onto another swaps them"); run(96000); }
     { d.played = 0; click(16 + 20, 604 + 16); pump(.1); run(48000); check(d.groove.count > 0 && d.played > 4, "Play starts the kit's own groove"); shot("groove"); click(16 + 20, 604 + 16); const uint32_t was = d.played; run(48000); check(d.played == was, "and stops it"); }
     click(460, 32); pump(.1); check(!std::strcmp(d.kit.name, "Techno") && d.groove.kit == 1, "the next kit, and its own groove with it"); shot("techno");
+    { // TapparSAW, the FL version and the VST3 may be loaded together, and Objective-C knows a class by its name alone
+      int n = objc_getClassList(nullptr, 0), shared = 0; Class* every = (Class*)std::calloc(n, sizeof(Class)); n = std::min(n, objc_getClassList(every, n)); for (int i = 0; i < n; ++i) if (!std::strncmp(class_getName(every[i]), "TAPPARSAW", 9)) { ++shared; printf("      %s\n", class_getName(every[i])); }
+      std::free(every); check(n > 100 && !shared, "no class of the window has a name that another plugin uses"); }
     p->destroy(); check([[[w contentView] subviews] count] == 0, "closes"); for (int i = 0; i < 20; ++i) { DrumPanel* q = DrumPanel::create([w contentView], h); pump(.04); q->destroy(); } check(true, "20 reopenings"); pump(.2);
     printf("%d failed\n", bad); [w close]; [pool release]; return bad;
 }

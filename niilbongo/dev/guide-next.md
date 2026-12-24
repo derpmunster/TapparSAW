@@ -13,6 +13,7 @@ In FL Studio
 The window and your host
 - **Settings change without a click.** Turn a knob, type a value, press Solo, pick another kit or FX state while a sound rings: it goes over smoothly.
 - **Automation in a VST3 host plays as you drew it.** A sweep is smooth whatever the size of the host's audio buffer, and a jump counts from its own place: the hit before it has the old setting, the hit on it the new one.
+- **All open windows match.** With several NiilBongos open, a look or a window size picked in one is taken over by the others at once.
 - **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.
 
 ## A new part after "In a VST3 host" of "Pads on their own mixer tracks or outputs"

@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <new>
+#include <random>
 #include <set>
 #include <thread>
 #include "../engine/Drums.h"
@@ -727,6 +728,15 @@ int main() {
         // while a host renders a file, there is time to wait for the window, however long it is stopped in the middle of a look
         { auto d = fresh(); Sound s; s.model = Sine; s.tune = 220; s.decay = 12; s.vary = 0; put(*d, 1, s); d->tap(1, .9f); run(*d, 4800); int gaps[2] = {}; for (int mode = 0; mode < 2; ++mode) { d->offline = mode == 1; for (int b = 0; b < 10; ++b) { std::atomic<bool> looks{false}; std::thread window([&] { std::lock_guard<std::mutex> g(d->edit); looks = true; std::this_thread::sleep_for(std::chrono::milliseconds(5)); }); while (!looks) std::this_thread::yield(); d->render(o, 1, 64); bool any = false; for (int i = 0; i < 64; ++i) any |= L[i] != 0; gaps[mode] += !any; window.join(); } }
           std::snprintf(say, sizeof say, "a file that a host renders has no gap, even if the window is slow (%d gaps in 10 looks of 5 ms, %d while it plays)", gaps[1], gaps[0]); check(gaps[1] == 0, say); }
+    }
+    { // several NiilBongos in one project: a host renders them at the same time, each in a thread of its own. Each must sound as it does alone
+        auto plays = [](int seed) { engine::FlushDenormals quick; std::mt19937 g(seed); auto pick = [&](int n) { return (int)(g() % (unsigned)n); }; auto d = std::make_unique<Drums>(); d->setSampleRate(48000); switchKit(*d, factoryKit(seed * 5 % kNumFactoryKits));
+            { std::lock_guard<std::mutex> l(d->edit); d->setGroove(seed * 5 % kNumFactoryKits * 16 + seed); } d->setTempo(d->groove.bpm); d->follow = false; d->grooveOn = true; float L[256], R[256]; float* o[2] = {L, R}; uint64_t h = 1469598103934665603ull;
+            for (int b = 0; b < 400; ++b) { if (!pick(6)) d->tap(pick(kPads), .3f + .1f * pick(8)); if (!pick(30)) d->set(pick(kFxParam), pick(1001) / 1000.f); if (b == 200) switchKit(*d, factoryKit(pick(kNumFactoryKits)));
+                const int n = 1 + pick(256); d->render(o, 1, n); for (int i = 0; i < n; ++i) for (float x : {L[i], R[i]}) { uint32_t bits; std::memcpy(&bits, &x, 4); h = (h ^ bits) * 1099511628211ull; } }
+            return h; };
+        uint64_t together[6], alone[6]; { std::vector<std::thread> t; for (int i = 0; i < 6; ++i) t.emplace_back([&, i] { together[i] = plays(i); }); for (auto& x : t) x.join(); }
+        bool same = true; for (int i = 0; i < 6; ++i) { alone[i] = plays(i); same &= alone[i] == together[i]; } check(same && alone[0] != alone[1], "six NiilBongos that play at the same time sound as each does alone");
     }
     { // 1.1.0: the hall of the cinematic kits (Hall.h)
         engine::FlushDenormals quick; struct Answer { std::vector<float> l, r; int rate; };

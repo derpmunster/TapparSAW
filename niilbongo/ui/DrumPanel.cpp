@@ -192,8 +192,18 @@ public:
     void moveKit(int by) override { if (by) press(by > 0 ? BNext : BPrev); }
     void redraw() override { dirty(); }
 
+    // Every open window of NiilBongo has the same size and look: what is picked in one of them reaches the others with their next tick (1.1.0; until then they drew a part of
+    // themselves in the new one, in a window that still had the old). The host hears of a new size last of all, because it may do anything then.
+    float atScale = scale(); const Skin* atLook = &skin();
+    bool follow() {
+        if (atLook != &skin()) { atLook = &skin(); dirty(); }
+        if (atScale == scale()) return false;
+        atScale = scale(); endTyping(false); win->resize(width(), height()); dirty(); host.resized(width(), height()); return true;
+    }
+
     // ---------- events ----------
     void onTimer() override {
+        if (follow()) return;
         for (int w = 0; w < 2; ++w) { const uint32_t bits = d.hit[w].exchange(0); for (int b = 0; b < 32; ++b) if (bits >> b & 1) lit[w * 32 + b] = 1; }
         for (int i = 0; i < kPadsPerBank; ++i) { float& l = lit[bank * kPadsPerBank + i]; if (l > 0) { hurt(padBox(i)); l = l < .06f ? 0 : l * .78f; } }
         for (int i = 0; i < kPads; ++i) if (i / kPadsPerBank != bank && lit[i] > 0) { lit[i] = lit[i] < .06f ? 0 : lit[i] * .78f; hurt(btn[BBank + i / kPadsPerBank]); } // a hit in another bank blinks its letter
@@ -554,8 +564,8 @@ private:
         m.push_back(look); m.push_back(size); m.push_back(MenuItem::line()); MenuItem about{0, L"NiilBongo 1.0.14"}; about.grayed = true; m.push_back(about);
         const Box& b = btn[BMenu]; const int r = popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 20000) { host.appPick(r); dirty(); }
-        else if (r >= 100) { gScale = r / 100.f; platform::remember("Scale", r); win->resize(width(), height()); host.resized(width(), height()); dirty(); }
-        else if (r >= 10) { gSkin = r - 10; platform::remember("Skin", gSkin); dirty(); }
+        else if (r >= 100) { gScale = r / 100.f; platform::remember("Scale", r); follow(); }
+        else if (r >= 10) { gSkin = r - 10; platform::remember("Skin", gSkin); follow(); }
         else if (r == 1) step(undo, redo); else if (r == 2) step(redo, undo); else if (r == 3) setNotes(kFirstNote); else if (r == 4) setNotes(36); else if (r == 5) exportWavs();
     }
     void sendMenu() { // FPC's way: every pad on its own mixer track, with one click

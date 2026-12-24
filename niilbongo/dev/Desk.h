@@ -43,8 +43,8 @@ extern const wchar_t* const kFonts[] = {L"Sans", nullptr};
 }
 
 struct Paper : PanelWindow {
-    PanelEvents& to; bool fresh = true, held = false, typing = false, searching = false; std::wstring typed, looked; Gdiplus::Graphics page; explicit Paper(PanelEvents& e) : to(e) { last = this; } ~Paper() override { if (last == this) last = nullptr; }
-    static Paper* last;
+    PanelEvents& to; bool fresh = true, held = false, typing = false, searching = false; std::wstring typed, looked; Gdiplus::Graphics page; explicit Paper(PanelEvents& e) : to(e) { last = this; ++here; } ~Paper() override { --here; if (last == this) last = nullptr; }
+    static Paper* last; static int here; // the window that is used now, and how many there are
     void paint() { const Area a = to.onPaint(page, fresh); fresh = false; if (a.w < 0 || a.h < 0) fault("it says it drew less than nothing"); if (Gdiplus::lost) { Gdiplus::lost = 0; fault("something is drawn at a place that doesn't exist"); } }
     void* native() const override { return (void*)this; } void redraw() override {} void redrawArea(const Area& a) override { if (a.w < 0 || a.h < 0 || a.w > 20000 || a.h > 20000) fault("an odd area to draw"); }
     void capture(bool on) override { held = on; } void cursor(Cursor) override {} void resize(int, int) override { fresh = true; }
@@ -57,7 +57,7 @@ struct Paper : PanelWindow {
     void message(const wchar_t* t) override { note("  a message: %s", std::string(t, t + std::wcslen(t)).c_str()); meanwhile(); gone(); }
     void dragFile(const std::string& f) override { note("  drags out \"%s\"", f.c_str()); std::error_code ec; if (!fs::exists(fs::u8path(f), ec)) fault("the file that is dragged out isn't there"); meanwhile(); gone(); }
 };
-Paper* Paper::last = nullptr;
+Paper* Paper::last = nullptr; int Paper::here = 0;
 std::unique_ptr<PanelWindow> PanelWindow::open(void*, int, int, PanelEvents& e) { return std::unique_ptr<PanelWindow>(new Paper(e)); }
 static void place(float& x, float& y) { static std::deque<std::pair<float, float>> been; if (!been.empty() && chance(.25f)) { const auto& b = been[pick((int)been.size())]; x = b.first + pick(5) - 2; y = b.second + pick(5) - 2; return; } const float s = DrumPanel::scale(); x = unit() * DrumPanel::W * s; y = unit() * DrumPanel::H * s; been.push_back({x, y}); if (been.size() > 12) been.pop_front(); }
 

@@ -31,10 +31,10 @@ struct HostMenu : IContextMenu {
     tresult PLUGIN_API removeItem(const Item&, IContextMenuTarget*) override { return kResultOk; } tresult PLUGIN_API popup(UCoord, UCoord) override { return kResultOk; }
 };
 struct Handler : IComponentHandler, IComponentHandler3 {
-    std::string log; ParamID turned = kNoParamId, asked = kNoParamId; IPlugView* window = nullptr; int starts = 0; HostMenu menu; // log: b, p and e for the beginning of an edit, a value and the end
+    std::string log; std::vector<std::pair<ParamID, double>> edits; ParamID turned = kNoParamId, asked = kNoParamId; IPlugView* window = nullptr; int starts = 0; HostMenu menu; // log: b, p and e for the beginning of an edit, a value and the end. edits: the values, on their way to the sound
     tresult PLUGIN_API queryInterface(const TUID iid, void** o) override { QUERY_INTERFACE(iid, o, IComponentHandler::iid, IComponentHandler) QUERY_INTERFACE(iid, o, IComponentHandler3::iid, IComponentHandler3) *o = nullptr; return kNoInterface; }
     uint32 PLUGIN_API addRef() override { return 1; } uint32 PLUGIN_API release() override { return 1; } IContextMenu* PLUGIN_API createContextMenu(IPlugView* v, const ParamID* id) override { window = v; asked = id ? *id : kNoParamId; return &menu; }
-    tresult PLUGIN_API beginEdit(ParamID id) override { log += 'b'; turned = id; return kResultOk; } tresult PLUGIN_API performEdit(ParamID id, ParamValue) override { log += id == turned ? 'p' : '?'; return kResultOk; }
+    tresult PLUGIN_API beginEdit(ParamID id) override { log += 'b'; turned = id; return kResultOk; } tresult PLUGIN_API performEdit(ParamID id, ParamValue v) override { log += id == turned ? 'p' : '?'; edits.push_back({id, v}); return kResultOk; }
     tresult PLUGIN_API endEdit(ParamID id) override { log += id == turned ? 'e' : '?'; return kResultOk; } tresult PLUGIN_API restartComponent(int32 flags) override { starts += (flags & kLatencyChanged) != 0; return kResultOk; }
 };
 
@@ -132,6 +132,15 @@ int main(int, char** argv) {
           at(WM_LBUTTONDOWN, 769, 32, MK_LBUTTON); at(WM_LBUTTONUP, 769, 32); const int x = 530, y = 208; // the first knob of the Touch page
           right(x, y); says.log.clear(); at(WM_LBUTTONDOWN, x, y, MK_LBUTTON); at(WM_MOUSEMOVE, x, y - 20, MK_LBUTTON); at(WM_MOUSEMOVE, x, y - 40, MK_LBUTTON); at(WM_LBUTTONUP, x, y - 40); check(says.log == "bppe" && says.turned == find("Brush pressure"), "a drag on the Touch page is one edit of that knob");
           check(says.asked == says.turned && says.window == v, "and a right click there opens the host's menu for the same one"); says.log.clear(); at(WM_LBUTTONDBLCLK, x, y, MK_LBUTTON); at(WM_LBUTTONUP, x, y); check(says.log == "bpe", "a double click is a whole edit, with its beginning and end");
+          { bool right = true; const ParamID knob = find("Brush pressure"); auto click = [&](int bx, int by, WPARAM keys = 0) { at(WM_LBUTTONDOWN, bx, by, MK_LBUTTON | keys); at(WM_LBUTTONUP, bx, by, keys); };
+            auto typed = [&](const char* text) { click(x, y, MK_CONTROL); HWND box = FindWindowExA(c, 0, "EDIT", 0); if (!box) { right = false; return; } SetWindowTextA(box, text); }; auto arrive = [&] { for (auto& e : says.edits) param(e.first, e.second); says.edits.clear(); run(1); };
+            auto rest = [&] { MSG m; for (int i = 0; i < 100; ++i) { while (PeekMessageA(&m, 0, 0, 0, PM_REMOVE)) DispatchMessageA(&m); Sleep(5); } }; // the window looks at its kit a few times a second, for Undo
+            param(list, 21 / 22.); run(1); ctl->setParamNormalized(list, 21 / 22.); run(100); rest(); says.edits.clear(); const double was = ctl->getParamNormalized(knob);
+            typed("100"); click(928, 32); arrive(); right &= same() && std::fabs(ctl->getParamNormalized(knob) - was) < 1e-4; const bool undone = right; // Undo takes the box's value, and undoes it
+            nb::Kit next = nb::factoryKit(nb::kitAt(22)); typed("100"); click(460, 32); arrive(); right &= same() && nb::factoryIndexOf(kit()) == nb::kitAt(22) && std::fabs(ctl->getParamNormalized(knob) - nb::toNorm(nb::paramField(nb::kTouchParam), *nb::paramPtr(next, nb::kTouchParam))) < 1e-4;
+            if (!right) printf("      after Undo %d, knob %.3f, it was %.3f\n", undone, ctl->getParamNormalized(knob), was);
+            typed("0"); at(WM_LBUTTONDOWN, 700, 700, MK_LBUTTON); at(WM_LBUTTONUP, 700, 700); arrive(); run(100); click(200 + 12, 32); const bool quiet = says.edits.empty(); arrive(); right &= quiet && same(); // a knob turned long ago has arrived: nothing to tell
+            check(right, "a value typed and taken by the click on Undo or on the next kit stays out of the kit that comes in (1.1.0)"); }
           { IPlugView* second = ctl->createView(ViewType::kEditor); ViewRect r; second->getSize(&r); second->release(); right(x, y); check(says.window == v, "a second window, made only to ask its size, doesn't cut the first one off"); }
           v->removed(); v->release(); ctl->setComponentHandler(nullptr); }
         au->setProcessing(false); comp->setActive(false);

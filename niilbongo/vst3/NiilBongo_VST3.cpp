@@ -147,7 +147,7 @@ public:
             pos = to;
         }
         for (int o = 0; o < data.numOutputs; ++o) { const int32 c = data.outputs[o].numChannels; data.outputs[o].silenceFlags = o < nb::kOutputs && loud[o] ? 0 : c >= 64 ? ~0ull : (1ull << c) - 1; }
-        return kResultOk;
+        played += (uint64_t)total; return kResultOk;
     }
 
     tresult PLUGIN_API getState(IBStream* s) override {
@@ -168,7 +168,7 @@ public:
         // A kit or an FX state brings every other value along, so (1.0.14) the host reads them all again, whoever put it in: its list here, or its automation in process, which may have been first
         if (synced == d.revision) { if (id == kKitParam) pick(kitOf(v)); else d.set(nb::kFxParam, (float)v); }
         const tresult r = SingleComponentEffect::setParamNormalized(id, v); bool old = synced != d.revision; for (int i = 0; i < nb::kNumParams && !old; ++i) old = std::fabs(getParamNormalized(vid(i)) - d.get(i)) > 1e-4;
-        if (old) kitChanged(); return r;
+        if (old) readAgain(); return r;
     }
     tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue v, String128 s) override { return SingleComponentEffect::getParamStringByValue(id, v >= 0 ? std::min(v, 1.) : 0, s); } // 1.0.14: the SDK's list of kits throws at a value below 0, or at none
     IPlugView* PLUGIN_API createView(FIDString name) override;
@@ -176,10 +176,10 @@ public:
     // --- window calls ---
     nb::Drums& drums() override { return d; }
     void beginEdit(int p) override { SingleComponentEffect::beginEdit(vid(p)); }
-    void edit(int p, float n) override { d.set(p, n); SingleComponentEffect::setParamNormalized(vid(p), n); performEdit(vid(p), n); if (p == nb::kFxParam) kitChanged(); }
+    void edit(int p, float n) override { d.set(p, n); SingleComponentEffect::setParamNormalized(vid(p), n); performEdit(vid(p), n); told[p] = {n, played, true}; if (p == nb::kFxParam) kitChanged(); }
     void endEdit(int p) override { SingleComponentEffect::endEdit(vid(p)); }
     void stateChanged() override { if (componentHandler2) componentHandler2->setDirty(true); }
-    void kitChanged() override { sync(); if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); }
+    void kitChanged() override { settle(); readAgain(); }
     void resized(int w, int h) override;
     bool paramMenu(int p, PanelWindow& w, int x, int y) override;
     struct View; View* view = nullptr;
@@ -190,6 +190,10 @@ private:
     using Lock = std::lock_guard<std::recursive_mutex>;
     static constexpr int kChunk = 512;
     static void title(String128 name, const char* format, int n) { char t[32]; std::snprintf(t, sizeof t, format, n); UString(name, str16BufferSize(String128)).fromAscii(t); }
+    // 1.1.0: a knob turned in the window goes to the host, and from there to the sound with one of the next blocks. A kit that comes in meanwhile (a value typed, and taken by the click on Undo or
+    // on the next kit) would get the old kit's value then. So the host is told the new kit's value too, right behind it: for the knobs turned within the last second of sound, however long ago that is
+    void settle() { for (int p = 0; p < nb::kNumParams; ++p) if (Told& t = told[p]; t.any) { t.any = false; if (const float v = d.get(p); played - t.at < (uint64_t)rate && std::fabs(v - t.value) > 1e-6f) { beginEdit(p); SingleComponentEffect::setParamNormalized(vid(p), v); performEdit(vid(p), v); endEdit(p); } } }
+    void readAgain() { sync(); if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); }
     void sync() { // the host's copy of every value, and the kit that its list shows
         synced = d.revision; for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(vid(i), d.get(i));
         if (const int f = nb::factoryIndexOf(d.kit); f >= 0) listed = f;
@@ -201,6 +205,7 @@ private:
 
     static constexpr int32_t kListTag = 0x3154534C; // "LST1"
     std::atomic<int> listed{0}; int synced = -1; // the kit that the host's list shows: the one that is in, or the last factory kit before your own. And the drums' revision when the host last read every value
+    struct Told { float value; uint64_t at; bool any; }; Told told[nb::kNumParams] = {}; std::atomic<uint64_t> played{0}; // what the window told the host last, for each knob, and when: in samples of sound since the start
     std::recursive_mutex m; nb::Drums d; double rate = 44100; bool active[nb::kOutputs] = {true};
     float buf[nb::kOutputs * 2][kChunk]; float* outs[nb::kOutputs * 2];
 };

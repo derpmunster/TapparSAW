@@ -13,6 +13,8 @@ python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 -w niilbongo/te
 [ -e "$HOME/.asoundrc" ] || echo 'pcm.!default { type null }' > "$HOME/.asoundrc"
 cd /tmp/b; echo "-- engine under Wine"; bash "$ROOT"/dev/w.sh NBEngineTest.exe 2>&1 | grep -E "FAIL|failed"; echo "-- VST3"; bash "$ROOT"/dev/w.sh NBVst3Host.exe NiilBongo.vst3 2>&1 | grep -E "FAIL|failed"; bash "$ROOT"/dev/w.sh validator.exe NiilBongo.vst3 | grep Result
 echo "-- app"; bash "$ROOT"/dev/w.sh NBAppSmoke.exe 2>&1 | grep -E "FAIL|failed"
+echo "-- what the window opens beside itself"; cd "$ROOT"; python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O1 -w -DPRODUCT_NAME=\"NiilBongo\" -D_USE_MATH_DEFINES -I. niilbongo/tests/WinPanelTest.cpp niilbongo/ui/DrumPanel.cpp ui/PlatformWin.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lgdi32 -luser32 -lgdiplus -lole32 -loleaut32 -lcomdlg32 -lshell32 -lwinmm -ladvapi32 -luuid -o /tmp/b/NBWinPanelTest.exe 2>&1 | grep -A3 error
+bash "$ROOT"/dev/w.sh NBWinPanelTest.exe 2>&1 | grep -E "FAIL|failed"
 cd "$ROOT"; mkdir -p /tmp/gs /tmp/gsn; for f in Imprints Bodies AudioFile; do [ /tmp/gs/$f.cpp.o -nt engine/$f.cpp ] || g++ -std=c++17 -O2 -w -I. -c engine/$f.cpp -o /tmp/gs/$f.cpp.o; done
 F="$(gnustep-config --objc-flags | sed 's/-Wimport//;s/-Wstrict-selector-match//') -DGNUSTEP -std=c++17 -fobjc-exceptions -w -DPRODUCT_NAME=\"NiilBongo\" -DTAPPARSAW_VIEW=NiilBongoView_test -I."
 for f in niilbongo/ui/DrumPanel.cpp ui/PlatformMac.mm niilbongo/tests/MacPanelTest.mm; do g++ -x objective-c++ $F -O1 -c $f -o /tmp/gsn/$(basename $f).o 2>&1 | grep -E "error" | head -12; done

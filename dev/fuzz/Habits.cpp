@@ -45,5 +45,16 @@ int main() {
             if (way != 1 && std::fabs(freq(k) - defaultNorm(f)) > 1e-4f) wrong.emplace(who + (way ? "Alt and a click does" : "a double click does") + " not set it back", ""); s.set(f, defaultNorm(f));
         }
     }
-    for (auto& f : wrong) printf("FAIL  %s\n", f.first.c_str()); printf("%ld controls tried, %zu different ones, and %ld buttons looked at, %zu failed\n", tried, seen.size(), buttons, wrong.size()); return !wrong.empty();
+    long places = 0;
+    { // wherever a press does something, the line at the bottom speaks of that place and not of knobs in general
+        w->endTyping(false); PanelEvents& ev = window->ev; w->under(-1, false); const std::wstring general = w->hintText(); auto now_ = [&] { return std::make_tuple(h->ins.save(), w->editing, w->chopPage, w->kbShown, controls::state().teach.load(), w->pick, w->top, w->naming); };
+        for (int view : {P::VBrowse, P::VSynth, P::VSeq, P::VMorph, P::VFx, P::VUnison, P::VComp, P::VCtl, P::VOsc1, P::VOsc2, P::VOsc3}) for (int more = 0; more < (view == P::VSeq || view >= P::VOsc1 && view <= P::VOsc3 ? 2 : 1); ++more) { // the other half of a page: Axechops, and the harmonics of a wave
+            auto open = [&] { w->endTyping(false); w->chopPage = view == P::VSeq && more; w->harm = view != P::VSeq && more; w->editing = view; w->relayout(); }; open();
+            for (float y = 3; y < P::H + 108; y += 7) for (float x = 3; x < P::W; x += 7) {
+                ev.onMove(x, y, false); if (w->hintText() != general) continue; ++places; now += 1000; const auto was = now_(); ev.onDown(x, y, false, false, false); ev.onMove(x + 9, y + 9, false); ev.onUp(); if (now_() == was) continue;
+                char who[120]; snprintf(who, sizeof who, "page %d%s: a press at about %d, %d does something, and the line at the bottom speaks of knobs", view, more ? ", second half" : "", (int)x / 40 * 40, (int)y / 40 * 40); wrong.emplace(who, ""); open();
+            }
+        }
+    }
+    for (auto& f : wrong) printf("FAIL  %s\n", f.first.c_str()); printf("%ld controls tried, %zu different ones, %ld buttons looked at and %ld empty places pressed, %zu failed\n", tried, seen.size(), buttons, places, wrong.size()); return !wrong.empty();
 }

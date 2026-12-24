@@ -25,6 +25,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 | A light runs along the steps while a pattern or an arpeggio plays | Sequencer |
 | Knobs answer as FL Studio's own do: Ctrl and a drag for fine steps, Alt and a click to set one back. The Variance knob on the Axechops page turns with the mouse, which it did not in 1.16 | everywhere |
+| The line along the bottom edge speaks of whatever is under the mouse: also of a step, a wave you draw, a knob in the picture of your controller, and thirteen buttons that had no line | everywhere |
 | Saving under a name that another preset of yours has asks first. A full disk no longer costs you the old preset | Save |
 | The standalone app plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again | Standalone app |
 | Patterns, arpeggios, synced echoes, LFOs and phrases follow the song's tempo also in programs that hand it over only when a plug-in asks for it, as Cubase, Nuendo and Dorico may | VST3 |

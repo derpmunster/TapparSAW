@@ -471,7 +471,7 @@ private:
             dragV = std::clamp(dragV + ((lastY - y) + (ctls[drag].t == Slider ? 0 : (x - lastX) * .5f)) / range * (shift ? .12f : 1.f), 0.f, 1.f);
             lastX = x; lastY = y; if (ctls[drag].p == DlFree) freeTime(); setParam(ctls[drag].p, dragV); return;
         }
-        const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), panel = b >= 0 || c >= 0 || title >= 0 ? -1 : panelAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : panel >= 0 ? 2100 + panel : c >= 0 ? c : kbShown && y >= H ? stripAt(x, y) : editing == VSeq && chopPage && chopAt(x, y) >= 0 ? 4000 + chopAt(x, y) : editing == VBrowse ? homeAt(x, y) : -1;
+        const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), panel = b >= 0 || c >= 0 || title >= 0 ? -1 : panelAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : panel >= 0 ? 2100 + panel : c >= 0 ? c : kbShown && y >= H ? stripAt(x, y) : editing == VSeq && chopPage && chopAt(x, y) >= 0 ? 4000 + chopAt(x, y) : editing == VBrowse ? homeAt(x, y) : workAt(x, y);
         const bool inEq = editing == VFx && h < 0 && eq.has(x, y); under(h, inEq);
         win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : panel >= 0 ? PanelWindow::Move : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && !chopPage && grid.has(x, y)) || (editing == VSeq && chopPage && chopAt(x, y) >= 0) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && (ctls[c].t == Select || ctls[c].t == Mini)) ? PanelWindow::Hand : PanelWindow::Arrow);
     }
@@ -1369,6 +1369,7 @@ private:
         if (grab >= 0 && byPanel) return L"Drop it on another effect to give it that place in the signal path. The tiles along the top show the order";
         if (h >= kChipHover) return homeHint(h);
         if (h >= 4000) return chopHint(h - 4000);
+        if (h >= kStepHover) return workHint(h);
         if (h >= 3000) return stripHint(h);
         if (h >= 2100) return L"Drag this effect onto another one to change the order. Sound runs through the effects as the tiles along the top show";
         if (h >= 2000) return L"Click to switch this effect on or off. Drag sideways to change the order: sound runs from left to right";
@@ -1386,12 +1387,31 @@ private:
 #endif
     }
 
+    // What the line says where there is neither a knob nor a button: over the steps, the drawn wave and the picture of a controller. Until 1.16 it told about knobs there.
+    static constexpr int kStepHover = 3100, kWaveHover = 3200, kBarHover = 3210, kWareHover = 3300;
+    int workAt(float x, float y) const {
+        if (waveOpen() && plot.has(x, y)) return harm ? kBarHover + barAt(x) : kWaveHover;
+        if (editing == VSeq && !chopPage && grid.has(x, y)) return kStepHover + rowAt(y) * kSeqSteps + stepAt(x);
+        return editing == VCtl && hardwareAt(x, y) >= 0 ? kWareHover : -1;
+    }
+    std::wstring workHint(int h) const {
+        if (h >= kWareHover) return L"Click it, then move the knob on your controller that should turn this. A right-click brings back the factory number";
+        if (h >= kBarHover) return L"Harmonic " + std::to_wstring(h - kBarHover + 1) + L": " + std::to_wstring((int)std::lround(100 * barHeight(h - kBarHover))) + L" %.  Drag it up or down, or across the bars to set several";
+        if (h == kWaveHover) return L"Drag to draw the wave. With Shift held the line is straight";
+        const int i = (h - kStepHover) % kSeqSteps, r = (h - kStepHover) / kSeqSteps; const Step s = ins.synth.step(i); const bool arp = shown[SeqMode] > .5f; const std::wstring n = L"Step " + std::to_wstring(i + 1) + L": ", key = arp ? L"the key whose turn it is" : L"the key";
+        if (r == 0) return n + (!s.on ? L"a rest" : s.semi ? std::to_wstring(std::abs(s.semi)) + (std::abs(s.semi) == 1 ? L" semitone" : L" semitones") + (s.semi > 0 ? L" above " : L" below ") + key : key + (arp ? L"" : L" itself")) + L".  Drag it up or down, or across the steps to draw a line";
+        if (r == 1) return n + L"accent " + std::to_wstring((int)std::lround(100 * s.vel)) + L" %.  How hard it is played. Drag it up or down, or across the steps";
+        if (r == 2) return n + (s.on ? L"plays.  Click for a rest" : L"a rest.  Click to let it play") + L", or drag across the steps";
+        return n + (s.slide ? L"slides over from the step before.  Click to strike it anew" : L"is struck anew.  Click to let it slide over from the step before") + L", or drag across the steps";
+    }
+
     // ---------- sequencer ----------
     static constexpr float kPitchH = 160, kVelH = 44, kRowH = 22; // 1.9.3: 12 lower for the taller mode row above
     int stepAt(float x) const { return std::clamp((int)((x - grid.x) / grid.w * kSeqSteps), 0, kSeqSteps - 1); }
     void endPattern(float x) { const float n = toNorm(SeqSteps, (float)stepAt(x) + 1); if (n != ins.synth.get(SeqSteps)) setParam(SeqSteps, n); } // the step under the mouse is the last one
+    int rowAt(float y) const { const float r = y - grid.y; return r < kPitchH ? 0 : r < kPitchH + kVelH ? 1 : r < kPitchH + kVelH + kRowH ? 2 : 3; } // pitch, accent, on or rest, slide
     void stepDown(float x, float y) {
-        const float r = y - grid.y; row = r < kPitchH ? 0 : r < kPitchH + kVelH ? 1 : r < kPitchH + kVelH + kRowH ? 2 : 3;
+        row = rowAt(y);
         if (ins.synth.get(SeqOn) < .5f) bare(SeqOn, 1); // drawing a pattern is reason enough to hear it
         const Step s = ins.synth.step(stepAt(x)); flag = row == 2 ? !s.on : !s.slide; stepPaint(x, y);
     }
@@ -1400,7 +1420,7 @@ private:
         if (row == 0) { s.semi = std::clamp((int)std::lround(24 - r / kPitchH * 48), -24, 24); s.on = true; }
         else if (row == 1) s.vel = std::clamp(1 - (r - kPitchH - 4) / (kVelH - 8), .05f, 1.f);
         else if (row == 2) s.on = flag; else s.slide = flag;
-        ins.synth.setStep(i, s); dirty();
+        ins.synth.setStep(i, s); hover = kStepHover + row * kSeqSteps + i; dirty(); // the line follows the hand
     }
     void sequencer(Graphics& g) {
         if (chopPage) { chopDraw(g); return; }
@@ -1749,7 +1769,7 @@ private:
             }
             std::vector<std::complex<double>> s(kPoints); for (int k = 1; k < kPoints / 2; ++k) { s[k] = spec[k] * (kPoints / 2.); s[kPoints - k] = std::conj(s[k]); }
             fft(s, true); for (int i = 0; i < kPoints; ++i) wave[i] = std::clamp((float)s[i].real(), -1.f, 1.f);
-            ins.synth.waves[editing].set(wave); dirty();
+            ins.synth.waves[editing].set(wave); hover = kBarHover + to; dirty();
         } else {
             float x0 = lastX, y0 = lastY;
             if (shift) { wave = base; x0 = anchorX; y0 = anchorY; }
@@ -1910,7 +1930,7 @@ private:
             Pen pn(skin().words, 2); pn.SetLineJoin(LineJoinRound); g.DrawLines(&pn, v.data(), (int)v.size());
         } else {
             const float bw = plot.w / kBars; SolidBrush br(skin().accent), slot(skin().wellAlt);
-            for (int k = 0; k < kBars; ++k) { const float a = std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)), h = a * (plot.h - 22); g.FillRectangle(&slot, plot.x + bw * k + 3, plot.y, bw - 6, plot.h); g.FillRectangle(&br, plot.x + bw * k + 3, plot.y + plot.h - h, bw - 6, h); if (k < 9 || k % 4 == 3) text(g, std::to_wstring(k + 1), {plot.x + bw * k, plot.y + 2, bw, 16}, type::Small, skin().quiet); }
+            for (int k = 0; k < kBars; ++k) { const float a = barHeight(k), h = a * (plot.h - 22); g.FillRectangle(&slot, plot.x + bw * k + 3, plot.y, bw - 6, plot.h); g.FillRectangle(&br, plot.x + bw * k + 3, plot.y + plot.h - h, bw - 6, h); if (k < 9 || k % 4 == 3) text(g, std::to_wstring(k + 1), {plot.x + bw * k, plot.y + 2, bw, 16}, type::Small, skin().quiet); }
         }
     }
     std::vector<Area> paint(Graphics& g, bool fresh) {
@@ -1968,7 +1988,7 @@ private:
     bool all = true, rest = false; /* more has changed than a Mac let through */ std::vector<Box> damage; std::vector<uint32_t> looked; uint32_t seenOthers = 0, seenHint = 0;
 
     int lfoTab = 0; bool soft = true; int heardCount = 0; uint32_t heardAt = 0;
-    static constexpr int kBars = 32;
+    static constexpr int kBars = 32; float barHeight(int k) const { return std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)); }
     PanelHost& host; Instrument& ins; std::unique_ptr<PanelWindow> win; std::unique_ptr<Microphone> mic;
     Typeface face; std::unique_ptr<Bitmap> back;
 #ifdef _WIN32

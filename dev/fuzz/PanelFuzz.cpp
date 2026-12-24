@@ -56,9 +56,9 @@ static Blank* window = nullptr; struct Closing : Blank { using Blank::Blank; ~Cl
 std::unique_ptr<PanelWindow> PanelWindow::open(void*, int w, int h, PanelEvents& e) { auto b = std::make_unique<Closing>(e, w, h); window = b.get(); return b; }
 
 struct Host : PanelHost {
-    Instrument ins; bool fl = false, app = false; int held = 0;
+    Instrument ins; bool fl = false, app = false; int held = 0; std::mutex m; // every host of ours holds it while sound is made, and while the helpers come or go
     Instrument& instrument() override { return ins; } void beginEdit(int) override {} void edit(int p, float n) override { if (p < 0 || p >= NumParams || !std::isfinite(n)) { printf("FAIL  parameter %d is set to %g\n", p, n); abort(); } ins.synth.set(p, n); } void endEdit(int) override {} void stateChanged() override {}
-    void setMulticore(bool on) override { ins.synth.setMulticore(on); } void resized(int, int) override {} bool usesPitchWheel() const override { return true; } bool insideFL() const override { return fl; } bool standalone() const override { return app; }
+    void setMulticore(bool on) override { std::lock_guard<std::mutex> l(m); ins.synth.setMulticore(on); } void resized(int, int) override {} bool usesPitchWheel() const override { return true; } bool insideFL() const override { return fl; } bool standalone() const override { return app; }
     void appMenu(std::vector<MenuItem>& m) override { MenuItem i; i.id = 20001; i.text = L"Sound card"; m.push_back(i); } double tempo() const override { return ins.synth.tempo(); } void setTempo(double b) override { if (!(b >= 20 && b <= 300)) { printf("FAIL  a tempo of %g\n", b); abort(); } ins.synth.setTempo(b); }
     int typingKeys() const override { return app ? 48 : -1; } int typingVelocity() const override { return app ? 100 : 0; } std::wstring typingLetter(int k) const override { return std::wstring(1, L'A' + k % 26); }
     bool toPianoRoll(const std::vector<ChopEvent>& e) override { return fl && !e.empty(); }
@@ -67,14 +67,14 @@ struct Host : PanelHost {
 static void play(Host& h, std::atomic<bool>& stop, uint32_t seed, std::atomic<int>& bad) { // what the host's audio thread does
     Dice d{seed | 1}; Synth& s = h.ins.synth; int on[24]; int n = 0; double beat = 0; bool runs = false; std::vector<float> L(2048), R(2048);
     while (!stop) {
-        const int len = 1 + d.n(d.one(5) ? 2047 : 512);
+        const int len = 1 + d.n(d.one(5) ? 2047 : 512); std::unique_lock<std::mutex> l(h.m);
         if (d.one(6) && n < 24) { VoiceInput v; v.pitchCents = 100.f * (24 + d.n(80)); v.velocity = d.f(); v.gainL = v.gainR = .5f; const int k = s.noteOn(v); if (k >= 0) on[n++] = k; }
         if (n && d.one(5)) { const int k = d.n(n); s.noteOff(on[k]); on[k] = on[--n]; }
         if (d.one(200)) { while (n) s.noteOff(on[--n]); }
         if (d.one(60)) s.setBend(d.f() * 2 - 1); if (d.one(60)) s.setWheel(d.f()); if (d.one(90)) s.setPedal(d.one(2));
         if (d.one(80)) runs = !runs; if (d.one(50)) beat = d.n(64); s.setTransport(runs, beat); beat += len * s.tempo() / 60 / s.sampleRate();
-        s.render(L.data(), R.data(), len); for (int i = 0; i < len; ++i) if (!std::isfinite(L[i]) || !std::isfinite(R[i]) || std::fabs(L[i]) > 4 || std::fabs(R[i]) > 4) { ++bad; printf("FAIL  a sample of %g, %g\n", L[i], R[i]); break; }
-        std::this_thread::sleep_for(std::chrono::microseconds(300));
+        s.render(L.data(), R.data(), len); if (Synth::rescued.exchange(0)) L[0] = NAN; for (int i = 0; i < len; ++i) if (!std::isfinite(L[i]) || !std::isfinite(R[i]) || std::fabs(L[i]) > 4 || std::fabs(R[i]) > 4) { ++bad; printf("FAIL  a sample of %g, %g\n", L[i], R[i]); break; }
+        l.unlock(); std::this_thread::sleep_for(std::chrono::microseconds(300));
     }
     while (n) s.noteOff(on[--n]);
 }

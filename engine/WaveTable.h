@@ -136,10 +136,11 @@ public:
     Wave get() const { std::lock_guard<std::mutex> g(m); return wave; }
     std::atomic<bool> edited{false};
 
+    // audio thread, at the start of a block: all of the last one has been played, so a wave that has faded out can be built anew
+    void settle() { if (fade >= 1) hold[0] = cur; }
     // audio thread, once per control step
     WaveRef ref(float fadeStep) {
-        if (fade >= 1) {
-            hold[0] = cur; // the old source is no longer needed
+        if (fade >= 1 && hold[0] == cur) { // not before this block's first steps, which may still fade out of the last one, have been played (1.17)
             const int want = latest;
             if (want != cur) {
                 hold[1] = want;

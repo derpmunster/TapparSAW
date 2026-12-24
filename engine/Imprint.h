@@ -173,11 +173,12 @@ private:
     void tune(float shift) { for (int b = 0; b < kBands; ++b) g[b] = std::tan(3.14159265f * std::min(bandHz(b) * std::exp2(shift / 12), .44f * sr) / sr); }
     // How much each bell adds at every other bell's place, turned around: which settings give the wanted heights.
     void solve() {
+        auto none = [&](int b) { return b && bandHz(b - 1) > .44f * sr; }; // under 20 kHz, as on a headset that is used as a phone, the highest bands have no place of their own: no bell there
         tune(0); double m[kBands][2 * kBands] = {}; const double A2 = 4, A = 2, k = kWidth / A; // told at +12 dB
-        for (int r = 0; r < kBands; ++r) { m[r][kBands + r] = 1; for (int q = 0; q < kBands; ++q) { const double w = g[r] / g[q]; const std::complex<double> s(0, w), h = 1. + k * (A2 - 1) * s / (s * s + k * s + 1.); m[r][q] = std::log2(std::abs(h)) / 2; } }
+        for (int r = 0; r < kBands; ++r) { m[r][kBands + r] = 1; for (int q = 0; q < kBands; ++q) { const double w = g[r] / g[q]; const std::complex<double> s(0, w), h = 1. + k * (A2 - 1) * s / (s * s + k * s + 1.); m[r][q] = none(r) || none(q) ? r == q : std::log2(std::abs(h)) / 2; } }
         for (int q = 0; q < kBands; ++q) { int best = q; for (int r = q; r < kBands; ++r) if (std::fabs(m[r][q]) > std::fabs(m[best][q])) best = r; if (best != q) for (int c = 0; c < 2 * kBands; ++c) std::swap(m[q][c], m[best][c]);
             const double d = 1 / m[q][q]; for (int c = 0; c < 2 * kBands; ++c) m[q][c] *= d; for (int r = 0; r < kBands; ++r) if (r != q) { const double f = m[r][q]; if (f != 0) for (int c = 0; c < 2 * kBands; ++c) m[r][c] -= f * m[q][c]; } }
-        for (int q = 0; q < kBands; ++q) for (int b = 0; b < kBands; ++b) mend[q][b] = (float)m[b][kBands + q]; ready = true;
+        for (int q = 0; q < kBands; ++q) for (int b = 0; b < kBands; ++b) mend[q][b] = none(b) ? 0 : (float)m[b][kBands + q]; ready = true;
     }
     struct Piece { float left = 0, len = .05f, away = 0, lift = 0; } piece[kBands][2]; uint32_t dice = 77; float roll() { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return (int32_t)dice / 2147483648.f; }
     float sr = 44100, amt = 0, wet = 0, shiftNow = 99; std::atomic<float> shownPos{0}; double pos = 0; bool fresh = false, ready = false;

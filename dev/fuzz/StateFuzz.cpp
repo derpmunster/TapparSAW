@@ -8,11 +8,11 @@
 using namespace engine;
 struct Dice { uint32_t s; uint32_t u() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; } };
 static bool play(Instrument& in, float& peak, Dice& g, int r) { // every third time while knobs and wheels move, at any sample rate (1.17)
-    static const double rates[] = {48000, 44100, 96000, 192000, 22050}; const bool turn = r % 3 == 0;
-    VoiceInput v; v.pitchCents = 6000; v.gainL = v.gainR = .5f; v.velocity = .8f; in.synth.setSampleRate(rates[r % 7 % 5]); int h = in.synth.noteOn(v);
+    static const double rates[] = {48000, 44100, 96000, 192000, 22050, 16000}; const bool turn = r % 3 == 0;
+    VoiceInput v; v.pitchCents = 6000; v.gainL = v.gainR = .5f; v.velocity = .8f; in.synth.setSampleRate(rates[r % 11 % 6]); int h = in.synth.noteOn(v);
     float L[256], R[256]; bool fin = true; for (int b = 0; b < 12; ++b) { if (turn) { for (int k = 0; k < 4; ++k) in.synth.set((int)(g.u() % NumParams), g.u() % 50 ? g.u() % 1001 / 1000.f : NAN); in.synth.setWheel(g.u() % 60 ? g.u() % 101 / 100.f : NAN); in.synth.setBend(g.u() % 60 ? g.u() % 201 / 100.f - 1 : INFINITY); in.synth.setPedal(g.u() & 1); }
         const int n = turn ? 1 + (int)(g.u() % 256) : 256; in.synth.render(L, R, n); for (int i = 0; i < n; ++i) { fin &= std::isfinite(L[i]) && std::isfinite(R[i]); peak = std::max(peak, std::fabs(L[i])); } if (b == 8) in.synth.noteOff(h); }
-    return fin;
+    return fin && !Synth::rescued.exchange(0);
 }
 int main(int argc, char** argv) {
     const int rounds = argc > 1 ? atoi(argv[1]) : 4000; Dice g{argc > 2 ? (uint32_t)atoi(argv[2]) : 12345u}; int bad = 0, loaded = 0; float peak = 0;

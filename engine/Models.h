@@ -10,6 +10,7 @@
 // Each model has six knobs named for what they do to the sound. Models know nothing of the plugin: the voice hands them a ModelIn.
 #pragma once
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -85,7 +86,13 @@ inline float exp2Fast(float x) {
 
 // The guitarist's fret hand, one per synth and shared by its voices (1.12). `jolt` is how hard the hands have just moved (0 to 1), which sets the strings that are not
 // played ringing (GuitarChamber), and `holding` whether any string is held now: between phrases the player keeps a hand on all of them (1.14).
-struct FretHand { float jolt = 0; bool holding = false; uint8_t finger = 0; float rest = 9; }; // `finger`: whose turn it is of a bassist's two; `rest`: seconds since the last stroke (1.16)
+// `finger`: whose turn it is of a bassist's two; `rest`: seconds since the last stroke (1.16). The voices play side by side on several cores, so what they leave here is atomic (1.17).
+struct FretHand {
+    std::atomic<float> jolt{0}, rest{9}; std::atomic<bool> holding{false}; std::atomic<uint8_t> finger{0};
+    void clear() { jolt = 0; rest = 9; holding = false; finger = 0; }
+    void shake(float x) { float was = jolt.load(std::memory_order_relaxed); while (was < x && !jolt.compare_exchange_weak(was, x, std::memory_order_relaxed)) {} } // the hardest move counts
+    int turn() { const int f = rest.load(std::memory_order_relaxed) > .45f ? 0 : finger.load(std::memory_order_relaxed); finger.store((uint8_t)(f ^ 1), std::memory_order_relaxed); rest.store(0, std::memory_order_relaxed); return f; }
+};
 
 // What the voice tells a model every control step.
 struct ModelIn {

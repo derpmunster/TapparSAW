@@ -38,10 +38,11 @@ public:
     void set(int p, float n) { if (p >= 0 && p < NumParams && n == n) norm[p] = std::clamp(n, 0.f, 1.f); } // what is no number changes nothing: it would never leave the sound again
     float get(int p) const { return norm[p]; }
 
+    static inline std::atomic<int> rescued{0}; // how often startOver() was needed, in all synths: the tests want none
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; rested = true; sounds = waits = false; dark = 0; std::fill(late, late + kAll, false); patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); pianoCase.prepare(s); guitarChamber.prepare(s); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; rested = true; sounds = waits = false; dark = 0; std::fill(late, late + kAll, false); patch.hand = &fretHand; fretHand.clear(); shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); pianoCase.prepare(s); guitarChamber.prepare(s); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
     double sampleRate() const { return patch.sr; }
-    void setTempo(double b) { if (b > 1) bpm = b; }
+    void setTempo(double b) { if (b > 1 && b < 1e4) bpm = b; }
     void setBend(float amount) { if (std::isfinite(amount)) bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
     void setWheel(float w) { if (std::isfinite(w)) wheel = w; } // 0..1, adds vibrato
     // Breath (CC 2) and expression (CC 11), 0..1: they play the held instruments softer and louder (1.11). Both are full until a controller sends them.
@@ -70,6 +71,7 @@ public:
     void setChops(const ChopSettings& c) { while (chopBusy.exchange(true, std::memory_order_acquire)) {} chopShared = c; chopVersion.fetch_add(1, std::memory_order_relaxed); chopBusy.store(false, std::memory_order_release); }
     ChopSettings chops() const { while (chopBusy.exchange(true, std::memory_order_acquire)) {} const ChopSettings c = chopShared; chopBusy.store(false, std::memory_order_release); return c; }
     void setTransport(bool playing, double beat) {
+        if (!(std::fabs(beat) < 1e8)) { playing = false; beat = 0; } // a place no song has: as if it stood still
         const double back = transBeat - beat, bars = 4 * std::round(back / 4); if (!playing || !transPlaying || back < -1) songLoops = 0; else if (back > .05) songLoops = bars > 0 && std::fabs(back - bars) < .3 ? songLoops + bars : 0; // a pattern that loops: a wave longer than it goes on
         transBeat = beat; transPlaying = playing; transFresh = true; songFresh = true;
     }
@@ -654,7 +656,7 @@ private:
     static constexpr int kBlock = 512, kSteps = kBlock / kStep;
 
     void block(float* L, float* R, int n, int remaining) {
-        settle(); rendered = counter; clock += n; fretHand.rest += (float)(n / patch.sr);
+        settle(); rendered = counter; clock += n; fretHand.rest = fretHand.rest + (float)(n / patch.sr); for (auto& w : waves) w.settle();
         const ImprintSlot::Play& map = imprint.use(!waits); patch.body = map.body.get();
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
@@ -705,10 +707,17 @@ private:
             for (int c = 0; c < 2; ++c) { float& x = c ? R[i] : L[i]; rest[c] += (x - rest[c]) * dcK; x -= rest[c]; } // nothing below hearing leaves the plugin
             hold(L[i], R[i], back); pk[0] = std::max(pk[0], std::fabs(L[i])); pk[1] = std::max(pk[1], std::fabs(R[i]));
         }
+        if (!std::isfinite(rest[0] + rest[1])) { startOver(); std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); pk[0] = pk[1] = 0; }
         if (waits || dark > 0) for (int i = 0, all = veil(); i < n; ++i) { dark = std::clamp(dark + (waits ? 1 : -1), 0, all); const float x = 1 - (float)dark / all, g = x * x * (3 - 2 * x); L[i] *= g; R[i] *= g; } // from one sound to the next
         { uint32_t w = scopeW.load(std::memory_order_relaxed); for (int i = 0; i < n; ++i) scope[w++ & (kScope - 1)].store(.5f * (L[i] + R[i]), std::memory_order_relaxed); scopeW.store(w, std::memory_order_release); }
         for (int c = 0; c < 2; ++c) { loud = std::max(loud, pk[c]); if (pk[c] > peak[c].load(std::memory_order_relaxed)) peak[c].store(pk[c], std::memory_order_relaxed); }
         quietFor = jobs == 0 && loud < 3e-6f ? quietFor + n : 0; sounds = quietFor == 0; for (bool l : late) sounds |= l;
+    }
+    // A sample that is no number stays in every filter it goes through, here and in the host's whole mixer. No way to one is known; should there be one, everything that sounds ends in that block, and the next key plays.
+    void startOver() {
+        ++rescued; flush(); fx.wake(); rested = true; over = 1; for (int c = 0; c < 2; ++c) lowS[c] = rest[c] = tilt[c][0] = tilt[c][1] = 0; lean[0] = lean[1] = lean[3] = 1; lean[2] = 0; lowAmt = gain = 0;
+        fretHand.clear(); std::fill(late, late + kAll, false);
+        for (auto& v : voices) v.active = false; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = early[i] = false; arp = Arp{}; chop = ChopRun{};
     }
     // From one sound to the next, see Change.
     std::atomic<int> change{0}; bool sounds = false, waits = false, late[kAll] = {}; int dark = 0; // change: 1 while a new sound is waiting, and 2 more for everyone who is still bringing one; dark: how far the old one has faded, in samples

@@ -27,7 +27,7 @@ public:
     using Job = void (*)(void* ctx, int index, int lane);
 
     ~Workers() { stop(); }
-    int lanes() const { return (int)threads.size() + 1; }
+    int lanes() const { return helpers.load(std::memory_order_acquire) + 1; }
 
     // Not for the audio thread. Safe to call again.
     void start() {
@@ -35,9 +35,11 @@ public:
         const int n = std::min(kMax, std::max(0, (int)std::thread::hardware_concurrency() - 1));
         quit = false;
         for (int i = 0; i < n; ++i) threads.emplace_back([this, i] { loop(i + 1); });
+        helpers.store(n, std::memory_order_release);
     }
     void stop() {
         if (threads.empty()) return;
+        helpers.store(0, std::memory_order_release);
         { std::lock_guard<std::mutex> g(m); quit = true; }
         cv.notify_all();
         for (auto& t : threads) t.join();
@@ -85,7 +87,7 @@ private:
             take(j, c, count, seen, lane);
         }
     }
-    std::vector<std::thread> threads;
+    std::vector<std::thread> threads; std::atomic<int> helpers{0}; // how many of them the audio thread may count on
     std::mutex m; std::condition_variable cv;
     bool quit = false; uint32_t generation = 0;
     Job job = nullptr; void* ctx = nullptr; int total = 0;

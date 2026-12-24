@@ -106,7 +106,7 @@ struct Guitar : GuitarKind {
         nbTap = {}; lowCut = 1 - std::exp(-6.2832f * 30 / (float)in.sr);
         lpK = K.electric ? GuitarPickup::toneK(k[3], in.sr) : 1; // Tone: the pot
         rings = true;
-        if (in.hand) in.hand->jolt = std::max(in.hand->jolt, (.3f + .7f * v) * (1 - palm)); // the pick and the landing finger shake the other strings too (1.14)
+        if (in.hand) in.hand->shake((.3f + .7f * v) * (1 - palm)); // the pick and the landing finger shake the other strings too (1.14)
     }
     // 1.16: the electric bass. Two fingers take turns, the second a shade softer and rounder; after a rest the first one starts. Human sets how far two strokes lie apart.
     void strikeBass(const Kind& K, const ModelIn& in, uint32_t seed, bool again) {
@@ -115,7 +115,7 @@ struct Guitar : GuitarKind {
         if (again && !str[cur].quiet()) { str[cur].fadeOut(.03f); cur ^= 1; }
         Modes& md = str[cur]; md.clear(); knock.clear(); hp = 0; wasUp = false; solid = true; lastHz = struckHz = in.hz; lastOct = 0; tap = 0; bite = 0; cents = resting = worn = 0; shelfG = wornG = 1;
         const float pick = k[0], mute = k[2], palm = std::clamp((mute - .3f) / .45f, 0.f, 1.f), dead = std::clamp((mute - .75f) / .25f, 0.f, 1.f), loose = (.4f + 1.2f * k[4]) * in.loose; humanAmt = k[4];
-        int turn = 0; if (in.hand) { FretHand& h = *in.hand; turn = h.rest > .45f ? 0 : h.finger; h.finger = (uint8_t)(turn ^ 1); h.rest = 0; }
+        const int turn = in.hand ? in.hand->turn() : 0;
         const float second = turn && pick < .55f ? 1.f : 0.f, up = turn && pick >= .55f && in.sweep == 0 ? 1.f : 0.f; // the other finger, or the pick coming back up
         x0 = 1.1f * std::pow(.1f + .9f * v, 1.55f) * K.level * std::exp2(.8f * loose * dice() - (.12f * second + .08f * up) * std::min(1.f, 2.5f * humanAmt)) * (1 - .5f * dead);
         const BassString::Hand hand = BassString::Hand::of(pick, k[1], v, palm, std::exp2(.15f * loose * dice() + .05f * second + in.reach), .5f * loose * dice() - .2f * second + .12f * up, .15f * loose * dice(), s);
@@ -131,8 +131,8 @@ struct Guitar : GuitarKind {
         // a hammer-on or pull-off: the note jumped under the hand within one step (not a slide, which moves a little every step), the string keeps ringing at the new length with a tap
         const float oct = lastHz > 0 ? std::log2(in.hz / lastHz) : 0;
         if (!in.up && in.slideRate <= 0 && std::fabs(oct) > .05f && std::fabs(lastOct) < .005f) { tap = x0 * .06f * humanAmt; tapFall = std::exp(-1 / (.006f * (float)in.sr)); } // a slide's fret steps bump instead (Humanizer)
-        if (in.up && !wasUp) { const float lift = solid ? in.stop : liftMul; str[0].slower(lift); str[1].slower(lift); if (in.hand) in.hand->jolt = std::max(in.hand->jolt, .35f); } // the finger lets go: this note's own lift
-        if (in.hand && !in.up) in.hand->holding = true;
+        if (in.up && !wasUp) { const float lift = solid ? in.stop : liftMul; str[0].slower(lift); str[1].slower(lift); if (in.hand) in.hand->shake(.35f); } // the finger lets go: this note's own lift
+        if (in.hand && !in.up) in.hand->holding.store(true, std::memory_order_relaxed);
         human.block(oct, in.up, wasUp, len, in.sr, rng, in.slideRate, in.stop); lastHz = in.hz; lastOct = oct; wasUp = in.up;
         const float hz = in.hz * human.pitchRatio() * std::exp2(sharp / 1200);
         for (int b = 0; b < 2; ++b) { str[b].tune(hz, in.sr, in.up, in.even); str[b].run(x, len, 1); }

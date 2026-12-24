@@ -69,7 +69,7 @@ struct GuitarChamber {
         // 1.14: a solid electric's other strings ring from the hands more than from the note: every pick and every landing or lifting finger shakes them
         // (in a real player's raw signal the open A, G and B sit 35 to 45 dB under the note), and when nothing is held a hand lies on all of them, so
         // that behind an amp a rest is a rest
-        float jolt = 0; bool held = true; if (hand) { jolt = solid ? hand->jolt : 0; held = hand->holding; hand->jolt = 0; hand->holding = false; } if (jolt > 0) shake = std::max(shake, jolt);
+        float jolt = 0; bool held = true; if (hand) { jolt = solid ? hand->jolt.load() : 0.f; held = hand->holding; hand->jolt = 0; hand->holding = false; } if (jolt > 0) shake = std::max(shake, jolt);
         const float lift = K.electric ? .03f : .07f * std::exp2(4 * std::max(0.f, .3f - mute) / .3f), still = !held ? std::exp(-1 / (lift * (float)sr)) : 1.f, shakeFall = std::exp(-1 / (.012f * (float)sr)), hiss = even ? std::sqrt((float)sr / 48000) : 1.f; // the hand comes down: 40 dB in a seventh of a second on an electric, a third on an acoustic
         // what kicks them is the stroke, not the held tone: the drive follows the signal only while it rises (a fast envelope over a slow one), with a
         // little of the steady tone left in, so a partial that lands on another string's pumps it a bit, as it does, without running away

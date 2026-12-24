@@ -29,7 +29,7 @@ void operator delete(void* p, size_t) noexcept { std::free(p); }
 void operator delete[](void* p, size_t) noexcept { std::free(p); }
 
 static int bad = 0;
-static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
+static void check(bool c, const char* s) { if (engine::Synth::rescued.exchange(0)) { printf("      a sample that is no number\n"); c = false; } printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
 using Buf = std::vector<float>;
 static double level(const Buf& b, double hz, size_t from, size_t n, int step = 2) { // one channel of interleaved stereo at 48 kHz
     std::complex<double> s = 0; for (size_t i = 0; i < n; ++i) { const double w = .5 - .5 * std::cos(2 * M_PI * i / n); s += (double)b[(from + i) * step] * w * std::polar(1., -2 * M_PI * hz * i / 48000); } return 4 * std::abs(s) / n; }

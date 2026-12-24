@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
                     const Note& n = t.notes[i];
                     for (size_t k = 0; k < held.size(); ++k) if (held[k].first == n.key) { y.noteOff(held[k].second); held.erase(held.begin() + (long)k); break; } // the same string struck again
                     VoiceInput v; v.velocity = n.vel; v.pitchCents = 100.f * n.key; v.gainL = v.gainR = .15f + .65f * n.vel * n.vel; int id = y.noteOn(v);
-                    if (id < 0) { id = y.oldest(); y.kill(id); for (int& x : ids) if (x == id) x = -1; for (size_t k = 0; k < held.size(); ++k) if (held[k].second == id) { held.erase(held.begin() + (long)k); break; } id = y.noteOn(v); } // every voice busy: the oldest goes, as in the plugin
+                    if (id < 0) { id = y.quietest(); y.kill(id); for (int& x : ids) if (x == id) x = -1; for (size_t k = 0; k < held.size(); ++k) if (held[k].second == id) { held.erase(held.begin() + (long)k); break; } id = y.noteOn(v); } // every voice busy: the oldest goes, as in the plugin
                     ids[i] = id;
                 } else if (w == 0) { if (ids[i] >= 0) { if (pedal) held.push_back({t.notes[i].key, ids[i]}); else y.noteOff(ids[i]); ids[i] = -1; } }
                 else if (w == 2) { pedal = true; y.setPedal(true); }

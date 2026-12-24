@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
     struct Key { int key; bool held, hung; }; std::vector<Key> keys(Synth::kVoices, Key{-1, false, false}); bool pedal = false; size_t at = 0;
     for (long i = 0; i < total;) {
         for (; at < ev.size() && (long)(ev[at].at * sr) <= i; ++at) { const Event& e = ev[at];
-            if (e.what == "on") { VoiceInput v; v.pitchCents = e.key * 100.f; v.gainL = v.gainR = .15f + .65f * e.vel * e.vel; v.velocity = e.vel; int id = s.noteOn(v); if (id < 0) { s.kill(s.oldest()); id = s.noteOn(v); } if (id >= 0) keys[id] = {e.key, true, false}; }
+            if (e.what == "on") { VoiceInput v; v.pitchCents = e.key * 100.f; v.gainL = v.gainR = .15f + .65f * e.vel * e.vel; v.velocity = e.vel; int id = s.noteOn(v); if (id < 0) { s.kill(s.quietest()); id = s.noteOn(v); } if (id >= 0) keys[id] = {e.key, true, false}; }
             else if (e.what == "off") { for (int id = 0; id < Synth::kVoices; ++id) if (keys[id].held && keys[id].key == e.key) { keys[id].held = false; if (pedal) keys[id].hung = true; else s.noteOff(id); break; } }
             else if (e.what == "pedal") { pedal = e.key != 0; s.setPedal(pedal); if (!pedal) for (int id = 0; id < Synth::kVoices; ++id) if (keys[id].hung) { keys[id].hung = false; s.noteOff(id); } } }
         const long next = at < ev.size() ? std::min(total, std::max(i + 1, (long)(ev[at].at * sr) + 1)) : total; const int n = (int)std::min<long>(64, next - i); s.render(&L[i], &R[i], n); i += n;

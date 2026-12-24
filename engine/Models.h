@@ -108,6 +108,7 @@ struct ModelIn {
     float loose = 1;      // the guitars (1.16): how much more or less than usual this stroke may differ from the last one
     float sweep = 0;      // the guitars (1.13): the stroke's sweep across six strings in ms, negative for an up stroke, 0 when the note is not strummed
     float scrape = 0;     // the guitars (1.16): the edge of the pick scrapes along the string for so many seconds
+    bool even = true;     // 1.17: partials fade alike at every sample rate (Modes::tune); off for projects from before
     int8_t tuning = 0;    // the guitars (1.13): 0 standard, 1 drop D, 2 DADGAD (kTuningOffsets); only six-string guitars listen
 };
 
@@ -145,14 +146,18 @@ struct Modes {
         for (int k = n; k < live; ++k) { re[k] = im[k] = cr[k] = ci[k] = side[k] = 0; ratio[k] = 1; held[k] = gone[k] = 0; }
     }
     // Strikes again: every partial gets `level` times its new start added to what still rings.
-    void tune(float hz, double rate, bool up) {
+    // `even` (1.17): over 48 kHz a partial fades as it does at 48. sinCycles is up to 3.5 millionths too long, and every sample multiplies that: at 48 kHz a low partial loses 1.5 dB a second less than it is told, which
+    // is how these instruments were fitted by ear and to recordings, but at 96 it was 3 and at 192 kHz 6, where a held note of a piano grew louder and louder. Projects from before keep what they had.
+    void tune(float hz, double rate, bool up, bool even = true) {
         up = up || fading;
         if (hz == tunedHz && up == damped && rate == sr) return;
-        tunedHz = hz; damped = up; sr = rate; const float per = (float)(1 / rate), top = .46f;
+        tunedHz = hz; damped = up; sr = rate; const float per = (float)(1 / rate), top = .46f, share = (float)(48000 / rate); even = even && rate > 48001;
         for (int k = 0; k < live; k += 4) {
             alignas(16) float t[4], d[4];
             for (int j = 0; j < 4; ++j) { const int i = k + j; t[j] = std::min(hz * ratio[i] * per, top); d[j] = std::exp(-(up ? gone[i] : held[i]) * per) * (hz * ratio[i] * per < top ? 1.f : 0.f); }
-            const F4 w = F4::load(t), r = F4::load(d); (r * sinCycles(w + F4(.25f))).store(cr + k); (r * sinCycles(w)).store(ci + k);
+            const F4 w = F4::load(t), c = sinCycles(w + F4(.25f)), s = sinCycles(w); F4 r = F4::load(d);
+            if (even) { const F4 v = w * F4(1 / share), c2 = sinCycles(v + F4(.25f)), s2 = sinCycles(v); r = r * (F4(1.5f) - F4(.5f) * (c * c + s * s)) * (F4(1.f) + F4(.5f * share) * (c2 * c2 + s2 * s2 - F4(1.f))); } // as long as it should be, times what 48 kHz adds in the same time
+            (r * c).store(cr + k); (r * s).store(ci + k);
         }
     }
     // Adds the partials' sum to out, times gain. Every 64 samples the top ones that have died away are dropped.
@@ -243,7 +248,7 @@ struct EPiano {
             ph[0] += len * f; ph[1] += len * fm1; ph[2] += len * f * apart; ph[3] += len * f * ratio2; for (double& q : ph) q -= std::floor(q);
             idx1 *= d1; idx2 *= d2; lev2 *= d3; env *= r;
         } else {
-            tine.tune(in.hz, in.sr, in.up); knock.tune(in.hz, in.sr, in.up); tine.run(x, len, 1); knock.run(y, len, 1);
+            tine.tune(in.hz, in.sr, in.up, in.even); knock.tune(in.hz, in.sr, in.up, in.even); tine.run(x, len, 1); knock.run(y, len, 1);
             if (kind == MReed) for (int i = 0; i < len; ++i) { const float u = std::clamp(x[i] * growl * (1 / .85f), -3.f, 3.f), s = .85f * u * (27 + u * u) / (27 + 9 * u * u); x[i] = .7f * s / (1 - s) / growl; }
             else for (int i = 0; i < len; ++i) { const float a = x[i] - pickA; x[i] = (std::exp(-a * a) - pickZ) * pickN; }
             for (int i = 0; i < len; ++i) x[i] += y[i];
@@ -297,7 +302,7 @@ struct Pluck {
         lowCut = 1 - std::exp(-6.2832f * 30 / (float)in.sr); rings = true;
     }
     void render(float* out, int len, const ModelIn& in, float gain) {
-        alignas(16) float x[16] = {}; str.tune(in.hz, in.sr, in.up); knock.tune(in.hz, in.sr, in.up); str.run(x, len, 1); knock.run(x, len, 1);
+        alignas(16) float x[16] = {}; str.tune(in.hz, in.sr, in.up, in.even); knock.tune(in.hz, in.sr, in.up, in.even); str.run(x, len, 1); knock.run(x, len, 1);
         if (noise > 1e-5f) for (int i = 0; i < len; ++i) { x[i] += noise * nb.next(rng.bi(), ng, nk); noise *= noiseFall; }
         for (int i = 0; i < len; ++i) { hp += (x[i] - hp) * lowCut; out[i] += gain * (x[i] - hp); }
         rings = !(str.quiet() && knock.quiet() && noise <= 1e-5f);

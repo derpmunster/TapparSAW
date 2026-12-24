@@ -39,7 +39,7 @@ public:
     float get(int p) const { return norm[p]; }
 
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; rested = true; sounds = waits = false; dark = 0; std::fill(late, late + kAll, false); patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; rested = true; sounds = waits = false; dark = 0; std::fill(late, late + kAll, false); patch.hand = &fretHand; fretHand = FretHand{}; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); pianoCase.prepare(s); guitarChamber.prepare(s); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1) bpm = b; }
     void setBend(float amount) { if (std::isfinite(amount)) bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
@@ -674,7 +674,7 @@ private:
         for (int i = 0; i < n; ++i) { L[i] = mixBuf[0][0][i]; R[i] = mixBuf[0][1][i]; }
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
         bool body = false; for (int l = 0; l < used; ++l) body |= bodies[l];
-        pianoCase.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins2], patch.sr, steps[0].v[Ins6], (int)steps[0].v[Mics], steps[0].v[O1Level] * steps[0].v[Ins5] / Piano::kind((int)steps[0].v[InsModel]).noise, patch.pedal > .5f); // the piano's case, one for all its strings (1.11.2)
+        pianoCase.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins2], patch.sr, steps[0].v[Ins6], (int)steps[0].v[Mics], steps[0].v[O1Level] * steps[0].v[Ins5] / Piano::kind((int)steps[0].v[InsModel]).noise, patch.pedal > .5f, steps[0].clean); // the piano's case, one for all its strings (1.11.2)
         guitarChamber.process(L, R, n, (int)steps[0].v[InsModel], steps[0].v[Ins4], steps[0].v[Ins3], patch.sr, &fretHand, steps[0].v[O1Oct] < 1.5f, steps[0].clean); // the guitar's box and its other strings ringing along, once for all its voices (1.12, round 5)
         // 3. effects and volume. After a rest nothing glides over from the sound before (1.17): a preset with a lower volume began with a tick
         const bool anew = rested && steps[0].clean; rested = false;

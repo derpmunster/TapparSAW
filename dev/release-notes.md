@@ -11,7 +11,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **Clean changes of preset:** the arrows, the Presets page or the Next button of your keyboard can come while a sound still rings. It fades out in a blink instead of bursting now and then, and the keys you hold play on in the new sound: a piano is struck, an arpeggio starts.
 - **Chords that stay in the key:** one held key and a pattern play a progression that fits.
 
-Loud chords stay clean on 73 more presets, the filter's Bite and Fuzz drives leave no false tones under high notes, a very quick tap on a key always sounds, the bass rings on under a pedal however many notes you play over it, the first note after you pick another preset has all its effects, noise and acoustic guitars are as loud at 96 kHz as at 48, and the acoustic pianos have a little more body. 1,343 presets.
+Loud chords stay clean on 73 more presets, the filter's Bite and Fuzz drives leave no false tones under high notes, a very quick tap on a key always sounds, the bass rings on under a pedal however many notes you play over it, the first note after you pick another preset has all its effects, noise, pianos and guitars sound at 96 and 192 kHz as they do at 48, and the acoustic pianos have a little more body. 1,343 presets.
 
 Projects from earlier versions sound as they did. If a song automates the filter type, a stack, or an LFO's shape, target or tempo, check that automation once: these lists are longer now.
 

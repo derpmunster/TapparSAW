@@ -135,10 +135,10 @@ struct Guitar : GuitarKind {
         if (in.hand && !in.up) in.hand->holding = true;
         human.block(oct, in.up, wasUp, len, in.sr, rng, in.slideRate, in.stop); lastHz = in.hz; lastOct = oct; wasUp = in.up;
         const float hz = in.hz * human.pitchRatio() * std::exp2(sharp / 1200);
-        for (int b = 0; b < 2; ++b) { str[b].tune(hz, in.sr, in.up); str[b].run(x, len, 1); }
+        for (int b = 0; b < 2; ++b) { str[b].tune(hz, in.sr, in.up, in.even); str[b].run(x, len, 1); }
         if (solid && !bass && struckHz > 0) shake(x, len, in.hz, (float)in.sr);
         if (riseT < 1) for (int i = 0; i < len; ++i) { if (riseWait > 0) { --riseWait; continue; } const float u = 1 - riseT; x[i] *= 1 - u * u * u * u * u; riseT = std::min(1.f, riseT + riseStep); } // ease-out quint: fast at first, easing into full level
-        knock.tune(in.hz, in.sr, in.up); knock.run(x, len, 1);
+        knock.tune(in.hz, in.sr, in.up, in.even); knock.run(x, len, 1);
         human.render(x, len, rng);
         if (tap > 1e-5f) { const float g = NoiseBand::coefG(2500, in.sr); for (int i = 0; i < len; ++i) { x[i] += tap * nbTap.next(rng.bi(), g, .6f); tap *= tapFall; } }
         for (int i = 0; i < len; ++i) { if (lpK < 1) { tone += (x[i] - tone) * lpK; x[i] = tone; } hp += (x[i] - hp) * lowCut; out[i] += gain * (x[i] - hp); }

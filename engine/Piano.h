@@ -193,8 +193,8 @@ struct Piano {
     void render(float* out, float* outS, int len, const ModelIn& in, float gain) { // out: the middle, outS: the side (1.11.2)
         alignas(16) float x[16] = {}, y[16] = {};
         if (foot != (in.pedal > .5f)) { foot = !foot; if (!in.up) freed(foot, in); }
-        for (int b = 0; b < 2; ++b) { str[b].tune(in.hz, in.sr, in.up); str[b].runStereo(x, y, len, 1); }
-        knock.tune(struckHz, in.sr, in.up); knock.runStereo(x, y, len, 1); // the board doesn't bend with the wheel
+        for (int b = 0; b < 2; ++b) { str[b].tune(in.hz, in.sr, in.up, in.even); str[b].runStereo(x, y, len, 1); }
+        knock.tune(struckHz, in.sr, in.up, in.even); knock.runStereo(x, y, len, 1); // the board doesn't bend with the wheel
         if (in.pedal > .5f) sincePedal = 0; else if (sincePedal < 1 << 28) sincePedal += len;
         if (in.up && !wasUp) letGo(in); wasUp = in.up;
         for (int j = 0; j < waiting;) if ((later[j].in -= len) <= 0) { const Later b = later[j]; later[j] = later[--waiting]; thud(b.level, b.hz, b.low, b.high); } else ++j;
@@ -232,9 +232,10 @@ struct Piano {
 // much; the upright has its dampers all the way up). It costs nothing without a piano.
 // 1.16: the pedal is heard here too, once for the whole piano: a breath as all the dampers leave their strings, which go on murmuring deep down, and a soft thud as they land (levels and spectrum from a recorded grand's).
 struct PianoCase {
-    static constexpr int kLen = 2048; std::vector<float> line = std::vector<float>(4 * kLen, 0.f); int pos = 0; float lp[4] = {}, mid[2] = {}, quiet = 0;
+    int len = 2048; std::vector<float> line = std::vector<float>(4 * 2048, 0.f); int pos = 0; float lp[4] = {}, mid[2] = {}, quiet = 0;
     static constexpr int kFree = 16; float zr[kFree] = {}, zi[kFree] = {}; // the undamped strings, MIDI 93 to 108
     Modes murmur, wood; Puff breath; Rng rng; bool pedalWas = false; // the pedal
+    void prepare(double sr) { int n = 2048; while (n < .0242 * sr) n *= 2; if (n != len) { len = n; line.assign(4 * n, 0.f); pos = 0; } } // the longest path is 24 ms: until 1.16 it was cut at 2048 samples, too short from 88.2 kHz on
     void clear() { std::fill(line.begin(), line.end(), 0.f); std::fill(lp, lp + 4, 0.f); mid[0] = mid[1] = quiet = 0; std::fill(zr, zr + kFree, 0.f); std::fill(zi, zi + kFree, 0.f); murmur.clear(); wood.clear(); breath = Puff(); }
     void pedal(bool down, float level, int model, double sr) {
         if (down) { murmur.clear(); for (int j = 0; j < 8; ++j) { const float hz = 33 * std::exp2(.4f * j + .15f * rng.bi()), o = std::log2(hz / 62); murmur.rising = 1 - std::exp(-1 / (.03f * (float)sr)); murmur.add(hz / 440, level * kDown * std::pow(10.f, -(o < 0 ? 9 : 6) * std::fabs(o) / 20) * std::exp2(.8f * rng.bi()), 6.9f / 4, 6.9f / .3f, .5f * rng.bi(), .5f * rng.bi()); }
@@ -248,12 +249,12 @@ struct PianoCase {
     static constexpr float kDown = .004f, kBreath = .006f, kLand = .003f;
 #endif
     // `noise`: the Noise knob against its middle, times the instrument's level; `down`: the sustain pedal
-    void process(float* L, float* R, int n, int model, float body, double sr, float resonance = 0, int mics = 2, float noise = 0, bool down = false) {
+    void process(float* L, float* R, int n, int model, float body, double sr, float resonance = 0, int mics = 2, float noise = 0, bool down = false, bool even = true) {
         if (down != pedalWas) { pedalWas = down; if (familyOf(model) == FamPiano && noise > 0) pedal(down, noise * std::pow(10.f, micPlace(mics).pedal / 20), model, sr); }
-        if (!murmur.quiet() || !wood.quiet() || !breath.quiet()) { murmur.tune(440, sr, !down); wood.tune(440, sr, false); for (int at = 0; at < n; at += 16) { alignas(16) float x[16] = {}, y[16] = {}; const int len = std::min(16, n - at); murmur.runStereo(x, y, len, 1); wood.runStereo(x, y, len, 1); breath.add(x, y, len, 0, rng); for (int i = 0; i < len; ++i) { L[at + i] += x[i] + y[i]; R[at + i] += x[i] - y[i]; } } }
+        if (!murmur.quiet() || !wood.quiet() || !breath.quiet()) { murmur.tune(440, sr, !down, even); wood.tune(440, sr, false, even); for (int at = 0; at < n; at += 16) { alignas(16) float x[16] = {}, y[16] = {}; const int now = std::min(16, n - at); murmur.runStereo(x, y, now, 1); wood.runStereo(x, y, now, 1); breath.add(x, y, now, 0, rng); for (int i = 0; i < now; ++i) { L[at + i] += x[i] + y[i]; R[at + i] += x[i] - y[i]; } } }
         if (familyOf(model) != FamPiano) { if (quiet > 0) { std::fill(line.begin(), line.end(), 0.f); std::fill(zr, zr + kFree, 0.f); std::fill(zi, zi + kFree, 0.f); quiet = 0; } return; }
         const CaseWalls& walls = CaseWalls::of(model); int d[4]; float g[4];
-        for (int j = 0; j < 4; ++j) { d[j] = std::clamp((int)(walls.ms[j] * .001 * sr), 8, kLen - 1); g[j] = std::pow(10.f, -3 * d[j] / (float)sr / walls.ring); }
+        for (int j = 0; j < 4; ++j) { d[j] = std::clamp((int)(walls.ms[j] * .001 * sr), 8, (even ? len : 2048) - 1); g[j] = std::pow(10.f, -3 * d[j] / (float)sr / walls.ring); }
         const float a = 1 - std::exp(-6.2832f * walls.damp / (float)sr), wet = CaseWalls::wet(body, mics), box = walls.box, bm = 1 - std::exp(-6.2832f * 500 / (float)sr);
         float cr[kFree], ci[kFree], gi = 0; const bool free = model == MGrand && resonance > .01f;
         if (free) { const float tau = .45f; const float rr = std::exp(-6.9f / tau / (float)sr); gi = (1 - rr) * .25f * resonance;
@@ -262,12 +263,12 @@ struct PianoCase {
             if (free) { const float x = gi * (L[i] + R[i]); float o = 0, p = 0;
                 for (int j = 0; j < kFree; ++j) { const float a2 = zr[j] * cr[j] - zi[j] * ci[j] + x; zi[j] = zr[j] * ci[j] + zi[j] * cr[j]; zr[j] = a2; (j & 1 ? o : p) += zi[j]; }
                 L[i] += .7f * p + .3f * o; R[i] += .3f * p + .7f * o; }
-            float y[4]; for (int j = 0; j < 4; ++j) { y[j] = line[j * kLen + ((pos - d[j]) & (kLen - 1))]; lp[j] += (y[j] - lp[j]) * a; y[j] = lp[j] * g[j]; }
+            float y[4]; for (int j = 0; j < 4; ++j) { y[j] = line[j * len + ((pos - d[j]) & (len - 1))]; lp[j] += (y[j] - lp[j]) * a; y[j] = lp[j] * g[j]; }
             const float h = .5f * (y[0] + y[1] + y[2] + y[3]);
-            line[0 * kLen + pos] = y[0] - h + L[i]; line[1 * kLen + pos] = y[1] - h + R[i]; line[2 * kLen + pos] = y[2] - h + L[i]; line[3 * kLen + pos] = y[3] - h + R[i];
+            line[0 * len + pos] = y[0] - h + L[i]; line[1 * len + pos] = y[1] - h + R[i]; line[2 * len + pos] = y[2] - h + L[i]; line[3 * len + pos] = y[3] - h + R[i];
             float oL = .5f * (y[0] - y[3]), oR = .5f * (y[1] - y[2]);
             mid[0] += (oL - mid[0]) * bm; mid[1] += (oR - mid[1]) * bm; oL += box * mid[0]; oR += box * mid[1]; // the upright's box: fuller below 500 Hz
-            L[i] += wet * oL; R[i] += wet * oR; pos = (pos + 1) & (kLen - 1); quiet = 1;
+            L[i] += wet * oL; R[i] += wet * oR; pos = (pos + 1) & (len - 1); quiet = 1;
         }
     }
 };

@@ -119,8 +119,9 @@ public:
     }
     tresult PLUGIN_API process(ProcessData& data) override {
         Lock l(m); const int total = data.numSamples > 0 ? (int)data.numSamples : 0; int moving = 0; ++blocks; ran = clock();
+        if (fresh > 0) { fresh -= std::max(total, 64); opened = clock(); } const bool own = justOpened() && !(data.processContext && (data.processContext->state & ProcessContext::kPlaying)); // a kit that the host sends now is its own idea
         if (data.inputParameterChanges) for (int rank = 0; rank < 3; ++rank) for (int32 i = 0, n = data.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = data.inputParameterChanges->getParameterData(i)) {
-            Line x{q, q->getParameterId(), -1, q->getPointCount(), -1}; const int p = pid(x.id); if (p < 0 && x.id != kKitParam) continue;
+            Line x{q, q->getParameterId(), -1, q->getPointCount(), -1}; const int p = pid(x.id); if (p < 0 && (x.id != kKitParam || own)) continue;
             if (rank != (x.id == kKitParam ? 0 : x.id == kFxId ? 1 : 2)) continue; // a kit first, then an FX state, then the knobs: at the same sample a knob goes where it is drawn, not where the kit had it
             x.next(); if (!x.open()) continue; x.was = -1; x.glides = glides(p);
             if (x.glides) { x.from = d.get(p); if (x.count == 1 && x.at <= 0 && movedIn[p] == blocks - 1) x.at = total - 1; movedIn[p] = blocks; } // a host that sends one value for each block: as long as they keep coming, the knob arrives at the block's end
@@ -171,7 +172,7 @@ public:
         std::vector<uint8_t> data(size); const TSize got = r.readRaw(data.data(), size);
         if (got <= 0 || !nb::loadState(d, data.data(), (size_t)got)) return kResultFalse;
         int32_t list[2] = {}; if (got >= (TSize)sizeof list) std::memcpy(list, data.data() + got - sizeof list, sizeof list); if (list[0] == kListTag && list[1] >= 0 && list[1] < nb::kNumFactoryKits) listed = list[1];
-        sync();
+        fresh = (int)rate; opened = clock(); sync();
         if (componentHandler) componentHandler->restartComponent(kParamValuesChanged);
         return kResultOk;
     }
@@ -179,7 +180,7 @@ public:
         if (!std::isfinite(v)) return kInvalidArgument;
         if (id != kKitParam && id != kFxId) { if (pid(id) >= 0 && resting() && std::fabs(v - getParamNormalized(id)) > 1e-6) d.set(pid(id), (float)v); return SingleComponentEffect::setParamNormalized(id, v); }
         // A kit or an FX state brings every other value along, so (1.0.14) the host reads them all again, whoever put it in: its list here, or its automation in process, which may have been first
-        if (synced == d.revision) { if (id == kKitParam) pick(kitOf(v)); else d.setByHost(nb::kFxParam, (float)v); }
+        if (synced == d.revision) { if (id == kKitParam) { if (justOpened()) return kResultOk; pick(kitOf(v)); } else d.setByHost(nb::kFxParam, (float)v); }
         const tresult r = SingleComponentEffect::setParamNormalized(id, v); bool old = synced != d.revision; for (int i = 0; i < nb::kNumParams && !old; ++i) old = std::fabs(getParamNormalized(vid(i)) - d.get(i)) > 1e-4;
         if (old) readAgain(); return r;
     }
@@ -196,6 +197,11 @@ public:
     void resized(int w, int h) override;
     bool paramMenu(int p, PanelWindow& w, int x, int y) override;
     struct View; View* view = nullptr;
+
+    // 1.0.14: Cubase sends an instrument a program of its own accord once it has opened a project, and others do so too. It needn't be the kit the project was saved with, and it would replace your own. So while the
+    // song stands a kit from the host counts for nothing in the first second of sound after a project was opened, and for a second behind it, when the same value comes to setParamNormalized. In a song that plays it counts always
+    bool justOpened() const { return clock() - opened < 1000; }
+    std::atomic<int64_t> opened{-100000}; std::atomic<int> fresh{0}; // ms, and the samples that are left of that first second
 
     REFCOUNT_METHODS(SingleComponentEffect)
 
@@ -222,7 +228,6 @@ private:
     bool resting() const { return clock() - ran > 500; } // ms
     static int64_t clock() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
     std::atomic<int64_t> ran{-1000};
-
     static constexpr int32_t kListTag = 0x3154534C; // "LST1"
     std::atomic<int> listed{0}; int synced = -1; // the kit that the host's list shows: the one that is in, or the last factory kit before your own. And the drums' revision when the host last read every value
     struct Told { float value; uint64_t at; bool any; }; Told told[nb::kNumParams] = {}; std::atomic<uint64_t> played{0}; // what the window told the host last, for each knob, and when: in samples of sound since the start

@@ -24,7 +24,7 @@ static TFruityPlugInfo gInfo;
 static TFruityPlugInfo* plugInfo() {
     gInfo.SDKVersion = CurrentSDKVersion;
     gInfo.LongName = gInfo.ShortName = (char*)"TapparSAW";
-    gInfo.Flags = FPF_Type_FullGen;
+    gInfo.Flags = FPF_Type_FullGen | FPF_CantSmartDisable; // FL's Smart disable stops asking a quiet plugin for sound, but a phrase or an arpeggio on Hold must go on after a long rest, and Play and the keyboard in the window start without a note of FL's (1.17). Quiet, this one falls asleep by itself
 #ifdef __APPLE__
     gInfo.Flags |= 1 << 27; // FPF_MacNeedsNSView: newer than the public SDK header we build with
 #endif

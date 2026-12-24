@@ -94,7 +94,7 @@ int main(int argc, char** argv) {
     HMODULE dll = LoadLibraryA(argv[1]); if (!dll) { printf("load failed %lu\n", GetLastError()); return 2; }
     auto make = (TFruityPlug * (_stdcall*)(TFruityPlugHost*, TPluginTag)) GetProcAddress(dll, "CreatePlugInstance");
     Host h{}; h.HostVersion = 26001007; plug = make(&h, 42);
-    check(plug && plug->HostTag == 42 && !strcmp(plug->Info->LongName, "TapparSAW") && (plug->Info->Flags & FPF_NewVoiceParams), "plugin created");
+    check(plug && plug->HostTag == 42 && !strcmp(plug->Info->LongName, "TapparSAW") && (plug->Info->Flags & FPF_NewVoiceParams), "plugin created"); check((plug->Info->Flags & FPF_CantSmartDisable) != 0, "FL's Smart disable leaves it alone: it falls asleep by itself");
     plug->Dispatcher(FPD_SetSampleRate, 0, 48000); float bpm = 120; int tv; memcpy(&tv, &bpm, 4); plug->ProcessEvent(FPE_Tempo, tv, 0);
     setp("Osc 1 Detune", 0); setp("Osc 1 Mix", 0); setp("Drift", 0); setp("Filter Cutoff", 1); setp("Filter Envelope", .5f);
     IStream* clean; CreateStreamOnHGlobal(nullptr, TRUE, &clean); plug->SaveRestoreState(clean, TRUE); // a plain saw, for checks that need to know the sound

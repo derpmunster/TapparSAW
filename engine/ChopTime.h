@@ -39,5 +39,5 @@ inline void chopSway(ChopNote* out, int n, float beats, float u, long pass, cons
         const float s0 = of[i] < 0 ? bent(at) : by[j], s1 = bent(end); x.at = std::clamp(at + s0, 0.f, std::max(at, beats - .01f * u)); x.len = std::max(.02f * u, end + s1 - x.at); if (x.str == kChopFoot) continue;
         const bool dead = x.str && chopKind(x) == kPlayChk; // a dead stroke is soft enough as it is, and what is soft already is only a little softer
         const float v = x.vel * (dead ? 1.f : std::pow(std::max(.7f, loud[of[i]] / mean), apart * much)) * along(swell, at / bar, whole); x.vel = std::clamp(v, .05f, 1.f); }
-    std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
+    inOrder(out, n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
 }

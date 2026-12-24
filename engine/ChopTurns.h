@@ -30,7 +30,7 @@ struct ChopTurns {
     static bool onBeat(float at) { const float q = at / 12; return std::fabs(q - std::round(q)) < .06f; }
     // the strokes: what starts at the same time
     void gather() {
-        std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at != b.at ? a.at < b.at : a.str < b.str; }); m = 0;
+        inOrder(out, n, [](const ChopNote& a, const ChopNote& b) { return a.at != b.at ? a.at < b.at : a.str < b.str; }); m = 0;
         for (int i = 0; i < n;) { int j = i; Hit h{out[i].at, 0, 0, i, i, false, true, true, false, false};
             for (; j < n && out[j].at < out[i].at + .05f; ++j) { const ChopNote& x = out[j]; const int k = chopKind(x); h.stop = std::max(h.stop, x.at + x.len); h.vel = std::max(h.vel, x.vel); h.strum |= chopStrummed(x) && k != kPlayChk; h.dead &= k == kPlayChk; h.palm &= (x.how >> 3 & 3) > 0 && k != kPlayChk && k != kPlayBend; h.tied |= k == kPlayHammer || k == kPlaySlide || k == kPlayBend || (k == kPlayPick && (x.how >> 5 & 1)); h.harm |= k == kPlayHarmonic || chopScrapes(x); }
             h.to = j; hit[m++] = h; i = j; }

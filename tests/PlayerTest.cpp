@@ -1,7 +1,10 @@
 // The standalone app's player, without Windows: MIDI in, sound out. Exit code = number of failed checks.
+#include <atomic>
 #include <complex>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
+#include <new>
 #include <thread>
 #include <vector>
 #include "../app/Player.h"
@@ -14,6 +17,16 @@ void remember(const char*, int) {}
 std::vector<std::string> midiInputs() { return {}; }
 std::vector<std::string> flMidiInputs() { return {}; }
 }
+
+// While a thread makes sound it may not ask the system for memory: on a busy PC the answer can take too long, and that crackles. Requests are counted here
+static thread_local bool sounding = false; static std::atomic<int> asked{0};
+static void* have(size_t n) { if (sounding) ++asked; if (void* p = std::malloc(n ? n : 1)) return p; throw std::bad_alloc(); }
+void* operator new(size_t n) { return have(n); }
+void* operator new[](size_t n) { return have(n); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, size_t) noexcept { std::free(p); }
+void operator delete[](void* p, size_t) noexcept { std::free(p); }
 
 static int bad = 0;
 static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); if (!c) ++bad; }
@@ -80,6 +93,13 @@ int main() {
       check(next == up2 && let == up2 && cur() == up, "a button taught as Next or Previous preset steps once for each press");
       controls::button(0, 22); r.p->midi(msg(0xB0, 21, 127)); r.run(480); check(cur() == up && controls::state().jump[1] == -1, "and a button taught again for the other direction leaves only that one");
       controls::button(0, -1); controls::button(1, -1); }
+
+    { // every third preset and every phrase, held for a moment, at a tempo at which a phrase starts over soon (1.17)
+      std::atomic<int> next{0}; std::vector<std::thread> t; for (unsigned c = 0; c < std::max(1u, std::thread::hardware_concurrency()); ++c) t.emplace_back([&] {
+          auto p = std::make_unique<Player>(); p->start(24000); Synth& s = p->ins.synth; Buf out(960); auto run = [&](int blocks) { for (int b = 0; b < blocks; ++b) { sounding = true; p->render(out.data(), 480, 2); sounding = false; } };
+          for (int k; (k = next++) < kNumPresets + kNumChops;) { if (k < kNumPresets) { if (k % 3) continue; p->ins.loadPreset(k); } else { ChopSettings a; a.on = 1; a.chop = k - kNumPresets; a.flair = k & 1; s.set(SeqOn, 0); s.setChops(a); }
+              s.setTempo(300); p->midi(msg(0x90, 45, 100)); p->midi(msg(0x90, 57, 80)); run(15); p->midi(msg(0xB0, 1, k & 127)); run(30); p->midi(msg(0x80, 45, 0)); p->midi(msg(0x80, 57, 0)); run(5); } });
+      for (auto& x : t) x.join(); printf("      %d presets and %d phrases: %d requests for memory\n", kNumPresets / 3, kNumChops, asked.load()); check(asked == 0, "making sound never asks the system for memory"); }
 
     return bad;
 }

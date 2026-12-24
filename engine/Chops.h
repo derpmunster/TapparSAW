@@ -34,6 +34,8 @@ struct ChopNote { float at, len; int8_t deg, alt; float vel; uint8_t str = 0, ho
 // open string left to ring.
 // `key` (1.16): on a guitar or a bass, the key whose note this is, on the instrument's own strings (ChopNeck); -1 on anything else.
 // `reach` (1.16): how far along the string the picking hand is, in 64ths of an octave: up towards the neck, down towards the bridge. `quick`: how much faster this stroke crosses the strings, in 32nds of a doubling.
+// A stable sort for the audio thread (1.17): std::stable_sort asks the system for memory, this never does. A phrase's notes are nearly in order already, so it is as quick
+template <class Before> void inOrder(ChopNote* a, int n, Before before) { for (int i = 1; i < n; ++i) if (before(a[i], a[i - 1])) { const ChopNote x = a[i]; int j = i; do { a[j] = a[j - 1]; --j; } while (j > 0 && before(x, a[j - 1])); a[j] = x; } }
 enum { kPlayPick, kPlayDown, kPlayUp, kPlayChk, kPlayHammer, kPlaySlide, kPlayHarmonic, kPlayBend };
 inline int chopKind(const ChopNote& x) { return x.how & 7; }
 inline bool chopScrapes(const ChopNote& x) { return (x.how & 31) == (kPlayChk | 2 << 3); } // in a lick: the edge of the pick along a damped string, for as long as the note is
@@ -186,7 +188,7 @@ inline int chopOnNeck(ChopNote* out, int n, const ChopSettings& s, const ChopInf
 inline void chopOnLine(ChopNote* out, int n, float beats, float step, float soon) {
     bool moved = false; for (float line = step; line < beats - .01f; line += step) { float first = line; for (int i = 0; i < n; ++i) if (out[i].str != kChopFoot && (!out[i].str || chopKind(out[i]) != kPlayChk) && out[i].at > line - soon) first = std::min(first, out[i].at);
         if (first < line) { moved = true; for (int i = 0; i < n; ++i) if (out[i].at >= first && out[i].at < line + soon) out[i].at += line - first; } }
-    if (moved) std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
+    if (moved) inOrder(out, n, [](const ChopNote& a, const ChopNote& b) { return a.at < b.at; });
 }
 // How loud most of a pass's notes are.
 inline float chopUsual(const ChopNote* n, int count) { float v[kChopMost]; int k = 0; for (int i = 0; i < count && k < kChopMost; ++i) if (n[i].str != kChopFoot) v[k++] = n[i].vel; if (!k) return .8f; std::nth_element(v, v + (k - 1) / 2, v + k); return v[(k - 1) / 2]; }

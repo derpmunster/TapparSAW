@@ -48,7 +48,7 @@ inline bool chopOnPiano(const ChopSettings& s, bool piano, float vary) { return 
 inline int chopPianoPart(ChopNote* out, int n, int most, ChopNote* foot, int& feet, ChopInfo& part, int pc, int home, int scale, float end, uint32_t seed, int index, long take, float vary) {
     const char style = chopStyle(part); const int role = part.role; ChopDice d{chopHash(seed, (uint32_t)index, (uint32_t)take, 431)}; d.next(); const float wide = std::min(1.5f, 2 * vary), calm = style == 'm' || style == 'h' ? .55f : style == 'g' ? .8f : 1.f; // how freely a chord spreads: a club chord hardly
     part.inst = kLickKeys; part.root = (uint8_t)(((pc % 12) + 12) % 12); part.scale = (uint8_t)scale; part.major = !chopMinor(scale); part.loose = style == 'm' ? 7 : style == 'h' ? 8 : style == 'g' ? 10 : 13;
-    std::stable_sort(out, out + n, [](const ChopNote& a, const ChopNote& b) { return a.at != b.at ? a.at < b.at : a.deg * 4 + a.alt < b.deg * 4 + b.alt; });
+    inOrder(out, n, [](const ChopNote& a, const ChopNote& b) { return a.at != b.at ? a.at < b.at : a.deg * 4 + a.alt < b.deg * 4 + b.alt; });
     static thread_local int key[kChopMost]; float middle = 0; for (int i = 0; i < n; ++i) { key[i] = home + chopSemis(out[i].deg, scale, out[i].alt); middle += (float)key[i] / (float)std::max(1, n); }
     static const float place[4] = {1.04f, .86f, .96f, .89f}, beats[4] = {1.03f, .95f, 1, .96f}; int chords = 0, bound = 0, strokes = 0;
     for (int i = 0; i < n;) { int j = i; while (j < n && out[j].at - out[i].at < .1f) ++j; const int many = j - i, top = key[j - 1]; const float next = j < n ? out[j].at : end + out[0].at, gap = next - out[i].at; const int q = (int)std::lround(out[i].at / 3) & 3, beat = (int)(out[i].at / 12 + .02f) & 3;

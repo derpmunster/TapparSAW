@@ -1,0 +1,25 @@
+# preset|phrase|what is played|what the new one does differently
+Rolling Sixteenths|seq trance|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. The accents fall between the kicks, an octave at the end of the bar
+Trance Bassline|seq trance|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. It leaves room for the kick
+Octave Disco|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Offbeat Bounce|seq trance|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Bass Chase|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Night Arp Bass|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Less echo
+Jump Up Bounce|seq jump|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Electro Robot|seq bass|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Pulse Runner|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Half the echo, without lows
+Uplift Two|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Wider, half the echo, without lows
+Rave Riff|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Less dirt, half the echo
+Chord Runner|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Every step plays the chord that belongs to the key: minor, major, major, minor
+Euro Riff|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Wider, half the echo, without lows
+Arcade Run|seq chop|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Disco Chops|seq chop|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Future Bounce|seq chop|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Clean Arp|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars
+Orbit Run|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Wider, less echo
+Infinite Loop|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Less echo
+Horizon Run|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Less echo
+Trance Ladder|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Wider, less echo
+Hard Arp|seq lead|One key held for eight bars, alone first|A slow filter wave over four bars, and the last two beats change every four bars. Less dirt and echo
+Gate Eighths|seq gate|Two chords held, four bars each, alone first|A slow filter wave over four bars. Wider, less echo
+Sidechain Wash|seq gate|Two chords held, four bars each, alone first|A slow filter wave over four bars

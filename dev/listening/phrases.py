@@ -269,6 +269,12 @@ PHRASES = {
     'held box': (120, 32, 1.8, line([(0, 31.95, 38, .78)]), [], [short(16, 32), tips(16, 32)]),
     'held engine': (138, 32, 2.6, line([(0, 31.95, 57, .78)]), [], [short(16, 32), tips(16, 32)]),
     'held gate': (128, 32, 2.6, held([(57, 60, 64), (53, 57, 60)], beats=16, vel=.7), [], [short(16, 32), tips(16, 32)]),
+    'seq trance': (136, 32, 1.6, line([(0, 31.95, 33, .78)]), [], [short(8, 32), tips(16, 32)]),  # patterns: one key held for eight bars, alone first
+    'seq bass': (124, 32, 1.6, line([(0, 31.95, 33, .78)]), [], [short(8, 32), tips(16, 32)]),
+    'seq jump': (172, 32, 1.4, line([(0, 31.95, 33, .78)]), [], [broken(8, 32), snare(8, 32), tips(16, 32)]),
+    'seq lead': (134, 32, 2.6, line([(0, 31.95, 57, .78)]), [], [short(8, 32), tips(16, 32)]),
+    'seq chop': (122, 32, 2.2, line([(0, 31.95, 57, .78)]), [], [short(8, 32), tips(16, 32)]),
+    'seq gate': (126, 32, 3.4, held([(57, 60, 64), (53, 57, 60)], beats=16, vel=.7), [], [short(16, 32), tips(16, 32)]),
 }
 for n, k in (('hard turn', quick), ('sub roll', short), ('rave box', short), ('square stabs', short)):  # the same notes with the shorter kicks
     t = PHRASES[n]; PHRASES[n + ' two'] = (*t[:5], [k(8, 32, 33, .3 if n == 'sub roll' else .34 if k is short else .4), t[5][1]])

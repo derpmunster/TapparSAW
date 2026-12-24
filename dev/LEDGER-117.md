@@ -231,3 +231,12 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - `tools/site_116.py` is `tools/site.py` now and takes the list as an argument; 1.16's list still plays the same 39 sounds in 6:11.
 - **Release notes, README** and the guide's texts are written for 1,343 presets. On Acid 24 the window calls the Velocity knob Accent, and the guide's text says so now.
 - Both window tests again after the new number: FL 135 passed, Mac 29 passed.
+
+### 2026-12-24, 02:05 to 02:30 UTC: patterns that repeat the same bar, the code read once more
+
+- **How much a pattern changes from bar to bar** (`dev/bench/patterns117.cpp`, 14 s for all 224 presets with one): brightness over eight bars of one held key. In the 33 he has taken it travels .42 octaves in the middle, in all others .11 (leads), .12 (plucks), .16 (basses, synths) and .24 (pads). Sixteen of them play the same bar to the last sample or nearly so. "Still too monotonous" was his word for exactly that (Tech Roller, 2026-12-23), and what he took in its place each time had a filter that dives over the bars.
+- **Twenty-four of the stillest** as pairs (`patterns-one.txt`, `patterns-one-page.txt`): eight basses, five leads, three synths, six plucks, two gates. A filter wave over four bars that follows the song, started lower so that the top stays where it is now (.4 to 1.4 octaves of travel, before 0 to .12), less echo and that without lows, and Fill every four bars except on the gates. `Rolling Sixteenths` and `Trance Bassline` had sixteen equal steps and get accents between the kicks. `Chord Runner` plays the chords of the key instead of minor on every step.
+- Left alone: patterns on sounds that imitate something struck or blown, low basses without overtones, chip sounds that are meant to stand still, and everything in the site reel.
+- **All code from 1.16 to 1.17 read once more** (engine, window; 1,190 lines of changes): nothing to repair.
+- **What a preset costs**: a chord of six takes 2.5 % of one core of this machine in the middle and 5.1 % at most (`Bronze Mist`), a bass or a lead .9 %.
+- **Waiting for his ear**: 81 sounds now, in six rounds (18 of the acid pack, 24 leads, 15 pads and synth strings, 24 patterns).

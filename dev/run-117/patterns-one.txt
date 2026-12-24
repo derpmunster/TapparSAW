@@ -1,0 +1,29 @@
+# patterns: of 224 presets that play their own, these repeat the same bar most (their brightness moves .00 to .12 octaves over eight bars; in the ones the owner has taken .42).
+# A slow filter wave that follows the song, less echo and that without lows, and Fill every four bars, which he took on all four sounds he heard with it
+Rolling Sixteenths@new|Pattern=0- 0 0! 0- 0- 0 0! 0- 0- 0 0! 0- 0- 0 12! 0-|Cutoff=165|FEnv=.42|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|SeqFill=2
+Trance Bassline@new|Pattern=. 0 0! 0 . 0 0! 0 . 0 0! 0 . 12 0! 0|Cutoff=540|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
+Octave Disco@new|Cutoff=300|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
+Offbeat Bounce@new|Cutoff=190|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
+Bass Chase@new|Cutoff=430|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.36|SeqFill=2
+Night Arp Bass@new|Cutoff=620|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|DlMix=.14|SeqFill=2
+Jump Up Bounce@new|Cutoff=370|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|SeqFill=2
+Electro Robot@new|Cutoff=1150|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
+Pulse Runner@new|Cutoff=1750|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DlMix=.15|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2
+Uplift Two@new|Cutoff=1820|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|O1Sep=.5|DlMix=.16|DlFilter=3|DlCut=600|RvAir=.8|SeqFill=2
+Rave Riff@new|Cutoff=1610|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DistMix=.18|DlMix=.14|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2
+Chord Runner@new|O1Stack=9|Cutoff=2030|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|RvAir=.8|SeqFill=2
+Euro Riff@new|Cutoff=1960|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.475|O1Sep=.5|DlMix=.15|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2
+Arcade Run@new|Cutoff=2900|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
+Disco Chops@new|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
+Future Bounce@new|Cutoff=1600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|RvAir=.8|SeqFill=2
+Clean Arp@new|Cutoff=203|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|RvAir=.8|SeqFill=2
+Orbit Run@new|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|O1Sep=.5|DlMix=.16|DlFilter=3|DlCut=600|RvAir=.8|SeqFill=2
+Infinite Loop@new|Cutoff=413|L3To=4|L3Wave=1|L3Sync=12|L3Amt=0.495|DlMix=.18|RvAir=.8|SeqFill=2
+Horizon Run@new|Cutoff=413|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DlMix=.18|RvAir=.8|SeqFill=2
+Trance Ladder@new|Cutoff=413|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.515|O1Sep=.5|DlMix=.16|DlFilter=3|DlCut=600|RvAir=.8|SeqFill=2
+Hard Arp@new|Cutoff=245|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DistMix=.07|DlMix=.14|SeqFill=2
+Gate Eighths@new|Cutoff=1800|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|O1Sep=.5|DlMix=.14|RvAir=.8
+Sidechain Wash@new|Cutoff=1600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|RvAir=.8|RvMix=.4
+Init@Soft Hat|Volume=-6|O1Level=0|NoiseLevel=1|FType=1|Cutoff=8000|Reso=.05|HiPass=4500|FEnv=0|FKey=0|AAtt=0|ADec=45|ASus=0|ARel=30|RvMix=0
+Init@Short Thump|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1000|Reso=0|FEnv=0|FAtt=0|FDec=60|FSus=0|FRel=50|PEnv=17|FKey=0|AAtt=0|ADec=190|ASus=0|ARel=60|VMode=1|DistType=4|DistDrive=.5|DistMix=.5|LowEnd=.15
+Init@Soft Snare|Volume=-6|O1Level=0|O2Wave=2|O2Oct=2|O2Level=.8|NoiseLevel=.35|FType=1|Cutoff=4200|Reso=0|FEnv=.1|FAtt=0|FDec=50|FSus=0|FRel=50|PEnv=6|FKey=0|AAtt=0|ADec=120|ASus=0|ARel=80|HiPass=150|DistType=3|DistDrive=.4|DistMix=.3|RvMix=.08|RvDecay=.8|RvSize=.4

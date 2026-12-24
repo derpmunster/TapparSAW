@@ -301,21 +301,23 @@ inline std::string paramName(int p) {
     const int i = p - kNumMaster; char t[48]; std::snprintf(t, sizeof t, "Pad %c%d %s", 'A' + i / kPadParams / kPadsPerBank, i / kPadParams % kPadsPerBank + 1, kPadFields[kPadParamField[i % kPadParams]].name);
     return t;
 }
+// 1.1.0: what a knob shows reads back as itself when it is typed: 999.6 Hz is "1.00 kHz", not "1000 Hz", and a 0 has no sign. "Off" is only a level's lowest place: until then a tone knob at -15 dB said it too
+inline bool canBeOff(const SoundField& f) { return f.lo <= -60; }
 inline void formatField(const SoundField& f, float v, char* out, int size) {
     const std::string u = f.unit;
     if (u == "%") std::snprintf(out, size, "%d %%", (int)std::lround(v * 100));
-    else if (u == "Hz") { if (v >= 1000) std::snprintf(out, size, "%.2f kHz", v / 1000); else std::snprintf(out, size, "%d Hz", (int)std::lround(v)); }
-    else if (u == "s") { if (v < 1) std::snprintf(out, size, "%d ms", (int)std::lround(v * 1000)); else std::snprintf(out, size, "%.2f s", v); }
-    else if (u == "dB") { if (v <= f.lo + .01f) std::snprintf(out, size, "Off"); else std::snprintf(out, size, "%+.1f dB", v); }
-    else if (u == "st") std::snprintf(out, size, "%+.1f st", v);
+    else if (u == "Hz") { if (const int hz = (int)std::lround(v); hz < 1000) std::snprintf(out, size, "%d Hz", hz); else std::snprintf(out, size, "%.2f kHz", v / 1000); }
+    else if (u == "s") { if (const int ms = (int)std::lround(v * 1000); ms < 1000) std::snprintf(out, size, "%d ms", ms); else std::snprintf(out, size, "%.2f s", v); }
+    else if (u == "dB" && canBeOff(f) && v <= f.lo + .05f) std::snprintf(out, size, "Off");
+    else if (u == "dB" || u == "st") { if (std::fabs(v) < .05f) std::snprintf(out, size, "0.0 %s", f.unit); else std::snprintf(out, size, "%+.1f %s", v, f.unit); }
     else if (u == "x") std::snprintf(out, size, "x%.2f", v);
-    else std::snprintf(out, size, "%.2f", v);
+    else std::snprintf(out, size, "%.2f", std::fabs(v) <= .005f ? 0.f : v);
 }
 // A typed value in real units: "1.2 kHz", "450", "-3 dB", "35 %", "80 ms", "x1.5", "Off". False if there is no number in it. A number without a unit
 // has the unit that the knob showed (for the value shown), or the other one where only that fits: over "1.20 kHz", "1.5" is 1.5 kHz and "450" is 450 Hz.
 inline bool parseField(const SoundField& f, const char* s, float& out, float shown) {
     const std::string unit = f.unit; while (*s == ' ') ++s; if ((*s | 32) == 'x') ++s;
-    float v; if (!readNumber(s, v)) { if (unit != "dB" || !says(s, "off")) return false; out = f.lo; return true; }
+    float v; if (!readNumber(s, v)) { if (unit != "dB" || !says(s, "off")) return false; out = canBeOff(f) ? f.lo : 0; return true; }
     const auto either = [&](float a, float b) { const auto fits = [&](float x) { return x >= f.lo && x <= f.hi; }; return fits(a) || !fits(b) ? a : b; };
     if (says(s, "k")) v *= 1000;
     else if (says(s, "ms")) v /= 1000;

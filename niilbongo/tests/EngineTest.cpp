@@ -471,6 +471,12 @@ int main() {
         for (auto& t : pans) { float v = -1e9f; if (!parseParam(kNumMaster + PPan, t.first, v, 0) || std::fabs(v - t.second) > 1e-4f) { ++odd; std::printf("      Pan: \"%s\" is %g\n", t.first, v); } }
         for (const char* t : {"", " ", "-", ".", ",", "abc", "left"}) { float v; for (int p : {(int)MVolume, kNumMaster + PPan, kNumMaster + PCutoff, kAggroParam, kTuneParam}) if (parseParam(p, t, v, 0)) { ++odd; std::printf("      %s: \"%s\" is a value\n", paramName(p).c_str(), t); } }
         check(!odd, "typed values are read as people write them");
+        // 1.1.0: whatever a knob shows is what it shows again when that is typed ("1000 Hz" was "1.00 kHz" then), a 0 has no sign, and only a level can be "Off" (a tone knob at -15 dB said it too)
+        int other = 0; const auto same = [&](const std::string& name, const SoundField& f, auto&& write, auto&& read) { for (int i = 0; i <= 1000; ++i) { const float x = fromNorm(f, i / 1000.f); char a[64], b[64] = ""; float v = 0; write(x, a); if (read(a, v, x)) write(v, b);
+            if (std::strcmp(a, b) || (std::strchr("+-", a[0]) && std::strtod(a, nullptr) == 0) || (!std::strcmp(a, "Off") && f.lo > -60 && !f.steps)) if (++other < 6) std::printf("      %s: \"%s\" typed back gives \"%s\"\n", name.c_str(), a, b); } };
+        for (int p = 0; p < kNumParams; ++p) if (p < kNumMaster + kPadParams || p >= kAggroParam) same(paramName(p), paramField(p), [p](float x, char* t) { formatParam(p, x, t, 64); }, [p](const char* t, float& v, float shown) { return parseParam(p, t, v, shown); });
+        const auto fields = [&](const SoundField* f, int n) { for (; n-- > 0; ++f) if (!f->steps) same(f->name, *f, [f](float x, char* t) { formatField(*f, x, t, 64); }, [f](const char* t, float& v, float shown) { return parseField(*f, t, v, shown); }); };
+        fields(kSoundFields, Sound::kCount); fields(kPadFields, PadFx::kCount); check(!other, "what a knob shows reads back as itself, and a 0 has no sign");
     }
     { // names as people type them, in any letters and too long for their place. A letter cut in half is no text, and Windows throws at it in the name of a file: until 1.0.14 that ended the host
         const std::string dots = "\xC3\xA4", euro = "\xE2\x82\xAC", face = "\xF0\x9F\xA5\x81"; char pad[24], kit[32]; bool whole = true, most = true; // letters of two, three and four bytes

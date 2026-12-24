@@ -2,6 +2,7 @@
 #pragma once
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include "Kit.h"
 
 namespace nb {
@@ -106,6 +107,22 @@ inline std::string padToText(const Pad& p) { return "NIILPAD:" + kitToText(padAs
 inline bool padFromText(const std::string& text, Pad& out) {
     const size_t at = text.find("NIILPAD:"); if (at == std::string::npos) return false;
     Kit k; if (!kitFromText("NIILBONGO:" + text.substr(at + 8), k) || k.pad[0].layers() == 0) return false; out = k.pad[0]; return true;
+}
+// ---- a file of yours is never replaced by accident (1.1.0) ----
+// Until 1.1.0 a kit or a sound that was saved, shared or dropped on the window took the place of any other that had its name, without a word: every kit has a pad called Kick.
+// Does another kit, or another sound (as padAsKit makes it), have this path?
+inline bool taken(const std::string& path, const Kit& k) { std::error_code ec; if (!fs::exists(fs::u8path(path), ec)) return false; const auto old = std::make_unique<Kit>(); return !loadKitFile(path, *old) || saveKitAll(*old) != saveKitAll(k); }
+// The first of "House", "House (2)", "House (3)"... that is not taken, in at most `most` bytes; "" if there is none
+template <class Taken> inline std::string freeName(const std::string& name, size_t most, Taken taken) {
+    if (!taken(name)) return name;
+    std::string base = name; const size_t at = base.rfind(" ("); // a number that stands there already is counted on
+    if (at != std::string::npos && at > 0 && at + 3 < base.size() && base.size() - at < 6 && base.find_first_not_of("0123456789", at + 2) == base.size() - 1 && base.back() == ')') base.resize(at);
+    for (int n = 2; n < 1000; ++n) {
+        const std::string tail = " (" + std::to_string(n) + ")"; std::string s;
+        for (const char* c = base.c_str(); *c;) { const int l = letterAt(c); if (!l) { ++c; continue; } if (s.size() + l + tail.size() > most) break; s.append(c, l); c += l; }
+        while (!s.empty() && s.back() == ' ') s.pop_back(); s += tail; if (!taken(s)) return s;
+    }
+    return "";
 }
 // A sound goes onto a pad: the pad keeps its own note and output, which belong to the kit
 inline void putSound(Pad& to, const Pad& sound) { const float note = to.fx.note, output = to.fx.output; to = sound; to.fx.note = note; to.fx.output = output; }

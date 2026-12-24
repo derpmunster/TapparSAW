@@ -120,6 +120,7 @@ static MMRESULT open(LPHMIDIIN h, UINT i, DWORD_PTR cb, DWORD_PTR who, DWORD) { 
 static MMRESULT fine(HMIDIIN) { return MMSYSERR_NOERROR; }
 static MMRESULT close(HMIDIIN) { std::lock_guard<std::mutex> g(keysLock); callback = nullptr; return MMSYSERR_NOERROR; }
 static void plug(const std::vector<std::string>& now) { std::lock_guard<std::mutex> g(keysLock); names = now; }
+static void die() { std::lock_guard<std::mutex> g(keysLock); callback = nullptr; } // what was opened hears nothing any more, though the list may be as before
 static void send(int status, int a, int b) { Callback c; { std::lock_guard<std::mutex> g(keysLock); c = callback; } if (c) c((HMIDIIN)1, MIM_DATA, me, (DWORD_PTR)(status | a << 8 | b << 16), 0); }
 } // namespace pretend
 namespace platform { static std::vector<std::string> pretendedInputs() { return pretend::inputs(); } }
@@ -188,6 +189,12 @@ int main() {
     send(0x90, nb::kFirstNote, 90); rest(2500); a.clear(); rest(500); const float held = peak(a.take()); plug({}); rest(3500); a.clear(); rest(500); const float gone = peak(a.take());
     printf("      a brush held by a key: %.4f, after its keyboard was unplugged: %.4f\n", held, gone); check(held > .001f && gone < 1e-5f, "a brush leaves the head when the keyboard that holds it is unplugged");
     plug({"Keyboard"}); rest(2500); a.clear(); send(0x90, nb::kFirstNote, 90); rest(400); check(peak(a.take()) > .001f, "and plugged in again it plays"); send(0x80, nb::kFirstNote, 0);
+
+    // its plug pulled out and put back at once, and a night's sleep of the computer: the list is the same as before, but the input that was open is dead
+    if (nb::Drums* d = drums) { std::lock_guard<std::mutex> g(d->edit); d->kit = nb::factoryKit(0); }
+    const auto heard = [&] { a.clear(); send(0x90, nb::kFirstNote, 100); rest(300); send(0x80, nb::kFirstNote, 0); return peak(a.take()) > .05f; };
+    rest(1500); const bool well = heard(); plug({}); die(); PostMessageW(wnd(), WM_DEVICECHANGE, 7, 0); rest(700); plug({"Keyboard"}); PostMessageW(wnd(), WM_DEVICECHANGE, 7, 0); rest(700); check(well && heard(), "a keyboard that was pulled out and put back at once plays");
+    rest(2500); /* the look every 2 s has settled */ die(); const bool dead = !heard(); PostMessageW(wnd(), WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC, 0); rest(2200); check(dead && heard(), "and so it does after the computer has slept");
 
     PostMessageW(wnd(), WM_CLOSE, 0, 0); app.join(); check(!wnd(), "it closes");
     printf("%d failed\n", bad); return bad;

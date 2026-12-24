@@ -302,10 +302,7 @@ public:
     void releaseNote(int note) { if (isNote(note)) post(1u << 30, note); } // the key was let go, and with it every hit of the note that is still held
     void releaseNote(int note, uint32_t hit) { if (isNote(note)) post(1u << 30 | 1u << 28 | (hit & kHits), note); } // 1.1.0: the end of one note: only the hit that it began is let go (see ends)
     void dropNote(int note) { if (isNote(note)) post(1u << 30 | 1u << 29, note); } // 1.1.0: the host forgot the note without letting it go. What it struck rings on by itself, but a brush leaves the head
-    // On the audio thread, inside the host's own lock: a note from MIDI
-    void noteOn(int note, float velocity) {
-        for (int i = 0; i < kPads; ++i) if ((int)kit.pad[i].fx.note == note) trigger(i, velocity);
-    }
+    // On the audio thread, with `edit` held
     void trigger(int padIndex, float velocity, int gate = 0, float place = 0) { // gate: samples until the hit lets go by itself (0: a held note's release, or never); place: see tap
         const Pad& pd = kit.pad[padIndex]; if (pd.fx.mute > .5f) return;
         const float vel = 1 - kit.master[MVelocity] * (1 - velocity); // Velocity at 0: every hit full
@@ -394,7 +391,7 @@ public:
         if (const uint32_t waiting = w.load() - r; waiting > (uint32_t)kQueue) { r += waiting - kQueue; for (auto& v : voices) if (v.stirring()) { v.holds = 0; v.held = false; v.release(); } }
         for (int i = 0; i < kQueue; ++i) { const uint64_t both = queue[r & (kQueue - 1)].exchange(0); if (!both) break; const uint32_t e = (uint32_t)both, number = r++ & kHits; const int note = (int)(both >> 32 & 127);
             if (e & 0x80000000u) {
-                if (w.load() - r >= (uint32_t)kBurst || ((stamp() - (uint32_t)(both >> 40)) & kStamps) > 1000) continue;
+                if (w.load() - r >= (uint32_t)kBurst || (!offline && ((stamp() - (uint32_t)(both >> 40)) & kStamps) > 1000)) continue; // (a file that is being made takes its time: every note counts)
                 const bool every = both >> 39 & 1; for (int pd = every ? 0 : e >> 16 & 63; pd < kPads; ++pd) { if (every && (int)kit.pad[pd].fx.note != note) continue;
                     const uint64_t before = clock; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f);
                     if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && (ends || v.stirring() ? v.born > before : v.born > clock - kLayers)) { if (v.note != note) v.holds = 0; v.held = true; v.note = note; v.hit = number; ++v.holds; }
@@ -577,13 +574,13 @@ private:
 // What a project keeps: the kit, then the groove and whether it goes with the song. Older projects end after the kit.
 inline std::vector<uint8_t> saveState(Drums& d) {
     auto k = std::make_unique<Kit>(); int32_t tail[3] = {0x31565247, -1, 1}; // "GRV1"
-    { std::lock_guard<std::mutex> g(d.edit); *k = d.kit; tail[1] = d.groove.number; tail[2] = d.follow.load(); }
+    struct { int32_t tag, speed; float swing, feel; } gs{0x31435247}; struct { int32_t tag; Flair f; } fl{0x31524C46}; int32_t pl[4] = {0x31434C50, 0, 0x31444E45, 0}; // "GRC1", 1.0.4, "FLR1", 1.0.5, "PLC1", 1.0.14, and "END1", 1.1.0
+    { std::lock_guard<std::mutex> g(d.edit); *k = d.kit; tail[1] = d.groove.number; tail[2] = d.follow.load(); gs.speed = d.gSpeed; gs.swing = d.gSwing; gs.feel = d.gFeel; fl.f = d.flair; pl[1] = d.places; pl[3] = d.ends; }
     auto o = saveKit(*k); const auto* b = (const uint8_t*)tail; o.insert(o.end(), b, b + sizeof tail);
     const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); // "AGR1", 1.0.1
-    const struct { int32_t tag, speed; float swing, feel; } gs{0x31435247, d.gSpeed, d.gSwing, d.gFeel}; b = (const uint8_t*)&gs; o.insert(o.end(), b, b + sizeof gs); // "GRC1", 1.0.4
-    const struct { int32_t tag; Flair f; } fl{0x31524C46, d.flair}; b = (const uint8_t*)&fl; o.insert(o.end(), b, b + sizeof fl); // "FLR1", 1.0.5
+    b = (const uint8_t*)&gs; o.insert(o.end(), b, b + sizeof gs); b = (const uint8_t*)&fl; o.insert(o.end(), b, b + sizeof fl);
     putRest(o, *k); // "FXS1" (1.0.8), "TCH1" (1.0.11), "TUN1" and "AGT1" (1.0.13)
-    const int32_t pl[4] = {0x31434C50, d.places, 0x31444E45, d.ends}; b = (const uint8_t*)pl; o.insert(o.end(), b, b + sizeof pl); return o; // "PLC1", 1.0.14, and "END1", 1.1.0
+    b = (const uint8_t*)pl; o.insert(o.end(), b, b + sizeof pl); return o;
 }
 inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;

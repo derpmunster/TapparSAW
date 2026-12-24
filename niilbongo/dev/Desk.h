@@ -42,6 +42,10 @@ std::vector<std::string> midiInputs() { return {}; } std::vector<std::string> fl
 extern const wchar_t* const kFonts[] = {L"Sans", nullptr};
 }
 
+static bool replaces = false, names = false; // "Replace it" has been picked in a menu that asks; the box that is open asks for the name of a kit, a sound or a category
+static bool ofTheLibrary(const std::wstring& t) { for (const wchar_t* w : {L"Save kit as", L"Save this kit here", L"New category", L"Save sound as", L"Share this", L"Replace it", L"Keep both", L"Open a kit file"}) if (t.rfind(w, 0) == 0) return true; return false; }
+static std::wstring someName() { static const wchar_t* t[] = {L"House", L"Mine", L"Kick", L"Mine/House", L"Mine/Kick", L"K\u00f6ket", L"House (2)"}; return chance(.2f) ? someText() : t[pick(7)]; } // few names, so that they meet
+
 struct Paper : PanelWindow {
     PanelEvents& to; bool fresh = true, held = false, typing = false, searching = false; std::wstring typed, looked; Gdiplus::Graphics page; explicit Paper(PanelEvents& e) : to(e) { last = this; ++here; } ~Paper() override { --here; if (last == this) last = nullptr; }
     static Paper* last; static int here; // the window that is used now, and how many there are
@@ -49,8 +53,8 @@ struct Paper : PanelWindow {
     void* native() const override { return (void*)this; } void redraw() override {} void redrawArea(const Area& a) override { if (a.w < 0 || a.h < 0 || a.w > 20000 || a.h > 20000) fault("an odd area to draw"); }
     void capture(bool on) override { held = on; } void cursor(Cursor) override {} void resize(int, int) override { fresh = true; }
     static void leaves(const std::vector<MenuItem>& m, std::vector<const MenuItem*>& out) { for (auto& i : m) if (i.separator || i.grayed) continue; else if (!i.sub.empty()) leaves(i.sub, out); else out.push_back(&i); }
-    int popup(const std::vector<MenuItem>& m, int, int) override { meanwhile(); if (gone()) return 0; std::vector<const MenuItem*> v; leaves(m, v); if (v.empty() || chance(.15f)) { note("  a menu, closed"); return 0; } const MenuItem* i = v[pick((int)v.size())]; note("  a menu: %d \"%s\"", i->id, std::string(i->text.begin(), i->text.end()).c_str()); return i->id; }
-    void typeStart(const std::wstring& t, int, int, int, int) override { typing = true; typed = t; note("  a box to type in opens"); } std::wstring typeEnd() override { if (!typing) return L""; typing = false; return chance(.8f) ? someText() : typed; }
+    int popup(const std::vector<MenuItem>& m, int, int) override { meanwhile(); if (gone()) return 0; std::vector<const MenuItem*> v; leaves(m, v); if (v.empty() || chance(.15f)) { note("  a menu, closed"); return 0; } const MenuItem* i = v[pick((int)v.size())]; if (chance(.5f)) { std::vector<const MenuItem*> l; for (auto* m : v) if (ofTheLibrary(m->text)) l.push_back(m); if (!l.empty()) i = l[pick((int)l.size())]; } note("  a menu: %d \"%s\"", i->id, std::string(i->text.begin(), i->text.end()).c_str()); replaces |= i->text == L"Replace it"; names = ofTheLibrary(i->text); return i->id; }
+    void typeStart(const std::wstring& t, int, int, int, int) override { typing = true; typed = t; note("  a box to type in opens"); } std::wstring typeEnd() override { if (!typing) return L""; typing = false; const bool name = names; names = false; return chance(.8f) ? name ? someName() : someText() : typed; }
     void searchStart(const std::wstring& t, int, int, int, int) override { searching = true; looked = t; } std::wstring searchText() const override { return searching ? looked : L""; } void searchFocus() override {} void searchEnd() override { searching = false; }
     std::string askOpen(const std::vector<std::string>&) override { meanwhile(); if (gone()) return ""; const std::string f = chance(.2f) ? "" : someFile(); note("  opens \"%s\"", f.c_str()); return f; }
     std::string askSave(const std::string& folder, const std::string& name, const std::string& ext) override { meanwhile(); const std::string f = chance(.2f) ? "" : home + "/saved/" + (chance(.5f) ? safeName(name.c_str()) : std::to_string(pick(20))) + "." + ext; (void)folder; note("  saves \"%s\"", f.c_str()); std::error_code ec; fs::create_directories(fs::u8path(home + "/saved"), ec); return f; }
@@ -64,6 +68,8 @@ static void place(float& x, float& y) { static std::deque<std::pair<float, float
 // The player's hands on the window: a click, a drag, a right click, the wheel, a hover or a file dropped
 static void hands() {
     Paper* w = Paper::last; if (!w) return; const int a = pick(83); float x, y; place(x, y); const bool shift = chance(.15f), ctrl = chance(.1f);
+    if (chance(.06f)) { x = 300 * DrumPanel::scale(); y = 32 * DrumPanel::scale(); } // the kit's name opens the menu of kits; a pad of the first row, with a right click, the pad's own
+    else if (a >= 55 && a < 63 && chance(.5f)) { x = (70 + 116 * pick(4)) * DrumPanel::scale(); y = 458 * DrumPanel::scale(); }
     if (a < 55) { const bool twice = chance(.1f); note("click at %.0f %.0f%s%s%s", x, y, shift ? " shift" : "", ctrl ? " ctrl" : "", twice ? " twice" : ""); w->to.onDown(x, y, shift, ctrl, twice);
         if (chance(.45f)) for (int i = 1 + pick(6); i > 0 && Paper::last == w; --i) { if (chance(.3f)) x = unit() * 1700 - 300, y = unit() * 1300 - 300; else x += pick(81) - 40, y += pick(121) - 60; note("  moves to %.0f %.0f", x, y); w->to.onMove(x, y, chance(.1f)); if (chance(.2f)) outside(); }
         if (Paper::last == w) w->to.onUp(); }

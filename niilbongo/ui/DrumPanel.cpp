@@ -223,7 +223,7 @@ public:
     void onDown(float x, float y, bool, bool ctrl, bool twice) override { event([&] { down(x / scale(), y / scale(), ctrl, twice); }); }
     void onMove(float x, float y, bool shift) override { event([&] { move(x / scale(), y / scale(), shift); }); }
     void onRight(float x, float y) override { event([&] { right(x / scale(), y / scale()); }); }
-    void onDrop(const std::string& path) override { event([&] { openFile(path, true); }); }
+    void onDrop(const std::string& path) override { event([&] { endTyping(false); openFile(path, true); }); }
     void onTyped(bool accepted) override { event([&] { endTyping(accepted); }); }
     void down(float x, float y, bool ctrl, bool twice) {
         told = false; if (typing != NoTyping) { endTyping(true); if (told) return; } // a message has been shown: this click is long over
@@ -261,21 +261,30 @@ public:
     }
     void onLeave() override { if (hover >= 0) { hurtHover(); hover = -1; hurt(hintBox); show(); } }
     void right(float x, float y) {
+        told = false; if (typing != NoTyping) { endTyping(true); if (told) return; } // 1.1.0: as a click does. Until then the box stayed open, and a name typed for one pad went to the next that was right-clicked
         if (const int c = ctlAt(x, y); c >= 0) { const int p = param(c); if (p < 0 || !wait([&] { return host.paramMenu(p, *win, (int)(x * scale()), (int)(y * scale())); })) { std::vector<MenuItem> m = {{1, L"Reset to default"}, {2, L"Type a value"}}; m[1].grayed = ctls[c].kind == Switch || field(c).steps > 0; const int r = popup(m, (int)(x * scale()), (int)(y * scale())); if (r == 1) setReal(c, defaultOf(c)); else if (r == 2) { typeValue(c); return; } } dirty(); return; }
         if (const int p = padAt(x, y); p >= 0) { select(bank * kPadsPerBank + p); padMenu((int)(x * scale()), (int)(y * scale())); return; }
         for (int c = 0; c < 16; ++c) if (tab == TabFlair && btn[BFlairCell + c].has(x, y)) { flairStep(c, -1); return; }
         for (int l = 0; l < kLayers; ++l) if (tab == TabSound && btn[BLayer + l].has(x, y)) { layer = l; layerMenu((int)(x * scale()), (int)(y * scale())); return; }
     }
     void onWheel(float x, float y, float steps, bool fine) override {
-        const int c = ctlAt(x / scale(), y / scale()); if (c < 0) return;
-        const SoundField& f = field(c); set(c, std::clamp(toNorm(f, *value(c)) + steps * (f.steps ? 1.f / f.steps : fine ? .004f : .02f), 0.f, 1.f));
+        const int c = ctlAt(x / scale(), y / scale()); if (c < 0) return; const SoundField& f = field(c);
+        if (f.steps) { // 1.1.0: a touchpad sends parts of a step. They add up; one by one they were rounded away, and the knob stood still
+            const uint32_t now = platform::ticks(); if (c != wheelOn || now - wheelAt > 700 || steps * wheelRest < 0) wheelRest = 0; wheelOn = c; wheelAt = now;
+            wheelRest += steps; steps = std::trunc(wheelRest + (wheelRest < 0 ? -.01f : .01f)); wheelRest -= steps; if (!steps) return; }
+        set(c, std::clamp(toNorm(f, *value(c)) + steps * (f.steps ? 1.f / f.steps : fine ? .004f : .02f), 0.f, 1.f));
     }
-    // A kit, a whole category of kits or a pad's sound, from a file dropped on the window or picked in the menu (1.0.3)
+    // A kit, a whole category of kits or a pad's sound, from a file dropped on the window or picked in the menu (1.0.3). What is kept goes beside your own (1.1.0)
     void openFile(const std::string& path, bool keep) {
         std::string category; std::vector<Kit> pack; Kit k; Pad snd;
-        if (loadPackFile(path, category, pack)) { int n = 0; for (const Kit& one : pack) n += !install(one, category).empty(); useKit(pack[0]); message((std::to_wstring(n) + L" kits are now under My kits > " + toWide(category) + L".").c_str()); }
-        else if (fs::u8path(path).extension() == ".niilpad") { if (loadPadFile(path, snd)) { if (keep) savePadFile(soundsFolder() + "/" + safeName(snd.name) + ".niilpad", snd); useSound(snd); } else message(L"This file is not a NiilBongo sound."); }
-        else if (loadKitFile(path, k)) { if (keep) install(k); useKit(k); }
+        if (loadPackFile(path, category, pack)) {
+            int n = 0, second = 0; bool first = false; for (Kit& one : pack) { const std::string was = one.name; const bool in = settleKit(one, category, false, false) && !install(one, category).empty(); n += in; second += in && was != one.name; if (&one == &pack[0]) first = in; }
+            useKit(pack[0]); if (first) kitIsIn(category);
+            std::wstring say = std::to_wstring(n) + (n == 1 ? L" kit is" : L" kits are") + L" now under My kits > " + toWide(category) + L"."; if (second) say += L" " + std::to_wstring(second) + L" of them got a number behind the name, because you have another kit of that name.";
+            if (const int left = (int)pack.size() - n) say += L" " + std::to_wstring(left) + L" could not be saved. Is the disk full?"; message(say.c_str());
+        }
+        else if (fs::u8path(path).extension() == ".niilpad") { if (loadPadFile(path, snd)) { if (keep && !under(soundsFolder(), path, category)) saveSound(snd, "", false); useSound(snd); } else message(L"This file is not a NiilBongo sound."); }
+        else if (loadKitFile(path, k)) { bool mine = under(folder(), path, category), lost = false; if (keep && !mine) { mine = settleKit(k, "", false, false) && !install(k).empty(); lost = !mine; } useKit(k); if (mine) kitIsIn(category); if (lost) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); }
         else message(L"This file is not a NiilBongo kit, category or sound.");
     }
     void useSound(const Pad& snd) { { std::lock_guard<std::mutex> g(d.edit); putSound(pad(), snd); } host.kitChanged(); changed(); }
@@ -480,12 +489,13 @@ private:
     }
     void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
     void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>
-        Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const std::string dir = platform::documents() + "/NiilBongo/Exports/" + safeName(k.name); std::error_code ec; fs::create_directories(fs::u8path(dir), ec); int n = 0;
-        for (int i = 0; i < kPads; ++i) { if (k.pad[i].layers() == 0) continue; char name[96]; std::snprintf(name, sizeof name, "%c%02d %s.wav", 'A' + i / kPadsPerBank, i % kPadsPerBank + 1, safeName(k.pad[i].name).c_str()); n += writeWav(dir + "/" + name, renderPad(k, i, 1, 48000), 48000); }
-        if (n) platform::reveal(dir); else message(L"The sounds could not be written to Documents/NiilBongo/Exports.");
+        Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } const std::string dir = platform::documents() + "/NiilBongo/Exports/" + safeName(k.name); std::error_code ec; fs::create_directories(fs::u8path(dir), ec); int n = 0, all = 0;
+        for (int i = 0; i < kPads; ++i) { if (k.pad[i].layers() == 0) continue; char name[96]; std::snprintf(name, sizeof name, "%c%02d %s.wav", 'A' + i / kPadsPerBank, i % kPadsPerBank + 1, safeName(k.pad[i].name).c_str()); ++all; n += writeWav(dir + "/" + name, renderPad(k, i, 1, 48000), 48000); }
+        if (n < all) message((std::to_wstring(all - n) + L" of " + std::to_wstring(all) + L" sounds could not be written to Documents/NiilBongo/Exports. Is the disk full?").c_str());
+        if (n) platform::reveal(dir);
     }
     int factoryIndex() const { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, d.kit.name) && d.kit.kind == kFactoryKits[i].kind) return i; return -1; }
-    void useKit(const Kit& k) { switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; }
+    void useKit(const Kit& k) { look(); if (!std::strcmp(seen.name, held.name)) watchFlush(); /* 1.1.0: a knob turned a moment ago, here or by the song, belongs to the kit that goes */ switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; kitCategory.clear(); kitFile.clear(); }
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
     void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.places = true; d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove
@@ -531,13 +541,41 @@ private:
     void dragGroove() { // the groove as a MIDI file with this kit's notes, handed to whatever it is dropped on
         nb::Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; } if (!p.count) return; nb::wholeBars(p);
         const auto data = grooveMidi(p, notes, d.tempo()); std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "NiilBongo"; fs::create_directories(dir, ec);
-        const fs::path f = dir / fs::u8path(safeName(p.name) + ".mid"); if (!writeFile(f, data)) return;
+        const fs::path f = dir / fs::u8path(safeName(p.name) + ".mid"); if (!writeFile(f, data)) { message(L"The file to drag could not be written. Is the disk full?"); return; }
         if (const std::string at = textOf(f); !at.empty()) dragFile(at);
     }
     std::string folder() const { return platform::documents() + "/NiilBongo/Kits"; }
     std::string soundsFolder() const { return platform::documents() + "/NiilBongo/Sounds"; }
-    std::string install(const Kit& k, const std::string& category = "") { const std::string f = folder() + (category.empty() ? "" : "/" + safeName(category.c_str())) + "/" + safeName(k.name) + ".niilbongo"; return saveKitFile(f, k) ? f : ""; }
-    std::string kitCategory; // where the kit in use was saved or opened from, for Share
+    std::string kitPath(const std::string& name, const std::string& category) const { return folder() + (category.empty() ? "" : "/" + safeName(category.c_str())) + "/" + safeName(name.c_str()) + ".niilbongo"; }
+    std::string install(const Kit& k, const std::string& category = "") { const std::string f = kitPath(k.name, category); return saveKitFile(f, k) ? f : ""; }
+    std::string kitCategory, kitFile; // where the kit in use was saved or opened from under My kits, and its name there; both empty for a kit from elsewhere
+    void kitIsIn(const std::string& category) { kitCategory = category.empty() ? "" : safeName(category.c_str()); kitFile = safeName(d.kit.name); }
+    static bool under(const std::string& library, const std::string& path, std::string& category) { // is this file one of the library already, loose or in a category?
+        std::error_code ec; const fs::path in = fs::u8path(path).parent_path(), all = fs::u8path(library); category.clear(); if (fs::equivalent(in, all, ec)) return true; if (!fs::equivalent(in.parent_path(), all, ec)) return false; category = textOf(in.filename()); return true; }
+    // 1.1.0: a file of yours is only replaced when you say so. Looks whether another kit or sound has this name. If so, `ask` lets you choose at `at`; without it the new one gets a number behind its name.
+    // False: you changed your mind, and nothing is saved.
+    template <class Taken> bool settle(std::string& name, size_t most, Taken taken, bool ask, const wchar_t* what, const Box& at) {
+        if (!taken(name)) return true; const std::string free = freeName(name, most, taken); int r = 2;
+        if (ask) { MenuItem say{0, std::wstring(L"You have another ") + what + L" called " + toWide(name)}, both{2, L"Keep both, and save this one as " + toWide(free)}; say.grayed = true; both.grayed = free.empty();
+                   r = popup({say, MenuItem::line(), {1, L"Replace it"}, both}, (int)(at.x * scale()), (int)((at.y + at.h) * scale())); told = true; }
+        if (r == 2) name = free; return r && !name.empty();
+    }
+    bool settleKit(Kit& k, const std::string& category, bool inUse, bool ask) { // inUse: the kit that plays, which may take the place of the file it came from
+        std::string name = k.name; const bool own = inUse && !kitFile.empty() && kitFile == safeName(d.kit.name) && (category.empty() ? "" : safeName(category.c_str())) == kitCategory;
+        auto other = [&](const std::string& n) { setName(k.name, n); return !(own && safeName(n.c_str()) == kitFile) && taken(kitPath(n, category), k); };
+        if (!settle(name, sizeof k.name - 1, other, ask, L"kit", btn[BKit])) return false; setName(k.name, name); return true;
+    }
+    bool saveKitAs(const std::string& name, const std::string& category, const wchar_t* sorry) { // the kit that plays, under My kits; it is called so from then on
+        Kit k = d.kit; setName(k.name, name); k.kind = UserKit; if (!settleKit(k, category, true, true)) { dirty(); return false; }
+        const bool in = !install(k, category).empty(); { std::lock_guard<std::mutex> g(d.edit); setName(d.kit.name, k.name); d.kit.kind = UserKit; }
+        if (in) kitIsIn(category); else message(sorry); changed(); return in;
+    }
+    bool saveSound(const Pad& p, const std::string& category, bool ask, std::string* where = nullptr) { // the pad's own name stays, only the file may get a number
+        const std::string dir = soundsFolder() + (category.empty() ? "" : "/" + safeName(category.c_str())) + "/"; std::string name = p.name; const Kit k = padAsKit(p); auto path = [&](const std::string& n) { return dir + safeName(n.c_str()) + ".niilpad"; };
+        if (!settle(name, 40, [&](const std::string& n) { return taken(path(n), k); }, ask, L"sound", btn[BName])) return false;
+        if (!savePadFile(path(name), p)) { message(L"The sound could not be saved in Documents/NiilBongo/Sounds."); return false; }
+        if (where) *where = path(name); return true;
+    }
     void kitMenu() {
         std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, mine{0, L"My kits"}; const int now = factoryIndex();
         for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : perc).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now}); }
@@ -545,7 +583,7 @@ private:
         const auto files = libraryFiles(folder(), ".niilbongo"); const auto cats = libraryCategories(folder());
         for (size_t c = 0; c <= cats.size(); ++c) { // the loose kits, then each category as a submenu
             MenuItem sub{0, c ? toWide(cats[c - 1]) : L""}; std::vector<MenuItem>& to = c ? sub.sub : mine.sub;
-            for (size_t i = 0; i < files.size() && i < 2000; ++i) if (files[i].category == (c ? cats[c - 1] : "")) { const bool on = now < 0 && files[i].name == d.kit.name && files[i].category == kitCategory; to.push_back({1000 + (int)i, toWide(files[i].name), on}); sub.checked |= on; }
+            for (size_t i = 0; i < files.size() && i < 2000; ++i) if (files[i].category == (c ? cats[c - 1] : "")) { const bool on = now < 0 && files[i].name == safeName(d.kit.name) && files[i].category == kitCategory; to.push_back({1000 + (int)i, toWide(files[i].name), on}); sub.checked |= on; }
             if (c) { if (!sub.sub.empty()) sub.sub.push_back(MenuItem::line()); sub.sub.push_back({5000 + (int)(c - 1) * 2, L"Save this kit here"}); MenuItem share{5001 + (int)(c - 1) * 2, L"Share this category (one file)"}; share.grayed = sub.sub.size() < 3; sub.sub.push_back(share); mine.sub.push_back(sub); }
         }
         if (mine.sub.empty()) { mine.sub.push_back({0, L"Save a kit and it appears here"}); mine.sub[0].grayed = true; }
@@ -553,9 +591,9 @@ private:
         m = {drum, perc, mine, MenuItem::line(), {1, L"Save kit as..."}, {2, L"Open a kit file..."}, {7, L"Share this kit (shows its file)"}, MenuItem::line(), {4, L"Copy kit as text"}, {5, L"Paste kit from text"}, MenuItem::line(), {3, L"Open the kits folder"}, {6, L"New empty kit"}};
         const Box& b = btn[BKit]; const int r = popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 5000 && (r - 5000) / 2 < (int)cats.size()) { const std::string& c = cats[(r - 5000) / 2];
-            if ((r - 5000) % 2 == 0) { Kit k = d.kit; k.kind = UserKit; if (install(k, c).empty()) message(L"The kit could not be saved there."); else { std::lock_guard<std::mutex> g(d.edit); d.kit.kind = UserKit; kitCategory = c; } changed(); }
+            if ((r - 5000) % 2 == 0) saveKitAs(d.kit.name, c, L"The kit could not be saved there.");
             else { std::vector<std::string> in; for (const auto& f : files) if (f.category == c) in.push_back(f.path); const std::string f = platform::documents() + "/NiilBongo/Shared/" + safeName(c.c_str()) + ".niilbongo"; if (savePackFile(f, c, in)) platform::revealFile(f); else message(L"The category could not be written to Documents/NiilBongo/Shared."); } }
-        else if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; if (loadKitFile(files[r - 1000].path, k)) { useKit(k); kitCategory = files[r - 1000].category; } }
+        else if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; if (loadKitFile(files[r - 1000].path, k)) { useKit(k); kitCategory = files[r - 1000].category; kitFile = files[r - 1000].name; } else message(L"This file is not a NiilBongo kit, category or sound."); }
         else if (r == 8) startTyping(CategoryName, L"New category", btn[BKit]);
         else if (r >= 100 && r < 100 + kNumFactoryKits) useKit(factoryKit(r - 100));
         else if (r == 1) startTyping(KitName, toWide(d.kit.name), btn[BKit]);
@@ -564,7 +602,7 @@ private:
         else if (r == 4) platform::copyText(kitToText(d.kit));
         else if (r == 5) { Kit k; if (kitFromText(platform::clipboardText(), k)) useKit(k); else message(L"The clipboard does not hold a NiilBongo kit. Copy the whole text that starts with NIILBONGO: and try again."); }
         else if (r == 6) { Kit k; std::snprintf(k.name, sizeof k.name, "New kit"); useKit(k); }
-        else if (r == 7) { Kit k = d.kit; if (k.kind != UserKit && factoryIndex() >= 0) k.kind = UserKit; const std::string f = install(k, kitCategory); if (!f.empty()) platform::revealFile(f); }
+        else if (r == 7) { Kit k = d.kit; if (k.kind != UserKit && factoryIndex() >= 0) k.kind = UserKit; const std::string f = settleKit(k, kitCategory, true, false) ? install(k, kitCategory) : ""; if (f.empty()) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); else platform::revealFile(f); }
     }
     void mainMenu() {
         std::vector<MenuItem> m; if (host.standalone()) { host.appMenu(m); m.push_back(MenuItem::line()); }
@@ -622,7 +660,7 @@ private:
         else if (r == 3) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = clip; pad().fx.note = note; } host.kitChanged(); changed(); }
         else if (r == 4) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = Pad(); for (auto& l : pad().layer) l.on = 0; pad().fx.note = note; } host.kitChanged(); changed(); }
         else if (r == 5) { tab = TabPad; layout(); dirty(); startTyping(SoundName, toWide(pad().name), btn[BName]); }
-        else if (r == 6) { const std::string f = soundsFolder() + "/" + safeName(pad().name) + ".niilpad"; if (savePadFile(f, pad())) platform::revealFile(f); }
+        else if (r == 6) { std::string f; if (saveSound(pad(), "", false, &f)) platform::revealFile(f); }
         else if (r == 7) platform::copyText(padToText(pad()));
         else if (r == 8) { Pad p; if (padFromText(platform::clipboardText(), p)) useSound(p); else message(L"The clipboard does not hold a NiilBongo sound. Copy the whole text that starts with NIILPAD: and try again."); }
         else if (r >= 100 && r < 100 + host.outputs()) sendPad(r - 100);
@@ -654,7 +692,7 @@ private:
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; }
         std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "NiilBongo"; fs::create_directories(dir, ec);
         const std::string f = textOf(dir / fs::u8path(safeName((std::string(k.name) + " - " + k.pad[sel].name).c_str()) + ".wav"));
-        if (!f.empty() && writeWav(f, renderPad(k, sel, 1, 48000), 48000)) dragFile(f);
+        if (f.empty()) return; if (writeWav(f, renderPad(k, sel, 1, 48000), 48000)) dragFile(f); else message(L"The file to drag could not be written. Is the disk full?");
     }
 
     // ---------- typing ----------
@@ -673,10 +711,10 @@ private:
         if (what == PadName) { if (pad().empty() && !t.empty()) { pad().layer[0] = Sound(); } setName(pad().name, t); changed(); }
         else if (what == KitName && !t.empty()) { // "Category/Name" saves into a category
             std::string c, name; splitCategory(t, c, name); if (name.empty()) { dirty(); return; }
-            setName(d.kit.name, name); d.kit.kind = UserKit; kitCategory = c; if (install(d.kit, c).empty()) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); changed(); }
-        else if (what == CategoryName && !t.empty()) { std::string c, name; splitCategory(t + "/x", c, name); Kit k = d.kit; k.kind = UserKit; if (c.empty() || install(k, c).empty()) message(L"The category could not be made in Documents/NiilBongo/Kits."); else { d.kit.kind = UserKit; kitCategory = c; } changed(); }
+            saveKitAs(name, c, L"The kit could not be saved in Documents/NiilBongo/Kits."); }
+        else if (what == CategoryName && !t.empty()) { std::string c, name; splitCategory(t + "/x", c, name); if (c.empty()) message(L"The category could not be made in Documents/NiilBongo/Kits."); else saveKitAs(d.kit.name, c, L"The category could not be made in Documents/NiilBongo/Kits."); }
         else if (what == SoundName && !t.empty()) { std::string c, name; splitCategory(t, c, name); if (name.empty()) { dirty(); return; }
-            Pad p = pad(); setName(p.name, name); if (!savePadFile(soundsFolder() + (c.empty() ? "" : "/" + safeName(c.c_str())) + "/" + safeName(p.name) + ".niilpad", p)) message(L"The sound could not be saved in Documents/NiilBongo/Sounds."); dirty(); }
+            Pad p = pad(); setName(p.name, name); saveSound(p, c, true); dirty(); }
         else if (what == Value && typeCtl >= 0 && typeCtl < (int)ctls.size()) { // "1.2 kHz", "450", "-3"; a box that is left as it opened changes nothing
             float v; if (w != typeWas) { if (readTyped(typeCtl, t.c_str(), v)) setReal(typeCtl, v); else platform::beep(); }
             dirty(); }
@@ -1057,7 +1095,7 @@ private:
     std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = -1, seenFx = -1, seenTempo = -1; bool grabGroove = false;
     int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping; std::wstring typeWas;
     std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0; uint32_t turnedAt[kNumParams] = {}, handAt = 0; /* when a knob that the host knows, and anything at all, was last changed here */
-    float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
+    float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0, wheelRest = 0; int wheelOn = -1; uint32_t wheelAt = 0; bool moved = false, grabWave = false, waveDirty = true, haveClip = false, haveLayer = false; uint32_t waveAt = 0;
     std::vector<float> wave; Pad clip; Sound layerClip;
     bool all = true; std::vector<Box> damage;
 #ifdef _WIN32

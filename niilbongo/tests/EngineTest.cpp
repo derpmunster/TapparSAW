@@ -492,6 +492,14 @@ int main() {
         std::memcpy(k.name, times(dots, 16).c_str(), 31); k.name[31] = 0; std::memcpy(k.pad[0].name, times(dots, 12).c_str(), 23); k.pad[0].name[23] = 0; const auto old = saveKitAll(k); // as versions before 1.0.14 cut them
         check(loadKitAll(back, old.data(), old.size()) && back.name == times(dots, 15) && back.pad[0].name == times(dots, 11), "a project that has such a name gets it whole");
     }
+    { // a file of yours is never replaced by accident (1.1.0)
+        std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "nb-taken-test"; fs::remove_all(dir, ec); fs::create_directories(dir, ec); const std::string root = dir.u8string() + "/", house = root + "House.niilbongo";
+        Kit a = factoryKit(0), b = factoryKit(1); setName(a.name, "House"); setName(b.name, "House"); saveKitFile(house, a); { std::ofstream f(dir / "Broken.niilbongo", std::ios::binary); f << "x"; }
+        check(taken(house, b) && !taken(house, a) && !taken(root + "Techno.niilbongo", b) && taken(root + "Broken.niilbongo", a), "a name is taken by another kit, or by a file that can't be read, not by the same kit"); fs::remove_all(dir, ec);
+        auto free = [](const std::string& name, const std::vector<std::string>& there, size_t most = 31) { return freeName(name, most, [&](const std::string& n) { return std::find(there.begin(), there.end(), n) != there.end(); }); };
+        check(free("House", {}) == "House" && free("House", {"House"}) == "House (2)" && free("House", {"House", "House (2)"}) == "House (3)" && free("House (2)", {"House (2)"}) == "House (3)" && free("Kick (808)", {"Kick (808)"}) == "Kick (808) (2)" && free("(2)", {"(2)"}) == "(2) (2)", "the next kit of a name gets the next number");
+        std::string dots; for (int i = 0; i < 15; ++i) dots += "\xC3\xA4"; const std::string cut = free(dots, {dots}); check(cut.size() <= 31 && isText(cut.c_str()) && cut.substr(cut.size() - 4) == " (2)" && freeName("House", 31, [](const std::string&) { return true; }).empty(), "a long name makes room for it by whole letters, and where every number is taken there is none");
+    }
     { // 1.0.13: hand drums are played by two hands on one skin
         using Stroke = std::pair<double, const char*>;
         auto play = [&](int kit, const std::vector<Stroke>& strokes, double seconds, float character = 2) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(kit); if (character < 2) for (auto& p : d->kit.pad) p.fx.character = character; }
@@ -759,6 +767,7 @@ int main() {
     { // what was hit while no audio ran (1.1.0): the app without an output, a host that stands still. It came all at once when the audio started, up to 64 hits
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); d->kit = factoryKit(0); run(*d, sr / 4); for (int i = 0; i < 40; ++i) d->tap(i % 16, 1); std::this_thread::sleep_for(std::chrono::milliseconds(1200)); const float old = run(*d, sr / 2);
         d->tap(0, 1); std::this_thread::sleep_for(std::chrono::milliseconds(250)); const float fresh = run(*d, sr / 4); check(old == 0 && fresh > .1f, "hits that waited a second for the audio are not played any more, one that waited a moment is");
+        run(*d, sr); d->offline = true; d->tap(0, 1); std::this_thread::sleep_for(std::chrono::milliseconds(1100)); const float file = run(*d, sr / 4); check(file > .1f, "while a host renders a file, slowly, a note that waited is played");
     }
     { // a note's end ends the hit it began (1.1.0). Until then the first of two notes that overlap on one pad cut the second one short as well
         auto fresh = [](bool ends) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(20); d->ends = ends; for (Pad& p : d->kit.pad) for (Sound& s : p.layer) s.vary = 0; return d; };

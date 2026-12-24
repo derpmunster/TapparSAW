@@ -2,6 +2,7 @@
 // code runs without a screen (NoGdi.h); menus, files, boxes and the clock are made up here. It looks for crashes, memory errors (monkey.sh checks
 // always), knobs out of their range, edits the host was never told the end of, a lock that was not given back, and drawing at places that don't exist.
 // Now and then it looks at Undo and Redo: they lead there and back to the byte, whatever the song automates meanwhile (thereAndBack).
+// The player's own kits and sounds are looked at after every step: no file of the library changes unless "Replace it" was picked, or the kit that plays was saved again (library).
 // Every run is told by its seed: monkey <seed> <steps> <folder of its own>. With MONKEY_TELLS set it prints everything it does.
 #include "Desk.h"
 
@@ -58,6 +59,13 @@ static void thereAndBack() {
     }
     minded.clear();
 }
+static void library() {
+    using Shelf = std::map<std::string, std::vector<uint8_t>>; static Shelf shelf; static std::string plays; Shelf there; const std::string now = safeName(host.d->kit.name);
+    for (const char* f : {"/NiilBongo/Kits", "/NiilBongo/Sounds"}) { std::error_code ec; for (fs::recursive_directory_iterator it(fs::u8path(home + f), ec), end; !ec && it != end; it.increment(ec)) if (it->is_regular_file(ec)) there[it->path().u8string()] = readFile(it->path().u8string(), 1u << 24); }
+    for (const auto& f : shelf) { const auto it = there.find(f.first); const fs::path p = fs::u8path(f.first); if (it == there.end()) { note("  %s", f.first.c_str()); fault("a file of the library is gone"); }
+        else if (it->second != f.second && !replaces && !(p.extension() == ".niilbongo" && p.stem().u8string() == now && now == plays)) { note("  %s", f.first.c_str()); fault("a kit or a sound of the player was replaced without a word"); } }
+    shelf = there; plays = now; replaces = false;
+}
 static void act() {
     const int a = pick(100);
     if (a < 5) thereAndBack(); else if (a < 83) hands();
@@ -72,6 +80,7 @@ int main(int argc, char** argv) {
     filesOnTheDesk(); host.d->setSampleRate(44100); { std::lock_guard<std::mutex> l(host.d->edit); host.d->kit = factoryKit(pick(kNumFactoryKits)); } host.fl = seed % 3 == 0; host.app = seed % 3 == 1; host.pairs = host.app ? 1 : kOutputs;
     panel = DrumPanel::create(nullptr, host); Paper::last->paint();
     for (; step < steps && faults < 3; ++step) { act(); if (!panel) { panel = DrumPanel::create(nullptr, host); Paper::last->paint(); }
+        library();
         if (!host.d->edit.try_lock()) { fault("the lock was not given back"); break; } host.d->edit.unlock(); if (!sane(host.d->kit)) { fault("a knob is out of its range"); switchKit(*host.d, factoryKit(0)); }
         for (auto& o : host.open) if (o.second) { char t[90]; std::snprintf(t, sizeof t, "the host was not told that an edit of %s ended", paramName(o.first).c_str()); fault(t); o.second = 0; } }
     panel->destroy(); std::printf("seed %u: %ld steps, %ld drawing calls, %d faults\n", seed, step, Gdiplus::drawn, faults); return faults != 0;

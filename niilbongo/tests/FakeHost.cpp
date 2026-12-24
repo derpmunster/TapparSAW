@@ -17,6 +17,7 @@
 #include "fp_plugclass.h"
 #include "../engine/Voice.h"
 #include "../engine/Factory.h"
+#include "../engine/KitFile.h"
 #include "../engine/Drums.h"
 #include "../engine/Groove.h"
 
@@ -245,6 +246,35 @@ int main(int argc, char** argv) {
       wchar_t docs[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, docs); const std::wstring file = std::wstring(docs) + L"\\NiilBongo\\Sounds\\" + fits + L".niilpad"; DeleteFileW(file.c_str());
       keys(8); rclick(e, padAt(0).x, padAt(0).y); pump(20); const bool asked = enter(longName.c_str()); check(asked && GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES, "and a sound saved under such a name is there"); DeleteFileW(file.c_str()); // Rename, Copy, Paste, Clear, Mixer track, My sounds, Sound from a kit, Save sound as
       openProject(was); click(e, tabAt(0).x, tabAt(0).y); play(300); }
+    { // 1.1.0: a file of yours stays. Until then a kit or a sound that was saved, shared or dropped on the window took the place of any other with its name, without a word
+      pump(900); const auto was = project(); std::error_code ec; wchar_t docs[MAX_PATH] = L""; SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, docs);
+      const fs::path mine = fs::path(docs) / L"NiilBongo", kits = mine / L"Kits", sounds = mine / L"Sounds", out = fs::temp_directory_path(ec) / L"NB dropped"; for (const auto& f : {kits, sounds, out}) fs::create_directories(f, ec);
+      auto tidy = [&] { for (const auto& f : {kits, sounds, out}) for (const wchar_t* n : {L"", L" (2)", L" (3)"}) for (const wchar_t* t : {L".niilbongo", L".niilpad"}) fs::remove(f / (std::wstring(L"NB Stay") + n + t), ec); }; tidy();
+      auto file = [](const fs::path& p) { return readFile(p.u8string(), 1u << 23); }; auto there = [&](const fs::path& p) { return fs::exists(p, ec); }; auto kit = [&] { return std::string(saved().name); };
+      auto drop = [&](const fs::path& p) { const std::wstring t = p.wstring(); const HGLOBAL g = GlobalAlloc(GHND, sizeof(DROPFILES) + (t.size() + 2) * sizeof(wchar_t)); auto* d = (DROPFILES*)GlobalLock(g); d->pFiles = sizeof(DROPFILES); d->fWide = TRUE; memcpy((char*)d + sizeof(DROPFILES), t.c_str(), t.size() * sizeof(wchar_t)); GlobalUnlock(g); SendMessageW(e, WM_DROPFILES, (WPARAM)g, 0); pump(100); };
+      auto keys = [&](int downs) { for (int i = 0; i < downs; ++i) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, downs ? VK_RETURN : VK_ESCAPE, 0); };
+      auto type = [&](const wchar_t* t, int downs) { const HWND box = FindWindowExW(e, nullptr, L"EDIT", nullptr); if (!box) return false; SetWindowTextW(box, t); SendMessageW(box, WM_KEYDOWN, VK_RETURN, 0); keys(downs); pump(120); return true; }; // and the answer in the menu that asks: 2 replaces, 3 keeps both, 0 is Esc
+      Kit a = factoryKit(0), b = factoryKit(1); a.kind = b.kind = UserKit; setName(a.name, "NB Stay"); setName(b.name, "NB Stay"); const fs::path own = kits / L"NB Stay.niilbongo", second = kits / L"NB Stay (2).niilbongo", other = out / L"NB Stay.niilbongo"; saveKitFile(own.u8string(), a); saveKitFile(other.u8string(), b); const auto first = file(own);
+      drop(other); const bool stays = file(own) == first && there(second) && kit() == "NB Stay (2)"; drop(other); const bool once = kit() == "NB Stay (2)" && !there(kits / L"NB Stay (3).niilbongo"); drop(own); const bool same = kit() == "NB Stay" && file(own) == first && !there(kits / L"NB Stay (3).niilbongo");
+      check(stays && once && same, "a dropped kit goes beside your own of that name, and only once"); drop(other);
+      auto saveAs = [&](int downs) { keys(4); click(e, 300, 32); pump(20); return type(L"NB Stay", downs); }; // Drum kits, Percussion kits, My kits, Save kit as
+      const bool box = saveAs(0), none = box && file(own) == first && kit() == "NB Stay (2)"; saveAs(3); const bool both = file(own) == first && kit() == "NB Stay (2)"; saveAs(2); const bool replaced = file(own) != first && kit() == "NB Stay";
+      if (!none || !both || !replaced) std::printf("      a box %d, Esc %d, keep both %d, replace %d, now \"%s\"\n", box, none, both, replaced, kit().c_str()); check(none && both && replaced, "a kit saved under the name of another one asks first: replace it, keep both, or neither");
+      const auto now = file(own); click(e, tabAt(3).x, tabAt(3).y); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 20}}); saveAs(0); check(file(own) != now && !there(kits / L"NB Stay (3).niilbongo"), "but not when the kit that plays is saved again");
+      Pad p = factoryKit(1).pad[0]; setName(p.name, "NB Stay"); const fs::path thump = sounds / L"NB Stay.niilpad", next = sounds / L"NB Stay (2).niilpad"; savePadFile(thump.u8string(), p); const auto sound = file(thump); click(e, padAt(3).x, padAt(3).y);
+      auto saveSound = [&](int downs) { for (int i = 0; i < 8; ++i) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); rclick(e, padAt(3).x, padAt(3).y); pump(20); return type(L"NB Stay", downs); };
+      const bool open = saveSound(0), neither = file(thump) == sound && !there(next); saveSound(3); Pad kept; const bool two = file(thump) == sound && loadPadFile(next.u8string(), kept) && !std::strcmp(kept.name, "NB Stay"); saveSound(2); const bool gone = file(thump) != sound;
+      if (!open || !neither || !two || !gone) std::printf("      a box %d, Esc %d, keep both %d, replace %d\n", open, neither, two, gone); check(open && neither && two && gone, "and so it is with a sound: every kit has a pad called Kick");
+      tidy(); openProject(was); click(e, tabAt(0).x, tabAt(0).y); play(300); }
+    { // 1.1.0: a right click ends typing as a click does. The box stayed open, and the name went to the pad that had been right-clicked
+      pump(900); const auto was = project(); const std::string before = saved().pad[1].name; click(e, padAt(0).x, padAt(0).y); click(e, tabAt(2).x, tabAt(2).y); click(e, 520, 86); const HWND box = FindWindowExW(e, nullptr, L"EDIT", nullptr); if (box) SetWindowTextW(box, L"NB Mine");
+      PostMessageA(e, WM_KEYDOWN, VK_ESCAPE, 0); rclick(e, padAt(1).x, padAt(1).y); pump(60); const HWND open = FindWindowExW(e, nullptr, L"EDIT", nullptr); if (open) { SendMessageW(open, WM_KEYDOWN, VK_RETURN, 0); pump(60); } const Kit k = saved();
+      if (std::strcmp(k.pad[0].name, "NB Mine") || before != k.pad[1].name) std::printf("      the box %s, A1 \"%s\", A2 \"%s\"\n", open ? "stays" : "closes", k.pad[0].name, k.pad[1].name); check(box && !open && !std::strcmp(k.pad[0].name, "NB Mine") && before == k.pad[1].name, "a right click elsewhere ends typing, and the name goes to its own pad");
+      // 1.1.0: a touchpad turns the wheel by parts of a step. On a knob with steps each was rounded away
+      auto wheel = [&](int delta) { POINT at = knobAt(7); ClientToScreen(e, &at); SendMessageA(e, WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)delta), MAKELPARAM(at.x, at.y)); return (int)std::lround(saved().pad[0].fx.filter); };
+      openProject(was); click(e, padAt(0).x, padAt(0).y); const int start = (int)std::lround(saved().pad[0].fx.filter); int part[4]; for (int& v : part) v = wheel(30); const int whole = wheel(120), down = wheel(-120), less = wheel(-60), less2 = wheel(-60);
+      if (part[2] != start || part[3] != start + 1 || whole != start + 2) std::printf("      Filter %d: quarters of a step %d %d %d %d, a step %d, back %d, halves %d %d\n", start, part[0], part[1], part[2], part[3], whole, down, less, less2);
+      check(part[0] == start && part[2] == start && part[3] == start + 1 && whole == start + 2 && down == start + 1 && less == start + 1 && less2 == start, "small turns of a touchpad add up on a knob with steps"); openProject(was); click(e, tabAt(0).x, tabAt(0).y); play(300); }
     click(e, tabAt(1).x, tabAt(1).y); shot(e, dir, "sound"); click(e, tabAt(2).x, tabAt(2).y); shot(e, dir, "pad"); click(e, tabAt(3).x, tabAt(3).y); shot(e, dir, "master");
     { const int before = changes; const int vol = MVolume; const int was = getp(vol); dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); check(getp(vol) > was && changes > before, "dragging the Volume knob tells FL"); plug->ProcessParam(vol, was, REC_UpdateValue);
     // 1.0.3: Undo and Redo: a knob's drag is one step
@@ -261,6 +291,12 @@ int main(int argc, char** argv) {
         songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(20); if (back != first || again != turned || stays != now || on != 40000 || state != 65536) std::printf("      Volume %d, turned %d, Undo %d, Redo %d; Size %d stays %d, then %d; FX %d\n", first, turned, back, again, now, stays, on, state);
         check(turned != first && back == first && again == turned && stays == now && on == 40000 && state == 65536, "while a song automates other knobs, Undo and Redo take what was turned here, and leave those where the song has them");
         plug->ProcessParam(kFxParam, fx, REC_UpdateValue); plug->ProcessParam(size, rev, REC_UpdateValue); plug->ProcessParam(vol, first, REC_UpdateValue); pump(900); }
+      { // 1.1.0: what was turned here and what the song moved right before another kit is picked belong to the kit that goes: Undo brings it back with both, and the next Undo takes the knob turned here back
+        const auto was = project(); const Kit old = saved(); const int size = MRevSize, first = getp(vol), rev = getp(size), sung = rev > 32768 ? 9000 : 57000; songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); play(20); pump(900);
+        dragTo(e, {knobAt(20), {knobAt(20).x, knobAt(20).y - 38}}); const int turned = getp(vol); plug->ProcessParam(size, sung, REC_UpdateValue | REC_FromMIDI); play(2); click(e, 460, 32); const bool other = strcmp(saved().name, old.name) != 0; pump(900);
+        click(e, 928, 32); pump(500); const bool home = !strcmp(saved().name, old.name); const int v1 = getp(vol), s1 = getp(size); click(e, 928, 32); pump(500); const int v2 = getp(vol), s2 = getp(size); songOn = false; plug->Dispatcher(FPD_SetPlaying, 0, 0); play(20);
+        const bool good = other && home && turned != first && v1 == turned && s1 == sung && v2 == first && s2 == sung; if (!good) std::printf("      another kit %d, back %d; Volume %d, turned %d, Undo %d and %d; Size %d, moved to %d, Undo %d and %d\n", other, home, first, turned, v1, v2, rev, sung, s1, s2);
+        check(good, "a knob turned right before another kit is picked is a step of its own, and what the song moved then stays moved"); openProject(was); pump(900); }
       const int lim = getp(MLimit); click(e, knobAt(18).x, knobAt(18).y); const int off = getp(MLimit); click(e, knobAt(18).x, knobAt(18).y); check(lim == 65536 && off == 0 && getp(MLimit) == 65536, "a click flips the Limiter switch"); }
     { click(e, tabAt(4).x, tabAt(4).y); pump(60); shot(e, dir, "touch"); const int gh = kTouchParam + TGhosts, was = getp(gh); /* 1.0.11: the Touch page */
       dragTo(e, {knobAt(8), {knobAt(8).x, knobAt(8).y - 38}}); check(getp(gh) > was, "on Touch, dragging Ghost notes up tells FL"); plug->ProcessParam(gh, was, REC_UpdateValue); pump(900);

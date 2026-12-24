@@ -91,7 +91,7 @@ public:
     }
     int _stdcall ProcessParam(int p, int value, int flags) override {
         if (p < 0 || p >= kNumParams) return 0;
-        if (flags & REC_UpdateValue) { d.setByHost(p, value / (float)kScale); ++moved; }
+        if (flags & REC_UpdateValue) d.setByHost(p, value / (float)kScale);
         else if (flags & REC_GetValue) value = toInt(p);
         if (flags & REC_ShowHint) hint(p);
         return value;
@@ -233,7 +233,7 @@ private:
     void openEditor(void* parent) { if (panel) closeEditor(); panel = DrumPanel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
 
-    TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<int> moved{0}; std::atomic<bool> playing{false}; std::atomic<int> ppq{96};
+    TFruityPlugHost* fl; DrumPanel* panel = nullptr; std::recursive_mutex m; std::atomic<bool> playing{false}; std::atomic<int> ppq{96};
     float buf[kOutputs * 2][kChunk]; float* outs[kOutputs * 2];
     Knobs knobs; float turned[2] = {1, 1}, way[kChunk]; bool ringing = false, hidden = false; // where the channel's knobs stand, and how far the sound has followed them
     struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; int note = -1; bool released = false; const TVoiceParams* levels = nullptr; /* FL keeps them up to date until the voice is killed */ uint32_t hit = 0; /* what it struck, see Drums::tapNote */ }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free

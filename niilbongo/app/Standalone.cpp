@@ -137,9 +137,13 @@ private:
             case WM_TIMER:
                 if (wp == 1) { scanMidi(); caption(); if (over) startAudio(true); if (++beats % 5 == 0) saveState(); } // every 2 s: without sound, try again (1.1.0: until there is some; Windows says nothing when another program gives the output back). The kit is kept every 10 s
                 else if (wp == 2) { KillTimer(h, 2); if (!playing || !want || !wanted().empty()) startAudio(); } // 1.1.0: what plays on another output is not cut while the picked one is still gone
+                else { KillTimer(h, wp); if (wp == 4) midiNames.clear(); scanMidi(); } // 1.1.0: a keyboard, see below
                 return 0;
             case DefaultChanged: if (want == 0) SetTimer(h, 2, 300, nullptr); return 0;
             case DevicesChanged: if (!playing || (want && playingHash != want)) SetTimer(h, 2, 300, nullptr); return 0;
+            // 1.1.0: a keyboard that is pulled out and put back within the 2 s between two looks, or that slept with the computer, is on the list as before, but what was opened may be dead
+            case WM_DEVICECHANGE: SetTimer(h, 3, 300, nullptr); break;
+            case WM_POWERBROADCAST: if (wp == PBT_APMRESUMEAUTOMATIC) SetTimer(h, 4, 1500, nullptr); break; // everything is opened anew
             case WM_EXITSIZEMOVE: { RECT r; if (!IsIconic(h) && GetWindowRect(h, &r)) { platform::remember("App x", r.left); platform::remember("App y", r.top); } break; }
             case WM_CLOSE: case WM_ENDSESSION:
                 if (m == WM_ENDSESSION && !wp) return 0;

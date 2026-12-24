@@ -23,8 +23,12 @@ The window and your host
 - **After typing, the keys belong to your music program again.** Type a value or a name, and the space bar plays and stops the song at once, without a click on the host first. Windows and Mac.
 - **All open windows match.** With several NiilBongos open, a look or a window size picked in one is taken over by the others at once.
 - **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.
+- **Two fingers on a touchpad turn them too.** Scroll over a knob with steps, and it moves on by one for each notch, however slowly you scroll.
+- **Your own kits and sounds stay yours.** Save a kit or a sound under a name that another one has, and NiilBongo asks: replace it, keep both, or press Esc for neither. A kit, category or sound that you drop on the window goes beside your own, with a number behind its name. Until now the older one was replaced without a word.
 - **Saving over a kit is safe.** The old file stays until the new one is written whole, also when the disk is full.
+- **A right click elsewhere ends typing**, as a click does, and the name goes to its own pad.
 - **The standalone app finds its sound output again** (Windows). When another program has the output for itself, NiilBongo plays again within two seconds after it is free.
+- **It finds a MIDI keyboard again, too** (Windows): one that you pull out and put back at once, and one that slept with the computer. *(Not tried with a real keyboard yet.)*
 
 ## A new part after "In a VST3 host" of "Pads on their own mixer tracks or outputs"
 
@@ -34,6 +38,16 @@ Volume and Panning turn the whole kit, on every mixer track that its pads play o
 ## In "Pads on their own mixer tracks or outputs", at the end of "In FL Studio"
 
 The number counts tracks, so it doesn't follow a track that moves. When you add, delete or move mixer tracks between the channel's own track and a pad's, look at the pads' tracks again. *(Try in the real FL Studio first, also whether FL Studio 2026.2 keeps the tracks of the VST3 version in place.)*
+
+## In "Kits and sounds of your own", after "Save kit as... asks for a name and puts the kit under My kits"
+
+If another kit has that name, a small menu asks: Replace it, Keep both (the new one gets a number, House (2)), or Esc for neither. The kit that plays is saved over its own file without asking. Sounds work the same way.
+
+After "You can also drop a kit file on the window: it is added to My kits and opened": If you have another kit of that name, the new one gets a number behind its name and yours stays as it is.
+
+## In "The window", after "Drag a knob up or down. Hold Shift for fine steps."
+
+The mouse wheel, or two fingers on a touchpad, turns the knob under the mouse. *(It always did; the guide never said so.)*
 
 ## A sentence to put right, at the end of "The Pad page"
 

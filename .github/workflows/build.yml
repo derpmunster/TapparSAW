@@ -81,7 +81,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: command -v ffmpeg > /dev/null && python3 -c 'import numpy' 2> /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-numpy; }
+      - run: command -v ffmpeg > /dev/null && python3 -c 'import numpy, scipy.signal' 2> /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-numpy python3-scipy; }
       - run: bash dev/reel.sh reel
         env: { RELEASE: '${{ inputs.release }}' }
       - uses: actions/upload-artifact@v4

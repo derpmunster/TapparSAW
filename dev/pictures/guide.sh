@@ -40,6 +40,7 @@ pic synth 0 $(preset "Concert Grand") $SYNTH
 pic bass 0 $(preset "Fingered Electric Bass") $SYNTH
 pic editor 0 $(preset "Night Drive") $SYNTH click 289 98 pump 250 $WAVE pump 200
 pic vowel 0 $(preset "Cathedral Aahs") $SYNTH
+pic acid 0 $(preset "Warehouse Box") $SYNTH
 pic nine 0 $(preset "Nine Lives") $SEQ
 pic endless 0 $(preset "Endless Arp") $SEQ
 pic phrases 0 $(preset "Colossus") $SEQ click 507 101 pump 300 click 200 316 pump 200 click 632 364 pump 200 click 640 108 pump 50 render 45

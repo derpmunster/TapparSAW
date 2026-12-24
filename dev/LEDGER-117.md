@@ -223,3 +223,11 @@ Found by the NiilBongo thread on its own plugin and checked here: both were in T
 - **Their tunes are simpler** (`phrases.py`): one short figure that comes back and ends on the root, with rests. "Not a fan of the sequence" was about roaming lines, in a lead's demo too.
 - **The last eighteen of the acid pack** have the same grit that comes with the open filter instead of a Distort behind it: `Goa Soloist`, `Hard Acid Stab`, `Pinball`, `Bubble Box`, `Drip`; `Box Alarm` and `Acid Siren` a milder drive. `Triplet Trip` has three rests, `Goa Soloist` stays on its root.
 - **Waiting for his ear**, 57 sounds: 18 of the acid pack, 24 leads, 15 pads and synth strings. All rendered, none shown.
+
+### 2026-12-24, 01:45 to 02:05 UTC: what the release of 1.17 needs but his ear
+
+- **The version is 1.17.0** on this branch (CMake, the app, the VST3, About). Nothing is released.
+- **A first cut of 1.17's reel** (`tools/site_117.txt`): 39 sounds in 6:24, only what he has taken: seven super saws, three gritty saws, eight of the acid pack, then leads, basses, pads and voices from 1.16's reel, a best of the guitars and pianos, and a big finish. The new ones play the very phrases he heard on the page, with their drums. Peaks are held by 3 dB at most, nothing clips. The lines of Hollow Strings, Wide Acid Lead and Glass Squelch are not in it.
+- `tools/site_116.py` is `tools/site.py` now and takes the list as an argument; 1.16's list still plays the same 39 sounds in 6:11.
+- **Release notes, README** and the guide's texts are written for 1,343 presets. On Acid 24 the window calls the Velocity knob Accent, and the guide's text says so now.
+- Both window tests again after the new number: FL 135 passed, Mac 29 passed.

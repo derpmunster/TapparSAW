@@ -1,10 +1,16 @@
 TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
-**New in this version:** a bass guitar of its own and real low end for every bass, 96 licks and riffs from funk to metal that a preset plays from one held key, a knob for how much a player varies, and acoustic pianos made anew: no chorus in the strings, a felt and finger sound of their own, four microphone places, and eight parts written for two hands. Phrases on guitars, basses and pianos have a human hand in time and touch, and the straight lines of trance and techno stay exact. Guitars and basses stop when you let go. A phrase no longer loses its first note when it starts over, and drawing a wave can no longer crash the window. 1,290 presets.
+**New in this version**
+- **The acid pack:** 40 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them. **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1982.
+- **Super saws made anew:** 34 of them are wider and move more, with a clearer hall.
+- **Gritty saws:** 13 sounds for electro house and old sound chips.
+- **Fill:** a pattern or an arpeggio changes by itself at the end of every 2nd, 4th or 8th bar.
+- **LFOs that follow the song,** so a slow wave goes on through the pauses of a line. LFO 1 can fade in on every note, for a vibrato that comes in late, and LFO 2 and 3 can pump the finished sound, hall and echo included.
+- **Chords that stay in the key:** one held key and a pattern play a progression that fits.
 
-**In FL Studio** a note now plays as hard as its velocity says: until now everything from the usual 100 up was the hardest hit. **To piano roll** sends every note with its own velocity, and the keyboard in the window lights the keys you play.
+Loud chords stay clean on 73 more presets, a very quick tap on a key always sounds, and the acoustic pianos have a little more body. 1,343 presets.
 
-Guitars, basses and acoustic pianos in projects from earlier versions sound different. Everything else in them sounds as before, and notes stay as hard as they were until you choose a preset again. Five presets are reworked: Acid Wire, Tech Roller, Halftime Wobble, Trance Engine and Concert Grand.
+Projects from earlier versions sound as they did. If a song automates the filter type, a stack, or an LFO's target or tempo, check that automation once: these lists are longer now.
 
 **Install it**
 - **Windows:** download `TapparSAW-@V@-Windows-Setup.exe` and open it. Windows SmartScreen may say it doesn't know the program: click **More info**, then **Run anyway**.

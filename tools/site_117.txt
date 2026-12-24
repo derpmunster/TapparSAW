@@ -1,0 +1,57 @@
+# The reel that goes out with 1.17.0 and stands on the website: this version's synths first, then a best of the rest. Everything in it is something the owner has heard and taken.
+# `sound | synth`: written in tools/demo_16.py. `sound | page | phrase | beats | what else plays`: the preset as it opens, with a phrase of the listening page (dev/listening/phrases.py).
+# The others are lines as in tools/reel_116.txt: what you hear | preset | what it plays | bars.
+# Never in a reel (his words): the lines of Hollow Strings, Wide Acid Lead and Glass Squelch.
+
+== Super saws
+Hyper Pop Wall | page | hyper | 16
+Future Chord | page | pop chords | 16
+Midnight Stabs | page | midnight house | 16 | alone, then with a kick and a clap
+Hoover Classic | page | hoover six | 24 | alone, then with a rave kick and hats
+Supersaw Gallop | page | gate | 16
+Parallel Majors | page | jazzy keys | 24 | alone, then with a kick, a clap and hats
+Titanium Wall | page | wall | 16
+
+== Gritty saws
+Circular Saw | page | saw four | 24 | alone, then with a kick and hats
+Cooling Tower | page | chip four | 24 | alone, then with a kick and hats
+Turbine Hall | page | rave five | 24 | alone, then with a kick and hats
+
+== The acid pack
+Warehouse Box | page | warehouse three | 24 | alone, then with a kick and hats
+Rave Box | page | rave box three | 24 | alone, then with a soft kick and hats
+Screaming Box | page | scream | 24 | alone, then with a soft kick and hats
+Silver Strings | page | silver two | 16
+Rubber Line | page | rubber three | 24 | alone, then with a soft kick and hats
+Acid Rain | page | rain | 24 | alone, then with a soft kick and hats
+Breakbeat Box | page | breakbeat | 24 | alone, then with a broken beat
+Moving Strings | page | moving | 16
+
+== Leads and basses
+Night Drive | synth
+Stadium Lead | synth
+Sky Pluck | synth
+Halftime Wobble | synth | alone, then with drums and an electric piano
+Square Hero | synth
+Mouth Bass | synth | alone, then with drums and chords
+
+== Pads, voices and plucks
+Dusk | synth
+Glass Sky | synth
+Hollow PWM Strings | synth
+Vowel Machine | synth
+Living Strings | synth
+Talk Box | synth
+
+== Best of the guitars and pianos
+Fingerpicked Nylon | Fingerpicked Nylon | own | 4
+Funk Guitar Chops | Funk Guitar Chops | own | 4
+Hard Rock Riff | Hard Rock Riff | own | 4
+Concert Grand | synth
+House Piano Chords | House Piano Chords | own | 8 | alone, then with a kick and hats, -3
+
+== The big finish
+Bell Lead | synth
+Trance Engine | synth
+White Lift | synth
+Cathedral of Saws | page | cathedral | 16

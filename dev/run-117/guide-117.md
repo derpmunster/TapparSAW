@@ -27,7 +27,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 
 Choose **Acid 24 LP** as the filter type, one saw or one square as the sound, and **Mono** or **Legato** as the voice mode. Four things then work as they do on the old machine:
 
-- **Velocity** in Filter is the accent. Notes played harder than 80 %, and the accented steps of a pattern, open the filter further, start louder and close faster. Accents that follow each other climb higher and higher.
+- **Accent** is the knob that is called Velocity with the other filters. Notes played harder than 80 %, and the accented steps of a pattern, open the filter further, start louder and close faster. Accents that follow each other climb higher and higher.
 - **Slides** happen only when two notes overlap. In the piano roll, let a note reach into the next one and it slides there; leave a gap and it starts anew. In a pattern, use Slide on a step.
 - **Decay** in the filter's envelope is the length of the squelch. An accented note always has the shortest one.
 - **Cutoff** is the knob to play while the line runs. Record it as automation, or move it with your controller.
@@ -36,6 +36,8 @@ Choose **Acid 24 LP** as the filter type, one saw or one square as the sound, an
 In a pattern or an arpeggio, the steps decide which notes are accents, not how hard you hold the key. A phrase of the Sequencer works the same way: the notes that are louder than the rest of it are its accents, and it slides where its notes overlap.
 
 To start from a finished line, search the presets for **acid**. The ones under Sequences play their own 16 steps from one key.
+
+(Picture: `acid`, from `dev/pictures/guide.sh`: Warehouse Box on the Synth page.)
 
 ## Stack (after the list of stacks in the Oscillators chapter)
 

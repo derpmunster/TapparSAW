@@ -17,7 +17,7 @@ pgrep -f "Xvfb :90" >/dev/null || (Xvfb :90 -screen 0 1400x900x24 >/dev/null 2>&
 name=$(basename "${VST3:-TapparSAW.vst3}"); cp -r "${VST3:-/tmp/b/TapparSAW.vst3}" "$T/out/" || exit 1; plugin=$T/out/$name # a copy: the next build doesn't change it meanwhile
 win() { echo "Z:$(realpath -m "$1" | tr / '\\')"; }; bad=0
 run() { local log=$T/out/$1.txt; shift; WTIME=280 WHOME=$home WDISPLAY=:90 bash "$ROOT/dev/w.sh" "$@" < /dev/null > "$log" 2>&1; echo "ended with $?" >> "$log"; sed -i 's/\r$//' "$log"; }
-WHOME=$home WDISPLAY=:90 bash dev/w.sh reg delete 'HKCU\Software\TapparSAW' /v Scale /f > /dev/null 2>&1 < /dev/null # at 100 %, whatever size a picture run left
+WHOME=$home WDISPLAY=:90 bash dev/mark.sh carla.exe pluginval.exe; WHOME=$home WDISPLAY=:90 bash dev/w.sh reg delete 'HKCU\Software\TapparSAW' /v Scale /f > /dev/null 2>&1 < /dev/null # at 100 %, whatever size a picture run left
 for block in 64 512 4096; do run carla$block "$T/carla.exe" "$(win "$T/carla")" "$(win "$plugin/Contents/x86_64-win/TapparSAW.vst3")" $block "$(win "$T/out/state$block.carxs")" & done
 for from in $(seq "$first" 2 $((first + rounds - 1))); do P=()
     for seed in $(seq "$from" $((from + 1 < first + rounds ? from + 1 : from))); do run pluginval$seed "$T/pluginval/pluginval.exe" --strictness-level "$level" --random-seed "$seed" --timeout-ms 120000 --verbose --validate "$(win "$plugin")" & P+=($!); done; wait "${P[@]}"; done; wait

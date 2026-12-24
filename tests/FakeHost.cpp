@@ -129,11 +129,13 @@ static LONG CALLBACK crashed(EXCEPTION_POINTERS* x) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+static ULONG heapFlags() { static const auto f = (ULONG(NTAPI*)())(void*)GetProcAddress(GetModuleHandleA("ntdll.dll"), "RtlGetNtGlobalFlags"); return f ? f() : 0; } // 70: freed memory is marked (dev/mark.sh). 2000000: page heap, a wall behind every piece of memory, which is slow (GitHub's "look")
+
 int main(int argc, char** argv) {
     AddVectoredExceptionHandler(1, crashed); { ULONG room = 1 << 16; SetThreadStackGuarantee(&room); } // room to tell of a full stack too
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* x) -> LONG { TerminateProcess(GetCurrentProcess(), x->ExceptionRecord->ExceptionCode); return EXCEPTION_EXECUTE_HANDLER; }); // and then the end, without a debugger that waits
     const char* dir = argc > 2 ? argv[2] : nullptr;
-    if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
+    printf("      heap flags %lx\n", heapFlags()); if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
     RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard"); // the plugins open without the keyboard until it is asked for
     { // what FL Studio writes when a controller is switched on in its MIDI settings
         const char* on = "1"; const char* off = "0"; RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Controller"); for (int k = 0; k < 8; ++k) RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", ("CC 3 " + std::to_string(k)).c_str());
@@ -513,7 +515,7 @@ int main(int argc, char** argv) {
             for (int k = 0; k < 230; ++k) { SendMessageA(e, WM_MOUSEMOVE, 0, MAKELPARAM(20 + 37 * (k * 3 % 29), 20 + 31 * (k * 3 / 29))); UpdateWindow(e); if (k % 20 == 0) { render(6); tick(); } } SendMessageA(e, WM_MOUSELEAVE, 0, 0); rest(); const auto part = grab(e); open(); rest(); const auto whole = grab(e);
             size_t diff = part.size() != whole.size(), first = 0; for (size_t i = 0; i < std::min(part.size(), whole.size()); ++i) if (part[i] != whole[i] && !diff++) first = i; if (diff) { snprintf(c, sizeof c, " %s %zu, the first at %d,%d", p.name, diff, (int)(first % 1120), (int)(first / 1120)); wrong += c; } if (phrase) click(e, 728, 108); for (int s = 0; s < 3; ++s) plug->Voice_Release(handles[s]); render(200);
         }
-        printf("      the open window while a chord sounds, %% of a core at thirty pictures a second: %s\n", costs.c_str()); if (!wrong.empty()) printf("      pixels that differ:%s\n", wrong.c_str()); check(wrong.empty(), "on every page, drawing what changed leaves the same picture as drawing everything"); check(most < (GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") ? 80 : 30), "the open window draws only what moves"); // Wine's GDI+ is several times slower than Windows' own
+        printf("      the open window while a chord sounds, %% of a core at thirty pictures a second: %s\n", costs.c_str()); if (!wrong.empty()) printf("      pixels that differ:%s\n", wrong.c_str()); check(wrong.empty(), "on every page, drawing what changed leaves the same picture as drawing everything"); check(most < (GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") ? 80 : heapFlags() & 0x2000000 ? 1000 : 30), "the open window draws only what moves"); // Wine's GDI+ is several times slower than Windows' own
         // a window that nobody sees, because FL Studio is minimised, is never drawn. Until 1.16 it kept a note of every move of the meter, and each tick went through all of them
         on(0, 4800); ShowWindow(w, SW_HIDE); pump(50); auto ticks = [&](int n) { LARGE_INTEGER f, a, b; QueryPerformanceFrequency(&f); double t = 0; for (int i = 0; i < n; ++i) { render(1); QueryPerformanceCounter(&a); SendMessageA(e, WM_TIMER, 1, 0); QueryPerformanceCounter(&b); t += (double)(b.QuadPart - a.QuadPart) / f.QuadPart; } return t / n * 1000; };
         const double t0 = ticks(200); ticks(600); const double t1 = ticks(200); ShowWindow(w, SW_SHOW); LARGE_INTEGER fq, a, b; QueryPerformanceFrequency(&fq); QueryPerformanceCounter(&a); UpdateWindow(e); QueryPerformanceCounter(&b); const double back = (double)(b.QuadPart - a.QuadPart) / fq.QuadPart * 1000; plug->Voice_Release(handles[0]); render(200); plug->Dispatcher(FPD_ShowEditor, 0, 0);
@@ -523,7 +525,7 @@ int main(int argc, char** argv) {
         auto handles = [] { return (int)(GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS) + GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS)); }; auto memory = [] { PROCESS_MEMORY_COUNTERS m{}; m.cb = sizeof m; K32GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof m); return m.PagefileUsage / 1048576.; };
         auto look = [&](TFruityPlug* p) { p->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w); pump(1); UpdateWindow(p->EditorHandle); p->Dispatcher(FPD_ShowEditor, 0, 0); pump(1); }; for (int i = 0; i < 10; ++i) look(plug); int n[3]; double m[3]; n[0] = handles(); m[0] = memory();
         for (int i = 0; i < 100; ++i) look(plug); n[1] = handles(); m[1] = memory(); for (int i = 0; i < 30; ++i) { TFruityPlug* p = make(&h, 60 + i); look(p); p->DestroyObject(); } n[2] = handles(); m[2] = memory();
-        printf("      handles %d, after a hundred windows %d, after thirty channels %d; memory %.1f, %.1f and %.1f MB\n", n[0], n[1], n[2], m[0], m[1], m[2]); check(n[1] <= n[0] + 3 && n[2] <= n[1] + 3 && m[1] < m[0] + 3 && m[2] < m[1] + 6, "windows and channels that are gone leave nothing behind"); }
+        printf("      handles %d, after a hundred windows %d, after thirty channels %d; memory %.1f, %.1f and %.1f MB\n", n[0], n[1], n[2], m[0], m[1], m[2]); check(n[1] <= n[0] + 3 && n[2] <= n[1] + 3 && m[1] < m[0] + 3 && (m[2] < m[1] + 10 /* with freed memory marked Wine keeps a little more of it */ || heapFlags() & 0x2000000), "windows and channels that are gone leave nothing behind"); }
 
     bool fin = true; float pk = 0; for (float x : out) { fin &= std::isfinite(x); pk = std::max(pk, std::fabs(x)); } check(fin && pk <= 2.01f, "output stays finite and limited");
     plug->DestroyObject(); check(locks == 0, "shared mix lock always released"); FreeLibrary(dll); printf("%d failed\n", bad); return bad;

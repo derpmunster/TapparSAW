@@ -3,7 +3,8 @@ name: build
 # The repository is public, so GitHub's standard runners cost nothing.
 #   windows, mac                build and test the plugins and the app
 #   hosts-windows, hosts-mac    the VST3 in pluginval, a real host, on the real systems (dev/pluginval.sh). Nothing waits for them, and a release build leaves them out
-#   look                        by hand with "look" ticked, instead of all the others: only FL Studio's version and its window test on Windows, three times. For a crash that only a real Windows shows
+#   look                        by hand with "look" ticked, instead of all the others: only the window's tests on Windows, in FL Studio's version and in the app, with a wall behind every piece of memory
+#                               (full page heap), so that a use beyond its end or after it stops at that very line. For what only a real Windows shows
 #   reel                        the demo reel and its timings (dev/reel.sh)
 #   zips                        gathers one folder for each system and packs it: TapparSAW-<version>-Windows.zip and -Mac.zip (dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
@@ -18,7 +19,7 @@ on:
         type: boolean
         default: false
       look:
-        description: Only build FL Studio's version on Windows and run its window test three times
+        description: Only the window's tests on Windows, with a wall behind every piece of memory
         type: boolean
         default: false
 concurrency:
@@ -32,8 +33,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -A x64 -DNAMES=ON
-      - run: cmake --build build --config Release --parallel --target fl FakeHost
-      - run: ctest --test-dir build -C Release -R fl_plugin --verbose --repeat until-fail:3
+      - run: cmake --build build --config Release --parallel --target fl FakeHost AppTest
+      - name: As they are, then with the walls. Each round starts without the presets the one before it saved
+        shell: pwsh
+        run: |
+          foreach ($walls in 0, 1) {
+            Remove-Item (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TapparSAW/Presets') -Recurse -Force -ErrorAction Ignore
+            if ($walls) { foreach ($e in 'FakeHost.exe', 'AppTest.exe') { $k = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$e"
+              New-Item $k -Force | Out-Null; Set-ItemProperty $k GlobalFlag 0x02000000 -Type DWord; Set-ItemProperty $k PageHeapFlags 3 -Type DWord } }
+            ctest --test-dir build -C Release -R 'fl_plugin|app' --verbose --timeout 400; $bad += $LASTEXITCODE }
+          exit $bad
   windows:
     if: ${{ !inputs.look }}
     runs-on: windows-latest

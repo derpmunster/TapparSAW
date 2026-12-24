@@ -8,5 +8,5 @@ python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O1 -DRELEASE=1 -DN
 mkdir -p $home; [ -d $home/.wine ] || cp -a "$HOME/.wine" $home/
 pgrep -f "Xvfb :90" >/dev/null || (Xvfb :90 -screen 0 1400x900x24 >/dev/null 2>&1 &); sleep 1; cd /tmp/b || exit
 w() { WHOME=$home WDISPLAY=:90 bash "$ROOT"/dev/w.sh "$@" < /dev/null; }
-w reg delete 'HKCU\Software\TapparSAW' /v Scale /f >/dev/null 2>&1 # at 100 %, whatever size a picture run left
+WHOME=$home WDISPLAY=:90 bash "$ROOT"/dev/mark.sh Vst3Host.exe validator.exe; w reg delete 'HKCU\Software\TapparSAW' /v Scale /f >/dev/null 2>&1 # at 100 %, whatever size a picture run left
 V=${VST3:-TapparSAW.vst3}; w Vst3Host.exe "$V" 2>&1 | grep -v ALSA; w validator.exe "$V" 2>&1 | grep Result

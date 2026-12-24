@@ -113,6 +113,24 @@ private:
     float sr = 44100, g = 1, least = 1, buf[2][kMax] = {}, need[kMax] = {}; int n = 64, w = 0;
 };
 
+struct Desk { float comp, punch, glue, tape, hard, mellow, trim, volume; }; // the master section's settings, with AGGRO (hard over 50, mellow under it) worked in; trim and volume in dB
+struct Strip { // the master section: compressor, glue, tape, and AGGRO's clip and mellow top
+    Compress comp, glue; float tape[2] = {}, top[2] = {};
+    void process(float* L, float* R, int n, const Desk& k, float sr) {
+        comp.process(L, R, n, k.comp, 4, .0005f + .025f * k.punch, .12f, 1, sr);
+        glue.process(L, R, n, k.glue, 2, .01f, .3f, .9f, sr);
+        if (k.tape > .001f) { // tape: soft, a little uneven, and the highest highs rounded off
+            const float d = k.tape, gIn = 1 + 2.5f * d, cut = 1 - std::exp(-kTau * (19000 - 9000 * d) / sr);
+            for (int s = 0; s < n; ++s) for (int c = 0; c < 2; ++c) { float& x = c ? R[s] : L[s]; const float y = std::tanh(gIn * x + .08f * d) - std::tanh(.08f * d); tape[c] += (y / std::sqrt(gIn) * (1 + .4f * d) - tape[c]) * cut; x = x + (tape[c] - x) * d * 1.f; }
+        }
+        const float ag = k.hard, mel = k.mellow;
+        if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
+        if (mel > .001f) { const float c = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { top[0] += (L[s] - top[0]) * c; top[1] += (R[s] - top[1]) * c; L[s] = top[0]; R[s] = top[1]; } } // the top rolled off
+        if (k.trim != 0) { const float g = std::pow(10.f, k.trim / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
+        const float vol = k.volume <= -900 ? 0 : std::pow(10.f, k.volume / 20); for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
+    }
+};
+
 class SubCut { // 1.0.13 (long-run C2, room for the bass): the main pair loses what no speaker plays, under 25 Hz (4th order Butterworth at 24 Hz:
 public:         // -7 dB at 20 Hz, -0.7 at 30, nothing from 40 up), so an 808 or a kick's tail keeps its note and the headroom goes to the drums
     void prepare(float sr) { const float q[2] = {.5412f, 1.3066f}; for (int k = 0; k < 2; ++k) { const float w = 2 * 3.14159265f * 24 / sr, c = std::cos(w), al = std::sin(w) / (2 * q[k]), a0 = 1 + al;
@@ -129,11 +147,12 @@ private:
 class Echo { // the delay bus: tempo-synced, the repeats darken; ping-pong crosses sides
 public:
     void prepare(float rate) { sr = rate; for (auto& b : line) b.assign((size_t)(sr * 4.2f) + 8, 0); w = 0; lp[0] = lp[1] = hp[0] = hp[1] = 0; now = -1; }
-    void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm) {
+    void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm) { process(inL, inR, L, R, n, m, bpm, m[MDlyLevel], m[MDlyLevel]); }
+    void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm, float from, float to) { // from, to: its level at the start and at the end of the block
         const int size = (int)line[0].size(); const int div = std::clamp((int)std::lround(m[MDlyTime]), 0, 7);
         const float want = std::clamp((float)(kDelayBeats[div] * 60 / std::max(20., bpm) * sr), 16.f, (float)size - 4);
         if (now < 0) now = want;
-        const float fb = m[MDlyFeed], a = 1 - std::exp(-kTau * 900 * std::exp2(m[MDlyTone] * 4) / sr), h = kTau * 150 / sr, lv = m[MDlyLevel]; const bool ping = m[MDlyPing] > .5f;
+        const float fb = m[MDlyFeed], a = 1 - std::exp(-kTau * 900 * std::exp2(m[MDlyTone] * 4) / sr), h = kTau * 150 / sr; const bool ping = m[MDlyPing] > .5f;
         for (int i = 0; i < n; ++i) {
             now += (want - now) * .0005f;
             float rp = w - now; if (rp < 0) rp += size; if (rp >= size) rp = 0; /* a hair under 0, plus size, is rounded to size itself: one sample past the end */ const int i0 = (int)rp; const float fr = rp - i0; const int i1 = (i0 + 1) % size;
@@ -142,7 +161,7 @@ public:
             if (ping) { line[0][w] = std::tanh(.5f * (inL[i] + inR[i]) + y[1] * fb); line[1][w] = std::tanh(y[0] * fb); }
             else { line[0][w] = std::tanh(inL[i] + y[0] * fb); line[1][w] = std::tanh(inR[i] + y[1] * fb); }
             w = (w + 1) % size;
-            L[i] += y[0] * lv; R[i] += y[1] * lv;
+            const float lv = from + (to - from) * (i + 1) / n; L[i] += y[0] * lv; R[i] += y[1] * lv;
         }
     }
     void clear() { for (auto& b : line) std::fill(b.begin(), b.end(), 0.f); lp[0] = lp[1] = hp[0] = hp[1] = 0; }
@@ -317,7 +336,7 @@ public:
             if (same) v.steer(t, vel, ++clock); else { v.start(t, vel, padIndex, l, ++seed, ++clock); if (down && down != &v) { v.takeOver(*down); down->leave(.02f); } }
             v.hold(gate); if (!same) v.stand(place);
         }
-        ++played;
+        ++played; way[padIndex].left = deskLeft = -1; // a hit's start is never softened, see Way
         hit[padIndex >> 5] |= 1u << (padIndex & 31);
         chain[padIndex].tail = (int)(sr * .3f);
     }
@@ -416,13 +435,13 @@ private:
     }
     void flushLocked() {
         for (auto& v : voices) v.on = false; for (auto& c : chain) { c.clear(); c.tail = 0; } twin.fill(false); for (auto& h : hands) h = {};
-        if (verb) verb->flush(); room.flush(); if (Hall* h = hall.get()) h->flush(); echo.clear(); comp.env = glue.env = 0; tape[0] = tape[1] = 0; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
+        if (verb) verb->flush(); room.flush(); if (Hall* h = hall.get()) h->flush(); echo.clear(); strip = {}; for (auto& x : way) x.left = -1; deskLeft = -1; lim.prepare(sr); sub.clear(); for (auto& b : late) std::fill(b, b + kLate, 0.f); verbQuiet = quiet = 0; asleep = false; // the limiter's look-ahead too: nothing of the old sound comes out after a flush
     }
     void block(float* const* outs, int pairs, int at, int n) {
         float pad[kBlock], other[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
         bool solo = false; for (auto& p : kit.pad) solo |= p.fx.solo > .5f;
         const float mellow = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO below 50
-        bool live = false;
+        bool live = false; const int over = std::max(1, (int)(.005f * sr)); // samples a change of settings takes, see Way
         for (int i = 0; i < kPads; ++i) {
             PadChain& c = chain[i]; if (c.tail <= 0) continue;
             live = true;
@@ -430,7 +449,7 @@ private:
             for (auto& v : voices) two |= v.on && v.pad == i && (v.wide() || v.placed);
             if (!two) { for (auto& v : voices) if (v.on && v.pad == i) any |= v.render(pad, n); }
             else {
-                if (!twin[i]) { twin[i] = true; chain2[i] = c; } std::fill(other, other + n, 0.f); float one[kBlock];
+                if (!twin[i]) { twin[i] = true; chain2[i] = c; way[i].chain[1] = way[i].chain[0]; } std::fill(other, other + n, 0.f); float one[kBlock];
                 for (auto& v : voices) if (v.on && v.pad == i) {
                     if (v.wide() && !v.placed) { any |= v.render(pad, n, other); continue; }
                     std::fill(one, one + n, 0.f); if (!v.wide()) { any |= v.render(one, n); for (int s = 0; s < n; ++s) { pad[s] += one[s] * v.toLeft; other[s] += one[s] * v.toRight; } continue; }
@@ -438,60 +457,59 @@ private:
                 }
             }
             if (!any) c.tail -= n; else c.tail = (int)(sr * .3f);
-            const PadFx& f = kit.pad[i].fx;
-            c.process(pad, n, f, sr); const float* right = pad; if (two) { chain2[i].process(other, n, f, sr); right = other; if (c.tail <= 0) twin[i] = false; }
-            { float sum = 0; for (int s = 0; s < n; ++s) sum += pad[s] + right[s]; // 1.1.0: should a sound ever break, only its own hit is lost: a sample that is no number would stay in every filter and echo it reaches
+            Heard want; want.fx = kit.pad[i].fx; const PadFx& f = want.fx; want.level = (f.level <= -59.9f || (solo && f.solo < .5f)) ? 0 : std::pow(10.f, f.level / 20);
+            { const float pan = std::clamp(f.pan, -1.f, 1.f); want.left = want.level * std::cos((pan + 1) * .785398f) * 1.41421f; want.right = want.level * std::sin((pan + 1) * .785398f) * 1.41421f; }
+            { const int o = std::clamp((int)f.output, 0, kOutputs - 1); want.pair = o < pairs ? o : 0; }
+            want.room = std::min(1.f, kit.room ? f.reverb * (1 + mellow) : f.reverb + (kit.fxIndex() ? .4f * mellow : 0.f)); // AGGRO down: more room (1.0.8: but Dry stays dry; 1.0.13: twice what the state has, so a dry Mix stays a dry one and the kick stays out of it)
+            Way& w = way[i]; if (w.left < 0) { w.now = want; w.left = 0; } else if (w.left == 0 && std::memcmp(&w.now, &want, sizeof want)) { w.was = w.now; w.now = want; w.chain[0] = c; w.chain[1] = chain2[i]; w.left = over; } // see Way
+            const float* right = pad; float wasL[kBlock], wasR[kBlock]; const float* wasRight = wasL; const bool both = w.left > 0;
+            if (both) { std::copy(pad, pad + n, wasL); w.chain[0].process(wasL, n, w.was.fx, sr); if (two) { std::copy(other, other + n, wasR); w.chain[1].process(wasR, n, w.was.fx, sr); wasRight = wasR; } }
+            c.process(pad, n, w.now.fx, sr); if (two) { chain2[i].process(other, n, w.now.fx, sr); right = other; if (c.tail <= 0) twin[i] = false; }
+            { float sum = 0; for (int s = 0; s < n; ++s) sum += pad[s] + right[s]; if (both) for (int s = 0; s < n; ++s) sum += wasL[s] + wasRight[s]; // 1.1.0: should a sound ever break, only its own hit is lost: a sample that is no number would stay in every filter and echo it reaches
               if (!std::isfinite(sum)) { for (auto& v : voices) if (v.pad == i) v.on = false; c.clear(); chain2[i].clear(); c.tail = 0; twin[i] = false; ++mended; continue; } }
-            const float g = (f.level <= -59.9f || (solo && f.solo < .5f)) ? 0 : std::pow(10.f, f.level / 20);
-            const float pan = std::clamp(f.pan, -1.f, 1.f), gl = g * std::cos((pan + 1) * .785398f) * 1.41421f, gr = g * std::sin((pan + 1) * .785398f) * 1.41421f;
-            const int o = std::clamp((int)f.output, 0, kOutputs - 1), pair = o < pairs ? o : 0;
-            float* L = outs[pair * 2] + at; float* R = outs[pair * 2 + 1] + at;
-            float pk = 0;
-            for (int s = 0; s < n; ++s) { const float x = pad[s]; L[s] += x * gl; R[s] += right[s] * gr; pk = std::max(pk, std::fabs(x * g)); }
-            const float rv = std::min(1.f, kit.room ? f.reverb * (1 + mellow) : f.reverb + (kit.fxIndex() ? .4f * mellow : 0.f)); // AGGRO down: more room (1.0.8: but Dry stays dry; 1.0.13: twice what the state has, so a dry Mix stays a dry one and the kick stays out of it)
-            if (rv > 0) for (int s = 0; s < n; ++s) { sendL[s] += pad[s] * gl * rv; sendR[s] += right[s] * gr * rv; }
-            if (f.delay > 0) for (int s = 0; s < n; ++s) { dsL[s] += pad[s] * gl * f.delay; dsR[s] += right[s] * gr * f.delay; }
-            meter[i] = std::max(pk, meter[i].load() * .97f);
+            float pk = 0; auto add = [&](const Heard& h, const float* x, const float* y) {
+                float* L = outs[h.pair * 2] + at; float* R = outs[h.pair * 2 + 1] + at; const float g = h.level, gl = h.left, gr = h.right, rv = h.room, dl = h.fx.delay;
+                for (int s = 0; s < n; ++s) { L[s] += x[s] * gl; R[s] += y[s] * gr; pk = std::max(pk, std::fabs(x[s] * g)); }
+                if (rv > 0) for (int s = 0; s < n; ++s) { sendL[s] += x[s] * gl * rv; sendR[s] += y[s] * gr * rv; }
+                if (dl > 0) for (int s = 0; s < n; ++s) { dsL[s] += x[s] * gl * dl; dsR[s] += y[s] * gr * dl; } };
+            if (both) { cross(wasL, pad, n, w.left, over); if (two) cross(wasR, other, n, w.left, over); add(w.was, wasL, wasRight); w.left = std::max(0, w.left - n); }
+            add(w.now, pad, right); meter[i] = std::max(pk, meter[i].load() * .97f);
         }
         if (!live && asleep) { outMeter[0] = outMeter[1] = 0; limiting = 1; for (auto& mt : meter) if (mt.load() != 0) mt = 0; return; } /* 1.0.6: nothing rings any more: no work at all until the next hit */
         float* L = outs[0] + at; float* R = outs[1] + at; const float* m = kit.master;
         // the reverb bus, fully wet: the kit's room or hall, or TapparSAW's reverb for a kit from before 1.0.13
-        if (kit.room && m[MRevLevel] <= 0) roomIn = -1; // switched off (Dry): the tail ends there, and does not come back when a state brings the room in again
+        const float most = deskLeft < 0 ? 1e9f : (float)n / over; auto go = [&](float& level, float to) { const float was = level; level = std::fabs(to - was) <= most ? to : was + std::clamp(to - was, -most, most); return deskLeft < 0 ? level : was; }; // how far a bus's level goes in a block, at most, see Way
+        const bool moving = deskLeft >= 0 && roomIn >= 0 && kit.room != roomIn && roomLevel > 0; const int kind = moving ? roomIn : kit.room; // another kind of room comes in: the old one leaves first, as fast as a level goes
+        const float room0 = go(roomLevel, moving ? 0 : m[MRevLevel]), echo0 = go(echoLevel, m[MDlyLevel]); // at the block's start
+        if ((kit.room || moving) && room0 <= 0 && roomLevel <= 0) roomIn = -1; // switched off (Dry): the tail ends there, and does not come back when a state brings the room in again
         bool feed = false; if (live) for (int s = 0; s < n && !feed; ++s) feed = std::fabs(sendL[s]) + std::fabs(sendR[s]) > 1e-7f;
-        if (m[MRevLevel] > 0 && (feed || verbQuiet < (int)(sr * .25f))) { // 1.0.6: the reverb rests once its tail has died away
+        if ((room0 > 0 || roomLevel > 0) && (feed || verbQuiet < (int)(sr * .25f))) { // 1.0.6: the reverb rests once its tail has died away
             float wl[kBlock], wr[kBlock]; std::copy(sendL, sendL + n, wl); std::copy(sendR, sendR + n, wr); const float size = std::min(1.f, m[MRevSize] + .2f * mellow);
-            Hall* const h = kit.room == 2 ? hall.get() : nullptr; // the room stands in for a hall that is not made yet
-            if (kit.room != roomIn) { roomIn = kit.room; verb->flush(); room.flush(); if (h) h->flush(); } // no tail left over from the last time it played
+            Hall* const h = kind == 2 ? hall.get() : nullptr; // the room stands in for a hall that is not made yet
+            if (kind != roomIn) { roomIn = kind; verb->flush(); room.flush(); if (h) h->flush(); } // no tail left over from the last time it played
             if (h) h->process(wl, wr, n, size, m[MRevDecay], m[MRevTone]);
-            else if (kit.room) room.process(wl, wr, n, size, m[MRevDecay], m[MRevTone]);
+            else if (kind) room.process(wl, wr, n, size, m[MRevDecay], m[MRevTone]);
             else {
                 float* v = reverbPatch->v; v[engine::RvSize] = size; v[engine::RvDecay] = m[MRevDecay]; v[engine::RvDamp] = .1f + .8f * (1 - m[MRevTone]); v[engine::RvAir] = .35f; v[engine::RvMix] = 1;
                 verb->process(wl, wr, n, *reverbPatch, bpm); for (int s = 0; s < n; ++s) { wl[s] -= .65f * sendL[s]; wr[s] -= .65f * sendR[s]; } // less the dry sound that is still in it
             }
             { float wp = 0; for (int s = 0; s < n; ++s) wp = std::max(wp, std::fabs(wl[s]) + std::fabs(wr[s])); verbQuiet = feed || wp > 1e-6f ? 0 : verbQuiet + n; }
-            for (int s = 0; s < n; ++s) { L[s] += wl[s] * m[MRevLevel]; R[s] += wr[s] * m[MRevLevel]; }
+            for (int s = 0; s < n; ++s) { const float lv = room0 + (roomLevel - room0) * (s + 1) / n; L[s] += wl[s] * lv; R[s] += wr[s] * lv; }
         }
-        if (m[MDlyLevel] > 0) { if (echoOff) { echoOff = false; echo.restart(); } echo.process(dsL, dsR, L, R, n, m, bpm); }
+        if (echo0 > 0 || echoLevel > 0) { if (echoOff) { echoOff = false; echo.restart(); } echo.process(dsL, dsR, L, R, n, m, bpm, echo0, echoLevel); }
         else if (kit.room) echoOff = true; // as with the room: no old repeats when it comes back
         const float ag = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), mel = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); // AGGRO, see aggroSound
-        comp.process(L, R, n, std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), 4, .0005f + .025f * m[MCompPunch], .12f, 1, sr);
-        glue.process(L, R, n, std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, 2, .01f, .3f, .9f, sr);
-        const float tapeAmt = std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag);
-        if (tapeAmt > .001f) { // tape: soft, a little uneven, and the highest highs rounded off
-            const float d = tapeAmt, gIn = 1 + 2.5f * d, cut = 1 - std::exp(-kTau * (19000 - 9000 * d) / sr);
-            for (int s = 0; s < n; ++s) for (int c = 0; c < 2; ++c) { float& x = c ? R[s] : L[s]; const float y = std::tanh(gIn * x + .08f * d) - std::tanh(.08f * d); tape[c] += (y / std::sqrt(gIn) * (1 + .4f * d) - tape[c]) * cut; x = x + (tape[c] - x) * d * 1.f; }
-        }
-        if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
-        if (mel > .001f) { const float k = 1 - std::exp(-kTau * (20000 - 17000 * mel) / sr); for (int s = 0; s < n; ++s) { mlp[0] += (L[s] - mlp[0]) * k; mlp[1] += (R[s] - mlp[1]) * k; L[s] = mlp[0]; R[s] = mlp[1]; } } // the top rolled off
+        Desk want{std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), m[MCompPunch], std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag), ag, mel, 0, 0};
         { // AGGRO changes the sound, not the loudness (Eetu): a curve that fits the average kit (kept as it was in 1.0.12, for kits
           // and projects from before), and since 1.0.13 what each kit needs on top of it (Kit::aggroTrim, tools/aggrotrim.py)
             static const float trims[2][11] = {{1.30f, 0.50f, 0.41f, 0.32f, 0.15f, 0, -5.73f, -7.69f, -9.74f, -10.48f, -9.65f}, {1.97f, 0.94f, 0.61f, 0.35f, 0.14f, 0, -2.55f, -4.07f, -5.86f, -6.50f, -5.69f}}; /* 1.0.8: Dry, then the states with effects; tools/aggrotrim.py */
             const float *trim = trims[kit.fxIndex() == 0 ? 0 : 1], *own = kit.aggroTrim[kit.fxIndex()]; const float x = std::clamp(kit.aggro, 0.f, 1.f) * (kAggroSteps - 1); const int i = std::min(kAggroSteps - 2, (int)x);
-            const float db = trim[i] + own[i] + (trim[i + 1] + own[i + 1] - trim[i] - own[i]) * (x - i);
-            if (db != 0) { const float g = std::pow(10.f, db / 20); for (int s = 0; s < n; ++s) { L[s] *= g; R[s] *= g; } }
+            want.trim = trim[i] + own[i] + (trim[i + 1] + own[i + 1] - trim[i] - own[i]) * (x - i);
         }
-        const float vol = m[MVolume] <= -59.9f ? 0 : std::pow(10.f, (m[MVolume] + kit.fxs[kit.fxIndex()].trim) / 20); // 1.0.8: each FX state as loud as the others
-        for (int s = 0; s < n; ++s) { L[s] *= vol; R[s] *= vol; }
+        want.volume = m[MVolume] <= -59.9f ? -999 : m[MVolume] + kit.fxs[kit.fxIndex()].trim; // 1.0.8: each FX state as loud as the others
+        if (deskLeft < 0) { desk = want; deskLeft = 0; } else if (deskLeft == 0 && std::memcmp(&desk, &want, sizeof want)) { deskWas = desk; stripWas = strip; desk = want; deskLeft = over; } // as with a pad, see Way
+        if (deskLeft > 0) { float l[kBlock], r[kBlock]; std::copy(L, L + n, l); std::copy(R, R + n, r); stripWas.process(l, r, n, deskWas, sr); strip.process(L, R, n, desk, sr); cross(l, L, n, deskLeft, over); cross(r, R, n, deskLeft, over); for (int s = 0; s < n; ++s) { L[s] += l[s]; R[s] += r[s]; } deskLeft = std::max(0, deskLeft - n); }
+        else strip.process(L, R, n, desk, sr);
         sub.process(L, R, n);
         lim.process(L, R, n, m[MLimit] > .5f); limiting = lim.reduction();
         { float sum = 0; for (int s = 0; s < n; ++s) sum += L[s] + R[s]; if (!std::isfinite(sum)) { flushLocked(); ++mended; for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c] + at, outs[c] + at + n, 0.f); return; } } // 1.1.0: and nothing broken leaves
@@ -509,7 +527,14 @@ private:
     struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
     std::array<Voice, kVoices> voices; HitPool hits; std::array<PadChain, kPads> chain, chain2; std::array<bool, kPads> twin{}; // chain2: the right side of a pad with a wide cymbal on it
-    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; OnDemand<Hall> hall; int roomIn = 1; Echo echo; bool echoOff = false; Compress comp, glue; Limiter lim; SubCut sub; float tape[2] = {}, mlp[2] = {};
+    // 1.1.0: a setting that jumps under a ringing sound (a typed value, a step of automation, Solo, another kit or FX state) was a step in the
+    // wave, a click 8 to 25 dB under the sound. Now the pad plays with its old and its new settings for 5 ms, and one fades into the other; so
+    // does the master section. A hit takes the settings as they are from its first sample, and while nothing changes not a sample is different.
+    struct Heard { PadFx fx; float level, left, right, room; int pair; }; // a pad's settings, and what they come to
+    struct Way { Heard now, was; PadChain chain[2]; int left = -1; }; std::array<Way, kPads> way; // left: samples still to go, -1 where a hit takes what is there
+    static void cross(float* was, float* now, int n, int left, int over) { for (int s = 0; s < n; ++s) { const float w = std::max(0.f, (float)(left - s - 1) / over); was[s] *= w; now[s] *= 1 - w; } }
+    Desk desk{}, deskWas{}; Strip strip, stripWas; int deskLeft = -1; float roomLevel = 0, echoLevel = 0;
+    std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; OnDemand<Hall> hall; int roomIn = 1; Echo echo; bool echoOff = false; Limiter lim; SubCut sub;
     int verbQuiet = 0, quiet = 0; bool asleep = false;
     static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;
 };

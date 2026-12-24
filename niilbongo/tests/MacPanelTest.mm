@@ -44,6 +44,10 @@ static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate da
 @implementation Ended
 - (void)textDidEndEditing:(NSNotification*)n { ++times; [super textDidEndEditing:n]; }
 @end
+// What a person's hand does with a menu and with a message: the item with this title (wherever in the menu it is), the words on a window, and its button.
+static bool choose(NSMenu* m, NSString* title) { for (NSInteger i = 0; i < [m numberOfItems]; ++i) { NSMenuItem* it = [m itemAtIndex:i]; if ([it hasSubmenu]) { if (choose([it submenu], title)) return true; } else if ([[it title] hasPrefix:title]) { [m performActionForItemAtIndex:i]; return true; } } return false; }
+static std::string words(NSView* v) { std::string s; if ([v isKindOfClass:[NSTextField class]]) s = std::string([[(NSTextField*)v stringValue] UTF8String]) + "\n"; for (NSView* c in [v subviews]) s += words(c); return s; }
+static NSButton* button(NSView* v, NSString* title) { if ([v isKindOfClass:[NSButton class]] && [[(NSButton*)v title] isEqualToString:title]) return (NSButton*)v; for (NSView* c in [v subviews]) if (NSButton* b = button(c, title)) return b; return nil; }
 #endif
 int main(int argc, char** argv) {
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
@@ -143,6 +147,31 @@ int main(int argc, char** argv) {
     { // TapparSAW, the FL version and the VST3 may be loaded together, and Objective-C knows a class by its name alone
       int n = objc_getClassList(nullptr, 0), shared = 0; Class* every = (Class*)std::calloc(n, sizeof(Class)); n = std::min(n, objc_getClassList(every, n)); for (int i = 0; i < n; ++i) if (!std::strncmp(class_getName(every[i]), "TAPPARSAW", 9)) { ++shared; printf("      %s\n", class_getName(every[i])); }
       std::free(every); check(n > 100 && !shared, "no class of the window has a name that another plugin uses"); }
+#ifndef GNUSTEP
+    // What a Mac opens beside the window: a message, the panel to open a file, the clipboard, the Finder, another size, and a file dragged out of it.
+    { static NSString* pick = nil; static int menus = 0, messages = 0, panels = 0; static std::string said;
+      id watch = [[NSNotificationCenter defaultCenter] addObserverForName:NSMenuDidBeginTrackingNotification object:nil queue:nil usingBlock:^(NSNotification* n) { NSMenu* m = [n object]; ++menus; CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ if (!choose(m, pick)) printf("      no \"%s\" in the menu\n", [pick UTF8String]); [m cancelTracking]; }); CFRunLoopWakeUp(CFRunLoopGetMain()); }];
+      NSTimer* hand = [NSTimer timerWithTimeInterval:.4 repeats:YES block:^(NSTimer*) { // whatever waits is answered: a message by its button, the panel by Cancel
+          NSWindow* m = [NSApp modalWindow]; if (!m) return; if ([m isKindOfClass:[NSSavePanel class]]) { ++panels; [(NSSavePanel*)m cancel:nil]; return; }
+          ++messages; said = words([m contentView]); NSButton* ok = button([m contentView], @"OK"); if (ok) [ok performClick:nil]; else [NSApp abortModal]; }];
+      [[NSRunLoop currentRunLoop] addTimer:hand forMode:NSModalPanelRunLoopMode]; auto kitMenu = [&](NSString* title) { pick = title; click(300, 32); pump(.1); };
+      const std::string before = platform::clipboardText(); platform::copyText("nothing of NiilBongo's"); kitMenu(@"Paste kit from text"); printf("      a message: %d, \"%s\"\n", messages, said.c_str());
+      check(menus == 1 && messages == 1 && said.find("NiilBongo\n") != std::string::npos && said.find("does not hold a NiilBongo kit") != std::string::npos, "a message comes with its words, and its button closes it");
+      { Kit k = factoryKit(11); std::snprintf(k.name, sizeof k.name, "Mac jaa \xC3\xA4\xC3\xA4ni"); k.kind = UserKit; { std::lock_guard<std::mutex> g(d.edit); d.kit = k; } pump(.1); kitMenu(@"Copy kit as text"); { std::lock_guard<std::mutex> g(d.edit); d.kit = house; } pump(.1); kitMenu(@"Paste kit from text");
+        check(messages == 1 && !std::strcmp(d.kit.name, k.name) && !std::memcmp(d.kit.pad[4].layer, k.pad[4].layer, sizeof k.pad[4].layer), "a kit goes through the Mac's clipboard and back"); platform::copyText(before);
+        const fs::path file = mine / fs::u8path(std::string(k.name) + ".niilbongo"); kitMenu(@"Share this kit"); check(messages == 1 && fs::exists(file, e), "Share this kit saves it, and shows its file in the Finder"); fs::remove(file, e); }
+      { const std::string was = d.kit.name; kitMenu(@"Open a kit file"); printf("      the panel to open a file: %d\n", panels); check(panels == 1 && messages == 1 && was == d.kit.name, "the panel to open a file comes, and Cancel changes nothing"); }
+      { pick = @"150 %"; click(1004, 32); pump(.2); const NSSize big = [v frame].size; run(96000); click(1.5f * (float)padAt(5).x, 1.5f * (float)padAt(5).y); const bool heard = run(4800) > .01f; pick = @"100 %"; click(1506, 48); pump(.2); printf("      at 150 %%: %.0f x %.0f\n", big.width, big.height);
+        check(std::lround(big.width) == 1560 && std::lround(big.height) == 1062 && heard && std::lround([v frame].size.width) == 1040, "another size from the menu, with its pads where they are drawn"); }
+      { static int began = 0, ended = 0; static std::string hangs; // the drag tells its source how it goes: the window has no use for that, the test has
+        class_addMethod([v class], @selector(draggingSession:willBeginAtPoint:), imp_implementationWithBlock(^(id, NSDraggingSession* s, NSPoint) { ++began; NSArray* u = [[s draggingPasteboard] readObjectsForClasses:@[[NSURL class]] options:nil]; hangs = [u count] ? [[[u objectAtIndex:0] path] UTF8String] : ""; }), "v@:@{CGPoint=dd}");
+        class_addMethod([v class], @selector(draggingSession:endedAtPoint:operation:), imp_implementationWithBlock(^(id, NSDraggingSession*, NSPoint, NSDragOperation) { ++ended; }), "v@:@{CGPoint=dd}Q");
+        auto pull = [&](float x, float y) { began = ended = 0; hangs.clear(); [v mouseDown:ev(NSLeftMouseDown, x, y, 0, 1)]; [NSApp postEvent:ev(NSLeftMouseDragged, x + 30, y + 8, 0, 1) atStart:YES];
+            NSEvent* m = [NSApp nextEventMatchingMask:NSLeftMouseDraggedMask untilDate:[NSDate dateWithTimeIntervalSinceNow:2] inMode:NSDefaultRunLoopMode dequeue:YES]; if (m) [v mouseDragged:m]; [NSApp postEvent:ev(NSLeftMouseUp, x + 30, y + 8, 0, 1) atStart:NO]; pump(1.5);
+            const auto bytes = readFile(hangs, 64u << 20); printf("      dragged out: %s, began %d, ended %d, \"%s\", %zu bytes\n", m ? "pulled" : "no event", began, ended, hangs.c_str(), bytes.size()); return bytes.size() > 4 ? std::string((const char*)bytes.data(), 4) : std::string(); };
+        click(tabAt(2).x, tabAt(2).y); check(pull(600, 124) == "RIFF" && fs::u8path(hangs).extension() == ".wav", "a pad is dragged out of the window as a sound"); { std::lock_guard<std::mutex> g(d.edit); d.setGroove(kFactoryGrooves[0].number); } pump(.1); check(pull(600, 620) == "MThd" && fs::u8path(hangs).extension() == ".mid", "and a groove as MIDI"); }
+      [hand invalidate]; [[NSNotificationCenter defaultCenter] removeObserver:watch]; }
+#endif
     p->destroy(); check([[[w contentView] subviews] count] == 0, "closes"); for (int i = 0; i < 20; ++i) { DrumPanel* q = DrumPanel::create([w contentView], h); pump(.04); q->destroy(); } check(true, "20 reopenings"); pump(.2);
     printf("%d failed\n", bad); [w close]; [pool release]; return bad;
 }

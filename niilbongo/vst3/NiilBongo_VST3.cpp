@@ -87,7 +87,7 @@ public:
     uint32 PLUGIN_API getLatencySamples() override { return (uint32)d.latency(); } // 1.0.4: the limiter's 1.5 ms, so the host puts the drums on the grid
     uint32 PLUGIN_API getTailSamples() override { return (uint32)(rate * 12); }
     tresult PLUGIN_API setupProcessing(ProcessSetup& s) override {
-        const uint32 was = getLatencySamples(); { Lock l(m); rate = s.sampleRate; d.setSampleRate(s.sampleRate); }
+        const uint32 was = getLatencySamples(); { Lock l(m); rate = s.sampleRate; d.setSampleRate(s.sampleRate); d.offline = s.processMode == kOffline; }
         if (componentHandler && getLatencySamples() != was) componentHandler->restartComponent(kLatencyChanged); // 1.0.14: only when it has changed. A host may set everything up anew because of it, and would never come to an end
         return SingleComponentEffect::setupProcessing(s);
     }

@@ -243,7 +243,13 @@ int main(int argc, char** argv) {
     { const Kit a = saved(); dragTo(e, {padAt(0), {padAt(0).x + 20, padAt(0).y}, padAt(5)}); const Kit b = saved(); check(!strcmp(b.pad[5].name, a.pad[0].name) && !strcmp(b.pad[0].name, a.pad[5].name) && b.pad[5].fx.note == a.pad[5].fx.note, "dragging a pad onto another swaps their sounds, not their notes"); shot(e, dir, "swapped"); load(a); }
     click(e, 16 + 44 + 20, 566); shot(e, dir, "bank_b"); click(e, 16 + 20, 566);
     // grooves
-    { play(40); plug->Dispatcher(FPD_Flush, 0, 0); size_t at = out.size(); play(100); check(sumOf(at) < 1e-3f, "no groove plays until one is asked for");
+    { // 1.1.0: Stop in FL does not cut what rings in the middle of a wave: the last sample dies away, and four blocks later all is silent. Before FL renders a file the cut is at once, so that nothing old is in it
+      double rang = 0, step = 0, left = 0, file = 0;
+      for (int i = 0; i < 8; ++i) for (int mode : {0, PM_HQ_NonRealtime | PM_IsRendering}) {
+          plug->Dispatcher(FPD_ProcessMode, 0, mode); on(0, kC5); play(6 + i); const float was = out.back(); plug->Dispatcher(FPD_Flush, 0, 0); const size_t at = out.size(); play(10);
+          if (mode) file = std::max(file, (double)sumOf(at)); else { rang = std::max(rang, (double)fabsf(was)); step = std::max(step, (double)fabsf(out[at] - was)); for (size_t k = at + 4 * 256; k < out.size(); ++k) left = std::max(left, (double)fabsf(out[k])); } }
+      plug->Dispatcher(FPD_ProcessMode, 0, 0); printf("      a kick rings at up to %.3f when Stop comes, the first step after it is %.4f\n", rang, step); check(rang > .05 && step < rang / 20 && left == 0, "Stop in FL Studio ends a ringing sound without a step"); check(file == 0, "a file that FL renders begins with silence"); }
+    { play(40); plug->Dispatcher(FPD_Flush, 0, 0); play(4); size_t at = out.size(); play(100); check(sumOf(at) < 1e-3f, "no groove plays until one is asked for");
       at = out.size(); click(e, 16 + 20, 604 + 16); play(400); check(sumOf(at) > 100, "Play starts the kit's own groove"); pump(60); shot(e, dir, "groove");
       click(e, 16 + 20, 604 + 16); play(900); at = out.size(); play(100); check(sumOf(at) < 1e-3f, "Play again stops it");
       songBeats = 0; songOn = true; plug->Dispatcher(FPD_SetPlaying, 0, 1); at = out.size(); play(400); check(sumOf(at) > 100, "the groove starts with the song");

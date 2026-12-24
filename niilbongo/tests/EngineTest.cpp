@@ -652,6 +652,13 @@ int main() {
               for (int b = 0; b < 400 + phase + 60; ++b) { if (b == 400 + phase) { std::lock_guard<std::mutex> g(d->edit); j.then(d->kit); } d->render(o, 1, 64); const int since = b - 400 - phase; for (int i = 0; i < 64; ++i) { const double y = std::fabs(two.run(one.run(L[i]))); if (since >= 0 && since < 20) click = std::max(click, y); else if (since > 40 || (b > 300 && since < 0)) own = std::max(own, y); } }
               if (const double over = 20 * std::log10(click / own); over > worst) { worst = over; which = j.what; } }
           std::snprintf(say, sizeof say, "a setting that jumps under a ringing sound makes no click (%s: %.1f dB over what the sound has up there)", which, worst); check(worst < 12, say); }
+        // FL's Stop cuts what rings. The last sample dies away then instead of a step to nothing, and soon all is silent; a flush with no more sound to come is silent at once
+        { double step = 0, late = 0, plain = 0; for (int phase = 0; phase < 6; ++phase) for (bool softly : {true, false}) { auto d = fresh(); Sound s; s.model = Sine; s.tune = 220; s.decay = 12; s.vary = s.snap = 0; s.level = .6f; put(*d, 1, s); d->tap(1, .8f); run(*d, 9600 + 64 * phase); d->render(o, 1, 64); const float was = L[63];
+              d->flush(softly); d->render(o, 1, 64); if (softly) step = std::max(step, (double)std::fabs(L[0] - was)); else plain = std::max(plain, (double)std::fabs(L[0])); run(*d, 1440); if (softly) late = std::max(late, (double)run(*d, 480)); }
+          check(step < .01 && late == 0 && plain == 0, "FL's Stop ends a ringing sound without a click, and 30 ms later all is silent"); }
+        // while a host renders a file, there is time to wait for the window, however long it is stopped in the middle of a look
+        { auto d = fresh(); Sound s; s.model = Sine; s.tune = 220; s.decay = 12; s.vary = 0; put(*d, 1, s); d->tap(1, .9f); run(*d, 4800); int gaps[2] = {}; for (int mode = 0; mode < 2; ++mode) { d->offline = mode == 1; for (int b = 0; b < 10; ++b) { std::atomic<bool> looks{false}; std::thread window([&] { std::lock_guard<std::mutex> g(d->edit); looks = true; std::this_thread::sleep_for(std::chrono::milliseconds(5)); }); while (!looks) std::this_thread::yield(); d->render(o, 1, 64); bool any = false; for (int i = 0; i < 64; ++i) any |= L[i] != 0; gaps[mode] += !any; window.join(); } }
+          std::snprintf(say, sizeof say, "a file that a host renders has no gap, even if the window is slow (%d gaps in 10 looks of 5 ms, %d while it plays)", gaps[1], gaps[0]); check(gaps[1] == 0, say); }
     }
     { // 1.1.0: the hall of the cinematic kits (Hall.h)
         engine::FlushDenormals quick; struct Answer { std::vector<float> l, r; int rate; };

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <mutex>
+#include <thread>
 #include "../../engine/Effects.h" // TapparSAW's reverb drives the reverb bus of kits from before 1.0.13
 #include "Reverb.h"               // and this one theirs since
 #include "Hall.h"
@@ -256,6 +257,7 @@ class Drums {
 public:
     Kit kit;                       // change it with `edit` held, or through set() for one value
     std::mutex edit;               // held while rendering; take it to change many things at once
+    std::atomic<bool> offline{false}; // 1.1.0: the host renders a file, faster or slower than it sounds
     std::atomic<int> revision{0};  // bumped when much changes, so a window redraws
     std::atomic<uint32_t> hit[2] = {}; // pads hit since the window last looked (bit per pad), for lighting them
     std::atomic<float> meter[kPads] = {}; // each pad's recent peak, for the window
@@ -270,7 +272,8 @@ public:
         flushLocked();
     }
     void setTempo(double b) { if (b > 10 && b < 1000) bpm = b; }
-    void flush() { std::lock_guard<std::mutex> g(edit); flushLocked(); }
+    // Silence, at once. softly (1.1.0): the host goes on asking for sound, as FL does after Stop, and what rang is not cut in the middle of a wave: the last sample dies away in a few ms
+    void flush(bool softly = false) { std::lock_guard<std::mutex> g(edit); flushLocked(); if (softly) std::copy(std::begin(last), std::end(last), rest); else std::fill(std::begin(rest), std::end(rest), 0.f); }
     // 1.1.0: call it after a kit has come in, on any thread but the audio thread and without the lock: a kit with cinematic hits gets their engines
     void makeReady() { if (kit.room == 2) hall.make(); if (hits.complete()) return; for (const Pad& p : kit.pad) for (const Sound& s : p.layer) if (s.on > .5f && (int)std::lround(s.model) == Hit) { hits.ready(); return; } }
 
@@ -367,7 +370,8 @@ public:
         for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c], outs[c] + n, 0.f);
         std::unique_lock<std::mutex> g(edit, std::try_to_lock);
         if (!g.owns_lock()) { // the window looks at the kit, changes a pad or brings a kit in: a few microseconds, a tenth of a millisecond at most. Wait for that long, a block of silence would be a click
-            const auto late = std::chrono::steady_clock::now() + std::chrono::microseconds(300); while (!g.try_lock() && std::chrono::steady_clock::now() < late) {}
+            const bool file = offline; /* 1.1.0: a file is being made, there is time */ const auto late = std::chrono::steady_clock::now() + std::chrono::microseconds(file ? 2000000 : 300);
+            while (!g.try_lock() && std::chrono::steady_clock::now() < late) if (file) std::this_thread::yield();
             if (!g.owns_lock()) return; // 1.0.14; until then it never waited, and an open window cost the sound a block now and then
         }
         if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts])) regroove(); // 1.0.11: Humanize or Ghost notes moved
@@ -398,6 +402,7 @@ public:
             if (run) { gpos += m * rate; if (gpos >= len && glap >= len) { gpos -= len; glap -= len; } }
         }
         grooveAt = run ? (float)std::fmod(gpos, len) : -1.f; hostBeats += n * bpm / 60 / sr; // until the host says otherwise
+        for (int c = 0; c < std::min(pairs, (int)kOutputs) * 2 && n > 0; ++c) { if (float& x = rest[c]; x != 0) { const float k = std::exp(-1 / (.0015f * sr)); for (int i = 0; i < n; ++i) { outs[c][i] += x; x *= k; } if (std::fabs(x) < 1e-5f) x = 0; } last[c] = outs[c][n - 1]; } // see flush
     }
     // ---- grooves. setGroove: inside the edit lock. transport: on the audio thread before render, when the host tells where the song is.
     uint32_t played = 0, mended = 0; // for the tests: hits so far, and how often a broken sample was caught (block)
@@ -535,7 +540,7 @@ private:
     static void cross(float* was, float* now, int n, int left, int over) { for (int s = 0; s < n; ++s) { const float w = std::max(0.f, (float)(left - s - 1) / over); was[s] *= w; now[s] *= 1 - w; } }
     Desk desk{}, deskWas{}; Strip strip, stripWas; int deskLeft = -1; float roomLevel = 0, echoLevel = 0;
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; OnDemand<Hall> hall; int roomIn = 1; Echo echo; bool echoOff = false; Limiter lim; SubCut sub;
-    int verbQuiet = 0, quiet = 0; bool asleep = false;
+    int verbQuiet = 0, quiet = 0; bool asleep = false; float last[kOutputs * 2] = {}, rest[kOutputs * 2] = {}; // the last sample of each output, and what is left of the one that a flush cut
     static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;
 };
 

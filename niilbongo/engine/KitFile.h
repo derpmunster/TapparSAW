@@ -10,10 +10,16 @@ namespace fs = std::filesystem;
 // 1.0.8: a kit with its four FX states after it. Versions before 1.0.8 read the kit and leave the rest.
 inline std::vector<uint8_t> saveKitAll(const Kit& k) { auto o = saveKit(k); putRest(o, k); return o; } // 1.0.11: and the Touch knobs, 1.0.13: and the tuning knobs and AGGRO's levels
 inline bool loadKitAll(Kit& out, const uint8_t* d, size_t size) { size_t used = 0; Kit k; if (!loadKit(k, d, size, &used)) return false; getRest(k, d + used, size - used); out = k; return true; }
+// A whole file, or what was there before (1.1.0): it is written beside the old one and then takes its place. Until then a
+// disk that was full emptied the kit that was being saved again, and the last bytes could be missing without a word
+inline bool writeFile(const fs::path& path, const std::vector<uint8_t>& d) {
+    auto put = [&](const fs::path& p) { std::ofstream f(p, std::ios::binary); if (!f) return false; f.write((const char*)d.data(), (std::streamsize)d.size()); f.close(); return !f.fail(); };
+    std::error_code ec, no; fs::path fresh = path; fresh += ".new"; if (!put(fresh)) { fs::remove(fresh, no); return false; }
+    fs::rename(fresh, path, ec); if (!ec) return true;
+    fs::remove(fresh, no); return put(path); // another program holds the old file and lets nobody put a new one in its place
+}
 inline bool saveKitFile(const std::string& path, const Kit& k) {
-    std::error_code ec; fs::create_directories(fs::u8path(path).parent_path(), ec);
-    std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
-    const auto d = saveKitAll(k); f.write((const char*)d.data(), (std::streamsize)d.size()); return f.good();
+    std::error_code ec; fs::create_directories(fs::u8path(path).parent_path(), ec); return writeFile(fs::u8path(path), saveKitAll(k));
 }
 inline std::string safeName(const char* s) { // a name that every system takes for a file: whole letters, none that has a meaning in a path, and none of the names Windows keeps for its devices
     std::string r; while (*s) { const int n = letterAt(s); if (n < 1 || (n == 1 && (std::strchr("\\/:*?\"<>|", *s) || *s < 32))) { r += '_'; ++s; } else { r.append(s, n); s += n; } }
@@ -48,12 +54,11 @@ inline bool kitFromText(const std::string& text, Kit& out) {
 
 // Interleaved stereo as a 24-bit WAV
 inline bool writeWav(const std::string& path, const std::vector<float>& stereo, int rate) {
-    std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
     const uint32_t frames = (uint32_t)stereo.size() / 2, bytes = frames * 6; std::vector<uint8_t> o; o.reserve(44 + bytes);
     auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); }; auto u32 = [&](uint32_t v) { put(&v, 4); }; auto u16 = [&](uint16_t v) { put(&v, 2); };
     put("RIFF", 4); u32(36 + bytes); put("WAVEfmt ", 8); u32(16); u16(1); u16(2); u32((uint32_t)rate); u32((uint32_t)rate * 6); u16(6); u16(24); put("data", 4); u32(bytes);
     for (float x : stereo) { const int32_t v = (int32_t)std::lround(std::clamp(x, -1.f, 1.f) * 8388607); const uint8_t b[3] = {(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16)}; put(b, 3); }
-    f.write((const char*)o.data(), (std::streamsize)o.size()); return f.good();
+    return writeFile(fs::u8path(path), o);
 }
 
 // A whole file, or nothing if it is larger than any of ours: a film dropped on the window by mistake would fill the memory
@@ -112,7 +117,7 @@ inline bool savePackFile(const std::string& path, const std::string& category, c
     for (const std::string& f : kitPaths) { Kit k; if (!loadKitFile(f, k)) continue; const auto d = saveKitAll(k); u32((uint32_t)d.size()); o.insert(o.end(), d.begin(), d.end()); ++n; }
     if (!n) return false; for (int i = 0; i < 4; ++i) o[count + i] = (uint8_t)(n >> (8 * i));
     std::error_code ec; fs::create_directories(fs::u8path(path).parent_path(), ec);
-    std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false; f.write((const char*)o.data(), (std::streamsize)o.size()); return f.good();
+    return writeFile(fs::u8path(path), o);
 }
 inline bool loadPackFile(const std::string& path, std::string& category, std::vector<Kit>& kits) {
     const std::vector<uint8_t> d = readFile(path, 1u << 28); size_t at = 8;

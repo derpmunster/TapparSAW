@@ -383,10 +383,11 @@ public:
         }
         if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts])) regroove(); // 1.0.11: Humanize or Ghost notes moved
         // 1.1.0: with the audio stopped, more can wait here than there is room for. The newest count then, a brush doesn't wait for the end of
-        // a note that may be lost, and of the hits only the last kBurst are played: nobody wants a hundred at once.
+        // a note that may be lost, and of the hits only the last kBurst of the last second are played: nobody wants a hundred at once, nor the
+        // clicks of a minute without sound when the audio comes back.
         if (const uint32_t waiting = w.load() - r; waiting > (uint32_t)kQueue) { r += waiting - kQueue; for (auto& v : voices) if (v.stirring()) { v.holds = 0; v.held = false; v.release(); } }
-        for (int i = 0; i < kQueue; ++i) { const uint64_t both = queue[r & (kQueue - 1)].exchange(0); if (!both) break; ++r; const uint32_t e = (uint32_t)both; const int note = (int)(both >> 32);
-            if (e & 0x80000000u) { if (w.load() - r >= (uint32_t)kBurst) continue; const int pd = e >> 16 & 63; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && (v.stirring() ? v.born + kLayers > clock : v.born > clock - kLayers)) { if (v.note != note) v.holds = 0; v.held = true; v.note = note; ++v.holds; } }
+        for (int i = 0; i < kQueue; ++i) { const uint64_t both = queue[r & (kQueue - 1)].exchange(0); if (!both) break; ++r; const uint32_t e = (uint32_t)both; const int note = (int)(both >> 32 & 127);
+            if (e & 0x80000000u) { if (w.load() - r >= (uint32_t)kBurst || ((stamp() - (uint32_t)(both >> 39)) & kStamps) > 1000) continue; const int pd = e >> 16 & 63; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f); if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && (v.stirring() ? v.born + kLayers > clock : v.born > clock - kLayers)) { if (v.note != note) v.holds = 0; v.held = true; v.note = note; ++v.holds; } }
             else for (auto& v : voices) if (v.on && v.held && v.note == note && (v.stirring() || !(e & 1u << 29))) { /* the note it began with: the pad may have another by now */ if (v.stirring() && --v.holds > 0) continue; /* 1.1.0: the next note is down already, so the brush stays on the head */ v.held = false; v.release(); } }
         // the groove: with the song when the host plays and "With song" is on, otherwise on its own Play button
         const bool led = follow.load() && hostPlaying, run = groove.count > 0 && (led || grooveOn.load());
@@ -536,7 +537,8 @@ private:
     }
 
     static constexpr int kQueue = 256, kBurst = 64; std::atomic<uint64_t> queue[kQueue] = {}; std::atomic<uint32_t> w{0}; uint32_t r = 0; // taps and let-go notes that wait for the next render: what (tap, releaseNote), and above it the note
-    void post(uint32_t what, int note) { queue[w.fetch_add(1) & (kQueue - 1)] = (uint64_t)(note & 127) << 32 | what; }
+    void post(uint32_t what, int note) { queue[w.fetch_add(1) & (kQueue - 1)] = (uint64_t)stamp() << 39 | (uint64_t)(note & 127) << 32 | what; }
+    static constexpr uint32_t kStamps = (1u << 25) - 1; static uint32_t stamp() { return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() & kStamps; } // ms, so that a hit that waited a second for the audio to start is not played any more
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
     struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
     bool hostPlaying = false, running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;

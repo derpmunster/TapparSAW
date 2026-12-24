@@ -518,7 +518,7 @@ private:
     void dragGroove() { // the groove as a MIDI file with this kit's notes, handed to whatever it is dropped on
         nb::Pattern p; int notes[kPads]; { std::lock_guard<std::mutex> g(d.edit); p = d.groove; for (int i = 0; i < kPads; ++i) notes[i] = (int)d.kit.pad[i].fx.note; } if (!p.count) return; nb::wholeBars(p);
         const auto data = grooveMidi(p, notes, d.tempo()); std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "NiilBongo"; fs::create_directories(dir, ec);
-        const fs::path f = dir / fs::u8path(safeName(p.name) + ".mid"); { std::ofstream o(f, std::ios::binary); o.write((const char*)data.data(), (std::streamsize)data.size()); if (!o.good()) return; }
+        const fs::path f = dir / fs::u8path(safeName(p.name) + ".mid"); if (!writeFile(f, data)) return;
         if (const std::string at = textOf(f); !at.empty()) dragFile(at);
     }
     std::string folder() const { return platform::documents() + "/NiilBongo/Kits"; }

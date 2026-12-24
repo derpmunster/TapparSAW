@@ -69,6 +69,8 @@ int main() {
     PostMessageW(w, WM_CLOSE, 0, 0); const bool closed = WaitForSingleObject(app.hProcess, 10000) == WAIT_OBJECT_0;
     const auto d = saved(); const std::string name = d.size() > 48 ? std::string(d.data() + 16, strnlen(d.data() + 16, 32)) : ""; printf("      kept: \"%s\"\n", name.c_str());
     check(closed && d.size() > 48 && !memcmp(d.data(), "NBGO", 4) && name == "Techno", "it closes and keeps the kit you were playing");
-    app = start(); w = find(15000); Sleep(1500); check(w != nullptr, "and opens again with it"); if (w) { PostMessageW(w, WM_CLOSE, 0, 0); WaitForSingleObject(app.hProcess, 10000); }
+    app = start(); w = find(15000); Sleep(1500); check(w != nullptr, "and opens again with it");
+    if (w) PostMessageW(w, WM_CLOSE, 0, 0); Sleep(100); PROCESS_INFORMATION next = start(); WaitForSingleObject(app.hProcess, 10000); // 1.1.0
+    check(WaitForSingleObject(next.hProcess, 4000) == WAIT_TIMEOUT && count() == 1, "closed and started again at once, it opens too"); if ((w = find(1000))) PostMessageW(w, WM_CLOSE, 0, 0); WaitForSingleObject(next.hProcess, 10000);
     printf("%d failed\n", bad); return bad;
 }

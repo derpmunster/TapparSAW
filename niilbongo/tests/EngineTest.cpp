@@ -12,6 +12,10 @@
 #include "../engine/Factory.h"
 #include "../engine/KitFile.h"
 #include "../engine/KitSwitch.h"
+#ifndef _WIN32
+#include <csignal>
+#include <sys/resource.h>
+#endif
 using namespace nb;
 static bool audio = false; static long asked = 0; // 1.1.0: is the audio running, and how often did it ask the system for memory? See the fault hunt's block
 void* operator new(size_t n) { if (audio) ++asked; if (void* p = std::malloc(n ? n : 1)) return p; throw std::bad_alloc(); }
@@ -64,6 +68,15 @@ int main() {
 #ifndef _WIN32
             fs::create_directory_symlink(dir / "nowhere", dir / "Kits" / "0 gone", ec); check(libraryFiles(root + "/Kits", ".niilbongo").size() == 3 && libraryCategories(root + "/Kits").size() == 1, "a link to nowhere among the kits hides nothing"); fs::remove(dir / "Kits" / "0 gone", ec);
 #endif
+            { // 1.1.0: a file is written whole, or the old one stays
+                const std::string mine = root + "/Mine.niilbongo"; Kit back2; bool kept = saveKitFile(mine, house) && loadKitFile(mine, back2) && saveKit(back2) == saveKit(house); std::ifstream open(fs::u8path(mine), std::ios::binary); open.get();
+                check(kept && saveKitFile(mine, jazz) && loadKitFile(mine, back2) && saveKit(back2) == saveKit(jazz) && !fs::exists(fs::u8path(mine + ".new"), ec), "a kit is saved over an older one, also while another program reads it"); open.close();
+#ifndef _WIN32
+                rlimit was, small; getrlimit(RLIMIT_FSIZE, &was); small = was; auto* before = std::signal(SIGXFSZ, SIG_IGN); int lost = 0, said = 0; const auto size = (rlim_t)saveKitAll(house).size(); // a disk with less room than the kit needs
+                for (rlim_t room : {(rlim_t)0, (rlim_t)3000, size / 2, size - 1}) { small.rlim_cur = room; setrlimit(RLIMIT_FSIZE, &small); said += saveKitFile(mine, house); setrlimit(RLIMIT_FSIZE, &was); lost += !loadKitFile(mine, back2) || saveKit(back2) != saveKit(jazz); }
+                std::signal(SIGXFSZ, before); char say[160]; std::snprintf(say, sizeof say, "on a full disk the kit that was there stays, and saving says that it failed (%d of 4 lost, %d of 4 said to be saved)", lost, said); check(!lost && !said, say);
+#endif
+            }
             Pad snare = house.pad[2], p1, p2; check(savePadFile(root + "/Sounds/Snare.niilpad", snare) && loadPadFile(root + "/Sounds/Snare.niilpad", p1) && !std::memcmp(p1.layer, snare.layer, sizeof snare.layer) && !std::strcmp(p1.name, snare.name), "a pad's sound saves and loads");
             check(padFromText("look: " + padToText(snare) + "\n", p2) && !std::memcmp(p2.layer, snare.layer, sizeof snare.layer) && !padFromText(kitToText(house), p2), "a sound as text loads back the same");
             Pad to = house.pad[40]; to.fx.note = 77; to.fx.output = 3; putSound(to, snare); check(to.fx.note == 77 && to.fx.output == 3 && !std::memcmp(to.layer, snare.layer, sizeof snare.layer), "a sound keeps the pad's note and output");
@@ -739,6 +752,10 @@ int main() {
             differ += heard[0] != heard[1]; }
         std::snprintf(say, sizeof say, "another kit leaves what still rings as it was (%d of 23 kits differ, %d had fallen silent)", differ, silent); check(differ == 0 && silent < 5, say);
         std::snprintf(say, sizeof say, "and with the new kit's first hit the last one leaves (%d voices stay)", stay); check(stay == 0, say);
+    }
+    { // what was hit while no audio ran (1.1.0): the app without an output, a host that stands still. It came all at once when the audio started, up to 64 hits
+        auto d = std::make_unique<Drums>(); d->setSampleRate(sr); d->kit = factoryKit(0); run(*d, sr / 4); for (int i = 0; i < 40; ++i) d->tap(i % 16, 1); std::this_thread::sleep_for(std::chrono::milliseconds(1200)); const float old = run(*d, sr / 2);
+        d->tap(0, 1); std::this_thread::sleep_for(std::chrono::milliseconds(250)); const float fresh = run(*d, sr / 4); check(old == 0 && fresh > .1f, "hits that waited a second for the audio are not played any more, one that waited a moment is");
     }
     { // several NiilBongos in one project: a host renders them at the same time, each in a thread of its own. Each must sound as it does alone
         auto plays = [](int seed) { engine::FlushDenormals quick; std::mt19937 g(seed); auto pick = [&](int n) { return (int)(g() % (unsigned)n); }; auto d = std::make_unique<Drums>(); d->setSampleRate(48000); switchKit(*d, factoryKit(seed * 5 % kNumFactoryKits));

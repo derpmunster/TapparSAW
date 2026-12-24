@@ -22,6 +22,7 @@
 #include <thread>
 #include "../ui/DrumPanel.h"
 #include "../engine/Factory.h"
+#include "../engine/KitFile.h"
 #include "../engine/KitSwitch.h"
 #include "../engine/Groove.h"
 
@@ -34,7 +35,7 @@ static const IID kRenderId = {0xF294ACFC, 0x3146, 0x4483, {0xA7, 0xBF, 0xAD, 0xD
 static const IID kNotifyId = {0x7991EEC9, 0x7E89, 0x4D85, {0x83, 0x90, 0x6C, 0x70, 0x3C, 0xEC, 0x60, 0xC0}};
 static const PROPERTYKEY kFriendlyName = {{0xA45C254E, 0xDF1C, 0x4EFD, {0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0}}, 14};
 static const wchar_t* kClass = L"NiilBongoApp";
-enum : UINT { AudioLost = WM_APP + 10, DevicesChanged, DefaultChanged };
+enum : UINT { DevicesChanged = WM_APP + 10, DefaultChanged };
 enum { Short, Medium, Long }; // buffer sizes
 enum { ItemDefault = 20000, ItemDevice = 20001, ItemBuffer = 20100, ItemMidi = 20200, ItemKeys = 20300, ItemTempo = 20400 };
 
@@ -98,7 +99,7 @@ public:
         static const wchar_t* sizes[3] = {L"Short buffer: plays at once", L"Medium buffer", L"Long buffer: for a busy computer"};
         for (int b = 0; b < 3; ++b) out.sub.push_back({ItemBuffer + b, sizes[b], buffer == b});
         out.sub.push_back(MenuItem::line()); { std::lock_guard<std::mutex> l(statusLock); MenuItem s{0, status}; s.grayed = true; out.sub.push_back(s); }
-        MenuItem in{0, L"MIDI inputs"};
+        MenuItem in{0, L"MIDI inputs"}; midiShown = midiNames;
         for (size_t i = 0; i < midiNames.size(); ++i) in.sub.push_back({ItemMidi + (int)i, w16(midiNames[i]) + (midiOn[i] && !midiOpen[i] ? L" (in use by another program)" : L""), midiOn[i] != 0});
         if (midiNames.empty()) { MenuItem none{0, L"No MIDI inputs found. Plug one in and it is used at once"}; none.grayed = true; in.sub.push_back(none); }
         MenuItem tp{0, L"Groove tempo"}; tp.sub.push_back({ItemTempo, L"Each groove's own tempo", tempo == 0}); tp.sub.push_back(MenuItem::line());
@@ -108,7 +109,7 @@ public:
     void appPick(int id) override {
         if (id == ItemDefault || (id >= ItemDevice && id < ItemDevice + (int)shown.size())) { want = id == ItemDefault ? 0 : hashOf(shown[id - ItemDevice].id); platform::remember("App output", want); startAudio(); }
         else if (id >= ItemBuffer && id < ItemBuffer + 3) { buffer = id - ItemBuffer; platform::remember("App buffer", buffer); startAudio(); }
-        else if (id >= ItemMidi && id < ItemMidi + (int)midiNames.size()) { const size_t i = id - ItemMidi; platform::remember(("App MIDI off " + std::to_string(hashOf(w16(midiNames[i])))).c_str(), midiOn[i] ? 1 : 0); midiNames.clear(); scanMidi(); }
+        else if (id >= ItemMidi && id < ItemMidi + (int)midiShown.size()) { const std::string off = offName(midiShown[id - ItemMidi]); platform::remember(off.c_str(), !platform::setting(off.c_str(), 0)); midiNames.clear(); scanMidi(); }
         else if (id == ItemKeys) { keysOn = !keysOn; platform::remember("App keys", keysOn); if (panel) panel->redraw(); }
         else if (id >= ItemTempo && id <= ItemTempo + 300) { tempo = id - ItemTempo; platform::remember("App tempo", tempo); }
     }
@@ -134,16 +135,15 @@ private:
             case WM_CREATE: wnd = h; panel = DrumPanel::create(h, *this); return panel ? 0 : -1;
             case WM_SETFOCUS: if (panel) SetFocus((HWND)panel->window()); return 0;
             case WM_TIMER:
-                if (wp == 1) { scanMidi(); caption(); if (++beats % 5 == 0) saveState(); } // every 2 s; the sound is kept every 10 s
-                else if (wp == 2) { KillTimer(h, 2); startAudio(); }
+                if (wp == 1) { scanMidi(); caption(); if (over) startAudio(true); if (++beats % 5 == 0) saveState(); } // every 2 s: without sound, try again (1.1.0: until there is some; Windows says nothing when another program gives the output back). The kit is kept every 10 s
+                else if (wp == 2) { KillTimer(h, 2); if (!playing || !want || !wanted().empty()) startAudio(); } // 1.1.0: what plays on another output is not cut while the picked one is still gone
                 return 0;
-            case AudioLost: SetTimer(h, 2, 1000, nullptr); return 0; // the output went away: try again in a second, on the default if it stays gone
             case DefaultChanged: if (want == 0) SetTimer(h, 2, 300, nullptr); return 0;
             case DevicesChanged: if (!playing || (want && playingHash != want)) SetTimer(h, 2, 300, nullptr); return 0;
             case WM_EXITSIZEMOVE: { RECT r; if (!IsIconic(h) && GetWindowRect(h, &r)) { platform::remember("App x", r.left); platform::remember("App y", r.top); } break; }
             case WM_CLOSE: case WM_ENDSESSION:
                 if (m == WM_ENDSESSION && !wp) return 0;
-                saveState(); stopAudio(); closeMidi();
+                ShowWindow(h, SW_HIDE); saveState(); stopAudio(); closeMidi();
                 if (panel) { panel->destroy(); panel = nullptr; }
                 if (m == WM_CLOSE) DestroyWindow(h);
                 return 0;
@@ -192,33 +192,34 @@ private:
         if (msg == MIM_DATA && (data & 0xF0) == 0x90 && (data >> 16 & 127) > 0) ((nb::Drums*)me)->tapNote((int)(data >> 8 & 127), (float)(data >> 16 & 127) / 127);
         if (msg == MIM_DATA && ((data & 0xF0) == 0x80 || ((data & 0xF0) == 0x90 && (data >> 16 & 127) == 0))) ((nb::Drums*)me)->releaseNote((int)(data >> 8 & 127));
         if (msg == MIM_DATA && (data & 0xF0) == 0xC0) nb::switchKit(*(nb::Drums*)me, nb::factoryKit(nb::kitAt((int)(data >> 8 & 127) % nb::kNumFactoryKits))); } // a program change (a controller's program buttons): a kit in the menu's order
+    static std::string offName(const std::string& input) { return "App MIDI off " + std::to_string(hashOf(w16(input))); } // the setting that keeps an input switched off
     void scanMidi() {
         const auto now = platform::midiInputs();
         if (now == midiNames && !inputs.empty()) { for (size_t i = 0; i < now.size(); ++i) if (midiOn[i] && !midiOpen[i]) openMidi(i); return; } // one another program had may be free now
         closeMidi(); midiNames = now; midiOn.assign(now.size(), 1); midiOpen.assign(now.size(), 0); inputs.assign(now.size(), nullptr);
         for (size_t i = 0; i < now.size(); ++i) {
-            midiOn[i] = platform::setting(("App MIDI off " + std::to_string(hashOf(w16(now[i])))).c_str(), 0) == 0; if (!midiOn[i]) continue;
+            midiOn[i] = platform::setting(offName(now[i]).c_str(), 0) == 0; if (!midiOn[i]) continue;
             openMidi(i);
         }
         if (inputs.empty()) inputs.push_back(nullptr); // remembers that the list was read, even when it is empty
     }
     void openMidi(size_t i) { if (midiInOpen(&inputs[i], (UINT)i, (DWORD_PTR)&midiIn, (DWORD_PTR)&d, CALLBACK_FUNCTION) == MMSYSERR_NOERROR) { midiInStart(inputs[i]); midiOpen[i] = 1; } else inputs[i] = nullptr; }
     void closeMidi() {
-        for (auto& h : inputs) if (h) { midiInStop(h); midiInReset(h); midiInClose(h); }
-        inputs.clear();
+        bool any = false; for (auto& h : inputs) if (h) { midiInStop(h); midiInReset(h); midiInClose(h); any = true; }
+        inputs.clear(); if (any) for (int n = 0; n < 128; ++n) d.dropNote(n); // its keys can't be let go any more: a brush that one of them holds leaves the head
     }
 
     // ---------- audio out ----------
-    void startAudio() {
-        stopAudio(); say(L""); std::wstring id;
-        if (want) for (auto& o : ::outputs()) if (hashOf(o.id) == want) id = o.id;
-        stop = false; thread = std::thread([this, id, size = buffer] { play(id, size); });
+    std::wstring wanted() const { if (want) for (auto& o : ::outputs()) if (hashOf(o.id) == want) return o.id; return {}; } // nothing: Windows' default, also while the output that was picked is gone
+    void startAudio(bool again = false) {
+        stopAudio(); if (!again) say(L"");
+        stop = over = false; thread = std::thread([this, id = wanted(), size = buffer] { play(id, size); over = true; });
     }
     void stopAudio() { stop = true; if (thread.joinable()) thread.join(); playing = false; }
     void say(const std::wstring& s) { std::lock_guard<std::mutex> l(statusLock); status = s; }
     void play(const std::wstring& id, int size) {
         CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        IMMDeviceEnumerator* en = nullptr; IMMDevice* dev = nullptr; IAudioClient* ac = nullptr; IAudioRenderClient* out = nullptr; WAVEFORMATEX* f = nullptr; HANDLE ready = CreateEventW(nullptr, FALSE, FALSE, nullptr); bool lost = false;
+        IMMDeviceEnumerator* en = nullptr; IMMDevice* dev = nullptr; IAudioClient* ac = nullptr; IAudioRenderClient* out = nullptr; WAVEFORMATEX* f = nullptr; HANDLE ready = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         [&] {
             if (FAILED(CoCreateInstance(kEnumeratorClass, nullptr, CLSCTX_ALL, kEnumeratorId, (void**)&en))) { say(L"Windows audio is not available"); return; }
             if (!id.empty()) en->GetDevice(id.c_str(), &dev);
@@ -245,9 +246,9 @@ private:
             if (FAILED(ac->Start())) { say(L"The audio output could not be started"); playing = false; return; }
             while (!stop) {
                 WaitForSingleObject(ready, 200); if (stop) break;
-                UINT32 busy = 0; if (FAILED(ac->GetCurrentPadding(&busy))) { lost = true; break; }
+                UINT32 busy = 0; if (FAILED(ac->GetCurrentPadding(&busy))) break;
                 const UINT32 n = frames - busy; if (!n) continue;
-                if (FAILED(out->GetBuffer(n, &data))) { lost = true; break; }
+                if (FAILED(out->GetBuffer(n, &data))) break;
                 {
                     std::lock_guard<std::mutex> l(audio);
                     if (isFloat) render((float*)data, (int)n, ch);
@@ -258,10 +259,9 @@ private:
                 out->ReleaseBuffer(n, 0);
             }
             ac->Stop(); if (pro) AvRevertMmThreadCharacteristics(pro);
-            if (lost) say(L"The audio output went away. Trying again");
+            if (!stop) say(L"The audio output went away. Trying again");
         }();
         playing = false; drop(out); drop(ac); drop(dev); drop(en); if (f) CoTaskMemFree(f); CloseHandle(ready); CoUninitialize();
-        if (lost) PostMessageW(wnd, AudioLost, 0, 0);
     }
 
     // Interleaved, `channels` wide: the drums go to the first two, the rest stay silent. A one-channel device gets both sides mixed.
@@ -283,23 +283,20 @@ private:
         kept = data; return true;
     }
     void saveState() {
-        const auto data = nb::saveState(d); if (data == kept) return;
-        const std::wstring file = stateFile(), temp = file + L".new"; // written whole, then swapped in, so a crash never leaves half a file
-        { std::ofstream f(std::filesystem::path(temp), std::ios::binary); f.write((const char*)data.data(), (std::streamsize)data.size()); if (!f) return; }
-        if (MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) kept = data;
+        const auto data = nb::saveState(d); if (data != kept && nb::writeFile(stateFile(), data)) kept = data;
     }
 
     nb::Drums d; float L[512], R[512]; std::atomic<int> tempo{0}; DrumPanel* panel = nullptr; HWND wnd = nullptr; IMMDeviceEnumerator* watcher = nullptr;
-    std::mutex audio, statusLock; std::thread thread; std::atomic<bool> stop{false}, playing{false}; std::atomic<int> playingHash{0}; std::wstring status;
+    std::mutex audio, statusLock; std::thread thread; std::atomic<bool> stop{false}, playing{false}, over{false}; /* the last try is over: no sound comes from it any more */ std::atomic<int> playingHash{0}; std::wstring status;
     std::wstring title = L"NiilBongo"; int want = 0, buffer = Medium, skinShown = -1, beats = 0; bool keysOn = true; std::vector<Output> shown; std::vector<uint8_t> kept;
-    std::vector<std::string> midiNames; std::vector<char> midiOn, midiOpen; std::vector<HMIDIIN> inputs;
+    std::vector<std::string> midiNames, midiShown; std::vector<char> midiOn, midiOpen; std::vector<HMIDIIN> inputs;
 };
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
-    CreateMutexW(nullptr, TRUE, L"NiilBongo standalone");
+    const HANDLE one = CreateMutexW(nullptr, TRUE, L"NiilBongo standalone");
     if (GetLastError() == ERROR_ALREADY_EXISTS) { // one at a time, since a MIDI input opens in only one program: bring the open one forward
-        if (HWND w = FindWindowW(kClass, nullptr)) { if (IsIconic(w)) ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); }
-        return 0;
+        if (const HWND w = FindWindowW(kClass, nullptr); w && IsWindowVisible(w)) { if (IsIconic(w)) ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); return 0; }
+        if (WaitForSingleObject(one, 5000) == WAIT_TIMEOUT) return 0; // 1.1.0: one that was closed a moment ago is still on its way out
     }
     SetProcessDPIAware(); // also in the manifest; the window scales itself
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);

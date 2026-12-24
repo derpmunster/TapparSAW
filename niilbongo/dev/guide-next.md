@@ -17,6 +17,8 @@ The window and your host
 - **With song follows a VST3 host's loop exactly.** Some hosts jump back in the middle of an audio buffer; the groove now jumps with them, and no loop misses its first hits.
 - **All open windows match.** With several NiilBongos open, a look or a window size picked in one is taken over by the others at once.
 - **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.
+- **Saving over a kit is safe.** The old file stays until the new one is written whole, also when the disk is full.
+- **The standalone app finds its sound output again** (Windows). When another program has the output for itself, NiilBongo plays again within two seconds after it is free.
 
 ## A new part after "In a VST3 host" of "Pads on their own mixer tracks or outputs"
 

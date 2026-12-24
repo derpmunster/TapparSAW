@@ -82,6 +82,7 @@ public:
         const double back = transBeat - beat, bars = 4 * std::round(back / 4); if (!playing || !transPlaying || back < -1) songLoops = 0; else if (back > .05) songLoops = bars > 0 && std::fabs(back - bars) < .3 ? songLoops + bars : 0; // a pattern that loops: a wave longer than it goes on
         transBeat = beat; transPlaying = playing; transFresh = true; songFresh = true;
     }
+    int stepNow() const { return stepAt.load(std::memory_order_relaxed); } // the step of the Sequencer that plays now, for the light in the window (1.17), or -1
     float chopPosition() const { return chopAt.load(std::memory_order_relaxed); } // beats into the pass that plays now, or -1
     long chopRoundNow() const { return chopRound.load(std::memory_order_relaxed); } // which time round that pass is
     void restartChops() { chopAgain = true; } // the next key starts the phrase from its first note, unless the song is playing
@@ -252,7 +253,7 @@ public:
 
     // Overwrites L and R. Host values in setInput() are reached at the end of the call.
     void render(float* L, float* R, int n) {
-        if (asleep() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
+        if (asleep() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { stepAt.store(-1, std::memory_order_relaxed); std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
         const FlushDenormals guard;
         if (!waiting()) { chopTake(); hearTake(); }
         if (songFresh.exchange(false)) { const double off = transBeat - songAt; songOn = transPlaying; if (songOn) songAt += std::fabs(off) > .05 ? off : .1 * off; } // hosts round the position, so small differences are only leaned on
@@ -265,7 +266,7 @@ public:
             if (!hearList.empty()) hearPos += m * bpm / 60 / patch.sr;
             pos += m;
         }
-        chopDeckNow.store(chop.deck, std::memory_order_relaxed);
+        chopDeckNow.store(chop.deck, std::memory_order_relaxed); stepAt.store(stepOf(), std::memory_order_relaxed);
     }
     bool guitar() const { return guitarNow(); } // the sound is one of the guitars: phrases play as guitar performances
     int tuning() const { return tuningNow(); } // 0 standard, 1 drop D, 2 DADGAD
@@ -281,6 +282,10 @@ public:
     }
 
 private:
+    int stepOf() const { // the arpeggiator has one place in the pattern; in Sequence every key has its own, and the newest one's counts
+        if (norm[SeqOn] < .5f || chopsOn()) return -1; const int len = std::clamp((int)std::lround(toReal(SeqSteps, norm[SeqSteps])), 1, kSeqSteps); if (arpOn()) return arp.running && arp.at >= 0 ? (int)(arp.at % len) : -1;
+        int k = -1; for (int i = 0; i < kVoices; ++i) if (voices[i].stepNow(len) >= 0 && (k < 0 || (int32_t)(voices[i].age - voices[k].age) > 0)) k = i; return k < 0 ? -1 : voices[k].stepNow(len);
+    }
     // the newest key that is still held underneath gets the sound back
     bool giveBack(int i) {
         int under = -1; for (int k = 0; k < kVoices; ++k) if (k != i && voices[k].active && voices[k].parked && !isKey[k] && (under < 0 || voices[k].age > voices[under].age)) under = k;
@@ -593,7 +598,7 @@ private:
                 static const float kMs[4] = {0, 9, 42, 90}; /* the fast class 7 -> 9 ms in 1.13 cycle 24: a real fast downstroke across six strings (punk 5 to 12 ms, house 7 to 15 at Strum .35); the slow class 70 -> 90 in cycle 36: an ambient brush of 60 to 100 ms at the presets' Strum */ const float sweep = stagger ? (stagger == 1 && handsNow() ? 20 : kMs[stagger]) * (.5f + norm[Ins6]) * std::exp2(-x.quick / 32.f) : 6 + 100 * std::pow(norm[Ins6], 1.5f); /* a lick's fast stroke: 14 to 30 ms, as funk and ska players take (1.16) */ const int order = kind == kPlayUp ? 5 - s : s;
                 delay = sweep * (1 - std::pow(1 - order / 5.f, 1.5f)) * (1 + .3f * human * dice) * (float)patch.sr / 1000; velMul = 1 + .08f * (order / 5.f - .5f) + .05f * human * dice2; sweepMs = kind == kPlayUp ? -sweep : sweep; // the hand gets faster across the strings; the sweep goes to the string for the pick scrape (1.13)
             }
-            voices[v].strumAt((int)delay, six ? s : -1, velMul, sweepMs); voices[v].playAs(palm, kind == kPlayHarmonic, -1, x.endBy == 1 && (info.role == 2 || info.role == 1 && info.genre == 4 || handsNow()) ? 2.2f : 1.f);
+            voices[v].strumAt((int)delay, six ? s : -1, velMul, sweepMs); voices[v].playAs(palm, kind == kPlayHarmonic, -1, x.endBy == 1 && (info.role == 2 || (info.role == 1 && info.genre == 4) || handsNow()) ? 2.2f : 1.f);
             voices[v].handAt(x.reach / 64.f, chop.loose);
             if (chopScrapes(x) && lickNow()) voices[v].scrapeFor((float)(x.len * 60 / bpm));
             for (int j = 0; j < chop.sounds; ++j) { const int c = chop.sound[j]; if (c != v && chopStr[c - kVoices] == x.str && voices[c].active && !voices[c].parked) voices[c].chokeIn((int)delay); } // the pick lands on a string that still rings: it stops
@@ -1003,7 +1008,7 @@ private:
     ChopRun chop; ChopSettings chopLive, chopShared; ChopNote chopPass[kChopMost]; mutable std::atomic<bool> chopBusy{false}; std::atomic<uint32_t> chopVersion{0}; uint32_t chopSeen = 0;
     int chopAsk = 0; std::atomic<int> chopDeckNow{0}; VoiceInput deckIn = [] { VoiceInput i; i.velocity = .8f; i.gainL = i.gainR = .15f + .65f * .64f; return i; }(); // Play's own key: a velocity of .8, as the window's keyboard plays it
     std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; std::atomic<double> songLoops{0}; // the song's beat now, for a pump and the LFOs that follow the song, and how far a looping pattern has gone round
-    std::atomic<float> chopAt{-1}; std::atomic<int> chopRound{0};
+    std::atomic<float> chopAt{-1}; std::atomic<int> chopRound{0}, stepAt{-1};
     Workers workers; // last member: stops before anything it uses is destroyed
 };
 

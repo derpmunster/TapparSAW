@@ -8,7 +8,7 @@
 [ -n "$1" ] || { sed -n 2,7p "$0"; exit 1; }
 OUT=$(realpath -m "$1"); shift; ONLY=" $* "; cd "$(dirname "$0")/../.." || exit; ROOT=$PWD; mkdir -p "$OUT" /tmp/b
 export WDISPLAY=:91 WTIME=100
-pgrep -f "Xvfb :91" > /dev/null || { Xvfb :91 -screen 0 2400x1400x24 > /dev/null 2>&1 & sleep 1; }
+pgrep -f "Xvfb :91" > /dev/null || (Xvfb :91 -screen 0 2400x1400x24 > /dev/null 2>&1 &); sleep 1
 [ /tmp/b/Shots.exe -nt dev/pictures/Shots.cpp ] || python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 -w -Ithird_party/flsdk dev/pictures/Shots.cpp \
     -lgdi32 -luser32 -ladvapi32 -lole32 -o /tmp/b/Shots.exe || exit
 

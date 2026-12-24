@@ -639,3 +639,8 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - The FL Studio version: nothing. A fault put back on purpose (a note's levels read after FL has taken them back) is found at once.
 - **FL Studio in French, German or Chinese**: its own entries in a knob's right-click menu went letter by letter from bytes to characters, so "Créer" came out broken. They are read as UTF-8 now, or as Windows' old letters where they are not. (FL Studio's own words, seen only in the stand-in: which of the two it sends is not known here.)
 - pluginval 1.0.4 on GitHub's Windows, sixty runs at level 10 with Microsoft's debugger beside each: none ended badly.
+
+### 2026-12-24, 19:45 to 20:05 UTC: a light on the Sequencer's steps
+- **The number of the step that plays lights up**, with its piece of the length bar, in Sequence and in the Arpeggiator. The Axechops page has had a line that shows the place in a phrase since 1.9, and the grid beside it showed nothing. In Sequence every key has its own place in the pattern: the light follows the newest one and goes out with the last. It costs one number that the synth writes down after each block, and two small boxes to draw when the step changes.
+- The engine test compares it with the step that one hears, for patterns of 1 to 16 steps and lengths that change while they play. The picture test finds it at once in all four seeds when the step that has passed is not asked for again.
+- **A trap in two scripts**: a virtual screen started by a script is its child, and a plain `wait` at the end then waits for it for ever. They had only ever run beside one that was there already. And the picture test has a screen of its own now: beside it the app's test took its windows for changes in the app.

@@ -23,6 +23,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | Rise, an LFO shape that goes up once and stays: a riser is at its top exactly on the bar, at any tempo. And 8 bars among the LFOs' tempos | Synth, LFO 1, 2 and 3 |
 | LFO 1 can come in late: Fade, for a vibrato that starts after the note does | Synth, LFO 1 |
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
+| A light runs along the steps while a pattern or an arpeggio plays | Sequencer |
 | Saving under a name that another preset of yours has asks first. A full disk no longer costs you the old preset | Save |
 | The standalone app plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again | Standalone app |
 | Patterns, arpeggios, synced echoes, LFOs and phrases follow the song's tempo also in programs that hand it over only when a plug-in asks for it, as Cubase, Nuendo and Dorico may | VST3 |
@@ -51,6 +52,10 @@ To start from a finished line, search the presets for **acid**. The ones under S
 ## Stack (after the list of stacks in the Oscillators chapter)
 
 **Minor key**, **Major key**, **Minor key 7** and **Major key 7** build a chord on every note, but only from the notes of the key you hold. Hold one key and let a pattern move: each step plays the chord that belongs to its place in the key, a minor one here and a major one there, as a pianist would. The other stacks keep the same shape on every note.
+
+## The light on the steps (one sentence in the Sequencer chapter, after the one on dragging the marker for the length)
+
+While a key is down, the number of the step that plays lights up. With several keys held in Sequence, it follows the newest one.
 
 ## Fill: a pattern that changes by itself (in the Sequencer chapter, after the table with Rate, Length, Gate and Swing; a row "Fill" goes into both tables, Sequence and Arpeggiator)
 

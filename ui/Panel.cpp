@@ -274,6 +274,7 @@ private:
         bool c = made(); if (drag < 0 && moved()) { relayout(); c = true; }
         for (int d = ins.steps.exchange(0); d; d += d > 0 ? -1 : 1) { if (!stepFound(d > 0 ? 1 : -1)) stepMenu(d > 0 ? 1 : -1); c = true; } // the controller's Next and Previous buttons: the same as the arrows beside the name
         c |= words(); if (editing == VSeq && chopPage) { const float at = ins.synth.chopPosition(); if (at != seenChopAt) { const long round = pictureRound(at); if (at < 0 || seenChopAt < 0 || round != seenRound || pictureKey() != drawnPc) hurt(chopRoll()); else { hurt(playLine(seenChopAt)); hurt(playLine(at)); } seenChopAt = at; seenRound = round; } const int dk = ins.synth.chopDeckState(); if (dk != seenDeck) { seenDeck = dk; hurt(btn[BChopPlay]); hurt(btn[BChopPause]); } }
+        if (editing == VSeq && !chopPage) if (const int s = ins.synth.stepNow(); s != seenStep) { for (const int k : {seenStep, s}) if (k >= 0) hurt(rulerStep(k)); seenStep = s; }
         if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { if (k.teach >= controls::TeachPrevious) controls::button(k.teach - controls::TeachPrevious, k.taught); else controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (const int u = k.unheard.exchange(-1); u >= 0 && ins.knobs && controls::learn(u)) c = true; if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
         if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { // the compressor's meters: every step one can see, and the exact place once they rest
@@ -880,7 +881,7 @@ private:
     void controls2(Graphics& g) { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].view == editing) control(g, (int)i); }
 
     // ---------- Axechops (1.9): a phrase library on the Sequencer tab ----------
-    ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2, drawnVary = -1; int seenDeck = -1; long drawnRound = 0, seenRound = 0;
+    ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2, drawnVary = -1; int seenStep = -1; int seenDeck = -1; long drawnRound = 0, seenRound = 0;
     int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false; ChopNeck drawnNeck; int drawnPc = -1;
     static constexpr int kChRows = 13; static constexpr float kChTop = 180, kChRow = 21, kChX = 552;
     Box chopList() const { return {0, kChTop, 536, kChRow * kChRows}; }
@@ -1407,10 +1408,11 @@ private:
         left(g, L"Pitch", {kLeft, grid.y + kPitchH / 2 - 9, 52, 18}, skin().quiet); left(g, L"Accent", {kLeft, grid.y + kPitchH + kVelH / 2 - 9, 52, 18}, skin().quiet);
     }
 
-    void ruler(Graphics& g, int len) { // step numbers, and the marker where the pattern starts over
+    Box rulerStep(int i) const { return {grid.x + grid.w / kSeqSteps * i, grid.y - 21, grid.w / kSeqSteps, 20}; }
+    void ruler(Graphics& g, int len) { // step numbers, the one that plays lit (1.17), and the marker where the pattern starts over
         const float w = grid.w / kSeqSteps, y = grid.y - 20, end = grid.x + w * len; bool hot = false; for (int i : {drag, hover}) hot |= i >= 0 && i < (int)ctls.size() && ctls[i].t == Ruler;
-        for (int i = 0; i < kSeqSteps; ++i) text(g, std::to_wstring(i + 1), {grid.x + w * i, y - 1, w, 14}, type::Body, i < len ? skin().words : skin().off, StringAlignmentCenter, i == len - 1 ? FontStyleBold : FontStyleRegular);
-        meterBar(g, {grid.x, y + 15, grid.w, 4}, 0, (float)len / kSeqSteps, skin().accent); fill(g, {end - 1, y + 15, 2, 5 + grid.h}, skin().accent); // runs down to the last row
+        for (int i = 0; i < kSeqSteps; ++i) text(g, std::to_wstring(i + 1), {grid.x + w * i, y - 1, w, 14}, type::Body, i >= len ? skin().off : i == seenStep ? skin().lamp : skin().words, StringAlignmentCenter, i == len - 1 || i == seenStep ? FontStyleBold : FontStyleRegular);
+        meterBar(g, {grid.x, y + 15, grid.w, 4}, 0, (float)len / kSeqSteps, skin().accent); if (seenStep >= 0 && seenStep < len) fill(g, {grid.x + w * seenStep, y + 15, w, 4}, skin().lamp); fill(g, {end - 1, y + 15, 2, 5 + grid.h}, skin().accent); // runs down to the last row
         fill(g, {end - 5, y + 6, 10, 18}, hot ? skin().discHot : skin().disc); fill(g, {end - 1, y + 9, 2, 12}, skin().pointer); left(g, L"Length", {kLeft, y, 52, 18}, skin().quiet);
     }
 

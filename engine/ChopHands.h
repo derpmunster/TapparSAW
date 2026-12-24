@@ -49,7 +49,7 @@ inline int chopBassLine(ChopNote* out, int n, int most, int bars, long pass, con
         if (still && g == 1) { // the answer, in the second half of the bar: an octave up, or on a line that jumps octaves already the fifth
             const int first = dense ? m / 2 - 1 : m - 1 - (int)(m > 3 && d.next() < .5f), second = dense ? m - 2 : -1;
             for (int k : {first, second}) if (k > 0 && k < m) { ChopNote& x = out[at[k]]; const int up = octaves ? (x.deg - lowest >= 7 ? -3 : 4) : 7; if (key(x.deg + up) <= top - 5 && key(x.deg + up) >= lo) x.deg = (int8_t)(x.deg + up); else if (key(x.deg + 4) <= top) x.deg = (int8_t)(x.deg + 4); x.vel = std::min(1.f, x.vel + .08f); }
-        } else if ((g == 2 && (still || dense) || g == 0 && dense && (bar >> 2 & 1)) && m >= 5) { // a breath: one weak note is only touched
+        } else if (((g == 2 && (still || dense)) || (g == 0 && dense && (bar >> 2 & 1))) && m >= 5) { // a breath: one weak note is only touched
             const int k = 1 + (int)(d.next() * (m - 2)); ChopNote& x = out[at[k]]; x.how = kPlayChk; x.vel = .36f; x.len = 1.5f;
         } else if (still && g == 3 && walks) { // the way back: the last strokes of the bar step down or up into what comes next
             int k0 = m; while (k0 > 1 && m - k0 < 4 && out[at[k0 - 1]].at >= b0 + (dense ? 32.5f : 23.5f)) --k0;

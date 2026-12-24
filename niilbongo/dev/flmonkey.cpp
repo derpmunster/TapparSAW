@@ -101,6 +101,7 @@ static void outside() { // what FL and the clock do by themselves, a menu open o
 // ---- the main thread's side: the window, projects, presets
 static void open(const std::vector<uint8_t>& v) { Tape t; t.v = v; plug->SaveRestoreState(&t, 0); }
 static std::vector<uint8_t> save(TFruityPlug* p) { Tape t; p->SaveRestoreState(&t, 1); return t.v; }
+static void shut() { plug->Dispatcher(FPD_ShowEditor, 0, 0); if (plug->EditorHandle) fault("FL is not told that the window is closed"); }
 static void act() {
     const int a = pick(100);
     if (a < 45) { hands(); after(); }

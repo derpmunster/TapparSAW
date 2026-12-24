@@ -30,7 +30,7 @@ struct Menu : IContextMenu {
     uint32 PLUGIN_API addRef() override { return ++refs; } uint32 PLUGIN_API release() override { if (--refs) return refs; delete this; return 0; }
     int32 PLUGIN_API getItemCount() override { return 0; } tresult PLUGIN_API getItem(int32, Item&, IContextMenuTarget**) override { return kResultFalse; }
     tresult PLUGIN_API addItem(const Item&, IContextMenuTarget*) override { return kResultOk; } tresult PLUGIN_API removeItem(const Item&, IContextMenuTarget*) override { return kResultOk; }
-    tresult PLUGIN_API popup(UCoord, UCoord) override { meanwhile(); return chance(.5f) ? kResultOk : kResultFalse; }
+    tresult PLUGIN_API popup(UCoord, UCoord) override { meanwhile(); if (gone()) return kResultFalse; return chance(.5f) ? kResultOk : kResultFalse; }
 };
 static struct Host : IComponentHandler, IComponentHandler2, IComponentHandler3, IHostApplication, IPlugFrame {
     tresult PLUGIN_API queryInterface(const TUID iid, void** o) override {
@@ -62,7 +62,7 @@ static bool alike(const Kit& a, const Kit& b) { // the same kit, give or take th
     return same; }
 static void same(const char* when) { // what the host can read is what NiilBongo has
     if (two) return; const Kit k = kitNow(); char t[200];
-    for (int p = 0; p < kNumParams; ++p) { const float has = toNorm(paramField(p), *paramPtr(const_cast<Kit&>(k), p)), says = step1(p, plug->getParamNormalized(vid(p))); if (!(std::fabs(has - says) < 1e-4f)) { std::snprintf(t, sizeof t, "%s, the host reads %.4f for %s, and it is %.4f", when, says, paramName(p).c_str(), has); fault(t); return; } }
+    for (int p = 0; p < kNumParams; ++p) { const float has = step1(p, toNorm(paramField(p), *paramPtr(const_cast<Kit&>(k), p))), says = step1(p, plug->getParamNormalized(vid(p))); if (!(std::fabs(has - says) < 1e-4f)) { std::snprintf(t, sizeof t, "%s, the host reads %.4f for %s, and it is %.4f", when, says, paramName(p).c_str(), has); fault(t); return; } }
     const int in = factoryIndexOf(k), list = kitAt((int)std::lround(plug->getParamNormalized(kKitParam) * (kNumFactoryKits - 1))); if (in >= 0 && in != list) { std::snprintf(t, sizeof t, "%s, the host's list shows the kit %s, and %s is in", when, kFactoryKits[list].name, k.name); fault(t); } }
 
 // ---- the sound's side: notes, automation, buffers
@@ -140,6 +140,7 @@ static void words() { // what the host writes beside a value, and what is typed 
     plug->normalizedParamToPlain(id, unit()); plug->plainParamToNormalized(id, 100 * unit()); String128 name; const int32 i = pick(30) - 3; plug->getProgramName(chance(.8f) ? (ProgramListID)kKitParam : pick(9), i, name); ProgramListInfo pl; plug->getProgramListInfo(pick(4) - 1, pl); UnitInfo u; plug->getUnitInfo(pick(9) - 1, u); UnitID in; plug->getUnitByBus(kEvent, kInput, pick(3) - 1, pick(18) - 1, in); BusInfo b; plug->getBusInfo(kAudio, kOutput, pick(20) - 1 < 0 ? 0 : pick(20), b); ParameterInfo pi; plug->getParameterInfo(pick(500) - 20, pi); }
 static void otherViews() { note("the host asks for a second window, and lets it go"); IPlugView* v = plug->createView(ViewType::kEditor); ViewRect r; if (v) { v->getSize(&r); v->getSize(nullptr); v->canResize(); v->checkSizeConstraint(&r); v->isPlatformTypeSupported("X"); v->isPlatformTypeSupported(nullptr); v->release(); } if (plug->createView("generic") || plug->createView(nullptr)) fault("a window it doesn't have"); }
 
+static void shut() { close(); }
 static void act() {
     const int a = pick(100);
     if (a < 45) { told = two; const auto was = two ? std::vector<uint8_t>() : save(plug); hands(); after(); if (!told && !simple && save(plug) != was) fault("the project changed, and the host wasn't told"); if (view && framed && (frameW != DrumPanel::width() || frameH != DrumPanel::height())) { fault("the window has another size than the host was told"); frameW = DrumPanel::width(); frameH = DrumPanel::height(); } }

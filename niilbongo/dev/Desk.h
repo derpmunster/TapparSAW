@@ -22,6 +22,8 @@ static std::deque<std::string> story; static std::mutex storyLock; static long s
 template <class... A> static void note(const char* f, A... a) { std::lock_guard<std::mutex> l(storyLock); char s[300]; std::snprintf(s, sizeof s, f, a...); static const bool all = std::getenv("MONKEY_TELLS") != nullptr; if (all) std::printf("%ld %s\n", step, s); story.push_back(s); if (story.size() > 30) story.pop_front(); }
 static void fault(const char* what) { std::lock_guard<std::mutex> l(storyLock); if (++faults > 3) return; std::printf("FAULT  seed %u, step %ld: %s\n", seed, step, what); for (auto& line : story) std::printf("         %s\n", line.c_str()); std::fflush(stdout); }
 static void outside(); // something that the host or the clock does by itself
+static void shut(); // the host closes the window
+static bool gone() { if (!chance(.03f)) return false; note("  the host closes the window meanwhile"); shut(); return true; } // while a menu or a box waits for the player. Nothing of the window may be touched after that
 static void meanwhile() { static int deep = 0; if (deep > 1) return; ++deep; for (int i = pick(6); i > 0; --i) outside(); --deep; } // what else happens while a menu or a box is open
 
 static std::string someFile() { std::vector<std::string> v; std::error_code ec; for (fs::recursive_directory_iterator it(fs::u8path(home), ec), end; !ec && it != end; it.increment(ec)) if (it->is_regular_file(ec)) v.push_back(it->path().u8string()); std::sort(v.begin(), v.end()); return v.empty() || chance(.1f) ? home + "/no such file.niilbongo" : v[pick((int)v.size())]; }
@@ -47,13 +49,13 @@ struct Paper : PanelWindow {
     void* native() const override { return (void*)this; } void redraw() override {} void redrawArea(const Area& a) override { if (a.w < 0 || a.h < 0 || a.w > 20000 || a.h > 20000) fault("an odd area to draw"); }
     void capture(bool on) override { held = on; } void cursor(Cursor) override {} void resize(int, int) override { fresh = true; }
     static void leaves(const std::vector<MenuItem>& m, std::vector<const MenuItem*>& out) { for (auto& i : m) if (i.separator || i.grayed) continue; else if (!i.sub.empty()) leaves(i.sub, out); else out.push_back(&i); }
-    int popup(const std::vector<MenuItem>& m, int, int) override { meanwhile(); std::vector<const MenuItem*> v; leaves(m, v); if (v.empty() || chance(.15f)) { note("  a menu, closed"); return 0; } const MenuItem* i = v[pick((int)v.size())]; note("  a menu: %d \"%s\"", i->id, std::string(i->text.begin(), i->text.end()).c_str()); return i->id; }
+    int popup(const std::vector<MenuItem>& m, int, int) override { meanwhile(); if (gone()) return 0; std::vector<const MenuItem*> v; leaves(m, v); if (v.empty() || chance(.15f)) { note("  a menu, closed"); return 0; } const MenuItem* i = v[pick((int)v.size())]; note("  a menu: %d \"%s\"", i->id, std::string(i->text.begin(), i->text.end()).c_str()); return i->id; }
     void typeStart(const std::wstring& t, int, int, int, int) override { typing = true; typed = t; note("  a box to type in opens"); } std::wstring typeEnd() override { if (!typing) return L""; typing = false; return chance(.8f) ? someText() : typed; }
     void searchStart(const std::wstring& t, int, int, int, int) override { searching = true; looked = t; } std::wstring searchText() const override { return searching ? looked : L""; } void searchFocus() override {} void searchEnd() override { searching = false; }
-    std::string askOpen(const std::vector<std::string>&) override { meanwhile(); const std::string f = chance(.2f) ? "" : someFile(); note("  opens \"%s\"", f.c_str()); return f; }
+    std::string askOpen(const std::vector<std::string>&) override { meanwhile(); if (gone()) return ""; const std::string f = chance(.2f) ? "" : someFile(); note("  opens \"%s\"", f.c_str()); return f; }
     std::string askSave(const std::string& folder, const std::string& name, const std::string& ext) override { meanwhile(); const std::string f = chance(.2f) ? "" : home + "/saved/" + (chance(.5f) ? safeName(name.c_str()) : std::to_string(pick(20))) + "." + ext; (void)folder; note("  saves \"%s\"", f.c_str()); std::error_code ec; fs::create_directories(fs::u8path(home + "/saved"), ec); return f; }
-    void message(const wchar_t* t) override { note("  a message: %s", std::string(t, t + std::wcslen(t)).c_str()); meanwhile(); }
-    void dragFile(const std::string& f) override { note("  drags out \"%s\"", f.c_str()); std::error_code ec; if (!fs::exists(fs::u8path(f), ec)) fault("the file that is dragged out isn't there"); meanwhile(); }
+    void message(const wchar_t* t) override { note("  a message: %s", std::string(t, t + std::wcslen(t)).c_str()); meanwhile(); gone(); }
+    void dragFile(const std::string& f) override { note("  drags out \"%s\"", f.c_str()); std::error_code ec; if (!fs::exists(fs::u8path(f), ec)) fault("the file that is dragged out isn't there"); meanwhile(); gone(); }
 };
 Paper* Paper::last = nullptr;
 std::unique_ptr<PanelWindow> PanelWindow::open(void*, int, int, PanelEvents& e) { return std::unique_ptr<PanelWindow>(new Paper(e)); }

@@ -355,12 +355,12 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
     auto getF = [&](float* f, int n) { int32_t c; if (!get(&c, 4) || c < 0 || c > 4096) return false; last = c; std::vector<float> t(c); if (!get(t.data(), (size_t)c * 4)) return false; for (int i = 0; i < std::min(c, n); ++i) if (std::isfinite(t[i])) f[i] = t[i]; return true; };
     int32_t head[4]; Kit k; k.room = 0; // the reverb of the version that saved it, until the chunk after the kit (getRoom) says otherwise
     if (!get(head, sizeof head) || head[0] != 0x4F47424E || head[2] < 0 || head[2] > 1024 || !get(k.name, sizeof k.name)) return false;
-    k.name[31] = 0; k.kind = head[3] == UserKit || head[3] == DrumKit || head[3] == PercKit ? head[3] : UserKit;
+    k.name[31] = 0; if (!isText(k.name)) setName(k.name, k.name); k.kind = head[3] == UserKit || head[3] == DrumKit || head[3] == PercKit ? head[3] : UserKit;
     if (!getF(k.master, kNumMaster)) return false;
     for (int i = 0; i < head[2]; ++i) {
         Pad p; for (auto& l : p.layer) l.on = 0;
         int32_t n = 0; if (!get(p.name, sizeof p.name) || !getF(p.fx.f(), PadFx::kCount) || !get(&n, 4) || n < 0 || n > 64) return false;
-        p.name[sizeof p.name - 1] = 0; if (last <= kGroupField) p.fx.group = (float)guessTuneGroup(k.name, k.kind, p.name); // 1.0.13: saved before the tuning groups
+        p.name[sizeof p.name - 1] = 0; if (!isText(p.name)) setName(p.name, p.name); if (last <= kGroupField) p.fx.group = (float)guessTuneGroup(k.name, k.kind, p.name); // 1.0.13: saved before the tuning groups
         for (int l = 0; l < n; ++l) { Sound s; if (!getF(s.f(), Sound::kCount)) return false; if (l < kLayers) p.layer[l] = s; }
         if (i < kPads) k.pad[i] = p;
     }

@@ -30,6 +30,7 @@ static void outside() { // what the host and the clock do by themselves
     else d.setTempo(60 + pick(140));
 }
 
+static void shut() { panel->destroy(); panel = nullptr; }
 static void act() {
     const int a = pick(100);
     if (a < 83) hands();
@@ -43,7 +44,7 @@ int main(int argc, char** argv) {
     seed = argc > 1 ? (uint32_t)std::strtoul(argv[1], nullptr, 10) : 1; const long steps = argc > 2 ? std::atol(argv[2]) : 3000; home = argc > 3 ? argv[3] : "/tmp/niilbongo-monkey/home"; g.seed(seed);
     filesOnTheDesk(); host.d->setSampleRate(44100); { std::lock_guard<std::mutex> l(host.d->edit); host.d->kit = factoryKit(pick(kNumFactoryKits)); } host.fl = seed % 3 == 0; host.app = seed % 3 == 1; host.pairs = host.app ? 1 : kOutputs;
     panel = DrumPanel::create(nullptr, host); Paper::last->paint();
-    for (; step < steps && faults < 3; ++step) { act();
+    for (; step < steps && faults < 3; ++step) { act(); if (!panel) { panel = DrumPanel::create(nullptr, host); Paper::last->paint(); }
         if (!host.d->edit.try_lock()) { fault("the lock was not given back"); break; } host.d->edit.unlock(); if (!sane(host.d->kit)) { fault("a knob is out of its range"); switchKit(*host.d, factoryKit(0)); }
         for (auto& o : host.open) if (o.second) { char t[90]; std::snprintf(t, sizeof t, "the host was not told that an edit of %s ended", paramName(o.first).c_str()); fault(t); o.second = 0; } }
     panel->destroy(); std::printf("seed %u: %ld steps, %ld drawing calls, %d faults\n", seed, step, Gdiplus::drawn, faults); return faults != 0;

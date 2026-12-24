@@ -2,7 +2,6 @@
 #pragma once
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include "Kit.h"
 
 namespace nb {
@@ -16,10 +15,17 @@ inline bool saveKitFile(const std::string& path, const Kit& k) {
     std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
     const auto d = saveKitAll(k); f.write((const char*)d.data(), (std::streamsize)d.size()); return f.good();
 }
-inline std::string safeName(const char* s) { std::string r; for (; *s; ++s) r += std::strchr("\\/:*?\"<>|", *s) || (unsigned char)*s < 32 ? '_' : *s; while (!r.empty() && (r.back() == ' ' || r.back() == '.')) r.pop_back(); return r.empty() ? "Kit" : r; }
+inline std::string safeName(const char* s) { // a name that every system takes for a file: whole letters, none that has a meaning in a path, and none of the names Windows keeps for its devices
+    std::string r; while (*s) { const int n = letterAt(s); if (n < 1 || (n == 1 && (std::strchr("\\/:*?\"<>|", *s) || *s < 32))) { r += '_'; ++s; } else { r.append(s, n); s += n; } }
+    while (!r.empty() && (r.back() == ' ' || r.back() == '.')) r.pop_back(); if (r.empty()) return "Kit";
+    const std::string stem = r.substr(0, r.find('.')); for (const char* d : {"con", "prn", "aux", "nul"}) if (same(stem.c_str(), d)) return "_" + r;
+    if (stem.size() == 4 && stem[3] >= '1' && stem[3] <= '9' && (says(stem.c_str(), "com") || says(stem.c_str(), "lpt"))) return "_" + r;
+    return r;
+}
+inline std::string textOf(const fs::path& p) { try { const std::string s = p.u8string(); return isText(s.c_str()) ? s : ""; } catch (const std::exception&) { return ""; } } // a file can have a name that is no text, and Windows' u8string() throws at one
 inline std::vector<std::string> kitFiles(const std::string& folder) { // sorted by name
     std::vector<std::string> v; std::error_code ec;
-    for (fs::directory_iterator it(fs::u8path(folder), ec), end; !ec && it != end; it.increment(ec)) if (it->path().extension() == ".niilbongo") v.push_back(it->path().u8string());
+    for (fs::directory_iterator it(fs::u8path(folder), ec), end; !ec && it != end; it.increment(ec)) if (it->path().extension() == ".niilbongo") if (const auto name = textOf(it->path()); !name.empty()) v.push_back(name);
     std::sort(v.begin(), v.end()); return v;
 }
 
@@ -50,9 +56,13 @@ inline bool writeWav(const std::string& path, const std::vector<float>& stereo, 
     f.write((const char*)o.data(), (std::streamsize)o.size()); return f.good();
 }
 
+// A whole file, or nothing if it is larger than any of ours: a film dropped on the window by mistake would fill the memory
+inline std::vector<uint8_t> readFile(const std::string& path, uintmax_t most) {
+    std::error_code ec; const fs::path p = fs::u8path(path); const uintmax_t size = fs::file_size(p, ec); if (ec || size > most) return {};
+    std::vector<uint8_t> d((size_t)size); std::ifstream f(p, std::ios::binary); f.read((char*)d.data(), (std::streamsize)size); d.resize((size_t)f.gcount()); return d;
+}
 inline bool loadKitFile(const std::string& path, Kit& out) {
-    std::ifstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
-    std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    const std::vector<uint8_t> d = readFile(path, 1u << 23);
     if (d.size() > 10 && !std::memcmp(d.data(), "NIILBONGO:", 10)) { return kitFromText(std::string(d.begin(), d.end()), out); }
     return loadKitAll(out, d.data(), d.size());
 }
@@ -64,16 +74,16 @@ struct LibraryFile { std::string path, name, category; };
 inline std::vector<LibraryFile> libraryFiles(const std::string& folder, const char* extension) { // loose files first, then category by category
     std::vector<LibraryFile> v; std::error_code ec; std::vector<fs::path> dirs;
     auto scan = [&](const fs::path& dir, const std::string& category) {
-        std::vector<LibraryFile> f; std::error_code e;
-        for (fs::directory_iterator it(dir, e), end; !e && it != end; it.increment(e)) { if (it->path().extension() == extension) f.push_back({it->path().u8string(), it->path().stem().u8string(), category}); else if (category.empty() && it->is_directory(e)) dirs.push_back(it->path()); }
+        std::vector<LibraryFile> f; std::error_code e, no;
+        for (fs::directory_iterator it(dir, e), end; !e && it != end; it.increment(e)) { if (it->path().extension() == extension) { if (const auto name = textOf(it->path()); !name.empty()) f.push_back({name, textOf(it->path().stem()), category}); } else if (category.empty() && it->is_directory(no) && !textOf(it->path()).empty()) dirs.push_back(it->path()); }
         std::sort(f.begin(), f.end(), [](const LibraryFile& a, const LibraryFile& b) { return a.name < b.name; }); v.insert(v.end(), f.begin(), f.end()); };
     scan(fs::u8path(folder), ""); std::sort(dirs.begin(), dirs.end()); const auto found = dirs;
-    for (const fs::path& d : found) scan(d, d.filename().u8string());
+    for (const fs::path& d : found) scan(d, textOf(d.filename()));
     return v;
 }
 inline std::vector<std::string> libraryCategories(const std::string& folder) {
-    std::vector<std::string> v; std::error_code ec;
-    for (fs::directory_iterator it(fs::u8path(folder), ec), end; !ec && it != end; it.increment(ec)) if (it->is_directory(ec)) v.push_back(it->path().filename().u8string());
+    std::vector<std::string> v; std::error_code ec, no;
+    for (fs::directory_iterator it(fs::u8path(folder), ec), end; !ec && it != end; it.increment(ec)) if (it->is_directory(no)) if (const auto name = textOf(it->path().filename()); !name.empty()) v.push_back(name);
     std::sort(v.begin(), v.end()); return v;
 }
 // "Category/Name" as typed: the part before the last slash is the category
@@ -84,7 +94,7 @@ inline void splitCategory(const std::string& typed, std::string& category, std::
 }
 
 // A pad's sound as a file: a kit whose first pad is the sound, so it is saved and versioned exactly as kits are
-inline Kit padAsKit(const Pad& p) { Kit k; k.pad[0] = p; k.pad[0].fx.note = (float)kFirstNote; std::snprintf(k.name, sizeof k.name, "%s", p.name[0] ? p.name : "Sound"); return k; }
+inline Kit padAsKit(const Pad& p) { Kit k; k.pad[0] = p; k.pad[0].fx.note = (float)kFirstNote; setName(k.name, p.name[0] ? p.name : "Sound"); return k; }
 inline bool savePadFile(const std::string& path, const Pad& p) { return saveKitFile(path, padAsKit(p)); }
 inline bool loadPadFile(const std::string& path, Pad& out) { Kit k; if (!loadKitFile(path, k) || k.pad[0].layers() == 0) return false; out = k.pad[0]; return true; }
 inline std::string padToText(const Pad& p) { return "NIILPAD:" + kitToText(padAsKit(p)).substr(10); }
@@ -105,8 +115,7 @@ inline bool savePackFile(const std::string& path, const std::string& category, c
     std::ofstream f(fs::u8path(path), std::ios::binary); if (!f) return false; f.write((const char*)o.data(), (std::streamsize)o.size()); return f.good();
 }
 inline bool loadPackFile(const std::string& path, std::string& category, std::vector<Kit>& kits) {
-    std::ifstream f(fs::u8path(path), std::ios::binary); if (!f) return false;
-    std::vector<uint8_t> d((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()); size_t at = 8;
+    const std::vector<uint8_t> d = readFile(path, 1u << 28); size_t at = 8;
     if (d.size() < 16 || std::memcmp(d.data(), "NBPACK1\n", 8)) return false;
     auto u32 = [&](uint32_t& v) { if (at + 4 > d.size()) return false; v = d[at] | d[at + 1] << 8 | d[at + 2] << 16 | (uint32_t)d[at + 3] << 24; at += 4; return true; };
     uint32_t len, n; if (!u32(len) || len > 200 || at + len > d.size()) return false; category.assign((const char*)d.data() + at, len); at += len; if (!u32(n) || n > 2000) return false;

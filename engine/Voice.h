@@ -60,6 +60,7 @@ struct Patch {               // real-unit values for the current control step
     const BodyModel* body = nullptr; // what the Morph recording rings with
     float punch = 0;                 // how much louder a note starts, for a few hundredths of a second
     bool leaning = false;            // projects from before 1.4: the pitch envelope stayed off the note by the filter's sustain
+    bool clean = true;               // the filter's Bite and Fuzz without false tones (1.17), off for projects from before
 };
 
 constexpr int kStep = 16;    // control rate, in samples
@@ -91,11 +92,11 @@ class Filter {
 public:
     enum Type { Poly24, Poly12, PolyBP, PolyHP, Ladder24, Ladder12, GritLP, GritHP, StateLP, StateBP, StateNotch, Howl12, Regal24, Silk24, Thick24, VowelBass, VowelTenor, VowelAlto, VowelSoprano, Acid24 };
     enum Drive { Soft, Warm, Bite, Fuzz };
-    struct Coef { int type; float G, b, k, fb, drive, makeup, a1, a2, a3; int shape; float dcA, hiA, comp, e1, e2, e3; float va1[kFormants], va2[kFormants], va3[kFormants], vg[kFormants]; };
+    struct Coef { int type; float G, b, k, fb, drive, makeup, a1, a2, a3; int shape; float dcA, hiA, comp, e1, e2, e3; bool clean; float va1[kFormants], va2[kFormants], va3[kFormants], vg[kFormants]; };
     void reset() { *this = Filter(); }
 
-    static Coef prepare(int type, float hz, float reso, float drive, double sr, int shape = Soft, float noteHz = 0) {
-        Coef c; c.type = type; c.shape = shape;
+    static Coef prepare(int type, float hz, float reso, float drive, double sr, int shape = Soft, float noteHz = 0, bool clean = true) {
+        Coef c; c.type = type; c.shape = shape; c.clean = clean && shape >= Bite;
         const float fs = 2 * (float)sr, g = std::tan(3.14159265f * std::clamp(hz, 16.f, std::min(21000.f, .45f * (float)sr * 1.0f)) / fs);
         c.G = g / (1 + g); c.b = 1 - c.G;
         c.drive = 0.5f * std::exp2(drive * 5);
@@ -167,6 +168,32 @@ public:
 
 private:
     static F4 tanh4(F4 x) { x = min4(max4(x, F4(-3.f)), F4(3.f)); const F4 x2 = x * x; return x * (F4(27.f) + x2) / (F4(27.f) + F4(9.f) * x2); }
+    // The drive's curve and what follows it. Bite and Fuzz are so steep that twice the sample rate leaves false tones, low ones under a high note above all. Since 1.17 they give the curve's mean
+    // between the last sample and this one, from the area under it, instead of its value at one point: what would fold down to the bass then falls into the mean's own gap.
+    struct Bend {
+        int shape; bool clean; F4 dcA, hiA, z4, x0, a0;
+        static F4 area(F4 u) { // under tanh4, from 0 to u; off its slope by 6e-5 at most
+            const F4 a = abs4(u), c = min4(a, F4(3.f)), w = c * c, s = w / (w + F4(6.f)), t = s * s;
+            return w * F4(.0555556f) + s * (F4(2.666752f) + t * (F4(.8855447f) + t * (F4(.577224f) + t * (F4(.1458063f) + t * F4(.8036996f))))) + (a - c);
+        }
+        template <class C> F4 mean(F4 x, F4 a, C curve) { const F4 d = x - x0, mid = F4(.5f) * (x + x0), least = F4(.01f) * (F4(1.f) + abs4(mid)), size = abs4(d), y = pickPositive(size - least, (a - a0) / withSign(max4(size, least), d), curve(mid)); x0 = x; a0 = a; return y; }
+        F4 operator()(F4 x) {
+            if (shape == Warm) { x = pickPositive(x, F4(1.25f) * tanh4(x * F4(.8f)), F4(.75f) * tanh4(x * F4(1.3333f))); z4 = z4 + (x - z4) * dcA; x = x - z4; } // lopsided like a tube: even harmonics
+            else if (shape == Bite) { z4 = z4 + (x - z4) * hiA; x = F4(1.3f) * x + F4(1.4f) * (x - z4); x = (clean ? mean(x, area(x), [](F4 u) { return tanh4(u); }) : tanh4(x)) * F4(.9f); } // the highs clip first: edge
+            else if (shape == Fuzz) { x = x * F4(3.5f); auto fuzz = [](F4 u) { return pickPositive(u, F4(.95f) * tanh4(u * F4(2.f)), F4(.6f) * tanh4(u * F4(3.f))); }; // nearly square, one side lower
+                x = clean ? mean(x, pickPositive(x, F4(.475f), F4(.2f)) * area(x * pickPositive(x, F4(2.f), F4(3.f))), fuzz) : fuzz(x); z4 = z4 + (x - z4) * dcA; x = x - z4; }
+            return x;
+        }
+    };
+    // Twice the sample rate and back without mirror images, for the same two drives: a line between two samples lets them through, and a steep curve bends them into false tones as well.
+    // Two chains of all-pass stages, one for each half of the samples, take them out by 60 dB. The line's own gentle fall and that of the mean on the way back stay in, so the treble is as it was.
+    struct Twice {
+        F4 s[15] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)};
+        static F4 chain(F4 x, F4* s, float a, float b) { const F4 m = s[0] + F4(a) * (x - s[1]), y = s[1] + F4(b) * (m - s[2]); s[0] = x; s[1] = m; s[2] = y; return y; }
+        static F4 even(F4 x, F4* s) { return chain(x, s, .0999464f, .6079442f); } static F4 odd(F4 x, F4* s) { return chain(x, s, .338083f, .8655121f); }
+        void up(F4 x, F4& p, F4& q) { const F4 a = even(x, s), b = odd(x, s + 3), quarter(.25f), half(.5f); p = quarter * (a + s[6]) + half * s[7]; q = quarter * (b + s[7]) + half * a; s[6] = a; s[7] = b; }
+        F4 down(F4 p, F4 q) { const F4 y = F4(.5f) * (even(p + q, s + 8) + odd(p + s[14], s + 11)); s[14] = q; return y; }
+    };
     template <int T> static void go(Filter& f, const Coef& c, float* l, float* r, Filter* f2, const Coef* c2, float* l2, float* r2, int n) {
         const Coef& d = f2 ? *c2 : c; Filter idle; Filter& h = f2 ? *f2 : idle;
         auto four = [](float a, float b) { const float t[4] = {a, a, b, b}; return F4::load(t); };
@@ -176,15 +203,10 @@ private:
         if (f.was.type != c.type) f.was = c; if (f2 && h.was.type != d.type) h.was = d; const Coef& u0 = f.was; const Coef& u1 = f2 ? h.was : f.was; const float per = 1.f / n;
         struct Ramp { F4 v, add; void next() { v = v + add; } }; auto ramp = [&](float Coef::*m, float k) { const float a = u0.*m * k, b = u1.*m * k, p = (c.*m * k - a) * per, q = (d.*m * k - b) * per; return Ramp{four(a + p, b + q), four(p, q)}; };
         static constexpr bool poles = T <= Ladder12 || T >= Regal24; Ramp rDrive = ramp(&Coef::drive, 1), rComp = ramp(&Coef::comp, 1), rK = ramp(&Coef::k, 1), rMake = ramp(&Coef::makeup, .5f), rA = ramp(poles ? &Coef::G : &Coef::a1, 1), rB = ramp(poles ? &Coef::fb : &Coef::a2, 1), rC = ramp(poles ? &Coef::b : &Coef::a3, 1), e1{F4(0.f), F4(0.f)}, e2 = e1, e3 = e1; if constexpr (T == Acid24) { e1 = ramp(&Coef::e1, 1); e2 = ramp(&Coef::e2, 1); e3 = ramp(&Coef::e3, 1); }
-        const F4 half(.5f), two(2.f), dcA(c.dcA), hiA(c.hiA); const int shape = c.shape;
+        const F4 half(.5f), two(2.f); const int shape = c.shape;
         const F4 hpA(c.a1); F4 zh = get(f.vz[0], h.vz[0]); // the high-pass in the 303's loop
-        F4 z0 = get(f.z[0], h.z[0]), z1 = get(f.z[1], h.z[1]), z2 = get(f.z[2], h.z[2]), z3 = get(f.z[3], h.z[3]), z4 = get(f.z[4], h.z[4]), last = get(f.last, h.last);
-        auto bite = [&](F4 x) {
-            if (shape == Warm) { x = pickPositive(x, F4(1.25f) * tanh4(x * F4(.8f)), F4(.75f) * tanh4(x * F4(1.3333f))); z4 = z4 + (x - z4) * dcA; x = x - z4; } // lopsided like a tube: even harmonics
-            else if (shape == Bite) { z4 = z4 + (x - z4) * hiA; x = tanh4(F4(1.3f) * x + F4(1.4f) * (x - z4)) * F4(.9f); } // the highs clip first: edge
-            else if (shape == Fuzz) { x = x * F4(3.5f); x = pickPositive(x, F4(.95f) * tanh4(x * F4(2.f)), F4(.6f) * tanh4(x * F4(3.f))); z4 = z4 + (x - z4) * dcA; x = x - z4; } // nearly square, one side lower
-            return x;
-        };
+        F4 z0 = get(f.z[0], h.z[0]), z1 = get(f.z[1], h.z[1]), z2 = get(f.z[2], h.z[2]), z3 = get(f.z[3], h.z[3]), last = get(f.last, h.last);
+        Bend bite{shape, c.clean, F4(c.dcA), F4(c.hiA), get(f.z[4], h.z[4]), get(f.bent[0], h.bent[0]), get(f.bent[1], h.bent[1])}; Twice twice; if (c.clean) for (int k = 0; k < 15; ++k) twice.s[k] = get(f.halves[k], h.halves[k]);
         auto tick = [&](F4 x) {
             x = x * rDrive.v; const F4 k = rK.v;
             if constexpr (T != Acid24) x = bite(x) * rComp.v;
@@ -223,11 +245,11 @@ private:
             }
         };
         for (int i = 0; i < n; ++i) {
-            const float in[4] = {l[i], r[i], f2 ? l2[i] : 0, f2 ? r2[i] : 0}; const F4 x = F4::load(in), p = tick(half * (last + x)), q = tick(x); last = x;
-            float o[4]; ((p + q) * rMake.v).store(o); rDrive.next(); rComp.next(); rK.next(); rMake.next(); rA.next(); rB.next(); rC.next(); if constexpr (T == Acid24) { e1.next(); e2.next(); e3.next(); } l[i] = o[0]; r[i] = o[1]; if (f2) { l2[i] = o[2]; r2[i] = o[3]; }
+            const float in[4] = {l[i], r[i], f2 ? l2[i] : 0, f2 ? r2[i] : 0}; const F4 x = F4::load(in); F4 a = half * (last + x), b = x; last = x; if (c.clean) twice.up(x, a, b);
+            const F4 p = tick(a), q = tick(b); float o[4]; ((c.clean ? twice.down(p, q) : p + q) * rMake.v).store(o); rDrive.next(); rComp.next(); rK.next(); rMake.next(); rA.next(); rB.next(); rC.next(); if constexpr (T == Acid24) { e1.next(); e2.next(); e3.next(); } l[i] = o[0]; r[i] = o[1]; if (f2) { l2[i] = o[2]; r2[i] = o[3]; }
         }
-        f.was = c; if (f2) h.was = d;
-        set(z0, f.z[0], h.z[0]); set(z1, f.z[1], h.z[1]); set(z2, f.z[2], h.z[2]); set(z3, f.z[3], h.z[3]); set(z4, f.z[4], h.z[4]); set(last, f.last, h.last); if constexpr (T == Acid24) set(zh, f.vz[0], h.vz[0]);
+        f.was = c; if (f2) h.was = d; if (c.clean) for (int k = 0; k < 15; ++k) set(twice.s[k], f.halves[k], h.halves[k]);
+        set(z0, f.z[0], h.z[0]); set(z1, f.z[1], h.z[1]); set(z2, f.z[2], h.z[2]); set(z3, f.z[3], h.z[3]); set(bite.z4, f.z[4], h.z[4]); set(bite.x0, f.bent[0], h.bent[0]); set(bite.a0, f.bent[1], h.bent[1]); set(last, f.last, h.last); if constexpr (T == Acid24) set(zh, f.vz[0], h.vz[0]);
     }
     // The Vowel filters: the same drive as the others, then five band-pass state-variable filters side by side, one per formant.
     static void goVowel(Filter& f, const Coef& c, float* l, float* r, Filter* f2, const Coef* c2, float* l2, float* r2, int n) {
@@ -240,28 +262,25 @@ private:
         auto ramp = [&](float a, float b, float x, float y) { const float p = (x - a) * per, q = (y - b) * per; return Ramp{four(a + p, b + q), four(p, q)}; };
         Ramp rDrive = ramp(u0.drive, u1.drive, c.drive, d.drive), rMake = ramp(.5f * u0.makeup, .5f * u1.makeup, .5f * c.makeup, .5f * d.makeup), a1[kFormants], a2[kFormants], a3[kFormants], gain[kFormants];
         for (int k = 0; k < kFormants; ++k) { a1[k] = ramp(u0.va1[k], u1.va1[k], c.va1[k], d.va1[k]); a2[k] = ramp(u0.va2[k], u1.va2[k], c.va2[k], d.va2[k]); a3[k] = ramp(u0.va3[k], u1.va3[k], c.va3[k], d.va3[k]); gain[k] = ramp(u0.vg[k], u1.vg[k], c.vg[k], d.vg[k]); }
-        const F4 half(.5f), two(2.f), dcA(c.dcA), hiA(c.hiA); const int shape = c.shape;
-        F4 z4 = get(f.z[4], h.z[4]), last = get(f.last, h.last), s0[kFormants] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)}, s1[kFormants] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)};
+        const F4 half(.5f), two(2.f); Bend bite{c.shape, c.clean, F4(c.dcA), F4(c.hiA), get(f.z[4], h.z[4]), get(f.bent[0], h.bent[0]), get(f.bent[1], h.bent[1])}; Twice twice; if (c.clean) for (int k = 0; k < 15; ++k) twice.s[k] = get(f.halves[k], h.halves[k]);
+        F4 last = get(f.last, h.last), s0[kFormants] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)}, s1[kFormants] = {F4(0.f), F4(0.f), F4(0.f), F4(0.f), F4(0.f)};
         for (int k = 0; k < kFormants; ++k) { s0[k] = get(f.vz[2 * k], h.vz[2 * k]); s1[k] = get(f.vz[2 * k + 1], h.vz[2 * k + 1]); }
         auto tick = [&](F4 x) {
-            x = x * rDrive.v;
-            if (shape == Warm) { x = pickPositive(x, F4(1.25f) * tanh4(x * F4(.8f)), F4(.75f) * tanh4(x * F4(1.3333f))); z4 = z4 + (x - z4) * dcA; x = x - z4; }
-            else if (shape == Bite) { z4 = z4 + (x - z4) * hiA; x = tanh4(F4(1.3f) * x + F4(1.4f) * (x - z4)) * F4(.9f); }
-            else if (shape == Fuzz) { x = x * F4(3.5f); x = pickPositive(x, F4(.95f) * tanh4(x * F4(2.f)), F4(.6f) * tanh4(x * F4(3.f))); z4 = z4 + (x - z4) * dcA; x = x - z4; }
+            x = bite(x * rDrive.v);
             F4 y(0.f);
             for (int k = 0; k < kFormants; ++k) { const F4 v3 = x - s1[k], v1 = a1[k].v * s0[k] + a2[k].v * v3, v2 = s1[k] + a2[k].v * s0[k] + a3[k].v * v3; s0[k] = two * v1 - s0[k]; s1[k] = two * v2 - s1[k]; y = y + gain[k].v * v1; }
             return y;
         };
         for (int i = 0; i < n; ++i) {
-            const float in[4] = {l[i], r[i], f2 ? l2[i] : 0, f2 ? r2[i] : 0}; const F4 x = F4::load(in), p = tick(half * (last + x)), q = tick(x); last = x;
-            float o[4]; ((p + q) * rMake.v).store(o); rDrive.next(); rMake.next(); for (int k = 0; k < kFormants; ++k) { a1[k].next(); a2[k].next(); a3[k].next(); gain[k].next(); }
+            const float in[4] = {l[i], r[i], f2 ? l2[i] : 0, f2 ? r2[i] : 0}; const F4 x = F4::load(in); F4 a = half * (last + x), b = x; last = x; if (c.clean) twice.up(x, a, b);
+            const F4 p = tick(a), q = tick(b); float o[4]; ((c.clean ? twice.down(p, q) : p + q) * rMake.v).store(o); rDrive.next(); rMake.next(); for (int k = 0; k < kFormants; ++k) { a1[k].next(); a2[k].next(); a3[k].next(); gain[k].next(); }
             l[i] = o[0]; r[i] = o[1]; if (f2) { l2[i] = o[2]; r2[i] = o[3]; }
         }
-        f.was = c; if (f2) h.was = d;
+        f.was = c; if (f2) h.was = d; if (c.clean) for (int k = 0; k < 15; ++k) set(twice.s[k], f.halves[k], h.halves[k]);
         for (int k = 0; k < kFormants; ++k) { set(s0[k], f.vz[2 * k], h.vz[2 * k]); set(s1[k], f.vz[2 * k + 1], h.vz[2 * k + 1]); }
-        set(z4, f.z[4], h.z[4]); set(last, f.last, h.last);
+        set(bite.z4, f.z[4], h.z[4]); set(bite.x0, f.bent[0], h.bent[0]); set(bite.a0, f.bent[1], h.bent[1]); set(last, f.last, h.last);
     }
-    float z[5][2] = {}, last[2] = {}, vz[2 * kFormants][2] = {}; Coef was{-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    float z[5][2] = {}, bent[2][2] = {}, halves[15][2] = {}, last[2] = {}, vz[2 * kFormants][2] = {}; Coef was{-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 };
 
 // Every key held in Mono or Legato while the sequencer runs, lowest first. The pattern takes its notes from all of them.
@@ -388,7 +407,7 @@ public:
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }
         cutoffNow = std::sqrt(cutoffNow * std::clamp(hz, 10.f, 30000.f)); // half-way each step, in octaves
-        w.c = Filter::prepare((int)v[FType], cutoffNow, res, v[FDrive], p.sr, (int)v[FDriveType], noteHz);
+        w.c = Filter::prepare((int)v[FType], cutoffNow, res, v[FDrive], p.sr, (int)v[FDriveType], noteHz, p.clean);
         for (int i = 0; i < n; ++i) {
             float m = 0;
             if (gs > 0) m += gs * pulse(subPhase, incS, .5);

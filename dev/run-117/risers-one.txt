@@ -1,14 +1,14 @@
 # Risers that land on the bar (1.17): the eight that rise and the three that fall, with Rise on the LFOs in place of envelopes in milliseconds. They are at the top exactly four bars after the key, at any tempo, Reverse Swell and the falls after two.
-White Lift@new|FEnv=0|FAtt=0|Cutoff=2300|Reso=.32|AAtt=40|ARel=260|HiPass=300|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.75|L2To2=7|L2Amt2=.45|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=17|L3Amt2=.5|PhMix=.25|PhRate=.18
+White Lift@new|FEnv=0|FAtt=0|Cutoff=2300|Reso=.32|AAtt=40|ARel=260|HiPass=300|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.75|L2To2=7|L2Amt2=.45|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=19|L3Amt2=.5|PhMix=.25|PhRate=.18
 Saw Ascent@new|FEnv=0|FAtt=0|PEnv=0|Cutoff=2100|AAtt=40|ARel=260|DlFilter=3|DlCut=600|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.7|L2To2=1|L2Amt2=1|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=9|L3Amt2=.4
-Tension Spiral@new|FEnv=0|FAtt=0|PEnv=0|O1Oct=3|O2Oct=3|Cutoff=1900|AAtt=40|ARel=260|PhMix=.3|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.65|L2To2=1|L2Amt2=1|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=17|L3Amt2=.5
+Tension Spiral@new|FEnv=0|FAtt=0|PEnv=0|O1Oct=3|O2Oct=3|Cutoff=1900|AAtt=40|ARel=260|PhMix=.3|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.65|L2To2=1|L2Amt2=1|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=19|L3Amt2=.5
 Gated Climb@new|FEnv=0|FAtt=0|PEnv=0|Cutoff=1700|AAtt=40|ARel=260|DlFilter=3|DlCut=600|LWave=5|LSync=1|LFilter=.8|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.75|L3To2=1|L3Amt2=1
 Reverse Swell@new|FEnv=0|FAtt=0|Cutoff=1500|AAtt=40|L2Wave=5|L2Sync=2|L2To=4|L2Amt=.6|L2To2=22|L2Amt2=.2|L3Wave=5|L3Sync=2|L3To=16|L3Amt=.94|RvMix=.4
 Storm Front@new|FEnv=0|FAtt=0|Cutoff=1500|AAtt=40|ARel=260|L3Wave=5|L3Sync=1|L3To=4|L3Amt=.8|L3To2=16|L3Amt2=.85
 Laser Climb@new|FEnv=0|FAtt=0|PEnv=0|O1Oct=3|Cutoff=2200|Reso=.5|AAtt=40|ARel=260|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.5|L2To2=1|L2Amt2=1|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=21|L3Amt2=.3
-Air Uplifter@new|FEnv=0|FAtt=0|Cutoff=2000|AAtt=40|ARel=260|PhMix=.25|PhRate=.2|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.7|L2To2=17|L2Amt2=.5|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=22|L3Amt2=.3
+Air Uplifter@new|FEnv=0|FAtt=0|Cutoff=2000|AAtt=40|ARel=260|PhMix=.25|PhRate=.2|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.7|L2To2=19|L2Amt2=.5|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=22|L3Amt2=.3
 Down Shifter@new|FEnv=0|PEnv=0|ASus=1|ADec=1000|Cutoff=1500|DlFilter=3|DlCut=600|L2Wave=5|L2Sync=2|L2To=4|L2Amt=-.65|L2To2=1|L2Amt2=-1|L3Wave=5|L3Sync=2|L3To=16|L3Amt=-1|L3To2=22|L3Amt2=.3
-Noise Fall@new|FEnv=0|ASus=1|ADec=1000|Cutoff=1700|PhMix=.3|PhRate=.18|L2Wave=5|L2Sync=2|L2To=4|L2Amt=-.8|L3Wave=5|L3Sync=2|L3To=16|L3Amt=-1|L3To2=17|L3Amt2=.4
+Noise Fall@new|FEnv=0|ASus=1|ADec=1000|Cutoff=1700|PhMix=.3|PhRate=.18|L2Wave=5|L2Sync=2|L2To=4|L2Amt=-.8|L3Wave=5|L3Sync=2|L3To=16|L3Amt=-1|L3To2=19|L3Amt2=.4
 Falling Floor@new|FEnv=0|PEnv=0|ASus=1|ADec=1000|Cutoff=1200|L2Wave=5|L2Sync=2|L2To=4|L2Amt=-.75|L2To2=1|L2Amt2=-1|L3Wave=5|L3Sync=2|L3To=16|L3Amt=-1|L3To2=15|L3Amt2=-.4
 # Five new ones that build up over eight bars and stay at the top: hold one key (a chord on Gate Build) and let go at the drop.
 Init@Acid Build|Kind=5|Volume=-6|O1Voices=1|O1Detune=0|O1Mix=0|O1Width=0|O1Level=0.8|FType=19|FAtt=0|FKey=0|Glide=66|FSus=0|AAtt=2|ADec=900|ASus=0.2|ARel=14|VMode=2|BassMono=1|SeqOn=1|SeqRate=3|SeqGate=56|SeqFill=2|LowEnd=0.4|Cutoff=560|Reso=0.5|FEnv=0.32|FDec=240|FRel=240|VelFilter=0.66|FDrive=0.15|FDriveType=1|L2Wave=5|L2Sync=15|L2To=4|L2Amt=0.5|L2To2=5|L2Amt2=0.3|L3Wave=5|L3Sync=15|L3To=6|L3Amt=0.7|L3To2=16|L3Amt2=0.5|DlMix=0.05|DlFeed=0.36|DlTime=3|DlFilter=3|DlCut=800|RvMix=0.14|RvDecay=2.2|RvAir=0.95|RvSize=0.7|Pattern=0! 0 . 0 0! 0 12~ . 0! 0 . 0 0! 12 . 0

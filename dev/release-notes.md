@@ -9,7 +9,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **LFOs that follow the song,** so a slow wave goes on through the pauses of a line. LFO 1 can fade in on every note, for a vibrato that comes in late, and LFO 2 and 3 can pump the finished sound, hall and echo included.
 - **Chords that stay in the key:** one held key and a pattern play a progression that fits.
 
-Loud chords stay clean on 73 more presets, a very quick tap on a key always sounds, and the acoustic pianos have a little more body. 1,343 presets.
+Loud chords stay clean on 73 more presets, the filter's Bite and Fuzz drives leave no false tones under high notes, a very quick tap on a key always sounds, and the acoustic pianos have a little more body. 1,343 presets.
 
 Projects from earlier versions sound as they did. If a song automates the filter type, a stack, or an LFO's shape, target or tempo, check that automation once: these lists are longer now.
 

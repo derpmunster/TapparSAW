@@ -4,6 +4,7 @@
 #ifndef GNUSTEP
 #import <AudioToolbox/AudioToolbox.h>
 #import <CoreMIDI/CoreMIDI.h>
+#include <objc/runtime.h> // sel_isEqual()
 #endif
 #include <atomic>
 #include <chrono>

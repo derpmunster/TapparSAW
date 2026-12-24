@@ -33,8 +33,8 @@ static std::string someFile(const char* ext) { // one that is there, a broken on
 struct Take : Microphone { std::vector<int16_t> d; uint32_t from = now; Take() { d.resize(44100 * 12); for (auto& x : d) x = (int16_t)(dice.u() >> 17); } size_t recorded() const override { return std::min<size_t>(d.size(), size_t(now - from) * 44); } const int16_t* data() const override { return d.data(); } bool full() const override { return recorded() == d.size(); } void stop() override {} };
 std::unique_ptr<Microphone> Microphone::start() { if (dice.one(3)) return nullptr; return std::make_unique<Take>(); }
 
-static Panel* panel = nullptr; static long closed = 0; // the window under test
-static void maybeClose() { if (panel && dice.one(40)) { ++closed; did("  the host closes the window meanwhile"); Panel* p = panel; panel = nullptr; p->destroy(); throw PanelGone(); } } // while a menu or a question is open, as PlatformWin.cpp and PlatformMac.mm tell it
+static Panel* panel = nullptr; static long closed = 0; static bool canClose = true; // the window under test
+static void maybeClose() { if (panel && canClose && dice.one(40)) { ++closed; did("  the host closes the window meanwhile"); Panel* p = panel; panel = nullptr; p->destroy(); throw PanelGone(); } } // while a menu or a question is open, as PlatformWin.cpp and PlatformMac.mm tell it
 
 struct Blank : PanelWindow { // a window that is not there
     PanelEvents& ev; int w, h; bool box = false, find = false; std::wstring inBox, inFind;

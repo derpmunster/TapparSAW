@@ -133,6 +133,7 @@ public:
         stacks[free].build(w);
         latest = free;
     }
+    void clear() { std::lock_guard<std::mutex> g(m); if (!edited) return; wave = makeShape(Shape::Saw); edited = false; latest = -1; } // as if nothing had ever been drawn (1.17)
     Wave get() const { std::lock_guard<std::mutex> g(m); return wave; }
     std::atomic<bool> edited{false};
 

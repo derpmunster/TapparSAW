@@ -425,3 +425,17 @@ The change of an hour before would have held every automated knob at its bottom.
 - **Now** as in 1.16. We go on answering 0, since 65,536 steps are more than anybody hears, and a number far above our range is still read as one of the finer ones, should it ever come unasked.
 - **The test** asks as FL does: the stand-in host puts question 50 to the plugin, sends the numbers that go with the answer, and wants the knob at every hundredth of a clip where it was drawn. A plugin that says one thing and reads the other fails now. A second one is never asked, like in FL Studio 12.
 - The lesson: a number in two documents is half of an agreement. The other half is what the plugin has said about itself.
+
+### 2026-12-24, 09:33 to 09:55 UTC: Undo, and what a project keeps
+
+A new random test (`dev/fuzz/UndoFuzz.cpp`): the real window without a screen, a click, a drag, a wheel, a menu, a typed value or a dropped file, and after each change one Undo must give back the saved state to the byte, and Redo the change. Rows of steps too, and the host must have heard of every knob that moved. It found, one after the other:
+
+- **A recording in Morph in which nothing rings** got a body when its project was opened again. The analysis finds no modes in it (a steady hiss, for one), the project says "none", and opening it took that for a project from before 1.4 and made a body from the map: 24 harmonics that were never there. With one second of white noise the difference was as loud as the sound (-22.9 dB against -21.4). The same after Undo, and in Vary and Polish. Projects of 1.17 stay without one. Projects of 1.4 to 1.16 play as those versions opened them.
+- **A drawn wave left over.** Opening a sound without one left the last sound's wave in the slot, unheard, until somebody picked Drawn from the menu: then it played, but the project didn't save it, and after opening it was a saw. It is a saw from the start now.
+- **Trying presets, Undo, trying another**: the second one was no step of its own, so Undo did nothing. `travel()` ends the trying now.
+- **Empty steps.** A click on a knob without turning it, a turn of the wheel at the end of a knob's way, a right-click that chose nothing: each was a step in which nothing changed, and emptied Redo. One of twelve random actions left such a step. None does now.
+- **An own preset that was no longer playing.** After one of your own presets and then a built-in one, the window still held the own one's file: the arrows lit the wrong row on the Presets page, More like this started from it, Save offered its category, and saving under its name replaced it without asking.
+- Also: a preset that could not be written gave the sound its name all the same, and a damaged own preset, tried right after an Undo, could take a step from an empty list.
+- **Result**: 63,000 random actions in 42 sessions, 9,983 changes, all of them back and forth to the byte, 0 failed. The test is part of `dev/fuzz/run.sh`.
+- GitHub's Mac did not build 207fcdd: `sel_isEqual()` wants `<objc/runtime.h>` there. The typing box still waits for its proof.
+

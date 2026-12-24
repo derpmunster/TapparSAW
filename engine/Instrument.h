@@ -105,7 +105,7 @@ struct Instrument {
         if (head[2] > SeqMode && !(head[3] & 32) && std::isfinite(v[DistType])) synth.set(DistType, from112(DistType, v[DistType])); // saved by 1.5 to 1.12, before the amps
         auto getWave = [&](WaveSlot& slot) {
             int32_t e = 0; int16_t q[kPoints];
-            if (get(&e, 4) && get(q, sizeof q) && e) { Wave w; for (int i = 0; i < kPoints; ++i) w[i] = q[i] / 32767.f; slot.set(w); } else slot.edited = false;
+            if (get(&e, 4) && get(q, sizeof q) && e) { Wave w; for (int i = 0; i < kPoints; ++i) w[i] = q[i] / 32767.f; slot.set(w); } else slot.clear(); // until 1.16 the last sound's wave stayed in it, and was heard when Drawn was picked, but not in the saved project
         };
         getWave(synth.waves[0]); getWave(synth.waves[1]);
         for (int i = 0; i < kSeqSteps; ++i) { uint32_t u; if (!get(&u, 4)) break; synth.setStep(i, Step::unpack(u)); }
@@ -115,7 +115,7 @@ struct Instrument {
             int32_t kind = -1, modes = 0; if (get(&kind, 4) && kind >= 100 && kind < 100 + kNumBuiltIns) im.body = builtInBody(kind - 100);
             else if (kind == 2) { auto m = std::make_shared<BodyModel>(); auto fine = [&](float* p, int n, float lo, float hi) { bool ok = get(p, (size_t)n * 4); for (int i = 0; ok && i < n; ++i) ok = p[i] >= lo && p[i] <= hi; return ok; };
                 if (get(&modes, 4) && modes > 0 && modes <= BodyModel::kModes && fine(&m->held, 1, 0, 1) && fine(&m->knock, 1, 0, 4) && fine(&m->breath, 1, 0, 4) && fine(&m->swell, 1, 0, 4) && fine(&m->fade, 1, .01f, 60) && fine(&m->ref, 1, 10, 20000) && fine(m->tone, kBands, -90, 20) && fine(m->ratio, modes, .01f, 100) && fine(m->gain, modes, 0, 1.01f) && fine(m->ring, modes, .001f, 60) && get(m->noise.data(), m->noise.size())) { m->modes = modes; calibrate(*m); im.body = m; } }
-            if (!im.body) im.body = bodyFromMap(im);
+            if (!im.body) im.body = kind == 0 && (head[3] & 256) ? std::make_shared<BodyModel>() : bodyFromMap(im); // a recording in which nothing rings stays without a body (1.17). Until 1.16 it got one when its project was loaded, and those projects keep it
             synth.imprint.set(im);
         }
         if (head[2] <= SeqKeys) for (int p : {MBody, MStrike, MGrain}) synth.set(p, 0); // Morph as it was

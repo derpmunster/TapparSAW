@@ -90,16 +90,16 @@ public:
     void onTimer() override { if (previewNote >= 0 && (int32_t)(platform::ticks() - previewUntil) >= 0) previewStop(); show(); if (mic && mic->full()) stopRecording(true); }
     void onDown(float x, float y, bool shift, bool ctrl, bool twice) override { // a click beside the search box: the keys go back to playing and to the host, on every page (1.17; until then only on Presets)
         win->searchBlur(); x /= scale(); y /= scale(); twiceNow = twice; if (handBusy()) up(); if (ctrl) { typeValue(x, y); return; } // the end of the last drag can get lost, when something else takes the mouse
-        endTyping(false); if (!twice || !dbl(x, y)) down(x, y, shift);
+        endTyping(false); if (!twice || !dbl(x, y)) down(x, y, shift); settled();
     }
     void onMove(float x, float y, bool shift) override { move(x / scale(), y / scale(), shift); }
-    void onUp() override { up(); }
+    void onUp() override { up(); settled(); }
     void onLeave() override { const bool plain = plainHover(hover) && !overEq; hover = -1; overEq = false; if (plain) show(); else dirty(); }
-    void onRight(float x, float y) override { win->searchBlur(); if (!handBusy()) right(x / scale(), y / scale()); }
-    void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); }
-    void onDrop(const std::string& f) override { if (handBusy()) up(); std::string x = fs::u8path(f).extension().u8string(); for (char& c : x) c = (char)std::tolower((unsigned char)c); if (x == ".tapparsaw") addFrom(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); }
-    void onTyped(bool ok) override { endTyping(ok); }
-    bool onKey(int k) override { return (k && key(k)) || host.standalone(); } // the app has no host to hand a key on to
+    void onRight(float x, float y) override { win->searchBlur(); if (!handBusy()) right(x / scale(), y / scale()); settled(); }
+    void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); settled(); }
+    void onDrop(const std::string& f) override { if (handBusy()) up(); std::string x = fs::u8path(f).extension().u8string(); for (char& c : x) c = (char)std::tolower((unsigned char)c); if (x == ".tapparsaw") addFrom(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); settled(); }
+    void onTyped(bool ok) override { endTyping(ok); settled(); }
+    bool onKey(int k) override { const bool mine = k && key(k); settled(); return mine || host.standalone(); } // the app has no host to hand a key on to
     Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
 
 private:
@@ -263,7 +263,7 @@ private:
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
         if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { auto& k = ins.synth.compressor(); const float l = k.level[b], m = k.moved[b]; if (std::fabs(l - seen[b][0]) > .2f || std::fabs(m - seen[b][1]) > .1f) { seen[b][0] = l; seen[b][1] = m; if (editing == VFx) hurt(bandBar(VFx)); else { hurt(bandBar(VComp)); hurt(compBox(b)); } } }
         for (int i = 0; i < NumParams; ++i) { const float v = ins.synth.get(i); if (v != shown[i]) { shown[i] = v; if (i == InsModel || i == O1Oct) chopRefilter(); /* another instrument, other licks */ if (editing != VSynth && editing != VBrowse) c = true; } } // on the Synth and Presets pages only what shows it is drawn again
-        if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); chopsCame(); if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
+        if (ins.revision != rev) { rev = ins.revision; c = true; heat.reset(); chopsCame(); if (!ownFile.empty() && stem(ownFile, sizeof ins.name) != ins.name) ownFile.clear(); /* another sound came from the host */ if (waveOpen()) { wave = ins.synth.waves[editing].get(); spectrumOf(); } }
         if (editing == VMorph && (mic || (shown[MMode] > .25f && ins.synth.morphPosition() != lastPos))) { lastPos = ins.synth.morphPosition(); c = true; }
         if (kbShown != keysShown(host.standalone()) || sized != scale()) { refit(); c = true; } // another window showed or hid the keyboard, or was given another size
         if (const int v = host.typingVelocity(); v != seenVelocity) { if (seenVelocity > 0 && v > 0) say(L"The computer keyboard plays at velocity " + std::to_wstring(v) + L" now. Up and Down change it"); seenVelocity = v; } // the app's Up and Down (C and V until 1.10.2)
@@ -448,7 +448,7 @@ private:
     }
     void up() {
         if (kbDrag) { letGo(); show(); }
-        if (grab >= 0) { const int f = grab; grab = over = -1; if (byPanel && grabbed && ins.synth.fxOrder() == startOrder) past.pop_back(); else if (grabbed) host.stateChanged(); else if (!byPanel) toggle(f); byPanel = false; dirty(); }
+        if (grab >= 0) { const int f = grab; grab = over = -1; if (grabbed) host.stateChanged(); else if (!byPanel) toggle(f); byPanel = false; dirty(); }
         if (eqDrag) { eqDrag = false; const EqPoint& q = kEqPoints[eqPick]; host.endEdit(q.freq); if (q.gain >= 0) host.endEdit(q.gain); dirty(); }
         if (drag >= 0) { const int p = ctls[drag].p; drag = -1; host.endEdit(p); show(); }
         if (drawing) { drawing = false; host.stateChanged(); dirty(); }
@@ -572,7 +572,7 @@ private:
     static bool isSync(int p) { return p == LSync || p == L2Sync || p == L3Sync; }
     static int shownAt(int p, int place) { return !isSync(p) || !place ? place : place == 1 ? kNumSyncs - 1 : place - 1; }
     void preset(int i) {
-        i = (i + kNumPresets) % kNumPresets; snapshot(); if (i) { kind = kPresets[i].category; heldNotes = !kPresets[i].sequence; remember(std::string("Factory/") + kPresets[i].name); } tagsNow = builtInTags(i);
+        i = (i + kNumPresets) % kNumPresets; snapshot(); ownFile.clear(); if (i) { kind = kPresets[i].category; heldNotes = !kPresets[i].sequence; remember(std::string("Factory/") + kPresets[i].name); } tagsNow = builtInTags(i);
         { const Synth::Change all(ins.synth); ins.loadPresetExtras(i);
           // through the host, so automation recording and undo see it
           applyPreset(i, [&](int p, float v) { if (!playersChoice(p) && v != ins.synth.get(p)) bare(p, v); }); }
@@ -634,7 +634,7 @@ private:
     struct Row { int preset = 0; std::string file, name; Tags tags; int coll = 1; const Character* ch = nullptr; }; // preset > 0: built in; else an own file. coll: 1 factory, 2 my presets, 3 and up own categories. ch: measured (built-in presets)
     std::vector<Row> rows; std::vector<int> found; std::vector<std::string> colls; // colls: All, Factory, My presets, then own categories
     BrowseFilter bf; int coll = 0, pick = -1, top = 0, nearTo = -1; int counts[4][32] = {}; std::vector<std::string> favs, recents; Tags tagsNow; bool hearAll = false;
-    std::vector<uint8_t> before; std::string beforeFile; char beforeName[32] = ""; bool browsed = false, trying = false, noUndo = false, twiceNow = false;
+    bool browsed = false, /* presets are being tried: the newest step for Undo is the sound from before */ trying = false, noUndo = false, twiceNow = false;
     static constexpr int kBrRows = 15, kChipHover = 5000, kRowHover = 5600; static constexpr float kBrTop = 144, kBrRow = 23, kFindX = kLeft, kFindW = 300, kListX = 332, kListW = 460, kHereX = 812;
     struct Chip { int list, i; Box b; }; std::vector<Chip> chips; float chipHead[4] = {}; // list: ByRole, ByStyle, ByLike or ByTrait
     Box listBox() const { return {kListX, kBrTop, kListW, kBrRow * kBrRows}; }
@@ -720,14 +720,13 @@ private:
     void homeOpen() { loadFavs(); buildRows(); refilter(); showPick(); homeSearch(); } // each time the page shows: own presets may have come or gone
     void homeSearch() { if (!win) return; inkFields(); openSearch(searchBox(), bf.query, L"Search names and tags"); }
     void endTrying(bool keep) { // Enter keeps what was tried, Esc brings back the sound from before
-        if (!keep && browsed) { apply(before); std::memcpy(ins.name, beforeName, sizeof beforeName); ownFile = beforeFile; if (!past.empty()) past.pop_back(); refilter(); showPick(); }
+        if (!keep && browsed && !past.empty()) { const Was w = std::move(past.back()); past.pop_back(); comeBack(w); refilter(); showPick(); }
         browsed = false; dirty();
     }
     void tryRow(int k, bool hearIt = false) { // plays the k-th sound of the list; one Undo covers all the trying
         if (k < 0 || k >= (int)found.size()) return; const Row& r = rows[found[k]];
-        if (!browsed) { before = ins.save(); beforeFile = ownFile; std::memcpy(beforeName, ins.name, sizeof beforeName); }
         noUndo = browsed; trying = true; if (r.preset) preset(r.preset); else openPreset(r.file); trying = false; noUndo = false;
-        browsed = true; pick = k; showPick(); if (hearIt || hearAll) hear(); dirty();
+        browsed |= fresh; pick = k; showPick(); if (hearIt || hearAll) hear(); dirty();
     }
     // ‹ and ›: through the list the browser shows, when something is chosen there
     bool stepFound(int d) {
@@ -1061,10 +1060,17 @@ private:
 
     // ---------- history and own presets ----------
     // Every change starts with a snapshot of the whole sound, so one Undo covers knobs, presets, waves, steps and Morph.
-    void snapshot() { if (!trying) browsed = false; if (noUndo) return; past.push_back(ins.save()); if (past.size() > 100) past.erase(past.begin()); future.clear(); lastOnce = -1; }
-    void travel(std::vector<std::vector<uint8_t>>& from, std::vector<std::vector<uint8_t>>& to) {
+    struct Was { std::vector<uint8_t> state; std::string file; Tags tags; }; // a sound as it was: also which of your own presets it came from
+    Was asNow() const { return {ins.save(), ownFile, tagsNow}; }
+    void snapshot() { if (!trying) browsed = false; if (noUndo) return; past.push_back(asNow()); if (past.size() > 100) past.erase(past.begin()); lost.swap(future); future.clear(); fresh = true; lastOnce = -1; }
+    void unstep() { if (!fresh) return; past.pop_back(); future.swap(lost); lost.clear(); fresh = false; lastOnce = -1; } // the newest step came to nothing, and Redo keeps what it had
+    void settled() { // the hand has let go: a knob that was only touched, or a sound that is the same again, is no step (1.17)
+        if (!(fresh || browsed) || past.empty() || handBusy()) return; if (past.back().state == ins.save()) { if (fresh) unstep(); else past.pop_back(); browsed = false; } fresh = false; lost.clear();
+    }
+    void comeBack(const Was& w) { apply(w.state); ownFile = w.file; tagsNow = w.tags; lastOnce = -1; }
+    void travel(std::vector<Was>& from, std::vector<Was>& to) {
         if (from.empty()) return;
-        to.push_back(ins.save()); const auto d = from.back(); from.pop_back(); apply(d); lastOnce = -1;
+        to.push_back(asNow()); const Was w = std::move(from.back()); from.pop_back(); comeBack(w); browsed = false; follow(); // trying presets ends here: the next one is a step of its own (1.17)
     }
     bool apply(const std::vector<uint8_t>& d, bool sound = false) { // sound: a preset, which leaves the player's own choices alone
         float was[NumParams]; for (int i = 0; i < NumParams; ++i) was[i] = ins.synth.get(i);
@@ -1146,13 +1152,13 @@ private:
         if (!ownFile.empty()) say(L"Saved in " + wideText(saveTo.c_str()) + L". Find it on the Presets page and in the preset menu");
     }
     void writePreset(const std::string& file, const std::string& category) {
-        std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str());
-        if (!writeFile(file, presetFile(ins.save(), {category, "", "", tagsText(tagsFor(category))}))) { win->message(L"The preset could not be saved there. Try another folder."); return; }
+        char was[sizeof ins.name]; std::memcpy(was, ins.name, sizeof was); std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str());
+        if (!writeFile(file, presetFile(ins.save(), {category, "", "", tagsText(tagsFor(category))}))) { std::memcpy(ins.name, was, sizeof was); win->message(L"The preset could not be saved there. Try another folder."); return; }
         ownFile = file; host.stateChanged(); if (editing == VBrowse) { buildRows(); refilter(); showPick(); } dirty();
     }
     void openPreset(const std::string& file) {
         std::vector<uint8_t> d; readFile(file, d, kMostFile); PresetMeta m; const size_t n = splitPreset(d.data(), d.size(), m); d.resize(n); snapshot();
-        if (!apply(d, true)) { past.pop_back(); win->message(L"That file is not a TapparSAW preset."); return; }
+        if (!apply(d, true)) { unstep(); win->message(L"That file is not a TapparSAW preset."); return; }
         std::snprintf(ins.name, sizeof ins.name, "%s", stem(file, sizeof ins.name).c_str()); ownFile = file; tagsNow = parseTags(m.tags); remember(fileKey(file)); host.loaded(); follow(); dirty();
     }
 
@@ -1206,7 +1212,7 @@ private:
     void pasteText() {
         const std::string c = platform::clipboardText(); std::vector<uint8_t> st;
         if (!fromPresetText(c, st)) { win->message(c.find(kTextMark) == std::string::npos ? L"Copy some preset text first. It starts with TapparSAW:" : L"That preset text is incomplete, or it was made by a newer TapparSAW."); return; }
-        snapshot(); if (!apply(st, true)) { past.pop_back(); return; } ownFile.clear(); dirty(); say(L"Pasted. Use Save to keep it in your presets");
+        snapshot(); if (!apply(st, true)) { unstep(); return; } ownFile.clear(); dirty(); say(L"Pasted. Use Save to keep it in your presets");
     }
     void say(const std::wstring& t) { toast = t; toastUntil = platform::ticks() + 6000; dirty(); }
     bool noting() const { return !toast.empty() && (int32_t)(toastUntil - platform::ticks()) > 0; }
@@ -1477,7 +1483,7 @@ private:
         m->t = std::thread([m, job, seed, state] { auto i = std::make_unique<Instrument>(); i->load(state.data(), state.size()); job(*i, seed); m->out = i->save(); m->done = true; });
     }
     bool made() { // the window's timer brings the result in as one step for Undo
-        if (!making || !making->done) return false; making->t.join(); const auto d = std::move(making->out); making.reset(); busy = -1; const bool multi = ins.synth.isMulticore(); snapshot(); apply(d); (void)multi; heat.reset(); return true;
+        if (!making || !making->done) return false; making->t.join(); const auto d = std::move(making->out); making.reset(); busy = -1; const bool multi = ins.synth.isMulticore(); snapshot(); apply(d); (void)multi; heat.reset(); settled(); return true;
     }
     void drop(Graphics& g, int b, const std::wstring& t) { const Box& q = btn[b]; if (!inDamage(q)) return; fill(g, q, hover == 1000 + b ? skin().controlHot : skin().control); left(g, t, {q.x + 8, q.y, q.w - 26, q.h}, skin().words); chevron(g, q.x + q.w - 12, q.y + q.h / 2, false, skin().quiet); }
     void stripDraw(Graphics& g) {
@@ -1894,7 +1900,7 @@ private:
     int tab = VBrowse, kind = KSynth, nature = 0, busy = -1; bool heldNotes = true; uint32_t made2 = 0; std::unique_ptr<Making> making;
     Box eq{}, fxTile[kNumFx] = {}; int eqPick = 2; bool eqDrag = false, overEq = false; float eqOff[2] = {}, grabX = 0, lastMix[kNumFx] = {}; static constexpr int kSpecBars = 75; float spectrum[kSpecBars] = {}; uint32_t scopeSeen = 0, scopeTime = 0; bool quiet = true;
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = VBrowse; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
-    std::vector<std::vector<uint8_t>> past, future; int lastOnce = -1; uint32_t lastTime = 0;
+    std::vector<Was> past, future, lost; bool fresh = false; int lastOnce = -1; uint32_t lastTime = 0; // lost: what Redo had before the newest step, until that step has changed something
     Box out{}; float meter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false; int naming = NotNaming; std::string saveTo, ownFile; std::wstring toast; uint32_t toastUntil = 0;
     const Skin* look = &skin();
     bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls

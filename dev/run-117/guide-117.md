@@ -142,6 +142,10 @@ FL Studio's hint bar, at the top left, shows the name of each preset as you step
 
 A **Mix** at 0 switches an effect off, and it needs no processor time then. When you bring the Mix up again, by hand or in automation, the effect starts empty: a delay echoes only what you play from then on.
 
+## Undo and Redo (in the chapter on the window, after "Undo steps back through every kind of change")
+
+A step is something that changed. If you only click a knob without turning it, there is nothing to undo, and Redo keeps what it had. All presets you try in a row are one step. After an Undo the next one you try is a step of its own.
+
 ## Projects from older versions
 
 They open and sound as they did. Three things to know:

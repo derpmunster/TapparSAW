@@ -1,6 +1,7 @@
 // The whole instrument. Plugin wrappers start and stop voices and call render().
 #pragma once
 #include <atomic>
+#include <chrono>
 #include <climits>
 #include <cstddef>
 #include <cstring>
@@ -247,6 +248,7 @@ public:
     // Spread voices over several cores. Call from the window or host thread, never while rendering.
     void setMulticore(bool on) { if (on) workers.start(); else workers.stop(); multicore = on; }
     bool isMulticore() const { return multicore; }
+    uint32_t sharedPieces() const { return shared; } // how many pieces of sound several cores have made together, for the tests
 
     // Overwrites L and R. Host values in setInput() are reached at the end of the call.
     void render(float* L, float* R, int n) {
@@ -680,12 +682,14 @@ private:
         for (int i = 0; i < kAll; ++i) if (voices[i].active && !voices[i].parked && !late[i]) list[jobs++] = i;
         blockN = n; blockRemaining = remaining; if (steps[0].v[LowEnd] > 0 || steps[count - 1].v[LowEnd] > 0) for (int j = 0; j < jobs; ++j) std::fill(lowOf[j], lowOf[j] + count, LowNow{});
         const int lanes = workers.lanes();
-        const bool parallel = lanes > 1 && jobs >= 4 && jobs * n >= 1024; // below that, waking helpers costs more than it saves
+        const bool parallel = lanes > 1 && jobs >= 4 && perNote * jobs * n > std::max(.00015f, .06f * n / (float)patch.sr); // several cores only when one alone would need 6 % of its time: for a small chord, waking the helpers takes all cores together a third more (1.17)
+        if (parallel) ++shared;
         const int used = parallel ? lanes : 1;
         for (int l = 0; l < used; ++l) { std::memset(mixBuf[l], 0, sizeof(float) * kBlock * (bodies[l] ? 4 : 2)); bodies[l] = false; } // synth left and right, then the bodies
         together = parallel && jobs < 4 * lanes ? 2 : Voice::kTogether; // notes that go through the filter side by side; with few of them every helper gets some
         auto job = [](void* c, int index, int lane) { static_cast<Synth*>(c)->group(index, lane); };
-        const int groups = (jobs + together - 1) / together; if (parallel) workers.run(job, this, groups); else for (int j = 0; j < groups; ++j) group(j, 0);
+        const int groups = (jobs + together - 1) / together; ownNotes = 0; ownTime = 0; if (parallel) workers.run(job, this, groups); else for (int j = 0; j < groups; ++j) group(j, 0);
+        if (ownNotes) { const float took = ownTime / (ownNotes * n), calm = std::min(took, tookLast); tookLast = took; perNote = perNote > 0 ? perNote + .5f * (calm - perNote) : calm; } // a single long one is the system's doing: it gave the core to somebody else meanwhile
         if ((int)steps[0].v[FType] == Filter::Acid24 || patch.charge > 0) { patch.charge *= std::exp(-n / (.001f * (200 - 100 * Filter::acidPot(steps[0].v[Reso])) * (float)patch.sr)); if (patch.charge < 1e-4f) patch.charge = 0; for (int j = 0; j < jobs; ++j) patch.charge = std::max(patch.charge, voices[list[j]].charge()); } // what accents have left behind, for the next note
         for (int i = 0; i < n; ++i) { L[i] = mixBuf[0][0][i]; R[i] = mixBuf[0][1][i]; }
         for (int l = 1; l < used; ++l) for (int i = 0; i < n; ++i) { L[i] += mixBuf[l][0][i]; R[i] += mixBuf[l][1][i]; }
@@ -772,7 +776,7 @@ private:
         lowHz = now.hz; low.process(L, R, n, now.hz, LowTone::amount(v[LowEnd]) * LowTone::taper(now.hz) * now.amp, now.hit, (float)patch.sr);
     }
     void group(int index, int lane) { // a few notes, up to `together`
-        constexpr int kMost = Voice::kTogether; const int first = index * together, count = std::min(together, jobs - first); VoiceInput now[kMost]; Voice::Work w[kMost];
+        using Clock = std::chrono::steady_clock; const auto start = lane ? Clock::time_point() : Clock::now(); constexpr int kMost = Voice::kTogether; const int first = index * together, count = std::min(together, jobs - first); VoiceInput now[kMost]; Voice::Work w[kMost];
         for (int q = 0; q < count; ++q) { const int i = list[first + q]; now[q] = from[i]; if (seen[i] != voices[i].age) { now[q] = heard(i); seen[i] = voices[i].age; } }
         for (int s = 0, pos = 0; pos < blockN; ++s, pos += kStep) {
             const int m = std::min(kStep, blockN - pos); const float t = (float)m / (blockRemaining - pos); int on[kMost], k = 0;
@@ -794,6 +798,7 @@ private:
             if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit}; }
         }
         for (int q = 0; q < count; ++q) from[list[first + q]] = now[q];
+        if (!lane) { ownNotes += count; ownTime += std::chrono::duration<float>(Clock::now() - start).count(); }
     }
 
     // Untouched below 1.0. Louder moments are turned down as a whole, left and right together, and come back within
@@ -974,7 +979,7 @@ private:
     Patch steps[kSteps];
     alignas(64) float mixBuf[Workers::kMax + 1][4][kBlock] = {}; bool bodies[Workers::kMax + 1] = {};
     int list[kAll] = {}, jobs = 0, together = 1, blockN = 0, blockRemaining = 0;
-    bool multicore = false;
+    bool multicore = false; float perNote = 0, tookLast = 0, ownTime = 0; int ownNotes = 0; uint32_t shared = 0; // how long a note takes, in seconds for each sample, as the audio thread has measured it lately on its own share
     struct alignas(64) Input : VoiceInput { Input& operator=(const VoiceInput& v) { VoiceInput::operator=(v); return *this; } };
     Input from[kAll], target[kAll];
     uint32_t seen[kAll] = {}; alignas(64) uint32_t counter = 0; uint32_t rendered = 0; HeldKeys down; int host = -1;

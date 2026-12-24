@@ -13,6 +13,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | LFO 2 and LFO 3 can move the finished sound: Output, for a pump that takes the hall and the echo with it | Synth, LFO 2 and 3 |
 | A knob on your keyboard, the mod wheel and automation move the filter without steps. The VST3 follows an automation line exactly as you drew it | everywhere |
 | A loud chord stays clean on <73> presets that were a little too loud | everywhere |
+| TapparSAW takes about a fifth less of your processor, with the same sound. In a song with many of them it is more: other cores are woken only for heavy sounds | everywhere |
 | A very quick tap on a key always sounds, and the first note after you pick another preset has all its effects from the start | everywhere |
 | Pick another preset while a sound still rings: it fades out in a blink, and the keys you hold play on in the new one. A piano is struck, an arpeggio starts, a pad is there at once | Presets, the arrows, a controller's Next button |
 | With more than 48 notes at once, as under a pedal, the softest makes room and fades out. Before, it was the oldest, often the bass | everywhere |
@@ -131,6 +132,10 @@ In "Playing from the computer keyboard", instead of "While you type in the searc
 In the chapter on the Presets page, instead of "Click a preset in the list to try it, and use the up and down arrow keys to step through the list.": Click a preset in the list to try it. To step through the list with the keyboard, click into the search box and use the up and down arrow keys; Enter keeps the sound and gives the keys back to your music program.
 
 In "Finding a phrase" on the Axechops page, instead of "Up and Down step through the list": Click into Search and Up and Down step through the list. The page itself leaves the keys to playing.
+
+## Multicore (instead of its row in the table of settings)
+
+| Multicore | In FL Studio it lets each TapparSAW channel run separately. A heavy sound also spreads its notes over up to four processor cores; what one core plays easily stays on one, so that a song with many TapparSAWs runs lightly. Saved with the project |
 
 ## When something keeps sounding (a row in the help table at the end)
 

@@ -603,7 +603,7 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Documents on a drive or a server that is away**: Windows checks the folder, fails and gives no name at all, so own presets went to `TapparSAW\Presets` beside whatever the host had open last. The name is taken unchecked now, and saving says that it didn't work.
 - Three small warnings of Microsoft's compiler are gone.
 
-### 2026-12-24, 16:50 to 18:10 UTC: a lighter synth, the same to the sample
+### 2026-12-24, 16:50 to 18:25 UTC: a lighter synth, the same to the sample
 
 "Keep CPU and memory low" is one of the project's rules, and 1.17 had grown 3.5 % heavier than 1.16. A profile over all presets said where the time goes: the filters 17 %, the reverb 9 %, the maths library 11 %, and 6 % only to look which of the knobs had moved. Fourteen steps, after each one a sum over every bit of what all 1,343 presets play (four sample rates, blocks of any length, bends, moving knobs, note ends): always the same as before.
 
@@ -616,5 +616,7 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - Two things that promised more were not worth their code: the 24 bells of a Morph recording in a wave of four (a tenth of a percent of a core), and keeping each partial's fade while only the pitch moves (a tenth more memory).
 - **What it comes to**, built with the flags of a release, over 156 presets that both versions have, a chord held for a second: 1.85 % of a core with 1.16.0, 1.39 % now, a quarter less; the dearest 3.6 % then and 3.0 % now. `bash dev/speed.sh v1.16.0` measures it, with any version and whatever compiler the machine has.
 - **Apple's processors run other code** (NEON), which until now nobody saw before GitHub's Mac. `bash dev/arm.sh` plays the presets on an ARM processor that qemu imitates and on this one: all 1,343 the same to the last bit. On a real Mac the last digit is another one, because Apple's compiler joins a times b plus c into one step.
+- **On a real Windows** (GitHub's, Microsoft's compiler): 1.62 % with 1.16.0, 1.78 % with 1.17 this afternoon, 1.30 % now, a fifth less than 1.16.0.
 - Projects saved by 1.16.0: 1,291 the same to the sample, 0 not.
+- **Multicore, on from the start, woke three helpers for every chord of four notes.** With a pause between two blocks, as in a song: a small chord then took the audio thread 12 % less time and all cores together 36 % more. They are woken now only when one core would need more than 6 % of a block's time (and at least .15 ms), which `Synth` measures on its own share as it goes; a block in which the system gave the core to somebody else doesn't count. Four notes: 3.1 % of a core in all, before 3.7. Sixteen notes of a choir: 10 % on one core, 3.6 % with the helpers, as before. With one long block after the other the sound is the same in either case but for the last digits of a number (-125 dB).
 - Microsoft's address sanitizer is out of the workflow's look again: it takes 15 minutes to build and slows the tests so much that they fail for it, and the walls see the same.

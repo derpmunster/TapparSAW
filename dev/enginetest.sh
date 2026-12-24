@@ -35,7 +35,7 @@ B=(); for f in "$D"/part*.cpp engine/Imprints.cpp engine/Bodies.cpp engine/Audio
 for b in "${B[@]}"; do wait "$b" || exit 1; done; g++ "$D"/*.o -lpthread -o $D/et || exit 1
 ulimit -s 1024 # a program on Windows has 1 MB for what stands on its stack: a whole Instrument there (3 MB) must fall over here too, not only at GitHub's
 export ET_DIR=$D
-export ET_ALONE=",$(grep -n '^    { // voices on several cores' tests/EngineTest.cpp | cut -d: -f1),"
+export ET_ALONE=",$(grep -n '^    { // \(voices on several cores\|the helpers are woken\)' tests/EngineTest.cpp | cut -d: -f1 | paste -sd,),"
 P=(); for i in $(seq "$N"); do $D/et > $D/end.$i 2> $D/err.$i & P+=($!); done
 bad=0; for p in "${P[@]}"; do wait "$p"; r=$?; [ $r -gt 128 ] && { echo "a process stopped with exit $r"; bad=1; }; done
 ET_LAST=1 $D/et > $D/end.last 2> $D/err.last

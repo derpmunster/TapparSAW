@@ -7,6 +7,7 @@ name: build
 #                                 plain     as they are
 #                                 walls     with a wall behind every piece of memory (full page heap): a use beyond its end or after it stops at that very line. The VST3 in pluginval too
 #                                 read      no tests: Microsoft's own reading of the code (/analyze), its remarks are in the build's log
+#                                 pluginval 48       the VST3 in pluginval that many times, for a crash that comes once in many runs, and where it was (dev/pluginval.ps1). "walls pluginval 24": with the walls
 #                                 speed v1.16.0      no tests: how long the presets take with the engine of that version, or of several, and with this one (dev/speed.sh)
 #                                 mac-speed v1.16.0  the same on Apple Silicon
 #   reel                        the demo reel and its timings (dev/reel.sh)
@@ -23,7 +24,7 @@ on:
         type: boolean
         default: false
       look:
-        description: 'Only the window on Windows, a list out of ["plain", "walls", "read", "speed v1.16.0", "mac-speed v1.16.0"]'
+        description: 'Only the window on Windows, a list out of ["plain", "walls", "read", "pluginval 48", "speed v1.16.0", "mac-speed v1.16.0"]'
         type: string
         default: ''
 concurrency:
@@ -48,15 +49,22 @@ jobs:
       - if: "!contains(matrix.how, 'speed')"
         run: cmake --build build --config Release --parallel --target fl vst3 FakeHost AppTest
         env: { CL: "${{ matrix.how == 'read' && '/analyze /analyze:external- /external:W0' || '' }}" }
-      - if: matrix.how == 'plain' || matrix.how == 'walls'
+      - if: contains(matrix.how, 'walls')
         shell: pwsh
         run: |
-          if ('${{ matrix.how }}' -eq 'walls') { foreach ($e in 'FakeHost.exe', 'AppTest.exe', 'pluginval.exe') { $k = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$e"
-            New-Item $k -Force | Out-Null; Set-ItemProperty $k GlobalFlag 0x02000000 -Type DWord; Set-ItemProperty $k PageHeapFlags 3 -Type DWord } }
-          ctest --test-dir build -C Release -R 'fl_plugin|app' --verbose --timeout 600
+          foreach ($e in 'FakeHost.exe', 'AppTest.exe', 'pluginval.exe') { $k = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$e"
+            New-Item $k -Force | Out-Null; Set-ItemProperty $k GlobalFlag 0x02000000 -Type DWord; Set-ItemProperty $k PageHeapFlags 3 -Type DWord }
+      - if: matrix.how == 'plain' || matrix.how == 'walls'
+        run: ctest --test-dir build -C Release -R 'fl_plugin|app' --verbose --timeout 600
       - if: matrix.how == 'walls'
         run: bash dev/pluginval.sh Windows build/out/VST3/TapparSAW.vst3
         shell: bash
+      - if: contains(matrix.how, 'pluginval')
+        shell: pwsh
+        env: { HOW: "${{ matrix.how }}" }
+        run: |
+          bash dev/pluginval.sh Windows build/out/VST3/TapparSAW.vst3 fetch
+          ./dev/pluginval.ps1 build/out/VST3/TapparSAW.vst3 ($env:HOW -replace '.*pluginval', '')
   windows:
     if: ${{ !inputs.look }}
     runs-on: windows-latest

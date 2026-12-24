@@ -1,0 +1,29 @@
+# For the user's guide, with the next version
+
+What the guide has to tell once the next version is built, in the words it can use. Nothing of it is in the online guide yet, which describes 1.0.14.
+Everything here is the same on Windows and on the Mac.
+
+## New in 1.1.0 (the list at the start)
+
+In FL Studio
+- **The channel's own knobs work.** Volume, Panning and Pitch of NiilBongo's channel now turn NiilBongo, by hand and by automation, as with any other instrument. In a project from an earlier version they still do nothing, so it sounds as it did; put NiilBongo on a new channel to use them.
+- **Smart disable can stay on.** NiilBongo's own groove and a click on a pad sound with it too. *(Try in the real FL Studio first.)*
+- **Stop without a click.** What rings when you press Stop dies away in a few milliseconds.
+
+The window and your host
+- **Settings change without a click.** Turn a knob, type a value, press Solo, pick another kit or FX state while a sound rings: it goes over smoothly.
+- **Automation in a VST3 host plays as you drew it.** A sweep is smooth whatever the size of the host's audio buffer, and a jump counts from its own place: the hit before it has the old setting, the hit on it the new one.
+- **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.
+
+## A new part after "In a VST3 host" of "Pads on their own mixer tracks or outputs"
+
+**The channel's knobs in FL Studio**
+Volume and Panning turn the whole kit, on every mixer track that its pads play on, so the balance between the drums stays as it is. Pitch tunes every hit that follows, by as much as the knob shows; what rings already keeps its note. At rest, the knobs change nothing.
+
+## Automation, after "their own automation and MIDI learn"
+
+A hit takes every setting as it stands when the hit starts. What rings already follows Level, Pan, Cutoff and Reverb while they move; Tune and Decay count for the next hit.
+
+## Not to be written before Eetu has listened
+
+The new brush and its grooves, the cinematic hits and their hall.

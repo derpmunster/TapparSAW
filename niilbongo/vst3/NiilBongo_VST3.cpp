@@ -93,16 +93,33 @@ public:
     }
     tresult PLUGIN_API setActive(TBool on) override { if (!on) { Lock l(m); d.flush(); } return SingleComponentEffect::setActive(on); }
 
+    // A knob's automation within a block (1.1.0): the points of a line that begins at the value the knob has, one sample before the block; that is how VST3 hands it over.
+    // Until then only the last point was read, and it counted from the block's first sample: a drawn sweep went in steps as long as the host's blocks, up to a block too early.
+    struct Line {
+        IParamValueQueue* q; ParamID id; int32 k, count, at, was; float from, to; bool glides;
+        bool open() const { return k < count; }
+        void next() { was = at; from = to; ParamValue v = to; while (++k < count && (q->getPoint(k, at, v) != kResultOk || !std::isfinite(v))) {} if (open()) to = (float)v; }
+        float value(int pos) const { return open() ? from + (to - from) * ((float)pos - (float)was) / ((float)at - (float)was) : from; }
+    };
+    static constexpr int kLines = nb::kNumParams + 1, kPiece = 64; // a knob that moves is set anew every 64 samples, and at every note
+    Line lines[kLines]; uint32_t blocks = 1, movedIn[nb::kNumParams] = {};
+    static bool glides(int p) { return p >= 0 && !nb::paramField(p).steps && p != nb::kTouchParam + nb::THumanize && p != nb::kTouchParam + nb::TGhosts; } // those two write the whole groove anew
+    void turn(ParamID id, float v) { if (pid(id) >= 0) d.set(pid(id), v); else pick(kitOf(v)); } // the window redraws by itself
+    void play(const Event& e) {
+        if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) d.tapNote(e.noteOn.pitch, e.noteOn.velocity); // played at the start of the next render call
+        else if (e.type == Event::kNoteOffEvent || e.type == Event::kNoteOnEvent) d.releaseNote(e.type == Event::kNoteOffEvent ? e.noteOff.pitch : e.noteOn.pitch); // let go: a long sound fades out sooner
+    }
     tresult PLUGIN_API process(ProcessData& data) override {
-        Lock l(m);
-        if (data.inputParameterChanges) for (int32 i = 0, n = data.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = data.inputParameterChanges->getParameterData(i)) {
-            int32 at; ParamValue v; const int32 c = q->getPointCount(); if (c <= 0 || q->getPoint(c - 1, at, v) != kResultOk || !std::isfinite(v)) continue;
-            if (pid(q->getParameterId()) >= 0) d.set(pid(q->getParameterId()), (float)v);
-            else if (q->getParameterId() == kKitParam) pick(kitOf(v)); // the window redraws by itself
+        Lock l(m); const int total = data.numSamples > 0 ? (int)data.numSamples : 0; int moving = 0; ++blocks;
+        if (data.inputParameterChanges) for (int rank = 0; rank < 3; ++rank) for (int32 i = 0, n = data.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = data.inputParameterChanges->getParameterData(i)) {
+            Line x{q, q->getParameterId(), -1, q->getPointCount(), -1}; const int p = pid(x.id); if (p < 0 && x.id != kKitParam) continue;
+            if (rank != (x.id == kKitParam ? 0 : x.id == kFxId ? 1 : 2)) continue; // a kit first, then an FX state, then the knobs: at the same sample a knob goes where it is drawn, not where the kit had it
+            x.next(); if (!x.open()) continue; x.was = -1; x.glides = glides(p);
+            if (x.glides) { x.from = d.get(p); if (x.count == 1 && x.at <= 0 && movedIn[p] == blocks - 1) x.at = total - 1; movedIn[p] = blocks; } // a host that sends one value for each block: as long as they keep coming, the knob arrives at the block's end
+            if (moving < kLines) lines[moving++] = x; else { while (x.open()) x.next(); turn(x.id, x.from); }
         }
         if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid)) d.setTempo(data.processContext->tempo);
         if (auto* c = data.processContext) d.transport((c->state & ProcessContext::kPlaying) && (c->state & ProcessContext::kProjectTimeMusicValid), c->projectTimeMusic); else d.transport(false, 0); // where the song is, for the groove
-        const int total = data.numSamples > 0 ? (int)data.numSamples : 0;
         // the outputs the host listens to: every buffer it hands over starts out silent
         float* out[nb::kOutputs][2] = {}; bool loud[nb::kOutputs] = {};
         for (int o = 0; o < data.numOutputs; ++o) {
@@ -110,29 +127,25 @@ public:
             bool whole = b.numChannels >= 2; for (int32 c = 0; c < b.numChannels; ++c) { if (b.channelBuffers32[c]) std::fill(b.channelBuffers32[c], b.channelBuffers32[c] + total, 0.f); else whole = false; }
             if (whole && o < nb::kOutputs && active[o]) { out[o][0] = b.channelBuffers32[0]; out[o][1] = b.channelBuffers32[1]; }
         }
-        int pos = 0;
-        auto until = [&](int to) {
-            to = std::clamp(to, pos, total);
-            while (pos < to) {
-                const int n = std::min(kChunk, to - pos); d.render(outs, nb::kOutputs, n);
-                for (int o = 0; o < nb::kOutputs; ++o) {
-                    const float* L = buf[o * 2]; const float* R = buf[o * 2 + 1];
-                    bool any = false; for (int i = 0; i < n && !any; ++i) any = L[i] != 0 || R[i] != 0; if (!any) continue;
-                    const int to2 = out[o][0] ? o : 0; if (!out[to2][0]) continue; // an output that is not switched on: the main one
-                    for (int i = 0; i < n; ++i) { out[to2][0][pos + i] += L[i]; out[to2][1][pos + i] += R[i]; }
-                    loud[to2] = true;
-                }
-                pos += n;
+        const int32 count = data.inputEvents ? data.inputEvents->getEventCount() : 0; int32 k = 0; Event e; auto more = [&] { while (k < count && data.inputEvents->getEvent(k, e) != kResultOk) ++k; return k < count; };
+        for (int pos = 0;;) { // what is due at this sample, knobs first and then notes, so that a hit starts on its exact sample with the knobs as they stand there; then on to the next thing that happens
+            const int due = pos < total ? pos : INT32_MAX; int to = std::min(total, pos + kChunk);
+            for (int i = 0; i < moving; ++i) { Line& x = lines[i]; if (!x.open()) continue;
+                if (x.glides) { while (x.open() && x.at <= due) x.next(); turn(x.id, x.value(pos)); if (x.open()) to = std::min(to, pos + kPiece); }
+                else { while (x.open() && x.at <= due) { x.next(); turn(x.id, x.from); } if (x.open()) to = std::min(to, (int)x.at); } }
+            for (; more() && e.sampleOffset <= due; ++k) play(e);
+            if (pos >= total) break;
+            if (more()) to = std::min(to, (int)e.sampleOffset);
+            const int n = to - pos; d.render(outs, nb::kOutputs, n);
+            for (int o = 0; o < nb::kOutputs; ++o) {
+                const float* L = buf[o * 2]; const float* R = buf[o * 2 + 1];
+                bool any = false; for (int i = 0; i < n && !any; ++i) any = L[i] != 0 || R[i] != 0; if (!any) continue;
+                const int to2 = out[o][0] ? o : 0; if (!out[to2][0]) continue; // an output that is not switched on: the main one
+                for (int i = 0; i < n; ++i) { out[to2][0][pos + i] += L[i]; out[to2][1][pos + i] += R[i]; }
+                loud[to2] = true;
             }
-        };
-        const int32 count = data.inputEvents ? data.inputEvents->getEventCount() : 0;
-        for (int32 i = 0; i < count; ++i) { // render up to each note, so hits start on the exact sample
-            Event e; if (data.inputEvents->getEvent(i, e) != kResultOk) continue;
-            until(e.sampleOffset);
-            if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) d.tapNote(e.noteOn.pitch, e.noteOn.velocity); // played at the start of the next render call
-            else if (e.type == Event::kNoteOffEvent || e.type == Event::kNoteOnEvent) d.releaseNote(e.type == Event::kNoteOffEvent ? e.noteOff.pitch : e.noteOn.pitch); // let go: a long sound fades out sooner
+            pos = to;
         }
-        until(total);
         for (int o = 0; o < data.numOutputs; ++o) { const int32 c = data.outputs[o].numChannels; data.outputs[o].silenceFlags = o < nb::kOutputs && loud[o] ? 0 : c >= 64 ? ~0ull : (1ull << c) - 1; }
         return kResultOk;
     }

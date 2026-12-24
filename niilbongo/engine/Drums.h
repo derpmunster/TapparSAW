@@ -35,35 +35,37 @@ struct PadChain {
     float dc = 0, fast = 0, slow = 0, hold = 0, crushPos = 0, crushHeld = 0; Svf filt; Biquad eq[3]; float eqKey[4] = {-1, -1, -1, -1};
     int tail = 0; // samples left to run after the last voice, so filters and EQ ring out
     void clear() { dc = fast = slow = hold = crushPos = crushHeld = 0; filt.clear(); for (auto& b : eq) b.z1 = b.z2 = 0; for (float& k : eqKey) k = -1; } // the EQ is worked out anew: the sample rate may be another one
-    void process(float* x, int n, const PadFx& f, float sr) {
+    void process(float* x, int n, const PadFx& f, float sr, float* y = nullptr, PadChain* other = nullptr) { // y: the right side of a pad that has one, with a chain of its own; both go side by side
         const float dcK = kTau * 12 / sr;
-        const bool shape = std::fabs(f.punch) > .01f || std::fabs(f.sustain) > .01f;
-        const float fa = 1 - std::exp(-1 / (.0008f * sr)), sa = 1 - std::exp(-1 / (.025f * sr)), ha = std::exp(-1 / (.12f * sr));
-        const int grit = (int)f.grit; const float amt = f.gritAmt;
-        const int ft = (int)f.filter; if (ft) filt.tune(f.cutoff, .6f + 9 * f.reso * f.reso, sr);
-        const bool eqOn = std::fabs(f.eqLow) > .05f || std::fabs(f.eqMid) > .05f || std::fabs(f.eqHigh) > .05f;
-        if (eqOn && (eqKey[0] != f.eqLow || eqKey[1] != f.eqMid || eqKey[2] != f.eqMidHz || eqKey[3] != f.eqHigh)) {
-            eq[0].set(0, 110, f.eqLow, sr); eq[1].set(1, f.eqMidHz, f.eqMid, sr); eq[2].set(2, 7000, f.eqHigh, sr);
-            eqKey[0] = f.eqLow; eqKey[1] = f.eqMid; eqKey[2] = f.eqMidHz; eqKey[3] = f.eqHigh;
-        }
-        const float hold = std::max(1.f, sr / (44100 * std::exp2(-amt * 5.5f))), bits = std::exp2(16 - 12 * amt);
-        for (int i = 0; i < n; ++i) {
-            float s = x[i];
-            dc += (s - dc) * dcK; s -= dc;
-            if (shape) { // punch lifts what is louder than a moment ago; sustain lifts the tail
-                const float a = std::fabs(s); fast += (a - fast) * fa; slow += (a - slow) * sa; this->hold = std::max(a, this->hold * ha);
-                const float rise = 20 * std::log10((fast + 1e-6f) / (slow + 1e-6f)), below = 20 * std::log10((this->hold + 1e-6f) / (slow + 1e-6f));
+        if (!other) { float l = dc; for (int i = 0; i < n; ++i) { l += (x[i] - l) * dcK; x[i] -= l; } dc = l; effects(x, n, f, sr); return; }
+        float l = dc, r = other->dc; for (int i = 0; i < n; ++i) { l += (x[i] - l) * dcK; x[i] -= l; r += (y[i] - r) * dcK; y[i] -= r; }
+        dc = l; other->dc = r; effects(x, n, f, sr); other->effects(y, n, f, sr);
+    }
+private:
+    void effects(float* x, int n, const PadFx& f, float sr) { // one after the other over the whole block: most pads use none
+        if (std::fabs(f.punch) > .01f || std::fabs(f.sustain) > .01f) { // punch lifts what is louder than a moment ago; sustain lifts the tail
+            const float fa = 1 - std::exp(-1 / (.0008f * sr)), sa = 1 - std::exp(-1 / (.025f * sr)), ha = std::exp(-1 / (.12f * sr));
+            for (int i = 0; i < n; ++i) {
+                const float a = std::fabs(x[i]); fast += (a - fast) * fa; slow += (a - slow) * sa; hold = std::max(a, hold * ha);
+                const float rise = 20 * std::log10((fast + 1e-6f) / (slow + 1e-6f)), below = 20 * std::log10((hold + 1e-6f) / (slow + 1e-6f));
                 const float db = f.punch * std::clamp(rise, 0.f, 18.f) * .8f + f.sustain * std::clamp(below, 0.f, 30.f) * .45f;
-                s *= std::exp2(std::clamp(db, -30.f, 18.f) / 6.02f);
+                x[i] *= std::exp2(std::clamp(db, -30.f, 18.f) / 6.02f);
             }
-            if (amt > .001f) switch (grit) {
-                case GritDrive: { const float g = 1 + amt * amt * 20; s = std::tanh(g * s) / std::sqrt(g) * (1 + amt); break; }
-                case GritCrush: { crushPos += 1; if (crushPos >= hold) { crushPos -= hold; crushHeld = std::round(s * bits) / bits; } s = crushHeld; break; }
-                default: { const float g = 1 + amt * 6; s = std::sin(std::asin(std::clamp(s * .3f, -1.f, 1.f)) * g) / (1 + amt) * 2; }
+        }
+        if (const float amt = f.gritAmt; amt > .001f) switch ((int)f.grit) {
+            case GritDrive: { const float g = 1 + amt * amt * 20, root = std::sqrt(g); for (int i = 0; i < n; ++i) x[i] = std::tanh(g * x[i]) / root * (1 + amt); break; }
+            case GritCrush: { const float held = std::max(1.f, sr / (44100 * std::exp2(-amt * 5.5f))), bits = std::exp2(16 - 12 * amt);
+                              for (int i = 0; i < n; ++i) { crushPos += 1; if (crushPos >= held) { crushPos -= held; crushHeld = std::round(x[i] * bits) / bits; } x[i] = crushHeld; } break; }
+            default: { const float g = 1 + amt * 6; for (int i = 0; i < n; ++i) x[i] = std::sin(std::asin(std::clamp(x[i] * .3f, -1.f, 1.f)) * g) / (1 + amt) * 2; }
+        }
+        if (const int ft = (int)f.filter) { filt.tune(f.cutoff, .6f + 9 * f.reso * f.reso, sr);
+            if (ft == FilterLow) for (int i = 0; i < n; ++i) x[i] = filt.low(x[i]); else if (ft == FilterBand) for (int i = 0; i < n; ++i) x[i] = filt.bandpass(x[i]); else if (ft == FilterHigh) for (int i = 0; i < n; ++i) x[i] = filt.high(x[i]); }
+        if (std::fabs(f.eqLow) > .05f || std::fabs(f.eqMid) > .05f || std::fabs(f.eqHigh) > .05f) {
+            if (eqKey[0] != f.eqLow || eqKey[1] != f.eqMid || eqKey[2] != f.eqMidHz || eqKey[3] != f.eqHigh) {
+                eq[0].set(0, 110, f.eqLow, sr); eq[1].set(1, f.eqMidHz, f.eqMid, sr); eq[2].set(2, 7000, f.eqHigh, sr);
+                eqKey[0] = f.eqLow; eqKey[1] = f.eqMid; eqKey[2] = f.eqMidHz; eqKey[3] = f.eqHigh;
             }
-            if (ft == FilterLow) s = filt.low(s); else if (ft == FilterBand) s = filt.bandpass(s); else if (ft == FilterHigh) s = filt.high(s);
-            if (eqOn) for (auto& b : eq) s = b.run(s);
-            x[i] = s;
+            for (int i = 0; i < n; ++i) { float s = x[i]; for (auto& b : eq) s = b.run(s); x[i] = s; }
         }
     }
 };
@@ -73,10 +75,9 @@ public:
     float env = 0, gr = 0;
     void process(float* L, float* R, int n, float amount, float ratio, float att, float rel, float mix, float sr) {
         if (amount <= .001f) { env = 0; gr = 0; return; }
-        const float thr = -4 - 26 * amount, ak = std::exp(-1 / (att * sr)), rk = std::exp(-1 / (rel * sr)), make = -thr * (1 - 1 / ratio) * .5f;
+        const float thr = -4 - 26 * amount, ak = std::exp(-1 / (att * sr)), rk = std::exp(-1 / (rel * sr)), make = -thr * (1 - 1 / ratio) * .5f, under = .999f * std::pow(10.f, thr / 20); // what is under its threshold needs no logarithm
         for (int i = 0; i < n; ++i) {
-            const float a = std::max(std::fabs(L[i]), std::fabs(R[i])), db = 20 * std::log10(a + 1e-9f);
-            const float over = db - thr, want = over > 0 ? over * (1 - 1 / ratio) : 0;
+            const float a = std::max(std::fabs(L[i]), std::fabs(R[i])); float want = 0; if (a > under) { const float db = 20 * std::log10(a + 1e-9f), over = db - thr; if (over > 0) want = over * (1 - 1 / ratio); }
             gr = want > gr ? want + (gr - want) * ak : want + (gr - want) * rk;
             const float g = std::exp2((make - gr) / 6.02f), m = 1 + (g - 1) * mix;
             L[i] *= m; R[i] *= m;
@@ -86,33 +87,49 @@ public:
 
 class Limiter { // 1.5 ms look-ahead: the gain is already down when a peak arrives, so nothing is clipped
 public:
-    void prepare(float rate) { sr = rate; n = std::clamp((int)(.0015f * sr), 8, kMax - 1); for (auto& b : buf) std::fill(b, b + kMax, 0.f); std::fill(need, need + kMax, 1.f); w = 0; g = 1; least = 1; }
+    void prepare(float rate) {
+        sr = rate; n = std::clamp((int)(.0015f * sr), 8, kMax - 1); att = 1 - std::exp(-4.f / n); rel = 1 - std::exp(-1 / (.09f * sr));
+        for (auto& b : buf) std::fill(b, b + kMax, 0.f); std::fill(need, need + kMax, 1.f); w = loud = busy = 0; g = 1; least = 1;
+    }
     int latency() const { return n - 1; } // samples: the same whether it limits or not, so switching it never moves the drums in time
     void process(float* L, float* R, int count, bool on = true, bool asBefore = false) { // asBefore: how it was up to 1.0.12, for a kit from then
-        const float ceil = on ? .891f : 1e9f, att = 1 - std::exp(-4.f / n), rel = 1 - std::exp(-1 / (.09f * sr)); const int mask = kMax - 1;
+        const float ceil = on ? .891f : 1e9f;
         for (int i = 0; i < count; ++i) {
-            buf[0][w] = L[i]; buf[1][w] = R[i]; float a = std::max(std::fabs(L[i]), std::fabs(R[i]));
-            float between = 0; // 1.0.13: the peak between two samples can be higher than both (up to 3 dB on a crushed sound): the four
-            if (asBefore) for (auto& b : buf) a = std::max(a, std::fabs(.5625f * (b[(w - 1) & mask] + b[(w - 2) & mask]) - .0625f * (b[w] + b[(w - 3) & mask]))); // (up to 1.0.12: one point half way, by four samples)
-            else for (auto& b : buf) for (const auto& t : kBetween) { // points a quarter apart between samples w-8 and w-7, as a true-peak meter reads them
-                float v = 0; for (int k = 0; k < 16; ++k) v += t[k] * b[(w - 15 + k) & mask]; between = std::max(between, std::fabs(v)); }
-            need[w] = a > ceil ? ceil / a : 1; need[(w - 1) & mask] = std::min(need[(w - 1) & mask], need[w]); need[(w - 2) & mask] = std::min(need[(w - 2) & mask], need[w]);
-            if (between > ceil) for (int k = 4; k <= 11; ++k) need[(w - k) & mask] = std::min(need[(w - k) & mask], ceil / between); // every sample that makes it
-            float lowest = 1; for (int k = 0; k < n; ++k) lowest = std::min(lowest, need[(w - k) & mask]); // the loudest sample on its way out
-            g += (lowest - g) * (lowest < g ? att : rel);
-            const int r = (w - n + 1) & mask; w = (w + 1) & mask;
+            const float a = std::max(std::fabs(L[i]), std::fabs(R[i])); buf[0][w] = L[i]; buf[1][w] = R[i]; need[w] = 1;
+            if (!(a < kQuiet)) loud = kTaps; // most of the time nothing is near the ceiling, and there is nothing to look for
+            if (loud) { --loud; if (on && peaks(a, ceil, asBefore)) busy = n; }
+            float lowest = 1; if (busy) { --busy; lowest = ofNeeds(); } // the loudest sample on its way out
+            if (g != lowest) g += (lowest - g) * (lowest < g ? att : rel);
+            const int r = (w - n + 1) & kMask; w = (w + 1) & kMask;
             const float out = std::min(g, need[r]); least = std::min(least, out);
             L[i] = buf[0][r] * out; R[i] = buf[1][r] * out;
         }
     }
     float reduction() { const float r = least; least = 1; return r; }
 private:
-    static constexpr int kMax = 512;
-    static constexpr float kBetween[3][16] = { // windowed sinc, 16 taps (as the loudness meters read it), at a quarter, a half and three quarters of the way
-        {-0.002807f, 0.007678f, -0.015888f, 0.028788f, -0.049262f, 0.085385f, -0.171628f, 0.898603f, 0.294993f, -0.116987f, 0.064396f, -0.037778f, 0.021628f, -0.011301f, 0.004883f, -0.001361f},
-        {-0.002843f, 0.008746f, -0.019040f, 0.035368f, -0.061025f, 0.104583f, -0.197991f, 0.631784f, 0.631784f, -0.197991f, 0.104583f, -0.061025f, 0.035368f, -0.019040f, 0.008746f, -0.002843f},
-        {-0.001361f, 0.004883f, -0.011301f, 0.021628f, -0.037778f, 0.064396f, -0.116987f, 0.294993f, 0.898603f, -0.171628f, 0.085385f, -0.049262f, 0.028788f, -0.015888f, 0.007678f, -0.002807f}};
-    float sr = 44100, g = 1, least = 1, buf[2][kMax] = {}, need[kMax] = {}; int n = 64, w = 0;
+    static constexpr int kMax = 512, kMask = kMax - 1, kTaps = 16;
+    static constexpr float kQuiet = .41f; // while no sample is louder than this, no point between them can reach the ceiling: the sizes of a filter below add up to 2.123 at most
+    static constexpr float kBetween[kTaps][4] = { // windowed sinc, 16 taps (as the loudness meters read it), at a quarter, a half and three quarters of the way
+        {-0.002807f, -0.002843f, -0.001361f, 0}, {0.007678f, 0.008746f, 0.004883f, 0}, {-0.015888f, -0.019040f, -0.011301f, 0}, {0.028788f, 0.035368f, 0.021628f, 0},
+        {-0.049262f, -0.061025f, -0.037778f, 0}, {0.085385f, 0.104583f, 0.064396f, 0}, {-0.171628f, -0.197991f, -0.116987f, 0}, {0.898603f, 0.631784f, 0.294993f, 0},
+        {0.294993f, 0.631784f, 0.898603f, 0}, {-0.116987f, -0.197991f, -0.171628f, 0}, {0.064396f, 0.104583f, 0.085385f, 0}, {-0.037778f, -0.061025f, -0.049262f, 0},
+        {0.021628f, 0.035368f, 0.028788f, 0}, {-0.011301f, -0.019040f, -0.015888f, 0}, {0.004883f, 0.008746f, 0.007678f, 0}, {-0.001361f, -0.002843f, -0.002807f, 0}};
+    bool peaks(float a, float ceil, bool asBefore) { // what the newest sample, of size a, and the points between the last ones ask of the gain
+        float between = 0; // 1.0.13: the peak between two samples can be higher than both (up to 3 dB on a crushed sound): the four points a quarter apart between samples w-8 and w-7, as a true-peak meter reads them
+        if (asBefore) for (auto& b : buf) a = std::max(a, std::fabs(.5625f * (b[(w - 1) & kMask] + b[(w - 2) & kMask]) - .0625f * (b[w] + b[(w - 3) & kMask]))); // (up to 1.0.12: one point half way, by four samples)
+        else { engine::F4 l(0.f), r(0.f); for (int k = 0; k < kTaps; ++k) { const int at = (w - kTaps + 1 + k) & kMask; const engine::F4 t = engine::F4::load(kBetween[k]); l = plus(l, t, engine::F4(buf[0][at])); r = plus(r, t, engine::F4(buf[1][at])); }
+            float m[4]; max4(abs4(l), abs4(r)).store(m); between = std::max(std::max(m[0], m[1]), m[2]); }
+        if (a > ceil) for (int k = 0; k <= 2; ++k) ask(k, ceil / a);
+        if (between > ceil) for (int k = 4; k <= 11; ++k) ask(k, ceil / between); // every sample that makes it
+        return a > ceil || between > ceil;
+    }
+    void ask(int k, float gain) { float& x = need[(w - k) & kMask]; x = std::min(x, gain); }
+    float ofNeeds() const { // the lowest of the last n
+        const int from = (w - n + 1) & kMask, first = std::min(n, kMax - from); engine::F4 m(1.f); float t[4], r = 1;
+        auto look = [&](const float* p, int c) { int i = 0; for (; i + 4 <= c; i += 4) m = min4(m, engine::F4::load(p + i)); for (; i < c; ++i) r = std::min(r, p[i]); }; look(need + from, first); look(need, n - first);
+        m.store(t); return std::min(r, std::min(std::min(t[0], t[1]), std::min(t[2], t[3])));
+    }
+    float sr = 44100, g = 1, least = 1, att = 0, rel = 0, buf[2][kMax] = {}, need[kMax] = {}; int n = 64, w = 0, loud = 0, busy = 0; // loud, busy: for how many samples more a loud one, or one that needs a lower gain, plays a part
 };
 
 class SubCut { // 1.0.13 (long-run C2, room for the bass): the main pair loses what no speaker plays, under 25 Hz (4th order Butterworth at 24 Hz:
@@ -120,12 +137,15 @@ public:         // -7 dB at 20 Hz, -0.7 at 30, nothing from 40 up), so an 808 or
     void prepare(float sr) { const float q[2] = {.5412f, 1.3066f}; for (int k = 0; k < 2; ++k) { const float w = 2 * 3.14159265f * 24 / sr, c = std::cos(w), al = std::sin(w) / (2 * q[k]), a0 = 1 + al;
             b0[k] = (1 + c) / 2 / a0; b1[k] = -(1 + c) / a0; a1[k] = -2 * c / a0; a2[k] = (1 - al) / a0; } clear(); }
     void clear() { for (auto& z : st) z[0] = z[1] = 0; }
-    void process(float* L, float* R, int n) {
-        for (int c = 0; c < 2; ++c) { float* x = c ? R : L; for (int k = 0; k < 2; ++k) { float* z = st[c * 2 + k]; // transposed direct form II
-            for (int i = 0; i < n; ++i) { const float in = x[i], y = b0[k] * in + z[0]; z[0] = b1[k] * in - a1[k] * y + z[1]; z[1] = b0[k] * in - a2[k] * y; x[i] = y; } } }
+    void process(float* L, float* R, int n) { // transposed direct form II. Both sides and both stages go side by side: the second stage takes what the first one gave a sample before
+        using engine::F4; if (n <= 0) return; float l = L[0], r = R[0]; step(0, l), step(2, r); // the first sample's first stage, and at the end the last one's second
+        F4 z0 = four(st[0][0], st[2][0], st[1][0], st[3][0]), z1 = four(st[0][1], st[2][1], st[1][1], st[3][1]); const F4 B0 = four(b0[0], b0[0], b0[1], b0[1]), B1 = four(b1[0], b1[0], b1[1], b1[1]), A1 = four(a1[0], a1[0], a1[1], a1[1]), A2 = four(a2[0], a2[0], a2[1], a2[1]); F4 y = four(l, r, 0, 0);
+        for (int i = 1; i < n; ++i) { const F4 in = join(L[i], R[i], y); y = plus(z0, B0, in); z0 = less(B1, in, A1 * y) + z1; z1 = less(B0, in, A2 * y); high2(y, L[i - 1], R[i - 1]); }
+        float u[4], v[4], o[4]; z0.store(u); z1.store(v); y.store(o); for (int k = 0; k < 4; ++k) { const int to = (k & 1) * 2 + (k >> 1); st[to][0] = u[k]; st[to][1] = v[k]; } l = o[0]; r = o[1]; step(1, l), step(3, r); L[n - 1] = l; R[n - 1] = r;
     }
 private:
-    float b0[2] = {}, b1[2] = {}, a1[2] = {}, a2[2] = {}, st[4][2] = {};
+    void step(int at, float& x) { const int k = at & 1; float* z = st[at]; const float in = x, y = b0[k] * in + z[0]; z[0] = b1[k] * in - a1[k] * y + z[1]; z[1] = b0[k] * in - a2[k] * y; x = y; }
+    float b0[2] = {}, b1[2] = {}, a1[2] = {}, a2[2] = {}, st[4][2] = {}; // a state for each side's first and second stage
 };
 
 struct Desk { float comp, punch, glue, tape, hard, mellow, trim, volume, lows; }; // the master section's settings, with AGGRO (hard over 50, mellow under it) worked in; trim and volume in dB; lows 1: a kit from before 1.0.13, it keeps what lies under 25 Hz
@@ -136,8 +156,8 @@ struct Strip { // the master section: compressor, glue, tape, AGGRO's clip and m
         comp.process(L, R, n, k.comp, 4, .0005f + .025f * k.punch, .12f, 1, sr);
         glue.process(L, R, n, k.glue, 2, .01f, .3f, .9f, sr);
         if (k.tape > .001f) { // tape: soft, a little uneven, and the highest highs rounded off
-            const float d = k.tape, gIn = 1 + 2.5f * d, cut = 1 - std::exp(-kTau * (19000 - 9000 * d) / sr);
-            for (int s = 0; s < n; ++s) for (int c = 0; c < 2; ++c) { float& x = c ? R[s] : L[s]; const float y = std::tanh(gIn * x + .08f * d) - std::tanh(.08f * d); tape[c] += (y / std::sqrt(gIn) * (1 + .4f * d) - tape[c]) * cut; x = x + (tape[c] - x) * d * 1.f; }
+            const float d = k.tape, gIn = 1 + 2.5f * d, cut = 1 - std::exp(-kTau * (19000 - 9000 * d) / sr), rest = std::tanh(.08f * d), root = std::sqrt(gIn);
+            for (int c = 0; c < 2; ++c) { float* x = c ? R : L; float t = tape[c]; for (int s = 0; s < n; ++s) { const float y = std::tanh(gIn * x[s] + .08f * d) - rest; t += (y / root * (1 + .4f * d) - t) * cut; const float way = (t - x[s]) * d; x[s] = x[s] + way; } tape[c] = t; }
         }
         const float ag = k.hard, mel = k.mellow;
         if (ag > .001f) { const float g = 1 + 6 * ag * ag, back = 1 / std::tanh(g) * (1 - .6f * ag); for (int s = 0; s < n; ++s) { L[s] = std::tanh(g * L[s]) * back; R[s] = std::tanh(g * R[s]) * back; } } // clipped hard at the top
@@ -150,28 +170,32 @@ struct Strip { // the master section: compressor, glue, tape, AGGRO's clip and m
 
 class Echo { // the delay bus: tempo-synced, the repeats darken; ping-pong crosses sides
 public:
-    void prepare(float rate) { sr = rate; for (auto& b : line) b.assign((size_t)(sr * 4.2f) + 8, 0); w = 0; lp[0] = lp[1] = hp[0] = hp[1] = 0; now = -1; }
+    void prepare(float rate) { sr = rate; for (auto& b : line) b.assign((size_t)(sr * 4.2f) + 8, 0); w = 0; lp[0] = lp[1] = hp[0] = hp[1] = 0; now = -1; blank = true; }
     void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm) { process(inL, inR, L, R, n, m, bpm, m[MDlyLevel], m[MDlyLevel]); }
     void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm, float from, float to) { // from, to: its level at the start and at the end of the block
         const int size = (int)line[0].size(); const int div = std::clamp((int)std::lround(m[MDlyTime]), 0, 7);
         const float want = std::clamp((float)(kDelayBeats[div] * 60 / std::max(20., bpm) * sr), 16.f, (float)size - 4);
         if (now < 0) now = want;
+        if (blank) { // nothing has ever come in, as in most grooves: only the time goes on
+            bool in = false; for (int i = 0; i < n && !in; ++i) in = inL[i] != 0 || inR[i] != 0; blank = !in;
+            if (blank) { for (int i = 0; i < n; ++i) { const float on = now + (want - now) * .0005f; if (on == now) break; now = on; } w = (w + n) % size; since = std::min(since + n, 1 << 30); return; }
+        }
         const float fb = m[MDlyFeed], a = 1 - std::exp(-kTau * 900 * std::exp2(m[MDlyTone] * 4) / sr), h = kTau * 150 / sr; const bool ping = m[MDlyPing] > .5f;
         for (int i = 0; i < n; ++i) {
             now += (want - now) * .0005f;
-            float rp = w - now; if (rp < 0) rp += size; if (rp >= size) rp = 0; /* a hair under 0, plus size, is rounded to size itself: one sample past the end */ const int i0 = (int)rp; const float fr = rp - i0; const int i1 = (i0 + 1) % size;
+            float rp = w - now; if (rp < 0) rp += size; if (rp >= size) rp = 0; /* a hair under 0, plus size, is rounded to size itself: one sample past the end */ const int i0 = (int)rp; const float fr = rp - i0; const int i1 = i0 + 1 < size ? i0 + 1 : 0;
             const bool heard = since > now + 1; since += since < 1 << 30;
             float y[2]; for (int c = 0; c < 2; ++c) { y[c] = heard ? line[c][i0] + (line[c][i1] - line[c][i0]) * fr : 0; lp[c] += (y[c] - lp[c]) * a; hp[c] += (lp[c] - hp[c]) * h; y[c] = lp[c] - hp[c]; }
             if (ping) { line[0][w] = std::tanh(.5f * (inL[i] + inR[i]) + y[1] * fb); line[1][w] = std::tanh(y[0] * fb); }
             else { line[0][w] = std::tanh(inL[i] + y[0] * fb); line[1][w] = std::tanh(inR[i] + y[1] * fb); }
-            w = (w + 1) % size;
-            const float lv = from + (to - from) * (i + 1) / n; L[i] += y[0] * lv; R[i] += y[1] * lv;
+            if (++w == size) w = 0;
+            const float lv = from == to ? to : from + (to - from) * (i + 1) / n; L[i] += y[0] * lv; R[i] += y[1] * lv;
         }
     }
-    void clear() { for (auto& b : line) std::fill(b.begin(), b.end(), 0.f); lp[0] = lp[1] = hp[0] = hp[1] = 0; }
+    void clear() { for (auto& b : line) std::fill(b.begin(), b.end(), 0.f); lp[0] = lp[1] = hp[0] = hp[1] = 0; blank = true; }
     void restart() { since = 0; now = -1; lp[0] = lp[1] = hp[0] = hp[1] = 0; } // forgets what it holds, at once
 private:
-    std::vector<float> line[2]; int w = 0, since = 1 << 30 /* samples since restart() */; float sr = 44100, now = -1, lp[2] = {}, hp[2] = {};
+    std::vector<float> line[2]; int w = 0, since = 1 << 30 /* samples since restart() */; float sr = 44100, now = -1, lp[2] = {}, hp[2] = {}; bool blank = true;
 };
 
 // 1.0.12 (long-run audit): a hi-hat is one cymbal. Where a groove has an open hat (a choked pad named with the word Open) and a
@@ -470,37 +494,40 @@ private:
         if (!parting) bus = busOf(kit); const Bus& k = bus;
         const float mellow = std::clamp((.5f - k.aggro) * 2, 0.f, 1.f); // AGGRO below 50
         bool live = false; const int over = std::max(1, (int)(.005f * sr)); // samples a change of settings takes, see Way
+        Voice* playing[kVoices]; int count = 0; for (auto& v : voices) if (v.on) playing[count++] = &v; const auto on = [&](int i, auto&& what) { for (int q = 0; q < count; ++q) if (Voice& v = *playing[q]; v.on && v.pad == i) what(v); }; // each voice that sounds on a pad
         for (int i = 0; i < kPads; ++i) {
             PadChain& c = chain[i]; if (c.tail <= 0) continue;
             live = true;
             std::fill(pad, pad + n, 0.f); bool any = false, two = twin[i]; // two: 1.0.14, a pad with a wide cymbal on it has a right side of its own, until its effects have rung out
-            for (auto& v : voices) two |= v.on && v.pad == i && (v.wide() || v.placed);
-            if (!two) { for (auto& v : voices) if (v.on && v.pad == i) any |= v.render(pad, n); }
+            on(i, [&](Voice& v) { two |= v.wide() || v.placed; });
+            if (!two) on(i, [&](Voice& v) { any |= v.render(pad, n); });
             else {
                 if (!twin[i]) { twin[i] = true; chain2[i] = c; way[i].chain[1] = way[i].chain[0]; } std::fill(other, other + n, 0.f); float one[kBlock];
-                for (auto& v : voices) if (v.on && v.pad == i) {
-                    if (v.wide() && !v.placed) { any |= v.render(pad, n, other); continue; }
-                    std::fill(one, one + n, 0.f); if (!v.wide()) { any |= v.render(one, n); for (int s = 0; s < n; ++s) { pad[s] += one[s] * v.toLeft; other[s] += one[s] * v.toRight; } continue; }
-                    float side[kBlock] = {}; any |= v.render(one, n, side); for (int s = 0; s < n; ++s) { pad[s] += one[s] * v.toLeft; other[s] += side[s] * v.toRight; } // 1.0.14: a hit beside its pad's place
-                }
+                on(i, [&](Voice& v) {
+                    if (v.wide() && !v.placed) { any |= v.render(pad, n, other); return; }
+                    float side[kBlock]; const bool wide = v.wide(); std::fill(one, one + n, 0.f); if (wide) std::fill(side, side + n, 0.f);
+                    any |= v.render(one, n, wide ? side : nullptr); mixIn(pad, one, n, v.toLeft); mixIn(other, wide ? side : one, n, v.toRight); // 1.0.14: a hit beside its pad's place
+                });
             }
             if (!any) c.tail -= n; else c.tail = (int)(sr * .3f);
-            Heard want; want.fx = kit.pad[i].fx; const PadFx& f = want.fx; want.level = (f.level <= -59.9f || (solo && f.solo < .5f)) ? 0 : std::pow(10.f, f.level / 20);
-            { const float pan = std::clamp(f.pan, -1.f, 1.f); want.left = want.level * std::cos((pan + 1) * .785398f) * 1.41421f; want.right = want.level * std::sin((pan + 1) * .785398f) * 1.41421f; }
+            Way& w = way[i]; Heard want; want.fx = kit.pad[i].fx; const PadFx& f = want.fx; if (w.db != f.level) { w.db = f.level; w.gain = std::pow(10.f, f.level / 20); }
+            if (w.pan != f.pan) { w.pan = f.pan; const float a = (std::clamp(f.pan, -1.f, 1.f) + 1) * .785398f; w.toLeft = std::cos(a); w.toRight = std::sin(a); }
+            want.level = (f.level <= -59.9f || (solo && f.solo < .5f)) ? 0 : w.gain; want.left = want.level * w.toLeft * 1.41421f; want.right = want.level * w.toRight * 1.41421f;
             { const int o = std::clamp((int)f.output, 0, kOutputs - 1); want.pair = o < pairs ? o : 0; }
             want.room = std::min(1.f, k.room ? f.reverb * (1 + mellow) : f.reverb + (k.state ? .4f * mellow : 0.f)); // AGGRO down: more room (1.0.8: but Dry stays dry; 1.0.13: twice what the state has, so a dry Mix stays a dry one and the kick stays out of it)
-            Way& w = way[i]; if (w.left < 0) w.old = false; if (w.old) { want = w.now; if (solo && f.solo < .5f) want.level = want.left = want.right = 0; } // the last kit's sound, see bringIn
+            if (w.left < 0) w.old = false; if (w.old) { want = w.now; if (solo && f.solo < .5f) want.level = want.left = want.right = 0; } // the last kit's sound, see bringIn
             if (w.left < 0) { w.now = want; w.left = 0; } else if (w.left == 0 && std::memcmp(&w.now, &want, sizeof want)) { w.was = w.now; w.now = want; w.chain[0] = c; w.chain[1] = chain2[i]; w.left = over; } // see Way
             const float* right = pad; float wasL[kBlock], wasR[kBlock]; const float* wasRight = wasL; const bool both = w.left > 0;
-            if (both) { std::copy(pad, pad + n, wasL); w.chain[0].process(wasL, n, w.was.fx, sr); if (two) { std::copy(other, other + n, wasR); w.chain[1].process(wasR, n, w.was.fx, sr); wasRight = wasR; } }
-            c.process(pad, n, w.now.fx, sr); if (two) { chain2[i].process(other, n, w.now.fx, sr); right = other; if (c.tail <= 0) twin[i] = false; }
-            { float sum = 0; for (int s = 0; s < n; ++s) sum += pad[s] + right[s]; if (both) for (int s = 0; s < n; ++s) sum += wasL[s] + wasRight[s]; // 1.1.0: should a sound ever break, only its own hit is lost: a sample that is no number would stay in every filter and echo it reaches
-              if (!std::isfinite(sum)) { for (auto& v : voices) if (v.pad == i) v.on = false; c.clear(); chain2[i].clear(); c.tail = 0; twin[i] = false; ++mended; continue; } }
+            if (both) { std::copy(pad, pad + n, wasL); if (two) { std::copy(other, other + n, wasR); wasRight = wasR; } w.chain[0].process(wasL, n, w.was.fx, sr, wasR, two ? &w.chain[1] : nullptr); }
+            c.process(pad, n, w.now.fx, sr, other, two ? &chain2[i] : nullptr); if (two) { right = other; if (c.tail <= 0) twin[i] = false; }
+            { const bool fine = sane(pad, n) && (!two || sane(right, n)) && (!both || (sane(wasL, n) && (!two || sane(wasRight, n)))); // 1.1.0: should a sound ever break, only its own hit is lost: a sample that is no number would stay in every filter and echo it reaches
+              if (!fine) { for (auto& v : voices) if (v.pad == i) v.on = false; c.clear(); chain2[i].clear(); c.tail = 0; twin[i] = false; ++mended; continue; } }
             float pk = 0; auto add = [&](const Heard& h, const float* x, const float* y) {
-                float* L = outs[h.pair * 2] + at; float* R = outs[h.pair * 2 + 1] + at; const float g = h.level, gl = h.left, gr = h.right, rv = h.room, dl = h.fx.delay;
-                for (int s = 0; s < n; ++s) { L[s] += x[s] * gl; R[s] += y[s] * gr; pk = std::max(pk, std::fabs(x[s] * g)); }
-                if (rv > 0) for (int s = 0; s < n; ++s) { sendL[s] += x[s] * gl * rv; sendR[s] += y[s] * gr * rv; }
-                if (dl > 0) for (int s = 0; s < n; ++s) { dsL[s] += x[s] * gl * dl; dsR[s] += y[s] * gr * dl; } };
+                float* L = outs[h.pair * 2] + at; float* R = outs[h.pair * 2 + 1] + at; const float gl = h.left, gr = h.right, rv = h.room, dl = h.fx.delay;
+                mixIn(L, x, n, gl); mixIn(R, y, n, gr); pk = std::max(pk, loudest(x, n) * h.level);
+                auto send = [&](float* to, const float* from, float gain, float share) { using engine::F4; const F4 g(gain), w(share); int s = 0; for (; s + 4 <= n; s += 4) plus(F4::load(to + s), F4::load(from + s) * g, w).store(to + s); for (; s < n; ++s) to[s] += from[s] * gain * share; };
+                if (rv > 0) send(sendL, x, gl, rv), send(sendR, y, gr, rv);
+                if (dl > 0) send(dsL, x, gl, dl), send(dsR, y, gr, dl); };
             if (both) { cross(wasL, pad, n, w.left, over); if (two) cross(wasR, other, n, w.left, over); add(w.was, wasL, wasRight); w.left = std::max(0, w.left - n); }
             add(w.now, pad, right); meter[i] = std::max(pk, meter[i].load() * .97f);
         }
@@ -523,7 +550,8 @@ private:
                 verb->process(wl, wr, n, *reverbPatch, bpm); for (int s = 0; s < n; ++s) { wl[s] -= .65f * sendL[s]; wr[s] -= .65f * sendR[s]; } // less the dry sound that is still in it
             }
             { float wp = 0; for (int s = 0; s < n; ++s) wp = std::max(wp, std::fabs(wl[s]) + std::fabs(wr[s])); verbQuiet = feed || wp > 1e-6f ? 0 : verbQuiet + n; }
-            for (int s = 0; s < n; ++s) { const float lv = room0 + (roomLevel - room0) * (s + 1) / n; L[s] += wl[s] * lv; R[s] += wr[s] * lv; }
+            if (room0 == roomLevel) mixIn(L, wl, n, room0), mixIn(R, wr, n, room0);
+            else for (int s = 0; s < n; ++s) { const float lv = room0 + (roomLevel - room0) * (s + 1) / n; L[s] += wl[s] * lv; R[s] += wr[s] * lv; }
         }
         if (echo0 > 0 || echoLevel > 0) { if (echoOff) { echoOff = false; echo.restart(); } echo.process(dsL, dsR, L, R, n, m, bpm, echo0, echoLevel); }
         else if (k.room) echoOff = true; // as with the room: no old repeats when it comes back
@@ -541,11 +569,11 @@ private:
         if (deskLeft > 0) { float l[kBlock], r[kBlock]; std::copy(L, L + n, l); std::copy(R, R + n, r); stripWas.process(l, r, n, deskWas, sr); strip.process(L, R, n, desk, sr); cross(l, L, n, deskLeft, over); cross(r, R, n, deskLeft, over); for (int s = 0; s < n; ++s) { L[s] += l[s]; R[s] += r[s]; } deskLeft = std::max(0, deskLeft - n); }
         else strip.process(L, R, n, desk, sr);
         lim.process(L, R, n, m[MLimit] > .5f, !k.room); limiting = lim.reduction();
-        { float sum = 0; for (int s = 0; s < n; ++s) sum += L[s] + R[s]; if (!std::isfinite(sum)) { flushLocked(); ++mended; for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c] + at, outs[c] + at + n, 0.f); return; } } // 1.1.0: and nothing broken leaves
+        { if (!sane(L, n) || !sane(R, n)) { flushLocked(); ++mended; for (int c = 0; c < pairs * 2; ++c) std::fill(outs[c] + at, outs[c] + at + n, 0.f); return; } } // 1.1.0: and nothing broken leaves
         { const int dl = lim.latency(), mask = kLate - 1; /* 1.0.4: the other outputs wait as long as the main pair's limiter, so every pad stays in line */
           for (int c = 2; c < pairs * 2 && c < kOutputs * 2; ++c) { float* o = outs[c] + at; float* b = late[c - 2]; int w = lw; for (int s = 0; s < n; ++s) { b[w] = o[s]; o[s] = b[(w - dl) & mask]; w = (w + 1) & mask; } }
           lw = (lw + n) & mask; }
-        float pl = 0, pr = 0; for (int s = 0; s < n; ++s) { pl = std::max(pl, std::fabs(L[s])); pr = std::max(pr, std::fabs(R[s])); }
+        const float pl = loudest(L, n), pr = loudest(R, n);
         outMeter[0] = std::max(pl, outMeter[0].load() * .97f); outMeter[1] = std::max(pr, outMeter[1].load() * .97f);
         quiet = live || std::max(pl, pr) > 1e-6f ? 0 : quiet + n; asleep = quiet > (int)(sr * .5f);
     }
@@ -564,7 +592,7 @@ private:
     // wave, a click 8 to 25 dB under the sound. Now the pad plays with its old and its new settings for 5 ms, and one fades into the other; so
     // does the master section. A hit takes the settings as they are from its first sample, and while nothing changes not a sample is different.
     struct Heard { PadFx fx; float level, left, right, room; int pair; }; // a pad's settings, and what they come to
-    struct Way { Heard now, was; PadChain chain[2]; int left = -1; bool old = false; }; std::array<Way, kPads> way; // left: samples still to go, -1 where a hit takes what is there. old: what rings on the pad is the last kit's, see bringIn
+    struct Way { Heard now, was; PadChain chain[2]; int left = -1; bool old = false; float db = 0, gain = 1, pan = -1, toLeft = 1, toRight = 0; }; std::array<Way, kPads> way; // left: samples still to go, -1 where a hit takes what is there. old: what rings on the pad is the last kit's, see bringIn
     struct Bus { float m[kNumMaster], own[kAggroSteps], aggro, trim; int room, state; } bus{}; bool still = true, parting = false; // what the reverb, the echo and the master section read from the kit. still: nothing has sounded since the last silence. parting: the last kit rings, and no hit of the new one yet
     static Bus busOf(const Kit& k) { Bus b; b.state = k.fxIndex(); std::copy(std::begin(k.master), std::end(k.master), b.m); std::copy(std::begin(k.aggroTrim[b.state]), std::end(k.aggroTrim[b.state]), b.own); b.aggro = k.aggro; b.trim = k.fxs[b.state].trim; b.room = k.room; return b; }
     static void cross(float* was, float* now, int n, int left, int over) { for (int s = 0; s < n; ++s) { const float w = std::max(0.f, (float)(left - s - 1) / over); was[s] *= w; now[s] *= 1 - w; } }

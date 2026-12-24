@@ -11,6 +11,40 @@ namespace nb {
 
 constexpr float kTau = 6.2831853f;
 
+// Four numbers at a time. On Apple Silicon the compiler joins a product and a sum into one step with one rounding, and so do these two: a loop that is written with them keeps every bit there, too.
+#if defined(__aarch64__) || defined(_M_ARM64)
+inline engine::F4 plus(engine::F4 s, engine::F4 a, engine::F4 b) { return vfmaq_f32(s.v, a.v, b.v); } // s + a * b
+inline engine::F4 less(engine::F4 a, engine::F4 b, engine::F4 s) { return vfmaq_f32(vnegq_f32(s.v), a.v, b.v); } // a * b - s
+inline engine::F4 minus(engine::F4 s, engine::F4 a, engine::F4 b) { return vfmsq_f32(s.v, a.v, b.v); } // s - a * b
+inline engine::F4 four(float a, float b, float c, float d) { const float t[4] = {a, b, c, d}; return vld1q_f32(t); }
+inline engine::F4 join(float a, float b, engine::F4 x) { const float t[2] = {a, b}; return vcombine_f32(vld1_f32(t), vget_low_f32(x.v)); } // a, b and the first two of x
+inline void high2(engine::F4 x, float& a, float& b) { a = vgetq_lane_f32(x.v, 2); b = vgetq_lane_f32(x.v, 3); } // the last two
+inline engine::F4 flip(engine::F4 x, engine::F4 signs) { return vreinterpretq_f32_u32(veorq_u32(vreinterpretq_u32_f32(x.v), vreinterpretq_u32_f32(signs.v))); } // the other sign wherever signs is -0
+inline engine::F4 upper(engine::F4 x) { const float32x2_t h = vget_high_f32(x.v); return vcombine_f32(h, h); } // the last two, twice
+inline engine::F4 upperTurned(engine::F4 x) { const float32x2_t h = vrev64_f32(vget_high_f32(x.v)); return vcombine_f32(h, h); } // the last one and the one before it, twice
+inline engine::F4 stir4(engine::F4 x) { // each of the four into every other: (a + b) + (c + d), (a - b) + (c - d), (a + b) - (c + d), (a - b) - (c - d)
+    const engine::F4 h = engine::F4(vtrn1q_f32(x.v, x.v)) + flip(vtrn2q_f32(x.v, x.v), four(0, -0.f, 0, -0.f)); return engine::F4(vcombine_f32(vget_low_f32(h.v), vget_low_f32(h.v))) + flip(vcombine_f32(vget_high_f32(h.v), vget_high_f32(h.v)), four(0, 0, -0.f, -0.f)); }
+#else
+inline engine::F4 plus(engine::F4 s, engine::F4 a, engine::F4 b) { return s + a * b; }
+inline engine::F4 less(engine::F4 a, engine::F4 b, engine::F4 s) { return a * b - s; }
+inline engine::F4 minus(engine::F4 s, engine::F4 a, engine::F4 b) { return s - a * b; }
+inline engine::F4 four(float a, float b, float c, float d) { return _mm_setr_ps(a, b, c, d); }
+inline engine::F4 join(float a, float b, engine::F4 x) { return _mm_movelh_ps(_mm_unpacklo_ps(_mm_set_ss(a), _mm_set_ss(b)), x.v); }
+inline void high2(engine::F4 x, float& a, float& b) { const __m128 h = _mm_movehl_ps(x.v, x.v); a = _mm_cvtss_f32(h); b = _mm_cvtss_f32(_mm_shuffle_ps(h, h, 1)); }
+inline engine::F4 flip(engine::F4 x, engine::F4 signs) { return _mm_xor_ps(x.v, signs.v); }
+inline engine::F4 upper(engine::F4 x) { return _mm_movehl_ps(x.v, x.v); }
+inline engine::F4 upperTurned(engine::F4 x) { return _mm_shuffle_ps(x.v, x.v, _MM_SHUFFLE(2, 3, 2, 3)); }
+inline engine::F4 stir4(engine::F4 x) {
+    const __m128 h = _mm_add_ps(_mm_shuffle_ps(x.v, x.v, _MM_SHUFFLE(2, 2, 0, 0)), _mm_xor_ps(_mm_shuffle_ps(x.v, x.v, _MM_SHUFFLE(3, 3, 1, 1)), _mm_setr_ps(0, -0.f, 0, -0.f))); return _mm_add_ps(_mm_movelh_ps(h, h), _mm_xor_ps(_mm_movehl_ps(h, h), _mm_setr_ps(0, 0, -0.f, -0.f))); }
+#endif
+
+inline void mixIn(float* to, const float* x, int n, float gain) { const engine::F4 g(gain); int i = 0; for (; i + 4 <= n; i += 4) plus(engine::F4::load(to + i), engine::F4::load(x + i), g).store(to + i); for (; i < n; ++i) to[i] += x[i] * gain; } // to += x * gain
+inline float loudest(const float* x, int n) { // of n samples
+    engine::F4 m(0.f); int i = 0; for (; i + 4 <= n; i += 4) m = max4(m, abs4(engine::F4::load(x + i))); float t[4]; m.store(t);
+    float a = std::max(std::max(t[0], t[1]), std::max(t[2], t[3])); for (; i < n; ++i) a = std::max(a, std::fabs(x[i])); return a;
+}
+inline bool sane(const float* x, int n) { engine::F4 s(0.f); int i = 0; for (; i + 4 <= n; i += 4) s = s + engine::F4::load(x + i); float t[4]; s.store(t); float a = t[0] + t[1] + t[2] + t[3]; for (; i < n; ++i) a += x[i]; return std::isfinite(a); } // every sample is a number
+
 struct Rng { // xorshift, one per voice: cheap and different for every hit
     uint32_t s = 22222;
     float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (int32_t)s * (1.f / 2147483648.f); }

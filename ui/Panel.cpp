@@ -724,18 +724,18 @@ private:
         return d;
     }
     void refilter() {
-        found.clear(); std::memset(counts, 0, sizeof counts);
+        found.clear(); std::memset(counts, 0, sizeof counts); const browse::Typed typed = typedWords(bf.query); std::vector<char> named(rows.size()); BrowseFilter rest = bf; rest.query.clear(); // the words are looked for once in each preset
         for (int i = 0; i < (int)rows.size(); ++i) {
-            const Row& r = rows[i]; if (!inColl(r) || (bf.recent && recentAt(r) < 0)) continue; const bool fav = bf.favourites && isFav(r);
-            if (browseMatch(r.name, r.tags, fav, bf)) found.push_back(i);
-            if (r.tags.role >= 0 && browseMatch(r.name, r.tags, fav, bf, ByRole)) ++counts[ByRole][r.tags.role];
-            if (browseMatch(r.name, r.tags, fav, bf, ByStyle)) for (int s = 0; s < kNumStyles; ++s) counts[ByStyle][s] += r.tags.styles >> s & 1;
-            if (r.tags.like >= 0 && browseMatch(r.name, r.tags, fav, bf, ByLike)) ++counts[ByLike][r.tags.like];
-            if (browseMatch(r.name, r.tags, fav, bf, ByTrait) && (r.tags.traits & bf.traits) == bf.traits) for (int t = 0; t < kNumTraits; ++t) counts[ByTrait][t] += r.tags.traits >> t & 1; // character words add up
+            const Row& r = rows[i]; if (!inColl(r) || (bf.recent && recentAt(r) < 0) || !typed.in(searchedIn(r.name, r.tags, builtInWords(r.preset)))) continue; const bool fav = bf.favourites && isFav(r); named[i] = typed.in(browse::plain(r.name));
+            if (browseMatch(r.name, r.tags, fav, rest)) found.push_back(i);
+            if (r.tags.role >= 0 && browseMatch(r.name, r.tags, fav, rest, ByRole)) ++counts[ByRole][r.tags.role];
+            if (browseMatch(r.name, r.tags, fav, rest, ByStyle)) for (int s = 0; s < kNumStyles; ++s) counts[ByStyle][s] += r.tags.styles >> s & 1;
+            if (r.tags.like >= 0 && browseMatch(r.name, r.tags, fav, rest, ByLike)) ++counts[ByLike][r.tags.like];
+            if (browseMatch(r.name, r.tags, fav, rest, ByTrait) && (r.tags.traits & bf.traits) == bf.traits) for (int t = 0; t < kNumTraits; ++t) counts[ByTrait][t] += r.tags.traits >> t & 1; // character words add up
         }
         if (nearTo >= 0 && nearTo < (int)rows.size()) { std::vector<std::pair<float, int>> d; for (int i : found) d.push_back({i == nearTo ? -1e9f : apart(rows[i], rows[nearTo]), i}); std::stable_sort(d.begin(), d.end(), [](auto& a, auto& b) { return a.first < b.first; }); for (size_t k = 0; k < d.size(); ++k) found[k] = d[k].second; }
         else if (bf.recent) std::stable_sort(found.begin(), found.end(), [&](int a, int b) { return recentAt(rows[a]) < recentAt(rows[b]); });
-        else std::stable_sort(found.begin(), found.end(), [&](int a, int b) { const Row &p = rows[a], &q = rows[b]; const int x = p.tags.role < 0 ? 99 : p.tags.role, y = q.tags.role < 0 ? 99 : q.tags.role; if (x != y) return x < y; return browse::lower(p.name) < browse::lower(q.name); });
+        else std::stable_sort(found.begin(), found.end(), [&](int a, int b) { const Row &p = rows[a], &q = rows[b]; if (named[a] != named[b]) return named[a] > named[b]; /* first those that are called so (1.17) */ const int x = p.tags.role < 0 ? 99 : p.tags.role, y = q.tags.role < 0 ? 99 : q.tags.role; if (x != y) return x < y; return browse::lower(p.name) < browse::lower(q.name); });
         pick = rowNow(); top = std::clamp(top, 0, std::max(0, (int)found.size() - kBrRows));
     }
     int rowNow() const { // where the sound that plays now is in the list, or -1
@@ -918,11 +918,12 @@ private:
     bool chopFav(int i) const { return std::find(chopFavs.begin(), chopFavs.end(), kChops[i].name) != chopFavs.end(); }
     void toggleChopFav(int i) { toggle(chopFavFile(), chopFavs, kChops[i].name); chopRefilter(); dirty(); }
     void chopRefilter() {
-        chopFound.clear(); const std::string q = browse::lower(chopQuery); const ChopNeck neck = ins.synth.neck(); const bool keys = keyboard();
+        chopFound.clear(); const ChopNeck neck = ins.synth.neck(); const bool keys = keyboard();
+        const browse::Typed typed(chopQuery, [](const std::string& w) { for (const char* r : kChopRoleNames) if (browse::lower(r) == w) return true; return false; });
         for (int i = 0; i < kNumChops; ++i) {
             if (chopIsLick(i) && !(neck.strings ? chopLickOwn(kChops[i], neck) : keys ? chopByPiano(i) : cs.genre == kLicks)) continue; // a guitar, a banjo, a bass, a piano: each its own; other sounds all of them, when they ask (1.16)
             const ChopInfo& c = kChops[i]; if ((cs.genre >= 0 && c.genre != cs.genre) || (cs.sub >= 0 && c.sub != cs.sub) || (cs.role >= 0 && c.role != cs.role) || (chopFavOnly && !chopFav(i))) continue;
-            if (!q.empty()) { const std::string all = browse::lower(std::string(c.name) + " " + kChopSubNames[c.genre][c.sub] + " " + kChopGenreNames[c.genre]); if (all.find(q) == std::string::npos) continue; }
+            if (!chopQuery.empty() && !typed.in(browse::plain(std::string(c.name) + ", " + kChopSubNames[c.genre][c.sub] + ", " + kChopGenreNames[c.genre] + ", " + kChopRoleNames[c.role]))) continue; // every word, in any order (1.17)
             chopFound.push_back(i);
         }
         std::stable_sort(chopFound.begin(), chopFound.end(), [](int a, int b) { auto place = [](int i) { return chopIsLick(i) ? 1 + kChops[i].sub : 0; }; return place(a) < place(b); }); // the licks by style; in the library a new one goes to the end, because a project remembers its number

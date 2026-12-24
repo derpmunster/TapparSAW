@@ -170,6 +170,14 @@ For the clearest result, record one note or one chord and let it ring to its end
 
 The search takes letters with and without their marks: **aija** and **äijä** both find Äijä Bass.
 
+## Searching (in "Browsing the list", instead of "Type in the search box on top of it to find words in names and tags.")
+
+Type in the search box on top of it, one word or more: **dark pads**, **303**, **electric piano**, **hip-hop bass**. The list keeps the presets that have every word in their name, their tags, their instrument or the way they play, and those that are called so come first. Plurals, hyphens and capital letters make no difference, and many usual words for a sound are known, such as dnb, vocals, 80s, sidechain, mono or legato.
+
+## Searching for a phrase (in "Finding a phrase", instead of "Type in Search to find phrases by name, style or genre.")
+
+Type in Search to find phrases by name, style, genre or role, with the words in any order: **deep house bass**, **uplifting arps**.
+
 ## A wave from a recording (in "Drawing your own waveforms", after the list)
 
 **A recording in the wave editor.** Drop a WAV or an MP3 on the editor, or choose **Load > Open a file**. TapparSAW looks for a loud, clear place, takes the tone of a few cycles there and draws one cycle from it. The wave has the recording's own note: what you recorded on C2 sounds like itself on C2. It works best with a single note.

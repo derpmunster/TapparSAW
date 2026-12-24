@@ -1,6 +1,7 @@
 // Tags and filters for the preset browser: what a preset is for (its role, the categories), the music styles it suits and the
 // instrument it sounds most like. Built-in presets take theirs from PresetTags.h, own presets carry them in their file.
 #pragma once
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <cstring>
@@ -48,6 +49,43 @@ inline std::string plain(const std::string& s) {
     return o;
 }
 inline bool same(const std::string& a, const char* b) { return lower(a) == lower(b); }
+inline std::string joined(const std::string& s) { std::string o; for (char c : s) if (c != ' ' && c != '-') o += c; return o; }
+// How a word begins that players type for what is called otherwise here (1.17), without blanks and hyphens, and what is looked for then as well.
+struct OtherWord { const char *typed, *here; };
+inline const OtherWord kOtherWords[] = {
+    {"303", "acid"}, {"tb303", "acid"}, {"dnb", "drum & bass"}, {"d&b", "drum & bass"}, {"bassline", "bass"}, {"psytrance", "psy"}, {"gabber", "hardstyle"}, {"hardcore", "hardstyle"},
+    {"80s", "synthwave"}, {"eighties", "synthwave"}, {"retro", "synthwave"}, {"chiptune", "chip"}, {"8bit", "chip"}, {"lounge", "chillout"}, {"downtempo", "chillout"},
+    {"atmos", "ambient"}, {"soundscape", "ambient"}, {"texture", "ambient"}, {"film", "cinematic"}, {"orchestra", "cinematic"},
+    {"vocal", "voice"}, {"vox", "voice"}, {"singer", "voice"}, {"rhodes", "tine piano"}, {"wurli", "reed piano"}, {"dx7", "fm"}, {"hammond", "organ"}, {"clavi", "clav"}, {"keyboard", "keys"},
+    {"detune", "supersaw"}, {"unison", "supersaw"}, {"pump", "sidechain"}, {"sidechain", "pumping"}, {"90s", "rave"}, {"distort", "dirty"}, {"overdr", "dirty"}, {"effect", "fx"}, {"sfx", "fx"}, {"uplifter", "riser"}, {"sequencer", "sequence"}, {"pattern", "sequence"}};
+// What was typed, word by word. Every word must be found, in any order. A word in the plural finds the singular ("pads", "basses"), unless it is one of our own ("strings"),
+// blanks and hyphens make no difference ("hip-hop", "hiphop", "supersaw"), and "and" may stand for "&" or be left out. Until 1.17 all of these found nothing.
+struct Typed {
+    struct Word { std::string as, one, close, here; };
+    std::vector<Word> words;
+    template <class Own> Typed(const std::string& query, Own own) {
+        const std::string q = plain(query); size_t a = 0;
+        while (a < q.size()) {
+            size_t b = q.find(' ', a); if (b == std::string::npos) b = q.size();
+            Word w; w.as = q.substr(a, b - a); a = b + 1; if (w.as.empty()) continue;
+            const size_t n = w.as.size(); w.close = joined(w.as); if (w.close.size() < 4) w.close.clear();
+            if (n > 3 && w.as.back() == 's' && !own(w.as)) w.one = w.as.substr(0, n - (n > 5 && w.as[n - 2] == 'e' && w.as[n - 3] == 's' ? 2 : 1));
+            for (const auto& o : kOtherWords) if (joined(w.as).rfind(o.typed, 0) == 0) { w.here = o.here; break; }
+            words.push_back(w);
+        }
+        if (words.size() > 1) words.erase(std::remove_if(words.begin(), words.end(), [](const Word& w) { return w.as == "and" || w.as == "&"; }), words.end());
+    }
+    bool in(const std::string& text) const { // as plain() makes it
+        std::string close; auto has = [&](const std::string& w) { return !w.empty() && text.find(w) != std::string::npos; };
+        for (const auto& w : words) {
+            if (has(w.as) || has(w.one) || has(w.here)) continue;
+            if (w.close.empty()) return false;
+            if (close.empty()) close = joined(text);
+            if (close.find(w.close) == std::string::npos) return false;
+        }
+        return true;
+    }
+};
 }
 
 // "Lead, Trance, Progressive, Supersaw, Sequence": any order, unknown words are skipped, so newer files still open.
@@ -101,6 +139,29 @@ inline const Tags& builtInTags(int preset) {
     return preset >= 0 && preset < kNumPresets ? all[preset] : none;
 }
 
+// What else a built-in preset may be looked for by (1.17), beside its name and tags: the group it was made for, its instrument, and how it plays. Only searched, never shown.
+inline const std::string& builtInWords(int preset) {
+    static const std::vector<std::string> all = [] {
+        std::vector<std::string> v(kNumPresets);
+        for (int i = 0; i < kNumPresets; ++i) {
+            const Preset& p = kPresets[i]; std::string& s = v[i]; auto add = [&](const char* w) { (s += ", ") += w; };
+            auto at = [&](int k) { for (const auto& [what, value] : p.set) if (what == k) return value; return 0.f; };
+            if (const int k = (int)at(InsModel)) { // the groups of real instruments say less than the instrument
+                add(kInstruments[k]);
+                if (k <= 6) add(k <= 3 ? "electric piano, e-piano" : "acoustic piano"); else if (k == 7 || k == 8 || k == 25 || k == 26) add("acoustic guitar"); else if (k >= 27 && k <= 29) add("electric guitar"); else if (k == 33) add("electric bass");
+            } else if (p.sub) add(p.sub);
+            if (at(SeqMode) > 0) add("arpeggio, arpeggiator"); else if (p.sequence && !*p.pattern) add("lick, riff"); // it opens with a phrase of its own name
+            if (const float k = at(VMode); k > 0) add(k > 1 ? "mono, legato" : "mono");
+            if (at(Glide) > 0) add("glide, portamento");
+            for (int l : {(int)L2Wave, (int)L3Wave}) if (const float wave = at(l), to = at(l + 3); (wave == 2 || wave == 5) && at(l + 1) == 6 && (to == 16 || to == 25)) { add("sidechain, pumping"); break; } // a saw on every beat turns it down
+            s = browse::plain(s);
+        }
+        return v;
+    }();
+    static const std::string none;
+    return preset >= 0 && preset < kNumPresets ? all[preset] : none;
+}
+
 // What the browser shows. In one list any chosen tag will do; across the lists every one must hold.
 struct BrowseFilter {
     uint32_t roles = 0, styles = 0, likes = 0; // bits; 0 = all
@@ -108,13 +169,18 @@ struct BrowseFilter {
     bool recent = false;                       // only what was loaded lately (since 1.11)
     int played = 0;                            // 0 both, 1 played only, 2 sequences only
     bool favourites = false;
-    std::string query;                         // in the name or any tag, letters in any case, with or without their marks
+    std::string query;                         // in the name, any tag or builtInWords(), letters in any case, with or without their marks
     bool any() const { return roles || styles || likes || traits || recent || played || favourites || !query.empty(); }
 };
 enum BrowseList { ByRole, ByStyle, ByLike, ByTrait };
+inline browse::Typed typedWords(const std::string& query) { // the words of our own tags are what they are: "strings" are no Twelve-String
+    return browse::Typed(query, [](const std::string& w) { auto in = [&](const char* const* list, int n) { for (int i = 0; i < n; ++i) if (browse::lower(list[i]).find(w) != std::string::npos) return true; return false; };
+        return in(kCategories, kNumCategories) || in(kStyles, kNumStyles) || in(kLikes, kNumLikes) || in(kTraits, kNumTraits); });
+}
 
+inline std::string searchedIn(const std::string& name, const Tags& t, const std::string& also = {}) { return browse::plain(name) + ", " + browse::lower(tagsText(t)) + also; } // `also`: builtInWords(), an own preset has none
 // `skip`: leave that list out, to count how many each of its tags would show with the others as they are.
-inline bool browseMatch(const std::string& name, const Tags& t, bool favourite, const BrowseFilter& f, int skip = -1) {
+inline bool browseMatch(const std::string& name, const Tags& t, bool favourite, const BrowseFilter& f, int skip = -1, const std::string& also = {}) {
     if (skip != ByRole && f.roles && !(t.role >= 0 && (f.roles >> t.role & 1))) return false;
     if (skip != ByStyle && f.styles && !(t.styles & f.styles)) return false;
     if (skip != ByLike && f.likes && !(t.like >= 0 && (f.likes >> t.like & 1))) return false;
@@ -122,15 +188,7 @@ inline bool browseMatch(const std::string& name, const Tags& t, bool favourite, 
     if (f.played == 1 && t.sequence) return false;
     if (f.played == 2 && !t.sequence) return false;
     if (f.favourites && !favourite) return false;
-    if (!f.query.empty()) {
-        const std::string q = browse::plain(f.query), n = browse::plain(name), tags = browse::lower(tagsText(t)); size_t a = 0; // every word must be found
-        while (a < q.size()) {
-            size_t b = q.find(' ', a); if (b == std::string::npos) b = q.size();
-            const std::string w = q.substr(a, b - a); a = b + 1; if (w.empty()) continue;
-            if (n.find(w) == std::string::npos && tags.find(w) == std::string::npos) return false;
-        }
-    }
-    return true;
+    return f.query.empty() || typedWords(f.query).in(searchedIn(name, t, also));
 }
 
 } // namespace engine

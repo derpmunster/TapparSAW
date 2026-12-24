@@ -76,7 +76,7 @@ public:
     tresult PLUGIN_API setupProcessing(ProcessSetup& s) override { Lock l(m); ins.synth.setSampleRate(s.sampleRate); clearNotes(); return SingleComponentEffect::setupProcessing(s); }
     tresult PLUGIN_API setActive(TBool on) override {
         Lock l(m);
-        if (!on) { for (int i = 0; i < Synth::kVoices; ++i) ins.synth.kill(i); clearNotes(); ins.synth.flush(); }
+        if (!on) { ins.synth.drop(); clearNotes(); }
         return SingleComponentEffect::setActive(on);
     }
 
@@ -96,7 +96,10 @@ public:
         else if (id == kWheel) { if (!knob(1, v, d)) ins.synth.setWheel(v); } // some small keyboards send the wheel's number from a knob
         else if (id == kPedal) pedal(v >= .5f);
         else if (id == kProgram) ins.steps += programs.turn((int)std::lround(v * 127));
-        else if (id >= kCC && id < kCC + 128) { const int cc = (int)(id - kCC); if (!knob(cc, v, d)) { if (cc == 2 || cc == 11) ins.synth.setExpression(cc, v); else if (cc == 121) ins.synth.resetControllers(); } } // breath and expression play the real instruments softer and louder
+        else if (id == kCC + 120) { ins.synth.silence(); for (auto& n : notes) n = {}; ins.unlight(); } // all sound off, a host's panic button: echoes and a phrase on Play too. This one, all notes off and the rest of reset controllers as in the app since 1.17
+        else if (id == kCC + 123) { for (int i = 0; i < Synth::kVoices; ++i) if (notes[i].held || notes[i].sustained) { notes[i].held = notes[i].sustained = false; ins.synth.noteOff(i); } ins.unlight(); } // all notes off
+        else if (id == kCC + 121) { ins.synth.setBend(0); ins.synth.setWheel(0); ins.synth.resetControllers(); pedal(false); } // reset controllers
+        else if (id >= kCC && id < kCC + 128) { const int cc = (int)(id - kCC); if (!knob(cc, v, d) && (cc == 2 || cc == 11)) ins.synth.setExpression(cc, v); } // breath and expression play the real instruments softer and louder
     }
     void play(const Event& e) {
         if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) noteOn(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId, e.noteOn.velocity, e.noteOn.tuning);
@@ -209,7 +212,7 @@ private:
     using Lock = std::lock_guard<std::recursive_mutex>;
     struct Note { int channel = -1, pitch = 0, id = 0; bool held = false, sustained = false; engine::VoiceInput base, now; };
     static constexpr int kPanelChannel = 16; // past the host's 16 channels, so its notes and the window's never mix
-    void clearNotes() { for (auto& n : notes) n = {}; pedalDown = false; ins.unlight(); }
+    void clearNotes() { for (auto& n : notes) n = {}; pedalDown = false; ins.synth.setPedal(false); ins.unlight(); }
     void noteOn(int ch, int pitch, int id, float vel, float cents) {
         engine::VoiceInput in; in.pitchCents = 100.f * pitch + cents; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
         int v = ins.synth.noteOn(in);

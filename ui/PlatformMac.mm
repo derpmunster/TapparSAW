@@ -19,6 +19,7 @@
 #define JOIN2(a, b) a##b
 #define JOIN(a, b) JOIN2(a, b)
 #define TAPPARSAW_FIELD JOIN(TAPPARSAW_VIEW, Field)
+#define TAPPARSAW_SEARCH JOIN(TAPPARSAW_VIEW, Search) // until 1.16 this one had the same name in every plugin of ours: with two of them loaded, one's search box ran the other's code
 
 static std::string u8(NSString* s) { const char* c = [s UTF8String]; return c ? c : ""; }
 static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [s length]; for (NSUInteger i = 0; i < n; ++i) { uint32_t c = [s characterAtIndex:i]; if (c >= 0xD800 && c < 0xDC00 && i + 1 < n) c = 0x10000 + ((c - 0xD800) << 10) + ([s characterAtIndex:++i] - 0xDC00); r += (wchar_t)c; } return r; }
@@ -26,9 +27,12 @@ static std::wstring wideOf(NSString* s) { std::wstring r; const NSUInteger n = [
 // Hands an event to the panel. The host may close the window while a menu or a question of ours is open (PanelGone, Platform.h): then there is nothing left to do.
 template <class Call> static void hand(PanelEvents* ev, Call call) { if (!ev) return; try { call(*ev); } catch (const PanelGone&) {} catch (...) {} } // nor may a mistake of ours end the program it is in
 
-@interface TAPPARSAW_VIEW : NSView { @public PanelEvents* ev; int chosen; PanelWindow::Cursor shape; NSTimer* timer; NSTrackingArea* area; }
+@interface TAPPARSAW_VIEW : NSView { @public PanelEvents* ev; int chosen; PanelWindow::Cursor shape; NSTimer* timer; NSTrackingArea* area; id before; }
 - (void)pick:(id)sender;
 - (void)tick:(NSTimer*)t;
+- (BOOL)ours;
+- (void)look;
+- (void)giveBack;
 - (void)quiet;
 @end
 
@@ -48,7 +52,7 @@ template <class Call> static void hand(PanelEvents* ev, Call call) { if (!ev) re
 @interface TAPPARSAW_SEARCH : NSTextField { @public PanelEvents* ev; }
 @end
 @implementation TAPPARSAW_SEARCH
-- (void)report:(NSNumber*)k { hand(ev, [&](PanelEvents& p) { p.onSearchKey([k intValue]); }); }
+- (void)report:(NSNumber*)k { hand(ev, [&](PanelEvents& p) { p.onKey([k intValue]); }); }
 - (BOOL)control:(NSControl*)c textView:(NSTextView*)t doCommandBySelector:(SEL)s {
     (void)c; (void)t; int k = 0;
     if (s == @selector(moveUp:)) k = PanelEvents::Up; else if (s == @selector(moveDown:)) k = PanelEvents::Down; else if (s == @selector(insertNewline:)) k = PanelEvents::Enter;
@@ -64,7 +68,13 @@ template <class Call> static void hand(PanelEvents* ev, Call call) { if (!ev) re
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { (void)e; return YES; }
 - (BOOL)mouseDownCanMoveWindow { return NO; }
 - (void)drawRect:(NSRect)r { (void)r; if (!ev) return; Gdiplus::Graphics g; [NSGraphicsContext saveGraphicsState]; hand(ev, [&](PanelEvents& p) { p.onPaint(g, true); }); [NSGraphicsContext restoreGraphicsState]; }
-- (void)tick:(NSTimer*)t { (void)t; hand(ev, [](PanelEvents& p) { p.onTimer(); }); }
+- (void)tick:(NSTimer*)t { (void)t; [self look]; hand(ev, [](PanelEvents& p) { p.onTimer(); }); }
+// Whoever has the keys, a view of the host's as a rule, gets them back when one of our boxes is done with them (1.17). Until 1.16 the host's window itself got them, and a host whose view listens for the space bar went without
+// until the next click. `before` may be gone by then: it is only compared with the views that are there, never used before it is found.
+static BOOL holds(NSView* v, id one) { if ((id)v == one) return YES; for (NSUInteger i = 0; i < [[v subviews] count]; ++i) if (holds([[v subviews] objectAtIndex:i], one)) return YES; return NO; }
+- (BOOL)ours { id r = [[self window] firstResponder]; if (![r isKindOfClass:[NSText class]]) return NO; id d = [(NSText*)r delegate]; return [d isKindOfClass:[TAPPARSAW_FIELD class]] || [d isKindOfClass:[TAPPARSAW_SEARCH class]]; } // the text view that a window lends to the box in use
+- (void)look { id r = [[self window] firstResponder]; if ([self ours]) return; before = [r isKindOfClass:[NSView class]] && ![r isKindOfClass:[NSText class]] ? r : nil; }
+- (void)giveBack { NSView* top = self; while ([top superview]) top = [top superview]; [[self window] makeFirstResponder:before && holds(top, before) ? before : nil]; }
 - (void)pick:(id)sender { chosen = (int)[sender tag]; }
 - (void)quiet { ev = nullptr; [timer invalidate]; timer = nil; }
 #ifdef GNUSTEP // has no tracking areas; hovering is not part of the test
@@ -148,21 +158,20 @@ public:
         auto c = [](uint32_t v) { return Gdiplus::Color(255, v >> 16 & 255, v >> 8 & 255, v & 255).ns(); }; [f setTextColor:c(inkWords)]; [f setBackgroundColor:c(inkGround)]; [f setBordered:NO]; [f setBezeled:NO]; [f setDrawsBackground:YES]; [f setFocusRingType:NSFocusRingTypeNone];
     }
     void typeStart(const std::wstring& t, int x, int y, int w, int h) override {
-        typeEnd(); box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
+        typeEnd(); [view look]; box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box]; [box selectText:nil];
     }
-    void searchStart(const std::wstring& t, int x, int y, int w, int h, const std::wstring& cue, bool focus) override {
+    void searchStart(const std::wstring& t, int x, int y, int w, int h, const std::wstring& cue) override {
         searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; ink(search, h); if (inked) { const int line = std::min(h, (int)std::ceil([[search cell] cellSize].height)); [search setFrame:NSMakeRect(x, y + (h - line) / 2, w, line)]; } // one line high, in the middle of the panel's own field
-        [search setStringValue:Gdiplus::nsText(t.c_str())]; if (!cue.empty()) [[search cell] setPlaceholderString:Gdiplus::nsText(cue.c_str())]; [view addSubview:search]; if (focus) [[view window] makeFirstResponder:search];
+        [search setStringValue:Gdiplus::nsText(t.c_str())]; if (!cue.empty()) [[search cell] setPlaceholderString:Gdiplus::nsText(cue.c_str())]; [view addSubview:search];
     }
     std::wstring searchText() const override { return search ? wideOf([search stringValue]) : L""; }
-    void searchBlur() override { if (search && [[view window] firstResponder] == [search currentEditor]) [[view window] makeFirstResponder:nil]; }
+    void searchBlur() override { if (search && [search currentEditor] && [[view window] firstResponder] == [search currentEditor]) [view giveBack]; }
     void searchEnd() override {
-        if (!search) return; TAPPARSAW_SEARCH* s = search; search = nil; s->ev = nullptr; [NSObject cancelPreviousPerformRequestsWithTarget:s]; [s setDelegate:nil];
-        if ([[view window] firstResponder] == [s currentEditor]) [[view window] makeFirstResponder:nil]; [s removeFromSuperview]; [s release];
+        if (!search) return; searchBlur(); TAPPARSAW_SEARCH* s = search; search = nil; s->ev = nullptr; [NSObject cancelPreviousPerformRequestsWithTarget:s]; [s setDelegate:nil]; [s removeFromSuperview]; [s release];
     }
     std::wstring typeEnd() override {
         if (!box) return L"";
-        TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; [[view window] makeFirstResponder:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b removeFromSuperview]; [b release]; return t;
+        TAPPARSAW_FIELD* b = box; box = nil; b->ev = nullptr; const std::wstring t = wideOf([b stringValue]); [NSObject cancelPreviousPerformRequestsWithTarget:b]; if ([view ours] || [[view window] firstResponder] == [view window]) [view giveBack]; [NSObject cancelPreviousPerformRequestsWithTarget:b]; [b removeFromSuperview]; [b release]; return t;
     }
     static NSArray* types(const std::vector<std::string>& e) { NSMutableArray* a = [NSMutableArray array]; for (auto& s : e) [a addObject:[NSString stringWithUTF8String:s.c_str()]]; return a; }
     std::string askOpen(const std::vector<std::string>& ext) override {

@@ -1,5 +1,6 @@
 // Opens the panel in a window, works it with synthetic mouse events and saves pictures. Runs on macOS and on GNUstep.
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 #include <cstdio>
 #include "../ui/MacGdi.h"
 #include "../ui/Panel.h"
@@ -7,6 +8,11 @@ using namespace engine;
 static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
 struct Host : PanelHost { Instrument ins; int edits = 0, dirty = 0, played = -1; void playNote(int n, float vel) override { played = vel > 0 ? n : -1; } Instrument& instrument() override { return ins; } void beginEdit(int) override {} void edit(int p, float n) override { ins.synth.set(p, n); ++edits; } void endEdit(int) override {} void stateChanged() override { ++dirty; } void setMulticore(bool on) override { ins.synth.setMulticore(on); } void resized(int, int) override {} bool usesPitchWheel() const override { return true; } };
 static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s]]; }
+@interface HostKeys : NSView // a view of the host's that has the computer's keys: the space bar starts its song
+@end
+@implementation HostKeys
+- (BOOL)acceptsFirstResponder { return YES; }
+@end
 int main(int argc, char** argv) {
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
     NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 20, 1120, 672) styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]; [w makeKeyAndOrderFront:nil];
@@ -54,6 +60,17 @@ int main(int argc, char** argv) {
         drag({{65, 750}, {65, 720}, {65, 690}}); check(s.wheelNow() > .99f, "the mod wheel follows the mouse"); s.setWheel(0);
         click(1060, 658); pump(.1); check(std::lround([v frame].size.height) == 672, "and the button hides it again");
     }
+    { // the computer's keys: a box borrows them and gives them back to whoever had them (1.17)
+        HostKeys* host = [[HostKeys alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)]; [[w contentView] addSubview:host]; auto box = [&]() -> NSTextField* { for (NSUInteger i = 0; i < [[v subviews] count]; ++i) { id q = [[v subviews] objectAtIndex:i]; if ([q isKindOfClass:[NSTextField class]]) return q; } return nil; };
+        auto type = [&] { [w makeFirstResponder:host]; [v mouseDown:ev(NSLeftMouseDown, 96, 400, NSCommandKeyMask, 1)]; pump(.1); return box() && [box() currentEditor] && [w firstResponder] == [box() currentEditor]; };
+        bool ok = type(); click(700, 60); pump(.1); ok &= !box() && [w firstResponder] == host; check(ok, "after a typed value the keys go back to the host's view");
+        ok = type(); [w makeFirstResponder:nil]; pump(.1); ok &= !box(); HostKeys* other = [[HostKeys alloc] initWithFrame:NSMakeRect(20, 0, 10, 10)]; [[w contentView] addSubview:other]; ok &= type(); [w makeFirstResponder:other]; pump(.1); ok &= !box() && [w firstResponder] == other; check(ok, "and stay where a click on the host took them");
+        auto search = [&] { [w makeFirstResponder:host]; pump(.1); if (box()) [w makeFirstResponder:box()]; pump(.1); return box() && [box() currentEditor] && [w firstResponder] == [box() currentEditor]; };
+        [w makeFirstResponder:host]; click(414, 36); pump(.1); ok = box() && [w firstResponder] == host; ok &= search(); click(420, 163); pump(.1); ok &= [w firstResponder] == host; ok &= search(); click(757, 36); pump(.1); ok &= !box() && [w firstResponder] == host;
+        click(845, 36); click(558, 118); pump(.1); ok &= box() && [w firstResponder] == host; ok &= search(); click(150, 190 + 21 * 3); pump(.1); ok &= [w firstResponder] == host; check(ok, "a search box takes the keys when it is clicked, on Presets and on Axechops, and gives them back after a click elsewhere");
+        ok = search(); [host removeFromSuperview]; [host release]; click(757, 36); pump(.1); ok &= !box() && [w firstResponder] == w; check(ok, "nobody gets them if that view has gone meanwhile"); [other removeFromSuperview]; [other release]; }
+    { // FL's version, the VST3 and other plugins of ours may be loaded together, and Objective-C knows a class by its name alone: ours all have the plugin's own name in them
+        int n = objc_getClassList(nullptr, 0), shared = 0; Class* all = (Class*)std::calloc(n, sizeof(Class)); n = std::min(n, objc_getClassList(all, n)); for (int i = 0; i < n; ++i) if (!std::strncmp(class_getName(all[i]), "TAPPARSAW", 9)) { ++shared; printf("      %s\n", class_getName(all[i])); } std::free(all); check(n > 100 && !shared, "no class of the window has a name that another plugin of ours uses"); }
     p->destroy(); check([[[w contentView] subviews] count] == 0, "closes"); for (int i = 0; i < 20; ++i) { Panel* q = Panel::create([w contentView], h); pump(.04); q->destroy(); } check(true, "20 reopenings"); pump(.2);
     printf("%d failed\n", bad); [w close]; [pool release]; return bad;
 }

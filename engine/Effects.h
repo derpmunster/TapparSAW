@@ -101,21 +101,21 @@ public:
         flush();
     }
     void flush() {
-        for (auto& l : ch) l.clear();
-        for (auto& l : dl) l.clear();
-        for (auto& l : rv) l.clear();
-        for (auto& l : diff) l.clear();
-        for (auto& l : pre) l.clear();
-        for (auto& s : apz) for (float& x : s) x = 0;
-        for (int i = 0; i < 2; ++i) { dx[i] = dF[i] = phFb[i] = dlLp[i] = dlHp[i] = dDc[i] = dHp[i] = dPre[i] = dPost[i] = dHold[i] = dNext[i] = dTone[i] = dTone2[i] = 0; }
-        for (float& x : chLp) x = 0;
-        for (float& x : chAt) x = -1;
-        for (auto& c : echo) for (Echo& e : c) e = Echo();
-        for (float& x : lp) x = 0;
-        for (auto& q : rvShelf) q[0] = q[1] = 0;
+        for (int f = 0; f < kNumFx; ++f) empty(f);
         cabKind = -1; // the cabinet starts afresh too
-        dType = -1; // the next block starts the distortion's memory afresh: its curve integral is not 0 at 0 for every type
-        for (auto& z : eqZ) z = {}; rvIn[0] = rvIn[1] = rvCut[0] = rvCut[1] = 0; rvFresh = true; wasDense = false; dlNow = -1; comp.reset(); rested = true;
+        rested = true;
+    }
+    void empty(int f) { // one effect forgets what went through it
+        auto zero = [](auto&... a) { ((a[0] = a[1] = 0), ...); };
+        switch (f) {
+            case FxDistort: zero(dx, dF, dDc, dHp, dPre, dPost, dHold, dNext, dTone, dTone2); dType = -1; break; // the next block starts its memory afresh: its curve integral is not 0 at 0 for every type
+            case FxPhaser: zero(phFb); for (auto& s : apz) for (float& x : s) x = 0; break;
+            case FxChorus: for (auto& l : ch) l.clear(); for (float& x : chLp) x = 0; for (float& x : chAt) x = -1; break;
+            case FxDelay: for (auto& l : dl) l.clear(); zero(dlLp, dlHp); for (auto& c : echo) for (Echo& e : c) e = Echo(); dlNow = -1; break;
+            case FxReverb: for (auto& l : rv) l.clear(); for (auto& l : diff) l.clear(); for (auto& l : pre) l.clear(); for (float& x : lp) x = 0; for (auto& q : rvShelf) q[0] = q[1] = 0; zero(rvIn, rvCut); rvFresh = true; wasDense = false; break;
+            case FxEq: for (auto& z : eqZ) z = {}; break;
+            default: comp.reset();
+        }
     }
 
     void process(float* L, float* R, int n, const Patch& p, double bpm) {
@@ -123,9 +123,11 @@ public:
         // mixes glide, so automation and preset changes do not click. After silence they are there at once (1.17): until then the first note after another preset was picked came in without its effects,
         // up to 5 dB softer or louder than the next ones for its first 25 ms
         auto ease = [&](float& m, float target) { m += (target - m) * (1 - std::exp(-n / (.01f * sr))); if (m < 1e-4f && target == 0) m = 0; return m; };
-        static const int mixes[kNumFx13] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; bool any = false; if (rested) { rested = false; if (p.clean) { for (int f = 0; f < kNumFx13; ++f) mx[f] = v[mixes[f]]; mx[FxEq] = eqActive(v) ? 1.f : 0.f; comp.wake(v[CMix] > 0); } }
+        static const int mixes[kNumFx13] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; bool any = false, off[kNumFx]; for (int f = 0; f < kNumFx; ++f) off[f] = mx[f] <= 0; if (rested) { rested = false; if (p.clean) { for (int f = 0; f < kNumFx13; ++f) mx[f] = v[mixes[f]]; mx[FxEq] = eqActive(v) ? 1.f : 0.f; comp.wake(v[CMix] > 0); } }
         for (int f = 0; f < kNumFx13; ++f) any |= ease(mx[f], v[mixes[f]]) > 0;
         any |= ease(mx[FxEq], eqActive(v) ? 1.f : 0.f) > 0; if (mx[FxEq] > .9999f) mx[FxEq] = 1;
+        // An effect stands still while its mix is at nothing. When it goes on it starts empty (1.17): until then a delay or a reverb that was automated up from 0 first played the echoes of whatever had sounded when it was last on
+        if (p.clean) for (int f = 0; f < kNumFx; ++f) if (off[f] && mx[f] > 0 && f != FxComp) empty(f);
         const uint32_t want = order; const bool change = want != packOrder(now); if (change && !any) settle();
         for (uint8_t f : now) {
             if (f == FxComp) { comp.process(L, R, n, v, v[CMix] > 0 || mx[f] > 0, mx[f]); continue; }

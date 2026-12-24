@@ -21,6 +21,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -A x64
@@ -53,6 +54,7 @@ jobs:
     # Xcode 16 is the last that Apple supports for macOS 10.15, which is also FL Studio's oldest (Xcode 26 starts at 11). On an Intel machine,
     # because GitHub runs short of the others and drops a job that waits 15 minutes for one. It builds for both kinds of Mac
     runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_16.4.app && xcodebuild -version && sw_vers
@@ -79,9 +81,13 @@ jobs:
         with: { name: mac-window-pictures, path: build/shot_*.png, if-no-files-found: ignore }
   reel:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - run: command -v ffmpeg > /dev/null && python3 -c 'import numpy, scipy.signal' 2> /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg python3-numpy python3-scipy; }
+      - name: ffmpeg, numpy and scipy. A package server that does not answer is asked again after four minutes; once it held up a whole build for an hour
+        run: |
+          have() { command -v ffmpeg > /dev/null && python3 -c 'import numpy, scipy.signal' 2> /dev/null; }
+          for i in 1 2 3; do have && exit 0; sudo dpkg --configure -a; sudo timeout -k 10 240 sh -c 'apt-get update -qq && apt-get install -y -qq ffmpeg python3-numpy python3-scipy' || sleep 10; done; have
       - run: bash dev/reel.sh reel
         env: { RELEASE: '${{ inputs.release }}' }
       - uses: actions/upload-artifact@v4

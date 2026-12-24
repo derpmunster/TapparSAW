@@ -88,18 +88,18 @@ public:
         face.reset(); win.reset(); delete this; }
 
     void onTimer() override { if (previewNote >= 0 && (int32_t)(platform::ticks() - previewUntil) >= 0) previewStop(); show(); if (mic && mic->full()) stopRecording(true); }
-    void onDown(float x, float y, bool shift, bool ctrl, bool twice) override {
-        x /= scale(); y /= scale(); twiceNow = twice; if (handBusy()) up(); if (ctrl) { typeValue(x, y); return; } // the end of the last drag can get lost, when something else takes the mouse
+    void onDown(float x, float y, bool shift, bool ctrl, bool twice) override { // a click beside the search box: the keys go back to playing and to the host, on every page (1.17; until then only on Presets)
+        win->searchBlur(); x /= scale(); y /= scale(); twiceNow = twice; if (handBusy()) up(); if (ctrl) { typeValue(x, y); return; } // the end of the last drag can get lost, when something else takes the mouse
         endTyping(false); if (!twice || !dbl(x, y)) down(x, y, shift);
     }
     void onMove(float x, float y, bool shift) override { move(x / scale(), y / scale(), shift); }
     void onUp() override { up(); }
     void onLeave() override { const bool plain = plainHover(hover) && !overEq; hover = -1; overEq = false; if (plain) show(); else dirty(); }
-    void onRight(float x, float y) override { if (!handBusy()) right(x / scale(), y / scale()); }
+    void onRight(float x, float y) override { win->searchBlur(); if (!handBusy()) right(x / scale(), y / scale()); }
     void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); }
     void onDrop(const std::string& f) override { if (handBusy()) up(); std::string x = fs::u8path(f).extension().u8string(); for (char& c : x) c = (char)std::tolower((unsigned char)c); if (x == ".tapparsaw") addFrom(f); else if (waveOpen()) loadWave(f, editing); else loadFile(f); }
     void onTyped(bool ok) override { endTyping(ok); }
-    void onSearchKey(int k) override { searchKey(k); }
+    bool onKey(int k) override { return (k && key(k)) || host.standalone(); } // the app has no host to hand a key on to
     Area onPaint(Graphics& g, bool fresh) override { return paint(g, fresh); }
 
 private:
@@ -348,7 +348,7 @@ private:
     void refit() { // size and keyboard belong to every open window; the boxes for typing go along with what they stand on
         letGo(); endTyping(false); kbShown = keysShown(host.standalone()); sized = scale(); back.reset(); hover = -1; win->resize(width(), height()); host.resized(width(), height()); placeSearch();
     }
-    void placeSearch() { if (editing == VBrowse) homeSearch(); else if (editing == VSeq && chopPage) chopSearch(false); }
+    void placeSearch() { if (editing == VBrowse) homeSearch(); else if (editing == VSeq && chopPage) chopSearch(); }
     void showKeys(bool on) { gKeys[host.standalone()] = on; platform::remember(host.standalone() ? "App keyboard" : "Keyboard", on); refit(); } // other windows follow at their next look
     void wheelDraw(Graphics& g, const Box& b, float v, bool centred) { // a wheel as a wide slider: a slot, the value, the cap
         if (!inDamage(b)) return; const float span = b.h - 12, y = centred ? b.y + b.h / 2 - v * span / 2 : b.y + b.h - 6 - v * span, from = centred ? b.y + b.h / 2 : b.y + b.h;
@@ -385,7 +385,6 @@ private:
         if (editing == VFx && eq.has(x, y)) { const int k = pointAt(x, y); if (k < 0) return; if (k != eqPick) { eqPick = k; relayout(); } snapshot(); win->capture(true); eqDrag = true; lastX = x; lastY = y; const EqPoint& q = kEqPoints[k]; eqOff[0] = x - pointX(k); eqOff[1] = y - pointY(k); host.beginEdit(q.freq); if (q.gain >= 0) host.beginEdit(q.gain); dirty(); return; }
         if (waveOpen() && plot.has(x, y)) { snapshot(); win->capture(true); drawing = true; lastX = x; lastY = y; anchorX = x; anchorY = y; base = wave; draw(x, y, shift); return; }
         const int b = buttonAt(x, y);
-        if (editing == VBrowse) win->searchBlur(); // a click anywhere else on the window: the keys go back to playing and to the host
         if (b >= 0) { press(b); return; }
         if (editing == VBrowse && browserDown(x, y)) return;
         if (editing == VSeq && chopPage && chopDown(x, y)) return;
@@ -479,7 +478,7 @@ private:
         return -1;
     }
     void right(float x, float y) {
-        if (editing == VBrowse) { win->searchBlur(); if (browserRight(x, y)) return; }
+        if (editing == VBrowse && browserRight(x, y)) return;
         if (buttonAt(x, y) == BName) { presetMenu(); return; } // the quick menu
         if (editing == VCtl && page.has(x, y)) { const int at = hardwareAt(x, y); if (at >= 0 && win->popup({{1, L"Back to the factory number"}}, px(x), px(y)) == 1) controls::number(at, -1); dirty(); return; }
         const int param = paramAt(x, y); if (param < 0 || drag >= 0 || grab >= 0 || drawing || eqDrag) return;
@@ -719,7 +718,7 @@ private:
     int rowOf() const { const int n = presetIndex(); for (int i = 0; i < (int)rows.size(); ++i) if ((rows[i].preset && rows[i].preset == n && ownFile.empty()) || (!rows[i].preset && rows[i].file == ownFile)) return i; return -1; } // the sound that plays now, in all rows
     void showPick() { if (pick < 0) return; if (pick < top) top = pick; if (pick >= top + kBrRows) top = pick - kBrRows + 1; }
     void homeOpen() { loadFavs(); buildRows(); refilter(); showPick(); homeSearch(); } // each time the page shows: own presets may have come or gone
-    void homeSearch() { if (!win) return; inkFields(); openSearch(searchBox(), bf.query, L"Search names and tags", false); } // without the focus: the app's computer keyboard keeps playing
+    void homeSearch() { if (!win) return; inkFields(); openSearch(searchBox(), bf.query, L"Search names and tags"); }
     void endTrying(bool keep) { // Enter keeps what was tried, Esc brings back the sound from before
         if (!keep && browsed) { apply(before); std::memcpy(ins.name, beforeName, sizeof beforeName); ownFile = beforeFile; if (!past.empty()) past.pop_back(); refilter(); showPick(); }
         browsed = false; dirty();
@@ -737,12 +736,12 @@ private:
         if (editing == VBrowse) { tryRow(k); return true; }
         const Row& r = rows[found[k]]; if (r.preset) preset(r.preset); else openPreset(r.file); pick = k; if (hearAll) hear(); return true;
     }
-    void searchKey(int k) {
-        if (editing == VSeq && chopPage) { chopKey(k); return; }
-        if (editing != VBrowse) return;
-        if (k == PanelEvents::Enter) { endTrying(true); return; } if (k == PanelEvents::Escape) { endTrying(false); return; }
-        const int step = k == PanelEvents::Up ? -1 : k == PanelEvents::Down ? 1 : k == PanelEvents::PageUp ? -kBrRows : kBrRows; if (found.empty()) return;
-        tryRow(std::clamp(pick < 0 ? (step > 0 ? 0 : (int)found.size() - 1) : pick + step, 0, (int)found.size() - 1));
+    bool key(int k) { // one of PanelEvents::SearchKey. False: it has no use here
+        if (editing == VSeq && chopPage) { chopKey(k); return true; }
+        if (editing != VBrowse) return false;
+        if (k == PanelEvents::Enter || k == PanelEvents::Escape) { const bool had = browsed; endTrying(k == PanelEvents::Enter); win->searchBlur(); return had; } // done with looking: the keys play again
+        const int step = k == PanelEvents::Up ? -1 : k == PanelEvents::Down ? 1 : k == PanelEvents::PageUp ? -kBrRows : kBrRows; if (found.empty()) return true;
+        tryRow(std::clamp(pick < 0 ? (step > 0 ? 0 : (int)found.size() - 1) : pick + step, 0, (int)found.size() - 1)); return true;
     }
     uint32_t& chipBits(int list) { return list == ByRole ? bf.roles : list == ByStyle ? bf.styles : list == ByLike ? bf.likes : bf.traits; }
     bool chipOn(const Chip& c) const { const uint32_t b = c.list == ByRole ? bf.roles : c.list == ByStyle ? bf.styles : c.list == ByLike ? bf.likes : bf.traits; return (b >> c.i & 1) != 0; }
@@ -876,8 +875,8 @@ private:
         btn[BFlairOn] = {kChX + 52, 352, 56, 24}; btn[BFlairRoll] = {kChX + 112, 352, 96, 24};
     }
     Box chopFind() const { return {72, 464, 200, 26}; }
-    void chopSearch(bool focus = true) { if (!win) return; inkFields(); openSearch(chopFind(), chopQuery, L"", focus); }
-    void openSearch(const Box& s, const std::string& q, const wchar_t* cue = L"", bool focus = true) { win->searchStart(wideText(q.c_str()), px(s.x + 6), px(s.y + 2), px(s.w - 12), px(s.h - 4), cue, focus); } // inside the field that searchField() draws
+    void chopSearch() { if (!win) return; inkFields(); openSearch(chopFind(), chopQuery); } // like the one of Presets it leaves the keys alone until it is clicked: a phrase needs a key to play from (1.17)
+    void openSearch(const Box& s, const std::string& q, const wchar_t* cue = L"") { win->searchStart(wideText(q.c_str()), px(s.x + 6), px(s.y + 2), px(s.w - 12), px(s.h - 4), cue); } // inside the field that searchField() draws
     void pushChops() { ins.synth.setChops(cs); host.stateChanged(); dirty(); }
     int chopRootPc() const { return cs.key >= 0 ? cs.key : chopIsLick(cs.chop) ? kChops[cs.chop].root : 9; } // what a file or the piano roll gets while the keys choose: A, and a lick the key it was written in
     // A preset brought its own lick, or took it away with it (1.16): the page follows.
@@ -910,7 +909,7 @@ private:
     void chopKey(int k) {
         if (k == PanelEvents::Up || k == PanelEvents::Down) chopStep(k == PanelEvents::Up ? -1 : 1);
         else if (k == PanelEvents::PageUp || k == PanelEvents::PageDown) { cs.page = std::clamp(cs.page + (k == PanelEvents::PageUp ? -kChRows : kChRows), 0, std::max(0, (int)chopFound.size() - kChRows)); dirty(); }
-        else if (k == PanelEvents::Enter) { ins.synth.restartChops(); previewStart(); } else if (k == PanelEvents::Escape) { previewStop(); ins.synth.chopDeck(Synth::kDeckStop); }
+        else if (k == PanelEvents::Enter) { ins.synth.restartChops(); previewStart(); } else if (k == PanelEvents::Escape) { previewStop(); ins.synth.chopDeck(Synth::kDeckStop); win->searchBlur(); }
     }
     // A click on a phrase plays it once from A (or the chosen key) when no key is held: the keyboard's own note, let go after one pass.
     void previewStop() { if (previewNote >= 0) { host.playNote(previewNote, 0); previewNote = -1; } }

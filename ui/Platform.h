@@ -29,7 +29,7 @@ struct PanelEvents {
     virtual void onDrop(const std::string& path) = 0;
     virtual void onTyped(bool accepted) = 0;
     enum SearchKey { Up = 1, Down, Enter, Escape, PageUp, PageDown };
-    virtual void onSearchKey(int) {} // a key the search box does not use itself
+    virtual bool onKey(int) { return false; } // one of these from the search box, or any key that reaches the window itself (0: none of these). False: no use for it here, so it is the host's
 };
 
 // The host closed the window while a menu, a question or a file dialog of ours was open (1.17). popup(), askOpen(), askSave() and message() throw it then: the panel is
@@ -47,13 +47,14 @@ struct PanelWindow {
     virtual void resize(int w, int h) = 0;
     virtual int popup(const std::vector<MenuItem>&, int x, int y) = 0; // the chosen id, or 0
     virtual void fieldColours(uint32_t words, uint32_t ground) { (void)words; (void)ground; } // 0xRRGGBB, for the two boxes below: set before they open; the panel then draws their frame itself (1.13)
+    // The computer's keys belong to the host: its space bar starts the song, its letters play notes. Both boxes only borrow them, and give them back to whoever had them (1.17).
     virtual void typeStart(const std::wstring& text, int x, int y, int w, int h) = 0;
     virtual std::wstring typeEnd() = 0;                                // closes the box
-    // A search box that stays while the window is used around it. Its text is read whenever wanted; the keys for moving go to onSearchKey.
-    // cue: shown while it is empty. focus: typing goes there at once (the Presets page leaves the keys to playing, 1.11).
-    virtual void searchStart(const std::wstring& text, int x, int y, int w, int h, const std::wstring& cue = L"", bool focus = true) = 0;
+    // A search box that stays while the window is used around it. Its text is read whenever wanted; the keys for moving go to onKey.
+    // cue: shown while it is empty. It gets the keys by a click: until then they are left to playing and to the host.
+    virtual void searchStart(const std::wstring& text, int x, int y, int w, int h, const std::wstring& cue = L"") = 0;
     virtual std::wstring searchText() const = 0;
-    virtual void searchBlur() = 0; // the keys leave the box, back to the window around it
+    virtual void searchBlur() = 0; // the keys leave the box
     virtual void searchEnd() = 0;
     virtual std::string askOpen(const std::vector<std::string>& extensions) = 0; // "" when cancelled
     virtual std::string askSave(const std::string& folder, const std::string& name, const std::string& extension) = 0;

@@ -47,7 +47,7 @@ struct Blank : PanelWindow { // a window that is not there
     }
     void typeStart(const std::wstring& t, int, int, int, int) override { box = true; inBox = t; }
     std::wstring typeEnd() override { box = false; return inBox; }
-    void searchStart(const std::wstring& t, int, int, int, int, const std::wstring&, bool) override { find = true; inFind = t; } std::wstring searchText() const override { return inFind; } void searchBlur() override {} void searchEnd() override { find = false; }
+    void searchStart(const std::wstring& t, int, int, int, int, const std::wstring&) override { find = true; inFind = t; } std::wstring searchText() const override { return inFind; } void searchBlur() override {} void searchEnd() override { find = false; }
     std::string askOpen(const std::vector<std::string>& e) override { maybeClose(); return dice.one(5) ? "" : someFile(("." + (e.empty() ? std::string("wav") : e[dice.n((int)e.size())])).c_str()); }
     std::string askSave(const std::string&, const std::string&, const std::string& e) override { maybeClose(); return dice.one(4) ? "" : dice.one(9) ? home + "/no such folder/x." + e : home + "/Desktop/" + std::to_string(dice.n(6)) + "." + e; }
     void message(const wchar_t*) override { maybeClose(); }
@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
             case 9: case 10: place(); did("right-click", x / sc, y / sc); ev.onRight(x, y); break;
             case 11: case 12: { place(); const float d = dice.f() * 8 - 4; did("wheel", x / sc, y / sc, d); ev.onWheel(x, y, d, dice.one(4)); break; }
             case 13: ev.onMove(dice.f() * W, dice.f() * H, false); if (dice.one(6)) ev.onLeave(); break;
-            case 14: if (window->find) { window->inFind = kSought[dice.n(9)]; const int k = 1 + dice.n(6); did("search key", (float)k); ev.onSearchKey(k); } break;
+            case 14: { if (window->find) window->inFind = kSought[dice.n(9)]; const int k = dice.n(7); did("key", (float)k); ev.onKey(k); break; } // from the search box, or straight to the window
             case 15: now += 9000; break; // a while without anything
             case 16: if (dice.one(12)) { const std::string f = someFile(dice.one(2) ? ".tapparsaw" : ".wav"); did(("drops " + f.substr(f.size() > 40 ? f.size() - 40 : 0)).c_str()); ev.onDrop(f); } break;
             case 17: if (dice.one(6)) { did("a preset comes from the host"); h->ins.loadPreset(dice.n(kNumPresets)); } else if (dice.one(6)) { const auto d = h->ins.save(); h->ins.load(d.data(), d.size()); did("the host loads the project"); } else { const int q = dice.n(NumParams); h->ins.synth.set(q, dice.f()); did("the host turns", (float)q); } break;

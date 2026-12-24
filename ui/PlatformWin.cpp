@@ -58,18 +58,18 @@ public:
         SetPropW(box, L"old", (HANDLE)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)boxProc));
         font = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(box, WM_SETFONT, (WPARAM)font, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
     }
-    std::wstring typeEnd() override { if (!box) return L""; HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); DestroyWindow(w); DeleteObject(font); return t; }
-    void searchStart(const std::wstring& text, int x, int y, int w, int h, const std::wstring& cue, bool focus) override {
+    std::wstring typeEnd() override { if (!box) return L""; HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); giveBack(w); DestroyWindow(w); DeleteObject(font); return t; }
+    void searchStart(const std::wstring& text, int x, int y, int w, int h, const std::wstring& cue) override {
         searchEnd(); search = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | (fieldBrush ? 0 : WS_BORDER) | ES_LEFT | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
         SetPropW(search, L"old", (HANDLE)SetWindowLongPtrW(search, GWLP_WNDPROC, (LONG_PTR)searchProc));
         searchFont = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(search, WM_SETFONT, (WPARAM)searchFont, 0);
         if (fieldBrush) { HDC dc = GetDC(search); HGDIOBJ was = SelectObject(dc, searchFont); TEXTMETRICW t; GetTextMetricsW(dc, &t); SelectObject(dc, was); ReleaseDC(search, dc); const int line = std::min((int)t.tmHeight, h); SetWindowPos(search, nullptr, x, y + (h - line) / 2, w, line, SWP_NOZORDER | SWP_NOACTIVATE); } // an edit box writes at its top: so it is one line high, in the middle of the panel's own field
         SendMessageW(search, EM_SETSEL, 0, -1);
-        if (!cue.empty()) SendMessageW(search, 0x1501 /* EM_SETCUEBANNER */, TRUE, (LPARAM)cue.c_str()); if (focus) SetFocus(search);
+        if (!cue.empty()) SendMessageW(search, 0x1501 /* EM_SETCUEBANNER */, TRUE, (LPARAM)cue.c_str());
     }
     std::wstring searchText() const override { if (!search) return L""; wchar_t t[80]; GetWindowTextW(search, t, 80); return t; }
-    void searchBlur() override { if (search && GetFocus() == search) { HWND p = GetParent(hwnd); SetFocus(p ? p : hwnd); } } // the host's window, or in the app the window that hands the keys to this one
-    void searchEnd() override { if (!search) return; DestroyWindow(search); search = nullptr; DeleteObject(searchFont); searchFont = nullptr; }
+    void searchBlur() override { if (search) giveBack(search); }
+    void searchEnd() override { if (!search) return; giveBack(search); DestroyWindow(search); search = nullptr; DeleteObject(searchFont); searchFont = nullptr; }
     std::string askOpen(const std::vector<std::string>& ext) override {
         std::wstring pat, filter; for (auto& e : ext) pat += (pat.empty() ? L"*." : L";*.") + w16(e);
         filter = pat; filter.push_back(0); filter += pat; filter.push_back(0); filter.push_back(0);
@@ -113,8 +113,10 @@ private:
             case WM_CTLCOLOREDIT: if (!fieldBrush) break; SetTextColor((HDC)wp, fieldWords); SetBkColor((HDC)wp, fieldGround); return (LRESULT)fieldBrush;
             case WM_TIMER: ev.onTimer(); return 0;
             case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
-            case WM_APP + 1: if ((HWND)lp == search) ev.onSearchKey((int)wp); return 0;
-            case WM_KEYDOWN: { const int k = wp == VK_UP ? PanelEvents::Up : wp == VK_DOWN ? PanelEvents::Down : wp == VK_PRIOR ? PanelEvents::PageUp : wp == VK_NEXT ? PanelEvents::PageDown : wp == VK_RETURN ? PanelEvents::Enter : wp == VK_ESCAPE ? PanelEvents::Escape : 0; if (k) { ev.onSearchKey(k); return 0; } break; } // the arrows go through the Presets list (1.11)
+            case WM_APP + 1: if ((HWND)lp == search) ev.onKey((int)wp); return 0;
+            case WM_KEYDOWN: case WM_KEYUP: // the arrows go through the Presets list (1.11). The rest is the host's, where it hands its keys to this window; it makes the letters of them itself, so WM_CHAR stays here (1.17)
+                if (!ev.onKey(m == WM_KEYDOWN ? keyOf(wp) : 0)) if (HWND p = GetParent(hwnd)) PostMessageW(p, m, wp, lp);
+                break;
             case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: ev.onDown(x, y, shift, ctrl, m == WM_LBUTTONDBLCLK); return 0;
             case WM_MOUSEMOVE: if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; } ev.onMove(x, y, shift); return 0;
             case WM_LBUTTONUP: case WM_CAPTURECHANGED: ev.onUp(); return 0;
@@ -135,11 +137,16 @@ private:
         }
         return m;
     }
+    static int keyOf(WPARAM k) { return k == VK_UP ? PanelEvents::Up : k == VK_DOWN ? PanelEvents::Down : k == VK_PRIOR ? PanelEvents::PageUp : k == VK_NEXT ? PanelEvents::PageDown : k == VK_RETURN ? PanelEvents::Enter : k == VK_ESCAPE ? PanelEvents::Escape : 0; }
+    // Whoever has the keys when a box takes them gets them back: FL Studio's window, or this one in the app. Until 1.16 they fell to this window, and the host's space bar was dead until a click on the host.
+    HWND before = nullptr;
+    static void took(HWND box, HWND from) { if (auto* p = (WinPanel*)GetWindowLongPtrW(GetParent(box), GWLP_USERDATA)) if (from != p->box && from != p->search) p->before = from; }
+    void giveBack(HWND from) { for (HWND w : {before, GetParent(hwnd), hwnd}) if (GetFocus() == from && IsWindowVisible(w)) SetFocus(w); } // where a click has taken them elsewhere, they stay there
     static LRESULT CALLBACK searchProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         auto old = (WNDPROC)GetPropW(w, L"old");
         if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
-        if (m == WM_KEYDOWN) { const int k = wp == VK_UP ? PanelEvents::Up : wp == VK_DOWN ? PanelEvents::Down : wp == VK_RETURN ? PanelEvents::Enter : wp == VK_ESCAPE ? PanelEvents::Escape : wp == VK_PRIOR ? PanelEvents::PageUp : wp == VK_NEXT ? PanelEvents::PageDown : 0;
-            if (k) { PostMessageW(GetParent(w), WM_APP + 1, k, (LPARAM)w); return 0; } }
+        if (m == WM_SETFOCUS) took(w, (HWND)wp);
+        if (m == WM_KEYDOWN) if (const int k = keyOf(wp)) { PostMessageW(GetParent(w), WM_APP + 1, k, (LPARAM)w); return 0; }
         if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
         if (m == WM_NCDESTROY) RemovePropW(w, L"old");
         return CallWindowProcW(old, w, m, wp, lp);
@@ -149,6 +156,7 @@ private:
         if (m == WM_GETDLGCODE) return DLGC_WANTALLKEYS;
         if (m == WM_KEYDOWN && (wp == VK_RETURN || wp == VK_ESCAPE)) { PostMessageW(GetParent(w), WM_APP, wp == VK_RETURN, (LPARAM)w); return 0; }
         if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
+        if (m == WM_SETFOCUS) took(w, (HWND)wp);
         if (m == WM_KILLFOCUS) PostMessageW(GetParent(w), WM_APP, 0, (LPARAM)w);
         if (m == WM_NCDESTROY) RemovePropW(w, L"old");
         return CallWindowProcW(old, w, m, wp, lp);

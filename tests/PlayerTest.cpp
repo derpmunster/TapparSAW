@@ -67,6 +67,15 @@ int main() {
     { Rig r; r.p->midi(msg(0x90, 69, 100)); r.p->midi(msg(0x91, 76, 100)); r.run(4800); r.p->midi(msg(0xB0, 123, 0)); r.run(96000);
       check(rms(r.out, r.at() - 4800, 4800) < 1e-4, "All notes off lets every note go"); }
 
+    { // a panic button ends everything at once, what needs no key too: a phrase on Play, an arpeggio on Hold, a pedal's notes, a strum (1.17)
+      bool ok = true; for (int mode = 0; mode < 4; ++mode) { Rig r; Synth& s = r.p->ins.synth; if (mode == 0) { ChopSettings c; c.on = 1; c.chop = 3; s.setChops(c); s.chopDeck(Synth::kDeckPlay); } if (mode == 1) for (int k : {SeqOn, SeqMode, ArpHold}) s.set(k, 1); if (mode == 2) s.set(ARel, 1);
+          if (mode == 3) for (int k = 0; k < kNumPresets; ++k) if (!std::strcmp(kPresets[k].name, "Campfire Strum")) r.p->ins.loadPreset(k);
+          if (mode == 2) r.p->midi(msg(0xB0, 64, 127)); if (mode) for (int k : {45, 52, 57}) r.p->midi(msg(0x90, k, 100)); r.run(12000); if (mode < 3) for (int k : {45, 52, 57}) r.p->midi(msg(0x80, k)); r.run(12000); const double before = rms(r.out, r.at() - 9600, 9600);
+          r.p->midi(msg(0xB0, 120)); r.run(480); r.run(48000); const double after = rms(r.out, r.at() - 48000, 48000); r.p->midi(msg(0xB0, 64, 0)); if (mode != 1) { r.p->midi(msg(0xB0, 120)); r.p->midi(msg(0x90, 57, 100)); r.run(4800); ok &= rms(r.out, r.at() - 2400, 2400) > .002; } printf("      %s: %.4f, from a hundredth of a second after All sound off %.7f\n", mode == 0 ? "a phrase on Play" : mode == 1 ? "an arpeggio on Hold" : mode == 2 ? "notes on the pedal" : r.p->ins.name, before, after); ok &= before > .003 && after < 1e-9; }
+      check(ok, "All sound off ends a phrase on Play, an arpeggio on Hold, notes on the pedal and a strum, and a key pressed with it plays"); }
+
+    { Rig r; r.p->midi(msg(0xB0, 64, 127)); r.run(960); const bool down = r.p->ins.synth.footDown(); r.p->start(44100); r.run(960); check(down && !r.p->ins.synth.footDown(), "a new output finds the pedal up, for the pianos' strings too"); }
+
     { Rig r; const double then = Player::now() - 2; for (int k = 40; k < 64; ++k) { r.p->midi(msg(0x90, k, 110), then); r.p->midi(msg(0x80, k), then); } r.p->midi(msg(0xE0, 127, 127), then); r.p->midi(msg(0x90, 69, 110), then); r.run(9600); const double late = rms(r.out, 0, 9600);
       r.p->midi(msg(0x90, 69, 100)); r.run(24000); const size_t from = r.at() - 8192; printf("      after two seconds without an output: old notes %.5f, a new one bent up %.3f, unbent %.4f\n", late, level(r.out, 493.88, from, 8192), level(r.out, 440, from, 8192));
       check(late < 1e-6 && level(r.out, 493.88, from, 8192) > 10 * level(r.out, 440, from, 8192), "notes that waited for an output stay silent, the bend that came with them counts");
@@ -103,7 +112,7 @@ int main() {
       std::atomic<int> next{0}; std::vector<std::thread> t; for (unsigned c = 0; c < std::max(1u, std::thread::hardware_concurrency()); ++c) t.emplace_back([&] {
           auto p = std::make_unique<Player>(); p->start(24000); Synth& s = p->ins.synth; Buf out(960); auto run = [&](int blocks) { for (int b = 0; b < blocks; ++b) { sounding = true; p->render(out.data(), 480, 2); sounding = false; } };
           for (int k; (k = next++) < kNumPresets + kNumChops;) { if (k < kNumPresets) { if (k % 3) continue; p->ins.loadPreset(k); } else { ChopSettings a; a.on = 1; a.chop = k - kNumPresets; a.flair = k & 1; s.set(SeqOn, 0); s.setChops(a); }
-              s.setTempo(300); p->midi(msg(0x90, 45, 100)); p->midi(msg(0x90, 57, 80)); run(15); p->midi(msg(0xB0, 1, k & 127)); run(30); p->midi(msg(0x80, 45, 0)); p->midi(msg(0x80, 57, 0)); run(5); } });
+              s.setTempo(300); p->midi(msg(0x90, 45, 100)); p->midi(msg(0x90, 57, 80)); run(15); p->midi(msg(0xB0, 1, k & 127)); run(30); p->midi(msg(0x80, 45, 0)); p->midi(msg(0x80, 57, 0)); run(5); if (k & 1) { p->midi(msg(0xB0, 120, 0)); run(1); } } });
       for (auto& x : t) x.join(); printf("      %d presets and %d phrases: %d requests for memory\n", kNumPresets / 3, kNumChops, asked.load()); check(asked == 0, "making sound never asks the system for memory"); }
 
     return bad;

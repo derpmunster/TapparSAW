@@ -727,6 +727,9 @@ int main(int argc, char** argv) {
         ChopSettings c = h.s.chops(); c.on = 0; h.s.setChops(c); h.run(48000); const bool off = h.s.chopDeckState() == Synth::kDeckStop && !h.s.anyActive();
         check(on > .005 && moved > 0 && off, "a key played meanwhile leads and lets go without stopping it; switching Axechops off stops it");
         Chop z(lead); z.run(48000 * 6); const double asleep = rms(z.L, z.L.size() - 4800, 4800); z.s.chopDeck(Synth::kDeckPlay); z.run(9600); check(asleep == 0 && rms(z.L, z.L.size() - 4800, 4800) > .005, "Play wakes a synth that went to sleep");
+        Chop x(lead), y(lead); for (Chop* q : {&x, &y}) { q->s.chopDeck(Synth::kDeckPlay); q->run(24000); } y.s.chopDeck(Synth::kDeckPause); y.run(24000); const float place = y.s.chopPosition(); for (Chop* q : {&x, &y}) { q->s.setSampleRate(48000); q->run(24000); } // an export at another rate, or a new output for the app (1.17)
+        const double goes = rms(x.L, x.L.size() - 9600, 9600), rests = rms(y.L, y.L.size() - 9600, 9600); y.s.chopDeck(Synth::kDeckPlay); y.run(256); printf("      after a new sample rate: on Play %.4f, on Pause %.6f, which goes on at beat %.2f of %.2f\n", goes, rests, y.s.chopPosition(), place);
+        check(goes > .005 && rests < 1e-6 && place > 0 && std::fabs(y.s.chopPosition() - place) < .05f, "a new sample rate leaves a phrase on Play playing, and one on Pause at its place");
       }
       { Chop a(lead); ChopSettings c = a.s.chops(); c.hold = 1; a.s.setChops(c); const int k = a.on(60); a.run(24000); a.s.noteOff(k); a.run(48000); const double held = rms(a.L, 48000, 24000); c.hold = 0; a.s.setChops(c); a.run(48000 * 2); check(held > .01 && !a.s.anyActive(), "Hold keeps it going, and switching Hold off lets go"); }
       { auto i = std::make_unique<Instrument>(), j = std::make_unique<Instrument>(); ChopSettings c; c.on = 1; c.chop = 123; c.key = 4; c.scale = 3; c.octave = -1; c.speed = 2; c.swing = 40; c.loose = 1; c.hold = 1; c.flair = 1; c.seed = 777; c.part[2] = {8, 4, 1, 90}; c.genre = 2; i->synth.setChops(c);
@@ -914,6 +917,11 @@ int main(int argc, char** argv) {
       Rig r; r.plain(); r.set(O1Voices, 7); r.s.set(O1Detune, .4f); r.s.set(O1Mix, .8f); r.set(ARel, 20); double lo = 99, hi = -99;
       for (int k = 0; k < 8; ++k) { const size_t o = r.L.size(); int v = r.s.noteOn(Rig::note(57)); r.run(9600); r.s.noteOff(v); r.run(24000 + 997 * k); double l = -99; for (size_t i = o; i + 2400 < o + 12000; i += 240) l = std::max(l, db(rms(r.L, i, 2400))); lo = std::min(lo, l); hi = std::max(hi, l); }
       printf("      the same note eight times: %.2f dB apart\n", hi - lo); check(hi - lo < 2, "the same note starts as loud every time"); }
+    { // a delay or a hall that goes on again starts empty (1.17). Until then one that was automated up from 0 first played the echoes of whatever had sounded when it was last on, however long ago
+      auto again = [](int mix, bool now) { Rig r; r.plain(); r.s.taps = now; r.set(DlTime, 5); r.set(DlFeed, .8f); r.set(RvDecay, 6); r.set(ARel, 5); r.set(mix, .6f); const int k = r.s.noteOn(Rig::note(57)); r.run(14400); r.s.noteOff(k); r.run(19200); const size_t at = r.L.size(); r.set(mix, 0); r.run(24000); r.set(mix, .6f); r.run(72000);
+          return std::array<double, 2>{db(rms(r.L, at - 9600, 9600)), db(rms(r.L, at + 24000, 72000))}; };
+      bool ok = true; for (int mix : {DlMix, RvMix}) { const auto now = again(mix, true), then = again(mix, false); printf("      %s rings at %.0f dB; its mix at 0 for half a second and up again: %.0f dB, in a project from before 1.17 %.0f\n", mix == DlMix ? "a delay" : "a reverb", now[0], now[1], then[1]); ok &= now[0] > -40 && now[1] < -100 && then[1] > -50; }
+      check(ok, "a delay or a reverb that goes on again starts empty, and in an older project as it did"); }
     { // the reverb is dense: no single echoes after the first moments
       Rig r; r.plain(); r.set(ADec, 1); r.set(ASus, 0); r.set(ARel, 1); r.set(RvMix, 1); r.set(RvDecay, 3); r.set(RvSize, .8f); int v = r.s.noteOn(Rig::note(81)); r.run(240); r.s.noteOff(v); r.run(48000);
       double m2 = 0, m4 = 0; const size_t a = 9600, n = 14400; for (size_t i = a; i < a + n; ++i) { const double x = r.L[i]; m2 += x * x; m4 += x * x * x * x; } const double kurt = m4 * n / (m2 * m2);

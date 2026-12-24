@@ -83,6 +83,28 @@ static void reopen(int set, int clear) { // the project saved and opened again, 
     t->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(t, FALSE); t->Release();
 }
 
+// The computer's keys belong to FL Studio: its space bar starts the song, its letters play notes. A box of ours borrows them while something is typed and gives them back to whoever had them.
+// Until 1.16 they stayed with our window after a typed value, and with the search box for as long as the Axechops page was open. A key that reaches our window and has no use there goes on to FL's (1.17).
+static int typed[256], letters = 0;
+static LRESULT CALLBACK deskProc(HWND w, UINT m, WPARAM wp, LPARAM lp) { if (m == WM_KEYDOWN) ++typed[wp & 255]; if (m == WM_CHAR) ++letters; return DefWindowProcA(w, m, wp, lp); }
+static void keys(TFruityPlug* p) {
+    WNDCLASSA c{}; c.lpfnWndProc = deskProc; c.lpszClassName = "K"; RegisterClassA(&c);
+    HWND desk = CreateWindowA("K", "FL", WS_POPUP | WS_VISIBLE, 0, 0, 1200, 740, 0, 0, 0, 0), frame = CreateWindowA("K", "", WS_CHILD | WS_VISIBLE, 0, 0, 1120, 672, desk, 0, 0, 0), song = CreateWindowA("K", "", WS_CHILD | WS_VISIBLE, 0, 690, 200, 40, desk, 0, 0, 0);
+    p->Dispatcher(FPD_ShowEditor, 0, (intptr_t)frame); HWND e = p->EditorHandle; SetForegroundWindow(desk); pump(60);
+    auto box = [&] { return GetWindow(e, GW_CHILD); }; auto taken = [&] { pump(30); return box() && GetFocus() == box(); }; auto back = [&](HWND to) { pump(30); const bool ok = GetFocus() == to; if (!ok) printf("      the keys are with %s\n", GetFocus() == e ? "our window" : GetFocus() == box() ? "our box" : GetFocus() == frame ? "the frame around it" : "nobody"); return ok; };
+    auto type = [&] { SetFocus(song); SendMessageA(e, WM_LBUTTONDOWN, MK_LBUTTON | MK_CONTROL, MAKELPARAM(96, 400)); SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(96, 400)); return taken(); };
+    click(e, 757, 36); pump(30); bool ok = type(); if (box()) { SetWindowTextA(box(), "900 Hz"); SendMessageA(box(), WM_KEYDOWN, VK_RETURN, 0); } ok &= back(song) && !box(); // a value on the Synth page
+    ok &= type(); if (box()) SendMessageA(box(), WM_KEYDOWN, VK_ESCAPE, 0); ok &= back(song); ok &= type(); click(e, 700, 60); ok &= back(song); check(ok, "after a typed value the keys go back to FL: Enter, Esc or a click beside it");
+    ok = type(); SetFocus(desk); ok &= back(desk) && !box(); check(ok, "and stay where a click on FL itself took them");
+    auto search = [&] { SetFocus(song); if (box()) { SendMessageA(box(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(20, 5)); SendMessageA(box(), WM_LBUTTONUP, 0, MAKELPARAM(20, 5)); } return taken(); };
+    SetFocus(song); click(e, 414, 36); ok = back(song) && box(); ok &= search(); click(e, 420, 163); ok &= back(song); ok &= search(); SendMessageA(box(), WM_KEYDOWN, VK_RETURN, 0); ok &= back(song); ok &= search(); SendMessageA(box(), WM_KEYDOWN, VK_ESCAPE, 0); ok &= back(song);
+    ok &= search(); click(e, 757, 36); ok &= back(song) && !box(); check(ok, "the search box of Presets gives them back after a click elsewhere, Enter, Esc and another tab");
+    SetFocus(song); click(e, 845, 36); click(e, 558, 118); ok = back(song) && box(); ok &= search(); click(e, 150, 190 + 21 * 3); ok &= back(song); click(e, 150, 190 + 21 * 3); ok &= search(); SendMessageA(box(), WM_KEYDOWN, VK_ESCAPE, 0); ok &= back(song); check(ok, "the Axechops page leaves the keys to playing until its search box is clicked, and a click on a phrase gives them back");
+    click(e, 184, 114); click(e, 757, 36); pump(30); auto press = [&](int k, int scan) { std::fill(typed, typed + 256, 0); letters = 0; SetFocus(e); PostMessageA(e, WM_KEYDOWN, k, 1 | scan << 16); PostMessageA(e, WM_KEYUP, k, 1 | scan << 16 | 3u << 30); pump(40); return typed[k]; };
+    const int space = press(VK_SPACE, 0x39), made = letters, down = press(VK_DOWN, 0x50); click(e, 414, 36); pump(40); const int inList = press(VK_DOWN, 0x50); printf("      a host that hands its keys to our window gets back: space %d (%d as a letter), Down %d, Down with the list of presets %d\n", space, made, down, inList);
+    check(space == 1 && made == 1 && down == 1 && inList == 0, "a key our window has no use for goes on to FL, once"); p->Dispatcher(FPD_ShowEditor, 0, 0); DestroyWindow(desk);
+}
+
 int main(int argc, char** argv) {
     const char* dir = argc > 2 ? argv[2] : nullptr;
     if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
@@ -431,7 +453,8 @@ int main(int argc, char** argv) {
             (spot[k][2] ? rclick : click)(b, spot[k][0], spot[k][1]); pump(80); gone &= !other->EditorHandle && !IsWindow(b); other->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w2); b = other->EditorHandle; pump(30); }
         check(gone, "FL can close the window while one of its menus is open"); RedrawWindow(b, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); other->DestroyObject(); DestroyWindow(w2); plug->Dispatcher(FPD_ShowEditor, 0, 0);
     }
-    
+    { TFruityPlug* other = make(&h, 46); keys(other); other->DestroyObject(); }
+
     bool fin = true; float pk = 0; for (float x : out) { fin &= std::isfinite(x); pk = std::max(pk, std::fabs(x)); } check(fin && pk <= 2.01f, "output stays finite and limited");
     plug->DestroyObject(); check(locks == 0, "shared mix lock always released"); FreeLibrary(dll); printf("%d failed\n", bad); return bad;
 }

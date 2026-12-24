@@ -122,6 +122,22 @@ The sound goes through Windows audio in shared mode, so other programs can play 
 
 In the help table at the end, the row "The standalone app makes no sound" begins: Read its title bar: it says when the audio output is missing or when another program has it to itself.
 
+## The computer's keys (three places)
+
+In "Playing from the computer keyboard", instead of "While you type in the search box, a name or a value, the keys type instead of playing. Click anywhere else to play again.": While you type in a search box, a name or a value, the keys type instead of playing. Press Enter or Esc, or click anywhere else, to play again.
+
+In the chapter on the Presets page, instead of "Click a preset in the list to try it, and use the up and down arrow keys to step through the list.": Click a preset in the list to try it. To step through the list with the keyboard, click into the search box and use the up and down arrow keys; Enter keeps the sound and gives the keys back to your music program.
+
+In "Finding a phrase" on the Axechops page, instead of "Up and Down step through the list": Click into Search and Up and Down step through the list. The page itself leaves the keys to playing.
+
+## When something keeps sounding (a row in the help table at the end)
+
+| A note or an echo goes on and on | Press the stop or panic button of your music program, or of your keyboard. All sound off ends every note, echo, arpeggio and phrase at once. A phrase on **Play** also stops with **Stop** on the Axechops page |
+
+## Automating an effect's Mix (in the chapter on effects, after the paragraph on the order)
+
+A **Mix** at 0 switches an effect off, and it needs no processor time then. When you bring the Mix up again, by hand or in automation, the effect starts empty: a delay echoes only what you play from then on.
+
 ## Projects from older versions
 
 They open and sound as they did. Three things to know:

@@ -40,7 +40,13 @@ public:
 
     static inline std::atomic<int> rescued{0}; // how often startOver() was needed, in all synths: the tests want none
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; rested = true; sounds = waits = false; dark = 0; std::fill(late, late + kAll, false); patch.hand = &fretHand; fretHand.clear(); shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); pianoCase.prepare(s); guitarChamber.prepare(s); for (auto& v : voices) v.active = false; for (bool& e : early) e = false; arp = Arp{}; chop = ChopRun{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = false; }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); pianoCase.prepare(s); guitarChamber.prepare(s); drop(); }
+    // Everything that sounds ends without a fade, and no key is held: for when nobody hears it, because the host switches the plugin off or changes the sample rate. Nothing of it is left when it is on again: until 1.16
+    // the first moment of an export could begin with a click of up to -21 dB. A phrase on Play goes on, so a song that is exported at another rate than it is played at has it too (1.17).
+    void drop() {
+        flush(); rested = true; sounds = waits = false; dark = 0; fretHand.clear(); std::fill(late, late + kAll, false); for (auto& v : voices) v.active = false; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = early[i] = false;
+        arp = Arp{}; const int deck = chop.deck; const double kept = chop.kept; chop = ChopRun{}; chop.deck = deck; chop.kept = kept; hearOns = 0;
+    }
     double sampleRate() const { return patch.sr; }
     void setTempo(double b) { if (b > 1 && b < 1e4) bpm = b; }
     void setBend(float amount) { if (std::isfinite(amount)) bend = amount; } // -1..1 of the bend range. Any thread: the window's wheels move them too
@@ -55,7 +61,7 @@ public:
     float takePeak(int c) { return peak[c].exchange(0); } // loudest sample since the last call, for the meter
     static constexpr int kScope = 4096; uint32_t scopeAt() const { return scopeW.load(std::memory_order_acquire); } // the last samples that left the synth, for the picture behind the equalizer
     void readScope(float* to) const { const uint32_t w = scopeAt(); for (int i = 0; i < kScope; ++i) to[i] = scope[(w + (uint32_t)i) & (kScope - 1)].load(std::memory_order_relaxed); }
-    void flush() { fx.flush(); bank.reset(); low.reset(); pianoCase.clear(); guitarChamber.clear(); }
+    void flush() { fx.flush(); bank.reset(); low.reset(); pianoCase.clear(); guitarChamber.clear(); over = 1; for (int c = 0; c < 2; ++c) lowS[c] = rest[c] = tilt[c][0] = tilt[c][1] = 0; } // every stage after the voices, the last ones too since 1.17
 
     // A whole new sound while the old one still rings (1.17): a preset, a project or an undo step. It comes from another thread, knob by knob, and the old sound's filters, echoes and loudness under the new knobs
     // could burst or click for a moment. Whoever brings one holds a Change until all of it is there. Meanwhile the old knobs stay and the old sound fades out, within 5 ms; then the audio thread takes
@@ -220,6 +226,13 @@ public:
         early[i] = false; if (isKey[i] || arpSounds(i)) { isKey[i] = keyDown[i] = false; lay(i); arpTidy(); return; }
         if (voices[i].active && !voices[i].parked && !voices[i].releasing()) { if (chords() || voices[i].orphan) handOver(i); else giveBack(i); }
         lay(i); alone();
+    }
+    // MIDI's "all sound off", controller 120, which a panic button sends. Audio thread only. Every key, a strum, an arpeggio on Hold, a phrase, also one on Play, and what still echoes fades out within 5 ms, the way one
+    // sound makes room for the next (see Change), and a key pressed after it plays (1.17).
+    void silence() {
+        hearStop(); chop = ChopRun{}; arp = Arp{}; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = early[i] = false;
+        for (auto& v : voices) { if (!sounds || v.parked) v.active = false; else if (v.active) v.release(); }
+        if (sounds) change.fetch_or(1, std::memory_order_acq_rel); else flush();
     }
     bool active(int i) const { return voices[i].active; }
     bool anyActive() const { for (auto& v : voices) if (v.active) return true; return false; }
@@ -715,7 +728,7 @@ private:
     }
     // A sample that is no number stays in every filter it goes through, here and in the host's whole mixer. No way to one is known; should there be one, everything that sounds ends in that block, and the next key plays.
     void startOver() {
-        ++rescued; flush(); fx.wake(); rested = true; over = 1; for (int c = 0; c < 2; ++c) lowS[c] = rest[c] = tilt[c][0] = tilt[c][1] = 0; lean[0] = lean[1] = lean[3] = 1; lean[2] = 0; lowAmt = gain = 0;
+        ++rescued; flush(); fx.wake(); rested = true; lean[0] = lean[1] = lean[3] = 1; lean[2] = 0; lowAmt = gain = 0;
         fretHand.clear(); std::fill(late, late + kAll, false);
         for (auto& v : voices) v.active = false; for (int i = 0; i < kVoices; ++i) isKey[i] = keyDown[i] = early[i] = false; arp = Arp{}; chop = ChopRun{};
     }
@@ -734,7 +747,7 @@ private:
     // note; but a synth's note starts from the loudness it had, so a slow pad is there at once. What was fading away, and what a strum or the arpeggiator had added, belonged to the old sound.
     void take() {
         const bool phrase = chop.was; chopTake(); hearTake(); const bool goesOn = phrase && chopsOn(); // a phrase of your own plays on, in time
-        jump(); flush(); fx.wake(); bank.trigger(); fresh = rested = true; over = 1; for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; } for (int c = 0; c < 2; ++c) lowS[c] = rest[c] = tilt[c][0] = tilt[c][1] = 0;
+        jump(); flush(); fx.wake(); bank.trigger(); fresh = rested = true; for (int o = 0; o < kOscs; ++o) { blend[o] = 0; keys[o] = 0; }
         const int model = modelNow(); const bool holds = arpOn() && norm[ArpHold] > .5f; struct Key { int slot; uint32_t age; bool up, tap; Voice::Level level; } key[kVoices]; int n = 0; bool sings = false;
         for (int i = 0; i < kAll; ++i) { Voice& v = voices[i]; late[i] = false; if (!v.active) continue;
             if (goesOn && i < kChopEnd && (i >= kVoices ? !v.releasing() : (bool)isKey[i])) { if (i >= kVoices) { v.renew(model); sings = true; } continue; }

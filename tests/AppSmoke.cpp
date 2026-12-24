@@ -80,6 +80,14 @@ int main() {
         printf("      tempo %.1f after typing 96\n", tempoSetting() / 10.); check(tempoSetting() == 960, "a double-click on it takes a typed tempo");
     }
 
+    { // the Axechops page leaves the computer keyboard to playing: its search box has it only after a click into it (1.17). A real key, so that it goes wherever the keys go now; the keyboard strip shows what sounds
+        auto real = [](WORD scan, bool down) { INPUT i{}; i.type = INPUT_KEYBOARD; i.ki.wScan = scan; i.ki.dwFlags = KEYEVENTF_SCANCODE | (down ? 0 : KEYEVENTF_KEYUP); SendInput(1, &i, sizeof i); };
+        auto strip = [&] { const auto all = picture(w); return std::vector<uint32_t>(all.begin() + (size_t)(H * scale + 2) * c.right, all.end()); };
+        SetForegroundWindow(w); click(panel, scale, 845, 36); Sleep(500); click(panel, scale, 558, 118); Sleep(1500); const auto still = strip(); int most = 0; real(0x2C, true); for (int i = 0; i < 8; ++i) { Sleep(200); most = std::max(most, differ(still, strip())); }
+        real(0x2C, false); Sleep(3000); const int off = differ(still, strip()); printf("      Axechops page: %d pixels of the keyboard changed while Z was held, %d after\n", most, off); check(most > 200 && off < most / 4, "on the Axechops page a key of the computer keyboard plays the phrase at once");
+        click(panel, scale, 184, 114); Sleep(500);
+    }
+
     click(panel, scale, 526, 36); Sleep(1500); // the next preset
     SetForegroundWindow(w); click(panel, scale, 1070, 36); Sleep(1500); for (int i = 0; i < 4; ++i) press(VK_DOWN); press(VK_RETURN); Sleep(500); // Settings > Tempo
     for (WORD k : {(WORD)'1', (WORD)'3', (WORD)'2', (WORD)VK_RETURN}) press(k); Sleep(500);

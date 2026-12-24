@@ -584,3 +584,12 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Test scripts** (`dev/*test.sh`, `dev/build*.sh`) take the old program away first: a test that did not compile was run as it was before, and passed.
 - GitHub's Windows has no `unzip` in its shell; `dev/pluginval.sh` uses Windows' own `tar`.
 - Tests: FL window 163, Mac window 57, VST3 33 and the validator's 47, Carla 3 × 31, pluginval at level 10 twice, the app's player 22 and the app 31, 13,800 random events under the sanitizers, and after the repairs 1,859 places and 64,000 random events with the same picture.
+
+### 2026-12-24, 15:48 to 16:20 UTC: a crash on a real Windows, and tests that see more
+
+- **GitHub's real Mac** passes the new drawing in full: the pictures drawn in parts and whole on every page, and pluginval twice more.
+- **GitHub's real Windows stopped in the window test** with nothing but "SegFault". The test says where a crash was from now on: the place in its module, the names and the lines on the way there. It was the test itself: the new check of ten pages read the plain sound once more from a stream that had been given back 55 checks earlier. Wine leaves such memory as it was, so it passed here. The plugin was not at fault.
+- **What an open window costs on a real Windows** while a chord sounds, in % of a core at thirty pictures a second: .2 on Presets, Synth, a wave, Unison, Sequence and Arpeggiator, .5 on Axechops, .6 on Morph, 1.8 on FX, 2.9 on the bands. A window nobody sees: two millionths of a second for each tick, however long it lasts. A hundred windows and thirty channels later: 31 handles before and after, and the same memory.
+- **Freed memory is marked here too** (`dev/mark.sh`): Wine fills it with FEEEFEEE and new memory with BAADF00D when a program's `GlobalFlag` asks for it. With the marks: FL window 163, VST3 33 and the validator's 47, app 31, Carla 3 × 31, pluginval twice; nothing found.
+- **A quick look at Windows alone** (the workflow's "look"): the window's tests on GitHub's Windows, as they are and with a wall behind every piece of memory.
+- **A program change that a host sends by itself.** Other makers report that Cubase picks a program number once more after it has opened a project, which throws the project's sound away. TapparSAW offers no program list to a host, only its own reading of a keyboard's program change, by a number that hosts don't ask for: nothing to repair.

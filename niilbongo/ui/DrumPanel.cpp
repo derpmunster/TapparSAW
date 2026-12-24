@@ -167,7 +167,8 @@ class DrumPanelImpl : public DrumPanel, public PanelEvents {
     template <class F> static void event(F f) { try { f(); } catch (const Gone&) {} }
     int popup(const std::vector<MenuItem>& m, int x, int y) { return wait([&] { return win->popup(m, x, y); }); }
     void message(const wchar_t* t) { wait([&] { win->message(t); return 0; }); told = true; }
-    void dragFile(const std::string& f) { wait([&] { win->dragFile(f); return 0; }); }
+    void dragFile(const std::string& f) { handedOut() = f; wait([&] { win->dragFile(f); return 0; }); }
+    static std::string& handedOut() { static std::string f; return f; } // the file that was dragged out of one of our windows last
     std::string askOpen(const std::vector<std::string>& kinds) { return wait([&] { return win->askOpen(kinds); }); }
 
 public:
@@ -205,7 +206,9 @@ public:
     void onDown(float x, float y, bool, bool ctrl, bool twice) override { event([&] { down(x / scale(), y / scale(), ctrl, twice); }); }
     void onMove(float x, float y, bool shift) override { event([&] { move(x / scale(), y / scale(), shift); }); }
     void onRight(float x, float y) override { event([&] { right(x / scale(), y / scale()); }); }
-    void onDrop(const std::string& path) override { event([&] { openFile(path, true); }); }
+    void onDrop(const std::string& path) override { event([&] {
+        std::error_code ec; if (!handedOut().empty() && fs::equivalent(fs::u8path(path), fs::u8path(handedOut()), ec)) return; // 1.0.14: a drag that was let go before it left the window. Until then a message came, that this is no kit
+        openFile(path, true); }); }
     void onTyped(bool accepted) override { event([&] { endTyping(accepted); }); }
     void down(float x, float y, bool ctrl, bool twice) {
         told = false; if (typing != NoTyping) { endTyping(true); if (told) return; } // a message has been shown: this click is long over

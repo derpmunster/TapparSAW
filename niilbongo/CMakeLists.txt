@@ -105,7 +105,13 @@ else()
     target_link_options(NBFakeHost PRIVATE /STACK:16777216)
   endif()
   add_test(NAME niilbongo_fl_plugin COMMAND NBFakeHost $<TARGET_FILE:nb_fl>)
-  if(WIN32) # 1.0.14: the VST3 in a stand-in host
+  if(WIN32) # what the window opens beside itself: messages, the window to pick a file, the clipboard, Explorer, a sound dragged out (on a Mac: NBPanelTest)
+    add_executable(NBWinPanelTest tests/WinPanelTest.cpp)
+    add_drum_ui(NBWinPanelTest)
+    target_include_directories(NBWinPanelTest PRIVATE ${R})
+    target_link_libraries(NBWinPanelTest PRIVATE oleaut32)
+    add_test(NAME niilbongo_window COMMAND NBWinPanelTest)
+    # 1.0.14: the VST3 in a stand-in host
     add_executable(NBVst3Host tests/Vst3Host.cpp ${S}/pluginterfaces/base/coreiids.cpp ${S}/pluginterfaces/base/funknown.cpp
       ${S}/public.sdk/source/common/commonstringconvert.cpp ${S}/public.sdk/source/common/memorystream.cpp ${S}/public.sdk/source/common/threadchecker_win32.cpp
       ${S}/public.sdk/source/vst/hosting/connectionproxy.cpp ${S}/public.sdk/source/vst/hosting/eventlist.cpp ${S}/public.sdk/source/vst/hosting/hostclasses.cpp

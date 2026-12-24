@@ -24,6 +24,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 | Saving under a name that another preset of yours has asks first. A full disk no longer costs you the old preset | Save |
 | The standalone app plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again | Standalone app |
+| Patterns, arpeggios, synced echoes, LFOs and phrases follow the song's tempo also in programs that hand it over only when a plug-in asks for it, as Cubase, Nuendo and Dorico may | VST3 |
 | The lists of presets and phrases move with a laptop's touchpad. On a Mac's trackpad they go with your fingers, two fingers up turn a knob up, and a knob stays where you leave it | everywhere |
 
 ## Filter types (a row at the end of the table with Silk 24 LP, block .5448)

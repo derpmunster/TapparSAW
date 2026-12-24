@@ -51,7 +51,7 @@ private:
     static constexpr int kChunk = 512;
     static constexpr uint32_t kQueue = 1024;
     struct Spin { std::atomic_flag& f; explicit Spin(std::atomic_flag& x) : f(x) { while (f.test_and_set(std::memory_order_acquire)) {} } ~Spin() { f.clear(std::memory_order_release); } };
-    struct Note { int channel = -1, pitch = 0; bool held = false, sustained = false; engine::VoiceInput in; };
+    struct Note { int channel = -1, pitch = 0; bool held = false, sustained = false; engine::VoiceInput in; uint32_t order = 0; };
 
     // Without an output nobody takes the messages away. When it is back, the notes played meanwhile would all come at once: a key struck too long ago is passed over, and a queue
     // that ran over, which may lack the end of a note or the pedal's way up, is thrown away whole (1.17).
@@ -80,16 +80,14 @@ private:
         engine::VoiceInput in; in.pitchCents = 100.f * pitch; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
         int v = ins.synth.noteOn(in);
         if (v < 0) { ins.synth.kill(ins.synth.quietest()); v = ins.synth.noteOn(in); }
-        if (v >= 0) notes[v] = {ch, pitch, true, false, in};
+        if (v >= 0) notes[v] = {ch, pitch, true, false, in, ++struck};
         ins.light(pitch, true); // for the window's keyboard
     }
     void noteOff(int ch, int pitch) {
-        ins.light(pitch, false);
-        for (int i = 0; i < engine::Synth::kVoices; ++i) {
-            Note& n = notes[i]; if (!n.held || n.channel != ch || n.pitch != pitch) continue;
-            n.held = false; if (pedalDown) n.sustained = true; else ins.synth.noteOff(i);
-            return;
-        }
+        ins.light(pitch, false); int v = -1; // two notes of one key, from two keyboards or a sequencer: the older one ends first (1.17; it was the one in the lower voice)
+        for (int i = 0; i < engine::Synth::kVoices; ++i) if (const Note& n = notes[i]; n.held && n.channel == ch && n.pitch == pitch && (v < 0 || (int32_t)(n.order - notes[v].order) < 0)) v = i;
+        if (v < 0) return;
+        notes[v].held = false; if (pedalDown) notes[v].sustained = true; else ins.synth.noteOff(v);
     }
     void pedal(bool down) {
         pedalDown = down; ins.synth.setPedal(down);
@@ -112,7 +110,7 @@ private:
 
     std::atomic_flag lock = ATOMIC_FLAG_INIT;
     uint32_t q[kQueue] = {}; double came[kQueue] = {}; std::atomic<uint32_t> wr{0}, rd{0}; std::atomic<bool> spilled{false};
-    Note notes[engine::Synth::kVoices]; bool pedalDown = false; engine::KnobPickup pickup; engine::ProgramSteps programs;
+    Note notes[engine::Synth::kVoices]; uint32_t struck = 0; bool pedalDown = false; engine::KnobPickup pickup; engine::ProgramSteps programs;
     double ticks[25] = {}; int nTicks = 0; std::atomic<double> lastTick{-100}, clockBpm{0};
     float L[kChunk], R[kChunk];
 };

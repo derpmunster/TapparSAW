@@ -66,6 +66,8 @@ public:
         parameters.addParameter(STR16("Sustain Pedal"), nullptr, 0, 0, ParameterInfo::kIsHidden, kPedal);
         parameters.addParameter(STR16("MIDI Program"), nullptr, 127, 0, ParameterInfo::kIsHidden, kProgram); // program change up or down steps through the presets
         for (int i = 0; i < 128; ++i) { char t[16]; std::snprintf(t, sizeof t, "MIDI CC %d", i); String128 name; UString(name, 128).fromAscii(t); parameters.addParameter(name, nullptr, 0, 0, ParameterInfo::kIsHidden, kCC + i); } // knobs and faders of a controller come in through these
+        // A host may hand over only what a plugin asks for, and Steinberg's do. Nobody asked until 1.16: there was no tempo and no place in the song for patterns, echoes, LFOs and phrases there
+        processContextRequirements.needTempo().needTransportState().needProjectTimeMusic().needCycleMusic();
         controls::refresh(false);
         setMulticore(true);
         return kResultOk;
@@ -73,7 +75,7 @@ public:
     tresult PLUGIN_API terminate() override { ins.synth.setMulticore(false); return SingleComponentEffect::terminate(); }
     tresult PLUGIN_API setBusArrangements(SpeakerArrangement*, int32 nIn, SpeakerArrangement* out, int32 nOut) override { return nIn == 0 && nOut == 1 && out[0] == SpeakerArr::kStereo ? kResultTrue : kResultFalse; }
     tresult PLUGIN_API canProcessSampleSize(int32 s) override { return s == kSample32 ? kResultTrue : kResultFalse; }
-    uint32 PLUGIN_API getTailSamples() override { return (uint32)(ins.synth.sampleRate() * 12); }
+    uint32 PLUGIN_API getTailSamples() override { return kInfiniteTail; } // some hosts stop asking for sound when this time has passed in silence, until the next note of theirs. But a key in the window, a preset's notes on the Presets page and a phrase on Play start without one (12 s until 1.16). It sleeps by itself
     tresult PLUGIN_API setupProcessing(ProcessSetup& s) override { Lock l(m); ins.synth.setSampleRate(s.sampleRate); clearNotes(); return SingleComponentEffect::setupProcessing(s); }
     tresult PLUGIN_API setActive(TBool on) override {
         Lock l(m);
@@ -241,14 +243,14 @@ public:
 
 private:
     using Lock = std::lock_guard<std::recursive_mutex>;
-    struct Note { int channel = -1, pitch = 0, id = 0; bool held = false, sustained = false; engine::VoiceInput base, now; };
+    struct Note { int channel = -1, pitch = 0, id = 0; bool held = false, sustained = false; engine::VoiceInput base, now; uint32_t order = 0; };
     static constexpr int kPanelChannel = 16; // past the host's 16 channels, so its notes and the window's never mix
     void clearNotes() { for (auto& n : notes) n = {}; pedalDown = false; ins.synth.setPedal(false); ins.unlight(); }
     void noteOn(int ch, int pitch, int id, float vel, float cents) {
         engine::VoiceInput in; in.pitchCents = 100.f * pitch + cents; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
         int v = ins.synth.noteOn(in);
         if (v < 0) { ins.synth.kill(ins.synth.quietest()); v = ins.synth.noteOn(in); }
-        if (v >= 0) notes[v] = {ch, pitch, id, true, false, in, in};
+        if (v >= 0) notes[v] = {ch, pitch, id, true, false, in, in, ++struck};
         ins.light(pitch, true); // for the window's keyboard
     }
     void express(const NoteExpressionValueEvent& e) {
@@ -271,19 +273,17 @@ private:
         return ins.knobs && l && l->at(cc) >= 0;
     }
     void noteOff(int ch, int pitch, int id) {
-        ins.light(pitch, false);
-        for (int i = 0; i < Synth::kVoices; ++i) {
-            Note& n = notes[i]; if (!n.held || n.channel != ch || n.pitch != pitch || !(id == -1 || n.id == -1 || n.id == id)) continue;
-            n.held = false; if (pedalDown) n.sustained = true; else ins.synth.noteOff(i);
-            return;
-        }
+        ins.light(pitch, false); int v = -1; // two notes of one key: the end belongs to the one with its number, and without numbers to the older one (1.17; it was the one in the lower voice)
+        for (int i = 0; i < Synth::kVoices; ++i) if (const Note& n = notes[i]; n.held && n.channel == ch && n.pitch == pitch && (id == -1 || n.id == -1 || n.id == id) && (v < 0 || (int32_t)(n.order - notes[v].order) < 0)) v = i;
+        if (v < 0) return;
+        notes[v].held = false; if (pedalDown) notes[v].sustained = true; else ins.synth.noteOff(v);
     }
     void pedal(bool down) {
         pedalDown = down; ins.synth.setPedal(down);
         if (!down) for (int i = 0; i < Synth::kVoices; ++i) if (notes[i].sustained) { notes[i].sustained = false; ins.synth.noteOff(i); }
     }
 
-    std::recursive_mutex m; engine::Instrument ins; Note notes[Synth::kVoices]; bool pedalDown = false; engine::KnobPickup pickup; engine::ProgramSteps programs;
+    std::recursive_mutex m; engine::Instrument ins; Note notes[Synth::kVoices]; uint32_t struck = 0; bool pedalDown = false; engine::KnobPickup pickup; engine::ProgramSteps programs;
 };
 
 #if SMTG_OS_WINDOWS

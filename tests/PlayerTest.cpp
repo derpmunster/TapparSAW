@@ -56,6 +56,10 @@ int main() {
       r.p->midi(msg(0xB0, 64, 0)); r.run(96000); const double after = rms(r.out, r.at() - 4800, 4800);
       printf("      with the pedal down %.3f, after it is lifted %.5f\n", held, after); check(held > .02 && after < 1e-4, "the sustain pedal holds notes until it is lifted"); }
 
+    { Rig r; r.p->midi(msg(0x90, 40, 100)); r.p->midi(msg(0x90, 69, 100)); r.run(4800); r.p->midi(msg(0x80, 40, 0)); r.run(96000); r.p->midi(msg(0x90, 69, 20)); r.run(9600); const double both = rms(r.out, r.at() - 4800, 4800); // one key twice, the second time softly, and in the lower voice, which another note has left
+      r.p->midi(msg(0x80, 69, 0)); r.run(48000); const double left = rms(r.out, r.at() - 4800, 4800); r.p->midi(msg(0x80, 69, 0)); r.run(96000); const double none = rms(r.out, r.at() - 4800, 4800);
+      printf("      a loud and a soft note of one key %.3f, after the first end %.3f, after the second %.5f\n", both, left, none); check(left > 1e-3 && left < .4 * both && none < 1e-4, "of two notes of one key the older one ends first"); }
+
     { Rig r; r.p->midi(msg(0xE0, 127, 127)); r.p->midi(msg(0x90, 69, 100)); r.run(24000); const size_t from = r.at() - 8192; const double up = level(r.out, 493.88, from, 8192), a = level(r.out, 440, from, 8192);
       printf("      bent up: 494 Hz %.3f, 440 Hz %.4f\n", up, a); check(up > 10 * a, "pitch bend bends by the bend range");
       r.p->midi(msg(0xE0, 0, 64)); r.run(24000); check(level(r.out, 440, r.at() - 8192, 8192) > 10 * level(r.out, 493.88, r.at() - 8192, 8192), "and the middle is no bend"); }

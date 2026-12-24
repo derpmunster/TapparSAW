@@ -503,3 +503,12 @@ NiilBongo's thread had left two notes on the file both windows share (`ui/Platfo
 - **Up was down.** With "natural" scrolling, which is on from the start on every Mac, two fingers up turned a knob down. Apple gives an event a mark for that (`isDirectionInvertedFromDevice`), so a knob goes up when fingers or wheel go up now, and a list still goes the way the player has set.
 - **Shift for fine steps** did nothing with the wheel: macOS turns the wheel sideways while Shift is held. That sideways turn is taken now.
 - Tests: one more in FL's window (157) and four in the Mac's (56). The stand-in events answer what a real trackpad's do, so all of this also runs here, without a Mac. The random hand scrolls with two fingers too: 8,000 events in the window and 3,600 with Undo under the memory checks, 0 failed.
+
+### 2026-12-24, 12:04 to 12:12 UTC: what the VST3 must say about itself
+
+GitHub built e2dd2e5: every test passed on Windows and on the Mac. A note of NiilBongo's thread on hosts that put a silent plugin to sleep led to a look at every question that Steinberg's helper class answers for us.
+
+- **The song's tempo.** Since SDK 3.7 a host may leave out the tempo, the place in the song and the transport unless a plugin asks for them, and Steinberg's test host does. The helper class has a field for it (`processContextRequirements`), which nobody had filled, so TapparSAW said that it needs nothing. In such a host patterns, arpeggios, synced echoes and LFOs run at a tempo of their own, and phrases don't follow the song. True for every version until 1.16; FL Studio's own version has its own way and was right. It asks for four things now: tempo, transport, place, loop.
+- **Sleep.** Cubase and its family stop asking an instrument for sound when it is silent and the time it names has passed (12 s until 1.16), until their next note. A key clicked in the window, a preset's notes on the Presets page or a phrase on Play then stayed silent. The answer is "for ever" now, as Steinberg says for plugins that sound by themselves. It costs nothing: a synth without a sound sleeps by itself.
+- **One key twice.** When two notes of one key overlap and the host gives them no numbers, the first end took the note in the lower voice, often the newer one. It takes the older one now, also in the app.
+- Tests: the pretend host leaves out whatever was not asked for. On the plugin as it was five of its checks fail, on the new one none (32, and the validator's 47). The app's player has 22.

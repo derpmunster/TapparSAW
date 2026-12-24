@@ -113,7 +113,7 @@ public:
     enum Mode { Off, Stab, Loop };
     float position() const { return shownPos; } // 0..1 for the display
     void prepare(double rate) { if (sr != (float)rate || !ready) { sr = (float)rate; solve(); } shiftNow = 99; reset(); }
-    void reset() { std::memset(z, 0, sizeof z); std::memset(lift, 0, sizeof lift); std::memset(put, 0, sizeof put); amt = wet = 0; carry[0] = carry[1] = 0; even = evenNow = 0; std::memset(ear, 0, sizeof ear); }
+    void reset() { std::memset(z, 0, sizeof z); std::memset(lift, 0, sizeof lift); std::memset(put, 0, sizeof put); amt = wet = 0; std::memset(carry, 0, sizeof carry); even = evenNow = 0; std::memset(ear, 0, sizeof ear); }
     void trigger() { pos = 0; fresh = true; }
 
     // `grain` breaks the map into small pieces: every band reads its own spot near the playhead and keeps jumping to new ones.

@@ -114,7 +114,7 @@ public:
     void empty(int f) { // one effect forgets what went through it
         auto zero = [](auto&... a) { ((a[0] = a[1] = 0), ...); };
         switch (f) {
-            case FxDistort: zero(dx, dF, dDc, dHp, dPre, dPost, dHold, dNext, dTone, dTone2); dType = -1; break; // the next block starts its memory afresh: its curve integral is not 0 at 0 for every type
+            case FxDistort: zero(dx, dF, dDc, dHp, dPre, dPost, dHold, dNext, dTone, dTone2); dType = -1; gateEnv = gateRef = 0; gateG = 1; break; // the next block starts its memory afresh: its curve integral is not 0 at 0 for every type
             case FxPhaser: zero(phFb); for (auto& s : apz) for (float& x : s) x = 0; break;
             case FxChorus: for (auto& l : ch) l.clear(); for (float& x : chLp) x = 0; for (float& x : chAt) x = -1; break;
             case FxDelay: for (auto& l : dl) l.clear(); zero(dlLp, dlHp); for (auto& c : echo) for (Echo& e : c) e = Echo(); dlNow = -1; break;

@@ -5,8 +5,10 @@
 //   side      share of the energy in the stereo difference, 0 (mono) to 1
 //   motion    how much the held sound keeps changing: spectral flux between 85 ms frames after the attack, plus level wobble
 //   dirt      the distortion's share of the sound in dB, as dev/bench/dist.cpp measures it (-30 subtle, -10 plainly distorted)
-//   attack    ms from the key to 90 % of the loudest 5 ms (of the first 1.2 s, or of a sequence's first step), and how far that peak
-//             stands over the level 300 ms later (dB)
+//   attack    ms from where the sound sets in (5 % of its top) to 70 % of it, in the first 1.2 s of a held key without the preset's own
+//             pattern or lick, and how far the top stands over the level 300 ms later (dB). Taken from the mean loudness of seven strikes:
+//             the waves of a detuned sound meet anew each time. Until 1.16 it was the time to 90 % of the loudest 5 ms of one strike, so a
+//             lead that is there at once but beats a little louder half a second later counted as slow
 // tools/character_111.py turns the lines into engine/PresetCharacter.h.
 //   g++ -std=c++17 -O2 -I. dev/bench/character.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/character
 //   /tmp/character <lane> <lanes> > part<lane>.csv
@@ -28,6 +30,14 @@ static void play(int p, bool clean, const std::vector<int>& keys, double hold, B
     L.clear(); R.clear(); Buf l(256), r(256);
     auto run = [&](size_t n) { while (n) { const int m = (int)std::min<size_t>(n, 256); s.render(l.data(), r.data(), m); L.insert(L.end(), l.begin(), l.begin() + m); R.insert(R.end(), r.begin(), r.begin() + m); n -= m; } };
     run(256); std::vector<int> v; for (int q : keys) v.push_back(s.noteOn(note((float)q, keys.size() > 1 ? .45f : .7f, .78f))); run((size_t)(hold * SR)); for (int q : v) if (q >= 0) s.noteOff(q); run(SR / 4);
+}
+// The mean loudness of a few strikes, in steps of 5 ms from the key
+static std::vector<double> strikes(int p, const std::vector<int>& keys, int takes) {
+    auto i = std::make_unique<Instrument>(); auto& s = i->synth; s.setSampleRate(SR); s.setTempo(124); i->loadPreset(p); s.set(SeqOn, 0); s.setChops(ChopSettings()); s.setMulticore(false);
+    constexpr int step = SR / 200; std::vector<double> env(240, 0.); float l[256], r[256];
+    for (int t = 0; t < takes; ++t) { s.drop(); s.render(l, r, 256); for (int q : keys) s.noteOn(note((float)q, keys.size() > 1 ? .45f : .7f, .78f));
+        for (double& e : env) { s.render(l, r, step); for (int k = 0; k < step; ++k) e += (double)l[k] * l[k] + (double)r[k] * r[k]; } }
+    for (double& e : env) e = std::sqrt(e / (takes * step)); return env;
 }
 static Buf kweight(const Buf& x) { Buf o(x.size()); double h = 0, sl = 0; for (size_t k = 0; k < x.size(); ++k) { const double v = x[k]; h += (v - h) * .0049; const double y = v - h; sl += (y - sl) * .18; o[k] = (float)(y + .6 * (y - sl)); } return o; }
 static double energy(const Buf& x, size_t a, size_t b) { double e = 0; for (size_t k = a; k < b && k < x.size(); ++k) e += (double)x[k] * x[k]; return e; }
@@ -64,10 +74,10 @@ int main(int argc, char** argv) {
         const double side = es / std::max(1e-18, em + es);
         const double d = dirt(L, R, cL, cR, a0, a1);
         // attack: 5 ms loudness steps from the key
-        const size_t start = 256, step = SR / 200; std::vector<double> env; for (size_t t = start; t + step <= std::min(L.size(), start + (size_t)((q.sequence ? .3 : 1.2) * SR)); t += step) { double e = 0; for (size_t k = t; k < t + step; ++k) e += (double)L[k] * L[k] + (double)R[k] * R[k]; env.push_back(std::sqrt(e / step)); }
+        const std::vector<double> env = strikes(p, keys, 7);
         double top = 0; size_t at = 0; for (size_t k = 0; k < env.size(); ++k) if (env[k] > top) { top = env[k]; at = k; }
-        size_t reach = 0; while (reach < env.size() && env[reach] < .9 * top) ++reach;
+        size_t sets = 0, reach = 0; while (env[sets] < .05 * top) ++sets; while (env[reach] < .7 * top) ++reach;
         const size_t later = std::min(env.size() - 1, at + 60); const double stand = 20 * std::log10((top + 1e-9) / (env[later] + 1e-9));
-        printf("%s,%d,%d,%.0f,%.3f,%.3f,%.1f,%.0f,%.1f\n", q.name, cat, (int)q.sequence, centroid, side, motion, d, (reach + 1) * 5.0, stand); fflush(stdout);
+        printf("%s,%d,%d,%.0f,%.3f,%.3f,%.1f,%.0f,%.1f\n", q.name, cat, (int)q.sequence, centroid, side, motion, d, (reach - sets + 1) * 5.0, stand); fflush(stdout);
     }
 }

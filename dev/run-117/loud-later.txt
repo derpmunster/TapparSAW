@@ -1,0 +1,22 @@
+# name|dB quieter: presets with a pattern whose chord (five keys at velocity .8) ran into the limiter only some seconds after the first note, when the echoes had piled up. Measured with HARD=.8 LONG=13 loud117. Stab Pattern Two (-39 dB) stays as the owner took it
+Detroit Parallel|0.5
+Minimal Blips|1.5
+Gong Stabs|0.5
+Organ Shuffle|1.0
+Staccato Pulse|0.5
+Brass Ostinato|2.0
+Offbeat Horns|2.0
+Clarinet Bounce|2.0
+Pizz Chord Pulse|3.0
+FM Chord Stabs|0.5
+Afro Pattern|1.0
+Tropical Bounce|1.5
+Night Bus Echo|1.5
+Silver Steps|3.5
+Echo Valley|1.0
+Infinite Loop|0.5
+Horizon Run|1.5
+Jungle Pizz|1.5
+Minimal Pizz|1.0
+Reed Riff|0.5
+Vocal Steps|0.5

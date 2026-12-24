@@ -12,9 +12,10 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | <34> super saws are wider and move more | Presets, Synth |
 | LFO 2 and LFO 3 can move the finished sound: Output, for a pump that takes the hall and the echo with it | Synth, LFO 2 and 3 |
 | A knob on your keyboard, the mod wheel and automation move the filter without steps. The VST3 follows an automation line exactly as you drew it | everywhere |
-| A loud chord stays clean on <73> presets that were a little too loud | everywhere |
+| A loud chord stays clean on <86> presets that were a little too loud | everywhere |
 | TapparSAW takes about a fifth less of your processor, with the same sound. In a song with many of them it is more: other cores are woken only for heavy sounds | everywhere |
-| A very quick tap on a key always sounds, and the first note after you pick another preset has all its effects from the start | everywhere |
+| A very quick tap on a key always sounds, and the first note after you pick another preset has all its effects from the start and is as loud as the next one | everywhere |
+| Polish hears a riser, a slow filter or a slow pad up to its top, and sets its loudness by that | Presets, New sound |
 | Pick another preset while a sound still rings: it fades out in a blink, and the keys you hold play on in the new one. A piano is struck, an arpeggio starts, a pad is there at once | Presets, the arrows, a controller's Next button |
 | With more than 48 notes at once, as under a pedal, the softest makes room and fades out. Before, it was the oldest, often the bass | everywhere |
 | Stacks that stay in the key: Minor key, Major key, and both with a 7th. One held key plays a progression that fits | Synth, Stack |
@@ -26,6 +27,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | A light runs along the steps while a pattern or an arpeggio plays | Sequencer |
 | Knobs answer as FL Studio's own do: Ctrl and a drag for fine steps, Alt and a click to set one back. The Variance knob on the Axechops page turns with the mouse, which it did not in 1.16 | everywhere |
 | The line along the bottom edge speaks of whatever is under the mouse: also of a step, a wave you draw, a knob in the picture of your controller, and thirteen buttons that had no line | everywhere |
+| The words Punchy and Soft go by how fast a sound comes in. Soft also stood under sounds that are there at once | Presets |
 | Saving under a name that another preset of yours has asks first. A full disk no longer costs you the old preset | Save |
 | The standalone app plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again | Standalone app |
 | Patterns, arpeggios, synced echoes, LFOs and phrases follow the song's tempo also in programs that hand it over only when a plug-in asks for it, as Cubase, Nuendo and Dorico may | VST3 |

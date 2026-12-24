@@ -25,7 +25,7 @@ for r in rows:
     wide = clamp(float(r['side']) / .4 * 100)                       # .24 of the energy in the difference is 60
     motion = clamp((float(r['motion']) - .3) / 2 * 100)             # 1.5 is 60
     dirt = clamp((float(r['dirt']) + 30) / 24 * 100)                # -30 dB is 0, -13 dB is 71, -6 dB is 100
-    fast = (math.log10(400) - math.log10(att)) / (math.log10(400) - math.log10(4)) * 100  # 4 ms is 100, 400 ms is 0
+    fast = (math.log10(250) - math.log10(att)) / (math.log10(250) - math.log10(4)) * 100  # 4 ms is 100, 250 ms is 0 (400 until 1.16, when the time was taken to 90 %)
     punch = clamp(.6 * max(0, min(100, fast)) + .4 * max(0, min(100, float(r['stand']) / 15 * 100)))
     out.append((r['name'], bright, wide, motion, dirt, punch))
 order = {}; import re

@@ -14,13 +14,13 @@ Rave Riff@new|Cutoff=1610|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DistMix=.18|DlMi
 Chord Runner@new|O1Stack=9|Cutoff=2030|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.22
 Euro Riff@new|Cutoff=1960|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.475|O1Sep=.5|DlMix=.15|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.176
 Arcade Run@new|Cutoff=2900|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
-Disco Chops@new|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
-Future Bounce@new|Cutoff=1600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|RvAir=.8|SeqFill=2|RvDamp=.2|RvMix=.14
+Disco Chops@new|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1|Volume+=-1
+Future Bounce@new|Cutoff=1600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|RvAir=.8|SeqFill=2|RvDamp=.2|RvMix=.14|Volume+=-.5
 Clean Arp@new|Cutoff=203|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.106
 Orbit Run@new|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|O1Sep=.5|DlMix=.16|DlFilter=3|DlCut=600|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.264
-Infinite Loop@new|Cutoff=413|L3To=4|L3Wave=1|L3Sync=12|L3Amt=0.495|DlMix=.18|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.264
+Infinite Loop@new|Cutoff=413|L3To=4|L3Wave=1|L3Sync=12|L3Amt=0.495|DlMix=.18|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.264|Volume+=-.5
 Horizon Run@new|Cutoff=413|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DlMix=.18|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.264
-Trance Ladder@new|Cutoff=413|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.515|O1Sep=.5|DlMix=.16|DlFilter=3|DlCut=600|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.264
+Trance Ladder@new|Cutoff=413|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.515|O1Sep=.5|DlMix=.16|DlFilter=3|DlCut=600|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.264|Volume+=-.5
 Hard Arp@new|Cutoff=245|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DistMix=.07|DlMix=.14|SeqFill=2
 Gate Eighths@new|Cutoff=1800|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|O1Sep=.5|DlMix=.14|RvAir=.8|RvDamp=.1|RvMix=.334
 Sidechain Wash@new|Cutoff=1600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|RvAir=.8|RvMix=.352|RvDamp=.1

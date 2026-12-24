@@ -231,7 +231,7 @@ private:
     }
     uint32_t others() const { // the rest of the Synth page and the top row: wave pictures, lamps on the tabs, Undo and Redo
         uint32_t h = mix(2166136261u, bits(shown[InsModel])); for (auto& q : kOsc) for (int p : {q.wave, q.pw, q.invert, q.voices}) if (p >= 0) h = mix(h, bits(shown[p]));
-        h = mix(h, bits(shown[SeqOn])); h = mix(h, bits(shown[MMode])); for (int f = 0; f < kNumFx; ++f) h = mix(h, fxLit(f)); return mix(h, past.empty() | future.empty() << 1);
+        h = mix(h, bits(shown[SeqOn])); h = mix(h, bits(shown[MMode])); for (int f = 0; f < kNumFx; ++f) h = mix(h, fxLit(f)); return mix(h, (int)past.empty() | (int)future.empty() << 1);
     }
     uint32_t hintLook() const { return hints || noting() || naming ? (uint32_t)std::hash<std::wstring>()(hintText()) : 0; }
     Box hintBox() const { return {16, H - 23, W - 132, 20}; } // the Keyboard button sits at its end

@@ -1,5 +1,7 @@
 // Loads the plugin DLL the way FL does and drives its voices. Exit code 0 = all checks passed.
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 #include <objidl.h>
 #include <shlobj.h>

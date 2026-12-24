@@ -1,7 +1,9 @@
 // Native FL Studio version. Slides, per-note pitch and Mod X/Y arrive in FinalLevels,
 // which FL keeps updating while a note sounds.
 #ifdef _WIN32
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 #include <mmsystem.h>
 #include <mmreg.h>

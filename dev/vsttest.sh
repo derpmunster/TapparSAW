@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.." || exit; ROOT=$PWD; home=/tmp/fl0
 [ -e /tmp/b/validator.exe ] || bash dev/buildval.sh
 [ "$1" = run ] || bash dev/buildvst.sh > /tmp/b/buildvst.txt 2>&1 || cat /tmp/b/buildvst.txt
 rm -f /tmp/b/Vst3Host.exe # what does not compile must not run as it was before
-python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O1 -DRELEASE=1 -DNDEBUG -w -Ithird_party/vst3sdk tests/Vst3Host.cpp $(ls /tmp/val/*.o | grep -v samples_vst-hosting) -lole32 -lshell32 -luser32 -lgdi32 -o /tmp/b/Vst3Host.exe 2>&1 | grep -E "error|undefined" | head -5
+python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O1 -DRELEASE=1 -DNDEBUG -w -Ithird_party/vst3sdk tests/Vst3Host.cpp -Wl,--stack,1048576 $(ls /tmp/val/*.o | grep -v samples_vst-hosting) -lole32 -lshell32 -luser32 -lgdi32 -o /tmp/b/Vst3Host.exe 2>&1 | grep -E "error|undefined" | head -5
 mkdir -p $home; [ -d $home/.wine ] || cp -a "$HOME/.wine" $home/
 pgrep -f "Xvfb :90" >/dev/null || (Xvfb :90 -screen 0 1400x900x24 >/dev/null 2>&1 &); sleep 1; cd /tmp/b || exit
 w() { WHOME=$home WDISPLAY=:90 bash "$ROOT"/dev/w.sh "$@" < /dev/null; }

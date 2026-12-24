@@ -11,7 +11,7 @@ if [ ! -e "$T/carla/libcarla_standalone2.dll" ]; then get https://github.com/fal
 S=https://raw.githubusercontent.com/falkTX/Carla/v2.5.10/source; I=$T/carla/inc
 get $S/backend/CarlaHost.h "$I/CarlaHost.h" 1789a2a56eb4664dee092de98229297eef8f465f82209aeec54f2e85e635bff2 && get $S/backend/CarlaBackend.h "$I/CarlaBackend.h" 0092e48f709397af804754c0f48b92c02930a96d1bbaa770b7f93dcdfd46c037 &&
 get $S/includes/CarlaDefines.h "$I/CarlaDefines.h" 79680237f3b7b0305aa99f801af080c887a95e6228353fcc76cb644fc33ff817 && get $S/includes/CarlaNative.h "$I/CarlaNative.h" c1b1a806a95ee2e4935eec9699c233e6a3ee27fcc8da37002bb0034c9d81854f || exit 1
-python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O1 -w -I"$I" dev/carla.cpp -luser32 -o "$T/carla.exe" || exit 1
+python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O1 -w -I"$I" dev/carla.cpp -Wl,--stack,1048576 -luser32 -o "$T/carla.exe" || exit 1
 mkdir -p $home; [ -d $home/.wine ] || cp -a "$HOME/.wine" $home/
 pgrep -f "Xvfb :90" >/dev/null || (Xvfb :90 -screen 0 1400x900x24 >/dev/null 2>&1 &); sleep 1
 name=$(basename "${VST3:-TapparSAW.vst3}"); cp -r "${VST3:-/tmp/b/TapparSAW.vst3}" "$T/out/" || exit 1; plugin=$T/out/$name # a copy: the next build doesn't change it meanwhile

@@ -2,7 +2,7 @@
 # the window and FL test in one or more looks: fltest.sh "0 1 2" runs all three at once, each in a Wine home of its own under /tmp/fl<look>; see dev/HANDOFF.md
 cd "$(dirname "$0")/.." || exit; ROOT=$PWD
 rm -f /tmp/b/FakeHost.exe # what does not compile must not run as it was before
-python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 -Ithird_party/flsdk tests/FakeHost.cpp -lgdi32 -luser32 -lole32 -lshell32 -ladvapi32 -o /tmp/b/FakeHost.exe 2>&1 | grep error
+python3 -m ziglang c++ -target x86_64-windows-gnu -std=c++17 -O2 -Ithird_party/flsdk tests/FakeHost.cpp -Wl,--stack,1048576 -lgdi32 -luser32 -lole32 -lshell32 -ladvapi32 -o /tmp/b/FakeHost.exe 2>&1 | grep error
 cd /tmp/b || exit
 one() { # the test starts without the presets and the window size an earlier run saved
     local k=$1 home=/tmp/fl$1; mkdir -p "$home"; [ -d "$home/.wine" ] || cp -a "$HOME/.wine" "$home/"; rm -rf "$home/.wine/drive_c/users/$(whoami)/Documents/TapparSAW/Presets"

@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -24,6 +25,7 @@ struct Instrument {
 
     std::atomic<int> steps{0};       // preset steps asked for by a controller's Next and Previous buttons (since 1.8): the window takes them, or the plugin itself while no window is open
     std::atomic<bool> window{false}; // a window is open and looks after `steps`
+    std::shared_ptr<void> history;   // while no window is open: its steps for Undo and Redo, for the next one (1.17). Only the window itself knows what is in it
 
     void light(int note, bool on) { if (note < 0 || note > 127) return; const uint32_t b = 1u << (note & 31); if (on) lit[note >> 5] |= b; else lit[note >> 5] &= ~b; }
     bool isLit(int note) const { return note >= 0 && note < 128 && (lit[note >> 5] >> (note & 31) & 1); }

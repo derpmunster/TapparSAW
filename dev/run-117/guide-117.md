@@ -169,6 +169,8 @@ A step is something that changed. If you only click a knob without turning it, t
 
 Undo takes back your own changes. A knob that your song's automation moves while it plays stays with the song.
 
+Closing the window costs you no step. Open it again, and Undo and Redo go on where you were, for as long as the project is open. If your controller brought another preset meanwhile, that is one step more.
+
 ## Projects from older versions
 
 They open and sound as they did. Three things to know:

@@ -108,7 +108,7 @@ inline int controllerFor(const std::string& device) {
 
 // The MIDI inputs switched on in FL Studio, from the settings file it keeps on a Mac (reg.xml). Of several versions, the newest counts.
 inline std::vector<std::string> flInputs(const std::string& xml) {
-    std::vector<std::string> path, found; int newest = -1; std::string value; size_t p = 0;
+    std::vector<std::string> path, found; int newest = -1; size_t p = 0;
     auto attribute = [](const std::string& tag) { const size_t a = tag.find("Name=\""); if (a == std::string::npos) return std::string(); const size_t b = tag.find('"', a + 6); std::string s = tag.substr(a + 6, b == std::string::npos ? 0 : b - a - 6), o; for (size_t i = 0; i < s.size(); ++i) { if (s[i] == '&') { const size_t e = s.find(';', i); const std::string n = e == std::string::npos ? "" : s.substr(i + 1, e - i - 1); const char c = n == "amp" ? '&' : n == "lt" ? '<' : n == "gt" ? '>' : n == "quot" ? '"' : n == "apos" ? '\'' : 0; if (c) { o += c; i = e; continue; } } o += s[i]; } return o; };
     while ((p = xml.find('<', p)) != std::string::npos) {
         const size_t e = xml.find('>', p); if (e == std::string::npos) break; const std::string tag = xml.substr(p + 1, e - p - 1); p = e + 1;

@@ -2,6 +2,7 @@ name: build
 # Builds and tests on Windows and macOS on every push, and by hand (Actions > build > Run workflow).
 # The repository is public, so GitHub's standard runners cost nothing.
 #   windows, mac                build and test the plugins and the app
+#   hosts-windows, hosts-mac    the VST3 in pluginval, a real host, on the real systems (dev/pluginval.sh). Nothing waits for them, and a release build leaves them out
 #   reel                        the demo reel and its timings (dev/reel.sh)
 #   zips                        gathers one folder for each system and packs it: TapparSAW-<version>-Windows.zip and -Mac.zip (dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
@@ -79,6 +80,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mac-window-pictures, path: build/shot_*.png, if-no-files-found: ignore }
+  hosts-windows:
+    needs: windows
+    if: ${{ !inputs.release }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows-out, path: out }
+      - run: bash dev/pluginval.sh Windows out/VST3/TapparSAW.vst3
+        shell: bash
+  hosts-mac:
+    needs: mac
+    if: ${{ !inputs.release }}
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mac-out, path: out }
+      - run: unzip -q out/mac-out.zip -d out && bash dev/pluginval.sh macOS out/VST3/TapparSAW.vst3
   reel:
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -43,6 +43,12 @@ int main(int argc, char** argv) {
         std::vector<State*> held; auto song = [&] { const int p = dice.n(NumParams); const float v = dice.one(4) ? h->ins.synth.get(p) : dice.f(); h->ins.synth.set(p, v); h->ins.bySong(p); const float at = h->ins.synth.get(p); h->told[p] = at; ++kinds["(a knob moved by the song)"]; auto put = [&](State& s) { if (s.size() > 48 + NumParams * 4) std::memcpy(s.data() + 48 + p * 4, &at, 4); }; for (State& s : row) put(s); for (State* s : held) put(*s); };
         for (int e = 0; e < events; ++e, ++did_) {
             held.clear(); if (dice.one(12)) song();
+            if (dice.one(50)) { // the window is closed and opened again. Meanwhile the song may move a knob, and a controller's button may bring another preset
+                did("closes the window and opens it again"); State s = h->ins.save(); held = {&s}; const size_t deep = w->past.size(), redo = w->future.size(); const std::string file = w->ownFile; panel = nullptr; w->destroy();
+                if (dice.one(3)) song(); const bool other = dice.one(3); if (other) { h->ins.step(1 + dice.n(5)); h->heard(); }
+                panel = Panel::create(nullptr, *h); w = static_cast<PanelImpl*>(panel); settle(); held.clear(); const bool step = unlike(s, h->ins.save()) >= 0; if (step) { row.push_back(s); if (row.size() > 90) row.erase(row.begin()); } ++kinds[step ? "(the window closed, another preset meanwhile)" : "(the window closed and opened again)"];
+                if (w->past.size() != std::min<size_t>(deep + step, 100) || (!step && (w->future.size() != redo || w->ownFile != file))) fail("a closed window forgets", std::to_string(deep) + " steps back and " + std::to_string(redo) + " forth are " + std::to_string(w->past.size()) + " and " + std::to_string(w->future.size()));
+            }
             PanelEvents& ev = window->ev; const float W2 = (float)window->w, H2 = (float)window->h; const float sc = Panel::scale(); float x = dice.f() * W2, y = dice.f() * H2; now += 1000; // later than any joined turn
             if (dice.one(6)) { static const int tabs[] = {715, 789, 870, 953, 1013, 1073, 415, 303, 526}; x = tabs[dice.n(9)] * sc; y = 36 * sc; } else if (y < 56 * sc && x > 598 * sc && x < 672 * sc) continue; // Undo and Redo have their turn below
             if (w->waveOpen() && Box{952, 80, 72, 32}.has(x / sc, y / sc)) continue; // and so has the wave editor's own

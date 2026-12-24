@@ -80,41 +80,61 @@ public:
         return SingleComponentEffect::setActive(on);
     }
 
+    // What a host sends for one block: a knob's automation as the points of a line that starts at its last value, and the pedal, the wheels and other controllers as points too. Since 1.17 each counts at its own
+    // sample. Until 1.16 only the last one did, from the block's first sample on: in a host with large blocks a fast filter sweep went in steps, and a pedal lifted and put down within one block was never lifted.
+    struct Line {
+        IParamValueQueue* q; ParamID id; int32 k, count, at, was; float to, from; bool glides;
+        bool open() const { return k < count; }
+        void next() { was = at; from = to; ParamValue v = to; while (++k < count && q->getPoint(k, at, v) != kResultOk) {} to = (float)v; }
+    };
+    static constexpr int kLines = engine::NumParams + 160, kPiece = 128; // a moving knob is set anew every 128 samples, and the engine glides between them
+    Line lines[kLines]; uint32_t blocks = 1, movedIn[engine::NumParams] = {};
+
+    void turn(ParamID id, float v, ProcessData& d) {
+        if (id < (ParamID)engine::NumParams) ins.synth.set((int)id, v);
+        else if (id == kBend) ins.synth.setBend((v - .5f) * 2);
+        else if (id == kWheel) { if (!knob(1, v, d)) ins.synth.setWheel(v); } // some small keyboards send the wheel's number from a knob
+        else if (id == kPedal) pedal(v >= .5f);
+        else if (id == kProgram) ins.steps += programs.turn((int)std::lround(v * 127));
+        else if (id >= kCC && id < kCC + 128) { const int cc = (int)(id - kCC); if (!knob(cc, v, d)) { if (cc == 2 || cc == 11) ins.synth.setExpression(cc, v); else if (cc == 121) ins.synth.resetControllers(); } } // breath and expression play the real instruments softer and louder
+    }
+    void play(const Event& e) {
+        if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) noteOn(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId, e.noteOn.velocity, e.noteOn.tuning);
+        else if (e.type == Event::kNoteOnEvent) noteOff(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId);
+        else if (e.type == Event::kNoteExpressionValueEvent) express(e.noteExpressionValue);
+        else if (e.type == Event::kPolyPressureEvent) press(e.polyPressure.channel, e.polyPressure.pitch, e.polyPressure.noteId, e.polyPressure.pressure);
+        else if (e.type == Event::kNoteOffEvent) noteOff(e.noteOff.channel, e.noteOff.pitch, e.noteOff.noteId);
+    }
     tresult PLUGIN_API process(ProcessData& d) override {
-        Lock l(m);
+        Lock l(m); const int total = std::max(0, (int)d.numSamples); int moving = 0; ++blocks;
         if (d.inputParameterChanges) for (int32 i = 0, n = d.inputParameterChanges->getParameterCount(); i < n; ++i) if (auto* q = d.inputParameterChanges->getParameterData(i)) {
-            int32 at; ParamValue v; const int32 c = q->getPointCount(); if (c <= 0 || q->getPoint(c - 1, at, v) != kResultOk) continue;
-            const ParamID id = q->getParameterId();
-            if (id < (ParamID)engine::NumParams) ins.synth.set((int)id, (float)v);
-            else if (id == kBend) ins.synth.setBend((float)(v - .5) * 2);
-            else if (id == kWheel) { if (!knob(1, (float)v, d)) ins.synth.setWheel((float)v); } // some small keyboards send the wheel's number from a knob
-            else if (id == kPedal) pedal(v >= .5);
-            else if (id == kProgram) ins.steps += programs.turn((int)std::lround(v * 127));
-            else if (id >= kCC && id < kCC + 128) { const int cc = (int)(id - kCC); if (!knob(cc, (float)v, d)) { if (cc == 2 || cc == 11) ins.synth.setExpression(cc, (float)v); else if (cc == 121) ins.synth.resetControllers(); } } // breath and expression play the real instruments softer and louder
-        }
-        if (!ins.window) if (const int s = ins.steps.exchange(0)) { // with the window closed the presets step here, and the host is told every value
-            ins.step(s);
-            if (d.outputParameterChanges) for (int p = 0; p < engine::NumParams; ++p) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); }
+            Line x{}; ParamValue v = 0; x.q = q; x.id = q->getParameterId(); x.count = q->getPointCount(); x.was = -1; const int p = x.id < (ParamID)engine::NumParams ? (int)x.id : -1;
+            while (x.k < x.count && q->getPoint(x.k, x.at, v) != kResultOk) ++x.k;
+            if (!x.open()) continue;
+            x.to = (float)v; x.glides = p >= 0 && !engine::jumps(p);
+            if (x.glides) { x.from = ins.synth.get(p); if (x.count == 1 && x.at <= 0 && movedIn[p] == blocks - 1) x.at = total - 1; movedIn[p] = blocks; } // a host that sends one value for each block: while they keep coming, the knob arrives at the block's end
+            if (moving < kLines) lines[moving++] = x; else { while (x.open()) x.next(); turn(x.id, x.from, d); }
         }
         if (d.processContext && (d.processContext->state & ProcessContext::kTempoValid)) ins.synth.setTempo(d.processContext->tempo);
         if (d.processContext) { const auto st = d.processContext->state; ins.synth.setTransport((st & ProcessContext::kPlaying) && (st & ProcessContext::kProjectTimeMusicValid), d.processContext->projectTimeMusic); } // Axechops follows the song (since 1.9)
-        const bool out = d.numOutputs > 0 && d.outputs[0].numChannels >= 2 && d.outputs[0].channelBuffers32 && d.numSamples > 0;
-        int pos = 0; const int32 count = d.inputEvents ? d.inputEvents->getEventCount() : 0;
-        auto until = [&](int to) {
-            to = std::clamp(to, pos, std::max(pos, (int)d.numSamples));
-            if (out && to > pos) ins.synth.render(d.outputs[0].channelBuffers32[0] + pos, d.outputs[0].channelBuffers32[1] + pos, to - pos);
+        const bool out = d.numOutputs > 0 && d.outputs[0].numChannels >= 2 && d.outputs[0].channelBuffers32 && total > 0;
+        const int32 count = d.inputEvents ? d.inputEvents->getEventCount() : 0; int32 k = 0; Event e; auto more = [&] { while (k < count && d.inputEvents->getEvent(k, e) != kResultOk) ++k; return k < count; };
+        for (int pos = 0;;) { // what is due at this sample, controls first, then notes; then on to the next thing that happens
+            const int due = pos < total ? pos : INT32_MAX; int to = total;
+            for (int i = 0; i < moving; ++i) { Line& x = lines[i]; if (!x.open()) continue;
+                if (x.glides) { bool here = false; while (x.open() && x.at <= due) { x.next(); here = true; } if (here) turn(x.id, x.from, d); if (x.open()) to = std::min(to, pos + kPiece); }
+                else { while (x.open() && x.at <= due) { x.next(); turn(x.id, x.from, d); } if (x.open()) to = std::min(to, (int)x.at); } }
+            if (!ins.window) if (const int s = ins.steps.exchange(0)) { // with the window closed the presets step here, and the host is told every value
+                ins.step(s);
+                if (d.outputParameterChanges) for (int p = 0; p < engine::NumParams; ++p) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); }
+            }
+            for (; more() && e.sampleOffset <= due; ++k) play(e);
+            if (pos >= total) break;
+            if (more()) to = std::min(to, (int)e.sampleOffset);
+            for (int i = 0; i < moving; ++i) if (Line& x = lines[i]; x.glides && x.open()) { while (x.open() && x.at < to) x.next(); turn(x.id, x.open() ? x.from + (x.to - x.from) * (float)(to - 1 - x.was) / (float)(x.at - x.was) : x.from, d); }
+            if (out) ins.synth.render(d.outputs[0].channelBuffers32[0] + pos, d.outputs[0].channelBuffers32[1] + pos, to - pos);
             pos = to;
-        };
-        for (int32 i = 0; i < count; ++i) { // render up to each event, so notes start on the exact sample
-            Event e; if (d.inputEvents->getEvent(i, e) != kResultOk) continue;
-            until(e.sampleOffset);
-            if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) noteOn(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId, e.noteOn.velocity, e.noteOn.tuning);
-            else if (e.type == Event::kNoteOnEvent) noteOff(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId);
-            else if (e.type == Event::kNoteExpressionValueEvent) express(e.noteExpressionValue);
-            else if (e.type == Event::kPolyPressureEvent) press(e.polyPressure.channel, e.polyPressure.pitch, e.polyPressure.noteId, e.polyPressure.pressure);
-            else if (e.type == Event::kNoteOffEvent) noteOff(e.noteOff.channel, e.noteOff.pitch, e.noteOff.noteId);
         }
-        until(d.numSamples);
         if (out) d.outputs[0].silenceFlags = ins.synth.asleep() ? 3 : 0;
         return kResultOk;
     }

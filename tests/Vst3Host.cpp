@@ -56,6 +56,23 @@ int main(int, char** argv) {
           auto first = [&](int p) { double v = -1; if (auto* q = told.getParameterData(p)) { int32 o; q->getPoint(0, o, v); } return v; }; // parameters come out in order, so index = number
           param(prog, 5 / 127.); run(1); const int n1 = told.getParameterCount(); const double a = first(5), a2 = first(40); told.clearQueue(); param(prog, 6 / 127.); run(1); const double b = first(5), b2 = first(40); told.clearQueue(); param(prog, 5 / 127.); run(1); const double c = first(5), c2 = first(40); told.clearQueue(); param(prog, 5 / 127.); run(1);
           printf("      program change: the host is told %d values\n", n1); check(n1 > 100 && a == c && a2 == c2 && (a != b || a2 != b2) && told.getParameterCount() == 0, "program change up and down steps through the presets with the window closed"); d.outputParameterChanges = nullptr; }
+        { // automation as lines, and the pedal at its own sample (1.17). Until 1.16 the last point of a block counted from the block's start
+            au->setProcessing(false); comp->setActive(false); ProcessSetup big{kRealtime, kSample32, 4800, 48000}; au->setupProcessing(big); comp->setActive(true); au->setProcessing(true);
+            static float BL[4800], BR[4800]; float* bch[2] = {BL, BR}; ob.channelBuffers32 = bch; d.numSamples = 4800; auto block = [&] { au->process(d); ev.clear(); pc.clearQueue(); };
+            auto point = [&](ParamID id, int at, double v) { int32 i; if (auto* q = pc.addParameterData(id, i)) q->addPoint(at, v, i); };
+            auto loud = [&](int from) { double s = 0; for (int i = 0; i < 480; ++i) s += BL[from + i] * BL[from + i]; return 10 * std::log10(s / 480 + 1e-20); };
+            st.seek(0, IBStream::kIBSeekSet, nullptr); comp->setState(&st); const ParamID vol = find("Master Volume"); point(find("Amp Sustain"), 0, 1); point(vol, 0, .25); Event a = e; a.sampleOffset = 0; ev.addEvent(a); block(); block(); const double soft = loud(4320);
+            point(vol, 4799, .75); block(); const double early = loud(0) - soft, half = loud(2160) - soft; block(); const double full = loud(4320) - soft; printf("      a line of 24 dB over a block of 4,800 samples: %.1f dB at its start, %.1f half-way, %.1f after it\n", early, half, full);
+            check(early < 4 && half > 8 && half < 13 && std::fabs(full - 24) < 1, "an automation line rises through the block, not at its start");
+            point(vol, 2399, .75); point(vol, 2400, .25); block(); const double before = loud(1760) - soft, after = loud(4320) - soft; printf("      a jump at sample 2,400: %.1f dB before it, %.1f after\n", before, after); check(std::fabs(before - 24) < 1 && std::fabs(after) < 1, "a jump comes where it is drawn");
+            block(); point(vol, 0, .5); block(); const double one = loud(960) - soft; point(vol, 0, .75); block(); const double two = loud(2160) - soft; point(vol, 0, .25); block(); block(); printf("      one value for each block: %.1f dB soon after the first, %.1f half-way through the second\n", one, two);
+            check(std::fabs(one - 12) < 1 && two > 14 && two < 20, "a single value counts at once, a stream of them glides from block to block");
+            ParamID foot = 0; check(mm->getMidiControllerAssignment(0, 0, kCtrlSustainOnOff, foot) == kResultTrue, "the sustain pedal is mapped"); Event off{}; off.type = Event::kNoteOffEvent; off.noteOff.pitch = 69; off.noteOff.noteId = 5;
+            point(foot, 0, 1); block(); ev.addEvent(off); block(); block(); const double held = loud(4320) - soft; point(foot, 100, 0); point(foot, 300, 1); block(); for (int i = 0; i < 40; ++i) block(); const double gone = loud(4320) - soft; point(foot, 0, 0); block();
+            printf("      a note under the pedal %.1f dB, after the pedal was lifted for 200 samples within a block %.0f dB\n", held, gone); check(std::fabs(held) < 1 && gone < -60, "a pedal lifted and put down within one block ends the notes it held");
+            point(vol, 4799, .75); a.sampleOffset = 1234; ev.addEvent(a); block(); bool quiet = true; for (int i = 0; i < 1234; ++i) quiet &= std::fabs(BL[i]) < 1e-6f; check(quiet && std::fabs(BL[1234 + 60]) > 1e-6f, "a note starts on its sample while a line moves");
+            off.sampleOffset = 0; ev.addEvent(off); block(); ob.channelBuffers32 = ch; d.numSamples = 480;
+        }
         au->setProcessing(false); comp->setActive(false);
     }
     printf("%d failed\n", bad); fflush(stdout); return bad;

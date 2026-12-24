@@ -90,7 +90,7 @@ public:
     void noteOnAt(int i, const VoiceInput& in) {
         early[i] = false; downAt[i] = clock; if (asleep()) fx.settle();
         const bool quiet = !anyActive(); const int mode = (int)toReal(VMode, norm[VMode]); bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * norm[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
-        if (quiet) { std::copy(std::begin(norm), std::end(norm), smooth); auto anew = [&](int p) { const int s = (int)toReal(p, norm[p]); return s > 0 && !withTheSong(s); }; if (anew(LSync)) lfoPos = 0; if (anew(L2Sync)) lfoPos2[0] = 0; if (anew(L3Sync)) lfoPos2[1] = 0; } // silent: jump straight to the new patch
+        if (quiet) { for (int i = 0; i < NumParams; ++i) { smooth[i] = hands[i].want = hands[i].goal = norm[i]; hands[i].left = 0; } auto anew = [&](int p) { const int s = (int)toReal(p, norm[p]); return s > 0 && !withTheSong(s); }; if (anew(LSync)) lfoPos = 0; if (anew(L2Sync)) lfoPos2[0] = 0; if (anew(L3Sync)) lfoPos2[1] = 0; } // silent: jump straight to the new patch
         if (auto rises = [&](int p) { return (int)toReal(p, norm[p]) == kRise; }; rises(LWave) || rises(L2Wave) || rises(L3Wave)) { // the first key after all were up starts a rise (1.17), whatever still rings
             bool down = false; for (const Voice& v : voices) down |= v.active && !v.releasing();
             auto start = [&](int p, double& pos, float& now) { if (!down && rises(p)) { pos = 0; if (quiet) now = -1; } }; start(LWave, lfoPos, patch.lfo); start(L2Wave, lfoPos2[0], patch.lfo2); start(L3Wave, lfoPos2[1], patch.lfo3); }
@@ -752,12 +752,22 @@ private:
         patch.swell[0][0] = patch.swell[0][1]; patch.swell[1][0] = patch.swell[1][1]; patch.swell[0][1] = loud * (1 - std::max(0.f, pan)); patch.swell[1][1] = loud * (1 + std::min(0.f, pan));
     }
     static void withSong(double& pos, int sync, double beat) { const double at = beat / kSyncBeats[sync], was = pos; pos = at - std::floor(at); if (pos < was - .5) pos += 1; } // where an LFO is at this beat of the song; past 1 it begins its next turn
+    // A knob that keeps moving (a hand, a controller with its 127 steps, automation) comes as a row of small steps, and each would be a bump in a filter sweep. Since 1.17 the knob walks in a
+    // straight line from step to step, for as long as they are apart. A single large change, such as a drawn jump or a gate, still counts at once.
+    struct Hand {
+        float want = 0, goal = 0; int left = 0; int64_t since = -1 << 30;
+        float at(float to, int n, int64_t moment, float sr) {
+            if (to != want) { const float gap = (float)(moment - since) / sr, step = std::fabs(to - want), time = step < .02f ? std::clamp(gap, .015f, .05f) : gap < .025f ? gap : 0; left = (int)(time * sr); want = to; since = moment; }
+            if (left <= 0) return goal = to;
+            goal += (to - goal) * std::min(1.f, (float)n / left); left -= n; return goal;
+        }
+    };
     void control(int n) {
-        const float a = 1 - std::exp(-n / (.006f * (float)patch.sr));
+        const float a = 1 - std::exp(-n / (.006f * (float)patch.sr)); moment += n;
         bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * smooth[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
         for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
             const float t = norm[i];
-            if (kParams[i].kind == Kind::Choice || isCount(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (t - smooth[i]) * a; if (std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
+            if (jumps(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (hands[i].at(t, n, moment, (float)patch.sr) - smooth[i]) * a; if (hands[i].left <= 0 && std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
             const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType], (int)std::lround(smooth[InsModel] * (kNumInstruments - 1))) : smooth[i];
             if (e != cached[i]) { if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); }
         }
@@ -779,10 +789,10 @@ private:
         const float x = turn(lfoPos, held, (int)patch.v[LWave], (int)patch.v[LSync], patch.v[LRate]);
         patch.lfo += (x - patch.lfo) * std::min(1.f, n / (.001f * (float)patch.sr)); // 1 ms: rounds hard edges
         patch.filterLfo = patch.v[FLfo] < .5f ? patch.lfo : patch.v[FLfo] < 1.5f ? patch.lfo2 : patch.lfo3;
-        patch.bendCents += (bend * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
+        const float pulled = bendHand.at(bend, n, moment, (float)patch.sr), turned = wheelHand.at(wheel, n, moment, (float)patch.sr); patch.bendCents += (pulled * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
         const bool cutoff = patch.v[ModWheel] < .5f; // the mod wheel opens the filter (since 1.6), or adds vibrato as it did before
-        patch.vibratoCents += ((cutoff ? 0 : wheel * 50) - patch.vibratoCents) * a; patch.wheelOct += ((cutoff ? wheel * 4 : 0) - patch.wheelOct) * a;
-        patch.wheel += (wheel - patch.wheel) * a; patch.expr += (breath.load(std::memory_order_relaxed) * expression.load(std::memory_order_relaxed) - patch.expr) * a; patch.pedal = pedalDown.load(std::memory_order_relaxed) || (chop.running && chop.foot > chop.beat) ? 1.f : 0.f;
+        patch.vibratoCents += ((cutoff ? 0 : turned * 50) - patch.vibratoCents) * a; patch.wheelOct += ((cutoff ? turned * 4 : 0) - patch.wheelOct) * a;
+        patch.wheel += (turned - patch.wheel) * a; patch.expr += (breath.load(std::memory_order_relaxed) * expression.load(std::memory_order_relaxed) - patch.expr) * a; patch.pedal = pedalDown.load(std::memory_order_relaxed) || (chop.running && chop.foot > chop.beat) ? 1.f : 0.f;
     }
 
     // The eight shape knobs each turn a group of settings together: s is a knob's own position, m the shapes from -1 to 1.
@@ -864,7 +874,7 @@ private:
     std::atomic<uint32_t> seq[kSeqSteps];
     std::atomic<float> norm[NumParams];
     static constexpr int kShapes = XSpace - XTone + 1; float shape[kShapes] = {}; bool bent = false; double tide[2] = {.2, .6}; float tilt[2][2] = {}, lean[4] = {1, 1, 0, 1}; // the shape knobs, and what they do to the finished sound: lows, highs, weight, sides
-    float smooth[NumParams] = {}, knob[NumParams] = {}, cached[NumParams];
+    float smooth[NumParams] = {}, knob[NumParams] = {}, cached[NumParams]; Hand hands[NumParams], bendHand, wheelHand; int64_t moment = 0;
     Patch patch{};
     FretHand fretHand;       // the guitars' fret hand (1.12): patch.hand points here
     Voice voices[kAll];

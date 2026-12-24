@@ -323,6 +323,7 @@ inline constexpr OscParams kOsc[kOscs] = {{O1Wave, O1Oct, -1, -1, -1, O1Level, O
                                           {O2Wave, O2Oct, O2Semi, O2Fine, O2PW, O2Level, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, O2Sep, O2Pan, O2Inv},
                                           {O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O3Sep, O3Pan, O3Inv}};
 inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices || p == O3Voices || p == ArpOctaves || p == ArpRepeat; } // whole numbers: they switch, never glide
+inline bool jumps(int p) { return kParams[p].kind == Kind::Choice || isCount(p); } // a new value counts at once, everything else glides to it
 inline constexpr float kTimeA = 1.0504f, kTimeB = 10.9529f; // kTimeA * (e^kTimeB - 1) = 60 s, and 250 ms at the half
 inline float toReal(int p, float n) {
     const ParamInfo& i = kParams[p];

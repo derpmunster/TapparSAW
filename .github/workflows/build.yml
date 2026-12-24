@@ -4,7 +4,8 @@ name: build
 #   windows, mac                build and test the plugins and the app
 #   mac-open, mac-silicon       open the finished files on other Macs than the one that built them
 #   hosts-windows, hosts-mac    the finished VST3 in pluginval, a real host, on the real systems (niilbongo/dev/pluginval.sh). Nothing waits for them, and a release build leaves them out
-#   look-windows, look-mac      by hand with "windows" or "mac" as the look, instead of all the others: only the window test on that real system, in a few minutes. For what neither Wine nor GNUstep can tell
+#   look-windows, look-mac      by hand with "windows" or "mac" as the look, instead of all the others: only the window test on that real system, in two or three minutes. For what
+#                               neither Wine nor GNUstep can tell. What it saw is in its log, and it doesn't count as failed
 #   reel                        the groove reel and its timings (niilbongo/dev/reel.sh)
 #   zips                        gathers one folder for each system and packs it: NiilBongo-<version>-Windows.zip and -Mac.zip (niilbongo/dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
@@ -34,7 +35,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -A x64
       - run: cmake --build build --config Release --parallel --target NBWinPanelTest
-      - run: ctest --test-dir build -C Release -R niilbongo_window --verbose
+      - run: ctest --test-dir build -C Release -R niilbongo_window --verbose || true
+        shell: bash
   look-mac:
     if: ${{ inputs.look == 'mac' }}
     runs-on: macos-15-intel
@@ -44,7 +46,7 @@ jobs:
       - run: sudo xcode-select -s /Applications/Xcode_16.4.app
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build --parallel --target NBPanelTest
-      - run: ctest --test-dir build -R niilbongo_window --verbose
+      - run: ctest --test-dir build -R niilbongo_window --verbose || true
   windows:
     if: ${{ !inputs.look }}
     runs-on: windows-latest

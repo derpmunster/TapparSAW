@@ -85,11 +85,13 @@ public:
         return GetSaveFileNameW(&o) ? u8(file) : "";
     }
     void dragFile(const std::string& path) override { // the shell makes the data object, so any program that takes dropped files takes this
+        const HRESULT ole = OleInitialize(nullptr); // no drag begins on a thread without it: hosts that take dropped files have done it, others and our own app have not
         IShellItem* item = nullptr; IDataObject* data = nullptr; DWORD effect = 0;
         if (SUCCEEDED(SHCreateItemFromParsingName(w16(path).c_str(), nullptr, IID_PPV_ARGS(&item)))) {
             if (SUCCEEDED(item->BindToHandler(nullptr, BHID_DataObject, IID_PPV_ARGS(&data)))) { ReleaseCapture(); SHDoDragDrop(hwnd, data, nullptr, DROPEFFECT_COPY, &effect); data->Release(); }
             item->Release();
         }
+        if (SUCCEEDED(ole)) OleUninitialize();
     }
     void message(const wchar_t* t) override { MessageBoxW(hwnd, t, WIDE(PRODUCT_NAME), MB_OK); }
 

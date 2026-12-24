@@ -45,7 +45,7 @@ public:
         // every line's loss in one round: the middle rings `decay`, the highs a share of it that Tone sets, the lows .75 of it
         const float hi = .16f + .74f * tone, corner = 2600 * std::exp2(1.7f * tone), a = 1 - std::exp(-6.2832f * std::min(corner, .4f * sr) / sr), b = 1 - std::exp(-6.2832f * 180 / sr);
         if (at != madeAt || decay != madeDecay || tone != madeTone || fresh) {
-            madeAt = at; madeDecay = decay; madeTone = tone; const float c = std::cos(6.2832f * 8000 / sr), perSecond = 48 * (1.35f - tone);
+            madeAt = at; madeDecay = decay; madeTone = tone; const float airAt = std::min(8000.f, .5f * sr), c = std::cos(6.2832f * airAt / sr), perSecond = 48 * (1.35f - tone) * (airAt / 8000) * (airAt / 8000); // at a rate under 16 kHz: what the air takes at the end of the range (at 8 kHz it took everything, and the room was silent)
             for (int j = 0; j < kLines; ++j) {
                 const float t = kMs[j] * .001f * at, s = -3 * t / decay; mid[j] = std::pow(10.f, s); high[j] = std::pow(10.f, s * (1 / hi - 1)); low[j] = 1 - std::pow(10.f, s * (1 / .75f - 1));
                 const float G = std::pow(10.f, -.1f * perSecond * t), u = 1 - G * c, w = 1 - G; air[j] = 1 - (u - std::sqrt(std::max(0.f, u * u - w * w))) / w; // a one-pole filter that loses exactly that much at 8 kHz

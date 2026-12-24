@@ -371,7 +371,7 @@ public:
             Voice* down = nullptr; if (noise == NoiseStir) for (auto& v : voices) if (v.stirring() && !v.leaving() && oneHand(v.pad, padIndex)) down = &v; // this hand's brush, already on the head
             const bool same = down && down->pad == padIndex && down->layer == l;
             Voice& v = same ? *down : free(); if (!same) v.strike = big ? freeHit() : nullptr;
-            v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr) : 0.f;
+            v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.fit(kit.even); v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr / v.over) : 0.f;
             v.haste = std::exp2(2 * (kit.touch[TSweep] - .5f)); v.lasts = lasts;
             if (same) v.steer(t, vel, ++clock); else { v.start(t, vel, padIndex, l, ++seed, ++clock); if (down && down != &v) { v.takeOver(*down); down->leave(.02f); } }
             v.hold(gate); if (!same) v.stand(place);

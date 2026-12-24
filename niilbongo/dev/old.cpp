@@ -1,9 +1,11 @@
 // Projects made by an older engine, played by it and by today's: bash niilbongo/dev/old.sh <commit or tag>
 //   old make <folder>   writes six projects of every kit: as it is, with an FX state and a low AGGRO, with a high AGGRO and another master section, with
 //                       pads, layers and host knobs turned at random
-//   old play <folder>   opens them and prints one line for each sound: every pad at two strengths, held and short, and one long session with notes that
-//                       come and go, on nine outputs. After every few notes the project is saved, opened again, and a knob, the FX state or AGGRO is
-//                       another. (Not while something rings: since 1.1.0 a setting that changes then goes over in 5 ms.) The number is made of all samples
+//   old play <folder>   opens them and prints one line for each sound: every pad at two strengths, held and short; the pads of two of the six kinds at
+//                       96 kHz (since 1.1.0 a new kit sounds up there as it does at 48 kHz, and an old one as it did); and one long session with notes
+//                       that come and go, on nine outputs. After every few notes the project is saved, opened again, and a knob, the FX state or AGGRO
+//                       is another. (Not while something rings: since 1.1.0 a setting that changes then goes over in 5 ms.) The number is made of all
+//                       samples
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -43,6 +45,7 @@ static void play(const std::string& folder, int kit, int kind, std::string& out)
     auto render = [&](int pairs, int n) { d->render(o, pairs, n); for (int c = 0; c < pairs * 2; ++c) for (int i = 0; i < n; ++i) { uint32_t bits; std::memcpy(&bits, &o[c][i], 4); h = (h ^ bits) * 1099511628211ull; } };
     auto line = [&](const char* what, int pad, float vel) { std::snprintf(s, sizeof s, "kit %d project %d %s %d %.2f %016llx\n", kit, kind, what, pad, vel, (unsigned long long)h); out += s; };
     for (int i = 0; i < kPads; ++i) if (!d->kit.pad[i].empty()) for (float v : {.45f, 1.f}) { h = 1469598103934665603ull; d = open(data, 48000); d->trigger(i, v, v < 1 ? 6000 : 0); for (int b = 0; b < 130; ++b) render(1, 256); line("pad", i, v); }
+    if (kind == 0 || kind == 4) for (int i = 0; i < kPads; ++i) if (!d->kit.pad[i].empty()) { h = 1469598103934665603ull; d = open(data, 96000); d->trigger(i, .8f); for (int b = 0; b < 200; ++b) render(1, 256); line("pad at 96 kHz", i, .8f); }
     Rolls r{std::mt19937((unsigned)(kit * 100 + kind + 7))}; h = 1469598103934665603ull; std::vector<int> down; const float rate = kind & 1 ? 44100.f : 48000.f; d = open(data, rate);
     for (int n = 0; n < 2600; ++n) {
         if (!r.pick(7)) { const Pad& p = d->kit.pad[r.pick(kPads)]; if (!p.empty()) { down.push_back((int)p.fx.note); d->tapNote(down.back(), .2f + .8f * r.knob()); } }

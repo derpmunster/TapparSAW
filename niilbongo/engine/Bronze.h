@@ -29,7 +29,7 @@ struct BronzeKind { // one cymbal. Levels and times typed in by hand, set agains
     float rise = 0;                 // s it plays backwards first, up to its strike: a tape turned round. Below 0: s that soft mallets roll up to it, the middle first and the highs last (0: it starts with the strike)
 };
 
-struct BronzeHit { float tune = 1, decay = 1, tone = 0, air = 0, stick = 1, splash = 1, splashTime = 1, swell = 1, swellTime = 1, width = 1, soft = 0; }; // tune to swellTime: times the kind's own, but tone and air: -1..1, 0 as the kind has it; soft: 0 a full hit, 1 the softest
+struct BronzeHit { float tune = 1, decay = 1, tone = 0, air = 0, stick = 1, splash = 1, splashTime = 1, swell = 1, swellTime = 1, width = 1, soft = 0, loud = 1; }; // tune to swellTime: times the kind's own, but tone and air: -1..1, 0 as the kind has it; soft: 0 a full hit, 1 the softest; loud: for the stick's noise at high sample rates (Voice::fit)
 
 class BronzeBank {
 public:
@@ -51,7 +51,7 @@ public:
         sway = .1f * (1 - h.soft); for (int g = 0; g < 4; ++g) { swayAt[g] = 3.14159265f * hit.next(); swayBy[g] = kTau * (1.7f + 1.1f * hit.next()) * frame; } // it swings on its stand
         level[0] = level[1] = 0; shake = hit.s; for (auto& v : acc) std::fill(v.begin(), v.end(), 0.f); next(); next(); pos = 0; // the frame centred on the hit, and the one after it
         if (h.stick > 0 && kind.stick > 0) { // the stick itself: a few ms of noise, duller when it comes down softly
-            Svf f; f.tune(kind.stickHz * std::pow(h.tune, .5f) * std::exp2(-1.2f * h.soft + .4f * h.tone), .55f, sr); const float K = std::exp(-1 / (kind.stickMs * .001f * sr)); float e = kind.stick * h.stick * .8f; const int m = std::min(hop, (int)(.02f * sr));
+            Svf f; f.tune(kind.stickHz * std::pow(h.tune, .5f) * std::exp2(-1.2f * h.soft + .4f * h.tone), .55f, sr); const float K = std::exp(-1 / (kind.stickMs * .001f * sr)); float e = kind.stick * h.stick * .8f * h.loud; const int m = std::min(hop, (int)(.02f * sr));
             for (int i = 0; i < m; ++i, e *= K) { const float x = f.bandpass(hit.next()) * e; acc[0][i] += x; acc[1][i] += x; }
         }
         grains();

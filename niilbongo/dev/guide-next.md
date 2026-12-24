@@ -35,6 +35,8 @@ The window and your host
 - **Kits from a newer NiilBongo.** A kit or a sound that a friend made with a later version opens: what your version doesn't have stays silent, and a message says so.
 - **Saving over a kit is safe.** The old file stays until the new one is written whole, also when the disk is full.
 - **A right click elsewhere ends typing**, as a click does, and the name goes to its own pad.
+- **The same sound at every sample rate.** At 88.2, 96 and 192 kHz the snares, claps and shakers were softer and the toms louder than at 44.1 and 48 kHz. New projects sound alike at all of them. A project from an earlier version keeps the sound it had; pick its kit again to have the new one. Windows and Mac.
+- **A lighter synth.** NiilBongo takes about half the processor time it did, with the same sound to the last bit.
 - **The standalone app finds its sound output again** (Windows). When another program has the output for itself, NiilBongo plays again within two seconds after it is free.
 - **It finds a MIDI keyboard again, too** (Windows): one that you pull out and put back at once, and one that slept with the computer. *(Not tried with a real keyboard yet.)*
 

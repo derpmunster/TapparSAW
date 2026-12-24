@@ -193,6 +193,7 @@ struct Kit {
     float touch[kTouch] = {.5f, .5f, .5f, .5f, .5f, .5f}; // 1.0.11: the Touch knobs, 50 % the kit as made
     float tuning[kTunes] = {}; // 1.0.13: the tuning knobs, semitones, 0 the kit as made
     int room = 1; // 1.0.13: which reverb it plays through: 0 the one up to 1.0.12, 1 the airier one (Reverb.h), 2 since 1.1.0 the cinematic kits' hall (Hall.h). A kit from before keeps the old one, and since 1.0.14 the rest of its master section too (the lows, the limiter, AGGRO's levels), so that its projects play as they did
+    bool even = true; // 1.1.0: it sounds at 96 or 192 kHz as it does at 48 (Voice::fit). A kit from before keeps its softer noise and louder toms up there, so that its projects play as they did
     float aggroTrim[kFxStates][kAggroSteps] = {}; // 1.0.13: dB that keep this kit as loud at every AGGRO setting as at 50, in each FX state (tools/aggrotrim.py). A kit from before has none and plays as it did
     Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } deriveFx(); }
     int fxIndex() const { return std::clamp((int)std::lround(fx), 0, kFxStates - 1); }
@@ -255,10 +256,10 @@ inline bool getFx(Kit& k, const uint8_t* d, size_t size) { // false (and the kit
                        for (auto& sd : f.send) for (float& v : sd) v = std::isfinite(v) ? std::clamp(v, 0.f, 1.f) : 0; f.trim = std::isfinite(f.trim) ? std::clamp(f.trim, -12.f, 12.f) : 0; }
     std::memcpy(k.fxs, s, sizeof s); k.fx = (float)in; return true;
 }
-// 1.0.13: which reverb, after the AGGRO levels: "RVB1" and its number
-constexpr size_t kRoomChunk = 8;
-inline void putRoom(std::vector<uint8_t>& o, const Kit& k) { const int32_t c[2] = {0x31425652, k.room}; const auto* b = (const uint8_t*)c; o.insert(o.end(), b, b + sizeof c); }
-inline bool getRoom(Kit& k, const uint8_t* d, size_t size) { int32_t c[2]; if (size < kRoomChunk) return false; std::memcpy(c, d, sizeof c); if (c[0] != 0x31425652) return false; k.room = c[1] == 2 ? 2 : c[1] != 0; return true; } // false (and it keeps the old reverb) if there is no chunk here
+// 1.0.13: which reverb, after the AGGRO levels: "RVB1" and its number, 1.1.0: plus 256 for a kit that is even at every sample rate
+constexpr size_t kRoomChunk = 8; constexpr int32_t kEven = 256;
+inline void putRoom(std::vector<uint8_t>& o, const Kit& k) { const int32_t c[2] = {0x31425652, k.room | (k.room && k.even ? kEven : 0)}; const auto* b = (const uint8_t*)c; o.insert(o.end(), b, b + sizeof c); }
+inline bool getRoom(Kit& k, const uint8_t* d, size_t size) { int32_t c[2]; if (size < kRoomChunk) return false; std::memcpy(c, d, sizeof c); if (c[0] != 0x31425652) return false; k.room = (c[1] & ~kEven) == 2 ? 2 : c[1] != 0; k.even = k.room && c[1] & kEven; return true; } // false (and it keeps the old reverb) if there is no chunk here
 // Everything that follows a kit in a file, and the groove's settings in a project. An older one stops somewhere along the way.
 constexpr size_t kRestChunks = kFxChunk + kTouchChunk + kTuneChunk + kAggroChunk + kRoomChunk;
 constexpr size_t kPlaceChunk = 8, kEndChunk = 8, kAfterFlair = kRestChunks + kPlaceChunk + kEndChunk; // 1.0.14: "PLC1", and 1.1.0: "END1", only in a project and after all of those (saveState); and all that follows a project's Flair chunk
@@ -363,7 +364,7 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
     size_t at = 0; auto get = [&](void* p, size_t n) { if (size - at < n || at > size) return false; if (n) std::memcpy(p, d + at, n); at += n; return true; };
     int32_t last = 0; // how many fields the list just read had
     auto getF = [&](float* f, int n) { int32_t c; if (!get(&c, 4) || c < 0 || c > 4096) return false; last = c; std::vector<float> t(c); if (!get(t.data(), (size_t)c * 4)) return false; for (int i = 0; i < std::min(c, n); ++i) if (std::isfinite(t[i])) f[i] = t[i]; return true; };
-    int32_t head[4]; Kit k; k.room = 0; // the reverb of the version that saved it, until the chunk after the kit (getRoom) says otherwise
+    int32_t head[4]; Kit k; k.room = 0; k.even = false; // as the version that saved it had them, until the chunk after the kit (getRoom) says otherwise
     if (!get(head, sizeof head) || head[0] != 0x4F47424E || head[2] < 0 || head[2] > 1024 || !get(k.name, sizeof k.name)) return false;
     k.name[31] = 0; if (!isText(k.name)) setName(k.name, k.name); k.kind = head[3] == UserKit || head[3] == DrumKit || head[3] == PercKit ? head[3] : UserKit;
     if (!getF(k.master, kNumMaster)) return false;

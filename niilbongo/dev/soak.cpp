@@ -54,6 +54,7 @@ struct Soak {
     int block() { static const int sizes[] = {1, 7, 32, 64, 128, 441, 480, 512, 1024, 2048, 4096}; return chance(.8f) ? sizes[pick(11)] : 1 + pick(4096); }
     void field(float* f, const SoundField* fields, int count, const char* of) { const int i = pick(count); const float v = fromNorm(fields[i], edge()); f[i] = v; note("%s %s = %g", of, fields[i].name, v); }
 
+    void known(Sound& s) { if ((int)std::lround(s.model) == Hit && s.pitch > kHitsMade - 1) s.pitch = (float)pick(kHitsMade); } // the window gives a layer that becomes a hit one that there is, too. A project with an unknown one opens with that layer silent
     void sane(const Kit& k, const char* where) { if (!::sane(k)) fault(where); }
     void spoil(std::vector<uint8_t>& s) { // what a damaged file looks like
         const int how = pick(5); if (s.empty()) return;
@@ -71,9 +72,9 @@ struct Soak {
         else if (a < 640) { const int n = chance(.8f) ? kFirstNote + pick(64) : pick(128); const float v = edge(); note("note %d %.2f", n, v); press(n, v); }
         else if (a < 700) { const int n = chance(.8f) ? kFirstNote + pick(64) : pick(128); note("let %d go", n); letGo(n); }
         else if (a < 750) { const int p = pick(kNumParams); const float v = chance(.05f) ? edge() * 6 - 3 : edge(); note("%s to %.2f", paramName(p).c_str(), v); d->set(p, v); }
-        else if (a < 800) { const int p = pick(kPads); std::lock_guard<std::mutex> q(d->edit); note("pad %d, layer field:", p); field(d->kit.pad[p].layer[pick(kLayers)].f(), kSoundFields, Sound::kCount, "  layer"); }
+        else if (a < 800) { const int p = pick(kPads); std::lock_guard<std::mutex> q(d->edit); note("pad %d, layer field:", p); Sound& l = d->kit.pad[p].layer[pick(kLayers)]; field(l.f(), kSoundFields, Sound::kCount, "  layer"); known(l); }
         else if (a < 830) { const int p = pick(kPads); std::lock_guard<std::mutex> q(d->edit); note("pad %d, pad field:", p); field(d->kit.pad[p].fx.f(), kPadFields, PadFx::kCount, "  pad"); }
-        else if (a < 838) { const int p = pick(kPads); note("pad %d, everything", p); { std::lock_guard<std::mutex> q(d->edit); for (auto& s : d->kit.pad[p].layer) for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = fromNorm(kSoundFields[f], edge()); } d->makeReady(); d->tap(p, 1); }
+        else if (a < 838) { const int p = pick(kPads); note("pad %d, everything", p); { std::lock_guard<std::mutex> q(d->edit); for (auto& s : d->kit.pad[p].layer) { for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = fromNorm(kSoundFields[f], edge()); known(s); } } d->makeReady(); d->tap(p, 1); }
         else if (a < 850) { const int k = pick(kNumFactoryKits); note("kit %d", k); switchKit(*d, factoryKit(k)); }
         else if (a < 880) { const int n = chance(.95f) ? kFactoryGrooves[pick(kNumFactoryGrooves)].number : pick(70000) - 100; note("groove %d", n); { std::lock_guard<std::mutex> q(d->edit); d->setGroove(n); } d->grooveOn = chance(.7f); }
         else if (a < 890) { const int s = pick(5) - 1; const float w = chance(.3f) ? kAsWritten : edge() * .6f, f = chance(.3f) ? kAsWritten : edge() * 2; note("groove at speed %d, swing %.2f, feel %.2f", s, w, f); std::lock_guard<std::mutex> q(d->edit); d->shapeGroove(s, w, f); }

@@ -77,6 +77,8 @@ else()
   target_sources(vst3 PRIVATE ${S}/public.sdk/source/main/dllmain.cpp)
   set_target_properties(vst3 PROPERTIES PREFIX "" SUFFIX ".vst3" OUTPUT_NAME TapparSAW LIBRARY_OUTPUT_DIRECTORY "${OUT}/VST3/TapparSAW.vst3/Contents/x86_64-win$<0:>")
 endif()
+# the window in small, under the names Steinberg gives: Cubase and Nuendo show it in their list of instruments (1.17). Made by dev/pictures/guide.sh
+add_custom_command(TARGET vst3 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/vst3/Snapshots ${OUT}/VST3/TapparSAW.vst3/Contents/Resources/Snapshots)
 
 # --- the standalone app, Windows only (since 1.5.1) ---
 if(WIN32)

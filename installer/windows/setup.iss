@@ -99,6 +99,10 @@ Name: "{app}"; Flags: uninsalwaysuninstall
 Name: "{commoncf64}\VST3\{#Name}.vst3"; Components: vst3; Flags: uninsalwaysuninstall
 Name: "{commoncf64}\VST3\{#Name}.vst3\Contents"; Components: vst3; Flags: uninsalwaysuninstall
 Name: "{commoncf64}\VST3\{#Name}.vst3\Contents\x86_64-win"; Components: vst3; Flags: uninsalwaysuninstall
+#if DirExists(Files + "\VST3\" + Name + ".vst3\Contents\Resources")
+Name: "{commoncf64}\VST3\{#Name}.vst3\Contents\Resources"; Components: vst3; Flags: uninsalwaysuninstall
+Name: "{commoncf64}\VST3\{#Name}.vst3\Contents\Resources\Snapshots"; Components: vst3; Flags: uninsalwaysuninstall
+#endif
 #define I
 #sub FLDir
 Name: "{code:FLTarget|{#I}}"; Components: fl; Check: HasFL({#I}); Flags: uninsalwaysuninstall

@@ -4,8 +4,9 @@
 # Needs dev/buildfl.sh first (the plugin), Wine, Xvfb and ImageMagick. What to click is in dev/pictures/Shots.cpp's words, at 100 %.
 # "app", the lower part of the standalone app with its keyboard, is not here: run /tmp/b/TapparSAW.exe (dev/buildapp.sh) on the same
 # screen after a picture run, which leaves the size at 150 %, click a preset with xdotool, and cut the bottom out of `import -window root`.
+# "snapshot", only by its name, makes the VST3's own small picture anew (vst3/Snapshots), which Cubase and Nuendo show in their list of instruments.
 # A run leaves the size and the look behind in the Wine folder; dev/fltest.sh sets them back.
-[ -n "$1" ] || { sed -n 2,7p "$0"; exit 1; }
+[ -n "$1" ] || { sed -n 2,8p "$0"; exit 1; }
 OUT=$(realpath -m "$1"); shift; ONLY=" $* "; cd "$(dirname "$0")/../.." || exit; ROOT=$PWD; mkdir -p "$OUT" /tmp/b
 export WDISPLAY=:91 WTIME=100
 pgrep -f "Xvfb :91" > /dev/null || (Xvfb :91 -screen 0 2400x1400x24 > /dev/null 2>&1 &); sleep 1
@@ -52,4 +53,6 @@ pic compressor 0 $(preset "Infinite Wall") $FX click 791 477 pump 250 on 48 rend
 pic controller 0 fldevice "A-PRO 1" click 716 36 pump 200 key 40 key 40 key 40 key 39 key 38 key 13 click 1071 36 pump 300 click 490 96 pump 300
 pic dark 1 $(preset "Night Drive") $SYNTH
 pic light 2 $(preset "Living Strings") $MORPH on 60 render 60
-wait; ls "$OUT"
+[[ "$ONLY" == *" snapshot "* ]] && pic snapshot 0 $(preset "Colossus") $SYNTH; wait
+[ -e "$OUT/snapshot.png" ] && for s in "280x168 " "560x336 _2.0x"; do convert "$OUT/snapshot.png" -filter Lanczos -resize "${s% *}" -strip "vst3/Snapshots/5A1D7C3E94B24F60A7E3518C2F6D09B1_snapshot${s#* }.png"; done
+ls "$OUT"

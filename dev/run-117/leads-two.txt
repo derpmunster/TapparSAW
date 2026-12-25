@@ -8,7 +8,7 @@ Octave Cannon@new|O1Sep=.5|Cutoff=2400|FEnv=.32|L2To=4|L2Wave=1|L2Sync=12|L2Amt=
 Thin Cutter@new|O1Sep=.5|FDrive=0.2|FDriveType=2|FEnv=.28|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.445|ChMix=.1|LPitch=10|LRate=5.6|LFade=700|DlMix=.12|DlFilter=3|DlCut=1000|RvSize=.75|RvAir=.8|Cutoff=1700|RvDamp=.1|RvMix=.158
 Happy Hardcore@new|O1Sep=.5|Cutoff=1820|FEnv=.24|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.545|DlMix=.09|RvDecay=2.4|RvSize=.75|RvAir=.8|O3Wave=0|O3Oct=1|O3Level=.2|RvDamp=.1|RvMix=.176
 Sync Style@new|O1Sep=.4|O3Wave=0|O3Oct=1|O3Level=.25|FDrive=0.24|FDriveType=2|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.3|LPitch=10|LRate=5.5|LFade=700|DistMix=.14|DlMix=.12|RvDecay=2.6|RvSize=.75|RvAir=.8|VelFilter=.5|RvDamp=.1|RvMix=.158
-Night Solo@new|Cutoff=1300|FDrive=.45|FDriveType=1|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.26|LPitch=15|LRate=5.3|LFade=900|ChMix=.15|DlMix=0.18|DlFilter=3|DlCut=700|RvMix=.211|RvDecay=3.4|RvSize=.8|RvAir=.8|VelFilter=.55|O1Sep=0.45|RvDamp=.1
+Night Solo@new|Cutoff=1300|FDrive=.45|FDriveType=1|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.26|LPitch=15|LRate=5.3|LFade=900|ChMix=.15|DlMix=0.18|DlFilter=3|DlCut=700|RvMix=.211|RvDecay=3.4|RvSize=.8|RvAir=.8|VelFilter=.55|O1Sep=0.45|RvDamp=.1|BassMono=1
 Tape Lead@new|LWave=1|LSync=12|LFilter=.26|Cutoff=1900|DistType=4|DistMix=0.15|O1Sep=.4|O3Wave=0|O3Oct=1|O3Level=.22|DlMix=.14|DlFilter=5|DlCut=1500|RvDecay=2.8|RvSize=.75|RvAir=.7|VelFilter=.5|DistDrive=0.35|RvDamp=.1|RvMix=.158
 Silk Triangle@new|LPitch=13|LFade=900|FEnv=.32|Cutoff=3400|L2To=4|L2Wave=1|L2Sync=12|L2Amt=.24|DlMix=0.2|DlFilter=3|DlCut=600|RvMix=.298|RvDecay=3.6|RvSize=.8|RvAir=.85|VelFilter=.55|RvDamp=.2
 # what plays along

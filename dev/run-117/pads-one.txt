@@ -4,10 +4,10 @@ Halo Strings@new|O1Sep=.65|O2Sep=.5|Cutoff=2300|FEnv=0|L2To=4|L2Wave=1|L2Sync=12
 Slow Strings@new|Cutoff=1500|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.3|LFade=1200|LPitch=8|O1Sep=.5|O3Sep=.5|ARel=1700|RvDecay=4.6|RvSize=.85|RvAir=.8|RvMix=.316|VelFilter=.3|RvDamp=.2
 Fifth Horizon@new|Cutoff=1500|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|ARel=1500|RvMix=.264|RvDecay=4.4|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.1
 Infinite Wall@new|Cutoff=3200|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|CPush=0|CMix=.35|L3To=10|L3Wave=0|L3Rate=.09|L3Amt=.25|ARel=1400|RvDecay=4.8|RvAir=.8|EHiG=-3|VelFilter=.25|RvDamp=.1|RvMix=.246
-Warm Analogue@new|Cutoff=1000|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.28|LRate=.27|LPwm=.4|O1Sep=.5|ARel=1400|RvMix=.22|RvDecay=4|RvSize=.8|RvAir=.75|VelFilter=.35|RvDamp=.1
+Warm Analogue@new|Cutoff=1000|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.28|LRate=.27|LPwm=.4|O1Sep=.5|ARel=1400|RvMix=.22|RvDecay=4|RvSize=.8|RvAir=.75|VelFilter=.35|RvDamp=.1|BassMono=1
 Vinyl Pad@new|LWave=1|LSync=12|LFilter=.28|Cutoff=1600|FEnv=0|NoiseLevel=.008|DistMix=.14|O2Sep=.6|ARel=1400|RvMix=.264|RvDecay=4.2|RvSize=.8|RvAir=.7|RvDamp=.1
 Tape Memories@new|LWave=1|LSync=12|LFilter=.28|Cutoff=1500|FEnv=0|NoiseLevel=.006|O1Sep=.55|ARel=1500|RvMix=.246|RvDecay=4.4|RvSize=.85|RvAir=.7|VelFilter=.3|RvDamp=.1
-Gentle Giant@new|Cutoff=1900|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|CPush=0|CMix=.3|O1Sep=.5|O2Sep=.4|ARel=1500|RvMix=.246|RvDecay=4.6|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.1
+Gentle Giant@new|Cutoff=1900|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|CPush=0|CMix=.3|O1Sep=.5|O2Sep=.4|ARel=1500|RvMix=.246|RvDecay=4.6|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.1|BassMono=1
 Bright Sky@new|Cutoff=3600|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.3|O1Sep=.6|ARel=1500|RvDecay=4.8|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.1|RvMix=.264
 Minor Nebula@new|Cutoff=1050|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.34|CMix=.5|RvMix=.352|RvAir=.8|VelFilter=.3|RvDamp=.1
 Suspended Sky@new|Cutoff=1800|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|L3To=10|L3Wave=0|L3Rate=.1|L3Amt=.25|RvMix=.37|RvAir=.8|VelFilter=.3|RvDamp=.1

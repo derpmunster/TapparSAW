@@ -1,5 +1,5 @@
 # Risers that land on the bar (1.17): the eight that rise and the three that fall, with Rise on the LFOs in place of envelopes in milliseconds. They are at the top exactly four bars after the key, at any tempo, Reverse Swell and the falls after two.
-White Lift@new|FEnv=0|FAtt=0|Cutoff=2300|Reso=.32|AAtt=40|ARel=260|HiPass=300|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.75|L2To2=7|L2Amt2=.45|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=19|L3Amt2=.5|PhMix=.25|PhRate=.18
+White Lift@new|FEnv=0|FAtt=0|Cutoff=2300|Reso=.32|AAtt=40|ARel=260|HiPass=300|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.75|L2To2=7|L2Amt2=.45|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=19|L3Amt2=.5|PhMix=.25|PhRate=.18|BassMono=1
 Saw Ascent@new|FEnv=0|FAtt=0|PEnv=0|Cutoff=2100|AAtt=40|ARel=260|DlFilter=3|DlCut=600|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.7|L2To2=1|L2Amt2=1|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=9|L3Amt2=.4
 Tension Spiral@new|FEnv=0|FAtt=0|PEnv=0|O1Oct=3|O2Oct=3|Cutoff=1900|AAtt=40|ARel=260|PhMix=.3|L2Wave=5|L2Sync=1|L2To=4|L2Amt=.65|L2To2=1|L2Amt2=1|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.8|L3To2=19|L3Amt2=.5
 Gated Climb@new|FEnv=0|FAtt=0|PEnv=0|Cutoff=1700|AAtt=40|ARel=260|DlFilter=3|DlCut=600|LWave=5|LSync=1|LFilter=.8|L3Wave=5|L3Sync=1|L3To=16|L3Amt=.75|L3To2=1|L3Amt2=1

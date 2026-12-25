@@ -12,7 +12,7 @@ Pulse Runner@new|Cutoff=1750|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DlMix=.15|DlF
 Uplift Two@new|Cutoff=1820|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|O1Sep=.5|DlMix=.16|DlFilter=3|DlCut=600|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.282
 Rave Riff@new|Cutoff=1610|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DistMix=.18|DlMix=.14|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.22
 Chord Runner@new|O1Stack=9|Cutoff=2030|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.22
-Euro Riff@new|Cutoff=1960|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.475|O1Sep=.5|DlMix=.15|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.176
+Euro Riff@new|Cutoff=1960|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.475|O1Sep=.5|DlMix=.15|DlFilter=3|DlCut=700|RvAir=.8|SeqFill=2|RvDamp=.1|RvMix=.176|BassMono=1
 Arcade Run@new|Cutoff=2900|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2
 Disco Chops@new|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1|Volume+=-1
 Future Bounce@new|Cutoff=1600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|RvAir=.8|SeqFill=2|RvDamp=.2|RvMix=.14|Volume+=-.5

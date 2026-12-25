@@ -872,7 +872,16 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
   - *Not the cure*: moving the lowest tone up (to C#1, E1 or G1) only moves the step to another key.
   - *The cure*: the two octaves share the keys from B1 to G#2, the lower one stronger from key to key, together as strong as one. The keys from A1 to A2 then lie within half a dB in the middle bass, and the largest step down is .8 dB (before 3.4). Peaks stay, loudness rises by half a dB on those keys.
   - *Switched off* (`evenLow`), because basses the owner knows would change: every preset is the same to the last bit without it. Three pairs ask, on a line over A, C, D and E: Night Drive, Concrete Reese, Clean 808. A test keeps both ways (-10.2 dB without, -.5 with).
+  - *If the answer is yes*, nothing else has to change: all 139 played hard on C2 stay at least 10 dB clear of where the limiter would be heard.
   - Real instruments are left out: a bass guitar's lowest notes are what they are.
   - The engine's test 319 passed, projects of 1.16.0 the same to the sample.
 - **Without Morph**, the owner's oldest rule beside the Cutoff's: all 227 presets that use it were played with Morph off. The middle one is .9 dB softer, the largest loss 7 dB (Pizz Dance), none falls silent. Pads run it at .2 to .5 of the knob, the slow way they asked for, four with short stabs at 1. Nothing to repair.
+- **Do the leads cut through?** (the owner's wish from 1.5) All 140 and the 24 that wait, on C5 and C4: in the middle a note is there after 5 ms, and three tenths of its energy lie around 2.7 kHz, where the ear is keenest. Slow or dark are only those that mean it: violins, cellos, horns, flutes, a theremin, three saws that swell. Nothing to repair.
 - **The guide's new parts** know their exact places in the online guide now, and every list and table there that 1.17 makes longer.
+
+### 2026-12-25, 10:15 to 10:45 UTC: what the old last step of every preset looked after
+- **Lows in the middle.** All 255 basses with a note on C2 or F2: the sides lie at least 18 dB under the middle below 120 Hz, 40 in the middle bass. Until 1.16 every synth preset got the switch Mono low when its lows were wider than -9 dB (`polish()` in engine/Maker.h); the acoustic pianos keep the width their microphones give them. The sounds made for 1.17 were written by hand and heard by the owner, so nobody had looked: 22 taken ones are wider. They stay as they are, because they are approved, and the switch would change them by little: their lowest notes lie near the corner of 120 Hz. Eleven drafts have it now, before anyone hears them.
+- **Too sharp or too muddy?** The same step weighs a sound octave by octave against what sounds of its kind stay under. Of 106 drafts one was out of the range of what the owner took: `Silver Rain`, small metallic drops, 6 dB over at 3 to 6 kHz. It is 3 now. Taken acid lines go up to 11 dB over there, which is their squelch, and leads up to 9 dB over between 90 and 180 Hz, which is their lower octave.
+- **A bench for both**: `dev/bench/edges117.cpp`. New sounds go through it before they are heard.
+- **The front page on GitHub** shows `main`, which still stands at version 1.3 with 380 presets. A question for the owner.
+

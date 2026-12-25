@@ -978,6 +978,22 @@ int main(int argc, char** argv) {
       auto start = [](int mode, bool both, bool now, int block) { Rig r; r.plain(); r.s.taps = now; r.set(VMode, (float)mode); r.set(O1Voices, 1); r.set(AAtt, 0); r.set(ARel, 5); r.s.set(UPhase, 1); if (both) r.s.noteOn(Rig::note(57)); r.s.noteOn(Rig::note(64)); r.run(2048, block); return db(rms(r.L, 0, 240)); };
       double worst = 0, then = 0; for (int mode : {1, 2}) for (int block : {128, 512, 2048}) { worst = std::max(worst, fabs(start(mode, true, true, block) - start(mode, false, true, block))); then = std::max(then, start(mode, false, false, block) - start(mode, true, false, block)); }
       printf("      two keys at once in Mono: their first 5 ms %.1f dB from one key's at most, in a project from before 1.17 %.0f dB softer\n", worst, then); check(worst < 1 && then > 10, "two keys struck together in Mono begin as loud as one"); }
+    { // stopping the song ends an arpeggio or a phrase that only Hold still keeps going, also when the host lets its keys go just after the stop (1.17). A key played while the song stands still is held as before
+      enum { Before, After, Later, Never }; // when the keys go up: a second before the stop, 10 ms after it, or pressed and let go with the song standing still; Never: the song plays on
+      auto left = [](bool phrase, int when, bool now, double rest) { // how loud the last of two seconds is, in dB
+          Rig r; r.plain(); r.s.taps = now; r.set(ARel, 20); r.set(SeqOn, 1); r.set(SeqMode, 1); r.set(ArpHold, 1); if (phrase) { ChopSettings c; c.on = 1; c.chop = 3; c.hold = 1; r.s.setChops(c); }
+          double beat = 0; int key[2] = {}; const double tempo = 128; r.s.setTempo(tempo);
+          auto go = [&](double seconds, bool playing) { for (int k = 0; k < seconds * 100; ++k) { r.s.setTransport(playing, beat); r.run(480, 480); if (playing) beat += .01 * tempo / 60; } };
+          auto down = [&] { key[0] = r.s.noteOn(Rig::note(45)); key[1] = r.s.noteOn(Rig::note(52)); }; auto up = [&] { for (int k : key) r.s.noteOff(k); };
+          go(.5, true); if (when != Later) { down(); go(1, true); } if (when == Before || when == Never) { up(); go(1, true); }
+          if (when == After) { r.s.setTransport(false, beat); up(); } // the host's own order: it says that the song stands still, then lets the keys go
+          if (when == Later) { go(rest, false); down(); go(.05, false); up(); }
+          go(2, when == Never); return db(rms(r.L, r.L.size() - 48000, 48000)); };
+      double gone = -200, stays = 0, then = 0; for (bool phrase : {false, true}) {
+          for (int when : {Before, After}) { gone = std::max(gone, left(phrase, when, true, 0)); then = std::min(then, left(phrase, when, false, 0)); }
+          stays = std::min({stays, left(phrase, Never, true, 0), left(phrase, Later, true, .01), left(phrase, Later, true, 1), left(phrase, Later, true, 8)}); } // .01: right after the stop; 8: the synth slept through it
+      printf("      Hold after a stop of the song: %.0f dB; keys pressed later, or the song going on: %.0f dB; in a project from before 1.17 %.0f dB\n", gone, stays, then);
+      check(gone < -100 && stays > -40 && then > -40, "stopping the song ends what only Hold keeps going, and nothing else"); }
     { // the same note played again starts the same, whatever the unison voices were doing
       Rig r; r.plain(); r.set(O1Voices, 7); r.s.set(O1Detune, .4f); r.s.set(O1Mix, .8f); r.set(ARel, 20); double lo = 99, hi = -99;
       for (int k = 0; k < 8; ++k) { const size_t o = r.L.size(); int v = r.s.noteOn(Rig::note(57)); r.run(9600); r.s.noteOff(v); r.run(24000 + 997 * k); double l = -99; for (size_t i = o; i + 2400 < o + 12000; i += 240) l = std::max(l, db(rms(r.L, i, 2400))); lo = std::min(lo, l); hi = std::max(hi, l); }

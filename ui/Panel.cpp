@@ -1000,7 +1000,7 @@ private:
             case 3: m.push_back({1, L"Half speed", cs.speed == 0}); m.push_back({2, L"As written", cs.speed == 1}); m.push_back({3, L"Double speed", cs.speed == 2}); break;
             case 4: for (int k = 0; k < 7; ++k) { wchar_t t[24]; if (kSwings[k] < 0) std::swprintf(t, 24, L"As written"); else std::swprintf(t, 24, kSwings[k] ? L"%d %%" : L"Straight", kSwings[k]); m.push_back({k + 1, t, cs.swing == kSwings[k]}); } break;
             case 5: m.push_back({1, L"Tight: exactly as written", !cs.loose}); m.push_back({2, L"Loose: a little human timing and loudness", cs.loose != 0}); break;
-            case 6: m.push_back({1, L"Off: letting go stops it", !cs.hold}); m.push_back({2, L"On: it plays on until the next key", cs.hold != 0}); break;
+            case 6: m.push_back({1, L"Off: letting go stops it", !cs.hold}); m.push_back({2, L"On: it plays on until the next key, or until the song stops", cs.hold != 0}); break;
             default:
                 if (f == 0) for (int k = 0; k < 5; ++k) { wchar_t t[24]; if (!kEvery[k]) std::swprintf(t, 24, L"Never"); else std::swprintf(t, 24, kEvery[k] == 1 ? L"Every bar" : L"Every %d bars", kEvery[k]); m.push_back({k + 1, t, q->every == kEvery[k]}); }
                 if (f == 1) { static const wchar_t* n[4] = {L"An eighth of a bar", L"A quarter of a bar", L"Half a bar", L"A whole bar"}; for (int k = 0; k < 4; ++k) m.push_back({k + 1, n[k], q->len == kLens[k]}); }
@@ -1019,7 +1019,7 @@ private:
         chopChoose(a); return true;
     }
     std::wstring chopHint(int a) const {
-        static const wchar_t* set[7] = {L"Key: the lowest key you hold sets it, and a held chord picks major or minor. Or choose one key and play it from any key", L"Scale: as the phrase was written, or any of eight scales. The notes keep their places in the scale", L"Octave: moves the whole phrase up or down", L"Speed: half, as written or double, against the song's tempo", L"Swing: as written, or late off-beats from straight to a full triplet feel", L"Feel: tight plays exactly as written, loose adds a little human timing and loudness", L"Hold: keeps the phrase playing after you let go, until the next key"};
+        static const wchar_t* set[7] = {L"Key: the lowest key you hold sets it, and a held chord picks major or minor. Or choose one key and play it from any key", L"Scale: as the phrase was written, or any of eight scales. The notes keep their places in the scale", L"Octave: moves the whole phrase up or down", L"Speed: half, as written or double, against the song's tempo", L"Swing: as written, or late off-beats from straight to a full triplet feel", L"Feel: tight plays exactly as written, loose adds a little human timing and loudness", L"Hold: keeps the phrase playing after you let go, until the next key or until the song stops"};
         static const wchar_t* part[4] = {L"Fills: a run into the next note, or the chord struck again", L"Variations: the same idea said another way: neighbour notes, octaves, inversions, added sevenths", L"Hits: accents and quick repeats", L"Pauses: some notes rest, or the note before holds on"};
         static const wchar_t* field[4] = {L"how often, in bars", L"how long, in part of a bar", L"where in the bar", L"how far it goes from the phrase"};
         if (a < 7) return set[a];

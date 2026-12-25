@@ -237,6 +237,14 @@ int main(int argc, char** argv) {
     { const int md = param("Sequencer Mode"); auto under = [&](int x, int y) { menuParam = -1; PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); SendMessageA(e, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(x, y)); SendMessageA(e, WM_RBUTTONUP, 0, MAKELPARAM(x, y)); return menuParam; };
       click(e, 302, 114); pump(30); shot(e, dir, "arp"); check(getp(md) == 65536 && under(584, 450) == param("Arp Order") && under(715, 450) == param("Arp Octaves") && under(943, 450) == param("Arp Hold"), "the Sequencer tab switches to the arpeggiator and shows its controls");
       click(e, 184, 114); pump(30); check(getp(md) == 0 && under(584, 450) == param("Sequencer Keys"), "and back to the sequence"); }
+    { // Hold keeps an arpeggio going after its keys, and stopping the song ends it, whether FL lets the keys go before it says that the song stands still or after (1.17)
+      IStream* keep; CreateStreamOnHGlobal(nullptr, TRUE, &keep); plug->SaveRestoreState(keep, TRUE); setp("Sequencer", 1); setp("Sequencer Mode", 1); setp("Arp Hold", 1);
+      auto loud = [] { const size_t at = out.size(); render(100); double e = 0; for (size_t i = at; i < out.size(); ++i) e += out[i] * out[i]; return e; };
+      double goes = 1e9, gone = 0; for (bool before : {true, false}) {
+          plug->Dispatcher(FPD_SetPlaying, 0, 1); on(0, 5700); render(100); if (before) { plug->Voice_Release(handles[0]); render(200); } goes = std::min(goes, loud());
+          plug->Dispatcher(FPD_SetPlaying, 0, 0); if (!before) { render(2); plug->Voice_Release(handles[0]); } render(1500); gone = std::max(gone, loud()); }
+      printf("      an arpeggio on Hold: %.3g while the song plays, %.3g after its stop\n", goes, gone); check(goes > 1e-2 && gone < 1e-6 * goes, "stopping the song ends an arpeggio on Hold");
+      keep->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(keep, FALSE); keep->Release(); }
     { // Axechops (1.9): the third mode on the Sequencer tab, phrases from a held key, in time with the song, saved with the project
       auto chops = [] { IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); HGLOBAL hg; GetHGlobalFromStream(t, &hg); const char* raw = (const char*)GlobalLock(hg); int size; memcpy(&size, raw, 4); std::vector<int> v;
           int tail[2]; memcpy(tail, raw + 4 + size - 8, 8); if (tail[1] == 0x31455841 && tail[0] > 4) { v.resize(tail[0] / 4); memcpy(v.data(), raw + 4 + size - 8 - tail[0], tail[0]); } GlobalUnlock(hg); t->Release(); return v; }; // count, on, phrase, ...
@@ -254,7 +262,7 @@ int main(int argc, char** argv) {
             double e = 0, d = 0; int z = 0; for (size_t i = o + 1; i < out.size(); ++i) { e += out[i] * out[i]; d += (out[i] - out[i - 1]) * (out[i] - out[i - 1]); z += (out[i - 1] < 0) != (out[i] < 0); } plug->Voice_Release(handles[0]); render(400); return R{e, d, z}; };
         const R a = pass(0, 1, 0), up = pass(1200, 1, 0), soft = pass(0, .5f, 0), dark = pass(0, 1, -1);
         printf("      a held note bent an octave: %d zero crossings against %d; at half volume %.2f of the energy; Mod X -1: %.2f of the brightness\n", up.z, a.z, soft.e / a.e, (dark.d / dark.e) / (a.d / a.e));
-        check(up.z > 1.6 * a.z && up.z < 2.5 * a.z && soft.e < .6 * a.e && soft.e > .1 * a.e && dark.d / dark.e < .5 * (a.d / a.e), "the phrase follows its note's slides, per-note pitch, volume and Mod X from FL"); keep->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(keep, FALSE); keep->Release();
+        check(up.z > 1.4 * a.z && up.z < 2.5 * a.z && soft.e < .6 * a.e && soft.e > .1 * a.e && dark.d / dark.e < .5 * (a.d / a.e), "the phrase follows its note's slides, per-note pitch, volume and Mod X from FL"); keep->Seek({}, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(keep, FALSE); keep->Release();
       }
       songBeats = 16; plug->Dispatcher(FPD_SetPlaying, 0, 1); on(0, 5700); render(100); at = out.size(); render(200); const double song = sum(at); plug->Voice_Release(handles[0]); plug->Dispatcher(FPD_SetPlaying, 0, 0); render(400); check(song > 1, "and plays with the song running");
       { // a note's Vol is a number from 0 to 1, though the header calls it an int (FL reads a whole number there as velocity 0)

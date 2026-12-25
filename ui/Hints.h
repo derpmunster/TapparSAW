@@ -55,7 +55,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Narrows to mono on the left, widens on the right", L"Holds still on the left, adds slow movement on the right", L"Cleans up to the left, roughens to the right", L"Dry to the left, more echo and room to the right",
     L"Sequence plays the steps as a pattern. Arpeggiator plays the keys you hold one at a time, with the steps as its rhythm",
     L"The order in which held keys take turns. Chord plays them all together", L"How many octaves the arpeggio climbs before it starts over",
-    L"How many times each note plays before the next one", L"Keeps the arpeggio playing after you let go. The next chord replaces it",
+    L"How many times each note plays before the next one", L"Keeps the arpeggio playing after you let go. The next chord replaces it, and stopping the song ends it",
     L"How the filter's drive colours the sound: Soft rounds it, Warm adds body, Bite adds edge, Fuzz breaks it up",
     L"What the mod wheel does: Cutoff opens the filter, up to four octaves. Vibrato adds vibrato from LFO 1",
     L"A real instrument in place of Osc 1: pianos, electric pianos, guitars, plucked strings, brass, strings and woodwinds. Off plays Osc 1",

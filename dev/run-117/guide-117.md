@@ -25,6 +25,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | LFO 1 can come in late: Fade, for a vibrato that starts after the note does | Synth, LFO 1 |
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 | A light runs along the steps while a pattern or an arpeggio plays | Sequencer |
+| Stopping the song ends an arpeggio or a phrase that Hold keeps going | Sequencer |
 | Knobs answer as FL Studio's own do: Ctrl and a drag for fine steps, Alt and a click to set one back. The Variance knob on the Axechops page turns with the mouse, which it did not in 1.16 | everywhere |
 | The line along the bottom edge speaks of whatever is under the mouse: also of a step, a wave you draw, a knob in the picture of your controller, and thirteen buttons that had no line | everywhere |
 | The words Punchy and Soft go by how fast a sound comes in. Soft also stood under sounds that are there at once | Presets |
@@ -152,6 +153,14 @@ In "Finding a phrase" on the Axechops page, instead of "Up and Down step through
 ## Multicore (instead of its row in the table of settings)
 
 | Multicore | In FL Studio it lets each TapparSAW channel run separately. A heavy sound also spreads its notes over up to four processor cores; what one core plays easily stays on one, so that a song with many TapparSAWs runs lightly. Saved with the project |
+
+## Hold (its rows in the tables of the Arpeggiator and of Axechops, and its row in the help table at the end)
+
+| Hold | Keeps the arpeggio playing after you let go. The next chord you play replaces it, and stopping the song ends it |
+
+| Hold | Off: letting go stops the phrase. On: it plays on until the next key, or until you stop the song |
+
+| An arpeggio keeps playing after you let go | Hold is on in the Sequencer tab. Switch it off, play a new chord to replace the arpeggio, or stop the song |
 
 ## When something keeps sounding (a row in the help table at the end)
 

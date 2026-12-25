@@ -80,6 +80,7 @@ public:
     void setTransport(bool playing, double beat) {
         if (!(std::fabs(beat) < 1e8)) { playing = false; beat = 0; } // a place no song has: as if it stood still
         const double back = transBeat - beat, bars = 4 * std::round(back / 4); if (!playing || !transPlaying || back < -1) songLoops = 0; else if (back > .05) songLoops = bars > 0 && std::fabs(back - bars) < .3 ? songLoops + bars : 0; // a pattern that loops: a wave longer than it goes on
+        if (playing) songEnds = 0; else if (transPlaying && taps.load(std::memory_order_relaxed)) songEnds = (int)(.25 * patch.sr); // the song was stopped (1.17): an arpeggio or a phrase that only Hold keeps going ends with it, and Hold keeps none of the keys the host lets go in the next quarter of a second
         transBeat = beat; transPlaying = playing; transFresh = true; songFresh = true;
     }
     int stepNow() const { return stepAt.load(std::memory_order_relaxed); } // the step of the Sequencer that plays now, for the light in the window (1.17), or -1
@@ -214,7 +215,7 @@ public:
     void noteOff(int i) {
         if (clock - downAt[i] < (int64_t)(.001 * patch.sr) && (fingers() || taps.load(std::memory_order_relaxed))) { early[i] = anyEarly = true; return; }
         if (arp.was && !arpOn()) arpOff();
-        if (isKey[i]) { keyDown[i] = false; if (!(chopsOn() ? chopLive.hold != 0 : norm[ArpHold] > .5f)) arpForget(i); return; } // Hold keeps it in the arpeggio or the phrase
+        if (isKey[i]) { keyDown[i] = false; if (!(chopsOn() ? chopLive.hold != 0 : norm[ArpHold] > .5f) || songEnds.load(std::memory_order_relaxed)) arpForget(i); return; } // Hold keeps it in the arpeggio or the phrase
         if (!voices[i].active) return;
         if (voices[i].parked) { voices[i].active = false; alone(); return; }
         if (chords() && waiting(i)) { voices[i].orphan = true; return; }
@@ -257,6 +258,7 @@ public:
         const FlushDenormals guard;
         if (!waiting()) { chopTake(); hearTake(); }
         if (songFresh.exchange(false)) { const double off = transBeat - songAt; songOn = transPlaying; if (songOn) songAt += std::fabs(off) > .05 ? off : .1 * off; } // hosts round the position, so small differences are only leaned on
+        if (const int left = songEnds.load(std::memory_order_relaxed)) { for (int k = 0; k < kVoices; ++k) if (isKey[k] && !keyDown[k]) arpForget(k); songEnds = std::max(0, left - n); }
         for (int pos = 0; pos < n;) { // the arpeggiator's steps and the phrases' notes fall on block edges, to the sample
             int m = turn(std::min(kBlock, n - pos)); if (!hearList.empty() && !waits) { hearDue(); m = std::min(m, hearWait()); }
             if ((arp.was || arpOn()) && !waits) { arpDue(); m = std::min(m, arpWait()); }
@@ -309,7 +311,7 @@ private:
     void arpKey(int i) {
         if (norm[ArpHold] > .5f) { bool held3 = false; for (int k = 0; k < kVoices; ++k) held3 |= isKey[k] && keyDown[k]; if (!held3) { for (int k = 0; k < kVoices; ++k) if (isKey[k]) arpForget(k); arp.turn = arp.rep = 0; arp.last = arp.lastSlot = -1; } } // a new chord replaces the held one
         if (!arp.running) { const Arp keep = arp; arp = Arp{}; arp.was = keep.was; arp.offAt = keep.offAt; arp.sounds = keep.sounds; std::copy(keep.sounding, keep.sounding + kVoices, arp.sounding); arp.running = true; } // the first key starts the pattern
-        arp.was = true; isKey[i] = keyDown[i] = true; pressed[i] = counter; voices[i].wait(counter); own(i);
+        songEnds = 0; arp.was = true; isKey[i] = keyDown[i] = true; pressed[i] = counter; voices[i].wait(counter); own(i);
     }
     void arpForget(int k) { isKey[k] = keyDown[k] = false; if (voices[k].active && voices[k].parked) voices[k].active = false; } // a sounding note still ends with its step
     static double arpStart(long k, double late) { return (double)k + ((k & 1) ? late : 0); } // swing holds back every second step
@@ -471,7 +473,7 @@ private:
     void chopRestart() { chopRelease(); chop.beat = chopFirst(); chop.kept = -1; }
     void chopKey(int i) {
         if (chopLive.hold) { bool down2 = false; for (int k = 0; k < kVoices; ++k) down2 |= isKey[k] && keyDown[k]; if (!down2) for (int k = 0; k < kVoices; ++k) if (isKey[k]) arpForget(k); } // a new chord replaces the held one
-        isKey[i] = keyDown[i] = true; pressed[i] = counter; voices[i].wait(counter); own(i);
+        songEnds = 0; isKey[i] = keyDown[i] = true; pressed[i] = counter; voices[i].wait(counter); own(i);
     }
     void chopRelease() { chop.foot = -1; for (int j = 0; j < chop.sounds; ++j) { Voice& v = voices[chop.sound[j]]; if (v.active && !v.parked && !v.releasing()) v.release(); } chop.sounds = 0; chop.line = -1; }
     void chopOff() { chopRelease(); chop = ChopRun{}; chopAt = -1; fx.sendTo = 1; if (!arpOn()) { arp.was = true; arpOff(); } } // keys still held play as plain notes, or go to the arpeggiator
@@ -1013,7 +1015,7 @@ private:
     ChopTie chopTie[kChopVoices]; int keyNote[kVoices] = {}; uint32_t keyNoteAge[kVoices] = {}; // the note each held key was pressed as
     ChopRun chop; ChopSettings chopLive, chopShared; ChopNote chopPass[kChopMost]; mutable std::atomic<bool> chopBusy{false}; std::atomic<uint32_t> chopVersion{0}; uint32_t chopSeen = 0;
     int chopAsk = 0; std::atomic<int> chopDeckNow{0}; VoiceInput deckIn = [] { VoiceInput i; i.velocity = .8f; i.gainL = i.gainR = .15f + .65f * .64f; return i; }(); // Play's own key: a velocity of .8, as the window's keyboard plays it
-    std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; std::atomic<double> songLoops{0}; // the song's beat now, for a pump and the LFOs that follow the song, and how far a looping pattern has gone round
+    std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; std::atomic<double> songLoops{0}; std::atomic<int> songEnds{0}; // the song's beat now, for a pump and the LFOs that follow the song, and how far a looping pattern has gone round
     std::atomic<float> chopAt{-1}; std::atomic<int> chopRound{0}, stepAt{-1};
     Workers workers; // last member: stops before anything it uses is destroyed
 };

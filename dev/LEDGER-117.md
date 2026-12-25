@@ -726,3 +726,10 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - The careless player of `old117.cpp` lets every key go at its end too now, and a quarter of a second more is compared.
 - **Checked** with the change to the words: FL's window 173 passed, the Mac's 60, random hands on every page (`paint.sh 401`, 16,000 events) 0 failed.
 
+### 2026-12-25, 00:55 to 01:10 UTC: Hold ends with the song
+- **An arpeggio or a phrase on Hold played on and on after the song was stopped.** A player who presses Stop wants silence, and had to find the Hold switch, or play another chord, to get it. Spectrasonics does it the same way for its Latch: "it stops as soon as the host transport stops" (https://support.spectrasonics.net/manual/Trilian/1.5/en/topic/latch).
+- **Repaired** (`songEnds`, engine/Synth.h): when the host says that the song stands still, keys that only Hold keeps are forgotten, and so are keys that the host lets go within the next quarter of a second, because some hosts say it first and end their notes afterwards. A key pressed while the song stands still is held as before, also when the synth slept through the stop. An older project keeps its endless arpeggio.
+- **Checked**: every order of stop and key in the engine's test (304 passed), in the pretend FL Studio (174 passed) and in the pretend VST3 host (34, and Steinberg's 47); the Mac's window 60. The hint lines, the menu and the guide say it.
+- A check of the pretend FL Studio lived on the edge (1.62 where 1.6 was asked): a phrase bent an octave has 1.6 times as many zero crossings, not twice as many, because the filter stays where it is. It asks for 1.4 now.
+- **What each of the 199 knobs does from one end to the other**, in six presets that use it (a throwaway program, 48 s): no dead one, no jump, and the big swings in loudness are those of the level knobs, the filter and the drives.
+

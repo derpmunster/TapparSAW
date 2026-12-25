@@ -40,9 +40,10 @@ inline Kit factoryKit(int index, std::string* roles = nullptr) {
         for (const char* a = bar ? bar + 1 : ""; *a;) { char* e; const long i = std::strtol(a, &e, 10); if (e == a || *e != ':') break; a = e + 1; float r, dl; if (!readNumber(a, r) || *a++ != ':' || !readNumber(a, dl)) break;
             if (i >= 0 && i < kPads) { f.send[i][0] = r; f.send[i][1] = dl; } while (*a == ' ') ++a; }
     }
+    if (k.kind == CinemaKit) k.room = 2; // 1.1.0: it plays in the hall, and opens there
     k.openSends(); for (int st = 0; st < kFxStates; ++st) k.fxs[st].trim = ff.trim[st];
     static_assert(sizeof k.aggroTrim == sizeof ff.aggro, "one level for each FX state and AGGRO step"); std::memcpy(k.aggroTrim, ff.aggro, sizeof k.aggroTrim); // 1.0.13
-    k.applyFx(0, false);
+    k.applyFx(k.kind == CinemaKit ? 3 : 0, false);
     return k;
 }
 

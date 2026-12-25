@@ -8,7 +8,7 @@ Patterns are 16 steps a bar: X accent, x normal, o soft, . ghost, - rest, and (1
 A groove's number is its kit times 16 plus its place: it is what a project saves, so never renumber, only add.
 """
 import collections, math, os, random, sys
-import brushes, rolls, variations
+import brushes, cinema, rolls, variations
 
 V = {"X": 1.0, "x": .8, "o": .6, ".": .35, **{str(d): d / 10 for d in range(1, 10)}} # 1.0.11: the digits 1 to 9 are velocities .1 to .9
 KICK, STICK, SNARE, CLAP, SNARE2, LTOM2, CHAT, LTOM, PHAT, MTOM2, OHAT, MTOM, HTOM2, CRASH, HTOM, RIDE = range(16)
@@ -1165,7 +1165,7 @@ for g in list(GROOVES):
 # ---------------------------------------------------------------- feel (1.0.1)
 # Eetu: more humanising for the groovy and shuffled grooves (start times, volume, length); techno and the other
 # machine styles stay straight. 0 is a machine, 1 a loose player; the engine (Groove.h) turns it into small moves.
-KIT_FEEL = [.25, 0, 0, .2, .45, .7, .1, 0, .1, .75, .8, .4, .6, .6, .5, .9, .3, .5, .3, 0, .4, .85, .3] # 1.0.13: Metal .2 -> .3 (Eetu: no drummer is exactly on time), Breakbeat .6 -> .75 (Eetu: more natural)
+KIT_FEEL = [.25, 0, 0, .2, .45, .7, .1, 0, .1, .75, .8, .4, .6, .6, .5, .9, .3, .5, .3, 0, .4, .85, .3, .2, .3] # 1.0.13: Metal .2 -> .3 (Eetu: no drummer is exactly on time), Breakbeat .6 -> .75 (Eetu: more natural)
 def feel(kit, name, swing):
     f = KIT_FEEL[kit]
     if f and (abs(swing) > .15 or any(w in name for w in ("Funk", "Shuffle", "Swing", "Laid Back", "Dusty", "Golden", "Bossa", "One Drop", "Ballad"))): f = min(1, f + .2)
@@ -1999,7 +1999,7 @@ def main():
     # 1.1.0: the Jazz kit's brush grooves are written in brushes.py; the 49 from before stay for the projects that play them, out of the menu
     old = {n for n, (fam, _) in FAMILY.items() if fam in (337, 338, 346, 349)}; assert len(old) == 49
     third = variations.make(globals()); old |= {n for n, _ in third}; GROOVES.extend(g for _, g in third) # 1.1.0
-    GROOVES.extend(rolls.make(globals()))
+    GROOVES.extend(rolls.make(globals())); GROOVES.extend(cinema.make(globals()))
     brush, last = [], max(i for i, g in enumerate(sorted(GROOVES, key=lambda g: g[1])) if g[1] == 21)
     for f, (family, some) in enumerate(brushes.FAMILIES):
         for i, (label, g) in enumerate(some):
@@ -2042,9 +2042,11 @@ def main():
     # and rims; and every drum an extra note may fall on. Cymbals, rides, risers and effects are in none of them. A groove knows its own kit, so
     # what Flair deals doesn't change when somebody moves a pad to another tuning knob
     def group(role, name):
+        if role == "hit": return "kick" if name.endswith(" Sub") and name.startswith(CINEMA_DRUMS) else "drum" if name.startswith(CINEMA_DRUMS) else "" # 1.1.0: a cinematic kit's drums; steel, doors, cymbals and tones are in none
         if role == "kick": return "kick"
         if role in ("snare", "clap") or name.startswith(("Side Stick", "Cross Stick", "Rim", "Brush Rim")): return "snare"
         return "drum" if role in ("hat", "ohat", "tom", "perc") else ""
+    CINEMA_DRUMS = ("Taiko", "Solo Giant", "Concert Bass", "Low Tom", "Frame", "Stick", "Wood")
     masks = lambda *kinds: ", ".join("0x%xull" % sum(1 << i for i, q in enumerate(pads) if q[0] and group(q[1], q[0]) in kinds) for _, _, pads in KITPADS)
     out += ["// 1.0.15: the pads of each kit as Flair sees them, a bit for each: its kicks, its snares and claps, and all drums that an extra note may fall on.",
             "constexpr uint64_t kKicksOf[%d] = {%s};" % (len(KITPADS), masks("kick")), "constexpr uint64_t kSnaresOf[%d] = {%s};" % (len(KITPADS), masks("snare")),

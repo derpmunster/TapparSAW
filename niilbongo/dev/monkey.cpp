@@ -54,7 +54,7 @@ static void reopen(bool held, bool sings, bool elsewhere = false) {
 }
 // Whatever the hand did, Undo leads back to where the kit was, to the byte, and Redo to where it went. What the song moves meanwhile (automation) is no
 // step of its own: both ends have it.
-static std::vector<uint8_t> whole(Kit k) { k.captureFx(k.fxs[k.fxIndex()]); std::vector<uint8_t> v = saveKit(k); const auto* a = (const uint8_t*)&k.aggro; v.insert(v.end(), a, a + sizeof k.aggro); putRest(v, k); return v; } // all that a project keeps of a kit (never the kit itself byte by byte: there are holes between its members)
+static std::vector<uint8_t> whole(Kit k) { k.captureFx(k.fxs[k.fxIndex()]); std::vector<uint8_t> v = saveKit(k); const auto* a = (const uint8_t*)&k.aggro; v.insert(v.end(), a, a + sizeof k.aggro); putRest(v, k); putKey(v, k); return v; } // all that a project keeps of a kit (never the kit itself byte by byte: there are holes between its members)
 static int bytesApart(const Kit& a, const Kit& b) { const auto x = whole(a), y = whole(b); int n = (int)(std::max(x.size(), y.size()) - std::min(x.size(), y.size())); for (size_t i = 0; i < std::min(x.size(), y.size()); ++i) n += x[i] != y[i]; return n; }
 static std::string apart(Kit a, Kit b) { // what differs between two kits, for the report
     std::string s = std::strcmp(a.name, b.name) ? std::string(a.name) + " or " + b.name + "; " : ""; char t[120]; int n = 0; for (int p = 0; p < kNumParams; ++p) if (const float x = *paramPtr(a, p), y = *paramPtr(b, p); x != y && ++n < 6) { std::snprintf(t, sizeof t, "%s %g or %g; ", paramName(p).c_str(), x, y); s += t; }

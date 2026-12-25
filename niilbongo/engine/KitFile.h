@@ -9,8 +9,8 @@ namespace nb {
 namespace fs = std::filesystem;
 
 // 1.0.8: a kit with its four FX states after it. Versions before 1.0.8 read the kit and leave the rest.
-inline std::vector<uint8_t> saveKitAll(const Kit& k) { auto o = saveKit(k); putRest(o, k); return o; } // 1.0.11: and the Touch knobs, 1.0.13: and the tuning knobs and AGGRO's levels
-inline bool loadKitAll(Kit& out, const uint8_t* d, size_t size, int* newer = nullptr) { size_t used = 0; Kit k; if (!loadKit(k, d, size, &used, newer)) return false; getRest(k, d + used, size - used); out = k; return true; }
+inline std::vector<uint8_t> saveKitAll(const Kit& k) { auto o = saveKit(k); putRest(o, k); putKey(o, k); return o; } // 1.0.11: and the Touch knobs, 1.0.13: and the tuning knobs and AGGRO's levels
+inline bool loadKitAll(Kit& out, const uint8_t* d, size_t size, int* newer = nullptr) { size_t used = 0; Kit k; if (!loadKit(k, d, size, &used, newer)) return false; getRest(k, d + used, size - used); if (size - used > kRestChunks) getKey(k, d + used + kRestChunks, size - used - kRestChunks); out = k; return true; }
 // A whole file, or what was there before (1.0.15): it is written beside the old one and then takes its place. Until then a
 // disk that was full emptied the kit that was being saved again, and the last bytes could be missing without a word
 inline bool writeFile(const fs::path& path, const std::vector<uint8_t>& d) {

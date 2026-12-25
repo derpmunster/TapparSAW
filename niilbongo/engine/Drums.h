@@ -257,6 +257,15 @@ inline void placeHits(Pattern& p, const Kit& kit, float humanize) {
     for (int i = 0; i < p.count; ++i) { GrooveHit& h = p.hit[i]; if (h.pad < kPads && hits[h.pad]) h.pan = std::clamp(h.pan - sum[h.pad] / hits[h.pad], -1.f, 1.f); }
 }
 
+// 1.1.0: a groove writes a cymbal's swell where it peaks, and here it starts as much earlier as it takes: 2.56 and 1.30 s at any tempo, so the
+// groove is read again when the song's tempo has moved (Drums::gBpm).
+inline void landSwells(Pattern& p, const Kit& kit, double bpm) {
+    if (p.kit < kFirstCinema) return; bool any = false;
+    for (int i = 0; i < p.count; ++i) { GrooveHit& h = p.hit[i]; if (h.pad >= kPads) continue; const Sound& s = kit.pad[h.pad].layer[0]; const int which = (int)std::lround(s.model) == Hit ? (int)std::lround(s.pitch) : -1; if (which != 48 && which != 49) continue;
+        h.at = std::fmod(h.at - (which == 48 ? 2.56f : 1.30f) * (float)bpm / 15, (float)p.steps); if (h.at < 0) h.at += p.steps; h.at = std::min(h.at, p.steps - .01f); h.step = (uint8_t)std::min(255, (int)h.at); any = true; }
+    if (any) std::sort(p.hit, p.hit + p.count, [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });
+}
+
 // 1.0.15: all that the reading of a groove takes from the kit, as one number: which pads there are (Flair), which hats give way (oneHat) and
 // who plays what (placeHits). Another kit, a cleared pad or a turned Choke changes what a project gives when it is opened again, so the groove
 // that plays is read again as well (Drums::stale). Until then it went on as it had been read, and came back a little different.
@@ -295,6 +304,13 @@ private:
     OnDemand<HitSound> made[kMost];
 };
 
+// The note a layer sounds at, to tune a pad to a song: a MIDI note with its fraction, the pad's Tune and its group's knob in it. Below 0:
+// the layer has none, as metal and noise do, or it is still falling when it fades (a drop, a zap).
+inline float layerNote(const Kit& kit, const Pad& p, const Sound& l) {
+    const int m = (int)std::lround(l.model); if (l.on < .5f || l.body <= 0 || p.fx.character > .45f || m == Metal || m == Cymbal || m == Bronze || (m == Hit && !kHits[std::clamp((int)std::lround(l.pitch), 0, kHitCount - 1)].tonal())) return -1;
+    if (m != Hit && l.pitch * std::exp(-l.decay / 3 / std::max(l.pitchTime, .001f)) > 1) return -1;
+    const int group = (int)std::lround(p.fx.group); return 69 + 12 * std::log2(l.tune / 440) + p.fx.tune + (group > 0 ? kit.tuning[std::min(group, (int)kTunes) - 1] : 0.f);
+}
 class Drums {
 public:
     Kit kit;                       // change it with `edit` held, or through set() for one value
@@ -344,16 +360,25 @@ public:
     // place (1.0.14): how far beside the pad's own place it lands, -1 left .. 1 right (a note's pan in FL's piano roll)
     uint32_t tap(int padIndex, float velocity, bool held = false, float place = 0) { // returns the hit's number, for releaseNote
         return padIndex >= 0 && padIndex < kPads ? post(blow(velocity, held, place) | (uint32_t)padIndex << 16, (int)kit.pad[padIndex].fx.note) : ~0u; }
-    uint32_t tapNote(int note, float velocity, float place = 0, bool held = true) { return isNote(note) ? post(blow(velocity, held, place), note, true) : ~0u; } // every pad that answers to the note, as the kit is when it is played
+    uint32_t tapNote(int note, float velocity, float place = 0, bool held = true, float fine = 0) { return isNote(note) ? post(blow(velocity, held, place) | (uint32_t)std::clamp((int)std::lround(fine * 64) + 32, 0, 63) << 16, note, true) : ~0u; } /* fine: 1.1.0, semitones beside the key, for a melody on the lower keys */ // every pad that answers to the note, as the kit is when it is played
     void releaseNote(int note) { if (isNote(note)) post(1u << 30, note); } // the key was let go, and with it every hit of the note that is still held
     void releaseNote(int note, uint32_t hit) { if (isNote(note)) post(1u << 30 | 1u << 28 | (hit & kHits), note); } // 1.0.15: the end of one note: only the hit that it began is let go (see ends)
     void dropNote(int note) { if (isNote(note)) post(1u << 30 | 1u << 29, note); } // 1.0.15: the host forgot the note without letting it go. What it struck rings on by itself, but a brush leaves the head
     // On the audio thread, with `edit` held
-    void trigger(int padIndex, float velocity, int gate = 0, float place = 0) { // gate: samples until the hit lets go by itself (0: a held note's release, or never); place: see tap
+    // 1.1.0: the keys under the pads, G#1 to D#4 as FL Studio names them, play one pad as a melody (Kit::lower): each key sounds the note it is named after, in the
+    // octave where the pad's own note has a key from G#1 to G2. Key and its tuning group move the pads, not this. How many semitones over the pad as made, or -99
+    static constexpr int kLowerFirst = 20, kLowerLast = 51;
+    float lowerKey(int note) const {
+        if (kit.lower < 0 || kit.lower >= kPads || note < kLowerFirst || note > kLowerLast) return -99;
+        const Pad& p = kit.pad[kit.lower]; float own = -1; for (const Sound& l : p.layer) if (own < 0) own = layerNote(kit, p, l); if (own < 0) return -99;
+        const int group = std::clamp((int)std::lround(p.fx.group), 0, (int)kTunes); if (group) own -= kit.tuning[group - 1];
+        return (float)(note - kLowerFirst - (((int)std::lround(own) - kLowerFirst) % 12 + 12) % 12);
+    }
+    void trigger(int padIndex, float velocity, int gate = 0, float place = 0, float melody = -99) { // melody: semitones over the pad as made, see lowerKey; gate: samples until the hit lets go by itself (0: a held note's release, or never); place: see tap
         const Pad& pd = kit.pad[padIndex]; if (pd.fx.mute > .5f) return;
         const float vel = 1 - kit.master[MVelocity] * (1 - velocity); // Velocity at 0: every hit full
         const int choke = (int)pd.fx.choke;
-        const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = (group ? kit.tuning[group - 1] : 0.f) + bend.load(std::memory_order_relaxed), whole = moved + (pd.fx.rules > .5f ? pd.fx.tune : 0.f); // 1.0.13: the kit's tuning knob for this pad. whole: how far its noise and its metal move, 1.0.15: with its own Tune, too, which did nothing on a pad of noise alone
+        const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = (melody > -99 ? melody : group ? kit.tuning[group - 1] : 0.f) + bend.load(std::memory_order_relaxed), whole = moved + (pd.fx.rules > .5f ? pd.fx.tune : 0.f); // 1.0.13: the kit's tuning knob for this pad. whole: how far its noise and its metal move, 1.0.15: with its own Tune, too, which did nothing on a pad of noise alone
         // 1.0.13: a hand drum is one skin under two hands (its strokes share a choke group). A stroke within .4 s of the last one is the other
         // hand's; a whole hand on the skin stops what still rings there, softly, and one finger that bounces off leaves most of it ringing.
         const bool brushes = brushed(pd);
@@ -432,7 +457,7 @@ public:
             while (!g.try_lock() && std::chrono::steady_clock::now() < late) if (file) std::this_thread::yield();
             if (!g.owns_lock()) return; // 1.0.14; until then it never waited, and an open window cost the sound a block now and then
         }
-        if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts])) regroove(); // 1.0.11: Humanize or Ghost notes moved
+        if (groove.number >= 0 && (gTouch[0] != kit.touch[THumanize] || gTouch[1] != kit.touch[TGhosts] || (groove.kit >= kFirstCinema && std::fabs(bpm - gBpm) > .02 * gBpm))) regroove(); // 1.0.11: Humanize or Ghost notes moved
         // 1.0.15: with the audio stopped, more can wait here than there is room for. The newest count then, a brush doesn't wait for the end of
         // a note that may be lost, and of the hits only the last kBurst of the last second are played: nobody wants a hundred at once, nor the
         // clicks of a minute without sound when the audio comes back.
@@ -440,10 +465,12 @@ public:
         for (int i = 0; i < kQueue; ++i) { const uint64_t both = queue[r & (kQueue - 1)].exchange(0); if (!both) break; const uint32_t e = (uint32_t)both, number = r++ & kHits; const int note = (int)(both >> 32 & 127);
             if (e & 0x80000000u) {
                 if (w.load() - r >= (uint32_t)kBurst || (!offline && ((stamp() - (uint32_t)(both >> 40)) & kStamps) > 1000)) continue; // (a file that is being made takes its time: every note counts)
-                const bool every = both >> 39 & 1; for (int pd = every ? 0 : e >> 16 & 63; pd < kPads; ++pd) { if (every && (int)kit.pad[pd].fx.note != note) continue;
-                    const uint64_t before = clock; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f);
+                const bool every = both >> 39 & 1; bool own = false; if (every && kit.lower >= 0) for (const Pad& p : kit.pad) own |= (int)p.fx.note == note && !p.empty(); // a pad on its own note comes first
+                const float melody = every && !own ? lowerKey(note) : -99.f;
+                for (int pd = melody > -99 ? kit.lower : every ? 0 : e >> 16 & 63; pd < kPads; ++pd) { if (every && melody <= -99 && (int)kit.pad[pd].fx.note != note) continue;
+                    const uint64_t before = clock; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f, melody > -99 ? melody + ((int)(e >> 16 & 63) - 32) / 64.f : -99.f);
                     if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && (ends || v.stirring() ? v.born > before : v.born > clock - kLayers)) { if (v.note != note) v.holds = 0; v.held = true; v.note = note; v.hit = number; ++v.holds; }
-                    if (!every) break; } }
+                    if (!every || melody > -99) break; } }
             else for (auto& v : voices) if (v.on && v.held && v.note == note && (v.stirring() || !(e & 1u << 29))) { /* the note it began with: the pad may have another by now */
                 if (v.stirring() ? --v.holds > 0 : ends && e & 1u << 28 && v.hit != (e & kHits)) continue; /* 1.0.15: the next note is down already, so the brush stays on the head; and another hit of the same pad has a note of its own */
                 v.held = false; v.release(); } }
@@ -484,7 +511,7 @@ public:
     uint64_t padMask() const { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; return mask; }
     bool stale() const { return groove.number >= 0 && gKit != readFrom(kit); } // 1.0.15: the kit has changed in a way that changes the groove: regroove() then. Inside the edit lock
     void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; gKit = readFrom(kit); readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1], kit.even);
-        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (leans) { const float slow = gSpeed == 0 ? 2.f : gSpeed == 2 ? .5f : 1.f; timeHand(groove, 2 * gTouch[0], slow); twoHands(groove, slow); } if (places) placeHits(groove, kit, 2 * gTouch[0]); ++written; }
+        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (leans) { const float slow = gSpeed == 0 ? 2.f : gSpeed == 2 ? .5f : 1.f; timeHand(groove, 2 * gTouch[0], slow); twoHands(groove, slow); } if (places) placeHits(groove, kit, 2 * gTouch[0]); landSwells(groove, kit, gBpm = bpm); ++written; }
     // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was. 1.0.15: each hit is a little
     // earlier or later then, and one near the playhead may have crossed it. A hit that was played in this lap isn't played again (`past`); one
     // that was still to come and whose time has gone by comes at once. Until then it was left out, and with it every hit that fell on the first
@@ -626,7 +653,7 @@ private:
     static bool isNote(int note) { return note >= 0 && note < 128; } // FL's piano roll goes four keys higher
     static constexpr uint32_t kHits = (1u << 28) - 1; // a hit's number is its place in the queue, as far as it fits into a release
     static constexpr uint32_t kStamps = (1u << 24) - 1; static uint32_t stamp() { return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() & kStamps; } // ms, so that a hit that waited a second for the audio to start is not played any more
-    float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
+    float sr = 44100; double bpm = 120, gBpm = 120; /* gBpm: 1.1.0, the tempo that the groove was read at, see landSwells */ uint32_t seed = 1; uint64_t clock = 0;
     struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
     std::atomic<bool> hostPlaying{false}; bool running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0; std::bitset<kMaxHits> past; /* 1.0.15: hits of this lap that have been played already, though they stand after the playhead now (regroove) */
     std::array<Voice, kVoices> voices; HitPool hits; std::array<PadChain, kPads> chain, chain2; std::array<bool, kPads> twin{}; // chain2: the right side of a pad with a wide cymbal on it
@@ -653,7 +680,7 @@ inline std::vector<uint8_t> saveState(Drums& d) {
     const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); // "AGR1", 1.0.1
     b = (const uint8_t*)&gs; o.insert(o.end(), b, b + sizeof gs); b = (const uint8_t*)&fl; o.insert(o.end(), b, b + sizeof fl);
     putRest(o, *k); // "FXS1" (1.0.8), "TCH1" (1.0.11), "TUN1" and "AGT1" (1.0.13)
-    b = (const uint8_t*)pl; o.insert(o.end(), b, b + sizeof pl); return o;
+    b = (const uint8_t*)pl; o.insert(o.end(), b, b + sizeof pl); putKey(o, *k); /* "KEY1", 1.1.0 */ return o;
 }
 inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     auto k = std::make_unique<Kit>(); size_t used = 0; if (!loadKit(*k, data, size, &used)) return false;
@@ -663,7 +690,7 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     if (size - used >= sizeof tail + 8 + sizeof gs) { std::memcpy(&gs, data + used + sizeof tail + 8, sizeof gs); if (gs.tag != 0x31435247 || gs.speed < 0 || gs.speed > 2 || !(gs.swing >= 0) || !(gs.feel >= 0)) gs = {0, 1, kAsWritten, kAsWritten}; }
     struct { int32_t tag; Flair f; } fl{}; if (size - used >= sizeof tail + 8 + sizeof gs + sizeof fl) { std::memcpy(&fl, data + used + sizeof tail + 8 + sizeof gs, sizeof fl); if (fl.tag != 0x31524C46 || !flairOk(fl.f)) fl.f = Flair(); } // older projects: no flair
     { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at) getRest(*k, data + at, size - at); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs, 1.0.13: then the tuning knobs
-    int32_t pl[4] = {}; { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl + kRestChunks; if (size > at) std::memcpy(pl, data + at, std::min(size - at, sizeof pl) & ~(size_t)7); } // 1.0.14; older projects: every hit on its pad's own place. 1.0.15; older projects: a note's end ends every hit of its pad
+    int32_t pl[4] = {}; { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl + kRestChunks; if (size > at) std::memcpy(pl, data + at, std::min(size - at, sizeof pl) & ~(size_t)7); if (size > at + sizeof pl) getKey(*k, data + at + sizeof pl, size - at - sizeof pl); } // 1.0.14; older projects: every hit on its pad's own place. 1.0.15; older projects: a note's end ends every hit of its pad
     { std::lock_guard<std::mutex> g(d.edit); d.bringIn(*k); d.kit.came = ++d.arrived; d.places = pl[0] == 0x31434C50 && pl[1]; d.leans = d.places && pl[1] & 2; d.ends = pl[2] == 0x31444E45 && pl[3]; d.flair = fl.f; d.dealt = fl.f.on ? fl.f.on : kFlairNow; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     d.makeReady(); ++d.revision; return true;
 }
@@ -688,13 +715,6 @@ inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity
     return out;
 }
 
-// The note a layer sounds at, to tune a pad to a song: a MIDI note with its fraction, the pad's Tune and its group's knob in it. Below 0:
-// the layer has none, as metal and noise do, or it is still falling when it fades (a drop, a zap).
-inline float layerNote(const Kit& kit, const Pad& p, const Sound& l) {
-    const int m = (int)std::lround(l.model); if (l.on < .5f || l.body <= 0 || p.fx.character > .45f || m == Metal || m == Cymbal || m == Bronze || (m == Hit && !kHits[std::clamp((int)std::lround(l.pitch), 0, kHitCount - 1)].tonal())) return -1;
-    if (m != Hit && l.pitch * std::exp(-l.decay / 3 / std::max(l.pitchTime, .001f)) > 1) return -1;
-    const int group = (int)std::lround(p.fx.group); return 69 + 12 * std::log2(l.tune / 440) + p.fx.tune + (group > 0 ? kit.tuning[std::min(group, (int)kTunes) - 1] : 0.f);
-}
 // Which layer a pad's note is that of; -1: it has none. An acoustic kick's head and its boom are a tone apart, and the boom is the note one
 // hears (1.0.15; up to then the first layer's was named): the layer whose note rings loudest once the strike is over, from 40 ms on, in the
 // pad's own sound as renderPad gives it.

@@ -118,16 +118,19 @@ inline const SoundField kPadFields[PadFx::kCount] = {
     {"Grit", 0, kNumGrits - 1, false, kNumGrits - 1, ""}, {"Grit amount", 0, 1, false, 0, "%"}, {"Punch", -1, 1, false, 0, ""}, {"Sustain", -1, 1, false, 0, ""},
     {"Low", -15, 15, false, 0, "dB"}, {"Mid", -15, 15, false, 0, "dB"}, {"Mid freq", 100, 10000, true, 0, "Hz"}, {"High", -15, 15, false, 0, "dB"},
     {"Reverb", 0, 1, false, 0, "%"}, {"Delay", 0, 1, false, 0, "%"}, {"Output", 0, kOutputs - 1, false, kOutputs - 1, ""}, {"Choke", 0, kChokes, false, kChokes, ""},
-    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}, {"Tuning", 0, 5, false, 5, ""}, {"Character", -1, 1, false, 0, ""}, {"Rules", 0, 255, false, 255, ""}};
+    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}, {"Tuning", 0, 6, false, 6, ""}, {"Character", -1, 1, false, 0, ""}, {"Rules", 0, 255, false, 255, ""}};
 constexpr int kGroupField = 23, kCharacterField = 24, kRulesField = 25; // PadFx::group, PadFx::character, PadFx::rules
 
 // 1.0.13 (Eetu, the long run: tuning controls for the kick and bass, snares, hats, toms and percussion): five knobs on the
 // Touch page, each moving its group of pads up to 12 semitones either way, in cents. 0 is the kit as made. Cymbals, rides,
 // risers and effects keep their tuning. A pad's group is on its Pad tab; a factory kit's come from what each pad is.
-enum Tuning { TuneKick, TuneSnare, TuneHats, TuneToms, TunePerc, kTunes };
-inline const char* const kGroupNames[kTunes + 1] = {"None", "Kick", "Snare", "Hats", "Toms", "Perc"};
+// 1.1.0: a sixth, Key, for the pads that play a note (the cinematic kits' tones): the note that their root is on, D as made, from G# below it to G above.
+enum Tuning { TuneKick, TuneSnare, TuneHats, TuneToms, TunePerc, TuneKey, kTunes };
+constexpr int kKnobTunes = TuneKey; // the five that turn by the cent
+inline const char* const kKeyNames[12] = {"G#", "A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G"};
+inline const char* const kGroupNames[kTunes + 1] = {"None", "Kick", "Snare", "Hats", "Toms", "Perc", "Key"};
 inline const SoundField kTuneFields[kTunes] = {{"Kick and bass tune", -12, 12, false, 0, "st"}, {"Snare tune", -12, 12, false, 0, "st"}, {"Hats tune", -12, 12, false, 0, "st"},
-                                               {"Toms tune", -12, 12, false, 0, "st"}, {"Percussion tune", -12, 12, false, 0, "st"}};
+                                               {"Toms tune", -12, 12, false, 0, "st"}, {"Percussion tune", -12, 12, false, 0, "st"}, {"Key", -6, 5, false, 11, ""}};
 // The group of a factory pad, from its role in kits.py and its name. Snare takes the rims and side sticks, Hats only the hats
 // (a shaker or a tambourine plays the hat's part in some kits, and moves with Percussion).
 inline int tuneGroupOf(const std::string& role, const char* name) {
@@ -137,6 +140,7 @@ inline int tuneGroupOf(const std::string& role, const char* name) {
     if (role == "hat" || role == "ohat") return std::strstr(name, "Hat") ? 1 + TuneHats : 1 + TunePerc;
     if (role == "tom") return 1 + TuneToms;
     if (role == "perc") return 1 + TunePerc;
+    if (role == "tone") return 1 + TuneKey;
     return 0; // cymbals, rides, risers, effects
 }
 // A pad saved before 1.0.13 has no group: the factory pad of that name gives it (that kit's first, then any kit's), else a word in the name
@@ -191,7 +195,7 @@ inline const SoundField kTouchFields[kTouch] = {{"Brush pressure", 0, 1, false, 
                                                 {"Tom shell", 0, 1, false, 0, "%"}, {"Humanize", 0, 1, false, 0, "%"}, {"Ghost notes", 0, 1, false, 0, "%"}};
 
 constexpr int kAggroSteps = 11; // AGGRO at 0, 10 ... 100, where its level is matched
-enum KitKind { DrumKit, PercKit, UserKit };
+enum KitKind { DrumKit, PercKit, UserKit, CinemaKit }; // CinemaKit: 1.1.0
 struct Kit {
     char name[32] = "Empty";
     int kind = UserKit;
@@ -201,7 +205,8 @@ struct Kit {
     FxState fxs[kFxStates]; // 1.0.8
     float fx = 2;           // which of them is in; a kit from before 1.0.8 is its own Mix
     float touch[kTouch] = {.5f, .5f, .5f, .5f, .5f, .5f}; // 1.0.11: the Touch knobs, 50 % the kit as made
-    float tuning[kTunes] = {}; // 1.0.13: the tuning knobs, semitones, 0 the kit as made
+    float tuning[kTunes] = {}; // 1.0.13: the tuning knobs, semitones, 0 the kit as made. 1.1.0: and the key
+    int lower = -1; // 1.1.0: the pad that the keys under the pads play as a melody (lowerKey), or none
     int room = 1; // 1.0.13: which reverb it plays through: 0 the one up to 1.0.12, 1 the airier one (Reverb.h), 2 since 1.1.0 the cinematic kits' hall (Hall.h). A kit from before keeps the old one, and since 1.0.14 the rest of its master section too (the lows, the limiter, AGGRO's levels), so that its projects play as they did
     bool even = true; // 1.0.15: it sounds at 96 or 192 kHz as it does at 48 (Voice::fit). A kit from before keeps its softer noise and louder toms up there, so that its projects play as they did
     uint32_t came = 0; // 1.0.15, never saved: which arrival this kit belongs to (Drums::arrived), so that the window knows whether the kit that plays is still the one it opened from a file, or another of the same name
@@ -255,11 +260,11 @@ inline bool getTouch(Kit& k, const uint8_t* d, size_t size) { // false (and the 
     for (int i = 0; i < kTouch; ++i) k.touch[i] = std::isfinite(t[i]) ? std::clamp(t[i], 0.f, 1.f) : .5f; return true;
 }
 // 1.0.13: the tuning knobs, after the Touch knobs: "TUN1" and five values in semitones
-constexpr size_t kTuneChunk = 4 + 4 * kTunes;
-inline void putTune(std::vector<uint8_t>& o, const Kit& k) { const int32_t tag = 0x314E5554; const auto* b = (const uint8_t*)&tag; o.insert(o.end(), b, b + 4); b = (const uint8_t*)k.tuning; o.insert(o.end(), b, b + sizeof k.tuning); }
+constexpr size_t kTuneChunk = 4 + 4 * kKnobTunes;
+inline void putTune(std::vector<uint8_t>& o, const Kit& k) { const int32_t tag = 0x314E5554; const auto* b = (const uint8_t*)&tag; o.insert(o.end(), b, b + 4); b = (const uint8_t*)k.tuning; o.insert(o.end(), b, b + 4 * kKnobTunes); }
 inline bool getTune(Kit& k, const uint8_t* d, size_t size) { // false (and the knobs stay at 0) if there is no chunk here
-    int32_t tag = 0; float t[kTunes]; if (size < kTuneChunk) return false; std::memcpy(&tag, d, 4); if (tag != 0x314E5554) return false; std::memcpy(t, d + 4, sizeof t);
-    for (int i = 0; i < kTunes; ++i) k.tuning[i] = std::isfinite(t[i]) ? std::clamp(t[i], -12.f, 12.f) : 0; return true;
+    int32_t tag = 0; float t[kKnobTunes]; if (size < kTuneChunk) return false; std::memcpy(&tag, d, 4); if (tag != 0x314E5554) return false; std::memcpy(t, d + 4, sizeof t);
+    for (int i = 0; i < kKnobTunes; ++i) k.tuning[i] = std::isfinite(t[i]) ? std::clamp(t[i], -12.f, 12.f) : 0; return true;
 }
 // 1.0.13: the kit's AGGRO levels, after the tuning knobs: "AGT1" and eleven values in dB for each FX state
 constexpr size_t kAggroChunk = 4 + sizeof(float) * kFxStates * kAggroSteps;
@@ -288,12 +293,20 @@ inline void getRest(Kit& k, const uint8_t* d, size_t size) {
     next(getFx, kFxChunk) && next(getTouch, kTouchChunk) && next(getTune, kTuneChunk) && next(getAggro, kAggroChunk) && next(getRoom, kRoomChunk);
 }
 
+// 1.1.0: the key and the pad on the lower keys, at the very end of a kit's file or a project: "KEY1", semitones from D, and the pad's number or -1
+constexpr size_t kKeyChunk = 12;
+inline void putKey(std::vector<uint8_t>& o, const Kit& k) { const struct { int32_t tag; float key; int32_t lower; } c{0x3159454B, k.tuning[TuneKey], k.lower}; const auto* b = (const uint8_t*)&c; o.insert(o.end(), b, b + sizeof c); }
+inline void getKey(Kit& k, const uint8_t* d, size_t size) { // an older one has none
+    struct { int32_t tag; float key; int32_t lower; } c; if (size < sizeof c) return; std::memcpy(&c, d, sizeof c); if (c.tag != 0x3159454B) return;
+    if (std::isfinite(c.key)) k.tuning[TuneKey] = std::clamp(std::round(c.key), -6.f, 5.f); k.lower = c.lower >= 0 && c.lower < kPads ? c.lower : -1;
+}
+
 // ---- host parameters: the master section, then six per pad. Saved by position: only ever add at the end.
 enum PadParam { PLevel, PPan, PTune, PDecay, PCutoff, PReverb, kPadParams };
 constexpr int kAggroParam = kNumMaster + kPads * kPadParams; // 1.0.1, after every pad
 constexpr int kFxParam = kAggroParam + 1; // 1.0.8: Dry, Room, Mix, Big
 constexpr int kTouchParam = kFxParam + 1; // 1.0.11: the six Touch knobs
-constexpr int kTuneParam = kTouchParam + kTouch; // 1.0.13: the five tuning knobs
+constexpr int kTuneParam = kTouchParam + kTouch; // 1.0.13: the five tuning knobs, 1.1.0: and the key
 constexpr int kNumParams = kTuneParam + kTunes;
 inline const SoundField kAggroField = {"Aggro", 0, 1, false, 0, "%"};
 inline const SoundField kFxField = {"FX", 0, kFxStates - 1, false, kFxStates - 1, ""};
@@ -357,6 +370,7 @@ inline void formatParam(int p, float v, char* out, int size) {
     if (p == MLimit || p == MDlyPing) { std::snprintf(out, size, "%s", v > .5f ? "On" : "Off"); return; }
     if (p == kAggroParam) { std::snprintf(out, size, "%d", (int)std::lround(v * 100)); return; }
     if (p == kFxParam) { std::snprintf(out, size, "%s", kFxNames[std::clamp((int)std::lround(v), 0, kFxStates - 1)]); return; }
+    if (p == kTuneParam + TuneKey) { std::snprintf(out, size, "%s", kKeyNames[std::clamp((int)std::lround(v) + 6, 0, 11)]); return; }
     if (p >= kTuneParam) { const int c = (int)std::lround(v * 100); if (!c) std::snprintf(out, size, "0 st"); else if (c % 100 == 0) std::snprintf(out, size, "%+d st", c / 100); else std::snprintf(out, size, "%+.2f st", c / 100.f); return; } // 1.0.13: semitones, to the cent
     if (isPan(p)) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Centre"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
     formatField(paramField(p), v, out, size);
@@ -385,7 +399,7 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
     auto getF = [&](float* f, int n) { int32_t c; if (!get(&c, 4) || c < 0 || c > 4096) return false; last = c; std::vector<float> t(c); if (!get(t.data(), (size_t)c * 4)) return false; for (int i = 0; i < std::min(c, n); ++i) if (std::isfinite(t[i])) f[i] = t[i]; return true; };
     int32_t head[4]; Kit k; k.room = 0; k.even = false; // as the version that saved it had them, until the chunk after the kit (getRoom) says otherwise
     if (!get(head, sizeof head) || head[0] != 0x4F47424E || head[2] < 0 || head[2] > 1024 || !get(k.name, sizeof k.name)) return false;
-    k.name[31] = 0; if (!isText(k.name)) setName(k.name, k.name); k.kind = head[3] == UserKit || head[3] == DrumKit || head[3] == PercKit ? head[3] : UserKit;
+    k.name[31] = 0; if (!isText(k.name)) setName(k.name, k.name); k.kind = head[3] >= 0 && head[3] <= CinemaKit ? head[3] : (int)UserKit;
     if (!getF(k.master, kNumMaster)) return false;
     for (int i = 0; i < head[2]; ++i) {
         Pad p; for (auto& l : p.layer) l.on = 0;

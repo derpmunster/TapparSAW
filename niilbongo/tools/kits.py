@@ -18,7 +18,7 @@ FX = "level pan tune decay filter cutoff reso grit gritAmt punch sustain eqLow e
 FX_DEF = [0, 0, 0, 1, 0, 18000, .1, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 0, None, 0, 0, 1, None, 0]
 MASTER = "volume revSize revDecay revTone revLevel dlyTime dlyFeed dlyTone dlyLevel dlyPing comp compPunch tape glue limit velocity".split()
 MASTER_DEF = [0, .45, 1.6, .5, 1, 2, .35, .5, 1, 1, 0, .5, 0, 0, 1, 1]
-MODELS = {m: i for i, m in enumerate("analog fm metal pair membrane plate bar bell tube string cymbal tom block hand bronze".split())}
+MODELS = {m: i for i, m in enumerate("analog fm metal pair membrane plate bar bell tube string cymbal tom block hand bronze hit".split())}
 NOISE = {"low": 0, "band": 1, "high": 2, "clap": 3, "brush": 4, "sweep": 5, "beads": 6, "stir": 7, "wires": 8}
 LOW, BAND, HIGH, CLAP, BEADS = "low", "band", "high", "clap", "beads"
 
@@ -790,6 +790,32 @@ drumKit("Tech DnB", dict(comp=.4, compPunch=.75, glue=.35, tape=.2, revSize=.35,
          P("Tambourine", "hat", tambMachine(.12)), P("Synth Bongo", "perc", pluckAtonal(400, .07)), P("Zap", "fx", zap(340, decay=.11, drive=.3)), P("Reese Hit", "fx", [S("fm", tune=49, decay=.6, pitch=12, pitchTime=.2, chr=.7, spread=.0, drive=.6, snap=.2)]),
          P("Crash Short", "cym", cym("Short chip", st=2)), P("Clap Layer", "clap", clap(.72, .2, drive=.3)), P("Sub Drop", "kick", subDrop(41, drive=.25)), P("Noise Riser", "fx", noiseSweep(2, 2, noiseRes=.5))])
 
+# 25 Cinematic Acoustic (1.1.0; Eetu's prompt "Add cinematic hits to NiilBongo" and the approved plan). A cinematic kit is written another way: a pad is one hit of
+# tools/hits.py as that was made, sixteen families of four, one family a row: four sizes from the largest to the smallest, or a tonal family's root, fifth,
+# octave and twelfth. gain: dB that bring the families into the balance Eetu heard and approved. The kit opens in its own hall (Hall.h) at Huge, which has Big's place.
+import hits
+HIT_AT = {}
+for fam in hits.FAMILIES:
+    for i in range(len(fam[4])): HIT_AT[(fam[0], i)] = (len(HIT_AT), fam[2], i)
+def hitFamily(short, family, gains, role="hit", names=("Sub", "Low", "Mid", "High"), pan=(0, 0, 0, 0), **fx):
+    pads = []
+    for i, name in enumerate(("Root", "Fifth", "Octave", "Twelfth") if role == "tone" else names):
+        at, body, col = HIT_AT[(family, 0 if role == "tone" else i)]; of = lambda n: body[n][col] if isinstance(body[n], tuple) else body[n]
+        semis = (0, 7, 12, 19)[i] if role == "tone" else 0; title = short + " " + name; assert len(title) <= 23, title
+        layer = dict(model="hit", pitch=at, tune=of("hz") * 2 ** (semis / 12), decay=of("wallT"), tone=.5, snap=.5, body=.5, noise=.5, drive=.5, chr=.5, spread=.5, noiseRes=.5, velLevel=1, velTone=.5)
+        pads.append((title, role, [layer], dict(fx, level=gains[i] if isinstance(gains, tuple) else gains, pan=pan[i])))
+    return pads
+# Reverb size, decay, tone and every pad's send, in Room, Mix and Huge; then comp, glue and tape
+CINEMA = {"Cinematic Acoustic": (((.3, 1.7, .5, .3), (.5, 3.2, .47, .32), (.75, 5.5, .45, .42)), (0, 0, 0))}
+KITS.append(("Cinematic Acoustic", 3, {}, sum([
+    hitFamily("Taiko Ensemble", "Taiko Ensemble", (-1.5, -1.7, -1.4, -2.4)), hitFamily("Solo Giant Drum", "Solo Giant Drum", (-1, -1.5, -2.3, -2.4)),
+    hitFamily("Concert Bass Drum", "Concert Bass Drum", (-1.5, -4.3, -2.4, -1.4)), hitFamily("Low Tom Ensemble", "Low Tom Ensemble", (.1, -.4, .3, .3)),
+    hitFamily("Timpani", "Timpani", -3.8, "tone"), hitFamily("Frame Drums", "Frame Drum Ensemble", (-5, -6.5, -5.3, -5.3)), hitFamily("Stick Clacks", "Stick and Rim Clacks", (-5.6, -5.7, -5.3, -7.3)), hitFamily("Wood Slam", "Log and Wood Slam", (.1, -1.8, -2.5, -1.4)),
+    hitFamily("Tam-Tam", "Tam-Tam", (-4.3, -4.7, -4.9, -5.2), "cym"), hitFamily("Struck Steel", "Anvil and Struck Steel", (-4.2, -4.3, -3.6, -5.5)),
+    hitFamily("Cymbal", "Cymbal Crash and Swell", (-9, -10.5, -10.1, -11.6), "cym", ("Crash Low", "Crash High", "Swell Long", "Swell Short")), hitFamily("Bowed Metal", "Bowed Metal", -12.1, "tone"),
+    hitFamily("Low Piano Slam", "Low Piano String Slam", -3.8, "tone"), hitFamily("Snapped Strings", "Snapped String Ensemble", -4, "tone"), hitFamily("Tubular Bell", "Tubular Bell", -10.4, "tone"),
+    hitFamily("Heavy Door", "Door and Container Slam", (-3.7, -4.3, -4.5, -3))], [])))
+
 # ---------------------------------------------------------------- writing
 ROLE_TARGET = {"riser": -24, "ride": -24, "kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -18.5, "ohat": -18, "cym": -19, "perc": -12, "fx": -13}
 
@@ -1168,6 +1194,14 @@ def main():
     import aggrotrim; matched = aggrotrim.read() # 1.0.13: AGGRO's level match, kit by kit
     for k, (name, kind, master, pads) in enumerate(KITS):
         assert len(pads) <= 64, name
+        if kind == 3: # a cinematic kit: its pads as they stand, its three rooms all in the hall
+            rooms, bus = CINEMA[name]; at = MASTER.index; ag = [matched.get((name, s), [0] * aggrotrim.STEPS) for s in aggrotrim.STATES]
+            state = lambda q, comp: dict(zip(("revSize", "revDecay", "revTone"), q), revLevel=1, dlyLevel=0, **dict(zip(("comp", "glue", "tape"), comp)))
+            text = lambda st: " ".join("%d=%s" % (at(n), num(v)) for n, v in sorted(st.items(), key=lambda x: at(x[0]))); sends = lambda q: " ".join("%d:%s:0" % (i, num(q[3])) for i in range(len(pads)))
+            enc = ['"%s|%s|f %s|s %s"' % (n, role, encode(FX, FX_DEF, dict(fx, reverb=rooms[1][3])), encode(SOUND, SOUND_DEF, dict(layers[0], model=MODELS["hit"]))) for n, role, layers, fx in pads]
+            rows.append('    {"%s", %d, "%s", {\n        %s}},' % (name, kind, text(dict(state(rooms[1], bus), **master)), ",\n        ".join(enc))); t = trims.get(name, [0, 0, 0, 0])
+            fxrows.append('    {"%s", "%s", {%s},\n        {%s}},' % (text(state(rooms[0], (0, 0, 0))) + "|" + sends(rooms[0]), text(state(rooms[2], (0, 0, 0))) + "|" + sends(rooms[2]),
+                ", ".join("%.2ff" % x for x in t), ", ".join("{" + ", ".join("%.1ff" % x if x else "0" for x in r) + "}" for r in ag))); continue
         mvals = dict(zip(MASTER, MASTER_DEF)); mvals.update(master); mvals.update(zip(("revSize", "revDecay", "revTone", "comp", "glue", "tape"), MIX_ROOM[name] + MIX_BUS[name]))
         enc = []
         for i, pad in enumerate(pads):

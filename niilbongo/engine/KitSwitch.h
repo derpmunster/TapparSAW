@@ -6,10 +6,10 @@
 
 namespace nb {
 
-// The factory kits in the kit menu's order: drum kits, then percussion kits. Kits added later keep their numbers
+// The factory kits in the kit menu's order: drum kits, then percussion kits, 1.1.0: then cinematic kits. Kits added later keep their numbers
 // (grooves and projects use them), so the order is worked out rather than the numbers changed. 1.1.0: Tech DnB stands after DnB.
 inline int kitAt(int place) {
-    int n = 0; for (int kind : {(int)DrumKit, (int)PercKit}) for (int i = 0; i < kNumFactoryKits; ++i) { if (kFactoryKits[i].kind != kind || i == 23) continue; if (n++ == place) return i; if (i == 3 && n++ == place) return 23; }
+    int n = 0; for (int kind : {(int)DrumKit, (int)PercKit, (int)CinemaKit}) for (int i = 0; i < kNumFactoryKits; ++i) { if (kFactoryKits[i].kind != kind || i == 23) continue; if (n++ == place) return i; if (i == 3 && n++ == place) return 23; }
     return 0;
 }
 // 1.1.0: a host counts the kits by their place: a VST3 host's list and its automation, FL's presets, a controller's program change. The 23 kits
@@ -43,7 +43,7 @@ inline void switchKit(Drums& d, const Kit& k) {
     // under a finished mix. A kit that has never been routed takes the new kit's own.
     bool routed = false; for (int i = 0; i < kPads; ++i) routed |= d.kit.pad[i].fx.output != 0 || (int)d.kit.pad[i].fx.note != (int)d.kit.pad[0].fx.note + i;
     routed |= (int)d.kit.pad[0].fx.note != kFirstNote;
-    Kit in = k; if (in.fxIndex() != d.kit.fxIndex() && factoryIndexOf(k) >= 0) in.applyFx(d.kit.fxIndex(), false); // 1.0.8: a factory kit comes in with the FX state picked
+    Kit in = k; if (in.fxIndex() != d.kit.fxIndex() && factoryIndexOf(k) >= 0 && (k.kind == CinemaKit) == (d.kit.room == 2)) in.applyFx(d.kit.fxIndex(), false); // 1.0.8: a factory kit comes in with the FX state picked. 1.1.0: but a cinematic kit opens in its hall, and the first kit after one opens dry
     if (routed) for (int i = 0; i < kPads; ++i) { in.pad[i].fx.output = d.kit.pad[i].fx.output; in.pad[i].fx.note = d.kit.pad[i].fx.note; }
     d.bringIn(in); d.kit.came = ++d.arrived; if (groove != d.groove.number) { d.places = d.leans = true; d.setGroove(groove); } else if (d.stale()) d.regroove(); // 1.0.15: a groove that stays is read for the new kit's pads, without losing its place
     g.unlock(); d.makeReady(); ++d.revision; // 1.1.0: a kit with cinematic hits finds their engines ready

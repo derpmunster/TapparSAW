@@ -503,7 +503,7 @@ private:
     // ---------- undo (1.0.3) ----------
     // Every change to the kit, whatever made it, becomes one step once the kit has stood still for a moment: a knob's
     // whole drag is one step, so is a kit picked from the menu or a pad pasted. Fifty steps.
-    static std::vector<uint8_t> image(const Kit& k) { std::vector<uint8_t> v = saveKit(k); const auto* a = (const uint8_t*)&k.aggro; v.insert(v.end(), a, a + sizeof k.aggro); putRest(v, k); return v; } // all that a project keeps of a kit. 1.0.15: with the tuning knobs, which were no step of their own
+    static std::vector<uint8_t> image(const Kit& k) { std::vector<uint8_t> v = saveKit(k); const auto* a = (const uint8_t*)&k.aggro; v.insert(v.end(), a, a + sizeof k.aggro); putRest(v, k); putKey(v, k); return v; } // all that a project keeps of a kit. 1.0.15: with the tuning knobs, which were no step of their own
     void watchUndo() {
         if (++undoTick % 6 || grab >= 0 || typing != NoTyping) return;
         look(); const std::vector<uint8_t> now = image(seen);

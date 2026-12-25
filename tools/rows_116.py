@@ -7,7 +7,7 @@
 """
 import re
 PATH = 'engine/Presets.h'
-ROW = re.compile(r'^    \{(?P<cat>\d+), (?P<seq>\d), "(?P<name>[^"]+)", \{(?P<set>.*)\}, "(?P<pattern>[^"]*)", (?P<wave>\d+), (?P<morph>\d+), (?P<trim>-?[\d.]+)f(?P<rest>[^\n]*)\},?$', re.M)
+ROW = re.compile(r'^    \{(?P<cat>\d+), (?P<seq>\d), "(?P<name>[^"]+)", \{(?P<set>.*)\}, "(?P<pattern>[^"]*)", (?P<wave>\d+), (?P<morph>\d+), (?P<trim>-?[\d.]+)f?(?P<rest>[^\n]*)\},?$', re.M)
 
 def text(v):
     if isinstance(v, str): return v
@@ -35,7 +35,7 @@ class Rows:
     def pattern(self, name, steps): self.r[name]['pattern'] = steps; self.r[name]['seq'] = '1' if steps else '0'
     def line(self, name):
         d = self.r[name]
-        return '    {%s, %s, "%s", {%s}, "%s", %s, %s, %sf%s}%s' % (d['cat'], d['seq'], name, ', '.join('{%s}' % ', '.join(x) for x in d['set']), d['pattern'], d['wave'], d['morph'], d['trim'], d['rest'], ',' if d['comma'] else '')
+        return '    {%s, %s, "%s", {%s}, "%s", %s, %s, %s%s}%s' % (d['cat'], d['seq'], name, ', '.join('{%s}' % ', '.join(x) for x in d['set']), d['pattern'], d['wave'], d['morph'], d['trim'] + ('f' if '.' in d['trim'] else ''), d['rest'], ',' if d['comma'] else '')
     def save(self):
         n = 0
         for name, d in self.r.items():

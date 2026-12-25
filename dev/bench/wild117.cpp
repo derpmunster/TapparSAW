@@ -19,10 +19,13 @@ int main(int argc, char** argv) {
         });
         float top = 0; for (auto* side : {&h.L, &h.R}) for (float x : *side) top = std::max(top, std::fabs(x));
         const float release = toReal(ARel, s.get(ARel)); const bool holds = s.get(ArpHold) > .5f;
-        double t = 0; for (const double most = 40 + release * .003; !s.asleep() && t < most; t += 512 / 48000.) { float L[512], R[512]; s.render(L, R, 512); }
+        double t = 0, e[2] = {}; for (const double most = 40 + release * .003; !s.asleep() && t < most; t += 512 / 48000.) { // e: the last second of all, and the one 20 seconds before
+            float L[512], R[512]; s.render(L, R, 512); if (const int k = t >= most - 1 ? 1 : t >= most - 21 && t < most - 20 ? 0 : -1; k >= 0) for (int j = 0; j < 512; ++j) e[k] += .5 / 48000 * (L[j] * L[j] + R[j] * R[j]); }
         const bool stays = !s.asleep() && !holds; const int caught = Synth::rescued.exchange(0);
         if (!stays && top <= 1.52f && !caught) continue;
-        ++bad; std::printf("%-26s top %.2f, %s after %.0f s, release %.0f ms, caught %d  %s\n", kPresets[p].name, top, stays ? "still sounds" : "silent", t, release, caught, turned.substr(0, 600).c_str());
+        ++bad; std::printf("%-26s top %.2f, %s after %.0f s, release %.0f ms, caught %d  ", kPresets[p].name, top, stays ? "still sounds" : "silent", t, release, caught);
+        if (stays) std::printf("%.0f dB, 20 s before %.0f; the echo's Mix %.0f %%, Feedback %.0f %%, Reso %.0f %%  ", 10 * std::log10(e[1] + 1e-15), 10 * std::log10(e[0] + 1e-15), 100 * toReal(DlMix, s.get(DlMix)), 100 * toReal(DlFeed, s.get(DlFeed)), 100 * toReal(DlRes, s.get(DlRes)));
+        std::printf("%s\n", turned.substr(0, 600).c_str());
     }
     std::printf("== %d presets, %d to look at\n", n, bad); return 0;
 }

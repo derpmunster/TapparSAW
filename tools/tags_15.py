@@ -62,6 +62,12 @@ HAND = {
     "House Acid Stab": "Acid, House; Pure Synth", "Moving Strings": "Acid, Trance, Chillout; Strings", "Corner Pluck": "Acid, House, Trance; Plucked",
     "Goa Spiral": "Acid, Trance; Pure Synth", "Deep Box": "Acid, House, Techno; Pure Synth", "Two Machines": "Acid, House, Techno; Pure Synth", "Acid Reese": "Acid, Drum & Bass; Pure Synth", "Square Acid Stab": "Acid, House, Techno; Supersaw",
     "Basement Chord": "Acid, House, Techno; Pure Synth", "Screaming Box": "Acid, Techno, Trance; Pure Synth", "Slow Squelch": "Acid, Ambient, Chillout; Supersaw", "Acid Sunrise": "Acid, Trance, Ambient; Supersaw", "Acid Rain": "Acid, Ambient, Chillout; Supersaw",
+    # drafts that wait for the owner (dev/run-117/acid-four.txt, risers-one.txt): used once they are presets
+    "Fifteen Steps": "Acid, House, Techno; Pure Synth", "Triplet Trip": "Acid, Trance, Techno; Pure Synth", "Wooden Box": "Acid, House, Disco & Funk; Pure Synth", "Drip Bass": "Acid, House, Chillout; Pure Synth", "Phased Box": "Acid, House, Techno; Pure Synth",
+    "Goa Soloist": "Acid, Trance; Pure Synth", "Slow Burn": "Acid, Trance, Chillout; Pure Synth", "Acid Siren": "Acid, Techno, Hardstyle; Pure Synth", "Hard Acid Stab": "Acid, Techno, Hardstyle; Supersaw",
+    "Stepped Field": "Acid, Ambient, Chillout; Supersaw", "Liquid Acid": "Acid, Ambient, Chillout; Pure Synth", "Deep Field": "Acid, Ambient, Chillout; Supersaw", "Drip": "Acid, House, Chillout; Plucked", "Pinball": "Acid, House, Techno; Plucked", "Bubble Box": "Acid, House, Chillout; Plucked",
+    "Acid Riser": "Acid, Techno, Trance; Pure Synth", "Squelch Drop": "Acid, House, Techno; Pure Synth", "Box Alarm": "Acid, House, Techno; Pure Synth", "Acid Build": "Acid, Techno, Trance; Pure Synth", "Gate Build": "Trance, Progressive, House; Supersaw",
+    "Shaker Build": "Trance, House, Techno; Pure Synth", "Snare Build": "Trance, House, Hardstyle; Pure Synth", "Siren Build": "Trance, Techno, Hardstyle; Pure Synth",
     "Theremin": "Cinematic, Synthwave; Pure Synth",
     "G Whistle": "Hip Hop, Disco & Funk; Pure Synth",
     "Growl Morph": "Dubstep, Drum & Bass; Pure Synth",

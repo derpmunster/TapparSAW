@@ -35,7 +35,7 @@ def main():
         if more['Pattern'] is not None: rows.pattern(name, more['Pattern'])
         if more['Trim'] is not None: r['trim'] = dB(more['Trim'])
         if more['Sub'] and not fresh: o = re.match(r', "(\w+)"', r['rest']); r['rest'] = (', "%s"' % o[1] if o else ', nullptr') + ', "%s"' % more['Sub']  # a preset that moves to a subcategory
-        if fresh: r['rest'] = ', "%s", "%s"' % (more['Order'], more['Sub']) if more['Order'] else ', nullptr, "%s"' % more['Sub']
+        if fresh: r['rest'] = (', "%s"' % more['Order'] if more['Order'] else ', nullptr' if more['Sub'] else '') + (', "%s"' % more['Sub'] if more['Sub'] else '')
     t = rows.t
     for name, r in rows.r.items():  # the new ones after the last preset of their category
         if r['raw'] is None:

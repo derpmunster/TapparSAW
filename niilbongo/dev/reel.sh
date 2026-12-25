@@ -4,7 +4,7 @@
 # Every version gets a reel of its own: change the list in niilbongo/tools/reel/reel.txt (the grooves and what the timings say), then set FOR.
 # With RELEASE=true a reel of an older version stops the build; otherwise it only warns. Needs g++, python3 with numpy, and ffmpeg.
 set -euo pipefail
-FOR=1.0.15 # the version this reel shows
+FOR=1.1.0 # the version this reel shows
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)
 V=$(sed -n 's/.*CFBundleShortVersionString<\/key><string>\([0-9.]*\)<.*/\1/p' "$ROOT/niilbongo/vst3/Info.plist.in")

@@ -1,6 +1,6 @@
 """The pictures in the user's guide, taken from the plugin's own window. Build the DLL first (bash niilbongo/dev-test.sh), then
     python3 niilbongo/dev/guidepics.py /tmp/guidepics
-writes 1-window, 2-stickers, 3-aggro, 4-sound, 5-touch, 6-flair and 7-looks as PNG files. They are uploaded to the online guide by
+writes 1-window, 2-stickers, 3-aggro, 4-sound, 5-touch, 6-flair, 7-looks and 8-cinematic as PNG files. They are uploaded to the online guide by
 hand; dev/HANDOFF.md says where each one goes. Everything is taken at 200 %, so the pictures stay sharp in print."""
 import shlex, subprocess, sys
 from pathlib import Path
@@ -25,8 +25,9 @@ AWAY = 'move 700 560 pump 200'                                           # off e
 shots(0, f'{HOUSE} move 682 328 shot gwin '                              # over Snap: the hint lines explain it
          f'drag 912 497 912 397 end {AWAY} shot gag100 drag 912 497 912 697 end {AWAY} shot gag0 dbl 912 497 {AWAY} shot gag50 '
          f'{TOUCH} {AWAY} shot gtouch {FLAIR} click 540 175 {AWAY} shot gflair')
-shots(0, 'click 460 32 ' * 12 + f'pump 400 click 302 458 pump 1500 {SOUND} {AWAY} shot gsound')  # GM Acoustic, whose snare has two layers
+shots(0, 'click 460 32 ' * 13 + f'pump 400 click 302 458 pump 1500 {SOUND} {AWAY} shot gsound')  # GM Acoustic, whose snare has two layers
 shots(0, 'kit 0 rename 21 "My sound" shot gsta click 80 567 pump 200 shot gstb')         # banks A and B, with one pad renamed as a user might
+shots(0, f'click 212 32 pump 600 click 80 567 pump 200 click 70 473 pump 1500 {QUICK} {AWAY} shot gcin')  # the last kit in the menu, its bank B
 
 # 1. The whole window, its four areas numbered in the margins.
 win = shot('gwin'); m = 42; page = Image.new('RGBA', (win.width + 2 * m * S, win.height), (0, 0, 0, 0)); page.paste(win, (m * S, 0)); d = ImageDraw.Draw(page)
@@ -59,3 +60,6 @@ for look in (0, 1, 2): shots(look, f'{HOUSE} {AWAY} shot glook'); looks.append(c
 row = Image.new('RGBA', (3 * 640 + 2 * 48, 783), (0, 0, 0, 0))
 for i, im in enumerate(looks): row.paste(im, (i * 688, 0))
 save(row, '7-looks')
+
+# 8. The cinematic kit on the Quick page, its bank with the timpani.
+save(shot('gcin'), '8-cinematic')

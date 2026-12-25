@@ -37,6 +37,30 @@ Everything here is the same on Windows and on the Mac.
 - It plays all DnB grooves. The groove menu shows them for both kits, and a change between the two keeps the groove.
 - A controller's program buttons and FL Studio's presets have it after the 23 older kits, so a program number you use already brings the same kit as before. A VST3 host's own kit list doesn't have it: pick it in the window.
 
+**A new kit: Cinematic Acoustic**
+
+- Sixteen families of big hits with four pads each, all synthesized: taiko ensemble, solo giant drum, concert bass drum and low toms (bank A), timpani, frame drums, stick clacks and wood slams (bank B), tam-tam, struck steel, cymbal crashes and swells, and bowed metal (bank C), low piano, snapped strings, tubular bell and heavy door (bank D). It stands under *Cinematic kits* in the kit menu.
+- It opens in its own hall, with the FX setting on *Huge*, which takes the place of Big in this kit. *Dry* is one click away. The kit you pick after it opens dry again.
+- Any other kit can play in that hall: click **The great hall** on the Master page. Click it again for the usual reverb.
+- **The Quick page has knobs for hits**: Pitch, Size, Weight (the sub), Impact, Tail, Drive and Space in the first row, then Players, Tightness, Spread, Swell, Echo, Vary and Volume. In the middle Size, Weight, Impact, Tail, Drive, Tightness and Spread leave the hit as it was made.
+- **Swell** fades a hit in. A short hit fades in faster than a long one, so it is still there with the knob all the way up. For a rise into the next bar, take one of the two cymbal swells.
+- Twenty pads play a note: the timpani, the bowed metal, the piano, the strings and the bell. Their arched stickers say which note. **Key** on the Touch page moves them all together, from G sharp to G, and they stay a chord of root, fifth, octave and twelfth.
+- A hit rings out however short its note is. Several hits overlap as they would in a hall.
+- Sixteen grooves, from *Quiet Underscore* to *Final Battle*. The cymbal swells peak on the bar at any tempo. Flair's fills are made for this kit: they grow from soft to hard and land on the big taiko.
+- AGGRO goes from a held back underscore to a full trailer, at the same loudness.
+- A VST3 host's own kit list doesn't have the kit: pick it in the window.
+
+**One pad as a melody**
+
+- Pick a pad and click **Low keys** on the Touch page, or choose *Play it on the keys* in the pad's menu. The 32 keys from G#1 to D#4, under the pads, then play that pad as a melody, and each key sounds the note it is named after. It works for one pad of any kit, and the project and the kit's file keep it.
+- A pad that you have set to one of these keys comes first. Fine pitch counts when a note starts. A slide on a note that is ringing is not followed.
+
+**On the Sound page**
+
+- A new model, **Hit**: the 58 cinematic hits, for a layer of any pad in any kit. Turn Model on past it and the layer is again what it was.
+
+**A pad dragged out as a WAV file** holds the whole sound, up to 40 seconds for a cinematic hit.
+
 ## Left out until somebody has seen it in the real program
 
 - **Smart disable can stay on** (FL Studio). NiilBongo's own groove and a click on a pad sound with it too.
@@ -47,7 +71,3 @@ Everything here is the same on Windows and on the Mac.
 
 - The pads' names in a VST3 host's piano roll. REAPER and Waveform are said to show them.
 - The app finds a MIDI keyboard again that slept with the computer.
-
-## Not to be written before the owner has listened
-
-The cinematic hits and their hall.

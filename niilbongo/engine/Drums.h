@@ -360,7 +360,7 @@ public:
     // place (1.0.14): how far beside the pad's own place it lands, -1 left .. 1 right (a note's pan in FL's piano roll)
     uint32_t tap(int padIndex, float velocity, bool held = false, float place = 0) { // returns the hit's number, for releaseNote
         return padIndex >= 0 && padIndex < kPads ? post(blow(velocity, held, place) | (uint32_t)padIndex << 16, (int)kit.pad[padIndex].fx.note) : ~0u; }
-    uint32_t tapNote(int note, float velocity, float place = 0, bool held = true, float fine = 0) { return isNote(note) ? post(blow(velocity, held, place) | (uint32_t)std::clamp((int)std::lround(fine * 64) + 32, 0, 63) << 16, note, true) : ~0u; } /* fine: 1.1.0, semitones beside the key, for a melody on the lower keys */ // every pad that answers to the note, as the kit is when it is played
+    uint32_t tapNote(int note, float velocity, float place = 0, bool held = true, float fine = 0) { return isNote(note) ? post(blow(velocity, held, place), note, true, std::clamp(fine, -24.f, 24.f)) : ~0u; } /* fine: 1.1.0, semitones beside the key, for a melody on the lower keys */ // every pad that answers to the note, as the kit is when it is played
     void releaseNote(int note) { if (isNote(note)) post(1u << 30, note); } // the key was let go, and with it every hit of the note that is still held
     void releaseNote(int note, uint32_t hit) { if (isNote(note)) post(1u << 30 | 1u << 28 | (hit & kHits), note); } // 1.0.15: the end of one note: only the hit that it began is let go (see ends)
     void dropNote(int note) { if (isNote(note)) post(1u << 30 | 1u << 29, note); } // 1.0.15: the host forgot the note without letting it go. What it struck rings on by itself, but a brush leaves the head
@@ -462,13 +462,13 @@ public:
         // a note that may be lost, and of the hits only the last kBurst of the last second are played: nobody wants a hundred at once, nor the
         // clicks of a minute without sound when the audio comes back.
         if (const uint32_t waiting = w.load() - r; waiting > (uint32_t)kQueue) { r += waiting - kQueue; for (auto& v : voices) if (v.stirring()) { v.holds = 0; v.held = false; v.release(); } }
-        for (int i = 0; i < kQueue; ++i) { const uint64_t both = queue[r & (kQueue - 1)].exchange(0); if (!both) break; const uint32_t e = (uint32_t)both, number = r++ & kHits; const int note = (int)(both >> 32 & 127);
+        for (int i = 0; i < kQueue; ++i) { const uint64_t both = queue[r & (kQueue - 1)].exchange(0); if (!both) break; const float fine = bent[r & (kQueue - 1)]; const uint32_t e = (uint32_t)both, number = r++ & kHits; const int note = (int)(both >> 32 & 127);
             if (e & 0x80000000u) {
                 if (w.load() - r >= (uint32_t)kBurst || (!offline && ((stamp() - (uint32_t)(both >> 40)) & kStamps) > 1000)) continue; // (a file that is being made takes its time: every note counts)
                 const bool every = both >> 39 & 1; bool own = false; if (every && kit.lower >= 0) for (const Pad& p : kit.pad) own |= (int)p.fx.note == note && !p.empty(); // a pad on its own note comes first
                 const float melody = every && !own ? lowerKey(note) : -99.f;
                 for (int pd = melody > -99 ? kit.lower : every ? 0 : e >> 16 & 63; pd < kPads; ++pd) { if (every && melody <= -99 && (int)kit.pad[pd].fx.note != note) continue;
-                    const uint64_t before = clock; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f, melody > -99 ? melody + ((int)(e >> 16 & 63) - 32) / 64.f : -99.f);
+                    const uint64_t before = clock; trigger(pd, (e & 0xFFFF) / 65535.f, 0, ((int)(e >> 22 & 255) - 128) / 127.f, melody > -99 ? melody + fine : -99.f);
                     if (e & 1u << 30) for (auto& v : voices) if (v.on && v.pad == pd && (ends || v.stirring() ? v.born > before : v.born > clock - kLayers)) { if (v.note != note) v.holds = 0; v.held = true; v.note = note; v.hit = number; ++v.holds; }
                     if (!every || melody > -99) break; } }
             else for (auto& v : voices) if (v.on && v.held && v.note == note && (v.stirring() || !(e & 1u << 29))) { /* the note it began with: the pad may have another by now */
@@ -647,8 +647,8 @@ private:
         quiet = live || std::max(pl, pr) > 1e-6f ? 0 : quiet + n; asleep = quiet > (int)(sr * .5f) && !echoing(); // it fell asleep before a long echo of a short hit, and the repeat came with the next hit
     }
 
-    static constexpr int kQueue = 256, kBurst = 64; std::atomic<uint64_t> queue[kQueue] = {}; std::atomic<uint32_t> w{0}; uint32_t r = 0; // taps and let-go notes that wait for the next render: what (tap, releaseNote), and above it the note
-    uint32_t post(uint32_t what, int note, bool every = false) { const uint32_t n = w.fetch_add(1); queue[n & (kQueue - 1)] = (uint64_t)stamp() << 40 | (uint64_t)every << 39 | (uint64_t)(note & 127) << 32 | what; return n; } // every: all pads with this note
+    static constexpr int kQueue = 256, kBurst = 64; std::atomic<uint64_t> queue[kQueue] = {}; std::atomic<float> bent[kQueue] = {}; /* 1.1.0: how far beside its key a note is meant, in semitones */ std::atomic<uint32_t> w{0}; uint32_t r = 0; // taps and let-go notes that wait for the next render: what (tap, releaseNote), and above it the note
+    uint32_t post(uint32_t what, int note, bool every = false, float fine = 0) { const uint32_t n = w.fetch_add(1); bent[n & (kQueue - 1)] = fine; queue[n & (kQueue - 1)] = (uint64_t)stamp() << 40 | (uint64_t)every << 39 | (uint64_t)(note & 127) << 32 | what; return n; } // every: all pads with this note
     static uint32_t blow(float velocity, bool held, float place) { return 0x80000000u | (held ? 1u << 30 : 0u) | (uint32_t)(128 + std::lround(std::clamp(place, -1.f, 1.f) * 127)) << 22 | (uint32_t)std::lround(std::clamp(velocity, 0.f, 1.f) * 65535); }
     static bool isNote(int note) { return note >= 0 && note < 128; } // FL's piano roll goes four keys higher
     static constexpr uint32_t kHits = (1u << 28) - 1; // a hit's number is its place in the queue, as far as it fits into a release

@@ -1,15 +1,14 @@
 NiilBongo @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
-**New since 1.0.14**
-- **In FL Studio:** a pad sent to another mixer track plays there; until now it stayed on the channel's own. The Volume, Panning and Pitch knobs of NiilBongo's channel work, by hand and by automation. Stop no longer clicks, and a renamed pad has its new name in the piano roll at once.
-- **The pads' knobs:** Room and Echo work on a dry kit, Pitch moves the whole pad with its noise, and Swell fades in every pad. Ctrl and a drag turns a knob in fine steps, Alt+click or the middle mouse button sets it back.
-- **Grooves:** Flair's pauses have four steps, its fills and extra notes fit every kit, a waltz too, and Humanize at 0 % puts a groove exactly on the grid.
-- **Sound:** about half the processor time with the same sound, the same sound at every sample rate, long echoes after a single hit, and no click when a setting jumps. A note ends only its own hit.
-- **The window:** it comes back as you left it, with its steps of Undo and Redo. A pad can be copied from one NiilBongo to another, and after typing a value the space bar plays your song again. Your own kits and sounds are never replaced without a question.
-- **In other music programs (VST3):** automation plays as you drew it, With song follows a loop exactly, and the piano roll can show the pads' names.
-- **The Windows app:** it finds its sound output and MIDI keyboards again after sleep, or after another program had them.
+**New since 1.0.15**
+- **Cinematic Acoustic, a new kit:** 64 big hits in 16 families, from taiko ensembles and timpani to struck steel, low piano and heavy doors, with 16 grooves. It opens in a hall of its own, and the Quick page has knobs made for hits. *Key* moves all its tuned pads together.
+- **Tech DnB, a new kit:** the synthetic sister of the DnB kit, with nine synth toms and a short, dry snare. It plays all DnB grooves.
+- **Jazz brushes made anew:** one brush stays on the head and moves on while the other taps, flicks and slaps. A note's length is the length of the stroke, its velocity the pressure. Sixty new brush grooves.
+- **The acoustic kits:** new snares, kicks, foot hats and rim shot, and a hand on the hats and rides that leans and breathes. Their grooves are eight bars long now.
+- **Grooves:** 174 new variations, and 25 with machine-gun snare rolls for DnB and drill, as the climax of the fourth bar.
+- **Any pad as a melody:** *Low keys* on the Touch page puts one pad on the 32 keys under the pads.
 
-The kits and grooves sound as in 1.0.14, and your projects sound as they did. Only a pad that you had sent to a mixer track moves there now, to that track's own volume and effects. If you come from an older version: [1.0.14](https://github.com/derpmunster/TapparSAW/releases/tag/niilbongo-v1.0.14) brought new cymbals, nine toms in every drum kit, a new reverb, 3,988 grooves and a new look.
+Your projects sound as they did. A project plays the new sounds and grooves once you pick its kit again. If you come from an older version: [1.0.15](https://github.com/derpmunster/TapparSAW/releases/tag/niilbongo-v1.0.15) brought pads on their own mixer tracks in FL Studio.
 
 The user's guide lists every change under New in @V@.
 

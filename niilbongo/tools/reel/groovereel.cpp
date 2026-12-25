@@ -23,7 +23,8 @@
 #include "niilbongo/engine/Factory.h"
 using namespace nb;
 enum { FirstCrash = 1, NoFill = 2, Land = 4, Spaces = 8, Aggro = 16, Rise = 32, GhostKnob = 64, TuneKnobs = 128, NoCrash = 256, LandDry = 512, LandCrash = 1024 };
-constexpr int kCrash = 13, kSilent = 255; // a hit on a pad that is not there plays nothing
+constexpr int kSilent = 255; // the crash is pad 13, but in a cinematic kit (1.1.0), where that is a drum and the crashes belong to the groove
+constexpr int kDrumsCrash = 13; // // a hit on a pad that is not there plays nothing
 constexpr double kTail = 5;
 struct Part { int num, bars; bool last; };
 static const FactoryGroove& written(int num) { const int at = grooveIndex(num); if (at < 0) { fprintf(stderr, "no groove %d\n", num); exit(1); } return kFactoryGrooves[at]; }
@@ -44,7 +45,7 @@ static std::string example(const char* prefix, int index, const char* spec) {
     std::vector<Part> song; // one groove, or the sections of a song
     for (char *more = nullptr, *w = nums; *w; w = more) { more = w + strcspn(w, ","); if (*more) *more++ = 0; Part q{0, bars, strchr(w, '!') != nullptr}; sscanf(w, "%d/%d", &q.num, &q.bars); song.push_back(q); }
     if (song.size() > 1) { bars = 0; for (auto& q : song) bars += q.bars; }
-    const double bpm = written(song[0].num).bpm, bar = 48000 * 240 / bpm; auto d = make(k, state, bpm); std::unique_ptr<Drums> e;
+    const double bpm = written(song[0].num).bpm, bar = 48000 * 240 / bpm; auto d = make(k, state, bpm); std::unique_ptr<Drums> e; const int kCrash = k < kFirstCinema ? kDrumsCrash : kSilent;
     if (pair) { e = make(k2, state2, bpm); setGroove(*e, {num2, bars, false}, 0, 0); e->grooveOn = true; }
     std::vector<int> crashes; std::vector<float> vel0; double from = 0, to = 0; size_t next = 0; // the section playing: its crashes, its velocities as written, its first and last sample
     auto section = [&] { const Part& q = song[next++]; const bool end = next == song.size(), even = q.bars == 1 || q.bars == 2 || q.bars == 4 || q.bars == 8;
@@ -73,7 +74,7 @@ static std::string example(const char* prefix, int index, const char* spec) {
         for (int i = 0; i < n; ++i) { x.push_back(L[i]); x.push_back(R[i]); }
     }
     master::Settings s; const bool alone = !pair && k >= 12 && k <= 19; if (alone) s.to -= 3; // a percussion kit alone stays an accompaniment
-    s.squash = k <= 10 || k == 19 || k == 21 ? .15 : alone ? .25 : s.squash; // the squeezed copy brings up what is between the hits: less of it where nothing should be (the dry electronic kits, 1.0.14), under a jazz ride, and for the hands' own dynamics
+    s.squash = k <= 10 || k == 19 || k == 21 || k >= 23 ? .15 : alone ? .25 : s.squash; // the squeezed copy brings up what is between the hits: less of it where nothing should be (the dry electronic kits, 1.0.14), under a jazz ride, and for the hands' own dynamics
     const master::Report r = master::run(x, music, s);
     char path[256]; snprintf(path, sizeof path, "%s%02d.raw", prefix, index); FILE* f = fopen(path, "wb"); for (double v : x) { const float y = (float)v; fwrite(&y, 4, 1, f); } fclose(f);
     char line[400]; snprintf(line, sizeof line, "%d %.4f %s%s%s | %.1f to %.1f LUFS, hits %.1f, parallel %.0f, glue %.1f, clip at most %.2f ms in 10, limiter %.1f dB, lows %+.1f, highs %+.1f", index, music / 48000.0, written(song[0].num).name, e ? " + " : "", e ? e->groove.name : "", r.in, r.out, r.hits, r.squeezed, r.glued, r.over, r.limited, r.low, r.high);

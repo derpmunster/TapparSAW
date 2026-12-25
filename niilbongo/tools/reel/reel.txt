@@ -8,31 +8,32 @@
 # brushes only in the Jazz kit's brush grooves, and the percussion kits never louder than the drums (1.0.13); every example that does not show a setting
 # switching is a dry final mix (Mix, mastered by master.h); Room, Big and AGGRO are heard only in the examples at the end that show them off (1.0.13);
 # a crash only after a fill or where a part starts, at most one in an electronic example; no pad named after its echo, no cowbell all the way, no vinyl crackle (1.0.14).
-> NiilBongo {V} groove reel ({LEN}). Every groove is a factory groove, played and mixed by NiilBongo {V} itself, then mastered like a finished track (bus compression and a limiter). Every sound is synthesized: there are no recordings in it.
-> The kits and grooves sound as in 1.0.14: the electronic kits are completely dry, with no reverb and no echo until you turn one on, and crashes, rides, chinas and splashes have air in place of ringing notes.
-> The space settings are heard only at the end, where four grooves switch their settings as they play: the FX setting goes Dry, Mix, Room, Big, and AGGRO rises from 0 (mellow) to 100 (max AGGRO).
-0:14:2:4:516@15 | House Organ Anthem | (House; 120 BPM)
-3:57:2:4:4@14 | DnB Dancefloor | (DnB; 175 BPM)
-5:94:2:4:518 | Hip-Hop Queens Night | (Hip-Hop; 94 BPM)
-1:30:2:4:516@6 | Techno Motor City | (Techno; 126 BPM): the machine ride runs all the way
-7:124:2:4:6 | Synthwave Air Tonight | (Synthwave; 96 BPM): a tom fill, then the machine crash
-4:72:2:8:772@2 | Jungle Choppage | (Jungle; 172 BPM)
-6:105:2:4:518 | Trap UK Drill | (Trap; 142 BPM)
-9:157:2:4:518 | Breakbeat Funky Sixteen | (Breakbeat; 101 BPM)
-2:33:2:4:4@4 | Trance Uplifting | (Trance; 140 BPM)
-10:171:2:4:518 | Lo-fi Bossa | (Lo-fi Chill; 84 BPM)
-8:131:2:4:516@1 | Electro Breaker | (Electro; 132 BPM)
-21:342/2,21861/2!:2:4:1030 | Jazz Blues Shuffle | (Jazz; 112 BPM): the ride, then its bell
-11:184:2:4:6 | Rock Punk | (Pop Rock; 170 BPM)
-20:6691/2,324/2,6690/2,6693/1!,6694/2:2:9:1030 | GM Motown, a song from one family | (GM Acoustic; 112 BPM): every groove comes with its own intro, busier version, fill and more | Intro;Main groove;Busy;Fill;Crash in
-22:358:2:4:6 | Metal Djent | (Metal; 120 BPM): china and stack instead of hats
-9:150:2:4:518:15:242:2 | Breakbeat Funky Drummer + Bhangra | (Breakbeat and Indian kits together; 100 BPM)
-1:19:2:4:516@3:14:228:2 | Techno Broken + Malfuf | (Techno and Middle Eastern kits together; 132 BPM)
-12:201:2:4:518 | Latin Guiro Son | (Latin; 92 BPM): wood block, guiro and congas played with both hands
-14:232:2:4:518 | Kasik Dance | (Middle Eastern; 120 BPM)
-15:246:2:4:518 | Tabla Groove | (Indian; 96 BPM)
-13:213:2:4:518 | Afro Djembe Talk | (Afro; 108 BPM)
-7:122:0:4:526 | Synthwave Slow Jam, the FX settings | (84 BPM, AGGRO at 50) | Dry;Mix, dry too in this kit;Room;Big
-20:333:0:4:526 | GM Samba, the FX settings | (100 BPM, AGGRO at 50) | Dry;Mix, a trace of room;Room;Big
-3:54:2:8:534 | DnB Neuro, AGGRO | (174 BPM, in Mix) | AGGRO 0;AGGRO 25;AGGRO 50;AGGRO 75, rising to 100
-11:189:0:4:30 | Rock Stomp Stomp Clap, both together | (81 BPM) | Dry, AGGRO 0;Mix, AGGRO 25;Room, AGGRO 50;Big, AGGRO 75, rising to 100
+> NiilBongo {V} groove reel ({LEN}). Every groove is a factory groove, played and mixed by NiilBongo {V} itself, then mastered like a finished track (bus compression and a limiter). Every sound is synthesized; there are no recordings in it.
+> New in {V}: the kits Tech DnB and Cinematic Acoustic, snare rolls for DnB and drill, new snares, kicks and foot hats in the acoustic kits, and a hand on the hats and rides that plays like a hand. The electronic kits are completely dry.
+> Reverb is heard only in the cinematic kit, which plays in its hall, and at the end, where three examples switch their settings as they play: the FX setting goes Dry, Mix, Room, Big, and AGGRO rises from 0 (mellow) to 100 (max AGGRO).
+0:12:2:4:516@3 | House French Touch | (House; 121 BPM)
+23:63:2:8:772@4 | DnB Valley Stepper | (Tech DnB, a new kit; 174 BPM)
+5:82:2:4:518 | Hip-Hop Golden | (Hip-Hop; 94 BPM)
+1:26:2:4:516@6 | Techno Hard Groove | (Techno; 140 BPM)
+3:29096:2:4:518 | DnB Jump Up Snare rolls | (DnB; 174 BPM): three bars of groove, and a machine-gun roll as the climax of the fourth
+7:125:2:4:6 | Synthwave Sweet Machine | (Synthwave; 126 BPM)
+4:76:2:4:772@2 | Jungle Soul Pride | (Jungle; 165 BPM)
+6:29464:2:4:518 | Trap Drill Snare rolls | (Trap; 142 BPM): the roll comes at the end of the fourth bar
+9:152:2:4:518 | Breakbeat Think | (Breakbeat; 116 BPM)
+2:45:2:4:516@4 | Trance Dream Piano | (Trance; 137 BPM)
+10:165:2:4:518 | Lo-fi Jazzhop | (Lo-fi Chill; 82 BPM)
+8:140:2:4:516@1 | Electro Number Count | (Electro; 126 BPM)
+11:182:2:4:1030 | Rock Anthem | (Pop Rock; 128 BPM)
+21:336:2:4:1030 | Jazz Swing | (Jazz; 140 BPM): the ride hand leans and breathes
+20:334:2:4:1030 | GM Half Time Shuffle | (GM Acoustic; 84 BPM)
+22:357:2:4:6 | Metal Gallop | (Metal; 150 BPM)
+0:7:2:4:518:13:212:2 | House Afro + Afro Amapiano | (House and Afro kits together; 122 BPM)
+5:83:2:4:518:15:240:2 | Hip-Hop Head Nod + Keherwa | (Hip-Hop and Indian kits together; 88 BPM)
+12:199:2:4:518 | Latin Bongo Martillo | (Latin; 100 BPM)
+13:216:2:4:518 | Afro Bata | (Afro; 112 BPM)
+24:387:3:4:514 | Taiko Ostinato | (Cinematic Acoustic, a new kit, in its hall; 100 BPM)
+24:391:3:4:514 | Timpani Pulse | (Cinematic Acoustic; 84 BPM)
+24:399:3:8:514 | Final Battle | (Cinematic Acoustic; 116 BPM)
+8:143:0:4:526 | Electro Trans Rail, the FX settings | (118 BPM, AGGRO at 50) | Dry;Mix, dry too in this kit;Room;Big
+1:22:2:8:534 | Techno Industrial, AGGRO | (136 BPM, in Mix) | AGGRO 0;AGGRO 25;AGGRO 50;AGGRO 75, rising to 100
+24:386:3:4:530 | Heartbeat, AGGRO | (60 BPM, in the hall) | AGGRO 0;AGGRO 25;AGGRO 50;AGGRO 75, rising to 100

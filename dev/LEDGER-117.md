@@ -992,3 +992,8 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Why**: "Let's shorten the demo reel to cover the most impressive sounds only, showing off more cutoff manipulation for sounds that have a wide sweet spot, show the best guitars and pianos as well."
 - **How the sounds were found**: the Cutoff was swept from 112 Hz to 14 kHz on all 1,137 sounds the owner has taken, looking for the widest stretch in which the sound gets steadily brighter, stays within 9 dB and never jumps. French Touch 4.2 octaves, Screaming Box 3.7, Crate Digger 3.4, Tin Reed 3.2, Turbine Hall and Future Rave 3.2, Cathedral of Saws 3.1; an ordinary preset has about two.
 - **The reel**: 21 sounds in 3:55 instead of 41 in 6:37, eleven of them under a long ride of the Cutoff in step with the bars.
+
+### 2026-12-25, 20:27 to 21:00 UTC: a more versatile reel for the next version
+- **Why**: "Let's rework the reel for the next version. Still to improve; versatility of sound. Let's use impressive but unique and versatile sounds."
+- **How the sounds were found**: 64 candidates of every kind were rendered and compared by their spectrum, attack, movement, width and noise; then one was picked by hand for each kind of sound. The mean distance from a sound to its nearest neighbour went from 6.4 in 1.18.0's short reel to 7.6.
+- **The reel**: `tools/site_119.txt`, 24 sounds in 4:10, ordered by contrast instead of by category, seven of them under a ride of the Cutoff. Not yet heard by the owner; `dev/reel.sh` still names 1.18's list and gets this one when the version number moves.

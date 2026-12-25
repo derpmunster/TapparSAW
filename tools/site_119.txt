@@ -1,0 +1,35 @@
+# The reel for the version after 1.18: every sound a different one (the owner, 2026-12-25: "Still to improve; versatility of sound. Let's use impressive but unique and versatile sounds").
+# The order goes by contrast, not by category: neighbours are of different kinds. Chosen from 64 approved sounds by how far apart they measure (dev/LEDGER-117.md).
+# The kinds of lines are those of tools/site_118.txt. Never in a reel (their words): the lines of Hollow Strings, Wide Acid Lead and Glass Squelch.
+
+== From dark to bright
+Isotope | page | reactor | 32 | a punchy saw riff, alone, then with a kick and hats, the Cutoff opening twice | 0:.35 13:3 16:.4 29:6 32:1.5
+Male Choir | page | low choir | 16 | a low choir
+Acid Rain | page | rain | 24 | an acid pluck, alone, then with a soft kick and hats, the Cutoff opening | 0:.7 7:2 10:.8 22:6 24:3
+Fingerpicked Nylon | Fingerpicked Nylon | own | 4
+Halftime Wobble | synth | a drum and bass low end, alone, then with drums and an electric piano
+Steel Pan | page | pan tune | 16 | a steel pan over an electric piano
+
+== From loud to soft
+Hyper Pop Wall | page | hyper | 16 | a super saw
+Music Box | synth
+French Touch | page | filter house | 16 | filtered house chords, the Cutoff from closed to open | 0:.25 13:3 16:1.5
+Vowel Machine | synth | a bass that talks
+Fretless Guitar Bass | Fretless Guitar Bass | Fretless Ballad | 4
+Hoover Classic | page | hoover six | 24 | a rave hoover, alone, then with a kick and hats
+
+== From hands to machines
+Concert Grand | synth
+Funk Guitar Chops | Funk Guitar Chops | own | 4
+Two Machines | page | two machines | 24 | an acid bass, alone, then with a soft kick and hats
+Glass Flute | page | lead slow | 16 | a glassy lead
+Crate Digger | page | soul | 16 | dusty soul chords, the Cutoff from closed to open | 0:.5 12:2.8 16:1
+Overload | page | glide solo octaves | 32 | a gliding solo, alone, then with a kick and hats, the Cutoff opening twice | 0:.4 13:2.5 16:.5 30:6 32:2
+
+== From small to huge
+Upright Bounce | Upright Bounce | own | 4
+Moving Strings | page | moving | 16 | synth strings, the Cutoff opening | 0:.3 13:1.9 16:1
+Hard Rock Riff | Hard Rock Riff | own | 4
+Glass Sky | synth | a wide pad
+Siren Build | page | build | 16 | a build
+Cathedral of Saws | page | cathedral | 16 | the biggest super saw, the Cutoff from closed to open | 0:.06 13:1

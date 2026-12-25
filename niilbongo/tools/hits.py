@@ -83,6 +83,43 @@ family('Bell and Sub', 'Bell', dict(
     drive=.2621, drum=-5.712, knock=9.969
 ), pads=('',))
 
+# ---- 1.1.0, Cinematic Acoustic, banks A and B
+TAIKO_BODY, TAIKO = dict(FAMILIES[0][2]), dict(FAMILIES[0][3])
+family('Solo Giant Drum', 'Taiko', dict(TAIKO_BODY, # one drum as tall as a man: it lands late, sags as it rings and is loose in its skin
+    seed=(61, 62, 63, 64), hz=(34, 54, 90, 168), size=(.58, .72, .84, 1), crack=(-9, -5, -4, -2), crackMs=(40, 34, 32, 30), smack=(-3, -2.5, -2.5, -2), smackMs=(170, 140, 118, 95),
+    land=(2.5, 1.5, .8, .3), thump=(-1.5, -1.5, -2, -2.5), thumpT=(.62, .5, .32, .18), stage=(-6, -6, -6, -4), wall=-19, wallDrop=14, own=(-1, -1, .5, 1.5), ownT=(5.4, 4.8, 3.8, 3.2), press=2.5, hot=(3.6, 3.6, 4.4, 5), centre=-1.5
+), dict(TAIKO, lead=1, row=0, little=0, leadT=(4.4, 3.4, 2.4, 1.6), detune=0, damp=(.42, .3, .44, .46), hard=(700, 1150, 1800, 3000), skin=(6, 7, 8, 9), skinMs=(420, 330, 270, 220), slap=(9, 12, 13, 14), stick=(0, 5, 9, 12),
+    late=0, bend=(.19, .17, .15, .13), boom=(1.5, -.5, -1.5, -5), boomT=(3, 2.4, 1.3, .65), boomFast=(1.5, 1.15, .65, .34), rise=(.009, .004, .002, .001)))
+family('Concert Bass Drum', 'Taiko', dict(TAIKO_BODY, # felt on a wide, thin drum: a bloom and hardly a stroke
+    seed=(71, 72, 73, 74), hz=(32, 46, 82, 160), size=(.5, .62, .78, 1.05), crack=(-24, -21, -19, -16), crackMs=30, smack=(-12, -10, -9, -8), smackMs=(230, 190, 150, 115),
+    land=(6, 4.5, 3, 1.8), thump=(-5, -4, -4, -4), thumpT=(.9, .7, .42, .24), stage=(-9, -9, -8, -7), wall=-22, wallTilt=-8.5, wallDrop=11, wallT=(5.4, 4.8, 4, 3.3), own=(.5, .5, 1, 2), ownTilt=-1.2, ownDrop=(5.5, 5.5, 5, 4.5), ownT=(6, 5.4, 4.4, 3.6),
+    gap=2, gapMs=60, press=1.5, hot=(2, 2, 2.5, 3), punch=.2, centre=-1
+), dict(TAIKO, lead=1, row=0, little=0, leadT=(5.5, 4.4, 2.8, 1.6), detune=0, damp=(.95, .9, .95, .9), hard=(210, 300, 460, 800), tilt=.1, skin=(3, 4, 5, 6), skinMs=(420, 340, 240, 165), slap=(-5, -3, -1, 1), stick=(-22, -18, -15, -12),
+    late=0, bend=.035, boom=(2.5, 1.5, 0, -4), boomT=(4.2, 3.4, 1.9, .95), boomFast=(2.4, 1.9, 1, .5), rise=(.022, .016, .01, .006)))
+family('Low Tom Ensemble', 'Taiko', dict(TAIKO_BODY, # a line of sticks on deep toms: tight, clear, each one sinks as it rings
+    seed=(81, 82, 83, 84), hz=(43, 66, 108, 205), size=(.95, 1.15, 1.4, 1.8), crack=(-3, 0, 0, 1), crackMs=(30, 27, 25, 23), smack=(1.5, 2.5, 2, 2), smackMs=(95, 80, 70, 60), thump=(-2, -2, -2, -2),
+    thumpT=(.34, .28, .19, .11), stage=(-7, -7, -7, -4), wall=-21, wallT=(3.4, 3, 2.6, 2.2), own=(-2, -2, 0, 2), ownT=(3.2, 2.9, 2.4, 2), press=4, hot=(5.5, 5.5, 6, 6.5), gap=(7, 7, 6, 5)
+), dict(TAIKO, lead=2, row=(4, 4, 4, 5), little=(0, 0, 1, 1), leadT=(1.7, 1.35, .9, .55), rowT=(1.5, 1.2, .8, .5), rowTune=(1.42, 1.38, 1.3, 1.26), smallTune=(2.1, 2, 1.8, 1.7), detune=(.05, .06, .06, .06), damp=(.95, .8, .9, .85), hard=(1500, 2300, 3200, 4600),
+    rowLevel=(6, 7.5, 8, 8.5), skin=-4, skinMs=(130, 100, 80, 60), slap=(12, 14, 14, 15), stick=(9, 13, 15, 16), late=(.5, .4, .35, .35), bend=(.3, .28, .26, .24), boom=(-1.5, -3, -4.5, -8), boomT=(1.3, 1, .6, .33), boomFast=(.75, .58, .35, .2)))
+family('Timpani', 'Kettle', dict(FAMILIES[4][2], seed=66, hz=73.41619, crack=-15, crackMs=26, smack=-6, smackMs=85, land=1, thump=-4, thumpHz=1.6, thumpT=.3, stage=-7, wall=-23, wallTilt=-7, wallDrop=13, wallT=4.2,
+    own=-3.5, ownTilt=-1, ownT=5, gap=3, press=3.5, hot=3.5, scoop=-5
+), dict(count=3, skin=-14.5, bright=1, ring=6, dull=.8, cents=3, spot=.75, dead=-9, felt=-3, flap=2, sub=-13, sub2=-9, subT=2.6, subHold=.35, drive=.12), pads=('',))
+family('Frame Drum Ensemble', 'Taiko', dict(TAIKO_BODY, # hands and soft sticks on thin skins without a shell: close, dry and light on its feet
+    seed=(85, 86, 87, 88), hz=(44, 68, 118, 235), size=(1.05, 1.3, 1.6, 2), crack=(-13, -11, -10, -9), crackMs=22, smack=(-3, -2, -2, -2), smackMs=(75, 65, 56, 48), thump=(-6, -6, -6, -6), thumpT=(.3, .24, .16, .1),
+    stage=(-13, -13, -13, -11), first=(7, 6, 6, 5), last=(80, 70, 65, 60), echoT=(30, 26, 24, 22), wall=-28, wallT=(2.6, 2.3, 2, 1.7), own=(-6, -6, -5, -4), ownT=(2.4, 2.1, 1.8, 1.5), press=2, hot=(2.5, 2.5, 3, 3), punch=.3, gap=(8, 8, 7, 6)
+), dict(TAIKO, lead=1, row=(4, 4, 4, 4), little=(3, 3, 4, 5), leadT=(2.4, 1.9, 1.35, .9), rowT=(1.9, 1.5, 1.05, .7), rowTune=(1.55, 1.5, 1.45, 1.35), smallTune=(2.9, 2.7, 2.3, 2), detune=.1, damp=(.4, .35, .38, .4), hard=(1900, 2500, 3300, 4400), tilt=.35,
+    rowLevel=(4, 5, 5, 5), smallLevel=(6, 7, 8, 8.5), skin=6, skinMs=(150, 125, 105, 85), slap=(13, 14, 14, 14), stick=(3, 4, 5, 6), late=(1.5, 1.4, 1.3, 1.2), bend=.05, boom=(-7, -9, -11, -14), boomT=(1.3, 1, .6, .3), boomFast=(.7, .55, .32, .18)))
+CLACK = dict(TAIKO_BODY, land=0, wallTTilt=.3, wallHigh=-1, first=6, echoT=24, own=-6, ownTilt=.5, ownDrop=10, ownT=1.6, gap=8, gapMs=60, scoop=-6, centre=-3, attack=20, release=90, wide=2)
+family('Stick and Rim Clacks', 'Wood', dict(CLACK, # a dozen sticks against sticks and rims. Four sizes: from staves to thin sticks
+    seed=(101, 102, 103, 104), hz=(280, 520, 950, 1700), size=(.8, .95, 1.1, 1.25), crack=(-7, -6, -6, -6), crackMs=(20, 18, 16, 14), smack=(-5, -6, -7, -8), smackMs=(55, 45, 38, 32), thump=(-9, -14, -20, -26), thumpHz=(.8, .8, .8, .8), thumpT=(.12, .09, .06, .05),
+    stage=(-9, -9, -9, -9), last=(85, 78, 72, 66), wall=(-28, -29, -30, -31), wallT=(2, 1.8, 1.6, 1.5), tailCut=(180, 260, 380, 500), press=2.5, hot=(3, 3, 3, 3), punch=1, meltHz=(40, 60, 90, 130), split=70
+), dict(count=(7, 9, 11, 12), woodHz=1, wood=(6, 7, 7, 7), woodT=(.13, .1, .075, .055), dull=1.25, span=(1.3, 1.2, 1.1, 1), knock=(14, 13, 12, 11), knockMs=(55, 42, 32, 24), click=(6, 8, 9, 9), clickMs=(16, 14, 12, 10), late=(34, 32, 30, 28), chips=-60, chipsMs=1, falls=-60, fallsMs=1, boom=(-9, -60, -60, -60), boomT=(.4, .1, .1, .1), boomFast=(.25, .1, .1, .1), rise=.001))
+family('Log and Wood Slam', 'Wood', dict(CLACK, # tree trunks and beams that fall and split
+    seed=(111, 112, 113, 114), hz=(39, 62, 112, 215), size=(.7, .85, 1.05, 1.3), crack=(-6, -3, -2, -1), crackMs=(36, 32, 28, 25), smack=(-.5, .5, .5, .5), smackMs=(140, 118, 98, 80), land=(1.5, .8, .3, 0), thump=(-1, -1, -2, -3), thumpHz=(1.7, 1.55, 1.4, 1.3), thumpT=(.42, .34, .22, .13),
+    stage=(-6, -6, -6, -5), first=(12, 10, 9, 8), last=(135, 115, 105, 95), echoT=(50, 44, 38, 34), wall=(-20, -20, -21, -22), wallT=(3.4, 3, 2.6, 2.2), own=(-3, -3, -2, -1), ownT=(2.8, 2.5, 2.1, 1.8), tailCut=(80, 95, 140, 220), press=4, hot=(5.5, 5.5, 6, 6), punch=1.2, meltHz=(12, 16, 26, 45), split=(95, 95, 95, 70)
+), dict(count=(4, 4, 4, 5), woodHz=(5.2, 4.4, 3.2, 2.2), wood=(13, 13, 13, 12), woodT=(.5, .42, .32, .24), dull=.75, span=(1.2, 1.2, 1.1, 1), knock=(13, 13, 13, 13), knockMs=(150, 120, 90, 66), click=(3, 6, 8, 9), clickMs=(26, 24, 20, 17), late=(30, 26, 20, 16), chips=(8, 9, 9, 9), chipsMs=(760, 640, 500, 380), falls=(-7, -7, -7, -7), fallsMs=(190, 165, 140, 118),
+    boom=(0, -2.5, -5, -11), boomT=(1.5, 1.05, .5, .22), boomFast=(.8, .55, .28, .13), rise=(.004, .002, .0015, .001)))
+
 HERE = os.path.dirname(os.path.abspath(__file__)); ENGINE = os.path.join(HERE, '..', 'engine')
 LEVELS = os.path.join(HERE, 'hit_levels.txt') # one line a pad, strength and note: name | velocity | note | top peak over out body, as dev/hitlevels.sh wrote them
 def levels(): # name -> note -> strength -> the five numbers
@@ -98,7 +135,7 @@ def fields(struct): # the order of the numbers is the order of their names in Hi
 def number(v): t = str(v) if isinstance(v, int) else '%.7g' % v; return t if isinstance(v, int) else (t if '.' in t or 'e' in t else t + '.') + 'f'
 def row(struct, values, pad, name): # one pad's numbers in the order of the struct; every name has to be there, and none too many
     order = fields(struct); assert sorted(order) == sorted(values), '%s: %s' % (name, sorted(set(order) ^ set(values)))
-    whole = ('seed', 'lead', 'row', 'little'); pick = [values[n][pad] if isinstance(values[n], tuple) else values[n] for n in order]
+    whole = ('seed', 'lead', 'row', 'little', 'count'); pick = [values[n][pad] if isinstance(values[n], tuple) else values[n] for n in order]
     return '{' + ', '.join(number(v if n in whole else float(v)) for n, v in zip(order, pick)) + '}'
 
 def write():
@@ -106,7 +143,7 @@ def write():
     for name, recipe, body, own, pads in FAMILIES:
         for i, size in enumerate(pads):
             full = (name + ' ' + size).strip(); rows.setdefault(recipe, []).append('    %s, // %s' % (row(recipe + 'Hit', own, i, full), full)); at = len(rows[recipe]) - 1
-            five = ', '.join('kHit%ss + %d' % (r, at) if r == recipe else 'nullptr' for r in ('Taiko', 'Slam', 'Gong', 'Drop', 'Bell'))
+            five = ', '.join('kHit%ss + %d' % (r, at) if r == recipe else 'nullptr' for r in ('Taiko', 'Slam', 'Gong', 'Drop', 'Bell', 'Kettle', 'Wood'))
             notes = measured.get(full) or {0.: {v: [0] * 5 for v in STRENGTHS}} # not measured yet
             kinds.append('    {"%s", %s, %s, kHitLevels + %d, %d},' % (full, row('HitBody', body, i, full), five, len(desks), len(notes)))
             for note in sorted(notes): desks.append('    {%s, {%s}}, // %s' % (number(note), ', '.join('{' + ', '.join(number(float(x)) for x in notes[note][v]) + '}' for v in STRENGTHS), full))

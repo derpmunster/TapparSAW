@@ -86,3 +86,123 @@ Bell and Sub | 1.00 | 25 | -0.41 14.44 4.87 7.12 4.10
 Bell and Sub | 0.75 | 25 | -0.12 15.05 3.27 6.33 2.60
 Bell and Sub | 0.50 | 25 | 0.18 15.61 1.71 5.33 1.13
 Bell and Sub | 0.25 | 25 | 0.47 16.13 0.01 4.06 -0.93
+Solo Giant Drum Sub | 1.00 | 0 | -1.02 12.70 1.08 7.15 1.67
+Solo Giant Drum Sub | 0.75 | 0 | -1.20 12.63 1.02 6.81 1.25
+Solo Giant Drum Sub | 0.50 | 0 | -1.39 12.57 1.11 6.60 0.71
+Solo Giant Drum Sub | 0.25 | 0 | -1.54 12.45 1.15 6.44 0.11
+Solo Giant Drum Low | 1.00 | 0 | -0.67 13.96 1.24 7.41 2.27
+Solo Giant Drum Low | 0.75 | 0 | -0.56 13.86 0.69 7.29 1.56
+Solo Giant Drum Low | 0.50 | 0 | -0.67 13.76 0.40 7.26 1.10
+Solo Giant Drum Low | 0.25 | 0 | -0.92 13.57 0.22 6.75 0.70
+Solo Giant Drum Mid | 1.00 | 0 | -0.99 15.13 0.75 6.89 1.01
+Solo Giant Drum Mid | 0.75 | 0 | -0.88 14.83 0.45 7.11 0.84
+Solo Giant Drum Mid | 0.50 | 0 | -1.01 14.57 0.15 6.98 0.13
+Solo Giant Drum Mid | 0.25 | 0 | -1.16 14.16 -0.55 7.23 0.05
+Solo Giant Drum High | 1.00 | 0 | 1.00 17.25 2.24 6.09 2.41
+Solo Giant Drum High | 0.75 | 0 | 0.89 17.07 1.25 6.09 1.68
+Solo Giant Drum High | 0.50 | 0 | 0.86 16.89 0.23 5.26 0.89
+Solo Giant Drum High | 0.25 | 0 | 0.90 16.52 -1.09 4.15 -0.54
+Concert Bass Drum Sub | 1.00 | 0 | -1.58 12.54 0.93 5.12 -1.29
+Concert Bass Drum Sub | 0.75 | 0 | -1.82 12.19 0.98 4.78 -1.32
+Concert Bass Drum Sub | 0.50 | 0 | -2.01 11.69 1.04 4.34 -1.16
+Concert Bass Drum Sub | 0.25 | 0 | -2.18 10.98 1.12 3.74 -0.85
+Concert Bass Drum Low | 1.00 | 0 | -1.52 11.58 0.33 4.95 0.63
+Concert Bass Drum Low | 0.75 | 0 | -1.80 11.16 0.30 4.73 0.52
+Concert Bass Drum Low | 0.50 | 0 | -2.05 10.59 0.27 4.58 0.38
+Concert Bass Drum Low | 0.25 | 0 | -2.28 9.78 0.27 4.59 0.26
+Concert Bass Drum Mid | 1.00 | 0 | -1.64 12.40 -0.14 6.87 0.99
+Concert Bass Drum Mid | 0.75 | 0 | -1.84 11.76 -0.20 6.71 1.09
+Concert Bass Drum Mid | 0.50 | 0 | -2.05 10.91 -0.26 6.78 1.17
+Concert Bass Drum Mid | 0.25 | 0 | -2.28 9.78 -0.37 6.96 0.92
+Concert Bass Drum High | 1.00 | 0 | -2.54 12.99 -0.11 6.39 1.60
+Concert Bass Drum High | 0.75 | 0 | -3.03 12.26 -0.27 6.39 1.48
+Concert Bass Drum High | 0.50 | 0 | -3.43 11.34 -0.42 6.27 1.29
+Concert Bass Drum High | 0.25 | 0 | -3.68 10.26 -1.45 5.65 0.40
+Low Tom Ensemble Sub | 1.00 | 0 | -0.16 15.33 4.33 7.28 4.14
+Low Tom Ensemble Sub | 0.75 | 0 | 0.31 15.51 3.74 6.08 2.66
+Low Tom Ensemble Sub | 0.50 | 0 | 0.57 15.75 3.29 6.30 1.71
+Low Tom Ensemble Sub | 0.25 | 0 | 1.07 16.01 3.24 5.65 0.62
+Low Tom Ensemble Low | 1.00 | 0 | -0.62 15.77 5.08 8.37 6.45
+Low Tom Ensemble Low | 0.75 | 0 | -0.40 15.85 3.58 6.61 3.96
+Low Tom Ensemble Low | 0.50 | 0 | 0.01 16.13 2.90 6.55 3.11
+Low Tom Ensemble Low | 0.25 | 0 | 0.58 16.49 2.31 5.54 1.33
+Low Tom Ensemble Mid | 1.00 | 0 | -0.10 18.15 4.59 7.39 5.16
+Low Tom Ensemble Mid | 0.75 | 0 | 0.24 17.93 3.16 7.64 3.74
+Low Tom Ensemble Mid | 0.50 | 0 | 0.63 17.72 2.48 7.07 3.03
+Low Tom Ensemble Mid | 0.25 | 0 | 1.13 17.46 1.96 4.74 1.43
+Low Tom Ensemble High | 1.00 | 0 | 0.80 18.30 5.61 7.74 5.41
+Low Tom Ensemble High | 0.75 | 0 | 0.86 18.60 2.64 6.65 3.43
+Low Tom Ensemble High | 0.50 | 0 | 0.45 18.90 1.10 5.73 1.22
+Low Tom Ensemble High | 0.25 | 0 | 0.77 19.15 -0.66 5.10 0.04
+Timpani | 1.00 | -6 | 2.95 11.49 0.58 3.14 2.38
+Timpani | 0.75 | -6 | 2.94 11.33 0.53 2.18 2.36
+Timpani | 0.50 | -6 | 2.93 11.15 0.58 1.33 2.36
+Timpani | 0.25 | -6 | 2.92 10.98 0.59 0.80 2.33
+Timpani | 1.00 | 0 | 3.20 13.21 -1.33 2.15 1.76
+Timpani | 0.75 | 0 | 3.19 13.09 -1.68 1.21 1.50
+Timpani | 0.50 | 0 | 3.18 12.97 -1.85 0.46 1.30
+Timpani | 0.25 | 0 | 3.18 12.85 -1.94 0.05 1.09
+Timpani | 1.00 | 6 | 3.01 12.69 -0.96 3.13 0.91
+Timpani | 0.75 | 6 | 2.99 12.48 -1.37 2.66 0.56
+Timpani | 0.50 | 6 | 2.98 12.28 -1.72 2.33 0.20
+Timpani | 0.25 | 6 | 2.97 12.09 -2.15 2.07 -0.29
+Timpani | 1.00 | 12 | 2.46 13.00 -0.09 3.79 1.14
+Timpani | 0.75 | 12 | 2.42 12.66 -0.25 3.44 1.11
+Timpani | 0.50 | 12 | 2.40 12.36 -0.34 3.15 1.10
+Timpani | 0.25 | 12 | 2.39 12.10 -0.50 2.90 0.90
+Timpani | 1.00 | 19 | 2.24 11.69 -0.26 4.52 1.67
+Timpani | 0.75 | 19 | 2.26 11.55 -0.54 4.14 1.39
+Timpani | 0.50 | 19 | 2.29 11.43 -0.90 3.75 1.01
+Timpani | 0.25 | 19 | 2.32 11.34 -1.53 3.15 0.24
+Timpani | 1.00 | 25 | 1.68 12.24 0.28 4.52 1.65
+Timpani | 0.75 | 25 | 1.70 12.09 0.13 4.02 1.50
+Timpani | 0.50 | 25 | 1.72 11.98 -0.14 3.41 1.17
+Timpani | 0.25 | 25 | 1.75 11.88 -1.32 2.28 -0.00
+Frame Drum Ensemble Sub | 1.00 | 0 | -2.40 11.89 2.65 5.53 3.14
+Frame Drum Ensemble Sub | 0.75 | 0 | -2.18 12.02 2.42 5.50 3.02
+Frame Drum Ensemble Sub | 0.50 | 0 | -1.93 12.22 1.99 5.42 2.93
+Frame Drum Ensemble Sub | 0.25 | 0 | -1.67 12.49 0.91 4.95 2.35
+Frame Drum Ensemble Low | 1.00 | 0 | -2.48 10.28 2.55 5.17 2.88
+Frame Drum Ensemble Low | 0.75 | 0 | -2.43 10.39 2.28 4.70 2.56
+Frame Drum Ensemble Low | 0.50 | 0 | -2.31 10.65 1.67 4.33 2.11
+Frame Drum Ensemble Low | 0.25 | 0 | -2.12 11.04 0.51 3.36 1.06
+Frame Drum Ensemble Mid | 1.00 | 0 | -2.02 13.09 1.48 4.66 2.31
+Frame Drum Ensemble Mid | 0.75 | 0 | -1.94 13.17 0.89 3.95 1.46
+Frame Drum Ensemble Mid | 0.50 | 0 | -1.77 13.38 0.27 2.81 0.60
+Frame Drum Ensemble Mid | 0.25 | 0 | -1.56 13.53 -1.91 1.25 -1.19
+Frame Drum Ensemble High | 1.00 | 0 | -1.43 15.48 2.00 4.37 2.28
+Frame Drum Ensemble High | 0.75 | 0 | -1.08 16.07 0.02 3.34 0.60
+Frame Drum Ensemble High | 0.50 | 0 | -0.95 16.78 -1.69 1.46 -1.45
+Frame Drum Ensemble High | 0.25 | 0 | -0.81 17.50 -4.48 -1.23 -4.61
+Stick and Rim Clacks Sub | 1.00 | 0 | -2.17 8.99 0.11 4.16 2.05
+Stick and Rim Clacks Sub | 0.75 | 0 | -2.20 9.21 -0.67 3.39 1.33
+Stick and Rim Clacks Sub | 0.50 | 0 | -2.25 9.50 -1.19 2.47 0.56
+Stick and Rim Clacks Sub | 0.25 | 0 | -2.29 9.84 -2.23 1.38 -0.80
+Stick and Rim Clacks Low | 1.00 | 0 | -2.52 10.17 0.78 2.94 2.34
+Stick and Rim Clacks Low | 0.75 | 0 | -2.55 10.21 -0.13 2.31 1.59
+Stick and Rim Clacks Low | 0.50 | 0 | -2.56 10.32 -1.41 1.37 0.27
+Stick and Rim Clacks Low | 0.25 | 0 | -2.52 10.48 -4.20 -1.32 -2.63
+Stick and Rim Clacks Mid | 1.00 | 0 | -2.24 11.28 1.26 2.99 3.19
+Stick and Rim Clacks Mid | 0.75 | 0 | -2.22 11.58 -0.20 1.96 2.15
+Stick and Rim Clacks Mid | 0.50 | 0 | -2.21 11.91 -1.63 0.79 0.57
+Stick and Rim Clacks Mid | 0.25 | 0 | -2.22 12.24 -6.31 -3.36 -3.91
+Stick and Rim Clacks High | 1.00 | 0 | -2.29 11.10 0.34 2.38 2.30
+Stick and Rim Clacks High | 0.75 | 0 | -2.25 11.13 -1.43 0.53 0.35
+Stick and Rim Clacks High | 0.50 | 0 | -2.21 11.21 -4.57 -2.52 -2.74
+Stick and Rim Clacks High | 0.25 | 0 | -2.18 11.34 -9.80 -8.02 -8.22
+Log and Wood Slam Sub | 1.00 | 0 | -1.79 8.55 -0.41 8.50 2.13
+Log and Wood Slam Sub | 0.75 | 0 | -1.62 8.80 -0.68 8.17 1.88
+Log and Wood Slam Sub | 0.50 | 0 | -1.50 9.02 -0.96 7.76 1.48
+Log and Wood Slam Sub | 0.25 | 0 | -1.40 9.20 -1.43 7.13 0.58
+Log and Wood Slam Low | 1.00 | 0 | -1.01 7.61 1.28 8.17 4.09
+Log and Wood Slam Low | 0.75 | 0 | -0.89 7.79 0.36 7.70 3.62
+Log and Wood Slam Low | 0.50 | 0 | -0.81 7.95 -0.50 7.12 2.92
+Log and Wood Slam Low | 0.25 | 0 | -0.77 8.09 -1.62 6.23 1.62
+Log and Wood Slam Mid | 1.00 | 0 | -2.03 6.91 3.11 8.14 4.93
+Log and Wood Slam Mid | 0.75 | 0 | -1.86 7.21 1.66 7.36 4.16
+Log and Wood Slam Mid | 0.50 | 0 | -1.68 7.49 0.71 6.57 3.35
+Log and Wood Slam Mid | 0.25 | 0 | -1.53 7.76 -0.06 5.76 1.90
+Log and Wood Slam High | 1.00 | 0 | -1.93 10.66 2.73 6.35 3.79
+Log and Wood Slam High | 0.75 | 0 | -1.78 11.00 0.19 5.10 2.38
+Log and Wood Slam High | 0.50 | 0 | -1.66 11.29 -0.77 4.29 1.40
+Log and Wood Slam High | 0.25 | 0 | -1.58 11.54 -2.91 3.11 -1.37

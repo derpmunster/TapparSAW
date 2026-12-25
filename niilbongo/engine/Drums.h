@@ -366,6 +366,7 @@ public:
         if (brushes) {
             auto& h = hands[choke ? kPads + choke : padIndex]; const float since = h.used ? (now - h.at) / sr : 9.f; h.at = now; h.used = true; lasts = since > .11f && since < 1.21f ? since : (float)std::clamp(60 / bpm, .3, 1.2);
             for (auto& v : voices) deadened |= v.onHead() && !oneHand(v.pad, padIndex) && kit.pad[v.pad].fx.group == pd.fx.group;
+            for (auto& v : voices) if (v.on && oneHand(v.pad, padIndex)) v.moveOn();
         }
         if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) { if (brushes) { if (v.stirring() && !v.leaving()) v.release(); } else if (hand) v.damp(damp); else v.choke(); }
         bool body = false; for (const Sound& s : pd.layer) body |= s.on > .5f && s.body > 0; // 1.0.14: does the pad have a note, or is it all noise? (Voice::setCharacter)

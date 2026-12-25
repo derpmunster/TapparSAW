@@ -205,10 +205,13 @@ public:
     // gate: samples until the hit lets go by itself (a groove's hits), 0: when release() comes, or never (a tap on a pad).
     void hold(int samples) { gate = samples; if (noiseMode == NoiseStir) { if (samples > 0) pace(samples / sr); return; } if (stroke && samples > 0) strokeLen = std::max(samples / sr, p.attack + .02f); }
     void release() {
-        if (on && noiseMode == NoiseStir) { down = false; return; } // 1.0.15: the brush leaves the head, unless the next stroke comes at once
+        if (on && noiseMode == NoiseStir) { if (stroked > kMeant) down = false; return; } // 1.0.15: the brush leaves the head, unless the next stroke comes at once
         if (!on || relK < 1 || model == Hit || (p.attack > .1f && noiseMode != NoiseBrush && noiseMode != NoiseSweep && model != Bronze)) return; // risers and swells play out whole, and (1.1.0) a cinematic hit however short its note
         if (model == Bronze && bronze.left() > 0) { gate = bronze.left(); return; } // a crash played backwards and a roll run up to their strike, however short the note
         if (const int left = (int)(std::max(grow, p.attack) * sr) - (int)t; growing || (fades && left > 0)) { gate = std::max(1, left); return; } // 1.0.15: and so does all that fades in by hand
+        // A tap of a brush (Eetu: "control the decay with midi/the pianoroll by assigning note length"): a note of up to a tenth of a second ends with the
+        // wires pressed into the head, the shorter the drier; past that they bounce off, the drum rings on, and a longer note slides (see tapWires())
+        if (noiseMode == NoiseWires) { const float sec = t / sr; if (sec > kMeant && sec < .16f) relK = std::exp(-6.9f / (2.4f * sec * std::max(1.f, std::pow(sec / .06f, 2.6f)) * sr)); return; }
         const float sec = model == Bronze ? std::clamp(.8f * p.decay, .3f, 4.f) /* a cymbal is not damped when the stick leaves it: a short note rings shorter, but still into the air */ : noiseMode == NoiseBrush ? .09f : noiseMode == NoiseSweep ? std::clamp(p.noiseDecay, .05f, 1.5f) : std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
         // 1.0.11: a sweep lifts off the head over its noise decay (150 to 300 ms), as a brush does
         // 1.0.10: a brush stroke lasts as long as its note: the brush lifts off the head when the note ends
@@ -270,7 +273,7 @@ public:
             x *= p.body; if (haze) x = inHaze(x);
             // noise
             if (p.noise > 0 && noiseMode == NoiseSweep) { const float a = p.attack > .0005f ? std::min(1.f, time / p.attack) : 1.f; const float e = nenv * a * a * (3 - 2 * a); if (e > 1e-5f || wenv > 1e-5f) x += sweep(e, time) * p.noise; }
-            else if (p.noise > 0 && noiseMode == NoiseWires) { x = nf.high(x); if (landing > 0 || whisper > 1e-5f) x += tapWires() * p.noise; } // and no thump under the drum's lowest note
+            else if (p.noise > 0 && noiseMode == NoiseWires) { x = nf.high(x); if (landing > 0 || whisper > 1e-5f || slide > 1e-5f) x += tapWires() * p.noise; } // and no thump under the drum's lowest note
             else if (p.noise > 0 && noiseMode == NoiseBeads) {
                 while (nextBead < nBeads && t >= (uint64_t)beadAt[nextBead]) { bead += beadAmp[nextBead]; sand += beadAmp[nextBead] * .3f; ++nextBead; }
                 if (sand > 1e-5f && rng.next() * .5f + .5f < grainP) bead += sand * (.3f + .4f * (rng.next() * .5f + .5f)); // the sand: smaller beads, ever fewer
@@ -608,15 +611,14 @@ private:
     // plays it back faster: from slow to fast the noise opens upwards (18 dB more at 4 kHz, 12 at 1.4 kHz) and stays as it is at 500 Hz, where the
     // drum itself is heard through it. So white noise runs through two low-passes whose corners go with the brush's speed (1: once round the head in a
     // second), past a high-pass, with four of the drum's notes ringing briefly in it. Within 2 dB of the recordings in every octave at every speed.
-    void wireSpeed(float speed) {
+    struct Wires { float l = 0, m = 0, h = 0, a = 1, b = 1, c = 0, g = 1, fit = 1; float run(float w) { l += (w - l) * a; m += (l - m) * b; h += (m - h) * c; return (m - h) * g * fit; } } wire, drag; // at speed 1 as loud as the other noises
+    void wireSpeed(Wires& w, float speed) const {
         const float u = std::clamp(speed, .08f, 4.f), tilt = std::exp2(2 * (p.tone - .5f)), k = -kTau / fr, top = .45f * fr, high = k * std::min(3548 * tilt * tilt, top);
-        wireA = 1 - std::exp(k * std::min(1151 * std::pow(u, 1.29f) * tilt, top)); wireB = 1 - std::exp(k * std::min(2137 * std::pow(u, .82f) * tilt, top)); wireH = 1 - std::exp(high); wireG = 6.9f * std::pow(u, -.33f);
-        const float r = sr / 48000; wireFit = r * (std::exp(-high) - 1) / (std::exp(-high * r) - 1); // under its corner the high-pass lets more through the higher the sample rate: as loud at every rate as at 48 kHz, where this is 1
+        w.a = 1 - std::exp(k * std::min(1151 * std::pow(u, 1.29f) * tilt, top)); w.b = 1 - std::exp(k * std::min(2137 * std::pow(u, .82f) * tilt, top)); w.c = 1 - std::exp(high); w.g = 6.9f * std::pow(u, -.33f);
+        const float r = sr / 48000; w.fit = r * (std::exp(-high) - 1) / (std::exp(-high * r) - 1); // under its corner the high-pass lets more through the higher the sample rate: as loud at every rate as at 48 kHz, where this is 1
     }
-    float wires(float w) { wl += (w - wl) * wireA; wm += (wl - wm) * wireB; wh += (wm - wh) * wireH; return (wm - wh) * wireG * wireFit; } // at speed 1 as loud as the other noises
     void tuneHead(int k, float q) { const float w = kTau * std::min(p.tune * kDrumHz[k], .4f * sr) / sr, r = std::exp(-w / (2 * q)); headNote[k].a1 = 2 * r * std::cos(w); headNote[k].a2 = r * r; headNote[k].in = kDrumIn[k] * 2 * (1 - r) * std::sin(w); }
-    void clearWires() { wl = wm = wh = 0; wireFit = 1; wireLoud = std::sqrt(sr / 48000); } // white noise holds less in every hertz at a higher sample rate
-    float wl = 0, wm = 0, wh = 0, wireA = 1, wireB = 1, wireH = 0, wireG = 1, wireFit = 1, wireLoud = 1;
+    void clearWires() { wire = {}; wireLoud = std::sqrt(sr / 48000); } float wireLoud = 1; // white noise holds less in every hertz at a higher sample rate
     struct Drift { float a = 0, b = 0, at = 1; float next(float step, Rng& r) { if ((at += step) >= 1) { at -= std::floor(at); a = b; b = r.next(); } return a + (b - a) * at; } }; // a random line from point to point, -1..1
 
     // Stir: one brush in one hand. While it is on the head there is one sound that goes on; a note does not start a sound, it says where the brush goes
@@ -629,22 +631,24 @@ private:
 public:
     bool stirring() const { return on && noiseMode == NoiseStir; }
     bool onHead() const { return stirring() && touch > .3f; }
+    void moveOn() { moved = true; } // the hand's next stroke: a tap that still slides on lifts off
     // The hand's next stroke. s: the layer with the pad's tune applied, as for start()
     void steer(const Sound& s, float velocity, uint64_t when) {
         p = s; fr = sr / shift; p.attack = std::max(.004f, p.attack); born = when; down = true; held = holds > 0; gate = 0; at = 0; from = place; side = -side; lean = 1 + .25f * p.vary * rng.next();
-        const float v = p.vary; bearsTo = p.level * p.noise * std::pow(std::max(velocity, .02f), p.velLevel * 1.6f) * std::exp2(v * .3f * rng.next()) * std::pow(pressure, .8f); drumTo = 2 * p.body * std::pow(pressure, .5f);
+        const float v = p.vary; force = 2 * p.velTone * (std::clamp(velocity, 0.f, 1.f) - .5f); stroked = 0;
+        bearsTo = p.level * p.noise * std::pow(std::max(velocity, .02f), p.velLevel * 1.6f) * std::exp2(v * .3f * rng.next()) * std::pow(pressure, .8f); drumTo = 2 * p.body * std::pow(pressure, .5f);
         off = std::max(.02f, p.decay) * sr; pace(lasts); uneven = 1 + .12f * v * rng.next();
         for (int k = 0; k < 4; ++k) tuneHead(k, kDrumQ[k]);
     }
     // Another pad of the same hand takes the brush over: it carries on from where that one is, while the old voice bows out under it
     void takeOver(const Voice& o) {
-        touch = o.touch; speed = o.speed; bears = o.bears * (bearsTo > 0 ? 1.f : 0.f); drum = o.drum; turn = o.turn; place = from = o.place; side = -o.side; wl = o.wl; wm = o.wm; wh = o.wh; crisp = o.crisp; sway = o.sway; shiver = o.shiver; rng = o.rng; stirGain = o.stirGain; brushAt = o.brushAt;
-        for (int k = 0; k < 4; ++k) { headNote[k].y1 = o.headNote[k].y1; headNote[k].y2 = o.headNote[k].y2; } wireSpeed(speed); fade = 0; rise = 1 / (.02f * sr);
+        touch = o.touch; speed = o.speed; harsh = o.harsh; bears = o.bears * (bearsTo > 0 ? 1.f : 0.f); drum = o.drum; turn = o.turn; place = from = o.place; side = -o.side; wire = o.wire; crisp = o.crisp; sway = o.sway; shiver = o.shiver; rng = o.rng; stirGain = o.stirGain; brushAt = o.brushAt;
+        for (int k = 0; k < 4; ++k) { headNote[k].y1 = o.headNote[k].y1; headNote[k].y2 = o.headNote[k].y2; } wireSpeed(wire, speed); fade = 0; rise = 1 / (.02f * sr);
     }
 private:
     void land(const Sound& s, float velocity) { // the first stroke after a rest: the brush comes down moving
         clearWires(); for (auto& m : headNote) m = {}; touch = 0; speed = .5f; bears = 0; drum = 0; turn = rng.next() * .5f + .5f; side = rng.next() < 0 ? -1.f : 1.f; place = 0; sway = shiver = tick = {}; crisp = 0; stirGain = 0; rise = 0; brushAt = 0;
-        steer(s, velocity, born); bears = bearsTo; drum = drumTo;
+        steer(s, velocity, born); bears = bearsTo; drum = drumTo; harsh = force;
     }
     void pace(float seconds) { const float turns = std::max(1.f, std::ceil(seconds / 1.2f - .02f)); turnTime = std::max(.06f, seconds / turns); }
     void moveBrush() { // every kStep samples: where the hand is now
@@ -656,14 +660,15 @@ private:
         const float c1 = std::cos(kTau * (at - .5f)), c2 = std::exp(1.6f * (std::cos(2 * kTau * (at - .5f)) - 1)) - .353f, go = std::pow(at, .75f), hump = 4 * go * (1 - go);
         const float circle = (1 + lean * (.12f * c1 + .42f * c2)) / turnTime, line = (.5f + .95f * hump) * .45f / turnTime;
         const float want = std::min(3.f, (line + (circle - line) * round) * haste * uneven), press = bearsTo * (1 + lean * (round * (.06f * c1 + .16f * c2) + (1 - round) * .2f * (hump - .5f)));
-        speed += (want - speed) * (1 - std::exp(-dt / .025f)); bears += (press - bears) * (1 - std::exp(-dt / .035f)); drum += (drumTo - drum) * (1 - std::exp(-dt / .035f));
-        touch = down ? std::min(1.f, touch + dt / (touch > 0 && touch < 1 && fade >= 1 ? std::min(p.attack, .012f + p.attack * (1 - touch)) : p.attack)) : touch - dt / std::max(.02f, p.noiseDecay);
+        speed += (want - speed) * (1 - std::exp(-dt / .025f)); bears += (press - bears) * (1 - std::exp(-dt / .035f)); drum += (drumTo - drum) * (1 - std::exp(-dt / .035f)); harsh += (force - harsh) * (1 - std::exp(-dt / .035f)); stroked += dt;
+        touch = down ? std::min(1.f, touch + dt / (touch > 0 && touch < 1 && fade >= 1 ? std::min(p.attack, .012f + p.attack * (1 - touch)) : p.attack)) : touch - dt / std::max(.02f, std::min(p.noiseDecay, .05f + .5f * stroked)); // a short stroke is over soon
         const float on_ = std::clamp(touch, 0.f, 1.f), held_ = on_ * on_ * (3 - 2 * on_);
         // the hand is never quite even: its pressure and its speed flicker together (measured: about 1 dB at 4 to 16 Hz, .7 dB at 16 to 64 Hz, more of it in the highs)
         const float r1 = sway.next(dt * 17, rng), r2 = shiver.next(dt * 63, rng);
-        wireSpeed(speed * (1 + .11f * r1 + .09f * r2) * (1 + .6f * (1 - on_)) * std::pow(pressure, -.15f));
-        const float g = bears * held_ * wireLoud * (1 + .22f * r1 + .16f * r2); gainStep = (g - stirGain) / kStep;
-        grit = p.noiseRes * tick.next(dt * 220, rng); drumNow = drum * on_;
+        // how hard it is played (Vel tone; at half velocity as made): a soft stroke is dark, even and airy, a hard one sings an octave higher and scratches
+        wireSpeed(wire, speed * (1 + .11f * r1 + .09f * r2) * (1 + .6f * (1 - on_)) * std::pow(pressure, -.15f) * std::exp2(1.1f * harsh));
+        const float g = bears * held_ * wireLoud * (1 + .22f * r1 + .16f * (1 + 2 * std::max(0.f, harsh)) * r2); gainStep = (g - stirGain) / kStep;
+        grit = p.noiseRes * std::exp2(1.6f * harsh) * tick.next(dt * 220, rng); drumNow = drum * on_;
         // where: a circle goes round its pad's place, a straight stroke from one side to the other
         turn += dt / turnTime * haste; turn -= std::floor(turn); const float s = at * at * (3 - 2 * at), x = round * std::sin(kTau * turn) + (1 - round) * (from + (side - from) * s); place += (x - place) * (1 - std::exp(-dt / .03f));
         const float a = (1 + kReach * place) * .785398f; sideL = std::cos(a) * 1.41421f; sideR = std::sin(a) * 1.41421f;
@@ -675,9 +680,9 @@ private:
             if (brushAt <= 0) { brushAt = kStep; moveBrush(); if (!on) return false; }
             const int m = std::min(n - i, brushAt); brushAt -= m;
             for (const int to = i + m; i < to; ++i) {
-                float x = wires(rng.next()); if (grit != 0) { crisp += (x - crisp) * soft; x += (x - crisp) * grit; }
-                float d = 0; for (auto& q : headNote) { const float y = wl * q.in + q.a1 * q.y1 - q.a2 * q.y2; q.y2 = q.y1; q.y1 = y; d += y; }
-                stirGain += gainStep; x = (x + d * wireG * drumNow) * stirGain;
+                float x = wire.run(rng.next()); if (grit != 0) { crisp += (x - crisp) * soft; x += (x - crisp) * grit; }
+                float d = 0; for (auto& q : headNote) { const float y = wire.l * q.in + q.a1 * q.y1 - q.a2 * q.y2; q.y2 = q.y1; q.y1 = y; d += y; }
+                stirGain += gainStep; x = (x + d * wire.g * drumNow) * stirGain;
                 if (p.drive > 0) x = std::tanh(g * x) * back;
                 if (rise > 0 || fading > 0) { fade = std::min(1.f, fade + rise) - fading; if (fade <= 0 && fading > 0) { on = false; return false; } if (fade >= 1) rise = 0; x *= fade; }
                 if (right) { out[i] += x * sideL; right[i] += x * sideR; } else out[i] += x;
@@ -687,6 +692,8 @@ private:
         loud = 1; return true; // never the quietest voice, or a full house would take the brush off the head
     }
     Mode headNote[4]; Drift sway, shiver, tick; bool down = false;
+    static constexpr float kMeant = .02f; // seconds: a shorter note is a step of a pattern, which only says when, so the brush plays as made
+    float force = 0, harsh = 0, stroked = 0; // soft -1 .. 1 hard, as wanted and as it is; seconds since this stroke began
     float touch = 0, speed = 1, bears = 0, bearsTo = 0, drum = 0, drumTo = 0, drumNow = 0, at = 0, turnTime = .5f, turn = 0, side = 1, place = 0, from = 0, lean = 1, uneven = 1, off = 0, stirGain = 0, gainStep = 0, grit = 0, crisp = 0, sideL = 1, sideR = 1, rise = 0;
 
     // Wires: the same brush landing on the head, a tap. Its wires come down in five to eight bunches over Attack. Each bunch sets the pad's model
@@ -695,23 +702,30 @@ private:
     // a moment, falls over Noise decay, and the last wires whisper on. Body is the drum (a soft tap is mostly wires, see start()), Noise the wires,
     // Noise reso how rough the landing is. Measured on a jazz drummer's strokes, from the skip notes to the accents, in seven octaves and six steps
     // of time, and in the notes the snare drum rings in.
+    // While its note is held the brush stays where it landed and slides on, slower, darker and quieter, until the note ends or the
+    // same hand plays its next stroke. How hard it is played opens the wires by an octave and sharpens the landing, or closes and softens it.
     static constexpr float kHead = 2.09375f; // the models that the wires push: the head's notes share one stroke between them. So a tap is about as loud as another sound of the same settings
     void setWires(float vel) {
-        clearWires(); auto u = [&] { return rng.next() * .5f + .5f; }; const float over = std::max(.002f, p.attack) * (1.25f - .35f * vel); auto fall = [&](float seconds) { return std::exp(-1 / (seconds * sr)); };
+        force = 2 * p.velTone * (vel - .5f); slide = slideTo = 0; moved = false; drag = {};
+        clearWires(); auto u = [&] { return rng.next() * .5f + .5f; }; const float over = std::max(.002f, p.attack) * (1.075f - .7f * (vel - .5f)); auto fall = [&](float seconds) { return std::exp(-1 / (seconds * sr)); };
         nLand = landing = 5 + (int)(u() * 3.99f); float sum = 0;
         for (int i = 0; i < nLand; ++i) { landAt[i] = (int)(over * sr * (.4f + (i + .5f * u()) / nLand)); landAmp[i] = .5f + .5f * u(); sum += landAmp[i]; }
         for (int i = 0; i < nLand; ++i) landAmp[i] /= sum;
         contact = tip = whisper = 0; tipK = fall(.0016f); dragK = fall(std::max(.01f, p.noiseDecay) / 6.9f); whisperK = fall(std::max(.04f, 4 * p.noiseDecay) / 6.9f);
         dragAt = (int)(sr * (1.2f * over + std::min(.01f, .12f * p.noiseDecay))); // the splash falls from here
-        wireH = 1 - std::exp(-kTau * 95 / fr); wireG = .55f; brushAt = 0; sway = {}; nf.clear(); nf.tune(.7f * p.tune, .7f, fr);
+        wire.c = 1 - std::exp(-kTau * 95 / fr); wire.g = .55f; brushAt = 0; sway = {}; nf.clear(); nf.tune(.7f * p.tune, .7f, fr);
     }
-    float landWires() { float a = 0; for (; landing > 0 && t >= (uint64_t)landAt[nLand - landing]; --landing) a += landAmp[nLand - landing]; contact += a; tip += a * (1 + 2 * p.noiseRes); return a; } // the push of the wires that land now
+    float landWires() { float a = 0; for (; landing > 0 && t >= (uint64_t)landAt[nLand - landing]; --landing) a += landAmp[nLand - landing]; contact += a; tip += a * (1 + 2 * p.noiseRes) * (1 + .8f * force); return a; } // the push of the wires that land now
     float tapWires() {
-        if (--brushAt <= 0) { brushAt = kStep; const float r = sway.next(kStep / sr * 40, rng); flick = wireLoud * (1 + .25f * r); wireA = wireB = 1 - std::exp(-kTau / fr * std::min(5500 * std::exp2(2 * (p.tone - .5f)) * (1 + .1f * r), .45f * fr)); }
-        const float x = wires(rng.next()) * (contact + whisper + tip) * flick; tip *= tipK; whisper = std::max(.17f * contact, whisper * whisperK);
+        if (--brushAt <= 0) { brushAt = kStep; const float r = sway.next(kStep / sr * 40, rng); flick = wireLoud * (1 + .25f * r); wire.a = wire.b = 1 - std::exp(-kTau / fr * std::min(5500 * std::exp2(2 * (p.tone - .5f) + force) * (1 + .1f * r), .45f * fr));
+            const float since = ((float)t - dragAt) / sr; const bool lies = !moved && since > 0 && (held || gate > 0);
+            if (lies || slide > 1e-5f) { wireSpeed(drag, (.4f + .9f * std::exp(-since / .8f)) * (1 + .15f * r) * std::exp2(1.1f * force)); const float in = std::clamp((since - .08f) / .1f, 0.f, 1.f); slideTo = lies ? kSlide * std::exp(-since / 1.3f) * in * in * (3 - 2 * in) : 0; slideK = 1 - std::exp(-1 / ((lies ? .01f : .025f) * sr)); } }
+        float x = wire.run(rng.next()) * (contact + whisper + tip) * flick; tip *= tipK; whisper = std::max(.17f * contact, whisper * whisperK);
+        if (slideTo > 0 || slide > 1e-5f) { slide += (slideTo - slide) * slideK; x += drag.run(rng.next()) * slide * flick; }
         if ((int64_t)t > dragAt) contact *= dragK; return x;
     }
     int nLand = 0, landing = 0, landAt[9] = {}, dragAt = 0; float landAmp[9] = {}, contact = 0, tip = 0, whisper = 0, tipK = 0, dragK = 1, whisperK = 1, flick = 1;
+    static constexpr float kSlide = .12f; float slide = 0, slideTo = 0, slideK = 0; bool moved = false; // how loud the brush slides, how loud it should, and whether its hand has moved on
 
     // 1.0.11 Beads (Eetu's brief): a shaker played as the beads in it. A shake throws 6 to 8 of them at the wall 1 to 3 ms
     // apart (Attack spreads them out; a soft shake is looser), each a flick of noise gone in about a millisecond, and each

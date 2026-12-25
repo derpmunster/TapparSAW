@@ -8,6 +8,7 @@ Patterns are 16 steps a bar: X accent, x normal, o soft, . ghost, - rest, and (1
 A groove's number is its kit times 16 plus its place: it is what a project saves, so never renumber, only add.
 """
 import collections, math, os, random, sys
+import brushes
 
 V = {"X": 1.0, "x": .8, "o": .6, ".": .35, **{str(d): d / 10 for d in range(1, 10)}} # 1.0.11: the digits 1 to 9 are velocities .1 to .9
 KICK, STICK, SNARE, CLAP, SNARE2, LTOM2, CHAT, LTOM, PHAT, MTOM2, OHAT, MTOM, HTOM2, CRASH, HTOM, RIDE = range(16)
@@ -1995,6 +1996,12 @@ def main():
     assert len({g[0] for g in GROOVES}) == len(GROOVES)
     bad, flat, nine, few = tom_checks("-v" in sys.argv)
     gone = sorted(KEEP - {g[0] for g in GROOVES}); assert not gone, ("groove numbers a project may have saved are gone", gone)
+    # 1.1.0: the Jazz kit's brush grooves are written in brushes.py; the 49 from before stay for the projects that play them, out of the menu
+    old = {n for n, (fam, _) in FAMILY.items() if fam in (337, 338, 346, 349)}; assert len(old) == 49
+    brush, last = [], max(i for i, g in enumerate(sorted(GROOVES, key=lambda g: g[1])) if g[1] == 21)
+    for f, (family, some) in enumerate(brushes.FAMILIES):
+        for i, (label, g) in enumerate(some):
+            assert i < 16; brush.append('    {%d, 21, %d, "%s", "%s", %g, %.6g, 1, %d, 0, "%s"},' % (brushes.FIRST + f * 16 + i, brushes.FIRST + f * 16, family + " " + label if i else family, label, g.bpm, g.swing, g.steps, brushes.pack(g)))
     rows = []
     def order(g):
         fam, label = FAMILY.get(g[0], (g[0], ""))
@@ -2008,15 +2015,17 @@ def main():
             if who: push, drift = -2, 7 # 1.0.13: a hand drum's player, on a clock of their own
             return "%d%s%s%s" % (p, "@%g" % push if push else "", "~%g" % drift if drift else "", "^%d" % who if who else "")
         own = ["%d@%g~%g:%s" % (p, push, drift, s) for p, push, drift, s in EXTRA.get(num, ()) if fl > 0 or push > 0] # first: a pad's own row comes after its flams (readGroove keeps the last push)
-        rows.append('    {%d, %d, %d, "%s", "%s", %g, %g, %g, %d, %d, "%s"},' % (num, kit, fam, name, label, bpm, swing, fl, steps, LILT.get(num, 0) if fl > 0 else 0, ";".join(own + ["%s:%s" % (head(p), s) for p, s in parts.items()])))
+        rows.append('    {%d, %d, %d, "%s", "%s", %g, %g, %g, %d, %d, "%s"%s},' % (num, kit, fam, name, label, bpm, swing, fl, steps, LILT.get(num, 0) if fl > 0 else 0, ";".join(own + ["%s:%s" % (head(p), s) for p, s in parts.items()]), ", true" if num in old else ""))
+    rows[last + 1:last + 1] = brush
     out = ["// Written by niilbongo/tools/grooves.py. Do not edit: change the script and run it again.", "#pragma once", "", "namespace nb {",
-           "// number: kit * 16 + place, or for a variation 4096 + groove * 8 + place or (1.0.2) 16384 + groove * 16 + place: what a project saves. family: the groove a variation",
+           "// number: kit * 16 + place, or for a variation 4096 + groove * 8 + place or (1.0.2) 16384 + groove * 16 + place: what a project saves (1.1.0: a brush groove 32768 + family * 16 + place). family: the groove a variation",
            "// belongs to (-1: none, as for fills); label: its name in the family's menu. In the window's order. hits: pad:pattern;...,",
            "// one character a sixteenth (X x o . are hits from hard to ghost). feel: how much a player's timing and touch it has (0 straight).",
            "// lilt: the style's own timing, a row of kLilt: how far a beat's four sixteenths sit off the grid, in sixteenths, measured from real drummers (1.0.13).",
            "constexpr float kLilt[%d][4] = {%s};" % (len(LILTS), ", ".join("{0, %gf, %gf, %gf}" % l[1:] if i else "{}" for i, l in enumerate(LILTS)).replace("-0.", "-.").replace(" 0.", " .")),
-           "struct FactoryGroove { int number, kit, family; const char* name; const char* label; float bpm, swing, feel; int steps, lilt; const char* hits; };",
-           "inline const FactoryGroove kFactoryGrooves[] = {"] + rows + ["};", "constexpr int kNumFactoryGrooves = %d;" % len(GROOVES)]
+           "struct FactoryGroove { int number, kit, family; const char* name; const char* label; float bpm, swing, feel; int steps, lilt; const char* hits; bool hidden = false; };",
+           "// hidden (1.1.0): only for the projects that have it. No menu shows it, no arrow steps to it.",
+           "inline const FactoryGroove kFactoryGrooves[] = {"] + rows + ["};", "constexpr int kNumFactoryGrooves = %d;" % len(rows)]
     # 1.0.13 (long run, B6): the player's accent map per kit for Flair's own notes, so a Flair groove is played by the same drummer:
     # the time-keeping hand's map times the bar's accent cycle (the hand drums: a hand's map), the loudest place 1; and how much
     # a stroke varies (0: a machine)
@@ -2055,6 +2064,6 @@ def main():
             "constexpr uint64_t kHeldOf[%d][5] = {%s};" % (len(KITPADS), ", ".join("{%s}" % ", ".join("0x%xull" % sum(1 << i for i, q in enumerate(pads) if q[0] and held(q[1], q[0]) == h) for h in range(5)) if k in (3, 4, 5, 9, 10, 11, 20, 21, 22) else "{}" for k, (_, _, pads) in enumerate(KITPADS))),
             "} // namespace nb", ""]
     open(os.path.join(here, "..", "engine", "Grooves.h"), "w").write("\n".join(out))
-    print("%d grooves" % len(GROOVES))
+    print("%d grooves, %d of them out of the menu" % (len(rows), len(old)))
 
 main()

@@ -30,6 +30,8 @@ inline float playerClock(int groove, int who, float step, int steps) {
     auto at = [&](int k) { uint32_t x = (uint32_t)groove * 2654435761u ^ (uint32_t)(who * 7919 + (k % beats + beats) % beats + 1) * 1597334677u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; return (int)(x >> 8 & 0xFFFF) / 32767.5f - 1; };
     return at((int)i) + (at((int)i + 1) - at((int)i)) * f * f * (3 - 2 * f);
 }
+// 1.1.0: the next groove that the menu shows, forwards or backwards round the list
+inline int stepGroove(int index, int by) { do index = ((index + by) % kNumFactoryGrooves + kNumFactoryGrooves) % kNumFactoryGrooves; while (kFactoryGrooves[index].hidden); return index; }
 inline int firstGrooveOf(int kit) { for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == kit) return i; return -1; }
 
 // number: as saved. An unknown number gives the empty pattern.
@@ -300,10 +302,39 @@ constexpr float kAsWritten = 99;
 // the ghost strokes are (Ghost notes: hits at .35 and under, 0 gone, 1 as written, 2 twice as loud)
 // 1.0.15: whole: Humanize scales the feel's part of the timing as well, so that at 0 % every hit is on the grid, as the guide says. Until then a
 // groove kept that part, up to 24 ms, wherever the knob stood; a kit from before keeps it still.
+
+} // namespace nb
+#include "BrushPlay.h"
+namespace nb {
+// 1.1.0 (Eetu: "playing that sounds like a jazz drummer actually playing"): the Jazz kit's brush grooves are written stroke by stroke (tools/brushes.py),
+// each with its own place, strength and length. Swing moves the skip notes, Feel and Humanize how far a stroke falls beside its place, Ghost notes
+// the soft strokes of the hands but not the brushes that stay on the head. Flair speaks brush, and at the end the left brush makes way for its own hand.
+constexpr int kBrushGrooves = 32768; // the first one's number; a family has sixteen
+inline void readBrushes(const FactoryGroove& g, Pattern& p, int speed, bool swung, const Flair* flair, uint64_t mask, float humanize, float ghosts) {
+    using namespace brush; constexpr uint8_t kPadsOf[] = {LSlap, Swish, FootHat, Ride, LTap, Swirl, Kick, Tap, Accent, Slap, Flick, Line, RCircle, Circle, Zip, Roll, Rim, HiTom, FloorTom, 44, 45, 46, 47}; // as PADS in brushes.py
+    auto digit = [](char c) { return c - '#' - (c > '?') - (c > '\\'); }; auto two = [&](const char* c) { return digit(c[0]) * 90 + digit(c[1]); }; // 90 of them from '#' on, without '?' and the backslash
+    const float ms = g.bpm / 15000; const int bar = g.steps % 12 == 0 ? 12 : 16; Few<GrooveHit, 2 * kMaxHits> v; p.feel = g.feel * humanize;
+    for (const char* s = g.hits; *s; s += 9) {
+        int pad = digit(s[0]); const bool skip = pad >= 45; pad = kPadsOf[pad % 45]; const float place = two(s + 1) / 30.f; float vel = two(s + 5) / 8000.f;
+        if (ghosts != 1 && vel < .36f && !foot(pad) && !glides(pad)) { vel = std::min(1.f, vel * ghosts); if (vel < .02f) continue; }
+        const float at = std::clamp(place + (skip ? g.swing : 0.f) + p.feel * ms * (two(s + 3) - 4050) / 20, 0.f, g.steps - .02f);
+        v.push_back({at, (uint8_t)pad, (uint8_t)std::min(255, (int)std::lround(place)), vel, std::min(two(s + 7) / 60.f, g.steps - at)});
+    }
+    if (flair && flair->on) { // laid out over eight bars, as every groove with Flair
+        const int laps = std::max(1, 8 * bar / g.steps); const size_t n = v.size(); for (size_t i = n; i < n * laps; ++i) { GrooveHit h = v[i % n]; const int by = (int)(i / n) * g.steps; h.at += by; h.step = (uint8_t)std::min(255, h.step + by); v.push_back(h); }
+        p.steps = g.steps * laps; brushFlair(v, *flair, g.number, mask, p.steps, bar, g.bpm, swung, g.swing, p.feel);
+    }
+    if (speed == 0 || speed == 2) { const float k = speed == 0 ? 2.f : .5f; p.steps = (int)std::lround(p.steps * k); // a stroke that rings as made does so at any speed, one that slides or stays on the head goes with the beat
+        for (auto& h : v) { h.at *= k; h.step = (uint8_t)std::min(255, (int)h.at); if (glides(h.pad) || h.len > 200 * ms) h.len *= k; h.len = std::min(h.len, p.steps - h.at); } }
+    std::sort(v.begin(), v.end(), [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });
+    partBrushes(v, p.steps, g.bpm); // the kick under brushes is felt more than heard, 5 dB softer than under sticks, and the foot's hat a small chick
+    for (auto& h : v) if (p.count < kMaxHits) { if (foot(h.pad)) h.vel = std::clamp(h.vel * (h.pad == FootHat ? 1.41f : .55f), .02f, 1.f); p.hit[p.count++] = h; }
+}
 inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kAsWritten, float feelAs = kAsWritten, const Flair* flair = nullptr, uint64_t mask = ~0ull, float humanize = 1, float ghosts = 1, bool whole = false) {
     p = Pattern(); const int at = grooveIndex(number); if (at < 0) return;
     FactoryGroove g = kFactoryGrooves[at]; if (swingAs != kAsWritten) g.swing = std::clamp(swingAs, 0.f, .45f); if (feelAs != kAsWritten) g.feel = std::clamp(feelAs, 0.f, 1.6f);
     p.number = g.number; p.kit = g.kit; p.steps = g.steps; p.bpm = g.bpm; p.swing = g.swing; p.feel = whole ? g.feel * humanize : g.feel; std::snprintf(p.name, sizeof p.name, "%s", g.name);
+    if (number >= kBrushGrooves) { readBrushes(g, p, speed, kFactoryGrooves[at].swing != 0, flair, mask, humanize, ghosts); return; }
     // 1.0.11 (Eetu's brief): hits can be the digits 1 to 9 as well, velocities .1 to .9 (a ghost stroke at 20-35 is a 2); a row's
     // pad can carry a push and a drift in milliseconds, pad@push~drift: (percussion leaning 8 ms ahead of the beat, a brush's
     // sweeps wandering 10-15 ms either way). The drift is the same each time a groove is read.
@@ -413,7 +444,7 @@ inline void timeHand(Pattern& p, float amount, float slow = 1) {
 // Breakbeat, and a deal of Flair can ask for one in any. Where three strokes of the hands fall within 25 ms, one rests: a hat where the ride plays,
 // else the softer of two hats, else the softer of two strokes on the snare, else the softest, but never a crash. slow: as in timeHand, which goes before.
 inline void twoHands(Pattern& p, float slow = 1) {
-    if (p.kit < 0 || p.kit >= 23) return; const uint64_t* held = kHeldOf[p.kit]; const float near_ = .025f * std::max(20.f, p.bpm) / 15 * slow;
+    if (p.kit < 0 || p.kit >= 23 || p.number >= kBrushGrooves) return; const uint64_t* held = kHeldOf[p.kit]; const float near_ = .025f * std::max(20.f, p.bpm) / 15 * slow;
     auto what = [&](const GrooveHit& h) { for (int k = 0; k < 5; ++k) if (h.pad < 64 && (held[k] >> h.pad & 1)) return k; return -1; }; enum { Hats, Rides, Snares, Toms, Crashes };
     for (int i = 0; i < p.count; ++i) { if (p.hit[i].vel <= 0 || what(p.hit[i]) < 0) continue;
         int end = i; while (end < p.count && p.hit[end].at - p.hit[i].at < near_) ++end;

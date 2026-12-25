@@ -29,7 +29,7 @@ enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, NoiseBrush, NoiseSwe
 inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap", "Brush", "Sweep", "Beads", "Stir", "Wires"}; // 1.0.10: Brush, wires dragged over a head. 1.0.11: Sweep, a brush stroke; Beads, a shaker's beads hitting its wall. 1.0.15: Stir, a brush that stays on the head from note to note; Wires, a brush landing on it
 // 1.0.15: how many of each list the window's knobs offer. The last ones are made and play, but they come to the window with their kits and not before.
 // A sound that has one shows it, with its own knobs. kNumModels and kNumNoiseModes offer them all
-constexpr int kModelsOffered = Hit, kNoisesOffered = NoiseStir;
+constexpr int kModelsOffered = Hit, kNoisesOffered = kNumNoiseModes;
 constexpr int kCymbalsMade = 53, kHitsMade = 17; // how many cymbals (Bronze.h) and hits (FactoryHits.h) there are, for loadKit. Voice.h checks it
 
 // One sound: what plays when a pad is hit within a velocity range. All values in real units.

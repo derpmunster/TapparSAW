@@ -12,14 +12,14 @@ Bank A follows the General MIDI drum map (36 kick, 38 snare, 42 closed hat ...),
 """
 import math, os, re
 
-SOUND = "model tune decay tone snap body noise drive pitch pitchTime chr spread noiseDecay noiseMode noiseRes attack velLevel velTone vary level velLo velHi pan on".split()
-SOUND_DEF = [0, 55, .4, .5, .3, 1, 0, 0, 24, .04, .5, .5, .15, 1, .2, 0, .7, .5, .2, 1, 0, 1, 0, 1]
+SOUND = "model tune decay tone snap body noise drive pitch pitchTime chr spread noiseDecay noiseMode noiseRes attack velLevel velTone vary level velLo velHi pan on players begins".split()
+SOUND_DEF = [0, 55, .4, .5, .3, 1, 0, 0, 24, .04, .5, .5, .15, 1, .2, 0, .7, .5, .2, 1, 0, 1, 0, 1, 0, -1]
 FX = "level pan tune decay filter cutoff reso grit gritAmt punch sustain eqLow eqMid eqMidHz eqHigh reverb delay output choke note mute solo width group character".split()
 FX_DEF = [0, 0, 0, 1, 0, 18000, .1, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 0, None, 0, 0, 1, None, 0]
 MASTER = "volume revSize revDecay revTone revLevel dlyTime dlyFeed dlyTone dlyLevel dlyPing comp compPunch tape glue limit velocity".split()
 MASTER_DEF = [0, .45, 1.6, .5, 1, 2, .35, .5, 1, 1, 0, .5, 0, 0, 1, 1]
 MODELS = {m: i for i, m in enumerate("analog fm metal pair membrane plate bar bell tube string cymbal tom block hand bronze".split())}
-NOISE = {"low": 0, "band": 1, "high": 2, "clap": 3, "brush": 4, "sweep": 5, "beads": 6}
+NOISE = {"low": 0, "band": 1, "high": 2, "clap": 3, "brush": 4, "sweep": 5, "beads": 6, "stir": 7, "wires": 8}
 LOW, BAND, HIGH, CLAP, BEADS = "low", "band", "high", "clap", "beads"
 
 class D(dict):
@@ -1080,10 +1080,43 @@ def closerToRecorded():
             assert n in ("Rim Shot", "Kick") or was == (1 if n == foot else 2), (name, n, was); done.add(n)
         assert done >= set(snares) | {foot, "Kick"}, (name, done)
 
+# 1.1.0 (Eetu: "the end result target is playing that sounds like a jazz drummer actually playing"; "Let's take C, but make sure we can also control the
+# decay with midi/the pianoroll by assigning note length and note velocity determines how soft or harsh the brushing sound is"; "Let's aim for a more
+# natural sound"): the Jazz kit's twenty brush pads played by one wire brush (engine/Voice.h: Stir and Wires) in two hands, set against recorded brushes
+# and approved stroke by stroke. A stir stays on the head for as long as its note, a tap is the drum under the wires. The recipes from before are above.
+def wire(model="analog", **k): return S(model, **{**dict(tune=200, decay=.3, body=1, noise=0, pitch=0, pitchTime=.03, noiseDecay=.1, noiseRes=0, velTone=.5, begins=-1), **k})
+def stir(**k): return wire("hand", **{**dict(tune=199, noise=1, noiseMode="stir", noiseRes=.45, snap=0, spread=1, attack=.03, decay=.6, noiseDecay=.5, vary=.4, velTone=1, tone=.68), **k})
+def tapWire(**k): return wire("membrane", **{**dict(noiseMode="wires", snap=0, level=2, vary=.4, tune=179, chr=1, decay=.5, tone=.68, velTone=1, velLevel=.9, noiseRes=.5, body=.32, noise=.15, noiseDecay=.265, attack=.005, spread=.05), **k})
+def slapWire(**k): return tapWire(**{**dict(tune=196, chr=.93, decay=.3, body=.8, noise=.123, noiseDecay=.24, attack=.0038, tone=.52, noiseRes=.4, spread=.2), **k})
+def wiresAlone(**k): return wire(**{**dict(body=0, snap=0, noise=1, noiseMode="wires", tune=2000, tone=.9, noiseRes=.4, attack=.012, noiseDecay=.12, velLevel=.9, velTone=1, vary=.4), **k})
+def tomWire(tune, ring): # the kit's own drum under the wires: the head that rings and its shell
+    q = dict(noiseMode="wires", snap=0, velTone=1, velLevel=.9, vary=.35, pitch=1.5, pitchTime=.04, tune=tune, attack=.0035, noiseDecay=.1, level=2)
+    return [wire("tom", **q, decay=ring, spread=.4, tone=.67, body=.56, noise=.21, noiseRes=.42), wire("membrane", **q, decay=ring * 1.3, chr=.75, spread=.85, tone=.8, body=.9)]
+def cymbalWire(name, mul, roll, **k): # roll: seconds the whole of it takes to come up under a brush's wires
+    swell = BRONZES[name][3]; return bronze(name, mul=mul, **{**dict(pitchTime=.03, attack=swell + roll, begins=swell, snap=0, spread=.88, velLevel=.9), **k})
+LEFT, RIGHT = 5, 6 # a hand's strokes cut each other off, as one brush does
+NEW_BRUSHES = { # pad: its layers, level, pan, choke group
+    3: ([slapWire(), wiresAlone(noiseMode=BAND, tone=.19, noiseRes=.15, noiseDecay=.14, attack=.0038, velTone=.6, level=.23)], 6.8, -.06, LEFT), # laid flat on the head: a "pah" at 300 to 600 Hz
+    4: ([stir(spread=0)], -29.4, .06, RIGHT), 18: ([tapWire()], 4.6, -.06, LEFT), 19: ([stir(attack=.06, noiseDecay=.6, decay=1.2, tone=.62)], -29.1, -.05, LEFT),
+    32: ([tapWire()], 4.6, .06, RIGHT), 33: ([tapWire(tone=.72, body=.35, noise=.245, spread=.23, noiseDecay=.37, attack=.0085)], 6.1, .06, RIGHT),
+    35: ([tapWire(tone=.7, body=.4, noise=.135, spread=.39, noiseDecay=.46, attack=.015)], 4.6, .06, RIGHT),
+    36: ([stir(spread=0)], -28.5, -.05, LEFT), 37: ([stir()], -28.5, .06, RIGHT), 38: ([stir()], -28.5, -.05, LEFT),
+    39: ([stir(spread=0, attack=.012, decay=.09, noiseDecay=.035, noiseRes=.5, tone=.74, body=.7)], -14.4, .06, RIGHT),
+    40: ([stir(spread=.05, snap=.5, decay=.5, noiseDecay=.12, noiseRes=.5, tone=.7, body=.8)], -24.9, -.05, LEFT),
+    41: ([wire("bar", tune=1180, decay=.075, spread=.4, tone=.6, body=.5, noise=.2, noiseMode="wires", noiseRes=.6, noiseDecay=.07, attack=.004, snap=0, velLevel=.9, velTone=.8, vary=.4, level=2), slapWire(chr=.8, decay=.2, tone=.5, body=.3, noise=.05, noiseRes=.35, noiseDecay=.1, attack=.0025, level=1)], 1.4, .1, RIGHT),
+    42: (tomWire(174.62, .62), -4.2, -.15, 0), 43: (tomWire(110, .93), -.1, .31, 0),
+    44: ([wire("cymbal", tune=5832, decay=1.2, tone=.45, chr=.15, spread=.9, snap=0, noise=.3, noiseMode=HIGH, noiseDecay=.3, attack=.004, begins=0, velTone=.8, velLevel=.9, vary=.4), wiresAlone(tone=.95, noiseRes=.45, attack=.0105, noiseDecay=.6, level=1.1)], -17.8, -.2, HATS),
+    45: ([cymbalWire("Dark 21 ride", 1, .03, body=.36, tone=.6, velTone=.8, vary=.25), wiresAlone(tone=.8, noiseRes=.3, attack=.018, level=.09)], -8.8, .15, 0),
+    46: ([stir(spread=0, body=0, tone=.92, noiseRes=.35, attack=.07, decay=.4, noiseDecay=.35), cymbalWire("Dark 21 ride", 1, .22, body=.3, noise=.6, tone=.55, velTone=.8, vary=.25)], -22.9, .15, RIGHT),
+    47: ([cymbalWire("Dark 19", 1.13, .007, body=.45, noise=.6, tone=.72, chr=.03, vary=.3, velTone=.8, velLevel=1, level=2), wiresAlone(tone=.93, attack=.015, noiseDecay=.23, level=.22)], -10.7, -.25, 0)}
+NEW_BRUSHES[34] = (NEW_BRUSHES[3][0], 6.8, .06, RIGHT)
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     velocityTone()
     closerToRecorded()
+    jazz = next(pads for name, _, _, pads in KITS if name == "Jazz") # the brush pads keep their places, names and notes
+    for i, (layers, *_) in NEW_BRUSHES.items(): jazz[i] = (*jazz[i][:2], layers, *jazz[i][3:])
     levels = {}
     lf = os.path.join(here, "levels.txt")
     if os.path.exists(lf):
@@ -1117,6 +1150,7 @@ def main():
                 else: fx["level"] = round(max(-30, min(12, min(ROLE_TARGET[role] - loud, -1 - peak) + fx.get("level", 0))) + trimOf(name, pname, role, layers) + HEADROOM.get(name, 0) - more, 1)
             if name in CLOSER and pname == CLOSER[name][1]: fx["level"] = FOOT_LEVEL[name]
             if characterOf(name, pname): fx["character"] = characterOf(name, pname)
+            if name == "Jazz" and i in NEW_BRUSHES: fx.update(zip(("level", "pan", "choke"), NEW_BRUSHES[i][1:]), character=0)
             s = pname + "|" + role + "|f " + encode(FX, FX_DEF, fx)
             for l in layers: s += "|s " + encode(SOUND, SOUND_DEF, l)
             enc.append('"%s"' % s)

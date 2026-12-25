@@ -3,6 +3,29 @@
 What the online guide does not say yet. Since 1.0.15 it has that version's list ("New in 1.0.15") and every sentence that the version changed, and `docs/NiilBongo Users Guide.pdf` is its export.
 Everything here is the same on Windows and on the Mac.
 
+## New in the next version
+
+**Jazz brushes** (in place of the section "Brushes (Jazz kit)" and the sentences on the 49 brush grooves)
+
+- The Jazz kit has a new brush. It stays on the head and moves on, as a drummer's left hand does, and the other brush taps, flicks and slaps over it. The 20 brush pads keep their places, names and notes.
+- **A note's length is the length of the stroke.** On a sweeping pad, notes that touch are one brush that keeps going, and a gap lifts it from the head. On a tapping pad a very short note is damped and dry, a sixteenth rings, and a longer one leaves the brush on the head, where it slides on until the note ends.
+- **Velocity is the pressure**: soft and dark at one end, harsh and bright at the other.
+- Sixty brush grooves in eight families: Jazz Brush Swing, Ballad, Ballad Stick, Up Tempo, Two Feel, Waltz, Bossa and Shuffle. Their variations are named for what they do: Time only, Comping, Talkative, Brush fill, Stop time, Double time, Trading fours, Intro and Ending. Each is eight bars long and follows the song's tempo.
+- Flair speaks brush in them: its fills stay on the snare, its hits are slaps, and in a pause both brushes leave the head.
+- Brush pressure and Sweep speed on the Touch page work the new brush.
+- On the Sound page there are two new noise types. **Stir** is the brush that stays on the head, **Wires** the brush that lands. With Stir the knobs have names of their own: Shake (a brush roll), Stroke (straight or round), Lift, Grit and Landing.
+- The brush grooves of earlier versions are no longer in the menu. A project that uses one keeps it and sounds as it did. To get the new brush in such a project, pick the Jazz kit again.
+
+**The acoustic kits** (Pop Rock, GM Acoustic, Jazz, Metal)
+
+- Snares, kicks, foot hats and the rim shot are closer to recorded drums.
+
+**Grooves of the eight drummers' kits**
+
+- The hand on the hat or the ride plays like a hand: it leans on some strokes, breathes over the bars and never repeats a bar exactly. These grooves are eight bars long now, also in the piano roll and as MIDI files. What a song plays once (Intro, Break, Fill, Crash in) keeps its length. Humanize at 0 % gives the groove as written.
+- No groove needs a third hand any more. Where one did, a stroke of the hat or the ride rests.
+- A project saved with an earlier version keeps its old playing and its old sounds until you pick the kit again.
+
 ## Left out until somebody has seen it in the real program
 
 - **Smart disable can stay on** (FL Studio). NiilBongo's own groove and a click on a pad sound with it too.
@@ -16,4 +39,4 @@ Everything here is the same on Windows and on the Mac.
 
 ## Not to be written before the owner has listened
 
-The new brush and its grooves, the cinematic hits and their hall.
+The cinematic hits and their hall, the new variations (point 7 of the list).

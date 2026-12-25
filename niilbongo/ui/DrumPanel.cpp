@@ -106,7 +106,7 @@ static const wchar_t* const kSoundHints[Sound::kCount] = {
     L"How the body is made: analog style, FM, metal, or a modelled skin, plate, bar, bell, tube, string, cymbal or hand drum.", L"The pitch the body settles on. For a cymbal: its size, smaller to the right.", L"How long the body rings.",
     L"Brightness: more overtones and a harder strike to the right.", L"The click at the very start of the hit.", L"Level of the body, the pitched part.",
     L"Level of the noise: snare wires, hat sizzle, claps, breath.", L"Warm overdrive inside the sound.", L"How far above its tune the hit starts before it falls.", L"How fast the pitch falls.", L"", L"",
-    L"How long the noise lasts.", L"Low, band or high noise, the bursts of a clap, a brush on the head (Sweep: a stroke that swells and moves), or a shaker's beads.", L"Sharpness of the noise filter.", L"Fade-in time: zero for drums, longer for swells and risers.",
+    L"How long the noise lasts.", L"Low, band or high noise, a clap's bursts, a shaker's beads, or a brush: a Sweep, a Stir for as long as the note, a tap's Wires.", L"Sharpness of the noise filter.", L"Fade-in time: zero for drums, longer for swells and risers.",
     L"How much louder a harder hit is.", L"How much brighter a harder hit is.", L"Small changes from hit to hit, so repeats do not sound like a machine.", L"Level of this layer.",
     L"This layer plays for hits from this strength (0 to 127)...", L"...up to this strength.", L"", L"", L"How many strike together.", L""};
 static const wchar_t* const kCharHints[kNumModels] = {
@@ -138,6 +138,10 @@ static const OwnKnob kHitOwnKnobs[] = {
     {4, L"Impact", L"The strike itself, on top of the boom. The middle is as made."}, {5, L"Weight", L"The low end: the boom and the sub. The middle is as made."}, {6, L"Tail", L"What follows the strike: short and dry to the left, long and full to the right."},
     {7, nullptr, L"Drives the hit: rounder to the left, denser and rougher to the right. The sub stays clean."}, {8, L"Hit", L"Which hit it is."}, {kPlayersField, L"Players", L"How many strike together, up to sixteen."},
     {12, nullptr, L"Not used by a cinematic hit."}, {13, nullptr, L"Not used by a cinematic hit."}, {14, L"Tightness", L"How closely the players strike together: loose to the left, as one to the right."}, {15, nullptr, L"Not used by a cinematic hit."}};
+static const OwnKnob kStirKnobs[] = { // 1.1.0: a brush that stays on the head
+    {1, nullptr, L"The note of the drum's head under the brush."}, {2, nullptr, L"How long the brush keeps moving when a note has no length. A held note keeps it moving until the note ends."}, {4, L"Shake", L"The shaking wrist of a brush roll. None at zero."},
+    {5, nullptr, L"How much of the drum sounds under the wires."}, {6, nullptr, L"Level of the brush: its wires, and the drum they move."}, {11, L"Stroke", L"Straight across the head to the left, round it to the right."}, {12, L"Lift", L"How long the last of the sound takes when the brush leaves the head."},
+    {14, L"Grit", L"The wires catching on the head's coating: smooth to the left, rough to the right."}, {15, L"Landing", L"How softly the brush comes down on the head."}};
 static const wchar_t* const kFingersHint = L"From the first finger to the last: one finger at zero, two to four up to 15 ms, all five rolled off up to 50 ms. Beyond that the stroke fades in."; // 1.0.13: Attack on a hand drum
 static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"The pad's volume.", L"Left or right.", L"Tunes the whole pad, in semitones.", L"Makes the whole pad shorter or longer.", L"The pad's filter: off, low pass, band pass or high pass.", L"Where the filter works.", L"Emphasis at the cutoff.",
@@ -400,6 +404,7 @@ private:
         const Ctl& k = ctls[c]; if (k.of != OfSound && k.of != OfEvery) return nullptr; const int m = (int)std::lround((k.of == OfSound ? sound() : pad().layer[firstLayer()]).model);
         if (m == Bronze) for (const auto& b : kBronzeKnobs) if (b.field == k.field) return &b;
         if (m == Hit) for (const auto& b : kHitOwnKnobs) if (b.field == at(k)) return &b;
+        if (m < Bronze && k.of == OfSound && (int)std::lround(sound().noiseMode) == NoiseStir) for (const auto& b : kStirKnobs) if (b.field == k.field) return &b;
         return nullptr; }
     const SoundField& field(int c) { const Ctl& k = ctls[c]; if (k.of == OfSound && k.field == 0 && sound().model < kModelsOffered) return kModelField; if (k.of == OfSound && k.field == 13 && sound().noiseMode < kNoisesOffered) return kNoiseField;
                                      if (k.of == OfSound && k.field == 8 && plays(Bronze)) return kBronzeField; if (k.of == OfSound && k.field == 8 && plays(Hit)) return kHitField; if (k.of == OfAggro) return kAggroField; if (k.of == OfTouch) return paramField(kTouchParam + k.field); return k.of == OfSound || k.of == OfEvery ? kSoundFields[at(k)] : k.of == OfPad ? kPadFields[k.field] : kMasterFields[k.field]; }
@@ -488,7 +493,7 @@ private:
             if (!d.groove.count) useGroove(ownGroove());
             if (!going()) d.grooveOn = true; else { const bool led = d.ledBySong() || !d.grooveOn.load(); d.grooveOn = false; if (led) { d.follow = false; host.stateChanged(); hurt(btn[BGSong]); } }
             hurt(btn[BGPlay]); show(); }
-        else if (b == BGPrev || b == BGNext) { const int at = grooveIndex(d.groove.number); useGroove(at < 0 ? ownGroove() : kFactoryGrooves[(at + (b == BGNext ? 1 : kNumFactoryGrooves - 1)) % kNumFactoryGrooves].number); }
+        else if (b == BGPrev || b == BGNext) { const int at = grooveIndex(d.groove.number); useGroove(at < 0 ? ownGroove() : kFactoryGrooves[stepGroove(at, b == BGNext ? 1 : -1)].number); }
         else if (b == BGroove) grooveMenu();
         else if (b == BGRoll) { if (!d.groove.count) { grooveMenu(); return; } if (host.toPianoRoll()) { d.follow = false; d.grooveOn = false; host.stateChanged(); hurt(btn[BGSong]); hurt(btn[BGPlay]); show(); } }
         else if (b == BGSong) { d.follow = !d.follow.load(); host.stateChanged(); hurt(btn[BGSong]); show(); }
@@ -587,7 +592,7 @@ private:
         m.push_back(MenuItem::line());
         auto kitGrooves = [&](int k) {
             std::vector<MenuItem> items;
-            for (int i = 0; i < kNumFactoryGrooves; ++i) { const FactoryGroove& g = kFactoryGrooves[i]; if (g.kit != k) continue;
+            for (int i = 0; i < kNumFactoryGrooves; ++i) { const FactoryGroove& g = kFactoryGrooves[i]; if (g.kit != k || g.hidden) continue;
                 if (g.family < 0) { items.push_back({100 + i, toWide(g.name), g.number == now}); continue; }
                 if (g.family != g.number) continue; // a variation: listed under its groove
                 MenuItem fam{0, toWide(g.name)};

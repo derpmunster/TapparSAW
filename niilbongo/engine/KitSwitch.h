@@ -12,6 +12,8 @@ inline int kitAt(int place) { int n = 0; for (int kind : {(int)DrumKit, (int)Per
 inline int placeOfKit(int kit) { for (int p = 0; p < kNumFactoryKits; ++p) if (kitAt(p) == kit) return p; return -1; }
 inline int stepKit(int kit, int by) { const int p = placeOfKit(kit); return kitAt(p < 0 ? 0 : ((p + by) % kNumFactoryKits + kNumFactoryKits) % kNumFactoryKits); }
 
+constexpr int kBrushPlace[8] = {1, 2, 13, 10, 9, 5, 4, 6}; // swing, ballad, ballad with a stick, up tempo, two feel, waltz, bossa, shuffle: where the Jazz kit's old brush grooves and its other grooves of these styles are
+
 // Puts a kit in. A kit's own groove makes way for the new kit's groove in the same place (a variation keeps its place
 // in the family); a groove picked from another kit stays.
 inline void switchKit(Drums& d, const Kit& k) {
@@ -19,9 +21,11 @@ inline void switchKit(Drums& d, const Kit& k) {
     const int was = factoryIndexOf(d.kit), to = factoryIndexOf(k); int groove = d.groove.number;
     if (groove >= 0 && was >= 0 && to >= 0 && d.groove.kit == was) {
         // a variation is 4096 + groove * 8 + place, or (1.0.2) 16384 + groove * 16 + place
-        const int base = groove < 4096 ? groove : groove < 16384 ? (groove - 4096) / 8 : (groove - 16384) / 16, same = to * 16 + base % 16;
-        groove = groove < 4096 ? same : groove < 16384 ? 4096 + same * 8 + (groove - 4096) % 8 : 16384 + same * 16 + (groove - 16384) % 16;
+        // 1.1.0: a brush groove is 32768 + family * 16 + place, and each family has a place among the Jazz kit's sixteen
+        const int base = groove < 4096 ? groove : groove < 16384 ? (groove - 4096) / 8 : groove < kBrushGrooves ? (groove - 16384) / 16 : kBrushPlace[(groove - kBrushGrooves) / 16 % 8], same = to * 16 + base % 16;
+        if (was != to || groove < kBrushGrooves) groove = groove < 4096 || groove >= kBrushGrooves ? same : groove < 16384 ? 4096 + same * 8 + (groove - 4096) % 8 : 16384 + same * 16 + (groove - 16384) % 16;
         if (grooveIndex(groove) < 0) groove = grooveIndex(same) >= 0 ? same : kFactoryGrooves[firstGrooveOf(to)].number;
+        if (kFactoryGrooves[grooveIndex(groove)].hidden) for (int f = 0; f < 8; ++f) if (same % 16 == kBrushPlace[f]) { groove = kBrushGrooves + f * 16; break; } // an old brush groove was made for the old brush: the kit brings the new one
     }
     // 1.0.3: the pads' notes and outputs belong to the project, not to the kit: once any pad has been sent to a mixer
     // track or output, or given another note, they stay as they are when another kit comes in, so a kit can be swapped

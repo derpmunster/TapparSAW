@@ -409,6 +409,7 @@ public:
         t.drive = std::clamp(t.drive * (1 - m) + a * (.3f + .5f * a), 0.f, 1.f); // 1.0.2 (Eetu: a bigger effect both ways)
         t.snap = std::clamp(t.snap * (1 - .9f * m) + ((int)std::lround(t.noiseMode) == NoiseStir ? t.snap : 1.f) * .5f * a, 0.f, 1.f); /* a brush that glides goes on gliding: its Snap is a roll's shake */ if ((int)std::lround(t.model) != Hand && (int)std::lround(t.model) != Hit) t.attack = std::max(t.attack, .008f * m); // 1.0.1b (Eetu: mellow more): a softer start (a hand's Attack is its fingers; a cinematic hit has its own way, see HitBody::turn)
         t.tone = std::clamp(t.tone - .5f * m + .2f * a, 0.f, 1.f);
+        if (const int n = (int)std::lround(t.noiseMode); n == NoiseStir || n == NoiseWires) t.level *= 1 - .5f * a + .4f * m; // 1.1.0: a brush is quiet, and the master section lifts what is quiet the more it squeezes. So the brushes keep their level, too
         if ((int)std::lround(t.model) != Bronze && (int)std::lround(t.model) != Hit) t.pitch *= 1 + .9f * a - .6f * m; // a bronze cymbal's Pitch says which cymbal it is, a cinematic hit's which hit
         const float len = 1 - .35f * a + .3f * m; t.decay *= len; t.noiseDecay *= len;
     }

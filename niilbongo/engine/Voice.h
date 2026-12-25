@@ -205,7 +205,7 @@ public:
     // gate: samples until the hit lets go by itself (a groove's hits), 0: when release() comes, or never (a tap on a pad).
     void hold(int samples) { gate = samples; if (noiseMode == NoiseStir) { if (samples > 0) pace(samples / sr); return; } if (stroke && samples > 0) strokeLen = std::max(samples / sr, p.attack + .02f); }
     void release() {
-        if (on && noiseMode == NoiseStir) { if (stroked > kMeant) down = false; return; } // 1.0.15: the brush leaves the head, unless the next stroke comes at once
+        if (on && noiseMode == NoiseStir) { if (const int left = (int)((p.attack - stroked) * sr); fades && down && left > 0) { held = false; gate = left; return; } /* 1.1.0: a brush that fades in by hand comes all the way down first */ if (stroked > kMeant) down = false; return; } // 1.0.15: the brush leaves the head, unless the next stroke comes at once
         if (!on || relK < 1 || model == Hit || (p.attack > .1f && noiseMode != NoiseBrush && noiseMode != NoiseSweep && model != Bronze)) return; // risers and swells play out whole, and (1.1.0) a cinematic hit however short its note
         if (model == Bronze && bronze.left() > 0) { gate = bronze.left(); return; } // a crash played backwards and a roll run up to their strike, however short the note
         if (const int left = (int)(std::max(grow, p.attack) * sr) - (int)t; growing || (fades && left > 0)) { gate = std::max(1, left); return; } // 1.0.15: and so does all that fades in by hand
@@ -372,7 +372,7 @@ private:
         return p.tune * (T + sum / rate + .5 * step * (std::exp(a) - std::exp(a * std::exp(-rate * T))));
     }
     void swellUp() {
-        if (!fades || noiseMode == NoiseWires || model == Bronze || model == Hit) return;
+        if (!fades || (noiseMode == NoiseWires && model != Tom) || model == Bronze || model == Hit) return; // what a brush strikes grows with its wires as they land, but a tom rings by itself
         const float own = std::max(0.f, p.begins), fall = 6.9f / std::max(p.decay, .004f), hiss = 6.9f / std::max(p.noiseDecay, .004f);
         const auto even = [&](float falls) { return asMade(falls, 1 / p.attack) / (own > .0005f ? asMade(falls, 1 / own) : 1.f); }; // what has faded in since it was made keeps its level from there on
         float was = p.body * p.body + p.noise * p.noise, is = 0; const auto behind = [&] { if (p.drive > 0 && was > 0 && is > 0) { const float g = std::sqrt(is / was); gain *= g; p.body /= g; p.noise /= g; } }; // it gets softer behind its drive, which would make up for it otherwise
@@ -477,7 +477,7 @@ private:
     struct Rates { float curve, amp, noise, click, tick, wind, hot, cooled, ratio, metal[6]; } rates; // what stays the same from a hit's first sample to its last
     void workOut(float dt) {
         rates.curve = std::exp2((p.spread - .5f) * 3); rates.amp = std::exp(-6.9f * dt / std::max(p.decay, .005f)); rates.noise = std::exp(-6.9f * dt / std::max(p.noiseDecay, .003f));
-        rates.click = std::exp(-dt / (model == Tom ? .0007f + .001f * (1 - hard) : .0003f + .0012f * (1 - hard))); rates.tick = .6f * more; rates.wind = .15f * more; rates.hot = 1 + p.drive * p.drive * 14; rates.cooled = std::tanh(rates.hot); rates.ratio = .5f * std::exp2(p.spread * 4);
+        rates.click = std::exp(-dt / (model == Tom ? .0007f + .001f * (1 - hard) : .0003f + .0012f * (1 - hard))); rates.tick = .6f * more; rates.wind = .15f * more; rates.hot = 1 + p.drive * p.drive * 14; rates.cooled = noiseMode == NoiseWires ? 1 / warmed(rates.hot) * (1 + .5f * p.drive) : std::tanh(rates.hot); rates.ratio = .5f * std::exp2(p.spread * 4);
         if (model == Metal) for (int k = 0; k < 6; ++k) rates.metal[k] = std::pow(kMetal[k], .5f + p.spread);
     }
     bool settled = false; // the pitch has fallen all the way: nothing to work out any more
@@ -676,8 +676,11 @@ private:
         const float a = (1 + kReach * place) * .785398f; sideL = std::cos(a) * 1.41421f; sideR = std::sin(a) * 1.41421f;
     }
     static constexpr float kReach = .07f; // how far to either side of its pad's place the brush goes
+    // A brush is quiet, and a drive that leaves only a full stroke as loud as it was lifts all under it by up to 20 dB. So the brush's
+    // drive leaves a stroke of its own size as loud as it was: it gets rougher, not louder, also under AGGRO.
+    static float warmed(float g) { constexpr float size = .15f; return size / std::tanh(g * size); }
     bool renderStir(float* out, float* right, int n) {
-        const float g = 1 + p.drive * p.drive * 14, back = p.drive > 0 ? (1 + .5f * p.drive) / std::tanh(g) : 1, soft = 1 - std::exp(-kTau * 5000 / fr);
+        const float g = 1 + p.drive * p.drive * 14, back = warmed(g), soft = 1 - std::exp(-kTau * 5000 / fr);
         for (int i = 0; i < n;) {
             if (brushAt <= 0) { brushAt = kStep; moveBrush(); if (!on) return false; }
             const int m = std::min(n - i, brushAt); brushAt -= m;
@@ -712,6 +715,7 @@ private:
         clearWires(); auto u = [&] { return rng.next() * .5f + .5f; }; const float over = std::max(.002f, p.attack) * (1.075f - .7f * (vel - .5f)); auto fall = [&](float seconds) { return std::exp(-1 / (seconds * sr)); };
         nLand = landing = 5 + (int)(u() * 3.99f); float sum = 0;
         for (int i = 0; i < nLand; ++i) { landAt[i] = (int)(over * sr * (.4f + (i + .5f * u()) / nLand)); landAmp[i] = .5f + .5f * u(); sum += landAmp[i]; }
+        if (fades) { sum = 0; for (int i = 0; i < nLand; ++i) { const float up = (i + 1.f) / nLand; landAmp[i] *= up * up * up; sum += landAmp[i]; } } // its Attack was turned up by hand: the wires come down harder and harder
         for (int i = 0; i < nLand; ++i) landAmp[i] /= sum;
         contact = tip = whisper = 0; tipK = fall(.0016f); dragK = fall(std::max(.01f, p.noiseDecay) / 6.9f); whisperK = fall(std::max(.04f, 4 * p.noiseDecay) / 6.9f);
         dragAt = (int)(sr * (1.2f * over + std::min(.01f, .12f * p.noiseDecay))); // the splash falls from here

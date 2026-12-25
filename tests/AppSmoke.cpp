@@ -37,7 +37,7 @@ static void forget(const wchar_t* name) { HKEY k; if (!RegOpenKeyExW(HKEY_CURREN
 int main() {
     DeleteFileW(stateFile().c_str()); forget(L"App keyboard"); forget(L"App tempo"); forget(L"Keyboard octave"); forget(L"App velocity"); // as on a new computer
     DWORD was = 0, size = sizeof was; const bool had = !RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"Scale", RRF_RT_REG_DWORD, nullptr, &was, &size);
-    DWORD hundred = 100; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"Scale", REG_DWORD, &hundred, 4); // all of it on the test screen
+    DWORD hundred = 100; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"Scale", REG_DWORD, &hundred, 4); { DWORD low = 0; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"Preset list", REG_DWORD, &low, 4); } // all of it on the test screen
     struct Back { bool had; DWORD was; ~Back() { if (had) RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"Scale", REG_DWORD, &was, 4); } } back{had, was};
     PROCESS_INFORMATION app = start(); HWND w = find(15000);
     check(w != nullptr, "the app opens its window"); if (!w) return bad;

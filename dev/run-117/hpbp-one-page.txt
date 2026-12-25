@@ -1,0 +1,16 @@
++Exhale Pluck|pluck line|A plucked line at 124, alone|Trance of 1998: saws and a triangle through a filter shaped like an open mouth, so that the pluck breathes.
++Harbour Light|one key twice|One key held, the pattern plays|Trance of 1998, band-pass: root, fifth and octave, long echoes, the filter dives over four bars.
++Coastline Lead|lead trance|A melody at 136, alone|Trance of 1998, high-pass: seven saws far apart, long echo and hall.
++Ferry Strings|strings move|Chords with a slow melody over them|Trance of 1998, high-pass: saw strings for the break, no lows.
++High Road Anthem|saw anthem|Long chords at 130|Trance, high-pass: a wide anthem without its lowest part, so that a bass fits under it.
++Peak Hour Stab|saw chops|Short chords at 128|Trance, high-pass: short, and the lows bloom in after the stroke.
++Clear Sky Lead|lead trance|A melody at 136, alone|Trance, high-pass: a clean, bright lead.
++Morning Veil|pad long|Four long chords, alone|Trance, high-pass: a pad that gets thin and full again over four bars.
++Glass Edge Pluck|pluck chords|Short chords at 120|Trance, band-pass: a pluck with a small, bright bite.
++Runway Gate|one key twice|One key held, the pattern plays|Trance, high-pass: a gated line whose lows come and go.
++Crate Digger|soul|Chords at 96, alone|House, band-pass: a filtered disco loop, the filter moves over four bars.
++Filter Social|house stabs|Short notes at 123|House, band-pass: a round stab for chords and single notes.
++Radio Saw Lead|house melody two|A house melody, then kick, hats and clap|House, band-pass: narrow and in the middle, like an old radio.
++Loop Collector|chip pattern|One key held, the pattern plays|House, band-pass: a simple line with rests, the filter dives slowly.
++Terrace Pad|pad long|Four long chords, alone|House, band-pass: a soft pad that stays out of the way of bass and hats.
++Hollow Tent Saw|saw chops|Short chords at 128|House, high-pass with a little grit: chords for a drop.

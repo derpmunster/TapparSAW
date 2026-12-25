@@ -76,13 +76,20 @@ struct WaveStack {
         const double x = phase * kSize; const int i = (int)x; const float f = (float)(x - i);
         return t[level][i] + (t[level][i + 1] - t[level][i]) * f;
     }
+    // The Punch Saw (1.18): a mathematical saw, every harmonic up to the top of hearing at its full share. A drawn saw has 512 points and the oscillators' own saw a rounded jump: both are duller on top.
+    static const WaveStack& punch() {
+        static const std::unique_ptr<WaveStack> s = [] { std::unique_ptr<WaveStack> p(new WaveStack); std::vector<std::complex<double>> spec(kSize); for (int k = 1; k < kSize / 2; ++k) { spec[k] = std::complex<double>(0, kSize / (3.14159265358979 * k)); spec[kSize - k] = std::conj(spec[k]); } p->levels(spec); return p; }(); return *s;
+    }
     void build(const Wave& w) {
-        std::vector<std::complex<double>> spec(kSize), b;
+        std::vector<std::complex<double>> spec(kSize);
         for (int i = 0; i < kSize; ++i) { // straight lines between the drawn points
             const double x = (double)i * kPoints / kSize - .5 + kPoints; const int k = (int)x; const double f = x - k;
             spec[i] = w[k % kPoints] * (1 - f) + w[(k + 1) % kPoints] * f;
         }
-        fft(spec, false);
+        fft(spec, false); levels(spec);
+    }
+    void levels(const std::vector<std::complex<double>>& spec) {
+        std::vector<std::complex<double>> b;
         for (int l = 0; l < kLevels; ++l) {
             const int h = harmonics(l);
             b = spec; b[0] = 0; // no DC, so an off-centre drawing does not thump

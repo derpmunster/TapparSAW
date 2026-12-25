@@ -59,7 +59,7 @@ struct Patch {               // real-unit values for the current control step
     WaveRef wave[kOscs];
     const Stack* stack[kOscs] = {};
     float fa = 0, fd = 0, fr = 0, aa = 0, ad = 0, ar = 0, hp = 0; // envelope and low-cut speeds, worked out once for all notes
-    float fdHard = 0, charge = 0; // the Acid filter's accents (1.17): how fast an accented note's envelope falls, and what earlier accents have left for a new note
+    float bends[4] = {}, fdHard = 0, charge = 0; // the Acid filter's accents (1.17): how fast an accented note's envelope falls, and what earlier accents have left for a new note
     Step seq[kSeqSteps];
     double bpm = 120, songBeat = -1; // songBeat: where the song is, or -1 while it stands still (1.17)
     const BodyModel* body = nullptr; // what the Morph recording rings with
@@ -84,12 +84,20 @@ struct Adsr {
     void start() { v = 0; stage = 0; }
     static float coef(float ms, double sr, float k) { return (float)-std::expm1(-k * 1000. / (ms * sr)); }
     // The attack aims above 1 for the rounded, quick analogue shape.
-    float next(float ca, float cd, float s, float cr) {
-        if (stage == 0) { v += (1.25 - v) * ca; if (v >= 1) { v = 1; stage = 1; } }
-        else if (stage == 1) v += (s - v) * cd;
+    // `ba` and `bd` bend the attack and the decay (1.18, bendOf() below); at 0 they are the plain ones. The bend is taken off the level,
+    // the plain envelope goes one step on, and the bend is put back: so a note that is let go or struck again on the way never jumps.
+    float next(float ca, float cd, float s, float cr, float ba = 0, float bd = 0) {
+        if (stage == 0) { if (ba == 0) v += (1.25 - v) * ca; else { const double x = unbend(v, ba); v = bend(x + (1.25 - x) * ca, ba); } if (v >= 1) { v = 1; stage = 1; } }
+        else if (stage == 1) { if (bd == 0 || v <= s) v += (s - v) * cd; else { double x = unbend((v - s) / (1. - s), bd); x -= (x + (bd < 0 ? -.0559 * bd : 0)) * cd; v = x > 0 ? s + (1. - s) * bend(x, bd) : s; } }
         else v -= v * cr;
         return (float)v;
     }
+    // Both ends stay where they are, so a stage takes as long as before. A knob to the right (-15/16 at its end) lifts the way between them: an attack that is up at once, a decay that holds and then falls.
+    // To the left (15) it sinks: an attack that creeps and then leaps, a decay that drops at once and leaves a long tail.
+    // The plain decay has 5 % of its way left when its time is up. Lifted, that would be half of it: so such a decay aims a little lower and is there in time.
+    static float bendOf(float knob) { return std::fabs(knob) < .004f ? 0 : std::exp2(-4 * knob) - 1; }
+    static double bend(double x, double b) { return x >= 1 ? 1 : x / (1 + b * (1 - x)); }
+    static double unbend(double y, double b) { return y >= 1 ? 1 : y * (1 + b) / (1 + b * y); }
 };
 
 // Twice the sample rate and back without mirror images, for the same two drives: a line between two samples lets them through, and a steep curve bends them into false tones as well.
@@ -108,7 +116,7 @@ template <class V> struct Twice {
 // ladder of diodes (1.17): each stage leans on the next one, the first at twice their speed, and the resonance leaves the bass alone.
 class Filter {
 public:
-    enum Type { Poly24, Poly12, PolyBP, PolyHP, Ladder24, Ladder12, GritLP, GritHP, StateLP, StateBP, StateNotch, Howl12, Regal24, Silk24, Thick24, VowelBass, VowelTenor, VowelAlto, VowelSoprano, Acid24 };
+    enum Type { Poly24, Poly12, PolyBP, PolyHP, Ladder24, Ladder12, GritLP, GritHP, StateLP, StateBP, StateNotch, Howl12, Regal24, Silk24, Thick24, VowelBass, VowelTenor, VowelAlto, VowelSoprano, Acid24, Off };
     enum Drive { Soft, Warm, Bite, Fuzz };
     struct Coef { int type; float G, b, k, fb, drive, makeup, a1, a2, a3; int shape; float dcA, hiA, comp, e1, e2, e3; bool clean; float va1[kFormants], va2[kFormants], va3[kFormants], vg[kFormants]; };
     void reset() { *this = Filter(); }
@@ -185,7 +193,7 @@ private:
         switch (a->c->type) {
             case 0: return go<0, V>(a, count, n, cut); case 1: return go<1, V>(a, count, n, cut); case 2: return go<2, V>(a, count, n, cut); case 3: return go<3, V>(a, count, n, cut); case 4: return go<4, V>(a, count, n, cut); case 5: return go<5, V>(a, count, n, cut);
             case 6: return go<6, V>(a, count, n, cut); case 7: return go<7, V>(a, count, n, cut); case 8: return go<8, V>(a, count, n, cut); case 9: return go<9, V>(a, count, n, cut); case 10: return go<10, V>(a, count, n, cut); case 11: return go<11, V>(a, count, n, cut);
-            case 12: return go<12, V>(a, count, n, cut); case 13: return go<13, V>(a, count, n, cut); case 15: case 16: case 17: case 18: return goVowel<V>(a, count, n, cut); case 19: return go<19, V>(a, count, n, cut); default: return go<14, V>(a, count, n, cut);
+            case 12: return go<12, V>(a, count, n, cut); case 13: return go<13, V>(a, count, n, cut); case 15: case 16: case 17: case 18: return goVowel<V>(a, count, n, cut); case 19: return go<19, V>(a, count, n, cut); case Off: return pass<V>(a, count, n, cut); default: return go<14, V>(a, count, n, cut);
         }
     }
     // The notes side by side, each with its left and right: two in an F4, four in an F8. Every sample has to wait for the one before it, so the processor has room for the second two while it does.
@@ -277,6 +285,12 @@ private:
         notes.end(); if (low.on) { set(low.z0, f.low[0]); set(low.z1, f.low[1]); } if (c.clean) for (int k = 0; k < 15; ++k) set(twice.s[k], f.halves[k]);
         set(z0, f.z[0]); set(z1, f.z[1]); set(z2, f.z[2]); set(z3, f.z[3]); set(bite.z4, f.z[4]); set(bite.x0, f.bent[0]); set(bite.a0, f.bent[1]); set(last, f.last); if constexpr (T == Acid24) set(zh, f.vz[0]);
     }
+    // No filter at all (1.18): only Hi-pass is left.
+    template <class V> static void pass(const Note* a, int count, int n, float cut) {
+        const Notes<V> notes(a, count); Filter& f = *a->f; notes.begin(); auto low = notes.lowCut(cut); auto set = [&](V x, float* to) { notes.set(x, to); };
+        if (low.on) { for (int i = 0; i < n; ++i) notes.out(low(notes.lay([&](const Note& q, int side) { return (side ? q.r : q.l)[i]; })), i); set(low.z0, f.low[0]); set(low.z1, f.low[1]); }
+        notes.end();
+    }
     // The Vowel filters: the same drive as the others, then five band-pass state-variable filters side by side, one per formant.
     template <class V> static void goVowel(const Note* a, int count, int n, float cut) {
         const Notes<V> notes(a, count); const Coef& c = *a->c; Filter& f = *a->f; notes.begin(); const float per = 1.f / n; using Ramp = typename Notes<V>::Ramp;
@@ -326,7 +340,7 @@ public:
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false; sung = 0;
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
-        scatter(lock); loose = lock <= 0; tailL = tailR = tickL = tickR = 0; crossing = 0; sweep = -1; hard = push = 0;
+        scatter(lock); loose = lock <= 0; anew = true; tailL = tailR = tickL = tickR = 0; crossing = 0; sweep = -1; hard = push = 0;
         lowLp = lowPow = loud = lived = 0; leaving = leavingOf = 0; ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; handReach = 0; handLoose = 1;
     }
     // Where the envelopes are, so that a key played anew in another sound goes on from there (1.17).
@@ -343,7 +357,7 @@ public:
         const float from = o.pitchNow(); const bool wasReleased = o.released, dead = o.amp.v < 1e-3f; const float g[2] = {o.cur.gainL, o.cur.gainR};
         *this = o; age = newAge; released = false; parked = orphan = switched = false; active = true; turning = false; known = 0; sung = 0;
         cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = glideTotal = from - in.pitchCents; if (dead) first = true;
-        if (restart || wasReleased) { strikeDue = true; amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; if (lock > 0) scatter(lock); }
+        if (restart || wasReleased) { strikeDue = true; amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; if (lock > 0) { scatter(lock); anew = true; } }
         strumWait = chokeWait = 0; strumArmed = false; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; // a note taken over legato is not strummed
     }
     // A guitar performance (1.12, Axechops) says how a note is played: the palm on the string (-1: the Mute knob alone), a harmonic, and how long a slide takes.
@@ -389,7 +403,7 @@ public:
           if (gl <= 0) glide = 0; else if (gtr) { const float step = std::fabs(glideTotal) * dt * 1000 / gl; glide = glide > 0 ? std::max(0.f, glide - step) : std::min(0.f, glide + step); } else glide *= std::exp(-3.f * dt / (gl * .001f));
           slideRate = gtr && gl > 0 && std::fabs(glide) > .5f ? std::fabs(glideTotal) / gl * 10 : 0; glideHeard = gtr ? std::round(glide / 100) * 100 : glide; } // a guitarist's finger moves at one speed and the note goes fret by fret; a synth glides
         for (float& d : drift) { d += (rng.bi() * 1.2f - d) * std::min(1.f, dt * 1.5f); }
-        bool fresh = false; if (struck) { if (v[UPhase] > 0) { scatter(v[UPhase]); fresh = true; } else if (amp.v < .5) loose = fresh = true; }
+        bool fresh = false; if (struck) { if (v[UPhase] > 0) { scatter(v[UPhase]); anew = fresh = true; } else if (amp.v < .5) loose = fresh = true; }
         if (v[SeqOn] > .5f) strikeDue = struck;
         if (env.stage == 0 && p.fa >= 1) { env.v = 1; env.stage = 1; land = 1; } // no attack: the filter is open from the first sample
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
@@ -402,7 +416,8 @@ public:
         // unison stacks, rendered four voices at a time into l and r
         if (v[UDrift] > 0) { Osc& o = osc[wander / 16 % kOscs]; float& d = o.drift[wander & 15]; ++wander; d += (more.bi() * 13.7f - d) * (612.f / (float)p.sr); } // one voice per control step keeps this free
         const float focus = v[UFollow] > 0 ? std::exp2(std::clamp((base - 6000) * (1 / 2400.f), -2.f, .4f) * v[UFollow]) : 1.f;
-        if (loose) { const bool struckBody = p.body && p.body->modes && v[MMode] > .5f && v[MAmount] * v[MBody] > 0 && v[MStrike] > 0; evenStart(p, base, f1, focus, struckBody ? std::clamp(in.velocity * velNow, .05f, 1.f) : -1); loose = false; }
+        if (loose) { const bool struckBody = p.body && p.body->modes && v[MMode] > .5f && v[MAmount] * v[MBody] > 0 && v[MStrike] > 0; evenStart(p, base, f1, focus, struckBody ? std::clamp(in.velocity * velNow, .05f, 1.f) : -1); loose = false; anew = true; }
+        if (anew) { onEdge(p); anew = false; }
         float *l = w.l, *r = w.r, *outL = l, *outR = r; std::fill(l, l + n, 0.f); std::fill(r, r + n, 0.f); alignas(16) float sharpL[kStep] = {}, sharpR[kStep] = {}; bool sharp = false;
         for (int o = 0; o < kOscs; ++o) {
             const OscParams& q = kOsc[o]; if (v[q.level] <= 0) continue;
@@ -416,14 +431,14 @@ public:
             }
             if (v[q.invert] > .5f) gain = -gain;
             const float det = detuneCurve(v[q.detune]) * focus, wobble = v[UDrift] * .0081f, sep = v[q.sep]; const bool edge = form == Saw || form == Pulse; float *l = edge ? sharpL : outL, *r = edge ? sharpR : outR; sharp |= edge;
-            Stack own; const Stack& stack = stackOf(p, o, own);
-            if (sep <= 0) render(osc[o], 0, stack, form, gain, gain, pw, f, det, wobble, p.wave[o], l, r, n);
+            Stack own; const Stack& stack = stackOf(p, o, own); const bool punch = w == (o ? kPunch2 : kPunch1); const WaveRef ref = punch ? WaveRef{&WaveStack::punch(), &WaveStack::punch(), 1} : p.wave[o];
+            if (sep <= 0) render(osc[o], 0, stack, form, gain, gain, pw, f, det, wobble, ref, l, r, n);
             else { // separate: the left keeps its copy, the right turns towards a second one, a few cents apart
                 const float turn = sep * 1.5707963f, apart = .0046f * sep;
-                render(osc[o], 0, stack, form, gain, gain * std::cos(turn), pw, f * (1 - apart), det, wobble, p.wave[o], l, r, n);
-                render(osc[o], 1, stack, form, 0, gain * std::sin(turn), 1 - pw, f * (1 + apart), det, wobble, p.wave[o], l, r, n);
+                render(osc[o], 0, stack, form, gain, gain * std::cos(turn), pw, f * (1 - apart), det, wobble, ref, l, r, n);
+                render(osc[o], 1, stack, form, 0, gain * std::sin(turn), 1 - pw, f * (1 + apart), det, wobble, ref, l, r, n);
             }
-            if (o == 0 && w != kDrawn1) { // drawn waves stay as drawn
+            if (o == 0 && w < kDrawn1) { // drawn waves stay as drawn
                 const float hpStack = 1 - std::exp(-6.2832f * (float)std::min(.4, f1) * .7f);
                 float a = hpL, b = hpR; for (int i = 0; i < n; ++i) { a += (l[i] - a) * hpStack; b += (r[i] - b) * hpStack; l[i] -= a; r[i] -= b; } hpL = a; hpR = b;
             }
@@ -472,7 +487,7 @@ public:
         // Morph goes from the synth to the instrument: the synth steps back as the body comes forward, at equal power
         const float morph = v[MMode] > .5f ? v[MAmount] * v[MBody] : 0; const bool hasBody = p.body && p.body->modes && morph > 0; alignas(16) float drive[kStep]; if (strikeDue) snap = 1; const float s0 = snap * p.punch, s1 = (snap *= std::exp(-n / (.028f * (float)p.sr))) * p.punch, keep = hasBody ? std::cos(1.5707963f * morph) : 1;
         const double rose = env.v; const bool rising = env.stage == 0; const float fd = p.fd + (std::max(p.fd, p.fdHard) - p.fd) * hard, push0 = push, push1 = push = v[VelFilter] * (2.4f - .45f * v[VelFilter]) * hard * (float)env.v; // an accent is short and loud (the Acid filter): with what a pattern's accented step gets anyway, 6 dB at its start with the knob in the middle, as on a 303 at three quarters
-        alignas(16) float loudness[kStep] = {}, outL[kStep], outR[kStep]; for (int i = 0; i < n; ++i) { env.next(p.fa, fd, v[FSus], p.fr); loudness[i] = amp.next(p.aa, p.ad, v[ASus], p.ar); }
+        alignas(16) float loudness[kStep] = {}, outL[kStep], outR[kStep]; for (int i = 0; i < n; ++i) { env.next(p.fa, fd, v[FSus], p.fr, p.bends[0], p.bends[1]); loudness[i] = amp.next(p.aa, p.ad, v[ASus], p.ar, p.bends[2], p.bends[3]); }
         F4 step = F4::of(1, 2, 3, 4), top(0.f); for (int i = n; i & 3; ++i) w.l[i] = w.r[i] = 0;
         for (int i = 0; i < n; i += 4, step = step + F4(4.f)) { // everything glides from where it was to where it is
             const F4 t = step * F4(k), x = F4::load(w.l + i), y = F4::load(w.r + i), a = F4::load(loudness + i) * (F4(vel0) + F4(velNow - vel0) * t) * (F4(1 + s0) + F4(s1 - s0) * t) * (F4(1 + push0) + F4(push1 - push0) * t), d = F4(.5f) * (x + y) * a;
@@ -615,6 +630,10 @@ private:
 
     // Start phases: free at 0, the same on every note at 1.
     void scatter(float lock) { if (lock > 0) subPhase = 0; for (auto& o : osc) for (auto& side : o.phase) for (uint32_t& ph : side) ph = 0x80000000u + (uint32_t)(int32_t)(more.bi() * (1 - lock) * 2147483392.f); }
+
+    // A Punch Saw begins each note with its jump, whatever Phase lock says about its other voices (1.18): the note is there from its first sample. The plain waves come to theirs half a cycle later, on a low A after 9 ms.
+    bool anew = true; // the waves have just got new places
+    void onEdge(const Patch& p) { for (int o = 0; o < kOscs; ++o) if ((int)p.v[kOsc[o].wave] == (o ? kPunch2 : kPunch1)) for (auto& side : osc[o].phase) { if (p.v[UPhase] >= 1) for (uint32_t& ph : side) ph = 0; else side[0] = 0; } }
 
     // Free start phases, but not just any. Voices at random phases can cancel each other for a whole note, which makes one note
     // thin and the next one loud. Here the phases follow a curve over the detuned voices, which spreads them out evenly, and of

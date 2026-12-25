@@ -11,6 +11,7 @@
 namespace engine {
 
 constexpr int kDrawn1 = 3, kDrawn2 = 4; // choice index of the user-drawn wave
+constexpr int kPunch1 = 4, kPunch2 = 5; // and of the Punch Saw (1.18)
 
 enum Param {
     O1Wave, O1Oct, O1Detune, O1Mix, O1Width, O1Level,
@@ -45,6 +46,7 @@ enum Param {
     Mics, // 1.16: where the microphones stand around an acoustic piano
     SeqFill, // 1.17: how often the pattern plays its last beat another way
     LFade, // 1.17: how slowly LFO 1 comes in over each note
+    FAttC, FDecC, AAttC, ADecC, // 1.18: how the envelopes' attack and decay bend
     NumParams
 };
 
@@ -59,13 +61,14 @@ struct ParamInfo {
     const char* const* choices; // Choice only; hi = count - 1
 };
 
-inline const char* const kOsc1Waves[] = {"Super Saw", "Super Square", "Super Triangle", "Drawn"};
-inline const char* const kOsc2Waves[] = {"Saw", "Pulse", "Triangle", "Sine", "Drawn"};
+inline const char* const kOsc1Waves[] = {"Super Saw", "Super Square", "Super Triangle", "Drawn", "Punch Saw"}; // the last since 1.18
+inline const char* const kOsc2Waves[] = {"Saw", "Pulse", "Triangle", "Sine", "Drawn", "Punch Saw"};
 inline const char* const kOctaves[] = {"-2", "-1", "0", "+1", "+2"};
 inline const char* const kFilters[] = {"Poly 24 LP", "Poly 12 LP", "Poly BP", "Poly 24 HP", "Ladder 24 LP", "Ladder 12 LP",
                                        "Grit LP", "Grit HP", "State LP", "State BP", "State Notch", "Howl 12 LP", "Regal 24 LP", "Silk 24 LP", "Thick 24 LP",
                                        "Vowel Bass", "Vowel Tenor", "Vowel Alto", "Vowel Soprano", // since 1.10
-                                       "Acid 24 LP"}; // 1.17: a TB-303's
+                                       "Acid 24 LP", // 1.17: a TB-303's
+                                       "Off"}; // 1.18: the waves as they are
 constexpr int kFilters14 = 11; // 1.4 had the first 11
 constexpr int kFilters19 = 15; // 1.5 to 1.9 had the first 15
 constexpr int kFilters116 = 19; // 1.10 to 1.16 had the first 19
@@ -116,13 +119,13 @@ constexpr int kLastKey = 5; // only the newest key counts
 inline const char* const kRates[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
 
 inline const ParamInfo kParams[NumParams] = {
-    {"Osc 1 Wave", "Wave", Kind::Choice, 0, 3, 0, "", kOsc1Waves},
+    {"Osc 1 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kOsc1Waves},
     {"Osc 1 Octave", "Octave", Kind::Choice, 0, 4, 2, "", kOctaves},
     {"Osc 1 Detune", "Detune", Kind::Percent, 0, 1, .35f, "%", nullptr},
     {"Osc 1 Mix", "Mix", Kind::Percent, 0, 1, .7f, "%", nullptr},
     {"Osc 1 Width", "Width", Kind::Percent, 0, 1, .7f, "%", nullptr},
     {"Osc 1 Level", "Level", Kind::Percent, 0, 1, .8f, "%", nullptr},
-    {"Osc 2 Wave", "Wave", Kind::Choice, 0, 4, 1, "", kOsc2Waves},
+    {"Osc 2 Wave", "Wave", Kind::Choice, 0, 5, 1, "", kOsc2Waves},
     {"Osc 2 Octave", "Octave", Kind::Choice, 0, 4, 2, "", kOctaves},
     {"Osc 2 Semitones", "Semi", Kind::Linear, -12, 12, 0, "st", nullptr},
     {"Osc 2 Fine", "Fine", Kind::Linear, -50, 50, 0, "ct", nullptr},
@@ -132,7 +135,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Noise Level", "Noise", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Drift", "Drift", Kind::Percent, 0, 1, .2f, "%", nullptr},
     {"Glide", "Glide", Kind::Square, 0, 2000, 0, "ms", nullptr},
-    {"Filter Type", "Type", Kind::Choice, 0, 19, 0, "", kFilters},
+    {"Filter Type", "Type", Kind::Choice, 0, 20, 0, "", kFilters},
     {"Filter Cutoff", "Cutoff", Kind::Log, 20, 20000, 6000, "Hz", nullptr},
     {"Filter Resonance", "Reso", Kind::Percent, 0, 1, .15f, "%", nullptr},
     {"Filter Drive", "Drive", Kind::Percent, 0, 1, .15f, "%", nullptr},
@@ -223,7 +226,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Comp High Release", "Release", Kind::Log, 10, 2000, 80, "ms", nullptr},
     {"Comp High Upward", "Upward", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Comp High Gain", "Gain", Kind::Linear, -24, 24, 0, "dB", nullptr},
-    {"Osc 3 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kOsc2Waves},
+    {"Osc 3 Wave", "Wave", Kind::Choice, 0, 5, 0, "", kOsc2Waves},
     {"Osc 3 Octave", "Octave", Kind::Choice, 0, 4, 2, "", kOctaves},
     {"Osc 3 Semitones", "Semi", Kind::Linear, -12, 12, 0, "st", nullptr},
     {"Osc 3 Fine", "Fine", Kind::Linear, -50, 50, 0, "ct", nullptr},
@@ -315,6 +318,10 @@ inline const ParamInfo kParams[NumParams] = {
     {"Microphones", "Mics", Kind::Choice, 0, 3, 2, "", kMics},
     {"Sequencer Fill", "Fill", Kind::Choice, 0, 3, 0, "", kFills},
     {"LFO Fade", "Fade", Kind::Time, 0, 60000, 0, "ms", nullptr},
+    {"Filter Attack Curve", "Attack curve", Kind::Bipolar, -1, 1, 0, "%", nullptr}, // 1.18
+    {"Filter Decay Curve", "Decay curve", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Amp Attack Curve", "Attack curve", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Amp Decay Curve", "Decay curve", Kind::Bipolar, -1, 1, 0, "%", nullptr},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
@@ -365,7 +372,7 @@ inline int lastThen(int p, int count, int flags) {
     else if (p == DistType) had = count <= SeqKeys ? 3 : count <= SeqMode ? kDist14 : !(flags & 32) ? kDist112 : 0; // 1.3 had three, 1.13 added the amps
     else if (p == DlTime) had = count <= SeqKeys ? 8 : 0; // no Free time until 1.4
     else if (p == InsModel) had = !(flags & 16) ? kInstruments111 : !(flags & 64) ? kInstruments115 : 0; // 1.12 added the guitars, 1.16 the Bass Guitar
-    else if (!(flags & 256)) had = p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : 0; // 1.17 added Output, the chords in the key, the song's bars and Rise
+    else if (!(flags & 256)) had = p == O1Wave ? 4 : p == O2Wave || p == O3Wave ? 5 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : 0; // 1.17 added Output, the chords in the key, the song's bars and Rise
     return had ? had - 1 : lastOf(p);
 }
 inline bool fromList(int p, float n, int last, float& out) { // false: a later version's, which this one doesn't know

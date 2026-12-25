@@ -16,7 +16,7 @@ int main(int argc, char** argv) {
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
     NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 20, 1120, 672) styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]; [w makeKeyAndOrderFront:nil];
     if (argc > 2) platform::remember("Skin", atoi(argv[2]));
-    platform::remember("Keyboard", 0); platform::remember("Keyboard octave", 36); // the plugins open without the keyboard until it is asked for
+    platform::remember("Preset list", 0); platform::remember("Keyboard", 0); platform::remember("Keyboard octave", 36); // the plugins open without the keyboard until it is asked for
     Host h; Panel* p = Panel::create([w contentView], h); NSView* v = (NSView*)p->window(); check(v && [v superview], "view attached"); pump(.2);
     auto ev = [&](NSEventType t, float x, float y, NSUInteger mod, int clicks) { NSPoint q = [v convertPoint:NSMakePoint(x, y) toView:nil]; return [NSEvent mouseEventWithType:t location:q modifierFlags:mod timestamp:0 windowNumber:[w windowNumber] context:nil eventNumber:0 clickCount:clicks pressure:1]; };
     auto drag = [&](std::vector<NSPoint> pts, NSUInteger mod = 0) { [v mouseDown:ev(NSLeftMouseDown, pts[0].x, pts[0].y, mod, 1)]; for (auto& q : pts) [v mouseDragged:ev(NSLeftMouseDragged, q.x, q.y, mod, 1)]; [v mouseUp:ev(NSLeftMouseUp, pts.back().x, pts.back().y, mod, 1)]; };
@@ -64,6 +64,11 @@ int main(int argc, char** argv) {
         [v mouseDown:ev(NSLeftMouseDown, 637, 742, 0, 1)]; const int played = h.played; [v mouseUp:ev(NSLeftMouseUp, 637, 742, 0, 1)]; check(played == 60 && h.played == -1, "a click on a key plays it and lets it go");
         drag({{65, 750}, {65, 720}, {65, 690}}); check(s.wheelNow() > .99f, "the mod wheel follows the mouse"); s.setWheel(0);
         click(1060, 658); pump(.1); check(std::lround([v frame].size.height) == 672, "and the button hides it again");
+    }
+    { // the taller window (1.18)
+        click(950, 658); pump(.1); check(std::lround([v frame].size.height) == 902, "the Preset list button makes the window taller"); click(789, 36); pump(.1); shot("tall");
+        s.set(FAtt, 0); s.set(FDec, .5f); s.set(FSus, .1f); pump(.2); const float d = s.get(FDec), u = s.get(FSus); drag({{76, 676}, {88, 656}, {100, 636}}); pump(.1); check(s.get(FDec) > d + .03f && s.get(FSus) > u + .1f, "and a point of the envelope's curve sets Decay and Sustain"); click(629, 36); pump(.1); check(std::fabs(s.get(FDec) - d) < 1e-4f && std::fabs(s.get(FSus) - u) < 1e-4f, "which one Undo takes back"); shot("tallenvelope");
+        click(950, 888); pump(.1); check(std::lround([v frame].size.height) == 672, "the button brings the lower window back");
     }
     { // the computer's keys: a box borrows them and gives them back to whoever had them (1.17)
         HostKeys* host = [[HostKeys alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)]; [[w contentView] addSubview:host]; auto box = [&]() -> NSTextField* { for (NSUInteger i = 0; i < [[v subviews] count]; ++i) { id q = [[v subviews] objectAtIndex:i]; if ([q isKindOfClass:[NSTextField class]]) return q; } return nil; };

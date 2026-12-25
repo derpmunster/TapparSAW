@@ -19,7 +19,7 @@ public:
     static constexpr int kVoices = 48;      // the host's notes: wrappers use these slots
     static constexpr int kChopVoices = 16, kChopEnd = kVoices + kChopVoices, kGhosts = 12, kSounding = kChopEnd + kGhosts, kLeaving = 6, kAll = kSounding + kLeaving; // Axechops plays its own notes in voices no host knows of, a strummed chord's other strings (1.12) in a few more, and notes whose place is taken fade out in the last (1.17)
 
-    Synth() { for (int i = 0; i < kAll; ++i) arpGain[i] = arpVel[i] = 1; for (auto& s : seq) s = Step{}.pack(); for (int i = 0; i < NumParams; ++i) { norm[i] = defaultNorm(i); smooth[i] = norm[i]; cached[i] = -1; } setSampleRate(44100); }
+    Synth() { WaveStack::punch(); /* made here, not while it plays */ for (int i = 0; i < kAll; ++i) arpGain[i] = arpVel[i] = 1; for (auto& s : seq) s = Step{}.pack(); for (int i = 0; i < NumParams; ++i) { norm[i] = defaultNorm(i); smooth[i] = norm[i]; cached[i] = -1; } setSampleRate(44100); }
 
     WaveSlot waves[kOscs]; // the drawn wave of each oscillator
 
@@ -100,6 +100,7 @@ public:
     // would play them, and never saved. Any other note stops them at once. An empty list stops them too.
     struct HearNote { double at, len; int note; float vel; }; // beats, MIDI note, 0..1
     void hear(const std::vector<HearNote>& notes) { while (hearBusy.exchange(true, std::memory_order_acquire)) {} hearAsk = notes; hearNew.store(true, std::memory_order_relaxed); hearBusy.store(false, std::memory_order_release); }
+    bool songPlaying() const { return transPlaying.load(std::memory_order_relaxed); }
     bool hearing() const { return hearNow.load(std::memory_order_relaxed); }
 
     // Returns a voice index. When all are busy, returns -1: ask quietest() and free one.
@@ -905,7 +906,7 @@ private:
         const float a = 1 - std::exp(-n / (.006f * (float)patch.sr)); const bool joins = taps.load(std::memory_order_relaxed); moment += n;
         const bool keep = waiting(); if (!keep) { // while a new sound comes in, the old one keeps its knobs until it has faded out
             bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * smooth[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
-            auto put = [&](int i, float e) { if (cached[i] != -1 && sewn(i)) ++patch.lists; if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); };
+            auto put = [&](int i, float e) { if (cached[i] != -1 && sewn(i)) ++patch.lists; if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass || (i >= FAttC && i <= ADecC)) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); };
             // Nearly always every knob is at rest: they are gone through when one was turned, and again until a whole round has changed nothing. In between only those come back that an LFO had for the last step
             if (const uint32_t now = turns.load(std::memory_order_acquire); atRest && now == turnsSeen) { for (int k = 0; k < numLent; ++k) put(lent[k], knob[lent[k]]); }
             else {
@@ -925,7 +926,7 @@ private:
         }
         modulate(n);
         if (!shaped) {
-            const float* v = patch.v; const double sr = patch.sr; shaped = true;
+            const float* v = patch.v; const double sr = patch.sr; shaped = true; for (int k = 0; k < 4; ++k) patch.bends[k] = Adsr::bendOf(v[FAttC + k]);
             patch.fa = v[FAtt] < .02f ? 1 : Adsr::coef(v[FAtt], sr, 1.6f); patch.fd = Adsr::coef(std::max(v[FDec], .25f), sr, 3); patch.fr = Adsr::coef(std::max(v[FRel], .25f), sr, 4); patch.fdHard = Adsr::coef(205, sr, 3); // a 303's shortest decay: 1 uF through 68 kilo-ohms
             patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], familyOf((int)v[InsModel]) == FamGuitar ? 300.f : 1.f), sr, 5); // at 0: instant to the ear, yet no tick; a guitar's string ends its own notes (1.12), the envelope never cuts them
             patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);

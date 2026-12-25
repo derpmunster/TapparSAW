@@ -1,0 +1,14 @@
++Frost Section|pad long|Four long chords|Thin, cold and high, for a break.
++Velvet Section|strings move|Chords with a melody over them|Dark and close, with little of the bow.
++Ensemble Machine|soft|Two bars for every chord|A string machine of the seventies: plain saws, most of it is the chorus.
++Swelling Section|cathedral|Long chords at 96|Slow: it needs a whole bar to open.
++Tidal Section|pad open|Two chords for four bars each|The filter dives and opens over four bars.
++Bow Stabs|saw chops|Short chords at 128|Short and strong, for a drop.
++Disco Runs|house melody two|A house melody, then drums|Octaves, high and bright, as over a disco track.
++Midnight Trance Strings|saw anthem|Long chords at 130|Wide and bright, for the break before the drop.
++Bow Steps|one key twice|One key held, the pattern plays|Sixteenths on one note, the accents carry it.
++Low Bow Steps|chip low|A bass line at 140|The same an octave down, darker.
++Silk Wire|lead slow|A slow melody|A solo sound: two saws and a slow start.
++Sad Wire|strings move|Chords with a melody over them|Lower and darker, for a slow theme.
++Low Section|bass slow|A slow low line|A bowed kind of bass: a soft start and a long tone.
++Section Ascent|one key long|One long note|A riser: strings that open and climb an octave in four bars.

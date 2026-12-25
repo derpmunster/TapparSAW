@@ -261,6 +261,7 @@ namespace platform {
 static NSString* key(const char* n) { return [@"TapparSAW." stringByAppendingString:[NSString stringWithUTF8String:n]]; }
 int setting(const char* n, int def) { id v = [[NSUserDefaults standardUserDefaults] objectForKey:key(n)]; return v ? [v intValue] : def; }
 void remember(const char* n, int v) { [[NSUserDefaults standardUserDefaults] setInteger:v forKey:key(n)]; }
+int displayHeight() { return (int)NSScreen.mainScreen.visibleFrame.size.height; }
 int displayPercent() { return 100; } // macOS scales windows for high-resolution screens itself
 uint32_t ticks() { return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 std::vector<std::string> midiInputs() {

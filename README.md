@@ -1,8 +1,8 @@
 # TapparSAW
 
-A free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph.
+A free synth for FL Studio and VST3: big super saws, acid and gritty synths, modelled pianos and guitars, and real instruments in Morph.
 
-TapparSAW is a free synthesizer for FL Studio and VST3 hosts on Windows and Mac, and on Windows also a standalone app. It started as a super saw synth and grew into a full instrument: three oscillators with super saw stacks, modelled pianos, electric pianos, guitars, basses, brass, strings and woodwinds, Morph, which turns any sound into an instrument made from real recordings, vowel filters and voices, a sequencer with 1,800 written phrases and 104 licks, riffs and piano parts, built-in effects and 1,366 presets.
+TapparSAW is a free synthesizer for FL Studio and VST3 hosts on Windows and Mac, and on Windows also a standalone app. It started as a super saw synth and grew into a full instrument: three oscillators with super saw stacks, modelled pianos, electric pianos, guitars, basses, brass, strings and woodwinds, Morph, which turns any sound into an instrument made from real recordings, vowel filters and voices, a sequencer with 1,800 written phrases and 104 licks, riffs and piano parts, built-in effects and 1,287 presets.
 
 - Super saw stacks on all three oscillators, sub and noise
 - Five tabs: Presets, Synth, Sequencer, Morph and FX
@@ -18,7 +18,7 @@ TapparSAW is a free synthesizer for FL Studio and VST3 hosts on Windows and Mac,
 - Low end: a clean sub under any sound that adds only what the sound is missing, set for every bass preset
 - Real instruments in place of Osc 1: 33 modelled pianos, electric pianos, guitars from nylon to jazz box, a bass guitar, harp, brass, bowed strings and woodwinds, each with six knobs, drop D and DADGAD tunings for the six-string guitars and four microphone places for the acoustic pianos
 - Vowel filters, vowel waves and Morph voices for choirs and talking sounds
-- 1,366 presets in eight categories with a browser (role, style, sounds like, search, favourites), your own categories, and sharing as one file or a short text
+- 1,287 presets in eight categories with a browser (role, style, sounds like, search, favourites), your own categories, and sharing as one file or a short text
 - A keyboard under the window for the mouse, with pitch and mod wheels; the mod wheel opens the filter or adds vibrato
 - Undo for everything
 - Mono, legato and poly modes, three LFOs that can follow the song or rise once and land on the bar, a vibrato that comes in late, a pump on the finished sound, envelopes up to 60 seconds, per-note expression and MPE controllers in the VST3

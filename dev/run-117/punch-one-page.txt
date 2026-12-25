@@ -1,0 +1,8 @@
+Straight Saw|saw four|A low riff at 130, dry, a kick joins|One saw and nothing else: no filter, no effects. First our plain saw as it is today, then the new Punch Saw. This is the base for the others.|Plain saw;Punch Saw
++Torque|belt three|A bass line, then with a kick|The Punch Saw made dirty: bite in the stroke, which snaps shut and leaves a growl.
++Raw Nerve|saw four|The same low riff, a kick joins|One saw driven hard, with an octave above it and grit in the note itself.
++Full Tilt|bass deep|A slow bass line|Three saws that hold their stroke and then fall: the decay curve to the right.
++Snap Stack|saw chops|Short chords at 128|Seven punchy saws, all of them there from the first sample.
++Tight Rope|pluck line|A line at 124|A tight pluck: the decay curve to the left, so the filter shuts at once and leaves a small tail.
++Matchstick|pluck chords|Short chords at 120|A tight pluck for chords: it holds for a moment and is then gone.
++Pin Drop|sub roll|A rolling bass at 128|A tight plucked bass.

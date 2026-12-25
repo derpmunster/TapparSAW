@@ -1,0 +1,11 @@
++Glass Flute|lead slow|A slow melody|Nearly a pure tone, with its octave.
++Wood Whisper|house melody two|A house melody, then drums|A dark triangle, soft and close.
++Copper Reed|lead slow|The same slow melody|Fuller and brighter than Late Reed, with less grit.
++Low Hollow|power four|A riff in fifths|A square an octave down, woody and dark.
++Tin Reed|lead trance|A melody at 136|Thin and cutting, two narrow pulses.
++Reed Stabs|soul|Chords at 96|Hollow squares, short and warm.
++Pipe Stabs|pluck chords|Short chords at 120|Triangles with an octave, soft at the start and quickly gone.
++Air Columns|pad long|Four long chords|Triangles and pulses in a big, light hall.
++Reed Mist|soft|Two bars for every chord|Hollow and dark, the pulse width moves slowly.
++Whistle Steps|one key twice|One key held, the pattern plays|A light pattern with room between the notes.
++Reed Cellar|bass deep|A low line at 118|A hollow square with a clean low end.

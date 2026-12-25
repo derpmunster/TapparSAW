@@ -105,6 +105,7 @@ int main(int argc, char** argv) {
     { std::ifstream in("tests/state-19.bin", std::ios::binary); std::vector<uint8_t> v((std::istreambuf_iterator<char>(in)), {}); if (v.empty()) printf("      (no tests/state-19.bin here)\n");
       else { const int32_t n = (int32_t)v.size(); v.insert(v.begin(), (const uint8_t*)&n, (const uint8_t*)&n + 4); openProject(v); const bool other = project() != first; on(0, 60); const double loud = render(100); off(0); render(400); check(other && loud > .001, "a project of version 1.9 opens and plays"); openProject(first); } }
 
+    [[NSUserDefaults standardUserDefaults] setObject:[NSNumber numberWithInt:0] forKey:@"TapparSAW.Preset list"]; // the lower window, on any screen
     // FL's window: a view of its own, into which the plugin puts its view
     NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 20, 1180, 820) styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]; [w makeKeyAndOrderFront:nil];
     NSView* parent = [[[NSView alloc] initWithFrame:NSMakeRect(10, 10, 1120, 780)] autorelease]; [[w contentView] addSubview:parent];

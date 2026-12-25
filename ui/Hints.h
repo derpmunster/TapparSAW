@@ -66,6 +66,10 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Close over the strings, at the player's ears, by the open lid or across the room. The nearer, the more fingers and felt you hear",
     L"The last two beats of every 2, 4 or 8 bars go their own way: octaves, a roll, slides, then a short breath. They use only the pattern's own notes",
     L"How slowly LFO 1 comes in over each note. A held note then gets its vibrato late, as a singer's does, and quick notes stay straight. 0 is at once",
+    L"How the filter's attack bends: to the left it creeps up and then leaps, to the right it is up almost at once. The attack takes as long as before",
+    L"How the filter's decay bends: to the left it drops at once and leaves a long tail, to the right it holds and then falls. The decay takes as long as before",
+    L"How the loudness's attack bends: to the left it creeps up and then leaps, to the right it is up almost at once. The attack takes as long as before",
+    L"How the loudness's decay bends: to the left it drops at once and leaves a long tail, to the right it holds and then falls. The decay takes as long as before",
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.

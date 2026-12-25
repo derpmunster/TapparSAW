@@ -9,7 +9,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(roo
 exe = '/tmp/character'
 subprocess.run(['g++', '-std=c++17', '-O2', '-w', '-I.', 'dev/bench/character.cpp', 'engine/Imprints.cpp', 'engine/Bodies.cpp', 'engine/AudioFile.cpp', '-lpthread', '-o', exe], check=True)
 lanes = 4; head = 'name,cat,seq,centroid,side,motion,dirt,attack,stand'.split(','); kept = '/tmp/character-rows.json'
-sources = ['dev/bench/character.cpp'] + sorted('engine/' + f for f in os.listdir('engine') if f not in ('Presets.h', 'PresetTags.h', 'PresetCharacter.h')); engine = hashlib.md5(b''.join(open(f, 'rb').read() for f in sources)).hexdigest()
+sources = ['dev/bench/character.cpp'] + sorted('engine/' + f for f in os.listdir('engine') if f not in ('Presets.h', 'PresetTags.h', 'PresetCharacter.h', 'Browse.h', 'Note.h')); engine = hashlib.md5(b''.join(open(f, 'rb').read() for f in sources)).hexdigest()
 text = [l for l in open('engine/Presets.h', encoding='utf-8').read().split('\n') if re.match(r'\s*\{\d+, \d+, "', l)]; old = json.load(open(kept)) if os.path.exists(kept) else {}; old = old.get('rows', {}) if old.get('engine') == engine else {}
 def play(*a): return [l for l in subprocess.run([exe, *map(str, a)], capture_output=True, text=True, check=True).stdout.splitlines() if not l.startswith('name,')]
 fresh = [i for i, l in enumerate(text) if i and l not in old] # the first is Init, which is not measured

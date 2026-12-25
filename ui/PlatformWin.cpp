@@ -204,6 +204,7 @@ std::unique_ptr<Microphone> Microphone::start() { auto m = std::make_unique<WinM
 namespace platform {
 int setting(const char* n, int def) { DWORD v = (DWORD)def, s = sizeof v; RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", w16(n).c_str(), RRF_RT_REG_DWORD, nullptr, &v, &s); return (int)v; }
 void remember(const char* n, int value) { DWORD v = (DWORD)value; RegSetKeyValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", w16(n).c_str(), REG_DWORD, &v, sizeof v); }
+int displayHeight() { return GetSystemMetrics(SM_CYSCREEN); }
 int displayPercent() { UINT dpi = 96; if (auto f = (UINT(WINAPI*)())(void*)GetProcAddress(GetModuleHandleW(L"user32"), "GetDpiForSystem")) dpi = f(); return (int)(dpi * 100 / 96); }
 uint32_t ticks() { return GetTickCount(); }
 std::vector<std::string> midiInputs() { std::vector<std::string> v; for (UINT i = 0, n = midiInGetNumDevs(); i < n; ++i) { MIDIINCAPSW c{}; if (midiInGetDevCapsW(i, &c, sizeof c) == MMSYSERR_NOERROR) v.push_back(u8(c.szPname)); } return v; }

@@ -79,6 +79,7 @@ namespace platform {
 int setting(const char* name, int otherwise);
 void remember(const char* name, int value);
 int displayPercent();
+int displayHeight(); // of the main display, in the pixels a window is measured in
 uint32_t ticks(); // ms
 std::string documents();
 std::wstring fromHost(const char* text); // a host's own words, in whatever language it runs: UTF-8, or else the system's old letters

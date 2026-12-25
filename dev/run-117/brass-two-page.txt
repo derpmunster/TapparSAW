@@ -1,0 +1,13 @@
++Gold Stack|saw chops|Short chords at 128|Bright, with a fifth on top, for a drop.
++Night Shift Stab|soul|Chords at 96|Dark and round, no brightness even when played hard.
++Disco Section|house stabs|Short notes at 123|Short, light and a little cheeky, for the off-beats.
++Arena Brass|saw wall|Chords at 130|The big one of the eighties: two pulses whose width moves, and a saw.
++Low Furnace|bass slow|A slow low line|A bass that growls open and closes again.
++Offbeat Section|one key twice|One key held, the pattern plays|Three short notes off the beat, and that is all.
++Fanfare Steps|chip pattern|One key held, the pattern plays|Root and fifth, simple and proud.
++Solar Horn|lead slow|A slow melody|One soft saw, round as a horn far away.
++Muted Neon|house melody two|A house melody, then drums|Narrow, through a band-pass, like a mute in the bell.
++Iron Fanfare|lead trance|A melody at 136|Hard and driven, for a drop.
++Bronze Sky|pad long|Four long chords|Warm and slow, the filter moves over four bars.
++Low Sun|soft|Two bars for every chord|Dark and close, nearly a choir.
++Brass Ascent|one key long|One long note|A riser: the filter opens and the note climbs for four bars.

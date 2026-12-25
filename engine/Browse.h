@@ -3,6 +3,7 @@
 #pragma once
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -14,9 +15,11 @@
 namespace engine {
 
 // Character words (since 1.11), from measuring the sound (dev/bench/character.cpp), never from guessing.
-inline const char* const kTraits[] = {"Dark", "Bright", "Wide", "Moving", "Dirty", "Punchy", "Soft"};
+inline const char* const kTraits[] = {"Dark", "Bright", "Wide", "Moving", "Dirty", "Punchy", "Soft",
+                                       "Warm", "Clear", "Steady", "Gritty", "Clean", "Spacious"}; // since 1.17, so that every preset has some
 constexpr int kNumTraits = (int)(sizeof kTraits / sizeof kTraits[0]);
-enum Trait { TDark, TBright, TWide, TMoving, TDirty, TPunchy, TSoft };
+enum Trait { TDark, TBright, TWide, TMoving, TDirty, TPunchy, TSoft, TWarm, TClear, TSteady, TGritty, TClean, TSpacious };
+inline constexpr int kTelling[] = {TDirty, TMoving, TWide, TPunchy, TSoft, TBright, TDark, TWarm, TGritty, TSpacious, TClear, TSteady, TClean}; // which to name first where there is room for two
 // The words a measurement earns (tools/character_111.py has the marks). Brightness is ranked within the preset's role, so a bright
 // bass is bright for a bass: the darkest and brightest fifth of each. Width, movement, dirt and punch use fixed marks.
 inline uint32_t traitsOf(const Character& c) {
@@ -24,6 +27,7 @@ inline uint32_t traitsOf(const Character& c) {
     if (c.bright <= 20) t |= 1u << TDark; if (c.bright >= 80) t |= 1u << TBright;
     if (c.wide >= 60) t |= 1u << TWide; if (c.motion >= 60) t |= 1u << TMoving; if (c.dirt >= 70) t |= 1u << TDirty;
     if (c.punch >= 75) t |= 1u << TPunchy; if (c.punch <= 20) t |= 1u << TSoft;
+    if (c.bright > 20 && c.bright <= 45) t |= 1u << TWarm; if (c.bright >= 55 && c.bright < 80) t |= 1u << TClear; if (c.motion <= 12) t |= 1u << TSteady; if (c.dirt >= 25 && c.dirt < 70) t |= 1u << TGritty; if (c.dirt == 0) t |= 1u << TClean;
     return t;
 }
 
@@ -124,6 +128,12 @@ inline const Character* builtInCharacter(int preset) {
     }();
     return preset >= 0 && preset < kNumPresets ? all[preset] : nullptr;
 }
+// What the measuring can't tell apart (1.17): a note that only dies away is not a moving one, and a pure tone's few new overtones are not dirt.
+inline void settle(int preset, uint32_t& traits) {
+    float v[NumParams]; applyPreset(preset, [&](int p, float x) { v[p] = toReal(p, x); });
+    if (v[InsModel] > .5f) return; const bool moves = v[SeqOn] > .5f || v[MMode] > .5f || v[LFilter] > .05f || v[LPitch] > 20 || v[LPwm] > .1f || v[PhMix] > .15f || (v[L2To] > .5f && std::fabs(v[L2Amt]) > .05f) || (v[L3To] > .5f && std::fabs(v[L3Amt]) > .05f) || v[AAtt] > 400 || v[FAtt] > 400;
+    if (v[ASus] < .1f && !moves) traits &= ~(1u << TMoving); if (v[DistMix] * v[DistDrive] < .06f && v[FDrive] < .35f && traits >> TDirty & 1) traits = (traits & ~(1u << TDirty)) | 1u << TGritty;
+}
 // The tags of a built-in preset: role and pattern from the preset, styles and likeness from PresetTags.h, character from PresetCharacter.h.
 inline const Tags& builtInTags(int preset) {
     static const std::vector<Tags> all = [] {
@@ -132,6 +142,8 @@ inline const Tags& builtInTags(int preset) {
             for (const auto& t : kPresetTags) if (!std::strcmp(t.name, kPresets[i].name)) { v[i] = parseTags(t.tags); break; }
             v[i].role = kPresets[i].category; v[i].sequence = kPresets[i].sequence;
             if (const Character* c = builtInCharacter(i)) v[i].traits = traitsOf(*c);
+            for (const auto& kv : kPresets[i].set) if ((kv.first == RvMix && kv.second >= .28f) || (kv.first == DlMix && kv.second >= .25f)) v[i].traits |= 1u << TSpacious;
+            settle(i, v[i].traits);
         }
         return v;
     }();

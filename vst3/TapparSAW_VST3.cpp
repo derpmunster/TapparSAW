@@ -12,6 +12,7 @@
 #include "public.sdk/source/common/pluginview.h"
 #include "public.sdk/source/main/moduleinit.h"
 #include "public.sdk/source/main/pluginfactory.h"
+#include "../engine/Fingers.h"
 #include "../ui/Controls.h"
 #include "../ui/Panel.h"
 #include <chrono>
@@ -22,7 +23,7 @@ using namespace Steinberg::Vst;
 using engine::Synth;
 
 static const FUID kUID(0x5A1D7C3E, 0x94B24F60, 0xA7E3518C, 0x2F6D09B1); // never change: projects find the plugin by it
-enum : ParamID { kBend = 1000, kWheel, kPedal, kProgram, kCC = 2000 }; // kCC + 0 to 127
+enum : ParamID { kBend = 1000, kWheel, kPedal, kProgram, kCC = 2000, kFinger = 2200 }; // kCC + 0 to 127; kFinger + 3 x MIDI channel + bend, slide or pressure, for the channels 2 to 16 (counted from 0)
 
 #if SMTG_OS_WINDOWS
 extern void* moduleHandle;
@@ -68,6 +69,7 @@ public:
         parameters.addParameter(STR16("Sustain Pedal"), nullptr, 0, 0, ParameterInfo::kIsHidden, kPedal);
         parameters.addParameter(STR16("MIDI Program"), nullptr, 127, 0, ParameterInfo::kIsHidden, kProgram); // program change up or down steps through the presets
         for (int i = 0; i < 128; ++i) { char t[16]; std::snprintf(t, sizeof t, "MIDI CC %d", i); String128 name; UString(name, 128).fromAscii(t); parameters.addParameter(name, nullptr, 0, 0, ParameterInfo::kIsHidden, kCC + i); } // knobs and faders of a controller come in through these
+        for (int i = 0; i < 45; ++i) { static const char* const k[3] = {"Bend", "Slide", "Pressure"}; char t[24]; std::snprintf(t, sizeof t, "%s channel %d", k[i % 3], i / 3 + 2); String128 name; UString(name, 128).fromAscii(t); parameters.addParameter(name, nullptr, 0, i % 3 == 0 ? .5 : i % 3 == 1 ? 64 / 127. : 0, ParameterInfo::kIsHidden, kFinger + 3 + i); } // an MPE controller's fingers (1.17)
         // A host may hand over only what a plugin asks for, and Steinberg's do. Nobody asked until 1.16: there was no tempo and no place in the song for patterns, echoes, LFOs and phrases there
         processContextRequirements.needTempo().needTransportState().needProjectTimeMusic().needCycleMusic();
         controls::refresh(false);
@@ -92,7 +94,7 @@ public:
         bool open() const { return k < count; }
         void next() { was = at; from = to; ParamValue v = to; while (++k < count && q->getPoint(k, at, v) != kResultOk) {} to = (float)v; }
     };
-    static constexpr int kLines = engine::NumParams + 160, kPiece = 128; // a moving knob is set anew every 128 samples, and the engine glides between them
+    static constexpr int kLines = engine::NumParams + 200, kPiece = 128; // a moving knob is set anew every 128 samples, and the engine glides between them
     Line lines[kLines]; uint32_t blocks = 1, movedIn[engine::NumParams] = {};
 
     // What the window turns comes back from the host with a later block, like automation. The synth has had it since, and maybe something newer. Until 1.16 a knob turned quickly went back and forth a little, and of two
@@ -128,8 +130,9 @@ public:
         else if (id == kProgram) ins.steps += programs.turn((int)std::lround(v * 127));
         else if (id == kCC + 120) { ins.synth.silence(); for (auto& n : notes) n = {}; ins.unlight(); } // all sound off, a host's panic button: echoes and a phrase on Play too. This one, all notes off and the rest of reset controllers as in the app since 1.17
         else if (id == kCC + 123) { for (int i = 0; i < Synth::kVoices; ++i) if (notes[i].held || notes[i].sustained) { notes[i].held = notes[i].sustained = false; ins.synth.noteOff(i); } ins.unlight(); } // all notes off
-        else if (id == kCC + 121) { ins.synth.setBend(0); ins.synth.setWheel(0); ins.synth.resetControllers(); pedal(false); } // reset controllers
-        else if (id >= kCC && id < kCC + 128) { const int cc = (int)(id - kCC); if (!knob(cc, v, d) && (cc == 2 || cc == 11)) ins.synth.setExpression(cc, v); } // breath and expression play the real instruments softer and louder
+        else if (id == kCC + 121) { ins.synth.setBend(0); ins.synth.setWheel(0); ins.synth.resetControllers(); pedal(false); for (auto& f : fingers.of) f = {}; } // reset controllers
+        else if (id >= kCC && id < kCC + 128) { const int cc = (int)(id - kCC); if (speaksMpe(cc, v)) return; if (!knob(cc, v, d) && (cc == 2 || cc == 11)) ins.synth.setExpression(cc, v); } // breath and expression play the real instruments softer and louder
+        else if (id >= kFinger + 3 && id < kFinger + 48) { const int ch = (int)(id - kFinger) / 3, what = (int)(id - kFinger) % 3; if (ins.mpe) finger(ch, what, v); else if (what == 0) turn(kBend, v, d); else if (what == 1) turn(kCC + engine::Fingers::kSlide, v, d); }
     }
     void play(const Event& e) {
         if (e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0) noteOn(e.noteOn.channel, e.noteOn.pitch, e.noteOn.noteId, e.noteOn.velocity, e.noteOn.tuning);
@@ -191,8 +194,9 @@ public:
         if (componentHandler) componentHandler->restartComponent(kParamValuesChanged | (other ? kParamTitlesChanged : 0));
         return kResultOk;
     }
-    tresult PLUGIN_API getMidiControllerAssignment(int32 bus, int16, CtrlNumber c, ParamID& id) override {
+    tresult PLUGIN_API getMidiControllerAssignment(int32 bus, int16 channel, CtrlNumber c, ParamID& id) override {
         if (bus != 0) return kResultFalse;
+        if (engine::Fingers::has(channel)) if (const int what = c == kPitchBend ? 0 : c == engine::Fingers::kSlide ? 1 : c == kAfterTouch ? 2 : -1; what >= 0) { id = kFinger + 3 * channel + what; return kResultTrue; } // (1.17)
         switch (c) {
             case kPitchBend: id = kBend; return kResultTrue;
             case kCtrlModWheel: id = kWheel; return kResultTrue;
@@ -252,9 +256,10 @@ private:
     void noteOn(int ch, int pitch, int id, float vel, float cents) {
         vel = std::min(vel, 1.f); if (!(std::fabs(cents) < 12000)) cents = 0;
         engine::VoiceInput in; in.pitchCents = 100.f * std::clamp(pitch, 0, 127) + cents; in.gainL = in.gainR = .15f + .65f * vel * vel; in.velocity = vel;
+        const engine::VoiceInput key = in; if (ins.mpe && fingers.has(ch)) { fingers.land(ch); in = fingers.hold(key, ch); } // what came before the note belongs to it
         int v = ins.synth.noteOn(in);
         if (v < 0) { ins.synth.kill(ins.synth.quietest()); v = ins.synth.noteOn(in); }
-        if (v >= 0) notes[v] = {ch, pitch, id, true, false, in, in, ++struck};
+        if (v >= 0) notes[v] = {ch, pitch, id, true, false, key, in, ++struck};
         ins.light(pitch, true); // for the window's keyboard
     }
     void express(const NoteExpressionValueEvent& e) {
@@ -266,6 +271,14 @@ private:
             else if (e.typeId == kPanTypeID) { n.now.gainL = n.base.gainL * std::min(1.f, 1 - x); n.now.gainR = n.base.gainR * std::min(1.f, 1 + x); }
             ins.synth.setInput(i, n.now);
         }
+    }
+    void finger(int ch, int what, float v) { // an MPE controller's finger moves its own note, as long as its key is down
+        auto& f = fingers.of[ch]; if (what == 0) f.bend = (v - .5f) * 2; else (what == 1 ? f.slide : f.press) = v;
+        for (int i = 0; i < Synth::kVoices; ++i) { Note& n = notes[i]; if (n.channel != ch || !n.held || !ins.synth.active(i)) continue; const engine::VoiceInput h = fingers.hold(n.base, ch); n.now.pitchCents = h.pitchCents; n.now.modX = h.modX; ins.synth.setInput(i, n.now); }
+    }
+    bool speaksMpe(int cc, float v) { // Ableton Live says so when Enable MPE Mode is chosen in the plugin's menu there, some controllers when they are switched on. A project from before 1.17 waits for the menu here
+        const int is = fingers.says(cc, (int)std::lround(v * 127), blocks); if (is < 0 || !ins.synth.taps) return false;
+        ins.mpe = is > 0; return true;
     }
     void press(int ch, int pitch, int id, float amount) { // key pressure opens the filter. FL Studio can send a note's Mod X this way
         if (amount != amount) return; amount = std::clamp(amount, 0.f, 1.f);
@@ -288,7 +301,7 @@ private:
         if (!down) for (int i = 0; i < Synth::kVoices; ++i) if (notes[i].sustained) { notes[i].sustained = false; ins.synth.noteOff(i); }
     }
 
-    std::recursive_mutex m; engine::Instrument ins; Note notes[Synth::kVoices]; uint32_t struck = 0; bool pedalDown = false; engine::KnobPickup pickup; engine::ProgramSteps programs;
+    std::recursive_mutex m; engine::Instrument ins; Note notes[Synth::kVoices]; uint32_t struck = 0; bool pedalDown = false; engine::Fingers fingers; engine::KnobPickup pickup; engine::ProgramSteps programs;
 };
 
 #if SMTG_OS_WINDOWS

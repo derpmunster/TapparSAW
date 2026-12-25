@@ -40,6 +40,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | The standalone app plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again | Standalone app |
 | Patterns, arpeggios, synced echoes, LFOs and phrases follow the song's tempo also in programs that hand it over only when a plug-in asks for it, as Cubase, Nuendo and Dorico may | VST3 |
 | Music programs that show a picture of each instrument in their list, as Cubase does, find one of the window | VST3 |
+| MPE controllers, which feel each finger by itself, bend, press and slide each note alone in every program that passes them on, and in the standalone app. Until now that worked only in programs that turn them into note expression; in the others one finger's bend moved every note | VST3, standalone app |
 | The lists of presets and phrases move with a laptop's touchpad. On a Mac's trackpad they go with your fingers, two fingers up turn a knob up, and a knob stays where you leave it | everywhere |
 
 ## Lists and numbers that are longer now
@@ -154,6 +155,16 @@ While your song plays, the pump follows the song's beat, wherever your first not
 A knob on a keyboard sends 127 steps for its whole turn. TapparSAW joins them, so a slow sweep of **Cutoff** has no steps in it. A single large change, such as a jump you draw in automation, counts at once.
 
 In a music program that uses the VST3, automation follows the line you drew, whatever the program's buffer size, also when you export a song. The sustain pedal counts at its exact moment, so a quick change of pedal between two chords is heard.
+
+## MPE controllers (in "Playing it in other DAWs": the row "Per-note expression" of table .57251, then a paragraph after that table; and a new row in the table of settings, .60044, after "Mod wheel")
+
+| Per-note expression | Bends, brightens or pans single notes inside a chord, from the note expression editors of DAWs that support VST3 note expression and from MPE controllers, see below |
+
+**MPE controllers** feel each finger by itself. Moved sideways, a finger bends its own note, up to 48 semitones, which is how these controllers come set. Pressed harder, it opens the filter for that note. Moved along the key, it opens or closes it from where the finger landed. The wheel of the keyboard still bends all notes.
+
+A DAW that turns such a controller into note expression, as Cubase can, needs nothing here. In Ableton Live, choose **Enable MPE Mode** in the menu of TapparSAW's device. In the standalone app, and in any other program where one finger's bend moves every note, choose **Settings > MPE controller**.
+
+| MPE controller | In the VST3 and the standalone app: each finger of an MPE controller bends, presses and slides its own note. Ableton Live switches it on by itself. Saved with the project |
 
 ## Up to 48 notes (at the end, instead of the sentence "Up to 48 notes sound at once"; in .13934)
 

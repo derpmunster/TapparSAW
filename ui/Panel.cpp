@@ -1324,6 +1324,7 @@ private:
         std::vector<MenuItem> m;
         if (host.standalone()) { host.appMenu(m); wchar_t t[48]; std::swprintf(t, 48, L"Tempo: %g BPM...", std::round(host.tempo() * 10) / 10); m.push_back({7, t}); m.push_back(MenuItem::line()); }
         for (auto& i : {looks, size, controllerMenu(), MenuItem{6, L"Map controller knobs", ins.knobs}}) m.push_back(i); m.push_back(bend); m.push_back(wheel); // the keyboard's wheels are in every version since 1.6
+        if (host.usesPitchWheel()) m.push_back({8, L"MPE controller", ins.mpe}); // FL Studio gives each note its own bend by itself
         m.push_back({1, L"Multicore", ins.synth.isMulticore()}); m.push_back({2, L"Show hints", hints}); m.push_back(MenuItem::line()); { MenuItem o{5, L"Reset effects order"}; o.grayed = ins.synth.fxOrder() == kFxDefault; m.push_back(o); } m.push_back({3, L"Open preset folder"}); m.push_back({4, L"About TapparSAW"});
         const int r = popup(m, btn[BSettings]);
         if (r >= 20000) host.appPick(r); else if (r == 7) askTempo(); else if (r >= 2990) pickController(r); else if (r >= 500) once(BendRange, toNorm(BendRange, (float)(r - 500))); else if (r >= 100) resize(r);
@@ -1333,6 +1334,7 @@ private:
         else if (r == 2) { hints = !hints; platform::remember("Hints", hints); }
         else if (r == 5) { snapshot(); ins.synth.setFxOrder(kFxDefault); reorder(); host.stateChanged(); }
         else if (r == 6) mapKnobs(!ins.knobs);
+        else if (r == 8) { ins.mpe = !ins.mpe; host.stateChanged(); }
         else if (r == 3) platform::reveal(presetFolder());
         else if (r == 4) win->message(L"TapparSAW 1.17.0\n\nA free synth for FL Studio and VST3: big super saws, modelled pianos, brass and strings, and real instruments in Morph. MIT licence.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.\nTypeface: IBM Plex Sans Condensed, SIL Open Font License.");
         changed(); dirty();

@@ -94,7 +94,7 @@ public:
     double tempo() const override { return player.tempoNow(); }
     void setTempo(double t) override { player.tempo = t; platform::remember("App tempo", (int)std::lround(t * 10)); }
     bool midiClock() const override { return player.clockTempo() > 0; }
-    void playNote(int note, float vel) override { player.midi(vel > 0 ? 0x9F | note << 8 | std::clamp((int)std::lround(vel * 127), 1, 127) << 16 : 0x8F | note << 8); } // the window's keyboard, on a channel of its own
+    void playNote(int note, float vel) override { player.midi(Player::kWindow | (vel > 0 ? 0x90 | note << 8 | std::clamp((int)std::lround(vel * 127), 1, 127) << 16 : 0x80 | note << 8)); } // the window's keyboard, on a channel of its own
     int typingKeys() const override { return keysOn ? octave : -1; }
     int typingVelocity() const override { return keysOn ? kVelocities[velocity] : 0; }
     int typingSpan() const override { return kSpan; }

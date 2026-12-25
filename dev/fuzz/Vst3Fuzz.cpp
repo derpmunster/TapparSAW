@@ -47,11 +47,12 @@ struct Handler : IComponentHandler, IComponentHandler2 { // answers from inside 
 };
 
 static std::atomic<long> blocks{0}, notes{0}, turns{0};
-static ParamID someId(Dice& d) { return d.one(30) ? (ParamID)d.u() : d.one(8) ? (ParamID)(1000 + d.n(6)) : d.one(6) ? (ParamID)(2000 + d.n(130)) : (ParamID)d.n(NumParams + 2); }
+static ParamID someId(Dice& d) { return d.one(30) ? (ParamID)d.u() : d.one(8) ? (ParamID)(1000 + d.n(6)) : d.one(6) ? (ParamID)(2000 + d.n(130)) : d.one(5) ? (ParamID)(kFinger + d.n(50)) : (ParamID)d.n(NumParams + 2); }
 static void block(Plugin& p, Dice& d, std::atomic<int>& bad) {
     const int n = d.one(12) ? 0 : d.one(20) ? d.n(9000) : 1 + d.n(d.one(4) ? 1500 : 256); auto place = [&] { return d.one(25) ? (int32)d.u() : d.one(10) ? n + d.n(3) : d.n(n + 1); };
     Changes in, out; Events ev; ProcessContext c{}; ProcessData x{}; x.processMode = d.one(10) ? kOffline : kRealtime; x.symbolicSampleSize = kSample32; x.numSamples = d.one(200) ? -d.n(5) : n; out.full = d.one(9);
     if (d.one(3)) for (int k = d.one(12) ? d.n(500) : d.n(6); k > 0; --k) { auto q = std::make_unique<Queue>(); q->id = someId(d); q->deaf = d.one(30); for (int j = d.one(9) ? d.n(60) : 1 + d.n(3); j > 0; --j) q->p.push_back({place(), part(d)}); if (!d.one(12)) std::sort(q->p.begin(), q->p.end(), [](auto& a, auto& b) { return a.first < b.first; }); in.q.push_back(std::move(q)); ++turns; }
+    if (d.one(60)) { std::pair<int, int> rpn[3] = {{100, 6}, {101, 0}, {6, d.n(16)}}; std::swap(rpn[d.n(3)], rpn[d.n(3)]); const int32 at = place(); for (auto [cc, v] : rpn) { auto q = std::make_unique<Queue>(); q->id = kCC + cc; q->p.push_back({at, v / 127.}); in.q.push_back(std::move(q)); } } // an MPE controller says so, or takes it back
     in.more = d.one(40) ? 2 : 0; ev.deaf = d.one(40);
     if (d.one(4)) for (int k = d.one(20) ? d.n(200) : d.n(5); k > 0; --k) {
         Event e; std::memset(&e, 0, sizeof e); e.sampleOffset = place(); e.type = d.one(40) ? (uint16)d.u() : (uint16)(const int[]){Event::kNoteOnEvent, Event::kNoteOnEvent, Event::kNoteOffEvent, Event::kNoteOffEvent, Event::kNoteExpressionValueEvent, Event::kPolyPressureEvent, Event::kDataEvent, Event::kChordEvent}[d.n(8)];

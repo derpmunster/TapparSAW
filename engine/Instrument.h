@@ -21,6 +21,7 @@ struct Instrument {
     std::atomic<bool> newer{false};  // what was loaded comes from a later version and has something in it that this one doesn't know (1.17): the window says so once
     std::atomic<bool> knobs{false};  // the controller's knobs are mapped in this project (since 1.5): off until the user maps them
     std::atomic<bool> velocities{true}; // FL Studio plays a note as hard as its velocity says (1.16). Off in a sound saved before: it keeps the reading it was made with
+    std::atomic<bool> mpe{false};    // each finger of an MPE controller plays its note alone, see Fingers.h (1.17): the VST3's and the app's, saved with the project
     std::atomic<uint32_t> lit[4] = {}; // the keys held now, for the window's keyboard (since 1.6). Each version sets them as notes come and go
 
     std::atomic<int> steps{0};       // preset steps asked for by a controller's Next and Previous buttons (since 1.8): the window takes them, or the plugin itself while no window is open
@@ -93,7 +94,7 @@ struct Instrument {
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> o;
         auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
-        const int32_t head[4] = {0x57415354, 1, NumParams, (synth.isMulticore() ? 1 : 0) | (synth.leaning ? 2 : 0) | (knobs ? 4 : 0) | 8 | 16 | 32 | 64 | (synth.taps ? 128 : 0) | 256 | (velocities ? 512 : 0)}; // "TSAW", version; flag 8: the filter list of 1.10; flag 16: the instrument list of 1.12; flag 32: the distortion list of 1.13; flag 64: the instrument list of 1.16; flag 128: a quick tap sounds on every instrument (1.17); flag 256: the filter list of 1.17; flag 512: FL Studio's velocities read right (1.17)
+        const int32_t head[4] = {0x57415354, 1, NumParams, (synth.isMulticore() ? 1 : 0) | (synth.leaning ? 2 : 0) | (knobs ? 4 : 0) | 8 | 16 | 32 | 64 | (synth.taps ? 128 : 0) | 256 | (velocities ? 512 : 0) | (mpe ? 1024 : 0)}; // "TSAW", version; flag 8: the filter list of 1.10; flag 16: the instrument list of 1.12; flag 32: the distortion list of 1.13; flag 64: the instrument list of 1.16; flag 128: a quick tap sounds on every instrument (1.17); flag 256: the filter list of 1.17; flag 512: FL Studio's velocities read right (1.17); flag 1024: an MPE controller (1.17)
         put(head, sizeof head); put(name, sizeof name);
         for (int i = 0; i < NumParams; ++i) { const float v = synth.get(i); put(&v, 4); }
         auto putWave = [&](const WaveSlot& slot) {
@@ -153,7 +154,7 @@ struct Instrument {
             if (chopAt) { std::vector<int32_t> v(chopSize / 4); std::memcpy(v.data(), chopAt, v.size() * 4); if (v[0] > 0) c.fromInts(v.data() + 1, std::min<int>(v[0], (int)v.size() - 1)); }
             if (knobsOut) synth.setChops(c); else lend(c.on && c.lent && chopIsLick(c.chop) ? c.chop : -1, c); }
         if (multicoreOut) *multicoreOut = head[3] & 1;
-        if (knobsOut) *knobsOut = (head[3] & 4) != 0;
+        if (knobsOut) { *knobsOut = (head[3] & 4) != 0; mpe = (head[3] & 1024) != 0; }
         ++revision;
         return true;
     }

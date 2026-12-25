@@ -21,7 +21,7 @@ static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n"
 static const int slow = std::getenv("NB_SLOW") ? std::max(1, std::atoi(std::getenv("NB_SLOW"))) : 1; // only for niilbongo/dev/walls.sh, where everything takes many times as long
 static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:s * slow]]; }
 
-static float track[17][256][2]; static TFruityPlug* plug = nullptr; static TVoiceHandle handles[64]; static int changes = 0, lastChanged = -1, resizes = 0, presets = 0, locks = 0; static std::string hinted; static std::vector<TNoteParams> notes;
+static float track[17][256][2]; static void* rendering = nullptr; /* the buffer FL asks to be filled right now */ static TFruityPlug* plug = nullptr; static TVoiceHandle handles[64]; static int changes = 0, lastChanged = -1, resizes = 0, presets = 0, locks = 0; static std::string hinted; static std::vector<TNoteParams> notes;
 struct FL : TFruityPlugHost {
     intptr_t _stdcall Dispatcher(TPluginTag, intptr_t what, intptr_t, intptr_t value) override {
         if (what == FHD_SetNumPresets) presets = (int)value; else if (what == FHD_EditorResized) ++resizes;
@@ -44,7 +44,7 @@ struct FL : TFruityPlugHost {
     void _stdcall OnControllerChanged(TPluginTag, intptr_t, intptr_t) override {} void* _stdcall GetSendBuffer(intptr_t) override { return nullptr; }
     void _stdcall PlugMsg_Delayed(TPluginTag, intptr_t) override {} void _stdcall PlugMsg_Kill(TPluginTag, intptr_t) override {}
     void _stdcall GetSampleInfo(TSampleHandle, PSampleInfo) override {} void _stdcall DistWave_32FM(int, int, void*, int, float, float, float) override {}
-    void* _stdcall GetMixBuffer(int n) override { return n >= 1 && n <= 16 ? track[n] : nullptr; } void* _stdcall GetInsBuffer(TPluginTag, int) override { return nullptr; }
+    void* _stdcall GetMixBuffer(int) override { return rendering; } void* _stdcall GetInsBuffer(TPluginTag t, int n) override { return rendering && t == plug->HostTag && n >= 1 && n <= 16 ? track[n] : nullptr; } // as in FL Studio 2026: a pad whose sound goes to GetMixBuffer stays on the channel's own track
     bool _stdcall PromptEdit(int, int, char*, char*, int&) override { return false; } void _stdcall SuspendOutput() override {} void _stdcall ResumeOutput() override {}
     void _stdcall GetSampleRegion(TSampleHandle, int, PSampleRegion) override {}
     void _stdcall ComputeLRVol(float& l, float& r, float pan, float vol) override { l = vol * std::min(1.f, 1 - pan); r = vol * std::min(1.f, 1 + pan); }
@@ -71,7 +71,7 @@ static Kit kitOf(const std::vector<uint8_t>& v) { Kit k; if (v.size() > 4) loadK
 static float sum[17]; // what came out: 0 the channel's own track, then the mixer tracks after it
 static void render(int blocks) {
     for (float& s : sum) s = 0;
-    for (int b = 0; b < blocks; ++b) { std::memset(track, 0, sizeof track); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); for (auto& f : buf) sum[0] += std::fabs(f[0]) + std::fabs(f[1]); for (int t = 1; t < 17; ++t) for (auto& f : track[t]) sum[t] += std::fabs(f[0]) + std::fabs(f[1]); }
+    for (int b = 0; b < blocks; ++b) { std::memset(track, 0, sizeof track); float buf[256][2] = {}; int n = 256; rendering = buf; plug->Gen_Render((PWAV32FS)buf, n); rendering = nullptr; for (auto& f : buf) sum[0] += std::fabs(f[0]) + std::fabs(f[1]); for (int t = 1; t < 17; ++t) for (auto& f : track[t]) sum[t] += std::fabs(f[0]) + std::fabs(f[1]); }
 }
 static float hit(int key) { // a note of the piano roll at FL's default velocity, let go at once
     plug->Dispatcher(FPD_Flush, 0, 0); render(8); static TVoiceParams p; p = {}; p.InitLevels.Vol = 1; p.InitLevels.Pitch = key * 100.f; p.FinalLevels.Vol = .5510106f; p.FinalLevels.Pitch = (key - 60) * 100.f;

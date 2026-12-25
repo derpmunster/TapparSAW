@@ -57,7 +57,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"The order in which held keys take turns. Chord plays them all together", L"How many octaves the arpeggio climbs before it starts over",
     L"How many times each note plays before the next one", L"Keeps the arpeggio playing after you let go. The next chord replaces it, and stopping the song ends it",
     L"How the filter's drive colours the sound: Soft rounds it, Warm adds body, Bite adds edge, Fuzz breaks it up",
-    L"What the mod wheel does: Cutoff opens the filter, up to four octaves. Vibrato adds vibrato from LFO 1",
+    L"What the mod wheel does: Cutoff opens the filter, and brings vibrato where the filter is open already. Vibrato adds vibrato from LFO 1",
     L"A real instrument in place of Osc 1: pianos, electric pianos, guitars, plucked strings, brass, strings and woodwinds. Off plays Osc 1",
     L"The instrument's first knob", L"The instrument's second knob", L"The instrument's third knob", L"The instrument's fourth knob", L"The instrument's fifth knob", L"The instrument's sixth knob",
     L"How the guitar is tuned: standard, drop D with the low string down a tone for riffs on a low D, or DADGAD with the two top strings down too for drones",

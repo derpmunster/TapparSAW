@@ -211,3 +211,360 @@ Suspended Sky|Cutoff=1800|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|L3To=10|L3
 Velvet Fog|Cutoff=820|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|CMix=0.5|RvMix=0.334|RvSize=0.85|RvAir=0.7|VelFilter=0.3|RvDamp=0.1|LWave=1|LSync=3|LFilter=0.14|Trim=-1.4
 Pressure Front|Cutoff=900|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.34|CMix=0.35|DistMix=0.1|DistType=4|RvMix=0.317|RvAir=0.7|VelFilter=0.3|RvDamp=0.1|Trim=3.4
 Cloud Nine Saws|LWave=1|LSync=12|LFilter=0.3|Cutoff=3000|FEnv=0|O1Sep=0.6|O2Sep=0.5|NoiseLevel=0.01|ARel=1700|RvMix=0.317|RvAir=0.8|EHiG=-2|VelFilter=0.25|RvDamp=0.1|L2Rate=0.19|L2To2=4|L2Amt2=0.12|Trim=2.9
+Star Chaser|O1Level=0|O2Wave=1|O2PW=16|O2Oct=2|O2Level=1|O3Wave=1|O3PW=32|O3Oct=3|O3Fine=6|O3Level=0.31|Cutoff=1500|Reso=0.34|FEnv=0.4|FDec=130|FSus=0.05|FKey=0.6|AAtt=1|ARel=150|HiPass=240|L3To=17|L3Wave=4|L3Sync=10|L3Amt=0.45|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.3|DlMix=0.2|DlFilter=3|DlCut=800|RvMix=0.2|RvDamp=0.1|RvAir=0.8|E2G=0|Trim=12.0
+Cascade Run|O1Level=0|O2Wave=1|O2Oct=2|O2Level=0.85|O3Fine=-6|O3Level=0.35|LPwm=0.55|LRate=0.45|FType=1|Cutoff=1300|Reso=0.12|FEnv=0.32|FDec=240|FSus=0.15|AAtt=1|ADec=420|ASus=0.12|ARel=160|ChType=2|ChMix=0.55|HiPass=140|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.3|DlMix=0.14|DlFilter=3|DlCut=700|RvMix=0.18|RvDamp=0.1|RvAir=0.8|E2G=0|EHiG=0|Trim=3.4
+Rising Arp|O1Voices=5|O1Detune=0.22|O1Stack=1|O1Level=0.9|O2Level=0|FType=13|Cutoff=800|Reso=0.36|FEnv=0.3|FDec=200|AAtt=1|ADec=320|ARel=170|HiPass=170|L2To=4|L2Wave=5|L2Sync=12|L2Amt=0.5|DlMix=0.18|DlFilter=3|DlCut=700|RvMix=0.2|RvDamp=0.1|RvAir=0.8|E2G=0|EHiG=0|Trim=8.1
+Sunset Arp|O1Wave=2|O1Voices=3|O1Detune=0.16|O2Oct=2|O2Level=0.32|FType=14|Cutoff=1000|Reso=0.2|FEnv=0.3|FDec=260|FSus=0.15|AAtt=3|ADec=620|ASus=0.15|ARel=240|ChType=5|ChMix=0.5|HiPass=100|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.22|DlTime=1|DlMix=0.18|DlFilter=3|DlCut=600|RvMix=0.24|RvDamp=0.1|RvAir=0.8|Trim=12.0
+Highway Lights|O1Level=0|O2Level=0.8|O3Wave=1|O3PW=38|O3Fine=8|O3Level=0.45|SubLevel=0.3|FType=0|Cutoff=1500|Reso=0.22|FEnv=0.42|FDec=110|FSus=0.25|FDriveType=1|AAtt=1|ASus=0.3|ARel=110|ChType=4|ChMix=0.45|HiPass=70|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.26|DlMix=0.12|DlFilter=3|DlCut=700|RvMix=0.12|RvDecay=1.8|RvDamp=0.1|RvAir=0.8|E2G=0|EHiG=0|Trim=7.3
+Waterfall Arp|MMode=0|O1Level=0|O2Level=0.8|O3Semi=7|O3Level=0.32|NoiseLevel=0.14|FType=8|Cutoff=3000|Reso=0.1|FEnv=0.3|FDec=70|FSus=0|FKey=0.5|AAtt=1|ADec=340|ARel=260|HiPass=300|DlMix=0.2|DlFilter=3|DlCut=1000|RvMix=0.34|RvDamp=0.05|RvAir=0.9|Trim=1.6
+Eternal Run|MMode=0|O1Level=0|O2Oct=2|O2Level=0.8|O3Wave=2|O3Oct=3|O3Level=0.55|FType=5|Cutoff=1200|Reso=0.15|FEnv=0.4|FDec=90|FSus=0.3|AAtt=1|ADec=220|ASus=0.4|ARel=120|ChMix=0.35|HiPass=110|DlMix=0.14|DlFilter=3|DlCut=700|RvMix=0.2|RvDamp=0.1|RvAir=0.8|Trim=10.5
+Comet Tail|O1Wave=0|O1Detune=0.12|O2Level=0|FType=3|Cutoff=1500|Reso=0.18|FEnv=-0.42|FSus=0|FKey=0.6|AAtt=1|ADec=1100|ASus=0|ARel=420|HiPass=90|DlMix=0.2|DlFilter=3|DlCut=1200|RvMix=0.26|RvDamp=0.05|RvAir=0.9|EHiG=-5|EHiF=6000|Trim=4.0
+Open Sky|O1Voices=9|O1Detune=0.4|O1Sep=0.5|O1Level=0.7|O2Oct=3|O2Level=0.2|O3Level=0|FType=8|Cutoff=3200|Reso=0.08|FEnv=0.2|FDec=600|FSus=0.3|AAtt=5|ADec=1300|ARel=700|HiPass=420|DlMix=0.14|DlFilter=3|DlCut=900|RvMix=0.36|RvDamp=0.05|RvAir=0.9|Trim=6.9
+Morning Star|O1Voices=5|O1Detune=0.2|O1Level=0.8|O2Level=0|FType=18|Cutoff=3600|Reso=0.4|FEnv=0.3|FDec=220|FSus=0|FKey=0|AAtt=1|ADec=460|ARel=200|HiPass=160|DistMix=0|DlMix=0.18|DlFilter=3|DlCut=700|RvMix=0.24|RvDamp=0.1|RvAir=0.8|Trim=9.5
+Silver Rain|O1Level=0|O2Wave=0|O2Level=1|O3Wave=1|O3PW=25|O3Oct=3|O3Fine=9|O3Level=0.57|FType=9|Cutoff=1250|Reso=0.5|FEnv=0.45|FDec=90|FSus=0|FKey=0.7|AAtt=1|ADec=200|ARel=160|HiPass=200|DistMix=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.26|DlTime=1|DlFeed=0.5|DlFilter=3|DlCut=1000|RvMix=0.28|RvDamp=0.05|RvAir=0.9|E2F=4500|E2G=-6.5|EHiF=9000|EHiG=-3|CMix=1|C1Ratio=1|C2Ratio=1|C3Ratio=1|COut=2.5|Trim=12.0
+Trance Bassline|Pattern=. 0 0! 0 . 0 0! 0 . 0 0! 0 . 12 0! 0|Cutoff=540|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=0.06|RvDecay=1.4|RvSize=0.7|RvAir=0.95|RvDamp=0.1|Trim=2.2
+Octave Disco|Cutoff=300|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=0.06|RvDecay=1.4|RvSize=0.7|RvAir=0.95|RvDamp=0.1|Trim=7.3
+Offbeat Bounce|Cutoff=190|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=0.06|RvDecay=1.4|RvSize=0.7|RvAir=0.95|RvDamp=0.1|Trim=5.2
+Bass Chase|Cutoff=430|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.36|SeqFill=2|RvMix=0.06|RvDecay=1.4|RvSize=0.7|RvAir=0.95|RvDamp=0.1|Trim=0.7
+Night Arp Bass|Cutoff=620|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|DlMix=0.14|SeqFill=2|Trim=8.4
+Uplift Two|Cutoff=1820|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|O1Sep=0.5|DlMix=0.16|DlFilter=3|DlCut=600|RvAir=0.8|SeqFill=2|RvDamp=0.1|RvMix=0.282|Trim=4.5
+Rave Riff|Cutoff=1610|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DistMix=0.18|DlMix=0.14|DlFilter=3|DlCut=700|RvAir=0.8|SeqFill=2|RvDamp=0.1|RvMix=0.22|Trim=2.6
+Chord Runner|O1Stack=9|Cutoff=2030|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|RvAir=0.8|SeqFill=2|RvDamp=0.1|RvMix=0.22|Trim=2.9
+Euro Riff|Cutoff=1960|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.475|O1Sep=0.5|DlMix=0.15|DlFilter=3|DlCut=700|RvAir=0.8|SeqFill=2|RvDamp=0.1|RvMix=0.176|BassMono=1|Trim=4.7
+Arcade Run|Cutoff=2900|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|Trim=-0.6
+Disco Chops|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=0.06|RvDecay=1.4|RvSize=0.7|RvAir=0.95|RvDamp=0.1|Trim=-0.7
+Future Bounce|Cutoff=1600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|RvAir=0.8|SeqFill=2|RvDamp=0.2|RvMix=0.14|Trim=1.7
+Clean Arp|Cutoff=203|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|RvAir=0.8|SeqFill=2|RvDamp=0.1|RvMix=0.106|Trim=3.5
+Orbit Run|Cutoff=600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|O1Sep=0.5|DlMix=0.16|DlFilter=3|DlCut=600|RvAir=0.8|SeqFill=2|RvDamp=0.1|RvMix=0.264|Trim=8.5
+Horizon Run|Cutoff=413|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DlMix=0.18|RvAir=0.8|SeqFill=2|RvDamp=0.1|RvMix=0.264|Trim=4.3
+Hard Arp|Cutoff=245|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.495|DistMix=0.07|DlMix=0.14|SeqFill=2|Trim=2.4
+Gate Eighths|Cutoff=1800|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|O1Sep=0.5|DlMix=0.14|RvAir=0.8|RvDamp=0.1|RvMix=0.334|Trim=2.4
+Sidechain Wash|Cutoff=1600|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|RvAir=0.8|RvMix=0.352|RvDamp=0.1|Trim=4.4
+White Lift|FEnv=0|FAtt=0|Cutoff=2300|Reso=0.32|AAtt=40|ARel=260|HiPass=300|L2Wave=5|L2Sync=1|L2To=4|L2Amt=0.75|L2To2=7|L2Amt2=0.45|L3Wave=5|L3Sync=1|L3To=16|L3Amt=0.8|L3To2=19|L3Amt2=0.5|PhMix=0.25|PhRate=0.18|BassMono=1|Trim=8.5
+Saw Ascent|FEnv=0|FAtt=0|PEnv=0|Cutoff=2100|AAtt=40|ARel=260|DlFilter=3|DlCut=600|L2Wave=5|L2Sync=1|L2To=4|L2Amt=0.7|L2To2=1|L2Amt2=1|L3Wave=5|L3Sync=1|L3To=16|L3Amt=0.8|L3To2=9|L3Amt2=0.4|Trim=8.7
+Tension Spiral|FEnv=0|FAtt=0|PEnv=0|O1Oct=3|O2Oct=3|Cutoff=1900|AAtt=40|ARel=260|PhMix=0.3|L2Wave=5|L2Sync=1|L2To=4|L2Amt=0.65|L2To2=1|L2Amt2=1|L3Wave=5|L3Sync=1|L3To=16|L3Amt=0.8|L3To2=19|L3Amt2=0.5|Trim=1.1
+Gated Climb|FEnv=0|FAtt=0|PEnv=0|Cutoff=1700|AAtt=40|ARel=260|DlFilter=3|DlCut=600|LWave=5|LSync=1|LFilter=0.8|L3Wave=5|L3Sync=1|L3To=16|L3Amt=0.75|L3To2=1|L3Amt2=1|Trim=10.6
+Reverse Swell|FEnv=0|FAtt=0|Cutoff=1500|AAtt=40|L2Wave=5|L2Sync=2|L2To=4|L2Amt=0.6|L2To2=22|L2Amt2=0.2|L3Wave=5|L3Sync=2|L3To=16|L3Amt=0.94|RvMix=0.4|Trim=8.8
+Storm Front|FEnv=0|FAtt=0|Cutoff=1500|AAtt=40|ARel=260|L3Wave=5|L3Sync=1|L3To=4|L3Amt=0.8|L3To2=16|L3Amt2=0.85|Trim=4.0
+Laser Climb|FEnv=0|FAtt=0|PEnv=0|O1Oct=3|Cutoff=2200|Reso=0.5|AAtt=40|ARel=260|L2Wave=5|L2Sync=1|L2To=4|L2Amt=0.5|L2To2=1|L2Amt2=1|L3Wave=5|L3Sync=1|L3To=16|L3Amt=0.8|L3To2=21|L3Amt2=0.3|Trim=2.9
+Air Uplifter|FEnv=0|FAtt=0|Cutoff=2000|AAtt=40|ARel=260|PhMix=0.25|PhRate=0.2|L2Wave=5|L2Sync=1|L2To=4|L2Amt=0.7|L2To2=19|L2Amt2=0.5|L3Wave=5|L3Sync=1|L3To=16|L3Amt=0.8|L3To2=22|L3Amt2=0.3|Trim=-4.2
+Down Shifter|FEnv=0|PEnv=0|ASus=1|ADec=1000|Cutoff=1500|DlFilter=3|DlCut=600|L2Wave=5|L2Sync=2|L2To=4|L2Amt=-0.65|L2To2=1|L2Amt2=-1|L3Wave=5|L3Sync=2|L3To=16|L3Amt=-1|L3To2=22|L3Amt2=0.3|Trim=6.8
+Noise Fall|FEnv=0|ASus=1|ADec=1000|Cutoff=1700|PhMix=0.3|PhRate=0.18|L2Wave=5|L2Sync=2|L2To=4|L2Amt=-0.8|L3Wave=5|L3Sync=2|L3To=16|L3Amt=-1|L3To2=19|L3Amt2=0.4|Trim=5.1
+Falling Floor|FEnv=0|PEnv=0|ASus=1|ADec=1000|Cutoff=1200|L2Wave=5|L2Sync=2|L2To=4|L2Amt=-0.75|L2To2=1|L2Amt2=-1|L3Wave=5|L3Sync=2|L3To=16|L3Amt=-1|L3To2=15|L3Amt2=-0.4|Trim=4.4
++Acid Build|Kind=5|O1Voices=1|O1Detune=0|O1Mix=0|O1Width=0|O1Level=0.8|FType=19|FAtt=0|FKey=0|Glide=66|FSus=0|AAtt=2|ADec=900|ASus=0.2|ARel=14|VMode=2|BassMono=1|SeqOn=1|SeqRate=3|SeqGate=56|SeqFill=2|LowEnd=0.4|Cutoff=560|Reso=0.5|FEnv=0.32|FDec=240|FRel=240|VelFilter=0.66|FDrive=0.15|FDriveType=1|L2Wave=5|L2Sync=15|L2To=4|L2Amt=0.5|L2To2=5|L2Amt2=0.3|L3Wave=5|L3Sync=15|L3To=6|L3Amt=0.7|L3To2=16|L3Amt2=0.5|DlMix=0.05|DlFeed=0.36|DlTime=3|DlFilter=3|DlCut=800|RvMix=0.14|RvDecay=2.2|RvAir=0.95|RvSize=0.7|Pattern=0! 0 . 0 0! 0 12~ . 0! 0 . 0 0! 12 . 0|Trim=4.5
++Gate Build|Kind=5|O1Voices=9|O1Detune=0.3|O1Mix=0.8|O1Width=1|O1Sep=0.6|O1Level=1|O2Wave=0|O2Oct=1|O2Level=0.43|FType=4|Cutoff=1500|Reso=0.18|FEnv=0.12|FAtt=0|FDec=140|FSus=0|FRel=140|FKey=0.3|FDrive=0.15|VelFilter=0.3|AAtt=2|ADec=300|ASus=0.7|ARel=60|HiPass=150|BassMono=1|SeqOn=1|SeqRate=3|SeqGate=48|L2Wave=5|L2Sync=15|L2To=4|L2Amt=0.6|L2To2=7|L2Amt2=0.2|L3Wave=5|L3Sync=15|L3To=16|L3Amt=0.85|L3To2=22|L3Amt2=0.4|DlMix=0.12|DlFeed=0.4|DlTime=3|DlFilter=3|DlCut=700|RvMix=0.26|RvDecay=3|RvAir=0.8|RvSize=0.8|Pattern=0! 0- 0 0- 0! 0- 0 0- 0! 0- 0 0- 0! 0- 0 0|Trim=9.0
++Shaker Build|Kind=5|O1Level=0|NoiseLevel=1|FType=1|Cutoff=3200|Reso=0.2|FEnv=0.1|FAtt=0|FDec=50|FSus=0|FRel=50|FKey=0|FDrive=0.1|VelFilter=0.25|AAtt=1|ADec=75|ASus=0|ARel=40|HiPass=600|SeqOn=1|SeqRate=3|SeqGate=50|L2Wave=5|L2Sync=15|L2To=4|L2Amt=0.45|L2To2=7|L2Amt2=0.4|L3Wave=5|L3Sync=15|L3To=16|L3Amt=0.68|L3To2=22|L3Amt2=0.4|DlMix=0.08|DlFeed=0.3|DlTime=3|DlRoute=0|RvMix=0.24|RvDecay=2.2|RvAir=0.9|RvSize=0.7|Pattern=0! 0- 0 0- 0! 0- 0 0- 0! 0- 0 0- 0! 0- 0 0|Trim=11.0
+Trance Ladder|Cutoff=413|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.515|O1Sep=0.5|DlMix=0.16|DlFilter=3|DlCut=600|RvAir=0.8|RvDamp=0.1|RvMix=0.264|Trim=7.9
+# the hall with more air (round halls-one: New in seven of eight), for every clean synth sound that kept its old hall (tools/halls_117.py)
+Swirl Keys|RvDamp=.1|RvMix=0.2112
+Muted Brass Morph|RvDamp=.1|RvMix=0.1584
+Vintage Strings|RvDamp=.1|RvMix=0.1408
+Soft Brass|RvDamp=.1|RvMix=0.1408
+Glass Keys|RvDamp=.1|RvMix=0.2112
+Digital Piano|RvDamp=.1|RvMix=0.2112
+Robot Choir|RvDamp=.1|RvMix=0.1056
+Bowed Machine|RvDamp=.1|RvMix=0.3168
+Pipe Chamber|RvDamp=.1|RvMix=0.2816
+Reed Section|RvDamp=.1|RvMix=0.176
+Afro Chord|RvDamp=.1|RvMix=0.1936
+One Finger Rave|RvDamp=.1|RvMix=0.176
+Neo Soul Seven|RvDamp=.1|RvMix=0.176
+Wide Wide Comp|RvDamp=.1|RvMix=0.1232
+Organ Cathedral|RvDamp=.1|RvMix=0.2904
+Stacked Vowels|RvDamp=.1|RvMix=0.22
+Reed Organ Body|RvDamp=.1|RvMix=0.176
+Glass Harp|RvDamp=.1|RvMix=0.2816
+Bronze Hybrid|RvDamp=.1|RvMix=0.264
+String Body Saw|RvDamp=.1|RvMix=0.176
+Breathing Machine|RvDamp=.1|RvMix=0.2112
+Crystal Comp|RvDamp=.1|RvMix=0.1408
+Ocean Drive|RvDamp=.1|RvMix=0.1584
+Piano House Rhythm|RvDamp=.1|RvMix=0.176
+Detroit Parallel|RvDamp=.1|RvMix=0.22
+Minimal Blips|RvDamp=.1|RvMix=0.132
+Trance Organ Run|RvDamp=.1|RvMix=0.22
+Gong Stabs|RvDamp=.1|RvMix=0.264
+Organ Shuffle|RvDamp=.1|RvMix=0.1232
+Strings Pulse|RvDamp=.1|RvMix=0.1408
+Afro Call|RvDamp=.1|RvMix=0.1936
+Broken Keys|RvDamp=.1|RvMix=0.2112
+Gong Garden|RvDamp=.1|RvMix=0.3168
+House Minor Seven|RvDamp=.1|RvMix=0.1936
+Laser Choir Steps|RvDamp=.1|RvMix=0.264
+Gamelan Steps|RvDamp=.1|RvMix=0.2816
+Kalimba Motor|RvDamp=.1|RvMix=0.22
+Bowed Pulse|RvDamp=.1|RvMix=0.2816
+Classic Synth Brass|RvDamp=.1|RvMix=0.1144
+Eighties Synth Brass|RvDamp=.1|RvMix=0.176
+Whistle Glide|RvDamp=.1|RvMix=0.264
+G Whistle|RvDamp=.1|RvMix=0.1056
+Flute Lead|RvDamp=.1|RvMix=0.264
+Vocal Lead|RvDamp=.1|RvMix=0.176
+Fifth Lead|RvDamp=.1|RvMix=0.1936
+Phase Runner|RvDamp=.1|RvMix=0.1936
+Left Right Hero|RvDamp=.1|RvMix=0.176
+Minor Mode Lead|RvDamp=.1|RvMix=0.2464
+Stereo Whistle|RvDamp=.1|RvMix=0.22
+Solo Harmonica|RvDamp=.1|RvMix=0.1936
+Muted Horn Solo|RvDamp=.1|RvMix=0.2288
+Tenor Breath|RvDamp=.1|RvMix=0.22
+Flex Lead|RvDamp=.1|RvMix=0.22
+Bowed Lead|RvDamp=.1|RvMix=0.264
+Uplift Arp|RvDamp=.1|RvMix=0.264
+Glide Hook|RvDamp=.1|RvMix=0.22
+Siren Hook|RvDamp=.1|RvMix=0.2376
+Melancholy Run|RvDamp=.1|RvMix=0.2816
+Siren Alarm|RvDamp=.1|RvMix=0.2376
+Glass Melody|RvDamp=.1|RvMix=0.264
+Wah Phrase|RvDamp=.1|RvMix=0.176
+Triplet Anthem|RvDamp=.1|RvMix=0.1936
+Mainroom Sevens|RvDamp=.1|RvMix=0.1936
+Hyper Triplets|RvDamp=.1|RvMix=0.1936
+Gliding Giant|RvDamp=.1|RvMix=0.1936
+Zither Riff|RvDamp=.1|RvMix=0.1936
+Music Box Hook|RvDamp=.1|RvMix=0.2376
+Summer 1984|RvDamp=.1|RvMix=0.3344
+Glass Horizon|RvDamp=.1|RvMix=0.3696
+Sunrise Trance|RvDamp=.1|RvMix=0.2464
+Deep House Haze|RvDamp=.1|RvMix=0.308
+Choir Circuit|RvDamp=.1|RvMix=0.264
+Melodic Techno Veil|RvDamp=.1|RvMix=0.264
+Frozen Lake|RvDamp=.1|RvMix=0.396
+Wine Glass Morph|RvDamp=.1|RvMix=0.2992
+Wide Analogue|RvDamp=.1|RvMix=0.1936
+Trance Wash|RvDamp=.1|RvMix=0.3344
+Gong Cloud|RvDamp=.1|RvMix=0.3696
+Reed Air|RvDamp=.1|RvMix=0.2464
+Human Pad|RvDamp=.1|RvMix=0.352
+Male Choir|RvDamp=.1|RvMix=0.352
+Angel Choir|RvDamp=.1|RvMix=0.3256
+Digital Frost|RvDamp=.1|RvMix=0.396
+Crystal|RvDamp=.1|RvMix=0.396
+Submerged|RvDamp=.1|RvMix=0.3696
+Sweeping Phase|RvDamp=.1|RvMix=0.3344
+Resonant Drift|RvDamp=.1|RvMix=0.352
+Notch Dream|RvDamp=.1|RvMix=0.3696
+Hope|RvDamp=.1|RvMix=0.2992
+Quick Pad|RvDamp=.1|RvMix=0.176
+Octave Halo|RvDamp=.1|RvMix=0.3168
+Metal Haze|RvDamp=.1|RvMix=0.3696
+PWM Glow|RvDamp=.1|RvMix=0.352
+Breathing Giant|RvDamp=.1|RvMix=0.3344
+Three Choirs|RvDamp=.1|RvMix=0.352
+Octave Aurora|RvDamp=.1|RvMix=0.2816
+Glass Cathedral|RvDamp=.1|RvMix=0.396
+Glass Choir|RvDamp=.1|RvMix=0.3872
+Harmonium Dawn|RvDamp=.1|RvMix=0.3344
+Bronze Mist|RvDamp=.1|RvMix=0.396
+Pipe Garden|RvDamp=.1|RvMix=0.3696
+Aurora Supersaw|RvDamp=.1|RvMix=0.264
+First Snow|RvDamp=.1|RvMix=0.3256
+Endless Summer|RvDamp=.1|RvMix=0.2288
+Violet Sky|RvDamp=.1|RvMix=0.264
+Slow Bloom|RvDamp=.1|RvMix=0.264
+Satellite Drift|RvDamp=.1|RvMix=0.2992
+Morning Mist|RvDamp=.1|RvMix=0.3344
+Deep Horizon|RvDamp=.1|RvMix=0.264
+Prism Veil|RvDamp=.1|RvMix=0.264
+Trance Gate|RvDamp=.1|RvMix=0.3344
+Slow Tide|RvDamp=.1|RvMix=0.3696
+Breathing Chords|RvDamp=.1|RvMix=0.264
+Northern Pulse|RvDamp=.1|RvMix=0.3696
+Glitter Field|RvDamp=.1|RvMix=0.2992
+Bowed Motion|RvDamp=.1|RvMix=0.352
+Gate Triplet|RvDamp=.1|RvMix=0.3344
+Gate Syncopated|RvDamp=.1|RvMix=0.352
+Pump Quarter|RvDamp=.1|RvMix=0.22
+Pump Dark|RvDamp=.1|RvMix=0.3696
+Choir Steps|RvDamp=.1|RvMix=0.3168
+Tidal Fifths|RvDamp=.1|RvMix=0.22
+Frost Pulse|RvDamp=.1|RvMix=0.396
+Morph Breaths|RvDamp=.1|RvMix=0.3696
+Star Map|RvDamp=.1|RvMix=0.3256
+Machine Tide|RvDamp=.1|RvMix=0.352
+Seven Gates|RvDamp=.1|RvMix=0.3344
+Chord Tide|RvDamp=.1|RvMix=0.3696
+Pumping Aurora|RvDamp=.1|RvMix=0.308
+Morse Choir|RvDamp=.1|RvMix=0.352
+Glacier Steps|RvDamp=.1|RvMix=0.396
+Breath Pattern|RvDamp=.1|RvMix=0.352
+Slow Gamelan|RvDamp=.1|RvMix=0.3872
+Bowed Tides|RvDamp=.1|RvMix=0.352
+Gated Heaven|RvDamp=.1|RvMix=0.264
+Breathing Saws|RvDamp=.1|RvMix=0.2288
+Tidal Gate|RvDamp=.1|RvMix=0.264
+Polar Pulse|RvDamp=.1|RvMix=0.2816
+Trance Pluck|RvDamp=.1|RvMix=0.1936
+Tropical Flute Pluck|RvDamp=.1|RvMix=0.264
+Bell Digital|RvDamp=.1|RvMix=0.2816
+Muted Guitar Synth|RvDamp=.1|RvMix=0.1056
+Big Saw Pluck|RvDamp=.1|RvMix=0.1936
+Deep Chord Pluck|RvDamp=.1|RvMix=0.2816
+Koto Wire|RvDamp=.1|RvMix=0.1936
+Thumb Piano Morph|RvDamp=.1|RvMix=0.1936
+Clean Pluck|RvDamp=.1|RvMix=0.1056
+Short Pluck|RvDamp=.1|RvMix=0.088
+Long Pluck|RvDamp=.1|RvMix=0.2816
+Progressive Pluck|RvDamp=.1|RvMix=0.2816
+Square Pluck|RvDamp=.1|RvMix=0.1232
+Guitar Mute Clean|RvDamp=.1|RvMix=0.088
+Nylon|RvDamp=.1|RvMix=0.132
+Harp|RvDamp=.1|RvMix=0.2816
+Koto Bend|RvDamp=.1|RvMix=0.2288
+Kalimba|RvDamp=.1|RvMix=0.1936
+Wood Block|RvDamp=.1|RvMix=0.1232
+Glass Drop|RvDamp=.1|RvMix=0.2816
+Music Box|RvDamp=.1|RvMix=0.2992
+Church Bell|RvDamp=.1|RvMix=0.3344
+Steel Pan|RvDamp=.1|RvMix=0.2816
+Water Drop|RvDamp=.1|RvMix=0.2728
+Bubble|RvDamp=.1|RvMix=0.1408
+Pizzicato|RvDamp=.1|RvMix=0.2816|Trim=4.02
+Organ Pluck|RvDamp=.1|RvMix=0.1936
+Brass Pluck|RvDamp=.1|RvMix=0.1936|Trim=5.2
+Metal Pluck|RvDamp=.1|RvMix=0.176
+Prism Pluck|RvDamp=.1|RvMix=0.2464
+Minor Drop|RvDamp=.1|RvMix=0.2464
+Wide Mallet|RvDamp=.1|RvMix=0.2112
+Seventh Heaven Pluck|RvDamp=.1|RvMix=0.2816
+Squashed Echo|RvDamp=.1|RvMix=0.176
+Detuned Toybox|RvDamp=.1|RvMix=0.2816
+Stadium Pluck|RvDamp=.1|RvMix=0.2464
+Left Hand Right Hand|RvDamp=.1|RvMix=0.1232
+Silk Zither|RvDamp=.1|RvMix=0.264
+Wooden Keys|RvDamp=.1|RvMix=0.1936
+Struck Glass|RvDamp=.1|RvMix=0.2816
+Steel Tongue|RvDamp=.1|RvMix=0.2816
+Trance Arp|RvDamp=.1|RvMix=0.264
+Afro Pattern|RvDamp=.1|RvMix=0.1936
+Tropical Bounce|RvDamp=.1|RvMix=0.2464|Trim=4.79
+Night Bus Echo|RvDamp=.1|RvMix=0.2992
+Bell Cascade|RvDamp=.1|RvMix=0.3168
+Wood Bar Run|RvDamp=.1|RvMix=0.22
+Harp Cascade|RvDamp=.1|RvMix=0.2816
+Music Box Tune|RvDamp=.1|RvMix=0.2992
+Kalimba Circle|RvDamp=.1|RvMix=0.1936
+Bubble Bath|RvDamp=.1|RvMix=0.132
+Koto Garden|RvDamp=.1|RvMix=0.132
+Pizz Dance|RvDamp=.1|RvMix=0.2816
+Steel Sunset|RvDamp=.1|RvMix=0.2816
+Eleven Steps Out|RvDamp=.1|RvMix=0.2464
+Chord Droplets|RvDamp=.1|RvMix=0.2816
+Six Eight Bells|RvDamp=.1|RvMix=0.2992
+Kalimba Rain|RvDamp=.1|RvMix=0.2816
+Zither Cascade|RvDamp=.1|RvMix=0.2816
+Marimba Motion|RvDamp=.1|RvMix=0.2464
+First Light|RvDamp=.1|RvMix=0.264
+Starfall|RvDamp=.1|RvMix=0.308
+Lift Off|RvDamp=.1|RvMix=0.264
+Daybreak Pluck|RvDamp=.1|RvMix=0.264
+Ether Pluck|RvDamp=.1|RvMix=0.308
+Zenith|RvDamp=.1|RvMix=0.264
+Ascension|RvDamp=.1|RvMix=0.264|Trim=9
+Lucid Pluck|RvDamp=.1|RvMix=0.264
+Skyward|RvDamp=.1|RvMix=0.308
+Halo Drops|RvDamp=.1|RvMix=0.264
+Silver Lining|RvDamp=.1|RvMix=0.264
+Cloud Nine|RvDamp=.1|RvMix=0.308
+Moonrise|RvDamp=.1|RvMix=0.264
+Afterglow Pluck|RvDamp=.1|RvMix=0.264
+Solstice|RvDamp=.1|RvMix=0.308
+Equinox|RvDamp=.1|RvMix=0.264
+Blue Hour|RvDamp=.1|RvMix=0.264
+Polar Light|RvDamp=.1|RvMix=0.308
+Seraph|RvDamp=.1|RvMix=0.308
+Crystal Pulse|RvDamp=.1|RvMix=0.308
+Ion Drops|RvDamp=.1|RvMix=0.264
+Translucent|RvDamp=.1|RvMix=0.308
+Opal Pluck|RvDamp=.1|RvMix=0.264
+Saturn Rings|RvDamp=.1|RvMix=0.308
+Celestial|RvDamp=.1|RvMix=0.308
+Northern Pluck|RvDamp=.1|RvMix=0.308
+Weightless|RvDamp=.1|RvMix=0.308
+Daydream Pluck|RvDamp=.1|RvMix=0.308
+Featherfall|RvDamp=.1|RvMix=0.308
+Gossamer|RvDamp=.1|RvMix=0.308
+Distant Shore|RvDamp=.1|RvMix=0.308
+Afterlight|RvDamp=.1|RvMix=0.308
+Spiral Arp|RvDamp=.1|RvMix=0.264
+Tide Gate|RvDamp=.1|RvMix=0.264
+Pulse of Light|RvDamp=.1|RvMix=0.308
+Breakdown Arp|RvDamp=.1|RvMix=0.308
+Echo Valley|RvDamp=.1|RvMix=0.308
+Dream Sequence|RvDamp=.1|RvMix=0.308
+Pillar of Light|RvDamp=.1|RvMix=0.264
+Glass Stairs|RvDamp=.1|RvMix=0.308
+Midnight Choir|RvDamp=.1|RvMix=0.308
+Velvet Oohs|RvDamp=.1|RvMix=0.308
+Heaven Gate|RvDamp=.1|RvMix=0.3256
+Chamber Voices|RvDamp=.1|RvMix=0.176
+Gospel Swell|RvDamp=.1|RvMix=0.308
+Frozen Choir|RvDamp=.1|RvMix=0.3256
+Requiem|RvDamp=.1|RvMix=0.3256
+Dark Hymn|RvDamp=.1|RvMix=0.308
+Boys Choir|RvDamp=.1|RvMix=0.308
+Ghost Choir|RvDamp=.1|RvMix=0.308
+Saw Choir|RvDamp=.1|RvMix=0.308
+Evensong|RvDamp=.1|RvMix=0.3256
+Monastery|RvDamp=.1|RvMix=0.308
+Space Choir|RvDamp=.1|RvMix=0.3432
+Mmm Pad|RvDamp=.1|RvMix=0.308
+Vowel Pad|RvDamp=.1|RvMix=0.308
+Diva Lead|RvDamp=.1|RvMix=0.2288
+Tenor Lead|RvDamp=.1|RvMix=0.2288
+Aria|RvDamp=.1|RvMix=0.2288
+Ooh Lead|RvDamp=.1|RvMix=0.2288
+Euphoria Vox|RvDamp=.1|RvMix=0.2288
+Soul Hum|RvDamp=.1|RvMix=0.2288
+Siren Song|RvDamp=.1|RvMix=0.308
+Falsetto|RvDamp=.1|RvMix=0.2288
+Vocal Hook|RvDamp=.1|RvMix=0.2288
+Vowel Sweep|RvDamp=.1|RvMix=0.308
+Yoi Bass|RvDamp=.1|RvMix=0.176
+Talking Synth|RvDamp=.1|RvMix=0.176
+Wah Wah Voice|RvDamp=.1|RvMix=0.2288
+Jaw Harp|RvDamp=.1|RvMix=0.176
+Overtone Chant|RvDamp=.1|RvMix=0.3256
+Yeah Stab|RvDamp=.1|RvMix=0.2288
+Vox Chop|RvDamp=.1|RvMix=0.2288
+Oh Chop|RvDamp=.1|RvMix=0.2288
+Hey Pluck|RvDamp=.1|RvMix=0.2288|Trim=7
+Vocal Keys|RvDamp=.1|RvMix=0.176
+Scat Pluck|RvDamp=.1|RvMix=0.2288
+House Vox|RvDamp=.1|RvMix=0.2288
+Choir Hit|RvDamp=.1|RvMix=0.3256
+Bass Choir|RvDamp=.1|RvMix=0.308
+Deep Chant|RvDamp=.1|RvMix=0.3256
+Choir Riser|RvDamp=.1|RvMix=0.308
+Ghost Voices|RvDamp=.1|RvMix=0.3256
+Angel Rise|RvDamp=.1|RvMix=0.3256
+Hum Drone|RvDamp=.1|RvMix=0.3256
+Vocal Steps|RvDamp=.1|RvMix=0.2288
+Chop Sequence|RvDamp=.1|RvMix=0.2288
+Choir Gate|RvDamp=.1|RvMix=0.308
+Ooh Pulse|RvDamp=.1|RvMix=0.2288
+Vowel Run|RvDamp=.1|RvMix=0.2288
+Ah Arp|RvDamp=.1|RvMix=0.308
+# Fill on at 4 bars in the acid presets with a pattern (the owner's yes to all six questions, 13:36 UTC 2026-12-25); Acid Riser, which lands on a bar by itself, stays without
+Acid Line|SeqFill=2
+Acid Two|SeqFill=2
+Seven Step Acid|SeqFill=2
+Silver Box|SeqFill=2
+Hollow Box|SeqFill=2
+Filter Ride|SeqFill=2
+Warehouse Box|SeqFill=2
+Basement Box|SeqFill=2
+Hard Turn|SeqFill=2
+Goa Spiral|SeqFill=2
+Two Machines|SeqFill=2
+Rubber Line|SeqFill=2
+Night Bus|SeqFill=2
+Sunday Acid|SeqFill=2
+Mirror Ball Acid|SeqFill=2
+Breakbeat Box|SeqFill=2
+Ghost Notes|SeqFill=2
+Fifteen Steps|SeqFill=2
+Triplet Trip|SeqFill=2
+Phased Box|SeqFill=2
+Drip Bass|SeqFill=2
+Acid Lead|SeqFill=2

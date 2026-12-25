@@ -1,6 +1,8 @@
 # The user's guide, what 1.17 adds
 
-The online guide stays as it is for 1.16 until 1.17 is built. These are the new parts, ready to go in, with their places. A number such as .5448 is the block of the online guide where a part goes (its rev 303, the guide of 1.16.0; every id begins with the same letters, a search for a word of the block shows them). The same text holds for Windows and Mac. The numbers in angle brackets are filled in when the preset list is final.
+**All of it is in the online guide since 2026-12-25, 13:47 UTC (its rev 355)**, the front table shortened to sixteen rows with a list "Better than before" under it, and Projects from older and later versions under New in 1.17. **Still to do there before the release**: the numbers that the closing round changes (1,364 presets in two places, the table of categories, Fill in 39 presets, "Five builds"), and the pictures with the new one, `acid`.
+
+These are the parts as they were written, with their places. A number such as .5448 is the block of the online guide where a part goes (its rev 303, the guide of 1.16.0; every id begins with the same letters, a search for a word of the block shows them). The same text holds for Windows and Mac. The numbers in angle brackets are filled in when the preset list is final.
 
 ## New in 1.17 (a table near the front, before "New in 1.16"; before heading .132232)
 
@@ -10,7 +12,12 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | The acid pack: <58> sounds, lines with their own pattern, basses, leads, stabs, pads, synth strings, plucks and effects | Presets, search "acid" |
 | Gritty saws: <13> sounds for electro house and old sound chips | Presets, search "gritty" |
 | <34> super saws are wider and move more | Presets, Synth |
+| Nearly a hundred leads, pads, plucks, patterns and risers made anew: they move with the song, and long notes live in their tone | Presets |
+| A hall with more air on <327> clean synth sounds | Presets |
+| Five builds that grow for eight bars and stop on the beat: Acid, Gate, Shaker, Snare and Siren Build | Presets, FX & Risers |
+| Riffs of chords on a driven guitar stay low and heavy in every key | Axechops, Licks |
 | LFO 2 and LFO 3 can move the finished sound: Output, for a pump that takes the hall and the echo with it | Synth, LFO 2 and 3 |
+| The mod wheel brings vibrato on synths and guitars whose filter is open already. Until now it did nothing there | everywhere |
 | A knob on your keyboard, the mod wheel and automation move the filter without steps. The VST3 follows an automation line exactly as you drew it | everywhere |
 | A loud chord stays clean on <86> presets that were a little too loud | everywhere |
 | TapparSAW takes about a fifth less of your processor, with the same sound. In a song with many of them it is more: other cores are woken only for heavy sounds | everywhere |
@@ -47,8 +54,8 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 
 Five lists have grown, and the presets are more. Where the guide names them:
 
-- First paragraph (.29864): <1,361> presets, "This guide is for version 1.17."
-- Presets (.36862): "There are <1,361> presets in eight categories." And after "a Trance part (Trance and Trance Sequences)": "Acid and Gritty Saws are parts of Bass, Synth and Lead, and Acid of Pad and Plucks too."
+- First paragraph (.29864): <1,364> presets, "This guide is for version 1.17."
+- Presets (.36862): "There are <1,364> presets in eight categories." And after "a Trance part (Trance and Trance Sequences)": "Acid and Gritty Saws are parts of Bass, Synth and Lead, and Acid of Pad and Plucks too."
 - The table of categories (.101433), sounds and sequences. In 1.16's table Synth had one too many, because Init was counted: <Bass 178 and 77, Synth 120 and 42, Lead 140 and 35, Pad 142 and 32, Plucks 234 and 134, FX & Risers 49 and 12, Voices 50 and 6, Keys 87 and 5>
 - Filter (.5306): "The 20 filter types come in five characters."
 - Stack (table .25137): "Tunes the voices to a chord: Octave, Wide octaves, Fifth, Power, Major, Minor, Sus 4 or Minor 7, or one that stays in the key: Minor key, Major key, Minor key 7 or Major key 7. One key then plays it all"
@@ -103,11 +110,11 @@ Drag a step or two afterwards, and the line is yours.
 
 ## Fill: a pattern that changes by itself (in the Sequencer chapter, after the table with Rate, Length, Gate and Swing; a row "Fill" goes into both tables, Sequence and Arpeggiator; tables .45653 and .71412)
 
-A line that goes round for minutes needs a small change now and then. **Fill** makes it for you: the last two beats of every second, fourth or eighth bar go another way, and then the pattern is back as you wrote it. A fill uses only the pattern's own notes and their octaves, so it always fits. There are four of them, and they come in turn: jumps between the octaves, a roll that grows louder, slides, and a short breath before the next bar.
+A line that goes round for minutes needs a small change now and then. **Fill** makes it for you: the last two beats of every second, fourth or eighth bar go another way, and then the pattern is back as you wrote it. A fill uses only the pattern's own notes and their octaves, so it always fits. There are four of them, and they come in turn: jumps between the octaves, a roll that grows louder, wide leaps, and a short breath before the next bar. In a pattern with slides a fill slides too, in one without slides every note is struck.
 
 While your song plays, the bars are the song's: with **4 bars** the fill comes at the end of every fourth bar, wherever the note began. When you play without the song, the bars count from the key.
 
-Fill is off in every preset. On an acid line or an arpeggio, begin with **4 bars**.
+Fill is on, at 4 bars, in <39> presets, among them most of the new acid lines. In your own patterns, begin with **4 bars** too.
 
 | Fill | How often the last two beats go another way: Off, 2 bars, 4 bars or 8 bars |
 
@@ -157,6 +164,14 @@ A knob on a keyboard sends 127 steps for its whole turn. TapparSAW joins them, s
 In a music program that uses the VST3, automation follows the line you drew, whatever the program's buffer size, also when you export a song. The sustain pedal counts at its exact moment, so a quick change of pedal between two chords is heard.
 
 **To record a movement in FL Studio**, turn the knob in TapparSAW's window while you record, with **Automation** switched on in FL Studio's recording filter. To do it from your keyboard, right-click the knob in TapparSAW, choose **Link to controller**, turn on **Omni**, move a knob or a slider of the keyboard, or press a key you are holding a little harder if it has aftertouch, and choose **Accept**. The modulation wheel opens the filter without a link, but FL Studio records only what is linked.
+
+## The mod wheel where the filter is open (in "The keyboard under the window", paragraph .79941, after "Adds vibrato."; the rows "Mod wheel" of the tables .57251 and .60044)
+
+Where the filter is open already the wheel has nothing left to open, so it brings vibrato, on synth sounds and guitars. From 3 kHz on it does a little of it, from 6 kHz on all.
+
+| Mod wheel | Opens the filter, up to four octaves. Where the filter is open already, it brings up to 50 cents of vibrato on synths and guitars. Choose Settings > Mod wheel > Adds vibrato for vibrato from LFO 1 on every sound instead. Projects saved before 1.6 keep that vibrato |
+
+| Mod wheel | What the mod wheel does: Opens the filter (the first choice; it brings vibrato where the filter is open already) or Adds vibrato. Saved with the project; choosing a preset leaves it as it is |
 
 ## MPE controllers (in "Playing it in other DAWs": the row "Per-note expression" of table .57251, then a paragraph after that table; and a new row in the table of settings, .60044, after "Mod wheel")
 
@@ -287,6 +302,10 @@ The other way round this works from 1.17 on. TapparSAW 1.16 and older may show a
 ## Volume (in the chapter Out, instead of its row; table .56233)
 
 | Volume | Final level, from -36 dB up to +12 dB. Fully left it is off |
+
+## Riffs in a low key (in Licks and piano parts, after its table; after table .140662)
+
+A riff of chords on a driven guitar stays low and heavy in every key. For A, B flat and B the guitarist tunes the strings down, as players of such music do, instead of moving up the neck. Solos, clean guitars and projects from older versions play as before.
 
 ## Three sentences that are no longer right
 

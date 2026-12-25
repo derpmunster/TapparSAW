@@ -1,4 +1,12 @@
 # preset|phrase|what is played|what the new one does differently
 Tape Lead|lead tape|A tune at 92: alone, then with a soft kick and hats|The pitch stands still, where it wandered over half a semitone. What moves now is the tone: the filter breathes in quarter notes and over four bars
 Old Skool Rasp|hoover break|The same line as before|The grit is in the note itself, from its first moment on, and it stops with the key
-=Thrash Riff|/tmp/work/thrash/thrash-heard.wav;/tmp/work/thrash/thrash-low.wav|Its own riff in A. Now is the version you took a moment ago|Really an octave lower, all of it. In the one you took I had made a mistake: only a part of the notes went down, and the run in the last bar jumped between octaves
+Rolling Sixteenths|seq trance|One key held for eight bars, alone first|The filter's lowest point is 5 % higher than in the one you heard
+Electro Robot|seq bass|One key held for eight bars, alone first|The filter's lowest point is 3 % higher than in the one you heard
+Jump Up Bounce|seq jump|One key held for eight bars, alone first|The filter starts higher and moves far more: over four bars, within each bar, and with every accent
+Pulse Runner|seq lead|One key held for eight bars, alone first|Seven notes where there were twelve, on one root, and no slide
+Infinite Loop|seq lead|One key held for eight bars, alone first|What you heard, without the slide at the end of the fourth bar
++Snare Build|build|One key held for eight bars, then the beat|Noise from end to end. It no longer climbs in pitch, it gets brighter and louder
++Siren Build|build|One key held for eight bars, then the beat|The pitch swings a third as far and half as fast, and a breathy voice lies over it
+=Uplift Two|/tmp/work/pat/fill-slide.wav;/tmp/work/pat/fill-struck.wav|One key held for eight bars. Listen to the end of the fourth bar|A question about all 18 patterns you took today: Now has a slide there, as you heard it. New strikes the note, as in the two where you wanted the slide gone
+=Thrash Riff|/tmp/work/thrash/thrash-heard.wav;/tmp/work/thrash/thrash-low.wav|Its own riff in A. Now is the version you took earlier today|Really an octave lower, all of it. In the one you took I had made a mistake: only a part of the notes went down, and the run in the last bar jumped between octaves

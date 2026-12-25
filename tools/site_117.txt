@@ -29,6 +29,7 @@ Moving Strings | page | moving | 16
 
 == Leads and basses
 Night Drive | synth
+Future Rave | page | lead future | 24 | alone, then with a kick and hats
 Stadium Lead | synth
 Sky Pluck | synth
 Halftime Wobble | synth | alone, then with drums and an electric piano
@@ -37,8 +38,10 @@ Mouth Bass | synth | alone, then with drums and chords
 
 == Pads, voices and plucks
 Dusk | synth
+String Machine | page | pad strings | 16
 Glass Sky | synth
 Hollow PWM Strings | synth
+Waterfall Arp | page | arp keys | 24 | alone, then with a kick and hats
 Vowel Machine | synth
 Living Strings | synth
 Talk Box | synth

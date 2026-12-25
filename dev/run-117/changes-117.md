@@ -6,10 +6,15 @@ The long form of dev/release-notes.md (until 2026-12-25 it was that file). For a
 - **The acid pack:** 58 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them. **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1981.
 - **Super saws made anew:** 34 of them are wider and move more, with a clearer hall.
 - **Gritty saws:** 13 sounds for electro house and old sound chips.
+- **Leads, pads and synth strings made anew:** 23 leads, 15 pads and Major Skyline are wider and move with the song, and long notes live in their tone. Ten hoovers and hard leads reach their note sooner, so that short notes sound in tune.
+- **Plucks and arps:** 11 trance arps and plucks that sounded alike have a sound of their own.
+- **Patterns:** 19 presets whose pattern repeated the same bar have a slow filter wave over four bars, and most of them a fill.
+- **The hall:** 327 clean synth sounds ring in a hall with more air.
 - **Fill:** a pattern or an arpeggio changes by itself at the end of every 2nd, 4th or 8th bar.
 - **New line:** a button in the Sequencer that writes a line into the 16 steps, from the key you hold, and another one with each click. In Mono and Legato a bass or acid line with octaves, accents, slides and rests, in Poly a rhythm that fits every chord.
-- **Risers that land on the bar:** a new LFO shape, Rise, goes up once and is at its top exactly four or eight bars after the key, at any tempo.
+- **Risers that land on the bar:** a new LFO shape, Rise, goes up once and is at its top exactly four or eight bars after the key, at any tempo. Eight risers and three falls end exactly on the bar with it, and there are five builds that grow for eight bars: Acid, Gate, Shaker, Snare and Siren Build.
 - **LFOs that follow the song,** so a slow wave goes on through the pauses of a line. LFO 1 can fade in on every note, for a vibrato that comes in late, and LFO 2 and 3 can pump the finished sound, hall and echo included.
+- **The mod wheel** brings vibrato on synths and guitars whose filter is open already (from 3 kHz on a little, from 6 kHz on up to 50 cents). Until now it did nothing on 71 synths and most guitars.
 - **Smooth sweeps:** a knob on your keyboard, the mod wheel and automation move the filter without steps. In other music programs than FL Studio, the VST3 now follows an automation line exactly as you drew it, and the sustain pedal counts at its exact moment.
 - **Lighter:** a fifth less of your processor for the same sound, and less again in a song with many TapparSAWs, because other cores are woken only for heavy sounds.
 - **Clean changes of preset:** the arrows, the Presets page or the Next button of your keyboard can come while a sound still rings. It fades out in a blink instead of bursting now and then, and the keys you hold play on in the new sound: a piano is struck, an arpeggio starts.

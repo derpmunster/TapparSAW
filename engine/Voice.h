@@ -29,7 +29,7 @@ constexpr int kSeqSteps = 16;
 
 // Fill (1.17): the last two beats of every second, fourth or eighth bar go their own way, so that one held key does not repeat the same bar for ever. A fill
 // plays only the pattern's own notes, struck again or an octave away, so it fits every key and chord. Four of them take turns: octaves in threes, a roll,
-// two leaps that slide back, and a breath before the next bar. By how many notes two beats have: O own note, U an octave away (capitals hit hard, s soft), ~ slid into, . rest, = as the pattern has it.
+// two leaps that slide back (they are struck in a pattern without slides), and a breath before the next bar. By how many notes two beats have: O own note, U an octave away (capitals hit hard, s soft), ~ slid into, . rest, = as the pattern has it.
 constexpr int kFillBars[] = {0, 2, 4, 8};
 constexpr const char* kFillLines[4][4] = {{"o U ", "O O ", "U o~", "O . "}, {"O o U o~", "= = o O ", "O u O u ", "O . U . "}, {"O o u O o u~", "= = = s o O ", "O U o~O U o~", "O . . U o~. "}, {"O o u O o u O u~", "= = = = s o o O ", "O o U o~O o U o~", "O o . . U o~. . "}};
 inline Step filled(const Step* seq, int len, long at, long g, int per, int every) { // at: the step counted from the pattern's start, g: the same step counted in bars of four beats, per: steps in a beat
@@ -38,7 +38,8 @@ inline Step filled(const Step* seq, int len, long at, long g, int per, int every
     const int unit = per > 4 ? 2 : 1; const char* x = kFillLines[per / unit - 1][(bar / every - 1) % 4] + k / unit * 2; if (*x == '=') return s; // at the fastest rates two steps make one note
     int j = 0; while (j < len && !seq[(at + len - j) % len].on) ++j; if (*x == '.' || j == len) { s.on = false; return s; }
     s.semi = seq[(at + len - j) % len].semi; if (*x == 'u' || *x == 'U') s.semi += s.semi < 12 ? 12 : -12; // where the pattern rests, a fill plays the note before
-    s.on = true; s.vel = *x == 's' ? .5f : *x < 'a' ? 1.f : .8f; s.slide = x[1] == '~' || k % unit; return s;
+    bool slides = false; for (int i = 0; i < len; ++i) slides |= seq[i].on && seq[i].slide; // a fill slides only in a pattern that slides itself, as the owner wants it
+    s.on = true; s.vel = *x == 's' ? .5f : *x < 'a' ? 1.f : .8f; s.slide = (slides && x[1] == '~') || k % unit; return s;
 }
 
 struct Patch {               // real-unit values for the current control step
@@ -47,7 +48,7 @@ struct Patch {               // real-unit values for the current control step
     float filterLfo = 0;     // the one the filter listens to
     float modCents = 0, modOsc[3] = {}, modOct = 0, modPw = 0, swell[2][2] = {{1, 1}, {1, 1}}; // from LFO 2 and 3: pitch, cutoff, pulse width, and loudness left and right at the start and end of the step
     float pump = 1;          // the same for the finished sound, after the effects (1.17)
-    float bendCents = 0, vibratoCents = 0, wheelOct = 0; // wheelOct: the mod wheel opening the filter (since 1.6)
+    float bendCents = 0, vibratoCents = 0, wheelOct = 0, wheelCents = 0; // wheelOct: the mod wheel opening the filter (since 1.6); wheelCents: its vibrato where the filter is open already (1.17)
     float wheel = 0, expr = 1, pedal = 0; // the mod wheel, breath times expression (CC 2 and 11), and the sustain pedal, for the real instruments (1.11)
     double sr = 44100;
     FretHand* hand = nullptr; // the synth's guitarist's fret hand (1.12), shared by the control steps' copies of the patch
@@ -388,7 +389,7 @@ public:
         if (v[SeqOn] > .5f) strikeDue = struck;
         if (env.stage == 0 && p.fa >= 1) { env.v = 1; env.stage = 1; land = 1; } // no attack: the filter is open from the first sample
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
-        const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] * fade + p.vibratoCents);
+        const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] * fade + p.vibratoCents) + p.wheelCents;
         noteHz = (float)freq(base); const double f1 = freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
         const double incS = std::min(.45, f1 * .5); if (v[LowEnd] > 0) { const float low = in.pitchCents + seqTarget - 1200 * v[LowNote], up = low < 2280 ? std::ceil((2280 - low) / 1200) : 0; lowHz = (float)freq(base - 1200 * (v[LowNote] - up)); // the low end's tone: never under a low B, where it plays an octave higher
             lowShare = p.clean && up <= 0 && v[LowNote] > .5f && v[InsModel] < .5f ? std::sqrt(std::clamp((low - 2280) / 920, 0.f, 1.f)) : 1; } // From there to a low G sharp the higher tone hands over to it bit by bit. At once, as until 1.16, C and D had 3 dB less than A on speakers that end at 45 Hz, and an 808 had 12

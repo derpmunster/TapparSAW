@@ -925,6 +925,9 @@ private:
         const float pulled = bendHand.at(bend, n, moment, (float)patch.sr, joins), turned = wheelHand.at(wheel, n, moment, (float)patch.sr, joins, .015f); patch.bendCents += (pulled * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
         const bool cutoff = patch.v[ModWheel] < .5f; // the mod wheel opens the filter (since 1.6), or adds vibrato as it did before
         patch.vibratoCents += ((cutoff ? 0 : turned * 50) - patch.vibratoCents) * a; patch.wheelOct += ((cutoff ? turned * 4 : 0) - patch.wheelOct) * a;
+        // Where the filter stands open the wheel finds nothing left to open, so it brings vibrato: a little from 3 kHz on, all of it from 6 kHz on (1.17). A sine of its own, because LFO 1 may be a wave of four bars. Synths and guitars only
+        const int kin = familyOf((int)patch.v[InsModel]); const float open = cutoff && patch.clean && (kin == FamOff || kin == FamGuitar) ? std::clamp(std::log2(patch.v[Cutoff] / 3000), 0.f, 1.f) : 0;
+        shiver += (turned * open * 50 - shiver) * a; shiverAt += 5.6 * n / patch.sr; shiverAt -= std::floor(shiverAt); patch.wheelCents = shiver > .01f ? shiver * std::sin(6.2831853f * (float)shiverAt) : 0;
         patch.wheel += (turned - patch.wheel) * a; patch.expr += (breath.load(std::memory_order_relaxed) * expression.load(std::memory_order_relaxed) - patch.expr) * a; patch.pedal = pedalDown.load(std::memory_order_relaxed) || (chop.running && chop.foot > chop.beat) ? 1.f : 0.f;
     }
 
@@ -1027,6 +1030,7 @@ private:
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};
+    float shiver = 0; double shiverAt = 0; // the mod wheel's own vibrato, in cents, and where it is
     float held = 0, lastPitch = 6000, gain = 0; bool rested = true; std::atomic<float> bend{0}, wheel{0}, breath{1}, expression{1}; std::atomic<bool> pedalDown{false};
     bool haveLast = false;
     int64_t downAt[kVoices] = {}; bool early[kVoices] = {}, anyEarly = false; // see earlyOff()

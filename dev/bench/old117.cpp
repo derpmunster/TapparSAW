@@ -57,6 +57,7 @@ template <class I, class V, class K> static Heard wild(I& ins, unsigned seed, fl
             default: if (knobs) { const int p = pick(1 << 20); const float x = one(); if (kinds & 32) turn(s, p, x, kinds & 512); } else if (!pick(4)) { const bool goes = pick(3) != 0; beat = pick(64) * .25; if (kinds & 64) s.setTransport(goes, beat); } }
         int n = 1 + pick(pick(3) ? most : 64); if (!(kinds & 128)) n = 256; n = std::min<int>(n, 2 * 48000 - (int)h.L.size()); const size_t at = h.L.size(); h.L.resize(at + n); h.R.resize(at + n); s.render(&h.L[at], &h.R[at], n);
     }
+    for (auto& k : held) s.noteOff(k.slot); pedal(s, false, 0); s.setBend(0); s.setWheel(0); const size_t at = h.L.size(); h.L.resize(at + 12288); h.R.resize(at + 12288); for (int i = 0; i < 12288; i += 512) s.render(&h.L[at + i], &h.R[at + i], 512); // and lets go
     return h;
 }
 int main(int argc, char** argv) {

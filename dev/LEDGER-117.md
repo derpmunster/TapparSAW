@@ -885,3 +885,10 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **A bench for both**: `dev/bench/edges117.cpp`. New sounds go through it before they are heard.
 - **The front page on GitHub** shows `main`, which still stands at version 1.3 with 380 presets. A question for the owner.
 
+### 2026-12-25, 10:35 to 11:00 UTC: from key to key
+- **Why**: the hole in the Low end was found by chance, on a line that climbs. Nobody had asked the same of every sound: does a melody jump in loudness between two keys that lie side by side?
+- **All 581 synth presets and 127 drafts**, every semitone of the range a kind is played in, the first third of a second, with the waves and the hall off. Voices that are detuned never sound the same twice, so what stood out was played again with twelve notes a key: nothing steps by more than 3 dB, but for the basses at B1, where the Low end changes its octave and whose cure waits for an ear. With the cure on, Clean 808's largest step is .9 dB, without it 4.9.
+- **A mistake of my own on the way**: a weight with an edge at 1.5 kHz makes a step of 4 dB on every key whose overtone crosses it (G4, G5, G6). A weight must be as smooth as what it is to measure.
+- **A bench for it**: `dev/bench/neighbours117.cpp`.
+- **What a preset costs**, looked at once for all 1,343: picking one takes 7 ms at most, a chord of four notes 2 % of a core in the middle and 7 % in the heaviest (Funk Guitar Chops, Bronze Mist, Heaven Gate). A whole new instance is there after 7 ms, the next after 2.
+- **The compressor's numbers** (threshold, ratio, attack, release, upward) have had their own tests since 1.3.

@@ -2,6 +2,7 @@
 
     Name|Setting=value|Pattern=0! . 0|Trim=1.5                     a preset that is there already: only what stands here changes
     Name|Sub=Acid                                                 a preset that moves to a subcategory of the menu
+    -Name                                                         a preset that goes. A project saved with it keeps its sound, because projects hold every setting themselves
     +Name|Kind=0|Sub=Acid|Order=RDPCEX|Setting=value|Trim=1.5      a new preset, at the end of its category (Kind); Trim is its level in dB
 
 Morph=52 names the recording by its place in engine/Imprints.cpp, from 1 on.
@@ -17,10 +18,14 @@ def value(v): x = float(v); return str(int(x)) if x == int(x) else ('%.4f' % x).
 
 def main():
     known = set(re.findall(r'\w+', re.sub(r'//.*', '', open('engine/Params.h', encoding='utf-8').read().split('enum Param {')[1].split('NumParams')[0])))
-    rows = R.Rows(); changed = added = 0
+    rows = R.Rows(); changed = added = gone = 0
     for l in open(LIST, encoding='utf-8'):
         l = l.rstrip('\n')
         if not l or l[0] == '#': continue
+        if l[0] == '-':
+            r = rows.r.pop(l[1:], None)
+            if r and r['raw']: assert rows.t.count(r['raw']) == 1, l; rows.t = rows.t.replace('\n' + r['raw'], ''); gone += 1
+            continue
         name, *parts = l.split('|'); d = dict(p.split('=', 1) for p in parts); more = {k: d.pop(k, None) for k in ('Kind', 'Sub', 'Order', 'Pattern', 'Trim', 'Morph')}
         unknown = set(d) - known
         if unknown: sys.exit(f'{name}: no such setting: {sorted(unknown)}')
@@ -45,6 +50,6 @@ def main():
             last = [x for x in rows.r.values() if x['cat'] == r['cat'] and x['raw']][-1]; at = t.index(last['raw']) + len(last['raw']); line = rows.line(name)
             t = t[:at] + '\n' + line + t[at:]; r['raw'] = line
         elif rows.line(name) != r['raw']: assert t.count(r['raw']) == 1, name; t = t.replace(r['raw'], rows.line(name)); r['raw'] = rows.line(name)
-    open(rows.path, 'w', encoding='utf-8').write(t); print(changed, 'presets changed,', added, 'new,', len(rows.r), 'with Init')
+    open(rows.path, 'w', encoding='utf-8').write(t); print(changed, 'presets changed,', added, 'new,', gone, 'gone,', len(rows.r), 'with Init')
 
 if __name__ == '__main__': main()

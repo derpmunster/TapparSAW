@@ -593,8 +593,9 @@ private:
     }
     std::vector<MenuItem> instrumentMenu() const {
         static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars", {MNylon, MSteel, MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo}},
-            {L"Basses and harp", {MBass, MPluckBass, MHarp}}, {L"Strings", {MViolin, MCello, MDouble, MStrings, MPizz}}, {L"Brass", {MTrumpet, MMuted, MTrombone, MHorn, MBrass}}, {L"Woodwinds", {MFlute, MClarinet, MOboe, MSax}}};
+            {L"Basses, harp and pizzicato", {MBass, MPluckBass, MHarp, MPizz}}};
         std::vector<MenuItem> out; const int now = model();
+        if (heldModel(now)) { out.push_back({200 + now, wideText(kInstruments[now]), true}); out.push_back(MenuItem::line()); } // brass, bowed strings and woodwinds: until 1.16. A project that plays one keeps it, but there is no picking one anew
         for (const auto& g : groups) { MenuItem f{0, g.name}; for (int m : g.models) { MenuItem it{200 + m, wideText(kInstruments[m]), m == now}; it.grayed = !modelBuilt(m); f.sub.push_back(it); } out.push_back(f); }
         return out;
     }

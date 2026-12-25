@@ -1,5 +1,5 @@
 #!/bin/bash
-# The finished VST3 in pluginval, Tracktion's tester that many plugin makers use, on a real Windows or a real Mac: pluginval.sh Windows|macOS <NiilBongo.vst3>
+# The finished VST3 in pluginval, Tracktion's tester that many plugin makers use, on a real Windows or a real Mac: pluginval.sh Windows|macOS <NiilBongo.vst3> [how many seeds, 3]
 # For GitHub's machines (build.yml, hosts-windows and hosts-mac). It puts the plugin in and takes it out, opens and closes its window, turns every knob from several
 # threads, changes sample rates and block sizes, saves and opens. pluginval is free under the GPL: fetched by its hash, and no part of the repository or of a release.
 # 1.0.4, and not 1.0.3 as here under Wine: once in a hundred runs or so the older one crashes by itself while it goes through a plugin's knobs, by a lock of JUCE's that was used after its
@@ -15,7 +15,7 @@ curl -sSfL --retry 3 -o p.zip "https://github.com/Tracktion/pluginval/releases/d
 [ "$( (sha256sum p.zip 2> /dev/null || shasum -a 256 p.zip) | cut -d' ' -f1)" = $sum ] || { echo "that is not the pluginval we know"; exit 1; }
 unpack p.zip && [ -e $run ] || { echo "pluginval could not be unpacked"; exit 1; }
 bad=0
-for seed in 1 2 3; do
+for seed in $(seq 1 "${3:-3}"); do
     from=$SECONDS; $run --strictness-level 10 --random-seed $seed --timeout-ms 120000 --verbose --validate "$plugin" > log$seed.txt 2>&1; r=$?; groups=$(grep -ac '^Completed tests in' log$seed.txt)
     echo "pluginval on $1, level 10, seed $seed: $groups groups of tests, ended with $r after $((SECONDS - from)) s"
     [ $r = 0 ] && [ "$groups" -gt 10 ] || { bad=1; grep -a '!!!\|FAIL' log$seed.txt | head -20; tail -40 log$seed.txt; }

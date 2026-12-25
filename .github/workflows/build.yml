@@ -3,11 +3,12 @@ name: build
 # The repository is public, so GitHub's standard runners cost nothing.
 #   windows, mac                build and test the plugins and the app
 #   mac-open, mac-silicon       open the finished files on other Macs than the one that built them
-#   hosts-windows, hosts-mac    the finished VST3 in pluginval, a real host, on the real systems (niilbongo/dev/pluginval.sh). Nothing waits for them, and a release build leaves them out
+#   hosts-windows, hosts-mac    the finished VST3 in pluginval, a real host, on the real systems (niilbongo/dev/pluginval.sh). A release waits for them
 #   look-windows, look-mac      by hand with a look, instead of all the others, for what neither Wine nor GNUstep can tell. What it saw is in its log, and it doesn't count as failed:
 #                                 windows, mac      only the window test on that real system, in two or three minutes
 #                                 walls, mac-walls  the tests with a wall behind every piece of memory and other careful ways (niilbongo/dev/walls.ps1, walls.sh)
 #                                 read              no tests: Microsoft's own reading of the code (/analyze)
+#                                 hosts, mac-hosts  the last published version, as people have it, in pluginval ten times
 #   reel                        the groove reel and its timings (niilbongo/dev/reel.sh)
 #   zips                        gathers one folder for each system and packs it: NiilBongo-<version>-Windows.zip and -Mac.zip (niilbongo/dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
@@ -22,7 +23,7 @@ on:
         type: boolean
         default: false
       look:
-        description: 'Instead of all the others, on one real system: windows, walls, read, mac or mac-walls'
+        description: 'Instead of all the others, on one real system: windows, walls, read, hosts, mac, mac-walls or mac-hosts'
         type: string
         default: ''
 concurrency:
@@ -35,8 +36,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S . -B build -A x64
-      - run: cmake --build build --config Release --parallel --target NBWinPanelTest ${{ inputs.look != 'windows' && 'nb_fl nb_vst3 nb_app NBFakeHost NBVst3Host NBOpenTest' || '' }}
+      - if: inputs.look != 'hosts'
+        run: cmake -S . -B build -A x64
+      - if: inputs.look != 'hosts'
+        run: cmake --build build --config Release --parallel --target NBWinPanelTest ${{ inputs.look != 'windows' && 'nb_fl nb_vst3 nb_app NBFakeHost NBVst3Host NBOpenTest' || '' }}
         env: { CL: "${{ inputs.look == 'read' && '/analyze /analyze:external- /external:W0' || inputs.look == 'walls' && '/Z7' || '' }}", LINK: "${{ inputs.look == 'walls' && '/DEBUG /OPT:REF /OPT:ICF' || '' }}" }
       - if: inputs.look == 'windows'
         run: ctest --test-dir build -C Release -R niilbongo_window --verbose || true
@@ -44,6 +47,10 @@ jobs:
       - if: inputs.look == 'walls'
         run: ./niilbongo/dev/walls.ps1 build
         shell: pwsh
+      - if: inputs.look == 'hosts'
+        run: bash installer/last.sh niilbongo-v Windows old && unzip -q old/*.zip -d old && bash niilbongo/dev/pluginval.sh Windows "$(find old -name NiilBongo.vst3 | head -n 1)" 10
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
   look-mac:
     if: ${{ startsWith(inputs.look, 'mac') }}
     runs-on: macos-15-intel
@@ -55,6 +62,9 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel --target NBPanelTest && ctest --test-dir build -R niilbongo_window --verbose || true
       - if: inputs.look == 'mac-walls'
         run: bash niilbongo/dev/walls.sh
+      - if: inputs.look == 'mac-hosts'
+        run: bash installer/last.sh niilbongo-v Mac old && unzip -q old/*.zip -d old && bash niilbongo/dev/pluginval.sh macOS "$(find old -name NiilBongo.vst3 | head -n 1)" 10
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
   windows:
     if: ${{ !inputs.look }}
     runs-on: windows-latest
@@ -139,7 +149,6 @@ jobs:
     steps: *open
   hosts-windows: # the finished VST3 in a real host at its strictest level, as on TapparSAW's branch
     needs: windows
-    if: ${{ !inputs.release }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -150,7 +159,6 @@ jobs:
         shell: bash
   hosts-mac:
     needs: mac
-    if: ${{ !inputs.release }}
     runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
@@ -285,7 +293,7 @@ jobs:
           bash installer/mac/test.sh "dl/NiilBongo-$V-Mac-pkg/"*.pkg files niilbongo/installer test/NBOpenTest "dl/NiilBongo-$V-Mac/"*.zip
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.release
-    needs: [zips, reel, setup-windows, setup-mac] # one of them failed, and there is no release
+    needs: [zips, reel, setup-windows, setup-mac, hosts-windows, hosts-mac] # one of them failed, and there is no release
     runs-on: ubuntu-latest
     permissions: { contents: write }
     env: { V: '${{ needs.zips.outputs.version }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }

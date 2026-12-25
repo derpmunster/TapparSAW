@@ -21,8 +21,9 @@
 
 static std::string said; /* what FL's hint bar shows */ static double songBeats = 0; static std::vector<TNoteParams> roll; // what a plugin has put into the piano roll
 static TFruityPlug* plug; static TVoiceHandle handles[16], extra[120]; static int kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
-struct Host : TFruityPlugHost {
+struct Host : TFruityPlugHost { int fitted = 0; HWND grabs = nullptr; /* a host that takes the mouse for a moment while it does so */
     intptr_t _stdcall Dispatcher(TPluginTag, intptr_t id, intptr_t index, intptr_t value) override { // offers the same kind of right-click menu as FL
+        if (id == FHD_EditorResized) { ++fitted; if (grabs) { SetCapture(grabs); ReleaseCapture(); } } // FL fits its own window to the plugin's
         static TParamMenuEntry e[4] = {{(char*)"Edit events", 0}, {(char*)"-", 0}, {(char*)"Cr\xC3\xA9" "er un clip d'automation", 0}, {(char*)"Mit Controller verkn\xFCpfen", 0}}; // an FL Studio in another language: in UTF-8, or in Windows' old letters
         if (id == FHD_GetParamMenuEntry) return value < 4 ? (intptr_t)&e[value] : 0;
         if (id == FHD_ParamMenu) { menuParam = (int)index; menuItem = (int)value; }
@@ -554,6 +555,15 @@ int main(int argc, char** argv) {
         printf("      150 %% picked in one window: %d and %d wide; the search box from %ld to %ld and %ld\n", wide(a), wide(b), (long)was.left, (long)fa.left, (long)fb.left); shot(b, dir, "other150");
         check(wide(a) == 1680 && wide(b) == 1680, "a size picked in one window is every open window's"); check(grown(fa) && grown(fb), "and their search boxes go along");
         size(b, 1.5f, 0); const RECT ga = field(a); check(wide(a) == 1120 && wide(b) == 1120 && ga.left == was.left && ga.right == was.right, "and back");
+        { // the corner at the bottom right is dragged (1.17): the window follows the mouse and keeps its shape, the others go along at their next look, and the size is kept for the next time
+            auto tall = [](HWND p) { RECT r; GetClientRect(p, &r); return (int)r.bottom; }; auto kept = [] { DWORD v = 0, n = sizeof v; RegGetValueW(HKEY_CURRENT_USER, L"Software\\TapparSAW", L"Scale", RRF_RT_REG_DWORD, nullptr, &v, &n); return (int)v; };
+            auto pull = [&](int byX, int byY) { const int x = wide(a) - 5, y = tall(a) - 5; std::vector<POINT> way; for (int i = 0; i <= 8; ++i) way.push_back({x + byX * i / 8, y + byY * i / 8}); dragTo(a, way); }; const int base = tall(a); h.fitted = 0;
+            pull(500, base * 500 / 1120); const int w1 = wide(a), h1 = tall(a), k1 = kept(); pump(120); const int w2_ = wide(b); const RECT fb2 = field(b); shot(a, dir, "corner"); const auto all = grab(a); RedrawWindow(a, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); const bool whole = all == grab(a);
+            h.grabs = w; pull(-300, -base * 300 / 1120); h.grabs = nullptr; const int w3 = wide(a); pull(5000, 3000); const int w4 = wide(a); const float big = w4 / 1120.f; click(a, (int)(789 * big), (int)(36 * big)); pull(-6000, -5000); pump(120); const RECT fc = field(b); const int w5 = wide(a), k5 = kept(); click(a, 715, 36); pump(60);
+            printf("      the corner by 500 to the right: %d x %d (%d %%), the other window %d; back by 300, with a host that takes the mouse: %d; as far as it goes: %d and %d; FL was told %d times\n", w1, h1, k1, w2_, w3, w4, w5, h.fitted);
+            check(std::abs(w1 - 1620) < 12 && std::abs(h1 * 1120. / base - w1) < 3 && k1 == (int)std::lround(w1 / 11.2) && w2_ == w1 && std::abs(fb2.left - was.left * w1 / 1120.) < 2 && whole, "the corner sizes the window under the mouse, and every open one goes along");
+            check(std::abs(w3 - (w1 - 300)) < 12 && w4 == 3360 && w5 == 1120 && k5 == 100 && fc.left == was.left && wide(b) == 1120 && h.fitted > 20, "also when FL takes the mouse for a moment, and never beyond 100 and 300 %");
+        }
         // The keyboard is hidden or shown in one window, and the other has to draw itself before its own next look at things. Until 1.16 it threw its picture away while it was still drawing into it
         bool same = true; for (int k = 0; k < 4; ++k) { click(a, 1060, 658); RedrawWindow(b, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW); RECT ra, rb; GetClientRect(a, &ra); GetClientRect(b, &rb); same &= ra.bottom == rb.bottom; const auto kept = grab(b); other->Dispatcher(FPD_ShowEditor, 0, 0); other->Dispatcher(FPD_ShowEditor, 0, (intptr_t)w2); b = other->EditorHandle; pump(60); same &= kept == grab(b); }
         check(same, "a window that has to draw itself just when another one hid the keyboard draws all of itself at its new size");

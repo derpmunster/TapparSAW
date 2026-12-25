@@ -28,9 +28,9 @@ namespace Gdiplus { using std::max; using std::min; }
 using namespace engine;
 using namespace Gdiplus;
 
-static float gScale = 0;
+static float gScale = 0; static constexpr int kLargest = 300; // percent (200 until 1.16)
 float Panel::scale() { // follows the display until the user picks a size
-    if (gScale <= 0) { const int d = platform::displayPercent(); gScale = std::clamp(platform::setting("Scale", d >= 190 ? 200 : d >= 150 ? 150 : d >= 120 ? 125 : 100), 100, 200) / 100.f; }
+    if (gScale <= 0) { const int d = platform::displayPercent(); gScale = std::clamp(platform::setting("Scale", d >= 190 ? 200 : d >= 150 ? 150 : d >= 120 ? 125 : 100), 100, kLargest) / 100.f; }
     return gScale;
 }
 static int gKeys[2] = {-1, -1}; // the keyboard under the window, shown or not: [0] in the plugins, [1] in the app (since 1.6)
@@ -90,16 +90,18 @@ public:
 
     void onTimer() override { if (ins.newer.exchange(false)) say(L"Made with a later TapparSAW. What this version doesn't know is left out, so it may sound different here"); if (previewNote >= 0 && (int32_t)(platform::ticks() - previewUntil) >= 0) previewStop(); show(); if (mic && mic->full()) stopRecording(true); }
     void onDown(float x, float y, bool shift, bool ctrl, bool twice) override { // a click beside the search box: the keys go back to playing and to the host, on every page (1.17; until then only on Presets)
+        if (atCorner(x / scale(), y / scale())) { win->searchBlur(); if (handBusy()) up(); waits = false; endTyping(false); sizing = true; cornerX = (float)width() - x; cornerY = (float)height() - y; win->capture(true); return; }
         win->searchBlur(); x /= scale(); y /= scale(); waits = false; if (twice && downOn >= 0 && editing != downOn) return; downOn = editing; // the second click of two belongs to what the first one hit, not to the page it opened (1.17)
         twiceNow = twice; if (handBusy()) up(); endTyping(false); // the end of the last drag can get lost, when something else takes the mouse
         if (ctrl && takesNumber(x, y)) { waits = true; waitX = x; waitY = y; win->capture(true); return; } // a click types a value, a drag turns in fine steps, as FL Studio's own knobs do (1.17). Anywhere else Ctrl changes nothing
         if (!twice || !dbl(x, y)) down(x, y, shift); settled();
     }
     void onMove(float x, float y, bool fine) override {
+        if (sizing) { sizeTo(x + cornerX, y + cornerY); return; }
         x /= scale(); y /= scale(); if (waits) { if (std::hypot(x - waitX, y - waitY) < 3) return; waits = false; win->capture(false); down(waitX, waitY, false); }
         move(x, y, fine);
     }
-    void onUp(bool lost) override { const bool click = waits && !lost; waits = false; up(); if (click) typeValue(waitX, waitY); settled(); }
+    void onUp(bool lost) override { if (lost && fitting) { slipped = true; return; } const bool click = waits && !lost; waits = false; up(); if (click) typeValue(waitX, waitY); settled(); }
     bool onReset(float x, float y) override { if (waits || handBusy()) return true; win->searchBlur(); endTyping(false); const bool had = reset(x / scale(), y / scale(), true); settled(); return had; }
     void onLeave() override { under(-1, false); }
     void onRight(float x, float y) override { win->searchBlur(); if (!waits && !handBusy()) right(x / scale(), y / scale()); settled(); }
@@ -114,7 +116,7 @@ public:
     void onPaintPart(Graphics& g, const Area& part) override { paintPart(g, part); }
 
 private:
-    bool handBusy() const { return drag >= 0 || grab >= 0 || eqDrag || drawing || kbDrag != NoDrag; } // something is being dragged
+    bool handBusy() const { return drag >= 0 || grab >= 0 || eqDrag || drawing || kbDrag != NoDrag || sizing; } // something is being dragged
     // ---------- layout ----------
     // Every page is built the same way (1.13). Its real display hangs from the header's edge in a dark band (background() draws the bands), what works on it
     // sits in that band's top row, and the controls follow below on the page's own ground, in groups under a hairline. The margins are 16, the step is 4.
@@ -378,6 +380,23 @@ private:
     void refit() { // size and keyboard belong to every open window; the boxes for typing go along with what they stand on
         letGo(); endTyping(false); kbShown = keysShown(host.standalone()); sized = scale(); back.reset(); hover = -1; win->resize(width(), height()); host.resized(width(), height()); placeSearch();
     }
+    // The corner at the bottom right sizes the window under the mouse (1.17); until then only Settings did.
+    static constexpr int kCornerHover = 2999; bool sizing = false, fitting = false, slipped = false; /* a host may take the mouse while it fits its own window to ours: that is not the end of the drag */ float cornerX = 0, cornerY = 0; // from the mouse to the corner itself, in window pixels
+    Box cornerBox() const { return {W - 16.f, H + (kbShown ? KB : 0) - 16.f, 16, 16}; }
+    bool atCorner(float x, float y) const { return cornerBox().has(x, y); }
+    void sizeTo(float x, float y) { // window pixels. The window keeps its shape, so the mouse's place on the diagonal counts
+        const float w = W, h = H + (kbShown ? KB : 0);
+#ifdef __APPLE__ // a Mac counts from the window's bottom, which moves while it grows: an event from a moment ago would push it on by itself
+        const float to = x / w; (void)y; (void)h;
+#else
+        const float to = (x * w + y * h) / (w * w + h * h);
+#endif
+        const float next = std::clamp((int)std::lround(to * 100), 100, kLargest) / 100.f; if (next == gScale) return; gScale = next; fitting = true; refit(); fitting = false; if (slipped) { slipped = false; win->capture(true); }
+    }
+    void corner(Graphics& g) {
+        const Box b = cornerBox(); if (!inDamage(b)) return; const Color c = hover == kCornerHover || sizing ? skin().words : skin().quiet; Pen p(c, 1.2f);
+        for (const float d : {4.f, 8.f, 12.f}) g.DrawLine(&p, b.x + b.w - 2 - d, b.y + b.h - 2, b.x + b.w - 2, b.y + b.h - 2 - d);
+    }
     void placeSearch() { if (editing == VBrowse) homeSearch(); else if (editing == VSeq && chopPage) chopSearch(); }
     void showKeys(bool on) { gKeys[host.standalone()] = on; platform::remember(host.standalone() ? "App keyboard" : "Keyboard", on); refit(); } // other windows follow at their next look
     void wheelDraw(Graphics& g, const Box& b, float v, bool centred) { // a wheel as a wide slider: a slot, the value, the cap
@@ -472,11 +491,13 @@ private:
             dragV = std::clamp(dragV + ((lastY - y) + (ctls[drag].t == Slider ? 0 : (x - lastX) * .5f)) / range * (shift ? .12f : 1.f), 0.f, 1.f);
             lastX = x; lastY = y; if (ctls[drag].p == DlFree) freeTime(); setParam(ctls[drag].p, dragV); return;
         }
+        if (atCorner(x, y)) { under(kCornerHover, false); win->cursor(PanelWindow::Corner); return; }
         const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), panel = b >= 0 || c >= 0 || title >= 0 ? -1 : panelAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : panel >= 0 ? 2100 + panel : c >= 0 ? c : kbShown && y >= H ? stripAt(x, y) : editing == VSeq && chopPage && chopAt(x, y) >= 0 ? 4000 + chopAt(x, y) : editing == VBrowse ? homeAt(x, y) : workAt(x, y);
         const bool inEq = editing == VFx && h < 0 && eq.has(x, y); under(h, inEq);
         win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : panel >= 0 ? PanelWindow::Move : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && !chopPage && grid.has(x, y)) || (editing == VSeq && chopPage && chopAt(x, y) >= 0) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && (ctls[c].t == Select || ctls[c].t == Mini)) ? PanelWindow::Hand : PanelWindow::Arrow);
     }
     void up() {
+        if (sizing) { sizing = false; platform::remember("Scale", (int)std::lround(gScale * 100)); hurt(cornerBox()); }
         if (kbDrag) { letGo(); show(); }
         if (grab >= 0) { const int f = grab; grab = over = -1; if (grabbed) host.stateChanged(); else if (!byPanel) toggle(f); byPanel = false; dirty(); }
         if (eqDrag) { eqDrag = false; const EqPoint& q = kEqPoints[eqPick]; host.endEdit(q.freq); if (q.gain >= 0) host.endEdit(q.gain); dirty(); }
@@ -1318,7 +1339,7 @@ private:
     void settings() {
         MenuItem size{0, L"Window size"}, bend{0, L"Pitch bend range"}, wheel{0, L"Mod wheel"};
         wheel.sub.push_back({80, L"Opens the filter", shown[ModWheel] < .5f}); wheel.sub.push_back({81, L"Adds vibrato", shown[ModWheel] >= .5f});
-        for (int p : {100, 125, 150, 175, 200}) size.sub.push_back({p, std::to_wstring(p) + L" %", px(100) == p});
+        { const int now = px(100); std::vector<int> all{100, 125, 150, 175, 200, 250, 300}; if (std::find(all.begin(), all.end(), now) == all.end()) all.insert(std::lower_bound(all.begin(), all.end(), now), now); /* one that the corner was dragged to */ for (int p : all) size.sub.push_back({p, std::to_wstring(p) + L" %", now == p}); }
         const int now = (int)std::lround(toReal(BendRange, ins.synth.get(BendRange))); for (int s : {1, 2, 3, 4, 5, 7, 12, 24}) bend.sub.push_back({500 + s, std::to_wstring(s) + (s == 1 ? L" semitone" : L" semitones"), s == now});
         MenuItem looks{0, L"Look"}; for (int i = 0; i < kNumSkins; ++i) looks.sub.push_back({10 + i, kSkins[i].name, &skin() == &kSkins[i]});
         std::vector<MenuItem> m;
@@ -1370,6 +1391,7 @@ private:
         const int h = drag >= 0 ? drag : hover;
         if (eqDrag) { char f[32], v[32] = ""; const EqPoint& q = kEqPoints[eqPick]; formatValue(q.freq, shown[q.freq], f, sizeof f); if (q.gain >= 0) formatValue(q.gain, shown[q.gain], v, sizeof v); return std::wstring(q.name) + L": " + wideText(f) + (q.gain >= 0 ? L", " + wideText(v) : L""); }
         if (grab >= 0 && byPanel) return L"Drop it on another effect to give it that place in the signal path. The tiles along the top show the order";
+        if (h == kCornerHover || sizing) return L"Drag this corner to size the window, from 100 to 300 %. It is " + std::to_wstring(px(100)) + L" % now. Every TapparSAW window goes along, and keeps it";
         if (h >= kChipHover) return homeHint(h);
         if (h >= 4000) return chopHint(h - 4000);
         if (h >= kStepHover) return workHint(h);
@@ -1997,6 +2019,7 @@ private:
             if ((hints || noting() || naming) && inDamage(hintBox())) text(g, fit(hintText(), type::Body, hintBox().w), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
             if (inPage) { if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (editing == VBrowse) browserPage(g); else if (waveOpen()) editor(g); }
             if (isTyping && inDamage(typeBox)) fill(g, typeBox, skin().field);
+            corner(g);
         }
     }
     bool all = true, rest = false; /* more has changed than a Mac let through */ std::vector<Box> damage; std::vector<uint32_t> looked; uint32_t seenOthers = 0, seenHint = 0;

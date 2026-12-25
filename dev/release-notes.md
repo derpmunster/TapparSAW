@@ -10,6 +10,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **Rolls:** an LFO can strike each step of a pattern or an arpeggio two, three or four times, for a build that ends in 32nd notes or a line that stutters now and then.
 - **LFOs that follow the song,** a vibrato that fades in on every note, and a pump that takes the hall and the echo with it.
 - **Chords that stay in the key:** one held key and a pattern play a progression that fits.
+- **Any window size:** drag the corner at the bottom right, from 100 up to 300 %, for a 4K screen too.
 - **Lighter:** a fifth less of your processor for the same sound, and less again in a song with many TapparSAWs.
 
 **Better than before**

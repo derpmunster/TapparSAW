@@ -171,7 +171,7 @@ public:
     void redraw() override { [view setNeedsDisplay:YES]; }
     void redrawArea(const Area& a) override { [view setNeedsDisplayInRect:NSMakeRect(a.x, a.y, a.w, a.h)]; }
     void capture(bool) override {} // AppKit keeps sending drags to the view that was pressed
-    void cursor(Cursor c) override { if (c == view->shape && c == Arrow) return; view->shape = c; [(c == Hand ? [NSCursor pointingHandCursor] : c == Cross ? [NSCursor crosshairCursor] : c == Sides ? [NSCursor resizeLeftRightCursor] : c == Move ? [NSCursor openHandCursor] : [NSCursor arrowCursor]) set]; }
+    void cursor(Cursor c) override { if (c == view->shape && c == Arrow) return; view->shape = c; [(c == Hand ? [NSCursor pointingHandCursor] : c == Cross ? [NSCursor crosshairCursor] : c == Sides ? [NSCursor resizeLeftRightCursor] : c == Move || c == Corner ? [NSCursor openHandCursor] : [NSCursor arrowCursor]) set]; }
     void resize(int w, int h) override { [view setFrameSize:NSMakeSize(w, h)]; redraw(); }
     int popup(const std::vector<MenuItem>& items, int x, int y) override {
         NSMenu* m = build(items); TAPPARSAW_VIEW* v = view; v->chosen = 0; [v retain]; menu = m; const auto here = life;

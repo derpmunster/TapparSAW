@@ -40,7 +40,7 @@ struct PanelEvents {
 struct PanelGone {};
 
 struct PanelWindow {
-    enum Cursor { Arrow, Hand, Cross, Sides, Move }; // Sides: drag left or right. Move: drag anywhere
+    enum Cursor { Arrow, Hand, Cross, Sides, Move, Corner }; // Sides: drag left or right. Move: drag anywhere. Corner: size the window
     virtual ~PanelWindow() = default; // closes it
     virtual void* native() const = 0; // HWND or NSView*
     virtual void redraw() = 0;

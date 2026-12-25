@@ -1,0 +1,7 @@
+# preset|phrase|what is played|what the new one does differently
+Screaming Lead|solo 150|The solo Shred Lead from Axechops, eight bars|The long high notes are cleaner, most of all in bars 3, 4, 7 and 8. The bite stays
+Singing Lead|solo 122|The solo Saddle Lead from Axechops, eight bars|From the fifth bar on the high notes ring without the faint wrong tones beside them
+Stacked Lead|solo 148|The solo Outskirts Lead from Axechops, eight bars|Cleaner from the fifth bar on, where the solo climbs
+Hard Rock Lead|solo 126|Its own solo, eight bars|A small difference, on the high notes in the first and the fifth bar
+Metal Lead Run|solo 132|Its own run, eight bars|A small difference, most of it in the sixth bar
+Thrash Riff|solo 176|Its own riff, eight bars|Nothing to hear, and that is the point: low riffs stay as they are

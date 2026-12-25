@@ -62,6 +62,7 @@ struct Patch {               // real-unit values for the current control step
     float grit = 0;                  // how much of the distortion is the Grit knob's (1.17)
     bool leaning = false;            // projects from before 1.4: the pitch envelope stayed off the note by the filter's sustain
     bool clean = true;               // the filter's Bite and Fuzz without false tones (1.17), off for projects from before
+    bool fineAmps = false;           // Crunch and Lead at four times the rate (1.17), see Effects::ampFine()
     uint32_t lists = 0;              // goes up when a wave, an octave, a stack, an instrument or the filter's type is another one (1.17)
     float hiss = 1;                  // the noise at this sample rate: white noise spreads over twice the width at 96 kHz and was 3 dB softer there until 1.16
 };
@@ -85,6 +86,16 @@ struct Adsr {
         else v -= v * cr;
         return (float)v;
     }
+};
+
+// Twice the sample rate and back without mirror images, for the same two drives: a line between two samples lets them through, and a steep curve bends them into false tones as well.
+// Two chains of all-pass stages, one for each half of the samples, take them out by 60 dB. The line's own gentle fall and that of the mean on the way back stay in, so the treble is as it was.
+template <class V> struct Twice {
+    V s[15] = {V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f)};
+    static V chain(V x, V* s, float a, float b) { const V m = s[0] + V(a) * (x - s[1]), y = s[1] + V(b) * (m - s[2]); s[0] = x; s[1] = m; s[2] = y; return y; }
+    static V even(V x, V* s) { return chain(x, s, .0999464f, .6079442f); } static V odd(V x, V* s) { return chain(x, s, .338083f, .8655121f); }
+    void up(V x, V& p, V& q) { const V a = even(x, s), b = odd(x, s + 3), quarter(.25f), half(.5f); p = quarter * (a + s[6]) + half * s[7]; q = quarter * (b + s[7]) + half * a; s[6] = a; s[7] = b; }
+    V down(V p, V q) { const V y = V(.5f) * (even(p + q, s + 8) + odd(p + s[14], s + 11)); s[14] = q; return y; }
 };
 
 // Non-linear filters, run at twice the sample rate. Up to four stereo notes go through side by side, for little more than the price of one.
@@ -208,15 +219,6 @@ private:
                 x = clean ? mean(x, pickPositive(x, V(.475f), V(.2f)) * area(x * pickPositive(x, V(2.f), V(3.f))), fuzz) : fuzz(x); z4 = z4 + (x - z4) * dcA; x = x - z4; }
             return x;
         }
-    };
-    // Twice the sample rate and back without mirror images, for the same two drives: a line between two samples lets them through, and a steep curve bends them into false tones as well.
-    // Two chains of all-pass stages, one for each half of the samples, take them out by 60 dB. The line's own gentle fall and that of the mean on the way back stay in, so the treble is as it was.
-    template <class V> struct Twice {
-        V s[15] = {V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f), V(0.f)};
-        static V chain(V x, V* s, float a, float b) { const V m = s[0] + V(a) * (x - s[1]), y = s[1] + V(b) * (m - s[2]); s[0] = x; s[1] = m; s[2] = y; return y; }
-        static V even(V x, V* s) { return chain(x, s, .0999464f, .6079442f); } static V odd(V x, V* s) { return chain(x, s, .338083f, .8655121f); }
-        void up(V x, V& p, V& q) { const V a = even(x, s), b = odd(x, s + 3), quarter(.25f), half(.5f); p = quarter * (a + s[6]) + half * s[7]; q = quarter * (b + s[7]) + half * a; s[6] = a; s[7] = b; }
-        V down(V p, V q) { const V y = V(.5f) * (even(p + q, s + 8) + odd(p + s[14], s + 11)); s[14] = q; return y; }
     };
     template <int T, class V> static void go(const Note* a, int count, int n, float cut) {
         const Notes<V> notes(a, count); const Coef& c = *a->c; Filter& f = *a->f; notes.begin(); const float per = 1.f / n; using Ramp = typename Notes<V>::Ramp;

@@ -125,7 +125,7 @@ public:
     }
 
     void process(float* L, float* R, int n, const Patch& p, double bpm) {
-        const float* v = p.v; even = p.clean;
+        const float* v = p.v; even = p.clean; fineAmps = p.fineAmps;
         // mixes glide, so automation and preset changes do not click. After silence they are there at once (1.17): until then the first note after another preset was picked came in without its effects,
         // up to 5 dB softer or louder than the next ones for its first 25 ms
         auto ease = [&](float& m, float target) { m += (target - m) * (1 - std::exp(-n / (.01f * sr))); if (m < 1e-4f && target == 0) m = 0; return m; };
@@ -299,7 +299,7 @@ private:
             distort(L + i, R + i, m, (int)v[DistType], v[DistDrive], v[DistTone], mix); const float g = 1.2f + 2.4f * v[DistDrive] * mix; bassRig.bottom(dry[0], L + i, m, 0, g, sr); bassRig.bottom(dry[1], R + i, m, 1, g, sr); }
     }
     void distort(float* L, float* R, int n, int type, float drive, float tone, float mix) {
-        if (type >= CleanAmp) { if (ampGate && type != CleanAmp) gate(L, R, n); amp(L, R, n, type, drive, tone, mix); return; }
+        if (type >= CleanAmp) { if (ampGate && type != CleanAmp) gate(L, R, n); if (fineAmps && (type == CrunchAmp || type == LeadAmp)) ampFine(L, R, n, type, drive, tone, mix); else amp(L, R, n, type, drive, tone, mix); return; }
         const float g = 1.2f * std::exp2(drive * 6), out = type == Fold ? .5f : type <= Hard ? .75f / (.6f + .5f * drive) : loudness(type, drive);
         if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { dF[c] = shapeF(type, dx[c]); dDc[c] = dHp[c] = dPre[c] = dPost[c] = dHold[c] = dNext[c] = 0; } dCount = 0; }
         toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
@@ -396,6 +396,35 @@ private:
                 ampLp[c] += (y - ampLp[c]) * lp; y = ampLp[c]; dDc[c] += (y - dDc[c]) * dc; y -= dDc[c];
                 s[i] += (y * a.out - s[i]) * mix;
             }
+        }
+    }
+    // ---- Crunch and Lead without false tones (1.17). Their sixty dB of gain make overtones far beyond half the sample rate, which fold back between the notes: in a high solo they lay 23 to 30 dB
+    // under it. This is the same amp at four times the rate, both sides side by side, for less than the old one costs. Its tone is the old one's: 14.5 kHz stands for what the old curve's mean took
+    // off the top. Dry and wet are mixed inside, or the delay of the way up and down would comb them. Off until the owner has heard both, see Synth::fineAmps.
+    static F4 tanhFine(F4 x) { x = min4(max4(x, F4(-4.97f)), F4(4.97f)); const F4 q = x * x; return x * (F4(135135.f) + q * (F4(17325.f) + q * (F4(378.f) + q))) / (F4(135135.f) + q * (F4(62370.f) + q * (F4(3150.f) + q * F4(28.f)))); } // to a ten thousandth
+    static F4 squashFine(F4 x) { // 2 / pi * atan(pi / 2 * x)
+        const F4 a = abs4(x) * F4(1.5707963f), one(1.f), z = min4(a, one) / max4(a, one), q = z * z, p = z * (F4(.9998660f) + q * (F4(-.3302995f) + q * (F4(.1801410f) + q * (F4(-.0851330f) + q * F4(.0208351f)))));
+        return withSign(pickPositive(a - one, F4(1.5707963f) - p, p) * F4(.63661977f), x);
+    }
+    struct Fine { Twice<F4> twice[2]; F4 hp, bite, env, soft, sag, lp, dc, z[3][2]; } fine{}; bool fineAmps = false;
+    void ampFine(float* L, float* R, int n, int type, float drive, float tone, float mix) {
+        const AmpVoice& a = ampVoice(type - CleanAmp); const float sr4 = 4 * sr; Fine& f = fine; auto time = [&](float s) { return F4(1 - std::exp(-1 / (s * sr4))); }; auto below = [&](float hz) { return F4(1 - std::exp(-6.2832f * hz / sr4)); };
+        if (dType != type + 32) { dType = type + 32; f = {}; ampTone = -1; }
+        toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
+        if (std::fabs(toneNow - ampTone) > 1e-3f) { const float t = ampTone = toneNow; ampC[0] = shelfLo(a.loHz, a.lo0 + t * (a.lo1 - a.lo0), sr4); ampC[1] = peak(a.midHz, a.mid0 + t * (a.mid1 - a.mid0), .7f, sr4); ampC[2] = shelfHi(a.hiHz, a.hi0 + t * (a.hi1 - a.hi0), sr4); }
+        const F4 g(a.gain * std::exp2(drive * a.span)), bite(std::exp2(a.bite / 6.02f) - 1), shift(a.shift), power(a.power), sag(a.sag), two(2.f), one(1.f), wet(mix * a.out), dry(1 - mix), back(.25f), in4(std::min(1.f, 100 * mix)); // the last: a mix that comes up from nothing fades in, delay and all
+        const F4 up = time(.002f), down = time(.06f), sUp = time(.004f), sDown = time(.22f), hp = below(a.tight), bk = below(a.biteHz), soft = below(14500), lp = below(a.top), dc(6.2832f * 12 / sr4);
+        auto step = [&](F4 in) { // the same as in amp()
+            F4 x = in * g; f.hp = f.hp + (x - f.hp) * hp; x = x - f.hp; f.bite = f.bite + (x - f.bite) * bk; x = x + bite * (x - f.bite);
+            const F4 over = min4(abs4(x), two) - f.env; f.env = f.env + over * pickPositive(over, up, down); const F4 off = shift * f.env;
+            f.soft = f.soft + (tanhFine(x + off) - tanhFine(off) - f.soft) * soft; F4 y = f.soft;
+            for (int b = 0; b < 3; ++b) { const Bq& q = ampC[b]; F4* z = f.z[b]; const F4 o = F4(q.b0) * y + z[0]; z[0] = F4(q.b1) * y - F4(q.a1) * o + z[1]; z[1] = F4(q.b2) * y - F4(q.a2) * o; y = o; }
+            y = y * power; const F4 load = abs4(y) - f.sag; f.sag = f.sag + load * pickPositive(load, sUp, sDown); y = squashFine(y / (one + sag * f.sag));
+            f.lp = f.lp + (y - f.lp) * lp; f.dc = f.dc + (f.lp - f.dc) * dc; return (f.lp - f.dc) * wet + in * dry;
+        };
+        for (int i = 0; i < n; ++i) {
+            const F4 x = F4::of(L[i], R[i], 0, 0); F4 p, q, u[4]; f.twice[0].up(x, p, q); f.twice[1].up(p, u[0], u[1]); f.twice[1].up(q, u[2], u[3]); for (F4& v : u) v = step(v);
+            p = f.twice[1].down(u[0], u[1]); q = f.twice[1].down(u[2], u[3]); unpair4(x + (back * f.twice[0].down(p, q) - x) * in4, L[i], R[i]);
         }
     }
     // ---- the electric guitar's speaker cabinet (1.12, round 5). An electric guitar is never heard straight from the pickup: the

@@ -1,0 +1,10 @@
+# Crunch and Lead at four times the rate (2026-12-25): the false tones a computer adds beside long high notes go, the tone stays. If New wins, every sound through these two amps gets it: Effects::ampFine() then goes with Patch::clean
+Screaming Lead|Phrase=Shred Lead
+Screaming Lead@new|Phrase=Shred Lead|Amp=4
+Singing Lead|Phrase=Saddle Lead
+Singing Lead@new|Phrase=Saddle Lead|Amp=4
+Stacked Lead|Phrase=Outskirts Lead
+Stacked Lead@new|Phrase=Outskirts Lead|Amp=4
+Hard Rock Lead@new|Amp=4
+Metal Lead Run@new|Amp=4
+Thrash Riff@new|Amp=4

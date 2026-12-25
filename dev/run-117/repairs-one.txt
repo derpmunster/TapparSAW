@@ -7,7 +7,4 @@ Roller Keys@new|HiPass=90
 Male Choir@new|HiPass=80|ELoCut=60
 # The only preset with an oscillator two octaves under the key that is as loud as the sound itself (16 Hz on a low C), and with a Low end that falls an octave at C3 (2026-12-25)
 Knuckle@new|O3Level=0|LowNote=1
-# Not a setting but the engine, one question for 139 synth basses: the Low end changes its octave bit by bit (lowShare in engine/Voice.h, dev/LEDGER-117.md, 12-25). New: evenLow follows clean. Nothing goes into taken.txt
-Night Drive@new|Even=1
-Concrete Reese@new|Even=1
-Clean 808@new|Even=1
+# Three more pairs of this round were no setting but the engine, one question for 139 synth basses: the Low end changes its octave bit by bit (lowShare in engine/Voice.h). Taken on 2026-12-25

@@ -55,6 +55,7 @@ struct ChopNeck {
     int six = 0, bass = 0;                    // a guitar's six strings, a fourth and a third apart; a bass: four strings, one note at a time
     int hot = 0;                              // through an amp in overdrive, where a whole chord is mud: its player takes the root and the fifth
     int piano = 0;                            // no strings to pluck, but keys: a piano or an electric piano, and a pianist for its phrases
+    int low = 0;                              // its player tunes down for a riff rather than move it up the neck (1.17), see chopLickShift
     int lo() const { int l = 127; for (int s = 0; s < strings; ++s) l = std::min(l, open[s]); return l; }
     int top() const { int t = 0; for (int s = 0; s < strings; ++s) t = std::max(t, open[s]); return t + frets; }
     int inside(int key) const { while (key < lo()) key += 12; while (key > top()) key -= 12; return key; }
@@ -202,7 +203,7 @@ inline int buildChopPass(const ChopSettings& s, long pass, ChopNote* out, int mo
     if (keys) { int k = 0; for (int i = 0; i < n; ++i) if (out[i].str != kRightFoot) out[k++] = out[i]; else if (feet < 64) foot[feet++] = out[i]; n = chopPianoTurns(out, k, most - 64, info, take, (uint32_t)s.seed, index, vary); }
     int reach = 5; if (keys) {} else if (perf && lick) { reach = chopReach(out, n);
         if (const float over = std::max(0.f, vary - .5f), often = 5.2f * std::min(vary, .5f) + 7 * over; often > .01f) { ChopTurns t(out, n, most, info, (float)end); t.play(take, (uint32_t)s.seed, index, often, 4 * over, 1 + 4 * over); n = t.n; } // the first time as written, where no bar repeats another, then what a player changes
-        const int shift = chopLickShift(info, rootPc); for (int i = 0; i < n; ++i) out[i].alt = (int8_t)shift; }
+        const int shift = chopLickShift(info, rootPc, neck && neck->low); for (int i = 0; i < n; ++i) out[i].alt = (int8_t)shift; }
     else if (perf) { int shift = ((rootPc - 9) % 12 + 12) % 12; if (shift > 4) shift -= 12;
         // written in A: the capo moves it to the key, as low on the neck as the phrase allows. In drop D or DADGAD (1.13) a lowered string reaches two frets
         // further down, and a note that would fall under its own nut moves to a lowered string below that has its pitch, so a riff in D lands on the low D

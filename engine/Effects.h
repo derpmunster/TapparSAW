@@ -125,7 +125,7 @@ public:
     }
 
     void process(float* L, float* R, int n, const Patch& p, double bpm) {
-        const float* v = p.v; even = p.clean; fineAmps = p.fineAmps;
+        const float* v = p.v; even = p.clean;
         // mixes glide, so automation and preset changes do not click. After silence they are there at once (1.17): until then the first note after another preset was picked came in without its effects,
         // up to 5 dB softer or louder than the next ones for its first 25 ms
         auto ease = [&](float& m, float target) { m += (target - m) * (1 - std::exp(-n / (.01f * sr))); if (m < 1e-4f && target == 0) m = 0; return m; };
@@ -300,7 +300,7 @@ private:
             distort(L + i, R + i, m, (int)v[DistType], v[DistDrive], v[DistTone], mix); const float g = 1.2f + 2.4f * v[DistDrive] * mix; bassRig.bottom(dry[0], L + i, m, 0, g, sr); bassRig.bottom(dry[1], R + i, m, 1, g, sr); }
     }
     void distort(float* L, float* R, int n, int type, float drive, float tone, float mix) {
-        if (type >= CleanAmp) { if (ampGate && type != CleanAmp) gate(L, R, n); if (fineAmps && (type == CrunchAmp || type == LeadAmp)) ampFine(L, R, n, type, drive, tone, mix); else amp(L, R, n, type, drive, tone, mix); return; }
+        if (type >= CleanAmp) { if (ampGate && type != CleanAmp) gate(L, R, n); if (even && (type == CrunchAmp || type == LeadAmp)) ampFine(L, R, n, type, drive, tone, mix); else amp(L, R, n, type, drive, tone, mix); return; }
         const float g = 1.2f * std::exp2(drive * 6), out = type == Fold ? .5f : type <= Hard ? .75f / (.6f + .5f * drive) : loudness(type, drive);
         if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { dF[c] = shapeF(type, dx[c]); dDc[c] = dHp[c] = dPre[c] = dPost[c] = dHold[c] = dNext[c] = 0; } dCount = 0; }
         toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
@@ -401,13 +401,13 @@ private:
     }
     // ---- Crunch and Lead without false tones (1.17). Their sixty dB of gain make overtones far beyond half the sample rate, which fold back between the notes: in a high solo they lay 23 to 30 dB
     // under it. This is the same amp at four times the rate, both sides side by side, for less than the old one costs. Its tone is the old one's: 14.5 kHz stands for what the old curve's mean took
-    // off the top. Dry and wet are mixed inside, or the delay of the way up and down would comb them. Off until the owner has heard both, see Synth::fineAmps.
+    // off the top. Dry and wet are mixed inside, or the delay of the way up and down would comb them. Sounds of 1.17 only (even).
     static F4 tanhFine(F4 x) { x = min4(max4(x, F4(-4.97f)), F4(4.97f)); const F4 q = x * x; return x * (F4(135135.f) + q * (F4(17325.f) + q * (F4(378.f) + q))) / (F4(135135.f) + q * (F4(62370.f) + q * (F4(3150.f) + q * F4(28.f)))); } // to a ten thousandth
     static F4 squashFine(F4 x) { // 2 / pi * atan(pi / 2 * x)
         const F4 a = abs4(x) * F4(1.5707963f), one(1.f), z = min4(a, one) / max4(a, one), q = z * z, p = z * (F4(.9998660f) + q * (F4(-.3302995f) + q * (F4(.1801410f) + q * (F4(-.0851330f) + q * F4(.0208351f)))));
         return withSign(pickPositive(a - one, F4(1.5707963f) - p, p) * F4(.63661977f), x);
     }
-    struct Fine { Twice<F4> twice[2]; F4 hp, bite, env, soft, sag, lp, dc, z[3][2]; } fine{}; bool fineAmps = false;
+    struct Fine { Twice<F4> twice[2]; F4 hp, bite, env, soft, sag, lp, dc, z[3][2]; } fine{};
     void ampFine(float* L, float* R, int n, int type, float drive, float tone, float mix) {
         const AmpVoice& a = ampVoice(type - CleanAmp); const float sr4 = 4 * sr; Fine& f = fine; auto time = [&](float s) { return F4(1 - std::exp(-1 / (s * sr4))); }; auto below = [&](float hz) { return F4(1 - std::exp(-6.2832f * hz / sr4)); };
         if (dType != type + 32) { dType = type + 32; f = {}; ampTone = -1; }

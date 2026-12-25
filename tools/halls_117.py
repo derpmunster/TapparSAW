@@ -13,6 +13,7 @@ from take_117 import defaults, number
 rows, D = R.Rows(), defaults(); num = lambda n, k: rows.num(n, k, D[k]); leave = {'Stadium Lead', 'Square Hero', 'Velvet Solo', 'Talk Box', 'Bell Lead', 'Hollow PWM Strings', 'Dusk', 'Cathedral', 'Living Strings', 'Glass Sky', 'Cathedral Aahs', 'Vowel Machine', 'Warm Electric', 'Drifting Harp', 'Endless Arp'}  # approved in earlier demos
 for l in open('dev/run-117/taken.txt', encoding='utf-8'):
     if '|' in l and l[0] != '#': leave.add(l.lstrip('+').split('|')[0])
+leave -= {'Steel Pan', 'Steel Sunset', 'Liquid Tines', 'Cassette Keys', 'Roller Keys', 'Male Choir'}  # taken for a repair that has nothing to do with the hall
 for f in ('tools/site_116.txt', 'tools/site_117.txt'):
     for l in open(f, encoding='utf-8'): leave |= {n for n in re.split(r'[|:;=\t]', l.strip()) for n in [n.strip()] if n in rows.r}
 softer = {'Hey Pluck', 'Brass Pluck', 'Pizzicato', 'Ascension', 'Tropical Bounce'}  # a hard chord would touch the limiter with it, so they get a dB less volume

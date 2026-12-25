@@ -1,7 +1,7 @@
 TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
 **New in this version**
-- **The acid pack:** 55 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them: **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1981.
+- **The acid pack:** 58 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them: **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1981.
 - **Super saws made anew:** 34 of them are wider and move more, with a clearer hall. With them come 13 gritty saws for electro house and old sound chips.
 - **Fill:** a pattern or an arpeggio changes by itself at the end of every 2nd, 4th or 8th bar.
 - **New line:** one click writes a line into the Sequencer's 16 steps, from the key you hold. The next click writes another.
@@ -16,7 +16,9 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - Chords that follow each other without a gap each begin an arpeggio on their own first note, and stopping the song ends what Hold keeps going.
 - Accents in Mono and Legato come at once at every buffer size, and the bass rings on under a pedal however many notes you play over it.
 - 86 more presets stay clean under loud chords, and the filter's drives leave no false tones under high notes.
-- The Low end knob gives every note of a bass guitar its bottom, the short ones on the low E and A strings too.
+- The Low end knob gives every note its bottom: short ones on a bass guitar's low strings too, and under a synth bass C and D have as much of it as A.
+- Long high notes through the Crunch and Lead amps ring without faint wrong tones beside them.
+- Steel Pan and Steel Sunset start in tune, and Male Choir and three electric pianos have all of their low keys.
 - Morph finds the note of your own recordings far more often.
 - A light runs along the steps of a pattern, another on the Cutoff's ring shows where the filter is, and the search finds what you mean by **pads**, **303** or **hip-hop**.
 - Undo is exact after any change, and it goes on after the window was closed.
@@ -30,7 +32,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **Standalone app:** it plays again by itself when another program lets go of the audio output, and the Alt key no longer swallows the next note.
 - Saving asks before it replaces a preset of the same name, and a full disk never costs you one.
 
-1,358 presets.
+1,361 presets.
 
 Projects from earlier versions sound as they did, to the last detail. Smooth sweeps and the other repairs of the sound begin there when you pick a preset from the list. An automation clip on a list, such as the filter type or an LFO's tempo, goes to the same entries as before, although five lists are longer now.
 

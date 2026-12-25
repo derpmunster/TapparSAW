@@ -1,0 +1,2 @@
+# The owner's note on Silver Box, 2026-12-25: "less damp on the reverb/delay". The hall's treble rings on, and the echo leaves out more of the lows, as in the acid sounds that came after it
+Silver Box@new|RvDamp=.1|RvAir=.95|RvDecay=1.8|DlCut=800

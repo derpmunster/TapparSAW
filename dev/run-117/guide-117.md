@@ -7,7 +7,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | New | Where |
 |---|---|
 | Acid 24 LP, the filter of a small silver bass machine from 1981: its squelch, its accents and its slides | Synth, Filter |
-| The acid pack: <55> sounds, lines with their own pattern, basses, leads, stabs, pads, synth strings, plucks and effects | Presets, search "acid" |
+| The acid pack: <58> sounds, lines with their own pattern, basses, leads, stabs, pads, synth strings, plucks and effects | Presets, search "acid" |
 | Gritty saws: <13> sounds for electro house and old sound chips | Presets, search "gritty" |
 | <34> super saws are wider and move more | Presets, Synth |
 | LFO 2 and LFO 3 can move the finished sound: Output, for a pump that takes the hall and the echo with it | Synth, LFO 2 and 3 |
@@ -47,8 +47,8 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 
 Five lists have grown, and the presets are more. Where the guide names them:
 
-- First paragraph (.29864): <1,358> presets, "This guide is for version 1.17."
-- Presets (.36862): "There are <1,358> presets in eight categories." And after "a Trance part (Trance and Trance Sequences)": "Acid and Gritty Saws are parts of Bass, Synth and Lead, and Acid of Pad and Plucks too."
+- First paragraph (.29864): <1,361> presets, "This guide is for version 1.17."
+- Presets (.36862): "There are <1,361> presets in eight categories." And after "a Trance part (Trance and Trance Sequences)": "Acid and Gritty Saws are parts of Bass, Synth and Lead, and Acid of Pad and Plucks too."
 - The table of categories (.101433), sounds and sequences. In 1.16's table Synth had one too many, because Init was counted: <Bass 178 and 77, Synth 120 and 42, Lead 140 and 35, Pad 142 and 32, Plucks 234 and 134, FX & Risers 49 and 12, Voices 50 and 6, Keys 87 and 5>
 - Filter (.5306): "The 20 filter types come in five characters."
 - Stack (table .25137): "Tunes the voices to a chord: Octave, Wide octaves, Fifth, Power, Major, Minor, Sus 4 or Minor 7, or one that stays in the key: Minor key, Major key, Minor key 7 or Major key 7. One key then plays it all"

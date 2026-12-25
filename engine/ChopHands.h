@@ -105,8 +105,9 @@ inline void chopBassKeys(ChopNote* out, int n, int bars, long pass, const ChopIn
 // ---- Licks (1.16): what tools/licks_116.txt says a guitarist plays, string by string. The writing has the notes, the strokes, the accents and how far a stroke leans;
 // here are the key, the instrument, and what no two times round have in common.
 
-// The key: a capo up to seven frets, or the whole instrument tuned down by up to four semitones, so that the open strings stay open.
-inline int chopLickShift(const ChopInfo& info, int rootPc) { int k = ((rootPc - info.root) % 12 + 12) % 12; const int up = info.inst == kLickBass ? 9 : 7; return k > up ? k - 12 : k; }
+// The key: a capo up to seven frets, or the whole instrument tuned down by up to four semitones, so that the open strings stay open. A riff of chords through a driven
+// amp (`low`, 1.17) goes up by four at most and down by seven: with a capo at the fifth fret a riff in A was thin, and a guitar for such music has its lowest string there.
+inline int chopLickShift(const ChopInfo& info, int rootPc, bool low = false) { int k = ((rootPc - info.root) % 12 + 12) % 12; const int up = info.inst == kLickBass ? 9 : low && info.role == 1 ? 4 : 7; return k > up ? k - 12 : k; }
 // The same step of another scale: how far a note moves. One between two steps (a blue note, a slide from below) stays where it is.
 inline int chopTurned(int semis, int from, int to) { if (from == to) return 0; const int q = ((semis % 12) + 12) % 12; for (int d = 0; d < 7; ++d) if (kChopSteps[from][d] == q) return kChopSteps[to][d] - q; return 0; }
 // A held chord as bits, one for each semitone over its lowest note, seen from the note `up` semitones higher; and where its root is when it is held upside down: 0 unless another of its notes has both its third and its fifth.

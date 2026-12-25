@@ -62,8 +62,6 @@ struct Patch {               // real-unit values for the current control step
     float grit = 0;                  // how much of the distortion is the Grit knob's (1.17)
     bool leaning = false;            // projects from before 1.4: the pitch envelope stayed off the note by the filter's sustain
     bool clean = true;               // the filter's Bite and Fuzz without false tones (1.17), off for projects from before
-    bool fineAmps = false;           // Crunch and Lead at four times the rate (1.17), see Effects::ampFine()
-    bool evenLow = false;            // the low end's tone changes its octave bit by bit (1.17), see lowShare
     uint32_t lists = 0;              // goes up when a wave, an octave, a stack, an instrument or the filter's type is another one (1.17)
     float hiss = 1;                  // the noise at this sample rate: white noise spreads over twice the width at 96 kHz and was 3 dB softer there until 1.16
 };
@@ -393,7 +391,7 @@ public:
         const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] * fade + p.vibratoCents);
         noteHz = (float)freq(base); const double f1 = freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
         const double incS = std::min(.45, f1 * .5); if (v[LowEnd] > 0) { const float low = in.pitchCents + seqTarget - 1200 * v[LowNote], up = low < 2280 ? std::ceil((2280 - low) / 1200) : 0; lowHz = (float)freq(base - 1200 * (v[LowNote] - up)); // the low end's tone: never under a low B, where it plays an octave higher
-            lowShare = p.evenLow && up <= 0 && v[LowNote] > .5f && v[InsModel] < .5f ? std::sqrt(std::clamp((low - 2280) / 920, 0.f, 1.f)) : 1; } // From there to a low G sharp the higher tone hands over to it bit by bit. At once, as until 1.16, C and D had 3 dB less than A on speakers that end at 45 Hz, and an 808 had 12
+            lowShare = p.clean && up <= 0 && v[LowNote] > .5f && v[InsModel] < .5f ? std::sqrt(std::clamp((low - 2280) / 920, 0.f, 1.f)) : 1; } // From there to a low G sharp the higher tone hands over to it bit by bit. At once, as until 1.16, C and D had 3 dB less than A on speakers that end at 45 Hz, and an 808 had 12
         const float gs = v[SubLevel] * .6f, gn = v[NoiseLevel] * .35f * p.hiss;
 
         // unison stacks, rendered four voices at a time into l and r

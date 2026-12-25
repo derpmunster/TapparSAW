@@ -1,0 +1,2 @@
+# preset|phrase|what is played|what the new one does differently
+Silver Box|acid line|Its own 16 steps while the Cutoff opens|You wrote: less damp on the reverb and delay. The hall's treble rings on now, and the echo is brighter

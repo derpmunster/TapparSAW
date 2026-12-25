@@ -31,8 +31,7 @@ public:
 
     std::atomic<bool> leaning{false}; // see Patch: set for projects from before 1.4, saved with them
     std::atomic<bool> taps{true};     // see noteOff(), and Patch::clean: off for projects from before 1.17, saved with them
-    std::atomic<bool> fineAmps{false}; // the driven guitar amps without false tones: only for pairs until the owner has picked, no state saves it
-    std::atomic<bool> evenLow{false};  // the low end without a hole where its tone changes the octave: only for pairs, like fineAmps
+    std::atomic<bool> lowRiffs{false}; // a driven guitar's riffs of chords go down to a key rather than up (ChopNeck::low): only for pairs until the owner has picked, no state saves it
     FxOrder fxOrder() const { return unpackOrder(fx.order); }
     void setFxOrder(const FxOrder& o) { if (validOrder(o)) fx.order = packOrder(o); }
     Compressor& compressor() { return fx.comp; } // solo and meters
@@ -285,6 +284,7 @@ public:
         for (int s = 0; s < k.strings; ++s) { k.std[s] = (int)std::lround(K.open[s]) + 12 * (2 - oct); k.open[s] = (int)std::lround(Guitar::openOf(K, s, k.tuning)) + 12 * (2 - oct); } // an octave up (Osc 1's Octave at 3 or 4) the guitarist's hands stay where they are
         k.shape = k.six ? ((40 - (int)std::lround(K.open[0])) % 12 + 12) % 12 : 0;
         const int dist = (int)std::lround(toReal(DistType, norm[DistType])); const bool mild = dist == 0 || dist == 3 || dist == 4 || dist == 12 || dist == 13 || dist == 14 || dist == 18; k.hot = !k.bass && !mild && toReal(DistMix, norm[DistMix]) > .4f && toReal(DistDrive, norm[DistDrive]) > (dist == 19 ? .42f : .28f); // warmth, tape, a desk and a clean amp keep a chord clear
+        k.low = k.hot && lowRiffs.load(std::memory_order_relaxed);
         return k;
     }
 
@@ -915,7 +915,7 @@ private:
             patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], familyOf((int)v[InsModel]) == FamGuitar ? 300.f : 1.f), sr, 5); // at 0: instant to the ear, yet no tick; a guitar's string ends its own notes (1.12), the envelope never cuts them
             patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);
         }
-        patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; if (!keep) { patch.leaning = leaning.load(std::memory_order_relaxed); patch.clean = taps.load(std::memory_order_relaxed); patch.fineAmps = fineAmps.load(std::memory_order_relaxed); patch.evenLow = evenLow.load(std::memory_order_relaxed); } patch.hiss = patch.clean ? std::sqrt((float)patch.sr / 48000) : 1; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
+        patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; if (!keep) { patch.leaning = leaning.load(std::memory_order_relaxed); patch.clean = taps.load(std::memory_order_relaxed); } patch.hiss = patch.clean ? std::sqrt((float)patch.sr / 48000) : 1; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
         if (!keep) for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(rested && patch.clean ? 1 : n / (.008f * (float)patch.sr));
         auto turn = [&](double& pos, float& keep, int wave, int sync, float rate) {
             pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (withTheSong(sync)) withSong(pos, sync, songAt + songLoops); if (wave == kRise && !withTheSong(sync)) pos = std::min(pos, 1.); else if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }

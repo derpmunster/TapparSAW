@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <chrono>
 #include <mutex>
 #include <thread>
@@ -290,6 +291,7 @@ public:
     std::mutex stepping;           // 1.1.0: held by set() for the moment that an FX state needs to come in
     std::atomic<bool> offline{false}; // 1.1.0: the host renders a file, faster or slower than it sounds
     std::atomic<int> revision{0};  // bumped when much changes, so a window redraws
+    uint32_t arrived = 0;          // 1.1.0: how many kits have come in, picked or with a project (Kit::came); under `edit`
     std::shared_ptr<void> left;    // 1.1.0: what a closed window leaves for the next one. Only the window knows what is in it (Left in DrumPanel.cpp)
     std::atomic<uint32_t> hit[2] = {}; // pads hit since the window last looked (bit per pad), for lighting them
     std::atomic<float> meter[kPads] = {}; // each pad's recent peak, for the window
@@ -311,7 +313,9 @@ public:
     // 1.1.0: a controller's panic button (MIDI's "all sound off"): what sounds, what waits and the groove that plays by itself end. A groove that plays with the song goes on with its next hit
     void panic() { grooveOn = false; { std::lock_guard<std::mutex> g(edit); while (queue[r & (kQueue - 1)].exchange(0)) ++r; } flush(true); }
     // 1.1.0: call it after a kit has come in, on any thread but the audio thread and without the lock: a kit with cinematic hits gets their engines
-    void makeReady() { if (kit.room == 2) hall.make(); if (hits.complete()) return; for (const Pad& p : kit.pad) for (const Sound& s : p.layer) if (s.on > .5f && (int)std::lround(s.model) == Hit) { hits.ready(); return; } }
+    void makeReady() { if (kit.room == 2) hall.make(); if (!hits.complete() && hasHits()) hits.ready(); }
+    bool isReady() const { return (kit.room != 2 || hall.get()) && (hits.complete() || !hasHits()); } // for the tests: nothing is left for the audio thread to make
+    bool hasHits() const { for (const Pad& p : kit.pad) for (const Sound& s : p.layer) if (s.on > .5f && (int)std::lround(s.model) == Hit) return true; return false; }
 
     // Host parameters, 0..1
     void set(int p, float norm) { if (p == kFxParam) { const int to = (int)std::lround(fromNorm(kFxField, norm)); /* 1.1.0: a VST3 host sets it from two threads at once; the second one took the new state for the old one and wrote the old one's effects over it */ const std::lock_guard<std::mutex> g(stepping);
@@ -435,7 +439,7 @@ public:
         if (run) {
             double want = led ? std::fmod(hostBeats * 4, len) : 0; if (want < 0) want += len;
             double off = want - std::fmod(gpos, len); if (off > len / 2) off -= len; else if (off < -len / 2) off += len;
-            if (!running || led != wasLed || (led && std::fabs(off) > .25)) { gpos = want; gnext = 0; glap = 0; while (gnext < groove.count && groove.hit[gnext].at < want - 1e-6) ++gnext; if (gnext == groove.count) { gnext = 0; glap = len; } }
+            if (!running || led != wasLed || (led && std::fabs(off) > .25)) { gpos = want; gnext = 0; glap = 0; past.reset(); while (gnext < groove.count && groove.hit[gnext].at < want - 1e-6) ++gnext; if (gnext == groove.count) { gnext = 0; glap = len; } }
             else if (led) rate = std::max(inc * .5, inc + off / (sr * .25)); // a small error is steered away, never jumped: no hit twice, none lost
         }
         running = run; wasLed = led;
@@ -443,7 +447,7 @@ public:
             int m = std::min(kBlock, n - at);
             if (run) {
                 const double wait = (glap + groove.hit[gnext].at - gpos) / rate;
-                if (wait < .5) { const GrooveHit& h = groove.hit[gnext]; if (h.pad < kPads) trigger(h.pad, h.vel, std::max(1, (int)(h.len / rate)), h.pan); /* held as long as in its MIDI file */ if (++gnext == groove.count) { gnext = 0; glap += len; } continue; }
+                if (wait < .5) { const GrooveHit& h = groove.hit[gnext]; if (h.pad < kPads) trigger(h.pad, h.vel, std::max(1, (int)(h.len / rate)), h.pan); /* held as long as in its MIDI file */ nextHit(); continue; }
                 m = std::min(m, (int)std::ceil(wait - .5));
             }
             block(outs, pairs, at, m); at += m; now += m;
@@ -464,12 +468,23 @@ public:
     uint64_t padMask() const { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; return mask; }
     void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1]);
         oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (places) placeHits(groove, kit, 2 * gTouch[0]); ++written; }
-    // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was, no hit twice
+    // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was. 1.1.0: each hit is a little
+    // earlier or later then, and one near the playhead may have crossed it. A hit that was played in this lap isn't played again (`past`); one
+    // that was still to come and whose time has gone by comes at once. Until then it was left out, and with it every hit that fell on the first
+    // sample of a block: at many a tempo that is the first beat, again and again, for as long as a song moves the knob.
     void regroove() {
-        readTouched(groove.number); if (!running || groove.count == 0) return;
-        const double len = groove.steps, rate = bpm / 15 / sr; gnext = 0; while (gnext < groove.count && glap + groove.hit[gnext].at < gpos + rate) ++gnext;
-        if (gnext == groove.count) { gnext = 0; glap += len; }
+        struct { int all = 0, over = 0; uint8_t step[256] = {}; } was[kPads]; int now[kPads] = {}; const bool lap = glap > gpos; // of each pad: its hits, how many of them are over, and the same step by step (16 for each one to come); lap: all of this lap's are over
+        for (int i = 0; i < groove.count; ++i) { const GrooveHit& h = groove.hit[i]; auto& w = was[h.pad % kPads]; const bool over = lap || i < gnext || past[i]; ++w.all; w.over += over; w.step[h.step] += over ? 1 : 16; }
+        readTouched(groove.number); past.reset(); if (!running || groove.count == 0) return;
+        for (int i = 0; i < groove.count; ++i) ++now[groove.hit[i].pad % kPads];
+        for (int i = 0; i < groove.count; ++i) {
+            const GrooveHit& h = groove.hit[i]; auto& w = was[h.pad % kPads]; uint8_t& there = w.step[h.step];
+            if (now[h.pad % kPads] == w.all) { if (w.over > 0) { --w.over; past[i] = true; } } // as many as before: the first of them are over
+            else if (there & 15) { --there; past[i] = true; } else if (there) { there -= 16; past[i] = h.at < gpos - .5; } else past[i] = h.at < gpos; // ghost notes went or came back: step by step
+        }
+        if (lap) glap -= groove.steps; gnext = -1; nextHit();
     }
+    void nextHit() { do ++gnext; while (gnext < groove.count && past[gnext]); if (gnext >= groove.count) { gnext = 0; glap += groove.steps; past.reset(); } }
     void shapeGroove(int speed, float swing, float feel) { gSpeed = std::clamp(speed, 0, 2); gSwing = swing; gFeel = feel; setGroove(groove.number); }
     double tempo() const { return bpm; }
     void transport(bool playing, double beats) { hostPlaying = playing; if (std::isfinite(beats)) hostBeats = beats; }
@@ -591,7 +606,7 @@ private:
     static constexpr uint32_t kStamps = (1u << 24) - 1; static uint32_t stamp() { return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() & kStamps; } // ms, so that a hit that waited a second for the audio to start is not played any more
     float sr = 44100; double bpm = 120; uint32_t seed = 1; uint64_t clock = 0;
     struct HandAt { uint64_t at = 0; bool left = false, used = false; } hands[kPads + kChokes + 1]; uint64_t now = 0; // 1.0.13: whose turn it is on each hand drum, and the time in samples
-    std::atomic<bool> hostPlaying{false}; bool running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0;
+    std::atomic<bool> hostPlaying{false}; bool running = false, wasLed = false; double hostBeats = 0, gpos = 0, glap = 0; int gnext = 0; std::bitset<kMaxHits> past; /* 1.1.0: hits of this lap that have been played already, though they stand after the playhead now (regroove) */
     std::array<Voice, kVoices> voices; HitPool hits; std::array<PadChain, kPads> chain, chain2; std::array<bool, kPads> twin{}; // chain2: the right side of a pad with a wide cymbal on it
     // 1.1.0: a setting that jumps under a ringing sound (a typed value, a step of automation, Solo, another kit or FX state) was a step in the
     // wave, a click 8 to 25 dB under the sound. Now the pad plays with its old and its new settings for 5 ms, and one fades into the other; so
@@ -627,7 +642,7 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
     struct { int32_t tag; Flair f; } fl{}; if (size - used >= sizeof tail + 8 + sizeof gs + sizeof fl) { std::memcpy(&fl, data + used + sizeof tail + 8 + sizeof gs, sizeof fl); if (fl.tag != 0x31524C46 || !flairOk(fl.f)) fl.f = Flair(); } // older projects: no flair
     { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl; if (size >= at) getRest(*k, data + at, size - at); } // 1.0.8; older projects: their effects as saved are Mix. 1.0.11: then the Touch knobs, 1.0.13: then the tuning knobs
     int32_t pl[4] = {}; { const size_t at = used + sizeof tail + 8 + sizeof gs + sizeof fl + kRestChunks; if (size > at) std::memcpy(pl, data + at, std::min(size - at, sizeof pl) & ~(size_t)7); } // 1.0.14; older projects: every hit on its pad's own place. 1.1.0; older projects: a note's end ends every hit of its pad
-    { std::lock_guard<std::mutex> g(d.edit); d.bringIn(*k); d.places = pl[0] == 0x31434C50 && pl[1]; d.ends = pl[2] == 0x31444E45 && pl[3]; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
+    { std::lock_guard<std::mutex> g(d.edit); d.bringIn(*k); d.kit.came = ++d.arrived; d.places = pl[0] == 0x31434C50 && pl[1]; d.ends = pl[2] == 0x31444E45 && pl[3]; d.flair = fl.f; d.gSpeed = gs.speed; d.gSwing = gs.swing; d.gFeel = gs.feel; d.setGroove(tail[1]); d.follow = tail[2] != 0; d.grooveOn = false; }
     d.makeReady(); ++d.revision; return true;
 }
 
@@ -637,6 +652,7 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
 inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity, int rate, float maxSeconds = 12, double bpm = 120) {
     auto d = std::make_unique<Drums>(); d->setSampleRate(rate); d->setTempo(bpm);
     { std::lock_guard<std::mutex> g(d->edit); d->kit = kit; d->kit.pad[padIndex].fx.mute = 0; for (auto& p : d->kit.pad) p.fx.solo = 0; d->kit.pad[padIndex].fx.output = 0; }
+    d->makeReady(); // 1.1.0: a kit that plays in the hall has its files in the hall, too
     d->tap(padIndex, velocity);
     std::vector<float> out; float L[256], R[256]; float* o[2] = {L, R}; int quiet = 0; const int most = (int)(maxSeconds * rate);
     while ((int)out.size() / 2 < most && (quiet < rate / 4 || d->echoing())) {

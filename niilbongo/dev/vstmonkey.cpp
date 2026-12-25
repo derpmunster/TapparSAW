@@ -110,8 +110,8 @@ static void mixer() { // the next block, with whatever the host has for it
     if (chance(.005f)) { static const double odd[] = {0, -120, NAN, INFINITY, 1e9, 1e-9}; c.tempo = odd[pick(6)]; c.projectTimeMusic = odd[pick(6)]; } if (playing) beats += n / plan.sampleRate * tempo / 60;
     if (chance(.02f)) { loops = !loops; loopFrom = pick(40) * .25; loopTo = loopFrom + (chance(.1f) ? .01 * unit() : .25 * (1 + pick(40))); } // a loop, that the host goes round in the middle of its blocks, says nothing of, or says nonsense of
     if (loops) { if (chance(.95f)) c.state |= ProcessContext::kCycleValid | ProcessContext::kCycleActive; c.cycleStartMusic = loopFrom; c.cycleEndMusic = loopTo; if (chance(.01f)) { static const double odd[] = {-1e9, NAN, INFINITY, -INFINITY, 1e300, 0}; (chance(.5f) ? c.cycleStartMusic : c.cycleEndMusic) = odd[pick(6)]; } if (playing && beats >= loopTo && loopTo > loopFrom) beats = loopFrom + std::fmod(beats - loopTo, loopTo - loopFrom); }
-    const bool says = !chance(.03f); if (early(true) && !(says && playing)) kitAtLast = INT32_MIN; kitAtLast = std::max(kitAtLast, fxAtLast);
-    block(n, chance(.05f) && !events.getEventCount() ? nullptr : &events, now.empty() && !junk && chance(.3f) ? nullptr : &changes, says ? &c : nullptr);
+    const bool says = !chance(.03f); if (early(true) && !(says && playing)) kitAtLast = INT32_MIN; kitAtLast = std::max(kitAtLast, fxAtLast); const int was = drums().revision;
+    block(n, chance(.05f) && !events.getEventCount() ? nullptr : &events, now.empty() && !junk && chance(.3f) ? nullptr : &changes, says ? &c : nullptr); if (!two && drums().revision == was) kitAtLast = INT32_MIN; // the kit or the state that is in already brings no values along
     if (!two && !junk) for (size_t i = 0; i < now.size(); ++i) if (const int p = pid(now[i].first); p >= 0 && now[i].first != kFxId && ends[i] >= kitAtLast && !(std::fabs(drums().get(p) - step1(p, now[i].second)) < 1e-4f)) { char t[160]; std::snprintf(t, sizeof t, "the automation says %.4f for %s, and it is %.4f", now[i].second, paramName(p).c_str(), drums().get(p)); fault(t); }
     if (!junk) { std::lock_guard<std::mutex> p(post); for (size_t i = 0; i < now.size(); ++i) if (ends[i] >= kitAtLast || now[i].first == kKitParam || now[i].first == kFxId) say(toWindow, now[i].first, now[i].second); }
     else if (!two) { { std::lock_guard<std::mutex> p(post); toWindow.clear(); } const Kit k = kitNow(); /* values that are no value: the host reads what became of them */ for (int p = 0; p < kNumParams; ++p) plug->SingleComponentEffect::setParamNormalized(vid(p), toNorm(paramField(p), *paramPtr(const_cast<Kit&>(k), p))); plug->setParamNormalized(kFxId, plug->getParamNormalized(kFxId)); }
@@ -119,6 +119,7 @@ static void mixer() { // the next block, with whatever the host has for it
 static void tell() { Values now; { std::lock_guard<std::mutex> p(post); now.swap(toWindow); } for (auto& v : now) plug->setParamNormalized(v.first, v.second); } // what the automation did, told to the window's side
 static void deliver() { Audio l(audio); Values now; { std::lock_guard<std::mutex> p(post); now.swap(toSound); } if (!on || now.empty()) return; ParameterChanges changes; int32 i, j; for (auto& v : now) if (auto* q = changes.addParameterData(v.first, i)) q->addPoint(0, v.second, j); block(chance(.5f) ? 0 : 64, nullptr, &changes, nullptr); }
 static void outside() { // what the host and the clock do by themselves, a menu open or not
+    if (!two) diskNow(); // (a thread of its own may be writing the report)
     const int a = pick(10); if (a < 4) { now += 15 + pick(chance(.1f) ? 5000 : 40); if (Paper::last) Paper::last->to.onTimer(); } else if (a < 5) { if (Paper::last) Paper::last->paint(); } else if (!two) { mixer(); tell(); } else tell();
 }
 
@@ -173,6 +174,8 @@ static void act() {
     else if (a < 65) menuOfAKnob(); else if (a < 67) words(); else if (a == 67) otherViews(); else if (a < 70) { tellBack(values(), "in the middle of the work"); same("after every value was put back"); }
     else if (a == 70 && chance(.3f)) { note("the plugin is taken out and put in again"); takeOut(); putIn(); if (chance(.8f)) show(); if (!projects.empty() && chance(.8f)) { const Project p = projects.back(); if (!open(plug, p.state)) fault("a project can't be opened"); same("after a project was opened anew"); if (chance(.7f)) tellBack(p.values, "after opening a project anew"); } }
     else if (a == 71) { note("the host stops for a while"); Audio l(audio); if (on) { plug->setProcessing(false); plug->setActive(false); on = false; } for (int i = pick(6); i > 0; --i) { hands(); after(); } { std::lock_guard<std::mutex> p(post); toSound.clear(); } setUp(chance(.3f)); }
+    else if (a == 72) { note("the host opens a project of an older version"); auto v = older(drums()); if (chance(.3f)) { const int32_t list[2] = {0x3154534C /* LST1 */, pick(kNumFactoryKits + 2) - 1}; v.insert(v.end(), (const uint8_t*)list, (const uint8_t*)(list + 2)); } const int32_t size = (int32_t)v.size(); v.insert(v.begin(), (const uint8_t*)&size, (const uint8_t*)(&size + 1));
+        if (!open(plug, v)) fault("an older project can't be opened"); same("after an older project was opened"); projects.push_back({save(plug), values()}); if (projects.size() > 6) projects.pop_front(); }
     else for (int i = 1 + pick(12); i > 0; --i) outside();
     deliver(); tell(); if (two && chance(.3f)) std::this_thread::sleep_for(std::chrono::microseconds(pick(400)));
 }
@@ -183,6 +186,6 @@ int main(int argc, char** argv) {
     for (; step < steps && faults < 3; ++step) { act(); Drums& d = drums(); if (two) { std::lock_guard<std::mutex> l(d.edit); if (!sane(d.kit)) { fault("a knob is out of its range"); break; } continue; }
         if (!d.edit.try_lock()) { fault("the lock was not given back"); break; } d.edit.unlock(); if (!sane(d.kit)) { fault("a knob is out of its range"); plug->setParamNormalized(kKitParam, .5); } same("after this step");
         for (auto& o : begun) if (o.second) { char t[120]; std::snprintf(t, sizeof t, "the host was not told that an edit of %s ended", paramName(pid(o.first)).c_str()); fault(t); o.second = 0; } }
-    done = true; if (other.joinable()) other.join(); note("the end"); takeOut(); if (menus) fault("a menu of the host was never given back");
+    done = true; if (other.joinable()) other.join(); if (full) { full = false; disk(false); } note("the end"); takeOut(); if (menus) fault("a menu of the host was never given back");
     std::printf("seed %u: %ld steps, %ld blocks, %ld notes, %ld drawing calls, %d faults\n", seed, step, blocks, notes, Gdiplus::drawn, faults); return faults != 0;
 }

@@ -72,7 +72,7 @@ public:
         for (int b = 0; b < nb::kBanks; ++b) { String128 name; title(name, "Bank %c", 'A' + b); addUnit(new Unit(name, kBankUnit + b, kRootUnitId)); }
         for (int i = 0; i < nb::kNumParams; ++i) parameters.addParameter(new DrumParam(i));
         for (int i = 0; i < nb::kOutputs * 2; ++i) outs[i] = buf[i];
-        { std::lock_guard<std::mutex> g(d.edit); d.kit = nb::factoryKit(0); }
+        { std::lock_guard<std::mutex> g(d.edit); d.kit = nb::factoryKit(0); } names.changed(d); // the names that the host reads first
         sync();
         return kResultOk;
     }

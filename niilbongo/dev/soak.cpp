@@ -72,7 +72,7 @@ struct Soak {
         else if (a < 640) { const int n = chance(.8f) ? kFirstNote + pick(64) : pick(128); const float v = edge(); note("note %d %.2f", n, v); press(n, v); }
         else if (a < 700) { const int n = chance(.8f) ? kFirstNote + pick(64) : pick(128); note("let %d go", n); letGo(n); }
         else if (a < 750) { const int p = pick(kNumParams); const float v = chance(.05f) ? edge() * 6 - 3 : edge(); note("%s to %.2f", paramName(p).c_str(), v); d->set(p, v); }
-        else if (a < 800) { const int p = pick(kPads); std::lock_guard<std::mutex> q(d->edit); note("pad %d, layer field:", p); Sound& l = d->kit.pad[p].layer[pick(kLayers)]; field(l.f(), kSoundFields, Sound::kCount, "  layer"); known(l); }
+        else if (a < 800) { const int p = pick(kPads); note("pad %d, layer field:", p); { std::lock_guard<std::mutex> q(d->edit); Sound& l = d->kit.pad[p].layer[pick(kLayers)]; field(l.f(), kSoundFields, Sound::kCount, "  layer"); known(l); } d->makeReady(); }
         else if (a < 830) { const int p = pick(kPads); std::lock_guard<std::mutex> q(d->edit); note("pad %d, pad field:", p); field(d->kit.pad[p].fx.f(), kPadFields, PadFx::kCount, "  pad"); }
         else if (a < 838) { const int p = pick(kPads); note("pad %d, everything", p); { std::lock_guard<std::mutex> q(d->edit); for (auto& s : d->kit.pad[p].layer) { for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = fromNorm(kSoundFields[f], edge()); known(s); } } d->makeReady(); d->tap(p, 1); }
         else if (a < 850) { const int k = pick(kNumFactoryKits); note("kit %d", k); switchKit(*d, factoryKit(k)); }

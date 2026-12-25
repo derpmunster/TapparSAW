@@ -40,7 +40,7 @@ static std::atomic<FLDrums*> gActive{nullptr}; // FL hands MIDI to every channel
 
 class FLDrums : public TFruityPlug, public DrumHost {
 public:
-    FLDrums(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = plugInfo(); { std::lock_guard<std::mutex> g(d.edit); d.kit = factoryKitOrEmpty(); }
+    FLDrums(TFruityPlugHost* h, TPluginTag tag) : fl(h) { HostTag = tag; Info = plugInfo(); { std::lock_guard<std::mutex> g(d.edit); d.kit = factoryKitOrEmpty(); } names.changed(d); /* the names that FL reads first */
         fl->Dispatcher(HostTag, FHD_SetNumPresets, 0, kNumFactoryKits); // the factory kits as FL's presets: its arrows and a controller's Next and Previous buttons step through them
         fl->Dispatcher(HostTag, FHD_WantMIDIInput, 0, 1); fl->Dispatcher(HostTag, FHD_SetLatency, 0, d.latency()); gActive = this; }
     ~FLDrums() override { closeEditor(); FLDrums* me = this; gActive.compare_exchange_strong(me, nullptr); }

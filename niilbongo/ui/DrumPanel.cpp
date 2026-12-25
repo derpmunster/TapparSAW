@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <cwchar>
 #include <cwctype>
+#include <functional>
 #include <map>
+#include <string_view>
 #ifdef _WIN32
 #include <windows.h>
 #include <objidl.h>
@@ -309,13 +311,13 @@ public:
     void openFile(const std::string& path, bool keep) {
         std::string category; std::vector<Kit> pack; Kit k; Pad snd; int newer = 0;
         if (loadPackFile(path, category, pack, &newer)) {
-            int n = 0, second = 0; bool first = false; for (Kit& one : pack) { const std::string was = one.name; const bool in = settleKit(one, category, false, false) && !install(one, category).empty(); n += in; second += in && was != one.name; if (&one == &pack[0]) first = in; }
-            useKit(pack[0]); if (first) kitIsIn(category);
+            int n = 0, second = 0; std::string first; for (Kit& one : pack) { const std::string was = one.name, f = settleKit(one, category, false, false) ? install(one, category) : ""; n += !f.empty(); second += !f.empty() && was != one.name; if (&one == &pack[0]) first = f; }
+            useKit(pack[0]); kitIsIn(first);
             std::wstring say = std::to_wstring(n) + (n == 1 ? L" kit is" : L" kits are") + L" now under My kits > " + toWide(category) + L"."; if (second) say += L" " + std::to_wstring(second) + L" of them got a number behind the name, because you have another kit of that name.";
             if (const int left = (int)pack.size() - n) say += L" " + std::to_wstring(left) + L" could not be saved. Is the disk full?"; message(say.c_str()); tellNewer(newer);
         }
         else if (fs::u8path(path).extension() == ".niilpad") { if (loadPadFile(path, snd, &newer)) { if (keep && !under(soundsFolder(), path, category)) saveSound(snd, "", false); useSound(snd); tellNewer(newer); } else message(newer ? kNeedsNewer : L"This file is not a NiilBongo sound."); }
-        else if (loadKitFile(path, k, &newer)) { bool mine = under(folder(), path, category), lost = false; if (keep && !mine) { mine = settleKit(k, "", false, false) && !install(k).empty(); lost = !mine; } useKit(k); if (mine) kitIsIn(category); if (lost) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); tellNewer(newer); }
+        else if (loadKitFile(path, k, &newer)) { std::string mine = under(folder(), path, category) ? path : ""; const bool out = keep && mine.empty(); if (out && settleKit(k, "", false, false)) mine = install(k); useKit(k); kitIsIn(mine); if (out && mine.empty()) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); tellNewer(newer); }
         else message(L"This file is not a NiilBongo kit, category or sound.");
     }
     // 1.1.0: a kit or a sound that somebody made with a newer version
@@ -425,7 +427,7 @@ private:
     void becomeHit(const Sound& was) { // 1.1.0: a layer that becomes a cinematic hit starts as that was made; another hit keeps the knobs where they are, with its own pitch and length
         Sound& s = sound(); const int now = (int)std::lround(s.pitch), before = (int)std::lround(was.pitch); if ((int)std::lround(was.model) == Hit && now == before) return;
         { std::lock_guard<std::mutex> g(d.edit); const HitKind &a = kHits[std::clamp(before, 0, kHitCount - 1)], &b = kHits[std::clamp(now, 0, kHitCount - 1)];
-          if ((int)std::lround(was.model) == Hit) { s.tune *= b.body.hz / a.body.hz; s.decay *= b.length() / a.length(); } else { s = hitSound(0); s.level = was.level; s.velLo = was.velLo; s.velHi = was.velHi; s.on = was.on; } }
+          if ((int)std::lround(was.model) == Hit) { const SoundField &hz = kSoundFields[1], &sec = kSoundFields[2]; s.tune = std::clamp(s.tune * b.body.hz / a.body.hz, hz.lo, hz.hi); s.decay = std::clamp(s.decay * b.length() / a.length(), sec.lo, sec.hi); } else { s = hitSound(0); s.level = was.level; s.velLo = was.velLo; s.velHi = was.velHi; s.on = was.on; } }
         d.makeReady();
     }
     std::wstring noteName(int n) const { static const wchar_t* k[] = {L"C", L"C#", L"D", L"D#", L"E", L"F", L"F#", L"G", L"G#", L"A", L"A#", L"B"}; return std::wstring(k[n % 12]) + std::to_wstring(n / 12 - (host.insideFL() ? 0 : 2)); }
@@ -489,7 +491,7 @@ private:
         else if (b == BGRoll) { if (!d.groove.count) { grooveMenu(); return; } if (host.toPianoRoll()) { d.follow = false; d.grooveOn = false; host.stateChanged(); hurt(btn[BGSong]); hurt(btn[BGPlay]); show(); } }
         else if (b == BGSong) { d.follow = !d.follow.load(); host.stateChanged(); hurt(btn[BGSong]); show(); }
     }
-    void changed() { handAt = platform::ticks(); host.stateChanged(); waveDirty = true; waveAt = 0; dirty(); }
+    void changed() { d.makeReady(); /* 1.1.0: a pad that was pasted or dropped may hold a cinematic hit */ handAt = platform::ticks(); host.stateChanged(); waveDirty = true; waveAt = 0; dirty(); }
     // ---------- undo (1.0.3) ----------
     // Every change to the kit, whatever made it, becomes one step once the kit has stood still for a moment: a knob's
     // whole drag is one step, so is a kit picked from the menu or a pad pasted. Fifty steps.
@@ -508,17 +510,20 @@ private:
         to.push_back(seen); held = from.back(); from.pop_back(); { std::lock_guard<std::mutex> g(d.edit); if (std::strcmp(d.kit.name, held.name)) d.bringIn(held); else d.kit = held; ++d.revision; } heldImage = image(held); pendingImage.clear();
         host.kitChanged(); changed();
     }
+    // Where a kit was saved or opened from under My kits, and its name there. 1.1.0: and which kit that was (Kit::came), for a project that the host opens may bring another one with the same name, and so may Undo;
+    // and what the file held, for another NiilBongo may have saved its own there since. Only while all of it holds, the kit that plays may take the place of the file without a question.
+    struct Home { std::string category, file; uint32_t came = 0; size_t held = 0; } home;
     // 1.1.0: a host closes the window whenever another plugin is looked at. What it knows stays with the drums, and the next one goes on from there: the pad and the page, the
     // steps of Undo and Redo, and the file that the kit came from. Until then all of it was gone. What the host changed meanwhile is a step like any other (watchUndo).
-    struct Left { int tab, bank, sel, layer; std::vector<Kit> undo, redo; Kit held; std::vector<uint8_t> heldImage; std::vector<uint32_t> turnedAt; uint32_t handAt; std::string kitCategory, kitFile; };
+    struct Left { int tab, bank, sel, layer; std::vector<Kit> undo, redo; Kit held; std::vector<uint8_t> heldImage; std::vector<uint32_t> turnedAt; uint32_t handAt; Home home; };
     void leave() {
         if (grab >= 0) { if (const int p = param(grab); p >= 0) host.endEdit(p); grab = -1; } // closed in the middle of a turn: the host hears that the knob was let go
-        watchFlush(); d.left = std::make_shared<Left>(Left{tab, bank, sel, layer, std::move(undo), std::move(redo), held, std::move(heldImage), {std::begin(turnedAt), std::end(turnedAt)}, handAt, kitCategory, kitFile});
+        watchFlush(); d.left = std::make_shared<Left>(Left{tab, bank, sel, layer, std::move(undo), std::move(redo), held, std::move(heldImage), {std::begin(turnedAt), std::end(turnedAt)}, handAt, home});
     }
     void comeBack() {
         const auto l = std::static_pointer_cast<Left>(d.left); d.left.reset(); if (!l) return;
-        tab = l->tab; bank = l->bank; sel = l->sel; layer = l->layer; undo = std::move(l->undo); redo = std::move(l->redo); held = l->held; heldImage = std::move(l->heldImage); std::copy(l->turnedAt.begin(), l->turnedAt.end(), turnedAt); handAt = l->handAt;
-        if (!std::strcmp(d.kit.name, held.name)) { kitCategory = l->kitCategory; kitFile = l->kitFile; } else layer = 0; // another kit came in
+        tab = l->tab; bank = l->bank; sel = l->sel; layer = l->layer; undo = std::move(l->undo); redo = std::move(l->redo); held = l->held; heldImage = std::move(l->heldImage); std::copy(l->turnedAt.begin(), l->turnedAt.end(), turnedAt); handAt = l->handAt; home = l->home;
+        if (std::strcmp(d.kit.name, held.name)) layer = 0; // another kit came in
     }
     void newStep() { undo.push_back(held); if (undo.size() > 50) undo.erase(undo.begin()); redo.clear(); }
     void watchFlush() { look(); const std::vector<uint8_t> now = image(seen); if (!heldImage.empty() && now != heldImage) { newStep(); heldImage = now; held = seen; } } // a change not yet taken as a step
@@ -542,7 +547,7 @@ private:
         if (!dir.empty()) platform::reveal(dir);
     }
     int factoryIndex() const { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, d.kit.name) && d.kit.kind == kFactoryKits[i].kind) return i; return -1; }
-    void useKit(const Kit& k) { look(); if (!std::strcmp(seen.name, held.name)) watchFlush(); /* 1.1.0: a knob turned a moment ago, here or by the song, belongs to the kit that goes */ handAt = platform::ticks(); switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; kitCategory.clear(); kitFile.clear(); }
+    void useKit(const Kit& k) { look(); if (!std::strcmp(seen.name, held.name)) watchFlush(); /* 1.1.0: a knob turned a moment ago, here or by the song, belongs to the kit that goes */ handAt = platform::ticks(); switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; }
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
     void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.places = true; d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove
@@ -595,8 +600,11 @@ private:
     std::string soundsFolder() const { return platform::documents() + "/NiilBongo/Sounds"; }
     std::string kitPath(const std::string& name, const std::string& category) const { return folder() + (category.empty() ? "" : "/" + safeName(category.c_str())) + "/" + safeName(name.c_str()) + ".niilbongo"; }
     std::string install(const Kit& k, const std::string& category = "") { const std::string f = kitPath(k.name, category); return saveKitFile(f, k) ? f : ""; }
-    std::string kitCategory, kitFile; // where the kit in use was saved or opened from under My kits, and its name there; both empty for a kit from elsewhere
-    void kitIsIn(const std::string& category) { kitCategory = category.empty() ? "" : safeName(category.c_str()); kitFile = safeName(d.kit.name); }
+    static size_t heldBy(const std::string& path) { const auto v = readFile(path, 1u << 23); return std::hash<std::string_view>()(std::string_view((const char*)v.data(), v.size())); }
+    void kitIsIn(const std::string& path) { home = Home(); if (!path.empty()) { under(folder(), path, home.category); home.file = textOf(fs::u8path(path).stem()); home.came = d.kit.came; home.held = heldBy(path); } } // empty: nowhere
+    bool atHome() const { return !home.file.empty() && home.came == d.kit.came; }
+    std::string category() const { return atHome() ? home.category : ""; } // the kit's own under My kits, empty for a kit from elsewhere
+    bool plays(const LibraryFile& f) const { return f.name == (atHome() ? home.file : safeName(d.kit.name)) && f.category == category(); } // the tick in the menu. A project that has just been opened only knows its kit's name
     static bool under(const std::string& library, const std::string& path, std::string& category) { // is this file one of the library already, loose or in a category?
         std::error_code ec; const fs::path in = fs::u8path(path).parent_path(), all = fs::u8path(library); category.clear(); if (fs::equivalent(in, all, ec)) return true; if (!fs::equivalent(in.parent_path(), all, ec)) return false; category = textOf(in.filename()); return true; }
     // 1.1.0: a file of yours is only replaced when you say so. Looks whether another kit or sound has this name. If so, `ask` lets you choose at `at`; without it the new one gets a number behind its name.
@@ -608,14 +616,15 @@ private:
         if (r == 2) name = free; return r && !name.empty();
     }
     bool settleKit(Kit& k, const std::string& category, bool inUse, bool ask) { // inUse: the kit that plays, which may take the place of the file it came from
-        std::string name = k.name; const bool own = inUse && !kitFile.empty() && kitFile == safeName(d.kit.name) && (category.empty() ? "" : safeName(category.c_str())) == kitCategory;
-        auto other = [&](const std::string& n) { setName(k.name, n); return !(own && safeName(n.c_str()) == kitFile) && taken(kitPath(n, category), k); };
+        std::string name = k.name; const std::string in = category.empty() ? "" : safeName(category.c_str());
+        const bool own = inUse && atHome() && home.file == safeName(d.kit.name) && home.category == in && home.held == heldBy(kitPath(home.file, in));
+        auto other = [&](const std::string& n) { setName(k.name, n); return !(own && safeName(n.c_str()) == home.file) && taken(kitPath(n, category), k); };
         if (!settle(name, sizeof k.name - 1, other, ask, L"kit", btn[BKit])) return false; setName(k.name, name); return true;
     }
     bool saveKitAs(const std::string& name, const std::string& category, const wchar_t* sorry) { // the kit that plays, under My kits; it is called so from then on
         Kit k = d.kit; setName(k.name, name); k.kind = UserKit; if (!settleKit(k, category, true, true)) { dirty(); return false; }
-        const bool in = !install(k, category).empty(); { std::lock_guard<std::mutex> g(d.edit); setName(d.kit.name, k.name); d.kit.kind = UserKit; }
-        if (in) kitIsIn(category); else message(sorry); changed(); return in;
+        const std::string f = install(k, category); const bool still = d.kit.came == k.came; if (still) { std::lock_guard<std::mutex> g(d.edit); setName(d.kit.name, k.name); d.kit.kind = UserKit; } // 1.1.0: or the host has opened a project while the question stood there: the kit is saved, and the new one keeps its name
+        if (f.empty()) message(sorry); else if (still) kitIsIn(f); changed(); return !f.empty();
     }
     bool saveSound(const Pad& p, const std::string& category, bool ask, std::string* where = nullptr) { // the pad's own name stays, only the file may get a number
         const std::string dir = soundsFolder() + (category.empty() ? "" : "/" + safeName(category.c_str())) + "/"; std::string name = p.name; const Kit k = padAsKit(p); auto path = [&](const std::string& n) { return dir + safeName(n.c_str()) + ".niilpad"; };
@@ -631,7 +640,7 @@ private:
         const auto files = libraryFiles(folder(), ".niilbongo"); const auto cats = libraryCategories(folder());
         for (size_t c = 0; c <= cats.size(); ++c) { // the loose kits, then each category as a submenu
             MenuItem sub{0, c ? toWide(cats[c - 1]) : L""}; std::vector<MenuItem>& to = c ? sub.sub : mine.sub;
-            for (size_t i = 0; i < files.size() && i < 2000; ++i) if (files[i].category == (c ? cats[c - 1] : "")) { const bool on = now < 0 && files[i].name == safeName(d.kit.name) && files[i].category == kitCategory; to.push_back({1000 + (int)i, toWide(files[i].name), on}); sub.checked |= on; }
+            for (size_t i = 0; i < files.size() && i < 2000; ++i) if (files[i].category == (c ? cats[c - 1] : "")) { const bool on = now < 0 && plays(files[i]); to.push_back({1000 + (int)i, toWide(files[i].name), on}); sub.checked |= on; }
             if (c) { if (!sub.sub.empty()) sub.sub.push_back(MenuItem::line()); sub.sub.push_back({5000 + (int)(c - 1) * 2, L"Save this kit here"}); MenuItem share{5001 + (int)(c - 1) * 2, L"Share this category (one file)"}; share.grayed = sub.sub.size() < 3; sub.sub.push_back(share); mine.sub.push_back(sub); }
         }
         if (mine.sub.empty()) { mine.sub.push_back({0, L"Save a kit and it appears here"}); mine.sub[0].grayed = true; }
@@ -641,7 +650,7 @@ private:
         if (r >= 5000 && (r - 5000) / 2 < (int)cats.size()) { const std::string& c = cats[(r - 5000) / 2];
             if ((r - 5000) % 2 == 0) saveKitAs(d.kit.name, c, L"The kit could not be saved there.");
             else { std::vector<std::string> in; for (const auto& f : files) if (f.category == c) in.push_back(f.path); const std::string f = platform::documents() + "/NiilBongo/Shared/" + safeName(c.c_str()) + ".niilbongo"; if (savePackFile(f, c, in)) platform::revealFile(f); else message(L"The category could not be written to Documents/NiilBongo/Shared."); } }
-        else if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; int newer = 0; if (loadKitFile(files[r - 1000].path, k, &newer)) { useKit(k); kitCategory = files[r - 1000].category; kitFile = files[r - 1000].name; tellNewer(newer); } else message(L"This file is not a NiilBongo kit, category or sound."); }
+        else if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; int newer = 0; if (loadKitFile(files[r - 1000].path, k, &newer)) { useKit(k); kitIsIn(files[r - 1000].path); tellNewer(newer); } else message(L"This file is not a NiilBongo kit, category or sound."); }
         else if (r == 8) startTyping(CategoryName, L"New category", btn[BKit]);
         else if (r >= 100 && r < 100 + kNumFactoryKits) useKit(factoryKit(r - 100));
         else if (r == 1) startTyping(KitName, toWide(d.kit.name), btn[BKit]);
@@ -650,7 +659,7 @@ private:
         else if (r == 4) toClipboard(kitToText(d.kit));
         else if (r == 5) { Kit k; int newer = 0; if (kitFromText(platform::clipboardText(), k, &newer)) { useKit(k); tellNewer(newer); } else message(L"The clipboard does not hold a NiilBongo kit. Copy the whole text that starts with NIILBONGO: and try again."); }
         else if (r == 6) { Kit k; std::snprintf(k.name, sizeof k.name, "New kit"); useKit(k); }
-        else if (r == 7) { Kit k = d.kit; if (k.kind != UserKit && factoryIndex() >= 0) k.kind = UserKit; const std::string f = settleKit(k, kitCategory, true, false) ? install(k, kitCategory) : ""; if (f.empty()) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); else platform::revealFile(f); }
+        else if (r == 7) { Kit k = d.kit; if (k.kind != UserKit && factoryIndex() >= 0) k.kind = UserKit; const std::string in = category(), f = settleKit(k, in, true, false) ? install(k, in) : ""; if (!f.empty() && !std::strcmp(k.name, d.kit.name)) kitIsIn(f); if (f.empty()) message(L"The kit could not be saved in Documents/NiilBongo/Kits."); else platform::revealFile(f); }
     }
     void mainMenu() {
         std::vector<MenuItem> m; if (host.standalone()) { host.appMenu(m); m.push_back(MenuItem::line()); }
@@ -758,7 +767,7 @@ private:
     void endTyping(bool accepted) {
         if (typing == NoTyping) return; const Typing what = typing; typing = NoTyping; const std::wstring w = win->typeEnd(); if (!accepted) { dirty(); return; }
         std::string t = utf8(w); while (!t.empty() && t.back() == ' ') t.pop_back();
-        if (what == PadName) { if (pad().empty() && !t.empty()) { pad().layer[0] = Sound(); } setName(pad().name, t); changed(); }
+        if (what == PadName) { { std::lock_guard<std::mutex> g(d.edit); if (pad().empty() && !t.empty()) pad().layer[0] = Sound(); setName(pad().name, t); } changed(); }
         else if (what == KitName && !t.empty()) { // "Category/Name" saves into a category
             std::string c, name; splitCategory(t, c, name); if (name.empty()) { dirty(); return; }
             saveKitAs(name, c, L"The kit could not be saved in Documents/NiilBongo/Kits."); }

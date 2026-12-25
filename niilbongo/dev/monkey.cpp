@@ -21,24 +21,24 @@ static DrumPanel* panel = nullptr;
 
 static void asItPlays(const fs::path& f) { // 1.1.0: a pad that is dragged out sounds as it plays, its echo in the song's tempo
     if (f.extension() != ".wav") return; Drums& d = *host.d; const auto k = std::make_unique<Kit>(d.kit); const auto file = readFile(f.u8string(), 64u << 20); bool same = false;
-    for (int i = 0; i < kPads && !same; ++i) if (k->pad[i].layers() && f.stem().u8string().rfind(safeName((std::string(k->name) + " - " + k->pad[i].name).c_str()), 0) == 0) same = file == wavOf(renderPad(*k, i, 1, 48000, 12, d.tempo()), 48000);
+    for (int i = 0; i < kPads && !same; ++i) if (!k->pad[i].empty() && f.stem().u8string().rfind(safeName((std::string(k->name) + " - " + k->pad[i].name).c_str()), 0) == 0) same = file == wavOf(renderPad(*k, i, 1, 48000, 12, d.tempo()), 48000);
     if (!same) fault("a pad that is dragged out doesn't sound as it plays");
 }
 static void sound(int blocks) { static float out[kOutputs * 2][512]; float* o[kOutputs * 2]; for (int i = 0; i < kOutputs * 2; ++i) o[i] = out[i]; for (int b = 0; b < blocks; ++b) host.d->render(o, chance(.5f) ? 1 : kOutputs, 1 + pick(512)); }
-static std::vector<Kit*> minded; static std::vector<int> sung; static bool brought = false; // kits of thereAndBack that the song's automation counts for, the knobs that moved, and whether the host brought a whole kit
+static std::vector<Kit*> minded; static std::vector<int> sung; static bool brought = false, stood = false; // kits of thereAndBack that the song's automation counts for, the knobs that moved, whether the host brought a whole kit, and whether it turned a knob while the song stood
 static void sing() { // the song moves a knob
     const int p = chance(.15f) ? kFxParam : pick(kNumParams); const float v = unit(); host.d->transport(true, unit() * 64); const float was = host.d->real(p); host.d->setByHost(p, v); sung.push_back(p); /* a value that changes nothing is not noticed: many hosts send every value again and again */ note("  (the song moves %s to %.3f)", paramName(p).c_str(), v);
     if (host.d->real(p) != was) for (Kit* k : minded) if (p == kFxParam) k->applyFx((int)std::lround(fromNorm(kFxField, v))); else *paramPtr(*k, p) = fromNorm(paramField(p), v);
 }
-static void library(); // before the host brings in a kit: what has been written until then belongs to the one that plays
+static void library(); static void elsewhere(); // the first runs before the host brings in a kit, too: what has been written until then belongs to the one that plays
 static void outside() { // what the host and the clock do by themselves
-    Drums& d = *host.d; const int a = pick(20);
+    Drums& d = *host.d; const int a = pick(20); diskNow(); if (chance(.004f)) elsewhere();
     if (a < 8) { now += 15 + pick(chance(.1f) ? 5000 : 40); if (Paper::last) Paper::last->to.onTimer(); }
     else if (a < 13) sound(1 + pick(4));
     else if (a < 15) { if (Paper::last) Paper::last->paint(); }
     else if (a == 15) { const int k = pick(kNumFactoryKits); library(); note("  (the host picks kit %d)", k); switchKit(d, factoryKit(k)); brought = true; }
     else if (a == 16) { library(); note("  (the host opens a project)"); brought = true; static std::vector<uint8_t> kept; if (kept.empty() || chance(.4f)) kept = saveState(d); loadState(d, kept.data(), kept.size()); }
-    else if (a == 17) { if (chance(.5f)) sing(); else { d.transport(false, 0); const int p = pick(kNumParams); note("  (the host turns %s)", paramName(p).c_str()); d.setByHost(p, unit()); } }
+    else if (a == 17) { if (chance(.5f)) sing(); else { d.transport(false, 0); const int p = pick(kNumParams); note("  (the host turns %s)", paramName(p).c_str()); d.setByHost(p, unit()); stood = true; } }
     else if (a == 18) { d.transport(chance(.5f), unit() * 64); d.tapNote(kFirstNote + pick(64), unit()); }
     else d.setTempo(60 + pick(140));
 }
@@ -68,9 +68,9 @@ static void thereAndBack() {
     Paper* w = Paper::last; if (!w || w->typing || w->searching) return;
     auto here = [&] { return Paper::last == w && !w->typing && !w->searching; }; auto rest = [&] { now += 4000; for (int i = 0; i < 14; ++i) { now += 33; w->to.onTimer(); } }; // the window looks at the kit at every sixth tick, and takes a step once two looks agree
     auto button = [&](float x) { const float s = DrumPanel::scale(); w->to.onDown(x * s, 32 * s, false, false, false); w->to.onUp(); }; int least = 1 << 30; std::string nearest; auto is = [&](const Kit& k) { const int n = bytesApart(host.d->kit, k); if (n < least) { least = n; nearest = n ? apart(host.d->kit, k) : ""; } return n == 0; };
-    rest(); if (!here()) return; Kit a = host.d->kit, b; minded = {&a}; sung.clear(); host.turned.clear(); brought = false; note("there and back:"); hands(); if (Paper::last == w && w->typing) w->to.onTyped(chance(.8f));
+    rest(); if (!here()) return; Kit a = host.d->kit, b; minded = {&a}; sung.clear(); host.turned.clear(); brought = stood = undid = false; note("there and back:"); hands(); if (Paper::last == w && w->typing) w->to.onTyped(chance(.8f)); library();
     auto again = [&] { if (chance(.1f) && here()) { reopen(false, chance(.3f)); w = Paper::last; } }; // Undo and Redo outlive the window
-    bool plain = here() && (sung.empty() || !brought); for (int p : sung) { plain &= std::find(host.turned.begin(), host.turned.end(), p) == host.turned.end() && (p != kFxParam || sung.size() == 1); } // a knob that hand and song turned at the same moment is nobody's, nor is one that the song turned right before another kit came
+    bool plain = here() && (sung.empty() || !brought) && !(undid && (stood || brought)); /* a new step empties Redo: after the hand's own Undo nothing leads back */ for (int p : sung) { plain &= std::find(host.turned.begin(), host.turned.end(), p) == host.turned.end() && (p != kFxParam || sung.size() == 1); } // a knob that hand and song turned at the same moment is nobody's, nor is one that the song turned right before another kit came
     if (plain) {
         rest(); b = host.d->kit; minded.push_back(&b); for (int i = pick(4); i > 0; --i) { sing(); rest(); }
         again(); int back = 0; for (; back < 20 && !is(a); ++back) { button(928); again(); if (chance(.3f)) { sing(); rest(); } }
@@ -79,12 +79,25 @@ static void thereAndBack() {
     }
     minded.clear();
 }
+// The player's files under My kits and My sounds: none of them goes, and none is written over, but by the very kit that was opened from it or saved as it while that one plays, or by "Replace it"
+static std::map<std::string, std::vector<uint8_t>> shelf; static std::map<std::string, uint32_t> from; // what they hold, and which kit (Kit::came) may write there
 static void library() {
-    using Shelf = std::map<std::string, std::vector<uint8_t>>; static Shelf shelf; static std::string plays; Shelf there; const std::string now = safeName(host.d->kit.name);
-    for (const char* f : {"/NiilBongo/Kits", "/NiilBongo/Sounds"}) { std::error_code ec; for (fs::recursive_directory_iterator it(fs::u8path(home + f), ec), end; !ec && it != end; it.increment(ec)) if (it->is_regular_file(ec)) there[it->path().u8string()] = readFile(it->path().u8string(), 1u << 24); }
+    decltype(shelf) there; const uint32_t came = host.d->kit.came;
+    for (const char* f : {"/NiilBongo/Kits", "/NiilBongo/Sounds"}) { std::error_code ec; for (fs::recursive_directory_iterator it(fs::u8path(home + f), ec), end; !ec && it != end; it.increment(ec)) if (it->is_regular_file(ec)) { if (it->path().extension() == ".new") { note("  %s", it->path().u8string().c_str()); fault("a file that was written in part is left in the library"); } there[it->path().u8string()] = readFile(it->path().u8string(), 1u << 24); } }
     for (const auto& f : shelf) { const auto it = there.find(f.first); const fs::path p = fs::u8path(f.first); if (it == there.end()) { note("  %s", f.first.c_str()); fault("a file of the library is gone"); }
-        else if (it->second != f.second && !replaces && !(p.extension() == ".niilbongo" && p.stem().u8string() == now && now == plays)) { note("  %s", f.first.c_str()); fault("a kit or a sound of the player was replaced without a word"); } }
-    shelf = there; plays = now; replaces = false;
+        else if (it->second != f.second && !replaces && !(p.extension() == ".niilbongo" && from.count(f.first) && from[f.first] == came)) { note("  %s", f.first.c_str()); fault("a kit or a sound of the player was replaced without a word"); } }
+    std::vector<Kit> in; for (const auto& o : opened) { Kit k; std::string c; std::vector<Kit> pack; if (loadPackFile(o, c, pack)) in.insert(in.end(), pack.begin(), pack.end()); else if (loadKitFile(o, k)) in.push_back(k); } if (!opened.empty()) in.push_back(host.d->kit); // dropped or saved, and the same as one that is there: then it is that one
+    for (const auto& f : there) { const auto was = shelf.find(f.first); bool its = was == shelf.end() || was->second != f.second; const std::string name = fs::u8path(f.first).stem().u8string(); for (const auto& o : opened) its |= o == f.first || o == name; Kit held; if (!its && !in.empty() && loadKitFile(f.first, held)) for (Kit& k : in) { std::memcpy(k.name, held.name, sizeof k.name); its |= saveKitAll(k) == saveKitAll(held); } /* also under another name: "Mine" from elsewhere, the same as "Mine (2)" here, plays as that one */ if (its) from[f.first] = came; }
+    shelf.swap(there); opened.clear(); replaces = false;
+}
+static void elsewhere() { // another NiilBongo saves a kit of its own into one of them, or somebody copies one to another name
+    library(); std::vector<std::string> v; for (const auto& f : shelf) if (fs::u8path(f.first).extension() == ".niilbongo") v.push_back(f.first); if (v.empty() || full) return; const std::string f = v[pick((int)v.size())]; if (chance(.4f)) { const std::string to = (fs::u8path(f).parent_path() / fs::u8path("Copy " + std::to_string(pick(3)) + ".niilbongo")).u8string(); note("  (%s becomes %s)", f.c_str(), to.c_str()); shelf[to] = shelf[f]; std::ofstream(to, std::ios::binary).write((const char*)shelf[f].data(), shelf[f].size()); from.erase(to); return; }
+    note("  (another NiilBongo saves its own %s)", f.c_str());
+    Kit k = factoryKit(pick(kNumFactoryKits)); setName(k.name, fs::u8path(f).stem().u8string()); k.kind = UserKit; saveKitFile(f, k); shelf[f] = readFile(f, 1u << 24); from.erase(f);
+}
+static void meddle() { // what may come between a kit and the file it came from
+    const int a = pick(4); if (a == 0) elsewhere(); else if (a == 1 && Paper::last) { const float s = DrumPanel::scale(); note("  Undo"); undid = brought = true; Paper::last->to.onDown(928 * s, 32 * s, false, false, false); if (Paper::last) Paper::last->to.onUp(); }
+    else if (a == 2) { library(); static std::vector<uint8_t> kept; if (kept.empty() || chance(.3f)) kept = saveState(*host.d); else { note("  (the host opens a project)"); brought = true; loadState(*host.d, kept.data(), kept.size()); } } else outside();
 }
 static void act() {
     const int a = pick(100);
@@ -98,10 +111,11 @@ static void act() {
 int main(int argc, char** argv) {
     seed = argc > 1 ? (uint32_t)std::strtoul(argv[1], nullptr, 10) : 1; const long steps = argc > 2 ? std::atol(argv[2]) : 3000; home = argc > 3 ? argv[3] : "/tmp/niilbongo-monkey/home"; g.seed(seed);
     filesOnTheDesk(); host.d->setSampleRate(44100); { std::lock_guard<std::mutex> l(host.d->edit); host.d->kit = factoryKit(pick(kNumFactoryKits)); } host.fl = seed % 3 == 0; host.app = seed % 3 == 1; host.pairs = host.app ? 1 : kOutputs;
-    dragged = asItPlays; panel = DrumPanel::create(nullptr, host); Paper::last->paint();
+    dragged = asItPlays; between = meddle; looked = library; panel = DrumPanel::create(nullptr, host); Paper::last->paint();
     for (; step < steps && faults < 3; ++step) { act(); if (!panel) { panel = DrumPanel::create(nullptr, host); Paper::last->paint(); }
         library();
         if (!host.d->edit.try_lock()) { fault("the lock was not given back"); break; } host.d->edit.unlock(); if (!sane(host.d->kit)) { fault("a knob is out of its range"); switchKit(*host.d, factoryKit(0)); }
+        if (!host.d->isReady()) { fault("the sound has a cinematic hit or the hall to play, and its engine isn't made yet"); host.d->makeReady(); }
         for (auto& o : host.open) if (o.second) { char t[90]; std::snprintf(t, sizeof t, "the host was not told that an edit of %s ended", paramName(o.first).c_str()); fault(t); o.second = 0; } }
-    panel->destroy(); std::printf("seed %u: %ld steps, %ld drawing calls, %d faults\n", seed, step, Gdiplus::drawn, faults); return faults != 0;
+    panel->destroy(); if (full) { full = false; disk(false); } std::printf("seed %u: %ld steps, %ld drawing calls, %d faults\n", seed, step, Gdiplus::drawn, faults); return faults != 0;
 }

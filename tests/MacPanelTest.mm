@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
     float c0 = s.get(Cutoff); drag({{96, 400}, {96, 390}, {96, 360}}); float c1 = s.get(Cutoff); check(c1 > c0 + .1f && h.edits > 0, "knob drag"); click(629, 36); check(std::fabs(s.get(Cutoff) - c0) < 1e-4f, "undo"); click(653, 36); check(std::fabs(s.get(Cutoff) - c1) < 1e-4f, "redo");
     [v mouseDown:ev(NSLeftMouseDown, 96, 400, 0, 2)]; [v mouseUp:ev(NSLeftMouseUp, 96, 400, 0, 2)]; check(std::fabs(s.get(Cutoff) - defaultNorm(Cutoff)) < 1e-4f, "double-click resets");
     click(526, 36); check(std::strcmp(h.ins.name, "Init") != 0, "next preset"); shot("preset");
-    click(100, 170); std::vector<NSPoint> pts; for (int x = 40; x < 1080; x += 12) pts.push_back(NSMakePoint(x, 279 - 100 * sin(x * .012))); drag(pts); check(s.waves[0].edited && s.get(O1Wave) == 1, "drawing a wave"); shot("wave"); click(344, 94); shot("harmonics"); click(1068, 94);
+    click(100, 170); std::vector<NSPoint> pts; for (int x = 40; x < 1080; x += 12) pts.push_back(NSMakePoint(x, 279 - 100 * sin(x * .012))); drag(pts); check(s.waves[0].edited && toReal(O1Wave, s.get(O1Wave)) == kDrawn1, "drawing a wave"); shot("wave"); click(344, 94); shot("harmonics"); click(1068, 94);
     click(845, 36); drag({{105, 225}, {170, 200}, {235, 180}}); check(s.step(0).semi != 0 && s.get(SeqOn) == 1, "sequencer"); shot("sequencer");
     click(302, 114); shot("arp"); check(s.get(SeqMode) > .5f, "the arpeggiator switch"); click(184, 114); check(s.get(SeqMode) < .5f, "and back to the sequence");
     click(558, 118); shot("axechops"); check(s.chops().on == 1, "the Axechops button switches it on"); click(150, 190 + 21 * 3); check(s.chops().chop == 3, "a click on a phrase chooses it");

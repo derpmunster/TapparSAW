@@ -30,7 +30,7 @@ template <class Get> std::string soundNote(Get&& at) { // at(p): the setting as 
         if (oct) s += std::abs(oct) > 1 ? oct < 0 ? " two octaves down" : " two octaves up" : oct < 0 ? " an octave down" : " an octave up";
         parts.push_back(s);
     }
-    if (at(SubLevel) > .15f) parts.push_back("a sub"); if (at(NoiseLevel) > .12f) parts.push_back("some noise"); if (at(MMode) > .5f && at(MAmount) > .1f) parts.push_back("a Morph texture");
+    if (at(SubLevel) > .15f) parts.push_back("a sub"); if (at(NoiseLevel) > .12f) parts.push_back(at(NoiseHit) > .5f ? "a burst of noise" : "some noise"); if (at(MMode) > .5f && at(MAmount) > .1f) parts.push_back("a Morph texture");
     std::string out = sentence(joined(parts));
     // what moves
     std::vector<std::string> moves; const int type = (int)std::lround(at(FType)); const bool vowel = type >= 15 && type <= 18; const std::string filter = vowel ? "the vowel" : type == 3 || type == 7 ? "the high-pass filter" : type == 2 || type == 9 ? "the band-pass filter" : type == 10 ? "the notch" : type == 19 ? "the acid filter" : "the filter";

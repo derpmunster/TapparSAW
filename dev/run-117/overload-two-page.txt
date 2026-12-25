@@ -1,0 +1,2 @@
++Overload Low|glide solo low|The same melody two octaves lower, alone and then with a kick|The same sound, with the steady noise you picked.
++Overload Octaves|glide solo octaves|A melody that leaps over three octaves|The same sound again: each bar starts low and glides up two octaves.

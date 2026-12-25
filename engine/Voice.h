@@ -336,7 +336,7 @@ public:
         for (float& d : drift) d = rng.bi();
         subPhase = 0; cur = in; glide = glideTotal = glideFromCents - in.pitchCents; glideHeard = slideRate = 0;
         amp.start(); env.start(); land = 0; filter.reset();
-        hpL = hpR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = 0; ring.reset(); strikeDue = true; active = true; first = true; parked = orphan = switched = false; turning = false; known = 0;
+        hpL = hpR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = 0; ring.reset(); strikeDue = true; hitNow = 1; active = true; first = true; parked = orphan = switched = false; turning = false; known = 0;
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false; sung = 0;
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
@@ -356,7 +356,7 @@ public:
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
         const float from = o.pitchNow(); const bool wasReleased = o.released, dead = o.amp.v < 1e-3f; const float g[2] = {o.cur.gainL, o.cur.gainR};
         *this = o; age = newAge; released = false; parked = orphan = switched = false; active = true; turning = false; known = 0; sung = 0;
-        cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = glideTotal = from - in.pitchCents; if (dead) first = true;
+        cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = glideTotal = from - in.pitchCents; hitNow = 1; if (dead) first = true;
         if (restart || wasReleased) { strikeDue = true; amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; if (lock > 0) { scatter(lock); anew = true; } }
         strumWait = chokeWait = 0; strumArmed = false; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; // a note taken over legato is not strummed
     }
@@ -368,6 +368,7 @@ public:
     void strumAt(int samples, int string, float vel, float sweepMs = 0) { strumWait = samples; gString = (int8_t)string; strumVel = vel; strumSweep = sweepMs; }
     void chokeIn(int samples) { chokeWait = std::max(1, samples); } // the hand strums this voice's string again: the string stops when the pick lands
     int onString() const { return gString; }
+    float hitNow = 0; static constexpr float kHitTime = .03f, kHitPeak = 3; // Noise hit: what is left of the burst, a new one with every stroke and every key, also a slurred one
     bool parked = false; // still held by the player, silent because a newer note has taken over
     void wait(uint32_t newAge) { active = parked = true; released = orphan = false; age = newAge; } // held, for the pattern to use
     void release() { released = true; orphan = false; amp.stage = env.stage = 2; }
@@ -404,7 +405,7 @@ public:
           slideRate = gtr && gl > 0 && std::fabs(glide) > .5f ? std::fabs(glideTotal) / gl * 10 : 0; glideHeard = gtr ? std::round(glide / 100) * 100 : glide; } // a guitarist's finger moves at one speed and the note goes fret by fret; a synth glides
         for (float& d : drift) { d += (rng.bi() * 1.2f - d) * std::min(1.f, dt * 1.5f); }
         bool fresh = false; if (struck) { if (v[UPhase] > 0) { scatter(v[UPhase]); anew = fresh = true; } else if (amp.v < .5) loose = fresh = true; }
-        if (v[SeqOn] > .5f) strikeDue = struck;
+        if (struck) hitNow = 1; if (v[SeqOn] > .5f) strikeDue = struck;
         if (env.stage == 0 && p.fa >= 1) { env.v = 1; env.stage = 1; land = 1; } // no attack: the filter is open from the first sample
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
         const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] * fade + p.vibratoCents) + p.wheelCents;
@@ -463,13 +464,13 @@ public:
         if (gs <= 0 && gn <= 0 && res > .7f && p.clean && v[O1Level] <= 0 && v[O2Level] <= 0 && v[O3Level] <= 0) { // every source turned down (1.17): a real filter rings by itself at full resonance. Ours gets a push at the note's start, as long as a wave of its own (none for a key in Legato: it rings already), and a breath of hiss for a resonance that is turned up later
             float nudge = .35f * std::exp(-6.2832f * cutoffNow * lived); const float fall = std::exp(-6.2832f * cutoffNow / (float)p.sr); for (int i = 0; i < n; ++i, nudge *= fall) { const float x = nudge + 1e-5f * rng.bi(); l[i] += x; r[i] += x; } }
         if (gs <= 0 && gn <= 0) for (int i = 0; i < n; ++i) step(subPhase, incS);
-        else for (int i = 0; i < n; ++i) {
+        else { const float hits = v[NoiseHit], hitFall = std::exp(-1 / (kHitTime * (float)p.sr)); for (int i = 0; i < n; ++i) { // Noise hit (1.18): the noise falls away after each stroke
             float m = 0;
             if (gs > 0) m += gs * pulse(subPhase, incS, .5);
             step(subPhase, incS);
-            if (gn > 0) m += gn * rng.bi();
+            if (gn > 0) { m += gn * (hits > 0 ? 1 - hits + hits * kHitPeak * hitNow : 1) * rng.bi(); hitNow *= hitFall; }
             l[i] += m; r[i] += m;
-        }
+        } }
     }
     // Another filter under a held note (1.17): the old one goes on beside it and makes room within 6 ms, so nothing clicks or jumps.
     void change(Work& w, int n, const Patch& p) {

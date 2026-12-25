@@ -6,8 +6,8 @@
 # Every x.y version gets a reel of its own (dev/HANDOFF.md, "The demo reel"): write its sources in tools/ and set the two names here.
 # With RELEASE=true an old reel stops the build; otherwise it only warns. Needs g++, python3 with numpy and scipy, and ffmpeg.
 set -euo pipefail
-FOR=1.17         # the version this reel shows: 1.17.1 may use it too, 1.18 may not
-REEL=${2:-site_117}    # site_<xy>: the list tools/site_<xy>.txt, played by tools/site.py. Another name: tools/<this>.py plays the sounds (or a .cpp of the same name does), puts them in order, levels them and writes the timings
+FOR=1.18         # the version this reel shows: 1.18.1 may use it too, 1.19 may not
+REEL=${2:-site_118}    # site_<xy>: the list tools/site_<xy>.txt, played by tools/site.py. Another name: tools/<this>.py plays the sounds (or a .cpp of the same name does), puts them in order, levels them and writes the timings
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)
 V=$(sed -n 's/^project(TapparSAW VERSION \([0-9.]*\).*/\1/p' "$ROOT/CMakeLists.txt")

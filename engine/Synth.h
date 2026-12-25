@@ -215,7 +215,9 @@ public:
     void noteOff(int i) {
         if (clock - downAt[i] < (int64_t)(.001 * patch.sr) && (fingers() || taps.load(std::memory_order_relaxed))) { early[i] = anyEarly = true; return; }
         if (arp.was && !arpOn()) arpOff();
-        if (isKey[i]) { keyDown[i] = false; if (!(chopsOn() ? chopLive.hold != 0 : norm[ArpHold] > .5f) || songEnds.load(std::memory_order_relaxed)) arpForget(i); return; } // Hold keeps it in the arpeggio or the phrase
+        if (isKey[i]) { // Hold keeps it in the arpeggio or the phrase
+            const bool hold = chopsOn() ? chopLive.hold != 0 : norm[ArpHold] > .5f; keyDown[i] = false; if (!hold || songEnds.load(std::memory_order_relaxed)) arpForget(i);
+            if (taps.load(std::memory_order_relaxed)) chordGone(i, hold); return; }
         if (!voices[i].active) return;
         if (voices[i].parked) { voices[i].active = false; alone(); return; }
         if (chords() && waiting(i)) { voices[i].orphan = true; return; }
@@ -309,9 +311,24 @@ private:
     VoiceInput heard(int i) const { VoiceInput x = target[i]; x.pitchCents += arpCents[i]; x.gainL *= arpGain[i]; x.gainR *= arpGain[i]; x.velocity = std::min(1.f, x.velocity * arpVel[i]); if (arpOn()) x.step = 8 * (arpVel[i] - 1); return x; }
     bool arpSounds(int i) const { for (int j = 0; j < arp.sounds; ++j) if (arp.sounding[j] == i) return true; return false; }
     void arpKey(int i) {
-        if (norm[ArpHold] > .5f) { bool held3 = false; for (int k = 0; k < kVoices; ++k) held3 |= isKey[k] && keyDown[k]; if (!held3) { for (int k = 0; k < kVoices; ++k) if (isKey[k]) arpForget(k); arp.turn = arp.rep = 0; arp.last = arp.lastSlot = -1; } } // a new chord replaces the held one
+        bool held3 = false; for (int k = 0; k < kVoices; ++k) held3 |= isKey[k] && keyDown[k];
+        if (!held3 && (norm[ArpHold] > .5f || taps.load(std::memory_order_relaxed))) { for (int k = 0; k < kVoices; ++k) if (isKey[k]) arpForget(k); arpAnew(); } // a new chord replaces the held one, and since 1.17 also begins on its own first note without Hold
         if (!arp.running) { const Arp keep = arp; arp = Arp{}; arp.was = keep.was; arp.offAt = keep.offAt; arp.sounds = keep.sounds; std::copy(keep.sounding, keep.sounding + kVoices, arp.sounding); arp.running = true; } // the first key starts the pattern
         songEnds = 0; arp.was = true; isKey[i] = keyDown[i] = true; pressed[i] = counter; voices[i].wait(counter); own(i);
+    }
+    // The rhythm goes on, the turns begin with the new chord's own first note. A chord that comes a moment after the beat, up to 30 ms, takes the step that has just begun (1.17): until then a note of the old chord sounded through it.
+    void arpAnew() {
+        arp.turn = arp.rep = 0; arp.last = arp.lastSlot = -1; if (!taps.load(std::memory_order_relaxed) || arp.at < 0) return;
+        if (arp.pos - arpStart(arp.at, toReal(SeqSwing, norm[SeqSwing]) * .01) < std::min(.5, .03 * patch.sr * arpRate())) --arp.at;
+    }
+    // Chords without a gap: a host may press the next one's keys before it lets the last one's go, both at the same moment, and a hand lets go a little later. With the last of the old keys the new chord is there alone (1.17).
+    // On Hold only the same moment counts, because a key that is pressed while others are down joins them there.
+    void chordGone(int i, bool hold) {
+        const int64_t moment = hold ? 0 : (int64_t)(.03 * patch.sr); if (clock - downAt[i] <= moment) return;
+        bool any = false; for (int k = 0; k < kVoices; ++k) if (isKey[k] && keyDown[k]) { if (clock - downAt[k] > moment) return; any = true; }
+        if (!any) return;
+        if (hold) for (int k = 0; k < kVoices; ++k) if (isKey[k] && !keyDown[k]) arpForget(k);
+        if (arpOn() && arp.running && !(arp.lastSlot >= 0 && isKey[arp.lastSlot])) arpAnew();
     }
     void arpForget(int k) { isKey[k] = keyDown[k] = false; if (voices[k].active && voices[k].parked) voices[k].active = false; } // a sounding note still ends with its step
     static double arpStart(long k, double late) { return (double)k + ((k & 1) ? late : 0); } // swing holds back every second step

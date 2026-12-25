@@ -26,7 +26,9 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 | A light runs along the steps while a pattern or an arpeggio plays | Sequencer |
 | Stopping the song ends an arpeggio or a phrase that Hold keeps going | Sequencer |
+| When chords follow each other without a gap, an arpeggio begins each one on its own first note, also when a chord comes a moment late | Sequencer |
 | Grit roughens a sound and leaves it about as loud. Its right end was 8 dB louder on most presets | Shape |
+| Volume, Hi-pass and the EQ's two cuts say Off at the end where they are off. Volume read -36.0 dB there and was silent | everywhere |
 | Knobs answer as FL Studio's own do: Ctrl and a drag for fine steps, Alt and a click to set one back. The Variance knob on the Axechops page turns with the mouse, which it did not in 1.16 | everywhere |
 | The line along the bottom edge speaks of whatever is under the mouse: also of a step, a wave you draw, a knob in the picture of your controller, and thirteen buttons that had no line | everywhere |
 | The words Punchy and Soft go by how fast a sound comes in. Soft also stood under sounds that are there at once | Presets |
@@ -163,6 +165,10 @@ In "Finding a phrase" on the Axechops page, instead of "Up and Down step through
 
 | An arpeggio keeps playing after you let go | Hold is on in the Sequencer tab. Switch it off, play a new chord to replace the arpeggio, or stop the song |
 
+## From chord to chord (in the Arpeggiator chapter, after the paragraph that begins "The arpeggiator works in Poly, Mono and Legato")
+
+Each new chord begins on its own first note, the lowest one with Up, and the rhythm of the steps goes on. A chord that you play a moment after the beat still sounds from that beat. Keep a key down while you change the others, and the turns go on from where they are.
+
 ## When something keeps sounding (a row in the help table at the end)
 
 | A note or an echo goes on and on | Press the stop or panic button of your music program, or of your keyboard. All sound off ends every note, echo, arpeggio and phrase at once. A phrase on **Play** also stops with **Stop** on the Axechops page |
@@ -231,6 +237,18 @@ The other way round this works from 1.17 on. TapparSAW 1.16 and older may show a
 |---|---|---|
 | Step a value | Scroll the mouse wheel over it, or two fingers on a touchpad. Up is more | Two fingers up or down on the trackpad, or the wheel. Up is more, whatever you have set under System Settings > Trackpad > Natural scrolling |
 | Move through a list of presets or phrases | Scroll over it | Two fingers. The list goes with them |
+
+## Volume (in the chapter Out, instead of its row)
+
+| Volume | Final level, from -36 dB up to +12 dB. Fully left it is off |
+
+## Three sentences that are no longer right
+
+In the chapter on unison, instead of "three separated stacks of seven cost about 70 % more than the standard seven on Osc 1": three separated stacks of seven cost about twice as much as the standard seven on Osc 1.
+
+In the chapter on the acoustic instruments, instead of "Key pressure (aftertouch) works too.": A keyboard that sends pressure for each key on its own (polyphonic aftertouch) works too.
+
+In the chapter on the compressor, instead of "They are matched in loudness, so you can compare them fairly.": They are about as loud as the sound without the compressor. If yours comes out louder or softer, set it with Output.
 
 ## Setting a knob back, and fine steps (in "Mouse controls", instead of the rows "Adjust finely" and "Go back to the default")
 

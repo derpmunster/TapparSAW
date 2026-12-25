@@ -546,8 +546,8 @@ private:
                 seqTarget = held ? pick(*held, p, s, at % len, len) : 100.f * s.semi; sliding = tied; seqVel = .25f + .9375f * s.vel; accent = 1 + (s.vel - .8f) * 2;
                 if (!tied) { amp.stage = env.stage = 0; struck = true; }
             } else amp.stage = env.stage = 2;
-        } else if (held && at == 0 && s.on && (int)p.v[SeqKeys] < 3 && held->n > 1 && newest(*held) > known && seqPos < .03 * p.bpm / 60 * perBeat[(int)p.v[SeqRate]]) {
-            turning = false; sliding = false; seqTarget = pick(*held, p, s, 0, len); // fingers never land together: the chord's first note settles within 30 ms
+        } else if (held && (at == 0 || (p.clean && !known)) && s.on && (int)p.v[SeqKeys] < 3 && held->n > 1 && newest(*held) > known && seqPos - at < .03 * p.bpm / 60 * perBeat[(int)p.v[SeqRate]]) {
+            turning = false; sliding = false; seqTarget = pick(*held, p, s, 0, len); // fingers never land together: the chord's first note settles within 30 ms. In Legato a new chord takes a step that has just begun in the same way (1.17), or its first note came twice
         } else if (s.on && !(next.on && next.slide) && frac > length * p.v[SeqGate] * .01) amp.stage = env.stage = 2;
         seqPos += n * p.bpm / 60 * perBeat[(int)p.v[SeqRate]] / p.sr;
     }

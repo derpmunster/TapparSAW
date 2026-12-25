@@ -391,9 +391,12 @@ inline float upgrade(int count, int p, float n) {
     return count <= SeqKeys ? from13(p, n) : count <= SeqMode ? from14(p, n) : n;
 }
 
+// The end of a knob where it is off: no hi-pass, no cut, no sound. It says so since 1.17; Volume read -36.0 dB there and was silent.
+inline bool offAt(int p, float v) { return (p == Volume && v <= -35.95f) || ((p == HiPass || p == ELoCut) && v < 10.05f) || (p == EHiCut && v >= 19950); }
 inline void formatValue(int p, float n, char* out, size_t size) {
     const ParamInfo& i = kParams[p];
     float v = toReal(p, n == n ? n : 0); // a host may ask for the text of what is no number: a list has no entry there
+    if (offAt(p, v)) { std::snprintf(out, size, "Off"); return; }
     if (i.kind == Kind::Choice) { std::snprintf(out, size, "%s", i.choices[(int)v]); return; }
     if (i.kind == Kind::Percent || i.kind == Kind::Bipolar) { v *= 100; std::snprintf(out, size, i.kind == Kind::Bipolar && std::fabs(v) > .5f ? "%+.0f %%" : "%.0f %%", std::fabs(v) > .5f ? v : 0.f); return; } // no sign before a 0 (1.17; it was "+0 %" and "-0 %")
     if (p == BendRange) { std::snprintf(out, size, "%.0f st", v); return; }
@@ -417,6 +420,7 @@ inline bool parseValue(int p, const char* s, float& norm) {
     auto same = [](const char* a, const char* b) { for (; *a && *b; ++a, ++b) if ((*a | 32) != (*b | 32)) return false; return !*a && !*b; };
     while (*s == ' ') ++s;
     if (i.kind == Kind::Choice) { for (int k = 0; k <= (int)i.hi; ++k) if (same(s, i.choices[k])) { norm = toNorm(p, (float)k); return true; } return false; }
+    if (same(s, "Off") && (offAt(p, i.lo) || offAt(p, i.hi))) { norm = offAt(p, i.lo) ? 0.f : 1.f; return true; }
     double read; const char* end = readNumber(s, read); if (!end || !(std::fabs(read) < 1e30)) return false;
     float x = (float)read;
     while (*end == ' ') ++end;

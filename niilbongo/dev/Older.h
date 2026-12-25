@@ -13,11 +13,11 @@ inline std::vector<uint8_t> as1014(Drums& d) {
     const auto list = [&](int32_t most) { int32_t n; std::memcpy(&n, all.data() + at, 4); const int32_t kept = std::min(n, most); const auto* b = (const uint8_t*)&kept; o.insert(o.end(), b, b + 4); at += 4; copy(4 * (size_t)kept); at += 4 * (size_t)(n - kept); };
     copy(16 + sizeof k.name); list(kNumMaster);
     for (const Pad& p : k.pad) { copy(sizeof p.name); list(25); copy(4); for (int l = 0; l < kLayers; ++l) list(24); } // a pad had 25 fields and a layer 24
-    o.insert(o.end(), all.begin() + at, all.end() - kEndChunk); const int32_t room = std::min(k.room, 1); std::memcpy(o.data() + o.size() - kPlaceChunk - 4, &room, 4); return o; // the room had a number without a mark, and "PLC1" was the last chunk
+    o.insert(o.end(), all.begin() + at, all.end() - kKeyChunk - kEndChunk); const int32_t room = std::min(k.room, 1); std::memcpy(o.data() + o.size() - kPlaceChunk - 4, &room, 4); return o; // the room had a number without a mark, and "PLC1" was the last chunk
 }
 
 inline std::vector<uint8_t> as1015(Drums& d) { // one that 1.0.15 would have written: its hands did not lean on the time yet
-    auto all = saveState(d); const int32_t places = d.places; std::memcpy(all.data() + all.size() - kEndChunk - 4, &places, 4); return all;
+    auto all = saveState(d); const int32_t places = d.places; std::memcpy(all.data() + all.size() - kKeyChunk - kEndChunk - 4, &places, 4); all.resize(all.size() - kKeyChunk); return all;
 }
 
 inline bool alike(const Pattern& a, const Pattern& b) { // to the bit, field by field: a hit has two bytes that nobody sets

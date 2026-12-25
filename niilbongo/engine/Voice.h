@@ -329,7 +329,7 @@ private:
     // 1.1.0: a cinematic hit (Hits.h): its players, their sub, the first echoes of a hall and a tail of noise, all mixed on a small desk of its
     // own. Pitch picks which one, Tune is its main pitch or its note, Decay how long it lasts. Char is its size, Body the weight of its sub, Snap
     // the strike, Noise the tail, Noise reso how tightly its players strike together and Players how many they are; Tone, Drive and Spread are
-    // what they are everywhere. At .5 all of them leave it as it was made.
+    // what they are everywhere, and Attack fades the hit in. At .5 all the others leave it as it was made.
     void setHit(const Sound& s, float vel) {
         const HitKind& kind = kHits[std::clamp((int)std::lround(s.pitch), 0, kHitCount - 1)]; const auto turned = [](float x) { return 2 * std::clamp(x, 0.f, 1.f) - 1; }; HitKnobs q;
         q.size = turned(s.chr); q.weight = turned(s.body); q.impact = turned(s.snap); q.tail = turned(s.noise); q.drive = turned(s.drive); q.tone = turned(s.tone); q.tight = turned(s.noiseRes); q.spread = turned(s.spread);
@@ -337,16 +337,21 @@ private:
         const float semitones = std::clamp(12 * std::log2(s.tune / kind.body.hz), -36.f, 36.f); // three octaves either way: more than the 32 semitones a tonal hit is played over, and further off its sub leaves what its oscillators can play
         HitRecipe recipe(*strike, kind, 1 - (1 - vel) * 2 * s.velTone, semitones, rng, q); recipe.strike();
     }
+    // Swell: a hit fades in. It has spent most of itself by the time a long fade is up (a second left a drum 30 dB down), so the fade comes near a
+    // tenth of the hit's own length and no further: the whole knob stays of use, on a stick's clack as on a gong
+    float fadeIn() const { const float most = .1f * p.decay; return p.attack > 0 ? most * (1 - std::exp(-p.attack / std::max(most, .001f))) : 0; }
     bool renderHit(float* out, float* right, int n) {
+        const float up = fadeIn() * sr;
         for (int i = 0; i < n;) {
             float l[64], r[64]; const int m = std::min(n - i, 64); strike->get(l, r, m); t += m;
             for (int k = 0; k < m; ++k, ++i) {
                 float a = gain; if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } a *= fade; }
+                if (const float at = (float)(t - m + k) + 1; at < up) a *= at * at / (up * up);
                 const float x = l[k] * a, y = r[k] * a; if (right) { out[i] += x; right[i] += y; } else out[i] += .5f * (x + y);
                 peak = std::max(peak, std::max(std::fabs(x), std::fabs(y)));
             }
         }
-        loud = peak; if (peak < 3e-5f && t > (uint64_t)(.3f * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0;
+        loud = peak; if (peak < 3e-5f && t > (uint64_t)(.3f * sr + up)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0;
         peak = 0; return on;
     }
     struct Mode { float a1 = 0, a2 = 0, y1 = 0, y2 = 0, in = 0, ratio = 1, r = 0, w = 0, norm = 1, then = 0; void ring() { a1 = 2 * r * std::cos(w); a2 = r * r; } }; // then: how it falls once it has been struck (swellUp)

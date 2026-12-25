@@ -1196,7 +1196,7 @@ def main():
         assert len(pads) <= 64, name
         if kind == 3: # a cinematic kit: its pads as they stand, its three rooms all in the hall
             rooms, bus = CINEMA[name]; at = MASTER.index; ag = [matched.get((name, s), [0] * aggrotrim.STEPS) for s in aggrotrim.STATES]
-            state = lambda q, comp: dict(zip(("revSize", "revDecay", "revTone"), q), revLevel=1, dlyLevel=0, **dict(zip(("comp", "glue", "tape"), comp)))
+            state = lambda q, comp: dict(zip(("revSize", "revDecay", "revTone"), q), revLevel=1, **dict(zip(("comp", "glue", "tape"), comp)))
             text = lambda st: " ".join("%d=%s" % (at(n), num(v)) for n, v in sorted(st.items(), key=lambda x: at(x[0]))); sends = lambda q: " ".join("%d:%s:0" % (i, num(q[3])) for i in range(len(pads)))
             enc = ['"%s|%s|f %s|s %s"' % (n, role, encode(FX, FX_DEF, dict(fx, reverb=rooms[1][3])), encode(SOUND, SOUND_DEF, dict(layers[0], model=MODELS["hit"]))) for n, role, layers, fx in pads]
             rows.append('    {"%s", %d, "%s", {\n        %s}},' % (name, kind, text(dict(state(rooms[1], bus), **master)), ",\n        ".join(enc))); t = trims.get(name, [0, 0, 0, 0])

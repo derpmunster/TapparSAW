@@ -2,6 +2,7 @@
 # state (1.0.13; until 1.0.12 one curve served all kits, and single kits moved by up to 9 dB). Run from the repository root after any
 # change to a kit or to AGGRO, then kits.py:
 #   python3 niilbongo/tools/aggrotrim.py [--write]     measures (three minutes on four cores), prints, writes tools/aggrotrims.txt
+#   python3 niilbongo/tools/aggrotrim.py --kit "Cinematic Acoustic" [--write]   one kit alone, half a minute
 #   python3 niilbongo/tools/aggrotrim.py --check       the same with the limiter in, to hear it as a user does; writes nothing
 import os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +26,8 @@ def measure(kit, limiter): # [state][step][groove] = loudness, peak, RMS, limite
 if __name__ == "__main__":
     subprocess.check_call("g++ -std=c++17 -O3 -march=native -w -I. niilbongo/tools/aggroloud.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o " + prog, shell=True)
     check, kits, trims, worst = "--check" in sys.argv, names(), read(), []
-    with ThreadPoolExecutor(os.cpu_count()) as pool: every = list(pool.map(lambda k: measure(k, check), range(len(kits))))
+    only = sys.argv[sys.argv.index("--kit") + 1] if "--kit" in sys.argv else None; every_kit = kits; pick = [i for i, k in enumerate(kits) if only in (None, k)]; kits = [kits[i] for i in pick]
+    with ThreadPoolExecutor(os.cpu_count()) as pool: every = list(pool.map(lambda k: measure(k, check), pick))
     for kit, m in zip(kits, every):
         for s, state in enumerate(STATES):
             mid, old, row, new = m[s][MID], trims.get((kit, state), [0] * STEPS), [], []
@@ -41,5 +43,5 @@ if __name__ == "__main__":
     if "--write" in sys.argv and not check:
         with open(path, "w") as f:
             f.write("# AGGRO's level match in dB at 0, 10 ... 100, kit by kit and FX state, on top of the curve in Drums.h. Written by aggrotrim.py;\n# kits.py puts it into FactoryKits.h\n")
-            for kit in kits:
-                for s in STATES: f.write("%s|%s|%s\n" % (kit, s, " ".join("%.1f" % x for x in trims[kit, s])))
+            for kit in every_kit:
+                for s in STATES: f.write("%s|%s|%s\n" % (kit, s, " ".join("%.1f" % x for x in trims.get((kit, s), [0] * STEPS))))

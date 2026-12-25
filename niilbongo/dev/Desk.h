@@ -37,7 +37,7 @@ static void diskNow() { if (chance(full ? .1f : .004f)) { full = !full; disk(ful
 // The project as an older NiilBongo wrote it: as 1.0.14 or 1.0.15 did, or with what came later missing at its end (see saveState)
 static std::vector<uint8_t> older(Drums& d) {
     if (chance(.5f)) return chance(.5f) ? as1015(d) : as1014(d);
-    const size_t parts[] = {kEndChunk, kPlaceChunk, kRoomChunk, kAggroChunk, kTuneChunk, kTouchChunk, kFxChunk, 4 + sizeof(Flair), 16, 8, 12};
+    const size_t parts[] = {kKeyChunk, kEndChunk, kPlaceChunk, kRoomChunk, kAggroChunk, kTuneChunk, kTouchChunk, kFxChunk, 4 + sizeof(Flair), 16, 8, 12};
     auto v = saveState(d); size_t end = v.size(); for (int i = pick((int)std::size(parts)); i >= 0; --i) end -= parts[i]; v.resize(end); return v; }
 static bool gone() { if (!chance(.03f)) return false; note("  the host closes the window meanwhile"); shut(); return true; } // while a menu or a box waits for the player. Nothing of the window may be touched after that
 static void meanwhile() { static int deep = 0; if (deep > 1) return; ++deep; for (int i = pick(6); i > 0; --i) outside(); --deep; } // what else happens while a menu or a box is open

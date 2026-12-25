@@ -127,7 +127,7 @@ public:
     TVoiceHandle _stdcall TriggerVoice(PVoiceParams p, intptr_t tag) override {
         Lock l(m);
         int i = 0; while (i < kLive && live[i].handle) ++i; const bool room = i < kLive; // without room FL gets no handle, so it can't tell when the note ends: it plays like a tap on the pad
-        listen(p); const int note = noteOf(*p); const uint32_t hit = d.tapNote(note, strengthOf(p->InitLevels.Vol), d.places ? p->InitLevels.Pan : 0.f, room); // played at the start of the render that follows
+        listen(p); const int note = noteOf(*p); const uint32_t hit = d.tapNote(note, strengthOf(p->InitLevels.Vol), d.places ? p->InitLevels.Pan : 0.f, room, fineOf(*p)); // played at the start of the render that follows
         if (!room) return FVH_Null;
         live[i] = {tag, (TVoiceHandle)(++serial * kLive + i + 1), note, false, p, hit}; return live[i].handle; // a handle is never used twice, so a late Voice_Kill cannot hit a newer voice
     }
@@ -191,6 +191,7 @@ private:
     // The key a voice was drawn on. InitLevels holds the note itself, 100 a semitone from C0 (MIDI 0); only FinalLevels counts from C5 and moves
     // with the channel's pitch. Up to 1.0.13 InitLevels was read as counted from C5 too: a note on a pad's own key was silent and played five
     // octaves lower (Eetu, 2026-12-23). A project from then may have its notes down there, so in one a key without a pad plays the pad five octaves up.
+    static float fineOf(const TVoiceParams& p) { const float at = p.InitLevels.Pitch / 100; return std::isfinite(at) ? at - std::round(at) : 0.f; } // 1.1.0: a note's fine pitch, in semitones, for the melody on the lower keys
     int noteOf(const TVoiceParams& p) const {
         const int note = (int)std::lround(p.InitLevels.Pitch / 100); if (!lowNotes) return note;
         for (const Pad& q : d.kit.pad) if ((int)q.fx.note == note && !q.empty()) return note;

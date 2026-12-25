@@ -78,7 +78,7 @@ struct Inks { Color fill, letters; };
 static const Color kGreen(255, 0, 100, 54), kYellow(255, 255, 208, 0), kBlack(255, 22, 24, 23), kWhite(255, 250, 250, 246);
 static Inks inksOf(int f) {
     switch (f) { case FKick: return {kBlack, kYellow}; case FSnare: return {kWhite, kBlack}; case FHat: return {kYellow, kBlack}; case FTom: return {kGreen, kWhite};
-                 case FCymbal: return {kYellow, kGreen}; case FPerc: return {kGreen, kYellow}; case FEffect: return {kBlack, kWhite}; default: return {kWhite, kGreen}; } }
+                 case FCymbal: return {kYellow, kGreen}; case FPerc: return {kGreen, kYellow}; case FEffect: return {kBlack, kWhite}; case FHit: return {kBlack, kYellow}; case FTone: return {kWhite, kBlack}; default: return {kWhite, kGreen}; } }
 
 static std::wstring toWide(const char* s) { // UTF-8 in; wchar_t is 16 bits on Windows and 32 on a Mac
     std::wstring r; const auto* p = (const unsigned char*)s;
@@ -137,7 +137,14 @@ static const OwnKnob kHitOwnKnobs[] = {
     {1, nullptr, L"The hit's pitch. A lower one is a larger thing: slower, darker, longer."}, {2, nullptr, L"How long it rings on. A hit rings out, however short its note."}, {3, nullptr, L"Darker to the left, brighter to the right. The middle is as made."},
     {4, L"Impact", L"The strike itself, on top of the boom. The middle is as made."}, {5, L"Weight", L"The low end: the boom and the sub. The middle is as made."}, {6, L"Tail", L"What follows the strike: short and dry to the left, long and full to the right."},
     {7, nullptr, L"Drives the hit: rounder to the left, denser and rougher to the right. The sub stays clean."}, {8, L"Hit", L"Which hit it is."}, {kPlayersField, L"Players", L"How many strike together, up to sixteen."},
-    {12, nullptr, L"Not used by a cinematic hit."}, {13, nullptr, L"Not used by a cinematic hit."}, {14, L"Tightness", L"How closely the players strike together: loose to the left, as one to the right."}, {15, nullptr, L"Not used by a cinematic hit."}};
+    {12, nullptr, L"Not used by a cinematic hit."}, {13, nullptr, L"Not used by a cinematic hit."}, {14, L"Tightness", L"How closely the players strike together: loose to the left, as one to the right."}, {15, L"Swell", L"A slower start: the hit fades in instead of striking. None at zero."},
+    {10, nullptr, L"The size of what is struck: smaller and quicker to the left, larger and slower to the right."}, {11, nullptr, L"How far apart the players stand. The bass stays in the middle, wherever they are."}, {18, nullptr, L"Each hit a little different, as a player's are."}};
+static const wchar_t* const kHitShort[] = { // a hit's name on a knob 76 px wide
+    L"Taiko Sub", L"Taiko Low", L"Taiko Mid", L"Taiko High", L"Slam Sub", L"Slam Low", L"Slam Mid", L"Slam High", L"Tam Sub", L"Tam Low", L"Tam Mid", L"Tam High", L"Drop Sub", L"Drop Low", L"Drop Mid", L"Drop High", L"Bell + Sub",
+    L"Giant Sub", L"Giant Low", L"Giant Mid", L"Giant High", L"Bass Sub", L"Bass Low", L"Bass Mid", L"Bass High", L"Toms Sub", L"Toms Low", L"Toms Mid", L"Toms High", L"Timpani", L"Frame Sub", L"Frame Low", L"Frame Mid", L"Frame High",
+    L"Sticks Sub", L"Sticks Low", L"Sticks Mid", L"Sticks High", L"Wood Sub", L"Wood Low", L"Wood Mid", L"Wood High", L"Steel Sub", L"Steel Low", L"Steel Mid", L"Steel High", L"Crash Low", L"Crash High", L"Swell Long", L"Swell Short",
+    L"Bowed", L"Piano", L"Strings", L"Tube Bell", L"Door Sub", L"Door Low", L"Door Mid", L"Door High"};
+static_assert(sizeof kHitShort / sizeof *kHitShort == kHitCount, "every hit has a short name");
 static const OwnKnob kStirKnobs[] = { // 1.1.0: a brush that stays on the head
     {1, nullptr, L"The note of the drum's head under the brush."}, {2, nullptr, L"How long the brush keeps moving when a note has no length. A held note keeps it moving until the note ends."}, {4, L"Shake", L"The shaking wrist of a brush roll. None at zero."},
     {5, nullptr, L"How much of the drum sounds under the wires."}, {6, nullptr, L"Level of the brush: its wires, and the drum they move."}, {11, L"Stroke", L"Straight across the head to the left, round it to the right."}, {12, L"Lift", L"How long the last of the sound takes when the brush leaves the head."},
@@ -148,7 +155,7 @@ static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"Drive warms, Crush lowers the bit depth and sample rate, Fold wraps the wave over itself.", L"How much grit.", L"Transient shaper: more or less of the hit's start.", L"Transient shaper: more or less of its tail.",
     L"Low shelf at 110 Hz.", L"The middle band, at the frequency of the next knob.", L"Centre of the middle band.", L"High shelf at 7 kHz.", L"Send to the reverb bus.", L"Send to the delay bus.", L"",
     L"Pads in the same group cut each other, as a closed hat cuts the open one.", L"The note that plays this pad.", L"", L"", L"",
-    L"Which tuning knob on the Touch tab moves this pad: Kick, Snare, Hats, Toms or Perc. None keeps it as it is.", // 1.0.13
+    L"Which tuning knob on the Touch tab moves this pad: Kick, Snare, Hats, Toms, Perc or Key. None keeps it as it is.", // 1.0.13
     L"Left: a clear note. Right: the note dissolves into noise. The strike and the loudness stay.", // 1.0.14
     L""};
 static const wchar_t* const kTouchHints[kTouch] = { // 1.0.11
@@ -158,7 +165,8 @@ static const wchar_t* const kTouchHints[kTouch] = { // 1.0.11
 static const wchar_t* const kTuneHints[kTunes] = { // 1.0.13: up to 12 semitones either way, to the cent
     L"Tunes the kicks, 808s and subs, up to 12 semitones either way. 0 is the kit as made.", L"Tunes the snares, claps, rims and side sticks, up to 12 semitones either way. 0 is the kit as made.",
     L"Tunes the closed, pedal and open hats, up to 12 semitones either way. The cymbals keep their tuning.", L"Tunes every tom together, so they keep their intervals, up to 12 semitones either way.",
-    L"Tunes the percussion (shakers, hand drums, bells, blocks), up to 12 semitones either way. 0 is the kit as made."};
+    L"Tunes the percussion (shakers, hand drums, bells, blocks), up to 12 semitones either way. 0 is the kit as made.",
+    L"The key of the cinematic kits: the note of every pad called Root. The other pads that play a note move with it."};
 static const wchar_t* const kMasterHints[kNumMaster] = {
     L"Volume of the main output.", L"The size of the room.", L"How long the reverb rings.", L"Darker or brighter reverb.", L"Level of the reverb bus.", L"Delay time, in step with the song's tempo.", L"How many repeats.",
     L"Darker or brighter repeats.", L"Level of the delay bus.", L"Repeats jump between left and right.", L"Compressor on the main output: tighter and denser.", L"Lets more of each hit's start through the compressor.",
@@ -171,7 +179,7 @@ class DrumPanelImpl : public DrumPanel, public PanelEvents {
     enum Target { OfSound, OfPad, OfMaster, OfEvery, OfAggro, OfTouch }; // OfEvery: a Sound field on every layer of the pad at once (the Quick tab). OfTouch: a host parameter from kTouchParam on (the Touch knobs, then the tuning knobs)
     enum Kind { Knob, Switch, Number };
     struct Ctl { Target of; int field; Box b; const wchar_t* label; Kind kind = Knob; Box cell{}; }; // b: where the mouse takes it, cell: everything it draws
-    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, BGRoll, BQuick, BUndo, BRedo, BFlairTab, BFlairOn, BFlairRoll, BFlairCell, BFlairLast = BFlairCell + 15, BFx, BFxLast = BFx + kFxStates - 1, BTouchTab, BOut, kNumBtns }; /* 1.0.5: the Flair page, four parts by four settings */
+    enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, BGRoll, BQuick, BUndo, BRedo, BFlairTab, BFlairOn, BFlairRoll, BFlairCell, BFlairLast = BFlairCell + 15, BFx, BFxLast = BFx + kFxStates - 1, BTouchTab, BOut, BHall, BLower, kNumBtns }; /* 1.0.5: the Flair page, four parts by four settings */
     enum Typing { NoTyping, PadName, KitName, Value, CategoryName, SoundName };
 
     // ---------- waiting for the player ----------
@@ -235,6 +243,8 @@ public:
         for (int i = 0; i < kPads; ++i) if (i / kPadsPerBank != bank && lit[i] > 0) { lit[i] = lit[i] < .06f ? 0 : lit[i] * .78f; hurt(btn[BBank + i / kPadsPerBank]); } // a hit in another bank blinks its letter
         const float m = std::max(d.outMeter[0].load(), d.outMeter[1].load()), lim = d.limiting.load(); if (std::fabs(m - seenMeter) > .003f || lim != seenLimit) { seenMeter = m; seenLimit = lim; hurt(meterBox); }
         if (d.revision != seenRevision) { seenRevision = d.revision; d.makeReady(); waveDirty = true; waveAt = 0; dirty(); } // another kit, or another FX state (1.0.8: automation picks one, too)
+        if (tab == TabQuick && grab < 0 && isHit() != hitPage) { layout(); hurt(kPage); } // 1.1.0: a hit came to the pad, or went
+        for (int i = 0; i < kPadsPerBank; ++i) { const Pad& p = d.kit.pad[bank * kPadsPerBank + i]; const int n = (int)std::lround(p.fx.group) == 1 + TuneKey ? (int)std::lround(layerNote(d.kit, p, p.layer[0])) : -1; if (n != seenNote[i]) { seenNote[i] = n; hurt(padBox(i)); } } // and the notes on the stickers follow Key
         if (waveDirty && platform::ticks() - waveAt > 140) drawWave();
         watchUndo();
         noteKnobs(); // 1.0.3: a knob the host moves (automation, a controller, another window) follows on the screen
@@ -245,7 +255,7 @@ public:
     }
     // 1.0.15: what the window shows of things that move by themselves is noted here, before it is asked for, and never while it is drawn: of a knob maybe only an edge is drawn then, because of its neighbour. And where something else is
     // drawn than what was noted (it moved between two ticks, and may be back at the next), the note becomes kUnknown, so the next tick asks again. Until then a knob, the pattern or the Play button could keep an old look.
-    static constexpr int kUnknown = -9;
+    static constexpr int kUnknown = -9; int seenNote[kPadsPerBank] = {};
     void noteKnobs() { for (size_t c = 0; c < std::min(seenValue.size(), ctls.size()); ++c) if (const float v = *value((int)c); v != seenValue[c]) {
         seenValue[c] = v; if ((int)c == hover) hurt(hintBox); if ((int)c != grab) { hurt(ctls[c].cell); if (ctls[c].of != OfAggro && ctls[c].of != OfMaster) waveDirty = true; } } }
     void shows(int c) { if ((size_t)c < seenValue.size() && seenValue[c] != *value(c)) seenValue[c] = (float)kUnknown * 1e6f; } // whoever draws a knob's value: the knob itself, or the line at the bottom
@@ -353,6 +363,7 @@ private:
         btn[BOut] = {kPageX + kPageW - 96, 72, 96, 28}; const float edge = shown(BOut) ? btn[BOut].x - 4 : kPageX + kPageW;
         btn[BMute] = {edge - 124, 72, 60, 28}; btn[BSolo] = {edge - 60, 72, 60, 28};
         btn[BLayerOn] = {edge - 76, 72, 76, 28}; for (int l = 0; l < kLayers; ++l) btn[BLayer + l] = {edge - 80 - (kLayers - l) * 32.f, 72, 28, 28};
+        btn[BHall] = {kPageX + 4 * kCol + 12, kPageY + 74, 132, 28}; btn[BLower] = {kPageX + 6 * kCol + 6, kPageY + 2 * kRow + 38, 64, 28}; // 1.1.0: on Master and on Touch
         btn[BName] = {kPageX, 72, (tab == TabSound ? btn[BLayer].x : btn[BMute].x) - 4 - kPageX, 28}; waveBox = {kPageX, 104, kPageW, 40};
         // the page
         for (int i = 0; i < kFxStates; ++i) btn[BFx + i] = {kPageX + (i % 2) * 80.f, kPageY + 2 * kRow + 24 + (i / 2) * 36.f, 76, 32}; /* 1.0.8: the FX states, left of AGGRO */
@@ -370,10 +381,14 @@ private:
             }
         };
         if (tab == TabQuick) { // 1.0.1 (Eetu: simpler, each sound easy to tweak with knobs that say what they do): the pad's character on a few knobs
-            grid(OfPad, {{2, L"Pitch"}, {3, L"Length"}, {9, L"Punch"}, {10, L"Tail"}, {15, L"Room"}, {16, L"Echo"}, {0, L"Volume"}});
+            hitPage = isHit(); if (hitPage) { // 1.1.0: a cinematic hit's own fourteen
+                grid(OfPad, {{2, L"Pitch"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {15, L"Space"}});
+                grid(OfEvery, {{-1, nullptr}, {10, L"Size"}, {5, L"Weight"}, {4, L"Impact"}, {6, L"Tail"}, {7, L"Drive"}, {-1, nullptr}, {kPlayersField, L"Players"}, {14, L"Tightness"}, {11, L"Spread"}, {15, L"Swell"}, {-1, nullptr}, {18, L"Vary"}});
+                grid(OfPad, {{-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {16, L"Echo"}, {-1, nullptr}, {0, L"Volume"}});
+            } else grid(OfPad, {{2, L"Pitch"}, {3, L"Length"}, {9, L"Punch"}, {10, L"Tail"}, {15, L"Room"}, {16, L"Echo"}, {0, L"Volume"}});
             Ctl ag{OfAggro, 0, {kPageX + kPageW - 224, kPageY + 2 * kRow - 4, 224, 184}, L"AGGRO"}; ag.cell = ag.b; ctls.push_back(ag); // the whole kit, from mellow to max
-            grid(OfEvery, {{-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {5, L"Body"}, {3, L"Bright"}, {4, L"Snap"}, {-1, nullptr}, {7, L"Dirt"}, {15, L"Swell"}, {18, L"Vary"}}); // the second row
-            grid(OfPad, {{-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {kCharacterField, L"Note/Noise"}}); // 1.0.14, in the gap: from a clear note to noise
+            if (!hitPage) grid(OfEvery, {{-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {5, L"Body"}, {3, L"Bright"}, {4, L"Snap"}, {-1, nullptr}, {7, L"Dirt"}, {15, L"Swell"}, {18, L"Vary"}}); // the second row
+            if (!hitPage) grid(OfPad, {{-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {kCharacterField, L"Note/Noise"}}); // 1.0.14, in the gap: from a clear note to noise
         }
         else if (tab == TabSound) grid(OfSound, {{0, L"Model"}, {1, L"Tune"}, {8, L"Pitch"}, {9, L"Pitch time"}, {2, L"Decay"}, {10, nullptr}, {11, nullptr},
                                             {5, L"Body"}, {4, L"Snap"}, {3, L"Tone"}, {7, L"Drive"}, {15, L"Attack"}, {19, L"Level"}, {18, L"Vary"},
@@ -383,7 +398,7 @@ private:
                                              {11, L"Low"}, {12, L"Mid"}, {13, L"Mid freq"}, {14, L"High"}, {18, L"Choke"}, {19, L"Note"}, {kGroupField, L"Tuning"}});
         else if (tab == TabTouch) grid(OfTouch, {{TPressure, L"Pressure"}, {TSweep, L"Sweep speed"}, {TGlide, L"Tom glide"}, {TShell, L"Tom shell"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
                                                    {THumanize, L"Humanize"}, {TGhosts, L"Ghost notes"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr}, // 1.0.11 (Eetu's brief): how the kit is played
-                                                   {kTouch + TuneKick, L"Kick"}, {kTouch + TuneSnare, L"Snare"}, {kTouch + TuneHats, L"Hats"}, {kTouch + TuneToms, L"Toms"}, {kTouch + TunePerc, L"Perc"}}); // 1.0.13: and its tuning
+                                                   {kTouch + TuneKick, L"Kick"}, {kTouch + TuneSnare, L"Snare"}, {kTouch + TuneHats, L"Hats"}, {kTouch + TuneToms, L"Toms"}, {kTouch + TunePerc, L"Perc"}, {kTouch + TuneKey, L"Key"}}); // 1.0.13: and its tuning. 1.1.0: and its key
         else if (tab == TabMaster) grid(OfMaster, {{MRevSize, L"Size"}, {MRevDecay, L"Decay"}, {MRevTone, L"Tone"}, {MRevLevel, L"Level"}, {-1, nullptr}, {-1, nullptr}, {-1, nullptr},
                                                      {MDlyTime, L"Time"}, {MDlyFeed, L"Feedback"}, {MDlyTone, L"Tone"}, {MDlyLevel, L"Level"}, {MDlyPing, L"Ping-pong"}, {-1, nullptr}, {-1, nullptr},
                                                      {MComp, L"Compressor"}, {MCompPunch, L"Punch"}, {MGlue, L"Glue"}, {MTape, L"Tape"}, {MLimit, L"Limiter"}, {MVelocity, L"Velocity"}, {MVolume, L"Volume"}});
@@ -391,7 +406,9 @@ private:
         for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].of == OfSound && ctls[i].field == 20) { Ctl& lo = ctls[i]; lo.kind = Number; lo.b = {lo.cell.x + 6, lo.cell.y + 2, kCol - 12, 22}; Ctl hi = lo; hi.field = 21; hi.label = nullptr; hi.b.y += 26; ctls.push_back(hi); break; }
         seenValue.clear(); for (size_t c = 0; c < ctls.size(); ++c) seenValue.push_back(*value((int)c)); // whoever comes here draws the page
     }
-    bool shown(int b) const { if (b >= BFlairOn && b <= BFlairLast) return tab == TabFlair; if (b >= BFx && b <= BFxLast) return tab == TabQuick; if (b >= BLayer && b <= BLayerOn) return tab == TabSound; if (b == BMute || b == BSolo) return tab == TabPad || tab == TabQuick; if (b == BGSong) return !host.standalone(); if (b == BGRoll) return host.insideFL(); if (b == BOut) return host.outputs() > 1; return true; } // the app has no song to follow
+    bool hitPage = false; // the Quick page shows a cinematic hit's knobs
+    bool isHit() { const Sound& s = pad().layer[firstLayer()]; return s.on > .5f && (int)std::lround(s.model) == Hit; }
+    bool shown(int b) const { if (b == BHall) return tab == TabMaster; if (b == BLower) return tab == TabTouch; if (b >= BFlairOn && b <= BFlairLast) return tab == TabFlair; if (b >= BFx && b <= BFxLast) return tab == TabQuick; if (b >= BLayer && b <= BLayerOn) return tab == TabSound; if (b == BMute || b == BSolo) return tab == TabPad || tab == TabQuick; if (b == BGSong) return !host.standalone(); if (b == BGRoll) return host.insideFL(); if (b == BOut) return host.outputs() > 1; return true; } // the app has no song to follow
     int ctlAt(float x, float y) const { for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].b.has(x, y)) return (int)i; return -1; }
     int padAt(float x, float y) const { for (int i = 0; i < kPadsPerBank; ++i) if (padBox(i).has(x, y)) return i; return -1; }
 
@@ -415,7 +432,7 @@ private:
         for (int i = 0; i < kPadParams; ++i) if (kPadParamField[i] == k.field) return kNumMaster + sel * kPadParams + i;
         return -1;
     }
-    float defaultOf(int c) { const Ctl& k = ctls[c]; if (k.of == OfSound && plays(Hit)) return k.field == 0 || k.field == 8 ? *value(c) : hitSound((int)std::lround(sound().pitch)).f()[at(k)]; if (k.of == OfTouch) return paramDefault(kTouchParam + k.field); if (k.of == OfAggro) return .5f; if (k.of == OfSound || k.of == OfEvery) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
+    float defaultOf(int c) { const Ctl& k = ctls[c]; if (k.of == OfEvery && isHit()) return hitSound((int)std::lround(pad().layer[firstLayer()].pitch)).f()[k.field]; if (k.of == OfSound && plays(Hit)) return k.field == 0 || k.field == 8 ? *value(c) : hitSound((int)std::lround(sound().pitch)).f()[at(k)]; if (k.of == OfTouch) return paramDefault(kTouchParam + k.field); if (k.of == OfAggro) return .5f; if (k.of == OfSound || k.of == OfEvery) return Sound().f()[k.field]; if (k.of == OfPad) return k.field == 19 ? (float)(kFirstNote + sel) : PadFx().f()[k.field]; return kMasterDefaults[k.field]; }
     void set(int c, float norm) { setReal(c, fromNorm(field(c), norm)); }
     void setReal(int c, float real) {
         const SoundField& f = field(c); if (std::isnan(real)) return; real = std::clamp(real, f.lo, f.hi); handAt = platform::ticks(); if (const int p = param(c); p >= 0) turnedAt[p] = handAt;
@@ -426,7 +443,7 @@ private:
               for (auto& l : pad().layer) if (l.on > .5f) { const float to = std::clamp(l.f()[which] + by, f.lo, f.hi); if (which == kAttackField) turnAttack(l, to); else l.f()[which] = to; } }
             host.stateChanged(); // 1.0.15: after the lock is given back. A host may save the project at once, and that needs the lock too
         }
-        else if (const int p = param(c); p >= 0) { const bool whole = grab != c; if (whole) host.beginEdit(p); host.edit(p, toNorm(f, real)); if (whole) host.endEdit(p); } /* 1.0.14: a typed value, a double click and Reset are whole edits too, with a beginning and an end; while a knob is dragged, the drag is the edit */ else { const Sound was = sound(); if (ctls[c].of == OfSound && ctls[c].field == kAttackField) { std::lock_guard<std::mutex> g(d.edit); turnAttack(sound(), real); } else *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); else if (ctls[c].of == OfSound && !plays(Bronze)) sound().pitch = std::min(sound().pitch, kSoundFields[8].hi); /* 1.0.15: a cymbal's number goes on past the 48 semitones of the others, and only a project opened again had the Pitch in its range */ host.stateChanged(); }
+        else if (const int p = param(c); p >= 0) { const bool whole = grab != c; if (whole) host.beginEdit(p); host.edit(p, toNorm(f, real)); if (whole) host.endEdit(p); } /* 1.0.14: a typed value, a double click and Reset are whole edits too, with a beginning and an end; while a knob is dragged, the drag is the edit */ else { const Sound was = sound(); if (ctls[c].of == OfSound && ctls[c].field == kAttackField) { std::lock_guard<std::mutex> g(d.edit); turnAttack(sound(), real); } else *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); else if (ctls[c].of == OfSound && ctls[c].field == 0 && (int)std::lround(was.model) == Hit) { std::lock_guard<std::mutex> g(d.edit); Sound& s = sound(); const float to = s.model; const bool same = beforeHit.pad == sel && beforeHit.layer == layer; const Sound now = s; s = same ? beforeHit.was : Sound(); s.model = to; s.level = now.level; s.velLo = now.velLo; s.velHi = now.velHi; s.on = now.on; beforeHit.pad = -1; if (to < Bronze) s.pitch = std::min(s.pitch, kSoundFields[8].hi); } else if (ctls[c].of == OfSound && !plays(Bronze)) sound().pitch = std::min(sound().pitch, kSoundFields[8].hi); /* 1.0.15: a cymbal's number goes on past the 48 semitones of the others, and only a project opened again had the Pitch in its range */ host.stateChanged(); }
         if (ctls[c].of == OfSound && (ctls[c].field == 0 || ctls[c].field == 8)) hurt(kPage); // another model: some knobs change their names
         if (ctls[c].of == OfPad && (ctls[c].field == 17 || ctls[c].field == 19)) { hurt(btn[BOut]); hurt(padBox(sel % kPadsPerBank)); } // the output or the note: the button and the pad's line say it too
         if (ctls[c].of != OfMaster && ctls[c].of != OfTouch && ctls[c].of != OfAggro) keepUp();
@@ -438,10 +455,11 @@ private:
     void openBus(int f) { // an FX state without a reverb or an echo had its level at 0, and a pad's Room and Echo did nothing there. The level comes in as Mix has it, where no other pad would be heard by that
         const int p = f == 15 ? MRevLevel : MDlyLevel; if (d.kit.master[p] > 0 || d.songMoves(p)) return; for (int i = 0; i < kPads; ++i) if (i != sel && !d.kit.pad[i].empty() && d.kit.pad[i].fx.f()[f] > 0) return;
         const float mix = d.kit.fxs[2].master[p - kFxFirst]; turnedAt[p] = handAt; host.beginEdit(p); host.edit(p, toNorm(kMasterFields[p], mix > 0 ? mix : kMasterDefaults[p])); host.endEdit(p); }
+    struct { Sound was; int pad = -1, layer = -1; } beforeHit; // 1.1.0: the layer that a hit took the place of, given back when the Model knob leaves Hit again
     void becomeHit(const Sound& was) { // 1.1.0: a layer that becomes a cinematic hit starts as that was made; another hit keeps the knobs where they are, with its own pitch and length
         Sound& s = sound(); const int now = (int)std::lround(s.pitch), before = (int)std::lround(was.pitch); if ((int)std::lround(was.model) == Hit && now == before) return;
         { std::lock_guard<std::mutex> g(d.edit); const HitKind &a = kHits[std::clamp(before, 0, kHitCount - 1)], &b = kHits[std::clamp(now, 0, kHitCount - 1)];
-          if ((int)std::lround(was.model) == Hit) { const SoundField &hz = kSoundFields[1], &sec = kSoundFields[2]; s.tune = std::clamp(s.tune * b.body.hz / a.body.hz, hz.lo, hz.hi); s.decay = std::clamp(s.decay * b.length() / a.length(), sec.lo, sec.hi); } else { s = hitSound(0); s.level = was.level; s.velLo = was.velLo; s.velHi = was.velHi; s.on = was.on; } }
+          if ((int)std::lround(was.model) == Hit) { const SoundField &hz = kSoundFields[1], &sec = kSoundFields[2]; s.tune = std::clamp(s.tune * b.body.hz / a.body.hz, hz.lo, hz.hi); s.decay = std::clamp(s.decay * b.length() / a.length(), sec.lo, sec.hi); } else { beforeHit.was = was; beforeHit.pad = sel; beforeHit.layer = layer; s = hitSound(0); s.level = was.level; s.velLo = was.velLo; s.velHi = was.velHi; s.on = was.on; } }
         d.makeReady();
     }
     std::wstring noteName(int n) const { static const wchar_t* k[] = {L"C", L"C#", L"D", L"D#", L"E", L"F", L"F#", L"G", L"G#", L"A", L"A#", L"B"}; return std::wstring(k[n % 12]) + std::to_wstring(n / 12 - (host.insideFL() ? 0 : 2)); }
@@ -452,7 +470,8 @@ private:
     std::wstring outName(int n) const { return n == 0 ? L"Main" : (host.insideFL() ? L"Track +" : L"Out ") + std::to_wstring(n); } // where a pad plays
     std::wstring valueText(int c) {
         const Ctl& k = ctls[c]; const float v = *value(c); const int n = (int)std::lround(v); char t[48];
-        if (k.of == OfSound) { if (k.field == 0) return toWide(kModelNames[std::clamp(n, 0, kNumModels - 1)]); if (k.field == 13) return toWide(kNoiseModeNames[std::clamp(n, 0, kNumNoiseModes - 1)]); if (k.field == 8 && plays(Bronze)) return toWide(kBronzes[std::clamp(n, 0, kNumBronzes - 1)].name); if (k.field == 8 && plays(Hit)) return toWide(kHits[std::clamp(n, 0, kHitCount - 1)].name); if (at(k) == kPlayersField) return n ? std::to_wstring(n) : L"As made"; if (k.field == 20 || k.field == 21) return std::to_wstring((int)std::lround(v * 127)); }
+        if (k.of == OfSound) { if (k.field == 0) return toWide(kModelNames[std::clamp(n, 0, kNumModels - 1)]); if (k.field == 13) return toWide(kNoiseModeNames[std::clamp(n, 0, kNumNoiseModes - 1)]); if (k.field == 8 && plays(Bronze)) return toWide(kBronzes[std::clamp(n, 0, kNumBronzes - 1)].name); if (k.field == 8 && plays(Hit)) return kHitShort[std::clamp(n, 0, kHitCount - 1)]; if (at(k) == kPlayersField) return n ? std::to_wstring(n) : L"As made"; if (k.field == 20 || k.field == 21) return std::to_wstring((int)std::lround(v * 127)); }
+        if (k.of == OfEvery && k.field == kPlayersField) return n ? std::to_wstring(n) : L"As made";
         if (k.of == OfPad) {
             if (k.field == 4) return toWide(kFilterNames[std::clamp(n, 0, kNumFilters - 1)]); if (k.field == 7) return toWide(kGritNames[std::clamp(n, 0, kNumGrits - 1)]);
             if (k.field == 17) return outName(n);
@@ -467,10 +486,14 @@ private:
 
     // ---------- actions ----------
     void select(int index) {
-        if (index == sel) return; hurt(padBox(sel % kPadsPerBank)); sel = index; layer = 0; hurt(padBox(sel % kPadsPerBank)); hurt(kPage); hurt(kBand); hurt(hintBox); noteKnobs(); waveDirty = true; waveAt = 0; show();
+        if (index == sel) return; hurt(padBox(sel % kPadsPerBank)); sel = index; layer = 0; if (tab == TabQuick && isHit() != hitPage) layout(); hurt(padBox(sel % kPadsPerBank)); hurt(kPage); hurt(kBand); hurt(hintBox); noteKnobs(); waveDirty = true; waveAt = 0; show();
     }
+    int roomBefore = 1; // the reverb that the hall took the place of
+    void playLower(int index) { { std::lock_guard<std::mutex> g(d.edit); d.kit.lower = index; } changed(); } // 1.1.0: which pad the keys under the pads play as a melody
     void press(int b) {
-        if (b >= BBank && b < BBank + kBanks) { bank = b - BBank; sel = bank * kPadsPerBank + sel % kPadsPerBank; layer = 0; waveDirty = true; waveAt = 0; dirty(); }
+        if (b >= BBank && b < BBank + kBanks) { bank = b - BBank; sel = bank * kPadsPerBank + sel % kPadsPerBank; layer = 0; if (tab == TabQuick && isHit() != hitPage) layout(); waveDirty = true; waveAt = 0; dirty(); }
+        else if (b == BHall) { { std::lock_guard<std::mutex> g(d.edit); if (d.kit.room == 2) d.kit.room = roomBefore; else { roomBefore = d.kit.room; d.kit.room = 2; } } d.makeReady(); changed(); }
+        else if (b == BLower) playLower(d.kit.lower == sel ? -1 : sel);
         else if (b == BFlairTab || b == BTouchTab) { tab = b == BFlairTab ? TabFlair : TabTouch; layout(); hurt(kPage); hurt(kTabs); hurt(kBandRow); hurt(hintBox); show(); }
         else if (b == BFlairOn) flairEdit([this](Flair& f) { f.on = f.on ? 0 : d.dealt; });
         else if (b == BFlairRoll) flairEdit([this](Flair& f) { f.seed = f.seed * 1664525u + 1013904223u; f.on = d.dealt = kFlairNow; });
@@ -650,8 +673,8 @@ private:
     }
     void toClipboard(const std::string& text) { if (!platform::copyText(text)) message(L"The clipboard is in use by another program. Try again in a moment."); }
     void kitMenu() {
-        std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, mine{0, L"My kits"}; const int now = factoryIndex();
-        for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : perc).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now}); }
+        std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, cinema{0, L"Cinematic kits"}, mine{0, L"My kits"}; const int now = factoryIndex();
+        for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : kFactoryKits[i].kind == PercKit ? perc : cinema).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now}); }
         // 1.0.3: My kits has categories (folders in Documents/NiilBongo/Kits); a category is saved to and shared as one file
         const auto files = libraryFiles(folder(), ".niilbongo"); const auto cats = libraryCategories(folder());
         for (size_t c = 0; c <= cats.size(); ++c) { // the loose kits, then each category as a submenu
@@ -661,7 +684,7 @@ private:
         }
         if (mine.sub.empty()) { mine.sub.push_back({0, L"Save a kit and it appears here"}); mine.sub[0].grayed = true; }
         mine.sub.push_back(MenuItem::line()); mine.sub.push_back({8, L"New category..."});
-        m = {drum, perc, mine, MenuItem::line(), {1, L"Save kit as..."}, {2, L"Open a kit file..."}, {7, L"Share this kit (shows its file)"}, MenuItem::line(), {4, L"Copy kit as text"}, {5, L"Paste kit from text"}, MenuItem::line(), {3, L"Open the kits folder"}, {6, L"New empty kit"}};
+        m = {drum, perc, cinema, mine, MenuItem::line(), {1, L"Save kit as..."}, {2, L"Open a kit file..."}, {7, L"Share this kit (shows its file)"}, MenuItem::line(), {4, L"Copy kit as text"}, {5, L"Paste kit from text"}, MenuItem::line(), {3, L"Open the kits folder"}, {6, L"New empty kit"}};
         const Box& b = btn[BKit]; const int r = popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 5000 && (r - 5000) / 2 < (int)cats.size()) { const std::string& c = cats[(r - 5000) / 2];
             if ((r - 5000) % 2 == 0) saveKitAs(d.kit.name, c, L"The kit could not be saved there.");
@@ -717,6 +740,7 @@ private:
     void padMenu(int x, int y) {
         const bool some = !pad().empty();
         std::vector<MenuItem> m = {{1, L"Rename"}, {2, L"Copy pad"}, {3, L"Paste pad"}, {4, L"Clear pad"}}; m[0].grayed = m[1].grayed = m[3].grayed = !some; m[2].grayed = !haveClip;
+        { MenuItem low{10, L"Play it on the keys " + noteName(Drums::kLowerFirst) + L" to " + noteName(Drums::kLowerLast), d.kit.lower == sel}; low.grayed = !some; m.push_back(low); }
         if (shown(BOut)) { MenuItem out{0, host.insideFL() ? L"Mixer track" : L"Output"}; out.sub = outMenu(100); m.push_back(MenuItem::line()); m.push_back(out); }
         // 1.0.3 (Eetu: file-based presets, an easy library to build and share): a pad's sound is a .niilpad file in Documents/NiilBongo/Sounds
         const auto files = libraryFiles(soundsFolder(), ".niilpad"); MenuItem mine{0, L"My sounds"}, from{0, L"Sound from a kit"}; std::string last;
@@ -730,6 +754,7 @@ private:
         const int r = popup(m, x, y);
         if (r == 1) { tab = TabPad; layout(); dirty(); startTyping(PadName, toWide(pad().name), btn[BName]); }
         else if (r == 2) { clip = pad(); haveClip = true; }
+        else if (r == 10) playLower(d.kit.lower == sel ? -1 : sel);
         else if (r == 3) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = clip; pad().fx.note = note; } host.kitChanged(); changed(); }
         else if (r == 4) { { std::lock_guard<std::mutex> g(d.edit); const float note = pad().fx.note; pad() = Pad(); for (auto& l : pad().layer) l.on = 0; pad().fx.note = note; } host.kitChanged(); changed(); }
         else if (r == 5) { tab = TabPad; layout(); dirty(); startTyping(SoundName, toWide(pad().name), btn[BName]); }
@@ -766,7 +791,7 @@ private:
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; }
         // 1.0.14: into a folder of the player's own, where no sound takes the place of an earlier one. Until then it was the system's folder for temporary files, which is emptied now and then,
         // and a pad dragged once more changed the sound that a song had from it already: FL Studio and others only note where a dropped file lies
-        const std::string name = safeName((std::string(k.name) + " - " + k.pad[sel].name).c_str()); const auto sound = wavOf(renderPad(k, sel, 1, 48000, 12, d.tempo()), 48000); std::error_code ec;
+        const std::string name = safeName((std::string(k.name) + " - " + k.pad[sel].name).c_str()); const auto sound = wavOf(renderPad(k, sel, 1, 48000, 0, d.tempo()), 48000); std::error_code ec;
         std::string f = keepSound(fs::u8path(platform::documents()) / "NiilBongo" / "Dragged out", name, sound); if (f.empty()) f = keepSound(fs::temp_directory_path(ec) / "NiilBongo", name, sound);
         if (!f.empty()) dragFile(f); else message(L"The file to drag could not be written. Is the disk full?");
     }
@@ -895,8 +920,9 @@ private:
             if (pass == 0 && (std::strcmp(kFactoryKits[k].name, d.kit.name) || kFactoryKits[k].kind != d.kit.kind)) continue;
             for (const char* s : kFactoryKits[k].pads) { if (!s || std::strncmp(s, name, n) || s[n] != '|') continue; const char* r = s + n + 1; const char* e = std::strchr(r, '|'); const int f = familyOfRole(std::string(r, e ? e : r + std::strlen(r)), name); if (f >= 0) return f; }
         }
-        const int m = (int)std::lround(p.layer[0].model); return familyOfName(name, m == Cymbal || m == Bronze, m == Tom);
+        const int m = (int)std::lround(p.layer[0].model); if (m == Hit) return (int)std::lround(p.fx.group) == 1 + TuneKey ? FTone : FHit; return familyOfName(name, m == Cymbal || m == Bronze, m == Tom);
     }
+    std::wstring soundsAt(const Pad& p) const { const float at = p.layer[0].on > .5f ? layerNote(d.kit, p, p.layer[0]) : -1; const int n = (int)std::lround(at); return at < 0 || n > 127 ? L"" : noteName(n); } // the nearest note
     void sticker(Graphics& g, const Pad& p, int fam, float cx, float cy, float r, float lit, bool hot, bool muted) {
         const Skin& s = skin(); Inks k = inksOf(fam);
         if (lit > .3f) std::swap(k.fill, k.letters); // a hit prints it in reverse for a moment: at once, and never half way
@@ -904,7 +930,7 @@ private:
         std::vector<Pt> o; stickers::outline(o, fam, cx, cy, r); std::vector<PointF> v; v.reserve(o.size()); for (const Pt& q : o) v.push_back(PointF(q.x, q.y)); // stickers:: in full: macOS has an "outline" of its own (MacTypes.h)
         if (s.lift.GetA()) { std::vector<PointF> u = v; for (auto& q : u) { q.X += 2; q.Y += 3; } Pen pl(s.lift, 8); pl.SetLineJoin(LineJoinRound); SolidBrush bl(s.lift); g.DrawPolygon(&pl, u.data(), (int)u.size()); g.FillPolygon(&bl, u.data(), (int)u.size()); } // one hard offset where the ground is light
         { Pen edge(cut, hot ? 10.f : 8.f); edge.SetLineJoin(LineJoinRound); g.DrawPolygon(&edge, v.data(), (int)v.size()); SolidBrush ink(k.fill); g.FillPolygon(&ink, v.data(), (int)v.size()); }
-        const Lettering L = lettering(upper(toWide(p.name)), fam, r); const float lh = lineHeight(L), top = rise(fam) * r - lh * L.lines / 2;
+        const Lettering L = lettering(upper(fam == FTone ? withNote(toWide(p.name), soundsAt(p)) : toWide(p.name)), fam, r); const float lh = lineHeight(L), top = rise(fam) * r - lh * L.lines / 2;
         for (int i = 0; i < L.lines; ++i) text(g, L.line[i], {cx - r * 1.3f, cy + top + i * lh, r * 2.6f, lh}, L.size, k.letters, StringAlignmentCenter, FontStyleBold);
     }
     // A pad: its sticker, and under it a line no sticker covers: the pad, its note, where it plays, Mute or Solo. The chosen pad's line is filled.
@@ -956,10 +982,11 @@ private:
         for (int i : {BPrev, BNext}) { const Box& b = btn[i]; if (!inDamage(b)) continue; const bool hot = hover == 2000 + i; if (hot) fill(g, b, s.controlHot); text(g, i == BPrev ? L"\x2039" : L"\x203A", b, type::Lead, hot ? s.words : s.quiet); }
         const Box& k = btn[BKit]; if (!inDamage(k)) return; const bool hot = hover == 2000 + BKit; if (hot) fill(g, k, s.controlHot);
         const Box nameBox{k.x + 8, k.y + 2, k.w - 60, 22}, kindBox{k.x + 8, k.y + 26, 72, 16}, tempoBox{k.x + k.w - 52, k.y + 2, 44, 22}, bpmBox{k.x + k.w - 52, k.y + 26, 44, 16};
-        if (inDamage(nameBox)) { const std::wstring name = fit(upper(toWide(d.kit.name)), type::Lead, nameBox.w - 16, true); const float nw = type::width(name, type::Lead, true);
-            text(g, name, {nameBox.x, nameBox.y, nw + 4, nameBox.h}, type::Lead, s.words, StringAlignmentNear, FontStyleBold); chevron(g, nameBox.x + nw + 10, nameBox.y + 12, hot ? s.words : s.quiet); }
+        if (inDamage(nameBox)) { const std::wstring whole = upper(toWide(d.kit.name)); float size = type::Lead; for (float z : {type::Title, type::Body}) if (type::width(whole, size, true) * type::kSpare > nameBox.w - 16) size = z; // 1.1.0: a long name gets smaller letters before it is cut
+            const std::wstring name = fit(whole, size, nameBox.w - 16, true); const float nw = type::width(name, size, true);
+            text(g, name, {nameBox.x, nameBox.y, nw + 4, nameBox.h}, size, s.words, StringAlignmentNear, FontStyleBold); chevron(g, nameBox.x + nw + 10, nameBox.y + 12, hot ? s.words : s.quiet); }
         if (inDamage(tempoBox)) { const int t = (int)std::lround(d.tempo()); if (t != seenTempo) seenTempo = kUnknown; text(g, std::to_wstring(t), tempoBox, type::Lead, s.words, StringAlignmentFar, FontStyleBold); }
-        if (inDamage(kindBox)) text(g, factoryIndex() < 0 ? L"My kit" : d.kit.kind == DrumKit ? L"Drum kit" : L"Percussion kit", kindBox, type::Small, s.quiet, StringAlignmentNear);
+        if (inDamage(kindBox)) text(g, factoryIndex() < 0 ? L"My kit" : d.kit.kind == DrumKit ? L"Drum kit" : d.kit.kind == CinemaKit ? L"Cinematic kit" : L"Percussion kit", kindBox, type::Small, s.quiet, StringAlignmentNear);
         if (inDamage(bpmBox)) text(g, L"bpm", bpmBox, type::Small, s.quiet, StringAlignmentFar);
         if (inDamage(meterBox)) { // level in lamps: all of them is the limiter's ceiling; the last one lights red while the limiter works
             const Box& m = meterBox; const float db = seenMeter > 0 ? 20 * std::log10(seenMeter) : -60, f = std::clamp((db + 48) / 47, 0.f, 1.f); const int n = 16; const float pitch = m.w / n;
@@ -1016,10 +1043,11 @@ private:
     void page(Graphics& g) {
         const Skin& s = skin(); const float x = kPageX, w = kPageW, y0 = kPageY, y1 = kPageY + kRow, y2 = kPageY + 2 * kRow;
         if (tab == TabQuick) {
-            title(g, L"Pad", x, y0, w, L"Every detail is on Sound and Pad"); title(g, L"Character", x, y1, w, L"On every layer of the pad"); title(g, L"FX", x, y2, 280, L"The whole kit");
-            const int fx = d.kit.fxIndex(); for (int i = 0; i < kFxStates; ++i) button(g, BFx + i, toWide(kFxNames[i]), fx == i);
+            title(g, L"Pad", x, y0, w, L"Every detail is on Sound and Pad"); title(g, L"Character", x, y1, w, hitPage ? L"How the hit is played" : L"On every layer of the pad"); title(g, L"FX", x, y2, 280, L"The whole kit");
+            const int fx = d.kit.fxIndex(); for (int i = 0; i < kFxStates; ++i) button(g, BFx + i, i == 3 && d.kit.room == 2 ? L"Huge" : toWide(kFxNames[i]), fx == i);
             if (const Box say = fxSay(); inDamage(say)) { static const wchar_t* const what[kFxStates][2] = {{L"Dry: no reverb or echo,", L"ready for your own effects"}, {L"Room: a short natural", L"room with light glue"}, {L"Mix: a finished, dry mix,", L"with light glue and tape"}, {L"Big: a large space,", L"longer echo, more glue"}};
-                const int i = d.kit.fxIndex(); text(g, what[i][0], {say.x, say.y, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); text(g, what[i][1], {say.x, say.y + 18, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); }
+                static const wchar_t* const huge[2] = {L"Huge: a great hall that", L"opens up after each hit"}; // 1.1.0
+                const int i = d.kit.fxIndex(); const wchar_t* const* say2 = i == 3 && d.kit.room == 2 ? huge : what[i]; text(g, say2[0], {say.x, say.y, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); text(g, say2[1], {say.x, say.y + 18, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); }
         } else if (tab == TabSound) {
             const bool off = sound().on < .5f; title(g, L"Model and pitch", x, y0, w, off ? (pad().empty() ? L"An empty pad: switch Layer on, or paste a pad" : L"This layer is off") : L"Each layer plays in its own Vel range", off);
             title(g, L"Strike and level", x, y1, w); title(g, L"Noise and velocity", x, y2, w);
@@ -1027,12 +1055,12 @@ private:
             title(g, L"Level and sends", x, y0, w, L"The pad's own effects and where it goes"); title(g, L"Filter and shape", x, y1, w); title(g, L"EQ, choke and note", x, y2, w);
         } else if (tab == TabMaster) {
             title(g, L"Reverb bus", x, y0, w); title(g, L"Delay bus", x, y1, w); title(g, L"Main output", x, y2, w);
-            para(g, L"Pads send here with the Reverb knob on their Pad tab.", freeSpace(0, 4)); para(g, L"Pads send here with the Delay knob on their Pad tab.", freeSpace(1, 5));
+            para(g, L"Pads send here with the Reverb knob on their Pad tab.", {btn[BHall].x, kPageY + 26, kPageW - 4 * kCol - 12, 40}); button(g, BHall, L"The great hall", d.kit.room == 2); para(g, L"Pads send here with the Delay knob on their Pad tab.", freeSpace(1, 5));
         } else if (tab == TabTouch) { // 1.0.11 (Eetu's brief): the whole kit's touch, 50 % as made
-            title(g, L"Brushes and toms", x, y0, w); title(g, L"Grooves", x, y1, w); title(g, L"Tuning", x, y2, w);
+            title(g, L"Brushes and toms", x, y0, w); title(g, L"Grooves", x, y1, w); title(g, L"Tuning", x, y2, w, L"Each group of pads is set on the Pad tab. Cymbals stay as made");
+            if (const Box& q = btn[BLower]; inDamage({q.x - 6, q.y, kCol, 60})) { const int low = d.kit.lower; button(g, BLower, low < 0 ? L"Off" : std::wstring(1, L'A' + low / kPadsPerBank) + std::to_wstring(low % kPadsPerBank + 1), low >= 0); text(g, L"Low keys", {q.x - 6, q.y + 34, kCol, 18}, type::Body, s.quiet); }
             para(g, L"Every brush sweep and every tom in the kit. 50 % is the kit as made.", freeSpace(0, 4));
             para(g, L"How far the playing drifts, in time and from side to side, and how loud the ghost strokes are. The piano roll gets it too.", freeSpace(1, 2));
-            para(g, L"Each group of pads, set on the Pad tab. Cymbals stay as made.", freeSpace(2, 5));
         } else if (tab == TabFlair) { // 1.0.5 (Eetu): fills, variations, hits and pauses for the groove, each with how often, how long, where and how much
             button(g, BFlairOn, d.flair.on ? L"Flair on" : L"Flair off", d.flair.on != 0); button(g, BFlairRoll, L"Roll again");
             if (const Box b{btn[BFlairRoll].x + btn[BFlairRoll].w + 12, y0, x + w - btn[BFlairRoll].x - btn[BFlairRoll].w - 12, 28}; inDamage(b)) text(g, L"Makes the groove an eight-bar part of its own", b, type::Body, s.quiet, StringAlignmentFar);
@@ -1111,13 +1139,15 @@ private:
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";
         if (hover == 2000 + BTouchTab) return L"Touch: how the kit is played. Brush pressure and sweep speed, the toms' glide and shell,\nand how the grooves' percussion leans and how loud their ghost strokes are.";
         if (hover == 2000 + BFlairTab) return L"Flair: adds fills, variations, extra hits and pauses to the groove,\nso it becomes an eight-bar part of its own. A dot shows when it is on.";
-        if (hover >= 2000 + BFx && hover <= 2000 + BFxLast) return L"FX states: Dry has no reverb, echo or bus compression. Mix is a finished, dry mix. Room and Big add space.\nAGGRO works in all four. Knobs you turn on Master and Pad are kept in the state you are in.";
+        if (hover >= 2000 + BFx && hover <= 2000 + BFxLast) return d.kit.room == 2 ? L"FX states: Dry has no reverb, echo or bus compression. Room and Mix stay close, Huge is a great hall.\nAGGRO works in all four. Knobs you turn on Master and Pad are kept in the state you are in." : L"FX states: Dry has no reverb, echo or bus compression. Mix is a finished, dry mix. Room and Big add space.\nAGGRO works in all four. Knobs you turn on Master and Pad are kept in the state you are in.";
+        if (hover == 2000 + BHall) return L"The kit's reverb becomes the hall of the cinematic kits, which opens up behind a hit.\nSize, Decay, Tone and Level work in both.";
+        if (hover == 2000 + BLower) return (d.kit.lower == sel ? L"The keys " : L"Click to play the selected pad on the keys ") + noteName(Drums::kLowerFirst) + L" to " + noteName(Drums::kLowerLast) + (d.kit.lower == sel ? L" play this pad as a melody. Click to switch it off.\n" : L", as a melody.\n") + L"Each key sounds the note it is named after. A pad set to one of these keys comes first.";
         if (hover == 2000 + BFlairOn) return L"Switches Flair on and off. Off, the groove plays as it was written.";
         if (hover == 2000 + BFlairRoll) return L"Deals a new version with the same settings.\nThe version you have is saved with the project and goes into the piano roll and MIDI as you hear it.";
         if (hover >= 2000 + BFlairCell && hover <= 2000 + BFlairLast) { static const wchar_t* const h[4] = {L"How often it comes: never, or in the last bar of every 1, 2, 4 or 8 bars.", L"How long it lasts: half a beat, a beat, half a bar or the whole bar.", L"Where in the bar it sits: at the start, in the middle or at the end.", L"How much it changes the groove."}; return std::wstring(h[(hover - 2000 - BFlairCell) % 4]) + L"\nClick for the next choice, right-click for the one before."; }
         if (hover == 2000 + BUndo) return L"Undo: takes back the last change to the kit, fifty steps deep.";
         if (hover == 2000 + BRedo) return L"Redo: brings back what Undo took away.";
-        if (hover == 2000 + BKit) return L"Kits: 15 drum kits, 8 percussion kits and your own, in categories.\nDrop a kit, category or sound file on the window to add it.";
+        if (hover == 2000 + BKit) return L"Kits: 15 drum kits, 8 percussion kits, a cinematic one and your own, in categories.\nDrop a kit, category or sound file on the window to add it.";
         if (hover == 2000 + BName) return L"The selected pad. Click to rename it.";
         if (hover == 2000 + BPrev || hover == 2000 + BNext) return std::wstring(hover == 2000 + BPrev ? L"The kit before this one." : L"The next kit.") + L"\nUndo brings back the one you had, with everything you changed in it."; // 1.0.15: every button has a line of its own
         if (hover == 2000 + BMenu) return std::wstring(L"The menu: ") + (host.standalone() ? L"the sound output and the MIDI keyboard, " : L"") + L"Undo, the notes the pads answer to,\nevery pad as a WAV file, the look and the size of the window.";

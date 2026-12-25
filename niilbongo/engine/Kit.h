@@ -29,7 +29,7 @@ enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, NoiseBrush, NoiseSwe
 inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap", "Brush", "Sweep", "Beads", "Stir", "Wires"}; // 1.0.10: Brush, wires dragged over a head. 1.0.11: Sweep, a brush stroke; Beads, a shaker's beads hitting its wall. 1.0.15: Stir, a brush that stays on the head from note to note; Wires, a brush landing on it
 // 1.0.15: how many of each list the window's knobs offer. The last ones are made and play, but they come to the window with their kits and not before.
 // A sound that has one shows it, with its own knobs. kNumModels and kNumNoiseModes offer them all
-constexpr int kModelsOffered = Hit, kNoisesOffered = kNumNoiseModes;
+constexpr int kModelsOffered = Hit + 1, kNoisesOffered = kNumNoiseModes;
 constexpr int kCymbalsMade = 53, kHitsMade = 58; // how many cymbals (Bronze.h) and hits (FactoryHits.h) there are, for loadKit. Voice.h checks it
 
 // One sound: what plays when a pad is hit within a velocity range. All values in real units.
@@ -286,7 +286,7 @@ inline void putRoom(std::vector<uint8_t>& o, const Kit& k) { const int32_t c[2] 
 inline bool getRoom(Kit& k, const uint8_t* d, size_t size) { int32_t c[2]; if (size < kRoomChunk) return false; std::memcpy(c, d, sizeof c); if (c[0] != 0x31425652) return false; k.room = (c[1] & ~kEven) == 2 ? 2 : c[1] != 0; k.even = k.room && c[1] & kEven; return true; } // false (and it keeps the old reverb) if there is no chunk here
 // Everything that follows a kit in a file, and the groove's settings in a project. An older one stops somewhere along the way.
 constexpr size_t kRestChunks = kFxChunk + kTouchChunk + kTuneChunk + kAggroChunk + kRoomChunk;
-constexpr size_t kPlaceChunk = 8, kEndChunk = 8, kAfterFlair = kRestChunks + kPlaceChunk + kEndChunk; // 1.0.14: "PLC1", and 1.0.15: "END1", only in a project and after all of those (saveState); and all that follows a project's Flair chunk
+constexpr size_t kPlaceChunk = 8, kEndChunk = 8, kKeyChunk = 12, kAfterFlair = kRestChunks + kPlaceChunk + kEndChunk + kKeyChunk; // 1.0.14: "PLC1", 1.0.15: "END1", and 1.1.0: "KEY1", only in a project and after all of those (saveState); and all that follows a project's Flair chunk
 inline void putRest(std::vector<uint8_t>& o, const Kit& k) { putFx(o, k); putTouch(o, k); putTune(o, k); putAggro(o, k); putRoom(o, k); }
 inline void getRest(Kit& k, const uint8_t* d, size_t size) {
     auto next = [&](bool (*get)(Kit&, const uint8_t*, size_t), size_t n) { if (!get(k, d, size)) return false; d += n; size -= n; return true; };
@@ -294,7 +294,6 @@ inline void getRest(Kit& k, const uint8_t* d, size_t size) {
 }
 
 // 1.1.0: the key and the pad on the lower keys, at the very end of a kit's file or a project: "KEY1", semitones from D, and the pad's number or -1
-constexpr size_t kKeyChunk = 12;
 inline void putKey(std::vector<uint8_t>& o, const Kit& k) { const struct { int32_t tag; float key; int32_t lower; } c{0x3159454B, k.tuning[TuneKey], k.lower}; const auto* b = (const uint8_t*)&c; o.insert(o.end(), b, b + sizeof c); }
 inline void getKey(Kit& k, const uint8_t* d, size_t size) { // an older one has none
     struct { int32_t tag; float key; int32_t lower; } c; if (size < sizeof c) return; std::memcpy(&c, d, sizeof c); if (c.tag != 0x3159454B) return;

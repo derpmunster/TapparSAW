@@ -13,7 +13,7 @@ static Bq kShelf() { return {1.53512485958697, -2.69169618940638, 1.198392810852
 static Bq kHp() { return {1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621}; }
 int main(int argc, char** argv) {
     const int k = argc > 1 ? atoi(argv[1]) : 0; const bool limit = argc > 2;
-    std::vector<int> mains; for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == groovesOf(k) && kFactoryGrooves[i].number < kBrushGrooves && !std::strcmp(kFactoryGrooves[i].label, "Main")) mains.push_back(kFactoryGrooves[i].number);
+    std::vector<int> mains; for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == groovesOf(k) && kFactoryGrooves[i].number < kBrushGrooves && (!std::strcmp(kFactoryGrooves[i].label, "Main") || k >= kFirstCinema)) /* a cinematic groove has no variations */ mains.push_back(kFactoryGrooves[i].number);
     const int pick[3] = {mains[0], mains[mains.size() / 3], mains[2 * mains.size() / 3]};
     for (int st = 0; st < kFxStates; ++st) for (int step = 0; step < kAggroSteps; ++step) for (int gr = 0; gr < 3; ++gr) {
         auto d = std::make_unique<Drums>(); d->setSampleRate(48000);

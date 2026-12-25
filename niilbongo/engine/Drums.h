@@ -698,7 +698,8 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
 // One pad, played once and rendered until it has faded, as the kit plays it (its effects, sends and the master chain).
 // Interleaved stereo. For the window's picture and for dragging a hit out as a WAV. bpm: the song's tempo, by which the echo goes
 // (1.0.15; up to then every file had its repeats at 120).
-inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity, int rate, float maxSeconds = 12, double bpm = 120) {
+inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity, int rate, float maxSeconds = 0, double bpm = 120) { // maxSeconds 0: up to 12 s, a cinematic hit up to 40 (1.1.0: some ring for 20, and their hall after that)
+    if (maxSeconds <= 0) { maxSeconds = 12; for (const Sound& s : kit.pad[padIndex].layer) if (s.on > .5f && (int)std::lround(s.model) == Hit) maxSeconds = 40; }
     auto d = std::make_unique<Drums>(); d->setSampleRate(rate); d->setTempo(bpm);
     { std::lock_guard<std::mutex> g(d->edit); d->kit = kit; d->kit.pad[padIndex].fx.mute = 0; for (auto& p : d->kit.pad) p.fx.solo = 0; d->kit.pad[padIndex].fx.output = 0; }
     d->makeReady(); // 1.1.0: a kit that plays in the hall has its files in the hall, too

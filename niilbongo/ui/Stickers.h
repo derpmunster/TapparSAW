@@ -26,7 +26,7 @@ inline std::wstring fit(const std::wstring& s, float size, float w, bool bold = 
     w /= type::kSpare; if (type::width(s, size, bold) <= w) return s; std::wstring t = s; while (!t.empty() && type::width(t, size, bold) + size * .77f > w) t.pop_back(); while (!t.empty() && (t.back() == L' ' || (t.back() >= 0xD800 && t.back() < 0xDC00))) t.pop_back(); return t + L"\x2026"; } // never half a sign
 
 namespace stickers {
-enum Family { FKick, FSnare, FHat, FTom, FCymbal, FPerc, FEffect, FOwn, kFamilies };
+enum Family { FKick, FSnare, FHat, FTom, FCymbal, FPerc, FEffect, FOwn, FHit, FTone, kFamilies }; // the last two: 1.1.0, the cinematic kits
 struct Pt { float x, y; };
 
 // A family's die-cut shape around (cx, cy); r is about half its height. Straight sides and round corners, as a cutter follows them.
@@ -42,6 +42,8 @@ inline void outline(std::vector<Pt>& v, int fam, float cx, float cy, float r) {
         case FCymbal: for (int i = 0; i < 96; ++i) { const float a = tau * i / 96, k = 1 + .045f * std::cos(16 * a); put(std::cos(a) * 1.16f * k, std::sin(a) * .98f * k); } break; // a hammered edge
         case FPerc: box(1.18f, .84f, .42f); break;                                                                                                      // a round-cornered ticket
         case FEffect: put(-1.22f, -.6f); put(1.22f, -.6f); put(1.0f, 0); put(1.22f, .6f); put(-1.22f, .6f); put(-1.0f, 0); break;                          // a banner, its ends cut
+        case FHit: for (int i = 0; i < 32; ++i) { const float a = tau * (i + .5f) / 32, k = i & 1 ? 1 : .9f; put(std::cos(a) * 1.24f * k, std::sin(a) * 1.08f * k); } break;      // a blow: sixteen short points
+        case FTone: put(-1.12f, .92f); for (int i = 0; i <= 24; ++i) { const float a = tau / 2 * (1 + i / 24.f); put(std::cos(a) * 1.12f, std::sin(a) * .78f - .2f); } put(1.12f, .92f); break; // an arch, as a bell hangs in one
         default: box(1.2f, .76f, .12f);                                                                                                                   // a plain label
     }
 }
@@ -55,7 +57,7 @@ inline float halfWidth(const std::vector<Pt>& v, float y) {
 // longer than any line is broken inside, where a reader would break it. What still cannot fit is cut, and the hint line shows it whole.
 struct Lettering { std::wstring line[3]; int lines = 0; float size = type::Lead; bool cut = false; };
 inline float lineHeight(const Lettering& L) { return L.size * (L.lines > 2 ? 1.f : 1.06f); }
-inline float rise(int fam) { return fam == FSnare ? -.1f : 0; } // the crest narrows to its point: its words sit a little higher
+inline float rise(int fam) { return fam == FSnare ? -.1f : fam == FTone ? .06f : 0; } // the crest narrows to its point: its words sit a little higher
 inline bool vowel(wchar_t c) { return c == L'A' || c == L'E' || c == L'I' || c == L'O' || c == L'U' || c == L'Y' || c == 0xC4 || c == 0xD6 || c == 0xC5; }
 inline size_t hyphenAt(const std::wstring& w) { // between two consonants that are not one sound, else after a vowel, near the middle
     size_t best = std::wstring::npos; float score = 1e9f; const float mid = w.size() / 2.f;
@@ -96,6 +98,12 @@ inline Lettering lettering(const std::wstring& caps, int fam, float r) {
 }
 inline std::wstring upper(std::wstring t) { for (auto& c : t) { if (c >= L'a' && c <= L'z') c = (wchar_t)(c - 32); else if (c >= 0xE0 && c <= 0xFE && c != 0xF7) c = (wchar_t)(c - 32); } return t; } // the Latin letters, whatever the locale
 
+// 1.1.0: a pad that plays a note says which one, in the place of the interval its name ends with ("Timpani Fifth" is TIMPANI A2): moved by Key or tuned, the note is right
+inline std::wstring withNote(const std::wstring& name, const std::wstring& note) {
+    if (note.empty()) return name; for (const wchar_t* w : {L" Root", L" Fifth", L" Octave", L" Twelfth"}) { const size_t n = std::wcslen(w); if (name.size() > n && !name.compare(name.size() - n, n, w)) return name.substr(0, name.size() - n) + L" " + note; }
+    return name;
+}
+
 // Which family a pad is. A factory kit says it for each pad (its role); a pad of the user's own is known by a word in its name, else by its sound.
 inline bool tomName(const std::string& n) { // 1.0.12: a pad named with the word Tom (Low Tom 3, Floor Tom, Concert Tom 2), not Tombak
     for (size_t p = n.find("Tom"); p != std::string::npos; p = n.find("Tom", p + 1)) { const char a = p ? n[p - 1] : ' ', b = p + 3 < n.size() ? n[p + 3] : ' '; if (a == ' ' && (b == ' ' || (b >= '0' && b <= '9'))) return true; }
@@ -109,6 +117,8 @@ inline int familyOfRole(const std::string& role, const char* name) {
     if (role == "ride" || role == "cym") return FCymbal;
     if (role == "fx" || role == "riser") return FEffect;
     if (role == "perc") return FPerc;
+    if (role == "hit") return FHit;
+    if (role == "tone") return FTone;
     return -1;
 }
 inline int familyOfName(const char* name, bool cymbalModel, bool tomModel) {

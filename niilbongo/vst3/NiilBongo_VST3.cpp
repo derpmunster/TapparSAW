@@ -114,7 +114,7 @@ public:
     void play(const Event& e) {
         const bool on = e.type == Event::kNoteOnEvent && e.noteOn.velocity > 0; if (!on && e.type != Event::kNoteOffEvent && e.type != Event::kNoteOnEvent) return;
         const int pitch = e.type == Event::kNoteOffEvent ? e.noteOff.pitch : e.noteOn.pitch; const int32 id = e.type == Event::kNoteOffEvent ? e.noteOff.noteId : e.noteOn.noteId; Down* const was = held(id, pitch);
-        if (on) { const uint32_t hit = d.tapNote(pitch, e.noteOn.velocity); /* played at the start of the next render call */ if (was) was->hit = -1; else if (id >= 0) down[nextDown++ % 128] = {id, pitch, (int64_t)hit}; }
+        if (on) { const uint32_t hit = d.tapNote(pitch, e.noteOn.velocity, 0, true, std::isfinite(e.noteOn.tuning) ? e.noteOn.tuning / 100 : 0.f); /* played at the start of the next render call */ if (was) was->hit = -1; else if (id >= 0) down[nextDown++ % 128] = {id, pitch, (int64_t)hit}; }
         else { if (was && was->hit >= 0) d.releaseNote(pitch, (uint32_t)was->hit); else d.releaseNote(pitch); /* let go: a long sound fades out sooner */ if (was) *was = {}; }
     }
     tresult PLUGIN_API process(ProcessData& data) override {

@@ -477,13 +477,13 @@ public:
     float gTouch[2] = {.5f, .5f}; uint64_t gKit = 0; // 1.0.11: the Humanize and Ghost notes the groove was read with. 1.0.15: and what of the kit (readFrom)
     int dealt = kFlairNow; // 1.0.15: whose rules Flair deals by when it is switched on again: a project from before keeps its own until somebody rolls again or turns its Pause
     bool places = true; // 1.0.14: hits land beside their pads' places (a groove's, see placeHits, and notes with a pan). Off in a project from before, which plays as it did until a groove is picked or sent to the piano roll
-    bool leans = true; // 1.1.0: a drummer's hand keeps the time in the drummers' kits (timeHand). Off in a project from before, until a groove is picked
+    bool leans = true; // 1.1.0: a drummer's hand keeps the time in the drummers' kits (timeHand), and two hands are enough (twoHands). Off in a project from before, until a groove is picked
     bool ends = true; // 1.0.15: the end of a note ends the hit it began, and no other. Off in a project from before, where the first of two notes that overlap on one pad cut the second one short as well, and the very first hits rang on past their notes
     void setGroove(int number) { readTouched(number); running = false; }
     uint64_t padMask() const { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; return mask; }
     bool stale() const { return groove.number >= 0 && gKit != readFrom(kit); } // 1.0.15: the kit has changed in a way that changes the groove: regroove() then. Inside the edit lock
     void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; gKit = readFrom(kit); readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1], kit.even);
-        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (leans) timeHand(groove, 2 * gTouch[0], gSpeed == 0 ? 2.f : gSpeed == 2 ? .5f : 1.f); if (places) placeHits(groove, kit, 2 * gTouch[0]); ++written; }
+        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (leans) { const float slow = gSpeed == 0 ? 2.f : gSpeed == 2 ? .5f : 1.f; timeHand(groove, 2 * gTouch[0], slow); twoHands(groove, slow); } if (places) placeHits(groove, kit, 2 * gTouch[0]); ++written; }
     // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was. 1.0.15: each hit is a little
     // earlier or later then, and one near the playhead may have crossed it. A hit that was played in this lap isn't played again (`past`); one
     // that was still to come and whose time has gone by comes at once. Until then it was left out, and with it every hit that fell on the first

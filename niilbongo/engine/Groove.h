@@ -409,6 +409,23 @@ inline void timeHand(Pattern& p, float amount, float slow = 1) {
     std::sort(p.hit, p.hit + p.count, [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });
 }
 
+// 1.1.0 (Eetu's pick from a list, heard in six grooves before and after): 46 of the drummers' grooves asked for a third hand, most in DnB and
+// Breakbeat, and a deal of Flair can ask for one in any. Where three strokes of the hands fall within 25 ms, one rests: a hat where the ride plays,
+// else the softer of two hats, else the softer of two strokes on the snare, else the softest, but never a crash. slow: as in timeHand, which goes before.
+inline void twoHands(Pattern& p, float slow = 1) {
+    if (p.kit < 0 || p.kit >= 23) return; const uint64_t* held = kHeldOf[p.kit]; const float near_ = .025f * std::max(20.f, p.bpm) / 15 * slow;
+    auto what = [&](const GrooveHit& h) { for (int k = 0; k < 5; ++k) if (h.pad < 64 && (held[k] >> h.pad & 1)) return k; return -1; }; enum { Hats, Rides, Snares, Toms, Crashes };
+    for (int i = 0; i < p.count; ++i) { if (p.hit[i].vel <= 0 || what(p.hit[i]) < 0) continue;
+        int end = i; while (end < p.count && p.hit[end].at - p.hit[i].at < near_) ++end;
+        for (;;) { int many[5] = {}, all = 0, soft[5] = {-1, -1, -1, -1, -1};
+            for (int j = i; j < end; ++j) if (const int k = p.hit[j].vel > 0 ? what(p.hit[j]) : -1; k >= 0) { ++many[k]; ++all; if (soft[k] < 0 || p.hit[j].vel < p.hit[soft[k]].vel) soft[k] = j; }
+            if (all < 3) break;
+            int rests = many[Hats] && (many[Rides] || many[Hats] > 1) ? soft[Hats] : many[Snares] > 1 ? soft[Snares] : -1;
+            if (rests < 0) for (int k = 0; k < Crashes; ++k) if (soft[k] >= 0 && (rests < 0 || p.hit[soft[k]].vel < p.hit[rests].vel)) rests = soft[k];
+            if (rests < 0) break; p.hit[rests].vel = 0; } }
+    p.count = (int)(std::remove_if(p.hit, p.hit + p.count, [](const GrooveHit& h) { return h.vel <= 0; }) - p.hit);
+}
+
 // 1.0.14 (Eetu, 2026-12-23: FL Studio loops a pattern, so a groove must fit its bars): where a hit's note starts and ends in ticks once the
 // groove leaves for a piano roll or a MIDI file. No note starts or ends after the last bar line: one that hangs over it, even by a tick, makes
 // FL's pattern a whole bar longer, and the loop has a hole there. The plugin's own playing keeps the lengths as written.

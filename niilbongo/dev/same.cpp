@@ -13,6 +13,10 @@ using namespace nb;
 
 static constexpr int kKits = 23; // the kits of 1.0.14: new ones have nothing to be compared with
 
+// the kits' sounds are compared, so the grooves go without the hand that 1.1.0 keeps the time with; a version from before has no such mark
+template <class D> auto plain(D& d, int) -> decltype(d.leans = false, void()) { d.leans = false; }
+template <class D> void plain(D&, long) {}
+
 struct Player {
     std::unique_ptr<Drums> d = std::make_unique<Drums>(); std::string* out; float L[256], R[256]; float* o[2] = {L, R};
     explicit Player(std::string& to) : out(&to) { d->setSampleRate(48000); d->follow = false; }
@@ -22,7 +26,7 @@ struct Player {
         return h;
     }
     template <class... A> void line(uint64_t h, const char* what, A... a) { char s[160]; std::snprintf(s, sizeof s, what, a...); char n[24]; std::snprintf(n, sizeof n, " %016llx\n", (unsigned long long)h); *out += s; *out += n; }
-    void groove(int number) { { std::lock_guard<std::mutex> g(d->edit); d->setGroove(number); } d->setTempo(d->groove.bpm); d->grooveOn = true; }
+    void groove(int number) { { std::lock_guard<std::mutex> g(d->edit); plain(*d, 0); d->setGroove(number); } d->setTempo(d->groove.bpm); d->grooveOn = true; }
 };
 
 static void pads(int k, std::string& out) {

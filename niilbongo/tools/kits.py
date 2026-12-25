@@ -1048,9 +1048,42 @@ def velocityTone():
             for l in pad[2]:
                 if "velTone" not in l: l["velTone"] = VEL_TONE[name in ACOUSTIC][pad[1]]
 
+# 1.1.0 (Eetu, heard pad by pad and in a groove of each kit: "Yes, all of them"): what 22 pads of the four acoustic kits lacked beside 411 recorded hits.
+# A snare's wires go on for half a second under and after the stroke, a pedalled hat is the clap of two cymbals and the air between them, a firm
+# kick makes the rest of the kit rattle a little, and Jazz's rim shot is the snare's own head struck hard under the rim's crack.
+def breath(**k): return S(**{**dict(body=0, snap=0, noise=1, noiseMode=BAND, vary=.4), **k})
+def wiresOn(): return breath(tone=.2, noiseDecay=.5, level=.35, velLevel=.55, velTone=.5, noiseRes=.22, attack=.001)
+def wiresGhost(): return breath(tone=.15, noiseDecay=.5, level=.2, velLevel=.15, velTone=.1, noiseRes=.24, attack=.001)
+def kitAnswers(): return breath(tone=.35, noiseDecay=.42, level=.045, velLevel=1, velTone=1, noiseRes=.14, attack=.012)
+def footHat(low=.7, air=.4, tone=.15, bright=.64, ring=.3):
+    return [breath(tone=tone, noiseDecay=.2, level=low, velTone=.3, noiseRes=.1, attack=.001), breath(tone=bright, noiseDecay=ring, level=air, velTone=.5, noiseRes=.05, noiseMode=HIGH, attack=.008)]
+def rimShot():
+    return [S("membrane", tune=235 * 1.15, decay=.7, pitch=3, pitchTime=.012, chr=.9, spread=.8, snap=.9, tone=.48, noise=.3, noiseMode=BAND, noiseDecay=.5, noiseRes=.12, velLevel=.7, velTone=.5, vary=.4, level=.8),
+            S("bar", tune=1250, decay=.14, chr=.55, spread=.3, pitch=0, snap=.85, tone=.8, level=.32, velLevel=.9, velTone=.5, vary=.3), breath(tone=.59, noiseDecay=.044, level=.32, velLevel=1, velTone=.8, noiseRes=.09, attack=.002)]
+CLOSER = {"Pop Rock": (["Snare", "Snare 2", "Snare Room", "Snare Rimshot"], "Pedal Hat", {}), "GM Acoustic": (["Snare", "Snare 2"], "Pedal Hat", {}),
+          "Jazz": (["Snare"], "Foot Hat", dict(low=.55, tone=.17, air=.36, ring=.27)), "Metal": (["Snare", "Snare 2", "Snare Crack"], "Pedal Hat", dict(low=.75, bright=.7, ring=.25))}
+FOOT_LEVEL = {"Pop Rock": -8, "GM Acoustic": -7.7, "Jazz": -7.7, "Metal": -7.5} # by ear, not by the loudest 10 ms: the clap is softer and longer than the tick was
+def closerToRecorded():
+    for name, _, _, pads in KITS:
+        if name not in CLOSER: continue
+        snares, foot, how = CLOSER[name]; done = set()
+        for pad in pads:
+            if not pad: continue
+            n, layers = pad[0], pad[2]; was = len(layers)
+            if n in snares: layers.append(wiresOn())
+            elif n == "Snare Ghost": layers.append(wiresGhost())
+            elif n == foot: layers += footHat(**how)
+            elif n == "Rim Shot" and name == "Jazz": layers[:] = rimShot()
+            elif n == "Kick" and name == "Metal": layers[1].update(noise=.12, noiseDecay=.3, noiseRes=.14) # its fourth layer is the beater's click
+            elif n == "Kick": layers.append(kitAnswers())
+            else: continue
+            assert n in ("Rim Shot", "Kick") or was == (1 if n == foot else 2), (name, n, was); done.add(n)
+        assert done >= set(snares) | {foot, "Kick"}, (name, done)
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     velocityTone()
+    closerToRecorded()
     levels = {}
     lf = os.path.join(here, "levels.txt")
     if os.path.exists(lf):
@@ -1082,6 +1115,7 @@ def main():
                 loud, peak, ear, more = measured # more: what the pad's Character adds to the ear
                 if pname in CYM_LOUD.get(name, {}): fx["level"] = round(min(CYM_LOUD[name][pname] - ear, -1 - peak) + SOUNDCHECK.get((name, pname), 0), 1)
                 else: fx["level"] = round(max(-30, min(12, min(ROLE_TARGET[role] - loud, -1 - peak) + fx.get("level", 0))) + trimOf(name, pname, role, layers) + HEADROOM.get(name, 0) - more, 1)
+            if name in CLOSER and pname == CLOSER[name][1]: fx["level"] = FOOT_LEVEL[name]
             if characterOf(name, pname): fx["character"] = characterOf(name, pname)
             s = pname + "|" + role + "|f " + encode(FX, FX_DEF, fx)
             for l in layers: s += "|s " + encode(SOUND, SOUND_DEF, l)

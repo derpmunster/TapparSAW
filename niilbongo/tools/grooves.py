@@ -2044,7 +2044,16 @@ def main():
     timing = lambda name: any(w in name for w in ("Hat", "Ride")) and not any(w in name for w in ("Pedal", "Foot", "Brush", "Swish"))
     hands = lambda word: ", ".join("0x%xull" % sum(1 << i for i, q in enumerate(pads) if k in (4, 5, 9, 10, 11, 20, 21, 22) and q[0] and timing(q[0]) and word in q[0]) for k, (_, _, pads) in enumerate(KITPADS))
     out += ["// 1.1.0: the pads of each drummer's kit on which a hand keeps the time (hats and rides played with a stick), and the open hats among them.",
-            "constexpr uint64_t kTimeOf[%d] = {%s};" % (len(KITPADS), hands("")), "constexpr uint64_t kOpenOf[%d] = {%s};" % (len(KITPADS), hands("Open")), "} // namespace nb", ""]
+            "constexpr uint64_t kTimeOf[%d] = {%s};" % (len(KITPADS), hands("")), "constexpr uint64_t kOpenOf[%d] = {%s};" % (len(KITPADS), hands("Open"))]
+    # 1.1.0 (the owner, 2026-12-25: "Yes, in all 46 grooves"): what a drummer's two hands play in the drum kits with a drummer's grooves, for twoHands in
+    # Groove.h: hats, rides, snares with their rims and sticks, toms, crashes. No clap, no percussion, and nothing that a brush plays.
+    def held(role, name):
+        has = lambda *w: any(x in name for x in w)
+        if has("Brush", "Swish", "Swirl", "Pedal", "Foot", "Clap", "Snap", "Reverse", "Verse"): return -1
+        return 0 if has("Hat") else 1 if has("Ride") else 2 if group(role, name) == "snare" else 3 if role == "tom" else 4 if has("Crash", "China", "Chinese", "Splash", "Stack") else -1
+    out += ["// 1.1.0: what two hands play in the drummers' kits: hats, rides, snares and rims, toms, crashes.",
+            "constexpr uint64_t kHeldOf[%d][5] = {%s};" % (len(KITPADS), ", ".join("{%s}" % ", ".join("0x%xull" % sum(1 << i for i, q in enumerate(pads) if q[0] and held(q[1], q[0]) == h) for h in range(5)) if k in (3, 4, 5, 9, 10, 11, 20, 21, 22) else "{}" for k, (_, _, pads) in enumerate(KITPADS))),
+            "} // namespace nb", ""]
     open(os.path.join(here, "..", "engine", "Grooves.h"), "w").write("\n".join(out))
     print("%d grooves" % len(GROOVES))
 

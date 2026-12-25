@@ -1,6 +1,6 @@
 # The user's guide, what 1.17 adds
 
-**All of it is in the online guide since 2026-12-25, 13:47 UTC (its rev 355)**, the front table shortened to sixteen rows with a list "Better than before" under it, and Projects from older and later versions under New in 1.17. **Still to do there before the release**: the numbers that the closing round changes (1,364 presets in two places, the table of categories, Fill in 39 presets, "Five builds"), and the pictures with the new one, `acid`.
+**All of it is in the online guide since 2026-12-25, 13:47 UTC (its rev 355)**, the front table shortened to sixteen rows with a list "Better than before" under it, and Projects from older and later versions under New in 1.17. Since 14:41 UTC it has the last numbers too (1,366 presets in two places, the table of categories, Fill in 44 presets, the five builds) and all its pictures made anew, with `acid` as a new one. The standalone app's and the installer's pictures are still right.
 
 These are the parts as they were written, with their places. A number such as .5448 is the block of the online guide where a part goes (its rev 303, the guide of 1.16.0; every id begins with the same letters, a search for a word of the block shows them). The same text holds for Windows and Mac. The numbers in angle brackets are filled in when the preset list is final.
 
@@ -14,7 +14,7 @@ These are the parts as they were written, with their places. A number such as .5
 | <34> super saws are wider and move more | Presets, Synth |
 | Nearly a hundred leads, pads, plucks, patterns and risers made anew: they move with the song, and long notes live in their tone | Presets |
 | A hall with more air on <327> clean synth sounds | Presets |
-| Five builds that grow for eight bars and stop on the beat: Acid, Gate, Shaker, Snare and Siren Build | Presets, FX & Risers |
+| Five builds that stop on the beat: Acid, Gate, Shaker and Snare Build grow for eight bars, Siren Build for four | Presets, FX & Risers |
 | Riffs of chords on a driven guitar stay low and heavy in every key | Axechops, Licks |
 | LFO 2 and LFO 3 can move the finished sound: Output, for a pump that takes the hall and the echo with it | Synth, LFO 2 and 3 |
 | The mod wheel brings vibrato on synths and guitars whose filter is open already. Until now it did nothing there | everywhere |
@@ -54,8 +54,8 @@ These are the parts as they were written, with their places. A number such as .5
 
 Five lists have grown, and the presets are more. Where the guide names them:
 
-- First paragraph (.29864): <1,364> presets, "This guide is for version 1.17."
-- Presets (.36862): "There are <1,364> presets in eight categories." And after "a Trance part (Trance and Trance Sequences)": "Acid and Gritty Saws are parts of Bass, Synth and Lead, and Acid of Pad and Plucks too."
+- First paragraph (.29864): <1,366> presets, "This guide is for version 1.17."
+- Presets (.36862): "There are <1,366> presets in eight categories." And after "a Trance part (Trance and Trance Sequences)": "Acid and Gritty Saws are parts of Bass, Synth and Lead, and Acid of Pad and Plucks too."
 - The table of categories (.101433), sounds and sequences. In 1.16's table Synth had one too many, because Init was counted: <Bass 178 and 77, Synth 120 and 42, Lead 140 and 35, Pad 142 and 32, Plucks 234 and 134, FX & Risers 49 and 12, Voices 50 and 6, Keys 87 and 5>
 - Filter (.5306): "The 20 filter types come in five characters."
 - Stack (table .25137): "Tunes the voices to a chord: Octave, Wide octaves, Fifth, Power, Major, Minor, Sus 4 or Minor 7, or one that stays in the key: Minor key, Major key, Minor key 7 or Major key 7. One key then plays it all"
@@ -159,7 +159,7 @@ While your song plays, the pump follows the song's beat, wherever your first not
 
 **Step roll** strikes each step of a sequence or an arpeggio more than once, in the time the step has: twice when the LFO is a quarter of its way up, three times from half way, four times from three quarters. The pattern keeps its place in the bar.
 
-- **A build:** set LFO 2 to **Rise** and **8 bars**, choose **Step roll** and turn its amount to **48 %**. A pattern of sixteenths turns into thirty-seconds for the last two bars. At 100 % bar 6 has two strokes a step, bar 7 three and bar 8 four. Snare Build is made this way.
+- **A build:** set LFO 2 to **Rise** and **8 bars**, choose **Step roll** and turn its amount to **32 %**. A pattern of sixteenths turns into thirty-seconds for the last bar, and with 48 % for the last two. At 100 % bar 6 has two strokes a step, bar 7 three and bar 8 four. Snare Build is made this way.
 - **A stutter:** with **Random**, **1/4** and **40 %** one beat in five or so is rolled, a different one each time.
 
 ## Knobs, wheels and automation (in the chapter on controllers, after the paragraph on the layouts; after table .58461)

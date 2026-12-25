@@ -1,0 +1,3 @@
+# name|phrase|what is played|what is different|the two versions
+Snare Build|build|One key held for eight bars, then the beat|The 32nd notes wait for the very end, the filter opens a good octave further there, and the low end thins out on the way up. Two lengths for the roll|Last bar;Last two beats
+Siren Build|build funk|One key held for four bars, then a funk beat with a bass|It climbs as far as the long one did, in half the time, and gets as much louder on the way. A climb seems smaller when it is quicker, so the second one goes on a little|As high as before;A little higher

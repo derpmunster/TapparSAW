@@ -67,7 +67,7 @@ HAND = {
     "Goa Soloist": "Acid, Trance; Pure Synth", "Slow Burn": "Acid, Trance, Chillout; Pure Synth", "Acid Siren": "Acid, Techno, Hardstyle; Pure Synth", "Hard Acid Stab": "Acid, Techno, Hardstyle; Supersaw",
     "Stepped Field": "Acid, Ambient, Chillout; Supersaw", "Liquid Acid": "Acid, Ambient, Chillout; Pure Synth", "Deep Field": "Acid, Ambient, Chillout; Supersaw", "Drip": "Acid, House, Chillout; Plucked", "Pinball": "Acid, House, Techno; Plucked", "Bubble Box": "Acid, House, Chillout; Plucked",
     "Acid Riser": "Acid, Techno, Trance; Pure Synth", "Squelch Drop": "Acid, House, Techno; Pure Synth", "Box Alarm": "Acid, House, Techno; Pure Synth", "Acid Build": "Acid, Techno, Trance; Pure Synth", "Gate Build": "Trance, Progressive, House; Supersaw",
-    "Shaker Build": "Trance, House, Techno; Pure Synth", "Snare Build": "Trance, House, Hardstyle; Pure Synth", "Siren Build": "Trance, Techno, Hardstyle; Pure Synth",
+    "Shaker Build": "Trance, House, Techno; Pure Synth", "Snare Build": "Trance, House, Hardstyle; Pure Synth", "Siren Build": "Disco & Funk, House, Techno; Pure Synth",
     "Theremin": "Cinematic, Synthwave; Pure Synth",
     "G Whistle": "Hip Hop, Disco & Funk; Pure Synth",
     "Growl Morph": "Dubstep, Drum & Bass; Pure Synth",

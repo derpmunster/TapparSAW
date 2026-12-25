@@ -286,7 +286,7 @@ PHRASES = {
     'riser two': (128, 16, 2.6, line([(0, 7.95, 57, .8)]), [], drop(8, 16)),
     'fall': (128, 16, 2.6, line([(8, 7.95, 57, .8)]), [], [thump(0, 16, .5), tips(0, 16, .1), ('Init@Low Note', -5, loop((8, 16), 1, (.5, .42, .85, 33)), [], 0)]),  # falls: two bars of the beat, then the fall comes with the bass
     'build': (132, 40, 2.6, line([(0, 31.95, 57, .8)]), [], [short(16, 28), *drop(32, 40)]),  # builds: eight bars, the kick from the middle on and out before the drop
-    'build funk': (112, 32, 2.6, line([(0, 15.95, 57, .8)]), [], [broken(8, 14), broken(16, 32), snare(16, 32), shaken(8, 32), ('Funk Finger', -4, steps(*[(33, '0! . . 0- . . 12 . 0 . . 10 . 12! . .')] * 3, (33, '0! . . 0- . . 12 . 0 . 3 . 5 . 7 .'), beat=16), [], 0)]),  # four bars, and what comes after them is funk
+    'build funk': (112, 32, 2.6, line([(0, 15.95, 57, .8)]), [], [broken(8, 14), broken(16, 32, level=.48), snare(16, 32, .21), shaken(8, 16), shaken(16, 32, .13), ('Funk Finger', -1, steps(*[(33, '0! . . 0- . . 12 . 0 . . 10 . 12! . .')] * 3, (33, '0! . . 0- . . 12 . 0 . 3 . 5 . 7 .'), beat=16), [], 0)]),  # four bars, and what comes after them is funk
     'build low': (132, 40, 2.6, line([(0, 31.95, 33, .8)]), [], [short(16, 28), *drop(32, 40)]),
     'build chord': (132, 40, 2.6, held([(57, 60, 64)], beats=32, vel=.75, gap=.05), [], [short(16, 28), *drop(32, 40)]),
     # a hall by itself: a few notes or a chord in each bar, then a rest

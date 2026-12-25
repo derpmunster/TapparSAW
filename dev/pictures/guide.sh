@@ -51,7 +51,9 @@ pic choir 0 $(preset "Cathedral Aahs") $MORPH on 60 render 60
 pic fx 0 $(preset "Living Strings") $FX on 60 render 60
 pic compressor 0 $(preset "Infinite Wall") $FX click 791 477 pump 250 on 48 render 60
 pic controller 0 fldevice "A-PRO 1" click 716 36 pump 200 key 40 key 40 key 40 key 39 key 38 key 13 click 1071 36 pump 300 click 490 96 pump 300
+wait # the look is one setting for all the windows, so each of these two is made by itself
 pic dark 1 $(preset "Night Drive") $SYNTH
+wait
 pic light 2 $(preset "Living Strings") $MORPH on 60 render 60
 [[ "$ONLY" == *" snapshot "* ]] && pic snapshot 0 $(preset "Colossus") $SYNTH; wait
 [ -e "$OUT/snapshot.png" ] && for s in "280x168 " "560x336 _2.0x"; do convert "$OUT/snapshot.png" -filter Lanczos -resize "${s% *}" -strip "vst3/Snapshots/5A1D7C3E94B24F60A7E3518C2F6D09B1_snapshot${s#* }.png"; done

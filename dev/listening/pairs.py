@@ -5,6 +5,7 @@
 Changes file: `Name@new|Setting=value|...`, see dev/bench/versions117.h. Page file: `Name|phrase|what is played|what is different`, phrases from phrases.py.
 A sound that is all new has no now: `Init@Its Name|...` in the changes, `+Its Name|...` in the page file, and Good, Nearly or No on the page. `*Name|...` plays a preset's @new alone, for a new phrase on it,
 and `=Name|a.wav;b.wav|...` takes finished files (two are now and new, one is new).
+Two ways to do the same thing, neither of them played before: a fifth field with their names, `Name|phrase|...|...|One way;The other`, and `Init@Name One way|...` and `Init@Name The other|...` in the changes; `verdicts` has now for the first and new for the second.
 Both versions play the same phrase through dev/listening/play.cpp and are made equally loud (BS.1770), then they go into one file, first now, then new, so that the page only has to jump inside it.
 The round goes to the top of <folder>/rounds.json. Afterwards publish the folder as make.py says; in `verdicts` such a sound has now, new or neither."""
 import json, os, re, shutil, subprocess, sys, tempfile, numpy as np
@@ -41,15 +42,15 @@ if __name__ == '__main__':
     os.makedirs(f'{page}/audio/{rid}', exist_ok=True); shutil.copy(f'{here}/index.html', f'{page}/index.html'); out = []
     with tempfile.TemporaryDirectory() as tmp:
         lone = lambda n: 'Init@' + n[1:] if n[0] == '+' else n[1:] + '@new'  # what a sound without a now plays
-        clips = iter(render([(v, ph) for n, ph, *_ in rows if n[0] != '=' for v in ((lone(n),) if n[0] in '+*' else (n, n + '@new'))], changes, tmp)); wav = lambda f: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(float)
-        for k, (name, ph, what, change) in enumerate(rows):
+        clips = iter(render([(v, ph) for n, ph, _, _, *more in rows if n[0] != '=' for v in ((lone(n),) if n[0] in '+*' else tuple(f'Init@{n} {w}' for w in more[0].split(';')) if more else (n, n + '@new'))], changes, tmp)); wav = lambda f: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout, np.float32).reshape(-1, 2).astype(float)
+        for k, (name, ph, what, change, *more) in enumerate(rows):
             files = ph.split(';') if name[0] == '=' else None; fresh = len(files) < 2 if files else name[0] in '+*'; name = name.lstrip('+*='); two = [x * 10 ** ((LOUD - lufs(x)) / 20) for x in ([wav(f) for f in files] if files else [next(clips) for _ in range(1 if fresh else 2)])]
             if len(two) > 1: n = max(len(x) for x in two); two = [np.concatenate([x, np.zeros((n - len(x), 2))]) for x in two]
             low = min(1, 10 ** (TOP / 20) / max(np.abs(x).max() for x in two)); fade = np.linspace(1, 0, int(.3 * SR))[:, None]
             for x in two: x *= low; x[-len(fade):] *= fade
             gap = np.zeros((int(.25 * SR), 2)); whole = np.concatenate([y for x in two for y in (x, gap)]).astype(np.float32); part = len(two[0]) / SR + .25; f = f'audio/{rid}/{k + 1:02d}-{slug(name)}.mp3'
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-i', '-', '-b:a', '160k', f'{page}/{f}'], input=whole.tobytes(), check=True); p = np.concatenate([bars(x) for x in two]) if not fresh else bars(two[0]); p = np.round(100 * p / p.max()).astype(int).tolist()
-            out.append(dict(id=slug(name), name=name, what=what, change=change, seconds=round(len(whole) / SR, 3), file=f, peaks=p, **({} if fresh else dict(part=round(part, 3))))); print('%-24s %5.1f s  %s' % (name, len(whole) / SR, 'turned down %.1f dB for its peaks' % (-20 * np.log10(low)) if low < 1 else ''))
+            out.append(dict(id=slug(name), name=name, what=what, change=change, seconds=round(len(whole) / SR, 3), file=f, peaks=p, **({} if fresh else dict(part=round(part, 3))), **(dict(sides=more[0].split(';')) if more else {}))); print('%-24s %5.1f s  %s' % (name, len(whole) / SR, 'turned down %.1f dB for its peaks' % (-20 * np.log10(low)) if low < 1 else ''))
     assert len({s['id'] for s in out}) == len(out); j = f'{page}/rounds.json'; data = json.load(open(j, encoding='utf-8')) if os.path.exists(j) else {'rounds': []}
     data['rounds'] = [dict(id=rid, title=title, about=about, sounds=out)] + [r for r in data['rounds'] if r['id'] != rid]; json.dump(data, open(j, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(len(out), 'sounds,', sum(os.path.getsize(f"{page}/{s['file']}") for s in out) // 1000, 'kB')

@@ -1222,6 +1222,8 @@ inline const PresetTagText kPresetTags[] = {
     {"Acid Build", "Acid, Techno, Trance, Pure Synth"},
     {"Gate Build", "Trance, Progressive, House, Supersaw"},
     {"Shaker Build", "Trance, House, Techno, Pure Synth"},
+    {"Snare Build", "Trance, House, Hardstyle, Pure Synth"},
+    {"Siren Build", "Disco & Funk, House, Techno, Pure Synth"},
     {"Cathedral Aahs", "Cinematic, Ambient, Voice & Choir"},
     {"Midnight Choir", "Cinematic, Synthwave, Voice & Choir"},
     {"Velvet Oohs", "Chillout, Ambient, Voice & Choir"},

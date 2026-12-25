@@ -4,6 +4,8 @@
     Name|Sub=Acid                                                 a preset that moves to a subcategory of the menu
     +Name|Kind=0|Sub=Acid|Order=RDPCEX|Setting=value|Trim=1.5      a new preset, at the end of its category (Kind); Trim is its level in dB
 
+Morph=52 names the recording by its place in engine/Imprints.cpp, from 1 on.
+
 Run from the repository root; safe to run again. Another list can be named: dev/run-116/reel-sounds.txt has the sounds that the owner tuned for 1.16.0's reel. Then: tools/tags_15.py (styles), tools/character_111.py (what each preset measures like)."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,7 +21,7 @@ def main():
     for l in open(LIST, encoding='utf-8'):
         l = l.rstrip('\n')
         if not l or l[0] == '#': continue
-        name, *parts = l.split('|'); d = dict(p.split('=', 1) for p in parts); more = {k: d.pop(k, None) for k in ('Kind', 'Sub', 'Order', 'Pattern', 'Trim')}
+        name, *parts = l.split('|'); d = dict(p.split('=', 1) for p in parts); more = {k: d.pop(k, None) for k in ('Kind', 'Sub', 'Order', 'Pattern', 'Trim', 'Morph')}
         unknown = set(d) - known
         if unknown: sys.exit(f'{name}: no such setting: {sorted(unknown)}')
         fresh = name[0] == '+'; name = name.lstrip('+')
@@ -34,6 +36,7 @@ def main():
             else: r['set'][at] = (k, value(v))
         if more['Pattern'] is not None: rows.pattern(name, more['Pattern'])
         if more['Trim'] is not None: r['trim'] = dB(more['Trim'])
+        if more['Morph'] is not None: r['morph'] = str(int(more['Morph']))
         if more['Sub'] and not fresh: o = re.match(r', "(\w+)"', r['rest']); r['rest'] = (', "%s"' % o[1] if o else ', nullptr') + ', "%s"' % more['Sub']  # a preset that moves to a subcategory
         if fresh: r['rest'] = (', "%s"' % more['Order'] if more['Order'] else ', nullptr' if more['Sub'] else '') + (', "%s"' % more['Sub'] if more['Sub'] else '')
     t = rows.t

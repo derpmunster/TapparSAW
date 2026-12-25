@@ -36,7 +36,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **Standalone app:** it plays again by itself when another program lets go of the audio output, and the Alt key no longer swallows the next note.
 - Saving asks before it replaces a preset of the same name, and a full disk never costs you one.
 
-1,364 presets.
+1,366 presets.
 
 Projects from earlier versions sound as they did, to the last detail. Smooth sweeps and the other repairs of the sound begin there when you pick a preset from the list. An automation clip on a list, such as the filter type or an LFO's tempo, goes to the same entries as before, although five lists are longer now.
 

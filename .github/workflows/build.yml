@@ -10,6 +10,8 @@ name: build
 #                                 pluginval 48       the VST3 in pluginval that many times, for a crash that comes once in many runs, and where it was (dev/pluginval.ps1). "walls pluginval 24 100 2": with the walls, from seed 100 on, two at once
 #                                 speed v1.16.0      no tests: how long the presets take with the engine of that version, or of several, and with this one (dev/speed.sh)
 #                                 mac-speed v1.16.0  the same on Apple Silicon
+#                                 pictures           the window as a real Windows draws it, every page, into the job's log for dev/logpics.py
+#                                 mac-pictures       the same on a real Mac
 #   reel                        the demo reel and its timings (dev/reel.sh)
 #   zips                        gathers one folder for each system and packs it: TapparSAW-<version>-Windows.zip and -Mac.zip (dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
@@ -24,7 +26,7 @@ on:
         type: boolean
         default: false
       look:
-        description: 'Only the window on Windows, a list out of ["plain", "walls", "read", "pluginval 48", "speed v1.16.0", "mac-speed v1.16.0"]'
+        description: 'Only the window on Windows, a list out of ["plain", "walls", "read", "pluginval 48", "speed v1.16.0", "mac-speed v1.16.0", "pictures", "mac-pictures"]'
         type: string
         default: ''
 concurrency:
@@ -35,7 +37,7 @@ jobs:
     if: ${{ inputs.look }}
     name: look (${{ matrix.how }})
     strategy: { fail-fast: false, matrix: { how: "${{ fromJSON(inputs.look || '[0]') }}" } }
-    runs-on: ${{ startsWith(matrix.how, 'mac-speed') && 'macos-15' || 'windows-latest' }}
+    runs-on: ${{ startsWith(matrix.how, 'mac-speed') && 'macos-15' || matrix.how == 'mac-pictures' && 'macos-15-intel' || 'windows-latest' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -44,9 +46,9 @@ jobs:
         run: bash dev/speed.sh ${HOW#*speed}
         shell: bash
         env: { HOW: "${{ matrix.how }}" }
-      - if: "!contains(matrix.how, 'speed')"
+      - if: "!contains(matrix.how, 'speed') && matrix.how != 'mac-pictures'"
         run: cmake -S . -B build -A x64 -DNAMES=ON
-      - if: "!contains(matrix.how, 'speed')"
+      - if: "!contains(matrix.how, 'speed') && matrix.how != 'mac-pictures'"
         run: cmake --build build --config Release --parallel --target fl vst3 FakeHost AppTest
         env: { CL: "${{ matrix.how == 'read' && '/analyze /analyze:external- /external:W0' || '' }}" }
       - if: contains(matrix.how, 'walls')
@@ -65,6 +67,17 @@ jobs:
         run: |
           bash dev/pluginval.sh Windows build/out/VST3/TapparSAW.vst3 fetch
           $more = @(-split ($env:HOW -replace '.*pluginval', '')); ./dev/pluginval.ps1 build/out/VST3/TapparSAW.vst3 @more
+      - if: matrix.how == 'pictures'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory pictures | Out-Null; Add-Type -AssemblyName System.Drawing
+          $h = (Get-ChildItem build -Recurse -Filter FakeHost.exe)[0].FullName; $dll = (Get-ChildItem build/out -Recurse -Filter TapparSAW_x64.dll)[0].FullName; & $h $dll pictures/ 0 | Select-Object -Last 1
+          foreach ($n in 'main', 'instrument', 'wave', 'sequencer', 'arp', 'axechops', 'deck', 'morph', 'fx', 'eq', 'comp', 'unison', 'browser', 'browser3', 'hear', 'mapped', 'controller2', 'lfo2', 'rise', 'naming', 'keyboard', 'other150') { $f = "$pwd/pictures/$n"; if (!(Test-Path "$f.bmp")) { "no $n"; continue }
+            $b = [System.Drawing.Bitmap]::FromFile("$f.bmp"); $b.Save("$f.png", [System.Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); "@@IMG $n"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$f.png"), 'InsertLineBreaks'); '@@END' }
+      - if: matrix.how == 'mac-pictures'
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel --target PanelTest
+          build/PanelTest build/shot_ | tail -1; for f in build/shot_*.png; do echo "@@IMG $(basename "$f" .png)"; base64 -b 120 -i "$f"; echo "@@END"; done
   windows:
     if: ${{ !inputs.look }}
     runs-on: windows-latest

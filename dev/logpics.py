@@ -2,7 +2,7 @@
 """Fetches the pictures that a GitHub job wrote into its log: python3 dev/logpics.py <job id> <folder>
 
 A cloud workspace can download a job's log but not its artifacts. So the picture steps in .github/workflows/build.yml also print each PNG as
-base64 between the lines "@@IMG <name>" and "@@END". Job ids: gh api repos/derpmunster/TapparSAW/actions/runs/<run id>/jobs
+base64 between the lines "@@IMG <name>" and "@@END". The window itself, as a real Windows and a real Mac draw it: the looks "pictures" and "mac-pictures" of the workflow. Job ids: gh api repos/derpmunster/TapparSAW/actions/runs/<run id>/jobs
 The rest of the log lands beside the pictures as log.txt.
 """
 import base64, pathlib, re, subprocess, sys

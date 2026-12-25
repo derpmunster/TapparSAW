@@ -20,11 +20,14 @@ inline void switchKit(Drums& d, const Kit& k) {
     std::unique_lock<std::mutex> g(d.edit);
     const int was = factoryIndexOf(d.kit), to = factoryIndexOf(k); int groove = d.groove.number;
     if (groove >= 0 && was >= 0 && to >= 0 && d.groove.kit == was) {
+        // 1.1.0: a variation written anew is 24576 + what the one it replaced has after 4096, and has its place
+        if (groove >= kNewVariations && groove < kRollGrooves) groove -= kNewVariations - 4096;
         // a variation is 4096 + groove * 8 + place, or (1.0.2) 16384 + groove * 16 + place
         // 1.1.0: a brush groove is 32768 + family * 16 + place, and each family has a place among the Jazz kit's sixteen
-        const int base = groove < 4096 ? groove : groove < 16384 ? (groove - 4096) / 8 : groove < kBrushGrooves ? (groove - 16384) / 16 : kBrushPlace[(groove - kBrushGrooves) / 16 % 8], same = to * 16 + base % 16;
-        if (was != to || groove < kBrushGrooves) groove = groove < 4096 || groove >= kBrushGrooves ? same : groove < 16384 ? 4096 + same * 8 + (groove - 4096) % 8 : 16384 + same * 16 + (groove - 16384) % 16;
+        const int base = groove < 4096 ? groove : groove < 16384 ? (groove - 4096) / 8 : groove < kRollGrooves ? (groove - 16384) / 16 : groove < kBrushGrooves ? (groove - kRollGrooves) / 8 : kBrushPlace[(groove - kBrushGrooves) / 16 % 8], same = to * 16 + base % 16;
+        if (was != to || groove < kBrushGrooves) groove = groove < 4096 || groove >= kBrushGrooves ? same : groove < 16384 ? 4096 + same * 8 + (groove - 4096) % 8 : groove < kRollGrooves ? 16384 + same * 16 + (groove - 16384) % 16 : kRollGrooves + same * 8 + groove % 8;
         if (grooveIndex(groove) < 0) groove = grooveIndex(same) >= 0 ? same : kFactoryGrooves[firstGrooveOf(to)].number;
+        if (groove >= 4096 && groove < 16384 && grooveIndex(groove + kNewVariations - 4096) >= 0) groove += kNewVariations - 4096;
         if (kFactoryGrooves[grooveIndex(groove)].hidden) for (int f = 0; f < 8; ++f) if (same % 16 == kBrushPlace[f]) { groove = kBrushGrooves + f * 16; break; } // an old brush groove was made for the old brush: the kit brings the new one
     }
     // 1.0.3: the pads' notes and outputs belong to the project, not to the kit: once any pad has been sent to a mixer

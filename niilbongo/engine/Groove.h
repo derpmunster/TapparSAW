@@ -309,6 +309,8 @@ namespace nb {
 // 1.1.0 (Eetu: "playing that sounds like a jazz drummer actually playing"): the Jazz kit's brush grooves are written stroke by stroke (tools/brushes.py),
 // each with its own place, strength and length. Swing moves the skip notes, Feel and Humanize how far a stroke falls beside its place, Ghost notes
 // the soft strokes of the hands but not the brushes that stay on the head. Flair speaks brush, and at the end the left brush makes way for its own hand.
+constexpr int kNewVariations = 24576; // 1.1.0: 174 variations written anew; the old ones are hidden and stay for the projects that play them
+constexpr int kRollGrooves = 28672; // 1.1.0: snare rolls and roll fills for DnB and drill, + groove * 8 + place
 constexpr int kBrushGrooves = 32768; // the first one's number; a family has sixteen
 inline void readBrushes(const FactoryGroove& g, Pattern& p, int speed, bool swung, const Flair* flair, uint64_t mask, float humanize, float ghosts) {
     using namespace brush; constexpr uint8_t kPadsOf[] = {LSlap, Swish, FootHat, Ride, LTap, Swirl, Kick, Tap, Accent, Slap, Flick, Line, RCircle, Circle, Zip, Roll, Rim, HiTom, FloorTom, 44, 45, 46, 47}; // as PADS in brushes.py
@@ -400,7 +402,7 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
 // as Flair does it; what a song plays once keeps its length. Hats and rides together stay as loud as they were, the other drums as they are.
 // The same groove is played the same way each time. amount: 0 as written, 1 as approved (Humanize at 50 %). slow: how much longer the groove
 // lasts than written (2 at half speed). After oneHat, before placeHits.
-inline bool playedOnce(const FactoryGroove& g) { for (const char* l : {"Intro", "Break", "Fill", "Crash in"}) if (!std::strcmp(g.label, l)) return true; return g.family < 0 && g.steps < 32; }
+inline bool playedOnce(const FactoryGroove& g) { for (const char* l : {"Intro", "Break", "Fill", "Crash in", "Roll fill"}) if (!std::strcmp(g.label, l)) return true; return g.family < 0 && g.steps < 32; }
 inline void timeHand(Pattern& p, float amount, float slow = 1) {
     const int at = p.strokes ? grooveIndex(p.number) : -1; if (at < 0 || p.steps <= 0) return;
     const FactoryGroove& g = kFactoryGrooves[at]; const bool once = playedOnce(g), waltz = p.steps % 12 == 0; const int eight = waltz ? 96 : 128, own = p.steps, n = p.count;

@@ -21,6 +21,10 @@
 #include "niilbongo/engine/KitSwitch.h"
 using namespace nb;
 
+#ifndef LAST_NOISE // the last noise type that version's window offered: 1.0.15 had the new brush's two in the engine already, unfinished and out of reach
+#define LAST_NOISE 99
+#endif
+static constexpr int kLastNoise = LAST_NOISE;
 static constexpr int kKits = 23, kKinds = 6; // the kits of 1.0.2 to 1.0.14
 static std::string project(const std::string& folder, int kit, int kind) { return folder + "/" + std::to_string(kit) + "-" + std::to_string(kind); }
 struct Rolls { std::mt19937 rng; int pick(int n) { return (int)(rng() % (unsigned)n); } float knob() { return (float)pick(10001) / 10000; } };
@@ -31,7 +35,7 @@ static void make(const std::string& folder, int kit, int kind) {
     if (kind == 2) { d->kit.aggro = .9f; for (int m = 1; m < kNumMaster; ++m) d->kit.master[m] = fromNorm(kMasterFields[m], r.knob()); }
     if (kind == 3 || kind == 4) for (auto& p : d->kit.pad) if (!p.empty()) for (int n = 0; n < 3; ++n) {
         if (kind == 3) { const int f = r.pick(23); if (f < 19 || f > 21) p.fx.f()[f] = fromNorm(kPadFields[f], r.knob()); } // not the note, Mute and Solo
-        else { const int f = r.pick(24); p.layer[r.pick(kLayers)].f()[f] = fromNorm(kSoundFields[f], r.knob()); } }
+        else { const int f = r.pick(24); float v = fromNorm(kSoundFields[f], r.knob()); if (f == 13) v = std::min(v, (float)kLastNoise); p.layer[r.pick(kLayers)].f()[f] = v; } }
     if (kind == 5) for (int p = 0; p < kNumParams; ++p) if (!r.pick(6) && p != kFxParam) d->set(p, r.knob());
     const auto s = saveState(*d); std::ofstream(project(folder, kit, kind), std::ios::binary).write((const char*)s.data(), (std::streamsize)s.size());
 }

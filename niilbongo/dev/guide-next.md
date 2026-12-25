@@ -24,6 +24,7 @@ Everything here is the same on Windows and on the Mac.
 
 - The hand on the hat or the ride plays like a hand: it leans on some strokes, breathes over the bars and never repeats a bar exactly. These grooves are eight bars long now, also in the piano roll and as MIDI files. What a song plays once (Intro, Break, Fill, Crash in) keeps its length. Humanize at 0 % gives the groove as written.
 - No groove needs a third hand any more. Where one did, a stroke of the hat or the ride rests.
+- 174 variations are new, in all kits: a Variation that says something else than its Main, a Busy that is busier, an Intro with the kick in it, a Break that lets the low drums rest, a Half time with the backbeat on three. A project that uses an old one keeps it.
 - A project saved with an earlier version keeps its old playing and its old sounds until you pick the kit again.
 
 ## Left out until somebody has seen it in the real program
@@ -39,4 +40,4 @@ Everything here is the same on Windows and on the Mac.
 
 ## Not to be written before the owner has listened
 
-The cinematic hits and their hall, the new variations (point 7 of the list).
+The cinematic hits and their hall, the snare rolls of DnB and drill.

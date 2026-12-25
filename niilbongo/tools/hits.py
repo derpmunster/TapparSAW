@@ -120,6 +120,35 @@ family('Log and Wood Slam', 'Wood', dict(CLACK, # tree trunks and beams that fal
 ), dict(count=(4, 4, 4, 5), woodHz=(5.2, 4.4, 3.2, 2.2), wood=(13, 13, 13, 12), woodT=(.5, .42, .32, .24), dull=.75, span=(1.2, 1.2, 1.1, 1), knock=(13, 13, 13, 13), knockMs=(150, 120, 90, 66), click=(3, 6, 8, 9), clickMs=(26, 24, 20, 17), late=(30, 26, 20, 16), chips=(8, 9, 9, 9), chipsMs=(760, 640, 500, 380), falls=(-7, -7, -7, -7), fallsMs=(190, 165, 140, 118),
     boom=(0, -2.5, -5, -11), boomT=(1.5, 1.05, .5, .22), boomFast=(.8, .55, .28, .13), rise=(.004, .002, .0015, .001)))
 
+# ---- banks C and D
+KINDS = {n: i for i, n in enumerate(re.findall(r'^    \{"([^"]+)", [\d.]', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'engine', 'Bronze.h')).read(), re.M))}
+STEEL = dict(CLACK, own=-5, ownTilt=0, ownT=2.4, attack=18, release=120, split=95, scoop=-7, punch=1.5)
+family('Anvil and Struck Steel', 'Steel', dict(STEEL, # rails, beams, anvils and bars: a hard bright stroke that is noise before it can hold a note
+    seed=(121, 122, 123, 124), hz=(42, 64, 112, 205), size=(.8, 1, 1.15, 1.3), crack=(-3, -2, -2, -3), crackMs=(34, 30, 26, 22), smack=(-2, -3, -4, -5), smackMs=(110, 90, 75, 60), land=0, thump=(-3, -4, -6, -9), thumpHz=(1.6, 1.5, 1.4, 1.3), thumpT=(.36, .28, .18, .1),
+    stage=-7, last=(125, 112, 100, 90), echoT=(48, 42, 36, 32), wall=(-20, -21, -22, -23), wallT=(3.4, 3, 2.6, 2.3), tailCut=(120, 180, 260, 380), press=2, hot=(2, 2, 1.5, 1.5), meltHz=(14, 20, 32, 50)
+), dict(count=(3, 3, 3, 4), modes=48, steelHz=(9, 9.5, 8.5, 7.5), span=(.7, .7, .6, .6), wide=(4, 3.6, 3.2, 2.7), steel=(6, 7, 8, 8), tilt=(-1.2, -1, -1, -1), steelT=(1.5, 1.3, 1.1, .95), dull=.32, melts=(70, 60, 50, 42), melted=(.05, .045, .04, .035),
+    clank=(11, 12, 12, 11), clankMs=(46, 38, 32, 26), box=(4, 2, -2, -6), boxHz=(5, 4.4, 3.6, 3), boxMs=(170, 130, 90, 60), late=(9, 8, 7, 6), falls=-60, fallsMs=1, rattle=(-3, -5, -60, -60), rattleMs=(420, 340, 1, 1),
+    boom=(-1, -3, -6, -11), boomT=(1.5, 1.1, .5, .24), boomFast=(.8, .6, .28, .14), rise=(.003, .002, .001, .001)))
+CYMBALS = dict(TAIKO_BODY, size=(.8, 1, .8, 1), crackMs=30, smackMs=120, land=0, thump=(-5, -8, -60, -60), thumpHz=1.4, stage=-9, wall=(-17, -19, -60, -60), wallTilt=-1.5, wallHigh=1, wallDrop=9, wallT=(4.4, 3.4, 3, 3), wallTTilt=.1, own=(-8, -9, -9, -9), ownT=3, ownTilt=-.5, gap=4, tailCut=260, scoop=-9, press=1.5, hot=1.5, punch=1, attack=20, release=160, centre=-8)
+family('Cymbal Crash and Swell', 'Cymbal', dict(CYMBALS, seed=(131, 132, 133, 134), hz=(52, 74, 52, 74), crack=(-7, -6, -60, -60), smack=(-4, -5, -60, -60)
+), dict(first=(KINDS['Clash pair'], KINDS['Clash pair'], KINDS['Soft roll'], KINDS['Soft roll']), plate=(.74, .95, .8, 1.05), lasts=(1.25, .9, .62, .5), level=(12, 12, 13, 13), second=(KINDS['Endless air'], KINDS['Bright 18'], KINDS['Endless air'], KINDS['Endless air']), plate2=(.72, .95, .8, 1), lasts2=(.95, .75, .55, .45), level2=(8, 7, 8, 8),
+    swell=(0, 0, 2.6, 1.3), splash=(9, 7, -60, -60), boom=(-6, -12, -60, -60), boomT=(1.6, .9, .1, .1), boomFast=(1, .5, .1, .1), rise=(.004, .003, .001, .001)), pads=('Crash Low', 'Crash High', 'Swell Long', 'Swell Short'))
+NOTES = dict(FAMILIES[4][2])
+family('Bowed Metal', 'Note', dict(NOTES, seed=135, hz=146.8324, crack=-60, smack=-60, thump=-60, wall=-60, own=-6, ownTilt=-1, ownT=6, stage=-9, press=2, hot=1.5, punch=0, gap=0, attack=60, release=200, scoop=-4
+), dict(set=2, count=4, level=-14, bright=4, ring=6, dull=.8, cents=2.5, beat=.7, stretch=0, spot=.5, top=6500, speak=420, late=200, knock=-60, knockHz=400, knockMs=1, snap=-60, snapHz=3000, snapMs=1, breath=3, sub=-22, sub2=-8, subT=5, subHold=1.2, drive=0, even=1.1), pads=('',))
+family('Low Piano String Slam', 'Note', dict(NOTES, seed=141, hz=36.7081, crack=-9, crackMs=26, smack=-7, smackMs=90, thump=-9, thumpT=.3, stage=-8, wall=-29, wallT=4.2, own=-3, ownT=6, press=4, hot=4, gap=3
+), dict(set=0, count=6, level=9, bright=3, ring=9, dull=.5, cents=1.5, beat=.07, stretch=.00022, spot=.11, top=2700, speak=0, late=14, knock=5, knockHz=330, knockMs=110, snap=3, snapHz=3000, snapMs=26, breath=-60, sub=-20, sub2=-14, subT=3, subHold=.3, drive=.2, even=.9), pads=('',))
+family('Snapped String Ensemble', 'Note', dict(NOTES, seed=142, hz=73.41619, crack=-6, crackMs=22, smack=-8, smackMs=60, thump=-13, thumpT=.16, stage=-10, wall=-31, wallT=3, own=-6, ownT=3, press=3, hot=3, gap=5
+), dict(set=0, count=9, level=12, bright=3, ring=2.4, dull=.7, cents=4, beat=.2, stretch=.00008, spot=.16, top=2600, speak=0, late=20, knock=4, knockHz=420, knockMs=60, snap=15, snapHz=3300, snapMs=20, breath=-60, sub=-16, sub2=-8, subT=.9, subHold=.05, drive=0, even=.8), pads=('',))
+family('Tubular Bell', 'Note', dict(NOTES, seed=143, hz=293.6648, crack=-13, crackMs=22, smack=-9, smackMs=60, thump=-16, thumpT=.15, stage=-9, wall=-30, wallT=4, own=-5, ownT=6, press=1, hot=1, gap=0, punch=.5, scoop=-4
+), dict(set=1, count=2, level=-6, bright=0, ring=9, dull=1, cents=2, beat=.55, stretch=0, spot=.5, top=5200, speak=0, late=3, knock=-7, knockHz=600, knockMs=60, snap=1, snapHz=4200, snapMs=16, breath=-60, sub=-60, sub2=-60, subT=1, subHold=.1, drive=0, even=1.4), pads=('',))
+family('Door and Container Slam', 'Steel', dict(STEEL, # a door as heavy as a car, a container, a hatch and a cage: hollow, with a latch that rattles on
+    seed=(151, 152, 153, 154), hz=(38, 58, 100, 190), size=(.6, .72, .88, 1.05), crack=(-6, -5, -4, -4), crackMs=(40, 36, 32, 28), smack=(.5, .5, 0, 0), smackMs=(170, 145, 120, 95), land=(2, 1, .5, .3), thump=(0, 0, -1, -2), thumpHz=(1.7, 1.6, 1.5, 1.4), thumpT=(.5, .4, .26, .15),
+    stage=-4.5, first=(13, 11, 10, 9), last=(150, 130, 115, 100), echoT=(60, 52, 44, 38), wall=(-17, -18, -19, -20), wallT=(4, 3.5, 3, 2.6), tailCut=(75, 90, 130, 200), press=4, hot=(4.5, 4.5, 4.5, 4.5), meltHz=(9, 13, 22, 38)
+), dict(count=(2, 2, 2, 3), modes=56, steelHz=(3.4, 3.2, 2.9, 2.6), span=(.5, .5, .5, .5), wide=(4.2, 4, 3.8, 3.5), steel=(9, 9, 8.5, 8), tilt=(-2.2, -1.9, -1.6, -1.4), steelT=(1.9, 1.6, 1.25, 1), dull=.38, melts=(45, 40, 34, 28), melted=(.08, .075, .07, .065),
+    clank=(4, 5, 6, 7), clankMs=(60, 52, 44, 36), box=(8, 8, 8, 7), boxHz=(4.4, 4, 3.4, 2.9), boxMs=(620, 500, 380, 280), late=(16, 14, 12, 12), falls=(-3, -3, -3, -4), fallsMs=(290, 245, 200, 165), rattle=(9, 10, 10, 10), rattleMs=(1300, 1100, 900, 700),
+    boom=(1, -1, -3, -8), boomT=(1.9, 1.4, .7, .32), boomFast=(1, .75, .38, .18), rise=(.006, .004, .002, .001)))
+
 HERE = os.path.dirname(os.path.abspath(__file__)); ENGINE = os.path.join(HERE, '..', 'engine')
 LEVELS = os.path.join(HERE, 'hit_levels.txt') # one line a pad, strength and note: name | velocity | note | top peak over out body, as dev/hitlevels.sh wrote them
 def levels(): # name -> note -> strength -> the five numbers
@@ -135,7 +164,7 @@ def fields(struct): # the order of the numbers is the order of their names in Hi
 def number(v): t = str(v) if isinstance(v, int) else '%.7g' % v; return t if isinstance(v, int) else (t if '.' in t or 'e' in t else t + '.') + 'f'
 def row(struct, values, pad, name): # one pad's numbers in the order of the struct; every name has to be there, and none too many
     order = fields(struct); assert sorted(order) == sorted(values), '%s: %s' % (name, sorted(set(order) ^ set(values)))
-    whole = ('seed', 'lead', 'row', 'little', 'count'); pick = [values[n][pad] if isinstance(values[n], tuple) else values[n] for n in order]
+    whole = ('seed', 'lead', 'row', 'little', 'count', 'modes', 'set'); pick = [values[n][pad] if isinstance(values[n], tuple) else values[n] for n in order]
     return '{' + ', '.join(number(v if n in whole else float(v)) for n, v in zip(order, pick)) + '}'
 
 def write():
@@ -143,7 +172,7 @@ def write():
     for name, recipe, body, own, pads in FAMILIES:
         for i, size in enumerate(pads):
             full = (name + ' ' + size).strip(); rows.setdefault(recipe, []).append('    %s, // %s' % (row(recipe + 'Hit', own, i, full), full)); at = len(rows[recipe]) - 1
-            five = ', '.join('kHit%ss + %d' % (r, at) if r == recipe else 'nullptr' for r in ('Taiko', 'Slam', 'Gong', 'Drop', 'Bell', 'Kettle', 'Wood'))
+            five = ', '.join('kHit%ss + %d' % (r, at) if r == recipe else 'nullptr' for r in ('Taiko', 'Slam', 'Gong', 'Drop', 'Bell', 'Kettle', 'Wood', 'Steel', 'Cymbal', 'Note'))
             notes = measured.get(full) or {0.: {v: [0] * 5 for v in STRENGTHS}} # not measured yet
             kinds.append('    {"%s", %s, %s, kHitLevels + %d, %d},' % (full, row('HitBody', body, i, full), five, len(desks), len(notes)))
             for note in sorted(notes): desks.append('    {%s, {%s}}, // %s' % (number(note), ', '.join('{' + ', '.join(number(float(x)) for x in notes[note][v]) + '}' for v in STRENGTHS), full))

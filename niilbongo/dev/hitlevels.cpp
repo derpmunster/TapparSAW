@@ -17,8 +17,8 @@ int main(int argc, char** argv) {
     for (int k = 0; k < kHitCount; ++k) for (float n : !notes.empty() ? notes : kHits[k].tonal() ? std::vector<float>{-6, 0, 6, 12, 19, 25} : std::vector<float>{0}) for (float v : {1.f, .75f, .5f, .25f}) jobs.push_back({k, v, n, ""});
     HitRecipe::warm(); std::atomic<int> next{0}; std::vector<std::thread> work;
     for (unsigned t = 0; t < std::max(1u, std::thread::hardware_concurrency()); ++t) work.emplace_back([&] {
-        const engine::FlushDenormals guard; auto s = std::make_unique<HitSound>(); s->prepare(48000); constexpr int n = 48000; std::vector<float> l(n), r(n);
-        for (int i; (i = next++) < (int)jobs.size();) { Job& j = jobs[i]; HitSound::Level set; set.top = 200; double got[5] = {}, guess = 0;
+        const engine::FlushDenormals guard; auto s = std::make_unique<HitSound>(); s->prepare(48000); constexpr int most = 4 * 48000; std::vector<float> l(most), r(most);
+        for (int i; (i = next++) < (int)jobs.size();) { Job& j = jobs[i]; const HitKind& kind = kHits[j.hit]; const int n = kind.cymbal && kind.cymbal->swell > 0 ? most : kind.note && kind.note->speak > 100 ? 2 * 48000 : 48000; /* one that comes up slowly is watched for longer */ HitSound::Level set; set.top = 200; double got[5] = {}, guess = 0;
             for (int pass = 0; pass < 4; ++pass) { double sum = 0, bare = 0, guessed = 0; // each place on the desk needs the one before it set
                 for (int k = 0; k < strikes; ++k) { Rng each; each.s = 77777u * (k + 1) + 13 * j.hit + 1; HitSound::Heard h; s->heard = &h; HitRecipe q(*s, kHits[j.hit], j.velocity, j.note, each); guessed += s->guess(q.desk); s->strike(q.desk, set); s->get(l.data(), r.data(), n);
                     sum += 20 * std::log10(pass == 0 ? std::sqrt(h.top) : pass == 1 ? h.peak : pass == 2 ? h.over : h.out); bare += 20 * std::log10(h.body); }

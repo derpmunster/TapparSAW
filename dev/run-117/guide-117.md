@@ -26,6 +26,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 | A light runs along the steps while a pattern or an arpeggio plays | Sequencer |
 | Stopping the song ends an arpeggio or a phrase that Hold keeps going | Sequencer |
+| Grit roughens a sound and leaves it about as loud. Its right end was 8 dB louder on most presets | Shape |
 | Knobs answer as FL Studio's own do: Ctrl and a drag for fine steps, Alt and a click to set one back. The Variance knob on the Axechops page turns with the mouse, which it did not in 1.16 | everywhere |
 | The line along the bottom edge speaks of whatever is under the mouse: also of a step, a wave you draw, a knob in the picture of your controller, and thirteen buttons that had no line | everywhere |
 | The words Punchy and Soft go by how fast a sound comes in. Soft also stood under sounds that are there at once | Presets |

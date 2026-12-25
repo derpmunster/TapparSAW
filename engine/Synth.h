@@ -869,18 +869,18 @@ private:
             // Nearly always every knob is at rest: they are gone through when one was turned, and again until a whole round has changed nothing. In between only those come back that an LFO had for the last step
             if (const uint32_t now = turns.load(std::memory_order_acquire); atRest && now == turnsSeen) { for (int k = 0; k < numLent; ++k) put(lent[k], knob[lent[k]]); }
             else {
-                turnsSeen = now; atRest = true;
+                turnsSeen = now; atRest = true; const bool air = joins && shape[6] < 0 && smooth[O1Level] <= 0 && smooth[O2Level] <= 0 && smooth[O3Level] <= 0 && smooth[SubLevel] <= 0; // a sound of noise alone: Grit to the left takes noise away, but not all there is (1.17)
                 for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
                     const float t = norm[i], was = smooth[i];
                     if (jumps(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (hands[i].at(t, n, moment, (float)patch.sr, joins) - smooth[i]) * a; if (hands[i].left <= 0 && std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
-                    const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType], (int)std::lround(smooth[InsModel] * (kNumInstruments - 1))) : smooth[i];
+                    const float e = knob[i] = bent && !(air && i == NoiseLevel) ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType], (int)std::lround(smooth[InsModel] * (kNumInstruments - 1))) : smooth[i];
                     if (e != cached[i]) { if (cached[i] != -1) atRest = false; put(i, e); } // one that an LFO had comes back and is no turn
                     if (smooth[i] != was || smooth[i] != t) atRest = false;
                 }
             }
             numLent = 0;
             patch.v[SeqOn] = arpOn() || chopsOn() ? 0.f : toReal(SeqOn, knob[SeqOn]); // the arpeggiator plays the steps itself, and Axechops pauses them
-            patch.punch = std::max(0.f, shape[2]) * .75f;
+            patch.punch = std::max(0.f, shape[2]) * .75f; patch.grit = joins && shape[6] > 0 && knob[DistMix] > 0 ? 1 - smooth[DistMix] / knob[DistMix] : 0;
             for (int i = 0; i < kSeqSteps; ++i) patch.seq[i] = Step::unpack(seq[i]);
         }
         modulate(n);

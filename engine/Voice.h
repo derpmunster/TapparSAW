@@ -59,6 +59,7 @@ struct Patch {               // real-unit values for the current control step
     double bpm = 120, songBeat = -1; // songBeat: where the song is, or -1 while it stands still (1.17)
     const BodyModel* body = nullptr; // what the Morph recording rings with
     float punch = 0;                 // how much louder a note starts, for a few hundredths of a second
+    float grit = 0;                  // how much of the distortion is the Grit knob's (1.17)
     bool leaning = false;            // projects from before 1.4: the pitch envelope stayed off the note by the filter's sustain
     bool clean = true;               // the filter's Bite and Fuzz without false tones (1.17), off for projects from before
     uint32_t lists = 0;              // goes up when a wave, an octave, a stack, an instrument or the filter's type is another one (1.17)

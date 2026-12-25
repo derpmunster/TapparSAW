@@ -4,12 +4,12 @@
 # groove can be a song, groove/bars,groove/bars,... ("!" after the bars: that groove's last bars, its fill); seed picks Flair's fill, where there is one
 # flags, added up: 1 a crash first, 2 no Flair fill, 4 one more beat to land on, 8 FX states Dry, Mix, Room, Big, a quarter of the bars each, 16 AGGRO 0 to 100, 32 soft to hard, 64 Ghost notes knob 0 to 100 %,
 # 128 tuning knobs in four steps, 256 no crash before the last hit, 512 no crash on it, 1024 a crash on it. An example starts without its groove's crash and rings out by itself (1.0.14).
-# Lines starting "> " head the timings ({V} the version, {LEN} the reel's length). Eetu's rules: no Orchestral; FX states and AGGRO apart, the last both (1.0.10);
+# Lines starting "> " head the timings ({V} the version, {LEN} the reel's length). What they say about the version has to be true of it: read them again for each. Eetu's rules: no Orchestral; FX states and AGGRO apart, the last both (1.0.10);
 # brushes only in the Jazz kit's brush grooves, and the percussion kits never louder than the drums (1.0.13); every example that does not show a setting
 # switching is a dry final mix (Mix, mastered by master.h); Room, Big and AGGRO are heard only in the examples at the end that show them off (1.0.13);
 # a crash only after a fill or where a part starts, at most one in an electronic example; no pad named after its echo, no cowbell all the way, no vinyl crackle (1.0.14).
 > NiilBongo {V} groove reel ({LEN}). Every groove is a factory groove, played and mixed by NiilBongo {V} itself, then mastered like a finished track (bus compression and a limiter). Every sound is synthesized: there are no recordings in it.
-> New in {V}: the electronic kits are completely dry, with no reverb and no echo until you turn one on. Every crash, ride, china and splash is new, with air in place of ringing notes. Percussion sounds more like wood, skin and metal and less like a tuned note.
+> The kits and grooves sound as in 1.0.14: the electronic kits are completely dry, with no reverb and no echo until you turn one on, and crashes, rides, chinas and splashes have air in place of ringing notes.
 > The space settings are heard only at the end, where four grooves switch their settings as they play: the FX setting goes Dry, Mix, Room, Big, and AGGRO rises from 0 (mellow) to 100 (max AGGRO).
 0:14:2:4:516@15 | House Organ Anthem | (House; 120 BPM)
 3:57:2:4:4@14 | DnB Dancefloor | (DnB; 175 BPM)

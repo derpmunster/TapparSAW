@@ -39,7 +39,7 @@ jobs:
       - if: inputs.look != 'hosts'
         run: cmake -S . -B build -A x64
       - if: inputs.look != 'hosts'
-        run: cmake --build build --config Release --parallel --target NBWinPanelTest ${{ inputs.look != 'windows' && 'nb_fl nb_vst3 nb_app NBFakeHost NBVst3Host NBOpenTest' || '' }}
+        run: cmake --build build --config Release --parallel --target NBWinPanelTest ${{ inputs.look != 'windows' && 'nb_fl nb_vst3 nb_app NBFakeHost NBVst3Host NBOpenTest NBEngineTest' || '' }}
         env: { CL: "${{ inputs.look == 'read' && '/analyze /analyze:external- /external:W0' || inputs.look == 'walls' && '/Z7' || '' }}", LINK: "${{ inputs.look == 'walls' && '/DEBUG /OPT:REF /OPT:ICF' || '' }}" }
       - if: inputs.look == 'windows'
         run: ctest --test-dir build -C Release -R niilbongo_window --verbose || true

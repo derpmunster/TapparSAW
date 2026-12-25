@@ -1102,7 +1102,7 @@ private:
         if (hover == 2000 + BGRoll) return L"Puts the groove into the piano roll of this channel, with this kit's notes.\nWith song switches off, so the groove does not play twice.";
         if (hover == 2000 + BGSong) return L"On: the groove starts and stops with the song and keeps to its bars.\nOff: it plays only from its own Play button.";
         if (hover == 2000 + BOut) return (host.insideFL() ? L"The mixer track this pad plays on, counted from this channel's own track. Click to pick another." : L"The output this pad plays on. Click to pick another.")
-                                       + std::wstring(host.insideFL() ? L"\nPads to mixer tracks, under the pads, sends a whole bank at once." : L"\nPads to outputs, under the pads, sends a whole bank at once.");
+                                       + std::wstring(!host.hasTrack((int)std::lround(pad().fx.output)) ? L"\nFL has no track that far after it, so the pad plays on the channel's own." : host.insideFL() ? L"\nPads to mixer tracks, under the pads, sends a whole bank at once." : L"\nPads to outputs, under the pads, sends a whole bank at once.");
         if (hover == 2000 + BSendAll) return host.insideFL() ? L"Sends pads to their own mixer tracks,\ncounted from this channel's track." : L"Sends pads to their own outputs.";
         if (hover == 2000 + BTouchTab) return L"Touch: how the kit is played. Brush pressure and sweep speed, the toms' glide and shell,\nand how the grooves' percussion leans and how loud their ghost strokes are.";
         if (hover == 2000 + BFlairTab) return L"Flair: adds fills, variations, extra hits and pauses to the groove,\nso it becomes an eight-bar part of its own. A dot shows when it is on.";

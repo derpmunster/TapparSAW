@@ -19,6 +19,7 @@ struct DrumHost {
     virtual bool insideFL() const { return false; } // then outputs are mixer tracks counted from the channel's own, and C5 is note 60
     virtual bool paramMenu(int, PanelWindow&, int, int) { return false; } // the host's own right-click menu
     virtual bool toPianoRoll() { return false; } // FL: puts the chosen groove into the piano roll of this channel
+    virtual bool hasTrack(int) const { return true; } // 1.0.15: FL has a mixer track that far after the channel's own (as far as the last hit there could tell)
     virtual int outputs() const { return nb::kOutputs; } // pairs a pad can be sent to, the main pair included
     // The standalone app has no host, so it puts its audio and MIDI choices at the top of the menu.
     virtual bool standalone() const { return false; }

@@ -1,5 +1,5 @@
 // Native FL Studio version of NiilBongo. Notes become hits; a pad's Output is a mixer track counted from the
-// channel's own (as in FPC), reached through GetMixBuffer.
+// channel's own (as in FPC), reached through GetInsBuffer.
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
@@ -20,6 +20,9 @@
 using namespace nb;
 static const int kScale = 65536;
 static const int32_t kNotesTag = 0x31544F4E; // "NOT1", see lowNotes
+// Two words between FL and the plugin that are newer than the public SDK header we build with (they are in the one of 2021), see tellTracks()
+static const int kUsesTrack = 73;   // FHD_RegisterSideOutput: Index is how many tracks after the channel's own, Value 1 in use, 0 no more
+static const int kTracksForgot = 2; // RCV_SideIOCleared in the Value of FPD_RoutingChanged: FL has forgotten them and wants to be told again
 static TFruityPlugInfo gInfo;  // filled in at run time: the SDK packs it to 4 bytes, which Apple's linker refuses as constant data
 static TFruityPlugInfo* plugInfo() {
     gInfo.SDKVersion = CurrentSDKVersion;
@@ -27,7 +30,8 @@ static TFruityPlugInfo* plugInfo() {
     // 1.0.15. FPF_MIDIOut: FL tells the plugin when its channel's volume, panning or pitch turns (FPE_MIDI_Vol and so on); NiilBongo sends no MIDI.
     // FPF_CantSmartDisable: FL's Smart disable stops asking a plugin for sound while it gets no notes, and a groove that NiilBongo plays by
     // itself, or a click on a pad, would stay silent. While it is silent NiilBongo costs next to nothing anyway.
-    gInfo.Flags = FPF_Type_FullGen | FPF_MIDIOut | FPF_CantSmartDisable;
+    // FPF_CanSend: a pad may play on another mixer track.
+    gInfo.Flags = FPF_Type_FullGen | FPF_MIDIOut | FPF_CantSmartDisable | FPF_CanSend;
 #ifdef __APPLE__
     gInfo.Flags |= 1 << 27; // FPF_MacNeedsNSView: newer than the public SDK header we build with
 #endif
@@ -53,6 +57,7 @@ public:
             case FPD_MIDIIn: if ((value & 0xF0) == 0x90) gActive = this; return 0; // a key played live; FL goes on with it
             case FPD_SetPreset: if (index >= 0 && index < kNumFactoryKits) usePreset((int)index); break;
             case FPD_SetSampleRate: if (value > 0) { { Lock l(m); d.setSampleRate((double)value); } fl->Dispatcher(HostTag, FHD_SetLatency, 0, d.latency()); } break; /* 1.0.4: FL moves the drums back onto the grid */
+            case FPD_RoutingChanged: if (value & kTracksForgot && !telling) { told = 0; tellTracks(); } break;
             case FPD_ProcessMode: d.offline = (value & PM_IsRendering) != 0; break;
             case FPD_Flush: { Lock l(m); d.flush(!d.offline); break; } // FL sends it at Stop too. A rendered file begins with nothing
             case FPD_SetPlaying: playing = value != 0; break; // may come from the mixing thread
@@ -72,7 +77,7 @@ public:
         int32_t mark[2] = {}; if (n >= sizeof mark) std::memcpy(mark, data.data() + n - sizeof mark, sizeof mark);
         const int32_t knows = mark[0] == kNotesTag ? mark[1] : 1; lowNotes = knows & 1; oldStrengths = !(knows & 2); deafToKnobs = !(knows & 4); // no mark: saved by 1.0.13 or older
         if (deafToKnobs) { Lock l(m); knobs = {}; d.bend = 0; }
-        tellNames(); // FL's own Undo and its presets come this way too, with the piano roll open
+        tellNames(); tellTracks(); // FL's own Undo and its presets come this way too, with the piano roll open
     }
     void _stdcall GetName(int section, int index, int value, char* name) override {
         if (!name) return;
@@ -109,7 +114,7 @@ public:
                 const float* L = buf[o * 2]; const float* R = buf[o * 2 + 1];
                 bool any = false; for (int i = 0; i < n && !any; ++i) any = L[i] != 0 || R[i] != 0; if (!any) continue;
                 ringing = true;
-                auto* out = reinterpret_cast<float(*)[2]>(o ? fl->GetMixBuffer(o) : dest); if (!out) out = reinterpret_cast<float(*)[2]>(dest); // past the last mixer track: the channel's own
+                auto* out = reinterpret_cast<float(*)[2]>(o ? trackAfter(o, dest) : dest);
                 for (int i = 0; i < n; ++i) { out[pos + i][0] += L[i]; out[pos + i][1] += R[i]; }
             }
             fl->UnlockMix_Shared_Old();
@@ -159,8 +164,9 @@ public:
         return true;
     }
     void edit(int p, float n) override { d.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); if (p == kFxParam) kitChanged(); } // 1.0.8: a state moves the master's and the pads' knobs too
-    void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); tellNames(); }
-    void kitChanged() override { for (int p = 0; p < kNumParams; ++p) fl->OnParamChanged(HostTag, p, toInt(p)); tellNames(); }
+    void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); tellNames(); tellTracks(); }
+    void kitChanged() override { for (int p = 0; p < kNumParams; ++p) fl->OnParamChanged(HostTag, p, toInt(p)); tellNames(); tellTracks(); }
+    bool hasTrack(int out) const override { return !(missing.load() >> out & 1); }
     void tellNames() { if (names.changed(d)) fl->Dispatcher(HostTag, FHD_NamesChanged, 0, FPN_Semitone); } // 1.0.15: until then FL heard of another kit picked here, but not of a pad that was renamed or given another note
     void resized(int, int) override { fl->Dispatcher(HostTag, FHD_EditorResized, 0, 0); }
     bool paramMenu(int p, PanelWindow& w, int x, int y) override { // FL's own entries: automation clip, link to controller, ...
@@ -232,6 +238,20 @@ private:
             turned[s] = g;
         }
     }
+    // The mixer track o places after the channel's own, while FL asks for sound. Versions up to 1.0.14 asked GetMixBuffer, which stands for the send
+    // tracks that FL had long ago: in FL Studio 2026.2 every pad stayed on the channel's own track (heard there on 2026-12-25). The insert tracks
+    // are GetInsBuffer's. FL has none past its last one: there a pad plays on the channel's own, and the window says so.
+    void* trackAfter(int o, void* own) {
+        void* const b = fl->GetInsBuffer(HostTag, o);
+        const uint32_t bit = 1u << o; if (b && b != own) { missing &= ~bit; return b; } missing |= bit; return own;
+    }
+    // FL makes up for a plugin's latency on the channel's own track by itself, and on another one if it knows that the plugin plays there
+    void tellTracks() {
+        uint32_t now = 0; { std::lock_guard<std::mutex> g(d.edit); for (const Pad& p : d.kit.pad) if (!p.empty()) now |= 1u << std::clamp((int)std::lround(p.fx.output), 0, kOutputs - 1); }
+        now &= ~1u; const uint32_t was = told; told = now; telling = true;
+        for (int o = 1; o < kOutputs; ++o) if ((now ^ was) >> o & 1) fl->Dispatcher(HostTag, kUsesTrack, o, now >> o & 1);
+        telling = false;
+    }
     void hint(int p) { char val[48], s[128]; formatParam(p, d.real(p), val, sizeof val); std::snprintf(s, sizeof s, "%s: %s", paramName(p).c_str(), val); fl->OnHint(HostTag, s); }
     void openEditor(void* parent) { if (panel) closeEditor(); panel = DrumPanel::create(parent, *this); EditorHandle = (HWND)panel->window(); }
     void closeEditor() { if (panel) panel->destroy(); panel = nullptr; EditorHandle = 0; }
@@ -244,6 +264,7 @@ private:
     bool oldStrengths = false; // and its velocities are read as they were then (strengthOf)
     bool deafToKnobs = false;  // a project from before 1.0.15, whose channel's knobs did nothing: they still don't (Knobs)
     KeyNames names; // the pads' names as FL was told last
+    uint32_t told = 0; bool telling = false; std::atomic<uint32_t> missing{0}; // one bit for each track after the channel's own: FL knows that pads play there; FL has no such track
     Drums d;
     struct Init { Init(FLDrums& f) { for (int i = 0; i < kOutputs * 2; ++i) f.outs[i] = f.buf[i]; } } init{*this};
 };

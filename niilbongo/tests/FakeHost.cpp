@@ -23,7 +23,8 @@
 #include "../dev/Older.h"
 #include "Stuck.h"
 
-static float track[17][256][2]; static int asked = 0; // the mixer tracks after the channel's own
+static float track[17][256][2]; static int strayAsk = 0; static void* rendering = nullptr; // the mixer tracks after the channel's own; asked for one that is not FL's to give; the buffer that FL asks to be filled right now
+static uint32_t sideOuts = 0; static int sideTold = 0; // the tracks that FL was told of (FHD_RegisterSideOutput), one bit each
 static TFruityPlug* plug; static TVoiceHandle handles[2048], *const extra = handles + 1000; static int strays = 0, kills = 0, changes = 0, locks = 0, menuParam = -1, menuItem = -1;
 static int prCount = 0, prNote = -1, prPos = -1; static std::vector<TNoteParams> prNotes; // what reached the piano roll
 static int numPresets = 0; // how many presets the plugin told FL it has
@@ -35,6 +36,7 @@ struct Host : TFruityPlugHost {
         if (id == FHD_GetParamMenuEntry) return value < 4 ? (intptr_t)&e[value] : 0;
         if (id == FHD_ParamMenu) { menuParam = (int)index; menuItem = (int)value; }
         if (id == FHD_SetNumPresets) numPresets = (int)value;
+        if (id == 73) { ++sideTold; if (index < 1 || index > 31 || value < 0 || value > 1 || bool(sideOuts >> index & 1) == bool(value)) ++strayAsk; else sideOuts ^= 1u << index; } // FHD_RegisterSideOutput, each one once
         if (id == FHD_AddNotesToPR) { const auto* np = (const TNotesParams*)value; prCount = np->Count; prNote = np->Count ? np->NoteParams[0].Note : -1; prPos = np->Count ? np->NoteParams[np->Count - 1].Position : -1; prNotes.assign(np->NoteParams, np->NoteParams + np->Count); }
         if (id == FHD_NamesChanged && value == FPN_Semitone) { ++namesTold; for (int k = 0; k < 128; ++k) { char t[256]; plug->GetName(FPN_Semitone, k, 0, t); roll[k] = t; } } // it may read them at once
         if (id == FHD_GetMixingTime && index == 0) { ((TFPTime*)value)->t = songBeats; ((TFPTime*)value)->t2 = songBeats; }
@@ -56,7 +58,8 @@ struct Host : TFruityPlugHost {
     void _stdcall OnControllerChanged(TPluginTag, intptr_t, intptr_t) override {} void* _stdcall GetSendBuffer(intptr_t) override { return nullptr; }
     void _stdcall PlugMsg_Delayed(TPluginTag, intptr_t) override {} void _stdcall PlugMsg_Kill(TPluginTag, intptr_t) override {}
     void _stdcall GetSampleInfo(TSampleHandle, PSampleInfo) override {} void _stdcall DistWave_32FM(int, int, void*, int, float, float, float) override {}
-    void* _stdcall GetMixBuffer(int n) override { ++asked; return n >= 1 && n <= 16 ? track[n] : nullptr; } void* _stdcall GetInsBuffer(TPluginTag, int) override { return nullptr; }
+    void* _stdcall GetMixBuffer(int) override { return rendering; } // as in FL Studio 2026: the send tracks are gone, and a pad whose sound goes here stays on the channel's own track (Eetu, 2026-12-25)
+    void* _stdcall GetInsBuffer(TPluginTag t, int n) override { if (!rendering || !locks || n == 0 || t != plug->HostTag) ++strayAsk; return n >= 1 && n <= lastTrack ? track[n] : nullptr; } int lastTrack = 16;
     bool _stdcall PromptEdit(int, int, char*, char*, int&) override { return false; } void _stdcall SuspendOutput() override {} void _stdcall ResumeOutput() override {}
     void _stdcall GetSampleRegion(TSampleHandle, int, PSampleRegion) override {}
     void _stdcall ComputeLRVol(float& l, float& r, float pan, float vol) override { l = vol * std::cos((1 + pan) * .7853982f); r = pan <= -1 ? 0 : vol * std::sin((1 + pan) * .7853982f); if (pan >= 1) l = 0; } // FL's circular law, its default
@@ -68,7 +71,7 @@ struct Host : TFruityPlugHost {
 };
 static std::vector<float> out, outR;
 static void render(int blocks, void (*each)(int) = nullptr) {
-    for (int b = 0; b < blocks; ++b) { if (each) each(b); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); if (songOn) songBeats += 256 * 2. / 48000; for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); } }
+    for (int b = 0; b < blocks; ++b) { if (each) each(b); float buf[256][2] = {}; int n = 256; rendering = buf; plug->Gen_Render((PWAV32FS)buf, n); rendering = nullptr; if (songOn) songBeats += 256 * 2. / 48000; for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); } }
 }
 static double level(double hz, size_t from, size_t n) { double re = 0, im = 0; for (size_t i = 0; i < n; ++i) { double w = .5 - .5 * cos(2 * 3.14159265358979 * i / n), p = 2 * 3.14159265358979 * hz * i / 48000; re += out[from + i] * w * cos(p); im += out[from + i] * w * sin(p); } return 2 * hypot(re, im) / n; }
 // Detuned saws beat against each other, so sum the energy around the pitch.
@@ -101,7 +104,7 @@ static void setp(const char* n, float v) { plug->ProcessParam(param(n), (int)(v 
 using namespace nb;
 static std::vector<float> trackSum(17);
 static void play(int blocks) { // renders, and adds up what reached each mixer track
-    for (int b = 0; b < blocks; ++b) { memset(track, 0, sizeof track); float buf[256][2] = {}; int n = 256; plug->Gen_Render((PWAV32FS)buf, n); if (songOn) songBeats += 256 * 2. / 48000;
+    for (int b = 0; b < blocks; ++b) { memset(track, 0, sizeof track); float buf[256][2] = {}; int n = 256; rendering = buf; plug->Gen_Render((PWAV32FS)buf, n); rendering = nullptr; if (songOn) songBeats += 256 * 2. / 48000;
         for (auto& f : buf) { out.push_back(f[0]); outR.push_back(f[1]); trackSum[0] += fabsf(f[0]) + fabsf(f[1]); } for (int t = 1; t <= 16; ++t) for (auto& f : track[t]) trackSum[t] += fabsf(f[0]) + fabsf(f[1]); }
 }
 static const int32_t kNotesMark[2] = {0x31544F4E, 6}; static const int kMark = sizeof kNotesMark; // the end of a project from 1.0.14 on: "NOT1", then 1 if its notes may lie five octaves under the pads, 2 if its velocities are read right, 4 (1.0.15) if the channel's knobs count
@@ -198,6 +201,9 @@ int main(int argc, char** argv) {
     { Kit k = factoryKit(0); k.applyFx(2, false); /* 1.0.8: Dry has no reverb bus to reach */ k.pad[0].fx.output = 3; k.pad[0].fx.reverb = 0; /* 1.0.13: in Mix every pad has a little */ k.pad[2].fx.output = 16; k.pad[2].fx.reverb = .5f; load(k); play(4); std::fill(trackSum.begin(), trackSum.end(), 0.f); on(0, (3600 + kShift)); play(60);
       check(trackSum[3] > 50 && trackSum[0] < 1e-3f, "a pad sent to track +3 plays there and not on the channel's own track"); play(300); std::fill(trackSum.begin(), trackSum.end(), 0.f); on(0, (3800 + kShift)); play(200);
       check(trackSum[16] > 20 && trackSum[0] > .5f && trackSum[3] < 1e-3f, "its reverb send still reaches the main output"); check(locks == 0, "mixer locks are balanced");
+      const bool heard = sideOuts == (1u << 3 | 1u << 16); const int before = sideTold; plug->Dispatcher(FPD_RoutingChanged, 0, 1); const bool quiet = sideTold == before; sideOuts = 0; plug->Dispatcher(FPD_RoutingChanged, 0, 2); // 1: only names of tracks changed; 2: FL has forgotten which tracks its plugins play on
+      check(heard && quiet && sideOuts == (1u << 3 | 1u << 16) && strayAsk == 0, "FL hears which tracks after the channel's own the pads play on, also when it asks again");
+      play(300); host.lastTrack = 2; std::fill(trackSum.begin(), trackSum.end(), 0.f); on(0, (3600 + kShift)); play(60); const bool own = trackSum[0] > 50 && trackSum[3] == 0; play(300); host.lastTrack = 16; std::fill(trackSum.begin(), trackSum.end(), 0.f); on(0, (3600 + kShift)); play(60); check(own && trackSum[3] > 50 && trackSum[0] < 1e-3f, "past FL's last mixer track a pad plays on the channel's own"); play(300);
       const Kit back = saved(); check(back.pad[0].fx.output == 3 && back.pad[2].fx.reverb == .5f && !strcmp(back.name, "House"), "the project keeps the kit and its routing"); }
     { uint8_t junk[64] = {1, 2, 3}; IStream* s; CreateStreamOnHGlobal(nullptr, TRUE, &s); const int32_t n = 60; ULONG w; s->Write(&n, 4, &w); s->Write(junk, 60, &w); LARGE_INTEGER z{}; s->Seek(z, STREAM_SEEK_SET, nullptr); plug->SaveRestoreState(s, FALSE); s->Release(); check(!strcmp(saved().name, "House"), "a state that is not ours changes nothing"); }
     // every factory kit loads and plays without trouble
@@ -233,7 +239,7 @@ int main(int argc, char** argv) {
       for (int t = 0; t < 6; ++t) { click(e, tabAt(t).x, tabAt(t).y); pump(20); keys(t + 2); click(e, 976, 86); pump(20); want[0] = t + 1; pages &= outs() == want; if (t == 1) shot(e, dir, "track"); } // the menu: Main, then Track +1 to +16
       check(pages, "the Track button sends the selected pad to a mixer track, on every page"); plug->Dispatcher(FPD_Flush, 0, 0); play(4); std::fill(trackSum.begin(), trackSum.end(), 0.f); on(0, 3600 + kShift); play(60); check(trackSum[6] > 50 && trackSum[0] < 1e-3f, "and the pad plays there"); play(300);
       click(e, tabAt(0).x, tabAt(0).y); pump(900); keys(5, 2); rclick(e, padAt(2).x, padAt(2).y); pump(20); want[2] = 2; check(outs() == want, "so does Mixer track in a pad's right-click menu"); /* Rename, Copy, Paste, Clear, Mixer track > Main, +1, +2 */
-      pump(900); click(e, 928, 32); pump(200); want[2] = 0; check(outs() == want, "and Undo takes it back"); click(e, padAt(0).x, padAt(0).y); keys(1); click(e, 976, 86); pump(900); want[0] = 0; check(outs() == want, "Main brings a pad back"); play(300); }
+      pump(900); click(e, 928, 32); pump(200); want[2] = 0; check(outs() == want, "and Undo takes it back"); click(e, padAt(0).x, padAt(0).y); keys(1); click(e, 976, 86); pump(900); want[0] = 0; check(outs() == want && sideOuts == 0, "Main brings a pad back, and FL knows that too"); play(300); }
     { size_t at = out.size(); const POINT p = padAt(2); click(e, p.x, p.y); play(60); check(sumOf(at) > 20, "clicking a pad plays it"); pump(80); shot(e, dir, "hit"); play(300); }
     // 1.0.14: Note/Noise on the Quick page is the selected pad's Character; the project keeps it and Undo takes it back
     { pump(900); const float was = saved().pad[2].fx.character; dragTo(e, {knobAt(10), {knobAt(10).x, knobAt(10).y - 38}}); const float now = saved().pad[2].fx.character; pump(900); shot(e, dir, "character"); click(e, 928, 32); pump(200);

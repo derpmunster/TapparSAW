@@ -27,6 +27,7 @@ public:
         for (float& x : top) x = 0;
         std::memset(cz, 0, sizeof cz); std::memset(late, 0, sizeof late); soft[0] = soft[1] = 0; fresh = true;
     }
+    void wake() { fresh = true; } // as in Room
     // L and R: what the pads send in, the hall alone out. size and tone 0..1, decay in seconds (at 1 kHz)
     void process(float* L, float* R, int n, float size, float decay, float tone) {
         using engine::F4;

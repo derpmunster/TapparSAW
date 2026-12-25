@@ -37,7 +37,7 @@ struct Screen {
         for (const Area& a : now) for (int y = a.y; y < a.y + a.h; ++y) for (int x = a.x; x < a.x + a.w; ++x) { const int i = x - (int)from.x, j = y - (int)from.y; if (i < wide && j < high) std::memcpy(&kept.px[((size_t)y * w + x) * 3], d + (size_t)j * row + (size_t)i * size, 3); }
     }
     paint::Sheet look() { return kept; }
-    void down(float x, float y, bool shift, bool ctrl, bool twice) { Pool pool; p->onDown(x, y, shift, ctrl, twice); } void up() { Pool pool; p->onUp(); }
+    void down(float x, float y, bool shift, bool ctrl, bool twice) { Pool pool; p->onDown(x, y, shift, ctrl, twice); } void up() { Pool pool; p->onUp(false); }
     void move(float x, float y, bool shift) { Pool pool; p->onMove(x, y, shift); } void leave() { Pool pool; p->onLeave(); } void right(float x, float y) { Pool pool; p->onRight(x, y); }
     void wheel(float x, float y, float n, bool shift) { Pool pool; p->onWheel(x, y, n, shift); } void typed(bool yes) { Pool pool; p->onTyped(yes); }
 };

@@ -170,17 +170,17 @@ struct Strip { // the master section: compressor, glue, tape, AGGRO's clip and m
 
 class Echo { // the delay bus: tempo-synced, the repeats darken; ping-pong crosses sides
 public:
-    void prepare(float rate) { sr = rate; for (auto& b : line) b.assign((size_t)(sr * 4.2f) + 8, 0); w = 0; lp[0] = lp[1] = hp[0] = hp[1] = 0; now = -1; blank = true; }
-    void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm) { process(inL, inR, L, R, n, m, bpm, m[MDlyLevel], m[MDlyLevel]); }
-    void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm, float from, float to) { // from, to: its level at the start and at the end of the block
+    void prepare(float rate) { sr = rate; for (auto& b : line) b.assign((size_t)(sr * 4.2f) + 8, 0); w = held = 0; lp[0] = lp[1] = hp[0] = hp[1] = 0; now = -1; blank = true; }
+    void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm) { process(inL, inR, L, R, n, m, bpm, m[MDlyLevel], m[MDlyLevel], true); }
+    void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm, float from, float to, bool prompt) { // from, to: its level at the start and at the end of the block. prompt: a new time that comes while nothing rings in it is there at once (1.1.0; it glided at the next hit)
         const int size = (int)line[0].size(); const int div = std::clamp((int)std::lround(m[MDlyTime]), 0, 7);
         const float want = std::clamp((float)(kDelayBeats[div] * 60 / std::max(20., bpm) * sr), 16.f, (float)size - 4);
-        if (now < 0) now = want;
+        if (now < 0 || (prompt && held <= 0)) now = want;
         if (blank) { // nothing has ever come in, as in most grooves: only the time goes on
             bool in = false; for (int i = 0; i < n && !in; ++i) in = inL[i] != 0 || inR[i] != 0; blank = !in;
             if (blank) { for (int i = 0; i < n; ++i) { const float on = now + (want - now) * .0005f; if (on == now) break; now = on; } w = (w + n) % size; since = std::min(since + n, 1 << 30); return; }
         }
-        const float fb = m[MDlyFeed], a = 1 - std::exp(-kTau * 900 * std::exp2(m[MDlyTone] * 4) / sr), h = kTau * 150 / sr; const bool ping = m[MDlyPing] > .5f;
+        float most = 0; const float fb = m[MDlyFeed], a = 1 - std::exp(-kTau * 900 * std::exp2(m[MDlyTone] * 4) / sr), h = kTau * 150 / sr; const bool ping = m[MDlyPing] > .5f;
         for (int i = 0; i < n; ++i) {
             now += (want - now) * .0005f;
             float rp = w - now; if (rp < 0) rp += size; if (rp >= size) rp = 0; /* a hair under 0, plus size, is rounded to size itself: one sample past the end */ const int i0 = (int)rp; const float fr = rp - i0; const int i1 = i0 + 1 < size ? i0 + 1 : 0;
@@ -188,14 +188,17 @@ public:
             float y[2]; for (int c = 0; c < 2; ++c) { y[c] = heard ? line[c][i0] + (line[c][i1] - line[c][i0]) * fr : 0; lp[c] += (y[c] - lp[c]) * a; hp[c] += (lp[c] - hp[c]) * h; y[c] = lp[c] - hp[c]; }
             if (ping) { line[0][w] = std::tanh(.5f * (inL[i] + inR[i]) + y[1] * fb); line[1][w] = std::tanh(y[0] * fb); }
             else { line[0][w] = std::tanh(inL[i] + y[0] * fb); line[1][w] = std::tanh(inR[i] + y[1] * fb); }
+            most = std::max(most, std::max(std::fabs(line[0][w]), std::fabs(line[1][w])));
             if (++w == size) w = 0;
             const float lv = from == to ? to : from + (to - from) * (i + 1) / n; L[i] += y[0] * lv; R[i] += y[1] * lv;
         }
+        held = most > 1e-6f ? (int)std::max(now, want) + 2 : std::max(0, held - n);
     }
-    void clear() { for (auto& b : line) std::fill(b.begin(), b.end(), 0.f); lp[0] = lp[1] = hp[0] = hp[1] = 0; blank = true; }
-    void restart() { since = 0; now = -1; lp[0] = lp[1] = hp[0] = hp[1] = 0; } // forgets what it holds, at once
+    bool holds() const { return held > 0; } // a repeat is still to come, however long nothing has been heard
+    void clear() { for (auto& b : line) std::fill(b.begin(), b.end(), 0.f); lp[0] = lp[1] = hp[0] = hp[1] = 0; blank = true; held = 0; }
+    void restart() { since = held = 0; now = -1; lp[0] = lp[1] = hp[0] = hp[1] = 0; } // forgets what it holds, at once
 private:
-    std::vector<float> line[2]; int w = 0, since = 1 << 30 /* samples since restart() */; float sr = 44100, now = -1, lp[2] = {}, hp[2] = {}; bool blank = true;
+    std::vector<float> line[2]; int w = 0, since = 1 << 30 /* samples since restart() */, held = 0; float sr = 44100, now = -1, lp[2] = {}, hp[2] = {}; bool blank = true;
 };
 
 // 1.0.12 (long-run audit): a hi-hat is one cymbal. Where a groove has an open hat (a choked pad named with the word Open) and a
@@ -472,6 +475,7 @@ public:
     void transport(bool playing, double beats) { hostPlaying = playing; if (std::isfinite(beats)) hostBeats = beats; }
     float rate() const { return sr; }
     int latency() const { return lim.latency(); } // what the host is told, so the drums land on the grid
+    bool echoing() const { return bus.even && !echoOff && echo.holds(); } // 1.1.0: a repeat is still to come, however long nothing has been heard
     int activeVoices() const { int c = 0; for (auto& v : voices) c += v.on; return c; }
 
 private:
@@ -543,6 +547,7 @@ private:
             float wl[kBlock], wr[kBlock]; std::copy(sendL, sendL + n, wl); std::copy(sendR, sendR + n, wr); const float size = std::min(1.f, m[MRevSize] + .2f * mellow);
             Hall* const h = kind == 2 ? hall.get() : nullptr; // the room stands in for a hall that is not made yet
             if (kind != roomIn) { roomIn = kind; verb->flush(); room.flush(); if (h) h->flush(); } // no tail left over from the last time it played
+            else if (k.even && kind && (asleep || verbQuiet >= (int)(sr * .25f))) { if (h) h->wake(); else room.wake(); } // 1.1.0: what has changed while it rested is in place at once. The first hits after another kit, or another FX state, were in a room that still walked from the old size to the new one
             if (h) h->process(wl, wr, n, size, m[MRevDecay], m[MRevTone]);
             else if (kind) room.process(wl, wr, n, size, m[MRevDecay], m[MRevTone]);
             else {
@@ -553,7 +558,7 @@ private:
             if (room0 == roomLevel) mixIn(L, wl, n, room0), mixIn(R, wr, n, room0);
             else for (int s = 0; s < n; ++s) { const float lv = room0 + (roomLevel - room0) * (s + 1) / n; L[s] += wl[s] * lv; R[s] += wr[s] * lv; }
         }
-        if (echo0 > 0 || echoLevel > 0) { if (echoOff) { echoOff = false; echo.restart(); } echo.process(dsL, dsR, L, R, n, m, bpm, echo0, echoLevel); }
+        if (echo0 > 0 || echoLevel > 0) { if (echoOff) { echoOff = false; echo.restart(); } echo.process(dsL, dsR, L, R, n, m, bpm, echo0, echoLevel, k.even); }
         else if (k.room) echoOff = true; // as with the room: no old repeats when it comes back
         const float ag = std::clamp((k.aggro - .5f) * 2, 0.f, 1.f), mel = std::clamp((.5f - k.aggro) * 2, 0.f, 1.f); // AGGRO, see aggroSound
         Desk want{std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), m[MCompPunch], std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag), ag, mel, 0, 0, k.room ? 0.f : 1.f};
@@ -575,7 +580,7 @@ private:
           lw = (lw + n) & mask; }
         const float pl = loudest(L, n), pr = loudest(R, n);
         outMeter[0] = std::max(pl, outMeter[0].load() * .97f); outMeter[1] = std::max(pr, outMeter[1].load() * .97f);
-        quiet = live || std::max(pl, pr) > 1e-6f ? 0 : quiet + n; asleep = quiet > (int)(sr * .5f);
+        quiet = live || std::max(pl, pr) > 1e-6f ? 0 : quiet + n; asleep = quiet > (int)(sr * .5f) && !echoing(); // it fell asleep before a long echo of a short hit, and the repeat came with the next hit
     }
 
     static constexpr int kQueue = 256, kBurst = 64; std::atomic<uint64_t> queue[kQueue] = {}; std::atomic<uint32_t> w{0}; uint32_t r = 0; // taps and let-go notes that wait for the next render: what (tap, releaseNote), and above it the note
@@ -593,8 +598,8 @@ private:
     // does the master section. A hit takes the settings as they are from its first sample, and while nothing changes not a sample is different.
     struct Heard { PadFx fx; float level, left, right, room; int pair; }; // a pad's settings, and what they come to
     struct Way { Heard now, was; PadChain chain[2]; int left = -1; bool old = false; float db = 0, gain = 1, pan = -1, toLeft = 1, toRight = 0; }; std::array<Way, kPads> way; // left: samples still to go, -1 where a hit takes what is there. old: what rings on the pad is the last kit's, see bringIn
-    struct Bus { float m[kNumMaster], own[kAggroSteps], aggro, trim; int room, state; } bus{}; bool still = true, parting = false; // what the reverb, the echo and the master section read from the kit. still: nothing has sounded since the last silence. parting: the last kit rings, and no hit of the new one yet
-    static Bus busOf(const Kit& k) { Bus b; b.state = k.fxIndex(); std::copy(std::begin(k.master), std::end(k.master), b.m); std::copy(std::begin(k.aggroTrim[b.state]), std::end(k.aggroTrim[b.state]), b.own); b.aggro = k.aggro; b.trim = k.fxs[b.state].trim; b.room = k.room; return b; }
+    struct Bus { float m[kNumMaster], own[kAggroSteps], aggro, trim; int room, state; bool even; } bus{}; bool still = true, parting = false; // what the reverb, the echo and the master section read from the kit. still: nothing has sounded since the last silence. parting: the last kit rings, and no hit of the new one yet
+    static Bus busOf(const Kit& k) { Bus b; b.state = k.fxIndex(); std::copy(std::begin(k.master), std::end(k.master), b.m); std::copy(std::begin(k.aggroTrim[b.state]), std::end(k.aggroTrim[b.state]), b.own); b.aggro = k.aggro; b.trim = k.fxs[b.state].trim; b.room = k.room; b.even = k.even; return b; }
     static void cross(float* was, float* now, int n, int left, int over) { for (int s = 0; s < n; ++s) { const float w = std::max(0.f, (float)(left - s - 1) / over); was[s] *= w; now[s] *= 1 - w; } }
     Desk desk{}, deskWas{}; Strip strip, stripWas; int deskLeft = -1; float roomLevel = 0, echoLevel = 0;
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; OnDemand<Hall> hall; int roomIn = 1; Echo echo; bool echoOff = false; Limiter lim;
@@ -633,7 +638,7 @@ inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity
     { std::lock_guard<std::mutex> g(d->edit); d->kit = kit; d->kit.pad[padIndex].fx.mute = 0; for (auto& p : d->kit.pad) p.fx.solo = 0; d->kit.pad[padIndex].fx.output = 0; }
     d->tap(padIndex, velocity);
     std::vector<float> out; float L[256], R[256]; float* o[2] = {L, R}; int quiet = 0; const int most = (int)(maxSeconds * rate);
-    while ((int)out.size() / 2 < most && quiet < rate / 4) {
+    while ((int)out.size() / 2 < most && (quiet < rate / 4 || d->echoing())) {
         d->render(o, 1, 256); float pk = 0;
         for (int i = 0; i < 256; ++i) { out.push_back(L[i]); out.push_back(R[i]); pk = std::max(pk, std::max(std::fabs(L[i]), std::fabs(R[i]))); }
         quiet = pk < 2e-4f ? quiet + 256 : 0;

@@ -33,6 +33,7 @@ public:
         ears.clear();
         soft[0] = soft[1] = 0; fresh = true;
     }
+    void wake() { fresh = true; } // it has rested, and nothing rings that could be bent out of tune: a new Size needs no walk
     // L and R: what the pads send in, the room alone out. size and tone 0..1, decay in seconds (at 1 kHz)
     void process(float* L, float* R, int n, float size, float decay, float tone) {
         using engine::F4;

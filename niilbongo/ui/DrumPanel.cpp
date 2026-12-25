@@ -145,7 +145,8 @@ static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"Low shelf at 110 Hz.", L"The middle band, at the frequency of the next knob.", L"Centre of the middle band.", L"High shelf at 7 kHz.", L"Send to the reverb bus.", L"Send to the delay bus.", L"",
     L"Pads in the same group cut each other, as a closed hat cuts the open one.", L"The note that plays this pad.", L"", L"", L"",
     L"Which tuning knob on the Touch tab moves this pad: Kick, Snare, Hats, Toms or Perc. None keeps it as it is.", // 1.0.13
-    L"Left: a clear note. Right: the note dissolves into noise. The strike and the loudness stay."}; // 1.0.14
+    L"Left: a clear note. Right: the note dissolves into noise. The strike and the loudness stay.", // 1.0.14
+    L""};
 static const wchar_t* const kTouchHints[kTouch] = { // 1.0.11
     L"How hard the brush presses into the head: lighter and airier to the left, more head and wires to the right.", L"How fast the brush moves across the head: a slower swell to the left, a quicker, brighter sweep to the right.",
     L"How far a tom falls in pitch after the hit: none at 0, twice as far at 100.", L"How much the toms' shells ring with the head: none at 0, twice as much at 100.",
@@ -414,6 +415,7 @@ private:
     void setReal(int c, float real) {
         const SoundField& f = field(c); if (std::isnan(real)) return; real = std::clamp(real, f.lo, f.hi); handAt = platform::ticks(); if (const int p = param(c); p >= 0) turnedAt[p] = handAt;
         if (ctls[c].of == OfSound) { if (ctls[c].field == 20) real = std::min(real, sound().velHi); if (ctls[c].field == 21) real = std::max(real, sound().velLo); }
+        if (ctls[c].of == OfPad) { const int f = ctls[c].field; if (f == 2 && real != 0) wholePad(); if ((f == 15 || f == 16) && real > 0) openBus(f); }
         if (ctls[c].of == OfEvery) { // every layer moves by as much as the first, so the layers keep their balance
             { std::lock_guard<std::mutex> g(d.edit); const float by = real - *value(c);
               for (auto& l : pad().layer) if (l.on > .5f) l.f()[ctls[c].field] = std::clamp(l.f()[ctls[c].field] + by, f.lo, f.hi); }
@@ -424,6 +426,12 @@ private:
         if (ctls[c].of == OfPad && (ctls[c].field == 17 || ctls[c].field == 19)) { hurt(btn[BOut]); hurt(padBox(sel % kPadsPerBank)); } // the output or the note: the button and the pad's line say it too
         noteKnobs(); waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();
     }
+    // 1.1.0: two knobs that do more than they did. A kit from before keeps its old ways, so that it sounds as it did, until a hand takes the knob itself
+    void wholePad() { // its Tune moved the notes alone, and a pad of noise not at all. From 0 on, where both ways sound the same, it moves the whole pad
+        PadFx& x = pad().fx; if (x.rules > .5f || x.tune != 0 || d.songMoves(kNumMaster + sel * kPadParams + PTune)) return; std::lock_guard<std::mutex> g(d.edit); x.rules = 1; }
+    void openBus(int f) { // an FX state without a reverb or an echo had its level at 0, and a pad's Room and Echo did nothing there. The level comes in as Mix has it, where no other pad would be heard by that
+        const int p = f == 15 ? MRevLevel : MDlyLevel; if (d.kit.master[p] > 0 || d.songMoves(p)) return; for (int i = 0; i < kPads; ++i) if (i != sel && !d.kit.pad[i].empty() && d.kit.pad[i].fx.f()[f] > 0) return;
+        const float mix = d.kit.fxs[2].master[p - kFxFirst]; turnedAt[p] = handAt; host.beginEdit(p); host.edit(p, toNorm(kMasterFields[p], mix > 0 ? mix : kMasterDefaults[p])); host.endEdit(p); }
     void becomeHit(const Sound& was) { // 1.1.0: a layer that becomes a cinematic hit starts as that was made; another hit keeps the knobs where they are, with its own pitch and length
         Sound& s = sound(); const int now = (int)std::lround(s.pitch), before = (int)std::lround(was.pitch); if ((int)std::lround(was.model) == Hit && now == before) return;
         { std::lock_guard<std::mutex> g(d.edit); const HitKind &a = kHits[std::clamp(before, 0, kHitCount - 1)], &b = kHits[std::clamp(now, 0, kHitCount - 1)];
@@ -432,15 +440,8 @@ private:
     }
     std::wstring noteName(int n) const { static const wchar_t* k[] = {L"C", L"C#", L"D", L"D#", L"E", L"F", L"F#", L"G", L"G#", L"A", L"A#", L"B"}; return std::wstring(k[n % 12]) + std::to_wstring(n / 12 - (host.insideFL() ? 0 : 2)); }
     std::wstring padNote() { // 1.0.14: the note the pad sounds at, to tune it to a song; empty for a sound without one
-        const Pad& p = pad(); if (p.fx.character > .45f) return L"";
-        for (const Sound& l : p.layer) {
-            const int m = (int)std::lround(l.model); if (l.on < .5f || l.body <= 0 || m == Metal || m == Cymbal || m == Bronze || (m == Hit && !kHits[std::clamp((int)std::lround(l.pitch), 0, kHitCount - 1)].tonal())) continue;
-            if (m != Hit && l.pitch * std::exp(-l.decay / 3 / std::max(l.pitchTime, .001f)) > 1) return L""; // a sound that is still falling when it fades (a drop, a zap) has none
-            const int group = (int)std::lround(p.fx.group); const float at = 69 + 12 * std::log2(l.tune / 440) + p.fx.tune + (group > 0 ? d.kit.tuning[std::min(group, (int)kTunes) - 1] : 0.f);
-            const int n = (int)std::lround(at), cents = (int)std::lround((at - n) * 100); if (n < 0 || n > 127) return L"";
-            return noteName(n) + (cents == 0 ? L"" : (cents > 0 ? L" +" : L" ") + std::to_wstring(cents) + L" cents");
-        }
-        return L"";
+        if (ring < 0) return L""; const float at = layerNote(d.kit, pad(), pad().layer[ring]); const int n = (int)std::lround(at), cents = (int)std::lround((at - n) * 100); if (at < 0 || n > 127) return L"";
+        return noteName(n) + (cents == 0 ? L"" : (cents > 0 ? L" +" : L" ") + std::to_wstring(cents) + L" cents");
     }
     std::wstring outName(int n) const { return n == 0 ? L"Main" : (host.insideFL() ? L"Track +" : L"Out ") + std::to_wstring(n); } // where a pad plays
     std::wstring valueText(int c) {
@@ -527,6 +528,8 @@ private:
     }
     void newStep() { undo.push_back(held); if (undo.size() > 50) undo.erase(undo.begin()); redo.clear(); }
     void watchFlush() { look(); const std::vector<uint8_t> now = image(seen); if (!heldImage.empty() && now != heldImage) { newStep(); heldImage = now; held = seen; } } // a change not yet taken as a step
+    static float* kept(Kit& k, int p, int state) { // where a kit keeps knob p for an FX state; null for a knob that is the same in all of them
+        const int pad = p - kNumMaster; if (p >= kFxFirst && p < kFxFirst + kFxFields) return &k.fxs[state].master[p - kFxFirst]; return pad >= 0 && pad < kPads * kPadParams && pad % kPadParams == PReverb ? &k.fxs[state].send[pad / kPadParams][0] : nullptr; }
     // The kit as it is now. 1.1.0: what the host moved while the song played (automation) is no step. It goes into every step there is, so Undo and Redo
     // bring back what was done here and leave those knobs where the song has them. Until then a song with automation filled the fifty steps by itself.
     void look() {
@@ -534,8 +537,14 @@ private:
         { std::lock_guard<std::mutex> g(d.edit); seen = d.kit; } // 1.0.14: a copy and nothing more while the sound waits (its picture was made meanwhile, five times a second)
         if (!any || heldImage.empty()) return;
         const uint32_t t = platform::ticks(); auto song = [&](int p) { return (bits[p / 32] >> p % 32 & 1) && t - turnedAt[p] > 3000; }; // a knob turned here comes back from a VST3 host a moment later: still the hand's
-        auto take = [&](Kit& k) { if (song(kFxParam)) k.applyFx(seen.fxIndex()); for (int p = 0; p < kNumParams; ++p) if (p != kFxParam && song(p)) *paramPtr(k, p) = *paramPtr(seen, p); };
-        for (Kit& k : undo) take(k); for (Kit& k : redo) take(k); take(held); if (song(kFxParam) && t - handAt > 3000 && !std::strcmp(seen.name, held.name)) std::copy(std::begin(seen.fxs), std::end(seen.fxs), std::begin(held.fxs)); // effects that moved before the state did; never those of another kit that came in a moment ago
+        // The FX state moved, too: then an effect may have been moved in any of the states that the song has been through since the last look, and it is taken over for just that state. The others stay each kit's own
+        const bool states = song(kFxParam) && !std::strcmp(seen.name, held.name); if (states) for (Kit* k : {&seen, &held}) k->captureFx(k->fxs[k->fxIndex()]); // another kit that came in a moment ago tells nothing about what moved
+        auto take = [&](Kit& k) {
+            if (states) k.captureFx(k.fxs[k.fxIndex()]); else if (song(kFxParam)) k.applyFx(seen.fxIndex());
+            for (int p = 0; p < kNumParams; ++p) { if (p == kFxParam || !song(p)) continue; if (!states || !kept(k, p, 0)) { *paramPtr(k, p) = *paramPtr(seen, p); continue; }
+                for (int s = 0; s < kFxStates; ++s) if (*kept(seen, p, s) != *kept(held, p, s)) *kept(k, p, s) = *kept(seen, p, s); }
+            if (states) k.applyFx(seen.fxIndex(), false); };
+        for (Kit& k : undo) take(k); for (Kit& k : redo) take(k); take(held); // last, since the others are held against it
         heldImage = image(held);
     }
     void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
@@ -738,10 +747,11 @@ private:
         sel = b; host.kitChanged(); changed();
     }
     void drawWave() { // the picture of the selected pad's hit
-        waveDirty = false; wave.clear(); hurt(waveBox);
+        waveDirty = false; wave.clear(); hurt(waveBox); const int rang = ring; ring = -1;
         if (pad().empty()) return;
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; }
         const auto a = renderPad(k, sel, 1, 22050, 3, d.tempo()); const int cols = 520; const size_t frames = a.size() / 2; if (!frames) return;
+        ring = noteLayer(k, sel, a, 22050); if (ring != rang) hurt(hintBox); // the note in the line under Pitch
         waveSeconds = frames / 22050.f; wave.assign(cols * 2, 0.f);
         for (size_t i = 0; i < frames; ++i) { const int c = (int)(i * cols / frames); const float v = .5f * (a[2 * i] + a[2 * i + 1]); wave[2 * c] = std::min(wave[2 * c], v); wave[2 * c + 1] = std::max(wave[2 * c + 1], v); }
     }
@@ -1032,7 +1042,7 @@ private:
     static int stepOf(float at) { return at < 0 ? -1 : (int)(at * 2); } // where the line in the pattern stands: it moves by halves of a sixteenth
     void foot(Graphics& g) {
         const Skin& s = skin(); const bool going = this->going();
-        if (const Box& q = btn[BGPlay]; inDamage(q)) { if (going != seenGoing) seenGoing = kUnknown; button(g, BGPlay, L"", going); SolidBrush ink(going ? s.onAccent : s.words); const float cx = q.x + q.w / 2, cy = q.y + q.h / 2;
+        if (const Box& q = btn[BGPlay]; inDamage(q)) { if ((int)going != seenGoing) seenGoing = kUnknown; button(g, BGPlay, L"", going); SolidBrush ink(going ? s.onAccent : s.words); const float cx = q.x + q.w / 2, cy = q.y + q.h / 2;
             if (going) g.FillRectangle(&ink, cx - 5, cy - 5, 10.f, 10.f); else { PointF t[3] = {PointF(cx - 4, cy - 7), PointF(cx + 7, cy), PointF(cx - 4, cy + 7)}; g.FillPolygon(&ink, t, 3); } }
         arrow(g, BGPrev, L"\x2039"); arrow(g, BGNext, L"\x203A");
         if (shown(BGRoll)) button(g, BGRoll, L"To piano roll");
@@ -1075,6 +1085,7 @@ private:
         if (k.field == 17) return host.insideFL() ? L"The mixer track this pad plays on, counted from the channel's own track." : host.outputs() > 1 ? L"The output this pad plays on." : L"The app has one output: pads play on Main.";
         if (k.field == kCharacterField && (int)std::lround(pad().layer[firstLayer()].model) == Bronze) return L"Left: more ringing metal. Right: more white noise. The splash, the length and the loudness stay.";
         if (k.field == 2) { const std::wstring note = padNote(); return kPadHints[2] + (note.empty() ? std::wstring() : L" Its note is " + note + L"."); }
+        if ((k.field == 15 && d.kit.master[MRevLevel] <= 0) || (k.field == 16 && d.kit.master[MDlyLevel] <= 0)) return k.field == 15 ? L"Send to the reverb bus, whose level on the Master page is at zero." : L"Send to the delay bus, whose level on the Master page is at zero.";
         return kPadHints[k.field];
     }
     std::wstring hintText() {
@@ -1179,7 +1190,7 @@ private:
     int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, waits = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping; std::wstring typeWas;
     std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0; uint32_t turnedAt[kNumParams] = {}, handAt = 0; /* when a knob that the host knows, and anything at all, was last changed here */
     float grabAt = 0, lastY = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0, wheelRest = 0; int wheelOn = -1; uint32_t wheelAt = 0; bool moved = false, grabWave = false, waveDirty = true; uint32_t waveAt = 0;
-    std::vector<float> wave; static inline Pad clip; static inline Sound layerClip; static inline bool haveClip = false, haveLayer = false; // 1.1.0: one clipboard for every window, so a pad copied in one NiilBongo can be pasted into another
+    std::vector<float> wave; int ring = -1; /* the layer whose note the pad sounds at */ static inline Pad clip; static inline Sound layerClip; static inline bool haveClip = false, haveLayer = false; // 1.1.0: one clipboard for every window, so a pad copied in one NiilBongo can be pasted into another
     bool all = true; std::vector<Box> damage; size_t asked = 0; // how many of them the system knows of
 #ifdef _WIN32
     std::unique_ptr<Bitmap> back; int backSkin = -1, backW = 0, backH = 0;

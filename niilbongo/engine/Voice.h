@@ -131,12 +131,12 @@ public:
     // 1.0.14 Character towards the note: a pad that was mostly noise (a snare, a side stick) has that noise step back, so to stay as loud its
     // note has to rise to where the noise was. This is what each layer with a note takes over (set as `others` before start()). It counts
     // the noise of the layers that are nothing else, and that of the analog models; the struck ones settle their own (clearModes)
-    static float noiseToTakeOver(const Pad& pd, float velocity, float sr) {
+    static float noiseToTakeOver(const Pad& pd, float velocity, float sr, float moved = 1) { // moved: 1.1.0, how far the pad's tuning moves its noise, as a ratio
         float air = 0; int notes = 0;
         for (const Sound& s : pd.layer) {
             if (s.on < .5f || velocity < s.velLo - 1e-4f || velocity > s.velHi + 1e-4f) continue;
             const int kind = (int)std::lround(s.noiseMode); notes += s.body > 0;
-            if (s.noise > 0 && kind <= NoiseClap && (s.body <= 0 || (int)std::lround(s.model) <= Pair)) air += s.level * s.level * s.noise * s.noise * noisePower(kind, 200 * std::exp2(s.tone * 6.3f), s.noiseRes, sr) * heardFor(s.noiseDecay);
+            if (s.noise > 0 && kind <= NoiseClap && (s.body <= 0 || (int)std::lround(s.model) <= Pair)) air += s.level * s.level * s.noise * s.noise * noisePower(kind, 200 * std::exp2(s.tone * 6.3f) * moved, s.noiseRes, sr) * heardFor(s.noiseDecay);
         }
         return notes ? air / notes : 0.f;
     }

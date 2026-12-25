@@ -11,6 +11,10 @@ In FL Studio
 - **Stop without a click.** What rings when you press Stop dies away in a few milliseconds.
 - **A renamed pad has its new name in the piano roll at once**, and so has a pad that you gave another note. Until now the old names stayed until you picked another kit.
 
+The pads' knobs
+- **Room and Echo work on a dry kit, too.** Every kit opens dry, and there a pad's Room and Echo (Reverb and Delay on the Pad page) did nothing, because the reverb and the echo themselves stood at zero. Now turn Room up on the snare, and the snare stands in a room while the rest of the kit stays dry. In the Room state it was the same with Echo. In a project from an earlier version it works from the moment you turn one of these knobs. Windows and Mac.
+- **Pitch moves the whole pad.** The Quick page's Pitch and the Pad page's Tune moved a pad's notes and left its noise where it was, so most claps, shakers and brushes didn't change at all. Now the whole sound goes up or down, as with the tuning knobs of the Touch page. In a project from an earlier version a pad sounds as it did until you turn its knob away from 0; one that was tuned before keeps its sound, until you set it to 0 and tune it anew. Windows and Mac.
+
 Notes that overlap, in every host
 - **A note ends only its own hit.** Draw a second crash while the first note is still down, and it rings until its own note ends. Up to 1.0.14 the first note's end cut it short. In a project from an earlier version it still does, so it sounds as it did; put NiilBongo on a new channel to have it.
 
@@ -73,6 +77,14 @@ At the end of the same part: A kit that was made with a newer version of NiilBon
 
 Now: "Each pad is mono and sits in the stereo picture with its Pan knob."
 Then: "Most pads are mono and sit in the stereo picture with their Pan knob. A Bronze cymbal has a left and a right of its own, as wide as its Width knob on the Sound page says." *(True since 1.0.14: the cymbals of Pop Rock, GM Acoustic, Jazz, Metal and Orchestral.)*
+
+## In "The Quick page and AGGRO", at Pitch, after "so a conga, a cowbell or a kick can be tuned to the song."
+
+A drum that falls in pitch after the strike, as kicks and toms do, names the note that it falls to. *(The kicks of Pop Rock, GM Acoustic, Jazz and DnB, Breakbeat's Kick Room and Metal and Bells' Low Boom named the note of the drum's head in 1.0.14; the boom that one hears is a tone lower, and that is what they name now.)*
+
+## In the FX states, after "Dry: no reverb, echo, tape, compressor or glue, and every pad's Reverb and Delay at zero."
+
+Turn a pad's Room or Echo up there, and only that pad has it.
 
 ## In "Undo and Redo", instead of "Fifty steps are kept while the window is open"
 

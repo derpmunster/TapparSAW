@@ -19,9 +19,10 @@
 #include <thread>
 #include "../engine/Factory.h"
 #include "../engine/KitSwitch.h"
+#include "Stuck.h"
 using namespace Steinberg; using namespace Steinberg::Vst;
 void* moduleHandle = nullptr;
-static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); if (!c) ++bad; }
+static Stuck stuck(120); static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n", c ? "PASS" : "FAIL", s); fflush(stdout); stuck.alive(); if (!c) ++bad; }
 static const int kBuses = 17, kLen = 480;
 static float chan[kBuses][2][kLen]; static std::vector<float> heard[kBuses]; // what came out of each output
 static float sum(int bus, size_t from) { float s = 0; for (size_t i = from; i < heard[bus].size(); ++i) s += std::fabs(heard[bus][i]); return s; }
@@ -131,7 +132,7 @@ int main(int, char** argv) {
           check(same && hits > 1000, "a host that loops in the middle of a block hears the same groove as one that ends its block there"); }
         // 1.1.0: automation goes as it is drawn, whatever the length of the host's blocks. Each song is played twice, in blocks of 64 samples and in long ones, and must sound the same
         { static float big[2][8192]; float* two[2] = {big[0], big[1]}; AudioBusBuffers one{}; one.numChannels = 2; one.channelBuffers32 = two; ProcessData x = d; x.numOutputs = 1; x.outputs = &one;
-          nb::Kit k = nb::factoryKit(0); for (int i = 1; i < nb::kLayers; ++i) k.pad[0].layer[i].on = 0; nb::Sound& s = k.pad[0].layer[0]; s = nb::Sound(); s.tune = 220; s.decay = 12; s.vary = s.snap = 0; s.level = .4f; const auto note = k.pad[0].fx.note; k.pad[0].fx = nb::PadFx(); k.pad[0].fx.note = note;
+          nb::Kit k = nb::factoryKit(0); for (int i = 1; i < nb::kLayers; ++i) k.pad[0].layer[i].on = 0; nb::Sound& s = k.pad[0].layer[0]; s = nb::Sound(); s.tune = 220; s.decay = 12; s.vary = s.snap = 0; s.level = .4f; const auto note = k.pad[0].fx.note; k.pad[0].fx = nb::PadFx(); k.pad[0].fx.note = note; k.master[nb::MRevLevel] = k.master[nb::MDlyLevel] = 0; // no reverb and no echo before the song brings them in, or their slow movements would stand elsewhere in each of the two
           struct Point { int at; double v; }; enum How { AsDrawn, EachBlock }; // the points of a knob's line in the song. EachBlock: a host that hands over one value for each block, at its first sample
           auto song = [&](int block, int length, std::vector<int> notes, ParamID id, std::vector<Point> line, How how = AsDrawn) {
               au->setProcessing(false); comp->setActive(false); ps.maxSamplesPerBlock = block; au->setupProcessing(ps); comp->setActive(true); au->setProcessing(true); load(k); x.numSamples = block; process(au, x); std::vector<float> tape;

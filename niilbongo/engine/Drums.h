@@ -171,15 +171,16 @@ struct Strip { // the master section: compressor, glue, tape, AGGRO's clip and m
 
 class Echo { // the delay bus: tempo-synced, the repeats darken; ping-pong crosses sides
 public:
-    void prepare(float rate) { sr = rate; for (auto& b : line) b.assign((size_t)(sr * 4.2f) + 8, 0); w = held = 0; lp[0] = lp[1] = hp[0] = hp[1] = 0; now = -1; blank = true; }
+    void prepare(float rate) { sr = rate; for (auto& b : line) b.assign((size_t)(sr * 4.2f) + 8, 0); w = held = 0; lp[0] = lp[1] = hp[0] = hp[1] = 0; now = -1; blank = true; fresh = false; }
     void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm) { process(inL, inR, L, R, n, m, bpm, m[MDlyLevel], m[MDlyLevel], true); }
     void process(const float* inL, const float* inR, float* L, float* R, int n, const float* m, double bpm, float from, float to, bool prompt) { // from, to: its level at the start and at the end of the block. prompt: a new time that comes while nothing rings in it is there at once (1.1.0; it glided at the next hit)
         const int size = (int)line[0].size(); const int div = std::clamp((int)std::lround(m[MDlyTime]), 0, 7);
         const float want = std::clamp((float)(kDelayBeats[div] * 60 / std::max(20., bpm) * sr), 16.f, (float)size - 4);
         if (now < 0 || (prompt && held <= 0)) now = want;
-        if (blank) { // nothing has ever come in, as in most grooves: only the time goes on
-            bool in = false; for (int i = 0; i < n && !in; ++i) in = inL[i] != 0 || inR[i] != 0; blank = !in;
-            if (blank) { for (int i = 0; i < n; ++i) { const float on = now + (want - now) * .0005f; if (on == now) break; now = on; } w = (w + n) % size; since = std::min(since + n, 1 << 30); return; }
+        if (blank || fresh) { // nothing has ever come in, as in most grooves, or nothing since restart(): only the time goes on
+            bool in = false; for (int i = 0; i < n && !in; ++i) in = inL[i] != 0 || inR[i] != 0;
+            if (!in) { for (int i = 0; i < n; ++i) { const float on = now + (want - now) * .0005f; if (on == now) break; now = on; } w = (w + n) % size; if (blank) since = std::min(since + n, 1 << 30); return; }
+            if (fresh) { fresh = false; if (!blank) { for (auto& b : line) b[(w + size - 1) % size] = b[(w + size - 2) % size] = 0; since = 2; } } blank = false; // what lies in the line from before restart() is never heard
         }
         float most = 0; const float fb = m[MDlyFeed], a = 1 - std::exp(-kTau * 900 * std::exp2(m[MDlyTone] * 4) / sr), h = kTau * 150 / sr; const bool ping = m[MDlyPing] > .5f;
         for (int i = 0; i < n; ++i) {
@@ -196,10 +197,10 @@ public:
         held = most > 1e-6f ? (int)std::max(now, want) + 2 : std::max(0, held - n);
     }
     bool holds() const { return held > 0; } // a repeat is still to come, however long nothing has been heard
-    void clear() { for (auto& b : line) std::fill(b.begin(), b.end(), 0.f); lp[0] = lp[1] = hp[0] = hp[1] = 0; blank = true; held = 0; }
-    void restart() { since = held = 0; now = -1; lp[0] = lp[1] = hp[0] = hp[1] = 0; } // forgets what it holds, at once
+    void clear() { for (auto& b : line) std::fill(b.begin(), b.end(), 0.f); lp[0] = lp[1] = hp[0] = hp[1] = 0; blank = true; fresh = false; held = 0; }
+    void restart() { since = held = 0; now = -1; lp[0] = lp[1] = hp[0] = hp[1] = 0; fresh = true; } // forgets what it holds, at once
 private:
-    std::vector<float> line[2]; int w = 0, since = 1 << 30 /* samples since restart() */, held = 0; float sr = 44100, now = -1, lp[2] = {}, hp[2] = {}; bool blank = true;
+    std::vector<float> line[2]; int w = 0, since = 1 << 30 /* samples since restart() */, held = 0; float sr = 44100, now = -1, lp[2] = {}, hp[2] = {}; bool blank = true, fresh = false;
 };
 
 // 1.0.12 (long-run audit): a hi-hat is one cymbal. Where a groove has an open hat (a choked pad named with the word Open) and a
@@ -322,8 +323,9 @@ public:
                                                        if (to != kit.fxIndex()) { kit.applyFx(to); ++revision; } return; } /* 1.0.8: a state brings its effects in */
                                  if (p >= 0 && p < kNumParams) *paramPtr(kit, p) = fromNorm(paramField(p), norm); }
     // 1.1.0: the same from the host. While the song plays that is automation, and the window has to know which knobs it moved: they are no step for Undo (DrumPanel::look)
-    static constexpr int kKnobWords = kNumParams / 32 + 1; std::atomic<uint32_t> automated[kKnobWords] = {}; // a bit for each knob, taken by the window
-    void setByHost(int p, float norm) { if (p < 0 || p >= kNumParams) return; const float was = real(p); set(p, norm); if (hostPlaying && real(p) != was) automated[p / 32] |= 1u << p % 32; }
+    static constexpr int kKnobWords = kNumParams / 32 + 1; std::atomic<uint32_t> automated[kKnobWords] = {}, moved[kKnobWords] = {}; // a bit for each knob: automated is taken by the window, moved stays
+    bool songMoves(int p) const { return p >= 0 && p < kNumParams && (moved[p / 32] >> p % 32 & 1); }
+    void setByHost(int p, float norm) { if (p < 0 || p >= kNumParams) return; const float was = real(p); set(p, norm); if (hostPlaying && real(p) != was) { automated[p / 32] |= 1u << p % 32; moved[p / 32] |= 1u << p % 32; } }
     float get(int p) const { return p >= 0 && p < kNumParams ? toNorm(paramField(p), *paramPtr(const_cast<Kit&>(kit), p)) : 0; }
     float real(int p) const { return *paramPtr(const_cast<Kit&>(kit), p); }
 
@@ -341,7 +343,7 @@ public:
         const Pad& pd = kit.pad[padIndex]; if (pd.fx.mute > .5f) return;
         const float vel = 1 - kit.master[MVelocity] * (1 - velocity); // Velocity at 0: every hit full
         const int choke = (int)pd.fx.choke;
-        const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = (group ? kit.tuning[group - 1] : 0.f) + bend.load(std::memory_order_relaxed); // 1.0.13: the kit's tuning knob for this pad
+        const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = (group ? kit.tuning[group - 1] : 0.f) + bend.load(std::memory_order_relaxed), whole = moved + (pd.fx.rules > .5f ? pd.fx.tune : 0.f); // 1.0.13: the kit's tuning knob for this pad. whole: how far its noise and its metal move, 1.1.0: with its own Tune, too, which did nothing on a pad of noise alone
         // 1.0.13: a hand drum is one skin under two hands (its strokes share a choke group). A stroke within .4 s of the last one is the other
         // hand's; a whole hand on the skin stops what still rings there, softly, and one finger that bounces off leaves most of it ringing.
         const bool brushes = brushed(pd);
@@ -378,7 +380,7 @@ public:
             Voice* down = nullptr; if (noise == NoiseStir) for (auto& v : voices) if (v.stirring() && !v.leaving() && oneHand(v.pad, padIndex)) down = &v; // this hand's brush, already on the head
             const bool same = down && down->pad == padIndex && down->layer == l;
             Voice& v = same ? *down : free(); if (!same) v.strike = big ? freeHit() : nullptr;
-            v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(moved / 12); v.left = left; v.fit(kit.even); v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr / v.over) : 0.f;
+            v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(whole / 12); v.left = left; v.fit(kit.even); v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr / v.over, pd.fx.rules > .5f ? v.shift : 1.f) : 0.f;
             v.haste = std::exp2(2 * (kit.touch[TSweep] - .5f)); v.lasts = lasts;
             if (same) v.steer(t, vel, ++clock); else { v.start(t, vel, padIndex, l, ++seed, ++clock); if (down && down != &v) { v.takeOver(*down); down->leave(.02f); } }
             v.hold(gate); if (!same) v.stand(place);
@@ -511,6 +513,8 @@ private:
         float pad[kBlock], other[kBlock], sendL[kBlock] = {}, sendR[kBlock] = {}, dsL[kBlock] = {}, dsR[kBlock] = {};
         bool solo = false; for (auto& p : kit.pad) solo |= p.fx.solo > .5f;
         if (!parting) bus = busOf(kit); const Bus& k = bus;
+        if (const int in = k.even ? k.state : kFxStates; in != stateIn) { // 1.1.0: a switch to Dry ends the reverb's tail and the echo's repeats, one to Room the repeats, as their levels of 0 did there until then (Kit::openSends). What still rings is sent as the new state says, or not at all
+            stateIn = in; roomEnds = in == 0; echoEnds = in <= 1; for (Way& w : way) for (Heard* h : {&w.now, &w.was}) { if (roomEnds) h->room = h->fx.reverb = 0; if (echoEnds) h->fx.delay = 0; } }
         const float mellow = std::clamp((.5f - k.aggro) * 2, 0.f, 1.f); // AGGRO below 50
         bool live = false; const int over = std::max(1, (int)(.005f * sr)); // samples a change of settings takes, see Way
         Voice* playing[kVoices]; int count = 0; for (auto& v : voices) if (v.on) playing[count++] = &v; const auto on = [&](int i, auto&& what) { for (int q = 0; q < count; ++q) if (Voice& v = *playing[q]; v.on && v.pad == i) what(v); }; // each voice that sounds on a pad
@@ -554,8 +558,9 @@ private:
         float* L = outs[0] + at; float* R = outs[1] + at; const float* m = k.m;
         // the reverb bus, fully wet: the kit's room or hall, or TapparSAW's reverb for a kit from before 1.0.13
         const float most = deskLeft < 0 ? 1e9f : (float)n / over; auto go = [&](float& level, float to) { const float was = level; level = std::fabs(to - was) <= most ? to : was + std::clamp(to - was, -most, most); return deskLeft < 0 ? level : was; }; // how far a bus's level goes in a block, at most, see Way
-        const bool moving = deskLeft >= 0 && roomIn >= 0 && k.room != roomIn && roomLevel > 0; const int kind = moving ? roomIn : k.room; // another kind of room comes in: the old one leaves first, as fast as a level goes
-        const float room0 = go(roomLevel, moving ? 0 : m[MRevLevel]), echo0 = go(echoLevel, m[MDlyLevel]); // at the block's start
+        const bool moving = deskLeft >= 0 && roomIn >= 0 && (k.room != roomIn || roomEnds) && roomLevel > 0, leaving = deskLeft >= 0 && echoEnds && echoLevel > 0; const int kind = moving ? roomIn : k.room; // another kind of room comes in: the old one leaves first, as fast as a level goes
+        const float room0 = go(roomLevel, moving ? 0 : m[MRevLevel]), echo0 = go(echoLevel, leaving ? 0 : m[MDlyLevel]); // at the block's start
+        if (roomEnds && !moving) { roomEnds = false; roomIn = -1; verbQuiet = (int)(sr * .25f); /* nothing rings in it: it rests */ } if (echoEnds && !leaving) { echoEnds = false; echo.restart(); }
         if ((k.room || moving) && room0 <= 0 && roomLevel <= 0) roomIn = -1; // switched off (Dry): the tail ends there, and does not come back when a state brings the room in again
         bool feed = false; if (live) for (int s = 0; s < n && !feed; ++s) feed = std::fabs(sendL[s]) + std::fabs(sendR[s]) > 1e-7f;
         if ((room0 > 0 || roomLevel > 0) && (feed || verbQuiet < (int)(sr * .25f))) { // 1.0.6: the reverb rests once its tail has died away
@@ -616,7 +621,7 @@ private:
     struct Bus { float m[kNumMaster], own[kAggroSteps], aggro, trim; int room, state; bool even; } bus{}; bool still = true, parting = false; // what the reverb, the echo and the master section read from the kit. still: nothing has sounded since the last silence. parting: the last kit rings, and no hit of the new one yet
     static Bus busOf(const Kit& k) { Bus b; b.state = k.fxIndex(); std::copy(std::begin(k.master), std::end(k.master), b.m); std::copy(std::begin(k.aggroTrim[b.state]), std::end(k.aggroTrim[b.state]), b.own); b.aggro = k.aggro; b.trim = k.fxs[b.state].trim; b.room = k.room; b.even = k.even; return b; }
     static void cross(float* was, float* now, int n, int left, int over) { for (int s = 0; s < n; ++s) { const float w = std::max(0.f, (float)(left - s - 1) / over); was[s] *= w; now[s] *= 1 - w; } }
-    Desk desk{}, deskWas{}; Strip strip, stripWas; int deskLeft = -1; float roomLevel = 0, echoLevel = 0;
+    Desk desk{}, deskWas{}; Strip strip, stripWas; int deskLeft = -1; float roomLevel = 0, echoLevel = 0; int stateIn = kFxStates; bool roomEnds = false, echoEnds = false; // the FX state of the last block (kFxStates: a kit from before 1.1.0), and what the switch to this one ends
     std::unique_ptr<engine::Effects> verb; std::unique_ptr<engine::Patch> reverbPatch; Room room; OnDemand<Hall> hall; int roomIn = 1; Echo echo; bool echoOff = false; Limiter lim;
     int verbQuiet = 0, quiet = 0; bool asleep = false; float last[kOutputs * 2] = {}, rest[kOutputs * 2] = {}; // the last sample of each output, and what is left of the one that a flush cut
     static constexpr int kLate = 512; float late[(kOutputs - 1) * 2][kLate] = {}; int lw = 0;
@@ -664,5 +669,26 @@ inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity
     out.resize(out.size() - (size_t)std::min(quiet, (int)out.size() / 2) * 2 + std::min((size_t)quiet * 2, (size_t)512)); // drop the silence at the end
     const int fade = std::min(128, (int)out.size() / 2); for (int i = 0; i < fade; ++i) { const float g = (float)i / fade; out[out.size() - 2 - 2 * i] *= g; out[out.size() - 1 - 2 * i] *= g; }
     return out;
+}
+
+// The note a layer sounds at, to tune a pad to a song: a MIDI note with its fraction, the pad's Tune and its group's knob in it. Below 0:
+// the layer has none, as metal and noise do, or it is still falling when it fades (a drop, a zap).
+inline float layerNote(const Kit& kit, const Pad& p, const Sound& l) {
+    const int m = (int)std::lround(l.model); if (l.on < .5f || l.body <= 0 || p.fx.character > .45f || m == Metal || m == Cymbal || m == Bronze || (m == Hit && !kHits[std::clamp((int)std::lround(l.pitch), 0, kHitCount - 1)].tonal())) return -1;
+    if (m != Hit && l.pitch * std::exp(-l.decay / 3 / std::max(l.pitchTime, .001f)) > 1) return -1;
+    const int group = (int)std::lround(p.fx.group); return 69 + 12 * std::log2(l.tune / 440) + p.fx.tune + (group > 0 ? kit.tuning[std::min(group, (int)kTunes) - 1] : 0.f);
+}
+// Which layer a pad's note is that of; -1: it has none. An acoustic kick's head and its boom are a tone apart, and the boom is the note one
+// hears (1.1.0; up to then the first layer's was named): the layer whose note rings loudest once the strike is over, from 40 ms on, in the
+// pad's own sound as renderPad gives it.
+inline int noteLayer(const Kit& kit, int padIndex, const std::vector<float>& sound, int rate) {
+    int best = -1; double most = 0; const int from = rate / 25, n = std::min(rate / 4, (int)sound.size() / 2 - from);
+    for (int l = 0; l < kLayers; ++l) {
+        const float note = layerNote(kit, kit.pad[padIndex], kit.pad[padIndex].layer[l]); if (note < 0) continue;
+        double re = 0, im = 0, x = 1, y = 0; const double w = 6.283185307179586 * 440 * std::exp2((note - 69) / 12) / rate, c = std::cos(w), s = std::sin(w);
+        for (int i = 0; i < n; ++i) { const double v = (sound[2 * (from + i)] + sound[2 * (from + i) + 1]) * (1 - std::cos(6.283185307179586 * (i + .5) / n)); re += v * x; im += v * y; const double t = x * c - y * s; y = x * s + y * c; x = t; }
+        if (const double loud = re * re + im * im; best < 0 || loud > most * 1.1) { best = l; most = loud; } // as good as the same: the first
+    }
+    return best;
 }
 } // namespace nb

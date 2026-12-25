@@ -1,0 +1,19 @@
+// A project as 1.0.14 would have written it, made from what plays now: for the tests, and for the random runs in dev/.
+#pragma once
+#include "../engine/Drums.h"
+
+namespace nb {
+
+inline std::vector<uint8_t> as1014(Drums& d) {
+    const auto now = saveState(d); auto t = std::make_unique<Drums>(); loadState(*t, now.data(), now.size()); Kit& k = t->kit; k.applyFx(k.fxIndex());
+    for (int s = 0; s < 2; ++s) for (int bus = 0; bus < 2; ++bus) { // Dry had no reverb and no echo, Room no echo: their levels were 0
+        bool sent = s == 1 && bus == 0; for (const auto& q : k.fxs[s].send) sent |= q[bus] > 0; if (sent) continue;
+        const int level = bus ? MDlyLevel : MRevLevel; k.fxs[s].master[level - kFxFirst] = 0; if (s == k.fxIndex()) k.master[level] = 0; }
+    const auto all = saveState(*t); std::vector<uint8_t> o; size_t at = 0; const auto copy = [&](size_t n) { o.insert(o.end(), all.begin() + at, all.begin() + at + n); at += n; };
+    const auto list = [&](int32_t most) { int32_t n; std::memcpy(&n, all.data() + at, 4); const int32_t kept = std::min(n, most); const auto* b = (const uint8_t*)&kept; o.insert(o.end(), b, b + 4); at += 4; copy(4 * (size_t)kept); at += 4 * (size_t)(n - kept); };
+    copy(16 + sizeof k.name); list(kNumMaster);
+    for (const Pad& p : k.pad) { copy(sizeof p.name); list(25); copy(4); for (int l = 0; l < kLayers; ++l) list(24); } // a pad had 25 fields and a layer 24
+    o.insert(o.end(), all.begin() + at, all.end() - kEndChunk); const int32_t room = std::min(k.room, 1); std::memcpy(o.data() + o.size() - kPlaceChunk - 4, &room, 4); return o; // the room had a number without a mark, and "PLC1" was the last chunk
+}
+
+} // namespace nb

@@ -97,7 +97,8 @@ struct PadFx {
     float width = 1;      // 0..1, how wide layers with their own pan spread
     float group = 0;      // 1.0.13: which of the kit's tuning knobs moves the pad: 0 none, then Kick and bass, Snare, Hats, Toms, Percussion
     float character = 0;  // 1.0.14: -1..1, from a clear note to noise in the sound's own shape; 0 is the sound as made (see Voice::setCharacter)
-    static constexpr int kCount = 25;
+    float rules = 1;      // 1.1.0, no knob: by which version's rules the pad's knobs work. 1: Tune moves its noise and its metal too, as the kit's tuning knobs do. 0: a pad from before, whose Tune moves nothing but its notes, so that it sounds as it did
+    static constexpr int kCount = 26;
     float* f() { return &level; }
     const float* f() const { return &level; }
 };
@@ -108,8 +109,8 @@ inline const SoundField kPadFields[PadFx::kCount] = {
     {"Grit", 0, kNumGrits - 1, false, kNumGrits - 1, ""}, {"Grit amount", 0, 1, false, 0, "%"}, {"Punch", -1, 1, false, 0, ""}, {"Sustain", -1, 1, false, 0, ""},
     {"Low", -15, 15, false, 0, "dB"}, {"Mid", -15, 15, false, 0, "dB"}, {"Mid freq", 100, 10000, true, 0, "Hz"}, {"High", -15, 15, false, 0, "dB"},
     {"Reverb", 0, 1, false, 0, "%"}, {"Delay", 0, 1, false, 0, "%"}, {"Output", 0, kOutputs - 1, false, kOutputs - 1, ""}, {"Choke", 0, kChokes, false, kChokes, ""},
-    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}, {"Tuning", 0, 5, false, 5, ""}, {"Character", -1, 1, false, 0, ""}};
-constexpr int kGroupField = 23, kCharacterField = 24; // PadFx::group, PadFx::character
+    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}, {"Tuning", 0, 5, false, 5, ""}, {"Character", -1, 1, false, 0, ""}, {"Rules", 0, 255, false, 255, ""}};
+constexpr int kGroupField = 23, kCharacterField = 24, kRulesField = 25; // PadFx::group, PadFx::character, PadFx::rules
 
 // 1.0.13 (Eetu, the long run: tuning controls for the kick and bass, snares, hats, toms and percussion): five knobs on the
 // Touch page, each moving its group of pads up to 12 semitones either way, in cents. 0 is the kit as made. Cymbals, rides,
@@ -216,7 +217,15 @@ struct Kit {
         for (int i = 0; i < kPads; ++i) { room.send[i][0] = std::max(mix.send[i][0] * .6f, pad[i].empty() ? 0.f : .12f); room.send[i][1] = 0; } fxs[1] = room;
         FxState big = mix; m = big.master; at(MRevSize) = std::max(at(MRevSize), .8f); at(MRevDecay) = std::max(at(MRevDecay), 2.4f); at(MRevLevel) = 1; at(MDlyLevel) = std::max(at(MDlyLevel), .7f); at(MGlue) = std::min(1.f, at(MGlue) + .15f);
         for (int i = 0; i < kPads; ++i) { big.send[i][0] = std::max(mix.send[i][0], pad[i].empty() ? 0.f : .28f); big.send[i][1] = std::max(mix.send[i][1], pad[i].empty() ? 0.f : .06f); } fxs[3] = big;
-        fx = 2;
+        if (even) openSends(); fx = 2;
+    }
+    // 1.1.0: a state without a reverb or an echo had their level at 0: both in Dry, where every kit opens, the echo in Room. A pad's Room and Echo
+    // knobs did nothing there. Now the level is up, Mix's, and no pad is sent: as silent as before, until one of them is. A kit from before keeps its own
+    void openSends() {
+        for (FxState& s : fxs) {
+            const auto open = [&](int first, int level, int last, int bus) { if (s.master[level - kFxFirst] > 0) return;
+                std::copy(fxs[2].master + first - kFxFirst, fxs[2].master + last + 1 - kFxFirst, s.master + first - kFxFirst); for (auto& send : s.send) send[bus] = 0; };
+            open(MRevSize, MRevLevel, MRevLevel, 0); open(MDlyTime, MDlyLevel, MDlyPing, 1); }
     }
 };
 
@@ -372,7 +381,7 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
     for (int i = 0; i < head[2]; ++i) {
         Pad p; for (auto& l : p.layer) l.on = 0;
         int32_t n = 0; if (!get(p.name, sizeof p.name) || !getF(p.fx.f(), PadFx::kCount) || !get(&n, 4) || n < 0 || n > 64) return false;
-        p.name[sizeof p.name - 1] = 0; if (!isText(p.name)) setName(p.name, p.name); if (last <= kGroupField) p.fx.group = (float)guessTuneGroup(k.name, k.kind, p.name); // 1.0.13: saved before the tuning groups
+        p.name[sizeof p.name - 1] = 0; if (!isText(p.name)) setName(p.name, p.name); if (last <= kGroupField) p.fx.group = (float)guessTuneGroup(k.name, k.kind, p.name); /* 1.0.13: saved before the tuning groups */ if (last <= kRulesField) p.fx.rules = 0; // 1.1.0: a pad from before
         for (int l = 0; l < n; ++l) { Sound s; if (!getF(s.f(), Sound::kCount)) return false; if (l < kLayers) p.layer[l] = s; }
         if (i < kPads) k.pad[i] = p;
     }

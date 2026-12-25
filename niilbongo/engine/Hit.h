@@ -117,7 +117,7 @@ public:
     // f0 falls to f1 within tau1, then to f2 within tau2; it holds, then falls by 60 dB in t1 s at first and in t2 s from `down` of its level on
     void boom(float f0, float f1, float tau1, float f2, float tau2, float curve, float attack, float hold, float t1, float t2, float down, float level, float drive, bool melts_, float phase = 0) {
         if (boomCount == kBooms) return; Boom& b = booms[boomCount++]; b = {f0, f1, tau1, f2, tau2, curve, hold, t1, t2, melts_}; const int g = (boomCount - 1) >> 2, i = (boomCount - 1) & 3; if (i == 0) std::memset((void*)&low[g], 0, sizeof low[g]);
-        Low4& q = low[g]; q.c[i] = std::cos(phase); q.s[i] = std::sin(phase); q.hz[i] = f0; q.up[i] = 1; q.upK[i] = std::exp(-1 / (std::max(1e-5f, attack) * sr)); q.a[i] = 1 - down; q.b[i] = down; const float push = drive > 0 ? 1 + drive * drive * 12 : 1; q.push[i] = push; q.level[i] = drive > 0 ? level / std::tanh(push) : level; q.clean[i] = drive > 0 ? 0.f : 1.f; q.driven |= drive > 0;
+        Low4& q = low[g]; q.c[i] = std::cos(phase); q.s[i] = std::sin(phase); q.hz[i] = std::min(f0, .3f * sr); q.up[i] = 1; q.upK[i] = std::exp(-1 / (std::max(1e-5f, attack) * sr)); q.a[i] = 1 - down; q.b[i] = down; const float push = drive > 0 ? 1 + drive * drive * 12 : 1; q.push[i] = push; q.level[i] = drive > 0 ? level / std::tanh(push) : level; q.clean[i] = drive > 0 ? 0.f : 1.f; q.driven |= drive > 0;
     }
     void saw(float times_, float detune, float level, float lp0, float lp1, float lpTime, float q, float attack, float t60, float pan, float drive) {
         if (sawCount == kSaws) return; const int g = sawCount >> 2, i = sawCount++ & 3; Saw4& w = saws[g]; if (i == 0) { std::memset((void*)&w, 0, sizeof w); w.f0 = lp0 - lp1; w.f1 = lp1; w.sink = std::exp(-kStep / (lpTime * sr)); w.q = q; w.env = 1; w.envK = std::exp(-6.908f / (t60 * sr)); w.rise = 1; w.riseK = std::exp(-1 / (attack * sr)); w.push = 1 + drive * drive * 12; }
@@ -253,11 +253,11 @@ private:
         for (int i = 0; i < 4 * kStep; i += 4) { const F4 v3 = F4::load(x + i) - z2, v1 = a1 * z1 + a2 * v3, v2 = z2 + a2 * z1 + a3 * v3; z1 = v1 + v1 - z1; z2 = v2 + v2 - z2; const F4 y = v1 * e * (one - u); e = e * eK; u = u * rK; (F4::load(L + i) + y * L4).store(L + i); (F4::load(R + i) + y * R4).store(R + i); }
         z1.store(n.z1); z2.store(n.z2); e.store(n.env); u.store(n.rise); --n.rest;
     }
-    void lows() { // the booms, straight into sub. The first one's pitch is what the saws follow
+    void lows() { // the booms, straight into sub. The first one's pitch is what the saws follow. The quick sine below only holds for a turn under .45 of the rate: past .3 of it no boom goes (8 kHz)
         std::fill(sub, sub + kStep, 0.f); const float t = now / sr, t1 = t + kStep / sr;
         for (int g = 0; 4 * g < boomCount; ++g) {
             Low4& q = low[g]; alignas(16) float wr[4] = {1, 1, 1, 1}, wi[4] = {}, qr[4] = {1, 1, 1, 1}, qi[4] = {}, ka[4] = {1, 1, 1, 1}, kb[4] = {1, 1, 1, 1}; bool any = false;
-            for (int i = 0; i < 4 && 4 * g + i < boomCount; ++i) { const Boom& b = booms[4 * g + i]; const float to = b.f2 + (b.f1 - b.f2) * std::exp(-(b.curve == 1 ? t1 / b.tau2 : std::pow(t1 / b.tau2, b.curve))) + (b.f0 - b.f1) * std::exp(-t1 / b.tau1), w = kTau * q.hz[i] / sr, dw = kTau * (to - q.hz[i]) / (sr * kStep);
+            for (int i = 0; i < 4 && 4 * g + i < boomCount; ++i) { const Boom& b = booms[4 * g + i]; const float to = std::min(.3f * sr, b.f2 + (b.f1 - b.f2) * std::exp(-(b.curve == 1 ? t1 / b.tau2 : std::pow(t1 / b.tau2, b.curve))) + (b.f0 - b.f1) * std::exp(-t1 / b.tau1)), w = kTau * q.hz[i] / sr, dw = kTau * (to - q.hz[i]) / (sr * kStep);
                 if (4 * g + i == 0) { sawFrom = q.hz[0] / sr; sawTo = to / sr; } q.hz[i] = to; float cr = 1 - .5f * w * w * (1 - w * w / 12), ci = w * (1 - w * w / 6); if (b.melts) { const float x = cr * meltR[0] - ci * meltI[0]; ci = cr * meltI[0] + ci * meltR[0]; cr = x; } wr[i] = cr; wi[i] = ci; qr[i] = 1 - .5f * dw * dw; qi[i] = dw;
                 if (t >= b.hold) { ka[i] = std::exp(-6.908f / (b.t1 * sr)); kb[i] = std::exp(-6.908f / (b.t2 * sr)); } any |= q.a[i] + q.b[i] > 3e-5f; }
             if (!any) continue;

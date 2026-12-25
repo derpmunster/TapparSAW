@@ -16,6 +16,7 @@
 #include "niilbongo/engine/Factory.h"
 #include "niilbongo/engine/KitFile.h"
 #include "niilbongo/engine/KitSwitch.h"
+#include "Older.h"
 #include "Sane.h"
 using namespace nb;
 
@@ -33,8 +34,9 @@ static const bool watched = (Gdiplus::textSeen = fits, true);
 static void outside(); // something that the host or the clock does by itself
 static void shut(); // the host closes the window
 static void diskNow() { if (chance(full ? .1f : .004f)) { full = !full; disk(full); note(full ? "  (the disk is full)" : "  (there is room on the disk again)"); } }
-// The project as an older NiilBongo wrote it: what came later is missing at its end (see saveState)
+// The project as an older NiilBongo wrote it: as 1.0.14 did, or with what came later missing at its end (see saveState)
 static std::vector<uint8_t> older(Drums& d) {
+    if (chance(.5f)) return as1014(d);
     const size_t parts[] = {kEndChunk, kPlaceChunk, kRoomChunk, kAggroChunk, kTuneChunk, kTouchChunk, kFxChunk, 4 + sizeof(Flair), 16, 8, 12};
     auto v = saveState(d); size_t end = v.size(); for (int i = pick((int)std::size(parts)); i >= 0; --i) end -= parts[i]; v.resize(end); return v; }
 static bool gone() { if (!chance(.03f)) return false; note("  the host closes the window meanwhile"); shut(); return true; } // while a menu or a box waits for the player. Nothing of the window may be touched after that

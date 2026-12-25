@@ -1181,13 +1181,11 @@ private:
         else if (r == 2) { std::string f = win->askSave(presetFolder(), cleanName(ins.name, 31), "tapparsaw"); if (!f.empty()) writePreset(f, categoryNow()); }
     }
     void askName(int what, const std::string& category) {
-        endTyping(false); naming = what; saveTo = category; isTyping = true; const Box& b = btn[BName];
-        inkFields(); win->typeStart(what == NameCategory ? L"New category" : wideText(ins.name), px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
+        endTyping(false); naming = what; saveTo = category; typeAt(within(btn[BName]), what == NameCategory ? L"New category" : wideText(ins.name)); dirty();
     }
     void askTempo() { askTempo(btn[BSettings]); }
     void askTempo(const Box& b) {
-        endTyping(false); naming = NameTempo; isTyping = true; wchar_t t[16]; std::swprintf(t, 16, L"%g", std::round(host.tempo() * 10) / 10);
-        inkFields(); win->typeStart(t, px(b.x + 4), px(b.y + 2), px(b.w - 8), px(b.h - 4)); dirty();
+        endTyping(false); naming = NameTempo; wchar_t t[16]; std::swprintf(t, 16, L"%g", std::round(host.tempo() * 10) / 10); typeAt(within(b), t); dirty();
     }
     void named(const std::wstring& typed) {
         if (naming == NameTempo) { naming = NotNaming; double t = 0; readNumber(ascii(typed).c_str(), t); if (t >= 20 && t <= 300) host.setTempo(t); else platform::beep(); return; }
@@ -1345,13 +1343,15 @@ private:
     void typeValue(float x, float y) {
         if (typesTempo(x, y)) { askTempo(tempoBox()); return; }
         const int c = buttonAt(x, y) >= 0 ? -1 : ctlAt(x, y); if (c < 0 || ctls[c].t == Select) return;
-        endTyping(false); typing = ctls[c].p; isTyping = true; char t[64]; formatValue(typing, ins.synth.get(typing), t, sizeof t); const Box& b = ctls[c].b;
+        endTyping(false); typing = ctls[c].p; char t[64]; formatValue(typing, ins.synth.get(typing), t, sizeof t); const Box& b = ctls[c].b;
         const float mid = ctls[c].t == Ruler ? std::clamp(x, b.x + 36, b.x + b.w - 36) : b.x + b.w / 2;
-        inkFields(); win->typeStart(wideText(t), px(mid - 36), px(b.y + b.h - 22), px(72), px(22));
+        typeAt({mid - 36, b.y + b.h - 22, 72, 22}, wideText(t));
     }
+    static Box within(const Box& b) { return {b.x + 4, b.y + 2, b.w - 8, b.h - 4}; }
+    void typeAt(const Box& b, const std::wstring& t) { isTyping = true; typeBox = b; hurt(b); inkFields(); win->typeStart(t, px(b.x), px(b.y), px(b.w), px(b.h)); } // the system's box is one line high, in the middle of ours, which draw() fills (1.17: what one typed stood at its top)
     void endTyping(bool keep) {
         if (!isTyping) return;
-        isTyping = false; const std::wstring w = win->typeEnd(); if (naming) { if (keep) named(w); else naming = NotNaming; dirty(); return; }
+        isTyping = false; hurt(typeBox); const std::wstring w = win->typeEnd(); if (naming) { if (keep) named(w); else naming = NotNaming; dirty(); return; }
         const std::string t = ascii(w); float n; if (!keep) return;
         if (parseValue(typing, t.c_str(), n)) once(typing, n); else platform::beep();
     }
@@ -1984,6 +1984,7 @@ private:
             }
             if ((hints || noting() || naming) && inDamage(hintBox())) text(g, fit(hintText(), type::Body, hintBox().w), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
             if (inPage) { if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (editing == VBrowse) browserPage(g); else if (waveOpen()) editor(g); }
+            if (isTyping && inDamage(typeBox)) fill(g, typeBox, skin().field);
         }
     }
     bool all = true, rest = false; /* more has changed than a Mac let through */ std::vector<Box> damage; std::vector<uint32_t> looked; uint32_t seenOthers = 0, seenHint = 0;
@@ -2001,7 +2002,7 @@ private:
     Box eq{}, fxTile[kNumFx] = {}; int eqPick = 2; bool eqDrag = false, overEq = false; float eqOff[2] = {}, grabX = 0, lastMix[kNumFx] = {}; static constexpr int kSpecBars = 75; float spectrum[kSpecBars] = {}; uint32_t scopeSeen = 0, scopeTime = 0; bool quiet = true;
     float shown[NumParams] = {}; int rev = -1, hover = -1, drag = -1, editing = VBrowse; float dragV = 0, lastX = 0, lastY = 0, anchorX = 0, anchorY = 0;
     std::vector<Was> past, future, lost; bool fresh = false; int lastOnce = -1; uint32_t lastTime = 0; // lost: what Redo had before the newest step, until that step has changed something
-    Box out{}; float meter[2] = {}; int seenMeter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false; int naming = NotNaming; std::string saveTo, ownFile; std::wstring toast; uint32_t toastUntil = 0;
+    Box out{}; float meter[2] = {}; int seenMeter[2] = {}; bool hints = true; int typing = 0; bool isTyping = false; Box typeBox{}; int naming = NotNaming; std::string saveTo, ownFile; std::wstring toast; uint32_t toastUntil = 0;
     const Skin* look = &skin();
     bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls
     int laidModel = 0;    // the instrument the Synth and Presets pages are laid out for (1.11)

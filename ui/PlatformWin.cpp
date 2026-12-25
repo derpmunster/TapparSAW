@@ -56,17 +56,26 @@ public:
     void typeStart(const std::wstring& text, int x, int y, int w, int h) override {
         typeEnd(); box = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | (fieldBrush ? 0 : WS_BORDER) | ES_CENTER | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
         SetPropW(box, L"old", (HANDLE)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)boxProc));
-        font = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(box, WM_SETFONT, (WPARAM)font, 0); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
+        font = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(box, WM_SETFONT, (WPARAM)font, 0); oneLine(box, font, x, y, w, h); SendMessageW(box, EM_SETSEL, 0, -1); SetFocus(box);
+    }
+    void oneLine(HWND e, HFONT f, int x, int y, int w, int h) { // an edit box writes at its top: so it is one line high, in the middle of the panel's own field
+        if (!fieldBrush) return; HDC dc = GetDC(e); HGDIOBJ was = SelectObject(dc, f); TEXTMETRICW t; GetTextMetricsW(dc, &t); SelectObject(dc, was); ReleaseDC(e, dc); const int line = std::min((int)t.tmHeight, h); SetWindowPos(e, nullptr, x, y + (h - line) / 2, w, line, SWP_NOZORDER | SWP_NOACTIVATE);
     }
     std::wstring typeEnd() override { if (!box) return L""; HWND w = box; box = nullptr; wchar_t t[64]; GetWindowTextW(w, t, 64); giveBack(w); DestroyWindow(w); DeleteObject(font); return t; }
-    void searchStart(const std::wstring& text, int x, int y, int w, int h, const std::wstring& cue) override {
-        searchEnd(); search = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | (fieldBrush ? 0 : WS_BORDER) | ES_LEFT | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
+    void searchStart(const std::wstring& text, int x, int y, int w, int h, const std::wstring& words) override {
+        searchEnd(); cue = words; bare = text.empty(); search = CreateWindowExW(0, L"EDIT", text.c_str(), WS_CHILD | WS_VISIBLE | (fieldBrush ? 0 : WS_BORDER) | ES_LEFT | ES_AUTOHSCROLL, x, y, w, h, hwnd, nullptr, gInst, nullptr);
         SetPropW(search, L"old", (HANDLE)SetWindowLongPtrW(search, GWLP_WNDPROC, (LONG_PTR)searchProc));
         searchFont = CreateFontW(-h * 13 / 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, L"IBM Plex Sans Condensed Medium"); SendMessageW(search, WM_SETFONT, (WPARAM)searchFont, 0);
-        if (fieldBrush) { HDC dc = GetDC(search); HGDIOBJ was = SelectObject(dc, searchFont); TEXTMETRICW t; GetTextMetricsW(dc, &t); SelectObject(dc, was); ReleaseDC(search, dc); const int line = std::min((int)t.tmHeight, h); SetWindowPos(search, nullptr, x, y + (h - line) / 2, w, line, SWP_NOZORDER | SWP_NOACTIVATE); } // an edit box writes at its top: so it is one line high, in the middle of the panel's own field
-        SendMessageW(search, EM_SETSEL, 0, -1);
-        if (!cue.empty()) SendMessageW(search, 0x1501 /* EM_SETCUEBANNER */, TRUE, (LPARAM)cue.c_str());
+        oneLine(search, searchFont, x, y, w, h); SendMessageW(search, EM_SETSEL, 0, -1);
     }
+    // The words in the empty box are written here. Windows has a message for them, EM_SETCUEBANNER, but only in a program whose manifest asks for the newer controls, and a plugin lives in whatever program there is: until 1.16 such a host showed an empty box.
+    void showCue() {
+        if (cue.empty() || GetWindowTextLengthW(search)) return;
+        const bool caret = HideCaret(search); HDC dc = GetDC(search); HGDIOBJ was = SelectObject(dc, searchFont); SetBkMode(dc, TRANSPARENT); auto faint = [&](int k) { return ((fieldWords >> k & 255) * 3 + (fieldGround >> k & 255) * 2) / 5; };
+        SetTextColor(dc, fieldBrush ? RGB(faint(0), faint(8), faint(16)) : GetSysColor(COLOR_GRAYTEXT)); RECT r; GetClientRect(search, &r); r.left += LOWORD(SendMessageW(search, EM_GETMARGINS, 0, 0)); DrawTextW(dc, cue.c_str(), -1, &r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+        SelectObject(dc, was); ReleaseDC(search, dc); if (caret) ShowCaret(search);
+    }
+    void searched() { const bool now = !GetWindowTextLengthW(search); if (now != bare && !cue.empty()) InvalidateRect(search, nullptr, TRUE); bare = now; } // the first letter takes them away, the last one brings them back
     std::wstring searchText() const override { if (!search) return L""; wchar_t t[80]; GetWindowTextW(search, t, 80); return t; }
     void searchBlur() override { if (search) giveBack(search); }
     void searchEnd() override { if (!search) return; giveBack(search); DestroyWindow(search); search = nullptr; DeleteObject(searchFont); searchFont = nullptr; }
@@ -109,6 +118,7 @@ private:
                 EndPaint(hwnd, &ps); return 0;
             }
             case WM_ERASEBKGND: return 1;
+            case WM_COMMAND: if (search && (HWND)lp == search && HIWORD(wp) == EN_CHANGE) searched(); break;
             case WM_CTLCOLOREDIT: if (!fieldBrush) break; SetTextColor((HDC)wp, fieldWords); SetBkColor((HDC)wp, fieldGround); return (LRESULT)fieldBrush;
             case WM_TIMER: if (!canvas) RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN); ev.onTimer(); return 0;
             case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
@@ -141,7 +151,8 @@ private:
     static int keyOf(WPARAM k) { return k == VK_UP ? PanelEvents::Up : k == VK_DOWN ? PanelEvents::Down : k == VK_PRIOR ? PanelEvents::PageUp : k == VK_NEXT ? PanelEvents::PageDown : k == VK_RETURN ? PanelEvents::Enter : k == VK_ESCAPE ? PanelEvents::Escape : 0; }
     // Whoever has the keys when a box takes them gets them back: FL Studio's window, or this one in the app. Until 1.16 they fell to this window, and the host's space bar was dead until a click on the host.
     HWND before = nullptr;
-    static void took(HWND box, HWND from) { if (auto* p = (WinPanel*)GetWindowLongPtrW(GetParent(box), GWLP_USERDATA)) if (from != p->box && from != p->search) p->before = from; }
+    static WinPanel* of(HWND box) { return (WinPanel*)GetWindowLongPtrW(GetParent(box), GWLP_USERDATA); }
+    static void took(HWND box, HWND from) { if (auto* p = of(box)) if (from != p->box && from != p->search) p->before = from; }
     void giveBack(HWND from) { for (HWND w : {before, GetParent(hwnd), hwnd}) if (GetFocus() == from && IsWindowVisible(w)) SetFocus(w); } // where a click has taken them elsewhere, they stay there
     static LRESULT CALLBACK searchProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         auto old = (WNDPROC)GetPropW(w, L"old");
@@ -150,7 +161,8 @@ private:
         if (m == WM_KEYDOWN) if (const int k = keyOf(wp)) { PostMessageW(GetParent(w), WM_APP + 1, k, (LPARAM)w); return 0; }
         if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
         if (m == WM_NCDESTROY) RemovePropW(w, L"old");
-        return CallWindowProcW(old, w, m, wp, lp);
+        const LRESULT r = CallWindowProcW(old, w, m, wp, lp); if (m == WM_PAINT) if (auto* p = of(w); p && p->search == w) p->showCue();
+        return r;
     }
     static LRESULT CALLBACK boxProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         auto old = (WNDPROC)GetPropW(w, L"old");
@@ -168,7 +180,7 @@ private:
         canvas.reset(new Gdiplus::Bitmap(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits)); cw = w; ch = h;
     }
     void dropCanvas() { canvas.reset(); if (mem) { SelectObject(mem, old); DeleteDC(mem); mem = nullptr; } if (dib) { DeleteObject(dib); dib = nullptr; } cw = ch = 0; }
-    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr, search = nullptr; HFONT font = nullptr, searchFont = nullptr; HBRUSH fieldBrush = nullptr; COLORREF fieldWords = 0, fieldGround = 0; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas; HDC mem = nullptr; HBITMAP dib = nullptr; HGDIOBJ old = nullptr; int cw = 0, ch = 0;
+    PanelEvents& ev; HWND hwnd = nullptr, box = nullptr, search = nullptr; HFONT font = nullptr, searchFont = nullptr; std::wstring cue; bool bare = true; HBRUSH fieldBrush = nullptr; COLORREF fieldWords = 0, fieldGround = 0; bool tracking = false; std::unique_ptr<Gdiplus::Bitmap> canvas; HDC mem = nullptr; HBITMAP dib = nullptr; HGDIOBJ old = nullptr; int cw = 0, ch = 0;
 };
 std::unique_ptr<PanelWindow> PanelWindow::open(void* parent, int w, int h, PanelEvents& e) { return std::make_unique<WinPanel>((HWND)parent, w, h, e); }
 

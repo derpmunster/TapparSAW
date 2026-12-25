@@ -139,6 +139,7 @@ int main(int argc, char** argv) {
     AddVectoredExceptionHandler(1, crashed); { ULONG room = 1 << 16; SetThreadStackGuarantee(&room); } // room to tell of a full stack too
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* x) -> LONG { TerminateProcess(GetCurrentProcess(), x->ExceptionRecord->ExceptionCode); return EXCEPTION_EXECUTE_HANDLER; }); // and then the end, without a debugger that waits
     const char* dir = argc > 2 ? argv[2] : nullptr;
+    if (dir && getenv("GITHUB_ACTIONS")) { DEVMODEW d{}; d.dmSize = sizeof d; d.dmPelsWidth = 1920; d.dmPelsHeight = 1080; d.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT; printf("      a larger screen for the pictures: %ld\n", ChangeDisplaySettingsW(&d, 0)); } // GitHub's has 1024 x 768: what reaches over its edge is black in a picture
     printf("      heap flags %lx\n", heapFlags()); if (argc > 3) { DWORD k = atoi(argv[3]); RegSetKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Skin", REG_DWORD, &k, 4); }
     RegDeleteKeyValueA(HKEY_CURRENT_USER, "Software\\TapparSAW", "Keyboard"); // the plugins open without the keyboard until it is asked for
     { // what FL Studio writes when a controller is switched on in its MIDI settings
@@ -361,6 +362,10 @@ int main(int argc, char** argv) {
     { // the Presets page (1.11: the window opens on it): search, try a sound, Esc puts the old one back; arrows and Enter keep one
         auto all = [] { std::vector<int> v; for (int i = 0; i < plug->Info->NumParams; ++i) v.push_back(getp(i)); return v; }; const auto was = all();
         click(e, 414, 36); pump(40); HWND find = GetWindow(e, GW_CHILD); char cls[16] = ""; if (find) GetClassNameA(find, cls, 16); check(find && !_stricmp(cls, "EDIT") && GetFocus() != find, "clicking the preset name shows the Presets page, its search box without the keys");
+        { // the words in the empty box, and only there. Windows' own way needs a program with the newer controls in its manifest, which this one is not: Wine forgives that, a real Windows showed an empty box until 1.16
+          auto inked = [&](int from) { RECT r; GetClientRect(find, &r); HDC dc = GetDC(find); const COLORREF ground = GetPixel(dc, r.right - 2, r.bottom / 2); int n = 0; for (int y = 0; y < r.bottom; ++y) for (int x = from; x < r.right - 2; ++x) n += GetPixel(dc, x, y) != ground; ReleaseDC(find, dc); return n; };
+          pump(60); const int empty = inked(30); SendMessageA(find, WM_CHAR, 'z', 0); pump(60); const int one = inked(30); SendMessageA(find, WM_CHAR, 8, 0); pump(60); const int again = inked(30); RECT b, w; GetWindowRect(find, &b); GetWindowRect(e, &w); const float mid = (b.top + b.bottom) / 2.f - w.top;
+          printf("      the empty search box: %d dots of words, %d after a letter, %d without it, its middle at %.1f\n", empty, one, again, mid); check(empty > 200 && one == 0 && again == empty && std::fabs(mid - 123) < 1.6f, "the empty search box says what it is for, and stops when one types"); }
         shot(e, dir, "browser"); SetWindowTextA(find, "bass zither"); pump(120); shot(e, dir, "browser2"); click(e, 420, 163); pump(30); const auto tried = all(); check(tried != was, "a click on a preset in the list plays it");
         PostMessageA(find, WM_KEYDOWN, VK_ESCAPE, 0); pump(40); check(all() == was && GetWindow(e, GW_CHILD), "Esc brings back the sound from before, and the page stays");
         { auto called = [] { IStream* t; CreateStreamOnHGlobal(nullptr, TRUE, &t); plug->SaveRestoreState(t, TRUE); HGLOBAL hg; GetHGlobalFromStream(t, &hg); const std::string n((const char*)GlobalLock(hg) + 4 + 16); GlobalUnlock(hg); t->Release(); return n; };
@@ -441,7 +446,7 @@ int main(int argc, char** argv) {
         { // Save > New category..., then the name
           for (int k = 0; k < kCats + 2; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 569, 36); // My presets, the built-in categories, New category
           HWND box = GetWindow(e, GW_CHILD); bool ok = box != nullptr; if (box) { SetWindowTextW(box, L"Test Pads"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); }
-          box = GetWindow(e, GW_CHILD); ok &= box != nullptr; if (box) { SetWindowTextW(box, L"Glass Test"); shot(e, dir, "naming"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); }
+          box = GetWindow(e, GW_CHILD); ok &= box != nullptr; if (box) { RECT b, w; GetWindowRect(box, &b); GetWindowRect(e, &w); const float mid = (b.top + b.bottom) / 2.f - w.top; printf("      the box for a name: its middle at %.1f of the window, %d high\n", mid, (int)(b.bottom - b.top)); ok &= std::fabs(mid - 36) < 1.6f; SetWindowTextW(box, L"Glass Test"); shot(e, dir, "naming"); SendMessageA(box, WM_KEYDOWN, VK_RETURN, 0); pump(30); }
           std::string saved; { HANDLE h = CreateFileW((lib + L"\\Test Pads\\Glass Test.tapparsaw").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr); char b[65536]; DWORD k = 0; if (h != INVALID_HANDLE_VALUE) { ReadFile(h, b, sizeof b, &k, nullptr); CloseHandle(h); } saved.assign(b, k); }
           check(ok && !GetWindow(e, GW_CHILD) && saved.size() > 100 && saved.compare(saved.size() - 4, 4, "TSMT") == 0 && saved.find("Test Pads") != std::string::npos, "Save makes a new category and keeps the sound in it, category written inside");
           shot(e, dir, "saved"); }

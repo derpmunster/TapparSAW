@@ -24,7 +24,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **FL Studio:** an open window no longer slows it down while it is minimised, and the space bar works again at once after you have typed a value or a search.
 - **Axechops:** the Variance knob turns with the mouse.
 - **VST3:** patterns and echoes follow the song's tempo in programs that hand it over only when asked, as Steinberg's may, automation is followed exactly as you drew it, and a stop or panic button ends every note.
-- **Mac:** a value or a preset's name can be typed, and two fingers up turn a knob up.
+- **Mac:** a value or a preset's name can be typed, what stands in a text box can be read on a light Mac too, and two fingers up turn a knob up.
 - **Standalone app:** it plays again by itself when another program lets go of the audio output, and the Alt key no longer swallows the next note.
 - Saving asks before it replaces a preset of the same name, and a full disk never costs you one.
 

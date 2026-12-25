@@ -44,13 +44,27 @@ template <class Call> static void hand(PanelEvents* ev, Call call) { if (!ev) re
 - (void)quiet;
 @end
 
+// Marked letters and the caret come from a text view that the window lends to whichever box is in use, in the system's colours: on a light Mac a pale ground under our white letters, and a black caret on our dark field (until 1.16).
+// Ours while a box of ours has it, and what was there afterwards, because the host's own boxes may be lent the same one.
+struct Lent {
+    NSTextView* view; NSDictionary* marked; NSColor* caret; // all empty at first: Objective-C clears what it makes
+    void ink(NSTextField* f) {
+        NSTextView* t = (NSTextView*)[f currentEditor]; if (view || ![t isKindOfClass:[NSTextView class]] || ![f drawsBackground]) return;
+        view = [t retain]; marked = [[t selectedTextAttributes] retain]; caret = [[t insertionPointColor] retain]; [t setInsertionPointColor:[f textColor]];
+        [t setSelectedTextAttributes:[NSDictionary dictionaryWithObjectsAndKeys:[f textColor], NSBackgroundColorAttributeName, [f backgroundColor], NSForegroundColorAttributeName, nil]];
+    }
+    void back() { if (!view) return; if (marked) [view setSelectedTextAttributes:marked]; if (caret) [view setInsertionPointColor:caret]; [marked release]; [caret release]; [view release]; view = nil; marked = nil; caret = nil; }
+};
+
 // the box for typing a value
-@interface TAPPARSAW_FIELD : NSTextField { @public PanelEvents* ev; }
+@interface TAPPARSAW_FIELD : NSTextField { @public PanelEvents* ev; Lent lent; }
 @end
 @implementation TAPPARSAW_FIELD
+- (BOOL)becomeFirstResponder { const BOOL ok = [super becomeFirstResponder]; if (ok) lent.ink(self); return ok; }
+- (void)dealloc { lent.back(); [super dealloc]; }
 - (void)report:(NSNumber*)ok { hand(ev, [&](PanelEvents& p) { p.onTyped([ok boolValue]); }); }
 - (void)textDidEndEditing:(NSNotification*)n {
-    const int why = [[[n userInfo] objectForKey:@"NSTextMovement"] intValue]; [super textDidEndEditing:n];
+    const int why = [[[n userInfo] objectForKey:@"NSTextMovement"] intValue]; lent.back(); [super textDidEndEditing:n];
     [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:why == NSReturnTextMovement] afterDelay:0]; // not from inside its own event
 }
 - (void)cancelOperation:(id)sender { (void)sender; [self performSelector:@selector(report:) withObject:[NSNumber numberWithBool:NO] afterDelay:0]; }
@@ -58,9 +72,12 @@ template <class Call> static void hand(PanelEvents* ev, Call call) { if (!ev) re
 @end
 
 // the search box of the preset browser: stays open, hands the keys for moving to the panel
-@interface TAPPARSAW_SEARCH : NSTextField { @public PanelEvents* ev; }
+@interface TAPPARSAW_SEARCH : NSTextField { @public PanelEvents* ev; Lent lent; }
 @end
 @implementation TAPPARSAW_SEARCH
+- (BOOL)becomeFirstResponder { const BOOL ok = [super becomeFirstResponder]; if (ok) lent.ink(self); return ok; }
+- (void)dealloc { lent.back(); [super dealloc]; }
+- (void)textDidEndEditing:(NSNotification*)n { lent.back(); [super textDidEndEditing:n]; }
 - (void)report:(NSNumber*)k { hand(ev, [&](PanelEvents& p) { p.onKey([k intValue]); }); }
 - (BOOL)control:(NSControl*)c textView:(NSTextView*)t doCommandBySelector:(SEL)s {
     (void)c; (void)t; int k = 0;
@@ -175,13 +192,18 @@ public:
         static Gdiplus::FontFamily* const face = new Gdiplus::FontFamily(L"IBMPlexSansCond-Medium", kFontMedium, kFontMediumSize); NSFont* own = face->make(h * 13 / 22.f, false); [f setFont:own ? own : [NSFont systemFontOfSize:h * 12 / 22.]]; if (!inked) return;
         auto c = [](uint32_t v) { return Gdiplus::Color(255, v >> 16 & 255, v >> 8 & 255, v & 255).ns(); }; [f setTextColor:c(inkWords)]; [f setBackgroundColor:c(inkGround)]; [f setBordered:NO]; [f setBezeled:NO]; [f setDrawsBackground:YES]; [f setFocusRingType:NSFocusRingTypeNone];
     }
+    void oneLine(NSTextField* f, int x, int y, int w, int h) { if (!inked) return; const int line = std::min(h, (int)std::ceil([[f cell] cellSize].height)); [f setFrame:NSMakeRect(x, y + (h - line) / 2, w, line)]; } // in the middle of the panel's own field: it writes at its top
     void typeStart(const std::wstring& t, int x, int y, int w, int h) override {
-        typeEnd(); [view look]; box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); [box setDelegate:(id)box]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box];
+        typeEnd(); [view look]; box = [[TAPPARSAW_FIELD alloc] initWithFrame:NSMakeRect(x, y, w, h)]; box->ev = view->ev; ink(box, h); oneLine(box, x, y, w, h); [box setDelegate:(id)box]; [box setAlignment:NSCenterTextAlignment]; [box setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:box]; [[view window] makeFirstResponder:box];
         [[box currentEditor] selectAll:nil]; [NSObject cancelPreviousPerformRequestsWithTarget:box]; // not the box's own selectText:, which on a real Mac first ends the typing that has just begun. Until 1.16 it was there: the box closed at once, and no value or name could be typed
     }
     void searchStart(const std::wstring& t, int x, int y, int w, int h, const std::wstring& cue) override {
-        searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; ink(search, h); if (inked) { const int line = std::min(h, (int)std::ceil([[search cell] cellSize].height)); [search setFrame:NSMakeRect(x, y + (h - line) / 2, w, line)]; } // one line high, in the middle of the panel's own field
-        [search setStringValue:Gdiplus::nsText(t.c_str())]; if (!cue.empty()) [[search cell] setPlaceholderString:Gdiplus::nsText(cue.c_str())]; [view addSubview:search];
+        searchEnd(); search = [[TAPPARSAW_SEARCH alloc] initWithFrame:NSMakeRect(x, y, w, h)]; search->ev = view->ev; [search setDelegate:(id)search]; ink(search, h); oneLine(search, x, y, w, h);
+        [search setStringValue:Gdiplus::nsText(t.c_str())]; [view addSubview:search]; if (cue.empty()) return;
+        if (!inked) { [[search cell] setPlaceholderString:Gdiplus::nsText(cue.c_str())]; return; }
+        auto faint = [&](int k) { return (BYTE)(((inkWords >> k & 255) * 3 + (inkGround >> k & 255) * 2) / 5); }; // the system's own grey is for a white field: on a light Mac nobody could read it on ours (until 1.16)
+        NSDictionary* look = [NSDictionary dictionaryWithObjectsAndKeys:[search font], NSFontAttributeName, Gdiplus::Color(255, faint(16), faint(8), faint(0)).ns(), NSForegroundColorAttributeName, nil];
+        [[search cell] setPlaceholderAttributedString:[[[NSAttributedString alloc] initWithString:Gdiplus::nsText(cue.c_str()) attributes:look] autorelease]];
     }
     std::wstring searchText() const override { NSText* now = search ? [search currentEditor] : nil; return now ? wideOf([now string]) : search ? wideOf([search stringValue]) : L""; }
     void searchBlur() override { if (search && [search currentEditor] && [[view window] firstResponder] == [search currentEditor]) [view giveBack]; }

@@ -35,7 +35,7 @@ bash dev/ci.sh <run id>
 gh api repos/derpmunster/TapparSAW/releases --jq '.[] | select(.tag_name=="v<version>") | .assets[] | [.id, .name] | @tsv'
 gh api repos/derpmunster/TapparSAW/releases/assets/<id> -H 'Accept: application/octet-stream' > <name>
 ```
-The run refuses to touch a release that is already published: a new build after that needs a new version. The words on the release's page come from `dev/release-notes.md` (`@V@` becomes the version): put what is new in it before a release.
+The run refuses to touch a release that is already published: a new build after that needs a new version. The words on the release's page come from `dev/release-notes.md` (`@V@` becomes the version): put what is new in it before a release. They are short on purpose; 1.17's long list is `dev/run-117/changes-117.md`.
 
 ### The installers
 The owner, 2026-12-22: "Next versions for both synths, let's incorporate an installer and make it a core deliverable for all future builds." Since the version after 1.14.0 a release carries six files: `TapparSAW-<version>-Windows-Setup.exe`, `TapparSAW-<version>-Mac.pkg`, the two zips (for people who are kept from opening an installer, or who like to copy files themselves), the demo reel and its timings. **A release build that cannot make and test both installers makes no release.**
@@ -72,7 +72,7 @@ bash dev/fuzz/window.sh    # after any change to what the window says or does: t
 bash dev/fuzz/paint.sh     # after any change to what the window draws: the mouse over everything on every page and random work, drawn in parts, against a picture drawn whole; 85 s
 bash dev/fuzz/run.sh       # damaged files, odd sounds and tempos, random hands in the window and on Undo under the sanitizers, and the width of every hint; six minutes
 bash dev/fuzz/hosts.sh     # after any change to fl/ or vst3/: both between a careless host and the synth under the sanitizers, on Linux; two minutes, most of them building
-gh api -X POST repos/derpmunster/TapparSAW/actions/workflows/build.yml/dispatches -f ref=<branch> -f 'inputs[look]=["plain","walls"]'   # the window's tests alone on GitHub's real Windows: as they are, with a wall behind every piece of memory; "read" is Microsoft's own reading of the code
+gh api -X POST repos/derpmunster/TapparSAW/actions/workflows/build.yml/dispatches -f ref=<branch> -f 'inputs[look]=["plain","walls"]'   # the window's tests alone on GitHub's real Windows: as they are, with a wall behind every piece of memory; "read" is Microsoft's own reading of the code; "pictures" and "mac-pictures" print every page of the window, as a real Windows and a real Mac draw it, into the job's log for dev/logpics.py: look at them before a release, Wine and GNUstep forgive things that nobody forgives there
 bash dev/old.sh v1.16.0    # do projects of a published version play the same to the sample? a minute and a half. WILD=<seed> in front: a careless player instead, with overlaps, bend, wheel, pedal and automation (KINDS=511 too against versions before 1.16). `dev/bench/wild117.cpp` lets the same player loose on every preset of this version: does it burst, does it fall silent again?
 bash dev/arm.sh            # after any change to engine/Simd.h: does Apple's processor play what Intel plays? Every 8th preset on an ARM processor that qemu imitates, compared bit for bit
 bash dev/speed.sh v1.16.0  # is the synth lighter or heavier than that version? two minutes; on GitHub's Windows and on Apple Silicon: inputs[look]=["speed v1.16.0","mac-speed v1.16.0"]

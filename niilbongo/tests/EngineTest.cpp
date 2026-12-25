@@ -35,7 +35,7 @@ static float run(Drums& d, int n, bool* finite = nullptr) { // peak of n samples
 }
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0); // every line out at once, so a crash in CI still shows the last check that ran
-    const int sr = 48000;
+    static constexpr int sr = 48000;
     { // every factory pad sounds, stays finite and under the limiter's ceiling, and ends
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); bool finite = true, sounds = true, ends = true, under = true; int pads = 0;
         for (int k = 0; k < kNumFactoryKits; ++k) {
@@ -955,7 +955,7 @@ int main() {
     }
     { // 1.0.15, what trying the user's guide promise by promise found. "You can still turn any of them after choosing": in Dry the reverb's and the echo's level stood at 0, in Room and in three kits' Big the echo's, so a pad's
       // Room and Echo knobs did nothing there. "Pitch: the whole pad up or down": it left the noise and the metal of a pad where they were, and so did nothing on a pad made of those alone
-        const engine::FlushDenormals quick; char say[260]; constexpr int kRate = 48000;
+        const engine::FlushDenormals quick; char say[260]; static constexpr int kRate = 48000;
         auto made = [&](const Kit& k) { auto d = std::make_unique<Drums>(); d->setSampleRate(kRate); { std::lock_guard<std::mutex> g(d->edit); d->kit = k; } d->follow = false; d->makeReady(); return d; };
         auto hear = [](Drums& d, float seconds) { std::vector<float> x; float a[64], b[64]; float* o[2] = {a, b}; for (int i = 0; i < (int)(seconds * kRate / 64); ++i) { d.render(o, 1, 64); for (int j = 0; j < 64; ++j) x.push_back(a[j]), x.push_back(b[j]); } return x; };
         auto loudest = [](const std::vector<float>& x, float from, float to) { float top = 0; for (size_t i = 2 * (size_t)(from * kRate); i < 2 * (size_t)(to * kRate) && i < x.size(); ++i) top = std::max(top, std::fabs(x[i])); return 20 * std::log10(top + 1e-10f); };
@@ -984,7 +984,7 @@ int main() {
     }
     { // what comes after silence (1.0.15). NiilBongo rests while nothing sounds. It fell asleep before a long echo of a short, dry hit (a quarter note at 60 BPM), and the repeat came out with the next hit instead.
       // And what had changed meanwhile, the room of another kit or the echo's time, only began to move there when the next hit came
-        const engine::FlushDenormals quick; char say[240]; constexpr int kRate = 48000; const char* names[2] = {"room", "hall"};
+        const engine::FlushDenormals quick; char say[240]; static constexpr int kRate = 48000; const char* names[2] = {"room", "hall"};
         auto kitWith = [](int time, float size, int room, bool even) { Kit k; k.even = even; k.applyFx(2); k.room = room; Pad& p = k.pad[0]; Sound& l = p.layer[0]; l = Sound(); l.on = 1; l.tune = 900; l.pitch = 0; l.decay = .02f; l.vary = 0; // a tick, the same each time
             k.master[MRevSize] = size; k.master[MRevLevel] = room == 2 || time < 0 ? 1.f : 0.f; k.master[MDlyLevel] = time < 0 ? 0.f : .5f; k.master[MDlyTime] = (float)std::max(0, time); k.master[MDlyFeed] = .5f; k.master[MDlyPing] = 0; p.fx.reverb = time < 0 ? 1.f : 0.f; p.fx.delay = time < 0 ? 0.f : 1.f; return k; };
         auto made = [&](const Kit& k) { auto d = std::make_unique<Drums>(); d->setSampleRate(kRate); { std::lock_guard<std::mutex> g(d->edit); d->kit = k; } d->follow = false; d->setTempo(60); d->makeReady(); return d; };
@@ -1003,7 +1003,7 @@ int main() {
     }
     { // 1.0.15, Swell: "a slower start, so the hit fades in". Only what holds its level while it begins did so: 507 of the 789 pads rang from their first moment whatever the knob said. What is turned by hand now remembers
       // how it was made (turnAttack), and swells up to its strike
-        const engine::FlushDenormals quick; char say[260]; constexpr int kRate = 48000; constexpr float kBy = .2f; struct Heard { float start = 0, loud = 0; };
+        const engine::FlushDenormals quick; char say[260]; static constexpr int kRate = 48000; static constexpr float kBy = .2f; struct Heard { float start = 0, loud = 0; };
         const auto play = [&](const Kit& k, int pad, float seconds, bool shortNote = false) { auto d = std::make_unique<Drums>(); d->setSampleRate(kRate); { std::lock_guard<std::mutex> g(d->edit); d->bringIn(k); } d->grooveOn = false; const int note = (int)k.pad[pad].fx.note; d->tapNote(note, .9f);
             std::vector<float> x(((int)(seconds * kRate) + 255) / 256 * 256), other(x.size()); for (size_t i = 0; i < x.size(); i += 256) { if (shortNote && i == 1024) d->releaseNote(note); float* o[2] = {&x[i], &other[i]}; d->render(o, 1, 256); } for (size_t i = 0; i < x.size(); ++i) x[i] = .5f * (x[i] + other[i]); return x; };
         const auto look = [&](const std::vector<float>& x) { std::vector<double> e(x.size() / 240); for (size_t i = 0; i < e.size() * 240; ++i) e[i / 240] += x[i] * x[i]; double top = 0, m = 1e-20; for (size_t i = 0; i + 3 < e.size(); ++i) m = std::max(m, e[i] + e[i + 1] + e[i + 2] + e[i + 3]);

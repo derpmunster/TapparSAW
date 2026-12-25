@@ -53,6 +53,10 @@ int main() {
     const int moved = differ(quiet, hit), left = differ(quiet, after); printf("      pixels changed right after key Z: %d, three seconds later: %d\n", moved, left);
     check(moved > 200 && left < moved / 4, "key Z plays the first pad: it lights up and the meter moves, and both settle");
 
+    // 1.1.0: Alt pressed and let go alone. Windows then waited for the letter of a menu and swallowed the next key, and with it the next note. (Wine does not wait: only on a real Windows does this fail without the line for SC_KEYMENU in Standalone.cpp)
+    PostMessageW(panel, WM_SYSKEYDOWN, VK_MENU, 0x38 << 16 | 1 | 1 << 29); PostMessageW(panel, WM_SYSKEYUP, VK_MENU, (LPARAM)(0x38 << 16 | 1 | 3u << 30)); Sleep(400);
+    const auto still = picture(w); key(panel, 0x2C, true); Sleep(120); const int lit = differ(still, picture(w)); key(panel, 0x2C, false); Sleep(3000); printf("      pixels changed by Z after the Alt key: %d\n", lit); check(lit > 200, "a note right after the Alt key plays");
+
     key(panel, 0x39, true); key(panel, 0x39, false); Sleep(1500); const auto g1 = picture(w); Sleep(400); const auto g2 = picture(w);
     key(panel, 0x39, true); key(panel, 0x39, false); Sleep(5000); const auto g3 = picture(w); Sleep(400); const auto g4 = picture(w);
     printf("      pixels changing while the groove plays: %d, after Space again: %d\n", differ(g1, g2), differ(g3, g4));

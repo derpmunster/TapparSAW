@@ -72,8 +72,8 @@ int main() {
                 const std::string mine = root + "/Mine.niilbongo"; Kit back2; bool kept = saveKitFile(mine, house) && loadKitFile(mine, back2) && saveKit(back2) == saveKit(house); std::ifstream open(fs::u8path(mine), std::ios::binary); open.get();
                 check(kept && saveKitFile(mine, jazz) && loadKitFile(mine, back2) && saveKit(back2) == saveKit(jazz) && !fs::exists(fs::u8path(mine + ".new"), ec), "a kit is saved over an older one, also while another program reads it"); open.close();
 #ifndef _WIN32
-                rlimit was, small; getrlimit(RLIMIT_FSIZE, &was); small = was; auto* before = std::signal(SIGXFSZ, SIG_IGN); int lost = 0, said = 0; const auto size = (rlim_t)saveKitAll(house).size(); // a disk with less room than the kit needs
-                for (rlim_t room : {(rlim_t)0, (rlim_t)3000, size / 2, size - 1}) { small.rlim_cur = room; setrlimit(RLIMIT_FSIZE, &small); said += saveKitFile(mine, house); setrlimit(RLIMIT_FSIZE, &was); lost += !loadKitFile(mine, back2) || saveKit(back2) != saveKit(jazz); }
+                rlimit was, little; getrlimit(RLIMIT_FSIZE, &was); little = was; auto* before = std::signal(SIGXFSZ, SIG_IGN); int lost = 0, said = 0; const auto size = (rlim_t)saveKitAll(house).size(); // a disk with less room than the kit needs
+                for (rlim_t room : {(rlim_t)0, (rlim_t)3000, size / 2, size - 1}) { little.rlim_cur = room; setrlimit(RLIMIT_FSIZE, &little); said += saveKitFile(mine, house); setrlimit(RLIMIT_FSIZE, &was); lost += !loadKitFile(mine, back2) || saveKit(back2) != saveKit(jazz); }
                 std::signal(SIGXFSZ, before); char say[160]; std::snprintf(say, sizeof say, "on a full disk the kit that was there stays, and saving says that it failed (%d of 4 lost, %d of 4 said to be saved)", lost, said); check(!lost && !said, say);
 #endif
             }
@@ -294,7 +294,7 @@ int main() {
                 for (int b = 0, n = (int)(48000 * 480 / d->groove.bpm / 480); b < n; ++b) { d->render(o, 1, 480); for (int i = 0; i < 480; ++i) for (float x : {l[i], r[i]}) { if (!wet) { dry.push_back(x); drums += x * x; } else { const double y = x - dry[at++]; room += y * y; } } } }
             return (float)(10 * std::log10((room + 1e-12) / (drums + 1e-12))); };
         float most = -99, mellow = -99; bool grows = true; int at = 0;
-        for (int k = 0; k < kNumFactoryKits; ++k) { const float mix = space(k, 2, .5f), small = space(k, 1, .5f), big = space(k, 3, .5f); if (mix > most) most = mix, at = k; mellow = std::max(mellow, space(k, 2, 0)); grows &= small > mix + 1 && big > small + 1; }
+        for (int k = 0; k < kNumFactoryKits; ++k) { const float mix = space(k, 2, .5f), little = space(k, 1, .5f), big = space(k, 3, .5f); if (mix > most) most = mix, at = k; mellow = std::max(mellow, space(k, 2, 0)); grows &= little > mix + 1 && big > little + 1; }
         std::printf("      the most room in Mix: %s, %.1f dB under the drums; at AGGRO 0 %.1f\n", factoryKit(at).name, most, mellow);
         check(most < -22 && mellow < -18, "Mix is a dry mix in every kit, with AGGRO all the way down too"); check(grows, "Room has more space than Mix in every kit, and Big more than Room");
     }

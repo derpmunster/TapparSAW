@@ -144,6 +144,7 @@ private:
             // 1.1.0: a keyboard that is pulled out and put back within the 2 s between two looks, or that slept with the computer, is on the list as before, but what was opened may be dead
             case WM_DEVICECHANGE: SetTimer(h, 3, 300, nullptr); break;
             case WM_POWERBROADCAST: if (wp == PBT_APMRESUMEAUTOMATIC) SetTimer(h, 4, 1500, nullptr); break; // everything is opened anew
+            case WM_SYSCOMMAND: if ((wp & 0xFFF0) == SC_KEYMENU && !lp) return 0; break; // 1.1.0: Alt pressed and let go alone. There is no menu to open, but Windows waited for its letter, and the next key played nothing
             case WM_EXITSIZEMOVE: { RECT r; if (!IsIconic(h) && GetWindowRect(h, &r)) { platform::remember("App x", r.left); platform::remember("App y", r.top); } break; }
             case WM_CLOSE: case WM_ENDSESSION:
                 if (m == WM_ENDSESSION && !wp) return 0;

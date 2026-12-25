@@ -55,7 +55,7 @@ struct Paper : PanelWindow {
     static Paper* last; static int here; // the window that is used now, and how many there are
     void paint() { for (const Area& a : to.onPaint(page, fresh)) if (a.w < 0 || a.h < 0) fault("it says it drew less than nothing"); fresh = false; if (Gdiplus::lost) { Gdiplus::lost = 0; fault("something is drawn at a place that doesn't exist"); } }
     void* native() const override { return (void*)this; } void redraw() override {} void redrawArea(const Area& a) override { if (a.w < 0 || a.h < 0 || a.w > 20000 || a.h > 20000) fault("an odd area to draw"); }
-    void capture(bool on) override { held = on; } void cursor(Cursor) override {} void resize(int, int) override { fresh = true; }
+    void capture(bool on) override { const bool was = held; held = on; if (was) to.onUp(true); } /* as Windows does: a window that gives the mouse back is told at once that it is gone, and so is one that takes it a second time */ void cursor(Cursor) override {} void resize(int, int) override { fresh = true; }
     static void leaves(const std::vector<MenuItem>& m, std::vector<const MenuItem*>& out) { for (auto& i : m) if (i.separator || i.grayed) continue; else if (!i.sub.empty()) leaves(i.sub, out); else out.push_back(&i); }
     int popup(const std::vector<MenuItem>& m, int, int) override { meanwhile(); if (gone()) return 0; std::vector<const MenuItem*> v; leaves(m, v); if (v.empty() || chance(.15f)) { note("  a menu, closed"); return 0; } const MenuItem* i = v[pick((int)v.size())]; if (chance(.5f)) { std::vector<const MenuItem*> l; for (auto* m : v) if (ofTheLibrary(m->text)) l.push_back(m); if (!l.empty()) i = l[pick((int)l.size())]; } note("  a menu: %d \"%s\"", i->id, std::string(i->text.begin(), i->text.end()).c_str()); replaces |= i->text == L"Replace it"; names = ofTheLibrary(i->text); return i->id; }
     void typeStart(const std::wstring& t, int, int, int, int) override { typing = true; typed = t; note("  a box to type in opens"); } std::wstring typeEnd() override { if (!typing) return L""; typing = false; const bool name = names; names = false; return chance(.8f) ? name ? someName() : someText() : typed; }
@@ -74,8 +74,10 @@ static void hands() {
     Paper* w = Paper::last; if (!w) return; const int a = pick(83); float x, y; place(x, y); const bool shift = chance(.15f), ctrl = chance(.1f);
     if (chance(.06f)) { x = 300 * DrumPanel::scale(); y = 32 * DrumPanel::scale(); } // the kit's name opens the menu of kits; a pad of the first row, with a right click, the pad's own
     else if (a >= 55 && a < 63 && chance(.5f)) { x = (70 + 116 * pick(4)) * DrumPanel::scale(); y = 458 * DrumPanel::scale(); }
-    if (a < 55) { const bool twice = chance(.1f); note("click at %.0f %.0f%s%s%s", x, y, shift ? " shift" : "", ctrl ? " ctrl" : "", twice ? " twice" : ""); w->to.onDown(x, y, shift, ctrl, twice);
-        if (chance(.45f)) for (int i = 1 + pick(6); i > 0 && Paper::last == w; --i) { if (chance(.3f)) x = unit() * 1700 - 300, y = unit() * 1300 - 300; else x += pick(81) - 40, y += pick(121) - 60; note("  moves to %.0f %.0f", x, y); w->to.onMove(x, y, chance(.1f)); if (chance(.2f)) outside(); }
+    if (a < 55) { const bool twice = chance(.1f), middle = chance(.04f), alt = middle || chance(.08f); note("click at %.0f %.0f%s%s%s%s", x, y, shift ? " shift" : "", ctrl ? " ctrl" : "", twice ? " twice" : "", middle ? " with the middle button" : alt ? " alt" : "");
+        if (alt) { const bool done = w->to.onReset(x, y); if (Paper::last != w && !done) fault("a window that is closed wants the click after all"); if (done || middle || Paper::last != w) return; }
+        w->to.onDown(x, y, shift, ctrl, twice);
+        if (chance(.45f)) for (int i = 1 + pick(6); i > 0 && Paper::last == w; --i) { if (chance(.3f)) x = unit() * 1700 - 300, y = unit() * 1300 - 300; else x += pick(81) - 40, y += pick(121) - 60; note("  moves to %.0f %.0f", x, y); w->to.onMove(x, y, chance(.1f)); if (chance(.2f)) outside(); if (Paper::last == w && chance(.04f)) { note("  something else takes the mouse"); w->capture(false); } }
         if (Paper::last == w) w->to.onUp(); }
     else if (a < 63) { note("right click at %.0f %.0f", x, y); w->to.onRight(x, y); }
     else if (a < 72) { const float n = (pick(9) - 4) * (chance(.2f) ? .25f : 1.f); note("wheel %.2f at %.0f %.0f", n, x, y); w->to.onWheel(x, y, n, shift); }

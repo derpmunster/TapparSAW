@@ -35,6 +35,7 @@ static void pump(double s) { [[NSRunLoop currentRunLoop] runUntilDate:[NSDate da
 - (BOOL)isDirectionInvertedFromDevice { return natural; } // the Mac's "natural" scrolling, on from the start: it turns every number round
 - (NSUInteger)modifierFlags { return held; }
 - (NSUInteger)momentumPhase { return rolls; }
+- (NSInteger)buttonNumber { return 2; } // the middle button
 @end
 @interface Dragged : NSObject { @public NSPasteboard* board; }
 @end
@@ -96,6 +97,12 @@ int main(int argc, char** argv) {
           const bool open = box(); if (open) [box() setStringValue:[NSString stringWithUTF8String:text]]; click(tabAt(2).x, tabAt(2).y); return open; };
       const PadFx was = d.kit.pad[2].fx; const bool pan = type(1, "30% left"), cutoff = type(8, "1,5"); const PadFx now = d.kit.pad[2].fx; type(8, "450");
       check(pan && cutoff && std::fabs(now.pan + .3f) < 1e-4f && std::fabs(now.cutoff - 1500) < 1 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < .5f, "values typed into knobs are read as the knobs show them, with a point or a comma"); d.kit.pad[2].fx = was; }
+    { // 1.1.0: a hand on a knob, as FL Studio's own knobs take it. Command and a drag for fine steps, Option and a click or the middle button to set it back; Command and a click still opens the box
+      const PadFx was = d.kit.pad[2].fx; const NSPoint k = knobAt(1); float& pan = d.kit.pad[2].fx.pan; auto drag = [&](NSUInteger first, NSUInteger second) { pan = 0; [v mouseDown:ev(NSLeftMouseDown, k.x, k.y, first, 1)]; for (int i = 1; i <= 34; ++i) [v mouseDragged:ev(NSLeftMouseDragged, k.x, k.y - i, i <= 17 ? first : second, 1)]; [v mouseUp:ev(NSLeftMouseUp, k.x, k.y - 34, second, 1)]; return box() ? 9 : pan; };
+      const float plain = drag(0, 0), command = drag(NSCommandKeyMask, NSCommandKeyMask), shift = drag(NSShiftKeyMask, NSShiftKeyMask), late = drag(0, NSShiftKeyMask), early = drag(NSCommandKeyMask, 0); printf("      a drag of 34 points: %.3f, with Command %.3f, with Shift %.3f, with Shift from the middle %.3f, with Command to the middle %.3f\n", plain, command, shift, late, early);
+      check(std::fabs(plain - .4f) < .004f && std::fabs(command - .0667f) < .004f && std::fabs(shift - .0667f) < .004f && std::fabs(late - .2333f) < .004f && std::fabs(early - .2333f) < .004f, "a knob follows the hand: Shift or Command is six times finer, also from the middle of a drag, and nothing jumps");
+      pan = .5f; [v mouseDown:ev(NSLeftMouseDown, k.x, k.y, NSAlternateKeyMask, 1)]; [v mouseUp:ev(NSLeftMouseUp, k.x, k.y, NSAlternateKeyMask, 1)]; const bool option = pan == 0 && !box(); Wheel* m = [[[Wheel alloc] init] autorelease]; m->at = [v convertPoint:k toView:nil]; pan = .5f; [v otherMouseDown:(NSEvent*)m]; const bool middle = pan == 0;
+      check(option && middle, "Option and a click or the middle button set a knob back"); d.kit.pad[2].fx = was; }
     { const Pad was = d.kit.pad[2]; click(520, 86); const bool open = box(); std::string dots, fits; for (int i = 0; i < 40; ++i) { dots += "\xC3\xA4"; if (i < 11) fits += "\xC3\xA4"; } if (open) [box() setStringValue:[NSString stringWithUTF8String:dots.c_str()]]; click(tabAt(2).x, tabAt(2).y);
       check(open && fits == d.kit.pad[2].name && [NSString stringWithUTF8String:d.kit.pad[2].name] != nil, "a name too long for a pad ends with a whole letter"); d.kit.pad[2] = was; }
     // The box as a person uses it: it waits with its text marked, what is typed goes over it, Return takes it and Esc doesn't. Until 1.0.14 it closed by itself on a real Mac, as soon as it had opened.

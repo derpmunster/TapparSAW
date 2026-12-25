@@ -215,7 +215,8 @@ public:
 
     // ---------- events ----------
     void onTimer() override { event([&] { tick(); }); }
-    void onUp() override { event([&] { up(); }); }
+    void onUp(bool lost) override { event([&] { up(lost); }); }
+    bool onReset(float x, float y) override { bool had = true; event([&] { had = reset(x / scale(), y / scale()); }); return had; } // had stays true when the window is closed in here: nobody may touch it then
     void onLeave() override { event([&] { if (hover >= 0) { hurtHover(); hover = -1; hurt(hintBox); show(); } }); }
     void onWheel(float x, float y, float steps, bool fine) override { event([&] { wheel(x / scale(), y / scale(), steps, fine); }); }
     std::vector<Area> onPaint(Graphics& g, bool fresh) override { std::vector<Area> a; event([&] { a = paint(g, fresh); }); return a; }
@@ -242,20 +243,21 @@ public:
         seenValue[c] = v; if ((int)c == hover) hurt(hintBox); if ((int)c != grab) { hurt(ctls[c].cell); if (ctls[c].of != OfAggro && ctls[c].of != OfMaster) waveDirty = true; } } }
     void shows(int c) { if ((size_t)c < seenValue.size() && seenValue[c] != *value(c)) seenValue[c] = (float)kUnknown * 1e6f; } // whoever draws a knob's value: the knob itself, or the line at the bottom
     void onDown(float x, float y, bool, bool ctrl, bool twice) override { event([&] { down(x / scale(), y / scale(), ctrl, twice); }); }
-    void onMove(float x, float y, bool shift) override { event([&] { move(x / scale(), y / scale(), shift); }); }
+    void onMove(float x, float y, bool fine) override { event([&] { move(x / scale(), y / scale(), fine); }); }
     void onRight(float x, float y) override { event([&] { right(x / scale(), y / scale()); }); }
     void onDrop(const std::string& path) override { event([&] {
         std::error_code ec; if (!handedOut().empty() && fs::equivalent(fs::u8path(path), fs::u8path(handedOut()), ec)) return; // 1.0.14: a drag that was let go before it left the window. Until then a message came, that this is no kit
         endTyping(false); openFile(path, true); }); }
     void onTyped(bool accepted) override { event([&] { endTyping(accepted); }); }
+    bool busy() const { return grab >= 0 || waits >= 0 || grabPad >= 0 || grabWave || grabGroove; } // the mouse holds something
     void down(float x, float y, bool ctrl, bool twice) {
-        told = false; if (typing != NoTyping) { endTyping(true); if (told) return; } // a message has been shown: this click is long over
+        if (busy()) up(true); /* 1.1.0: the end of a drag gets lost when something else takes the mouse */ told = false; if (typing != NoTyping) { endTyping(true); if (told) return; } // a message has been shown: this click is long over
         downX = x; downY = y; moved = false;
         if (const int c = ctlAt(x, y); c >= 0) {
             if (ctls[c].kind == Switch) { setReal(c, *value(c) > .5f ? 0.f : 1.f); return; }
-            if (ctrl) { typeValue(c); return; }
+            if (ctrl) { waits = c; win->capture(true); return; } // 1.1.0: a click types a value, a drag turns in fine steps, as FL Studio's own knobs do. Until then the box opened at once
             if (twice) { setReal(c, defaultOf(c)); return; }
-            grab = c; grabStart = toNorm(field(c), *value(c)); if (const int p = param(c); p >= 0) host.beginEdit(p); win->capture(true); return;
+            take(c); win->capture(true); return;
         }
         if (const int p = padAt(x, y); p >= 0) {
             const Box b = padBox(p); const int index = bank * kPadsPerBank + p;
@@ -268,29 +270,36 @@ public:
         if (grooveBox.has(x, y)) { if (d.groove.count) { grabGroove = true; win->capture(true); } else grooveMenu(); return; }
         for (int i = 0; i < kNumBtns; ++i) if (shown(i) && btn[i].has(x, y)) { press(i); return; }
     }
-    void move(float x, float y, bool shift) {
-        if (grab >= 0) { const SoundField& f = field(grab); const float per = f.steps ? f.steps * std::clamp(300.f / f.steps, 3.f, 24.f) : 170; /* 1.1.0: 24 pixels a step where there are few, never under 3 (the more steps a knob had, the fewer pixels the whole of it took) */ set(grab, std::clamp(grabStart + (downY - y) / (shift ? per * 6 : per), 0.f, 1.f)); return; }
+    void take(int c) { grab = c; grabAt = toNorm(field(c), *value(c)); lastY = downY; if (const int p = param(c); p >= 0) host.beginEdit(p); } // whoever calls it holds the mouse, once: Windows tells a window that takes it a second time that it has lost it
+    void move(float x, float y, bool fine) {
+        if (waits >= 0) { if (std::hypot(x - downX, y - downY) < 3) return; const int c = waits; waits = -1; take(c); }
+        if (grab >= 0) { const SoundField& f = field(grab); const float per = f.steps ? f.steps * std::clamp(300.f / f.steps, 3.f, 24.f) : 170; /* 1.1.0: 24 pixels a step where there are few, never under 3 (the more steps a knob had, the fewer pixels the whole of it took) */ grabAt = std::clamp(grabAt + (lastY - y) / (fine ? per * 6 : per), 0.f, 1.f); lastY = y; /* bit by bit: until 1.1.0 the whole way so far counted anew when Shift was pressed or let go in the middle of a drag, and the knob jumped */ set(grab, grabAt); return; }
         if (grabPad >= 0) { if (std::fabs(x - downX) + std::fabs(y - downY) > 10) { moved = true; win->cursor(PanelWindow::Move); const int over = padAt(x, y); const int to = over >= 0 ? bank * kPadsPerBank + over : -1; if (to != dropPad) { if (dropPad >= 0) hurt(padBox(dropPad % kPadsPerBank)); dropPad = to; if (to >= 0) hurt(padBox(over)); show(); } } return; }
         if (grabWave) { if (std::fabs(x - downX) + std::fabs(y - downY) > 6) { grabWave = false; win->capture(false); dragOut(); } return; }
         if (grabGroove) { if (std::fabs(x - downX) + std::fabs(y - downY) > 6) { grabGroove = false; win->capture(false); dragGroove(); } return; }
         int h = -1; if (const int c = ctlAt(x, y); c >= 0) h = c; else if (const int p = padAt(x, y); p >= 0) h = 1000 + p; else if (waveBox.has(x, y)) h = 3000; else if (grooveBox.has(x, y)) h = 3001; else for (int i = 0; i < kNumBtns; ++i) if (shown(i) && btn[i].has(x, y)) h = 2000 + i;
         if (h != hover) { hurtHover(); hover = h; hurtHover(); hurt(hintBox); win->cursor(h >= 0 && h < 1000 ? PanelWindow::Hand : h == 3000 || (h == 3001 && d.groove.count) ? PanelWindow::Move : PanelWindow::Arrow); show(); }
     }
-    void up() {
-        win->capture(false);
+    void up(bool lost) { // lost: something else has taken the mouse, the button may still be down
+        const int c = waits; waits = -1; win->capture(false);
         if (grab >= 0) { if (const int p = param(grab); p >= 0) host.endEdit(p); hurt(ctls[grab].cell); grab = -1; show(); }
         if (grabPad >= 0) { if (moved && dropPad >= 0 && dropPad != grabPad) swapPads(grabPad, dropPad); if (dropPad >= 0) hurt(padBox(dropPad % kPadsPerBank)); grabPad = dropPad = -1; win->cursor(PanelWindow::Arrow); show(); }
-        grabWave = grabGroove = false;
+        grabWave = grabGroove = false; if (c >= 0 && !lost) typeValue(c);
+    }
+    // Alt and a click or the middle button (1.1.0). False: nothing here has a value, and Alt means nothing
+    bool reset(float x, float y) {
+        if (busy()) return true; told = false; if (typing != NoTyping) { endTyping(true); if (told) return true; }
+        const int c = ctlAt(x, y); if (c < 0) return false; setReal(c, defaultOf(c)); return true;
     }
     void right(float x, float y) {
-        told = false; if (typing != NoTyping) { endTyping(true); if (told) return; } // 1.1.0: as a click does. Until then the box stayed open, and a name typed for one pad went to the next that was right-clicked
+        if (busy()) return; told = false; if (typing != NoTyping) { endTyping(true); if (told) return; } // 1.1.0: as a click does. Until then the box stayed open, and a name typed for one pad went to the next that was right-clicked
         if (const int c = ctlAt(x, y); c >= 0) { const int p = param(c); if (p < 0 || !wait([&] { return host.paramMenu(p, *win, (int)(x * scale()), (int)(y * scale())); })) { std::vector<MenuItem> m = {{1, L"Reset to default"}, {2, L"Type a value"}}; m[1].grayed = ctls[c].kind == Switch || field(c).steps > 0; const int r = popup(m, (int)(x * scale()), (int)(y * scale())); if (r == 1) setReal(c, defaultOf(c)); else if (r == 2) { typeValue(c); return; } } dirty(); return; }
         if (const int p = padAt(x, y); p >= 0) { select(bank * kPadsPerBank + p); padMenu((int)(x * scale()), (int)(y * scale())); return; }
         for (int c = 0; c < 16; ++c) if (tab == TabFlair && btn[BFlairCell + c].has(x, y)) { flairStep(c, -1); return; }
         for (int l = 0; l < kLayers; ++l) if (tab == TabSound && btn[BLayer + l].has(x, y)) { layer = l; layerMenu((int)(x * scale()), (int)(y * scale())); return; }
     }
     void wheel(float x, float y, float steps, bool fine) {
-        const int c = ctlAt(x, y); if (c < 0) return; const SoundField& f = field(c);
+        const int c = ctlAt(x, y); if (c < 0 || busy()) return; const SoundField& f = field(c);
         if (f.steps) { // 1.1.0: a touchpad sends parts of a step. They add up; one by one they were rounded away, and the knob stood still
             const uint32_t now = platform::ticks(); if (c != wheelOn || now - wheelAt > 700 || steps * wheelRest < 0) wheelRest = 0; wheelOn = c; wheelAt = now;
             wheelRest += steps; steps = std::trunc(wheelRest + (wheelRest < 0 ? -.01f : .01f)); wheelRest -= steps; if (!steps) return; }
@@ -408,7 +417,7 @@ private:
               for (auto& l : pad().layer) if (l.on > .5f) l.f()[ctls[c].field] = std::clamp(l.f()[ctls[c].field] + by, f.lo, f.hi); }
             host.stateChanged(); // 1.1.0: after the lock is given back. A host may save the project at once, and that needs the lock too
         }
-        else if (const int p = param(c); p >= 0) { const bool whole = grab != c; if (whole) host.beginEdit(p); host.edit(p, toNorm(f, real)); if (whole) host.endEdit(p); } /* 1.0.14: a typed value, a double click and Reset are whole edits too, with a beginning and an end; while a knob is dragged, the drag is the edit */ else { const Sound was = sound(); *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); host.stateChanged(); }
+        else if (const int p = param(c); p >= 0) { const bool whole = grab != c; if (whole) host.beginEdit(p); host.edit(p, toNorm(f, real)); if (whole) host.endEdit(p); } /* 1.0.14: a typed value, a double click and Reset are whole edits too, with a beginning and an end; while a knob is dragged, the drag is the edit */ else { const Sound was = sound(); *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); else if (ctls[c].of == OfSound && !plays(Bronze)) sound().pitch = std::min(sound().pitch, kSoundFields[8].hi); /* 1.1.0: a cymbal's number goes on past the 48 semitones of the others, and only a project opened again had the Pitch in its range */ host.stateChanged(); }
         if (ctls[c].of == OfSound && (ctls[c].field == 0 || ctls[c].field == 8)) hurt(kPage); // another model: some knobs change their names
         if (ctls[c].of == OfPad && (ctls[c].field == 17 || ctls[c].field == 19)) { hurt(btn[BOut]); hurt(padBox(sel % kPadsPerBank)); } // the output or the note: the button and the pad's line say it too
         noteKnobs(); waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();
@@ -1083,12 +1092,21 @@ private:
         if (hover == 2000 + BRedo) return L"Redo: brings back what Undo took away.";
         if (hover == 2000 + BKit) return L"Kits: 15 drum kits, 8 percussion kits and your own, in categories.\nDrop a kit, category or sound file on the window to add it.";
         if (hover == 2000 + BName) return L"The selected pad. Click to rename it.";
+        if (hover == 2000 + BPrev || hover == 2000 + BNext) return std::wstring(hover == 2000 + BPrev ? L"The kit before this one." : L"The next kit.") + L"\nUndo brings back the one you had, with everything you changed in it."; // 1.1.0: every button has a line of its own
+        if (hover == 2000 + BMenu) return std::wstring(L"The menu: ") + (host.standalone() ? L"the sound output and the MIDI keyboard, " : L"") + L"Undo, the notes the pads answer to,\nevery pad as a WAV file, the look and the size of the window.";
+        if (hover == 2000 + BQuick) return L"Quick: what you most often change about a pad, on knobs named for what they do.\nAGGRO and the FX states beside them are for the whole kit.";
+        if (hover == 2000 + BSound) return L"Sound: how the selected pad makes its sound, layer by layer.\nEvery pad has up to four layers.";
+        if (hover == 2000 + BPadTab) return L"Pad: what counts for the whole pad, all its layers together:\nlevel, pan, tuning, filter, punch, tone, its reverb and echo, its output and its note.";
+        if (hover == 2000 + BMaster) return L"Master: the kit's reverb, echo, compressor, tape and volume.\nThe effects are kept in the FX state you are in.";
+        if (hover == 2000 + BMute) return L"Mute: the selected pad stays silent until you click here again.";
+        if (hover == 2000 + BSolo) return L"Solo: only pads with Solo on are heard.\nClick again to hear the others.";
+        if (hover == 2000 + BLayerOn) return L"Switches this layer of the pad on or off.\nPick a layer with 1, 2, 3 and 4 beside it.";
         if (hover >= 2000 + BLayer && hover < 2000 + BLayer + kLayers) return L"Up to four layers for each pad, each with its own sound and velocity range.\nRight-click to copy, paste or split the velocity evenly.";
         if (hover >= 2000 + BBank && hover < 2000 + BBank + kBanks) return L"Four banks of 16 pads. Bank A plays notes " + noteName(kFirstNote) + L" to " + noteName(kFirstNote + 15) + L",\nB, C and D the next 16 notes each.";
 #ifdef __APPLE__
-        return L"Drag a knob up or down. Shift is finer, a double-click resets.\nCommand+click types a value. Bank A plays the notes from " + noteName(kFirstNote) + L" up.";
+        return L"Drag a knob up or down. Shift or Command is finer, a double-click or Option+click sets it back.\nCommand+click types a value. Bank A plays the notes from " + noteName(kFirstNote) + L" up.";
 #else
-        return L"Drag a knob up or down. Shift is finer, a double-click resets.\nCtrl+click types a value. Bank A plays the notes from " + noteName(kFirstNote) + L" up.";
+        return L"Drag a knob up or down. Shift or Ctrl is finer, a double-click or Alt+click sets it back.\nCtrl+click types a value. Bank A plays the notes from " + noteName(kFirstNote) + L" up.";
 #endif
     }
     void tidyDamage() { // many small changes at once cost more than one larger one
@@ -1149,9 +1167,9 @@ private:
     std::map<int, std::unique_ptr<Font>> fonts; std::unique_ptr<StringFormat> formats[3];
 #endif
     std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = kUnknown, seenGroove = -1, seenTempo = kUnknown, seenGoing = kUnknown; bool grabGroove = false;
-    int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping; std::wstring typeWas;
+    int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, waits = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping; std::wstring typeWas;
     std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0; uint32_t turnedAt[kNumParams] = {}, handAt = 0; /* when a knob that the host knows, and anything at all, was last changed here */
-    float grabStart = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0, wheelRest = 0; int wheelOn = -1; uint32_t wheelAt = 0; bool moved = false, grabWave = false, waveDirty = true; uint32_t waveAt = 0;
+    float grabAt = 0, lastY = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0, wheelRest = 0; int wheelOn = -1; uint32_t wheelAt = 0; bool moved = false, grabWave = false, waveDirty = true; uint32_t waveAt = 0;
     std::vector<float> wave; static inline Pad clip; static inline Sound layerClip; static inline bool haveClip = false, haveLayer = false; // 1.1.0: one clipboard for every window, so a pad copied in one NiilBongo can be pasted into another
     bool all = true; std::vector<Box> damage; size_t asked = 0; // how many of them the system knows of
 #ifdef _WIN32

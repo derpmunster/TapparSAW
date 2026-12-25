@@ -28,6 +28,8 @@ The window and your host
 - **After typing, the keys belong to your music program again.** Type a value or a name, and the space bar plays and stops the song at once, without a click on the host first. Windows and Mac.
 - **All open windows match.** With several NiilBongos open, a look or a window size picked in one is taken over by the others at once.
 - **A controller's panic button** (MIDI's "all sound off") stops everything that NiilBongo plays, its own groove too, in FL Studio and in the standalone app. FL Studio's hint bar names the kit that a controller's buttons pick.
+- **Knobs that turn the way FL Studio's own do.** Hold Ctrl and drag for fine steps, as with Shift (on a Mac Command or Shift). Alt+click (Option+click on a Mac) or the middle mouse button sets a knob back, as a double-click does. Ctrl+click still opens a box to type in. Press or let go of Shift in the middle of a drag, and the knob goes on from where it is; until now it jumped.
+- **The line at the bottom speaks of every button**, also of the arrows beside the kit's name, the tabs, Mute, Solo and Layer on.
 - **Knobs with steps go one step at a time**, however many they have: Model, Note, Output, Filter and the rest.
 - **Two fingers on a touchpad turn them too.** Scroll over a knob with steps, and it moves on by one for each notch, however slowly you scroll.
 - **The wheel on a Mac.** Up turns a knob up now, also with "natural" scrolling, which is on from the start on a Mac. Hold Shift for fine steps, and a knob stays where your fingers leave it on the trackpad.
@@ -38,6 +40,7 @@ The window and your host
 - **The same sound at every sample rate.** At 88.2, 96 and 192 kHz the snares, claps and shakers were softer and the toms louder than at 44.1 and 48 kHz. New projects sound alike at all of them. A project from an earlier version keeps the sound it had; pick its kit again to have the new one. Windows and Mac.
 - **A lighter synth.** NiilBongo takes about half the processor time it did, with the same sound to the last bit.
 - **The standalone app finds its sound output again** (Windows). When another program has the output for itself, NiilBongo plays again within two seconds after it is free.
+- **The Alt key in the standalone app** (Windows) no longer swallows the next note that you play on the computer's keyboard.
 - **It finds a MIDI keyboard again, too** (Windows): one that you pull out and put back at once, and one that slept with the computer. *(Not tried with a real keyboard yet.)*
 
 ## A new part after "In a VST3 host" of "Pads on their own mixer tracks or outputs"
@@ -57,9 +60,11 @@ After "You can also drop a kit file on the window: it is added to My kits and op
 
 At the end of the same part: A kit that was made with a newer version of NiilBongo can hold sounds that yours doesn't have. They stay silent and a message says so; the rest of the kit plays. Get the newest version to hear them.
 
-## In "The window", after "Drag a knob up or down. Hold Shift for fine steps."
+## In "The window", instead of "Drag a knob up or down. Hold Shift for fine steps." and "Double-click a knob to put it back to its default."
 
-The mouse wheel, or two fingers on a touchpad, turns the knob under the mouse, with Shift in fine steps. *(It always did on Windows; the guide never said so.)*
+- Drag a knob up or down. Hold Shift or Ctrl for fine steps, on a Mac Shift or Command.
+- The mouse wheel, or two fingers on a touchpad, turns the knob under the mouse, with the same keys in fine steps. *(It always did on Windows with Shift; the guide never said so.)*
+- Double-click a knob to put it back to its default. Alt+click (Option+click on a Mac) and the middle mouse button do the same.
 
 ## A sentence to put right, at the end of "The Pad page"
 

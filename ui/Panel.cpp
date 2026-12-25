@@ -88,7 +88,8 @@ public:
         endTyping(false); if (!twice || !dbl(x, y)) down(x, y, shift);
     }
     void onMove(float x, float y, bool shift) override { move(x / scale(), y / scale(), shift); }
-    void onUp() override { up(); }
+    bool onReset(float, float) override { return false; } // Alt and a click is a click here still
+    void onUp(bool) override { up(); }
     void onLeave() override { const bool plain = plainHover(hover) && !overEq; hover = -1; overEq = false; if (plain) show(); else dirty(); }
     void onRight(float x, float y) override { right(x / scale(), y / scale()); }
     void onWheel(float x, float y, float d, bool fine) override { wheel(x / scale(), y / scale(), d, fine); }

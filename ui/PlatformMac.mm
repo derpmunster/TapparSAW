@@ -109,15 +109,16 @@ static BOOL holds(NSView* v, id one) { if ((id)v == one) return YES; for (NSUInt
 - (void)mouseDown:(NSEvent*)e {
     const NSPoint p = [self at:e]; const NSUInteger f = [e modifierFlags]; if (!ev) return;
     if (f & NSControlKeyMask) { ev->onRight(p.x, p.y); return; } // Control+click is a right-click on a Mac
-    ev->onDown(p.x, p.y, f & NSShiftKeyMask, f & NSCommandKeyMask, [e clickCount] == 2);
+    const bool twice = [e clickCount] == 2; if (!(f & NSAlternateKeyMask) || !ev->onReset(p.x, p.y)) ev->onDown(p.x, p.y, f & NSShiftKeyMask, f & NSCommandKeyMask, twice);
 }
-- (void)mouseDragged:(NSEvent*)e { const NSPoint p = [self at:e]; if (ev) ev->onMove(p.x, p.y, [e modifierFlags] & NSShiftKeyMask); }
+- (void)otherMouseDown:(NSEvent*)e { const NSPoint p = [self at:e]; if (ev && [e buttonNumber] == 2) ev->onReset(p.x, p.y); }
+- (void)mouseDragged:(NSEvent*)e { const NSPoint p = [self at:e]; if (ev) ev->onMove(p.x, p.y, [e modifierFlags] & (NSShiftKeyMask | NSCommandKeyMask)); }
 - (void)mouseMoved:(NSEvent*)e { [self mouseDragged:e]; }
 - (void)mouseUp:(NSEvent*)e { (void)e; if (ev) ev->onUp(); }
 - (void)mouseExited:(NSEvent*)e { (void)e; if (ev) ev->onLeave(); [[NSCursor arrowCursor] set]; }
 - (void)rightMouseDown:(NSEvent*)e { const NSPoint p = [self at:e]; if (ev) ev->onRight(p.x, p.y); }
 - (void)scrollWheel:(NSEvent*)e {
-    const NSPoint p = [self at:e]; if (!ev) return; const bool fine = [e modifierFlags] & NSShiftKeyMask; float d = (float)[e deltaY], across = (float)[e deltaX];
+    const NSPoint p = [self at:e]; if (!ev) return; const bool fine = [e modifierFlags] & (NSShiftKeyMask | NSCommandKeyMask); float d = (float)[e deltaY], across = (float)[e deltaX];
     if ([e respondsToSelector:@selector(hasPreciseScrollingDeltas)] && [e hasPreciseScrollingDeltas]) { // a trackpad: many small steps, in points
         if ([e momentumPhase] != NSEventPhaseNone) return; // the fingers are off it, and a page would roll on for a while: a knob stays where it was left (NiilBongo 1.1.0; until then it went on turning)
         d = (float)[e scrollingDeltaY] * .08f; across = (float)[e scrollingDeltaX] * .08f;

@@ -122,12 +122,14 @@ private:
             case WM_APP: if ((HWND)lp == box) ev.onTyped(wp != 0); return 0; // a box that is gone already has its answer
             case WM_APP + 1: if ((HWND)lp == search) ev.onSearchKey((int)wp); return 0;
             case WM_KEYDOWN: case WM_KEYUP: if (HWND p = GetParent(hwnd)) PostMessageW(p, m, wp, lp); break; // this window has no use for keys: where a host hands them to it, they go on to the host. It makes the letters of them itself, so WM_CHAR stays here
-            case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: ev.onDown(x, y, shift, ctrl, m == WM_LBUTTONDBLCLK); return 0;
-            case WM_MOUSEMOVE: if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; } ev.onMove(x, y, shift); return 0;
-            case WM_LBUTTONUP: case WM_CAPTURECHANGED: ev.onUp(); return 0;
+            case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: { const HWND w = hwnd; if (GetKeyState(VK_MENU) < 0 && ev.onReset(x, y)) return DefWindowProcW(w, m, wp, lp); } // Windows sees it too, or letting go of Alt would open the menu
+                ev.onDown(x, y, shift, ctrl, m == WM_LBUTTONDBLCLK); return 0;
+            case WM_MBUTTONDOWN: ev.onReset(x, y); return 0;
+            case WM_MOUSEMOVE: if (!tracking) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, hwnd, 0}; TrackMouseEvent(&t); tracking = true; } ev.onMove(x, y, shift || ctrl); return 0;
+            case WM_LBUTTONUP: case WM_CAPTURECHANGED: ev.onUp(m == WM_CAPTURECHANGED); return 0;
             case WM_MOUSELEAVE: tracking = false; ev.onLeave(); return 0;
             case WM_RBUTTONDOWN: ev.onRight(x, y); return 0;
-            case WM_MOUSEWHEEL: { POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; ScreenToClient(hwnd, &p); ev.onWheel((float)p.x, (float)p.y, GET_WHEEL_DELTA_WPARAM(wp) / 120.f, GET_KEYSTATE_WPARAM(wp) & MK_SHIFT); return 0; }
+            case WM_MOUSEWHEEL: { POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; ScreenToClient(hwnd, &p); ev.onWheel((float)p.x, (float)p.y, GET_WHEEL_DELTA_WPARAM(wp) / 120.f, GET_KEYSTATE_WPARAM(wp) & (MK_SHIFT | MK_CONTROL)); return 0; }
             case WM_DROPFILES: { wchar_t f[1024]; const bool one = DragQueryFileW((HDROP)wp, 0, f, 1024) != 0; DragFinish((HDROP)wp); if (one) ev.onDrop(u8(f)); return 0; }
         }
         return DefWindowProcW(hwnd, m, wp, lp);

@@ -1,4 +1,5 @@
 // NiilBongo's engine checks, portable: g++ -std=c++17 -O2 niilbongo/tests/EngineTest.cpp -lpthread (from the repository root)
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <clocale>
@@ -10,6 +11,7 @@
 #include <random>
 #include <set>
 #include <thread>
+#include <tuple>
 #include "../engine/Drums.h"
 #include "../dev/Older.h"
 #include "../engine/Factory.h"
@@ -1101,6 +1103,39 @@ int main() {
         std::snprintf(say, sizeof say, "at 50 %% a groove is as it was written (%d are not), at 100 %% %.2f times as loose", apart, twice / once); check(!apart && twice / once > 1.8 && twice / once < 2.1, say);
         const auto d = std::make_unique<Drums>(); d->setSampleRate(sr); Pattern now[2]; for (int even : {0, 1}) { std::lock_guard<std::mutex> l(d->edit); d->kit = factoryKit(10); d->kit.even = even != 0; d->kit.touch[THumanize] = 0; d->setGroove(160); now[even] = d->groove; }
         int beside = 0; for (int h = 0; h < now[1].count; ++h) beside += now[1].hit[h].pan != 0; std::snprintf(say, sizeof say, "a Lo-fi groove at 0 %%: %d of %d hits off the grid and %d beside their pads' places; in a kit from before %d stay off the grid", offGrid(now[1]), now[1].count, beside, offGrid(now[0])); check(now[1].count > 10 && !offGrid(now[1]) && !beside && offGrid(now[0]) > now[0].count / 2, say);
+    }
+    { // 1.1.0 (Eetu's pick from the list): a hand keeps the time on the hats and rides of the drummers' kits. It leans on its accents, no two of eight bars are the same, and everything else stays as it was
+        char say[400]; int with = 0, once = 0, longer = 0, twins = 0, others = 0, off = 0, lost = 0, moved = 0, again = 0, plain = 0; std::string where; std::vector<double> range[2], level, stray; auto a = std::make_unique<Pattern>(), b = std::make_unique<Pattern>(), c = std::make_unique<Pattern>();
+        const auto read = [](Pattern& p, const FactoryGroove& g, float humanize, bool hand, int speed = 1, float ghosts = 1, const Flair* f = nullptr) { readGroove(g.number, p, speed, kAsWritten, kAsWritten, f, ~0ull, humanize, ghosts, true); oneHat(p, factoryKit(g.kit), speed == 0 ? .6f : speed == 2 ? .15f : .3f); if (hand) timeHand(p, humanize, speed == 0 ? 2.f : speed == 2 ? .5f : 1.f); };
+        const auto timing = [](const Pattern& p, int i) { return p.hit[i].pad < 64 && (kTimeOf[p.kit] >> p.hit[i].pad & 1); }; const auto dB = [](float v) { return 22.4 * std::log10(v); };
+        const auto apart = [&](const Pattern& p) { std::vector<double> v; for (int i = 0; i < p.count; ++i) if (timing(p, i)) v.push_back(dB(p.hit[i].vel)); std::sort(v.begin(), v.end()); return v[v.size() * 9 / 10] - v[v.size() / 10]; };
+        const auto power = [&](const Pattern& p) { double e = 0; for (int i = 0; i < p.count; ++i) if (timing(p, i)) e += std::pow(p.hit[i].vel, 2.24); return e / p.steps; };
+        for (const FactoryGroove& g : kFactoryGrooves) {
+            read(*a, g, 1, false); read(*b, g, 1, true); if (alike(*a, *b)) { plain += !kTimeOf[g.kit] || g.feel <= 0; continue; } ++with; if (!kTimeOf[g.kit] || g.feel <= 0) ++others;
+            const int laps = b->steps / a->steps; if (playedOnce(g)) ++once, longer += laps != 1; else longer += b->steps != (g.steps == 48 ? 96 : 128);
+            std::vector<std::array<float, 4>> x, y; for (int l = 0; l < laps; ++l) for (int i = 0; i < a->count; ++i) { const GrooveHit& h = a->hit[i]; (timing(*a, i) ? y : x).push_back({(float)h.pad, h.at + l * a->steps, h.vel, (float)(h.step + l * a->steps)}); }
+            std::vector<std::array<float, 4>> x2, y2; for (int i = 0; i < b->count; ++i) { const GrooveHit& h = b->hit[i]; (timing(*b, i) ? y2 : x2).push_back({(float)h.pad, h.at, h.vel, (float)h.step}); off += h.at < 0 || h.at >= b->steps || h.vel < .05f || h.vel > 1; }
+            const auto order = [](const std::array<float, 4>& p, const std::array<float, 4>& q) { return std::tie(p[0], p[3], p[1]) < std::tie(q[0], q[3], q[1]); }; for (auto* v : {&x, &y, &x2, &y2}) std::sort(v->begin(), v->end(), order);
+            others += x != x2; lost += y.size() != y2.size(); double beside = 0; for (size_t i = 0; i < y.size() && i < y2.size(); ++i) { const double ms = (y2[i][1] - y[i][1]) * 15000 / g.bpm; beside += ms * ms; } stray.push_back(std::sqrt(beside / y.size()));
+            const int bar = g.steps == 48 ? 12 : 16; std::vector<std::vector<int>> bars(b->steps / bar); for (int i = 0; i < b->count; ++i) if (timing(*b, i)) bars[b->hit[i].step / bar].insert(bars[b->hit[i].step / bar].end(), {b->hit[i].pad, b->hit[i].step % bar, (int)std::lround(b->hit[i].vel * 127)});
+            for (size_t i = 0; i < bars.size(); ++i) for (size_t j = 0; j < i; ++j) if (bars[i].size() > 6 && bars[i] == bars[j]) { ++twins; if (where.empty()) where = std::string(" (") + g.name + ")"; }
+            range[0].push_back(apart(*a)); range[1].push_back(apart(*b)); level.push_back(10 * std::log10(power(*b) / power(*a))); read(*c, g, 1, true); again += !alike(*b, *c);
+            read(*a, g, 0, false); read(*b, g, 0, true); wholeBars(*b); moved += !alike(*a, *b); // Humanize at 0 %: as written, and it leaves at its own length
+        }
+        const auto mid = [](std::vector<double> v) { std::sort(v.begin(), v.end()); return v[v.size() / 2]; }; const auto [least, most] = std::minmax_element(level.begin(), level.end());
+        std::snprintf(say, sizeof say, "in %d grooves a hand keeps the time over eight bars, no two of them alike%s, and in %d that a song plays once over their own (%d are not)", with - once, where.c_str(), once, longer); check(with > 1200 && once > 300 && !twins && !longer, say);
+        std::snprintf(say, sizeof say, "its strokes lie %.1f dB apart, before %.1f, and %.1f ms beside their old places; together they are as loud as before (%+.2f dB, from %+.2f to %+.2f)", mid(range[1]), mid(range[0]), mid(stray), mid(level), *least, *most);
+        check(mid(range[1]) > 6 && mid(range[1]) < 9 && mid(range[1]) > 1.5 * mid(range[0]) && mid(stray) > 2 && mid(stray) < 7 && std::fabs(mid(level)) < .2 && *least > -1.4 && *most < .1, say);
+        std::snprintf(say, sizeof say, "no other drum changes (%d), no stroke is lost (%d) or out of bounds (%d), and the same groove is the same each time (%d are not); %d grooves of other kits, or played tight, have no such hand", others, lost, off, again, plain); check(!others && !lost && !off && !again && plain > 2300, say);
+        std::snprintf(say, sizeof say, "Humanize at 0 %%: the groove as written, and at its own length in a piano roll (%d are not)", moved); check(!moved, say);
+        { const FactoryGroove& g = kFactoryGrooves[grooveIndex(176)]; Flair f; f.on = kFlairNow; int steps[4]; bool stays = true; read(*a, g, 1, true); read(*b, g, 1, true, 1, .5f); for (int i = 0; i < a->count; ++i) stays &= a->count == b->count && a->hit[i].at == b->hit[i].at; // the Ghost notes knob deals nobody new strokes
+            for (int s = 0; s < 3; ++s) { read(*c, g, 1, true, s); steps[s] = c->steps; } read(*c, g, 1, true, 1, 1, &f); steps[3] = c->steps; check(stays && steps[0] == 128 && steps[1] == 128 && steps[2] == 128 && steps[3] == 128, "eight bars at half and at double speed too, and with Flair"); }
+        auto d = std::make_unique<Drums>(), o = std::make_unique<Drums>(); d->setSampleRate(sr); o->setSampleRate(sr); switchKit(*d, factoryKit(11)); { std::lock_guard<std::mutex> l(d->edit); d->setGroove(176); }
+        const bool keeps = keepsItsGroove(*d) && d->groove.steps == 128; const auto was = as1015(*d); const bool old = loadState(*o, was.data(), was.size()) && !o->leans && o->places && o->ends; readGroove(176, *a, 1, kAsWritten, kAsWritten, nullptr, ~0ull, 1, 1, true); oneHat(*a, d->kit); placeHits(*a, d->kit, 1);
+        const bool asWas = alike(*a, o->groove) && keepsItsGroove(*o), then = [&] { std::lock_guard<std::mutex> l(o->edit); o->kit.touch[THumanize] = .7f; o->regroove(); return o->groove.steps == 64; }(); switchKit(*o, factoryKit(20)); const bool now = o->leans && o->groove.steps == 128;
+        check(keeps && old && asWas && then && now, "a project from 1.0.15 plays its groove as it did, until another groove comes in");
+        d->setTempo(100); d->follow = false; d->grooveOn = true; std::vector<float> L(512), R(512); float* out[2] = {L.data(), R.data()}; bool on = true; double before = 0; for (int i = 0; i < 900; ++i) { { std::lock_guard<std::mutex> l(d->edit); d->kit.touch[THumanize] = i / 899.f; } d->render(out, 1, 512); const double at = d->grooveAt; on &= std::fabs(at - before - 512 * 100 / 15. / sr) < .01 || (i == 0); before = at; }
+        check(on && d->groove.steps == 128, "Humanize moves while it plays, from 0 to 100 %: the groove goes on from where it was");
     }
     { // 1.0.15: the groove that plays is the one a project keeps. It is read for the kit's pads (what Flair may play, one hi-hat, who strikes what). After another kit, a cleared pad or a turned Choke it went on as it had been read, and was another one when the project was opened again
         const auto d = std::make_unique<Drums>(); d->setSampleRate(sr); int kits = 0, read = 0; char say[300]; std::string where;

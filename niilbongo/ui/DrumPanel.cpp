@@ -561,7 +561,7 @@ private:
     void useKit(const Kit& k) { look(); if (!std::strcmp(seen.name, held.name)) watchFlush(); /* 1.0.15: a knob turned a moment ago, here or by the song, belongs to the kit that goes */ handAt = platform::ticks(); switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; }
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
-    void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.places = true; d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove
+    void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.places = d.leans = true; d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove
     // ---------- flair (1.0.5) ----------
     template <typename F> void flairEdit(F change) { // a groove is needed to hear it: the kit's first one if none is chosen
         if (!d.groove.count) useGroove(ownGroove());

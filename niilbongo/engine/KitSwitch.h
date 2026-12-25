@@ -30,7 +30,7 @@ inline void switchKit(Drums& d, const Kit& k) {
     routed |= (int)d.kit.pad[0].fx.note != kFirstNote;
     Kit in = k; if (in.fxIndex() != d.kit.fxIndex() && factoryIndexOf(k) >= 0) in.applyFx(d.kit.fxIndex(), false); // 1.0.8: a factory kit comes in with the FX state picked
     if (routed) for (int i = 0; i < kPads; ++i) { in.pad[i].fx.output = d.kit.pad[i].fx.output; in.pad[i].fx.note = d.kit.pad[i].fx.note; }
-    d.bringIn(in); d.kit.came = ++d.arrived; if (groove != d.groove.number) { d.places = true; d.setGroove(groove); } else if (d.stale()) d.regroove(); // 1.0.15: a groove that stays is read for the new kit's pads, without losing its place
+    d.bringIn(in); d.kit.came = ++d.arrived; if (groove != d.groove.number) { d.places = d.leans = true; d.setGroove(groove); } else if (d.stale()) d.regroove(); // 1.0.15: a groove that stays is read for the new kit's pads, without losing its place
     g.unlock(); d.makeReady(); ++d.revision; // 1.1.0: a kit with cinematic hits finds their engines ready
 }
 

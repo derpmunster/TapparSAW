@@ -2037,7 +2037,14 @@ def main():
     masks = lambda *kinds: ", ".join("0x%xull" % sum(1 << i for i, q in enumerate(pads) if q[0] and group(q[1], q[0]) in kinds) for _, _, pads in KITPADS)
     out += ["// 1.0.15: the pads of each kit as Flair sees them, a bit for each: its kicks, its snares and claps, and all drums that an extra note may fall on.",
             "constexpr uint64_t kKicksOf[%d] = {%s};" % (len(KITPADS), masks("kick")), "constexpr uint64_t kSnaresOf[%d] = {%s};" % (len(KITPADS), masks("snare")),
-            "constexpr uint64_t kDrumsOf[%d] = {%s};" % (len(KITPADS), masks("snare", "drum")), "} // namespace nb", ""]
+            "constexpr uint64_t kDrumsOf[%d] = {%s};" % (len(KITPADS), masks("snare", "drum"))]
+    # 1.1.0 (the owner, 2026-12-25: the hat and ride hand goes into the drummers' kits): the pads on which a drummer's hand keeps the time, the
+    # open hats among them once more, for timeHand in Groove.h. Not the foot's hat, no shaker or tambourine, and nothing that a brush plays.
+    # None in the machines' kits, in House and DnB, whose hats are programmed, and in the percussion kits.
+    timing = lambda name: any(w in name for w in ("Hat", "Ride")) and not any(w in name for w in ("Pedal", "Foot", "Brush", "Swish"))
+    hands = lambda word: ", ".join("0x%xull" % sum(1 << i for i, q in enumerate(pads) if k in (4, 5, 9, 10, 11, 20, 21, 22) and q[0] and timing(q[0]) and word in q[0]) for k, (_, _, pads) in enumerate(KITPADS))
+    out += ["// 1.1.0: the pads of each drummer's kit on which a hand keeps the time (hats and rides played with a stick), and the open hats among them.",
+            "constexpr uint64_t kTimeOf[%d] = {%s};" % (len(KITPADS), hands("")), "constexpr uint64_t kOpenOf[%d] = {%s};" % (len(KITPADS), hands("Open")), "} // namespace nb", ""]
     open(os.path.join(here, "..", "engine", "Grooves.h"), "w").write("\n".join(out))
     print("%d grooves" % len(GROOVES))
 

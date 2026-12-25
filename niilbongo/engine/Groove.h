@@ -18,6 +18,7 @@ struct Pattern {
     int number = -1, kit = -1, steps = 0, count = 0; float bpm = 120, swing = 0, feel = 0; char name[48] = "No groove";
     float push[64] = {}, drift[64] = {}; // 1.0.13 (B6): where the groove's player puts each pad, in sixteenths (its row's pad@push~drift), for Flair's own notes
     float lilt[4] = {}; // 1.0.13: how far the beat's four sixteenths sit off the grid (kLilt), in sixteenths
+    int strokes = 0, own = 0; // 1.1.0 (timeHand): how many strokes the hand that keeps the time has in it, as written, 0 where no hand does; and the groove's own steps, once it is laid out over eight bars
     GrooveHit hit[kMaxHits];
 };
 
@@ -308,6 +309,7 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
     // sweeps wandering 10-15 ms either way). The drift is the same each time a groove is read.
     uint32_t dseed = 0x85EBCA6Bu * (uint32_t)(g.number + 1); auto dr = [&] { dseed = dseed * 1664525u + 1013904223u; return (int)(dseed >> 9 & 0xFFFF) / 32767.5f - 1; }; // -1..1
     const float msSteps = g.bpm / 15000.f; // a sixteenth lasts 15000 / bpm ms
+    const uint64_t timing = g.feel > 0 && g.kit >= 0 && g.kit < 23 ? kTimeOf[g.kit] : 0; // 1.1.0: see timeHand
     // 1.0.13: the lilt of a style, measured from real drummers (samba's last two sixteenths come early): off in a tight groove, or when the
     // swing is chosen by hand. A row marked ^player is a drum under two hands: its player wanders on a clock of their own (playerClock) and
     // the left hand, on the sixteenths between the eighths, lands a little late. A push of 20 ms or more is written, not felt: a flam's first
@@ -329,6 +331,7 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
             const float own = !hand || v <= 0 ? 0.f : 1.1f * drift * playerClock(g.number, hand, trip ? i / 1.5f : (float)i, p.steps) + (i & 1 ? 3.5f : 0.f);
             float lean = v > 0 && g.feel > 0 && (push != 0 || drift != 0) ? ((fixed ? 0 : push) + own + (hand ? .5f : 1.f) * drift * dr()) * msSteps * humanize : 0.f; // none in a tight groove
             if (fixed) lean += push * msSteps;
+            p.strokes += v > 0 && i < limit && (timing >> (pad & 63) & 1); // before the Ghost notes knob can take any away
             if (v > 0 && v < .36f && ghosts != 1) { v *= ghosts; if (v < .02f) v = 0; }
             if (v > 0 && p.count < kMaxHits && i < limit) p.hit[p.count++] = {std::max(0.f, (trip ? i / 1.5f : roll ? i + p.lilt[i & 3] : i + (i & 1 ? g.swing : 0.f) + p.lilt[i & 3]) + lean), (uint8_t)pad, (uint8_t)(trip ? i * 2 / 3 : i), v};
             if (v > 0 && roll && p.count < kMaxHits && i < p.steps) p.hit[p.count++] = {std::max(0.f, i + .5f + p.lilt[i & 3] + lean), (uint8_t)pad, (uint8_t)i, v * .88f};
@@ -358,11 +361,64 @@ inline void readGroove(int number, Pattern& p, int speed = 1, float swingAs = kA
     }
 }
 
+// 1.1.0 (Eetu's pick from a list, heard in eight grooves before and after): the hand that keeps the time on the hats and rides of the drummers'
+// kits. Ours was too even and too exact beside ten recorded drummers (the Groove MIDI Dataset, 9,843 times two bars): their strokes lie 8.5 dB
+// apart and ours 3 to 5, theirs change by 2 dB from bar to bar and ours by 1, theirs stray by 8 ms and ours by 1 to 3. So the hand leans on
+// the accents a groove has, and strokes that are all alike get those that a hand makes by itself: on the beat, a little more on two and four,
+// light in between. It swells and eases off over some bars, and no two strokes are the same. For that the groove is laid out over eight bars,
+// as Flair does it; what a song plays once keeps its length. Hats and rides together stay as loud as they were, the other drums as they are.
+// The same groove is played the same way each time. amount: 0 as written, 1 as approved (Humanize at 50 %). slow: how much longer the groove
+// lasts than written (2 at half speed). After oneHat, before placeHits.
+inline bool playedOnce(const FactoryGroove& g) { for (const char* l : {"Intro", "Break", "Fill", "Crash in"}) if (!std::strcmp(g.label, l)) return true; return g.family < 0 && g.steps < 32; }
+inline void timeHand(Pattern& p, float amount, float slow = 1) {
+    const int at = p.strokes ? grooveIndex(p.number) : -1; if (at < 0 || p.steps <= 0) return;
+    const FactoryGroove& g = kFactoryGrooves[at]; const bool once = playedOnce(g), waltz = p.steps % 12 == 0; const int eight = waltz ? 96 : 128, own = p.steps, n = p.count;
+    if (p.strokes * (once ? 1 : eight / g.steps) < 8) return; // too few to keep the time
+    int laps = 1; if (!once) while (laps * 2 * own <= eight && laps * 2 * n <= kMaxHits) laps *= 2;
+    for (int i = n; i < n * laps; ++i) { GrooveHit& h = p.hit[i] = p.hit[i % n]; h.at += i / n * own; h.step = (uint8_t)std::min(255, h.step + i / n * own); }
+    if (laps > 1) p.own = own, p.count = n * laps, p.steps = own * laps;
+    if (amount <= 0) return;
+    // what the groove has: each stroke in dB (v ^ 1.12, as a sound with Vel level at 70 % plays it), its place in two bars, and what is left over
+    const uint64_t time = kTimeOf[p.kit], open = kOpenOf[p.kit]; const int two = waltz ? 24 : 32;
+    auto mine = [&](const GrooveHit& h) { return h.pad < 64 && (time >> h.pad & 1); }; auto isOpen = [&](const GrooveHit& h) { return (int)(open >> h.pad & 1); };
+    auto dB = [](float v) { return 22.4f * std::log10(std::max(v, .03f)); }; auto place = [&](const GrooveHit& h) { return h.step % two + 32 * isOpen(h); };
+    float sum[64] = {}, all = 0, power = 0; int many[64] = {}, strokes = 0, closed = 0, beats = 0; bool there[256] = {};
+    for (int i = 0; i < p.count; ++i) if (const GrooveHit& h = p.hit[i]; mine(h)) { const float l = dB(h.vel); sum[place(h)] += l; ++many[place(h)]; all += l; power += std::pow(h.vel, 2.24f); ++strokes; there[h.step] = true; if (!isOpen(h)) ++closed, beats += h.step % 4 == 0; }
+    if (!strokes) return; // the Ghost notes knob took them all
+    int gaps = 0, ones = 0; for (int s = 0, last = -1; s < 256; ++s) if (there[s]) { if (last >= 0) ++gaps, ones += s - last == 1; last = s; }
+    const bool sixteenths = gaps && ones * 2 >= gaps; const float mid = all / strokes; float accents = 0, rest = 0, lean = 0, leans = 0;
+    auto natural = [&](const GrooveHit& h) { const int k = h.step % 4; return (k == 0 ? 1.3f : k == 2 ? (sixteenths ? .3f : -1.3f) : -2.f) + (!waltz && h.step % 8 == 4 ? .7f : 0.f); };
+    for (int i = 0; i < p.count; ++i) if (const GrooveHit& h = p.hit[i]; mine(h)) { const float a = sum[place(h)] / many[place(h)], r = dB(h.vel) - a; accents += (a - mid) * (a - mid); rest += r * r; if (!isOpen(h)) lean += natural(h), leans += natural(h) * natural(h); }
+    accents = std::sqrt(accents / strokes); rest /= strokes; if (closed) lean /= closed; leans = std::sqrt(std::max(0.f, (leans - closed * lean * lean) / strokes));
+    const float want = sixteenths ? (p.bpm < 125 ? 3.4f : 2.2f) : 2.6f, deeper = accents < want ? (std::min(2.2f, want / std::max(accents, .25f)) - 1) * amount : 0, lacks = want - accents * (1 + deeper);
+    const float more = lacks > .3f && closed > 6 && leans > .3f ? amount * std::min(1.f, lacks / leans) * (beats < .95f * closed ? 1.f : .5f) : 0;
+    // what no two strokes share: its own numbers for each, whatever the knobs do to the others
+    auto dice = [&](uint32_t k) { uint32_t x = (uint32_t)p.number * 2654435761u ^ (k + 1) * 1597334677u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; return x ^ x >> 16; };
+    auto bell = [](uint32_t x) { return ((x & 1023) + (x >> 10 & 1023) + (x >> 20 & 1023)) / 511.5f - 3; }; // three dice: -3 to 3, two times in three within 1
+    constexpr float kSwells[3][2] = {{64, 1.06f}, {128 / 3.f, .78f}, {25.6f, .5f}}; float turn[3], often[3]; for (int k = 0; k < 3; ++k) turn[k] = dice(~(uint32_t)k) * 1.4629e-9f, often[k] = 6.2831853f * std::max(1.f, std::round(p.steps / kSwells[k][0])) / p.steps; // steps, dB
+    const float ms = 15000 / std::max(20.f, p.bpm), drawn = std::sqrt(std::max(0.f, 2.25f - rest)); float last = 0, now = 0; // a stroke's own 1.5 dB and 6 ms, of which the groove's feel has some already
+    for (int i = 0; i < p.count; ++i) if (GrooveHit& h = p.hit[i]; mine(h)) {
+        uint32_t twin = 0; for (int k = i; k-- > 0 && p.hit[k].step + 1 >= h.step;) twin += p.hit[k].pad == h.pad && p.hit[k].step == h.step;
+        const uint32_t x = dice((h.step * 64u + h.pad) * 4 + twin), y = dice(x); const float a = bell(x), b = std::clamp(bell(y), -2.f, 2.f); float l = dB(h.vel) + (sum[place(h)] / many[place(h)] - mid) * deeper + amount * drawn * std::clamp(a - .3f * last, -2.f, 2.f); last = a; // a loud stroke is seldom followed by another
+        for (int k = 0; k < 3; ++k) l += amount * kSwells[k][1] * std::sin(often[k] * h.at + turn[k]);
+        if (!isOpen(h)) l += (natural(h) - lean) * more;
+        const float has = (p.drift[h.pad] * p.drift[h.pad] + .0081f * p.feel * p.feel) / 3 * slow * slow * ms * ms; h.at = std::clamp(h.at + b * std::sqrt(std::max(0.f, 36 * amount * amount - has)) / ms, 0.f, p.steps - .01f);
+        h.vel = std::pow(10.f, l / 22.4f); now += std::pow(10.f, l / 10);
+    }
+    const float level = std::pow(power / now, 1 / 2.24f); for (int i = 0; i < p.count; ++i) if (GrooveHit& h = p.hit[i]; mine(h)) h.vel = std::clamp(h.vel * level, .05f, 1.f);
+    std::sort(p.hit, p.hit + p.count, [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });
+}
+
 // 1.0.14 (Eetu, 2026-12-23: FL Studio loops a pattern, so a groove must fit its bars): where a hit's note starts and ends in ticks once the
 // groove leaves for a piano roll or a MIDI file. No note starts or ends after the last bar line: one that hangs over it, even by a tick, makes
 // FL's pattern a whole bar longer, and the loop has a hole there. The plugin's own playing keeps the lengths as written.
 // wholeBars: a one-bar groove at double speed lasts half a bar, so it is written out twice; the other half of FL's bar would be silent.
+// 1.1.0: and one that timeHand laid out over eight bars leaves at its own length where they are all alike (Humanize at 0 %).
 inline void wholeBars(Pattern& p) {
+    if (const int n = p.own > 0 ? p.count * p.own / p.steps : 0; n > 0) {
+        bool same = true; for (int i = n; i < p.count; ++i) { const GrooveHit &a = p.hit[i - n], &b = p.hit[i]; same &= a.pad == b.pad && std::fabs(b.at - a.at - p.own) < 1e-3f && a.vel == b.vel && a.len == b.len && a.pan == b.pan; }
+        if (same) p.count = n, p.steps = p.own, p.own = 0;
+    }
     while (p.steps > 0 && p.steps % 16 && p.count * 2 <= kMaxHits) {
         for (int i = 0; i < p.count; ++i) { GrooveHit h = p.hit[i]; h.at += p.steps; h.step = (uint8_t)std::min(255, h.step + p.steps); p.hit[p.count + i] = h; }
         p.count *= 2; p.steps *= 2;

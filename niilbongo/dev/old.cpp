@@ -5,7 +5,7 @@
 //                       96 kHz (since 1.0.15 a new kit sounds up there as it does at 48 kHz, and an old one as it did); and one long session with notes
 //                       that come and go, on nine outputs. After every few notes the project is saved, opened again, and a knob, the FX state or AGGRO
 //                       is another. (Not while something rings: since 1.0.15 a setting that changes then goes over in 5 ms.) The number is made of all
-//                       samples
+//                       samples. And its groove, eight bars of it, unless the third word is "no-grooves": up to 1.0.13 they were written anew
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -38,6 +38,7 @@ static void make(const std::string& folder, int kit, int kind) {
 
 static std::unique_ptr<Drums> open(const std::vector<uint8_t>& project, float rate) { auto d = std::make_unique<Drums>(); d->setSampleRate(rate); d->follow = false; if (!loadState(*d, project.data(), project.size())) d.reset(); return d; }
 
+static bool grooves = true;
 static void play(const std::string& folder, int kit, int kind, std::string& out) {
     std::ifstream in(project(folder, kit, kind), std::ios::binary); const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), {}); auto d = open(data, 48000);
     char s[96]; if (!d) { std::snprintf(s, sizeof s, "kit %d project %d does not open\n", kit, kind); out += s; return; }
@@ -54,10 +55,11 @@ static void play(const std::string& folder, int kit, int kind, std::string& out)
         if (turn >= 0) { d = open(saveState(*d), rate); down.clear(); d->set(turn, turn == kFxParam ? r.pick(4) / 3.f : r.knob()); }
         render(9, 1 + r.pick(256)); }
     line("session", 0, 0);
+    if (grooves) { h = 1469598103934665603ull; d = open(data, 48000); d->setTempo(d->groove.bpm); d->grooveOn = true; for (int b = (int)(128 * 15 / d->groove.bpm * 48000 / 256); b >= 0; --b) render(1, 256); line("groove", d->groove.number, 1); }
 }
 
 int main(int argc, char** argv) {
-    if (argc < 3) return 1; const std::string what = argv[1], folder = argv[2]; std::vector<std::string> out(kKits * kKinds); std::atomic<int> next{0}; std::vector<std::thread> workers;
+    if (argc < 3) return 1; const std::string what = argv[1], folder = argv[2]; grooves = argc < 4 || std::strcmp(argv[3], "no-grooves"); std::vector<std::string> out(kKits * kKinds); std::atomic<int> next{0}; std::vector<std::thread> workers;
     for (unsigned w = 0; w < std::max(1u, std::thread::hardware_concurrency()); ++w) workers.emplace_back([&] { for (int j; (j = next++) < kKits * kKinds;) if (what == "make") make(folder, j / kKinds, j % kKinds); else play(folder, j / kKinds, j % kKinds, out[j]); });
     for (auto& t : workers) t.join(); for (auto& s : out) std::fputs(s.c_str(), stdout);
 }

@@ -110,7 +110,7 @@ static void act() {
 
 int main(int argc, char** argv) {
     seed = argc > 1 ? (uint32_t)std::strtoul(argv[1], nullptr, 10) : 1; const long steps = argc > 2 ? std::atol(argv[2]) : 3000; home = argc > 3 ? argv[3] : "/tmp/niilbongo-monkey/home"; g.seed(seed);
-    filesOnTheDesk(); host.d->setSampleRate(44100); { std::lock_guard<std::mutex> l(host.d->edit); host.d->kit = factoryKit(pick(kNumFactoryKits)); } host.fl = seed % 3 == 0; host.app = seed % 3 == 1; host.pairs = host.app ? 1 : kOutputs;
+    filesOnTheDesk(); host.d->setSampleRate(44100); { std::lock_guard<std::mutex> l(host.d->edit); host.d->kit = factoryKit(pick(kNumFactoryKits)); } host.d->makeReady(); host.fl = seed % 3 == 0; host.app = seed % 3 == 1; host.pairs = host.app ? 1 : kOutputs;
     dragged = asItPlays; between = meddle; looked = library; panel = DrumPanel::create(nullptr, host); Paper::last->paint();
     for (; step < steps && faults < 3; ++step) { act(); if (!panel) { panel = DrumPanel::create(nullptr, host); Paper::last->paint(); }
         library();

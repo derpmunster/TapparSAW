@@ -4,11 +4,16 @@
 // a second project with a phrase of the Sequencer tab, its key a little before a beat of the song (SONG=1) or with the song standing still. Prints what is not the same to the sample, by how much in
 // level and how loud the difference is against the sound.
 //   [SONG=1] old117 <lane> <lanes> [names...]
+//   WILD=<seed> old117 …        instead: a careless player for 2 seconds. Keys that overlap or come together, bend, wheel, pedal, volume, pan and pitch of single notes, knobs and lists turned
+//                               by the song, blocks of any length. Prints where the two first differ. KINDS=<sum of 1 notes, 2 bend, 4 wheel, 8 pedal, 16 a note's own volume, pan and pitch, 32 knobs, 64 the
+//                               song's place, 128 blocks of any length (else 256), 256 keys let go, 512 another instrument picked by the song> leaves the others out, to find a cause. Against a version from
+//                               before 1.16 take 511: guitars, basses and acoustic pianos were changed on purpose, and the song may pick one.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <random>
 #include <string>
 #include <vector>
 #ifdef OLD
@@ -35,6 +40,25 @@ template <class I, class V> static Heard play(I& ins, float base, I* with, bool 
       if (song) more(22000); a = t.noteOn(v); more(song ? 38000 : 60000); t.noteOff(a); more(6000); }
     return h;
 }
+template <class S> static auto spare(S& s, int) -> decltype(s.quietest()) { return s.quietest(); }   // all voices taken: which one goes, as the plugins ask (since 1.17)
+template <class S> static int spare(S& s, long) { return s.oldest(); }
+template <class I, class V, class K> static Heard wild(I& ins, unsigned seed, float base, K turn) {
+    auto& s = ins.synth; Heard h; std::mt19937 r(seed); auto pick = [&](int n) { return (int)(r() % n); }; auto one = [&] { return (float)(r() % 1001) / 1000; };
+    struct Key { int slot; float st; V in; }; std::vector<Key> held; bool down = false; double beat = 0; const int kinds = std::getenv("KINDS") ? atoi(std::getenv("KINDS")) : 1023; const bool knobs = pick(3) == 0; const int most = pick(4) ? 1024 : 4096;
+    s.setTempo(126); s.setTransport(false, 0);
+    while (h.L.size() < 2 * 48000) {
+        for (int e = pick(4); e > 0; --e) switch (pick(14)) {
+            case 0: case 1: case 2: case 3: { if (held.size() > 8 || !(kinds & 1)) break; const float st = base + pick(25) - 6, vel = .05f + .95f * one(); V v; v.pitchCents = st * 100; v.velocity = vel; v.gainL = v.gainR = .15f + .65f * vel * vel; int slot = s.noteOn(v); if (slot < 0) { const int o = spare(s, 0); for (size_t k = 0; k < held.size(); ++k) if (held[k].slot == o) held.erase(held.begin() + k--); s.kill(o); slot = s.noteOn(v); } if (slot < 0) break; for (size_t k = 0; k < held.size(); ++k) if (held[k].slot == slot) held.erase(held.begin() + k--); held.push_back({slot, st, v}); break; }
+            case 4: case 5: case 6: case 7: if (!held.empty() && (kinds & 256)) { const int k = pick((int)held.size()); s.noteOff(held[k].slot); held.erase(held.begin() + k); } break;
+            case 8: { const float x = pick(2) ? 2 * one() - 1 : 0; if (kinds & 2) s.setBend(x); break; }
+            case 9: { const float x = pick(2) ? one() : 0; if (kinds & 4) s.setWheel(x); break; }
+            case 10: if (kinds & 8) pedal(s, down = !down, 0); break;
+            case 11: case 12: if (!held.empty()) { Key& k = held[pick((int)held.size())]; k.in.pitchCents = k.st * 100 + (pick(2) ? 0.f : 400 * one() - 200); k.in.gainL = one(); k.in.gainR = one(); k.in.modX = pick(3) ? 0 : 2 * one() - 1; if (kinds & 16) s.setInput(k.slot, k.in); else k.in.modX = 0; } break;
+            default: if (knobs) { const int p = pick(1 << 20); const float x = one(); if (kinds & 32) turn(s, p, x, kinds & 512); } else if (!pick(4)) { const bool goes = pick(3) != 0; beat = pick(64) * .25; if (kinds & 64) s.setTransport(goes, beat); } }
+        int n = 1 + pick(pick(3) ? most : 64); if (!(kinds & 128)) n = 256; n = std::min<int>(n, 2 * 48000 - (int)h.L.size()); const size_t at = h.L.size(); h.L.resize(at + n); h.R.resize(at + n); s.render(&h.L[at], &h.R[at], n);
+    }
+    return h;
+}
 int main(int argc, char** argv) {
     const int lane = argc > 1 ? atoi(argv[1]) : 0, lanes = argc > 2 ? atoi(argv[2]) : 1; std::vector<std::string> only(argv + std::min(argc, 3), argv + argc); int same = 0, other = 0, silent = 0;
     for (int p = 0; p < before::kNumPresets; ++p) {
@@ -50,6 +74,19 @@ int main(int argc, char** argv) {
         for (auto* x : {now.get(), now2.get()}) { x->synth.setSampleRate(48000); x->synth.setMulticore(false); ok &= x->load(x == now.get() ? d.data() : d2.data(), x == now.get() ? d.size() : d2.size()); }
         if (!ok) { std::printf("NO LOAD  %s\n", q.name); ++other; continue; }
         const float base = q.category ? 60.f : 36.f; static const bool song = std::getenv("SONG") != nullptr;
+        if (const char* w = std::getenv("WILD")) {
+            const unsigned seed = (unsigned)atoi(w) * 7919u + (unsigned)p; int turned = -1; auto value = [](int p, float x) { return before::toReal(p, x); };
+#ifndef NO_INSTRUMENTS
+            auto instrument = [](int p) { return p == before::InsModel; };
+#else
+            auto instrument = [](int) { return false; };
+#endif
+            const Heard a = wild<before::Instrument, before::VoiceInput>(*was, seed, base, [&](auto& s, int k, float x, bool any) { const int q = k % before::NumParams; if (any || !instrument(q)) s.set(q, before::toNorm(q, value(q, x))); });
+            const Heard b = wild<engine::Instrument, engine::VoiceInput>(*now, seed, base, [&](auto& s, int k, float x, bool any) { const int q = k % before::NumParams; if (any || !instrument(q)) turned = q, s.set(q, engine::toNorm(q, value(q, x))); });
+            size_t first = 0; while (first < a.L.size() && a.L[first] == b.L[first] && a.R[first] == b.R[first]) ++first; if (first == a.L.size()) { ++same; double e = 0; for (float x : a.L) e += x * x; silent += e < 1e-9; continue; }
+            double top = 0, far = 0; for (size_t i = 0; i < a.L.size(); ++i) { top = std::max<double>(top, std::fabs(a.L[i])); far = std::max<double>(far, std::fabs(a.L[i] - b.L[i])); }
+            ++other; std::printf("%-26s model %2.0f  voices %d  first at %6zu of %zu, %6.1f dB apart at most%s\n", q.name, model, (int)before::toReal(before::VMode, was->synth.get(before::VMode)), first, a.L.size(), 20 * std::log10((far + 1e-12) / (top + 1e-12)), turned >= 0 ? ", knobs turned" : ""); continue;
+        }
         const Heard a = play<before::Instrument, before::VoiceInput>(*was, base, was2.get(), song), b = play<engine::Instrument, engine::VoiceInput>(*now, base, now2.get(), song);
         // the parts: note with bend and wheel, short notes, chord with pedal, phrase
         size_t first = a.L.size(); double e[4][3] = {}; const size_t cut[5] = {0, 25000, 25000 + 3500 * 3 + 170 * 3 + 900, 0, a.L.size()}; const size_t c3 = a.L.size() - 66000;

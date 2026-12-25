@@ -28,6 +28,8 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | Knobs answer as FL Studio's own do: Ctrl and a drag for fine steps, Alt and a click to set one back. The Variance knob on the Axechops page turns with the mouse, which it did not in 1.16 | everywhere |
 | The line along the bottom edge speaks of whatever is under the mouse: also of a step, a wave you draw, a knob in the picture of your controller, and thirteen buttons that had no line | everywhere |
 | The words Punchy and Soft go by how fast a sound comes in. Soft also stood under sounds that are there at once | Presets |
+| With Resonance all the way up and every oscillator turned down, a filter rings by itself, and with Key at 100 % the keys play it in tune. Until now most of the types stayed silent | Synth, Filter |
+| In Mono and Legato, a note that overlaps the one before has its own loudness at once, and a line sounds the same at every buffer size. With a large buffer an accent came up to 40 ms late | everywhere |
 | Saving under a name that another preset of yours has asks first. A full disk no longer costs you the old preset | Save |
 | The standalone app plays again by itself when another program lets go of the audio output, or when the output you picked is plugged in again | Standalone app |
 | Patterns, arpeggios, synced echoes, LFOs and phrases follow the song's tempo also in programs that hand it over only when a plug-in asks for it, as Cubase, Nuendo and Dorico may | VST3 |
@@ -37,6 +39,10 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 ## Filter types (a row at the end of the table with Silk 24 LP, block .5448)
 
 | Acid 24 LP | The squelch of acid house. Turn up Resonance and Envelope, keep Decay short | Lines, basses, leads |
+
+## Reso (in the table of the Filter chapter, instead of its row)
+
+| Reso | Emphasises the cutoff. At the top, the Poly, Ladder, Grit, Regal, Silk and Thick types whistle on their own, and Howl from three quarters up. They do so with every oscillator turned down too: set Cutoff to 262 Hz and Key to 100 %, and the keys play the whistle in tune, like a sine wave. On a Vowel type, it sharpens the vowel |
 
 ## Acid lines (a new part at the end of the Filter chapter)
 
@@ -196,10 +202,11 @@ Closing the window costs you no step. Open it again, and Undo and Redo go on whe
 
 ## Projects from older versions
 
-They open and sound as they did. Three things to know:
+They open and sound as they did, to the last detail. Four things to know:
 
 - If a song automates the filter type, an LFO's shape, target or Sync, or a stack, check that automation once, because these lists have become longer.
 - In FL Studio, an older project keeps playing its notes as hard as it did. Pick the preset once more from the list, and it follows the velocities as a new project does.
+- What this version does better while a sound plays, such as smooth sweeps of a knob or accents at once in Mono and Legato, counts for the presets in the list and everything you make from them now. An older project, and your own presets from an older version, play exactly as they always did.
 - Notes that an older version sent to FL Studio's piano roll with **To piano roll** have velocity 0 and are silent. Delete them and send the phrase again.
 
 ## Projects and presets from a later version (after "Projects from older versions")

@@ -293,7 +293,10 @@ private:
         voices[under].takeOver(voices[i], target[under], ++counter, (int)toReal(VMode, norm[VMode]) == 1, norm[UPhase]); carry(under, i); own(under);
         lastPitch = target[under].pitchCents; voices[i].active = false; return true;
     }
-    void carry(int to, int was) { from[to] = target[to]; from[to].gainL = from[was].gainL; from[to].gainR = from[was].gainR; seen[to] = voices[to].age; }
+    // What a voice last sounded with. One that began in this very block has not sounded yet and has only what it was asked for (1.17): until then two keys struck together in Mono faded in over the host's whole block, from the loudness of whatever that voice had played before.
+    VoiceInput had(int i) const { if (seen[i] == voices[i].age || !taps.load(std::memory_order_relaxed)) return from[i]; return heard(i); }
+    void carry(int to, int was) { const VoiceInput h = had(was); from[to] = target[to]; from[to].gainL = h.gainL; from[to].gainR = h.gainR; seen[to] = voices[to].age; brisk[to] = briskly(); }
+    int briskly() const { return taps.load(std::memory_order_relaxed) ? (int)(.002 * patch.sr) : 0; } // how soon a note that takes over in Mono or Legato has its own loudness, in samples (1.17)
 
 
     // ---- Arpeggiator: the held keys take turns, one at a time, with the sequencer's steps as the rhythm. A step that is off
@@ -399,7 +402,7 @@ private:
         if (prev >= 0 && (mono || tie)) { // the sounding note carries on in this key's voice
             const float was = voices[prev].pitchNow(); const Voice old = voices[prev];
             voices[k].takeOver(old, in, counter, mono && !tie && (int)toReal(VMode, norm[VMode]) == 1, lock);
-            if (tie) { voices[k].slideFrom(was - in.pitchCents); from[k] = in; from[k].gainL = from[prev].gainL; from[k].gainR = from[prev].gainR; seen[k] = counter; }
+            if (tie) { voices[k].slideFrom(was - in.pitchCents); from[k] = in; from[k].gainL = from[prev].gainL; from[k].gainR = from[prev].gainR; seen[k] = counter; brisk[k] = briskly(); }
             if (prev != k) { if (isKey[prev]) voices[prev].wait(voices[prev].age); else voices[prev].active = false; }
         } else if (voices[k].active && !voices[k].parked) { const Voice old = voices[k]; voices[k].takeOver(old, in, counter, true, lock); } // still ringing: struck again
         else voices[k].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock);
@@ -643,7 +646,7 @@ private:
         }
         if (to < 0) return -1;
         const uint32_t age = voices[to].age;
-        if (kept) { voices[to] = voices[h]; voices[to].age = age; voices[to].parked = voices[to].orphan = false; from[to] = from[h]; seen[to] = age; } // the pattern never notices
+        if (kept) { const VoiceInput was = had(h); voices[to] = voices[h]; voices[to].age = age; voices[to].parked = voices[to].orphan = false; from[to] = was; seen[to] = age; brisk[to] = briskly(); } // the pattern never notices
         else { // every key is new, so this is the next note of a line, not the same chord
             voices[to].takeOver(voices[h], target[to], age, (int)toReal(VMode, norm[VMode]) == 1, norm[UPhase]); carry(to, h); own(to);
             if (norm[MMode] < .75f) bank.trigger();
@@ -662,7 +665,7 @@ private:
         if (!chords()) { // also right after the sequencer or this feature was switched off
             int top = host; if ((int)toReal(VMode, norm[VMode]) != 0) for (int k = 0; k < kVoices; ++k) if (voices[k].active && voices[k].parked && voices[k].age > voices[top].age) top = k;
             if (top != host) { const uint32_t age = voices[top].age; voices[top].takeOver(voices[host], target[top], age, false, 0); carry(top, host); own(top); voices[host].wait(voices[host].age); host = top; }
-            else if (voices[host].key != host) { const float g[2] = {from[host].gainL, from[host].gainR}; from[host] = target[host]; from[host].gainL = g[0]; from[host].gainR = g[1]; own(host); }
+            else if (voices[host].key != host || (voices[host].keyAge != voices[host].age && taps.load(std::memory_order_relaxed))) { carry(host, host); own(host); }
             return;
         }
         if (sounding > 1) return;
@@ -790,9 +793,10 @@ private:
             for (int j = 0; j < k; ++j) {
                 const int i = list[first + on[j]]; VoiceInput& a = now[on[j]]; Voice& v = voices[i]; const bool many = i == host && down.n > 1; float g = t;
                 v.advance(m, steps[s], i == host && down.n ? &down : nullptr);
-                if (v.switched) { const VoiceInput& k = target[v.key]; v.shifted(a.pitchCents - k.pitchCents); a.pitchCents = k.pitchCents; a.modX = k.modX; a.modY = k.modY; a.velocity = k.velocity; }
-                const VoiceInput to = v.key == i || (voices[v.key].active && voices[v.key].parked && voices[v.key].age == v.keyAge) ? heard(v.key) : a; // a key let go mid-step keeps its pitch until the next one
-                if (many) g = std::max(t, .35f); // each step has its own key's loudness from the start
+                if (v.switched) { const VoiceInput& k = target[v.key]; v.shifted(a.pitchCents - k.pitchCents); a.pitchCents = k.pitchCents; a.modX = k.modX; a.modY = k.modY; a.velocity = k.velocity; brisk[i] = briskly(); }
+                const VoiceInput to = (v.key == i && (v.keyAge == v.age || !steps[s].clean)) || (voices[v.key].active && voices[v.key].parked && voices[v.key].age == v.keyAge) ? heard(v.key) : a; // a key let go mid-step keeps its pitch until the next one, also when its place has gone to another key meanwhile (1.17)
+                if (brisk[i] > 0) { g = std::min(1.f, (float)m / brisk[i]); brisk[i] -= m; } // a note that takes over in Mono or Legato, and a pattern's step on another key, have their own loudness after 2 ms, whatever the host's block (1.17). Until then an accent came at the end of the block, up to 40 ms late
+                else if (many && !steps[s].clean) g = std::max(t, .35f); // each step has its own key's loudness from the start
                 a.pitchCents += (to.pitchCents - a.pitchCents) * t; a.modX += (to.modX - a.modX) * t; a.modY += (to.modY - a.modY) * t;
                 a.gainL += (to.gainL - a.gainL) * g; a.gainR += (to.gainR - a.gainR) * g;
                 voices[i].begin(w[j], m, a, steps[s]); if (voices[i].struck) struck[s].store(true, std::memory_order_relaxed);
@@ -846,16 +850,17 @@ private:
     static void withSong(double& pos, int sync, double beat) { const double at = beat / kSyncBeats[sync], was = pos; pos = at - std::floor(at); if (pos < was - .5) pos += 1; } // where an LFO is at this beat of the song; past 1 it begins its next turn
     // A knob that keeps moving (a hand, a controller with its 127 steps, automation) comes as a row of small steps, and each would be a bump in a filter sweep. Since 1.17 the knob walks in a
     // straight line from step to step, for as long as they are apart (`least`: a wheel's messages come unevenly). A single large change, such as a drawn jump or a gate, still counts at once.
+    // In a project from before 1.17 every step counts at once, as it did (`joins`).
     struct Hand {
         float want = 0, goal = 0; int left = 0; int64_t since = -(1 << 30);
-        float at(float to, int n, int64_t moment, float sr, float least = 0) {
-            if (to != want) { const float gap = (float)(moment - since) / sr, step = std::fabs(to - want), time = step < .02f ? std::clamp(gap, least, .05f) : gap < .025f ? gap : 0; left = (int)(time * sr); want = to; since = moment; }
+        float at(float to, int n, int64_t moment, float sr, bool joins, float least = 0) {
+            if (to != want) { const float gap = (float)(moment - since) / sr, step = std::fabs(to - want), time = step < .02f ? std::clamp(gap, least, .05f) : gap < .025f ? gap : 0; left = joins ? (int)(time * sr) : 0; want = to; since = moment; }
             if (left <= 0) return goal = to;
             goal += (to - goal) * std::min(1.f, (float)n / left); left -= n; return goal;
         }
     };
     void control(int n) {
-        const float a = 1 - std::exp(-n / (.006f * (float)patch.sr)); moment += n;
+        const float a = 1 - std::exp(-n / (.006f * (float)patch.sr)); const bool joins = taps.load(std::memory_order_relaxed); moment += n;
         const bool keep = waiting(); if (!keep) { // while a new sound comes in, the old one keeps its knobs until it has faded out
             bent = false; for (int k = 0; k < kShapes; ++k) { const float x = 2 * smooth[XTone + k] - 1; shape[k] = std::fabs(x) < .004f ? 0 : x; bent |= shape[k] != 0; }
             auto put = [&](int i, float e) { if (cached[i] != -1 && sewn(i)) ++patch.lists; if (stacked(i)) fresh = true; if ((i >= FAtt && i <= ARel) || i == HiPass) shaped = false; cached[i] = e; patch.v[i] = toReal(i, e); };
@@ -865,7 +870,7 @@ private:
                 turnsSeen = now; atRest = true;
                 for (int i = 0; i < NumParams; ++i) { // switches and counts jump, everything else glides
                     const float t = norm[i], was = smooth[i];
-                    if (jumps(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (hands[i].at(t, n, moment, (float)patch.sr) - smooth[i]) * a; if (hands[i].left <= 0 && std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
+                    if (jumps(i)) smooth[i] = t; else if (smooth[i] != t) { smooth[i] += (hands[i].at(t, n, moment, (float)patch.sr, joins) - smooth[i]) * a; if (hands[i].left <= 0 && std::fabs(t - smooth[i]) < 1e-5f) smooth[i] = t; }
                     const float e = knob[i] = bent ? shapeKnob(i, smooth[i], shape, (int)patch.v[FType], (int)std::lround(smooth[InsModel] * (kNumInstruments - 1))) : smooth[i];
                     if (e != cached[i]) { if (cached[i] != -1) atRest = false; put(i, e); } // one that an LFO had comes back and is no turn
                     if (smooth[i] != was || smooth[i] != t) atRest = false;
@@ -891,7 +896,7 @@ private:
         const float x = turn(lfoPos, held, (int)patch.v[LWave], (int)patch.v[LSync], patch.v[LRate]);
         patch.lfo += (x - patch.lfo) * std::min(1.f, n / (.001f * (float)patch.sr)); // 1 ms: rounds hard edges
         patch.filterLfo = patch.v[FLfo] < .5f ? patch.lfo : patch.v[FLfo] < 1.5f ? patch.lfo2 : patch.lfo3;
-        const float pulled = bendHand.at(bend, n, moment, (float)patch.sr), turned = wheelHand.at(wheel, n, moment, (float)patch.sr, .015f); patch.bendCents += (pulled * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
+        const float pulled = bendHand.at(bend, n, moment, (float)patch.sr, joins), turned = wheelHand.at(wheel, n, moment, (float)patch.sr, joins, .015f); patch.bendCents += (pulled * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
         const bool cutoff = patch.v[ModWheel] < .5f; // the mod wheel opens the filter (since 1.6), or adds vibrato as it did before
         patch.vibratoCents += ((cutoff ? 0 : turned * 50) - patch.vibratoCents) * a; patch.wheelOct += ((cutoff ? turned * 4 : 0) - patch.wheelOct) * a;
         patch.wheel += (turned - patch.wheel) * a; patch.expr += (breath.load(std::memory_order_relaxed) * expression.load(std::memory_order_relaxed) - patch.expr) * a; patch.pedal = pedalDown.load(std::memory_order_relaxed) || (chop.running && chop.foot > chop.beat) ? 1.f : 0.f;
@@ -987,7 +992,7 @@ private:
     int list[kAll] = {}, jobs = 0, together = 1, blockN = 0, blockRemaining = 0;
     bool multicore = false; float perNote = 0, tookLast = 0, ownTime = 0; int ownNotes = 0; uint32_t shared = 0; // how long a note takes, in seconds for each sample, as the audio thread has measured it lately on its own share
     struct alignas(64) Input : VoiceInput { Input& operator=(const VoiceInput& v) { VoiceInput::operator=(v); return *this; } };
-    Input from[kAll], target[kAll];
+    Input from[kAll], target[kAll]; int brisk[kAll] = {}; // brisk: samples left for a note that takes over to come to its own loudness
     uint32_t seen[kAll] = {}; alignas(64) uint32_t counter = 0; uint32_t rendered = 0; HeldKeys down; int host = -1;
     Effects fx;
     MorphBank bank;

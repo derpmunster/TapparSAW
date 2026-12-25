@@ -436,6 +436,8 @@ public:
         if (first) { cutoffNow = hz; first = false; }
         cutoffNow = std::sqrt(cutoffNow * std::clamp(hz, 10.f, 30000.f)); // half-way each step, in octaves
         w.c = Filter::prepare((int)v[FType], cutoffNow, res, v[FDrive], p.sr, (int)v[FDriveType], noteHz, p.clean);
+        if (gs <= 0 && gn <= 0 && res > .7f && p.clean && v[O1Level] <= 0 && v[O2Level] <= 0 && v[O3Level] <= 0) { // every source turned down (1.17): a real filter rings by itself at full resonance. Ours gets a push at the note's start, as long as a wave of its own (none for a key in Legato: it rings already), and a breath of hiss for a resonance that is turned up later
+            float nudge = .35f * std::exp(-6.2832f * cutoffNow * lived); const float fall = std::exp(-6.2832f * cutoffNow / (float)p.sr); for (int i = 0; i < n; ++i, nudge *= fall) { const float x = nudge + 1e-5f * rng.bi(); l[i] += x; r[i] += x; } }
         if (gs <= 0 && gn <= 0) for (int i = 0; i < n; ++i) step(subPhase, incS);
         else for (int i = 0; i < n; ++i) {
             float m = 0;

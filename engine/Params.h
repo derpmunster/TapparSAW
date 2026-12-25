@@ -402,10 +402,10 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     std::snprintf(out, size, a < 9.995f ? "%.2f%s%s" : a < 99.95f ? "%.1f%s%s" : "%.0f%s%s", v, *unit ? " " : "", unit);
 }
 
-// Reads "1.2 kHz", "450", "-3 dB", "Saw". Returns false when it makes no sense.
+// Reads "1.2 kHz", "450", "-3 dB", "Saw", with blanks or without. Returns false when it makes no sense.
 inline bool parseValue(int p, const char* s, float& norm) {
     const ParamInfo& i = kParams[p];
-    auto same = [](const char* a, const char* b) { for (; *a && *b; ++a, ++b) if ((*a | 32) != (*b | 32)) return false; return !*a && !*b; };
+    auto same = [](const char* a, const char* b) { for (;; ++a, ++b) { while (*a == ' ') ++a; while (*b == ' ') ++b; if (!*a || !*b) return *a == *b; if ((*a | 32) != (*b | 32)) return false; } }; // "1/8t" is 1/8 T
     while (*s == ' ') ++s;
     if (i.kind == Kind::Choice) { for (int k = 0; k <= (int)i.hi; ++k) if (same(s, i.choices[k])) { norm = toNorm(p, (float)k); return true; } return false; }
     if (same(s, "Off") && (offAt(p, i.lo) || offAt(p, i.hi))) { norm = offAt(p, i.lo) ? 0.f : 1.f; return true; }

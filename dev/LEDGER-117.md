@@ -840,3 +840,10 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
   - *Now* a start counts when its note is the one to follow (`take`, one number for each start of each voice), for sounds of 1.17 only. 46 of 16,384 notes lost more than 1.5 dB before, none does now. A test keeps it so (6.6 dB before, none now).
   - *In real lines* (192, on E and A) the change is small: half a dB in the lowest octave on average, more than 3 dB in one moment of twenty. Because these are basses the owner has approved, it waits as a pair in the round of repairs too: a line of Axechops in which two notes were thin.
   - The engine's test 316 passed, projects of 1.16.0 the same to the sample.
+
+### 2026-12-25, 08:10 to 08:40 UTC: even notes, two hours of song, and three small things
+- **Is each note of a line as loud as the one before?** The same key fourteen times on all 1,343 presets, patterns off, LFOs still, whole notes by BS.1770's curve. The middle preset strays by .2 dB (keys), .3 (basses), .4 (leads), .6 to .7 (synths, plucks) and 1.0 (pads, whose notes hardly come in within a quarter of a second); nine of ten stay under 2. What strays more is a section of strings or horns, a twelve-string guitar or a stack of triangles: few partials that meet by chance, as they do in the real ones. Nothing to repair.
+- **Two hours of the same song** on sixteen presets (super saws, pads with Morph, arpeggio, acid, a Mono bass with a hall, a bass guitar, a felt piano): the last minute sounds as the first, in loudness and in tone, within what chance does (a bass guitar strays by .3 dB from five minutes to five minutes, without a trend). No clock, dice or filter runs away.
+- **A list's entry can be typed without its blanks**: 1/8T for 1/8 T, song2bars. The window and VST3 hosts read values with the same function (`parseValue()`), a test asks for every entry of every list.
+- **The listening page was 12 to 17 pixels wider than a phone**, so it could slip sideways: a round's count did not shrink and stood out to the right beside a long title. Found because a pretend phone tapped beside the button. The next round brings the repaired page along.
+

@@ -280,6 +280,7 @@ private:
         for (int d = ins.steps.exchange(0); d; d += d > 0 ? -1 : 1) { if (!stepFound(d > 0 ? 1 : -1)) stepMenu(d > 0 ? 1 : -1); c = true; } // the controller's Next and Previous buttons: the same as the arrows beside the name
         c |= words(); if (editing == VSeq && chopPage) { const float at = ins.synth.chopPosition(); if (at != seenChopAt) { const long round = pictureRound(at); if (at < 0 || seenChopAt < 0 || round != seenRound || pictureKey() != drawnPc) hurt(chopRoll()); else { hurt(playLine(seenChopAt)); hurt(playLine(at)); } seenChopAt = at; seenRound = round; } const int dk = ins.synth.chopDeckState(); if (dk != seenDeck) { seenDeck = dk; hurt(btn[BChopPlay]); hurt(btn[BChopPause]); } }
         if (editing == VSeq && !chopPage) if (const int s = ins.synth.stepNow(); s != seenStep) { for (const int k : {seenStep, s}) if (k >= 0) hurt(rulerStep(k)); seenStep = s; }
+        if (editing == VSynth || editing == VBrowse) if (const int f = filterPlace(); f != seenFilter) { for (const int k : {seenFilter, f}) if (k >= 0) hurt(ringLight(k)); seenFilter = f; }
         if (editing == VCtl) { auto& k = controls::state(); if (k.taught >= 0 && k.teach >= 0) { if (k.teach >= controls::TeachPrevious) controls::button(k.teach - controls::TeachPrevious, k.taught); else controls::number(k.teach, k.taught); k.teach = -1; k.taught = -1; c = true; } if (const int u = k.unheard.exchange(-1); u >= 0 && ins.knobs && controls::learn(u)) c = true; if (k.count != heardCount) { heardCount = k.count; heardAt = platform::ticks(); c = true; } if (heardAt && platform::ticks() - heardAt > 700) { heardAt = 0; c = true; } }
         if (editing == VFx && scopeMoved()) hurt(eq); // the live spectrum and the compressor's meters: only their own boxes
         if (editing == VComp || editing == VFx) for (int b = 0; b < 3; ++b) { // the compressor's meters: every step one can see, and the exact place once they rest
@@ -1829,6 +1830,11 @@ private:
         if (!inDamage({0, 0, btn[BPrev].x, kHead})) return; const float x = 18, y = 47, cap = 31; SolidBrush a(skin().logo), b(skin().accent); GraphicsPath p, q; wordmark::add(p, wordmark::kTappar, x, y, cap); wordmark::add(q, wordmark::kSaw, x, y, cap); wordmark::add(q, wordmark::kTeeth, x, y, cap); g.FillPath(&a, &p); g.FillPath(&b, &q);
     }
 
+    // Where the filter is while a note sounds, with its envelope, the LFOs, the wheel, Key and the touch: a light that runs along the ring of the large Cutoff knob, on both pages that have one (1.17).
+    static constexpr int kRingSteps = 490; int seenFilter = -1; // half pixels along the ring, or -1: no light
+    int filterPlace() const { const float hz = ins.synth.filterNow(); return hz > 0 ? (int)std::lround(kRingSteps * std::clamp(toNorm(Cutoff, hz), 0.f, 1.f)) : -1; }
+    Box ringLight(int at) const { for (const Ctl& c : ctls) if (c.p == Cutoff && c.t == Big && c.view == editing) { const float a = (135 + 270.f * at / kRingSteps) * 3.14159265f / 180; return {c.b.x + c.b.w / 2 + kBigR * std::cos(a) - 4, c.b.y + 8 + kBigR + kBigR * std::sin(a) - 4, 8, 8}; } return {}; }
+    static constexpr float kBigR = 52;
     void knobDraw(Graphics& g, float cx, float cy, float r, float v, bool bipolar, bool hot, bool dim = false) { // flat: an arc for the value, a disc, a pointer
         const float a0 = 135, sweep = 270, w = r > 40 ? 8.f : r > 20 ? 4.f : 3.f; Pen track(skin().track, w), val(dim ? skin().off : skin().accent, w); g.DrawArc(&track, cx - r, cy - r, 2 * r, 2 * r, a0, sweep);
         const float from = bipolar ? .5f : 0; if (std::fabs(v - from) > .003f) g.DrawArc(&val, cx - r, cy - r, 2 * r, 2 * r, a0 + sweep * std::min(v, from), sweep * std::fabs(v - from));
@@ -1859,7 +1865,7 @@ private:
             text(g, v > 0 ? wideText(t) : std::wstring(L"Off"), {b.x + b.w - 42, b.y, 42, b.h}, type::Body, v > 0 ? skin().words : skin().off, StringAlignmentFar); return;
         }
         if (c.t == Select) { selector(g, c, hot, dim); if (b.h > 30) { const Box q = selectBox(c); if (q.w >= 100) left(g, label, {q.x, under.y, q.w, 18}, lc); else text(g, label, {q.x - 12, under.y, q.w + 24, 18}, type::Body, lc); } } // under a wide one the name starts where the box does
-        else if (c.t == Big) { const float r = 52; knobDraw(g, b.x + b.w / 2, b.y + 8 + r, r, v, false, hot); text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, type::Title, skin().words, StringAlignmentCenter, FontStyleBold); }
+        else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 8 + kBigR, kBigR, v, false, hot); if (seenFilter >= 0) { const Box l = ringLight(seenFilter); SolidBrush lamp(skin().lamp); g.FillEllipse(&lamp, l.x, l.y, l.w, l.h); } text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, type::Title, skin().words, StringAlignmentCenter, FontStyleBold); }
         else if (c.t == Knob) { const float r = b.w < 60 || b.h < 66 ? 17.f : 22.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 24 - r, r, v, bip, hot, dim); text(g, label, under, type::Body, lc); }
         else { // a slider: the same line and disc, straightened out
             const float cx = b.x + b.w / 2, top = b.y + 8, len = b.h - 38, y = top + len * (1 - v); fill(g, {cx - 2, top, 4, len}, skin().track); fill(g, {cx - 2, y, 4, top + len - y}, skin().accent); cap(g, cx, y, 22, hot); text(g, label, under, type::Body, lc);

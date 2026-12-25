@@ -25,6 +25,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | LFO 1 can come in late: Fade, for a vibrato that starts after the note does | Synth, LFO 1 |
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
 | A light runs along the steps while a pattern or an arpeggio plays | Sequencer |
+| A light on the ring of the large Cutoff knob shows where the filter is while a note sounds | Synth, Presets |
 | Stopping the song ends an arpeggio or a phrase that Hold keeps going | Sequencer |
 | When chords follow each other without a gap, an arpeggio begins each one on its own first note, also when a chord comes a moment late | Sequencer |
 | Grit roughens a sound and leaves it about as loud. Its right end was 8 dB louder on most presets | Shape |
@@ -43,6 +44,10 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 ## Filter types (a row at the end of the table with Silk 24 LP, block .5448)
 
 | Acid 24 LP | The squelch of acid house. Turn up Resonance and Envelope, keep Decay short | Lines, basses, leads |
+
+## Cutoff (in the table of the Filter chapter, at the end of its row)
+
+While a note sounds, a light on the ring shows where the filter is at that moment, with everything that moves it: its envelope, the LFOs, Key, the mod wheel and how hard you play. If the light stays at the right end, the filter is open and Cutoff has room only downwards. With several keys held it follows the newest one.
 
 ## Reso (in the table of the Filter chapter, instead of its row)
 

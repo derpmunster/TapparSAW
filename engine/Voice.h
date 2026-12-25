@@ -355,6 +355,7 @@ public:
     void release() { released = true; orphan = false; amp.stage = env.stage = 2; }
     bool releasing() const { return released || leavingOf > 0; }
     int stepNow(int len) const { return active && !parked && seqPlaying && !releasing() && seqAt >= 0 ? (int)(seqAt % len) : -1; } // the step of the pattern that it plays, or -1
+    float filterNow() const { return active && !parked ? cutoffNow : 0; } // where its filter is, in Hz, or 0 while it is silent
     bool young() const { return lived < .05f || (!released && amp.stage == 0); } // still on its way up
     void leave(int samples) { leaving = leavingOf = std::max(1, samples); parked = orphan = false; gString = -1; } // its place is taken: it goes on as it is and fades out, whatever its release says
     float pitchNow() const { return cur.pitchCents + glide; }

@@ -578,6 +578,11 @@ int main(int argc, char** argv) {
       const int none = at(4800), a = r.s.noteOn(Rig::note(60)), first = at(15000), b = r.s.noteOn(Rig::note(67)), newer = at(3000); r.s.noteOff(b); const int under = at(240); r.s.noteOff(a); const int out = at(240);
       r.set(SeqMode, 1); const int c = r.s.noteOn(Rig::note(60)), arp = at(40000); r.s.noteOff(c); const int quiet = at(12000);
       check(lit && none == -1 && first == 2 && newer == 0 && under == 3 && out == -1 && arp == 1 && quiet == -1, "the light on the Sequencer is on the step one hears, the newest key's, and goes out with the last key"); }
+    { // the light on the Cutoff's ring (1.17): where the filter is, with all that moves it
+      Rig r; r.plain(); r.set(Cutoff, 1000); r.set(ARel, 600); auto at = [&](int n) { r.run(n, 240); return r.s.filterNow(); }; auto is = [](float f, float hz) { return std::fabs(std::log2(f / hz)) < .05f; };
+      const float none = at(2400); const int a = r.s.noteOn(Rig::note(60)); const float still = at(4800); r.set(FKey, 1); const int b = r.s.noteOn(Rig::note(72)); const float newer = at(9600); r.s.noteOff(b); const float under = at(480); r.s.noteOff(a); const float tail = at(4800), quiet = at(96000);
+      r.set(FKey, 0); r.set(L2To, 4); r.set(L2Amt, .5f); r.set(L2Rate, 2); r.s.noteOn(Rig::note(60)); float lo = 1e9f, hi = 0; for (int k = 0; k < 100; ++k) { const float f = at(480); lo = std::min(lo, f); hi = std::max(hi, f); }
+      check(none == 0 && is(still, 1000) && is(newer, 2000) && is(under, 1000) && tail > 0 && quiet == 0 && is(lo, 250) && is(hi, 4000), "the light on the Cutoff's ring is where the filter is: with Key and an LFO, the newest key's, and out when all is quiet"); }
     { // unison: what every setting promises
       auto power = [](int p, int voices, float mix) { Rig r; r.plain(); r.s.set(O1Detune, .6f); r.s.set(O1Mix, mix); r.set(O1Voices, (float)voices); r.set(p, r.s.get(p)); r.s.noteOn(Rig::note(57)); r.run(48000 * 6); return db(rms(r.L, 9600, 48000 * 5)); };
       double lo = 99, hi = -99; for (int n = 1; n <= 16; ++n) { const double x = power(O1Wave, n, .7f); lo = std::min(lo, x); hi = std::max(hi, x); } printf("      1 to 16 voices: loudness within %.1f dB\n", hi - lo); check(hi - lo < 2, "voice count does not change the loudness");

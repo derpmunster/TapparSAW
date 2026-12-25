@@ -85,6 +85,7 @@ public:
         transBeat = beat; transPlaying = playing; transFresh = true; songFresh = true;
     }
     int stepNow() const { return stepAt.load(std::memory_order_relaxed); } // the step of the Sequencer that plays now, for the light in the window (1.17), or -1
+    float filterNow() const { return filterAt.load(std::memory_order_relaxed); } // where the newest key's filter is, in Hz, with all that moves it: for the light on the Cutoff's ring (1.17). 0 while nothing sounds
     float chopPosition() const { return chopAt.load(std::memory_order_relaxed); } // beats into the pass that plays now, or -1
     long chopRoundNow() const { return chopRound.load(std::memory_order_relaxed); } // which time round that pass is
     void restartChops() { chopAgain = true; } // the next key starts the phrase from its first note, unless the song is playing
@@ -257,7 +258,7 @@ public:
 
     // Overwrites L and R. Host values in setInput() are reached at the end of the call.
     void render(float* L, float* R, int n) {
-        if (asleep() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { stepAt.store(-1, std::memory_order_relaxed); std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
+        if (asleep() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { stepAt.store(-1, std::memory_order_relaxed); filterAt.store(0, std::memory_order_relaxed); std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
         const FlushDenormals guard;
         if (!waiting()) { chopTake(); hearTake(); }
         if (songFresh.exchange(false)) { const double off = transBeat - songAt; songOn = transPlaying; if (songOn) songAt += std::fabs(off) > .05 ? off : .1 * off; } // hosts round the position, so small differences are only leaned on
@@ -271,7 +272,7 @@ public:
             if (!hearList.empty()) hearPos += m * bpm / 60 / patch.sr;
             pos += m;
         }
-        chopDeckNow.store(chop.deck, std::memory_order_relaxed); stepAt.store(stepOf(), std::memory_order_relaxed);
+        chopDeckNow.store(chop.deck, std::memory_order_relaxed); stepAt.store(stepOf(), std::memory_order_relaxed); filterAt.store(filterOf(), std::memory_order_relaxed);
     }
     bool guitar() const { return guitarNow(); } // the sound is one of the guitars: phrases play as guitar performances
     int tuning() const { return tuningNow(); } // 0 standard, 1 drop D, 2 DADGAD
@@ -290,6 +291,10 @@ private:
     int stepOf() const { // the arpeggiator has one place in the pattern; in Sequence every key has its own, and the newest one's counts
         if (norm[SeqOn] < .5f || chopsOn()) return -1; const int len = std::clamp((int)std::lround(toReal(SeqSteps, norm[SeqSteps])), 1, kSeqSteps); if (arpOn()) return arp.running && arp.at >= 0 ? (int)(arp.at % len) : -1;
         int k = -1; for (int i = 0; i < kVoices; ++i) if (voices[i].stepNow(len) >= 0 && (k < 0 || (int32_t)(voices[i].age - voices[k].age) > 0)) k = i; return k < 0 ? -1 : voices[k].stepNow(len);
+    }
+    float filterOf() const { // a key's or a phrase's; what is held comes before what only rings on
+        int k = -1; for (int i = 0; i < kChopEnd; ++i) if (const Voice& v = voices[i]; v.filterNow() > 0) if (k < 0 || (v.releasing() == voices[k].releasing() ? (int32_t)(v.age - voices[k].age) > 0 : !v.releasing())) k = i;
+        return k < 0 ? 0 : voices[k].filterNow();
     }
     // the newest key that is still held underneath gets the sound back
     bool giveBack(int i) {
@@ -1034,7 +1039,7 @@ private:
     ChopRun chop; ChopSettings chopLive, chopShared; ChopNote chopPass[kChopMost]; mutable std::atomic<bool> chopBusy{false}; std::atomic<uint32_t> chopVersion{0}; uint32_t chopSeen = 0;
     int chopAsk = 0; std::atomic<int> chopDeckNow{0}; VoiceInput deckIn = [] { VoiceInput i; i.velocity = .8f; i.gainL = i.gainR = .15f + .65f * .64f; return i; }(); // Play's own key: a velocity of .8, as the window's keyboard plays it
     std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; std::atomic<double> songLoops{0}; std::atomic<int> songEnds{0}; // the song's beat now, for a pump and the LFOs that follow the song, and how far a looping pattern has gone round
-    std::atomic<float> chopAt{-1}; std::atomic<int> chopRound{0}, stepAt{-1};
+    std::atomic<float> chopAt{-1}; std::atomic<int> chopRound{0}, stepAt{-1}; std::atomic<float> filterAt{0};
     Workers workers; // last member: stops before anything it uses is destroyed
 };
 

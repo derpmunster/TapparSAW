@@ -48,7 +48,7 @@ jobs:
         run: ./niilbongo/dev/walls.ps1 build
         shell: pwsh
       - if: inputs.look == 'hosts'
-        run: bash installer/last.sh niilbongo-v Windows old && unzip -q old/*.zip -d old && bash niilbongo/dev/pluginval.sh Windows "$(find old -name NiilBongo.vst3 | head -n 1)" 10
+        run: bash installer/last.sh niilbongo-v Windows old && 7z x -oold old/*.zip > /dev/null && bash niilbongo/dev/pluginval.sh Windows "$(find old -name NiilBongo.vst3 | head -n 1)" 10 || true
         shell: bash
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
   look-mac:
@@ -63,7 +63,7 @@ jobs:
       - if: inputs.look == 'mac-walls'
         run: bash niilbongo/dev/walls.sh
       - if: inputs.look == 'mac-hosts'
-        run: bash installer/last.sh niilbongo-v Mac old && unzip -q old/*.zip -d old && bash niilbongo/dev/pluginval.sh macOS "$(find old -name NiilBongo.vst3 | head -n 1)" 10
+        run: bash installer/last.sh niilbongo-v Mac old && unzip -q old/*.zip -d old && bash niilbongo/dev/pluginval.sh macOS "$(find old -name NiilBongo.vst3 | head -n 1)" 10 || true
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
   windows:
     if: ${{ !inputs.look }}

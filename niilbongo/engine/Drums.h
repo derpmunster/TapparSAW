@@ -632,9 +632,10 @@ inline bool loadState(Drums& d, const uint8_t* data, size_t size) {
 }
 
 // One pad, played once and rendered until it has faded, as the kit plays it (its effects, sends and the master chain).
-// Interleaved stereo. For the window's picture and for dragging a hit out as a WAV.
-inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity, int rate, float maxSeconds = 12) {
-    auto d = std::make_unique<Drums>(); d->setSampleRate(rate);
+// Interleaved stereo. For the window's picture and for dragging a hit out as a WAV. bpm: the song's tempo, by which the echo goes
+// (1.1.0; up to then every file had its repeats at 120).
+inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity, int rate, float maxSeconds = 12, double bpm = 120) {
+    auto d = std::make_unique<Drums>(); d->setSampleRate(rate); d->setTempo(bpm);
     { std::lock_guard<std::mutex> g(d->edit); d->kit = kit; d->kit.pad[padIndex].fx.mute = 0; for (auto& p : d->kit.pad) p.fx.solo = 0; d->kit.pad[padIndex].fx.output = 0; }
     d->tap(padIndex, velocity);
     std::vector<float> out; float L[256], R[256]; float* o[2] = {L, R}; int quiet = 0; const int most = (int)(maxSeconds * rate);

@@ -231,7 +231,7 @@ public:
         if (waveDirty && platform::ticks() - waveAt > 140) drawWave();
         watchUndo();
         noteKnobs(); // 1.0.3: a knob the host moves (automation, a controller, another window) follows on the screen
-        if (const int t = (int)std::lround(d.tempo()); t != seenTempo) { seenTempo = t; hurt(btn[BKit]); } // 1.0.13: the scoreboard shows the tempo
+        if (const int t = (int)std::lround(d.tempo()); t != seenTempo) { seenTempo = t; hurt(btn[BKit]); if (pad().fx.delay > 0 && d.kit.master[MDlyLevel] > 0) { waveDirty = true; waveAt = platform::ticks(); } } // 1.0.13: the scoreboard shows the tempo. 1.1.0: and the pad's picture its repeats
         if (const int s = stepOf(d.grooveAt), w = d.written; s != seenStep || w != seenGroove) { seenStep = s; seenGroove = w; hurt(grooveBox); }
         if (const int go = going(); go != seenGoing) { seenGoing = go; hurt(btn[BGPlay]); }
         show();
@@ -536,7 +536,7 @@ private:
     void setNotes(int first) { { std::lock_guard<std::mutex> g(d.edit); for (int i = 0; i < kPads; ++i) d.kit.pad[i].fx.note = (float)std::min(127, first + i); } host.kitChanged(); changed(); }
     void exportWavs() { // every pad of the kit as a 24-bit WAV, numbered in pad order, in Documents/NiilBongo/Exports/<kit>. 1.0.14: a kit that has changed since goes into <kit> (2), so that a song keeps the sounds it has
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; } std::vector<SoundFile> all;
-        for (int i = 0; i < kPads; ++i) { if (k.pad[i].layers() == 0) continue; char name[96]; std::snprintf(name, sizeof name, "%c%02d %s.wav", 'A' + i / kPadsPerBank, i % kPadsPerBank + 1, safeName(k.pad[i].name).c_str()); all.push_back({name, wavOf(renderPad(k, i, 1, 48000), 48000)}); }
+        for (int i = 0; i < kPads; ++i) { if (k.pad[i].layers() == 0) continue; char name[96]; std::snprintf(name, sizeof name, "%c%02d %s.wav", 'A' + i / kPadsPerBank, i % kPadsPerBank + 1, safeName(k.pad[i].name).c_str()); all.push_back({name, wavOf(renderPad(k, i, 1, 48000, 12, d.tempo()), 48000)}); }
         int missed = 0; const std::string dir = keepSounds(fs::u8path(platform::documents()) / "NiilBongo" / "Exports", safeName(k.name), all, &missed);
         if (missed) message((std::to_wstring(missed) + L" of " + std::to_wstring(all.size()) + L" sounds could not be written to Documents/NiilBongo/Exports. Is the disk full?").c_str());
         if (!dir.empty()) platform::reveal(dir);
@@ -732,7 +732,7 @@ private:
         waveDirty = false; wave.clear(); hurt(waveBox);
         if (pad().empty()) return;
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; }
-        const auto a = renderPad(k, sel, 1, 22050, 3); const int cols = 520; const size_t frames = a.size() / 2; if (!frames) return;
+        const auto a = renderPad(k, sel, 1, 22050, 3, d.tempo()); const int cols = 520; const size_t frames = a.size() / 2; if (!frames) return;
         waveSeconds = frames / 22050.f; wave.assign(cols * 2, 0.f);
         for (size_t i = 0; i < frames; ++i) { const int c = (int)(i * cols / frames); const float v = .5f * (a[2 * i] + a[2 * i + 1]); wave[2 * c] = std::min(wave[2 * c], v); wave[2 * c + 1] = std::max(wave[2 * c + 1], v); }
     }
@@ -740,7 +740,7 @@ private:
         Kit k; { std::lock_guard<std::mutex> g(d.edit); k = d.kit; }
         // 1.0.14: into a folder of the player's own, where no sound takes the place of an earlier one. Until then it was the system's folder for temporary files, which is emptied now and then,
         // and a pad dragged once more changed the sound that a song had from it already: FL Studio and others only note where a dropped file lies
-        const std::string name = safeName((std::string(k.name) + " - " + k.pad[sel].name).c_str()); const auto sound = wavOf(renderPad(k, sel, 1, 48000), 48000); std::error_code ec;
+        const std::string name = safeName((std::string(k.name) + " - " + k.pad[sel].name).c_str()); const auto sound = wavOf(renderPad(k, sel, 1, 48000, 12, d.tempo()), 48000); std::error_code ec;
         std::string f = keepSound(fs::u8path(platform::documents()) / "NiilBongo" / "Dragged out", name, sound); if (f.empty()) f = keepSound(fs::temp_directory_path(ec) / "NiilBongo", name, sound);
         if (!f.empty()) dragFile(f); else message(L"The file to drag could not be written. Is the disk full?");
     }

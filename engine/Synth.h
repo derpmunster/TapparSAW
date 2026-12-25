@@ -32,6 +32,7 @@ public:
     std::atomic<bool> leaning{false}; // see Patch: set for projects from before 1.4, saved with them
     std::atomic<bool> taps{true};     // see noteOff(), and Patch::clean: off for projects from before 1.17, saved with them
     std::atomic<bool> fineAmps{false}; // the driven guitar amps without false tones: only for pairs until the owner has picked, no state saves it
+    std::atomic<bool> evenLow{false};  // the low end without a hole where its tone changes the octave: only for pairs, like fineAmps
     FxOrder fxOrder() const { return unpackOrder(fx.order); }
     void setFxOrder(const FxOrder& o) { if (validOrder(o)) fx.order = packOrder(o); }
     Compressor& compressor() { return fx.comp; } // solo and meters
@@ -42,7 +43,7 @@ public:
 
     static inline std::atomic<int> rescued{0}; // how often startOver() was needed, in all synths: the tests want none
     // audio thread
-    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); pianoCase.prepare(s); guitarChamber.prepare(s); drop(); }
+    void setSampleRate(double s) { if (s < 8000 || s > 400000) return; patch.sr = s; patch.hand = &fretHand; shaped = false; fx.prepare(s); bank.prepare(s); low.reset(); lowUp.reset(); pianoCase.prepare(s); guitarChamber.prepare(s); drop(); }
     // Everything that sounds ends without a fade, and no key is held: for when nobody hears it, because the host switches the plugin off or changes the sample rate. Nothing of it is left when it is on again: until 1.16
     // the first moment of an export could begin with a click of up to -21 dB. A phrase on Play goes on, so a song that is exported at another rate than it is played at has it too (1.17).
     void drop() {
@@ -63,7 +64,7 @@ public:
     float takePeak(int c) { return peak[c].exchange(0); } // loudest sample since the last call, for the meter
     static constexpr int kScope = 4096; uint32_t scopeAt() const { return scopeW.load(std::memory_order_acquire); } // the last samples that left the synth, for the picture behind the equalizer
     void readScope(float* to) const { const uint32_t w = scopeAt(); for (int i = 0; i < kScope; ++i) to[i] = scope[(w + (uint32_t)i) & (kScope - 1)].load(std::memory_order_relaxed); }
-    void flush() { fx.flush(); bank.reset(); low.reset(); pianoCase.clear(); guitarChamber.clear(); over = 1; for (int c = 0; c < 2; ++c) lowS[c] = rest[c] = tilt[c][0] = tilt[c][1] = 0; } // every stage after the voices, the last ones too since 1.17
+    void flush() { fx.flush(); bank.reset(); low.reset(); lowUp.reset(); pianoCase.clear(); guitarChamber.clear(); over = 1; for (int c = 0; c < 2; ++c) lowS[c] = rest[c] = tilt[c][0] = tilt[c][1] = 0; } // every stage after the voices, the last ones too since 1.17
 
     // A whole new sound while the old one still rings (1.17): a preset, a project or an undo step. It comes from another thread, knob by knob, and the old sound's filters, echoes and loudness under the new knobs
     // could burst or click for a moment. Whoever brings one holds a Change until all of it is there. Meanwhile the old knobs stay and the old sound fades out, within 5 ms; then the audio thread takes
@@ -737,7 +738,7 @@ private:
             bank.process(L + pos, R + pos, m, map, (int)v[MMode], v[MAmount], v[MSpeed], v[MShift], v[MSmooth], v[MGrain]);
             if (body) for (int l = 0; l < used; ++l) if (bodies[l]) for (int i = pos; i < pos + m; ++i) { L[i] += mixBuf[l][2][i]; R[i] += mixBuf[l][3][i]; }
             fx.process(L + pos, R + pos, m, steps[s], bpm);
-            if (v[LowEnd] > 0 || low.sounding()) lowEnd(L + pos, R + pos, m, s);
+            if (v[LowEnd] > 0 || low.sounding() || lowUp.sounding()) lowEnd(L + pos, R + pos, m, s);
             const float vol = steps[s].v[Volume], g = vol <= -35.9f ? 0 : .6f * std::pow(10.f, vol / 20) * steps[s].pump;
             if (anew && s == 0) gain = g;
             for (int i = 0; i < m; ++i) { const float a = gain + (g - gain) * (i + 1) / m; L[pos + i] *= a; R[pos + i] *= a; }
@@ -806,7 +807,8 @@ private:
         if (v[LowEnd] > 0) { float top = 0; for (int j = 0; j < jobs; ++j) top = std::max(top, lowOf[j][s].amp); int at = -1;
             for (int j = 0; j < jobs; ++j) { const LowNow& a = lowOf[j][s]; if (a.amp <= .1f * top) continue; if (at < 0 || (a.held != lowOf[at][s].held ? a.held : a.held ? a.hz < lowOf[at][s].hz : a.amp > lowOf[at][s].amp)) at = j; }
             if (at >= 0) { now = lowOf[at][s]; if (patch.clean) now.hit = now.take != lowTake, lowTake = now.take; } } // 1.17: a start counts when its note is the one to follow. A string is silent in its very first step, so the start was missed and the tone stood against the string's own
-        lowHz = now.hz; low.process(L, R, n, now.hz, LowTone::amount(v[LowEnd]) * LowTone::taper(now.hz) * now.amp, now.hit, (float)patch.sr);
+        lowHz = now.hz; low.process(L, R, n, now.hz, LowTone::amount(v[LowEnd]) * LowTone::taper(now.hz) * now.amp * now.share, now.hit, (float)patch.sr);
+        if (now.share < 1 || lowUp.sounding()) lowUp.process(L, R, n, 2 * now.hz, LowTone::amount(v[LowEnd]) * LowTone::taper(2 * now.hz) * now.amp * std::sqrt(1 - now.share * now.share), now.hit, (float)patch.sr), both = true; else if (both) lowUp.reset(), both = false; // its other half an octave higher, together as strong as one
     }
     void group(int index, int lane) { // a few notes, up to `together`
         using Clock = std::chrono::steady_clock; const auto start = lane ? Clock::time_point() : Clock::now(); constexpr int kMost = Voice::kTogether; const int first = index * together, count = std::min(together, jobs - first); VoiceInput now[kMost]; Voice::Work w[kMost];
@@ -829,7 +831,7 @@ private:
             Filter::Note notes[kMost]; for (int j = 0; j < k; ++j) { Voice& v = voices[list[first + on[j]]]; v.change(w[j], m, steps[s]); notes[j] = Voice::filtered(v, w[j]); }
             Filter::run(notes, k, m, steps[s].hp);
             for (int j = 0; j < k; ++j) bodies[lane] |= voices[list[first + on[j]]].finish(w[j], mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, mixBuf[lane][2] + pos, mixBuf[lane][3] + pos, m, now[on[j]], steps[s]);
-            if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit, (uint32_t)(list[first + on[j]] + 1) << 24 | (v.lowTake & 0xffffff)}; }
+            if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit, (uint32_t)(list[first + on[j]] + 1) << 24 | (v.lowTake & 0xffffff), v.lowShare}; }
         }
         for (int q = 0; q < count; ++q) from[list[first + q]] = now[q];
         if (!lane) { ownNotes += count; ownTime += std::chrono::duration<float>(Clock::now() - start).count(); }
@@ -913,7 +915,7 @@ private:
             patch.aa = Adsr::coef(std::max(v[AAtt], .25f), sr, 1.6f); patch.ad = Adsr::coef(std::max(v[ADec], .25f), sr, 3); patch.ar = Adsr::coef(std::max(v[ARel], familyOf((int)v[InsModel]) == FamGuitar ? 300.f : 1.f), sr, 5); // at 0: instant to the ear, yet no tick; a guitar's string ends its own notes (1.12), the envelope never cuts them
             patch.hp = v[HiPass] <= 10.5f ? 0 : std::tan(3.14159265f * std::min(v[HiPass], .4f * (float)sr) / (float)sr);
         }
-        patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; if (!keep) { patch.leaning = leaning.load(std::memory_order_relaxed); patch.clean = taps.load(std::memory_order_relaxed); patch.fineAmps = fineAmps.load(std::memory_order_relaxed); } patch.hiss = patch.clean ? std::sqrt((float)patch.sr / 48000) : 1; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
+        patch.bpm = bpm; patch.songBeat = songOn ? songAt + songLoops : -1; if (!keep) { patch.leaning = leaning.load(std::memory_order_relaxed); patch.clean = taps.load(std::memory_order_relaxed); patch.fineAmps = fineAmps.load(std::memory_order_relaxed); patch.evenLow = evenLow.load(std::memory_order_relaxed); } patch.hiss = patch.clean ? std::sqrt((float)patch.sr / 48000) : 1; if (fresh || blend[0] > 0 || blend[1] > 0 || blend[2] > 0) for (int o = 0; o < kOscs; ++o) restack(o, a, n); fresh = false;
         if (!keep) for (int i = 0; i < kOscs; ++i) patch.wave[i] = waves[i].ref(rested && patch.clean ? 1 : n / (.008f * (float)patch.sr));
         auto turn = [&](double& pos, float& keep, int wave, int sync, float rate) {
             pos += (sync ? bpm / 60 / kSyncBeats[sync] : rate) * n / patch.sr; if (withTheSong(sync)) withSong(pos, sync, songAt + songLoops); if (wave == kRise && !withTheSong(sync)) pos = std::min(pos, 1.); else if (pos >= 1) { pos -= std::floor(pos); keep = rng.bi(); }
@@ -1022,7 +1024,7 @@ private:
     Effects fx;
     MorphBank bank;
     PianoCase pianoCase; GuitarChamber guitarChamber;
-    LowTone low; float lowHz = 55; struct LowNow { float hz = 55, amp = 0; bool held = false, hit = false; uint32_t take = 0; } lowOf[kAll][kSteps]; uint32_t lowTake = 0; // the low end (1.16): what each sounding note asks of it, step by step
+    LowTone low, lowUp; bool both = false; float lowHz = 55; struct LowNow { float hz = 55, amp = 0; bool held = false, hit = false; uint32_t take = 0; float share = 1; } lowOf[kAll][kSteps]; uint32_t lowTake = 0; // the low end (1.16): what each sounding note asks of it, step by step
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};

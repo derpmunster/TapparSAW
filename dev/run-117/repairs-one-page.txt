@@ -5,5 +5,9 @@ Liquid Tines|two hands|Low notes in the left hand, chords in the right|The left 
 Cassette Keys|two hands|Low notes in the left hand, chords in the right|The left hand is as loud as the right
 Roller Keys|two hands|Low notes in the left hand, chords in the right|The left hand is as loud as the right
 Male Choir|low choir|Four low chords|The lowest voices are there
+Knuckle|bass climb|A line that climbs from G over C to D|The lowest tone climbs with the line. Before, it fell an octave at C, and on lower keys there was a tone too deep to hear that took room from the mix
 # not a setting but the engine: until 1.17 the Low end missed that a plucked string had begun (dev/LEDGER-117.md, 12-25, 07:00 to 08:10 UTC). Both files play `Phrase=Riviera Bass` on a held low E at 120 BPM, the first with the engine of f964cb5
 =Hip Hop Bass Guitar|/tmp/work/lowt/riviera-old.wav;/tmp/work/lowt/riviera-new.wav|A house line from Axechops on the low E string|Every note has its low end. In the old one two notes lose it, 2 and 7 seconds in. You need headphones or large speakers to hear it. The repair would be for every bass guitar
+Night Drive|bass turn|A line that climbs from A over C and D to E|C, D and E have as much low end as A. Before, the tone of the Low end jumped an octave down between A sharp and B, too deep for most speakers. You need headphones or larger speakers to hear it. The repair would be for 139 synth basses, on the keys from B to G sharp
+Concrete Reese|bass turn|The same line|The same repair
+Clean 808|bass turn|The same line|The same repair. An 808 is little more than this one tone, so here it is easiest to hear

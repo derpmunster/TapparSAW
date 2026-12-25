@@ -301,6 +301,8 @@ PHRASES = {
     'hard hold': (150, 32, 2.0, line([(0, 31.95, 57, .78)]), [], [quick(8, 32), tips(16, 32)]),
     # repairs: two hands on the keys, low chords, and a tune with a chord in tune under its second half
     'two hands': (92, 16, 3.0, [n for b, (low, fifth, ch) in enumerate([(45, 52, (60, 64, 67)), (41, 48, (57, 60, 64)), (48, 55, (60, 64, 67)), (43, 50, (59, 62, 67))]) for n in [(b * 4, 1.9, .8, low), (b * 4 + 2, 1.7, .72, fifth)] + [(b * 4 + at, .8, .72, k) for at in (1, 3) for k in ch]], []),
+    'bass climb': (108, 20, 1.4, line([(b * 4 + t, l, k, h) for b, k in enumerate((43, 46, 48, 50, 43)) for t, l, h in [(0, .7, 1), (.75, .2, .75), (1.5, .45, .9), (2.5, .7, 1), (3.5, .2, .75)]]), []),  # over C, where Knuckle's low tone fell an octave
+    'bass turn': (108, 20, 1.4, line([(b * 4 + t, l, k, h) for b, k in enumerate((33, 36, 38, 40, 33)) for t, l, h in [(0, .7, 1), (.75, .2, .75), (1.5, .45, .9), (2.5, .7, 1), (3.5, .2, .75)]]), []),  # the same over B, where the Low end's tone changes its octave
     'low choir': (80, 16, 4.0, held([(45, 52, 57), (41, 48, 57), (43, 50, 55), (45, 52, 57)], 4, .78, .6), []),
     'pan tune': (100, 16, 3.0, line([(b * 4 + t, d, k, v) for b in range(4) for t, d, k, v in [(0, .9, 69, 1), (1, .45, 76, .85), (1.5, .45, 72, .8), (2.5, .45, 76, .85), (3, .9, 69, .9)]]), [], [('Suitcase Tines', -7, [(b, 3.7, .6, k) for b in (8, 12) for k in (45, 57, 60, 64)], [], 0)]),
     'pan key': (104, 16, 3.0, line([(0, 15.95, 57, .8)]), [], [('Suitcase Tines', -7, [(b, 3.7, .6, k) for b in (8, 12) for k in (45, 57, 60, 64)], [], 0)]),

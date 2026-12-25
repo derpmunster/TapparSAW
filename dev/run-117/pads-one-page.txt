@@ -1,16 +1,16 @@
 # preset|phrase|what is played|what the new one does differently
-String Machine|pad strings|Eight chords at 112, no drums|The filter opens and closes with the song, one more saw, a longer and airier hall
-Halo Strings|pad strings|The same eight chords|Wider, the filter opens and closes with the song, a longer tail
+String Machine|pad strings|Eight chords at 112, no drums|The filter opens and closes with the song, one more saw, a longer and airier hall, and a short breath in every bar
+Halo Strings|pad strings|The same eight chords|Wider, the filter opens and closes with the song, a longer tail, and a short breath in every bar
 Slow Strings|pad four|Four chords at 100, no drums|The filter breathes over four bars, the vibrato comes in late, a longer tail
 Fifth Horizon|pad keys|Four keys at 96, each a chord of fifths, no drums|The filter dives and opens over four bars, a longer and airier hall
 Infinite Wall|pad four|Four chords at 100, no drums|Less squeezed, the filter dives and opens over four bars, more air
-Warm Analogue|pad four|The same four chords|Rounder at the bottom of the wave, a slowly changing pulse, a longer tail
-Vinyl Pad|pad four|The same four chords|Half the crackle, the filter breathes over four bars, a longer tail
+Warm Analogue|pad four|The same four chords|Rounder at the bottom of the wave, a slowly changing pulse, a longer tail, and a short breath in every bar
+Vinyl Pad|pad four|The same four chords|Half the crackle, the filter breathes over four bars, a longer tail, and the saws behind it come and go
 Tape Memories|pad four|The same four chords|Less hiss, wider, the filter breathes over four bars, a longer tail
 Gentle Giant|pad four|The same four chords|Less squeezed, wider, the filter dives and opens over four bars
-Bright Sky|pad four|The same four chords|Starts darker and opens to where it is now, wider, a longer tail
-Minor Nebula|pad keys|Four keys at 96, each a minor chord, no drums|Less squeezed, clearer, the filter dives and opens over four bars
-Suspended Sky|pad keys|Four keys at 96, each a suspended chord, no drums|The filter dives and opens over four bars, clearer
-Velvet Fog|pad low|Three low chords at 84, no drums|The filter breathes over four bars, more answer to your touch
+Bright Sky|pad four|The same four chords|Starts darker and opens to where it is now, wider, a longer tail, and a short breath in every bar
+Minor Nebula|pad keys|Four keys at 96, each a minor chord, no drums|Less squeezed, clearer, the filter dives and opens over four bars, and a short breath in every bar
+Suspended Sky|pad keys|Four keys at 96, each a suspended chord, no drums|The filter dives and opens over four bars, clearer, and a short breath in every bar
+Velvet Fog|pad low|Three low chords at 84, no drums|The filter breathes over four bars, more answer to your touch, and a short breath in every bar
 Pressure Front|pad low|The same three chords|Less squeezed, a little tape, a filter that dives low and opens
-Cloud Nine Saws|pad four|Four chords at 100, no drums|Wider, the filter dives and opens over four bars, less hiss
+Cloud Nine Saws|pad four|Four chords at 100, no drums|Wider, the filter dives and opens over four bars, less hiss, and the top layer comes and goes

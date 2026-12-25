@@ -3,7 +3,7 @@
 The long form of dev/release-notes.md (until 2026-12-25 it was that file). For answers, for the guide and for whoever asks whether a fault is known. Why and how: dev/LEDGER-117.md.
 
 **New in this version**
-- **The acid pack:** 40 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them. **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1981.
+- **The acid pack:** 55 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them. **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1981.
 - **Super saws made anew:** 34 of them are wider and move more, with a clearer hall.
 - **Gritty saws:** 13 sounds for electro house and old sound chips.
 - **Fill:** a pattern or an arpeggio changes by itself at the end of every 2nd, 4th or 8th bar.

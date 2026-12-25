@@ -7,7 +7,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | New | Where |
 |---|---|
 | Acid 24 LP, the filter of a small silver bass machine from 1981: its squelch, its accents and its slides | Synth, Filter |
-| The acid pack: <58> sounds, lines with their own pattern, basses, leads, stabs, pads, synth strings, plucks and effects | Presets, search "acid" |
+| The acid pack: <55> sounds, lines with their own pattern, basses, leads, stabs, pads, synth strings, plucks and effects | Presets, search "acid" |
 | Gritty saws: <13> sounds for electro house and old sound chips | Presets, search "gritty" |
 | <34> super saws are wider and move more | Presets, Synth |
 | LFO 2 and LFO 3 can move the finished sound: Output, for a pump that takes the hall and the echo with it | Synth, LFO 2 and 3 |
@@ -47,8 +47,8 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 
 Five lists have grown, and the presets are more. Where the guide names them:
 
-- First paragraph (.29864): <1,343> presets, "This guide is for version 1.17."
-- Presets (.36862): "There are <1,343> presets in eight categories." And after "a Trance part (Trance and Trance Sequences)": "Acid and Gritty Saws are parts of Bass, Synth and Lead, and Acid of Pad and Plucks too."
+- First paragraph (.29864): <1,358> presets, "This guide is for version 1.17."
+- Presets (.36862): "There are <1,358> presets in eight categories." And after "a Trance part (Trance and Trance Sequences)": "Acid and Gritty Saws are parts of Bass, Synth and Lead, and Acid of Pad and Plucks too."
 - The table of categories (.101433), sounds and sequences. In 1.16's table Synth had one too many, because Init was counted: <Bass 178 and 77, Synth 120 and 42, Lead 140 and 35, Pad 142 and 32, Plucks 234 and 134, FX & Risers 49 and 12, Voices 50 and 6, Keys 87 and 5>
 - Filter (.5306): "The 20 filter types come in five characters."
 - Stack (table .25137): "Tunes the voices to a chord: Octave, Wide octaves, Fifth, Power, Major, Minor, Sus 4 or Minor 7, or one that stays in the key: Minor key, Major key, Minor key 7 or Major key 7. One key then plays it all"
@@ -155,6 +155,8 @@ While your song plays, the pump follows the song's beat, wherever your first not
 A knob on a keyboard sends 127 steps for its whole turn. TapparSAW joins them, so a slow sweep of **Cutoff** has no steps in it. A single large change, such as a jump you draw in automation, counts at once.
 
 In a music program that uses the VST3, automation follows the line you drew, whatever the program's buffer size, also when you export a song. The sustain pedal counts at its exact moment, so a quick change of pedal between two chords is heard.
+
+**To record a movement in FL Studio**, turn the knob in TapparSAW's window while you record, with **Automation** switched on in FL Studio's recording filter. To do it from your keyboard, right-click the knob in TapparSAW, choose **Link to controller**, turn on **Omni**, move a knob or a slider of the keyboard, or press a key you are holding a little harder if it has aftertouch, and choose **Accept**. The modulation wheel opens the filter without a link, but FL Studio records only what is linked.
 
 ## MPE controllers (in "Playing it in other DAWs": the row "Per-note expression" of table .57251, then a paragraph after that table; and a new row in the table of settings, .60044, after "Mod wheel")
 

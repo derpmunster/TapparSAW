@@ -8,6 +8,6 @@ Octave Cannon|lead cannon|The same quarter notes|Wider, a little tape grit, the 
 Thin Cutter|lead stage|A riff with octaves at 128: alone, then with a kick, then with hats|Still thin, but rougher, with a filter that travels and late vibrato
 Happy Hardcore|lead hardcore|Fast eighths at 168: alone, then with a kick, then with hats|An octave below, wider, less echo, the filter opens and closes over four bars
 Sync Style|lead future|A riff on one root at 126: alone, then with a kick, then with hats|Wider and brighter, a rougher drive, the filter travels, late vibrato
-Night Solo|lead night two|A slow solo at 88: alone, then with a soft kick and hats|Clearer on top, half the echo, late and deeper vibrato, a long airy hall
-Tape Lead|lead tape|A tune at 92: alone, then with a soft kick and hats|Tape in place of the lo-fi crackle, a quiet octave below, the filter breathes over four bars
-Silk Triangle|lead sad|A slow tune at 84: alone, then with a soft kick and hats|Late vibrato, opens more as you play harder, a third less echo, a longer and airier hall
+Night Solo|lead night two|A slow solo at 88: alone, then with a soft kick and hats|Clearer on top, half the echo, late and deeper vibrato, a long airy hall, and a long note breathes in half notes
+Tape Lead|lead tape|A tune at 92: alone, then with a soft kick and hats|Tape in place of the lo-fi crackle, a quiet octave below, the filter breathes over four bars, and the tape's slow wow moves the tone a little too
+Silk Triangle|lead sad|A slow tune at 84: alone, then with a soft kick and hats|Late vibrato, opens more as you play harder, a third less echo, a longer and airier hall, and the saw behind the triangles comes and goes

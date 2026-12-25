@@ -1,16 +1,16 @@
 # pads and synth strings: the ones that stand stillest, against 404 pads by other sound designers (theirs move .49 octaves and 4.8 dB while a chord is held, ours .32 and 2.3; their tails are a second longer). A slow filter wave with the song, a longer and airier hall, an answer to the touch
-String Machine@new|Cutoff=2600|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|O3Wave=0|O3Oct=2|O3Fine=-6|O3Level=.3|O3Voices=3|O3Detune=.16|O3Width=1|ARel=950|RvMix=.223|RvDecay=3.8|RvSize=.8|RvAir=.8|VelFilter=.3|RvDamp=.2
-Halo Strings@new|O1Sep=.65|O2Sep=.5|Cutoff=2300|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|L3To=10|L3Wave=0|L3Rate=.11|L3Amt=.25|ARel=1200|RvMix=.251|RvDecay=4.2|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.2
+String Machine@new|Cutoff=2600|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|O3Wave=0|O3Oct=2|O3Fine=-6|O3Level=.3|O3Voices=3|O3Detune=.16|O3Width=1|ARel=950|RvMix=.223|RvDecay=3.8|RvSize=.8|RvAir=.8|VelFilter=.3|RvDamp=.2|LWave=1|LSync=3|LFilter=.12
+Halo Strings@new|O1Sep=.65|O2Sep=.5|Cutoff=2300|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|L3To=10|L3Wave=0|L3Rate=.17|L3Amt=.25|ARel=1200|RvMix=.251|RvDecay=4.2|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.2|LWave=1|LSync=3|LFilter=.13
 Slow Strings@new|Cutoff=1500|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.3|LFade=1200|LPitch=8|O1Sep=.5|O3Sep=.5|ARel=1700|RvDecay=4.6|RvSize=.85|RvAir=.8|RvMix=.316|VelFilter=.3|RvDamp=.2
 Fifth Horizon@new|Cutoff=1500|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|ARel=1500|RvMix=.264|RvDecay=4.4|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.1
 Infinite Wall@new|Cutoff=3200|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|CPush=0|CMix=.35|L3To=10|L3Wave=0|L3Rate=.09|L3Amt=.25|ARel=1400|RvDecay=4.8|RvAir=.8|EHiG=-3|VelFilter=.25|RvDamp=.1|RvMix=.246
-Warm Analogue@new|Cutoff=1000|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.28|LRate=.27|LPwm=.4|O1Sep=.5|ARel=1400|RvMix=.22|RvDecay=4|RvSize=.8|RvAir=.75|VelFilter=.35|RvDamp=.1|BassMono=1
-Vinyl Pad@new|LWave=1|LSync=12|LFilter=.28|Cutoff=1600|FEnv=0|NoiseLevel=.008|DistMix=.14|O2Sep=.6|ARel=1400|RvMix=.264|RvDecay=4.2|RvSize=.8|RvAir=.7|RvDamp=.1
+Warm Analogue@new|Cutoff=1000|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.28|LRate=.27|LPwm=.4|O1Sep=.5|ARel=1400|RvMix=.22|RvDecay=4|RvSize=.8|RvAir=.75|VelFilter=.35|RvDamp=.1|BassMono=1|L3To=4|L3Wave=1|L3Sync=3|L3Amt=.13
+Vinyl Pad@new|LWave=1|LSync=12|LFilter=.4|Cutoff=1600|FEnv=0|NoiseLevel=.008|DistMix=.14|O2Sep=.6|ARel=1400|RvMix=.264|RvDecay=4.2|RvSize=.8|RvAir=.7|RvDamp=.1|L2To2=12|L2Amt2=.35
 Tape Memories@new|LWave=1|LSync=12|LFilter=.28|Cutoff=1500|FEnv=0|NoiseLevel=.006|O1Sep=.55|ARel=1500|RvMix=.246|RvDecay=4.4|RvSize=.85|RvAir=.7|VelFilter=.3|RvDamp=.1
 Gentle Giant@new|Cutoff=1900|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|CPush=0|CMix=.3|O1Sep=.5|O2Sep=.4|ARel=1500|RvMix=.246|RvDecay=4.6|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.1|BassMono=1
-Bright Sky@new|Cutoff=3600|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.3|O1Sep=.6|ARel=1500|RvDecay=4.8|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.1|RvMix=.264
-Minor Nebula@new|Cutoff=1050|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.34|CMix=.5|RvMix=.352|RvAir=.8|VelFilter=.3|RvDamp=.1
-Suspended Sky@new|Cutoff=1800|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|L3To=10|L3Wave=0|L3Rate=.1|L3Amt=.25|RvMix=.37|RvAir=.8|VelFilter=.3|RvDamp=.1
-Velvet Fog@new|Cutoff=820|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|CMix=.5|RvMix=.334|RvSize=.85|RvAir=.7|VelFilter=.3|RvDamp=.1
+Bright Sky@new|Cutoff=3600|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.3|O1Sep=.6|ARel=1500|RvDecay=4.8|RvSize=.85|RvAir=.8|VelFilter=.3|RvDamp=.1|RvMix=.264|L3Rate=.19|LWave=1|LSync=3|LFilter=.13
+Minor Nebula@new|Cutoff=1050|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.34|CMix=.5|RvMix=.352|RvAir=.8|VelFilter=.3|RvDamp=.1|LWave=1|LSync=3|LFilter=.14
+Suspended Sky@new|Cutoff=1800|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|L3To=10|L3Wave=0|L3Rate=.17|L3Amt=.25|RvMix=.37|RvAir=.8|VelFilter=.3|RvDamp=.1|LWave=1|LSync=3|LFilter=.13
+Velvet Fog@new|Cutoff=820|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|CMix=.5|RvMix=.334|RvSize=.85|RvAir=.7|VelFilter=.3|RvDamp=.1|LWave=1|LSync=3|LFilter=.14
 Pressure Front@new|Cutoff=900|FEnv=0|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.34|CMix=.35|DistMix=.1|DistType=4|RvMix=.317|RvAir=.7|VelFilter=.3|RvDamp=.1
-Cloud Nine Saws@new|LWave=1|LSync=12|LFilter=.3|Cutoff=3000|FEnv=0|O1Sep=.6|O2Sep=.5|NoiseLevel=.01|ARel=1700|RvMix=.317|RvAir=.8|EHiG=-2|VelFilter=.25|RvDamp=.1
+Cloud Nine Saws@new|LWave=1|LSync=12|LFilter=.3|Cutoff=3000|FEnv=0|O1Sep=.6|O2Sep=.5|NoiseLevel=.01|ARel=1700|RvMix=.317|RvAir=.8|EHiG=-2|VelFilter=.25|RvDamp=.1|L2Rate=.19|L2To2=4|L2Amt2=.12

@@ -1,5 +1,5 @@
 # patterns: of 224 presets that play their own, these repeat the same bar most (their brightness moves .00 to .12 octaves over eight bars; in the ones the owner has taken .42).
-# A slow filter wave that follows the song, less echo and that without lows, and Fill every four bars, which he took on all four sounds he heard with it. The eight that had no room at all get the light one of the acid basses he took: 6 %, without lows
+# A slow filter wave that follows the song, less echo and that without lows, and Fill every four bars, which they took on all four sounds they heard with it. The eight that had no room at all get the light one of the acid basses they took: 6 %, without lows
 Rolling Sixteenths@new|Pattern=0- 0 0! 0- 0- 0 0! 0- 0- 0 0! 0- 0- 0 12! 0-|Cutoff=165|FEnv=.42|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.4|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
 Trance Bassline@new|Pattern=. 0 0! 0 . 0 0! 0 . 0 0! 0 . 12 0! 0|Cutoff=540|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1
 Octave Disco@new|Cutoff=300|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.38|SeqFill=2|RvMix=.06|RvDecay=1.4|RvSize=.7|RvAir=.95|RvDamp=.1

@@ -1,4 +1,4 @@
-# third versions, from the owner's words of 2026-12-23, 21:29 to 21:37 UTC: sound|phrase|what is played|what he wrote and what changed
+# third versions, from the owner's words of 2026-12-23, 21:29 to 21:37 UTC: sound|phrase|what is played|what they wrote and what changed
 +Hollow Box|hollow three|Its own line, alone, then with a kick, then with hats|You wrote: less delay, more scream on the filter, a bit of airy reverb. Now: the echo is almost gone, the resonance screams on every accent, and a light, airy hall sits behind the line.
 +Warehouse Box|warehouse three|Its own line, alone, then with a kick, then with hats|You wrote: more low end on the sound. Now: the low end is about 4 dB stronger against the rest, the deep bass as well as the weight around 120 Hz.
 +Round Box|round three|A new line, alone, then with a kick, then with hats|You wrote: sync better with the kick, rougher, grittier, less delay. Now: the accents fall between the kicks, a slide ends every second bar, a fuzz sits in the filter, and the echo is less than half of what it was.

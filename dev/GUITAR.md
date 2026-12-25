@@ -59,7 +59,7 @@ hammer-ons and pull-offs. Nobody here can listen: the owner judges.
 
 The owner on Stage 1: picks hiss where real picks click, a pick and fingers differ "but it is never a hiss"; the slide too hissy;
 guitars and pianos should get reverb models for the body and the case. On the Axechops reel: "downright terrible", the chords
-"did not sound strummed at all, rather just synths played from the pianoroll". Then his guitar performances brief (in the project
+"did not sound strummed at all, rather just synths played from the pianoroll". Then their guitar performances brief (in the project
 files, `tapparsaw-1.12/Guitar performances prompt.md`): a guitar is not a piano (six strings, one hand position, open strings ring,
 a third of a strum pattern is muted hits), the fretting and the picking hand are generated apart, every strum event has a
 direction, a velocity (down 85 to 110, up 65 to 85, never the same twice), a stagger of 15 to 35 ms slow or 5 to 12 ms punk, the
@@ -143,10 +143,10 @@ Guitars, slides fret by fret.mp3`.
 
 ## Round 2 as built (2026-12-21, after the owner heard the performances reel)
 
-His verdict (13:47 and 14:01 UTC): slides did not sound like a finger and were not the norm anyway (active slides are an
+The owner's verdict (13:47 and 14:01 UTC): slides did not sound like a finger and were not the norm anyway (active slides are an
 electric guitar thing, country mostly); the bass part played with chords sounded horrible; strums too abrupt in both the
 attack and the release, the attack should rise on a curve like ease-out quint, a bit more dramatic. The brief that came of it
-is `tapparsaw-1.12/Guitar performances prompt 2.md` in the project files; he said "Run it!" at 14:19 UTC.
+is `tapparsaw-1.12/Guitar performances prompt 2.md` in the project files; they said "Run it!" at 14:19 UTC.
 
 - **Every stroke has a shape** (`Guitar.h`): after the pick's pre-delay the string comes up over a rise on an ease-out-quint
   curve (`riseT`, `riseStep`; `x *= 1 - (1 - t)^5`): a pick 10 to 20 ms, a finger 20 to 37 ms, a muted stroke 5 to 10 ms,
@@ -176,7 +176,7 @@ is `tapparsaw-1.12/Guitar performances prompt 2.md` in the project files; he sai
 ## Round 3 as built (2026-12-21): every note has its own length
 
 The owner on the round-2 reel (15:26 UTC): the picking guitars still sound like a synth playing a MIDI file; the strums are
-mostly fine; what is missing is variance in the release and in the sustain of the notes. His third brief,
+mostly fine; what is missing is variance in the release and in the sustain of the notes. The owner's third brief,
 `tapparsaw-1.12/Guitar performances prompt 3.md` in the project files (section 2 researched: finger coupling, player
 signatures, the pluck's phases, measured chord spreads, the fretting hand), approved 15:36 UTC.
 
@@ -210,7 +210,7 @@ signatures, the pluck's phases, measured chord spreads, the fretting hand), appr
 
 The owner on the round-3 reel (16:00 UTC): simple strums and some picking pass; everything with many strings and every
 solo-like part still sounds like a synth reading MIDI, the solos slide and shake all the time, the busy patterns need
-pauses and the guitar's decay. His fourth brief, `tapparsaw-1.12/Guitar performances prompt 4.md` (written as a session
+pauses and the guitar's decay. The owner's fourth brief, `tapparsaw-1.12/Guitar performances prompt 4.md` (written as a session
 player who produces), approved 16:04 UTC. Measured before and after with `/tmp/meas4.cpp` over the 170 lead and 69
 sixteenth-style rhythm performances:
 

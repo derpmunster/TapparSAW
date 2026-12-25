@@ -1,8 +1,8 @@
 # The 1.16 run: guitars and basses, then acoustic pianos
 
 The owner tested 1.15.0 on 2026-12-23 and asked for two runs ("Run the guitar and bass prompt first, when done, acoustic pianos",
-02:06 UTC). The prompts are his Claude Docs, with copies in the project files (tapparsaw-1.16/). This file is the run's memory: what
-was measured, what was tried, what was kept and why. No release is built before he says so.
+02:06 UTC). The prompts are their Claude Docs, with copies in the project files (tapparsaw-1.16/). This file is the run's memory: what
+was measured, what was tried, what was kept and why. No release is built before they say so.
 
 ## The bench
 
@@ -46,7 +46,7 @@ moves the voice's dice on between two steps. All the variation the engine has (l
 once and repeated: a good part of "Morse code". Mandolin Tremolo is heard as a car horn, Banjo Roll as a ring tone, Flamenco Rasgueado as
 a synthesizer.
 
-## Part 1: the five faults (his notes of 01:24 UTC), all kept
+## Part 1: the five faults (their notes of 01:24 UTC), all kept
 
 | Step | Hypothesis | Change | Result |
 | --- | --- | --- | --- |
@@ -78,7 +78,7 @@ with a pick (ours .30 to .33), .11 to .25 under the palm (ours .22 to .33), so w
 | 2.6 | A muted string's highs are gone at once, so notes made equal at the start are not equal | Made equal over the first half second | Steps between neighbouring semitones, low B up two octaves: 2 dB or less on 15 presets, 2.5 on Palm Mute Bass (C#2 to D2, onto the next string) |
 
 The amp (`BassRig`): a light compressor, Low (a shelf under 100 Hz, 0 to 10 dB), a bass speaker. Low at 0 gives the recorded balance
-(E1 +3.9, G1 +.5, A1 -.5, B1 -1.3, C2 +5.3, D2 -.9, E2 +.9 dB under 120 Hz). He asked for more bottom, so the presets turn Low up, and the
+(E1 +3.9, G1 +.5, A1 -.5, B1 -1.3, C2 +5.3, D2 -.9, E2 +.9 dB under 120 Hz). The owner asked for more bottom, so the presets turn Low up, and the
 low-end check asks for no less than a real bass and allows 9 dB more. Asked of a driven amp in the checks: soft to hard 1.5 dB and the
 same note .3 dB apart, since an overdriven amp levels strokes on a real one too.
 
@@ -123,7 +123,7 @@ Three basses were still taken for a synthesizer on their line, by the listening 
 | Drop Riff | A bass amp in place of the crunch amp, Mute .62 to .42 | .01 to .09 (Iron Bass), .02 to .24 (Renegade Bass) |
 
 Left as they are: Octave Bass Guitar (an octave pedal does make a bass sound like a synth) and the two fuzzes, heard as "Distortion".
-Listening file 1 (`Basses-116.mp3`, every bass, a scale and a line) went to him at 04:14 UTC.
+Listening file 1 (`Basses-116.mp3`, every bass, a scale and a line) went to them at 04:14 UTC.
 Checked: engine test 202 passed, Mac window test 0 failed, what isn't a guitar or bass identical to 1.15.0 (2,854 lines).
 
 ## Part 3b: licks
@@ -164,7 +164,7 @@ string is held two to three times as hard as a wound one. Before, a muted riff w
 
 Dubstep Guitar Riff is a guitar at its own pitch now; an octave down it had become a bass. New sound (the button) leaves these presets out
 when it looks for steps to borrow.
-Listening file 2 (`Licks-116.mp3`) went to him at 05:20 UTC.
+Listening file 2 (`Licks-116.mp3`) went to them at 05:20 UTC.
 Checked: engine test 207 passed after two fixes (preset text, one level), Mac window test 0 failed, what isn't a guitar or a bass
 identical to 1.15.0 (2,854 lines).
 
@@ -598,16 +598,16 @@ sounded in the old key, for as long as it rang. With one chord a bar that was 47
 early any more (`chopOnLine`: the whole stroke moves onto the line), and a chord that changes in the middle of a phrase gets the stroke it only just missed (`Synth::chopTurn`; what both chords have in common goes on sounding, a
 pianist lifts the pedal and strikes the bass again). Now none in 188, at 0, 20 and 40 ms. A chord whose keys come 12 ms apart ends up exactly as one pressed at once.
 
-## The end of both runs: his notes, one by one
+## The end of both runs: their notes, one by one
 
 Both prompts end with the owner's test notes, word for word. Every one of them measured again on the finished version (1.15.0 → now):
 
-| His note (2026-12-23, 01:24 and 01:28 UTC) | 1.15.0 | 1.16.0 |
+| Their note (2026-12-23, 01:24 and 01:28 UTC) | 1.15.0 | 1.16.0 |
 | --- | --- | --- |
 | Eclipse Bass: "no variance", "tuned to a way too low" (Baritone Guitar, Bright Pick Bass) | held in A its lowest note was 27.5 Hz; one bar, repeated; one pitch | 55 Hz (in E 41.2, the bass's own low string); four different bars of four, five pitches, force .49 to 1.00 |
 | "too much reverb/decay": sound left after letting go, s | Disco 1.03, Driven 2.00, Dub 1.34, Fingered 1.08, Flatwound 1.85, Fretless 2.20, Fuzz 1.77, Hip Hop .70, Nylon Low Strings .78, Octave 2.04, Pick 1.09, Stoner Fuzz 1.73, Synthwave 1.03, Bright Pick 1.21, Baritone 1.98 | .09 to .16, every one of them; no bass has a reverb or an echo |
 | "best sounding bass guitar so far": Muted Electric Bass, Palm Mute Bass | .01, .00 (cut off as by a gate) | .04, .09 (a palm) |
-| "Not enough low end": under 120 Hz against recorded basses | 7 to 12 dB too little | 6 to 8 dB more than a recorded bass, because he asked for it (Low end) |
+| "Not enough low end": under 120 Hz against recorded basses | 7 to 12 dB too little | 6 to 8 dB more than a recorded bass, because they asked for it (Low end) |
 | "the lower the note, the worse they sound": the fundamental of a low E against its strongest overtone | 12 to 28 dB under it | the strongest tone itself |
 | the same: the click over the note | -8 to -23 dB | -23 to -89 dB |
 | "Why is Nylon Low Strings playing a slide noise when I'm not sliding?", New Wave Pick Arp: squeaks in the test lines | 10, 16 | 0, 0, and none on any preset |
@@ -670,7 +670,7 @@ Guitars and basses: 237 presets, 235 pass all ten checks (`after.tsv`, `after-he
 
 ## After the listening files: the evening of 23 December
 
-The owner's notes, in his words, and how each was read:
+The owner's notes, in their words, and how each was read:
 
 - 16:10 UTC on file 3: "at 6:10 the bass line needs more variance and maybe all notes just a smidge more sustain or decay to make it more human like". At 6:10 played Tech Roller, a synth bass with steps, so the first answer (4ccd957, file 6) gave
   all 459 bass phrases a player on synth basses too. That was the wrong reading:

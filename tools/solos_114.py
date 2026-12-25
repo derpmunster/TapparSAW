@@ -1,6 +1,6 @@
 """Guitar solos written as melodies (1.14). The leads of 1.12 and 1.13 walked at random inside a scale box, which is why the owner
 heard "MIDI files" and no line in them. These are composed, one for each phrase of tools/solos/: a short idea low on the neck, its
-answer, a take-off, a peak and a way home, landing on the chords. Bends, slides and vibrato are rare (his rule).
+answer, a take-off, a peak and a way home, landing on the chords. Bends, slides and vibrato are rare (their rule).
 
 The notation, one line of text a solo, written in A over the phrase's own chords (tools/chops_112.py repeats them as often as the
 solo is long):

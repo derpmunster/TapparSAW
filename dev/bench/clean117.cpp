@@ -1,4 +1,4 @@
-// What the owner has called a fault in a sound (1.17, his notes on the listening page), looked for in every synth preset:
+// What the owner has called a fault in a sound (1.17, their notes on the listening page), looked for in every synth preset:
 //   grit    "distortion clicks/noise especially when at a lower cutoff": the knob turned down by 2 octaves, eight short notes; the loudest millisecond over 4 kHz against the level of the notes (dB),
 //           then the same with every drive off, then what the drives add
 //   leak    the same place, a held note: what is left over 5 kHz against the whole note with the knob where the preset has it (dB; -99 where the filter is no low-pass). Noise or Morph beside the filter shows here

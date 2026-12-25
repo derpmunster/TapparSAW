@@ -14,7 +14,7 @@ name: build
 #   zips                        gathers one folder for each system and packs it: TapparSAW-<version>-Windows.zip and -Mac.zip (dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
 #   release                     run by hand with "release" ticked: zips, installers, reel and timings on a draft release of that version, all or
-#                               nothing. Only the owner sees it until he publishes it
+#                               nothing. Only the owner sees it until they publish it
 on:
   push:
   workflow_dispatch:

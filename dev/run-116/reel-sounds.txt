@@ -1,4 +1,4 @@
-# 1.16.0: the sounds the owner tuned for its reel, in the presets too (2026-12-24, his choice). Written by: python3 tools/sounds_117.py dev/run-116/reel-sounds.txt
+# 1.16.0: the sounds the owner tuned for its reel, in the presets too (2026-12-24, their choice). Written by: python3 tools/sounds_117.py dev/run-116/reel-sounds.txt
 # Tech Roller: a steeper filter with its warmth in front of it instead of the click of the wide open one, the accents between the kick's strokes, an echo without lows from side to side
 Tech Roller|FType=13|Reso=0.3|FDrive=0.6|FDriveType=1|DistMix=0.35|DistTone=0.4|CMix=0.6|COut=4.5|AAtt=4|FAtt=4|EHiF=1800|EHiG=-14|DlMix=1|DlTime=3|DlFeed=0.45|DlFilter=3|DlCut=1500|DlRes=0.6|Cutoff=420|FEnv=0.75|FDec=230|SeqGate=70|Pattern=0- . 0! 0 0- . 0! 0 0- . 12! 0 0- . 7! 5|Trim=0.5
 # Halftime Wobble: no Grain, which was the white noise in its echoes

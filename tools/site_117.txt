@@ -1,7 +1,7 @@
 # The reel that goes out with 1.17.0 and stands on the website: this version's synths first, then a best of the rest. Everything in it is something the owner has heard and taken.
 # `sound | synth`: written in tools/demo_16.py. `sound | page | phrase | beats | what else plays`: the preset as it opens, with a phrase of the listening page (dev/listening/phrases.py).
 # The others are lines as in tools/reel_116.txt: what you hear | preset | what it plays | bars.
-# Never in a reel (his words): the lines of Hollow Strings, Wide Acid Lead and Glass Squelch.
+# Never in a reel (their words): the lines of Hollow Strings, Wide Acid Lead and Glass Squelch.
 
 == Super saws
 Hyper Pop Wall | page | hyper | 16

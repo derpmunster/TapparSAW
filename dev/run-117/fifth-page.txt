@@ -1,4 +1,4 @@
-# fifth versions, from the owner's words of 2026-12-23, 22:06 to 22:13 UTC: sound|phrase|what is played|what he wrote and what changed
+# fifth versions, from the owner's words of 2026-12-23, 22:06 to 22:13 UTC: sound|phrase|what is played|what they wrote and what changed
 +Hollow Box|hollow five|A steady line in eighths, alone, then with a kick, then with hats|You wrote: lose the bounce on the melody, a few % higher on the cutoff bottom, a slower LFO on the filter. Now: straight eighths in D minor, the lowest point a little higher, and one wave of the filter takes four bars instead of two.
 +Round Box|round five|The same line|You wrote: 2% more drop on the filter, keep the peak the same. Now: the dips go 2% lower on the Cutoff knob, and the peaks stay where they were.
 +Acid Floor|floor four|The same line|You wrote: a bit of a delay, with its lows cut off. Now: a dotted eighth echo with nothing under 800 Hz.

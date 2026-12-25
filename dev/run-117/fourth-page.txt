@@ -1,4 +1,4 @@
-# fourth versions, from the owner's words of 2026-12-23, 21:54 to 22:01 UTC: sound|phrase|what is played|what he wrote and what changed
+# fourth versions, from the owner's words of 2026-12-23, 21:54 to 22:01 UTC: sound|phrase|what is played|what they wrote and what changed
 +Hollow Box|hollow four|Its own line, alone, then with a kick, then with hats|You wrote: go lower on the filter more frequently. Now: it closes almost completely every two bars, and the sound itself does that without any knob being touched.
 +Round Box|round four|The same line|You wrote: don't be afraid to go a bit lower on the filter, variation highlights the sound. Now: the same slow dive every two bars, and a wide opening after each.
 +Acid Floor|floor four|The floor by itself, then with a kick, then with hats|You wrote: remove the higher sound, vary to a lower cutoff more often. Now: only the floor, and its filter dives every two bars.

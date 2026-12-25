@@ -1,4 +1,4 @@
-# the second versions of the first ten, by his notes of 23:28 to 23:34 UTC; +name|phrase|what is played|what changed
+# the second versions of the first ten, by their notes of 23:28 to 23:34 UTC; +name|phrase|what is played|what changed
 +Rubber Line|rubber two|Its own steps at 124: alone, then with a kick, then with hats|You wrote: two notes up, the lowest notes are a bit too low. The whole line is two notes up, and its lowest note is four up. The kick is shorter and softer, in the key of the line.
 +Night Bus|night bus two|Its own steps at 112: alone, then with a rave kick, then with hats|Your notes: the line is five notes up, the cutoff's peak 5 % higher with the same bottom, and the filter wave takes two bars instead of four. A classic rave kick, short and further back.
 +Basement Box|basement two|Its own steps at 120: alone, then with a kick, then with hats|No reverb now. The line has ten notes in a bar instead of four, with an octave and a slide, in the low register, and more low end.

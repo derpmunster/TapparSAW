@@ -1,4 +1,4 @@
-# second versions, from the owner's words of 2026-12-23: sound|phrase|what is played|what he wrote and what changed
+# second versions, from the owner's words of 2026-12-23: sound|phrase|what is played|what they wrote and what changed
 +Silver Box|silver two|Its own 16-step line. A kick joins in the middle|You wrote: add some delay and reverb, and a bit more filter variation. Now: an echo, a small hall, a filter that wanders over four bars, longer decays towards the end, and more grit in the resonance.
 +Hollow Box|box two|Its own line. A kick joins in the middle|You wrote: more filter variation, more drive. Now: the filter drives hard, every step lands a little differently, and the whole line opens and closes.
 +Warehouse Box|warehouse two|Its own line at 138, with a kick from the third bar|You wrote: a less plucky filter envelope, more filter variation. Now: the filter swells instead of clicking, holds longer, and two slow movements open and close it.

@@ -22,7 +22,7 @@ def checks(R, heard=None, rng=None):
         if t > lim + .005 and not sp: bad[2] = f'rings {t:.2f} s after letting go'
         if bass:
             q = []
-            if f(r, 'low_off') < -3.6 or f(r, 'low_off') > 9: q.append(f"{f(r, 'low_off'):+.0f} dB under 120 Hz")  # no thinner than a real bass (the thinnest of seven keys is B1, whose second overtone lies just over 120 Hz, hence the half); fatter is the Low knob, which he asked for
+            if f(r, 'low_off') < -3.6 or f(r, 'low_off') > 9: q.append(f"{f(r, 'low_off'):+.0f} dB under 120 Hz")  # no thinner than a real bass (the thinnest of seven keys is B1, whose second overtone lies just over 120 Hz, hence the half); fatter is the Low knob, which they asked for
             if f(r, 'f0_E1') < -12: q.append(f"low E's deepest tone {f(r, 'f0_E1'):.0f} dB")
             if f(r, 'f0_A1') < -6: q.append(f"A's {f(r, 'f0_A1'):.0f} dB")
             if q: bad[3] = ', '.join(q)

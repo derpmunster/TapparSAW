@@ -35,7 +35,7 @@ def steps(*bars, vel=.78, gate=.55, beat=0):
 def loop(beats, every, *hits): return [(b + at, long, v, k) for b in range(int(beats[0]), int(beats[1]), every) for at, long, v, k in hits]  # the same strokes again and again, for drums
 def kick(a, b): return ('Init@Kick', .42, loop((a, b), 1, (0, .35, 1, 33)), [])
 def hats(a, b, level=.1): return ('Init@Hat', level, loop((a, b), 1, (.5, .1, 1, 60)) + loop((a, b), 1, (.25, .05, .6, 60), (.75, .05, .7, 60)), [])
-def thump(a, b, level=.5, pan=-.2): return ('Init@Thump', level, loop((a, b), 1, (0, .8, 1, 33)), [], pan)  # what he likes under a sound: a soft kick a little to the left,
+def thump(a, b, level=.5, pan=-.2): return ('Init@Thump', level, loop((a, b), 1, (0, .8, 1, 33)), [], pan)  # what they like under a sound: a soft kick a little to the left,
 def tips(a, b, level=.09): return ('Init@Soft Hat', level, loop((a, b), 1, (.5, .1, 1, 60)), [], (.35, .3, 8))  # few soft hats that wander on the right side,
 def rave(a, b, level=.6): return ('Init@Rave Kick', level, loop((a, b), 1, (0, .4, 1, 35)), [], -.35)  # and a driven one for rave
 def short(a, b, key=33, level=.34): return ('Init@Short Thump', level, loop((a, b), 1, (0, .5, 1, key)), [], -.2)  # both kicks again, shorter and further back, so that they leave the bass alone
@@ -172,7 +172,7 @@ PHRASES = {
     'hoover five': (140, 32, 2.6, line([(b * 8 + at, l, k, h) for b, two in enumerate([((0, 1.4, 52), (2, .7, 55), (3, .7, 52), (4, 1.8, 50)), ((0, 1.4, 52), (2, .7, 55), (3, .7, 57), (4, 1.8, 59)), ((0, 1.4, 52), (2, .7, 55), (3, .7, 52), (4, 1.8, 50)), ((0, 1.4, 48), (2, .7, 50), (3, .7, 47), (4, 1.06, 64), (5, 2.2, 40))]) for (at, l, k), h in zip(two, (1, .85, .9, .95, 1))]), [(28.5, 33, 'Glide', 420, 420)], [kick(16, 32), hats(16, 32)]),
     'hoover six': (140, 32, 2.6, line([(b * 8 + at, l, k, h) for b, two in enumerate([((0, 1.4, 52), (2, .7, 55), (3, .7, 52), (4, 1.8, 50)), ((0, 1.4, 52), (2, .7, 55), (3, .7, 57), (4, 1.8, 59)), ((0, 1.4, 52), (2, .7, 55), (3, .7, 52), (4, 1.8, 50)), ((0, 1.4, 48), (2, .7, 50), (3, .7, 47), (4, 1.06, 64), (5, 2.2, 40))]) for (at, l, k), h in zip(two, (1, .85, .9, .95, 1))]), [(28.5, 33, 'Glide', 420, 420)], [('Init@Rave Kick', .62, loop((16, 32), 1, (0, .4, 1, 35)), [], -.35), hats(16, 32) + ((.5, .4, 8),)]),
     # super saws, after the owner's words on round 2 (1.17)
-    # the acid pack, worked over by his words: the root in a low key, few steps, in step with the kick; alone first, then the kick, then hats
+    # the acid pack, worked over by their words: the root in a low key, few steps, in step with the kick; alone first, then the kick, then hats
     'rubber': (124, 32, 1.8, line([(0, 15.95, 33, .78), (16, 7.95, 29, .78), (24, 7.95, 31, .78)]), FOURS, [thump(8, 32), tips(16, 32)]),
     'night bus': (112, 32, 2.8, line([(0, 15.95, 31, .78), (16, 7.95, 27, .78), (24, 7.95, 31, .78)]), FOURS, [thump(8, 32), tips(16, 32, .07)]),
     'basement': (120, 32, 3, line([(0, 15.95, 38, .78), (16, 7.95, 34, .78), (24, 7.95, 36, .78)]), FOURS, [thump(8, 32), tips(16, 32)]),
@@ -194,12 +194,12 @@ PHRASES = {
     'sunrise': (96, 32, 4.5, held(AURORA, 16, .78, .1), []),
     'hollow': (112, 32, 3.2, held([(57, 62, 65), (58, 62, 65), (57, 60, 65), (55, 60, 64)], 8, .74, .1) + line([(0, 5.9, 74, .95), (6, 1.9, 72, .85), (8, 7.9, 74, 1), (16, 5.9, 72, .95), (22, 1.9, 69, .85), (24, 7.8, 67, .95)], vel=.78), [], [short(16, 32, 33, .24), tips(16, 32, .06)]),
     'rain': (118, 32, 4.5, line([(b * 4 + i * .5, .3, k, (1, .75, .85, .7)[i]) for b, ks in enumerate([(76, 72, 69, 64), (76, 71, 67, 64), (72, 69, 65, 60), (74, 71, 67, 62)] * 2) for i, k in enumerate(ks)]), FOURS, [short(8, 32), tips(16, 32, .07)]),
-    # the first ten again, by his notes
+    # the first ten again, by their notes
     'rubber two': (124, 32, 1.8, line([(0, 15.95, 35, .78), (16, 7.95, 31, .78), (24, 7.95, 33, .78)]), FOURS, [short(8, 32, 35), tips(16, 32)]),
     'night bus two': (112, 32, 2.8, line([(0, 15.95, 36, .78), (16, 7.95, 32, .78), (24, 7.95, 36, .78)]), TWOS, [quick(8, 32, 36, .36), tips(16, 32, .07)]),
     'basement two': (120, 32, 1.8, line([(0, 15.95, 33, .78), (16, 7.95, 38, .78), (24, 7.95, 33, .78)]), FOURS, [short(8, 32), tips(16, 32)]),
     'silver two': (120, 16, 3.2, held([(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], 4, .74, .1) + line([(0, 3.9, 72, .95), (4, 2.9, 69, 1), (7, .9, 72, .9), (8, 3.9, 76, 1), (12, 3.8, 74, .95)], vel=.78), []),
-    # classic acid, after his words of 12-23, 23:50 UTC: one root all the way, sixteenths with few rests, the octave and back in slides, accents beside the kick or on it, short notes against held ones
+    # classic acid, after their words of 12-23, 23:50 UTC: one root all the way, sixteenths with few rests, the octave and back in slides, accents beside the kick or on it, short notes against held ones
     'rubber three': (126, 32, 1.8, line([(0, 31.95, 35, .78)]), FOURS, [short(8, 32, 35), tips(16, 32)]),
     'night bus three': (120, 32, 2.4, line([(0, 31.95, 36, .78)]), TWOS, [quick(8, 32, 36, .36), tips(16, 32, .07)]),
     'sunday two': (121, 32, 2.4, line([(0, 31.95, 33, .78)]), FOURS + ride((0, 1), (12, 1.8), (16, .9), (28, 2.2), (32, 1.2), what='FDec*'), [short(8, 32), tips(16, 32, .07)]),

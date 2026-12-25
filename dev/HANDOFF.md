@@ -2,7 +2,7 @@
 
 Read this first. It has how releases, builds and tests work here, and what 1.17 changed so far. How each older version came about, 1.4 to 1.16, is in `dev/HISTORY.md`, word for word as it was written then. The diaries with everything measured: `dev/LEDGER-113.md` (guitars), `dev/LEDGER-116.md` (guitars, basses, pianos), `dev/LEDGER-117.md` (1.17); the guitar engine: `dev/GUITAR.md`.
 
-**Now**: 1.17.0 is published (2026-12-25, tag `v1.17.0`, commit 0dbcc4f). 1.18.0 is made on the same branch, `tapparsaw-1.17` (its name stays): the last part of this file.
+**Now**: 1.18.0 is published (2026-12-25, tag `v1.18.0`, commit 86eef0a), a few hours after 1.17.0 (0dbcc4f). Work goes on on the same branch, `tapparsaw-1.17` (its name stays): the last part of this file.
 
 ## Where to read about what
 Search `dev/HISTORY.md` for the words on the right.
@@ -189,3 +189,4 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **Noise hit** (`NoiseHit`, 0 to 1): the noise falls away after each key and each stroke, 30 ms (`hitNow` in `Voice.h`), also under a slurred note.
 - **`tools/space_117.py` has run once** over about 840 presets (more hall and echo). Never again: it adds each time.
 - **Not tried in the real FL Studio**: all of the above. The owner has a project there named "tapparsawtest", first saved with 1.17.0: open it with each new version.
+- **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.

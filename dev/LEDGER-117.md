@@ -987,3 +987,8 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Overload**: two Punch Saws a little apart, two voices each, noise, a little drive. Asked for "punchy" noise, so the knob Noise hit was made and both were offered; the owner took **steady noise**. The knob stays, for others.
 - **Repaired on the way**: the arrows in Recent went back and forth between two presets, because the list was sorted anew at each step. At 150 % the character words lost their last letter. With the keyboard shown, everything under the old window's height (672) took clicks but knew neither the wheel nor hints: two places still asked for `H` instead of `low()`. `dev/fuzz/window.sh` found it, once it knew the new `displayHeight()`; `LOW=1` runs the same tests in the low window. The letters beside the list have a line at the bottom now, and eight lines that were too long are shorter.
 - **Tests**: see the commit.
+
+### 2026-12-25, 20:10 to 20:30 UTC: a shorter reel
+- **Why**: "Let's shorten the demo reel to cover the most impressive sounds only, showing off more cutoff manipulation for sounds that have a wide sweet spot, show the best guitars and pianos as well."
+- **How the sounds were found**: the Cutoff was swept from 112 Hz to 14 kHz on all 1,137 sounds the owner has taken, looking for the widest stretch in which the sound gets steadily brighter, stays within 9 dB and never jumps. French Touch 4.2 octaves, Screaming Box 3.7, Crate Digger 3.4, Tin Reed 3.2, Turbine Hall and Future Rave 3.2, Cathedral of Saws 3.1; an ordinary preset has about two.
+- **The reel**: 21 sounds in 3:55 instead of 41 in 6:37, eleven of them under a long ride of the Cutoff in step with the bars.

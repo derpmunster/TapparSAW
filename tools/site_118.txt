@@ -1,50 +1,30 @@
-# The reel that goes out with 1.18.0 and stands on the website: this version's new synths first, then the ones before, then a best of the guitars and pianos. Everything in it is something the owner has heard and taken.
-# `sound | synth`: written in tools/demo_16.py. `sound | page | phrase | beats | what else plays`: the preset as it opens, with a phrase of the listening page (dev/listening/phrases.py).
+# The reel that goes out with 1.18.0 and stands on the website: the most impressive sounds only, most of them under a hand on the Cutoff, and a best of the guitars and pianos (the owner, 2026-12-25:
+# "shorten the demo reel to cover the most impressive sounds only, showing off more cutoff manipulation for sounds that have a wide sweet spot"). Everything in it is something the owner has heard and taken.
+# `sound | synth`: written in tools/demo_16.py. `sound | page | phrase | beats | what else plays | the Cutoff's way`: the preset with a phrase of the listening page (dev/listening/phrases.py); the way is `beat:times`,
+# times where the preset has its Cutoff, evenly on the knob, always inside the range where dev/bench/cutoff117.cpp finds the sound whole.
 # The others are lines as in tools/reel_116.txt: what you hear | preset | what it plays | bars.
 # Never in a reel (their words): the lines of Hollow Strings, Wide Acid Lead and Glass Squelch.
 
 == The Punch Saw
-Isotope | page | reactor | 24 | alone, then with a kick and hats
-Overload | page | glide solo octaves | 32 | alone, then with a kick and hats
-Snap Stack | page | saw chops | 16
-Raw Nerve | page | saw four | 24 | alone, then with a kick and hats
-Tight Rope | page | pluck line | 16
-Critical Mass | page | reactor stabs | 24 | alone, then with a kick and hats
+Isotope | page | reactor | 32 | alone, then with a kick and hats, the Cutoff opening twice | 0:.35 13:3 16:.4 29:6 32:1.5
+Overload | page | glide solo octaves | 32 | alone, then with a kick and hats, the Cutoff opening twice | 0:.4 13:2.5 16:.5 30:6 32:2
 
-== Gritty and filtered saws
-Band Saw | page | saw four | 24 | alone, then with a kick and hats
-Core Chamber | page | rave four | 24 | alone, then with a kick and hats
-Coastline Lead | page | lead trance | 16
-Crate Digger | page | soul | 16
-High Road Anthem | page | saw anthem | 16
-
-== Synth brass, winds and strings
-Arena Brass | page | saw wall | 16
-Solar Horn | page | lead slow | 16
-Tin Reed | page | lead trance | 16
-Midnight Trance Strings | page | saw anthem | 16
-Tidal Section | page | pad open | 16
+== One hand on the Cutoff
+French Touch | page | filter house | 16 | the Cutoff from closed to open | 0:.25 13:3 16:1.5
+Turbine Hall | page | rave five | 28 | alone, then with a kick and hats, the Cutoff opening twice | 0:.25 11:2.5 14:.25 28:7
+Crate Digger | page | soul | 16 | the Cutoff from closed to open | 0:.5 12:2.8 16:1
+Band Saw | page | saw four | 24 | alone, then with a kick and hats, the Cutoff diving | 0:.5 4:1.2 6:.3 12:3 14:.3 23:5
+Screaming Box | page | scream | 24 | alone, then with a soft kick and hats, the Cutoff opening | 0:.7 7:1.6 10:.8 22:5 24:2
+Acid Rain | page | rain | 24 | alone, then with a soft kick and hats, the Cutoff opening | 0:.7 7:2 10:.8 22:6 24:3
 
 == Super saws
 Hyper Pop Wall | page | hyper | 16
-Future Chord | page | pop chords | 16
-Hoover Classic | page | hoover six | 24 | alone, then with a rave kick and hats
-Parallel Majors | page | jazzy keys | 24 | alone, then with a kick, a clap and hats
+Titanium Wall | page | wall | 16 | the Cutoff from closed to open | 0:.05 13:1
+Future Rave | page | lead future | 24 | alone, then with a kick and hats, the Cutoff opening | 0:.25 8:1 12:.5 23:2.5
 
-== Acid
-Warehouse Box | page | warehouse three | 24 | alone, then with a kick and hats
-Silver Strings | page | silver two | 16
-Acid Rain | page | rain | 24 | alone, then with a soft kick and hats
-Breakbeat Box | page | breakbeat | 24 | alone, then with a broken beat
-
-== Leads, basses, pads and voices
+== Basses and voices
 Night Drive | synth
-Stadium Lead | synth
-Sky Pluck | synth
 Halftime Wobble | synth | alone, then with drums and an electric piano
-Dusk | synth
-Glass Sky | synth
-Waterfall Arp | page | arp keys | 24 | alone, then with a kick and hats
 Vowel Machine | synth
 
 == Best of the guitars and pianos
@@ -55,7 +35,5 @@ Concert Grand | synth
 House Piano Chords | House Piano Chords | own | 8 | alone, then with a kick and hats, -3
 
 == The big finish
-Bell Lead | synth
 Trance Engine | synth
-White Lift | synth
-Cathedral of Saws | page | cathedral | 16
+Cathedral of Saws | page | cathedral | 16 | the Cutoff from closed to open | 0:.06 13:1

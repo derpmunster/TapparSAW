@@ -3,7 +3,7 @@
     python3 tools/site.py <empty folder for the parts> <out dir> <version> tools/site_<xy>.txt      (from the repository's root; dev/reel.sh runs it)
 
 The synths are written in tools/demo_16.py (one preset each, its knobs moving) and played by tools/render_16.cpp, the guitars, basses and pianos by tools/reel_116.cpp from one held key. Since 1.17 a line can
-also play what the owner has heard and taken on the listening page (`Name | page | phrase | beats`): the preset as it opens and a phrase from dev/listening/phrases.py, with its drums from tools/site_band.txt.
+also play what the owner has heard and taken on the listening page (`Name | page | phrase | beats | what else plays | the Cutoff's way`): the preset as it opens and a phrase from dev/listening/phrases.py, with its drums from tools/site_band.txt.
 Every sound starts as the one before lets go, which rings out under it. The levels come from tools/reel_116.py: equally loud to the ear, and no peak is held by more than 3 dB. Nothing is
 clipped or compressed: until 1.15 this reel had a soft clip, which could be heard on clean sounds (the owner on Pizzicato Strings: "a distorted sound").
 """
@@ -26,12 +26,14 @@ with ThreadPoolExecutor(CORES) as crew: list(crew.map(lambda j: subprocess.run(j
 held = dict(reversed(l.rstrip('\n').split('\t')) for l in open(f'{src}/reel.txt', encoding='utf-8') if l[0] != '\t')
 
 taken = [r for r in rows if page(r)]; pages = {}
-def cut(ph, beats):  # the first so many beats of a phrase, and of what plays along
-    bpm, _, tail, notes, moves, *along = pairs.PHRASES[ph]; some = lambda ns: [(a, min(d, beats - a), *x) for a, d, *x in ns if a < beats]; early = lambda ks: [k for k in ks if k[0] < beats]
+def cut(ph, beats, ride=''):  # the first so many beats of a phrase, and of what plays along. `ride`: the Cutoff's way instead of the phrase's own, 'beat:times ...', from where the sound has it (1.18)
+    bpm, _, tail, notes, moves, *along = pairs.PHRASES[ph]; at = [tuple(map(float, p.split(':'))) for p in ride.split()]
+    if at: moves = [m for m in moves if not m[2].startswith('Cutoff')] + [(x, y, 'Cutoff*', u, v) for (x, u), (y, v) in zip(at, at[1:])]
+    some = lambda ns: [(a, min(d, beats - a), *x) for a, d, *x in ns if a < beats]; early = lambda ks: [k for k in ks if k[0] < beats]
     return (bpm, beats, tail, some(notes), early(moves), *[b if isinstance(b, (int, float)) else [(n, l, some(ns), early(ks), *pan) for n, l, ns, ks, *pan in b if some(ns)] for b in along if not isinstance(b, (int, float)) or b < beats])
 if taken:
     sys.path.insert(0, 'dev/listening'); import pairs; pairs.player(); os.makedirs(f'{src}/page'); LINE = pairs.PHRASES
-    for k, r in enumerate(taken): LINE[f'reel {k}'] = cut(more(r, 2), float(more(r, 3)))
+    for k, r in enumerate(taken): LINE[f'reel {k}'] = cut(more(r, 2), float(more(r, 3)), more(r, 5))
     pages = {r.split(' | ')[0]: (x.astype(np.float32), LINE[f'reel {k}'][1] * 60 / LINE[f'reel {k}'][0]) for (k, r), x in zip(enumerate(taken), pairs.render([(r.split(' | ')[0], f'reel {k}') for k, r in enumerate(taken)], 'tools/site_band.txt', f'{src}/page'))}
 
 def level(a, body):  # as loud as the others where it plays, without what rings out under the next one; what is played softly (a lullaby) stays up to 3 dB softer

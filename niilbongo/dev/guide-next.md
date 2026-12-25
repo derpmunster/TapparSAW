@@ -71,3 +71,11 @@ Everything here is the same on Windows and on the Mac.
 
 - The pads' names in a VST3 host's piano roll. REAPER and Waveform are said to show them.
 - The app finds a MIDI keyboard again that slept with the computer.
+
+## Attack curve and Decay curve
+
+- Under the Sound page's knobs: **Attack curve** and **Decay curve**, two sliders on the line over the second row, for the layer that is picked. In the middle the layer rises and rings as it always did.
+- Attack curve bends the way up over the Attack: to the right it is up almost at once, to the left at the last moment. It has something to bend once Attack is above 0 ms.
+- Decay curve bends the way down over the Decay: to the right the sound holds its level and then falls, to the left it drops at once and leaves a long, quiet tail. A sound that is all noise follows Noise decay.
+- Both have the names and directions of TapparSAW's. Drag a slider to the side, double-click it for the middle, Ctrl+click (Command+click on a Mac) to type a percentage.
+- A brush that stays on the head (noise type Stir) follows the note and not these curves.

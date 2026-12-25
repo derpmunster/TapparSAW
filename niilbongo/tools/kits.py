@@ -12,8 +12,8 @@ Bank A follows the General MIDI drum map (36 kick, 38 snare, 42 closed hat ...),
 """
 import math, os, re
 
-SOUND = "model tune decay tone snap body noise drive pitch pitchTime chr spread noiseDecay noiseMode noiseRes attack velLevel velTone vary level velLo velHi pan on players begins".split()
-SOUND_DEF = [0, 55, .4, .5, .3, 1, 0, 0, 24, .04, .5, .5, .15, 1, .2, 0, .7, .5, .2, 1, 0, 1, 0, 1, 0, -1]
+SOUND = "model tune decay tone snap body noise drive pitch pitchTime chr spread noiseDecay noiseMode noiseRes attack velLevel velTone vary level velLo velHi pan on players begins attackCurve decayCurve".split()
+SOUND_DEF = [0, 55, .4, .5, .3, 1, 0, 0, 24, .04, .5, .5, .15, 1, .2, 0, .7, .5, .2, 1, 0, 1, 0, 1, 0, -1, 0, 0]
 FX = "level pan tune decay filter cutoff reso grit gritAmt punch sustain eqLow eqMid eqMidHz eqHigh reverb delay output choke note mute solo width group character".split()
 FX_DEF = [0, 0, 0, 1, 0, 18000, .1, 0, 0, 0, 0, 0, 0, 1000, 0, 0, 0, 0, 0, None, 0, 0, 1, None, 0]
 MASTER = "volume revSize revDecay revTone revLevel dlyTime dlyFeed dlyTone dlyLevel dlyPing comp compPunch tape glue limit velocity".split()

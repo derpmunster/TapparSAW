@@ -7,6 +7,7 @@ NiilBongo @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **The acoustic kits:** new snares, kicks, foot hats and rim shot, and a hand on the hats and rides that leans and breathes. Their grooves are eight bars long now.
 - **Grooves:** 174 new variations, and 25 with machine-gun snare rolls for DnB and drill, as the climax of the fourth bar.
 - **Any pad as a melody:** *Low keys* on the Touch page puts one pad on the 32 keys under the pads.
+- **Attack curve and Decay curve:** two sliders on the Sound page bend how each layer rises and falls, as in TapparSAW.
 
 Your projects sound as they did. A project plays the new sounds and grooves once you pick its kit again. If you come from an older version: [1.0.15](https://github.com/derpmunster/TapparSAW/releases/tag/niilbongo-v1.0.15) brought pads on their own mixer tracks in FL Studio.
 

@@ -332,7 +332,7 @@ public:
         verb = std::make_unique<engine::Effects>(); verb->prepare(rate); room.prepare(sr); echo.prepare(sr); lim.prepare(sr); strip.sub.prepare(sr);
         flushLocked();
     }
-    void setTempo(double b) { if (b > 10 && b < 1000) bpm = b; }
+    void setTempo(double b) { if (b > 10 && b < 1000) bpm = b; } double readAt() const { return gBpm; } // the tempo that the groove was read at
     // 1.0.15: another kit comes in (with `edit` held). What still rings belongs to the kit before: it goes on with that kit's settings, and leaves within 50 ms at the new kit's first hit. Through the new kit's settings it came out up to 11 dB louder
     void bringIn(const Kit& k) { kit = k; if (still) return; parting = true; for (int i = 0; i < kPads; ++i) way[i].old |= chain[i].tail > 0; }
     // Silence, at once. softly (1.0.15): the host goes on asking for sound, as FL does after Stop, and what rang is not cut in the middle of a wave: the last sample dies away in a few ms

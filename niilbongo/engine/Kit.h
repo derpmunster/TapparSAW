@@ -59,21 +59,23 @@ struct Sound {
     float on = 1;           // a layer that is switched off keeps its settings
     float players = 0;      // 1.1.0: 1..16, how many strike a cinematic hit together; 0 is as many as it was made with
     float begins = -1;      // 1.0.15, no knob: s, the Attack it was made with, once its Attack has been turned by hand (turnAttack). -1: it never was
-    static constexpr int kCount = 26;
+    float attackCurve = 0, decayCurve = 0; // 1.1.0: -1..1, how the way up and the way down bend (Voice::bend1). 0 is as every version before played them
+    static constexpr int kCount = 28;
     float* f() { return &model; }
     const float* f() const { return &model; }
 };
 static_assert(sizeof(Sound) == Sound::kCount * sizeof(float), "Sound is a list of floats");
 
 struct SoundField { const char* name; float lo, hi; bool log; int steps; const char* unit; };
-constexpr int kAttackField = 15, kPlayersField = 24, kBeginsField = 25; // Sound::attack, players, begins
+constexpr int kAttackField = 15, kPlayersField = 24, kBeginsField = 25, kAttackCurve = 26, kDecayCurve = 27; // Sound::attack, players, begins and the two curves
 inline const SoundField kSoundFields[Sound::kCount] = {
     {"Model", 0, kNumModels - 1, false, kNumModels - 1, ""}, {"Tune", 20, 8000, true, 0, "Hz"}, {"Decay", .01f, 12, true, 0, "s"}, {"Tone", 0, 1, false, 0, "%"},
     {"Snap", 0, 1, false, 0, "%"}, {"Body", 0, 1, false, 0, "%"}, {"Noise", 0, 1, false, 0, "%"}, {"Drive", 0, 1, false, 0, "%"},
     {"Pitch", 0, 48, false, 0, "st"}, {"Pitch time", .002f, 1, true, 0, "s"}, {"Char", 0, 1, false, 0, "%"}, {"Spread", 0, 1, false, 0, "%"},
     {"Noise decay", .005f, 4, true, 0, "s"}, {"Noise type", 0, kNumNoiseModes - 1, false, kNumNoiseModes - 1, ""}, {"Noise reso", 0, 1, false, 0, "%"}, {"Attack", 0, 4, true, 0, "s"},
     {"Vel level", 0, 1, false, 0, "%"}, {"Vel tone", 0, 1, false, 0, "%"}, {"Vary", 0, 1, false, 0, "%"}, {"Level", 0, 2, false, 0, ""},
-    {"Vel low", 0, 1, false, 0, ""}, {"Vel high", 0, 1, false, 0, ""}, {"Pan", -1, 1, false, 0, ""}, {"On", 0, 1, false, 1, ""}, {"Players", 0, 16, false, 16, ""}, {"Begins", -1, 4, false, 0, "s"}};
+    {"Vel low", 0, 1, false, 0, ""}, {"Vel high", 0, 1, false, 0, ""}, {"Pan", -1, 1, false, 0, ""}, {"On", 0, 1, false, 1, ""}, {"Players", 0, 16, false, 16, ""}, {"Begins", -1, 4, false, 0, "s"},
+    {"Attack curve", -1, 1, false, 0, "%"}, {"Decay curve", -1, 1, false, 0, "%"}};
 // Attack, turned by hand (the Sound page's knob, and Swell on the Quick page). Until 1.0.15 it only did something to what holds its level while it begins:
 // the analog models, a tube, the old cymbals and plain noise. Everything else rang from its first moment. What is turned now remembers how it was made and
 // fades in from there on (Voice::swellUp); what nobody turns, in a kit or in an older project, sounds as it always did.

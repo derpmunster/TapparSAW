@@ -24,7 +24,7 @@ inline bool alike(const Pattern& a, const Pattern& b) { // to the bit, field by 
     bool same = a.number == b.number && a.steps == b.steps && a.count == b.count; for (int i = 0; same && i < a.count; ++i) { const GrooveHit &x = a.hit[i], &y = b.hit[i]; same = x.at == y.at && x.pad == y.pad && x.step == y.step && x.vel == y.vel && x.len == y.len && x.pan == y.pan; } return same;
 }
 inline bool keepsItsGroove(Drums& d) { // the groove that plays is the one that the saved project will play
-    const auto v = saveState(d); const auto t = std::make_unique<Drums>(); return loadState(*t, v.data(), v.size()) && alike(d.groove, t->groove);
+    const auto v = saveState(d); const auto t = std::make_unique<Drums>(); t->setTempo(d.readAt()); /* 1.1.0: at the same tempo, by which a cinematic kit's cymbal swells begin */ return loadState(*t, v.data(), v.size()) && alike(d.groove, t->groove);
 }
 
 } // namespace nb

@@ -108,7 +108,9 @@ static const wchar_t* const kSoundHints[Sound::kCount] = {
     L"Level of the noise: snare wires, hat sizzle, claps, breath.", L"Warm overdrive inside the sound.", L"How far above its tune the hit starts before it falls.", L"How fast the pitch falls.", L"", L"",
     L"How long the noise lasts.", L"Low, band or high noise, a clap's bursts, a shaker's beads, or a brush: a Sweep, a Stir for as long as the note, a tap's Wires.", L"Sharpness of the noise filter.", L"Fade-in time: zero for drums, longer for swells and risers.",
     L"How much louder a harder hit is.", L"How much brighter a harder hit is.", L"Small changes from hit to hit, so repeats do not sound like a machine.", L"Level of this layer.",
-    L"This layer plays for hits from this strength (0 to 127)...", L"...up to this strength.", L"", L"", L"How many strike together.", L""};
+    L"This layer plays for hits from this strength (0 to 127)...", L"...up to this strength.", L"", L"", L"How many strike together.", L"",
+    L"How the way up bends over the Attack: up at the last moment to the left, almost at once to the right. In the middle it is straight.",
+    L"How the way down bends over the Decay: down at once with a long, quiet tail to the left, held and then falling to the right."};
 static const wchar_t* const kCharHints[kNumModels] = {
     L"From a round sine to a triangle with more edge.", L"How much the second oscillator bends the first: clean to clangy.", L"Adds ring modulation between the six oscillators: more clang.", L"From square waves to softer triangles.",
     L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.",
@@ -177,7 +179,7 @@ struct Box { float x, y, w, h; bool has(float px, float py) const { return px >=
 class DrumPanelImpl : public DrumPanel, public PanelEvents {
     enum Tab { TabSound, TabPad, TabMaster, TabQuick, TabFlair, TabTouch };
     enum Target { OfSound, OfPad, OfMaster, OfEvery, OfAggro, OfTouch }; // OfEvery: a Sound field on every layer of the pad at once (the Quick tab). OfTouch: a host parameter from kTouchParam on (the Touch knobs, then the tuning knobs)
-    enum Kind { Knob, Switch, Number };
+    enum Kind { Knob, Switch, Number, Bar };
     struct Ctl { Target of; int field; Box b; const wchar_t* label; Kind kind = Knob; Box cell{}; }; // b: where the mouse takes it, cell: everything it draws
     enum Btn { BKit, BPrev, BNext, BMenu, BBank, BSound = BBank + kBanks, BPadTab, BMaster, BLayer, BLayerOn = BLayer + kLayers, BMute, BSolo, BSendAll, BName, BGPlay, BGPrev, BGroove, BGNext, BGSong, BGRoll, BQuick, BUndo, BRedo, BFlairTab, BFlairOn, BFlairRoll, BFlairCell, BFlairLast = BFlairCell + 15, BFx, BFxLast = BFx + kFxStates - 1, BTouchTab, BOut, BHall, BLower, kNumBtns }; /* 1.0.5: the Flair page, four parts by four settings */
     enum Typing { NoTyping, PadName, KitName, Value, CategoryName, SoundName };
@@ -287,10 +289,10 @@ public:
         if (grooveBox.has(x, y)) { if (d.groove.count) { grabGroove = true; win->capture(true); } else grooveMenu(); return; }
         for (int i = 0; i < kNumBtns; ++i) if (shown(i) && btn[i].has(x, y)) { press(i); return; }
     }
-    void take(int c) { grab = c; grabAt = toNorm(field(c), *value(c)); lastY = downY; if (const int p = param(c); p >= 0) host.beginEdit(p); } // whoever calls it holds the mouse, once: Windows tells a window that takes it a second time that it has lost it
+    void take(int c) { grab = c; grabAt = toNorm(field(c), *value(c)); lastY = downY; lastX = downX; if (const int p = param(c); p >= 0) host.beginEdit(p); } // whoever calls it holds the mouse, once: Windows tells a window that takes it a second time that it has lost it
     void move(float x, float y, bool fine) {
         if (waits >= 0) { if (std::hypot(x - downX, y - downY) < 3) return; const int c = waits; waits = -1; take(c); }
-        if (grab >= 0) { const SoundField& f = field(grab); const float per = f.steps ? f.steps * std::clamp(300.f / f.steps, 3.f, 24.f) : 170; /* 1.0.15: 24 pixels a step where there are few, never under 3 (the more steps a knob had, the fewer pixels the whole of it took) */ grabAt = std::clamp(grabAt + (lastY - y) / (fine ? per * 6 : per), 0.f, 1.f); lastY = y; /* bit by bit: until 1.0.15 the whole way so far counted anew when Shift was pressed or let go in the middle of a drag, and the knob jumped */ set(grab, grabAt); return; }
+        if (grab >= 0) { const SoundField& f = field(grab); const float per = f.steps ? f.steps * std::clamp(300.f / f.steps, 3.f, 24.f) : 170; /* 1.0.15: 24 pixels a step where there are few, never under 3 (the more steps a knob had, the fewer pixels the whole of it took) */ const bool bar = ctls[grab].kind == Bar; const float by = bar ? (x - lastX) / (kBarW - 6) : (lastY - y) / per; grabAt = std::clamp(grabAt + (fine ? by / 6 : by), 0.f, 1.f); lastY = y; lastX = x; /* bit by bit: until 1.0.15 the whole way so far counted anew when Shift was pressed or let go in the middle of a drag, and the knob jumped */ set(grab, grabAt); return; }
         if (grabPad >= 0) { if (std::fabs(x - downX) + std::fabs(y - downY) > 10) { moved = true; win->cursor(PanelWindow::Move); const int over = padAt(x, y); const int to = over >= 0 ? bank * kPadsPerBank + over : -1; if (to != dropPad) { if (dropPad >= 0) hurt(padBox(dropPad % kPadsPerBank)); dropPad = to; if (to >= 0) hurt(padBox(over)); show(); } } return; }
         if (grabWave) { if (std::fabs(x - downX) + std::fabs(y - downY) > 6) { grabWave = false; win->capture(false); dragOut(); } return; }
         if (grabGroove) { if (std::fabs(x - downX) + std::fabs(y - downY) > 6) { grabGroove = false; win->capture(false); dragGroove(); } return; }
@@ -346,7 +348,7 @@ private:
     // selected pad's display hangs from the edge (66-148) and the page's controls stand on the ground below it; the foot (592-708)
     // carries the groove and the hint under every page.
     static constexpr float kHead = 64, kPadX = 16, kPadY = 80, kPadSize = 108, kPadGap = 8, kBankY = 552;
-    static constexpr float kPageX = 492, kPageW = 532, kPageY = 160, kRow = 120, kCol = 76; // seven columns of knobs, a row every 120 px
+    static constexpr float kPageX = 492, kPageW = 532, kPageY = 160, kRow = 120, kCol = 76, kCurveW = 172, kBarW = 64; // seven columns of knobs, a row every 120 px
     static constexpr float kFootY = 592, kGrooveY = 604;
     static constexpr Box kBand{484, 66, 556, 82}, kBandRow{484, 66, 556, 34}, kPage{484, 152, 556, 436}, kTabs{488, 12, 380, 40}; // kBandRow: the band's buttons without the wave, which no tab changes
     Box padBox(int i) const { return {kPadX + (i % 4) * (kPadSize + kPadGap), kPadY + (3 - i / 4) * (kPadSize + kPadGap), kPadSize, kPadSize}; } // pad 1 bottom left, like a drum machine
@@ -404,6 +406,8 @@ private:
                                                      {MComp, L"Compressor"}, {MCompPunch, L"Punch"}, {MGlue, L"Glue"}, {MTape, L"Tape"}, {MLimit, L"Limiter"}, {MVelocity, L"Velocity"}, {MVolume, L"Volume"}});
         // Vel range is two numbers sharing a cell: where the layer's velocity range starts and ends
         for (size_t i = 0; i < ctls.size(); ++i) if (ctls[i].of == OfSound && ctls[i].field == 20) { Ctl& lo = ctls[i]; lo.kind = Number; lo.b = {lo.cell.x + 6, lo.cell.y + 2, kCol - 12, 22}; Ctl hi = lo; hi.field = 21; hi.label = nullptr; hi.b.y += 26; ctls.push_back(hi); break; }
+        // 1.1.0 (Eetu): how Attack and Decay bend, two short bars on the line over the row that has Attack
+        if (tab == TabSound) for (int i = 0; i < 2; ++i) { Ctl c{OfSound, kAttackCurve + i, {kPageX + kPageW - (2 - i) * kCurveW + 16, kPageY + kRow, kCurveW - 16, 20}, i ? L"Decay curve" : L"Attack curve"}; c.cell = c.b; c.kind = Bar; ctls.push_back(c); }
         seenValue.clear(); for (size_t c = 0; c < ctls.size(); ++c) seenValue.push_back(*value((int)c)); // whoever comes here draws the page
     }
     bool hitPage = false; // the Quick page shows a cinematic hit's knobs
@@ -805,7 +809,7 @@ private:
         if (k.of == OfPad && k.field == kCharacterField) { const bool note = says(s, "note"); s += std::strcspn(s, "+-.,0123456789"); if (!readNumber(s, v)) return false; v = (note ? -std::fabs(v) : v) / 100; return true; } // "Note 30 %", "Noise 50", "-30"
         return parseField(field(c), s, v, *value(c));
     }
-    void typeValue(int c) { if (ctls[c].kind == Switch || field(c).steps > 0) return; typeCtl = c; const std::wstring t = typeWas = valueText(c); Box b = ctls[c].b; if (ctls[c].kind != Number) b = {b.x - 4, b.y + 60, b.w + 8, 30}; else { b.x -= 4; b.w += 8; b.y -= 4; b.h += 8; } startTyping(Value, t, b); }
+    void typeValue(int c) { if (ctls[c].kind == Switch || field(c).steps > 0) return; typeCtl = c; const std::wstring t = typeWas = valueText(c); Box b = ctls[c].b; if (ctls[c].kind == Bar) b = {b.x + b.w - kBarW - 8, b.y - 5, kBarW + 8, 30}; else if (ctls[c].kind != Number) b = {b.x - 4, b.y + 60, b.w + 8, 30}; else { b.x -= 4; b.w += 8; b.y -= 4; b.h += 8; } startTyping(Value, t, b); }
     void endTyping(bool accepted) {
         if (typing == NoTyping) return; const Typing what = typing; typing = NoTyping; const std::wstring w = win->typeEnd(); if (!accepted) { dirty(); return; }
         std::string t = utf8(w); while (!t.empty() && t.back() == ' ') t.pop_back();
@@ -890,6 +894,12 @@ private:
             text(g, valueText(c), {k.b.x, k.b.y, k.b.w - 6, k.b.h}, type::Body, dim ? s.off : s.words, StringAlignmentFar);
             if (k.label) text(g, k.label, {b.x, b.y + 52, b.w, 16}, type::Body, dim ? s.off : hot ? s.words : s.quiet);
             return;
+        }
+        if (k.kind == Bar) { // from its middle out
+            const float x = b.x + b.w - kBarW, y = b.y + 9, mid = x + kBarW / 2, to = x + 3 + n * (kBarW - 6); const Color lit = dim ? s.off : s.accent;
+            text(g, k.label, {b.x, b.y, b.w - kBarW - 8, b.h}, type::Body, dim ? s.off : hot ? s.words : s.quiet, StringAlignmentFar);
+            fill(g, {x, y, kBarW, 4}, s.track); if (std::fabs(to - mid) > .5f) fill(g, {std::min(mid, to), y, std::fabs(to - mid), 4}, lit); fill(g, {mid - 1, y - 3, 2, 10}, dim ? s.off : s.words);
+            fill(g, {to - 3, y - 5, 6, 14}, dim ? s.off : s.pointer); return;
         }
         const float cx = b.x + b.w / 2, cy = b.y + 24;
         if (k.kind == Switch) { const bool on = n > .5f; const Box t{cx - 26, cy - 12, 52, 24}; fill(g, t, on ? s.accent : hot ? s.controlHot : s.control); text(g, on ? L"On" : L"Off", t, type::Body, on ? s.onAccent : dim ? s.off : s.words, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular); }
@@ -1050,7 +1060,7 @@ private:
                 const int i = d.kit.fxIndex(); const wchar_t* const* say2 = i == 3 && d.kit.room == 2 ? huge : what[i]; text(g, say2[0], {say.x, say.y, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); text(g, say2[1], {say.x, say.y + 18, say.w, 18}, type::Body, s.quiet, StringAlignmentNear); }
         } else if (tab == TabSound) {
             const bool off = sound().on < .5f; title(g, L"Model and pitch", x, y0, w, off ? (pad().empty() ? L"An empty pad: switch Layer on, or paste a pad" : L"This layer is off") : L"Each layer plays in its own Vel range", off);
-            title(g, L"Strike and level", x, y1, w); title(g, L"Noise and velocity", x, y2, w);
+            title(g, L"Strike and level", x, y1, w - 2 * kCurveW); title(g, L"Noise and velocity", x, y2, w);
         } else if (tab == TabPad) {
             title(g, L"Level and sends", x, y0, w, L"The pad's own effects and where it goes"); title(g, L"Filter and shape", x, y1, w); title(g, L"EQ, choke and note", x, y2, w);
         } else if (tab == TabMaster) {
@@ -1114,7 +1124,7 @@ private:
             case 15: return m == Hand ? kFingersHint : L"A slower start: the hit fades in instead of striking.";
             case 18: return L"Each hit a little different, as a player's are.";
         }
-        if (k.of == OfSound) return k.field == 10 ? kCharHints[m] : k.field == 11 ? kSpreadHints[m] : k.field == 15 && m == Hand ? kFingersHint : kSoundHints[k.field];
+        if (k.of == OfSound) return k.field == 10 ? kCharHints[m] : k.field == 11 ? kSpreadHints[m] : k.field == 15 && m == Hand ? kFingersHint : k.kind == Bar ? labelOf(c) + L", " + valueText(c) + L". " + kSoundHints[k.field] : kSoundHints[k.field];
         if (k.of == OfMaster) return kMasterHints[k.field];
         if (k.of == OfTouch) return k.field < kTouch ? kTouchHints[k.field] : kTuneHints[std::min(k.field - kTouch, kTunes - 1)];
         if (k.field == 17) return host.insideFL() ? L"The mixer track this pad plays on, counted from the channel's own track." : host.outputs() > 1 ? L"The output this pad plays on." : L"The app has one output: pads play on Main.";
@@ -1226,7 +1236,7 @@ private:
     std::vector<Ctl> ctls; Box btn[kNumBtns] = {}, meterBox{}, hintBox{}, waveBox{}, grooveBox{}; int seenStep = kUnknown, seenGroove = -1, seenTempo = kUnknown, seenGoing = kUnknown; bool grabGroove = false;
     int tab = TabQuick, bank = 0, sel = 0, layer = 0, hover = -1, grab = -1, waits = -1, grabPad = -1, dropPad = -1, typeCtl = -1, seenRevision = -1; Typing typing = NoTyping; std::wstring typeWas;
     std::vector<float> seenValue; std::vector<Kit> undo, redo; Kit held, seen; std::vector<uint8_t> heldImage, pendingImage; int undoTick = 0; uint32_t turnedAt[kNumParams] = {}, handAt = 0; /* when a knob that the host knows, and anything at all, was last changed here */
-    float grabAt = 0, lastY = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0, wheelRest = 0; int wheelOn = -1; uint32_t wheelAt = 0; bool moved = false, grabWave = false, waveDirty = true; uint32_t waveAt = 0;
+    float grabAt = 0, lastY = 0, lastX = 0, downX = 0, downY = 0, lit[kPads] = {}, seenMeter = 0, seenLimit = 1, waveSeconds = 0, wheelRest = 0; int wheelOn = -1; uint32_t wheelAt = 0; bool moved = false, grabWave = false, waveDirty = true; uint32_t waveAt = 0;
     std::vector<float> wave; int ring = -1; /* the layer whose note the pad sounds at */ static inline Pad clip; static inline Sound layerClip; static inline bool haveClip = false, haveLayer = false; // 1.0.15: one clipboard for every window, so a pad copied in one NiilBongo can be pasted into another
     bool all = true; std::vector<Box> damage; size_t asked = 0; // how many of them the system knows of
 #ifdef _WIN32

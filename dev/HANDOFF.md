@@ -100,7 +100,7 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
 - Names that clash with the Mac SDK and broke the Mac build: `wide`, `Pattern` (use `toWide`, `nb::Pattern` in files that include MacGdi.h); `small`, `far` and `near` are macros in the Windows headers.
 - Not checked by ear (levels and tone are set by measurement against CC0 recordings that are not shipped), and song sync was only run in the stand-in host, not in real FL Studio.
 
-### NiilBongo 1.1.0, the version after 1.0.15 (in work; branch `claude/project-thread-ecg3ys`; code comments call it 1.1.0; Attack and Decay curves for each layer are promised to Eetu after its first test build: /mnt/project-files/niilbongo/1.1.0/work/envelope-curves.md)
+### NiilBongo 1.1.0, the version after 1.0.15 (in work; branch `claude/project-thread-ecg3ys`; code comments call it 1.1.0; Attack and Decay curves for each layer: `Voice::setCurves()` and `bent()`, fields 26 and 27 of a layer, two bars on the Sound page)
 1.0.15 was published on 2026-12-25, 14:48 UTC (tag `niilbongo-v1.0.15`, from 9004225). Eetu tried it in the real FL Studio: a pad's mixer track works now, and so did the rest of what was asked. What this version has so far, each point approved by Eetu after a listening file:
 - **A list of seven improvements**, https://claude.ai/artifact/4G1SnH5EaJh9rMDpWyMsB2 ("All of them, the hat hand first"). All seven are in.
   - *The hat and ride hand* of the eight drummers' kits (`timeHand()` in Groove.h, `kTimeOf`/`kOpenOf`): it leans, breathes and is never the same twice. A groove of four bars plays as eight. What a song plays once keeps its length.

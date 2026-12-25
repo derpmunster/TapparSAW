@@ -146,7 +146,7 @@ public:
     static float heardFor(float decay) { return std::min(decay / 13.8f, .1f); } // seconds of a decay that count: an ear adds up about a tenth of a second
     // s: the layer with the pad's tune and decay already applied
     void start(const Sound& s, float velocity, int padIndex, int layerIndex, uint32_t seed, uint64_t when) {
-        p = s; pad = padIndex; layer = layerIndex; on = true; born = when; t = 0; fade = 1; fading = 0; quiet = 0; peak = 0; loud = 1; rel = 1; relK = 1; gate = 0; held = false;
+        p = s; pad = padIndex; layer = layerIndex; on = true; bends = false; born = when; t = 0; fade = 1; fading = 0; quiet = 0; peak = 0; loud = 1; rel = 1; relK = 1; gate = 0; held = false;
         rng.s = seed * 2654435761u + 12345u; if (!rng.s) rng.s = 1;
         model = std::clamp((int)std::lround(p.model), 0, kNumModels - 1);
         // round robin: each hit a little different
@@ -198,7 +198,24 @@ public:
         if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng, fades ? p.attack - std::max(0.f, p.begins) : 0.f); // pads tuned alike are the same cymbal
         if (model == Bronze) setBronze(s, std::clamp(velocity, 0.f, 1.f));
         if (model == Hit) setHit(s, std::clamp(velocity, 0.f, 1.f));
-        swellUp(); retune = 0; settled = false;
+        swellUp(); retune = 0; settled = false; setCurves();
+    }
+    // 1.1.0 (Eetu: "sliders for attack and decay curves"): the way up and the way down of a layer, bent as TapparSAW bends its envelopes. x is how far up
+    // the plain envelope is, 0..1; bent it is x / (1 + b (1 - x)). To the right it holds: up almost at once, down late. To the left it sinks: up at the last
+    // moment, down at once with a long quiet tail. Nothing here knows the sixteen models: whatever they play is turned up or down by how far the bent
+    // way lies from the plain one, at most 24 dB, and a curve in the middle changes no sample. A stage keeps its length: what is held up is down when its
+    // Decay (60 dB) is over, so the plain way aims a little under nothing there.
+    void setCurves() {
+        const auto much = [](float knob) { return std::fabs(knob) < .004f ? 0.f : std::exp2(-4 * std::clamp(knob, -1.f, 1.f)) - 1; };
+        upBend = much(p.attackCurve); downBend = much(p.decayCurve); bends = (upBend != 0 || downBend != 0) && noiseMode != NoiseStir; if (!bends) return; // a brush that stays on the head is the player's hand, not an envelope
+        const bool fadesIn = model <= Pair || model == Tube || p.body <= 0; // what follows its Attack from the first moment
+        climb = (model == Hit ? fadeIn() : grow > 0 ? grow : model == Bronze ? 0.f : fadesIn && p.attack > .0005f ? p.attack : 0.f) * sr;
+        const float lasts = model >= Cymbal && (model == Cymbal || model == Bronze || model == Hit) ? p.decay : p.body <= 0 || model == Tube /* it sounds as long as its breath */ ? p.noiseDecay : p.noise > 0 ? std::max(p.decay, p.noiseDecay) : p.decay;
+        sunk = 1; aims = downBend < 0 ? -.001f * downBend : 0; sinks = std::exp(-6.9f / (std::max(lasts, .004f) * sr)); passed = 0; ended = false;
+    }
+    float bent() { // how much louder than the plain envelope this sample is
+        if (passed < climb) { float x = (passed += 1) / climb; if (model == Hit) x *= x; return 1 / (1 + upBend * (1 - std::min(x, 1.f))); }
+        const float x = sunk * (1 + aims) - aims; if (x <= 0) { ended = true; return 0; } const float a = (x / sunk) / (1 + downBend * (1 - x)); sunk *= sinks; return a;
     }
     // 1.0.1 (Eetu: simpler and punchier, but long sounds play out when the note is held): a hit that comes with a note
     // rings as long as the note is held; when it is let go, a long sound fades out faster than it would have alone.
@@ -228,6 +245,15 @@ public:
     void stand(float place) { placed = std::fabs(place) > .001f; const float a = (std::clamp(place, -1.f, 1.f) + 1) * .785398f; toLeft = placed ? std::cos(a) * 1.41421f : 1.f; toRight = placed ? std::sin(a) * 1.41421f : 1.f; }
     // Adds n samples to out. Returns false when the voice has ended. right: the other side of a wide voice.
     bool render(float* out, int n, float* right = nullptr) {
+        if (!bends) return play(out, n, right);
+        for (int i = 0; i < n;) { // its curves lie over all it plays
+            float l[64] = {}, r[64] = {}; const int m = std::min(n - i, 64); const bool more = play(l, m, right ? r : nullptr); float a = 1;
+            for (int k = 0; k < m; ++k, ++i) { a = bent(); out[i] += l[k] * a; if (right) right[i] += r[k] * a; }
+            loud *= a; if (ended) on = false; if (!more || ended) return false;
+        }
+        return true;
+    }
+    bool play(float* out, int n, float* right) {
         if (!on) return false;
         if (noiseMode == NoiseStir) return renderStir(out, right, n);
         if (gate > 0 && (gate -= n) <= 0) release();
@@ -302,6 +328,7 @@ public:
     }
 
     float rel = 1, relK = 1; int gate = 0; // the note's release (see release())
+    float upBend = 0, downBend = 0, climb = 0, passed = 0, sunk = 1, sinks = 1, aims = 0; bool bends = false, ended = false; // the two curves (setCurves)
 private:
     // 1.0.14: a bronze cymbal (Bronze.h). Pitch picks which one, Tune sizes it (1 kHz as made), Decay is how long its air rings, Tone tilts it,
     // Snap is the stick, Body its splash and Noise decay how long that lasts, Noise how much of it is white noise and how much ringing

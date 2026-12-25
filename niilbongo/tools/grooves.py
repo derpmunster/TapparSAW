@@ -8,7 +8,7 @@ Patterns are 16 steps a bar: X accent, x normal, o soft, . ghost, - rest, and (1
 A groove's number is its kit times 16 plus its place: it is what a project saves, so never renumber, only add.
 """
 import collections, math, os, random, sys
-import brushes, variations
+import brushes, rolls, variations
 
 V = {"X": 1.0, "x": .8, "o": .6, ".": .35, **{str(d): d / 10 for d in range(1, 10)}} # 1.0.11: the digits 1 to 9 are velocities .1 to .9
 KICK, STICK, SNARE, CLAP, SNARE2, LTOM2, CHAT, LTOM, PHAT, MTOM2, OHAT, MTOM, HTOM2, CRASH, HTOM, RIDE = range(16)
@@ -1999,6 +1999,7 @@ def main():
     # 1.1.0: the Jazz kit's brush grooves are written in brushes.py; the 49 from before stay for the projects that play them, out of the menu
     old = {n for n, (fam, _) in FAMILY.items() if fam in (337, 338, 346, 349)}; assert len(old) == 49
     third = variations.make(globals()); old |= {n for n, _ in third}; GROOVES.extend(g for _, g in third) # 1.1.0
+    GROOVES.extend(rolls.make(globals()))
     brush, last = [], max(i for i, g in enumerate(sorted(GROOVES, key=lambda g: g[1])) if g[1] == 21)
     for f, (family, some) in enumerate(brushes.FAMILIES):
         for i, (label, g) in enumerate(some):

@@ -27,6 +27,10 @@ Everything here is the same on Windows and on the Mac.
 - 174 variations are new, in all kits: a Variation that says something else than its Main, a Busy that is busier, an Intro with the kick in it, a Break that lets the low drums rest, a Half time with the backbeat on three. A project that uses an old one keeps it.
 - A project saved with an earlier version keeps its old playing and its old sounds until you pick the kit again.
 
+**Snare rolls in DnB and drill**
+
+- 25 new grooves with machine-gun snares, in eight DnB and three drill families: *Snare rolls* and, in drill, *Triplet rolls* go round as a groove, *Roll fill* is played once. Three bars play the groove as it is, and the roll at the end of the fourth is the climax. Some have one short, soft answer half way.
+
 ## Left out until somebody has seen it in the real program
 
 - **Smart disable can stay on** (FL Studio). NiilBongo's own groove and a click on a pad sound with it too.
@@ -40,4 +44,4 @@ Everything here is the same on Windows and on the Mac.
 
 ## Not to be written before the owner has listened
 
-The cinematic hits and their hall, the snare rolls of DnB and drill.
+The cinematic hits and their hall, the Tech DnB kit.

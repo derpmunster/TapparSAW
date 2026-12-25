@@ -1,0 +1,6 @@
+# preset|phrase|what is played|what the new one does differently
+Rolling Sixteenths|seq trance|One key held for eight bars, alone first|The filter's lowest point is 5 % higher again than in the one you heard
+Electro Robot|seq bass|One key held for eight bars, alone first|The filter's envelope opens 5 % further
+Pulse Runner|seq lead|One key held for eight bars, alone first|No slides. They were in the fill at the end of every fourth bar, a fault of mine that is repaired. Each note also ends before the next one now
++Snare Build|build|One key held for eight bars, then the beat|What you heard, and the last two bars are 32nd notes
++Siren Build|build funk|One key held for four bars, then a funk beat with a bass|Half as long, and nearly all of the noise is gone

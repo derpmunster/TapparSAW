@@ -3,10 +3,11 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 **New in this version**
 - **The acid pack:** 58 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them: **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1981.
 - **Super saws made anew:** 34 of them are wider and move more, with a clearer hall. With them come 13 gritty saws for electro house and old sound chips.
-- **Leads, pads, plucks and patterns made anew:** nearly a hundred synth sounds move with the song and no longer repeat the same bar for ever, and 327 of them ring in a hall with more air.
+- **Leads, pads, plucks and patterns made anew:** more than eighty synth sounds move with the song and no longer repeat the same bar for ever, and 327 of them ring in a hall with more air.
 - **Fill:** a pattern or an arpeggio changes by itself at the end of every 2nd, 4th or 8th bar.
 - **New line:** one click writes a line into the Sequencer's 16 steps, from the key you hold. The next click writes another.
-- **Risers that land on the bar:** a new LFO shape, Rise, is at its top exactly four or eight bars after the key, at any tempo. Eleven risers and falls use it, and five new builds that grow for eight bars.
+- **Risers that land on the bar:** a new LFO shape, Rise, is at its top exactly four or eight bars after the key, at any tempo. Eleven risers and falls use it, and five new builds that grow for four or eight bars.
+- **Rolls:** an LFO can strike each step of a pattern or an arpeggio two, three or four times, for a build that ends in 32nd notes or a line that stutters now and then.
 - **LFOs that follow the song,** a vibrato that fades in on every note, and a pump that takes the hall and the echo with it.
 - **Chords that stay in the key:** one held key and a pattern play a progression that fits.
 - **Lighter:** a fifth less of your processor for the same sound, and less again in a song with many TapparSAWs.

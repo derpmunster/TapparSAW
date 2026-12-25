@@ -22,6 +22,7 @@ struct VoiceInput {          // per-note values from the host, re-read for every
 // One sequencer step, packed so it can be swapped atomically.
 struct Step {
     bool on = true, slide = false; int semi = 0; float vel = .8f;
+    bool same = false; // a fill's: the note before goes on through this step (1.17), not part of what is saved
     uint32_t pack() const { return (on ? 1u : 0) | (slide ? 2u : 0) | (uint32_t)(semi + 64) << 8 | (uint32_t)std::lround(std::clamp(vel, 0.f, 1.f) * 255) << 16; }
     static Step unpack(uint32_t u) { Step s; s.on = u & 1; s.slide = u & 2; s.semi = std::clamp((int)(u >> 8 & 255) - 64, -24, 24); s.vel = (u >> 16 & 255) / 255.f; return s; }
 };
@@ -36,10 +37,11 @@ inline Step filled(const Step* seq, int len, long at, long g, int per, int every
     Step s = seq[at % len]; if (!every || g < 0) return s;
     const int k = (int)(g % (4 * per)) - 2 * per; const long bar = g / (4 * per) + 1; if (k < 0 || bar % every) return s;
     const int unit = per > 4 ? 2 : 1; const char* x = kFillLines[per / unit - 1][(bar / every - 1) % 4] + k / unit * 2; if (*x == '=') return s; // at the fastest rates two steps make one note
-    int j = 0; while (j < len && !seq[(at + len - j) % len].on) ++j; if (*x == '.' || j == len) { s.on = false; return s; }
+    s.same = k % unit; at -= k % unit; // the second of the two is the first one's note, not its own, or it would slide away
+    int j = 0; while (j < len && !seq[(at + len - j) % len].on) ++j; if (*x == '.' || j == len) { s.on = s.same = false; return s; }
     s.semi = seq[(at + len - j) % len].semi; if (*x == 'u' || *x == 'U') s.semi += s.semi < 12 ? 12 : -12; // where the pattern rests, a fill plays the note before
     bool slides = false; for (int i = 0; i < len; ++i) slides |= seq[i].on && seq[i].slide; // a fill slides only in a pattern that slides itself, as the owner wants it
-    s.on = true; s.vel = *x == 's' ? .5f : *x < 'a' ? 1.f : .8f; s.slide = (slides && x[1] == '~') || k % unit; return s;
+    s.on = true; s.vel = *x == 's' ? .5f : *x < 'a' ? 1.f : .8f; s.slide = (slides && x[1] == '~') || s.same; return s;
 }
 
 struct Patch {               // real-unit values for the current control step
@@ -48,6 +50,8 @@ struct Patch {               // real-unit values for the current control step
     float filterLfo = 0;     // the one the filter listens to
     float modCents = 0, modOsc[3] = {}, modOct = 0, modPw = 0, swell[2][2] = {{1, 1}, {1, 1}}; // from LFO 2 and 3: pitch, cutoff, pulse width, and loudness left and right at the start and end of the step
     float pump = 1;          // the same for the finished sound, after the effects (1.17)
+    float roll = 0;          // LFO 2 and 3 on a pattern's steps (1.17): from a quarter up each is struck twice in its time, from half three times, from three quarters four times
+    int strokes() const { return 1 + std::clamp((int)(4 * roll + .05f), 0, 3); } // a little early, or an LFO that gets there on the beat would miss that beat's step
     float bendCents = 0, vibratoCents = 0, wheelOct = 0, wheelCents = 0; // wheelOct: the mod wheel opening the filter (since 1.6); wheelCents: its vibrato where the filter is open already (1.17)
     float wheel = 0, expr = 1, pedal = 0; // the mod wheel, breath times expression (CC 2 and 11), and the sustain pedal, for the real instruments (1.11)
     double sr = 44100;
@@ -545,14 +549,15 @@ private:
         const Step s = filled(p.seq, len, at, seqGrid, per, every), next = filled(p.seq, len, at + 1, seqGrid + 1, per, every);
         if (at != seqAt) {
             const bool tied = s.on && s.slide && seqAt >= 0 && amp.stage != 2;
-            seqAt = at;
-            if (s.on) {
+            seqAt = at; seqPart = 0; seqRolls = s.on && !s.same ? p.strokes() : 1;
+            if (tied && s.same) {} else if (s.on) {
                 seqTarget = held ? pick(*held, p, s, at % len, len) : 100.f * s.semi; sliding = tied; seqVel = .25f + .9375f * s.vel; accent = 1 + (s.vel - .8f) * 2;
                 if (!tied) { amp.stage = env.stage = 0; struck = true; }
             } else amp.stage = env.stage = 2;
         } else if (held && (at == 0 || (p.clean && !known)) && s.on && (int)p.v[SeqKeys] < 3 && held->n > 1 && newest(*held) > known && seqPos - at < .03 * p.bpm / 60 * perBeat[(int)p.v[SeqRate]]) {
             turning = false; sliding = false; seqTarget = pick(*held, p, s, 0, len); // fingers never land together: the chord's first note settles within 30 ms. In Legato a new chord takes a step that has just begun in the same way (1.17), or its first note came twice
-        } else if (s.on && !(next.on && next.slide) && frac > length * p.v[SeqGate] * .01) amp.stage = env.stage = 2;
+        } else if (const int part = std::min(seqRolls - 1, (int)(frac / length * seqRolls)); part > seqPart) { seqPart = part; sliding = false; amp.stage = env.stage = 0; struck = true; } // a roll: struck again within its step
+        else if (s.on && !(next.on && next.slide && seqPart == seqRolls - 1) && (frac - length * seqPart / seqRolls) * seqRolls > length * p.v[SeqGate] * .01) amp.stage = env.stage = 2;
         seqPos += n * p.bpm / 60 * perBeat[(int)p.v[SeqRate]] / p.sr;
     }
     const Stack& stackOf(const Patch& p, int o, Stack& own) const { const int chord = (int)p.v[kOsc[o].stack]; return chord < kKeyStacks ? *p.stack[o] : inKey(*p.stack[o], chord, (int)std::lround(seqTarget / 100), own); } // the step decides which chord the key has there
@@ -709,7 +714,7 @@ private:
     float hpL = 0, hpR = 0, edge[2][2] = {};
     bool first = true, released = false, sliding = false, seqPlaying = false; float sung = 0; // how long this note has sounded, s, for LFO 1's fade (1.17)
     float sweep = -1, hard = 0, push = 0; // the Acid filter's accents (1.17): the capacitor's charge (-1: not asked for yet), how hard this note is, how much louder that makes it now
-    double seqPos = 0; long seqAt = -1, seqGrid = 0; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
+    double seqPos = 0; long seqAt = -1, seqGrid = 0; int seqRolls = 1, seqPart = 0; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
     HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met
     uint32_t strokes = 0; float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0; uint32_t lists = 0; bool seam = false; Filter before; int crossing = 0, crossingOf = 1; // the filter that was there until now, and for how many samples it is still heard
     Adsr amp, env; double land = 0; // and where the pitch envelope is

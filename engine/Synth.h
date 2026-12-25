@@ -313,7 +313,8 @@ private:
     // is a rest, its loudness is an accent, a slide ties it to the note before, and its pitch moves the note. Each key keeps
     // its own voice, silent (parked) while it waits; in Mono and Legato one note sounds and passes from key to key.
     bool arpOn() const { return !chopsOn() && norm[SeqOn] > .5f && norm[SeqMode] > .5f; }
-    struct Arp { bool was = false, running = false; double pos = 0, offAt = -1; long at = -1; int turn = 0, rep = 0, last = -1, lastSlot = -1, lastOct = 0, sounding[kVoices] = {}, sounds = 0; uint32_t sig = 0; };
+    struct Arp { bool was = false, running = false; double pos = 0, offAt = -1; long at = -1; int turn = 0, rep = 0, last = -1, lastSlot = -1, lastOct = 0, sounding[kVoices] = {}, sounds = 0; uint32_t sig = 0;
+                 int rolls = 1, part = 0, lasts = 0, key[kVoices] = {}; float cents[kVoices] = {}; Step step; bool open = false; }; // rolls (1.17): how often this step is struck (0: the LFO has yet to say), which of its strokes sounds, and what it strikes; open: the next step slides out of it
     VoiceInput heard(int i) const { VoiceInput x = target[i]; x.pitchCents += arpCents[i]; x.gainL *= arpGain[i]; x.gainR *= arpGain[i]; x.velocity = std::min(1.f, x.velocity * arpVel[i]); if (arpOn()) x.step = 8 * (arpVel[i] - 1); return x; }
     bool arpSounds(int i) const { for (int j = 0; j < arp.sounds; ++j) if (arp.sounding[j] == i) return true; return false; }
     void arpKey(int i) {
@@ -341,7 +342,19 @@ private:
     double arpRate() const { static const double perBeat[6] = {1, 2, 3, 4, 6, 8}; return bpm / 60 * perBeat[std::clamp((int)toReal(SeqRate, norm[SeqRate]), 0, 5)] / patch.sr; } // steps per sample
     int arpWait() const {
         double t = 1e30; const double late = toReal(SeqSwing, norm[SeqSwing]) * .01; if (arp.running) t = arpStart(arp.at + 1, late); if (arp.offAt >= 0) t = std::min(t, arp.offAt);
-        return t > 1e29 ? kBlock : std::max(1, (int)std::min<double>(kBlock, std::ceil((t - arp.pos) / arpRate() - 1e-6)));
+        if (arp.running && arp.part + 1 < arp.rolls) t = std::min(t, arpRoll(arp.part + 1, late));
+        const int wait = t > 1e29 ? kBlock : std::max(1, (int)std::min<double>(kBlock, std::ceil((t - arp.pos) / arpRate() - 1e-6))); return arp.running && !arp.rolls ? std::min(wait, kStep) : wait;
+    }
+    double arpRoll(int part, double late) const { return arpStart(arp.at, late) + ((arp.at & 1) ? 1 - late : 1 + late) * part / arp.rolls; } // when a stroke of this step begins
+    bool rolling() const { for (int p : {L2To, L2To2, L3To, L3To2}) if ((int)toReal(p, norm[p]) == TRoll && toReal(p + 1, norm[p + 1]) != 0) return true; return false; }
+    void arpGate(double late) { // when the stroke that sounds now ends
+        const double gate = toReal(SeqGate, norm[SeqGate]) * .01, length = (arp.at & 1) ? 1 - late : 1 + late; const int rolls = std::max(1, arp.rolls);
+        arp.offAt = (arp.open && arp.part == rolls - 1) || gate >= .999 ? -1 : arpStart(arp.at, late) + length * (arp.part + gate) / rolls;
+    }
+    void arpAgain(double late) { // a roll: what this step struck is struck again
+        const bool mono = (int)toReal(VMode, norm[VMode]) != 0; if (!mono) arpRelease();
+        for (int j = 0; j < arp.lasts; ++j) if (isKey[arp.key[j]] && voices[arp.key[j]].active) arpPlay(arp.key[j], arp.cents[j], arp.step, false, mono);
+        arpGate(late);
     }
     void arpMove(int n) { if (arp.running || arp.offAt >= 0) arp.pos += n * arpRate(); }
     void arpRelease() { for (int j = 0; j < arp.sounds; ++j) { Voice& v = voices[arp.sounding[j]]; if (v.active && !v.parked && !v.releasing()) v.release(); } arp.sounds = 0; }
@@ -360,6 +373,8 @@ private:
         arp.was = true; if (norm[ArpHold] < .5f) for (int k = 0; k < kVoices; ++k) if (isKey[k] && !keyDown[k]) arpForget(k); // Hold was switched off
         const double late = toReal(SeqSwing, norm[SeqSwing]) * .01;
         if (arp.offAt >= 0 && arp.pos >= arp.offAt - 1e-9) { arpRelease(); arp.offAt = -1; }
+        if (arp.running && !arp.rolls && arp.pos > arpStart(arp.at, late)) { arp.rolls = patch.strokes(); arpGate(late); } // the LFOs have come to this step
+        if (arp.running && arp.part + 1 < arp.rolls && arp.pos >= arpRoll(arp.part + 1, late) - 1e-9) { ++arp.part; arpAgain(late); }
         if (arp.running && arp.pos >= arpStart(arp.at + 1, late) - 1e-9) { ++arp.at; arpStep(late); }
     }
     void arpOff() { // back to the sequence, or off: keys still held play as plain notes
@@ -384,15 +399,17 @@ private:
             static const int perBeat[6] = {1, 2, 3, 4, 6, 8}; const int per = perBeat[std::clamp((int)toReal(SeqRate, norm[SeqRate]), 0, 5)]; Step all[kSeqSteps]; for (int i = 0; i < kSeqSteps; ++i) all[i] = step(i);
             const long g = songOn ? std::lround((songAt + songLoops) * per - (arp.pos - arp.at)) : arp.at; s = filled(all, len, arp.at, g, per, every); next = filled(all, len, arp.at + 1, g + 1, per, every);
         }
-        const double gate = toReal(SeqGate, norm[SeqGate]) * .01, length = (arp.at & 1) ? 1 - late : 1 + late;
+        arp.part = 0; arp.rolls = s.on && !s.same && rolling() ? 0 : 1; arp.open = next.on && next.slide;
         if (!s.on) { arpRelease(); arp.offAt = -1; return; }
+        if (s.same && arp.sounds > 0) { arpGate(late); return; } // the second half of a fill's note: it goes on, and the next key waits for the next note
+        arp.step = s; arp.lasts = 0;
         const bool mono = (int)toReal(VMode, norm[VMode]) != 0, tie = s.slide && arp.sounds > 0;
         const float cents = 100.f * s.semi;
         uint32_t sig = 2166136261u; for (int j = 0; j < n; ++j) sig = (sig ^ (uint32_t)key[j]) * 16777619u;
         if (order == ArpChord) { // every key at once, an octave higher on each pass
             const int o = arp.turn % octs; if (++arp.rep >= reps) { arp.rep = 0; ++arp.turn; }
             if (!mono && !tie) arpRelease();
-            for (int j = 0; j < (mono ? 1 : n); ++j) arpPlay(key[j], cents + 1200.f * o, s, tie, mono);
+            for (int j = 0; j < (mono ? 1 : n); ++j) { arp.key[j] = key[j]; arp.cents[j] = cents + 1200.f * o; arp.lasts = j + 1; arpPlay(key[j], arp.cents[j], s, tie, mono); }
         } else {
             const int m = n * octs, period = order == ArpUpDown || order == ArpDownUp ? std::max(1, 2 * m - 2) : m;
             auto element = [&](int j) { j %= period; switch (order) {
@@ -415,10 +432,9 @@ private:
             if (++arp.rep >= reps) arp.rep = 0;
             arp.lastSlot = key[e % n]; arp.lastOct = e / n;
             if (!mono && !tie) arpRelease();
-            arpPlay(key[e % n], cents + 1200.f * (e / n), s, tie, mono);
+            arp.key[0] = key[e % n]; arp.cents[0] = cents + 1200.f * (e / n); arp.lasts = 1; arpPlay(key[e % n], arp.cents[0], s, tie, mono);
         }
-        arp.sig = sig;
-        arp.offAt = (next.on && next.slide) || gate >= .999 ? -1 : arpStart(arp.at, late) + length * gate;
+        arp.sig = sig; arpGate(late);
     }
     void arpPlay(int k, float cents, const Step& s, bool tie, bool mono) {
         int prev = -1; for (int j = 0; j < kVoices; ++j) if (voices[j].active && !voices[j].parked && (prev < 0 || voices[j].age > voices[prev].age)) prev = j;
@@ -844,7 +860,7 @@ private:
     }
     // LFO 2 and 3. Most targets are plain knobs: those are turned for this step only and fall back by themselves.
     void modulate(int n) {
-        patch.modCents = patch.modOct = patch.modPw = 0; for (float& c : patch.modOsc) c = 0;
+        patch.modCents = patch.modOct = patch.modPw = patch.roll = 0; for (float& c : patch.modOsc) c = 0;
         const float* v = patch.v; float vol = 0, pan = 0, all = 0; int used = 0, which[12]; float sum[12];
         for (int k = 0; k < 2; ++k) {
             const int at = k ? L3Wave : L2Wave; const bool on = (v[at + 3] > 0 && v[at + 4] != 0) || (v[at + 5] > 0 && v[at + 6] != 0) || (int)v[FLfo] == k + 1; float& out = k ? patch.lfo3 : patch.lfo2;
@@ -855,13 +871,13 @@ private:
             const float p = (float)pos, x = wave == 0 ? std::sin(6.2831853f * p) : wave == 1 ? (p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4) : wave == 2 ? 1 - 2 * p : wave == 3 ? (p < .5f ? 1.f : -1.f) : wave == 4 ? held2[k] : 2 * p - 1;
             out += (x - out) * std::min(1.f, n / (.001f * (float)patch.sr));
             for (int slot = 0; slot < 2; ++slot) {
-                const int to = (int)v[at + 3 + 2 * slot]; const float m = v[at + 4 + 2 * slot] * out; if (!to || m == 0) continue;
+                const int to = (int)v[at + 3 + 2 * slot]; const float m = v[at + 4 + 2 * slot] * out; if (!to || (m == 0 && to != TRoll)) continue;
                 switch (to) { // musical units where a knob's travel would be too coarse
                     case TPitch: patch.modCents += 1200 * m * std::fabs(v[at + 4 + 2 * slot]); break; // squared: half an amount is three semitones
                     case TPitch2: patch.modOsc[1] += 1200 * m * std::fabs(v[at + 4 + 2 * slot]); break;
                     case TPitch3: patch.modOsc[2] += 1200 * m * std::fabs(v[at + 4 + 2 * slot]); break;
                     case TCutoff: patch.modOct += 4 * m; break; case TPulse: patch.modPw += .45f * m; break;
-                    case TVolume: vol += m - std::fabs(v[at + 4 + 2 * slot]); break; case TPan: pan += m; break; case TOutput: all += m - std::fabs(v[at + 4 + 2 * slot]); break;
+                    case TVolume: vol += m - std::fabs(v[at + 4 + 2 * slot]); break; case TPan: pan += m; break; case TOutput: all += m - std::fabs(v[at + 4 + 2 * slot]); break; case TRoll: patch.roll += v[at + 4 + 2 * slot] * x; break; // counted, not heard: without the millisecond that smooths the rest, or a square wave would miss its first step
                     default: for (int q : kTargets[to].param) if (q >= 0) { int i = 0; while (i < used && which[i] != q) ++i; if (i == used) { which[used] = q; sum[used++] = 0; } sum[i] += m * kTargets[to].depth; }
                 }
             }

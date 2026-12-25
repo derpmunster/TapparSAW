@@ -61,7 +61,7 @@ Five lists have grown, and the presets are more. Where the guide names them:
 - Stack (table .25137): "Tunes the voices to a chord: Octave, Wide octaves, Fifth, Power, Major, Minor, Sus 4 or Minor 7, or one that stays in the key: Minor key, Major key, Minor key 7 or Major key 7. One key then plays it all"
 - LFOs, Wave (table .43799): "Sine, Triangle, Saw, Square, Random or Rise"
 - LFOs, Sync (the same table): "Free uses the Rate knob. 8 bars to 1/16 lock the LFO to the project tempo: D is dotted, T is triplet. The ones that begin with Song keep it at the song's own place"
-- LFO 2 and LFO 3, targets (table .45038), the row Output: "Volume, Pan, Output"
+- LFO 2 and LFO 3, targets (table .45038), the row Output: "Volume, Pan, Output", and a row for the Sequencer: "Step roll", which strikes each step twice, three or four times
 
 ## Filter types (a row at the end of the table with Silk 24 LP, table .5448)
 
@@ -156,6 +156,11 @@ A good start on a lead: Rate about 5.4 Hz, Pitch about 12 cents, Fade 800 ms. In
 3. Turn **Amount** to the left, to about -88 %.
 
 While your song plays, the pump follows the song's beat, wherever your first note falls. **Volume** in the same list is something else: it moves each note before the effects, so the hall goes on sounding.
+
+**Step roll** strikes each step of a sequence or an arpeggio more than once, in the time the step has: twice when the LFO is a quarter of its way up, three times from half way, four times from three quarters. The pattern keeps its place in the bar.
+
+- **A build:** set LFO 2 to **Rise** and **8 bars**, choose **Step roll** and turn its amount to **48 %**. A pattern of sixteenths turns into thirty-seconds for the last two bars. At 100 % bar 6 has two strokes a step, bar 7 three and bar 8 four. Snare Build is made this way.
+- **A stutter:** with **Random**, **1/4** and **40 %** one beat in five or so is rolled, a different one each time.
 
 ## Knobs, wheels and automation (in the chapter on controllers, after the paragraph on the layouts; after table .58461)
 

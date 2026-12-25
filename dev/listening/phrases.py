@@ -44,6 +44,7 @@ def broken(a, b, key=33, level=.34): return ('Init@Short Thump', level, loop((a,
 def snare(a, b, level=.15): return ('Init@Soft Snare', level, loop((a, b), 2, (1, .3, 1, 57)), [], .1)
 def ride(*points, what='Cutoff*'): return [(a, b, what, x, y) for (a, x), (b, y) in zip(points, points[1:])]  # a knob that wanders from one place to the next
 def drop(a, b): return [thump(a, b, .5), tips(a, b, .1), ('Init@Low Note', -5, loop((a, b), 1, (.5, .42, .85, 33)), [], 0)]  # what a riser leads to: kick, soft hats and a low note between the kicks
+def shaken(a, b, level=.09): return ('Init@Soft Hat', level, loop((a, b), 1, (0, .05, .55, 60), (.25, .05, .4, 60), (.5, .1, 1, 60), (.75, .05, .5, 60)), [], (.35, .3, 8))  # sixteenths for a funkier beat
 FOURS = ride((0, .9), (4, 1.5), (12, 1.1), (20, 2.4), (28, 1.05), (32, 1.6))  # along with a filter LFO of four bars: the second top is higher, the bottoms stay low
 TWOS = ride((0, 1), (10, 1.5), (18, 2.4), (26, 1.1), (32, 1.7))  # the same for a wave of two bars
 PHRASES = {
@@ -285,6 +286,7 @@ PHRASES = {
     'riser two': (128, 16, 2.6, line([(0, 7.95, 57, .8)]), [], drop(8, 16)),
     'fall': (128, 16, 2.6, line([(8, 7.95, 57, .8)]), [], [thump(0, 16, .5), tips(0, 16, .1), ('Init@Low Note', -5, loop((8, 16), 1, (.5, .42, .85, 33)), [], 0)]),  # falls: two bars of the beat, then the fall comes with the bass
     'build': (132, 40, 2.6, line([(0, 31.95, 57, .8)]), [], [short(16, 28), *drop(32, 40)]),  # builds: eight bars, the kick from the middle on and out before the drop
+    'build funk': (112, 32, 2.6, line([(0, 15.95, 57, .8)]), [], [broken(8, 14), broken(16, 32), snare(16, 32), shaken(8, 32), ('Funk Finger', -4, steps(*[(33, '0! . . 0- . . 12 . 0 . . 10 . 12! . .')] * 3, (33, '0! . . 0- . . 12 . 0 . 3 . 5 . 7 .'), beat=16), [], 0)]),  # four bars, and what comes after them is funk
     'build low': (132, 40, 2.6, line([(0, 31.95, 33, .8)]), [], [short(16, 28), *drop(32, 40)]),
     'build chord': (132, 40, 2.6, held([(57, 60, 64)], beats=32, vel=.75, gap=.05), [], [short(16, 28), *drop(32, 40)]),
     # a hall by itself: a few notes or a chord in each bar, then a rest

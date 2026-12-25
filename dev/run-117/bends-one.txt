@@ -8,6 +8,10 @@ Raw Style@new|PEnv=2|FDec=100|FSus=.4
 Hard Screech@new|PEnv=.5
 Hard Melody@new|PEnv=.5
 Laser Edge@new|FAtt=1|FDec=60|FSus=.45
+# Added on 2026-12-25 after the owner's words on Pinball ("a bit less detuned"): short notes were over before their pitch was there (150, 199 and 80 ms; now 84, 97 and 43)
+Sync Scream@new|PEnv=-2|FDec=110|FSus=.5
+Rubber Saws@new|PEnv=1|FDec=180|FSus=.1
+Organ Shuffle@new|PEnv=1
 # what plays along
 Init@Short Thump|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1000|Reso=0|FEnv=0|FAtt=0|FDec=60|FSus=0|FRel=50|PEnv=17|FKey=0|AAtt=0|ADec=190|ASus=0|ARel=60|VMode=1|DistType=4|DistDrive=.5|DistMix=.5|LowEnd=.15
 Init@Short Rave|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1500|Reso=0|FEnv=0|FAtt=0|FDec=80|FSus=0|FRel=50|PEnv=26|FKey=0|AAtt=0|ADec=130|ASus=0|ARel=55|VMode=1|FDrive=.4|FDriveType=1|DistType=1|DistDrive=.5|DistMix=.6|DistTone=.5|LowEnd=.15

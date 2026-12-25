@@ -7,3 +7,6 @@ Raw Style|hard line|A line on one root at 150: alone, then with a kick, then wit
 Hard Screech|hard line|The same line|Half a semitone instead of two
 Hard Melody|hard hold|Its own line at 150: alone, then with a kick, then with hats|Half a semitone instead of two, on every step
 Laser Edge|lead future|A riff on one root at 126: alone, then with a kick, then with hats|The zap still falls an octave, but three times as quick, so that you hear the note
+Sync Scream|lead stage|A riff on one root at 128: alone, then with a kick, then with hats|A note starts two semitones below its key instead of five, and is there almost twice as quick
+Rubber Saws|hoover floor|A line on one root at 138: alone, then with a kick, then with hats|One semitone instead of three, and twice as quick, so that short notes sound in tune. The rubber stays in the filter
+Organ Shuffle|seq chop|One key held for eight bars, alone first|The knock at the start of each note stays, one semitone instead of four, so that the short notes sound in tune

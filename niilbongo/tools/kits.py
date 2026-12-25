@@ -74,8 +74,8 @@ def hat(decay=.06, tune=320, tone=.75, **k):
 # short figures the older recipes took, so the kits read as before.
 def hatAcoustic(decay=.07, tone=.85, tune=3600, **k): # 1.0.2: body tune x1.12 (was x.83), Eetu found the hats too low in every kit.
     # 1.0.3: measured (a spectrum of every kit's hats, crash and ride), 1.0.2 had moved the hats' peak only from 5.2 to 5.2-6 kHz and left 2-6 % above
-    # 10 kHz, where the bright 808-style Trap hats he did not fault peak near 8 kHz. Now x1.62 and a brighter tone: peak near 8 kHz, centre 7.4 kHz,
-    # 8-14 % above 10 kHz (open hats a little darker, as he found bright open hats harsh). Crash x7 (cap 3700) and ride x1.3 likewise.
+    # 10 kHz, where the bright 808-style Trap hats they did not fault peak near 8 kHz. Now x1.62 and a brighter tone: peak near 8 kHz, centre 7.4 kHz,
+    # 8-14 % above 10 kHz (open hats a little darker, as they found bright open hats harsh). Crash x7 (cap 3700) and ride x1.3 likewise.
     # Eetu found the open hats harsh (2026-12-19): darker body (tone .6 at the default, was 1), a lower body and
     # less wash, so the energy sits around 5-6 kHz instead of 8-9 kHz with a hiss above 10 kHz.
     return [S("cymbal", tune=min(8000, tune * 1.62), decay=decay * 3.2, pitch=0, tone=max(.3, min(.95, .6 - (.85 - tone) * .8 + (.3 if decay < .1 else .2))), chr=min(.3, .05 + decay * .4), spread=.9, snap=.2, noise=.25 if decay < .1 else .1, noiseMode=HIGH,

@@ -9,7 +9,7 @@ kits.py levels pads by their loudest 10 ms, unweighted. Eetu heard one ringing s
 cowbells, agogos, triangles, foley clinks): a ring holds its level for a long time, and sits at 1 to 5 kHz, where the ear is
 most sensitive. So this check weighs each pad by the ear's equal-loudness curve (ISO 226, 70 phon) over its loudest 200 ms,
 and compares it with its kit: drum kits with the median of snare, clap, snare 2 and the toms (1.0.12: as 1.0.11 measured it); percussion kits with the
-median of their main drums. Calibrated on the 26 pads he called too loud in 1.0.6: every one stood out by 1.7 dB or more over
+median of their main drums. Calibrated on the 26 pads they called too loud in 1.0.6: every one stood out by 1.7 dB or more over
 these caps, while the median unflagged pad sat near its kit. --write adds the cut for every pad over its cap to
 soundcheck.txt (kit|pad|dB, cumulative), which kits.py applies. Run it again after kits.py: it should find nothing.
 """

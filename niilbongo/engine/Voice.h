@@ -35,7 +35,9 @@ public:
     static constexpr int kPartials = 384, kLobe = 4, kFine = 32;
     void prepare(float rate) { sr = rate; n = rate > 100000 ? 4096 : rate > 50000 ? 2048 : 1024; hop = n / 2; fft = &Fft::of(n); re.assign(n, 0.f); im.assign(n, 0.f); acc.assign(n, 0.f); part.resize(kPartials); pos = 0; lobe(); }
     // tune: where the body begins. fixed: the same number for every hit of one cymbal, so its modes stay where they are.
-    void start(float tune, float decay, float tone, float wash, float edge, float hard, float velocity, float vary, uint32_t fixed, Rng& hit) {
+    // wait: 1.1.0, frames until it is struck: it shimmers on at full strength until then (Voice::swellUp)
+    void start(float tune, float decay, float tone, float wash, float edge, float hard, float velocity, float vary, uint32_t fixed, Rng& hit, float waits = 0) {
+        wait = (int)std::lround(waits * sr / hop);
         Rng mode; mode.s = fixed * 2654435761u + 977u; if (!mode.s) mode.s = 1;
         const float hi = std::min(18000.f, .46f * sr), lo = std::min(.5f * tune, hi - 500), frame = hop / sr; // 1.1.0: tuned past the highest mode, there is still room for some
         // one mode every 16 Hz at the bottom, further apart higher up, where the ear takes them together anyway
@@ -78,9 +80,9 @@ private:
         std::copy(acc.begin() + hop, acc.end(), acc.begin()); std::fill(acc.begin() + hop, acc.end(), 0.f);
         std::fill(re.begin(), re.end(), 0.f); std::fill(im.begin(), im.end(), 0.f);
         float sw[8]; for (int g = 0; g < 8; ++g) { sw[g] = 1 + swing * std::sin(swPh[g]); swPh[g] += swRate[g]; }
-        const float* table = lobe(); const int top = n / 2;
+        const float* table = lobe(); const int top = n / 2; const bool falls = wait <= 0; if (!falls) --wait;
         for (int k = 0; k < kPartials; ++k) {
-            P& p = part[k]; const float a = p.amp * (1 - p.bl) * sw[(k * 5) & 7]; p.amp *= p.dk; p.bl *= p.kb;
+            P& p = part[k]; const float a = p.amp * (1 - p.bl) * sw[(k * 5) & 7]; if (falls) { p.amp *= p.dk; p.bl *= p.kb; }
             if (a > 2e-6f) {
                 const float c = a * p.pr, s = a * p.pi; const float* h = table + kFine - p.fine; int bin = p.bin - kLobe + 1; float sign = bin & 1 ? -1.f : 1.f;
                 for (int j = 0; j < 2 * kLobe; ++j, ++bin, h += kFine, sign = -sign) if (bin > 0 && bin < top) { const float v = *h * sign; re[bin] += c * v; im[bin] += s * v; }
@@ -93,7 +95,7 @@ private:
         fft->inverse(re.data(), im.data());
         for (int i = 0; i < n; ++i) acc[i] += re[i];
     }
-    uint32_t shake = 12345; float sr = 44100, swing = 0, swPh[8] = {}, swRate[8] = {}; int n = 1024, hop = 512, pos = 0; const Fft* fft = nullptr;
+    uint32_t shake = 12345; float sr = 44100, swing = 0, swPh[8] = {}, swRate[8] = {}; int n = 1024, hop = 512, pos = 0, wait = 0; const Fft* fft = nullptr;
     std::vector<float> re, im, acc; std::vector<P> part;
 };
 
@@ -116,6 +118,7 @@ public:
     bool left = false;  // 1.0.13: set before start(): this stroke is the left hand's (the Hand model; Drums::trigger takes turns)
     float haste = 1;     // 1.1.0: set before start() and steer(): the Touch page's Sweep speed, how much faster a brush moves (.5 to 2)
     float lasts = .5f;   // 1.1.0: set before start() and steer(): seconds a brush's stroke takes where nobody knows yet when its note will end
+    bool fades = false;  // 1.1.0: set before start(): Attack was turned up by hand since the sound was made (swellUp)
     int holds = 0;       // 1.1.0: how many held notes keep this brush on the head
     uint32_t hit = 0;    // 1.1.0: the number of the hit that a held note began (Drums::tapNote)
     // 1.1.0: set before start() by fit(): how many times higher the sample rate is than the 44.1 or 48 kHz that the sounds are made at. White noise holds less
@@ -165,9 +168,9 @@ public:
         if (model == Cymbal || model == Metal) { p.decay *= 1 - vt * soft * .55f; p.noiseDecay *= 1 - vt * soft * .5f; p.tone = std::clamp(p.tone - vt * soft * .3f, 0.f, 1.f); } // hats and cymbals: darker and shorter
         else if (model <= Pair && p.body > 0) { // the analog and FM drums, like a drum machine's accent: more snap noise, drive and sweep when hit hard
             p.noise *= 1 - vt * soft * .55f; p.noiseDecay *= 1 - vt * soft * .35f; p.drive *= 1 - vt * soft * .7f; p.pitchTime *= 1 - vt * soft * .3f; }
-        else if (p.body <= 0) { p.attack *= 1 + vt * soft * .8f; p.noiseDecay *= 1 - vt * soft * .25f; } // noise alone (shakers, claps, brushes): a gentler, shorter shake
+        else if (p.body <= 0) { p.attack *= 1 + vt * soft * .8f; p.begins *= 1 + vt * soft * .8f; p.noiseDecay *= 1 - vt * soft * .25f; } // noise alone (shakers, claps, brushes): a gentler, shorter shake
         noiseMode = model == Hit ? (int)NoiseBand : std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1); holds = 0; // a cinematic hit brings its own noise
-        if (noiseMode == NoiseStir) { land(s, velocity); return; } // 1.1.0: a brush that stays on the head has a life of its own
+        grow = late = 0; ramps = false; growing = false; if (noiseMode == NoiseStir) { land(s, velocity); return; } // 1.1.0: a brush that stays on the head has a life of its own
         if (noiseMode == NoiseWires) p.body *= ((model >= Membrane && model <= Bell) || model == Block ? kHead : 1.f) * std::pow(std::max(velocity, .02f), 1.8f * vt); // 1.1.0: a soft tap of a brush is mostly its wires, a firm one opens the drum
         if (character != 0 && model != Bronze && model != Hit) setCharacter(); else haze = false;
         if (noiseMode <= NoiseClap || noiseMode == NoiseBeads) p.noise *= more; // the brushes weigh theirs themselves
@@ -192,10 +195,10 @@ public:
         if (character < 0 && p.body > 0 && (model == Tom || model == Hand || model == Block || (model >= Membrane && model <= Bell))) clearModes();
         if (noiseMode == NoiseBeads) setBeads(std::clamp(velocity, 0.f, 1.f));
         if (noiseMode == NoiseWires) setWires(std::clamp(velocity, 0.f, 1.f));
-        if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng); // pads tuned alike are the same cymbal
+        if (model == Cymbal) cym.start(s.tune, p.decay, p.tone, p.chr, p.spread, hard, std::clamp(velocity, 0.f, 1.f), v, (uint32_t)std::lround(s.tune * 8) + 31u * (uint32_t)std::lround(s.spread * 16), rng, fades ? p.attack - std::max(0.f, p.begins) : 0.f); // pads tuned alike are the same cymbal
         if (model == Bronze) setBronze(s, std::clamp(velocity, 0.f, 1.f));
         if (model == Hit) setHit(s, std::clamp(velocity, 0.f, 1.f));
-        retune = 0; settled = false;
+        swellUp(); retune = 0; settled = false;
     }
     // 1.0.1 (Eetu: simpler and punchier, but long sounds play out when the note is held): a hit that comes with a note
     // rings as long as the note is held; when it is let go, a long sound fades out faster than it would have alone.
@@ -205,6 +208,7 @@ public:
         if (on && noiseMode == NoiseStir) { down = false; return; } // 1.1.0: the brush leaves the head, unless the next stroke comes at once
         if (!on || relK < 1 || model == Hit || (p.attack > .1f && noiseMode != NoiseBrush && noiseMode != NoiseSweep && model != Bronze)) return; // risers and swells play out whole, and (1.1.0) a cinematic hit however short its note
         if (model == Bronze && bronze.left() > 0) { gate = bronze.left(); return; } // a crash played backwards and a roll run up to their strike, however short the note
+        if (const int left = (int)(std::max(grow, p.attack) * sr) - (int)t; growing || (fades && left > 0)) { gate = std::max(1, left); return; } // 1.1.0: and so does all that fades in by hand
         const float sec = model == Bronze ? std::clamp(.8f * p.decay, .3f, 4.f) /* a cymbal is not damped when the stick leaves it: a short note rings shorter, but still into the air */ : noiseMode == NoiseBrush ? .09f : noiseMode == NoiseSweep ? std::clamp(p.noiseDecay, .05f, 1.5f) : std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
         // 1.0.11: a sweep lifts off the head over its noise decay (150 to 300 ms), as a brush does
         // 1.0.10: a brush stroke lasts as long as its note: the brush lifts off the head when the note ends
@@ -214,6 +218,7 @@ public:
     void damp(float seconds) { if (on) fading = std::max(fading, 1 / (seconds * sr)); } // 1.0.13: a hand on the skin; a firmer one after a lighter one counts too
     void choke() { if (on && fading == 0) fading = 1 / ((model == Hit ? .035f : .004f) * sr); } // a choke group or a new hit on a cutting pad: out in 4 ms (1.1.0: a cinematic hit in 35, or its sub would click)
 
+    bool swelling() const { return growing || (model == Bronze && bronze.left() > 0) || t < (uint64_t)(p.attack * sr); } // still on its way up, however softly it began
     bool wide() const { return model == Hit || noiseMode == NoiseStir || (model == Bronze && p.spread > .001f); } // 1.0.14: this voice has a left and a right of its own
     // 1.0.14: where this hit stands beside its pad's place, -1 left .. 1 right, as loud wherever it is. Call it after start().
     float toLeft = 1, toRight = 1; bool placed = false;
@@ -230,12 +235,12 @@ public:
         for (int i = 0; i < n; ++i, ++t) {
             const float time = t * dt;
             // the pitch, falling from Pitch above Tune
-            if (retune-- <= 0) { retune = 15;
+            if (retune-- <= 0) { retune = 15; if (growing && time >= grow) strikes();
                 if (!settled) { const float drop = p.pitch * std::pow(std::exp(-time / std::max(p.pitchTime, .001f)), model == Sine ? rates.curve : 1.f); bend = std::exp2(drop / 12); if ((model >= Membrane && model <= Bell) || model == Block || model == Hand) moveModes(); if (model == Tube) moveTube(); if (model == Tom) turnTom(); settled = bend == 1; }
                 if (model == Tom) keepTom(); }
             const float f = p.tune * bend;
             const float att = p.attack > .0005f ? std::min(1.f, time / p.attack) : 1;
-            if (t == 0) { env = 1; nenv = 1; cenv = 1; }
+            if (t == 0) { env = 1; nenv = 1; if (!growing || model != Hand) cenv = 1; }
             float x = 0; const float push = noiseMode == NoiseWires ? landWires() : t == 0 ? 1.f : 0.f; // what sets the head ringing: one stroke, or a brush's wires a few at a time
             switch (model) {
                 case Sine: { ph[0] = turned(ph[0] + f * dt); const float q = turned(ph[0] + .75f); const float s = std::sin(kTau * ph[0]), tri = 2 * std::fabs(2 * q - 1) - 1; x = (s + (tri - s) * p.chr) * env * .9f; break; }
@@ -269,18 +274,18 @@ public:
             else if (p.noise > 0 && noiseMode == NoiseBeads) {
                 while (nextBead < nBeads && t >= (uint64_t)beadAt[nextBead]) { bead += beadAmp[nextBead]; sand += beadAmp[nextBead] * .3f; ++nextBead; }
                 if (sand > 1e-5f && rng.next() * .5f + .5f < grainP) bead += sand * (.3f + .4f * (rng.next() * .5f + .5f)); // the sand: smaller beads, ever fewer
-                const float e = bead + .12f * sand; if (e > 1e-5f) x += nf.bandpass(white()) * e * (1 + 1.5f * p.noiseRes) * p.noise;
-                bead *= beadK; sand *= noiseK;
+                const float e = (bead + .12f * sand) * (late > 0 && time >= late && p.begins > .0005f ? std::clamp((time - late) / p.begins, .15f, 1.f) : 1.f); if (e > 1e-5f) x += nf.bandpass(white()) * e * (1 + 1.5f * p.noiseRes) * p.noise;
+                bead *= beadK; if (time >= late) sand *= noiseK;
             }
             else if (p.noise > 0) {
                 float e = nenv;
-                if (noiseMode == NoiseClap) { const float ms = time * 1000; e = ms < 33 ? std::exp(-std::fmod(ms, 11.f) / 2.2f) * (1 - ms / 80) : std::exp(-6.9f * (time - .033f) / std::max(p.noiseDecay, .01f)); }
-                if (e > 1e-5f) { const float w = white(); float y = noiseMode == NoiseBrush ? brush(w, e * att, dt) : noiseMode == NoiseLow ? nf.low(w) : noiseMode == NoiseHigh ? nf.high(w) : nf.bandpass(w) * (1 + 1.5f * p.noiseRes); x += y * e * p.noise * (model == Tube ? 1 : att); }
+                if (noiseMode == NoiseClap) { const float since = time - late, ms = since * 1000; e = ms < 0 ? 1.f : ms < 33 ? std::exp(-std::fmod(ms, 11.f) / 2.2f) * (1 - ms / 80) : std::exp(-6.9f * (since - .033f) / std::max(p.noiseDecay, .01f)); }
+                if (e > 1e-5f) { const float w = white(); float y = noiseMode == NoiseBrush ? brush(w, e * att, dt) : noiseMode == NoiseLow ? nf.low(w) : noiseMode == NoiseHigh ? nf.high(w) : nf.bandpass(w) * (1 + 1.5f * p.noiseRes); x += y * e * p.noise * ((model == Tube && !fades) || ramps ? 1 : att); }
             }
             // the click: a short knock that tells a soft mallet from a hard stick
-            if (p.snap > 0 && cenv > 1e-4f && model != Hand) { const float w = tick * rng.next() + .8f * (time < .00035f ? 1.f : -.4f); x += cf.bandpass(w) * cenv * p.snap * (model == Tom ? 1.6f : .6f); cenv *= clickK; }
+            if (p.snap > 0 && cenv > 1e-4f && model != Hand) { const float w = tick * rng.next() + .8f * (time < .00035f ? 1.f : -.4f); x += cf.bandpass(w) * cenv * p.snap * (model == Tom ? 1.6f : fades && model == Cymbal ? .6f * att : .6f); cenv *= clickK; }
             if (p.drive > 0) x = std::tanh(hot * x) / cooled * (1 + .5f * p.drive);
-            x *= gain * (model <= Pair ? att : 1.f);
+            x *= gain * (model <= Pair || ramps ? att : 1.f);
             if (fading > 0) { fade -= fading; if (fade <= 0) { on = false; return false; } x *= fade; }
             if (relK < 1) { x *= rel; rel *= relK; if (rel < 1e-4f) { on = false; return false; } }
             out[i] += x;
@@ -288,7 +293,7 @@ public:
             const float a = std::fabs(x); if (a > peak) peak = a;
         }
         // finished when quiet for 40 ms
-        loud = peak; if (peak < 3e-5f && t > (uint64_t)(.02f * sr + p.attack * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0;
+        loud = growing ? std::max(peak, .1f) : peak; if (peak < 3e-5f && t > (uint64_t)(.02f * sr + p.attack * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0;
         peak = 0;
         return on;
     }
@@ -302,6 +307,7 @@ private:
         const BronzeKind& kind = kBronzes[std::clamp((int)std::lround(s.pitch), 0, kNumBronzes - 1)]; BronzeHit h;
         h.tune = s.tune / 1000; h.decay = std::max(.02f, p.decay / kind.decay); h.soft = s.velTone * std::pow(1 - vel, 1.5f); h.tone = 2 * std::clamp(s.tone + s.vary * .03f * rng.next(), 0.f, 1.f) - 1; h.stick = 2 * s.snap;
         h.splash = std::pow(2 * s.body, 1.5f); h.air = std::clamp(2 * s.noise - 1 + character, -1.f, 1.f); h.splashTime = std::max(.05f, p.noiseDecay / kind.splash); h.swell = 2 * s.chr; h.swellTime = s.attack / kind.swell; h.width = s.spread; h.loud = more;
+        const float own = std::max(kind.swell, s.begins); if (fades && s.attack > own) h.swellTime = own / kind.swell, h.roll = grow = s.attack - own; // 1.1.0: past the time its own highs take, the whole cymbal swells up to its strike. One that rises already takes that much longer
         bronze.start(kind, h, rng);
     }
     bool renderBronze(float* out, float* right, int n) {
@@ -314,7 +320,7 @@ private:
             x *= a; y *= a; if (right) { out[i] += x; right[i] += y; } else out[i] += .5f * (x + y);
             peak = std::max(peak, std::max(std::fabs(x), std::fabs(y)));
         }
-        loud = peak; if (peak < 3e-5f && t > (uint64_t)(.3f * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0; // its highs may still be on their way for the first moments
+        loud = peak; if (peak < 3e-5f && t > (uint64_t)((.3f + grow) * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0; // its highs may still be on their way for the first moments
         if (bronze.over()) on = false; peak = 0; return on;
     }
     // 1.1.0: a cinematic hit (Hits.h): its players, their sub, the first echoes of a hall and a tail of noise, all mixed on a small desk of its
@@ -340,7 +346,67 @@ private:
         loud = peak; if (peak < 3e-5f && t > (uint64_t)(.3f * sr)) { if ((quiet += n) > .04f * sr) on = false; } else quiet = 0;
         peak = 0; return on;
     }
-    struct Mode { float a1 = 0, a2 = 0, y1 = 0, y2 = 0, in = 0, ratio = 1, r = 0, w = 0, norm = 1; };
+    struct Mode { float a1 = 0, a2 = 0, y1 = 0, y2 = 0, in = 0, ratio = 1, r = 0, w = 0, norm = 1, then = 0; void ring() { a1 = 2 * r * std::cos(w); a2 = r * r; } }; // then: how it falls once it has been struck (swellUp)
+    // 1.1.0 Swell. The window has always said "a slower start, so the hit fades in", but only what holds its level while it attacks did so: the analog
+    // models, FM, a tube and plain noise. What is struck, 507 of the 789 pads, rang from its first moment, and at most a little softer. So a layer whose
+    // Attack has been turned up by hand since it was made (Sound::begins) is played backwards first, up to its strike: every partial grows as fast as it
+    // will die away, under a straight ramp that takes the knock of the stick with it. A clap's hands and a shaker's beads come at the end of it. A hand
+    // drum's fingers still land one by one for the first 50 ms of Attack, and a bronze cymbal has a swell of its own (setBronze). The way a sound began as
+    // it was made belongs to the strike, so it changes little by little as the knob is turned, and its loudest moment stays as loud.
+    static constexpr float kFlick = .05f;
+    // How much softer a sound that swells up to its strike has to be for its loudest 20 ms to hold what they do as made. It falls by e^(-fall t)
+    // after the strike and comes up to it by e^(rise t): a short one would be up to 9 dB louder for being there on both sides of it.
+    static float asMade(float fall, float rise) { return asMade(fall, rise, fall); }
+    static float asMade(float fall, float rise, float first) { // first: how fast it falls right after the strike as made, where that is not how it goes on
+        const float window = .02f, before = window * fall / (fall + rise); const auto held = [](float k, float s) { return k * s < 1e-4f ? s : (1 - std::exp(-2 * k * s)) / (2 * k); };
+        return std::sqrt(held(first, window) / (held(rise, before) + held(fall, window - before)));
+    }
+    // The turns of the note until the strike, the fall of its pitch in them. What starts that far back stands at the strike as at the start of a hit,
+    // so that a pad's layers and partials still meet there, however long they swell.
+    double turnsUntil(float at) const {
+        const double step = 16 / (double)sr, T = std::ceil(at / step) * step, rate = (model == Sine ? std::exp2((p.spread - .5f) * 3) : 1.f) / std::max(p.pitchTime, .001f), a = p.pitch * .0577622650; double sum = 0, power = 1;
+        for (int n = 1; n < 16; ++n) { power *= a / n; sum += power / n * (1 - std::exp(-n * rate * T)); } // the integral of 2^(what is left of the fall): the pitch is set anew every 16 samples, at the start of each
+        return p.tune * (T + sum / rate + .5 * step * (std::exp(a) - std::exp(a * std::exp(-rate * T))));
+    }
+    void swellUp() {
+        if (!fades || noiseMode == NoiseWires || model == Bronze || model == Hit) return;
+        const float own = std::max(0.f, p.begins), fall = 6.9f / std::max(p.decay, .004f), hiss = 6.9f / std::max(p.noiseDecay, .004f);
+        const auto even = [&](float falls) { return asMade(falls, 1 / p.attack) / (own > .0005f ? asMade(falls, 1 / own) : 1.f); }; // what has faded in since it was made keeps its level from there on
+        float was = p.body * p.body + p.noise * p.noise, is = 0; const auto behind = [&] { if (p.drive > 0 && was > 0 && is > 0) { const float g = std::sqrt(is / was); gain *= g; p.body /= g; p.noise /= g; } }; // it gets softer behind its drive, which would make up for it otherwise
+        if ((noiseMode <= NoiseHigh && model != Tube) || noiseMode == NoiseBrush || noiseMode == NoiseSweep) p.noise *= even(hiss);
+        if ((noiseMode == NoiseClap || noiseMode == NoiseBeads) && p.noise > 0) late = p.attack - own;
+        if (noiseMode == NoiseBeads && late > 0) { for (int i = 0; i < nBeads; ++i) { beadAt[i] += (int)(late * sr); sand += beadAmp[i] * .05f; } if (p.body <= 0) p.attack = late; } // a soft roll of the small beads until then
+        growing = late > 0; grow = late; if (p.body <= 0) { is = p.noise * p.noise; behind(); return; }
+        const bool struck = (model >= Membrane && model <= Bell) || model == Block || model == Tom || model == String || (model == Hand && p.attack > kFlick);
+        if (!struck) {
+            if (model <= Pair || model == Cymbal) p.body *= even(fall); if (model == Tube) p.body *= even(hiss); // a tube sounds as long as its breath
+            if (model == Sine) ph[0] = turned((float)-std::fmod(turnsUntil(p.attack - own), 1.));
+            is = p.body * p.body + p.noise * p.noise; behind(); return;
+        }
+        if (model != Hand) p.attack -= own; const float ramp = 1 / p.attack; grow = p.attack; growing = ramps = true; const float n = std::max(1.f, grow * sr); const double turns = turnsUntil(grow);
+        // A partial that rings while its note falls grows by it, 3 dB an octave: what it does as made comes with the strike, and here the note has fallen before.
+        const float falling = .0288811f * p.pitch, speed = 1 / std::max(p.pitchTime, .001f), grows = falling * speed; const auto fallOf = [&](float r) { return -std::log(std::max(r, 1e-6f)) * sr; };
+        const auto risen = [&](float r) { const float falls = fallOf(r), top = grows > falls ? std::log(grows / falls) / speed : 0; return std::exp(falling * (std::exp(-grow * speed) - std::exp(-top * speed)) - falls * top); };
+        const auto up = [&](float& r, float& then, float slower, float a = 0) { // from 60 dB under the strike at the lowest
+            const float from = std::max(std::pow(r, n), .001f), falls = fallOf(r), rises = std::log(from) / -grow, level = asMade(falls, rises + ramp, std::max(0.f, falls - slower)); was += a * a; is += a * a * level * level; then = r; r = std::exp(rises / sr); return from * level; };
+        if (model == String) { z = 0; p.body *= asMade(3 * fall, ramp); is = p.body * p.body + p.noise * p.noise; behind(); return; } // its highs go first
+        was = 0; if (model == Tom) {
+            for (int k = 0; k < 3; ++k) { const double back = -6.283185307179586 * std::fmod(turns * kTomRatio[k], 1.); tre[k] = (float)std::cos(back); tim[k] = (float)std::sin(back); ta[k] *= up(tk[k], tthen[k], 0, ta[k]); }
+            shell.in *= up(shell.r, shell.then, 0); shell.ring(); buzz *= up(buzzK, buzzThen, 0); behind(); return; }
+        for (int k = 0; k < nModes; ++k) {
+            Mode& m = mode[k]; float a = m.in / std::max(.01f / over, std::sin(m.w)); // how strong it rings after the strike
+            if (model == Hand) { const Finger& f = finger[0]; float re, im; push(m.w * sr / kTau / f.rate, re, im); a = std::sqrt(re * re + im * im) * f.in[k] / (std::cos(.5f * m.w) * f.rate / sr); }
+            a *= risen(m.r); a *= up(m.r, m.then, grows, a); const double back = -6.283185307179586 * std::fmod(turns * m.ratio, 1.); m.in = 0; m.y1 = a / m.r * (float)std::sin(back); m.y2 = a / (m.r * m.r) * (float)std::sin(back - m.w); }
+        if (model == Hand && rustle > 0) { // the skin's rustle comes up with it
+            const Finger& f = finger[0]; const float falls = 1 / (.7f / f.rate - 2 / (std::log(fastK) * sr)); rub = std::pow(.001f, -1 / n); cenv = .001f * f.amp * asMade(falls, std::log(rub) * sr + ramp); linger = .0001f * f.amp; }
+        if (model == Hand) { nFingers = 0; landed = 0; }
+        moveModes(); behind();
+    }
+    void strikes() { // it has reached its strike: from here on it falls as it was made
+        growing = false; if (!ramps) return; settled = false;
+        if (model == Tom) { std::copy(tthen, tthen + 3, tk); shell.r = shell.then; shell.ring(); buzzK = buzzThen; } else if (model == String) letGo(); else for (int k = 0; k < nModes; ++k) mode[k].r = mode[k].then;
+    }
+    float grow = 0, late = 0, tthen[3] = {}, buzzThen = 1, rub = 1; bool growing = false, ramps = false; // s it grows, and s its noise waits
     // 1.0.14 Character (Eetu on the cinematic hits: what should be atonal needs "more noise like character and less of a total done"; and a minute
     // later: "Let's also add similar tone and character options to percussion sounds"). One knob from a clear note to noise. Measured on CC0
     // recordings: a real cowbell, conga or wood block is a third note and two thirds noise that hugs its partials, where a struck model is all
@@ -400,7 +466,7 @@ private:
         for (int b = 0; b < 2; ++b) { slow[b][0] += (rng.next() - slow[b][0]) * slowA[b]; slow[b][1] += (slow[b][0] - slow[b][1]) * slowA[b];
             const float n = slow[b][1] * unit[b]; note += part[b] * keep[b]; air += part[b] * add[b] * n / std::sqrt(1 + n * n); } // held in, so it neither crackles nor peaks
         const float y = note * ringNow + under.high(air * airNow); // and nothing under the note that was not there
-        ringNow *= ringK; airNow += (airEnd - airNow) * airK;
+        if (!growing) { ringNow *= ringK; airNow += (airEnd - airNow) * airK; }
         if (model != Hand || nFingers < kFingers) return y;
         through *= throughK; return y + (x - y) * through; // fingers rolled off one by one: each of them lands as made (runHand)
     }
@@ -458,8 +524,13 @@ private:
         const int pick = std::max(1, (int)(n * (.05f + .45f * p.spread))); for (int i = n - 1; i >= pick; --i) buf[i] -= buf[i - pick]; // plucked away from the end
         w = n; z = 0; const float damp = .05f + .9f * p.chr; dull = over == 1 ? 1 - damp * .9f : 1 - std::pow(damp * .9f, 1 / over); // and so is the string
     }
+    void letGo() { // the string has swelled up: its wave goes into the loop, as long as the note is now and from where it stands
+        const int n = w, m = std::max(n, (int)len); for (int i = m - 1; i >= 0; --i) { const float at = i * (float)n / m; const int k = std::min((int)at, n - 1); buf[i] = buf[k] + (buf[(k + 1) % n] - buf[k]) * (at - k); }
+        std::rotate(buf.get(), buf.get() + std::min((int)(z * m), m - 1), buf.get() + m); w = m; z = 0;
+    }
     float runString() {
         const float hz = p.tune * bend; len += (std::clamp(sr / hz, 2.f, (float)kString - 4) - len) * .5f;
+        if (growing) { z += 1 / len; z -= std::floor(z); const float at = z * w; const int i = std::min((int)at, w - 1); return (buf[i] + (buf[(i + 1) % w] - buf[i]) * (at - i)) * .55f; } // 1.1.0: until its strike the pluck's own wave over and over (swellUp), since a loop would lose it. z: where in it, w: how long it is
         float rp = w - len; while (rp < 0) rp += kString; const int i0 = (int)rp; const float fr = rp - i0;
         const float y = buf[i0 % kString] + (buf[(i0 + 1) % kString] - buf[i0 % kString]) * fr;
         const float loss = std::pow(10.f, -3 / (std::max(p.decay, .02f) * hz));
@@ -496,7 +567,7 @@ private:
         for (int k = 0; k < 3; ++k) { tre[k] = 1; tim[k] = 0; ta[k] = amp[k]; tk[k] = std::exp(-6.9f / (std::max(.01f, p.decay * ring[k]) * sr)); }
         turnTom(); keepTom();
         const float fs = std::clamp(500 * std::pow(p.tune / 123, .3f), 300.f, 900.f), w = kTau * fs / sr, r = std::exp(-6.9f / (.15f * sr));
-        shell = Mode(); shell.a1 = 2 * r * std::cos(w); shell.a2 = r * r; shell.in = .032f * p.chr * (.5f + hard) / (over * more); // it rings the longer, in samples, the higher their rate is, and the stick's noise has more of them
+        shell = Mode(); shell.r = r; shell.w = w; shell.ring(); shell.in = .032f * p.chr * (.5f + hard) / (over * more); // it rings the longer, in samples, the higher their rate is, and the stick's noise has more of them
         const float b = std::clamp((vel - .75f) / .2f, 0.f, 1.f); buzz = .14f * b * b * (3 - 2 * b) * more; buzzK = std::exp(-6.9f / (.25f * sr));
         bp[0].tune(7000, 1.2f, fr);
     }
@@ -623,7 +694,7 @@ private:
     // lows up to 5.5 kHz at every strength (Tone moves that corner), where a brush that slides sings higher the faster it goes. The splash stays for
     // a moment, falls over Noise decay, and the last wires whisper on. Body is the drum (a soft tap is mostly wires, see start()), Noise the wires,
     // Noise reso how rough the landing is. Measured on a jazz drummer's strokes, from the skip notes to the accents, in seven octaves and six steps
-    // of time, and in the notes his snare drum rings in.
+    // of time, and in the notes the snare drum rings in.
     static constexpr float kHead = 2.09375f; // the models that the wires push: the head's notes share one stroke between them. So a tap is about as loud as another sound of the same settings
     void setWires(float vel) {
         clearWires(); auto u = [&] { return rng.next() * .5f + .5f; }; const float over = std::max(.002f, p.attack) * (1.25f - .35f * vel); auto fall = [&](float seconds) { return std::exp(-1 / (seconds * sr)); };
@@ -648,7 +719,7 @@ private:
     // soft one (up) swells to its middle. Tone is the band: with Vel tone, a shake down at 90-110 sits higher than one up.
     void setBeads(float vel) {
         nBeads = 6 + std::min(2, (int)((rng.next() * .5f + .5f) * 3)); nextBead = 0; bead = 0; sand = 0;
-        const float gap = std::clamp(p.attack / .01f, .4f, 4.5f); float at = 0;
+        const float gap = std::clamp((fades ? p.begins : p.attack) / .01f, .4f, 4.5f); float at = 0;
         for (int i = 0; i < nBeads; ++i) {
             const float u = (float)i / (nBeads - 1), front = std::exp(-2.5f * u), swell = std::sin(3.14159265f * (.15f + .7f * u));
             beadAt[i] = (int)(at * sr); beadAmp[i] = (swell + (front - swell) * vel) * (.55f + .45f * (rng.next() * .5f + .5f));
@@ -714,7 +785,7 @@ private:
         add(85 * std::pow(p.tune / 200, .35f) / p.tune, .5f * low * deep * (1 - .5f * at), std::min(.22f, .4f * p.decay + .05f));
         moveModes();
         // the fingers
-        const bool rolled = p.attack > .015f; nFingers = p.attack < .0004f ? 1 : rolled ? 5 : vel < .3f ? 2 : vel < .6f ? 3 : 4;
+        const bool one = p.attack < .0004f || (fades && p.attack > kFlick), rolled = !one && p.attack > .015f; nFingers = one ? 1 : rolled ? 5 : vel < .3f ? 2 : vel < .6f ? 3 : 4;
         const float apart = p.attack * (.6f + .8f * u()) * (1 + .4f * (1 - vel)); landed = 0;
         for (int c = 0; c < nFingers; ++c) {
             Finger& f = finger[c]; f.last = 0; const float len = flesh * std::exp2(live * .5f * rng.next()), place = std::clamp(at + live * .1f * rng.next(), 0.f, 1.f);
@@ -759,7 +830,7 @@ private:
         }
         float sum = 0; for (int k = 0; k < nModes; ++k) sum += runMode(mode[k], force[k]);
         if (rustle > 0) {
-            cenv = std::max(touch, cenv * fastK); linger = std::max(.1f * touch, linger * slowK);
+            if (growing) { cenv *= rub; linger *= rub; } else { cenv = std::max(touch, cenv * fastK); linger = std::max(.1f * touch, linger * slowK); }
             const float e = cenv + linger; if (e > 1e-4f) sum += cf.bandpass(rng.next()) * e * rustle;
         }
         return sum;

@@ -108,7 +108,7 @@ static const wchar_t* const kSoundHints[Sound::kCount] = {
     L"Level of the noise: snare wires, hat sizzle, claps, breath.", L"Warm overdrive inside the sound.", L"How far above its tune the hit starts before it falls.", L"How fast the pitch falls.", L"", L"",
     L"How long the noise lasts.", L"Low, band or high noise, the bursts of a clap, a brush on the head (Sweep: a stroke that swells and moves), or a shaker's beads.", L"Sharpness of the noise filter.", L"Fade-in time: zero for drums, longer for swells and risers.",
     L"How much louder a harder hit is.", L"How much brighter a harder hit is.", L"Small changes from hit to hit, so repeats do not sound like a machine.", L"Level of this layer.",
-    L"This layer plays for hits from this strength (0 to 127)...", L"...up to this strength.", L"", L"", L"How many strike together."};
+    L"This layer plays for hits from this strength (0 to 127)...", L"...up to this strength.", L"", L"", L"How many strike together.", L""};
 static const wchar_t* const kCharHints[kNumModels] = {
     L"From a round sine to a triangle with more edge.", L"How much the second oscillator bends the first: clean to clangy.", L"Adds ring modulation between the six oscillators: more clang.", L"From square waves to softer triangles.",
     L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.", L"From skin or wood, which lose their overtones fast, to metal, which keeps them.",
@@ -132,13 +132,13 @@ static const SoundField kModelField = {"Model", 0, kModelsOffered - 1, false, kM
 static const OwnKnob kBronzeKnobs[] = {
     {1, nullptr, L"The cymbal's size: larger and lower to the left, smaller and higher to the right. 1.00 kHz is as made."}, {2, nullptr, L"How long the air rings. A short note fades sooner than a held one."}, {4, nullptr, L"The stick landing on the metal."},
     {5, L"Splash", L"The short, dense middle right after the stick."}, {6, nullptr, L"How much of the cymbal is white noise and how much ringing metal."}, {8, L"Cymbal", L"Which cymbal it is."}, {9, nullptr, L"Not used by a bronze cymbal."},
-    {12, L"Splash time", L"How long the splash lasts."}, {13, nullptr, L"Not used by a bronze cymbal."}, {14, nullptr, L"Not used by a bronze cymbal."}, {15, L"Swell time", L"How long the highs take to swell in."}};
+    {12, L"Splash time", L"How long the splash lasts."}, {13, nullptr, L"Not used by a bronze cymbal."}, {14, nullptr, L"Not used by a bronze cymbal."}, {15, L"Swell time", L"How long the highs take to swell in. Further to the right the whole cymbal swells up to its strike."}};
 static const OwnKnob kHitOwnKnobs[] = {
     {1, nullptr, L"The hit's pitch. A lower one is a larger thing: slower, darker, longer."}, {2, nullptr, L"How long it rings on. A hit rings out, however short its note."}, {3, nullptr, L"Darker to the left, brighter to the right. The middle is as made."},
     {4, L"Impact", L"The strike itself, on top of the boom. The middle is as made."}, {5, L"Weight", L"The low end: the boom and the sub. The middle is as made."}, {6, L"Tail", L"What follows the strike: short and dry to the left, long and full to the right."},
     {7, nullptr, L"Drives the hit: rounder to the left, denser and rougher to the right. The sub stays clean."}, {8, L"Hit", L"Which hit it is."}, {kPlayersField, L"Players", L"How many strike together, up to sixteen."},
     {12, nullptr, L"Not used by a cinematic hit."}, {13, nullptr, L"Not used by a cinematic hit."}, {14, L"Tightness", L"How closely the players strike together: loose to the left, as one to the right."}, {15, nullptr, L"Not used by a cinematic hit."}};
-static const wchar_t* const kFingersHint = L"From the first finger to the last: one finger at zero, two to four up to 15 ms, all five rolled off beyond."; // 1.0.13: Attack on a hand drum
+static const wchar_t* const kFingersHint = L"From the first finger to the last: one finger at zero, two to four up to 15 ms, all five rolled off up to 50 ms. Beyond that the stroke fades in."; // 1.0.13: Attack on a hand drum
 static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"The pad's volume.", L"Left or right.", L"Tunes the whole pad, in semitones.", L"Makes the whole pad shorter or longer.", L"The pad's filter: off, low pass, band pass or high pass.", L"Where the filter works.", L"Emphasis at the cutoff.",
     L"Drive warms, Crush lowers the bit depth and sample rate, Fold wraps the wave over itself.", L"How much grit.", L"Transient shaper: more or less of the hit's start.", L"Transient shaper: more or less of its tail.",
@@ -417,11 +417,11 @@ private:
         if (ctls[c].of == OfSound) { if (ctls[c].field == 20) real = std::min(real, sound().velHi); if (ctls[c].field == 21) real = std::max(real, sound().velLo); }
         if (ctls[c].of == OfPad) { const int f = ctls[c].field; if (f == 2 && real != 0) wholePad(); if ((f == 15 || f == 16) && real > 0) openBus(f); }
         if (ctls[c].of == OfEvery) { // every layer moves by as much as the first, so the layers keep their balance
-            { std::lock_guard<std::mutex> g(d.edit); const float by = real - *value(c);
-              for (auto& l : pad().layer) if (l.on > .5f) l.f()[ctls[c].field] = std::clamp(l.f()[ctls[c].field] + by, f.lo, f.hi); }
+            { std::lock_guard<std::mutex> g(d.edit); const int which = ctls[c].field; const float by = real - *value(c);
+              for (auto& l : pad().layer) if (l.on > .5f) { const float to = std::clamp(l.f()[which] + by, f.lo, f.hi); if (which == kAttackField) turnAttack(l, to); else l.f()[which] = to; } }
             host.stateChanged(); // 1.1.0: after the lock is given back. A host may save the project at once, and that needs the lock too
         }
-        else if (const int p = param(c); p >= 0) { const bool whole = grab != c; if (whole) host.beginEdit(p); host.edit(p, toNorm(f, real)); if (whole) host.endEdit(p); } /* 1.0.14: a typed value, a double click and Reset are whole edits too, with a beginning and an end; while a knob is dragged, the drag is the edit */ else { const Sound was = sound(); *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); else if (ctls[c].of == OfSound && !plays(Bronze)) sound().pitch = std::min(sound().pitch, kSoundFields[8].hi); /* 1.1.0: a cymbal's number goes on past the 48 semitones of the others, and only a project opened again had the Pitch in its range */ host.stateChanged(); }
+        else if (const int p = param(c); p >= 0) { const bool whole = grab != c; if (whole) host.beginEdit(p); host.edit(p, toNorm(f, real)); if (whole) host.endEdit(p); } /* 1.0.14: a typed value, a double click and Reset are whole edits too, with a beginning and an end; while a knob is dragged, the drag is the edit */ else { const Sound was = sound(); if (ctls[c].of == OfSound && ctls[c].field == kAttackField) { std::lock_guard<std::mutex> g(d.edit); turnAttack(sound(), real); } else *value(c) = real; if (ctls[c].of == OfSound && plays(Hit)) becomeHit(was); else if (ctls[c].of == OfSound && !plays(Bronze)) sound().pitch = std::min(sound().pitch, kSoundFields[8].hi); /* 1.1.0: a cymbal's number goes on past the 48 semitones of the others, and only a project opened again had the Pitch in its range */ host.stateChanged(); }
         if (ctls[c].of == OfSound && (ctls[c].field == 0 || ctls[c].field == 8)) hurt(kPage); // another model: some knobs change their names
         if (ctls[c].of == OfPad && (ctls[c].field == 17 || ctls[c].field == 19)) { hurt(btn[BOut]); hurt(padBox(sel % kPadsPerBank)); } // the output or the note: the button and the pad's line say it too
         noteKnobs(); waveDirty = true; waveAt = platform::ticks(); hurt(ctls[c].cell); hurt(hintBox); show();

@@ -14,6 +14,8 @@ In FL Studio
 The pads' knobs
 - **Room and Echo work on a dry kit, too.** Every kit opens dry, and there a pad's Room and Echo (Reverb and Delay on the Pad page) did nothing, because the reverb and the echo themselves stood at zero. Now turn Room up on the snare, and the snare stands in a room while the rest of the kit stays dry. In the Room state it was the same with Echo. In a project from an earlier version it works from the moment you turn one of these knobs. Windows and Mac.
 - **Pitch moves the whole pad.** The Quick page's Pitch and the Pad page's Tune moved a pad's notes and left its noise where it was, so most claps, shakers and brushes didn't change at all. Now the whole sound goes up or down, as with the tuning knobs of the Touch page. In a project from an earlier version a pad sounds as it did until you turn its knob away from 0; one that was tuned before keeps its sound, until you set it to 0 and tune it anew. Windows and Mac.
+- **Swell fades in every pad.** "A slower start, so the hit fades in" was true of the analog drums and the shakers alone: skins, bells, blocks and cymbals began at once whatever the knob said. Turn Swell up (Quick page), or Attack (Sound page), and now every pad swells up to its hit, like a strike played backwards: the deep part first, the bright part last, as loud at its end as the hit was. The knock of the stick fades away with it. The knob has more room for short times, too. A kit or a project sounds as it did until you turn it. Windows and Mac.
+- **A riser that is turned down has its WAV file.** Dragged out or exported, a long riser or swell on a quiet pad gave an empty file; now all of it is there.
 
 Notes that overlap, in every host
 - **A note ends only its own hit.** Draw a second crash while the first note is still down, and it rings until its own note ends. Up to 1.0.14 the first note's end cut it short. In a project from an earlier version it still does, so it sounds as it did; put NiilBongo on a new channel to have it.
@@ -81,6 +83,14 @@ Then: "Most pads are mono and sit in the stereo picture with their Pan knob. A B
 ## In "The Quick page and AGGRO", at Pitch, after "so a conga, a cowbell or a kick can be tuned to the song."
 
 A drum that falls in pitch after the strike, as kicks and toms do, names the note that it falls to. *(The kicks of Pop Rock, GM Acoustic, Jazz and DnB, Breakbeat's Kick Room and Metal and Bells' Low Boom named the note of the drum's head in 1.0.14; the boom that one hears is a tone lower, and that is what they name now.)*
+
+## In "The Sound page", at Attack
+
+Instead of "Attack: fade-in time. Zero for drums, longer for swells and risers.": Attack: fade-in time. Zero for drums, longer for swells and risers, up to 4 seconds. A drum or a bell swells up to its strike, and a short note does not cut it off on the way.
+
+At the hand drums, after "Attack is how far apart the fingers land": up to 50 ms; beyond that the stroke fades in.
+
+At the bronze cymbals, after "Swell and Swell time are how far and how fast the highs swell in": past the cymbal's own time, the whole cymbal swells up to its strike.
 
 ## In the FX states, after "Dry: no reverb, echo, tape, compressor or glue, and every pad's Reverb and Delay at zero."
 

@@ -72,7 +72,7 @@ struct Soak {
         else if (a < 640) { const int n = chance(.8f) ? kFirstNote + pick(64) : pick(128); const float v = edge(); note("note %d %.2f", n, v); press(n, v); }
         else if (a < 700) { const int n = chance(.8f) ? kFirstNote + pick(64) : pick(128); note("let %d go", n); letGo(n); }
         else if (a < 750) { const int p = pick(kNumParams); const float v = chance(.05f) ? edge() * 6 - 3 : edge(); note("%s to %.2f", paramName(p).c_str(), v); d->set(p, v); }
-        else if (a < 800) { const int p = pick(kPads); note("pad %d, layer field:", p); { std::lock_guard<std::mutex> q(d->edit); Sound& l = d->kit.pad[p].layer[pick(kLayers)]; field(l.f(), kSoundFields, Sound::kCount, "  layer"); known(l); } d->makeReady(); }
+        else if (a < 800) { const int p = pick(kPads); note("pad %d, layer field:", p); { std::lock_guard<std::mutex> q(d->edit); Sound& l = d->kit.pad[p].layer[pick(kLayers)]; const float was = l.attack; field(l.f(), kSoundFields, Sound::kCount, "  layer"); if (l.attack != was && chance(.7f)) { const float to = l.attack; l.attack = was; turnAttack(l, to); note("  by hand"); } known(l); } d->makeReady(); }
         else if (a < 830) { const int p = pick(kPads); std::lock_guard<std::mutex> q(d->edit); note("pad %d, pad field:", p); field(d->kit.pad[p].fx.f(), kPadFields, PadFx::kCount, "  pad"); }
         else if (a < 838) { const int p = pick(kPads); note("pad %d, everything", p); { std::lock_guard<std::mutex> q(d->edit); for (auto& s : d->kit.pad[p].layer) { for (int f = 0; f < Sound::kCount; ++f) s.f()[f] = fromNorm(kSoundFields[f], edge()); known(s); } } d->makeReady(); d->tap(p, 1); }
         else if (a < 850) { const int k = pick(kNumFactoryKits); note("kit %d", k); switchKit(*d, factoryKit(k)); }
@@ -116,9 +116,10 @@ struct Soak {
             log.clear(); if (i / kPads != factoryIndexOf(d->kit)) switchKit(*d, factoryKit(i / kPads)); note("kit %d, pad %d", i / kPads, i % kPads); for (float v : {.1f, .6f, 1.f}) { d->tap(i % kPads, v); for (int b = 0; b < 40; ++b) render(512, 1); } quiet();
         }
         auto sweep = [&](auto turn) { for (int b = 0; b < 400; ++b) { turn(b < 200 ? b / 199.f : (399 - b) / 199.f); render(512, kOutputs); } quiet(); ++knobs; };
-        for (int k = part; k < kNumParams + Sound::kCount + PadFx::kCount && faults < 3; k += of) { // a knob of a layer or a pad is turned on all pads at once
-            log.clear(); start(firstGrooveOf(k % kNumFactoryKits) + k % 16); const int s = k - kNumParams, f = s - Sound::kCount; note("knob %s", k < kNumParams ? paramName(k).c_str() : f < 0 ? kSoundFields[s].name : kPadFields[f].name);
+        const int fields = Sound::kCount + PadFx::kCount; for (int k = part; k < kNumParams + fields + 1 && faults < 3; k += of) { // a knob of a layer or a pad is turned on all pads at once; the last one is Attack once more, turned by hand (turnAttack)
+            log.clear(); start(firstGrooveOf(k % kNumFactoryKits) + k % 16); const int s = k - kNumParams, f = s - Sound::kCount; note("knob %s", k < kNumParams ? paramName(k).c_str() : f < 0 ? kSoundFields[s].name : s < fields ? kPadFields[f].name : "Swell");
             if (k < kNumParams) sweep([&](float v) { d->set(k, v); });
+            else if (s == fields) sweep([&](float v) { std::lock_guard<std::mutex> q(d->edit); for (Pad& p : d->kit.pad) for (Sound& l : p.layer) turnAttack(l, fromNorm(kSoundFields[kAttackField], v)); });
             else sweep([&](float v) { { std::lock_guard<std::mutex> q(d->edit); for (Pad& p : d->kit.pad) if (f >= 0) p.fx.f()[f] = fromNorm(kPadFields[f], v); else for (Sound& l : p.layer) if (s != 8 || l.model != Bronze) l.f()[s] = fromNorm(kSoundFields[s], v); } d->makeReady(); });
         }
         std::printf("part %d: %d grooves, %d pads, %d knobs, %.0f s of sound, longest tail %.0f s, at most %d voices, %d grooves need more, %d faults\n", part, grooves, pads, knobs, seconds, longestTail, most, full, faults);

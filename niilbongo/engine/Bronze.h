@@ -29,7 +29,7 @@ struct BronzeKind { // one cymbal. Levels and times typed in by hand, set agains
     float rise = 0;                 // s it plays backwards first, up to its strike: a tape turned round. Below 0: s that soft mallets roll up to it, the middle first and the highs last (0: it starts with the strike)
 };
 
-struct BronzeHit { float tune = 1, decay = 1, tone = 0, air = 0, stick = 1, splash = 1, splashTime = 1, swell = 1, swellTime = 1, width = 1, soft = 0, loud = 1; }; // tune to swellTime: times the kind's own, but tone and air: -1..1, 0 as the kind has it; soft: 0 a full hit, 1 the softest; loud: for the stick's noise at high sample rates (Voice::fit)
+struct BronzeHit { float tune = 1, decay = 1, tone = 0, air = 0, stick = 1, splash = 1, splashTime = 1, swell = 1, swellTime = 1, width = 1, soft = 0, loud = 1, roll = 0; }; // tune to swellTime: times the kind's own, but tone and air: -1..1, 0 as the kind has it; soft: 0 a full hit, 1 the softest; loud: for the stick's noise at high sample rates (Voice::fit); roll: s more on the way up to the strike; a kind that has none of its own (BronzeKind::rise) is rolled up to it with soft mallets
 
 class BronzeBank {
 public:
@@ -43,15 +43,15 @@ public:
     void start(const BronzeKind& kind, const BronzeHit& h, Rng& hit) {
         k = &kind; const float frame = hop / sr;
         if (made != &kind || madeTune != h.tune || madeWidth != h.width) build(kind, h.tune, h.width);
-        ahead = rolls = kind.rise != 0 ? std::max(1, (int)std::lround(std::fabs(kind.rise) * h.decay * h.swellTime / frame)) : -1; cut = .25f * kind.end * h.decay; end = kind.end > 0 ? kind.end * h.decay + std::max(0, ahead) * frame : 0; time = 0;
+        const float rise = std::fabs(kind.rise) * h.decay * h.swellTime; const int way = (int)std::lround((rise + h.roll) / frame); ahead = rolls = kind.rise != 0 ? std::max(1, way) : way > 0 ? way : -1; pace = h.roll > 0 ? rise / (rise + h.roll) : 1; cut = .25f * kind.end * h.decay; end = kind.end > 0 ? kind.end * h.decay + std::max(0, ahead) * frame : 0; time = 0;
         for (int z = 0; z <= kZones; ++z) { zone[z] = zoneOf(kind, h, z); zone[z].a *= scale; zone[z].b *= scale; struck[z] = zone[z]; }
         melts = kind.melt > 0 ? std::exp(-frame / kind.melt) : 1; airy = melts < 1; for (int z = 0; z <= kZones; ++z) airy |= zone[z].air > 0;
         for (int i = 0; i < count; ++i) { const float ph = 3.14159265f * hit.next(); pr[i] = std::cos(ph); pi[i] = std::sin(ph); was[i] = 0; }
         const float bins = n / sr; waver = std::min(1.f, kind.waver * (1 - .6f * h.soft) * bins); settled = std::min(1.f, kind.settled * bins); /* past one bin the steps in next() no longer hold: sample rates under 24 kHz */ calm = std::exp(-frame / kind.calm);
         sway = .1f * (1 - h.soft); for (int g = 0; g < 4; ++g) { swayAt[g] = 3.14159265f * hit.next(); swayBy[g] = kTau * (1.7f + 1.1f * hit.next()) * frame; } // it swings on its stand
         level[0] = level[1] = 0; shake = hit.s; for (auto& v : acc) std::fill(v.begin(), v.end(), 0.f); next(); next(); pos = 0; // the frame centred on the hit, and the one after it
-        if (h.stick > 0 && kind.stick > 0) { // the stick itself: a few ms of noise, duller when it comes down softly
-            Svf f; f.tune(kind.stickHz * std::pow(h.tune, .5f) * std::exp2(-1.2f * h.soft + .4f * h.tone), .55f, sr); const float K = std::exp(-1 / (kind.stickMs * .001f * sr)); float e = kind.stick * h.stick * .8f * h.loud; const int m = std::min(hop, (int)(.02f * sr));
+        if (h.stick > 0 && kind.stick > 0 && h.roll < .02f) { // the stick itself: a few ms of noise, duller when it comes down softly
+            Svf f; f.tune(kind.stickHz * std::pow(h.tune, .5f) * std::exp2(-1.2f * h.soft + .4f * h.tone), .55f, sr); const float K = std::exp(-1 / (kind.stickMs * .001f * sr)); float e = kind.stick * h.stick * .8f * h.loud; if (h.roll > 0) e *= 1 - h.roll / .02f; const int m = std::min(hop, (int)(.02f * sr));
             for (int i = 0; i < m; ++i, e *= K) { const float x = f.bandpass(hit.next()) * e; acc[0][i] += x; acc[1][i] += x; }
         }
         grains();
@@ -116,7 +116,7 @@ private:
         if (ahead >= 0) { // on the way up. Backwards: every zone where it will be as many frames after the strike. A roll: the higher, the later, and in the middle each stroke of the mallets can be heard
             const float left = ahead / (float)rolls;
             for (int z = 0; z <= kZones; ++z) { const Zone& q = struck[z]; Zone& w = zone[z];
-                if (k->rise > 0) { w.a = q.a * std::pow(q.ka, (float)ahead); w.b = q.b * std::pow(q.kb, (float)ahead); w.dip = q.dip * std::pow(q.kd, (float)ahead); }
+                if (k->rise > 0) { const float at = ahead * pace; w.a = q.a * std::pow(q.ka, at); w.b = q.b * std::pow(q.kb, at); w.dip = q.dip * std::pow(q.kd, at); }
                 else { const float g = std::exp2(-left * (3.5f + 1.7f * std::max(0.f, std::log2(mid[z] / 500)))) * (1 + .09f * left * (ahead % 7) * std::clamp(3 - mid[z] / 1000, 0.f, 1.f)); w.a = q.a * g; w.b = q.b * g; w.dip = q.dip; } }
             --ahead;
         }
@@ -157,7 +157,7 @@ private:
         time += hop / sr;
     }
     const BronzeKind *k = nullptr, *made = nullptr; float madeTune = 0, madeWidth = 0, hiss = 0, both = 1, apart = 0, sr = 44100, scale = 1, waver = 0, settled = 0, calm = 1, melts = 1, sway = 0, swayAt[4] = {}, swayBy[4] = {}, mid[kZones + 1] = {}, level[2] = {}, end = 0, cut = 1, time = 0;
-    int n = 1024, hop = 512, pos = 0, count = 0, ahead = -1, rolls = -1, from[kZones + 1] = {}; bool stereo = false, airy = false; uint32_t shake = 1; const Fft* fft = nullptr; const float* noise = nullptr; Zone zone[kZones + 1] = {}, struck[kZones + 1] = {};
+    int n = 1024, hop = 512, pos = 0, count = 0, ahead = -1, rolls = -1, from[kZones + 1] = {}; float pace = 1; bool stereo = false, airy = false; uint32_t shake = 1; const Fft* fft = nullptr; const float* noise = nullptr; Zone zone[kZones + 1] = {}, struck[kZones + 1] = {};
     std::vector<float> bin, rr, ri, gain, qr, qi, pr, pi, was, re, im, arch, rough, spec[4], acc[2]; // one entry a mode; then one a bin or a sample
 };
 

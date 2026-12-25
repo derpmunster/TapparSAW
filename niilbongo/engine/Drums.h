@@ -381,7 +381,7 @@ public:
             const bool same = down && down->pad == padIndex && down->layer == l;
             Voice& v = same ? *down : free(); if (!same) v.strike = big ? freeHit() : nullptr;
             v.pressure = std::exp2(2 * (kit.touch[TPressure] - .5f)); v.shift = std::exp2(whole / 12); v.left = left; v.fit(kit.even); v.character = pd.fx.character; v.alone = !body; v.others = pd.fx.character < 0 ? Voice::noiseToTakeOver(pd, vel, sr / v.over, pd.fx.rules > .5f ? v.shift : 1.f) : 0.f;
-            v.haste = std::exp2(2 * (kit.touch[TSweep] - .5f)); v.lasts = lasts;
+            v.haste = std::exp2(2 * (kit.touch[TSweep] - .5f)); v.lasts = lasts; v.fades = s.begins >= 0 && s.attack > s.begins + .0005f; // its own Attack, not the softer start that AGGRO gives it
             if (same) v.steer(t, vel, ++clock); else { v.start(t, vel, padIndex, l, ++seed, ++clock); if (down && down != &v) { v.takeOver(*down); down->leave(.02f); } }
             v.hold(gate); if (!same) v.stand(place);
         }
@@ -406,7 +406,7 @@ public:
     // the head (a quicker swell, a brighter band). Brush pressure goes to the voice (Voice::pressure, see setSweep).
     void touchSound(Sound& t) const {
         if ((int)std::lround(t.model) == Tom) { t.pitch *= 2 * kit.touch[TGlide]; t.chr = std::clamp(t.chr * 2 * kit.touch[TShell], 0.f, 1.f); }
-        if ((int)std::lround(t.noiseMode) == NoiseSweep && kit.touch[TSweep] != .5f) { const float sp = std::exp2(2 * (kit.touch[TSweep] - .5f)); t.attack /= sp; t.tone = std::clamp(t.tone + .1f * std::log2(sp), 0.f, 1.f); }
+        if ((int)std::lround(t.noiseMode) == NoiseSweep && kit.touch[TSweep] != .5f) { const float sp = std::exp2(2 * (kit.touch[TSweep] - .5f)); t.attack /= sp; if (t.begins > 0) t.begins /= sp; t.tone = std::clamp(t.tone + .1f * std::log2(sp), 0.f, 1.f); }
     }
     void allOff() { for (auto& v : voices) v.choke(); }
 
@@ -493,6 +493,7 @@ public:
     float rate() const { return sr; }
     int latency() const { return lim.latency(); } // what the host is told, so the drums land on the grid
     bool echoing() const { return bus.even && !echoOff && echo.holds(); } // 1.1.0: a repeat is still to come, however long nothing has been heard
+    bool swelling() const { for (auto& v : voices) if (v.on && v.swelling()) return true; return false; } // 1.1.0: something is still on its way up to its strike, however softly it began
     int activeVoices() const { int c = 0; for (auto& v : voices) c += v.on; return c; }
 
 private:
@@ -660,7 +661,7 @@ inline std::vector<float> renderPad(const Kit& kit, int padIndex, float velocity
     d->makeReady(); // 1.1.0: a kit that plays in the hall has its files in the hall, too
     d->tap(padIndex, velocity);
     std::vector<float> out; float L[256], R[256]; float* o[2] = {L, R}; int quiet = 0; const int most = (int)(maxSeconds * rate);
-    while ((int)out.size() / 2 < most && (quiet < rate / 4 || d->echoing())) {
+    while ((int)out.size() / 2 < most && (quiet < rate / 4 || d->echoing() || d->swelling())) {
         d->render(o, 1, 256); float pk = 0;
         for (int i = 0; i < 256; ++i) { out.push_back(L[i]); out.push_back(R[i]); pk = std::max(pk, std::max(std::fabs(L[i]), std::fabs(R[i]))); }
         quiet = pk < 2e-4f ? quiet + 256 : 0;

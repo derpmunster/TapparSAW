@@ -13,6 +13,7 @@
 #include <thread>
 #include <tuple>
 #include "../engine/Drums.h"
+#include "../engine/BrushPlay.h"
 #include "../dev/Older.h"
 #include "../engine/Factory.h"
 #include "../engine/KitFile.h"
@@ -403,6 +404,38 @@ int main() {
           float top = 0, low = 9; int worst = 0; for (int c = 0; c < Hit * kNumNoiseModes; ++c) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); Pad& q = d->kit.pad[0]; for (auto& l : q.layer) l.on = 0; Sound& l = q.layer[0]; l = Sound(); l.on = 1; l.noise = 1; l.model = (float)(c / kNumNoiseModes); l.noiseMode = (float)(c % kNumNoiseModes); q.fx.output = 1; }
               std::vector<float> out[4]; float* o[4]; for (int k = 0; k < 4; ++k) out[k].resize(256), o[k] = out[k].data(); float x = 0; d->tap(0, 1); for (int b = 0; b < 48; ++b) { d->render(o, 2, 256); for (int k = 2; k < 4; ++k) for (float v : out[k]) x = std::max(x, std::fabs(v)); } if (x > top) top = x, worst = c; low = std::min(low, x); }
           char say[200]; std::snprintf(say, sizeof say, "every model plays with every kind of noise at a sane level (peaks %.2f to %.2f, the loudest model %d with noise %d)", low, top, worst / kNumNoiseModes, worst % kNumNoiseModes); check(top < 3.5f && low > .2f, say); }
+    }
+    { // 1.1.0: Flair in brush language (BrushPlay.h). Whatever it deals, a drummer with two hands and two brushes can play it
+        namespace br = brush; using Strokes = Few<GrooveHit, 2 * kMaxHits>;
+        struct Time { float bpm; int bar; bool swung; float swing; };
+        const Time times[] = {{62, 16, true, 0}, {132, 16, true, -.176f}, {210, 16, true, -.48f}, {138, 12, true, -.1f}, {124, 16, false, 0}}; // a ballad, medium swing, up tempo, a waltz, a bossa nova
+        auto keepsTime = [](const Time& t, Strokes& v) { // eight bars: the left brush goes round, the right hand taps the time, the feet keep it
+            v.cut(v.begin()); const float ms = t.bpm / 15000; auto add = [&](float at, int pad, float vel, float len) { v.push_back({at, (uint8_t)pad, (uint8_t)std::lround(at), vel, std::min(len, 8.f * t.bar - at)}); };
+            for (int b = 0; b < 8; ++b) for (int beat = 0; beat < t.bar / 4; ++beat) { const float at = b * t.bar + beat * 4.f, late = at + 3 + (t.swung ? t.swing : 0.f);
+                add(at, br::Kick, .2f, 2); if (beat & 1) add(at, br::FootHat, .5f, 2); add(at, br::Tap, beat & 1 ? .5f : .4f, 150 * ms); if (beat & 1) add(late, br::Tap, .3f, 150 * ms);
+                if (t.bar == 12 ? beat == 0 : !(beat & 1)) add(at, br::Circle, .5f, t.bar == 12 ? 12.f : 8.f); if (b % 3 == 2 && beat == 1) add(late, br::LTap, .3f, 150 * ms); } };
+        auto played = [&](const Time& t, const Flair& f, uint64_t mask, Strokes& v) { keepsTime(t, v); brushFlair(v, f, 32768, mask, 8 * t.bar, t.bar, t.bpm, t.swung, t.swing, 1.f); partBrushes(v, 8 * t.bar, t.bpm); };
+        auto fair = [](const Time& t, Strokes& v) { // no hand strikes twice within 80 ms or while its brush lies on the head, and nothing goes on past the last bar
+            const float ms = t.bpm / 15000; int bad = 0; float last[2] = {-99, -99}, down = -99;
+            for (auto& h : v) { bad += h.at < 0 || h.at + h.len > 8 * t.bar + .001f || h.vel <= 0 || h.vel > 1; if (br::foot(h.pad)) continue; const int hand = br::left(h.pad);
+                if (br::glides(h.pad)) { if (hand) down = std::max(down, h.at + h.len); continue; } bad += h.at - last[hand] < 80 * ms; bad += hand && h.at < down - .02f; last[hand] = h.at; }
+            return bad; };
+        auto same = [](Strokes& a, Strokes& b) { if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); ++i) if (a[i].at != b[i].at || a[i].pad != b[i].pad || a[i].vel != b[i].vel || a[i].len != b[i].len) return false; return true; };
+        auto v = std::make_unique<Strokes>(), w = std::make_unique<Strokes>(); std::mt19937 dice(11); auto pick = [&](std::initializer_list<float> l) { return l.begin()[dice() % l.size()]; };
+        int bad = 0, deals = 0, moved = 0, twice = 0, foreign = 0, toms = 0, strokes = 0;
+        for (int seed = 1; seed <= 240; ++seed) for (auto& t : times) { Flair f; f.on = 2; f.seed = seed; for (auto& p : f.part) p = {(int32_t)pick({0, 0, 1, 2, 4, 8}), (int32_t)pick({2, 4, 8, 16}), (int32_t)pick({0, 1, 2}), pick({.1f, .25f, .5f, .75f, 1.f})};
+            played(t, f, ~0ull, *v); bad += fair(t, *v); ++deals; played(t, f, ~0ull, *w); twice += same(*v, *w); f.seed += 1000; played(t, f, ~0ull, *w); moved += !same(*v, *w);
+            for (auto& h : *v) toms += h.pad == br::FloorTom || h.pad == br::HiTom, ++strokes; played(t, f, ~(1ull << br::Accent | 1ull << br::LTap), *w); for (auto& h : *w) foreign += h.pad == br::Accent; }
+        char b[200]; std::snprintf(b, sizeof b, "Flair for brushes: two hands play every one of %d deals, and nothing sounds past the last bar (%d faults)", deals, bad); check(!bad, b);
+        check(twice == deals && moved > deals / 2, "the same seed deals the same strokes, another one others");
+        std::snprintf(b, sizeof b, "its fills leave the toms nearly alone (%d of %d strokes)", toms, strokes); check(toms * 50 < strokes, b);
+        check(!foreign, "a pad that the kit does without isn't played");
+        // a fill of half a bar ends in an accent with the kick on the next one, a pause of a whole bar takes both brushes off the head
+        int landed = 0, fills = 0, sounds = 0; for (int seed = 1; seed <= 40; ++seed) for (auto& t : times) { Flair f; f.on = 2; f.seed = seed; for (auto& p : f.part) p.every = 0; f.part[FFill] = {2, 8, 2, .6f}; played(t, f, ~0ull, *v);
+            for (int bar = 0; bar < 8; bar += 2) { bool hand = false, kick = false; for (auto& h : *v) if (std::fabs(h.at - bar * t.bar) < .5f) hand |= (h.pad == br::Accent || h.pad == br::LSlap) && h.vel > .45f, kick |= h.pad == br::Kick && h.vel >= .5f; landed += hand && kick; ++fills; }
+            f.part[FFill].every = 0; f.part[FPause] = {4, 16, 0, 1}; played(t, f, ~0ull, *v); for (auto& h : *v) for (int bar : {3, 7}) sounds += h.at < (bar + 1) * t.bar - .4f && h.at + (br::glides(h.pad) ? h.len : 0.f) > bar * t.bar + .1f; }
+        std::snprintf(b, sizeof b, "a brush fill lands on the next one, with the kick (%d of %d)", landed, fills); check(landed == fills, b);
+        std::snprintf(b, sizeof b, "in a whole bar's pause both brushes are off the head and the feet rest (%d sounds)", sounds); check(!sounds, b);
     }
     { // 1.0.11: the Touch page's six knobs: 50 % is the kit as made; saved with the project and the kit file; the groove ones reshape a playing groove
         auto padOf = [](const Kit& k, const char* name) { for (int i = 0; i < kPads; ++i) if (!std::strcmp(k.pad[i].name, name)) return i; return -1; };

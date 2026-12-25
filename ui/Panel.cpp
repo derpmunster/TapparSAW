@@ -78,7 +78,7 @@ class PanelImpl : public Panel, public PanelEvents {
 
 public:
     PanelImpl(void* parent, PanelHost& h) : host(h), ins(h.instrument()) {
-        hints = platform::setting("Hints", 1) != 0; controls::refresh(host.insideFL()); ins.window = true; kbShown = keysShown(h.standalone()); sized = scale(); kbBase = std::clamp(platform::setting("Keyboard octave", 36) / 12 * 12, 0, kTopBase); cs = ins.synth.chops(); chopPage = cs.on != 0; loadChopFavs(); chopRefilter(); layout(); resume();
+        hints = platform::setting("Hints", 1) != 0; controls::refresh(host.insideFL()); ins.window = true; kbShown = keysShown(h.standalone()); sized = scale(); kbBase = std::clamp(platform::setting("Keyboard octave", 36) / 12 * 12, 0, kTopBase); cs = ins.synth.chops(); chopPage = cs.on != 0; loadChopFavs(); chopRefilter(); layout(); resume(); for (int k = 0; k < 2; ++k) ins.synth.takePeak(k); // the level meter begins with now, not with the loudest moment since the window was last open (1.17)
         win = PanelWindow::open(parent, width(), height(), *this); homeOpen(); // the window opens on the Presets page (1.11)
     }
     void* window() const override { return win->native(); }

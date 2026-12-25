@@ -12,7 +12,7 @@ static int bad = 0; static void check(bool c, const char* s) { printf("%s  %s\n"
 - (NSPasteboard*)draggingPasteboard { return board; }
 @end
 int main(int argc, char** argv) {
-    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(240)); printf("FAIL  the test hangs\n"); fflush(stdout); _exit(98); }).detach(); // a menu or a box that waits for a hand must not hold GitHub's machine
+    std::thread([] { std::this_thread::sleep_for(std::chrono::seconds(240 * slow)); printf("FAIL  the test hangs\n"); fflush(stdout); _exit(98); }).detach(); // a menu or a box that waits for a hand must not hold GitHub's machine
     NSAutoreleasePool* pool = [NSAutoreleasePool new]; [NSApplication sharedApplication];
     NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(20, 20, 1120, 672) styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO]; [w makeKeyAndOrderFront:nil];
     if (argc > 2) platform::remember("Skin", atoi(argv[2]));

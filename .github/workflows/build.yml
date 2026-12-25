@@ -12,6 +12,7 @@ name: build
 #                                 mac-speed v1.16.0  the same on Apple Silicon
 #                                 pictures           the window as a real Windows draws it, every page, into the job's log for dev/logpics.py
 #                                 mac-pictures       the same on a real Mac
+#                                 mac-walls          the window's test and the FL version's on a real Mac with walls, zombies, the compiler's checks and a look for leaks (dev/walls.sh)
 #   reel                        the demo reel and its timings (dev/reel.sh)
 #   zips                        gathers one folder for each system and packs it: TapparSAW-<version>-Windows.zip and -Mac.zip (dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
@@ -26,7 +27,7 @@ on:
         type: boolean
         default: false
       look:
-        description: 'Only the window on Windows, a list out of ["plain", "walls", "read", "pluginval 48", "speed v1.16.0", "mac-speed v1.16.0", "pictures", "mac-pictures"]'
+        description: 'Only the window on Windows, a list out of ["plain", "walls", "read", "pluginval 48", "speed v1.16.0", "mac-speed v1.16.0", "pictures", "mac-pictures", "mac-walls"]'
         type: string
         default: ''
 concurrency:
@@ -37,7 +38,7 @@ jobs:
     if: ${{ inputs.look }}
     name: look (${{ matrix.how }})
     strategy: { fail-fast: false, matrix: { how: "${{ fromJSON(inputs.look || '[0]') }}" } }
-    runs-on: ${{ startsWith(matrix.how, 'mac-speed') && 'macos-15' || matrix.how == 'mac-pictures' && 'macos-15-intel' || 'windows-latest' }}
+    runs-on: ${{ startsWith(matrix.how, 'mac-speed') && 'macos-15' || startsWith(matrix.how, 'mac-') && 'macos-15-intel' || 'windows-latest' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -46,12 +47,12 @@ jobs:
         run: bash dev/speed.sh ${HOW#*speed}
         shell: bash
         env: { HOW: "${{ matrix.how }}" }
-      - if: "!contains(matrix.how, 'speed') && matrix.how != 'mac-pictures'"
+      - if: "!contains(matrix.how, 'speed') && !startsWith(matrix.how, 'mac-')"
         run: cmake -S . -B build -A x64 -DNAMES=ON
-      - if: "!contains(matrix.how, 'speed') && matrix.how != 'mac-pictures'"
+      - if: "!contains(matrix.how, 'speed') && !startsWith(matrix.how, 'mac-')"
         run: cmake --build build --config Release --parallel --target fl vst3 FakeHost AppTest
         env: { CL: "${{ matrix.how == 'read' && '/analyze /analyze:external- /external:W0' || '' }}" }
-      - if: contains(matrix.how, 'walls')
+      - if: matrix.how != 'mac-walls' && contains(matrix.how, 'walls')
         shell: pwsh
         run: |
           foreach ($e in 'FakeHost.exe', 'AppTest.exe', 'pluginval.exe') { $k = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$e"
@@ -72,12 +73,14 @@ jobs:
         run: |
           New-Item -ItemType Directory pictures | Out-Null; Add-Type -AssemblyName System.Drawing
           $h = (Get-ChildItem build -Recurse -Filter FakeHost.exe)[0].FullName; $dll = (Get-ChildItem build/out -Recurse -Filter TapparSAW_x64.dll)[0].FullName; & $h $dll pictures/ 0 | Select-Object -Last 1
-          foreach ($n in 'main', 'instrument', 'wave', 'sequencer', 'arp', 'axechops', 'deck', 'morph', 'fx', 'eq', 'comp', 'unison', 'browser', 'browser3', 'hear', 'mapped', 'controller2', 'lfo2', 'rise', 'naming', 'keyboard', 'other150') { $f = "$pwd/pictures/$n"; if (!(Test-Path "$f.bmp")) { "no $n"; continue }
+          foreach ($n in 'main', 'instrument', 'wave', 'sequencer', 'arp', 'axechops', 'deck', 'morph', 'fx', 'eq', 'comp', 'unison', 'browser', 'browser3', 'hear', 'mapped', 'controller2', 'lfo2', 'rise', 'naming', 'keyboard', 'filterlight', 'other150') { $f = "$pwd/pictures/$n"; if (!(Test-Path "$f.bmp")) { "no $n"; continue }
             $b = [System.Drawing.Bitmap]::FromFile("$f.bmp"); $b.Save("$f.png", [System.Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); "@@IMG $n"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$f.png"), 'InsertLineBreaks'); '@@END' }
       - if: matrix.how == 'mac-pictures'
         run: |
-          sudo xcode-select -s /Applications/Xcode_16.4.app && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel --target PanelTest
-          build/PanelTest build/shot_ | tail -1; for f in build/shot_*.png; do echo "@@IMG $(basename "$f" .png)"; base64 -b 120 -i "$f"; echo "@@END"; done
+          sudo xcode-select -s /Applications/Xcode_16.4.app && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel --target PanelTest MacHost fl
+          build/PanelTest build/shot_ | tail -1; build/MacHost "build/out/FL Studio/TapparSAW/TapparSAW_x64.dylib" build/shot_ | tail -1; for f in build/shot_*.png; do echo "@@IMG $(basename "$f" .png)"; base64 -b 120 -i "$f"; echo "@@END"; done
+      - if: matrix.how == 'mac-walls'
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app && bash dev/walls.sh
   windows:
     if: ${{ !inputs.look }}
     runs-on: windows-latest

@@ -129,7 +129,7 @@ public:
         // mixes glide, so automation and preset changes do not click. After silence they are there at once (1.17): until then the first note after another preset was picked came in without its effects,
         // up to 5 dB softer or louder than the next ones for its first 25 ms
         auto ease = [&](float& m, float target) { m += (target - m) * (1 - std::exp(-n / (.01f * sr))); if (m < 1e-4f && target == 0) m = 0; return m; };
-        static const int mixes[kNumFx13] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; bool any = false, off[kNumFx]; for (int f = 0; f < kNumFx; ++f) off[f] = mx[f] <= 0; if (rested) { rested = false; if (p.clean) { for (int f = 0; f < kNumFx13; ++f) mx[f] = v[mixes[f]]; mx[FxEq] = eqActive(v) ? 1.f : 0.f; comp.wake(v[CMix] > 0); } }
+        static const int mixes[kNumFx13] = {DistMix, PhMix, ChMix, DlMix, RvMix, CMix}; bool any = false, off[kNumFx]; for (int f = 0; f < kNumFx; ++f) off[f] = mx[f] <= 0; woke = rested && p.clean; if (woke) { for (int f = 0; f < kNumFx13; ++f) mx[f] = v[mixes[f]]; mx[FxEq] = eqActive(v) ? 1.f : 0.f; comp.wake(v[CMix] > 0); } rested = false;
         for (int f = 0; f < kNumFx13; ++f) any |= ease(mx[f], v[mixes[f]]) > 0;
         any |= ease(mx[FxEq], eqActive(v) ? 1.f : 0.f) > 0; if (mx[FxEq] > .9999f) mx[FxEq] = 1;
         // An effect stands still while its mix is at nothing. When it goes on it starts empty (1.17): until then a delay or a reverb that was automated up from 0 first played the echoes of whatever had sounded when it was last on
@@ -153,6 +153,7 @@ public:
     }
 
     bool rested = true; // nothing has sounded yet, or not for a while
+    bool woke = false;  // and these are the first samples after it: an echo's time, a room's size and an EQ's cut that were turned meanwhile are there at once (1.17). Until then they slid over under the first note
     float sendTo = 1; // how much of the sound goes into the echo: 1, except that a dub lick opens it for one chop at a time (1.16)
     // `drift`: how far the echoes sway, which keeps a long tail from ringing like metal. A room's echoes stand still around a string that rings (1.16): moving ones detune it by up
     // to two cents and make a piano or a guitar shimmer like a chorus. Around a guitar only a hall, from a second and a half up, starts to move. Around an acoustic piano nothing does,
@@ -164,7 +165,7 @@ public:
             const float A = std::pow(10.f, -.75f * air); room.air = air; room.sg = std::tan(3.14159265f * 200 * std::exp2(1.32f * air) / sr) / std::sqrt(A); room.sa = 1 / (1 + room.sg * (room.sg + 1.4142f)); room.m1 = 1.4142f * (A - 1); room.m2 = A * A - 1;
         }
         if (damp != room.damp) { room.damp = damp; room.dark = 1 - std::exp(-6.2832f * (14000 * std::exp2(-damp * 3.6f)) / sr); room.soft = 1 - std::exp(-6.2832f * std::min(9000 * std::exp2(-damp * 1.9f), .45f * sr) / sr); }
-        const bool shelf = air > .001f; const float sg = room.sg, sa = room.sa, m1 = room.m1, m2 = room.m2, soft = room.soft, rumble = 6.2832f * 35 / sr, sc = .4f + 1.2f * size;
+        const bool shelf = air > .001f; const float sg = room.sg, sa = room.sa, m1 = room.m1, m2 = room.m2, soft = room.soft, rumble = 6.2832f * 35 / sr, sc = .4f + 1.2f * size; if (woke && sc != room.walked) rvFresh = true;
         if (rvFresh) rvSize = sc;
         rvSize += (sc - rvSize) * .02f;
         if (rvSize != room.size || decay != room.decay) { room.size = rvSize; room.decay = decay; for (int i = 0; i < 8; ++i) { room.g[i] = std::pow(10.f, -3 * base[i] * rvSize / (decay * sr)); room.g2[i] = std::pow(10.f, -3 * base2[i] * rvSize / (decay * sr)); } }
@@ -219,7 +220,7 @@ private:
     } eq, eqWas; int eqOf = -1, eqLeft = 0, eqBlend = 1; // the stages in use, and the ones before with the samples they are still heard for
     void equalize(float* L, float* R, int n, const float* v, float mix) {
         EqBand b[kEqBands]; int id[kEqBands]; const int stages = eqStages(v, sr, b, id); int used = 0; for (int s = 0; s < stages; ++s) used |= 1 << id[s];
-        if (used != eqOf) { eqLeft = 0; if (even && eqOf >= 0) { eqWas = eq; eqLeft = eqBlend = std::max(1, (int)(.006f * sr)); } eqOf = used; } // a cut or a band comes or goes while something sounds: both ways blend for 6 ms (1.17), until then the step between them clicked
+        if (used != eqOf) { eqLeft = 0; if (even && eqOf >= 0 && !woke) { eqWas = eq; eqLeft = eqBlend = std::max(1, (int)(.006f * sr)); } eqOf = used; } // a cut or a band comes or goes while something sounds: both ways blend for 6 ms (1.17), until then the step between them clicked
         std::copy(b, b + stages, eq.b); std::copy(id, id + stages, eq.id); eq.stages = stages;
         for (int s = 0; s < kEqBands; ++s) if (!(used >> s & 1)) eq.z[s] = {}; // a stage that went flat starts clean next time
         for (int i = 0; i < n; ++i) {
@@ -547,7 +548,7 @@ private:
         static const double beats[8] = {.25, 1 / 3., .5, .75, 2 / 3., 1, 1.5, 2};
         const int div = (int)v[DlTime], route = (int)v[DlRoute], filter = (int)v[DlFilter]; const float feed = v[DlFeed], tone = v[DlTone];
         const float target = std::clamp((float)((div >= kFreeTime ? v[DlFree] * .001 : beats[div] * 60 / std::max(20., bpm)) * sr), 32.f, 4 * sr);
-        if (dlNow < 0) dlNow = target;
+        if (dlNow < 0 || (woke && target != dlGoal)) dlNow = target; dlGoal = target;
         if (route != dlRoute || filter != dlFilter) { // another routing or filter takes over in a 4 ms dip
             dlDip -= n / (.004f * sr); if (dlDip <= 0) { dlDip = 0; dlRoute = route; dlFilter = filter; for (auto& c : echo) for (Echo& e : c) e = Echo(); } } else dlDip = std::min(1.f, dlDip + n / (.004f * sr));
         const float m1 = mix * dlDip, m0 = dlMix0; dlMix0 = m1;
@@ -612,7 +613,7 @@ private:
     int dType = -1; float dx[2] = {}, dDc[2] = {}, dHp[2] = {}, dPre[2] = {}, dPost[2] = {}, dHold[2] = {}, dNext[2] = {}, dTone[2] = {}, dTone2[2] = {}, dCount = 0, toneNow = 1; double dF[2] = {};
     float phPos = 0, phA[2] = {}, phFb[2] = {}, apz[2][6] = {};
     Line ch[2]; float chPos = 0, chFast = 0, chAt[4] = {-1, -1, -1, -1}, chLp[4] = {}, chDip = 1, chMix = 0; int chType = 0;
-    Line dl[2]; float dlNow = -1, dlLp[2] = {}, dlHp[2] = {}, dlDip = 1, dlMix0 = 0; int dlRoute = 0, dlFilter = 0; Echo echo[2][2];
+    Line dl[2]; float dlNow = -1, dlGoal = 0, dlLp[2] = {}, dlHp[2] = {}, dlDip = 1, dlMix0 = 0; int dlRoute = 0, dlFilter = 0; Echo echo[2][2];
     Rows rv, rv2, diff[kRounds]; Line pre[2]; float base2[8] = {}, lp2[8] = {}; bool wasDense = false; float base[8] = {}, lp[8] = {}, rvPos = 0, rvPos2 = .3f, rvSize = 1, rvShelf[2][2] = {}, rvLen[8] = {}, rvIn[2] = {}, rvCut[2] = {}; int reach[kRounds][8] = {}, rvPre = 1; bool rvFresh = true;
     struct Room { bool walks = false; float walked = -1, air = -1, damp = -1, size = -1, decay = -1, sg = 0, sa = 1, m1 = 0, m2 = 0, dark = 1, soft = 1, g[8] = {}, g2[8] = {}; } room; // what the reverb's knobs came to at the last look
 };

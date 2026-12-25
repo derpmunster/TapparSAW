@@ -10,10 +10,12 @@
 #include <psapi.h>
 #include <dbghelp.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 #include "fp_plugclass.h"
 
@@ -451,12 +453,15 @@ int main(int argc, char** argv) {
           check(ok && !GetWindow(e, GW_CHILD) && saved.size() > 100 && saved.compare(saved.size() - 4, 4, "TSMT") == 0 && saved.find("Test Pads") != std::string::npos, "Save makes a new category and keeps the sound in it, category written inside");
           shot(e, dir, "saved"); }
         { // copy as text, change something, paste it back
+          // Another program has the clipboard open for a moment each time, as Windows' own clipboard history does after a copy: up to 1.16 the copy was lost with a beep then, and a paste found no preset
+          auto busy = [] { std::atomic<bool> has{false}; std::thread t([&] { const HWND w = CreateWindowExA(0, "STATIC", "", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr); for (int k = 0; k < 100 && !OpenClipboard(w); ++k) Sleep(10); has = true; auto menu = [] { return FindWindowA("#32768", nullptr) != nullptr; }; for (int k = 0; k < 3000 && !menu(); ++k) Sleep(1); for (int k = 0; k < 3000 && menu(); ++k) Sleep(1); Sleep(150); CloseClipboard(); DestroyWindow(w);
+              for (int k = 0; k < 50; ++k) { if (const HWND m = FindWindowA("#32770", nullptr)) PostMessageA(m, WM_CLOSE, 0, 0); Sleep(10); } }); while (!has) Sleep(1); return t; }; // a message that says what went wrong goes again, or the test would wait for a hand
           setp("Filter Cutoff", .3f); const int before = getp(cut);
-          for (int k = 0; k < kCats + 6; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); rclick(e, 414, 36); // the quick menu: Init, the categories, My presets, Test Pads, Share, Share category, Copy
+          for (int k = 0; k < kCats + 6; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); std::thread first = busy(); rclick(e, 414, 36); first.join(); // the quick menu: Init, the categories, My presets, Test Pads, Share, Share category, Copy
           std::string clip; if (OpenClipboard(nullptr)) { if (HANDLE hc = GetClipboardData(CF_UNICODETEXT)) { const wchar_t* p = (const wchar_t*)GlobalLock(hc); for (; p && *p; ++p) clip += (char)*p; GlobalUnlock(hc); } CloseClipboard(); }
           setp("Filter Cutoff", .8f);
-          for (int k = 0; k < kCats + 7; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 500, 36); // ... Paste, from the arrow beside the name
-          printf("      preset text with two waves from files: %zu characters\n", clip.size()); check(clip.rfind("TapparSAW:", 0) == 0 && clip.size() < 4000 && getp(cut) == before, "a preset goes out as text and comes back from it"); }
+          for (int k = 0; k < kCats + 7; ++k) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); std::thread again = busy(); click(e, 500, 36); again.join(); // ... Paste, from the arrow beside the name
+          printf("      preset text with two waves from files: %zu characters\n", clip.size()); check(clip.rfind("TapparSAW:", 0) == 0 && clip.size() < 4000 && getp(cut) == before, "a preset goes out as text and comes back from it, also while another program looks into the clipboard"); }
         { // a whole category in one file, as a friend would send it
           IStream* t2; CreateStreamOnHGlobal(nullptr, TRUE, &t2); setp("Filter Cutoff", .25f); const int want = getp(cut); plug->SaveRestoreState(t2, TRUE); HGLOBAL g2; GetHGlobalFromStream(t2, &g2); const char* r2 = (const char*)GlobalLock(g2); int n2; memcpy(&n2, r2, 4); const std::string state(r2 + 4, n2); GlobalUnlock(g2); t2->Release();
           auto u32 = [](uint32_t v) { return std::string((const char*)&v, 4); }; auto txt = [](const std::string& x) { const uint16_t n = (uint16_t)x.size(); return std::string((const char*)&n, 2) + x; };

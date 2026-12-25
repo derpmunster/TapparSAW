@@ -1149,7 +1149,7 @@ for g in list(GROOVES):
         if not v: continue
         n = 4096 + num * 8 + k; label = LABELS[k]
         full = name + " " + label
-        assert len(full) < 48, full # Pattern::name. 1.1.0: until then a long name lost its last letters ("Techno Monday Machi Ghost notes")
+        assert len(full) < 48, full # Pattern::name. 1.0.15: until then a long name lost its last letters ("Techno Monday Machi Ghost notes")
         v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
         if num in FILLWIN and k not in (3, 5): v = restore_window(v, parts, kit, steps, swing, bpm, FILLWIN[num]) # 1.0.12: the family's fill stays clean
         if kit < 12 or kit >= 20: v = {p: r for p, r in make_room(v, parts, kit, steps, swing, bpm).items() if hits(r)}
@@ -1268,7 +1268,7 @@ for g in list(GROOVES):
         if k == 0 and base == 0: continue # a machine groove is tight already
         n = 16384 + num * 16 + k; label = "Ride bell" if k == 5 and kit == 21 else LABELS2[k]
         full = name + " " + label
-        assert len(full) < 48, full # Pattern::name. 1.1.0: until then a long name lost its last letters ("Techno Monday Machi Ghost notes")
+        assert len(full) < 48, full # Pattern::name. 1.0.15: until then a long name lost its last letters ("Techno Monday Machi Ghost notes")
         v = {p: s for p, s in one_hand(kit, v, parts).items() if hits(s)}
         if num in FILLWIN: v = restore_window(v, parts, kit, steps, swing, bpm, FILLWIN[num]) # 1.0.12
         if kit < 12 or kit >= 20: v = {p: r for p, r in make_room(v, parts, kit, steps, swing, bpm).items() if hits(r)}
@@ -2026,7 +2026,18 @@ def main():
         a = list(P["hat16"]) if P and "hat16" in P else [P["hat"][i % 4] * P["beat"][i // 4] for i in range(16)] if P else [HAND[i % 4] for i in range(16)]
         acc.append("    {%s}," % ", ".join("%.3ff" % (x / max(a)) for x in a)); jit.append("%.3ff" % (P["jit"] if P else .1))
     out += ["// 1.0.13 (B6): a sixteenth's strength in the bar as each kit's player plays it (Flair's notes follow it), and how much a stroke varies.",
-            "constexpr float kPlayerAccent[%d][16] = {" % len(KITPADS)] + acc + ["};", "constexpr float kPlayerJitter[%d] = {%s};" % (len(KITPADS), ", ".join(jit)), "} // namespace nb", ""]
+            "constexpr float kPlayerAccent[%d][16] = {" % len(KITPADS)] + acc + ["};", "constexpr float kPlayerJitter[%d] = {%s};" % (len(KITPADS), ", ".join(jit))]
+    # 1.0.15: what each pad of a kit is to Flair (the groups of Kit.h's tuneGroupOf, by role and name): its kicks, 808s and subs; its snares, claps
+    # and rims; and every drum an extra note may fall on. Cymbals, rides, risers and effects are in none of them. A groove knows its own kit, so
+    # what Flair deals doesn't change when somebody moves a pad to another tuning knob
+    def group(role, name):
+        if role == "kick": return "kick"
+        if role in ("snare", "clap") or name.startswith(("Side Stick", "Cross Stick", "Rim", "Brush Rim")): return "snare"
+        return "drum" if role in ("hat", "ohat", "tom", "perc") else ""
+    masks = lambda *kinds: ", ".join("0x%xull" % sum(1 << i for i, q in enumerate(pads) if q[0] and group(q[1], q[0]) in kinds) for _, _, pads in KITPADS)
+    out += ["// 1.0.15: the pads of each kit as Flair sees them, a bit for each: its kicks, its snares and claps, and all drums that an extra note may fall on.",
+            "constexpr uint64_t kKicksOf[%d] = {%s};" % (len(KITPADS), masks("kick")), "constexpr uint64_t kSnaresOf[%d] = {%s};" % (len(KITPADS), masks("snare")),
+            "constexpr uint64_t kDrumsOf[%d] = {%s};" % (len(KITPADS), masks("snare", "drum")), "} // namespace nb", ""]
     open(os.path.join(here, "..", "engine", "Grooves.h"), "w").write("\n".join(out))
     print("%d grooves" % len(GROOVES))
 

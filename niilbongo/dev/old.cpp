@@ -2,9 +2,9 @@
 //   old make <folder>   writes six projects of every kit: as it is, with an FX state and a low AGGRO, with a high AGGRO and another master section, with
 //                       pads, layers and host knobs turned at random
 //   old play <folder>   opens them and prints one line for each sound: every pad at two strengths, held and short; the pads of two of the six kinds at
-//                       96 kHz (since 1.1.0 a new kit sounds up there as it does at 48 kHz, and an old one as it did); and one long session with notes
+//                       96 kHz (since 1.0.15 a new kit sounds up there as it does at 48 kHz, and an old one as it did); and one long session with notes
 //                       that come and go, on nine outputs. After every few notes the project is saved, opened again, and a knob, the FX state or AGGRO
-//                       is another. (Not while something rings: since 1.1.0 a setting that changes then goes over in 5 ms.) The number is made of all
+//                       is another. (Not while something rings: since 1.0.15 a setting that changes then goes over in 5 ms.) The number is made of all
 //                       samples
 #include <atomic>
 #include <cstdio>

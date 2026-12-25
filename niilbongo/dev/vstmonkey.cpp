@@ -184,7 +184,7 @@ int main(int argc, char** argv) {
     seed = argc > 1 ? (uint32_t)std::strtoul(argv[1], nullptr, 10) : 1; const long steps = argc > 2 ? std::atol(argv[2]) : 3000; home = argc > 3 ? argv[3] : "/tmp/niilbongo-monkey/home"; two = argc > 4 && !std::strcmp(argv[4], "two"); simple = seed % 4 == 3; g.seed(seed);
     filesOnTheDesk(); putIn(); show(); std::thread other; if (two) other = std::thread([] { g.seed(seed + 1000); while (!done) { mixer(); std::this_thread::sleep_for(std::chrono::microseconds(100)); } }); // a sound card leaves room between two blocks
     for (; step < steps && faults < 3; ++step) { act(); Drums& d = drums(); if (two) { std::lock_guard<std::mutex> l(d.edit); if (!sane(d.kit)) { fault("a knob is out of its range"); break; } continue; }
-        if (!d.edit.try_lock()) { fault("the lock was not given back"); break; } d.edit.unlock(); if (!sane(d.kit)) { fault("a knob is out of its range"); plug->setParamNormalized(kKitParam, .5); } same("after this step");
+        if (!d.edit.try_lock()) { fault("the lock was not given back"); break; } d.edit.unlock(); if (!sane(d.kit)) { fault("a knob is out of its range"); plug->setParamNormalized(kKitParam, .5); } same("after this step"); grooveKept(d);
         for (auto& o : begun) if (o.second) { char t[120]; std::snprintf(t, sizeof t, "the host was not told that an edit of %s ended", paramName(pid(o.first)).c_str()); fault(t); o.second = 0; } }
     done = true; if (other.joinable()) other.join(); if (full) { full = false; disk(false); } note("the end"); takeOut(); if (menus) fault("a menu of the host was never given back");
     std::printf("seed %u: %ld steps, %ld blocks, %ld notes, %ld drawing calls, %d faults\n", seed, step, blocks, notes, Gdiplus::drawn, faults); return faults != 0;

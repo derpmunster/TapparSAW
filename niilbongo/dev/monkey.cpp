@@ -19,7 +19,7 @@ struct Host : DrumHost {
 } host;
 static DrumPanel* panel = nullptr;
 
-static void asItPlays(const fs::path& f) { // 1.1.0: a pad that is dragged out sounds as it plays, its echo in the song's tempo
+static void asItPlays(const fs::path& f) { // 1.0.15: a pad that is dragged out sounds as it plays, its echo in the song's tempo
     if (f.extension() != ".wav") return; Drums& d = *host.d; const auto k = std::make_unique<Kit>(d.kit); const auto file = readFile(f.u8string(), 64u << 20); bool same = false;
     for (int i = 0; i < kPads && !same; ++i) if (!k->pad[i].empty() && f.stem().u8string().rfind(safeName((std::string(k->name) + " - " + k->pad[i].name).c_str()), 0) == 0) same = file == wavOf(renderPad(*k, i, 1, 48000, 12, d.tempo()), 48000);
     if (!same) fault("a pad that is dragged out doesn't sound as it plays");
@@ -114,7 +114,7 @@ int main(int argc, char** argv) {
     dragged = asItPlays; between = meddle; looked = library; panel = DrumPanel::create(nullptr, host); Paper::last->paint();
     for (; step < steps && faults < 3; ++step) { act(); if (!panel) { panel = DrumPanel::create(nullptr, host); Paper::last->paint(); }
         library();
-        if (!host.d->edit.try_lock()) { fault("the lock was not given back"); break; } host.d->edit.unlock(); if (!sane(host.d->kit)) { fault("a knob is out of its range"); switchKit(*host.d, factoryKit(0)); }
+        if (!host.d->edit.try_lock()) { fault("the lock was not given back"); break; } host.d->edit.unlock(); if (!sane(host.d->kit)) { fault("a knob is out of its range"); switchKit(*host.d, factoryKit(0)); } grooveKept(*host.d);
         if (!host.d->isReady()) { fault("the sound has a cinematic hit or the hall to play, and its engine isn't made yet"); host.d->makeReady(); }
         for (auto& o : host.open) if (o.second) { char t[90]; std::snprintf(t, sizeof t, "the host was not told that an edit of %s ended", paramName(o.first).c_str()); fault(t); o.second = 0; } }
     panel->destroy(); if (full) { full = false; disk(false); } std::printf("seed %u: %ld steps, %ld drawing calls, %d faults\n", seed, step, Gdiplus::drawn, faults); return faults != 0;

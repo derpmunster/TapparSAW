@@ -101,7 +101,7 @@ else()
   add_executable(NBFakeHost tests/FakeHost.cpp)
   target_include_directories(NBFakeHost PRIVATE ${R}/third_party/flsdk ${R})
   target_link_libraries(NBFakeHost PRIVATE gdi32 user32 ole32 shell32 advapi32)
-  if(MSVC) # 1.1.0: the same as the engine test. The kits in its long main() ask for more than 2 MB when each has its own room
+  if(MSVC) # 1.0.15: the same as the engine test. The kits in its long main() ask for more than 2 MB when each has its own room
     target_link_options(NBFakeHost PRIVATE /STACK:16777216)
   endif()
   add_test(NAME niilbongo_fl_plugin COMMAND NBFakeHost $<TARGET_FILE:nb_fl>)

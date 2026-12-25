@@ -24,7 +24,7 @@ static TFruityPlugInfo gInfo;  // filled in at run time: the SDK packs it to 4 b
 static TFruityPlugInfo* plugInfo() {
     gInfo.SDKVersion = CurrentSDKVersion;
     gInfo.LongName = gInfo.ShortName = (char*)"NiilBongo";
-    // 1.1.0. FPF_MIDIOut: FL tells the plugin when its channel's volume, panning or pitch turns (FPE_MIDI_Vol and so on); NiilBongo sends no MIDI.
+    // 1.0.15. FPF_MIDIOut: FL tells the plugin when its channel's volume, panning or pitch turns (FPE_MIDI_Vol and so on); NiilBongo sends no MIDI.
     // FPF_CantSmartDisable: FL's Smart disable stops asking a plugin for sound while it gets no notes, and a groove that NiilBongo plays by
     // itself, or a click on a pad, would stay silent. While it is silent NiilBongo costs next to nothing anyway.
     gInfo.Flags = FPF_Type_FullGen | FPF_MIDIOut | FPF_CantSmartDisable;
@@ -133,12 +133,12 @@ public:
     void _stdcall NewTick() override {}
     void _stdcall MIDITick() override {}
     void _stdcall MIDIIn(int& msg) override { // status, number, value, port. A program change (a controller's program buttons) picks a kit in the menu's order
-        if ((msg & 0xF0) == 0xB0 && (msg >> 8 & 127) == 120) d.panic(); // 1.1.0: a controller's panic button. FL ends its own notes, but it knows nothing of a groove on Play, a pad struck in the window and what still rings
+        if ((msg & 0xF0) == 0xB0 && (msg >> 8 & 127) == 120) d.panic(); // 1.0.15: a controller's panic button. FL ends its own notes, but it knows nothing of a groove on Play, a pad struck in the window and what still rings
         if ((msg & 0xF0) != 0xC0) return;
         FLDrums* none = nullptr; gActive.compare_exchange_strong(none, this); if (gActive != this) return;
         usePreset((msg >> 8 & 127) % kNumFactoryKits);
     }
-    void usePreset(int place) { const Kit k = factoryKit(kitAt(place)); switchKit(d, k); kitChanged(); stateChanged(); char s[64]; std::snprintf(s, sizeof s, "Kit: %s", k.name); fl->OnHint(HostTag, s); } // 1.1.0: FL's hint bar names the kit, also with the window closed
+    void usePreset(int place) { const Kit k = factoryKit(kitAt(place)); switchKit(d, k); kitChanged(); stateChanged(); char s[64]; std::snprintf(s, sizeof s, "Kit: %s", k.name); fl->OnHint(HostTag, s); } // 1.0.15: FL's hint bar names the kit, also with the window closed
     void _stdcall MsgIn(intptr_t) override {}
     int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }
     void _stdcall OutputVoice_Kill(TVoiceHandle) override {}
@@ -161,7 +161,7 @@ public:
     void edit(int p, float n) override { d.set(p, n); fl->OnParamChanged(HostTag, p, toInt(p)); hint(p); if (p == kFxParam) kitChanged(); } // 1.0.8: a state moves the master's and the pads' knobs too
     void stateChanged() override { fl->Dispatcher(HostTag, FHD_SetDirty, 0, 0); tellNames(); }
     void kitChanged() override { for (int p = 0; p < kNumParams; ++p) fl->OnParamChanged(HostTag, p, toInt(p)); tellNames(); }
-    void tellNames() { if (names.changed(d)) fl->Dispatcher(HostTag, FHD_NamesChanged, 0, FPN_Semitone); } // 1.1.0: until then FL heard of another kit picked here, but not of a pad that was renamed or given another note
+    void tellNames() { if (names.changed(d)) fl->Dispatcher(HostTag, FHD_NamesChanged, 0, FPN_Semitone); } // 1.0.15: until then FL heard of another kit picked here, but not of a pad that was renamed or given another note
     void resized(int, int) override { fl->Dispatcher(HostTag, FHD_EditorResized, 0, 0); }
     bool paramMenu(int p, PanelWindow& w, int x, int y) override { // FL's own entries: automation clip, link to controller, ...
         std::vector<MenuItem> menu;
@@ -195,7 +195,7 @@ private:
     // from 100 up was a full hit and soft ones were far too soft. A project from then keeps the strengths it was made with.
     static float velocityOf(float level) { return std::clamp(std::log1p(10 * std::max(level, 0.f)) / (1.28f * std::log(11.f)), 0.f, 1.f); }
     float strengthOf(float level) const { return oldStrengths ? std::clamp(level, 0.f, 1.f) : velocityOf(level); }
-    // 1.1.0: the volume, panning and pitch of NiilBongo's channel in FL. FL leaves them to the plugin: a voice's FinalLevels are its InitLevels
+    // 1.0.15: the volume, panning and pitch of NiilBongo's channel in FL. FL leaves them to the plugin: a voice's FinalLevels are its InitLevels
     // with the channel's knobs in them, kept up to date while the voice lives, and events tell of the knobs when no voice does (NiilBongo's own
     // groove). Volume and panning turn the finished sound, after the limiter, on every mixer track a pad goes to; pitch tunes the hits that follow.
     // Knobs at rest change no sample: FL's volume knob stands at 78 % by default, and that is a gain of 1 here.
@@ -242,7 +242,7 @@ private:
     struct Live { intptr_t tag = 0; TVoiceHandle handle = 0; int note = -1; bool released = false; const TVoiceParams* levels = nullptr; /* FL keeps them up to date until the voice is killed */ uint32_t hit = 0; /* what it struck, see Drums::tapNote */ }; Live live[kLive]; intptr_t serial = 0; // FL's voices that wait to be let go; handle 0 = free
     bool lowNotes = false; // a project from 1.0.13 or older: its notes five octaves under the pads still play (noteOf)
     bool oldStrengths = false; // and its velocities are read as they were then (strengthOf)
-    bool deafToKnobs = false;  // a project from before 1.1.0, whose channel's knobs did nothing: they still don't (Knobs)
+    bool deafToKnobs = false;  // a project from before 1.0.15, whose channel's knobs did nothing: they still don't (Knobs)
     KeyNames names; // the pads' names as FL was told last
     Drums d;
     struct Init { Init(FLDrums& f) { for (int i = 0; i < kOutputs * 2; ++i) f.outs[i] = f.buf[i]; } } init{*this};

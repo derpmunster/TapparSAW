@@ -53,7 +53,7 @@ int main() {
     const int moved = differ(quiet, hit), left = differ(quiet, after); printf("      pixels changed right after key Z: %d, three seconds later: %d\n", moved, left);
     check(moved > 200 && left < moved / 4, "key Z plays the first pad: it lights up and the meter moves, and both settle");
 
-    // 1.1.0: Alt pressed and let go alone. Windows then waited for the letter of a menu and swallowed the next key, and with it the next note. (Wine does not wait: only on a real Windows does this fail without the line for SC_KEYMENU in Standalone.cpp)
+    // 1.0.15: Alt pressed and let go alone. Windows then waited for the letter of a menu and swallowed the next key, and with it the next note. (Wine does not wait: only on a real Windows does this fail without the line for SC_KEYMENU in Standalone.cpp)
     PostMessageW(panel, WM_SYSKEYDOWN, VK_MENU, 0x38 << 16 | 1 | 1 << 29); PostMessageW(panel, WM_SYSKEYUP, VK_MENU, (LPARAM)(0x38 << 16 | 1 | 3u << 30)); Sleep(400);
     const auto still = picture(w); key(panel, 0x2C, true); Sleep(120); const int lit = differ(still, picture(w)); key(panel, 0x2C, false); Sleep(3000); printf("      pixels changed by Z after the Alt key: %d\n", lit); check(lit > 200, "a note right after the Alt key plays");
 
@@ -74,7 +74,7 @@ int main() {
     const auto d = saved(); const std::string name = d.size() > 48 ? std::string(d.data() + 16, strnlen(d.data() + 16, 32)) : ""; printf("      kept: \"%s\"\n", name.c_str());
     check(closed && d.size() > 48 && !memcmp(d.data(), "NBGO", 4) && name == "Techno", "it closes and keeps the kit you were playing");
     app = start(); w = find(15000); Sleep(1500); check(w != nullptr, "and opens again with it");
-    if (w) PostMessageW(w, WM_CLOSE, 0, 0); Sleep(100); PROCESS_INFORMATION next = start(); WaitForSingleObject(app.hProcess, 10000); // 1.1.0
+    if (w) PostMessageW(w, WM_CLOSE, 0, 0); Sleep(100); PROCESS_INFORMATION next = start(); WaitForSingleObject(app.hProcess, 10000); // 1.0.15
     check(WaitForSingleObject(next.hProcess, 4000) == WAIT_TIMEOUT && count() == 1, "closed and started again at once, it opens too"); if ((w = find(1000))) PostMessageW(w, WM_CLOSE, 0, 0); WaitForSingleObject(next.hProcess, 10000);
     printf("%d failed\n", bad); return bad;
 }

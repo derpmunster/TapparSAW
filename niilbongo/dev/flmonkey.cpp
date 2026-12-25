@@ -151,7 +151,7 @@ int main(int argc, char** argv) {
     std::thread other; if (two) other = std::thread([] { g.seed(seed + 1000); while (!done) mixer(); });
     for (; step < steps && faults < 3; ++step) { act();
         for (TFruityPlug* p : plugs) { Drums& d = drums(p); if (two) { std::lock_guard<std::mutex> l(d.edit); if (!sane(d.kit)) fault("a knob is out of its range"); continue; }
-            if (!d.edit.try_lock()) { fault("the lock was not given back"); faults = 3; break; } d.edit.unlock(); if (!sane(d.kit)) { fault("a knob is out of its range"); switchKit(d, factoryKit(0)); }
+            if (!d.edit.try_lock()) { fault("the lock was not given back"); faults = 3; break; } d.edit.unlock(); if (!sane(d.kit)) { fault("a knob is out of its range"); switchKit(d, factoryKit(0)); } grooveKept(d);
             Roll& r = rolls[p->HostTag]; for (int k = 0; k < 128; ++k) if (r.name[k] != keyName(d.kit, k)) { char t[160]; std::snprintf(t, sizeof t, "FL's piano roll shows \"%s\" on key %d, and it is \"%s\"", r.name[k].c_str(), k, keyName(d.kit, k)); fault(t); r.read(); break; } } }
     done = true; if (other.joinable()) other.join(); if (full) { full = false; disk(false); }
     note("the end: every note is let go"); { Mix l(mix); for (auto& n : notes) if (!n.second.let) { n.second.let = true; n.second.of->Voice_Release(n.second.handle); } } sound(); sound(); if (!notes.empty()) { char t[80]; std::snprintf(t, sizeof t, "%d voices were never given back to FL", (int)notes.size()); fault(t); }

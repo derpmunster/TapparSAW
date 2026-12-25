@@ -1,14 +1,15 @@
 NiilBongo @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
-**New since 1.0.11** (1.0.12 and 1.0.13 were never released)
-- **In FL Studio:** every pad plays on the key that shows its name, as hard as the note's velocity says. A groove sent to the piano roll plays there as it does in NiilBongo, with the velocity and the pan of every note, and loops without a gap. A new Track button, on every page, sends a pad to its own mixer track.
-- **Sounds:** 71 new cymbals, nine toms in every drum kit, hand drums played by hands, percussion that sounds more like wood, skin and metal, and a new reverb.
-- **Knobs:** Note/Noise takes any pad from a clear note to noise, and five knobs tune the kicks, the snares, the hats, the toms and the percussion.
-- **Mixes:** dry electronic kits, and new Room, Mix and Big settings.
-- **Grooves:** 3,988 of them, played more like drummers play, with fills like real ones. The MIDI files in the download have the same feel now.
-- **Window and installing:** a new look, and installers for Windows and Mac. On a Mac, values and names can be typed now.
-- **Your sounds:** a sound you drag out of the window, and a kit you export as WAV files, stay in Documents as they are. No later one takes their place, so a song keeps what it has. The Windows app lets you drag sounds and grooves out now, too.
-- **In other music programs (VST3):** your own kit stays in when you open a project, a pad you click is heard after a long silence too, and grooves and the echo follow the song also in programs that hand over its tempo and place only when a plugin asks for them.
+**New since 1.0.14**
+- **In FL Studio:** the Volume, Panning and Pitch knobs of NiilBongo's channel work, by hand and by automation. Stop no longer clicks, and a renamed pad has its new name in the piano roll at once.
+- **The pads' knobs:** Room and Echo work on a dry kit, Pitch moves the whole pad with its noise, and Swell fades in every pad. Ctrl and a drag turns a knob in fine steps, Alt+click or the middle mouse button sets it back.
+- **Grooves:** Flair's pauses have four steps, its fills and extra notes fit every kit, a waltz too, and Humanize at 0 % puts a groove exactly on the grid.
+- **Sound:** about half the processor time with the same sound, the same sound at every sample rate, long echoes after a single hit, and no click when a setting jumps. A note ends only its own hit.
+- **The window:** it comes back as you left it, with its steps of Undo and Redo. A pad can be copied from one NiilBongo to another, and after typing a value the space bar plays your song again. Your own kits and sounds are never replaced without a question.
+- **In other music programs (VST3):** automation plays as you drew it, With song follows a loop exactly, and the piano roll can show the pads' names.
+- **The Windows app:** it finds its sound output and MIDI keyboards again after sleep, or after another program had them.
+
+The kits and grooves sound as in 1.0.14, and your projects sound as they did. If you come from an older version: [1.0.14](https://github.com/derpmunster/TapparSAW/releases/tag/niilbongo-v1.0.14) brought new cymbals, nine toms in every drum kit, a new reverb, 3,988 grooves and a new look.
 
 The user's guide lists every change under New in @V@.
 

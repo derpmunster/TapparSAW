@@ -4026,4 +4026,8 @@ constexpr float kPlayerAccent[23][16] = {
     {1.000f, 0.720f, 0.800f, 0.720f, 0.950f, 0.684f, 0.760f, 0.684f, 0.980f, 0.706f, 0.784f, 0.706f, 0.940f, 0.677f, 0.752f, 0.677f},
 };
 constexpr float kPlayerJitter[23] = {0.060f, 0.000f, 0.000f, 0.040f, 0.060f, 0.070f, 0.000f, 0.000f, 0.000f, 0.050f, 0.070f, 0.100f, 0.100f, 0.100f, 0.100f, 0.100f, 0.100f, 0.100f, 0.100f, 0.100f, 0.060f, 0.060f, 0.030f};
+// 1.0.15: the pads of each kit as Flair sees them, a bit for each: its kicks, its snares and claps, and all drums that an extra note may fall on.
+constexpr uint64_t kKicksOf[23] = {0x30000001ull, 0x20030001ull, 0x4800001ull, 0x400c0001ull, 0x20010001ull, 0x30001ull, 0x10070001ull, 0x4000001ull, 0x21000001ull, 0x80010001ull, 0x10010001ull, 0x20010001ull, 0xc0000ull, 0x1008009ull, 0xc00281ull, 0x40800b0ull, 0x3ull, 0x42005ull, 0x60ull, 0x80c00ull, 0x1ull, 0x1000001ull, 0x30001ull};
+constexpr uint64_t kSnaresOf[23] = {0xc0001eull, 0x500001eull, 0x2003001eull, 0x2083001eull, 0x16001eull, 0x900c001eull, 0x20c0001eull, 0x211001eull, 0xc00001eull, 0x2206001eull, 0x4106001eull, 0x5006001eull, 0x0ull, 0x40000ull, 0xc000ull, 0x0ull, 0x100030ull, 0x400300ull, 0x0ull, 0x42000ull, 0x1eull, 0x3ff083c001eull, 0x300001eull};
+constexpr uint64_t kDrumsOf[23] = {0x747ff5ffeull, 0x717bc5ffeull, 0x7712f5ffeull, 0x723d35ffeull, 0x71e765ffeull, 0x7dbfc5ffeull, 0x727f85ffeull, 0x732ff5ffeull, 0x79e9f5ffeull, 0x777ee5ffeull, 0x767ee5ffeull, 0x7df865ffeull, 0x3f7fe3ffffull, 0xffeff7ff6ull, 0xf3f3ff57eull, 0x73bf77f4full, 0x73ffffc3cull, 0x7f95bdaull, 0xfebf1full, 0x70037e3f0ull, 0x7ff545ffeull, 0x71fff3e3c5ffeull, 0x77f005ffeull};
 } // namespace nb

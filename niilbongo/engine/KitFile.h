@@ -11,7 +11,7 @@ namespace fs = std::filesystem;
 // 1.0.8: a kit with its four FX states after it. Versions before 1.0.8 read the kit and leave the rest.
 inline std::vector<uint8_t> saveKitAll(const Kit& k) { auto o = saveKit(k); putRest(o, k); return o; } // 1.0.11: and the Touch knobs, 1.0.13: and the tuning knobs and AGGRO's levels
 inline bool loadKitAll(Kit& out, const uint8_t* d, size_t size, int* newer = nullptr) { size_t used = 0; Kit k; if (!loadKit(k, d, size, &used, newer)) return false; getRest(k, d + used, size - used); out = k; return true; }
-// A whole file, or what was there before (1.1.0): it is written beside the old one and then takes its place. Until then a
+// A whole file, or what was there before (1.0.15): it is written beside the old one and then takes its place. Until then a
 // disk that was full emptied the kit that was being saved again, and the last bytes could be missing without a word
 inline bool writeFile(const fs::path& path, const std::vector<uint8_t>& d) {
     auto put = [&](const fs::path& p) { std::ofstream f(p, std::ios::binary); if (!f) return false; f.write((const char*)d.data(), (std::streamsize)d.size()); f.close(); return !f.fail(); };
@@ -128,8 +128,8 @@ inline bool padFromText(const std::string& text, Pad& out, int* newer = nullptr)
     const size_t at = text.find("NIILPAD:"); if (at == std::string::npos) return false;
     Kit k; if (!kitFromText("NIILBONGO:" + text.substr(at + 8), k, newer) || k.pad[0].layers() == 0) return false; out = k.pad[0]; return true;
 }
-// ---- a file of yours is never replaced by accident (1.1.0) ----
-// Until 1.1.0 a kit or a sound that was saved, shared or dropped on the window took the place of any other that had its name, without a word: every kit has a pad called Kick.
+// ---- a file of yours is never replaced by accident (1.0.15) ----
+// Until 1.0.15 a kit or a sound that was saved, shared or dropped on the window took the place of any other that had its name, without a word: every kit has a pad called Kick.
 // Does another kit, or another sound (as padAsKit makes it), have this path?
 inline bool taken(const std::string& path, const Kit& k) { std::error_code ec; if (!fs::exists(fs::u8path(path), ec)) return false; const auto old = std::make_unique<Kit>(); return !loadKitFile(path, *old) || saveKitAll(*old) != saveKitAll(k); }
 // The first of "House", "House (2)", "House (3)"... that is not taken, in at most `most` bytes; "" if there is none

@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
           const bool open = box(); if (open) [box() setStringValue:[NSString stringWithUTF8String:text]]; click(tabAt(2).x, tabAt(2).y); return open; };
       const PadFx was = d.kit.pad[2].fx; const bool pan = type(1, "30% left"), cutoff = type(8, "1,5"); const PadFx now = d.kit.pad[2].fx; type(8, "450");
       check(pan && cutoff && std::fabs(now.pan + .3f) < 1e-4f && std::fabs(now.cutoff - 1500) < 1 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < .5f, "values typed into knobs are read as the knobs show them, with a point or a comma"); d.kit.pad[2].fx = was; }
-    { // 1.1.0: a hand on a knob, as FL Studio's own knobs take it. Command and a drag for fine steps, Option and a click or the middle button to set it back; Command and a click still opens the box
+    { // 1.0.15: a hand on a knob, as FL Studio's own knobs take it. Command and a drag for fine steps, Option and a click or the middle button to set it back; Command and a click still opens the box
       const PadFx was = d.kit.pad[2].fx; const NSPoint k = knobAt(1); float& pan = d.kit.pad[2].fx.pan; auto drag = [&](NSUInteger first, NSUInteger second) { pan = 0; [v mouseDown:ev(NSLeftMouseDown, k.x, k.y, first, 1)]; for (int i = 1; i <= 34; ++i) [v mouseDragged:ev(NSLeftMouseDragged, k.x, k.y - i, i <= 17 ? first : second, 1)]; [v mouseUp:ev(NSLeftMouseUp, k.x, k.y - 34, second, 1)]; return box() ? 9 : pan; };
       const float plain = drag(0, 0), command = drag(NSCommandKeyMask, NSCommandKeyMask), shift = drag(NSShiftKeyMask, NSShiftKeyMask), late = drag(0, NSShiftKeyMask), early = drag(NSCommandKeyMask, 0); printf("      a drag of 34 points: %.3f, with Command %.3f, with Shift %.3f, with Shift from the middle %.3f, with Command to the middle %.3f\n", plain, command, shift, late, early);
       check(std::fabs(plain - .4f) < .004f && std::fabs(command - .0667f) < .004f && std::fabs(shift - .0667f) < .004f && std::fabs(late - .2333f) < .004f && std::fabs(early - .2333f) < .004f, "a knob follows the hand: Shift or Command is six times finer, also from the middle of a drag, and nothing jumps");
@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
       check(one && stays && !box() && std::fabs(typed - 450) < .5f, "a value can be typed over the old one, and Return takes it");
       const bool two = open() && waits(); put("9000", @selector(cancelOperation:)); check(two && !box() && d.kit.pad[2].fx.cutoff == typed, "and Esc leaves it as it was");
       click(520, 86); const bool three = box() && waits(); put("Hyv\xC3\xA4 rumpu", @selector(insertNewline:)); check(three && !box() && !std::strcmp(d.kit.pad[2].name, "Hyv\xC3\xA4 rumpu"), "a name can be typed for a pad"); d.kit.pad[2] = was; }
-    { // 1.1.0: the computer's keys are the host's. A box borrows them and gives them back to whoever had them
+    { // 1.0.15: the computer's keys are the host's. A box borrows them and gives them back to whoever had them
       const Pad was = d.kit.pad[2]; HostKeys* host = [[HostKeys alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)]; HostKeys* other = [[HostKeys alloc] initWithFrame:NSMakeRect(20, 0, 10, 10)]; [[w contentView] addSubview:host]; [[w contentView] addSubview:other];
       auto type = [&] { [w makeFirstResponder:host]; [v mouseDown:ev(NSLeftMouseDown, knobAt(8).x, knobAt(8).y, NSCommandKeyMask, 1)]; [v mouseUp:ev(NSLeftMouseUp, knobAt(8).x, knobAt(8).y, NSCommandKeyMask, 1)]; pump(.2); return box() && [box() currentEditor] && [w firstResponder] == [box() currentEditor]; };
       auto with = [&](id one) { pump(.1); return !box() && [w firstResponder] == one; };
@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
       ok = type(); [host removeFromSuperview]; [host release]; click(6, 300); ok &= with(w); check(ok, "nobody gets them if that view has gone meanwhile"); [other removeFromSuperview]; [other release]; d.kit.pad[2] = was; }
     { const Pad was = d.kit.pad[2]; d.kit.pad[2].fx.cutoff = 450; Wheel* turn = [Wheel new]; turn->at = [v convertPoint:knobAt(8) toView:nil]; turn->dy = 1; [v scrollWheel:(NSEvent*)turn]; const float up = d.kit.pad[2].fx.cutoff; turn->dy = -1; [v scrollWheel:(NSEvent*)turn];
       check(up > 455 && std::fabs(d.kit.pad[2].fx.cutoff - 450) < 1, "the wheel turns the knob under it, up and down");
-      // 1.1.0: what macOS makes of a wheel and a trackpad
+      // 1.0.15: what macOS makes of a wheel and a trackpad
       const SoundField& f = kPadFields[5]; auto by = [&](float dy, float dx) { d.kit.pad[2].fx.cutoff = 1000; turn->dy = dy; turn->dx = dx; [v scrollWheel:(NSEvent*)turn]; return toNorm(f, d.kit.pad[2].fx.cutoff) - toNorm(f, 1000); }; // how far the knob goes, of its whole way
       const float whole = by(1, 0), sideways = by(0, 1); turn->held = NSShiftKeyMask; const float fine = by(0, 1), back = by(0, -1); turn->held = 0; turn->natural = YES; const float mouse = by(-1, 0); turn->soft = YES; const float fingers = by(-5, 0); turn->natural = NO; const float plain = by(5, 0); turn->rolls = NSEventPhaseChanged; const float rolls = by(5, 0); [turn release];
       printf("      a step of the wheel: %.3f of the knob's way, %.3f with Shift. Natural scrolling: %.3f, a trackpad's fingers %.3f, and %.3f after they have left it\n", whole, fine, mouse, fingers, rolls);

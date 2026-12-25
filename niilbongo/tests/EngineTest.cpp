@@ -4,6 +4,8 @@
 #include <clocale>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
+#include <map>
 #include <new>
 #include <random>
 #include <set>
@@ -20,7 +22,7 @@
 #include <sys/resource.h>
 #endif
 using namespace nb;
-static bool audio = false; static long asked = 0; // 1.1.0: is the audio running, and how often did it ask the system for memory? See the fault hunt's block
+static bool audio = false; static long asked = 0; // 1.0.15: is the audio running, and how often did it ask the system for memory? See the fault hunt's block
 void* operator new(size_t n) { if (audio) ++asked; if (void* p = std::malloc(n ? n : 1)) return p; throw std::bad_alloc(); }
 void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, size_t) noexcept { std::free(p); }
@@ -71,7 +73,7 @@ int main() {
 #ifndef _WIN32
             fs::create_directory_symlink(dir / "nowhere", dir / "Kits" / "0 gone", ec); check(libraryFiles(root + "/Kits", ".niilbongo").size() == 3 && libraryCategories(root + "/Kits").size() == 1, "a link to nowhere among the kits hides nothing"); fs::remove(dir / "Kits" / "0 gone", ec);
 #endif
-            { // 1.1.0: a file is written whole, or the old one stays
+            { // 1.0.15: a file is written whole, or the old one stays
                 const std::string mine = root + "/Mine.niilbongo"; Kit back2; bool kept = saveKitFile(mine, house) && loadKitFile(mine, back2) && saveKit(back2) == saveKit(house); std::ifstream open(fs::u8path(mine), std::ios::binary); open.get();
                 check(kept && saveKitFile(mine, jazz) && loadKitFile(mine, back2) && saveKit(back2) == saveKit(jazz) && !fs::exists(fs::u8path(mine + ".new"), ec), "a kit is saved over an older one, also while another program reads it"); open.close();
 #ifndef _WIN32
@@ -105,7 +107,7 @@ int main() {
         check(each, "every kit has grooves"); check(sane, "every groove plays pads its kit has");
         { bool whole = true; auto p = std::make_unique<Pattern>(); for (const FactoryGroove& g : kFactoryGrooves) { readGroove(g.number, *p); std::string want = g.name; if (g.number >= 4096) for (const FactoryGroove& m : kFactoryGrooves) if (m.number == g.family) want = std::string(m.name) + " " + g.label;
               if (want != g.name || want != p->name) { if (whole) std::printf("      \"%s\" should be \"%s\"\n", p->name, want.c_str()); whole = false; } }
-          check(whole, "and its whole name: a variation has its groove's name and its own (1.1.0)"); }
+          check(whole, "and its whole name: a variation has its groove's name and its own (1.0.15)"); }
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->setGroove(0); } d->setTempo(120);
         const int hits = d->groove.count, lap = (int)(d->groove.steps / 4 * .5 * sr); // samples a time through at 120
         run(*d, sr); check(d->played == 0, "a groove waits for Play");
@@ -346,7 +348,7 @@ int main() {
             check(brushOnly && fillHits > 0, "Flair fills on the brush grooves play brush strokes, no stick snare, toms or crash");
         }
     }
-    { // 1.1.0: the wire brush. Notes that touch are one brush that stays on the head, a gap lifts it, and a jazz drummer has two hands
+    { // 1.0.15: the wire brush. Notes that touch are one brush that stays on the head, a gap lifts it, and a jazz drummer has two hands
         enum { Left = 38, LeftTap = 18, Right = 32 };
         struct Note { int pad; double on, off; float vel; };
         auto play = [&](const std::vector<Note>& notes, double secs, bool overlap, int* most = nullptr) { // overlap: the next key goes down a moment before the last one comes up, as fingers do
@@ -477,7 +479,7 @@ int main() {
         for (auto& t : pans) { float v = -1e9f; if (!parseParam(kNumMaster + PPan, t.first, v, 0) || std::fabs(v - t.second) > 1e-4f) { ++odd; std::printf("      Pan: \"%s\" is %g\n", t.first, v); } }
         for (const char* t : {"", " ", "-", ".", ",", "abc", "left"}) { float v; for (int p : {(int)MVolume, kNumMaster + PPan, kNumMaster + PCutoff, kAggroParam, kTuneParam}) if (parseParam(p, t, v, 0)) { ++odd; std::printf("      %s: \"%s\" is a value\n", paramName(p).c_str(), t); } }
         check(!odd, "typed values are read as people write them");
-        // 1.1.0: whatever a knob shows is what it shows again when that is typed ("1000 Hz" was "1.00 kHz" then), a 0 has no sign, and only a level can be "Off" (a tone knob at -15 dB said it too)
+        // 1.0.15: whatever a knob shows is what it shows again when that is typed ("1000 Hz" was "1.00 kHz" then), a 0 has no sign, and only a level can be "Off" (a tone knob at -15 dB said it too)
         int other = 0; const auto same = [&](const std::string& name, const SoundField& f, auto&& write, auto&& read) { for (int i = 0; i <= 1000; ++i) { const float x = fromNorm(f, i / 1000.f); char a[64], b[64] = ""; float v = 0; write(x, a); if (read(a, v, x)) write(v, b);
             if (std::strcmp(a, b) || (std::strchr("+-", a[0]) && std::strtod(a, nullptr) == 0) || (!std::strcmp(a, "Off") && f.lo > -60 && !f.steps)) if (++other < 6) std::printf("      %s: \"%s\" typed back gives \"%s\"\n", name.c_str(), a, b); } };
         for (int p = 0; p < kNumParams; ++p) if (p < kNumMaster + kPadParams || p >= kAggroParam) same(paramName(p), paramField(p), [p](float x, char* t) { formatParam(p, x, t, 64); }, [p](const char* t, float& v, float shown) { return parseParam(p, t, v, shown); });
@@ -511,7 +513,7 @@ int main() {
         std::memcpy(k.name, times(dots, 16).c_str(), 31); k.name[31] = 0; std::memcpy(k.pad[0].name, times(dots, 12).c_str(), 23); k.pad[0].name[23] = 0; const auto old = saveKitAll(k); // as versions before 1.0.14 cut them
         check(loadKitAll(back, old.data(), old.size()) && back.name == times(dots, 15) && back.pad[0].name == times(dots, 11), "a project that has such a name gets it whole");
     }
-    { // a file of yours is never replaced by accident (1.1.0)
+    { // a file of yours is never replaced by accident (1.0.15)
         std::error_code ec; const fs::path dir = fs::temp_directory_path(ec) / "nb-taken-test"; fs::remove_all(dir, ec); fs::create_directories(dir, ec); const std::string root = dir.u8string() + "/", house = root + "House.niilbongo";
         Kit a = factoryKit(0), b = factoryKit(1); setName(a.name, "House"); setName(b.name, "House"); saveKitFile(house, a); { std::ofstream f(dir / "Broken.niilbongo", std::ios::binary); f << "x"; }
         check(taken(house, b) && !taken(house, a) && !taken(root + "Techno.niilbongo", b) && taken(root + "Broken.niilbongo", a), "a name is taken by another kit, or by a file that can't be read, not by the same kit"); fs::remove_all(dir, ec);
@@ -519,7 +521,7 @@ int main() {
         check(free("House", {}) == "House" && free("House", {"House"}) == "House (2)" && free("House", {"House", "House (2)"}) == "House (3)" && free("House (2)", {"House (2)"}) == "House (3)" && free("Kick (808)", {"Kick (808)"}) == "Kick (808) (2)" && free("(2)", {"(2)"}) == "(2) (2)", "the next kit of a name gets the next number");
         std::string dots; for (int i = 0; i < 15; ++i) dots += "\xC3\xA4"; const std::string cut = free(dots, {dots}); check(cut.size() <= 31 && isText(cut.c_str()) && cut.substr(cut.size() - 4) == " (2)" && freeName("House", 31, [](const std::string&) { return true; }).empty(), "a long name makes room for it by whole letters, and where every number is taken there is none");
     }
-    { // a kit made with a newer version (1.1.0): what this one doesn't have is silent, and is counted, so that the window can say so. The nearest model would be another sound
+    { // a kit made with a newer version (1.0.15): what this one doesn't have is silent, and is counted, so that the window can say so. The nearest model would be another sound
         Kit k = factoryKit(0); for (int i = 0; i < 6; ++i) for (int l = 1; l < kLayers; ++l) k.pad[i].layer[l].on = 0; const Kit was = k; auto one = [&](int i) -> Sound& { Sound& s = k.pad[i].layer[0]; s.on = 1; return s; };
         one(0).model = kNumModels; one(1).noiseMode = kNumNoiseModes; one(1).noise = .5f; one(1).model = Sine; one(2).model = Bronze; one(2).pitch = kNumBronzes; one(3).model = Hit; one(3).pitch = kHitCount; // four of the future
         one(4).model = Hit; one(4).pitch = kHitCount - 1; one(4).noiseMode = kNumNoiseModes - 1; one(5).model = Bronze; one(5).pitch = kNumBronzes - 1; // and two of today
@@ -737,7 +739,7 @@ int main() {
             const Kit f = factoryKit(4); std::vector<uint8_t> o; auto put = [&](const void* q, size_t size) { auto* b = (const uint8_t*)q; o.insert(o.end(), b, b + size); }; const int32_t head[4] = {0x4F47424E, 1, kPads, f.kind}; put(head, sizeof head); put(f.name, sizeof f.name); putF(o, f.master, kNumMaster);
             for (const Pad& q : f.pad) { put(q.name, sizeof q.name); putF(o, q.fx.f(), kRulesField); const int32_t layers = kLayers; put(&layers, 4); for (const Sound& l : q.layer) putF(o, l.f(), 24); } Kit old; ok &= loadKit(old, o.data(), o.size()); for (int i = 0; i < kPads; ++i) ok &= !std::memcmp(old.pad[i].layer, f.pad[i].layer, sizeof f.pad[i].layer); check(ok, "a kit with hits comes back as it was, and one from before the hits too"); }
     }
-    { // 1.1.0: what the fault hunt found (dev/soak.cpp plays, turns and loads things at random). Each of these went wrong once
+    { // 1.0.15: what the fault hunt found (dev/soak.cpp plays, turns and loads things at random). Each of these went wrong once
         const engine::FlushDenormals quick; char say[200]; float L[4096], R[4096]; float* o[2] = {L, R};
         auto fresh = [&](int rate = 48000) { auto d = std::make_unique<Drums>(); d->setSampleRate(rate); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); } for (int i = 0; i < 8; ++i) d->tap(i, 1); d->render(o, 1, 64); d->flush(); return d; };
         auto put = [&](Drums& d, int at, const Sound& s) { std::lock_guard<std::mutex> g(d.edit); Pad& p = d.kit.pad[at]; const float note = p.fx.note; p = Pad{}; p.fx.note = note; for (Sound& l : p.layer) l.on = 0; p.layer[0] = s; p.layer[0].on = 1; };
@@ -768,7 +770,7 @@ int main() {
           d->tapNote(n, .7f); run(*d, 4800); d->tapNote(n + 1, .7f); d->releaseNote(n); stays = down(); d->releaseNote(n + 1); const bool other = stays && up();
           std::printf("      note moved %d, shared with a groove %d, touching %d, dropped %d, lost %d, two pads %d\n", moved, shared, touching, dropped, lost, other);
           check(moved && shared && touching && dropped && lost && other, "a brush leaves the head when its last note ends: also if the pad's note has changed, a groove used the brush meanwhile, or the host lost the note"); }
-        // a setting that jumps under a ringing sound goes over in 5 ms and makes no click. A low sine rings, and all over 5 kHz that is louder than what the sound has there by itself is the click (until 1.1.0: 19 to 43 dB over it)
+        // a setting that jumps under a ringing sound goes over in 5 ms and makes no click. A low sine rings, and all over 5 kHz that is louder than what the sound has there by itself is the click (until 1.0.15: 19 to 43 dB over it)
         { struct High { double b, a1, a2, x = 0, y = 0; High(double q) { const double w = 2 * 3.14159265 * 5000 / 48000, al = std::sin(w) / (2 * q), a0 = 1 + al; b = (1 + std::cos(w)) / 2 / a0; a1 = -2 * std::cos(w) / a0; a2 = (1 - al) / a0; } double run(double in) { const double out = b * in + x; x = -2 * b * in - a1 * out + y; y = b * in - a2 * out; return out; } };
           struct Jump { const char* what; void (*first)(Kit&); void (*then)(Kit&); }; const Jump jumps[] = {
               {"Level", [](Kit&) {}, [](Kit& k) { k.pad[1].fx.level = -60; }}, {"Pan", [](Kit&) {}, [](Kit& k) { k.pad[1].fx.pan = -1; }}, {"Solo", [](Kit&) {}, [](Kit& k) { k.pad[5].fx.solo = 1; }}, {"EQ", [](Kit&) {}, [](Kit& k) { k.pad[1].fx.eqHigh = 12; }},
@@ -788,7 +790,7 @@ int main() {
         { auto d = fresh(); Sound s; s.model = Sine; s.tune = 220; s.decay = 12; s.vary = 0; put(*d, 1, s); d->tap(1, .9f); run(*d, 4800); int gaps[2] = {}; for (int mode = 0; mode < 2; ++mode) { d->offline = mode == 1; for (int b = 0; b < 10; ++b) { std::atomic<bool> looks{false}; std::thread window([&] { std::lock_guard<std::mutex> g(d->edit); looks = true; std::this_thread::sleep_for(std::chrono::milliseconds(5)); }); while (!looks) std::this_thread::yield(); d->render(o, 1, 64); bool any = false; for (int i = 0; i < 64; ++i) any |= L[i] != 0; gaps[mode] += !any; window.join(); } }
           std::snprintf(say, sizeof say, "a file that a host renders has no gap, even if the window is slow (%d gaps in 10 looks of 5 ms, %d while it plays)", gaps[1], gaps[0]); check(gaps[1] == 0, say); }
     }
-    { // another kit comes in while the last one rings (1.1.0): what rings goes on as if nothing had happened, until the new kit is struck. Through the new kit's settings it came out up to 11 dB louder
+    { // another kit comes in while the last one rings (1.0.15): what rings goes on as if nothing had happened, until the new kit is struck. Through the new kit's settings it came out up to 11 dB louder
         engine::FlushDenormals quick; char say[160]; float L[256], R[256]; float* o[2] = {L, R}; int differ = 0, stay = 0, silent = 0;
         for (int k = 0; k < kNumFactoryKits; ++k) { std::vector<float> heard[2]; for (int change = 0; change < 2; ++change) {
             auto d = std::make_unique<Drums>(); d->setSampleRate(48000); switchKit(*d, factoryKit(k)); d->set(kFxParam, k % 4 / 3.f); for (int p = 0; p < 16; ++p) d->tap(p, .9f); for (int b = 0; b < 30; ++b) d->render(o, 1, 256);
@@ -799,12 +801,12 @@ int main() {
         std::snprintf(say, sizeof say, "another kit leaves what still rings as it was (%d of 23 kits differ, %d had fallen silent)", differ, silent); check(differ == 0 && silent < 5, say);
         std::snprintf(say, sizeof say, "and with the new kit's first hit the last one leaves (%d voices stay)", stay); check(stay == 0, say);
     }
-    { // what was hit while no audio ran (1.1.0): the app without an output, a host that stands still. It came all at once when the audio started, up to 64 hits
+    { // what was hit while no audio ran (1.0.15): the app without an output, a host that stands still. It came all at once when the audio started, up to 64 hits
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); d->kit = factoryKit(0); run(*d, sr / 4); for (int i = 0; i < 40; ++i) d->tap(i % 16, 1); std::this_thread::sleep_for(std::chrono::milliseconds(1200)); const float old = run(*d, sr / 2);
         d->tap(0, 1); std::this_thread::sleep_for(std::chrono::milliseconds(250)); const float fresh = run(*d, sr / 4); check(old == 0 && fresh > .1f, "hits that waited a second for the audio are not played any more, one that waited a moment is");
         run(*d, sr); d->offline = true; d->tap(0, 1); std::this_thread::sleep_for(std::chrono::milliseconds(1100)); const float file = run(*d, sr / 4); check(file > .1f, "while a host renders a file, slowly, a note that waited is played");
     }
-    { // Humanize or Ghost notes moves while a groove plays (1.1.0): every hit comes, and comes once. Until then a hit on the first sample of a block was left out, at many a tempo the first beat of every bar, and one that crossed the playhead was lost or came twice
+    { // Humanize or Ghost notes moves while a groove plays (1.0.15): every hit comes, and comes once. Until then a hit on the first sample of a block was left out, at many a tempo the first beat of every bar, and one that crossed the playhead was lost or came twice
         char say[260]; float L[128], R[128]; float* o[2] = {L, R}; const int turns = 3; int hits = 0, lost = 0, twice = 0, most = 0; std::string who;
         for (int number : {0, 16, 80, 192, 336}) for (int knob : {(int)THumanize, (int)TGhosts}) for (int way = 0; way < 3; ++way) { // ways: a song turns it slowly, a hand types a value now and then, the same at half the groove's speed
             auto d = std::make_unique<Drums>(); d->setSampleRate(sr); switchKit(*d, factoryKit(number / 16)); int least[kPads], highest[kPads] = {}, struck[kPads] = {}; std::fill(least, least + kPads, 999);
@@ -819,7 +821,7 @@ int main() {
             for (int b = 0; b < when * 45 + 20; ++b) d->render(o, 1, 128); const uint32_t before = d->played; d->kit.touch[TGhosts] = 1; d->render(o, 1, 128); most = std::max(most, (int)(d->played - before)); }
         std::snprintf(say, sizeof say, "Humanize and Ghost notes move under a playing groove: each of %d hits comes once (%d lost, %d twice%s), and ghost notes that come back don't come all at once (%d in one block)", hits, lost, twice, who.c_str(), most); check(hits > 5000 && lost == 0 && twice == 0 && most <= 2, say);
     }
-    { // what no other check had ever reached, found by counting the lines that run (1.1.0)
+    { // what no other check had ever reached, found by counting the lines that run (1.0.15)
         const engine::FlushDenormals quick; char say[240];
         auto fresh = [&](int state) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(0); d->kit.applyFx(state); } return d; };
         auto put = [&](Drums& d, int at, const Sound& s) { std::lock_guard<std::mutex> g(d.edit); Pad& p = d.kit.pad[at]; const float note = p.fx.note; p = Pad{}; p.fx.note = note; for (Sound& l : p.layer) l.on = 0; p.layer[0] = s; p.layer[0].on = 1; };
@@ -831,7 +833,7 @@ int main() {
         { float left[2]; for (int let = 0; let < 2; ++let) { auto d = fresh(0); Sound s; s.model = Membrane; s.body = s.snap = s.vary = 0; s.noise = 1; s.noiseMode = NoiseBrush; s.noiseDecay = s.decay = 1.5f; s.attack = .05f; put(*d, 5, s); const int n = (int)d->kit.pad[5].fx.note; d->tapNote(n, .8f); run(*d, 9600); if (let) d->releaseNote(n); run(*d, 4800); left[let] = run(*d, 4800); }
           check(left[0] > .3f && left[1] < .003f, "a brush of an older project leaves the head when its note ends"); }
     }
-    { // a note's end ends the hit it began (1.1.0). Until then the first of two notes that overlap on one pad cut the second one short as well
+    { // a note's end ends the hit it began (1.0.15). Until then the first of two notes that overlap on one pad cut the second one short as well
         auto fresh = [](bool ends) { auto d = std::make_unique<Drums>(); d->setSampleRate(sr); std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(20); d->ends = ends; for (Pad& p : d->kit.pad) for (Sound& s : p.layer) s.vary = 0; return d; };
         const Kit kit = factoryKit(20); int crash = 0; while (std::strcmp(kit.pad[crash].name, "Crash")) ++crash; const int note = (int)kit.pad[crash].fx.note;
         auto level = [](Drums& d, double from, double to) { run(d, (int)(from * sr)); double e = 1e-12; float L[64], R[64]; float* o[2] = {L, R}; for (int at = 0; at < (to - from) * sr; at += 64) { d.render(o, 1, 64); for (int i = 0; i < 64; ++i) e += L[i] * L[i] + R[i] * R[i]; } return 10 * std::log10(e); };
@@ -846,13 +848,13 @@ int main() {
         auto d = fresh(true), o = fresh(true); const auto st = saveState(*d); const bool keeps = loadState(*o, st.data(), st.size()) && o->ends, older = loadState(*o, st.data(), st.size() - kEndChunk) && !o->ends && o->places, stays = !loadState(*d, st.data(), 3) && d->ends;
         const auto st2 = saveState(*o); check(keeps && older && stays && loadState(*d, st2.data(), st2.size()) && !d->ends && d->places, "a project remembers which of the two it is");
     }
-    { // an FX state from two threads at once (1.1.0): a VST3 host sends a change of its list to process and to the controller. The second one wrote the old state's effects into the new state
+    { // an FX state from two threads at once (1.0.15): a VST3 host sends a change of its list to process and to the controller. The second one wrote the old state's effects into the new state
         auto d = std::make_unique<Drums>(); d->setSampleRate(sr); d->kit = factoryKit(11); float own[kFxStates][kNumMaster], to = 0; for (int s = 0; s < kFxStates; ++s) { d->set(kFxParam, toNorm(kFxField, (float)s)); std::memcpy(own[s], d->kit.master, sizeof own[s]); }
         std::atomic<int> go{0}, done{0}; std::thread host([&] { for (int seen = 1; seen <= 20000; ++seen) { while (go < seen) std::this_thread::yield(); for (volatile int i = 0; i < seen % 40; ++i) {} d->set(kFxParam, to); done = seen; } });
         int broken = 0; for (int i = 1; i <= 20000; ++i) { const int s = (i * 7 + i / 3) % kFxStates; to = toNorm(kFxField, (float)s); go = i; for (volatile int k = 0; k < i / 40 % 60; ++k) {} d->set(kFxParam, to); while (done < i) std::this_thread::yield(); broken += std::memcmp(d->kit.master, own[s], sizeof own[s]) != 0; }
         host.join(); check(!broken, "an FX state that two threads bring in at once leaves every state its own effects");
     }
-    { // another sample rate while NiilBongo is open (1.1.0): another audio device, or an export at another rate. A pad's EQ and the room's tone stayed as they were worked out for the old one, up to 4.6 dB off
+    { // another sample rate while NiilBongo is open (1.0.15): another audio device, or an export at another rate. A pad's EQ and the room's tone stayed as they were worked out for the old one, up to 4.6 dB off
         const engine::FlushDenormals quick; float L[512], R[512]; float* o[2] = {L, R};
         for (int room : {0, 1, 2}) { bool same = true; for (const auto& [before, now] : {std::pair<int, int>{44100, 48000}, {48000, 96000}, {96000, 44100}}) {
             auto after = [&, now = now](int rate) { auto d = std::make_unique<Drums>(); d->setSampleRate(rate); { std::lock_guard<std::mutex> g(d->edit); d->kit = factoryKit(11); d->kit.room = room; d->kit.applyFx(3); }
@@ -862,7 +864,7 @@ int main() {
             same &= after(before) == after(now); }
           char say[160]; std::snprintf(say, sizeof say, "after a change of the sample rate a kit sounds as if it had never known another one (%s)", room == 0 ? "the reverb of before 1.0.13" : room == 1 ? "the room" : "the hall"); check(same, say); }
     }
-    { // the same sound at every sample rate (1.1.0). At a high one white noise holds less in every hertz, what it sets ringing adds up more of it, and partials that nobody hears took their share
+    { // the same sound at every sample rate (1.0.15). At a high one white noise holds less in every hertz, what it sets ringing adds up more of it, and partials that nobody hears took their share
       // from the others: at 96 kHz snares, claps and shakers were 3 dB too soft, a tom's shell was 9 dB too loud, a rim shot at full AGGRO lost up to 3 dB, and a big drum turned to its note gained 4; at 192 kHz twice as much
         const engine::FlushDenormals quick; auto sound = [](int model, float tune, float decay, auto more) { Sound l; l.model = (float)model; l.tune = tune; l.decay = decay; l.vary = 0; l.snap = 0; l.pitch = 0; l.on = 1; more(l); return l; };
         auto noise = [&](int kind, float tone) { return sound(Sine, 100, .1f, [&](Sound& l) { l.body = 0; l.noise = 1; l.noiseMode = (float)kind; l.tone = tone; l.noiseDecay = .2f; l.decay = kind == NoiseBrush || kind == NoiseSweep ? .15f : .1f; l.noiseRes = .3f; }); };
@@ -891,7 +893,7 @@ int main() {
         auto d = std::make_unique<Drums>(), e = std::make_unique<Drums>(); d->bringIn(before); auto project = saveState(*d); const bool one = loadState(*e, project.data(), project.size()) && !e->kit.even; d->bringIn(now); project = saveState(*d); const bool two = loadState(*e, project.data(), project.size()) && e->kit.even;
         std::snprintf(say, sizeof say, "a kit from before keeps the sound it had at 96 kHz (its noise and a tom's shell %s dB from 48 kHz), in a file and in a project", told.c_str()); check(kept && file && one && two, say);
     }
-    { // a voice forgets what it has played before (1.1.0). Every model with every noise, in two engines whose dice stand alike: in one the voices have played other sounds before it, tuned up and down, in the other plain ones.
+    { // a voice forgets what it has played before (1.0.15). Every model with every noise, in two engines whose dice stand alike: in one the voices have played other sounds before it, tuned up and down, in the other plain ones.
       // The wire brush kept the rate that the sound before it had been tuned for, and after hats tuned up it was an octave too bright
         const engine::FlushDenormals quick; std::unique_ptr<Drums> d[2]; float buf[2][4][256]; float* o[2][4]; for (int e = 0; e < 2; ++e) for (int c = 0; c < 4; ++c) o[e][c] = buf[e][c];
         for (int e = 0; e < 2; ++e) { d[e] = std::make_unique<Drums>(); d[e]->setSampleRate(48000); Kit k; k.even = true; k.applyFx(0); k.pad[0].fx.output = 1;
@@ -940,7 +942,7 @@ int main() {
         auto plays = [&](double seconds) { double e = 0; float L[64], R[64]; float* o[2] = {L, R}; for (int at = 0; at < seconds * 48000; at += 64) { d->render(o, 1, 64); for (float x : L) e += x * x; } return e; };
         d->tap(1, 1); plays(1.2); const double tail = plays(.2); { std::lock_guard<std::mutex> g(d->edit); d->kit.applyFx(0); } plays(1); { std::lock_guard<std::mutex> g(d->edit); d->kit.applyFx(3); } check(tail > 1e-5 && plays(1) < tail * 1e-4, "a pad rings in the hall, and Dry ends it for good");
     }
-    { // 1.1.0: the room and the hall at the low sample rates of a Bluetooth headset. At 8 kHz both were silent: what stands for the air took everything
+    { // 1.0.15: the room and the hall at the low sample rates of a Bluetooth headset. At 8 kHz both were silent: what stands for the air took everything
         engine::FlushDenormals quick; char say[200]; const char* names[2] = {"room", "hall"};
         auto tail = [](auto& room, int rate) { // how loud a click comes back around 700 Hz, .3 to 1 second later, in dB. The click holds the same at every rate
             const engine::EqBand b = engine::EqBand::make(engine::EqBand::Bell, 700, 0, 4, (float)rate); double z[3][2] = {}, e = 0; room.prepare((float)rate);
@@ -951,7 +953,7 @@ int main() {
         { auto room = std::make_unique<Room>(); one(*room, 0); } { auto hall = std::make_unique<Hall>(); one(*hall, 1); }
         std::snprintf(say, sizeof say, "the room and the hall are as loud at 8 to 32 kHz as at 48 (the furthest is the %s at %d Hz, %+.1f dB)", names[kind], where, most); check(std::fabs(most) < 2, say);
     }
-    { // 1.1.0, what trying the user's guide promise by promise found. "You can still turn any of them after choosing": in Dry the reverb's and the echo's level stood at 0, in Room and in three kits' Big the echo's, so a pad's
+    { // 1.0.15, what trying the user's guide promise by promise found. "You can still turn any of them after choosing": in Dry the reverb's and the echo's level stood at 0, in Room and in three kits' Big the echo's, so a pad's
       // Room and Echo knobs did nothing there. "Pitch: the whole pad up or down": it left the noise and the metal of a pad where they were, and so did nothing on a pad made of those alone
         const engine::FlushDenormals quick; char say[260]; constexpr int kRate = 48000;
         auto made = [&](const Kit& k) { auto d = std::make_unique<Drums>(); d->setSampleRate(kRate); { std::lock_guard<std::mutex> g(d->edit); d->kit = k; } d->follow = false; d->makeReady(); return d; };
@@ -980,7 +982,7 @@ int main() {
           Kit gm = factoryKit(20); const float boom = named(gm, "Kick"), pop = named(factoryKit(11), "Kick"); gm.tuning[TuneKick] = 3; const float up = named(gm, "Kick"); gm.tuning[TuneKick] = 0; gm.pad[0].layer[1].on = 0; const float head = named(gm, "Kick"), crash = named(gm, "Crash"), tom = named(gm, "Low Tom");
           std::printf("      The note named: GM kick %.2f, three up %.2f, its head alone %.2f, Pop Rock's kick %.2f, a tom %.2f, a crash %.0f\n", boom, up, head, pop, tom, crash); check(std::fabs(boom - 31.79f) < .02f && std::fabs(up - boom - 3) < .02f && std::fabs(head - 33.62f) < .02f && std::fabs(pop - 31.49f) < .02f && tom > 0 && crash == -1, "the note that the Pitch knob names is the one that rings: an acoustic kick's boom, not the skin's; a crash has none"); }
     }
-    { // what comes after silence (1.1.0). NiilBongo rests while nothing sounds. It fell asleep before a long echo of a short, dry hit (a quarter note at 60 BPM), and the repeat came out with the next hit instead.
+    { // what comes after silence (1.0.15). NiilBongo rests while nothing sounds. It fell asleep before a long echo of a short, dry hit (a quarter note at 60 BPM), and the repeat came out with the next hit instead.
       // And what had changed meanwhile, the room of another kit or the echo's time, only began to move there when the next hit came
         const engine::FlushDenormals quick; char say[240]; constexpr int kRate = 48000; const char* names[2] = {"room", "hall"};
         auto kitWith = [](int time, float size, int room, bool even) { Kit k; k.even = even; k.applyFx(2); k.room = room; Pad& p = k.pad[0]; Sound& l = p.layer[0]; l = Sound(); l.on = 1; l.tune = 900; l.pitch = 0; l.decay = .02f; l.vary = 0; // a tick, the same each time
@@ -999,7 +1001,7 @@ int main() {
         for (int room = 1; room <= 2; ++room) { auto d = made(kitWith(-1, .1f, room, true)), e = made(kitWith(-1, 1, room, true)); hear(*d, 14); { std::lock_guard<std::mutex> g(d->edit); d->bringIn(kitWith(-1, 1, room, true)); } hear(*d, 1, false); hear(*e, 1, false);
             const auto x = hear(*d, .12f), y = hear(*e, .12f); double apart = 0, all = 0; for (int i = kRate / 40; i < (int)x.size(); ++i) apart += (x[i] - y[i]) * (x[i] - y[i]), all += y[i] * y[i]; const double db = 10 * std::log10(apart / all + 1e-20); std::snprintf(say, sizeof say, "the first hit after another kit is in the new kit's %s, not in one that still moves there (%.0f dB apart)", names[room - 1], db); check(db < -12, say); }
     }
-    { // 1.1.0, Swell: "a slower start, so the hit fades in". Only what holds its level while it begins did so: 507 of the 789 pads rang from their first moment whatever the knob said. What is turned by hand now remembers
+    { // 1.0.15, Swell: "a slower start, so the hit fades in". Only what holds its level while it begins did so: 507 of the 789 pads rang from their first moment whatever the knob said. What is turned by hand now remembers
       // how it was made (turnAttack), and swells up to its strike
         const engine::FlushDenormals quick; char say[260]; constexpr int kRate = 48000; constexpr float kBy = .2f; struct Heard { float start = 0, loud = 0; };
         const auto play = [&](const Kit& k, int pad, float seconds, bool shortNote = false) { auto d = std::make_unique<Drums>(); d->setSampleRate(kRate); { std::lock_guard<std::mutex> g(d->edit); d->bringIn(k); } d->grooveOn = false; const int note = (int)k.pad[pad].fx.note; d->tapNote(note, .9f);
@@ -1023,6 +1025,84 @@ int main() {
         std::snprintf(say, sizeof say, "nothing clicks where the swell meets the strike (%d layers, the sharpest bend is %.1f dB over what is round it, in %s)", count / 6, worst, names.c_str()); check(worst < 14, say);
         int empty = 0, risers = 0; for (int k = 0; k < kNumFactoryKits; ++k) { Kit kit = factoryKit(k); for (int p = 0; p < kPads; ++p) { float own = 0, least = 9; for (const Sound& l : kit.pad[p].layer) if (l.on > .5f) own = std::max(own, l.attack), least = std::min(least, l.model == Bronze ? 0 : l.attack); if (kit.pad[p].empty() || least < .5f) continue; kit.pad[p].fx.level -= 14; ++risers; empty += renderPad(kit, p, .9f, 44100).size() / 88200. < own; } }
         std::snprintf(say, sizeof say, "the WAV file of a riser that is turned down is as long as the riser (%d of %d were empty)", empty, risers); check(!empty && risers > 2, say);
+    }
+    { // 1.0.15, Flair: what a project from before has dealt stays as it was (Flair::on is 1), and what is dealt from now on (2) knows the kit's kicks, snares and drums, a pause's four steps and a waltz's bars
+        char say[300]; const auto deals = [](int on, double& vel, double& at) { // a third of all grooves, each with a deal of its own, as one number whatever the order of the notes
+            uint64_t x = 0; vel = at = 0; uint32_t dice = 7; const auto r = [&](int n) { dice = dice * 1664525u + 1013904223u; return (int)((dice >> 8) % n); };
+            for (int i = 0; i < kNumFactoryGrooves; i += 3) { Flair f; f.on = on; f.seed = 1 + r(1000); for (auto& q : f.part) { static const int every[] = {0, 1, 2, 4}, len[] = {2, 4, 8, 16}; q.every = every[r(4)]; q.len = len[r(4)]; q.pos = r(3); q.amount = .25f * (1 + r(4)); }
+                Pattern p; readGroove(kFactoryGrooves[i].number, p, 1, kAsWritten, kAsWritten, &f, i % 2 ? ~0ull : 0xFFFFFFFFFFFFull);
+                for (int h = 0; h < p.count; ++h) { uint64_t y = (uint64_t)(i * 65536 + p.hit[h].step * 64 + p.hit[h].pad + 1) * 0x9E3779B97F4A7C15ull; x += y ^ y >> 29; vel += p.hit[h].vel; at += p.hit[h].at; } }
+            return x; };
+        double vel, at; const uint64_t before = deals(1, vel, at); check(before == 0xe0c467cd45f2c560ull && std::fabs(vel - 122064.6) < 1 && std::fabs(at - 11963956) < 10, "a project from before keeps what Flair dealt it, to the note"); // 1.0.14 gives these three numbers
+
+        std::vector<Kit> kits; uint64_t mask[kNumFactoryKits] = {}; bool tables = true;
+        for (int k = 0; k < kNumFactoryKits; ++k) { kits.push_back(factoryKit(k)); uint64_t kicks = 0, snares = 0, drums = 0;
+            for (int i = 0; i < kPads; ++i) if (!kits[k].pad[i].empty()) { const int g = (int)kits[k].pad[i].fx.group; mask[k] |= 1ull << i; (g == 0 ? kicks : g == 1 + TuneKick ? kicks : g == 1 + TuneSnare ? snares : drums) |= g ? 1ull << i : 0; }
+            tables &= kicks == kKicksOf[k] && snares == kSnaresOf[k] && (snares | drums) == kDrumsOf[k]; }
+        check(tables, "Flair knows the kicks, the snares and the drums of each kit");
+
+        const auto group = [&](const Pattern& p, const GrooveHit& h) { return (int)kits[p.kit].pad[h.pad].fx.group; }; // 0: a cymbal, a ride or an effect
+        const auto kick = [&](const Pattern& p, const GrooveHit& h) { return group(p, h) == 1 + TuneKick; }; const auto snare = [&](const Pattern& p, const GrooveHit& h) { return group(p, h) == 1 + TuneSnare; };
+        const auto deal = [&](const FactoryGroove& g, int part = -1, FlairPart q = {}, uint32_t seed = 1) { Flair f; f.on = kFlairNow; f.seed = seed; for (auto& o : f.part) o.every = 0; if (part >= 0) f.part[part] = q; Pattern p; readGroove(g.number, p, 1, kAsWritten, kAsWritten, &f, mask[g.kit]); return p; };
+        const auto same = [](const GrooveHit& a, const GrooveHit& b) { return a.at == b.at && a.pad == b.pad && a.step == b.step && a.vel == b.vel; };
+        const auto holds = [&](const Pattern& p, const GrooveHit& h) { for (int i = 0; i < p.count; ++i) if (const GrooveHit& x = p.hit[i]; x.at == h.at && x.pad == h.pad && x.vel >= h.vel) return true; return false; }; // where it was, and no softer
+        const auto doubles = [](const Pattern& p) { int n = 0; for (int i = 0; i < p.count; ++i) for (int j = i + 1; j < p.count && (p.hit[j].at - p.hit[i].at) * 15000 < 20 * p.bpm; ++j) n += p.hit[j].pad == p.hit[i].pad; return n; }; // strokes of one drum within 20 ms
+        const auto drumKit = [](const FactoryGroove& g) { return g.kit < 12 || g.kit >= 20; }; const auto bar = [](const FactoryGroove& g) { return g.steps == 48 ? 12 : 16; };
+        const auto tell = [&](std::string& where, const FactoryGroove& g, const char* what) { if (where.empty()) where = std::string(", first ") + g.name + ", " + what; };
+
+        { int pauses = 0, wrong = 0, steps = 0; long all = 0, left[4] = {}; std::string where; // every second bar: its first or last quarter, half of it or all of it
+          for (const FactoryGroove& g : kFactoryGrooves) if (g.number < 4096) for (int len : {4, 8, 16}) for (int pos : {0, 2}) { const Pattern plain = deal(g); const int b = bar(g), w = len == 4 ? 4 : len * b / 16, from = b + (pos ? b - w : 0); std::set<int> counts;
+              const auto in = [&](const GrooveHit& h) { const int s = h.step % (2 * b); return s >= from && s < from + w; };
+              for (int a = 1; a <= 4; ++a) { const Pattern p = deal(g, FPause, {2, len, pos, .25f * a}); std::vector<GrooveHit> want; std::map<int, int> one; int kept = 0; for (int h = 0; h < p.count; ++h) kept += in(p.hit[h]); counts.insert(kept);
+                  for (int h = 0; h < plain.count; ++h) { const GrooveHit& x = plain.hit[h]; const bool k = in(x) && kick(plain, x); all += in(x) && a == 1 && !drumKit(g); if (k) one.emplace(x.step / (2 * b), x.step); // the kick's first stroke in this pause: the notes come in the order of their steps but for a few milliseconds
+                      if (k) one[x.step / (2 * b)] = std::min(one[x.step / (2 * b)], (int)x.step); }
+                  if (!drumKit(g)) { left[a - 1] += kept; continue; }
+                  for (int h = 0; h < plain.count; ++h) { const GrooveHit& x = plain.hit[h]; const bool k = kick(plain, x); if (!in(x) || (a == 1 && (k || snare(plain, x))) || (a == 2 && k) || (a == 3 && k && x.step == one[x.step / (2 * b)])) want.push_back(x); }
+                  bool ok = (int)want.size() == p.count; for (int h = 0; ok && h < p.count; ++h) ok = same(want[h], p.hit[h]); ++pauses; wrong += !ok; if (!ok) tell(where, g, std::to_string(25 * a).c_str()); }
+              steps += drumKit(g) && len == 16 && counts.size() == 4; }
+          std::snprintf(say, sizeof say, "a pause at 25 %% keeps kick and snare, at 50 %% the kick, at 75 %% its first stroke, at 100 %% nothing (%d pauses, %d otherwise%s)", pauses, wrong, where.c_str()); check(pauses > 5000 && !wrong, say);
+          std::snprintf(say, sizeof say, "in a whole bar that is four different pauses in %d of 480; on a percussion kit %ld, %ld, %ld and %ld of %ld strokes stay", steps, left[0], left[1], left[2], left[3], all); check(steps > 300 && left[0] > left[1] && left[1] > left[2] && left[2] > 0 && !left[3], say); }
+
+        { int added = 0, astray = 0, had = 0, gone = 0, varied = 0, notes = 0, twice = 0; std::string where;
+          for (const FactoryGroove& g : kFactoryGrooves) if (g.number < 4096) for (uint32_t seed = 1; seed <= 3; ++seed) { const Pattern plain = deal(g); uint64_t used = 0; std::set<int> there, beat; for (int h = 0; h < plain.count; ++h) { const GrooveHit& x = plain.hit[h]; used |= 1ull << x.pad; there.insert(x.step * 64 + x.pad); if (kick(plain, x)) beat.insert(x.step); }
+              const Pattern hits = deal(g, FHits, {1, 16, 0, 1.f}, seed), fill = deal(g, FFill, {4, 8, 2, .4f}, seed), other = deal(g, FVary, {1, 16, 0, 1.f}, seed);
+              for (const Pattern* p : {&hits, &fill}) for (int h = 0; h < p->count; ++h) { const GrooveHit& x = p->hit[h]; if (there.count(x.step * 64 + x.pad)) continue; ++added; // a groove of low drums alone, on a percussion kit, has nothing else to add
+                  const bool bad = group(*p, x) == 0 || (p == &hits && ((kick(*p, x) && (used & kDrumsOf[g.kit])) || (drumKit(g) && beat.count(x.step)))); astray += bad; if (bad) tell(where, g, kits[g.kit].pad[x.pad].name); }
+              for (const Pattern* p : {&hits, &fill, &other}) { const int n = doubles(*p) - doubles(plain); notes += p->count; twice += std::max(0, n); if (n > 0) tell(where, g, "struck twice"); }
+              varied += other.count != plain.count; if (drumKit(g)) for (int h = 0; h < plain.count; ++h) { const GrooveHit& x = plain.hit[h]; const int s = x.step % bar(g); if (!kick(plain, x) && !(snare(plain, x) && (s % 8 == 4 || (s % 4 == 0 && x.vel >= .6f)))) continue; ++had; if (!holds(other, x)) { ++gone; tell(where, g, kits[g.kit].pad[x.pad].name); } } }
+          std::snprintf(say, sizeof say, "Flair never strikes one drum twice at a moment (%d of %d notes%s)", twice, notes, where.c_str()); check(notes > 100000 && !twice, say);
+          std::snprintf(say, sizeof say, "an extra note is never a cymbal, a ride or an effect, nor a kick or on one (%d notes, %d otherwise); a variation leaves the kick and the backbeat alone (%d strokes, %d are gone%s)", added, astray, had, gone, where.c_str()); check(added > 5000 && !astray && had > 10000 && !gone && varied > 300, say); }
+
+        { int waltzes = 0, wrong = 0, ones = 0, second = 0; std::string where;
+          for (const FactoryGroove& g : kFactoryGrooves) if (g.number < 4096) { const Pattern plain = deal(g), fill = deal(g, FFill, {4, 8, 2, .8f}); const int b = bar(g), one = 4 * b;
+              if (b == 12) { ++waltzes; bool ok = fill.steps == 96 && plain.steps == 96; int played = 0; for (int h = 0; h < fill.count; ++h) { const int s = fill.hit[h].step % 48; if (s < 42 && (s || !drumKit(g))) ok &= holds(plain, fill.hit[h]); else played += !holds(plain, fill.hit[h]); } ok &= played > 4; wrong += !ok; if (!ok) tell(where, g, "a waltz"); }
+              bool own = false, first = false; for (int h = 0; h < plain.count; ++h) if (const GrooveHit& x = plain.hit[h]; x.step == one && kick(plain, x)) { own = true; first |= x.pad == 0; } if (!drumKit(g) || !own || first) continue; // the groove has a kick of its own there, on another pad than the first
+              ++ones; for (int h = 0; h < fill.count; ++h) if (fill.hit[h].step == one && fill.hit[h].pad == 0) { ++second; tell(where, g, "two kicks"); } }
+          std::snprintf(say, sizeof say, "a waltz has eight bars of three beats and its fill at the end of one (%d waltzes, %d otherwise); after a fill comes the groove's own kick (%d times, %d with a second one%s)", waltzes, wrong, ones, second, where.c_str()); check(waltzes == 2 && !wrong && ones > 20 && !second, say); }
+    }
+    { // 1.0.15, Humanize: "from none at 0 % to twice as much at 100 %". At 0 % a groove kept what its feel moves, up to 24 ms, and a kit from before does so still
+        char say[300]; int hits = 0, off = 0, dealt = 0, dealtOff = 0, apart = 0; double once = 0, twice = 0; std::string where; Flair f; f.on = kFlairNow; for (auto& q : f.part) q = {1, 8, 2, .75f}; f.part[FPause].every = 0;
+        const auto flams = [](const char* s) { while ((s = std::strchr(s, '@'))) { float by = 0; readNumber(++s, by); if (std::fabs(by) >= 20) return true; } return false; }; // a stroke 20 ms or more beside its step is written, not felt
+        const auto offGrid = [](const Pattern& p) { int n = 0; for (int h = 0; h < p.count; ++h) { const float at = p.hit[h].at, sixth = at * 6, swung = at - p.swing, step = std::round(swung); n += std::fabs(sixth - std::round(sixth)) > .01f && (!((int)step & 1) || std::fabs(swung - step) > .002f); } return n; }; // sixteenths, swung or not, thirty-seconds and triplets
+        const auto at = [&](const FactoryGroove& g, float humanize, const Flair* flair = nullptr) { Pattern p; readGroove(g.number, p, 1, kAsWritten, kAsWritten, flair, ~0ull, humanize, 1, true); return p; };
+        for (const FactoryGroove& g : kFactoryGrooves) { const Pattern none = at(g, 0), one = at(g, 1); Pattern was; readGroove(g.number, was); apart += !alike(one, was);
+            if (!flams(g.hits)) { const int n = offGrid(none); hits += none.count; off += n; if (n && where.empty()) where = std::string(", first ") + g.name; if (g.number < 4096) { const Pattern p = at(g, 0, &f); dealt += p.count; dealtOff += offGrid(p); } }
+            if (g.feel > 0) { const Pattern two = at(g, 2); std::map<int, std::pair<float, float>> place; for (int h = 0; h < none.count; ++h) place[none.hit[h].step * 64 + none.hit[h].pad].first = none.hit[h].at; for (int h = 0; h < one.count; ++h) place[one.hit[h].step * 64 + one.hit[h].pad].second = one.hit[h].at;
+                for (int h = 0; h < two.count; ++h) { const auto& w = place[two.hit[h].step * 64 + two.hit[h].pad]; once += std::fabs(w.second - w.first); twice += std::fabs(two.hit[h].at - w.first); } } }
+        std::snprintf(say, sizeof say, "at 0 %% every hit is on the grid (%d hits, %d are not%s), what Flair deals as well (%d, %d are not)", hits, off, where.c_str(), dealt, dealtOff); check(hits > 100000 && !off && dealt > 10000 && !dealtOff, say);
+        std::snprintf(say, sizeof say, "at 50 %% a groove is as it was written (%d are not), at 100 %% %.2f times as loose", apart, twice / once); check(!apart && twice / once > 1.8 && twice / once < 2.1, say);
+        const auto d = std::make_unique<Drums>(); d->setSampleRate(sr); Pattern now[2]; for (int even : {0, 1}) { std::lock_guard<std::mutex> l(d->edit); d->kit = factoryKit(10); d->kit.even = even != 0; d->kit.touch[THumanize] = 0; d->setGroove(160); now[even] = d->groove; }
+        int beside = 0; for (int h = 0; h < now[1].count; ++h) beside += now[1].hit[h].pan != 0; std::snprintf(say, sizeof say, "a Lo-fi groove at 0 %%: %d of %d hits off the grid and %d beside their pads' places; in a kit from before %d stay off the grid", offGrid(now[1]), now[1].count, beside, offGrid(now[0])); check(now[1].count > 10 && !offGrid(now[1]) && !beside && offGrid(now[0]) > now[0].count / 2, say);
+    }
+    { // 1.0.15: the groove that plays is the one a project keeps. It is read for the kit's pads (what Flair may play, one hi-hat, who strikes what). After another kit, a cleared pad or a turned Choke it went on as it had been read, and was another one when the project was opened again
+        const auto d = std::make_unique<Drums>(); d->setSampleRate(sr); int kits = 0, read = 0; char say[300]; std::string where;
+        const auto turn = [&](const std::function<void(Kit&)>& change) { const std::lock_guard<std::mutex> l(d->edit); change(d->kit); if (!d->stale()) return false; d->regroove(); return true; };
+        d->flair.on = kFlairNow; for (int k = 0; k < kNumFactoryKits; ++k) { const int number = kFactoryGrooves[firstGrooveOf((k + 9) % kNumFactoryKits)].number; switchKit(*d, factoryKit(k)); { const std::lock_guard<std::mutex> l(d->edit); d->setGroove(number); }
+            switchKit(*d, factoryKit((k + 1) % kNumFactoryKits)); if (d->groove.number == number && keepsItsGroove(*d)) ++kits; else if (where.empty()) where = std::string(d->groove.name) + " on " + d->kit.name; }
+        std::snprintf(say, sizeof say, "another kit under a groove from elsewhere: it is read for the new pads, as when the project is opened again (%d of %d %s)", kits, kNumFactoryKits, where.c_str()); check(kits == kNumFactoryKits, say);
+        switchKit(*d, factoryKit(5)); { const std::lock_guard<std::mutex> l(d->edit); d->setGroove(5 * 16); } int open = -1; for (int i = 0; i < kPads; ++i) if (open < 0 && openHat(d->kit, i)) open = i;
+        read += turn([](Kit& k) { k.pad[2] = Pad(); for (Sound& s : k.pad[2].layer) s.on = 0; }) && keepsItsGroove(*d); read += turn([&](Kit& k) { k.pad[open].fx.choke = 0; }) && keepsItsGroove(*d); read += turn([](Kit& k) { k.pad[4].fx.group = 1 + TunePerc; }) && keepsItsGroove(*d);
+        const bool idle = !turn([](Kit& k) { k.pad[0].fx.level = -6; k.pad[0].fx.tune = 3; k.pad[4].layer[0].decay = .2f; k.touch[TShell] = .9f; }) && keepsItsGroove(*d); check(read == 3 && idle, "a cleared pad, a turned Choke and another Tuning are heard in the groove at once; a pad's sound leaves it alone");
     }
     std::printf("%d failed\n", failed); return failed != 0;
 }

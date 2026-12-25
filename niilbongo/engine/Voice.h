@@ -35,11 +35,11 @@ public:
     static constexpr int kPartials = 384, kLobe = 4, kFine = 32;
     void prepare(float rate) { sr = rate; n = rate > 100000 ? 4096 : rate > 50000 ? 2048 : 1024; hop = n / 2; fft = &Fft::of(n); re.assign(n, 0.f); im.assign(n, 0.f); acc.assign(n, 0.f); part.resize(kPartials); pos = 0; lobe(); }
     // tune: where the body begins. fixed: the same number for every hit of one cymbal, so its modes stay where they are.
-    // wait: 1.1.0, frames until it is struck: it shimmers on at full strength until then (Voice::swellUp)
+    // wait: 1.0.15, frames until it is struck: it shimmers on at full strength until then (Voice::swellUp)
     void start(float tune, float decay, float tone, float wash, float edge, float hard, float velocity, float vary, uint32_t fixed, Rng& hit, float waits = 0) {
         wait = (int)std::lround(waits * sr / hop);
         Rng mode; mode.s = fixed * 2654435761u + 977u; if (!mode.s) mode.s = 1;
-        const float hi = std::min(18000.f, .46f * sr), lo = std::min(.5f * tune, hi - 500), frame = hop / sr; // 1.1.0: tuned past the highest mode, there is still room for some
+        const float hi = std::min(18000.f, .46f * sr), lo = std::min(.5f * tune, hi - 500), frame = hop / sr; // 1.0.15: tuned past the highest mode, there is still room for some
         // one mode every 16 Hz at the bottom, further apart higher up, where the ear takes them together anyway
         const float warp = 3000, c0 = warp * std::log(1 + lo / warp), c1 = warp * std::log(1 + hi / warp);
         const float fc = 2000 * std::exp2(3.2f * tone) * (.55f + .45f * edge), fc0 = 700 * std::exp2(3.6f * hard); // where the highs fall away, when ringing and under the stick (the very top answers the stick at once)
@@ -116,12 +116,12 @@ public:
     float others = 0;    // 1.0.14: set before start(): how much noise this layer's note is to take over (noiseToTakeOver)
     HitSound* strike = nullptr; // 1.1.0: set before start(): the engine a cinematic hit plays on, one of Drums' pool; nothing for all other sounds
     bool left = false;  // 1.0.13: set before start(): this stroke is the left hand's (the Hand model; Drums::trigger takes turns)
-    float haste = 1;     // 1.1.0: set before start() and steer(): the Touch page's Sweep speed, how much faster a brush moves (.5 to 2)
-    float lasts = .5f;   // 1.1.0: set before start() and steer(): seconds a brush's stroke takes where nobody knows yet when its note will end
-    bool fades = false;  // 1.1.0: set before start(): Attack was turned up by hand since the sound was made (swellUp)
-    int holds = 0;       // 1.1.0: how many held notes keep this brush on the head
-    uint32_t hit = 0;    // 1.1.0: the number of the hit that a held note began (Drums::tapNote)
-    // 1.1.0: set before start() by fit(): how many times higher the sample rate is than the 44.1 or 48 kHz that the sounds are made at. White noise holds less
+    float haste = 1;     // 1.0.15: set before start() and steer(): the Touch page's Sweep speed, how much faster a brush moves (.5 to 2)
+    float lasts = .5f;   // 1.0.15: set before start() and steer(): seconds a brush's stroke takes where nobody knows yet when its note will end
+    bool fades = false;  // 1.0.15: set before start(): Attack was turned up by hand since the sound was made (swellUp)
+    int holds = 0;       // 1.0.15: how many held notes keep this brush on the head
+    uint32_t hit = 0;    // 1.0.15: the number of the hit that a held note began (Drums::tapNote)
+    // 1.0.15: set before start() by fit(): how many times higher the sample rate is than the 44.1 or 48 kHz that the sounds are made at. White noise holds less
     // in every hertz up there, and what a stroke of it sets ringing adds up more of it: at 96 kHz snares, claps and shakers were 3 dB too soft and a tom's
     // shell 9 dB too loud, at 192 kHz twice as much. more: what brings the noise back to its level. Both are exactly 1 from 44.1 to 48 kHz
     float over = 1, more = 1;
@@ -129,12 +129,12 @@ public:
     // Partials are made up to where 44.1 or 48 kHz can hold them: over that nobody hears them, and they would take their share of the level from the
     // others. A lower rate holds fewer; those that it leaves out keep their share, or the rest would be louder than it should
     bool beyond(float hz) const { return hz > .45f * sr / over; } bool tooHigh(float hz) const { return hz > .45f * sr; }
-    void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); bronze.prepare(rate); noise = noiseTable(); float re, im; push(0, re, im); /* 1.1.0: every table is made now, not in the middle of the first hit that needs it */ }
+    void prepare(float rate) { sr = rate; buf.reset(new float[kString]()); cym.prepare(rate); bronze.prepare(rate); noise = noiseTable(); float re, im; push(0, re, im); /* 1.0.15: every table is made now, not in the middle of the first hit that needs it */ }
 
     // 1.0.14 Character towards the note: a pad that was mostly noise (a snare, a side stick) has that noise step back, so to stay as loud its
     // note has to rise to where the noise was. This is what each layer with a note takes over (set as `others` before start()). It counts
     // the noise of the layers that are nothing else, and that of the analog models; the struck ones settle their own (clearModes)
-    static float noiseToTakeOver(const Pad& pd, float velocity, float sr, float moved = 1) { // moved: 1.1.0, how far the pad's tuning moves its noise, as a ratio
+    static float noiseToTakeOver(const Pad& pd, float velocity, float sr, float moved = 1) { // moved: 1.0.15, how far the pad's tuning moves its noise, as a ratio
         float air = 0; int notes = 0;
         for (const Sound& s : pd.layer) {
             if (s.on < .5f || velocity < s.velLo - 1e-4f || velocity > s.velHi + 1e-4f) continue;
@@ -170,8 +170,8 @@ public:
             p.noise *= 1 - vt * soft * .55f; p.noiseDecay *= 1 - vt * soft * .35f; p.drive *= 1 - vt * soft * .7f; p.pitchTime *= 1 - vt * soft * .3f; }
         else if (p.body <= 0) { p.attack *= 1 + vt * soft * .8f; p.begins *= 1 + vt * soft * .8f; p.noiseDecay *= 1 - vt * soft * .25f; } // noise alone (shakers, claps, brushes): a gentler, shorter shake
         noiseMode = model == Hit ? (int)NoiseBand : std::clamp((int)std::lround(p.noiseMode), 0, kNumNoiseModes - 1); holds = 0; // a cinematic hit brings its own noise
-        grow = late = 0; ramps = false; growing = false; if (noiseMode == NoiseStir) { land(s, velocity); return; } // 1.1.0: a brush that stays on the head has a life of its own
-        if (noiseMode == NoiseWires) p.body *= ((model >= Membrane && model <= Bell) || model == Block ? kHead : 1.f) * std::pow(std::max(velocity, .02f), 1.8f * vt); // 1.1.0: a soft tap of a brush is mostly its wires, a firm one opens the drum
+        grow = late = 0; ramps = false; growing = false; if (noiseMode == NoiseStir) { land(s, velocity); return; } // 1.0.15: a brush that stays on the head has a life of its own
+        if (noiseMode == NoiseWires) p.body *= ((model >= Membrane && model <= Bell) || model == Block ? kHead : 1.f) * std::pow(std::max(velocity, .02f), 1.8f * vt); // 1.0.15: a soft tap of a brush is mostly its wires, a firm one opens the drum
         if (character != 0 && model != Bronze && model != Hit) setCharacter(); else haze = false;
         if (noiseMode <= NoiseClap || noiseMode == NoiseBeads) p.noise *= more; // the brushes weigh theirs themselves
         if (over > 1) { lid.clear(); lid.tune(.5f * sr / over, .7071f, sr); }
@@ -205,10 +205,10 @@ public:
     // gate: samples until the hit lets go by itself (a groove's hits), 0: when release() comes, or never (a tap on a pad).
     void hold(int samples) { gate = samples; if (noiseMode == NoiseStir) { if (samples > 0) pace(samples / sr); return; } if (stroke && samples > 0) strokeLen = std::max(samples / sr, p.attack + .02f); }
     void release() {
-        if (on && noiseMode == NoiseStir) { down = false; return; } // 1.1.0: the brush leaves the head, unless the next stroke comes at once
+        if (on && noiseMode == NoiseStir) { down = false; return; } // 1.0.15: the brush leaves the head, unless the next stroke comes at once
         if (!on || relK < 1 || model == Hit || (p.attack > .1f && noiseMode != NoiseBrush && noiseMode != NoiseSweep && model != Bronze)) return; // risers and swells play out whole, and (1.1.0) a cinematic hit however short its note
         if (model == Bronze && bronze.left() > 0) { gate = bronze.left(); return; } // a crash played backwards and a roll run up to their strike, however short the note
-        if (const int left = (int)(std::max(grow, p.attack) * sr) - (int)t; growing || (fades && left > 0)) { gate = std::max(1, left); return; } // 1.1.0: and so does all that fades in by hand
+        if (const int left = (int)(std::max(grow, p.attack) * sr) - (int)t; growing || (fades && left > 0)) { gate = std::max(1, left); return; } // 1.0.15: and so does all that fades in by hand
         const float sec = model == Bronze ? std::clamp(.8f * p.decay, .3f, 4.f) /* a cymbal is not damped when the stick leaves it: a short note rings shorter, but still into the air */ : noiseMode == NoiseBrush ? .09f : noiseMode == NoiseSweep ? std::clamp(p.noiseDecay, .05f, 1.5f) : std::clamp(.15f + .25f * std::max(p.decay, p.noiseDecay), .15f, 1.5f); // a kick hardly changes; a crash rings about a second more
         // 1.0.11: a sweep lifts off the head over its noise decay (150 to 300 ms), as a brush does
         // 1.0.10: a brush stroke lasts as long as its note: the brush lifts off the head when the note ends
@@ -307,7 +307,7 @@ private:
         const BronzeKind& kind = kBronzes[std::clamp((int)std::lround(s.pitch), 0, kNumBronzes - 1)]; BronzeHit h;
         h.tune = s.tune / 1000; h.decay = std::max(.02f, p.decay / kind.decay); h.soft = s.velTone * std::pow(1 - vel, 1.5f); h.tone = 2 * std::clamp(s.tone + s.vary * .03f * rng.next(), 0.f, 1.f) - 1; h.stick = 2 * s.snap;
         h.splash = std::pow(2 * s.body, 1.5f); h.air = std::clamp(2 * s.noise - 1 + character, -1.f, 1.f); h.splashTime = std::max(.05f, p.noiseDecay / kind.splash); h.swell = 2 * s.chr; h.swellTime = s.attack / kind.swell; h.width = s.spread; h.loud = more;
-        const float own = std::max(kind.swell, s.begins); if (fades && s.attack > own) h.swellTime = own / kind.swell, h.roll = grow = s.attack - own; // 1.1.0: past the time its own highs take, the whole cymbal swells up to its strike. One that rises already takes that much longer
+        const float own = std::max(kind.swell, s.begins); if (fades && s.attack > own) h.swellTime = own / kind.swell, h.roll = grow = s.attack - own; // 1.0.15: past the time its own highs take, the whole cymbal swells up to its strike. One that rises already takes that much longer
         bronze.start(kind, h, rng);
     }
     bool renderBronze(float* out, float* right, int n) {
@@ -347,7 +347,7 @@ private:
         peak = 0; return on;
     }
     struct Mode { float a1 = 0, a2 = 0, y1 = 0, y2 = 0, in = 0, ratio = 1, r = 0, w = 0, norm = 1, then = 0; void ring() { a1 = 2 * r * std::cos(w); a2 = r * r; } }; // then: how it falls once it has been struck (swellUp)
-    // 1.1.0 Swell. The window has always said "a slower start, so the hit fades in", but only what holds its level while it attacks did so: the analog
+    // 1.0.15 Swell. The window has always said "a slower start, so the hit fades in", but only what holds its level while it attacks did so: the analog
     // models, FM, a tube and plain noise. What is struck, 507 of the 789 pads, rang from its first moment, and at most a little softer. So a layer whose
     // Attack has been turned up by hand since it was made (Sound::begins) is played backwards first, up to its strike: every partial grows as fast as it
     // will die away, under a straight ramp that takes the knock of the stick with it. A clap's hands and a shaker's beads come at the end of it. A hand
@@ -481,7 +481,7 @@ private:
     static float turned(float x) { return x >= 0 && x < 1 ? x : x - std::floor(x); } // a place within one turn
     static float runMode(Mode& m, float x) { const float y = m.a1 * m.y1 - m.a2 * m.y2 + x; m.y2 = m.y1; m.y1 = y; return y; }
     void setModes() {
-        static constexpr float kSnare[kModes] = {1, 1.667f, 2.684f, 3.39f, 4.31f, 5.23f, 6.1f, 6.9f, 7.45f, 8.3f, 9.2f, 10.1f}; // 1.1.0: the notes a recorded snare drum rings in under a brush, over its lowest (174 Hz)
+        static constexpr float kSnare[kModes] = {1, 1.667f, 2.684f, 3.39f, 4.31f, 5.23f, 6.1f, 6.9f, 7.45f, 8.3f, 9.2f, 10.1f}; // 1.0.15: the notes a recorded snare drum rings in under a brush, over its lowest (174 Hz)
         const float* ratio = model == Membrane && noiseMode == NoiseWires ? kSnare : kRatios[model - Membrane];
         const float damping = .2f + 2.2f * (1 - p.chr), pos = .05f + .45f * p.spread; // Material: wood and skin lose their high modes fast, metal keeps them
         nModes = 0; float total = 0;
@@ -530,7 +530,7 @@ private:
     }
     float runString() {
         const float hz = p.tune * bend; len += (std::clamp(sr / hz, 2.f, (float)kString - 4) - len) * .5f;
-        if (growing) { z += 1 / len; z -= std::floor(z); const float at = z * w; const int i = std::min((int)at, w - 1); return (buf[i] + (buf[(i + 1) % w] - buf[i]) * (at - i)) * .55f; } // 1.1.0: until its strike the pluck's own wave over and over (swellUp), since a loop would lose it. z: where in it, w: how long it is
+        if (growing) { z += 1 / len; z -= std::floor(z); const float at = z * w; const int i = std::min((int)at, w - 1); return (buf[i] + (buf[(i + 1) % w] - buf[i]) * (at - i)) * .55f; } // 1.0.15: until its strike the pluck's own wave over and over (swellUp), since a loop would lose it. z: where in it, w: how long it is
         float rp = w - len; while (rp < 0) rp += kString; const int i0 = (int)rp; const float fr = rp - i0;
         const float y = buf[i0 % kString] + (buf[(i0 + 1) % kString] - buf[i0 % kString]) * fr;
         const float loss = std::pow(10.f, -3 / (std::max(p.decay, .02f) * hz));
@@ -603,7 +603,7 @@ private:
         wenv = std::max(e, wenv * wireK); const float wires = wf.bandpass(w) * .045f * wenv * wireAmt;
         return ((lp1 - hp1) * 1.6f + head) * e + wires;
     }
-    // 1.1.0 The wire brush (Eetu: "playing that sounds like a jazz drummer actually playing"). Measured on CC0 recordings of a brush stirred over a
+    // 1.0.15 The wire brush (Eetu: "playing that sounds like a jazz drummer actually playing"). Measured on CC0 recordings of a brush stirred over a
     // snare at four speeds, of brush taps, and on a jazz drummer's brushes. The grain of a coated head is a fixed pattern in space, so a faster hand
     // plays it back faster: from slow to fast the noise opens upwards (18 dB more at 4 kHz, 12 at 1.4 kHz) and stays as it is at 500 Hz, where the
     // drum itself is heard through it. So white noise runs through two low-passes whose corners go with the brush's speed (1: once round the head in a

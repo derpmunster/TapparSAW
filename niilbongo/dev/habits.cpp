@@ -1,4 +1,4 @@
-// A hand on NiilBongo's window (1.1.0). Every knob on every page answers to everything that a hand does with one: a drag, fine steps with Shift or Ctrl, also when the key comes in the middle of the drag, the
+// A hand on NiilBongo's window (1.0.15). Every knob on every page answers to everything that a hand does with one: a drag, fine steps with Shift or Ctrl, also when the key comes in the middle of the drag, the
 // wheel, a double click, Ctrl and a click to type, Alt and a click or the middle button to set it back, and the right button for the host's menu. Every button can be hit in its middle, every line at the bottom has the room it needs, and wherever a press
 // does something the line at the bottom speaks of that place and not of knobs in general. Without a screen (NoGdi.h), over pads of every kit, in FL Studio, in a VST3 host and in the app: habits.sh, some seconds.
 #include <cstdio>

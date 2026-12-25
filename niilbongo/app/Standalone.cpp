@@ -135,16 +135,16 @@ private:
             case WM_CREATE: wnd = h; panel = DrumPanel::create(h, *this); return panel ? 0 : -1;
             case WM_SETFOCUS: if (panel) SetFocus((HWND)panel->window()); return 0;
             case WM_TIMER:
-                if (wp == 1) { scanMidi(); caption(); if (over) startAudio(true); if (++beats % 5 == 0) saveState(); } // every 2 s: without sound, try again (1.1.0: until there is some; Windows says nothing when another program gives the output back). The kit is kept every 10 s
-                else if (wp == 2) { KillTimer(h, 2); if (!playing || !want || !wanted().empty()) startAudio(); } // 1.1.0: what plays on another output is not cut while the picked one is still gone
-                else { KillTimer(h, wp); if (wp == 4) midiNames.clear(); scanMidi(); } // 1.1.0: a keyboard, see below
+                if (wp == 1) { scanMidi(); caption(); if (over) startAudio(true); if (++beats % 5 == 0) saveState(); } // every 2 s: without sound, try again (1.0.15: until there is some; Windows says nothing when another program gives the output back). The kit is kept every 10 s
+                else if (wp == 2) { KillTimer(h, 2); if (!playing || !want || !wanted().empty()) startAudio(); } // 1.0.15: what plays on another output is not cut while the picked one is still gone
+                else { KillTimer(h, wp); if (wp == 4) midiNames.clear(); scanMidi(); } // 1.0.15: a keyboard, see below
                 return 0;
             case DefaultChanged: if (want == 0) SetTimer(h, 2, 300, nullptr); return 0;
             case DevicesChanged: if (!playing || (want && playingHash != want)) SetTimer(h, 2, 300, nullptr); return 0;
-            // 1.1.0: a keyboard that is pulled out and put back within the 2 s between two looks, or that slept with the computer, is on the list as before, but what was opened may be dead
+            // 1.0.15: a keyboard that is pulled out and put back within the 2 s between two looks, or that slept with the computer, is on the list as before, but what was opened may be dead
             case WM_DEVICECHANGE: SetTimer(h, 3, 300, nullptr); break;
             case WM_POWERBROADCAST: if (wp == PBT_APMRESUMEAUTOMATIC) SetTimer(h, 4, 1500, nullptr); break; // everything is opened anew
-            case WM_SYSCOMMAND: if ((wp & 0xFFF0) == SC_KEYMENU && !lp) return 0; break; // 1.1.0: Alt pressed and let go alone. There is no menu to open, but Windows waited for its letter, and the next key played nothing
+            case WM_SYSCOMMAND: if ((wp & 0xFFF0) == SC_KEYMENU && !lp) return 0; break; // 1.0.15: Alt pressed and let go alone. There is no menu to open, but Windows waited for its letter, and the next key played nothing
             case WM_EXITSIZEMOVE: { RECT r; if (!IsIconic(h) && GetWindowRect(h, &r)) { platform::remember("App x", r.left); platform::remember("App y", r.top); } break; }
             case WM_CLOSE: case WM_ENDSESSION:
                 if (m == WM_ENDSESSION && !wp) return 0;
@@ -196,7 +196,7 @@ private:
     static void CALLBACK midiIn(HMIDIIN, UINT msg, DWORD_PTR me, DWORD_PTR data, DWORD_PTR) { // a note on is a hit, on any channel; its note off lets a long sound fade sooner
         if (msg == MIM_DATA && (data & 0xF0) == 0x90 && (data >> 16 & 127) > 0) ((nb::Drums*)me)->tapNote((int)(data >> 8 & 127), (float)(data >> 16 & 127) / 127);
         if (msg == MIM_DATA && ((data & 0xF0) == 0x80 || ((data & 0xF0) == 0x90 && (data >> 16 & 127) == 0))) ((nb::Drums*)me)->releaseNote((int)(data >> 8 & 127));
-        if (msg == MIM_DATA && (data & 0xF0) == 0xB0 && (data >> 8 & 127) == 120) ((nb::Drums*)me)->panic(); // 1.1.0: a keyboard's panic button, all sound off
+        if (msg == MIM_DATA && (data & 0xF0) == 0xB0 && (data >> 8 & 127) == 120) ((nb::Drums*)me)->panic(); // 1.0.15: a keyboard's panic button, all sound off
         if (msg == MIM_DATA && (data & 0xF0) == 0xB0 && (data >> 8 & 127) == 123) for (int n = 0; n < 128; ++n) ((nb::Drums*)me)->releaseNote(n); // and all notes off: every key counts as let go
         if (msg == MIM_DATA && (data & 0xF0) == 0xC0) nb::switchKit(*(nb::Drums*)me, nb::factoryKit(nb::kitAt((int)(data >> 8 & 127) % nb::kNumFactoryKits))); } // a program change (a controller's program buttons): a kit in the menu's order
     static std::string offName(const std::string& input) { return "App MIDI off " + std::to_string(hashOf(w16(input))); } // the setting that keeps an input switched off
@@ -303,7 +303,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     const HANDLE one = CreateMutexW(nullptr, TRUE, L"NiilBongo standalone");
     if (GetLastError() == ERROR_ALREADY_EXISTS) { // one at a time, since a MIDI input opens in only one program: bring the open one forward
         if (const HWND w = FindWindowW(kClass, nullptr); w && IsWindowVisible(w)) { if (IsIconic(w)) ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); return 0; }
-        if (WaitForSingleObject(one, 5000) == WAIT_TIMEOUT) return 0; // 1.1.0: one that was closed a moment ago is still on its way out
+        if (WaitForSingleObject(one, 5000) == WAIT_TIMEOUT) return 0; // 1.0.15: one that was closed a moment ago is still on its way out
     }
     SetProcessDPIAware(); // also in the manifest; the window scales itself
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);

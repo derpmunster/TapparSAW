@@ -26,8 +26,8 @@ inline const char* const kModelNames[kNumModels] = {"Analog", "FM", "Metal", "Pa
 inline const char* const kCharNames[kNumModels] = {"Shape", "FM depth", "Ring", "Shape", "Material", "Material", "Material", "Material", "Breath", "Damping", "Wash", "Shell", "Material", "Shell", "Swell", "Size"};
 inline const char* const kSpreadNames[kNumModels] = {"Bend", "FM ratio", "Spread", "Interval", "Position", "Position", "Position", "Position", "Overblow", "Pick", "Edge", "Position", "Position", "Position", "Width", "Spread"};
 enum NoiseMode { NoiseLow, NoiseBand, NoiseHigh, NoiseClap, NoiseBrush, NoiseSweep, NoiseBeads, NoiseStir, NoiseWires, kNumNoiseModes }; // saved by number: add new ones at the end
-inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap", "Brush", "Sweep", "Beads", "Stir", "Wires"}; // 1.0.10: Brush, wires dragged over a head. 1.0.11: Sweep, a brush stroke; Beads, a shaker's beads hitting its wall. 1.1.0: Stir, a brush that stays on the head from note to note; Wires, a brush landing on it
-// 1.1.0: how many of each list the window's knobs offer. The last ones are made and play, but they come to the window with their kits and not before.
+inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High", "Clap", "Brush", "Sweep", "Beads", "Stir", "Wires"}; // 1.0.10: Brush, wires dragged over a head. 1.0.11: Sweep, a brush stroke; Beads, a shaker's beads hitting its wall. 1.0.15: Stir, a brush that stays on the head from note to note; Wires, a brush landing on it
+// 1.0.15: how many of each list the window's knobs offer. The last ones are made and play, but they come to the window with their kits and not before.
 // A sound that has one shows it, with its own knobs. kNumModels and kNumNoiseModes offer them all
 constexpr int kModelsOffered = Hit, kNoisesOffered = NoiseStir;
 constexpr int kCymbalsMade = 53, kHitsMade = 17; // how many cymbals (Bronze.h) and hits (FactoryHits.h) there are, for loadKit. Voice.h checks it
@@ -58,7 +58,7 @@ struct Sound {
     float pan = 0;          // -1..1, added to the pad's
     float on = 1;           // a layer that is switched off keeps its settings
     float players = 0;      // 1.1.0: 1..16, how many strike a cinematic hit together; 0 is as many as it was made with
-    float begins = -1;      // 1.1.0, no knob: s, the Attack it was made with, once its Attack has been turned by hand (turnAttack). -1: it never was
+    float begins = -1;      // 1.0.15, no knob: s, the Attack it was made with, once its Attack has been turned by hand (turnAttack). -1: it never was
     static constexpr int kCount = 26;
     float* f() { return &model; }
     const float* f() const { return &model; }
@@ -74,7 +74,7 @@ inline const SoundField kSoundFields[Sound::kCount] = {
     {"Noise decay", .005f, 4, true, 0, "s"}, {"Noise type", 0, kNumNoiseModes - 1, false, kNumNoiseModes - 1, ""}, {"Noise reso", 0, 1, false, 0, "%"}, {"Attack", 0, 4, true, 0, "s"},
     {"Vel level", 0, 1, false, 0, "%"}, {"Vel tone", 0, 1, false, 0, "%"}, {"Vary", 0, 1, false, 0, "%"}, {"Level", 0, 2, false, 0, ""},
     {"Vel low", 0, 1, false, 0, ""}, {"Vel high", 0, 1, false, 0, ""}, {"Pan", -1, 1, false, 0, ""}, {"On", 0, 1, false, 1, ""}, {"Players", 0, 16, false, 16, ""}, {"Begins", -1, 4, false, 0, "s"}};
-// Attack, turned by hand (the Sound page's knob, and Swell on the Quick page). Until 1.1.0 it only did something to what holds its level while it begins:
+// Attack, turned by hand (the Sound page's knob, and Swell on the Quick page). Until 1.0.15 it only did something to what holds its level while it begins:
 // the analog models, a tube, the old cymbals and plain noise. Everything else rang from its first moment. What is turned now remembers how it was made and
 // fades in from there on (Voice::swellUp); what nobody turns, in a kit or in an older project, sounds as it always did.
 inline void turnAttack(Sound& s, float to) {
@@ -106,7 +106,7 @@ struct PadFx {
     float width = 1;      // 0..1, how wide layers with their own pan spread
     float group = 0;      // 1.0.13: which of the kit's tuning knobs moves the pad: 0 none, then Kick and bass, Snare, Hats, Toms, Percussion
     float character = 0;  // 1.0.14: -1..1, from a clear note to noise in the sound's own shape; 0 is the sound as made (see Voice::setCharacter)
-    float rules = 1;      // 1.1.0, no knob: by which version's rules the pad's knobs work. 1: Tune moves its noise and its metal too, as the kit's tuning knobs do. 0: a pad from before, whose Tune moves nothing but its notes, so that it sounds as it did
+    float rules = 1;      // 1.0.15, no knob: by which version's rules the pad's knobs work. 1: Tune moves its noise and its metal too, as the kit's tuning knobs do. 0: a pad from before, whose Tune moves nothing but its notes, so that it sounds as it did
     static constexpr int kCount = 26;
     float* f() { return &level; }
     const float* f() const { return &level; }
@@ -203,8 +203,8 @@ struct Kit {
     float touch[kTouch] = {.5f, .5f, .5f, .5f, .5f, .5f}; // 1.0.11: the Touch knobs, 50 % the kit as made
     float tuning[kTunes] = {}; // 1.0.13: the tuning knobs, semitones, 0 the kit as made
     int room = 1; // 1.0.13: which reverb it plays through: 0 the one up to 1.0.12, 1 the airier one (Reverb.h), 2 since 1.1.0 the cinematic kits' hall (Hall.h). A kit from before keeps the old one, and since 1.0.14 the rest of its master section too (the lows, the limiter, AGGRO's levels), so that its projects play as they did
-    bool even = true; // 1.1.0: it sounds at 96 or 192 kHz as it does at 48 (Voice::fit). A kit from before keeps its softer noise and louder toms up there, so that its projects play as they did
-    uint32_t came = 0; // 1.1.0, never saved: which arrival this kit belongs to (Drums::arrived), so that the window knows whether the kit that plays is still the one it opened from a file, or another of the same name
+    bool even = true; // 1.0.15: it sounds at 96 or 192 kHz as it does at 48 (Voice::fit). A kit from before keeps its softer noise and louder toms up there, so that its projects play as they did
+    uint32_t came = 0; // 1.0.15, never saved: which arrival this kit belongs to (Drums::arrived), so that the window knows whether the kit that plays is still the one it opened from a file, or another of the same name
     float aggroTrim[kFxStates][kAggroSteps] = {}; // 1.0.13: dB that keep this kit as loud at every AGGRO setting as at 50, in each FX state (tools/aggrotrim.py). A kit from before has none and plays as it did
     Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } deriveFx(); }
     int fxIndex() const { return std::clamp((int)std::lround(fx), 0, kFxStates - 1); }
@@ -228,7 +228,7 @@ struct Kit {
         for (int i = 0; i < kPads; ++i) { big.send[i][0] = std::max(mix.send[i][0], pad[i].empty() ? 0.f : .28f); big.send[i][1] = std::max(mix.send[i][1], pad[i].empty() ? 0.f : .06f); } fxs[3] = big;
         if (even) openSends(); fx = 2;
     }
-    // 1.1.0: a state without a reverb or an echo had their level at 0: both in Dry, where every kit opens, the echo in Room. A pad's Room and Echo
+    // 1.0.15: a state without a reverb or an echo had their level at 0: both in Dry, where every kit opens, the echo in Room. A pad's Room and Echo
     // knobs did nothing there. Now the level is up, Mix's, and no pad is sent: as silent as before, until one of them is. A kit from before keeps its own
     void openSends() {
         for (FxState& s : fxs) {
@@ -275,13 +275,13 @@ inline bool getFx(Kit& k, const uint8_t* d, size_t size) { // false (and the kit
                        for (auto& sd : f.send) for (float& v : sd) v = std::isfinite(v) ? std::clamp(v, 0.f, 1.f) : 0; f.trim = std::isfinite(f.trim) ? std::clamp(f.trim, -12.f, 12.f) : 0; }
     std::memcpy(k.fxs, s, sizeof s); k.fx = (float)in; return true;
 }
-// 1.0.13: which reverb, after the AGGRO levels: "RVB1" and its number, 1.1.0: plus 256 for a kit that is even at every sample rate
+// 1.0.13: which reverb, after the AGGRO levels: "RVB1" and its number, 1.0.15: plus 256 for a kit that is even at every sample rate
 constexpr size_t kRoomChunk = 8; constexpr int32_t kEven = 256;
 inline void putRoom(std::vector<uint8_t>& o, const Kit& k) { const int32_t c[2] = {0x31425652, k.room | (k.room && k.even ? kEven : 0)}; const auto* b = (const uint8_t*)c; o.insert(o.end(), b, b + sizeof c); }
 inline bool getRoom(Kit& k, const uint8_t* d, size_t size) { int32_t c[2]; if (size < kRoomChunk) return false; std::memcpy(c, d, sizeof c); if (c[0] != 0x31425652) return false; k.room = (c[1] & ~kEven) == 2 ? 2 : c[1] != 0; k.even = k.room && c[1] & kEven; return true; } // false (and it keeps the old reverb) if there is no chunk here
 // Everything that follows a kit in a file, and the groove's settings in a project. An older one stops somewhere along the way.
 constexpr size_t kRestChunks = kFxChunk + kTouchChunk + kTuneChunk + kAggroChunk + kRoomChunk;
-constexpr size_t kPlaceChunk = 8, kEndChunk = 8, kAfterFlair = kRestChunks + kPlaceChunk + kEndChunk; // 1.0.14: "PLC1", and 1.1.0: "END1", only in a project and after all of those (saveState); and all that follows a project's Flair chunk
+constexpr size_t kPlaceChunk = 8, kEndChunk = 8, kAfterFlair = kRestChunks + kPlaceChunk + kEndChunk; // 1.0.14: "PLC1", and 1.0.15: "END1", only in a project and after all of those (saveState); and all that follows a project's Flair chunk
 inline void putRest(std::vector<uint8_t>& o, const Kit& k) { putFx(o, k); putTouch(o, k); putTune(o, k); putAggro(o, k); putRoom(o, k); }
 inline void getRest(Kit& k, const uint8_t* d, size_t size) {
     auto next = [&](bool (*get)(Kit&, const uint8_t*, size_t), size_t n) { if (!get(k, d, size)) return false; d += n; size -= n; return true; };
@@ -304,7 +304,7 @@ inline float* paramPtr(Kit& k, int p) { if (p >= kTuneParam) return &k.tuning[st
 
 inline float toNorm(const SoundField& f, float v) {
     v = std::clamp(v, f.lo, f.hi);
-    return f.log ? f.lo > 0 ? std::log(v / f.lo) / std::log(f.hi / f.lo) : std::sqrt(v / f.hi) : (v - f.lo) / (f.hi - f.lo); // log from 0 on (Attack, 1.1.0): a square, so the small values have room on the knob
+    return f.log ? f.lo > 0 ? std::log(v / f.lo) / std::log(f.hi / f.lo) : std::sqrt(v / f.hi) : (v - f.lo) / (f.hi - f.lo); // log from 0 on (Attack, 1.0.15): a square, so the small values have room on the knob
 }
 inline float fromNorm(const SoundField& f, float n) {
     n = std::clamp(n, 0.f, 1.f);
@@ -321,7 +321,7 @@ inline std::string paramName(int p) {
     const int i = p - kNumMaster; char t[48]; std::snprintf(t, sizeof t, "Pad %c%d %s", 'A' + i / kPadParams / kPadsPerBank, i / kPadParams % kPadsPerBank + 1, kPadFields[kPadParamField[i % kPadParams]].name);
     return t;
 }
-// 1.1.0: what a knob shows reads back as itself when it is typed: 999.6 Hz is "1.00 kHz", not "1000 Hz", and a 0 has no sign. "Off" is only a level's lowest place: until then a tone knob at -15 dB said it too
+// 1.0.15: what a knob shows reads back as itself when it is typed: 999.6 Hz is "1.00 kHz", not "1000 Hz", and a 0 has no sign. "Off" is only a level's lowest place: until then a tone knob at -15 dB said it too
 inline bool canBeOff(const SoundField& f) { return f.lo <= -60; }
 inline void formatField(const SoundField& f, float v, char* out, int size) {
     const std::string u = f.unit;
@@ -390,11 +390,11 @@ inline bool loadKit(Kit& out, const uint8_t* d, size_t size, size_t* used = null
     for (int i = 0; i < head[2]; ++i) {
         Pad p; for (auto& l : p.layer) l.on = 0;
         int32_t n = 0; if (!get(p.name, sizeof p.name) || !getF(p.fx.f(), PadFx::kCount) || !get(&n, 4) || n < 0 || n > 64) return false;
-        p.name[sizeof p.name - 1] = 0; if (!isText(p.name)) setName(p.name, p.name); if (last <= kGroupField) p.fx.group = (float)guessTuneGroup(k.name, k.kind, p.name); /* 1.0.13: saved before the tuning groups */ if (last <= kRulesField) p.fx.rules = 0; // 1.1.0: a pad from before
+        p.name[sizeof p.name - 1] = 0; if (!isText(p.name)) setName(p.name, p.name); if (last <= kGroupField) p.fx.group = (float)guessTuneGroup(k.name, k.kind, p.name); /* 1.0.13: saved before the tuning groups */ if (last <= kRulesField) p.fx.rules = 0; // 1.0.15: a pad from before
         for (int l = 0; l < n; ++l) { Sound s; if (!getF(s.f(), Sound::kCount)) return false; if (l < kLayers) p.layer[l] = s; }
         if (i < kPads) k.pad[i] = p;
     }
-    // 1.1.0: a model, a noise, a cymbal or a hit that a newer version has added is silent here. The nearest number that this version knows would be another sound
+    // 1.0.15: a model, a noise, a cymbal or a hit that a newer version has added is silent here. The nearest number that this version knows would be another sound
     for (Pad& p : k.pad) for (Sound& s : p.layer) if (s.on > .5f) {
         const auto past = [](float number, int count) { return number > count - .5f; }; const auto is = [&s](int model) { return std::fabs(s.model - model) < .5f; };
         const bool sound = past(s.model, kNumModels) || (is(Bronze) && past(s.pitch, kCymbalsMade)) || (is(Hit) && past(s.pitch, kHitsMade)), noise = s.noise > 0 && past(s.noiseMode, kNumNoiseModes);

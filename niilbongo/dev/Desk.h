@@ -28,7 +28,7 @@ static bool full = false; static void disk(bool filled) { static const auto quie
 struct Says { Says() { if (full) disk(false); } ~Says() { std::fflush(stdout); if (full) disk(true); } };
 template <class... A> static void note(const char* f, A... a) { std::lock_guard<std::mutex> l(storyLock); char s[700]; std::snprintf(s, sizeof s, f, a...); static const bool all = std::getenv("MONKEY_TELLS") != nullptr; if (all) { Says s_; std::printf("%ld %s\n", step, s); } story.push_back(s); if (story.size() > 30) story.pop_front(); }
 static void fault(const char* what) { std::lock_guard<std::mutex> l(storyLock); if (++faults > 3) return; Says s; std::printf("FAULT  seed %u, step %ld: %s\n", seed, step, what); for (auto& line : story) std::printf("         %s\n", line.c_str()); }
-// Every text of the window has the room it needs (1.1.0): GDI+ cuts what is wider off at the edge of its box, in the middle of a letter
+// Every text of the window has the room it needs (1.0.15): GDI+ cuts what is wider off at the edge of its box, in the middle of a letter
 static void fits(const wchar_t* t, float size, int style, float room) { const float need = type::width(t, size, style != 0) * type::kSpare; if (need > room + .5f) { note("  the text \"%s\" is %.0f wide and has room for %.0f", std::string(t, t + std::wcslen(t)).c_str(), need, room); fault("a text is cut off"); } }
 static const bool watched = (Gdiplus::textSeen = fits, true);
 static void outside(); // something that the host or the clock does by itself
@@ -124,6 +124,8 @@ static void hands() {
     else if (a < 80) { w->to.onMove(x, y, shift); if (chance(.2f)) w->to.onLeave(); }
     else { const std::string f = someFile(); note("drops \"%s\"", f.c_str()); opened.push_back(f); w->to.onDrop(f); }
 }
+// The groove that plays is the one that the project gives back, whatever came, went or was turned meanwhile (1.0.15). Humanize and Ghost notes are read when the next block plays
+static void grooveKept(Drums& d) { if (chance(.1f) && d.gTouch[0] == d.kit.touch[THumanize] && d.gTouch[1] == d.kit.touch[TGhosts] && !keepsItsGroove(d)) fault("the groove that plays isn't the one that the project gives back"); }
 // Afterwards: what was typed is kept or dropped, a search goes on, the window is drawn
 static void after() {
     Paper* w = Paper::last; if (w && w->typing && chance(.6f)) { const bool yes = chance(.7f); note("typing ends, %s", yes ? "kept" : "dropped"); w->to.onTyped(yes); w = Paper::last; /* the host may have closed the window while a question was open */ }

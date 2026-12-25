@@ -62,7 +62,7 @@ public:
 
     tresult PLUGIN_API initialize(FUnknown* ctx) override {
         const tresult r = SingleComponentEffect::initialize(ctx); if (r != kResultOk) return r;
-        processContextRequirements.needTempo().needTransportState().needProjectTimeMusic().needCycleMusic(); // 1.0.14: a host may leave out what a plugin doesn't ask for (VST 3.7), and until then NiilBongo asked for nothing: the groove would not go with the song there, nor the echo with its tempo. 1.1.0: and where the song loops
+        processContextRequirements.needTempo().needTransportState().needProjectTimeMusic().needCycleMusic(); // 1.0.14: a host may leave out what a plugin doesn't ask for (VST 3.7), and until then NiilBongo asked for nothing: the groove would not go with the song there, nor the echo with its tempo. 1.0.15: and where the song loops
         addEventInput(STR16("Notes"), 16);
         addAudioOutput(STR16("Main"), SpeakerArr::kStereo);
         for (int o = 1; o < nb::kOutputs; ++o) { String128 name; title(name, "Out %d", o); addAudioOutput(name, SpeakerArr::kStereo, kMain, 0); } // off until the host switches them on
@@ -95,7 +95,7 @@ public:
     }
     tresult PLUGIN_API setActive(TBool on) override { if (!on) { Lock l(m); d.flush(); } return SingleComponentEffect::setActive(on); }
 
-    // A knob's automation within a block (1.1.0): the points of a line that begins at the value the knob has, one sample before the block; that is how VST3 hands it over.
+    // A knob's automation within a block (1.0.15): the points of a line that begins at the value the knob has, one sample before the block; that is how VST3 hands it over.
     // Until then only the last point was read, and it counted from the block's first sample: a drawn sweep went in steps as long as the host's blocks, up to a block too early.
     struct Line {
         IParamValueQueue* q; ParamID id; int32 k, count, at, was; float from, to; bool glides;
@@ -107,7 +107,7 @@ public:
     Line lines[kLines]; uint32_t blocks = 1, movedIn[nb::kNumParams] = {};
     static bool glides(int p) { return p >= 0 && !nb::paramField(p).steps && p != nb::kTouchParam + nb::THumanize && p != nb::kTouchParam + nb::TGhosts; } // those two write the whole groove anew
     void turn(ParamID id, float v) { if (pid(id) >= 0) d.setByHost(pid(id), v); else if (const int k = kitOf(v); k != listed) pick(k); } // the window redraws by itself. A kit that another thread is bringing in is no work for this one
-    // 1.1.0: the notes that are down, for hosts that number them: then a note's end ends its own hit, also when the next note on that pad has begun. Without
+    // 1.0.15: the notes that are down, for hosts that number them: then a note's end ends its own hit, also when the next note on that pad has begun. Without
     // numbers (-1), or with one that is still in use on the same pad, it lets every hit of the pad go, as a MIDI keyboard does.
     struct Down { int32 id = -1; int pitch = 0; int64_t hit = -1; } down[128]; int nextDown = 0;
     Down* held(int32 id, int pitch) { if (id >= 0) for (Down& x : down) if (x.id == id && x.pitch == pitch) return &x; return nullptr; }
@@ -129,10 +129,10 @@ public:
         }
         if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid)) d.setTempo(data.processContext->tempo);
         const ProcessContext* const c = data.processContext; const bool playing = c && (c->state & ProcessContext::kPlaying) && (c->state & ProcessContext::kProjectTimeMusicValid); d.transport(playing, playing ? c->projectTimeMusic : 0); // where the song is, for the groove
-        // 1.1.0: some hosts loop in the middle of a block and only say where the loop begins and ends. The groove goes back there at that very sample; until then it did with the next block, and the loop's first hits were lost
+        // 1.0.15: some hosts loop in the middle of a block and only say where the loop begins and ends. The groove goes back there at that very sample; until then it did with the next block, and the loop's first hits were lost
         double loop = 0, wrap = 1e18; if (playing && (c->state & ProcessContext::kCycleValid) && (c->state & ProcessContext::kCycleActive)) { const double beat = 60 / d.tempo() * rate; loop = (c->cycleEndMusic - c->cycleStartMusic) * beat; const double left = (c->cycleEndMusic - c->projectTimeMusic) * beat; if (loop >= 64 && left > .5) wrap = left; } // in samples from the block's start
         // the outputs the host listens to: every buffer it hands over starts out silent
-        const int given = data.numOutputs > nb::kOutputs ? 1 : data.numOutputs; // 1.1.0: Carla 2.5.10's own VST3 part counts channels here, 34 of them, and hands over one bus
+        const int given = data.numOutputs > nb::kOutputs ? 1 : data.numOutputs; // 1.0.15: Carla 2.5.10's own VST3 part counts channels here, 34 of them, and hands over one bus
         float* out[nb::kOutputs][2] = {}; bool loud[nb::kOutputs] = {};
         for (int o = 0; o < given; ++o) {
             AudioBusBuffers& b = data.outputs[o]; if (!b.channelBuffers32) continue;
@@ -184,13 +184,13 @@ public:
         const tresult r = SingleComponentEffect::setParamNormalized(id, v); bool old = synced != d.revision; for (int i = 0; i < nb::kNumParams && !old; ++i) old = std::fabs(getParamNormalized(vid(i)) - d.get(i)) > 1e-4;
         if (old) readAgain(); return r;
     }
-    // 1.1.0: the pads' names, for the piano roll of a host that shows them. They are those of the kit that plays, whichever program the host asks about: some only ever ask about the first
+    // 1.0.15: the pads' names, for the piano roll of a host that shows them. They are those of the kit that plays, whichever program the host asks about: some only ever ask about the first
     tresult PLUGIN_API hasProgramPitchNames(ProgramListID list, int32 program) override { return list == (ProgramListID)kKitParam && program >= 0 && program < nb::kNumFactoryKits ? kResultTrue : kResultFalse; }
     tresult PLUGIN_API getProgramPitchName(ProgramListID list, int32 program, int16 key, String128 name) override {
         name[0] = 0; if (hasProgramPitchNames(list, program) != kResultTrue) return kResultFalse;
         std::string is; { std::lock_guard<std::mutex> g(d.edit); is = nb::keyName(d.kit, key); } letters(name, is.c_str()); return is.empty() ? kResultFalse : kResultTrue;
     }
-    // 1.1.0: whose programs a MIDI program change turns: on every channel the kits. Some hosts send none until they are told
+    // 1.0.15: whose programs a MIDI program change turns: on every channel the kits. Some hosts send none until they are told
     tresult PLUGIN_API getUnitByBus(MediaType type, BusDirection dir, int32 bus, int32 channel, UnitID& unit) override {
         if (type != kEvent || dir != kInput || bus != 0 || channel < 0 || channel > 15) return kResultFalse; unit = kRootUnitId; return kResultTrue;
     }
@@ -219,7 +219,7 @@ private:
     using Lock = std::lock_guard<std::recursive_mutex>;
     static constexpr int kChunk = 512;
     static void title(String128 name, const char* format, int n) { char t[32]; std::snprintf(t, sizeof t, format, n); UString(name, str16BufferSize(String128)).fromAscii(t); }
-    // 1.1.0: a knob turned in the window goes to the host, and from there to the sound with one of the next blocks. A kit that comes in meanwhile (a value typed, and taken by the click on Undo or
+    // 1.0.15: a knob turned in the window goes to the host, and from there to the sound with one of the next blocks. A kit that comes in meanwhile (a value typed, and taken by the click on Undo or
     // on the next kit) would get the old kit's value then. So the host is told the new kit's value too, right behind it: for the knobs turned within the last second of sound, however long ago that is
     void settle() { for (int p = 0; p < nb::kNumParams; ++p) if (Told& t = told[p]; t.any) { t.any = false; if (const float v = d.get(p); played - t.at < (uint64_t)rate && std::fabs(v - t.value) > 1e-6f) { beginEdit(p); SingleComponentEffect::setParamNormalized(vid(p), v); performEdit(vid(p), v); endEdit(p); } } }
     void readAgain() { sync(); if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); tellNames(); }
@@ -237,12 +237,12 @@ private:
         SingleComponentEffect::setParamNormalized(kKitParam, nb::placeOfKit(listed) / double(nb::kNumFactoryKits - 1));
     }
     // 1.0.14: some hosts send every value back that they know, after opening a project for one. The kit that the list shows already is no wish for that kit then, and a kit of your own stays in
-    // 1.1.0: one at a time. Hosts send the same kit to process and to setParamNormalized at once, and the second one went on before the first had it in: the host was not told to read the new kit's values then
+    // 1.0.15: one at a time. Hosts send the same kit to process and to setParamNormalized at once, and the second one went on before the first had it in: the host was not told to read the new kit's values then
     std::mutex picking;
     void pick(int k) { const std::lock_guard<std::mutex> one(picking); if (listed.exchange(k) == k) return; bool other; { std::lock_guard<std::mutex> g(d.edit); other = k != nb::factoryIndexOf(d.kit); } if (other) nb::switchKit(d, nb::factoryKit(k)); }
     static int kitOf(ParamValue v) { return nb::kitAt(std::clamp((int)std::lround(v * (nb::kNumFactoryKits - 1)), 0, nb::kNumFactoryKits - 1)); }
 
-    // 1.1.0: a host that asks for no sound just now keeps a knob that it turned for the next block. A project saved before that would miss it, so it goes in at once
+    // 1.0.15: a host that asks for no sound just now keeps a knob that it turned for the next block. A project saved before that would miss it, so it goes in at once
     bool resting() const { return clock() - ran > 500; } // ms
     static int64_t clock() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
     std::atomic<int64_t> ran{-1000};
@@ -286,5 +286,5 @@ bool Plugin::paramMenu(int p, PanelWindow&, int x, int y) { // the host's own me
 }
 
 BEGIN_FACTORY_DEF("NiilBongo", "", "")
-    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "NiilBongo", 0, PlugType::kInstrumentDrum, "1.0.14", kVstVersionString, Plugin::make)
+    DEF_CLASS2(INLINE_UID_FROM_FUID(kUID), PClassInfo::kManyInstances, kVstAudioEffectClass, "NiilBongo", 0, PlugType::kInstrumentDrum, "1.0.15", kVstVersionString, Plugin::make)
 END_FACTORY

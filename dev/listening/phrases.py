@@ -294,6 +294,11 @@ PHRASES = {
     'hall lead': (100, 16, 4.5, line([(0, 1.5, 69, .9), (4, 1.5, 69, .9), (8, .9, 69, .85), (9, 1.4, 81, 1), (12, 2.4, 69, .9)]), []),
     'seq gate': (126, 32, 3.4, held([(57, 60, 64), (53, 57, 60)], beats=16, vel=.7), [], [short(16, 32), tips(16, 32)]),
     'arp keys': (136, 32, 3.4, held([(57, 60, 64), (53, 57, 60)], beats=16, vel=.7), [], [short(16, 32), tips(16, 32)]),  # the same for the trance arps
+    # hoovers and hard leads that slid into their notes for a third of a second: one root and room after the notes, so that each beginning can be heard
+    'hoover break': (172, 32, 2.0, line([(b * 8 + t, l, k, h) for b in range(4) for t, l, k, h in [(0, 1.4, 45, 1), (2.5, .9, 45, .85), (4, 1.9, 48 if b < 3 else 43, 1)]]), ride((16, 1), (25, 2), (32, .9)), [broken(8, 32), snare(16, 32), tips(16, 32)]),
+    'hoover floor': (138, 32, 2.2, line([(b * 8 + t, l, k, h) for b in range(4) for t, l, k, h in [(0, 1.4, 45, 1), (2, .7, 45, .85), (3, .7, 48, .9), (4, 1.8, 45 if b < 3 else 43, 1)]]), ride((16, 1), (25, 2), (32, .9)), [short(8, 32), tips(16, 32)]),
+    'hard line': (150, 32, 2.0, line([(b * 4 + t, l, k, h) for b, ks in enumerate([(69, 69, 72, 69), (69, 69, 72, 69), (69, 69, 72, 69), (69, 69, 67, 64)] * 2) for (t, l, h), k in zip([(0, .8, 1), (1, .4, .85), (1.5, .8, .95), (3, .6, .9)], ks)]), [], [quick(8, 32), tips(16, 32)]),
+    'hard hold': (150, 32, 2.0, line([(0, 31.95, 57, .78)]), [], [quick(8, 32), tips(16, 32)]),
     # repairs: two hands on the keys, low chords, and a tune with a chord in tune under its second half
     'two hands': (92, 16, 3.0, [n for b, (low, fifth, ch) in enumerate([(45, 52, (60, 64, 67)), (41, 48, (57, 60, 64)), (48, 55, (60, 64, 67)), (43, 50, (59, 62, 67))]) for n in [(b * 4, 1.9, .8, low), (b * 4 + 2, 1.7, .72, fifth)] + [(b * 4 + at, .8, .72, k) for at in (1, 3) for k in ch]], []),
     'low choir': (80, 16, 4.0, held([(45, 52, 57), (41, 48, 57), (43, 50, 55), (45, 52, 57)], 4, .78, .6), []),

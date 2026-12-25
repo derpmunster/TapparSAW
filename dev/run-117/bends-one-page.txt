@@ -1,0 +1,9 @@
+# preset|phrase|what is played|what the new one does differently
+Hoover Low|hoover floor|A line on one root at 138: alone, then with a kick, then with hats|A note starts one semitone below its key instead of five, and is there in a twelfth of a second. That is what you took for Hoover Classic
+Hoover Dive|hoover break|A line on one root at 172: alone, then with a break, then with hats|Two semitones instead of five, and there in a tenth of a second instead of a third
+Old Skool Rasp|hoover break|The same line|Two semitones instead of seven, and there in a tenth of a second instead of more than a third
+Ravescape|hoover break|The same line|One semitone instead of three, and there in a twelfth of a second instead of a quarter
+Raw Style|hard line|A line on one root at 150: alone, then with a kick, then with hats|Two semitones instead of three, and more than twice as quick
+Hard Screech|hard line|The same line|Half a semitone instead of two
+Hard Melody|hard hold|Its own line at 150: alone, then with a kick, then with hats|Half a semitone instead of two, on every step
+Laser Edge|lead future|A riff on one root at 126: alone, then with a kick, then with hats|The zap still falls an octave, but three times as quick, so that you hear the note

@@ -1,0 +1,15 @@
+# Hoovers and hard leads that slid into their notes for 200 to 360 ms (2026-12-25). The owner's words on Hoover Classic: less pitch bend when the sound starts, and a faster one. Taken there: one semitone, 85 ms.
+# The time until a note is within 20 cents of its key is FAtt + FDec / 3 * ln(PEnv * 100 / 20). The filter has the same envelope, so it holds a little higher where the envelope became shorter
+Hoover Dive@new|PEnv=2|FDec=120|FSus=.5
+Ravescape@new|PEnv=1|FDec=140|FSus=.5
+Old Skool Rasp@new|PEnv=2|FDec=120|FSus=.5
+Hoover Low@new|PEnv=-1|FAtt=10|FDec=140|FSus=.4
+Raw Style@new|PEnv=2|FDec=100|FSus=.4
+Hard Screech@new|PEnv=.5
+Hard Melody@new|PEnv=.5
+Laser Edge@new|FAtt=1|FDec=60|FSus=.45
+# what plays along
+Init@Short Thump|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1000|Reso=0|FEnv=0|FAtt=0|FDec=60|FSus=0|FRel=50|PEnv=17|FKey=0|AAtt=0|ADec=190|ASus=0|ARel=60|VMode=1|DistType=4|DistDrive=.5|DistMix=.5|LowEnd=.15
+Init@Short Rave|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1500|Reso=0|FEnv=0|FAtt=0|FDec=80|FSus=0|FRel=50|PEnv=26|FKey=0|AAtt=0|ADec=130|ASus=0|ARel=55|VMode=1|FDrive=.4|FDriveType=1|DistType=1|DistDrive=.5|DistMix=.6|DistTone=.5|LowEnd=.15
+Init@Soft Hat|Volume=-6|O1Level=0|NoiseLevel=1|FType=1|Cutoff=8000|Reso=.05|HiPass=4500|FEnv=0|FKey=0|AAtt=0|ADec=45|ASus=0|ARel=30|RvMix=0
+Init@Soft Snare|Volume=-6|O1Level=0|O2Wave=2|O2Oct=2|O2Level=.8|NoiseLevel=.35|FType=1|Cutoff=4200|Reso=0|FEnv=.1|FAtt=0|FDec=50|FSus=0|FRel=50|PEnv=6|FKey=0|AAtt=0|ADec=120|ASus=0|ARel=80|HiPass=150|DistType=3|DistDrive=.4|DistMix=.3|RvMix=.08|RvDecay=.8|RvSize=.4

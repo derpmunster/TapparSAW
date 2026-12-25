@@ -10,11 +10,11 @@
 
 struct Told : Host { float told[NumParams]; long tells = 0; void edit(int p, float n) override { Host::edit(p, n); told[p] = n; ++tells; } void heard() { for (int p = 0; p < NumParams; ++p) told[p] = ins.synth.get(p); } };
 using State = std::vector<uint8_t>;
-// A saved state in parts. The phrase you chose in Axechops, FL's own switches and whether knobs are mapped stay as they are when you undo, on purpose.
+// A saved state in parts. The phrase you chose in Axechops, FL's own switches, whether knobs are mapped and the MPE switch stay as they are when you undo, on purpose.
 static State part(const State& s, int which) { // 0 the name, 1 knobs, 2 waves, steps, Morph's recording and the order of the effects, 3 how it plays (leaning, taps, velocities), 4 Axechops
     int32_t head[4], tail[2]; std::memcpy(head, s.data(), 16); std::memcpy(tail, s.data() + s.size() - 8, 8); const size_t knobs = 16 + 32, rest = knobs + (size_t)head[2] * 4, chop = s.size() - 8 - (size_t)tail[0];
     if (which == 0) return State(s.begin() + 16, s.begin() + 16 + 1 + (long)strnlen((const char*)s.data() + 16, 31)); if (which == 1) return State(s.begin() + knobs, s.begin() + rest); if (which == 2) return State(s.begin() + rest, s.begin() + chop);
-    if (which == 3) { const int32_t f = head[3] & ~(1 | 4); return State((const uint8_t*)&f, (const uint8_t*)&f + 4); } return State(s.begin() + chop, s.end());
+    if (which == 3) { const int32_t f = head[3] & ~(1 | 4 | 1024); return State((const uint8_t*)&f, (const uint8_t*)&f + 4); } return State(s.begin() + chop, s.end());
 }
 static const char* const kParts[5] = {"the name", "knobs", "waves, steps, Morph or the effects' order", "how it plays", "Axechops"};
 static std::string whereIn(const State& s, size_t at);

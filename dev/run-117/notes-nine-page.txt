@@ -1,0 +1,2 @@
+# name|phrase|what is played|what is different|the two versions
+Siren Build|build funk|One key held for four bars, then a funk beat with a bass|Nearly twice the climb of the last one: two octaves in four bars, from dark and almost silent to loud and bright, and the siren turns faster and faster. The second one climbs three octaves|Two octaves;Three octaves

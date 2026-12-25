@@ -159,7 +159,7 @@ While your song plays, the pump follows the song's beat, wherever your first not
 
 **Step roll** strikes each step of a sequence or an arpeggio more than once, in the time the step has: twice when the LFO is a quarter of its way up, three times from half way, four times from three quarters. The pattern keeps its place in the bar.
 
-- **A build:** set LFO 2 to **Rise** and **8 bars**, choose **Step roll** and turn its amount to **32 %**. A pattern of sixteenths turns into thirty-seconds for the last bar, and with 48 % for the last two. At 100 % bar 6 has two strokes a step, bar 7 three and bar 8 four. Snare Build is made this way.
+- **A build:** set LFO 2 to **Rise** and **8 bars**, choose **Step roll** and turn its amount to **32 %**. A pattern of sixteenths turns into thirty-seconds for the last bar, and with 48 % for the last two. At 100 % bar 6 has two strokes a step, bar 7 three and bar 8 four. Snare Build does it for its last two beats, at 27 %.
 - **A stutter:** with **Random**, **1/4** and **40 %** one beat in five or so is rolled, a different one each time.
 
 ## Knobs, wheels and automation (in the chapter on controllers, after the paragraph on the layouts; after table .58461)

@@ -1,0 +1,4 @@
+# preset|phrase|what is played|what the new one does differently
+Tape Lead|lead tape|A tune at 92: alone, then with a soft kick and hats|The pitch stands still, where it wandered over half a semitone. What moves now is the tone: the filter breathes in quarter notes and over four bars
+Old Skool Rasp|hoover break|The same line as before|The grit is in the note itself, from its first moment on, and it stops with the key
+=Thrash Riff|/tmp/work/thrash/thrash-heard.wav;/tmp/work/thrash/thrash-low.wav|Its own riff in A. Now is the version you took a moment ago|Really an octave lower, all of it. In the one you took I had made a mistake: only a part of the notes went down, and the run in the last bar jumped between octaves

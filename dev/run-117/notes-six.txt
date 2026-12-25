@@ -1,0 +1,12 @@
+# The owner's words of 2026-12-25, 13:01 and 13:04 UTC, on two sounds of the rounds leads-two and bends-one.
+# Tape Lead: "too much pitch variation, rework". Two LFOs moved its pitch, a slow sine by 24 cents and a random one by 12: a held A4 wandered over 54 cents. Now it stays within 4, and what moves is the tone:
+# the filter and its drive breathe in quarter notes over the wave of four bars, and the width of the pulse an octave above drifts by itself. The tape is in the saturation and in the narrow echo.
+Tape Lead@new|LWave=1|LSync=12|LFilter=.24|Cutoff=1900|DistType=4|DistMix=0.2|DistDrive=0.35|O1Sep=.4|O3Wave=0|O3Oct=1|O3Level=.24|DlMix=.14|DlFilter=5|DlCut=1500|RvDecay=2.8|RvSize=.75|RvAir=.7|VelFilter=.5|RvDamp=.1|RvMix=.158|L2To=4|L2Wave=1|L2Sync=6|L2Amt=.11|L2To2=6|L2Amt2=.25|L3To=8|L3Wave=0|L3Rate=.31|L3Amt=.35|L3To2=0
+# Old Skool Rasp: "we could use more grit on the sound itself, less in the aftertoucj". Read as: the rasp belongs into the note, not into what is left after it. The core gets the grit (a sharper filter drive, more of a tube),
+# the Morph's rasp and the chorus, which went on after the key, are halved, and the release is short. Two semitones of bend, there in a tenth of a second, as in the round before.
+Old Skool Rasp@new|PEnv=2|FDec=120|FSus=.5|FDriveType=2|FDrive=.7|DistType=3|DistMix=.6|DistDrive=.65|DistTone=.75|MAmount=.2|MGrain=.15|MSmooth=12|ARel=45|ChMix=.25|Cutoff=1300|EHiG=0
+# what plays along
+Init@Short Rave|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1500|Reso=0|FEnv=0|FAtt=0|FDec=80|FSus=0|FRel=50|PEnv=26|FKey=0|AAtt=0|ADec=130|ASus=0|ARel=55|VMode=1|FDrive=.4|FDriveType=1|DistType=1|DistDrive=.5|DistMix=.6|DistTone=.5|LowEnd=.15
+Init@Short Thump|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1000|Reso=0|FEnv=0|FAtt=0|FDec=60|FSus=0|FRel=50|PEnv=17|FKey=0|AAtt=0|ADec=190|ASus=0|ARel=60|VMode=1|DistType=4|DistDrive=.5|DistMix=.5|LowEnd=.15
+Init@Soft Hat|Volume=-6|O1Level=0|NoiseLevel=1|FType=1|Cutoff=8000|Reso=.05|HiPass=4500|FEnv=0|FKey=0|AAtt=0|ADec=45|ASus=0|ARel=30|RvMix=0
+Init@Soft Snare|Volume=-6|O1Level=0|O2Wave=2|O2Oct=2|O2Level=.8|NoiseLevel=.35|FType=1|Cutoff=4200|Reso=0|FEnv=.1|FAtt=0|FDec=50|FSus=0|FRel=50|PEnv=6|FKey=0|AAtt=0|ADec=120|ASus=0|ARel=80|HiPass=150|DistType=3|DistDrive=.4|DistMix=.3|RvMix=.08|RvDecay=.8|RvSize=.4

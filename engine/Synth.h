@@ -31,7 +31,6 @@ public:
 
     std::atomic<bool> leaning{false}; // see Patch: set for projects from before 1.4, saved with them
     std::atomic<bool> taps{true};     // see noteOff(), and Patch::clean: off for projects from before 1.17, saved with them
-    std::atomic<bool> lowRiffs{false}; // a driven guitar's riffs of chords go down to a key rather than up (ChopNeck::low): only for pairs until the owner has picked, no state saves it
     FxOrder fxOrder() const { return unpackOrder(fx.order); }
     void setFxOrder(const FxOrder& o) { if (validOrder(o)) fx.order = packOrder(o); }
     Compressor& compressor() { return fx.comp; } // solo and meters
@@ -284,7 +283,7 @@ public:
         for (int s = 0; s < k.strings; ++s) { k.std[s] = (int)std::lround(K.open[s]) + 12 * (2 - oct); k.open[s] = (int)std::lround(Guitar::openOf(K, s, k.tuning)) + 12 * (2 - oct); } // an octave up (Osc 1's Octave at 3 or 4) the guitarist's hands stay where they are
         k.shape = k.six ? ((40 - (int)std::lround(K.open[0])) % 12 + 12) % 12 : 0;
         const int dist = (int)std::lround(toReal(DistType, norm[DistType])); const bool mild = dist == 0 || dist == 3 || dist == 4 || dist == 12 || dist == 13 || dist == 14 || dist == 18; k.hot = !k.bass && !mild && toReal(DistMix, norm[DistMix]) > .4f && toReal(DistDrive, norm[DistDrive]) > (dist == 19 ? .42f : .28f); // warmth, tape, a desk and a clean amp keep a chord clear
-        k.low = k.hot && lowRiffs.load(std::memory_order_relaxed);
+        k.low = k.hot && taps.load(std::memory_order_relaxed); // a project from before 1.17 keeps its riffs where they were
         return k;
     }
 

@@ -17,6 +17,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - Accents in Mono and Legato come at once at every buffer size, and the bass rings on under a pedal however many notes you play over it.
 - 86 more presets stay clean under loud chords, and the filter's drives leave no false tones under high notes.
 - The Low end knob gives every note its bottom: short ones on a bass guitar's low strings too, and under a synth bass C and D have as much of it as A.
+- Riffs of chords on a driven guitar are heavy in every key: for A, B flat and B the guitarist tunes down instead of moving up the neck.
 - Long high notes through the Crunch and Lead amps ring without faint wrong tones beside them.
 - Steel Pan and Steel Sunset start in tune, and Male Choir and three electric pianos have all of their low keys.
 - Morph finds the note of your own recordings far more often.

@@ -133,9 +133,9 @@ inline int chopLickOnNeck(ChopNote* out, int n, const ChopSettings& s, const Cho
     const int lo = neck.lo(), top = neck.top(), up = own ? neck.std[0] - kLickOpen[info.inst][0] : 0; int best = 0, wrong[9] = {};
     for (int i = 0; i < n; ++i) { out[i].key = (int16_t)(turned(chopLickKey(info, out[i])) + out[i].alt + up); for (int k = -4; k <= 4; ++k) wrong[k + 4] += out[i].key + 12 * (k + s.octave) < lo || out[i].key + 12 * (k + s.octave) > top; }
     if (!own) for (int d = 0; d <= 4; ++d) for (int k : {-d, d}) if (wrong[k + 4] < wrong[best + 4]) best = k; // another instrument: whole octaves that leave the fewest notes off its strings, the nearest first
-    static thread_local bool placed[kChopMost]; int m = 0;
+    static thread_local bool placed[kChopMost]; int m = 0; const int under = neck.low && info.role == 1 ? -7 : -4; // how far the strings can be tuned down, see chopLickShift
     for (int i = 0; i < n; ++i) { ChopNote& x = out[i]; const int key = x.key + 12 * (best + s.octave), str = x.str - 1; x.key = (int16_t)key;
-        placed[i] = own && s.octave == 0 && (chopKind(x) == kPlayHarmonic || str >= neck.strings || (key - neck.open[str] >= -4 && key - neck.open[str] <= neck.frets)); } // as written: its string, its fret, open strings and all
+        placed[i] = own && s.octave == 0 && (chopKind(x) == kPlayHarmonic || str >= neck.strings || (key - neck.open[str] >= under && key - neck.open[str] <= neck.frets)); } // as written: its string, its fret, open strings and all
     for (int i = 0; i < n; ++i) if (!placed[i]) { ChopNote& x = out[i]; const bool harm = chopKind(x) == kPlayHarmonic; const int key = harm && x.key <= top + 12 && x.key >= lo ? x.key : neck.inside(x.key);
         int taken = 0; for (int j = 0; j < n; ++j) if (placed[j] && std::fabs(out[j].at - x.at) < .02f && out[j].str) taken |= 1 << (out[j].str - 1); // another string, one that nothing else in the stroke needs
         const int t = neck.stringFor(key, taken); x.key = (int16_t)key; if (t < 0) x.str = 0; else { x.str = (uint8_t)(t + 1); placed[i] = true; } }

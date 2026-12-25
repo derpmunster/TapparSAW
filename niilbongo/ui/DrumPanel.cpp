@@ -583,7 +583,7 @@ private:
             default: return std::to_wstring((int)std::lround(q.amount * 100)) + L" %"; } }
     void shapeGroove(int speed, float swing, float feel) { { std::lock_guard<std::mutex> g(d.edit); d.shapeGroove(speed, swing, feel); } host.stateChanged(); hurt(btn[BGroove]); hurt(grooveBox); hurt(hintBox); show(); }
     void grooveMenu() { // the kit's own grooves first, each with its family of variations, then every other kit's
-        std::vector<MenuItem> m; const int kit = factoryIndex(), now = d.groove.number; m.push_back({1, L"No groove", now < 0});
+        std::vector<MenuItem> m; const int kit = groovesOf(factoryIndex()), now = d.groove.number; m.push_back({1, L"No groove", now < 0});
         { /* 1.0.4: how any groove is played */ static const float sw[5] = {kAsWritten, 0, .12f, .22f, 1 / 3.f}, fe[4] = {kAsWritten, 0, .6f, 1.3f};
           static const wchar_t* sn[5] = {L"As written", L"Straight", L"Light", L"Medium", L"Heavy (triplets)"}; static const wchar_t* fn[4] = {L"As written", L"Tight (machine)", L"Human", L"Loose"}; static const wchar_t* pn[3] = {L"Half speed", L"Normal", L"Double speed"};
           MenuItem a{0, L"Speed"}, b{0, L"Swing"}, c{0, L"Feel"};
@@ -600,7 +600,7 @@ private:
                 items.push_back(fam); }
             return items; };
         if (kit >= 0) { for (auto& it : kitGrooves(kit)) m.push_back(it); m.push_back(MenuItem::line()); }
-        for (int p = 0; p < kNumFactoryKits; ++p) { const int k = kitAt(p); if (p && kFactoryKits[k].kind != kFactoryKits[kitAt(p - 1)].kind) m.push_back(MenuItem::line()); if (k == kit) continue; MenuItem sub{0, toWide(kFactoryKits[k].name)}; sub.sub = kitGrooves(k); for (auto& s : sub.sub) sub.checked |= s.checked; m.push_back(sub); }
+        for (int p = 0; p < kNumFactoryKits; ++p) { const int k = kitAt(p); if (p && kFactoryKits[k].kind != kFactoryKits[kitAt(p - 1)].kind) m.push_back(MenuItem::line()); if (k == kit || groovesOf(k) != k) continue; MenuItem sub{0, toWide(kFactoryKits[k].name)}; sub.sub = kitGrooves(k); for (auto& s : sub.sub) sub.checked |= s.checked; m.push_back(sub); }
         const Box& b = btn[BGroove]; const int r = popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r == 1) useGroove(-1); else if (r >= 100 && r < 100 + kNumFactoryGrooves) useGroove(kFactoryGrooves[r - 100].number);
         else if (r >= 10 && r < 40) { static const float sw[5] = {kAsWritten, 0, .12f, .22f, 1 / 3.f}, fe[4] = {kAsWritten, 0, .6f, 1.3f};

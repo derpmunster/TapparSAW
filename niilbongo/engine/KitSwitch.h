@@ -7,8 +7,16 @@
 namespace nb {
 
 // The factory kits in the kit menu's order: drum kits, then percussion kits. Kits added later keep their numbers
-// (grooves and projects use them), so the order is worked out rather than the numbers changed.
-inline int kitAt(int place) { int n = 0; for (int kind : {(int)DrumKit, (int)PercKit}) for (int i = 0; i < kNumFactoryKits; ++i) if (kFactoryKits[i].kind == kind && n++ == place) return i; return 0; }
+// (grooves and projects use them), so the order is worked out rather than the numbers changed. 1.1.0: Tech DnB stands after DnB.
+inline int kitAt(int place) {
+    int n = 0; for (int kind : {(int)DrumKit, (int)PercKit}) for (int i = 0; i < kNumFactoryKits; ++i) { if (kFactoryKits[i].kind != kind || i == 23) continue; if (n++ == place) return i; if (i == 3 && n++ == place) return 23; }
+    return 0;
+}
+// 1.1.0: a host counts the kits by their place: a VST3 host's list and its automation, FL's presets, a controller's program change. The 23 kits
+// of 1.0.1 to 1.0.15 keep their places there, or an automated list would bring other kits. The VST3 list stays 23 long, the others go on after it.
+constexpr int kHostKits = 23;
+inline int hostKitAt(int place) { if (place >= kHostKits) return place < kNumFactoryKits ? place : 0; int n = 0; for (int kind : {(int)DrumKit, (int)PercKit}) for (int i = 0; i < kHostKits; ++i) if (kFactoryKits[i].kind == kind && n++ == place) return i; return 0; }
+inline int hostPlaceOf(int kit) { for (int p = 0; p < kNumFactoryKits; ++p) if (hostKitAt(p) == kit) return p; return 0; }
 inline int placeOfKit(int kit) { for (int p = 0; p < kNumFactoryKits; ++p) if (kitAt(p) == kit) return p; return -1; }
 inline int stepKit(int kit, int by) { const int p = placeOfKit(kit); return kitAt(p < 0 ? 0 : ((p + by) % kNumFactoryKits + kNumFactoryKits) % kNumFactoryKits); }
 
@@ -18,7 +26,7 @@ constexpr int kBrushPlace[8] = {1, 2, 13, 10, 9, 5, 4, 6}; // swing, ballad, bal
 // in the family); a groove picked from another kit stays.
 inline void switchKit(Drums& d, const Kit& k) {
     std::unique_lock<std::mutex> g(d.edit);
-    const int was = factoryIndexOf(d.kit), to = factoryIndexOf(k); int groove = d.groove.number;
+    const int was = groovesOf(factoryIndexOf(d.kit)), to = groovesOf(factoryIndexOf(k)); int groove = d.groove.number;
     if (groove >= 0 && was >= 0 && to >= 0 && d.groove.kit == was) {
         // 1.1.0: a variation written anew is 24576 + what the one it replaced has after 4096, and has its place
         if (groove >= kNewVariations && groove < kRollGrooves) groove -= kNewVariations - 4096;

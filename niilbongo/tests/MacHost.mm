@@ -117,7 +117,7 @@ int main(int argc, char** argv) {
       check(groove > 10 && notes.size() > 10 && on == (int)notes.size() && strong > .5f, "Play starts a groove, and To piano roll hands FL its notes"); }
     show(false); check(!v && [[parent subviews] count] == 0, "FL closes the window, and nothing stays in its own");
     for (int i = 0; i < 12; ++i) { show(true); if (i % 3 == 0) click(knobAt(8).x, knobAt(8).y, NSCommandKeyMask); show(false); } check([[parent subviews] count] == 0 && hit(kFirstNote) > 1, "it opens and closes over and over, also while a value is typed");
-    show(true); plug->Dispatcher(FPD_SetPreset, 4, 0); pump(.2); check(kitOf(project()).name == std::string(kFactoryKits[kitAt(4)].name), "FL's own preset arrows change the kit under the open window");
+    show(true); plug->Dispatcher(FPD_SetPreset, 4, 0); pump(.2); check(kitOf(project()).name == std::string(kFactoryKits[hostKitAt(4)].name), "FL's own preset arrows change the kit under the open window");
     plug->DestroyObject(); pump(.1); check([[parent subviews] count] == 0 && locks == 0, "a channel that is deleted takes its window along");
     plug = make(&fl, 78); show(true); check(plug->HostTag == 78 && v, "and a new one opens"); plug->DestroyObject();
     printf("%d failed\n", bad); fflush(stdout); [pool release]; _exit(bad ? 1 : 0);

@@ -35,7 +35,7 @@ struct Menu : IContextMenu {
 };
 static std::string roll[128]; // the names that the host's piano roll shows
 static void readNames() { // as hosts do: some ask about the program that is in, and some about the first one, whatever is in
-    const int program = chance(.5f) ? 0 : pick(kNumFactoryKits); for (int k = 0; k < 128; ++k) { String128 t; for (auto& c : t) c = 'x'; const bool named = plug->hasProgramPitchNames(kKitParam, program) == kResultTrue && plug->getProgramPitchName(kKitParam, program, (int16)k, t) == kResultOk; std::string s;
+    const int program = chance(.5f) ? 0 : pick(kHostKits); for (int k = 0; k < 128; ++k) { String128 t; for (auto& c : t) c = 'x'; const bool named = plug->hasProgramPitchNames(kKitParam, program) == kResultTrue && plug->getProgramPitchName(kKitParam, program, (int16)k, t) == kResultOk; std::string s;
         if (std::find(std::begin(t), std::end(t), 0) == std::end(t)) { fault("a pad's name has no end"); return; }
         for (int i = 0; named && t[i]; ++i) { uint32 c = t[i]; if (c >= 0xD800 && c < 0xDC00 && t[i + 1] >= 0xDC00 && t[i + 1] < 0xE000) c = 0x10000 + ((c - 0xD800) << 10) + (t[++i] - 0xDC00); else if (c >= 0xD800 && c < 0xE000) fault("half a letter in a pad's name");
             if (c < 0x80) s += (char)c; else { const int more = c < 0x800 ? 1 : c < 0x10000 ? 2 : 3; s += (char)((0xF0 << (3 - more) & 0xFF) | c >> 6 * more); for (int m = more - 1; m >= 0; --m) s += (char)(0x80 | (c >> 6 * m & 0x3F)); } }
@@ -74,7 +74,7 @@ static bool alike(const Kit& a, const Kit& b) { // the same kit, give or take th
 static void same(const char* when) { // what the host can read is what NiilBongo has
     if (two) return; const Kit k = kitNow(); char t[200];
     for (int p = 0; p < kNumParams; ++p) { const float has = step1(p, toNorm(paramField(p), *paramPtr(const_cast<Kit&>(k), p))), says = step1(p, plug->getParamNormalized(vid(p))); if (!(std::fabs(has - says) < 1e-4f)) { std::snprintf(t, sizeof t, "%s, the host reads %.4f for %s, and it is %.4f", when, says, paramName(p).c_str(), has); fault(t); return; } }
-    const int in = factoryIndexOf(k), list = kitAt((int)std::lround(plug->getParamNormalized(kKitParam) * (kNumFactoryKits - 1))); if (in >= 0 && in != list) { std::snprintf(t, sizeof t, "%s, the host's list shows the kit %s, and %s is in", when, kFactoryKits[list].name, k.name); fault(t); }
+    const int in = factoryIndexOf(k), list = hostKitAt((int)std::lround(plug->getParamNormalized(kKitParam) * (kHostKits - 1))); if (in >= 0 && in < kHostKits && in != list) { std::snprintf(t, sizeof t, "%s, the host's list shows the kit %s, and %s is in", when, kFactoryKits[list].name, k.name); fault(t); }
     if (!simple) for (int key = 0; key < 128; ++key) if (roll[key] != keyName(k, key)) { std::snprintf(t, sizeof t, "%s, the host's piano roll shows \"%s\" on key %d, and it is \"%s\"", when, roll[key].c_str(), key, keyName(k, key)); fault(t); readNames(); return; } }
 
 // ---- the sound's side: notes, automation, buffers

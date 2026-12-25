@@ -31,6 +31,12 @@ Everything here is the same on Windows and on the Mac.
 
 - 25 new grooves with machine-gun snares, in eight DnB and three drill families: *Snare rolls* and, in drill, *Triplet rolls* go round as a groove, *Roll fill* is played once. Three bars play the groove as it is, and the roll at the end of the fourth is the climax. Some have one short, soft answer half way.
 
+**A new kit: Tech DnB**
+
+- The synthetic sister of the DnB kit: a short, dry machine snare, a round electronic kick, hats made of noise and nine synth toms. It stands after DnB in the kit menu and has the same pads in the same places.
+- It plays all DnB grooves. The groove menu shows them for both kits, and a change between the two keeps the groove.
+- A controller's program buttons and FL Studio's presets have it after the 23 older kits, so a program number you use already brings the same kit as before. A VST3 host's own kit list doesn't have it: pick it in the window.
+
 ## Left out until somebody has seen it in the real program
 
 - **Smart disable can stay on** (FL Studio). NiilBongo's own groove and a click on a pad sound with it too.
@@ -44,4 +50,4 @@ Everything here is the same on Windows and on the Mac.
 
 ## Not to be written before the owner has listened
 
-The cinematic hits and their hall, the Tech DnB kit.
+The cinematic hits and their hall.

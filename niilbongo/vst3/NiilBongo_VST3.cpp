@@ -67,7 +67,7 @@ public:
         addAudioOutput(STR16("Main"), SpeakerArr::kStereo);
         for (int o = 1; o < nb::kOutputs; ++o) { String128 name; title(name, "Out %d", o); addAudioOutput(name, SpeakerArr::kStereo, kMain, 0); } // off until the host switches them on
         addUnit(new Unit(STR16("Root"), kRootUnitId, kNoParentUnitId, kKitParam));
-        { auto* list = new ProgramList(STR16("Kit"), kKitParam, kRootUnitId); for (int p = 0; p < nb::kNumFactoryKits; ++p) { String128 name; UString(name, str16BufferSize(String128)).fromAscii(nb::kFactoryKits[nb::kitAt(p)].name); list->addProgram(name); }
+        { auto* list = new ProgramList(STR16("Kit"), kKitParam, kRootUnitId); for (int p = 0; p < nb::kHostKits; ++p) { String128 name; UString(name, str16BufferSize(String128)).fromAscii(nb::kFactoryKits[nb::hostKitAt(p)].name); list->addProgram(name); }
           addProgramList(list); parameters.addParameter(list->getParameter()); } addUnit(new Unit(STR16("Master"), kMasterUnit, kRootUnitId));
         for (int b = 0; b < nb::kBanks; ++b) { String128 name; title(name, "Bank %c", 'A' + b); addUnit(new Unit(name, kBankUnit + b, kRootUnitId)); }
         for (int i = 0; i < nb::kNumParams; ++i) parameters.addParameter(new DrumParam(i));
@@ -171,7 +171,7 @@ public:
         IBStreamer r(s, kLittleEndian); int32 size = 0; if (!r.readInt32(size) || size <= 0 || size > 1 << 22) return kResultFalse;
         std::vector<uint8_t> data(size); const TSize got = r.readRaw(data.data(), size);
         if (got <= 0 || !nb::loadState(d, data.data(), (size_t)got)) return kResultFalse;
-        int32_t list[2] = {}; if (got >= (TSize)sizeof list) std::memcpy(list, data.data() + got - sizeof list, sizeof list); if (list[0] == kListTag && list[1] >= 0 && list[1] < nb::kNumFactoryKits) listed = list[1];
+        int32_t list[2] = {}; if (got >= (TSize)sizeof list) std::memcpy(list, data.data() + got - sizeof list, sizeof list); if (list[0] == kListTag && list[1] >= 0 && list[1] < nb::kHostKits) listed = list[1];
         fresh = (int)rate; opened = clock(); sync();
         if (componentHandler) componentHandler->restartComponent(kParamValuesChanged); tellNames();
         return kResultOk;
@@ -185,7 +185,7 @@ public:
         if (old) readAgain(); return r;
     }
     // 1.0.15: the pads' names, for the piano roll of a host that shows them. They are those of the kit that plays, whichever program the host asks about: some only ever ask about the first
-    tresult PLUGIN_API hasProgramPitchNames(ProgramListID list, int32 program) override { return list == (ProgramListID)kKitParam && program >= 0 && program < nb::kNumFactoryKits ? kResultTrue : kResultFalse; }
+    tresult PLUGIN_API hasProgramPitchNames(ProgramListID list, int32 program) override { return list == (ProgramListID)kKitParam && program >= 0 && program < nb::kHostKits ? kResultTrue : kResultFalse; }
     tresult PLUGIN_API getProgramPitchName(ProgramListID list, int32 program, int16 key, String128 name) override {
         name[0] = 0; if (hasProgramPitchNames(list, program) != kResultTrue) return kResultFalse;
         std::string is; { std::lock_guard<std::mutex> g(d.edit); is = nb::keyName(d.kit, key); } letters(name, is.c_str()); return is.empty() ? kResultFalse : kResultTrue;
@@ -233,14 +233,14 @@ private:
     }
     void sync() { // the host's copy of every value, and the kit that its list shows
         const std::lock_guard<std::mutex> g(picking); synced = d.revision; for (int i = 0; i < nb::kNumParams; ++i) SingleComponentEffect::setParamNormalized(vid(i), d.get(i));
-        if (const int f = nb::factoryIndexOf(d.kit); f >= 0) listed = f;
-        SingleComponentEffect::setParamNormalized(kKitParam, nb::placeOfKit(listed) / double(nb::kNumFactoryKits - 1));
+        if (const int f = nb::factoryIndexOf(d.kit); f >= 0 && f < nb::kHostKits) listed = f; // 1.1.0: a kit that the list doesn't have leaves it as it is, as one of your own does
+        SingleComponentEffect::setParamNormalized(kKitParam, nb::hostPlaceOf(listed) / double(nb::kHostKits - 1));
     }
     // 1.0.14: some hosts send every value back that they know, after opening a project for one. The kit that the list shows already is no wish for that kit then, and a kit of your own stays in
     // 1.0.15: one at a time. Hosts send the same kit to process and to setParamNormalized at once, and the second one went on before the first had it in: the host was not told to read the new kit's values then
     std::mutex picking;
     void pick(int k) { const std::lock_guard<std::mutex> one(picking); if (listed.exchange(k) == k) return; bool other; { std::lock_guard<std::mutex> g(d.edit); other = k != nb::factoryIndexOf(d.kit); } if (other) nb::switchKit(d, nb::factoryKit(k)); }
-    static int kitOf(ParamValue v) { return nb::kitAt(std::clamp((int)std::lround(v * (nb::kNumFactoryKits - 1)), 0, nb::kNumFactoryKits - 1)); }
+    static int kitOf(ParamValue v) { return nb::hostKitAt(std::clamp((int)std::lround(v * (nb::kHostKits - 1)), 0, nb::kHostKits - 1)); }
 
     // 1.0.15: a host that asks for no sound just now keeps a knob that it turned for the next block. A project saved before that would miss it, so it goes in at once
     bool resting() const { return clock() - ran > 500; } // ms

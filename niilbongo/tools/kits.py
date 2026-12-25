@@ -300,6 +300,16 @@ def nine(kit):
     if kit == "DnB": # 1.0.12 second pass (Eetu: the break kits' toms did not fit the kit): tight modern live toms tuned under the snare, a hard stick that cracks, a short dead ring, the attack pushed
         # 1.0.13 (long run, Stage 2): a semitone above the kit; on A now, with the kick (A1) and the snare (A3)
         return withFx(addLayer(acousticToms(55, "fourths", ring=.5, bendLo=4, bendHi=2.5, pitchTime=(.04, .025), chr=.55, spread=.6, snap=1, tone=.9, noise=0, drive=.15, level=.91), headLayer(ring=.8, upper=1.1, slap=1.55, slapTone=.68)), punch=.15, sustain=-.25)
+    if kit == "Tech DnB": # 1.1.0 (Eetu: "with synth toms and a more synthetic sound"): two oscillators that modulate each other, diving an octave onto the
+        # note, over a sine that carries the weight, with a burst of filtered noise as the stick. Tuned a tone under DnB's, to the kick's G and in the same steps, so that
+        # DnB's fills and tom lines keep their shape
+        sets = []
+        for i, f in enumerate(nineHz(49, "fourths")):
+            d = round(.42 - .2 * size(i), 3)
+            sets.append([S(tune=round(f, 2), decay=d, pitch=13, pitchTime=round(.05 - .022 * size(i), 3), snap=.35, chr=.3, drive=.35, vary=.12),
+                         S("fm", tune=round(f * 2, 2), decay=round(d * .55, 3), pitch=16, pitchTime=round(.04 - .015 * size(i), 3), chr=.7, spread=.31, snap=.4, drive=.45, level=1.1, vary=.2),
+                         S(body=0, snap=.5, noise=1, noiseMode=BAND, tone=round(.5 + .1 * size(i), 2), noiseRes=.35, noiseDecay=.045, level=.95, vary=.35)])
+        return withFx(sets, punch=.2)
     if kit == "Jungle": # 1.0.12 second pass: chopped 70s break toms as a 12-bit sampler gives them back: a crisp stick, a short dead ring, the crunch, the top rolled off, tuned to a minor
         # 1.0.13 (long run, Stage 2): B minor clashed with the snare's G sharp; B major sixth (G sharp minor seventh over B) holds the kick (B1),
         # the snare and the minor colour; they sat 25 cents sharp
@@ -758,6 +768,28 @@ drumKit("Metal", dict(comp=.45, compPunch=.7, glue=.35, tape=.2, revSize=.45, re
          P("Snare Crack", "snare", snareAcoustic(215, .22, .2, snap=1, drive=.45)), P("Floor Tom", "tom", tom(61.7, .95, snap=.75, tone=.6)), P("Floor Tom Lo", "tom", tom(55, 1, snap=.75, tone=.6)),
          P("Hat Half Open", "ohat", hatAcoustic(.14, tone=.9, tune=4100), choke=HATS), P("Cowbell", "perc", cowbellReal(760)), P("Tambourine", "hat", tamb(.2))])
 
+# 24 Tech DnB (1.1.0; Eetu: "a synth DnB kit "Tech DnB", with synth toms and a more synthetic sound, it should still be able to play all DnB grooves"):
+# the DnB kit's pads in the same places with the same parts, so its grooves are DnB's (kGroovesOf in Kit.h), and every sound a machine's: a kick that
+# is one hard sweep into a short sub on G, a short dry snare as tech house has it, hats and shakers of filtered noise, clicks for wood and skin.
+def kickTech(tune=49, decay=.24, **k):
+    return [S(tune=tune, decay=decay, pitch=30, pitchTime=.022, snap=.5, drive=.4, chr=.12, vary=.06).o(k), S(tune=tune * 2, decay=.05, pitch=36, pitchTime=.009, snap=.7, drive=.5, chr=.3, level=.4, vary=.1),
+            S(body=0, snap=.8, noise=1, noiseMode=HIGH, tone=.6, noiseDecay=.006, level=.35, vary=.2)]
+def snareTech(tune=228, size=1, bright=0): # Eetu: "a more tech house like snare"; of three, "the driest": two small oscillators, noise that stops at once, next to no bass
+    wires = lambda level, tone, decay, res: S(body=0, snap=.4, noise=1, noiseMode=BAND, tone=tone + bright, noiseDecay=decay * size, noiseRes=res, level=level, vary=.2)
+    return [S(tune=tune, decay=.08 * size, pitch=9, pitchTime=.01, snap=.55, chr=.25, drive=.3, level=.55, vary=.12), S(tune=tune * 1.5, decay=.05 * size, pitch=6, pitchTime=.008, snap=.4, chr=.1, level=.3, vary=.12),
+            wires(1.3, .74, .13, .05), wires(.9, .56, .045, .15)]
+def hatTech(decay=.05, tune=520, tone=.95, **k): # metal under a cut of the highest noise
+    return [S("metal", tune=tune * 1.35, decay=decay, pitch=0, tone=tone - .2, chr=.35, spread=.7, snap=.2, noise=.4, noiseMode=HIGH, noiseDecay=decay * .8, vary=.3).o(k), S(body=0, snap=0, tone=1, noise=1, noiseMode=HIGH, noiseDecay=decay * 1.3, level=.32, vary=.4)]
+def shakerTech(decay=.05, **k): return [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.94, noiseRes=.3, noiseDecay=decay, attack=.014, velTone=.25, velLevel=1, vary=.5).o(k)]
+drumKit("Tech DnB", dict(comp=.4, compPunch=.75, glue=.35, tape=.2, revSize=.35, revDecay=1, revTone=.55),
+        kickTech(), snareTech(), clap(.56, .2), snareTech(262, .6, .05),
+        nine("Tech DnB"), hatTech(), hatTech(.024), hatTech(.24, tone=.92), crash("Machine", st=7, mul=.6), ride("High ride", st=1, mul=.32), stickTick(2100),
+        [P("Snare Ghost", "snare", snareTech(215, .45, -.08), level=-8), P("Snare Rim", "snare", snareTech(300, .5, .06)),
+         P("Kick Sub", "kick", kick808(43.65, .7, pitch=12, chr=.12, drive=.25)), P("Kick Knock", "kick", kickTech(61, .14, pitch=38, pitchTime=.014, drive=.6)), P("Shaker", "hat", shakerTech()),
+         P("Ride Bell", "cym", rideBell("High ride", 2500, .5, mul=.3, step=1.21)), P("Hat Tick", "hat", hatTech(.016, 600), choke=HATS), P("Snare Verb", "snare", snareTech(210, 1.7), reverb=.6),
+         P("Tambourine", "hat", tambMachine(.12)), P("Synth Bongo", "perc", pluckAtonal(400, .07)), P("Zap", "fx", zap(340, decay=.11, drive=.3)), P("Reese Hit", "fx", [S("fm", tune=49, decay=.6, pitch=12, pitchTime=.2, chr=.7, spread=.0, drive=.6, snap=.2)]),
+         P("Crash Short", "cym", cym("Short chip", st=2)), P("Clap Layer", "clap", clap(.72, .2, drive=.3)), P("Sub Drop", "kick", subDrop(41, drive=.25)), P("Noise Riser", "fx", noiseSweep(2, 2, noiseRes=.5))])
+
 # ---------------------------------------------------------------- writing
 ROLE_TARGET = {"riser": -24, "ride": -24, "kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -18.5, "ohat": -18, "cym": -19, "perc": -12, "fx": -13}
 
@@ -1110,6 +1142,11 @@ NEW_BRUSHES = { # pad: its layers, level, pan, choke group
     46: ([stir(spread=0, body=0, tone=.92, noiseRes=.35, attack=.07, decay=.4, noiseDecay=.35), cymbalWire("Dark 21 ride", 1, .22, body=.3, noise=.6, tone=.55, velTone=.8, vary=.25)], -22.9, .15, RIGHT),
     47: ([cymbalWire("Dark 19", 1.13, .007, body=.45, noise=.6, tone=.72, chr=.03, vary=.3, velTone=.8, velLevel=1, level=2), wiresAlone(tone=.93, attack=.015, noiseDecay=.23, level=.22)], -10.7, -.25, 0)}
 NEW_BRUSHES[34] = (NEW_BRUSHES[3][0], 6.8, .06, RIGHT)
+
+# 1.1.0: Tech DnB stands where DnB does: its pads are the same ones
+PAN["Tech DnB"] = {("Synth Bongo" if n == "Bongo" else n): x for n, x in PAN["DnB"].items()}; CYM_LOUD["Tech DnB"] = CYM_LOUD["DnB"]
+for table in (BIG, MIX_ROOM, MIX_BUS, SPACE): table["Tech DnB"] = table["DnB"]
+DRY_MIX.add("Tech DnB"); LEVEL["Tech DnB"] = -1.2
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))

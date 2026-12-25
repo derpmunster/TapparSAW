@@ -32,7 +32,9 @@ inline float playerClock(int groove, int who, float step, int steps) {
 }
 // 1.1.0: the next groove that the menu shows, forwards or backwards round the list
 inline int stepGroove(int index, int by) { do index = ((index + by) % kNumFactoryGrooves + kNumFactoryGrooves) % kNumFactoryGrooves; while (kFactoryGrooves[index].hidden); return index; }
-inline int firstGrooveOf(int kit) { for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == kit) return i; return -1; }
+// 1.1.0: whose grooves a kit plays. Tech DnB (23) has the DnB kit's pads in the same places, and its grooves are DnB's
+inline int groovesOf(int kit) { return kit == 23 ? 3 : kit; }
+inline int firstGrooveOf(int kit) { kit = groovesOf(kit); for (int i = 0; i < kNumFactoryGrooves; ++i) if (kFactoryGrooves[i].kit == kit) return i; return -1; }
 
 // number: as saved. An unknown number gives the empty pattern.
 

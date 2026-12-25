@@ -82,7 +82,7 @@ public:
     void _stdcall GetName(int section, int index, int value, char* name) override {
         if (!name) return;
         name[0] = 0;
-        if (section == FPN_Preset && index >= 0 && index < kNumFactoryKits) std::snprintf(name, 64, "%s", kFactoryKits[kitAt(index)].name);
+        if (section == FPN_Preset && index >= 0 && index < kNumFactoryKits) std::snprintf(name, 64, "%s", kFactoryKits[hostKitAt(index)].name);
         else if (section == FPN_Param && index >= 0 && index < kNumParams) std::strcpy(name, paramName(index).c_str());
         else if (section == FPN_ParamValue && index >= 0 && index < kNumParams) formatParam(index, fromNorm(paramField(index), value / (float)kScale), name, 64);
         else if (section == FPN_Semitone && index >= 0 && index < 128) { std::lock_guard<std::mutex> g(d.edit); std::snprintf(name, 24, "%s", keyName(d.kit, index)); } // pad names in the piano roll
@@ -143,7 +143,7 @@ public:
         FLDrums* none = nullptr; gActive.compare_exchange_strong(none, this); if (gActive != this) return;
         usePreset((msg >> 8 & 127) % kNumFactoryKits);
     }
-    void usePreset(int place) { const Kit k = factoryKit(kitAt(place)); switchKit(d, k); kitChanged(); stateChanged(); char s[64]; std::snprintf(s, sizeof s, "Kit: %s", k.name); fl->OnHint(HostTag, s); } // 1.0.15: FL's hint bar names the kit, also with the window closed
+    void usePreset(int place) { const Kit k = factoryKit(hostKitAt(place)); switchKit(d, k); kitChanged(); stateChanged(); char s[64]; std::snprintf(s, sizeof s, "Kit: %s", k.name); fl->OnHint(HostTag, s); } // 1.0.15: FL's hint bar names the kit, also with the window closed
     void _stdcall MsgIn(intptr_t) override {}
     int _stdcall OutputVoice_ProcessEvent(TOutVoiceHandle, int, int, int) override { return 0; }
     void _stdcall OutputVoice_Kill(TVoiceHandle) override {}

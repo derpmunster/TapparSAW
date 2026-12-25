@@ -506,7 +506,7 @@ int main(int argc, char** argv) {
           one->Dispatcher(FPD_ShowEditor, 0, 0); click(b, tabAt(3).x, tabAt(3).y); pump(60); all &= IsWindow(b) && !IsWindow(a); two->Dispatcher(FPD_ShowEditor, 0, 0); }
       DestroyWindow(w2); other->DestroyObject(); check(all, "with two windows open, a look or a size picked in one is the other's too"); }
     // 1.0.1: the kits as FL's presets, for its arrows and a controller's Next and Previous buttons; a program change picks one too
-    { char nm[256] = ""; plug->GetName(FPN_Preset, 12, 0, nm); check(numPresets == kNumFactoryKits && !strcmp(nm, "GM Acoustic"), "FL lists the kits as presets, in the kit menu's order");
+    { char nm[256] = ""; plug->GetName(FPN_Preset, 12, 0, nm); bool order = numPresets == kNumFactoryKits && !strcmp(nm, "GM Acoustic"); plug->GetName(FPN_Preset, 23, 0, nm); order &= !strcmp(nm, "Tech DnB"); check(order, "FL lists the kits as presets: the 23 of 1.0.1 in their places, newer ones after them");
       plug->Dispatcher(FPD_SetPreset, 13, 0); check(!strcmp(saved().name, "Jazz"), "FL's next preset changes the kit"); check(reverbOf() == (1 | kEven), "a kit picked now plays through the new reverb, and sounds the same at every sample rate (1.0.15)");
       int msg = 0xC0 | 14 << 8; plug->MIDIIn(msg); check(!strcmp(saved().name, "Metal"), "a program change from a controller changes the kit"); check(hinted == "Kit: Metal", "and FL's hint bar names it (1.0.15)"); }
     // 1.0.15: a controller's panic button. FL ends its own notes; a groove on Play, a pad struck in the window and what still rings are NiilBongo's

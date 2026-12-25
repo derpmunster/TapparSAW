@@ -1,0 +1,15 @@
++Amber Brass|pop chords|Chords at 128, alone|Synth brass: wide saws whose filter opens like a breath. Round at first, bright when it is played hard.
++Copper Stab|soul|Short and longer chords at 96, alone|Synth brass: short and tight, two waves a little apart, and a small bite at the start.
++Slow Horizon|soft|Two bars for every chord, alone|Synth brass: a pad that swells for a second and then stays warm.
++Neon Fanfare|lead slow|A slow melody, alone|Synth brass: a solo sound, narrow and full, with a little vibrato only in long notes.
++Foundry Low|low fifths|A low line at 92, alone|Synth brass: deep and rough, for lines under a track.
++Brass Clockwork|chip pattern|One key held, the pattern plays|Synth brass: in place of Brass Ostinato. A simple pattern, and no click.
++Paper Flute|lead slow|The same slow melody|Synth wind: a triangle with very little air. Soft, no hiss.
++Hollow Reed|house melody two|A house melody, then kick, hats and clap|Synth wind: a hollow square wave, dark and woody.
++Needle Reed|lead trance|A quicker melody at 136, alone|Synth wind: a narrow pulse, nasal and clear, whose width moves slowly.
++Late Reed|lead slow|The slow melody once more|Synth wind: rough and warm, with grit in the note itself.
++Breath Garden|pad long|Four long chords, alone|Synth wind: a pad of triangles that opens and closes over four bars.
++Reed Clockwork|chip pattern|One key held, the pattern plays|Synth wind: a short, hollow pattern with a simple jump to the octave.
++Silver Section|strings move|Chords with a slow melody over them|Synth strings: wide and silky, for long chords.
++Short Bows|house stabs|Short notes at 123, alone|Synth strings: short, light and wide.
++String Clockwork|saw pattern|One key held, the pattern plays|Synth strings: in place of the staccato patterns, one note at a time.

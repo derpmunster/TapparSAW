@@ -167,6 +167,42 @@ inline int guessKind(Instrument& i) {
     if (real(i, VMode) > 0) return real(i, SubLevel) > .15f || real(i, Cutoff) < 1200 ? KBass : KLead; if (real(i, AAtt) > 120) return KPad; return real(i, ASus) < .15f ? KPluck : KSynth;
 }
 
+// ---------- a new line ----------
+// One bar for the Sequencer from the key that is held (1.17), put together from beats that have been heard, each in the place it had there. With one voice they come out of the acid lines the owner
+// took: the key, its octave, a colour or two, accents, slides and rests. Whatever plays chords gets the key and its octave alone, which fit any chord.
+// How the four beats go together is looked at too. All twelve of those lines have the most of their notes on the key, an accent now and then but never two in a row, and pauses that are one step long.
+inline bool goodLine(const Step (&s)[kSeqSteps], bool chords) {
+    int rests = 0, accents = 0, keys = 0, octaves = 0, colours = 0, slides = 0, beats = 0; bool seen[12] = {}, same = true, twice = false;
+    for (int i = 0; i < kSeqSteps; ++i) {
+        const Step &x = s[i], &y = s[(i + 1) % kSeqSteps], &z = s[(i + 2) % kSeqSteps]; const bool hard = x.vel > .9f;
+        if (!x.on) { ++rests; if (y.on ? y.slide : !chords || !z.on) return false; continue; } // a slide needs a note to come from
+        if (hard && y.on && y.vel > .9f && i + 1 < kSeqSteps) return false;
+        accents += hard; keys += x.semi == 0; octaves += x.semi == 12; slides += x.slide; beats += i % 4 == 0; if (x.semi % 12) { ++colours; seen[(x.semi + 24) % 12] = true; }
+    }
+    for (int b = 0, run = 1; b < 3; ++b) { same = true; for (int i = 4 * b; i < 4 * b + 4; ++i) same &= s[i].pack() == s[i + 4].pack(); run = same ? run + 1 : 1; twice |= run > (chords ? 2 : 1); }
+    if (twice || accents < 3 || beats < (chords ? 3 : 2)) return false; // most beats sound: lines that hop beside the kick were sent back
+    if (chords) return rests >= 3 && rests <= 8 && accents <= 6 && octaves <= 4;
+    return rests >= 3 && rests <= 5 && accents <= 5 && keys >= 7 && keys <= 10 && octaves >= 1 && octaves <= 3 && colours <= 3 && std::count(seen, seen + 12, true) <= 2 && slides >= 1 && slides <= 4;
+}
+inline void newLine(Step (&line)[kSeqSteps], bool chords, uint32_t seed) {
+    static const char* const kBeats[2][4][12] = {
+        {{"0! 0 . 12!", "0 0! 0 12", "0! 0 0 12!", "0! . 0 0", "0! 0 . 0", "0! . 0 .", "0! 0 12~ 0~", "0! 0~ . 0", "0 . 12! 0", "0! . 0 0!", "0! 0 0 0"},
+         {"0~ . 0 3!", "0! . 13 12~", "0 0~ 1! 0", ". 0 12 0~", "0! 0 . 0", "0! . 0 .", ". 0 3! 0", "12! 0~ . 0", ". 0 12! 0~", "0 . 12! 0~", ". 0 12~ 0~", "0! 0 0 0"},
+         {". 0 12 10~", "0 0! . 0", "0 0! 13 12~", "0! . 0 .", "0! 0 . 0", ". 0 12! 10~", "0! 3~ 0 .", "0 . 0 3~", "0 . 12! 0", ". 0! 0 .", "0! 0 0 0"},
+         {"0! . -2 0", "3! 0~ . 10!", "0! 0 -2 0!", "0! . 10 0~", "0! 0 12 0~", "0! 7 12 7~", "0~ . 0! 7", "12! 10~ 0 .", ". 0 10! 7~", "0! 3 12!~ 10", "3! 0~ . 0"}},
+        {{"0! . 0 0", "0! . . 0", "0! 0 . 0", "0! 0 . 0!", "0! . 0 0-", "0! . 0 .", "0! 0 12 0", "0! 12- 0 12", "0! 0- . 0", "0! 0 . 12!"},
+         {"0! . 0 0", ". 0 0! .", ". . 0! .", ". 0! . 0", "0! . 0 0-", "0 0! . 0", "0! 0- 12 0-", "0! 0 12 0", ". . 0 .", ". 0! 0 ."},
+         {"0! . 0 0", "0! 0 . 0", "0! . 0 0!", ". 0 0! .", "0! . . 0", "0! 0 12 0", "0! . 12 0", "0! 12- 0 12", "0! 0- . 0", "0 . 0! 0"},
+         {"0! . 0 0", "0! . 0 .", "0 . 0 .", ". 0 0! .", "0! 0 12 0", "0! 12 0- 12", ". 0! 0 12-", "0! 0- 0 0", ". 0! 0- .", "0 . 0! 0"}}};
+    Dice d(seed); Step next[kSeqSteps];
+    for (int attempt = 0; attempt < 500; ++attempt) { // about one in three will do
+        std::string t; for (auto& beat : kBeats[chords]) { t += beat[d.pick((int)std::count_if(beat, beat + 12, [](const char* b) { return b != nullptr; }))]; t += ' '; }
+        parsePattern(t.c_str(), next); int other = 0; for (int i = 0; i < kSeqSteps; ++i) other += next[i].pack() != line[i].pack();
+        if (other >= 5 && goodLine(next, chords)) break; // and it is another one than before
+    }
+    std::copy(next, next + kSeqSteps, line);
+}
+
 // ---------- sounds from a recording ----------
 struct Nature { bool rings = false, held = false, restless = false; float seconds = 0; };
 inline Nature natureOf(const Imprint& im) {

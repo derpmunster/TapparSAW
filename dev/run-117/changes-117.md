@@ -3,10 +3,11 @@
 The long form of dev/release-notes.md (until 2026-12-25 it was that file). For answers, for the guide and for whoever asks whether a fault is known. Why and how: dev/LEDGER-117.md.
 
 **New in this version**
-- **The acid pack:** 40 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them. **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1982.
+- **The acid pack:** 40 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them. **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1981.
 - **Super saws made anew:** 34 of them are wider and move more, with a clearer hall.
 - **Gritty saws:** 13 sounds for electro house and old sound chips.
 - **Fill:** a pattern or an arpeggio changes by itself at the end of every 2nd, 4th or 8th bar.
+- **New line:** a button in the Sequencer that writes a line into the 16 steps, from the key you hold, and another one with each click. In Mono and Legato a bass or acid line with octaves, accents, slides and rests, in Poly a rhythm that fits every chord.
 - **Risers that land on the bar:** a new LFO shape, Rise, goes up once and is at its top exactly four or eight bars after the key, at any tempo.
 - **LFOs that follow the song,** so a slow wave goes on through the pauses of a line. LFO 1 can fade in on every note, for a vibrato that comes in late, and LFO 2 and 3 can pump the finished sound, hall and echo included.
 - **Smooth sweeps:** a knob on your keyboard, the mod wheel and automation move the filter without steps. In other music programs than FL Studio, the VST3 now follows an automation line exactly as you drew it, and the sustain pedal counts at its exact moment.

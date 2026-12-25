@@ -6,7 +6,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 
 | New | Where |
 |---|---|
-| Acid 24 LP, the filter of a small silver bass machine from 1982: its squelch, its accents and its slides | Synth, Filter |
+| Acid 24 LP, the filter of a small silver bass machine from 1981: its squelch, its accents and its slides | Synth, Filter |
 | The acid pack: <58> sounds, lines with their own pattern, basses, leads, stabs, pads, synth strings, plucks and effects | Presets, search "acid" |
 | Gritty saws: <13> sounds for electro house and old sound chips | Presets, search "gritty" |
 | <34> super saws are wider and move more | Presets, Synth |
@@ -24,6 +24,7 @@ The online guide stays as it is for 1.16 until 1.17 is built. These are the new 
 | Rise, an LFO shape that goes up once and stays: a riser is at its top exactly on the bar, at any tempo. And 8 bars among the LFOs' tempos | Synth, LFO 1, 2 and 3 |
 | LFO 1 can come in late: Fade, for a vibrato that starts after the note does | Synth, LFO 1 |
 | A pattern can change by itself: Fill, for the last two beats of every 2nd, 4th or 8th bar | Sequencer |
+| New line writes a line into the 16 steps from the key you hold, another one with each click | Sequencer |
 | A light runs along the steps while a pattern or an arpeggio plays | Sequencer |
 | A light on the ring of the large Cutoff knob shows where the filter is while a note sounds | Synth, Presets |
 | Stopping the song ends an arpeggio or a phrase that Hold keeps going | Sequencer |
@@ -76,6 +77,15 @@ To start from a finished line, search the presets for **acid**. The ones under S
 ## The light on the steps (one sentence in the Sequencer chapter, after the one on dragging the marker for the length)
 
 While a key is down, the number of the step that plays lights up. With several keys held in Sequence, it follows the newest one.
+
+## New line (in the Sequencer chapter, before the part on Fill)
+
+**New line**, at the top right beside Clear, writes a whole line into the 16 steps, switches the Sequencer on and sets Length to 16. Hold a key and click until you like what you hear: each click writes another line, and Undo brings the one before back. Rate, Gate, Swing and Fill stay as you set them.
+
+- In **Mono** and **Legato** you get a bass line or an acid line: mostly the key you hold, with its octave, one or two other notes, accents, slides and short rests.
+- In **Poly**, and for the arpeggiator, you get a rhythm from the key and its octave, with accents and rests. It fits every chord.
+
+Drag a step or two afterwards, and the line is yours.
 
 ## Fill: a pattern that changes by itself (in the Sequencer chapter, after the table with Rate, Length, Gate and Swing; a row "Fill" goes into both tables, Sequence and Arpeggiator)
 

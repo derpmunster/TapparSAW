@@ -1,9 +1,10 @@
 TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
 **New in this version**
-- **The acid pack:** 40 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them: **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1982.
+- **The acid pack:** 40 new sounds, from bass lines to leads, stabs, pads and synth strings, and a filter made for them: **Acid 24** has the squelch, the accents and the slides of a small silver bass machine from 1981.
 - **Super saws made anew:** 34 of them are wider and move more, with a clearer hall. With them come 13 gritty saws for electro house and old sound chips.
 - **Fill:** a pattern or an arpeggio changes by itself at the end of every 2nd, 4th or 8th bar.
+- **New line:** one click writes a line into the Sequencer's 16 steps, from the key you hold. The next click writes another.
 - **Risers that land on the bar:** a new LFO shape, Rise, is at its top exactly four or eight bars after the key, at any tempo.
 - **LFOs that follow the song,** a vibrato that fades in on every note, and a pump that takes the hall and the echo with it.
 - **Chords that stay in the key:** one held key and a pattern play a progression that fits.

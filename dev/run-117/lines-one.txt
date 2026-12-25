@@ -1,0 +1,17 @@
+# 1.17: the first eight lines of the Sequencer's button New line (engine/Maker.h, newLine(), seeds 7919 x 1 to 8), none left out, on sounds of the acid pack the owner took, and its first four rhythms for sounds that play chords
+# (seeds 7919 x 1 to 4), on four they took. Fill changes the end of every fourth bar.
+Warehouse Box@new|Pattern=0! 0 . 0 0~ . 0 3! . 0 12! 10~ 0! . 10 0~|SeqFill=2
+Rubber Line@new|Pattern=0 . 12! 0 0! . 0 . 0 0! 13 12~ 0~ . 0! 7|SeqFill=2
+Sunday Acid@new|Pattern=0! 0~ . 0 0 . 12! 0~ 0! 0 . 0 0! 7 12 7~|SeqFill=2
+Night Bus@new|Pattern=0! . 0 0! 0 . 12! 0~ . 0 12 10~ 0! 3 12!~ 10|SeqFill=2
+Silver Box@new|Pattern=0! . 0 0 . 0 12 0~ 0 0! 13 12~ 0! . -2 0|SeqFill=2
+Basement Box@new|Pattern=0! 0 0 0 0 . 12! 0~ 0! . 0 . 0! . 10 0~|SeqFill=2
+Breakbeat Box@new|Pattern=0! . 0 0 12! 0~ . 0 0 0! . 0 . 0 10! 7~|SeqFill=2
+Filter Ride@new|Pattern=0 . 12! 0 0! 0 0 0 0 . 0 3~ 0! . -2 0|SeqFill=2
+Filter House Chord@new|Pattern=0! . 0 0- 0! . 0 0 0! . . 0 0 . 0 .|SeqOn=1|SeqFill=2
+Chop Saw@new|Pattern=0! 0 . 0 0! 0- 12 0- 0 . 0! 0 . 0! 0- .|SeqOn=1|SeqFill=2
+House Acid Stab@new|Pattern=0! . 0 0- 0 0! . 0 0! 0 12 0 0! . 0 0|SeqOn=1|SeqFill=2
+Power Grid@new|Pattern=0! 0- . 0 0! 0 12 0 0! . 0 0 . 0! 0- .|SeqOn=1|SeqFill=2
+Init@Soft Hat|Volume=-6|O1Level=0|NoiseLevel=1|FType=1|Cutoff=8000|Reso=.05|HiPass=4500|FEnv=0|FKey=0|AAtt=0|ADec=45|ASus=0|ARel=30|RvMix=0
+Init@Short Thump|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1000|Reso=0|FEnv=0|FAtt=0|FDec=60|FSus=0|FRel=50|PEnv=17|FKey=0|AAtt=0|ADec=190|ASus=0|ARel=60|VMode=1|DistType=4|DistDrive=.5|DistMix=.5|LowEnd=.15
+Init@Soft Snare|Volume=-6|O1Level=0|O2Wave=2|O2Oct=2|O2Level=.8|NoiseLevel=.35|FType=1|Cutoff=4200|Reso=0|FEnv=.1|FAtt=0|FDec=50|FSus=0|FRel=50|PEnv=6|FKey=0|AAtt=0|ADec=120|ASus=0|ARel=80|HiPass=150|DistType=3|DistDrive=.4|DistMix=.3|RvMix=.08|RvDecay=.8|RvSize=.4

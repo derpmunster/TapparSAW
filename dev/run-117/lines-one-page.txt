@@ -1,0 +1,13 @@
+# preset|phrase|what is played|what is new
+*Warehouse Box|seq bass|Click 1. One key held for eight bars, alone first|A line the button wrote. The sound is as you took it
+*Rubber Line|seq bass|Click 2. One key held for eight bars, alone first|A line the button wrote. The sound is as you took it
+*Sunday Acid|seq bass|Click 3. One key held for eight bars, alone first|A line the button wrote. The sound is as you took it
+*Night Bus|seq bass|Click 4. One key held for eight bars, alone first|A line the button wrote. The sound is as you took it
+*Silver Box|seq bass|Click 5. One key held for eight bars, alone first|A line the button wrote. The sound is as you took it
+*Basement Box|seq bass|Click 6. One key held for eight bars, alone first|A line the button wrote. The sound is as you took it
+*Breakbeat Box|seq bass|Click 7. One key held for eight bars, alone first|A line the button wrote. The sound is as you took it
+*Filter Ride|seq bass|Click 8. One key held for eight bars, alone first|A line the button wrote. The sound is as you took it
+*Filter House Chord|seq gate|Click 1 with a sound that plays chords. Two chords held, four bars each, alone first|A rhythm the button wrote. The sound is as you took it
+*Chop Saw|seq gate|Click 2 with a sound that plays chords. Two chords held, four bars each, alone first|A rhythm the button wrote. The sound is as you took it
+*House Acid Stab|seq gate|Click 3 with a sound that plays chords. Two chords held, four bars each, alone first|A rhythm the button wrote. The sound is as you took it
+*Power Grid|seq gate|Click 4 with a sound that plays chords. Two chords held, four bars each, alone first|A rhythm the button wrote. The sound is as you took it

@@ -77,7 +77,7 @@ public:
         if (!name) return;
         name[0] = 0;
         if (section == FPN_Param && index >= 0 && index < NumParams) std::strcpy(name, kParams[index].id);
-        else if (section == FPN_ParamValue && index >= 0 && index < NumParams) formatValue(index, value / (float)kScale, name, 64);
+        else if (section == FPN_ParamValue && index >= 0 && index < NumParams) formatValue(index, ins.fromHost(index, value / (float)kScale), name, 64);
         else if (section == FPN_VoiceLevel) std::strcpy(name, index == 0 ? "Mod X (cutoff)" : "Mod Y (resonance)");
     }
     int _stdcall ProcessEvent(int id, int value, int) override {
@@ -91,7 +91,7 @@ public:
     int _stdcall ProcessParam(int p, int value, int flags) override {
         if (p < 0 || p >= NumParams) return 0;
         value = own(value);
-        if (flags & REC_UpdateValue) { ins.synth.set(p, value / (float)kScale); if (playing) ins.bySong(p); }
+        if (flags & REC_UpdateValue) { ins.byHost(p, value / (float)kScale); if (playing) ins.bySong(p); }
         else if (flags & REC_GetValue) value = toInt(p);
         if (flags & REC_ShowHint) hint(p);
         return value;
@@ -212,7 +212,7 @@ private:
     int freeSlot() const { for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params && !(v[i].panel && ins.synth.active(i))) return i; return -1; }
     void tidy() { for (int i = 0; i < Synth::kVoices; ++i) if (!v[i].params && !v[i].panel && ins.synth.active(i)) ins.synth.kill(i); } // a slot is free only when the synth is done with it and FL has let go of it
     bool valid(TVoiceHandle h) const { return h >= 1 && h <= Synth::kVoices && v[h - 1].params; }
-    int toInt(int p) const { return (int)std::lround(ins.synth.get(p) * kScale); }
+    int toInt(int p) const { return (int)std::lround(ins.hostSees(p) * kScale); }
     // The key a note was played on, for the window's keyboard. InitLevels.Pitch is counted from C0 (seen in FL Studio 2026; until 1.15 it was read as counted from C5, so no key lit). Whichever count lies nearer to what sounds is the right one, so it also holds where both start at C5.
     static int keyOf(const TVoiceParams& p) { const float key = p.InitLevels.Pitch, sounds = kC5 + p.FinalLevels.Pitch; return (int)std::lround((std::fabs(key - sounds) <= std::fabs(key + kC5 - sounds) ? key : key + kC5) / 100); }
     // How hard a note is played, 0 to 1. InitLevels.Vol is not that but the level FL Studio makes of it: (11^(velocity / 100) - 1) / 10, which is 1 at the usual velocity of 100 and 2.05 at the hardest, 128.

@@ -42,7 +42,15 @@ struct Instrument {
         return state;
     }
 
-    Instrument() { synth.imprint.set(builtInImprint(15)); } // the piano
+    // An entry of a list is for a host its place between the first and the last, 0 to 1. So with a list that has grown an automation clip of an older project meant other entries: an LFO that went to 1/8 stopped at
+    // Song 4 bars. Since 1.17 each project keeps the lists its clips were made with, also when it is saved again, and the host hears of nothing else. The window and the presets go by today's.
+    std::atomic<uint8_t> hostLast[NumParams]; // the last entry of each list as the host knows it, 0 for a knob
+    float toHost(int p, float n) const { const int last = hostLast[p].load(std::memory_order_relaxed); return last == lastOf(p) ? n : std::clamp((toReal(p, n) - kParams[p].lo) / (last - kParams[p].lo), 0.f, 1.f); } // what is new in the list stands at its end
+    float fromHost(int p, float v) const { const int last = hostLast[p].load(std::memory_order_relaxed); if (last != lastOf(p)) fromList(p, v, last, v); return v; }
+    float hostSees(int p) const { return toHost(p, synth.get(p)); }
+    void byHost(int p, float v) { if (hostLast[p].load(std::memory_order_relaxed) == lastOf(p) || std::fabs(hostSees(p) - v) > 1e-4f) synth.set(p, fromHost(p, v)); } // a host that only repeats what it was told changes nothing
+
+    Instrument() { synth.imprint.set(builtInImprint(15)); for (int p = 0; p < NumParams; ++p) hostLast[p] = (uint8_t)lastOf(p); } // the piano
 
     // The built-in presets in the order of the window's quick menu: a category's sounds, its sequences, then each subcategory, and on into the next category.
     static std::vector<int> presetOrder() {
@@ -81,7 +89,7 @@ struct Instrument {
         ++revision;
     }
 
-    static constexpr int32_t kChopMark = 0x31455841, kListMark = 0x3154534C;
+    static constexpr int32_t kChopMark = 0x31455841, kListMark = 0x3154534C, kHostMark = 0x31545348;
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> o;
         auto put = [&](const void* p, size_t n) { auto* b = (const uint8_t*)p; o.insert(o.end(), b, b + n); };
@@ -98,7 +106,8 @@ struct Instrument {
         const FxOrder fx = synth.fxOrder(); put(fx.data(), fx.size()); putWave(synth.waves[2]); // since 1.3
         const BodyModel* b = im.body.get(); int32_t kind = b && b->modes ? 2 : 0; if (const int i = builtInBodyIndex(b); i >= 0 && i < kNumBuiltIns) kind = 100 + i; // since 1.4: 0 none, 2 in full, 100 and up built in
         put(&kind, 4); if (kind == 2) { const int32_t modes = b->modes; put(&modes, 4); put(&b->held, 4); put(&b->knock, 4); put(&b->breath, 4); put(&b->swell, 4); put(&b->fade, 4); put(&b->ref, 4); put(b->tone, sizeof b->tone); put(b->ratio, modes * 4); put(b->gain, modes * 4); put(b->ring, modes * 4); put(b->noise.data(), b->noise.size()); }
-        { uint8_t last[NumParams]; for (int i = 0; i < NumParams; ++i) last[i] = (uint8_t)lastOf(i); put(last, sizeof last); const int32_t tail[2] = {(int32_t)sizeof last, kListMark}; put(tail, sizeof tail); } // since 1.17: how long each list is, its size and "LST1"
+        { uint8_t last[NumParams], known[NumParams]; bool older = false; for (int i = 0; i < NumParams; ++i) { last[i] = (uint8_t)lastOf(i); known[i] = hostLast[i].load(std::memory_order_relaxed); older |= known[i] != last[i]; }
+          auto lists = [&](const uint8_t (&l)[NumParams], int32_t mark) { put(l, sizeof l); const int32_t tail[2] = {(int32_t)sizeof l, mark}; put(tail, sizeof tail); }; if (older) lists(known, kHostMark); lists(last, kListMark); } // since 1.17: how long each list is, its size and "LST1". Before it in an older project, with "HST1", how long the host knows them
         { int32_t c[ChopSettings::kFields + 1]; c[0] = ChopSettings::kFields; synth.chops().toInts(c + 1); put(c, sizeof c); const int32_t tail[2] = {(int32_t)sizeof c, kChopMark}; put(tail, sizeof tail); } // since 1.9, at the very end: Axechops, then its size and "AXE1"
         return o;
     }
@@ -115,15 +124,13 @@ struct Instrument {
         nm[31] = 0; std::snprintf(name, sizeof name, "%s", wholeText(nm, 31).c_str());
         // What stands at the end, last first: Axechops (1.9), and how long each list was (1.17), each with its size and its mark behind it
         size_t end = size, chopSize = 0, listSize = 0; auto piece = [&](int32_t mark, size_t& n) -> const uint8_t* { int32_t t[2]; if (end < 8) return nullptr; std::memcpy(t, d + end - 8, 8); if (t[1] != mark || t[0] < 4 || t[0] > 4096 || (size_t)t[0] + 8 > end) return nullptr; n = (size_t)t[0]; end -= n + 8; return d + end; };
-        const uint8_t* const chopAt = piece(kChopMark, chopSize); const uint8_t* const lists = head[3] & 256 ? piece(kListMark, listSize) : nullptr;
+        size_t hostSize = 0; const uint8_t* const chopAt = piece(kChopMark, chopSize); const uint8_t* const lists = head[3] & 256 ? piece(kListMark, listSize) : nullptr; const uint8_t* const known = lists ? piece(kHostMark, hostSize) : nullptr;
         for (int i = 0; i < NumParams; ++i) { const float x = i < head[2] ? v[i] : defaultNorm(i); synth.set(i, !std::isfinite(x) ? defaultNorm(i) : upgrade(head[2], i, x)); }
-        if (head[2] > SeqMode && !(head[3] & 8) && std::isfinite(v[FType])) synth.set(FType, from19(FType, v[FType])); // saved by 1.5 to 1.9, before the Vowel filters
-        else if (head[2] > SeqMode && !(head[3] & 256) && std::isfinite(v[FType])) synth.set(FType, from116(FType, v[FType])); // saved by 1.10 to 1.16, before the Acid filter
-        if (!(head[3] & 256)) for (int p : {L2To, L2To2, L3To, L3To2, O1Stack, O2Stack, O3Stack, LSync, L2Sync, L3Sync, LWave, L2Wave, L3Wave}) if (p < head[2] && std::isfinite(v[p])) synth.set(p, from116(p, v[p])); // before 1.17 an LFO could not move the finished sound, follow the song or rise once, and no chord stayed in the key
-        if (head[2] > InsModel && !(head[3] & 16) && std::isfinite(v[InsModel])) synth.set(InsModel, from1112(InsModel, v[InsModel])); // saved by 1.11, before the guitars
-        else if (head[2] > InsModel && !(head[3] & 64) && std::isfinite(v[InsModel])) synth.set(InsModel, from115(InsModel, v[InsModel])); // saved by 1.12 to 1.15, before the Bass Guitar
-        if (head[2] > SeqMode && !(head[3] & 32) && std::isfinite(v[DistType])) synth.set(DistType, from112(DistType, v[DistType])); // saved by 1.5 to 1.12, before the amps
-        bool later = head[2] > NumParams; if (lists) for (int p = 0; p < std::min({(int)NumParams, (int)head[2], (int)listSize}); ++p) if (const int last = lists[p]; last && jumps(p) && last != lastOf(p) && std::isfinite(v[p])) { float x; later |= !fromList(p, v[p], last, x); synth.set(p, x); } // a list that has grown since, or one of a later version
+        bool later = head[2] > NumParams; const bool project = multicoreOut || knobsOut; for (int p = 0; p < NumParams; ++p) { // a list that has grown since, or one of a later version
+            int last = lastThen(p, head[2], head[3]); if (last == lastOf(p) && last && p < head[2] && (size_t)p < listSize && lists[p]) last = lists[p];
+            if (last != lastOf(p) && std::isfinite(v[p])) { float x; later |= !fromList(p, v[p], last, x); synth.set(p, x); }
+            if (project) hostLast[p] = last && (size_t)p < hostSize && known[p] ? known[p] : (uint8_t)last; // the lists the host's automation was made with
+        }
         newer = later;
         auto getWave = [&](WaveSlot& slot) {
             int32_t e = 0; int16_t q[kPoints];

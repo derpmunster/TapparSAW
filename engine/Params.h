@@ -348,47 +348,35 @@ inline float toNorm(int p, float r) {
         default: return (r - i.lo) / (i.hi - i.lo);
     }
 }
-// Turns a value saved by 1.4 or older into today's: 1.5 added filter and distortion types, which moves the old ones in the 0 to 1 range.
-inline float from14(int p, float n) {
-    if (p == FType || p == DistType) return toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (p == FType ? kFilters14 - 1 : kDist14 - 1)));
-    return n;
-}
-// A filter type saved by 1.5 to 1.9 as today's: 1.10 added the four Vowel filters at the end of the list, which moves the old
-// ones in the 0 to 1 range. A project knows it is from before 1.10 by a flag in its header (Instrument::load).
-// Turns an Instrument choice saved by 1.11 (25 instruments) into today's: the list grew by the guitars in 1.12.
-inline float from1112(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments111 - 1))) : n; }
-// The same for 1.12 to 1.15 (33 instruments): 1.16 added the Bass Guitar at the end.
-inline float from115(int p, float n) { return p == InsModel ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kInstruments115 - 1))) : n; }
-// The same for 1.10 to 1.16 (19 types): 1.17 added to the end of five lists, the Acid filter, Output among what LFO 2 and 3 can move, the chords that stay in the key, the LFOs that follow the song, and the wave that rises once.
-inline float from116(int p, float n) {
-    const int had = p == FType ? kFilters116 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : 0;
-    return had ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (had - 1))) : n;
-}
-inline float from19(int p, float n) { return p == FType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kFilters19 - 1))) : n; }
-// Turns a distortion type saved by 1.5 to 1.12 (18 types) into today's: 1.13 added the four amps at the end of the list.
-inline float from112(int p, float n) { return p == DistType ? toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (kDist112 - 1))) : n; }
-// Turns a value saved by 1.3 or older into today's. Envelope times ran from 1 or 2 ms to 10 s, the compressor's splits moved less, there were three distortions and no free delay time.
+// Turns a value saved by 1.3 or older into today's. Envelope times ran from 1 or 2 ms to 10 s, and the compressor's splits moved less. Its lists: lastThen() below.
 inline float from13(int p, float n) {
     if (p == CLow) return toNorm(p, 40 * std::pow(20.f, std::clamp(n, 0.f, 1.f))); if (p == CHigh) return toNorm(p, 800 * std::pow(15.f, std::clamp(n, 0.f, 1.f)));
-    if (p == DistType || p == DlTime) return toNorm(p, std::round(std::clamp(n, 0.f, 1.f) * (p == DistType ? 2 : 7)));
-    if (p == FType) return from14(p, n);
     if (p < FAtt || p > ARel || kParams[p].kind != Kind::Time) return n;
     const float lo = p == FAtt || p == AAtt ? 1.f : 2.f; return toNorm(p, lo * std::pow(10000 / lo, std::clamp(n, 0.f, 1.f)));
 }
 inline float defaultNorm(int p) { return toNorm(p, kParams[p].def); }
-// A choice and a whole number are saved as their place between the first and the last one, 0 to 1, so in a list that has grown the same place is another entry. That is what all the functions above put right, one for
-// each version. Since 1.17 a project also says how long each list was (Instrument::save), and lists may grow at their end without another one of these: an older project finds its entries in the longer list, and a
-// project or a preset from a later version finds here what this version knows.
+// A choice and a whole number are saved as their place between the first and the last one, 0 to 1, so in a list that has grown the same place is another entry. Since 1.17 a project says how long each list was
+// (Instrument::save), and lists may grow at their end without another line here: an older project finds its entries in the longer list, and a project or a preset from a later version finds here what this version knows.
 inline int lastOf(int p) { return jumps(p) ? (int)std::lround(kParams[p].hi) : 0; }
+// The last entry of a list in what an older version saved, by how many parameters it had and by the flags in its state.
+inline int lastThen(int p, int count, int flags) {
+    int had = 0; if (p >= count) return lastOf(p);
+    if (p == FType) had = count <= SeqMode ? kFilters14 : !(flags & 8) ? kFilters19 : !(flags & 256) ? kFilters116 : 0; // 1.5 added types to 1.4's, 1.10 the Vowel filters, 1.17 the Acid filter
+    else if (p == DistType) had = count <= SeqKeys ? 3 : count <= SeqMode ? kDist14 : !(flags & 32) ? kDist112 : 0; // 1.3 had three, 1.13 added the amps
+    else if (p == DlTime) had = count <= SeqKeys ? 8 : 0; // no Free time until 1.4
+    else if (p == InsModel) had = !(flags & 16) ? kInstruments111 : !(flags & 64) ? kInstruments115 : 0; // 1.12 added the guitars, 1.16 the Bass Guitar
+    else if (!(flags & 256)) had = p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : 0; // 1.17 added Output, the chords in the key, the song's bars and Rise
+    return had ? had - 1 : lastOf(p);
+}
 inline bool fromList(int p, float n, int last, float& out) { // false: a later version's, which this one doesn't know
     const int first = (int)std::lround(kParams[p].lo), v = first + (int)std::lround(std::clamp(n, 0.f, 1.f) * (last - first)); if (v <= lastOf(p)) { out = toNorm(p, (float)v); return true; }
     out = isCount(p) ? 1.f : defaultNorm(p); return false;
 }
 inline bool playersChoice(int p) { return p == ModWheel || p == Variance; } // what the wheel does and how much a performance changes: a preset leaves them as they are
-// A value saved by a version that had `count` parameters, as today's.
+// A value saved by a version that had `count` parameters, as today's. Not for lists: those go by fromList().
 inline float upgrade(int count, int p, float n) {
     if (p == ModWheel && count <= ModWheel) return 1; // saved before 1.6: the mod wheel keeps adding vibrato, as it did then
-    return count <= SeqKeys ? from13(p, n) : count <= SeqMode ? from14(p, n) : n;
+    return count <= SeqKeys ? from13(p, n) : n;
 }
 
 // The end of a knob where it is off: no hi-pass, no cut, no sound. It says so since 1.17; Volume read -36.0 dB there and was silent.

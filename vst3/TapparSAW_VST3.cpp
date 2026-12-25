@@ -32,24 +32,26 @@ static ModuleTerminator gExit([] { panelModuleExit(moduleHandle); });
 
 class SynthParam : public Parameter {
 public:
-    explicit SynthParam(int p) {
-        const engine::ParamInfo& i = engine::kParams[p];
-        UString(info.title, str16BufferSize(String128)).fromAscii(i.id);
-        UString(info.shortTitle, str16BufferSize(String128)).fromAscii(i.label);
-        info.id = p; info.flags = ParameterInfo::kCanAutomate; info.unitId = kRootUnitId;
-        info.stepCount = i.kind == engine::Kind::Choice ? (int32)i.hi : 0;
-        info.defaultNormalizedValue = engine::defaultNorm(p);
+    SynthParam(int p, const engine::Instrument& i) : ins(i) {
+        UString(info.title, str16BufferSize(String128)).fromAscii(engine::kParams[p].id);
+        UString(info.shortTitle, str16BufferSize(String128)).fromAscii(engine::kParams[p].label);
+        info.id = p; info.flags = ParameterInfo::kCanAutomate; info.unitId = kRootUnitId; listed();
         setNormalized(info.defaultNormalizedValue);
     }
+    bool listed() { // as long as the host knows the list: true if that has changed
+        const int p = (int)info.id, steps = engine::kParams[p].kind == engine::Kind::Choice ? ins.hostLast[p].load() : 0; const bool other = steps != info.stepCount;
+        info.stepCount = steps; info.defaultNormalizedValue = ins.toHost(p, engine::defaultNorm(p)); return other;
+    }
     void toString(ParamValue v, String128 s) const override {
-        char t[64]; engine::formatValue((int)info.id, (float)v, t, sizeof t);
+        char t[64]; engine::formatValue((int)info.id, ins.fromHost((int)info.id, (float)v), t, sizeof t);
         UString(s, str16BufferSize(String128)).fromAscii(t);
     }
     bool fromString(const TChar* s, ParamValue& v) const override { // "1.2 kHz", "450", "Saw"
         char t[128]; UString(const_cast<TChar*>(s), 128).toAscii(t, 128);
         float n; if (!engine::parseValue((int)info.id, t, n)) return false;
-        v = n; return true;
+        v = ins.toHost((int)info.id, n); return true;
     }
+    const engine::Instrument& ins;
     OBJ_METHODS(SynthParam, Parameter)
 };
 
@@ -60,7 +62,7 @@ public:
     tresult PLUGIN_API initialize(FUnknown* ctx) override {
         const tresult r = SingleComponentEffect::initialize(ctx); if (r != kResultOk) return r;
         addEventInput(STR16("Notes"), 16); addAudioOutput(STR16("Out"), SpeakerArr::kStereo);
-        for (int i = 0; i < engine::NumParams; ++i) parameters.addParameter(new SynthParam(i));
+        for (int i = 0; i < engine::NumParams; ++i) parameters.addParameter(new SynthParam(i, ins));
         parameters.addParameter(STR16("Pitch Bend"), nullptr, 0, .5, ParameterInfo::kIsHidden, kBend);
         parameters.addParameter(STR16("Mod Wheel"), nullptr, 0, 0, ParameterInfo::kIsHidden, kWheel);
         parameters.addParameter(STR16("Sustain Pedal"), nullptr, 0, 0, ParameterInfo::kIsHidden, kPedal);
@@ -102,7 +104,7 @@ public:
         while (heard != to && (told[heard % kTold].p.load(std::memory_order_relaxed) < 0 || now - told[heard % kTold].at.load(std::memory_order_relaxed) > ins.synth.sampleRate())) ++heard;
         for (uint32_t k = to; k != heard;) {
             Told& t = told[--k % kTold]; if (t.p.load(std::memory_order_relaxed) != p) continue; const float was = t.v.load(std::memory_order_relaxed);
-            if (newest && was != ins.synth.get(p)) break; // something else moved it since
+            if (newest && was != ins.hostSees(p)) break; // something else moved it since
             newest = false; found |= was == v; if (found) t.p.store(-1, std::memory_order_relaxed); // it, and what was sent before it
         }
         return found;
@@ -113,13 +115,13 @@ public:
     std::atomic<int64_t> lastBlock{-1000}; static int64_t ms() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
     tresult PLUGIN_API setParamNormalized(ParamID id, ParamValue v) override {
         const tresult r = SingleComponentEffect::setParamNormalized(id, v);
-        if (r == kResultOk && id < (ParamID)engine::NumParams && std::isfinite(v) && processSetup.processMode != kOffline && ms() - lastBlock.load(std::memory_order_relaxed) > 500) ins.synth.set((int)id, (float)v);
+        if (r == kResultOk && id < (ParamID)engine::NumParams && std::isfinite(v) && processSetup.processMode != kOffline && ms() - lastBlock.load(std::memory_order_relaxed) > 500) ins.byHost((int)id, (float)v);
         return r;
     }
 
     void turn(ParamID id, float v, ProcessData& d) {
         if (v != v) return; v = std::clamp(v, 0.f, 1.f); // here, in noteOn(), express() and press(): what no host should send must not get into the sound
-        if (id < (ParamID)engine::NumParams) ins.synth.set((int)id, v);
+        if (id < (ParamID)engine::NumParams) ins.byHost((int)id, v);
         else if (id == kBend) ins.synth.setBend((v - .5f) * 2);
         else if (id == kWheel) { if (!knob(1, v, d)) ins.synth.setWheel(v); } // some small keyboards send the wheel's number from a knob
         else if (id == kPedal) pedal(v >= .5f);
@@ -162,7 +164,7 @@ public:
                 else { while (x.open() && x.at <= due) { x.next(); turn(x.id, x.from, d); } if (x.open()) to = std::min(to, (int)x.at); } }
             if (!ins.window) if (const int s = ins.steps.exchange(0)) { // with the window closed the presets step here, and the host is told every value
                 ins.step(s);
-                if (d.outputParameterChanges) for (int p = 0; p < engine::NumParams; ++p) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); }
+                if (d.outputParameterChanges) for (int p = 0; p < engine::NumParams; ++p) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.hostSees(p), i); }
             }
             for (; more() && e.sampleOffset <= due; ++k) play(e);
             if (pos >= total) break;
@@ -185,8 +187,8 @@ public:
         std::vector<uint8_t> d(size); const TSize got = r.readRaw(d.data(), size); int mc = 1; bool knobs = false;
         if (got <= 0 || !ins.load(d.data(), (size_t)got, &mc, &knobs)) return kResultFalse;
         setMulticore(mc != 0); ins.knobs = knobs;
-        for (int i = 0; i < engine::NumParams; ++i) setParamNormalized(i, ins.synth.get(i));
-        if (componentHandler) componentHandler->restartComponent(kParamValuesChanged);
+        bool other = false; for (int i = 0; i < engine::NumParams; ++i) { if (auto* p = static_cast<SynthParam*>(parameters.getParameter(i))) other |= p->listed(); setParamNormalized(i, ins.hostSees(i)); }
+        if (componentHandler) componentHandler->restartComponent(kParamValuesChanged | (other ? kParamTitlesChanged : 0));
         return kResultOk;
     }
     tresult PLUGIN_API getMidiControllerAssignment(int32 bus, int16, CtrlNumber c, ParamID& id) override {
@@ -225,7 +227,7 @@ public:
     // --- window calls ---
     engine::Instrument& instrument() override { return ins; }
     void beginEdit(int p) override { SingleComponentEffect::beginEdit(p); }
-    void edit(int p, float n) override { tell(p, n); ins.byHand(p); ins.synth.set(p, n); setParamNormalized(p, n); performEdit(p, n); }
+    void edit(int p, float n) override { const float v = ins.toHost(p, n); tell(p, v); ins.byHand(p); ins.synth.set(p, n); setParamNormalized(p, v); performEdit(p, v); }
     void endEdit(int p) override { SingleComponentEffect::endEdit(p); }
     void stateChanged() override { if (componentHandler2) componentHandler2->setDirty(true); }
     void setMulticore(bool on) override { Lock l(m); ins.synth.setMulticore(on); ++ins.revision; }
@@ -272,7 +274,7 @@ private:
     bool knob(int cc, float v, ProcessData& d) { // true if the controller's layout has a use for this number
         if (const int step = controls::pressed(cc, v)) { ins.steps += step; return true; } // a button taught as Next or Previous preset
         const int p = controls::moved(ins.synth, pickup, cc, v, ins.knobs); const auto* l = controls::state().layout.load();
-        if (p >= 0 && d.outputParameterChanges) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.synth.get(p), i); } // the host shows and records it
+        if (p >= 0 && d.outputParameterChanges) { int32 i; if (auto* q = d.outputParameterChanges->addParameterData(p, i)) q->addPoint(0, ins.hostSees(p), i); } // the host shows and records it
         return ins.knobs && l && l->at(cc) >= 0;
     }
     void noteOff(int ch, int pitch, int id) {

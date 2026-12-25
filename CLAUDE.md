@@ -12,7 +12,7 @@ A free synth for FL Studio and VST3: big super saws, modelled pianos, brass and 
 
 ## Rules that must hold
 - **Never recreate the Tappara hockey club's logo anywhere**, not in the window, the guide, pictures or code. Colours and general design elements only.
-- Parameters are saved by position: only ever append to the end of `enum Param` in `engine/Params.h`, with matching entries in `kParams[]` and `ui/Hints.h`. Projects saved with older versions must keep loading and sounding the same; `from13()` and the tests with `tests/state-*.bin` guard that. A list of choices may grow at its end: since 1.17 a saved state says how long each list was, so no new `from…()` is needed for it.
+- Parameters are saved by position: only ever append to the end of `enum Param` in `engine/Params.h`, with matching entries in `kParams[]` and `ui/Hints.h`. Projects saved with older versions must keep loading and sounding the same; `from13()`, `lastThen()` and the tests with `tests/state-*.bin` guard that. An entry of a list that a host's automation moves goes through `Instrument::byHost()` and `hostSees()`, so that clips of older projects keep their meaning when a list grows. A list of choices may grow at its end: since 1.17 a saved state says how long each list was, so no new `from…()` is needed for it.
 - The VST3 ID `0x5A1D7C3E,0x94B24F60,0xA7E3518C,0x2F6D09B1` never changes. Nor do the installers' IDs, by which Windows and macOS know an installed version: Windows `{171233F2-E058-409E-8687-0EFDD34FF97C}`, Mac `com.tapparsaw.pkg`.
 - `third_party/flsdk/` and `third_party/vst3sdk/` are fetched by `fetch_sdk.cmake` and stay out of the repository.
 - Recordings and code that ship must have a free licence (Morph instruments are made from CC0 libraries, see `CREDITS.md`).

@@ -225,10 +225,15 @@ Closing the window costs you no step. Open it again, and Undo and Redo go on whe
 
 They open and sound as they did, to the last detail. Four things to know:
 
-- If a song automates the filter type, an LFO's shape, target or Sync, or a stack, check that automation once, because these lists have become longer.
+- An automation clip on a list, such as the filter type, a stack or an LFO's Sync, goes to the same entries as before, although some lists are longer now. The new entries are there in the window. A clip reaches them on a new TapparSAW channel.
 - In FL Studio, an older project keeps playing its notes as hard as it did. Pick the preset once more from the list, and it follows the velocities as a new project does.
 - What this version does better while a sound plays, such as smooth sweeps of a knob or accents at once in Mono and Legato, counts for the presets in the list and everything you make from them now. An older project, and your own presets from an older version, play exactly as they always did.
 - Notes that an older version sent to FL Studio's piano roll with **To piano roll** have velocity 0 and are silent. Delete them and send the phrase again.
+
+**And in the older chapters** (they were right until 1.16; clips on lists now keep their meaning in projects of every version):
+
+- "Projects from 1.4": take out "Automation clips for the filter type and the distortion type move to different values, because both lists are longer now. Check them after opening a 1.4 project."
+- "Projects from earlier versions": "Automation clips from 1.3 for envelope times and compressor splits cover wider ranges now, so they move to different values. Check them after opening an old project." (without distortion type and delay time)
 
 ## Projects and presets from a later version (after "Projects from older versions")
 

@@ -310,7 +310,7 @@ public:
     int key = 0; uint32_t keyAge = 0; bool switched = false; // the held key this note follows: its own, unless a pattern runs through a chord
     bool orphan = false; // its own key was let go, but the pattern goes on with the others
     float loud = 0, lived = 0; // how loud the note is now, its own fading away included, and for how many seconds it has been there: the synth asks when a new note needs the room of an old one (1.17)
-    float lowHz = 0, lowAmp = 0; bool lowHit = false; // for the low end's tone (1.16): its pitch, how loud the note is now, and whether it started in this step
+    float lowHz = 0, lowAmp = 0; bool lowHit = false; uint32_t lowTake = 0; // for the low end's tone (1.16): its pitch, how loud the note is now, whether it started in this step, and which of this voice's starts it is (1.17)
 
     void start(const VoiceInput& in, uint32_t seed, float glideFromCents, float lock) {
         rng.s = seed * 2654435761u | 1;
@@ -481,7 +481,7 @@ public:
             ring.process(*p.body, drive, bodyL, bodyR, n, noteHz, p.sr, std::sin(1.5707963f * morph), v[MStrike], v[MGrain], (float)amp.v * velNow, amp.stage == 2 ? std::max(.04f, v[ARel] * .0011f) : 99.f, v[MShift], more);
             for (int i = 0; i < n; ++i) { const float t = (i + 1) * k; BL[i] += bodyL[i] * (g0[0] + (g1[0] - g0[0]) * t); BR[i] += bodyR[i] * (g0[1] + (g1[1] - g0[1]) * t); most = std::max(most, .5f * std::fabs(bodyL[i] + bodyR[i])); }
         }
-        if (v[LowEnd] > 0) { lowAmp = last * .5f * (g1[0] + g1[1]) * (v[InsModel] >= .5f && v[O1Level] > 0 ? std::min(1.5f, std::sqrt(2 * lowPow) / kLowRef) : 1.f); lowHit = strikeDue; } // what the low end follows: the note's loudness, and a real instrument's own fading (1.16)
+        if (v[LowEnd] > 0) { lowAmp = last * .5f * (g1[0] + g1[1]) * (v[InsModel] >= .5f && v[O1Level] > 0 ? std::min(1.5f, std::sqrt(2 * lowPow) / kLowRef) : 1.f); lowHit = strikeDue; lowTake += strikeDue; } // what the low end follows: the note's loudness, and a real instrument's own fading (1.16)
         loud = std::max(loud * (1 - 20.f * n / (float)p.sr), most * (g1[0] + g1[1])); lived += n / (float)p.sr;
         strikeDue = false; cur = in; if (leavingOf && !leaving) active = false;
         if (released && (amp.v < 3e-5f || hushed(p, drive, n)) && !(hasBody && ring.ringing())) active = false;

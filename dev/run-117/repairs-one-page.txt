@@ -5,3 +5,5 @@ Liquid Tines|two hands|Low notes in the left hand, chords in the right|The left 
 Cassette Keys|two hands|Low notes in the left hand, chords in the right|The left hand is as loud as the right
 Roller Keys|two hands|Low notes in the left hand, chords in the right|The left hand is as loud as the right
 Male Choir|low choir|Four low chords|The lowest voices are there
+# not a setting but the engine: until 1.17 the Low end missed that a plucked string had begun (dev/LEDGER-117.md, 12-25, 07:00 to 08:10 UTC). Both files play `Phrase=Riviera Bass` on a held low E at 120 BPM, the first with the engine of f964cb5
+=Hip Hop Bass Guitar|/tmp/work/lowt/riviera-old.wav;/tmp/work/lowt/riviera-new.wav|A house line from Axechops on the low E string|Every note has its low end. In the old one two notes lose it, 2 and 7 seconds in. You need headphones or large speakers to hear it. The repair would be for every bass guitar

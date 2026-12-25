@@ -805,7 +805,7 @@ private:
         const float* v = steps[s].v; LowNow now{lowHz, 0, false, false};
         if (v[LowEnd] > 0) { float top = 0; for (int j = 0; j < jobs; ++j) top = std::max(top, lowOf[j][s].amp); int at = -1;
             for (int j = 0; j < jobs; ++j) { const LowNow& a = lowOf[j][s]; if (a.amp <= .1f * top) continue; if (at < 0 || (a.held != lowOf[at][s].held ? a.held : a.held ? a.hz < lowOf[at][s].hz : a.amp > lowOf[at][s].amp)) at = j; }
-            if (at >= 0) now = lowOf[at][s]; }
+            if (at >= 0) { now = lowOf[at][s]; if (patch.clean) now.hit = now.take != lowTake, lowTake = now.take; } } // 1.17: a start counts when its note is the one to follow. A string is silent in its very first step, so the start was missed and the tone stood against the string's own
         lowHz = now.hz; low.process(L, R, n, now.hz, LowTone::amount(v[LowEnd]) * LowTone::taper(now.hz) * now.amp, now.hit, (float)patch.sr);
     }
     void group(int index, int lane) { // a few notes, up to `together`
@@ -829,7 +829,7 @@ private:
             Filter::Note notes[kMost]; for (int j = 0; j < k; ++j) { Voice& v = voices[list[first + on[j]]]; v.change(w[j], m, steps[s]); notes[j] = Voice::filtered(v, w[j]); }
             Filter::run(notes, k, m, steps[s].hp);
             for (int j = 0; j < k; ++j) bodies[lane] |= voices[list[first + on[j]]].finish(w[j], mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, mixBuf[lane][2] + pos, mixBuf[lane][3] + pos, m, now[on[j]], steps[s]);
-            if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit}; }
+            if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit, (uint32_t)(list[first + on[j]] + 1) << 24 | (v.lowTake & 0xffffff)}; }
         }
         for (int q = 0; q < count; ++q) from[list[first + q]] = now[q];
         if (!lane) { ownNotes += count; ownTime += std::chrono::duration<float>(Clock::now() - start).count(); }
@@ -1022,7 +1022,7 @@ private:
     Effects fx;
     MorphBank bank;
     PianoCase pianoCase; GuitarChamber guitarChamber;
-    LowTone low; float lowHz = 55; struct LowNow { float hz = 55, amp = 0; bool held = false, hit = false; } lowOf[kAll][kSteps]; // the low end (1.16): what each sounding note asks of it, step by step
+    LowTone low; float lowHz = 55; struct LowNow { float hz = 55, amp = 0; bool held = false, hit = false; uint32_t take = 0; } lowOf[kAll][kSteps]; uint32_t lowTake = 0; // the low end (1.16): what each sounding note asks of it, step by step
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};

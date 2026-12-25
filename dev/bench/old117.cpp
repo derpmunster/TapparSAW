@@ -8,8 +8,12 @@
 //                               by the song, blocks of any length. Prints where the two first differ. KINDS=<sum of 1 notes, 2 bend, 4 wheel, 8 pedal, 16 a note's own volume, pan and pitch, 32 knobs, 64 the
 //                               song's place, 128 blocks of any length (else 256), 256 keys let go, 512 another instrument picked by the song> leaves the others out, to find a cause. Against a version from
 //                               before 1.16 take 511: guitars, basses and acoustic pianos were changed on purpose, and the song may pick one.
+//   LIST=1 old117 …             instead: the presets as each version has them in its own list. The owner's approved sounds have to stay what they are: every name is loaded in both, and after a first
+//                               note they play a held one, six short ones and a chord. Prints who differs by more than .3 dB in level or tone (thirds of an octave, the loud ones count most, the
+//                               level taken off), and whether the preset has new settings. The same settings and another tone: something in the engine has changed it.
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -60,10 +64,36 @@ template <class I, class V, class K> static Heard wild(I& ins, unsigned seed, fl
     for (auto& k : held) s.noteOff(k.slot); pedal(s, false, 0); s.setBend(0); s.setWheel(0); const size_t at = h.L.size(); h.L.resize(at + 12288); h.R.resize(at + 12288); for (int i = 0; i < 12288; i += 512) s.render(&h.L[at + i], &h.R[at + i], 512); // and lets go
     return h;
 }
+template <class I, class V> static Heard listed(I& ins, bool bass, size_t (&cut)[4]) {
+    auto& s = ins.synth; Heard h; const float base = bass ? 36.f : 60.f; auto run = [&](int n) { const size_t at = h.L.size(); h.L.resize(at + n); h.R.resize(at + n); for (int i = 0; i < n; i += 256) s.render(&h.L[at + i], &h.R[at + i], std::min(256, n - i)); };
+    auto on = [&](float st, float vel) { V v; v.pitchCents = st * 100; v.velocity = vel; v.gainL = v.gainR = .15f + .65f * vel * vel; return s.noteOn(v); };
+    s.setTempo(126); s.setTransport(false, 0); int a = on(base + 2, .8f); run(4800); s.noteOff(a); run(28800); cut[0] = h.L.size(); // the first note after a change of preset had no effects yet until 1.16
+    a = on(base, .8f); run(48000); s.noteOff(a); run(14400); cut[1] = h.L.size();
+    for (int j = 0; j < 6; ++j) { a = on(base + (j % 3) * 5 - (j == 4 ? 12 : 0), .4f + .1f * j); run(6000); s.noteOff(a); run(3000); } run(9600); cut[2] = h.L.size();
+    if (!bass) { int v[4]; static const float chord[4] = {48, 55, 60, 64}; for (int j = 0; j < 4; ++j) v[j] = on(chord[j], .8f); run(48000); for (int j = 0; j < 4; ++j) s.noteOff(v[j]); run(14400); } cut[3] = h.L.size();
+    return h;
+}
+static std::vector<double> thirds(const Heard& h, size_t from, size_t to) { // energy from 40 Hz to 20 kHz, both sides
+    using Cx = std::complex<double>; std::vector<double> e(27, 1e-12); const size_t N = 4096;
+    for (size_t t = from; t + N <= to; t += N / 2) { std::vector<Cx> a(N); for (size_t i = 0; i < N; ++i) { const double w = .5 - .5 * std::cos(6.283185307179586 * i / N); a[i] = {h.L[t + i] * w, h.R[t + i] * w}; } engine::fft(a, false);
+        for (size_t k = 2; k < N / 2; ++k) if (const int b = (int)std::floor(3 * std::log2(k * 48000. / N / 40)); b >= 0 && b < 27) e[b] += std::norm(a[k]) + std::norm(a[N - k]); }
+    return e;
+}
 int main(int argc, char** argv) {
     const int lane = argc > 1 ? atoi(argv[1]) : 0, lanes = argc > 2 ? atoi(argv[2]) : 1; std::vector<std::string> only(argv + std::min(argc, 3), argv + argc); int same = 0, other = 0, silent = 0;
     for (int p = 0; p < before::kNumPresets; ++p) {
         const auto& q = before::kPresets[p]; if (!only.empty() ? std::find(only.begin(), only.end(), q.name) == only.end() : p % lanes != lane) continue;
+        if (std::getenv("LIST")) {
+            int k = -1; for (int i = 0; i < engine::kNumPresets; ++i) if (!std::strcmp(engine::kPresets[i].name, q.name)) k = i; if (k < 0) { ++other; std::printf("%-26s is gone\n", q.name); continue; }
+            auto was = std::make_unique<before::Instrument>(); auto now = std::make_unique<engine::Instrument>(); was->synth.setSampleRate(48000); now->synth.setSampleRate(48000); was->synth.setMulticore(false); now->synth.setMulticore(false); was->loadPreset(p); now->loadPreset(k);
+            size_t cut[4]; const Heard a = listed<before::Instrument, before::VoiceInput>(*was, !q.category, cut), b = listed<engine::Instrument, engine::VoiceInput>(*now, !q.category, cut); double loud[2] = {1e-12, 1e-12}, tone = 0; int part = 0;
+            for (size_t i = cut[0]; i < cut[3]; ++i) { loud[0] += (double)a.L[i] * a.L[i] + (double)a.R[i] * a.R[i]; loud[1] += (double)b.L[i] * b.L[i] + (double)b.R[i] * b.R[i]; } const double level = 10 * std::log10(loud[1] / loud[0]);
+            for (int c = 0; c < 3; ++c) if (cut[c + 1] > cut[c]) { const auto x = thirds(a, cut[c], cut[c + 1]), y = thirds(b, cut[c], cut[c + 1]); const double top = *std::max_element(x.begin(), x.end()); double sum = 0, all = 1e-9;
+                for (int i = 0; i < 27; ++i) { const double w = std::sqrt(std::max(x[i], y[i]) / top); if (w > .01) { sum += w * std::pow(10 * std::log10(y[i] / x[i]) - level, 2); all += w; } } if (std::sqrt(sum / all) > tone) tone = std::sqrt(sum / all), part = c; }
+            const auto& r = engine::kPresets[k]; bool changed = q.set.size() != r.set.size() || q.trimDb != r.trimDb || std::strcmp(q.pattern, r.pattern) || q.wave != r.wave || q.morph != r.morph; for (auto x = q.set.begin(), z = q.set.end(); !changed && x != z; ++x) { const auto y = r.set.begin() + (x - q.set.begin()); changed = x->first != y->first || x->second != y->second; }
+            if (tone < .3 && std::fabs(level) < .3) { ++same; continue; }
+            static const char* const where[] = {"held note", "short notes", "chord"}; ++other; std::printf("%s  %-26s level %+5.1f dB, tone %4.1f dB (%s)\n", changed ? "new settings " : "SAME SETTINGS", q.name, level, tone, where[part]); continue;
+        }
         float model = 0;
 #ifndef NO_INSTRUMENTS                                                                                              // before 1.11
         for (auto& x : q.set) if (x.first == before::InsModel) model = (float)x.second;
@@ -95,5 +125,6 @@ int main(int argc, char** argv) {
         if (first == a.L.size()) { ++same; if (e[0][0] + e[2][0] < 1e-9) ++silent; continue; }
         ++other; std::printf("%-26s model %2.0f  first at %6zu ", q.name, model, first); for (auto& k : e) std::printf(k[2] == 0 ? "       same      " : " %+5.1f (%6.1f dB) ", 10 * std::log10((k[1] + 1e-12) / (k[0] + 1e-12)), 10 * std::log10((k[2] + 1e-12) / (k[0] + 1e-12))); std::printf(" phrase %d\n", phrase);
     }
+    if (std::getenv("LIST")) { std::printf("== %d as they were, %d not\n", same, other); return 0; }
     std::printf("== %d the same to the sample (%d of them silent), %d not\n", same, silent, other); return 0;
 }

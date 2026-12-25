@@ -15,6 +15,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - Chords that follow each other without a gap each begin an arpeggio on their own first note, and stopping the song ends what Hold keeps going.
 - Accents in Mono and Legato come at once at every buffer size, and the bass rings on under a pedal however many notes you play over it.
 - 86 more presets stay clean under loud chords, and the filter's drives leave no false tones under high notes.
+- The Low end knob gives every note of a bass guitar its bottom, the short ones on the low E and A strings too.
 - Morph finds the note of your own recordings far more often.
 - A light runs along the steps of a pattern, another on the Cutoff's ring shows where the filter is, and the search finds what you mean by **pads**, **303** or **hip-hop**.
 - Undo is exact after any change, and it goes on after the window was closed.

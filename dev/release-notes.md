@@ -1,7 +1,7 @@
 TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
 **New in this version**
-- **70 new sounds** for house, trance, new wave, techno, electro and synthwave, and synths, pads and leads to go with guitars in rock, metal and pop.
+- **71 new sounds** for house, trance, new wave, techno, electro and synthwave, and synths, pads and leads to go with guitars in rock, metal and pop.
 - **Ballad Grand** has steadier strings and more low end.
 - **The first tab is called Browser**, and a click on a preset plays one note there: C5, or C3 for a bass. **Hear it** still plays a whole phrase.
 - **Character words in five colors,** and a larger pattern icon in a color of its own.
@@ -10,7 +10,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 **Repaired**
 - The envelope pictures bend while you drag Attack curve or Decay curve, not only when you let go.
 
-1,364 presets. The window, the presets and the guide are in US English now, and favorites are still found under their old names.
+1,365 presets. The window, the presets and the guide are in US English now, and favorites are still found under their old names.
 
 Projects from earlier versions sound as they did, to the last detail. A project keeps the sound it was saved with, so the new hall and echo come when you pick the preset from the list again.
 

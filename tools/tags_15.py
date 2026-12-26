@@ -83,7 +83,7 @@ HAND = {
     "Warehouse Keys": "House, Trance; Piano & Keys", "Mirror Room": "House, Disco & Funk; Supersaw", "Basement Minor": "House, Techno; Pure Synth", "Soda Glass": "House, Chillout; Piano & Keys",
     "Two Step Chord": "House, Pop; Pure Synth", "Sung Hook": "House, Pop; Voice & Choir", "Diva Chop": "House, Disco & Funk; Voice & Choir", "After Hours Whistle": "House, Chillout; Pure Synth",
     "Boulevard Lead": "House, Disco & Funk; Pure Synth", "Low Ceiling": "House, Techno; Pure Synth", "Elastic Bass": "House, Disco & Funk; Pure Synth", "Speed Garage Organ": "House, Drum & Bass; Organ",
-    "Filter Cellar": "House, Disco & Funk; Pure Synth", "Night Rail": "Trance, Progressive; Supersaw", "Undertow Roll": "Trance, Progressive; Pure Synth", "Offbeat Anchor": "Trance, House; Pure Synth",
+    "Filter Cellar": "House, Disco & Funk; Pure Synth", "Tunnel Gallop": "Trance, Techno; Supersaw", "Night Rail": "Trance, Progressive; Supersaw", "Undertow Roll": "Trance, Progressive; Pure Synth", "Offbeat Anchor": "Trance, House; Pure Synth",
     "Lighthouse Gate": "Trance, Progressive; Supersaw", "Snowblind Gate": "Trance, Techno; Supersaw", "Slow Pulse Gate": "Trance, Chillout; Supersaw", "Breakdown Strings": "Trance, Progressive; Strings",
     "First Frost": "Trance, Ambient; Pure Synth", "Winter Harbor": "Trance, Ambient; Supersaw", "Floodlight Chord": "Trance, Hardstyle; Supersaw", "Open Air Saws": "Trance, Progressive; Supersaw",
     "Sunrise Stab": "Trance, House; Supersaw", "Coast Road Lead": "Trance, Progressive; Supersaw", "Berlin Winter": "New Wave, Synthwave; Strings", "Gray Coat Strings": "New Wave, Cinematic; Strings",

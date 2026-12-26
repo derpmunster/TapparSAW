@@ -281,6 +281,7 @@ inline const PresetTagText kPresetTags[] = {
     {"Stadium Sub Drive", "Rock, Metal, Pure Synth"},
     {"Handclap Bass", "Pop, Disco & Funk, Pure Synth"},
     {"Socket Bass", "Techno, New Wave, Pure Synth"},
+    {"Tunnel Gallop", "Trance, Techno, Supersaw"},
     {"Polysynth Brass", "New Wave, Cinematic, Brass"},
     {"Rave Stab", "Jungle, Supersaw"},
     {"Hoover Classic", "Jungle, Supersaw"},

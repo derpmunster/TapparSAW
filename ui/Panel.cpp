@@ -1467,7 +1467,7 @@ private:
         else if (r == 6) mapKnobs(!ins.knobs);
         else if (r == 8) { ins.mpe = !ins.mpe; host.stateChanged(); }
         else if (r == 3) platform::reveal(presetFolder());
-        else if (r == 4) win->message(L"TapparSAW 1.18.0\n\nA free synth for FL Studio and VST3: big super saws, acid and gritty synths, modeled pianos and guitars, and real instruments in Morph. MIT license.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.\nTypeface: IBM Plex Sans Condensed, SIL Open Font License.");
+        else if (r == 4) win->message(L"TapparSAW 1.19.0\n\nA free synth for FL Studio and VST3: big super saws, acid and gritty synths, modeled pianos and guitars, and real instruments in Morph. MIT license.\nNot affiliated with the Tappara hockey club, Image-Line or Steinberg.\n\nMorph sources: CC0 recordings by Versilian Studios, and TapparSAW's own sounds.\nTypeface: IBM Plex Sans Condensed, SIL Open Font License.");
         changed(); dirty();
     }
 

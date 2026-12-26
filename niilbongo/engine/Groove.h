@@ -218,7 +218,7 @@ constexpr int kSwellLong = 42, kSwellShort = 43; // the pads of Cinematic Acoust
 // 1.1.0: a fill in a cinematic kit is an ensemble that swells: one family of drums the groove plays, two pads of it in turn, from soft to hard,
 // eighths at a low amount and sixteenths at a high one, never louder than the groove (most) allows, and the last strokes with all hands. A big one leads into a hit, a crash and a cymbal's swell.
 struct CinemaFill { int family[4], few, all, first, crash, swell; }; // the drums it may roll on, the one if the groove has none of them; whose second pad joins in at the end, and what of if that rolls already; the hit it leads to, what rings with that, and the swell into it
-constexpr CinemaFill kCinemaFills[] = {{{12, 0, 28, 20}, 12, 0, 0, 40, kSwellShort}, {{8, 40, 32, 8}, 8, 32, 32, 53, 60}};
+constexpr CinemaFill kCinemaFills[] = {{{12, 0, 28, 20}, 12, 0, 0, 40, kSwellShort}, {{8, 40, 32, 8}, 8, 32, 32, 53, 60}, {{56, 8, 52, 0}, 56, 8, 0, 44, 42}};
 template <class R, class P> inline void cinemaFill(P&& put, uint64_t used, uint64_t mask, int w0, int len, int next, float a, float most, R&& rnd, const CinemaFill& c) {
     int some[4], n = 0; for (int f : c.family) if (used >> f & 15 && (mask >> (f + 1) & 3) == 3) some[n++] = f; if (!n) { if ((mask >> (c.few + 1) & 3) != 3) return; some[n++] = c.few; }
     const int f = some[std::min(n - 1, (int)(rnd() * n))], turn = rnd() < .5f ? 3 : 4; int k = 0;

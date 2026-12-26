@@ -37,6 +37,8 @@ inline const TrackPlan kTrackPlans[] = {
         {"4 5 6 7 8 9 10 11", "0 1 2 3 12 13 14 15 20 21 22 23", "16 17 18 19", "24 25 26 27 28 29 30 31", "36 37 38 39 60 61 62 63", "32 33 34 35 40 41 42 43", "48 49 50 51 52 53 54 55 56 57 58 59", "44 45 46 47"}},
     {"Cinematic Synthetic", {"Pulse booms and drops", "Crushed booms and rumbles", "Brass and voices", "Slams and implosions", "Glitches and sparks", "Risers", "Downlifters", "Fly-bys and sucks"},
         {"0 1 2 3 4 5 6 7", "8 9 10 11 12 13 14 15", "16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31", "32 33 34 35 44 45 46 47", "36 37 38 39 40 41 42 43", "48 49 50 51", "52 53 54 55", "56 57 58 59 60 61 62 63"}},
+    {"Cinematic Fantasy", {"Deep drums and giants", "Forge and drum circle", "Dragons and demon", "Metal, screams and light", "Horn", "Organ and ice", "Voices", "Storms and heartbeats"},
+        {"0 1 2 3 52 53 54 55", "8 9 10 11 56 57 58 59", "4 5 6 7 20 21 22 23 24 25 26 27", "12 13 14 15 16 17 18 19 44 45 46 47", "32 33 34 35", "28 29 30 31 36 37 38 39", "60 61 62 63", "40 41 42 43 48 49 50 51"}},
 };
 inline const TrackPlan* trackPlan(const Kit& k) { if (k.kind != UserKit) for (const TrackPlan& t : kTrackPlans) if (!std::strcmp(t.kit, k.name)) return &t; return nullptr; }
 

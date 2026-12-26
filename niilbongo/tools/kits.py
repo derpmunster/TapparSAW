@@ -807,7 +807,7 @@ def hitFamily(short, family, gains, role="hit", names=("Sub", "Low", "Mid", "Hig
         pads.append((title, role, [layer], dict(fx, level=gains[i] if isinstance(gains, tuple) else gains, pan=pan[i])))
     return pads
 # Reverb size, decay, tone and every pad's send, in Room, Mix and Huge; then comp, glue and tape
-CINEMA = {name: (((.3, 1.7, .5, .3), (.5, 3.2, .47, .32), (.75, 5.5, .45, .42)), (0, 0, 0)) for name in ("Cinematic Acoustic", "Cinematic Synthetic")}
+CINEMA = {name: (((.3, 1.7, .5, .3), (.5, 3.2, .47, .32), (.75, 5.5, .45, .42)), (0, 0, 0)) for name in ("Cinematic Acoustic", "Cinematic Synthetic", "Cinematic Fantasy")}
 KITS.append(("Cinematic Acoustic", 3, {}, sum([
     hitFamily("Taiko Ensemble", "Taiko Ensemble", (-1.5, -1.7, -1.4, -2.4)), hitFamily("Solo Giant Drum", "Solo Giant Drum", (-1, -1.5, -2.3, -2.4)),
     hitFamily("Concert Bass Drum", "Concert Bass Drum", (-1.5, -4.3, -2.4, -1.4)), hitFamily("Low Tom Ensemble", "Low Tom Ensemble", (.1, -.4, .3, .3)),
@@ -825,6 +825,14 @@ KITS.append(("Cinematic Synthetic", 3, {}, sum([
     hitFamily("Digital Slam", "Digital Slam", (1, -.4, .1, .4)), hitFamily("Glitch Burst", "Glitch Burst", (-1.3, -.6, -2.4, -5.3)), hitFamily("Electric Discharge", "Electric Discharge", (.1, -.5, 0, .3)), hitFamily("Imploding Hit", "Imploding Hit", (1, -.6, -1.6, -2.8)),
     hitFamily("Riser", "Riser", (1, 1, -1.5, -1.7), "tone", ("1 Bar", "2 Bars", "4 Bars", "8 Bars"), group=1), hitFamily("Downlifter", "Downlifter", (-1.3, -3.2, -4.2, -4.7), names=BEATS), hitFamily("Whoosh-By", "Whoosh-By", (-1.9, -4.5, -4.6, 1), names=BEATS),
     hitFamily("Reverse Suck", "Reverse Suck", (-.1, -3.1, 1, 1), names=BEATS)], [])))
+# 27 Cinematic Fantasy (1.3.0; the owner: "I want some iconic hits", out of old tales): halls, forges, beasts, fire, ice, a horn, an organ, voices.
+# A Stormwall and Ten Heartbeats lead up to their blow for a number of the song's beats, as a riser does.
+AHEAD = BEATS[::-1]
+KITS.append(("Cinematic Fantasy", 3, {}, sum([
+    hitFamily("Drums in the Deep", "Drums in the Deep", (1, -1, -1.1, -0.2)), hitFamily("Fire Demon", "Fire Demon", (-0.2, -2.8, -3.4, -3.5)), hitFamily("War Forge", "War Forge", (0.5, -1.8, -2.5, -0.8)), hitFamily("The Lure", "The Lure", (-3.4, -6.5, -7.3, -8.1)),
+    hitFamily("Wraith Scream", "Wraith Scream", (-7, -8.3, -9.2, -10.3)), hitFamily("Dragon Wings", "Dragon Wings", (-2.3, -3.4, -3.3, -3.3)), hitFamily("Dragon Fire", "Dragon Fire", (-3.2, -4.4, -6.8, -7.1), names=("Hot Long", "Hot Short", "Cold Long", "Cold Short")), hitFamily("Ice Walker", "Ice Walker", -7.8, "tone"),
+    hitFamily("Watch Horn", "Watch Horn", -5.8, "tone"), hitFamily("Fateful Organ", "Fateful Organ", -4.7, "tone"), hitFamily("Stormwall", "Stormwall", (1, 1, -0.7, -1.8), names=AHEAD), hitFamily("Crashing Light", "Crashing Light", -5.0, "tone"),
+    hitFamily("Ten Heartbeats", "Ten Heartbeats", (0.2, -1.5, -5.6, -5.4), names=AHEAD), hitFamily("Stone Giant", "Stone Giant", (-0.9, -2.9, -4, -4)), hitFamily("Listeners' Drums", "Listeners Drums", (1, 1, 1, 1), names=("Low", "Mid", "High", "Shell")), hitFamily("Deep Voices", "Deep Voices", -5.0, "tone")], [])))
 
 # ---------------------------------------------------------------- writing
 ROLE_TARGET = {"riser": -24, "ride": -24, "kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -18.5, "ohat": -18, "cym": -19, "perc": -12, "fx": -13}

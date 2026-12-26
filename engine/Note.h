@@ -23,7 +23,7 @@ template <class Get> std::string soundNote(Get&& at) { // at(p): the setting as 
     // what sounds
     for (int o = 0; o < 3; ++o) {
         const Osc& q = kThree[o]; const float level = at(q.level); if (level < (o ? .12f : .05f)) continue;
-        if (!o && m) { const std::string n = kInstruments[m]; parts.push_back((n == "Strings" || n == "Pizzicato" ? "modelled " : "a modelled ") + n); continue; }
+        if (!o && m) { const std::string n = kInstruments[m]; parts.push_back((n == "Strings" || n == "Pizzicato" ? "modeled " : "a modeled ") + n); continue; }
         static const char* const first[] = {"saw", "square", "triangle", "drawn wave", "punchy saw"}; static const char* const other[] = {"saw", "pulse", "triangle", "sine", "drawn wave", "punchy saw"};
         const std::string w = o ? other[(int)at(q.wave)] : first[(int)at(q.wave)]; const int n = (int)std::lround(at(q.voices)); const bool many = n > 1 && at(q.mix) > .05f; chord |= many && at(q.stack) > .5f;
         std::string s = many ? number(n) + (at(q.detune) > .03f ? " detuned " : " ") + w + "s" : article(w); const int oct = (int)std::lround(at(q.oct)) - 2;

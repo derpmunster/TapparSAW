@@ -19,7 +19,7 @@ static void did(const char* f, float x = 0, float y = 0, float z = 0) { char b[9
 namespace platform {
 int setting(const char* n, int def) { auto i = kept.find(n); return i == kept.end() ? def : i->second; }
 void remember(const char* n, int v) { kept[n] = v; }
-int displayPercent() { return 100; } int displayHeight() { return getenv("LOW") ? 700 : 2160; } /* LOW=1: a small screen, so the lower window without the list */ uint32_t ticks() { return now; }
+int displayPercent() { return 100; } int displayHeight() { return getenv("LOW") ? 700 : 1440; } /* LOW=1: a small screen, so the lower window without the list */ uint32_t ticks() { return now; }
 std::string documents() { return home + "/Documents"; } std::string composed(const std::string& name) { return name; } std::wstring fromHost(const char* s) { return std::wstring(s, s + std::strlen(s)); } std::string desktop() { return home + "/Desktop"; }
 void reveal(const std::string&) {} void revealFile(const std::string&) {} void beep() {}
 static std::string board; std::string clipboardText() { return dice.one(4) ? std::string("TapparSAW preset\nCutoff = nan") : board; } bool copyText(const std::string& t) { board = t; return true; }

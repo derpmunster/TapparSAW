@@ -997,3 +997,11 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Why**: "Let's rework the reel for the next version. Still to improve; versatility of sound. Let's use impressive but unique and versatile sounds."
 - **How the sounds were found**: 64 candidates of every kind were rendered and compared by their spectrum, attack, movement, width and noise; then one was picked by hand for each kind of sound. The mean distance from a sound to its nearest neighbour went from 6.4 in 1.18.0's short reel to 7.6.
 - **The reel**: `tools/site_119.txt`, 24 sounds in 4:10, ordered by contrast instead of by category, eight of them under a ride of the Cutoff. The owner: "Sounding better otherwise", but the fretless bass went: "replace with a bass sequence with movement accompanied by drums". Of five sequences Bass Chase opens widest, and plays with a broken beat. APPROVED by the owner on 2026-12-26; `dev/reel.sh` still names 1.18's list and gets this one when the version number moves.
+
+### 2026-12-26, 06:30 UTC on: 1.19, from the owner's test of 1.18.0 in the real FL Studio
+- **The plan**: approved whole at 06:30 UTC. New looks, Ballad Grand and new sounds are shown or heard before they go in.
+- **Live curves**: the pictures of the envelopes were drawn again for times and levels only; the four curve settings, appended to the list later, were left out. `made()` in `ui/Panel.cpp` knows them now. `Habits.cpp` moves every setting behind the pictures and finds the old fault when it is put back.
+- **Play on click**: one note, C5 as FL Studio counts (60) or C3 (36) for a bass, 3 beats, 7.5 for pads and effects. A sound with a pattern or lick of its own plays that. Hear it and a double click still play a phrase.
+- **4K**: the first size is a quarter larger from 2,160 lines on, as far as the taller window with its keyboard fits (`firstPercent()`): 187 % where Windows says 150 %. A size once chosen stays.
+- **Browser**: the Presets tab's new name. **US English** in everything people read; six presets changed with it (Warm Analog, Wide Analog, Harbor Light, Parlor Guitar, Parlor Fingerstyle, Parlor Blues). `nameNow()` finds them under their old names, in projects, favorites and Recent; "Favourites.txt" keeps its name; the search still knows "analogue".
+- Checked: engine 328 passed; the window's tests 0 failed.

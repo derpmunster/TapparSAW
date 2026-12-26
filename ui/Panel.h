@@ -40,7 +40,7 @@ struct PanelHost {
 class Panel {
 public:
     static constexpr int W = 1120, H = 672, KB = 108, LIST = 230; // KB: the keyboard strip under the window, when it is shown (since 1.6). LIST: how much taller the window is with the preset list (1.17)
-    static float scale(); // shared by all windows in this process
+    static int firstPercent(int display, int height); static float scale(); // shared by all windows in this process
     static int width(); static int height(bool standalone = false); // in window pixels, with the keyboard when it is shown
     static Panel* create(void* parent, PanelHost& host);
     virtual ~Panel() = default;

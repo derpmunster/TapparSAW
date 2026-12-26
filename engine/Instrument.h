@@ -64,7 +64,7 @@ struct Instrument {
     }
     // One step along that order with no window open. What the mod wheel does stays the player's choice, as in the window. Returns the preset.
     int step(int d) {
-        int now = 0; for (int i = 1; i < kNumPresets; ++i) if (!std::strcmp(name, kPresets[i].name)) now = i;
+        const int now = presetNamed(name);
         const std::vector<int> order = presetOrder(); const int n = (int)order.size(); if (!n) return 0;
         const auto at = std::find(order.begin(), order.end(), now); const int to = at == order.end() ? order[d > 0 ? 0 : (size_t)n - 1] : order[(size_t)((((int)(at - order.begin()) + d) % n + n) % n)];
         const Synth::Change all(synth); const float wheel = synth.get(ModWheel), vary = synth.get(Variance); loadPreset(to); synth.set(ModWheel, wheel); synth.set(Variance, vary); return to;

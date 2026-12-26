@@ -61,7 +61,7 @@ inline const OtherWord kOtherWords[] = {
     {"80s", "synthwave"}, {"eighties", "synthwave"}, {"retro", "synthwave"}, {"chiptune", "chip"}, {"8bit", "chip"}, {"lounge", "chillout"}, {"downtempo", "chillout"},
     {"atmos", "ambient"}, {"soundscape", "ambient"}, {"texture", "ambient"}, {"film", "cinematic"}, {"orchestra", "cinematic"},
     {"vocal", "voice"}, {"vox", "voice"}, {"singer", "voice"}, {"rhodes", "tine piano"}, {"wurli", "reed piano"}, {"dx7", "fm"}, {"hammond", "organ"}, {"clavi", "clav"}, {"keyboard", "keys"},
-    {"detune", "supersaw"}, {"unison", "supersaw"}, {"pump", "sidechain"}, {"sidechain", "pumping"}, {"90s", "rave"}, {"distort", "dirty"}, {"overdr", "dirty"}, {"effect", "fx"}, {"sfx", "fx"}, {"uplifter", "riser"}, {"sequencer", "sequence"}, {"pattern", "sequence"}};
+    {"detune", "supersaw"}, {"unison", "supersaw"}, {"pump", "sidechain"}, {"sidechain", "pumping"}, {"90s", "rave"}, {"distort", "dirty"}, {"overdr", "dirty"}, {"effect", "fx"}, {"sfx", "fx"}, {"uplifter", "riser"}, {"sequencer", "sequence"}, {"pattern", "sequence"}, {"analogue", "analog"}, {"harbour", "harbor"}, {"parlour", "parlor"}};
 // What was typed, word by word. Every word must be found, in any order. A word in the plural finds the singular ("pads", "basses"), unless it is one of our own ("strings"),
 // blanks and hyphens make no difference ("hip-hop", "hiphop", "supersaw"), and "and" may stand for "&" or be left out. Until 1.17 all of these found nothing.
 struct Typed {

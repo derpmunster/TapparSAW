@@ -45,6 +45,21 @@ int main() {
             if (way != 1 && std::fabs(freq(k) - defaultNorm(f)) > 1e-4f) wrong.emplace(who + (way ? "Alt and a click does" : "a double click does") + " not set it back", ""); s.set(f, defaultNorm(f));
         }
     }
+    { // the pictures under the Synth page follow every setting they show while it moves, not only when the hand lets go (1.19: until then the four curves waited for that)
+        w->endTyping(false); w->editing = P::VSynth; w->tall = true; w->relayout(); auto hits = [&](int p, int box) { s.set(p, .37f); w->changed(); w->all = false; w->damage.clear(); s.set(p, .71f); w->changed(); const auto b = w->curveBox(box); bool in = w->all; for (const auto& d : w->damage) in |= d.x <= b.x && d.y <= b.y && d.x + d.w >= b.x + b.w && d.y + d.h >= b.y + b.h; s.set(p, defaultNorm(p)); ++tried; return in; };
+        for (int p = FAtt; p <= ARel; ++p) if (!hits(p, p >= AAtt)) wrong.emplace(std::string(kParams[p].id) + ": its picture does not follow", ""); for (int p = FAttC; p <= ADecC; ++p) if (!hits(p, p >= AAttC)) wrong.emplace(std::string(kParams[p].id) + ": its picture does not follow", "");
+    }
+    { // a click on a preset plays one note, C3 (36) for a bass and C5 (60) for the rest, and never a melody; what plays a pattern of its own still does (1.19)
+        int one = 0; for (int i = 1; i < kNumPresets; ++i) { h->ins.loadPreset(i); w->changed(); const auto v = w->heard(false); const bool own = s.get(SeqOn) > .5f || s.chops().on; if (own) { if (v.empty()) wrong.emplace(std::string(kPresets[i].name) + ": a click plays nothing", ""); continue; } ++one;
+            if (v.size() != 1 || v[0].note != (kPresets[i].category == 0 ? 36 : 60)) wrong.emplace(std::string(kPresets[i].name) + ": a click plays more than its one note, or another", ""); }
+        if (one < 900) wrong.emplace("too few presets that play one note", ""); h->ins.loadPreset(0); w->changed();
+        for (auto [d, high, want] : {std::array<int, 3>{100, 1080, 100}, {150, 1440, 150}, {100, 2160, 125}, {150, 2160, 187}, {200, 2160, 202}, {200, 1800, 200}, {125, 2160, 156}}) if (Panel::firstPercent(d, high) != want) wrong.emplace("the first size at " + std::to_string(d) + " % on " + std::to_string(high) + " lines is " + std::to_string(Panel::firstPercent(d, high)), "");
+    }
+    { // presets that took American names in 1.19: favorites and projects with the old ones still find them, and a star can be taken away again
+        const std::string f = PanelImpl::favFile(); fs::create_directories(fs::path(f).parent_path()); { std::ofstream o(f); o << "Factory/Warm Analogue\nFactory/Night Drive\n"; } w->loadFavs(); w->buildRows(); auto row = [&](const char* n) -> P::Row& { for (auto& r : w->rows) if (r.name == n) return r; return w->rows[0]; };
+        if (!w->isFav(row("Warm Analog")) || !w->isFav(row("Night Drive"))) wrong.emplace("a favorite under its old name is lost", ""); w->toggleFav(row("Warm Analog")); w->loadFavs(); if (w->isFav(row("Warm Analog")) || w->favs.size() != 1) wrong.emplace("a star under an old name can't be taken away", "");
+        std::snprintf(h->ins.name, sizeof h->ins.name, "Harbour Light"); if (!w->presetIndex() || std::strcmp(kPresets[w->presetIndex()].name, "Harbor Light")) wrong.emplace("a project with an old name does not find its preset", ""); h->ins.loadPreset(0); w->changed();
+    }
     long places = 0;
     { // wherever a press does something, the line at the bottom speaks of that place and not of knobs in general
         w->endTyping(false); PanelEvents& ev = window->ev; w->under(-1, false); const std::wstring general = w->hintText(); auto now_ = [&] { return std::make_tuple(h->ins.save(), w->editing, w->chopPage, w->kbShown, controls::state().teach.load(), w->pick, w->top, w->naming); };

@@ -123,7 +123,7 @@ constexpr int kNumCharacters = 10; enum { CAny, CWarm, CBright, CDark, CSoft, CP
 // Two words, so a new sound can be found again after it is saved.
 inline void christen(Instrument& i, Dice& d) {
     static const char* a[] = {"Velvet", "Rusty", "Silver", "Frozen", "Amber", "Quiet", "Electric", "Broken", "Golden", "Northern", "Paper", "Hollow", "Crystal", "Midnight", "Solar", "Copper", "Misty", "Neon", "Distant", "Iron", "Coral", "Slow", "Wild", "Polar", "Dusty", "Bright", "Secret", "Marble", "Autumn", "Liquid"};
-    static const char* b[] = {"Harbour", "Engine", "Signal", "Garden", "Mirror", "Circuit", "River", "Lantern", "Tower", "Orbit", "Forest", "Parade", "Window", "Current", "Comet", "Factory", "Island", "Letter", "Meadow", "Rapids", "Arcade", "Canyon", "Station", "Feather", "Voltage", "Horizon", "Carousel", "Machine", "Tide", "Beacon"};
+    static const char* b[] = {"Harbor", "Engine", "Signal", "Garden", "Mirror", "Circuit", "River", "Lantern", "Tower", "Orbit", "Forest", "Parade", "Window", "Current", "Comet", "Factory", "Island", "Letter", "Meadow", "Rapids", "Arcade", "Canyon", "Station", "Feather", "Voltage", "Horizon", "Carousel", "Machine", "Tide", "Beacon"};
     std::snprintf(i.name, sizeof i.name, "%s %s", a[d.pick(30)], b[d.pick(30)]);
 }
 inline void character(Instrument& i, int c, Dice& d) {
@@ -163,7 +163,7 @@ inline void vary(Instrument& i, int kind, uint32_t seed) {
 }
 // What kind of sound this looks like, when nothing says so.
 inline int guessKind(Instrument& i) {
-    for (int p = 1; p < kNumPresets; ++p) if (!std::strcmp(i.name, kPresets[p].name)) return kPresets[p].category;
+    if (const int p = presetNamed(i.name)) return kPresets[p].category;
     if (real(i, VMode) > 0) return real(i, SubLevel) > .15f || real(i, Cutoff) < 1200 ? KBass : KLead; if (real(i, AAtt) > 120) return KPad; return real(i, ASus) < .15f ? KPluck : KSynth;
 }
 

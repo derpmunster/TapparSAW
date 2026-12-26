@@ -679,7 +679,7 @@ private:
     void kitMenu() {
         std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, cinema{0, L"Cinematic kits"}, mine{0, L"My kits"}, multi{0, L"Multitrack kits"}; const int now = factoryIndex();
         for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : kFactoryKits[i].kind == PercKit ? perc : cinema).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now && !d.kit.multi}); }
-        // 1.2.0: every factory kit a second time, spread out on eight mixer tracks
+        // 1.1.0: every factory kit a second time, spread out on eight mixer tracks
         multi.sub = {drum, perc, cinema}; for (MenuItem& kind : multi.sub) for (MenuItem& i : kind.sub) { i.id += 200; i.checked = i.id - 300 == now && d.kit.multi; }
         // 1.0.3: My kits has categories (folders in Documents/NiilBongo/Kits); a category is saved to and shared as one file
         const auto files = libraryFiles(folder(), ".niilbongo"); const auto cats = libraryCategories(folder());
@@ -726,9 +726,9 @@ private:
         const bool fl = host.insideFL(); const int outs = host.outputs() - 1;
         std::vector<MenuItem> m = {{1, fl ? L"Each pad of this bank to its own mixer track (+1 to +16)" : L"Each pad of this bank to its own output (1 to 16)"}, {2, fl ? L"Kicks, snares, hats... grouped on 8 tracks" : L"Kicks, snares, hats... grouped on 8 outputs"}, {3, L"Every pad back to the main output"}}; m[1].checked = d.kit.multi;
         if (outs <= 0) for (auto& i : m) i.grayed = i.id != 3;
-        else { m.push_back(MenuItem::line()); for (int t = 1; t <= kTracks; ++t) { m.push_back({0, outName(t) + L"  " + toWide(trackName(d.kit, t))}); m.back().grayed = true; } } // 1.2.0: what the eight tracks are, to name them by
+        else { m.push_back(MenuItem::line()); for (int t = 1; t <= kTracks; ++t) { m.push_back({0, outName(t) + L"  " + toWide(trackName(d.kit, t))}); m.back().grayed = true; } } // 1.1.0: what the eight tracks are, to name them by
         const Box& b = btn[BSendAll]; const int r = popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale())); if (!r) return;
-        { std::lock_guard<std::mutex> g(d.edit); if (r == 2) spread(d.kit); else { d.kit.multi = false; for (int i = 0; i < kPads; ++i) if (r == 3 || i / kPadsPerBank == bank) d.kit.pad[i].fx.output = r == 3 ? 0.f : (float)std::min(outs, i % kPadsPerBank + 1); } } // 1.2.0: by what each pad is, on every bank
+        { std::lock_guard<std::mutex> g(d.edit); if (r == 2) spread(d.kit); else { d.kit.multi = false; for (int i = 0; i < kPads; ++i) if (r == 3 || i / kPadsPerBank == bank) d.kit.pad[i].fx.output = r == 3 ? 0.f : (float)std::min(outs, i % kPadsPerBank + 1); } } // 1.1.0: by what each pad is, on every bank
         changed();
     }
     // One pad to its own mixer track or output, from the button on its display and from its right-click menu. Each line names the pads that play there already.

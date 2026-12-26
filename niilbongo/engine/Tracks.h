@@ -1,4 +1,4 @@
-// The multitrack kits (1.2.0): which of eight mixer tracks (or outputs) after the first each pad of a kit plays on, and what the track is called.
+// The multitrack kits (1.1.0): which of eight mixer tracks (or outputs) after the first each pad of a kit plays on, and what the track is called.
 // The numbers and the names of a factory kit's tracks are what mixer presets are made for: once released they stay as they are.
 #pragma once
 #include <cctype>

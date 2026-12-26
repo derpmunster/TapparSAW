@@ -689,7 +689,7 @@ private:
 // What a project keeps: the kit, then the groove and whether it goes with the song. Older projects end after the kit.
 inline std::vector<uint8_t> saveState(Drums& d) {
     auto k = std::make_unique<Kit>(); int32_t tail[3] = {0x31565247, -1, 1}; // "GRV1"
-    struct { int32_t tag, speed; float swing, feel; } gs{0x31435247}; struct { int32_t tag; Flair f; } fl{0x31524C46}; int32_t pl[4] = {0x31434C50, 0, 0x31444E45, 0}; // "GRC1", 1.0.4, "FLR1", 1.0.5, "PLC1", 1.0.14 (1.1.0: + 2 for `leans`, 1.2.0: + 4 for a multitrack kit, any number but 0 is yes to the versions before), and "END1", 1.0.15
+    struct { int32_t tag, speed; float swing, feel; } gs{0x31435247}; struct { int32_t tag; Flair f; } fl{0x31524C46}; int32_t pl[4] = {0x31434C50, 0, 0x31444E45, 0}; // "GRC1", 1.0.4, "FLR1", 1.0.5, "PLC1", 1.0.14 (1.1.0: + 2 for `leans`, 1.1.0: + 4 for a multitrack kit, any number but 0 is yes to the versions before), and "END1", 1.0.15
     { std::lock_guard<std::mutex> g(d.edit); *k = d.kit; tail[1] = d.groove.number; tail[2] = d.follow.load(); gs.speed = d.gSpeed; gs.swing = d.gSwing; gs.feel = d.gFeel; fl.f = d.flair; pl[1] = d.places + 2 * d.leans + 4 * d.kit.multi; pl[3] = d.ends; }
     auto o = saveKit(*k); const auto* b = (const uint8_t*)tail; o.insert(o.end(), b, b + sizeof tail);
     const struct { int32_t tag = 0x31524741; float aggro; } ag{0x31524741, k->aggro}; b = (const uint8_t*)&ag; o.insert(o.end(), b, b + sizeof ag); // "AGR1", 1.0.1

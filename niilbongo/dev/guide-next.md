@@ -87,7 +87,7 @@ Everything here is the same on Windows and on the Mac.
 - Both have the names and directions of TapparSAW's. Drag a slider to the side, double-click it for the middle, Ctrl+click (Command+click on a Mac) to type a percentage.
 - A brush that stays on the head (noise type Stir) follows the note and not these curves.
 
-## Multitrack kits (1.2.0, for "Kits" and "Pads on their own mixer tracks or outputs")
+## Multitrack kits (in the guide; for "Kits" and "Pads on their own mixer tracks or outputs")
 
 - Every kit is in the kit menu twice. **Drum kits**, **Percussion kits** and **Cinematic kits** play on one mixer track, as always. **Multitrack kits** has the same kits spread out on eight mixer tracks after the channel's own (eight outputs in a VST3 host), so that each group has its own volume and effects.
 - A drum kit's tracks: +1 Kicks and subs, +2 Snares (with the side stick), +3 Claps and snaps, +4 Toms, +5 Hats, +6 Cymbals, +7 Percussion, +8 Hits and effects. They are the same in every drum kit, so a mixer made for one fits the next. Jazz has its brushes on +8.

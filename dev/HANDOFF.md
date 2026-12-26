@@ -116,7 +116,7 @@ The companion synth, started 2026-12-19 on branch `claude/project-thread-ecg3ys`
   - *Flair in brush language*: `engine/BrushPlay.h` (fills on the snare, slaps, comping, pauses in which both brushes leave the head).
   - *AGGRO*: a drive that leaves only a full stroke as loud as it was lifts a quiet brush by up to 20 dB. `Voice::warmed()` leaves a stroke of the brush's own size as loud as it was, and `aggroSound()` takes the level down as the master squeezes. What is left (7 dB on average at 100, 9 at most) comes from the feet and the master section, as with every quiet kit. `aggroloud.cpp` and the test measure the kits without the brush grooves, as before.
   - Measured: `tools/audit/brushes.cpp` (levels, clicks, the part of a core: .8 to 2.3 %; the sticks take 2.5). Every brush groove is 5 dB or more below the kit with sticks.
-- NiilBongo 1.2.0: multitrack kits (branch only, after 1.1.0)
+- NiilBongo 1.1.0: multitrack kits
 
 - Every factory kit is in the kit menu a second time under "Multitrack kits", its pads on eight mixer tracks by what they are. `engine/Tracks.h` has the plan: drum kits and the user's own kits by the words of a pad's name (`trackOfName`), Jazz, the percussion kits and the cinematic kit by lists (`kTrackPlans`). Once released, the numbers and names stay: mixer presets are made for them. A new pad in a kit with a list must be added to it (EngineTest checks).
 - `Kit::multi` says that a kit is spread out. `switchKit(d, kit, multi)`: 1 spreads it, 0 brings it as it always was, -1 (hosts, arrows, files) stays in the mode of the kit before. A multitrack kit opens in Dry. Saved in a project as + 4 in the "PLC1" chunk, never in a kit file.

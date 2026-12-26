@@ -25,7 +25,7 @@ constexpr int kBrushPlace[8] = {1, 2, 13, 10, 9, 5, 4, 6}; // swing, ballad, bal
 
 // Puts a kit in. A kit's own groove makes way for the new kit's groove in the same place (a variation keeps its place
 // in the family); a groove picked from another kit stays.
-// 1.2.0: `multi` 1 brings the kit in on its eight tracks, 0 as it always was, and -1 as the kit before it.
+// 1.1.0: `multi` 1 brings the kit in on its eight tracks, 0 as it always was, and -1 as the kit before it.
 inline void switchKit(Drums& d, const Kit& k, int multi = -1) {
     std::unique_lock<std::mutex> g(d.edit);
     const int was = groovesOf(factoryIndexOf(d.kit)), to = groovesOf(factoryIndexOf(k)); int groove = d.groove.number;
@@ -43,10 +43,10 @@ inline void switchKit(Drums& d, const Kit& k, int multi = -1) {
     // 1.0.3: the pads' notes and outputs belong to the project, not to the kit: once any pad has been sent to a mixer
     // track or output, or given another note, they stay as they are when another kit comes in, so a kit can be swapped
     // under a finished mix. A kit that has never been routed takes the new kit's own.
-    // 1.2.0: a multitrack kit's outputs are the kit's, not the project's; the next one brings its own, and a kit without tracks is on the main output again.
+    // 1.1.0: a multitrack kit's outputs are the kit's, not the project's; the next one brings its own, and a kit without tracks is on the main output again.
     const bool before = d.kit.multi, after = multi < 0 ? before : multi > 0; bool outs = false, notes = (int)d.kit.pad[0].fx.note != kFirstNote;
     for (int i = 0; i < kPads; ++i) { outs |= !before && d.kit.pad[i].fx.output != 0; notes |= (int)d.kit.pad[i].fx.note != (int)d.kit.pad[0].fx.note + i; }
-    Kit in = k; if (after) { if (in.fxIndex() != (before ? d.kit.fxIndex() : 0)) in.applyFx(before ? d.kit.fxIndex() : 0, false); } /* 1.2.0: a multitrack kit opens dry, the cinematic ones too: the mixer has the effects */ else if (!before && in.fxIndex() != d.kit.fxIndex() && factoryIndexOf(k) >= 0 && (k.kind == CinemaKit) == (d.kit.room == 2)) in.applyFx(d.kit.fxIndex(), false); // 1.0.8: a factory kit comes in with the FX state picked. 1.1.0: but a cinematic kit opens in its hall, and the first kit after one opens dry
+    Kit in = k; if (after) { if (in.fxIndex() != (before ? d.kit.fxIndex() : 0)) in.applyFx(before ? d.kit.fxIndex() : 0, false); } /* 1.1.0: a multitrack kit opens dry, the cinematic ones too: the mixer has the effects */ else if (!before && in.fxIndex() != d.kit.fxIndex() && factoryIndexOf(k) >= 0 && (k.kind == CinemaKit) == (d.kit.room == 2)) in.applyFx(d.kit.fxIndex(), false); // 1.0.8: a factory kit comes in with the FX state picked. 1.1.0: but a cinematic kit opens in its hall, and the first kit after one opens dry
     bool own = false; for (const Pad& p : in.pad) own |= in.kind == UserKit && p.fx.output != 0; // a kit of the user's own may have been saved with its outputs
     if (outs || notes) for (int i = 0; i < kPads; ++i) { if (!before) in.pad[i].fx.output = d.kit.pad[i].fx.output; in.pad[i].fx.note = d.kit.pad[i].fx.note; }
     if (after && own) { for (int i = 0; i < kPads; ++i) in.pad[i].fx.output = k.pad[i].fx.output; in.multi = true; } else if (after) spread(in); else in.multi = false;

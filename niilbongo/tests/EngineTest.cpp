@@ -60,7 +60,7 @@ int main() {
             d->kit.pad[0].fx.output = 5; d->kit.pad[2].fx.note = 38; switchKit(*d, factoryKit(5));
             check(d->kit.pad[0].fx.output == 5 && (int)d->kit.pad[2].fx.note == 38 && !std::strcmp(d->kit.name, "Hip-Hop") && !std::strcmp(d->kit.pad[0].name, factoryKit(5).pad[0].name), "outputs and notes stay when the kit changes");
         }
-        { // 1.2.0: multitrack kits: every pad on the track it belongs to, dry; the next kit too, until a kit without tracks is picked
+        { // 1.1.0: multitrack kits: every pad on the track it belongs to, dry; the next kit too, until a kit without tracks is picked
             auto d = std::make_unique<Drums>(), e = std::make_unique<Drums>(); d->setSampleRate(48000); e->setSampleRate(48000); int wrong = 0, stray = 0, wet = 0;
             for (const TrackPlan& t : kTrackPlans) { int k = -1; for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, t.kit)) k = i; if (k < 0) { ++stray; continue; } const Kit kit = factoryKit(k); int on[kPads] = {};
                 for (const char* a : t.pads) while (*a) { char* b; const int p = (int)std::strtol(a, &b, 10); if (b == a || p < 0 || p >= kPads) { ++stray; break; } ++on[p]; a = b; } for (int i = 0; i < kPads; ++i) stray += on[i] != !kit.pad[i].empty(); }

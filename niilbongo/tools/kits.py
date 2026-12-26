@@ -1153,6 +1153,14 @@ def tomWire(tune, ring): # the kit's own drum under the wires: the head that rin
 def cymbalWire(name, mul, roll, **k): # roll: seconds the whole of it takes to come up under a brush's wires
     swell = BRONZES[name][3]; return bronze(name, mul=mul, **{**dict(pitchTime=.03, attack=swell + roll, begins=swell, snap=0, spread=.88, velLevel=.9), **k})
 LEFT, RIGHT = 5, 6 # a hand's strokes cut each other off, as one brush does
+# 1.1.0 (Eetu: "Bring Key to other kits, not only the cinematic one"): the pads that ring on a note long enough to sound right or wrong in a song
+KEYED = {
+    "House": "Stab Perc, Cowbell", "Techno": "Kick Rumble", "Trance": "Kick Tail", "DnB": "Kick Sub", "Jungle": "Kick 808, Air Horn Blip", "Hip-Hop": "Kick Boom, Cowbell",
+    "Trap": "Kick, 808 Long, 808 Distorted, Perc Pluck, Bell Perc", "Synthwave": "Kick Deep, Cowbell, Orch Hit Perc", "Electro": "Cowbell 808", "Lo-fi Chill": "Sub Kick, Kalimba, Bell Soft",
+    "Latin": "Agogo Hi, Agogo Lo, Surdo Open", "Afro": "Balafon Lo, Balafon Hi, Kalimba, Log Drum, Log Drum Hi, Agogo Hi, Agogo Lo", "Indian": "Tabla Na, Tabla Tin, Tabla Tun, Bell",
+    "Orchestral": "Timpani Lo, Timpani Hi, Glockenspiel, Tubular Bell, Xylophone, Marimba, Crotale", "Foley": "Bottle Blow, Rubber Band", "Metal and Bells": "Great Bell, Iron Bell, Singing Bowl, Tubular Bell, Dark Bell",
+    "Synthetic": "FM Bell, Square Perc, Pluck Perc", "GM Acoustic": "High Agogo, Low Agogo", "Tech DnB": "Kick Sub",
+}
 NEW_BRUSHES = { # pad: its layers, level, pan, choke group
     3: ([slapWire(), wiresAlone(noiseMode=BAND, tone=.19, noiseRes=.15, noiseDecay=.14, attack=.0038, velTone=.6, level=.23)], 6.8, -.06, LEFT), # laid flat on the head: a "pah" at 300 to 600 Hz
     4: ([stir(spread=0)], -29.4, .06, RIGHT), 18: ([tapWire()], 4.6, -.06, LEFT), 19: ([stir(attack=.06, noiseDecay=.6, decay=1.2, tone=.62)], -29.1, -.05, LEFT),
@@ -1222,6 +1230,7 @@ def main():
             if name in CLOSER and pname == CLOSER[name][1]: fx["level"] = FOOT_LEVEL[name]
             if characterOf(name, pname): fx["character"] = characterOf(name, pname)
             if name == "Jazz" and i in NEW_BRUSHES: fx.update(zip(("level", "pan", "choke"), NEW_BRUSHES[i][1:]), character=0)
+            if pname in KEYED.get(name, "").split(", "): fx["group"] = 1 # follows Key, besides its own tuning knob (Factory.h)
             s = pname + "|" + role + "|f " + encode(FX, FX_DEF, fx)
             for l in layers: s += "|s " + encode(SOUND, SOUND_DEF, l)
             enc.append('"%s"' % s)

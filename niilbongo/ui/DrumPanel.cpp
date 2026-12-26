@@ -103,7 +103,7 @@ static std::string utf8(const std::wstring& s) { // UTF-16 on Windows, UTF-32 on
 
 // What each control does, for the line at the bottom left
 static const wchar_t* const kSoundHints[Sound::kCount] = {
-    L"How the body is made: analog style, FM, metal, or a modelled skin, plate, bar, bell, tube, string, cymbal or hand drum.", L"The pitch the body settles on. For a cymbal: its size, smaller to the right.", L"How long the body rings.",
+    L"How the body is made: analog style, FM, metal, or a modeled skin, plate, bar, bell, tube, string, cymbal or hand drum.", L"The pitch the body settles on. For a cymbal: its size, smaller to the right.", L"How long the body rings.",
     L"Brightness: more overtones and a harder strike to the right.", L"The click at the very start of the hit.", L"Level of the body, the pitched part.",
     L"Level of the noise: snare wires, hat sizzle, claps, breath.", L"Warm overdrive inside the sound.", L"How far above its tune the hit starts before it falls.", L"How fast the pitch falls.", L"", L"",
     L"How long the noise lasts.", L"Low, band or high noise, a clap's bursts, a shaker's beads, or a brush: a Sweep, a Stir for as long as the note, a tap's Wires.", L"Sharpness of the noise filter.", L"Fade-in time: zero for drums, longer for swells and risers.",
@@ -123,7 +123,7 @@ static const wchar_t* const kSpreadHints[kNumModels] = {
     L"The curve of the pitch fall: lingering to the left, dropping at once to the right.", L"The pitch of the second oscillator against the first, from half to eight times.", L"Pulls the six oscillators together or apart.", L"The distance between the two oscillators, from unison to an octave.",
     L"Where the mallet strikes: the edge to the left, the middle to the right.", L"Where the mallet strikes: the edge to the left, the middle to the right.", L"Where the mallet strikes: the end to the left, the middle to the right.", L"Where the mallet strikes: the rim to the left, the waist to the right.",
     L"Moves the breath to higher harmonics, like blowing harder.", L"Where the string is plucked: near its end to the left, the middle to the right.", L"Where the stick lands: the bell to the left, the edge to the right.",
-    L"Where the stick lands: the middle of the head to the left (round), towards the edge to the right (more overtones).", L"Where the stick lands: the middle to the left (the note), the edge to the right (more overtones).",
+    L"Where the stick lands: the middle of the head to the left (round), toward the edge to the right (more overtones).", L"Where the stick lands: the middle to the left (the note), the edge to the right (more overtones).",
     L"Where the hand lands: the middle of the skin to the left (deep), the rim to the right (it rings).",
     L"How wide the cymbal sounds: the same in both ears to the left, a left and a right of its own to the right.",
     L"How far apart the players stand. The bass stays in the middle, wherever they are."};
@@ -155,9 +155,9 @@ static const wchar_t* const kFingersHint = L"From the first finger to the last: 
 static const wchar_t* const kPadHints[PadFx::kCount] = {
     L"The pad's volume.", L"Left or right.", L"Tunes the whole pad, in semitones.", L"Makes the whole pad shorter or longer.", L"The pad's filter: off, low pass, band pass or high pass.", L"Where the filter works.", L"Emphasis at the cutoff.",
     L"Drive warms, Crush lowers the bit depth and sample rate, Fold wraps the wave over itself.", L"How much grit.", L"Transient shaper: more or less of the hit's start.", L"Transient shaper: more or less of its tail.",
-    L"Low shelf at 110 Hz.", L"The middle band, at the frequency of the next knob.", L"Centre of the middle band.", L"High shelf at 7 kHz.", L"Send to the reverb bus.", L"Send to the delay bus.", L"",
+    L"Low shelf at 110 Hz.", L"The middle band, at the frequency of the next knob.", L"Center of the middle band.", L"High shelf at 7 kHz.", L"Send to the reverb bus.", L"Send to the delay bus.", L"",
     L"Pads in the same group cut each other, as a closed hat cuts the open one.", L"The note that plays this pad.", L"", L"", L"",
-    L"Which tuning knob on the Touch tab moves this pad: Kick, Snare, Hats, Toms, Perc or Key. None keeps it as it is.", // 1.0.13
+    L"Which tuning knob on the Touch tab moves this pad: Kick, Snare, Hats, Toms, Perc or Key.\nThree of them also come with Key, for a pad that rings on a note. None keeps it as it is.", // 1.0.13
     L"Left: a clear note. Right: the note dissolves into noise. The strike and the loudness stay.", // 1.0.14
     L""};
 static const wchar_t* const kTouchHints[kTouch] = { // 1.0.11
@@ -168,7 +168,7 @@ static const wchar_t* const kTuneHints[kTunes] = { // 1.0.13: up to 12 semitones
     L"Tunes the kicks, 808s and subs, up to 12 semitones either way. 0 is the kit as made.", L"Tunes the snares, claps, rims and side sticks, up to 12 semitones either way. 0 is the kit as made.",
     L"Tunes the closed, pedal and open hats, up to 12 semitones either way. The cymbals keep their tuning.", L"Tunes every tom together, so they keep their intervals, up to 12 semitones either way.",
     L"Tunes the percussion (shakers, hand drums, bells, blocks), up to 12 semitones either way. 0 is the kit as made.",
-    L"The key of the cinematic kits: the note of every pad called Root. The other pads that play a note move with it."};
+    L"The key of the song. Pads that ring on a note (808s, bells, timpani, plucks) go to its root or its fifth.\nAs made leaves them alone. Tuning on the Pad page sets which pads follow."};
 static const wchar_t* const kMasterHints[kNumMaster] = {
     L"Volume of the main output.", L"The size of the room.", L"How long the reverb rings.", L"Darker or brighter reverb.", L"Level of the reverb bus.", L"Delay time, in step with the song's tempo.", L"How many repeats.",
     L"Darker or brighter repeats.", L"Level of the delay bus.", L"Repeats jump between left and right.", L"Compressor on the main output: tighter and denser.", L"Lets more of each hit's start through the compressor.",
@@ -246,7 +246,7 @@ public:
         const float m = std::max(d.outMeter[0].load(), d.outMeter[1].load()), lim = d.limiting.load(); if (std::fabs(m - seenMeter) > .003f || lim != seenLimit) { seenMeter = m; seenLimit = lim; hurt(meterBox); }
         if (d.revision != seenRevision) { seenRevision = d.revision; d.makeReady(); waveDirty = true; waveAt = 0; dirty(); } // another kit, or another FX state (1.0.8: automation picks one, too)
         if (tab == TabQuick && grab < 0 && isHit() != hitPage) { layout(); hurt(kPage); } // 1.1.0: a hit came to the pad, or went
-        for (int i = 0; i < kPadsPerBank; ++i) { const Pad& p = d.kit.pad[bank * kPadsPerBank + i]; const int n = (int)std::lround(p.fx.group) == 1 + TuneKey ? (int)std::lround(layerNote(d.kit, p, p.layer[0])) : -1; if (n != seenNote[i]) { seenNote[i] = n; hurt(padBox(i)); } } // and the notes on the stickers follow Key
+        for (int i = 0; i < kPadsPerBank; ++i) { const Pad& p = d.kit.pad[bank * kPadsPerBank + i]; const int n = showsNote(p) ? (int)std::lround(noteOfPad(d.kit, p)) : -1; if (n != seenNote[i]) { seenNote[i] = n; hurt(padBox(i)); } } // and the notes on the stickers follow Key
         if (waveDirty && platform::ticks() - waveAt > 140) drawWave();
         watchUndo();
         noteKnobs(); // 1.0.3: a knob the host moves (automation, a controller, another window) follows on the screen
@@ -479,7 +479,7 @@ private:
         if (k.of == OfPad) {
             if (k.field == 4) return toWide(kFilterNames[std::clamp(n, 0, kNumFilters - 1)]); if (k.field == 7) return toWide(kGritNames[std::clamp(n, 0, kNumGrits - 1)]);
             if (k.field == 17) return outName(n);
-            if (k.field == 18) return n == 0 ? L"Off" : L"Group " + std::to_wstring(n); if (k.field == 19) return noteName(n); if (k.field == kGroupField) return toWide(kGroupNames[std::clamp(n, 0, (int)kTunes)]);
+            if (k.field == 18) return n == 0 ? L"Off" : L"Group " + std::to_wstring(n); if (k.field == 19) return noteName(n); if (k.field == kGroupField) return toWide(kGroupNames[std::clamp(n, 0, kGroups - 1)]);
             if (k.field == 1) { formatParam(kNumMaster + PPan, v, t, sizeof t); return toWide(t); }
             if (k.field == kCharacterField) { const int much = (int)std::lround(std::fabs(v) * 100); return much == 0 ? L"0" : (v < 0 ? L"Note " : L"Noise ") + std::to_wstring(much) + L" %"; }
         }
@@ -930,9 +930,10 @@ private:
             if (pass == 0 && (std::strcmp(kFactoryKits[k].name, d.kit.name) || kFactoryKits[k].kind != d.kit.kind)) continue;
             for (const char* s : kFactoryKits[k].pads) { if (!s || std::strncmp(s, name, n) || s[n] != '|') continue; const char* r = s + n + 1; const char* e = std::strchr(r, '|'); const int f = familyOfRole(std::string(r, e ? e : r + std::strlen(r)), name); if (f >= 0) return f; }
         }
-        const int m = (int)std::lround(p.layer[0].model); if (m == Hit) return (int)std::lround(p.fx.group) == 1 + TuneKey ? FTone : FHit; return familyOfName(name, m == Cymbal || m == Bronze, m == Tom);
+        const int m = (int)std::lround(p.layer[0].model); if (m == Hit) return followsKey(p.fx) ? FTone : FHit; return familyOfName(name, m == Cymbal || m == Bronze, m == Tom);
     }
-    std::wstring soundsAt(const Pad& p) const { const float at = p.layer[0].on > .5f ? layerNote(d.kit, p, p.layer[0]) : -1; const int n = (int)std::lround(at); return at < 0 || n > 127 ? L"" : noteName(n); } // the nearest note
+    bool showsNote(const Pad& p) const { return followsKey(p.fx) && ((int)std::lround(p.layer[0].model) == Hit || d.kit.tuning[TuneKey] > .5f); } // a cinematic kit's tones always, the tuned pads of the others once a key is picked
+    std::wstring soundsAt(const Pad& p) const { const float at = noteOfPad(d.kit, p); const int n = (int)std::lround(at); return at < 0 || n > 127 ? L"" : noteName(n); } // the nearest note
     void sticker(Graphics& g, const Pad& p, int fam, float cx, float cy, float r, float lit, bool hot, bool muted) {
         const Skin& s = skin(); Inks k = inksOf(fam);
         if (lit > .3f) std::swap(k.fill, k.letters); // a hit prints it in reverse for a moment: at once, and never half way
@@ -940,7 +941,7 @@ private:
         std::vector<Pt> o; stickers::outline(o, fam, cx, cy, r); std::vector<PointF> v; v.reserve(o.size()); for (const Pt& q : o) v.push_back(PointF(q.x, q.y)); // stickers:: in full: macOS has an "outline" of its own (MacTypes.h)
         if (s.lift.GetA()) { std::vector<PointF> u = v; for (auto& q : u) { q.X += 2; q.Y += 3; } Pen pl(s.lift, 8); pl.SetLineJoin(LineJoinRound); SolidBrush bl(s.lift); g.DrawPolygon(&pl, u.data(), (int)u.size()); g.FillPolygon(&bl, u.data(), (int)u.size()); } // one hard offset where the ground is light
         { Pen edge(cut, hot ? 10.f : 8.f); edge.SetLineJoin(LineJoinRound); g.DrawPolygon(&edge, v.data(), (int)v.size()); SolidBrush ink(k.fill); g.FillPolygon(&ink, v.data(), (int)v.size()); }
-        const Lettering L = lettering(upper(fam == FTone ? withNote(toWide(p.name), soundsAt(p)) : toWide(p.name)), fam, r); const float lh = lineHeight(L), top = rise(fam) * r - lh * L.lines / 2;
+        const Lettering L = lettering(upper(showsNote(p) ? withNote(toWide(p.name), soundsAt(p)) : toWide(p.name)), fam, r); const float lh = lineHeight(L), top = rise(fam) * r - lh * L.lines / 2;
         for (int i = 0; i < L.lines; ++i) text(g, L.line[i], {cx - r * 1.3f, cy + top + i * lh, r * 2.6f, lh}, L.size, k.letters, StringAlignmentCenter, FontStyleBold);
     }
     // A pad: its sticker, and under it a line no sticker covers: the pad, its note, where it plays, Mute or Solo. The chosen pad's line is filled.
@@ -955,6 +956,7 @@ private:
         const std::wstring left = std::wstring(1, L'A' + bank) + std::to_wstring(i + 1) + L"  " + noteName((int)p.fx.note); const float leftW = std::ceil(type::width(left, type::Small, chosen) * type::kSpare), room = foot.w - keyW - leftW - 14;
         text(g, left, {foot.x + 4, foot.y, leftW, foot.h}, type::Small, chosen ? s.onAccent : s.quiet, StringAlignmentNear, chosen ? FontStyleBold : FontStyleRegular);
         std::wstring right; if (const int o = (int)p.fx.output; o && host.outputs() > 1) right = (host.insideFL() ? L"+" : L"Out ") + std::to_wstring(o);
+        else if ((int)std::lround(p.layer[0].model) != Hit && showsNote(p)) { static const wchar_t* const in[] = {L"in C", L"in C#", L"in D", L"in D#", L"in E", L"in F", L"in F#", L"in G", L"in G#", L"in A", L"in A#", L"in B"}; if (const float at = noteOfPad(d.kit, p); at >= 0) right = in[(int)std::lround(at) % 12]; } // 1.1.0: where Key has moved it to
         if (p.fx.mute > .5f || p.fx.solo > .5f) { const std::wstring way = p.fx.mute > .5f ? L"Mute" : L"Solo", both = right.empty() ? way : right + L"  " + way; right = type::width(both, type::Small, true) * type::kSpare <= room ? both : way; } // 1.0.15: "Out 3  Mute" had less room than it needs, and was cut off in a letter
         if (!right.empty()) text(g, right, {foot.x + foot.w - 4 - keyW - room, foot.y, room, foot.h}, type::Small, chosen ? s.onAccent : s.words, StringAlignmentFar, FontStyleBold);
         if (!key.empty()) { const Box kb{b.x + b.w - 17, foot.y + 1, 14, 14}; fill(g, kb, chosen ? s.onAccent : s.control); text(g, key, kb, type::Small, chosen ? s.accent : s.words, StringAlignmentCenter, FontStyleBold); } /* 1.0.10: the computer key that plays it, in the standalone */

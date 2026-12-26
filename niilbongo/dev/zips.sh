@@ -21,7 +21,7 @@ pack() { # system, its build/out-niilbongo, the parts of it that ship
     find "$d" \( -name '*.pdb' -o -name '*.lib' -o -name '*.exp' -o -name '*.ilk' \) -delete
     cp -a "$T/MIDI grooves" "$ROOT/LICENSE" "$ROOT/docs/NiilBongo Users Guide.pdf" "$d/"
     cp "$ROOT/niilbongo/CREDITS.md" "$d/CREDITS.txt"
-    cp -a "$ROOT/ui/fonts/OFL.txt" "$d/Font licence.txt" # the window's typeface is inside the plugins, and its licence goes along
+    cp -a "$ROOT/ui/fonts/OFL.txt" "$d/Font license.txt" # the window's typeface is inside the plugins, and its licence goes along
     sed "s/{V}/$V/g; s/{N}/$N/g" "$ROOT/niilbongo/dist/READ ME $os.txt" > "$d/READ ME.txt"
     rm -f "$OUT/NiilBongo-$V-$os.zip"; (cd "$d" && zip -qry -X "$OUT/NiilBongo-$V-$os.zip" .)
     echo "NiilBongo-$V-$os.zip: $(find "$d" -type f | wc -l) files, $(du -k "$OUT/NiilBongo-$V-$os.zip" | cut -f1) KB"

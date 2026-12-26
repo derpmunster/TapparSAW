@@ -18,7 +18,7 @@ BEGIN
       VALUE "ProductName", "NiilBongo"
       VALUE "FileVersion", "1.1.0"
       VALUE "ProductVersion", "1.1.0"
-      VALUE "LegalCopyright", "MIT licence"
+      VALUE "LegalCopyright", "MIT license"
       VALUE "OriginalFilename", "NiilBongo.exe"
     END
   END

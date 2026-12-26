@@ -120,19 +120,25 @@ inline const SoundField kPadFields[PadFx::kCount] = {
     {"Grit", 0, kNumGrits - 1, false, kNumGrits - 1, ""}, {"Grit amount", 0, 1, false, 0, "%"}, {"Punch", -1, 1, false, 0, ""}, {"Sustain", -1, 1, false, 0, ""},
     {"Low", -15, 15, false, 0, "dB"}, {"Mid", -15, 15, false, 0, "dB"}, {"Mid freq", 100, 10000, true, 0, "Hz"}, {"High", -15, 15, false, 0, "dB"},
     {"Reverb", 0, 1, false, 0, "%"}, {"Delay", 0, 1, false, 0, "%"}, {"Output", 0, kOutputs - 1, false, kOutputs - 1, ""}, {"Choke", 0, kChokes, false, kChokes, ""},
-    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}, {"Tuning", 0, 6, false, 6, ""}, {"Character", -1, 1, false, 0, ""}, {"Rules", 0, 255, false, 255, ""}};
+    {"Note", 0, 127, false, 127, ""}, {"Mute", 0, 1, false, 1, ""}, {"Solo", 0, 1, false, 1, ""}, {"Width", 0, 1, false, 0, "%"}, {"Tuning", 0, 9, false, 9, ""}, {"Character", -1, 1, false, 0, ""}, {"Rules", 0, 255, false, 255, ""}};
 constexpr int kGroupField = 23, kCharacterField = 24, kRulesField = 25; // PadFx::group, PadFx::character, PadFx::rules
 
 // 1.0.13 (Eetu, the long run: tuning controls for the kick and bass, snares, hats, toms and percussion): five knobs on the
 // Touch page, each moving its group of pads up to 12 semitones either way, in cents. 0 is the kit as made. Cymbals, rides,
 // risers and effects keep their tuning. A pad's group is on its Pad tab; a factory kit's come from what each pad is.
-// 1.1.0: a sixth, Key, for the pads that play a note (the cinematic kits' tones): the note that their root is on, D as made, from G# below it to G above.
+// 1.1.0: a sixth, Key, in every kit (Eetu: "perfect for tonally tuned percussion", "bring Key to other kits"): as made, or a key from C to B that the
+// pads which ring on a note go to, see keyShift in Drums.h. Such a pad has Key for its group, or one of the three groups that turn with their own knob, too.
 enum Tuning { TuneKick, TuneSnare, TuneHats, TuneToms, TunePerc, TuneKey, kTunes };
 constexpr int kKnobTunes = TuneKey; // the five that turn by the cent
-inline const char* const kKeyNames[12] = {"G#", "A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G"};
-inline const char* const kGroupNames[kTunes + 1] = {"None", "Kick", "Snare", "Hats", "Toms", "Perc", "Key"};
+inline const char* const kKeyNames[13] = {"As made", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+constexpr int kKeyGroup = 1 + TuneKey, kGroups = 10; // PadFx::group: none, the six, and three of them with the key
+inline const char* const kGroupNames[kGroups] = {"None", "Kick", "Snare", "Hats", "Toms", "Perc", "Key", "Kick + Key", "Toms + Key", "Perc + Key"};
+inline int groupOf(const PadFx& f) { return std::clamp((int)std::lround(f.group), 0, kGroups - 1); }
+inline bool followsKey(const PadFx& f) { return groupOf(f) >= kKeyGroup; }
+inline int plainGroup(const PadFx& f) { constexpr int own[] = {1 + TuneKick, 1 + TuneToms, 1 + TunePerc}; const int g = groupOf(f); return g > kKeyGroup ? own[g - kKeyGroup - 1] : g; } // without the key
+inline int keyedGroup(int plain) { return plain == 1 + TuneKick ? kKeyGroup + 1 : plain == 1 + TuneToms ? kKeyGroup + 2 : plain == 1 + TunePerc ? kKeyGroup + 3 : kKeyGroup; }
 inline const SoundField kTuneFields[kTunes] = {{"Kick and bass tune", -12, 12, false, 0, "st"}, {"Snare tune", -12, 12, false, 0, "st"}, {"Hats tune", -12, 12, false, 0, "st"},
-                                               {"Toms tune", -12, 12, false, 0, "st"}, {"Percussion tune", -12, 12, false, 0, "st"}, {"Key", -6, 5, false, 11, ""}};
+                                               {"Toms tune", -12, 12, false, 0, "st"}, {"Percussion tune", -12, 12, false, 0, "st"}, {"Key", 0, 12, false, 12, ""}};
 // The group of a factory pad, from its role in kits.py and its name. Snare takes the rims and side sticks, Hats only the hats
 // (a shaker or a tambourine plays the hat's part in some kits, and moves with Percussion).
 inline int tuneGroupOf(const std::string& role, const char* name) {
@@ -295,11 +301,11 @@ inline void getRest(Kit& k, const uint8_t* d, size_t size) {
     next(getFx, kFxChunk) && next(getTouch, kTouchChunk) && next(getTune, kTuneChunk) && next(getAggro, kAggroChunk) && next(getRoom, kRoomChunk);
 }
 
-// 1.1.0: the key and the pad on the lower keys, at the very end of a kit's file or a project: "KEY1", semitones from D, and the pad's number or -1
-inline void putKey(std::vector<uint8_t>& o, const Kit& k) { const struct { int32_t tag; float key; int32_t lower; } c{0x3159454B, k.tuning[TuneKey], k.lower}; const auto* b = (const uint8_t*)&c; o.insert(o.end(), b, b + sizeof c); }
+// 1.1.0: the key and the pad on the lower keys, at the very end of a kit's file or a project: "KEY2", 0 as made or 1 to 12 for C to B, and the pad's number or -1. The first draft of 1.1.0 wrote "KEY1", semitones from D
+inline void putKey(std::vector<uint8_t>& o, const Kit& k) { const struct { int32_t tag; float key; int32_t lower; } c{0x3259454B, k.tuning[TuneKey], k.lower}; const auto* b = (const uint8_t*)&c; o.insert(o.end(), b, b + sizeof c); }
 inline void getKey(Kit& k, const uint8_t* d, size_t size) { // an older one has none
-    struct { int32_t tag; float key; int32_t lower; } c; if (size < sizeof c) return; std::memcpy(&c, d, sizeof c); if (c.tag != 0x3159454B) return;
-    if (std::isfinite(c.key)) k.tuning[TuneKey] = std::clamp(std::round(c.key), -6.f, 5.f); k.lower = c.lower >= 0 && c.lower < kPads ? c.lower : -1;
+    struct { int32_t tag; float key; int32_t lower; } c; if (size < sizeof c) return; std::memcpy(&c, d, sizeof c); const bool draft = c.tag == 0x3159454B; if (!draft && c.tag != 0x3259454B) return;
+    if (std::isfinite(c.key)) { const int key = (int)std::lround(std::clamp(c.key, -12.f, 12.f)); k.tuning[TuneKey] = (float)(draft ? key ? (key + 14) % 12 + 1 : 0 : std::max(key, 0)); } k.lower = c.lower >= 0 && c.lower < kPads ? c.lower : -1;
 }
 
 // ---- host parameters: the master section, then six per pad. Saved by position: only ever add at the end.
@@ -360,7 +366,7 @@ inline bool parseField(const SoundField& f, const char* s, float& out, float sho
     else if (unit == "%" || says(s, "%") || (unit == "st" && says(s, "c"))) v /= 100; // "-150 cents"
     out = std::clamp(v, f.lo, f.hi); return true;
 }
-inline bool parsePan(const char* s, float& v) { // "30% left", "R 30", "-30", "Centre"
+inline bool parsePan(const char* s, float& v) { // "30% left", "R 30", "-30", "Center"
     const bool left = says(s, "l"), right = says(s, "r"), centre = says(s, "cent"); s += std::strcspn(s, "+-.,0123456789");
     if (!readNumber(s, v)) { v = 0; return centre; }
     v = std::clamp((left ? -std::fabs(v) : right ? std::fabs(v) : v) / 100, -1.f, 1.f); return true;
@@ -371,9 +377,9 @@ inline void formatParam(int p, float v, char* out, int size) {
     if (p == MLimit || p == MDlyPing) { std::snprintf(out, size, "%s", v > .5f ? "On" : "Off"); return; }
     if (p == kAggroParam) { std::snprintf(out, size, "%d", (int)std::lround(v * 100)); return; }
     if (p == kFxParam) { std::snprintf(out, size, "%s", kFxNames[std::clamp((int)std::lround(v), 0, kFxStates - 1)]); return; }
-    if (p == kTuneParam + TuneKey) { std::snprintf(out, size, "%s", kKeyNames[std::clamp((int)std::lround(v) + 6, 0, 11)]); return; }
+    if (p == kTuneParam + TuneKey) { std::snprintf(out, size, "%s", kKeyNames[std::clamp((int)std::lround(v), 0, 12)]); return; }
     if (p >= kTuneParam) { const int c = (int)std::lround(v * 100); if (!c) std::snprintf(out, size, "0 st"); else if (c % 100 == 0) std::snprintf(out, size, "%+d st", c / 100); else std::snprintf(out, size, "%+.2f st", c / 100.f); return; } // 1.0.13: semitones, to the cent
-    if (isPan(p)) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Centre"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
+    if (isPan(p)) { if (std::fabs(v) < .005f) std::snprintf(out, size, "Center"); else std::snprintf(out, size, "%d%% %s", (int)std::lround(std::fabs(v) * 100), v < 0 ? "left" : "right"); return; }
     formatField(paramField(p), v, out, size);
 }
 

@@ -237,7 +237,7 @@ inline bool brushed(const Sound& s, int mode = -1) { const int m = (int)std::lro
 inline bool brushed(const Pad& pd, int mode = -1) { for (const Sound& s : pd.layer) if (brushed(s, mode)) return true; return false; }
 enum PlayedBy { Foot, Stick, Cymbals, Hands, Shaken, Struck };
 inline int playedBy(const Pad& pd) {
-    const int group = (int)std::lround(pd.fx.group); bool hand = false, beads = false, cymbal = false;
+    const int group = plainGroup(pd.fx); bool hand = false, beads = false, cymbal = false;
     for (const Sound& s : pd.layer) if (s.on > .5f) { const int m = (int)std::lround(s.model); hand |= m == Hand; cymbal |= m == Bronze || m == Cymbal; beads |= (int)std::lround(s.noiseMode) == NoiseBeads && s.noise > 0; }
     if (brushed(pd)) return brushed(pd, NoiseStir) ? Foot : Stick;
     return group == 1 + TuneKick || std::strstr(pd.name, "Pedal") || std::strstr(pd.name, "Foot") ? Foot : hand ? Hands : beads ? Shaken : cymbal ? Cymbals : group == 1 + TunePerc ? Struck : group ? Stick : Foot;
@@ -245,7 +245,7 @@ inline int playedBy(const Pad& pd) {
 inline void placeHits(Pattern& p, const Kit& kit, float humanize) {
     const int k = p.kit; if (p.feel <= 0 || humanize <= 0 || k == 1 || k == 2 || k == 6 || k == 7 || k == 8 || k == 19) return;
     int what[kPads]; float sum[kPads] = {}; int hits[kPads] = {};
-    for (int i = 0; i < kPads; ++i) what[i] = k == 0 && (int)std::lround(kit.pad[i].fx.group) != 1 + TunePerc ? Foot : playedBy(kit.pad[i]);
+    for (int i = 0; i < kPads; ++i) what[i] = k == 0 && plainGroup(kit.pad[i].fx) != 1 + TunePerc ? Foot : playedBy(kit.pad[i]);
     struct Turn { float at = -1e9f; bool left = false; } turn[kPads + kChokes + 1]; const float sec = 15 / std::max(20.f, p.bpm);
     for (int lap = 0; lap < 2; ++lap) for (int i = 0; i < p.count; ++i) { // the second lap knows which hand the loop ends with
         GrooveHit& h = p.hit[i]; if (h.pad >= kPads || what[h.pad] == Foot) continue; const int w = what[h.pad], choke = (int)kit.pad[h.pad].fx.choke;
@@ -271,7 +271,7 @@ inline void landSwells(Pattern& p, const Kit& kit, double bpm) {
 // that plays is read again as well (Drums::stale). Until then it went on as it had been read, and came back a little different.
 inline uint64_t readFrom(const Kit& kit) {
     uint64_t x = 1469598103934665603ull + kit.even; // a kit from before has Humanize's old way
-    for (int i = 0; i < kPads; ++i) { const Pad& pd = kit.pad[i]; x = (x ^ (uint64_t)(pd.empty() ? 0 : 1 + 2 * openHat(kit, i) + 4 * playedBy(pd) + 32 * ((int)std::lround(pd.fx.group) == 1 + TunePerc) + 64 * (int)pd.fx.choke)) * 1099511628211ull; }
+    for (int i = 0; i < kPads; ++i) { const Pad& pd = kit.pad[i]; x = (x ^ (uint64_t)(pd.empty() ? 0 : 1 + 2 * openHat(kit, i) + 4 * playedBy(pd) + 32 * (plainGroup(pd.fx) == 1 + TunePerc) + 64 * (int)pd.fx.choke)) * 1099511628211ull; }
     return x;
 }
 
@@ -304,13 +304,28 @@ private:
     OnDemand<HitSound> made[kMost];
 };
 
-// The note a layer sounds at, to tune a pad to a song: a MIDI note with its fraction, the pad's Tune and its group's knob in it. Below 0:
-// the layer has none, as metal and noise do, or it is still falling when it fades (a drop, a zap).
-inline float layerNote(const Kit& kit, const Pad& p, const Sound& l) {
-    const int m = (int)std::lround(l.model); if (l.on < .5f || l.body <= 0 || p.fx.character > .45f || m == Metal || m == Cymbal || m == Bronze || (m == Hit && !kHits[std::clamp((int)std::lround(l.pitch), 0, kHitCount - 1)].tonal())) return -1;
+// The note a layer sounds at as it is made, before any knob of its pad or its kit: a MIDI note with its fraction. Below 0: the layer has none,
+// as metal and noise do, or it is still falling when it fades (a drop, a zap).
+inline float ownNote(const Sound& l) {
+    const int m = (int)std::lround(l.model); if (l.on < .5f || l.body <= 0 || m == Metal || m == Cymbal || m == Bronze || (m == Hit && !kHits[std::clamp((int)std::lround(l.pitch), 0, kHitCount - 1)].tonal())) return -1;
     if (m != Hit && l.pitch * std::exp(-l.decay / 3 / std::max(l.pitchTime, .001f)) > 1) return -1;
-    const int group = (int)std::lround(p.fx.group); return 69 + 12 * std::log2(l.tune / 440) + p.fx.tune + (group > 0 ? kit.tuning[std::min(group, (int)kTunes) - 1] : 0.f);
+    return 69 + 12 * std::log2(l.tune / 440);
 }
+// 1.1.0: how far the key moves a pad. The tones of a cinematic kit were made as one, in D, and stay together. The tuned pads of the other kits were
+// not made in one key, so each goes the shortest way to the root or the fifth of the key, 3.5 semitones at most; a bass, under E3 as FL Studio
+// names it, to the root alone. The pad's own Tune and its group's knob count from there.
+inline float keyShift(const Kit& kit, const Pad& p) {
+    const int key = (int)std::lround(kit.tuning[TuneKey]) - 1; if (key < 0 || !followsKey(p.fx)) return 0;
+    if ((int)std::lround(p.layer[0].model) == Hit) return (float)((key + 4) % 12 - 6);
+    float own = -1; for (const Sound& l : p.layer) if (own < 0) own = ownNote(l); if (own < 0) return 0;
+    const auto way = [&](int to) { return std::remainder((float)to - own, 12.f); }; const float root = way(key), fifth = way(key + 7);
+    if (own < 40) return own + root < 24.5f ? root + 12 : root; // no lower than 34 Hz, where few speakers follow
+    return std::fabs(root) <= std::fabs(fifth) ? root : fifth;
+}
+inline float kitShift(const Kit& kit, const Pad& p) { const int g = plainGroup(p.fx); return (g > 0 && g <= kKnobTunes ? kit.tuning[g - 1] : 0.f) + keyShift(kit, p); } // all that the kit's tuning knobs do to a pad, in semitones
+// The note a layer sounds at, to tune a pad to a song: with the pad's Tune, its group's knob and the key in it
+inline float layerNote(const Kit& kit, const Pad& p, const Sound& l) { const float own = p.fx.character > .45f ? -1 : ownNote(l); return own < 0 ? -1 : own + p.fx.tune + kitShift(kit, p); }
+inline float noteOfPad(const Kit& kit, const Pad& p) { for (const Sound& l : p.layer) if (const float n = layerNote(kit, p, l); n >= 0) return n; return -1; } // the note a pad goes by: its first layer's that has one
 class Drums {
 public:
     Kit kit;                       // change it with `edit` held, or through set() for one value
@@ -371,14 +386,14 @@ public:
     float lowerKey(int note) const {
         if (kit.lower < 0 || kit.lower >= kPads || note < kLowerFirst || note > kLowerLast) return -99;
         const Pad& p = kit.pad[kit.lower]; float own = -1; for (const Sound& l : p.layer) if (own < 0) own = layerNote(kit, p, l); if (own < 0) return -99;
-        const int group = std::clamp((int)std::lround(p.fx.group), 0, (int)kTunes); if (group) own -= kit.tuning[group - 1];
+        own -= kitShift(kit, p);
         return (float)(note - kLowerFirst - (((int)std::lround(own) - kLowerFirst) % 12 + 12) % 12);
     }
     void trigger(int padIndex, float velocity, int gate = 0, float place = 0, float melody = -99) { // melody: semitones over the pad as made, see lowerKey; gate: samples until the hit lets go by itself (0: a held note's release, or never); place: see tap
         const Pad& pd = kit.pad[padIndex]; if (pd.fx.mute > .5f) return;
         const float vel = 1 - kit.master[MVelocity] * (1 - velocity); // Velocity at 0: every hit full
         const int choke = (int)pd.fx.choke;
-        const int group = std::clamp((int)std::lround(pd.fx.group), 0, (int)kTunes); const float moved = (melody > -99 ? melody : group ? kit.tuning[group - 1] : 0.f) + bend.load(std::memory_order_relaxed), whole = moved + (pd.fx.rules > .5f ? pd.fx.tune : 0.f); // 1.0.13: the kit's tuning knob for this pad. whole: how far its noise and its metal move, 1.0.15: with its own Tune, too, which did nothing on a pad of noise alone
+        const float moved = (melody > -99 ? melody : kitShift(kit, pd)) + bend.load(std::memory_order_relaxed), whole = moved + (pd.fx.rules > .5f ? pd.fx.tune : 0.f); // 1.0.13: the kit's tuning knob for this pad. whole: how far its noise and its metal move, 1.0.15: with its own Tune, too, which did nothing on a pad of noise alone
         // 1.0.13: a hand drum is one skin under two hands (its strokes share a choke group). A stroke within .4 s of the last one is the other
         // hand's; a whole hand on the skin stops what still rings there, softly, and one finger that bounces off leaves most of it ringing.
         const bool brushes = brushed(pd);
@@ -390,7 +405,7 @@ public:
         float lasts = 0; bool deadened = false;
         if (brushes) {
             auto& h = hands[choke ? kPads + choke : padIndex]; const float since = h.used ? (now - h.at) / sr : 9.f; h.at = now; h.used = true; lasts = since > .11f && since < 1.21f ? since : (float)std::clamp(60 / bpm, .3, 1.2);
-            for (auto& v : voices) deadened |= v.onHead() && !oneHand(v.pad, padIndex) && kit.pad[v.pad].fx.group == pd.fx.group;
+            for (auto& v : voices) deadened |= v.onHead() && !oneHand(v.pad, padIndex) && plainGroup(kit.pad[v.pad].fx) == plainGroup(pd.fx);
             for (auto& v : voices) if (v.on && oneHand(v.pad, padIndex)) v.moveOn();
         }
         if (choke) for (auto& v : voices) if (v.on && v.pad != padIndex && (int)kit.pad[v.pad].fx.choke == choke) { if (brushes) { if (v.stirring() && !v.leaving()) v.release(); } else if (hand) v.damp(damp); else v.choke(); }
@@ -511,7 +526,7 @@ public:
     uint64_t padMask() const { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; return mask; }
     bool stale() const { return groove.number >= 0 && gKit != readFrom(kit); } // 1.0.15: the kit has changed in a way that changes the groove: regroove() then. Inside the edit lock
     void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; gKit = readFrom(kit); readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1], kit.even);
-        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (leans) { const float slow = gSpeed == 0 ? 2.f : gSpeed == 2 ? .5f : 1.f; timeHand(groove, 2 * gTouch[0], slow); twoHands(groove, slow); } if (places) placeHits(groove, kit, 2 * gTouch[0]); landSwells(groove, kit, gBpm = bpm); ++written; }
+        oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (leans) { const float slow = gSpeed == 0 ? 2.f : gSpeed == 2 ? .5f : 1.f; timeHand(groove, 2 * gTouch[0], slow); twoHands(groove, slow); playRolls(groove, 2 * gTouch[0]); } if (places) placeHits(groove, kit, 2 * gTouch[0]); landSwells(groove, kit, gBpm = bpm); ++written; }
     // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was. 1.0.15: each hit is a little
     // earlier or later then, and one near the playhead may have crossed it. A hit that was played in this lap isn't played again (`past`); one
     // that was still to come and whose time has gone by comes at once. Until then it was left out, and with it every hit that fell on the first

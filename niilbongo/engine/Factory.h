@@ -29,7 +29,7 @@ inline Kit factoryKit(int index, std::string* roles = nullptr) {
             if (!*b) break;
             a = b + 1;
         }
-        p.fx.note = (float)(kFirstNote + i); p.fx.group = (float)tuneGroupOf(role, p.name); // 1.0.13: which tuning knob moves it
+        p.fx.note = (float)(kFirstNote + i); const int plain = tuneGroupOf(role, p.name); p.fx.group = (float)(p.fx.group > 0 ? keyedGroup(plain) : plain); /* a pad with a group of its own in the table follows the key */ // 1.0.13: which tuning knob moves it
     }
     // 1.0.8: the four FX states. Mix is the kit as made, Dry it with no effects; a factory kit starts Dry.
     k.deriveFx(); const FactoryFx& ff = kFactoryFx[std::clamp(index, 0, kNumFactoryKits - 1)];

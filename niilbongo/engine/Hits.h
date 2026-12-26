@@ -214,12 +214,38 @@ struct FutureHit { // 1.2.0: impacts out of a machine that breaks, and whatever 
     void soften(float d) { zap -= 12 * d; chat -= 9 * d; snap -= 17 * d; knock -= 7 * d; arc -= 8 * d; shred -= 5 * d; hiss -= 10 * d; airTo *= std::exp2(-1.3f * d); open *= std::exp2(-1.7f * d); push -= 6 * d; close -= 8 * d; if (beats <= 0) fadeT *= 1 - .3f * d; boomT *= 1 - .4f * d; boomFast *= 1 - .4f * d; drive *= 1 - .6f * d; }
 };
 
+struct MythHit { // 1.3.0: sounds out of old tales. Skins, plates, stones, breath, a throat and glass, each of them heard only where a hit asks for it
+    int tuned, drums;                                          // 1: it has a note; how many drums
+    float drum, drumHz, drumT, damp, hard, span, late;         // level, pitch (times the hit's own), s, how much sooner the high modes end, how hard the sticks are (Hz), how far apart they are tuned (octaves) and struck (ms)
+    float skin, skinMs, stick;                                 // two bands of noise in every one of them
+    int pieces;
+    float plate, plateHz, plateT, dull, wide, melts, melted;   // metal: so many pieces, as in SteelHit
+    float clank, clankMs;
+    int grains;
+    float grain, grainHz, grainWide, grainQ, grainMs, grainAt, grainT, grainFall; // small things: level, height, how far around it (octaves), how sharp, how long each one is, from when (s), for how long, and dB from the first to the last
+    float air, airUp, airLow, airShape, air1, air2, airBend, airQ, airT, airFall, airFallT; // breath: level, s until it is there, dB it begins under that, the shape of the way, its band at first and there (Hz), then s to fall by 60 dB, and where its band falls to
+    float hiss, hiss1, hiss2, width;                           // a second, higher one, and how wide both are
+    int voices;
+    float voice, voiceHz, cents, attack, hold, ring, shut, open, opens, closes, q; // the throat: level, its pitch (times the hit's own), s, and a filter (times that)
+    float mouth1, gain1, mouth2, gain2, push, crook, gap, buzz, haze, hazeHz, flutter, depth, uneven, scoop, scoopT, dive, diveT, climb, bottom; // climb: semitones it comes up from until the breath is there
+    int tones;
+    float glass, bright, glassT, speak, beat;                  // high clear tones that are rubbed, not struck; without a note a shimmer around grainHz: dB an octave, s, ms to speak, and how fast they beat
+    float boom, start, sink, boomT, boomFast, drop, drive, rise; // drop: s it holds
+    int again;
+    float againS, againLess, knock, knockHz, knockMs, snap;    // the boom comes again: so many times, after so many s, dB less each time
+    float sub, sub2, subT, subHold;                            // under a note, the same sub as the bell's
+    void turn(const HitKnobs& k) { const float long_ = k.lasts(), slow = k.slower(); drumT *= long_; plateT *= long_; grainT *= slow * k.length; airT *= long_; airUp *= slow * std::sqrt(k.length); hold *= long_; ring *= long_; closes *= long_; glassT *= long_; boomT *= long_ * std::exp2(.4f * k.weight); boomFast *= long_ * std::exp2(.4f * k.weight); subT *= long_ * std::exp2(.4f * k.weight); subHold *= long_; diveT *= slow; againS *= slow;
+        late *= std::exp2(.5f * k.size - 2 * k.tight); hard *= std::exp2(1.2f * k.tone - .5f * k.size); boom += k.up(k.weight, 7, 24); sub += k.up(k.weight, 7, 24); knock += k.up(k.impact, 5, 10); snap += k.up(k.impact, 8, 18) + 4 * k.tone; stick += k.up(k.impact, 8, 18) + 4 * k.tone; clank += k.up(k.impact, 8, 18) + 4 * k.tone; grain += k.up(k.tail, 4, 12) + 2 * k.tone; air += k.up(k.tail, 3, 8); hiss += 5 * k.tone;
+        push += k.up(k.drive, 9, 9); open *= std::exp2(k.tone); buzz *= std::exp2(k.drive); drive = std::clamp(drive + .3f * k.drive, 0.f, 1.f); cents *= std::exp2(-1.2f * k.tight); air1 *= std::exp2(-.4f * k.size); air2 *= std::exp2(.6f * k.tone - .4f * k.size); mouth1 *= std::exp2(-.3f * k.size); mouth2 *= std::exp2(-.3f * k.size); bright += 2 * k.tone; rise *= std::exp2(.6f * k.size); }
+    void soften(float d) { stick -= 17 * d; snap -= 17 * d; clank -= 14 * d; skin -= 5 * d; knock -= 7 * d; grain -= 13 * d; hiss -= 11 * d; air -= 4 * d; air2 *= std::exp2(-.9f * d); voice -= 3 * d; open *= std::exp2(-1.6f * d); push -= 6 * d; hard *= 1 - .6f * d; bright -= 3 * d; drumT *= 1 - .4f * d; plateT *= 1 - .4f * d; ring *= 1 - .3f * d; hold *= 1 - .3f * d; airT *= 1 - .3f * d; boomT *= 1 - .4f * d; boomFast *= 1 - .4f * d; drive *= 1 - .6f * d; subT *= 1 - .35f * d; }
+};
+
 struct HitLevels { float note; struct { float top, peak, over, out, body; } at[4]; }; // what the desk is set to at that note, at the strengths 1, .75, .5 and .25, see dev/hitlevels.cpp
 inline float onTheBeat(float length) { // the part of its length that such a hit takes: the nearest of these
     static constexpr float kSteps[9] = {.125f, .25f, .5f, .75f, 1, 1.5f, 2, 3, 4}; float times = 1; for (float x : kSteps) if (std::fabs(std::log2(length / x)) < std::fabs(std::log2(length / times))) times = x; return times; }
-struct HitKind { const char* name; HitBody body; const TaikoHit* taiko; const SlamHit* slam; const GongHit* gong; const DropHit* drop; const BellHit* bell; const KettleHit* kettle; const WoodHit* wood; const SteelHit* steel; const CymbalHit* cymbal; const NoteHit* note; const BraamHit* braam; const QuakeHit* quake; const FutureHit* future; const HitLevels* levels; int notes; // one of the thirteen says which recipe it follows
-    bool tonal() const { return bell || kettle || note || braam || (future && future->tuned); }
-    int players() const { return taiko ? taiko->lead + taiko->row + taiko->little : slam ? 7 : gong ? 1 : drop ? 4 : kettle ? kettle->count : wood ? wood->count : steel ? steel->count : cymbal ? 2 : note ? note->count : braam ? braam->count : quake ? 1 : future ? future->count : 5; }
+struct HitKind { const char* name; HitBody body; const TaikoHit* taiko; const SlamHit* slam; const GongHit* gong; const DropHit* drop; const BellHit* bell; const KettleHit* kettle; const WoodHit* wood; const SteelHit* steel; const CymbalHit* cymbal; const NoteHit* note; const BraamHit* braam; const QuakeHit* quake; const FutureHit* future; const MythHit* myth; const HitLevels* levels; int notes; // one of the fourteen says which recipe it follows
+    bool tonal() const { return bell || kettle || note || braam || (future && future->tuned) || (myth && myth->tuned); }
+    int players() const { return taiko ? taiko->lead + taiko->row + taiko->little : slam ? 7 : gong ? 1 : drop ? 4 : kettle ? kettle->count : wood ? wood->count : steel ? steel->count : cymbal ? 2 : note ? note->count : braam ? braam->count : quake ? 1 : future ? future->count : myth ? std::max({myth->drums, myth->pieces, myth->voices, 1}) : 5; }
     float weight(const HitKnobs& q) const { return drop ? q.up(q.weight, 5, 12) : q.up(q.weight, 7, 24); } // dB the sub gains or loses. In a drop it is the hit itself
     float length() const { return body.wallT; } // s: what a pad's Decay says when the hit is as long as it was made
 };
@@ -249,13 +275,13 @@ class HitRecipe { // puts one strike together
 public:
     HitRecipe(HitSound& sound, const HitKind& kind, float velocity, float note, Rng& each, const HitKnobs& knobs = {}) : s(sound), k(kind), q(knobs), h(kind.body), dice((uint32_t)kind.body.seed), more((uint32_t)kind.body.seed + 7919u), luck(each), at(note), soft(1 - std::clamp(velocity, 0.f, 1.f)) {
         h.turn(q, k.tonal()); h.soften(soft); if (!k.tonal()) h.size *= std::exp2(note / 24); /* tuned up or down, the sticks and the air follow half the way, as with a smaller or a larger drum */ hz = h.hz * std::exp2((note + (k.tonal() ? 0.f : wob(.35f))) / 12); s.begin((uint32_t)h.seed, luck); { const float dull = std::max(soft, -.9f * q.tone); desk.dark = dull > 0 ? 14000 * std::exp2(-5 * dull) : 0; }
-        if (k.taiko) taiko(*k.taiko); else if (k.slam) slam(*k.slam); else if (k.gong) gong(*k.gong); else if (k.drop) drop(*k.drop); else if (k.bell) bell(*k.bell); else if (k.kettle) kettle(*k.kettle); else if (k.wood) wood(*k.wood); else if (k.steel) steel(*k.steel); else if (k.cymbal) cymbal(*k.cymbal); else if (k.note) strings(*k.note); else if (k.braam) braam(*k.braam); else if (k.quake) quake(*k.quake); else if (k.future) future(*k.future);
+        if (k.taiko) taiko(*k.taiko); else if (k.slam) slam(*k.slam); else if (k.gong) gong(*k.gong); else if (k.drop) drop(*k.drop); else if (k.bell) bell(*k.bell); else if (k.kettle) kettle(*k.kettle); else if (k.wood) wood(*k.wood); else if (k.steel) steel(*k.steel); else if (k.cymbal) cymbal(*k.cymbal); else if (k.note) strings(*k.note); else if (k.braam) braam(*k.braam); else if (k.quake) quake(*k.quake); else if (k.future) future(*k.future); else if (k.myth) myth(*k.myth);
         s.tailShape(std::max(20.f, h.tailCut), h.scoop, 300, h.centre, h.gap, h.gapMs, (k.taiko ? .85f : .95f) * stand(1), 140);
         desk.press = h.press; desk.hot = h.hot; desk.attack = h.attack; desk.release = h.release; desk.split = h.split; desk.wide = h.wide; desk.fin = h.fin; desk.punch = h.punch; desk.punchMs = h.punchMs;
     }
     void strike(const HitSound::Level& level) { s.strike(desk, level); }
     void strike(float peak = -3) { // sets the desk for this strike: its highest sample comes to about so many dB
-        if (k.note) peak -= k.note->even * at / 12; if (k.braam) peak -= k.braam->even * at / 12; if (k.future && k.future->tuned) peak -= .5f * at / 12;
+        if (k.note) peak -= k.note->even * at / 12; if (k.braam) peak -= k.braam->even * at / 12; if (k.future && k.future->tuned) peak -= .5f * at / 12; if (k.myth && k.myth->tuned) peak -= .8f * at / 12;
         const float v = std::clamp(4 * soft, 0.f, 3.f); const int i = std::min(2, (int)v); int n = 0; while (n + 2 < k.notes && at > k.levels[n + 1].note) ++n; const HitLevels &a = k.levels[n], &b = k.levels[std::min(n + 1, k.notes - 1)]; const float y = k.notes > 1 ? std::clamp((at - a.note) / (b.note - a.note), 0.f, 1.f) : 0.f;
         auto of = [&](auto part) { auto one = [&](const HitLevels& l) { return part(l.at[i]) + (part(l.at[i + 1]) - part(l.at[i])) * (v - i); }; return one(a) + (one(b) - one(a)) * y; };
         const float loud = s.guess(desk), out = db(of([](auto& l) { return l.out; })), body = db(of([](auto& l) { return l.body; })), sub = std::pow(10.f, k.weight(q) / 20);
@@ -592,6 +618,38 @@ private:
         if (p.stones > -40) for (int i = 0; i < 24; ++i) { const float y = (i + more.from(0, 1)) / 24, at_ = .03f + p.stonesT * std::pow(y, 1.3f) + wob(.02f), a = p.stonesHz * h.size * (float)std::exp2(more.from(-1, 1)); s.stroke(std::max(.004f, at_), a, .7f * a, 12, 1.5f, .3f, more.from(18, 70), db(p.stones - 24 * y + more.from(-5, 3)), stand(more.from(-1, 1)), 0); }
         s.stroke(0, p.knockHz * hz * 1.7f, p.knockHz * hz, 40, .6f, .4f, p.knockMs, db(p.knock), 0, .3f * stand(1)); s.stroke(0, 4600 * h.size, 2600 * h.size, 9, .7f, 0, 26, db(p.snap), 0, .3f * stand(1));
         hall(150, 24, 7000, 1500); tail(.5f); desk.low = 20;
+    }
+
+    // ---- 1.3.0, Drums in the Deep to Deep Voices
+    void myth(MythHit p) {
+        p.turn(q); p.soften(soft); const float root = k.body.hz, x = p.tuned ? std::log2(hz / root) : 0.f; auto grown = [x](float a) { return std::exp2(a * x); }; const float low = p.tuned ? 58 * grown(.25f) * std::exp2(-.3f * q.size) : hz;
+        if (p.tuned) { h.size *= grown(.2f); melting(low * h.thumpHz * 1.15f, 80, .5f); } else melting(hz * h.thumpHz * 1.15f); front(low);
+        const int asked = q.players;
+        if (p.drums) { const int n = asked ? players(16) : p.drums; const float each = 1 / std::sqrt((float)n); // the largest one first
+            for (int i = 0; i < n; ++i) { const float at_ = i ? std::max(0.f, p.late * .001f * (float)more.random() + wob(.004f)) : 0.f, pan = n == 1 ? 0.f : stand(i ? (i & 1 ? -1.f : 1.f) * (float)more.from(.2, 1) : 0.f), y = n == 1 ? 0.f : (float)i / (n - 1), f = low * p.drumHz * std::exp2(p.span * y) * (1 + .03f * (float)more.from(-1, 1) + wob(.012f)), gain = each * (float)more.from(.85, 1.15) * db(wob(2));
+                drum(f, gain * db(p.drum), p.drumT * std::exp2(-.5f * p.span * y), p.damp, p.hard, at_, pan, .16f, 45, .3f); if (p.skin > -40) s.stroke(at_, h.size * (float)more.from(300, 700), h.size * 250, 40, .55f, .5f, p.skinMs * (float)more.from(.8, 1.2), db(p.skin) * gain, .8f * pan, .12f); if (p.stick > -40) s.stroke(at_, h.size * (float)more.from(2200, 3800), h.size * 2000, 10, .7f, 0, 26, db(p.stick) * gain, pan, 0); } }
+        if (p.pieces) { const int n = p.pieces, modes = 40; const float each = 1 / std::sqrt((float)n * modes / 24); // plates and anvils: noise before a note can settle
+            for (int i = 0; i < n; ++i) { const float at_ = i ? std::max(0.f, p.late * .001f * (float)more.random() + wob(.004f)) : 0.f, pan = n == 1 ? 0.f : stand((i & 1 ? 1.f : -1.f) * (float)more.from(.2, .9)), f = hz * p.plateHz * std::exp2(.6f * ((float)i / n)) * (1 + wob(.012f)); Tone t[40]; int m = 0;
+                for (int j = 0; j < modes; ++j) { const float y = (j + (float)more.from(.05, .95)) / modes, z = std::exp2(p.wide * std::pow(y, .75f)), tone = f * z; if (tone > 16000) break; t[m++] = {tone, each * db(p.plate - z / 9) * (float)more.from(.45, 1.1), std::max(.03f, p.plateT * std::pow(z, -p.dull) * (float)more.from(.6, 1.35)), (float)more.from(0, 6.28)}; }
+                s.bank(at_, pan, .004f, 20, t, m, 130, -1, p.melts, p.melted); if (p.clank > -40) s.stroke(at_, h.size * 5200, h.size * 3000, 8, .6f, .05f, p.clankMs, db(p.clank) / std::sqrt((float)n), pan, .3f); } }
+        for (int i = 0; p.grain > -40 && i < p.grains; ++i) { const float y = (i + (float)more.random()) / p.grains, at_ = p.grainAt + p.grainT * std::pow(y, 1.35f) + wob(.012f), a = std::min(14000.f, p.grainHz * h.size * grown(.2f) * std::exp2(p.grainWide * (float)more.from(-1, 1)));
+            s.stroke(std::max(.002f, at_), 1.3f * a, a, 6, p.grainQ, .1f, p.grainMs * (float)more.from(.5, 1.6), db(p.grain - p.grainFall * y + (float)more.from(-7, 3)), stand((float)more.from(-1, 1)), 0); }
+        const HitSound::Climb climb{p.airUp, p.airLow, p.airShape}; if (p.airUp > .02f) s.due = p.airUp + .05f;
+        if (p.air > -40) { HitSound::Wind w; w.climb = climb; w.after = p.airT; w.level = db(p.air); w.hz0 = p.air1; w.hz1 = p.air2; w.bend = p.airBend; w.q = p.airQ; w.fallTo = p.airFall; w.fallT = p.airFallT; w.width = std::min(1.f, p.width * stand(1)); s.wind(w);
+            if (p.hiss > -40) { w.level = db(p.hiss); w.hz0 = p.hiss1; w.hz1 = p.hiss2; w.q = .6f; w.fallTo = p.airFall > 0 ? .4f * p.hiss2 : 0; w.after = .7f * p.airT; w.width = std::min(1.f, 1.4f * p.width); s.wind(w); } }
+        if (p.voice > -40) { HitSound::Horn o; o.attack = std::max(.0015f, p.attack * grown(-.3f)); o.hold = p.hold * grown(-.15f); o.t60 = p.ring * grown(-.3f); const float f = hz * p.voiceHz, follow = p.tuned ? root * std::exp2(.5f * x) : f; o.shut = p.shut * follow; o.open = std::min(15000.f, p.open * follow); o.opens = p.opens; o.closes = p.closes; o.q = p.q;
+            o.mouth1 = p.mouth1 * grown(.2f); o.gain1 = p.gain1; o.mouth2 = p.mouth2 * grown(.2f); o.gain2 = p.gain2; o.push = p.push; o.crook = p.crook; o.gap = p.gap; o.buzz = p.buzz; o.top = 14000; o.haze = p.haze; o.hazeHz = p.hazeHz; o.flutter = p.flutter; o.depth = p.depth; o.uneven = p.uneven; o.scoop = p.scoop; o.scoopT = p.scoopT; o.dive = p.dive; o.diveT = p.diveT; o.sway = .3f; o.swayHz = .5f * (1 + .3f * luck.next()); o.bottom = p.bottom; o.level = db(p.voice);
+            if (p.climb != 0) { o.climb = climb; o.lift = p.climb; o.liftShape = .8f; } s.horn(o);
+            const int n = asked ? players(16) : p.voices; const float each = .8f / std::sqrt((float)n); float off = 0; for (int i = 0; i < n; ++i) { if (i & 1) off = p.cents * (float)more.from(.3, 1); const float c = i ? (i & 1 ? off : -off) : 0.f, apart = p.tuned ? root * (std::exp2(c / 1200) - 1) * grown(.45f) : f * (std::exp2(c / 1200) - 1); s.reed(f + apart, each * db(wob(1)), stand((i & 1 ? -1.f : 1.f) * (i ? (float)more.from(.3, 1) : 0.f))); } }
+        for (int i = 0; p.glass > -40 && i < p.tones; ++i) { // glasses: each almost a sine, with a little of its octave and its twelfth; every one of them beats slowly with itself
+            static constexpr struct { float times, less; } kGlass[8] = {{1, 0}, {2, -4}, {3, -9}, {4, -7}, {1, -5}, {2, -10}, {6, -16}, {5, -18}}; if (!p.tuned) { const float f = std::min(13000.f, p.grainHz * h.size * std::exp2(p.grainWide * (float)more.from(-1, 1))), t60 = p.glassT * (float)more.from(.6, 1.3); const Tone t[2] = {{f, db(p.glass + (float)more.from(-6, 2)), t60, 0}, {f * (float)more.from(1.003, 1.02), db(p.glass - 4), .8f * t60, 0}}; s.bank(.02f * (float)more.random(), stand((float)more.from(-1, 1)), 0, 50, t, 2, 110, p.speak * (float)more.from(.3, 1.4)); continue; } // so many, and so far from any chord, that they are a shimmer
+            const auto& g = kGlass[i % 8]; const float f = hz * g.times, a = db(p.glass + g.less + p.bright * std::log2(g.times) + wob(1.5f)) / std::sqrt(1 + std::pow(f / 5200, 2.f)), by = p.beat * (float)more.from(.5, 1.4), t60 = p.glassT * std::pow(g.times, -.45f) * grown(-.3f); if (f > 14000) continue;
+            const Tone t[2] = {{f - by / 3, a, t60, 0}, {f + 2 * by / 3, .5f * a, .85f * t60, 0}}; s.bank(.012f * (i % 4), stand(i ? (i & 1 ? -1.f : 1.f) * (float)more.from(.3, 1) : 0.f), 0, 50, t, 2, 110, p.speak * std::exp2((float)more.from(-.5, .5))); }
+        if (p.boom > -40) for (int i = 0; i <= std::min(3, p.again); ++i) { const float at_ = i * p.againS, less = i * p.againLess; if (i == 0) sinkingBoom(low * p.start, low * 1.05f, .025f, low, p.sink, .7f, p.rise, p.drop, p.boomFast, p.boomT, .3f, p.boom, p.drive); else drum(low * 1.05f, db(p.boom - less) * 1.2f, .5f * p.boomT, 1.6f, 500, at_, 0, .3f, 40, 0); // a stroke that comes later is a skin
+            if (p.knock > -40) s.stroke(at_, p.knockHz * low * 1.7f, p.knockHz * low, 40, .6f, .4f, p.knockMs, db(p.knock - less), 0, .3f * stand(1)); }
+        if (p.snap > -40) s.stroke(0, 5200 * h.size, 3000 * h.size, 9, .7f, 0, 26, db(p.snap), 0, .3f * stand(1));
+        if (p.sub > -40) octaveSub(p.sub, p.sub2, p.subT * grown(-.12f), p.subHold, p.drive);
+        hall(150, 24, 7500, 1500); tail(.5f, grown(-.2f), grown(-.25f)); desk.low = 20;
     }
 };
 

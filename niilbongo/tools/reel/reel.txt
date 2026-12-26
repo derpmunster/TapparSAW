@@ -10,7 +10,7 @@
 # a crash only after a fill or where a part starts, at most one in an electronic example; no pad named after its echo, no cowbell all the way, no vinyl crackle (1.0.14).
 > NiilBongo {V} groove reel ({LEN}). Every groove is a factory groove, played and mixed by NiilBongo {V} itself, then mastered like a finished track (bus compression and a limiter). Every sound is synthesized; there are no recordings in it.
 > New in {V}: the kits Tech DnB and Cinematic Acoustic, snare rolls for DnB and drill, new snares, kicks and foot hats in the acoustic kits, and a hand on the hats and rides that plays like a hand. The electronic kits are completely dry.
-> Reverb is heard only in the cinematic kit, which plays in its hall, and at the end, where three examples switch their settings as they play: the FX setting goes Dry, Mix, Room, Big, and AGGRO rises from 0 (mellow) to 100 (max AGGRO).
+> Reverb is heard only in the cinematic kit, which plays in its hall, and at the end, where two examples switch their settings as they play: the FX setting goes Dry, Mix, Room, Big, and AGGRO rises from 0 (mellow) to 100 (max AGGRO).
 0:12:2:4:516@3 | House French Touch | (House; 121 BPM)
 23:63:2:8:772@4 | DnB Valley Stepper | (Tech DnB, a new kit; 174 BPM)
 5:82:2:4:518 | Hip-Hop Golden | (Hip-Hop; 94 BPM)
@@ -32,8 +32,6 @@
 12:199:2:4:518 | Latin Bongo Martillo | (Latin; 100 BPM)
 13:216:2:4:518 | Afro Bata | (Afro; 112 BPM)
 24:387:3:4:514 | Taiko Ostinato | (Cinematic Acoustic, a new kit, in its hall; 100 BPM)
-24:391:3:4:514 | Timpani Pulse | (Cinematic Acoustic; 84 BPM)
-24:399:3:8:514 | Final Battle | (Cinematic Acoustic; 116 BPM)
+24:399:3:4:514 | Final Battle | (Cinematic Acoustic; 116 BPM)
 8:143:0:4:526 | Electro Trans Rail, the FX settings | (118 BPM, AGGRO at 50) | Dry;Mix, dry too in this kit;Room;Big
 1:22:2:8:534 | Techno Industrial, AGGRO | (136 BPM, in Mix) | AGGRO 0;AGGRO 25;AGGRO 50;AGGRO 75, rising to 100
-24:386:3:4:530 | Heartbeat, AGGRO | (60 BPM, in the hall) | AGGRO 0;AGGRO 25;AGGRO 50;AGGRO 75, rising to 100

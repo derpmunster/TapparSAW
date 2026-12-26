@@ -59,7 +59,7 @@ Everything here is the same on Windows and on the Mac.
 
 **One pad as a melody**
 
-- Pick a pad and click **Low keys** on the Touch page, or choose *Play it on the keys* in the pad's menu. The 32 keys from G#1 to D#4, under the pads, then play that pad as a melody, and each key sounds the note it is named after. It works for one pad of any kit, and the project and the kit's file keep it.
+- Pick a pad and click **Low keys** on the Touch page, or choose *Play it on the keys* in the pad's menu. The 32 keys right under the pads, E2 to B4 in FL Studio, then play that pad as a melody, and each key sounds the note it is named after. The piano roll shows the pad's name on them. It works for one pad of any kit, and the project and the kit's file keep it.
 - A pad that you have set to one of these keys comes first. Fine pitch counts when a note starts. A slide on a note that is ringing is not followed.
 
 **On the Sound page**

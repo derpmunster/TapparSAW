@@ -782,7 +782,8 @@ def hatTech(decay=.05, tune=520, tone=.95, **k): # metal under a cut of the high
     return [S("metal", tune=tune * 1.35, decay=decay, pitch=0, tone=tone - .2, chr=.35, spread=.7, snap=.2, noise=.4, noiseMode=HIGH, noiseDecay=decay * .8, vary=.3).o(k), S(body=0, snap=0, tone=1, noise=1, noiseMode=HIGH, noiseDecay=decay * 1.3, level=.32, vary=.4)]
 def shakerTech(decay=.05, **k): return [S(body=0, snap=0, noise=1, noiseMode=BAND, tone=.94, noiseRes=.3, noiseDecay=decay, attack=.014, velTone=.25, velLevel=1, vary=.5).o(k)]
 drumKit("Tech DnB", dict(comp=.4, compPunch=.75, glue=.35, tape=.2, revSize=.35, revDecay=1, revTone=.55),
-        kickTech(), snareTech(), clap(.56, .2), snareTech(262, .6, .05),
+        kickTech(decay=.3, pitchTime=.026, decayCurve=.12) + [S(tune=73.4, decay=.12, pitch=12, pitchTime=.02, snap=0, chr=0, drive=.2, level=.5, vary=.06)], # Eetu, 2026-12-26: "the kick could maybe use a bit of oompth": it holds a little longer, over a short thump in the chest
+        snareTech(), clap(.56, .2), snareTech(262, .6, .05),
         nine("Tech DnB"), hatTech(), hatTech(.024), hatTech(.24, tone=.92), crash("Machine", st=7, mul=.6), ride("High ride", st=1, mul=.32), stickTick(2100),
         [P("Snare Ghost", "snare", snareTech(215, .45, -.08), level=-8), P("Snare Rim", "snare", snareTech(300, .5, .06)),
          P("Kick Sub", "kick", kick808(43.65, .7, pitch=12, chr=.12, drive=.25)), P("Kick Knock", "kick", kickTech(61, .14, pitch=38, pitchTime=.014, drive=.6)), P("Shaker", "hat", shakerTech()),

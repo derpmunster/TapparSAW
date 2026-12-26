@@ -85,7 +85,7 @@ public:
         if (section == FPN_Preset && index >= 0 && index < kNumFactoryKits) std::snprintf(name, 64, "%s", kFactoryKits[hostKitAt(index)].name);
         else if (section == FPN_Param && index >= 0 && index < kNumParams) std::strcpy(name, paramName(index).c_str());
         else if (section == FPN_ParamValue && index >= 0 && index < kNumParams) formatParam(index, fromNorm(paramField(index), value / (float)kScale), name, 64);
-        else if (section == FPN_Semitone && index >= 0 && index < 128) { std::lock_guard<std::mutex> g(d.edit); std::snprintf(name, 24, "%s", keyName(d.kit, index)); } // pad names in the piano roll
+        else if (section == FPN_Semitone && index >= 0 && index < 128) { std::lock_guard<std::mutex> g(d.edit); std::snprintf(name, 24, "%s", keyName(d.kit, index).c_str()); } // pad names in the piano roll
     }
     int _stdcall ProcessEvent(int id, int value, int flags) override {
         if (id == FPE_Tempo) { float bpm; std::memcpy(&bpm, &value, 4); d.setTempo(bpm); }
@@ -195,6 +195,7 @@ private:
     int noteOf(const TVoiceParams& p) const {
         const int note = (int)std::lround(p.InitLevels.Pitch / 100); if (!lowNotes) return note;
         for (const Pad& q : d.kit.pad) if ((int)q.fx.note == note && !q.empty()) return note;
+        if (d.kit.lower >= 0 && note >= kLowerFirst && note <= kLowerLast) return note; // 1.1.0: Low keys has been switched on in it
         return note + 60;
     }
     // How hard a note is played, 0 to 1. FL does not hand over a note's velocity but the level it stands for on FL's volume curve,

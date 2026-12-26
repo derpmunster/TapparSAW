@@ -61,6 +61,7 @@ struct KeyNames {
     bool changed(Drums& d) {
         const std::lock_guard<std::mutex> g(d.edit); std::string now;
         for (const Pad& p : d.kit.pad) if (p.name[0]) { now += std::to_string((int)p.fx.note); now += p.name; now += '\n'; }
+        if (d.kit.lower >= 0) now += "low " + std::to_string(d.kit.lower);
         if (now == last) return false; last.swap(now); return true;
     }
 };

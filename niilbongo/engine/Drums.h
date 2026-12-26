@@ -149,6 +149,9 @@ private:
     float b0[2] = {}, b1[2] = {}, a1[2] = {}, a2[2] = {}, st[4][2] = {}; // a state for each side's first and second stage
 };
 
+// 1.1.0 (Eetu: "aggro on cinematic acoustic is too distorted at 100"): long hits in a hall, driven and clipped as a drum kit is, were nearly as much
+// distortion as drums. How much of AGGRO's drive, tape and clipping the cinematic kits get; it squeezes, tightens and brightens them as ever
+constexpr float kHallDrive = .3f, kHallTape = .25f, kHallClip = .35f;
 struct Desk { float comp, punch, glue, tape, hard, mellow, trim, volume, lows; }; // the master section's settings, with AGGRO (hard over 50, mellow under it) worked in; trim and volume in dB; lows 1: a kit from before 1.0.13, it keeps what lies under 25 Hz
 struct Strip { // the master section: compressor, glue, tape, AGGRO's clip and mellow top, and the low cut
     Compress comp, glue; SubCut sub; float tape[2] = {}, top[2] = {};
@@ -380,9 +383,8 @@ public:
     void releaseNote(int note, uint32_t hit) { if (isNote(note)) post(1u << 30 | 1u << 28 | (hit & kHits), note); } // 1.0.15: the end of one note: only the hit that it began is let go (see ends)
     void dropNote(int note) { if (isNote(note)) post(1u << 30 | 1u << 29, note); } // 1.0.15: the host forgot the note without letting it go. What it struck rings on by itself, but a brush leaves the head
     // On the audio thread, with `edit` held
-    // 1.1.0: the keys under the pads, G#1 to D#4 as FL Studio names them, play one pad as a melody (Kit::lower): each key sounds the note it is named after, in the
-    // octave where the pad's own note has a key from G#1 to G2. Key and its tuning group move the pads, not this. How many semitones over the pad as made, or -99
-    static constexpr int kLowerFirst = 20, kLowerLast = 51;
+    // 1.1.0: the keys under the pads (kLowerFirst to kLowerLast) play one pad as a melody (Kit::lower): each key sounds the note it is named after, in the
+    // octave where the pad's own note has a key among the first twelve. Key and its tuning group move the pads, not this. How many semitones over the pad as made, or -99
     float lowerKey(int note) const {
         if (kit.lower < 0 || kit.lower >= kPads || note < kLowerFirst || note > kLowerLast) return -99;
         const Pad& p = kit.pad[kit.lower]; float own = -1; for (const Sound& l : p.layer) if (own < 0) own = layerNote(kit, p, l); if (own < 0) return -99;
@@ -446,7 +448,7 @@ public:
     // click go, the sounds darken and ring a little longer, and the master opens up and rolls off the top.
     void aggroSound(Sound& t) const {
         const float a = std::clamp((kit.aggro - .5f) * 2, 0.f, 1.f), m = std::clamp((.5f - kit.aggro) * 2, 0.f, 1.f); if (a == 0 && m == 0) return;
-        t.drive = std::clamp(t.drive * (1 - m) + a * (.3f + .5f * a), 0.f, 1.f); // 1.0.2 (Eetu: a bigger effect both ways)
+        t.drive = std::clamp(t.drive * (1 - m) + a * (.3f + .5f * a) * (kit.room == 2 ? kHallDrive : 1), 0.f, 1.f); // 1.0.2 (Eetu: a bigger effect both ways)
         t.snap = std::clamp(t.snap * (1 - .9f * m) + ((int)std::lround(t.noiseMode) == NoiseStir ? t.snap : 1.f) * .5f * a, 0.f, 1.f); /* a brush that glides goes on gliding: its Snap is a roll's shake */ if ((int)std::lround(t.model) != Hand && (int)std::lround(t.model) != Hit) t.attack = std::max(t.attack, .008f * m); // 1.0.1b (Eetu: mellow more): a softer start (a hand's Attack is its fingers; a cinematic hit has its own way, see HitBody::turn)
         t.tone = std::clamp(t.tone - .5f * m + .2f * a, 0.f, 1.f);
         if (const int n = (int)std::lround(t.noiseMode); n == NoiseStir || n == NoiseWires) t.level *= 1 - .5f * a + .4f * m; // 1.1.0: a brush is quiet, and the master section lifts what is quiet the more it squeezes. So the brushes keep their level, too
@@ -641,7 +643,7 @@ private:
         if (echo0 > 0 || echoLevel > 0) { if (echoOff) { echoOff = false; echo.restart(); } echo.process(dsL, dsR, L, R, n, m, bpm, echo0, echoLevel, k.even); }
         else if (k.room) echoOff = true; // as with the room: no old repeats when it comes back
         const float ag = std::clamp((k.aggro - .5f) * 2, 0.f, 1.f), mel = std::clamp((.5f - k.aggro) * 2, 0.f, 1.f); // AGGRO, see aggroSound
-        Desk want{std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), m[MCompPunch], std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag), ag, mel, 0, 0, k.room ? 0.f : 1.f};
+        Desk want{std::min(1.f, m[MComp] * (1 - .8f * mel) + .7f * ag), m[MCompPunch], std::min(1.f, m[MGlue] * (1 - .6f * mel) + .4f * ag) * .7f, std::min(1.f, m[MTape] * (1 - .9f * mel) + .7f * ag * (k.room == 2 ? kHallTape : 1)), ag * (k.room == 2 ? kHallClip : 1), mel, 0, 0, k.room ? 0.f : 1.f};
         { // AGGRO changes the sound, not the loudness (Eetu): a curve that fits the average kit, and since 1.0.13 what each kit needs
           // on top of it (Kit::aggroTrim, tools/aggrotrim.py). Kits and projects from before keep the curve of 1.0.11
             static const float before[2][11] = {{0.80f, 0.03f, -0.03f, -0.09f, -0.08f, 0, -6.26f, -8.08f, -10.00f, -10.61f, -9.67f}, {1.38f, 0.42f, 0.15f, -0.03f, -0.10f, 0, -3.03f, -4.45f, -6.13f, -6.65f, -5.74f}};

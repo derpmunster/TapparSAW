@@ -253,7 +253,13 @@ struct Kit {
 };
 
 // What a host's piano roll calls a key: the name of the first pad on that note that has one, or nothing
-inline const char* keyName(const Kit& k, int note) { for (const Pad& p : k.pad) if ((int)p.fx.note == note && p.name[0]) return p.name; return ""; }
+constexpr int kLowerFirst = 28, kLowerLast = 59; // 1.1.0: the 32 keys right under the pads, E2 to B4 as FL Studio names them, where Low keys plays one pad as a melody (Drums::lowerKey)
+inline std::string keyName(const Kit& k, int note) {
+    for (const Pad& p : k.pad) if ((int)p.fx.note == note && p.name[0]) return p.name;
+    if (k.lower < 0 || k.lower >= kPads || note < kLowerFirst || note > kLowerLast) return "";
+    static const char* const letter[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}; // no octave: hosts count them differently
+    std::string is = std::string(letter[note % 12]) + " " + k.pad[k.lower].name; if (is.size() > 23) { size_t n = 23; while (n > 0 && ((unsigned char)is[n] & 0xC0) == 0x80) --n; is.resize(n); } return is; // as long as a pad's name may be, and never cut inside a letter
+}
 
 // The states in a file or a project, after the kit: "FXS1", which is in, then the four. The current one is taken from the kit as it stands.
 inline void putFx(std::vector<uint8_t>& o, const Kit& k) {

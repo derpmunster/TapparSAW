@@ -214,16 +214,18 @@ template <class T, int N> struct Few {
 // - A stroke that a variation moves, or that a fill plays, onto one of the same drum becomes one with it. In four deals of five a drum had been
 //   struck twice at a moment, mostly a hat.
 constexpr int kFirstCinema = 24, kFlairKits = (int)(sizeof kPlayerJitter / sizeof *kPlayerJitter); // 1.1.0: the cinematic kits come after all others, with one plan of pads
-constexpr int kSwellLong = 42, kSwellShort = 43; // the pads of their cymbal swells
+constexpr int kSwellLong = 42, kSwellShort = 43; // the pads of Cinematic Acoustic's cymbal swells
 // 1.1.0: a fill in a cinematic kit is an ensemble that swells: one family of drums the groove plays, two pads of it in turn, from soft to hard,
 // eighths at a low amount and sixteenths at a high one, never louder than the groove (most) allows, and the last strokes with all hands. A big one leads into a hit, a crash and a cymbal's swell.
-template <class R, class P> inline void cinemaFill(P&& put, uint64_t used, uint64_t mask, int w0, int len, int next, float a, float most, R&& rnd) {
-    int some[4], n = 0; for (int f : {12, 0, 28, 20}) if (used >> f & 15 && (mask >> (f + 1) & 3) == 3) some[n++] = f; if (!n) { if ((mask >> 13 & 3) != 3) return; some[n++] = 12; }
+struct CinemaFill { int family[4], few, all, first, crash, swell; }; // the drums it may roll on, the one if the groove has none of them; whose second pad joins in at the end, and what of if that rolls already; the hit it leads to, what rings with that, and the swell into it
+constexpr CinemaFill kCinemaFills[] = {{{12, 0, 28, 20}, 12, 0, 0, 40, kSwellShort}, {{8, 40, 32, 8}, 8, 32, 32, 53, 60}};
+template <class R, class P> inline void cinemaFill(P&& put, uint64_t used, uint64_t mask, int w0, int len, int next, float a, float most, R&& rnd, const CinemaFill& c) {
+    int some[4], n = 0; for (int f : c.family) if (used >> f & 15 && (mask >> (f + 1) & 3) == 3) some[n++] = f; if (!n) { if ((mask >> (c.few + 1) & 3) != 3) return; some[n++] = c.few; }
     const int f = some[std::min(n - 1, (int)(rnd() * n))], turn = rnd() < .5f ? 3 : 4; int k = 0;
     for (int s = 0; s < len; ++s) { const float t = len > 1 ? s / (len - 1.f) : 1.f; if (s & 1 && t < 1.2f - a) continue; if (s % 4 == 2 && t < .5f - a) continue;
         const float vel = most * (.34f + (.36f + .25f * a) * t) * (k & 1 ? .84f : 1.f) * (1 + .05f * (2 * rnd() - 1)); put(w0 + s, f + (k % turn == turn - 1 ? 2 : 1), std::min(1.f, vel)); ++k;
-        if (a >= .5f && s >= len - 2) put(w0 + s, f == 0 ? 13 : 2, vel * .85f); }
-    if (next >= 0 && a >= .5f) { if (mask & 1) put(next, 0, most); if (mask >> 40 & 1) put(next, 40, most * (.55f + .35f * a)); if (a >= .75f && mask >> kSwellShort & 1) put(next, kSwellShort, most * (.5f + .4f * a)); }
+        if (a >= .5f && s >= len - 2) put(w0 + s, f == c.all ? c.few + 1 : c.all + 2, vel * .85f); }
+    if (next >= 0 && a >= .5f) { if (mask >> c.first & 1) put(next, c.first, most); if (mask >> c.crash & 1) put(next, c.crash, most * (.55f + .35f * a)); if (a >= .75f && mask >> c.swell & 1) put(next, c.swell, most * (.5f + .4f * a)); }
 }
 inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, float swing) {
     if (!f.on || p.count == 0 || p.steps < 16 || p.steps % 16) return;
@@ -298,7 +300,7 @@ inline void applyFlair(Pattern& p, const Flair& f, uint64_t mask, bool drums, fl
             else if (part == FFill && now && p.kit >= kFirstCinema) {
                 float most = 0; for (auto& h : v) most = std::max(most, h.vel); most = std::clamp(most, .5f, 1.f);
                 for (auto& h : v) if (in(h) && (stepOf(h) > w0 || !low(h.pad)) && ((kKicksOf[p.kit] | kDrumsOf[p.kit]) >> (h.pad & 63) & 1)) h.vel = 0;
-                cinemaFill(put, used, mask, w0, len, q.pos == 2 ? w1 % total : -1, a, most, rnd); }
+                cinemaFill(put, used, mask, w0, len, q.pos == 2 ? w1 % total : -1, a, most, rnd, kCinemaFills[p.kit - kFirstCinema]); }
             else if (part == FFill) {
                 bool first = true; for (auto& h : v) if (in(h)) { const float r = rnd(); if (low(h.pad) ? (a > .8f && !first) : r < .4f + .6f * a) h.vel = 0; if (low(h.pad)) first = false; }
                 const int stride = a < .34f && len >= 4 ? 2 : 1; int at = 0;

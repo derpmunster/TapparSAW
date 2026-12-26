@@ -1165,7 +1165,7 @@ for g in list(GROOVES):
 # ---------------------------------------------------------------- feel (1.0.1)
 # Eetu: more humanising for the groovy and shuffled grooves (start times, volume, length); techno and the other
 # machine styles stay straight. 0 is a machine, 1 a loose player; the engine (Groove.h) turns it into small moves.
-KIT_FEEL = [.25, 0, 0, .2, .45, .7, .1, 0, .1, .75, .8, .4, .6, .6, .5, .9, .3, .5, .3, 0, .4, .85, .3, .2, .3] # 1.0.13: Metal .2 -> .3 (Eetu: no drummer is exactly on time), Breakbeat .6 -> .75 (Eetu: more natural)
+KIT_FEEL = [.25, 0, 0, .2, .45, .7, .1, 0, .1, .75, .8, .4, .6, .6, .5, .9, .3, .5, .3, 0, .4, .85, .3, .2, .3, .1] # 1.0.13: Metal .2 -> .3 (Eetu: no drummer is exactly on time), Breakbeat .6 -> .75 (Eetu: more natural)
 def feel(kit, name, swing):
     f = KIT_FEEL[kit]
     if f and (abs(swing) > .15 or any(w in name for w in ("Funk", "Shuffle", "Swing", "Laid Back", "Dusty", "Golden", "Bossa", "One Drop", "Ballad"))): f = min(1, f + .2)
@@ -2046,7 +2046,7 @@ def main():
         if role == "kick": return "kick"
         if role in ("snare", "clap") or name.startswith(("Side Stick", "Cross Stick", "Rim", "Brush Rim")): return "snare"
         return "drum" if role in ("hat", "ohat", "tom", "perc") else ""
-    CINEMA_DRUMS = ("Taiko", "Solo Giant", "Concert Bass", "Low Tom", "Frame", "Stick", "Wood")
+    CINEMA_DRUMS = ("Taiko", "Solo Giant", "Concert Bass", "Low Tom", "Frame", "Stick", "Wood", "Crushed Boom", "Digital Slam", "Electric Discharge") # 1.2.0: and the machines' strikes
     masks = lambda *kinds: ", ".join("0x%xull" % sum(1 << i for i, q in enumerate(pads) if q[0] and group(q[1], q[0]) in kinds) for _, _, pads in KITPADS)
     out += ["// 1.0.15: the pads of each kit as Flair sees them, a bit for each: its kicks, its snares and claps, and all drums that an extra note may fall on.",
             "constexpr uint64_t kKicksOf[%d] = {%s};" % (len(KITPADS), masks("kick")), "constexpr uint64_t kSnaresOf[%d] = {%s};" % (len(KITPADS), masks("snare")),

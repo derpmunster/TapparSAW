@@ -799,15 +799,15 @@ HIT_AT = {}
 for fam in hits.FAMILIES:
     for i in range(len(fam[4])): HIT_AT[(fam[0], i)] = (len(HIT_AT), fam[2], i)
 def hitFamily(short, family, gains, role="hit", names=("Sub", "Low", "Mid", "High"), pan=(0, 0, 0, 0), **fx):
-    pads = []
-    for i, name in enumerate(("Root", "Fifth", "Octave", "Twelfth") if role == "tone" else names):
-        at, body, col = HIT_AT[(family, 0 if role == "tone" else i)]; of = lambda n: body[n][col] if isinstance(body[n], tuple) else body[n]
-        semis = (0, 7, 12, 19)[i] if role == "tone" else 0; title = short + " " + name; assert len(title) <= 23, title
+    pads = []; one = role == "tone" and names[0] == "Sub" # four notes of one hit; a tone with names of its own is four hits
+    for i, name in enumerate(("Root", "Fifth", "Octave", "Twelfth") if one else names):
+        at, body, col = HIT_AT[(family, 0 if one else i)]; of = lambda n: body[n][col] if isinstance(body[n], tuple) else body[n]
+        semis = (0, 7, 12, 19)[i] if one else 0; title = short + " " + name; assert len(title) <= 23, title
         layer = dict(model="hit", pitch=at, tune=of("hz") * 2 ** (semis / 12), decay=of("wallT"), tone=.5, snap=.5, body=.5, noise=.5, drive=.5, chr=.5, spread=.5, noiseRes=.5, velLevel=1, velTone=.5)
         pads.append((title, role, [layer], dict(fx, level=gains[i] if isinstance(gains, tuple) else gains, pan=pan[i])))
     return pads
 # Reverb size, decay, tone and every pad's send, in Room, Mix and Huge; then comp, glue and tape
-CINEMA = {"Cinematic Acoustic": (((.3, 1.7, .5, .3), (.5, 3.2, .47, .32), (.75, 5.5, .45, .42)), (0, 0, 0))}
+CINEMA = {name: (((.3, 1.7, .5, .3), (.5, 3.2, .47, .32), (.75, 5.5, .45, .42)), (0, 0, 0)) for name in ("Cinematic Acoustic", "Cinematic Synthetic")}
 KITS.append(("Cinematic Acoustic", 3, {}, sum([
     hitFamily("Taiko Ensemble", "Taiko Ensemble", (-1.5, -1.7, -1.4, -2.4)), hitFamily("Solo Giant Drum", "Solo Giant Drum", (-1, -1.5, -2.3, -2.4)),
     hitFamily("Concert Bass Drum", "Concert Bass Drum", (-1.5, -4.3, -2.4, -1.4)), hitFamily("Low Tom Ensemble", "Low Tom Ensemble", (.1, -.4, .3, .3)),
@@ -816,6 +816,15 @@ KITS.append(("Cinematic Acoustic", 3, {}, sum([
     hitFamily("Cymbal", "Cymbal Crash and Swell", (-9, -10.5, -10.1, -11.6), "cym", ("Crash Low", "Crash High", "Swell Long", "Swell Short")), hitFamily("Bowed Metal", "Bowed Metal", -12.1, "tone"),
     hitFamily("Low Piano Slam", "Low Piano String Slam", -3.8, "tone"), hitFamily("Snapped Strings", "Snapped String Ensemble", -4, "tone"), hitFamily("Tubular Bell", "Tubular Bell", -10.4, "tone"),
     hitFamily("Heavy Door", "Door and Container Slam", (-3.7, -4.3, -4.5, -3))], [])))
+# 26 Cinematic Synthetic (1.2.0; the owner: "What I am looking for is more Cyberpunk and Scifi"): booms, braams, impacts and transitions out of machines.
+# The last bank's sounds last a number of the song's beats: a riser, a fly-by and a reverse suck lead to a hit, a downlifter falls away from one.
+BEATS = ("1 Beat", "2 Beats", "1 Bar", "2 Bars")
+KITS.append(("Cinematic Synthetic", 3, {}, sum([
+    hitFamily("Pulse Boom", "Pulse Boom", .1, "tone"), hitFamily("Power Down", "Power Down", (-.7, -3.5, -3.8, -2.4)), hitFamily("Crushed Boom", "Crushed Boom", (0, -1.6, -2.2, -2.8)), hitFamily("Reactor Rumble", "Reactor Rumble", (.1, -2.3, -3.2, -2.9)),
+    hitFamily("Neon Brass", "Neon Brass", -4.4, "tone"), hitFamily("Android Braam", "Android Braam", -4.7, "tone"), hitFamily("Hologram Braam", "Hologram Braam", -2.6, "tone"), hitFamily("Glitch Braam", "Glitch Braam", -2.6, "tone"),
+    hitFamily("Digital Slam", "Digital Slam", (1, -.4, .1, .4)), hitFamily("Glitch Burst", "Glitch Burst", (-1.3, -.6, -2.4, -5.3)), hitFamily("Electric Discharge", "Electric Discharge", (.1, -.5, 0, .3)), hitFamily("Imploding Hit", "Imploding Hit", (1, -.6, -1.6, -2.8)),
+    hitFamily("Riser", "Riser", (1, 1, -1.5, -1.7), "tone", ("1 Bar", "2 Bars", "4 Bars", "8 Bars")), hitFamily("Downlifter", "Downlifter", (-1.3, -3.2, -4.2, -4.7), names=BEATS), hitFamily("Whoosh-By", "Whoosh-By", (-1.9, -4.5, -4.6, 1), names=BEATS),
+    hitFamily("Reverse Suck", "Reverse Suck", (-.1, -3.1, 1, 1), names=BEATS)], [])))
 
 # ---------------------------------------------------------------- writing
 ROLE_TARGET = {"riser": -24, "ride": -24, "kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -18.5, "ohat": -18, "cym": -19, "perc": -12, "fx": -13}

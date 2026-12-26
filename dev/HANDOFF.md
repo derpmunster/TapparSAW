@@ -2,7 +2,7 @@
 
 Read this first. It has how releases, builds and tests work here, and what 1.17 changed so far. How each older version came about, 1.4 to 1.16, is in `dev/HISTORY.md`, word for word as it was written then. The diaries with everything measured: `dev/LEDGER-113.md` (guitars), `dev/LEDGER-116.md` (guitars, basses, pianos), `dev/LEDGER-117.md` (1.17); the guitar engine: `dev/GUITAR.md`.
 
-**Now**: 1.18.0 is published (2026-12-25, tag `v1.18.0`, commit 86eef0a), a few hours after 1.17.0 (0dbcc4f). Work goes on on the same branch, `tapparsaw-1.17` (its name stays): the last part of this file.
+**Now**: 1.18.0 is published (2026-12-25, tag `v1.18.0`, commit 86eef0a), a few hours after 1.17.0 (0dbcc4f). 1.19.0 is made on the same branch, `tapparsaw-1.17` (its name stays), and is ready for its draft: the last part of this file.
 
 ## Where to read about what
 Search `dev/HISTORY.md` for the words on the right.
@@ -191,3 +191,11 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **Not tried in the real FL Studio**: all of the above. The owner has a project there named "tapparsawtest", first saved with 1.17.0: open it with each new version.
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The next version's reel is approved (2026-12-26)**: `tools/site_119.txt`, 24 sounds as unlike each other as possible (the owner: "impressive but unique and versatile sounds"). When the version number moves, set `FOR` and `REEL` in `dev/reel.sh` to it.
+
+## 1.19.0 (the owner's notes on 1.18.0 and new sounds, 2026-12-26)
+
+- **71 new sounds, 1,365 presets**: texts in `dev/run-117/*-one.txt` and `gallop-two.txt`, taken in with `dev/run-117/taken-119.txt` and `taken-119-two.txt`. Never run the older `taken.txt` or `tools/space_117.py` again. Last Tram Home (`dev/run-117/house-one.txt`) has no answer yet and is not in the presets.
+- **Ballad Grand**: steadier strings, the softer of two versions. Every older preset and project sounds the same (`bash dev/old.sh v1.18.0`: 1,295 the same to the sample).
+- **Window**: the first tab is Browser, a click plays C5 or C3 (`engine/Browse.h`), the character words have five colors by family and patterns an icon of their own, the first window on a 4K screen is a quarter larger, the envelope pictures bend while a curve is dragged, and the note in words follows automation.
+- **US English** wherever people read it. Parameter names, saved keys and the file `Favourites.txt` keep their spelling. Six presets were respelled; `engine/` finds them under the old names too.
+- **The guide's pictures**: `bash dev/pictures/guide.sh <folder>`, 25 s. Upload them to the guide's Artifact, then put each in its place.

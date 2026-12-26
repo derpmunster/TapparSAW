@@ -249,6 +249,8 @@ private:
         uint32_t h = mix(2166136261u, bits(shown[InsModel])); for (auto& q : kOsc) for (int p : {q.wave, q.pw, q.invert, q.voices}) if (p >= 0) h = mix(h, bits(shown[p]));
         h = mix(h, bits(shown[SeqOn])); h = mix(h, bits(shown[MMode])); for (int f = 0; f < kNumFx; ++f) h = mix(h, fxLit(f)); return mix(h, (int)past.empty() | (int)future.empty() << 1);
     }
+    uint32_t noteLook() const { return editing == VBrowse && tall ? (uint32_t)std::hash<std::wstring>()(noteNow()) : 0; }
+    Box noteBox() const { return {kHereX, 502, 296, 4 * 17}; } // the sound in words, at the right of the Browser page
     uint32_t hintLook() const { return hints || noting() || naming ? (uint32_t)std::hash<std::wstring>()(hintText()) : 0; }
     Box hintBox() const { return {16, low() - 23, W - 244, 20}; } // the buttons for the list and the keyboard sit at its end
     float meterLength(int k) const { return std::clamp(((meter[k] > 0 ? 20 * std::log10(meter[k]) : -60) + 48) / 48, 0.f, 1.f) * meterBox().w; }
@@ -315,6 +317,7 @@ private:
             if (looked.size() != ctls.size() || others() != seenOthers) return true;
             for (size_t i = 0; i < ctls.size(); ++i) if ((ctls[i].view == editing || ctls[i].view == VStrip) && lookOf((int)i) != looked[i]) { looked[i] = lookOf((int)i); hurt(reach(ctls[i])); }
             if (const uint32_t h = hintLook(); h != seenHint) { seenHint = h; hurt(hintBox()); }
+            if (const uint32_t n = noteLook(); n != seenNote) { seenNote = n; hurt(noteBox()); } // until 1.18 the note stood still while automation or a controller changed the effects it names
         }
         return c;
     }
@@ -2100,7 +2103,7 @@ private:
         all = false; damage.assign(1, {a.x / s, a.y / s, a.w / s, a.h / s}); draw(g); damage.swap(later);
     }
     void draw(Graphics& g) { // what is in `damage`, or everything
-        if (all) { looked.resize(ctls.size()); for (size_t i = 0; i < ctls.size(); ++i) looked[i] = lookOf((int)i); seenOthers = others(); seenHint = hintLook(); } // noted first, so that what changes meanwhile (a message whose time is up) comes with the next tick. For a part changed() has done it
+        if (all) { looked.resize(ctls.size()); for (size_t i = 0; i < ctls.size(); ++i) looked[i] = lookOf((int)i); seenOthers = others(); seenHint = hintLook(); seenNote = noteLook(); } // noted first, so that what changes meanwhile (a message whose time is up) comes with the next tick. For a part changed() has done it
         const bool inHead = inDamage({0, 0, W, kHead + 2}), inPage = inDamage({0, kTop, W, foot() - kTop}), inFoot = inDamage({0, foot(), W, low() - foot()}); // most of the time only the level meter moves, in the foot
         auto setup = [&](Graphics& t) { t.SetSmoothingMode(SmoothingModeAntiAlias); t.SetPixelOffsetMode(PixelOffsetModeHalf); t.SetTextRenderingHint(TextRenderingHintAntiAlias); t.ScaleTransform(scale(), scale()); };
         {
@@ -2132,13 +2135,13 @@ private:
             if (inDamage(meterBox())) for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, in the warning colour once it works
                 const float f = meterLength(k) / meterBox().w; const Box mb = meterBox(); const float x = mb.x, y = mb.y + 6.f * k, w = mb.w; SolidBrush tr(skin().track), lv(meter[k] >= 1 ? skin().warn : skin().lamp); g.FillRectangle(&tr, x, y, w, 4.f); g.FillRectangle(&lv, x, y, w * f, 4.f);
             }
-            if ((hints || noting() || naming) && inDamage(hintBox())) text(g, fit(hintText(), type::Body, hintBox().w), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
+            if ((hints || noting() || naming) && inDamage(hintBox())) text(g, fit(hintText(), type::Body, hintBox().w - 12), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
             if (inPage) { if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (editing == VBrowse) browserPage(g); else if (waveOpen()) editor(g); if (tall && editing == VSynth) curves(g); }
             if (isTyping && inDamage(typeBox)) fill(g, typeBox, skin().field);
             corner(g);
         }
     }
-    bool all = true, rest = false; /* more has changed than a Mac let through */ std::vector<Box> damage; std::vector<uint32_t> looked; uint32_t seenOthers = 0, seenHint = 0;
+    bool all = true, rest = false; /* more has changed than a Mac let through */ std::vector<Box> damage; std::vector<uint32_t> looked; uint32_t seenOthers = 0, seenHint = 0, seenNote = 0;
 
     int lfoTab = 0; bool soft = true; int heardCount = 0; uint32_t heardAt = 0;
     static constexpr int kBars = 32; float barHeight(int k) const { return std::min(1.f, std::sqrt((float)std::abs(spec[k + 1]) / 1.28f)); }

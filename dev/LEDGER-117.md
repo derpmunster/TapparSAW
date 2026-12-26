@@ -1017,3 +1017,10 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Tunnel Gallop, two new versions** (`gallop-two.txt`): punch saws, a wide layer over mono lows, the filter at 700 to 900 Hz with a third of the movement. On the listening page.
 - The three Parlor guitars had lost their tags with their old names: put back, with a line in `tools/tags_15.py`.
 - **Version 1.19.0** everywhere, and the approved reel (`tools/site_119.txt`) in `dev/reel.sh`.
+
+### 2026-12-26, 09:25 UTC and after: Tunnel Gallop, the guide, the last tests
+
+- **Tunnel Gallop**: the owner picked Wide. 71 new sounds, 1,365 presets.
+- **The guide**: 20 new pictures, the new sounds and counts, version 1.19, 86 pages as a PDF.
+- **Found by `paint.sh`, two faults in the window, both older than 1.19.** The note in words on the Browser page stood still while a host changed an effect it names (it is compared at every tick now, `noteLook` in `ui/Panel.cpp`). And the longest hints ran up to 10 points past the line's box and left a dot behind beside "Tall window" (they are cut 12 points sooner). After the repair: 1,931 looks at the pages and 16,000 random events, 0 failed.
+- **Checked**: `old.sh v1.18.0` 1,295 the same to the sample, 0 not; `hosts.sh` and `threads.sh` 0 failed.

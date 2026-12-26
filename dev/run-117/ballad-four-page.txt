@@ -1,0 +1,2 @@
+=Ballad Grand, only the ring gone|/tmp/work/b4/woody.wav;/tmp/work/b4/ringout.wav|Loud notes held long, then loud chords|Only the few high overtones that rang on longer than the note now fade with it. The stroke, the resonance and everything else are Woody's|Woody;Ring gone
+=A little more|/tmp/work/b4/ringout.wav;/tmp/work/b4/more.wav|The same notes, two amounts|The first is the one above. The second lets those overtones fade sooner still, and starts a little lower|Ring gone;Ring gone, more

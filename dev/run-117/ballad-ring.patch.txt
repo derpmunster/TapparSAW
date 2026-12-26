@@ -1,0 +1,17 @@
+--- engine/Piano.h	2026-12-24 05:30:48.653039050 +0000
++++ /tmp/work/proto/engine/Piano.h	2026-12-26 14:06:03.245929831 +0000
+@@ -167,6 +167,14 @@
+             others = m.n; for (int i = 0; i < std::min(parts, 12); ++i) m.add(r[i] * std::exp2((rng.bi() > 0 ? 1 : -1) * (.6f + 1.4f * std::fabs(rng.bi())) / 1200), g * a[i] * kOthers * res, 6.9f * .7f / tauA, rg, spot(in.hz * r[i])); }
+         // Strings that pull on each other give one key more than the next. A technician evens that out and leaves a little: a scale played evenly sounds even, with a shade of its own on every key.
+         const float evened = std::clamp(std::pow((float)(plain / std::max(loud, 1e-30)), .5f * kEven), .4f, 2.5f) * std::pow(10.f, (kGiven * given + K.give) / 20); for (int i = 0; i < m.n; ++i) m.re[i] *= evened, m.im[i] *= evened;
++        // No high overtone outlasts the note: those above 1.8 kHz that would still stand out a second after the stroke fade sooner, only they, and only by what they stand out.
++        static const float cap = getenv("CAP") ? (float)atof(getenv("CAP")) : 0, capAt = getenv("CAPAT") ? (float)atof(getenv("CAPAT")) : 1800;
++        if (cap > 0) {
++            float e[57] = {}, most = 0; auto which = [&](int i) { int h = 0; float d = 1; for (int q = 0; q < parts; ++q) if (const float x = std::fabs(m.ratio[i] / r[q] - 1); x < d) d = x, h = q; return h; }; auto left = [&](int i) { return (m.re[i] * m.re[i] + m.im[i] * m.im[i]) * std::exp(-2 * m.held[i]); };
++            int at[Modes::kMax]; for (int i = 0; i < m.n; ++i) if (left(i) > 0) e[at[i] = which(i)] += left(i); else at[i] = 0;
++            for (int q = 0; q < parts; ++q) if (in.hz * r[q] < capAt || !q) most = std::max(most, e[q]);
++            for (int i = 0; i < m.n; ++i) if (const int q = at[i]; q && in.hz * r[q] > capAt) { const float over = 10 * std::log10(std::max(e[q], 1e-30f) / most) + cap * std::min(1.f, std::log2(in.hz * r[q] / capAt) * 3); if (over > 0) { m.held[i] += over / 8.686f; m.gone[i] = std::max(m.gone[i], m.held[i]); } }
++        }
+         // The blow goes through the bridge into the soundboard and the case (1.16, measured under the notes of three grands and an upright): sixteen broad resonances, the same ones for every key, which ring for half a
+         // second, the low ones coming up over some hundredths. A low key sets the deep ones going, a high key the upper ones. Each key finds its own mix of them, and no two strokes find quite the same. Until 1.15 the
+         // knock was fifteen decibels louder and gone in a hundredth: a thump, not a piano.

@@ -30,7 +30,7 @@ inline const char* const kNoiseModeNames[kNumNoiseModes] = {"Low", "Band", "High
 // 1.0.15: how many of each list the window's knobs offer. The last ones are made and play, but they come to the window with their kits and not before.
 // A sound that has one shows it, with its own knobs. kNumModels and kNumNoiseModes offer them all
 constexpr int kModelsOffered = Hit + 1, kNoisesOffered = kNumNoiseModes;
-constexpr int kCymbalsMade = 53, kHitsMade = 58; // how many cymbals (Bronze.h) and hits (FactoryHits.h) there are, for loadKit. Voice.h checks it
+constexpr int kCymbalsMade = 53, kHitsMade = 71; // how many cymbals (Bronze.h) and hits (FactoryHits.h) there are, for loadKit. Voice.h checks it
 
 // One sound: what plays when a pad is hit within a velocity range. All values in real units.
 struct Sound {

@@ -149,6 +149,26 @@ family('Door and Container Slam', 'Steel', dict(STEEL, # a door as heavy as a ca
     clank=(4, 5, 6, 7), clankMs=(60, 52, 44, 36), box=(8, 8, 8, 7), boxHz=(4.4, 4, 3.4, 2.9), boxMs=(620, 500, 380, 280), late=(16, 14, 12, 12), falls=(-3, -3, -3, -4), fallsMs=(290, 245, 200, 165), rattle=(9, 10, 10, 10), rattleMs=(1300, 1100, 900, 700),
     boom=(1, -1, -3, -8), boomT=(1.9, 1.4, .7, .32), boomFast=(1, .75, .38, .18), rise=(.006, .004, .002, .001)))
 
+# ---- 1.2.0, Cinematic Synthetic, banks A and B (Sub Drop stands above: it was one of the five test families)
+SYNTH = dict(FAMILIES[4][2], crack=-14, crackMs=24, smack=-9, smackMs=80, thump=-8, thumpHz=1.6, thumpT=.3, stage=-9, wall=-27, wallT=4, own=-5, ownT=5, gap=3, gapMs=110, press=3, hot=3, punch=.6, scoop=-3, centre=-3)
+BLAST = dict(SYNTH, crack=-20, smack=-15, thump=-14, wall=-31, own=-4, attack=60, release=180, punch=.3, scoop=0)
+BRAAM = dict(kind=0, count=12, level=2, cents=9, below=0, above=-5, attack=.07, hold=1.05, ring=3.4, shut=2.6, open=48, opens=.12, closes=1.9, q=.75, track=.55, mouth1=0, gain1=0, mouth2=0, gain2=0, push=11, crook=.12, gap=0, top=11000, flutter=0, depth=0, uneven=0,
+    index=0, ratio=1, indexT=1, indexEnd=0, scoop=0, scoopT=.05, sway=.25, swayHz=.35, haze=.0008, buzz=0, bite=-2, biteHz=900, biteMs=120, breath=-60, sub=-12, sub2=-12, subT=3, subHold=.95, drive=.15, even=1)
+family('Sub Boom', 'Braam', dict(SYNTH, seed=161, hz=36.7081, crack=-16, smack=-7, thump=-2, thumpT=.36, stage=-8, wall=-25, wallTilt=-7, press=2, hot=2, own=-7
+), dict(BRAAM, kind=4, count=4, level=-14, cents=5, below=-60, above=-4, attack=.004, hold=.15, ring=2.6, shut=2, open=9, opens=.004, closes=.9, push=3, crook=.2, top=9000, track=.7, index=1.7, ratio=1, indexT=.5, indexEnd=.45, scoop=9, scoopT=.022, sway=.3, bite=0, biteHz=420, biteMs=130, sub=-2, sub2=-10, subT=4.6, subHold=.35, drive=.12, even=.2), pads=('',))
+family('Distorted Boom', 'Quake', dict(TAIKO_BODY, # a loudspeaker that gives up under a boom
+    seed=(171, 172, 173, 174), hz=(38, 58, 100, 190), size=(.75, .95, 1.15, 1.4), crack=(-7, -5, -4, -3), crackMs=(34, 30, 27, 24), smack=(0, 0, 0, 0), smackMs=(140, 115, 95, 75), land=0, thump=(-3, -3, -4, -5), thumpT=(.4, .32, .2, .12), stage=(-9, -9, -9, -8), wall=(-19, -19, -20, -21), wallT=(4, 3.5, 3, 2.5), own=-3, ownT=(3.6, 3.2, 2.7, 2.2), press=4, hot=(7, 7, 7.5, 8), centre=-2
+), dict(grit=(9, 9, 9, 9), gritT=(2.6, 2.2, 1.7, 1.2), open=(75, 58, 40, 26), shut=(2.5, 2.5, 2.2, 2), push=26, crook=.4, gap=.08, buzz=1, haze=(.12, .13, .16, .19), earth=-60, earthHz=1, earthT=1, waves=0, stones=-60, stonesHz=1000, stonesT=1,
+    knock=(11, 11, 11, 11), knockHz=(7, 6, 5, 4), knockMs=(150, 125, 95, 70), snap=(3, 5, 6, 7), boom=(1, 0, -1, -4), start=3, sink=5, boomT=(2.6, 2, 1.1, .55), boomFast=(1.5, 1.1, .6, .3), hold=(.12, .09, .06, .04), drive=(.45, .45, .4, .4), rise=(.003, .002, .0015, .001)))
+family('Seismic Rumble', 'Quake', dict(TAIKO_BODY, # the ground: a shock, then waves that come later and weaker, and what they shake loose
+    seed=(181, 182, 183, 184), hz=(33, 47, 82, 160), size=(.55, .7, .9, 1.2), crack=(-14, -12, -11, -10), crackMs=36, smack=(-4, -4, -4, -4), smackMs=(200, 170, 140, 110), land=(3, 2, 1.4, .8), thump=(-4, -4, -5, -6), thumpT=(.7, .55, .36, .2), stage=(-9, -9, -9, -8), wall=(-15, -15, -16, -17), wallTilt=-8, wallDrop=8, wallT=(6.5, 5.8, 4.8, 3.8), own=(0, 0, 0, 1), ownTilt=-1, ownT=(5.6, 5, 4.2, 3.4), gap=1.5, tailCut=(60, 70, 100, 170), press=2.5, hot=(3.5, 3.5, 4, 4.5), centre=-1
+), dict(grit=-60, gritT=1, open=8, shut=2, push=6, crook=0, gap=0, buzz=0, haze=0, earth=(9, 9, 9, 9), earthHz=(1.6, 1.5, 1.35, 1.2), earthT=(4.4, 3.8, 3, 2.3), waves=(9, 9, 8, 7), stones=(-6, -5, -4, -4), stonesHz=(700, 900, 1200, 1700), stonesT=(3, 2.6, 2, 1.5),
+    knock=(6, 6, 6, 6), knockHz=(5, 4.5, 4, 3.4), knockMs=(260, 220, 170, 120), snap=(-9, -7, -6, -5), boom=(1, 0, -2, -6), start=1.8, sink=6, boomT=(4.4, 3.6, 2, 1), boomFast=(2.6, 2.1, 1.2, .6), hold=(.3, .25, .15, .08), drive=.15, rise=(.016, .012, .007, .004)))
+family('Brass Braam', 'Braam', dict(BLAST, seed=191, hz=73.41619), dict(BRAAM, cents=7, opens=.2, open=40, scoop=-1.2, scoopT=.05, flutter=23, depth=.16, uneven=.5, mouth1=480, gain1=.9, mouth2=1300, gain2=1.3, breath=-22), pads=('',))
+family('Saw Braam', 'Braam', dict(BLAST, seed=192, hz=73.41619, stage=-12), dict(BRAAM, kind=1, count=16, cents=18, above=-2, attack=.02, opens=.03, open=95, closes=1.1, shut=3, push=5, crook=0, top=14000, sway=.5, hold=1.1, bite=0, biteHz=1400), pads=('',))
+family('FM Braam', 'Braam', dict(BLAST, seed=193, hz=73.41619), dict(BRAAM, kind=2, count=9, cents=5, above=-3, attack=.03, open=70, shut=5, closes=2.4, push=3, crook=.15, index=5.5, ratio=3.007, indexT=.6, indexEnd=1.3, top=11000, flutter=5.5, depth=.12, uneven=.4, bite=-1, biteHz=2200, biteMs=90, sway=.4), pads=('',))
+family('Broken Braam', 'Braam', dict(BLAST, seed=194, hz=73.41619, hot=5), dict(BRAAM, kind=3, count=6, cents=12, attack=.012, opens=.02, open=60, closes=2, push=24, crook=.9, gap=.3, buzz=2.2, top=6500, mouth1=950, gain1=2.6, mouth2=2700, gain2=2.4, flutter=16, depth=.85, uneven=1.4, haze=.002, bite=2, biteHz=1100, biteMs=150, drive=.35), pads=('',))
+
 HERE = os.path.dirname(os.path.abspath(__file__)); ENGINE = os.path.join(HERE, '..', 'engine')
 LEVELS = os.path.join(HERE, 'hit_levels.txt') # one line a pad, strength and note: name | velocity | note | top peak over out body, as dev/hitlevels.sh wrote them
 def levels(): # name -> note -> strength -> the five numbers
@@ -164,7 +184,7 @@ def fields(struct): # the order of the numbers is the order of their names in Hi
 def number(v): t = str(v) if isinstance(v, int) else '%.7g' % v; return t if isinstance(v, int) else (t if '.' in t or 'e' in t else t + '.') + 'f'
 def row(struct, values, pad, name): # one pad's numbers in the order of the struct; every name has to be there, and none too many
     order = fields(struct); assert sorted(order) == sorted(values), '%s: %s' % (name, sorted(set(order) ^ set(values)))
-    whole = ('seed', 'lead', 'row', 'little', 'count', 'modes', 'set'); pick = [values[n][pad] if isinstance(values[n], tuple) else values[n] for n in order]
+    whole = ('seed', 'lead', 'row', 'little', 'count', 'modes', 'set', 'kind', 'waves'); pick = [values[n][pad] if isinstance(values[n], tuple) else values[n] for n in order]
     return '{' + ', '.join(number(v if n in whole else float(v)) for n, v in zip(order, pick)) + '}'
 
 def write():
@@ -172,7 +192,7 @@ def write():
     for name, recipe, body, own, pads in FAMILIES:
         for i, size in enumerate(pads):
             full = (name + ' ' + size).strip(); rows.setdefault(recipe, []).append('    %s, // %s' % (row(recipe + 'Hit', own, i, full), full)); at = len(rows[recipe]) - 1
-            five = ', '.join('kHit%ss + %d' % (r, at) if r == recipe else 'nullptr' for r in ('Taiko', 'Slam', 'Gong', 'Drop', 'Bell', 'Kettle', 'Wood', 'Steel', 'Cymbal', 'Note'))
+            five = ', '.join('kHit%ss + %d' % (r, at) if r == recipe else 'nullptr' for r in ('Taiko', 'Slam', 'Gong', 'Drop', 'Bell', 'Kettle', 'Wood', 'Steel', 'Cymbal', 'Note', 'Braam', 'Quake'))
             notes = measured.get(full) or {0.: {v: [0] * 5 for v in STRENGTHS}} # not measured yet
             kinds.append('    {"%s", %s, %s, kHitLevels + %d, %d},' % (full, row('HitBody', body, i, full), five, len(desks), len(notes)))
             for note in sorted(notes): desks.append('    {%s, {%s}}, // %s' % (number(note), ', '.join('{' + ', '.join(number(float(x)) for x in notes[note][v]) + '}' for v in STRENGTHS), full))

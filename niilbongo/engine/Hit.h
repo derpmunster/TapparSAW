@@ -9,6 +9,7 @@
 //   strokes  short bursts of noise: sticks, skins, what shakes along
 //   booms    the sub, tones that fall in pitch. They go past the desk, so nothing presses or distorts them
 //   saws     a growl on the first boom's pitch
+//   horn     up to sixteen saws, or sines that bend each other, through one filter that opens and shuts, a mouth, and a loudspeaker that can be torn
 //   cymbals  up to two banks of Bronze.h
 //   tail     every 21 ms the hit listens to itself, and what it hears goes on sounding as noise of the same colour, every note at its own
 //            rate of fall. Behind it stands a wall of plain noise
@@ -83,7 +84,7 @@ public:
     // ---- a strike: begin(), the parts, then strike()
     void begin(uint32_t fixed, Rng& each) {
         own.s = fixed * 2654435761u | 1; for (int i = 0; i < 8; ++i) own.next(); luck = &each; wander = each.s;
-        melt = {}; fours = melts = laneCount = boomCount = sawCount = tapCount = cymbals = crowded = 0; now = 0; pos = kStep; hopAt = 0; frames = 0; lowEdge = 0; zones = 0; ownOn = false; listening = true;
+        melt = {}; fours = melts = laneCount = boomCount = sawCount = tapCount = cymbals = crowded = reeds = 0; now = 0; pos = kStep; hopAt = 0; frames = 0; lowEdge = 0; zones = 0; ownOn = false; listening = true;
         for (auto& e : ear) for (auto& s : e) std::fill(s, s + kStep + kEars, 0.f); std::fill(line.begin(), line.end(), 0.f); lineAt = kReach; std::fill(heardLately.begin(), heardLately.end(), 0.f);
         for (auto& t : tail) std::fill(t.begin(), t.end(), 0.f); std::fill(level1.begin(), level1.end(), 0.f); std::fill(level2.begin(), level2.end(), 0.f);
         for (int i = 0; i < kTaps; ++i) tap[i] = kReach - kStep, tapK[i] = tapL[i] = tapR[i] = tapZ[i] = 0;
@@ -123,6 +124,22 @@ public:
         if (sawCount == kSaws) return; const int g = sawCount >> 2, i = sawCount++ & 3; Saw4& w = saws[g]; if (i == 0) { std::memset((void*)&w, 0, sizeof w); w.f0 = lp0 - lp1; w.f1 = lp1; w.sink = std::exp(-kStep / (lpTime * sr)); w.q = q; w.env = 1; w.envK = std::exp(-6.908f / (t60 * sr)); w.rise = 1; w.riseK = std::exp(-1 / (attack * sr)); w.push = 1 + drive * drive * 12; }
         w.by[i] = times_ * (1 + detune); w.x[i] = .37f * pan + .5f; w.l[i] = std::cos((pan + 1) * .785398f) * level; w.r[i] = std::sin((pan + 1) * .785398f) * level;
     }
+    struct Horn { // everything that holds a note: braams, and the grit of a boom
+        float attack = .05f, hold = 1, t60 = 2;                             // s
+        float shut = 200, open = 2000, opens = .1f, closes = 1, q = .7f;    // the filter goes from shut to open (Hz) and back (s)
+        float mouth1 = 0, gain1 = 0, mouth2 = 0, gain2 = 0;                 // two bands that stand out (Hz, how many times as loud)
+        float push = 0, crook = 0, gap = 0, top = 12000;                    // the loudspeaker: dB into it, how lopsided, how much is lost around nothing (a torn cone), and where it ends
+        float flutter = 0, depth = 0, uneven = 0;                           // the lips or the motor: Hz, how deep, how restless
+        float index = 0, ratio = 1, indexT = 1, indexEnd = 0;               // sines that bend: how far, by what, and how soon they calm down
+        float scoop = 0, scoopT = .05f;                                     // semitones off its note at first
+        float sway = 0, swayHz = .2f;                                       // the filter never stands still: octaves, and how fast
+        float haze = 0, hazeHz = 30;                                        // how far a pitch wanders (share of itself), and how fast: enough of it and no note is left
+        float bottom = 34;                                                  // Hz: what lies under it belongs to the sub, or the two would come and go against each other
+        float buzz = 0, level = 1;                                          // noise that only sounds while the cone is far out
+    };
+    void horn(const Horn& h) { horned = h; reeds = 0; std::fill(hornF, hornF + 16, Svf{}); hornLast[0] = hornLast[1] = 0; hornRoot[0] = hornRoot[1] = 1; hornAmp = 0; hornShake = 0; hornTurn = own.next() * 3.14159f; hornSway = luck->next() * 3.14159f; hornRest = false; }
+    void reed(float hz, float level, float pan) { // one more of them
+        if (reeds == kReeds) return; const int i = reeds++; reedHz[i] = hz / sr; reedX[i] = .5f + .5f * own.next(); reedM[i] = .5f + .5f * own.next(); reedOff[i] = 0; reedL[i] = std::cos((pan + 1) * .785398f) * 1.41421f * level; reedR[i] = std::sin((pan + 1) * .785398f) * 1.41421f * level; for (int k = reeds; k < kReeds; ++k) reedHz[k] = reedX[k] = reedM[k] = reedOff[k] = reedL[k] = reedR[k] = 0; }
     void sawHaze(float amount, float hz) { sawHazy = amount; for (int g = 0; g < 2; ++g) sawMelt[g] = -1; if (amount > 0) for (int i = 0; i < sawCount; ++i) { if ((melts & 3) && (i & 3) == 0) melts = (melts + 3) & ~3; const int m = addMelt(hz, 0, 1, 0); if ((i & 3) == 0) sawMelt[i >> 2] = m; } }
     void bronze(const BronzeKind& kind, float level, Rng& each, float width = 1) { // one of Bronze.h's cymbals, made to order. The same plate again needs no building
         const int c = cymbals++; if (std::memcmp((const void*)&plate[c], (const void*)&kind, sizeof kind)) { plate[c] = kind; cymbal[c].forget(); } cymbalLevel[c] = level; BronzeHit hit; hit.width = std::clamp(width, 0.f, 1.f); cymbal[c].start(plate[c], hit, each); }
@@ -157,6 +174,7 @@ public:
         for (int i = 0; i < fours; ++i) { const Four& f = four[i]; for (int k = 0; k < 4; ++k) if (f.amp[k] > 0) { const float lasts = .5f / f.fall[k]; sum += f.amp[k] * f.amp[k] * heardOf(f.w[k] * sr / (f.deep ? 4 * kTau : kTau)) * lasts / (lasts + slow); } }
         for (int i = 0; i < laneCount; ++i) { const Lane& l = lane[i]; if (l.top) continue; const float hz = std::sqrt(l.hz * l.hz2), lasts = l.ms * .001f * sr / 13.8f; sum += (l.l * l.l + l.r * l.r) * std::min(.33f, 1.05f * hz / (l.q * sr)) * heardOf(hz) * lasts / (lasts + slow); }
         for (int i = 0; i < sawCount; ++i) { const Saw4& w = saws[i >> 2]; sum += .55f * (w.l[i & 3] * w.l[i & 3] + w.r[i & 3] * w.r[i & 3]); }
+        if (reeds) { float all = 0; for (int i = 0; i < reeds; ++i) all += reedL[i] * reedL[i] + reedR[i] * reedR[i]; sum += .5f * all * horned.level * horned.level; }
         for (int c = 0; c < cymbals; ++c) sum += kCymbal * cymbalLevel[c] * cymbalLevel[c];
         return 10 * std::log10(sum) + .5f * d.punch;
     }
@@ -178,7 +196,7 @@ public:
     float rate() const { return sr; }
 
 private:
-    static constexpr int kFours = 224, kPlaces = 11, kMelts = 48, kLanes = 96, kBooms = 8, kSaws = 8, kTaps = 24, kZones = 32, kEars = 24, kReach = 8192, kPending = kLanes, kQuarter = kStep / 4, kDeepLine = 3 + 2 * kQuarter + kEars / 4; static constexpr float kDeep = .058f, kCymbal = .06f; // tones under 2.8 kHz are worked out at a quarter of the rate
+    static constexpr int kFours = 224, kPlaces = 11, kMelts = 48, kLanes = 96, kBooms = 8, kSaws = 8, kTaps = 24, kZones = 32, kEars = 24, kReach = 8192, kReeds = 16, kPending = kLanes, kQuarter = kStep / 4, kDeepLine = 3 + 2 * kQuarter + kEars / 4; static constexpr float kDeep = .058f, kCymbal = .06f; // tones under 2.8 kHz are worked out at a quarter of the rate
     struct Four { float s[4], c[4], r[4], i[4], w[4], amp[4], fall[4], bend, bendK; int melt, wait, place, rest; bool deep; }; // four tones of one bank: where they are, and how far they turn (and fall) in a sample
     struct Way { float amount, ms, wide, even; };
     struct Lane { float at, hz, hz2, sweepMs, q, attack, ms, l, r; bool top; };
@@ -277,6 +295,30 @@ private:
         if (!any) { sawCount = 0; return; }
         alignas(16) float a[kStep] = {}, b[kStep] = {}; addFours(a, l); addFours(b, r); sawCut[0].run(a, kStep); sawCut[1].run(a, kStep); sawCut[2].run(b, kStep); sawCut[3].run(b, kStep); add(L, a, 1); add(R, b, 1);
     }
+    static F4 wave4(F4 x) { // sin(2 pi x)
+        const F4 y = x - whole4(x), a = engine::abs4(y), z = pickPositive(a - F4(.25f), F4(.5f) - a, a), u = pickPositive(y, z, F4(0.f) - z) * F4(kTau), q = u * u; return u * (F4(1.f) + q * (F4(-.16666667f) + q * (F4(.0083333f) + q * (F4(-.00019841f) + q * F4(.0000026f)))));
+    }
+    void horns(float* L, float* R) {
+        const Horn& h = horned; const float t = now / sr, rise = 1 - std::exp(-t * t / (.36f * h.attack * h.attack + 1e-9f)), after = std::max(0.f, t - h.attack - h.hold), env = rise * std::exp(-6.908f * after / h.t60 * (after < .15f ? after / .15f : 1.f)); if (after > 0 && env < 3e-5f) { hornRest = true; return; }
+        const float dt = kStep / sr, wide = 1 - std::exp(-kTau * h.hazeHz * dt), bend = std::exp2(h.scoop / 12 * std::exp(-t / h.scoopT)); alignas(16) float step_[kReeds], mod[kReeds];
+        for (int i = 0; i < reeds; ++i) { reedOff[i] += wide * (luck->next() - reedOff[i]); step_[i] = std::min(.45f, reedHz[i] * bend * (1 + h.haze * reedOff[i] / std::sqrt(wide + 1e-6f))); mod[i] = step_[i] * h.ratio; } for (int i = reeds; i < ((reeds + 3) & ~3); ++i) step_[i] = mod[i] = 0;
+        alignas(16) float l[4 * kStep] = {}, r[4 * kStep] = {}, a[kStep] = {}, b[kStep] = {}; const F4 one(1.f), zero(0.f); const float index = (h.indexEnd + (h.index - h.indexEnd) * std::exp(-t / h.indexT)) / kTau;
+        for (int g = 0; g < reeds; g += 4) { F4 x = F4::load(reedX + g), m = F4::load(reedM + g); const F4 d = F4::load(step_ + g), dm = F4::load(mod + g), gl = F4::load(reedL + g), gr = F4::load(reedR + g);
+            if (h.index <= 0) { const F4 sharp = one / max4(d, F4(1e-5f)); for (int i = 0; i < 4 * kStep; i += 4) { x = x + d; x = x - pickPositive(x - one, one, zero); const F4 p = max4(zero, one - x * sharp), q = max4(zero, one - (one - x) * sharp), y = x + x - one + p * p - q * q; (F4::load(l + i) + y * gl).store(l + i); (F4::load(r + i) + y * gr).store(r + i); } }
+            else { const F4 by(index); for (int i = 0; i < 4 * kStep; i += 4) { x = x + d; x = x - pickPositive(x - one, one, zero); m = m + dm; m = m - pickPositive(m - one, one, zero); const F4 y = wave4(x + by * wave4(m)); (F4::load(l + i) + y * gl).store(l + i); (F4::load(r + i) + y * gr).store(r + i); } m.store(reedM + g); }
+            x.store(reedX + g); }
+        addFours(a, l); addFours(b, r);
+        hornShake += .06f * (luck->next() - hornShake); hornTurn += kTau * h.flutter * dt * (1 + 3 * h.uneven * hornShake); if (hornTurn > 100) hornTurn -= kTau * 16; const float beat = .5f - .5f * std::cos(hornTurn), amp = env * (1 - h.depth * beat);
+        const float opened = (1 - std::exp(-t / h.opens)) * std::exp(-std::max(0.f, t - h.opens) / h.closes), swing = h.sway * std::sin(kTau * h.swayHz * t + hornSway) * std::min(1.f, t), hz = std::min(.42f * sr, h.shut * std::pow(h.open / h.shut, opened) * std::exp2(swing - .5f * h.depth * beat));
+        const float in = std::pow(10.f, h.push / 20), out_ = h.level * (h.push > 0 ? std::sqrt(1 + in * in) / in : 1 / in); float* v[2] = {a, b};
+        for (int c = 0; c < 2; ++c) { float* x = v[c]; Svf* f = hornF + 8 * c; f[0].tune(hz, .6f, sr); f[1].tune(hz, h.q, sr); f[2].tune(std::max(40.f, h.mouth1), 3, sr); f[3].tune(std::max(40.f, h.mouth2), 4, sr); f[4].tune(std::min(.42f * sr, h.top), .7f, sr); f[5].tune(1800, .8f, sr); f[6].tune(h.bottom, .54f, sr); f[7].tune(h.bottom, 1.31f, sr); const float was = hornAmp, up_ = (amp - was) / kStep;
+            for (int i = 0; i < kStep; ++i) { const float y = f[1].low(f[0].low(x[i])); x[i] = (y + h.gain1 * f[2].bandpass(y) + h.gain2 * f[3].bandpass(y)) * (was + up_ * (i + 1)); }
+            if (h.gap > 0) for (int i = 0; i < kStep; ++i) x[i] -= h.gap * std::tanh(x[i] / h.gap); // the cone only moves once it is pushed hard enough
+            if (h.crook != 0) for (int i = 0; i < kStep; ++i) x[i] += h.crook * x[i] * x[i];
+            if (h.buzz > 0) { const float* z = random(kStep); for (int i = 0; i < kStep; ++i) { const float far_ = std::max(0.f, x[i] - .35f); x[i] += h.buzz * std::min(1.f, 2 * far_) * f[5].high(z[i]); } }
+            clip(x, hornLast[c], hornRoot[c], in, out_); for (int i = 0; i < kStep; ++i) x[i] = f[4].low(f[7].high(f[6].high(x[i]))); }
+        hornAmp = amp; add(L, a, 1); add(R, b, 1);
+    }
     void listen() { // what sounded in the last two hops, split into its notes: each of them holds the tail up where it is louder than what is left there
         const bool first = frames == 2; for (int i = 0; i < kFrame; ++i) { re[i] = heardLately[first ? (i + kHop) & (kFrame - 1) : i] * arch[i] * (first && i >= kHop ? 0.f : 1.f); im[i] = 0; } // the first look has only one hop to look at
         fft->inverse(re.data(), im.data()); double sum = 0; upTo[0] = upTo[1] = 0; const float ws = 2.f / kFrame;
@@ -316,7 +358,7 @@ private:
         float in = 1, by = 0; if (crowded) { int here = 0; for (int i = 0; i < crowded; ++i) here += crowdAt[i] * sr < now + kStep; in = crowdNow; crowdNow += (std::sqrt((float)here / crowded) - crowdNow) * .3f; by = (crowdNow - in) / kStep; }
         for (int c = 0; c < cymbals; ++c) { float g = cymbalLevel[c] * in; const float up_ = cymbalLevel[c] * by; for (int i = 0; i < kStep; ++i, g += up_) { float a, b; cymbal[c].get(a, b); l[i] += g * a; r[i] += g * b; } }
         for (int i = 0; i < kStep; ++i) mono[i] = .5f * (l[i] + r[i]);
-        const float *tl = ear[1][0], *tr = ear[1][1]; for (int i = 0; i < kStep; ++i) { l[i] += tl[i]; r[i] += tr[i]; } if (listening) { float* h = heardLately.data() + kHop + hopAt; for (int i = 0; i < kStep; ++i) h[i] = .5f * (l[i] + r[i]); }
+        const float *tl = ear[1][0], *tr = ear[1][1]; for (int i = 0; i < kStep; ++i) { l[i] += tl[i]; r[i] += tr[i]; } if (reeds && !hornRest) horns(l, r); if (listening) { float* h = heardLately.data() + kHop + hopAt; for (int i = 0; i < kStep; ++i) h[i] = .5f * (l[i] + r[i]); }
         if (tapCount) echoes(mono, l, r); // a steady note's echoes would comb it, some semitones loud and others gone: the strike's are enough, so the solid tones have none
         { const float g0 = 1 + punch, g1 = 1 + punch * punchK; punch *= punchK; float g = g0; const float by = (g1 - g0) / kStep; for (int i = 0; i < kStep; ++i, g += by) { l[i] *= g; r[i] *= g; } }
         { const float *a = tail[0].data() + hopAt, *b = tail[1].data() + hopAt; const float t0 = now * gapK, t1 = (now + kStep) * gapK; if (gapBy != 0 && t0 < 3.5f) { float g = 1 - gapBy * std::exp(-t0 * t0); const float by = (1 - gapBy * std::exp(-t1 * t1) - g) / kStep; for (int i = 0; i < kStep; ++i, g += by) { l[i] += g * a[i]; r[i] += g * b[i]; } } else for (int i = 0; i < kStep; ++i) { l[i] += a[i]; r[i] += b[i]; } }
@@ -370,6 +412,7 @@ private:
     Lane lane[kPending] = {}; int laneCount = 0, noises = 0, topped = 0; Noise4 noise4[kLanes / 4 + 2] = {};
     Boom booms[kBooms] = {}; Low4 low[kBooms / 4] = {}; int boomCount = 0; float sub[kStep] = {}, sawFrom = 0, sawTo = 0, sawHazy = 0; Saw4 saws[kSaws / 4] = {}; int sawCount = 0, sawMelt[2] = {-1, -1}; Fast2 sawCut[4];
     BronzeBank cymbal[2]; BronzeKind plate[2] = {}; float cymbalLevel[2] = {}; int cymbals = 0, crowded = 0; float crowdAt[16] = {}, crowdNow = 0;
+    Horn horned; int reeds = 0; alignas(16) float reedHz[kReeds] = {}, reedX[kReeds] = {}, reedM[kReeds] = {}, reedOff[kReeds] = {}, reedL[kReeds] = {}, reedR[kReeds] = {}; Svf hornF[16]; float hornLast[2] = {}, hornRoot[2] = {1, 1}, hornShake = 0, hornTurn = 0, hornSway = 0, hornAmp = 0; bool hornRest = false;
     int tapCount = 0, tap[kTaps] = {}, lineAt = kReach; alignas(16) float tapK[kTaps] = {}, tapL[kTaps] = {}, tapR[kTaps] = {}, tapZ[kTaps] = {}; Fast2 stageCut[2]; int quiet = 0; std::vector<float> line;
     Zone zone[kZones] = {}; int zones = 0; bool ownOn = false, listening = true; float ownColour = .5f, slowShare = .1f, middle = 1, gapBy = 0, gapK = 0; std::vector<float> fall1, fall2, share, level1, level2, cut, apart, power, re, im, arch, heardLately, tail[2], e2, p[4]; std::vector<double> upTo;
     Desk desk; Level at; Fast2 split[2], rumble[2], dark[2], side[3], mid, floor; float press = 0, gain = 1, limit = 1, squeeze = 0, upK = 0, downK = 0, hot = 1, back = 1, finHot = 1, finBack = 1, lastL = 0, lastR = 0, lastS[2] = {1, 1}, finL = 0, finR = 0, finS[2] = {1, 1}, punch = 0, punchK = 0, wideBy = 0;

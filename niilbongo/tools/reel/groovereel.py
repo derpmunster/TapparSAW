@@ -22,7 +22,8 @@ def rings(x, n, last): # how long what sounds at n goes on (until it is 40 dB un
     return (end, .3) if last or end < MOST else (MOST - 1.2, 1.2) # a long crash is let go over its last second: only the reel's last one rings all the way
 
 out, lines, t = [], [], 0.0
-ts = lambda t: "%d:%04.1f" % (int(t) // 60, t % 60)
+ts = lambda t: "%d:%04.1f" % (int(round(t * 10)) // 600, int(round(t * 10)) % 600 / 10) # rounded first: never 3:60.0
+
 for r, line in zip(rows, got):
     print(line); f = r["spec"].split("@")[0].split(":"); song = [int(x.split("/")[1].rstrip("!")) for x in f[1].split(",")] if "," in f[1] else [] # a song: the bars of its sections
     i, length = int(line.split()[0]), float(line.split()[1]); n = int(round(length * sr)); bars = sum(song) or int(f[3]); bar = length / bars

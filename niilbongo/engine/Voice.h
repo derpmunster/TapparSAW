@@ -99,6 +99,11 @@ private:
     std::vector<float> re, im, acc; std::vector<P> part;
 };
 
+// 1.2.0: how many of the song's beats a layer takes, if it is a riser, a downlifter, a fly-by or a reverse suck; 0 for every other sound
+inline float beatsOf(const Sound& s) {
+    if ((int)std::lround(s.model) != Hit) return 0; const HitKind& kind = kHits[std::clamp((int)std::lround(s.pitch), 0, kHitCount - 1)];
+    return kind.future ? std::fabs(kind.future->beats) * onTheBeat(std::clamp(s.decay / kind.length(), .02f, 8.f)) : 0; }
+inline float beatsLong(const Sound& s) { const float b = beatsOf(s); if (b == 0) return 0; const FutureHit& f = *kHits[std::clamp((int)std::lround(s.pitch), 0, kHitCount - 1)].future; return f.beats > 0 && f.fadeT > .15f ? 2 * b : b; } // with the way a fly-by takes to go again
 // 1.1.0: a layer that plays a cinematic hit as it was made, `semitones` above its own pitch. Its knobs stand in the middle
 inline Sound hitSound(int which, float semitones = 0) {
     const HitKind& kind = kHits[std::clamp(which, 0, kHitCount - 1)]; Sound s; s.model = Hit; s.pitch = (float)(&kind - kHits); s.tune = kind.body.hz * std::exp2(semitones / 12); s.decay = kind.length();

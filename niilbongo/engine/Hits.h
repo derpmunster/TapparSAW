@@ -215,6 +215,8 @@ struct FutureHit { // 1.2.0: impacts out of a machine that breaks, and whatever 
 };
 
 struct HitLevels { float note; struct { float top, peak, over, out, body; } at[4]; }; // what the desk is set to at that note, at the strengths 1, .75, .5 and .25, see dev/hitlevels.cpp
+inline float onTheBeat(float length) { // the part of its length that such a hit takes: the nearest of these
+    static constexpr float kSteps[9] = {.125f, .25f, .5f, .75f, 1, 1.5f, 2, 3, 4}; float times = 1; for (float x : kSteps) if (std::fabs(std::log2(length / x)) < std::fabs(std::log2(length / times))) times = x; return times; }
 struct HitKind { const char* name; HitBody body; const TaikoHit* taiko; const SlamHit* slam; const GongHit* gong; const DropHit* drop; const BellHit* bell; const KettleHit* kettle; const WoodHit* wood; const SteelHit* steel; const CymbalHit* cymbal; const NoteHit* note; const BraamHit* braam; const QuakeHit* quake; const FutureHit* future; const HitLevels* levels; int notes; // one of the thirteen says which recipe it follows
     bool tonal() const { return bell || kettle || note || braam || (future && future->tuned); }
     int players() const { return taiko ? taiko->lead + taiko->row + taiko->little : slam ? 7 : gong ? 1 : drop ? 4 : kettle ? kettle->count : wood ? wood->count : steel ? steel->count : cymbal ? 2 : note ? note->count : braam ? braam->count : quake ? 1 : future ? future->count : 5; }
@@ -560,7 +562,7 @@ private:
     // ---- Digital Slam to Reverse Suck: what a machine does when it breaks, and what leads to a hit or away from it
     void future(FutureHit p) {
         p.turn(q); p.soften(soft); const bool struck = p.boom > -40 || p.snap > -40; if (struck || !p.tuned) melting(std::min(60.f, hz) * 1.3f); if (struck) front(hz);
-        static constexpr float kSteps[9] = {.125f, .25f, .5f, .75f, 1, 1.5f, 2, 3, 4}; float times = 1; for (float x : kSteps) if (std::fabs(std::log2(q.length / x)) < std::fabs(std::log2(q.length / times))) times = x; // longer or shorter, it stays on the beat
+        const float times = onTheBeat(q.length); // longer or shorter, it stays on the beat
         const float pace = p.beats ? 2 * q.beat * times : 1.f, end = std::max(0.f, p.beats) * q.beat * times, fade = p.fadeT < .15f ? p.fadeT : p.fadeT * pace; p.airFallT *= pace; p.diveT *= pace; p.gateT *= pace; // written down at 120 beats a minute
         s.due = end + .05f; HitSound::Climb climb{end, p.from, p.shape}; HitSound::Cut cut{p.cut, q.beat, std::max(1, p.cuts), std::max(1, p.cutFast)};
         if (p.air > -40) { HitSound::Wind w; w.climb = climb; w.cut = cut; w.after = fade; w.level = db(p.air); w.hz0 = p.airFrom; w.hz1 = p.airTo; w.bend = p.airBend; w.q = p.airQ; w.fallTo = p.airFall; w.fallT = p.airFallT; w.pan0 = stand(-p.pan); w.pan1 = stand(p.pan); w.width = std::min(1.f, p.width * stand(1)); s.wind(w);

@@ -1,6 +1,6 @@
 """The pictures in the user's guide, taken from the plugin's own window. Build the DLL first (bash niilbongo/dev-test.sh), then
     python3 niilbongo/dev/guidepics.py /tmp/guidepics
-writes 1-window, 2-stickers, 3-aggro, 4-sound, 5-touch, 6-flair, 7-looks and 8-cinematic as PNG files. They are uploaded to the online guide by
+writes 1-window, 2-stickers, 3-aggro, 4-sound, 5-touch, 6-flair, 7-looks, 8-cinematic and 9-synthetic as PNG files. They are uploaded to the online guide by
 hand; dev/HANDOFF.md says where each one goes. Everything is taken at 200 %, so the pictures stay sharp in print."""
 import shlex, subprocess, sys
 from pathlib import Path
@@ -27,7 +27,8 @@ shots(0, f'{HOUSE} move 682 328 shot gwin '                              # over 
          f'{TOUCH} {AWAY} shot gtouch {FLAIR} click 540 175 {AWAY} shot gflair')
 shots(0, 'click 460 32 ' * 13 + f'pump 400 click 302 458 pump 1500 {SOUND} {AWAY} shot gsound')  # GM Acoustic, whose snare has two layers
 shots(0, 'kit 0 rename 21 "My sound" shot gsta click 80 567 pump 200 shot gstb')         # banks A and B, with one pad renamed as a user might
-shots(0, f'click 212 32 pump 600 click 80 567 pump 200 click 70 473 pump 1500 {QUICK} {AWAY} shot gcin')  # the last kit in the menu, its bank B
+shots(0, f'click 212 32 pump 600 click 212 32 pump 600 click 80 567 pump 200 click 70 473 pump 1500 {QUICK} {AWAY} shot gcin')  # the last kit but one in the menu, its bank B
+shots(0, f'click 212 32 pump 600 click 165 567 pump 200 click 185 473 pump 1500 {QUICK} {AWAY} shot gsyn')  # the last kit in the menu, its bank D
 
 # 1. The whole window, its four areas numbered in the margins.
 win = shot('gwin'); m = 42; page = Image.new('RGBA', (win.width + 2 * m * S, win.height), (0, 0, 0, 0)); page.paste(win, (m * S, 0)); d = ImageDraw.Draw(page)
@@ -63,3 +64,6 @@ save(row, '7-looks')
 
 # 8. The cinematic kit on the Quick page, its bank with the timpani.
 save(shot('gcin'), '8-cinematic')
+
+# 9. The synthetic one, its bank with the risers.
+save(shot('gsyn'), '9-synthetic')

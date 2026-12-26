@@ -823,7 +823,7 @@ KITS.append(("Cinematic Synthetic", 3, {}, sum([
     hitFamily("Pulse Boom", "Pulse Boom", .1, "tone"), hitFamily("Power Down", "Power Down", (-.7, -3.5, -3.8, -2.4)), hitFamily("Crushed Boom", "Crushed Boom", (0, -1.6, -2.2, -2.8)), hitFamily("Reactor Rumble", "Reactor Rumble", (.1, -2.3, -3.2, -2.9)),
     hitFamily("Neon Brass", "Neon Brass", -4.4, "tone"), hitFamily("Android Braam", "Android Braam", -4.7, "tone"), hitFamily("Hologram Braam", "Hologram Braam", -2.6, "tone"), hitFamily("Glitch Braam", "Glitch Braam", -2.6, "tone"),
     hitFamily("Digital Slam", "Digital Slam", (1, -.4, .1, .4)), hitFamily("Glitch Burst", "Glitch Burst", (-1.3, -.6, -2.4, -5.3)), hitFamily("Electric Discharge", "Electric Discharge", (.1, -.5, 0, .3)), hitFamily("Imploding Hit", "Imploding Hit", (1, -.6, -1.6, -2.8)),
-    hitFamily("Riser", "Riser", (1, 1, -1.5, -1.7), "tone", ("1 Bar", "2 Bars", "4 Bars", "8 Bars")), hitFamily("Downlifter", "Downlifter", (-1.3, -3.2, -4.2, -4.7), names=BEATS), hitFamily("Whoosh-By", "Whoosh-By", (-1.9, -4.5, -4.6, 1), names=BEATS),
+    hitFamily("Riser", "Riser", (1, 1, -1.5, -1.7), "tone", ("1 Bar", "2 Bars", "4 Bars", "8 Bars"), group=1), hitFamily("Downlifter", "Downlifter", (-1.3, -3.2, -4.2, -4.7), names=BEATS), hitFamily("Whoosh-By", "Whoosh-By", (-1.9, -4.5, -4.6, 1), names=BEATS),
     hitFamily("Reverse Suck", "Reverse Suck", (-.1, -3.1, 1, 1), names=BEATS)], [])))
 
 # ---------------------------------------------------------------- writing

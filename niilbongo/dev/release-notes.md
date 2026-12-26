@@ -1,17 +1,13 @@
 NiilBongo @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
-**New since 1.0.15**
-- **Cinematic Acoustic, a new kit:** 64 big hits in 16 families, from taiko ensembles and timpani to struck steel, low piano and heavy doors, with 16 grooves. It opens in a hall of its own, and the Quick page has knobs made for hits.
-- **Tech DnB, a new kit:** the synthetic sister of the DnB kit, with nine synth toms and a short, dry snare. It plays all DnB grooves.
-- **Jazz brushes made anew:** one brush stays on the head and moves on while the other taps, flicks and slaps. A note's length is the length of the stroke, its velocity the pressure. Sixty new brush grooves.
-- **The acoustic kits:** new snares, kicks, foot hats and rim shot, and a hand on the hats and rides that leans and breathes. Their grooves are eight bars long now.
-- **Grooves:** 174 new variations, and 25 with machine-gun snare rolls for DnB and drill, as the climax of the fourth bar. DnB Valley Stepper and DnB Minimal have real hats, and Trap UK Drill has a new main groove. Snare rolls are played by two hands now, also in the older DnB, Jungle, Trap, Breakbeat and Orchestral grooves.
-- **Multitrack kits:** every kit is in the kit menu a second time, spread out on eight mixer tracks: kicks, snares, claps, toms, hats, cymbals, percussion and hits. Percussion and cinematic kits have groups of their own.
-- **Key:** one knob on the Touch page tunes the timpani, bells, mallets and other tuned pads of the cinematic, orchestral and percussion kits to your song.
-- **Any pad as a melody:** *Low keys* on the Touch page puts one pad on the 32 keys right under the pads, E2 to B4 in FL Studio.
-- **Attack curve and Decay curve:** two sliders on the Sound page bend how each layer rises and falls, as in TapparSAW.
+**New since 1.1.0**
+- **Cinematic Synthetic, a new kit:** 64 big hits in 16 families with the sound of cyberpunk and science fiction: pulse booms, power downs, neon brass and robot braams, digital slams, glitch bursts and electric discharges. It opens in the hall of the cinematic kits.
+- **Transitions on the beat:** risers, downlifters, fly-bys and reverse sucks, from one beat to eight bars long. They follow your song's tempo, and Length moves them from one number of beats to the next.
+- **16 grooves** for the kit, from a quiet undertone to a rooftop chase. Whatever leads to a hit starts early enough to land on it, at any tempo.
+- **62 new hits** for the Hit model on the Sound page, for a layer of any pad in any kit.
+- **Key** tunes the kit's booms, braams and risers to your song, and the kit has a multitrack version like all others.
 
-Your projects sound as they did. A project plays the new sounds and grooves once you pick its kit again. If you come from an older version: [1.0.15](https://github.com/derpmunster/TapparSAW/releases/tag/niilbongo-v1.0.15) brought pads on their own mixer tracks in FL Studio.
+Your projects sound as they did. If you come from an older version: [1.1.0](https://github.com/derpmunster/TapparSAW/releases/tag/niilbongo-v1.1.0) brought Tech DnB, Cinematic Acoustic, multitrack kits, new jazz brushes, Key and Low keys.
 
 The user's guide lists every change under New in @V@.
 

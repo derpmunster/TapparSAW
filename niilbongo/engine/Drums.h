@@ -265,17 +265,17 @@ inline void placeHits(Pattern& p, const Kit& kit, float humanize) {
 inline void landSwells(Pattern& p, const Kit& kit, double bpm) {
     if (p.kit < kFirstCinema) return; bool any = false;
     for (int i = 0; i < p.count; ++i) { GrooveHit& h = p.hit[i]; if (h.pad >= kPads) continue; const Sound& s = kit.pad[h.pad].layer[0]; const int which = (int)std::lround(s.model) == Hit ? std::clamp((int)std::lround(s.pitch), 0, kHitCount - 1) : -1; if (which < 0) continue;
-        const FutureHit* lead = kHits[which].future; const float steps = which == 48 ? 2.56f * (float)bpm / 15 : which == 49 ? 1.30f * (float)bpm / 15 : lead && lead->beats > 0 ? 4 * lead->beats : 0; if (steps == 0) continue;
+        const FutureHit* lead = kHits[which].future; const float steps = which == 48 ? 2.56f * (float)bpm / 15 : which == 49 ? 1.30f * (float)bpm / 15 : lead && lead->beats > 0 ? 4 * beatsOf(s) : 0; if (steps == 0) continue;
         h.at = std::fmod(h.at - steps, (float)p.steps); if (h.at < 0) h.at += p.steps; h.at = std::min(h.at, p.steps - .01f); h.step = (uint8_t)std::min(255, (int)h.at); any = true; }
     if (any) std::sort(p.hit, p.hit + p.count, [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });
 }
 
 // 1.0.15: all that the reading of a groove takes from the kit, as one number: which pads there are (Flair), which hats give way (oneHat) and
-// who plays what (placeHits). Another kit, a cleared pad or a turned Choke changes what a project gives when it is opened again, so the groove
+// who plays what (placeHits), 1.2.0: and how many beats a riser takes (landSwells). Another kit, a cleared pad or a turned Choke changes what a project gives when it is opened again, so the groove
 // that plays is read again as well (Drums::stale). Until then it went on as it had been read, and came back a little different.
 inline uint64_t readFrom(const Kit& kit) {
     uint64_t x = 1469598103934665603ull + kit.even; // a kit from before has Humanize's old way
-    for (int i = 0; i < kPads; ++i) { const Pad& pd = kit.pad[i]; x = (x ^ (uint64_t)(pd.empty() ? 0 : 1 + 2 * openHat(kit, i) + 4 * playedBy(pd) + 32 * (plainGroup(pd.fx) == 1 + TunePerc) + 64 * (int)pd.fx.choke)) * 1099511628211ull; }
+    for (int i = 0; i < kPads; ++i) { const Pad& pd = kit.pad[i]; x = (x ^ (uint64_t)(pd.empty() ? 0 : 1 + 2 * openHat(kit, i) + 4 * playedBy(pd) + 32 * (plainGroup(pd.fx) == 1 + TunePerc) + 64 * (int)pd.fx.choke + 65536 * (int)(8 * beatsOf(pd.layer[0])))) * 1099511628211ull; }
     return x;
 }
 

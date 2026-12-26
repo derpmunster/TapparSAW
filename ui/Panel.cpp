@@ -913,7 +913,12 @@ private:
         if (styles) { std::string st; for (int i = 0; i < kNumStyles; ++i) if (t.styles >> i & 1) st += (st.empty() ? "" : ", ") + std::string(kStyles[i]); add(st); }
         return s;
     }
-    void patternIcon(Graphics& g, float x, float cy, Color c) { SolidBrush b(c); const float h[4] = {8, 4, 6, 3}; for (int i = 0; i < 4; ++i) g.FillRectangle(&b, x + 3.5f * i, cy + 4 - h[i], 2.5f, h[i]); } // plays a pattern of its own: four steps
+    void patternIcon(Graphics& g, float x, float cy, Color c) { SolidBrush b(c); const float h[4] = {12, 6, 9, 4}; for (int i = 0; i < 4; ++i) g.FillRectangle(&b, x + 4.f * i, cy + 6 - h[i], 3.f, h[i]); } // plays a pattern of its own: four steps
+    float traitWords(Graphics& g, uint32_t traits, int most, float x, const Box& b, float size, const Color* one) { // the character words from x on, each in the color of its family, or all in one; returns where they end
+        int n = 0; for (int i : kTelling) if (n < most && traits >> i & 1) { if (n++) { const std::wstring dot = L" \u00B7 "; text(g, dot, {x, b.y, type::width(dot, size) + 2, b.h}, size, one ? *one : skin().quiet, StringAlignmentNear); x += type::width(dot, size) + 3; }
+            const std::wstring w = wideText(kTraits[i]); text(g, w, {x, b.y, type::width(w, size) + 3, b.h}, size, one ? *one : skin().family[kFamily[i]], StringAlignmentNear); x += type::width(w, size); }
+        return x;
+    }
     static std::string traitLine(uint32_t traits, int most) { std::string s; int n = 0; for (int i : kTelling) if (n < most && traits >> i & 1) { s += (s.empty() ? "" : " \xC2\xB7 ") + std::string(kTraits[i]); ++n; } return s; }
     std::wstring noteNow() const { return wideText(soundNote([&](int p) { return toReal(p, shown[p]); }).c_str()); } // the sound as it is now, with what was turned
     std::wstring noteOf(const Row& r) const { if (!r.preset) return {}; float v[NumParams]; applyPreset(r.preset, [&](int p, float x) { v[p] = toReal(p, x); }); return wideText(soundNote([&](int p) { return v[p]; }).c_str()); }
@@ -928,9 +933,10 @@ private:
             const Box b = rowBox(k); if (!inDamage(b)) continue; const Row& r = rows[found[top + k]]; const bool on = top + k == pick, fav = isFav(r); listRow(g, b, on, hover == kRowHover + k);
             const Color main = on ? skin().onAccent : skin().words, side = on ? skin().onAccent : skin().quiet; star(g, b.x + 18, b.y + b.h / 2 + .5f, 6.f, fav, fav ? main : on ? skin().onAccent : skin().off);
             const std::wstring name = fit(wideText(r.name.c_str()), type::Body, b.w - 38); left(g, name, {b.x + 31, b.y, b.w - 34, b.h}, main); const float at = b.x + 31 + type::width(name, type::Body);
-            if (r.tags.sequence) patternIcon(g, b.x + b.w - 20, b.y + b.h / 2, side);
-            const std::wstring what = wideText((r.coll >= 2 ? colls[r.coll] : !bf.roles && !guitars && r.tags.role >= 0 ? (r.tags.role == 5 ? std::string("FX") : std::string(kCategories[r.tags.role])) + (r.tags.traits ? " \xC2\xB7 " + traitLine(r.tags.traits, 1) : "") : traitLine(r.tags.traits, 2)).c_str()); const float end = b.x + b.w - (r.tags.sequence ? 26 : 7), w = type::width(what, type::Small); // its role while all are shown, and its character, where the name leaves room for them
-            if (!what.empty() && at + 10 + w <= end) text(g, what, {end - w - 14, b.y, w + 14, b.h}, type::Small, side, StringAlignmentFar);
+            if (r.tags.sequence) patternIcon(g, b.x + b.w - 21, b.y + b.h / 2, on ? skin().onAccent : skin().pattern);
+            const bool lead = r.coll >= 2 || (!bf.roles && !guitars && r.tags.role >= 0); const std::string first = r.coll >= 2 ? colls[r.coll] : !lead ? std::string() : r.tags.role == 5 ? std::string("FX") : std::string(kCategories[r.tags.role]); // its role while all are shown, and its character, where the name leaves room for them
+            const int most = lead ? 1 : 2; const uint32_t traits = r.coll >= 2 ? 0 : r.tags.traits; const std::wstring role = wideText((first + (lead && traits ? " \xC2\xB7 " : "")).c_str()), all = role + wideText(traitLine(traits, most).c_str()); const float end = b.x + b.w - (r.tags.sequence ? 27 : 7), gap = lead && traits ? 3.f : 0.f, w = type::width(all, type::Small) + gap; // gap: the blank behind the dot, which the ruler makes too narrow
+            if (!all.empty() && at + 10 + w <= end) { if (lead) text(g, role, {end - w, b.y, type::width(role, type::Small) + 3, b.h}, type::Small, side, StringAlignmentNear); traitWords(g, traits, most, end - w + type::width(role, type::Small) + gap, b, type::Small, on ? &side : nullptr); }
         }
         if (letters()) { bool has[kLetters] = {}; for (int i = 0; i < (int)found.size(); ++i) has[letterOf(i)] = true; const int from = letterOf(top), to = letterOf(std::min((int)found.size(), top + inView()) - 1);
             for (int k = 0; k < kLetters; ++k) text(g, k ? std::wstring(1, (wchar_t)(L'A' + k - 1)) : L"#", letterBox(k), type::Small, !has[k] ? skin().off : k >= from && k <= to ? skin().words : skin().quiet, StringAlignmentCenter, k >= from && k <= to ? FontStyleBold : FontStyleRegular); }
@@ -998,7 +1004,7 @@ private:
         if (nearTo >= 0 && nearTo < (int)rows.size()) left(g, L"Closest to " + wideText(rows[nearTo].name.c_str()) + L" first", {kListX + 12, kBrTop + kBrRow * deep(), 428, 14}, skin().quiet, type::Small);
         // the loaded sound
         { const int r = rowOf(); const Tags t = r >= 0 ? rows[r].tags : tagsNow; const std::string kl = kindLine(t, true), tl = traitLine(t.traits, kNumTraits); const std::wstring name = wideText(ins.name);
-          text(g, fit(name, type::Lead, 292), {kHereX, 104, 292, 24}, type::Lead, skin().words, StringAlignmentNear, FontStyleBold); left(g, kl.empty() ? std::wstring(L"No tags") : wideText(kl.c_str()), {kHereX, 130, 292, 18}, skin().quiet); if (!tl.empty()) left(g, wideText(tl.c_str()), {kHereX, 148, 292, 18}, skin().quiet); }
+          text(g, fit(name, type::Lead, 292), {kHereX, 104, 292, 24}, type::Lead, skin().words, StringAlignmentNear, FontStyleBold); left(g, kl.empty() ? std::wstring(L"No tags") : wideText(kl.c_str()), {kHereX, 130, 292, 18}, skin().quiet); if (const std::wstring all = wideText(tl.c_str()); !all.empty() && inDamage({kHereX, 148, 292, 18})) { if (type::width(all, type::Body) + 3 * kNumTraits <= 292) traitWords(g, t.traits, kNumTraits, kHereX, {kHereX, 148, 292, 18}, type::Body, nullptr); else left(g, all, {kHereX, 148, 292, 18}, skin().quiet); } }
         left(g, L"Instrument", {940, 176, 70, 18}, skin().quiet); { const std::wstring n = slotName(); text(g, fit(n, type::Body, 90), {1010, 176, 94, 18}, type::Body, skin().words, StringAlignmentFar); }
         button(g, BHear, L"Hear it", hearAll); { const Box& b = btn[BHear]; SolidBrush p(hearAll ? skin().onAccent : skin().words); PointF v[3] = {PointF(b.x + 34, b.y + 11), PointF(b.x + 34, b.y + 21), PointF(b.x + 42, b.y + 16)}; g.FillPolygon(&p, v, 3); }
         if (tall) { // what the sound is and does, in words, and the envelopes
@@ -1804,7 +1810,7 @@ private:
             case BLikeThis: { const int r = rowOf(); if (r < 0) { say(L"Save the sound as a preset first: More like this starts from a preset"); break; } const Tags& t = rows[r].tags; const std::string q = bf.query; bf = BrowseFilter(); coll = 0; guitars = false;
                               if (!q.empty()) homeSearch(); if (t.role >= 0) bf.roles = 1u << t.role; if (t.like >= 0) bf.likes = 1u << t.like; nearTo = r; refilter(); top = 0; showPick(); break; } // its role and kind light up, the closest come first
             case BQuick: presetMenu(); break;
-            case BColl: { std::vector<MenuItem> m{{1, L"Any character", !bf.traits}, MenuItem::line()}; for (int i : kTelling) m.push_back({2 + i, wideText(kTraits[i]), (bf.traits >> i & 1) != 0}); // words add up: each one must hold
+            case BColl: { std::vector<MenuItem> m{{1, L"Any character", !bf.traits}, MenuItem::line()}; for (int f = 0; f < 5; ++f) for (int i : kTelling) if (kFamily[i] == f) { MenuItem w{2 + i, wideText(kTraits[i]), (bf.traits >> i & 1) != 0}; w.tint = rgb(kSkins[2].family[f]); m.push_back(w); } // words add up: each one must hold
                           const int r = popup(m, btn[BColl]); if (r > 0) { if (r == 1) bf.traits = 0; else bf.traits ^= 1u << (r - 2); refilter(); top = 0; showPick(); } break; }
             case BTry: trySound = !trySound; platform::remember("Play on click", trySound); if (!trySound) hearStop(); break;
             case BPlayed: { const int r = menuAt(btn[BPlayed], {L"Played and sequences", L"Played only", L"Sequences only"}, bf.played); if (r >= 0) { bf.played = r; refilter(); top = 0; showPick(); } break; }

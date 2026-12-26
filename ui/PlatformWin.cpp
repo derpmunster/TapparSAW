@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstring>
 #include <cwchar>
+#include <map>
 namespace Gdiplus { using std::max; using std::min; }
 #include <gdiplus.h>
 #include "Platform.h"
@@ -138,6 +139,10 @@ private:
         }
         return DefWindowProcW(hwnd, m, wp, lp);
     }
+    static HBITMAP square(uint32_t c) { // one of each color, kept: a menu does not free its pictures
+        static std::map<uint32_t, HBITMAP> made; HBITMAP& b = made[c]; if (b) return b; const int n = GetSystemMetrics(SM_CXMENUCHECK) * 3 / 4; BITMAPINFO i{}; i.bmiHeader.biSize = sizeof i.bmiHeader; i.bmiHeader.biWidth = i.bmiHeader.biHeight = n; i.bmiHeader.biPlanes = 1; i.bmiHeader.biBitCount = 32;
+        void* p = nullptr; b = CreateDIBSection(nullptr, &i, DIB_RGB_COLORS, &p, nullptr, 0); if (b) std::fill_n((uint32_t*)p, n * n, 0xFF000000u | c); return b;
+    }
     static HMENU build(const std::vector<MenuItem>& items) {
         HMENU m = CreatePopupMenu();
         for (auto& i : items) {
@@ -145,6 +150,7 @@ private:
             const UINT f = MF_STRING | (i.checked ? MF_CHECKED : 0) | (i.grayed ? MF_GRAYED : 0) | (i.newColumn ? MF_MENUBARBREAK : 0);
             std::wstring t; for (wchar_t c : i.text) { t += c; if (c == L'&') t += c; } // shown as written: an & would underline the next letter
             if (i.sub.empty()) AppendMenuW(m, f, i.id, t.c_str()); else AppendMenuW(m, f | MF_POPUP, (UINT_PTR)build(i.sub), t.c_str());
+            if (HBITMAP b = i.tint ? square(i.tint) : nullptr) { MENUITEMINFOW q{}; q.cbSize = sizeof q; q.fMask = MIIM_BITMAP; q.hbmpItem = b; SetMenuItemInfoW(m, i.id, FALSE, &q); }
         }
         return m;
     }

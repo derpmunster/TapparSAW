@@ -18,6 +18,7 @@ namespace engine {
 inline const char* const kTraits[] = {"Dark", "Bright", "Wide", "Moving", "Dirty", "Punchy", "Soft",
                                        "Warm", "Clear", "Steady", "Gritty", "Clean", "Spacious"}; // since 1.17, so that every preset has some
 constexpr int kNumTraits = (int)(sizeof kTraits / sizeof kTraits[0]);
+inline constexpr int kFamily[] = {0, 0, 3, 2, 1, 4, 4, 0, 0, 2, 1, 0, 3}; // of kTraits, each word's color in the window (1.19): 0 tone, 1 grit, 2 movement, 3 space, 4 touch
 enum Trait { TDark, TBright, TWide, TMoving, TDirty, TPunchy, TSoft, TWarm, TClear, TSteady, TGritty, TClean, TSpacious };
 inline constexpr int kTelling[] = {TDirty, TMoving, TWide, TPunchy, TSoft, TBright, TDark, TWarm, TGritty, TSpacious, TClear, TSteady, TClean}; // which to name first where there is room for two
 // The words a measurement earns (tools/character_111.py has the marks). Brightness is ranked within the preset's role, so a bright

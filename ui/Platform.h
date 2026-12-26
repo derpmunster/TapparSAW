@@ -8,7 +8,7 @@
 namespace Gdiplus { class Graphics; }
 
 struct MenuItem {
-    int id = 0; std::wstring text; bool checked = false, grayed = false, separator = false, newColumn = false; std::vector<MenuItem> sub;
+    int id = 0; std::wstring text; bool checked = false, grayed = false, separator = false, newColumn = false; std::vector<MenuItem> sub; uint32_t tint = 0; // tint: a square of this color (0xRRGGBB) before the words
     static MenuItem line() { MenuItem m; m.separator = true; return m; }
 };
 

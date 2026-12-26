@@ -183,7 +183,7 @@ public:
         for (auto& i : items) {
             if (i.separator) { [m addItem:[NSMenuItem separatorItem]]; continue; }
             NSMenuItem* it = [[[NSMenuItem alloc] initWithTitle:Gdiplus::nsText(i.text.c_str()) action:i.sub.empty() ? @selector(pick:) : (SEL)0 keyEquivalent:@""] autorelease];
-            [it setTarget:view]; [it setTag:i.id]; [it setState:i.checked ? NSOnState : NSOffState]; [it setEnabled:!i.grayed]; [m addItem:it]; if (!i.sub.empty()) [m setSubmenu:build(i.sub) forItem:it];
+            [it setTarget:view]; [it setTag:i.id]; [it setState:i.checked ? NSOnState : NSOffState]; [it setEnabled:!i.grayed]; [m addItem:it]; if (i.tint) { NSImage* s = [[[NSImage alloc] initWithSize:NSMakeSize(11, 11)] autorelease]; [s lockFocus]; [[NSColor colorWithCalibratedRed:(i.tint >> 16 & 255) / 255. green:(i.tint >> 8 & 255) / 255. blue:(i.tint & 255) / 255. alpha:1] set]; NSRectFill(NSMakeRect(0, 0, 11, 11)); [s unlockFocus]; [it setImage:s]; } if (!i.sub.empty()) [m setSubmenu:build(i.sub) forItem:it];
         }
         return m;
     }

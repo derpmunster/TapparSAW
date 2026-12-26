@@ -5,7 +5,7 @@ NiilBongo @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **Tech DnB, a new kit:** the synthetic sister of the DnB kit, with nine synth toms and a short, dry snare. It plays all DnB grooves.
 - **Jazz brushes made anew:** one brush stays on the head and moves on while the other taps, flicks and slaps. A note's length is the length of the stroke, its velocity the pressure. Sixty new brush grooves.
 - **The acoustic kits:** new snares, kicks, foot hats and rim shot, and a hand on the hats and rides that leans and breathes. Their grooves are eight bars long now.
-- **Grooves:** 174 new variations, and 25 with machine-gun snare rolls for DnB and drill, as the climax of the fourth bar. Snare rolls are played by two hands now, also in the older DnB, Jungle, Trap, Breakbeat and Orchestral grooves.
+- **Grooves:** 174 new variations, and 25 with machine-gun snare rolls for DnB and drill, as the climax of the fourth bar. DnB Valley Stepper and DnB Minimal have real hats. Snare rolls are played by two hands now, also in the older DnB, Jungle, Trap, Breakbeat and Orchestral grooves.
 - **Key:** one knob on the Touch page tunes the timpani, bells, mallets and other tuned pads of the cinematic, orchestral and percussion kits to your song.
 - **Any pad as a melody:** *Low keys* on the Touch page puts one pad on the 32 keys under the pads.
 - **Attack curve and Decay curve:** two sliders on the Sound page bend how each layer rises and falls, as in TapparSAW.

@@ -477,6 +477,19 @@ inline void twoHands(Pattern& p, float slow = 1) {
     p.count = (int)(std::remove_if(p.hit, p.hit + p.count, [](const GrooveHit& h) { return h.vel <= 0; }) - p.hit);
 }
 
+// 1.1.0 (Eetu, 2026-12-26: "DnB Valley Stepper, why no hats at all in the grooves?"): two DnB families kept their time on Hat Tick alone, a
+// click too short to be heard as a hat. Now Valley Stepper has closed hats on its eighths, an open one after each backbeat, and the ticks in
+// between; Minimal has closed hats on its offbeats. The strokes stay where they are, only their pad and strength change. After twoHands.
+// slow: as there.
+inline int mainOf(int number) { return number < 0 || number >= kBrushGrooves ? -1 : number < 4096 ? number : number < 16384 ? (number - 4096) / 8 : number < kNewVariations ? (number - 16384) / 16 : number < kRollGrooves ? (number - kNewVariations) / 8 : (number - kRollGrooves) / 8; }
+inline void realHats(Pattern& p, float slow = 1) {
+    constexpr int kTick = 22, kClosed = 6, kOpen = 10; const int of = mainOf(p.number), kValley = 63, kMinimal = 55; if (of != kValley && of != kMinimal) return;
+    for (int i = 0; i < p.count; ++i) { GrooveHit& h = p.hit[i]; if (h.pad != kTick) continue; const int at = (int)std::lround(h.at / slow) % 16;
+        if (of == kMinimal) { if (at % 4 == 2) h.pad = kClosed, h.vel = std::min(1.f, h.vel * 1.1f); }
+        else if (at % 8 == 6) h.pad = kOpen, h.vel = std::min(1.f, h.vel * 1.05f);
+        else if (at % 2 == 0) h.pad = kClosed, h.vel = std::min(1.f, h.vel * 1.1f); }
+}
+
 // 1.1.0 (Eetu, 2026-12-26: "Snare rolls need more nuance in timing and volume to sound natural"): the hands that play a snare roll. As written,
 // a roll's strokes lie within 3 ms of an even grid and rise in a straight line. In 1,099 rolls of ten recorded drummers (the Groove MIDI Dataset)
 // every other stroke is about 2 dB softer, long and short gaps lie 13 to 18 ms apart, and the level strays by 5 dB around its rise. So the

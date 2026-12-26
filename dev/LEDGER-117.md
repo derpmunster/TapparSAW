@@ -1024,3 +1024,9 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **The guide**: 20 new pictures, the new sounds and counts, version 1.19, 86 pages as a PDF.
 - **Found by `paint.sh`, two faults in the window, both older than 1.19.** The note in words on the Browser page stood still while a host changed an effect it names (it is compared at every tick now, `noteLook` in `ui/Panel.cpp`). And the longest hints ran up to 10 points past the line's box and left a dot behind beside "Tall window" (that much more is drawn again now; no hint is cut). After the repair: 1,931 looks at the pages and 16,000 random events, 0 failed.
 - **Checked**: `old.sh v1.18.0` 1,295 the same to the sample, 0 not; `hosts.sh` and `threads.sh` 0 failed.
+
+### 2026-12-26, 13:14 UTC: after the draft of 1.19.0 (commit e1c9707, all tests on GitHub passed)
+
+- **Last Tram Home**: "good to go". In the presets for the next version, 1,366 in all; the draft stays as it was tested. The user's guide still says 1,365, as 1.19.0 has.
+- The owner on the new Browser: "much better".
+- Checked: engine 328 passed, window 0 failed.

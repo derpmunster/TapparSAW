@@ -787,6 +787,7 @@ inline const PresetTagText kPresetTags[] = {
     {"Bridge Swell", "Pop, Rock, Supersaw"},
     {"Concrete Fog", "Techno, Ambient, Supersaw"},
     {"Night Drive In", "Synthwave, New Wave, Supersaw"},
+    {"Last Tram Home", "House, Chillout, Pure Synth"},
     {"Trance Pluck", "Trance, Supersaw"},
     {"Melodic Techno", "Progressive, Techno, Supersaw"},
     {"Afro Marimba", "House, Bells & Mallets"},

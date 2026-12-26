@@ -85,7 +85,7 @@ HAND = {
     "Boulevard Lead": "House, Disco & Funk; Pure Synth", "Low Ceiling": "House, Techno; Pure Synth", "Elastic Bass": "House, Disco & Funk; Pure Synth", "Speed Garage Organ": "House, Drum & Bass; Organ",
     "Filter Cellar": "House, Disco & Funk; Pure Synth", "Tunnel Gallop": "Trance, Techno; Supersaw", "Night Rail": "Trance, Progressive; Supersaw", "Undertow Roll": "Trance, Progressive; Pure Synth", "Offbeat Anchor": "Trance, House; Pure Synth",
     "Lighthouse Gate": "Trance, Progressive; Supersaw", "Snowblind Gate": "Trance, Techno; Supersaw", "Slow Pulse Gate": "Trance, Chillout; Supersaw", "Breakdown Strings": "Trance, Progressive; Strings",
-    "First Frost": "Trance, Ambient; Pure Synth", "Winter Harbor": "Trance, Ambient; Supersaw", "Floodlight Chord": "Trance, Hardstyle; Supersaw", "Open Air Saws": "Trance, Progressive; Supersaw",
+    "First Frost": "Trance, Ambient; Pure Synth", "Last Tram Home": "House, Chillout; Pure Synth", "Winter Harbor": "Trance, Ambient; Supersaw", "Floodlight Chord": "Trance, Hardstyle; Supersaw", "Open Air Saws": "Trance, Progressive; Supersaw",
     "Sunrise Stab": "Trance, House; Supersaw", "Coast Road Lead": "Trance, Progressive; Supersaw", "Berlin Winter": "New Wave, Synthwave; Strings", "Gray Coat Strings": "New Wave, Cinematic; Strings",
     "Cathedral Machine": "New Wave, Cinematic; Voice & Choir", "Sequins": "New Wave, Pop; Pure Synth", "Video Arcade Poly": "New Wave, Synthwave; Pure Synth", "Patent Leather": "New Wave, Pop; Brass",
     "Glass Telephone": "New Wave, Pop; Piano & Keys", "Last Dance Synth": "New Wave, Pop; Pure Synth", "Chorus Line Bass": "New Wave, Pop; Pure Synth", "Black Lipstick Bass": "New Wave, Rock; Pure Synth",

@@ -1,0 +1,2 @@
+# the owner's last answer, 2026-12-26 13:14 UTC
++Last Tram Home|Kind=3|O1Wave=1|O1Voices=4|O1Detune=0.12|O1Mix=0.6|O1Width=0.9|O1Level=0.7|O2Wave=0|O2Oct=2|O2Fine=5|O2Level=0.35|O3Wave=3|O3Oct=1|O3Level=0.2|FType=4|Cutoff=760|Reso=0.16|FEnv=0.12|FAtt=500|FDec=1500|FSus=0.5|FKey=0.35|VelFilter=0.35|AAtt=110|ADec=1200|ASus=0.9|ARel=1000|L2To=4|L2Wave=1|L2Sync=12|L2Amt=0.32|ChType=1|ChMix=0.35|HiPass=120|BassMono=1|RvMix=0.24|RvDecay=3|RvSize=0.75|RvAir=0.75|RvDamp=0.1|DlMix=0.14|DlFeed=0.34|DlTime=3|DlFilter=3|DlCut=600|Trim=6.1

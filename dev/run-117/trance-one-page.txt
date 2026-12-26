@@ -1,0 +1,14 @@
++Night Rail|trance roots|One held key, three roots; the filter opens and closes|A rolling saw bass with a pattern
++Undertow Roll|trance roots|One held key, three roots|A deeper, softer rolling bass with a pattern
++Offbeat Anchor|trance roots|One held key, three roots|The classic bass between the kicks, with a pattern
++Tunnel Gallop|trance roots|One held key, three roots|A tight galloping bass with a pattern
++Lighthouse Gate|trance gated|Four held chords, the filter opens and closes|A gated wall of saws
++Snowblind Gate|trance gated|Four held chords, the filter opens and closes|A thinner, icy gate
++Slow Pulse Gate|trance gated|Four held chords, the filter opens and closes|A soft pulse in eighths
++Breakdown Strings|trance breakdown|Four held chords, no drums|Wide strings from saws for the breakdown
++First Frost|trance breakdown|Four held chords, no drums|A clear, airy pad that comes in slowly
++Winter Harbor|trance breakdown|Four held chords, no drums|A darker pad with a deep octave
++Floodlight Chord|trance anthem|Chords in the rhythm of an anthem|Big, wide saw chords
++Open Air Saws|trance anthem|Chords in the rhythm of an anthem|Punchier chords with a hard start
++Sunrise Stab|trance anthem|Chords in the rhythm of an anthem|Short chords with a long echo
++Coast Road Lead|trance hook|A simple hook|A warm saw lead with late vibrato

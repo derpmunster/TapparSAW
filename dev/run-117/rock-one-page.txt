@@ -1,0 +1,18 @@
++Behind The Wall|rock held|Held chords, then under rhythm guitars|A saw layer that leaves room for guitars
++Amp Room Strings|rock held|Held chords, then under rhythm guitars|Synth strings to go with guitars
++Backline Organ|rock held|Held chords, then under rhythm guitars|A driven electronic organ
++Black Chapel|metal held|Held chords, then under heavy guitars|A dark pad with a low voice in it
++Iron Fog|metal held|Held chords, then under heavy guitars|A heavy, slow pad
++Frozen Choirloft|metal held|Held chords, then under heavy guitars|A cold, high, choir-like pad
++Arena Synth Lead|rock solo|A slow solo, then with guitars|A big lead with small slides
++Prog Hero|rock solo|A slow solo, then with guitars|Two close saws, sliding from note to note
++Tour Bus Solo|rock solo|A slow solo, then with guitars|A hollow, warmer solo sound
++Radio Hook|pop hook|A short hook|A bright pop lead
++Lipgloss Chords|pop chords|Pop chords, the filter opens and closes|Soft, glossy chords
++Chorus Lift|pop chords|Pop chords, the filter opens and closes|Wide chords for a chorus
++Bedroom Tape Keys|pop chords|Pop chords, the filter opens and closes|Electric piano with a soft synth and tape
++Verse Glow|pop held|Held chords, the filter opens and closes|A quiet, warm pad for a verse
++Bridge Swell|pop held|Held chords, the filter opens and closes|A pad that rises in every bar
++Pop Pulse Pluck|pop hook|A short hook|A round pluck with echoes
++Stadium Sub Drive|rock bass|Straight eighths, then with guitars|A driven synth bass for rock
++Handclap Bass|pop bass|A simple pop line|A round bass with a clear start

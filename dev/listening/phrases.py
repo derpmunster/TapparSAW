@@ -315,6 +315,8 @@ PHRASES = {
     'low choir': (80, 16, 4.0, held([(45, 52, 57), (41, 48, 57), (43, 50, 55), (45, 52, 57)], 4, .78, .6), []),
     'pan tune': (100, 16, 3.0, line([(b * 4 + t, d, k, v) for b in range(4) for t, d, k, v in [(0, .9, 69, 1), (1, .45, 76, .85), (1.5, .45, 72, .8), (2.5, .45, 76, .85), (3, .9, 69, .9)]]), [], [('Suitcase Tines', -7, [(b, 3.7, .6, k) for b in (8, 12) for k in (45, 57, 60, 64)], [], 0)]),
     'pan key': (104, 16, 3.0, line([(0, 15.95, 57, .8)]), [], [('Suitcase Tines', -7, [(b, 3.7, .6, k) for b in (8, 12) for k in (45, 57, 60, 64)], [], 0)]),
+    # 1.20: loud notes held long, where a high ring would be heard, then loud chords held just as long
+    'ballad ring': (72, 32, 4.0, line([(i * 4, 3.8, k, 1.) for i, k in enumerate((60, 69, 72, 81))] + [(16 + b * 4 + .01 * i, 3.8, k, .95) for b, ch in enumerate([(45, 52, 60, 64, 69), (41, 53, 57, 65, 72), (48, 55, 60, 64, 76), (43, 50, 59, 67, 74)]) for i, k in enumerate(ch)], vel=1.), []),
     # 1.20: loud notes in the middle and high keys, first alone and long, where a chorus would be heard, then in full chords with a tune on top
     'ballad loud': (72, 32, 4.0, line([(i * 2, 1.95, k, 1.) for i, k in enumerate((57, 60, 64, 67, 69, 72, 76, 81))]
         + [(16 + b * 4 + .01 * i, 3.8, k, .86) for b, ch in enumerate([(45, 52, 57, 60, 64), (41, 53, 57, 60, 65), (48, 52, 55, 60, 64), (43, 50, 55, 59, 62)]) for i, k in enumerate(ch)]

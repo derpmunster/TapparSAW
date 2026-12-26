@@ -590,7 +590,7 @@ private:
         if (!dir.empty()) platform::reveal(dir);
     }
     int factoryIndex() const { for (int i = 0; i < kNumFactoryKits; ++i) if (!std::strcmp(kFactoryKits[i].name, d.kit.name) && d.kit.kind == kFactoryKits[i].kind) return i; return -1; }
-    void useKit(const Kit& k) { look(); if (!std::strcmp(seen.name, held.name)) watchFlush(); /* 1.0.15: a knob turned a moment ago, here or by the song, belongs to the kit that goes */ handAt = platform::ticks(); switchKit(d, k); host.kitChanged(); host.stateChanged(); layer = 0; }
+    void useKit(const Kit& k, int multi = -1) { look(); if (!std::strcmp(seen.name, held.name)) watchFlush(); /* 1.0.15: a knob turned a moment ago, here or by the song, belongs to the kit that goes */ handAt = platform::ticks(); switchKit(d, k, multi); host.kitChanged(); host.stateChanged(); layer = 0; }
     // ---------- grooves ----------
     int ownGroove() const { const int k = factoryIndex(); return kFactoryGrooves[std::max(0, firstGrooveOf(k < 0 ? 0 : k))].number; } // the first groove of the kit in use
     void useGroove(int number) { { std::lock_guard<std::mutex> g(d.edit); d.places = d.leans = true; d.setGroove(number); } if (number < 0) d.grooveOn = false; host.stateChanged(); hurt(btn[BGroove]); hurt(btn[BGPlay]); hurt(grooveBox); hurt(hintBox); show(); } // the hint names the groove
@@ -677,8 +677,10 @@ private:
     }
     void toClipboard(const std::string& text) { if (!platform::copyText(text)) message(L"The clipboard is in use by another program. Try again in a moment."); }
     void kitMenu() {
-        std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, cinema{0, L"Cinematic kits"}, mine{0, L"My kits"}; const int now = factoryIndex();
-        for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : kFactoryKits[i].kind == PercKit ? perc : cinema).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now}); }
+        std::vector<MenuItem> m; MenuItem drum{0, L"Drum kits"}, perc{0, L"Percussion kits"}, cinema{0, L"Cinematic kits"}, mine{0, L"My kits"}, multi{0, L"Multitrack kits"}; const int now = factoryIndex();
+        for (int p = 0; p < kNumFactoryKits; ++p) { const int i = kitAt(p); (kFactoryKits[i].kind == DrumKit ? drum : kFactoryKits[i].kind == PercKit ? perc : cinema).sub.push_back({100 + i, toWide(kFactoryKits[i].name), i == now && !d.kit.multi}); }
+        // 1.2.0: every factory kit a second time, spread out on eight mixer tracks
+        multi.sub = {drum, perc, cinema}; for (MenuItem& kind : multi.sub) for (MenuItem& i : kind.sub) { i.id += 200; i.checked = i.id - 300 == now && d.kit.multi; }
         // 1.0.3: My kits has categories (folders in Documents/NiilBongo/Kits); a category is saved to and shared as one file
         const auto files = libraryFiles(folder(), ".niilbongo"); const auto cats = libraryCategories(folder());
         for (size_t c = 0; c <= cats.size(); ++c) { // the loose kits, then each category as a submenu
@@ -688,14 +690,15 @@ private:
         }
         if (mine.sub.empty()) { mine.sub.push_back({0, L"Save a kit and it appears here"}); mine.sub[0].grayed = true; }
         mine.sub.push_back(MenuItem::line()); mine.sub.push_back({8, L"New category..."});
-        m = {drum, perc, cinema, mine, MenuItem::line(), {1, L"Save kit as..."}, {2, L"Open a kit file..."}, {7, L"Share this kit (shows its file)"}, MenuItem::line(), {4, L"Copy kit as text"}, {5, L"Paste kit from text"}, MenuItem::line(), {3, L"Open the kits folder"}, {6, L"New empty kit"}};
+        m = {drum, perc, cinema, multi, mine, MenuItem::line(), {1, L"Save kit as..."}, {2, L"Open a kit file..."}, {7, L"Share this kit (shows its file)"}, MenuItem::line(), {4, L"Copy kit as text"}, {5, L"Paste kit from text"}, MenuItem::line(), {3, L"Open the kits folder"}, {6, L"New empty kit"}}; if (host.outputs() < 2) m.erase(m.begin() + 3);
         const Box& b = btn[BKit]; const int r = popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale()));
         if (r >= 5000 && (r - 5000) / 2 < (int)cats.size()) { const std::string& c = cats[(r - 5000) / 2];
             if ((r - 5000) % 2 == 0) saveKitAs(d.kit.name, c, L"The kit could not be saved there.");
             else { std::vector<std::string> in; for (const auto& f : files) if (f.category == c) in.push_back(f.path); const std::string f = platform::documents() + "/NiilBongo/Shared/" + safeName(c.c_str()) + ".niilbongo"; if (savePackFile(f, c, in)) platform::revealFile(f); else message(L"The category could not be written to Documents/NiilBongo/Shared."); } }
         else if (r >= 1000 && r - 1000 < (int)files.size()) { Kit k; int newer = 0; if (loadKitFile(files[r - 1000].path, k, &newer)) { useKit(k); kitIsIn(files[r - 1000].path); tellNewer(newer); } else message(L"This file is not a NiilBongo kit, category or sound."); }
         else if (r == 8) startTyping(CategoryName, L"New category", btn[BKit]);
-        else if (r >= 100 && r < 100 + kNumFactoryKits) useKit(factoryKit(r - 100));
+        else if (r >= 100 && r < 100 + kNumFactoryKits) useKit(factoryKit(r - 100), 0);
+        else if (r >= 300 && r < 300 + kNumFactoryKits) useKit(factoryKit(r - 300), 1);
         else if (r == 1) startTyping(KitName, toWide(d.kit.name), btn[BKit]);
         else if (r == 2) { const std::string f = askOpen({"niilbongo", "niilpad", "txt"}); if (!f.empty()) openFile(f, false); }
         else if (r == 3) { std::error_code ec; fs::create_directories(fs::u8path(folder()), ec); platform::reveal(folder()); }
@@ -721,12 +724,11 @@ private:
     }
     void sendMenu() { // FPC's way: every pad on its own mixer track, with one click
         const bool fl = host.insideFL(); const int outs = host.outputs() - 1;
-        std::vector<MenuItem> m = {{1, fl ? L"Each pad of this bank to its own mixer track (+1 to +16)" : L"Each pad of this bank to its own output (1 to 16)"}, {2, fl ? L"Kicks, snares, hats... grouped on 8 tracks" : L"Kicks, snares, hats... grouped on 8 outputs"}, {3, L"Every pad back to the main output"}};
+        std::vector<MenuItem> m = {{1, fl ? L"Each pad of this bank to its own mixer track (+1 to +16)" : L"Each pad of this bank to its own output (1 to 16)"}, {2, fl ? L"Kicks, snares, hats... grouped on 8 tracks" : L"Kicks, snares, hats... grouped on 8 outputs"}, {3, L"Every pad back to the main output"}}; m[1].checked = d.kit.multi;
         if (outs <= 0) for (auto& i : m) i.grayed = i.id != 3;
+        else { m.push_back(MenuItem::line()); for (int t = 1; t <= kTracks; ++t) { m.push_back({0, outName(t) + L"  " + toWide(trackName(d.kit, t))}); m.back().grayed = true; } } // 1.2.0: what the eight tracks are, to name them by
         const Box& b = btn[BSendAll]; const int r = popup(m, (int)(b.x * scale()), (int)((b.y + b.h) * scale())); if (!r) return;
-        for (int i = 0; i < kPads; ++i) { PadFx& f = d.kit.pad[i].fx;
-            if (r == 3) f.output = 0; else if (r == 1) { if (i / kPadsPerBank == bank) f.output = (float)std::min(outs, i % kPadsPerBank + 1); }
-            else if (i < 16) { static const int group[16] = {1, 4, 2, 3, 2, 5, 6, 5, 6, 5, 6, 5, 5, 7, 5, 7}; f.output = (float)std::min(outs, group[i]); } else f.output = (float)std::min(outs, tomPad(d.kit.pad[i].name) ? 5 : 8); } /* 1.0.12: the floor toms on bank C join the toms */
+        { std::lock_guard<std::mutex> g(d.edit); if (r == 2) spread(d.kit); else { d.kit.multi = false; for (int i = 0; i < kPads; ++i) if (r == 3 || i / kPadsPerBank == bank) d.kit.pad[i].fx.output = r == 3 ? 0.f : (float)std::min(outs, i % kPadsPerBank + 1); } } // 1.2.0: by what each pad is, on every bank
         changed();
     }
     // One pad to its own mixer track or output, from the button on its display and from its right-click menu. Each line names the pads that play there already.
@@ -735,12 +737,11 @@ private:
         for (int n = 0; n < host.outputs(); ++n) {
             std::wstring who; int more = 0; for (const Pad& p : d.kit.pad) if (n && !p.empty() && (int)std::lround(p.fx.output) == n) { if (who.size() < 48) who += (who.empty() ? L"" : L", ") + toWide(p.name); else ++more; }
             if (more) who += L" and " + std::to_wstring(more) + L" more";
-            m.push_back({firstId + n, n == 0 && host.insideFL() ? L"Main (the channel's own track)" : outName(n) + (who.empty() ? L"" : L"  (" + who + L")"), n == now}); if (n == 0) m.push_back(MenuItem::line());
+            m.push_back({firstId + n, n == 0 && host.insideFL() ? L"Main (the channel's own track)" : outName(n) + (d.kit.multi && n && n <= kTracks ? L"  " + toWide(trackName(d.kit, n)) : L"") + (who.empty() ? L"" : L"  (" + who + L")"), n == now}); if (n == 0) m.push_back(MenuItem::line());
         }
         return m;
     }
     void sendPad(int out) { const float to = (float)std::clamp(out, 0, host.outputs() - 1); if (pad().fx.output != to) { pad().fx.output = to; changed(); } }
-    static bool tomPad(const std::string& n) { return tomName(n); } // 1.0.12: Low Tom 3, Floor Tom, Concert Tom 2, not Tombak
     void padMenu(int x, int y) {
         const bool some = !pad().empty();
         std::vector<MenuItem> m = {{1, L"Rename"}, {2, L"Copy pad"}, {3, L"Paste pad"}, {4, L"Clear pad"}}; m[0].grayed = m[1].grayed = m[3].grayed = !some; m[2].grayed = !haveClip;
@@ -998,7 +999,7 @@ private:
             const std::wstring name = fit(whole, size, nameBox.w - 16, true); const float nw = type::width(name, size, true);
             text(g, name, {nameBox.x, nameBox.y, nw + 4, nameBox.h}, size, s.words, StringAlignmentNear, FontStyleBold); chevron(g, nameBox.x + nw + 10, nameBox.y + 12, hot ? s.words : s.quiet); }
         if (inDamage(tempoBox)) { const int t = (int)std::lround(d.tempo()); if (t != seenTempo) seenTempo = kUnknown; text(g, std::to_wstring(t), tempoBox, type::Lead, s.words, StringAlignmentFar, FontStyleBold); }
-        if (inDamage(kindBox)) text(g, factoryIndex() < 0 ? L"My kit" : d.kit.kind == DrumKit ? L"Drum kit" : d.kit.kind == CinemaKit ? L"Cinematic kit" : L"Percussion kit", kindBox, type::Small, s.quiet, StringAlignmentNear);
+        if (inDamage(kindBox)) text(g, d.kit.multi ? L"Multitrack" : factoryIndex() < 0 ? L"My kit" : d.kit.kind == DrumKit ? L"Drum kit" : d.kit.kind == CinemaKit ? L"Cinematic kit" : L"Percussion kit", kindBox, type::Small, s.quiet, StringAlignmentNear);
         if (inDamage(bpmBox)) text(g, L"bpm", bpmBox, type::Small, s.quiet, StringAlignmentFar);
         if (inDamage(meterBox)) { // level in lamps: all of them is the limiter's ceiling; the last one lights red while the limiter works
             const Box& m = meterBox; const float db = seenMeter > 0 ? 20 * std::log10(seenMeter) : -60, f = std::clamp((db + 48) / 47, 0.f, 1.f); const int n = 16; const float pitch = m.w / n;
@@ -1159,7 +1160,7 @@ private:
         if (hover >= 2000 + BFlairCell && hover <= 2000 + BFlairLast) { static const wchar_t* const h[4] = {L"How often it comes: never, or in the last bar of every 1, 2, 4 or 8 bars.", L"How long it lasts: half a beat, a beat, half a bar or the whole bar.", L"Where in the bar it sits: at the start, in the middle or at the end.", L"How much it changes the groove."}; return std::wstring(h[(hover - 2000 - BFlairCell) % 4]) + L"\nClick for the next choice, right-click for the one before."; }
         if (hover == 2000 + BUndo) return L"Undo: takes back the last change to the kit, fifty steps deep.";
         if (hover == 2000 + BRedo) return L"Redo: brings back what Undo took away.";
-        if (hover == 2000 + BKit) return L"Kits: 15 drum kits, 8 percussion kits, a cinematic one and your own, in categories.\nDrop a kit, category or sound file on the window to add it.";
+        if (hover == 2000 + BKit) return L"Kits: 15 drum kits, 8 percussion kits, a cinematic one and your own, in categories.\nMultitrack kits are the same kits, spread out on eight " + std::wstring(host.insideFL() ? L"mixer tracks" : L"outputs") + L". Drop a kit, category or sound file on the window to add it.";
         if (hover == 2000 + BName) return L"The selected pad. Click to rename it.";
         if (hover == 2000 + BPrev || hover == 2000 + BNext) return std::wstring(hover == 2000 + BPrev ? L"The kit before this one." : L"The next kit.") + L"\nUndo brings back the one you had, with everything you changed in it."; // 1.0.15: every button has a line of its own
         if (hover == 2000 + BMenu) return std::wstring(L"The menu: ") + (host.standalone() ? L"the sound output and the MIDI keyboard, " : L"") + L"Undo, the notes the pads answer to,\nevery pad as a WAV file, the look and the size of the window.";

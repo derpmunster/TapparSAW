@@ -86,3 +86,13 @@ Everything here is the same on Windows and on the Mac.
 - Decay curve bends the way down over the Decay: to the right the sound holds its level and then falls, to the left it drops at once and leaves a long, quiet tail. A sound that is all noise follows Noise decay.
 - Both have the names and directions of TapparSAW's. Drag a slider to the side, double-click it for the middle, Ctrl+click (Command+click on a Mac) to type a percentage.
 - A brush that stays on the head (noise type Stir) follows the note and not these curves.
+
+## Multitrack kits (1.2.0, for "Kits" and "Pads on their own mixer tracks or outputs")
+
+- Every kit is in the kit menu twice. **Drum kits**, **Percussion kits** and **Cinematic kits** play on one mixer track, as always. **Multitrack kits** has the same kits spread out on eight mixer tracks after the channel's own (eight outputs in a VST3 host), so that each group has its own volume and effects.
+- A drum kit's tracks: +1 Kicks and subs, +2 Snares (with the side stick), +3 Claps and snaps, +4 Toms, +5 Hats, +6 Cymbals, +7 Percussion, +8 Hits and effects. They are the same in every drum kit, so a mixer made for one fits the next. Jazz has its brushes on +8.
+- A percussion kit has tracks that suit it: low drums, open strokes, slaps, wood, shakers, bells, and two for what is its own, such as Timbales in Latin or Riq in Middle Eastern. Cinematic Acoustic has drums, taikos and toms, timpani, wood, steel, cymbals, piano and strings, and bowed metal.
+- **Pads to mixer tracks** lists the eight tracks of the kit in use by name, and spreads out a kit that is in already, also one of your own.
+- A multitrack kit opens dry. The FX states still work; their reverb and echo come out on the channel's own track.
+- Under the kit's name it says Multitrack. The arrows beside it then bring the next kit on its eight tracks, too. Pick a kit from one of the other lists and it plays on one track again.
+- In FL Studio, link the channel to a mixer track with eight free ones after it.

@@ -217,6 +217,7 @@ struct Kit {
     int lower = -1; // 1.1.0: the pad that the keys under the pads play as a melody (lowerKey), or none
     int room = 1; // 1.0.13: which reverb it plays through: 0 the one up to 1.0.12, 1 the airier one (Reverb.h), 2 since 1.1.0 the cinematic kits' hall (Hall.h). A kit from before keeps the old one, and since 1.0.14 the rest of its master section too (the lows, the limiter, AGGRO's levels), so that its projects play as they did
     bool even = true; // 1.0.15: it sounds at 96 or 192 kHz as it does at 48 (Voice::fit). A kit from before keeps its softer noise and louder toms up there, so that its projects play as they did
+    bool multi = false; // 1.2.0: a multitrack kit: its pads play on eight mixer tracks, by what they are (Tracks.h), and so do those of the next kit. Kept in a project, not in kit files
     uint32_t came = 0; // 1.0.15, never saved: which arrival this kit belongs to (Drums::arrived), so that the window knows whether the kit that plays is still the one it opened from a file, or another of the same name
     float aggroTrim[kFxStates][kAggroSteps] = {}; // 1.0.13: dB that keep this kit as loud at every AGGRO setting as at 50, in each FX state (tools/aggrotrim.py). A kit from before has none and plays as it did
     Kit() { std::memcpy(master, kMasterDefaults, sizeof master); for (int i = 0; i < kPads; ++i) { pad[i].fx.note = (float)(kFirstNote + i); for (auto& l : pad[i].layer) l.on = 0; } deriveFx(); }

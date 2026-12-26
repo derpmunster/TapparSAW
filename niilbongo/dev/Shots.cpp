@@ -15,6 +15,7 @@ int main(int c, char** a) {
     auto timed = [&](auto&& act, int tries) { std::vector<double> t; LARGE_INTEGER q, u, v; QueryPerformanceFrequency(&q); for (int n = 0; n < tries; ++n) { pump(5); QueryPerformanceCounter(&u); act(n); UpdateWindow(e); QueryPerformanceCounter(&v); t.push_back((v.QuadPart - u.QuadPart) * 1000. / q.QuadPart); } std::sort(t.begin(), t.end()); return t[t.size() / 2]; };
     for (int i = 4; i < c; ++i) { std::string s = a[i]; auto n = [&] { return atoi(a[++i]); }; auto xy = [&] { return (int)std::lround(sc * atoi(a[++i])); };
         if (s == "kit") { load(factoryKit(n())); pump(150); }
+        else if (s == "multi") { for (int k : {VK_DOWN, VK_DOWN, VK_DOWN, VK_DOWN, VK_RIGHT, VK_RIGHT}) PostMessageA(e, WM_KEYDOWN, k, 0); const int place = n(); for (int i = 0; i < place; ++i) PostMessageA(e, WM_KEYDOWN, VK_DOWN, 0); PostMessageA(e, WM_KEYDOWN, VK_RETURN, 0); click(e, 300, 20); pump(200); } // a drum kit by its place in the list, from the kit menu's Multitrack kits
         else if (s == "click") { int x = xy(), y = xy(); click(e, x, y); pump(40); }
         else if (s == "dbl") { int x = xy(), y = xy(); SendMessageA(e, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(x, y)); SendMessageA(e, WM_LBUTTONUP, 0, MAKELPARAM(x, y)); pump(40); }
         else if (s == "right") { int x = xy(), y = xy(); rclick(e, x, y); pump(40); }

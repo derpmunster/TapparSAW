@@ -1030,3 +1030,9 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Last Tram Home**: "good to go". In the presets for the next version, 1,366 in all; the draft stays as it was tested. The user's guide still says 1,365, as 1.19.0 has.
 - The owner on the new Browser: "much better".
 - Checked: engine 328 passed, window 0 failed.
+
+### 2026-12-26, 13:42 UTC: Ballad Grand's loud notes in the real FL Studio
+
+- The owner on the 1.19.0 draft: the older project loads, the note in words follows the automated distortion type, the low keys of Ballad Grand are fine, but "loud notes in ballad grand still retain that electronic piano chorus".
+- **Measured** (`rip`: how each half-octave's level sways, and its place between left and right, 14 keys from E3 to C6 at full force; not in the repository): overtones hold their pitch (.2 to .5 cents). What moves is the strings that ring along (Resonance .62, each 1 to 2 cents beside the note: 1.92 dB of sway above D5, 1.11 without them), Shimmer, and the hall (left against right 2.1 dB, .65 without it; 1.1 with 1.6 s instead of 2.3).
+- **Two versions on the listening page** (`dev/run-117/ballad-two.txt`): Still (Resonance .1, Shimmer .05, hall 1.6 s: sway .81 instead of 1.29 dB, left against right 1.12 instead of 2.09) and Woody (the same hall and Resonance, a firmer hammer, more of its knock, a shorter ring).

@@ -25,9 +25,9 @@ A folder of its own with `synth.ini`, which names the synth and its IDs, and its
     Icon=...        an .ico file, from this folder
     [Windows]
     Style=...       Inno Setup's WizardStyle
-    Ground=...      the window's colour, or nothing
+    Ground=...      the window's color, or nothing
 
-Its build gathers one folder for each system, packs the zip from it and hands the same folder to the installer: `FL Studio/<Name>/`, `VST3/<Name>.vst3/`, on Windows `Standalone/<Name>.exe`, the MIDI folder, and at the top the guide and the licences. A `READ ME.txt` is for the zip only.
+Its build gathers one folder for each system, packs the zip from it and hands the same folder to the installer: `FL Studio/<Name>/`, `VST3/<Name>.vst3/`, on Windows `Standalone/<Name>.exe`, the MIDI folder, and at the top the guide and the licenses. A `READ ME.txt` is for the zip only.
 
 ## What goes where
 
@@ -36,7 +36,7 @@ Its build gathers one folder for each system, packs the zip from it and hands th
 | FL Studio plugin | `Plugins\Fruity\Generators\<Name>` in every FL Studio that is ticked | the same folder inside every FL Studio in Applications, and a master copy in `/Library/Application Support/<Name>` |
 | VST3 | `C:\Program Files\Common Files\VST3` | `/Library/Audio/Plug-Ins/VST3` |
 | App | `C:\Program Files\<Name>` | |
-| Guide, MIDI files, licences | `C:\Program Files\<Name>` | `/Library/Application Support/<Name>` |
+| Guide, MIDI files, licenses | `C:\Program Files\<Name>` | `/Library/Application Support/<Name>` |
 
 Neither ever touches what the user made (`Documents`, `%APPDATA%`, the registry's current user, the Mac's preferences), and neither closes a program. Removal takes only files that the installer put there.
 

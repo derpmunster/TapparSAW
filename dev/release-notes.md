@@ -1,24 +1,16 @@
 TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
 **New in this version**
-- **A tall window and a new preset browser:** about fifty presets in view instead of fifteen, two plain lists to choose from, a letter bar from A to Z, and a few words on what each sound is like. The list stays open under every other page. If you like the lower window better, one click brings it back.
-- **Play on click:** a click on a preset plays a short phrase with it, and stays quiet while your song runs.
-- **Curves for attack and decay** in both envelopes, for much tighter plucks, harder starts and slower swells. The Synth page draws the envelopes, and you can drag them there.
-- **Punch Saw:** a saw wave with all of its overtones at full strength that hits from the first moment, a base for dirty and hard sounds. With it come the filter type **Off** and **Noise hit**, which turns the noise into a short burst on every key.
-- **94 new sounds:** gritty saws for electro house, filtered saws for classic trance and house, tight plucks, a gliding solo, and synth brass, synth strings and synth winds.
-- **More hall and echo** on most synth sounds that were dry until now.
-- **Any window size:** drag the corner at the bottom right, from 100 up to 300 %, for a 4K screen too.
-- **Taller pages:** the Sequencer, Morph and FX use the tall window as well, with larger pictures and longer sliders.
-
-**Gone from the lists**
-- The modelled brass, woodwinds and bowed strings, with their presets. TapparSAW is a synth for keys, guitars and electronic sounds, and synth brass, strings and winds take their place. A project that uses one of the old ones opens and sounds as it did.
+- **@NEW@ new sounds** for house, trance, new wave, techno, electro and synthwave, and synths, pads and leads to go with guitars in rock, metal and pop.
+- **Ballad Grand** has steadier strings and more low end.
+- **The first tab is called Browser**, and a click on a preset plays one note there: C5, or C3 for a bass. **Hear it** still plays a whole phrase.
+- **Character words in five colors,** and a larger pattern icon in a color of its own.
+- **A larger first window on a 4K screen.** A size you chose yourself stays.
 
 **Repaired**
-- 18 dark basses, Reese Runner among them, had a hiss under every note.
-- Cinematic Grand and Hall of Keys are rounder on their high notes.
-- The arrows beside the preset's name go straight through Recent. Until now they went back and forth between two presets.
+- The envelope pictures bend while you drag Attack curve or Decay curve, not only when you let go.
 
-1,294 presets.
+@COUNT@ presets. The window, the presets and the guide are in US English now, and favorites are still found under their old names.
 
 Projects from earlier versions sound as they did, to the last detail. A project keeps the sound it was saved with, so the new hall and echo come when you pick the preset from the list again.
 

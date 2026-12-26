@@ -1,0 +1,18 @@
++Rooftop Sunset|house held|Four chords, the filter opens and closes|A wide, warm pad for deep house
++Smoke Machine|house held|Four chords, the filter opens and closes|A pad with a soft voice in it
++Disco Curtain|house held|Four chords, the filter opens and closes|Filtered disco strings from a synth
++Last Tram Home|house held|Four chords, the filter opens and closes|A dark, slow pad with a hollow middle
++Drawbar Stab|house offbeat|Chords between the beats|A short electronic organ
++Warehouse Keys|house keys|A house piano part|A piano with a thin layer of saws
++Mirror Room|house keys|Chords, the filter opens and closes|Filtered saws in the French manner
++Basement Minor|house deep|Two short chords a bar, with echoes|A deep minor chord with a long echo
++Soda Glass|house offbeat|Chords between the beats|Glassy digital keys, cut short
++Two Step Chord|two step|Chords over a broken beat|Hollow garage chords
++Sung Hook|house sung|A simple hook|A lead that sings "ah", with small slides
++Diva Chop|house chopped|A chopped vocal line|Short, bright, voice-like cuts
++After Hours Whistle|house sung|A simple hook|A soft whistle for late hours
++Boulevard Lead|house chopped|A chopped line, the filter opens and closes|A punchy filtered saw with a phaser
++Low Ceiling|house bass one|A deep line on one root|A round, deep bass
++Elastic Bass|house bass two|An offbeat line with an octave|A rubbery, plucked bass
++Speed Garage Organ|house bass two|An offbeat line with an octave|A short organ bass
++Filter Cellar|house bass one|A deep line on one root|A filtered saw bass with some grit

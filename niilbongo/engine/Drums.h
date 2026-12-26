@@ -265,7 +265,7 @@ inline void placeHits(Pattern& p, const Kit& kit, float humanize) {
 inline void landSwells(Pattern& p, const Kit& kit, double bpm) {
     if (p.kit < kFirstCinema) return; bool any = false;
     for (int i = 0; i < p.count; ++i) { GrooveHit& h = p.hit[i]; if (h.pad >= kPads) continue; const Sound& s = kit.pad[h.pad].layer[0]; const int which = (int)std::lround(s.model) == Hit ? std::clamp((int)std::lround(s.pitch), 0, kHitCount - 1) : -1; if (which < 0) continue;
-        const FutureHit* lead = kHits[which].future; const float steps = which == 48 ? 2.56f * (float)bpm / 15 : which == 49 ? 1.30f * (float)bpm / 15 : lead && lead->beats > 0 ? 4 * beatsOf(s) : 0; if (steps == 0) continue;
+        const float steps = which == 48 ? 2.56f * (float)bpm / 15 : which == 49 ? 1.30f * (float)bpm / 15 : kHits[which].beats() > 0 ? 4 * beatsOf(s) : 0; if (steps == 0) continue;
         h.at = std::fmod(h.at - steps, (float)p.steps); if (h.at < 0) h.at += p.steps; h.at = std::min(h.at, p.steps - .01f); h.step = (uint8_t)std::min(255, (int)h.at); any = true; }
     if (any) std::sort(p.hit, p.hit + p.count, [](const GrooveHit& a, const GrooveHit& b) { return a.at < b.at || (a.at == b.at && a.pad < b.pad); });
 }

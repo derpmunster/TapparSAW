@@ -1153,13 +1153,11 @@ def tomWire(tune, ring): # the kit's own drum under the wires: the head that rin
 def cymbalWire(name, mul, roll, **k): # roll: seconds the whole of it takes to come up under a brush's wires
     swell = BRONZES[name][3]; return bronze(name, mul=mul, **{**dict(pitchTime=.03, attack=swell + roll, begins=swell, snap=0, spread=.88, velLevel=.9), **k})
 LEFT, RIGHT = 5, 6 # a hand's strokes cut each other off, as one brush does
-# 1.1.0 (Eetu: "Bring Key to other kits, not only the cinematic one"): the pads that ring on a note long enough to sound right or wrong in a song
+# 1.1.0 (Eetu: "Bring Key to other kits, not only the cinematic one"): the pads that ring on a note long enough to sound right or wrong in a song. "Most drum kits should still be atonal, so let's not start tuning them": only percussion kits
 KEYED = {
-    "House": "Stab Perc, Cowbell", "Techno": "Kick Rumble", "Trance": "Kick Tail", "DnB": "Kick Sub", "Jungle": "Kick 808, Air Horn Blip", "Hip-Hop": "Kick Boom, Cowbell",
-    "Trap": "Kick, 808 Long, 808 Distorted, Perc Pluck, Bell Perc", "Synthwave": "Kick Deep, Cowbell, Orch Hit Perc", "Electro": "Cowbell 808", "Lo-fi Chill": "Sub Kick, Kalimba, Bell Soft",
     "Latin": "Agogo Hi, Agogo Lo, Surdo Open", "Afro": "Balafon Lo, Balafon Hi, Kalimba, Log Drum, Log Drum Hi, Agogo Hi, Agogo Lo", "Indian": "Tabla Na, Tabla Tin, Tabla Tun, Bell",
     "Orchestral": "Timpani Lo, Timpani Hi, Glockenspiel, Tubular Bell, Xylophone, Marimba, Crotale", "Foley": "Bottle Blow, Rubber Band", "Metal and Bells": "Great Bell, Iron Bell, Singing Bowl, Tubular Bell, Dark Bell",
-    "Synthetic": "FM Bell, Square Perc, Pluck Perc", "GM Acoustic": "High Agogo, Low Agogo", "Tech DnB": "Kick Sub",
+    "Synthetic": "FM Bell, Square Perc, Pluck Perc",
 }
 NEW_BRUSHES = { # pad: its layers, level, pan, choke group
     3: ([slapWire(), wiresAlone(noiseMode=BAND, tone=.19, noiseRes=.15, noiseDecay=.14, attack=.0038, velTone=.6, level=.23)], 6.8, -.06, LEFT), # laid flat on the head: a "pah" at 300 to 600 Hz

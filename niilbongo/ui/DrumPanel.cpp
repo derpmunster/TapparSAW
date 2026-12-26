@@ -168,7 +168,7 @@ static const wchar_t* const kTuneHints[kTunes] = { // 1.0.13: up to 12 semitones
     L"Tunes the kicks, 808s and subs, up to 12 semitones either way. 0 is the kit as made.", L"Tunes the snares, claps, rims and side sticks, up to 12 semitones either way. 0 is the kit as made.",
     L"Tunes the closed, pedal and open hats, up to 12 semitones either way. The cymbals keep their tuning.", L"Tunes every tom together, so they keep their intervals, up to 12 semitones either way.",
     L"Tunes the percussion (shakers, hand drums, bells, blocks), up to 12 semitones either way. 0 is the kit as made.",
-    L"The key of the song. Pads that ring on a note (808s, bells, timpani, plucks) go to its root or its fifth.\nAs made leaves them alone. Tuning on the Pad page sets which pads follow."};
+    L"The key of the song. Timpani, bells, mallets and other pads that ring on a note go to its root or its fifth.\nDrum kits stay as made. Tuning on the Pad page sets which pads follow."};
 static const wchar_t* const kMasterHints[kNumMaster] = {
     L"Volume of the main output.", L"The size of the room.", L"How long the reverb rings.", L"Darker or brighter reverb.", L"Level of the reverb bus.", L"Delay time, in step with the song's tempo.", L"How many repeats.",
     L"Darker or brighter repeats.", L"Level of the delay bus.", L"Repeats jump between left and right.", L"Compressor on the main output: tighter and denser.", L"Lets more of each hit's start through the compressor.",

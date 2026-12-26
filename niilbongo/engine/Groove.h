@@ -492,14 +492,14 @@ inline void playRolls(Pattern& p, float amount) {
     auto dB = [](float v) { return 22.4f * std::log10(std::max(v, .03f)); };
     Few<int, 64> run, with; /* with: strokes that fall together with one of the roll, and move as it does */ auto play = [&] {
         const int n = (int)run.size(); if (n < 3) return;
-        const float from = p.hit[run[0]].at, length = p.hit[run[n - 1]].at - from, gap = length / (n - 1) * ms, size = std::min(1.f, n / 8.f); const bool doubles = gap < 62; float before = -99, after = -99, level[64];
+        const float from = p.hit[run[0]].at, length = p.hit[run[n - 1]].at - from, gap = length / (n - 1) * ms, size = std::min(1.f, n / 8.f); const bool doubles = gap < 62; const int first = (int)std::lround(p.hit[run[0]].at * 2); const float sway = 3.1415927f * bell(first, 2), way = 3 + bell(first, 3); float before = -99, after = -99, prev = 0, level[64];
         for (int k = 0; k < n; ++k) { GrooveHit& h = p.hit[run[k]]; const float was = dB(h.vel), u = (h.at - from) / length, arc = std::sin(3.1415927f * u), half = h.at * 2; const int eighth = (int)std::lround(half);
             const bool bounce = doubles && (eighth & 1), weak = doubles ? (eighth >> 1 & 1) != 0 : (n - 1 - k) % 2 == 1, beat = eighth % 8 == 0 && !bounce;
-            float l = was - 1.6f * size * arc, t = -5 * size * arc; // held back in the middle, and pushing there
-            if (bounce) l -= 1.8f, t -= .12f * gap; if (weak) l -= doubles ? 1.2f : 2.3f, t += doubles ? 2.f : .06f * gap;
-            if (beat || k == 0) l += 1.5f;
-            const bool ends = k == 0 || k == n - 1; l += 1.2f * std::clamp(bell(eighth, 0), -2.f, 2.f); t += (ends ? 1.f : 2.6f) * std::clamp(bell(eighth, 1), -2.f, 2.f);
-            if (k == n - 1) l = was + .4f * (l - was); /* the last one leads into the bar line */ level[k] = was + amount * (l - was); before = std::max(before, was); after = std::max(after, level[k]); const float to = std::clamp(h.at + amount * t / ms, 0.f, p.steps - .01f), by = to - h.at; for (int w : with) if (w > run[k] && (k == n - 1 || w < run[k + 1])) p.hit[w].at = std::clamp(p.hit[w].at + by, 0.f, p.steps - .01f); h.at = to; }
+            float l = was - 2.6f * size * arc + 1.3f * size * std::sin(sway + way * u), t = -8 * size * arc + 4 * size * arc * std::sin(way + sway * u); // held back in the middle and pushing there, and both sway a little, each roll in its own way
+            if (bounce) l -= 2.8f, t -= .15f * gap; if (weak) l -= doubles ? 1.9f : 3.4f, t += doubles ? 3.f : .09f * gap;
+            if (beat || k == 0) l += 2.4f;
+            const bool ends = k == 0 || k == n - 1; l += 1.8f * std::clamp(bell(eighth, 0), -2.f, 2.f); t += (ends ? 1.f : 3.6f) * std::clamp(bell(eighth, 1), -2.f, 2.f);
+            if (k == n - 1) l = was + .4f * (l - was); /* the last one leads into the bar line */ level[k] = was + amount * (l - was); before = std::max(before, was); after = std::max(after, level[k]); const float to = std::clamp(std::max(h.at + amount * t / ms, k ? p.hit[run[k - 1]].at + .45f * (h.at - prev) : 0.f), 0.f, p.steps - .01f) /* no stroke comes closer to the one before than .45 of its gap */, by = to - h.at; for (int w : with) if (w > run[k] && (k == n - 1 || w < run[k + 1])) p.hit[w].at = std::clamp(p.hit[w].at + by, 0.f, p.steps - .01f); prev = h.at; h.at = to; }
         for (int k = 0; k < n; ++k) p.hit[run[k]].vel = std::clamp(std::pow(10.f, (level[k] + before - after) / 22.4f), .05f, 1.f);
     };
     int last = -1; for (int i = 0; i < p.count; ++i) if (const GrooveHit& h = p.hit[i]; h.pad < 64 && (snares >> h.pad & 1)) {

@@ -44,11 +44,16 @@ Everything here is the same on Windows and on the Mac.
 - Any other kit can play in that hall: click **The great hall** on the Master page. Click it again for the usual reverb.
 - **The Quick page has knobs for hits**: Pitch, Size, Weight (the sub), Impact, Tail, Drive and Space in the first row, then Players, Tightness, Spread, Swell, Echo, Vary and Volume. In the middle Size, Weight, Impact, Tail, Drive, Tightness and Spread leave the hit as it was made.
 - **Swell** fades a hit in. A short hit fades in faster than a long one, so it is still there with the knob all the way up. For a rise into the next bar, take one of the two cymbal swells.
-- Twenty pads play a note: the timpani, the bowed metal, the piano, the strings and the bell. Their arched stickers say which note. **Key** on the Touch page moves them all together, from G sharp to G, and they stay a chord of root, fifth, octave and twelfth.
+- Twenty pads play a note: the timpani, the bowed metal, the piano, the strings and the bell. Their arched stickers say which note. **Key** on the Touch page moves them all together to the key of your song, and they stay a chord of root, fifth, octave and twelfth.
 - A hit rings out however short its note is. Several hits overlap as they would in a hall.
 - Sixteen grooves, from *Quiet Underscore* to *Final Battle*. The cymbal swells peak on the bar at any tempo. Flair's fills are made for this kit: they grow from soft to hard and land on the big taiko.
 - AGGRO goes from a held back underscore to a full trailer, at the same loudness.
 - A VST3 host's own kit list doesn't have the kit: pick it in the window.
+
+**Key in the orchestral and percussion kits**
+
+- Timpani, bells, mallets and other pads that ring on a note (31 pads) move to the root of the picked key or its fifth, whichever is nearer, deep ones to the root. The line under a pad says its note (*in C#*). *As made* leaves every pad where it was.
+- Drum kits stay as made. Any pad that rings on a note can follow Key: Tuning on the Pad page, *Kick + Key*, *Toms + Key* or *Perc + Key*.
 
 **One pad as a melody**
 

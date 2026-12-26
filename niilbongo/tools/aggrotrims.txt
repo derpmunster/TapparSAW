@@ -104,3 +104,7 @@ Cinematic Synthetic|Dry|-0.9 0.0 0.1 0.0 -0.1 0.0 0.2 1.1 2.2 2.2 0.7
 Cinematic Synthetic|Room|-1.8 -0.7 -0.4 -0.2 -0.1 0.0 -3.0 -2.6 -1.7 -1.8 -3.2
 Cinematic Synthetic|Mix|-1.9 -0.8 -0.5 -0.3 -0.2 0.0 -3.0 -2.6 -1.7 -1.8 -3.2
 Cinematic Synthetic|Big|-2.4 -1.2 -0.8 -0.5 -0.3 0.0 -3.0 -2.6 -1.7 -1.8 -3.2
+Cinematic Fantasy|Dry|-3.1 -1.8 -1.1 -1.0 -0.4 0.0 0.5 1.5 2.7 2.6 0.9
+Cinematic Fantasy|Room|-3.8 -2.4 -1.6 -1.2 -0.4 0.0 -2.7 -2.1 -1.2 -1.5 -3.1
+Cinematic Fantasy|Mix|-3.9 -2.5 -1.6 -1.2 -0.6 0.0 -2.7 -2.1 -1.2 -1.5 -3.1
+Cinematic Fantasy|Big|-4.1 -2.7 -1.6 -1.3 -0.7 0.0 -2.7 -2.2 -1.3 -1.6 -3.3

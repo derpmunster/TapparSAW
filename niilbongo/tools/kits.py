@@ -832,7 +832,7 @@ KITS.append(("Cinematic Fantasy", 3, {}, sum([
     hitFamily("Drums in the Deep", "Drums in the Deep", (1, -1, -1.1, -0.2)), hitFamily("Fire Demon", "Fire Demon", (-0.2, -2.8, -3.4, -3.5)), hitFamily("War Forge", "War Forge", (0.5, -1.8, -2.5, -0.8)), hitFamily("The Lure", "The Lure", (-3.4, -6.5, -7.3, -8.1)),
     hitFamily("Wraith Scream", "Wraith Scream", (-7, -8.3, -9.2, -10.3)), hitFamily("Dragon Wings", "Dragon Wings", (-2.3, -3.4, -3.3, -3.3)), hitFamily("Dragon Fire", "Dragon Fire", (-3.2, -4.4, -6.8, -7.1), names=("Hot Long", "Hot Short", "Cold Long", "Cold Short")), hitFamily("Ice Walker", "Ice Walker", -7.8, "tone"),
     hitFamily("Watch Horn", "Watch Horn", -5.8, "tone"), hitFamily("Fateful Organ", "Fateful Organ", -4.7, "tone"), hitFamily("Stormwall", "Stormwall", (1, 1, -0.7, -1.8), names=AHEAD), hitFamily("Crashing Light", "Crashing Light", -5.0, "tone"),
-    hitFamily("Ten Heartbeats", "Ten Heartbeats", (0.2, -1.5, -5.6, -5.4), names=AHEAD), hitFamily("Stone Giant", "Stone Giant", (-0.9, -2.9, -4, -4)), hitFamily("Listeners' Drums", "Listeners Drums", (1, 1, 1, 1), names=("Low", "Mid", "High", "Shell")), hitFamily("Deep Voices", "Deep Voices", -5.0, "tone")], [])))
+    hitFamily("Ten Heartbeats", "Ten Heartbeats", (0.2, -1.5, -5.6, -5.4), names=AHEAD), hitFamily("Stone Giant", "Stone Giant", (-0.9, -2.9, -4, -4)), hitFamily("Listeners' Drums", "Listeners' Drums", (1, 1, 1, 1), names=("Low", "Mid", "High", "Shell")), hitFamily("Deep Voices", "Deep Voices", -5.0, "tone")], [])))
 
 # ---------------------------------------------------------------- writing
 ROLE_TARGET = {"riser": -24, "ride": -24, "kick": -7, "snare": -9, "clap": -10, "tom": -10, "hat": -18.5, "ohat": -18, "cym": -19, "perc": -12, "fx": -13}

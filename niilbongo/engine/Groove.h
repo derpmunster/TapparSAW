@@ -483,15 +483,18 @@ inline void twoHands(Pattern& p, float slow = 1) {
 // hands take turns, the weaker one softer and a little late; what is too fast for that is played in double strokes, the bounce softer and close
 // behind its stroke. The beats inside carry small accents, a roll holds back before it opens up, and it pushes ahead in the middle but starts
 // and ends in its place. The loudest stroke stays as loud as it was. The same groove is played the same way each time. amount: 0 as written,
-// 1 with Humanize at 50 %. After twoHands, before placeHits.
+// 1 with Humanize at 50 %. After twoHands, before placeHits. Heard and picked by Eetu ("A, further"). The rolls of the five kits whose older
+// grooves were just as even (DnB, Jungle, Trap, Breakbeat, Orchestral) are played so too, and those that Flair deals there; four strokes of
+// ordinary sixteenths are ghost notes, not a roll. Techno, Trance and Electro stay on the grid, and a project from before 1.1.0 plays as it did.
 inline bool handRolled(int number) { return number >= kRollGrooves && number < kBrushGrooves; }
+inline bool rolledKit(int kit) { return kit == 3 || kit == 4 || kit == 6 || kit == 9 || kit == 16; }
 inline void playRolls(Pattern& p, float amount) {
-    if (!handRolled(p.number) || p.kit < 0 || p.kit >= 23 || p.steps <= 0 || amount <= 0) return;
+    const bool written = handRolled(p.number); if (!(written || (p.number < kBrushGrooves && rolledKit(p.kit))) || p.kit < 0 || p.kit >= 23 || p.steps <= 0 || amount <= 0) return;
     const uint64_t snares = kHeldOf[p.kit][2] | kSnaresOf[p.kit]; const float ms = 15000 / std::max(20.f, p.bpm);
     auto bell = [&](int k, int salt) { uint32_t x = (uint32_t)p.number * 2654435761u ^ (uint32_t)(k * 8 + salt + 1) * 1597334677u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16; return ((x & 1023) + (x >> 10 & 1023) + (x >> 20 & 1023)) / 511.5f - 3; }; // -3 to 3, two times in three within 1
     auto dB = [](float v) { return 22.4f * std::log10(std::max(v, .03f)); };
     Few<int, 64> run, with; /* with: strokes that fall together with one of the roll, and move as it does */ auto play = [&] {
-        const int n = (int)run.size(); if (n < 3) return;
+        const int n = (int)run.size(); if (n < 3 || (!written && (n < 4 || (n == 4 && (p.hit[run[3]].at - p.hit[run[0]].at) * ms > 210)))) return;
         const float from = p.hit[run[0]].at, length = p.hit[run[n - 1]].at - from, gap = length / (n - 1) * ms, size = std::min(1.f, n / 8.f); const bool doubles = gap < 62; const int first = (int)std::lround(p.hit[run[0]].at * 2); const float sway = 3.1415927f * bell(first, 2), way = 3 + bell(first, 3); float before = -99, after = -99, prev = 0, level[64];
         for (int k = 0; k < n; ++k) { GrooveHit& h = p.hit[run[k]]; const float was = dB(h.vel), u = (h.at - from) / length, arc = std::sin(3.1415927f * u), half = h.at * 2; const int eighth = (int)std::lround(half);
             const bool bounce = doubles && (eighth & 1), weak = doubles ? (eighth >> 1 & 1) != 0 : (n - 1 - k) % 2 == 1, beat = eighth % 8 == 0 && !bounce;

@@ -30,6 +30,7 @@ Everything here is the same on Windows and on the Mac.
 **Snare rolls in DnB and drill**
 
 - 25 new grooves with machine-gun snares, in eight DnB and three drill families: *Snare rolls* and, in drill, *Triplet rolls* go round as a groove, *Roll fill* is played once. Three bars play the groove as it is, and the roll at the end of the fourth is the climax. Some have one short, soft answer half way.
+- The rolls are played by two hands: one a little softer than the other, small accents on the beats, never quite even. So are the snare rolls in the older DnB, Jungle, Trap, Breakbeat and Orchestral grooves, and Flair's in those kits. **Humanize** on the Touch page sets how much, at 0 a roll is as even as it is written.
 
 **A new kit: Tech DnB**
 

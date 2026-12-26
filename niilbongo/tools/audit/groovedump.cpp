@@ -8,7 +8,7 @@ using namespace nb;
 int main() {
     auto p = std::make_unique<Pattern>();
     for (int i = 0; i < kNumFactoryGrooves; ++i) {
-        const FactoryGroove& g = kFactoryGrooves[i]; readGroove(g.number, *p); oneHat(*p, factoryKit(g.kit)); timeHand(*p, 1); twoHands(*p); realHats(*p); playRolls(*p, 1);
+        const FactoryGroove& g = kFactoryGrooves[i]; readGroove(writtenAnew(g.number), *p); p->number = g.number; oneHat(*p, factoryKit(g.kit)); timeHand(*p, 1); twoHands(*p); realHats(*p); playRolls(*p, 1);
         std::printf("G %d %d %d %g %d %g %g %d %s|%s\n", g.number, g.kit, g.family, g.bpm, p->steps, g.swing, g.feel, p->count, g.label, g.name);
         for (int h = 0; h < p->count; ++h) std::printf("%.4f %d %d %.4f\n", p->hit[h].at, p->hit[h].pad, p->hit[h].step, p->hit[h].vel);
     }

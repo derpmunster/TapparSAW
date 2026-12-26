@@ -1999,7 +1999,7 @@ def main():
     # 1.1.0: the Jazz kit's brush grooves are written in brushes.py; the 49 from before stay for the projects that play them, out of the menu
     old = {n for n, (fam, _) in FAMILY.items() if fam in (337, 338, 346, 349)}; assert len(old) == 49
     third = variations.make(globals()); old |= {n for n, _ in third}; GROOVES.extend(g for _, g in third) # 1.1.0
-    GROOVES.extend(rolls.make(globals())); GROOVES.extend(cinema.make(globals()))
+    GROOVES.extend(rolls.make(globals())); old.add(rolls.UK_MAIN); GROOVES.extend(cinema.make(globals()))
     brush, last = [], max(i for i, g in enumerate(sorted(GROOVES, key=lambda g: g[1])) if g[1] == 21)
     for f, (family, some) in enumerate(brushes.FAMILIES):
         for i, (label, g) in enumerate(some):

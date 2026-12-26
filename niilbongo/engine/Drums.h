@@ -525,7 +525,8 @@ public:
     void setGroove(int number) { readTouched(number); running = false; }
     uint64_t padMask() const { uint64_t mask = 0; for (int i = 0; i < kPads && i < 64; ++i) if (!kit.pad[i].empty()) mask |= 1ull << i; return mask; }
     bool stale() const { return groove.number >= 0 && gKit != readFrom(kit); } // 1.0.15: the kit has changed in a way that changes the groove: regroove() then. Inside the edit lock
-    void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; gKit = readFrom(kit); readGroove(number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1], kit.even);
+    void readTouched(int number) { gTouch[0] = kit.touch[THumanize]; gTouch[1] = kit.touch[TGhosts]; gKit = readFrom(kit); readGroove(leans ? writtenAnew(number) : number, groove, gSpeed, gSwing, gFeel, &flair, padMask(), 2 * gTouch[0], 2 * gTouch[1], kit.even);
+        if (groove.number >= 0) groove.number = number; // also of one written anew
         oneHat(groove, kit, gSpeed == 0 ? .6f : gSpeed == 2 ? .15f : .3f); if (leans) { const float slow = gSpeed == 0 ? 2.f : gSpeed == 2 ? .5f : 1.f; timeHand(groove, 2 * gTouch[0], slow); twoHands(groove, slow); realHats(groove, slow); playRolls(groove, 2 * gTouch[0]); } if (places) placeHits(groove, kit, 2 * gTouch[0]); landSwells(groove, kit, gBpm = bpm); ++written; }
     // 1.0.11: the groove read again under a playing clock (a Touch knob moved): it carries on from where it was. 1.0.15: each hit is a little
     // earlier or later then, and one near the playhead may have crossed it. A hit that was played in this lap isn't played again (`past`); one

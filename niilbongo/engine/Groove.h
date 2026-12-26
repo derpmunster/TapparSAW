@@ -482,6 +482,10 @@ inline void twoHands(Pattern& p, float slow = 1) {
 // between; Minimal has closed hats on its offbeats. The strokes stay where they are, only their pad and strength change. After twoHands.
 // slow: as there.
 inline int mainOf(int number) { return number < 0 || number >= kBrushGrooves ? -1 : number < 4096 ? number : number < 16384 ? (number - 4096) / 8 : number < kNewVariations ? (number - 16384) / 16 : number < kRollGrooves ? (number - kNewVariations) / 8 : (number - kRollGrooves) / 8; }
+// 1.1.0: Trap UK Drill's main groove was written anew (tools/rolls.py). A project from before keeps the one it was made with; from here on its number
+// reads the new one, which no menu shows
+constexpr int kUkDrill = 105, kUkDrillAnew = kNewVariations + kUkDrill * 8;
+inline int writtenAnew(int number) { return number == kUkDrill ? kUkDrillAnew : number; }
 inline void realHats(Pattern& p, float slow = 1) {
     constexpr int kTick = 22, kClosed = 6, kOpen = 10; const int of = mainOf(p.number), kValley = 63, kMinimal = 55; if (of != kValley && of != kMinimal) return;
     for (int i = 0; i < p.count; ++i) { GrooveHit& h = p.hit[i]; if (h.pad != kTick) continue; const int at = (int)std::lround(h.at / slow) % 16;
@@ -503,6 +507,7 @@ inline bool handRolled(int number) { return number >= kRollGrooves && number < k
 inline bool rolledKit(int kit) { return kit == 3 || kit == 4 || kit == 6 || kit == 9 || kit == 16; }
 inline void playRolls(Pattern& p, float amount) {
     const bool written = handRolled(p.number); if (!(written || (p.number < kBrushGrooves && rolledKit(p.kit))) || p.kit < 0 || p.kit >= 23 || p.steps <= 0 || amount <= 0) return;
+    if (handRolled(p.number) && mainOf(p.number) == kUkDrill) amount *= .45f; // UK Drill's are ruffs and short runs on their way up to a backbeat: with more the way up is lost
     const uint64_t snares = kHeldOf[p.kit][2] | kSnaresOf[p.kit]; const float ms = 15000 / std::max(20.f, p.bpm);
     auto bell = [&](int k, int salt) { uint32_t x = (uint32_t)p.number * 2654435761u ^ (uint32_t)(k * 8 + salt + 1) * 1597334677u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16; return ((x & 1023) + (x >> 10 & 1023) + (x >> 20 & 1023)) / 511.5f - 3; }; // -3 to 3, two times in three within 1
     auto dB = [](float v) { return 22.4f * std::log10(std::max(v, .03f)); };

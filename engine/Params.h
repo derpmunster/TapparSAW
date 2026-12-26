@@ -48,6 +48,7 @@ enum Param {
     LFade, // 1.17: how slowly LFO 1 comes in over each note
     FAttC, FDecC, AAttC, ADecC, // 1.18: how the envelopes' attack and decay bend
     NoiseHit, // 1.18: the noise as a short burst on every stroke
+    Ring, // 1.19: how long an acoustic piano's high overtones ring on after the stroke, 1 as before
     NumParams
 };
 
@@ -324,6 +325,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Amp Attack Curve", "Attack curve", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Amp Decay Curve", "Decay curve", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Noise Hit", "Noise hit", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Piano Ring", "Ring", Kind::Percent, 0, 1, 1, "%", nullptr},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.

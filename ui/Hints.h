@@ -71,6 +71,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"How the attack bends: to the left it creeps up and then leaps, to the right it is up almost at once. Its time stays",
     L"How the decay bends: to the left it drops at once and leaves a long tail, to the right it holds and then falls. Its time stays",
     L"Makes the noise a short burst on every key, like the breath of a hit. At 0 it is steady. Turn Noise up first",
+    L"How long the highest overtones ring on after the stroke. Turn it down when loud notes whistle; the stroke and the warmth stay",
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.

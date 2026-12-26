@@ -96,6 +96,20 @@ struct Piano {
     struct Later { int in = 0; float level = 0, hz = 0, low = 0, high = 0; } later[4]; int waiting = 0, sincePedal = 1 << 28; // blows on the wood still to come
     int others = 0; bool foot = false; static constexpr float kOthers = .24f, kShut = .12f; // where in the bank the other strings begin that ring along, and where the pedal was; how much they take up of a note, and how much of that with the pedal up
     bool rings = false, wasUp = false, dampers = true, black = false; int onset = 0, onsetLen = 0;
+    // Ring (1.19): where the board is strongest over 1.8 kHz an overtone can still stand as loud as the note a second after the stroke, at the same pitch for every key: a high drone over the melody. Here an overtone that would
+    // stand out by then fades sooner, by just as much as it stands out. The stroke, and every overtone that does not, stay as they are. At .5 it may stand 14 dB under the loudest lower one.
+    static void evenRing(Modes& m, const ModelIn& in, const float* r, int parts) {
+        constexpr float kFrom = 1800; float left[57] = {}, most = 0; int of[Modes::kMax]; const float room = 56 * (1 - in.ring) - 14;
+        for (int i = 0; i < m.n; ++i) {
+            const float e = (m.re[i] * m.re[i] + m.im[i] * m.im[i]) * std::exp(-2 * m.held[i]); int own = 0; float d = 1;
+            for (int q = 0; q < parts; ++q) if (const float x = std::fabs(m.ratio[i] / r[q] - 1); x < d) d = x, own = q;
+            of[i] = own; left[own] += e;
+        }
+        for (int q = 0; q < parts; ++q) if (!q || in.hz * r[q] < kFrom) most = std::max(most, left[q]);
+        for (int i = 0; i < m.n; ++i) { const float hz = in.hz * r[of[i]]; if (!of[i] || hz <= kFrom) continue;
+            const float over = 10 * std::log10(std::max(left[of[i]], 1e-30f) / std::max(most, 1e-30f)) + room * std::min(1.f, 3 * std::log2(hz / kFrom));
+            if (over > 0) m.held[i] += over / 8.686f, m.gone[i] = std::max(m.gone[i], m.held[i]); }
+    }
     // The wood answers again: a blow of the key on its bed or coming up, strongest at `hz`, `low` and `high` dB softer an octave under and over it. Never the same twice.
     void thud(float level, float hz, float low, float high) {
         knock.wake(); for (int j = 0; j < 16; ++j) { const float o = std::log2(std::max(knock.ratio[j] * struckHz, 10.f) / hz), dB = (o < 0 ? low * o : -high * o) + 4 * air.bi(); knock.re[j] += (air.bi() < 0 ? -1 : 1) * level * std::pow(10.f, dB / 20); }
@@ -167,6 +181,7 @@ struct Piano {
             others = m.n; for (int i = 0; i < std::min(parts, 12); ++i) m.add(r[i] * std::exp2((rng.bi() > 0 ? 1 : -1) * (.6f + 1.4f * std::fabs(rng.bi())) / 1200), g * a[i] * kOthers * res, 6.9f * .7f / tauA, rg, spot(in.hz * r[i])); }
         // Strings that pull on each other give one key more than the next. A technician evens that out and leaves a little: a scale played evenly sounds even, with a shade of its own on every key.
         const float evened = std::clamp(std::pow((float)(plain / std::max(loud, 1e-30)), .5f * kEven), .4f, 2.5f) * std::pow(10.f, (kGiven * given + K.give) / 20); for (int i = 0; i < m.n; ++i) m.re[i] *= evened, m.im[i] *= evened;
+        if (in.ring < .999f) evenRing(m, in, r, parts);
         // The blow goes through the bridge into the soundboard and the case (1.16, measured under the notes of three grands and an upright): sixteen broad resonances, the same ones for every key, which ring for half a
         // second, the low ones coming up over some hundredths. A low key sets the deep ones going, a high key the upper ones. Each key finds its own mix of them, and no two strokes find quite the same. Until 1.15 the
         // knock was fifteen decibels louder and gone in a hundredth: a thump, not a piano.

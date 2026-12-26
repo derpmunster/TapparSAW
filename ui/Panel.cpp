@@ -189,9 +189,9 @@ private:
         const float y1 = 74, y2 = 282, row1 = 330, row2 = 416;
         for (int o = 0; o < kOscs; ++o) {
             static const char* titles[kOscs] = {"Osc 1", "Osc 2", "Osc 3"}; const OscParams& q = kOsc[o]; const float ox = 16 + 368.f * o; const int m = o ? 0 : model();
-            secs.push_back({m ? "Instrument" : titles[o], {ox, y1, 352, 198}, -1, VSynth, false}); waveBox[o] = {ox, y1 + 34, 352, 86}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 288, y1 + 6, 64, 22}; add(q.wave, Select, Box{ox + (m ? 88.f : 56.f), y1 + 6, 128, 22}, VSynth, nullptr);
+            secs.push_back({m ? "Instrument" : titles[o], {ox, y1, 352, 198}, -1, VSynth, false}); const bool piano = m && familyOf(m) == FamPiano; waveBox[o] = {ox, y1 + 34, 352, piano ? 60.f : 86.f}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 288, y1 + 6, 64, 22}; add(q.wave, Select, Box{ox + (m ? 88.f : 56.f), y1 + 6, 128, 22}, VSynth, nullptr);
             if (m && familyOf(m) == FamGuitar && Guitar::kind(m).strings == 6) add(Tuning, Select, Box{ox + 256, y1 + 6, 96, 22}, VSynth, nullptr);
-            if (m && familyOf(m) == FamPiano) add(Mics, Select, Box{ox + 228, y1 + 6, 124, 22}, VSynth, nullptr); // 1.16
+            if (piano) { add(Mics, Select, Box{ox + 228, y1 + 6, 124, 22}, VSynth, nullptr); add(Ring, Mini, Box{ox, y1 + 98, 352, 22}, VSynth, nullptr); } // 1.16, 1.19
             const int ps[3][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.pan, q.sep}, {q.oct, q.semi, q.fine, q.pw, q.level, q.voices, q.pan, q.sep}, {q.oct, Ins1, Ins2, Ins3, q.level, Ins4, Ins5, Ins6}};
             float at[9], sum = 0; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; at[i] = !m ? 44.f : std::max(38.f, type::width(p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : wideText(kParams[p].label), type::Body) + 4); sum += at[i]; } // an instrument's knobs have longer names: each gets the room its name needs
             float x = ox; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; const float w = at[i] + std::max(0.f, kColW - sum) / 8; add(p, fits(p), Box{x, 206, w, 64}, VSynth, p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : nullptr); x += w; }

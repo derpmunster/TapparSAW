@@ -1,0 +1,2 @@
+# 1.19, 2026-12-26: Ballad Grand as picked in the fourth round, Woody with the high overtones' ring gone
+Ballad Grand|Ins1=0.52|Ins3=0.48|Ins4=0.2|Ins5=0.42|Ins6=0.1|Cutoff=12000|VelFilter=0.15|RvDecay=1.6|Ring=0.5|Trim=-2.4

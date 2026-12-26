@@ -194,8 +194,10 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 
 ## 1.19.0 (the owner's notes on 1.18.0 and new sounds, 2026-12-26)
 
-- **71 new sounds, 1,365 presets**: texts in `dev/run-117/*-one.txt` and `gallop-two.txt`, taken in with `dev/run-117/taken-119.txt` and `taken-119-two.txt`. Never run the older `taken.txt` or `tools/space_117.py` again. Last Tram Home got its Good after the draft was made (`taken-119-three.txt`): it is for the version after 1.19.0, 1,366 presets with it.
-- **Ballad Grand**: steadier strings, the softer of two versions. Every older preset and project sounds the same (`bash dev/old.sh v1.18.0`: 1,295 the same to the sample).
+- **72 new sounds, 1,366 presets**: texts in `dev/run-117/*-one.txt` and `gallop-two.txt`, taken in with `dev/run-117/taken-119.txt`, `taken-119-two.txt` and `taken-119-three.txt`. Never run the older `taken.txt` or `tools/space_117.py` again.
+- **Ballad Grand**: the owner's fourth round, after the first draft was tried in FL Studio (`dev/run-117/ballad-*.txt`, `taken-119-ballad.txt`): Woody with the high overtones' ring gone.
+- **Ring** (a setting, the last in the list, 100 % as before): the board of a piano is strongest at fixed pitches, and over 1.8 kHz an overtone there can stand as loud as the note a second after the stroke, a drone over the melody. Below 100 % only such overtones fade sooner (`Piano::evenRing`). Never repair a ring with a filter: that takes the resonance with it.
+- **Older sounds**: Every older preset and project sounds the same (`bash dev/old.sh v1.18.0`: 1,295 the same to the sample).
 - **Window**: the first tab is Browser, a click plays C5 or C3 (`engine/Browse.h`), the character words have five colors by family and patterns an icon of their own, the first window on a 4K screen is a quarter larger, the envelope pictures bend while a curve is dragged, and the note in words follows automation.
 - **US English** wherever people read it. Parameter names, saved keys and the file `Favourites.txt` keep their spelling. Six presets were respelled; `engine/` finds them under the old names too.
 - **The guide's pictures**: `bash dev/pictures/guide.sh <folder>`, 25 s. Upload them to the guide's Artifact, then put each in its place.

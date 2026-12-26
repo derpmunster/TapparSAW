@@ -316,7 +316,7 @@ private:
         if (!c && !all) {
             if (looked.size() != ctls.size() || others() != seenOthers) return true;
             for (size_t i = 0; i < ctls.size(); ++i) if ((ctls[i].view == editing || ctls[i].view == VStrip) && lookOf((int)i) != looked[i]) { looked[i] = lookOf((int)i); hurt(reach(ctls[i])); }
-            if (const uint32_t h = hintLook(); h != seenHint) { seenHint = h; hurt(hintBox()); }
+            if (const uint32_t h = hintLook(); h != seenHint) { seenHint = h; Box b = hintBox(); b.w += 12; hurt(b); }
             if (const uint32_t n = noteLook(); n != seenNote) { seenNote = n; hurt(noteBox()); } // until 1.18 the note stood still while automation or a controller changed the effects it names
         }
         return c;
@@ -2135,7 +2135,7 @@ private:
             if (inDamage(meterBox())) for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, in the warning colour once it works
                 const float f = meterLength(k) / meterBox().w; const Box mb = meterBox(); const float x = mb.x, y = mb.y + 6.f * k, w = mb.w; SolidBrush tr(skin().track), lv(meter[k] >= 1 ? skin().warn : skin().lamp); g.FillRectangle(&tr, x, y, w, 4.f); g.FillRectangle(&lv, x, y, w * f, 4.f);
             }
-            if ((hints || noting() || naming) && inDamage(hintBox())) text(g, fit(hintText(), type::Body, hintBox().w - 12), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
+            if ((hints || noting() || naming) && inDamage(hintBox())) text(g, fit(hintText(), type::Body, hintBox().w), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
             if (inPage) { if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (editing == VBrowse) browserPage(g); else if (waveOpen()) editor(g); if (tall && editing == VSynth) curves(g); }
             if (isTyping && inDamage(typeBox)) fill(g, typeBox, skin().field);
             corner(g);

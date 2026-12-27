@@ -2,7 +2,7 @@
 
 Read this first. It has how releases, builds and tests work here, and what 1.17 changed so far. How each older version came about, 1.4 to 1.16, is in `dev/HISTORY.md`, word for word as it was written then. The diaries with everything measured: `dev/LEDGER-113.md` (guitars), `dev/LEDGER-116.md` (guitars, basses, pianos), `dev/LEDGER-117.md` (1.17); the guitar engine: `dev/GUITAR.md`.
 
-**Now**: 1.18.0 is published (2026-12-25, tag `v1.18.0`, commit 86eef0a), a few hours after 1.17.0 (0dbcc4f). 1.20.0 is made on the same branch, `tapparsaw-1.17` (its name stays): the last part of this file. 1.19.0 was only ever a draft: on 2026-12-27 the owner chose to skip it, and 1.20.0 holds all of it.
+**Now**: 1.20.0 is published (2026-12-27, tag `v1.20.0`, commit 1469fa1), after the owner ticked every box of the test by hand in the real FL Studio. Work goes on in the same branch, `tapparsaw-1.17` (its name stays). 1.19.0 was only ever a draft that the owner chose to skip; 1.20.0 holds all of it. 1.18.0 and 1.17.0 came out on 2026-12-25 (86eef0a, 0dbcc4f).
 
 ## Where to read about what
 Search `dev/HISTORY.md` for the words on the right.
@@ -196,7 +196,7 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
-## 1.20.0: the videogame sounds (2026-12-27)
+## 1.20.0: the videogame sounds (published 2026-12-27)
 
 120 presets in the subcategory Chiptune, with Noise type (White, Chip, Metal), ten chip waves (`engine/ChipWaves.h`) and the rates 1/32 T and 1/64. What was asked, heard and measured: dev/LEDGER-117.md, "The videogame sounds". The sounds' source: `tools/chip_120.py`. The 1.19.0 draft (commit 742a719) has none of this and is not to be published.
 

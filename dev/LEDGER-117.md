@@ -1083,3 +1083,10 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - Chime, the owner: "we can tune it down only for presets that aim to emulate an acoustic piano closely like the ballad grand, things like house pianos etc no need for changes". 27 presets (`dev/run-117/chime-121.txt`, `tools/chime_121.py`): the plain grands and uprights, the felt ones without echoes, all ten by microphone place. Radio Grand, Honky-Tonk, Tack Piano, the lo-fi, house and effect ones stay.
 - Measured (`dev/bench/chime121.cpp`, 15 chords and notes each): .12 dB softer at most, so no Trim moved. The five grands with the brightest hammers change most; the felt pianos don't change at all, their felt never woke those overtones.
 - Engine 331 passed, FL window, Mac, VST3 and app all pass, 1,291 older sounds the same to the sample.
+
+### 2026-12-27, 21:32 UTC: phrases that move a knob, a trial
+
+- The wish, from the owner's other instrument: phrases of Axechops may carry movement of the sound's settings, "just the ones that need it and where it makes sense. the default should be to get presets to sound great without automation tinkering", and it must be clear which phrases have it. The owner chose eight trial phrases first; nothing is in the engine yet.
+- `dev/listening/movement.py` plays each phrase with and without its movement, round 2026-12-27-movement-one on the listening page: three basses, three lines, two chords, a cycle of eight bars.
+- Found on the way (`dev/bench/opens121.cpp`): on many presets Cutoff alone moves next to nothing, .4 to 2.5 times its own changes high against low by under 1 dB, because the filter's envelope opens it at every stroke anyway. A movement has to take FEnv along, so the engine should move "how open", Cutoff and FEnv together, not one knob.
+- If it goes in: relative to where the player has the knob, a Movement amount with 0 = none, off in older projects, an icon and a menu choice, and only notes in the piano roll.

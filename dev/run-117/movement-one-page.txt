@@ -1,0 +1,8 @@
+=Subzero Bass|/home/user/move-wav/subzero-bass-0.wav;/home/user/move-wav/subzero-bass-1.wav|One note, techno. The sound: Biting Acid|The filter climbs for four bars, bites, and dives again|Still;Moving
+=Lowlight Bass|/home/user/move-wav/lowlight-bass-0.wav;/home/user/move-wav/lowlight-bass-1.wav|A soft melodic house bass. The sound: Rubber Saws|The filter dives twice, slowly: two bars down, two bars up|Still;Moving
+=Juniper Bass|/home/user/move-wav/juniper-bass-0.wav;/home/user/move-wav/juniper-bass-1.wav|A two-note bass house line. The sound: Octave Rider|Starts almost closed, opens over seven bars, and drops back|Still;Moving
+=Subzero Arp|/home/user/move-wav/subzero-arp-0.wav;/home/user/move-wav/subzero-arp-1.wav|A four-note techno line. The sound: Glass Edge Pluck|The plucks grow brighter for four bars, then darker again|Still;Moving
+=Eclipse Arp|/home/user/move-wav/eclipse-arp-0.wav;/home/user/move-wav/eclipse-arp-1.wav|A fast psytrance line. The sound: Goa Soloist|The filter rises in two waves, the second one higher|Still;Moving
+=Lowlight Arp|/home/user/move-wav/lowlight-arp-0.wav;/home/user/move-wav/lowlight-arp-1.wav|A calm melodic house line. The sound: Daydream Pluck|Opens like a slow breath, and the echo grows in the last two bars|Still;Moving
+=Lowlight Chords|/home/user/move-wav/lowlight-chords-0.wav;/home/user/move-wav/lowlight-chords-1.wav|Long, simple chords. The sound: French Touch|The filter opens for six bars and closes again|Still;Moving
+=Glasshouse Chords|/home/user/move-wav/glasshouse-chords-0.wav;/home/user/move-wav/glasshouse-chords-1.wav|Filtered disco chords. The sound: Mirror Room|Starts muffled, opens until the seventh bar, then closes|Still;Moving

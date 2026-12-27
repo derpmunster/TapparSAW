@@ -1,0 +1,51 @@
++Town Theme Chords|chip chords|Chords, then with drums and bass|Friendly and round, notes stay a little longer
++Dot Matrix Stab|chip chords|Chords, then with drums and bass|Tiny dry dots of a chord
++Neon Cabinet|chip chords|Chords, then with drums and bass|A saw on the left, a pulse on the right
++Sixteen Bit Brass|chip chords|Chords, then with drums and bass|The synthetic fanfare of a 16-bit cartridge
++Organ Grinder|chip chords|Chords, then with drums and bass|A stepped organ with its octave, a slight shiver
++Fifth Block|chip chords|Chords, then with drums and bass|Each key with its lower octave, blocky and dry
++Chorus Cabinet|chip chords|Chords, then with drums and bass|Pulses through an old chorus
++Reverse Card|chip chords|Chords, then with drums and bass|Chords that swell in and stop dead
++Metal Gate Chord|chip chords|Chords, then with drums and bass|Glassy and hollow, with a hard edge
++Star Chart|chip slow held|Held chords, the filter opens and closes|A bell without its stroke over a soft pulse
++Ice Stage|chip slow held|Held chords, the filter opens and closes|Thin, cold and wide
++Ending Credits|chip slow held|Held chords, the filter opens and closes|The warm one, for when it is over
++Deep Space Idle|chip slow held|Held chords, the filter opens and closes|Low and slow, the filter dives far down
++Haunted Sprite|chip slow held|Held chords, the filter opens and closes|A stepped voice that trembles
++Radio Static Pad|chip slow held|Held chords, the filter opens and closes|Two pulses with a whisper of chip noise far behind
++Slow Shiver Pad|chip slow held|Held chords, the filter opens and closes|Held notes run through their fifth and octave
++Menu Marimba|chip bells|A few notes, then with drums|A soft wooden pluck for a menu
++Glass Coin|chip bells|A few notes, then with drums|Two pure tones that make a small bell
++Sixteen Bit Bell|chip bells|A few notes, then with drums|Metallic at first, then only the round tone stays
++Pixel Harp|chip bells|A few notes, then with drums|A plucked pulse with a rounder string under it
++Music Box Eight|chip bells|A few notes, then with drums|A small box on a high shelf
++Raindrop Stage|chip bells|A few notes, then with drums|Drops that chirp up as they land
++Dusty Toy Piano|chip keys|Chords, then with drums|A toy piano sampled long ago
++Pulse Clav|chip keys|Chords, then with drums|A narrow pulse played as a clavinet
++Step Organ Keys|chip keys|Chords, then with drums|The plain stepped organ for whole hands
++Sixteen Bit Tines|chip keys|Chords, then with drums|An electric piano made of two sines
++Save Room Keys|chip keys|Chords, then with drums|Quiet keys for a room where nothing can happen
++Chase Scene|chip run low|One key held, then with drums|Octaves that never stop running
++Stealth Mission|chip run low|One key held, then with drums|Few notes, long gaps
++Puzzle Clock|chip run|One key held, then with drums|A ticking pattern for thinking
++Turbo Lane|chip run|One key held, then with drums|One root, wide and quick
++Snow Path|chip run|One key held, then with drums|Gentle steps with an echo behind them
++Alarm Level|chip run|One key held, then with drums|Two notes side by side, too fast to be calm
++Minecart Groove|chip run low|One key held, then with drums|It rattles along with a swing
++Spring Jump|game events|Six events on different keys|A hop: the pitch flies up an octave
++Power Up|game big events|Four events on different keys|Three steps higher and one bright end
++Power Drain|game big events|Four events on different keys|The way back down
++Menu Blip|game events|Six events on different keys|One short dry beep
++Talking Text|game big events|Four events on different keys|Hold a key and somebody chatters
++Low Health|game big events|Four events on different keys|A warning that repeats while the key is down
++Teleporter|game big events|Four events on different keys|A fast chord that rises as you hold it
++Hyper Drive|game big events|Four events on different keys|An engine that winds up over two seconds
++Tiny Explosion|game events|Six events on different keys|A small pop of chip noise
++Metal Clank|game events|Six events on different keys|A sword on a shield, tuned to the key
++Rolling Thunder Chip|game big events|Four events on different keys|A long uneven rumble while the key is down
++Wrong Answer|game big events|Four events on different keys|Two sour buzzes
++High Score|game big events|Four events on different keys|A small fanfare: hold the key to hear it all
++Try Again|game big events|Four events on different keys|Four sad steps down
++Cartridge Kick|game events|Six events on different keys|The kick made from a falling triangle
++Static Snare|game events|Six events on different keys|Chip noise over a short triangle
++Static Hat|game events|Six events on different keys|A tick of chip noise; longer when it opens on Decay

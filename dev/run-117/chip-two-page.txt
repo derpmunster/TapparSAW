@@ -1,0 +1,45 @@
++Coin Slot Hero|chip hook|A tune, then with drums and bass|The full, round square: the loudest voice of the machine
++Needle Pulse|chip hook|A tune, then with drums and bass|So narrow that it is almost a reed
++Octave Flip|chip hook|A tune, then with drums and bass|Every note trills with its octave
++Echo Channel|chip hook|A tune, then with drums and bass|The echo is part of the tune, as when one channel repeats another
++Dreamcade|chip slow hook|A slower tune, then with drums and bass|Two soft pulses far apart, for a title screen
++Glide Cart|chip slow hook|A slower tune, then with drums and bass|One voice that slides from note to note
++Step Saw Hero|chip hook|A tune, then with drums and bass|A saw drawn in sixteen steps, rough and proud
++Pocket Voice|chip slow hook|A slower tune, then with drums and bass|A stepped wave that almost sings
++Reed Runner|chip hook|A tune, then with drums and bass|A hollow stepped reed with a thin pulse beside it
++Sixteen Bit Solo|chip slow hook|A slower tune, then with drums and bass|The solo voice of a racing game
++Flute Sprite|chip slow hook|A slower tune, then with drums and bass|A soft triangle with a tiny puff at the start
++Metal Chip Lead|chip hook|A tune, then with drums and bass|The buzzing metal noise of the chip, played as a tune
++Victory Lap|chip hook|A tune, then with drums and bass|A wide pair of pulses over their lower octave
++Wobbly Cartridge|chip slow hook|A slower tune, then with drums and bass|A little out of tune, like a tired machine
++Snap Pulse|chip hook|A tune, then with drums and bass|Short and dry, every note snaps
++Fifth Player|chip hook|A tune, then with drums and bass|Each note brings its fifth
++Moon Stage|chip slow hook|A slower tune, then with drums and bass|A lonely triangle, much air around it
++Suspense Counter|chip minor|One key at a time, the synth plays the chord|Neither major nor minor: it waits
++Minor Seventh Machine|chip minor|One key at a time, the synth plays the chord|Four notes, darker and smoother
++Major Seventh Machine|chip major|One key at a time, the synth plays the chord|Four notes, warm and a little sad
++Octave Shiver|chip minor|One key at a time, the synth plays the chord|Only the octave, as fast as it goes
++Power Shiver|chip minor|One key at a time, the synth plays the chord|Root, fifth and octave over a low triangle
++Up And Over|chip minor|One key at a time, the synth plays the chord|Up and down again, slow enough to count
++Sunny Side Up|chip major|One key at a time, the synth plays the chord|The same path in major
++Fading Chord|chip minor|One key at a time, the synth plays the chord|A fast chord that slides instead of jumping
++Two Player Arp|chip held|Held chords|Runs up and down your chord, one voice on each side
++Ticket Machine|chip held|Held chords|Your chord in short dry dots
++Warp Tunnel|chip held|Held chords|Your chord over three octaves through a slow filter
++Soft Triangle Arp|chip held|Held chords|The mild one, to lie under a tune
++Continue Screen|chip held|Held chords|Your chord in calm sixteenths with an echo
++Gated Gambler|chip minor|One key at a time, the synth plays the chord|Two quick rolls of a chord, then a gap: it grooves by itself
++Diminished Danger|chip minor|One key at a time, the synth plays the chord|The chord of a near miss
++Round Two Bass|chip bass|A bass line, then with drums|A plain square, warm at the bottom
++Pocket Sub|chip bass|A bass line, then with drums|Smooth triangle, nearly all weight
++Side Scroller|chip bass|A bass line, then with drums|Short and thin over a triangle, it leaves room
++Turbine Cart|chip bass|A bass line, then with drums|A stepped saw with a deep note under it
++Wrench Bass|chip bass|A bass line, then with drums|A hollow metallic knock from the 16-bit years
++Lava Level|chip bass|A bass line, then with drums|Two pulses an octave apart, the filter rolls slowly
++Step Bass Growl|chip bass|A bass line, then with drums|A stepped wave with a growl at its edge
++Trampoline|chip bass|A bass line, then with drums|Each note drops in from above and bounces
++Slide Rule Bass|chip bass|A bass line, then with drums|Overlapping notes slide into each other
++Engine Room Eight|chip bass|A bass line, then with drums|Metal noise at the pitch of the note over a triangle
++Octave Hopper|chip bass|A bass line, then with drums|Each key flips to its octave and back
++Underground Tube|chip bass|A bass line, then with drums|Hollow middle and a clean low note under it
++Heavy Cartridge|chip bass|A bass line, then with drums|The fat one, for a boss that fills the screen

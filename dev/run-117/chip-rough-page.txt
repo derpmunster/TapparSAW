@@ -1,0 +1,14 @@
+Player One|chip hook|A tune, then with drums and bass|The plain narrow pulse of a game melody, vibrato comes in late|A little rougher;Much rougher
+Twin Joystick|chip hook|A tune, then with drums and bass|Two different pulses, one on each side|A little rougher;Much rougher
+Dungeon Digger|chip bass|A bass line, then with drums|A narrow pulse that snaps shut on every note|A little rougher;Much rougher
+Cartridge Slap|chip bass|A bass line, then with drums|The metallic slap bass of the 16-bit years|A little rougher;Much rougher
+Save Point|chip chords|Chords, then with drums and bass|Short, clean pulse chords|A little rougher;Much rougher
+Shop Counter|chip chords|Chords, then with drums and bass|A small stepped organ, soft enough to sit under a tune|A little rougher;Much rougher
+Final Round|chip chords|Chords, then with drums and bass|A rough stepped saw with a filter that bites|A little rougher;Much rougher
+Pixel Sunrise|chip slow held|Held chords, the filter opens and closes|Two slow pulses, warm and wide|A little rougher;Much rougher
+Water Stage|chip slow held|Held chords, the filter opens and closes|A stepped wave with a voice in it, under water|A little rougher;Much rougher
+Castle Fog|chip slow held|Held chords, the filter opens and closes|The dark one, for an empty corridor|A little rougher;Much rougher
+Item Bell|chip bells|A few notes, then with drums|A small bell in sixteen steps|A little rougher;Much rougher
+Sixteen Bit Piano|chip keys|Chords, then with drums|The small glassy piano of a 16-bit cartridge|A little rougher;Much rougher
+Boss Corridor|chip run low|One key held, then with drums|A bass run on one root, the filter dives over four bars|A little rougher;Much rougher
+Level One|chip run|One key held, then with drums|A light bouncing run with rests|A little rougher;Much rougher

@@ -7,3 +7,4 @@ Snarl Steps@before|Home=-1
 Glass Sky@before|Home=-1
 Metal Pluck@before|Home=-1
 Dusk@before|Home=-1
+Dusk@softer|L2Amt=.08

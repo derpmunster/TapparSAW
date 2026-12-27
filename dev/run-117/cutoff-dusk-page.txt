@@ -1,0 +1,1 @@
+=Dusk|/home/user/cutoff-dusk-softer/dusk-0.wav;/home/user/cutoff-dusk-softer/dusk-1.wav|Long, simple chords|3% higher at the bottom: its own slow filter movement dips half as far|Now;3% higher

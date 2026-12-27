@@ -136,7 +136,9 @@ inline std::string presetText(const Instrument& ins) {
     }
     const FxOrder fx = ins.synth.fxOrder(); o.push_back(uint8_t(kNumFx)); o.insert(o.end(), fx.begin(), fx.end());
     o.push_back(uint8_t(morph));
-    if (const ChopSettings c = ins.synth.chops(); c.on && c.lent && chopIsLick(c.chop)) { const int lick = c.chop - kNumPhrases + 1; o.push_back(uint8_t(lick)); o.push_back(uint8_t(lick >> 8)); } // the lick it opened with (1.16), at the end, where older versions don't look
+    const ChopSettings c = ins.synth.chops(); const bool lent = c.on && c.lent && chopIsLick(c.chop); const float home = ins.synth.home; const bool moved = home >= 0 && std::lround(home * 65535) != std::lround(ins.synth.get(Cutoff) * 65535);
+    if (lent || moved) { const int lick = lent ? c.chop - kNumPhrases + 1 : 0; o.push_back(uint8_t(lick)); o.push_back(uint8_t(lick >> 8)); } // the lick it opened with (1.16), at the end, where older versions don't look
+    if (moved) { const int at = (int)std::lround(home * 65535); o.push_back(uint8_t(at)); o.push_back(uint8_t(at >> 8)); } // and where Cutoff stood, if it is elsewhere now: Morph's body is as closed as it was
     pf::put32(o, pf::crc32(o.data(), o.size()));
     return kTextMark + pf::base64(o);
 }
@@ -167,7 +169,8 @@ inline bool decodeText(const std::string& code, std::vector<uint8_t>& state) {
     { uint8_t some[16]; const size_t k = std::min<size_t>(nf, 16); std::memcpy(some, d.data() + at, k); ins->synth.setFxOrder(fillOrder(some, (int)k)); at += nf; }
     const int morph = d[at++]; if (morph > kNumBuiltIns) return false;
     ins->synth.imprint.set(morph ? builtInImprint(morph - 1) : Imprint());
-    if (need(2)) if (const int lick = d[at] | d[at + 1] << 8; lick > 0 && kNumPhrases + lick <= kNumChops) ins->lend(kNumPhrases + lick - 1, ChopSettings());
+    if (need(2)) { if (const int lick = d[at] | d[at + 1] << 8; lick > 0 && kNumPhrases + lick <= kNumChops) ins->lend(kNumPhrases + lick - 1, ChopSettings()); at += 2; }
+    ins->synth.home = need(2) ? (d[at] | d[at + 1] << 8) / 65535.f : ins->synth.get(Cutoff);
     ins->synth.leaning = flags & 2; ins->synth.taps = true; ins->velocities = true;
     state = ins->save(); return true;
 }

@@ -30,6 +30,9 @@ public:
     void setStep(int i, const Step& s) { seq[i] = s.pack(); }
 
     std::atomic<bool> leaning{false}; // see Patch: set for projects from before 1.4, saved with them
+    // Where Cutoff stood when the sound was loaded, 0 to 1. Below it the filter closes on Morph's body too, which rings on its own behind the filter: until 1.20 Cutoff hardly reached it. As loaded nothing changes.
+    // -1 in projects from before, whose body stays as it was. Saved with the project.
+    std::atomic<float> home{-1};
     std::atomic<bool> taps{true};     // see noteOff(), and Patch::clean: off for projects from before 1.17, saved with them
     FxOrder fxOrder() const { return unpackOrder(fx.order); }
     void setFxOrder(const FxOrder& o) { if (validOrder(o)) fx.order = packOrder(o); }
@@ -753,7 +756,12 @@ private:
             const int pos = s * kStep, m = std::min(kStep, n - pos); const float* v = steps[s].v;
             if (struck[s].load(std::memory_order_relaxed) && (int)v[MMode] == MorphBank::Stab) bank.trigger();
             bank.process(L + pos, R + pos, m, map, (int)v[MMode], v[MAmount], v[MSpeed], v[MShift], v[MSmooth], v[MGrain]);
-            if (body) for (int l = 0; l < used; ++l) if (bodies[l]) for (int i = pos; i < pos + m; ++i) { L[i] += mixBuf[l][2][i]; R[i] += mixBuf[l][3][i]; }
+            if (body) {
+                const float shut = bodyShut(steps[s]);
+                if (shut <= 0 && bodyLp.mix <= 0) { for (int l = 0; l < used; ++l) if (bodies[l]) for (int i = pos; i < pos + m; ++i) { L[i] += mixBuf[l][2][i]; R[i] += mixBuf[l][3][i]; } }
+                else { float x[2][kStep] = {}; for (int l = 0; l < used; ++l) if (bodies[l]) for (int i = 0; i < m; ++i) { x[0][i] += mixBuf[l][2][pos + i]; x[1][i] += mixBuf[l][3][pos + i]; }
+                    bodyLp.process(x[0], x[1], m, shut, v[Cutoff] * std::exp2(steps[s].wheelOct), (float)patch.sr); for (int i = 0; i < m; ++i) { L[pos + i] += x[0][i]; R[pos + i] += x[1][i]; } }
+            } else bodyLp = {};
             fx.process(L + pos, R + pos, m, steps[s], bpm);
             if (v[LowEnd] > 0 || low.sounding() || lowUp.sounding()) lowEnd(L + pos, R + pos, m, s);
             const float vol = steps[s].v[Volume], g = vol <= -35.9f ? 0 : .6f * std::pow(10.f, vol / 20) * steps[s].pump;
@@ -1043,6 +1051,22 @@ private:
     uint32_t seen[kAll] = {}; alignas(64) uint32_t counter = 0; uint32_t rendered = 0; HeldKeys down; int host = -1;
     Effects fx;
     MorphBank bank;
+    // Cutoff on Morph's bodies, once for all notes: 12 dB an octave. Its corner comes down from above hearing and has caught up with the knob, an octave over it, when that is an octave and a half under where it stood.
+    struct BodyLowpass {
+        float a[2] = {}, b[2] = {}, mix = 0;
+        void process(float* L, float* R, int n, float shut, float hz, float sr) {
+            const float t = std::min(1.f, shut / 1.5f), s = t * t * (3 - 2 * t), top = .45f * sr, corner = std::clamp(top * std::pow(2 * hz / top, s), 20.f, top);
+            const float g = std::tan(3.14159265f * corner / sr), k = 1.4142f, c = 1 / (1 + g * (g + k)), to = std::min(1.f, shut / .1f), add = (to - mix) / n;
+            for (int i = 0; i < n; ++i) { mix += add; for (int e = 0; e < 2; ++e) { float& x = (e ? R : L)[i]; const float v3 = x - b[e], v1 = c * (a[e] + g * v3), v2 = b[e] + g * v1; a[e] = 2 * v1 - a[e]; b[e] = 2 * v2 - b[e]; x += (v2 - x) * mix; } }
+            mix = to; if (mix <= 0) *this = {};
+        }
+    } bodyLp;
+    // How many octaves Cutoff is under where the sound had it, the mod wheel's opening taken off. Only where a filter takes the top away: not on high-passes, notches and vowels.
+    float bodyShut(const Patch& p) const {
+        const float at = home.load(std::memory_order_relaxed); if (at < 0) return 0; const int type = (int)p.v[FType];
+        if (type == Filter::Off || type == 3 || type == 7 || type == 10 || (type >= 15 && type <= 18)) return 0;
+        const float d = std::log2(toReal(Cutoff, at) / p.v[Cutoff]) - p.wheelOct; return d < .02f ? 0 : d;
+    }
     PianoCase pianoCase; GuitarChamber guitarChamber;
     LowTone low, lowUp; bool both = false; float lowHz = 55; struct LowNow { float hz = 55, amp = 0; bool held = false, hit = false; uint32_t take = 0; float share = 1; } lowOf[kAll][kSteps]; uint32_t lowTake = 0; // the low end (1.16): what each sounding note asks of it, step by step
     std::atomic<bool> struck[kSteps] = {};

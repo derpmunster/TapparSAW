@@ -153,7 +153,7 @@ inline void breed(Instrument& i, int kind, bool sequence, int nature, uint32_t s
         nudge(i, d, 1); character(i, nature, d); const Heard h = listen(i, kind); const float t = trouble(i, h, kind) + (nature == CBright ? std::max(0.f, -18 - h.octave[6]) : nature == CDark || nature == CWarm ? std::max(0.f, h.octave[6] + 16) : 0);
         if (t < least) { least = t; best = i.save(); } if (t < .5f) break;
     }
-    i.load(best.data(), best.size()); polish(i, kind); i.synth.set(BendRange, bend); i.synth.set(ModWheel, wheel); i.synth.set(Variance, vary); christen(i, d);
+    i.load(best.data(), best.size()); polish(i, kind); i.synth.home = i.synth.get(Cutoff); i.synth.set(BendRange, bend); i.synth.set(ModWheel, wheel); i.synth.set(Variance, vary); christen(i, d);
 }
 // A relative of the sound that is there now.
 inline void vary(Instrument& i, int kind, uint32_t seed) {
@@ -232,7 +232,7 @@ inline void turnInto(Instrument& i, int role) {
     for (auto& s : base[role]) put(i, s.p, s.v); fitMorph(i, amount[role]);
     if (!n.held && role == RBass) put(i, ASus, .4f); if (role == RPluck) put(i, MStrike, n.held ? .6f : 1.f); if (role == RLead && !n.held) put(i, MStrike, .45f);
     if (role == RPad) { put(i, MMode, 2); put(i, MStrike, n.held ? .08f : .3f); put(i, MGrain, .5f); put(i, MSpeed, .35f); put(i, MSmooth, 90); } if (role == RDrone) { put(i, MMode, 2); put(i, MStrike, .1f); put(i, MGrain, .85f); put(i, MSpeed, .15f); put(i, MSmooth, 160); }
-    polish(i, kRoleKind[role]); const Imprint im = i.synth.imprint.get(); std::snprintf(i.name, sizeof i.name, "%s %s", wholeText(im.name, 22).c_str(), kRoles[role]);
+    polish(i, kRoleKind[role]); i.synth.home = i.synth.get(Cutoff); const Imprint im = i.synth.imprint.get(); std::snprintf(i.name, sizeof i.name, "%s %s", wholeText(im.name, 22).c_str(), kRoles[role]);
 }
 
 } // namespace engine

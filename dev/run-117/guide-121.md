@@ -19,3 +19,7 @@ Replace: "Each row shows the name, its character and a pattern icon for sequence
 ## Acoustic pianos
 
 Chime stands at 0 on the presets that mean to be a real grand, upright or felt piano. House, rave, lo-fi and effect pianos keep it at 100 %.
+
+## Cutoff and Morph
+
+Turn Cutoff down and it closes the whole sound, also the ringing body that Morph adds. A preset sounds the same as before when you load it. Projects made with 1.20 or older keep their sound; load the preset again to get the new Cutoff there.

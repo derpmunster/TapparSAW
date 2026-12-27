@@ -1,0 +1,6 @@
+=Gearbox|/home/user/cutoff-wav/gearbox-0.wav;/home/user/cutoff-wav/gearbox-1.wav|A bass on one note|Cutoff goes down for six bars and comes back in two|1.20.0;New
+=Hoover Dive|/home/user/cutoff-wav/hoover-dive-0.wav;/home/user/cutoff-wav/hoover-dive-1.wav|A bass on one note|Cutoff goes down for six bars and comes back in two|1.20.0;New
+=Snarl Steps|/home/user/cutoff-wav/snarl-steps-0.wav;/home/user/cutoff-wav/snarl-steps-1.wav|Its own sequence, one key held|Cutoff goes down for six bars and comes back in two|1.20.0;New
+=Glass Sky|/home/user/cutoff-wav/glass-sky-0.wav;/home/user/cutoff-wav/glass-sky-1.wav|A simple pluck line|Cutoff goes down for six bars and comes back in two|1.20.0;New
+=Metal Pluck|/home/user/cutoff-wav/metal-pluck-0.wav;/home/user/cutoff-wav/metal-pluck-1.wav|A simple pluck line|Cutoff goes down for six bars and comes back in two|1.20.0;New
+=Dusk|/home/user/cutoff-wav/dusk-0.wav;/home/user/cutoff-wav/dusk-1.wav|Long, simple chords|Cutoff goes down for six bars and comes back in two|1.20.0;New

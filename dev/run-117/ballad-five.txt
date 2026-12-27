@@ -1,0 +1,5 @@
+Ballad Grand@pure|Ins4=0
+Ballad Grand@pureA|Ins4=0|Ins6=0
+Ballad Grand@felt|Ins4=0|Ins5=.65|Ins1=.56
+Ballad Grand@bril|Ins4=0|Ins5=.5|Ins1=.64|Cutoff=16000
+Ballad Grand@brilE|Ins4=0|Ins5=.6|Ins1=.6|Cutoff=16000|EHiF=2600|EHiG=6

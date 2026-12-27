@@ -1057,3 +1057,9 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Style "Chiptune"**, the twentieth, also on Chip Champion, Retro Arcade, Arcade Run and Video Arcade Poly. The search takes "16 bit", "game", "video" and "console" for it, and "hip hop" is one word now: "hip" and "hop" found a chip in a shop.
 - **A test changed**: a game effect of 50 ms is under -38 dB over eight seconds, so for the effects its peak counts too.
 - **Checked**: engine 330 passed (three after repairs), FL stand-in, Mac 65, VST3 36 and 47, app 32, window tall and low, `old.sh v1.16.0` 1,291 the same. The guide's text waits in `dev/run-117/guide-120.md`; the online guide shows 1.19.0 until that is out. **Before a release of this: move the version number, never rebuild 1.19.0 from here.**
+
+### 2026-12-27, 12:56 UTC: Ballad Grand once more
+
+- The owner, on loud notes: "maybe more felt, less chorus, more brilliance", "very close". Their picture shows the first draft of 1.19.0 (Hardness .42, Resonance .62, no Ring slider), not the rebuilt one, so the sound waits for their word on the rebuilt one.
+- Measured, eight hard notes from A3 to A5, first draft against rebuilt: 2 to 5 kHz in the stroke the same, 5 to 12 kHz 1.9 dB up, 2 to 5 kHz after a second 2.6 dB down, the level of a held note wavers .65 against .73 dB, left against right 1.45 against 1.19 dB.
+- Shimmer at 0 and Resonance at 0 leave the waver as it is (.69 to .78 dB): it comes from elsewhere, perhaps the slow way along the bridge (`kSwell`) or the hall. That is the place to look if the chorus is still heard. Trials: `dev/run-117/ballad-five.txt`.

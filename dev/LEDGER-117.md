@@ -1070,3 +1070,8 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - The owner chose to skip 1.19.0 and make 1.20.0 with everything. The rest of their test of that draft passed: installing over the older version, their project, Last Tram Home, the new sounds.
 - The reel: 1.19's list with Level One, Save Point, Dungeon Digger and Step Saw Hero, 28 sounds in 4:38 (`tools/site_120.txt`), on the listening page. The chip band is in `tools/site_band.txt`.
 - The online guide says 1.20: the four new rows, Noise type, Game chips, the two rates, a how-to, the counts by category.
+
+### 2026-12-27, 14:24 UTC: Ring is called Chime
+
+- The owner: "the "ring" setting seems to introduce the electronic piano chorus like effect, maybe we should think of a better term for it. If you determine there's clearly a better word we can use, go for it". Chime says what is heard when it goes up, a bell-like electric piano shine; Shimmer was taken by the strings' tuning. Only the words changed (parameter "Piano Chime", hint, guide, notes); its place in the list and the code's own name `Ring` stay, and no published version had it.
+- The reel is approved ("demo reel ok"). The other acoustic pianos keep 100 % in 1.20.0.

@@ -48,7 +48,7 @@ enum Param {
     LFade, // 1.17: how slowly LFO 1 comes in over each note
     FAttC, FDecC, AAttC, ADecC, // 1.18: how the envelopes' attack and decay bend
     NoiseHit, // 1.18: the noise as a short burst on every stroke
-    Ring, // 1.19: how long an acoustic piano's high overtones ring on after the stroke, 1 as before
+    Ring, // 1.19, called Chime in the window: how long an acoustic piano's high overtones ring on after the stroke, 1 as before
     NoiseKind, // 1.20: white, or the noise of an old game chip, which follows the key
     NumParams
 };
@@ -328,7 +328,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Amp Attack Curve", "Attack curve", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Amp Decay Curve", "Decay curve", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Noise Hit", "Noise hit", Kind::Percent, 0, 1, 0, "%", nullptr},
-    {"Piano Ring", "Ring", Kind::Percent, 0, 1, 1, "%", nullptr},
+    {"Piano Chime", "Chime", Kind::Percent, 0, 1, 1, "%", nullptr},
     {"Noise Type", "Noise type", Kind::Choice, 0, 2, 0, "", kNoises}, // 1.20
 };
 

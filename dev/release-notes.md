@@ -5,7 +5,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - **What they are made of, for your own sounds:** Noise type (White, Chip or Metal), ten game chip waves, and the Sequencer rates 1/32 T and 1/64.
 - **72 more new sounds** for house, trance, new wave, techno, electro and synthwave, and synths, pads and leads to go with guitars in rock, metal and pop.
 - **Ballad Grand** has a warmer, woody tone and more low end. Its strings no longer waver, and its loud notes no longer ring like an electric piano.
-- **Ring**, a new slider for the acoustic pianos: how long the highest overtones ring on. Turn it down for a more natural sound; the stroke and the warmth stay.
+- **Chime**, a new slider for the acoustic pianos: how much the highest overtones sing on after the stroke. Up, the piano shines like a bell or an electric piano; down, it sounds more natural.
 - **The first tab is called Browser**, and a click on a preset plays one note there: C5, or C3 for a bass. **Hear it** still plays a whole phrase.
 - **Character words in five colors,** and a larger pattern icon in a color of its own.
 - **A larger first window on a 4K screen.** A size you chose yourself stays.

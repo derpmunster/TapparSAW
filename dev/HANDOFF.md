@@ -196,7 +196,9 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 
 120 presets in the subcategory Chiptune, with Noise type (White, Chip, Metal), ten chip waves (`engine/ChipWaves.h`) and the rates 1/32 T and 1/64. What was asked, heard and measured: dev/LEDGER-117.md, "The videogame sounds". The sounds' source: `tools/chip_120.py`. The 1.19.0 draft (commit 742a719) has none of this and is not to be published.
 
-**Ballad Grand has Ring at 0**: the owner, in FL Studio: "With ring set to 0 i get the most natural-like sound, increasing it; there is that chorusy e-piano sound". The other acoustic pianos keep 100 % until the owner says otherwise.
+**The slider Ring is called Chime** in the window and the guide (the code keeps `Ring`; the owner asked for a better word).
+
+**Ballad Grand has it at 0**: the owner, in FL Studio: "With ring set to 0 i get the most natural-like sound, increasing it; there is that chorusy e-piano sound". The other acoustic pianos keep 100 % until the owner says otherwise.
 
 ## What 1.19.0 would have been, all of it in 1.20.0 (the owner's notes on 1.18.0 and new sounds, 2026-12-26)
 

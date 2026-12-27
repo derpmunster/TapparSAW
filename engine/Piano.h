@@ -96,7 +96,7 @@ struct Piano {
     struct Later { int in = 0; float level = 0, hz = 0, low = 0, high = 0; } later[4]; int waiting = 0, sincePedal = 1 << 28; // blows on the wood still to come
     int others = 0; bool foot = false; static constexpr float kOthers = .24f, kShut = .12f; // where in the bank the other strings begin that ring along, and where the pedal was; how much they take up of a note, and how much of that with the pedal up
     bool rings = false, wasUp = false, dampers = true, black = false; int onset = 0, onsetLen = 0;
-    // Ring (1.19): where the board is strongest over 1.8 kHz an overtone can still stand as loud as the note a second after the stroke, at the same pitch for every key: a high drone over the melody. Here an overtone that would
+    // Ring (1.19; Chime in the window, the word for what is heard: a bell-like, electric piano shine): where the board is strongest over 1.8 kHz an overtone can still stand as loud as the note a second after the stroke, at the same pitch for every key: a high drone over the melody. Here an overtone that would
     // stand out by then fades sooner, by just as much as it stands out. The stroke, and every overtone that does not, stay as they are. At .5 it may stand 14 dB under the loudest lower one.
     static void evenRing(Modes& m, const ModelIn& in, const float* r, int parts) {
         constexpr float kFrom = 1800; float left[57] = {}, most = 0; int of[Modes::kMax]; const float room = 56 * (1 - in.ring) - 14;

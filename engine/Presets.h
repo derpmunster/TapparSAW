@@ -4,6 +4,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <utility>
+#include "ChipWaves.h"
 #include "Voice.h"
 
 namespace engine {
@@ -1408,6 +1409,7 @@ inline void parsePattern(const char* s, Step (&steps)[kSeqSteps]) {
 }
 
 inline Wave presetWave(int n) {
+    if (n > 26) return chipWave(std::min(n - 27, kChipWaves - 1)); // 27 to 36: the waves of old game machines (1.20)
     if (n > 16) return vowelWaveAt(std::min(n - 17, kVowelWaves - 1)); // 17 to 26: the vowel waves (1.10)
     // amplitudes of the first harmonics
     static const float h[17][16] = {{0},

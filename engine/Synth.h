@@ -19,7 +19,7 @@ public:
     static constexpr int kVoices = 48;      // the host's notes: wrappers use these slots
     static constexpr int kChopVoices = 16, kChopEnd = kVoices + kChopVoices, kGhosts = 12, kSounding = kChopEnd + kGhosts, kLeaving = 6, kAll = kSounding + kLeaving; // Axechops plays its own notes in voices no host knows of, a strummed chord's other strings (1.12) in a few more, and notes whose place is taken fade out in the last (1.17)
 
-    Synth() { WaveStack::punch(); /* made here, not while it plays */ for (int i = 0; i < kAll; ++i) arpGain[i] = arpVel[i] = 1; for (auto& s : seq) s = Step{}.pack(); for (int i = 0; i < NumParams; ++i) { norm[i] = defaultNorm(i); smooth[i] = norm[i]; cached[i] = -1; } setSampleRate(44100); }
+    Synth() { ChipNoise::loop(); WaveStack::punch(); /* made here, not while it plays */ for (int i = 0; i < kAll; ++i) arpGain[i] = arpVel[i] = 1; for (auto& s : seq) s = Step{}.pack(); for (int i = 0; i < NumParams; ++i) { norm[i] = defaultNorm(i); smooth[i] = norm[i]; cached[i] = -1; } setSampleRate(44100); }
 
     WaveSlot waves[kOscs]; // the drawn wave of each oscillator
 
@@ -341,7 +341,7 @@ private:
     }
     void arpForget(int k) { isKey[k] = keyDown[k] = false; if (voices[k].active && voices[k].parked) voices[k].active = false; } // a sounding note still ends with its step
     static double arpStart(long k, double late) { return (double)k + ((k & 1) ? late : 0); } // swing holds back every second step
-    double arpRate() const { static const double perBeat[6] = {1, 2, 3, 4, 6, 8}; return bpm / 60 * perBeat[std::clamp((int)toReal(SeqRate, norm[SeqRate]), 0, 5)] / patch.sr; } // steps per sample
+    double arpRate() const { return bpm / 60 * kPerBeat[std::clamp((int)toReal(SeqRate, norm[SeqRate]), 0, lastOf(SeqRate))] / patch.sr; } // steps per sample
     int arpWait() const {
         double t = 1e30; const double late = toReal(SeqSwing, norm[SeqSwing]) * .01; if (arp.running) t = arpStart(arp.at + 1, late); if (arp.offAt >= 0) t = std::min(t, arp.offAt);
         if (arp.running && arp.part + 1 < arp.rolls) t = std::min(t, arpRoll(arp.part + 1, late));
@@ -398,7 +398,7 @@ private:
         const int len = std::clamp((int)std::lround(toReal(SeqSteps, norm[SeqSteps])), 1, kSeqSteps), octs = std::clamp((int)std::lround(toReal(ArpOctaves, norm[ArpOctaves])), 1, 4), reps = std::clamp((int)std::lround(toReal(ArpRepeat, norm[ArpRepeat])), 1, 4);
         Step s = step((int)(arp.at % len)), next = step((int)((arp.at + 1) % len));
         if (const int every = kFillBars[(int)toReal(SeqFill, norm[SeqFill])]) { // 1.17: the same fills as in a sequence
-            static const int perBeat[6] = {1, 2, 3, 4, 6, 8}; const int per = perBeat[std::clamp((int)toReal(SeqRate, norm[SeqRate]), 0, 5)]; Step all[kSeqSteps]; for (int i = 0; i < kSeqSteps; ++i) all[i] = step(i);
+            const int per = kPerBeat[std::clamp((int)toReal(SeqRate, norm[SeqRate]), 0, lastOf(SeqRate))]; Step all[kSeqSteps]; for (int i = 0; i < kSeqSteps; ++i) all[i] = step(i);
             const long g = songOn ? std::lround((songAt + songLoops) * per - (arp.pos - arp.at)) : arp.at; s = filled(all, len, arp.at, g, per, every); next = filled(all, len, arp.at + 1, g + 1, per, every);
         }
         arp.part = 0; arp.rolls = s.on && !s.same && rolling() ? 0 : 1; arp.open = next.on && next.slide;

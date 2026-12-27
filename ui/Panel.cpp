@@ -205,7 +205,7 @@ private:
         const int at = lfoTab == 0 ? LWave : lfoTab == 1 ? L2Wave : L3Wave; add(at, Select, Box{732, 316, 92, 24}, VSynth, nullptr); add(lfoTab ? at + 1 : LSync, Select, Box{732, 344, 92, 24}, VSynth, nullptr); if (lfoTab) add(at + 2, Knob, Box{853, 312, 50, 68}, VSynth, nullptr); else { add(LRate, Knob, Box{824, row1, 50, 68}, VSynth, nullptr); add(LFade, Knob, Box{874, row1, 50, 68}, VSynth, nullptr); } // on 2 and 3 the targets start higher up, under the knob's name
         if (lfoTab == 0) { int i = 0; for (int p : {LPitch, LFilter, LPwm}) add(p, Knob, Box{732 + 64.f * i++, row2, 58, 68}, VSynth, nullptr); }
         else for (int k = 0; k < 2; ++k) { add(at + 3 + 2 * k, Select, Box{732 + 100.f * k, 388 - 4, 92, 24}, VSynth, nullptr); knob(at + 4 + 2 * k, 746 + 100.f * k, row2); }
-        secs.push_back({"Voice", {948, y2, 156, 218}, -1}); add(VMode, Select, Box{1032, y2 + 6, 72, 22}, VSynth, nullptr); { int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, PEnv, Glide, NoiseHit}) { add(p, Knob, Box{948 + 52.f * (i % 3), i < 3 ? row1 : row2, 52, 68}, VSynth, nullptr); ++i; } }
+        secs.push_back({"Voice", {948, y2, 156, 218}, -1}); add(VMode, Select, Box{1048, y2 + 6, 56, 22}, VSynth, nullptr); { int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, PEnv, Glide, NoiseHit}) { add(p, Knob, Box{948 + 52.f * (i % 3), i < 3 ? row1 : row2, 52, 68}, VSynth, nullptr); ++i; } } add(NoiseKind, Select, Box{988, y2 + 6, 56, 22}, VSynth, nullptr);
     }
     // The effects: their order along the top, then a panel each. Panels stay where they are; only the tiles trade places.
     static constexpr float kCell = 74;
@@ -585,10 +585,11 @@ private:
     }
     // The vowel waves (1.10), ids 60 to 69: a sung A, E, I, O and U, for a low voice and a high voice.
     static MenuItem vowelWaves(bool high) { MenuItem m{0, high ? L"Vowels, high voice" : L"Vowels, low voice"}; for (int i = 0; i < 5; ++i) m.sub.push_back({60 + 5 * high + i, kVowelNames[i]}); return m; }
+    static MenuItem chipWaves() { MenuItem m{0, L"Game chips"}; for (int i = 0; i < kChipWaves; ++i) m.sub.push_back({70 + i, kChipNames[i]}); return m; } // 1.20, ids 70 to 79
     void waveMenu(int osc, const Box& b) {
         const OscParams& q = kOsc[osc]; const int now = (int)toReal(q.wave, ins.synth.get(q.wave)), drawn = osc ? kDrawn2 : kDrawn1; const bool flipped = ins.synth.get(q.invert) > .5f, playing = osc == 0 && model() > 0;
         std::vector<MenuItem> m{{1, L"Super Saw", !playing && superSaw(osc)}, {2, L"Saw", !playing && now == 0 && !superSaw(osc)}, {2 + drawn + 1, waveName(osc, drawn + 1), !playing && now == drawn + 1}}; for (int i = 1; i <= drawn; ++i) m.push_back({2 + i, waveName(osc, i), !playing && now == i});
-        std::vector<std::string> files; m.push_back(MenuItem::line()); m.push_back(ownWaves(files)); m.push_back(vowelWaves(false)); m.push_back(vowelWaves(true));
+        std::vector<std::string> files; m.push_back(MenuItem::line()); m.push_back(ownWaves(files)); m.push_back(vowelWaves(false)); m.push_back(vowelWaves(true)); m.push_back(chipWaves());
         if (osc == 0) { m.push_back(MenuItem::line()); for (const auto& f : instrumentMenu()) m.push_back(f); }
         m.push_back(MenuItem::line()); m.push_back({50, L"Invert", flipped});
         const int r = popup(m, b);
@@ -598,6 +599,7 @@ private:
         else if (r > 2 && r < 50) once(q.wave, toNorm(q.wave, (float)(r - 2)));
         else if (r == 50) once(q.invert, flipped ? 0.f : 1.f);
         else if (r >= 60 && r < 60 + kVowelWaves) useWave(vowelWaveAt(r - 60), osc);
+        else if (r >= 70 && r < 70 + kChipWaves) useWave(chipWave(r - 70), osc);
         else if (r >= 100 && (size_t)(r - 100) < files.size()) loadWave(files[r - 100], osc);
         if (playing && r > 0 && r != 50) bare(InsModel, 0.f); // a wave instead of the instrument, in the same step for Undo
     }
@@ -626,8 +628,8 @@ private:
         if (editing == osc) { wave = w; spectrumOf(); } host.stateChanged(); dirty();
     }
     void waveFiles() {
-        std::vector<std::string> files; std::vector<MenuItem> m{ownWaves(files), vowelWaves(false), vowelWaves(true), MenuItem::line(), {1, L"Open a file..."}, {2, L"Open wave folder"}}; const int r = popup(m, btn[BWLoad]);
-        if (r == 1) { const std::string f = win->askOpen({"wav", "mp3"}); if (!f.empty()) loadWave(f, editing); } else if (r == 2) platform::reveal(waveFolder()); else if (r >= 60 && r < 60 + kVowelWaves) useWave(vowelWaveAt(r - 60), editing); else if (r >= 100 && (size_t)(r - 100) < files.size()) loadWave(files[r - 100], editing);
+        std::vector<std::string> files; std::vector<MenuItem> m{ownWaves(files), vowelWaves(false), vowelWaves(true), chipWaves(), MenuItem::line(), {1, L"Open a file..."}, {2, L"Open wave folder"}}; const int r = popup(m, btn[BWLoad]);
+        if (r == 1) { const std::string f = win->askOpen({"wav", "mp3"}); if (!f.empty()) loadWave(f, editing); } else if (r == 2) platform::reveal(waveFolder()); else if (r >= 60 && r < 60 + kVowelWaves) useWave(vowelWaveAt(r - 60), editing); else if (r >= 70 && r < 70 + kChipWaves) useWave(chipWave(r - 70), editing); else if (r >= 100 && (size_t)(r - 100) < files.size()) loadWave(files[r - 100], editing);
     }
     void saveWave() {
         const std::string f = win->askSave(waveFolder(), "My wave", "wav"); if (f.empty()) return;

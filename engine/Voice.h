@@ -10,6 +10,16 @@
 
 namespace engine {
 
+// The noise of old game chips (1.20): a shift register of fifteen bits, clocked by the note, so it rumbles on low keys and hisses on high ones. Metal repeats a short piece of 93 bits, which has a pitch: the key's.
+struct ChipNoise {
+    static constexpr int kLoop = 93; uint32_t bits = 1; float now = 0, left = 0; int at = 0;
+    static const float* loop() { static const struct T { float v[kLoop]; T() { uint32_t b = 1; float sum = 0; for (float& x : v) { x = b & 1 ? 1.f : 0.f; sum += x; b = b >> 1 | ((b ^ b >> 6) & 1) << 14; } for (float& x : v) x = 1.36f * (x - sum / kLoop); } } t; return t.v; }
+    float next(int kind, float step) { // `step`: bits per sample. What passes within one sample is averaged, so high keys don't alias
+        float sum = 0, todo = step; while (left < todo) { sum += now * left; todo -= left; left = 1; if (kind == 2) { now = loop()[at]; at = at + 1 < kLoop ? at + 1 : 0; } else { bits = bits >> 1 | ((bits ^ bits >> 1) & 1) << 14; now = bits & 1 ? .58f : -.58f; } }
+        left -= todo; sum += now * todo; return sum / std::max(step, 1e-9f);
+    }
+};
+
 struct VoiceInput {          // per-note values from the host, re-read for every block
     float pitchCents = 6000; // absolute, 100 per semitone, 6900 = A 440 Hz
     float modX = 0;          // -1..1, shifts cutoff by up to 4 octaves
@@ -368,6 +378,7 @@ public:
     void strumAt(int samples, int string, float vel, float sweepMs = 0) { strumWait = samples; gString = (int8_t)string; strumVel = vel; strumSweep = sweepMs; }
     void chokeIn(int samples) { chokeWait = std::max(1, samples); } // the hand strums this voice's string again: the string stops when the pick lands
     int onString() const { return gString; }
+    ChipNoise chip; // Noise type (1.20)
     float hitNow = 0; static constexpr float kHitTime = .03f, kHitPeak = 3; // Noise hit: what is left of the burst, a new one with every stroke and every key, also a slurred one
     bool parked = false; // still held by the player, silent because a newer note has taken over
     void wait(uint32_t newAge) { active = parked = true; released = orphan = false; age = newAge; } // held, for the pattern to use
@@ -464,11 +475,11 @@ public:
         if (gs <= 0 && gn <= 0 && res > .7f && p.clean && v[O1Level] <= 0 && v[O2Level] <= 0 && v[O3Level] <= 0) { // every source turned down (1.17): a real filter rings by itself at full resonance. Ours gets a push at the note's start, as long as a wave of its own (none for a key in Legato: it rings already), and a breath of hiss for a resonance that is turned up later
             float nudge = .35f * std::exp(-6.2832f * cutoffNow * lived); const float fall = std::exp(-6.2832f * cutoffNow / (float)p.sr); for (int i = 0; i < n; ++i, nudge *= fall) { const float x = nudge + 1e-5f * rng.bi(); l[i] += x; r[i] += x; } }
         if (gs <= 0 && gn <= 0) for (int i = 0; i < n; ++i) step(subPhase, incS);
-        else { const float hits = v[NoiseHit], hitFall = std::exp(-1 / (kHitTime * (float)p.sr)); for (int i = 0; i < n; ++i) { // Noise hit (1.18): the noise falls away after each stroke
+        else { const int kind = (int)v[NoiseKind]; const float chipStep = (float)std::min(16., f1 * (kind == 1 ? 32 : ChipNoise::kLoop)); const float hits = v[NoiseHit], hitFall = std::exp(-1 / (kHitTime * (float)p.sr)); for (int i = 0; i < n; ++i) { // Noise hit (1.18): the noise falls away after each stroke
             float m = 0;
             if (gs > 0) m += gs * pulse(subPhase, incS, .5);
             step(subPhase, incS);
-            if (gn > 0) { m += gn * (hits > 0 ? 1 - hits + hits * kHitPeak * hitNow : 1) * rng.bi(); hitNow *= hitFall; }
+            if (gn > 0) { m += gn * (hits > 0 ? 1 - hits + hits * kHitPeak * hitNow : 1) * (kind ? chip.next(kind, chipStep) : rng.bi()); hitNow *= hitFall; }
             l[i] += m; r[i] += m;
         } }
     }
@@ -554,13 +565,12 @@ private:
             return;
         }
         seqPlaying = true;
-        static const double perBeat[6] = {1, 2, 3, 4, 6, 8};
         const int len = std::clamp((int)std::lround(p.v[SeqSteps]), 1, kSeqSteps);
         long at = (long)seqPos; double frac = seqPos - at;
         const double late = p.v[SeqSwing] * .01;             // swing holds back every second step
         if ((at & 1) && frac < late) { --at; frac += 1; }
         const double length = (at & 1) ? 1 - late : 1 + late; if (at & 1) frac -= late;
-        const int per = (int)perBeat[(int)p.v[SeqRate]], every = kFillBars[(int)p.v[SeqFill]];
+        const int per = kPerBeat[(int)p.v[SeqRate]], every = kFillBars[(int)p.v[SeqFill]];
         if (every && at != seqAt) seqGrid = p.songBeat >= 0 ? std::lround(p.songBeat * per - (seqPos - at)) : at; // bars are the song's own; without a song they count from the key
         const Step s = filled(p.seq, len, at, seqGrid, per, every), next = filled(p.seq, len, at + 1, seqGrid + 1, per, every);
         if (at != seqAt) {
@@ -570,11 +580,11 @@ private:
                 seqTarget = held ? pick(*held, p, s, at % len, len) : 100.f * s.semi; sliding = tied; seqVel = .25f + .9375f * s.vel; accent = 1 + (s.vel - .8f) * 2;
                 if (!tied) { amp.stage = env.stage = 0; struck = true; }
             } else amp.stage = env.stage = 2;
-        } else if (held && (at == 0 || (p.clean && !known)) && s.on && (int)p.v[SeqKeys] < 3 && held->n > 1 && newest(*held) > known && seqPos - at < .03 * p.bpm / 60 * perBeat[(int)p.v[SeqRate]]) {
+        } else if (held && (at == 0 || (p.clean && !known)) && s.on && (int)p.v[SeqKeys] < 3 && held->n > 1 && newest(*held) > known && seqPos - at < .03 * p.bpm / 60 * kPerBeat[(int)p.v[SeqRate]]) {
             turning = false; sliding = false; seqTarget = pick(*held, p, s, 0, len); // fingers never land together: the chord's first note settles within 30 ms. In Legato a new chord takes a step that has just begun in the same way (1.17), or its first note came twice
         } else if (const int part = std::min(seqRolls - 1, (int)(frac / length * seqRolls)); part > seqPart) { seqPart = part; sliding = false; amp.stage = env.stage = 0; struck = true; } // a roll: struck again within its step
         else if (s.on && !(next.on && next.slide && seqPart == seqRolls - 1) && (frac - length * seqPart / seqRolls) * seqRolls > length * p.v[SeqGate] * .01) amp.stage = env.stage = 2;
-        seqPos += n * p.bpm / 60 * perBeat[(int)p.v[SeqRate]] / p.sr;
+        seqPos += n * p.bpm / 60 * kPerBeat[(int)p.v[SeqRate]] / p.sr;
     }
     const Stack& stackOf(const Patch& p, int o, Stack& own) const { const int chord = (int)p.v[kOsc[o].stack]; return chord < kKeyStacks ? *p.stack[o] : inKey(*p.stack[o], chord, (int)std::lround(seqTarget / 100), own); } // the step decides which chord the key has there
     static uint32_t newest(const HeldKeys& h) { uint32_t a = 0; for (int i = 0; i < h.n; ++i) a = std::max(a, h.k[i].age); return a; }

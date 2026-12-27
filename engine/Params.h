@@ -49,6 +49,7 @@ enum Param {
     FAttC, FDecC, AAttC, ADecC, // 1.18: how the envelopes' attack and decay bend
     NoiseHit, // 1.18: the noise as a short burst on every stroke
     Ring, // 1.19: how long an acoustic piano's high overtones ring on after the stroke, 1 as before
+    NoiseKind, // 1.20: white, or the noise of an old game chip, which follows the key
     NumParams
 };
 
@@ -118,7 +119,9 @@ inline const char* const kSeqModes[] = {"Sequence", "Arpeggiator"};
 inline const char* const kArpOrders[] = {"Up", "Down", "Up + down", "Down + up", "Inward", "Outward", "As played", "Random", "Chord"};
 enum ArpOrders { ArpUp, ArpDown, ArpUpDown, ArpDownUp, ArpIn, ArpOut, ArpPlayed, ArpRandom, ArpChord };
 constexpr int kLastKey = 5; // only the newest key counts
-inline const char* const kRates[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"};
+inline const char* const kRates[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32", "1/32 T", "1/64"}; // the last two since 1.20: as fast as an old game machine plays its chords
+inline constexpr int kPerBeat[] = {1, 2, 3, 4, 6, 8, 12, 16}, kRates119 = 6;
+inline const char* const kNoises[] = {"White", "Chip", "Metal"}; // 1.20
 
 inline const ParamInfo kParams[NumParams] = {
     {"Osc 1 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kOsc1Waves},
@@ -176,7 +179,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Reverb Damping", "Damp", Kind::Percent, 0, 1, .4f, "%", nullptr},
     {"Reverb Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Sequencer", "Seq", Kind::Choice, 0, 1, 0, "", kOffOn},
-    {"Sequencer Rate", "Rate", Kind::Choice, 0, 5, 3, "", kRates},
+    {"Sequencer Rate", "Rate", Kind::Choice, 0, 7, 3, "", kRates},
     {"Sequencer Length", "Length", Kind::Linear, 1, 16, 16, "", nullptr},
     {"Sequencer Gate", "Gate", Kind::Linear, 5, 100, 60, "%", nullptr},
     {"Sequencer Swing", "Swing", Kind::Linear, 0, 60, 0, "%", nullptr},
@@ -326,6 +329,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Amp Decay Curve", "Decay curve", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Noise Hit", "Noise hit", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Piano Ring", "Ring", Kind::Percent, 0, 1, 1, "%", nullptr},
+    {"Noise Type", "Noise type", Kind::Choice, 0, 2, 0, "", kNoises}, // 1.20
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
@@ -376,7 +380,7 @@ inline int lastThen(int p, int count, int flags) {
     else if (p == DistType) had = count <= SeqKeys ? 3 : count <= SeqMode ? kDist14 : !(flags & 32) ? kDist112 : 0; // 1.3 had three, 1.13 added the amps
     else if (p == DlTime) had = count <= SeqKeys ? 8 : 0; // no Free time until 1.4
     else if (p == InsModel) had = !(flags & 16) ? kInstruments111 : !(flags & 64) ? kInstruments115 : 0; // 1.12 added the guitars, 1.16 the Bass Guitar
-    else if (!(flags & 256)) had = p == O1Wave ? 4 : p == O2Wave || p == O3Wave ? 5 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : 0; // 1.17 added Output, the chords in the key, the song's bars and Rise
+    else if (!(flags & 256)) had = p == O1Wave ? 4 : p == O2Wave || p == O3Wave ? 5 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : p == SeqRate ? kRates119 : 0; // 1.20 added two rates; 1.17 added Output, the chords in the key, the song's bars and Rise
     return had ? had - 1 : lastOf(p);
 }
 inline bool fromList(int p, float n, int last, float& out) { // false: a later version's, which this one doesn't know

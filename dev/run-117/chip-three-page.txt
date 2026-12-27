@@ -48,4 +48,4 @@
 +Try Again|game big events|Four events on different keys|Four sad steps down
 +Cartridge Kick|game events|Six events on different keys|The kick made from a falling triangle
 +Static Snare|game events|Six events on different keys|Chip noise over a short triangle
-+Static Hat|game events|Six events on different keys|A tick of chip noise; longer when it opens on Decay
++Static Hat|game events|Six events on different keys|A tick of chip noise

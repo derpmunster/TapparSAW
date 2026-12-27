@@ -97,7 +97,7 @@ SETS['two'] = ('videogame, the second round: leads, fast chords, basses', [
     ('Trampoline', BASS, 'O1Level=0|O2Wave=2|O2Oct=2|O2Level=.9|O3Wave=1|O3PW=50|O3Oct=2|O3Level=.2|FType=1|Cutoff=1600|FEnv=0|FDec=70|FSus=0|PEnv=7|ADec=260|ASus=.1', *LINE, 'Each note drops in from above and bounces'),
     ('Slide Rule Bass', BASS, pulse(35, '|O3Wave=2|O3Oct=2|O3Level=.5') + '|VMode=2|Glide=60|FType=4|Cutoff=900|Reso=.2|FEnv=.25|FDec=200|FSus=.2', *LINE, 'Overlapping notes slide into each other'),
     ('Engine Room Eight', BASS, 'O1Level=0|NoiseLevel=.5|NoiseKind=2|O2Wave=2|O2Oct=2|O2Level=.9|FType=1|Cutoff=900|FEnv=.25|FDec=160|FSus=.1', *LINE, 'Metal noise at the pitch of the note over a triangle'),
-    ('Octave Hopper', f'{BASS}|SeqOn=1|SeqRate=5|SeqSteps=4|SeqGate=90', pulse(25, '|O3Wave=2|O3Oct=2|O3Level=.5') + '|FType=1|Cutoff=1700|FEnv=0|Pattern=0! 0 12 12', *LINE, 'Each key flips to its octave and back'),
+    ('Octave Hopper', f'{BASS}|SeqOn=1|SeqRate=5|SeqSteps=4|SeqGate=90', pulse(25, '|O3Wave=2|O3Oct=2|O3Level=.5') + '|FType=1|Cutoff=1000|FEnv=0|Pattern=0! 0 12 12', *LINE, 'Each key flips to its octave and back'),
     ('Underground Tube', BASS, 'O1Wave=1|O1Level=.55|O2Wave=2|O2Oct=2|O2Level=.5|FType=2|Cutoff=700|Reso=.2|FEnv=.25|FDec=180|FSus=.1|LowEnd=.45', *LINE, 'Hollow middle and a clean low note under it'),
     ('Heavy Cartridge', BASS, pulse(40, '|O3Wave=0|O3Oct=2|O3Fine=6|O3Level=.35') + '|FType=4|Cutoff=600|Reso=.18|FEnv=.4|FDec=300|FSus=.2|FDrive=.45|LowEnd=.3|DistType=4|DistDrive=.4|DistMix=.25', *LINE, 'The fat one, for a boss that fills the screen'),
 ])
@@ -127,7 +127,7 @@ SETS['three'] = ('videogame, the third round: chords, pads, bells and keys, runs
     ('Music Box Eight', BELL, 'O1Wave=2|O1Oct=3|O1Level=.7|O2Wave=1|O2PW=12.5|O2Oct=3|O2Level=.15|Cutoff=6500|FEnv=.1|FDec=100|FSus=0|ADec=700', *RING, 'A small box on a high shelf'),
     ('Raindrop Stage', BELL, pulse(50) + '|PEnv=-5|FDec=40|FAtt=0|FSus=0|Cutoff=3600|FEnv=0|ADec=220|DlMix=.32|DlFeed=.5', *RING, 'Drops that chirp up as they land'),
     ('Dusty Toy Piano', KEYS, 'O1Wave=2|O2Wave=1|O2PW=25|O2Oct=3|O2Level=.2|Cutoff=3600|FEnv=.25|FDec=180|FSus=0|ADec=800|DistType=11|DistDrive=.3|DistMix=.2', *PLAY, 'A toy piano sampled long ago'),
-    ('Pulse Clav', KEYS, pulse(12.5) + '|FType=2|Cutoff=1500|Reso=.18|FEnv=.3|FDec=140|FSus=.1|ADec=500|ASus=.1|ARel=60', *PLAY, 'A narrow pulse played as a clavinet'),
+    ('Pulse Clav', KEYS, pulse(12.5) + '|FType=2|Cutoff=1100|Reso=.06|FEnv=.3|FDec=140|FSus=.1|ADec=500|ASus=.1|ARel=60', *PLAY, 'A narrow pulse played as a clavinet'),
     ('Step Organ Keys', KEYS, drawn(29) + '|Cutoff=3200|FEnv=0|ADec=3000|ASus=.8|ARel=60|LRate=6.4|LPitch=9', *PLAY, 'The plain stepped organ for whole hands'),
     ('Sixteen Bit Tines', KEYS, drawn(35, '|O1Level=.35|O2Wave=3|O2Oct=2|O2Level=.7|O3Wave=3|O3Oct=4|O3Level=.08') + '|Cutoff=3600|FEnv=.3|FDec=300|FSus=.05|VelFilter=.5|ChType=1|ChMix=.3|ADec=2200', *PLAY, 'An electric piano made of two sines'),
     ('Save Room Keys', KEYS, 'O1Wave=2|O2Wave=1|O2PW=30|O2Oct=2|O2Fine=5|O2Level=.25|Cutoff=1900|FEnv=.2|FDec=350|FSus=.1|ADec=1700|RvMix=.28|RvDecay=3', *PLAY, 'Quiet keys for a room where nothing can happen'),
@@ -156,7 +156,7 @@ SETS['three'] = ('videogame, the third round: chords, pads, bells and keys, runs
     ('Try Again', FX, 'O1Wave=2|O2Wave=1|O2PW=25|O2Oct=2|O2Level=.3|Cutoff=5000|ADec=420|ARel=400|RvMix=.2' + jingle('7! . 6 . 5 . 3 . 0! . . . . . . .', 3), *FOUR, 'Four sad steps down'),
     ('Cartridge Kick', FX, 'O1Level=0|O2Wave=2|O2Oct=1|O2Level=1|HiPass=25|Cutoff=5000|FAtt=0|FDec=55|FSus=0|PEnv=24|ADec=190|ARel=60|DlMix=0|RvMix=0|VMode=1', *SIX, 'The kick made from a falling triangle'),
     ('Static Snare', FX, 'O1Level=0|O2Wave=2|O2Oct=2|O2Level=.5|NoiseLevel=.9|NoiseKind=1|O1Oct=3|HiPass=120|Cutoff=9000|FAtt=0|FDec=40|FSus=0|PEnv=10|ADec=150|ARel=60|DlMix=0|RvMix=.06', *SIX, 'Chip noise over a short triangle'),
-    ('Static Hat', FX, 'O1Level=0|O1Oct=4|NoiseLevel=1|NoiseKind=1|HiPass=3500|Cutoff=14000|ADec=45|ARel=25|DlMix=0|RvMix=.03', *SIX, 'A tick of chip noise; longer when it opens on Decay'),
+    ('Static Hat', FX, 'O1Level=0|O1Oct=4|NoiseLevel=1|NoiseKind=1|HiPass=3500|Cutoff=14000|ADec=45|ARel=25|DlMix=0|RvMix=.03', *SIX, 'A tick of chip noise'),
 ])
 # The owner after the first twenty-four: ten good, fourteen "a little bit more of 8-bit roughness". What makes them rough: fewer steps in time (Lo-fi) or in height (Bitcrush), the chip's metal loop on the note's own pitch, and a filter that lets more of it through.
 NEARLY = ['Player One', 'Twin Joystick', 'Dungeon Digger', 'Cartridge Slap', 'Save Point', 'Shop Counter', 'Final Round', 'Pixel Sunrise', 'Water Stage', 'Castle Fog', 'Item Bell', 'Sixteen Bit Piano', 'Boss Corridor', 'Level One']
@@ -171,8 +171,13 @@ if len(sys.argv) > 1 and sys.argv[1] == 'rough':
     with open('dev/run-117/chip-rough.txt', 'w') as f: f.write('# the fourteen that wanted more 8-bit roughness, two ways (1.20), made by tools/chip_120.py\n' + ''.join(f'Init@{n} {w}|{base}|{rougher(base, own, k)}\n' for n, base, own, *_ in some for k, w in enumerate(WAYS)) + DRUMS + '\n')
     with open('dev/run-117/chip-rough-page.txt', 'w') as f: f.write(''.join(f'{n}|{ph}|{what}|{how}|{";".join(WAYS)}\n' for n, _, _, ph, what, how in some))
     print(len(some)); sys.exit()
+# The owner's picks: much rougher for Boss Corridor, Level One, Dungeon Digger and Save Point, a little rougher for the other ten. So the runs, the basses made of pulses and the chords of two pulses get much of it,
+# the rest a little. The fast chords, the game effects and the triangle basses were good as they were.
+MUCH = {'Dungeon Digger', 'Save Point', 'Side Scroller', 'Lava Level', 'Slide Rule Bass', 'Octave Hopper', 'Heavy Cartridge', 'Round Two Bass', 'Town Theme Chords', 'Fifth Block', 'Dot Matrix Stab'}
+SMOOTH = {'Player One': 0, 'Duty Hopper': 1, 'Triangle Floor': 1, 'Crystal Cave': 1, 'Bonus Stage': 1, 'Pocket Sub': 1, 'Trampoline': 1}
+def edge(n, base, own): return own if base in (ARP, FX) or SMOOTH.get(n) else rougher(base, own, int(n in MUCH or base == RUN))
 if __name__ == '__main__':
     r = sys.argv[1]; about, sounds = SETS[r]; names = [s[0] for s in sounds]; assert len(set(names)) == len(names)
-    with open(f'dev/run-117/chip-{r}.txt', 'w') as f: f.write(f'# {about} (1.20), made by tools/chip_120.py\n' + ''.join(f'Init@{n}|{base}|{own}\n' for n, base, own, *_ in sounds) + DRUMS + '\n')
+    with open(f'dev/run-117/chip-{r}.txt', 'w') as f: f.write(f'# {about} (1.20), made by tools/chip_120.py\n' + ''.join(f'Init@{n}|{base}|{edge(n, base, own)}\n' for n, base, own, *_ in sounds) + DRUMS + '\n')
     with open(f'dev/run-117/chip-{r}-page.txt', 'w') as f: f.write(''.join(f'+{n}|{ph}|{what}|{how}\n' for n, _, _, ph, what, how in sounds))
     print(len(sounds), 'sounds')

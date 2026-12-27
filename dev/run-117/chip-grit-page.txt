@@ -1,0 +1,6 @@
+Organ Grinder|chip chords|Chords, then with drums and bass|A stepped organ with its octave, a slight shiver|8-bit;16-bit
+Chorus Cabinet|chip chords|Chords, then with drums and bass|Pulses through an old chorus|Rougher;Roughest
+Reverse Card|chip chords|Chords, then with drums and bass|Chords that swell in and stop dead|Rougher;Roughest
+Step Organ Keys|chip keys|Chords, then with drums|The plain stepped organ for whole hands|Rougher;Roughest
+Chase Scene|chip run low|One key held, then with drums|Octaves that never stop running|Rougher;Roughest
++Heavy Cartridge|chip bass|A bass line, then with drums|The fat one, for a boss that fills the screen

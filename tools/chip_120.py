@@ -171,11 +171,26 @@ if len(sys.argv) > 1 and sys.argv[1] == 'rough':
     with open('dev/run-117/chip-rough.txt', 'w') as f: f.write('# the fourteen that wanted more 8-bit roughness, two ways (1.20), made by tools/chip_120.py\n' + ''.join(f'Init@{n} {w}|{base}|{rougher(base, own, k)}\n' for n, base, own, *_ in some for k, w in enumerate(WAYS)) + DRUMS + '\n')
     with open('dev/run-117/chip-rough-page.txt', 'w') as f: f.write(''.join(f'{n}|{ph}|{what}|{how}|{";".join(WAYS)}\n' for n, _, _, ph, what, how in some))
     print(len(some)); sys.exit()
+# The third verdict: ninety good, five wanted more 8-bit. Each comes two ways again.
+def plus(crush, mix, metal, cutoff): return f'DistType=10|DistDrive={crush}|DistMix={mix}|NoiseKind=2|NoiseLevel={metal}|Cutoff={cutoff}'
+GRITTY = {
+    'Chase Scene': ('Rougher', plus(.6, .8, .38, 2400) + '|O2PW=12.5', 'Roughest', plus(.68, .95, .5, 3600) + '|O2PW=12.5|Reso=.1|RvMix=.05|DlMix=.08'),
+    'Chorus Cabinet': ('Rougher', plus(.55, .75, .22, 4200) + '|ChMix=.28|O2PW=12.5|O2Level=.6', 'Roughest', plus(.64, .9, .3, 6500) + '|ChMix=.15|O1Level=.4|O2PW=12.5|O2Level=.8|RvMix=.07'),
+    'Reverse Card': ('Rougher', plus(.55, .75, .24, 4800) + '|O2PW=12.5|O3PW=25', 'Roughest', plus(.64, .9, .32, 7000) + '|O2PW=12.5|O3PW=25|AAtt=110|RvMix=.08'),
+    'Organ Grinder': ('8-bit', plus(.6, .85, .26, 7000) + '|LPitch=0|O1Level=.6|O2Wave=1|O2PW=12.5|O2Oct=2|O2Level=.6|O3Wave=1|O3PW=25|O3Oct=3|O3Level=.3|RvMix=.06', '16-bit', 'DistType=11|DistDrive=.2|DistMix=.7|NoiseKind=2|NoiseLevel=.14|Cutoff=8000|LPitch=0|Wave=36|O1Level=.7|O2Wave=4|O2Oct=3|O2Level=.35|O3Wave=1|O3PW=50|O3Oct=1|O3Level=.3|RvMix=.1'),
+    'Step Organ Keys': ('Rougher', plus(.58, .8, .22, 6000) + '|LPitch=0|O2Wave=1|O2PW=25|O2Oct=2|O2Level=.35', 'Roughest', plus(.68, .95, .3, 9000) + '|LPitch=0|O2Wave=1|O2PW=12.5|O2Oct=2|O2Level=.6|RvMix=.06'),
+}
+if len(sys.argv) > 1 and sys.argv[1] == 'grit':
+    some = [s for s in SETS['three'][1] if s[0] in GRITTY]
+    with open('dev/run-117/chip-grit.txt', 'w') as f: f.write('# the five that wanted more 8-bit, two ways (1.20), made by tools/chip_120.py\n' + ''.join(f'Init@{n} {GRITTY[n][k]}|{base}|{own}|{GRITTY[n][k + 1]}\n' for n, base, own, *_ in some for k in (0, 2)) + DRUMS + '\n')
+    with open('dev/run-117/chip-grit-page.txt', 'w') as f: f.write(''.join(f'{n}|{ph}|{what}|{how}|{GRITTY[n][0]};{GRITTY[n][2]}\n' for n, _, _, ph, what, how in some))
+    print(len(some)); sys.exit()
 # The owner's picks: much rougher for Boss Corridor, Level One, Dungeon Digger and Save Point, a little rougher for the other ten. So the runs, the basses made of pulses and the chords of two pulses get much of it,
 # the rest a little. The fast chords, the game effects and the triangle basses were good as they were.
 MUCH = {'Dungeon Digger', 'Save Point', 'Side Scroller', 'Lava Level', 'Slide Rule Bass', 'Octave Hopper', 'Heavy Cartridge', 'Round Two Bass', 'Town Theme Chords', 'Fifth Block', 'Dot Matrix Stab'}
 SMOOTH = {'Player One': 0, 'Duty Hopper': 1, 'Triangle Floor': 1, 'Crystal Cave': 1, 'Bonus Stage': 1, 'Pocket Sub': 1, 'Trampoline': 1}
-def edge(n, base, own): return own if base in (ARP, FX) or SMOOTH.get(n) else rougher(base, own, int(n in MUCH or base == RUN))
+PICKED = {'Chase Scene': 1, 'Chorus Cabinet': 1, 'Step Organ Keys': 1, 'Reverse Card': 3, 'Organ Grinder': 3}  # which way of GRITTY
+def edge(n, base, own): return own + '|' + GRITTY[n][PICKED[n]] if n in PICKED else own if base in (ARP, FX) or SMOOTH.get(n) else rougher(base, own, int(n in MUCH or base == RUN))
 if __name__ == '__main__':
     r = sys.argv[1]; about, sounds = SETS[r]; names = [s[0] for s in sounds]; assert len(set(names)) == len(names)
     with open(f'dev/run-117/chip-{r}.txt', 'w') as f: f.write(f'# {about} (1.20), made by tools/chip_120.py\n' + ''.join(f'Init@{n}|{base}|{edge(n, base, own)}\n' for n, base, own, *_ in sounds) + DRUMS + '\n')

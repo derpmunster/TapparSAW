@@ -12,7 +12,7 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 - The envelope pictures bend while you drag Attack curve or Decay curve, not only when you let go.
 - The note in words on the Browser page follows automation and controllers, not only your mouse.
 
-1,366 presets. The window, the presets and the guide are in US English now, and favorites are still found under their old names.
+1,486 presets. The window, the presets and the guide are in US English now, and favorites are still found under their old names.
 
 Projects from earlier versions sound as they did, to the last detail. A project keeps the sound it was saved with, so the new Ballad Grand comes when you pick it from the list again.
 

@@ -5,7 +5,7 @@ Writes engine/PresetTags.h. Run again after adding presets; the table at the bot
 import re, sys
 
 STYLES = ["Trance", "Progressive", "Drum & Bass", "Jungle", "Dubstep", "House", "Techno", "Hardstyle",
-          "Synthwave", "New Wave", "Disco & Funk", "Chillout", "Ambient", "Cinematic", "Pop", "Hip Hop", "Rock", "Metal", "Acid"]  # Rock and Metal since 1.16, Acid since 1.17
+          "Synthwave", "New Wave", "Disco & Funk", "Chillout", "Ambient", "Cinematic", "Pop", "Hip Hop", "Rock", "Metal", "Acid", "Chiptune"]  # Rock and Metal since 1.16, Acid since 1.17, Chiptune since 1.20
 LIKES = ["Supersaw", "Brass", "Strings", "Piano & Keys", "Organ", "Bells & Mallets", "Voice & Choir", "Woodwind", "Plucked", "Pure Synth", "Guitar"]  # Guitar since 1.12
 
 STYLE_WORDS = {
@@ -26,6 +26,7 @@ STYLE_WORDS = {
     "Pop": r"pop|hyper|future|happy|chip|bounce|tropical|whistle|music box|toybox|power grid",
     "Hip Hop": r"808|trap|boom|knuckle|lo-fi chord|broken keys",
     "Acid": r"acid",
+    "Chiptune": r"chip champion|retro arcade|arcade run",
 }
 LIKE_WORDS = [  # first match wins
     ("Piano & Keys", r"piano|keys|clav|rhodes|electric|harpsichord|wooden keys"),
@@ -46,7 +47,7 @@ MORPH_LIKE = {  # built-in Morph instrument -> what it sounds like
     "Cathedral Pipe": "Organ",
     "Choir Aah": "Voice & Choir", "Choir Ooh": "Voice & Choir", "Angel Eeh": "Voice & Choir", "Solo Aah": "Voice & Choir", "Vowel Walk": "Voice & Choir", "Breathy Aah": "Voice & Choir", "Hum": "Voice & Choir", "Bass Ooh": "Voice & Choir", # 1.10
 }
-SUB_STYLE = {"DNB": ["Drum & Bass"], "Trance": ["Trance", "Progressive"], "Acid": ["Acid", "Techno"], "Gritty Saws": ["House", "Techno"]}
+SUB_STYLE = {"DNB": ["Drum & Bass"], "Trance": ["Trance", "Progressive"], "Acid": ["Acid", "Techno"], "Chiptune": ["Chiptune"], "Gritty Saws": ["House", "Techno"]}
 DEFAULT_STYLE = {0: ["House"], 1: ["Synthwave"], 2: ["Trance"], 3: ["Ambient"], 4: ["Progressive"], 5: ["Cinematic"], 6: ["Cinematic"], 7: ["Pop"]}
 MODEL_LIKE = ["", *["Piano & Keys"] * 6, *["Plucked"] * 4, "Strings", *["Brass"] * 5, *["Strings"] * 4, *["Woodwind"] * 4, *["Guitar"] * 8]  # 1.11: the real instrument in place of Osc 1; 1.12 the guitars (their rows are in HAND)
 
@@ -87,7 +88,7 @@ HAND = {
     "Lighthouse Gate": "Trance, Progressive; Supersaw", "Snowblind Gate": "Trance, Techno; Supersaw", "Slow Pulse Gate": "Trance, Chillout; Supersaw", "Breakdown Strings": "Trance, Progressive; Strings",
     "First Frost": "Trance, Ambient; Pure Synth", "Last Tram Home": "House, Chillout; Pure Synth", "Winter Harbor": "Trance, Ambient; Supersaw", "Floodlight Chord": "Trance, Hardstyle; Supersaw", "Open Air Saws": "Trance, Progressive; Supersaw",
     "Sunrise Stab": "Trance, House; Supersaw", "Coast Road Lead": "Trance, Progressive; Supersaw", "Berlin Winter": "New Wave, Synthwave; Strings", "Gray Coat Strings": "New Wave, Cinematic; Strings",
-    "Cathedral Machine": "New Wave, Cinematic; Voice & Choir", "Sequins": "New Wave, Pop; Pure Synth", "Video Arcade Poly": "New Wave, Synthwave; Pure Synth", "Patent Leather": "New Wave, Pop; Brass",
+    "Cathedral Machine": "New Wave, Cinematic; Voice & Choir", "Sequins": "New Wave, Pop; Pure Synth", "Video Arcade Poly": "New Wave, Synthwave, Chiptune; Pure Synth", "Patent Leather": "New Wave, Pop; Brass",
     "Glass Telephone": "New Wave, Pop; Piano & Keys", "Last Dance Synth": "New Wave, Pop; Pure Synth", "Chorus Line Bass": "New Wave, Pop; Pure Synth", "Black Lipstick Bass": "New Wave, Rock; Pure Synth",
     "Factory Shift": "New Wave, Techno; Pure Synth", "Paper Moon Lead": "New Wave, Pop; Pure Synth", "Night Train Lead": "New Wave, Rock; Pure Synth", "Cold Neon": "New Wave, Synthwave; Pure Synth",
     "Behind The Wall": "Rock, Metal, Pop; Supersaw", "Amp Room Strings": "Rock, Metal, Pop; Strings", "Backline Organ": "Rock, Pop; Organ", "Black Chapel": "Metal, Cinematic; Voice & Choir",

@@ -59,7 +59,7 @@ inline std::string joined(const std::string& s) { std::string o; for (char c : s
 struct OtherWord { const char *typed, *here; };
 inline const OtherWord kOtherWords[] = {
     {"303", "acid"}, {"tb303", "acid"}, {"dnb", "drum & bass"}, {"d&b", "drum & bass"}, {"bassline", "bass"}, {"psytrance", "psy"}, {"gabber", "hardstyle"}, {"hardcore", "hardstyle"},
-    {"80s", "synthwave"}, {"eighties", "synthwave"}, {"retro", "synthwave"}, {"chiptune", "chip"}, {"8bit", "chip"}, {"lounge", "chillout"}, {"downtempo", "chillout"},
+    {"80s", "synthwave"}, {"eighties", "synthwave"}, {"retro", "synthwave"}, {"chiptune", "chip"}, {"8bit", "chip"}, {"16bit", "chip"}, {"game", "chip"}, {"video", "chip"}, {"console", "chip"}, {"lounge", "chillout"}, {"downtempo", "chillout"},
     {"atmos", "ambient"}, {"soundscape", "ambient"}, {"texture", "ambient"}, {"film", "cinematic"}, {"orchestra", "cinematic"},
     {"vocal", "voice"}, {"vox", "voice"}, {"singer", "voice"}, {"rhodes", "tine piano"}, {"wurli", "reed piano"}, {"dx7", "fm"}, {"hammond", "organ"}, {"clavi", "clav"}, {"keyboard", "keys"},
     {"detune", "supersaw"}, {"unison", "supersaw"}, {"pump", "sidechain"}, {"sidechain", "pumping"}, {"90s", "rave"}, {"distort", "dirty"}, {"overdr", "dirty"}, {"effect", "fx"}, {"sfx", "fx"}, {"uplifter", "riser"}, {"sequencer", "sequence"}, {"pattern", "sequence"}, {"analogue", "analog"}, {"harbour", "harbor"}, {"parlour", "parlor"}};
@@ -69,7 +69,7 @@ struct Typed {
     struct Word { std::string as, one, close, here; };
     std::vector<Word> words;
     template <class Own> Typed(const std::string& query, Own own) {
-        std::string q = plain(query); size_t a = q.find("8 bit"); if (a != std::string::npos) q.erase(a + 1, 1); a = 0; // one word in two
+        std::string q = plain(query); size_t a = 0; for (const char* two : {"8 bit", "16 bit", "hip hop"}) if (a = q.find(two); a != std::string::npos) q.erase(q.find(' ', a), 1); a = 0; // one word in two: "hip" and "hop" would find a chip in a shop
         while (a < q.size()) {
             size_t b = q.find(' ', a); if (b == std::string::npos) b = q.size();
             Word w; w.as = q.substr(a, b - a); a = b + 1; if (w.as.empty()) continue;

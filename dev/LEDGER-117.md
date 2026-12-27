@@ -1075,3 +1075,11 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 
 - The owner: "the "ring" setting seems to introduce the electronic piano chorus like effect, maybe we should think of a better term for it. If you determine there's clearly a better word we can use, go for it". Chime says what is heard when it goes up, a bell-like electric piano shine; Shimmer was taken by the strings' tuning. Only the words changed (parameter "Piano Chime", hint, guide, notes); its place in the list and the code's own name `Ring` stay, and no published version had it.
 - The reel is approved ("demo reel ok"). The other acoustic pianos keep 100 % in 1.20.0.
+
+### 2026-12-27, 16:54 UTC: three icons in the Browser, and Chime at 0 on the real pianos (after 1.20.0)
+
+- The owner: "should we have different icons for sequenced, arpeggio, and axechops presets?", then yes to three. 290 sequences keep the four bars, 33 arpeggios have steps that climb, 83 phrases of Axechops two joined notes, all in the one color (`patternIcon`, `Tags::plays`, `kPlays`). The menu beside the character picks each of them alone, the line in words says when one key plays a whole phrase, and a saved preset keeps the word beside "Sequence", which older versions read and newer words they skip. A file saved before has only "Sequence" and shows the bars.
+- Searching "chop" finds names only (13), "axechops" and "lick" all 83.
+- Chime, the owner: "we can tune it down only for presets that aim to emulate an acoustic piano closely like the ballad grand, things like house pianos etc no need for changes". 27 presets (`dev/run-117/chime-121.txt`, `tools/chime_121.py`): the plain grands and uprights, the felt ones without echoes, all ten by microphone place. Radio Grand, Honky-Tonk, Tack Piano, the lo-fi, house and effect ones stay.
+- Measured (`dev/bench/chime121.cpp`, 15 chords and notes each): .12 dB softer at most, so no Trim moved. The five grands with the brightest hammers change most; the felt pianos don't change at all, their felt never woke those overtones.
+- Engine 331 passed, FL window, Mac, VST3 and app all pass, 1,291 older sounds the same to the sample.

@@ -32,11 +32,15 @@ inline uint32_t traitsOf(const Character& c) {
     return t;
 }
 
+enum { PlaysSteps, PlaysArp, PlaysPhrase, kNumPlays };
+inline const char* const kPlays[kNumPlays] = {"Sequence", "Arpeggio", "Axechops"}; // the steps written on the Sequencer tab, the arpeggiator, or a phrase
+
 struct Tags {
     int role = -1;          // a category, -1 when not known
     uint32_t styles = 0;    // bits of kStyles
     int like = -1;          // one of kLikes, -1 when not known
-    bool sequence = false;  // plays a pattern of its own
+    bool sequence = false;  // plays by itself while a key is held
+    int plays = PlaysSteps; // and then what (since 1.21): one of kPlays
     uint32_t traits = 0;    // bits of kTraits (since 1.11)
 };
 
@@ -62,7 +66,7 @@ inline const OtherWord kOtherWords[] = {
     {"80s", "synthwave"}, {"eighties", "synthwave"}, {"retro", "synthwave"}, {"chiptune", "chip"}, {"8bit", "chip"}, {"16bit", "chip"}, {"game", "chip"}, {"video", "chip"}, {"console", "chip"}, {"lounge", "chillout"}, {"downtempo", "chillout"},
     {"atmos", "ambient"}, {"soundscape", "ambient"}, {"texture", "ambient"}, {"film", "cinematic"}, {"orchestra", "cinematic"},
     {"vocal", "voice"}, {"vox", "voice"}, {"singer", "voice"}, {"rhodes", "tine piano"}, {"wurli", "reed piano"}, {"dx7", "fm"}, {"hammond", "organ"}, {"clavi", "clav"}, {"keyboard", "keys"},
-    {"detune", "supersaw"}, {"unison", "supersaw"}, {"pump", "sidechain"}, {"sidechain", "pumping"}, {"90s", "rave"}, {"distort", "dirty"}, {"overdr", "dirty"}, {"effect", "fx"}, {"sfx", "fx"}, {"uplifter", "riser"}, {"sequencer", "sequence"}, {"pattern", "sequence"}, {"analogue", "analog"}, {"harbour", "harbor"}, {"parlour", "parlor"}};
+    {"detune", "supersaw"}, {"unison", "supersaw"}, {"pump", "sidechain"}, {"sidechain", "pumping"}, {"90s", "rave"}, {"distort", "dirty"}, {"overdr", "dirty"}, {"effect", "fx"}, {"sfx", "fx"}, {"uplifter", "riser"}, {"sequencer", "sequence"}, {"pattern", "sequence"}, {"axechop", "lick"}, {"analogue", "analog"}, {"harbour", "harbor"}, {"parlour", "parlor"}};
 // What was typed, word by word. Every word must be found, in any order. A word in the plural finds the singular ("pads", "basses"), unless it is one of our own ("strings"),
 // blanks and hyphens make no difference ("hip-hop", "hiphop", "supersaw"), and "and" may stand for "&" or be left out. Until 1.17 all of these found nothing.
 struct Typed {
@@ -103,6 +107,8 @@ inline Tags parseTags(const std::string& text) {
         while (!w.empty() && w.back() == ' ') w.pop_back();
         if (w.empty()) continue;
         if (browse::same(w, "Sequence")) { t.sequence = true; continue; }
+        if (browse::same(w, kPlays[PlaysArp])) { t.plays = PlaysArp; continue; } // beside "Sequence", which an older version knows
+        if (browse::same(w, kPlays[PlaysPhrase])) { t.plays = PlaysPhrase; continue; }
         for (int i = 0; i < kNumCategories; ++i) if (browse::same(w, kCategories[i])) t.role = i;
         for (int i = 0; i < kNumStyles; ++i) if (browse::same(w, kStyles[i])) t.styles |= 1u << i;
         for (int i = 0; i < kNumLikes; ++i) if (browse::same(w, kLikes[i])) t.like = i;
@@ -115,7 +121,7 @@ inline std::string tagsText(const Tags& t) {
     if (t.role >= 0 && t.role < kNumCategories) add(kCategories[t.role]);
     for (int i = 0; i < kNumStyles; ++i) if (t.styles >> i & 1) add(kStyles[i]);
     if (t.like >= 0 && t.like < kNumLikes) add(kLikes[t.like]);
-    if (t.sequence) add("Sequence");
+    if (t.sequence) { add("Sequence"); if (t.plays != PlaysSteps) add(kPlays[t.plays]); }
     for (int i = 0; i < kNumTraits; ++i) if (t.traits >> i & 1) add(kTraits[i]);
     return s;
 }
@@ -142,6 +148,8 @@ inline const Tags& builtInTags(int preset) {
         for (int i = 0; i < kNumPresets; ++i) {
             for (const auto& t : kPresetTags) if (!std::strcmp(t.name, kPresets[i].name)) { v[i] = parseTags(t.tags); break; }
             v[i].role = kPresets[i].category; v[i].sequence = kPresets[i].sequence;
+            if (v[i].sequence && !*kPresets[i].pattern) v[i].plays = PlaysPhrase; // it opens with a phrase of its own name
+            for (const auto& kv : kPresets[i].set) if (kv.first == SeqMode && kv.second > .5f) v[i].plays = PlaysArp;
             if (const Character* c = builtInCharacter(i)) v[i].traits = traitsOf(*c);
             for (const auto& kv : kPresets[i].set) if ((kv.first == RvMix && kv.second >= .28f) || (kv.first == DlMix && kv.second >= .25f)) v[i].traits |= 1u << TSpacious;
             settle(i, v[i].traits);
@@ -180,7 +188,7 @@ struct BrowseFilter {
     uint32_t roles = 0, styles = 0, likes = 0; // bits; 0 = all
     uint32_t traits = 0;                       // bits of kTraits (since 1.11): every one chosen must hold
     bool recent = false;                       // only what was loaded lately (since 1.11)
-    int played = 0;                            // 0 both, 1 played only, 2 sequences only
+    int played = 0;                            // 0 all, 1 what you play yourself, 2 and on only one of kPlays
     bool favourites = false;
     std::string query;                         // in the name, any tag or builtInWords(), letters in any case, with or without their marks
     bool any() const { return roles || styles || likes || traits || recent || played || favourites || !query.empty(); }
@@ -191,7 +199,7 @@ inline browse::Typed typedWords(const std::string& query) { // the words of our 
         return in(kCategories, kNumCategories) || in(kStyles, kNumStyles) || in(kLikes, kNumLikes) || in(kTraits, kNumTraits); });
 }
 
-inline std::string searchedIn(const std::string& name, const Tags& t, const std::string& also = {}) { return browse::plain(name) + ", " + browse::lower(tagsText(t)) + also; } // `also`: builtInWords(), an own preset has none
+inline std::string searchedIn(const std::string& name, Tags t, const std::string& also = {}) { if (t.plays == PlaysPhrase) t.plays = PlaysSteps; return browse::plain(name) + ", " + browse::lower(tagsText(t)) + also; } // "chop" means a name, not every phrase of Axechops; `also`: builtInWords(), an own preset has none
 // `skip`: leave that list out, to count how many each of its tags would show with the others as they are.
 inline bool browseMatch(const std::string& name, const Tags& t, bool favourite, const BrowseFilter& f, int skip = -1, const std::string& also = {}) {
     if (skip != ByRole && f.roles && !(t.role >= 0 && (f.roles >> t.role & 1))) return false;
@@ -199,7 +207,7 @@ inline bool browseMatch(const std::string& name, const Tags& t, bool favourite, 
     if (skip != ByLike && f.likes && !(t.like >= 0 && (f.likes >> t.like & 1))) return false;
     if (skip != ByTrait && (t.traits & f.traits) != f.traits) return false;
     if (f.played == 1 && t.sequence) return false;
-    if (f.played == 2 && !t.sequence) return false;
+    if (f.played >= 2 && !(t.sequence && t.plays == f.played - 2)) return false;
     if (f.favourites && !favourite) return false;
     return f.query.empty() || typedWords(f.query).in(searchedIn(name, t, also));
 }

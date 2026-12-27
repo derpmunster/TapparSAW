@@ -1,0 +1,27 @@
+Concert Grand
+Pop Grand
+Bright Studio Grand
+Soft Grand
+Cinematic Grand
+Stadium Piano
+Hall of Keys
+Pop Ballad Piano
+Piano Ostinato
+Grand Close Mics
+Grand Player Seat
+Grand Hall Seat
+Grand Lid Closed
+Upright Piano
+Dark Upright
+Upright Open Top
+Upright Back Mics
+Upright Across Room
+Upright Panel Off
+Felt Piano
+Intimate Felt
+Distant Felt
+Cinematic Felt
+Study Felt
+Felt Lullaby
+Felt Close Mics
+Felt Across Room

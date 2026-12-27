@@ -196,13 +196,17 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
+## After 1.20.0 (in the branch, no version number yet)
+
+Three icons in the Browser for a sequence, an arpeggio and a phrase of Axechops, each with its own choice in the menu, and Chime at 0 on 27 realistic pianos (dev/LEDGER-117.md, last part). Before a release: the version number everywhere, the online guide from `dev/run-117/guide-121.md` with a new Browser picture, the PDF, a reel.
+
 ## 1.20.0: the videogame sounds (published 2026-12-27)
 
 120 presets in the subcategory Chiptune, with Noise type (White, Chip, Metal), ten chip waves (`engine/ChipWaves.h`) and the rates 1/32 T and 1/64. What was asked, heard and measured: dev/LEDGER-117.md, "The videogame sounds". The sounds' source: `tools/chip_120.py`. The 1.19.0 draft (commit 742a719) has none of this and is not to be published.
 
 **The slider Ring is called Chime** in the window and the guide (the code keeps `Ring`; the owner asked for a better word).
 
-**Ballad Grand has it at 0**: the owner, in FL Studio: "With ring set to 0 i get the most natural-like sound, increasing it; there is that chorusy e-piano sound". The other acoustic pianos keep 100 % until the owner says otherwise.
+**Ballad Grand has it at 0**: the owner, in FL Studio: "With ring set to 0 i get the most natural-like sound, increasing it; there is that chorusy e-piano sound". Since the version after 1.20.0, 27 more presets that mean to be a real piano have it at 0 too; house, lo-fi and effect pianos keep 100 % (the owner's word).
 
 ## What 1.19.0 would have been, all of it in 1.20.0 (the owner's notes on 1.18.0 and new sounds, 2026-12-26)
 

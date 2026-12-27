@@ -1,0 +1,24 @@
++Player One|chip hook|A tune, then with drums and bass|The plain narrow pulse of a game melody, vibrato comes in late
++Twin Joystick|chip hook|A tune, then with drums and bass|Two different pulses, one on each side
++Duty Hopper|chip slow hook|A slower tune, then with drums and bass|The pulse jumps between narrow and full in sixteenths
++Minor Machine|chip minor|One key at a time, the synth plays the chord|A minor chord so fast that it becomes one buzzing note
++Major Rush|chip major|One key at a time, the synth plays the chord|The bright one, up to the octave
++Attract Mode|chip held|Held chords|Runs through the chord you hold, two octaves
++Triangle Floor|chip bass|A bass line, then with drums|The stepped triangle: round below, a fine buzz on top
++Dungeon Digger|chip bass|A bass line, then with drums|A narrow pulse that snaps shut on every note
++Cartridge Slap|chip bass|A bass line, then with drums|The metallic slap bass of the 16-bit years
++Save Point|chip chords|Chords, then with drums and bass|Short, clean pulse chords
++Shop Counter|chip chords|Chords, then with drums and bass|A small stepped organ, soft enough to sit under a tune
++Final Round|chip chords|Chords, then with drums and bass|A rough stepped saw with a filter that bites
++Pixel Sunrise|chip slow held|Held chords, the filter opens and closes|Two slow pulses, warm and wide
++Water Stage|chip slow held|Held chords, the filter opens and closes|A stepped wave with a voice in it, under water
++Castle Fog|chip slow held|Held chords, the filter opens and closes|The dark one, for an empty corridor
++Item Bell|chip bells|A few notes, then with drums|A small bell in sixteen steps
++Crystal Cave|chip bells|A few notes, then with drums|A thin pluck whose echo fills the cave
++Sixteen Bit Piano|chip keys|Chords, then with drums|The small glassy piano of a 16-bit cartridge
++Boss Corridor|chip run low|One key held, then with drums|A bass run on one root, the filter dives over four bars
++Level One|chip run|One key held, then with drums|A light bouncing run with rests
++Bonus Stage|chip run|One key held, then with drums|A cheerful run in twelve steps, it turns against the beat
++Loose Change|game events|Six events on different keys|Something shiny picked up: two quick notes
++Toy Laser|game events|Six events on different keys|A shot that falls fast: the lower the key, the bigger the gun
++Big Blast|game big events|Four events on different keys|Chip noise that sinks: low keys rumble, high keys crackle

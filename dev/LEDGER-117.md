@@ -1044,3 +1044,9 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **Ring**, a setting of the acoustic pianos, appended last to `enum Param`, 100 % by default: `Piano::evenRing`. At 50 % it measures as the trial did, at 100 % as before, to the sample. It is a slim bar under the piano's keys, because a ninth knob had no room in the row. Ballad Grand has 50 % and is as loud as before (Trim -2.9 to -2.4).
 - **Tests**: a new one (the overtones over 2.1 kHz 13 dB down after 1.2 s at 25 %, the low ones and the stroke untouched), and the one that turns every knob hears Ring with a hard hammer: with a soft one on low keys there is nothing that rings. `old.sh v1.18.0`: 1,295 the same to the sample.
 - **The guide**: Ring under Real instruments and in "New in 1.19", the counts, a new picture of the piano, 86 pages.
+
+## The videogame sounds, for the version after 1.19.0
+
+- The owner's words: a videogame, 8-bit and chiptune preset pack of 120 presets. Read as: a subcategory "Chiptune" in the categories, as Acid has one. Eight groups: leads 20, fast chords (one key plays a chord in 1/32 triplets or 1/64) 18, basses 16, chords 12, pads 10, bells and keys 14, runs 10, game effects 20.
+- New in the engine: **Noise type** (White, Chip, Metal): the 15-bit shift register of old sound chips, clocked by the note (32 bits a cycle), Metal its 93-bit loop at the key's pitch; what passes within a sample is averaged. **Ten waves** ("Game chips" in the wave menus, `engine/ChipWaves.h`, presetWave 27 to 36): eight in 32 steps of 16 heights, two of one sine bending another. **Rates 1/32 T and 1/64**, at the list's end. White, the old waves and the old rates are untouched.
+- The sounds are written in `tools/chip_120.py`; the first twenty-four, three from each group, wait for the owner's ear (round 2026-12-27-chip-one). They are not in `engine/Presets.h`.

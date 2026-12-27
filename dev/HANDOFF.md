@@ -49,6 +49,10 @@ The owner, 2026-12-22: "Next versions for both synths, let's incorporate an inst
 - Unsigned, so Windows SmartScreen and macOS warn; what signing would take is in `installer/README.md`. Windows 11's Smart App Control can block the installer and the plugin files with no way past it. Never tell anyone to turn off such protection.
 - **Not tried on a real machine:** FL Studio on a Mac. macOS 13 and later may refuse to let the package add a plugin inside FL Studio (App Management), and GitHub's Macs all run with that protection off. So the package always finishes, its last page names `Add to FL Studio`, and that opens both folders in the Finder when macOS refuses it too.
 
+### The owner's test by hand
+
+Before publishing, the owner goes through a short list in FL Studio, about 15 minutes: the Claude Doc "TapparSAW release test", https://claude.ai/artifact/PbN2ejZWFw385pS4QPHybW (private to the owner). Sections 1 to 6 stay the same. With every new draft, rewrite section 7 ("New in ...") for that version and untick all boxes.
+
 ### The demo reel
 The owner, 2026-12-22: "let's always include the demo reel and timings as part of the build". Since the version after 1.13.0 every build has a `reel` job, and a release's draft gets `TapparSAW-<version>-Demo-reel.mp3` and `TapparSAW-<version>-Demo-reel-timings.txt` beside the installers and zips, not inside them: the reel is bigger than a zip, and their website takes it from the release.
 - `bash dev/reel.sh <folder>` makes both, here too (half a minute). It renders the reel from the version being built, so the sounds are always the shipped ones.

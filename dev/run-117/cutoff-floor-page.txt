@@ -1,0 +1,4 @@
+=Gearbox|/home/user/cutoff-wav/gearbox-1.wav;/home/user/cutoff-wav2/gearbox-1.wav|A bass on one note|The lowest point is brighter|New;Higher floor
+=Snarl Steps|/home/user/cutoff-wav/snarl-steps-1.wav;/home/user/cutoff-wav2/snarl-steps-1.wav|Its own sequence, one key held|The lowest point is brighter|New;Higher floor
+=Hoover Dive|/home/user/cutoff-wav/hoover-dive-1.wav;/home/user/cutoff-wav2/hoover-dive-1.wav|A bass on one note|The lowest point is brighter|New;Higher floor
+=Dusk|/home/user/cutoff-wav/dusk-1.wav;/home/user/cutoff-wav2/dusk-1.wav|Long, simple chords|The lowest point is brighter|New;Higher floor

@@ -1,6 +1,6 @@
 # The user's guide for the version after 1.19.0
 
-Not in the online guide yet: that one shows 1.19.0 until 1.19.0 is out. Windows and Mac alike.
+In the online guide since 2026-12-27, shortened. 1.19.0 was never published, so its news stand under New in 1.20 too. Windows and Mac alike.
 
 ## New in 1.20 (front table)
 

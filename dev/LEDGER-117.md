@@ -1063,3 +1063,10 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - The owner, on loud notes: "maybe more felt, less chorus, more brilliance", "very close". Their picture shows the first draft of 1.19.0 (Hardness .42, Resonance .62, no Ring slider), not the rebuilt one, so the sound waits for their word on the rebuilt one.
 - Measured, eight hard notes from A3 to A5, first draft against rebuilt: 2 to 5 kHz in the stroke the same, 5 to 12 kHz 1.9 dB up, 2 to 5 kHz after a second 2.6 dB down, the level of a held note wavers .65 against .73 dB, left against right 1.45 against 1.19 dB.
 - Shimmer at 0 and Resonance at 0 leave the waver as it is (.69 to .78 dB): it comes from elsewhere, perhaps the slow way along the bridge (`kSwell`) or the hall. That is the place to look if the chorus is still heard. Trials: `dev/run-117/ballad-five.txt`.
+
+### 2026-12-27, 13:01 UTC: Ring at 0, and 1.20.0 instead of 1.19.0
+
+- The owner on the rebuilt draft: "With ring set to 0 i get the most natural-like sound, increasing it; there is that chorusy e-piano sound". So the electric piano was the high overtones after all, not the waver. Ballad Grand: Ring 0, .2 dB up (Trim -2.4 to -2.2), as loud as before.
+- The owner chose to skip 1.19.0 and make 1.20.0 with everything. The rest of their test of that draft passed: installing over the older version, their project, Last Tram Home, the new sounds.
+- The reel: 1.19's list with Level One, Save Point, Dungeon Digger and Step Saw Hero, 28 sounds in 4:38 (`tools/site_120.txt`), on the listening page. The chip band is in `tools/site_band.txt`.
+- The online guide says 1.20: the four new rows, Noise type, Game chips, the two rates, a how-to, the counts by category.

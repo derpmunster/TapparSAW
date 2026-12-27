@@ -2,7 +2,7 @@
 
 Read this first. It has how releases, builds and tests work here, and what 1.17 changed so far. How each older version came about, 1.4 to 1.16, is in `dev/HISTORY.md`, word for word as it was written then. The diaries with everything measured: `dev/LEDGER-113.md` (guitars), `dev/LEDGER-116.md` (guitars, basses, pianos), `dev/LEDGER-117.md` (1.17); the guitar engine: `dev/GUITAR.md`.
 
-**Now**: 1.18.0 is published (2026-12-25, tag `v1.18.0`, commit 86eef0a), a few hours after 1.17.0 (0dbcc4f). 1.19.0 is made on the same branch, `tapparsaw-1.17` (its name stays), and is ready for its draft: the last part of this file.
+**Now**: 1.18.0 is published (2026-12-25, tag `v1.18.0`, commit 86eef0a), a few hours after 1.17.0 (0dbcc4f). 1.20.0 is made on the same branch, `tapparsaw-1.17` (its name stays): the last part of this file. 1.19.0 was only ever a draft: on 2026-12-27 the owner chose to skip it, and 1.20.0 holds all of it.
 
 ## Where to read about what
 Search `dev/HISTORY.md` for the words on the right.
@@ -190,13 +190,15 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **`tools/space_117.py` has run once** over about 840 presets (more hall and echo). Never again: it adds each time.
 - **Not tried in the real FL Studio**: all of the above. The owner has a project there named "tapparsawtest", first saved with 1.17.0: open it with each new version.
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
-- **The next version's reel is approved (2026-12-26)**: `tools/site_119.txt`, 24 sounds as unlike each other as possible (the owner: "impressive but unique and versatile sounds"). When the version number moves, set `FOR` and `REEL` in `dev/reel.sh` to it.
+- **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
-## After 1.19.0: the videogame sounds (2026-12-27, not released)
+## 1.20.0: the videogame sounds (2026-12-27)
 
-120 presets in the subcategory Chiptune, with Noise type (White, Chip, Metal), ten chip waves (`engine/ChipWaves.h`) and the rates 1/32 T and 1/64. What was asked, heard and measured: dev/LEDGER-117.md, "The videogame sounds". The sounds' source: `tools/chip_120.py`. The 1.19.0 draft is commit 742a719 and has none of this; the version number in the tree still says 1.19.0, so move it before any release build from here.
+120 presets in the subcategory Chiptune, with Noise type (White, Chip, Metal), ten chip waves (`engine/ChipWaves.h`) and the rates 1/32 T and 1/64. What was asked, heard and measured: dev/LEDGER-117.md, "The videogame sounds". The sounds' source: `tools/chip_120.py`. The 1.19.0 draft (commit 742a719) has none of this and is not to be published.
 
-## 1.19.0 (the owner's notes on 1.18.0 and new sounds, 2026-12-26)
+**Ballad Grand has Ring at 0**: the owner, in FL Studio: "With ring set to 0 i get the most natural-like sound, increasing it; there is that chorusy e-piano sound". The other acoustic pianos keep 100 % until the owner says otherwise.
+
+## What 1.19.0 would have been, all of it in 1.20.0 (the owner's notes on 1.18.0 and new sounds, 2026-12-26)
 
 - **72 new sounds, 1,366 presets**: texts in `dev/run-117/*-one.txt` and `gallop-two.txt`, taken in with `dev/run-117/taken-119.txt`, `taken-119-two.txt` and `taken-119-three.txt`. Never run the older `taken.txt` or `tools/space_117.py` again.
 - **Ballad Grand**: the owner's fourth round, after the first draft was tried in FL Studio (`dev/run-117/ballad-*.txt`, `taken-119-ballad.txt`): Woody with the high overtones' ring gone.

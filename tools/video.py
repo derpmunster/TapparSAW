@@ -5,7 +5,7 @@
 wide is the whole reel, 1920 x 1080. tall is a short for phones, 1080 x 1920 and under a minute: the sounds that the reel's list names in its line "# short: A, B, C".
 The plan comes from tools/site.py (VIDEO=plan.json): when each sound starts and what plays it. tools/film.cpp plays it again and hands over its window 30 times a second; here the
 first oscillator and the filter are cut out of it and set beside the sound's name, its notes and, in the wide one, the wave that is heard. Colors, type and wordmark are the window's own.
-If the Synth page changes, look at PART and MARK. Needs Pillow, numpy, ffmpeg, and Wine with a screen of 3000 x 1800 (:9).
+If the Synth page changes, look at PART and MARK. Needs Pillow, numpy, ffmpeg, and Wine with a screen of 3000 x 1800 (DISPLAY).
 """
 import json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -48,7 +48,7 @@ def wave(at, full):  # what is heard at this moment, 25 ms of it, held still by 
 
 def segment(k):
     s = show[k]; n = s["frames"]
-    p = subprocess.Popen(["wine", film, str(round(ZOOM * 100)), "%.4f" % (n / FPS)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(PATH="/usr/bin:/bin", HOME=os.environ["HOME"], LC_ALL="C.UTF-8", DISPLAY=":9", WINEDEBUG="-all"))  # nothing else: Wine trips over some of what a cloud workspace sets
+    p = subprocess.Popen(["wine", film, str(round(ZOOM * 100)), "%.4f" % (n / FPS)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(PATH="/usr/bin:/bin", HOME=os.environ["HOME"], LC_ALL="C.UTF-8", DISPLAY=os.environ["DISPLAY"], WINEDEBUG="-all"))  # nothing else: Wine trips over some of what a cloud workspace sets
     p.stdin.write("\n".join(["clip x %g %s" % (s["bpm"] or 120, s["name"])] + s["words"]).encode()); p.stdin.close(); size, bpm, notes, said = None, 0, [], b""
     for line in iter(p.stderr.readline, b""):
         said += line; w = line.split()
@@ -61,6 +61,7 @@ def segment(k):
     if not s["lead"]: notes = [(max(0, a - off), l, v, q) for a, l, v, q in notes]
     if abs(beats - round(beats / 4) * 4) < 1.2: beats = round(beats / 4) * 4  # whole bars, where it rings a little longer
     fw, fh = size; take = lambda: np.frombuffer(p.stdout.read(fw * fh * 4), np.uint8).reshape(fh, fw, 4)[:, :, 2::-1]; now = take()
+    if now[PART[1]:PART[3], PART[0]:PART[2]].std() < 5: raise SystemExit("the window of %s is not in the picture: is there a screen on DISPLAY?" % s["name"])
     im = Image.new("RGB", (W, H), GROUND); d = ImageDraw.Draw(im); d.rectangle((0, 0, W, HEAD), BAND); d.rectangle((0, HEAD, W, HEAD + 3), EDGE)
     mark = Image.fromarray(now[MARK[1]:MARK[3], MARK[0]:MARK[2]].copy()); tall = 118 if TALL else 88; mark = mark.resize((mark.width * tall // mark.height, tall), Image.LANCZOS); im.paste(mark, (X - 14, (HEAD - tall) // 2)); d.text((W - X, HEAD // 2), V, font=font(44), fill=WORDS, anchor="rm")
     z = NAME

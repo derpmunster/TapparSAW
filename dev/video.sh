@@ -14,6 +14,6 @@ for f in tools/film.cpp ui/Panel.cpp ui/PlatformWin.cpp engine/Imprints.cpp engi
 done
 for j in "${jobs[@]}"; do wait "$j"; done
 python3 -m ziglang c++ -target x86_64-windows-gnu "$T"/*.o -lgdi32 -luser32 -lgdiplus -lole32 -lcomdlg32 -lshell32 -lwinmm -ladvapi32 -luuid -o "$T/film.exe"
-if ! [ -e /tmp/.X11-unix/X9 ]; then Xvfb :9 -screen 0 3000x1800x24 > /dev/null 2>&1 & X=$!; sleep 2; fi
-env -i PATH=/usr/bin:/bin HOME="$HOME" DISPLAY=:9 WINEDEBUG=-all timeout 180 wineboot -i > /dev/null 2>&1 || true # Wine's own folder, once and not by three films at the same time
+export DISPLAY=:19; Xvfb :19 -screen 0 3000x1800x24 > /dev/null 2>&1 & X=$!; sleep 2; kill -0 "$X" # a screen of its own: others are too small, and an old one's socket stays behind when it is gone
+env -i PATH=/usr/bin:/bin HOME="$HOME" DISPLAY=:19 WINEDEBUG=-all timeout 180 wineboot -i > /dev/null 2>&1 || true # Wine's own folder, once and not by three films at the same time
 for how in tall wide; do python3 tools/video.py "$REEL/TapparSAW-$V-Demo-reel.mp3" "$PLAN" "$T/film.exe" "$OUT" "$V" "$LIST" $how; done

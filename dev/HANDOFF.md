@@ -2,7 +2,7 @@
 
 Read this first. It has how releases, builds and tests work here, and what 1.17 changed so far. How each older version came about, 1.4 to 1.16, is in `dev/HISTORY.md`, word for word as it was written then. The diaries with everything measured: `dev/LEDGER-113.md` (guitars), `dev/LEDGER-116.md` (guitars, basses, pianos), `dev/LEDGER-117.md` (1.17); the guitar engine: `dev/GUITAR.md`.
 
-**Now**: 1.21.0 is published (2026-12-28, tag `v1.21.0`, commit 6472b93), after the owner tested it in the real FL Studio. 1.20.0 came out on 2026-12-27 (1469fa1). Work goes on in the same branch, `tapparsaw-1.17` (its name stays). 1.19.0 was only ever a draft that the owner chose to skip; 1.20.0 holds all of it. 1.18.0 and 1.17.0 came out on 2026-12-25 (86eef0a, 0dbcc4f).
+**Now**: 1.22.0 is published (2026-12-28, tag `v1.22.0`, commit 73e5112), after the owner tested it in the real FL Studio. 1.21.0 came out earlier the same day (6472b93). 1.20.0 came out on 2026-12-27 (1469fa1). Work goes on in the same branch, `tapparsaw-1.17` (its name stays). 1.19.0 was only ever a draft that the owner chose to skip; 1.20.0 holds all of it. 1.18.0 and 1.17.0 came out on 2026-12-25 (86eef0a, 0dbcc4f).
 
 ## Where to read about what
 Search `dev/HISTORY.md` for the words on the right.
@@ -202,12 +202,12 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
-## 1.22.0 (draft, 2026-12-28)
-1.21.0 plus even volumes for 252 presets (`tools/volumes_122.py`), sequences and arpeggios to the piano roll (`engine/PatternNotes.h`), less noise in three basses, the host's Stop ending a phrase on Play (`Synth::hostStopped()`), the layout review below, and the reel's two videos: the first release of eight files. The guide online shows 1.22.
+## 1.22.0 (published 2026-12-28)
+1.21.0 plus even volumes for 252 presets (`tools/volumes_122.py`), sequences and arpeggios to the piano roll (`engine/PatternNotes.h`), less noise in three basses, the host's Stop ending a phrase on Play or clicked in the list (`Synth::hostStopped()`, `hostStopCount()`), the layout review below, and the reel's two videos: the first release of eight files. The guide online shows 1.22.
 
 ### The layout review
 
-The owner asked whether moving buttons, tabs and groups would make the synth considerably better, without removing anything. Six reviewers walked sixteen everyday tasks; two directions were drawn in the real window. The owner chose "A with number 8": same tabs, better pages, and a rebuilt Synth page in the tall window. The page with all ten numbers and pictures: https://claude.ai/artifact/WeAzGogFoiK3TRX5fAnkF3 (private). The guide's new text waits in `dev/run-117/guide-122.md`.
+The owner asked whether moving buttons, tabs and groups would make the synth considerably better, without removing anything. Six reviewers walked sixteen everyday tasks; two directions were drawn in the real window. The owner chose "A with number 8": same tabs, better pages, and a rebuilt Synth page in the tall window. The page with all ten numbers and pictures: https://claude.ai/artifact/WeAzGogFoiK3TRX5fAnkF3 (private). The guide's text for it was `dev/run-117/guide-122.md`, online since the release.
 
 **What changed**, one commit each: what is at work shows and what is silent is quiet; the tall Synth page; the LFOs' lists in words and by kind; lists with arrows in Voice; Detune on Osc 2 and 3; an effect's name as its switch; Init beside New sound; the arpeggiator starts when chosen; the window opens where it was left; five small faults.
 

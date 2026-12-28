@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
     }
     { // the taller window (1.18)
         click(950, 658); pump(.1); check(std::lround([v frame].size.height) == 902, "the Preset list button makes the window taller"); click(789, 36); pump(.1); shot("tall");
-        s.set(FAtt, 0); s.set(FDec, .5f); s.set(FSus, .1f); pump(.2); const float d = s.get(FDec), u = s.get(FSus); drag({{76, 676}, {88, 656}, {100, 636}}); pump(.1); check(s.get(FDec) > d + .03f && s.get(FSus) > u + .1f, "and a point of the envelope's curve sets Decay and Sustain"); click(629, 36); pump(.1); check(std::fabs(s.get(FDec) - d) < 1e-4f && std::fabs(s.get(FSus) - u) < 1e-4f, "which one Undo takes back"); shot("tallenvelope");
+        s.set(FAtt, 0); s.set(FDec, .5f); s.set(FSus, .1f); pump(.2); const float d = s.get(FDec), u = s.get(FSus); drag({{209, 669}, {215, 649}, {221, 629}}); pump(.1); check(s.get(FDec) > d + .03f && s.get(FSus) > u + .1f, "and a point of the envelope's curve sets Decay and Sustain"); click(629, 36); pump(.1); check(std::fabs(s.get(FDec) - d) < 1e-4f && std::fabs(s.get(FSus) - u) < 1e-4f, "which one Undo takes back"); shot("tallenvelope");
         click(950, 888); pump(.1); check(std::lround([v frame].size.height) == 672, "the button brings the lower window back");
     }
     { // the computer's keys: a box borrows them and gives them back to whoever had them (1.17)

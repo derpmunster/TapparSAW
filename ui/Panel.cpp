@@ -445,7 +445,7 @@ private:
         if (kbShown && y >= low()) { stripDown(x, y); return; }
         if (editing == VSeq && !chopPage && grid.has(x, y)) { snapshot(); win->capture(true); drawing = true; stepDown(x, y); return; }
         if ((grab = titleAt(x, y)) >= 0) { byPanel = false; grabbed = false; grabX = x; win->capture(true); dirty(); return; }
-        if ((grab = panelAt(x, y)) >= 0) { byPanel = true; grabbed = false; over = grab; startOrder = ins.synth.fxOrder(); win->capture(true); dirty(); return; }
+        if ((grab = panelAt(x, y)) >= 0) { byPanel = true; grabbed = false; strayed = false; grabX = x; lastY = y; over = grab; startOrder = ins.synth.fxOrder(); win->capture(true); dirty(); return; }
         if (editing == VFx && eq.has(x, y)) { const int k = pointAt(x, y); if (k < 0) return; if (k != eqPick) { eqPick = k; relayout(); } snapshot(); win->capture(true); eqDrag = true; lastX = x; lastY = y; const EqPoint& q = kEqPoints[k]; eqOff[0] = x - pointX(k); eqOff[1] = y - pointY(k); host.beginEdit(q.freq); if (q.gain >= 0) host.beginEdit(q.gain); dirty(); return; }
         if (waveOpen() && plot.has(x, y)) { snapshot(); win->capture(true); drawing = true; lastX = x; lastY = y; anchorX = x; anchorY = y; base = wave; draw(x, y, shift); return; }
         if (const int k = envAt(x, y); k >= 0) { snapshot(); win->capture(true); envGrab = k; envHold(k, true); dirty(); return; }
@@ -469,6 +469,7 @@ private:
     int titleAt(float x, float y) const { if (editing == VFx) for (int f = 0; f < kNumFx; ++f) if (fxTile[f].has(x, y)) return f; return -1; }
     // An effect's panel title can be dragged too: dropped on another effect, it takes that effect's place in the signal path. The panels
     // stay where they are and the tiles show the new order while the mouse moves; back over its own panel, nothing changes.
+    bool strayed = false; /* it was dragged, if only a little */ bool onName(int f, float x, float y) const { const Box& b = fxBox[f]; for (const auto& s : secs) if (s.fx == f) return Box{b.x - 4, b.y, type::width(wideText(s.title), type::Title) + 16, 28}.has(x, y) || Box{b.x + b.w - 34, b.y, 18, 28}.has(x, y); return false; } // the name and the lamp of an effect switch it, as its tile does (1.22)
     int panelAt(float x, float y) const { if (editing == VFx) for (int f = 0; f < kNumFx; ++f) if (Box{fxBox[f].x, fxBox[f].y, fxBox[f].w, 28}.has(x, y)) return f; return -1; }
     void dropOn(float x, float y) {
         int t = -1; for (int f = 0; f < kNumFx; ++f) if (fxBox[f].has(x, y)) t = f; if (t < 0 || t == over) return; over = t;
@@ -497,7 +498,7 @@ private:
     void resetPoint(int k) { snapshot(); for (int p : {kEqPoints[k].freq, kEqPoints[k].gain, kEqPoints[k].q}) if (p >= 0) bare(p, defaultNorm(p)); }
     void move(float x, float y, bool shift) {
         if (kbDrag) { stripMove(x, y, shift); return; } if (rolling) { if (rolling == 1) rollTo(y); else letterTo(y); return; }
-        if (grab >= 0) { if (byPanel) dropOn(x, y); else if (grabbed || std::fabs(x - grabX) > 5) slide(x); return; }
+        if (grab >= 0) { if (byPanel) { strayed |= std::fabs(x - grabX) > 5 || std::fabs(y - lastY) > 5; dropOn(x, y); } else if (grabbed || std::fabs(x - grabX) > 5) slide(x); return; }
         if (eqDrag) { pointTo(x, y); return; } if (envGrab >= 0) { envTo(x, y); return; }
         if (drawing) { if (editing == VSeq) stepPaint(x, y); else draw(x, y, shift); return; }
         if (drag >= 0 && ctls[drag].t == Ruler) { endPattern(x); return; }
@@ -512,12 +513,12 @@ private:
         if (atCorner(x, y)) { under(kCornerHover, false); win->cursor(PanelWindow::Corner); return; }
         const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), panel = b >= 0 || c >= 0 || title >= 0 ? -1 : panelAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : panel >= 0 ? 2100 + panel : c >= 0 ? c : kbShown && y >= low() ? stripAt(x, y) : editing == VSeq && chopPage && chopAt(x, y) >= 0 ? 4000 + chopAt(x, y) : editing == VBrowse ? besideAt(x, y) ? kBesideHover : homeAt(x, y) : envAt(x, y) >= 0 ? kEnvHover + envAt(x, y) : workAt(x, y);
         const bool inEq = editing == VFx && h < 0 && eq.has(x, y); under(h, inEq);
-        win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : panel >= 0 ? PanelWindow::Move : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && !chopPage && grid.has(x, y)) || (editing == VSeq && chopPage && chopAt(x, y) >= 0) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && (ctls[c].t == Select || ctls[c].t == Mini || ctls[c].t == Bend)) ? PanelWindow::Hand : PanelWindow::Arrow);
+        win->cursor(waveOpen() && plot.has(x, y) ? PanelWindow::Cross : panel >= 0 ? onName(panel, x, y) ? PanelWindow::Hand : PanelWindow::Move : title >= 0 || (c >= 0 && (ctls[c].t == Ruler || ctls[c].t == Split)) ? PanelWindow::Sides : (editing == VSeq && !chopPage && grid.has(x, y)) || (editing == VSeq && chopPage && chopAt(x, y) >= 0) || (editing == VCtl && b < 0 && hardwareAt(x, y) >= 0) || h >= 1000 || (c >= 0 && (ctls[c].t == Select || ctls[c].t == Mini || ctls[c].t == Bend)) ? PanelWindow::Hand : PanelWindow::Arrow);
     }
     void up() {
         if (sizing) { sizing = false; platform::remember("Scale", (int)std::lround(gScale * 100)); hurt(cornerBox()); }
         if (kbDrag) { letGo(); show(); } rolling = 0;
-        if (grab >= 0) { const int f = grab; grab = over = -1; if (grabbed) host.stateChanged(); else if (!byPanel) toggle(f); byPanel = false; dirty(); }
+        if (grab >= 0) { const int f = grab; grab = over = -1; if (grabbed) host.stateChanged(); else if (!byPanel || (!strayed && onName(f, grabX, lastY))) toggle(f); byPanel = false; dirty(); }
         if (eqDrag) { eqDrag = false; const EqPoint& q = kEqPoints[eqPick]; host.endEdit(q.freq); if (q.gain >= 0) host.endEdit(q.gain); dirty(); }
         if (drag >= 0) { const int p = ctls[drag].p; drag = -1; host.endEdit(p); show(); }
         if (envGrab >= 0) { const int k = envGrab; envGrab = -1; envHold(k, false); dirty(); }
@@ -1555,7 +1556,7 @@ private:
         if (h >= 4000) return chopHint(h - 4000);
         if (h >= kStepHover) return workHint(h);
         if (h >= 3000) return stripHint(h);
-        if (h >= 2100) return L"Drag this effect onto another one to change the order. Sound runs through the effects as the tiles along the top show";
+        if (h >= 2100) return L"Click the name to switch this effect on or off. Drag it onto another one to change the order: sound runs as the tiles along the top show";
         if (h >= 2000) return L"Click to switch this effect on or off. Drag sideways to change the order: sound runs from left to right";
         if (h == 1000 + BName) return wideText(ins.name) + L": the sound you hear now. Click for the Browser, where it is lit in the list"; // a long name is whole here
         if (h >= 1000) { if (h - 1000 == BEdit1 && model()) return L"Click to choose another instrument, or a wave for oscillator 1"; for (auto& e : k) if (e.b == h - 1000) return e.t; return L""; }

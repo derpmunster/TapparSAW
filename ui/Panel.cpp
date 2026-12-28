@@ -571,7 +571,7 @@ private:
         if (editing == VFx && eq.has(x, y)) { int k = pointAt(x, y); if (k < 0) k = eqPick; if (kEqPoints[k].q >= 0) { if (k != eqPick) { eqPick = k; relayout(); } once(kEqPoints[k].q, ins.synth.get(kEqPoints[k].q) - d * (fine ? .01f : .05f)); } return; }
         const int c = ctlAt(x, y); if (c < 0) return;
         const int p = ctls[c].p; const ParamInfo& i = kParams[p];
-        if (isSync(p)) { const int n = notches(p, d); if (!n) return; int k = 0; while (k < kNumSyncs - 1 && shownAt(p, k) != (int)toReal(p, ins.synth.get(p))) ++k; once(p, toNorm(p, (float)shownAt(p, std::clamp(k - n, 0, kNumSyncs - 1)))); return; }
+        if (isSync(p) || isTarget(p)) { const int n = notches(p, d), most = (int)i.hi; if (!n) return; int k = 0; while (k < most && shownAt(p, k) != (int)toReal(p, ins.synth.get(p))) ++k; once(p, toNorm(p, (float)shownAt(p, std::clamp(k - n, 0, most)))); return; }
         const float step = i.kind == Kind::Choice ? 1 / i.hi : p == O2Semi || p == O3Semi ? 1 / 24.f : isCount(p) ? 1 / 15.f : fine ? .005f : .03f;
         once(p, ins.synth.get(p) + d * (i.kind == Kind::Choice ? -step : step));
     }
@@ -645,13 +645,17 @@ private:
         for (int o = 0; o < kOscs; ++o) if (ctls[c].p == kOsc[o].wave) { waveMenu(o, selectBox(ctls[c])); return; }
         const int p = ctls[c].p; if (kParams[p].hi == 1) { once(p, ins.synth.get(p) > .5f ? 0.f : 1.f); return; } // on or off needs no menu
         std::vector<MenuItem> m; const int now = (int)toReal(p, ins.synth.get(p));
-        for (int k = 0; k <= (int)kParams[p].hi; ++k) { const int i = shownAt(p, k); if (isSync(p) && i == kSongSync) m.push_back(MenuItem::line()); m.push_back({i + 1, wideText(kParams[p].choices[i]), i == now}); }
+        for (int k = 0; k <= (int)kParams[p].hi; ++k) { const int i = shownAt(p, k); if ((isSync(p) && i == kSongSync) || (isTarget(p) && k && groupOf(k) != groupOf(k - 1))) m.push_back(MenuItem::line()); m.push_back({i + 1, isTarget(p) && i == TOutput ? std::wstring(L"Output (pumping)") : wideText(kParams[p].choices[i]), i == now}); }
         const int r = popup(m, selectBox(ctls[c])) - 1;
         if (r >= 0) once(p, toNorm(p, (float)r));
     }
     // An LFO's tempos: 8 bars came last (1.17), so it is saved as the last one, and stands where it belongs, after Free.
     static bool isSync(int p) { return p == LSync || p == L2Sync || p == L3Sync; }
-    static int shownAt(int p, int place) { return !isSync(p) || !place ? place : place == 1 ? kNumSyncs - 1 : place - 1; }
+    static int shownAt(int p, int place) { return isTarget(p) ? kTargetOrder[place].target : !isSync(p) || !place ? place : place == 1 ? kNumSyncs - 1 : place - 1; }
+    // What LFO 2 and 3 can move, by kind (1.22): pitch, filter, loudness and place, oscillators, effects, movement. It is saved in the order of `Target`.
+    struct Place { int target, group; }; static bool isTarget(int p) { return p == L2To || p == L2To2 || p == L3To || p == L3To2; } static int groupOf(int place) { return kTargetOrder[place].group; }
+    static constexpr Place kTargetOrder[kNumTargets] = {{TOff, 0}, {TCutoff, 1}, {TReso, 1}, {TDrive, 1}, {THiPass, 1}, {TOutput, 2}, {TVolume, 2}, {TPan, 2}, {TPitch, 3}, {TPitch2, 3}, {TPitch3, 3}, {TPulse, 4}, {TDetune, 4}, {TStack, 4}, {TLevel1, 4}, {TLevel2, 4}, {TLevel3, 4}, {TSub, 4}, {TNoise, 4}, {TMorph, 4},
+        {TDist, 5}, {TPhase, 5}, {TChorus, 5}, {TDelay, 5}, {TReverb, 5}, {TRate1, 6}, {TRoll, 6}};
     void preset(int i) {
         i = (i + kNumPresets) % kNumPresets; snapshot(); ownFile.clear(); if (i) { kind = kPresets[i].category; heldNotes = !kPresets[i].sequence; remember(std::string("Factory/") + kPresets[i].name); } tagsNow = builtInTags(i);
         { const Synth::Change all(ins.synth); ins.loadPresetExtras(i);
@@ -2189,7 +2193,7 @@ private:
                     Wave w = superSaw(o) ? makeShape(Shape::SuperSaw) : builtIn(ins.synth, o); if (ins.synth.get(kOsc[o].invert) > .5f) for (float& q : w) q = -q; curve(g, w, {b.x, b.y + 4, b.w, b.h - 8}, 2, 3, silent(o));
                     text(g, L"Edit", editWord(o), type::Body, hot ? skin().words : skin().quiet);
                 }
-                controls2(g); for (int o = 0; o < kOscs; ++o) if (o || !model()) button(g, BUni1 + o, L"Unison"); { static const wchar_t* n[] = {L"1", L"2", L"3"}; for (int i = 0; i < 3; ++i) { button(g, BLfo1 + i, n[i], lfoTab == i); const Box& b = btn[BLfo1 + i]; if (lfoWorks(i)) tooth(g, b.x + b.w - 9, b.y + 1, lfoTab == i ? skin().onAccent : skin().lamp); } }
+                controls2(g); for (int o = 0; o < kOscs; ++o) if (o || !model()) button(g, BUni1 + o, L"Unison"); { static const wchar_t* n[] = {L"1", L"2", L"3"}; for (int i = 0; i < 3; ++i) { button(g, BLfo1 + i, n[i], lfoTab == i); const Box& b = btn[BLfo1 + i]; if (lfoWorks(i)) tooth(g, b.x + b.w - 9, b.y + 1, lfoTab == i ? skin().onAccent : skin().lamp); } if (lfoTab) { left(g, L"Moves", {732, 368, 92, 16}, skin().quiet, type::Small); left(g, L"and", {832, 368, 92, 16}, skin().quiet, type::Small); } }
             }
             if (inHead) header(g); if (inFoot) stripDraw(g);
             if (kbShown) keyboard(g);

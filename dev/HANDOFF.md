@@ -198,7 +198,7 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 
 ## After 1.20.0 (in the branch, no version number yet)
 
-Three icons in the Browser for a sequence, an arpeggio and a phrase of Axechops, each with its own choice in the menu, and Chime at 0 on 27 realistic pianos (dev/LEDGER-117.md, last part). **Cutoff reaches Morph's body** (`Synth::home`, ledger "Cutoff reaches Morph's body"): on the listening page for the owner's ear. **Later, on the owner's word only**: a small automation section (a knob from low to high over so many bars) in place of phrases that move a knob, both only thought through (same part of the ledger). Before a release: the version number everywhere, the online guide from `dev/run-117/guide-121.md` with a new Browser picture, the PDF, a reel.
+Three icons in the Browser for a sequence, an arpeggio and a phrase of Axechops, each with its own choice in the menu, and Chime at 0 on 27 realistic pianos (dev/LEDGER-117.md, last part). **Cutoff reaches Morph's body** (`Synth::home`, ledger "Cutoff reaches Morph's body"): approved by the owner 2026-12-28. **Later, on the owner's word only**: a small automation section (a knob from low to high over so many bars) in place of phrases that move a knob, both only thought through (same part of the ledger). Before a release: the version number everywhere, the online guide from `dev/run-117/guide-121.md` with a new Browser picture, the PDF, a reel.
 
 ## 1.20.0: the videogame sounds (published 2026-12-27)
 

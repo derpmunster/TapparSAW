@@ -132,7 +132,7 @@ private:
     bool tall = false; float more() const { return tall ? (float)LIST : 0.f; } float foot() const { return kPage + more(); } float low() const { return H + more(); } // where the strip under the pages begins, and the window's end without the keyboard
     void layout() {
         const float e = more(); kPitchH = 160 + e * .8f; kVelH = 44 + e * .2f; page = {0, kTop, W, foot() - kTop}; plot = {kLeft, 120, kRight - kLeft, 320 + e}; grid = {72, 166, 1032, kPitchH + kVelH + 2 * kRowH}; map = {56, 120, kRight - 56, 176 + e}; kChRows = 13 + (int)(e / kChRow);
-        ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder(); soft = shownFilter() == 0; laidModel = model(); laidAcid = acid();
+        ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder(); soft = shownFilter() == 0; laidModel = model(); laidAcid = acid(); for (int o = 1; o < kOscs; ++o) laidPulse[o] = pulsed(o);
         auto add = [&](int p, Type t, Box b, int view, const wchar_t* label = nullptr) { ctls.push_back({p, t, b, view, label}); };
         auto fits = [&](int p) { return kParams[p].kind == Kind::Choice ? Select : Knob; };
         header(); strip(add); synthPage(add, fits); fxPage(add, fits); homeLayout(add);
@@ -193,7 +193,7 @@ private:
             secs.push_back({m ? "Instrument" : titles[o], {ox, y1, 352, 198}, -1, VSynth, false, o}); const bool piano = m && familyOf(m) == FamPiano; waveBox[o] = {ox, y1 + 34, 352, piano ? 60.f : 86.f}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 288, y1 + 6, 64, 22}; add(q.wave, Select, Box{ox + (m ? 88.f : 56.f), y1 + 6, 128, 22}, VSynth, nullptr);
             if (m && familyOf(m) == FamGuitar && Guitar::kind(m).strings == 6) add(Tuning, Select, Box{ox + 256, y1 + 6, 96, 22}, VSynth, nullptr);
             if (piano) { add(Mics, Select, Box{ox + 228, y1 + 6, 124, 22}, VSynth, nullptr); add(Ring, Mini, Box{ox, y1 + 98, 352, 22}, VSynth, nullptr); } // 1.16, 1.19
-            const int ps[3][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.pan, q.sep}, {q.oct, q.semi, q.fine, q.pw, q.level, q.voices, q.pan, q.sep}, {q.oct, Ins1, Ins2, Ins3, q.level, Ins4, Ins5, Ins6}};
+            const int ps[3][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.pan, q.sep}, {q.oct, q.semi, q.fine, o && laidPulse[o] ? q.pw : q.detune, q.level, q.voices, q.pan, q.sep}, {q.oct, Ins1, Ins2, Ins3, q.level, Ins4, Ins5, Ins6}};
             float at[9], sum = 0; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; at[i] = !m ? 44.f : std::max(38.f, type::width(p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : piano && p == q.oct ? L"Oct" : wideText(kParams[p].label), type::Body) + 4); sum += at[i]; } // an instrument's knobs have longer names: each gets the room its name needs
             float x = ox; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; const float w = at[i] + std::max(0.f, kColW - sum) / 8; add(p, fits(p), Box{x, 206, w, 64}, VSynth, p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : piano && p == q.oct ? L"Oct" : nullptr); x += w; } // a piano's names are long: "Octave Hardness" read as one (1.22)
         }
@@ -276,7 +276,7 @@ private:
     }
 
     int shownFilter() const { return (int)toReal(DlFilter, ins.synth.get(DlFilter)); }
-    bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid || model() != laidModel || acid() != laidAcid; } // the layout no longer fits the settings
+    bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid || model() != laidModel || acid() != laidAcid || pulsed(1) != laidPulse[1] || pulsed(2) != laidPulse[2]; } // the layout no longer fits the settings
     bool acid() const { return (int)toReal(FType, ins.synth.get(FType)) == Filter::Acid24; } // there the Velocity knob is a 303's Accent (1.17)
     void reorder() { if (moved()) relayout(); } // at once, so the next click lands where it looks
     void relayout() {
@@ -2225,6 +2225,7 @@ private:
     const Skin* look = &skin();
     bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls
     int laidModel = 0;    // the instrument the Synth and Presets pages are laid out for (1.11)
+    bool laidPulse[kOscs] = {}; bool pulsed(int o) const { return (int)toReal(kOsc[o].wave, ins.synth.get(kOsc[o].wave)) == 1; } // Osc 2 and 3 show Pulse W for a Pulse and Detune for every other wave (1.22)
     bool laidAcid = false; // and whether for the Acid filter (1.17)
     std::shared_ptr<bool> alive = std::make_shared<bool>(true); // false once the host has closed the window
     bool kbShown = false; float sized = 0; /* the scale this window was last fitted to */ int kbBase = 36, kbNote = -1, kbDrag = NoDrag; float grabY = 0, grabV = 0, seenBend = 0, seenMod = 0; uint32_t seenKeys = 0, seenTempo = 0; int seenVelocity = -1; std::vector<uint32_t> taps; // the keyboard: its lowest C, the note the mouse holds

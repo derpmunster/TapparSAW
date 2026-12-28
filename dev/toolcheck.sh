@@ -4,6 +4,7 @@
 # Two old benches stay as they were written, against the guitars of their time.
 cd "$(dirname "$0")/.." || exit 1
 OLD="dev/bench/noises_113.cpp dev/bench/replay.cpp"
-one() { E=$(g++ -std=c++17 -fsyntax-only -w -I. "$1" 2>&1) && return; [[ " $OLD " == *" $1 "* ]] && { echo "old   $1"; return; }; echo "FAIL  $1: $(grep -m1 error <<< "$E" | cut -c1-200)"; return 1; }
+one() { C=g++; grep -q "windows.h" "$1" && C="python3 -m ziglang c++ -target x86_64-windows-gnu"  # the reel's camera is a Windows program
+    E=$($C -std=c++17 -fsyntax-only -w -I. "$1" 2>&1) && return; [[ " $OLD " == *" $1 "* ]] && { echo "old   $1"; return; }; echo "FAIL  $1: $(grep -m1 error <<< "$E" | cut -c1-200)"; return 1; }
 export -f one; export OLD
 ls tools/*.cpp dev/listening/*.cpp dev/bench/*.cpp | xargs -P "$(nproc)" -I{} bash -c 'one {}' && echo "every tool fits the engine"

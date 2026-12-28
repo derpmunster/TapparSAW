@@ -1,0 +1,40 @@
+# The reel of 1.21: 1.20's list, which the owner approved, with two of the sounds that Cutoff reaches now in place of Two Machines and a still Glass Sky.
+# 1.19's own words: the reel for the version after 1.18: every sound a different one (the owner, 2026-12-25: "Still to improve; versatility of sound. Let's use impressive but unique and versatile sounds").
+# The order goes by contrast, not by category: neighbours are of different kinds. Chosen from 64 approved sounds by how far apart they measure (dev/LEDGER-117.md).
+# The kinds of lines are those of tools/site_118.txt. Never in a reel (their words): the lines of Hollow Strings, Wide Acid Lead and Glass Squelch.
+
+== From dark to bright
+Isotope | page | reactor | 32 | a punchy saw riff, alone, then with a kick and hats, the Cutoff opening twice | 0:.35 13:3 16:.4 29:6 32:1.5
+Male Choir | page | low choir | 16 | a low choir
+Acid Rain | page | rain | 24 | an acid pluck, alone, then with a soft kick and hats, the Cutoff opening | 0:.7 7:2 10:.8 22:6 24:3
+Fingerpicked Nylon | Fingerpicked Nylon | own | 4
+Level One | page | chip run | 16 | a run from an old videogame, one key held, then with drums | 0:.6 13:2 16:1
+Halftime Wobble | synth | a drum and bass low end, alone, then with drums and an electric piano
+Steel Pan | page | pan tune | 16 | a steel pan over an electric piano
+
+== From loud to soft
+Hyper Pop Wall | page | hyper | 16 | a super saw
+Music Box | synth
+Save Point | page | chip chords | 16 | chords from an old videogame, alone, then with drums and bass
+French Touch | page | filter house | 16 | filtered house chords, the Cutoff from closed to open | 0:.25 13:3 16:1.5
+Vowel Machine | synth | a bass that talks
+Bass Chase | page | breakbeat | 32 | a running bass sequence, alone for two bars, then with a broken beat, the Cutoff opening three times | 0:.7 7:2 8:.9 15:3.5 16:1 28:6 32:1.5
+Hoover Classic | page | hoover six | 24 | a rave hoover, alone, then with a kick and hats
+
+== From hands to machines
+Concert Grand | synth
+Funk Guitar Chops | Funk Guitar Chops | own | 4
+Snarl Steps | page | one steps | 24 | a growling bass sequence, one key held, alone, then with a kick and hats, the Cutoff going down and up | 0:1 14:.22 22:1.2 24:1.2
+Glass Flute | page | lead slow | 16 | a glassy lead
+Dungeon Digger | page | chip bass | 16 | an 8-bit bass, alone, then with drums | 0:.7 13:2 16:1
+Crate Digger | page | soul | 16 | dusty soul chords, the Cutoff from closed to open | 0:.5 12:2.8 16:1
+Overload | page | glide solo octaves | 32 | a gliding solo, alone, then with a kick and hats, the Cutoff opening twice | 0:.4 13:2.5 16:.5 30:6 32:2
+
+== From small to huge
+Upright Bounce | Upright Bounce | own | 4
+Moving Strings | page | moving | 16 | synth strings, the Cutoff opening | 0:.3 13:1.9 16:1
+Step Saw Hero | page | chip hook | 16 | a videogame lead, alone, then with drums and bass
+Hard Rock Riff | Hard Rock Riff | own | 4
+Glass Sky | page | one pluck | 24 | glass plucks, alone, then with a soft kick and hats, the Cutoff going down and up | 0:1 13:.12 21:1.5 24:1.5
+Siren Build | page | build | 16 | a build
+Cathedral of Saws | page | cathedral | 16 | the biggest super saw, the Cutoff from closed to open | 0:.06 13:1

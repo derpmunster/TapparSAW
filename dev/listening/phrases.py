@@ -280,6 +280,8 @@ PHRASES = {
     'acid drop': (128, 8, 4.0, line([(0, 7.9, 45, .9)]), []),
     'acid alarm': (126, 16, 2.6, line([(0, 3.4, 69, .9), (4, 3.4, 69, .9), (8, 7.4, 72, 1)]), []),
     # one held key for eight bars, for what a pattern does by itself (Fill, 1.17): the first four bars alone, then a soft kick
+    'one steps': (126, 24, 1.6, line([(0, 23.95, 36, .85)]), [], [short(8, 24), tips(8, 24)]),  # the reel of 1.21: the approved lines of the round cutoff-body
+    'one pluck': (124, 24, 2.4, line([(b + t, .4, 60 + k, v) for b in range(0, 24, 4) for t, v, k in ((0, .9, 0), (.75, .65, 7), (1.5, .75, 12), (2.5, .8, 7), *([(3.25, .6, 3)] if b % 8 == 4 else []))]), [], [thump(8, 24), tips(8, 24)]),
     'held tech': (126, 32, 1.6, line([(0, 31.95, 33, .78)]), [], [short(16, 32), tips(16, 32)]),
     'held box': (120, 32, 1.8, line([(0, 31.95, 38, .78)]), [], [short(16, 32), tips(16, 32)]),
     'held engine': (138, 32, 2.6, line([(0, 31.95, 57, .78)]), [], [short(16, 32), tips(16, 32)]),

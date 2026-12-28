@@ -196,9 +196,9 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
-## After 1.20.0 (in the branch, no version number yet)
+## 1.21.0 (draft, 2026-12-28)
 
-Three icons in the Browser for a sequence, an arpeggio and a phrase of Axechops, each with its own choice in the menu, and Chime at 0 on 27 realistic pianos (dev/LEDGER-117.md, last part). **Cutoff reaches Morph's body** (`Synth::home`, ledger "Cutoff reaches Morph's body"): approved by the owner 2026-12-28. **Later, on the owner's word only**: a small automation section (a knob from low to high over so many bars) in place of phrases that move a knob, both only thought through (same part of the ledger). Before a release: the version number everywhere, the online guide from `dev/run-117/guide-121.md` with a new Browser picture, the PDF, a reel.
+Three icons in the Browser for a sequence, an arpeggio and a phrase of Axechops, each with its own choice in the menu, and Chime at 0 on 27 realistic pianos (dev/LEDGER-117.md, last part). **Cutoff reaches Morph's body** (`Synth::home`, ledger "Cutoff reaches Morph's body"): approved by the owner 2026-12-28. **Later, on the owner's word only**: a small automation section (a knob from low to high over so many bars) in place of phrases that move a knob, both only thought through (same part of the ledger). The reel is `tools/site_121.txt`, the guide's new text `dev/run-117/guide-121.md` (in the online guide and the PDF).
 
 ## 1.20.0: the videogame sounds (published 2026-12-27)
 

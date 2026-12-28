@@ -1,0 +1,1 @@
+=Snarl Steps|/home/user/less-noise-wav2/snarl-steps-0.wav;/home/user/less-noise-wav2/snarl-steps-1.wav|Its own sequence, one key held|Less hiss above 2 kHz|Less noise;Almost none

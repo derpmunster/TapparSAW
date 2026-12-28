@@ -1867,8 +1867,9 @@ private:
             case BUndoAll: travel(past, future); break;
             case BRedo: travel(future, past); break;
             case BSettings: settings(); break;
-            case BModeSeq: case BModeArp: { const bool was = chopPage; chopPage = false; previewStop(); if (cs.on) { cs.on = 0; pushChops(); } once(SeqMode, b == BModeArp ? 1.f : 0.f); if (was) { win->searchEnd(); relayout(); } else reorder(); break; }
-            case BModeChop: chopPage = true; if (!cs.on) { cs.on = 1; pushChops(); } relayout(); chopSearch(); break;
+            case BModeSeq: case BModeArp: { const bool was = chopPage; if (cs.on || (ins.synth.get(SeqMode) > .5f) != (b == BModeArp) || (b == BModeArp && ins.synth.get(SeqOn) < .5f)) snapshot(); chopPage = false; previewStop(); if (cs.on) { cs.on = 0; pushChops(); } bare(SeqMode, b == BModeArp ? 1.f : 0.f); if (b == BModeArp && ins.synth.get(SeqOn) < .5f) bare(SeqOn, 1); // chosen, an arpeggio plays (1.22). A pattern waits for On, its first step or New line, so that this card also just ends Axechops
+                if (was) { win->searchEnd(); relayout(); } else reorder(); break; }
+            case BModeChop: chopPage = true; if (!cs.on) { snapshot(); cs.on = 1; pushChops(); } relayout(); chopSearch(); break;
             case BChopGenre: case BChopSub: case BChopRole: chopFilterMenu(b); break;
             case BChopFav: chopFavOnly = !chopFavOnly; cs.page = 0; chopRefilter(); dirty(); break;
             case BChopUp: case BChopDown: cs.page = std::clamp(cs.page + (b == BChopUp ? -kChRows : kChRows), 0, std::max(0, (int)chopFound.size() - kChRows)); dirty(); break;

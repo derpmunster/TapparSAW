@@ -15,3 +15,7 @@ New picture of the Sequencer tab.
 ## Presets
 
 252 presets are louder or quieter than in 1.21, so that they sit at the level of their neighbors. A project keeps the level it was saved with; pick the preset again to get the new one.
+
+## Axechops: Play, Pause, Stop
+
+Stop in FL Studio, or in another music program, also stops a phrase that you started with **Play**, the phrase the Browser plays, and an arpeggio that only Hold keeps going. To have a phrase in a song or an export, give it a note, or send it to the piano roll.

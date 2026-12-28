@@ -87,7 +87,7 @@ class PanelImpl : public Panel, public PanelEvents {
 public:
     PanelImpl(void* parent, PanelHost& h) : host(h), ins(h.instrument()) {
         hints = platform::setting("Hints", 1) != 0; controls::refresh(host.insideFL()); ins.window = true; kbShown = keysShown(h.standalone()); tall = listShown(); sized = scale(); kbBase = std::clamp(platform::setting("Keyboard octave", 36) / 12 * 12, 0, kTopBase); cs = ins.synth.chops(); chopPage = cs.on != 0; loadChopFavs(); chopRefilter(); layout(); resume(); for (int k = 0; k < 2; ++k) ins.synth.takePeak(k); // the level meter begins with now, not with the loudest moment since the window was last open (1.17)
-        win = PanelWindow::open(parent, width(), height(), *this); homeOpen(); // the window opens on the Presets page (1.11)
+        win = PanelWindow::open(parent, width(), height(), *this); if (tab == VBrowse) homeOpen(); else { loadFavs(); buildRows(); refilter(); if (editing == VSeq && chopPage) chopSearch(); } // a sound's first window opens on the Browser (1.11), a later one where the last was closed (1.22)
     }
     void* window() const override { return win->native(); }
     void destroy() override { *alive = false; previewStop(); hearStop(); ins.synth.chopDeck(Synth::kDeckStop); ins.window = false; ins.synth.compressor().solo = -1; letGo(); mic.reset(); endTyping(false); keep(); back.reset(); heat.reset();
@@ -1294,14 +1294,14 @@ private:
         ++hands; to.push_back(asNow()); const Was w = std::move(from.back()); from.pop_back(); comeBack(w); browsed = false; follow(); // trying presets ends here: the next one is a step of its own (1.17)
     }
     // Undo and Redo outlive the window (1.17): a host closes it whenever another plugin is looked at, and until 1.16 every step was gone then.
-    struct Kept { std::vector<Was> past, future; Was last; };
+    struct Kept { std::vector<Was> past, future; Was last; int tab, lfo; bool chops; }; // and since 1.22 the page it was on
     void keep() {
         grab = over = -1; if (handBusy()) up(); // closed in the middle of a drag: the host hears that the knob was let go
-        settled(); auto k = std::make_shared<Kept>(); k->last = asNow(); k->past.swap(past); k->future.swap(future); ins.history = std::move(k);
+        settled(); auto k = std::make_shared<Kept>(); k->last = asNow(); k->past.swap(past); k->future.swap(future); k->tab = tab; k->lfo = lfoTab; k->chops = chopPage; ins.history = std::move(k);
     }
     void resume() {
         const auto k = std::static_pointer_cast<Kept>(std::move(ins.history)); ins.history.reset(); if (!k) return;
-        past.swap(k->past); future.swap(k->future); ownFile = k->last.file; tagsNow = k->last.tags; if (ins.withSong(k->last.state, k->last.song) == ins.save()) return;
+        past.swap(k->past); future.swap(k->future); tab = editing = k->tab; lfoTab = k->lfo; aimed = true; chopPage = cs.on || k->chops; layout(); ownFile = k->last.file; tagsNow = k->last.tags; if (ins.withSong(k->last.state, k->last.song) == ins.save()) return;
         past.push_back(std::move(k->last)); if (past.size() > 100) past.erase(past.begin()); future.clear(); if (stem(ownFile, sizeof ins.name) != ins.name) ownFile.clear(); // the host or a controller's buttons brought another sound meanwhile: a step like any other
     }
     bool apply(const std::vector<uint8_t>& d, bool sound = false) { // sound: a preset, which leaves the player's own choices alone

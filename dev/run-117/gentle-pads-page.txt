@@ -1,0 +1,5 @@
+=Frozen Lake|/home/user/gentle-wav/frozen-lake-0.wav;/home/user/gentle-wav/frozen-lake-1.wav|Long, simple chords|A gentler filter closes less far|Now;Gentler
+=PWM Glow|/home/user/gentle-wav/pwm-glow-0.wav;/home/user/gentle-wav/pwm-glow-1.wav|Long, simple chords|A gentler filter closes less far|Now;Gentler
+=Reed Mist|/home/user/gentle-wav/reed-mist-0.wav;/home/user/gentle-wav/reed-mist-1.wav|Long, simple chords|A gentler filter closes less far|Now;Gentler
+=Warm Analog|/home/user/gentle-wav/warm-analog-0.wav;/home/user/gentle-wav/warm-analog-1.wav|Long, simple chords|A gentler filter closes less far|Now;Gentler
+=Deep House Haze|/home/user/gentle-wav/deep-house-haze-0.wav;/home/user/gentle-wav/deep-house-haze-1.wav|Long, simple chords|A gentler filter closes less far|Now;Gentler

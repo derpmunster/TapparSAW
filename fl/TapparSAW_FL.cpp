@@ -53,8 +53,8 @@ public:
             case FPD_SetFocus: if (value) gActive = this; break;
             case FPD_MIDIIn: if ((value & 0xF0) == 0x90) gActive = this; return 0; // a key played live; FL goes on with it
             case FPD_SetSampleRate: if (value > 0) { Lock l(m); ins.synth.setSampleRate((double)value); } break;
-            case FPD_Flush: { Lock l(m); ins.synth.flush(); break; }
-            case FPD_SetPlaying: playing = value != 0; break; // Axechops follows the song (since 1.9)
+            case FPD_Flush: { Lock l(m); ins.synth.flush(); ins.synth.hostStopped(); break; } // FL empties the plugins when Stop is pressed: a phrase on Play went on right after it until 1.21
+            case FPD_SetPlaying: playing = value != 0; if (!value) ins.synth.hostStopped(); break; // Axechops follows the song (since 1.9)
             case FPD_SetTimeSig: if (value && ((PTimeSigInfo)value)->PPQ > 0) ppq = ((PTimeSigInfo)value)->PPQ; break;
             case FPD_UseVoiceLevels: return index == 0 || index == 1 ? 1 : 0;
             case FPD_GetParamInfo: if (index >= 0 && index < NumParams) return kParams[index].kind == Kind::Choice ? PI_CantInterpolate : kParams[index].kind == Kind::Bipolar ? PI_Centered : 0; break;

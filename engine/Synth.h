@@ -84,8 +84,12 @@ public:
         if (!(std::fabs(beat) < 1e8)) { playing = false; beat = 0; } // a place no song has: as if it stood still
         const double back = transBeat - beat, bars = 4 * std::round(back / 4); if (!playing || !transPlaying || back < -1) songLoops = 0; else if (back > .05) songLoops = bars > 0 && std::fabs(back - bars) < .3 ? songLoops + bars : 0; // a pattern that loops: a wave longer than it goes on
         if (playing) songEnds = 0; else if (transPlaying && taps.load(std::memory_order_relaxed)) songEnds = (int)(.25 * patch.sr); // the song was stopped (1.17): an arpeggio or a phrase that only Hold keeps going ends with it, and Hold keeps none of the keys the host lets go in the next quarter of a second
+        if (playing) hostEnds = 0; else if (transPlaying) hostEnds = 1;
         transBeat = beat; transPlaying = playing; transFresh = true; songFresh = true;
     }
+    // Stop in the host also stops what plays by itself (1.22): a phrase on Play, the browser's phrase, and what only Hold keeps going. When the song was playing, setTransport() sees it. When it stood still the
+    // host may only say so, or only empty the plugins, and it does that before a song or an export starts too: so this waits a quarter of a second for a song that begins. Any thread.
+    void hostStopped() { if (!transPlaying && !hostEnds) hostEnds = std::max(1, (int)(.25 * patch.sr)); }
     int stepNow() const { return stepAt.load(std::memory_order_relaxed); } // the step of the Sequencer that plays now, for the light in the window (1.17), or -1
     float filterNow() const { return filterAt.load(std::memory_order_relaxed); } // where the newest key's filter is, in Hz, with all that moves it: for the light on the Cutoff's ring (1.17). 0 while nothing sounds
     float chopPosition() const { return chopAt.load(std::memory_order_relaxed); } // beats into the pass that plays now, or -1
@@ -266,6 +270,7 @@ public:
         const FlushDenormals guard;
         if (!waiting()) { chopTake(); hearTake(); }
         if (songFresh.exchange(false)) { const double off = transBeat - songAt; songOn = transPlaying; if (songOn) songAt += std::fabs(off) > .05 ? off : .1 * off; } // hosts round the position, so small differences are only leaned on
+        if (const int left = hostEnds.load(std::memory_order_relaxed)) { if (left > n) hostEnds = left - n; else { hostEnds = 0; if (chop.deck == kDeckPlay) { chop.deck = kDeckStop; chop.kept = -1; } hearStop(); if (taps.load(std::memory_order_relaxed)) for (int k = 0; k < kVoices; ++k) if (isKey[k] && !keyDown[k]) arpForget(k); } }
         if (const int left = songEnds.load(std::memory_order_relaxed)) { for (int k = 0; k < kVoices; ++k) if (isKey[k] && !keyDown[k]) arpForget(k); songEnds = std::max(0, left - n); }
         for (int pos = 0; pos < n;) { // the arpeggiator's steps and the phrases' notes fall on block edges, to the sample
             int m = turn(std::min(kBlock, n - pos)); if (!hearList.empty() && !waits) { hearDue(); m = std::min(m, hearWait()); }
@@ -496,7 +501,7 @@ private:
                 chop.loop = LONG_MIN;
                 if (was.chop != chopLive.chop || was.speed != chopLive.speed) { chop.done = -1; if (chop.synced) chopJump(chop.beat + chop.origin); else chopRestart(); chop.kept = -1; } // another phrase starts from its beginning, unless the song says where
             }
-            if (ask == 1 + kDeckPlay) chop.deck = kDeckPlay; else if (ask == 1 + kDeckPause) { if (chop.deck == kDeckPlay) chop.deck = kDeckPause; } else if (ask) { chop.deck = kDeckStop; chop.kept = -1; }
+            if (ask == 1 + kDeckPlay) { chop.deck = kDeckPlay; hostEnds = 0; } else if (ask == 1 + kDeckPause) { if (chop.deck == kDeckPlay) chop.deck = kDeckPause; } else if (ask) { chop.deck = kDeckStop; chop.kept = -1; }
         }
         if (chopAgain.exchange(false) && !chop.synced) { chop.done = -1; chopRestart(); }
         if (transFresh.exchange(false)) {
@@ -1090,7 +1095,7 @@ private:
     ChopTie chopTie[kChopVoices]; int keyNote[kVoices] = {}; uint32_t keyNoteAge[kVoices] = {}; // the note each held key was pressed as
     ChopRun chop; ChopSettings chopLive, chopShared; ChopNote chopPass[kChopMost]; mutable std::atomic<bool> chopBusy{false}; std::atomic<uint32_t> chopVersion{0}; uint32_t chopSeen = 0;
     int chopAsk = 0; std::atomic<int> chopDeckNow{0}; VoiceInput deckIn = [] { VoiceInput i; i.velocity = .8f; i.gainL = i.gainR = .15f + .65f * .64f; return i; }(); // Play's own key: a velocity of .8, as the window's keyboard plays it
-    std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; std::atomic<double> songLoops{0}; std::atomic<int> songEnds{0}; // the song's beat now, for a pump and the LFOs that follow the song, and how far a looping pattern has gone round
+    std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; std::atomic<double> songLoops{0}; std::atomic<int> songEnds{0}, hostEnds{0}; // the song's beat now, for a pump and the LFOs that follow the song, and how far a looping pattern has gone round
     std::atomic<float> chopAt{-1}; std::atomic<bool> ringingNow{false}; std::atomic<int> chopRound{0}, stepAt{-1}; std::atomic<float> filterAt{0};
     Workers workers; // last member: stops before anything it uses is destroyed
 };

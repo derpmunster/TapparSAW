@@ -1,0 +1,78 @@
+"""The release's video: TapparSAW's real window, filmed while it plays the demo reel, under the reel's own sound.
+
+    VIDEO=v.json python3 tools/site.py ...                     (the reel itself, which also writes down when each sound starts and what it plays)
+    python3 tools/video.py <reel.mp3 or .wav> <v.json> <film.exe> <out.mp4> <version> [only these sounds: "Isotope,Overload"]      (from the repository's root)
+
+1920 x 1080. tools/film.cpp plays each phrase again exactly as the reel does and hands over its window 30 times a second; here the first oscillator and the filter are cut out of
+it and set beside the sound's name, its notes and the wave that is heard. Colors, type and wordmark are the window's own. If the Synth page changes, look at PART and MARK.
+So far it films the phrases of the listening page only, not the sounds written in tools/demo_16.py or the guitar licks. Needs Pillow, numpy, ffmpeg, and Wine with a screen of 2600 x 1800 (:9).
+"""
+import json, os, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+reel, plan, film, name, V = sys.argv[1:6]; FPS, END, W, H, ZOOM, SR = 30, 3.0, 1920, 1080, 2.25, 48000
+WORDS, QUIET, ACCENT = (255, 255, 255), (184, 202, 242), (247, 130, 32); GROUND, BAND, EDGE, WELL, GRID, TRACK, LAMP = (16, 38, 107), (9, 22, 70), (255, 255, 255), (6, 13, 44), (34, 56, 124), (48, 76, 156), (150, 200, 255)  # kSkins[0] in ui/Skins.h
+px = lambda *b: [int(round(v * ZOOM)) for v in b]; MARK, PART = px(20, 12, 252, 60), px(8, 78, 380, 496)  # in the window at 100 %: the wordmark; the first oscillator over the filter
+font = lambda size, bold=True: ImageFont.truetype("ui/fonts/IBMPlexSansCondensed-%s.ttf" % ("SemiBold" if bold else "Medium"), size)
+HEAD, X, COL = 104, 64, 900; ROLL, WAVE = (X, 470, COL, 300), (X, 794, COL, 150); AT = (W - 40 - (PART[2] - PART[0]), HEAD + 4 + (H - 10 - HEAD - 4 - (PART[3] - PART[1])) // 2)
+show = [s for s in json.load(open(plan)) if s["clip"]]
+if len(sys.argv) > 6: want = sys.argv[6].split(","); show = [next(s for s in show if s["name"] == n) for n in want]
+sound = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", reel, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32)
+t = 0
+for s in show: long = s["to"] - s["at"]; s["frames"] = round((t + long) * FPS) - round(t * FPS); t += long  # whole pictures that never drift from the sound
+LONG = sum(s["frames"] for s in show); work = tempfile.mkdtemp()
+CODE = ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-tune", "animation", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-video_track_timescale", "15360"]
+
+def words(d, text, size, wide):  # in as many lines as it takes
+    lines = [""]
+    for w in text.split(): lines = lines[:-1] + [(lines[-1] + " " + w).strip()] if d.textlength((lines[-1] + " " + w).strip(), font=font(size, False)) <= wide else lines + [w]
+    return "\n".join(lines)
+def roll(notes, beats):  # the notes as they wait, and once they are played
+    x, y, w, h = ROLL; keys = [n[3] for n in notes]; low, high = min(keys), max(keys); pad = max(0, 14 - (high - low)) / 2; low -= pad + 1; high += pad + 1; lane = h / (high - low + 1); both = []
+    for lit in (False, True):
+        im = Image.new("RGB", (w, h), WELL); d = ImageDraw.Draw(im)
+        for b in range(0, int(beats) + 1, 1 if beats <= 16 else 4): d.line((w * b / beats, 0, w * b / beats, h), fill=GRID if b % 4 == 0 else (16, 28, 72))
+        for a, n, v, k in notes: top = (high - k) * lane; d.rectangle((w * a / beats + 1, top + 1, max(w * a / beats + 4, w * (a + n) / beats - 2), top + max(4, lane - 2)), ACCENT if lit else (128, 150, 210))
+        both.append(np.asarray(im))
+    return both
+def wave(at, full):  # what is heard at this moment, 25 ms of it, held still by its rising zero crossing. full: the sound's own peak
+    n = int(.025 * SR); a = max(0, int(at * SR) - n); part = sound[a:a + 2 * n]; x, y, w, h = WAVE; im = Image.new("RGB", (w, h), WELL); d = ImageDraw.Draw(im); d.line((0, h // 2, w, h // 2), fill=GRID)
+    if len(part) < 2 * n: return np.asarray(im)
+    up = np.nonzero((part[:n] <= 0) & (part[1:n + 1] > 0))[0]; k = max(up, key=lambda i: part[i:i + 48].sum()) if len(up) else 0; p = part[k:k + n]
+    d.line([(w * i / (n - 1), h / 2 - float(np.clip(v / full, -1, 1)) * (h / 2 - 6)) for i, v in enumerate(p)], fill=WORDS, width=3, joint="curve"); return np.asarray(im)
+
+def segment(k):
+    s = show[k]; n = s["frames"]; bpm, beats, tail, notes, moves = s["clip"]
+    text = ["clip x %g %s" % (bpm, s["name"])] + ["n %.4f %.4f %.3f %g" % tuple(x) for x in notes] + ["k %g %g %s %g %g" % tuple(x) for x in moves] + ["end %g %g" % (beats, tail)]
+    p = subprocess.Popen(["wine", film, str(round(ZOOM * 100)), "%.4f" % (n / FPS)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(PATH="/usr/bin:/bin", HOME=os.environ["HOME"], LC_ALL="C.UTF-8", DISPLAY=":9", WINEDEBUG="-all"))
+    p.stdin.write("\n".join(text).encode()); p.stdin.close(); size = None
+    for line in iter(p.stderr.readline, b""):
+        if line.startswith(b"size"): size = tuple(map(int, line.split()[1:]))
+        if line.startswith(b"go"): break
+    fw, fh = size; take = lambda: np.frombuffer(p.stdout.read(fw * fh * 4), np.uint8).reshape(fh, fw, 4)[:, :, 2::-1]; now = take()
+    im = Image.new("RGB", (W, H), GROUND); d = ImageDraw.Draw(im); d.rectangle((0, 0, W, HEAD), BAND); d.rectangle((0, HEAD, W, HEAD + 3), EDGE)
+    mark = Image.fromarray(now[MARK[1]:MARK[3], MARK[0]:MARK[2]].copy()); mark = mark.resize((mark.width * 88 // mark.height, 88), Image.LANCZOS); im.paste(mark, (X - 14, 8)); d.text((W - X, HEAD // 2), V, font=font(44), fill=WORDS, anchor="rm")
+    z = 116
+    while d.textlength(s["name"], font=font(z)) > COL: z -= 2
+    d.text((X - 4, 150), s["name"], font=font(z), fill=WORDS); says = s["says"][:1].upper() + s["says"][1:]; d.multiline_text((X, 312), words(d, says, 40, COL), font=font(40, False), fill=QUIET, spacing=6)
+    d.text((X, H - 74), "Every sound is TapparSAW, the drums too", font=font(32, False), fill=QUIET); d.text((X + COL, H - 74), "%d bpm" % round(bpm), font=font(32), fill=QUIET, anchor="ra")
+    for j in range(len(show)): a, b = (W * sum(q["frames"] for q in show[:m]) / LONG for m in (j, j + 1)); d.rectangle((a, H - 10, b - 3, H), ACCENT if j < k else TRACK)
+    full = float(np.abs(sound[int(s["at"] * SR):int(s["to"] * SR)]).max()) * .65; ground = np.asarray(im); left = W * sum(q["frames"] for q in show[:k]) / LONG; dim, lit = roll(notes, beats); rx, ry, rw, rh = ROLL; wx, wy, ww, wh = WAVE
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", *CODE, "-threads", "2", "%s/%02d.mp4" % (work, k)], stdin=subprocess.PIPE)
+    for f in range(n):
+        if f: now = take()
+        page = ground.copy(); part = now[PART[1]:PART[3], PART[0]:PART[2]]; page[AT[1]:AT[1] + part.shape[0], AT[0]:AT[0] + part.shape[1]] = part; sec = f / FPS
+        at = min(rw, max(0, int(rw * (sec - .05) * bpm / 60 / beats))); lap = page[ry:ry + rh, rx:rx + rw]; lap[:] = dim; lap[:, :at] = lit[:, :at]; lap[:, at:at + 4] = LAMP  # .05: the breath before the first note, in play.cpp
+        page[wy:wy + wh, wx:wx + ww] = wave(s["at"] + sec, full); page[H - 10:, int(left):max(int(left) + 1, int(left + W * (f + 1) / LONG))] = ACCENT; enc.stdin.write(page.tobytes())
+    enc.stdin.close(); assert enc.wait() == 0; p.stdout.close(); p.wait()
+    if k == 0:
+        big = Image.fromarray(now[MARK[1]:MARK[3], MARK[0]:MARK[2]].copy()); end = Image.new("RGB", (W, H), BAND); d = ImageDraw.Draw(end); end.paste(big, ((W - big.width) // 2, 340))
+        d.text((W // 2, 570), "Free for Windows and Mac", font=font(76), fill=WORDS, anchor="mm"); d.text((W // 2, 658), "FL Studio plugin and VST3", font=font(50, False), fill=QUIET, anchor="mm"); d.text((W // 2, 770), "github.com/derpmunster/TapparSAW", font=font(50), fill=ACCENT, anchor="mm"); end.save(work + "/end.png")
+    print("%2d  %5.1f s  %s" % (k + 1, n / FPS, s["name"]), flush=True)
+with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as crew: list(crew.map(segment, range(len(show))))
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-r", str(FPS), "-t", str(END), "-i", work + "/end.png", "-vf", "scale=out_color_matrix=bt709:out_range=tv", *CODE, work + "/end.mp4"], check=True)
+open(work + "/list.txt", "w").write("".join("file '%02d.mp4'\n" % k for k in range(len(show))) + "file 'end.mp4'\n"); F = .02  # a cut out of the reel is faded in and out this fast
+cuts = "".join("[0:a]atrim=%.4f:%.4f,asetpts=PTS-STARTPTS,afade=t=in:d=%g,afade=t=out:st=%.4f:d=%g[a%d];" % (s["at"], s["to"], F, s["to"] - s["at"] - F, F, k) for k, s in enumerate(show)) + "".join("[a%d]" % k for k in range(len(show))) + "concat=n=%d:v=0:a=1,apad=pad_dur=%g[a]" % (len(show), END)
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", reel, "-f", "concat", "-i", work + "/list.txt", "-filter_complex", cuts, "-map", "1:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", name], check=True)
+print("%s: %.1f s, %.1f MB" % (name, LONG / FPS + END, os.path.getsize(name) / 1e6))

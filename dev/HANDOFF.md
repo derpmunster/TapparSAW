@@ -61,6 +61,12 @@ The owner, 2026-12-22: "let's always include the demo reel and timings as part o
 - Since 1.14 a reel holds the new version only, in plain words: "before and after" pairs once made the owner judge the old sound (2026-12-22). `tools/reel_113.*` still shows how pairs were made, with a checkout of the older version.
 - 1.13.0 was published before this, without a reel.
 
+### The reel as a video
+The owner, 2026-12-28: videos of the reels for the next releases. First samples were sent that day; what they say about them decides the rest. Nothing of it is in GitHub's build yet.
+- `tools/film.cpp` opens the real window (`ui/Panel.cpp`) on the synth that `dev/listening/play.cpp` plays, and hands over a picture 30 times a second of sound. `tools/video.py` cuts the oscillator and the filter out of it, sets them beside the name, the notes and the wave, and puts the reel's own sound under it. Its head says how to run it. Cross-compile the film like the app (`dev/buildapp.sh`, with `tools/film.cpp` in place of `app/`), and run Wine with nearly no environment, as `dev/w.sh` does.
+- It films the phrases of the listening page only: the sounds from `tools/demo_16.py` and the held guitar and piano licks still need the same. A page that moves in the window needs new numbers in `PART` and `MARK`.
+- NiilBongo's (`niilbongo/tools/reel/film.cpp`, `video.py`: the whole reel, wide, and an upright short) waits as a patch for its branch.
+
 Installing into FL Studio happens on the owner's Windows PC through a Remote Control session, and only when they say yes: an elevated copy (they click Yes on the UAC prompt), the old dll backed up to `Documents\TapparSAW backups`, checked by SHA-256. Builds run on GitHub only: the owner said "let's not do local building unless specifically required". The repository is cloned on their PC too (`Documents\GitHub\TapparSAW` in their user folder), and Visual Studio can build it when they ask: `cmake -S . -B build -A x64`, `cmake --build build --config Release --parallel`, `ctest --test-dir build -C Release -E fl_plugin --output-on-failure`. **Never run `fl_plugin` (FakeHost) on the owner's PC**: it writes TapparSAW's settings and FL Studio's MIDI device keys in the registry, test presets into Documents\TapparSAW\Presets, and moves the mouse. There is no Mac to test on: GitHub's macOS runner is the only real Mac build, and `dev/mactest.sh` runs the AppKit shim here.
 
 ## Building and testing on Linux

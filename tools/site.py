@@ -52,6 +52,9 @@ for r in rows:
     while seconds > 4 and power(seconds - .25, seconds) < power(0, seconds) / 1000: seconds -= .25  # the sound is gone: no waiting for the next one
     own, gain = level(a, int(seconds * SR)); a, down = reel.limit(a * 10 ** (gain / 20)); most = max(most, -down)
     print(f'{stamp(t):>5}  {seconds:5.1f} s  {own:6.1f} -> {own + gain:6.1f} LUFS, peaks held {-down:.1f} dB  {name}'); lines.append(f'{stamp(t)}  {name}' + (f': {says}' if says else '')); starts.append((int(t * SR), a)); t += seconds
+if os.environ.get('VIDEO'):  # for the video (tools/video.py): where each sound starts to the millisecond, how long it has, and for a phrase of the page its notes and knobs
+    import json; at = [i / SR for i, _ in starts] + [t]; names = [r for r in rows if not r.startswith('== ')]
+    json.dump([dict(name=r.split(' | ')[0], says=more(r, 4) if page(r) else more(r, 2) if synth(r) else '', at=a, to=b, clip=LINE[f'reel {taken.index(r)}'][:5] if page(r) else None) for r, a, b in zip(names, at, at[1:])], open(os.environ['VIDEO'], 'w'))
 open(f'{src}/starts.txt', 'w').write(''.join('%.3f\n' % (i / SR) for i, _ in starts)); n = max(i + len(a) for i, a in starts); x = np.zeros((min(n, int((t + 5) * SR)), 2))
 for (i, a), j in zip(starts, [i for i, _ in starts[1:]] + [n]):  # what rings out makes room for the next sound, and is gone after three seconds
     k = min(len(a), len(x) - i); b = j - i; e = np.ones(len(a)); u = np.arange(max(0, len(a) - b)) / (3 * SR); e[b:] = .75 * np.maximum(0, 1 - u) ** 2; r = min(b, 960); e[b - r:b] = np.minimum(e[b - r:b], np.linspace(1, .75, r)) if len(a) > b else e[b - r:b]; x[i:i + k] += a[:k] * e[:k, None]

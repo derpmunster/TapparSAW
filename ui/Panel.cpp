@@ -206,7 +206,7 @@ private:
         const int at = lfoTab == 0 ? LWave : lfoTab == 1 ? L2Wave : L3Wave; add(at, Select, Box{732, 316, 92, 24}, VSynth, nullptr); add(lfoTab ? at + 1 : LSync, Select, Box{732, 344, 92, 24}, VSynth, nullptr); if (lfoTab) add(at + 2, Knob, Box{853, 312, 50, 68}, VSynth, nullptr); else { add(LRate, Knob, Box{824, row1, 50, 68}, VSynth, nullptr); add(LFade, Knob, Box{874, row1, 50, 68}, VSynth, nullptr); } // on 2 and 3 the targets start higher up, under the knob's name
         if (lfoTab == 0) { int i = 0; for (int p : {LPitch, LFilter, LPwm}) add(p, Knob, Box{732 + 64.f * i++, row2, 58, 68}, VSynth, nullptr); }
         else for (int k = 0; k < 2; ++k) { add(at + 3 + 2 * k, Select, Box{732 + 100.f * k, 388 - 4, 92, 24}, VSynth, nullptr); knob(at + 4 + 2 * k, 746 + 100.f * k, row2); }
-        secs.push_back({"Voice", {948, y2, 156, 218}, -1}); add(VMode, Select, Box{1048, y2 + 6, 56, 22}, VSynth, nullptr); { int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, PEnv, Glide, NoiseHit}) { add(p, Knob, Box{948 + 52.f * (i % 3), i < 3 ? row1 : row2, 52, 68}, VSynth, nullptr); ++i; } } add(NoiseKind, Select, Box{988, y2 + 6, 56, 22}, VSynth, nullptr);
+        secs.push_back({"Voice", {948, y2, 156, 218}, -1}); add(VMode, Select, Box{1028, y2 + 6, 76, 22}, VSynth, nullptr); { int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, PEnv, Glide, NoiseHit}) { add(p, Knob, Box{948 + 52.f * (i % 3), i < 3 ? 312.f : row2, 52, 68}, VSynth, nullptr); ++i; } } add(NoiseKind, Select, Box{1000, 386, 104, 22}, VSynth, nullptr); // between Noise and Noise hit (1.22)
     }
     // The effects: their order along the top, then a panel each. Panels stay where they are; only the tiles trade places.
     static constexpr float kCell = 74;

@@ -25,7 +25,7 @@ for t in 0 1; do T=$([ $t = 1 ] && echo tall || echo low); reg "Preset list" $t;
     pic ${T}_fx 0 $(preset "Infinite Wall") $FX on 48 render 60
     pic ${T}_unison 0 $(preset "Colossus") $SYNTH click 344 98 pump 250
     pic ${T}_editor 0 $(preset "Night Drive") $SYNTH click 289 98 pump 250
-    pic ${T}_compressor 0 $(preset "Infinite Wall") $FX click 791 477 pump 250 on 48 render 60
+    pic ${T}_compressor 0 $(preset "Infinite Wall") $FX click $([ $t = 1 ] && echo 316 || echo 791) 477 pump 250 on 48 render 60
 done
 reg "Keyboard" 1; pic keyboard 0 $(preset "Colossus") $SYNTH; reg "Keyboard" 0
 for s in 1 2; do L=$([ $s = 1 ] && echo dark || echo light); for p in browser:pump\ 1 synth:$(echo $SYNTH | tr ' ' '|') sequence:$(echo $SEQ | tr ' ' '|') fx:$(echo $FX | tr ' ' '|'); do wait; pic ${L}_${p%%:*} $s $(preset "Nine Lives") $(echo ${p#*:} | tr '|' ' '); done; done; wait

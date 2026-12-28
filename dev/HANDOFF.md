@@ -213,6 +213,10 @@ The owner asked whether moving buttons, tabs and groups would make the synth con
 
 **Looked at and left alone**: the six entries at the top and their names, the groups along the bottom on every tab, Unison, the wave editor and the compressor as pages of their own, Reset effects order in Settings, the Browser. **Turned down by the owner** with the choice: one Sound page for Synth, Unison and Morph, and New sound inside the Browser.
 
+**A newcomer tried the finished window** (pictures and hints only). Repaired after it: the Filter's LFO choice and the names of idle LFOs are quiet, Rate is quiet while its LFO follows the song. Still confusing, left because names stay as they are: "Output" as the target that pumps (its menu and hint say pumping), "Mono low" taken for Mono, the third tab called Sequencer or Axechops by what is on.
+
+**For the next build**: guide text in `dev/run-117/guide-122.md`, the owner's test list in `dev/run-117/test-122-window.md`, release notes ready. `tools/video.py` and `tools/film.cpp` (branch `claude/project-thread-wymxut`) cut the first oscillator over the filter out of the tall Synth page: those have not moved.
+
 **Tools**: `bash dev/pictures/review.sh <folder>` takes every page in both heights and all looks, `bash dev/fuzz/inventory.sh > list.tsv` lists every control with its place and hint: compare two lists to prove that nothing was lost.
 
 ## 1.21.0 (published 2026-12-28)

@@ -1,4 +1,4 @@
-# The reel of 1.22: 1.21's list, which the owner approved, played by 1.22: Snarl Steps has less noise there.
+# The reel of 1.22: 1.21's list, which the owner approved, played by 1.22: Snarl Steps has less noise there. Saw Ascent rises in the place of Siren Build (the owner, 2026-12-28).
 # 1.19's own words: the reel for the version after 1.18: every sound a different one (the owner, 2026-12-25: "Still to improve; versatility of sound. Let's use impressive but unique and versatile sounds").
 # The order goes by contrast, not by category: neighbours are of different kinds. Chosen from 64 approved sounds by how far apart they measure (dev/LEDGER-117.md).
 # The kinds of lines are those of tools/site_118.txt. Never in a reel (their words): the lines of Hollow Strings, Wide Acid Lead and Glass Squelch.
@@ -37,5 +37,5 @@ Moving Strings | page | moving | 16 | synth strings, the Cutoff opening | 0:.3 1
 Step Saw Hero | page | chip hook | 16 | a videogame lead, alone, then with drums and bass
 Hard Rock Riff | Hard Rock Riff | own | 4
 Glass Sky | page | one pluck | 24 | glass plucks, alone, then with a soft kick and hats, the Cutoff going down and up | 0:1 13:.12 21:1.5 24:1.5
-Siren Build | page | build | 16 | a build
+Saw Ascent | page | riser | 16 | a riser: a super saw that climbs two octaves
 Cathedral of Saws | page | cathedral | 16 | the biggest super saw, the Cutoff from closed to open | 0:.06 13:1

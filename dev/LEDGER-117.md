@@ -1123,3 +1123,4 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 
 ### 1.22.0, 2026-12-28
 - The layout review's window (385c2e4) and the reel's videos (8ea7499) merged, version 1.22.0, reel `site_122` (1.21's list), guide and PDF with 22 new pictures. Here: engine 337 passed, FL window 0 failed, Mac, VST3 with the validator (47), app, and 1,291 older projects the same to the sample.
+- **The owner, 15:21 UTC**: "let's swap the siren out for another riser", then "good to go". Saw Ascent (four bars, two octaves) leads into Cathedral of Saws in the reel; the draft is made again with it.

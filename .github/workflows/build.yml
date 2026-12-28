@@ -14,16 +14,17 @@ name: build
 #                                 mac-pictures       the same on a real Mac
 #                                 mac-walls          the window's test and the FL version's on a real Mac with walls, zombies, the compiler's checks and a look for leaks (dev/walls.sh)
 #   reel                        the demo reel and its timings (dev/reel.sh)
+#   video                       the reel as a video and an upright short of it, from the window itself (dev/video.sh). For a release, or when the commit's message asks for them with [video]
 #   zips                        gathers one folder for each system and packs it: TapparSAW-<version>-Windows.zip and -Mac.zip (dev/zips.sh)
 #   setup-windows, setup-mac    make the installers from what is in the zips, then install, update and remove them for real (installer/)
-#   release                     run by hand with "release" ticked: zips, installers, reel and timings on a draft release of that version, all or
+#   release                     run by hand with "release" ticked: zips, installers, reel, timings and videos on a draft release of that version, all or
 #                               nothing. Only the owner sees it until they publish it
 on:
   push:
   workflow_dispatch:
     inputs:
       release:
-        description: Put the installers, the zips, the demo reel and its timings on a draft release of this version
+        description: Put the installers, the zips, the demo reel, its timings and its videos on a draft release of this version
         type: boolean
         default: false
       look:
@@ -175,9 +176,30 @@ jobs:
           have() { command -v ffmpeg > /dev/null && python3 -c 'import numpy, scipy.signal' 2> /dev/null; }
           for i in 1 2 3; do have && exit 0; sudo dpkg --configure -a; sudo timeout -k 10 240 sh -c 'apt-get update -qq && apt-get install -y -qq ffmpeg python3-numpy python3-scipy' || sleep 10; done; have
       - run: bash dev/reel.sh reel
-        env: { RELEASE: '${{ inputs.release }}' }
+        env: { RELEASE: '${{ inputs.release }}', VIDEO: '${{ github.workspace }}/plan.json' }
       - uses: actions/upload-artifact@v4
         with: { name: demo-reel, path: reel, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: video-plan, path: plan.json }
+  video:
+    if: inputs.release || contains(github.event.head_commit.message, '[video]')
+    needs: reel
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: demo-reel, path: reel }
+      - uses: actions/download-artifact@v4
+        with: { name: video-plan, path: plan }
+      - name: Wine, a screen for it, ffmpeg and the compiler for Windows
+        run: |
+          have() { command -v wine > /dev/null && command -v Xvfb > /dev/null && command -v ffmpeg > /dev/null; }
+          for i in 1 2 3; do have && break; sudo dpkg --configure -a; sudo timeout -k 10 400 sh -c 'apt-get update -qq && apt-get install -y -qq wine wine64 xvfb ffmpeg' || sleep 10; done; have
+          pip install --break-system-packages -q ziglang==0.17.1 numpy pillow
+      - run: bash dev/video.sh reel plan/plan.json video
+      - uses: actions/upload-artifact@v4
+        with: { name: demo-video, path: video, compression-level: 0 }
   zips:
     needs: [windows, mac, reel]
     runs-on: ubuntu-latest
@@ -280,7 +302,7 @@ jobs:
           bash installer/mac/test.sh "dl/TapparSAW-$V-Mac-pkg/"*.pkg files installer/tapparsaw test/OpenTest "dl/TapparSAW-$V-Mac/"*.zip
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.release
-    needs: [zips, reel, setup-windows, setup-mac] # one of them failed, and there is no release
+    needs: [zips, reel, video, setup-windows, setup-mac] # one of them failed, and there is no release
     runs-on: ubuntu-latest
     permissions: { contents: write }
     env: { V: '${{ needs.zips.outputs.version }}', GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
@@ -290,8 +312,10 @@ jobs:
         with: { pattern: 'TapparSAW-*', path: all, merge-multiple: true }
       - uses: actions/download-artifact@v4
         with: { name: demo-reel, path: all }
+      - uses: actions/download-artifact@v4
+        with: { name: demo-video, path: all }
       - run: |
-          ls -la all; for f in Windows-Setup.exe Mac.pkg Windows.zip Mac.zip Demo-reel.mp3 Demo-reel-timings.txt; do [ -s "all/TapparSAW-$V-$f" ] || { echo "::error::TapparSAW-$V-$f is missing"; exit 1; }; done
+          ls -la all; for f in Windows-Setup.exe Mac.pkg Windows.zip Mac.zip Demo-reel.mp3 Demo-reel-timings.txt Demo-reel.mp4 Short.mp4; do [ -s "all/TapparSAW-$V-$f" ] || { echo "::error::TapparSAW-$V-$f is missing"; exit 1; }; done
           sed "s/@V@/$V/g" dev/release-notes.md > notes.md
           if ! gh release view "v$V" > /dev/null 2>&1; then
             gh release create "v$V" --draft --target "$GITHUB_SHA" --title "TapparSAW $V" --notes-file notes.md

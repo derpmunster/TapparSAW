@@ -52,9 +52,17 @@ for r in rows:
     while seconds > 4 and power(seconds - .25, seconds) < power(0, seconds) / 1000: seconds -= .25  # the sound is gone: no waiting for the next one
     own, gain = level(a, int(seconds * SR)); a, down = reel.limit(a * 10 ** (gain / 20)); most = max(most, -down)
     print(f'{stamp(t):>5}  {seconds:5.1f} s  {own:6.1f} -> {own + gain:6.1f} LUFS, peaks held {-down:.1f} dB  {name}'); lines.append(f'{stamp(t)}  {name}' + (f': {says}' if says else '')); starts.append((int(t * SR), a)); t += seconds
-if os.environ.get('VIDEO'):  # for the video (tools/video.py): where each sound starts to the millisecond, how long it has, and for a phrase of the page its notes and knobs
-    import json; at = [i / SR for i, _ in starts] + [t]; names = [r for r in rows if not r.startswith('== ')]
-    json.dump([dict(name=r.split(' | ')[0], says=more(r, 4) if page(r) else more(r, 2) if synth(r) else '', at=a, to=b, clip=LINE[f'reel {taken.index(r)}'][:5] if page(r) else None) for r, a, b in zip(names, at, at[1:])], open(os.environ['VIDEO'], 'w'))
+if os.environ.get('VIDEO'):  # for the video (dev/video.sh): where each sound starts to the millisecond, and what plays it, in the words of tools/film.cpp
+    import json
+    def score(r):
+        name = r.split(' | ')[0]
+        if page(r): bpm, beats, tail, notes, moves, *_ = LINE[f'reel {taken.index(r)}']; return bpm, .05, ['n %.4f %.4f %.3f %g' % tuple(x) for x in notes] + ['k %g %g %s %g %g' % tuple(x) for x in moves] + ['end %g %g' % (beats, tail)]  # .05: the breath before a phrase in dev/listening/play.cpp
+        if name not in lasts: return 0, 0, ['own %d' % int(r.split(' | ')[3])]  # its own pattern from one held key, at its own tempo
+        words = [l.split() for l in open(f'{src}/{lasts[name][0]}.txt')]; bpm = float(words[0][1]); track = next(w for w in words if w[0] == 'track' and ' '.join(w[4:]).split('|')[0] == name); back = .05 * bpm / 60; mine = lambda k: [w for w in words if w[0] == k and w[1] == track[1]]
+        return bpm, 0, ['s ' + x.replace('=', ' ') for x in ' '.join(track[4:]).split('|')[1:]] + ['n %.4f %s %s %s' % (float(w[2]) - back, w[3], w[5], w[4]) for w in mine('note')] + ['k %.4f %.4f #%s %s %s' % (float(w[2]) - back, float(w[3]) - back, *w[4:7]) for w in mine('ramp') if int(w[4]) >= 0] + ['end %s 3' % words[0][2]]
+    at = [i / SR for i, _ in starts] + [t]; plays = [r for r in rows if not r.startswith('== ')]; plan = []
+    for r, a, b in zip(plays, at, at[1:]): bpm, lead, words = score(r); plan.append(dict(name=r.split(' | ')[0], says=more(r, 4) if page(r) else more(r, 2) if synth(r) else more(r, 4).rsplit(', ', 1)[0], at=a, to=b, bpm=bpm, lead=lead, words=words))
+    json.dump(plan, open(os.environ['VIDEO'], 'w'), indent=0)
 open(f'{src}/starts.txt', 'w').write(''.join('%.3f\n' % (i / SR) for i, _ in starts)); n = max(i + len(a) for i, a in starts); x = np.zeros((min(n, int((t + 5) * SR)), 2))
 for (i, a), j in zip(starts, [i for i, _ in starts[1:]] + [n]):  # what rings out makes room for the next sound, and is gone after three seconds
     k = min(len(a), len(x) - i); b = j - i; e = np.ones(len(a)); u = np.arange(max(0, len(a) - b)) / (3 * SR); e[b:] = .75 * np.maximum(0, 1 - u) ** 2; r = min(b, 960); e[b - r:b] = np.minimum(e[b - r:b], np.linspace(1, .75, r)) if len(a) > b else e[b - r:b]; x[i:i + k] += a[:k] * e[:k, None]

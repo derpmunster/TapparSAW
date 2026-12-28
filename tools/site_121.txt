@@ -2,6 +2,7 @@
 # 1.19's own words: the reel for the version after 1.18: every sound a different one (the owner, 2026-12-25: "Still to improve; versatility of sound. Let's use impressive but unique and versatile sounds").
 # The order goes by contrast, not by category: neighbours are of different kinds. Chosen from 64 approved sounds by how far apart they measure (dev/LEDGER-117.md).
 # The kinds of lines are those of tools/site_118.txt. Never in a reel (their words): the lines of Hollow Strings, Wide Acid Lead and Glass Squelch.
+# short: Hyper Pop Wall, French Touch, Snarl Steps, Step Saw Hero, Overload
 
 == From dark to bright
 Isotope | page | reactor | 32 | a punchy saw riff, alone, then with a kick and hats, the Cutoff opening twice | 0:.35 13:3 16:.4 29:6 32:1.5

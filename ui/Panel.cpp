@@ -96,7 +96,7 @@ public:
 #endif
         face.reset(); win.reset(); delete this; }
 
-    void onTimer() override { if (ins.newer.exchange(false)) say(L"Made with a later TapparSAW. What this version doesn't know is left out, so it may sound different here"); if (previewNote >= 0 && (int32_t)(platform::ticks() - previewUntil) >= 0) previewStop(); show(); if (mic && mic->full()) stopRecording(true); }
+    void onTimer() override { if (ins.newer.exchange(false)) say(L"Made with a later TapparSAW. What this version doesn't know is left out, so it may sound different here"); if (previewNote >= 0 && (int32_t)(platform::ticks() - previewUntil) >= 0) previewStop(); if (const uint32_t stops = ins.synth.hostStopCount(); stops != hostStops) { hostStops = stops; if (previewNote >= 0) { ins.synth.dropHold(); previewStop(); } } /* Stop in the host */ show(); if (mic && mic->full()) stopRecording(true); }
     void onDown(float x, float y, bool shift, bool ctrl, bool twice) override { added = ctrl; // a click beside the search box: the keys go back to playing and to the host, on every page (1.17; until then only on Presets)
         if (atCorner(x / scale(), y / scale())) { win->searchBlur(); if (handBusy()) up(); waits = false; endTyping(false); sizing = true; cornerX = (float)width() - x; cornerY = (float)height() - y; win->capture(true); return; }
         win->searchBlur(); x /= scale(); y /= scale(); waits = false; if (twice && downOn >= 0 && editing != downOn) return; downOn = editing; // the second click of two belongs to what the first one hit, not to the page it opened (1.17)
@@ -1059,7 +1059,7 @@ private:
 
     // ---------- Axechops (1.9): a phrase library on the Sequencer tab ----------
     ChopSettings cs; bool chopPage = false, chopFavOnly = false; std::vector<int> chopFound; std::vector<std::string> chopFavs; std::string chopQuery; float seenChopAt = -2, drawnVary = -1; int seenStep = -1; int seenDeck = -1; long drawnRound = 0, seenRound = 0;
-    int previewNote = -1; uint32_t previewUntil = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false; ChopNeck drawnNeck; int drawnPc = -1;
+    int previewNote = -1; uint32_t previewUntil = 0, hostStops = 0; ChopSettings drawnFor; std::vector<ChopNote> drawn; bool drawnOk = false; ChopNeck drawnNeck; int drawnPc = -1;
     int kChRows = 13; static constexpr float kChTop = 180, kChRow = 21, kChX = 552;
     Box chopList() const { return {0, kChTop, 536, kChRow * kChRows}; }
     Box chopRow(int k) const { return {0, kChTop + kChRow * k, 526, kChRow}; }

@@ -34,7 +34,7 @@ The user's guide for Windows and Mac is `docs/TapparSAW Users Guide.pdf`.
 
 ## Install
 
-Take the file for your system from the release of [TapparSAW 1.21.0](https://github.com/derpmunster/TapparSAW/releases/tag/v1.21.0) and open it.
+Take the file for your system from the release of [TapparSAW 1.22.0](https://github.com/derpmunster/TapparSAW/releases/tag/v1.22.0) and open it.
 
 | System | File |
 | --- | --- |

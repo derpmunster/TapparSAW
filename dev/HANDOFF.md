@@ -202,7 +202,10 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
-## After 1.21.0: the layout review (2026-12-28)
+## 1.22.0 (draft, 2026-12-28)
+1.21.0 plus even volumes for 252 presets (`tools/volumes_122.py`), sequences and arpeggios to the piano roll (`engine/PatternNotes.h`), less noise in three basses, the host's Stop ending a phrase on Play (`Synth::hostStopped()`), the layout review below, and the reel's two videos: the first release of eight files. The guide online shows 1.22.
+
+### The layout review
 
 The owner asked whether moving buttons, tabs and groups would make the synth considerably better, without removing anything. Six reviewers walked sixteen everyday tasks; two directions were drawn in the real window. The owner chose "A with number 8": same tabs, better pages, and a rebuilt Synth page in the tall window. The page with all ten numbers and pictures: https://claude.ai/artifact/WeAzGogFoiK3TRX5fAnkF3 (private). The guide's new text waits in `dev/run-117/guide-122.md`.
 

@@ -1120,3 +1120,6 @@ Does a mix of dry and wet thin out what neither of them lacks? Noise through eve
 - **11:00 UTC**: "Almost none" for Snarl Steps: Strike .1, Grain .1.
 - Morph's own noise in the other 65 basses with Morph: it adds most in Hydraulic (5 dB over 2 kHz) and Stagger (4), both already softer there than Gearbox was. Left alone.
 - **The owner, 12:14 UTC, about NiilBongo's player and for all their synths**: "it stops the playing, mutes the sound, BUT the playing resumes immediately [...] I feel the default shoould be that stop in FL studio stops the NiilBongo player too". The same here: FL empties the plugins at Stop (`FPD_Flush`), and a phrase on Play went on right after. Now a song that stops ends it at once. With the song standing still FL may only send the emptying, or `FPD_SetPlaying` 0; it empties before a song or an export starts too, so `Synth::hostStopped()` waits a quarter of a second for a song that begins. A phrase on Play is no longer in an export made after the song was stopped: it needs a note, or the piano roll.
+
+### 1.22.0, 2026-12-28
+- The layout review's window (385c2e4) and the reel's videos (8ea7499) merged, version 1.22.0, reel `site_122` (1.21's list), guide and PDF with 22 new pictures. Here: engine 337 passed, FL window 0 failed, Mac, VST3 with the validator (47), app, and 1,291 older projects the same to the sample.

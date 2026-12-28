@@ -261,7 +261,7 @@ private:
     uint32_t noteLook() const { return editing == VBrowse && tall ? (uint32_t)std::hash<std::wstring>()(noteNow()) : 0; }
     Box noteBox() const { return {kHereX, 502, 296, 4 * 17}; } // the sound in words, at the right of the Browser page
     uint32_t hintLook() const { return hints || noting() || naming ? (uint32_t)std::hash<std::wstring>()(hintText()) : 0; }
-    Box hintBox() const { return {16, low() - 23, W - 244, 20}; } // the buttons for the list and the keyboard sit at its end
+    Box hintBox() const { return {16, low() - 23, W - 244, 20}; } // the buttons for the list and the keyboard sit at its end. It is drawn 14 wider: at 150 % words come out a little wider than counted
     float meterLength(int k) const { return std::clamp(((meter[k] > 0 ? 20 * std::log10(meter[k]) : -60) + 48) / 48, 0.f, 1.f) * meterBox().w; }
     Box meterBox() const { return {out.x + 40, out.y + 12, 38, 10}; } // beside the word Out
     bool visible(int b) const {
@@ -326,7 +326,7 @@ private:
         if (!c && !all) {
             if (looked.size() != ctls.size() || others() != seenOthers) return true;
             for (size_t i = 0; i < ctls.size(); ++i) if ((ctls[i].view == editing || ctls[i].view == VStrip) && lookOf((int)i) != looked[i]) { looked[i] = lookOf((int)i); hurt(reach(ctls[i])); }
-            if (const uint32_t h = hintLook(); h != seenHint) { seenHint = h; Box b = hintBox(); b.w += 12; hurt(b); }
+            if (const uint32_t h = hintLook(); h != seenHint) { seenHint = h; Box b = hintBox(); b.w += 16; hurt(b); }
             if (const uint32_t n = noteLook(); n != seenNote) { seenNote = n; hurt(noteBox()); } // until 1.18 the note stood still while automation or a controller changed the effects it names
         }
         return c;
@@ -1545,7 +1545,7 @@ private:
             {BRun, L"On: a key you hold plays the pattern, the arpeggio or the phrase. Off: it plays as a plain note"}, {BClose, L"Back to where you came from. What you have changed here is in the sound already"},
             {BOsc1, L"The wave of oscillator 1. Each oscillator has a drawn wave of its own"}, {BOsc2, L"The wave of oscillator 2. Each oscillator has a drawn wave of its own"}, {BOsc3, L"The wave of oscillator 3. Each oscillator has a drawn wave of its own"}, {BShape, L"One cycle of the wave, to draw with the mouse"}, {BHarm, L"The same wave as 32 bars, from the fundamental on the left to the 32nd harmonic on the right"},
             {BSine, L"Start from a sine: the fundamental alone, soft and round"}, {BTri, L"Start from a triangle: soft, with a little air above"}, {BSaw, L"Start from a saw: bright, with every harmonic"}, {BSquare, L"Start from a square: hollow, with every other harmonic"}, {BPulse, L"Start from a narrow pulse: thin and nasal"}, {BUndo, L"Undo the last change of any kind"},
-            {BTry, L"A click on a preset plays a few bars that suit it, unless the song is running or you hold a key"}, {BList, L"A taller window: more presets in view, and the envelopes as curves under the Synth page"}, {BKeys, L"Shows or hides the keyboard under the window, with the pitch and mod wheels"}, {BOctDown, L"Moves the keyboard down an octave"}, {BOctUp, L"Moves the keyboard up an octave"}, {BTap, L"Click in time with the music, four times or more, to set the tempo"}};
+            {BTry, L"A click on a preset plays a few bars that suit it, unless the song is running or you hold a key"}, {BList, L"A taller window: more presets in view, and all three LFOs and the envelopes' curves on the Synth page"}, {BKeys, L"Shows or hides the keyboard under the window, with the pitch and mod wheels"}, {BOctDown, L"Moves the keyboard down an octave"}, {BOctUp, L"Moves the keyboard up an octave"}, {BTap, L"Click in time with the music, four times or more, to set the tempo"}};
         if (naming == NameTempo) return L"Type the tempo in beats per minute, 20 to 300, and press Enter. Esc cancels. A MIDI clock from your keyboard or another program sets it too";
         if (naming) return naming == NameCategory ? L"Type a name for the new category and press Enter. Esc cancels" : L"Type a name for your preset and press Enter. It goes into " + wideText(saveTo.c_str()) + L". Esc cancels";
         if (noting()) return toast;
@@ -2206,7 +2206,7 @@ private:
             if (inDamage(meterBox())) for (int k = 0; k < 2; ++k) { // level: full width is the limiter's threshold, in the warning colour once it works
                 const float f = meterLength(k) / meterBox().w; const Box mb = meterBox(); const float x = mb.x, y = mb.y + 6.f * k, w = mb.w; SolidBrush tr(skin().track), lv(meter[k] >= 1 ? skin().warn : skin().lamp); g.FillRectangle(&tr, x, y, w, 4.f); g.FillRectangle(&lv, x, y, w * f, 4.f);
             }
-            if ((hints || noting() || naming) && inDamage(hintBox())) text(g, fit(hintText(), type::Body, hintBox().w), hintBox(), type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
+            if ((hints || noting() || naming) && inDamage(hintBox())) text(g, fit(hintText(), type::Body, hintBox().w), {hintBox().x, hintBox().y, hintBox().w + 14, hintBox().h}, type::Body, noting() || naming ? skin().words : skin().quiet, StringAlignmentNear);
             if (inPage) { if (editing == VSeq) sequencer(g); else if (editing == VFx) effects(g); else if (editing == VMorph) morph(g); else if (editing == VUnison) unison(g); else if (editing == VComp) compressor(g); else if (editing == VCtl) controllerPage(g); else if (editing == VBrowse) browserPage(g); else if (waveOpen()) editor(g); if (tall && editing == VSynth) curves(g); }
             if (isTyping && inDamage(typeBox)) fill(g, typeBox, skin().field);
             corner(g);

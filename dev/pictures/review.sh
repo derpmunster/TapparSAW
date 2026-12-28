@@ -17,7 +17,7 @@ for t in 0 1; do T=$([ $t = 1 ] && echo tall || echo low); reg "Preset list" $t;
     pic ${T}_synth 0 $(preset "Colossus") $SYNTH
     pic ${T}_synth_piano 0 $(preset "Concert Grand") $SYNTH
     pic ${T}_synth_guitar 0 $(preset "Funk Guitar Chops") $SYNTH
-    pic ${T}_synth_lfo2 0 $(preset "Pump Quarter") $SYNTH click 888 299 pump 200
+    pic ${T}_synth_lfo2 0 $(preset "Chop Saw") $SYNTH # a pump on LFO 2
     pic ${T}_sequence 0 $(preset "Nine Lives") $SEQ
     pic ${T}_arpeggiator 0 $(preset "Endless Arp") $SEQ
     pic ${T}_axechops 0 $(preset "Colossus") $SEQ click 507 101 pump 300

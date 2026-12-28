@@ -43,6 +43,7 @@ pic concert 0 $(preset "Concert Grand") click 80 259 pump 200
 pic padwide 0 $(preset "Aurora Supersaw") click 80 215 pump 200 click 240 141 pump 200
 pic synth 0 $(preset "Concert Grand") $SYNTH
 pic punch 0 $(preset "Isotope") $SYNTH on 57 render 40
+pic lfos 0 $(preset "Colossus") $SYNTH # LFO 2 at work, 1 and 3 quiet
 pic acid 0 $(preset "Warehouse Box") $SYNTH
 pic nine 0 $(preset "Nine Lives") $SEQ
 pic endless 0 $(preset "Endless Arp") $SEQ

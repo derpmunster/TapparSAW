@@ -196,6 +196,25 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
+## After 1.21.0: the layout review (2026-12-28)
+
+The owner asked whether moving buttons, tabs and groups would make the synth considerably better, without removing anything. Six reviewers walked sixteen everyday tasks; two directions were drawn in the real window. The owner chose "A with number 8": same tabs, better pages, and a rebuilt Synth page in the tall window. The page with all ten numbers and pictures: https://claude.ai/artifact/WeAzGogFoiK3TRX5fAnkF3 (private). The guide's new text waits in `dev/run-117/guide-122.md`.
+
+**What changed**, one commit each: what is at work shows and what is silent is quiet; the tall Synth page; the LFOs' lists in words and by kind; lists with arrows in Voice; Detune on Osc 2 and 3; an effect's name as its switch; Init beside New sound; the arpeggiator starts when chosen; the window opens where it was left; five small faults.
+
+**The rules a new control has to keep**
+- The blue saw tooth (`tooth()`) means "at work": tabs, LFOs, effects. Nothing else uses it.
+- What makes no sound now is drawn quiet (`idle()`, `silent()`, `lfoWorks()`), and still turns. Add a new setting there if a wave, a type or a zero makes it useless.
+- Orange is a value the player set or the thing they chose, never a state of its own.
+- A box that opens a list has an arrow. A box without one steps or switches at once.
+- The tall Synth page (`synthPage()`, `tall`) has its own places for the LFOs, envelopes and Voice; the normal one has room for a single LFO. Tests click on both.
+- A click never changes a value by accident: names and numbers beside a bar do nothing, and only an effect's name and lamp (`onName()`) switch it.
+- A preset opens the first LFO that moves something (`aimed`); a window opens as it was left (`Kept`), so a test that wants the Browser clicks on it first.
+
+**Looked at and left alone**: the six entries at the top and their names, the groups along the bottom on every tab, Unison, the wave editor and the compressor as pages of their own, Reset effects order in Settings, the Browser. **Turned down by the owner** with the choice: one Sound page for Synth, Unison and Morph, and New sound inside the Browser.
+
+**Tools**: `bash dev/pictures/review.sh <folder>` takes every page in both heights and all looks, `bash dev/fuzz/inventory.sh > list.tsv` lists every control with its place and hint: compare two lists to prove that nothing was lost.
+
 ## 1.21.0 (published 2026-12-28)
 
 Three icons in the Browser for a sequence, an arpeggio and a phrase of Axechops, each with its own choice in the menu, and Chime at 0 on 27 realistic pianos (dev/LEDGER-117.md, last part). **Cutoff reaches Morph's body** (`Synth::home`, ledger "Cutoff reaches Morph's body"): approved by the owner 2026-12-28. **Later, on the owner's word only**: a small automation section (a knob from low to high over so many bars) in place of phrases that move a knob, both only thought through (same part of the ledger). The reel is `tools/site_121.txt`, the guide's new text `dev/run-117/guide-121.md` (in the online guide and the PDF).

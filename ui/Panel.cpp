@@ -78,7 +78,7 @@ class PanelImpl : public Panel, public PanelEvents {
     enum Type { Knob, Big, Slider, Select, Ruler, Fader, Split, Mini, Bend }; // Ruler: pattern length. Fader: the long Morph slider. Split: a border between two compressor bands. Mini: a short bar with its name (1.11). Bend: the same from the middle out (1.18)
     enum View { VStrip = -1, VOsc1, VOsc2, VOsc3, VSynth, VSeq, VMorph, VFx, VUnison, VComp, VCtl, VBrowse }; // the strip is always there; Presets (VBrowse, since 1.11), Synth, Seq, Morph and Fx are the tabs; the others open over them
     struct Ctl { int p; Type t; Box b; int view = VSynth; const wchar_t* label = nullptr; };
-    struct Section { const char* title; Box b; int fx; int view = VSynth; bool rule = true; int osc = -1; }; // fx: the effect whose state lights the title, or -1
+    struct Section { const char* title; Box b; int fx; int view = VSynth; bool rule = true; int osc = -1, lfo = -1; }; // fx: the effect whose state lights the title, or -1
     enum Btn { BPrev, BName, BNext, BSave, BUndoAll, BRedo, BSynth, BSeq, BMorph, BFx, BSettings, BKind, BNature, BHeld, BNew, BVary, BPolish, // header and strip
                BUni1, BUni2, BUni3, BLfo1, BLfo2, BLfo3, BEdit1, BEdit2, BEdit3, // synth
                BOsc1, BOsc2, BOsc3, BShape, BHarm, BSine, BTri, BSaw, BSquare, BPulse, BSuper, BSmooth, BNorm, BFlip, BWLoad, BWSave, BUndo, BClose, // wave editor
@@ -204,15 +204,15 @@ private:
         auto env = [&](const char* t, float x, float y, float h, int first) {
             group(t, x, y, 144); for (int i = 0; i < 4; ++i) add(first + i, Slider, Box{x + 36.f * i, y + 34, 36, h}, VSynth, nullptr); for (int i = 0; i < 2; ++i) add((first == FAtt ? FAttC : AAttC) + i, Bend, Box{x, y + h + 42 + 24.f * i, 144, 22}, VSynth, nullptr); };
         auto lfo = [&](int k, float x) { // on 2 and 3 the targets start higher up, under the knob's name
-            const int at = kLfo[k]; add(at, Select, Box{x, 316, 92, 24}, VSynth, nullptr); add(k ? at + 1 : LSync, Select, Box{x, 344, 92, 24}, VSynth, nullptr);
-            if (k) { add(at + 2, Knob, Box{x + 121, 312, 50, 68}, VSynth, nullptr); for (int j = 0; j < 2; ++j) { add(at + 3 + 2 * j, Select, Box{x + 100.f * j, 384, 92, 24}, VSynth, nullptr); add(at + 4 + 2 * j, Knob, Box{x + 14 + 100.f * j, row2, 64, 68}, VSynth, nullptr); } return; }
-            add(LRate, Knob, Box{x + 92, row1, 50, 68}, VSynth, nullptr); add(LFade, Knob, Box{x + 142, row1, 50, 68}, VSynth, nullptr); int i = 0; for (int p : {LPitch, LFilter, LPwm}) add(p, Knob, Box{x + 64.f * i++, row2, 58, 68}, VSynth, nullptr); };
+            const int at = kLfo[k]; add(at, Select, Box{x, 316, 96, 24}, VSynth, nullptr); add(k ? at + 1 : LSync, Select, Box{x, 344, 96, 24}, VSynth, nullptr);
+            if (k) { add(at + 2, Knob, Box{x + 125, tall ? 306.f : 312.f, 50, 68}, VSynth, nullptr); for (int j = 0; j < 2; ++j) { add(at + 3 + 2 * j, Select, Box{x + 102.f * j, 384, 96, 24}, VSynth, nullptr); add(at + 4 + 2 * j, Knob, Box{x + 16 + 102.f * j, row2, 64, 68}, VSynth, nullptr); } return; }
+            add(LRate, Knob, Box{x + 97, row1, 50, 68}, VSynth, nullptr); add(LFade, Knob, Box{x + 147, row1, 50, 68}, VSynth, nullptr); int i = 0; for (int p : {LPitch, LFilter, LPwm}) add(p, Knob, Box{x + 64.f * i++, row2, 58, 68}, VSynth, nullptr); };
         auto voice = [&](float x, float y, float w) { // the noise's type between Noise and Noise hit (1.22)
             const float col = w / 3; group("Voice", x, y, w); add(VMode, Select, Box{x + w - 76, y + 6, 76, 22}, VSynth, nullptr); add(NoiseKind, Select, Box{x + col, y + (tall ? 114 : 104), w - col, 22}, VSynth, nullptr);
             int i = 0; for (int p : {SubLevel, NoiseLevel, Drift, PEnv, Glide, NoiseHit}) { add(p, Knob, Box{x + col * (i % 3), y + (i < 3 ? tall ? 38.f : 30.f : tall ? 146.f : 134.f), col, 68}, VSynth, nullptr); ++i; } };
         for (int i = 0; i < 3; ++i) btn[BLfo1 + i] = tall ? Box{0, 0, 0, 0} : Box{852 + 24.f * i, y2 + 6, 24, 22};
         if (tall) { // room for all three LFOs, and for each envelope beside its curve (1.22)
-            static const char* names[] = {"LFO 1", "LFO 2", "LFO 3"}; for (int k = 0; k < 3; ++k) { group(names[k], lfoX(k), y2, 212); lfo(k, lfoX(k)); }
+            static const char* names[] = {"LFO 1", "LFO 2", "LFO 3"}; for (int k = 0; k < 3; ++k) { group(names[k], lfoX(k), y2, 212); secs.back().lfo = k; lfo(k, lfoX(k)); }
             const float y3 = kPage + 4; env("Filter envelope", kLeft, y3, 132, FAtt); env("Amp envelope", kLeft + kCol, y3, 132, AAtt); voice(kLeft + 2 * kCol, y3, kColW);
         } else { env("Filter envelope", 396, y2, 122, FAtt); env("Amp envelope", 564, y2, 122, AAtt); group("LFO", 732, y2, 192); lfo(lfoTab, 732); voice(948, y2, 156); }
     }
@@ -881,7 +881,9 @@ private:
     }
     bool browserRight(float x, float y) { const int h = homeAt(x, y); if (h < kRowHover) return h >= 0; tagMenu(found[top + h - kRowHover], x, y); return true; }
     std::wstring homeHint(int h) const {
-        if (h >= kRowHover) { const Row& r = rows[found[top + h - kRowHover]]; const std::wstring n = noteOf(r); return wideText(r.name.c_str()) + (n.empty() ? L": click to load it and play it. Double-click to hear its phrase. The star makes it a favorite, a right-click shows more" : L": " + n); }
+        if (h >= kRowHover) { const Row& r = rows[found[top + h - kRowHover]]; std::wstring n = noteOf(r); // whole sentences only, as many as the line has room for
+            for (size_t end; type::width(wideText(r.name.c_str()) + L": " + n, type::Body) > hintBox().w && n.size() > 1 && (end = n.rfind(L". ", n.size() - 2)) != std::wstring::npos;) n.erase(end);
+            return wideText(r.name.c_str()) + (n.empty() ? L": click to load it and play it. Double-click to hear its phrase. The star makes it a favorite, a right-click shows more" : L": " + n); }
         const Chip& c = chips[h - kChipHover]; const std::wstring many = counted((size_t)c.n) + (c.n == 1 ? L" preset" : L" presets");
         if (c.list == ByKind) return (c.i >= KMine && c.i - KMine + 2 < (int)colls.size() ? wideText(colls[c.i - KMine + 2].c_str()) : std::wstring(kKinds[std::min(c.i, (int)KMine)])) + L": " + many;
         return wideText((c.list == ByStyle ? kStyles : kLikes)[c.i]) + L": " + many + L" of what is chosen on the left. Click again to let go, Ctrl+click for more than one";
@@ -1011,7 +1013,7 @@ private:
             const bool on = lfoWorks(k); const float x = tall ? lfoX(k) : 732;
             if (!tall) { const Box& b = btn[BLfo1 + k]; button(g, BLfo1 + k, std::to_wstring(k + 1).c_str(), lfoTab == k); if (on) tooth(g, b.x + b.w - 9, b.y + 1, lfoTab == k ? skin().onAccent : skin().lamp); }
             else if (inDamage({x + 90, 284, 126, 28})) { lfoWave(g, (int)std::lround(toReal(kLfo[k], shown[kLfo[k]])), {x + 96, 292, 92, 16}, on ? skin().accent : skin().off); if (on) tooth(g, x + 204, 290, skin().lamp); }
-            if (k && (tall || lfoTab == k)) { left(g, L"Moves", {x, 368, 92, 16}, skin().quiet, type::Small); left(g, L"and", {x + 100, 368, 92, 16}, skin().quiet, type::Small); }
+            if (k && (tall || lfoTab == k)) { left(g, L"Moves", {x, 368, 96, 16}, skin().quiet, type::Small); left(g, L"and", {x + 102, 368, 60, 16}, skin().quiet, type::Small); }
         }
     }
     void lfoWave(Graphics& g, int kind, const Box& b, Color c) { // two turns of it
@@ -2057,12 +2059,13 @@ private:
     bool idle(int p) const { // no use at the moment
         for (int o = 0; o < kOscs; ++o) { const OscParams& q = kOsc[o]; if (p == q.pw && p >= 0) return !pulse(o); for (int k : {q.oct, q.detune, q.mix, q.width, q.voices, q.pan, q.sep, q.shape, q.stack, q.semi, q.fine}) if (k == p && p >= 0) return silent(o) || (p == q.detune && toReal(q.voices, shown[q.voices]) < 1.5f); }
         if ((p >= Ins1 && p <= Ins6) || p == Tuning || p == Mics || p == Ring) return silent(0);
+        if ((p == LRate && toReal(LSync, shown[LSync]) > .5f) || (p == L2Rate && toReal(L2Sync, shown[L2Sync]) > .5f) || (p == L3Rate && toReal(L3Sync, shown[L3Sync]) > .5f)) return true;
         for (int k = 0; k < 3; ++k) { const int w = k == 0 ? LWave : k == 1 ? L2Wave : L3Wave; if (p == w || p == (k ? w + 1 : LSync) || p == (k ? w + 2 : LRate) || (!k && p == LFade)) return !lfoWorks(k) && !wheelLfo(k); }
         if (p == LPwm) return !pulse(1) && !pulse(2); if (p == NoiseHit || p == NoiseKind) return shown[NoiseLevel] <= 0 && !aims(TNoise);
         static const struct { int from, to, f; } fx[] = {{DistType, DistDrive, FxDistort}, {DistTone, DistTone, FxDistort}, {PhRate, PhFeed, FxPhaser}, {PhPan, PhPan, FxPhaser}, {ChRate, ChDepth, FxChorus}, {ChType, ChType, FxChorus}, {DlFeed, DlTone, FxDelay}, {DlRoute, DlCut, FxDelay}, {RvSize, RvDamp, FxReverb}, {RvAir, RvAir, FxReverb}, {CPush, CPush, FxComp}, {CLow, C3Gain, FxComp}};
         for (const auto& e : fx) if (p >= e.from && p <= e.to) { if (!fxLit(e.f)) return true; break; } if ((p == DlTime || p == DlFree || p == DlRes) && !fxLit(FxDelay)) return true;
-        if ((p == LRate && toReal(LSync, shown[LSync]) > .5f) || (p == L2Rate && toReal(L2Sync, shown[L2Sync]) > .5f) || (p == L3Rate && toReal(L3Sync, shown[L3Sync]) > .5f)) return true;
-        if ((p == Reso || p == FDrive || p == FEnv || p == FKey || p == VelFilter || p == LFilter) && filterOff()) return true; return p == LowNote ? shown[LowEnd] <= 0 : p == Variance ? !played() : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
+        if ((p == Reso || p == FDrive || p == FEnv || p == FKey || p == VelFilter || p == LFilter) && filterOff()) return true; if (p == FLfo) return filterOff() || shown[LFilter] <= .003f; // which LFO: it says nothing until LFO amt is up
+        return p == LowNote ? shown[LowEnd] <= 0 : p == Variance ? !played() : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(reach(c)) || c.t == Ruler || c.t == Split) return; // those two are drawn with the steps and the bands
         if (c.t == Fader) { fader(g, c, hot); return; } char t[40]; formatValue(c.p, v, t, sizeof t);
@@ -2185,7 +2188,7 @@ private:
             setup(g); background(g);
 #endif
             for (auto& s : secs) { // titles under their hairlines; on the effects a tooth says it is at work
-                if (s.view == VStrip ? !inFoot : s.view != editing || !inPage) continue; const bool lit = s.osc >= 0 ? !silent(s.osc) : s.fx < 0 || fxLit(s.fx);
+                if (s.view == VStrip ? !inFoot : s.view != editing || !inPage) continue; const bool lit = s.osc >= 0 ? !silent(s.osc) : s.lfo >= 0 ? lfoWorks(s.lfo) : s.fx < 0 || fxLit(s.fx);
                 if (s.rule) fill(g, {s.b.x, s.b.y, s.b.w, 1}, skin().rule); title(g, wideText(s.title), s.b.x, s.b.y + 6, lit);
                 if (s.fx >= 0) { if (lit) tooth(g, s.b.x + s.b.w - 30, s.b.y + 12, skin().lamp); grip(g, s.b.x + s.b.w - 10, s.b.y + 11, hover == 2100 + s.fx || grab == s.fx); }
             }

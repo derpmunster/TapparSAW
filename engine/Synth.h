@@ -279,6 +279,9 @@ public:
         chopDeckNow.store(chop.deck, std::memory_order_relaxed); stepAt.store(stepOf(), std::memory_order_relaxed); filterAt.store(filterOf(), std::memory_order_relaxed); ringingNow.store(sounding(), std::memory_order_relaxed);
     }
     bool guitar() const { return guitarNow(); } // the sound is one of the guitars: phrases play as guitar performances
+    // The note of a sequence or an arpeggio that voice i plays now, and which one it is (1.22): engine/PatternNotes.h listens to a pattern and writes it down.
+    struct PatternNote { uint32_t age, plays; float cents, gain; bool tied; };
+    bool patternNote(int i, PatternNote& n) const { const bool on = voices[i].patternNow(n.cents, n.gain, n.tied); n.age = voices[i].age; n.plays = voices[i].plays; if (arp.was) { n.gain = arpGain[i]; n.tied = arp.step.slide; } return on; }
     int tuning() const { return tuningNow(); } // 0 standard, 1 drop D, 2 DADGAD
     // The strings a phrase is played on (1.16): the instrument's own, as keys, so that a phrase stays where it has notes. The keys you play yourself always sound as pressed.
     ChopNeck neck() const {

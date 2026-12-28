@@ -28,7 +28,9 @@ struct Instrument {
     std::atomic<bool> window{false}; // a window is open and looks after `steps`
     std::shared_ptr<void> history;   // while no window is open: its steps for Undo and Redo, for the next one (1.17). Only the window itself knows what is in it
 
-    void light(int note, bool on) { if (note < 0 || note > 127) return; const uint32_t b = 1u << (note & 31); if (on) lit[note >> 5] |= b; else lit[note >> 5] &= ~b; }
+    void light(int note, bool on) { if (note < 0 || note > 127) return; const uint32_t b = 1u << (note & 31); if (on) { if (!(lit[0] | lit[1] | lit[2] | lit[3])) for (auto& l : lately) l = 0; lately[note >> 5] |= b; lit[note >> 5] |= b; } else lit[note >> 5] &= ~b; }
+    std::vector<int> lastKeys() const { std::vector<int> k; for (int n = 0; n < 128; ++n) if (lately[n >> 5] >> (n & 31) & 1) k.push_back(n); return k; } // the keys that were last down together, lowest first (1.22)
+    std::atomic<uint32_t> lately[4] = {};
     bool isLit(int note) const { return note >= 0 && note < 128 && (lit[note >> 5] >> (note & 31) & 1); }
     void unlight() { for (auto& l : lit) l = 0; }
 

@@ -1,0 +1,252 @@
+# preset|dB, against 1.21.0: 1.22 brings what stood out to the level of its kind (tools/volumes_122.py; eight already near the limiter stay, and felt pianos go .7 dB less far, so that five keys at full force stay as clean as on Ballad Grand)
+Hard Offbeat|-3.0
+Distorted 808|-2.4
+Hard Kick Bass|-2.4
+Broken Sub|-1.9
+Static Reese|-1.8
+Three Floor Sub|-1.6
+Clean 808|-1.5
+Low Section|-1.1
+Low Furnace|-0.7
+Piano Bass|+0.9
+Trance Bassline|+2.0
+Octave Box|+2.1
+Side Scroller|+2.1
+Trampoline|+2.3
+Underground Tube|+3.6
+Wooden Box|+5.0
+Biting Acid|+5.8
+Kalimba Motor|-3.0
+Soft Brass|-2.5
+Bow Stabs|-1.4
+Rising Tide Chords|-1.1
+Broken Keys|-1.0
+Robot Talk|-0.9
+Gong Garden|-0.8
+Strings Pulse|-0.8
+Pipe Stabs|-0.8
+Disco Runs|-0.8
+Warp Tunnel|-0.7
+Rave Stab|-0.6
+Breathing Machine|-0.5
+Stab Pattern Two|-0.5
+Basement Minor|+0.5
+Tunnel Vision Stab|+0.7
+Two Step Chord|+0.9
+Acid Stab|+1.0
+Alarm Level|+1.0
+Gated Gambler|+1.0
+Red Button|+1.3
+Diminished Danger|+1.4
+Stealth Mission|+1.4
+Minimal Blips|+1.6
+Minor Machine|+1.6
+Suspense Counter|+1.6
+Minor Seventh Machine|+1.6
+Power Shiver|+1.6
+Up And Over|+1.6
+Fading Chord|+1.6
+Major Rush|+1.7
+Sunny Side Up|+1.7
+Critical Mass|+1.7
+Major Seventh Machine|+1.8
+Octave Shiver|+1.8
+Turbo Lane|+1.9
+Dub Echoes|+2.0
+Snow Path|+2.0
+Bonus Stage|+2.1
+Puzzle Clock|+2.1
+Level One|+2.2
+House Acid Stab|+2.8
+Minecart Groove|+3.3
+Chase Scene|+3.4
+Boss Corridor|+3.6
+Solar Horn|-4.3
+Screaming Lead|-2.9
+Singing Lead|-2.2
+Minor Mode Lead|-2.1
+Blues Lead|-1.4
+Hands Up|-1.3
+Siren Hook|-1.1
+Diva Chop|-1.0
+Chain Reaction|-0.8
+Country Bender|-0.7
+Octave Lead|-0.6
+Slide Guitar|-0.6
+Festival Riff|+0.5
+Space Glider|+0.5
+Octave Flip|+0.8
+Chip Champion|+1.1
+Steel Slide|+1.1
+Wide Acid Lead|+1.1
+Glide Hook|+1.1
+Acid Fifths|+1.3
+Acid Siren|+1.5
+Nylon Lead|+1.9
+Sad Wire|+2.0
+Nylon Harmonic Lead|+2.4
+Slow Burn|+2.6
+Low Hollow|+3.1
+Goa Soloist|+3.1
+Flute Lead|+6.8
+Air Columns|-7.0
+Reed Mist|-6.6
+Velvet Section|-4.3
+Ensemble Machine|-4.3
+Tidal Section|-4.2
+Swelling Section|-2.6
+Low Sun|-2.0
+Violet Sky|-1.0
+Dusk|-0.9
+Deep House Haze|-0.8
+Glass Choir|-0.6
+Noise Ocean|+0.7
+Glacier Steps|+0.7
+Chord Tide|+0.8
+Morning Veil|+1.0
+Nylon Cloud|+2.0
+Twelve String Bed|+2.5
+Harmonics Halo|+6.0
+Hip Hop Guitar Loop|-3.8
+Lo-fi Guitar Loop|-3.8
+Fingerpicked Nylon|-2.4
+Stacked Lead|-2.2
+Power Chord Stack|-1.7
+Celtic Harp|-1.5
+Steel Shuffle|-1.3
+Hip Hop Nylon Loop|-1.2
+Punk Downstrokes|-1.1
+Banjo Roll|-1.1
+Zither Cascade|-1.0
+Marimba Motion|-1.0
+Celestial Harp|-1.0
+Concert Harp|-1.0
+Funk Guitar Chops|-1.0
+Jungle Guitar Chop|-1.0
+Exhale Pluck|-1.0
+Muted Harp|-0.9
+Mandolin Tremolo|-0.9
+Synthwave Guitar Arp|-0.8
+FM Pluck Keys|-0.7
+Night Flight|-0.7
+Highway Lights|-0.6
+Trance Harp Arp|-0.6
+Dark Pluck|-0.5
+Ascension|+0.5
+Brass Pluck|+0.6
+Bluegrass Banjo|+0.6
+Trance Guitar Arp|+0.6
+Pinball|+0.6
+Deep House Guitar|+0.7
+Echo Nylon|+0.7
+Nylon Reverb Wash|+0.8
+Moonrise|+0.8
+Harmonics Arp|+0.8
+Bright Steel Strum|+0.9
+Classical Hall Nylon|+0.9
+Night Bus Echo|+1.0
+Twelve String Wash|+1.0
+Drifting Nylon|+1.0
+Steel Fingerpicked|+1.0
+Silver Lining|+1.1
+Dusty Steel|+1.1
+DADGAD Drone|+1.2
+Blue Hour|+1.2
+Parlor Guitar|+1.3
+Flamenco Nylon|+1.3
+Steel Shimmer|+1.3
+Chord Droplets|+1.3
+Steel Near The Bridge|+1.4
+Ukulele Strum|+1.4
+Steel Guitar|+1.4
+Tropical Bounce|+1.5
+Fingerstyle Steel|+1.5
+Steel Harmonics|+1.5
+Ukulele Soft|+1.5
+Silver Steps|+1.7
+Ukulele|+1.7
+Echo Steel|+1.7
+Campfire Strum|+1.7
+Big Body Steel|+1.8
+Steel Palm Muted|+1.9
+Palm Muted Clean|+2.2
+Electric Dead Notes|+1.5
+Nylon Harmonics|+3.0
+Steel Dead Notes|+3.1
+Muted Ukulele|+3.5
+Nylon Dead Notes|+4.0
+Post Rock Arp|+7.0
+Harmonics Rain|-2.4
+Banjo Rain|-2.4
+Guitar Rain|-1.5
+Section Ascent|-1.4
+Big Blast|-1.2
+Noise Fall|-1.1
+Tine Spiral|-1.0
+Steel Strike|-1.0
+Resonant Piano Drone|-1.0
+Reverse Tines|-1.0
+Cinema Impact|-0.8
+Reverse Swell|-0.5
+Down Shifter|-0.5
+Photon Shot|+0.7
+Steel Shimmer Drone|+1.2
+Air Uplifter|+1.3
+Twelve String Drone|+1.6
+Laser Zap|+1.7
+Laser Climb|+2.6
+Box Alarm|+3.8
+Cartridge Kick|+4.0
+Euphoria Vox|-4.3
+Siren Song|-3.7
+Vocal Hook|-3.7
+Soul Hum|-3.2
+Aria|-2.8
+Ooh Lead|-2.8
+Tenor Lead|-2.6
+Ah Arp|-1.4
+Choir Gate|-1.2
+Ghost Choir|-1.1
+Yoi Bass|-1.0
+Vowel Run|-0.9
+Bass Choir|-0.9
+Jaw Harp|-0.8
+Talking Synth|-0.7
+Requiem|-0.7
+Ooh Pulse|-0.5
+FM Arp|-1.3
+Digital Glass Piano|-0.9
+FM Ballad Piano|-0.7
+Sunset FM Piano|-0.6
+Bright Pop Keys|-0.5
+Garage Piano|+0.5
+Shimmer Piano|+0.5
+Trap Felt|+0.1
+Lo-fi Grand|+1.1
+Jungle Piano|+0.4
+Dark Upright|+0.4
+Grand Close Mics|+1.2
+Dub Piano|+0.6
+Dusty Upright|+0.8
+Hall of Keys|+1.5
+Lo-fi Upright|+1.6
+Cinematic Grand|+1.7
+Memory Piano|+2.0
+Tack Piano|+1.5
+Honky-Tonk|+1.6
+Frozen Felt|+2.3
+Toy Grand|+1.7
+Upright Back Mics|+2.4
+Piano Pad|+2.5
+Upright Panel Off|+2.7
+Upright Across Room|+2.8
+Upright Piano|+2.9
+Upright Open Top|+3.0
+Felt Across Room|+2.4
+Intimate Felt|+2.4
+Rainy Felt|+2.4
+Distant Felt|+2.8
+Cinematic Felt|+3.5
+Study Felt|+2.9
+Felt Piano|+2.9
+Felt Close Mics|+4.1

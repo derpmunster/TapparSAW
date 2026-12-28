@@ -384,6 +384,9 @@ public:
     void wait(uint32_t newAge) { active = parked = true; released = orphan = false; age = newAge; } // held, for the pattern to use
     void release() { released = true; orphan = false; amp.stage = env.stage = 2; }
     bool releasing() const { return released || leavingOf > 0; }
+    // What a pattern plays in this voice now (1.22), for the piano roll: false between two notes. `plays` counts the notes it has begun.
+    uint32_t plays = 0;
+    bool patternNow(float& cents, float& gain, bool& tied) const { cents = cur.pitchCents + seqTarget; gain = seqVel; tied = sliding; return active && !parked && !releasing() && amp.stage != 2; }
     int stepNow(int len) const { return active && !parked && seqPlaying && !releasing() && seqAt >= 0 ? (int)(seqAt % len) : -1; } // the step of the pattern that it plays, or -1
     float filterNow() const { return active && !parked ? cutoffNow : 0; } // where its filter is, in Hz, or 0 while it is silent
     bool young() const { return lived < .05f || (!released && amp.stage == 0); } // still on its way up
@@ -578,11 +581,11 @@ private:
             seqAt = at; seqPart = 0; seqRolls = s.on && !s.same ? p.strokes() : 1;
             if (tied && s.same) {} else if (s.on) {
                 seqTarget = held ? pick(*held, p, s, at % len, len) : 100.f * s.semi; sliding = tied; seqVel = .25f + .9375f * s.vel; accent = 1 + (s.vel - .8f) * 2;
-                if (!tied) { amp.stage = env.stage = 0; struck = true; }
+                ++plays; if (!tied) { amp.stage = env.stage = 0; struck = true; }
             } else amp.stage = env.stage = 2;
         } else if (held && (at == 0 || (p.clean && !known)) && s.on && (int)p.v[SeqKeys] < 3 && held->n > 1 && newest(*held) > known && seqPos - at < .03 * p.bpm / 60 * kPerBeat[(int)p.v[SeqRate]]) {
             turning = false; sliding = false; seqTarget = pick(*held, p, s, 0, len); // fingers never land together: the chord's first note settles within 30 ms. In Legato a new chord takes a step that has just begun in the same way (1.17), or its first note came twice
-        } else if (const int part = std::min(seqRolls - 1, (int)(frac / length * seqRolls)); part > seqPart) { seqPart = part; sliding = false; amp.stage = env.stage = 0; struck = true; } // a roll: struck again within its step
+        } else if (const int part = std::min(seqRolls - 1, (int)(frac / length * seqRolls)); part > seqPart) { ++plays; seqPart = part; sliding = false; amp.stage = env.stage = 0; struck = true; } // a roll: struck again within its step
         else if (s.on && !(next.on && next.slide && seqPart == seqRolls - 1) && (frac - length * seqPart / seqRolls) * seqRolls > length * p.v[SeqGate] * .01) amp.stage = env.stage = 2;
         seqPos += n * p.bpm / 60 * kPerBeat[(int)p.v[SeqRate]] / p.sr;
     }

@@ -1,0 +1,3 @@
+=Gearbox|/home/user/less-noise-wav/gearbox-0.wav;/home/user/less-noise-wav/gearbox-1.wav|A bass on one note|Less hiss above 2 kHz|1.21.0;Less noise
+=Hoover Dive|/home/user/less-noise-wav/hoover-dive-0.wav;/home/user/less-noise-wav/hoover-dive-1.wav|A bass on one note|Less hiss above 2 kHz|1.21.0;Less noise
+=Snarl Steps|/home/user/less-noise-wav/snarl-steps-0.wav;/home/user/less-noise-wav/snarl-steps-1.wav|Its own sequence, one key held|Less hiss above 2 kHz|1.21.0;Less noise

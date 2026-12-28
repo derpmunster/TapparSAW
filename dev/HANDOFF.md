@@ -2,7 +2,7 @@
 
 Read this first. It has how releases, builds and tests work here, and what 1.17 changed so far. How each older version came about, 1.4 to 1.16, is in `dev/HISTORY.md`, word for word as it was written then. The diaries with everything measured: `dev/LEDGER-113.md` (guitars), `dev/LEDGER-116.md` (guitars, basses, pianos), `dev/LEDGER-117.md` (1.17); the guitar engine: `dev/GUITAR.md`.
 
-**Now**: 1.20.0 is published (2026-12-27, tag `v1.20.0`, commit 1469fa1), after the owner ticked every box of the test by hand in the real FL Studio. Work goes on in the same branch, `tapparsaw-1.17` (its name stays). 1.19.0 was only ever a draft that the owner chose to skip; 1.20.0 holds all of it. 1.18.0 and 1.17.0 came out on 2026-12-25 (86eef0a, 0dbcc4f).
+**Now**: 1.21.0 is published (2026-12-28, tag `v1.21.0`, commit 6472b93), after the owner tested it in the real FL Studio. 1.20.0 came out on 2026-12-27 (1469fa1). Work goes on in the same branch, `tapparsaw-1.17` (its name stays). 1.19.0 was only ever a draft that the owner chose to skip; 1.20.0 holds all of it. 1.18.0 and 1.17.0 came out on 2026-12-25 (86eef0a, 0dbcc4f).
 
 ## Where to read about what
 Search `dev/HISTORY.md` for the words on the right.
@@ -196,7 +196,7 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
-## 1.21.0 (draft, 2026-12-28)
+## 1.21.0 (published 2026-12-28)
 
 Three icons in the Browser for a sequence, an arpeggio and a phrase of Axechops, each with its own choice in the menu, and Chime at 0 on 27 realistic pianos (dev/LEDGER-117.md, last part). **Cutoff reaches Morph's body** (`Synth::home`, ledger "Cutoff reaches Morph's body"): approved by the owner 2026-12-28. **Later, on the owner's word only**: a small automation section (a knob from low to high over so many bars) in place of phrases that move a knob, both only thought through (same part of the ledger). The reel is `tools/site_121.txt`, the guide's new text `dev/run-117/guide-121.md` (in the online guide and the PDF).
 

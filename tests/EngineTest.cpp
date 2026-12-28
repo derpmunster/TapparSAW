@@ -17,6 +17,7 @@
 #include <sys/resource.h>
 #endif
 #include "../engine/ChopMidi.h"
+#include "../engine/PatternNotes.h"
 #include "../engine/Files.h"
 #include "../engine/Cycle.h"
 #include "../engine/Controllers.h"
@@ -1295,6 +1296,15 @@ int main(int argc, char** argv) {
         int perfStrings[16], perfN = 0, perfKinds[8] = {};
         auto phrase = [&](const char* name, float strum, int keyNote) { Rig r; r.plain(); r.set(InsModel, (float)MSteel); r.set(ARel, 4000); for (int k = 0; k < 6; ++k) r.s.set(Ins1 + k, kModels[MSteel].def[k]); r.s.set(Ins6, strum);
             ChopSettings c; c.on = 1; for (int i = 0; i < kNumChops; ++i) if (!std::strcmp(kChops[i].name, name)) c.chop = i; r.s.setChops(c); r.s.setTempo(120); VoiceInput v = Rig::note(keyNote, .6f); v.velocity = .7f; r.s.noteOn(v); r.run(1440); r.run(3360); perfN = r.s.performedStrings(perfStrings); r.run(14400); return r.L; };
+        { // a pattern as notes for the piano roll and MIDI files (1.22): what the synth plays, for as long as it takes to come round
+            auto written = [](const char* steps, std::vector<int> keys, std::vector<std::pair<int, float>> set) { auto i = std::make_unique<Instrument>(); i->loadPreset(0); Step s[kSeqSteps]; parsePattern(steps, s); for (int k = 0; k < kSeqSteps; ++k) i->synth.setStep(k, s[k]);
+                for (auto [p, v] : set) i->synth.set(p, toNorm(p, v)); return patternNotes(i->save(), keys, 128); };
+            auto is = [](const ChopEvent& e, double at, double len, int note) { return std::fabs(e.at - at) < .011 && std::fabs(e.len - len) < .022 && e.note == note; };
+            const auto line = written("0! . 12 12~ 7~ . 0- .", {45}, {{SeqRate, 3}, {SeqSteps, 8}, {SeqGate, 50}, {VMode, 0}}); // a rest, a note held over two steps, a slide, a soft step: two beats, so a bar holds it twice
+            check(line.beats == 4 && line.notes.size() == 8 && is(line.notes[0], 0, .125, 45) && is(line.notes[1], .5, .5, 57) && is(line.notes[2], 1, .125, 52) && is(line.notes[3], 1.5, .125, 45) && is(line.notes[4], 2, .125, 45) && line.notes[0].vel > line.notes[2].vel && line.notes[3].vel < line.notes[2].vel, "a sequence becomes notes: rests, ties, slides and accents as they play");
+            const auto swung = written("0 0 0 0", {45, 52}, {{SeqRate, 3}, {SeqSteps, 4}, {SeqGate, 50}, {SeqSwing, 40}, {VMode, 0}}); check(swung.notes.size() == 32 && is(swung.notes[0], 0, .175, 45) && is(swung.notes[1], 0, .175, 52) && is(swung.notes[2], .35, .075, 45), "with its swing, once for every held key");
+            const auto arp = written("0 0 0 0", {57, 60, 64}, {{SeqMode, 1}, {SeqRate, 3}, {SeqSteps, 4}, {SeqGate, 50}, {ArpOrder, ArpUp}, {ArpOctaves, 1}, {VMode, 0}}); check(arp.notes.size() >= 48 && is(arp.notes[0], 0, .125, 57) && is(arp.notes[1], .25, .125, 60) && is(arp.notes[2], .5, .125, 64) && is(arp.notes[3], .75, .125, 57), "an arpeggio becomes the keys in turn");
+            const auto keyed = written("0 . . . -4 . . .", {57}, {{SeqRate, 3}, {SeqSteps, 8}, {SeqGate, 50}, {VMode, 0}, {O1Stack, kKeyStacks}}); check(keyed.chords && keyed.notes.size() == 16 && keyed.notes[1].note == 60 && keyed.notes[4].note == 53 && keyed.notes[5].note == 57, "chords that follow the key are written out, each with its own third"); }
         // a guitar performance (1.12): a Rock phrase plays its written strings (a power chord on the three low strings, open E in the key of E), and each kind of event decodes
         phrase("Granite Chords", .5f, 52); bool perfLow = perfN == 3; for (int i = 0; i < perfN; ++i) perfLow &= perfStrings[i] >= 1 && perfStrings[i] <= 3;
         const Buf ptight = phrase("Ascent Chords", 0, 57), pspread = phrase("Ascent Chords", .8f, 57); const int voiced = perfN; // its first chord is written as C4 E4 A4; since 1.16 a guitarist's hand takes it as a grip over the strings

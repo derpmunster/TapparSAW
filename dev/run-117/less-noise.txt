@@ -1,0 +1,9 @@
+Gearbox@before|MGrain=0.35
+Gearbox@less|MGrain=0.12
+Hoover Dive@before|Volume+=0
+Hoover Dive@less|MGrain=0.12
+Snarl Steps@before|Volume+=0
+Snarl Steps@less|MGrain=0.12
+Init@Short Thump|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1000|Reso=0|FEnv=0|FAtt=0|FDec=60|FSus=0|FRel=50|PEnv=17|FKey=0|AAtt=0|ADec=190|ASus=0|ARel=60|VMode=1|DistType=4|DistDrive=.5|DistMix=.5|LowEnd=.15
+Init@Soft Hat|Volume=-6|O1Level=0|NoiseLevel=1|FType=1|Cutoff=8000|Reso=.05|HiPass=4500|FEnv=0|FKey=0|AAtt=0|ADec=45|ASus=0|ARel=30|RvMix=0
+Init@Thump|Volume=-4|O1Level=0|O2Wave=3|O2Oct=2|O2Level=1|FType=1|Cutoff=1100|Reso=0|FEnv=0|FAtt=0|FDec=60|FSus=0|FRel=60|PEnv=17|FKey=0|AAtt=0|ADec=370|ASus=0|ARel=100|VMode=1|DistType=4|DistDrive=.55|DistMix=.55|LowEnd=.2

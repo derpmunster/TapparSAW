@@ -37,8 +37,13 @@ def place(x, pan, beat):  # -1 left to 1 right, or (middle, how far it swings, b
 def lufs(x):  # BS.1770 with its gate
     k = kw(x); n = int(.4 * SR); e = np.array([(k[i:i + n] ** 2).mean(0).sum() for i in range(0, len(k) - n, n // 4)]); l = -.691 + db(e); r = -.691 + db(e[l > -70].mean()) - 10; return -.691 + db(e[l > r].mean())
 def bars(x): a = np.abs(x).max(1); k = len(a) // BARS; return a[:k * BARS].reshape(BARS, k).max(1)
+def names_right(changes, page):  # what the page says plays must be what plays (1.24: nine basses that said FM Bass had the number of FM Bell)
+    t = open('engine/Params.h', encoding='utf-8').read(); names = re.findall(r'"([^"]*)"', re.sub(r'//.*', '', t.split('kInstruments[] = {')[1].split('};')[0])); rows = {l.split('|')[0]: l for l in open(changes, encoding='utf-8')}
+    for l in open(page, encoding='utf-8'):
+        n, *f = l.rstrip('\n').split('|'); row = rows.get('Init@' + n.lstrip('+*')); m = row and re.search(r'\|InsModel=(\d+)', row)
+        if m and len(f) > 2 and any(x in f[2] for x in names[1:]) and (int(m[1]) >= len(names) or names[int(m[1])] not in f[2]): sys.exit(f'{n}: the page says "{f[2]}", but instrument {m[1]} is {names[int(m[1])] if int(m[1]) < len(names) else "none"}')
 if __name__ == '__main__':
-    page, rid, title, about, changes, texts = sys.argv[1:7]; player(); rows = [l.rstrip('\n').split('|') for l in open(texts, encoding='utf-8') if '|' in l and l[0] != '#']
+    page, rid, title, about, changes, texts = sys.argv[1:7]; names_right(changes, texts); player(); rows = [l.rstrip('\n').split('|') for l in open(texts, encoding='utf-8') if '|' in l and l[0] != '#']
     os.makedirs(f'{page}/audio/{rid}', exist_ok=True); shutil.copy(f'{here}/index.html', f'{page}/index.html'); out = []
     with tempfile.TemporaryDirectory() as tmp:
         lone = lambda n: 'Init@' + n[1:] if n[0] == '+' else n[1:] + '@new'  # what a sound without a now plays

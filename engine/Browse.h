@@ -65,7 +65,7 @@ inline const OtherWord kOtherWords[] = {
     {"303", "acid"}, {"tb303", "acid"}, {"dnb", "drum & bass"}, {"d&b", "drum & bass"}, {"bassline", "bass"}, {"psytrance", "psy"}, {"gabber", "hardstyle"}, {"hardcore", "hardstyle"},
     {"80s", "synthwave"}, {"eighties", "synthwave"}, {"retro", "synthwave"}, {"chiptune", "chip"}, {"8bit", "chip"}, {"16bit", "chip"}, {"game", "chip"}, {"video", "chip"}, {"console", "chip"}, {"lounge", "chillout"}, {"downtempo", "chillout"},
     {"atmos", "ambient"}, {"soundscape", "ambient"}, {"texture", "ambient"}, {"film", "cinematic"}, {"orchestra", "cinematic"},
-    {"vocal", "voice"}, {"vox", "voice"}, {"singer", "voice"}, {"rhodes", "tine piano"}, {"wurli", "reed piano"}, {"dx7", "fm"}, {"hammond", "organ"}, {"clavi", "clav"}, {"keyboard", "keys"},
+    {"vocal", "voice"}, {"vox", "voice"}, {"singer", "voice"}, {"rhodes", "tine piano"}, {"wurli", "reed piano"}, {"dx7", "fm"}, {"d50", "digital"}, {"jd800", "digital"}, {"ppg", "wavetable"}, {"hammond", "organ"}, {"clavi", "clav"}, {"keyboard", "keys"},
     {"detune", "supersaw"}, {"unison", "supersaw"}, {"pump", "sidechain"}, {"sidechain", "pumping"}, {"90s", "rave"}, {"distort", "dirty"}, {"overdr", "dirty"}, {"effect", "fx"}, {"sfx", "fx"}, {"uplifter", "riser"}, {"sequencer", "sequence"}, {"pattern", "sequence"}, {"axechop", "lick"}, {"analogue", "analog"}, {"vintage", "analog"}, {"moog", "analog"}, {"minimoog", "analog"}, {"juno", "analog"}, {"jupiter", "analog"}, {"polysix", "analog"}, {"ms20", "analog"}, {"sh101", "analog"}, {"harbour", "harbor"}, {"parlour", "parlor"}};
 // What was typed, word by word. Every word must be found, in any order. A word in the plural finds the singular ("pads", "basses"), unless it is one of our own ("strings"),
 // blanks and hyphens make no difference ("hip-hop", "hiphop", "supersaw"), and "and" may stand for "&" or be left out. Until 1.17 all of these found nothing.
@@ -170,7 +170,10 @@ inline const std::string& builtInWords(int preset) {
             if (const int k = (int)at(InsModel)) { // the groups of real instruments say less than the instrument
                 add(kInstruments[k]);
                 if (k <= 6) add(k <= 3 ? "electric piano, e-piano" : "acoustic piano"); else if (k == 7 || k == 8 || k == 25 || k == 26) add("acoustic guitar"); else if (k >= 27 && k <= 29) add("electric guitar"); else if (k == 33) add("electric bass");
+                if (k >= 34 && p.sub) add(p.sub); // the FM instruments are synths too (1.24)
             } else if (p.sub) add(p.sub);
+            if (at(O1Wave) == 5 || at(O2Wave) == 6 || at(O3Wave) == 6) add("wavetable"); // 1.24
+            if (p.morph >= 55 && p.morph <= 57) add("orchestra hit");
             if (at(SeqMode) > 0) add("arpeggio, arpeggiator"); else if (p.sequence && !*p.pattern) add("lick, riff"); // it opens with a phrase of its own name
             if (const float k = at(VMode); k > 0) add(k > 1 ? "mono, legato" : "mono");
             if (at(Glide) > 0) add("glide, portamento");

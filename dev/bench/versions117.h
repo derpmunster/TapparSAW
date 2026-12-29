@@ -37,7 +37,8 @@ inline void put(engine::Synth& s, const std::string& version) { auto c = all().f
         if (x.p == Kind) continue;
         else if (x.p == Home) open = true;
         else if (x.p == Phrase) { engine::ChopSettings c; c.on = 1; c.chop = -1; for (int i = 0; i < engine::kNumChops; ++i) if (x.text == engine::kChops[i].name) c.chop = i; if (c.chop < 0) { fprintf(stderr, "no phrase %s\n", x.text.c_str()); std::exit(1); } s.setChops(c); }
-        else if (x.p >= 0) s.set(x.p, engine::toNorm(x.p, x.add ? engine::toReal(x.p, s.get(x.p)) + x.v : x.v));
+        else if (x.p >= 0) { const float v = x.add ? engine::toReal(x.p, s.get(x.p)) + x.v : x.v; const engine::ParamInfo& i = engine::kParams[x.p]; // a choice past the end of its list would quietly be the last one (1.24)
+            if (i.kind == engine::Kind::Choice && (v < i.lo || v > i.hi)) { fprintf(stderr, "%s: %s has no choice %g, the last is %g\n", version.c_str(), i.id, v, i.hi); std::exit(1); } s.set(x.p, engine::toNorm(x.p, v)); }
         else if (x.p == Pattern) { engine::Step steps[engine::kSeqSteps]; engine::parsePattern(x.text.c_str(), steps); for (int i = 0; i < engine::kSeqSteps; ++i) s.setStep(i, steps[i]); }
         else if (x.p == OwnWave) { for (int o = 0; o < 2; ++o) s.waves[o].set(engine::presetWave((int)x.v)); }
         else if (x.p == OwnMorph) s.imprint.set(engine::builtInImprint((int)x.v - 1));

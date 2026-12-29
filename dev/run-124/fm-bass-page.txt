@@ -1,0 +1,12 @@
+Hollow Point Bass|pop bass|Hollow and round, with a knock at the front|The version you approved plays FM Bell. The other one plays FM Bass with the same settings|As approved;With FM Bass
+Solid State Bass|house bass two|Firm and reedy, for house|The version you approved plays FM Bell. The other one plays FM Bass with the same settings|As approved;With FM Bass
+Rubber Hammer|electro roots|Metal under the hammer, funky and short|The version you approved plays FM Bell. The other one plays FM Bass with the same settings|As approved;With FM Bass
++Boardwalk Bass|pop bass|A bright pop bass with a snap|FM Bass: Bite 62 %, Color 45 %, Snap 75 %
++Glass Floor Bass|house bass one|Round and deep, with a clean front|FM Bass: Color 12 %, a sub under it
++Late Train Bass|wave bass|Hollow, wide and a little sad|FM Bass: Color 30 %, chorus
++Reed Engine|bass techno|A dry, reedy bass for a rolling line|FM Bass: Color 62 %, short
++Tin Soldier Bass|electro roots|Metal on top, saw underneath|FM Bass: Color 88 %, a saw with it
++Clockwork Donk|house bass two|A short wooden donk, for the offbeat|FM Bass: Snap 100 %, Decay 15 %
++Growl Cabinet|techno held|A long growl that opens and closes|FM Bass: Dirt 70 %, LFO 2 on the filter
++Knuckle Funk|bass funk|Percussive and dry, all knuckles|FM Bass: Snap 85 %, short filter
++Diver Sequence|one steps|A rolling line from one key|FM Bass in the Sequencer

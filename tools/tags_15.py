@@ -152,6 +152,9 @@ for name, new in riffs_116.OLDER.items():
 import tags_123  # 1.23: the analog sounds
 for name, t in tags_123.TAGS.items():
     st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
+import tags_124  # 1.24: the digital sounds
+for name, t in tags_124.TAGS.items():
+    st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
 
 def presets(path):
     s = open(path, encoding="utf-8").read()

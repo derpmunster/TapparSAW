@@ -7,8 +7,8 @@ from analog_123 import fx, LOW, o1, o2, o3, flt, amp, cho, vib, seq, arp, ring, 
 A.G.clear(); G = A.G
 WIDE = fx(.26, 3.4, .75, .14); AIRY = fx(.22, 2.4, .7, .18); SHORT = fx(.16, 1.5, .55, .12)
 def ins(m, v): return {'InsModel': m, **{f'Ins{i + 1}': x for i, x in enumerate(v)}, 'O1Voices': 1, 'O1Mix': 0, 'O1Detune': 0, 'O1Level': .8}
-def bass(bite, color, snap, dirt=.1, decay=.45, rel=.2): return ins(35, (bite, color, snap, dirt, decay, rel))
-def bell(bright, color, strike, shimmer=.4, decay=.5, rel=.6): return ins(36, (bright, color, strike, shimmer, decay, rel))
+def bass(bite, color, snap, dirt=.1, decay=.45, rel=.2): return ins(34, (bite, color, snap, dirt, decay, rel))
+def bell(bright, color, strike, shimmer=.4, decay=.5, rel=.6): return ins(35, (bright, color, strike, shimmer, decay, rel))
 HELD = amp(0, 2000, 1, 120)
 T = 'Opening Pulses Peak Tear Vowels Pipes Hollow Bells Glass Folds Clang Mosaic'.split()
 def tab(n, row, pos, env=0, step=0, l=.6, v=1, d=.1, oct=None, **k): return {f'O{n}Wave': 5 if n == 1 else 6, f'O{n}Table': T.index(row), f'O{n}Pos': pos, f'O{n}PosEnv': env, f'O{n}Step': step, f'O{n}Level': l, f'O{n}Voices': v, f'O{n}Detune': d if v > 1 else 0, f'O{n}Mix': .6 if v > 1 else 0, f'O{n}Width': 1, **({} if oct is None else {f'O{n}Oct': oct}), **k}

@@ -132,7 +132,7 @@ private:
     bool tall = false; float more() const { return tall ? (float)LIST : 0.f; } float foot() const { return kPage + more(); } float low() const { return H + more(); } // where the strip under the pages begins, and the window's end without the keyboard
     void layout() {
         const float e = more(); kPitchH = 160 + e * .8f; kVelH = 44 + e * .2f; page = {0, kTop, W, foot() - kTop}; plot = {kLeft, 120, kRight - kLeft, 320 + e}; grid = {72, 166, 1032, kPitchH + kVelH + 2 * kRowH}; map = {56, 120, kRight - 56, 176 + e}; kChRows = 13 + (int)(e / kChRow);
-        ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder(); soft = shownFilter() == 0; laidModel = model(); laidAcid = acid(); for (int o = 1; o < kOscs; ++o) laidPulse[o] = pulsed(o);
+        ctls.clear(); secs.clear(); shownOrder = ins.synth.fxOrder(); soft = shownFilter() == 0; laidModel = model(); laidAcid = acid(); laidCross = crossed(); for (int o = 1; o < kOscs; ++o) laidPulse[o] = pulsed(o);
         auto add = [&](int p, Type t, Box b, int view, const wchar_t* label = nullptr) { ctls.push_back({p, t, b, view, label}); };
         auto fits = [&](int p) { return kParams[p].kind == Kind::Choice ? Select : Knob; };
         header(); strip(add); synthPage(add, fits); fxPage(add, fits); homeLayout(add);
@@ -151,8 +151,8 @@ private:
         chopLayout(); arpLaid = ins.synth.get(SeqMode) > .5f;
         if (chopPage) add(Variance, Knob, {kRight - 84, 392 + e, 84, 104}, VSeq); // 1.16
         else {
-            add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq); float x = grid.x; auto put = [&](int p, float w) { add(p, fits(p), {x, 428 + e, w, 68}, VSeq, p == SeqSteps ? L"Steps" : nullptr); x += w + 36; }; // Length is Shape's, for the notes (1.22)
-            if (arpLaid) for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, ArpOrder, ArpOctaves, ArpRepeat, ArpHold, SeqFill}) put(p, p == ArpOrder ? 112.f : 78.f);
+            add(SeqSteps, Ruler, {grid.x, grid.y - 20, grid.w, 19}, VSeq); float x = grid.x; auto put = [&](int p, float w) { add(p, fits(p), {x, 428 + e, w, 68}, VSeq, p == SeqSteps ? L"Steps" : nullptr); x += w + (arpLaid ? 24 : 36); }; // Length is Shape's, for the notes (1.22)
+            if (arpLaid) for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, ArpOrder, ArpOctaves, ArpRepeat, ArpRotate, ArpHold, SeqFill}) put(p, p == ArpOrder ? 112.f : 78.f);
             else for (int p : {SeqRate, SeqSteps, SeqGate, SeqSwing, SeqKeys, SeqFit, SeqFill}) put(p, p == SeqKeys ? 112.f : 78.f);
         }
 
@@ -191,15 +191,16 @@ private:
         const float y1 = 74, y2 = 282, row1 = 330, row2 = 416;
         for (int o = 0; o < kOscs; ++o) {
             static const char* titles[kOscs] = {"Osc 1", "Osc 2", "Osc 3"}; const OscParams& q = kOsc[o]; const float ox = 16 + 368.f * o; const int m = o ? 0 : model();
-            secs.push_back({m ? "Instrument" : titles[o], {ox, y1, 352, 198}, -1, VSynth, false, o}); const bool piano = m && familyOf(m) == FamPiano; waveBox[o] = {ox, y1 + 34, 352, piano ? 60.f : 86.f}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 288, y1 + 6, 64, 22}; add(q.wave, Select, Box{ox + (m ? 88.f : 56.f), y1 + 6, 128, 22}, VSynth, nullptr);
+            secs.push_back({m ? "Instrument" : titles[o], {ox, y1, 352, 198}, -1, VSynth, false, o}); const bool piano = m && familyOf(m) == FamPiano; waveBox[o] = {ox, y1 + 34, 352, piano || (o == 1 && laidCross) ? 60.f : 86.f}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 288, y1 + 6, 64, 22}; add(q.wave, Select, Box{ox + (m ? 88.f : 56.f), y1 + 6, 128, 22}, VSynth, nullptr);
             if (m && familyOf(m) == FamGuitar && Guitar::kind(m).strings == 6) add(Tuning, Select, Box{ox + 256, y1 + 6, 96, 22}, VSynth, nullptr);
             if (piano) { add(Mics, Select, Box{ox + 228, y1 + 6, 124, 22}, VSynth, nullptr); add(Ring, Mini, Box{ox, y1 + 98, 352, 22}, VSynth, nullptr); } // 1.16, 1.19
+            if (o == 1) { add(CrossMode, Select, Box{ox + 188, y1 + 6, 96, 22}, VSynth, nullptr); if (laidCross) { add(CrossAmt, Mini, Box{ox, y1 + 98, 172, 22}, VSynth, nullptr); add(CrossEnv, Bend, Box{ox + 180, y1 + 98, 172, 22}, VSynth, nullptr); } } // 1.23
             const int ps[3][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.pan, q.sep}, {q.oct, q.semi, q.fine, o && laidPulse[o] ? q.pw : q.detune, q.level, q.voices, q.pan, q.sep}, {q.oct, Ins1, Ins2, Ins3, q.level, Ins4, Ins5, Ins6}};
             float at[9], sum = 0; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; at[i] = !m ? 44.f : std::max(38.f, type::width(p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : piano && p == q.oct ? L"Oct" : wideText(kParams[p].label), type::Body) + 4); sum += at[i]; } // an instrument's knobs have longer names: each gets the room its name needs
             float x = ox; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; const float w = at[i] + std::max(0.f, kColW - sum) / 8; add(p, fits(p), Box{x, 206, w, 64}, VSynth, p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : piano && p == q.oct ? L"Oct" : nullptr); x += w; } // a piano's names are long: "Octave Hardness" read as one (1.22)
         }
         secs.push_back({"Filter", {16, y2, 356, 218}, -1}); add(FType, Select, Box{16, 316, 136, 24}, VSynth, nullptr); add(FDriveType, Select, Box{260, y2 + 6, 112, 22}, VSynth, nullptr); add(Cutoff, Big, Box{16, 344, 136, 140}, VSynth, nullptr);
-        { int i = 0; for (int p : {Reso, FDrive, HiPass, FLfo, FEnv, FKey, VelFilter, LFilter}) { add(p, fits(p), Box{160 + 53.f * (i % 4), i < 4 ? row1 : row2, 53, 68}, VSynth, p == LFilter ? L"LFO amt" : p == VelFilter && acid() ? L"Accent" : nullptr); ++i; } }
+        { int i = 0; for (int p : {Reso, FDrive, FFeed, HiPass, HpReso, FEnv, FKey, VelFilter, LFilter, FLfo}) { add(p, fits(p), Box{152 + 44.f * (i % 5), i < 5 ? row1 : row2, 44, 68}, VSynth, p == LFilter ? L"LFO amt" : p == VelFilter && acid() ? L"Accent" : nullptr); ++i; } }
         auto group = [&](const char* t, float x, float y, float w) { secs.push_back({t, {x, y, w, 218}, -1, VSynth, y == y2}); };
         auto env = [&](const char* t, float x, float y, float h, int first) {
             group(t, x, y, 144); for (int i = 0; i < 4; ++i) add(first + i, Slider, Box{x + 36.f * i, y + 34, 36, h}, VSynth, nullptr); for (int i = 0; i < 2; ++i) add((first == FAtt ? FAttC : AAttC) + i, Bend, Box{x, y + h + 42 + 24.f * i, 144, 22}, VSynth, nullptr); };
@@ -284,7 +285,7 @@ private:
     }
 
     int shownFilter() const { return (int)toReal(DlFilter, ins.synth.get(DlFilter)); }
-    bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid || model() != laidModel || acid() != laidAcid || pulsed(1) != laidPulse[1] || pulsed(2) != laidPulse[2]; } // the layout no longer fits the settings
+    bool moved() const { return ins.synth.fxOrder() != shownOrder || (shownFilter() == 0) != soft || (ins.synth.get(SeqMode) > .5f) != arpLaid || model() != laidModel || acid() != laidAcid || crossed() != laidCross || pulsed(1) != laidPulse[1] || pulsed(2) != laidPulse[2]; } // the layout no longer fits the settings
     bool acid() const { return (int)toReal(FType, ins.synth.get(FType)) == Filter::Acid24; } // there the Velocity knob is a 303's Accent (1.17)
     void reorder() { if (moved()) relayout(); } // at once, so the next click lands where it looks
     void relayout() {
@@ -663,7 +664,7 @@ private:
     static int shownAt(int p, int place) { return isTarget(p) ? kTargetOrder[place].target : !isSync(p) || !place ? place : place == 1 ? kNumSyncs - 1 : place - 1; }
     // What LFO 2 and 3 can move, by kind (1.22): pitch, filter, loudness and place, oscillators, effects, movement. It is saved in the order of `Target`.
     struct Place { int target, group; }; static bool isTarget(int p) { return p == L2To || p == L2To2 || p == L3To || p == L3To2; } static int groupOf(int place) { return kTargetOrder[place].group; }
-    static constexpr Place kTargetOrder[kNumTargets] = {{TOff, 0}, {TCutoff, 1}, {TReso, 1}, {TDrive, 1}, {THiPass, 1}, {TOutput, 2}, {TVolume, 2}, {TPan, 2}, {TPitch, 3}, {TPitch2, 3}, {TPitch3, 3}, {TPulse, 4}, {TDetune, 4}, {TStack, 4}, {TLevel1, 4}, {TLevel2, 4}, {TLevel3, 4}, {TSub, 4}, {TNoise, 4}, {TMorph, 4},
+    static constexpr Place kTargetOrder[kNumTargets] = {{TOff, 0}, {TCutoff, 1}, {TReso, 1}, {TDrive, 1}, {THiPass, 1}, {TOutput, 2}, {TVolume, 2}, {TPan, 2}, {TPitch, 3}, {TPitch2, 3}, {TPitch3, 3}, {TPulse, 4}, {TDetune, 4}, {TStack, 4}, {TLevel1, 4}, {TLevel2, 4}, {TLevel3, 4}, {TSub, 4}, {TNoise, 4}, {TCross, 4}, {TMorph, 4},
         {TDist, 5}, {TPhase, 5}, {TChorus, 5}, {TDelay, 5}, {TReverb, 5}, {TRate1, 6}, {TRoll, 6}};
     void preset(int i) {
         i = (i + kNumPresets) % kNumPresets; snapshot(); ownFile.clear(); if (i) { kind = kPresets[i].category; heldNotes = !kPresets[i].sequence; remember(std::string("Factory/") + kPresets[i].name); } tagsNow = builtInTags(i);
@@ -2041,7 +2042,7 @@ private:
         char t[40]; formatValue(c.p, shown[c.p], t, sizeof t); const Box b = selectBox(c); std::wstring word = wideText(t); const Color ink = dim ? skin().off : skin().words;
         if (c.p == BassMono) { const bool on = shown[c.p] > .5f; fill(g, b, on ? skin().accent : hot ? skin().controlHot : skin().control); text(g, c.label, b, type::Body, on ? skin().onAccent : skin().words, StringAlignmentCenter, on ? FontStyleBold : FontStyleRegular); return; } // a switch that carries its own name
         for (int o = 0; o < kOscs; ++o) if (c.p == kOsc[o].wave) word = o == 0 && model() ? wideText(kInstruments[model()]) : superSaw(o) ? L"Super Saw" : waveName(o, (int)toReal(c.p, shown[c.p]));
-        if (c.p == FDriveType) word += L" drive"; fill(g, b, hot ? skin().controlHot : skin().control);
+        if (c.p == FDriveType) word += L" drive"; if (c.p == CrossMode && shown[c.p] < .1f) word = L"No cross"; fill(g, b, hot ? skin().controlHot : skin().control);
         if (b.w < 70) { text(g, word, {b.x - 4, b.y, b.w + 8, b.h}, type::Body, ink); return; } // short words, no arrow
         text(g, fit(word, type::Body, b.w - 28), {b.x + 8, b.y, b.w - 24, b.h}, type::Body, ink, StringAlignmentNear); chevron(g, b.x + b.w - 12, b.y + b.h / 2, false, dim ? skin().off : skin().quiet);
     }
@@ -2064,7 +2065,9 @@ private:
         if (p == LPwm) return !pulse(1) && !pulse(2); if (p == NoiseHit || p == NoiseKind) return shown[NoiseLevel] <= 0 && !aims(TNoise);
         static const struct { int from, to, f; } fx[] = {{DistType, DistDrive, FxDistort}, {DistTone, DistTone, FxDistort}, {PhRate, PhFeed, FxPhaser}, {PhPan, PhPan, FxPhaser}, {ChRate, ChDepth, FxChorus}, {ChType, ChType, FxChorus}, {DlFeed, DlTone, FxDelay}, {DlRoute, DlCut, FxDelay}, {RvSize, RvDamp, FxReverb}, {RvAir, RvAir, FxReverb}, {CPush, CPush, FxComp}, {CLow, C3Gain, FxComp}};
         for (const auto& e : fx) if (p >= e.from && p <= e.to) { if (!fxLit(e.f)) return true; break; } if ((p == DlTime || p == DlFree || p == DlRes) && !fxLit(FxDelay)) return true;
-        if ((p == Reso || p == FDrive || p == FEnv || p == FKey || p == VelFilter || p == LFilter) && filterOff()) return true; if (p == FLfo) return filterOff() || shown[LFilter] <= .003f; // which LFO: it says nothing until LFO amt is up
+        if (p == CrossMode || p == CrossAmt || p == CrossEnv) return silent(1); if (p == HpReso) return offAt(HiPass, toReal(HiPass, shown[HiPass])) && !aims(THiPass);
+        if (p == ArpRotate) { int n = shown[SubLevel] > 0; for (int o = model() ? 1 : 0; o < kOscs; ++o) n += !silent(o); return n < 2; }
+        if ((p == Reso || p == FDrive || p == FFeed || p == FEnv || p == FKey || p == VelFilter || p == LFilter) && filterOff()) return true; if (p == FLfo) return filterOff() || shown[LFilter] <= .003f; // which LFO: it says nothing until LFO amt is up
         return p == LowNote ? shown[LowEnd] <= 0 : p == Variance ? !played() : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(reach(c)) || c.t == Ruler || c.t == Split) return; // those two are drawn with the steps and the bands
@@ -2232,6 +2235,7 @@ private:
     bool arpLaid = false; // the Sequencer tab shows the arpeggiator's controls
     int laidModel = 0;    // the instrument the Synth and Presets pages are laid out for (1.11)
     bool laidPulse[kOscs] = {}; bool pulsed(int o) const { return (int)toReal(kOsc[o].wave, ins.synth.get(kOsc[o].wave)) == 1; } // Osc 2 and 3 show Pulse W for a Pulse and Detune for every other wave (1.22)
+    bool laidCross = false; bool crossed() const { return ins.synth.get(CrossMode) > .1f; } // Osc 2 shows Cross's Amount and Envelope while there is one (1.23)
     bool laidAcid = false; // and whether for the Acid filter (1.17)
     std::shared_ptr<bool> alive = std::make_shared<bool>(true); // false once the host has closed the window
     bool kbShown = false; float sized = 0; /* the scale this window was last fitted to */ int kbBase = 36, kbNote = -1, kbDrag = NoDrag; float grabY = 0, grabV = 0, seenBend = 0, seenMod = 0; uint32_t seenKeys = 0, seenTempo = 0; int seenVelocity = -1; std::vector<uint32_t> taps; // the keyboard: its lowest C, the note the mouse holds

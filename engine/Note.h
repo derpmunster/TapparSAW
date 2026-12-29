@@ -28,6 +28,7 @@ template <class Get> std::string soundNote(Get&& at) { // at(p): the setting as 
         const std::string w = o ? other[(int)at(q.wave)] : first[(int)at(q.wave)]; const int n = (int)std::lround(at(q.voices)); const bool many = n > 1 && at(q.mix) > .05f; chord |= many && at(q.stack) > .5f;
         std::string s = many ? number(n) + (at(q.detune) > .03f ? " detuned " : " ") + w + "s" : article(w); const int oct = (int)std::lround(at(q.oct)) - 2;
         if (oct) s += std::abs(oct) > 1 ? oct < 0 ? " two octaves down" : " two octaves up" : oct < 0 ? " an octave down" : " an octave up";
+        if (o == 1) { static const char* const cross[] = {"", " in sync", " ringing with Osc 1's pitch", " bent by Osc 1's pitch"}; s += cross[(int)at(CrossMode)]; } // 1.23
         parts.push_back(s);
     }
     if (at(SubLevel) > .15f) parts.push_back("a sub"); if (at(NoiseLevel) > .12f) parts.push_back(at(NoiseKind) > .5f ? at(NoiseHit) > .5f ? "a burst of chip noise" : "chip noise" : at(NoiseHit) > .5f ? "a burst of noise" : "some noise"); if (at(MMode) > .5f && at(MAmount) > .1f) parts.push_back("a Morph texture");

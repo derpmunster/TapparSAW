@@ -73,6 +73,12 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Makes the noise a short burst on every key, like the breath of a hit. At 0 it is steady. Turn Noise up first",
     L"How much the highest overtones sing on after the stroke: up like a bell or an electric piano, down more natural",
     L"White hisses alike on every key. Chip, an old game machine's, follows the key up and down. Metal buzzes at the key's pitch",
+    L"Sync: tearing leads. Ring: oscillator 1 times 2, for metal and bells. Cross mod: oscillator 1 bends 2's pitch, for brass and clangs",
+    L"Sync: how far oscillator 2 runs above the note, up to four octaves. Ring and Cross mod: how much of it you hear",
+    L"The filter envelope moves the Cross amount: right for the classic sweep, left to start high and settle",
+    L"Emphasizes the hi-pass's own cutoff, before the filter. With both resonances up, a sweep sounds like a voice",
+    L"Sends the filter's output back into its input. A little thickens a bass, a lot makes it growl. It never gets out of hand",
+    L"The oscillators and the sub take turns, one for each note of the arpeggio"
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.

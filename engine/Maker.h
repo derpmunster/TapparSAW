@@ -97,12 +97,12 @@ inline Heard polish(Instrument& i, int kind, bool equalizer = true) {
 // ---------- new sounds ----------
 enum Part { POsc, PFilter, PAmp, PMove, PFx, PPattern, PMorph, PNone };
 inline Part partOf(int p) {
-    if (p <= O2Level || p == SubLevel || p == NoiseLevel || p == NoiseHit || p == NoiseKind || p == Drift || (p >= O1Voices && p <= UFollow) || (p >= O3Wave && p <= O3Pan) || (p >= O1Inv && p <= O3Inv) || p == LowEnd || p == LowNote) return POsc; // the low end goes with the waves: they decide its octave
-    if ((p >= FType && p <= FRel) || p == PEnv || p == VelFilter || p == FDriveType || p == FAttC || p == FDecC) return PFilter;
+    if (p <= O2Level || p == SubLevel || p == NoiseLevel || p == NoiseHit || p == NoiseKind || p == Drift || (p >= O1Voices && p <= UFollow) || (p >= O3Wave && p <= O3Pan) || (p >= O1Inv && p <= O3Inv) || p == LowEnd || p == LowNote || (p >= CrossMode && p <= CrossEnv)) return POsc; // the low end goes with the waves: they decide its octave
+    if ((p >= FType && p <= FRel) || p == PEnv || p == VelFilter || p == FDriveType || p == FAttC || p == FDecC || p == HpReso || p == FFeed) return PFilter;
     if ((p >= AAtt && p <= ARel) || p == Glide || p == VMode || p == AAttC || p == ADecC) return PAmp;
     if ((p >= LWave && p <= LPwm) || p == LSync || p == LFade || (p >= FLfo && p <= L3Amt2)) return PMove;
     if ((p >= DistType && p <= RvMix) || (p >= CPush && p <= C3Gain) || (p >= DistTone && p <= RvAir) || p == PhPan || p == BassMono || (p >= EOn && p <= EHiCut)) return PFx;
-    if ((p >= SeqOn && p <= SeqSwing) || p == SeqKeys || p == SeqFit || p == SeqFill || (p >= SeqMode && p <= ArpHold)) return PPattern;
+    if ((p >= SeqOn && p <= SeqSwing) || p == SeqKeys || p == SeqFit || p == SeqFill || (p >= SeqMode && p <= ArpHold) || p == ArpRotate) return PPattern;
     if ((p >= MMode && p <= MSmooth) || (p >= MBody && p <= MGrain)) return PMorph;
     return PNone; // loudness, bend range and the shape knobs
 }

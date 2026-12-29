@@ -328,7 +328,7 @@ private:
     // is a rest, its loudness is an accent, a slide ties it to the note before, and its pitch moves the note. Each key keeps
     // its own voice, silent (parked) while it waits; in Mono and Legato one note sounds and passes from key to key.
     bool arpOn() const { return !chopsOn() && norm[SeqOn] > .5f && norm[SeqMode] > .5f; }
-    struct Arp { bool was = false, running = false; double pos = 0, offAt = -1; long at = -1; int turn = 0, rep = 0, last = -1, lastSlot = -1, lastOct = 0, sounding[kVoices] = {}, sounds = 0; uint32_t sig = 0;
+    struct Arp { int solo = -1; bool was = false, running = false; double pos = 0, offAt = -1; long at = -1; int turn = 0, rep = 0, last = -1, lastSlot = -1, lastOct = 0, sounding[kVoices] = {}, sounds = 0; uint32_t sig = 0;
                  int rolls = 1, part = 0, lasts = 0, key[kVoices] = {}; float cents[kVoices] = {}; Step step; bool open = false; }; // rolls (1.17): how often this step is struck (0: the LFO has yet to say), which of its strokes sounds, and what it strikes; open: the next step slides out of it
     VoiceInput heard(int i) const { VoiceInput x = target[i]; x.pitchCents += arpCents[i]; x.gainL *= arpGain[i]; x.gainR *= arpGain[i]; x.velocity = std::min(1.f, x.velocity * arpVel[i]); if (arpOn()) x.step = 8 * (arpVel[i] - 1); return x; }
     bool arpSounds(int i) const { for (int j = 0; j < arp.sounds; ++j) if (arp.sounding[j] == i) return true; return false; }
@@ -396,7 +396,7 @@ private:
         const bool mono = (int)toReal(VMode, norm[VMode]) != 0; int newest = -1; for (int k = 0; k < kVoices; ++k) if (isKey[k] && keyDown[k] && (newest < 0 || pressed[k] > pressed[newest])) newest = k;
         for (int j = 0; j < arp.sounds; ++j) { const int k = arp.sounding[j]; if (!(isKey[k] && keyDown[k]) && voices[k].active && !voices[k].parked) voices[k].release(); } // notes of keys already let go
         for (int k = 0; k < kVoices; ++k) {
-            arpCents[k] = 0; arpGain[k] = arpVel[k] = 1; if (!isKey[k]) continue; const bool down2 = keyDown[k]; isKey[k] = keyDown[k] = false;
+            arpCents[k] = 0; arpGain[k] = arpVel[k] = 1; if (!isKey[k]) continue; voices[k].solo = -1; const bool down2 = keyDown[k]; isKey[k] = keyDown[k] = false;
             if (!down2) { if (voices[k].parked) voices[k].active = false; else voices[k].release(); continue; }
             if (mono && k != newest) { lay(k); voices[k].wait(pressed[k]); continue; }
             if (taps.load(std::memory_order_relaxed) && (!voices[k].active || voices[k].releasing())) { lay(k); voices[k].parked = true; } // its note in the pattern is over, but the key is still down (1.17): it stayed silent
@@ -414,6 +414,7 @@ private:
             const int per = kPerBeat[std::clamp((int)toReal(SeqRate, norm[SeqRate]), 0, lastOf(SeqRate))]; Step all[kSeqSteps]; for (int i = 0; i < kSeqSteps; ++i) all[i] = step(i);
             const long g = songOn ? std::lround((songAt + songLoops) * per - (arp.pos - arp.at)) : arp.at; s = filled(all, len, arp.at, g, per, every); next = filled(all, len, arp.at + 1, g + 1, per, every);
         }
+        arp.solo = !s.on || s.same ? arp.solo : nextSolo();
         arp.part = 0; arp.rolls = s.on && !s.same && rolling() ? 0 : 1; arp.open = next.on && next.slide;
         if (!s.on) { arpRelease(); arp.offAt = -1; return; }
         if (s.same && arp.sounds > 0) { arpGate(late); return; } // the second half of a fill's note: it goes on, and the next key waits for the next note
@@ -451,6 +452,11 @@ private:
         }
         arp.sig = sig; arpGate(late);
     }
+    // Rotate (1.23): whose turn it is, of the oscillators and the sub that have a level. An instrument in place of Osc 1 plays every note, so it takes no turn. -1: all of them.
+    int nextSolo() const {
+        if (norm[ArpRotate] < .5f) return -1; int there[kOscs + 1], n = 0; for (int o = 0; o < kOscs; ++o) if (toReal(kOsc[o].level, norm[kOsc[o].level]) > 0 && !(o == 0 && toReal(InsModel, norm[InsModel]) >= .5f)) there[n++] = o; if (toReal(SubLevel, norm[SubLevel]) > 0) there[n++] = kOscs;
+        if (n < 2) return -1; for (int i = 0; i < n; ++i) if (there[i] > arp.solo) return there[i]; return there[0];
+    }
     void arpPlay(int k, float cents, const Step& s, bool tie, bool mono) {
         int prev = -1; for (int j = 0; j < kVoices; ++j) if (voices[j].active && !voices[j].parked && (prev < 0 || voices[j].age > voices[prev].age)) prev = j;
         arpCents[k] = cents; arpGain[k] = .25f + .9375f * s.vel; arpVel[k] = .5f + .625f * s.vel; ++counter;
@@ -462,7 +468,7 @@ private:
             if (prev != k) { if (isKey[prev]) voices[prev].wait(voices[prev].age); else voices[prev].active = false; }
         } else if (voices[k].active && !voices[k].parked) { const Voice old = voices[k]; voices[k].takeOver(old, in, counter, true, lock); } // still ringing: struck again
         else voices[k].start(in, counter, haveLast ? lastPitch : in.pitchCents, lock);
-        if (!tie && slidesOnly()) voices[k].arrive();
+        voices[k].solo = (int8_t)arp.solo; if (!tie && slidesOnly()) voices[k].arrive();
         voices[k].age = counter; own(k); lastPitch = in.pitchCents; haveLast = true;
         if (norm[MMode] < .75f) bank.trigger();
         if (!arpSounds(k)) arp.sounding[arp.sounds++] = k;

@@ -50,6 +50,10 @@ enum Param {
     NoiseHit, // 1.18: the noise as a short burst on every stroke
     Ring, // 1.19, called Chime in the window: how long an acoustic piano's high overtones ring on after the stroke, 1 as before
     NoiseKind, // 1.20: white, or the noise of an old game chip, which follows the key
+    CrossMode, CrossAmt, CrossEnv, // 1.23: Osc 2 in sync, in a ring with Osc 1, or bent by it
+    HpReso, // 1.23: the Hi-pass has a resonance of its own
+    FFeed, // 1.23: the filter's output, back into its input
+    ArpRotate, // 1.23: the oscillators take turns, one for each note of the arpeggio
     NumParams
 };
 
@@ -80,12 +84,12 @@ inline const char* const kWheelTargets[] = {"Cutoff", "Vibrato"};
 inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random", "Rise"};
 constexpr int kWaves116 = 5, kRise = 5; // 1.0 to 1.16 had the first five. Rise goes up once, over the time of its rate, and stays there until all keys are up and a new note comes
 // What LFO 2 and 3 can move. `depth` is how far 100 % goes, in knob travel, for those that are plain knobs.
-enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, TOutput, TRoll, kNumTargets };
+enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, TOutput, TRoll, TCross, kNumTargets };
 constexpr int kTargets116 = 25; // 1.4 to 1.16 had the first 25
-inline const char* const kTargetNames[] = {"Off", "Pitch", "Osc 2 pitch", "Osc 3 pitch", "Cutoff", "Resonance", "Filter drive", "Hi-pass", "Pulse width", "Detune", "Stack mix", "Osc 1 level", "Osc 2 level", "Osc 3 level", "Sub", "Noise", "Volume", "Pan", "Distort drive", "Phaser mix", "Chorus mix", "Delay mix", "Reverb mix", "Morph tone", "LFO 1 rate", "Output", "Step roll"};
+inline const char* const kTargetNames[] = {"Off", "Pitch", "Osc 2 pitch", "Osc 3 pitch", "Cutoff", "Resonance", "Filter drive", "Hi-pass", "Pulse width", "Detune", "Stack mix", "Osc 1 level", "Osc 2 level", "Osc 3 level", "Sub", "Noise", "Volume", "Pan", "Distort drive", "Phaser mix", "Chorus mix", "Delay mix", "Reverb mix", "Morph tone", "LFO 1 rate", "Output", "Step roll", "Cross"};
 struct TargetKnobs { int param[3]; float depth; };
 inline constexpr TargetKnobs kTargets[kNumTargets] = {{{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{Reso, -1, -1}, .5f}, {{FDrive, -1, -1}, .5f}, {{HiPass, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{O1Detune, O2Detune, O3Detune}, .5f}, {{O1Mix, O2Mix, O3Mix}, .5f},
-    {{O1Level, -1, -1}, .5f}, {{O2Level, -1, -1}, .5f}, {{O3Level, -1, -1}, .5f}, {{SubLevel, -1, -1}, .5f}, {{NoiseLevel, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{DistDrive, -1, -1}, .5f}, {{PhMix, -1, -1}, .5f}, {{ChMix, -1, -1}, .5f}, {{DlMix, -1, -1}, .5f}, {{RvMix, -1, -1}, .5f}, {{MShift, -1, -1}, .5f}, {{LRate, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}};
+    {{O1Level, -1, -1}, .5f}, {{O2Level, -1, -1}, .5f}, {{O3Level, -1, -1}, .5f}, {{SubLevel, -1, -1}, .5f}, {{NoiseLevel, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{DistDrive, -1, -1}, .5f}, {{PhMix, -1, -1}, .5f}, {{ChMix, -1, -1}, .5f}, {{DlMix, -1, -1}, .5f}, {{RvMix, -1, -1}, .5f}, {{MShift, -1, -1}, .5f}, {{LRate, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{CrossAmt, -1, -1}, .5f}};
 inline const char* const kLfoNames[] = {"LFO 1", "LFO 2", "LFO 3"};
 inline const char* const kDist[] = {"Warm", "Hard", "Fold", "Tube", "Tape", "Diode", "Overdrive", "Fuzz", "Octave", "Zigzag", "Bitcrush", "Lo-fi", "Console", "Transformer", "Exciter", "Rectify", "Bias", "Squash", "Clean Amp", "Crunch Amp", "Lead Amp", "Bass Amp"};
 constexpr int kDist14 = 12, kDist112 = 18; // 1.4 had the first 12, 1.12 the first 18: 1.13 added the four amps
@@ -122,6 +126,8 @@ constexpr int kLastKey = 5; // only the newest key counts
 inline const char* const kRates[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32", "1/32 T", "1/64"}; // the last two since 1.20: as fast as an old game machine plays its chords
 inline constexpr int kPerBeat[] = {1, 2, 3, 4, 6, 8, 12, 16}, kRates119 = 6;
 inline const char* const kNoises[] = {"White", "Chip", "Metal"}; // 1.20
+inline const char* const kCross[] = {"Off", "Sync", "Ring", "Cross mod"}; // 1.23
+enum CrossModes { CrossOff, CrossSync, CrossRing, CrossBend };
 
 inline const ParamInfo kParams[NumParams] = {
     {"Osc 1 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kOsc1Waves},
@@ -330,6 +336,12 @@ inline const ParamInfo kParams[NumParams] = {
     {"Noise Hit", "Noise hit", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Piano Chime", "Chime", Kind::Percent, 0, 1, 1, "%", nullptr},
     {"Noise Type", "Noise type", Kind::Choice, 0, 2, 0, "", kNoises}, // 1.20
+    {"Cross", "Cross", Kind::Choice, 0, 3, 0, "", kCross}, // 1.23
+    {"Cross Amount", "Amount", Kind::Percent, 0, 1, .4f, "%", nullptr},
+    {"Cross Envelope", "Envelope", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Hi-Pass Resonance", "HP reso", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Filter Feedback", "Feedback", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Arp Rotate", "Rotate", Kind::Choice, 0, 1, 0, "", kOffOn},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.

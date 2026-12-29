@@ -16,6 +16,7 @@ A free synth for FL Studio and VST3: big super saws, acid and gritty synths, mod
 - The VST3 ID `0x5A1D7C3E,0x94B24F60,0xA7E3518C,0x2F6D09B1` never changes. Nor do the installers' IDs, by which Windows and macOS know an installed version: Windows `{171233F2-E058-409E-8687-0EFDD34FF97C}`, Mac `com.tapparsaw.pkg`.
 - `third_party/flsdk/` and `third_party/vst3sdk/` are fetched by `fetch_sdk.cmake` and stay out of the repository.
 - Recordings and code that ship must have a free licence (Morph instruments are made from CC0 libraries, see `CREDITS.md`).
+- The home of TapparSAW, wherever a text for its users names one (guide, installers, release page, videos), is the owner's website, https://eetusalin.fi/projects/tapparsaw/, not the GitHub project (the owner's rule since 2026-12-29). Downloads may stay on GitHub.
 - Every new feature goes into the user's guide, for both Windows and Mac.
 - Simple beats clever: professional, easy to use, no bloat. Keep CPU and memory low.
 - The repository is public since 2026-12-19 (the owner's choice): keep secrets and personal details out of it.

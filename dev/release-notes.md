@@ -1,5 +1,7 @@
 TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and Apple Silicon Macs.
 
+The home of TapparSAW is [eetusalin.fi/projects/tapparsaw](https://eetusalin.fi/projects/tapparsaw/).
+
 **New in this version**
 - **See what makes the sound.** A small blue mark shows which LFO is at work, and a preset opens on it. Oscillators, effects and settings that make no sound right now are drawn quietly.
 - **A rebuilt Synth page in the tall window**: all three LFOs side by side, and each envelope's sliders beside its curve.

@@ -7,7 +7,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); synth=$(cd "$1" && pwd); version=$2; files=$(cd "$3" && pwd); mkdir -p "$4"; out=$(cd "$4" && pwd)
 value() { sed -n "s/^$1=//p" "$synth/synth.ini" | tr -d '\r'; }
 name=$(value Name); id=$(value MacId); midi=$(value Midi); home="/Library/Application Support/$name"; w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-fill() { sed "s/@NAME@/$name/g; s/@ID@/$id/g; s/@VERSION@/$version/g" "$here/$1" > "$2"; }
+fill() { sed "s/@NAME@/$name/g; s/@ID@/$id/g; s/@VERSION@/$version/g; s|@SITE@|$(value Site)|g" "$here/$1" > "$2"; }
 mkdir -p "$w/fl/FL Studio" "$w/vst3" "$w/support" "$w/scripts" "$w/pages"
 
 cp -R "$files/FL Studio/$name" "$w/fl/FL Studio/"; fill "Add to FL Studio.command" "$w/fl/Add to FL Studio.command"; fill postinstall "$w/scripts/postinstall"

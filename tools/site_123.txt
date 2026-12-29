@@ -1,0 +1,40 @@
+# The reel of 1.23, the analog version: only sounds that are new in it and that the owner picked (2026-12-29), but for the grand and the funk guitar, which stand between the synths.
+# 1.19's rule holds: every sound a different one, neighbors of different kinds. The kinds of lines are those of tools/site_118.txt; the phrases are those of the listening page.
+# short: Munich Express, Arena Tear, Gravel Throat, Rain On Sector Nine, Torn Banner
+
+== From dark to bright
+Munich Express | page | electro roots | 32 | a running disco bass, one key held, alone, then with drums, the Cutoff opening twice | 0:.5 7:1.4 8:.6 15:2.6 16:1 28:3 32:1
+Rain On Sector Nine | page | cathedral | 16 | film brass, slow and enormous
+Paper Tiger | page | wave hook | 16 | a thin lead that snarls: the new sync, alone, then with drums
+Deep House Hug | page | pad keys | 16 | soft minor chords, one key each
+Brick House Bass | page | pop bass | 16 | a thick bass from three oscillators, alone, then with a kick
+Bell Foundry | page | glass tune | 16 | a heavy bell: the new ring modulation
+Hungry Animal | page | arp keys | 24 | an 80s arpeggio in random order, alone, then with a kick and hats | 0:.6 14:2 16:1 24:2.4
+
+== From loud to soft
+Arena Tear | page | trance anthem | 32 | a wide trance lead with teeth, alone, then with a kick and hats, the Cutoff opening twice | 0:.4 7:1 8:.6 15:1.6 16:.8 28:1.8 32:1
+Tears Lead | page | lead slow | 16 | a lonely film lead
+Gravel Throat | page | techno held | 24 | a bass sequence that talks between two resonances, alone, then with drums | 0:.7 7:1.6 8:.8 15:2.4 16:1 24:2.2
+June Evening | page | pad open | 16 | a wide chorus pad, the Cutoff opening | 0:.4 13:2 16:1.2
+French Wasp | page | electro hook | 16 | a nasal lead that wails, alone, then with drums
+Concert Grand | synth
+Sweep Machine | page | one finger gate | 16 | a chord from one key, its sync turning with the song
+
+== From hands to machines
+Hot Valve Solo | page | glide solo | 32 | a fat, gliding solo, alone, then with a kick and hats, the Cutoff opening twice | 0:.5 13:1.6 16:.7 30:2.2 32:1.4
+Four Corners | page | seq gate | 24 | an arpeggio whose oscillators take turns: left, right, middle and below | 0:.8 14:2 16:1 24:2
+Funk Guitar Chops | Funk Guitar Chops | own | 4
+Foundry Stab | page | techno stab | 16 | a clanging techno stab, alone, then with a kick
+Orchestra Pit 1975 | page | strings move | 16 | an old string machine
+Berlin Clockwork | page | seq lead | 32 | a sequence of twelve steps, one key held, alone, then with a kick and hats, the Cutoff opening slowly | 0:.4 8:.7 16:1 30:3.2 32:1.4
+Mouth Organ | page | house keys | 16 | chords that say wow, alone, then with a kick
+
+== From small to huge
+Tin Can Alley | page | pluck line | 16 | small, hollow plucks
+West Side Whistle | page | lead slides | 16 | a high, sliding whistle, alone, then with a kick
+Love Machine | page | trance roots | 24 | a disco bass in sixteenths, its echo on one side, one key held, alone, then with a kick and hats | 0:.5 7:1.2 8:.7 15:2.2 16:1 24:2.4
+Glass Cathedral Choir | page | hall pad | 16 | a high choir with a silver edge
+Night Drive Sequence | page | wave roots | 24 | an 80s chase scene, one key held, alone, then with drums | 0:.6 7:1.2 8:.7 15:2 16:1 24:2.2
+Torn Banner | page | trance hook | 16 | a tearing sync lead, alone, then with drums
+Unison Tower | page | lead stage | 16 | eight voices on one key, one stereo tower, alone, then with a kick
+Stadium Brass | page | wave chords | 24 | big 80s brass, alone, then with drums, the Cutoff opening | 0:.5 7:1.2 8:.7 15:2 16:1 24:2

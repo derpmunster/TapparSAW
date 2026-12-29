@@ -203,6 +203,9 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
+## 1.23, the analog version (not released yet)
+Cross on Osc 2 (sync, ring, cross modulation), a resonance for the Hi-pass, Feedback in the filter, Rotate in the arpeggiator, and 124 sounds in the subcategory Analog. Built on `claude/project-thread-5ipa0n`; where it stands, what was measured and what the owner said is in `dev/LEDGER-123.md`. The guide's text waits in `dev/run-123/guide-123.md`. Two more versions follow by the owner's picks (https://claude.ai/artifact/9WDsja78YM1eKvVYyyNbX2): Digital, then Keys.
+
 ## 1.22.0 (published 2026-12-28)
 1.21.0 plus even volumes for 252 presets (`tools/volumes_122.py`), sequences and arpeggios to the piano roll (`engine/PatternNotes.h`), less noise in three basses, the host's Stop ending a phrase on Play or clicked in the list (`Synth::hostStopped()`, `hostStopCount()`), the layout review below, and the reel's two videos: the first release of eight files. The guide online shows 1.22.
 

@@ -24,5 +24,19 @@ Five rounds on the listening page since 10:00 UTC 2026-12-29 (live version 17985
 - The owner's rule since 09:46 UTC that day: learn a sound from many recordings together, never from one. For the three-oscillator ladder sounds: WaivOps SYN-SE1 (zenodo 13993751, CC BY 4.0, 40 sounds, 25 keys each), measured by `dev/bench/learn123.py`; nothing of it ships. In common: up at 20 to 30 ms, a first moment much brighter than our drafts had, partials that beat less, sides 5 to 14 dB under the middle. The basses follow that part of the way (the Cutoff's range and the owner's Low end come first). For the other synths no set of free recordings was within reach of this workspace's network (Wikimedia Commons refused the searches as too many), so those come from documents about how they are built.
 - Measured: `cutoff117` (down .35 or more; no loudness step over 6 dB but Whistle Stop 6.3, Acid Cousin 7.4 and the two effects), `loud117`, `clean117`, `edges117`, `alike117` (nearest neighbor 3 dB or more away).
 
+**Answered 10:15 UTC 2026-12-29:** 102 of the 108 good. Four nearly, each with "let's highllight the sound charesteristic a bit more": Clang Report, Arena Tear, Flint Tongue, Glass Orbit. Night Drive Sequence nearly: "a bit higher floor for the cutoff lfo". Hacker Bass: "change the sequence, if this is not going in, sound is good to go"; the sequence was only the page's phrase, so the sound went in as it was. Circuit Choir has no answer.
+
+## The five again, two ways each
+Round `2026-12-29-analog-two` (10:17 UTC), written by `tools/analog_two_123.py`. Answered 10:29 UTC: Clang Report "Much more" (sines, Amount 33 %, Envelope 42 %), Arena Tear, Flint Tongue and Glass Orbit "A little more", Night Drive Sequence "Higher floor" (the slow wave turns between about 560 Hz and the old top).
+
+## In the synth
+124 presets, subcategory **Analog**, 1,610 in all: `dev/run-123/taken-123.txt` (made by `take_117.py --level`, put in by `sounds_117.py`, which now also marks an arpeggio without a pattern as one that plays by itself). Styles in `tools/tags_123.py`. Circuit Choir is **not** in. West Side Whistle, Patch Cable Bass, Dusty Fifths and Tag Team have their oscillators turned up by 2.5 to 3.5 dB against the page, because Volume ends at 12. The search finds the subcategory also under "vintage" and what players type for the old synths (`kOtherWords`).
+
+## The reel
+`tools/site_123.txt`, 29 sounds in 4:53, on the listening page since 10:48 UTC (round `2026-12-29-reel-123`, live version 1798541294-3574, 508 of 512 files). Waits for the owner's yes; then the two videos.
+
+## Checks for this version
+Engine test 346 passed. `dev/old.sh v1.22.0`: 1,487 the same to the sample (engine code unchanged since). `dev/speed.sh v1.22.0`: no heavier (1.51 % of a core for a chord, 1.74 before). `dev/fuzz/window.sh`, `hosts.sh`, `paint.sh`: 0 failed.
+
 ## Next
-Take the picks into the presets, the guide, `tools/site_123.txt`, the release draft after "build it". Not run yet for this version: `dev/speed.sh v1.22.0`, `dev/fuzz/paint.sh`, `run.sh`, `hosts.sh`, `dev/arm.sh`. Pictures of the Synth and Arpeggiator pages looked at in Wine 03:29 UTC 2026-12-29, good. The build of df08eb7: Mac green, Windows failed only on two checks in `tests/FakeHost.cpp` that clicked where knobs stood in 1.22; corrected, with the new knobs added, and `dev/fltest.sh 0` says 0 failed. Wine and ziglang install here: `apt-get install wine wine64 imagemagick xvfb`, `pip install ziglang --break-system-packages`, `cmake -P fetch_sdk.cmake` (then delete `fpsdk*` from the root).
+The owner's yes for the reel and "build it"; then the version number, the guide online (`dev/run-123/guide-123.md`) with new pictures and the PDF, the test list's section 7, the videos, the release draft. After that Digital and Keys. Wine and ziglang install here: `apt-get install wine wine64 imagemagick xvfb gnustep-devel gobjc++`, `pip install ziglang --break-system-packages`, `cmake -P fetch_sdk.cmake` (then delete `fpsdk*` from the root). Don't run a test that measures time (`fltest.sh`: "the open window draws only what moves") beside others: it fails on a busy machine.

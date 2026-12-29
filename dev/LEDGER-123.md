@@ -14,5 +14,8 @@ Appended parameters: `CrossMode`, `CrossAmt`, `CrossEnv`, `HpReso`, `FFeed`, `Ar
 ## Window
 Cross is a list in Osc 2's title row ("No cross" when off); Amount and Envelope appear under a lower wave picture only while it is on. The filter has two rows of five knobs (Reso, Drive, Feedback, Hi-pass, HP reso / Env, Key, Velocity, LFO amt, LFO). Rotate stands before Hold in the arpeggiator.
 
+## First test sounds
+Round `2026-12-29-analog-one` on the listening page since 02:46 UTC 2026-12-29: 18 sounds, texts in `dev/run-123/first.txt` and `first-page.txt`, written by `tools/first_123.py` (its output goes there). Waits for the owner's Good, Nearly or No. The page has 504 of 512 files (live version 1798512399-91bf); the two rounds of leads of 2026-12-25 came off, copies in the project's listening-archive.
+
 ## Next
-Test sounds on the listening page, then the presets the owner picks (about 126), the guide, `tools/site_123.txt`, the release draft after "build it".
+The presets after the owner's picks (about 126, in rounds of 24 at most), the guide, `tools/site_123.txt`, the release draft after "build it". Not run yet for this version: `dev/speed.sh v1.22.0`, `dev/fuzz/paint.sh`, `run.sh`, `hosts.sh`, `dev/arm.sh`; pictures of the new window layout.

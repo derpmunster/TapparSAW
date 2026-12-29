@@ -1,0 +1,18 @@
++Torn Banner|wave hook|Sync: a tearing lead, its sweep on every note|Osc 2 in sync, swept by the envelope
++Zip Fastener|trance hook|Sync: a bright pluck that zips shut|Osc 2 in sync, a quick envelope
++Slow Tear|wave held|Sync: a pad whose color turns over four bars|LFO 2 moves Cross
++Jaw Bass|wave bass|Sync: a bass that opens its mouth on every note|Osc 2 in sync over a plain saw
++Iron Garden|pluck line|Ring: struck metal, half bell and half glass|Osc 1 times Osc 2
++Foundry Stab|techno stab|Ring: a clanging techno stab|Osc 1 times Osc 2, falling away
++City Fanfare|wave chords|Sync: wide synth brass with a bite at the front|A little sync that follows the filter
++Clang Report|house offbeat|Cross mod: a metallic chord stab|Osc 1 bends Osc 2
++Copper Crown|electro hook|Cross mod: a brassy, buzzing lead|Osc 1 bends Osc 2 on the way in
++Twin Howl|electro hook|Two resonances: a lead that sings between two filters|LFO 2 moves the Hi-pass
++Gravel Throat|electro roots|Two resonances: a bass line that talks|Both filters move together
++Shortwave Stab|techno stab|Two resonances: a thin, vocal stab for the top of a mix|A resonant Hi-pass under the filter
++Brick House Bass|pop bass|Feedback: three oscillators, thick and round|Feedback 55 %
++Basement Engine|house bass one|Feedback: a low growl|Feedback 90 %
++Hot Valve Solo|glide solo|Feedback: a fat, gliding solo|Feedback 70 %
++Carousel|arp keys|Rotate: three waves take turns|Saw, pulse and triangle, one a note
++Four Corners|arp keys|Rotate: left, right, middle and an octave down|Four turns, the sub is one of them
++Glass Relay|seq gate|Rotate: soft waves that pass the notes along|Triangle, sine and thin pulse in turn

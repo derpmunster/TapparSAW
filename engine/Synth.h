@@ -747,7 +747,7 @@ private:
     static constexpr int kBlock = 512, kSteps = kBlock / kStep;
 
     void block(float* L, float* R, int n, int remaining) {
-        settle(); rendered = counter; clock += n; fretHand.rest = fretHand.rest + (float)(n / patch.sr); for (auto& w : waves) w.settle();
+        settle(); rendered = counter; clock += n; fretHand.rest = fretHand.rest + (float)(n / patch.sr); for (auto& w : waves) w.settle(); for (const OscParams& q : kOsc) if (toReal(q.level, norm[q.level]) > 0 && isTable(&q != kOsc, toReal(q.wave, norm[q.wave]))) Tables::ahead((int)toReal(q.table, norm[q.table]));
         const ImprintSlot::Play& map = imprint.use(!waits); patch.body = map.body.get();
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;

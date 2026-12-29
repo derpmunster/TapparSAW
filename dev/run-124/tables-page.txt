@@ -1,0 +1,6 @@
++Slow Prism|wave held|Smooth: a pad whose waves turn over slowly|Osc 1 Peak, Osc 2 Glass, LFO 2 on Wave position
++Stair Runner|arp keys|Stepped: every note a little further along the row|Peak and Tear, Stepped, LFO 2 on Wave position
++Talking Stairs|wave bass|Smooth: a bass that says ee-ah on every note|Vowels, moved by the filter envelope
++Mosaic Stab|techno stab|Stepped: a digital stab that falls down the stairs|Mosaic and Bells, Stepped, moved by the envelope
++Tearaway|wave hook|Smooth: a digital lead that sweeps on every note|Tear, moved by the envelope
++Glass Escalator|glass tune|Smooth: a pluck with a shine that slides down|Glass over Pipes, moved by the envelope

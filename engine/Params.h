@@ -12,6 +12,7 @@ namespace engine {
 
 constexpr int kDrawn1 = 3, kDrawn2 = 4; // choice index of the user-drawn wave
 constexpr int kPunch1 = 4, kPunch2 = 5; // and of the Punch Saw (1.18)
+constexpr int kTable1 = 5, kTable2 = 6; // and of the moving wavetables (1.24)
 
 enum Param {
     O1Wave, O1Oct, O1Detune, O1Mix, O1Width, O1Level,
@@ -54,6 +55,7 @@ enum Param {
     HpReso, // 1.23: the Hi-pass has a resonance of its own
     FFeed, // 1.23: the filter's output, back into its input
     ArpRotate, // 1.23: the oscillators take turns, one for each note of the arpeggio
+    O1Table, O1Pos, O1PosEnv, O1Step, O2Table, O2Pos, O2PosEnv, O2Step, O3Table, O3Pos, O3PosEnv, O3Step, // 1.24: moving wavetables: which row, where in it, how far the filter envelope moves that, and smooth or stepped
     NumParams
 };
 
@@ -68,8 +70,10 @@ struct ParamInfo {
     const char* const* choices; // Choice only; hi = count - 1
 };
 
-inline const char* const kOsc1Waves[] = {"Super Saw", "Super Square", "Super Triangle", "Drawn", "Punch Saw"}; // the last since 1.18
-inline const char* const kOsc2Waves[] = {"Saw", "Pulse", "Triangle", "Sine", "Drawn", "Punch Saw"};
+inline const char* const kOsc1Waves[] = {"Super Saw", "Super Square", "Super Triangle", "Drawn", "Punch Saw", "Wavetable"}; // the last two since 1.18 and 1.24
+inline const char* const kOsc2Waves[] = {"Saw", "Pulse", "Triangle", "Sine", "Drawn", "Punch Saw", "Wavetable"};
+inline const char* const kTableNames[] = {"Opening", "Pulses", "Peak", "Tear", "Vowels", "Pipes", "Hollow", "Bells", "Glass", "Folds", "Clang", "Mosaic"}; // 1.24, made in Tables.h
+inline const char* const kTableMoves[] = {"Smooth", "Stepped"};
 inline const char* const kOctaves[] = {"-2", "-1", "0", "+1", "+2"};
 inline const char* const kFilters[] = {"Poly 24 LP", "Poly 12 LP", "Poly BP", "Poly 24 HP", "Ladder 24 LP", "Ladder 12 LP",
                                        "Grit LP", "Grit HP", "State LP", "State BP", "State Notch", "Howl 12 LP", "Regal 24 LP", "Silk 24 LP", "Thick 24 LP",
@@ -84,12 +88,12 @@ inline const char* const kWheelTargets[] = {"Cutoff", "Vibrato"};
 inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random", "Rise"};
 constexpr int kWaves116 = 5, kRise = 5; // 1.0 to 1.16 had the first five. Rise goes up once, over the time of its rate, and stays there until all keys are up and a new note comes
 // What LFO 2 and 3 can move. `depth` is how far 100 % goes, in knob travel, for those that are plain knobs.
-enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, TOutput, TRoll, TCross, kNumTargets };
+enum Target { TOff, TPitch, TPitch2, TPitch3, TCutoff, TReso, TDrive, THiPass, TPulse, TDetune, TStack, TLevel1, TLevel2, TLevel3, TSub, TNoise, TVolume, TPan, TDist, TPhase, TChorus, TDelay, TReverb, TMorph, TRate1, TOutput, TRoll, TCross, TTable, kNumTargets };
 constexpr int kTargets116 = 25; // 1.4 to 1.16 had the first 25
-inline const char* const kTargetNames[] = {"Off", "Pitch", "Osc 2 pitch", "Osc 3 pitch", "Cutoff", "Resonance", "Filter drive", "Hi-pass", "Pulse width", "Detune", "Stack mix", "Osc 1 level", "Osc 2 level", "Osc 3 level", "Sub", "Noise", "Volume", "Pan", "Distort drive", "Phaser mix", "Chorus mix", "Delay mix", "Reverb mix", "Morph tone", "LFO 1 rate", "Output", "Step roll", "Cross"};
+inline const char* const kTargetNames[] = {"Off", "Pitch", "Osc 2 pitch", "Osc 3 pitch", "Cutoff", "Resonance", "Filter drive", "Hi-pass", "Pulse width", "Detune", "Stack mix", "Osc 1 level", "Osc 2 level", "Osc 3 level", "Sub", "Noise", "Volume", "Pan", "Distort drive", "Phaser mix", "Chorus mix", "Delay mix", "Reverb mix", "Morph tone", "LFO 1 rate", "Output", "Step roll", "Cross", "Wave position"};
 struct TargetKnobs { int param[3]; float depth; };
 inline constexpr TargetKnobs kTargets[kNumTargets] = {{{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{Reso, -1, -1}, .5f}, {{FDrive, -1, -1}, .5f}, {{HiPass, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{O1Detune, O2Detune, O3Detune}, .5f}, {{O1Mix, O2Mix, O3Mix}, .5f},
-    {{O1Level, -1, -1}, .5f}, {{O2Level, -1, -1}, .5f}, {{O3Level, -1, -1}, .5f}, {{SubLevel, -1, -1}, .5f}, {{NoiseLevel, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{DistDrive, -1, -1}, .5f}, {{PhMix, -1, -1}, .5f}, {{ChMix, -1, -1}, .5f}, {{DlMix, -1, -1}, .5f}, {{RvMix, -1, -1}, .5f}, {{MShift, -1, -1}, .5f}, {{LRate, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{CrossAmt, -1, -1}, .5f}};
+    {{O1Level, -1, -1}, .5f}, {{O2Level, -1, -1}, .5f}, {{O3Level, -1, -1}, .5f}, {{SubLevel, -1, -1}, .5f}, {{NoiseLevel, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{DistDrive, -1, -1}, .5f}, {{PhMix, -1, -1}, .5f}, {{ChMix, -1, -1}, .5f}, {{DlMix, -1, -1}, .5f}, {{RvMix, -1, -1}, .5f}, {{MShift, -1, -1}, .5f}, {{LRate, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{CrossAmt, -1, -1}, .5f}, {{O1Pos, O2Pos, O3Pos}, .5f}};
 inline const char* const kLfoNames[] = {"LFO 1", "LFO 2", "LFO 3"};
 inline const char* const kDist[] = {"Warm", "Hard", "Fold", "Tube", "Tape", "Diode", "Overdrive", "Fuzz", "Octave", "Zigzag", "Bitcrush", "Lo-fi", "Console", "Transformer", "Exciter", "Rectify", "Bias", "Squash", "Clean Amp", "Crunch Amp", "Lead Amp", "Bass Amp"};
 constexpr int kDist14 = 12, kDist112 = 18; // 1.4 had the first 12, 1.12 the first 18: 1.13 added the four amps
@@ -131,13 +135,13 @@ inline const char* const kCross[] = {"Off", "Sync", "Ring", "Cross mod"}; // 1.2
 enum CrossModes { CrossOff, CrossSync, CrossRing, CrossBend };
 
 inline const ParamInfo kParams[NumParams] = {
-    {"Osc 1 Wave", "Wave", Kind::Choice, 0, 4, 0, "", kOsc1Waves},
+    {"Osc 1 Wave", "Wave", Kind::Choice, 0, 5, 0, "", kOsc1Waves},
     {"Osc 1 Octave", "Octave", Kind::Choice, 0, 4, 2, "", kOctaves},
     {"Osc 1 Detune", "Detune", Kind::Percent, 0, 1, .35f, "%", nullptr},
     {"Osc 1 Mix", "Mix", Kind::Percent, 0, 1, .7f, "%", nullptr},
     {"Osc 1 Width", "Width", Kind::Percent, 0, 1, .7f, "%", nullptr},
     {"Osc 1 Level", "Level", Kind::Percent, 0, 1, .8f, "%", nullptr},
-    {"Osc 2 Wave", "Wave", Kind::Choice, 0, 5, 1, "", kOsc2Waves},
+    {"Osc 2 Wave", "Wave", Kind::Choice, 0, 6, 1, "", kOsc2Waves},
     {"Osc 2 Octave", "Octave", Kind::Choice, 0, 4, 2, "", kOctaves},
     {"Osc 2 Semitones", "Semi", Kind::Linear, -12, 12, 0, "st", nullptr},
     {"Osc 2 Fine", "Fine", Kind::Linear, -50, 50, 0, "ct", nullptr},
@@ -238,7 +242,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Comp High Release", "Release", Kind::Log, 10, 2000, 80, "ms", nullptr},
     {"Comp High Upward", "Upward", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Comp High Gain", "Gain", Kind::Linear, -24, 24, 0, "dB", nullptr},
-    {"Osc 3 Wave", "Wave", Kind::Choice, 0, 5, 0, "", kOsc2Waves},
+    {"Osc 3 Wave", "Wave", Kind::Choice, 0, 6, 0, "", kOsc2Waves},
     {"Osc 3 Octave", "Octave", Kind::Choice, 0, 4, 2, "", kOctaves},
     {"Osc 3 Semitones", "Semi", Kind::Linear, -12, 12, 0, "st", nullptr},
     {"Osc 3 Fine", "Fine", Kind::Linear, -50, 50, 0, "ct", nullptr},
@@ -343,14 +347,27 @@ inline const ParamInfo kParams[NumParams] = {
     {"Hi-Pass Resonance", "HP res", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Filter Feedback", "Feedback", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Arp Rotate", "Rotate", Kind::Choice, 0, 1, 0, "", kOffOn},
+    {"Osc 1 Table", "Table", Kind::Choice, 0, 11, 0, "", kTableNames}, // 1.24
+    {"Osc 1 Position", "Position", Kind::Percent, 0, 1, .3f, "%", nullptr},
+    {"Osc 1 Position Envelope", "Envelope", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Osc 1 Stepped", "Steps", Kind::Choice, 0, 1, 0, "", kTableMoves},
+    {"Osc 2 Table", "Table", Kind::Choice, 0, 11, 0, "", kTableNames},
+    {"Osc 2 Position", "Position", Kind::Percent, 0, 1, .3f, "%", nullptr},
+    {"Osc 2 Position Envelope", "Envelope", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Osc 2 Stepped", "Steps", Kind::Choice, 0, 1, 0, "", kTableMoves},
+    {"Osc 3 Table", "Table", Kind::Choice, 0, 11, 0, "", kTableNames},
+    {"Osc 3 Position", "Position", Kind::Percent, 0, 1, .3f, "%", nullptr},
+    {"Osc 3 Position Envelope", "Envelope", Kind::Bipolar, -1, 1, 0, "%", nullptr},
+    {"Osc 3 Stepped", "Steps", Kind::Choice, 0, 1, 0, "", kTableMoves},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
-struct OscParams { int wave, oct, semi, fine, pw, level, voices, detune, mix, width, shape, stack, sep, pan, invert; };
+struct OscParams { int wave, oct, semi, fine, pw, level, voices, detune, mix, width, shape, stack, sep, pan, invert, table, pos, posEnv, step; };
 inline constexpr int kOscs = 3;
-inline constexpr OscParams kOsc[kOscs] = {{O1Wave, O1Oct, -1, -1, -1, O1Level, O1Voices, O1Detune, O1Mix, O1Width, O1Shape, O1Stack, O1Sep, O1Pan, O1Inv},
-                                          {O2Wave, O2Oct, O2Semi, O2Fine, O2PW, O2Level, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, O2Sep, O2Pan, O2Inv},
-                                          {O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O3Sep, O3Pan, O3Inv}};
+inline constexpr OscParams kOsc[kOscs] = {{O1Wave, O1Oct, -1, -1, -1, O1Level, O1Voices, O1Detune, O1Mix, O1Width, O1Shape, O1Stack, O1Sep, O1Pan, O1Inv, O1Table, O1Pos, O1PosEnv, O1Step},
+                                          {O2Wave, O2Oct, O2Semi, O2Fine, O2PW, O2Level, O2Voices, O2Detune, O2Mix, O2Width, O2Shape, O2Stack, O2Sep, O2Pan, O2Inv, O2Table, O2Pos, O2PosEnv, O2Step},
+                                          {O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O3Sep, O3Pan, O3Inv, O3Table, O3Pos, O3PosEnv, O3Step}};
+inline bool isTable(int osc, float wave) { return (int)std::lround(wave) == (osc ? kTable2 : kTable1); }
 inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices || p == O3Voices || p == ArpOctaves || p == ArpRepeat; } // whole numbers: they switch, never glide
 inline bool jumps(int p) { return kParams[p].kind == Kind::Choice || isCount(p); } // a new value counts at once, everything else glides to it
 inline constexpr float kTimeA = 1.0504f, kTimeB = 10.9529f; // kTimeA * (e^kTimeB - 1) = 60 s, and 250 ms at the half

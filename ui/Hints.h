@@ -78,7 +78,19 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"The filter envelope moves the Cross amount. Right: each note starts high and settles, the classic sweep. Left: it starts low",
     L"Emphasizes the hi-pass's own cutoff, before the filter. With both resonances up, a sweep sounds like a voice",
     L"Sends the filter's output back into its input. A little thickens a bass, a lot makes it growl. It never gets out of hand",
-    L"The oscillators and the sub take turns, one for each note of the arpeggio"
+    L"The oscillators and the sub take turns, one for each note of the arpeggio",
+    L"Which row of waves this oscillator moves through",
+    L"Where in the row of waves it plays. Move it: with the Envelope beside it, an LFO on Wave position, or your song's automation",
+    L"The filter envelope moves Position. Right: each note starts further along the row and comes back. Left: the other way",
+    L"Smooth fades from wave to wave. Stepped jumps, as the first digital synths did",
+    L"Which row of waves this oscillator moves through",
+    L"Where in the row of waves it plays. Move it: with the Envelope beside it, an LFO on Wave position, or your song's automation",
+    L"The filter envelope moves Position. Right: each note starts further along the row and comes back. Left: the other way",
+    L"Smooth fades from wave to wave. Stepped jumps, as the first digital synths did",
+    L"Which row of waves this oscillator moves through",
+    L"Where in the row of waves it plays. Move it: with the Envelope beside it, an LFO on Wave position, or your song's automation",
+    L"The filter envelope moves Position. Right: each note starts further along the row and comes back. Left: the other way",
+    L"Smooth fades from wave to wave. Stepped jumps, as the first digital synths did"
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.

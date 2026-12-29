@@ -5,6 +5,7 @@
 #include "Models.h"
 #include "Params.h"
 #include "Simd.h"
+#include "Tables.h"
 #include "WaveTable.h"
 #include "Vowels.h"
 
@@ -366,7 +367,7 @@ public:
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
         scatter(lock); loose = lock <= 0; anew = true; tailL = tailR = tickL = tickR = 0; crossing = 0; sweep = -1; hard = push = 0;
-        lowLp = lowPow = loud = lived = 0; leaving = leavingOf = 0; cross = Cross(); peakG = -1; solo = soloWas = -1; ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; handReach = 0; handLoose = 1;
+        lowLp = lowPow = loud = lived = 0; leaving = leavingOf = 0; cross = Cross(); for (Scan& s : scan) s = Scan(); peakG = -1; solo = soloWas = -1; ins.stop(); dynNow = -1; strokes = 0; strumWait = chokeWait = 0; strumArmed = false; gString = -1; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; handReach = 0; handLoose = 1;
     }
     // Where the envelopes are, so that a key played anew in another sound goes on from there (1.17).
     struct Level { float amp = 0, env = 0; };
@@ -449,6 +450,7 @@ public:
         if (loose) { const bool struckBody = p.body && p.body->modes && v[MMode] > .5f && v[MAmount] * v[MBody] > 0 && v[MStrike] > 0; evenStart(p, base, f1, focus, struckBody ? std::clamp(in.velocity * velNow, .05f, 1.f) : -1); loose = false; anew = true; }
         if (anew) { onEdge(p); anew = false; }
         float *l = w.l, *r = w.r, *outL = l, *outR = r; std::fill(l, l + n, 0.f); std::fill(r, r + n, 0.f); alignas(16) float sharpL[kStep] = {}, sharpR[kStep] = {}; bool sharp = false;
+        for (Scan& s : scan) s.done = false;
         for (int o = 0; o < kOscs; ++o) {
             const OscParams& q = kOsc[o]; if (v[q.level] <= 0) continue;
             if (o == 0 && v[InsModel] >= .5f) { playModel(p, base, in, outL, outR, n); continue; } // a real instrument in place of Osc 1 (1.11)
@@ -462,7 +464,7 @@ public:
             }
             if (v[q.invert] > .5f) gain = -gain; gain *= only;
             const float det = detuneCurve(v[q.detune]) * focus, wobble = v[UDrift] * .0081f, sep = v[q.sep]; const bool edge = form == Saw || form == Pulse; float *l = edge ? sharpL : outL, *r = edge ? sharpR : outR; sharp |= edge;
-            Stack own; const Stack& stack = stackOf(p, o, own); const bool punch = w == (o ? kPunch2 : kPunch1); const WaveRef ref = punch ? WaveRef{&WaveStack::punch(), &WaveStack::punch(), 1} : p.wave[o];
+            Stack own; const Stack& stack = stackOf(p, o, own); const WaveRef ref = refOf(p, o, w, ev, n);
             if (const int mode = (int)v[CrossMode]; mode && o == 1) { crossed(p, mode, ev, stack, form, gain, pw, f, (float)f1, det, wobble, sep, ref, l, r, n); continue; } // 1.23
             if (sep <= 0) render(osc[o], 0, stack, form, gain, gain, pw, f, det, wobble, ref, l, r, n);
             else { // separate: the left keeps its copy, the right turns towards a second one, a few cents apart
@@ -736,8 +738,8 @@ private:
             const F4 incs = min4(F4(f) * F4::load(s.ratio + g) * bend, F4(.45f)); alignas(16) float inc[4], half[4], gl[4], gr[4]; alignas(16) uint32_t add[4];
             incs.store(inc); (F4(.5f) / incs).store(half); (F4::load(s.gl + g) * F4(left)).store(gl); (F4::load(s.gr + g) * F4(right)).store(gr); toInt(incs * F4(4294967296.f)).store(add);
             for (int k = 0; k < 4; ++k) {
-                uint32_t& phase = o.phase[copy][g + k]; const uint32_t p0 = phase, by = add[k]; phase += by * (uint32_t)n; const float *a = nullptr, *b = nullptr;
-                if (form == Table) { uint8_t& lv = o.level[g + k]; while (lv + 1 < WaveStack::kLevels && inc[k] > WaveStack::limit(lv)) ++lv; while (lv && inc[k] <= WaveStack::limit(lv - 1)) --lv; a = w.a->t[lv]; b = w.b->t[lv]; }
+                uint32_t& phase = o.phase[copy][g + k]; const uint32_t p0 = phase, by = add[k]; phase += by * (uint32_t)n; const float *a = nullptr, *b = nullptr; int bits = 11;
+                if (form == Table) { uint8_t& lv = o.level[g + k]; while (lv + 1 < WaveStack::kLevels && inc[k] > WaveStack::limit(lv)) ++lv; while (lv && inc[k] <= WaveStack::limit(lv - 1)) --lv; if (w.ta) { const int l = Tables::levelOf(lv); a = w.ta + rows::kAt.v[l]; b = w.tb + rows::kAt.v[l]; bits = rows::kBits[l]; } else { a = w.a->t[lv]; b = w.b->t[lv]; } }
                 if (gl[k] == 0 && gr[k] == 0) continue;
                 const F4 h(half[k]), toL(gl[k]), toR(gr[k]); const I4 step(4 * by);
                 auto run = [&](auto&& shape) { I4 p = I4::of(p0, p0 + by, p0 + 2 * by, p0 + 3 * by); for (float *x = suml[k], *y = sumr[k], *end = x + n; x < end; x += 4, y += 4) { const F4 v = shape(p); (F4::load(x) + v * toL).store(x); (F4::load(y) + v * toR).store(y); p = p + step; } };
@@ -747,6 +749,9 @@ private:
                     case Tri: { const F4 turn = F4(inc[k]) * k15; run([&](I4 p) { const F4 a = abs4(at(p)); return one - two * a + (bent((one - a) * h) - bent(a * h)) * turn; }); break; }
                     case Sine: run([&](I4 p) { const F4 x = at(p), a = abs4(x), q = withSign(min4(a, one - a), x), z = q * q; return zero - q * (F4(3.14159265f) + z * (F4(-5.16771278f) + z * (F4(2.55016404f) + z * (F4(-.59926453f) + z * F4(.08214589f))))); }); break;
                     case Table: {
+                        if (w.ta) { const int down = 32 - bits; const I4 low((1u << down) - 1); const F4 part(1.f / (float)(1u << down)), ramp = F4::of(1, 2, 3, 4) * F4(1.f / n), da(w.at[0][1] - w.at[0][0]), db(w.at[1][1] - w.at[1][0]), ga = da * F4(4.f / n), gb = db * F4(4.f / n); F4 A = F4(w.at[0][0]) + da * ramp, B = F4(w.at[1][0]) + db * ramp;
+                            run([&](I4 p) { alignas(16) uint32_t u[4]; p.store(u); for (uint32_t& i : u) i >>= down; const F4 t = toFloat(p & low) * part;
+                                const F4 v = Tables::read4(a, b, u, t, A, B); A = A + ga; B = B + gb; return v; }); break; }
                         const bool fading = w.mix < 1; const F4 mix(w.mix);
                         run([&](I4 p) {
                             alignas(16) uint32_t u[4]; p.store(u); for (uint32_t& i : u) i >>= 21; const F4 t = toFloat(p & I4(0x1FFFFFu)) * F4(1 / 2097152.f);
@@ -760,6 +765,17 @@ private:
         for (int i = 0; i < n; ++i) { l[i] += suml[0][i]; r[i] += sumr[0][i]; }
     }
 
+    // ---- Moving wavetables (1.24): where each oscillator is in its row. Smooth walks there, at most from one wave to its neighbor in a step (a third of a millisecond); Stepped, and another row, fade over in two milliseconds, so nothing clicks.
+    struct Scan { float at = -1, fade = 0; int table = -1, to = -1, toTable = -1; bool done = false; WaveRef ref; } scan[kOscs];
+    WaveRef refOf(const Patch& p, int o, int w, float ev, int n) {
+        if (w == (o ? kPunch2 : kPunch1)) return {&WaveStack::punch(), &WaveStack::punch(), 1}; if (w != (o ? kTable2 : kTable1)) return p.wave[o];
+        Scan& s = scan[o]; if (s.done) return s.ref; s.done = true; const OscParams& q = kOsc[o]; const int table = (int)p.v[q.table], last = Tables::frames(table) - 1; const bool steps = p.v[q.step] > .5f; const float want = std::clamp(p.v[q.pos] + p.v[q.posEnv] * ev, 0.f, 1.f) * last; WaveRef& r = s.ref; r = WaveRef();
+        auto both = [&](int t0, int f0, int t1, int f1, float m0, float m1) { r.ta = Tables::wave(t0, f0); r.tb = Tables::wave(t1, f1); const float like = Tables::alike(r.ta, r.tb); int k = 0; for (float m : {m0, m1}) { const float g = Tables::gain(m, like); r.at[0][k] = g * (1 - m); r.at[1][k++] = g * m; } };
+        if (s.at < 0) { s.table = table; s.at = steps ? std::round(want) : want; }
+        if (s.to < 0 && (table != s.table || (steps && std::fabs(want - s.at) > .6f))) { if (std::round(s.at) == s.at) { s.to = (int)std::lround(want); s.toTable = table; s.fade = 0; } } // it leaves from a whole wave
+        if (s.to >= 0) { const float was = s.fade; s.fade = std::min(1.f, was + n / (.002f * (float)p.sr)); both(s.table, (int)s.at, s.toTable, s.to, was, s.fade); if (s.fade >= 1) { s.table = s.toTable; s.at = (float)s.to; s.to = -1; } return r; }
+        const float goal = table != s.table || steps ? std::round(s.at) : want; const int all = Tables::frames(s.table) - 1, i = std::clamp(goal >= s.at ? (int)s.at : (int)std::ceil(s.at) - 1, 0, all - 1); const float now = std::clamp(goal, (float)i, i + 1.f); both(s.table, i, s.table, i + 1, s.at - i, now - i); s.at = now; return r;
+    }
     // ---- Cross (1.23): Osc 2 in sync, in a ring with Osc 1, or its pitch bent by Osc 1. A path of its own, so that an Osc 2 without it is as it was, to the sample.
     struct Cross { uint32_t lead[2][kMaxUnison] = {}; float amount = -1, hp[2] = {}, top[3][2] = {}; uint8_t level = 0; Twice<F4> twice; } cross;
     static float octavesUp(float amount) { return std::exp2(4 * amount); } // Sync: how far above the note Osc 2 runs
@@ -775,7 +791,7 @@ private:
         if (mode == CrossRing) { // one Osc 1, whatever its level, multiplies all of Osc 2, at twice the sample rate: the two waves' sums reach twice as high as they do
             static const Stack one = [] { Stack s{}; s.n = 1; for (float& x : s.ratio) x = 1; s.gl[0] = s.gr[0] = 1; return s; }();
             const int w = (int)p.v[O1Wave]; const Form of = w == 0 ? Saw : w == 1 ? Pulse : w == 2 ? Tri : Table; const float size = w == 1 ? 1.f : 1.732f; Osc o{}; /* render() works on four copies at a time, so all of it has to hold something */ o.phase[0][0] = cross.lead[0][0]; o.level[0] = cross.level; alignas(16) float m[kStep] = {}, unused[kStep] = {};
-            render(o, 0, one, of, size, 0, .5f, f1, 0, 0, w == kPunch1 ? WaveRef{&WaveStack::punch(), &WaveStack::punch(), 1} : p.wave[0], m, unused, n); cross.lead[0][0] = o.phase[0][0]; cross.level = o.level[0];
+            render(o, 0, one, of, size, 0, .5f, f1, 0, 0, refOf(p, 0, w, ev, n), m, unused, n); cross.lead[0][0] = o.phase[0][0]; cross.level = o.level[0];
             auto sharpen = [&](float* x, float* t) { for (int i = 0; i < n; ++i) { const float y = 1.21f * t[0] - .105f * (x[i] + t[1]); t[1] = t[0]; t[0] = x[i]; x[i] = y; } }; // see begin()
             if (form == Saw || form == Pulse) { sharpen(a, cross.top[0]); sharpen(b, cross.top[1]); } if (of == Saw || of == Pulse) sharpen(m, cross.top[2]);
             for (int i = 0; i < n; ++i) {
@@ -812,12 +828,12 @@ private:
                 const F4 reach0 = x * reach, reach1 = (one - x) * reach;
                 return two * at - one + two * own + height * (jump(reach1) - jump(reach0)) + two * (jump(when(last - F4(.5f), reach0 + (one - lastAt) * reach)) - jump(when(one - firstAt, reach1 + firstAt * reach)));
             };
-            const WaveStack *A = nullptr, *B = nullptr; int lv = 0; float h0 = 0, h1 = 0, d0 = 0, d1 = 0;
-            const float mix = w.mix; auto read = [&](float u) { u -= std::floor(u); const int i = std::min(2047, (int)(u * 2048)); const float t = u * 2048 - i, *a = A->t[lv], *b = B->t[lv], x = a[i] + (a[i + 1] - a[i]) * t, y = b[i] + (b[i + 1] - b[i]) * t; return x + (y - x) * mix; };
-            if (form == Table) { A = w.a; B = w.b; const float most = inc * std::max(r0, r1); while (lv + 1 < WaveStack::kLevels && most > WaveStack::limit(lv)) ++lv; }
-            auto value = [&](float u) { u -= std::floor(u); return form == Tri ? 1 - 2 * std::fabs(2 * u - 1) : form == Sine ? std::sin(6.2831853f * u) : read(u); };
-            if (form >= Tri) { auto cut = [&](float R, float& h, float& d) { const float e = .25f * inc * R; h = value(0) - value(R); d = (value(e) - value(0) - value(R) + value(R - e)) * 4; if (form == Sine) d = 6.2831853f * inc * R * (1 - std::cos(6.2831853f * R)); }; cut(r0, h0, d0); cut(r1, h1, d1); }
-            const float *ta = A ? A->t[lv] : nullptr, *tb = B ? B->t[lv] : nullptr; const F4 H0(h0), dH(h1 - h0), D0(d0), dD(d1 - d0), from(1 - pw), blend(mix);
+            const float *ta = nullptr, *tb = nullptr; int lv = 0, points = 2048; const bool row = w.ta; float h0 = 0, h1 = 0, d0 = 0, d1 = 0;
+            const float mix = w.mix; auto read = [&](float u, int end) { u -= std::floor(u); const int i = std::min(points - 1, (int)(u * points)); const float t = u * points - i, *a = ta, *b = tb, x = a[i] + (a[i + 1] - a[i]) * t, y = b[i] + (b[i + 1] - b[i]) * t; return row ? Tables::read(ta, i, t) * w.at[0][end] + Tables::read(tb, i, t) * w.at[1][end] : x + (y - x) * mix; };
+            if (form == Table) { const float most = inc * std::max(r0, r1); while (lv + 1 < WaveStack::kLevels && most > WaveStack::limit(lv)) ++lv; if (row) { const int l = Tables::levelOf(lv); points = 1 << rows::kBits[l]; ta = w.ta + rows::kAt.v[l]; tb = w.tb + rows::kAt.v[l]; } else { ta = w.a->t[lv]; tb = w.b->t[lv]; } }
+            auto value = [&](float u, int end) { u -= std::floor(u); return form == Tri ? 1 - 2 * std::fabs(2 * u - 1) : form == Sine ? std::sin(6.2831853f * u) : read(u, end); };
+            if (form >= Tri) { auto cut = [&](float R, float& h, float& d, int end) { const float e = .25f * inc * R; h = value(0, end) - value(R, end); d = (value(e, end) - value(0, end) - value(R, end) + value(R - e, end)) * 4; if (form == Sine) d = 6.2831853f * inc * R * (1 - std::cos(6.2831853f * R)); }; cut(r0, h0, d0, 0); cut(r1, h1, d1, 1); }
+            const F4 many((float)points), most(points - .01f), a0(w.at[0][0]), da(w.at[0][1] - w.at[0][0]), b0(w.at[1][0]), db(w.at[1][1] - w.at[1][0]); const F4 H0(h0), dH(h1 - h0), D0(d0), dD(d1 - d0), from(1 - pw), blend(mix);
             return [=](F4 x, I4, F4 at) {
                 const F4 R = R0 + dR * at;
                 if (form == Saw) return saw(x, R, zero); if (form == Pulse) return saw(x, R, from) - saw(x, R, zero);
@@ -827,7 +843,7 @@ private:
                     const F4 side = sign(k2), own = side * (corner(when(k2 - half, at2 * away)) - corner(when(end - k2 - one, (one - at2) * away)));
                     v = one - two * a + steep * (own + sign(last) * corner(when(last - half, x * reach + (end - last) * away)) - corner(when(end - one, (one - x) * reach + away))); }
                 else if (form == Sine) v = sine(two * place - one);
-                else { alignas(16) uint32_t i[4]; const F4 t = min4(place * F4(2048.f), F4(2047.99f)); const I4 whole = toInt(t); whole.store(i); const F4 part = t - toFloat(whole); auto look = [&](const float* q) { const F4 y = F4::of(q[i[0]], q[i[1]], q[i[2]], q[i[3]]); return y + (F4::of(q[i[0] + 1], q[i[1] + 1], q[i[2] + 1], q[i[3] + 1]) - y) * part; }; const F4 y = look(ta); v = mix <= 0 ? y : y + (look(tb) - y) * blend; }
+                else { alignas(16) uint32_t i[4]; const F4 t = min4(place * many, most); const I4 whole = toInt(t); whole.store(i); const F4 part = t - toFloat(whole); auto look = [&](const float* q) { const F4 y = F4::of(q[i[0]], q[i[1]], q[i[2]], q[i[3]]); return y + (F4::of(q[i[0] + 1], q[i[1] + 1], q[i[2] + 1], q[i[3] + 1]) - y) * part; }; if (row) v = Tables::read4(ta, tb, i, part, a0 + da * at, b0 + db * at); else { const F4 y = look(ta); v = mix <= 0 ? y : y + (look(tb) - y) * blend; } }
                 const F4 before = (one - x) * reach, after = x * reach; return v + (H0 + dH * at) * (jump(before) - jump(after)) + (D0 + dD * at) * (corner(before) + corner(after));
             };
         });
@@ -838,8 +854,8 @@ private:
         copies(o, copy, s, left, right, f, det, wobble, l, r, n, [&](int k, float inc) {
             const float by = std::min(f1 * inc / f, .45f), most = std::max(0.f, (form <= Pulse ? .4f : 1.f) * kBendRoom - inc) / (6.2831853f * by), b0 = std::min(deep0 * kBendDeep, most), b1 = std::min(deep1 * kBendDeep, most);
             const uint32_t q0 = lead[k], qb = (uint32_t)(by * 4294967296.f); lead[k] += qb * (uint32_t)n; I4 q = I4::of(q0, q0 + qb, q0 + 2 * qb, q0 + 3 * qb); const I4 step(4 * qb), wide((uint32_t)(pw * 4294967040.f)), quarter(0x40000000u);
-            const float *ta = nullptr, *tb = nullptr; if (form == Table) { int lv = 0; const float fast = inc + 6.2831853f * by * std::max(b0, b1); while (lv + 1 < WaveStack::kLevels && fast > WaveStack::limit(lv)) ++lv; ta = w.a->t[lv]; tb = w.b->t[lv]; }
-            const F4 B0(b0), dB(b1 - b0), I(inc), swing(6.2831853f * by), blend(w.mix); const bool fading = w.mix < 1;
+            const float *ta = nullptr, *tb = nullptr; const bool row = w.ta; int down = 21; if (form == Table) { int lv = 0; const float fast = inc + 6.2831853f * by * std::max(b0, b1); while (lv + 1 < WaveStack::kLevels && fast > WaveStack::limit(lv)) ++lv; if (row) { const int l = Tables::levelOf(lv); down = 32 - rows::kBits[l]; ta = w.ta + rows::kAt.v[l]; tb = w.tb + rows::kAt.v[l]; } else { ta = w.a->t[lv]; tb = w.b->t[lv]; } }
+            const I4 low((1u << down) - 1); const F4 share(1.f / (float)(1u << down)), a0(w.at[0][0]), da(w.at[0][1] - w.at[0][0]), c0(w.at[1][0]), dc(w.at[1][1] - w.at[1][0]); const F4 B0(b0), dB(b1 - b0), I(inc), swing(6.2831853f * by), blend(w.mix); const bool fading = w.mix < 1;
             return [=](F4, I4 p, F4 at) mutable {
                 const F4 deep = B0 + dB * at, y = deep * sine(toFloat(q + flip) * unit), off = y - floor4(y + F4(.5f)), v = max4(abs4(I + deep * swing * sine(toFloat(q + quarter + flip) * unit)), F4(1e-5f)); q = q + step; p = p + toInt(off * whole);
                 const F4 h = F4(.5f) / v; auto at1 = [&](I4 z) { return toFloat(z + flip) * unit; }; auto saw = [&](F4 x) { return x - two * withSign(jump((one - abs4(x)) * h), x); };
@@ -847,7 +863,7 @@ private:
                     case Saw: return saw(at1(p)); case Pulse: return saw(at1(p - wide)) - saw(at1(p));
                     case Tri: { const F4 a = abs4(at1(p)); return one - two * a + (corner((one - a) * h) - corner(a * h)) * v * F4(8.f); }
                     case Sine: return sine(at1(p));
-                    default: { alignas(16) uint32_t u[4]; p.store(u); for (uint32_t& i : u) i >>= 21; const F4 t = toFloat(p & I4(0x1FFFFFu)) * F4(1 / 2097152.f); auto look = [&](const float* z) { const F4 a = F4::of(z[u[0]], z[u[1]], z[u[2]], z[u[3]]); return a + (F4::of(z[u[0] + 1], z[u[1] + 1], z[u[2] + 1], z[u[3] + 1]) - a) * t; }; const F4 now = look(tb); if (!fading) return now; const F4 old = look(ta); return old + (now - old) * blend; }
+                    default: { alignas(16) uint32_t u[4]; p.store(u); for (uint32_t& i : u) i >>= down; const F4 t = toFloat(p & low) * share; auto look = [&](const float* z) { const F4 a = F4::of(z[u[0]], z[u[1]], z[u[2]], z[u[3]]); return a + (F4::of(z[u[0] + 1], z[u[1] + 1], z[u[2] + 1], z[u[3] + 1]) - a) * t; }; if (row) return Tables::read4(ta, tb, u, t, a0 + da * at, c0 + dc * at); const F4 now = look(tb); if (!fading) return now; const F4 old = look(ta); return old + (now - old) * blend; }
                 }
             };
         });

@@ -101,7 +101,8 @@ struct WaveStack {
     }
 };
 
-struct WaveRef { const WaveStack* a = nullptr; const WaveStack* b = nullptr; float mix = 1; }; // a fades into b
+struct WaveRef { const WaveStack* a = nullptr; const WaveStack* b = nullptr; float mix = 1; // a fades into b
+    const float *ta = nullptr, *tb = nullptr; float at[2][2] = {}; }; // or two waves of a moving wavetable (Tables.h), with how much there is of each at the start and at the end of a step
 
 // Hands new waves from the window to the audio thread without locks on the audio side.
 class WaveSlot {

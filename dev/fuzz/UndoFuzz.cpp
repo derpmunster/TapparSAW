@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
             for (int p = 0; p < NumParams; ++p) if (h->told[p] != h->ins.synth.get(p)) { fail("the host was not told", std::string(kParams[p].id) + " is " + std::to_string(h->ins.synth.get(p)) + ", it heard " + std::to_string(h->told[p])); h->heard(); break; }
             drawn("after a change");
             { const int k = w->rowOf(); if (k >= 0 && w->rows[(size_t)k].name != h->ins.name) fail("the Presets page takes one preset for another", w->rows[(size_t)k].name + " for " + h->ins.name); }
-            if (what < 0) { if (w->past.size() > deep && w->past.size() < 100) { fail("a step for Undo in which nothing changed", ""); w->past.pop_back(); } if (w->future.size() != redo && !(s0 != h->ins.save())) fail("nothing changed, and Redo is empty", ""); continue; }
+            if (what < 0) { if (w->past.size() > deep && w->past.size() < 100) { if (unlike(s0, s1, true) < 0) fail("a step for Undo in which nothing changed", ""); w->past.pop_back(); }  /* Axechops alone going on or off is a step too (1.23) */ if (w->future.size() != redo && !(s0 != h->ins.save())) fail("nothing changed, and Redo is empty", ""); continue; }
             if (trying && !w->browsed && unlike(tried, s1) < 0) { ++kinds["(Esc gave up the trying)"]; if (!row.empty()) row.pop_back(); if (w->past.size() + 1 != deep) fail("Esc after trying", "its step for Undo stays"); continue; }
             ++changes; const bool more = trying && w->browsed; // one Undo covers all the presets tried in a row
             if (what == 0 && part(s0, 1) == part(s1, 1) && part(s0, 2) == part(s1, 2) && part(s0, 3) == part(s1, 3)) { ++kinds["(only the name changed)"]; if (w->past.size() == deep) continue; } // saved under another name

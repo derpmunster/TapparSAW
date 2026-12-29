@@ -23,7 +23,7 @@ Not in the online guide yet: that one says 1.22, which is published. It goes in 
 
 ## Synth, Filter
 
-**Hi-pass resonance** (HP reso) lifts the tones where the Hi-pass begins. With the filter's own Resonance up as well, the sound sings between two peaks. Move both and it says something close to a vowel. An LFO on Hi-pass does it by itself. At 0 the Hi-pass is the one you know.
+**Hi-pass resonance** (HP res) lifts the tones where the Hi-pass begins. With the filter's own Resonance up as well, the sound sings between two peaks. Move both and it says something close to a vowel. An LFO on Hi-pass does it by itself. At 0 the Hi-pass is the one you know.
 
 **Feedback** sends the filter's output back into its input. Up to about 40 % it thickens a bass, above that it growls. The level stays about the same and it can't run away. Drive does something else: it makes the sound brighter, Feedback makes it heavier.
 

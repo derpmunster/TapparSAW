@@ -339,7 +339,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Cross", "Cross", Kind::Choice, 0, 3, 0, "", kCross}, // 1.23
     {"Cross Amount", "Amount", Kind::Percent, 0, 1, .4f, "%", nullptr},
     {"Cross Envelope", "Envelope", Kind::Bipolar, -1, 1, 0, "%", nullptr},
-    {"Hi-Pass Resonance", "HP reso", Kind::Percent, 0, 1, 0, "%", nullptr},
+    {"Hi-Pass Resonance", "HP res", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Filter Feedback", "Feedback", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Arp Rotate", "Rotate", Kind::Choice, 0, 1, 0, "", kOffOn},
 };

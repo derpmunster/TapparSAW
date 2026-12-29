@@ -12,7 +12,7 @@ Appended parameters: `CrossMode`, `CrossAmt`, `CrossEnv`, `HpReso`, `FFeed`, `Ar
 - **Rotate** (`nextSolo()`, `Voice::solo`): each arpeggio note has one oscillator or the sub, as loud as all together; noise, instrument and Morph play on every note.
 
 ## Window
-Cross is a list in Osc 2's title row ("No cross" when off); Amount and Envelope appear under a lower wave picture only while it is on. The filter has two rows of five knobs (Reso, Feedback, Drive, Hi-pass, HP reso / Env, Velocity, Key, LFO amt, LFO: the long words stand between short ones, or they run into each other). Rotate stands before Hold in the arpeggiator.
+Cross is a list in Osc 2's title row ("No cross" when off); Amount and Envelope appear under a lower wave picture only while it is on. The filter has two rows of five knobs (Reso, Feedback, Drive, Hi-pass, HP res / Env, Velocity, Key, LFO amt, LFO: the long words stand between short ones, or they run into each other). Rotate stands before Hold in the arpeggiator.
 
 ## First test sounds
 Round `2026-12-29-analog-one` on the listening page since 02:46 UTC 2026-12-29: 18 sounds, texts in `dev/run-123/first.txt` and `first-page.txt`, written by `tools/first_123.py` (its output goes there). Waits for the owner's Good, Nearly or No. The page has 504 of 512 files (live version 1798512399-91bf); the two rounds of leads of 2026-12-25 came off, copies in the project's listening-archive.
@@ -36,7 +36,7 @@ Round `2026-12-29-analog-two` (10:17 UTC), written by `tools/analog_two_123.py`.
 `tools/site_123.txt`, 29 sounds in 4:53, on the listening page since 10:48 UTC (round `2026-12-29-reel-123`, live version 1798541294-3574, 508 of 512 files). Waits for the owner's yes; then the two videos.
 
 ## Checks for this version
-Engine test 346 passed. `dev/old.sh v1.22.0`: 1,487 the same to the sample (engine code unchanged since). `dev/speed.sh v1.22.0`: no heavier (1.51 % of a core for a chord, 1.74 before). `dev/fuzz/window.sh`, `hosts.sh`, `paint.sh`: 0 failed.
+Engine test 346 passed. `dev/old.sh v1.22.0`: 1,487 the same to the sample (engine code unchanged since). `dev/speed.sh v1.22.0`: no heavier (1.51 % of a core for a chord, 1.74 before). `dev/fuzz/window.sh`, `hosts.sh`, `paint.sh`: 0 failed. `dev/fuzz/run.sh` found that Ring's own oscillator was only filled for its first copy while `render()` works on four: a read past a table, silent and now gone (`Osc o{}`). Guide pictures taken 11:10 UTC, in the project's files under `tapparsaw-1.23/pictures` (`cross` and `rotate` are new in `dev/pictures/guide.sh`).
 
 ## Next
 The owner's yes for the reel and "build it"; then the version number, the guide online (`dev/run-123/guide-123.md`) with new pictures and the PDF, the test list's section 7, the videos, the release draft. After that Digital and Keys. Wine and ziglang install here: `apt-get install wine wine64 imagemagick xvfb gnustep-devel gobjc++`, `pip install ziglang --break-system-packages`, `cmake -P fetch_sdk.cmake` (then delete `fpsdk*` from the root). Don't run a test that measures time (`fltest.sh`: "the open window draws only what moves") beside others: it fails on a busy machine.

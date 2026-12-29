@@ -56,6 +56,8 @@ pic unison 0 $(preset "Colossus") $SYNTH click 344 98 pump 250
 pic bass 0 $(preset "Fingered Electric Bass") $SYNTH
 pic editor 0 $(preset "Night Drive") $SYNTH click 289 98 pump 250 $WAVE pump 200
 pic vowel 0 $(preset "Cathedral Aahs") $SYNTH
+pic cross 0 $(preset "Torn Banner") $SYNTH on 57 render 40 # 1.23: Osc 2 in sync, the filter in two rows
+pic rotate 0 $(preset "Four Corners") $SEQ on 57 render 40
 pic choir 0 $(preset "Cathedral Aahs") $MORPH on 60 render 60
 pic compressor 0 $(preset "Infinite Wall") $FX click 791 477 pump 250 on 48 render 60
 pic controller 0 fldevice "A-PRO 1" click 716 36 pump 200 key 40 key 40 key 40 key 39 key 38 key 13 click 1071 36 pump 300 click 490 96 pump 300

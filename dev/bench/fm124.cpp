@@ -1,0 +1,38 @@
+// The FM bass and bell (1.24) by the numbers: level, brightness and fundamental over Color and velocity, what folds back in the top octaves, the odd harmonics of the hollow bass, how fast the parts fade, CPU.
+//   g++ -std=c++17 -O2 -w dev/bench/fm124.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/fm124 && /tmp/fm124
+#include <chrono>
+#include <complex>
+#include <cstdio>
+#include <memory>
+#include <vector>
+#include "../../engine/Instrument.h"
+using namespace engine;
+struct Out { std::vector<float> m, s; };
+static Out play(int model, float key, float vel, std::vector<float> k, double hold, double after = 0, float sr = 48000) {
+    auto in = std::make_unique<ModelVoice>(); ModelIn i; i.sr = sr; i.hz = 440 * std::exp2((key - 69) / 12); i.vel = i.dyn = vel; for (int j = 0; j < 6; ++j) i.k[j] = j < (int)k.size() && k[j] >= 0 ? k[j] : kModels[model].def[j];
+    in->strike(model, i, 1); Out o; const int n = (int)((hold + after) * sr) / 16 * 16; for (int a = 0; a < n; a += 16) { float l[16] = {}, r[16] = {}; i.up = a >= hold * sr; in->render(l, r, 16, i, 1); for (int q = 0; q < 16; ++q) { o.m.push_back(.5f * (l[q] + r[q])); o.s.push_back(.5f * (l[q] - r[q])); } } return o; }
+static std::vector<double> spectrum(const std::vector<float>& x, size_t at, int N) { std::vector<double> p(N / 2); std::vector<std::complex<double>> f(N); for (int i = 0; i < N; ++i) f[i] = at + i < x.size() ? x[at + i] * (.42 - .5 * cos(2 * M_PI * i / N) + .08 * cos(4 * M_PI * i / N)) : 0;
+    for (int i = 1, j = 0; i < N; ++i) { int b = N >> 1; for (; j & b; b >>= 1) j ^= b; j |= b; if (i < j) std::swap(f[i], f[j]); } for (int L = 2; L <= N; L <<= 1) { const std::complex<double> w = std::polar(1., -2 * M_PI / L); for (int i = 0; i < N; i += L) { std::complex<double> c = 1; for (int k = 0; k < L / 2; ++k) { auto u = f[i + k], v = f[i + k + L / 2] * c; f[i + k] = u + v; f[i + k + L / 2] = u - v; c *= w; } } }
+    for (int i = 0; i < N / 2; ++i) p[i] = std::norm(f[i]) / N / N * 22; return p; }
+static double rms(const std::vector<float>& x, size_t a, size_t n) { double e = 0; for (size_t i = a; i < a + n && i < x.size(); ++i) e += x[i] * x[i]; return 10 * log10(e / n + 1e-20); }
+static double centre(const std::vector<double>& p, double sr) { double a = 0, b = 0; for (size_t i = 1; i < p.size(); ++i) { a += i * p[i]; b += p[i]; } return a / b * sr / (2 * p.size()); }
+static double at(const std::vector<double>& p, double hz, double sr) { const int i = (int)(hz * 2 * p.size() / sr + .5); double e = 0; for (int k = -3; k <= 3; ++k) if (i + k >= 0 && i + k < (int)p.size()) e += p[i + k]; return 10 * log10(e + 1e-20); }
+static bool own(bool bell, double f) { // a partial the recipe has, f in f0: a Bessel zero at one of the two rates is no fold
+    if (!bell) return std::fabs(2 * f - std::round(2 * f)) < .03; const double pairs[][2] = {{1, 4}, {4, 9}, {1, 14}, {1, 7}, {1, 3.5}, {2, 7}, {1, 1.414}, {2.756, 3.9}, {8.7, 5.3}}; for (auto& q : pairs) for (int n = -40; n <= 40; ++n) if (std::fabs(std::fabs(q[0] + n * q[1]) - f) < .012 + .004 * f) return true; return false; }
+int main() {
+    const char* name[2] = {"bass", "bell"};
+    for (int b = 0; b < 2; ++b) { const int m = b ? MFmBell : MFmBass; const float key = b ? 69 : 40; const double hz = 440 * std::exp2((key - 69) / 12);
+        printf("== FM %s, key %g: Color x first knob; level of the first 300 ms at velocity 1, center in f0 at 30 ms / .4 s, the fundamental against all, peak\n", name[b], key);
+        for (float c : {0.f, .17f, .33f, .5f, .67f, .83f, 1.f}) { printf("  Color %.2f", c); for (float k0 : {0.f, .5f, 1.f}) { const Out o = play(m, key, 1, {k0, c}, 1); const auto p = spectrum(o.m, 1440, 8192), q = spectrum(o.m, 19200, 16384); double pk = 0; for (float x : o.m) pk = std::max(pk, (double)std::fabs(x)); double all = 0; for (double e : q) all += e;
+            printf(" | %6.1f dB %5.2f %5.2f %6.1f %5.2f", rms(o.m, 0, 14400), centre(p, 48000) / hz, centre(q, 48000) / hz, at(q, hz, 48000) - 10 * log10(all), pk); } printf("\n"); }
+        printf("  velocity .2 .4 .6 .8 1: "); for (float v : {.2f, .4f, .6f, .8f, 1.f}) { const Out o = play(m, key, v, {}, 1); printf(" %6.1f dB %5.2f f0,", rms(o.m, 0, 14400), centre(spectrum(o.m, 1440, 8192), 48000) / hz); }
+        printf("\n  keys: "); for (float k : {28.f, 36.f, 48.f, 60.f, 72.f, 84.f, 96.f, 108.f}) { const Out o = play(m, k, 1, {}, 4); int last = 0; const double top = rms(o.m, 0, 4800); for (int t = 0; t + 4800 <= (int)o.m.size(); t += 4800) if (rms(o.m, t, 4800) > top - 20) last = t + 4800; printf(" %g: %.1f dB, 20 dB down %.1f s;", k, rms(o.m, 0, 14400), last / 48000.); }
+        printf("\n  folded back, worst of all knobs (tones that 192 kHz doesn't have), dB under the note: "); for (float k : {60.f, 72.f, 84.f, 96.f, 103.f}) { double worst = -200; for (float c : {0.f, .33f, .5f, .67f, 1.f}) for (float d : {0.f, 1.f}) {
+            const std::vector<float> kn = b ? std::vector<float>{1, c, 1, d, 1} : std::vector<float>{1, c, 1, d, 1}; const float sr = 48000; const Out o = play(m, k, 1, kn, .5, 0, sr), ref = play(m, k, 1, kn, .5, 0, 4 * sr); const auto p = spectrum(o.m, 960, 16384), q = spectrum(ref.m, 3840, 65536); double tot = 0; for (double e : p) tot += e;
+            for (int i = 20; i < 6800; ++i) { double near = 0; for (int j = -5; j <= 5; ++j) near = std::max(near, q[i + j]); if (near < 1e-6 * tot && p[i] > 4 * near && !own(b, i * 48000. / 16384 / (440 * std::exp2((k - 69) / 12)))) { const double w = 10 * log10((p[i] - near) / tot); if (w > worst) { worst = w; if (getenv("WHERE") && w > -50) printf("\n    %s key %g Color %.2f Dirt/Shimmer %g: %.0f Hz (%.3f f0) %.0f dB, at 192 kHz %.0f", name[b], k, c, d, i * 48000. / 16384, i * 48000. / 16384 / (440 * std::exp2((k - 69) / 12)), w, 10 * log10(near / tot)); } } } } printf(" %g: %.0f", k, worst); }
+        printf("\n"); }
+    { const Out o = play(MFmBass, 36, 1, {.6f, .3333f, 0, 0}, 1); const double hz = 440 * std::exp2((36 - 69) / 12.); const auto p = spectrum(o.m, 24000, 16384); printf("== the hollow bass, C2, harmonics 1 to 10 at .5 s:"); for (int h = 1; h <= 10; ++h) printf(" %.0f", at(p, h * hz, 48000) - at(p, hz, 48000)); printf("\n"); }
+    { const Out o = play(MFmBell, 72, 1, {.6f, .67f, .4f, .4f}, 3); const double hz = 440 * std::exp2((72 - 69) / 12.); printf("== the tube bell, C5: partials at .1, 1 and 2.5 s:"); for (double r : {1., 2., 2.5, 4.5, 5., 6., 8., 9.}) { printf("  %gx", r); for (int a : {4800, 48000, 120000}) printf(" %.0f", at(spectrum(o.m, a, 8192), r * hz, 48000)); } printf("\n   its sides against its middle: %.1f dB\n", rms(o.s, 0, 48000) - rms(o.m, 0, 48000)); }
+    for (int m : {MFm, MFmBass, MFmBell, MGrand}) { const auto t = std::chrono::steady_clock::now(); double s = 0; for (int k = 0; k < 8; ++k) s += play(m, 48 + 5 * k, .8f, {}, 2).m[100]; printf("== %s: %.3f %% of a core a voice\n", kInstruments[m], std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count() / 16 * 100); }
+    { double jump = 0; for (int m : {MFmBass, MFmBell}) { ModelVoice v; ModelIn i; i.sr = 48000; i.hz = 110; i.vel = 1; for (int j = 0; j < 6; ++j) i.k[j] = kModels[m].def[j]; v.strike(m, i, 1); float last = 0, mx = 0, inner = 0; for (int a = 0; a < 3000; ++a) { if (a == 1000) v.strike(m, i, 1); float l[16] = {}, r[16] = {}; v.render(l, r, 16, i, 1); for (int q = 0; q < 16; ++q) { const float d = std::fabs(l[q] - last); if (a == 1000 && q < 4) mx = std::max(mx, d); else if (a > 900 && a < 990) inner = std::max(inner, d); last = l[q]; } } printf("== %s struck again: step %.3f, the wave's own %.3f\n", kInstruments[m], mx, inner); } }
+}

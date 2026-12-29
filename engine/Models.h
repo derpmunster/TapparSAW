@@ -3,7 +3,7 @@
 //   electric pianos (through their pickups), and the plucked strings (the Karplus-Strong string written out as its partials, so each
 //   partial's level and decay can follow measurements).
 // - Harmonics: the harmonics of one pitch, rebalanced every control step by how hard the note plays now. Brass, bowed strings, woodwinds.
-// - FM: two pairs of sine operators. The FM piano.
+// - FM: two pairs of sine operators. The FM piano. And since 1.24 the FM bass and bell (FmTone.h).
 // What they share, the expression: how hard a note plays sets its loudness and brightness together; brass, strings and woodwinds keep
 // listening to the mod wheel, breath (CC 2) and expression (CC 11) while a note sounds; vibrato fades in after the attack; decay and
 // release follow the key; each attack has its own noise; brass, strings and woodwinds can be played by a small section.
@@ -21,11 +21,12 @@
 
 namespace engine {
 
-enum Family { FamOff, FamEPiano, FamPiano, FamPluck, FamBrass, FamBowed, FamWind, FamGuitar }; // FamGuitar since 1.12: the guitars of Guitar.h (Nylon and Steel Guitar moved there from FamPluck)
+enum Family { FamOff, FamEPiano, FamPiano, FamPluck, FamBrass, FamBowed, FamWind, FamGuitar, FamFm }; // FamFm since 1.24: the FM bass and bell of FmTone.h. FamGuitar since 1.12: the guitars of Guitar.h (Nylon and Steel Guitar moved there from FamPluck)
 enum ModelId { MOff, MTine, MReed, MFm, MGrand, MUpright, MFelt, MNylon, MSteel, MHarp, MPluckBass, MPizz, MTrumpet, MMuted, MTrombone, MHorn, MBrass, MViolin, MCello, MDouble, MStrings, MFlute, MClarinet, MOboe, MSax,
                  MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo, // 1.12: more guitars, appended (saved projects count on the order)
-                 MBass };                                                                 // 1.16: the electric bass
-static_assert(MBass + 1 == kNumInstruments, "every instrument has a model");
+                 MBass,                                                                   // 1.16: the electric bass
+                 MFmBass, MFmBell };                                                      // 1.24
+static_assert(MFmBell + 1 == kNumInstruments, "every instrument has a model");
 
 // What a knob does, so the Shape knobs under the window can turn the right ones on any instrument.
 enum KnobRole : uint8_t { RTone, RBody, RDecay, RNoise, RRelease, RVibrato, RAttack, RPlayers, RShimmer, RBell, RScoop, RTremolo, RResonance, RPosition, RGrowl, RMute, RStrum, RPickup, RLow }; // RMute, RStrum, RPickup: the guitars (1.12); RLow: the bass's low end (1.16)
@@ -65,11 +66,13 @@ inline const ModelInfo kModels[kNumInstruments] = {
     {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.7f, .5f, .3f, .5f, .35f, .35f}}, // Mandolin
     {FamGuitar, {"Pick", "Position", "Mute", "Body", "Human", "Strum"}, {RTone, RPosition, RMute, RBody, RNoise, RStrum}, {.75f, .5f, .3f, .5f, .4f, .3f}},  // Banjo
     {FamGuitar, {"Pick", "Pickup", "Mute", "Tone", "Human", "Low"}, {RTone, RPickup, RMute, RTone, RNoise, RLow}, {.35f, .5f, .3f, .5f, .35f, .4f}},     // Bass Guitar (1.16): Low in the place of Strum
+    {FamFm, {"Bite", "Color", "Snap", "Dirt", "Decay", "Release"}, {RTone, RPosition, RAttack, RGrowl, RDecay, RRelease}, {.5f, .33f, .5f, .1f, .5f, .35f}},    // FM Bass (1.24)
+    {FamFm, {"Bright", "Color", "Strike", "Shimmer", "Decay", "Release"}, {RTone, RPosition, RAttack, RShimmer, RDecay, RRelease}, {.5f, .5f, .4f, .4f, .5f, .7f}}, // FM Bell
 };
 inline int familyOf(int model) { return kModels[std::clamp(model, 0, kNumInstruments - 1)].family; }
 inline bool modelBuilt(int model) { return familyOf(model) != FamOff; } // every family is made (the window greyed the ones still to come while 1.11 was built)
 inline bool heldModel(int model) { const int f = familyOf(model); return f == FamBrass || f == FamBowed || f == FamWind; } // sounds as long as the key is down: the controllers move it
-inline const char* const kFamilies[] = {"", "Electric piano", "Piano", "Plucked", "Brass", "Strings", "Woodwinds", "Guitar"};
+inline const char* const kFamilies[] = {"", "Electric piano", "Piano", "Plucked", "Brass", "Strings", "Woodwinds", "Guitar", "FM"};
 
 // sin(2 pi t) for t in cycles, four at once. Odd polynomial on a quarter wave: error under 2e-6.
 inline F4 sinCycles(F4 t) {
@@ -432,14 +435,15 @@ struct Held {
 } // namespace engine
 #include "Piano.h"  // the acoustic pianos and their case (a file of their own since 1.16)
 #include "Guitar.h" // the guitars (1.12): after Modes and NoiseBand, before the voice that holds them
+#include "FmTone.h" // the FM bass and bell (1.24)
 namespace engine {
 
 struct ModelVoice {
     int model = MOff; bool struck = false;
-    EPiano ep; Pluck pl; Held held; Piano pn; Guitar gt;
+    EPiano ep; Pluck pl; Held held; Piano pn; Guitar gt; FmTone fm;
     void strike(int m, const ModelIn& in, uint32_t seed) {
         const bool again = struck && m == model; model = m; struck = m != MOff;
-        switch (familyOf(m)) { case FamEPiano: ep.strike(m, in, again); break; case FamPiano: pn.strike(m, in, seed, again); break; case FamPluck: pl.strike(m, in, seed); break; case FamGuitar: gt.strike(m, in, seed, again); break; case FamBrass: case FamBowed: case FamWind: held.strike(m, in, seed, again); break; default: break; }
+        switch (familyOf(m)) { case FamEPiano: ep.strike(m, in, again); break; case FamPiano: pn.strike(m, in, seed, again); break; case FamPluck: pl.strike(m, in, seed); break; case FamGuitar: gt.strike(m, in, seed, again); break; case FamFm: fm.strike(m, in, again); break; case FamBrass: case FamBowed: case FamWind: held.strike(m, in, seed, again); break; default: break; }
     }
     void stop() { struck = false; }
     void choke() { if (struck && familyOf(model) == FamGuitar) gt.choke(); } // a strum reaching this string again (1.12)
@@ -448,6 +452,7 @@ struct ModelVoice {
         if (!struck) return false;
         alignas(16) float m[16] = {}, sd[16] = {}; // the middle and, for the piano, the side
         if (familyOf(model) == FamPiano) { pn.render(m, sd, n, in, gain * 1.26f); /* +2 dB: the case and stereo spread took level off the left side */ if (pn.quiet()) struck = false; for (int i = 0; i < n; ++i) { l[i] += m[i] + sd[i]; r[i] += m[i] - sd[i]; } return true; }
+        if (familyOf(model) == FamFm) { fm.render(m, sd, n, in, gain); if (fm.quiet()) struck = false; for (int i = 0; i < n; ++i) { l[i] += m[i] + sd[i]; r[i] += m[i] - sd[i]; } return true; }
         switch (familyOf(model)) { case FamEPiano: ep.render(m, n, in, gain); if (ep.quiet()) struck = false; break; case FamPiano: break; /* above */ case FamPluck: pl.render(m, n, in, gain); if (pl.quiet()) struck = false; break; case FamGuitar: gt.render(m, n, in, gain); if (gt.quiet()) struck = false; break;
             case FamBrass: case FamBowed: case FamWind: held.render(m, n, in, gain); if (held.quiet()) struck = false; break; default: return false; }
         for (int i = 0; i < n; ++i) { l[i] += m[i]; r[i] += m[i]; }

@@ -1,0 +1,6 @@
++Hollow Point Bass|pop bass|FM bass: hollow and round, with a knock at the front|Bite 55 %, Color 33 %, Snap 60 %
++Solid State Bass|house bass two|FM bass: firm and reedy, for house|Bite 72 %, Color 60 %, Dirt 35 %
++Rubber Hammer|electro roots|FM bass: metal under the hammer, funky and short|Bite 85 %, Color 95 %, Snap 85 %
++Snowlight Bells|chip bells|FM bell: tubes that ring wide and long|Bright 50 %, Color 67 %, Shimmer 55 %
++Pocket Carillon|glass tune|FM bell: a music box, small and clear|Color 8 %, Strike 60 %
++Frost Window|pluck chords|FM bell: glass over a soft layer of saws|Color 36 %, Shimmer 70 %, Osc 2 under it

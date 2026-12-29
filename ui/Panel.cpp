@@ -626,7 +626,7 @@ private:
     }
     std::vector<MenuItem> instrumentMenu() const {
         static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars", {MNylon, MSteel, MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo}},
-            {L"Basses, harp and pizzicato", {MBass, MPluckBass, MHarp, MPizz}}};
+            {L"Basses, harp and pizzicato", {MBass, MPluckBass, MHarp, MPizz}}, {L"FM bass and bell", {MFmBass, MFmBell}}};
         std::vector<MenuItem> out; const int now = model();
         if (heldModel(now)) { out.push_back({200 + now, wideText(kInstruments[now]), true}); out.push_back(MenuItem::line()); } // brass, bowed strings and woodwinds: until 1.16. A project that plays one keeps it, but there is no picking one anew
         for (const auto& g : groups) { MenuItem f{0, g.name}; for (int m : g.models) { MenuItem it{200 + m, wideText(kInstruments[m]), m == now}; it.grayed = !modelBuilt(m); f.sub.push_back(it); } out.push_back(f); }
@@ -2102,6 +2102,9 @@ private:
         } else if (fam == FamGuitar) { // the neck: as many strings as it has, heavy to light, and frets that close up towards the body
             const bool bass = model() == MBass; const int n = bass ? 4 : std::clamp(Guitar::kind(model()).strings, 2, 12); for (int i = 0; i < n; ++i) { const float sy = y + 6 + (h - 12) * i / (n - 1); fill(g, {x, sy - 1, w, (bass ? 2 : 1) + std::floor(3.f * i / n)}, ink); } float at = 0, gap = bass ? 78 : 62; // a bass has four, thicker, over longer frets
              fill(g, {x, y, 4, h}, ink); for (int i = 0; i < 9 && at + gap < w; ++i) { at += gap; gap *= .9439f * .94f; fill(g, {x + at, y, 1, h}, skin().quiet); }
+        } else if (fam == FamFm) { // one wave pushed by another: the fast one, and what comes of it (1.24)
+            const bool bell = model() == MFmBell; std::vector<PointF> a, c; const int n = (int)w; for (int i = 0; i <= n; i += 2) { const float t = (float)i / n, fade = 1 - .75f * t, turn = 6.2832f * t * (bell ? 5 : 3), mod = std::sin(turn * (bell ? 3.5f : 2)); a.push_back(PointF(x + i, y + h * .14f - h * .12f * fade * mod)); c.push_back(PointF(x + i, y + h * .66f - h * .32f * (1 - .45f * t) * std::sin(turn + 2.f * fade * mod))); }
+            g.DrawLines(&thin, a.data(), (int)a.size()); g.DrawLines(&p, c.data(), (int)c.size());
         } else if (fam == FamPluck) { // one string of four is plucked
             for (int i = 0; i < 4; ++i) { const float sy = y + 8 + (h - 16) * i / 3; if (i == 1) { g.DrawBezier(&p, PointF(x, sy), PointF(x + w * .2f, sy - 26), PointF(x + w * .3f, sy - 14), PointF(x + w, sy)); g.DrawBezier(&thin, PointF(x, sy), PointF(x + w * .2f, sy + 26), PointF(x + w * .3f, sy + 14), PointF(x + w, sy)); } else g.DrawLine(&p, x, sy, x + w, sy); }
         } else if (fam == FamBowed) { // four strings and the bow across them

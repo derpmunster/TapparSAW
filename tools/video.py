@@ -80,7 +80,7 @@ def segment(k):
     enc.stdin.close(); assert enc.wait() == 0; p.stdout.close(); p.wait()
     if k == 0:
         big = Image.fromarray(now[MARK[1]:MARK[3], MARK[0]:MARK[2]].copy()); end = Image.new("RGB", (W, H), BAND); d = ImageDraw.Draw(end); end.paste(big, ((W - big.width) // 2, H // 2 - 200))
-        d.text((W // 2, H // 2 + 30), "Free for Windows and Mac", font=font(76), fill=WORDS, anchor="mm"); d.text((W // 2, H // 2 + 118), "FL Studio plugin and VST3", font=font(50, False), fill=QUIET, anchor="mm"); d.text((W // 2, H // 2 + 230), "github.com/derpmunster/TapparSAW", font=font(50), fill=ACCENT, anchor="mm"); end.save(work + "/end.png")
+        d.text((W // 2, H // 2 + 30), "Free for Windows and Mac", font=font(76), fill=WORDS, anchor="mm"); d.text((W // 2, H // 2 + 118), "FL Studio plugin and VST3", font=font(50, False), fill=QUIET, anchor="mm"); d.text((W // 2, H // 2 + 230), "eetusalin.fi/projects/tapparsaw", font=font(50), fill=ACCENT, anchor="mm"); end.save(work + "/end.png")
     print("%2d  %5.1f s  %s" % (k + 1, n / FPS, s["name"]), flush=True)
 with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as crew: list(crew.map(segment, range(len(show))))
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-r", str(FPS), "-t", str(END), "-i", work + "/end.png", "-vf", "scale=out_color_matrix=bt709:out_range=tv", *CODE, work + "/end.mp4"], check=True)

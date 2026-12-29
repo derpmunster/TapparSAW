@@ -12,10 +12,10 @@ Appended parameters: `CrossMode`, `CrossAmt`, `CrossEnv`, `HpReso`, `FFeed`, `Ar
 - **Rotate** (`nextSolo()`, `Voice::solo`): each arpeggio note has one oscillator or the sub, as loud as all together; noise, instrument and Morph play on every note.
 
 ## Window
-Cross is a list in Osc 2's title row ("No cross" when off); Amount and Envelope appear under a lower wave picture only while it is on. The filter has two rows of five knobs (Reso, Drive, Feedback, Hi-pass, HP reso / Env, Key, Velocity, LFO amt, LFO). Rotate stands before Hold in the arpeggiator.
+Cross is a list in Osc 2's title row ("No cross" when off); Amount and Envelope appear under a lower wave picture only while it is on. The filter has two rows of five knobs (Reso, Feedback, Drive, Hi-pass, HP reso / Env, Velocity, Key, LFO amt, LFO: the long words stand between short ones, or they run into each other). Rotate stands before Hold in the arpeggiator.
 
 ## First test sounds
 Round `2026-12-29-analog-one` on the listening page since 02:46 UTC 2026-12-29: 18 sounds, texts in `dev/run-123/first.txt` and `first-page.txt`, written by `tools/first_123.py` (its output goes there). Waits for the owner's Good, Nearly or No. The page has 504 of 512 files (live version 1798512399-91bf); the two rounds of leads of 2026-12-25 came off, copies in the project's listening-archive.
 
 ## Next
-The presets after the owner's picks (about 126, in rounds of 24 at most), the guide, `tools/site_123.txt`, the release draft after "build it". Not run yet for this version: `dev/speed.sh v1.22.0`, `dev/fuzz/paint.sh`, `run.sh`, `hosts.sh`, `dev/arm.sh`; pictures of the new window layout.
+The presets after the owner's picks (about 126, in rounds of 24 at most), the guide, `tools/site_123.txt`, the release draft after "build it". Not run yet for this version: `dev/speed.sh v1.22.0`, `dev/fuzz/paint.sh`, `run.sh`, `hosts.sh`, `dev/arm.sh`. Pictures of the Synth and Arpeggiator pages looked at in Wine 03:29 UTC 2026-12-29, good. The build of df08eb7: Mac green, Windows failed only on two checks in `tests/FakeHost.cpp` that clicked where knobs stood in 1.22; corrected, with the new knobs added, and `dev/fltest.sh 0` says 0 failed. Wine and ziglang install here: `apt-get install wine wine64 imagemagick xvfb`, `pip install ziglang --break-system-packages`, `cmake -P fetch_sdk.cmake` (then delete `fpsdk*` from the root).

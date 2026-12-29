@@ -200,7 +200,7 @@ private:
             float x = ox; for (int i = 0; i < 8; ++i) { const int p = ps[m ? 2 : o > 0][i]; const float w = at[i] + std::max(0.f, kColW - sum) / 8; add(p, fits(p), Box{x, 206, w, 64}, VSynth, p >= Ins1 && p <= Ins6 ? insLabel(m, p - Ins1) : piano && p == q.oct ? L"Oct" : nullptr); x += w; } // a piano's names are long: "Octave Hardness" read as one (1.22)
         }
         secs.push_back({"Filter", {16, y2, 356, 218}, -1}); add(FType, Select, Box{16, 316, 136, 24}, VSynth, nullptr); add(FDriveType, Select, Box{260, y2 + 6, 112, 22}, VSynth, nullptr); add(Cutoff, Big, Box{16, 344, 136, 140}, VSynth, nullptr);
-        { int i = 0; for (int p : {Reso, FDrive, FFeed, HiPass, HpReso, FEnv, FKey, VelFilter, LFilter, FLfo}) { add(p, fits(p), Box{152 + 44.f * (i % 5), i < 5 ? row1 : row2, 44, 68}, VSynth, p == LFilter ? L"LFO amt" : p == VelFilter && acid() ? L"Accent" : nullptr); ++i; } }
+        { int i = 0; for (int p : {Reso, FFeed, FDrive, HiPass, HpReso, FEnv, VelFilter, FKey, LFilter, FLfo}) { add(p, fits(p), Box{152 + 44.f * (i % 5), i < 5 ? row1 : row2, 44, 68}, VSynth, p == LFilter ? L"LFO amt" : p == VelFilter && acid() ? L"Accent" : nullptr); ++i; } }
         auto group = [&](const char* t, float x, float y, float w) { secs.push_back({t, {x, y, w, 218}, -1, VSynth, y == y2}); };
         auto env = [&](const char* t, float x, float y, float h, int first) {
             group(t, x, y, 144); for (int i = 0; i < 4; ++i) add(first + i, Slider, Box{x + 36.f * i, y + 34, 36, h}, VSynth, nullptr); for (int i = 0; i < 2; ++i) add((first == FAtt ? FAttC : AAttC) + i, Bend, Box{x, y + h + 42 + 24.f * i, 144, 22}, VSynth, nullptr); };

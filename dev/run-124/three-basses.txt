@@ -1,0 +1,3 @@
+Hollow Point Bass@new|InsModel=34
+Solid State Bass@new|InsModel=34
+Rubber Hammer@new|InsModel=34

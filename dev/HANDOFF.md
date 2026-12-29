@@ -203,6 +203,9 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
+## 1.24.0, the digital version (not released yet)
+FM Bass and FM Bell (`engine/FmTone.h`), moving wavetables on every oscillator (`engine/Tables.h`), six ways to begin a note under Noise type (`engine/Attack.h`), three orchestra hits in Morph (`tools/hits_124.cpp`), and 71 sounds in the subcategory Digital. Built on `claude/project-thread-5ipa0n`; where it stands, what was measured and what the owner said is in `dev/LEDGER-124.md`. The guide's new text: `dev/run-124/guide-124.md`. One more version follows by the owner's picks: Keys (rows 3, 5, 7, 9).
+
 ## 1.23.0, the analog version (published 2026-12-29)
 Cross on Osc 2 (sync, ring, cross modulation), a resonance for the Hi-pass, Feedback in the filter, Rotate in the arpeggiator, and 124 sounds in the subcategory Analog. Built on `claude/project-thread-5ipa0n`; where it stands, what was measured and what the owner said is in `dev/LEDGER-123.md`. The guide online and its PDF say 1.23 (its new text: `dev/run-123/guide-123.md`), the owner's test list has 1.23's part. Two more versions follow by the owner's picks (https://claude.ai/artifact/9WDsja78YM1eKvVYyyNbX2): Digital, then Keys.
 

@@ -1,0 +1,42 @@
+# The reel of 1.24, the digital version: only sounds that are new in it and that the owner picked (2026-12-29), but for the grand and the funk guitar, which stand between the synths.
+# 1.19's rule holds: every sound a different one, neighbors of different kinds. The kinds of lines are those of tools/site_118.txt; the phrases are those of the listening page.
+# short: Rubber Hammer, Almost Speaking, Snowlight Bells, Minor Palace Hit, Sugar Glass Lead
+
+== From glass to steel
+Rubber Hammer | page | electro roots | 32 | the new FM bass: metal under the hammer, alone, then with drums, the Cutoff opening twice | 0:.5 7:1.4 8:.6 15:2 16:.9 28:2 32:1
+Snowlight Bells | page | chip bells | 16 | the new FM bell: tubes that ring wide and long
+Almost Speaking | page | trance hook | 16 | a lead that almost speaks: a wavetable of vowels, alone, then with a kick
+Slow Prism | page | wave held | 16 | a pad whose waves turn over slowly, alone, then with drums
+Clockwork Donk | page | house bass two | 16 | a short wooden donk, alone, then with a kick
+Crystal Avenue | page | house keys | 16 | bright keys with a glass start, alone, then with a kick
+Ghost Elevator | page | arp keys | 24 | an arpeggio, every note on another floor of the wavetable, alone, then with a kick | 0:.6 14:1.6 16:1 24:1.8
+
+== From breath to thunder
+Sugar Glass Lead | page | trance anthem | 32 | a sweet lead with a hard shell, alone, then with a kick and hats, the Cutoff opening twice | 0:.4 7:1 8:.6 15:1.5 16:.8 28:1.6 32:1
+Blown Lantern | page | lead slow | 16 | a soft lead, blown over the neck of a bottle
+Growl Cabinet | page | techno held | 24 | an FM bass that growls, alone, then with drums | 0:.7 7:1.5 8:.8 15:2 16:1 24:1.9
+Neon Chime Pad | page | pad open | 16 | bells so soft that they become a pad, the Cutoff opening | 0:.4 13:1.8 16:1.1
+Minor Palace Hit | page | hit break | 16 | the new orchestra hits: a whole orchestra on one key, alone, then over a break
+Concert Grand | synth
+Metal Rain Dance | page | seq trance | 16 | drops on a tin roof, one key held, alone, then with a kick
+
+== From hands to machines
+Diver Sequence | page | one steps | 24 | a rolling FM bass from one key, alone, then with a kick and hats, the Cutoff opening twice | 0:.5 7:1.4 8:.7 22:2 24:1.2
+Prismatic Pluck | page | pluck line | 16 | every color at once, for a tenth of a second
+Funk Guitar Chops | Funk Guitar Chops | own | 4
+Broken Escalator | page | house stabs | 16 | a stab that stumbles down the stairs
+Mirror Strings | page | strings move | 16 | wide, shining strings
+Boardwalk Bass | page | pop bass | 16 | a bright pop bass with a snap, alone, then with a kick
+Prism Choir | page | pad long | 16 | voices with light behind them
+Hot Ice Stab | page | rave stabs | 16 | cold on the outside, loud on the inside
+
+== From a small bell to a big sky
+Pocket Carillon | page | glass tune | 16 | a music box, small and clear
+Talking Stairs | page | wave bass | 16 | a bass that says ee-ah on every note, alone, then with drums
+Harp Before Strings | page | pop chords | 16 | a plucked string with slow strings behind it, alone, then with a kick
+Folded Steel Bass | page | techno held | 24 | a sheet of steel, bent on every note, alone, then with drums | 0:.7 7:1.4 8:.8 15:1.8 16:1 24:1.7
+Reed Shore | page | lead slow | 16 | a pipe on the other side of the bay
+Chrome Piano Club | page | house chopped | 16 | hard digital keys for a hands-up chorus, alone, then with a kick
+Breath of the Valley | page | low choir | 16 | low voices that breathe in first
+Satellite Song | page | trance hook | 16 | a clear lead with a bell for a front, alone, then with a kick
+Radiant Field | page | trance breakdown | 24 | a wide, bright field for a breakdown, the Cutoff opening | 0:.5 7:1.1 8:.7 15:1.6 16:1 24:1.8

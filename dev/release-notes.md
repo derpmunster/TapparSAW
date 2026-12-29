@@ -3,13 +3,13 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 The home of TapparSAW is [eetusalin.fi/projects/tapparsaw](https://eetusalin.fi/projects/tapparsaw/).
 
 **New in this version**
-- **23 digital sounds**: FM basses and bells, moving pads, bright layered keys and stabs, breathy leads and orchestra hits. They are in the subcategory Digital.
+- **71 digital sounds**: FM basses and bells, moving pads, bright layered keys and stabs, breathy leads and orchestra hits. They are in the subcategory Digital.
 - **FM Bass and FM Bell.** Two instruments in Osc 1's list with six plain knobs each, from round and hollow to metal, from a music box to tubes.
 - **Moving wavetables.** Every oscillator can travel through a row of waves, smoothly or step by step. The filter envelope, an LFO or your song's automation moves it.
 - **Six ways to begin a note.** A breath, a bottle, a pluck, a bell, wood or glass in front of any sound, under Noise.
 - **Three orchestra hits in Morph**: minor, major and an open one that fits both.
 
-1,633 presets.
+1,681 presets.
 
 Projects from earlier versions sound as they did, to the last detail.
 

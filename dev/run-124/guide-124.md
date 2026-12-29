@@ -1,12 +1,12 @@
 # The user's guide for 1.24, the digital version
 
-Not in the online guide yet: that one says 1.23, which is published. It goes online with the release. Windows and Mac alike. New pictures: `bash dev/pictures/guide.sh <folder> fm tables starts hits`. NN is the number of digital sounds, known when the owner has picked the last ones.
+Not in the online guide yet: that one says 1.23, which is published. It goes online with the release. Windows and Mac alike. New pictures: `bash dev/pictures/guide.sh <folder> fm tables starts hits`.
 
 ## New in 1.24 (front table)
 
 | What | Where |
 |---|---|
-| Digital: NN sounds in the spirit of the first digital synths, from FM basses and glassy bells to moving pads and orchestra hits | Presets, subcategory Digital |
+| Digital: 71 sounds in the spirit of the first digital synths, from FM basses and glassy bells to moving pads and orchestra hits | Presets, subcategory Digital |
 | FM Bass and FM Bell, two instruments with six knobs each | Synth, Osc 1's list |
 | Moving wavetables: twelve rows of waves to travel through | Synth, every oscillator's list |
 | Six ways to begin a note: breath, bottle, pluck, bell, wood, glass | Synth, Voice, under Noise |

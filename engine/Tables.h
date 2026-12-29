@@ -63,23 +63,27 @@ private:
     }
     static float dice(uint32_t& s) { s = s * 1664525u + 1013904223u; return (int32_t)s * (1 / 2147483648.f); }
     static float bump(float x, float wide) { x /= wide; return std::exp(-.5f * x * x); }
+    static constexpr int kH = 255, kN = 2048; static constexpr float kTau = 6.2831853f; // the harmonics of a wave, and the points it is drawn with
+    template <class F> static void drawn(C* h, const F& f) { // the harmonics of a drawn wave. A template of its own: as a lambda it stopped Microsoft's compiler
+        C x[kN]; for (int i = 0; i < kN; ++i) { x[i].r = f((i + .5f) / kN); x[i].i = 0; } turn(x, 11, false);
+        for (int k = 1; k <= kH; ++k) { const float c = std::cos(kTau * .5f * k / kN), s = std::sin(kTau * .5f * k / kN); /* half a point late */ const C z{x[k].r * c + x[k].i * s, x[k].i * c - x[k].r * s}; h[k] = {z.r, -z.i}; }
+    }
     static void make(int table, int frame, float* out) {
-        static constexpr int kH = 255, kN = 2048; static constexpr float kTau = 6.2831853f; C h[kH + 1] = {}; const float u = (float)frame / (rows::kFrames[table] - 1); // each harmonic: r times its cosine and i times its sine
-        auto drawn = [&](auto&& f) { C x[kN]; for (int i = 0; i < kN; ++i) x[i] = {f((i + .5f) / kN), 0}; turn(x, 11, false); for (int k = 1; k <= kH; ++k) { const float c = std::cos(kTau * .5f * k / kN), s = std::sin(kTau * .5f * k / kN); /* half a point late */ const C z{x[k].r * c + x[k].i * s, x[k].i * c - x[k].r * s}; h[k] = {z.r, -z.i}; } };
+        C h[kH + 1] = {}; const float u = (float)frame / (rows::kFrames[table] - 1); // each harmonic: r times its cosine and i times its sine
         switch (table) {
             case 0: { const float d = .3f * std::exp2(9.5f * u); for (int k = 1; k <= kH; ++k) h[k].i = std::exp(-(k - 1) / d) / k; break; } // Opening: from a sine to a full saw
             case 1: { const float w = .5f * std::exp2(-3.6f * u); for (int k = 1; k <= kH; ++k) h[k].r = std::sin(.5f * kTau * k * w) / k; break; } // Pulses: a square that gets as thin as a reed
             case 2: { const float p = 1.2f * std::exp2(5.2f * u); for (int k = 1; k <= kH; ++k) { const float r = k / p, a = 1 - r * r, b = r / 7; h[k].i = 1 / (k * std::sqrt(a * a + b * b)); } h[1].i = std::min(h[1].i, 1.6f); break; } // Peak: one loud overtone climbs through a saw
-            case 3: { const float r = 1 + .5f * frame; drawn([&](float x) { const float y = x * r; return 2 * (y - std::floor(y)) - 1; }); break; } // Tear: a saw that starts over with every cycle, faster and faster
+            case 3: { const float r = 1 + .5f * frame; drawn(h, [&](float x) { const float y = x * r; return 2 * (y - std::floor(y)) - 1; }); break; } // Tear: a saw that starts over with every cycle, faster and faster
             case 4: { static const float f[5][3] = {{300, 870, 2240}, {500, 860, 2450}, {730, 1090, 2440}, {530, 1840, 2480}, {270, 2290, 3010}}; const float x = 4 * u; const int v = std::min(3, (int)x); const float m = x - v; // Vowels: oo, oh, ah, eh, ee, as at the C below middle C
                 for (int k = 1; k <= kH; ++k) { const float hz = 131.f * k; float a = .16f / (1 + hz / 400); for (int q = 0; q < 3; ++q) { const float at = f[v][q] * std::pow(f[v + 1][q] / f[v][q], m), g = q == 0 ? 1.f : q == 1 ? .55f : .3f; a += g / (1 + std::pow((hz - at) / (70.f + 25 * q), 2.f)); } h[k].i = a * (k & 2 ? -1.f : 1.f); } break; }
             case 5: { static const int k[9] = {1, 2, 3, 4, 6, 8, 10, 12, 16}; static const float a[9] = {1, .8f, .62f, .5f, .36f, .4f, .22f, .22f, .26f}; for (int i = 0; i <= frame; ++i) h[k[i]].i = a[i]; break; } // Pipes: one more drawn with every wave
             case 6: for (int k = 1; k <= kH; ++k) { const float t = .5f * kTau * k * (.03f + .47f * u); h[k].i = std::cos(t) / k; } break; // Hollow: two saws that move apart until only every other overtone is left
             case 7: { static const int k[9] = {1, 3, 5, 9, 13, 19, 25, 33, 41}; const float at = 5.4f * u; for (int i = 0; i < 9; ++i) h[k[i]].i = bump(std::log2((float)k[i]) - at, .75f) + (i == 0 ? .45f : 0); break; } // Bells: a few far-apart overtones, higher and higher
             case 8: { const float at = 1.6f + 3.6f * u; for (int k = 1; k <= 96; ++k) { const float o = std::log2((float)k), a = bump(o - at, .16f) + .6f * bump(o - at - 1, .1f) + .3f * bump(o - at - 1.585f, .08f); h[k].i = a * (k % 3 ? 1.f : -.8f); } h[1].i += 1.f; h[2].i += .25f; break; } // Glass: the note, and a thin shine that rises above it
-            case 9: { const float d = .4f + 6.6f * u; drawn([&](float x) { return std::sin(d * std::sin(kTau * x) + .5f * u); }); break; } // Folds: a sine that is folded over and over
-            case 10: { const float d = 5.5f * u * std::sqrt(u); drawn([&](float x) { return std::sin(kTau * x + d * std::sin(kTau * 3 * x + .35f * d * std::sin(kTau * 7 * x))); }); break; } // Clang: a sine pushed by faster ones
-            default: { uint32_t s = 7919u * (frame + 3); float v[32]; const int n = frame % 3 == 0 ? 8 : frame % 3 == 1 ? 16 : 32; float m = 0; for (int i = 0; i < n; ++i) { v[i] = dice(s) + .9f * std::sin(kTau * (i + .5f) / n); m += v[i] / n; } drawn([&](float x) { return v[(int)(x * n)] - m; }); break; } // Mosaic: every wave a stair of its own
+            case 9: { const float d = .4f + 6.6f * u; drawn(h, [&](float x) { return std::sin(d * std::sin(kTau * x) + .5f * u); }); break; } // Folds: a sine that is folded over and over
+            case 10: { const float d = 5.5f * u * std::sqrt(u); drawn(h, [&](float x) { return std::sin(kTau * x + d * std::sin(kTau * 3 * x + .35f * d * std::sin(kTau * 7 * x))); }); break; } // Clang: a sine pushed by faster ones
+            default: { uint32_t s = 7919u * (frame + 3); float v[32]; const int n = frame % 3 == 0 ? 8 : frame % 3 == 1 ? 16 : 32; float m = 0; for (int i = 0; i < n; ++i) { v[i] = dice(s) + .9f * std::sin(kTau * (i + .5f) / n); m += v[i] / n; } drawn(h, [&](float x) { return v[(int)(x * n)] - m; }); break; } // Mosaic: every wave a stair of its own
         }
         double e = 0; for (int k = 1; k <= kH; ++k) e += .5 * ((double)h[k].r * h[k].r + (double)h[k].i * h[k].i); const float g = rows::kPower / (float)std::sqrt(std::max(e, 1e-12));
         for (int l = 0; l < rows::kLevels; ++l) { // a harmonic's share in a point is r cos + i sin: with its mirror image in the upper half the result is real

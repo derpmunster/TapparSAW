@@ -1,0 +1,6 @@
++Breathing Harbor|pad open|A slow pad behind a breath of air on every chord|Noise type Breath
++Blown Lantern|lead slow|A soft lead blown over the neck of a bottle|Noise type Bottle
++Harp Before Strings|pop chords|A plucked string, then slow strings behind it|Noise type Pluck
++Cold Chapel|wave held|A bell over a cold, slow choir of pipes|Noise type Bell, Osc 1 the wavetable Pipes
++Timber Keys|house keys|Warm keys with a wooden knock on every note|Noise type Wood
++Window Frost|glass tune|Glass that is struck, with a soft shimmer after it|Noise type Glass, Osc 1 the wavetable Glass

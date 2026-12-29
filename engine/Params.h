@@ -130,7 +130,7 @@ enum ArpOrders { ArpUp, ArpDown, ArpUpDown, ArpDownUp, ArpIn, ArpOut, ArpPlayed,
 constexpr int kLastKey = 5; // only the newest key counts
 inline const char* const kRates[] = {"1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32", "1/32 T", "1/64"}; // the last two since 1.20: as fast as an old game machine plays its chords
 inline constexpr int kPerBeat[] = {1, 2, 3, 4, 6, 8, 12, 16}, kRates119 = 6;
-inline const char* const kNoises[] = {"White", "Chip", "Metal"}; // 1.20
+inline const char* const kNoises[] = {"White", "Chip", "Metal", "Breath", "Bottle", "Pluck", "Bell", "Wood", "Glass"}; // 1.20, the last six 1.24
 inline const char* const kCross[] = {"Off", "Sync", "Ring", "Cross mod"}; // 1.23
 enum CrossModes { CrossOff, CrossSync, CrossRing, CrossBend };
 
@@ -340,7 +340,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Amp Decay Curve", "Decay curve", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Noise Hit", "Noise hit", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Piano Chime", "Chime", Kind::Percent, 0, 1, 1, "%", nullptr},
-    {"Noise Type", "Noise type", Kind::Choice, 0, 2, 0, "", kNoises}, // 1.20
+    {"Noise Type", "Noise type", Kind::Choice, 0, 8, 0, "", kNoises}, // 1.20
     {"Cross", "Cross", Kind::Choice, 0, 3, 0, "", kCross}, // 1.23
     {"Cross Amount", "Amount", Kind::Percent, 0, 1, .4f, "%", nullptr},
     {"Cross Envelope", "Envelope", Kind::Bipolar, -1, 1, 0, "%", nullptr},

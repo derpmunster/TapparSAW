@@ -31,7 +31,8 @@ template <class Get> std::string soundNote(Get&& at) { // at(p): the setting as 
         if (o == 1) { static const char* const cross[] = {"", " in sync", " ringing with Osc 1's pitch", " bent by Osc 1's pitch"}; s += cross[(int)at(CrossMode)]; } // 1.23
         parts.push_back(s);
     }
-    if (at(SubLevel) > .15f) parts.push_back("a sub"); if (at(NoiseLevel) > .12f) parts.push_back(at(NoiseKind) > .5f ? at(NoiseHit) > .5f ? "a burst of chip noise" : "chip noise" : at(NoiseHit) > .5f ? "a burst of noise" : "some noise"); if (at(MMode) > .5f && at(MAmount) > .1f) parts.push_back("a Morph texture");
+    static const char* const attacks[] = {"a breath of air at its start", "a blown bottle at its start", "a plucked string at its start", "a small bell at its start", "a wooden bar at its start", "a glass at its start"}; // 1.24
+    if (at(SubLevel) > .15f) parts.push_back("a sub"); if (at(NoiseLevel) > .12f) parts.push_back(at(NoiseKind) > 2.5f ? attacks[(int)at(NoiseKind) - 3] : at(NoiseKind) > .5f ? at(NoiseHit) > .5f ? "a burst of chip noise" : "chip noise" : at(NoiseHit) > .5f ? "a burst of noise" : "some noise"); if (at(MMode) > .5f && at(MAmount) > .1f) parts.push_back("a Morph texture");
     std::string out = sentence(joined(parts));
     // what moves
     std::vector<std::string> moves; const int type = (int)std::lround(at(FType)); const bool vowel = type >= 15 && type <= 18; const std::string filter = vowel ? "the vowel" : type == 3 || type == 7 ? "the high-pass filter" : type == 2 || type == 9 ? "the band-pass filter" : type == 10 ? "the notch" : type == 19 ? "the acid filter" : "the filter";

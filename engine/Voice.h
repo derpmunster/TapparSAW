@@ -7,6 +7,7 @@
 #include "Simd.h"
 #include "Tables.h"
 #include "WaveTable.h"
+#include "Attack.h"
 #include "Vowels.h"
 
 namespace engine {
@@ -362,7 +363,7 @@ public:
         for (float& d : drift) d = rng.bi();
         subPhase = 0; cur = in; glide = glideTotal = glideFromCents - in.pitchCents; glideHeard = slideRate = 0;
         amp.start(); env.start(); land = 0; filter.reset();
-        hpL = hpR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = 0; ring.reset(); strikeDue = true; hitNow = 1; active = true; first = true; parked = orphan = switched = false; turning = false; known = 0;
+        hpL = hpR = 0; for (int c = 0; c < 2; ++c) edge[c][0] = edge[c][1] = 0; ring.reset(); strikeDue = true; hitNow = 1; attack.clear(); hitDue = true; active = true; first = true; parked = orphan = switched = false; turning = false; known = 0;
         released = false; seqPos = 0; seqAt = -1; seqCents = seqTarget = 0; seqVel = velNow = 1; accent = 1; seqPlaying = false; sung = 0;
         more.s = seed * 1664525u + 1013904223u | 1; for (int i = 0; i < 8; ++i) more.bi();
         for (auto& o : osc) for (int i = 0; i < kMaxUnison; ++i) { o.place[i] = more.bi(); o.drift[i] = .87f * more.bi(); o.level[i] = 0; }
@@ -382,7 +383,7 @@ public:
     void takeOver(const Voice& o, const VoiceInput& in, uint32_t newAge, bool restart, float lock) {
         const float from = o.pitchNow(); const bool wasReleased = o.released, dead = o.amp.v < 1e-3f; const float g[2] = {o.cur.gainL, o.cur.gainR};
         *this = o; age = newAge; released = false; parked = orphan = switched = false; active = true; turning = false; known = 0; sung = 0;
-        cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = glideTotal = from - in.pitchCents; hitNow = 1; if (dead) first = true;
+        cur = in; cur.gainL = g[0]; cur.gainR = g[1]; glide = glideTotal = from - in.pitchCents; hitNow = 1; hitDue = true; if (dead) first = true;
         if (restart || wasReleased) { strikeDue = true; amp.stage = env.stage = 0; seqPos = 0; seqAt = -1; if (lock > 0) { scatter(lock); anew = true; } }
         strumWait = chokeWait = 0; strumArmed = false; strumVel = 1; strumSweep = scrapeS = 0; palmOver = glideMs = -1; harm = false; stopMul = 1; // a note taken over legato is not strummed
     }
@@ -396,6 +397,8 @@ public:
     int onString() const { return gString; }
     ChipNoise chip; // Noise type (1.20)
     float hitNow = 0; static constexpr float kHitTime = .03f, kHitPeak = 3; // Noise hit: what is left of the burst, a new one with every stroke and every key, also a slurred one
+    Attack attack; bool hitDue = false; float hitGain = 0; // the Noise types that are a note's first moment (1.24). It goes through a filter of its own, a copy of the note's, and past the loudness envelope's attack: a slow pad still starts at once
+    bool hitting() const { return attack.on() && attack.let > 1e-4f; }
     bool parked = false; // still held by the player, silent because a newer note has taken over
     void wait(uint32_t newAge) { active = parked = true; released = orphan = false; age = newAge; } // held, for the pattern to use
     void release() { released = true; orphan = false; amp.stage = env.stage = 2; }
@@ -418,7 +421,7 @@ public:
     void slideFrom(float cents) { glide = 0; seqCents = cents; seqTarget = 0; sliding = true; }
 
     // One control step of at most kStep stereo samples, in three stages so notes can share the filter.
-    struct Work { alignas(16) float l[kStep], r[kStep], oldL[kStep], oldR[kStep]; Filter::Coef c; };
+    struct Work { alignas(16) float l[kStep], r[kStep], oldL[kStep], oldR[kStep], hitL[kStep], hitR[kStep]; Filter::Coef c; bool hit; };
     static constexpr int kTogether = 4; // so many notes share it
     static Filter::Note filtered(Voice& v, Work& w) { return {&v.filter, &w.c, w.l, w.r}; }
 
@@ -435,14 +438,14 @@ public:
           slideRate = gtr && gl > 0 && std::fabs(glide) > .5f ? std::fabs(glideTotal) / gl * 10 : 0; glideHeard = gtr ? std::round(glide / 100) * 100 : glide; } // a guitarist's finger moves at one speed and the note goes fret by fret; a synth glides
         for (float& d : drift) { d += (rng.bi() * 1.2f - d) * std::min(1.f, dt * 1.5f); }
         bool fresh = false; if (struck) { if (v[UPhase] > 0) { scatter(v[UPhase]); anew = fresh = true; } else if (amp.v < .5) loose = fresh = true; }
-        if (struck) hitNow = 1; if (v[SeqOn] > .5f) strikeDue = struck;
+        if (struck) { hitNow = 1; hitDue = true; } if (v[SeqOn] > .5f) strikeDue = struck;
         if (env.stage == 0 && p.fa >= 1) { env.v = 1; env.stage = 1; land = 1; } // no attack: the filter is open from the first sample
         seqCents += (seqTarget - seqCents) * (sliding ? std::min(1.f, dt / .022f) : 1.f);
         const float ev = (float)env.v, bent = 100 * v[PEnv] * (p.leaning ? ev : (float)land), base = in.pitchCents + glideHeard + seqCents + bent + p.bendCents + p.modCents + p.lfo * (v[LPitch] * fade + p.vibratoCents) + p.wheelCents;
         noteHz = (float)freq(base); const double f1 = freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2) + drift[0] * v[Drift] * 8) / p.sr;
         const double incS = std::min(.45, f1 * .5); if (v[LowEnd] > 0) { const float low = in.pitchCents + seqTarget - 1200 * v[LowNote], up = low < 2280 ? std::ceil((2280 - low) / 1200) : 0; lowHz = (float)freq(base - 1200 * (v[LowNote] - up)); // the low end's tone: never under a low B, where it plays an octave higher
             lowShare = p.clean && up <= 0 && v[LowNote] > .5f && v[InsModel] < .5f ? std::sqrt(std::clamp((low - 2280) / 920, 0.f, 1.f)) : 1; } // From there to a low G sharp the higher tone hands over to it bit by bit. At once, as until 1.16, C and D had 3 dB less than A on speakers that end at 45 Hz, and an 808 had 12
-        const float only = solo >= 0 ? soloGain(p) : 1; const float gs = v[SubLevel] * .6f * (solo < 0 ? 1.f : solo == kOscs ? only : 0.f), gn = v[NoiseLevel] * .35f * p.hiss;
+        const float only = solo >= 0 ? soloGain(p) : 1; const float gs = v[SubLevel] * .6f * (solo < 0 ? 1.f : solo == kOscs ? only : 0.f), ga = v[NoiseKind] >= Attack::Breath ? v[NoiseLevel] : 0.f, gn = ga > 0 ? 0.f : v[NoiseLevel] * .35f * p.hiss;
 
         // unison stacks, rendered four voices at a time into l and r
         if (v[UDrift] > 0) { Osc& o = osc[wander / 16 % kOscs]; float& d = o.drift[wander & 15]; ++wander; d += (more.bi() * 13.7f - d) * (612.f / (float)p.sr); } // one voice per control step keeps this free
@@ -504,10 +507,13 @@ public:
             if (gn > 0) { m += gn * (hits > 0 ? 1 - hits + hits * kHitPeak * hitNow : 1) * (kind ? chip.next(kind, chipStep) : rng.bi()); hitNow *= hitFall; }
             l[i] += m; r[i] += m;
         } }
+        if (hitDue && ga > 0) { if (!attack.on()) { hitFilter.reset(); hitGain = ga; } attack.strike((int)v[NoiseKind], in.velocity * velNow, std::exp2(-2.6f * v[NoiseHit]), f1, (float)p.sr); } hitDue = false;
+        if (attack.on()) { attack.render(w.hitL, w.hitR, l, r, n, f1, v[NoiseHit], hitGain, ga, (float)p.sr, [&] { return rng.bi(); }); hitGain = ga; w.hit = true; } else w.hit = false;
         if (p.hp > 0 && v[HpReso] > 0) peak(l, r, n, p.hp, v[HpReso]); else peakG = -1;
     }
     // Another filter under a held note (1.17): the old one goes on beside it and makes room within 6 ms, so nothing clicks or jumps.
     void change(Work& w, int n, const Patch& p) {
+        if (w.hit) { if (hitFilter.other(w.c)) hitFilter.reset(); const Filter::Note a{&hitFilter, &w.c, w.hitL, w.hitR}; Filter::run(&a, 1, n, p.hp); }
         if (seam && filter.other(w.c)) { before = filter; crossingOf = crossing = std::max(1, (int)(.006 * p.sr)); }
         if (crossing) { std::copy(w.l, w.l + n, w.oldL); std::copy(w.r, w.r + n, w.oldR); const Filter::Coef c = before.used(); const Filter::Note a{&before, &c, w.oldL, w.oldR}; Filter::run(&a, 1, n, p.hp); }
     }
@@ -528,6 +534,8 @@ public:
             const F4 t = step * F4(k), x = F4::load(w.l + i), y = F4::load(w.r + i), a = F4::load(loudness + i) * (F4(vel0) + F4(velNow - vel0) * t) * (F4(1 + s0) + F4(s1 - s0) * t) * (F4(1 + push0) + F4(push1 - push0) * t), d = F4(.5f) * (x + y) * a;
             a.store(loudness + i); d.store(drive + i); top = max4(top, abs4(d)); (x * a * F4(keep) * (F4(g0[0]) + F4(g1[0] - g0[0]) * t)).store(outL + i); (y * a * F4(keep) * (F4(g0[1]) + F4(g1[1] - g0[1]) * t)).store(outR + i);
         }
+        if (w.hit) { const float fall = amp.stage == 2 ? 1 - p.ar : 1.f; for (int i = 0; i < n; ++i) { const float t = (i + 1) * k, a = attack.let * (vel0 + (velNow - vel0) * t) * (1 + s0 + (s1 - s0) * t), x = w.hitL[i] * a, y = w.hitR[i] * a; attack.let *= fall; // the stroke: as loud as the note, whatever its envelope does
+            drive[i] += .5f * (x + y); outL[i] += x * keep * (g0[0] + (g1[0] - g0[0]) * t); outR[i] += y * keep * (g0[1] + (g1[1] - g0[1]) * t); top = max4(top, F4(std::fabs(drive[i]))); } }
         for (int i = 0; i < n; ++i) { L[i] += outL[i]; R[i] += outR[i]; }
         last = loudness[n - 1]; alignas(16) float tops[4]; top.store(tops); float most = std::max({tops[0], tops[1], tops[2], tops[3]}) * keep;
         if (v[PEnv] != 0) land = !rising ? land * std::pow(1 - p.fd, n) : env.stage ? 1 : land + (1 - land) * (env.v - rose) / (1 - rose); // the pitch leaves and comes back at the filter envelope's speed, but always lands on the note
@@ -539,7 +547,7 @@ public:
         if (v[LowEnd] > 0) { lowAmp = last * .5f * (g1[0] + g1[1]) * (v[InsModel] >= .5f && v[O1Level] > 0 ? std::min(1.5f, std::sqrt(2 * lowPow) / kLowRef) : 1.f); lowHit = strikeDue; lowTake += strikeDue; } // what the low end follows: the note's loudness, and a real instrument's own fading (1.16)
         loud = std::max(loud * (1 - 20.f * n / (float)p.sr), most * (g1[0] + g1[1])); lived += n / (float)p.sr;
         strikeDue = false; cur = in; if (leavingOf && !leaving) active = false;
-        if (released && (amp.v < 3e-5f || hushed(p, drive, n)) && !(hasBody && ring.ringing())) active = false;
+        if (released && (amp.v < 3e-5f || hushed(p, drive, n)) && !(hasBody && ring.ringing()) && !hitting()) active = false;
         return hasBody;
     }
 
@@ -899,7 +907,7 @@ private:
     float sweep = -1, hard = 0, push = 0; // the Acid filter's accents (1.17): the capacitor's charge (-1: not asked for yet), how hard this note is, how much louder that makes it now
     double seqPos = 0; long seqAt = -1, seqGrid = 0; int seqRolls = 1, seqPart = 0; float seqCents = 0, seqTarget = 0, seqVel = 1, velNow = 1, accent = 1;
     HeldKeys::Key turn{}; bool turning = false; int way = 1; uint32_t known = 0; // whose turn it was last, and the newest key the pattern has met
-    uint32_t strokes = 0; float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0; uint32_t lists = 0; bool seam = false; Filter before; int crossing = 0, crossingOf = 1; // the filter that was there until now, and for how many samples it is still heard
+    uint32_t strokes = 0; float snap = 0; Body ring; float noteHz = 261; bool strikeDue = false, loose = false; float tailL = 0, tailR = 0, tickL = 0, tickR = 0; uint32_t lists = 0; bool seam = false; Filter before, hitFilter; int crossing = 0, crossingOf = 1; // the filter that was there until now, and for how many samples it is still heard
     Adsr amp, env; double land = 0; // and where the pitch envelope is
     Filter filter;
     ModelVoice ins; float dynNow = -1; // the real instrument in place of Osc 1, and how hard it plays now (1.11)

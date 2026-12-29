@@ -11,7 +11,7 @@ The home of TapparSAW is [eetusalin.fi/projects/tapparsaw](https://eetusalin.fi/
 - **Less noise** in Gearbox, Hoover Dive and Snarl Steps.
 - **Stop in FL Studio stops everything**, also a phrase that you started with Play.
 
-1,486 presets.
+1,610 presets.
 
 Projects from earlier versions sound as they did, to the last detail. A project keeps the sound it was saved with, so the new volumes come when you pick the preset from the list again.
 

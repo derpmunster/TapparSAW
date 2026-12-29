@@ -149,6 +149,10 @@ for name, t in riffs_116.TAGS.items():
 for name, new in riffs_116.OLDER.items():
     st, like = HAND[name].split(";"); new = [x.strip() for x in new.split(",")]; HAND[name] = ", ".join((new + [x.strip() for x in st.split(",") if x.strip() not in new])[:3]) + ";" + like
 
+import tags_123  # 1.23: the analog sounds
+for name, t in tags_123.TAGS.items():
+    st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
+
 def presets(path):
     s = open(path, encoding="utf-8").read()
     morphs = re.findall(r'\{"([^"]+)", \d+, "', open("engine/Imprints.cpp", encoding="utf-8").read())

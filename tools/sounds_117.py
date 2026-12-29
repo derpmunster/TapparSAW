@@ -40,6 +40,7 @@ def main():
             if at is None: r['set'].append((k, value(v)))
             else: r['set'][at] = (k, value(v))
         if more['Pattern'] is not None: rows.pattern(name, more['Pattern'])
+        if (d.get('SeqOn'), d.get('SeqMode')) == ('1', '1'): r['seq'] = '1'  # an arpeggio plays by itself too, without a pattern (1.23)
         if more['Trim'] is not None: r['trim'] = dB(more['Trim'])
         if more['Wave'] is not None: r['wave'] = str(int(more['Wave']))
         if more['Morph'] is not None: r['morph'] = str(int(more['Morph']))

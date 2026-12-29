@@ -1,0 +1,6 @@
++Minor Palace Hit|hit break|The whole orchestra, once, on a minor chord|Morph Hit Minor
++Major Palace Hit|hit break|The same on a major chord|Morph Hit Major
++Open Palace Hit|hit low|Root and fifth only: it fits every chord|Morph Hit Open
++Eight Bit Maestro|hit break|The hit as a small, cheap sampler plays it|Morph Hit Minor, crushed
++Falling Curtain|hit long|The hit, and then everybody slides down|Morph Hit Open, pitch falls
++Hit and Hold|hit long|The hit, with the strings left standing behind it|Morph Hit Minor, long

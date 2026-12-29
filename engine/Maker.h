@@ -149,7 +149,7 @@ inline void breed(Instrument& i, int kind, bool sequence, int nature, uint32_t s
         if (osc) { take(b, POsc); if (kPresets[b].wave) for (int o = 0; o < 2; ++o) i.synth.waves[o].set(presetWave(kPresets[b].wave)); }
         if (fx) { take(c, PFx); Instrument* q = &i; const Preset& p = kPresets[c]; uint8_t some[kNumFx]; int n = 0; static const char* letters = "DPCERXQ"; if (p.order) for (const char* t = p.order; *t && n < kNumFx; ++t) if (const char* at = std::strchr(letters, *t)) some[n++] = (uint8_t)(at - letters); q->synth.setFxOrder(n ? fillOrder(some, n) : kFxDefault); }
         if (move) take(m, PMove); if (amp && !sequence) take(b, PAmp);
-        if (nature == COrganic) { i.synth.imprint.set(builtInImprint(d.pick(kNumBuiltIns))); fitMorph(i, .45f + .5f * d.one()); }
+        if (nature == COrganic) { /* not the orchestra hits (1.24), which are whole chords */ i.synth.imprint.set(builtInImprint(d.pick(54))); fitMorph(i, .45f + .5f * d.one()); }
         nudge(i, d, 1); character(i, nature, d); const Heard h = listen(i, kind); const float t = trouble(i, h, kind) + (nature == CBright ? std::max(0.f, -18 - h.octave[6]) : nature == CDark || nature == CWarm ? std::max(0.f, h.octave[6] + 16) : 0);
         if (t < least) { least = t; best = i.save(); } if (t < .5f) break;
     }

@@ -9,7 +9,7 @@ TapparSAW is a free synthesizer for FL Studio and VST3 hosts on Windows and Mac,
 - New sound, Vary and Polish: a finished, leveled sound in one click, and eight Shape knobs
 - Drawable waveforms with a harmonics editor, saved and loaded as WAV
 - Twenty filters, among them the squelch of acid house with its accents and slides, four filter drive types, key tracking, velocity and a choice of LFO
-- Morph: one slider from the synth to 54 built-in instruments, or to your own WAV, MP3 or recording
+- Morph: one slider from the synth to 57 built-in sounds, or to your own WAV, MP3 or recording
 - Three oscillators with stereo separation and unison: 1 to 16 voices, four spacings, chord stacks, phase lock, voice drift
 - Seven effects in any order: eighteen distortions and four guitar amps, phaser, chorus types, delay with filters, reverb, an EQ with a live spectrum and a three-band compressor
 - Sequencer with patterns of 1 to 16 steps, an arpeggiator, chords in mono patterns, Fill, which changes the last two beats of every 2nd, 4th or 8th bar, and New line, which writes a line into the steps

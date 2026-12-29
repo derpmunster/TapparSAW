@@ -774,7 +774,7 @@ private:
         }
         if (mode == CrossRing) { // one Osc 1, whatever its level, multiplies all of Osc 2, at twice the sample rate: the two waves' sums reach twice as high as they do
             static const Stack one = [] { Stack s{}; s.n = 1; for (float& x : s.ratio) x = 1; s.gl[0] = s.gr[0] = 1; return s; }();
-            const int w = (int)p.v[O1Wave]; const Form of = w == 0 ? Saw : w == 1 ? Pulse : w == 2 ? Tri : Table; const float size = w == 1 ? 1.f : 1.732f; Osc o; o.phase[0][0] = cross.lead[0][0]; o.level[0] = cross.level; alignas(16) float m[kStep] = {}, unused[kStep] = {};
+            const int w = (int)p.v[O1Wave]; const Form of = w == 0 ? Saw : w == 1 ? Pulse : w == 2 ? Tri : Table; const float size = w == 1 ? 1.f : 1.732f; Osc o{}; /* render() works on four copies at a time, so all of it has to hold something */ o.phase[0][0] = cross.lead[0][0]; o.level[0] = cross.level; alignas(16) float m[kStep] = {}, unused[kStep] = {};
             render(o, 0, one, of, size, 0, .5f, f1, 0, 0, w == kPunch1 ? WaveRef{&WaveStack::punch(), &WaveStack::punch(), 1} : p.wave[0], m, unused, n); cross.lead[0][0] = o.phase[0][0]; cross.level = o.level[0];
             auto sharpen = [&](float* x, float* t) { for (int i = 0; i < n; ++i) { const float y = 1.21f * t[0] - .105f * (x[i] + t[1]); t[1] = t[0]; t[0] = x[i]; x[i] = y; } }; // see begin()
             if (form == Saw || form == Pulse) { sharpen(a, cross.top[0]); sharpen(b, cross.top[1]); } if (of == Saw || of == Pulse) sharpen(m, cross.top[2]);

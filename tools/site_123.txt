@@ -1,6 +1,6 @@
 # The reel of 1.23, the analog version: only sounds that are new in it and that the owner picked (2026-12-29), but for the grand and the funk guitar, which stand between the synths.
 # 1.19's rule holds: every sound a different one, neighbors of different kinds. The kinds of lines are those of tools/site_118.txt; the phrases are those of the listening page.
-# short: Munich Express, Arena Tear, Gravel Throat, Rain On Sector Nine, Torn Banner
+# short: Torn Banner, Munich Express, Rain On Sector Nine, Gravel Throat, Stadium Brass
 
 == From dark to bright
 Munich Express | page | electro roots | 32 | a running disco bass, one key held, alone, then with drums, the Cutoff opening twice | 0:.5 7:1.4 8:.6 15:2.6 16:1 28:3 32:1

@@ -8,6 +8,7 @@ The home of TapparSAW is [eetusalin.fi/projects/tapparsaw](https://eetusalin.fi/
 - **Feedback in the filter.** A little thickens a bass, a lot makes it growl, and it never runs away.
 - **A resonance for the Hi-pass.** With the filter's own resonance up as well, a sound can almost talk.
 - **Rotate in the arpeggiator.** The oscillators take turns, one for each note.
+- **Play on click plays every time.** A preset clicked in the Browser while the last one was still ringing out could stay silent.
 
 1,610 presets.
 

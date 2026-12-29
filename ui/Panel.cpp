@@ -845,7 +845,7 @@ private:
     void tryRow(int k, bool hearIt = false) { // plays the k-th sound of the list; one Undo covers all the trying
         if (k < 0 || k >= (int)found.size()) return; const Row& r = rows[found[k]];
         noUndo = browsed; trying = true; if (r.preset) preset(r.preset); else openPreset(r.file); trying = false; noUndo = false;
-        browsed |= fresh; pick = k; showPick(); if (hearIt || hearAll || (trySound && !ins.synth.songPlaying() && (ins.synth.hearing() || !ins.synth.ringing()))) hear(hearIt || hearAll); dirty();
+        browsed |= fresh; pick = k; showPick(); if (hearIt || hearAll || (trySound && !ins.synth.songPlaying() && !ins.synth.played())) hear(hearIt || hearAll); dirty();
     }
     // ‹ and ›: through the list the browser shows, when something is chosen there
     bool stepFound(int d) {

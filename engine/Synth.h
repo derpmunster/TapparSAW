@@ -254,6 +254,7 @@ public:
     bool anyActive() const { for (auto& v : voices) if (v.active) return true; return false; }
     bool sounding() const { for (int i = 0; i < kSounding; ++i) if (voices[i].active) return true; return false; } // but for those that fade out because their place was taken
     bool ringing() const { return ringingNow.load(std::memory_order_relaxed); } // the same as of the last block, for the window's thread (1.18)
+    bool played() const { return playedNow.load(std::memory_order_relaxed); } // somebody plays as of the last block: a key that is down, an arpeggio or a phrase on Hold, a phrase on Play. Not what only rings out, nor the browser's own notes (1.23)
     int performedStrings(int* out) const { int n = 0; for (int j = 0; j < kChopVoices; ++j) if (voices[kVoices + j].active && !voices[kVoices + j].releasing() && chopStr[j] > 0) out[n++] = chopStr[j]; return n; } // a performance's strings sounding now, 1 to 6 (1.12, tests)
     int phraseKeys(int* key, int* from) const { int n = 0; for (int j = 0; j < kChopVoices; ++j) if (voices[kVoices + j].active && !voices[kVoices + j].releasing()) { key[n] = (int)std::lround(chopTie[j].base / 100); from[n++] = chopTie[j].note; } return n; } // the keys a phrase sounds now, and which of yours each one follows (1.16, tests)
     long phraseStrokes() const { return chop.struck; } // how many a phrase has played since it was switched on (1.16, tests)
@@ -268,7 +269,7 @@ public:
 
     // Overwrites L and R. Host values in setInput() are reached at the end of the call.
     void render(float* L, float* R, int n) {
-        if (asleep() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { if (hostEnds.exchange(0)) hostStops.fetch_add(1, std::memory_order_relaxed); /* nothing to stop, and what starts next plays */ stepAt.store(-1, std::memory_order_relaxed); filterAt.store(0, std::memory_order_relaxed); ringingNow.store(false, std::memory_order_relaxed); std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
+        if (asleep() && chop.deck != kDeckPlay && chopVersion.load(std::memory_order_relaxed) == chopSeen && !hearNew.load(std::memory_order_relaxed) && !hearList.size()) { if (hostEnds.exchange(0)) hostStops.fetch_add(1, std::memory_order_relaxed); /* nothing to stop, and what starts next plays */ stepAt.store(-1, std::memory_order_relaxed); filterAt.store(0, std::memory_order_relaxed); ringingNow.store(false, std::memory_order_relaxed); playedNow.store(false, std::memory_order_relaxed); std::memset(L, 0, n * sizeof(float)); std::memset(R, 0, n * sizeof(float)); return; } // asleep: nothing playing, every tail finished
         const FlushDenormals guard;
         if (!waiting()) { chopTake(); hearTake(); }
         if (songFresh.exchange(false)) { const double off = transBeat - songAt; songOn = transPlaying; if (songOn) songAt += std::fabs(off) > .05 ? off : .1 * off; } // hosts round the position, so small differences are only leaned on
@@ -283,7 +284,7 @@ public:
             if (!hearList.empty()) hearPos += m * bpm / 60 / patch.sr;
             pos += m;
         }
-        chopDeckNow.store(chop.deck, std::memory_order_relaxed); stepAt.store(stepOf(), std::memory_order_relaxed); filterAt.store(filterOf(), std::memory_order_relaxed); ringingNow.store(sounding(), std::memory_order_relaxed);
+        chopDeckNow.store(chop.deck, std::memory_order_relaxed); stepAt.store(stepOf(), std::memory_order_relaxed); filterAt.store(filterOf(), std::memory_order_relaxed); ringingNow.store(sounding(), std::memory_order_relaxed); playedNow.store(chop.deck == kDeckPlay || inHand(), std::memory_order_relaxed);
     }
     bool guitar() const { return guitarNow(); } // the sound is one of the guitars: phrases play as guitar performances
     // The note of a sequence or an arpeggio that voice i plays now, and which one it is (1.22): engine/PatternNotes.h listens to a pattern and writes it down.
@@ -303,6 +304,10 @@ public:
     }
 
 private:
+    bool inHand() const { // see played(). The browser's notes are keys of its own; under one of them the player's come first (noteOn ends them)
+        for (int i = 0; i < kVoices; ++i) { if (!isKey[i] && !(voices[i].active && !voices[i].releasing() && !voices[i].orphan)) continue; bool own = false; for (int k = 0; k < hearOns; ++k) own |= hearOn[k].voice == i; if (!own) return true; }
+        return false;
+    }
     int stepOf() const { // the arpeggiator has one place in the pattern; in Sequence every key has its own, and the newest one's counts
         if (norm[SeqOn] < .5f || chopsOn()) return -1; const int len = std::clamp((int)std::lround(toReal(SeqSteps, norm[SeqSteps])), 1, kSeqSteps); if (arpOn()) return arp.running && arp.at >= 0 ? (int)(arp.at % len) : -1;
         int k = -1; for (int i = 0; i < kVoices; ++i) if (voices[i].stepNow(len) >= 0 && (k < 0 || (int32_t)(voices[i].age - voices[k].age) > 0)) k = i; return k < 0 ? -1 : voices[k].stepNow(len);
@@ -483,14 +488,15 @@ private:
         hearList.swap(hearAsk); hearNew.store(false, std::memory_order_relaxed); hearBusy.store(false, std::memory_order_release); // the old list is freed by the window's thread
         hearStop(); hearPos = 0; hearNext = 0; hearNow.store(!hearList.empty(), std::memory_order_relaxed);
     }
-    void hearStop() { inHear = true; for (int k = 0; k < hearOns; ++k) noteOff(hearOn[k].voice); inHear = false; hearOns = 0; if (hearNext < hearList.size()) hearNext = hearList.size(); }
+    void hearOff(int v) { noteOff(v); if (isKey[v] && !keyDown[v]) arpForget(v); } // Hold is for the player's keys: until 1.23 it kept a browser's note, too, which played on for good and silenced the clicks after it
+    void hearStop() { inHear = true; for (int k = 0; k < hearOns; ++k) hearOff(hearOn[k].voice); inHear = false; hearOns = 0; if (hearNext < hearList.size()) hearNext = hearList.size(); }
     void hearDue() {
         constexpr double e = 1e-9; inHear = true;
-        for (int k = 0; k < hearOns;) if (hearOn[k].end <= hearPos + e) { noteOff(hearOn[k].voice); hearOn[k] = hearOn[--hearOns]; } else ++k;
+        for (int k = 0; k < hearOns;) if (hearOn[k].end <= hearPos + e) { hearOff(hearOn[k].voice); hearOn[k] = hearOn[--hearOns]; } else ++k;
         for (; hearNext < hearList.size() && hearList[hearNext].at <= hearPos + e; ++hearNext) {
             const HearNote& h = hearList[hearNext]; VoiceInput in = deckIn; const float vel = std::clamp(h.vel, .05f, 1.f), d = deckIn.velocity, g = (.15f + .65f * vel * vel) / (.15f + .65f * d * d); in.pitchCents = 100.f * h.note; in.velocity = vel; in.gainL *= g; in.gainR *= g; // as loud as this host plays that velocity
             int v = noteOn(in); if (v < 0) { kill(quietest()); v = noteOn(in); } if (v < 0) continue;
-            if (hearOns < kHearMost) hearOn[hearOns++] = {v, h.at + std::max(h.len, 1 / 96.)}; else noteOff(v);
+            if (hearOns < kHearMost) hearOn[hearOns++] = {v, h.at + std::max(h.len, 1 / 96.)}; else hearOff(v);
         }
         inHear = false;
         if (hearNext >= hearList.size() && !hearOns) { hearList.clear(); hearNow.store(false, std::memory_order_relaxed); }
@@ -1104,7 +1110,7 @@ private:
     ChopRun chop; ChopSettings chopLive, chopShared; ChopNote chopPass[kChopMost]; mutable std::atomic<bool> chopBusy{false}; std::atomic<uint32_t> chopVersion{0}; uint32_t chopSeen = 0;
     int chopAsk = 0; std::atomic<int> chopDeckNow{0}; VoiceInput deckIn = [] { VoiceInput i; i.velocity = .8f; i.gainL = i.gainR = .15f + .65f * .64f; return i; }(); // Play's own key: a velocity of .8, as the window's keyboard plays it
     std::atomic<double> transBeat{0}; std::atomic<bool> transPlaying{false}, transFresh{false}, songFresh{false}, chopAgain{false}; double songAt = 0; bool songOn = false; std::atomic<double> songLoops{0}; std::atomic<int> songEnds{0}, hostEnds{0}; std::atomic<uint32_t> hostStops{0}; // the song's beat now, for a pump and the LFOs that follow the song, and how far a looping pattern has gone round
-    std::atomic<float> chopAt{-1}; std::atomic<bool> ringingNow{false}; std::atomic<int> chopRound{0}, stepAt{-1}; std::atomic<float> filterAt{0};
+    std::atomic<float> chopAt{-1}; std::atomic<bool> ringingNow{false}, playedNow{false}; std::atomic<int> chopRound{0}, stepAt{-1}; std::atomic<float> filterAt{0};
     Workers workers; // last member: stops before anything it uses is destroyed
 };
 

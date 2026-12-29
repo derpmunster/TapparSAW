@@ -1,6 +1,6 @@
 # The user's guide for 1.23, the analog version
 
-Not in the online guide yet: that one says 1.22, which is published. It goes in with the release, for Windows and Mac alike. New pictures: the Synth tab (Osc 2's title row and the filter's two rows) and the arpeggiator on the Sequencer tab, `bash dev/pictures/guide.sh`.
+In the online guide since 2026-12-29, for Windows and Mac alike, with twelve new pictures (`bash dev/pictures/guide.sh`).
 
 ## New in 1.23 (front table)
 

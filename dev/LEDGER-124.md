@@ -23,3 +23,11 @@ Still to do once the last picks are in: presets, tags (`tools/tags_124.py` has a
 
 ## The owner's answers, 15:55 UTC, "listened, approved"
 All 48 Good; for Hollow Point Bass, Solid State Bass and Rubber Hammer "With FM Bass". On Reed Engine: "ditch the sequence, sound is good" (it never had one: the line was the page's phrase). All in: 71 with the 20 others and those three; `dev/run-124/taken-124.txt` holds everything in its order and may be run again. Levels: leveled in their phrases first, then 23 of them moved with `tools/volumes_122.py --only Digital`, because four FM basses were 5 to 8 dB louder than other basses on a single key. Driftwood Keys and Metal Rain Dance stay 3 to 4 dB soft: their knocks are high peaks.
+
+## Tests with all 71, version 1.24.0, 2026-12-29 16:35 UTC
+Engine test 357 passed ("multicore is faster" had failed beside the filming of the reel; alone, `bash dev/enginetest.sh 1125 1125`, it passes: anything that measures time wants the machine for itself). `dev/fltest.sh`, `dev/vsttest.sh` (validator 47 of 47), `dev/mactest.sh` (65), `dev/machost.sh` (23), `dev/fuzz/window.sh`: 0 failed.
+
+## The reel and the guide
+- Reel: `tools/site_124.txt`, 31 sounds, 4:54; short 57 s. The whole video is 41 MB, and the page takes 32 MiB a file: a lighter copy with `ffmpeg -c:v libx264 -preset medium -b:v 640k` in two passes, sound copied, is 33.2 MB and looks the same (SSIM .998).
+- Counts for the guide's table of presets (sounds, sequences): Bass 241 98, Synth 179 88, Lead 176 36, Pad 171 37, Plucks 272 147, FX & Risers 56 26, Voices 50 6, Keys 93 5.
+- `CREDITS.md` names what was measured for the digital sounds.

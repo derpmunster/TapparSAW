@@ -1,6 +1,6 @@
 # The user's guide for 1.24, the digital version
 
-Not in the online guide yet: that one says 1.23, which is published. It goes online with the release. Windows and Mac alike. New pictures: `bash dev/pictures/guide.sh <folder> fm tables starts hits`.
+In the online guide since 2026-12-29 16:35 UTC, and in the PDF in `docs/` (96 pages); a few sentences were shortened there. Windows and Mac alike. New pictures: `bash dev/pictures/guide.sh <folder>` (fm, tables, starts and hits are new; concert and padwide show the new numbers of presets, the others stayed as they were).
 
 ## New in 1.24 (front table)
 

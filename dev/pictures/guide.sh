@@ -59,7 +59,7 @@ pic vowel 0 $(preset "Cathedral Aahs") $SYNTH
 pic cross 0 $(preset "Torn Banner") $SYNTH on 57 render 40 # 1.23: Osc 2 in sync, the filter in two rows
 pic rotate 0 $(preset "Four Corners") $SEQ on 57 render 40
 pic fm 0 $(preset "Hollow Point Bass") $SYNTH on 45 render 40 # 1.24: the FM bass with its six knobs
-pic tables 0 $(preset "Slow Prism") $SYNTH on 57 render 60 # moving wavetables on Osc 1 and 2, LFO 2 on Wave position
+pic tables 0 $(preset "Slow Prism") $SYNTH on 57 render 60 # moving wavetables on Osc 1 and 2, LFO 2 on Wave pos
 pic starts 0 $(preset "Harp Before Strings") $SYNTH on 57 render 30 # Noise type Pluck
 pic hits 0 $(preset "Minor Palace Hit") $MORPH on 60 render 30 # an orchestra hit in Morph
 pic choir 0 $(preset "Cathedral Aahs") $MORPH on 60 render 60

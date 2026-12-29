@@ -2,7 +2,7 @@
 
 A free synth for FL Studio and VST3: big super saws, acid and gritty synths, modelled pianos and guitars, and real instruments in Morph (the owner's description since 2026-12-21; it was "a super saw synth"). A native FL Studio plugin and a VST3, for Windows and macOS. The owner (GitHub `derpmunster`, timezone Europe/Helsinki) uses FL Studio 2026.2 on Windows with the native FL version.
 
-**Version 1.22.0 was published on 2026-12-28, from the branch `tapparsaw-1.17`, where work goes on. Read `dev/HANDOFF.md` first**: it has how to build, test and release here, what 1.17 to 1.22 changed, and what is open. What each version up to 1.16 brought and why is in `dev/HISTORY.md` ("The versions in short" at its top); what is new in the coming one, in `dev/release-notes.md`.
+**Version 1.23.0 was published on 2026-12-29, from the branch `claude/project-thread-5ipa0n`; `tapparsaw-1.17` is the branch where work goes on, and it takes this version in. Read `dev/HANDOFF.md` first**: it has how to build, test and release here, what 1.17 to 1.23 changed, and what is open. What each version up to 1.16 brought and why is in `dev/HISTORY.md` ("The versions in short" at its top); what is new in the coming one, in `dev/release-notes.md`.
 
 ## Where things are
 - `engine/` the synth, C++17, no plugin types. `fl/` and `vst3/` are thin wrappers (FL SDK, Steinberg VST3 SDK, no JUCE); `app/` is the standalone Windows app. `ui/` is one window drawn in GDI+ calls: real GDI+ on Windows, an AppKit shim (`ui/MacGdi.h`) on the Mac.

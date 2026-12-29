@@ -2,7 +2,7 @@
 
 Read this first. It has how releases, builds and tests work here, and what 1.17 changed so far. How each older version came about, 1.4 to 1.16, is in `dev/HISTORY.md`, word for word as it was written then. The diaries with everything measured: `dev/LEDGER-113.md` (guitars), `dev/LEDGER-116.md` (guitars, basses, pianos), `dev/LEDGER-117.md` (1.17); the guitar engine: `dev/GUITAR.md`.
 
-**Now**: 1.22.0 is published (2026-12-28, tag `v1.22.0`, commit 73e5112), after the owner tested it in the real FL Studio. 1.21.0 came out earlier the same day (6472b93). 1.20.0 came out on 2026-12-27 (1469fa1). Work goes on in the same branch, `tapparsaw-1.17` (its name stays). 1.19.0 was only ever a draft that the owner chose to skip; 1.20.0 holds all of it. 1.18.0 and 1.17.0 came out on 2026-12-25 (86eef0a, 0dbcc4f).
+**Now**: 1.23.0 is published (2026-12-29, tag `v1.23.0`, commit 61ef2cd). The owner tested its first draft in the real FL Studio ("tested, all good"); the published one adds only the Play on click fix, which the owner took on trust: "if it for some reason is still broken => fix in next". 1.22.0 came out on 2026-12-28 (73e5112), 1.21.0 earlier the same day (6472b93). 1.20.0 came out on 2026-12-27 (1469fa1). Work goes on in the same branch, `tapparsaw-1.17` (its name stays). 1.19.0 was only ever a draft that the owner chose to skip; 1.20.0 holds all of it. 1.18.0 and 1.17.0 came out on 2026-12-25 (86eef0a, 0dbcc4f).
 
 ## Where to read about what
 Search `dev/HISTORY.md` for the words on the right.
@@ -203,7 +203,7 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
-## 1.23.0, the analog version (draft, waits for the owner's test)
+## 1.23.0, the analog version (published 2026-12-29)
 Cross on Osc 2 (sync, ring, cross modulation), a resonance for the Hi-pass, Feedback in the filter, Rotate in the arpeggiator, and 124 sounds in the subcategory Analog. Built on `claude/project-thread-5ipa0n`; where it stands, what was measured and what the owner said is in `dev/LEDGER-123.md`. The guide online and its PDF say 1.23 (its new text: `dev/run-123/guide-123.md`), the owner's test list has 1.23's part. Two more versions follow by the owner's picks (https://claude.ai/artifact/9WDsja78YM1eKvVYyyNbX2): Digital, then Keys.
 
 ## 1.22.0 (published 2026-12-28)

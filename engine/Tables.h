@@ -64,7 +64,7 @@ private:
     static float dice(uint32_t& s) { s = s * 1664525u + 1013904223u; return (int32_t)s * (1 / 2147483648.f); }
     static float bump(float x, float wide) { x /= wide; return std::exp(-.5f * x * x); }
     static void make(int table, int frame, float* out) {
-        constexpr int kH = 255, kN = 2048; constexpr float kTau = 6.2831853f; C h[kH + 1] = {}; const float u = (float)frame / (rows::kFrames[table] - 1); // each harmonic: r times its cosine and i times its sine
+        static constexpr int kH = 255, kN = 2048; static constexpr float kTau = 6.2831853f; C h[kH + 1] = {}; const float u = (float)frame / (rows::kFrames[table] - 1); // each harmonic: r times its cosine and i times its sine
         auto drawn = [&](auto&& f) { C x[kN]; for (int i = 0; i < kN; ++i) x[i] = {f((i + .5f) / kN), 0}; turn(x, 11, false); for (int k = 1; k <= kH; ++k) { const float c = std::cos(kTau * .5f * k / kN), s = std::sin(kTau * .5f * k / kN); /* half a point late */ const C z{x[k].r * c + x[k].i * s, x[k].i * c - x[k].r * s}; h[k] = {z.r, -z.i}; } };
         switch (table) {
             case 0: { const float d = .3f * std::exp2(9.5f * u); for (int k = 1; k <= kH; ++k) h[k].i = std::exp(-(k - 1) / d) / k; break; } // Opening: from a sine to a full saw

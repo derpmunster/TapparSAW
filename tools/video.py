@@ -63,11 +63,13 @@ def segment(k):
     fw, fh = size; take = lambda: np.frombuffer(p.stdout.read(fw * fh * 4), np.uint8).reshape(fh, fw, 4)[:, :, 2::-1]; now = take()
     if now[PART[1]:PART[3], PART[0]:PART[2]].std() < 5: raise SystemExit("the window of %s is not in the picture: is there a screen on DISPLAY?" % s["name"])
     im = Image.new("RGB", (W, H), GROUND); d = ImageDraw.Draw(im); d.rectangle((0, 0, W, HEAD), BAND); d.rectangle((0, HEAD, W, HEAD + 3), EDGE)
-    mark = Image.fromarray(now[MARK[1]:MARK[3], MARK[0]:MARK[2]].copy()); tall = 118 if TALL else 88; mark = mark.resize((mark.width * tall // mark.height, tall), Image.LANCZOS); im.paste(mark, (X - 14, (HEAD - tall) // 2)); d.text((W - X, HEAD // 2), V, font=font(44), fill=WORDS, anchor="rm")
+    mark = Image.fromarray(now[MARK[1]:MARK[3], MARK[0]:MARK[2]].copy()); tall = 118 if TALL else 88; mark = mark.resize((mark.width * tall // mark.height, tall), Image.LANCZOS); im.paste(mark, (X - 14, (HEAD - tall) // 2)); part = s.get("part", "")
+    if part and TALL: d.text((W - X, HEAD // 2 - 26), part, font=font(46), fill=ACCENT, anchor="rm"); d.text((W - X, HEAD // 2 + 28), V, font=font(36, False), fill=QUIET, anchor="rm")  # the style that plays
+    else: d.text((W - X, HEAD // 2), V, font=font(44), fill=WORDS, anchor="rm"); d.text((W // 2, HEAD // 2), part, font=font(52), fill=ACCENT, anchor="mm")
     z = NAME
     while d.textlength(s["name"], font=font(z)) > COL: z -= 2
     d.text((X - 4, NAME_Y), s["name"], font=font(z), fill=WORDS); says = s["says"][:1].upper() + s["says"][1:]; d.multiline_text((X, 322 if TALL else 312), words(d, says, 38 if TALL else 40, COL), font=font(38 if TALL else 40, False), fill=QUIET, spacing=0 if TALL else 6)
-    if not TALL: d.text((X, H - 74), "Every sound is TapparSAW, the drums too", font=font(32, False), fill=QUIET); d.text((X + COL, H - 74), "%d bpm" % round(bpm), font=font(32), fill=QUIET, anchor="ra")
+    if not TALL: d.text((X, H - 74), "Drums: NiilBongo. All else: TapparSAW" if s.get("drums") else "Every sound is TapparSAW, the drums too", font=font(32, False), fill=QUIET); d.text((X + COL, H - 74), "%d bpm" % round(bpm), font=font(32), fill=QUIET, anchor="ra")
     for j in range(len(show)): a, b = (W * sum(q["frames"] for q in show[:m]) / LONG for m in (j, j + 1)); d.rectangle((a, H - 10, b - 3, H), ACCENT if j < k else TRACK)
     full = float(np.abs(sound[int(s["at"] * SR):int(s["to"] * SR)]).max()) * .65; ground = np.asarray(im); left = W * sum(q["frames"] for q in show[:k]) / LONG; dim, lit = roll(notes, beats); rx, ry, rw, rh = ROLL
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", *CODE, "-threads", "2", "%s/%02d.mp4" % (work, k)], stdin=subprocess.PIPE)
@@ -84,7 +86,11 @@ def segment(k):
     print("%2d  %5.1f s  %s" % (k + 1, n / FPS, s["name"]), flush=True)
 with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as crew: list(crew.map(segment, range(len(show))))
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-r", str(FPS), "-t", str(END), "-i", work + "/end.png", "-vf", "scale=out_color_matrix=bt709:out_range=tv", *CODE, work + "/end.mp4"], check=True)
-open(work + "/list.txt", "w").write("".join("file '%02d.mp4'\n" % k for k in range(len(show))) + "file 'end.mp4'\n"); F = .02  # a cut out of the reel is faded in and out this fast
-cuts = "".join("[0:a]atrim=%.4f:%.4f,asetpts=PTS-STARTPTS,afade=t=in:d=%g,afade=t=out:st=%.4f:d=%g[a%d];" % (s["at"], s["to"], F, s["to"] - s["at"] - F, F, k) for k, s in enumerate(show)) + "".join("[a%d]" % k for k in range(len(show))) + "concat=n=%d:v=0:a=1,apad=pad_dur=%g[a]" % (len(show), END)
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", reel, "-f", "concat", "-i", work + "/list.txt", "-filter_complex", cuts, "-map", "1:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", name], check=True)
+open(work + "/list.txt", "w").write("".join("file '%02d.mp4'\n" % k for k in range(len(show))) + "file 'end.mp4'\n"); cuts = []  # [from, to, seconds of fading out]: neighbors in the reel stay in one piece, any other cut is faded this fast
+for s in show:
+    if cuts and abs(cuts[-1][1] - s["at"]) < 1e-3: cuts[-1][1] = s["to"]
+    else: cuts.append([s["at"], s["to"], .02])
+if abs(cuts[-1][1] - max(s["to"] for s in json.load(open(plan)))) < 1e-3: cuts[-1][1:] = cuts[-1][1] + END, 1.5  # the reel's last sound rings out under the end card
+heard = "".join("[0:a]atrim=%.4f:%.4f,asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=%.4f:d=%g[a%d];" % (a, b, b - a - f, f, k) for k, (a, b, f) in enumerate(cuts)) + "".join("[a%d]" % k for k in range(len(cuts))) + "concat=n=%d:v=0:a=1,apad=whole_dur=%.4f[a]" % (len(cuts), LONG / FPS + END)
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", reel, "-f", "concat", "-i", work + "/list.txt", "-filter_complex", heard, "-map", "1:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", name], check=True)
 print("%s: %.1f s, %.1f MB" % (name, LONG / FPS + END, os.path.getsize(name) / 1e6))

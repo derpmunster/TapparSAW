@@ -2,7 +2,7 @@
 # The demo reel and its timings, which every release carries next to the zips (the owner, 2026-12-22). GitHub's build makes them:
 #   bash dev/reel.sh <folder>   ->  TapparSAW-<version>-Demo-reel.mp3 and TapparSAW-<version>-Demo-reel-timings.txt
 #   bash dev/reel.sh <folder> reel_116   the long one of 1.16's new sounds only, not part of the release
-# The website plays the reel of the latest release, so it shows the whole synth: mostly synths, with a best of the guitars and pianos (the owner, 2026-12-23).
+# The website plays the reel of the latest release, so it shows the whole synth: mostly synths, with a best of the guitars and pianos (the owner, 2026-12-23), modern sounds first: trance, house, and drum and bass (2026-12-29).
 # Every x.y version gets a reel of its own (dev/HANDOFF.md, "The demo reel"): write its sources in tools/ and set the two names here.
 # With RELEASE=true an old reel stops the build; otherwise it only warns. Needs g++, python3 with numpy and scipy, and ffmpeg.
 set -euo pipefail

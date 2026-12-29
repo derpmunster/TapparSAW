@@ -414,3 +414,52 @@ PHRASES.update({
     'hit low': (108, 32, 2.6, line([(b * 8 + at, l, k, h) for b, r in enumerate([45, 48, 43, 45]) for at, l, k, h in [(0, .6, r, 1), (2.5, .3, r, .8), (3, .6, r + 12, .95), (6, 1.4, r + 7 if b % 2 else r + 10, .9)]]), [], STRAIGHT),
     'hit long': (100, 32, 3.4, line([(0, 7.4, 57, 1), (8, 7.4, 53, .95), (16, 7.4, 55, .95), (24, 7.8, 52, 1)]), [], STRAIGHT),
 })
+# 1.24's reel, made anew (the owner, 2026-12-29: "The reel is too vintage heavy, let's showcase the more modern sounds more. Focus on Trance, House, and Drum and Bass"): three parts, each with one tempo, one key and
+# NiilBongo's drums (loops of four bars, tools/drums/) from sound to sound, so that a part plays on like one track. Every sound begins alone. '~' before a sound behind the main one: it steps back for the kick.
+def club(style, a, b, level=.42, less=0): return ('drums/' + style, level, [(a, b - a, less, 0)], [])  # less: so many dB the sound itself steps back for each kick, for basses and walls of saws
+def moved(by, notes): return [(at + (.025 if by == H and round(at % .5, 3) == .25 else 0), long, v, k + by) for at, long, v, k in notes]  # house: the sixteenths between the eighths come 12 ms late, as those of its drums do
+def below(sound, level, roots, a, by, bars=1, rhythm=((0, None, .85),)): return ('~' + sound, level, [(b * 4 * bars + t, (4 * bars - .05 if l is None else l), v, r + by) for b, r in enumerate(roots) for t, l, v in rhythm if b * 4 * bars + t >= a], [], 0)  # a bass under it, a root for each bar
+def behind(sound, level, chords, a, by): return ('~' + sound, level, [(b * 4, 3.9, .7, k + by) for b, ch in enumerate(chords) for k in ch if b * 4 >= a], [], 0)  # a pad behind it, a chord for each bar
+def under(rows, level): return ('~Solid State Bass', level, moved(H, line([(b * 4 + q + .5, .4, k, 1 - q % 2 * .15) for b, ks in enumerate(rows) for q, k in enumerate(ks) if b])), [], 0)  # house stabs: a bass between the kicks that goes where the stabs go
+TURN = [33, 29, 36, 31]; OFF = tuple((q + .5, .4, .85 if q % 2 else 1) for q in range(4)); ROLL = tuple((q + t, .2, h) for q in range(4) for t, h in ((.25, .75), (.5, 1), (.75, .85)))  # A F C G; a bass between the kicks, and one that rolls
+T, H, D = -1, 3, -2  # G sharp minor, C minor, G minor: where these kicks sit
+ARPS = [(57, 64, 69, 72, 60, 69, 76, 64), (53, 60, 69, 72, 57, 69, 77, 60), (55, 64, 67, 72, 60, 67, 76, 64), (55, 62, 67, 71, 59, 67, 74, 62)]
+HOPE = [(57, 60, 64, 69), (53, 57, 60, 69), (55, 60, 64, 72), (55, 59, 62, 71)]  # the same turn with its tune on top
+KEYS = [(0, .45, 1), (.75, .4, .85), (1.5, .45, .95), (2.5, .4, .9), (3.25, .4, .85)]
+TUNE = [[(0, 1.4, 69, 1), (1.5, .45, 72, .85), (2, 1.8, 71, .95), (4, 1.4, 67, .9), (5.5, .45, 69, .8), (6, 1.8, 64, .95)], [(0, 1.4, 69, 1), (1.5, .45, 72, .85), (2, 1.8, 71, .95), (4, 1.4, 67, .9), (5.5, .45, 72, .85), (6, 1.8, 69, 1)]]  # over Am C G F
+CHOP = [[(0, .2, 69, 1), (.75, .2, 69, .75), (1.5, .4, 72, .95), (3, .2, 69, .85), (4.5, .2, 67, .9), (5.25, .2, 67, .7), (6, .7, 64, 1)], [(0, .2, 69, 1), (.75, .2, 69, .75), (1.5, .4, 72, .95), (3, .2, 69, .85), (4.5, .3, 67, .9), (6, .7, 69, 1)]]
+PHRASES.update({
+    'club anthem': (138, 32, 3, moved(T, hits(CLOSE * 2, [(0, .4, 1), (.75, .35, .85), (1.5, .4, .95), (2.5, .4, .9), (3.5, .35, .85)], vel=.8)), [], [club('trance-anthem', 4, 32), below('Psy Pulse', -5, TURN * 2, 4, T, rhythm=ROLL)]),
+    'club rolling': (138, 16, 1.6, [(0, 15.95, .9, 33 + T)], [], [club('trance-tech', 4, 16, .5, less=8)]),
+    'club plucks': (138, 16, 2.4, moved(T, line([(b * 4 + i * .5 + (.25 if i % 4 == 3 else 0), .2, k, h) for b, ks in enumerate(ARPS) for i, (k, h) in enumerate(zip(ks, (1, .75, .8, 1, .75, .8, 1, .7)))], vel=1)), [], [club('trance-main', 4, 16, .38), below('Psy Pulse', -5, TURN, 4, T, rhythm=ROLL)]),
+    'club hook': (138, 16, 3, moved(T, line([(b * 8 + at, l, k, h) for b in range(2) for at, l, k, h in TUNE[b]])), [], [club('trance-tech', 4, 16), below('Psy Pulse', -5, [33, 36, 31, 29], 4, T, rhythm=ROLL), behind('Radiant Field', -11, [(57, 60, 64), (55, 60, 64), (55, 62, 67), (53, 57, 60)], 4, T)]),
+    'club arp': (138, 16, 3, moved(T, held([(57, 60, 64), (53, 57, 60)], beats=8, vel=.75)), [], [club('trance-main', 4, 16), below('Psy Pulse', -5, [33, 33, 29, 29], 4, T, rhythm=ROLL)]),
+    'club breakdown': (138, 16, 4.4, moved(T, held([(57, 60, 64, 69), (53, 60, 65, 69), (55, 60, 64, 67), (55, 59, 62, 67)], beats=4, vel=.75)), [], [club('trance-build', 8, 16, .3), ('White Lift', -11, [(4, 12, .8, 57)], [], 0)]),
+    'club drop': (138, 32, 3, moved(T, hits(ANTHEM * 2, [(0, 1.4, 1), (1.5, .4, .85), (2, 1.4, .95), (3.5, .4, .85)], vel=.8)), [], [club('trance-anthem', 0, 32, less=8), below('Psy Pulse', -5, TURN * 2, 0, T, rhythm=ROLL)]),
+    'club gate': (138, 16, 3, moved(T, held([(57, 60, 64, 69), (53, 60, 65, 69), (55, 60, 64, 67), (55, 59, 62, 67)], beats=4, vel=.75)), [], [club('trance-uplift', 4, 16), below('Psy Pulse', -5, TURN, 4, T, rhythm=ROLL)]),
+    'club donk': (124, 16, 1.4, moved(H, line([(b * 4 + at, l, k, h) for b in range(4) for at, l, k, h in ([(.5, .3, 33, 1), (1.25, .2, 33, .7), (1.75, .3, 45, .85), (2.5, .3, 33, .95), (3.5, .3, 36, .85)] if b < 3 else [(.5, .3, 33, 1), (1.25, .2, 33, .7), (1.75, .3, 45, .85), (2.5, .3, 40, .9), (3.5, .3, 38, .85)])])), [], [club('house-main', 4, 16, less=6)]),
+    'club stumble': (124, 16, 2.2, moved(H, line([(b * 4 + at, l, k, h) for b, ks in enumerate([(57, 57, 57), (62, 62, 60), (57, 57, 57), (55, 55, 60)]) for (at, l, h), k in zip([(.5, .35, 1), (1.75, .3, .85), (2.5, .45, .95)], ks)])), [], [club('house-main', 4, 16), under([(33, 33, 33, 33), (38, 38, 36, 36), (33, 33, 33, 33), (31, 31, 36, 36)], -6)]),
+    'club piano': (124, 16, 2.6, moved(H, hits(HOPE, KEYS, vel=.8)), [], [club('house-piano', 4, 16), below('Solid State Bass', -6, TURN, 4, H, rhythm=OFF)]),
+    'club keys': (124, 16, 2.6, [(0, 15.95, .85, 57 + H)], [], [club('house-piano', 4, 16)]),
+    'club talk': (124, 16, 1.4, moved(H, line([(b * 4 + at, l, k, h) for b in range(4) for at, l, k, h in ([(0, .7, 33, 1), (1.5, .4, 33, .8), (2.75, .2, 36, .75), (3.25, .5, 33, .9)] if b < 3 else [(0, .7, 33, 1), (1.5, .4, 33, .8), (2.5, .4, 31, .85), (3.25, .5, 36, .9)])])), [], [club('house-loft', 4, 16, less=6)]),
+    'club filter': (124, 16, 2.6, moved(H, hits([(53, 57, 60, 64), (52, 55, 59, 62), (50, 57, 60, 65), (55, 59, 62, 65)], [(0, .4, .9), (.75, .4, .8), (1.5, .7, 1), (2.75, .3, .8), (3.25, .5, .95)], vel=.8)), [], [club('house-french', 4, 16), below('Solid State Bass', -7, [29, 28, 38, 31], 4, H, rhythm=OFF)]),
+    'club diva': (124, 16, 3, moved(H, line([(b * 8 + at, l, k, h) for b in range(2) for at, l, k, h in CHOP[b]])), [], [club('house-main', 4, 16), below('Solid State Bass', -6, [33, 28, 29, 31], 4, H, rhythm=OFF)]),
+    'club guitar': (124, 16, 2, [(0, 15.95, .85, 57 + H)], [], [club('house-disco', 4, 16), below('Solid State Bass', -6, [33] * 4, 4, H, rhythm=OFF)]),
+    'club rave': (124, 16, 2.4, moved(H, line([(b * 4 + at, .3, k, h) for b, ks in enumerate([(57, 57, 57, 60, 60, 55), (57, 57, 57, 62, 62, 60), (57, 57, 57, 60, 60, 55), (53, 53, 53, 55, 55, 55)]) for (at, h), k in zip([(0, 1), (.75, .85), (1.5, .95), (2.5, 1), (3, .85), (3.5, .95)], ks)])), [],
+                  [club('house-main', 4, 16), under([(33, 33, 36, 31), (33, 33, 38, 36), (33, 33, 36, 31), (29, 29, 31, 31)], -7)]),
+    'club future': (124, 16, 3, moved(H, line([(b * 4 + t, l, k, h) for b, ks in enumerate([(57, 57, 60, 57, 55, 57), (57, 57, 60, 57, 55, 57), (57, 57, 60, 57, 55, 57), (57, 57, 60, 62, 60, 55)]) for (t, l, h), k in zip([(0, .9, 1), (1, .4, .8), (1.5, .4, .85), (2, .9, 1), (3, .4, .8), (3.5, .4, .85)], ks)])), [], [club('house-french', 4, 16), below('Solid State Bass', -7, [33] * 4, 4, H, rhythm=OFF)]),
+})
+LOW = [(0, 1.4, 33, 1), (1.75, .4, 33, .8), (2.5, 1.2, 36, .95), (4, 1.4, 33, 1), (5.75, .4, 33, .8), (6.5, .9, 31, .95)]; LOW2 = LOW[:3] + [(4, 1.4, 38, 1), (5.75, .4, 36, .85), (6.5, 1.3, 28, 1)]  # two bars of a rolling bass, and their answer
+LIQUID = [(57, 60, 64, 71), (53, 57, 60, 67), (52, 55, 60, 67), (55, 59, 62, 69)]  # Am9 Fmaj9 C/E G9
+def sub(roots, a, level=-7, sound='Cloud Sub', bars=2): return below(sound, level, roots, a, D, bars, rhythm=((0, 1.9, 1), (2.5, 1.4, .85), (5, 2.4, .95)))
+PHRASES.update({
+    'break growl': (174, 32, 1.6, moved(D, line([(b * 8 + at, l, k, h) for b in range(4) for at, l, k, h in (LOW2 if b % 2 else LOW)])), [], [club('dnb-neuro', 8, 32, .47, less=6)]),
+    'break steel': (174, 32, 1.6, moved(D, line([(b * 8 + at, l, k, h) for b in range(4) for at, l, k, h in ([(0, 2.9, 33, 1), (3, .9, 36, .85), (4, 1.9, 33, .95), (6, 1.9, 31, .9)] if b % 2 == 0 else [(0, 2.9, 29, 1), (3, .9, 31, .85), (4, 2.4, 33, .95), (6.5, 1.4, 28, 1)])])), [], [club('dnb-step', 8, 32, .45, less=6)]),
+    'break chase': (174, 32, 1.8, moved(D, line([(0, 13.95, 33, .78), (14, 1.95, 45, .78), (16, 13.95, 33, .78), (30, 1.95, 45, .78)])), [], [club('dnb-steppy', 8, 32, .37, less=6)]),
+    'break liquid': (174, 32, 3.4, moved(D, hits(LIQUID, [(0, 1.4, 1), (2.5, .9, .8), (5, 1.4, .9), (7, .8, .75)], bar=8, vel=.78)), [], [club('dnb-soul', 8, 32), sub([33, 29, 36, 31], 8)]),
+    'break hook': (174, 32, 3, moved(D, line([(b * 16 + at * 2, l * 2, k, h) for b in range(2) for at, l, k, h in TUNE[b]])), [], [club('dnb-dance', 8, 32), sub([33, 36, 31, 29], 8, -6, 'Concrete Reese')]),
+    'break half': (174, 32, 1.8, moved(D, line([(0, 7.9, 33, .9), (8, 7.9, 29, .9), (16, 7.9, 36, .9), (24, 7.9, 31, .95)])), [], [club('dnb-half', 8, 32, less=6)]),
+    'break arp': (174, 32, 3, moved(D, held([(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], beats=8, vel=.75)), [], [club('dnb-soul', 8, 32), sub(TURN, 8)]),
+    'break hits': (174, 16, 2.4, moved(D, line([(0, .9, 57, 1), (1.5, .4, 57, .85), (2.5, .4, 60, .9), (4, .9, 57, 1), (6.5, .4, 55, .9), (8, .9, 57, 1), (9.5, .4, 57, .85), (10.5, .4, 60, .9), (12, .9, 53, 1), (14, .9, 55, 1)])), [], [club('dnb-neuro', 4, 16, .37)]),
+    'break wall': (174, 32, 4.4, moved(D, hits(HOPE, [(0, 1.4, 1), (1.5, .9, .85), (3, .9, .95), (4.5, .9, .9), (6, .9, .95), (7, .8, .85)], bar=8)), [], [club('dnb-dance', 0, 32, .44, less=6), sub(TURN, 0, -6, 'Concrete Reese')]),
+})

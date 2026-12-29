@@ -22,15 +22,34 @@ def player():  # built once, then only when the engine or the player changed
     if jobs or not os.path.exists('/tmp/listening-play'): subprocess.run('g++ %s*.o -lpthread -o /tmp/listening-play' % O, shell=True, check=True)
 def slug(s): return re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')
 def render(jobs, changes, out):  # [(preset or version, phrase)] -> arrays
-    t = []; along = []; clips = [(n, PHRASES[ph][0], PHRASES[ph][1], PHRASES[ph][2], PHRASES[ph][3], PHRASES[ph][4]) for n, ph in jobs]
+    t = []; along = []; beaten = []; clips = [(n, PHRASES[ph][0], PHRASES[ph][1], PHRASES[ph][2], PHRASES[ph][3], PHRASES[ph][4]) for n, ph in jobs]
     for k, (n, ph) in enumerate(jobs):  # what plays along (phrases.py) is made by the synth too, each part by itself
         bpm, beats, tail, _, _, *more = PHRASES[ph]
-        for sound, level, notes, moves, *pan in (([('Init@Kick', .42, [(b, .35, 1, 33) for b in range(more[0], int(beats))], [])] if isinstance(more[0], (int, float)) else more[0]) if more and not os.environ.get('ALONE') else []): along.append((k, level, pan[0] if pan else 0, 60 / bpm)); clips.append((sound, bpm, beats, tail, notes, moves))
+        for sound, level, notes, moves, *pan in (([('Init@Kick', .42, [(b, .35, 1, 33) for b in range(more[0], int(beats))], [])] if isinstance(more[0], (int, float)) else more[0]) if more and not os.environ.get('ALONE') else []):
+            if sound.startswith('drums/'): beaten.append((k, sound, level, *notes[0][:3], bpm)); continue
+            along.append((k, level, pan[0] if pan else 0, 60 / bpm, sound[0] == '~' and [(a, a + n, 'dnb' in s) for s, _, ((a, n, *_), *_), *_ in more[0] if s.startswith('drums/')])); clips.append((sound.lstrip('~'), bpm, beats, tail, notes, moves))
     for k, (n, bpm, beats, tail, notes, moves) in enumerate(clips): t += ['clip %s/%d.f32 %g %s' % (out, k, bpm, n)] + ['n %.4f %.4f %.3f %g' % x for x in notes] + ['k %g %g %s %g %g' % x for x in moves] + ['end %g %g' % (beats, tail)]
     subprocess.run(['/tmp/listening-play'], input='\n'.join(t).encode(), env=dict(os.environ, SYNTHS117=os.path.abspath(changes)), check=True); X = [np.fromfile('%s/%d.f32' % (out, k), np.float32).reshape(-1, 2).astype(float) for k in range(len(clips))]
     for k in {a[0] for a in along}: X[k] = X[k] * 10 ** ((-18 - lufs(X[k])) / 20)
-    for (k, level, pan, beat), x in zip(along, X[len(jobs):]): x = place(x, pan, beat); X[k] = X[k] + x * (level / np.abs(x).max() if level > 0 else 10 ** ((-18 + level - lufs(x)) / 20))
+    for k, name, _, a, beats, less, bpm in beaten: X[k] = X[k] * kicked(len(X[k]), 60 / bpm, [(a, a + beats, 'dnb' in name)], less)
+    for (k, level, pan, beat, room), x in zip(along, X[len(jobs):]): x = place(x, pan, beat) * (kicked(len(x), beat, room) if room else 1); X[k] = X[k] + x * (level / np.abs(x).max() if level > 0 else 10 ** ((-18 + level - lufs(x)) / 20))
+    for k, name, level, a, beats, _, bpm in beaten: X[k] = X[k] + drums(name, a, beats, bpm, len(X[k])) * level
     return X[:len(jobs)]
+def drums(name, a, beats, bpm, n):  # a loop of four bars from tools/drums/ (made by drums.cpp there), from beat a on, its bars where the phrase has its own. It rings out where it stops at the end of a loop
+    x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'tools/{name}.ogg', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], check=True, stdout=subprocess.PIPE).stdout, np.float32).reshape(-1, 2).astype(float)
+    beat = SR * 60 / bpm; one = round(beat * 16); assert abs(len(x) - one - 72000) < 3, f'{name} is not a loop at {bpm} BPM'; lead = int(.05 * SR); y = np.zeros((lead + round((a + beats) * beat) + one + 72000, 2)); b = round((a + beats) * beat)
+    for at in range(0, b, one): y[lead + at:lead + at + one] = x[:one]
+    s = lead + round(a * beat); y[:s - 96] = 0; y[s - 96:s] *= np.linspace(0, 1, 96)[:, None]; y[lead + b:] = 0  # comes in within 2 ms, before its first kick
+    if (a + beats) % 16 == 0: y[lead + b:lead + b + 72000] = x[one:one + 72000]
+    else: y[lead + b - 240:lead + b] *= np.linspace(1, 0, 240)[:, None]
+    return np.concatenate([y, np.zeros((max(0, n - len(y)), 2))])[:n] / .79  # 1: its hits reach full scale
+def kicked(n, beat, room, less=10):  # steps back for each kick, as in any club track, and is back after a tenth of a second or so: what stands behind a sound ('~' before its name) by 10 dB, the sound itself by as much as its drums say
+    g = np.zeros(n); t = np.arange(n) / SR - .05
+    for a, b, broken in room:
+        for bar in np.arange(a - a % 4, b, 4):
+            for k in ((0, 2.5) if broken else (0, 1, 2, 3)):
+                if a <= bar + k < b: d = t - (bar + k) * beat; g = np.maximum(g, np.where(d >= 0, np.exp(-np.maximum(d, 0) / .07), np.maximum(0, 1 + d / .004)))
+    return (10 ** (-less * g / 20))[:, None]
 def place(x, pan, beat):  # -1 left to 1 right, or (middle, how far it swings, beats for one swing there and back); the louder side keeps its level
     if not pan: return x
     p = pan if isinstance(pan, (int, float)) else pan[0] + pan[1] * np.sin(2 * np.pi * np.arange(len(x)) / (SR * beat * pan[2])); return x * np.stack([np.minimum(1, 1 - p), np.minimum(1, 1 + p)], -1) if np.ndim(p) else x * (min(1, 1 - p), min(1, 1 + p))

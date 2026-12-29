@@ -32,11 +32,9 @@ The standalone app (`TapparSAW.exe`, Windows) plays without a DAW: from any MIDI
 
 The user's guide for Windows and Mac is `docs/TapparSAW Users Guide.pdf`.
 
-The home of TapparSAW is [eetusalin.fi/projects/tapparsaw](https://eetusalin.fi/projects/tapparsaw/).
-
 ## Install
 
-Take the file for your system from the release of [TapparSAW 1.22.0](https://github.com/derpmunster/TapparSAW/releases/tag/v1.22.0) and open it.
+Take the file for your system from [eetusalin.fi/projects/tapparsaw](https://eetusalin.fi/projects/tapparsaw/) and open it.
 
 | System | File |
 | --- | --- |

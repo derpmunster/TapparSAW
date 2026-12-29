@@ -1,0 +1,12 @@
++Paper Fleet|wave held|Opens like a hand, and closes again|Opening, moved by LFO 2 over four bars
++Traveling Light|aurora|Thin pulses that pass each other|Pulses on two oscillators, LFO 2
++Ghost Elevator|arp keys|Every note stops on another floor|Hollow, Stepped, in the arpeggiator
++Folded Steel Bass|techno held|A sheet of steel, bent on every note|Folds, moved by the envelope
++Cathedral Circuit|cathedral|An organ that somebody rewired|Pipes and Bells, slowly moving
++Data Rain|arp keys|No two notes alike|Mosaic, Stepped, moved by chance
++Almost Speaking|trance hook|A lead that almost speaks|Vowels, moved by the envelope
++Scanner Pluck|pluck chords|A pluck with a beam running through it|Peak, moved by the envelope
++Broken Escalator|house stabs|A stab that stumbles down the stairs|Clang, Stepped, moved by the envelope
++Blue Motion Bass|pop bass|A soft tear in every note|Tear and a sub
++Prism Choir|pad long|Voices with light behind them|Vowels under Glass, both moving
++Night Scan|deep field|A dark room with one lamp turning in it|Hollow and Peak, eight slow bars

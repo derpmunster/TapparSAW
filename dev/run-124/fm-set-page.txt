@@ -1,0 +1,18 @@
++Boardwalk Bass|pop bass|A bright pop bass with a snap|FM Bass: Bite 62 %, Color 45 %, Snap 75 %
++Glass Floor Bass|house bass one|Round and deep, with a clean front|FM Bass: Color 12 %, a sub under it
++Late Train Bass|wave bass|Hollow, wide and a little sad|FM Bass: Color 30 %, chorus
++Reed Engine|bass techno|A dry, reedy bass for a rolling line|FM Bass: Color 62 %, short
++Tin Soldier Bass|electro roots|Metal on top, saw underneath|FM Bass: Color 88 %, a saw with it
++Clockwork Donk|house bass two|A short wooden donk, for the offbeat|FM Bass: Snap 100 %, Decay 15 %
++Growl Cabinet|techno held|A long growl that opens and closes|FM Bass: Dirt 70 %, LFO 2 on the filter
++Knuckle Funk|bass funk|Percussive and dry, all knuckles|FM Bass: Snap 85 %, short filter
++Diver Sequence|one steps|A rolling line from one key|FM Bass in the Sequencer
++Ice Cream Van|chip bells|A tiny music box, bright and near|FM Bell: Color 4 %, Strike 75 %
++Temple Steps|chip slow hook|Dark metal that hums for a long time|FM Bell: Color 100 %, soft strike
++Morning Tubes|wave chords|Tubes over soft strings|FM Bell: Color 64 %, saws behind it
++Crystal House Keys|house keys|Short glassy keys for a house loop|FM Bell: Color 34 %, Decay 25 %
++Sleigh Path|arp keys|Small bells that run ahead of you|FM Bell in the arpeggiator
++Marble Run|pluck line|A round trance pluck with a bell inside|FM Bell and one pulse
++Neon Chime Pad|pad open|Bells so soft that they become a pad|FM Bell: Strike 0 %, slow saws
++Bell Tower Stab|techno stab|A clang for a dark room|FM Bell: Color 85 %, a pulse with it
++Satellite Song|trance hook|A clear lead with a bell for a front|FM Bell over a triangle

@@ -1,0 +1,10 @@
++Crystal Avenue|house keys|Bright keys with four layers|Glass start, saws, a sine two octaves up
++Chrome Piano Club|house chopped|Hard digital keys for a hands-up chorus|Pluck start, two pulses and a saw
++Polar Choir|pad long|Air, ice and a few voices|Breath start, Vowels, Glass, a saw
++Mirror Strings|strings move|Wide, shining strings that react|Three stacks of saws, one an octave up
++Silver Shuttle|arp keys|A bright line that never lands|Bell start, Bells wavetable, arpeggiator
++Hot Ice Stab|rave stabs|Cold on the outside, loud on the inside|Glass start, minor stacks
++Radiant Field|trance breakdown|A wide, bright field for a breakdown|Breath start, saws in octaves, Opening
++Sugar Glass Lead|trance anthem|A sweet lead with a hard shell|Glass start, saws, a sine above
++Prismatic Pluck|pluck line|Every color at once, for a tenth of a second|Pluck start, Glass wavetable, a saw
++Heavy Weather Front|cathedral|Dark below, lightning above|Clang very high over low saws

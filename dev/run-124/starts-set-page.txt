@@ -1,0 +1,8 @@
++Reed Shore|lead slow|A pipe on the other side of the bay|Bottle start, Pipes
++Winter Palace|soft|Bells at the gate, a slow hall behind|Bell start, saws in Ring
++Choir Behind Glass|pop held|A glass is struck and voices answer|Glass start, Vowels
++Metal Rain Dance|seq trance|Drops on a tin roof, in time|Wood start, Ring, a pattern
++Breath of the Valley|low choir|Low voices that breathe in first|Breath start, Vowels and Hollow
++Driftwood Keys|rain|Small wood, warm water|Wood start, a sine and a triangle
++First Light Film|sunrise|A scene opens, very slowly|Breath start, a filter that rises over two bars
++Bowed Ice|pad strings|Glass first, then a bow on it|Glass start, two sines in Ring over saws

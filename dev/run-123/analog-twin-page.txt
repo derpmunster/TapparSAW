@@ -1,0 +1,24 @@
++Flat Tire|house bass one|A squeezed, rude bass riff|Both resonances at 60 %, LFO on the Hi-pass
++French Wasp|electro hook|A nasal, buzzing lead that wails|The Hi-pass sings over the filter
++Tin Can Alley|pluck line|Small, hollow plucks from a tin can|A narrow band between two resonances
++Mouth Organ|house keys|Chords that say wow|Both filters open together
++Siren Street|glide solo|A long glide between two howling filters|Two resonances, slow vibrato
++Pocket Growl|electro roots|A small, angry pattern|Hi-pass follows a two-bar wave
++Gated Whistle|trance gated|A gated chord that whistles and turns|LFO 2 on both filters
++Scrap Metal Funk|pluck chords|Scratchy funk chords|Noise and a pulse between two filters
++Steam Valve|reactor stabs|Hard stabs under pressure|Both resonances fall fast
++Six Voice Winter|pad long|A dark, warm pad with a slow ensemble|One saw a key, Polyhex
++Held Chord House|pad keys|One key plays a minor chord|A stack of thirds, one saw each
++Plum Velvet|pad four|A soft pad with a round edge|Pulse with slow width, Polyhex
++Unison Coat|lead long|All voices on one key, thick and slow|Six saws in mono through the ensemble
++Amber Strings|strings move|Small, warm synth strings|Saw and Polyhex, nothing else
++Basement Organ|house held|A dark, humming organ chord|Pulse, sub and Polyhex
++Dusty Fifths|dub chord|A worn chord in the fog|A sus 4 stack, dark filter, long echo
++Ensemble Bass|wave bass|A round bass in a wide coat|Saw and sub, Polyhex on top
++Four Lanterns|arp keys|Four colors take turns, gently|Rotate: triangle, pulse, sine, sub
++Tag Team|arp keys|Two hard waves trade the notes, left and right|Rotate: saw left, pulse right
++Musical Chairs|electro roots|A bass line where every note has another voice|Rotate: saw, pulse and sub an octave down
++Sync Relay|seq gate|Saw, sync, saw: every other note tears|Rotate and Sync
++Paper Mobile|arp keys|Light notes that hang in the air|Rotate: three octaves of thin pulse and sine
++Ring Around|arp keys|Every second note is metal|Rotate and Ring
++Slow Carousel|arp keys|Long notes that pass a chord around|Rotate in quarters, long release

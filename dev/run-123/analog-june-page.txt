@@ -1,0 +1,23 @@
++June Morning|pad long|One saw, a sub and a chorus: the plain pad|June I, nothing added
++June Evening|pad open|The same pad, faster and wider|June II and a moving pulse
++Fjord Arpeggio|arp keys|Bright 80s arpeggio with chorus|Pulse and sub, June I
++Deep House Hug|pad keys|A soft minor chord from one key|Minor 7 stack, June II
++Basement Romance|bass deep|A round deep house bass|Pulse, sub, a touch of June I
++June Strings|strings move|Clear synth strings with a high-pass|One saw, June I+II, Hi-pass 260 Hz
++Sixth Finger Brass|wave chords|Small, friendly synth brass|One saw and the chorus
++Sweater Weather Poly|soul|A mellow chord sound for slow songs|Pulse, sub and June II, dark filter
++June Pluck|pluck chords|Soft, wide plucks|One saw, short envelope, June I+II
++Rave Junction|rave stabs|An early rave chord|Pulse, noise and a chorus, hard envelope
++Foggy Lighthouse|cathedral|A very dark pad, a light passes|June I, the filter turns over eight bars
++Rollerskate Bass|pop bass|An 80s bass with a wide shimmer|Pulse and sub, June II above the lows
++Square Deal|house bass two|A short square bass, mostly sub|One square and the sub
++Bleep Department|seq lead|Bleeps from a northern warehouse|Square, near a sine, in sixteenths
++Sub Station|sub roll|Pure weight, rolling|The sub and a little saw
++Whistle Stop|house sung|A whistle that slides between notes|A sine in front of a little saw and sub
++Slide Rule|techno held|A gliding, squelching line|Saw and sub, slides in the pattern
++Gray Box Groove|electro roots|A dry electro line|Pulse and sub, accents
++Tennis Court|rubber three|A bass that bounces an octave|Narrow pulse and sub, octaves in the Sequencer
++Tiny Hero|house melody|A small, cheeky lead|One pulse, moving width
++Hacker Bass|bass techno|A nervous techno bass|Saw, sub and a random wave on the filter
++Noise Arcade|pluck line|A thin, spitting pluck|Noise in the filter with one pulse
++Acid Cousin|house acid|Squelch without the silver box|Square and sub, slides

@@ -1,0 +1,18 @@
++Clang Report|house offbeat|Cross mod: a metallic chord stab|Much less cross mod, and a cleaner filter
++Paper Tiger|wave hook|Sync: a thin new wave lead that snarls and lets go|Sync, the sweep falls
++Rising Tear|lead slow|Sync: a slow lead that opens over each note|Sync, a slow attack on the sweep
++Arena Tear|trance anthem|Sync: a wide trance lead with teeth|Seven synced saws
++Buzz Clip|pluck line|Sync: a short, hard pluck|Sync over a plain pulse
++Sweep Machine|one finger gate|Sync: the sweep turns with the song|Sync, LFO 2 over two bars
++Rubber Jaw|electro roots|Sync: a pattern that chews|Sync, a sequence
++Flint Tongue|wave bass|Sync: a lean bass with a hard front|A synced pulse, little envelope on the filter
++Glass Orbit|pad long|Sync: a glassy pad, its color drifting|Synced triangles
++Bell Foundry|glass tune|Ring: a heavy bell with a long tail|Sine times sine, a seventh and two octaves up
++Tin Lantern|pluck chords|Ring: small metal plucks|Triangle times pulse
++Copper Rain|arp keys|Ring: metal drops, every key an arpeggio|Ring with an arpeggiator
++Dial Tone|electro hook|Ring: a hollow, robotic lead|Two pulses, one octave apart, multiplied
++Warehouse Bell|techno stab|Ring: a cold stab from the back of the hall|Ring, a minor third inside
++Wire Choir|pad four|Ring: a glowing pad with a metal rim|A little ring over soft saws
++Rust Riser|trance roots|Ring and sync: metal that climbs for four bars|Cross rises with LFO 2
++Neon Zipper|house stabs|Sync: a bright house stab that closes fast|Sync under a chorus
++Bent Copper Lead|trance hook|A metallic lead that stays in tune|Cross mod held low, two octaves of saw

@@ -1,0 +1,24 @@
++Stadium Brass|wave chords|Big 80s brass with a slow bloom|Two saws a key, 24 dB, wide
++Neon Harbor|house held|A glowing chord with a hard front|Cross mod only in the first moment
++Hungry Animal|arp keys|A random 80s arpeggio, bright and short|Pulse, random order over two octaves
++Velvet Stadium|pad strings|Soft 80s strings|Saw and slow pulse, high-pass at 220 Hz
++Unison Tower|lead stage|Eight voices on one key, one stereo tower|Sixteen saws in all, mono
++Chrome Bell Poly|house deep|Clear 80s bells for chords|Cross mod between two sines
++Poly Stab Eight|house stabs|A dry, wide 80s stab|Saw and pulse, 12 dB
++Split Horizon|aurora|Two pads in one, left dark and right bright|Osc 1 left, Osc 2 right, an octave apart
++Rubber Eighties|pop bass|A snappy 80s poly bass|Saw and pulse, a hard envelope
++Night Drive Sequence|wave roots|An 80s chase scene|Saw sequence, filter over eight bars
++Metal Sunrise|cathedral|A bright pad that starts like metal|Cross mod fades out of the first second
++Crying Diamond|pad open|String ensemble: slow, triple chorus|One saw and its octave, Solana
++Orchestra Pit 1975|strings move|String ensemble: violins and a cello an octave down|Three octaves, Solana and a slow phaser
++Cold Motorway|lead long|A high, wavering line|One saw, wide slow vibrato, phaser
++Rain On Sector Nine|cathedral|Film brass, slow and enormous|Two saws, the filter opens over a second
++Tears Lead|lead slow|A lonely film lead with a long tail|Brass filter in mono, late vibrato
++Pedal Organ Floor|bass slow|Bass pedals with an organ on top|Saw below, sine two octaves up
++Circuit Choir|low choir|A choir made of circuits, low and slow|Vowel filter over a pulse, Solana
++Glass Cathedral Choir|pad open|A high choir with a silver edge|Alto vowel, one octave up
++Lunar Oboe|lead sad|A thin reed from the seventies|Narrow pulse, breath of noise
++Tape Room Poly|soul|A worn electric chord, slightly out of tune|Triangle and pulse with drift and tape
++Zero Gravity Swell|trance roots|A slow noise wind with a tone inside|Resonant band over noise, eight bars
++Pulse Parade|wave chords|Bright 80s plucked chords|Two pulses, one an octave up
++Diesel Pedal|house bass one|A growling pedal tone for a hall|Pulses an octave apart, slow phaser

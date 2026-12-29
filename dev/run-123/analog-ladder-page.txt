@@ -1,0 +1,19 @@
++Night Parade Bass|pop bass|Three oscillators: a short, round pop bass|Feedback 40 %, quick envelope
++West Side Whistle|lead slides|A high, sliding whistle over a slow beat|One saw and one triangle, long glide
++Progressive Knight|lead solo|A singing solo with three saws|Feedback 50 %, a fifth below
++Oak Barrel|bass deep|A dark, wooden low end|Triangles, feedback 80 %
++Hard Knock Bass|house bass two|A tight house bass that knocks|Very quick filter envelope
++Fat Quarter|round four|Fat, bouncing bass line|Feedback 60 %, three saws
++Velvet Mallet|bass slow|Slow, heavy and soft at the edges|Feedback 100 %, no bite
++Cellar Floor|bass slow|Bass pedals: the floor moves|Two saws an octave down, slow filter
++Brass Knuckle|house chopped|A short, single brass note|Three saws, the filter opens in 30 ms
++Three Wise Saws|house sung|A warm, plain lead for a melody|Three saws, one an octave up
++Engine Room|one key|Feedback that breathes over two bars|LFO 2 on Cutoff, eighths from the Sequencer
++Love Machine|trance roots|Sequenced disco bass: sixteenths, the echo on one side|Two saws, a short envelope, one-sided delay
++Munich Express|electro roots|Sequenced disco bass, octaves that run|Pulses, one-sided delay
++Cathode Pulse|seq lead|A modular sequence in the middle of the keys|One saw, resonance moves over four bars
++Berlin Clockwork|seq lead|A long, turning sequence of twelve steps|Twelve steps against four beats
++Voltage Garden|seq lead|Soft sequenced plucks, wide echoes|Triangle and sine, random touches
++Patch Cable Bass|techno held|A dry, bouncing modular bass|One saw, accents open the filter
++Solar Array|wave roots|Slow, deep eighths that open and close|Two detuned saws, eight bars of filter
++Clockwork Pearl|arp keys|A modular arpeggio for chords, clear and dry|One pulse through the ladder

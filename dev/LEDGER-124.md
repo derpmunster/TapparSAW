@@ -26,6 +26,9 @@ All 48 Good; for Hollow Point Bass, Solid State Bass and Rubber Hammer "With FM 
 
 ## Tests with all 71, version 1.24.0, 2026-12-29 16:35 UTC
 Engine test 357 passed ("multicore is faster" had failed beside the filming of the reel; alone, `bash dev/enginetest.sh 1125 1125`, it passes: anything that measures time wants the machine for itself). `dev/fltest.sh`, `dev/vsttest.sh` (validator 47 of 47), `dev/mactest.sh` (65), `dev/machost.sh` (23), `dev/fuzz/window.sh`: 0 failed.
+`dev/apptest.sh` 0 failed, `dev/toolcheck.sh`: every tool fits the engine.
+
+On GitHub's real machines Microsoft's compiler refused `Tables.h`: first a `constexpr` of the function as an array's size in an `[&](auto&& f)` lambda ("did not evaluate to a constant"), then, with `static constexpr`, an internal error of the compiler itself. The lambda is a plain static template now, `drawn()`; all 127 waves are the same bit for bit. Run 52566672042 (commit 0aeb9db, no release): Windows and Mac 5 of 5 tests passed, the real hosts on both too, and the Windows installer was made and tried (17:14 UTC).
 
 ## The reel and the guide
 - Reel: `tools/site_124.txt`, 31 sounds, 4:54; short 57 s. The whole video is 41 MB, and the page takes 32 MiB a file: a lighter copy with `ffmpeg -c:v libx264 -preset medium -b:v 640k` in two passes, sound copied, is 33.2 MB and looks the same (SSIM .998).

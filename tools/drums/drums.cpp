@@ -3,6 +3,7 @@
 // Built from a checkout of the tag niilbongo-v1.5.0 (its folder is N here):
 //   (cd N && g++ -std=c++17 -O2 -w -I. <this file> engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/drums124)
 //   /tmp/drums124 <out.f32> <kit> <groove> <bpm> <bars> <seed of the fill>        48 kHz stereo floats: that many bars, whose end goes on into their beginning, and then a second and a half that ring out
+// 1.25's techno loops the same way: kit 1, 134 BPM, 4 bars, seed 5; grooves 17 (techno-drive), 24 (techno-acid), 31 (techno-loop) and 25 (techno-peak); then ffmpeg -c:a libvorbis -q:a 6.
 // The kit's Mix setting, mastered as in NiilBongo's own reel (niilbongo/tools/reel/master.h), and Flair plays a fill of half a bar at the end of every fourth bar.
 #include <cmath>
 #include <cstdio>

@@ -526,3 +526,16 @@ PHRASES.update({
     'organ skank': (152, 32, 1.4, line([(b * 4 + q + .5, .2, k, 1 if q % 2 else .9) for b, ks in enumerate([(62, 67, 71), (62, 67, 71), (64, 67, 72), (62, 66, 69)] * 2) for q in range(4) for k in ks] + [(b * 16 + at, l, k, 1) for b in range(2) for at, l, k in ((8, .4, 83), (8.5, .4, 83), (9, .4, 81), (9.5, .9, 79), (11, .4, 76), (11.5, .4, 79), (12, .9, 81), (13, .4, 78), (13.5, .4, 76), (14, 1.4, 74))], .85), [], BAND),
     'break strut': (174, 32, 2, moved(D, line([(b * 8 + s / 2, l / 2, k, h) for b in range(4) for s, k, h, l in ([(0, 57, 1, .8), (2, 57, .5, .4), (3, 60, .85, .6), (5, 64, .7, .4), (6, 62, .95, .8), (8, 57, .9, .6), (10, 55, .8, .6), (11, 57, .6, .4), (13, 52, .75, .5), (14, 55, .9, .8)] if b % 2 == 0 else [(0, 57, 1, .8), (2, 57, .5, .4), (3, 60, .85, .6), (5, 64, .7, .4), (6, 67, .95, .8), (8, 64, .9, .6), (10, 62, .8, .6), (11, 60, .6, .4), (13, 57, .9, .5)])])), [], [club('dnb-soul', 8, 32), sub([33, 33, 33, 33], 8)]),
 })
+# 1.25's reel, made anew as a demo of the synth and not of the release (the owner, 2026-12-30: "always focus on the synth-aspect of saws, techno, trance, dnb, and house sounds", "could use a noise riser as well to show we have fx").
+# Techno joins at 134 in G minor (D, as its kicks sit there too); trance gets a breakdown whose riser has a place of its own
+FLOOR = lambda roots, level=-8: below('Reactor Floor', level, roots, 4, D, rhythm=ROLL)
+PHRASES.update({
+    'club wash': (138, 16, 4.4, moved(T, held([(57, 60, 64, 69), (53, 60, 65, 69), (55, 60, 64, 67), (55, 59, 62, 67)], beats=4, vel=.75)), [], []),
+    'club lift': (138, 16, 1.2, [(0, 15.95, .85, 57 + T)], [], [club('trance-build', 4, 16, .3), behind('Sunrise Trance', -11, [(57, 60, 64, 69), (53, 60, 65, 69), (55, 60, 64, 67), (55, 59, 62, 67)], 0, T)]),
+    'club chops': (124, 16, 2.4, moved(H, hits([(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], [(0, .3, 1), (.75, .25, .85), (1.5, .3, .95), (2.5, .3, 1), (3.25, .25, .85)], vel=.8)), [], [club('house-main', 4, 16), below('Solid State Bass', -6, TURN, 4, H, rhythm=OFF)]),
+    'tech gallop': (134, 16, 1.6, [(0, 15.95, .85, 33 + D)], [], [club('techno-drive', 4, 16, .48, less=7)]),
+    'tech box': (134, 16, 1.8, [(0, 15.95, .8, 33 + D)], [], [club('techno-acid', 4, 16, .45, less=5)]),
+    'tech chord': (134, 16, 2.6, moved(D, hits([(57, 60, 64), (57, 60, 64), (56, 59, 63), (57, 60, 64)], [(0, .3, 1), (.75, .25, .8), (1.5, .3, .95), (2.75, .25, .85), (3.5, .3, .9)], vel=.8)), [], [club('techno-loop', 4, 16), FLOOR([33, 33, 32, 33])]),
+    'tech rave': (134, 16, 2.6, [(a, d, v, k + D) for a, d, v, k in PHRASES['rave five'][3] if a < 16], [], [club('techno-peak', 4, 16), FLOOR([33, 38, 29, 31])]),
+    'tech saw': (134, 32, 2.4, PHRASES['saw four'][3], [m for m in PHRASES['saw four'][4]], [club('techno-peak', 8, 32, .42, less=4)]),
+})

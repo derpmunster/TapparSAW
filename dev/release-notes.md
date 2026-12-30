@@ -22,4 +22,4 @@ Then, in FL Studio, choose **Options > Manage plugins > Find installed plugins**
 
 An older version is replaced, and your presets and settings stay. If Windows 11's Smart App Control blocks the installer, use the zip instead: the user's guide in it shows how to copy the files by hand. Smart App Control may block those files too.
 
-The demo reel plays trance, house, and drum and bass with this version's sounds and the best of the library for these styles. The drums in it are [NiilBongo's](https://eetusalin.fi/projects/niilbongo/). Its text file says what plays when. The two videos show the window while it plays: the whole reel, and an upright short.
+The demo reel shows the whole synth: 28 of its best sounds for trance, techno, house, and drum and bass, super saws first. The drums in it are [NiilBongo's](https://eetusalin.fi/projects/niilbongo/). Its text file says what plays when. The two videos show the window while it plays: the whole reel, and an upright short.

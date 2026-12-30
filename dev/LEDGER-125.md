@@ -112,4 +112,6 @@ All 13 are round `2026-12-30-keys-notes` on the listening page. The 33 are in (`
 
 **Tests with the first 33 presets in**: engine 378 of 378, `dev/wintest.sh` 0 failed and the validator 47 of 47, the Mac's window 65 and host 23, `dev/fuzz/window.sh` 0 failed, `dev/old.sh v1.24.0` 1682 the same to the sample.
 
-**The reel**: `tools/site_125.txt`, 25 sounds, 13 of them new, 3:51, short 54 s, made as 1.24's. On the video page since 13:57 UTC, waits for the owner's word.
+**The first reel** (25 sounds, 13 of them new, 3:51) was turned down at 14:21 UTC: saws, techno, trance, drum and bass, and house come first, too much new on display, a noise riser is missing (word for word in the handoff, "The demo reel").
+
+**The second**, `tools/site_125.txt`: 28 sounds of the whole library in four parts, 4:15, two of them new (Knuckle Organ, Liquid Pipes). Techno is new as a part: four loops of NiilBongo's techno kit (`tools/drums/techno-*.ogg`; kit 1, grooves 17, 24, 31 and 25, 134 BPM, seed 5) in G minor, where its kick sits. White Lift, the noise riser, has a place of its own between the breakdown and the drop: its brightness goes from 500 to 7,400 Hz in four bars.

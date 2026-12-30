@@ -98,3 +98,16 @@ The wavetables' memory (2.9 MB of zeros) stood in a header, so the Mac's files c
 
 ## Tests with the four instruments in, before the presets (2026-12-30)
 Engine 377 of 377, FL window 195 of 195, VST3 validator 47 of 47, the Mac's window 65 and host 23 under GNUstep, the window's words and controls, all tools and benches compile. `dev/wintest.sh` failed seven clicks at first: a picture run had left the window at 120 %. It sets 100 % itself now, as `dev/fltest.sh` does.
+
+## The owner's answers and what came of them (2026-12-30, 13:15 UTC)
+"listened, noted": 33 Good, 10 Nearly, 3 No.
+- **The clav**: "there is a "pitchy drag" in the sound, lessen, lose some of the grit", "lose pitchiness", "too pitchy", "tone down the harshness a bit". The fall on letting go is .6 of a semitone now; less Tube, a gentler wah, Sideways Strut on another pickup (it had come within 1.7 dB of Corner Strut).
+- **The electric grand**: "Sounds like a badly modeled acoustic" (twice), "Make more electorniic", "getting there, more electronic sound a bit". The knob Electric, .8 to 1 in these four.
+- **The organ**: less Drive on Burning Cabinet and Iron Pipes, less low end and room on Island Bubble, and Rink Lights starts with 21 cents of swing (74 before), which grows to 47 over the note by LFO 1's Fade.
+- **Velvet Thread**: "sounds too much like a piano on long decays": more Buzz, a shorter fade, a sway that comes in.
+- On Checkered Combo: "Very cheesy, but we do need some cheesy sounds as well".
+All 13 are round `2026-12-30-keys-notes` on the listening page. The 33 are in (`dev/run-125/taken-125.txt`).
+
+**Tests with the 33 presets in**: engine 378 of 378, `dev/wintest.sh` 0 failed and the validator 47 of 47, the Mac's window 65 and host 23, `dev/fuzz/window.sh` 0 failed, `dev/old.sh v1.24.0` 1682 the same to the sample.
+
+**The reel**: `tools/site_125.txt`, 25 sounds, 13 of them new, 3:51, short 54 s, made as 1.24's. On the video page since 13:57 UTC, waits for the owner's word.

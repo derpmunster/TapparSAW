@@ -62,6 +62,9 @@ pic fm 0 $(preset "Hollow Point Bass") $SYNTH on 45 render 40 # 1.24: the FM bas
 pic tables 0 $(preset "Slow Prism") $SYNTH on 57 render 60 # moving wavetables on Osc 1 and 2, LFO 2 on Wave pos
 pic starts 0 $(preset "Harp Before Strings") $SYNTH on 57 render 30 # Noise type Pluck
 pic hits 0 $(preset "Minor Palace Hit") $MORPH on 60 render 30 # an orchestra hit in Morph
+pic organ 0 $(preset "Smoke Room") $SYNTH on 57 on 60 on 64 render 40 # 1.25: the organ with its nine drawbars
+pic rotary 0 $(preset "Smoke Room") $FX on 57 on 60 render 40 # the chorus as a rotary speaker
+pic clav 0 $(preset "Mirror Strut") $SYNTH on 57 render 20 # the clav with its six knobs
 pic choir 0 $(preset "Cathedral Aahs") $MORPH on 60 render 60
 pic compressor 0 $(preset "Infinite Wall") $FX click 791 477 pump 250 on 48 render 60
 pic controller 0 fldevice "A-PRO 1" click 716 36 pump 200 key 40 key 40 key 40 key 39 key 38 key 13 click 1071 36 pump 300 click 490 96 pump 300

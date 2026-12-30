@@ -16,11 +16,11 @@ Festival Stack | page | club drop | 32 | the drop, a wall of super saws | 0:1 14
 == House, 124 BPM
 Postcard Grand | page | club piano | 16 | an electric grand in a wide chorus, new in 1.25 | 0:.5 8:1 16:1.3
 Knuckle Organ | page | club donk | 16 | a short, hollow organ bass, new in 1.25 | 0:.6 8:1.4 12:.8 16:1.5
-Mirror Strut | page | club filter | 16 | filtered clav chords, the Cutoff from closed to open, new in 1.25 | 0:.3 13:2.6 16:1.5
+Mirror Strut | page | club filter | 16 | filtered clav chords, the Cutoff opening, new in 1.25 | 0:.3 13:2.6 16:1.5
 Talking Stairs | page | club talk | 16 | a bass that says ee-ah on every note | 0:.6 8:1.5 12:.8 16:1.6
 Silk Rooftop | page | club diva | 16 | muted sitar plucks, new in 1.25 | 0:.5 8:1 14:1.5 16:1.2
 Strobe Organ | page | club rave | 16 | rave chords with an organ in the middle, new in 1.25 | 0:.4 8:.9 14:1.7 16:1.2
-Broken Escalator | page | club stumble | 16 | a stab that stumbles down the stairs, a chord on every key | 0:.5 8:1.1 14:2 16:1.2
+Broken Escalator | page | club stumble | 16 | a chord on every key, stumbling down the stairs | 0:.5 8:1.1 14:2 16:1.2
 Funk Guitar Chops | page | club guitar | 16 | a modeled guitar, one key held
 Future Rave | page | club future | 16 | a big mono lead, the Cutoff opening | 0:.25 4:.6 8:1 12:1.6 16:2.5
 

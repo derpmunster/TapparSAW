@@ -1,6 +1,6 @@
-+Corner Strut|clav funk|Clav: both pickups, through a little tube warmth|Pickup 33 %, Mute 10 %
++Corner Strut|clav funk|Clav: both pickups, through a little tube warmth|Pickup 33 %, Mute 10 %, a small room
 +Quack Alley|clav wah|Clav with an auto-wah: the harder you play, the further it opens|Filter State BP, its envelope and velocity do the wah
-+Sideways Strut|clav funk|Funk clav through a fast phaser|Phaser .55 Hz
++Sideways Strut|clav funk|Funk clav through a slow phaser|Phaser .55 Hz
 +Jungle Strut|break strut|Clav riffs over a rolling break|Filter envelope and a dotted echo
 +Road Case Grand|stage rock|Electric grand: arena rock chords, a touch of chorus|Electric 85 %, chorus and a little tube
 +Arena Chorus|stage lift|Bright and wide, for eighties pop|Electric 100 %, wide chorus

@@ -6,9 +6,9 @@ The home of TapparSAW is [eetusalin.fi/projects/tapparsaw](https://eetusalin.fi/
 - **An organ with nine drawbars.** From a jazz trio to house basses, with percussion, key click, an amplifier and an age of its own. Your song can pull the drawbars.
 - **A rotary speaker**, the last type in the chorus list. The mod wheel speeds it up and slows it down like the real thing. It works on synths and guitars too.
 - **A clav, an electric grand and an electric sitar**, each with six plain knobs.
-- **33 sounds** with them, as on old records and for house, trance, and drum and bass. They are in the subcategory Vintage Keys, the sitar's under Guitars.
+- **46 sounds** with them, as on old records and for house, trance, and drum and bass. They are in the subcategory Vintage Keys, the sitar's under Guitars.
 
-1,714 presets.
+1,727 presets.
 
 **Repaired:** a project saved with 1.16.0 (24 to 25 December) opened in 1.24.0 with another instrument than the one you chose. It opens with the right one again. If you saved such a project in 1.24.0, choose its instrument once more.
 

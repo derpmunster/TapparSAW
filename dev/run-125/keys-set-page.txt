@@ -15,7 +15,7 @@
 +Halo Pipes|club breakdown|Trance breakdown pad: an organ inside a choir of saws|Organ, seven saws, the filter breathes
 +Gated Nave|club gate|Trance gate: a church organ cut to sixteenths|Full drawbars and saws in the Sequencer
 +Basement Strut|bass funk|Clav bass: dry, fast and full of knuckles|Pickup fully left, a low note under it
-+Sideways Strut|clav funk|Funk clav through a fast phaser|Phaser .55 Hz
++Sideways Strut|clav funk|Funk clav through a slow phaser|Phaser .55 Hz
 +Glitter Razor|club filter|Disco clav for filtered house, wide and sharp|Pickup 66 %, Tone 70 %, chorus
 +Powdered Wig|wave hook|Almost a harpsichord: plucked, thin and proud|Tone 72 %, an octave above
 +Paper Wires|club plucks|Trance plucks from damped strings|Mute 22 %, a small saw an octave up, echo in threes

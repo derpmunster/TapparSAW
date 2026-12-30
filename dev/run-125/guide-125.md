@@ -1,12 +1,12 @@
 # The user's guide for 1.25, the Keys version
 
-Text for the online guide and the PDF in `docs/`, not there yet. Windows and Mac alike. New pictures: the organ's drawbars, the Rotary chorus, the clav's knobs.
+Text for the online guide and the PDF in `docs/`, there since 2026-12-30 14:05 UTC. Windows and Mac alike. New pictures: the organ's drawbars, the Rotary chorus, the clav's knobs.
 
 ## New in 1.25 (front table)
 
 | What | Where |
 |---|---|
-| Vintage Keys: @N@ sounds of organs, clavs, electric grands and electric sitars, as on old records and for today's dance floor | Presets, subcategory Vintage Keys, the sitar under Guitars |
+| Vintage Keys: 46 sounds of organs, clavs, electric grands and electric sitars, as on old records and for today's dance floor | Browser: type organ, clav, electric grand or sitar in the search box. In the quick menu, the parts called Vintage Keys, the sitars under Guitars |
 | Organ, an instrument with nine drawbars | Synth, Osc 1's list |
 | Rotary, a speaker that turns, and the mod wheel as its switch | Effects, Chorus type |
 | Clav, Electric Grand and Electric Sitar, with six knobs each | Synth, Osc 1's list |
@@ -45,7 +45,7 @@ The drawbars can be automated like any knob, so a song can pull them.
 - **Depth** brings the microphones closer: more swing in level and pitch.
 - **Mix** fully right is the speaker alone, as on a record.
 
-With **Mod wheel** on **Rotor speed**, the wheel is the speaker's switch: up is fast, down is slow. On an organ sound whose filter stands open the wheel does so by itself. Try it on synth pads and guitars too.
+With **Settings > Mod wheel > Speeds up the rotary speaker**, the wheel is the speaker's switch: up is fast, down is slow. On an organ sound whose filter stands open the wheel does so by itself. Try it on synth pads and guitars too.
 
 ## Synth, Osc 1: clav, electric grand, electric sitar
 

@@ -5,7 +5,7 @@ def room(mix, decay=1.4, size=.5, air=.7, damp=.25): return f'|RvMix={mix}|RvDec
 def lp(cut, kind=0, env=0, dec=400, sus=0, key=.3, reso=.05, vel=0, att=0): return f'|FType={kind}|Cutoff={cut}|Reso={reso}|FEnv={env}|FAtt={att}|FDec={dec}|FSus={sus}|FKey={key}|VelFilter={vel}'
 def amp(kind, drive, mix): return f'|DistType={kind}|DistDrive={drive}|DistMix={mix}'
 R = [
-('Corner Strut', 'Kind=7' + I + clav(.33, .46, .45, .5, .1, .15) + lp(7500) + amp(3, .25, .1) + room(.06, .8, .3) + '|Volume=-0.3', 'clav funk', 'Clav: both pickups, through a little tube warmth', 'Pickup 33 %, Mute 10 %'),
+('Corner Strut', 'Kind=7' + I + clav(.33, .46, .45, .5, .1, .15) + lp(7500) + amp(3, .25, .1) + room(.15, 1.5, .5) + '|Volume=-0', 'clav funk', 'Clav: both pickups, through a little tube warmth', 'Pickup 33 %, Mute 10 %, a small room'),
 ('Quack Alley', 'Kind=7' + I + clav(.6, .42, .36, .5, .15, .15) + lp(850, 9, .22, 240, .08, .3, .32, .6, 16) + amp(3, .25, .1) + room(.08, .9, .3) + '|Volume=2.4', 'clav wah', 'Clav with an auto-wah: the harder you play, the further it opens', 'Filter State BP, its envelope and velocity do the wah'),
 ('Tin Lace', 'Kind=7' + I + clav(1, .75, .6, .5, .3, .3) + lp(10000) + '|ChType=2|ChMix=.4|DlMix=.16|DlFeed=.3|DlTime=3|DlFilter=3|DlCut=600' + room(.14, 1.6, .5) + '|Volume=3.4', 'clav wire', 'Thin and muted, for new wave and pop lines', 'Pickup fully right: one pickup against the other'),
 ('Slow Copper', 'Kind=7' + I + clav(0, .35, .35, .6, 0, .5) + lp(7000) + '|PhRate=.22|PhDepth=.6|PhFeed=.35|PhMix=.5' + room(.2, 2.4, .7) + '|Volume=1.9', 'clav soft', 'Soft and round, through a slow phaser', 'Pickup fully left, Tone 35 %'),

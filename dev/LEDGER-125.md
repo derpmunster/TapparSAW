@@ -108,6 +108,8 @@ Engine 377 of 377, FL window 195 of 195, VST3 validator 47 of 47, the Mac's wind
 - On Checkered Combo: "Very cheesy, but we do need some cheesy sounds as well".
 All 13 are round `2026-12-30-keys-notes` on the listening page. The 33 are in (`dev/run-125/taken-125.txt`).
 
-**Tests with the 33 presets in**: engine 378 of 378, `dev/wintest.sh` 0 failed and the validator 47 of 47, the Mac's window 65 and host 23, `dev/fuzz/window.sh` 0 failed, `dev/old.sh v1.24.0` 1682 the same to the sample.
+**The second round**, 14:02 UTC, "listened to reworked keys": 11 Good; Corner Strut "could use a bit of reverb" (Mix .06 to .15, a second and a half), Sideways Strut "subtle increase to phaser mix" (.5 to .62). All 46 are in: 1,727 presets.
+
+**Tests with the first 33 presets in**: engine 378 of 378, `dev/wintest.sh` 0 failed and the validator 47 of 47, the Mac's window 65 and host 23, `dev/fuzz/window.sh` 0 failed, `dev/old.sh v1.24.0` 1682 the same to the sample.
 
 **The reel**: `tools/site_125.txt`, 25 sounds, 13 of them new, 3:51, short 54 s, made as 1.24's. On the video page since 13:57 UTC, waits for the owner's word.

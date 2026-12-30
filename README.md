@@ -18,7 +18,7 @@ TapparSAW is a free synthesizer for FL Studio and VST3 hosts on Windows and Mac,
 - Low end: a clean sub under any sound that adds only what the sound is missing, set for every bass preset
 - Real instruments in place of Osc 1: 37 modeled pianos, electric pianos, an organ with drawbars, a clav, an electric sitar, guitars from nylon to jazz box, a bass guitar, harp, brass, bowed strings and woodwinds, each with six knobs, drop D and DADGAD tunings for the six-string guitars and four microphone places for the acoustic pianos
 - Vowel filters, vowel waves and Morph voices for choirs and talking sounds
-- 1,714 presets in eight categories with a browser (role, style, sounds like, search, favorites), your own categories, and sharing as one file or a short text
+- 1,727 presets in eight categories with a browser (role, style, sounds like, search, favorites), your own categories, and sharing as one file or a short text
 - A keyboard under the window for the mouse, with pitch and mod wheels; the mod wheel opens the filter or adds vibrato
 - Undo for everything
 - Mono, legato and poly modes, three LFOs that can follow the song or rise once and land on the bar, a vibrato that comes in late, a pump on the finished sound, envelopes up to 60 seconds, per-note expression and MPE controllers in the VST3

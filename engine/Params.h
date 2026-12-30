@@ -115,7 +115,7 @@ inline const char* const kInstruments[] = {"Off", "Tine Piano", "Reed Piano", "F
                                            "Parlor Guitar", "Twelve-String", "Single Coil Guitar", "Humbucker Guitar", "Jazz Guitar", "Ukulele", "Mandolin", "Banjo", // the guitars of 1.12, appended
                                            "Bass Guitar", // 1.16
                                            "FM Bass", "FM Bell"}; // 1.24
-constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[0]), kInstruments111 = 25, kInstruments115 = 33; // how many 1.11 and 1.12 to 1.15 had: their saved projects count the choice out of so many
+constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[0]), kInstruments111 = 25, kInstruments115 = 33, kInstruments116 = 34; // how many 1.11, 1.12 to 1.15 and 1.16 had: their saved projects count the choice out of so many
 inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
 inline const char* const kModes[] = {"Poly", "Mono", "Legato"};
 // The first ones start over with the first note after silence. The Song ones (1.17) are where the song is: a slow wave goes on through the pauses of a line.
@@ -409,7 +409,7 @@ inline int lastThen(int p, int count, int flags) {
     if (p == FType) had = count <= SeqMode ? kFilters14 : !(flags & 8) ? kFilters19 : !(flags & 256) ? kFilters116 : 0; // 1.5 added types to 1.4's, 1.10 the Vowel filters, 1.17 the Acid filter
     else if (p == DistType) had = count <= SeqKeys ? 3 : count <= SeqMode ? kDist14 : !(flags & 32) ? kDist112 : 0; // 1.3 had three, 1.13 added the amps
     else if (p == DlTime) had = count <= SeqKeys ? 8 : 0; // no Free time until 1.4
-    else if (p == InsModel) had = !(flags & 16) ? kInstruments111 : !(flags & 64) ? kInstruments115 : 0; // 1.12 added the guitars, 1.16 the Bass Guitar
+    else if (p == InsModel) had = !(flags & 16) ? kInstruments111 : !(flags & 64) ? kInstruments115 : !(flags & 256) ? kInstruments116 : 0; // 1.12 added the guitars, 1.16 the Bass Guitar, 1.24 FM: 1.24.0 took a project of 1.16.0 for one of its own, and most of its instruments opened as the next one of the list
     else if (!(flags & 256)) had = p == O1Wave ? 4 : p == O2Wave || p == O3Wave ? 5 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : p == SeqRate ? kRates119 : 0; // 1.20 added two rates; 1.17 added Output, the chords in the key, the song's bars and Rise
     return had ? had - 1 : lastOf(p);
 }

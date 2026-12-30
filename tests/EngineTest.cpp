@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <sstream>
 #include <thread>
 #include <vector>
 #ifndef _WIN32
@@ -206,6 +207,15 @@ int main(int argc, char** argv) {
           auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)std::lround(toReal(InsModel, b->synth.get(InsModel))) == m; } // and 1.12 to 1.15, before the Bass Guitar
       for (int m = 0; m < kNumInstruments; ++m) { auto a = std::make_unique<Instrument>(); a->synth.set(InsModel, toNorm(InsModel, (float)m)); auto s = a->save(); auto b = std::make_unique<Instrument>(); ok &= b->load(s.data(), s.size()) && (int)std::lround(toReal(InsModel, b->synth.get(InsModel))) == m; }
       check(ok, "a project from 1.11 or from 1.12 to 1.15 keeps its instrument, and every instrument of today comes back as saved"); }
+    { // every list as each published version before 1.17 had it (tests/lists-then.txt: version, how many parameters, flags, then each list and its last entry), and a project saved by 1.16.0 itself with every list at its last entry
+      // (state-116.bin). A list that grows needs its old length in lastThen(): 1.24.0 had forgotten 1.16.0's instruments, and a Bass Guitar of that version opened as an FM Bell
+      std::ifstream in("tests/lists-then.txt"); std::string line; int versions = 0, lists = 0, wrong = 0; std::vector<std::pair<int, int>> last;
+      while (std::getline(in, line)) { std::istringstream words(line); std::string version, item; int count = 0, flags = 0; words >> version >> count >> flags; ++versions; last.clear();
+          while (words >> item) { const int p = std::atoi(item.c_str()), had = std::atoi(item.c_str() + item.find(':') + 1); if (!jumps(p)) continue; ++lists; last.push_back({p, had}); if (lastThen(p, count, flags) != had) { ++wrong; printf("      %s's %s had %d entries, taken for %d\n", version.c_str(), kParams[p].id, had + 1, lastThen(p, count, flags) + 1); } } }
+      std::ifstream saved("tests/state-116.bin", std::ios::binary); std::vector<uint8_t> d((std::istreambuf_iterator<char>(saved)), {}); auto i = std::make_unique<Instrument>(); const bool read = !d.empty() && i->load(d.data(), d.size());
+      int same = 0; for (auto [p, had] : last) if (kParams[p].kind == Kind::Choice) { const int now = (int)std::lround(toReal(p, i->synth.get(p))); if (now == had) ++same; else { ++wrong; printf("      %s: %s became %s\n", kParams[p].id, kParams[p].choices[had], kParams[p].choices[now]); } }
+      printf("      %d versions, %d lists, %d read from 1.16.0's own project\n", versions, lists, same);
+      check(versions == 10 && read && same > 40 && !wrong, "every list of every version before 1.17 is read by the length it had"); }
     { // projects saved before the Vowel filters keep their filter type: 1.10 put four more at the end of the list
       bool ok = true; std::ifstream in("tests/state-19.bin", std::ios::binary); std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), {}); auto i = std::make_unique<Instrument>();
       ok &= !d.empty() && i->load(d.data(), d.size()) && (int)toReal(FType, i->synth.get(FType)) == Filter::Thick24 && fabsf(toReal(Cutoff, i->synth.get(Cutoff)) - 777) < 1 && (int)toReal(DistType, i->synth.get(DistType)) == 5;
@@ -1312,7 +1322,7 @@ int main(int argc, char** argv) {
     { // an automation clip on a list, in a project from before the list grew (1.17): for the host an entry is its place between the first and the last, so the project keeps the length its clips were made with, also when it is saved
       // again and whatever preset is picked in it. The window goes by today's list, and an entry picked there that the older list doesn't have stays when the host repeats what it was told. A new project has today's lists
         auto before = [](int flags) { auto a = std::make_unique<Instrument>(); a->loadPreset(40); auto s = a->save(); int32_t f; std::memcpy(&f, &s[12], 4); f &= ~flags; std::memcpy(&s[12], &f, 4); return s; }; // as an older version marked it
-        struct Older { int flags, p, had; }; std::vector<Older> older{{256 | 64 | 32 | 16 | 8, FType, 15}, {256, FType, kFilters116}, {256 | 64 | 32, DistType, kDist112}, {256 | 64 | 32 | 16, InsModel, kInstruments111}, {256 | 64, InsModel, kInstruments115}};
+        struct Older { int flags, p, had; }; std::vector<Older> older{{256 | 64 | 32 | 16 | 8, FType, 15}, {256, FType, kFilters116}, {256 | 64 | 32, DistType, kDist112}, {256 | 64 | 32 | 16, InsModel, kInstruments111}, {256 | 64, InsModel, kInstruments115}, {256, InsModel, kInstruments116}};
         for (int p : {L2To, L3To2}) older.push_back({256, p, kTargets116}); for (int p : {O1Stack, O3Stack}) older.push_back({256, p, kStacks116}); for (int p : {LSync, L2Sync, L3Sync}) older.push_back({256, p, kSyncs116}); for (int p : {LWave, L3Wave}) older.push_back({256, p, kWaves116}); older.push_back({256, SeqRate, kRates119});
         int clips = 0, wrong = 0, cores = 0; bool shown = false; for (const Older& o : older) { const int p = o.p, last = o.had - 1; auto s = before(o.flags); const float v = 1.f / last; std::memcpy(&s[48 + 4 * p], &v, 4); auto at = [&](const Instrument& i) { return (int)std::lround(toReal(p, i.synth.get(p))); };
             auto a = std::make_unique<Instrument>(), b = std::make_unique<Instrument>(); bool ok = a->load(s.data(), s.size(), &cores, &shown) && at(*a) == 1 && std::fabs(a->hostSees(p) - v) < 1e-5f;

@@ -118,7 +118,7 @@ inline const char* const kInstruments[] = {"Off", "Tine Piano", "Reed Piano", "F
                                            "Parlor Guitar", "Twelve-String", "Single Coil Guitar", "Humbucker Guitar", "Jazz Guitar", "Ukulele", "Mandolin", "Banjo", // the guitars of 1.12, appended
                                            "Bass Guitar", // 1.16
                                            "FM Bass", "FM Bell", // 1.24
-                                           "Organ"}; // 1.25
+                                           "Organ", "Clav", "Electric Grand", "Electric Sitar"}; // 1.25
 constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[0]), kInstruments111 = 25, kInstruments115 = 33, kInstruments116 = 34; // how many 1.11, 1.12 to 1.15 and 1.16 had: their saved projects count the choice out of so many
 inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
 inline const char* const kModes[] = {"Poly", "Mono", "Legato"};

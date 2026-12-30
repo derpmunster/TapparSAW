@@ -45,3 +45,43 @@ Work notes: what was measured, decided and left out. The plan is the build promp
 **Old sounds**: all 1,682 presets of 1.24.0 play the same to the sample (`dev/old.sh v1.24.0`).
 
 **A trap**: `kBars` was the name of the window's 32 harmonics too; the window's own won, and 32 drawbars froze it. The engine's is `kDrawbars` now.
+
+## Row 5: the clav
+**What was built.** Instrument 37 "Clav" (`engine/Clav.h`), knobs Pickup, Tone, Bite, Decay, Mute, Release. It is a string of its own in modes, not the guitar's: the strike makes the string's end, so all overtones start alike in its speed, and two pickups near that end hear them through two combs.
+
+**Sources.** No free recording of a real one was found (freesound, Zenodo, Commons, the web, 2026-12-30). The numbers are from Gabrielli, Välimäki, Penttinen, Squartini and Bilbao, "A digital waveguide-based approach for Clavinet modeling and synthesis" (EURASIP J. Adv. Signal Process. 2013:103, CC BY), the rest is physics. Said so to Eetu beside the test sounds.
+
+**Measured** (`dev/bench/clav125.cpp` and a block in the engine test)
+- The four pickup settings: at least 6.6 dB apart in the first eight harmonics.
+- Letting go: the note falls three semitones (-300 cents) while the yarn stops it. Sixteenths at one key are even within .1 dB, -27 dB between them.
+- No false tones. A chord of eight costs 1.53 % of a core.
+
+**Traps.** With all overtones in cosine phase the strike was one big spike: they are in sine phase, a quarter turn back. Guitar amplifiers made the first drafts 7 dB too sharp at 3 to 6 kHz: a light Tube drive does it.
+
+## Row 7: the electric grand
+**What was built.** Instrument 38 "Electric Grand" (`engine/StageGrand.h`), knobs Hammer, Tone, Shimmer, Decay, Noise, Release. The build prompt wanted a variant inside `engine/Piano.h`; it stands on the clav's strings (`Wires`) instead, so that the three acoustic pianos aren't touched at all.
+
+**Sources.** No free recording of a real one was found either. Physics: short, thick bass strings, a piezo at each string's end, no board.
+
+**Measured** (`dev/bench/stage125.cpp` and a block in the engine test)
+- The twelfth overtone of G1 is 95 cents sharp, 13 on the Grand Piano. A G3 is 17 dB down after 3.7 s, the Grand Piano 28.
+- Level over the keyboard within about 2 dB. A chord costs 1.73 % of a core.
+- Noise is the quietest knob: 25 dB under the note.
+
+## Row 9: the electric sitar
+**What was built.** Instrument 39 "Electric Sitar", a kind of guitar (`KSitar`, `engine/GuitarSitar.h`), knobs Pick, Buzz, Mute, Halo, Human, Strum. The build prompt wanted the bridge to shorten the string while it swings wide. Modes have no wide swings, so the result is made instead: every swing's touch feeds the overtones up to about 3 kHz, which swell after the pluck, and the note starts a few cents sharp.
+
+**Sources**, all on freesound, measured only: sitars 87435 and 87436 (zgump, CC0), 32803 (JOHNWALLY, CC0), 35476 (marvman, CC0), 148850 (iluppai, CC0), 147895 and 147896 (mannhawks, CC BY), 36935 (Kaiho, CC BY, the strings that ring along), 165830 (Jaturo, CC BY); a tanpura 416606 (luckylittleraven, CC0). Ten recordings by eight people. They are acoustic sitars; an electric one was not found.
+
+**Measured** (`dev/bench/sitar125.py` on the real ones, `dev/bench/sitar125.cpp` on ours, a block in the engine test)
+| Middle of the spectrum, Hz | .02 s | .1 | .25 | .5 | .9 |
+|---|---|---|---|---|---|
+| Real sitars | 1100 to 2000 | | 1900 to 2340 | | about 1500 |
+| Ours, Buzz 100 % | 1563 | 1690 | 1773 | 1540 | 1042 |
+| Ours, Buzz 50 % | 843 | 929 | 976 | 838 | 636 |
+- Without Buzz it is a plain solid guitar: the middle at 490 Hz, and it falls. The halo is 22 dB under the note after it is let go.
+- Eight strings cost 2.70 % of a core (Single Coil 2.27).
+
+**A trap.** The buzz was a fixed amount, so a soft pick sounded brighter than a hard one. It follows the strength of the pluck now.
+
+**Old sounds**, after rows 5, 7 and 9: all 1,682 presets of 1.24.0 play the same to the sample (`dev/old.sh v1.24.0`), so the guitars and pianos of before are untouched.

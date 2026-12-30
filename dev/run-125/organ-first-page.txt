@@ -2,5 +2,5 @@
 +Sunday Lift|organ lift|Gospel organ: everything pulled out, and the speaker speeds up twice|Drawbars 88 8766 568, the mod wheel is the speaker's switch
 +Burning Cabinet|organ burn|Rock organ: the amplifier turned up, slow speaker for the riff, fast for the solo|Drive 85 %, Rotary 60 %
 +Drive-In Combo|organ drive-in|Combo organ: thin, reedy and wobbling, for the sixties and for new wave|Type in the middle, Vibrato 64
-+Garage Pedals|organ cellar|House organ bass, as in the garage house of the nineties|Type right, Percussion second
++Garage Pedals|organ cellar|House organ bass, as in the garage house of the nineties|Type right, Drive 50 %, Percussion third
 +Midnight Organ|organ stabs|House organ chords with a knock at the front|Type 90 %, filter and echo at work

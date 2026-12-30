@@ -1,0 +1,5 @@
++Corner Strut|clav funk|Clav: both pickups, through a little tube warmth|Pickup 33 %, Mute 10 %
++Quack Alley|clav wah|Clav with an auto-wah: the harder you play, the further it opens|Filter State BP, its envelope and velocity do the wah
++Tin Lace|clav wire|Thin and muted, for new wave and pop lines|Pickup fully right: one pickup against the other
++Slow Copper|clav soft|Soft and round, through a slow phaser|Pickup fully left, Tone 35 %
++Mirror Strut|club filter|Clav chords for filtered house|Silk 24 LP with an envelope

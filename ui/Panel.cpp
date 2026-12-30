@@ -629,7 +629,7 @@ private:
         return t[std::clamp(m, 0, kNumInstruments - 1) * 6 + std::clamp(k, 0, 5)].c_str();
     }
     std::vector<MenuItem> instrumentMenu() const {
-        static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars", {MNylon, MSteel, MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo}},
+        static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm, MStage, MClav}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars", {MNylon, MSteel, MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo, MSitar}},
             {L"Basses, harp and pizzicato", {MBass, MPluckBass, MHarp, MPizz}}, {L"FM bass and bell", {MFmBass, MFmBell}}, {L"Organ", {MOrgan}}};
         std::vector<MenuItem> out; const int now = model();
         if (heldModel(now)) { out.push_back({200 + now, wideText(kInstruments[now]), true}); out.push_back(MenuItem::line()); } // brass, bowed strings and woodwinds: until 1.16. A project that plays one keeps it, but there is no picking one anew

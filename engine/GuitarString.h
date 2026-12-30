@@ -29,7 +29,7 @@ struct GuitarKind {
         float wear[4] = {};                          // 1.16, the acoustics, set against recorded notes (dev/LEDGER-116.md, 3f): how much faster a partial fades, in dB a second per kHz and per kHz squared on the lowest string, what is left of that on each string above it (0: the older fd law), and how fast the body drinks up what lies on its own resonances
         float blow[3] = {1, 1, 0};                   // 1.16: the pick's click and the body's knock, as shares of what 1.13 gave them, and how long the knock rings (its Q; 0: two thirds of the body's own)
     };
-    enum { KNylon, KSteel, KParlour, KTwelve, KSingle, KHumbucker, KJazz, KUkulele, KMandolin, KBanjo, KSingleBass, KHumbuckerBass, KBass, kKinds };
+    enum { KNylon, KSteel, KParlour, KTwelve, KSingle, KHumbucker, KJazz, KUkulele, KMandolin, KBanjo, KSingleBass, KHumbuckerBass, KBass, KSitar, kKinds };
     static const Kind& kindAt(int i) {
         static const Kind k[kKinds] = {
             {6, {40, 45, 50, 55, 59, 64}, {4e-5f, 3e-5f, 2.5e-5f, 1.5e-5f, 1.2e-5f, 1e-5f}, 5.f, 20, 7100, .14f, 3.72f, 5700, .19f, 2575, .82f, 119, 3000, {{108, 2.6f, 6.9f}, {189, 5.7f, 6.3f}, {235, 5.8f, 7.8f}, {1104, 1, -11.5f}, {2677, 1, -10.7f}, {0, 1, 0}}, 0, 1, 0, 0, {0, 18, .78f, 22}, {.2f, .6f, 24}},      // nylon: a classical guitar; since 1.16 set against 45 recorded scales of one, every string, soft to loud (Iowa)
@@ -45,6 +45,7 @@ struct GuitarKind {
             {6, {28, 33, 38, 43, 47, 52}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.15f, 29.9f, 8450, .062f, 2.73f, 3000, .155f, 3000, 1.06f, 42, 266, {{4085, 2.18f, 9.2f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1, .8f}, // a bass on the single coil and on the humbucker, an octave down: heavy strings of its own, as 1.13 fitted them; since 1.16 they start at a bass's low E, and no longer play every note under E2 as one open string
             {6, {28, 33, 38, 43, 47, 52}, {9e-5f, 7e-5f, 5e-5f, 3.5e-5f, 2.5e-5f, 2e-5f}, 3.8f, 33, 5500, .12f, 3.5f, 3600, .12f, 2800, 1.26f, 45, 380, {{2700, 1.1f, 6.5f}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 2, 1, .8f},
             {5, {28, 33, 38, 43, 23, 0}, {1.2e-4f, .9e-4f, .45e-4f, .3e-4f, 1.5e-4f, 0}, 3, 30, 3000, .15f, 2, 2000, .142f, 2000, 1.f, 12, 1, {{0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 4, 1, 0, 1e-3f}, // the electric bass (1.16): E A D G and, last, a low B for the keys under E; its tone is made in GuitarBass.h
+            {6, {40, 45, 50, 55, 59, 64}, {8e-5f, 6e-5f, 4e-5f, 6e-5f, 3e-5f, 1.4e-5f}, 6.5f, 26, 5200, .05f, 3, 2600, .12f, 3000, 1.f, 30, 1, {{5000, 1.4f, 2}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}}, 1, 1, .5f, 4.2e-4f, {26, 0, .72f}}, // the electric sitar (1.25): a solid guitar's strings over a flat bridge; its tone is made in GuitarSitar.h
         };
 #ifdef TAPPARSAW_BENCH // dev/bench/guitar_fit.py tries values from GKIND="<kind> name=value ..." without a rebuild
         static Kind b[kKinds]; static bool init = false;
@@ -59,7 +60,7 @@ struct GuitarKind {
         return k[std::clamp(i, 0, kKinds - 1)];
 #endif
     }
-    static int kindOf(int model) { return model == MBass ? KBass : model == MNylon ? KNylon : model == MSteel ? KSteel : std::clamp(model - MParlour + (int)KParlour, (int)KParlour, (int)KBanjo); }
+    static int kindOf(int model) { return model == MBass ? KBass : model == MSitar ? KSitar : model == MNylon ? KNylon : model == MSteel ? KSteel : std::clamp(model - MParlour + (int)KParlour, (int)KParlour, (int)KBanjo); }
     // `low`: played an octave down. The electrics become a bass; a steel-string becomes a baritone, B to B; the others get strings an octave under their own (1.16: until then they kept a guitar's, and all the notes under E2 were the open low E).
     static const Kind& kind(int model, bool low = false) {
         const int k = kindOf(model); if (!low || k == KBass) return kindAt(k); if (k == KSingle || k == KHumbucker) return kindAt(k == KSingle ? KSingleBass : KHumbuckerBass);

@@ -26,8 +26,8 @@ enum ModelId { MOff, MTine, MReed, MFm, MGrand, MUpright, MFelt, MNylon, MSteel,
                  MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo, // 1.12: more guitars, appended (saved projects count on the order)
                  MBass,                                                                   // 1.16: the electric bass
                  MFmBass, MFmBell,                                                        // 1.24
-                 MOrgan };                                                                // 1.25
-static_assert(MOrgan + 1 == kNumInstruments, "every instrument has a model");
+                 MOrgan, MClav, MStage, MSitar };                                         // 1.25
+static_assert(MSitar + 1 == kNumInstruments, "every instrument has a model");
 
 // What a knob does, so the Shape knobs under the window can turn the right ones on any instrument.
 enum KnobRole : uint8_t { RTone, RBody, RDecay, RNoise, RRelease, RVibrato, RAttack, RPlayers, RShimmer, RBell, RScoop, RTremolo, RResonance, RPosition, RGrowl, RMute, RStrum, RPickup, RLow }; // RMute, RStrum, RPickup: the guitars (1.12); RLow: the bass's low end (1.16)
@@ -70,6 +70,9 @@ inline const ModelInfo kModels[kNumInstruments] = {
     {FamFm, {"Bite", "Color", "Snap", "Dirt", "Decay", "Release"}, {RTone, RPosition, RAttack, RGrowl, RDecay, RRelease}, {.5f, .33f, .5f, .1f, .5f, .35f}},    // FM Bass (1.24)
     {FamFm, {"Bright", "Color", "Strike", "Shimmer", "Decay", "Release"}, {RTone, RPosition, RAttack, RShimmer, RDecay, RRelease}, {.5f, .5f, .4f, .4f, .5f, .7f}}, // FM Bell
     {FamOrgan, {"Percussion", "Click", "Vibrato", "Drive", "Age", "Type"}, {RAttack, RNoise, RVibrato, RGrowl, RBody, RPosition}, {0, .35f, 0, .2f, .3f, 0}},  // Organ (1.25)
+    {FamEPiano, {"Pickup", "Tone", "Bite", "Decay", "Mute", "Release"}, {RPickup, RTone, RAttack, RDecay, RMute, RRelease}, {.33f, .5f, .5f, .5f, 0, .35f}},      // Clav (1.25): a string to a key, see Clav.h
+    {FamEPiano, {"Hammer", "Tone", "Shimmer", "Decay", "Noise", "Release"}, {RAttack, RTone, RShimmer, RDecay, RNoise, RRelease}, {.5f, .5f, .4f, .5f, .3f, .35f}}, // Electric Grand (1.25), see StageGrand.h
+    {FamGuitar, {"Pick", "Buzz", "Mute", "Halo", "Human", "Strum"}, {RTone, RGrowl, RMute, RResonance, RNoise, RStrum}, {.6f, .5f, .3f, .4f, .3f, .3f}},          // Electric Sitar (1.25), see GuitarSitar.h
 };
 inline int familyOf(int model) { return kModels[std::clamp(model, 0, kNumInstruments - 1)].family; }
 inline bool modelBuilt(int model) { return familyOf(model) != FamOff; } // every family is made (the window greyed the ones still to come while 1.11 was built)
@@ -442,14 +445,16 @@ struct Held {
 #include "Guitar.h" // the guitars (1.12): after Modes and NoiseBand, before the voice that holds them
 #include "FmTone.h" // the FM bass and bell (1.24)
 #include "Organ.h"  // the drawbar organ (1.25)
+#include "Clav.h"   // the clav (1.25)
+#include "StageGrand.h" // the electric grand (1.25)
 namespace engine {
 
 struct ModelVoice {
     int model = MOff; bool struck = false;
-    EPiano ep; Pluck pl; Held held; Piano pn; Guitar gt; FmTone fm; Organ og;
+    EPiano ep; Pluck pl; Held held; Piano pn; Guitar gt; FmTone fm; Organ og; Wires wires;
     void strike(int m, const ModelIn& in, uint32_t seed) {
         const bool again = struck && m == model; model = m; struck = m != MOff;
-        switch (familyOf(m)) { case FamEPiano: ep.strike(m, in, again); break; case FamPiano: pn.strike(m, in, seed, again); break; case FamPluck: pl.strike(m, in, seed); break; case FamGuitar: gt.strike(m, in, seed, again); break; case FamFm: fm.strike(m, in, again); break; case FamOrgan: og.strike(in, seed, again); break; case FamBrass: case FamBowed: case FamWind: held.strike(m, in, seed, again); break; default: break; }
+        switch (familyOf(m)) { case FamEPiano: if (m == MClav) Clav::strike(wires, in, again); else if (m == MStage) StageGrand::strike(wires, in, seed, again); else ep.strike(m, in, again); break; case FamPiano: pn.strike(m, in, seed, again); break; case FamPluck: pl.strike(m, in, seed); break; case FamGuitar: gt.strike(m, in, seed, again); break; case FamFm: fm.strike(m, in, again); break; case FamOrgan: og.strike(in, seed, again); break; case FamBrass: case FamBowed: case FamWind: held.strike(m, in, seed, again); break; default: break; }
     }
     void stop() { struck = false; }
     void choke() { if (struck && familyOf(model) == FamGuitar) gt.choke(); } // a strum reaching this string again (1.12)
@@ -459,7 +464,7 @@ struct ModelVoice {
         alignas(16) float m[16] = {}, sd[16] = {}; // the middle and, for the piano, the side
         if (familyOf(model) == FamPiano) { pn.render(m, sd, n, in, gain * 1.26f); /* +2 dB: the case and stereo spread took level off the left side */ if (pn.quiet()) struck = false; for (int i = 0; i < n; ++i) { l[i] += m[i] + sd[i]; r[i] += m[i] - sd[i]; } return true; }
         if (familyOf(model) == FamFm) { fm.render(m, sd, n, in, gain); if (fm.quiet()) struck = false; for (int i = 0; i < n; ++i) { l[i] += m[i] + sd[i]; r[i] += m[i] - sd[i]; } return true; }
-        switch (familyOf(model)) { case FamEPiano: ep.render(m, n, in, gain); if (ep.quiet()) struck = false; break; case FamPiano: break; /* above */ case FamPluck: pl.render(m, n, in, gain); if (pl.quiet()) struck = false; break; case FamGuitar: gt.render(m, n, in, gain); if (gt.quiet()) struck = false; break; case FamOrgan: og.render(m, n, in, gain); break; /* it sounds as long as the voice lets it */
+        switch (familyOf(model)) { case FamEPiano: if (model == MClav || model == MStage) { model == MClav ? Clav::render(wires, m, n, in, gain) : StageGrand::render(wires, m, n, in, gain); if (wires.quiet()) struck = false; } else { ep.render(m, n, in, gain); if (ep.quiet()) struck = false; } break; case FamPiano: break; /* above */ case FamPluck: pl.render(m, n, in, gain); if (pl.quiet()) struck = false; break; case FamGuitar: gt.render(m, n, in, gain); if (gt.quiet()) struck = false; break; case FamOrgan: og.render(m, n, in, gain); break; /* it sounds as long as the voice lets it */
             case FamBrass: case FamBowed: case FamWind: held.render(m, n, in, gain); if (held.quiet()) struck = false; break; default: return false; }
         for (int i = 0; i < n; ++i) { l[i] += m[i]; r[i] += m[i]; }
         return true;

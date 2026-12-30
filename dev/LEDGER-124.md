@@ -47,3 +47,6 @@ Release build 52639029736 on commit a8cf019, 2026-12-29 23:42 to 2026-12-30 00:0
 - GitHub's tests on its own machines passed: Windows, Mac, both installers, the Mac package on Apple Silicon with macOS 15. The same check on macOS 26 never got a machine (three tries until 02:02 UTC, each dropped after 15 minutes, so the run says "failure"); it had passed there in run 52566672042 with the same shipping files.
 
 **For the next version**: the Mac's plugin files are 6 MB bigger than 1.23.0's (the downloads are not): the store of the moving wavetables' waves, `Tables::store()`, is 2.9 MB of zeros written into the file, once for each kind of Mac, because it is a static inside an inline function, which Apple's linker cannot leave out of the file. Moved into a .cpp file it takes no room, as on Windows. It costs no memory until a wave is drawn there.
+
+## Published
+The owner went through all 34 boxes of the release test on 2026-12-30 (10:22 to 10:35 UTC, "good to go on tests") and published 1.24.0 at 10:37 UTC, from the checked draft (commit a8cf019). The eight public files are the checked ones, byte for byte. Next: Keys (drawbar organ with a rotary speaker, clav, electric grand, electric sitar), see the table at https://claude.ai/artifact/9WDsja78YM1eKvVYyyNbX2.

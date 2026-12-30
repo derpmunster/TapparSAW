@@ -38,3 +38,12 @@ On GitHub's real machines Microsoft's compiler refused `Tables.h`: first a `cons
 - Videos: the page takes 32 MiB a file, so the whole one goes there as a lighter copy, `ffmpeg -c:v libx264 -preset medium -b:v 640k` in two passes, sound copied (SSIM .998).
 - Counts for the guide's table of presets (sounds, sequences): Bass 241 98, Synth 179 88, Lead 176 36, Pad 171 37, Plucks 272 147, FX & Risers 56 26, Voices 50 6, Keys 93 5.
 - `CREDITS.md` names what was measured for the digital sounds.
+
+## The draft
+Release build 52639029736 on commit a8cf019, 2026-12-29 23:42 to 2026-12-30 00:08 UTC; sent to the owner 00:18 UTC. The eight files were fetched and looked at:
+- All whole (their sha256 as GitHub gives it), the same 1,914 and 1,915 file names in the zips as 1.23.0, guide, `CREDITS.md` and license as in the repository, version 1.24.0 in the app and the Mac's plugins, 64-bit on Windows, Intel and Apple Silicon on the Mac. The Mac package holds the same files as the Mac zip, byte for byte.
+- The draft's own Windows plugins in the stand-in hosts here: the FL version 191 passed, the VST3 36 passed and 47 of 47 in the validator.
+- The reel is the approved one: the same timings, the level within a quarter of a dB of it at every place, each octave within .1 dB; the wide video plays the same sound as the mp3, to the millisecond. Pictures of both videos looked at, end cards with the website.
+- GitHub's tests on its own machines passed: Windows, Mac, both installers, the Mac package on Apple Silicon with macOS 15. The same check on macOS 26 still waited for a machine when the draft was sent.
+
+**For the next version**: the Mac's plugin files are 6 MB bigger than 1.23.0's (the downloads are not): the store of the moving wavetables' waves, `Tables::store()`, is 2.9 MB of zeros written into the file, once for each kind of Mac, because it is a static inside an inline function, which Apple's linker cannot leave out of the file. Moved into a .cpp file it takes no room, as on Windows. It costs no memory until a wave is drawn there.

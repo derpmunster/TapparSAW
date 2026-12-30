@@ -155,6 +155,9 @@ for name, t in tags_123.TAGS.items():
 import tags_124  # 1.24: the digital sounds
 for name, t in tags_124.TAGS.items():
     st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
+import tags_125  # 1.25: the Keys sounds
+for name, t in tags_125.TAGS.items():
+    st, like = t.split(";"); assert all(x.strip() in STYLES for x in st.split(",")) and like.strip() in LIKES, (name, t); HAND[name] = t
 
 def presets(path):
     s = open(path, encoding="utf-8").read()

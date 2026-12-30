@@ -53,7 +53,7 @@ struct Tables {
 
 private:
     struct C { float r, i; };
-    static float* store() { static float s[(size_t)rows::kAll * rows::kWave]; return s; } // all zero: it takes no memory until a wave is written there
+    static float* store(); // all zero: it takes no memory until a wave is written there. In Bodies.cpp, because in a header its 2.9 MB of zeros went into the Mac files as they are (1.25)
     static std::atomic<uint8_t>* state() { static std::atomic<uint8_t> s[rows::kAll]; return s; }
     static void turn(C* a, int bits, bool back) { // a plain Fourier transform in place, no memory of its own
         const int n = 1 << bits; for (int i = 1, j = 0; i < n; ++i) { int b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) std::swap(a[i], a[j]); }

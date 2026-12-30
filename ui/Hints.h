@@ -114,7 +114,7 @@ inline const wchar_t* insHint(int model, int k) {
         {FamEPiano, "Noise", L"The hammer's knock at the start of each note"},
         {FamEPiano, "Shimmer", L"A slow beat inside the tone, like a gentle chorus"},
         {FamEPiano, "Release", L"How fast a note stops when you let go"},
-        {FamEPiano, "Pickup", L"Two pickups under the strings, four classic settings: the far one alone, both together, the near one alone, and one against the other, thin and hollow"},
+        {FamEPiano, "Pickup", L"Two pickups in four classic settings: the far one alone, both together, the near one alone, and one against the other, thin and hollow"},
         {FamEPiano, "Tone", L"Soft and dark to the left, everything in the middle, thin and bright to the right"},
         {FamEPiano, "Bite", L"How hard the key's tip lands on the string: rounded to the left, a sharp snap to the right. Playing harder does it too"},
         {FamEPiano, "Hammer", L"Soft and worn to the left, hard and bright to the right. Playing harder brightens it too"},

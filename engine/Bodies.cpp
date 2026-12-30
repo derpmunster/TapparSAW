@@ -2,6 +2,7 @@
 // recordings by Versilian Studios. See CREDITS.md.
 #include <mutex>
 #include "Imprint.h"
+#include "Tables.h"
 namespace engine {
 namespace {
 struct Packed { int modes; float held, knock, breath, swell, fade, ref; const float* numbers; const char* noise; }; // numbers: ratio, level and ring of every mode, then the tone colour
@@ -5337,5 +5338,7 @@ int builtInBodyIndex(const BodyModel* b) {
     for (int i = 0; i < (int)(sizeof kPacked / sizeof kPacked[0]); ++i) if (unpacked[i].get() == b) return i;
     return -1;
 }
+
+float* Tables::store() { static float s[(size_t)rows::kAll * rows::kWave]; return s; } // no Morph instrument, but memory that only has a name here
 
 } // namespace engine

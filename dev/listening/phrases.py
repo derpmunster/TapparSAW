@@ -529,6 +529,8 @@ PHRASES.update({
 # 1.25's reel, made anew as a demo of the synth and not of the release (the owner, 2026-12-30: "always focus on the synth-aspect of saws, techno, trance, dnb, and house sounds", "could use a noise riser as well to show we have fx").
 # Techno joins at 134 in G minor (D, as its kicks sit there too); trance gets a breakdown whose riser has a place of its own
 FLOOR = lambda roots, level=-8: below('Reactor Floor', level, roots, 4, D, rhythm=ROLL)
+RAVE = [(69, 72, 76, 74, 72), (69, 72, 77, 76, 72), (67, 72, 76, 79, 76), (74, 71, 67, 69, 71)]  # up the chord and back down, a bar on each of A minor, F, C and G
+CHANT = [[(0, .3, 76, 1), (.75, .2, 76, .75), (1.5, .4, 74, .95), (2.5, .2, 72, .85), (3.25, .5, 69, .9)], [(.5, .3, 72, .9), (1.5, .4, 76, .95), (2.5, .2, 74, .85), (3.25, .5, 72, .9)], [(0, .3, 79, 1), (.75, .2, 79, .75), (1.5, .4, 76, .95), (2.5, .2, 74, .85), (3.25, .5, 72, .9)], [(.5, .3, 74, .9), (1.5, .4, 71, .95), (2.5, 1.3, 74, 1)]]  # a chopped voice that sings a line: two bars down, two bars answering from above
 PHRASES.update({
     'club wash': (138, 16, 4.4, moved(T, held([(57, 60, 64, 69), (53, 60, 65, 69), (55, 60, 64, 67), (55, 59, 62, 67)], beats=4, vel=.75)), [], []),
     'club lift': (138, 16, 1.2, [(0, 15.95, .85, 57 + T)], [], [club('trance-build', 4, 16, .3), behind('Sunrise Trance', -11, [(57, 60, 64, 69), (53, 60, 65, 69), (55, 60, 64, 67), (55, 59, 62, 67)], 0, T)]),
@@ -536,6 +538,7 @@ PHRASES.update({
     'tech gallop': (134, 16, 1.6, [(0, 15.95, .85, 33 + D)], [], [club('techno-drive', 4, 16, .48, less=7)]),
     'tech box': (134, 16, 1.8, [(0, 15.95, .8, 33 + D)], [], [club('techno-acid', 4, 16, .45, less=5)]),
     'tech chord': (134, 16, 2.6, moved(D, hits([(57, 60, 64), (57, 60, 64), (56, 59, 63), (57, 60, 64)], [(0, .3, 1), (.75, .25, .8), (1.5, .3, .95), (2.75, .25, .85), (3.5, .3, .9)], vel=.8)), [], [club('techno-loop', 4, 16), FLOOR([33, 33, 32, 33])]),
-    'tech rave': (134, 16, 2.6, [(a, d, v, k + D) for a, d, v, k in PHRASES['rave five'][3] if a < 16], [], [club('techno-peak', 4, 16), FLOOR([33, 38, 29, 31])]),
+    'tech rave': (134, 16, 2.6, moved(D, line([(b * 4 + at, l, k, h) for b, ks in enumerate(RAVE) for (at, l, h), k in zip([(0, .7, 1), (.75, .7, .85), (1.5, .95, .95), (2.5, .45, .85), (3, .9, .9)], ks)])), [], [club('techno-peak', 4, 16), FLOOR(TURN), behind('Sunrise Trance', -13, [(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], 4, D)]),
+    'club chant': (124, 16, 3, moved(H, line([(b * 4 + at, l, k, h) for b, row in enumerate(CHANT) for at, l, k, h in row])), [], [club('house-main', 4, 16), below('Solid State Bass', -6, TURN, 4, H, rhythm=OFF), behind('Sunrise Trance', -13, [(57, 60, 64), (53, 57, 60), (55, 60, 64), (55, 59, 62)], 4, H)]),
     'tech saw': (134, 32, 2.4, PHRASES['saw four'][3], [m for m in PHRASES['saw four'][4]], [club('techno-peak', 8, 32, .42, less=4)]),
 })

@@ -5,7 +5,7 @@
 # short: Turbine Hall, French Touch, White Lift, Festival Stack, Hyper Pop Wall
 
 == Trance, 138 BPM
-Euro Anthem | page | club anthem | 32 | a big super saw lead over the first chords | 0:.4 7:1 8:.6 15:1.5 16:.8 28:1.6 32:1
+Titanium Wall | page | club anthem | 32 | a wall of super saws over the first chords | 0:.25 7:.8 8:.4 15:1 16:.6 28:1.2 32:1
 Night Rail | page | club rolling | 16 | a rolling saw bass from one key | 0:.6 4:1 8:.8 14:2.2 16:1.5
 Sky Pluck | page | club plucks | 16 | a bright pluck for the melody | 0:.5 12:1.4 16:1.1
 Trance Gate | page | club gate | 16 | a gated super saw pad, the keys just held | 0:.4 4:.8 14:1.7 16:1.2
@@ -19,23 +19,23 @@ Festival Stack | page | club drop | 32 | the drop, a wall of super saws | 0:1 14
 Tunnel Gallop | page | tech gallop | 16 | a galloping saw bass from one key | 0:.6 4:.9 14:2 16:1.4
 Core Chamber | page | tech chord | 16 | gritty saw stabs | 0:.8 8:2 14:4 16:3
 Warehouse Box | page | tech box | 16 | an acid line from one key, the Cutoff opening | 0:.8 4:1.2 14:4 16:2.5
-Turbine Hall | page | tech rave | 16 | a rave riff in super saws with grit | 0:.6 4:1.3 6:.9 14:3.2 16:2.2
+Turbine Hall | page | tech rave | 16 | a rave melody in super saws with grit | 0:.6 4:1.3 6:.9 14:3.2 16:2.2
 Circular Saw | page | tech saw | 32 | a gritty lead that slides, the Cutoff opening and closing
 
 == House, 124 BPM
 Sunrise Stab | page | club piano | 16 | super saw stabs for a hands-up chorus | 0:.4 8:.9 14:1.7 16:1.2
 Knuckle Organ | page | club donk | 16 | a short, hollow organ bass | 0:.6 8:1.4 12:.8 16:1.5
 French Touch | page | club filter | 16 | filtered house chords, the Cutoff from closed to open | 0:.25 13:3 16:1.5
-Talking Stairs | page | club talk | 16 | a bass that says ee-ah on every note | 0:.6 8:1.5 12:.8 16:1.6
-Diva Chop | page | club diva | 16 | a chopped voice, all synth | 0:1 8:1.5 12:.8 16:1.2
+Funk Guitar Chops | page | club guitar | 16 | a modeled guitar that chops a house sequence, one key held
+Diva Chop | page | club chant | 16 | a chopped voice, all synth | 0:1 8:1.5 12:.8 16:1.2
 Chop Saw | page | club chops | 16 | gritty saw chords, cut short | 0:.4 8:.9 14:1.5 16:1.1
 Future Rave | page | club future | 16 | a big mono lead, the Cutoff opening | 0:.25 4:.6 8:1 12:1.6 16:2.5
 
 == Drum and bass, 174 BPM
 Neuro Growl | page | break growl | 32 | a bass that growls | 0:.7 7:1.5 8:.8 15:2 16:1 24:1.9 32:1.2
 Liquid Pipes | page | break liquid | 32 | an organ with a long release, warm and floating | 0:.5 8:1 24:1.4 32:1
-Warehouse Reese | page | break steel | 32 | a wide reese bass in super saws | 0:.6 7:1.6 8:.8 15:2.2 16:1 24:2 32:1.2
-Bass Chase | page | break chase | 32 | a running bass from one key, the Cutoff opening three times | 0:.7 7:2 8:.9 15:3.5 16:1 28:6 32:1.5
+Warehouse Reese | page | break steel | 32 | a wide reese bass in super saws | 0:2.6 7:5 8:2.8 15:7 16:3 24:7 32:3.6
+Bass Chase | page | break chase | 32 | a running bass from one key, the Cutoff opening three times | 0:2.4 7:4 8:2.4 15:5.5 16:2.6 28:8 32:3.5
 Arena Tear | page | break hook | 32 | a lead that cuts through | 0:.7 8:1 24:1.5 32:1
 Halftime Wobble | page | break half | 32 | a wobble bass for the half-time drop
 Hyper Pop Wall | page | break wall | 32 | the last drop, super saws over a reese bass | 0:.15 4:1 16:.8 28:1.4 32:1

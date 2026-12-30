@@ -1,10 +1,10 @@
 +Chapel Morning|organ hymn|Church organ: soft, slow to speak, in a large room|Drawbars 80 7430 000, slow speaker
 +Corner Trio|organ trio|Jazz trio organ: the bass walks in the left hand|Drawbars 83 8000 000, percussion third
 +Slow Procession|organ march|Sixties ballad organ, solemn and turning slowly|Drawbars 68 8600 000, percussion second
-+Island Bubble|organ island|Reggae organ: short, warm, between the beats|Drawbars 80 8000 000, a little echo
-+Iron Pipes|rock held|Hard rock organ: a wall behind the guitars, speaker at full speed|Drive 95 %, Rotary at 6.6 turns a second
++Island Bubble|organ island|Reggae organ: short, warm, between the beats|Drawbars 30 7600 300, a little echo
++Iron Pipes|rock held|Hard rock organ: a wall behind the guitars, speaker at full speed|Drive 66 %, Rotary at 6.6 turns a second
 +Checkered Combo|organ skank|Combo organ for ska and power pop: bright, dry, shaking|Type 42 %, Vibrato 70 %
-+Rink Lights|organ waltz|Theater organ at the ice rink, a waltz with a wide tremble|Drawbars 80 8808 008, Vibrato 100 %
++Rink Lights|organ waltz|Theater organ at the ice rink, a waltz with a wide tremble|Drawbars 80 8808 006, a vibrato that comes in over each note
 +Neon Harmonium|wave chords|New wave combo organ through a chorus|Type 55 %, June II chorus
 +Pressure Organ|house bass one|House organ bass: round, with a knock|Type 100 %, percussion second
 +Knuckle Organ|club donk|Short and hollow, for bouncing bass lines|Type 90 %, percussion third, very short
@@ -15,7 +15,7 @@
 +Halo Pipes|club breakdown|Trance breakdown pad: an organ inside a choir of saws|Organ, seven saws, the filter breathes
 +Gated Nave|club gate|Trance gate: a church organ cut to sixteenths|Full drawbars and saws in the Sequencer
 +Basement Strut|bass funk|Clav bass: dry, fast and full of knuckles|Pickup fully left, a low note under it
-+Sideways Strut|clav funk|Funk clav through a fast phaser|Phaser 1.1 Hz
++Sideways Strut|clav funk|Funk clav through a fast phaser|Phaser .55 Hz
 +Glitter Razor|club filter|Disco clav for filtered house, wide and sharp|Pickup 66 %, Tone 70 %, chorus
 +Powdered Wig|wave hook|Almost a harpsichord: plucked, thin and proud|Tone 72 %, an octave above
 +Paper Wires|club plucks|Trance plucks from damped strings|Mute 22 %, a small saw an octave up, echo in threes

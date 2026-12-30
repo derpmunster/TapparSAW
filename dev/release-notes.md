@@ -3,13 +3,14 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 The home of TapparSAW is [eetusalin.fi/projects/tapparsaw](https://eetusalin.fi/projects/tapparsaw/).
 
 **New in this version**
-- **71 digital sounds**: FM basses and bells, moving pads, bright layered keys and stabs, breathy leads and orchestra hits. They are in the subcategory Digital.
-- **FM Bass and FM Bell.** Two instruments in Osc 1's list with six plain knobs each, from round and hollow to metal, from a music box to tubes.
-- **Moving wavetables.** Every oscillator can travel through a row of waves, smoothly or step by step. The filter envelope, an LFO or your song's automation moves it.
-- **Six ways to begin a note.** A breath, a bottle, a pluck, a bell, wood or glass in front of any sound, under Noise.
-- **Three orchestra hits in Morph**: minor, major and an open one that fits both.
+- **An organ with nine drawbars.** From a jazz trio to house basses, with percussion, key click, an amplifier and an age of its own. Your song can pull the drawbars.
+- **A rotary speaker**, the last type in the chorus list. The mod wheel speeds it up and slows it down like the real thing. It works on synths and guitars too.
+- **A clav, an electric grand and an electric sitar**, each with six plain knobs.
+- **33 sounds** with them, as on old records and for house, trance, and drum and bass. They are in the subcategory Vintage Keys, the sitar's under Guitars.
 
-1,681 presets.
+1,714 presets.
+
+**Repaired:** a project saved with 1.16.0 (24 to 25 December) opened in 1.24.0 with another instrument than the one you chose. It opens with the right one again. If you saved such a project in 1.24.0, choose its instrument once more.
 
 Projects from earlier versions sound as they did, to the last detail.
 

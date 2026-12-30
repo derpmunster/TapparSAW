@@ -1,0 +1,35 @@
+# The reel of 1.25: trance, house, and drum and bass, as 1.24's (the owner on that one: "Reel is great!"), with the organ, the clav, the electric grand and the electric sitar where they fit these styles.
+# The new sounds are ones that the owner took on the listening page, the others the library's best for these three styles. One tempo and one key a part, NiilBongo's drums (tools/drums/); phrases at the end of dev/listening/phrases.py.
+# about: trance, house, and drum and bass
+# short: Festival Stack, Mirror Strut, Knuckle Organ, Liquid Pipes, Hyper Pop Wall
+
+== Trance, 138 BPM
+Euro Anthem | page | club anthem | 32 | a big lead over the first chords | 0:.4 7:1 8:.6 15:1.5 16:.8 28:1.6 32:1
+Copper Sequence | page | club rolling | 16 | rolling sixteenths of wire from one key, new in 1.25 | 0:.5 4:1 8:.7 14:2 16:1.4
+Paper Wires | page | club plucks | 16 | plucks from the clav's strings, new in 1.25 | 0:.5 12:1.4 16:1.1
+Gated Nave | page | club gate | 16 | a church organ cut to sixteenths, new in 1.25 | 0:.4 4:.8 14:1.6 16:1.2
+Trance Engine | page | club arp | 16 | super saws in sixteenths, three keys held | 0:.35 4:.7 14:1.8 16:1.3
+Desert Terminal | page | club hook | 16 | an electric sitar with all its buzz, new in 1.25 | 0:.6 8:1 14:1.4 16:1.1
+Sunrise Case | page | club breakdown | 16 | an electric grand with saws blooming behind it, new in 1.25, with the riser White Lift | 0:.4 14:1.7 16:1.5 | -1.5
+Festival Stack | page | club drop | 32 | the drop, a wall of super saws | 0:1 14:1 16:.35 27:1.2 32:1 | .5
+
+== House, 124 BPM
+Postcard Grand | page | club piano | 16 | an electric grand in a wide chorus, new in 1.25 | 0:.5 8:1 16:1.3
+Knuckle Organ | page | club donk | 16 | a short, hollow organ bass, new in 1.25 | 0:.6 8:1.4 12:.8 16:1.5
+Mirror Strut | page | club filter | 16 | filtered clav chords, the Cutoff from closed to open, new in 1.25 | 0:.3 13:2.6 16:1.5
+Talking Stairs | page | club talk | 16 | a bass that says ee-ah on every note | 0:.6 8:1.5 12:.8 16:1.6
+Silk Rooftop | page | club diva | 16 | muted sitar plucks, new in 1.25 | 0:.5 8:1 14:1.5 16:1.2
+Strobe Organ | page | club rave | 16 | rave chords with an organ in the middle, new in 1.25 | 0:.4 8:.9 14:1.7 16:1.2
+Broken Escalator | page | club stumble | 16 | a stab that stumbles down the stairs, a chord on every key | 0:.5 8:1.1 14:2 16:1.2
+Funk Guitar Chops | page | club guitar | 16 | a modeled guitar, one key held
+Future Rave | page | club future | 16 | a big mono lead, the Cutoff opening | 0:.25 4:.6 8:1 12:1.6 16:2.5
+
+== Drum and bass, 174 BPM
+Neuro Growl | page | break growl | 32 | a bass that growls | 0:.7 7:1.5 8:.8 15:2 16:1 24:1.9 32:1.2
+Liquid Pipes | page | break liquid | 32 | an organ with a long release, warm and floating, new in 1.25 | 0:.5 8:1 24:1.4 32:1
+Basement Strut | page | break steel | 32 | a clav bass, dry and full of knuckles, new in 1.25 | 0:.7 7:1.4 8:.8 15:1.8 16:1 24:1.7 32:1.1
+Liquid Case | page | break arp | 32 | an electric grand, round and rainy, new in 1.25 | 0:.6 14:1.3 16:.9 28:1.5 32:1.1
+Bass Chase | page | break chase | 32 | a running bass from one key, the Cutoff opening three times | 0:.7 7:2 8:.9 15:3.5 16:1 28:6 32:1.5
+Arena Tear | page | break hook | 32 | a lead that cuts through | 0:.7 8:1 24:1.5 32:1
+Halftime Wobble | page | break half | 32 | a wobble bass for the half-time drop
+Hyper Pop Wall | page | break wall | 32 | the last drop, super saws over a reese bass | 0:.15 4:1 16:.8 28:1.4 32:1

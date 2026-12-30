@@ -1,0 +1,13 @@
++Corner Strut|clav funk|Clav: both pickups, through a little tube warmth|Pickup 33 %, Mute 10 %
++Quack Alley|clav wah|Clav with an auto-wah: the harder you play, the further it opens|Filter State BP, its envelope and velocity do the wah
++Sideways Strut|clav funk|Funk clav through a fast phaser|Phaser .55 Hz
++Jungle Strut|break strut|Clav riffs over a rolling break|Filter envelope and a dotted echo
++Road Case Grand|stage rock|Electric grand: arena rock chords, a touch of chorus|Electric 85 %, chorus and a little tube
++Arena Chorus|stage lift|Bright and wide, for eighties pop|Electric 100 %, wide chorus
++Trembling Wire|stage slow|Soft, with a slow tremolo, for ballads|Electric 80 %, tremolo
++Club Case Piano|club piano|Electric piano stabs for house|Electric 100 %, a short filter envelope
++Burning Cabinet|organ burn|Rock organ: the amplifier turned up, slow speaker for the riff, fast for the solo|Drive 68 %, Rotary 60 %
++Iron Pipes|rock held|Hard rock organ: a wall behind the guitars, speaker at full speed|Drive 66 %, Rotary at 6.6 turns a second
++Island Bubble|organ island|Reggae organ: short, warm, between the beats|Drawbars 30 7600 300, a little echo
++Rink Lights|organ waltz|Theater organ at the ice rink, a waltz with a wide tremble|Drawbars 80 8808 006, a vibrato that comes in over each note
++Velvet Thread|sitar soul|A singing line for soul ballads|Buzz 95 %, Halo 35 %, long notes fade and sway

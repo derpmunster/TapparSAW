@@ -1,6 +1,6 @@
 // The clav (1.25): one string to a key and no hammer that flies: a rubber tip under the key presses the string onto an anvil and holds it there. So the strike itself makes the string's end, and a step runs along it.
 //   What the pickups give is the string's speed, and the step holds all overtones alike in that. Two pickups hear it near one end, each deaf to the overtones that stand still over it: alone, together or one against the other
-//   they are four different combs (Pickup). Letting the key go frees the end: the string is suddenly longer, by the part with the yarn on it, and falls by three semitones while the yarn stops it.
+//   they are four different combs (Pickup). Letting the key go frees the end: the string is suddenly longer, by the part with the yarn on it, and falls while the yarn stops it: by three semitones on a real one, by much less here (kDrop).
 //   Numbers from Gabrielli, Välimäki, Penttinen, Squartini and Bilbao, "A digital waveguide-based approach for Clavinet modeling and synthesis" (EURASIP J. Adv. Signal Process. 2013:103, CC BY), and from physics.
 #pragma once
 #include "Models.h"
@@ -15,6 +15,7 @@ struct Wires {
 };
 
 struct Clav {
+    static constexpr float kDrop = .6f; // semitones. A real one falls by three, but the owner heard that as a pitchy drag behind every short note (2026-12-30)
     static float dice(int key, int of) { uint32_t x = (uint32_t)(key * 131 + of) * 2654435761u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; return (float)(x & 0xffff) / 65535.f; } // the same for ever: how this string was strung
     // How much of each pickup, by the knob: the far one, both together, the near one, one against the other. The quarters between them blend.
     static void pickups(float k, float& far1, float& near1) { static constexpr float f[4] = {1, .8f, 0, -.85f}, n[4] = {0, .8f, 1, 1}; const float x = std::clamp(k, 0.f, 1.f) * 3; const int i = std::min(2, (int)x); const float u = x - i; far1 = f[i] + (f[i + 1] - f[i]) * u; near1 = n[i] + (n[i + 1] - n[i]) * u; }
@@ -41,7 +42,7 @@ struct Clav {
     static void render(Wires& w, float* out, int len, const ModelIn& in, float gain) {
         const float per = (float)(1 / in.sr); alignas(16) float x[16] = {}, y[16] = {};
         float& drop = w.drop; if (drop != (in.up ? 1.f : 0.f)) { const float to = in.up ? 1.f : 0.f; drop += (to - drop) * (1 - std::exp(-len * per / .005f)); if (std::fabs(to - drop) < .004f) drop = to; }
-        w.string[w.now].tune(in.hz * (drop > 0 ? std::exp2(-3 * drop / 12) : 1), in.sr, in.up, in.even); w.string[w.now ^ 1].tune(in.hz, in.sr, in.up, in.even); w.knock.tune(in.hz, in.sr, in.up, in.even);
+        w.string[w.now].tune(in.hz * (drop > 0 ? std::exp2(-kDrop * drop / 12) : 1), in.sr, in.up, in.even); w.string[w.now ^ 1].tune(in.hz, in.sr, in.up, in.even); w.knock.tune(in.hz, in.sr, in.up, in.even);
         w.string[0].run(x, len, 1); w.string[1].run(x, len, 1); w.knock.run(y, len, 1);
         const float low = 1 - std::exp(-6.2832f * 45 * per); for (int i = 0; i < len; ++i) { const float s = x[i] * (1 + .16f * x[i] / (1 + std::fabs(x[i]))); w.hp += (s + y[i] - w.hp) * low; out[i] += gain * (s + y[i] - w.hp); } // a magnet pulls harder when the string is near
     }

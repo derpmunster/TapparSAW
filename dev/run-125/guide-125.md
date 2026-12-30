@@ -61,12 +61,12 @@ With **Mod wheel** on **Rotor speed**, the wheel is the speaker's switch: up is 
 
 For an auto-wah, choose a band-pass filter, turn **Velocity** to the right and give the envelope a short decay. **Quack Alley** is made that way.
 
-**Electric Grand** is a stage piano with real strings and no soundboard: the attack of a grand, bell-like low notes and a long ring.
+**Electric Grand** is a stage piano with real strings and no soundboard: the attack of a grand, a long ring, and pickups that you can turn up.
 
 - **Hammer**: from soft and worn to hard and bright.
 - **Tone**: dark to the left, bright to the right.
 - **Shimmer**: two strings a hair apart, beating slowly.
-- **Noise**: the knock of the hammers.
+- **Electric**: from the strings alone, close to a grand, to the full tone of a stage piano that barks when you play hard.
 - **Decay** and **Release**: as above.
 
 It likes the chorus, as on the records of the 80s.

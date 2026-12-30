@@ -118,6 +118,7 @@ inline const wchar_t* insHint(int model, int k) {
         {FamEPiano, "Tone", L"Soft and dark to the left, everything in the middle, thin and bright to the right"},
         {FamEPiano, "Bite", L"How hard the key's tip lands on the string: rounded to the left, a sharp snap to the right. Playing harder does it too"},
         {FamEPiano, "Hammer", L"Soft and worn to the left, hard and bright to the right. Playing harder brightens it too"},
+        {FamEPiano, "Electric", L"From strings alone, close to a grand, to the full tone of a stage piano that barks when you play hard"},
         {FamEPiano, "Mute", L"Lays foam against the strings: a little tightens a riff, more makes short, dry plucks"},
         {FamFm, "Bite", L"How bright and biting the tone gets. Playing harder opens it further"},
         {FamFm, "Bright", L"How bright the bell is. Playing harder opens it further"},

@@ -71,7 +71,7 @@ inline const ModelInfo kModels[kNumInstruments] = {
     {FamFm, {"Bright", "Color", "Strike", "Shimmer", "Decay", "Release"}, {RTone, RPosition, RAttack, RShimmer, RDecay, RRelease}, {.5f, .5f, .4f, .4f, .5f, .7f}}, // FM Bell
     {FamOrgan, {"Percussion", "Click", "Vibrato", "Drive", "Age", "Type"}, {RAttack, RNoise, RVibrato, RGrowl, RBody, RPosition}, {0, .35f, 0, .2f, .3f, 0}},  // Organ (1.25)
     {FamEPiano, {"Pickup", "Tone", "Bite", "Decay", "Mute", "Release"}, {RPickup, RTone, RAttack, RDecay, RMute, RRelease}, {.33f, .5f, .5f, .5f, 0, .35f}},      // Clav (1.25): a string to a key, see Clav.h
-    {FamEPiano, {"Hammer", "Tone", "Shimmer", "Decay", "Noise", "Release"}, {RAttack, RTone, RShimmer, RDecay, RNoise, RRelease}, {.5f, .5f, .4f, .5f, .3f, .35f}}, // Electric Grand (1.25), see StageGrand.h
+    {FamEPiano, {"Hammer", "Tone", "Shimmer", "Decay", "Electric", "Release"}, {RAttack, RTone, RShimmer, RDecay, RGrowl, RRelease}, {.5f, .5f, .4f, .5f, .7f, .35f}}, // Electric Grand (1.25), see StageGrand.h
     {FamGuitar, {"Pick", "Buzz", "Mute", "Halo", "Human", "Strum"}, {RTone, RGrowl, RMute, RResonance, RNoise, RStrum}, {.6f, .5f, .3f, .4f, .3f, .3f}},          // Electric Sitar (1.25), see GuitarSitar.h
 };
 inline int familyOf(int model) { return kModels[std::clamp(model, 0, kNumInstruments - 1)].family; }

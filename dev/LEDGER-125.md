@@ -53,20 +53,20 @@ Work notes: what was measured, decided and left out. The plan is the build promp
 
 **Measured** (`dev/bench/clav125.cpp` and a block in the engine test)
 - The four pickup settings: at least 6.6 dB apart in the first eight harmonics.
-- Letting go: the note falls three semitones (-300 cents) while the yarn stops it. Sixteenths at one key are even within .1 dB, -27 dB between them.
+- Letting go: a real one's note falls three semitones while the yarn stops it, and so did the first drafts. The owner heard "a pitchy drag" (2026-12-30), so it falls .6 of a semitone (`Clav::kDrop`). Sixteenths at one key are even within .1 dB, -27 dB between them.
 - No false tones. A chord of eight costs 1.53 % of a core.
 
 **Traps.** With all overtones in cosine phase the strike was one big spike: they are in sine phase, a quarter turn back. Guitar amplifiers made the first drafts 7 dB too sharp at 3 to 6 kHz: a light Tube drive does it.
 
 ## Row 7: the electric grand
-**What was built.** Instrument 38 "Electric Grand" (`engine/StageGrand.h`), knobs Hammer, Tone, Shimmer, Decay, Noise, Release. The build prompt wanted a variant inside `engine/Piano.h`; it stands on the clav's strings (`Wires`) instead, so that the three acoustic pianos aren't touched at all.
+**What was built.** Instrument 38 "Electric Grand" (`engine/StageGrand.h`), knobs Hammer, Tone, Shimmer, Decay, Electric, Release. The build prompt wanted a variant inside `engine/Piano.h`; it stands on the clav's strings (`Wires`) instead, so that the three acoustic pianos aren't touched at all.
 
 **Sources.** No free recording of a real one was found either. Physics: short, thick bass strings, a piezo at each string's end, no board.
 
 **Measured** (`dev/bench/stage125.cpp` and a block in the engine test)
 - The twelfth overtone of G1 is 95 cents sharp, 13 on the Grand Piano. A G3 is 17 dB down after 3.7 s, the Grand Piano 28.
 - Level over the keyboard within about 2 dB. A chord costs 1.73 % of a core.
-- Noise is the quietest knob: 25 dB under the note.
+- The first drafts had a Noise knob (the hammers' knock, 25 dB under the note) in place of Electric. Two of eight came back as "a badly modeled acoustic" and one as "make more electronic", so **Electric** took its place: at 0 the strings as they were (the four that were taken stay there), at 1 the overtones lie where a tone generator has them (the twelfth of G2 5 cents sharp, not 43), the second to the sixth stand 5 to 20 dB further out, and the pickup bends what is loud.
 
 ## Row 9: the electric sitar
 **What was built.** Instrument 39 "Electric Sitar", a kind of guitar (`KSitar`, `engine/GuitarSitar.h`), knobs Pick, Buzz, Mute, Halo, Human, Strum. The build prompt wanted the bridge to shorten the string while it swings wide. Modes have no wide swings, so the result is made instead: every swing's touch feeds the overtones up to about 3 kHz, which swell after the pluck, and the note starts a few cents sharp.

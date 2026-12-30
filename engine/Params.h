@@ -56,6 +56,7 @@ enum Param {
     FFeed, // 1.23: the filter's output, back into its input
     ArpRotate, // 1.23: the oscillators take turns, one for each note of the arpeggio
     O1Table, O1Pos, O1PosEnv, O1Step, O2Table, O2Pos, O2PosEnv, O2Step, O3Table, O3Pos, O3PosEnv, O3Step, // 1.24: moving wavetables: which row, where in it, how far the filter envelope moves that, and smooth or stepped
+    Bar1, Bar2, Bar3, Bar4, Bar5, Bar6, Bar7, Bar8, Bar9, // 1.25: the organ's drawbars, from 16' to 1'
     NumParams
 };
 
@@ -84,7 +85,8 @@ constexpr int kFilters14 = 11; // 1.4 had the first 11
 constexpr int kFilters19 = 15; // 1.5 to 1.9 had the first 15
 constexpr int kFilters116 = 19; // 1.10 to 1.16 had the first 19
 inline const char* const kDriveTypes[] = {"Soft", "Warm", "Bite", "Fuzz"};
-inline const char* const kWheelTargets[] = {"Cutoff", "Vibrato"};
+inline const char* const kWheelTargets[] = {"Cutoff", "Vibrato", "Rotor speed"}; // the last one since 1.25: it speeds up the rotary speaker
+enum WheelTargets { WheelCutoff, WheelVibrato, WheelRotor }; constexpr int kWheels124 = 2;
 inline const char* const kLfoWaves[] = {"Sine", "Triangle", "Saw", "Square", "Random", "Rise"};
 constexpr int kWaves116 = 5, kRise = 5; // 1.0 to 1.16 had the first five. Rise goes up once, over the time of its rate, and stays there until all keys are up and a new note comes
 // What LFO 2 and 3 can move. `depth` is how far 100 % goes, in knob travel, for those that are plain knobs.
@@ -97,7 +99,8 @@ inline constexpr TargetKnobs kTargets[kNumTargets] = {{{-1, -1, -1}, 0}, {{-1, -
 inline const char* const kLfoNames[] = {"LFO 1", "LFO 2", "LFO 3"};
 inline const char* const kDist[] = {"Warm", "Hard", "Fold", "Tube", "Tape", "Diode", "Overdrive", "Fuzz", "Octave", "Zigzag", "Bitcrush", "Lo-fi", "Console", "Transformer", "Exciter", "Rectify", "Bias", "Squash", "Clean Amp", "Crunch Amp", "Lead Amp", "Bass Amp"};
 constexpr int kDist14 = 12, kDist112 = 18; // 1.4 had the first 12, 1.12 the first 18: 1.13 added the four amps
-inline const char* const kChorus[] = {"Wide", "June I", "June II", "June I+II", "Jove 4", "Solana", "Polyhex", "C-sharp 80", "Space D"}; // after classic synths, loosely
+inline const char* const kChorus[] = {"Wide", "June I", "June II", "June I+II", "Jove 4", "Solana", "Polyhex", "C-sharp 80", "Space D", "Rotary"}; // after classic synths, loosely. The last one, a speaker that turns, since 1.25
+constexpr int kRotary = 9, kChorus124 = 9;
 inline const char* const kTimes[] = {"1/16", "1/8 T", "1/8", "1/8 D", "1/4 T", "1/4", "1/4 D", "1/2", "Free"};
 constexpr int kFreeTime = 8; // the delay runs on its own time in ms, not on the tempo
 inline const char* const kRoutes[] = {"Ping-pong", "Stereo", "Mono"};
@@ -114,7 +117,8 @@ inline const char* const kInstruments[] = {"Off", "Tine Piano", "Reed Piano", "F
                                            "Trumpet", "Muted Trumpet", "Trombone", "French Horn", "Brass Section", "Violin", "Cello", "Double Bass", "Strings", "Flute", "Clarinet", "Oboe", "Saxophone",
                                            "Parlor Guitar", "Twelve-String", "Single Coil Guitar", "Humbucker Guitar", "Jazz Guitar", "Ukulele", "Mandolin", "Banjo", // the guitars of 1.12, appended
                                            "Bass Guitar", // 1.16
-                                           "FM Bass", "FM Bell"}; // 1.24
+                                           "FM Bass", "FM Bell", // 1.24
+                                           "Organ"}; // 1.25
 constexpr int kNumInstruments = (int)(sizeof kInstruments / sizeof kInstruments[0]), kInstruments111 = 25, kInstruments115 = 33, kInstruments116 = 34; // how many 1.11, 1.12 to 1.15 and 1.16 had: their saved projects count the choice out of so many
 inline const char* const kMorph[] = {"Off", "Stab", "Loop"};
 inline const char* const kModes[] = {"Poly", "Mono", "Legato"};
@@ -263,7 +267,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Sequencer Keys", "Keys", Kind::Choice, 0, 5, 0, "", kKeyOrders},
     {"Sequencer Fit Chord", "Fit chord", Kind::Choice, 0, 1, 1, "", kOffOn},
     {"Distortion Tone", "Tone", Kind::Percent, 0, 1, 1, "%", nullptr},
-    {"Chorus Type", "Type", Kind::Choice, 0, 8, 0, "", kChorus},
+    {"Chorus Type", "Type", Kind::Choice, 0, 9, 0, "", kChorus},
     {"Delay Free Time", "Free time", Kind::Log, 1, 4000, 375, "ms", nullptr},
     {"Delay Routing", "Routing", Kind::Choice, 0, 2, 0, "", kRoutes},
     {"Delay Filter", "Filter", Kind::Choice, 0, 6, 0, "", kEchoFilters},
@@ -319,7 +323,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Arp Repeat", "Repeat", Kind::Linear, 1, 4, 1, "", nullptr},
     {"Arp Hold", "Hold", Kind::Choice, 0, 1, 0, "", kOffOn},
     {"Filter Drive Type", "Drive type", Kind::Choice, 0, 3, 0, "", kDriveTypes},
-    {"Mod Wheel Target", "Mod wheel", Kind::Choice, 0, 1, 0, "", kWheelTargets},
+    {"Mod Wheel Target", "Mod wheel", Kind::Choice, 0, 2, 0, "", kWheelTargets},
     {"Instrument", "Instrument", Kind::Choice, 0, kNumInstruments - 1, 0, "", kInstruments},
     {"Instrument Knob 1", "Knob 1", Kind::Percent, 0, 1, .5f, "%", nullptr},
     {"Instrument Knob 2", "Knob 2", Kind::Percent, 0, 1, .5f, "%", nullptr},
@@ -359,6 +363,15 @@ inline const ParamInfo kParams[NumParams] = {
     {"Osc 3 Position", "Position", Kind::Percent, 0, 1, .3f, "%", nullptr},
     {"Osc 3 Position Envelope", "Envelope", Kind::Bipolar, -1, 1, 0, "%", nullptr},
     {"Osc 3 Stepped", "Steps", Kind::Choice, 0, 1, 0, "", kTableMoves},
+    {"Drawbar 16'", "16'", Kind::Linear, 0, 8, 8, "", nullptr}, // 1.25: 0 is all the way in, 8 all the way out, 3 dB a step
+    {"Drawbar 5 1/3'", "5 1/3'", Kind::Linear, 0, 8, 8, "", nullptr},
+    {"Drawbar 8'", "8'", Kind::Linear, 0, 8, 8, "", nullptr},
+    {"Drawbar 4'", "4'", Kind::Linear, 0, 8, 0, "", nullptr},
+    {"Drawbar 2 2/3'", "2 2/3'", Kind::Linear, 0, 8, 0, "", nullptr},
+    {"Drawbar 2'", "2'", Kind::Linear, 0, 8, 0, "", nullptr},
+    {"Drawbar 1 3/5'", "1 3/5'", Kind::Linear, 0, 8, 0, "", nullptr},
+    {"Drawbar 1 1/3'", "1 1/3'", Kind::Linear, 0, 8, 0, "", nullptr},
+    {"Drawbar 1'", "1'", Kind::Linear, 0, 8, 0, "", nullptr},
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
@@ -369,6 +382,7 @@ inline constexpr OscParams kOsc[kOscs] = {{O1Wave, O1Oct, -1, -1, -1, O1Level, O
                                           {O3Wave, O3Oct, O3Semi, O3Fine, O3PW, O3Level, O3Voices, O3Detune, O3Mix, O3Width, O3Shape, O3Stack, O3Sep, O3Pan, O3Inv, O3Table, O3Pos, O3PosEnv, O3Step}};
 inline bool isTable(int osc, float wave) { return (int)std::lround(wave) == (osc ? kTable2 : kTable1); }
 inline bool isCount(int p) { return p == SeqSteps || p == O1Voices || p == O2Voices || p == O3Voices || p == ArpOctaves || p == ArpRepeat; } // whole numbers: they switch, never glide
+inline constexpr int kDrawbars = 9; inline bool isBar(int p) { return p >= Bar1 && p <= Bar9; } // the organ's drawbars
 inline bool jumps(int p) { return kParams[p].kind == Kind::Choice || isCount(p); } // a new value counts at once, everything else glides to it
 inline constexpr float kTimeA = 1.0504f, kTimeB = 10.9529f; // kTimeA * (e^kTimeB - 1) = 60 s, and 250 ms at the half
 inline float toReal(int p, float n) {
@@ -410,7 +424,7 @@ inline int lastThen(int p, int count, int flags) {
     else if (p == DistType) had = count <= SeqKeys ? 3 : count <= SeqMode ? kDist14 : !(flags & 32) ? kDist112 : 0; // 1.3 had three, 1.13 added the amps
     else if (p == DlTime) had = count <= SeqKeys ? 8 : 0; // no Free time until 1.4
     else if (p == InsModel) had = !(flags & 16) ? kInstruments111 : !(flags & 64) ? kInstruments115 : !(flags & 256) ? kInstruments116 : 0; // 1.12 added the guitars, 1.16 the Bass Guitar, 1.24 FM: 1.24.0 took a project of 1.16.0 for one of its own, and most of its instruments opened as the next one of the list
-    else if (!(flags & 256)) had = p == O1Wave ? 4 : p == O2Wave || p == O3Wave ? 5 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : p == SeqRate ? kRates119 : 0; // 1.20 added two rates; 1.17 added Output, the chords in the key, the song's bars and Rise
+    else if (!(flags & 256)) had = p == ChType ? kChorus124 : p == ModWheel ? kWheels124 : p == O1Wave ? 4 : p == O2Wave || p == O3Wave ? 5 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : p == SeqRate ? kRates119 : 0; // 1.25 added the rotary speaker and Rotor speed; 1.20 added two rates; 1.17 added Output, the chords in the key, the song's bars and Rise
     return had ? had - 1 : lastOf(p);
 }
 inline bool fromList(int p, float n, int last, float& out) { // false: a later version's, which this one doesn't know
@@ -420,7 +434,7 @@ inline bool fromList(int p, float n, int last, float& out) { // false: a later v
 inline bool playersChoice(int p) { return p == ModWheel || p == Variance; } // what the wheel does and how much a performance changes: a preset leaves them as they are
 // A value saved by a version that had `count` parameters, as today's. Not for lists: those go by fromList().
 inline float upgrade(int count, int p, float n) {
-    if (p == ModWheel && count <= ModWheel) return 1; // saved before 1.6: the mod wheel keeps adding vibrato, as it did then
+    if (p == ModWheel && count <= ModWheel) return toNorm(p, WheelVibrato); // saved before 1.6: the mod wheel keeps adding vibrato, as it did then
     return count <= SeqKeys ? from13(p, n) : n;
 }
 
@@ -437,6 +451,7 @@ inline void formatValue(int p, float n, char* out, size_t size) {
     if (p == ArpOctaves) { std::snprintf(out, size, v < 1.5f ? "%.0f octave" : "%.0f octaves", v); return; }
     if (p == ArpRepeat) { std::snprintf(out, size, v < 1.5f ? "%.0f time" : "%.0f times", v); return; }
     if (isCount(p)) { std::snprintf(out, size, v < 1.5f ? "%.0f voice" : "%.0f voices", v); return; }
+    if (isBar(p)) { v = std::round(v * 10) / 10; std::snprintf(out, size, v == std::round(v) ? "%.0f" : "%.1f", v); return; } // "8", "7.5"
     if (p == O2Semi || p == O3Semi) { std::snprintf(out, size, std::fabs(v) > .5f ? "%+.0f st" : "0 st", v); return; }
     const char* unit = i.unit;
     if (unit[0] == ':') { std::snprintf(out, size, "%.1f:1", v); return; }

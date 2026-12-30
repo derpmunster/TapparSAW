@@ -65,9 +65,11 @@ struct Patch {               // real-unit values for the current control step
     float roll = 0;          // LFO 2 and 3 on a pattern's steps (1.17): from a quarter up each is struck twice in its time, from half three times, from three quarters four times
     int strokes() const { return 1 + std::clamp((int)(4 * roll + .05f), 0, 3); } // a little early, or an LFO that gets there on the beat would miss that beat's step
     float bendCents = 0, vibratoCents = 0, wheelOct = 0, wheelCents = 0; // wheelOct: the mod wheel opening the filter (since 1.6); wheelCents: its vibrato where the filter is open already (1.17)
+    float rotor = 0;          // how far the mod wheel pushes the rotary speaker up to full speed (1.25)
     float wheel = 0, expr = 1, pedal = 0; // the mod wheel, breath times expression (CC 2 and 11), and the sustain pedal, for the real instruments (1.11)
     double sr = 44100;
     FretHand* hand = nullptr; // the synth's guitarist's fret hand (1.12), shared by the control steps' copies of the patch
+    double now = 0; float firstKey = 9; // the organ (1.25): a clock for its wheels, in seconds, and how long ago the first key went down after all were up
     WaveRef wave[kOscs];
     const Stack* stack[kOscs] = {};
     float fa = 0, fd = 0, fr = 0, aa = 0, ad = 0, ar = 0, hp = 0; // envelope and low-cut speeds, worked out once for all notes
@@ -403,6 +405,7 @@ public:
     void wait(uint32_t newAge) { active = parked = true; released = orphan = false; age = newAge; } // held, for the pattern to use
     void release() { released = true; orphan = false; amp.stage = env.stage = 2; }
     bool releasing() const { return released || leavingOf > 0; }
+    bool striking() const { return strikeDue; } // its note is about to start
     // What a pattern plays in this voice now (1.22), for the piano roll: false between two notes. `plays` counts the notes it has begun.
     uint32_t plays = 0;
     bool patternNow(float& cents, float& gain, bool& tied) const { cents = cur.pitchCents + seqTarget; gain = seqVel; tied = sliding; return active && !parked && !releasing() && amp.stage != 2; }
@@ -576,7 +579,7 @@ private:
         const float* v = p.v; const int model = (int)v[InsModel]; const float vel = std::clamp(in.velocity * velNow, .05f, 1.f);
         float want = vel; if (heldModel(model)) want = std::clamp((vel + (1 - vel) * p.wheel) * p.expr + .5f * std::clamp(in.modX + in.modY, -1.f, 1.f), 0.f, 1.f);
         dynNow = dynNow < 0 ? want : dynNow + (want - dynNow) * std::min(1.f, n / (.02f * (float)p.sr)); // 20 ms: the controllers move it smoothly
-        ModelIn m; m.sr = p.sr; m.even = p.clean; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.pedal = p.pedal; m.expr = p.expr; m.mics = (int)v[Mics]; m.ring = v[Ring];
+        ModelIn m; m.sr = p.sr; m.even = p.clean; m.hz = (float)freq(base + p.modOsc[0] + 1200 * (v[O1Oct] - 2)); m.dyn = dynNow; m.vel = vel; m.up = amp.stage == 2; m.bars = v + Bar1; m.now = p.now; m.first = strikeDue && v[SeqOn] >= .5f ? 0 : p.firstKey; /* every step of a pattern is a key of its own */ m.pedal = p.pedal; m.expr = p.expr; m.mics = (int)v[Mics]; m.ring = v[Ring];
         for (int k = 0; k < 6; ++k) m.k[k] = v[Ins1 + k];
         m.low = v[O1Oct] < 1.5f; m.string = gString; m.tuning = (int8_t)std::lround(p.v[Tuning]); m.vel = std::clamp(vel * strumVel, .05f, 1.f); m.hand = p.hand; m.harm = harm; m.slideRate = slideRate; m.sweep = strumSweep; m.scrape = scrapeS; m.stop = stopMul; m.reach = handReach; m.loose = handLoose; if (palmOver >= 0) m.k[2] = std::max(m.k[2], palmOver);
         if (chokeWait > 0) { chokeWait -= n; if (chokeWait <= 0) { ins.choke(); if (!released) release(); } }

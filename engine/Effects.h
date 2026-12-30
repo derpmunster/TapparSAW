@@ -8,6 +8,7 @@
 #include <memory>
 #include <new>
 #include "Compressor.h"
+#include "Rotary.h"
 #include "Voice.h"
 
 namespace engine {
@@ -93,7 +94,7 @@ public:
             case CleanAmp: case CrunchAmp: case LeadAmp: case BassAmp: { const AmpVoice& a = kAmps[type - CleanAmp]; return shape(Tube, x * a.gain * std::exp2(drive * a.span) * .5f) * 1.2f; }
             case Over: return .75f * shape(Over, x * g * 1.6f); case Tape: return shape(Tape, x * g * 1.4f); case Fuzz: return shape(Fuzz, x * g * 1.5f); case Zigzag: return shape(Zigzag, x * g * .8f) * .8f; case Octave: return shape(Octave, x * g) * .7f; case Fold: return shape(Fold, x * g) * .9f; default: return shape(type, x * g); } }
     void settle() { now = unpackOrder(order); dip = 1; } // silent: take a new order at once
-    void wake() { settle(); rested = true; } // the first note after a rest: nothing glides over from the sound before it
+    void wake() { settle(); rested = true; rotary.speed[0] = rotary.speed[1] = -1; } // the first note after a rest: nothing glides over from the sound before it
 
     void prepare(double rate) {
         sr = (float)rate; room = {};
@@ -116,7 +117,7 @@ public:
         switch (f) {
             case FxDistort: heardIn = heardOut = 0; taken = 1; zero(dx, dF, dDc, dHp, dPre, dPost, dHold, dNext, dTone, dTone2); dType = -1; gateEnv = gateRef = 0; gateG = 1; break; // the next block starts its memory afresh: its curve integral is not 0 at 0 for every type
             case FxPhaser: zero(phFb); for (auto& s : apz) for (float& x : s) x = 0; break;
-            case FxChorus: for (auto& l : ch) l.clear(); for (float& x : chLp) x = 0; for (float& x : chAt) x = -1; break;
+            case FxChorus: for (auto& l : ch) l.clear(); for (float& x : chLp) x = 0; for (float& x : chAt) x = -1; rotary.clear(); break;
             case FxDelay: for (auto& l : dl) l.clear(); zero(dlLp, dlHp); for (auto& c : echo) for (Echo& e : c) e = Echo(); dlNow = -1; break;
             case FxReverb: rv.clear(); for (auto& l : diff) l.clear(); for (auto& l : pre) l.clear(); for (float& x : lp) x = 0; for (auto& q : rvShelf) q[0] = q[1] = 0; zero(rvIn, rvCut); rvFresh = true; wasDense = false; break;
             case FxEq: for (auto& z : eq.z) z = {}; eqOf = -1; break;
@@ -135,13 +136,14 @@ public:
         // An effect stands still while its mix is at nothing. When it goes on it starts empty (1.17): until then a delay or a reverb that was automated up from 0 first played the echoes of whatever had sounded when it was last on
         if (p.clean) for (int f = 0; f < kNumFx; ++f) if (off[f] && mx[f] > 0 && f != FxComp) empty(f);
         const uint32_t want = order; const bool change = want != packOrder(now); if (change && !any) settle();
+        if ((int)v[InsModel] == MOrgan) organAmp.process(L, R, n, v[Ins4], sr); else organAmp.on = false; // the organ's own amplifier, before everything else (1.25)
         for (uint8_t f : now) {
             if (f == FxComp) { comp.process(L, R, n, v, v[CMix] > 0 || mx[f] > 0, mx[f]); continue; }
             if (f == FxDistort) { ampGate = familyOf((int)v[InsModel]) == FamGuitar && GuitarKind::kind((int)v[InsModel]).electric > 0; if (mx[f] > 0) { const bool rough = p.grit > 0 || taken != 1; const float in = rough ? energy(L, R, n) : 0; if ((int)v[InsModel] == MBass) driveBass(L, R, n, v, mx[f]); else distort(L, R, n, (int)v[DistType], v[DistDrive], v[DistTone], mx[f]); if (rough) asLoud(L, R, n, in, p.grit); else heardIn = heardOut = 0; } cabinet(L, R, n, v); continue; } // an electric guitar's speaker sits right after its amp
             if (mx[f] <= 0) continue;
             switch (f) {
                 case FxPhaser: phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], v[PhPan], mx[f]); break;
-                case FxChorus: chorus(L, R, n, (int)v[ChType], v[ChRate], v[ChDepth], mx[f]); break;
+                case FxChorus: chorus(L, R, n, (int)v[ChType], v[ChRate], v[ChDepth], mx[f], p.rotor); break;
                 case FxDelay: delay(L, R, n, v, mx[f], bpm); break;
                 case FxEq: equalize(L, R, n, v, mx[f]); break;
                 default: reverb(L, R, n, v[RvSize], v[RvDecay], v[RvDamp], v[RvAir], mx[f], swayOf((int)v[InsModel], v[RvDecay]), familyOf((int)v[InsModel]) == FamPiano);
@@ -509,10 +511,12 @@ private:
         return k[t];
     }
     static float swing(double p, bool triangle) { p -= std::floor(p); return triangle ? (float)(p < .5 ? 4 * p - 1 : 3 - 4 * p) : std::sin(6.2831853f * (float)p); }
-    void chorus(float* L, float* R, int n, int type, float rate, float depth, float mix) {
+    OrganAmp organAmp; Rotary rotary;
+    void chorus(float* L, float* R, int n, int type, float rate, float depth, float mix, float push = 0) {
         if (type != chType) { // another type takes over in a 4 ms dip
-            chDip -= n / (.004f * sr); if (chDip <= 0) { chDip = 0; chType = type; chFast = 0; for (float& t : chAt) t = -1; } } else chDip = std::min(1.f, chDip + n / (.004f * sr));
+            chDip -= n / (.004f * sr); if (chDip <= 0) { chDip = 0; if (type == kRotary || chType == kRotary) { ch[0].clear(); ch[1].clear(); rotary.clear(); } chType = type; chFast = 0; for (float& t : chAt) t = -1; } } else chDip = std::min(1.f, chDip + n / (.004f * sr));
         const float m1 = mix * chDip, m0 = chMix; chMix = m1;
+        if (chType == kRotary) { rotary.process(L, R, n, sr, rate, depth, push, m0, m1, ch[0], ch[1]); return; }
         if (chType == 0) {
             for (int i = 0; i < n; ++i) {
                 chPos += rate / sr; if (chPos >= 1) chPos -= 1;

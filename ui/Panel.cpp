@@ -75,7 +75,7 @@ namespace fs = std::filesystem;
 struct Box { float x, y, w, h; bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; } };
 
 class PanelImpl : public Panel, public PanelEvents {
-    enum Type { Knob, Big, Slider, Select, Ruler, Fader, Split, Mini, Bend }; // Ruler: pattern length. Fader: the long Morph slider. Split: a border between two compressor bands. Mini: a short bar with its name (1.11). Bend: the same from the middle out (1.18)
+    enum Type { Knob, Big, Slider, Select, Ruler, Fader, Split, Mini, Bend, Drawbar }; // Ruler: pattern length. Fader: the long Morph slider. Split: a border between two compressor bands. Mini: a short bar with its name (1.11). Bend: the same from the middle out (1.18). Drawbar: an organ's, pulled down for more (1.25)
     enum View { VStrip = -1, VOsc1, VOsc2, VOsc3, VSynth, VSeq, VMorph, VFx, VUnison, VComp, VCtl, VBrowse }; // the strip is always there; Presets (VBrowse, since 1.11), Synth, Seq, Morph and Fx are the tabs; the others open over them
     struct Ctl { int p; Type t; Box b; int view = VSynth; const wchar_t* label = nullptr; };
     struct Section { const char* title; Box b; int fx; int view = VSynth; bool rule = true; int osc = -1, lfo = -1; }; // fx: the effect whose state lights the title, or -1
@@ -191,9 +191,10 @@ private:
         const float y1 = 74, y2 = 282, row1 = 330, row2 = 416;
         for (int o = 0; o < kOscs; ++o) {
             static const char* titles[kOscs] = {"Osc 1", "Osc 2", "Osc 3"}; const OscParams& q = kOsc[o]; const float ox = 16 + 368.f * o; const int m = o ? 0 : model();
-            secs.push_back({m ? "Instrument" : titles[o], {ox, y1, 352, 198}, -1, VSynth, false, o}); const bool piano = m && familyOf(m) == FamPiano; const int rowsOf = piano ? 1 : (o == 1 && laidCross) + laidTable[o]; waveBox[o] = {ox, y1 + 34, laidTable[o] ? 268.f : 352.f, 86.f - 26 * rowsOf}; btn[BEdit1 + o] = waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 288, y1 + 6, 64, 22}; add(q.wave, Select, Box{ox + (m ? 88.f : 56.f), y1 + 6, 128, 22}, VSynth, nullptr);
+            secs.push_back({m ? "Instrument" : titles[o], {ox, y1, 352, 198}, -1, VSynth, false, o}); const bool piano = m && familyOf(m) == FamPiano; const int rowsOf = piano ? 1 : (o == 1 && laidCross) + laidTable[o]; waveBox[o] = {ox, y1 + 34, laidTable[o] ? 268.f : 352.f, 86.f - 26 * rowsOf}; btn[BEdit1 + o] = m && familyOf(m) == FamOrgan ? Box{0, 0, 0, 0} : waveBox[o]; btn[BUni1 + o] = m ? Box{0, 0, 0, 0} : Box{ox + 288, y1 + 6, 64, 22}; add(q.wave, Select, Box{ox + (m ? 88.f : 56.f), y1 + 6, 128, 22}, VSynth, nullptr);
             if (m && familyOf(m) == FamGuitar && Guitar::kind(m).strings == 6) add(Tuning, Select, Box{ox + 256, y1 + 6, 96, 22}, VSynth, nullptr);
             if (piano) { add(Mics, Select, Box{ox + 228, y1 + 6, 124, 22}, VSynth, nullptr); add(Ring, Mini, Box{ox, y1 + 98, 352, 22}, VSynth, nullptr); } // 1.16, 1.19
+            if (m && familyOf(m) == FamOrgan) for (int i = 0; i < kDrawbars; ++i) add(Bar1 + i, Drawbar, Box{ox + std::round(39.2f * i), y1 + 32, 38, 90}, VSynth, nullptr); // where a wave is drawn (1.25)
             if (o == 1) { add(CrossMode, Select, Box{ox + 188, y1 + 6, 96, 22}, VSynth, nullptr); if (laidCross) { add(CrossAmt, Mini, Box{ox, y1 + 98, 172, 22}, VSynth, nullptr); add(CrossEnv, Bend, Box{ox + 180, y1 + 98, 172, 22}, VSynth, nullptr); } } // 1.23
             if (laidTable[o]) { const float ty = y1 + 124 - 26 * rowsOf; add(q.pos, Mini, Box{ox, ty, 172, 22}, VSynth, nullptr); add(q.posEnv, Bend, Box{ox + 180, ty, 172, 22}, VSynth, nullptr); add(q.step, Select, Box{ox + 276, y1 + 34, 76, 22}, VSynth, nullptr); } // 1.24
             const int ps[3][8] = {{q.oct, q.detune, q.mix, q.width, q.level, q.voices, q.pan, q.sep}, {q.oct, q.semi, q.fine, o && laidPulse[o] ? q.pw : q.detune, q.level, q.voices, q.pan, q.sep}, {q.oct, Ins1, Ins2, Ins3, q.level, Ins4, Ins5, Ins6}};
@@ -252,7 +253,7 @@ private:
     Area device(const Box& b) const { const int x = std::max(0, (int)std::floor(b.x * scale())), y = std::max(0, (int)std::floor(b.y * scale())); return {x, y, std::min(width(), (int)std::ceil((b.x + b.w) * scale())) - x, std::min(height(), (int)std::ceil((b.y + b.h) * scale())) - y}; }
     static uint32_t mix(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
     static uint32_t bits(float v) { uint32_t u; std::memcpy(&u, &v, 4); return u; }
-    static Box reach(const Ctl& c) { const float d = c.t == Mini || c.t == Bend ? 0.f : c.t == Fader || c.t == Split || c.t == Ruler ? 6.f : 12.f; return {c.b.x - d, c.b.y, c.b.w + 2 * d, c.b.h + (c.t == Ruler ? 6 : 0)}; } // all that a control may draw on: a name can be wider than its knob, and what is held at the end of a line stands half over it (1.17: such an edge was left behind)
+    static Box reach(const Ctl& c) { const float d = c.t == Mini || c.t == Bend || c.t == Drawbar ? 0.f : c.t == Fader || c.t == Split || c.t == Ruler ? 6.f : 12.f; return {c.b.x - d, c.b.y, c.b.w + 2 * d, c.b.h + (c.t == Ruler ? 6 : 0)}; } // all that a control may draw on: a name can be wider than its knob, and what is held at the end of a line stands half over it (1.17: such an edge was left behind)
     uint32_t lookOf(int i) const { // everything a control's picture depends on
         const Ctl& c = ctls[i]; return mix(mix(2166136261u, bits(shown[c.p])), (drag == i) | (hover == i) << 1 | idle(c.p) << 2 | (shown[FLfo] > 0) << 3 | (shown[EOn] < .5f) << 4 | (shown[LSync] > 0) << 5 | (shown[L2Sync] > 0) << 6 | (shown[L3Sync] > 0) << 7);
     }
@@ -394,7 +395,7 @@ private:
         if (h == 3000) return host.typingKeys() >= 0 ? L"Click a key to play it. Or type the letters on the keys: Left and Right move an octave, Up and Down set the velocity (" + std::to_wstring(host.typingVelocity()) + L"), Tab holds the notes"
                                                      : L"Click a key to play it, softer near its back, louder at its front. Slide across the keys to play one after another";
         if (h == 3001) return L"Pitch bend: drag up or down. It springs back when you let go. Settings chooses how far it bends";
-        if (h == 3002) return std::wstring(L"Mod wheel: drag up to ") + (shown[ModWheel] < .5f ? L"open the filter" : L"add vibrato") + L". It stays where you leave it, a double-click sets it to zero. Settings chooses what it does";
+        if (h == 3002) return std::wstring(L"Mod wheel: drag up to ") + (wheelDoes() == WheelRotor ? L"speed up the rotary speaker" : wheelDoes() == WheelCutoff ? L"open the filter" : L"add vibrato") + L". It stays where you leave it, a double-click sets it to zero. Settings chooses what it does";
         return host.midiClock() ? L"A MIDI clock sets the tempo now. Without one, the tempo here is used" : L"Tempo for the sequencer, arpeggiator, delay and synced LFOs. Drag up or down, use the wheel, or double-click to type it";
     }
     void tap() { // the tempo from the last few clicks; a pause of two seconds starts again
@@ -516,9 +517,9 @@ private:
         if (drag >= 0 && (ctls[drag].t == Mini || ctls[drag].t == Bend)) { miniTo(ctls[drag], x); return; }
         if (drag >= 0 && ctls[drag].t == Split) { const Ctl& c = ctls[drag]; const float gap = std::log(1.5f) / 6.9077553f, u = (x - c.b.x) / c.b.w, other = octave10(toReal(c.p == CLow ? CHigh : CLow, shown[c.p == CLow ? CHigh : CLow])); setParam(c.p, toNorm(c.p, hzAt(c.p == CLow ? std::min(u, other - gap) : std::max(u, other + gap)))); return; }
         if (drag >= 0) {
-            const float range = ctls[drag].t == Slider ? ctls[drag].b.h - 48 : 170.f;
-            dragV = std::clamp(dragV + ((lastY - y) + (ctls[drag].t == Slider ? 0 : (x - lastX) * .5f)) / range * (shift ? .12f : 1.f), 0.f, 1.f);
-            lastX = x; lastY = y; if (ctls[drag].p == DlFree) freeTime(); setParam(ctls[drag].p, dragV); return;
+            const Type t = ctls[drag].t; const float range = t == Slider ? ctls[drag].b.h - 48 : t == Drawbar ? kBarWay : 170.f, way = t == Drawbar ? y - lastY : (lastY - y) + (t == Slider ? 0 : (x - lastX) * .5f); // a drawbar is pulled down for more
+            dragV = std::clamp(dragV + way / range * (shift ? .12f : 1.f), 0.f, 1.f);
+            lastX = x; lastY = y; if (ctls[drag].p == DlFree) freeTime(); setParam(ctls[drag].p, t == Drawbar && !shift ? std::round(dragV * 8) / 8 : dragV); return;
         }
         if (atCorner(x, y)) { under(kCornerHover, false); win->cursor(PanelWindow::Corner); return; }
         const int b = buttonAt(x, y), c = b >= 0 ? -1 : ctlAt(x, y), title = b >= 0 || c >= 0 ? -1 : titleAt(x, y), panel = b >= 0 || c >= 0 || title >= 0 ? -1 : panelAt(x, y), h = b >= 0 ? 1000 + b : title >= 0 ? 2000 + title : panel >= 0 ? 2100 + panel : c >= 0 ? c : kbShown && y >= low() ? stripAt(x, y) : editing == VSeq && chopPage && chopAt(x, y) >= 0 ? 4000 + chopAt(x, y) : editing == VBrowse ? besideAt(x, y) ? kBesideHover : homeAt(x, y) : envAt(x, y) >= 0 ? kEnvHover + envAt(x, y) : workAt(x, y);
@@ -583,7 +584,7 @@ private:
         const int c = ctlAt(x, y); if (c < 0) return;
         const int p = ctls[c].p; const ParamInfo& i = kParams[p];
         if (isSync(p) || isTarget(p)) { const int n = notches(p, d), most = (int)i.hi; if (!n) return; int k = 0; while (k < most && shownAt(p, k) != (int)toReal(p, ins.synth.get(p))) ++k; once(p, toNorm(p, (float)shownAt(p, std::clamp(k - n, 0, most)))); return; }
-        const float step = i.kind == Kind::Choice ? 1 / i.hi : p == O2Semi || p == O3Semi ? 1 / 24.f : isCount(p) ? 1 / 15.f : fine ? .005f : .03f;
+        const float step = i.kind == Kind::Choice ? 1 / i.hi : p == O2Semi || p == O3Semi ? 1 / 24.f : isBar(p) ? fine ? .025f : .125f : isCount(p) ? 1 / 15.f : fine ? .005f : .03f;
         once(p, ins.synth.get(p) + d * (i.kind == Kind::Choice ? -step : step));
     }
     int menuAt(const Box& b, const std::vector<std::wstring>& items, int current) {
@@ -629,10 +630,10 @@ private:
     }
     std::vector<MenuItem> instrumentMenu() const {
         static const struct { const wchar_t* name; std::vector<int> models; } groups[] = {{L"Electric pianos", {MTine, MReed, MFm}}, {L"Pianos", {MGrand, MUpright, MFelt}}, {L"Guitars", {MNylon, MSteel, MParlour, MTwelve, MSingleCoil, MHumbucker, MJazzGuitar, MUkulele, MMandolin, MBanjo}},
-            {L"Basses, harp and pizzicato", {MBass, MPluckBass, MHarp, MPizz}}, {L"FM bass and bell", {MFmBass, MFmBell}}};
+            {L"Basses, harp and pizzicato", {MBass, MPluckBass, MHarp, MPizz}}, {L"FM bass and bell", {MFmBass, MFmBell}}, {L"Organ", {MOrgan}}};
         std::vector<MenuItem> out; const int now = model();
         if (heldModel(now)) { out.push_back({200 + now, wideText(kInstruments[now]), true}); out.push_back(MenuItem::line()); } // brass, bowed strings and woodwinds: until 1.16. A project that plays one keeps it, but there is no picking one anew
-        for (const auto& g : groups) { MenuItem f{0, g.name}; for (int m : g.models) { MenuItem it{200 + m, wideText(kInstruments[m]), m == now}; it.grayed = !modelBuilt(m); f.sub.push_back(it); } out.push_back(f); }
+        for (const auto& g : groups) { if (g.models.size() == 1) { out.push_back({200 + g.models[0], g.name, g.models[0] == now}); continue; } MenuItem f{0, g.name}; for (int m : g.models) { MenuItem it{200 + m, wideText(kInstruments[m]), m == now}; it.grayed = !modelBuilt(m); f.sub.push_back(it); } out.push_back(f); }
         return out;
     }
     void pickModel(int m) { snapshot(); bare(InsModel, toNorm(InsModel, (float)m)); for (int k = 0; k < 6; ++k) bare(Ins1 + k, kModels[m].def[k]); relayout(); }
@@ -1503,7 +1504,7 @@ private:
     }
     void settings() {
         MenuItem size{0, L"Window size"}, bend{0, L"Pitch bend range"}, wheel{0, L"Mod wheel"};
-        wheel.sub.push_back({80, L"Opens the filter", shown[ModWheel] < .5f}); wheel.sub.push_back({81, L"Adds vibrato", shown[ModWheel] >= .5f});
+        wheel.sub.push_back({80, L"Opens the filter", wheelDoes() == WheelCutoff}); wheel.sub.push_back({81, L"Adds vibrato", wheelDoes() == WheelVibrato}); wheel.sub.push_back({82, L"Speeds up the rotary speaker", wheelDoes() == WheelRotor});
         { const int now = px(100); std::vector<int> all{100, 125, 150, 175, 200, 250, 300}; if (std::find(all.begin(), all.end(), now) == all.end()) all.insert(std::lower_bound(all.begin(), all.end(), now), now); /* one that the corner was dragged to */ for (int p : all) size.sub.push_back({p, std::to_wstring(p) + L" %", now == p}); }
         const int now = (int)std::lround(toReal(BendRange, ins.synth.get(BendRange))); for (int s : {1, 2, 3, 4, 5, 7, 12, 24}) bend.sub.push_back({500 + s, std::to_wstring(s) + (s == 1 ? L" semitone" : L" semitones"), s == now});
         MenuItem looks{0, L"Look"}; for (int i = 0; i < kNumSkins; ++i) looks.sub.push_back({10 + i, kSkins[i].name, &skin() == &kSkins[i]});
@@ -1514,7 +1515,7 @@ private:
         m.push_back({1, L"Multicore", ins.synth.isMulticore()}); m.push_back({2, L"Show hints", hints}); m.push_back(MenuItem::line()); { MenuItem o{5, L"Reset effects order"}; o.grayed = ins.synth.fxOrder() == kFxDefault; m.push_back(o); } m.push_back({3, L"Open preset folder"}); m.push_back({4, L"About TapparSAW"});
         const int r = popup(m, btn[BSettings]);
         if (r >= 20000) host.appPick(r); else if (r == 7) askTempo(); else if (r >= 2990) pickController(r); else if (r >= 500) once(BendRange, toNorm(BendRange, (float)(r - 500))); else if (r >= 100) resize(r);
-        else if (r == 80 || r == 81) once(ModWheel, toNorm(ModWheel, (float)(r - 80)));
+        else if (r >= 80 && r <= 82) once(ModWheel, toNorm(ModWheel, (float)(r - 80)));
         else if (r >= 10 && r < 10 + kNumSkins) { gSkin = r - 10; platform::remember("Skin", gSkin); }
         else if (r == 1) { host.setMulticore(!ins.synth.isMulticore()); host.stateChanged(); }
         else if (r == 2) { hints = !hints; platform::remember("Hints", hints); }
@@ -1571,7 +1572,7 @@ private:
         if (h >= 0) { char v[64]; const int p = ctls[h].p; formatValue(p, shown[p], v, sizeof v); const bool own = p >= Ins1 && p <= Ins6 && model() > 0; // a real instrument's knob says what it does on this instrument
             if (p == VelFilter && acid()) return L"Accent: " + wideText(v) + L".  Hard notes and accented steps start louder and push the filter open. A 303 goes to about 70 %. Accents in a row add up";
             if (p == Glide && acid()) return L"Glide: " + wideText(v) + L".  With Acid 24 in Mono or Legato only notes that overlap slide, as on a 303. Its speed is about 66 ms";
-            return (own ? std::wstring(insLabel(model(), p - Ins1)) : wideText(kParams[p].id)) + L": " + wideText(v) + L".  " + (ctls[h].t == Ruler ? L"Drag the marker or click a number to end the pattern there" : ctls[h].t == Split ? L"Drag to choose where the two bands meet" : own ? insHint(model(), p - Ins1) : kHints[p]); }
+            return (own ? std::wstring(insLabel(model(), p - Ins1)) : wideText(kParams[p].id)) + L": " + valued(p, shown[p]) + L".  " + (ctls[h].t == Ruler ? L"Drag the marker or click a number to end the pattern there" : ctls[h].t == Split ? L"Drag to choose where the two bands meet" : own ? insHint(model(), p - Ins1) : kHints[p]); }
         return 
 #ifdef __APPLE__
             std::wstring(L"Drag to change. Shift for fine, double-click to reset, Command+click to type a value, right-click to ") + (host.standalone() ? L"reset." : L"automate.");
@@ -2059,10 +2060,10 @@ private:
         if (!filterOff() && shown[LFilter] > .003f && (int)toReal(FLfo, shown[FLfo]) == k) return true; if (!k) return shown[LPitch] > .003f || (shown[LPwm] > .003f && (pulse(1) || pulse(2)));
         for (const int to : {k == 1 ? L2To : L3To, k == 1 ? L2To2 : L3To2}) if (toReal(to, shown[to]) > .5f && swings(to + 1)) return true; return false;
     }
-    bool wheelLfo(int k) const { return !k && shown[ModWheel] >= .5f; } // the wheel's vibrato is LFO 1's
+    int wheelDoes() const { return (int)std::lround(toReal(ModWheel, shown[ModWheel])); } bool wheelLfo(int k) const { return !k && wheelDoes() == WheelVibrato; } // the wheel's vibrato is LFO 1's
     bool idle(int p) const { // no use at the moment
         for (int o = 0; o < kOscs; ++o) { const OscParams& q = kOsc[o]; if (p == q.pw && p >= 0) return !pulse(o); for (int k : {q.oct, q.detune, q.mix, q.width, q.voices, q.pan, q.sep, q.shape, q.stack, q.semi, q.fine, q.table, q.pos, q.posEnv, q.step}) if (k == p && p >= 0) return silent(o) || (p == q.detune && toReal(q.voices, shown[q.voices]) < 1.5f); }
-        if ((p >= Ins1 && p <= Ins6) || p == Tuning || p == Mics || p == Ring) return silent(0);
+        if ((p >= Ins1 && p <= Ins6) || p == Tuning || p == Mics || p == Ring || isBar(p)) return silent(0);
         if ((p == LRate && toReal(LSync, shown[LSync]) > .5f) || (p == L2Rate && toReal(L2Sync, shown[L2Sync]) > .5f) || (p == L3Rate && toReal(L3Sync, shown[L3Sync]) > .5f)) return true;
         for (int k = 0; k < 3; ++k) { const int w = k == 0 ? LWave : k == 1 ? L2Wave : L3Wave; if (p == w || p == (k ? w + 1 : LSync) || p == (k ? w + 2 : LRate) || (!k && p == LFade)) return !lfoWorks(k) && !wheelLfo(k); }
         if (p == LPwm) return !pulse(1) && !pulse(2); if (p == NoiseHit || p == NoiseKind) return shown[NoiseLevel] <= 0 && !aims(TNoise);
@@ -2072,11 +2073,19 @@ private:
         if (p == ArpRotate) { int n = shown[SubLevel] > 0; for (int o = model() ? 1 : 0; o < kOscs; ++o) n += !silent(o); return n < 2; }
         if ((p == Reso || p == FDrive || p == FFeed || p == FEnv || p == FKey || p == VelFilter || p == LFilter) && filterOff()) return true; if (p == FLfo) return filterOff() || shown[LFilter] <= .003f; // which LFO: it says nothing until LFO amt is up
         return p == LowNote ? shown[LowEnd] <= 0 : p == Variance ? !played() : p == DlFree ? toReal(DlTime, shown[DlTime]) != kFreeTime : p == DlRes ? shown[DlFilter] <= 0 : p == SeqKeys || p == SeqFit ? shown[VMode] < .25f : p == MBody || p == MStrike || p == MGrain || p == MSpeed || p == MShift || p == MSmooth ? shown[MMode] < .25f : p == L2Amt || p == L2Amt2 || p == L3Amt || p == L3Amt2 ? shown[p - 1] <= 0 : false; }
+    // The value of a control in words. The organ's Percussion and Vibrato are two knobs in one, and the halves have names (1.25)
+    std::wstring valued(int p, float v) const {
+        if ((p == Ins1 || p == Ins3) && familyOf(model()) == FamOrgan) {
+            if (v <= .004f) return L"Off"; const bool right = v > .5f, bell = p == Ins1; const int much = (int)std::lround(!right ? 200 * v : bell ? 100 * v : 200 * v - 100);
+            return (bell ? right ? L"3rd " : L"2nd " : right ? L"Vibrato " : L"Chorus ") + std::to_wstring(much) + (bell ? L" %" : L"");
+        }
+        char t[64]; formatValue(p, v, t, sizeof t); return wideText(t);
+    }
     void control(Graphics& g, int i) {
         const Ctl& c = ctls[i]; const float v = shown[c.p]; const bool hot = drag == i || hover == i; const Box& b = c.b; if (!inDamage(reach(c)) || c.t == Ruler || c.t == Split) return; // those two are drawn with the steps and the bands
         if (c.t == Fader) { fader(g, c, hot); return; } char t[40]; formatValue(c.p, v, t, sizeof t);
         const bool dim = (idle(c.p) || (c.p == LFilter && c.view == VSynth && c.b.x > 700 && shown[FLfo] > 0) || (c.view == VFx && c.p >= ELoCut && c.p <= EHiCut && shown[EOn] < .5f)) && !hot; // no use at the moment
-        const bool synced = (c.p == LRate && shown[LSync] > 0) || (c.p == L2Rate && shown[L2Sync] > 0) || (c.p == L3Rate && shown[L3Sync] > 0); const std::wstring label = synced ? L"Synced" : (hot && c.t != Select) || c.p == Variance ? wideText(t) : c.label ? c.label : wideText(kParams[c.p].label); const Color lc = dim ? skin().off : hot ? skin().words : skin().quiet;
+        const bool synced = (c.p == LRate && shown[LSync] > 0) || (c.p == L2Rate && shown[L2Sync] > 0) || (c.p == L3Rate && shown[L3Sync] > 0); const std::wstring label = synced ? L"Synced" : (hot && c.t != Select) || c.p == Variance ? valued(c.p, v) : c.label ? c.label : wideText(kParams[c.p].label); const Color lc = dim ? skin().off : hot ? skin().words : skin().quiet;
         const bool bip = kParams[c.p].kind == Kind::Bipolar || c.p == O2Semi || c.p == O2Fine || c.p == O3Semi || c.p == O3Fine || c.p == PEnv || c.p == MShift || c.p == ELoG || c.p == E1G || c.p == E2G || c.p == EHiG;
         const Box under{b.x - 12, b.y + b.h - 20, b.w + 24, 18};
         if (c.t == Mini) { // name, a bar, the value; an effect at zero says Off
@@ -2088,12 +2097,22 @@ private:
             const Box q = miniBar(c); const float cy = b.y + b.h / 2, x = q.x + q.w * v, mid = q.x + q.w / 2; text(g, label, {b.x, b.y, 76, b.h}, type::Body, lc, StringAlignmentNear);
             fill(g, {q.x, cy - 2, q.w, 4}, skin().track); fill(g, {std::min(x, mid), cy - 2, std::fabs(x - mid), 4}, skin().accent); fill(g, {mid - .5f, cy - 5, 1, 10}, skin().quiet); fill(g, {x - 4, cy - 7, 8, 14}, hot ? skin().discHot : skin().disc); fill(g, {x - 1, cy - 4, 2, 8}, skin().pointer); return;
         }
+        if (c.t == Drawbar) { drawbar(g, c, v, hot, dim); return; }
         if (c.t == Select) { selector(g, c, hot, dim); if (b.h > 30) { const Box q = selectBox(c); if (q.w >= 100) left(g, label, {q.x, under.y, q.w, 18}, lc); else text(g, label, {q.x - 12, under.y, q.w + 24, 18}, type::Body, lc); } } // under a wide one the name starts where the box does
         else if (c.t == Big) { knobDraw(g, b.x + b.w / 2, b.y + 8 + kBigR, kBigR, v, false, hot); if (seenFilter >= 0) { const Box l = ringLight(seenFilter); SolidBrush lamp(skin().lamp); g.FillEllipse(&lamp, l.x, l.y, l.w, l.h); } text(g, label, {b.x, b.y + b.h - 22, b.w, 20}, type::Title, skin().words, StringAlignmentCenter, FontStyleBold); }
         else if (c.t == Knob) { const float r = b.w < 60 || b.h < 66 ? 17.f : 22.f; knobDraw(g, b.x + b.w / 2, b.y + b.h - 24 - r, r, v, bip, hot, dim); text(g, label, under, type::Body, lc); }
         else { // a slider: the same line and disc, straightened out
             const float cx = b.x + b.w / 2, top = b.y + 8, len = b.h - 38, y = top + len * (1 - v); fill(g, {cx - 2, top, 4, len}, skin().track); fill(g, {cx - 2, y, 4, top + len - y}, skin().accent); cap(g, cx, y, 22, hot); text(g, label, under, type::Body, lc);
         }
+    }
+    // An organ's drawbar (1.25): it hangs from the rail, and what is pulled out sounds. Its grip carries the step, and is light or dark as on the real thing: the key's own pitch and its octaves light, the fifths and the third dark, the two lowest in the accent.
+    static constexpr float kBarWay = 48;
+    void drawbar(Graphics& g, const Ctl& c, float v, bool hot, bool dim) {
+        static const wchar_t* feet[kDrawbars] = {L"16'", L"5 1/3'", L"8'", L"4'", L"2 2/3'", L"2'", L"1 3/5'", L"1 1/3'", L"1'"}; const int i = c.p - Bar1; const Box& b = c.b; const float cx = b.x + b.w / 2, y = b.y + 4 + kBarWay * v;
+        const bool low = i < 2, dark = i == 4 || i == 6 || i == 7; const Color grip = dim ? skin().control : low ? skin().accent : dark ? hot ? skin().controlHot : skin().control : skin().key, ink = dim ? skin().off : low ? skin().onAccent : dark ? skin().words : skin().blackKey;
+        fill(g, {cx - 1, b.y + 4, 2, kBarWay + 8}, skin().track); fill(g, {cx - 4, b.y, 8, y - b.y + 2}, dim ? skin().off : skin().disc); fill(g, {b.x, b.y, i < kDrawbars - 1 ? 40.f : b.w, 3}, dim ? skin().off : skin().quiet); // the way it can go, the bar, the rail
+        fill(g, {b.x + 4, y, b.w - 8, 16}, grip); if (!low && !dark && !dim) frame(g, {b.x + 4, y, b.w - 8, 16}, skin().blackKey); if (hot) fill(g, {b.x + 4, y + 14, b.w - 8, 2}, skin().pointer); char t[16]; formatValue(c.p, v, t, sizeof t); text(g, wideText(t), {b.x, y, b.w, 16}, type::Small, ink, StringAlignmentCenter, FontStyleBold);
+        text(g, feet[i], {b.x - 4, b.y + b.h - 17, b.w + 8, 16}, type::Small, dim ? skin().off : hot ? skin().words : skin().quiet);
     }
     void cap(Graphics& g, float cx, float y, float w, bool hot) { fill(g, {cx - w / 2, y - 5, w, 10}, hot ? skin().discHot : skin().disc); fill(g, {cx - w / 2 + 3, y - 1, w - 6, 2}, skin().pointer); } // what a slider is held by
     // A small line picture of the instrument's family where Osc 1's wave is drawn (1.11): keys, strings, a bell or a tube.

@@ -744,11 +744,18 @@ private:
         }
     }
 
+    // The organ's percussion is one bell for all keys: the first key after all were up strikes it, and keys that join while another is down get what is left of it (1.25).
+    void firstKey() {
+        bool strikes = false, held = false; for (int i = 0; i < kAll; ++i) if (const Voice& v = voices[i]; v.active && !v.parked && !late[i]) { if (v.striking()) strikes = true; else held |= !v.releasing(); }
+        if (strikes && !held) struckAt = moment;
+    }
+
     static constexpr int kBlock = 512, kSteps = kBlock / kStep;
 
     void block(float* L, float* R, int n, int remaining) {
         settle(); rendered = counter; clock += n; fretHand.rest = fretHand.rest + (float)(n / patch.sr); for (auto& w : waves) w.settle(); for (const OscParams& q : kOsc) if (toReal(q.level, norm[q.level]) > 0 && isTable(&q != kOsc, toReal(q.wave, norm[q.wave]))) Tables::ahead((int)toReal(q.table, norm[q.table]));
         const ImprintSlot::Play& map = imprint.use(!waits); patch.body = map.body.get();
+        if ((int)std::lround(toReal(InsModel, norm[InsModel])) == MOrgan) firstKey(); // who strikes the organ's percussion (1.25)
         // 1. settings for every control step, shared by all voices
         const int count = (n + kStep - 1) / kStep;
         for (int o = 0; o < kOscs; ++o) if (at[o]) { pool[o][0] = pool[o][at[o]]; patch.stack[o] = &pool[o][0]; at[o] = 0; }
@@ -971,11 +978,13 @@ private:
         patch.lfo += (x - patch.lfo) * std::min(1.f, n / (.001f * (float)patch.sr)); // 1 ms: rounds hard edges
         patch.filterLfo = patch.v[FLfo] < .5f ? patch.lfo : patch.v[FLfo] < 1.5f ? patch.lfo2 : patch.lfo3;
         const float pulled = bendHand.at(bend, n, moment, (float)patch.sr, joins), turned = wheelHand.at(wheel, n, moment, (float)patch.sr, joins, .015f); patch.bendCents += (pulled * 100 * std::round(patch.v[BendRange]) - patch.bendCents) * a;
-        const bool cutoff = patch.v[ModWheel] < .5f; // the mod wheel opens the filter (since 1.6), or adds vibrato as it did before
-        patch.vibratoCents += ((cutoff ? 0 : turned * 50) - patch.vibratoCents) * a; patch.wheelOct += ((cutoff ? turned * 4 : 0) - patch.wheelOct) * a;
+        const int does = (int)patch.v[ModWheel]; const bool cutoff = does == WheelCutoff; // the mod wheel opens the filter (since 1.6), adds vibrato as it did before, or speeds up the rotary speaker (1.25)
+        patch.vibratoCents += ((does == WheelVibrato ? turned * 50 : 0) - patch.vibratoCents) * a; patch.wheelOct += ((cutoff ? turned * 4 : 0) - patch.wheelOct) * a;
         // Where the filter stands open the wheel finds nothing left to open, so it brings vibrato: a little from 3 kHz on, all of it from 6 kHz on (1.17). A sine of its own, because LFO 1 may be a wave of four bars. Synths and guitars only
-        const int kin = familyOf((int)patch.v[InsModel]); const float open = cutoff && patch.clean && (kin == FamOff || kin == FamGuitar) ? std::clamp(std::log2(patch.v[Cutoff] / 3000), 0.f, 1.f) : 0;
+        const int kin = familyOf((int)patch.v[InsModel]); const float wide = cutoff && patch.clean ? std::clamp(std::log2(patch.v[Cutoff] / 3000), 0.f, 1.f) : 0, open = kin == FamOff || kin == FamGuitar ? wide : 0;
+        patch.rotor += (turned * (does == WheelRotor ? 1 : kin == FamOrgan ? wide : 0) - patch.rotor) * a; // an organ's speaker speeds up instead (1.25)
         shiver += (turned * open * 50 - shiver) * a; shiverAt += 5.6 * n / patch.sr; shiverAt -= std::floor(shiverAt); patch.wheelCents = shiver > .01f ? shiver * std::sin(6.2831853f * (float)shiverAt) : 0;
+        patch.now = (double)moment / patch.sr; patch.firstKey = (float)std::min((double)(moment - struckAt) / patch.sr, 60.); // the organ's wheels turn whether anybody plays or not
         patch.wheel += (turned - patch.wheel) * a; patch.expr += (breath.load(std::memory_order_relaxed) * expression.load(std::memory_order_relaxed) - patch.expr) * a; patch.pedal = pedalDown.load(std::memory_order_relaxed) || (chop.running && chop.foot > chop.beat) ? 1.f : 0.f;
     }
 
@@ -1060,7 +1069,7 @@ private:
     std::atomic<float> norm[NumParams];
     static constexpr int kShapes = XSpace - XTone + 1; float shape[kShapes] = {}; bool bent = false; double tide[2] = {.2, .6}; float tilt[2][2] = {}, lean[4] = {1, 1, 0, 1}; // the shape knobs, and what they do to the finished sound: lows, highs, weight, sides
     std::atomic<uint32_t> turns{0}; uint32_t turnsSeen = 0; bool atRest = false; uint16_t lent[NumParams]; int numLent = 0; // how often a knob was turned, and what an LFO has for this step
-    float smooth[NumParams] = {}, knob[NumParams] = {}, cached[NumParams]; Hand hands[NumParams], bendHand, wheelHand; int64_t moment = 0;
+    float smooth[NumParams] = {}, knob[NumParams] = {}, cached[NumParams]; Hand hands[NumParams], bendHand, wheelHand; int64_t moment = 0, struckAt = -4000000; // struckAt: when the organ's percussion was struck
     Patch patch{};
     FretHand fretHand;       // the guitars' fret hand (1.12): patch.hand points here
     Voice voices[kAll];

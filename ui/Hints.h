@@ -57,7 +57,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"The order in which held keys take turns. Chord plays them all together", L"How many octaves the arpeggio climbs before it starts over",
     L"How many times each note plays before the next one", L"Keeps the arpeggio playing after you let go. The next chord replaces it, and stopping the song ends it",
     L"How the filter's drive colors the sound: Soft rounds it, Warm adds body, Bite adds edge, Fuzz breaks it up",
-    L"What the mod wheel does: Cutoff opens the filter, and brings vibrato where the filter is open already. Vibrato adds vibrato from LFO 1",
+    L"What the mod wheel does: Cutoff opens the filter, and brings vibrato where the filter is open already. Vibrato adds vibrato from LFO 1. Rotor speed speeds up the Rotary chorus",
     L"A real instrument in place of Osc 1: pianos, electric pianos, guitars, plucked strings, brass, strings and woodwinds. Off plays Osc 1",
     L"The instrument's first knob", L"The instrument's second knob", L"The instrument's third knob", L"The instrument's fourth knob", L"The instrument's fifth knob", L"The instrument's sixth knob",
     L"How the guitar is tuned: standard, drop D with the low string down a tone for riffs on a low D, or DADGAD with the two top strings down too for drones",
@@ -90,7 +90,16 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Which row of waves this oscillator moves through",
     L"Where in the row of waves it plays. Move it: with the Envelope beside it, an LFO on Wave pos, or your song's automation",
     L"The filter envelope moves Position. Right: each note starts further along the row and comes back. Left: the other way",
-    L"Smooth fades from wave to wave. Stepped jumps, as the first digital synths did"
+    L"Smooth fades from wave to wave. Stepped jumps, as the first digital synths did",
+    L"An octave under the key: the weight. Pull it down for more, up for less, in whole steps. Shift moves it in finer ones",
+    L"A fifth above the key, which thickens the low end. Pull it down for more",
+    L"The key's own pitch. Pull it down for more",
+    L"An octave up. Pull it down for more",
+    L"An octave and a fifth up: a hollow, nasal color. Pull it down for more",
+    L"Two octaves up: brightness. Pull it down for more",
+    L"Two octaves and a third up: a reedy sparkle. Pull it down for more",
+    L"Two octaves and a fifth up: a sharp edge. Pull it down for more",
+    L"Three octaves up: the whistle on top. Pull it down for more"
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.
@@ -114,6 +123,12 @@ inline const wchar_t* insHint(int model, int k) {
         {FamFm, "Shimmer", L"Two bells a little apart in tune, one to each side"},
         {FamFm, "Decay", L"How long a held note rings. Low notes ring longer"},
         {FamFm, "Release", L"How fast a note stops when you let go"},
+        {FamOrgan, "Percussion", L"A bell at the start of the first key, not on keys that join it. The left half is an octave up, the right half an octave and a fifth. Fully left it is off"},
+        {FamOrgan, "Click", L"The contacts under the key: none to the left, a hard click to the right"},
+        {FamOrgan, "Vibrato", L"One vibrato for all keys. A little is a chorus, more sways"},
+        {FamOrgan, "Drive", L"The amplifier: clean to the left, a growl on full chords to the right"},
+        {FamOrgan, "Age", L"A new organ to the left. To the right the levels wander from key to key and neighboring tones leak in"},
+        {FamOrgan, "Type", L"Tonewheel to the left, combo organ in the middle, house organ to the right. Only the house organ hears how hard you play"},
         {FamPiano, "Hardness", L"How hard the hammers are: soft and round to the left, bright and percussive to the right"},
         {FamPiano, "Body", L"The size and warmth of the soundboard"},
         {FamPiano, "Decay", L"How long a held note rings. Low notes ring longer, as on the real instrument"},

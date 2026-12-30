@@ -2,7 +2,7 @@
 
 Read this first. It has how releases, builds and tests work here, and what 1.17 changed so far. How each older version came about, 1.4 to 1.16, is in `dev/HISTORY.md`, word for word as it was written then. The diaries with everything measured: `dev/LEDGER-113.md` (guitars), `dev/LEDGER-116.md` (guitars, basses, pianos), `dev/LEDGER-117.md` (1.17); the guitar engine: `dev/GUITAR.md`.
 
-**Now**: 1.24.0 is published (2026-12-30, tag `v1.24.0`, commit a8cf019). The owner went through the whole release test in the real FL Studio, every box ticked, the Play on click fix of 1.23.0 included: "good to go on tests". 1.23.0 came out on 2026-12-29 (61ef2cd). 1.22.0 came out on 2026-12-28 (73e5112), 1.21.0 earlier the same day (6472b93). 1.20.0 came out on 2026-12-27 (1469fa1). Work goes on in the same branch, `tapparsaw-1.17` (its name stays). 1.19.0 was only ever a draft that the owner chose to skip; 1.20.0 holds all of it. 1.18.0 and 1.17.0 came out on 2026-12-25 (86eef0a, 0dbcc4f).
+**Now**: 1.25.0 is published (2026-12-30, tag `v1.25.0`, commit cc92219; the owner in FL Studio: "Tests passed"), its public files are the tested ones to the byte. 1.24.0 came out the same day (a8cf019). The owner went through the whole release test in the real FL Studio, every box ticked, the Play on click fix of 1.23.0 included: "good to go on tests". 1.23.0 came out on 2026-12-29 (61ef2cd). 1.22.0 came out on 2026-12-28 (73e5112), 1.21.0 earlier the same day (6472b93). 1.20.0 came out on 2026-12-27 (1469fa1). Work goes on in the same branch, `tapparsaw-1.17` (its name stays). 1.19.0 was only ever a draft that the owner chose to skip; 1.20.0 holds all of it. 1.18.0 and 1.17.0 came out on 2026-12-25 (86eef0a, 0dbcc4f).
 
 ## Where to read about what
 Search `dev/HISTORY.md` for the words on the right.
@@ -205,7 +205,7 @@ The diary is the end of `dev/LEDGER-117.md`; drafts and answers stay in `dev/run
 - **The reel was made anew after the release** (the owner: shorter, the most impressive sounds only, more of the Cutoff): 21 sounds, 3:55, `tools/site_118.txt`. A line of a listening page phrase can say how the Cutoff moves (`cut()` in `tools/site.py`), inside the range in which the sound stays whole.
 - **The reel of 1.20**: `tools/site_120.txt`, the 24 sounds approved on 2026-12-26 (`site_119.txt`, as unlike each other as possible; the owner: "impressive but unique and versatile sounds") and four videogame sounds.
 
-## 1.25.0, the keys version (not released yet)
+## 1.25.0, the keys version (published 2026-12-30)
 An organ with nine drawbars (`engine/Organ.h`), a rotary speaker as the last chorus type (`engine/Rotary.h`), a clav (`engine/Clav.h`), an electric grand (`engine/StageGrand.h`) and an electric sitar (`engine/GuitarSitar.h`), instruments 36 to 39. Everything about them, with sources, measurements and traps: `dev/LEDGER-125.md`. All 46 sounds were taken by the owner on 2026-12-30, 13 of them after a second round, and are in (`dev/run-125/taken-125.txt`). New sounds are leveled by `dev/level.py` here, a chord as loud as their category's, instead of by `take_117.py --level`, which goes by each sound's own phrase and was up to 7 dB off for thick ones.
 It also repairs projects of 1.16.0, which 1.24.0 opened with other instruments (549b133); the owner chose to have that with 1.25, without a 1.24.1.
 

@@ -1,6 +1,6 @@
 # TapparSAW 1.23: the analog version
 
-The owner's picks and the build prompt: https://claude.ai/artifact/9WDsja78YM1eKvVYyyNbX2 (tab "Build prompt"). 2026-12-29 02:15 UTC, on the card "Start building, with the Moog, Korg and Roland sounds first?": "Yes, analog first". This version is rows 2, 4 and 11 to 18; Digital (1, 6, 8, 19, 20) and Keys (3, 5, 7, 9) follow. Branch `claude/project-thread-5ipa0n`, from `tapparsaw-1.17` at 60a26b3.
+The owner's picks and the build prompt: a Claude Doc (the owner has it) (tab "Build prompt"). 2026-12-29 02:15 UTC, on the card "Start building, with the Moog, Korg and Roland sounds first?": "Yes, analog first". This version is rows 2, 4 and 11 to 18; Digital (1, 6, 8, 19, 20) and Keys (3, 5, 7, 9) follow. Branch `claude/project-thread-5ipa0n`, from `tapparsaw-1.17` at 60a26b3.
 
 ## The engine (done, tested)
 Appended parameters: `CrossMode`, `CrossAmt`, `CrossEnv`, `HpReso`, `FFeed`, `ArpRotate`; LFO target `TCross`. All 1,487 presets play as in 1.22.0 to the sample (`dev/old.sh v1.22.0`). Engine test 346 passed (337 before).

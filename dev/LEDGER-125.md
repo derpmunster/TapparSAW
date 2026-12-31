@@ -87,7 +87,7 @@ Work notes: what was measured, decided and left out. The plan is the build promp
 **Old sounds**, after rows 5, 7 and 9: all 1,682 presets of 1.24.0 play the same to the sample (`dev/old.sh v1.24.0`), so the guitars and pianos of before are untouched.
 
 ## The 46 sounds (drafts, 2026-12-30)
-- On the listening page (https://claude.ai/artifact/CiwkrExHg7uMvjrRB1Deoo) in six rounds: `2026-12-30-organ` (6), `-clav` (5), `-stage` (4), `-sitar` (3), `-organ-set` (16) and `-keys-set` (12). Written by `tools/organ_125.py`, `clav_125.py`, `stage_125.py`, `sitar_125.py` and `keys_125.py`, phrases at the end of `dev/listening/phrases.py`.
+- On the listening page (the owner has it) in six rounds: `2026-12-30-organ` (6), `-clav` (5), `-stage` (4), `-sitar` (3), `-organ-set` (16) and `-keys-set` (12). Written by `tools/organ_125.py`, `clav_125.py`, `stage_125.py`, `sitar_125.py` and `keys_125.py`, phrases at the end of `dev/listening/phrases.py`.
 - Half of them the sound of their time, half for house, trance, and drum and bass, by the owner's word on 1.24's reel.
 - Measured: cutoff down .35 octave steps or more on every one, chords as loud as their category's middle (`dev/level.py` writes the volumes), peaks under +2 dB on a hard chord of five, nearest neighbor 4.2 dB away or more (chance alone is 1.4).
 - They go into the subcategory **Vintage Keys**, the sitar's into Guitars. Tags: `tools/tags_125.py`. When the owner has picked: `tools/take_117.py <changes> <page> --sub "Vintage Keys" --level` into `dev/run-125/taken-125.txt`, then `tools/sounds_117.py dev/run-125/taken-125.txt`, `tools/tags_15.py`, `tools/character_111.py`.

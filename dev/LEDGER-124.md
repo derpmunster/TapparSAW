@@ -1,6 +1,6 @@
 # TapparSAW 1.24: the digital version
 
-Rows 1, 6, 20, 8 and 19 of the owner's picks (https://claude.ai/artifact/9WDsja78YM1eKvVYyyNbX2, tab "Build prompt"), about 72 presets. 2026-12-29 13:37 UTC: "Let's go!" Branch `claude/project-thread-5ipa0n`, from 1.23.0. Baseline: engine test 347 passed, 1,610 presets.
+Rows 1, 6, 20, 8 and 19 of the owner's picks (the owner has it, tab "Build prompt"), about 72 presets. 2026-12-29 13:37 UTC: "Let's go!" Branch `claude/project-thread-5ipa0n`, from 1.23.0. Baseline: engine test 347 passed, 1,610 presets.
 
 ## The engine
 All 1,611 presets of 1.23.0 play the same to the sample (`dev/old.sh v1.23.0`, last on 2026-12-29 with the hits and the first 23 presets in; `LIST=1` too, although three old presets had values past the end of a range, corrected now to the end they were held at: Talk Box, Static Hat, Overtone Chant). Engine test 357 passed.
@@ -49,4 +49,4 @@ Release build 52639029736 on commit a8cf019, 2026-12-29 23:42 to 2026-12-30 00:0
 **For the next version**: the Mac's plugin files are 6 MB bigger than 1.23.0's (the downloads are not): the store of the moving wavetables' waves, `Tables::store()`, is 2.9 MB of zeros written into the file, once for each kind of Mac, because it is a static inside an inline function, which Apple's linker cannot leave out of the file. Moved into a .cpp file it takes no room, as on Windows. It costs no memory until a wave is drawn there.
 
 ## Published
-The owner went through all 34 boxes of the release test on 2026-12-30 (10:22 to 10:35 UTC, "good to go on tests") and published 1.24.0 at 10:37 UTC, from the checked draft (commit a8cf019). The eight public files are the checked ones, byte for byte. Next: Keys (drawbar organ with a rotary speaker, clav, electric grand, electric sitar), see the table at https://claude.ai/artifact/9WDsja78YM1eKvVYyyNbX2.
+The owner went through all 34 boxes of the release test on 2026-12-30 (10:22 to 10:35 UTC, "good to go on tests") and published 1.24.0 at 10:37 UTC, from the checked draft (commit a8cf019). The eight public files are the checked ones, byte for byte. Next: Keys (drawbar organ with a rotary speaker, clav, electric grand, electric sitar), see the table in the picks (the owner has it).

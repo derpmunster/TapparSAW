@@ -1,6 +1,6 @@
 # The owner's test list for 1.25.0 (section 7 of the release test)
 
-Goes into https://claude.ai/artifact/PbN2ejZWFw385pS4QPHybW as "7. New in 1.25.0 (8 minutes)" with the draft; sections 1 to 6 stay as they are, all boxes empty. No VST3 steps (the owner, 2026-12-28). Compare every name below with the window before it goes online.
+Goes into the Claude Doc "TapparSAW release test" (the owner has it) as "7. New in 1.25.0 (8 minutes)" with the draft; sections 1 to 6 stay as they are, all boxes empty. No VST3 steps (the owner, 2026-12-28). Compare every name below with the window before it goes online.
 
 1. In the Browser, type *organ* in the search box, then *clav*, *electric grand* and *sitar*. The new sounds show up. Click two of each: each plays at once and at a level that fits the others.
 2. Load **Smoke Room** and open Synth. Play, and pull the drawbars down and push them up again. Each adds its own pipe, and the grip shows the step.

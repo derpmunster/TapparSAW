@@ -1,6 +1,6 @@
 # The owner's test list for 1.24.0 (section 7 of the release test)
 
-In https://claude.ai/artifact/PbN2ejZWFw385pS4QPHybW as "7. New in 1.24.0 (8 minutes)" since 2026-12-29 23:44 UTC, all boxes empty; sections 1 to 6 stay as they are. No VST3 steps (the owner, 2026-12-28). Every name below was compared with the window.
+In the Claude Doc "TapparSAW release test" (the owner has it) as "7. New in 1.24.0 (8 minutes)" since 2026-12-29 23:44 UTC, all boxes empty; sections 1 to 6 stay as they are. No VST3 steps (the owner, 2026-12-28). Every name below was compared with the window.
 
 1. In the Browser, type *digital* in the search box. The new sounds show up. Click five of them: each plays at once and at a level that fits the others.
 2. Load **Hollow Point Bass** and open Synth. Play, and turn **Bite**, **Color** and **Dirt** at the top left: the bass gets brighter, changes its character, gets rougher.

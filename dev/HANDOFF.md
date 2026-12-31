@@ -51,7 +51,7 @@ The owner, 2026-12-22: "Next versions for both synths, let's incorporate an inst
 
 ### The owner's test by hand
 
-Before publishing, the owner goes through a short list in FL Studio, about 15 minutes: the Claude Doc "TapparSAW release test", https://claude.ai/artifact/PbN2ejZWFw385pS4QPHybW (private to the owner). Sections 1 to 6 stay the same. With every new draft, rewrite section 7 ("New in ...") for that version and untick all boxes.
+Before publishing, the owner goes through a short list in FL Studio, about 15 minutes: the Claude Doc "TapparSAW release test" (the owner has it). Sections 1 to 6 stay the same. With every new draft, rewrite section 7 ("New in ...") for that version and untick all boxes.
 
 ### The demo reel
 The owner, 2026-12-22: "let's always include the demo reel and timings as part of the build". Since the version after 1.13.0 every build has a `reel` job, and a release's draft gets `TapparSAW-<version>-Demo-reel.mp3` and `TapparSAW-<version>-Demo-reel-timings.txt` beside the installers and zips, not inside them: the reel is bigger than a zip, and their website takes it from the release.
@@ -99,7 +99,7 @@ bash dev/ci.sh <run id>    # waits for a GitHub build; id: gh api "repos/derpmun
 - FL pitch is relative to C5 (`kC5 = 6000`). Do not name things `near` or `far` in code that meets Windows headers.
 
 ## The user's guide
-Online doc: https://claude.ai/artifact/F8DWBq2i3TLoTFJFtEtNR3 (private to the owner; read and edit it with the Claude Docs tools, starting with their guide `topic.index`). Pictures are uploaded as artifact assets. Export as A4 PDF to `docs/TapparSAW Users Guide.pdf`.
+Online doc: a Claude Doc (the owner has it; read and edit it with the Claude Docs tools, starting with their guide `topic.index`). Pictures are uploaded as artifact assets. Export as A4 PDF to `docs/TapparSAW Users Guide.pdf`.
 What is new in a version goes in for Windows and for Mac. The new parts of 1.17 are written in `dev/run-117/guide-117.md`; the doc itself stays as the published version has it until the release.
 
 ## 1.17 (published 2026-12-25, branch `tapparsaw-1.17`)
@@ -210,17 +210,17 @@ An organ with nine drawbars (`engine/Organ.h`), a rotary speaker as the last cho
 It also repairs projects of 1.16.0, which 1.24.0 opened with other instruments (549b133); the owner chose to have that with 1.25, without a 1.24.1.
 
 ## 1.24.0, the digital version (published 2026-12-30)
-FM Bass and FM Bell (`engine/FmTone.h`), moving wavetables on every oscillator (`engine/Tables.h`), six ways to begin a note under Noise type (`engine/Attack.h`), three orchestra hits in Morph (`tools/hits_124.cpp`), and 71 sounds in the subcategory Digital. Built on `claude/project-thread-5ipa0n`; where it stands, what was measured and what the owner said is in `dev/LEDGER-124.md`. The guide online and its PDF say 1.24 (text: `dev/run-124/guide-124.md`). The reel was made anew for trance, house, and drum and bass (see "The demo reel"); its two videos are on the video page (https://claude.ai/artifact/6UtXzpqbzyiCqAi7QvXqwg); the owner on 2026-12-29: "Reel is great!". All tests are green here and on GitHub's real Windows and Mac, Apple Silicon too (run 52566672042, commit 0aeb9db); the reel and both videos were made there as well (run 52584900444, commit 7bf2f14: it ends as "failure" only because GitHub had no Apple Silicon machine for the last two checks in 15 minutes, no test failed). The owner's test list was `dev/run-124/test-124.md`. One more version follows by the owner's picks: Keys (rows 3, 5, 7, 9).
+FM Bass and FM Bell (`engine/FmTone.h`), moving wavetables on every oscillator (`engine/Tables.h`), six ways to begin a note under Noise type (`engine/Attack.h`), three orchestra hits in Morph (`tools/hits_124.cpp`), and 71 sounds in the subcategory Digital. Built on `claude/project-thread-5ipa0n`; where it stands, what was measured and what the owner said is in `dev/LEDGER-124.md`. The guide online and its PDF say 1.24 (text: `dev/run-124/guide-124.md`). The reel was made anew for trance, house, and drum and bass (see "The demo reel"); its two videos are on the video page (the owner has it); the owner on 2026-12-29: "Reel is great!". All tests are green here and on GitHub's real Windows and Mac, Apple Silicon too (run 52566672042, commit 0aeb9db); the reel and both videos were made there as well (run 52584900444, commit 7bf2f14: it ends as "failure" only because GitHub had no Apple Silicon machine for the last two checks in 15 minutes, no test failed). The owner's test list was `dev/run-124/test-124.md`. One more version follows by the owner's picks: Keys (rows 3, 5, 7, 9).
 
 ## 1.23.0, the analog version (published 2026-12-29)
-Cross on Osc 2 (sync, ring, cross modulation), a resonance for the Hi-pass, Feedback in the filter, Rotate in the arpeggiator, and 124 sounds in the subcategory Analog. Built on `claude/project-thread-5ipa0n`; where it stands, what was measured and what the owner said is in `dev/LEDGER-123.md`. The guide online and its PDF say 1.23 (its new text: `dev/run-123/guide-123.md`), the owner's test list has 1.23's part. Two more versions follow by the owner's picks (https://claude.ai/artifact/9WDsja78YM1eKvVYyyNbX2): Digital, then Keys.
+Cross on Osc 2 (sync, ring, cross modulation), a resonance for the Hi-pass, Feedback in the filter, Rotate in the arpeggiator, and 124 sounds in the subcategory Analog. Built on `claude/project-thread-5ipa0n`; where it stands, what was measured and what the owner said is in `dev/LEDGER-123.md`. The guide online and its PDF say 1.23 (its new text: `dev/run-123/guide-123.md`), the owner's test list has 1.23's part. Two more versions follow by the owner's picks (the owner has it): Digital, then Keys.
 
 ## 1.22.0 (published 2026-12-28)
 1.21.0 plus even volumes for 252 presets (`tools/volumes_122.py`), sequences and arpeggios to the piano roll (`engine/PatternNotes.h`), less noise in three basses, the host's Stop ending a phrase on Play or clicked in the list (`Synth::hostStopped()`, `hostStopCount()`), the layout review below, and the reel's two videos: the first release of eight files. The guide online shows 1.22.
 
 ### The layout review
 
-The owner asked whether moving buttons, tabs and groups would make the synth considerably better, without removing anything. Six reviewers walked sixteen everyday tasks; two directions were drawn in the real window. The owner chose "A with number 8": same tabs, better pages, and a rebuilt Synth page in the tall window. The page with all ten numbers and pictures: https://claude.ai/artifact/WeAzGogFoiK3TRX5fAnkF3 (private). The guide's text for it was `dev/run-117/guide-122.md`, online since the release.
+The owner asked whether moving buttons, tabs and groups would make the synth considerably better, without removing anything. Six reviewers walked sixteen everyday tasks; two directions were drawn in the real window. The owner chose "A with number 8": same tabs, better pages, and a rebuilt Synth page in the tall window. The page with all ten numbers and pictures: a private page (the owner has it). The guide's text for it was `dev/run-117/guide-122.md`, online since the release.
 
 **What changed**, one commit each: what is at work shows and what is silent is quiet; the tall Synth page; the LFOs' lists in words and by kind; lists with arrows in Voice; Detune on Osc 2 and 3; an effect's name as its switch; Init beside New sound; the arpeggiator starts when chosen; the window opens where it was left; five small faults.
 

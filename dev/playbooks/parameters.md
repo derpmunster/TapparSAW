@@ -16,15 +16,15 @@ As in `df08eb7` (1.23) and `0d036b1` (1.25).
 6. `tests/EngineTest.cpp`: that it works, and that its default changes nothing. If no preset uses it, add it to `made[]` in the block "no knob is dead", or that test fails.
 7. Guide text for Windows and Mac, release notes.
 
-**Check:** the engine test, with "every knob does something where it is used" and "a saved project loads back identically"; `bash dev/old.sh v<last release>` ends with "0 not"; `dev/fltest.sh "0 1 2"` and `dev/fuzz/window.sh`.
+**Check:** the engine test, above all "every knob does something where it is used" and "a saved project loads back identically"; `bash dev/old.sh v<last release>` ends with "0 not"; `dev/fltest.sh "0 1 2"` and `dev/fuzz/window.sh`.
 
 Never insert, remove, rename or reorder. No test compares the order with that of a release directly; the tests that load `tests/state-*.bin` catch a shift among older parameters.
 
 ## Add a choice to a list
 
-Never insert, reorder or remove: projects hold the number of the entry. Append at the end, then:
+Never insert, reorder or remove: both what projects hold and what automation holds would mean another entry. Append at the end, then:
 
-1. The array in `Params.h`. Then **`hi` of every row in `kParams[]` that uses the array**: some rows compute it (`kNumInstruments - 1`, `kNumSyncs - 1`, `kNumTargets - 1`, `kRise`), the others have a plain number. Too small, and nobody can reach the new entry; too large, and it reads past the array.
+1. The array in `Params.h`. Then **`hi` of every row in `kParams[]` that uses the array**: some rows compute it (`kNumInstruments - 1`, `kNumSyncs - 1`, `kNumTargets - 1`, `kRise`), the others have a plain number. (`kRise` is itself the last LFO wave: after it the three rows need another.) Too small, and nobody can reach the new entry; too large, and it reads past the array.
 2. **`lastThen()` in `Params.h`: the length the list had in 1.16.** Projects from 1.17 on say how long their lists were, those up to 1.16 don't. For a list that grows for the first time since 1.16 you must add its old length, or those projects open with other choices. 1.24.0 shipped that fault: 25 of the 34 instruments of 1.16.0 opened as another one (`549b133`).
 
 | Lists | What to do in `lastThen()` |
@@ -37,9 +37,10 @@ Never insert, reorder or remove: projects hold the number of the entry. Append a
 | A larger whole number (`isCount()`: voices, steps, arpeggio octaves) | The same, with the old last value plus one |
 
    Give a number only for states without flag 256. For a newer state `lastThen()` must return today's length, or `Instrument::load()` ignores what the state says about itself.
-3. What the choice does, wherever its enum is used, and its name if the window shows its own (`waveName()`).
+3. What the choice does, wherever its enum is used, and the tables that run beside the list: `kSyncBeats` (LFO Sync), `kPerBeat` (Sequencer Rate), `kTuningOffsets` (Tuning), `waveName()` in `ui/Panel.cpp` (waves). `shownAt()` shows the last LFO Sync second in the menu: change it when you add one.
 4. **An LFO target** also needs its row in `kTargets[]` (`Params.h`) and its place in `kTargetOrder[]` (`ui/Panel.cpp`). Without the latter it cannot be picked, and "Off" is in the menu twice.
-5. `tests/FakeHost.cpp` writes some choices as fractions of the list's length, for Osc 1 Wave, Osc 2 Wave and LFO 2 Target A (`3 / 5.`, `4 / 6.`, `4 / 28.`): put in the new length.
+5. `tests/EngineTest.cpp`, in the block on automation clips: add `{256, <Param>, <how many entries it had>}` to `older`. That block does not find a forgotten list by itself (tried).
+6. `tests/FakeHost.cpp` writes some choices as fractions of the list's length, for Osc 1 Wave, Osc 2 Wave and LFO 2 Target A (`3 / 5.`, `4 / 6.`, `4 / 28.`): put in the new length.
 
 An entry may stand elsewhere **on screen**: keep it last in the list and change only `shownAt()` in `ui/Panel.cpp`, as LFO Sync and the LFO targets do.
 
@@ -47,7 +48,7 @@ A list holds at most 255 entries: its length is saved in one byte.
 
 **Check:** the engine test's three blocks on lists: "every list of every version before 1.17 is read by the length it had" fails when step 2 is missing and names the list; "projects with shorter and longer lists find their entries again"; "an automation clip on a list means the same entries in an older project". One by one: `bash dev/enginetest.sh <from line> <to line>`.
 
-TRIED
+Tried on 2026-12-31 in a copy, with the three blocks: a new last entry for Distortion Type and for Arp Order fails the first test without step 2 and passes all with it; a new last parameter passes them.
 
 ## Automation of lists
 

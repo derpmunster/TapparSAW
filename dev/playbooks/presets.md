@@ -4,7 +4,7 @@ Read this to add or change a sound, a phrase of Axechops, a lick or a piano part
 
 **No preset gets a new or changed sound before the owner has picked it** (owner, 2026-12-23). Until then a sound is a line of text in `dev/run-<version>/`, never in `engine/Presets.h`. No test guards this.
 
-`engine/Presets.h` is the master copy, and `tools/sounds_117.py` is what writes to it. The older scripts in `tools/` are records of how it came about: **don't run them**. In particular never again `space_117.py` (adds hall and echo each time), `halls_117.py`, `lowend_116.py` on rows it has done, `pianos_116.py --rooms` or `--layer`, `finish_14.py` without names (goes over the whole library), and nobody runs `sounds_117.py` without a file name: it then takes the list of 1.17, whose settings are out of date. Today that stops at a preset renamed since and writes nothing, by luck.
+`engine/Presets.h` is the master copy, and `tools/sounds_117.py` is what writes to it. The older scripts in `tools/` are records of how it came about: **don't run them**. In particular never again `space_117.py` (adds hall and echo each time), `halls_117.py`, `lowend_116.py` on rows it has done, `pianos_116.py --rooms` or `--layer`, and `finish_14.py` without names (it goes over the whole library). Never run `sounds_117.py` without a file name: it then takes the list of 1.17, whose settings are out of date. Today that stops at a preset renamed since and writes nothing, by luck (tried).
 
 ## New or changed sounds
 

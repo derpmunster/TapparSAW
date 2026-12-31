@@ -10,7 +10,7 @@ As in `0d036b1` (organ, a family of its own) and `0925190` (clav, electric grand
 2. `engine/Models.h`: `M...` at the end of `enum ModelId`, its row at the end of `kModels[]` (family, six knob names, their roles, their defaults). The `static_assert` names the last model: change it.
 3. The sound in a header of its own (`Clav.h`, `Organ.h`), called from `strike` and `render` in `Models.h` by family. A new family also needs its word in `kFamilies[]`.
 4. `ui/Panel.cpp`, `instrumentMenu()`: its place in a group. **Without it nobody can pick it.** `ui/Hints.h`: hints for its six knobs by family and knob name.
-5. `engine/Browse.h`: words people type for it (`kOtherWords`); what it sounds like in `tools/tags_15.py` (`MODEL_LIKE`).
+5. `engine/Browse.h`: words people type for it (`kOtherWords`); its presets' styles by hand in a `tools/tags_<version>.py` ([presets](presets.md#new-or-changed-sounds)): `MODEL_LIKE` in `tools/tags_15.py` ends at the Banjo, and the script stops at a newer instrument without them.
 6. A bench in `dev/bench/`, a block in `tests/EngineTest.cpp`, sources of what was measured in `CREDITS.md`.
 
 `InsModel` counts from 0, and 0 is Off: Organ is 36. A draft that counted from 1 played another instrument, and a number past the end is quietly the last one.

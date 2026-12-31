@@ -40,10 +40,10 @@ cmake -P fetch_sdk.cmake               # both SDKs into third_party/; then delet
 | `bash dev/fuzz/run.sh` | Damaged files, random hands, Undo, under sanitizers | the same |
 | `bash dev/fuzz/hosts.sh` | Careless hosts, under sanitizers | the same |
 | `bash dev/fuzz/threads.sh` | Window, audio and helpers under the thread checker | "0 warnings" |
-| `bash dev/toolcheck.sh` | Every bench, tool and reel program still compiles against the engine | "every tool fits the engine" |
+| `bash dev/toolcheck.sh` | Every bench, tool and reel program still compiles against the engine | "every tool fits the engine"; without ziglang `tools/film.cpp` fails |
 | `bash dev/old.sh`, `speed.sh`, `arm.sh` | [measure.md](measure.md) | |
 
-The results are the notes', from `dev/LEDGER-125.md`; none of the Wine and GNUstep tests ran when this was written. A count far below means a test stopped early.
+The results are the notes', from `dev/LEDGER-125.md`. When this was written only `fuzz/window.sh` was run again (0 failed, three minutes on a busy machine), and nothing that needs Wine or GNUstep. A count far below means a test stopped early.
 
 Which ones: engine changes need the engine test, `old.sh` and `toolcheck.sh`; `fl/` and `vst3/` see [hosts.md](hosts.md); `ui/` see [window.md](window.md#check); a release needs all.
 

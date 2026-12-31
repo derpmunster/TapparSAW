@@ -48,7 +48,7 @@ What went wrong before, or would, by how it shows. Search for your symptom. "Fou
 
 ## Tools and tests
 
-**T20. `python3 dev/counts.py` stops with an error, and has changed files.** Broken since 1.18: it looks for sentences that are gone. It writes as it goes: `README.md` before it stops. Don't run it without `--check`; set the numbers by hand.
+**T20. `python3 dev/counts.py` stops with "found 0 places".** Broken since 1.18: it looks for sentences that are gone. It sets the numbers in `README.md` and `dev/release-notes.md` and then stops; up to 2026-12-31 it also wrote today's number into notes on 1.17. Set the numbers by hand, `dev/check_docs.py` compares them.
 
 **T21. All presets have more hall, or presets lost what they had.** An old preset script ran again. The list of scripts that must not: [presets](playbooks/presets.md).
 

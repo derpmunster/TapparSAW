@@ -49,7 +49,7 @@ Notes, state and render are held apart by a lock in each wrapper: a recursive mu
 
 ## Saved state
 
-`Instrument::save()` writes: head with the number of parameters and flags; name; every parameter as 0 to 1 by position; drawn waves; steps; Morph's recording and body; order of effects; the lengths of all lists ("LST1", and "HST1" for a host with older ones); Axechops at the very end. Newer parts stand at the end with a size and a mark, so older versions pass over them. Never change what is there; add in the same way.
+`Instrument::save()` writes: head with the number of parameters and flags; name; every parameter as 0 to 1 by position; drawn waves 1 and 2; steps; Morph's recording; order of effects; drawn wave 3; Morph's body; the lengths of all lists ("LST1", and "HST1" for a host with older ones); Axechops at the very end. Newer parts stand at the end with a size and a mark, so older versions pass over them. Never change what is there; add in the same way.
 
 | Flag | Says |
 | --- | --- |

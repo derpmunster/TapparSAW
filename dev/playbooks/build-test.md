@@ -18,6 +18,8 @@ bash dev/enginetest.sh 200 219         # only the blocks that begin between thes
 
 ## Everything else
 
+In a new workspace make the folder first: `mkdir -p /tmp/b`. `buildfl.sh` and `fltest.sh` write into it and do not create it.
+
 Once in a workspace (as root; names from Ubuntu 24.04, by the notes of 2026-12-29):
 
 ```sh
@@ -51,17 +53,25 @@ If a window test clicks past its controls, a picture run has left Wine's window 
 
 ## GitHub
 
-Every push builds and tests Windows and Mac and makes zips, reel and installers, unless its message has `[skip ci]`. In the message `[pictures]` adds pictures of the installers' pages, `[video]` the videos. By hand:
+Every push builds and tests Windows and Mac and makes zips, reel and installers, unless its message has `[skip ci]`. In the message `[pictures]` adds pictures of the window and of the installers' pages, `[video]` the videos. By hand:
 
 ```sh
 gh api -X POST repos/derpmunster/TapparSAW/actions/workflows/build.yml/dispatches -f ref=<branch> -f 'inputs[look]=["plain","walls"]'
 gh api "repos/derpmunster/TapparSAW/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[0].id'
-bash dev/ci.sh <run id>                       # waits up to nine minutes, then says how each step ended, with the errors of failed ones
+bash dev/ci.sh <run id>                       # waits up to nine minutes, then says how each step stands, done or not, with the errors of failed jobs. A release takes longer: run it again
 python3 dev/logpics.py <job id> <folder>      # pictures out of a job's log
 ```
 
-- `look` runs the window's tests alone: `plain`, `walls` (memory walls), `read` (Microsoft's reading of the code), `pluginval 60 1 4`, `speed v1.24.0`, `mac-speed v1.24.0`, `pictures`, `mac-pictures`, `mac-walls`. All are described at the top of `.github/workflows/build.yml`.
+- A new push to a branch **cancels** the check build of the push before.
+- `look` runs one check in place of everything else: `plain`, `walls` (memory walls), `read` (Microsoft's reading of the code), `pluginval 60 1 4`, `speed v1.24.0`, `mac-speed v1.24.0`, `pictures`, `mac-pictures`, `mac-walls`. All are described at the top of `.github/workflows/build.yml`.
 - A cloud workspace cannot download artifacts (their host is blocked): pictures come through the log, zips through a draft release.
 - `setup-mac-silicon` may find no free machine. The run then reads "failure" though no test failed. A release does not wait for it: look at that job yourself.
 
 **Nothing is installed or tested on the owner's PC**, and nothing goes into the owner's FL Studio without a yes. The installer tests install and remove for real: they run on GitHub's machines only.
+
+## A complete answer or change also covers
+
+- Which tests ran, with their counts, and which could not run here.
+- A test that failed on a busy machine, run again alone.
+- Both systems and both processors, `setup-mac-silicon` looked at by itself.
+- For documentation: `python3 dev/check_docs.py` and `[skip ci]`; for anything else no `[skip ci]` in the last commit of the push, or nothing is built.

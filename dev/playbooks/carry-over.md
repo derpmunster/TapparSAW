@@ -34,3 +34,11 @@ git -C <NiilBongo checkout> apply --check /tmp/fix.patch      # says what would 
 3. Run the other product's tests. Work in its repository only if your task includes it; otherwise name the fix, the commit and the products in your report to the owner.
 
 **Known and not carried yet:** NiilBongo's `ui/PlatformWin.cpp` has no guard for a host that closes the window while a menu is open (`PanelGone` here).
+
+## A complete answer or change also covers
+
+- Each relative by name: has the fault, does not, or not looked at.
+- Whether released sounds move there: a fix to an effect needs a switch in that product too.
+- What differs on purpose and stays, and NiilBongo's `engine/`, which is never synced.
+- The test that guards the fix, carried along; the other product's own tests.
+- The commit in both repositories, and this table if two files have parted.

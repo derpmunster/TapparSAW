@@ -8,7 +8,7 @@ What went wrong before, or would, by how it shows. Search for your symptom. "Fou
 
 **T2. A draft plays another instrument than it names.** `InsModel` was counted from 1, or a number past the end became the last entry. `dev/listening/pairs.py` and `dev/bench/versions117.h` stop at that now. `dev/LEDGER-124.md`.
 
-**T3. Projects with a piano part play another one.** A lick was added at the end of `tools/licks_116.txt`: the piano parts stand behind the licks and move. Not released so far. See [presets](playbooks/presets.md#phrases-and-licks). No test.
+**T3. Projects with a piano part play another one.** A lick was added at the end of `tools/licks_116.txt`: the piano parts stand behind the licks and move. Not released so far. See [presets](playbooks/presets.md#phrases-and-licks). The engine test does not notice; `old.sh` over all presets does (tried).
 
 **T4. An LFO target cannot be picked, and "Off" is in its menu twice.** Its row in `kTargetOrder[]` (`ui/Panel.cpp`) is missing. From the code.
 

@@ -13,7 +13,7 @@ Read this to change controls, layout, colors or texts in `ui/`. `ui/Panel.cpp` i
    - A box that opens a list has an arrow; one without steps or switches at once.
    - A click never changes a value by accident: names and numbers beside a bar do nothing.
 4. `ui/Hints.h`: a line of US English for the bar at the bottom.
-5. Every handler that changes something ends in `settled()`, which makes the Undo step. What a reopened window should know belongs into `Kept`.
+5. A handler calls `snapshot()` before it changes something: that is the Undo step. Afterwards `settled()` takes the step away again if nothing changed. What a reopened window should know belongs into `Kept`.
 
 The owner has turned down one Sound page for Synth, Unison and Morph, and New sound inside the Browser. Simple beats clever: no feature for its own sake.
 
@@ -30,7 +30,7 @@ The window draws again only what changed (`changed()`, `hurt()`, `inDamage()`, `
 
 ## Menus, boxes, keys
 
-- `popup()`, `askOpen()`, `askSave()` and `message()` run a loop of their own, and the host may close the window meanwhile. They throw `PanelGone` then. **Never catch it on its way out**, and let no destructor on that way touch the panel.
+- `popup()`, `askOpen()`, `askSave()` and `message()` run a loop of their own, and the host may close the window meanwhile. They throw `PanelGone` then. Only the outermost handler in `ui/Platform*` catches it. **Never catch it on its way out**, and let no destructor on that way touch the panel.
 - The computer's keys belong to the host. A value box or search box borrows them and gives them back (`searchBlur()`, first in `onDown()`). No page takes them by opening. A key without use here goes back to the host (`onKey()` returns false).
 - On a Mac open a box with `makeFirstResponder:` alone; `selectText:` after it ends the typing. Objective-C classes need a name for each plugin (`TAPPARSAW_VIEW`), or two loaded plugins share one.
 - Whatever goes in whole steps adds up the small parts that touchpads send (`notches()`).
@@ -46,3 +46,13 @@ The window draws again only what changed (`changed()`, `hurt()`, `inDamage()`, `
 | the layout | `bash dev/pictures/review.sh <folder>`; `bash dev/fuzz/inventory.sh > list.tsv` before and after | every control still there |
 
 The tests click on places. When a control moves, so do the clicks in `tests/FakeHost.cpp` and `tests/MacPanelTest.mm`. If the first oscillator, the filter, the wordmark or the Synth tab moves, the release's videos need `PART` and `MARK` in `tools/video.py` and the click in `tools/film.cpp` too.
+
+`fuzz/window.sh` measures words with Off and, for the six knobs, every instrument; it does not look at the organ's drawbars.
+
+## A complete answer or change also covers
+
+- FL, VST3 and app; Windows and Mac; tall and low window; three looks; 100 and 150 %; the keyboard shown and hidden.
+- Drag, wheel, touchpad, double click, Ctrl and Alt clicks, typing a value, the host's right-click menu, Undo and Redo.
+- An older project, a sound in which the control does nothing, automation that moves it, the window closed and opened again.
+- Clicks in tests and in the video; the guide's text and pictures; release notes.
+- Real Windows and Mac pictures from GitHub, and a shared file in `ui/` for NiilBongo.

@@ -44,3 +44,12 @@ The owner plays this one. Each note is a voice of FL's with its own pitch, pan, 
 ## Wine forgives, Windows does not
 
 Freed memory, a full stack and wrong clipping pass under Wine and crash or show on real Windows. Before a release and after work on windows or memory, run the tests alone on GitHub's machines with `inputs[look]` ([build-test.md](build-test.md#github)): `plain`, `walls`, `pictures`, `mac-walls`, `mac-pictures`.
+
+## A complete answer or change also covers
+
+- The same case in all three wrappers, or why it is only one's.
+- Playing, stopped, exporting offline, the song looping; blocks of odd length, another sample rate.
+- Automation in a project from 1.16, saved again; Undo beside automation.
+- Slides and per-note values in FL; note expression, MPE and the pedal in VST3; two plugins open at once.
+- The lock: nothing calls the host while it is held.
+- The behavior taught to the pretend host with a test; what only the owner can try in the real FL Studio, as a line in the release's test list.

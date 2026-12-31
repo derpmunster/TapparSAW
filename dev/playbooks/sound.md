@@ -6,7 +6,7 @@ Read this before you touch `engine/`. For new parameters, lists or instruments, 
 
 A project holds its settings, and the engine must play them as it did when they were saved. So a change of sound is **switched**: on for a preset that is picked anew, off for a project saved before.
 
-- The switches are flags in the saved state, set in `Instrument::save()` and read in `Instrument::load()` ([ARCHITECTURE](../ARCHITECTURE.md#saved-state)). `Synth::taps` (flag 128, seen by the voices as `Patch::clean`) means "sounds of 1.17 on". A sound changed today cannot use it, because projects of 1.17 to today have it already: it needs a new flag, or better a new parameter whose default is the old sound.
+- The switches are flags in the saved state, set in `Instrument::save()` and read in `Instrument::load()` ([ARCHITECTURE](../ARCHITECTURE.md#saved-state)). `Synth::taps` (flag 128, seen by the voices as `Patch::clean`) means "sounds of 1.17 on". A sound changed today cannot use it, because projects of 1.17 to today have it already: it needs a new parameter whose default is the old sound, or a new flag: a free bit (4096 to 32768), written in `save()`, read in `load()`, switched on in `loadPresetExtras()` and where shared text is read (`engine/PresetFile.h`, beside `taps = true`), and passed to the voices in `Patch`. Older versions pass over it. A line in ARCHITECTURE's table.
 - A change that every ear would call a fault (a burst, a hanging note) may go to everyone. Say so in the release notes.
 - `polish()` and New sound may change freely: they make new sounds.
 
@@ -16,7 +16,7 @@ A project holds its settings, and the engine must play them as it did when they 
 
 | Rule | Why | Guard |
 | --- | --- | --- |
-| No allocation, no `std::stable_sort`, no strings. Line lengths are set in `prepare()` | The audio thread must not wait | PlayerTest: "making sound never asks the system for memory" |
+| No allocation, no `std::stable_sort`, no strings. Line lengths are set in `prepare()` | The audio thread must not wait | PlayerTest: "making sound never asks the system for memory". `enginetest.sh` does not run it, see below |
 | Whoever sets many knobs at once holds a `Synth::Change` while doing so | Else the old sound bursts through half of the new one, or held keys go silent | "keys held while another preset is picked play on in it" |
 | `norm[]` is written only by `Synth::set()`, or `turns` is raised too | Knobs are looked at only after a turn (`atRest`) | none |
 | What moves `from[]` towards `target[]` honors `brisk` | A new note must be loud after 2 ms, whatever the host's block | "a line of notes is the same whatever the host's block" |
@@ -32,10 +32,24 @@ A project holds its settings, and the engine must play them as it did when they 
 
 **Never regenerate** `Bodies.cpp` or `Imprints.cpp` ([instruments.md](instruments.md#morph-sounds)).
 
-**Compilers:** the names `near`, `far`, `small`, `interface` belong to Windows' headers (`dev/names.py` finds them; `dev/buildfl.sh` runs it). A large array that is `static` in a header is written into the Mac's files once for each processor: put it into a `.cpp`. Never put an `Instrument` (5.8 MB) on the stack: a Windows program has 1 MB.
+**Compilers:** `near`, `far`, `small`, `interface` and a few more names belong to Windows' headers (`dev/names.py` finds them; `dev/buildfl.sh` runs it). A large array that is `static` in a header is written into the Mac's files once for each processor: put it into a `.cpp`. Never put an `Instrument` (5.8 MB) on the stack: a Windows program has 1 MB.
 
 **Text and files:** `readNumber()` instead of `strtof` or `atof` (a Mac host's language may have a decimal comma), `wholeText()` for names out of files, `cleanName()` for names that become files, `writeFile()` for saving (whole beside the old one, then swapped). No `tolower()`: it goes by the host's language. These are in `engine/Text.h`, `PresetFile.h` and `Files.h`.
+
+**PlayerTest alone,** no Wine, two minutes with building:
+
+```sh
+g++ -std=c++17 -O2 -w tests/PlayerTest.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/pt && /tmp/pt | grep -c ^FAIL     # 0
+```
 
 **Load:** [measure.md](measure.md). After any change here also `bash dev/toolcheck.sh`: the benches and the reel use the engine, and the tests don't build them.
 
 **Other products copied code from here** (`Simd.h`, `Compressor.h`, `Effects.h` above all): a fix may concern them, see [carry-over.md](carry-over.md).
+
+## A complete answer or change also covers
+
+- Which projects hear it: saved before 1.17, saved by the last release, new; and presets picked anew.
+- `old.sh` plain, `WILD=1`, `LIST=1`, and [what it cannot see](measure.md#what-oldsh-cannot-see), phrases above all.
+- Mono, Legato, chords, arpeggiator, phrases and MPE; Stop, a change of preset under held keys, an export at another sample rate.
+- Load, Apple's processors, the picture in the window that shows this sound.
+- The owner's ears before a preset sounds different; release notes and guide.

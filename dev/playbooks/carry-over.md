@@ -17,9 +17,9 @@ diff -r installer <NiilBongo checkout>/installer        # what differs today
 
 | Others | What came from here |
 | --- | --- |
-| Jousimies, Vaskikas, Pelimanni | Their effects suite is made from `engine/Simd.h`, `Compressor.h` and `Effects.h` by their `tools/port_fx.py`, which looks for exact pieces of text. It does not fit today's files (v1.11.0 still works, found in the Vaskikas notes), so a fix is carried by hand. Their phrase player comes from `Chops.h` and `ChopMidi.h` of 1.10.1, their Browser from ours |
-| ÄfÄX, Poljin | The filter curves of 1.4 in `Suodatin.h`; their reel tool still looks for NiilBongo's engine here |
-| Takatalvi, Poljin | The bass rig |
+| Jousimies, Vaskikas, Pelimanni | Their effects suite is made from `engine/Simd.h`, `Compressor.h` and `Effects.h` by their `tools/port_fx.py`, which looks for exact pieces of text. With v1.10.2 to v1.11.1 it gives exactly their files, with v1.12.0 to v1.15.0 others, and from v1.16.0 on it stops (tried 2026-12-31). So a fix is carried by hand. Their phrase player comes from `Chops.h`, `Synth.h` and `ChopMidi.h` of 1.10.1, parts of the FL wrapper from `fl/TapparSAW_FL.cpp`. Their Browser has our words and pictures, but code of its own: a changed word or picture concerns them too |
+| ÄfÄX | The eleven filters of 1.4, written anew in its `Suodatin.h`, with other levels on purpose. No shared file |
+| Takatalvi | In its core/src/strings/ModelledStrings.cpp: laws of the palm, the pickup, the scrape and the strokes, from `GuitarString.h`, `GuitarPickup.h` and `Guitar.h` at `238310f`. `installer/windows/`, copied on 2026-12-30: `setup.iss` is still nearly the same, so a fix here may fit there. One idea of `BassRig`, the clean bottom, in its driven bass rig, which Poljin has by way of Takatalvi |
 
 ## Steps
 
@@ -33,7 +33,9 @@ git -C <NiilBongo checkout> apply --check /tmp/fix.patch      # says what would 
 
 3. Run the other product's tests. Work in its repository only if your task includes it; otherwise name the fix, the commit and the products in your report to the owner.
 
-**Known and not carried yet:** NiilBongo's `ui/PlatformWin.cpp` has no guard for a host that closes the window while a menu is open (`PanelGone` here).
+**Don't carry `PanelGone`:** for a host that closes the window while a menu is open, NiilBongo has a guard of its own, `wait()` in its window (niilbongo/ui/DrumPanel.cpp), with a test.
+
+**What comes from NiilBongo:** the drums under the reels are loops rendered from its v1.5.0 (`tools/drums/`). They are files, so no change there reaches them.
 
 ## A complete answer or change also covers
 

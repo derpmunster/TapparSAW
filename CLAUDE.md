@@ -79,4 +79,5 @@ Then run `python3 dev/check_docs.py`, a second: dead paths, missing symbols, ver
 Code is shared by copy, and fixes are carried by hand, both ways (owner, 2026-12-31). Name a fix to shared code in your report, with the products it may concern.
 
 - **NiilBongo:** the window's system layer (`ui/Platform*`, `ui/MacGdi.h`), the typeface, `installer/`, `fetch_sdk.cmake`. Put a change to these into a commit of its own.
-- **Jousimies, Vaskikas, Pelimanni:** their effects come from `engine/Simd.h`, `Compressor.h` and `Effects.h`, their phrases and Browser from here. **ÄfÄX, Poljin, Takatalvi:** filter curves and the bass rig.
+- **Jousimies, Vaskikas, Pelimanni:** their effects come from `engine/Simd.h`, `Compressor.h` and `Effects.h`, their phrase player, parts of the FL wrapper and the Browser from here.
+- **Takatalvi:** laws of its strings, and the Windows installer. **ÄfÄX:** the eleven filters of 1.4, written anew.

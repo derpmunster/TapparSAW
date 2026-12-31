@@ -27,6 +27,8 @@ NiilBongo, the drum synth, left this repository on 2026-12-31 for `derpmunster/N
 
 ## Rules that must hold
 
+**A request against one of these rules,** the owner's too: say what would be lost, offer a safe way, and go on only after a second yes. (Owner, 2026-12-31.)
+
 People's songs depend on 1 to 5. "No test" means that only you can catch the mistake.
 
 1. **Parameters: append at the end of `enum Param`, never insert, remove, rename or reorder.** Projects store values by position, hosts automate by it. Each needs a row in `kParams[]` and in `ui/Hints.h`, and a default that is the old sound. A released one keeps its range, kind and default too. Guard: the engine test on old states catches a shift among older parameters; no test holds the newest ones, names, ranges or defaults.

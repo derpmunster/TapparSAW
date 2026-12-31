@@ -1,5 +1,7 @@
 # The 1.16 run: guitars and basses, then acoustic pianos
 
+**History, never required reading.** Guitars, basses, licks and acoustic pianos of 1.16. Topics: `dev/INDEX.md`.
+
 The owner tested 1.15.0 on 2026-12-23 and asked for two runs ("Run the guitar and bass prompt first, when done, acoustic pianos",
 02:06 UTC). The prompts are their Claude Docs, with copies in the project files (tapparsaw-1.16/). This file is the run's memory: what
 was measured, what was tried, what was kept and why. No release is built before they say so.

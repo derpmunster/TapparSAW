@@ -1,6 +1,6 @@
 # TapparSAW: how the versions up to 1.16 came about
 
-Moved out of `dev/HANDOFF.md` on 2026-12-24, word for word. What holds today is there; this is for looking things up. "Next", "now" and "open" here mean the day a part was written.
+**History, never required reading.** Moved out of the handoff on 2026-12-24, word for word. What holds today is in `CLAUDE.md`, `dev/ARCHITECTURE.md`, `dev/DECISIONS.md` and `dev/playbooks/`; topics are in `dev/INDEX.md`. 1.17 and later: `dev/HISTORY-117.md`. "Next", "now" and "open" here mean the day a part was written.
 
 ## The versions in short
 

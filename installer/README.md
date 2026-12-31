@@ -1,8 +1,8 @@
 # The installers
 
-One set of scripts for every synth built from this repository. Each release carries a Windows installer, a Mac installer and the two zips, and all four hold the same plugin files. A release build that cannot make and test both installers stops.
+The scripts are the same as in NiilBongo's repository, which left this one on 2026-12-31, and take what belongs to one synth from its own folder. Each release carries a Windows installer, a Mac installer and the two zips, and all four hold the same plugin files. A release build that cannot make and test both installers stops.
 
-These files are shared: change them in a commit of their own that touches nothing else, so that the other synth's branch can take it with `git cherry-pick`. What belongs to one synth is in that synth's folder and in its build steps.
+Change these files in a commit of their own that touches nothing else, so that NiilBongo's repository can take it over (`git format-patch`, then `git am -3`; see `dev/playbooks/carry-over.md`). What belongs to one synth is in that synth's folder and in its build steps.
 
 | Here | What |
 | --- | --- |

@@ -1,5 +1,7 @@
 # The 1.17 run: synths
 
+**History, never required reading.** 1.17 to 1.22 in order of time. Topics: `dev/INDEX.md`. The rules in "What holds for the whole run" were that run's; of them only this one still holds: a preset gets a new sound only after the owner has picked it. `tools/site_116.py` is `tools/site.py` now, and `round2-phrases.txt` was never kept.
+
 A long run of its own, by a plan the owner approved on 2026-12-23 (a Claude Doc, copied in short in the project's notes). This file is the
 run's diary: what was measured, what was tried, what was kept and why.
 

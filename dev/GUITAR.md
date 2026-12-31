@@ -1,5 +1,7 @@
 # The guitars: how they are built (1.12)
 
+**A diary of 1.12 to 1.16: the latest "as built" section wins.** The table and the stage plan below are the plan of 1.12. Replaced since: the amp is built (four Distort types and `cabinet()` in `engine/Effects.h`, 1.13); squeaks come only on a slide or a real jump, a buzz only on the hardest low notes (1.16); basses have a model of their own (`engine/GuitarBass.h`, 1.16); levels of acoustic chord presets come from `dev/bench/gpeaks.cpp`. The electric sitar of 1.25 is in `dev/LEDGER-125.md`. What must hold: `dev/playbooks/instruments.md`.
+
 The owner's brief (2026-12-21): a guitar is a system, not a sound. Excitation, string, body, air and the human hand for an acoustic;
 string, pickup, cable, amp and cabinet for an electric; a gesture engine on top. No samples, no generic reverb standing in for a
 body, human noises left in. Inside TapparSAW that means: six knobs on the main view, the sounds in the Guitars subcategory, the

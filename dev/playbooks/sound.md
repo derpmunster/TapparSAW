@@ -1,0 +1,41 @@
+# Change how it sounds: the engine
+
+Read this before you touch `engine/`. For new parameters, lists or instruments, first [parameters.md](parameters.md) and [instruments.md](instruments.md).
+
+## Older projects sound the same, to the sample
+
+A project holds its settings, and the engine must play them as it did when they were saved. So a change of sound is **switched**: on for a preset that is picked anew, off for a project saved before.
+
+- The switches are flags in the saved state, set in `Instrument::save()` and read in `Instrument::load()` ([ARCHITECTURE](../ARCHITECTURE.md#saved-state)). `Synth::taps` (flag 128, seen by the voices as `Patch::clean`) means "sounds of 1.17 on". A sound changed today cannot use it, because projects of 1.17 to today have it already: it needs a new flag, or better a new parameter whose default is the old sound.
+- A change that every ear would call a fault (a burst, a hanging note) may go to everyone. Say so in the release notes.
+- `polish()` and New sound may change freely: they make new sounds.
+
+**Check:** `bash dev/old.sh v<last release>` must end with "0 not". Then `WILD=1 bash dev/old.sh ...` (a careless player) and `LIST=1 bash dev/old.sh ...` (each preset picked anew: every difference needs a reason).
+
+## Rules for code in `render()`
+
+| Rule | Why | Guard |
+| --- | --- | --- |
+| No allocation, no `std::stable_sort`, no strings. Line lengths are set in `prepare()` | The audio thread must not wait | PlayerTest: "making sound never asks the system for memory" |
+| Whoever sets many knobs at once holds a `Synth::Change` while doing so | Else the old sound bursts through half of the new one, or held keys go silent | "keys held while another preset is picked play on in it" |
+| `norm[]` is written only by `Synth::set()`, or `turns` is raised too | Knobs are looked at only after a turn (`atRest`) | none |
+| What moves `from[]` towards `target[]` honors `brisk` | A new note must be loud after 2 ms, whatever the host's block | "a line of notes is the same whatever the host's block" |
+| Noise, kicks into a resonance and line lengths are weighed by the sample rate | Fitted at 48 kHz, they were 3 to 6 dB off at 96 | `dev/bench/rates117.cpp`, by hand |
+| Every stage behind the voices is emptied in `flush()`; a distortion starts with `dType = -1` | A curve's integral isn't 0 at 0: a burst on the first note | "every distortion starts clean after a flush" |
+| At most 16 samples (`kStep`) for each call of the effects | Settings change once a step | none |
+| Loops keep the order of their operations | Rounding differs, and `old.sh` finds it | `old.sh` |
+| After `Simd.h`: `bash dev/arm.sh` | Apple's processors take the other half of the file | `arm.sh`, by hand |
+
+**Ending sound** in `Synth.h`: `kill(i)` one note in 10 ms; `silence()` everything in 5 ms (all sound off); `drop()` at once, when nobody hears it; `flush()` empties the stages after the voices. A phrase on Play outlives `drop()`, not `silence()`.
+
+**More notes than voices:** `quietest()` gives way, held notes count twice, and it fades in one of six extra voices.
+
+**Never regenerate** `Bodies.cpp` or `Imprints.cpp` ([instruments.md](instruments.md#morph-sounds)).
+
+**Compilers:** the names `near`, `far`, `small`, `interface` belong to Windows' headers (`dev/names.py` finds them; `dev/buildfl.sh` runs it). A large array that is `static` in a header is written into the Mac's files once for each processor: put it into a `.cpp`. Never put an `Instrument` (5.8 MB) on the stack: a Windows program has 1 MB.
+
+**Text and files:** `readNumber()` instead of `strtof` or `atof` (a Mac host's language may have a decimal comma), `wholeText()` for names out of files, `cleanName()` for names that become files, `writeFile()` for saving (whole beside the old one, then swapped). No `tolower()`: it goes by the host's language. These are in `engine/Text.h`, `PresetFile.h` and `Files.h`.
+
+**Load:** [measure.md](measure.md). After any change here also `bash dev/toolcheck.sh`: the benches and the reel use the engine, and the tests don't build them.
+
+**Other products copied code from here** (`Simd.h`, `Compressor.h`, `Effects.h` above all): a fix may concern them, see [carry-over.md](carry-over.md).

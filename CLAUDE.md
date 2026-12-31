@@ -1,30 +1,82 @@
 # TapparSAW
 
-A free synth for FL Studio and VST3: big super saws, acid and gritty synths, modelled pianos and guitars, and real instruments in Morph (the owner's description since 2026-12-21; it was "a super saw synth"). A native FL Studio plugin and a VST3, for Windows and macOS. The owner (GitHub `derpmunster`, timezone Europe/Helsinki) uses FL Studio 2026.2 on Windows with the native FL version.
+A free synth for trance, house and other electronic music: super saws, acid and gritty synths, modeled pianos and guitars, and real instruments in Morph. A native FL Studio plugin and a VST3 for Windows and macOS, and a Windows app. C++17, no JUCE, MIT license.
 
-**Version 1.25.0 was published on 2026-12-30, from the branch `claude/project-thread-5ipa0n`; `tapparsaw-1.17` is the branch where work goes on, and it takes this version in. Read `dev/HANDOFF.md` first**: it has how to build, test and release here, what 1.17 to 1.25 changed, and what is open. What each version up to 1.16 brought and why is in `dev/HISTORY.md` ("The versions in short" at its top); what is new in the coming one, in `dev/release-notes.md`.
+The owner is GitHub `derpmunster` (timezone Europe/Helsinki) and plays the native FL version on Windows. Work goes on in the branch `tapparsaw-1.17`, whatever the version; `main` follows releases. What is released and open: [dev/STATUS.md](dev/STATUS.md).
 
-## Where things are
-- `engine/` the synth, C++17, no plugin types. `fl/` and `vst3/` are thin wrappers (FL SDK, Steinberg VST3 SDK, no JUCE); `app/` is the standalone Windows app. `ui/` is one window drawn in GDI+ calls: real GDI+ on Windows, an AppKit shim (`ui/MacGdi.h`) on the Mac.
-- `installer/` the Windows and Mac installers, shared with NiilBongo except for `installer/tapparsaw/`. Its README says what goes where.
-- `tools/` the scripts that made the presets and Morph instruments, kept as a record. `tests/` run in CI. `dev/` working notes, measuring bench and build scripts.
-- `docs/TapparSAW Users Guide.pdf` is exported from the online guide, see the handoff.
+NiilBongo, the drum synth, left this repository on 2026-12-31 for `derpmunster/NiilBongo`. Its old branch, tags and releases stay here as an archive.
+
+## Read this for that task
+
+| Task | Read |
+| --- | --- |
+| Find your way in the code: parts, signal path, threads, saved state, generated files | [dev/ARCHITECTURE.md](dev/ARCHITECTURE.md) |
+| Add or change a parameter, or a choice in any list | [dev/playbooks/parameters.md](dev/playbooks/parameters.md) |
+| Add an instrument, filter, effect or Morph sound; guitars, basses, pianos | [dev/playbooks/instruments.md](dev/playbooks/instruments.md) |
+| Add or change presets, phrases, licks | [dev/playbooks/presets.md](dev/playbooks/presets.md) |
+| Change how something sounds, or any code in `engine/` | [dev/playbooks/sound.md](dev/playbooks/sound.md) |
+| FL Studio, VST3, the app, automation, MIDI | [dev/playbooks/hosts.md](dev/playbooks/hosts.md) |
+| The window: controls, drawing, texts, keys | [dev/playbooks/window.md](dev/playbooks/window.md) |
+| Build, choose tests, read GitHub's build | [dev/playbooks/build-test.md](dev/playbooks/build-test.md) |
+| Prove that sounds are unchanged; load, levels, benches | [dev/playbooks/measure.md](dev/playbooks/measure.md) |
+| Release; reel, videos, user's guide, installers | [dev/playbooks/release.md](dev/playbooks/release.md) |
+| Carry a fix to or from another product | [dev/playbooks/carry-over.md](dev/playbooks/carry-over.md) |
+| Something is wrong: other sounds in old projects, bursts, full-strength notes in FL, crashes only on real Windows, a tool that stops | [dev/TRAPS.md](dev/TRAPS.md), by symptom |
+| Why is it like this? Before you undo a choice | [dev/DECISIONS.md](dev/DECISIONS.md) |
+| How a number was found; the owner's exact words | [dev/INDEX.md](dev/INDEX.md), the diaries by topic. Never read them whole |
 
 ## Rules that must hold
-- **Never recreate the Tappara hockey club's logo anywhere**, not in the window, the guide, pictures or code. Colours and general design elements only.
-- Parameters are saved by position: only ever append to the end of `enum Param` in `engine/Params.h`, with matching entries in `kParams[]` and `ui/Hints.h`. Projects saved with older versions must keep loading and sounding the same; `from13()`, `lastThen()` and the tests with `tests/state-*.bin` guard that. An entry of a list that a host's automation moves goes through `Instrument::byHost()` and `hostSees()`, so that clips of older projects keep their meaning when a list grows. A list of choices may grow at its end: since 1.17 a saved state says how long each list was, so no new `from…()` is needed for it.
-- The VST3 ID `0x5A1D7C3E,0x94B24F60,0xA7E3518C,0x2F6D09B1` never changes. Nor do the installers' IDs, by which Windows and macOS know an installed version: Windows `{171233F2-E058-409E-8687-0EFDD34FF97C}`, Mac `com.tapparsaw.pkg`.
-- `third_party/flsdk/` and `third_party/vst3sdk/` are fetched by `fetch_sdk.cmake` and stay out of the repository.
-- Recordings and code that ship must have a free licence (Morph instruments are made from CC0 libraries, see `CREDITS.md`).
-- Every new feature goes into the user's guide, for both Windows and Mac.
-- Simple beats clever: professional, easy to use, no bloat. Keep CPU and memory low.
-- **The website is where people go** (the owner's rule since 2026-12-29): eetusalin.fi/projects/tapparsaw and /projects/niilbongo have the downloads and the information. The guides, release notes, readmes in the zips, installers, the window and the reels (their end cards too) send people there. Links that download a file straight away are fine; a link to this repository, its releases or its issues is not. The only one is under Source on the website's project pages.
-- The repository is public since 2026-12-19 (the owner's choice): keep secrets and personal details out of it.
-- Commit as `derpmunster <44649858+derpmunster@users.noreply.github.com>`. Every push builds and tests Windows and Mac on GitHub (free for a public repository; `[skip ci]` in the message skips it). A release is eight files made by GitHub: the installers `TapparSAW-<version>-Windows-Setup.exe` and `TapparSAW-<version>-Mac.pkg` (the owner's rule since 2026-12-22: in every release), `TapparSAW-<version>-Windows.zip` and `-Mac.zip` with the same files, the version's demo reel with its timings (`dev/reel.sh`; handoff, "Releases"), and the reel as a video and an upright short (`dev/video.sh`, the owner's rule since 2026-12-28). A build that can't make and test both installers makes no release. Test here first (see the handoff). Nothing goes into FL Studio on the owner's PC without their yes, and no installer or test runs there.
 
-## Quick checks
+People's songs depend on 1 to 5. "No test" means that only you can catch the mistake.
+
+1. **Parameters: append at the end of `enum Param`, never insert, remove, rename or reorder.** Projects store values by position, hosts automate by it. Each needs a row in `kParams[]` and in `ui/Hints.h`, and a default that is the old sound. Guard: the engine test on old states catches a shift among older parameters; no test holds the newest ones or the names.
+2. **Lists of choices: append at the end only, and check `lastThen()` first.** A list that grows for the first time since 1.16 needs its old length there, or projects saved up to 1.16 open with other choices, as in 1.24.0. The [recipe](dev/playbooks/parameters.md#add-a-choice-to-a-list) says which lists need it. Guard: "every list of every version before 1.17 is read by the length it had".
+3. **Values go to and come from a host through `hostSees()` and `byHost()`,** because a project remembers the lists its automation was made with. Guard: "an automation clip on a list means the same entries in an older project".
+4. **Older projects sound the same to the sample.** A change of sound is switched, and begins when a preset is picked anew. Guard, by hand: `bash dev/old.sh v<last release>`.
+5. **IDs never change:** VST3 `0x5A1D7C3E,0x94B24F60,0xA7E3518C,0x2F6D09B1`; Windows installer `{171233F2-E058-409E-8687-0EFDD34FF97C}`; Mac package `com.tapparsaw.pkg`. Projects, updates and removal find the plugin by them. Guard: OpenTest for the VST3's; none for the installers', whose tests read the ID from the same file.
+6. **No preset gets a new or changed sound before the owner has picked it** (owner, 2026-12-23). No test.
+7. **Phrases, licks and Morph sounds are saved by number, so a number must never move.** A new lick at the end of its text file does move the piano parts: read [presets](dev/playbooks/presets.md#phrases-and-licks). Guard: names of the first 900 phrases only.
+8. **Don't run old scripts in `tools/`** because they look useful: many change presets again each time. The ones in use are named in the playbooks. **Never regenerate `engine/Bodies.cpp`.** No test.
+9. **`render()` allocates nothing, builds no strings, opens no files.** Guard: PlayerTest, "making sound never asks the system for memory".
+10. **Never recreate the Tappara hockey club's logo,** in the window, guide, pictures or code. Colors and general design only (owner).
+11. **Everything that ships has a free license.** Recordings are measured, never shipped, but for Morph's CC0 sources (`CREDITS.md`). The SDKs in `third_party/flsdk/` and `third_party/vst3sdk/` are fetched and stay out of the repository.
+12. **Users read US English and are sent to https://eetusalin.fi/projects/tapparsaw/, not to GitHub** (owner, 2026-12-26 and 12-29). Links that download a file straight away are fine; the README may link to GitHub for building and source code. No brand, song or artist names in presets and phrases.
+13. **Every new feature goes into the user's guide,** for Windows and Mac.
+14. **The repository is public:** no secrets, private links or personal details.
+15. **Nothing is released without the owner's yes, and only the owner publishes.** Nothing goes into FL Studio on the owner's PC without a yes, and no installer or test runs there.
+
+Simple beats clever: professional, easy to use, no bloat, low CPU and memory.
+
+## Build and test (Linux, from the repository root)
+
+```sh
+bash dev/enginetest.sh                 # the engine, no SDK: "<n> passed, 0 failed". 2 minutes on four free cores, over 10 on two busy ones
+bash dev/enginetest.sh 200 219         # only the blocks between these lines of tests/EngineTest.cpp, half a minute
+bash dev/old.sh v1.25.0                # do projects of that version sound the same? ends with "0 not"
+bash dev/fuzz/window.sh                # the window's words and controls, no screen: every line "0 failed"
+g++ -std=c++17 -O2 -w tests/EngineTest.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/et1 && /tmp/et1 | grep -c ^FAIL     # the same test as one program: 0
+python3 dev/show.py "Night Drive"      # one preset, readable
 ```
-g++ -std=c++17 -O2 -w tests/EngineTest.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/et && /tmp/et     # from the repository root, about 90 s
-python3 dev/show.py "Night Drive"                  # one preset, readable
-python3 tools/finish_14.py "Night Drive"           # level and finish one freshly written preset (not twice: see the handoff)
-```
+
+"multicore is faster" may fail on a busy machine: run it alone. The plugins need Wine and more: [build-test](dev/playbooks/build-test.md). Every push builds and tests on GitHub's Windows and Mac, unless the message has `[skip ci]`: use that for documentation only. Commit as `derpmunster <44649858+derpmunster@users.noreply.github.com>`.
+
+## Update with your change, in the same commit
+
+| Change | Document |
+| --- | --- |
+| Anything a user notices | `dev/release-notes.md`; text for the guide in `dev/run-<version>/` |
+| A part, a thread, saved state, a generated file | `dev/ARCHITECTURE.md` |
+| Steps that no longer fit | Their playbook |
+| Something decided, by the owner or by measurement | `dev/DECISIONS.md` |
+| A mistake that cost time | `dev/TRAPS.md` |
+| Released, merged, or a question answered | `dev/STATUS.md` |
+| What you measured and tried | A diary `dev/LEDGER-<version>.md`, with a line in `dev/INDEX.md` |
+
+Then run `python3 dev/check_docs.py`, a second: dead paths, missing symbols, versions and counts that disagree.
+
+## Relatives
+
+Code is shared by copy, and fixes are carried by hand, both ways (owner, 2026-12-31). Name a fix to shared code in your report, with the products it may concern.
+
+- **NiilBongo:** the window's system layer (`ui/Platform*`, `ui/MacGdi.h`), the typeface, `installer/`, `fetch_sdk.cmake`. Put a change to these into a commit of its own.
+- **Jousimies, Vaskikas, Pelimanni:** their effects come from `engine/Simd.h`, `Compressor.h` and `Effects.h`, their phrases and Browser from here. **ÄfÄX, Poljin, Takatalvi:** filter curves and the bass rig.

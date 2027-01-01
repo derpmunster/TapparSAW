@@ -5,7 +5,7 @@ Read this to prepare a version, or to update the guide or the reel. **A version 
 ## Steps
 
 1. **Settle what is in it:** `git log v<last>..HEAD --oneline`, and [STATUS](../STATUS.md).
-2. **The version number**, by hand in all of these (`python3 dev/check_docs.py` compares them): `CMakeLists.txt`; `app/TapparSAW.rc` (four lines, two with commas); `app/TapparSAW.manifest`; `vst3/Info.plist.in` (two); `vst3/TapparSAW_VST3.cpp` (the class); the About text in `ui/Panel.cpp`. What is left of the old one:
+2. **The version number**, by hand in all of these (`python3 dev/check_docs.py` compares them all): `CMakeLists.txt`; `app/TapparSAW.rc` (four lines, two with commas); `app/TapparSAW.manifest`; `vst3/Info.plist.in` (two); `vst3/TapparSAW_VST3.cpp` (the class); the About text in `ui/Panel.cpp`. What is left of the old one:
 
 ```sh
 git grep -nE '1\.25\.0|1,25,0' -- CMakeLists.txt app vst3 ui      # with the old number: 10 lines

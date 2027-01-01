@@ -23,6 +23,7 @@ It opens each preset of the old version, at 48 kHz, as a preset and not as a pro
 - Settings no preset uses (`WILD` turns some), waves and Morph sounds of the user's own, MPE, other sample rates, several cores.
 - Automation of lists, the wrappers, the window. The plain run uses blocks of 256; `WILD` varies them and bends single notes.
 - Projects of versions before the tag. For flags and lists run it against v1.16.0 and an older tag too.
+- **Retired instruments** (brass, bowed strings, woodwinds): no preset since 1.18 plays them. After work on their models or what they share, run it against v1.17.0, which has 166.
 
 ## Load
 

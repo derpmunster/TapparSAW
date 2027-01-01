@@ -37,6 +37,7 @@ A new decision gets the next number at the end and a line in the index. A replac
 | D29 | One working branch: `tapparsaw-1.17` | Holds |
 | D30 | NiilBongo has a repository of its own | Holds |
 | D31 | Shared code is carried over by hand | Holds |
+| D32 | FL Studio's finer automation numbers are declined | Holds |
 
 ### D1. A native FL Studio version beside VST3, without JUCE
 From the start. FL gives each note its own pitch, pan, volume, Mod X and Y only to native plugins. Thin wrappers of our own keep the engine free of plugin types.
@@ -67,7 +68,7 @@ Status: holds. Guard: `dev/old.sh`.
 Status: holds.
 
 ### D8. Instruments of brass, woodwind and bowed strings leave the menu
-**Owner,** 25 December, 1.18: 166 presets went out. The models stay, because older projects play them.
+**Owner,** 25 December, 1.18, after trying 1.17.0: TapparSAW is "more a keys/guitars/synths platform". 166 presets went out, synth brass, winds and strings came in their place. The models stay, because older projects play them.
 Status: holds.
 
 ### D9. The limiter stays as it is; presets were turned down
@@ -103,7 +104,7 @@ Status: holds.
 Status: holds.
 
 ### D17. 1.19.0 was skipped, 1.20.0 holds it
-**Owner,** 27 December. Its draft, and those of 1.10.0, 1.10.1 and 1.11.2, are still on GitHub and must never be published.
+**Owner,** 27 December: 1.20.0 "with everything". The owner's test of the draft had led to one more change (Ballad Grand without Ring), and the branch already held the Chiptune sounds of the next version. That this was the reason is inferred. Its draft, and those of 1.10.0, 1.10.1 and 1.11.2, are still on GitHub and must never be published.
 Status: holds.
 
 ### D18. Layout A with number 8
@@ -161,3 +162,8 @@ Status: holds.
 ### D31. Shared code is carried over by hand
 **Owner,** 31 December: fixes to copied code go on being carried by hand between products, and each repository has a short Relatives section.
 Status: holds.
+
+### D32. FL Studio's finer automation numbers are declined
+24 December. Since version 20 FL asks each plugin (Dispatcher 50) whether it takes 0 to 2^30 in place of 0 to 65,536. We answer 0, as since 1.0: nobody hears a 65,536th of a knob's way. `207fcdd` read 2^30 by the host's version without having said yes, which would have held every automated knob at its bottom; `5bd6ce5` took it back before a release.
+`own()` in `fl/TapparSAW_FL.cpp` still reads a number above 2^20 as a fine one, should one come unasked. It guesses by size, so it fails in the lowest thousandth of a fine clip: 65,536 to 2^20 is read as the knob's top. A yes would need the scale chosen by our own answer, not by size; `tests/FakeHost.cpp` already asks and sends what fits the answer. FL 12 never asks and stays at 65,536.
+Status: holds. Guard: FakeHost's clip test.

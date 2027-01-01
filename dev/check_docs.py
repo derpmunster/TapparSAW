@@ -21,12 +21,12 @@ DECISIONS = "dev/DECISIONS.md"
 STATUS = "dev/STATUS.md"                     # has the table of open questions: a row begins with | Qn |
 NOT_HERE = {                                 # named on purpose, and not in the repository: files users have, other products' files, build output
     "Favourites.txt", "Suodatin.h", "tools/port_fx.py", "tools/site_<xy>.txt", "vst3/Snapshots", "READ ME.txt", "LEDGER-113.md", "build/out",
-    "third_party/flsdk/", "third_party/vst3sdk/", "Synth::render", "corner-*.png", "wizard-*.png", "Standalone/<Name>.exe", "run-116/", "run-125/",
+    "third_party/flsdk/", "third_party/vst3sdk/", "Synth::render", "corner-*.png", "wizard-*.png", "Standalone/<Name>.exe", "run-116/", "run-125/", "docs/ai-first",
 }
 AFTER_RELEASE = []                           # texts that follow only when a release is out: none here, the website is in another repository
 TESTS = None                                 # tests have no numbers here, the docs name them by their words
 SAME = {                                     # each must be the same in all its places: (file, pattern with one group). \1: the same again in the next line
-    "version": [("CMakeLists.txt", r"^project\(TapparSAW VERSION ([\d.]+)"), ("app/TapparSAW.rc", r'"FileVersion", "([\d.]+)"\s+VALUE "ProductVersion", "\1"'), ("app/TapparSAW.manifest", r'name="TapparSAW" version="([\d.]+)\.0"'),
+    "version": [("CMakeLists.txt", r"^project\(TapparSAW VERSION ([\d.]+)"), ("app/TapparSAW.rc", r'FILEVERSION (?=[\s\S]*?"FileVersion", "((\d+)\.(\d+)\.(\d+))")\2,\3,\4,0\s+PRODUCTVERSION \2,\3,\4,0\s[\s\S]*?"FileVersion", "\1"\s+VALUE "ProductVersion", "\1"'), ("app/TapparSAW.manifest", r'name="TapparSAW" version="([\d.]+)\.0"'),
                 ("vst3/Info.plist.in", r"ShortVersionString</key><string>([\d.]+)<(?=[\s\S]*BundleVersion</key><string>\1<)"), ("vst3/TapparSAW_VST3.cpp", r'kInstrumentSynth, "([\d.]+)"'), ("ui/Panel.cpp", r'L"TapparSAW ([\d.]+)\\n')],
 }
 COUNTS = {                                   # what is counted: (file, pattern), and where the number is written: (file, pattern with one group)

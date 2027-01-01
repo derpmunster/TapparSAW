@@ -1,5 +1,7 @@
 # The 1.13 guitar run: the ledger
 
+**History, never required reading.** The guitar run of 1.13. Its rules that still hold are in `dev/playbooks/instruments.md`; topics by cycle in `dev/INDEX.md`. Paths under `/tmp` are gone.
+
 The run's memory (the prompt: "TapparSAW 1.13 prompt: guitars, the long run", 2026-12-21). Every cycle reads this first and appends
 to it. Numbers come from the benches below; nothing here is a listening impression.
 

@@ -1,5 +1,7 @@
 # Ledger of 1.25, the Keys version
 
+**History, never required reading.** 1.25, keys. What holds now: `dev/ARCHITECTURE.md`, `dev/TRAPS.md`, `dev/playbooks/`. Topics: `dev/INDEX.md`.
+
 Work notes: what was measured, decided and left out. The plan is the build prompt of 2026-12-29 (rows 3, 5, 7 and 9: a drawbar organ with a rotary speaker, a clav, an electric grand, an electric sitar, about 46 presets). Working number 1.25.0. Baseline: 1.24.0 (a8cf019), 357 engine checks, 1,681 presets.
 
 ## A fault of 1.24.0, found on 2026-12-30 while reading how lists grow
@@ -49,7 +51,7 @@ Work notes: what was measured, decided and left out. The plan is the build promp
 ## Row 5: the clav
 **What was built.** Instrument 37 "Clav" (`engine/Clav.h`), knobs Pickup, Tone, Bite, Decay, Mute, Release. It is a string of its own in modes, not the guitar's: the strike makes the string's end, so all overtones start alike in its speed, and two pickups near that end hear them through two combs.
 
-**Sources.** No free recording of a real one was found (freesound, Zenodo, Commons, the web, 2026-12-30). The numbers are from Gabrielli, Välimäki, Penttinen, Squartini and Bilbao, "A digital waveguide-based approach for Clavinet modeling and synthesis" (EURASIP J. Adv. Signal Process. 2013:103, CC BY), the rest is physics. Said so to Eetu beside the test sounds.
+**Sources.** No free recording of a real one was found (freesound, Zenodo, Commons, the web, 2026-12-30). The numbers are from Gabrielli, Välimäki, Penttinen, Squartini and Bilbao, "A digital waveguide-based approach for Clavinet modeling and synthesis" (EURASIP J. Adv. Signal Process. 2013:103, CC BY), the rest is physics. Said so to the owner beside the test sounds.
 
 **Measured** (`dev/bench/clav125.cpp` and a block in the engine test)
 - The four pickup settings: at least 6.6 dB apart in the first eight harmonics.

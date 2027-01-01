@@ -1,5 +1,7 @@
 # TapparSAW 1.24: the digital version
 
+**History, never required reading.** 1.24, digital. What holds now: `dev/ARCHITECTURE.md`, `dev/TRAPS.md`, `dev/playbooks/`. Topics: `dev/INDEX.md`.
+
 Rows 1, 6, 20, 8 and 19 of the owner's picks (the owner has it, tab "Build prompt"), about 72 presets. 2026-12-29 13:37 UTC: "Let's go!" Branch `claude/project-thread-5ipa0n`, from 1.23.0. Baseline: engine test 347 passed, 1,610 presets.
 
 ## The engine

@@ -34,11 +34,11 @@ What went wrong before, or would, by how it shows. Search for your symptom. "Fou
 
 **T13. In FL every note is at full strength, or notes in the piano roll are silent.** `InitLevels.Vol` is a level, not a velocity; note volume to the piano roll is a float from 0 to 1. [hosts](playbooks/hosts.md).
 
-**T14. Automation in FL stays at the bottom.** 2^30 was read without having said yes to Dispatcher 50. Nearly shipped in 1.17.
+**T14. Automation in FL stays at the bottom.** 2^30 was read without having said yes to Dispatcher 50. Nearly shipped in 1.17: [D32](DECISIONS.md).
 
 **T15. A second preset picked quickly has knobs of the first (VST3).** The host sends back what the window turned: `tell()`, `ours()`.
 
-**T16. A crash on real Windows, none under Wine.** Memory used after its end, or the stack: 1 MB, and an `Instrument` has 5.8. The looks `plain` and `walls`, `ulimit -s 1024` in `dev/enginetest.sh`.
+**T16. A crash on real Windows, none under Wine; or the engine test on GitHub's Windows ends early without a FAIL line.** The stack: 1 MB there, and an `Instrument` has 5.8, so make it with `std::make_unique`. `bash dev/enginetest.sh` has the same limit and says "a process stopped with exit ..."; a plain g++ program has not. Or memory used after its end: the look `walls` ([build-test](playbooks/build-test.md#github)).
 
 **T17. The host crashes when its window closes under an open menu.** `PanelGone` was caught on its way out. [window](playbooks/window.md).
 

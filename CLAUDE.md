@@ -56,7 +56,6 @@ bash dev/enginetest.sh                 # the engine, no SDK: "<n> passed, 0 fail
 bash dev/enginetest.sh 200 219         # only the blocks between these lines of tests/EngineTest.cpp, half a minute
 bash dev/old.sh v1.25.0                # do projects of that version sound the same? ends with "0 not"
 bash dev/fuzz/window.sh                # the window's words and controls, no screen: every line "0 failed"
-g++ -std=c++17 -O2 -w tests/EngineTest.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/et1 && /tmp/et1 | grep -c ^FAIL     # the same test as one program: 0
 python3 dev/show.py "Night Drive"      # one preset, readable
 ```
 

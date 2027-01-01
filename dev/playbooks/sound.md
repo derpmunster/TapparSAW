@@ -10,7 +10,15 @@ A project holds its settings, and the engine must play them as it did when they 
 - A change that every ear would call a fault (a burst, a hanging note) may go to everyone. Say so in the release notes.
 - `polish()` and New sound may change freely: they make new sounds.
 
-**Check:** `bash dev/old.sh v<last release>` must end with "0 not". Then `WILD=1 bash dev/old.sh ...` (a careless player) and `LIST=1 bash dev/old.sh ...` (each preset picked anew: every difference needs a reason).
+**The order: switched off until the owner has heard both** (D5). As with the finer guitar amp of 1.17, `b40704a` then `99a98c3`:
+
+1. Build it beside the old code with a trial switch that is off, is saved nowhere, and is set only by a word in the drafts' changes file (there `Synth::fineAmps` and `Amp=4` in `dev/bench/versions117.h`). `old.sh` still says "0 not".
+2. Measure old against new: level, tone, false tones, load.
+3. `dev/listening/pairs.py` renders pairs, equally loud ([presets.md](presets.md#new-or-changed-sounds)).
+4. Picked: the trial switch goes, and the change hangs on the flag or parameter above. A flag reaches every preset that is picked anew. If the owner refuses some presets, they keep the old sound: then it has to be a parameter, set only in those that were taken.
+5. Refused: the code goes, with a line in DECISIONS.
+
+**Check:** the [full set for engine work](build-test.md#the-full-set-for-engine-work). `old.sh` must end with "0 not", also with `WILD=1`; with `LIST=1` every difference needs a reason.
 
 ## Rules for code in `render()`
 

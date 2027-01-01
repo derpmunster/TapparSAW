@@ -13,6 +13,7 @@ What is released, what is open and what waits for the owner. As of 2026-12-31.
 | Other branches | What they are |
 | --- | --- |
 | `claude/project-thread-5ipa0n`, `-n8ykvo`, `-wymxut` | Merged, nothing new in them |
+| `docs/ai-first` | This documentation, merged by pull request 2 |
 | `claude/project-thread-nd1dmq` | The line of 1.4 to 1.16. Pull request 1 is closed, its fix is in |
 | `crash-check` | A one-time check of 1.0, done |
 | `claude/project-thread-ecg3ys` | NiilBongo before it left: an archive that is still needed |

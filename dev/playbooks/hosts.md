@@ -19,7 +19,7 @@ The owner plays this one. Each note is a voice of FL's with its own pitch, pan, 
 | `InitLevels.Pitch` | Counted from C0, in cents |
 | `FinalLevels.Pitch` | Counted from C5 (`kC5`), in cents |
 | Note volume to the piano roll | A float from 0 to 1, though the SDK's header says int |
-| Knob values | 0 to 65,536 (`kScale`). To Dispatcher 50 (finer numbers, 0 to 2^30) we answer 0. Answer 1 only if you read 2^30, never go by the host's version: that nearly shipped every automated knob stuck at its bottom |
+| Knob values | 0 to 65,536 (`kScale`). To Dispatcher 50 (finer numbers, 0 to 2^30) we answer 0: [D32](../DECISIONS.md) says why, and what a yes would need |
 
 `Voice_Kill` is called outside our lock: FL calls back into the plugin from it.
 

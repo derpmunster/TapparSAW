@@ -9,10 +9,10 @@ The parts, how notes and sound flow, and what the parts promise each other. Read
 | `engine/Params.h` | **The** table of parameters: `enum Param`, `kParams[]`, every list of choices, `lastThen()` |
 | `engine/Synth.h` | The whole synth: who takes which voice, strums, the player of Axechops, arpeggiator, knobs and LFOs, change of sound, `render()` |
 | `engine/Voice.h` | One note: oscillators, `Filter`, envelopes, the pattern's steps |
-| `engine/Effects.h`, `Compressor.h`, `Rotary.h`, `LowTone.h` | Effects with the guitar amps, the compressor, the rotary speaker, the Low end |
+| `engine/Effects.h`, `Compressor.h`, `Rotary.h`, `LowTone.h` | Effects with the guitar amps, the compressor, the rotary speaker, the Low end. Distortion types share curves in `shape()` and its integral `shapeF()`: Warm with Overdrive, Tube with the four amps. Overdrive keeps its lows clean, Transformer drives only them |
 | `engine/Models.h` | The real instruments: table `kModels[]`, families. Sounds in `Piano.h`, `Guitar.h` and its parts, `FmTone.h`, `Organ.h`, `Clav.h`, `StageGrand.h` |
 | `engine/WaveTable.h`, `Tables.h`, `ChipWaves.h`, `Vowels.h`, `Cycle.h` | Waves: saws without false tones, moving wavetables, chip and vowel waves, a wave out of a recording |
-| `engine/Imprint.h`, `Body.h`, `Imprints.cpp`, `Bodies.cpp` | Morph: a recording's tone map and the body that rings |
+| `engine/Imprint.h`, `Body.h`, `Imprints.cpp`, `Bodies.cpp` | Morph: a recording's tone map and the body that rings. `Bodies.cpp` also holds `Tables::store()`, the wavetables' memory |
 | `engine/Chops.h`, `ChopHands.h`, `ChopGuitarist.h`, `ChopPiano.h`, `ChopTurns.h`, `ChopTime.h`, `ChopMidi.h` | Axechops: phrases, and the hands that play them |
 | `engine/Instrument.h` | A synth with everything a project saves: `save()`, `load()`, the lists a host knows |
 | `engine/Presets.h`, `PresetFile.h`, `Browse.h`, `Note.h`, `Maker.h` | Presets; files and text; search and tags; the note in words; New sound, Vary, Polish |
@@ -49,7 +49,7 @@ Notes, state and render are held apart by a lock in each wrapper: a recursive mu
 
 ## Saved state
 
-`Instrument::save()` writes: head with the number of parameters and flags; name; every parameter as 0 to 1 by position; drawn waves 1 and 2; steps; Morph's recording; order of effects; drawn wave 3; Morph's body; the lengths of all lists ("LST1", and "HST1" for a host with older ones); Axechops at the very end. Newer parts stand at the end with a size and a mark, so older versions pass over them. Never change what is there; add in the same way.
+`Instrument::save()` writes: head with the number of parameters and flags; name; every parameter as 0 to 1 by position; drawn waves 1 and 2; steps; Morph's tone map; order of effects; drawn wave 3; Morph's body (a built-in one as 100 plus its number, others in full); the lengths of all lists ("LST1", and "HST1" for a host with older ones); Axechops at the very end. Newer parts stand at the end with a size and a mark, so older versions pass over them. Never change what is there; add in the same way.
 
 | Flag | Says |
 | --- | --- |

@@ -14,7 +14,12 @@ bash dev/enginetest.sh 200 219         # only the blocks that begin between thes
 - Time: about two minutes on four free cores (its header). On two cores shared with other work the same test took 16 minutes, and three blocks half a minute (2026-12-31). It uses all cores and overwrites `/tmp/et`, where each block's output is `<line>.txt`: one run at a time.
 - 378 checks in 1.25. Tests are named by their words, so find one with `grep -n "<words>" tests/EngineTest.cpp`.
 - "multicore is faster" and the window test's "draws only what moves" measure time and fail on a busy machine. Run them alone before you look for a cause.
-- The same as one plain program: the command in `CLAUDE.md`. Look for lines that begin with FAIL.
+- The script gives the test the 1 MB of stack that a program has on Windows. "a process stopped with exit ..." is a crash, often a whole `Instrument` on the stack ([TRAPS](../TRAPS.md), T16). A plain g++ program has 8 MB here and hides that, so set the limit yourself:
+
+```sh
+g++ -std=c++17 -O2 -w tests/EngineTest.cpp engine/Imprints.cpp engine/Bodies.cpp engine/AudioFile.cpp -lpthread -o /tmp/et1
+(ulimit -s 1024; /tmp/et1) > /tmp/et1.txt; tail -1 /tmp/et1.txt      # "0 failed". Any other last line: it crashed on the way
+```
 
 ## Everything else
 
@@ -47,7 +52,18 @@ cmake -P fetch_sdk.cmake               # both SDKs into third_party/; then delet
 
 The results are the notes', from `dev/LEDGER-125.md`. When this was written only `fuzz/window.sh` was run again (0 failed, three minutes on a busy machine), and nothing that needs Wine or GNUstep. A count far below means a test stopped early.
 
-Which ones: engine changes need the engine test, `old.sh` and `toolcheck.sh`; `fl/` and `vst3/` see [hosts.md](hosts.md); `ui/` see [window.md](window.md#check); a release needs all.
+Which ones: `fl/` and `vst3/` see [hosts.md](hosts.md); `ui/` see [window.md](window.md#check); a release needs all.
+
+### The full set for engine work
+
+For a new parameter, choice, instrument or change of sound. A push without `[skip ci]` also runs the engine test, PlayerTest, FL's window test, the Mac's two and pluginval on GitHub. `vsttest.sh` and the rest run only by hand.
+
+1. `bash dev/enginetest.sh`, and [PlayerTest](sound.md#rules-for-code-in-render) for memory in `render()`.
+2. `bash dev/old.sh v<last release>` and `v1.16.0`, which has older flags and lists; then `WILD=1` and `LIST=1` ([measure.md](measure.md)).
+3. The windows of all three: `bash dev/buildfl.sh && bash dev/fltest.sh "0 1 2"`, `bash dev/vsttest.sh`, `bash dev/mactest.sh`; words and controls: `bash dev/fuzz/window.sh`.
+4. Other sample rates: `dev/bench/rates117.cpp` at 44100, 96000 and 192000.
+5. False tones, for waves, filters and distortions: `dev/bench/alias117.cpp`. It leaves out real instruments.
+6. Load: `bash dev/speed.sh v<last release>`. `bash dev/toolcheck.sh`, and after `Simd.h` `bash dev/arm.sh`.
 
 If a window test clicks past its controls, a picture run has left Wine's window at another size: `fltest.sh`, `vsttest.sh` and `wintest.sh` set it back to 100 % themselves. If "Save makes a new category" hangs on Windows, remove `Documents/TapparSAW/Presets` from the run before.
 

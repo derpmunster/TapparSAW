@@ -12,7 +12,7 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Filter envelope: time to open", L"Filter envelope: time to fall to the sustain level", L"Filter envelope: level while the note is held", L"Filter envelope: time to close after the note ends",
     L"Loudness: time to reach full level", L"Loudness: time to fall to the sustain level", L"Loudness while the note is held", L"Loudness: time to fade after the note ends",
     L"Shape of the movement. Rise goes up once and stays: set to 4 bars, it is at the top four bars after the first key, at any tempo", L"Speed of the movement. Not used while the LFO is synced", L"Vibrato depth", L"How far the LFO moves the cutoff", L"How far the LFO moves the pulse width of oscillators 2 and 3",
-    L"Eighteen kinds, from a gentle console to a crushed sampler", L"How hard the distortion is pushed", L"Blend of the distorted sound. Zero turns it off",
+    L"Twenty-three kinds, from a gentle console to a chainsaw", L"How hard the distortion is pushed", L"Blend of the distorted sound. Zero turns it off",
     L"Speed of the phaser sweep", L"Range of the phaser sweep", L"Sharper, more vocal phasing", L"Blend of the phaser. Zero turns it off",
     L"Speed of the chorus", L"Amount of stereo thickening", L"Blend of the chorus. Zero turns it off",
     L"Echo length, in time with the project", L"Number of echoes", L"Brightness of the echoes", L"Loudness of the echoes. Zero turns the delay off",
@@ -99,7 +99,8 @@ inline const wchar_t* const kHints[engine::NumParams] = {
     L"Two octaves up: brightness. Pull it down for more",
     L"Two octaves and a third up: a reedy sparkle. Pull it down for more",
     L"Two octaves and a fifth up: a sharp edge. Pull it down for more",
-    L"Three octaves up: the whistle on top. Pull it down for more"
+    L"Three octaves up: the whistle on top. Pull it down for more",
+    L"Cutoff closes the distortion too, with the filter's envelope and LFOs. At 0 the grit stays bright"
 };
 
 // What a real instrument's knob does (1.11): the knob's name on that kind of instrument, then one sentence.

@@ -22,3 +22,11 @@ The owner's approved prompt: make drum and bass basses, subs and solo, a working
 - Both are words in a changes file (`Saw=1`, `Follow=.8`), saved nowhere. `old.sh v1.25.0`: 1728 the same, 0 not. Engine test 378 passed. **Not run:** `arm.sh` (no qemu here), `WILD=1`, PlayerTest.
 - **If picked:** Follow becomes a parameter at the end, default 0. It reads the voice through `lowOf`, which is filled only when Low end is above 0: that has to change. Chainsaw goes at the end of Distortion Type: `lastThen()` needs 22, and every `>= CleanAmp` takes it for an amp.
 - **Rounds on the page** since 04:46, `2027-01-02-dnb-` parts, neuro, reese-horn, roll-stab, jump-floor, subs, pairs: 52 sounds, files in `dev/run-dnb/rounds/` and `pairs/`. Patterns-one, plucks-one and pads-one came off. 506 of 512 files, live version 1798865177-8b7b.
+
+## 2027-01-02, 14:26 UTC on: the owner's answers, and into the synth
+
+- **52 sounds heard: 48 new ones picked in all** with the six of the morning, all four reworked released basses, both engine parts. No No. Nearly: Zipper Mouth "too much wobble, either reduce at the start or end, have it build or decay"; Saw Mill Radio "lose a bit of pitchiness, very subtle change"; Glass Treads "subtly less wobble"; Wet Pavement "less try with other filter manipulation other than the fast LFO, want to hear how it sounds with a slower speed". Summer Overpass: "good, next time play these lead basses at lower register".
+- **Round `2027-01-02-dnb-nearly`**, two versions of each, on the page since 14:28. 510 of 512 files, live version 1798900088-5060. Zipper Mouth's build is LFO 1 with its Fade, as LFO 2 and 3 have none.
+- **The trials became real:** `DistFollow` at the end of the parameters, Chainsaw at the end of Distortion Type. Against what the owner heard, the same but for 30 to 42 dB down, which is the mp3. In chords Follow now takes the notes' filters by loudness instead of the loudest one alone.
+- Presets by `picked.txt`, `picked-page.txt` and `pairs/`, into `taken.txt`. Levels by `level.py`. `tools/tags_126.py` has their styles. `PresetCharacter.h` measured anew: its numbers are places among the category, so all basses moved a little.
+- The 14 subs have Low end at 0: their own oscillator is the low tone, and the owner heard them so. The engine test "every bass preset has its low end" passes DNB Subs over for that.

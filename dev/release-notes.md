@@ -3,14 +3,12 @@ TapparSAW @V@ for Windows 10 and 11 and for macOS 10.15 or later, on Intel and A
 The home of TapparSAW is [eetusalin.fi/projects/tapparsaw](https://eetusalin.fi/projects/tapparsaw/).
 
 **New in this version**
-- **An organ with nine drawbars.** From a jazz trio to house basses, with percussion, key click, an amplifier and an age of its own. Your song can pull the drawbars.
-- **A rotary speaker**, the last type in the chorus list. The mod wheel speeds it up and slows it down like the real thing. It works on synths and guitars too.
-- **A clav, an electric grand and an electric sitar**, each with six plain knobs.
-- **46 sounds** with them, as on old records and for house, trance, and drum and bass. They are in the subcategory Vintage Keys, the sitar's under Guitars.
+- **48 drum and bass basses:** 14 subs that stay clean, four of them made to be heard on a phone, and 34 solo basses: reeses, neuro, foghorns, rollers, stabs, jump-up and dancefloor. They are under Bass, in the subcategories DNB Subs and DNB Solo.
+- **Chainsaw**, a new distortion type, last in the list. It buzzes and bites, and leaves the sub alone.
+- **Follow**, a new knob in the Distortion panel. Turn it up and the filter closes the distortion too, with its envelope and LFOs. Until now the grit stayed bright when you closed Cutoff.
+- **Four basses reworked:** Concrete Reese, Ship Horn, Buzz Saw and Circuit Breaker have more top, and a sub that stays on the note. Your projects keep the old ones.
 
-1,727 presets.
-
-**Repaired:** a project saved with 1.16.0 (24 to 25 December) opened in 1.24.0 with another instrument than the one you chose. It opens with the right one again. If you saved such a project in 1.24.0, choose its instrument once more.
+1,775 presets.
 
 Projects from earlier versions sound as they did, to the last detail.
 

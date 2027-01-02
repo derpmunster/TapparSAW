@@ -38,6 +38,8 @@ A new decision gets the next number at the end and a line in the index. A replac
 | D30 | NiilBongo has a repository of its own | Holds |
 | D31 | Shared code is carried over by hand | Holds |
 | D32 | FL Studio's finer automation numbers are declined | Holds |
+| D33 | Grit follows the filter by a knob, not by moving the distortion | Holds |
+| D34 | Chainsaw stands after the amps | Holds |
 
 ### D1. A native FL Studio version beside VST3, without JUCE
 From the start. FL gives each note its own pitch, pan, volume, Mod X and Y only to native plugins. Thin wrappers of our own keep the engine free of plugin types.
@@ -167,3 +169,13 @@ Status: holds.
 24 December. Since version 20 FL asks each plugin (Dispatcher 50) whether it takes 0 to 2^30 in place of 0 to 65,536. We answer 0, as since 1.0: nobody hears a 65,536th of a knob's way. `207fcdd` read 2^30 by the host's version without having said yes, which would have held every automated knob at its bottom; `5bd6ce5` took it back before a release.
 `own()` in `fl/TapparSAW_FL.cpp` still reads a number above 2^20 as a fine one, should one come unasked. It guesses by size, so it fails in the lowest thousandth of a fine clip: 65,536 to 2^20 is read as the knob's top. A yes would need the scale chosen by our own answer, not by size; `tests/FakeHost.cpp` already asks and sends what fits the answer. FL 12 never asks and stays at 65,536.
 Status: holds. Guard: FakeHost's clip test.
+
+### D33. Grit follows the filter by a knob, not by moving the distortion
+
+**Owner,** 2 January 2027: "Let's not rely on presets and the modeling that may be needed." Then, by ear, Follow on all four sounds that compared it. The distortion stands behind the filter for all notes together and makes the top anew, so Cutoff could not close it. A distortion in each voice would cost that many times more and sound different in chords. So what the distortion adds goes through a low-pass that stands where the notes' filters stand, weighed by loudness (`Effects::grind()`). 0 by default: older sounds are as they were.
+Status: holds.
+
+### D34. Chainsaw stands after the amps
+
+The list of distortions only grows at its end, so the four amps are in its middle now and are asked for by `Effects::isAmp()`. Its dry and wet are mixed without lining up the few samples of delay, because that is how the owner heard and picked it.
+Status: holds.

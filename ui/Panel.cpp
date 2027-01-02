@@ -226,7 +226,7 @@ private:
         for (int i = 0; i < kNumFx; ++i) fxTile[shownOrder[i]] = tile(i);
         const float ya = 132, hh = 180, yb = ya + hh + 8; auto panel = [&](int f, const char* t, float x, float y, float w) { fxBox[f] = {x, y, w, hh}; secs.push_back({t, fxBox[f], f, VFx}); };
         auto put = [&](int f, int p, int col, int row, int wide = 1) { const Box& b = fxBox[f]; add(p, fits(p), Box{b.x + kCell * col, b.y + 34 + 74.f * row, kCell * wide, 68}, VFx, nullptr); };
-        panel(FxDistort, "Distortion", 16, ya, 222); put(FxDistort, DistType, 0, 0, 2); put(FxDistort, DistDrive, 0, 1); put(FxDistort, DistTone, 1, 1); put(FxDistort, DistMix, 2, 1);
+        panel(FxDistort, "Distortion", 16, ya, 222); put(FxDistort, DistType, 0, 0, 2); { int at = 0; for (int p : {DistDrive, DistTone, DistFollow, DistMix}) add(p, fits(p), Box{fxBox[FxDistort].x + 1 + 55.f * at++, fxBox[FxDistort].y + 108, 55, 68}, VFx, nullptr); }
         panel(FxPhaser, "Phaser", 254, ya, 222); put(FxPhaser, PhRate, 0, 0); put(FxPhaser, PhDepth, 1, 0); put(FxPhaser, PhFeed, 2, 0); put(FxPhaser, PhPan, 0, 1); put(FxPhaser, PhMix, 2, 1);
         panel(FxChorus, "Chorus", 492, ya, 222); put(FxChorus, ChType, 0, 0, 2); put(FxChorus, ChRate, 0, 1); put(FxChorus, ChDepth, 1, 1); put(FxChorus, ChMix, 2, 1);
         panel(FxDelay, "Delay", 730, ya, 374); put(FxDelay, DlTime, 0, 0); put(FxDelay, DlFree, 1, 0); put(FxDelay, DlFeed, 2, 0); put(FxDelay, DlRoute, 3, 0, 2); put(FxDelay, DlFilter, 0, 1, 2); put(FxDelay, soft ? DlTone : DlCut, 2, 1); put(FxDelay, DlRes, 3, 1); put(FxDelay, DlMix, 4, 1);
@@ -2067,7 +2067,7 @@ private:
         if ((p == LRate && toReal(LSync, shown[LSync]) > .5f) || (p == L2Rate && toReal(L2Sync, shown[L2Sync]) > .5f) || (p == L3Rate && toReal(L3Sync, shown[L3Sync]) > .5f)) return true;
         for (int k = 0; k < 3; ++k) { const int w = k == 0 ? LWave : k == 1 ? L2Wave : L3Wave; if (p == w || p == (k ? w + 1 : LSync) || p == (k ? w + 2 : LRate) || (!k && p == LFade)) return !lfoWorks(k) && !wheelLfo(k); }
         if (p == LPwm) return !pulse(1) && !pulse(2); if (p == NoiseHit || p == NoiseKind) return shown[NoiseLevel] <= 0 && !aims(TNoise);
-        static const struct { int from, to, f; } fx[] = {{DistType, DistDrive, FxDistort}, {DistTone, DistTone, FxDistort}, {PhRate, PhFeed, FxPhaser}, {PhPan, PhPan, FxPhaser}, {ChRate, ChDepth, FxChorus}, {ChType, ChType, FxChorus}, {DlFeed, DlTone, FxDelay}, {DlRoute, DlCut, FxDelay}, {RvSize, RvDamp, FxReverb}, {RvAir, RvAir, FxReverb}, {CPush, CPush, FxComp}, {CLow, C3Gain, FxComp}};
+        static const struct { int from, to, f; } fx[] = {{DistType, DistDrive, FxDistort}, {DistTone, DistTone, FxDistort}, {DistFollow, DistFollow, FxDistort}, {PhRate, PhFeed, FxPhaser}, {PhPan, PhPan, FxPhaser}, {ChRate, ChDepth, FxChorus}, {ChType, ChType, FxChorus}, {DlFeed, DlTone, FxDelay}, {DlRoute, DlCut, FxDelay}, {RvSize, RvDamp, FxReverb}, {RvAir, RvAir, FxReverb}, {CPush, CPush, FxComp}, {CLow, C3Gain, FxComp}};
         for (const auto& e : fx) if (p >= e.from && p <= e.to) { if (!fxLit(e.f)) return true; break; } if ((p == DlTime || p == DlFree || p == DlRes) && !fxLit(FxDelay)) return true;
         if (p == CrossMode || p == CrossAmt || p == CrossEnv) return silent(1); if (p == HpReso) return offAt(HiPass, toReal(HiPass, shown[HiPass])) && !aims(THiPass);
         if (p == ArpRotate) { int n = shown[SubLevel] > 0; for (int o = model() ? 1 : 0; o < kOscs; ++o) n += !silent(o); return n < 2; }

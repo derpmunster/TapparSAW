@@ -30,9 +30,8 @@ Never insert, reorder or remove. Append at the end, then:
 
 | Lists | What to do in `lastThen()` |
 | --- | --- |
-| Filter Type, Instrument, Osc Wave, Stack, LFO Wave, LFO Sync, LFO 2 and 3 Target, Sequencer Rate, Chorus Type, Mod Wheel Target | Nothing, the length of 1.16 is there |
+| Distortion Type (since Chainsaw), Filter Type, Instrument, Osc Wave, Stack, LFO Wave, LFO Sync, LFO 2 and 3 Target, Sequencer Rate, Chorus Type, Mod Wheel Target | Nothing, the length of 1.16 is there |
 | Sequencer Fill, Noise Type, Cross, a wavetable's Table and Stepped | Nothing, they are younger than 1.16 |
-| Distortion Type | `... !(flags & 32) ? kDist112 : 0` becomes `... !(flags & 32) ? kDist112 : !(flags & 256) ? 22 : 0` |
 | Delay Time | `count <= SeqKeys ? 8 : 0` becomes `count <= SeqKeys ? 8 : !(flags & 256) ? 9 : 0` |
 | Every other list (Arp Order, Drive Type, Tuning, Microphones, Low End Note, Spread, Delay Routing, Delay Filter, Sequencer Keys ...) | In the last branch, `else if (!(flags & 256)) had = ...`, add `p == <Param> ? <how many entries it had> :` |
 | A larger whole number (`isCount()`: voices, steps, arpeggio octaves) | The same, with the old last value plus one |

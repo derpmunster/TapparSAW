@@ -22,7 +22,7 @@ Brass, bowed strings and woodwinds (12 to 24) left the menu in 1.18; their model
 
 ## Add a filter type, distortion, chorus type or wave
 
-Append to the list **and to the enum beside the code** (`Filter::Type` in `engine/Voice.h`, `Dist` in `engine/Effects.h`), then the sound. Two traps, from the code: Filter's last entry is Off, so a new type stands after it, and `type >= VowelBass` and `T >= Regal24` in `engine/Voice.h` take it for a vowel or a ladder; and everything from Clean Amp on counts as a guitar amp (`type >= CleanAmp`), so a new distortion after Bass Amp needs those places changed. Filters are in `engine/Voice.h` (`Filter`), effects in `engine/Effects.h`, drawn waves in `engine/Presets.h` (`presetWave()`, numbers are saved in presets: append), wavetables in `engine/Tables.h`. Four notes go through a filter side by side and must stay equal to one alone.
+Append to the list **and to the enum beside the code** (`Filter::Type` in `engine/Voice.h`, `Dist` in `engine/Effects.h`), then the sound. Two traps, from the code: Filter's last entry is Off, so a new type stands after it, and `type >= VowelBass` and `T >= Regal24` in `engine/Voice.h` take it for a vowel or a ladder; and the four guitar amps stand in the middle of the distortions (`Effects::isAmp()`): ask that, never `type >= CleanAmp`. Filters are in `engine/Voice.h` (`Filter`), effects in `engine/Effects.h`, drawn waves in `engine/Presets.h` (`presetWave()`, numbers are saved in presets: append), wavetables in `engine/Tables.h`. Four notes go through a filter side by side and must stay equal to one alone.
 
 ## What must hold for guitars, basses and pianos
 

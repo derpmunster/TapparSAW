@@ -1,0 +1,48 @@
++Chainmail Jaw|drop call|Tearing neuro that chews in eighths|Neuro. A wavetable that moves twice at once, a little metal, diode grit
++Hands Above|drop hook|Wide, bright bass that plays the tune|Dancefloor lead bass. Stacked wavetables over one clean sub
++Torn Undertow|drop long|Deep reese under torn edges. Cutoff opens the tear|Reese. Saws against each other, a slow wave over four bars, tape grit
++Ratchet Walk|drop roll|Dry, techy roller that ticks forward|FM roller. A metal wavetable falls in every eighth over a steady sub
++Harbor Giant|drop horn|Long, heavy horn with a bright top|Foghorn. Three layers and a slow opening filter
++Steel Shutter|drop stab|Hits at once and is gone|Stab. The wavetable falls as it is struck, with a knock in front
++Pocket Speaker Sub|drop sub|A sub that small speakers can still play|Sub. A sine with soft harmonics at 100 to 400 Hz
++Heel Drop Sub|drop knock|A sub with a knock at the front|Sub. A short fall in pitch, then a clean tone
++Broken Translator|drop call|Talks in quarter notes, with a rough throat|Neuro. A tearing wavetable and a vowel filter, both moving
++Two Headed Eel|drop call|Two whistling overtones that cross each other|Neuro. Two wavetables that start in opposite directions
++Concrete Parrot|drop call|Two voices that say different vowels|Growl. Two vowel wavetables and a low-pass that moves
++Ripped Sail|drop long|Wide, torn reese over a narrow sub. Cutoff opens the tear|Reese. Four voices of a tearing wavetable that moves over two bars, a phaser, fuzz
++Turning Silo|drop long|Reese that turns slowly, as if inside a steel drum|Reese. Two saws through a deep phaser with a lot of feedback
++Slow Tideline|drop long|Deep, calm reese that opens and closes over two bars|Reese. Three plain saws that beat slowly, a dark ladder filter
++Yawning Quarry|drop long|Reese that opens its mouth and closes it again|Reese. Saws through a vowel filter that moves over two bars
++Cold Bellows|drop long|Dark reese that breathes once a bar|Reese. Saws through a filter fed back into itself, with a bowed body from Morph
++Missing Floorboard|drop roll|Reese with a hole that wanders up and down|Reese. Hollow waves through a moving filter. A phaser cuts a second hole
++Lighthouse Row|drop horn|Bends up to the note, with a bright torn top|Foghorn. Three saws, a pulse and a tearing octave. Starts a fourth low
++Dock Siren|drop horn|Falls to the note like a warning siren|Foghorn. Pulses with moving width, starts a fourth high and falls in a curve
++Cargo Door|drop horn|Dark at first, then opens over a whole bar|Foghorn. Punch Saw and a glass wavetable, a filter that rises once
++Two Ships|drop horn|Heavy horn with a rub at the top, as of two ships|Foghorn. A minor second two octaves up, a slow curved filter, a little Morph
++Pocket Engine|drop roll|Hollow FM roller that idles in eighths. Cutoff takes it from a hum to a rattle|FM roller. A real FM bass under a metal wavetable, a pulse in every eighth, tube grit
++Rubber Gearbox|drop roll|Dry, reedy roller that turns over in sixteenths|Techy roller. Two pulse waves get thin and fat again, a folded edge
++Bolt Conveyor|drop roll|Clanking metal roller with a clean low end|FM roller. Ring modulation between a punchy saw and a sine, in eighths, diode grit
++Two Floor Punch|drop stab|Hard, folded hit with its own octave on top|Stab. Two wavetables fold as they are struck, fuzz
++Short Answer|drop stab|One syllable and out|Stab. A vowel wavetable closes as it is struck, with a thin shine
++Snapped Ruler|drop stab|A ripping snap that settles at once|Stab. Hard sync that falls with the envelope
++Corridor Laser|drop call|A laser that falls two octaves and lands on the bass note|Jump-up. Hard sync and pitch fall together. Long notes show the landing
++Big Yawn|drop call|Slow, wide-open womp, one in every beat|Jump-up. A steep filter opens and closes in quarters over a torn wavetable
++Rubber Yoyo|drop bounce|Yoy-yoy in eighths|Jump-up. A vowel wavetable runs through all its vowels and back
++Brake Dust|drop bounce|A screech that bends up and down with the beat|Jump-up. Hard sync swept by a slow wave, sharp resonance, a growl from Morph
++Open Roof|drop hook|Big, wide saws that carry the tune|Dancefloor lead bass. Stacked saws in two octaves over one clean sub
++Bright Window|drop hook|Clear, glassy bass that sings the hook|Dancefloor lead bass. A glass wavetable and two saws, a slow change over four bars
++Copper Choir|drop hook|Brassy bass for a proud tune|Dancefloor lead bass. Saws that open slowly, with a touch of muted brass in Morph
++Summer Overpass|drop hook|Smooth but tearing at the top|Dancefloor lead bass. Stacked hard sync whose tear opens over four bars
++Ribbon Jump|drop bounce|A plucked front, then a steady tone for octave jumps|Dancefloor bass. Saws with a pluck in front and a quick filter
++Still Pond Sub|drop sub|The plain one: a sine and nothing else, for under any bass or break|Pure. One sine, no drive, a soft edge at the start
++Bowling Ball Sub|drop sub|Heavy at the start of each note, then it steps back and leaves room|Pure. A sine that falls to under half its level while it is held
++River Stone Sub|drop sub|Short and tidy, for lines with gaps: each note starts anew and stops at once|Pure. A sine with a little triangle, no glide, a quick end
++Slow Elevator Sub|drop sub|Notes that overlap slide slowly into each other|Pure. A sine with a long glide and a long end
++Handset Hum Sub|drop sub|One quiet tone high over the sub lets a phone follow the line|For a phone. Two sines, the second a twelfth up, no drive
++Church Cellar Sub|drop sub|Organ pipes under the floor, smooth from note to note|For a phone. The first pipes of a wavetable, quiet over a sine, with glide
++Warm Brick Sub|drop sub|Warmth that swells and sinks once in every bar|For a phone. A sine into a driven filter, the drive moved by a slow wave
++Paper Crane Sub|drop sub|The tone over the sub folds and unfolds over two bars|For a phone. A folded sine whose folds move slowly
++Rolled Carpet 808|drop knock|Long, warm 808 that rings until the next note|808. A short fall in pitch, a long decay, tape warmth
++Stairwell Drop Sub|drop knock|Each note falls an octave into place, slowly enough to follow|Knock. A long fall in pitch, then a held tone with a gentle bend
++Short Fuse 808|drop knock|Quick hit that is gone within a beat and a half|808. A deep, fast fall and a short decay
++Rubber Boot 808|drop knock|Bouncing 808 for lines that slide|808. A bent fall in pitch, glide, a softly folded sine

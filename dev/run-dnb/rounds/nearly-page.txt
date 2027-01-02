@@ -1,0 +1,4 @@
+Zipper Mouth|drop call|Two answers to too much wobble|One builds over each note, the other has half of it all the way|Builds;Half as much
+Saw Mill Radio|drop roll|A little less pitch in the metal|The ring and the steps of the wavetable are softer|Before;New
+Glass Treads|drop roll|Subtly less wobble|The glass moves about two thirds as far|Before;New
+Wet Pavement|drop roll|No fast LFO any more, two other ways to move the filter|A wave over four bars, or each note opening and closing by itself|Slow wave;Envelope only

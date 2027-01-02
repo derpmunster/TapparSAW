@@ -57,6 +57,7 @@ enum Param {
     ArpRotate, // 1.23: the oscillators take turns, one for each note of the arpeggio
     O1Table, O1Pos, O1PosEnv, O1Step, O2Table, O2Pos, O2PosEnv, O2Step, O3Table, O3Pos, O3PosEnv, O3Step, // 1.24: moving wavetables: which row, where in it, how far the filter envelope moves that, and smooth or stepped
     Bar1, Bar2, Bar3, Bar4, Bar5, Bar6, Bar7, Bar8, Bar9, // 1.25: the organ's drawbars, from 16' to 1'
+    DistFollow, // 1.26: how far Cutoff closes the distortion too
     NumParams
 };
 
@@ -97,8 +98,8 @@ struct TargetKnobs { int param[3]; float depth; };
 inline constexpr TargetKnobs kTargets[kNumTargets] = {{{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{Reso, -1, -1}, .5f}, {{FDrive, -1, -1}, .5f}, {{HiPass, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{O1Detune, O2Detune, O3Detune}, .5f}, {{O1Mix, O2Mix, O3Mix}, .5f},
     {{O1Level, -1, -1}, .5f}, {{O2Level, -1, -1}, .5f}, {{O3Level, -1, -1}, .5f}, {{SubLevel, -1, -1}, .5f}, {{NoiseLevel, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{DistDrive, -1, -1}, .5f}, {{PhMix, -1, -1}, .5f}, {{ChMix, -1, -1}, .5f}, {{DlMix, -1, -1}, .5f}, {{RvMix, -1, -1}, .5f}, {{MShift, -1, -1}, .5f}, {{LRate, -1, -1}, .5f}, {{-1, -1, -1}, 0}, {{-1, -1, -1}, 0}, {{CrossAmt, -1, -1}, .5f}, {{O1Pos, O2Pos, O3Pos}, .5f}};
 inline const char* const kLfoNames[] = {"LFO 1", "LFO 2", "LFO 3"};
-inline const char* const kDist[] = {"Warm", "Hard", "Fold", "Tube", "Tape", "Diode", "Overdrive", "Fuzz", "Octave", "Zigzag", "Bitcrush", "Lo-fi", "Console", "Transformer", "Exciter", "Rectify", "Bias", "Squash", "Clean Amp", "Crunch Amp", "Lead Amp", "Bass Amp"};
-constexpr int kDist14 = 12, kDist112 = 18; // 1.4 had the first 12, 1.12 the first 18: 1.13 added the four amps
+inline const char* const kDist[] = {"Warm", "Hard", "Fold", "Tube", "Tape", "Diode", "Overdrive", "Fuzz", "Octave", "Zigzag", "Bitcrush", "Lo-fi", "Console", "Transformer", "Exciter", "Rectify", "Bias", "Squash", "Clean Amp", "Crunch Amp", "Lead Amp", "Bass Amp", "Chainsaw"}; // the last since 1.26
+constexpr int kDist14 = 12, kDist112 = 18, kDist125 = 22; // 1.4 had the first 12, 1.12 the first 18: 1.13 added the four amps, 1.26 Chainsaw
 inline const char* const kChorus[] = {"Wide", "June I", "June II", "June I+II", "Jove 4", "Solana", "Polyhex", "C-sharp 80", "Space D", "Rotary"}; // after classic synths, loosely. The last one, a speaker that turns, since 1.25
 constexpr int kRotary = 9, kChorus124 = 9;
 inline const char* const kTimes[] = {"1/16", "1/8 T", "1/8", "1/8 D", "1/4 T", "1/4", "1/4 D", "1/2", "Free"};
@@ -175,7 +176,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"LFO to Pitch", "Pitch", Kind::Square, 0, 1200, 0, "ct", nullptr},
     {"LFO to Filter", "Filter", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"LFO to Pulse Width", "PWM", Kind::Percent, 0, 1, 0, "%", nullptr},
-    {"Distortion Type", "Type", Kind::Choice, 0, 21, 0, "", kDist},
+    {"Distortion Type", "Type", Kind::Choice, 0, 22, 0, "", kDist},
     {"Distortion Drive", "Drive", Kind::Percent, 0, 1, .4f, "%", nullptr},
     {"Distortion Mix", "Mix", Kind::Percent, 0, 1, 0, "%", nullptr},
     {"Phaser Rate", "Rate", Kind::Log, .02f, 8, .3f, "Hz", nullptr},
@@ -372,6 +373,7 @@ inline const ParamInfo kParams[NumParams] = {
     {"Drawbar 1 3/5'", "1 3/5'", Kind::Linear, 0, 8, 0, "", nullptr},
     {"Drawbar 1 1/3'", "1 1/3'", Kind::Linear, 0, 8, 0, "", nullptr},
     {"Drawbar 1'", "1'", Kind::Linear, 0, 8, 0, "", nullptr},
+    {"Distortion Follow", "Follow", Kind::Percent, 0, 1, 0, "%", nullptr}, // 1.26
 };
 
 // Which parameters belong to each oscillator. Oscillator 1 has no semitone, fine or pulse width.
@@ -421,7 +423,7 @@ inline int lastOf(int p) { return jumps(p) ? (int)std::lround(kParams[p].hi) : 0
 inline int lastThen(int p, int count, int flags) {
     int had = 0; if (p >= count) return lastOf(p);
     if (p == FType) had = count <= SeqMode ? kFilters14 : !(flags & 8) ? kFilters19 : !(flags & 256) ? kFilters116 : 0; // 1.5 added types to 1.4's, 1.10 the Vowel filters, 1.17 the Acid filter
-    else if (p == DistType) had = count <= SeqKeys ? 3 : count <= SeqMode ? kDist14 : !(flags & 32) ? kDist112 : 0; // 1.3 had three, 1.13 added the amps
+    else if (p == DistType) had = count <= SeqKeys ? 3 : count <= SeqMode ? kDist14 : !(flags & 32) ? kDist112 : !(flags & 256) ? kDist125 : 0; // 1.3 had three, 1.13 added the amps, 1.26 Chainsaw
     else if (p == DlTime) had = count <= SeqKeys ? 8 : 0; // no Free time until 1.4
     else if (p == InsModel) had = !(flags & 16) ? kInstruments111 : !(flags & 64) ? kInstruments115 : !(flags & 256) ? kInstruments116 : 0; // 1.12 added the guitars, 1.16 the Bass Guitar, 1.24 FM: 1.24.0 took a project of 1.16.0 for one of its own, and most of its instruments opened as the next one of the list
     else if (!(flags & 256)) had = p == ChType ? kChorus124 : p == ModWheel ? kWheels124 : p == O1Wave ? 4 : p == O2Wave || p == O3Wave ? 5 : p == L2To || p == L2To2 || p == L3To || p == L3To2 ? kTargets116 : p == O1Stack || p == O2Stack || p == O3Stack ? kStacks116 : p == LSync || p == L2Sync || p == L3Sync ? kSyncs116 : p == LWave || p == L2Wave || p == L3Wave ? kWaves116 : p == SeqRate ? kRates119 : 0; // 1.25 added the rotary speaker and Rotor speed; 1.20 added two rates; 1.17 added Output, the chords in the key, the song's bars and Rise

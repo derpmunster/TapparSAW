@@ -92,6 +92,7 @@ public:
             case Exciter: return (x + (.2f + .6f * drive) * shape(Exciter, x * g * .35f)) * loudness(Exciter, drive); case Rectify: return shape(Rectify, x * g * .6f) * loudness(Rectify, drive);
             case Bias: return shape(Bias, x * 3.2f * (1 - .6f * drive)) * loudness(Bias, drive); case Squash: return shape(Squash, x * g * .4f) * loudness(Squash, drive);
             case CleanAmp: case CrunchAmp: case LeadAmp: case BassAmp: { const AmpVoice& a = kAmps[type - CleanAmp]; return shape(Tube, x * a.gain * std::exp2(drive * a.span) * .5f) * 1.2f; }
+            case Chainsaw: { const float y = 5 * (std::tanh(x * 4 * std::exp2(drive * 5) + .35f) - .3363756f); return (y > 0 ? 1.f : -1.f) * std::clamp(std::fabs(y) - .16f, 0.f, 1.f); }
             case Over: return .75f * shape(Over, x * g * 1.6f); case Tape: return shape(Tape, x * g * 1.4f); case Fuzz: return shape(Fuzz, x * g * 1.5f); case Zigzag: return shape(Zigzag, x * g * .8f) * .8f; case Octave: return shape(Octave, x * g) * .7f; case Fold: return shape(Fold, x * g) * .9f; default: return shape(type, x * g); } }
     void settle() { now = unpackOrder(order); dip = 1; } // silent: take a new order at once
     void wake() { settle(); rested = true; rotary.speed[0] = rotary.speed[1] = -1; } // the first note after a rest: nothing glides over from the sound before it
@@ -115,7 +116,7 @@ public:
     void empty(int f) { // one effect forgets what went through it
         auto zero = [](auto&... a) { ((a[0] = a[1] = 0), ...); };
         switch (f) {
-            case FxDistort: saw = {}; followZ[0] = followZ[1] = {}; heardIn = heardOut = 0; taken = 1; zero(dx, dF, dDc, dHp, dPre, dPost, dHold, dNext, dTone, dTone2); dType = -1; gateEnv = gateRef = 0; gateG = 1; break; // the next block starts its memory afresh: its curve integral is not 0 at 0 for every type
+            case FxDistort: saw = {}; followZ[0] = followZ[1] = {}; followG = -1; heardIn = heardOut = 0; taken = 1; zero(dx, dF, dDc, dHp, dPre, dPost, dHold, dNext, dTone, dTone2); dType = -1; gateEnv = gateRef = 0; gateG = 1; break; // the next block starts its memory afresh: its curve integral is not 0 at 0 for every type
             case FxPhaser: zero(phFb); for (auto& s : apz) for (float& x : s) x = 0; break;
             case FxChorus: for (auto& l : ch) l.clear(); for (float& x : chLp) x = 0; for (float& x : chAt) x = -1; rotary.clear(); break;
             case FxDelay: for (auto& l : dl) l.clear(); zero(dlLp, dlHp); for (auto& c : echo) for (Echo& e : c) e = Echo(); dlNow = -1; break;
@@ -139,7 +140,7 @@ public:
         if ((int)v[InsModel] == MOrgan) organAmp.process(L, R, n, v[Ins4], sr); else organAmp.on = false; // the organ's own amplifier, before everything else (1.25)
         for (uint8_t f : now) {
             if (f == FxComp) { comp.process(L, R, n, v, v[CMix] > 0 || mx[f] > 0, mx[f]); continue; }
-            if (f == FxDistort) { ampGate = familyOf((int)v[InsModel]) == FamGuitar && GuitarKind::kind((int)v[InsModel]).electric > 0; if (mx[f] > 0) { const bool rough = p.grit > 0 || taken != 1; const float in = rough ? energy(L, R, n) : 0; if ((int)v[InsModel] == MBass) driveBass(L, R, n, v, mx[f]); else if (trialSaw || trialFollow > 0) followed(L, R, n, v, mx[f]); else distort(L, R, n, (int)v[DistType], v[DistDrive], v[DistTone], mx[f]); if (rough) asLoud(L, R, n, in, p.grit); else heardIn = heardOut = 0; } cabinet(L, R, n, v); continue; } // an electric guitar's speaker sits right after its amp
+            if (f == FxDistort) { ampGate = familyOf((int)v[InsModel]) == FamGuitar && GuitarKind::kind((int)v[InsModel]).electric > 0; if (mx[f] > 0) { const bool rough = p.grit > 0 || taken != 1; const float in = rough ? energy(L, R, n) : 0; if ((int)v[InsModel] == MBass) driveBass(L, R, n, v, mx[f]); else grind(L, R, n, v, mx[f]); if (rough) asLoud(L, R, n, in, p.grit); else heardIn = heardOut = 0; } cabinet(L, R, n, v); continue; } // an electric guitar's speaker sits right after its amp
             if (mx[f] <= 0) continue;
             switch (f) {
                 case FxPhaser: phase(L, R, n, v[PhRate], v[PhDepth], v[PhFeed], v[PhPan], mx[f]); break;
@@ -232,7 +233,8 @@ private:
     }
 
     // ---- distortion. Every curve is applied through its antiderivative, which keeps aliasing down without oversampling.
-    enum Dist { Warm, Hard, Fold, Tube, Tape, Diode, Over, Fuzz, Octave, Zigzag, Crush, LoFi, Console, Transformer, Exciter, Rectify, Bias, Squash, CleanAmp, CrunchAmp, LeadAmp, BassAmp };
+    enum Dist { Warm, Hard, Fold, Tube, Tape, Diode, Over, Fuzz, Octave, Zigzag, Crush, LoFi, Console, Transformer, Exciter, Rectify, Bias, Squash, CleanAmp, CrunchAmp, LeadAmp, BassAmp, Chainsaw };
+    static bool isAmp(int type) { return type >= CleanAmp && type <= BassAmp; }
     static double lncosh(double x) { const double a = std::fabs(x); return a + std::log1p(std::exp(-2 * a)) - .69314718056; }
     static constexpr float kBias = .6f, kBiasT = .53704957f;                         // tube: tanh around an off-centre point
     static constexpr float kGap = .05f, kTop = .55f, kLow = .4f, kDeep = .62f;       // fuzz: a dead spot, then steep, clipping lower on one side
@@ -299,10 +301,11 @@ private:
     float heardIn = 0, heardOut = 0, taken = 1; // and the gain now
     void driveBass(float* L, float* R, int n, const float* v, float mix) {
         for (int i = 0; i < n; i += 64) { const int m = std::min(64, n - i); float dry[2][64]; std::copy(L + i, L + i + m, dry[0]); std::copy(R + i, R + i + m, dry[1]);
-            distort(L + i, R + i, m, (int)v[DistType], v[DistDrive], v[DistTone], mix); const float g = 1.2f + 2.4f * v[DistDrive] * mix; bassRig.bottom(dry[0], L + i, m, 0, g, sr); bassRig.bottom(dry[1], R + i, m, 1, g, sr); }
+            grind(L + i, R + i, m, v, mix); const float g = 1.2f + 2.4f * v[DistDrive] * mix; bassRig.bottom(dry[0], L + i, m, 0, g, sr); bassRig.bottom(dry[1], R + i, m, 1, g, sr); }
     }
     void distort(float* L, float* R, int n, int type, float drive, float tone, float mix) {
-        if (type >= CleanAmp) { if (ampGate && type != CleanAmp) gate(L, R, n); if (even && (type == CrunchAmp || type == LeadAmp)) ampFine(L, R, n, type, drive, tone, mix); else amp(L, R, n, type, drive, tone, mix); return; }
+        if (type == Chainsaw) { chainsaw(L, R, n, drive, tone, mix); return; }
+        if (isAmp(type)) { if (ampGate && type != CleanAmp) gate(L, R, n); if (even && (type == CrunchAmp || type == LeadAmp)) ampFine(L, R, n, type, drive, tone, mix); else amp(L, R, n, type, drive, tone, mix); return; }
         const float g = 1.2f * std::exp2(drive * 6), out = type == Fold ? .5f : type <= Hard ? .75f / (.6f + .5f * drive) : loudness(type, drive);
         if (type != dType) { dType = type; for (int c = 0; c < 2; ++c) { dF[c] = shapeF(type, dx[c]); dDc[c] = dHp[c] = dPre[c] = dPost[c] = dHold[c] = dNext[c] = 0; } dCount = 0; }
         toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
@@ -337,31 +340,35 @@ private:
             if (c) dCount = count;
         }
     }
-    // ---- Two trials for drum and bass (2027-01-02). Off, saved nowhere, set by dev/bench/versions117.h alone.
-    // Chainsaw: a stage that leans to one side, one with far more gain, a dead spot in the middle that buzzes as the wave crosses it, a hard top, then two narrow peaks in the middle. Four times the rate. What lies under 130 Hz goes past it.
-    // Follow: what the distortion adds goes through a low-pass that stands where the note's filter stands, its envelope and LFOs with it, so that Cutoff opens the grit too.
-public:
-    bool trialSaw = false; float trialFollow = 0, followHz = 20000;
-private:
+    // ---- Chainsaw (1.26): a stage that leans to one side, one with more gain, a dead spot in the middle that buzzes as the wave crosses it, a hard top, then two narrow peaks in the middle. Four times the rate.
+    // What lies under 130 Hz goes past it, so the bass stays whole.
     struct Saw { Twice<F4> twice[2]; F4 hp{0.f}, mid{0.f}, lp{0.f}, dc{0.f}, z[2][2] = {{F4(0.f), F4(0.f)}, {F4(0.f), F4(0.f)}}; } saw;
-    struct FollowZ { float a[2] = {}, b[2] = {}; } followZ[2]; float followG = -1;
-    void chainsaw(float* L, float* R, int n, float drive, float tone) { // all wet
-        const float sr4 = 4 * sr; auto below = [&](float hz) { return F4(1 - std::exp(-6.2832f * hz / sr4)); }; const Bq q[2] = {peak(868, 2 + 4 * tone, 1.8f, sr4), peak(1278, 2 + 5 * tone, 1.8f, sr4)};
-        const F4 hp = below(130), mid = below(70), top = below(4500 * std::exp2(1.6f * tone)), dc = below(12), gain(4 * std::exp2(drive * 5)), more(5.f), lean(.35f), off(std::tanh(.35f)), gap(.16f), one(1.f), back(.25f), zero(0.f), out(.34f);
+    void chainsaw(float* L, float* R, int n, float drive, float tone, float mix) {
+        if (dType != Chainsaw) { dType = Chainsaw; saw = {}; toneNow = tone; } toneNow += (tone - toneNow) * (1 - std::exp(-n / (.01f * sr))); if (std::fabs(tone - toneNow) < 1e-4f) toneNow = tone;
+        const float sr4 = 4 * sr; auto below = [&](float hz) { return F4(1 - std::exp(-6.2832f * hz / sr4)); }; const Bq q[2] = {peak(868, 2 + 4 * toneNow, 1.8f, sr4), peak(1278, 2 + 5 * toneNow, 1.8f, sr4)};
+        const F4 hp = below(130), mid = below(70), top = below(4500 * std::exp2(1.6f * toneNow)), dc = below(12), gain(4 * std::exp2(drive * 5)), more(5.f), lean(.35f), off(std::tanh(.35f)), gap(.16f), one(1.f), back(.25f), zero(0.f), out(.34f);
         auto step = [&](F4 in) {
             saw.hp = saw.hp + (in - saw.hp) * hp; F4 y = tanhFine((in - saw.hp) * gain + lean) - off; saw.mid = saw.mid + (y - saw.mid) * mid; y = (y - saw.mid) * more;
             y = withSign(min4(max4(abs4(y) - gap, zero), one), y);
             for (int b = 0; b < 2; ++b) { F4* z = saw.z[b]; const F4 o = F4(q[b].b0) * y + z[0]; z[0] = F4(q[b].b1) * y - F4(q[b].a1) * o + z[1]; z[1] = F4(q[b].b2) * y - F4(q[b].a2) * o; y = o; }
             saw.lp = saw.lp + (y - saw.lp) * top; saw.dc = saw.dc + (saw.lp - saw.dc) * dc; return (saw.lp - saw.dc) * out + saw.hp; };
         for (int i = 0; i < n; ++i) { F4 p, q2, u[4]; saw.twice[0].up(F4::of(L[i], R[i], 0, 0), p, q2); saw.twice[1].up(p, u[0], u[1]); saw.twice[1].up(q2, u[2], u[3]); for (F4& x : u) x = step(x);
-            p = saw.twice[1].down(u[0], u[1]); q2 = saw.twice[1].down(u[2], u[3]); unpair4(back * saw.twice[0].down(p, q2), L[i], R[i]); }
+            p = saw.twice[1].down(u[0], u[1]); q2 = saw.twice[1].down(u[2], u[3]); float l, r; unpair4(back * saw.twice[0].down(p, q2), l, r); L[i] += (l - L[i]) * mix; R[i] += (r - R[i]) * mix; }
     }
-    void followed(float* L, float* R, int n, const float* v, float mix) {
-        float dry[2][16]; n = std::min(n, 16); std::copy(L, L + n, dry[0]); std::copy(R, R + n, dry[1]);
-        if (trialSaw) chainsaw(L, R, n, v[DistDrive], v[DistTone]); else distort(L, R, n, (int)v[DistType], v[DistDrive], v[DistTone], 1);
-        const float hz = std::min(.45f * sr, 20000 * std::pow(std::clamp(1.4f * followHz, 60.f, 20000.f) / 20000, trialFollow)), to = std::tan(3.14159265f * hz / sr), from = followG < 0 ? to : followG; followG = to;
-        for (int c = 0; c < 2; ++c) { float* s = c ? R : L; for (int i = 0; i < n; ++i) { float x = s[i]; if (trialFollow > 0) { const float g = from + (to - from) * (i + 1) / n; for (int k = 0; k < 2; ++k) { const float r = k ? .7654f : 1.8478f, h = (x - (r + g) * followZ[c].a[k] - followZ[c].b[k]) / (1 + g * (g + r)), b = g * h + followZ[c].a[k]; followZ[c].a[k] = g * h + b; x = g * b + followZ[c].b[k]; followZ[c].b[k] = g * b + x; } }
-            s[i] = dry[c][i] + (x - dry[c][i]) * mix; } }
+    // ---- Follow (1.26). The distortion stands behind the filter and makes the top anew, so a closed Cutoff left the grit. Here what it adds goes through a 24 dB low-pass where the notes' filter stands,
+    // with its envelope and LFOs: followHz, from Synth. At 0 it isn't there, at 1 it stands half an octave over the filter.
+public:
+    float followHz = 20000;
+private:
+    struct FollowZ { float a[2] = {}, b[2] = {}; } followZ[2]; float followG = -1;
+    void grind(float* L, float* R, int n, const float* v, float mix) {
+        const int type = (int)v[DistType]; const float much = v[DistFollow]; if (much <= 0) { followG = -1; distort(L, R, n, type, v[DistDrive], v[DistTone], mix); return; }
+        if (followG < 0) followZ[0] = followZ[1] = {}; const float hz = std::min(.45f * sr, 20000 * std::pow(std::clamp(1.4f * followHz, 60.f, 20000.f) / 20000, much)), to = std::tan(3.14159265f * hz / sr), from = followG < 0 ? to : followG; followG = to;
+        for (int at = 0; at < n; at += 16) { const int m = std::min(16, n - at); float* s[2] = {L + at, R + at}; float dry[2][16]; for (int c = 0; c < 2; ++c) std::copy(s[c], s[c] + m, dry[c]);
+            distort(s[0], s[1], m, type, v[DistDrive], v[DistTone], 1);
+            for (int i = 0; i < m; ++i) { const float g = from + (to - from) * (at + i + 1) / n; for (int c = 0; c < 2; ++c) { FollowZ& z = followZ[c]; float x = s[c][i];
+                for (int k = 0; k < 2; ++k) { const float r = k ? .7654f : 1.8478f, h = (x - (r + g) * z.a[k] - z.b[k]) / (1 + g * (g + r)), b = g * h + z.a[k]; z.a[k] = g * h + b; x = g * b + z.b[k]; z.b[k] = g * b + x; }
+                s[c][i] = dry[c][i] + (x - dry[c][i]) * mix; } } }
     }
     struct Bq { float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; }; // one biquad's coefficients (RBJ), the state lives with its owner
     static Bq peak(float hz, float db, float q, float sr) { const float A = std::pow(10.f, db / 40), w = 6.2832f * std::min(hz, .45f * sr) / sr, al = std::sin(w) / (2 * q), c = std::cos(w), a0 = 1 + al / A; return {(1 + al * A) / a0, -2 * c / a0, (1 - al * A) / a0, -2 * c / a0, (1 - al / A) / a0}; }
@@ -474,7 +481,7 @@ private:
 #ifdef TAPPARSAW_BENCH // dev/bench/riff.cpp listens at the guitar's own output
         static const bool plug = std::getenv("GUITAR_DI") != nullptr; if (plug) return;
 #endif
-        const int model = (int)v[InsModel]; const int electric = familyOf(model) == FamGuitar ? GuitarKind::kind(model).electric : 0, ampType = (int)v[DistType] - CleanAmp; static const int byAmp[4] = {1, 2, 2, 4};
+        const int model = (int)v[InsModel]; const int electric = familyOf(model) == FamGuitar ? GuitarKind::kind(model).electric : 0, ampType = isAmp((int)v[DistType]) ? (int)v[DistType] - CleanAmp : -1; static const int byAmp[4] = {1, 2, 2, 4};
         const int kind = electric == 4 ? 5 : electric ? (v[O1Oct] < 1.5f ? 4 : electric) : ampType >= 0 && v[DistMix] > 0 ? byAmp[ampType] : 0; // an electric guitar's own box, else the box its amp type implies (1.13)
         if (kind != cabKind || sr != cabSr || even != cabEven) {
             cabKind = kind; cabSr = sr; cabEven = even; bassRig.reset(); for (auto& c : cabZ) for (auto& z : c) z[0] = z[1] = 0; for (auto& l : cabLine) std::fill(l.begin(), l.end(), 0.f); cabMic = -1; for (auto& z : cabProxZ) z[0] = z[1] = 0; cabLp[0] = cabLp[1] = 0;

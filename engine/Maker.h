@@ -101,7 +101,7 @@ inline Part partOf(int p) {
     if ((p >= FType && p <= FRel) || p == PEnv || p == VelFilter || p == FDriveType || p == FAttC || p == FDecC || p == HpReso || p == FFeed) return PFilter;
     if ((p >= AAtt && p <= ARel) || p == Glide || p == VMode || p == AAttC || p == ADecC) return PAmp;
     if ((p >= LWave && p <= LPwm) || p == LSync || p == LFade || (p >= FLfo && p <= L3Amt2)) return PMove;
-    if ((p >= DistType && p <= RvMix) || (p >= CPush && p <= C3Gain) || (p >= DistTone && p <= RvAir) || p == PhPan || p == BassMono || (p >= EOn && p <= EHiCut)) return PFx;
+    if ((p >= DistType && p <= RvMix) || (p >= CPush && p <= C3Gain) || (p >= DistTone && p <= RvAir) || p == PhPan || p == BassMono || p == DistFollow || (p >= EOn && p <= EHiCut)) return PFx;
     if ((p >= SeqOn && p <= SeqSwing) || p == SeqKeys || p == SeqFit || p == SeqFill || (p >= SeqMode && p <= ArpHold) || p == ArpRotate) return PPattern;
     if ((p >= MMode && p <= MSmooth) || (p >= MBody && p <= MGrain)) return PMorph;
     return PNone; // loudness, bend range and the shape knobs

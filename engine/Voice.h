@@ -495,7 +495,7 @@ public:
         hard = acid ? std::clamp(in.step >= 0 ? in.step : seqPlaying ? 2.5f * (accent - 1) : 5 * (in.velocity - .8f), 0.f, 1.f) : 0; // where a pattern plays its steps are the accents, not how hard the key was hit
         if (sweep < 0) sweep = p.charge;
         const float oct = v[FEnv] * (acid ? std::min(accent, 1.f) : accent) * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * (v[FLfo] < .5f ? fade : 1) * v[LFilter] + p.modOct + p.wheelOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (acid ? std::min(in.velocity - .78f, 0.f) : in.velocity - .78f) + (acid ? kSweepOct * sweepNow(v[VelFilter] * v[VelFilter] * hard * ev, Filter::acidPot(std::clamp(v[Reso], 0.f, 1.f)), 1000 * dt) : 0);
-        const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f)); filterHz = hz;
+        const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f)); filterHz = (int)v[FType] == Filter::Off || (int)v[FType] == Filter::PolyHP || (int)v[FType] == Filter::GritHP ? 20000.f : hz;
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }
         cutoffNow = std::sqrt(cutoffNow * std::clamp(hz, 10.f, 30000.f)); // half-way each step, in octaves
@@ -547,7 +547,7 @@ public:
             ring.process(*p.body, drive, bodyL, bodyR, n, noteHz, p.sr, std::sin(1.5707963f * morph), v[MStrike], v[MGrain], (float)amp.v * velNow, amp.stage == 2 ? std::max(.04f, v[ARel] * .0011f) : 99.f, v[MShift], more);
             for (int i = 0; i < n; ++i) { const float t = (i + 1) * k; BL[i] += bodyL[i] * (g0[0] + (g1[0] - g0[0]) * t); BR[i] += bodyR[i] * (g0[1] + (g1[1] - g0[1]) * t); most = std::max(most, .5f * std::fabs(bodyL[i] + bodyR[i])); }
         }
-        if (v[LowEnd] > 0) { lowAmp = last * .5f * (g1[0] + g1[1]) * (v[InsModel] >= .5f && v[O1Level] > 0 ? std::min(1.5f, std::sqrt(2 * lowPow) / kLowRef) : 1.f); lowHit = strikeDue; lowTake += strikeDue; } // what the low end follows: the note's loudness, and a real instrument's own fading (1.16)
+        if (v[LowEnd] > 0 || v[DistFollow] > 0) { lowAmp = last * .5f * (g1[0] + g1[1]) * (v[LowEnd] > 0 && v[InsModel] >= .5f && v[O1Level] > 0 ? std::min(1.5f, std::sqrt(2 * lowPow) / kLowRef) : 1.f); lowHit = strikeDue; lowTake += strikeDue; } // what the low end follows: the note's loudness, and a real instrument's own fading (1.16)
         loud = std::max(loud * (1 - 20.f * n / (float)p.sr), most * (g1[0] + g1[1])); lived += n / (float)p.sr;
         strikeDue = false; cur = in; if (leavingOf && !leaving) active = false;
         if (released && (amp.v < 3e-5f || hushed(p, drive, n)) && !(hasBody && ring.ringing()) && !hitting()) active = false;

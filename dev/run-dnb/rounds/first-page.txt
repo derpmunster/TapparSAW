@@ -1,8 +1,0 @@
-+Torn Undertow|drop long|Deep reese under torn edges. Cutoff opens the tear|Reese. Saws against each other, a slow wave over four bars, tape grit
-+Chainmail Jaw|drop call|Tearing neuro that chews in eighths|Neuro. A wavetable that moves twice at once, a little metal, diode grit
-+Ratchet Walk|drop roll|Dry, techy roller that ticks forward|FM roller. A metal wavetable falls in every eighth over a steady sub
-+Harbor Giant|drop horn|Long, heavy horn with a bright top|Foghorn. Three layers and a slow opening filter
-+Steel Shutter|drop stab|Hits at once and is gone|Stab. The wavetable falls as it is struck, with a knock in front
-+Hands Above|drop hook|Wide, bright bass that plays the tune|Dancefloor lead bass. Stacked wavetables over one clean sub
-+Pocket Speaker Sub|drop sub|A sub that small speakers can still play|Sub. A sine with soft harmonics at 100 to 400 Hz
-+Heel Drop Sub|drop knock|A sub with a knock at the front|Sub. A short fall in pitch, then a clean tone

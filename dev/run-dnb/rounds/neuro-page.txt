@@ -1,0 +1,5 @@
++Broken Translator|drop call|Talks in quarter notes, with a rough throat|Neuro. A tearing wavetable and a vowel filter, both moving
++Zipper Mouth|drop call|Yawns in dotted quarters while the filter chews in eighths|Neuro. Oscillator sync that opens and closes
++Two Headed Eel|drop call|Two whistling overtones that cross each other|Neuro. Two wavetables that start in opposite directions
++Saw Mill Radio|drop roll|Metal that changes with every sixteenth|Neuro. A stepped metal wavetable, ring modulated with a saw a fifth up
++Concrete Parrot|drop call|Two voices that say different vowels|Growl. Two vowel wavetables and a low-pass that moves

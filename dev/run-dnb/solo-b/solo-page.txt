@@ -1,0 +1,23 @@
++Pocket Engine|drop roll|Hollow FM roller that idles in eighths. Cutoff takes it from a hum to a rattle|FM roller. A real FM bass under a metal wavetable, a pulse in every eighth, tube grit
++Glass Treads|drop roll|A thin shine steps up and down over a steady sub|Techy roller. A glass wavetable rises and falls in eighths, tape grit
++Wet Pavement|drop roll|Rolling sixteenths with a wet, rubbery edge|Roller. Two punchy saws through a filter that feeds back into itself
++Rubber Gearbox|drop roll|Dry, reedy roller that turns over in sixteenths|Techy roller. Two pulse waves get thin and fat again, a folded edge
++Bolt Conveyor|drop roll|Clanking metal roller with a clean low end|FM roller. Ring modulation between a punchy saw and a sine, in eighths, diode grit
++Coin Sorter|drop roll|Every eighth drops on another overtone|Techy roller. A bell wavetable in steps, a random one each time
++Two Floor Punch|drop stab|Hard, folded hit with its own octave on top|Stab. Two wavetables fold as they are struck, fuzz
++Shut Door|drop stab|Wide slam that falls into its note|Stab. Three punchy saws, a short fall in pitch, diode grit
++Short Answer|drop stab|One syllable and out|Stab. A vowel wavetable closes as it is struck, with a thin shine
++Snapped Ruler|drop stab|A ripping snap that settles at once|Stab. Hard sync that falls with the envelope
++Dropped Girder|drop stab|Metal hit with a clang on top|Stab. Ring modulation with a fourth in it, a metal tick in front
++Pond Argument|drop bounce|A frog: the filter gulps twice in every beat|Jump-up. A resonant filter that closes in eighths, a chirp up into the note
++Corridor Laser|drop call|A laser that falls two octaves and lands on the bass note|Jump-up. Hard sync and pitch fall together. Long notes show the landing
++Big Yawn|drop call|Slow, wide-open womp, one in every beat|Jump-up. A steep filter opens and closes in quarters over a torn wavetable
++Rubber Yoyo|drop bounce|Yoy-yoy in eighths|Jump-up. A vowel wavetable runs through all its vowels and back
++Three Step Swamp|drop call|Womp in triplets against the straight drums|Jump-up. A square and a punchy saw, filter feedback, quarter triplets
++Brake Dust|drop bounce|A screech that bends up and down with the beat|Jump-up. Hard sync swept by a slow wave, sharp resonance, a growl from Morph
++Open Roof|drop hook|Big, wide saws that carry the tune|Dancefloor lead bass. Stacked saws in two octaves over one clean sub
++Bright Window|drop hook|Clear, glassy bass that sings the hook|Dancefloor lead bass. A glass wavetable and two saws, a slow change over four bars
++Copper Choir|drop hook|Brassy bass for a proud tune|Dancefloor lead bass. Saws that open slowly, with a touch of muted brass in Morph
++Summer Overpass|drop hook|Smooth but tearing at the top|Dancefloor lead bass. Stacked hard sync whose tear opens over four bars
++Arcade Sunset|drop hook|Hollow, playful, straight from an old game machine|Dancefloor lead bass. Pulse waves whose width drifts, a fold on top
++Ribbon Jump|drop bounce|A plucked front, then a steady tone for octave jumps|Dancefloor bass. Saws with a pluck in front and a quick filter

@@ -357,7 +357,7 @@ public:
     int key = 0; uint32_t keyAge = 0; bool switched = false; // the held key this note follows: its own, unless a pattern runs through a chord
     bool orphan = false; // its own key was let go, but the pattern goes on with the others
     float loud = 0, lived = 0; // how loud the note is now, its own fading away included, and for how many seconds it has been there: the synth asks when a new note needs the room of an old one (1.17)
-    float lowHz = 0, lowShare = 1, lowAmp = 0; bool lowHit = false; uint32_t lowTake = 0; // for the low end's tone (1.16): its pitch, how much of it plays there and not an octave higher, how loud the note is now, whether it started in this step, and which of this voice's starts it is (1.17)
+    float filterHz = 20000, lowHz = 0, lowShare = 1, lowAmp = 0; bool lowHit = false; uint32_t lowTake = 0; // for the low end's tone (1.16): its pitch, how much of it plays there and not an octave higher, how loud the note is now, whether it started in this step, and which of this voice's starts it is (1.17)
 
     void start(const VoiceInput& in, uint32_t seed, float glideFromCents, float lock) {
         rng.s = seed * 2654435761u | 1;
@@ -495,7 +495,7 @@ public:
         hard = acid ? std::clamp(in.step >= 0 ? in.step : seqPlaying ? 2.5f * (accent - 1) : 5 * (in.velocity - .8f), 0.f, 1.f) : 0; // where a pattern plays its steps are the accents, not how hard the key was hit
         if (sweep < 0) sweep = p.charge;
         const float oct = v[FEnv] * (acid ? std::min(accent, 1.f) : accent) * ev * 8 + v[FKey] * (base - bent - 6000) / 1200 + 4 * p.filterLfo * (v[FLfo] < .5f ? fade : 1) * v[LFilter] + p.modOct + p.wheelOct + 4 * std::clamp(in.modX, -1.f, 1.f) + 6 * v[VelFilter] * (acid ? std::min(in.velocity - .78f, 0.f) : in.velocity - .78f) + (acid ? kSweepOct * sweepNow(v[VelFilter] * v[VelFilter] * hard * ev, Filter::acidPot(std::clamp(v[Reso], 0.f, 1.f)), 1000 * dt) : 0);
-        const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f));
+        const float hz = v[Cutoff] * std::exp2(std::clamp(oct, -12.f, 12.f)); filterHz = hz;
         const float res = std::clamp(v[Reso] + std::clamp(in.modY, -1.f, 1.f), 0.f, 1.f);
         if (first) { cutoffNow = hz; first = false; }
         cutoffNow = std::sqrt(cutoffNow * std::clamp(hz, 10.f, 30000.f)); // half-way each step, in octaves

@@ -1,0 +1,8 @@
++Pocket Engine|drop roll|Hollow FM roller that idles in eighths. Cutoff takes it from a hum to a rattle|FM roller. A real FM bass under a metal wavetable, a pulse in every eighth, tube grit
++Glass Treads|drop roll|A thin shine steps up and down over a steady sub|Techy roller. A glass wavetable rises and falls in eighths, tape grit
++Wet Pavement|drop roll|Rolling sixteenths with a wet, rubbery edge|Roller. Two punchy saws through a filter that feeds back into itself
++Rubber Gearbox|drop roll|Dry, reedy roller that turns over in sixteenths|Techy roller. Two pulse waves get thin and fat again, a folded edge
++Bolt Conveyor|drop roll|Clanking metal roller with a clean low end|FM roller. Ring modulation between a punchy saw and a sine, in eighths, diode grit
++Two Floor Punch|drop stab|Hard, folded hit with its own octave on top|Stab. Two wavetables fold as they are struck, fuzz
++Short Answer|drop stab|One syllable and out|Stab. A vowel wavetable closes as it is struck, with a thin shine
++Snapped Ruler|drop stab|A ripping snap that settles at once|Stab. Hard sync that falls with the envelope

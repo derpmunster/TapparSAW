@@ -1,0 +1,13 @@
++Still Pond Sub|drop sub|The plain one: a sine and nothing else, for under any bass or break|Pure. One sine, no drive, a soft edge at the start
++Bowling Ball Sub|drop sub|Heavy at the start of each note, then it steps back and leaves room|Pure. A sine that falls to under half its level while it is held
++River Stone Sub|drop sub|Short and tidy, for lines with gaps: each note starts anew and stops at once|Pure. A sine with a little triangle, no glide, a quick end
++Slow Elevator Sub|drop sub|Notes that overlap slide slowly into each other|Pure. A sine with a long glide and a long end
++Handset Hum Sub|drop sub|One quiet tone high over the sub lets a phone follow the line|For a phone. Two sines, the second a twelfth up, no drive
++Church Cellar Sub|drop sub|Organ pipes under the floor, smooth from note to note|For a phone. The first pipes of a wavetable, quiet over a sine, with glide
++Warm Brick Sub|drop sub|Warmth that swells and sinks once in every bar|For a phone. A sine into a driven filter, the drive moved by a slow wave
++Paper Crane Sub|drop sub|The tone over the sub folds and unfolds over two bars|For a phone. A folded sine whose folds move slowly
++Rolled Carpet 808|drop knock|Long, warm 808 that rings until the next note|808. A short fall in pitch, a long decay, tape warmth
++Packed Earth 808|drop knock|An 808 with a wooden front that a phone can play|808. A sine and a quiet drawn wave, pressed together by the compressor
++Stairwell Drop Sub|drop knock|Each note falls an octave into place, slowly enough to follow|Knock. A long fall in pitch, then a held tone with a gentle bend
++Short Fuse 808|drop knock|Quick hit that is gone within a beat and a half|808. A deep, fast fall and a short decay
++Rubber Boot 808|drop knock|Bouncing 808 for lines that slide|808. A bent fall in pitch, glide, a softly folded sine

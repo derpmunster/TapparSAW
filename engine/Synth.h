@@ -16,6 +16,7 @@ namespace engine {
 
 class Synth {
 public:
+    Effects& trialParts() { return fx; } // for dev/bench/versions117.h: what the owner has not heard yet
     static constexpr int kVoices = 48;      // the host's notes: wrappers use these slots
     static constexpr int kChopVoices = 16, kChopEnd = kVoices + kChopVoices, kGhosts = 12, kSounding = kChopEnd + kGhosts, kLeaving = 6, kAll = kSounding + kLeaving; // Axechops plays its own notes in voices no host knows of, a strummed chord's other strings (1.12) in a few more, and notes whose place is taken fade out in the last (1.17)
 
@@ -791,6 +792,7 @@ private:
                 else { float x[2][kStep] = {}; for (int l = 0; l < used; ++l) if (bodies[l]) for (int i = 0; i < m; ++i) { x[0][i] += mixBuf[l][2][pos + i]; x[1][i] += mixBuf[l][3][pos + i]; }
                     bodyLp.process(x[0], x[1], m, shut, v[Cutoff] * std::exp2(steps[s].wheelOct), bodyOver(), (float)patch.sr); for (int i = 0; i < m; ++i) { L[pos + i] += x[0][i]; R[pos + i] += x[1][i]; } }
             } else bodyLp = {};
+            if (fx.trialFollow > 0) { float top = 0; for (int j = 0; j < jobs; ++j) if (lowOf[j][s].amp > top) top = lowOf[j][s].amp, fx.followHz = lowOf[j][s].filterHz; }
             fx.process(L + pos, R + pos, m, steps[s], bpm);
             if (v[LowEnd] > 0 || low.sounding() || lowUp.sounding()) lowEnd(L + pos, R + pos, m, s);
             const float vol = steps[s].v[Volume], g = vol <= -35.9f ? 0 : .6f * std::pow(10.f, vol / 20) * steps[s].pump;
@@ -885,7 +887,7 @@ private:
             Filter::Note notes[kMost]; for (int j = 0; j < k; ++j) { Voice& v = voices[list[first + on[j]]]; v.change(w[j], m, steps[s]); notes[j] = Voice::filtered(v, w[j]); }
             Filter::run(notes, k, m, steps[s].hp);
             for (int j = 0; j < k; ++j) bodies[lane] |= voices[list[first + on[j]]].finish(w[j], mixBuf[lane][0] + pos, mixBuf[lane][1] + pos, mixBuf[lane][2] + pos, mixBuf[lane][3] + pos, m, now[on[j]], steps[s]);
-            if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit, (uint32_t)(list[first + on[j]] + 1) << 24 | (v.lowTake & 0xffffff), v.lowShare}; }
+            if (steps[s].v[LowEnd] > 0) for (int j = 0; j < k; ++j) { const Voice& v = voices[list[first + on[j]]]; lowOf[first + on[j]][s] = {v.lowHz, v.lowAmp, !v.releasing(), v.lowHit, (uint32_t)(list[first + on[j]] + 1) << 24 | (v.lowTake & 0xffffff), v.lowShare, v.filterHz}; }
         }
         for (int q = 0; q < count; ++q) from[list[first + q]] = now[q];
         if (!lane) { ownNotes += count; ownTime += std::chrono::duration<float>(Clock::now() - start).count(); }
@@ -1101,7 +1103,7 @@ private:
         const float d = std::log2(toReal(Cutoff, at) / p.v[Cutoff]) - p.wheelOct; return d < .02f ? 0 : d;
     }
     PianoCase pianoCase; GuitarChamber guitarChamber;
-    LowTone low, lowUp; bool both = false; float lowHz = 55; struct LowNow { float hz = 55, amp = 0; bool held = false, hit = false; uint32_t take = 0; float share = 1; } lowOf[kAll][kSteps]; uint32_t lowTake = 0; // the low end (1.16): what each sounding note asks of it, step by step
+    LowTone low, lowUp; bool both = false; float lowHz = 55; struct LowNow { float hz = 55, amp = 0; bool held = false, hit = false; uint32_t take = 0; float share = 1, filterHz = 20000; } lowOf[kAll][kSteps]; uint32_t lowTake = 0; // the low end (1.16): what each sounding note asks of it, step by step
     std::atomic<bool> struck[kSteps] = {};
     Rng rng{12345};
     double lfoPos = 0; double lfoPos2[2] = {}; float held2[2] = {}; Rng dice{991}; std::atomic<double> bpm{120};

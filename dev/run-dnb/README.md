@@ -37,3 +37,5 @@ What the columns mean stands at the top of `dev/bench/dnb.py`.
 **The owner's taste,** from their notes on earlier basses: nearly every note on a bass asks for more movement of the filter, slow and deep. Not too low at the bottom. No click or white noise, above all not in echoes. Simple lines, rests. One root. Distortion varied, never one type in more than a quarter of the solo basses. Presets good without Morph. On Titan Reese: "the filter should fluctuate higher other than that great". They dropped Tunnel Gallop because "the filter doesn't stay in the sweetspot, also no wow to the sound at all".
 
 **Names:** two or three plain words, a picture rather than a boast, free in `engine/Presets.h` and in the other drafts, at most 20 letters.
+
+**Scripts here:** `judge.py` a blind folder, `dive.py` how far Cutoff closes the top, `wander.py` how steady the pitch is (`SYNTHS117=<changes> python3 dev/run-dnb/wander.py "Init@Name"`, under 10 cents), `open.py` settings that let Cutoff close. What is on the page stands in `rounds/` and `pairs/`; the folders of the designers hold the older drafts.

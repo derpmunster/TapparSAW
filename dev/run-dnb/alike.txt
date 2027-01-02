@@ -1,0 +1,64 @@
+Init@Torn Undertow       nearest 4.2 Init@Ribbon Jump, 4.5 Wide Mono Safe, 5.1 Stadium Sub Drive, 6.4 Black Lipstick Bass
+Init@Chainmail Jaw       nearest 7.8 Init@Bright Window, 8.0 Init@Turning Silo, 8.1 Init@Rubber Yoyo, 8.2 Init@Ripped Sail
+Init@Ratchet Walk        nearest 6.8 Init@Harbor Giant, 7.3 Init@Turning Silo, 7.6 Init@Bright Window, 8.0 Init@Ripped Sail
+Init@Harbor Giant        nearest 6.3 Init@Turning Silo, 6.3 Init@Hands Above, 6.5 Init@Bright Window, 6.7 Init@Open Roof
+Init@Steel Shutter       nearest 6.2 Init@Snapped Ruler, 7.4 Init@Short Answer, 8.6 Talking Stairs, 8.9 Init@Ribbon Jump
+Init@Hands Above         nearest 4.0 Init@Open Roof, 4.3 Init@Bright Window, 4.6 Init@Summer Overpass, 5.0 Init@Missing Floorboard
+Init@Pocket Speaker Sub  nearest 6.0 Init@Coin Sorter, 6.9 Honey Bass, 7.3 Pocket Sub, 7.4 Elastic Bass
+Init@Heel Drop Sub       nearest 3.7 Offbeat Anchor, 4.3 Deep Patrol, 4.4 Init@Church Cellar Sub, 4.5 Silk Current
+Init@Still Pond Sub      nearest 2.2 Pure Sub, 4.1 Velvet Floor, 4.2 Calm Water, 4.6 Init@Slow Elevator Sub
+Init@Bowling Ball Sub    nearest 4.7 Pure Sub, 5.3 Calm Water, 5.4 Velvet Floor, 5.4 Liquid Sub
+Init@River Stone Sub     nearest 5.4 Deep Pool, 5.9 Init@Bowling Ball Sub, 6.2 Pure Sub, 6.4 Honey Bass
+Init@Slow Elevator Sub   nearest 3.0 Calm Water, 3.0 Velvet Floor, 3.6 Pure Sub, 3.9 Liquid Sub
+Init@Handset Hum Sub     nearest 6.4 Honey Bass, 6.7 Init@Paper Crane Sub, 7.1 Cloud Sub, 7.3 Deep Pool
+Init@Church Cellar Sub   nearest 4.4 Init@Heel Drop Sub, 5.1 Silk Current, 5.7 Init@Paper Crane Sub, 5.7 Deep Patrol
+Init@Warm Brick Sub      nearest 5.9 Moss Bass, 6.0 Low Ceiling, 6.3 Chorus Line Bass, 6.4 Init@Paper Crane Sub
+Init@Paper Crane Sub     nearest 5.7 Init@Church Cellar Sub, 6.4 Init@Warm Brick Sub, 6.5 Cloud Sub, 6.7 Init@Handset Hum Sub
+Init@Rolled Carpet 808   nearest 7.1 Init@Bowling Ball Sub, 8.4 Deep Tech, 9.1 Init@River Stone Sub, 9.2 Deep Pool
+Init@Packed Earth 808    nearest 6.1 Fretless Bass, 6.4 Synthwave Fretless, 7.2 Factory Shift, 7.3 Love Machine
+Init@Stairwell Drop Sub  nearest 7.6 Honey Bass, 8.3 Pocket Sub, 8.4 Deep Pool, 8.4 Cloud Sub
+Init@Short Fuse 808      nearest 9.9 Wooden Box, 13.7 Donk, 14.9 Init@Rubber Boot 808, 16.2 Trampoline
+Init@Rubber Boot 808     nearest 10.3 Trampoline, 11.0 Deep Tech, 11.0 Biting Acid, 11.3 Init@Rolled Carpet 808
+Init@Ripped Sail         nearest 5.3 Init@Bright Window, 5.3 Init@Open Roof, 5.3 Init@Turning Silo, 5.5 Init@Hands Above
+Init@Turning Silo        nearest 4.9 Init@Bright Window, 5.2 Init@Open Roof, 5.3 Init@Ripped Sail, 5.7 Init@Hands Above
+Init@Slow Tideline       nearest 4.2 Init@Combed Out, 5.4 Init@Rubber Gearbox, 5.7 Init@Arcade Sunset, 5.8 Init@Missing Floorboard
+Init@Yawning Quarry      nearest 6.9 Init@Combed Out, 6.9 Init@Hands Above, 7.2 Init@Missing Floorboard, 7.7 Turbine Cart
+Init@Cold Bellows        nearest 5.5 Init@Paper Shredder, 5.6 Init@Open Roof, 5.8 Init@Missing Floorboard, 6.1 Init@Copper Choir
+Init@Combed Out          nearest 4.2 Init@Slow Tideline, 4.3 Init@Missing Floorboard, 5.0 Init@Arcade Sunset, 5.4 Init@Rubber Gearbox
+Init@Missing Floorboard  nearest 3.9 Init@Open Roof, 4.3 Init@Combed Out, 4.5 Init@Bright Window, 4.6 Init@Copper Choir
+Init@Broken Translator   nearest 8.4 Yapper, 9.5 Wrench Bass, 9.6 Init@Chainmail Jaw, 9.7 Engine Room Eight
+Init@Runaway Piston      nearest 6.8 Yapper, 7.2 Init@Ribbon Jump, 7.3 Rain Roller, 7.4 Init@Torn Undertow
+Init@Zipper Mouth        nearest 6.2 Init@Rubber Yoyo, 7.6 Init@Glass Treads, 7.7 Init@Open Roof, 7.7 Init@Rubber Gearbox
+Init@Two Headed Eel      nearest 4.9 Init@Open Roof, 5.3 Init@Copper Choir, 5.4 Init@Glass Treads, 5.4 Init@Saw Mill Radio
+Init@Paper Shredder      nearest 5.5 Init@Cold Bellows, 6.0 Init@Open Roof, 6.1 Init@Copper Choir, 6.2 Init@Rubber Gearbox
+Init@Saw Mill Radio      nearest 5.3 Init@Open Roof, 5.4 Init@Two Headed Eel, 5.6 Init@Big Yawn, 5.6 Init@Bright Window
+Init@Concrete Parrot     nearest 6.5 Init@Hands Above, 7.1 Init@Open Roof, 7.2 Init@Summer Overpass, 7.3 Init@Bright Window
+Init@Kicked Generator    nearest 9.6 Init@Pond Argument, 9.8 Init@Rubber Yoyo, 10.0 Init@Pocket Engine, 10.1 Init@Turning Silo
+Init@Hydraulic Dog       nearest 10.6 Init@Ribbon Jump, 10.7 Init@Three Step Swamp, 10.8 Folded Steel Bass, 11.0 Init@Runaway Piston
+Init@Lighthouse Row      nearest 5.4 Init@Bright Window, 5.4 Init@Open Roof, 5.6 Init@Copper Choir, 6.4 Init@Hands Above
+Init@Dock Siren          nearest 6.1 Init@Rubber Gearbox, 6.2 Init@Open Roof, 6.3 Init@Copper Choir, 6.5 Init@Slow Tideline
+Init@Cargo Door          nearest 7.4 Init@Runaway Piston, 8.1 Rain Roller, 8.6 Init@Ribbon Jump, 8.7 Rain Glass Bass
+Init@Two Ships           nearest 6.0 Init@Copper Choir, 6.2 Init@Missing Floorboard, 6.3 Init@Summer Overpass, 6.3 Init@Open Roof
+Init@Pocket Engine       nearest 7.2 Init@Rubber Yoyo, 7.4 Init@Summer Overpass, 7.4 Init@Copper Choir, 7.5 Init@Open Roof
+Init@Glass Treads        nearest 5.3 Init@Bright Window, 5.4 Init@Two Headed Eel, 5.4 Init@Open Roof, 5.8 Init@Rubber Gearbox
+Init@Wet Pavement        nearest 5.9 Init@Open Roof, 6.1 Init@Rubber Gearbox, 6.3 Init@Copper Choir, 6.4 Init@Bright Window
+Init@Rubber Gearbox      nearest 4.1 Init@Copper Choir, 4.5 Init@Open Roof, 4.6 Init@Missing Floorboard, 5.3 Init@Bright Window
+Init@Bolt Conveyor       nearest 5.0 Low Ceiling, 5.2 Chorus Line Bass, 5.6 Moss Bass, 5.6 Seven Step Acid
+Init@Coin Sorter         nearest 6.0 Init@Pocket Speaker Sub, 6.7 Pocket Sub, 6.9 Triangle Floor, 7.2 Elastic Bass
+Init@Two Floor Punch     nearest 5.0 Init@Shut Door, 5.6 Init@Snapped Ruler, 6.6 Init@Dropped Girder, 8.2 Init@Short Answer
+Init@Shut Door           nearest 5.0 Init@Two Floor Punch, 6.0 Init@Snapped Ruler, 6.5 Init@Dropped Girder, 7.7 Init@Short Answer
+Init@Short Answer        nearest 6.0 Init@Snapped Ruler, 6.1 Init@Dropped Girder, 7.4 Init@Steel Shutter, 7.7 Init@Shut Door
+Init@Snapped Ruler       nearest 5.6 Init@Two Floor Punch, 6.0 Init@Shut Door, 6.0 Init@Short Answer, 6.1 Init@Dropped Girder
+Init@Dropped Girder      nearest 6.1 Init@Short Answer, 6.1 Init@Snapped Ruler, 6.5 Init@Shut Door, 6.6 Init@Two Floor Punch
+Init@Pond Argument       nearest 8.8 Init@Zipper Mouth, 9.5 Init@Pocket Engine, 9.6 Init@Ribbon Jump, 9.6 Init@Kicked Generator
+Init@Corridor Laser      nearest 5.6 Init@Open Roof, 5.8 Init@Bright Window, 5.8 Init@Summer Overpass, 5.9 Init@Hands Above
+Init@Big Yawn            nearest 5.6 Init@Saw Mill Radio, 6.2 Init@Open Roof, 6.4 Init@Copper Choir, 6.6 Init@Bright Window
+Init@Rubber Yoyo         nearest 6.1 Init@Open Roof, 6.2 Init@Zipper Mouth, 6.5 Init@Wet Pavement, 6.6 Init@Bright Window
+Init@Three Step Swamp    nearest 10.7 Init@Hydraulic Dog, 11.9 Init@Saw Mill Radio, 12.0 Yapper, 12.1 Engine Room Eight
+Init@Brake Dust          nearest 7.2 Init@Copper Choir, 7.6 Init@Open Roof, 7.8 Init@Two Ships, 7.8 Init@Two Headed Eel
+Init@Open Roof           nearest 3.1 Init@Bright Window, 3.9 Init@Copper Choir, 3.9 Init@Missing Floorboard, 4.0 Init@Hands Above
+Init@Bright Window       nearest 3.1 Init@Open Roof, 4.3 Init@Hands Above, 4.5 Init@Missing Floorboard, 4.9 Init@Turning Silo
+Init@Copper Choir        nearest 3.9 Init@Open Roof, 4.1 Init@Rubber Gearbox, 4.6 Init@Missing Floorboard, 5.0 Init@Bright Window
+Init@Summer Overpass     nearest 4.6 Init@Hands Above, 5.0 Init@Open Roof, 5.2 Init@Missing Floorboard, 5.5 Init@Copper Choir
+Init@Arcade Sunset       nearest 5.0 Init@Combed Out, 5.6 Init@Rubber Gearbox, 5.7 Init@Copper Choir, 5.7 Init@Slow Tideline
+Init@Ribbon Jump         nearest 4.2 Init@Torn Undertow, 4.6 Wide Mono Safe, 5.2 Black Lipstick Bass, 5.3 Stadium Sub Drive

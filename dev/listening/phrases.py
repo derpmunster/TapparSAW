@@ -543,10 +543,10 @@ PHRASES.update({
     'tech saw': (134, 32, 2.4, PHRASES['saw four'][3], [m for m in PHRASES['saw four'][4]], [club('techno-peak', 8, 32, .42, less=4)]),
 })
 # lines for drum and bass drops, 2027-01: call and answer, with rests; notes that overlap slide in a bass that plays Legato. Alone for two bars, then with drums
-DIVE = [(16, 23.5, 'Cutoff*', 1, .45), (23.5, 31, 'Cutoff*', .45, 1.7)]  # the owner asks for more movement of the filter in nearly every note: it closes and tears open again
+DIVE = [(16, 23.5, 'Cutoff*', 1, .3), (23.5, 31, 'Cutoff*', .3, 1.7)]  # the owner asks for more movement of the filter in nearly every note: it closes and tears open again
 def drop(loop, rows, level=.45, less=6, tail=1.6, vel=.9, moves=DIVE): return (174, 32, tail, moved(D, line([(b * 8 + at, l, k, h) for b in range(4) for at, l, k, h in rows[b % len(rows)]], vel=vel)), moves, [club(loop, 8, 32, level, less=less)])
 PHRASES.update({
-    'drop call': drop('dnb-neuro', [[(0, .9, 33, 1), (1.5, .4, 33, .8), (2, 1.1, 36, .95), (3, .8, 33, .9), (5, .4, 33, .85), (5.5, 1.3, 40, 1), (6.5, .8, 38, .9)], [(0, .9, 33, 1), (1.5, .4, 33, .8), (2, 1.9, 31, .95), (5, .9, 45, 1), (5.75, .5, 43, .85), (6.5, 1.1, 28, 1)]]),
+    'drop call': drop('dnb-neuro', [[(0, .9, 33, 1), (1.5, .4, 33, .8), (2, 1.1, 36, .95), (3, .8, 33, .9), (5, .4, 33, .85), (5.5, 1.3, 40, 1), (6.5, .8, 38, .9)], [(0, .9, 33, 1), (1.5, .4, 33, .8), (2, 1.9, 31, .95), (5, .9, 45, 1), (5.75, .5, 43, .85), (6.5, 1.1, 28, 1)]], level=.52),
     'drop long': drop('dnb-step', [[(0, 2.9, 33, 1), (3.5, 1.2, 36, .85), (4.5, 2.4, 33, .95)], [(0, 2.9, 29, 1), (3.5, 2.4, 31, .95), (6.5, 1.3, 40, .9)]]),
     'drop roll': drop('dnb-steppy', [[(0, .7, 33, 1), (1, .3, 33, .7), (1.5, .7, 33, .9), (2.5, .3, 33, .75), (3, .7, 36, .95), (4, .7, 33, 1), (5, .3, 33, .7), (5.5, .7, 33, .9), (6.5, .3, 31, .8), (7, .7, 31, .95)], [(0, .7, 33, 1), (1, .3, 33, .7), (1.5, .7, 33, .9), (2.5, .3, 33, .75), (3, .7, 38, .95), (4, .7, 36, 1), (5, .3, 36, .7), (5.5, .7, 33, .9), (6.75, .9, 28, 1)]], level=.4),
     'drop horn': drop('dnb-step', [[(0, 3.4, 33, 1), (4.5, 2.4, 33, .9)], [(0, 2.4, 31, 1), (3, 2.9, 28, .95), (6.5, 1, 40, .85)]], tail=2.2),

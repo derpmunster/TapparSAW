@@ -1,0 +1,4 @@
+Concrete Reese|drop long|As it is, then with a torn top, a faster wave and the sub on the note|Cutoff opens higher, tape grit, no tone below hearing
+Ship Horn|drop horn|As it is, then with a bright upper layer and a horn's slow opening|A third oscillator, more bite, the sub on the note
+Buzz Saw|drop call|As it is, then with teeth and a movement in quarters|A tearing wavetable, diode grit, the sub on the note
+Circuit Breaker|drop call|As it is, then brighter, with metal in it|A third oscillator, opener filter, the sub on the note

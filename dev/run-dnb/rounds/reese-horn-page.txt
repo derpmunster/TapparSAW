@@ -1,0 +1,10 @@
++Ripped Sail|drop long|Wide, torn reese over a narrow sub. Cutoff opens the tear|Reese. Four voices of a tearing wavetable that moves over two bars, a phaser, fuzz
++Turning Silo|drop long|Reese that turns slowly, as if inside a steel drum|Reese. Two saws through a deep phaser with a lot of feedback
++Slow Tideline|drop long|Deep, calm reese that opens and closes over two bars|Reese. Three plain saws that beat slowly, a dark ladder filter
++Yawning Quarry|drop long|Reese that opens its mouth and closes it again|Reese. Saws through a vowel filter that moves over two bars
++Cold Bellows|drop long|Dark reese that breathes once a bar|Reese. Saws through a filter fed back into itself, with a bowed body from Morph
++Missing Floorboard|drop roll|Reese with a hole that wanders up and down|Reese. Hollow waves through a moving filter. A phaser cuts a second hole
++Lighthouse Row|drop horn|Bends up to the note, with a bright torn top|Foghorn. Three saws, a pulse and a tearing octave. Starts a fourth low
++Dock Siren|drop horn|Falls to the note like a warning siren|Foghorn. Pulses with moving width, starts a fourth high and falls in a curve
++Cargo Door|drop horn|Dark at first, then opens over a whole bar|Foghorn. Punch Saw and a glass wavetable, a filter that rises once
++Two Ships|drop horn|Heavy horn with a rub at the top, as of two ships|Foghorn. A minor second two octaves up, a slow curved filter, a little Morph

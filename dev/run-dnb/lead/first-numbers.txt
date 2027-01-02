@@ -1,0 +1,68 @@
+                               low    body    bite     top     air     <30     sub    side    mono   front   punch   crest    move    soft     dry    peak
+Torn Undertow                -9.2   -13.3   -17.7   -23.2   -38.8   -65.1     0.4   -30.1     0.3     0.0     0.5     9.4     2.3     4.4    -9.0    -3.5 
+Chainmail Jaw               -13.9   -14.6   -16.5   -22.3   -39.5   -38.5     0.1   -44.1     0.3     0.0     0.2     8.7     5.8     1.4   -23.2    -3.7 
+Ratchet Walk                -13.6   -12.4   -13.2   -18.6   -71.3   -52.8     0.1   -80.9     0.0     0.0     0.6     8.2     5.2     1.8    -6.7    -4.3 
+Harbor Giant                -12.1   -18.6   -16.8   -16.4   -52.3   -84.1     0.2   -41.9     0.1     0.0     0.1    10.0     2.9     0.6   -11.6    -2.2 
+Steel Shutter                -7.9    -6.8    -8.4   -22.3   -63.8   -70.8     0.3   -37.8     0.4     0.0     9.9    18.5     2.4    -7.7    -8.3     1.5 
+Hands Above                  -7.8   -11.1   -13.8   -18.3   -40.4   -67.1     0.3   -29.4*    0.6     0.0     0.4    10.1     2.1     0.1   -12.8    -3.2 
+Pocket Speaker Sub          -12.7   -23.5   -44.4  -108.4  -140.0   -99.5     0.3  -140.0    -0.0     0.0     0.4     2.3     0.1   -34.5     0.0   -11.3 
+Heel Drop Sub               -14.9   -34.3   -95.1  -140.0  -140.0  -103.9     0.2  -140.0     0.0     0.0     2.4     6.1     2.4   -36.1     0.0    -7.8 
+
+change at -100 / +100 %           Tone      Weight      Attack      Length       Width      Motion        Grit       Space       Wheel
+Torn Undertow               3.3 / 2.8   6.4 / 4.9!  0.3 / 2.4  10.0 / 1.0   5.5 / 5.0   2.8 / 2.8   6.5 / 1.2   0.1 / 1.8     0.7 
+Chainmail Jaw               4.5 / 3.0   6.9 / 3.8!  0.6 / 2.2  12.5 / 1.2   4.6 / 4.4   4.4 / 2.2   6.0 / 1.7   0.1 / 1.9     1.7 
+Ratchet Walk                3.0 / 1.6   8.6 / 6.7!  0.2 / 0.8  14.2 / 0.8   0.2 / 8.1   2.3 / 4.1   2.0 / 1.1   0.3 / 4.5     0.6 
+Harbor Giant                5.5 / 3.7!  8.4 / 4.2!  1.0 / 3.1  14.9 / 2.6   3.0 / 5.0   0.6 / 3.1   5.5 / 2.2   0.5 / 2.4     2.2 
+Steel Shutter               6.7!/ 4.6!  6.9 / 5.1!  3.3!/ 2.9! 17.1!/ 8.8!  5.6!/ 3.5!  0.3!/ 3.0!  5.4 / 2.6!  0.3!/ 1.6!    4.0!
+Hands Above                 5.5 / 4.0   5.6 / 4.0!  0.5 / 2.7  14.3 / 1.2   8.1 / 3.1   0.6 / 2.6   6.4 / 1.7   0.4 / 1.4     1.7 
+Pocket Speaker Sub          2.3 / 1.4  27.9 / 5.3   0.1 / 0.1   8.5 / 0.2   0.0 / 4.5   0.0 / 2.6   9.3 / 2.6   0.0 / 2.2     0.1 
+Heel Drop Sub               2.1 / 1.4  33.9 / 5.6   0.8 / 0.2  13.2 / 1.2   0.0 / 3.8   0.0 / 2.8   8.5 / 3.9   0.0 / 1.8     0.0 
+
+drop call                    phone    kick   snare    peak
+Torn Undertow                 -6.8     6.4    11.5    -3.4
+Chainmail Jaw                 -6.1     6.5     5.5    -3.3
+Ratchet Walk                  -4.4     6.8     7.9    -4.4
+Harbor Giant                  -6.0     6.6     3.7    -1.5
+Steel Shutter                 -2.1     7.5     1.9     2.4
+Hands Above                   -3.9     8.4     5.1    -4.0
+Pocket Speaker Sub           -14.1     4.9    20.8   -10.7
+Heel Drop Sub                -17.6     4.1    20.9    -7.7
+
+Init@Torn Undertow             down 0.40  up 0.29  step 0.2 dB  at 2700 Hz
+Init@Chainmail Jaw             down 0.40  up 0.33  step 0.1 dB  at 2000 Hz
+Init@Ratchet Walk              down 0.40  up 0.29  step 0.2 dB  at 2700 Hz
+Init@Harbor Giant              down 0.40  up 0.40  step 0.2 dB  at 1250 Hz
+Init@Steel Shutter             down 0.40  up 0.20  step 1.6 dB  at 2300 Hz
+Init@Hands Above               down 0.40  up 0.27  step 0.3 dB  at 3000 Hz
+Init@Pocket Speaker Sub        down 0.40  up 0.40  step 1.6 dB  at 900 Hz
+Init@Heel Drop Sub             down 0.40  up 0.38  step 2.0 dB  at 1400 Hz
+
+limiter at full strength, aim under -42 (fifth number), then over 13 s
+Init@Torn Undertow|0|1|-3.2|-90.0|-0.0 -90.0|-0.0
+Init@Chainmail Jaw|0|1|-4.9|-90.0|-0.0 -90.0|-0.0
+Init@Ratchet Walk|0|1|-4.6|-90.0|-0.0 -90.0|-0.0
+Init@Harbor Giant|0|1|-2.4|-90.0|-0.0 -90.0|-0.0
+Init@Steel Shutter|0|1|0.5|-87.6|-0.0 -87.6|-0.0
+Init@Hands Above|0|1|-4.0|-89.9|-0.0 -89.9|-0.0
+Init@Pocket Speaker Sub|0|1|-11.3|-89.9|-0.0 -89.9|-0.0
+Init@Heel Drop Sub|0|1|-7.5|-89.9|-0.0 -89.9|-0.0
+
+name|kind|sequence|grit|clean|added|leak|stop|gap|rests
+Init@Torn Undertow|0|0|-21.8|-41.9|20.1|-78.0|-4.2|0.0|0.00
+Init@Chainmail Jaw|0|0|-13.1|-19.5|6.3|-49.6|0.4|0.0|0.00
+Init@Ratchet Walk|0|0|-28.2|-29.7|1.6|-52.2|-99.0|0.0|0.00
+Init@Harbor Giant|0|0|-30.7|-39.8|9.0|-72.6|-6.7|0.0|0.00
+Init@Steel Shutter|0|0|-13.8|-17.7|4.0|-80.9|-99.0|0.0|0.00
+Init@Hands Above|0|0|-18.9|-27.5|8.5|-67.6|-2.3|0.0|0.00
+Init@Pocket Speaker Sub|0|0|-24.6|-24.7|0.1|-111.8|-99.0|0.0|0.00
+Init@Heel Drop Sub|0|0|-18.7|-24.6|5.8|-124.3|-99.0|0.0|0.00
+
+Init@Torn Undertow|0|-60.0| -0.9 -6.5 -7.4 -5.0 -3.5 -1.4 -2.3 -4.3 -3.9
+Init@Chainmail Jaw|0|-60.0| -0.6 -11.2 -9.4 -4.8 -2.5 -0.7 1.8 3.0 -0.3
+Init@Ratchet Walk|0|-60.0| -0.8 -10.2 -11.6 -6.5 -0.2 5.9 4.4 -14.7 -35.9
+Init@Harbor Giant|0|-60.0| -0.6 -8.0 -12.8 -9.6 -5.6 3.4 4.5 -8.6 -22.5
+Init@Steel Shutter|0|-60.0| -2.9 -7.4 -3.3 0.2 5.0 5.8 -0.2 -8.0 -11.7
+Init@Hands Above|0|-60.0| -1.8 -7.7 -2.9 -3.7 -0.8 2.8 3.7 -2.3 -11.4
+Init@Pocket Speaker Sub|0|-60.0| -0.2 -11.3 -7.9 -16.0 -21.8 -43.0 -79.8 -114.8 -103.4
+Init@Heel Drop Sub|0|-60.0| -0.1 -8.5 -14.4 -25.7 -47.3 -68.1 -86.5 -95.7 -93.1
+
